@@ -17,8 +17,8 @@ PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 
-assert_file_absent_ci() {  # 대소문자 무관 변형 — shared/tests/assert.sh 는 이 라운드의
-  # 수정 대상 밖이라(carry-notes 동결) 로컬로 둔다. assert_file_absent 와 같은 모양에 -i 만 더한다.
+assert_file_absent_ci() {  # 대소문자 무관 변형 — 공용 shared/tests/assert.sh 를 고치지 않으려
+  # 로컬로 둔다. assert_file_absent 와 같은 모양에 -i 만 더한다.
   local f="$1" pat="$2" msg="$3"
   if [ ! -f "$f" ]; then no "$msg (파일 없음: $f)"; return; fi
   if grep -qEi -- "$pat" "$f"; then no "$msg (금지 패턴이 있다[대소문자 무관]: $pat)"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test_review_scope_composition.sh — AC11 · spec §2: v10 리뷰어 구성.
+# test_review_scope_composition.sh — AC11 · spec §2: 리뷰어 구성.
 #
 # 기본 셋(code-reviewer · security-reviewer · codex) + 조건부 넷(pr-test-analyzer ·
 # silent-failure-hunter · type-design-analyzer · comment-analyzer) + 재비판(code-recritic).

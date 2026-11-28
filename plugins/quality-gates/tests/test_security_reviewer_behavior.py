@@ -1,4 +1,4 @@
-"""v10 (AC10 · spec §6): the output schema has no `confidence` key — severity is set by
+"""AC10 · spec §6: the output schema has no `confidence` key — severity is set by
 the criteria block. The persona's own `## Output format` block and the integration
 fixture are checked for the same key set.
 """

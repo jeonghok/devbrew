@@ -33,7 +33,7 @@ EOF
 check "fenced JSON (legacy top-level) Stage 1" "$TMP/fenced-legacy.jsonl" "" 'file: a-legacy.py'
 
 # Fixture 1c: real on-the-wire fixture captured by the spike (regression anchor for codex schema drift)
-check "real codex sample (Task 0 fixture)" "$PLUGIN_ROOT/tests/spike/fixtures/codex_jsonl_sample.json" "" 'agent: codex-reviewer'
+check "real codex sample" "$PLUGIN_ROOT/tests/spike/fixtures/codex_jsonl_sample.json" "" 'agent: codex-reviewer'
 
 # Fixture 1d: fenced JSON WITHOUT trailing newline before closing backticks.
 # Real LLM outputs frequently omit the trailing newline. Regression anchor

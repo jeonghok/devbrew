@@ -7,7 +7,7 @@
 # skill 의 SKILL.md 도 함께 잡힌다 — 아래 major-버전 대조가 그 전량을 읽는다),
 # references/differential-test.md 는 reconstruct-skill.sh 가 SKILL.md 포인터 자리에 되접어
 # 넣는 그 파일, plugin.json 은 major 판독 대상, security-reviewer.md 는 verifier-writable
-# 페르소나 검사 대상, code-recritic.md 는 #104 tools 포스처 검사 대상,
+# 페르소나 검사 대상, code-recritic.md 는 읽기 셋 tools 포스처 검사 대상,
 # references/recritic-code-profile.md 는 재비판 프로필의 verifier-writable 검사 대상이다.
 # tests/lib/reconstruct-skill.sh 도 코퍼스다 — 이 락의 모든 단언이 읽는 문서(`$SKILL_MD`)를
 # 만드는 라이브러리라, 그 파일만 고쳐도(예: 스플라이스 헤딩 매칭이 깨져도) 이 락이 후보에
@@ -222,17 +222,17 @@ for p in security-reviewer; do
   fi
 done
 if grep -qi 'verifier-writable' "$REFERENCES_DIR/recritic-code-profile.md"; then
-  echo "PASS: re-critic code profile has the verifier-writable-artifact check (moved from adversarial persona, PR4a R-Q)"
+  echo "PASS: re-critic code profile has the verifier-writable-artifact check"
 else
-  echo "FAIL: re-critic code profile missing the verifier-writable-artifact check (moved from adversarial persona, PR4a R-Q)"
+  echo "FAIL: re-critic code profile missing the verifier-writable-artifact check"
   fail=$((fail + 1))
 fi
-# code-recritic is qg's own re-critic persona — this re-checks the #104 tools
+# code-recritic is qg's own re-critic persona — this re-checks the read-only tools
 # posture this SKILL's prose claims for it.
 if grep -qE '^tools:[[:space:]]*Read,[[:space:]]*Grep,[[:space:]]*Glob$' "$AGENTS_DIR/code-recritic.md"; then
-  echo "PASS: code-recritic persona keeps #104 tools posture (Read, Grep, Glob)"
+  echo "PASS: code-recritic persona keeps read-only tools posture (Read, Grep, Glob)"
 else
-  echo "FAIL: code-recritic persona tools posture changed from Read, Grep, Glob (#104 lock)"
+  echo "FAIL: code-recritic persona tools posture changed from Read, Grep, Glob"
   fail=$((fail + 1))
 fi
 

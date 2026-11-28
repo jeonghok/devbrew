@@ -189,8 +189,8 @@ Spec: docs/nonexistent-design.md#pr1"
   cleanup
 }
 
-# ── path 체크는 repo-root-relative 다 (컨트롤러 Ruling 2 회귀 락) ──────────
-#    브리프 원안의 cwd-relative 검사(`[ -e "$path" ]`)는 하위 디렉터리에서 부르면
+# ── path 체크는 repo-root-relative 다 ──────────
+#    cwd-relative 검사(`[ -e "$path" ]`)는 하위 디렉터리에서 부르면
 #    거짓 declaration-invalid 를 낸다. 다른 모든 케이스는 cwd == repo root 라서
 #    이 차이를 구분 못 한다 — 이 케이스만 cwd != repo root 를 만들어 구분한다.
 case_path_check_is_repo_root_relative() {

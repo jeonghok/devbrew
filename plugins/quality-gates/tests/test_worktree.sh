@@ -119,7 +119,7 @@ done
 
 # --- Test 7: codex-reviewer is a script, not an agent; the script uses CLAUDE_PLUGIN_ROOT ---
 if [[ -f "$PLUGIN_DIR/agents/codex-reviewer.md" ]]; then
-  no "T7: codex-reviewer.md should be absent post-T3-3"
+  no "T7: codex-reviewer.md should be absent (codex-reviewer is a script now)"
 elif grep -q '\$REPO_ROOT/plugins/quality-gates' "$PLUGIN_DIR/scripts/run_codex_reviewer.sh" 2>/dev/null; then
   no "T7: run_codex_reviewer.sh still references \$REPO_ROOT/plugins/quality-gates (breaks outside devbrew)"
 else

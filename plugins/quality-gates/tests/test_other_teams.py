@@ -469,7 +469,7 @@ class TestReadOnlyGit(_Fixture):
                 self.assertEqual(rc, 0, args)
 
 
-# ---------------------------------------------------------------- Task 4 — 기록
+# ---------------------------------------------------------------- 기록
 
 ROADMAP_PATH = "docs/rm/one/roadmap.md"
 MARKERS = list(ot.io_.DEFAULT_MARKERS)
@@ -828,7 +828,7 @@ class TestOtherWorkRecord(_Fixture):
             " · PR #7 다른 팀 설계"))
 
     def test_pr_on_hidden_same_tip_name(self):
-        """끝 커밋이 같은 둘째 이름(원격 이름 포함)의 PR 도 그 항목에 붙는다(T4-5)."""
+        """끝 커밋이 같은 둘째 이름(원격 이름 포함)의 PR 도 그 항목에 붙는다."""
         repo, shas = self._fresh()
         _run(repo, "branch", "feature/other-alias", shas["o1"])
 
@@ -1094,7 +1094,7 @@ class TestUntrustedText(_Fixture):
         self.assertIn("#### 겹치는 파일 evil?## 팀 지도?- 가짜.txt\n", text)
 
     def test_undecodable_path_written_as_question_mark(self):
-        """UTF-8 이 아닌 경로 — 파일 시스템이 그 이름을 받지 않아도 색인에만 세워 커밋한다(T4-4)."""
+        """UTF-8 이 아닌 경로 — 파일 시스템이 그 이름을 받지 않아도 색인에만 세워 커밋한다."""
         repo, _ = self._fresh()
         name = b"bad-\xff.txt".decode("utf-8", "surrogateescape")
         _run(repo, "checkout", "-q", "feature/other")
@@ -1214,7 +1214,7 @@ class TestCollectGitForms(_Fixture):
             ":(top)x.md": tic._fm(roadmap="docs/rm/two/roadmap.md") + "# glob-intent-token\n"})
         _run(repo, "checkout", "-q", "feature/mine")
         # 리뷰 트리에 rev 와 같은 이름의 파일(ref 이름 · 다른 브랜치 끝과 merge-base 의 sha) — rev 뒤를
-        # `--` 로 닫지 않은 호출은 「both revision and filename」 rc 128 로 드러난다(T4-6).
+        # `--` 로 닫지 않은 호출은 「both revision and filename」 rc 128 로 드러난다.
         for rel in ("HEAD", DEFAULT_REF, "main", glob_tip, self.shas["c0"]):
             tic._write("x\n", repo, rel)
         real_ot, real_io = ot._git, ot.io_._run_git
@@ -1250,7 +1250,7 @@ class TestCollectGitForms(_Fixture):
         self.assertIn("glob-intent-token", _block(text, "#### 겹치는 파일 :(top)x.md"))
 
     def test_rev_named_files_change_nothing(self):
-        """리뷰 트리에 rev 와 같은 이름의 파일이 있어도 기록이 같다(T4-6)."""
+        """리뷰 트리에 rev 와 같은 이름의 파일이 있어도 기록이 같다."""
         repo, _ = self._fresh()
         before = _collect(repo, names={"a.txt"})["text"]
         for rel in ("HEAD", DEFAULT_REF, "main"):

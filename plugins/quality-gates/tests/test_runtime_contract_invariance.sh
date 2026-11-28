@@ -90,7 +90,7 @@ case_no_new_surfaces() {
   local agents
   agents=$(ls "$PLUGIN_ROOT/agents" | wc -l | tr -d ' ')
   # hooks/ 자체가 없다(훅 0개). 생기면 새 표면이다.
-  [[ ! -e "$PLUGIN_ROOT/hooks" ]] && ok "hooks/ 없음 (v10 — 훅 0개)" || no "hooks/ 가 다시 생겼다"
+  [[ ! -e "$PLUGIN_ROOT/hooks" ]] && ok "hooks/ 없음 (훅 0개)" || no "hooks/ 가 다시 생겼다"
   [[ -d "$PLUGIN_ROOT/agents" ]] && ok "agents/ 는 있다 (위 부재가 경로 오타로 공허하지 않다)" \
     || no "agents/ 도 없다 — PLUGIN_ROOT 가 틀렸다"
   [[ "$agents" == "5" ]] && ok "agents/ 파일 5개 불변"    || no "agents 파일 수 $agents (기대 5)"

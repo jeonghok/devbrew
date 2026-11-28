@@ -77,7 +77,7 @@ case_step45_gate() {
   assert_contains "$S45" '「되올려 다시 합성하기」를 돌려' "게이트: 고르면 다시 합성한다"
   assert_contains "$S45" '다시 띄우지 않는다' "게이트: 다시 합성한 출력에 게이트를 또 띄우지 않는다(되풀이 없음)"
   assert_contains "$S45" '한 번만 다시 묻는다 — 두 번째도' "게이트: 기타 칸 재질문은 한 번뿐이다"
-  assert_contains "$S45" '펜스로 맞춘다' "게이트: 기타 칸 글을 펜스로 맞춘다(M2)"
+  assert_contains "$S45" '펜스로 맞춘다' "게이트: 기타 칸 글을 펜스로 맞춘다"
   assert_contains "$S45" '`lowered-pick: all` 이면' "게이트: 펜스가 all 을 내면 all 로 되올린다"
   assert_contains "$S45" '한 번만 다시 묻는다(두 번째도' "게이트: 표에 없는 번호의 재질문도 한 번뿐이다"
   assert_contains "$S45" '`> [quality-gates] 표에 없는 번호라 되올리지 않았다(<번호들>) — 낮춘 대로 둔다.`' "게이트: 되올리지 않았다고 알리는 줄이 남는다"

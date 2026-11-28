@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 구조적 보증 — `plugins/*/agents/*.md` 의 frontmatter `model` 키.
 #
-# 기본은 «키 부재»다(CLI 2.1.261 실측, 2026-09-06): 리터럴 티어는 세션 모델 선택을 덮어쓰고,
+# 기본은 «키 부재»다(CLI 2.1.261 실측): 리터럴 티어는 세션 모델 선택을 덮어쓰고,
 # `inherit` 는 사용자의 subagent 기본 티어 설정(`CLAUDE_CODE_SUBAGENT_MODEL`)을 덮어쓴다. 키가
 # 없어야 하니스가 「사용자 설정 → 세션 모델」 순으로 위임한다.
 #
