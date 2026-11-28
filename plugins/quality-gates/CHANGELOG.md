@@ -27,6 +27,7 @@
 
 ### Fixed
 - 합치기 전 지적 목록(`findings-pre-merge.yaml`)을 판정 계산 뒤에 쓴다 — 판정 실패로 멈춘 실행에 남지 않는다. 쓰다 실패하면 옛 파일을 지우고, 임시 파일은 링크를 따라가지 않으며 실패해도 남지 않는다.
+- 리뷰 diff 가 이 실행의 세션 폴더에 남은 `findings-pre-merge.yaml` 도 qg 자기 상태로 건너뛴다(`self_state`에 센다) — 세션 파일 목록(`references/state-file-format.md`)에도 그 이름을 적었다.
 - 합성기의 「고칠 방법」 줄이 파일 칸의 줄바꿈도 접는다.
 - `setup-qg.sh --ensure` 가 세션 폴더가 이미 있을 때도 링크 가드를 먼저 돈다 — `.claude` · state root · 세션 폴더 자신이 링크면 잠금 자리 파일을 쓰기 전에 거부하고 rc 1 로 끝난다.
 
