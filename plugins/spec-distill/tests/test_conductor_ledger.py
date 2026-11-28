@@ -28,7 +28,7 @@ import suite_lock  # noqa: E402
 import team_files as TF  # noqa: E402
 import team_layout as TL  # noqa: E402
 import test_leader_seat as TLS  # noqa: E402
-from conductor_branch_fixture import BETA  # noqa: E402
+from conductor_branch_fixture import BETA, copy_repo  # noqa: E402
 import leader_seat as LS  # noqa: E402
 
 SID, OTHER = "session-aaaa1111", "session-bbbb2222"
@@ -62,23 +62,30 @@ BLOCK = ("### A1 — 가\n- 의도: 가\n- 범위:\n  - 한다: x\n  - 안 한�
 
 
 class Repo(unittest.TestCase):
-    """원격(bare, 기본 브랜치 trunk)과 클론 하나. self.w 가 작업 레포."""
+    """원격(bare, 기본 브랜치 trunk)과 클론 하나. self.w 가 작업 레포.
+    클래스마다 한 번 견본을 짓고 케이스마다 그 사본(copy_repo)을 받는다 — 견본은 읽기만 한다."""
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._tpl = Path(tempfile.mkdtemp())
+        cls.addClassCleanup(shutil.rmtree, str(cls._tpl), True)
+        o, w = cls._tpl / "o.git", cls._tpl / "w"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "trunk", str(o)], env=ENV, check=True)
+        subprocess.run(["git", "clone", "-q", str(o), str(w)], env=ENV, capture_output=True, check=True)
+        sh(w, "checkout", "-q", "-B", "trunk")
+        (w / "plan/rm").mkdir(parents=True)
+        (w / RM).write_text(roadmap(BLOCK), encoding="utf-8")
+        (w / "notes.md").write_text("---\ntype: note\n---\n", encoding="utf-8")
+        sh(w, "add", "-A")
+        sh(w, "commit", "-qm", "base")
+        sh(w, "push", "-q", "origin", "trunk")
+        sh(w, "remote", "set-head", "origin", "--auto")
+
     def setUp(self):
         self.t = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(self.t), True)   # 가장 먼저 건다 — 가장 늦게(chmod 되돌리기 뒤) 돈다
+        copy_repo(self._tpl, self.t)
         self.o, self.w = self.t / "o.git", self.t / "w"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "trunk", str(self.o)], env=ENV, check=True)
-        subprocess.run(["git", "clone", "-q", str(self.o), str(self.w)], env=ENV, capture_output=True, check=True)
-        sh(self.w, "checkout", "-q", "-B", "trunk")
-        (self.w / "plan/rm").mkdir(parents=True)
-        (self.w / RM).write_text(roadmap(BLOCK), encoding="utf-8")
-        (self.w / "notes.md").write_text("---\ntype: note\n---\n", encoding="utf-8")
-        sh(self.w, "add", "-A")
-        sh(self.w, "commit", "-qm", "base")
-        sh(self.w, "push", "-q", "origin", "trunk")
-        sh(self.w, "remote", "set-head", "origin", "--auto")
-
-    def tearDown(self):
-        shutil.rmtree(str(self.t), ignore_errors=True)
 
     def cli(self, *args):
         buf = io.StringIO()
