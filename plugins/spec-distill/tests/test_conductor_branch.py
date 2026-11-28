@@ -18,13 +18,13 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, rm  # noqa: E402
+from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, StateRepoCopy, copy_repo, rm  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_state as cs  # noqa: E402
 from state_path import state_root  # noqa: E402
 
 
-class Fixture(StateRepo):
+class Fixture(StateRepoCopy):
     def test_two_roadmaps_are_found_and_staged(self):
         out = subprocess.run([sys.executable, str(SCRIPTS / "roadmap_status.py"), "--json", rm(ALPHA)], cwd=str(self.w),
                              env=ENV, capture_output=True, encoding="utf-8").stdout
@@ -52,6 +52,33 @@ class Fixture(StateRepo):
         self.assertEqual(os.environ["GIT_CONFIG_GLOBAL"], "/dev/null")
         self.assertEqual(self.rc("merge-base", "--is-ancestor", "trunk", "feature/a1"), 0)
         self.assertEqual(self.rc("merge-base", "--is-ancestor", "feature/a1", "trunk"), 1)   # 양성 대조 — rc 가 실제로 갈린다
+
+    def test_copies_keep_their_own_remote_and_no_template_path(self):
+        """한 번 지어 복사하는 진입점(copy_repo) — 사본마다 원격은 그 사본의 bare 레포이고, 사본의 어느 파일에도 견본 경로가 없고,
+        작업 폴더 지문이 두 번 같다. 원격 주소는 `file://` 꼴(StateRepo)과 경로 꼴(지휘 원장 Repo) 둘 다 고친다."""
+        tpl = self.t / "tpl"
+        copy_repo(self._tpl, tpl)
+        self.claim(repo=tpl / "w")
+        CB.ensure(tpl / "w", rm(ALPHA), SID)                                     # 견본에 표지 · 상태 브랜치 · 기계 상태를 둔다
+        a, b = self.t / "a", self.t / "b"
+        copy_repo(tpl, a)
+        copy_repo(tpl, b)
+        for c in (a, b):
+            self.assertEqual(self.g("remote", "get-url", "origin", repo=c / "w"), "file://%s" % (c / "o.git"))
+            self.assertEqual(self.snap(c / "w"), self.snap(c / "w"))
+        self.assertTrue((a / "w" / ".claude").is_dir())                         # 양성 대조 — 상태 폴더가 실려 왔다
+        needle = str(tpl).encode("utf-8")
+        left = [str(p) for p in a.rglob("*") if p.is_file() and "objects" not in p.parts and needle in p.read_bytes()]
+        self.assertEqual(left, [])
+        self.g("push", "-q", "origin", "trunk:refs/heads/only-a", repo=a / "w")
+        self.assertEqual(self.g("rev-parse", "refs/heads/only-a", repo=a / "o.git"), self.g("rev-parse", "trunk", repo=a / "w"))   # 양성 대조
+        for other in (b / "o.git", tpl / "o.git", self._tpl / "o.git"):
+            self.assertEqual(self.g("rev-parse", "--verify", "-q", "refs/heads/only-a", repo=other, check=False), "", other)
+        p, q = self.t / "p", self.t / "q"                                       # 경로 꼴 원격
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "trunk", str(p / "o.git")], env=ENV, check=True)
+        subprocess.run(["git", "clone", "-q", str(p / "o.git"), str(p / "w")], env=ENV, capture_output=True, check=True)
+        copy_repo(p, q)
+        self.assertEqual(self.g("remote", "get-url", "origin", repo=q / "w"), str(q / "o.git"))
 
 
 RULE_OK = "# B\n\n```regex\n^(feature|fix)/[a-z0-9][a-z0-9.-]*$|^conductor/[a-z0-9][a-z0-9.-]*$\n```\n"
