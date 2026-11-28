@@ -14,7 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conductor_branch_fixture import ALPHA, OTHER, ROADMAPS, SCRIPTS, SID, StateRepo, rm, roadmap_text  # noqa: E402
+from conductor_branch_fixture import ALPHA, OTHER, ROADMAPS, SCRIPTS, SID, StateRepoCopy, rm, roadmap_text  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import conductor_status as CST  # noqa: E402
@@ -30,11 +30,11 @@ TEAM_RULE = "- [하나] 고친 곳엔 테스트 먼저 · 조건: 역할=worker 
 SPEC = "refs/heads/conductor/%s:refs/remotes/origin/conductor/%s" % (ALPHA, ALPHA)
 
 
-class TeamRepo(StateRepo):
+class TeamRepo(StateRepoCopy):
     """ALPHA 를 team 형식(머리말 layout: team)으로 다시 쓰고 기본 브랜치에 규칙 파일 한 줄을 둔다.
     상태 계산을 거치지 않는 함수(leader_seat · team_status 의 남의 고침 판정)만 이 픽스처로 잰다."""
-    def setUp(self):
-        super().setUp()
+    def build(self):
+        super().build()
         self.team = TL.Team(ROADMAPS, ALPHA)
         head = roadmap_text("알파 — 로드맵", self.ALPHA_BLOCKS).replace("type: roadmap\n", "type: roadmap\nlayout: team\n", 1)
         self.put({rm(ALPHA): head, self.team.rules: TEAM_RULE + "\n"})

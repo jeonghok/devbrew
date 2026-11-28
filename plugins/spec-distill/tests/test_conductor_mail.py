@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, block, rm, roadmap_text  # noqa: E402
+from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepoCopy, block, rm, roadmap_text  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_mail as CM  # noqa: E402
 
@@ -53,10 +53,10 @@ class Shape(unittest.TestCase):
         CM.parse_letter(GOOD.replace("kind: 예고\nabout: src/shared.py\n", "about: src/shared.py\nkind: 배운 것\n"))   # 양성 대조 — 칸의 차례는 가리지 않는다
 
 
-class MailRepo(StateRepo):
+class MailRepo(StateRepoCopy):
     """한 기계가 로드맵 둘을 지휘한다 — 둘 다 표지를 잡고 상태 브랜치를 만들어 둔다."""
-    def setUp(self):
-        super().setUp()
+    def build(self):
+        super().build()
         for name in (ALPHA, BETA):
             self.claim(name)
             CB.ensure(self.w, rm(name), SID)

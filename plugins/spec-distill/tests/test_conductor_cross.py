@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, block, rm, roadmap_text  # noqa: E402
+from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, StateRepoCopy, block, rm, roadmap_text  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_mail as CM  # noqa: E402
 import conductor_state as cs  # noqa: E402
@@ -35,10 +35,10 @@ def manifest(version):
     return '{"name": "x", "version": "%s"}\n' % version
 
 
-class CrossRepo(StateRepo):
+class CrossRepo(StateRepoCopy):
     """ALPHA(나)의 A1 과 BETA 의 B1 이 src/shared.py · plugin.json 을 함께 예약했다. 두 에픽 브랜치가 같은 파일을 바꾸고 같은 판을 잡는다."""
-    def setUp(self):
-        super().setUp()
+    def build(self):
+        super().build()
         self.put({PLUGIN: manifest("1.0.0"), "src/shared.py": "base\n", "README.md": "r\n"})
         self.a1 = self.epic_branch("feature/a1", {"src/shared.py": "a\n", "src/a.py": "a\n", PLUGIN: manifest("1.1.0"), "README.md": "a\n"})
         self.b1 = self.epic_branch("feature/b1", {"src/shared.py": "b\n", "src/b.py": "b\n", PLUGIN: manifest("1.1.0"), "README.md": "b\n"})
@@ -169,8 +169,8 @@ class Quiet(StateRepo):
 
 
 class Show(CrossRepo):
-    def setUp(self):
-        super().setUp()
+    def build(self):
+        super().build()
         for name in (ALPHA, BETA):
             self.claim(name)
             CB.ensure(self.w, rm(name), SID)

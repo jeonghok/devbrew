@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, block, rm, roadmap_text  # noqa: E402
+from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepoCopy, block, rm, roadmap_text  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_ledger as L  # noqa: E402
 import conductor_mail as CM  # noqa: E402
@@ -36,9 +36,9 @@ def cli(repo, *args):
     return p.returncode, p.stdout + p.stderr
 
 
-class StatusRepo(StateRepo):
-    def setUp(self):
-        super().setUp()
+class StatusRepo(StateRepoCopy):
+    def build(self):
+        super().build()
         self.mdir = self.claim()
         CB.ensure(self.w, rm(ALPHA), SID)
         self.team = CB.team_of(self.w, rm(ALPHA))
