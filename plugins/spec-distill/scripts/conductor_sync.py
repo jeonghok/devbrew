@@ -146,9 +146,6 @@ def seg_fetch():
 
 def task_view(roadmap):
     """(보고 | None, 작업 목록 줄들, 표준 오류 글, rc) — `control_plane.py show --tasks` 와 같은 계산."""
-    off = CP.switch_name()
-    if off:
-        return None, [], "꺼져 있다 — %s" % off, 3
     try:
         v = CP.gather(os.getcwd(), roadmap, CP.Deadline(CP.SHOW_BUDGET), {})
     except CP.TimedOut as exc:
