@@ -51,7 +51,7 @@ case_step45_gate() {
   assert_contains "$S45" 'You do not choose or edit it (V1).' "전제: Step 4.5 창이 비지 않았다"
   # 걸음 문장은 뜻 낱말로 잰다(문장 전체를 박지 않는다). 질문 · 선택지 설명의 전문은 재지 않는다.
   assert_contains "$S45" '`lowered:` 값 n 이 1 이상이면' "게이트: lowered: 를 읽는다"
-  assert_contains "$S45" '범위 모드에서도' "게이트: clean 이어도 · 범위 모드에서도 뜬다"
+  assert_contains "$S45" '판정이 clean 이어도, 범위 모드에서도' "게이트: clean 이어도 · 범위 모드에서도 뜬다"
   assert_not_contains "$S45" '반복마다' "게이트: 반복마다 뜬다는 옛 문구가 없다(한 실행은 한 번 지난다 — 위 양성 짝)"
   assert_contains "$S45" '`lowered: 0` 이면 게이트 없이' "게이트: 0 이면 묻지 않는다"
   assert_contains "$S45" 'header: "낮춘 지적",' "게이트: header"

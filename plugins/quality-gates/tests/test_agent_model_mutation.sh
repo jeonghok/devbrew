@@ -40,7 +40,7 @@ if [ -z "$COPY" ] || [ ! -d "$COPY" ]; then no "0 — 사본 폴더를 만들지
 trap 'rm -rf "$COPY"' EXIT
 if cp -R plugins shared "$COPY/" \
    && git -C "$COPY" init -q && git -C "$COPY" config user.email t@t && git -C "$COPY" config user.name t \
-   && git -C "$COPY" add -- plugins shared && git -C "$COPY" commit -qm copy \
+   && git -C "$COPY" add -- plugins shared && git -C "$COPY" -c commit.gpgsign=false commit -qm copy \
    && cd "$COPY" \
    && [ "$(git rev-parse --show-toplevel)" = "$(cd "$COPY" && pwd -P)" ]; then
   ok "0 — 사본 레포 준비 (plugins/ · shared/ · 락의 레포 꼭대기 = 사본)"
