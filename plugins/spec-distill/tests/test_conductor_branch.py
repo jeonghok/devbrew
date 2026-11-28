@@ -18,7 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, StateRepoCopy, copy_repo, rm  # noqa: E402
+from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepoCopy, copy_repo, rm  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_state as cs  # noqa: E402
 from state_path import state_root  # noqa: E402
@@ -91,7 +91,7 @@ RULE_NO = "# B\n\n```regex\n^(feature|fix)/[a-z0-9][a-z0-9.-]*$\n```\n"
 RULE_DOC = "docs/git-workflow/branch-strategy.md"
 
 
-class Names(StateRepo):
+class Names(StateRepoCopy):
     def test_name_branch_and_team_paths(self):
         self.assertEqual(CB.roadmap_name(rm(ALPHA)), ALPHA)
         self.assertEqual((CB.branch_of(ALPHA), CB.ref_of(ALPHA)), ("conductor/" + ALPHA, "refs/heads/conductor/" + ALPHA))
@@ -114,7 +114,7 @@ class Names(StateRepo):
         self.assertIsNotNone(CB.parse_stamp(CB.stamp()))
 
 
-class Availability(StateRepo):
+class Availability(StateRepoCopy):
     def test_default_is_usable(self):
         self.assertIsNone(CB.availability(self.w, rm(ALPHA)))   # 규칙 문서가 없는 레포 — 만든다
 
@@ -204,7 +204,7 @@ class Availability(StateRepo):
         self.assertEqual(seen, {True, False})   # 표가 두 답을 다 지난다
 
 
-class Reading(StateRepo):
+class Reading(StateRepoCopy):
     def test_read_names_and_tips(self):
         trunk = self.g("rev-parse", "trunk")
         self.assertIn("# 알파 — 로드맵", CB.read(self.w, trunk, rm(ALPHA)))
@@ -289,7 +289,7 @@ class Showing(unittest.TestCase):
             self.assertEqual(CB.redact(raw), want, raw)
 
 
-class AvailabilityWithoutAnOrigin(StateRepo):
+class AvailabilityWithoutAnOrigin(StateRepoCopy):
     """기본 브랜치를 몰라 설정 층을 건너뛴 레포 — 설정 파일이 있을 때만 닫는다(P1)."""
 
     def drop_origin(self):
@@ -312,7 +312,7 @@ class AvailabilityWithoutAnOrigin(StateRepo):
         self.assertIsNone(CB.availability(self.w, rm(ALPHA)))
 
 
-class OthersTextCannotBuildPaths(StateRepo):
+class OthersTextCannotBuildPaths(StateRepoCopy):
     def test_team_of_refuses_dot_dot_role_and_bad_names(self):
         for bad in ("..", ".", "inbox", "leader", "jobs", "Alpha", "-x", "a b", "x.lock"):
             with self.assertRaises(CB.BranchError, msg=bad) as c:
@@ -338,7 +338,7 @@ def cli(repo, *args, env=None):
     return p.returncode, p.stdout + p.stderr
 
 
-class Ensure(StateRepo):
+class Ensure(StateRepoCopy):
     def test_creates_an_unrelated_branch_and_touches_no_checkout(self):
         self.claim()
         (self.w / "dirty.txt").write_text("x", encoding="utf-8")
@@ -443,9 +443,9 @@ class Ensure(StateRepo):
         self.assertFalse(os.path.exists(made[0]))                           # 지워졌다
 
 
-class Write(StateRepo):
-    def setUp(self):
-        super().setUp()
+class Write(StateRepoCopy):
+    def build(self):
+        super().build()
         self.claim()
         CB.ensure(self.w, rm(ALPHA), SID)
         self.team = CB.team_of(self.w, rm(ALPHA))
@@ -530,9 +530,9 @@ class Write(StateRepo):
         self.assertEqual(self.snap(d), before)
 
 
-class WriteFloorGuards(StateRepo):
-    def setUp(self):
-        super().setUp()
+class WriteFloorGuards(StateRepoCopy):
+    def build(self):
+        super().build()
         self.claim()
         CB.ensure(self.w, rm(ALPHA), SID)
         self.team = CB.team_of(self.w, rm(ALPHA))
@@ -570,7 +570,7 @@ class WriteFloorGuards(StateRepo):
         self.assertEqual(self.rc("merge-base", "--is-ancestor", root, res.commit, repo=d), 1)          # 관계없는 뿌리는 이력에 들지 않는다
 
 
-class MainCatchesEverything(StateRepo):
+class MainCatchesEverything(StateRepoCopy):
     def test_unexpected_exception_exits_3_with_one_line(self):            # I3
         import contextlib
         import io
@@ -582,7 +582,7 @@ class MainCatchesEverything(StateRepo):
         self.assertIn("RuntimeError", err.getvalue())
 
 
-class GitGateGuards(StateRepo):
+class GitGateGuards(StateRepoCopy):
     def test_push_and_update_ref_refuse_overwriting_forms(self):         # I1
         ref = CB.ref_of(ALPHA)
         bad_push = (("--force", "origin", ref + ":" + ref), ("-f", "origin", ref + ":" + ref), ("--force-with-lease", "origin", ref),
@@ -623,9 +623,9 @@ class WriteBoundary(unittest.TestCase):
         self.assertEqual(CB.Base._fields, ("commit", "read", "names"))
 
 
-class Publish(StateRepo):
-    def setUp(self):
-        super().setUp()
+class Publish(StateRepoCopy):
+    def build(self):
+        super().build()
         self.claim()
         CB.ensure(self.w, rm(ALPHA), SID)
         self.team = CB.team_of(self.w, rm(ALPHA))
@@ -969,7 +969,7 @@ EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 REAL_GIT = CB.git
 
 
-class EnsureRace(StateRepo):
+class EnsureRace(StateRepoCopy):
     def test_a_tip_that_appears_mid_creation_is_reported_not_built_on(self):   # 과제 5 리뷰 M1 · AC1 — 있으면 아무것도 바꾸지 않는다
         self.claim()
         real, appeared = CB._build_commit, []
@@ -986,7 +986,7 @@ class EnsureRace(StateRepo):
         self.assertEqual((r.commit, r.notes), (None, ("있다 — %s(%s)" % (CB.branch_of(ALPHA), appeared[0][:8]),)))
 
 
-class EnsureFetchFails(StateRepo):
+class EnsureFetchFails(StateRepoCopy):
     def test_remote_branch_that_cannot_be_fetched_is_not_recreated(self):   # J6 — 원격에 있으면 둘째 뿌리를 만들지 않는다
         """뒤집으면 붉다 — 받아 오지 못했을 때 뿌리를 만들면 「만들었다」 가 나오고 원격과 관계없는 브랜치가 생긴다."""
         self.claim()
@@ -1023,7 +1023,7 @@ class LetterNames(unittest.TestCase):
         self.assertEqual(c.exception.rc, 2)
 
 
-class PublishGateGuards(StateRepo):
+class PublishGateGuards(StateRepoCopy):
     def test_fetch_and_ls_remote_take_only_the_safe_forms(self):
         for form in (("fetch", "origin", "+refs/heads/trunk:refs/heads/trunk"), ("fetch", "origin", "refs/heads/x"), ("fetch", "origin"),
                      ("fetch", "--upload-pack=touch x", "origin", "+refs/heads/a:refs/remotes/origin/a"),
@@ -1058,9 +1058,9 @@ class PublishBoundary(unittest.TestCase):
         self.assertEqual(CB.NET_TIMEOUT, 60)
 
 
-class Delete(StateRepo):
-    def setUp(self):
-        super().setUp()
+class Delete(StateRepoCopy):
+    def build(self):
+        super().build()
         import conductor_mail as CM
         for name in (ALPHA, BETA):
             self.claim(name)
@@ -1292,7 +1292,7 @@ class Delete(StateRepo):
         self.assertEqual(cstat.leftovers(self.w, rm(BETA))["pending"], 0)                        # 파일이 없으면 0
 
 
-class DeleteGateGuards(StateRepo):
+class DeleteGateGuards(StateRepoCopy):
     def test_delete_forms_are_refused_unless_the_delete_mark_is_given_for_that_exact_form(self):
         ref, oid = CB.ref_of(ALPHA), "a" * 40
         lease = "--force-with-lease=%s:%s" % (ref, oid)
@@ -1344,7 +1344,7 @@ class DeleteBoundary(unittest.TestCase):
         self.assertNotRegex(self.SRC.split("def delete(", 1)[0], r"(?m)^import conductor_status|^from conductor_status")
 
 
-class OwnCommits(StateRepo):   # R3 AC21 · Review Focus 1 · B3
+class OwnCommits(StateRepoCopy):   # R3 AC21 · Review Focus 1 · B3
     def own(self):
         return [r["끝"] for r in cs.load(cs.machine_path(state_root(str(self.w)), rm(ALPHA)), rm(ALPHA))[cs.TRUST]
                 if r["까닭"] == "씀"]
@@ -1400,7 +1400,7 @@ class OwnCommits(StateRepo):   # R3 AC21 · Review Focus 1 · B3
         self.assertNotIn(their_root, self.own())
 
 
-class OldRepoSettingsNotDroppedSilently(StateRepo):   # 과제 2 리뷰 — 「씀」 기록이 옛 `## 레포 설정` 절을 지우면 원장 쓰기와 같은 알림을 낸다
+class OldRepoSettingsNotDroppedSilently(StateRepoCopy):   # 과제 2 리뷰 — 「씀」 기록이 옛 `## 레포 설정` 절을 지우면 원장 쓰기와 같은 알림을 낸다
     def plant(self):
         path = cs.machine_path(state_root(str(self.w)), rm(ALPHA))
         text = cs.render_machine(rm(ALPHA), cs.load(path, rm(ALPHA))) + "\n## 레포 설정\n\n- test_command · make test\n"
@@ -1425,7 +1425,7 @@ class OldRepoSettingsNotDroppedSilently(StateRepo):   # 과제 2 리뷰 — 「�
         self.assertIn(res.commit, own)
 
 
-class SettingsErrorIsZero(StateRepo):   # M25 ② · F14 — 설정 오류면 쓰는 명령이 3 이 아니라 알리고 0 · 표지가 먼저다
+class SettingsErrorIsZero(StateRepoCopy):   # M25 ② · F14 — 설정 오류면 쓰는 명령이 3 이 아니라 알리고 0 · 표지가 먼저다
     def run_cli(self, script, *args):
         p = subprocess.run([sys.executable, str(SCRIPTS / script), "--root", str(self.w), *args],
                            cwd=str(self.w), env=ENV, capture_output=True, encoding="utf-8")
@@ -1484,7 +1484,7 @@ class SettingsErrorIsZero(StateRepo):   # M25 ② · F14 — 설정 오류면 �
             self.assertEqual((rc, self.refs()), (5, refs), (args[0], out))
 
 
-class HandMadeMerge(StateRepo):   # M25 ④ — 다시 얹을 커밋에 부모 둘 이상인 것이 있으면 다시 얹지 않는다
+class HandMadeMerge(StateRepoCopy):   # M25 ④ — 다시 얹을 커밋에 부모 둘 이상인 것이 있으면 다시 얹지 않는다
     def test_a_rejected_write_over_a_hand_made_merge_commit_stops_with_three(self):
         """뒤집으면 붉다 — 검사를 지우면 머지 커밋을 첫 부모에 견줘 다시 얹고 올려 끝난다(원격이 바뀐다)."""
         self.claim()
@@ -1535,7 +1535,7 @@ class DoneStages(unittest.TestCase):   # M27 — 글자로 복제한 목록이 �
         self.assertEqual(CB.DONE_STAGES, RS.DONE)
 
 
-class CommandLineIdentity(StateRepo):   # B2 — 함수 안에서 가져온 모듈이 던진 BranchError 도 그 종료 코드로 끝난다
+class CommandLineIdentity(StateRepoCopy):   # B2 — 함수 안에서 가져온 모듈이 던진 BranchError 도 그 종료 코드로 끝난다
     def test_branch_error_raised_from_a_late_import_keeps_its_code(self):
         p = subprocess.run([sys.executable, str(SCRIPTS / "conductor_branch.py"), "--root", str(self.w),
                             "ensure", "--roadmap", rm(ALPHA), "--session", SID], capture_output=True, encoding="utf-8")
