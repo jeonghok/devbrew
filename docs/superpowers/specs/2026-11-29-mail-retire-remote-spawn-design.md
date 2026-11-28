@@ -141,8 +141,10 @@ next_phase: superpowers:writing-plans
 #### §2.1 자리
 
 - 그 서버의 레포 자리 — 기계 상태에 그 서버의 줄이 있으면 그 값이다. 없으면 이 기계의 레포 자리와 같은 경로다(사용자 「서버마다 같은 경로에 둬 사람이 지정할수도 있고」). 이 기계의 레포가 홈 폴더 아래에 있으면 그 서버의 홈 기준으로 같은 경로다(리더가 정함 — 맥과 리눅스는 홈의 절대경로가 다르다).
-- 사람이 지정한 자리 — 사용자가 말하면 리더가 기계 상태의 새 절 `## 서버 자리`(칸: 서버 · 레포 자리 · 적은 때)에 한 줄로 적는다. 기계 상태는 git 밖이라 서버 이름과 경로가 추적 파일에 실리지 않는다.
-- worktree 와 파일의 자리 — 이 기계의 경로에서 레포 자리만 그 서버의 것으로 바꾼 경로다. 규칙이 하나라 리더가 경로를 따로 정하지 않는다.
+- 사람이 지정한 자리 — 사용자가 말하면 리더가 기계 상태의 새 절 `## 서버 자리`(칸: 서버 · 레포 자리 · 적은 때)에 한 줄로 적는다. 서버 칸은 `hc machine ls` 의 이름이다. 기계 상태는 git 밖이라 서버 이름과 경로가 추적 파일에 실리지 않는다. 기계 상태는 로드맵마다 따로라 지정한 자리는 로드맵마다 적는다(리더가 정함 — 대가: 같은 서버를 로드맵마다 다시 적는다. 기본 자리로 충분하면 적을 것이 없다).
+- 절대경로 — 그 서버의 레포 자리를 절대경로로 쓸 때는 §2.2 의 확인 명령(`git rev-parse --show-toplevel`)이 그 서버에서 낸 값을 쓴다. 담당자의 작업 폴더는 worktree 라 홈 기준 경로를 그대로 실으면 다른 곳으로 풀린다.
+- worktree 와 파일의 자리 — 이 기계의 경로에서 레포 자리만 그 서버의 것으로 바꾼 경로다. 규칙이 하나라 리더가 경로를 따로 정하지 않는다. 과제 글이 싣는 스위트 잠금 경로와 임시 폴더도 같은 규칙으로 바꾼다 — 잠금은 그 서버 안에서 도는 스위트끼리의 잠금이 된다.
+- 플러그인 폴더 — 과제 글의 스크립트 경로(`<SD>`)는 레포 밖이라 위 규칙으로 나오지 않는다. 그 서버에 깔린 spec-distill 플러그인 폴더의 절대경로로 채운다(리더가 정함).
 
 #### §2.2 띄우기 전 확인과 멈춤
 
@@ -150,15 +152,18 @@ next_phase: superpowers:writing-plans
 - `hc exec --on <서버> --cwd <레포 자리> git rev-parse --show-toplevel` 로 레포가 있는지 본다(읽기만 한다).
 - 없거나 명령이 실패하면 띄우지 않고 사용자에게 알린다(사용자 「멈추고 알리는게 맞아」). 레포를 받아 오지 않고, 이 기계에서 대신 띄우지도 않는다 — 어느 쪽으로 갈지는 사용자가 정한다.
 - 있으면 그 서버에서 origin 을 받아 오고 그 브랜치의 worktree 를 만든다. 실패하면 같은 길로 멈춘다. 관문 설정과 규칙은 그 서버 레포의 `origin/HEAD` — 방금 받아 온 것 — 에서 읽힌다.
+- 그 서버의 플러그인 폴더를 찾는다. 찾지 못하면 같은 길로 멈춘다(리더가 정함 — 과제 글을 채울 수 없다).
+- 그 서버의 상태 루트를 그 서버의 스크립트로 먼저 만든다(`state_path.py state-root <레포 자리> --ensure`) — 자기 `.gitignore` 가 함께 생겨, 리더가 그 아래에 쓰는 파일이 그 레포의 추적 안 된 파일로 보이지 않는다.
+- 이 기계에도 그 브랜치의 worktree 를 지금처럼 둔다 — 리더가 기록을 쓰는 자리다. 담당자가 도는 동안 리더는 그 브랜치에 쓰지 않는다는 지금 규칙 그대로이고, 담당자가 돌아오면 origin 에서 받아 와 ff 로 맞춘 뒤 쓰고 올린다(리더가 정함).
 
 #### §2.3 파일이 닿는 길
 
 리더가 나른다. 스크립트는 고치지 않는다 — 이 기계의 스크립트는 지금처럼 이 기계의 파일만 읽는다.
 
 - 보낼 때 — 보낸 글 파일을 `hc file write --on <서버> <경로>` 로 그 서버에 쓴 뒤 `hc run --on <서버> --cwd <그 서버의 worktree>` 로 띄운다(나머지는 지금 꼴 그대로). 꼬리가 싣는 경로는 모두 §2.1 의 바꾼 경로다.
-- 받을 때 — 담당자의 한 줄이 가리키는 파일(결과 · 물음 · 막힘 · 멈춤)과 사용자 말 파일을 `hc file read --on <서버> <경로>` 로 읽어 이 기계의 같은 폴더에 같은 이름으로 둔다. 그 뒤의 일은 이 기계의 파일로 한다.
-- 파일로 보내는 답과 고칠 글도 같은 명령으로 그 서버에 쓴다.
-- 브랜치 — 꼬리에 「리더에게 알리기 전에 브랜치를 origin 에 올린다」 한 줄을 더한다(다른 서버일 때만). 리더는 알림을 받으면 origin 에서 그 브랜치를 받아 온다. team 형식의 결과 파일은 과제 브랜치의 파일이라 이 길로 온다.
+- 받을 때, worktree 밖의 파일 — 옛 형식의 결과 파일 · 물음 파일 · 멈춤 파일 · 사용자 말 파일은 `hc file read --on <서버> <경로>` 로 읽어 이 기계의 같은 폴더에 같은 이름으로 둔다. 그 뒤의 일은 이 기계의 파일로 한다.
+- 받을 때, worktree 안의 파일 — team 형식의 결과 파일과 막힘 파일 · 설계 · 계획은 브랜치로 온다. 꼬리에 「리더에게 알리기 전에 커밋하지 않은 결과 · 막힘 파일을 커밋하고 브랜치를 origin 에 올린다」 한 줄을 더한다(다른 서버일 때만). 리더는 알림을 받으면 origin 에서 그 브랜치를 받아 온다.
+- 파일로 보내는 답과 고칠 글도 `hc file write` 로 그 서버에 쓴다.
 - 리더 주소 — 꼬리의 리더 주소는 그 서버에서 닿는 꼴로 채운다(hc 안내서에서 읽는다).
 
 과제 글 · 물음 · 사용자 말을 git 브랜치로 나르지 않는다 — 공개 원격에 사용자 말과 물음이 올라간다.
@@ -166,8 +171,8 @@ next_phase: superpowers:writing-plans
 #### §2.4 적기와 거두기
 
 - 기계 상태 `## 살아 있는 agent` 의 worktree 칸과 `## 자원` 의 경로 칸은 `<서버>:<경로>` 로 적는다.
-- 세션을 닫은 뒤 그 서버의 worktree 와 그 서버에 쓴 파일을 `hc exec --on <서버>` 로 지우고 자원 줄을 뺀다.
-- 자원 정리 명령(`ledger cleanup-check` · `cleanup`)은 `<서버>:<경로>` 꼴 줄에서 이 기계의 파일을 지우지 않는다.
+- 거두는 때는 이 기계와 같다 — 세션을 닫을 때는 세션과 표의 줄만 내리고, 그 서버의 worktree 와 그 서버에 쓴 파일은 머지 뒤(걸음 6)에 `hc exec --on <서버>` 로 지우고 자원 줄을 뺀다. 계획 세션과 구현 세션이 같은 worktree 를 이어 쓴다.
+- 자원 정리 명령(`ledger cleanup-check` · `cleanup`)은 `<서버>:<경로>` 꼴 경로에서 이 기계의 파일을 지우지 않는다 — 지금도 그 글자를 없는 경로로 판정한다. 그 동작을 테스트로 못 박는다.
 
 #### §2.5 지시서의 자리와 「돌려 보지 않았다」 줄
 
@@ -175,7 +180,7 @@ next_phase: superpowers:writing-plans
 
 > 이 절은 서버가 붙은 환경에서 돌려 보지 않았다 — 처음 쓸 때는 명령마다 결과를 보고, 아래와 다르게 돌면 멈춰 사용자에게 알린다.
 
-`references/conducting-step-4.md` 에는 다른 서버 담당자의 알림을 받았을 때 그 절을 따른다는 한 줄만 둔다. README 와 CHANGELOG 도 돌려 보지 않았다는 것을 적는다.
+`references/conducting-step-4.md`(돌아오기)와 `references/conducting-step-6.md`(머지 뒤 거두기)에는 다른 서버의 담당자면 그 절을 따른다는 한 줄씩만 둔다. README 와 CHANGELOG 도 돌려 보지 않았다는 것을 적는다.
 
 돌려 보지 못해 모르는 것 여섯 — `--cwd` 에 준 홈 기준 경로가 그 서버의 홈에서 풀리는지 · 다른 서버의 자식이 `hc ls` 에 이 리더의 자식으로 뜨는지(맞추기의 세션 담당자 구간이 그것으로 견준다 — 뜨지 않으면 그 구간이 「견줄 줄」 이상을 낸다) · 다른 서버의 담당자가 리더에게 보내는 주소의 꼴 · 리더가 끝날 때 다른 서버의 담당자도 끝나는지 · 그 서버의 claude 가 띄워졌을 때 뜨는 창 · 큰 파일의 `hc file` 왕복.
 
@@ -212,7 +217,7 @@ next_phase: superpowers:writing-plans
 | E1 | 다른 기계의 저장소에서 관문 설정을 어느 ref 에서 읽을지 · 다른 서버에서의 자리와 권한 | ref 는 §2.2(그 서버 레포의 `origin/HEAD` — 띄우기 전에 받아 온 것) · 자리는 §2.1 · 권한은 정하지 않기로 했다(§3) |
 | E1 | 세션 길의 파일 창구가 다른 서버의 담당자에게 닿는 길 | §2.3 — 리더가 hc 의 파일 명령으로 나른다 |
 | E1 | 의존 표에서 herdr-core 의 판을 재는 행 | §2.6 |
-| R3 | 기계 상태가 없는 곳에서 시작 묶음을 돌리면 규칙 사본을 만든 커밋이 모두 확인되지 않은 남의 고침이 된다 — 「확인한 끝」 을 넘길 길 | 하지 않는다(리더가 정함). 지금 동작은 닫히는 쪽이다 — 시작 묶음이 멈추지 않고 「남의 고침을 재지 못했다」 알림 한 줄과 함께 기본 브랜치의 규칙을 읽는다. 대가: 리더가 아직 PR 로 올리지 않은 규칙 고침은 다른 서버의 담당자에게 닿지 않는다 |
+| R3 | 기계 상태가 없는 곳에서 시작 묶음을 돌리면 규칙 사본을 만든 커밋이 모두 확인되지 않은 남의 고침이 된다 — 「확인한 끝」 을 넘길 길 | 하지 않는다(리더가 정함). 지금 동작은 닫히는 쪽이다 — 그 서버에는 기계 상태가 없어 규칙 사본의 커밋이 모두 확인되지 않은 남의 고침으로 세어지고, 시작 묶음은 멈추지 않고 「확인되지 않은 남의 고침 N」 알림 한 줄과 함께 기본 브랜치의 규칙을 읽는다. 대가: 리더가 아직 PR 로 올리지 않은 규칙 고침은 다른 서버의 담당자에게 닿지 않는다 |
 
 ## 있는 것 검토
 
@@ -254,10 +259,10 @@ next_phase: superpowers:writing-plans
 계획 2.
 
 - AC10. 기계 상태에 `## 서버 자리` 절(서버 · 레포 자리 · 적은 때)이 있고 `ledger add` 로 적고 `ledger drop` 으로 뺀다. 그 절이 없는 옛 기계 상태 파일은 그대로 읽힌다.
-- AC11. `conductor-dispatch.md` 의 `## 세션 담당자` 에 `### 다른 서버에서 띄울 때` 가 있고 §2.5 의 첫 줄 · 자리 규칙 · 띄우기 전 확인 · 「없으면 띄우지 않고 사용자에게 알린다」 · 파일을 쓰고 읽어 오는 명령 · 브랜치를 올리는 꼬리 줄 · 적기와 거두기를 싣는다. 「다른 서버에서 띄우는 자리는 이 절이 다루지 않는다」 가 없다.
-- AC12. 그 절에 서버 안 권한과 git 에 없는 파일을 다루는 문장이 없다.
-- AC13. `conducting-step-4.md` 가 다른 서버 담당자의 알림을 받았을 때 그 절을 가리킨다.
-- AC14. `ledger cleanup-check` 와 `cleanup` 이 경로가 `<서버>:<경로>` 꼴인 자원 줄에서 이 기계의 파일을 지우지 않는다.
+- AC11. `conductor-dispatch.md` 의 `## 세션 담당자` 에 `### 다른 서버에서 띄울 때` 가 있고 §2.5 의 첫 줄 · 자리 규칙 · 띄우기 전 확인 · 「없으면 띄우지 않고 사용자에게 알린다」 · 플러그인 폴더와 상태 루트 · 파일을 쓰고 읽어 오는 명령 · 커밋하고 브랜치를 올리는 꼬리 줄 · 적기와 거두는 때를 싣는다. 「다른 서버에서 띄우는 자리는 이 절이 다루지 않는다」 가 없다.
+- AC12. 그 절에 서버 안 권한과 사용자의 git 밖 파일(데이터 · env · secret)을 다루는 문장이 없다.
+- AC13. `conducting-step-4.md` 와 `conducting-step-6.md` 가 다른 서버의 담당자일 때 그 절을 가리킨다.
+- AC14. `ledger cleanup-check` 와 `cleanup` 이 `<서버>:<경로>` 꼴 경로에서 이 기계의 파일을 지우지 않는다(지금 동작을 못 박는 테스트 — 코드 고침이 없을 수 있다).
 - AC15. `dependencies.md` 의 표에 `herdr-core` 행(강도 `기록`)이 있고 `check_deps.py measure` 가 `hc --version` 으로 그 행의 판 칸을 쓴다. hc 가 없으면 그 행을 그대로 두고 알린다. `## 권장 도구` 절에 「재지 않는다」 문장이 없다. 어느 진입 확인도 이 행을 부르지 않는다.
 - AC16. README 와 CHANGELOG 가 다른 서버 길을 적고, 서버가 붙은 환경에서 돌려 보지 않았다는 것을 적는다. 판이 올랐다.
 
@@ -265,9 +270,9 @@ next_phase: superpowers:writing-plans
 
 경로는 따로 적지 않으면 `plugins/spec-distill/` 아래다. † 는 로드맵 E3 블록의 경로 예약에 없는 파일이다.
 
-계획 1 — 지운다: `scripts/conductor_mail.py` · `tests/test_conductor_mail.py` †. 고친다: `scripts/conductor_status.py` · `scripts/conductor_sync.py` · `scripts/conductor_branch.py` · `references/conducting.md` · `references/conducting-step-1.md` · `references/conductor-state-branch.md` · `references/redecompose.md` · `references/roadmap-ontology.md` · `references/team-files.md` · `README.md` · `CHANGELOG.md` † · `.claude-plugin/plugin.json` † · `docs/git-workflow/branch-strategy.md`(레포 루트). 테스트 †: `tests/test_conductor_branch.py` · `test_conductor_cross.py` · `test_conductor_status.py` · `test_conductor_sync.py` · `test_conductor_state_branch_docs.py` · `test_conductor_state_branch_e2e.sh` · `test_repo_literals.sh`(대상 목록에서 지운 파일을 뺀다) · `test_roadmap_ontology.py`(편지 머리 칸을 가져오는 줄 · 객체 · 핀).
+계획 1 — 지운다: `scripts/conductor_mail.py` · `tests/test_conductor_mail.py` †. 고친다: `scripts/conductor_status.py` · `scripts/conductor_sync.py` · `scripts/conductor_branch.py` · `references/conducting.md` · `references/conducting-step-1.md` · `references/conductor-state-branch.md` · `references/redecompose.md` · `references/roadmap-ontology.md` · `references/team-files.md` · `README.md` · `CHANGELOG.md` † · `.claude-plugin/plugin.json` † · `docs/git-workflow/branch-strategy.md`(레포 루트). 테스트 †: `tests/test_conductor_branch.py` · `test_conductor_cross.py` · `test_conductor_status.py` · `test_conductor_sync.py` · `test_conductor_state_branch_docs.py` · `test_conductor_state_branch_e2e.sh` · `test_repo_literals.sh`(대상 목록에서 지운 파일을 뺀다) · `test_roadmap_ontology.py`(편지 머리 칸을 가져오는 줄 · 객체 · 핀) · `test_conducting_loop.sh`(걸음 1 의 문장).
 
-계획 2 — 고친다: `references/conductor-dispatch.md` · `references/conducting-step-4.md` · `scripts/conductor_state.py` · `scripts/conductor_ledger.py`(AC14 가 고침을 요구할 때만) · `dependencies.md` · `shared/deps/check_deps.py` †(레포 루트 — `scripts/check_deps.py` 가 이 파일의 링크다) · `README.md` · `CHANGELOG.md` † · `.claude-plugin/plugin.json` †. 테스트 †: `tests/test_conductor_dispatch_reference.sh` · `tests/test_conductor_ledger.py` · `tests/test_conductor_state.py`(있으면) · `shared/tests/test_check_deps.py`(레포 루트).
+계획 2 — 고친다: `references/conductor-dispatch.md` · `references/conducting-step-4.md` · `references/conducting-step-6.md` † · `scripts/conductor_state.py` · `scripts/conductor_ledger.py`(AC14 가 고침을 요구할 때만) · `dependencies.md` · `shared/deps/check_deps.py` †(레포 루트 — `scripts/check_deps.py` 가 이 파일의 링크다) · `README.md` · `CHANGELOG.md` † · `.claude-plugin/plugin.json` †. 테스트 †: `tests/test_conductor_dispatch_reference.sh` · `tests/test_conductor_ledger.py` · `tests/test_conductor_state.py`(있으면) · `shared/tests/test_check_deps.py`(레포 루트).
 
 고치지 않는 것: `scripts/team_layout.py`(§1.1) · `scripts/start_bundle.py` · `scripts/team_status.py`(받은 넘김 — 지금 동작을 둔다. 예약에는 있다) · `scripts/leader_seat.py` · `skills/epic-conductor/SKILL.md`.
 
@@ -330,8 +335,8 @@ next_phase: superpowers:writing-plans
 
 ## Handoff Context
 
-- **승인 질문 앞에 보일 것.** 리더가 묻지 않고 정한 것(본문의 「리더가 정함」 — 남은 편지 파일을 지우지 않는다 · 폴더 이름 상수를 둔다 · 홈 기준 같은 경로 · 「확인한 끝」 을 넘기지 않는다 · 계획 1 의 판은 major) · `## 있는 것 검토` 표.
-- **승인 뒤 재분해로 할 일.** `## Files to Modify` 에서 † 가 붙은 파일 가운데 테스트 · CHANGELOG · 판 파일이 아닌 것(`shared/deps/check_deps.py`)을 로드맵 E3 블록의 경로 예약에 더한다.
+- **승인 질문 앞에 보일 것.** 리더가 묻지 않고 정한 것(본문의 「리더가 정함」 — 남은 편지 파일을 지우지 않는다 · 폴더 이름 상수를 둔다 · 홈 기준 같은 경로 · 지정한 자리는 로드맵마다 적는다 · 플러그인 폴더를 못 찾아도 멈춘다 · 이 기계에도 worktree 를 둔다 · 「확인한 끝」 을 넘기지 않는다 · 계획 1 의 판은 major) · `## 있는 것 검토` 표.
+- **승인 뒤 재분해로 할 일.** `## Files to Modify` 에서 † 가 붙은 파일 가운데 테스트 · CHANGELOG · 판 파일이 아닌 것(`shared/deps/check_deps.py` · `references/conducting-step-6.md`)을 로드맵 E3 블록의 경로 예약에 더한다.
 - **계획을 보내는 조건.** E2 계획 1(PR #341)이 머지된 뒤. 계획 2 는 계획 1 이 머지된 뒤.
 - **계획 1 이 머지된 뒤 리더가 할 일.** 살아 있는 다른 로드맵의 리더 세션에 편지를 걷었다는 것을 알린다(§1.3).
 - **남는 것(막지 못하고 공시로만 드러나는 것).** 옛 판의 리더가 보낸 편지가 걷은 판의 리더에게 보이지 않는다 · 옛 판이 새 현황판을 「검사 불가」 로 낸다 · 다른 서버 길 전체가 돌려 보지 않은 것이다 · 리더가 PR 로 올리지 않은 규칙 고침은 다른 서버의 담당자에게 닿지 않는다.
@@ -349,8 +354,10 @@ next_phase: superpowers:writing-plans
 - 2026-11-29 사용자 · 설계 대화 — 다른 서버의 자리는 서버마다 같은 경로이고 사람이 지정할 수도 있다 — 「서버마다 같은 경로에 둬 사람이 지정할수도 있고」
 - 2026-11-29 사용자 · 설계 대화 — 그 서버에 레포가 없으면 멈추고 알린다(받아 오기 · 이 기계에서 돌리기를 받지 않음) — 「멈추고 알리는게 맞아」
 - 2026-11-29 사용자 · 설계 대화 — 짓는 길은 가(에픽 하나 · 계획 둘 · 다른 서버 쪽은 돌려 보지 않은 채 머지). 풀어 두는 것(git 에 없는 파일 · 권한)은 산출물에 언급하지 않는다 — 「가로 가자, 풀어둘거라면 굳이 언급하지 말자 권한도,」
-- 2026-11-29 리더 · 설계 — 남은 편지 파일을 지우지 않는다 · 폴더 이름 상수를 둔다 · 옛 현황판 꼴을 읽는다 · 홈 기준 같은 경로 · 파일은 리더가 hc 의 파일 명령으로 나른다 · 「확인한 끝」 을 넘기지 않는다 · 계획 1 의 판은 major.
+- 2026-11-29 리더 · 설계 — 남은 편지 파일을 지우지 않는다 · 폴더 이름 상수를 둔다 · 옛 현황판 꼴을 읽는다 · 홈 기준 같은 경로 · 지정한 자리는 로드맵마다 적는다 · 파일은 리더가 hc 의 파일 명령으로 나른다 · 플러그인 폴더를 못 찾아도 멈춘다 · 이 기계에도 worktree 를 두고 리더는 거기에 기록한다 · 거두는 때는 이 기계와 같다 · 「확인한 끝」 을 넘기지 않는다 · 계획 1 의 판은 major.
 
 ## 지휘 기록
 
 - 2026-11-29 설계 대화 — 조사 담당 둘(Sonnet · 읽기 전용)의 보고와 리더가 직접 읽은 코드로 썼다. 조사 보고와 달리 리더가 찾은 것 하나: 현황판의 가리기가 편지 스크립트의 함수(`private_roots`)를 쓴다 — 스크립트를 지우면 함수를 옮겨야 한다. 로드맵 E3 블록은 설계 대화의 결정에 맞춰 PR #348 로 다시 썼다.
+- 2026-11-29 설계문서 점검(builder check · 하위 agent · opus · 읽기 전용) — 계획 전에 답이 필요하다는 물음 여섯과 코드 · 문서 안 어긋남 넷을 받았다. 사용자 몫은 없었다 — 모두 다른 서버 쪽의 「어떻게」 다. 리더가 정해 문서에 넣은 것: 리더가 기록하는 자리(이 기계의 worktree · 지금의 「도는 동안 쓰지 않는다」 규칙 그대로) · 과제 글의 레포 밖 경로(플러그인 폴더는 그 서버의 것 · 스위트 잠금과 임시 폴더는 같은 경로 규칙) · 그 서버의 상태 루트를 스크립트로 먼저 만든다 · 거두는 때(이 기계와 같이 머지 뒤) · 절대경로의 출처(확인 명령의 출력) · worktree 안 파일은 브랜치로 온다 · 서버 자리 절은 로드맵마다.
+- 같은 점검이 짚어 고친 어긋남: 기계 상태가 없는 서버에서 나오는 알림은 「재지 못했다」 가 아니라 「확인되지 않은 남의 고침 N」 이다 · 자원 정리 명령은 지금도 그 꼴 경로를 없는 경로로 판정한다(AC14 는 못 박는 테스트) · 걸음 1 문장을 무는 테스트를 고칠 파일에 더했다.
