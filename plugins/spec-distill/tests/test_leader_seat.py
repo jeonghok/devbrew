@@ -725,7 +725,7 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
         path.write_text(path.read_text(encoding="utf-8") + "\n## 확인한 끝\n\n| 끝 | 까닭 | 때 | 세션 |\n|---|---|---|---|\n| x | 씀 | - | - |\n", encoding="utf-8")
         self.assertEqual(self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)[0], 3)
 
-    # ── 계획 밖으로 더한 것 — 경합 · 남의 머지 · 보이는 글 · 명령줄 종료 코드 · settle 의 줄이기 ──
+    # ── 경합 · 남의 머지 · 보이는 글 · 명령줄 종료 코드 · settle 의 줄이기 ──
 
     def test_foreign_edit_landing_during_rules_add_stays_unconfirmed(self):   # 검사와 올리기 사이에 원격에 든 남의 고침
         theirs = self.foreign_edit("race", fetch=False)   # 원격에만 있다 — rules-add 의 검사는 보지 못한다

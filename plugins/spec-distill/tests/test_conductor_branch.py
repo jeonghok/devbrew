@@ -561,7 +561,7 @@ class WriteFloorGuards(StateRepoCopy):
         d = self.clone("sh2", "--depth", "1", "--no-local")
         self.claim(repo=d)
         remote_before = self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o)
-        root = self.g("commit-tree", EMPTY_TREE, "-m", "관계없는 뿌리", repo=d)   # 받아 오는 길은 Publish 가 잰다 — 관계없는 뿌리는 손으로 둔다
+        root = self.g("commit-tree", EMPTY_TREE, "-m", "관계없는 뿌리", repo=d)   # ensure 는 원격 끝을 받아 온다 — 관계없는 뿌리는 손으로 둔다
         self.g("update-ref", CB.ref_of(ALPHA), root, repo=d)
         res = CB.write(d, rm(ALPHA), SID, lambda base: {self.team.status: "덮으려 한다\n"}, "STATUS")
         self.assertEqual((res.pushed, res.onto), (True, remote_before))                       # 거절된 뒤 원격 끝 위에 다시 만들었다

@@ -2180,7 +2180,7 @@ class TeamRecords(Repo):   # R1 AC16
         self.assertIn("record --human", out)
         self.assertEqual(intent.read_bytes(), before)
 
-    def test_old_args_open_while_the_gate_is_off(self):   # 옛 인자 막기가 관문이 꺼져도 늘 적용되는 경우
+    def test_old_args_open_while_the_gate_is_off(self):   # 붉어지는 변이: 옛 인자 막기가 관문이 꺼져도 늘 적용된다
         intent, _design = team_tree(self)
         (self.w / ".devbrew.md").write_text("---\nhuman_gate: 끔\n---\n", encoding="utf-8")
         sh(self.w, "add", ".devbrew.md")
