@@ -56,6 +56,8 @@ class Fixture(StateRepoCopy):
     def test_copies_keep_their_own_remote_and_no_template_path(self):
         """한 번 지어 복사하는 진입점(copy_repo) — 사본마다 원격은 그 사본의 bare 레포이고, 사본의 어느 파일에도 견본 경로가 없고,
         작업 폴더 지문이 두 번 같다. 원격 주소는 `file://` 꼴(StateRepo)과 경로 꼴(지휘 원장 Repo) 둘 다 고친다."""
+        self.assertEqual((self.w.parent, self.o.parent), (self.t, self.t))     # 케이스의 속성 경로가 견본이 아니라 이 사본 아래다
+        tpl_refs = self.refs(repo=self._tpl / "o.git")
         tpl = self.t / "tpl"
         copy_repo(self._tpl, tpl)
         self.claim(repo=tpl / "w")
@@ -79,6 +81,9 @@ class Fixture(StateRepoCopy):
         subprocess.run(["git", "clone", "-q", str(p / "o.git"), str(p / "w")], env=ENV, capture_output=True, check=True)
         copy_repo(p, q)
         self.assertEqual(self.g("remote", "get-url", "origin", repo=q / "w"), str(q / "o.git"))
+        self.g("push", "-q", "origin", "trunk:refs/heads/only-case")
+        self.assertEqual(self.g("rev-parse", "refs/heads/only-case", repo=self.o), self.g("rev-parse", "trunk"))   # 양성 대조
+        self.assertEqual(self.refs(repo=self._tpl / "o.git"), tpl_refs)       # 케이스의 push 가 견본 원격에 닿지 않는다
 
 
 RULE_OK = "# B\n\n```regex\n^(feature|fix)/[a-z0-9][a-z0-9.-]*$|^conductor/[a-z0-9][a-z0-9.-]*$\n```\n"
