@@ -32,10 +32,8 @@ def dead_pid() -> int:
 class Lock(unittest.TestCase):
     def setUp(self):
         self.t = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(self.t), True)
         self.d = sl.lock_path(self.t / "machine")
-
-    def tearDown(self):
-        shutil.rmtree(str(self.t), ignore_errors=True)
 
     def own(self, text):
         self.d.mkdir(parents=True, exist_ok=True)
