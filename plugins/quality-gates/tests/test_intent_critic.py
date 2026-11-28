@@ -628,6 +628,58 @@ class TestReadTracked(unittest.TestCase):
         self.assertIsNone(io_.frontmatter_value("---\nn: [\n---\n", "n"))
 
 
+class TestHeadKeys(unittest.TestCase):
+    """설계문서 · 바뀐 의도 문서의 머리 키 — 새 `source_intent` 와 옛 `source_interview` 를 함께 읽는다."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        root = cls.R = cls.tmp.name
+        _git_repo(root)
+        files = {
+            "docs/A.md": _fm(type="epic-bundle") + "## 6. 사용자 원문\nA-quote-token\n",
+            "docs/B.md": _fm(type="epic-bundle") + "## 6. 사용자 원문\nB-quote-token\n",
+            "docs/spec_new.md": _fm(source_intent="docs/A.md"),
+            "docs/spec_old.md": _fm(source_interview="docs/A.md"),
+            "docs/spec_both.md": _fm(source_intent="docs/A.md", source_interview="docs/B.md"),
+            "docs/changed_new.md": _fm(source_intent="docs/A.md"),
+            "docs/changed_old.md": _fm(source_interview="docs/A.md"),
+        }
+        for rel, text in files.items():
+            Path(root, rel).parent.mkdir(parents=True, exist_ok=True)
+            Path(root, rel).write_text(text, encoding="utf-8")
+        _git(root, "add", "docs")
+        _git(root, "commit", "-q", "-m", "fixture")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def _o(self, specs=(), changed=()):
+        return io_.build_origin(self.R, "HEAD", "HEAD", None, list(specs), changed_docs=list(changed))
+
+    def test_default_markers_have_both_head_keys(self):
+        self.assertIn("source_intent", io_.DEFAULT_MARKERS)
+        self.assertIn("source_interview", io_.DEFAULT_MARKERS)
+
+    def test_origin_follows_source_intent(self):
+        self.assertIn("A-quote-token", self._o(["docs/spec_new.md"])["origin"])
+
+    def test_origin_follows_source_interview(self):
+        self.assertIn("A-quote-token", self._o(["docs/spec_old.md"])["origin"])
+
+    def test_origin_prefers_new_key(self):
+        o = self._o(["docs/spec_both.md"])
+        self.assertIn("A-quote-token", o["origin"])
+        self.assertNotIn("B-quote-token", o["origin"])
+
+    def test_changed_doc_follows_source_intent(self):
+        self.assertIn("A-quote-token", self._o(changed=["docs/changed_new.md"])["origin"])
+
+    def test_changed_doc_follows_source_interview(self):
+        self.assertIn("A-quote-token", self._o(changed=["docs/changed_old.md"])["origin"])
+
+
 class TestOriginLink(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -1093,16 +1145,19 @@ ID1 = SRC + "#D1#방향"
 
 
 class TestGate(unittest.TestCase):
-    def test_kill_switch_first(self):
-        for path in ("trivia", "final"):
-            with tempfile.TemporaryDirectory() as rd:
-                p = _cli("gate", "--rd", rd, "--path", path, env=_env(**{KILL: "1"}))
-                self.assertEqual(p.returncode, 0, p.stderr)
-                self.assertEqual(_last(p), "intent-critic 꺼짐(kill switch)")
-                text, block = _return_block(rd)
-                self.assertEqual((block["status"], block["reason"]), ("skipped", "kill-switch"))
-                self.assertEqual(block["questions"], [])
-                self.assertFalse(os.path.exists(os.path.join(rd, "result.md")))
+    def test_retired_switches_do_not_skip(self):
+        # 은퇴한 의도 점검 끄기 · 통째 끄기는 더 듣지 않는다 — 켜도 final 이면 실행 줄을 낸다.
+        # 짝: 같은 환경에서 건너뛰는 길(trivia)은 평소의 건너뜀 줄을 낸다.
+        for env in ({KILL: "1"}, {GLOBAL_KILL: "1"}):
+            with self.subTest(env=env):
+                with tempfile.TemporaryDirectory() as rd:
+                    p = _cli("gate", "--rd", rd, "--path", "final", env=_env(**env))
+                    self.assertEqual(p.returncode, 0, p.stderr)
+                    self.assertEqual(p.stdout, "intent-gate: run\n")
+                    self.assertFalse(os.path.exists(os.path.join(rd, "intent-return.md")))
+                with tempfile.TemporaryDirectory() as rd:
+                    p = _cli("gate", "--rd", rd, "--path", "trivia", env=_env(**env))
+                    self.assertEqual(_last(p), "intent-critic — 건너뜀(작은 수정 — trivia)")
 
     def test_paths(self):
         cases = {"aborted": "intent-critic — 건너뜀(멈춘 실행)",
@@ -1164,8 +1219,8 @@ class TestConfig(unittest.TestCase):
                              "max_bytes": "120000", "max_bytes_source": "default",
                              "other_teams_max_bytes": "80000",
                              "other_teams_max_bytes_source": "default",
-                             "intent_doc_markers": "source_interview,roadmap,source_brief,"
-                                                   "type=roadmap,type=epic-bundle",
+                             "intent_doc_markers": "source_intent,source_interview,roadmap,"
+                                                   "source_brief,type=roadmap,type=epic-bundle",
                              "intent_doc_markers_source": "default"})
         env = _env(**{ENV_DIR: "notes/answers", ENV_MAX: "5000"})
         c = self._config(env)
@@ -1370,7 +1425,7 @@ class TestPrepare(unittest.TestCase):
             _write("broken\n", tree, ANS_DIR, "2.md")
             p = self._prep([], tree_root=tree)
             self.assertIn("읽지 못한 답 파일 1", p.stdout.splitlines())
-            self.assertIn("- %s · 의도다 · 관찰: 3\t근거" % IDENT,
+            self.assertIn("- %s · 의도다 · 질문: Q? · 관찰: 3 근거" % IDENT,
                           self._f("intent-answered.md").splitlines())
 
     def test_missing_config_is_rc4(self):
@@ -2881,7 +2936,7 @@ PERSONA_RULES = (
     # 이미 답한 질문 (§5)
     "`<answered>` 를 보고 후보를 스스로 빼지 않는다.",
     "거르는 곳은 스크립트 한 곳이다.",
-    "`same_as` 칸에 그 정체를 글자 그대로 적는다",
+    "`same_as` 칸에 그 줄의 첫 칸(열쇠 또는 정체)을 글자 그대로 적는다",
     "관찰이 지금 달라졌다고 볼 때만 `observation_changed` 를 단다",
     "둘 중 하나라도 빠지면 다시 묻지 않는다.",
     # 출력 계약
@@ -2961,6 +3016,84 @@ class TestPersona(unittest.TestCase):
         for bad in SELF_CAP_TOKENS:
             with self.subTest(bad=bad):
                 self.assertNotIn(bad, rest)
+
+    def test_question_field_is_one_sentence(self):
+        """question 칸 지시는 한 문장 + 직접 확인 줄이다 — 한두 문장 옛 글이 본문에 없다."""
+        _fm, body = self._split()
+        want = (
+            "- `question` — 사용자에게 묻는 질문 한 문장. 처음 보는 사람이 읽을 쉬운 말로 쓰고, "
+            "번호는 괄호 안에만 둔다.\n"
+            "  읽어서 본 근거뿐이라 확신이 서지 않으면 그 뒤에 줄을 바꿔 "
+            "「여기는 직접 확인해 보세요 — <어디 · 어떻게>」 한 줄을 단다 —\n"
+            "  사람이 직접 열어 보거나 써 볼 자리와 방법이다. "
+            "따로 된 칸은 없고 `question` 글의 일부다."
+        )
+        self.assertEqual(body.count(want), 1)
+        self.assertEqual(body.count("한두 문장"), 0)
+
+    def test_direct_check_line_keeps_the_old_condition(self):
+        """직접 확인 줄을 다는 조건은 옛 조건(읽은 근거뿐이라 확신이 없을 때)이다 — 「자리가 있으면」 조건은 본문에 없다."""
+        _fm, body = self._split()
+        restored = "읽어서 본 근거뿐이라 확신이 서지 않으면 그 뒤에 줄을 바꿔 「여기는 직접 확인해 보세요"
+        self.assertEqual(body.count(restored), 1)
+        self.assertEqual(body.count("직접 확인해 볼 자리가 있으면"), 0)
+        self.assertEqual(body.count("여기는 직접 확인해 보세요"), 1)
+
+    def test_output_example_questions_are_one_sentence(self):
+        """출력 예시의 question 값은 모두 질문 한 문장이다 — 예시는 정확히 셋(공허 통과 방지)."""
+        import re
+        _fm, body = self._split()
+        values = re.findall(r'^\s+question: "([^"\n]*)"\s*$', body, re.M)
+        self.assertEqual(len(values), 3, values)
+        for value in values:
+            with self.subTest(question=value):
+                self.assertEqual(value.count("?"), 1)
+                self.assertTrue(value.endswith("?"), value)
+                self.assertNotIn(".", value)
+
+    def test_why_field_instruction(self):
+        """why 칸 지시 — 정확히 한 번, question 줄 뒤에 있다."""
+        _fm, body = self._split()
+        want = ("- `why` — 이 질문의 답에 따라 무엇이 달라지는지를 처음 보는 사람이 읽을 쉬운 말 "
+                "한 문장으로. 번호는 괄호 안에만 둔다.")
+        self.assertEqual(body.count(want), 1)
+        q = body.index("- `question` —")
+        self.assertGreater(body.index(want), q)
+
+    def test_examples_carry_one_sentence_why(self):
+        """출력 예시 항목마다 why 가 하나, 한 문장(「다.」 로 끝나고 한 번뿐). 질문 없는 예시엔 없다."""
+        import re
+        _fm, body = self._split()
+        blocks = re.findall(r"```qg-intent-critic\n(.*?)```", body, re.S)
+        self.assertEqual(len(blocks), 2, len(blocks))
+        total = 0
+        for block in blocks:
+            data = yaml.safe_load(block)
+            if not data["questions"]:
+                self.assertNotIn("why:", block)
+                continue
+            self.assertEqual(len(data["questions"]), 3)
+            self.assertEqual(block.count("\n    why:"), 3)
+            for item in data["questions"]:
+                total += 1
+                why = item.get("why")
+                with self.subTest(why=why):
+                    self.assertIsInstance(why, str)
+                    self.assertNotIn("\n", why)
+                    self.assertTrue(why.endswith("다."), why)
+                    self.assertEqual(why.count("다."), 1, why)
+        self.assertEqual(total, 3)
+
+    def test_answered_slot_and_same_as_first_cell(self):
+        """same_as 는 줄의 첫 칸(열쇠 또는 정체)을 적는다 — 옛 문구는 없고 <answered> 줄은 새 꼴을 말한다."""
+        _fm, body = self._split()
+        new = "그 줄의 첫 칸(열쇠 또는 정체)을 글자 그대로 적는다"
+        self.assertEqual(body.count(new), 1)
+        self.assertEqual(body.count("그 정체를 글자 그대로 적는다"), 0)
+        lines = [l for l in body.split("\n") if l.startswith("- `<answered>` —")]
+        self.assertEqual(len(lines), 1)
+        self.assertIn("첫 칸이 열쇠", lines[0])
+        self.assertIn("그때의 질문 글", lines[0])
 
     def test_frontmatter_is_read_only_and_unpinned(self):
         fm, _body = self._split()
@@ -3048,18 +3181,89 @@ class TestOldNameGone(unittest.TestCase):
 class TestProcedureDoc(unittest.TestCase):
     """references/intent-critic.md — AC17 ③ 질문 창 앞 글."""
 
-    def test_meaning_is_shown_before_the_question_dialog(self):
+    DIRECT_ASK_FRONT = (
+        "<브랜치 이름> 리뷰\n"
+        "물을 것: <n>개[ · 전에 답해 묻지 않은 것 <m>개]\n"
+        "\n"
+        "질문 <n> — <질문 문장>\n"
+        "  왜 묻나: <why>\n"
+        "  <「여기는 직접 확인해 보세요 — …」 줄 — 질문 글에 그 표지가 있을 때만>\n"
+        "\n"
+        "자세히: <세션 폴더의 intent-questions.yaml 절대 경로>\n"
+        "답은 qg 판정을 바꾸지 않는다. 이유를 남기려면 직접 입력 칸에 「의도다 — 이유」 처럼 쓴다.\n")
+    END_LINE = ("답은 qg 판정을 바꾸지 않는다. 이유를 남기려면 직접 입력 칸에 "
+                "「의도다 — 이유」 처럼 쓴다.")
+
+    def _ask_front(self):
         text = REFERENCE.read_text(encoding="utf-8")
         anchor = "**질문 (PR 범위 · k ≥ 1).**"
         self.assertEqual(text.count(anchor), 1)
         start = text.index(anchor)
-        dialog = text.index("AskUserQuestion(", start)
-        shown = []
-        for line in text[start:dialog].split("\n"):
-            if MEANING in line:
-                shown.append(line)
-        self.assertEqual(len(shown), 1, text[start:dialog])
-        self.assertTrue(shown[0].startswith("> intent-critic "), shown[0])
+        return text[start:text.index("AskUserQuestion(", start)]
+
+    def test_direct_ask_front_text_shape(self):
+        """AC19 — I5 의 질문 앞 글이 맥락 두 줄 · 질문 블록 · 끝의 두 줄이다(펜스가 글자 그대로 한 번)."""
+        front = self._ask_front()
+        self.assertEqual(front.count("```text\n" + self.DIRECT_ASK_FRONT + "```\n"), 1, front)
+        # 양의 짝: 옛 맥락 줄과 결과 줄은 없다.
+        self.assertNotIn("이 에픽이 하기로 한 것", front)
+        self.assertNotIn("결과:", front)
+
+    def test_meaning_sentence_left_the_ask_template(self):
+        """AC19 — 옛 고정 문장 둘 가운데 첫째는 묻는 틀에 없고, 둘째는 홀로 선 줄이 아닌 새 끝 줄의 뒷부분뿐이다."""
+        front = self._ask_front()
+        self.assertEqual(front.count(MEANING), 0)
+        self.assertEqual(front.count("> intent-critic 은 의도대로"), 0)
+        lone = [l for l in front.split("\n") if l.startswith("이유를 남기려면 직접 입력 칸에")]
+        self.assertEqual(lone, [])
+        tail = [l for l in front.split("\n") if "이유를 남기려면 직접 입력 칸에" in l]
+        self.assertEqual(tail, [self.END_LINE])
+        # 양의 짝: 문서 전체에서도 그 구절은 새 끝 줄에만 있다.
+        text = REFERENCE.read_text(encoding="utf-8")
+        self.assertEqual(text.count("이유를 남기려면 직접 입력 칸에"), 1)
+
+    def test_why_rules_in_direct_ask(self):
+        """왜 묻나 줄을 채우는 규칙 셋 — why 그대로 · `-` 면 쓰인 글 · 다시 묻는 앞 글(앞 칸은 있는 그대로)."""
+        i5 = self._section("I5 거르기 · 묻기 · 답 기록")
+        rules = [
+            "- 왜 묻나 — 그 항목의 `why` 를 그대로 쓴다.",
+            "`why` 가 `-` 면 `왜 묻나: 리뷰어가 적지 않았다` 로 쓴다 — 줄을 빼지 않는다.",
+            "- 다시 묻는 질문(`asked_before` 가 `-` 가 아니면)에는 그 줄의 `why` 앞에 글을 붙인다 — `asked_before` 의 "
+            "넷째 칸이 `근거가 달라짐` 일 때 `전에 「<답>」 라고 답하셨는데(<날짜>) "
+            "이번에는 <새로 보인 것> 가 보였다. ` 를, `고친 뒤에도 보임` 일 때 "
+            "`전에 「잘못 골랐다」 라고 답하셨다(<날짜>) — 고친 뒤에도 같은 의심이 보인다. ` 를 붙인다.",
+            "`<답>` 은 `asked_before` 의 첫째 칸, `<날짜>` 는 둘째 칸을 있는 그대로 쓴다.",
+            "`<새로 보인 것>` 은 `changed_observation` 의 첫 항목이다",
+        ]
+        for rule in rules:
+            self.assertEqual(i5.count(rule), 1, rule)
+
+    def test_handed_contract_section(self):
+        """AC7(문서 쪽) — 새 절 `## 넘겨받은 답` 이 넘겨받는 파일의 계약을 적는다."""
+        text = REFERENCE.read_text(encoding="utf-8")
+        body = self._section("넘겨받은 답")
+        self.assertLess(text.index("\n## I7 돌려주기\n"), text.index("\n## 넘겨받은 답\n"))
+        fence = ("```yaml\n"
+                 "contract: 1\n"
+                 "entries:\n"
+                 "  - key: <답 파일 이름>#<번호>\n"
+                 "    id: <정체>\n"
+                 "    answer: <의도다 | 잘못 골랐다>\n"
+                 "    question: <질문 글>\n"
+                 "    observation: <관찰 글>\n"
+                 "    answered_at: <답한 때>\n"
+                 "    route: <이 에픽 안에서 고친다 | 새 일의 씨앗 | 재분해 신호 | ->\n"
+                 "    record: <기록 파일 경로>\n"
+                 "```\n")
+        self.assertEqual(body.count(fence), 1, body)
+        self.assertEqual(body.count("`contract: 1`"), 1)
+        for key in ("`key`", "`id`", "`answer`", "`question`", "`observation`", "`answered_at`",
+                    "`route`", "`record`"):
+            self.assertIn(key, body)
+        for reason in ("없음", "보통 파일이 아님", "크기 상한 넘음", "꼴이 맞지 않음", "판이 다름"):
+            self.assertIn("`%s`" % reason, body)
+        self.assertIn("1000000 바이트", body)
+        self.assertEqual(body.count("항목 하나라도 틀리면 파일 전체를 받지 않는다"), 1)
 
     def test_shown_question_window_always_runs_record(self):
         """F3 · AC2 — 닫거나 답하지 않은 질문은 머리 줄이 없고, 질문 창을 보였으면 답이 하나도 없어도 record 를
@@ -3086,11 +3290,8 @@ class TestProcedureDoc(unittest.TestCase):
         self.assertEqual(section.count("\n=== n: <첫 질문의 n> · id: <첫 질문의 id> · pick: "), 1)
         self.assertNotIn("=== id: <", section)
         self.assertNotIn("<k>` — 이 질문의 차례", section)
-        self.assertEqual(section.count(
-            "| `intent-critic 꺼짐(kill switch — …) — 답 파일을 쓰지 않고 커밋하지 않았다` | 그대로 보이고 "
-            "[I6](#i6-렌더) — 답이 있던 질문은 `답 기록 실패` 로 남는다 |"), 1)
         self.assertEqual(section.count("| 범위 모드 | 묻지 않는다 — 질문은 모두 `묻지 않음` 으로 돌려준다."), 1)
-        self.assertEqual(section.count("답 파일을 쓰지 못했거나 · 스위치로 막혔거나 · 머리가 맞지 않은 답이다"), 1)
+        self.assertEqual(section.count("답 파일을 쓰지 못했거나 · 머리가 맞지 않은 답이다"), 1)
         # 문서의 머리 꼴이 스크립트가 받는 꼴과 같다.
         self.assertTrue(ic.HEADER.startswith("=== n: ") and ic.ID_SEP == " · id: "
                         and ic.PICK_SEP == " · pick: ")
@@ -3117,7 +3318,7 @@ class TestProcedureDoc(unittest.TestCase):
         i7 = self._section("I7 돌려주기")
         lead = ("- `render` 가 돈 실행이면 `result.md` 의 `## intent-critic` 의 「다른 팀과 겹치는 곳:」 · "
                 "「다른 팀 확인 못 함:」 목록")
-        skipped = "단계를 건너뛴 실행(kill switch · 멈춘 실행 · trivia · 빈 diff · 리뷰 트리를 만들지 못함)에는 이 절이 없다"
+        skipped = "단계를 건너뛴 실행(멈춘 실행 · trivia · 빈 diff · 리뷰 트리를 만들지 못함)에는 이 절이 없다"
         self.assertEqual(text.count(lead), 1)
         self.assertEqual(i7.count(lead), 1)
         line = [l for l in i7.split("\n") if l.startswith(lead)][0]
@@ -3157,22 +3358,88 @@ class TestProcedureDoc(unittest.TestCase):
         self.assertIn("「이 질문에 잘못 골랐다고 답했다 — 기록되지 않았다」", wrong[0])
         self.assertIn("`state: %s` 인 질문이면" % ic.QUESTION_STATES[1], wrong[0])
 
-    def test_answer_commit_needs_a_push_todo(self):
-        """답 커밋이 생긴 실행은 할 일에 push 를 싣는다 — 게시된 판정은 답 커밋 앞 커밋의 것이다."""
+    def test_push_line_only_when_published(self):
+        """답 커밋 push 줄은 갈래가 둘이다 — 「게시된 판정」 은 게시된 갈래에만 있다."""
         i7 = self._section("I7 돌려주기")
-        todo = "「답 커밋 <해시> 를 push 한다 — 게시된 판정은 그 앞 커밋의 것이다」"
-        self.assertEqual(i7.count(todo), 1)
-        line = [l for l in i7.split("\n") if todo in l][0]
-        self.assertTrue(line.startswith("  - `commit:` 이 커밋 해시면"), line)
+        posted = "「답 커밋 <해시> 를 push 한다 — 게시된 판정은 그 앞 커밋의 것이다」"
+        unposted = "게시하지 않은 실행이면 — 「답 커밋 <해시> 를 push 한다」."
+        self.assertEqual(i7.count(posted), 1)
+        self.assertEqual(i7.count(unposted), 1)
+        line = [l for l in i7.split("\n") if posted in l][0]
+        self.assertTrue(line.startswith(
+            "  - `commit:` 이 커밋 해시이고 result.md `## 게시` 줄이 `posted:` 로 시작하면 — "), line)
+        self.assertLess(line.index(posted), line.index(unposted))
+        self.assertEqual(line.count("게시된 판정"), 1)
+        tail = line[line.index(unposted):]
+        self.assertNotIn("게시된 판정", tail.split(" push ", 1)[0])
         for fact in ("push 해야 답 파일이 PR 과 함께 머지되고",
                      "push 전에 qg 를 다시 돌리면 게시가 `skipped: pr-mismatch` 로 빠진다"):
             self.assertIn(fact, line)
+
+    def test_direct_ask_question_is_one_sentence(self):
+        """직접 묻는 틀은 질문 창에 질문 글의 첫 문장만 둔다 — 나머지는 창 앞의 따로 된 글."""
+        text = REFERENCE.read_text(encoding="utf-8")
+        i5 = self._section("I5 거르기 · 묻기 · 답 기록")
+        self.assertEqual(i5.count('  question: "<질문 글의 첫 문장>",'), 1)
+        qlines = [l for l in i5.split("\n") if l.lstrip().startswith("question:")]
+        self.assertEqual(len(qlines), 1, qlines)
+        self.assertNotIn("근거로 본 것(<근거의 종류>)", qlines[0])
+        self.assertNotIn("이유를 남기려면", qlines[0])
+        outside = [l for l in i5.split("\n") if "이유를 남기려면 직접 입력 칸에" in l]
+        self.assertEqual(outside, [self.END_LINE])
+        self.assertEqual(text.count("이유를 남기려면 직접 입력 칸에"), 1)
+        # 양의 짝: 질문 글을 표지에서 나누는 규칙은 남아 있고, 화면에 싣지 않는 것은 자세히 줄의 파일에 있다고 적는다.
+        self.assertEqual(i5.count("- 질문 글 — `question` 은 고정 표지"), 1)
+        self.assertEqual(i5.count("의심하는 인용 · 근거 줄 · 근거의 종류 · 정체는 화면에 싣지 않는다"), 1)
+
+    def test_direct_ask_splits_at_marker_not_line(self):
+        """질문 글은 고정 표지에서 나눈다 — 줄바꿈은 YAML 에서 접힐 수 있어 나누는 데 쓰지 않는다(R18)."""
+        i5 = self._section("I5 거르기 · 묻기 · 답 기록")
+        split = ("- 질문 글 — `question` 은 고정 표지 「여기는 직접 확인해 보세요」 에서 나눈다 — "
+                 "표지 앞의 글(앞뒤 빈칸을 뗀다)이 질문 글의 첫 문장으로 질문 창의 `question:` 값이고, "
+                 "표지부터 끝까지가 질문 글의 나머지로 앞의 따로 된 글에 둔다. "
+                 "표지가 없으면 `question` 전부가 첫 문장이다. 줄바꿈으로 나누지 않는다")
+        lines = [l for l in i5.split("\n") if l.startswith(split)]
+        self.assertEqual(len(lines), 1, "표지에서 나누는 규칙 줄이 I5 본문에 한 번")
+        # 음: 줄로 나누던 옛 규칙이 없다 — 양의 짝은 위 규칙 줄.
+        self.assertNotIn("둘째 줄부터", i5)
+        self.assertNotIn("`question` 의 첫 줄", i5)
+
+    def test_end_guidance_covers_filtered_wrong_choice(self):
+        """이미 「잘못 골랐다」 답이 있어 거른 질문도 이어 고칠 일에 든다."""
+        i7 = self._section("I7 돌려주기")
+        rule = ("`wrong_choice: true` 인 질문이 있거나, result.md 의 `이미 「잘못 골랐다」 답이 있어 거른 질문:` "
+                "목록이 비어 있지 않으면")
+        self.assertEqual(i7.count(rule), 1)
+        line = [l for l in i7.split("\n") if rule in l][0]
+        self.assertIn("「같은 브랜치에서 이어 고친다」(그 질문들을 함께 적는다)", line)
+
+    def test_path_table_has_no_aborted_row(self):
+        """`--path` 표에 aborted 가 없고(본문만), 남은 행 셋은 있다 · 게시 줄 목록에도 없다."""
+        text = REFERENCE.read_text(encoding="utf-8")
+        head = "| 이 실행이 지나온 길 | `--path` |"
+        self.assertEqual(text.count(head), 1)
+        table = text.split(head, 1)[1].split("\n\n", 1)[0]
+        self.assertNotIn("aborted", table)
+        for row in ("`trivia`", "`scope-empty`", "`final`"):
+            self.assertEqual(table.count("| %s |" % row), 1, row)
+        state = (REFERENCE.parent / "state-file-format.md").read_text(encoding="utf-8")
+        pub = state.split("\n## 게시\n", 1)[1].split("\n## ", 1)[0]
+        self.assertNotIn("skipped: aborted", pub)
+        for kept in ("`posted: <url>`", "`skipped: <사유>`", "`게시 안 함 — …`"):
+            self.assertIn(kept, pub)
 
     def test_readme_states_the_answer_commit_is_not_pushed(self):
         text = (PLUGIN / "README.md").read_text(encoding="utf-8")
         head = "\n### intent-critic 답 파일\n"
         self.assertEqual(text.count(head), 1)
         section = text.split(head, 1)[1].split("\n### ", 1)[0]
+        # 답 파일 머리는 답 파일만 이끈다 — 조언자를 부르는 규칙은 새 머리 아래에 있다(양의 짝 포함).
+        rule_head = "\n### intent-critic 을 부르는 규칙\n"
+        self.assertEqual(text.count(rule_head), 1)
+        rules = text.split(rule_head, 1)[1].split("\n### ", 1)[0]
+        self.assertIn("리뷰어를 부르는 조건은 리뷰의 넓이로 갈린다.", rules)
+        self.assertNotIn("리뷰어를 부르는 조건은", section)
         bullets = [l for l in section.split("\n") if l.startswith("- 답 커밋은 push 하지 않는다")]
         self.assertEqual(len(bullets), 1, section)
         for fact in ("push 해야 답 파일이 PR 과 함께 머지된다",
@@ -3198,12 +3465,12 @@ class TestProcedureDoc(unittest.TestCase):
         fence = [l for l in i5.split("\n") if "intent_critic.py\" filter " in l]
         self.assertEqual(fence, ['python3 "$QG/scripts/intent_critic.py" filter --rd "$RD" '
                                  '--review-mode ' + slot])
-        self.assertEqual(i5.count("마지막 iteration Step 1c 출력의 `mode:` 값"), 1)
+        self.assertEqual(i5.count("Step 1c 출력의 `mode:` 값"), 1)
 
     def test_filter_doc_says_the_mode_file_wins(self):
-        """I5 가 --review-mode 는 대체값일 뿐이라고 밝힌다 — 세션 폴더의 review-i<N>.mode 가 이긴다."""
+        """I5 가 --review-mode 는 대체값일 뿐이라고 밝힌다 — 세션 폴더의 review-i1.mode 가 이긴다."""
         i5 = self._section("I5 거르기 · 묻기 · 답 기록")
-        self.assertEqual(i5.count("`--review-mode` 는 세션 폴더에 마지막 iteration 의 `review-i<N>.mode` "
+        self.assertEqual(i5.count("`--review-mode` 는 세션 폴더에 `review-i1.mode` "
                                   "가 없을 때에만 쓰인다 — 있으면 `filter` 가 그 파일의 값을 쓴다."), 1)
 
     def test_cost_line_discloses_wide_review(self):

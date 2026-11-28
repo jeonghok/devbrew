@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Quality Gates — 진입 setup. 세 가지만 한다: kill switch · 세션 폴더(SID 가드) · 인자 거부.
+# Quality Gates — 진입 setup. 두 가지만 한다: 세션 폴더(SID 가드) · 인자 거부.
 # 파일 I/O 는 여기(bash)에서 한다 — SKILL 의 Write 도구를 거치지 않아 권한 질문이 뜨지 않는다.
 
 set -euo pipefail
@@ -10,12 +10,6 @@ critique_notice() {
   echo "> [quality-gates] 문서 비평은 이제 /quality-gates:artifact-critique <경로> 로 부른다 — 파이프라인은 실행하지 않는다."
   exit 2
 }
-
-# --- kill switch (SKILL Preflight P1 도 같은 스위치를 본다 — 직접 호출도 막는다) ---
-if [[ "${DEVBREW_QUALITY_GATES_DISABLE:-}" == "1" ]]; then
-  echo "[quality-gates] DEVBREW_QUALITY_GATES_DISABLE=1 이 켜져 있어 /quality-gates:quality-pipeline 을 시작하지 않는다(setup-qg disabled)." >&2
-  exit 1
-fi
 
 # --- 인자 ---
 REMOVED_ARGS=""   # v9 에서 없앤 게이트 인자 — 공지 후 진행
@@ -87,6 +81,15 @@ while [[ $# -gt 0 ]]; do
       fi
       shift
       ;;
+    --answered)
+      # intent-critic 단계에 넘기는 「이미 답한 것」 파일 — 범위 인자가 아니다(SCOPE_ARGS 를 늘리지 않는다). 값 하나를 소비한다.
+      shift
+      if [[ $# -eq 0 ]] || [[ "$1" =~ ^- ]]; then
+        echo "❌ --answered 뒤에 「이미 답한 것」 파일 경로가 없다." >&2
+        exit 1
+      fi
+      shift
+      ;;
     --reset)
       gone "--reset" "세션 폴더는 /quality-gates:quality-pipeline 을 시작할 때마다 지우고 다시 만든다"
       shift
@@ -137,6 +140,7 @@ OPTIONS:
   --paths <glob>...    Scope override — review only the matched paths
   --origin <path>      Caller's origin file for the intent critic (tracked file in this repo)
                        If that file has no roadmap: line, the other-teams map reports 「로드맵 없음」.
+  --answered <path>    Conductor's already-answered file for the intent critic (absolute path)
   --session-id <id>    Session ID when CLAUDE_CODE_SESSION_ID is unset (if it is set, must equal it)
   --ensure             Keep this session's folder if it already exists (skill preflight)
   -h, --help           Show this help message
@@ -204,8 +208,8 @@ fi
 
 STATE_ROOT=".claude/quality-gates"
 
-# state root 아래의 비-세션 형제 폴더(qg-worktree.sh 가 쓰는 worktrees · 옛 버전이 남긴 baseline-cache)는 SID 로 받지 않는다.
-if [[ "$SESSION_ID" == "worktrees" || "$SESSION_ID" == "baseline-cache" ]]; then
+# state root 아래의 비-세션 형제 폴더(옛 버전이 남긴 baseline-cache)는 SID 로 받지 않는다.
+if [[ "$SESSION_ID" == "baseline-cache" ]]; then
   echo "[quality-gates] session ID '$SESSION_ID' 는 state root 의 예약 폴더 이름이다 — 지우지 않는다. 아무것도 쓰지 않는다." >&2
   exit 1
 fi

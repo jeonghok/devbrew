@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/request-framing/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/templates/interview-seed-template.md plugins/spec-distill/skills/pm-interview/references/seed-input.md plugins/spec-distill/references/docreview-profiles/seed.md plugins/spec-distill/scripts/build_seed_inline_blob.py plugins/spec-distill/skills/pm-interview/SKILL.md
+# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/templates/interview-seed-template.md plugins/spec-distill/skills/context-build/references/seed-input.md plugins/spec-distill/references/docreview-profiles/seed.md plugins/spec-distill/scripts/build_seed_inline_blob.py plugins/spec-distill/skills/context-build/SKILL.md
 #
 # 원문이 받은 글자 그대로 남는 규약(raw-source canon)의 문면 락 — 기록 파일(audit) 템플릿의 `## 1` ·
 # `## 2` 설명, seed 템플릿 · seed 입력 규약의 «seed 는 모델이 줄인 글» 문장, seed 리뷰 프로필의 읽는 법.
@@ -7,16 +7,16 @@
 # 같은 함수에 항목을 더한다. 변이 검사는 임시 사본을 같은 함수에 먹여 그 이름으로 실패하는지 본다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
-SK="$ROOT/plugins/spec-distill/skills/request-framing/SKILL.md"
+SK="$ROOT/plugins/spec-distill/skills/intent-sync/SKILL.md"
 AT="$ROOT/plugins/spec-distill/templates/interview-seed-audit-template.md"
 ST="$ROOT/plugins/spec-distill/templates/interview-seed-template.md"
-SI="$ROOT/plugins/spec-distill/skills/pm-interview/references/seed-input.md"
+SI="$ROOT/plugins/spec-distill/skills/context-build/references/seed-input.md"
 PR="$ROOT/plugins/spec-distill/references/docreview-profiles/seed.md"
 SCRIPTS="$ROOT/plugins/spec-distill/scripts"
 if [ "${1:-}" = "--emit-scanned" ]; then
-  for f in plugins/spec-distill/skills/request-framing/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/templates/interview-seed-template.md \
-           plugins/spec-distill/skills/pm-interview/references/seed-input.md plugins/spec-distill/references/docreview-profiles/seed.md \
-           plugins/spec-distill/scripts/build_seed_inline_blob.py plugins/spec-distill/skills/pm-interview/SKILL.md; do
+  for f in plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/templates/interview-seed-template.md \
+           plugins/spec-distill/skills/context-build/references/seed-input.md plugins/spec-distill/references/docreview-profiles/seed.md \
+           plugins/spec-distill/scripts/build_seed_inline_blob.py plugins/spec-distill/skills/context-build/SKILL.md; do
     echo "$f"
   done
   exit 0
@@ -56,6 +56,7 @@ framing_fails() {
     has "$s1" '그 밖의 줄은 전부 받은 글자 그대로다' &&
     has "$s1" '`### ` 로 시작하는 줄은 저자가 쓴 구분 줄이라 읽되 사용자의 말이 아니다'
   } || echo tpl_separator
+  has "$s1" '구분 줄과 받은 글 사이에는 빈 줄 하나를 둔다' || echo tpl_separator_blank
   # 템플릿의 구분 줄 머리(`### 받은 글 — ` 까지)가 호스트가 아는 패턴에 맞는가 — 패턴은 모듈에서 가져온다.
   local head
   head="$(printf '%s\n' "$s1" | grep -F '`### 받은 글 — <갈래>' | head -1 | sed 's/.*`\(### 받은 글 — \)<갈래>.*/\1/')"
@@ -81,7 +82,7 @@ sys.exit(0 if m.RECEIVED_SEPARATOR_RE.match(sys.argv[2] + "직접 친 글") else
   has "$body" '고른 사실과 그 뜻은 정답이지만, 라벨의 낱말 하나하나는 사용자가 쓴 글이 아니다.' || echo profile_label
   has "$body" '「라벨 · 적음」 이 붙은 답에서는 고른 라벨이 모델 문장이고 그 뒤의 적은 말은 사용자의 글이다' || echo profile_mixed
 
-  # --- request-framing SKILL (Task 6) ---
+  # --- intent-sync SKILL (Task 6) ---
   local sk sec_s sj p ex1 rec ext shl pin_s ptr
   sk="$(join < "$skill")"
   sec_s="$(subsec "$skill" '### 비밀값 가리기 — 사용자의 말을 쓰기 전에')"
@@ -98,7 +99,7 @@ sys.exit(0 if m.RECEIVED_SEPARATOR_RE.match(sys.argv[2] + "직접 친 글") else
   { has "$sj" '`비밀값으로 보여 가린 곳 <N>개 — <라벨들>`' && has "$sj" '가린 것이 없으면 그 줄을 내지 않는다'; } || echo secret_report_line
   # 토큰 모양 집합 — 새 절 == 인터뷰 본문 「Secret 기록 금지」 문단, 각 토큰이 호스트의 P21 정규식에 맞는다.
   printf '%s\n' "$sec_s" > "$T0/sec.txt"
-  para "$ROOT/plugins/spec-distill/skills/pm-interview/SKILL.md" '**Secret 기록 금지**' > "$T0/iv.txt"
+  para "$ROOT/plugins/spec-distill/skills/context-build/SKILL.md" '**Secret 기록 금지**' > "$T0/iv.txt"
   python3 -I -c '
 import re, sys
 sys.path.insert(0, sys.argv[1])
@@ -134,6 +135,7 @@ sys.exit(0 if ok else 1)
     has "$ex1" '설명 문장을 따로 두지 않고' &&
     has "$ex1" '그 밖의 줄은 전부 받은 글자 그대로다'
   } || echo separator_rule
+  has "$ex1" '구분 줄과 받은 글 사이에는 빈 줄 하나를 둔다' || echo separator_blank
   {
     has "$ex1" '「audit 템플릿 절 제목이 중복되면」 의 물음과 같은 물음' &&
     has "$ex1" '앞 공백을 뗀 머리가 `### ` 인 줄'
@@ -187,6 +189,7 @@ expect_fail() { # <항목> <at> <st> <si> <pr>
 }
 mutate "$AT" "$T/at1.md" '쓰기 전에 가림 표시' '쓴 뒤 가림 표시' && expect_fail tpl_redaction "$T/at1.md" "$ST" "$SI" "$PR" || no "변이 준비 실패: tpl_redaction"
 mutate "$AT" "$T/at2.md" '### 받은 글 — ' '### 받은글 — ' && expect_fail tpl_separator "$T/at2.md" "$ST" "$SI" "$PR" || no "변이 준비 실패: tpl_separator"
+mutate "$AT" "$T/at6.md" '구분 줄과 받은 글 사이에는 빈 줄 하나를 둔다' '구분 줄 바로 다음 줄에 받은 글을 쓴다' && expect_fail tpl_separator_blank "$T/at6.md" "$ST" "$SI" "$PR" || no "변이 준비 실패: tpl_separator_blank"
 mutate "$AT" "$T/at3.md" '`(라벨 · 적음)`' '' && expect_fail tpl_answer_mark "$T/at3.md" "$ST" "$SI" "$PR" || no "변이 준비 실패: tpl_answer_mark"
 mutate "$SI" "$T/si1.md" '다음 세션의 첫 턴에 넘기는, 모델이 줄인 글' '**Phase 0 에서 사용자가 확정한 메시지' && expect_fail seed_role "$AT" "$ST" "$T/si1.md" "$PR" || no "변이 준비 실패: seed_role"
 mutate "$PR" "$T/pr1.md" '라벨의 낱말 하나하나는 사용자가 쓴 글이 아니다.' '' && expect_fail profile_label "$AT" "$ST" "$SI" "$T/pr1.md" || no "변이 준비 실패: profile_label"
@@ -200,6 +203,7 @@ expect_fail_sk() { # <항목> <SKILL 사본>
   out="$(framing_fails "$2" "$AT" "$ST" "$SI" "$PR")"
   if printf '%s\n' "$out" | grep -qxF "$want"; then ok "변이 → $want 로 실패"; else no "변이가 $want 로 실패하지 않았다(출력: $(printf '%s' "$out" | tr '\n' ' '))"; fi
 }
+mutate "$SK" "$T/sk1b.md" '구분 줄과 받은 글 사이에는 빈 줄 하나를 둔다' '구분 줄 바로 다음 줄에 받은 글을 쓴다' && expect_fail_sk separator_blank "$T/sk1b.md" || no "변이 준비 실패: separator_blank"
 mutate "$SK" "$T/sk1.md" '사용자 문구는 쓰기 전에 `### 비밀값 가리기` 대로 가린다' '사용자 문구는' && expect_fail_sk 'secret_pointer:셸 인자' "$T/sk1.md" || no "변이 준비 실패: secret_pointer:셸 인자"
 mutate "$SK" "$T/sk2.md" '`<KEY:...>`' '`<KEYS:...>`' && expect_fail_sk secret_tokens "$T/sk2.md" || no "변이 준비 실패: secret_tokens"
 mutate "$SK" "$T/sk3.md" '- 제목 줄 겹침 물음의 선택과 문구 — `## 5. degrade` 한 줄' '- 제목 줄 겹침 물음의 선택과 문구' && expect_fail_sk 'secret_path:`## 5. degrade`' "$T/sk3.md" || no "변이 준비 실패: secret_path"
@@ -238,5 +242,10 @@ open(dst, "w", encoding="utf-8").write("\n".join(lines))
 PYEOF
 expect_fail_sk degrade_row_last "$T/sk24.md"
 # 겹침 물음 문단(AC6)과 구분 — 이 자리의 설명이 번들 자리 설명 문단을 건드리지 않는다(양성 대조: 실제 파일의 overlap_unchanged 는 통과)
+
+# 새로 쓰는 종류 글자(AC20) — 두 seed 템플릿의 머리 type 은 새 글자다(템플릿 파일 이름은 그대로)
+assert_eq "$(awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f&&/^type:/{print}' "$AT")" "type: intent-seed-audit" "seed audit 템플릿 머리: type: intent-seed-audit"
+assert_eq "$(grep -c '^type: intent-seed$' "$ST")" "1" "seed 템플릿 예시의 머리: type: intent-seed"
+assert_file_absent "$ST" '^type: interview-seed$' "seed 템플릿에 옛 종류 글자 머리가 없다(양성 짝: 위 단언)"
 
 finish

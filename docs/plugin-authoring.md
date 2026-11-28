@@ -10,7 +10,7 @@ plugins/<your-plugin>/
 │   └── plugin.json           # 필수 키는 name 하나 — version · description · author 를 빼면 claude plugin validate 가 경고. version 을 적으면 0.1.0 에서 시작
 ├── README.md                 # 필수 — "Principles Instantiated" 섹션 포함
 ├── dependencies.md           # 기대는 도구 · 다른 플러그인의 표(이름 · 최소 판 · 강도 · 없을 때) — 판 칸은 check_deps.py measure 가 잰다
-├── switches.md             # 진입 skill 이 있으면 필수 — 끄기 변수 표(이름 · 끄는 것 · 상태 · 대신할 길). 진입 사전 검사가 읽고 README 「끄는 길」 이 같다. 끄기 변수가 없으면 머리줄 둘만
+├── switches.md             # 진입 skill 이 있으면 필수 — 끄기 변수 표(이름 · 끄는 것 · 상태 · 대신할 길). 진입 사전 검사가 읽고 README 「끄는 길」 이 같다. 끄기 변수가 없으면 머리줄 둘만. 끄기 변수는 보안 컨트롤이다 — 이름마다 읽는 코드가 있어야 한다
 ├── CHANGELOG.md              # version ≥ v1.0.0이면 필수
 ├── skills/<name>/            # 진입 skill 은 짧은 kebab(spec-review), 내부 skill(user-invocable: false)은 동명사(reviewing-brief)
 │   └── SKILL.md              # frontmatter metadata 아래 cost_class 선언 · trigger. 진입 skill 의 꼴(allowed-tools 한 줄 · ! 사전 검사 줄 · ## 진입 단계)은 있는 진입 skill(plugins/spec-distill/skills/spec-review/SKILL.md)을 본보기로
@@ -53,7 +53,8 @@ frontmatter 의 키 부재는 `shared/tests/test_docreview_agents.sh` 가, spec-
 **devbrew 를 고칠 때의 규칙:**
 
 - 새 책임은 별도 모듈(스크립트 · skill · reference)로 두고, 기존 파일에는 진입 한 줄만 더한다.
-- 락을 쓰거나 고치면 변이(삭제 · 추가 · 반전 · 형태 바꾸기)로 RED 를 보이고, 양성 대조로 계측기가 살아 있음을 확인한다. 부재 락에는 양성 짝을 둔다.
+- 테스트를 쓰거나 고치면 [`docs/testing.md`](testing.md#망가뜨려-보기) 의 「망가뜨려 보기」 를 따른다.
+- skill · agent · reference 를 고치면 그 플러그인의 `tests/evals` 에서 고친 파일의 경로를 찾아본다. 나오면 [`docs/testing.md`](testing.md#글자-대조-말고-쓰는-확인) 의 「글자 대조 말고 쓰는 확인」 대로 그 케이스를 돌린다.
 - 새 파일 · 문면을 쓰기 전에 그 경로를 코퍼스로 삼는 락(`# guards:` 글롭 · 부재 스캔)을 찾는다.
 - 새 셸 테스트는 실행 비트를 붙여(`100755`) 커밋한다.
 - 플러그인 파일을 subagent 에 넘길 때는 경로가 아니라 내용으로 싣는다 — 설치본 캐시는 작업 폴더 밖이라 subagent 가 못 읽을 수 있다.

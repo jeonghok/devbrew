@@ -1,14 +1,14 @@
 ---
 name: seed-readback
 description: >
-  Use this agent to read an interview-seed cold and say back, in plain prose, what
+  Use this agent to read an intent-seed cold and say back, in plain prose, what
   it understood — what work is being handed off, what the direction is, and what
   the sender cares about. A synchronization measurement, not a review: it is given
   no criteria, no schema, and nothing but the seed itself, inlined as a single
   `<seed>${SEED_TEXT}</seed>` block — the text itself, never a path (this agent
   owns no tools and cannot open a file).
 
-  <example>Context: request-framing 압축이 끝나 seed 초안이 완성됐다.
+  <example>Context: intent-sync 압축이 끝나 seed 초안이 완성됐다.
   user: "냉독 돌려줘"
   assistant: "I'll dispatch the seed-readback agent with only the seed
   inlined."</example>

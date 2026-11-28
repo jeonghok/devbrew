@@ -507,18 +507,19 @@ case_self_state_grammar() {
   echo 'r' > "$Q/short/result.md"           # 세션 id 가 8자 미만
   echo '---' > "$S/result.md"; echo 'i' > "$S/intent.md"; : > "$S/review-i3.full.diff"
   : > "$S/review-i12.self-state"; : > "$S/e2e-app.pgid"; : > "$S/result.md.tmp.4242"
-  : > "$S/range-scope.txt"; : > "$S/extra-iterations.md"
+  : > "$S/range-scope.txt"
+  echo x > "$S/excluded.md"; echo x > "$S/extra-iterations.md"   # 없앤 이름 — 이제 모르는 이름이라 리뷰한다
   local wt; wt=$(cd "$R" && bash "$PLUGIN_DIR/scripts/qg-worktree.sh" create-baseline "$C0" sess12345 2>/dev/null)
   rdd "$S" --mode session
   assert_eq "$RC" 0 "rc 0"
   local p
-  for p in sess12345/evil.py sess12345/notes.md evil.sh worktrees/result.md short/result.md; do
+  for p in sess12345/evil.py sess12345/notes.md sess12345/excluded.md sess12345/extra-iterations.md evil.sh worktrees/result.md short/result.md; do
     assert_file_grep "$S/review-i1.names" "^\\.claude/quality-gates/${p//./\\.}\$" "리뷰한다 — names: $p"
     assert_file_grep "$S/review-i1.diff" "^\\+\\+\\+ b/\\.claude/quality-gates/${p//./\\.}\$" "리뷰한다 — 걸러진 diff: $p"
     assert_file_absent "$S/review-i1.self-state" "^\\.claude/quality-gates/${p//./\\.}\$" "self_state 에 없다: $p"
   done
   for p in result.md intent.md review-i3.full.diff review-i12.self-state e2e-app.pgid result.md.tmp.4242 \
-           range-scope.txt extra-iterations.md; do
+           range-scope.txt; do
     assert_file_grep "$S/review-i1.self-state" "^\\.claude/quality-gates/sess12345/${p//./\\.}\$" "건너뛴다: $p"
   done
   if [ -n "$wt" ] && [ -d "$wt" ]; then
@@ -527,8 +528,8 @@ case_self_state_grammar() {
   else
     no "qg-worktree.sh create-baseline 이 트리를 만들지 못했다"
   fi
-  assert_eq "$(field self_state "$OUT")" 9 "self_state: 9 (산출물 8 + 트리 1)"
-  assert_eq "$(field files "$OUT")" 5 "files: 5 (리뷰할 것 5)"
+  assert_eq "$(field self_state "$OUT")" 8 "self_state: 8 (산출물 7 + 트리 1)"
+  assert_eq "$(field files "$OUT")" 7 "files: 7 (리뷰할 것 7 — 없앤 이름 둘 포함)"
 }
 
 # 락 — state-file-format.md 「같은 폴더의 다른 파일」 목록과 result.md 를 문법이 전부 받는다.
@@ -543,7 +544,7 @@ case_grammar_covers_state_file_format() {
   local S="$R/.claude/quality-gates/sess12345" name f expect=0
   mkdir -p "$S"
   for name in result.md $listed; do
-    for f in "${name//<N>/7}" "${name//<N>/12}"; do
+    for f in "${name//review-i1./review-i7.}" "${name//review-i1./review-i12.}"; do
       [ -e "$S/$f" ] && continue
       : > "$S/$f"; expect=$((expect + 1))
     done
@@ -831,28 +832,49 @@ case_other_session_worktree_degraded() {
   assert_line "$ROOT/err" "$(stale_line "$R" worktrees/qg-base-sessAAAA)" "8자 미만 세션 폴더: 이 세션 트리도 이유 줄로 알린다"
 }
 
-# J14 · AC14 — 옛 자리(.claude/quality-gates/worktrees/)의 등록된 사본은 어느 세션 것이든 이전 실행이 남긴 트리로
-# 알린다(건너뛰지 않는다). 새 자리의 사용자 worktree(feat-x)는 지금처럼 중첩 레포로 알린다 — 새로 빠지지 않는다.
-case_old_location_and_user_worktree_still_disclosed() {
-  echo "[옛 자리의 등록된 사본 · 사용자 worktree — 건너뛰지 않고 알린다]"
+# AC14 — 새 자리의 사용자 worktree(feat-x)는 지금처럼 중첩 레포로 알린다 — 새로 빠지지 않는다.
+case_user_worktree_still_disclosed() {
+  echo "[사용자 worktree — 건너뛰지 않고 알린다]"
   mkfix
   [ -n "${R:-}" ] && [ -d "$R" ] || { no "mkfix 실패"; return; }
   local S="$R/.claude/quality-gates/sessAAAA0000"; mkdir -p "$S"
-  git -C "$R" worktree add -q --detach "$R/.claude/quality-gates/worktrees/base-sessAAAA" "$C0" \
-    && ok "옛 자리에 이 세션 접미의 사본을 등록했다" || no "옛 자리 사본을 만들지 못했다"
   git -C "$R" worktree add -q --detach "$R/.claude/worktrees/feat-x" "$C0" \
     && ok "사용자 worktree 를 등록했다" || no "사용자 worktree 를 만들지 못했다"
   rdd "$S" --mode session
   assert_eq "$RC" 0 "rc 0"
-  assert_line "$ROOT/err" "$(stale_line "$R" quality-gates/worktrees/base-sessAAAA)" \
-    "J14: 옛 자리의 등록된 사본은 이 세션 접미여도 이전 실행이 남긴 트리로 알린다"
-  assert_file_absent "$S/review-i1.self-state" 'base-sessAAAA' "J14: 옛 자리 사본은 self_state 에 없다"
-  assert_file_grep "$S/review-i1.names" '^\.claude/quality-gates/worktrees/base-sessAAAA/$' "J14: names 에 옛 자리 사본"
   assert_file_grep "$S/review-i1.names" '^\.claude/worktrees/feat-x/$' "AC14: 사용자 worktree 는 names 에 있다(빠지지 않는다)"
   assert_file_grep "$ROOT/err" "중첩 레포 \.claude/worktrees/feat-x/ ${NESTED_TAIL}\$" "AC14: 사용자 worktree 는 중첩 레포로 알린다"
   assert_file_absent "$S/review-i1.self-state" 'feat-x' "AC14: 사용자 worktree 는 self_state 에 없다"
   assert_eq "$(field self_state "$OUT")" 0 "self_state: 0"
   assert_eq "$(field degraded "$OUT")" yes "degraded: yes"
+}
+
+# J14 — 브랜치를 쥔 같은 이름(qg-base-<세션 8자>) worktree 는 사용자 것이다: 이 세션 사본으로 건너뛰지 않고,
+# 이전 실행이 남긴 트리로 알려 worktree remove 를 권하지도 않는다. 짝 — 같은 이름의 detached 등록 사본은 건너뛴다.
+case_branch_holding_same_name_worktree() {
+  echo "[브랜치를 쥔 같은 이름 worktree — 이 세션 사본으로 빼지 않고 remove 를 권하지 않는다]"
+  mkfix
+  [ -n "${R:-}" ] && [ -d "$R" ] || { no "mkfix 실패"; return; }
+  local S="$R/.claude/quality-gates/sessAAAA0000"; mkdir -p "$S"
+  git -C "$R" worktree add -q -b userbr-j14 "$R/.claude/worktrees/qg-base-sessAAAA" "$C0" \
+    && ok "브랜치를 쥔 같은 이름 worktree 를 등록했다" || no "브랜치를 쥔 worktree 를 만들지 못했다"
+  rdd "$S" --mode session
+  assert_eq "$RC" 0 "rc 0"
+  assert_file_absent "$S/review-i1.self-state" 'qg-base-sessAAAA' "J14: 브랜치를 쥔 같은 이름은 self_state 에 없다"
+  assert_eq "$(field self_state "$OUT")" 0 "J14: self_state: 0"
+  assert_file_absent "$ROOT/err" 'worktree remove' "J14: git worktree remove 를 권하지 않는다"
+  assert_file_absent "$ROOT/err" '이전 qg 실행이 남긴' "J14: 이전 실행이 남긴 트리로 알리지 않는다"
+  assert_file_grep "$S/review-i1.names" '^\.claude/worktrees/qg-base-sessAAAA/$' "J14: names 에는 있다(사용자 worktree 처럼 다룬다)"
+  assert_file_grep "$ROOT/err" "중첩 레포 \.claude/worktrees/qg-base-sessAAAA/ ${NESTED_TAIL}\$" "J14: 사용자 worktree 처럼 중첩 레포로 알린다"
+  # 양성 짝 — 같은 이름의 detached 등록 사본은 이 세션 사본으로 건너뛴다.
+  rm -rf -- "$S"/review-i1.*
+  git -C "$R" worktree remove --force --force "$R/.claude/worktrees/qg-base-sessAAAA"
+  git -C "$R" worktree add -q --detach "$R/.claude/worktrees/qg-base-sessAAAA" "$C0" \
+    && ok "양성 짝: detached 같은 이름을 등록했다" || no "양성 짝: detached 를 만들지 못했다"
+  rdd "$S" --mode session
+  assert_eq "$(field self_state "$OUT")" 1 "양성 짝: self_state: 1"
+  assert_file_grep "$S/review-i1.self-state" '^\.claude/worktrees/qg-base-sessAAAA/$' "양성 짝: detached 사본은 건너뛴다"
+  assert_file_absent "$ROOT/err" 'worktree' "양성 짝: 알리는 줄 없음"
 }
 
 # 걸러진 diff 는 남길 경로를 묶음으로 나눠 부른다(인자 길이 상한). 묶음을 이어도 빠지거나 겹치는 경로가 없다.
@@ -1230,7 +1252,7 @@ case_degraded_blocks_certification() {
   # 그 입력은 Step 3.9 의 리뷰 결과 줄(qg-verdict-args: --blocking 0 --optional 0 --reason error-axis)로 판정 펜스에 닿는다.
   # shellcheck disable=SC2086
   local line; line=$(python3 "$V" --line --blocking 0 --optional 0 $args --new-failures 0 \
-    --excluded 0 --iter 1 --sha abc1234 --e2e '안 함' | tail -n 1)
+    --sha abc1234 --e2e '안 함' | tail -n 1)
   assert_not_contains "$line" "qg: clean" "판정 줄이 clean 이 아니다"
   assert_contains "$line" "not-certified (error-axis)" "판정 줄이 not-certified (error-axis)"
 }
@@ -1388,7 +1410,8 @@ case_excluded_prefix_not_swallowed
 case_name_reconcile_catches_missing
 case_all_excluded_no_pathspec
 case_other_session_worktree_degraded
-case_old_location_and_user_worktree_still_disclosed
+case_user_worktree_still_disclosed
+case_branch_holding_same_name_worktree
 case_keep_batches
 case_mdx_reviewed_as_code
 case_nested_repo_disclosed

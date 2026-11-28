@@ -276,7 +276,7 @@ class TestWideConfig(unittest.TestCase):
         c = self._config()
         self.assertEqual(c["other_teams_max_bytes"], "80000")
         self.assertEqual(c["intent_doc_markers"],
-                         "source_interview,roadmap,source_brief,type=roadmap,type=epic-bundle")
+                         "source_intent,source_interview,roadmap,source_brief,type=roadmap,type=epic-bundle")
         self.assertEqual(c["other_teams_max_bytes_source"], "default")
         self.assertEqual(c["intent_doc_markers_source"], "default")
 
@@ -471,32 +471,6 @@ class TestWidePrepare(unittest.TestCase):
         self.assertEqual(tic._last(p), "intent-call: first-only")
         self.assertIn(cap[0], p.stdout.splitlines())
         self.assertIn(cap[0], self._f(ic.PREPARE_NOTICES, rd).splitlines())
-
-    def test_kill_switch_stops_prepare(self):
-        """gate 를 거치지 않고 불려도 스위치가 켜져 있으면 prepare 는 넓이 판정 · 다른 팀 읽기를 하지 않고
-        앞 실행의 두 파일을 지우며, gate 가 꺼짐에서 내는 것과 같은 출력 · 돌려주는 꼴을 낸다."""
-        _other_branch(self.R)
-        kill = tic._env(**{tic.KILL: "1"})
-        tic._write("stale\n", self.rd, ot.FILE)
-        tic._write("stale\n", self.rd, ic.SCOPE)
-        tic._write("src/a.py\n", self.rd, "review-i1.names")
-        sp = os.path.join(self.rd, "intent-specs.json")
-        tic._write(json.dumps({"intent_source": "spec-trailer", "specs": []}), sp)
-        p = tic._cli("prepare", "--rd", self.rd, "--repo", self.R, "--tree-root", self.R,
-                     "--mode", "range", "--head", "HEAD", "--review-commit", "HEAD",
-                     "--specs-json", sp, env=kill)
-        self.assertEqual((p.returncode, p.stdout, p.stderr), (0, ic.KILL_LINE + "\n", ""))
-        for name in (ot.FILE, ic.SCOPE, "intent-plan.txt", "intent-evidence.txt"):
-            self.assertFalse(os.path.lexists(os.path.join(self.rd, name)), name)
-        gate_rd = self._new_rd()
-        g = tic._cli("gate", "--rd", gate_rd, "--path", "final", "--mode", "range", env=kill)
-        self.assertEqual((g.returncode, g.stdout), (p.returncode, p.stdout))
-        # 세션 폴더 경로만 다르다 — 그 밖의 칸은 한 글자도 같다.
-        own, other = tic._return_block(self.rd), tic._return_block(gate_rd)
-        self.assertEqual(own[0].replace(self.rd, "<rd>"), other[0].replace(gate_rd, "<rd>"))
-        self.assertEqual(own[1]["session_dir"], os.path.abspath(self.rd))
-        block = tic._return_block(self.rd)[1]
-        self.assertEqual((block["status"], block["reason"]), ("skipped", "kill-switch"))
 
     def test_teams_failure_still_shown_when_not_called(self):
         """부르지 않는 좁은 실행에서도 다른 팀 읽기 실패는 공시한다(상한 줄만 뺀다)."""
@@ -817,6 +791,38 @@ class TestHeadValues(unittest.TestCase):
     def test_differential_odd_yaml_unreadable(self):
         self.assertEqual(io_.has_evidence(None, "a: 2026-02-30\n"),
                          (False, ["차등 결과를 읽지 못함 — 근거로 세지 않았다"]))
+
+
+class TestHeadKeyPrecedence(unittest.TestCase):
+    """바뀐 의도 문서의 머리 키 — 새 키에 값이 있으면 새 키만, 키가 없거나 값이 없으면 옛 키(세 길이 같은 문서를 고른다 — 따옴표만 빈 값은 값이다)."""
+
+    def _origin(self, head):
+        with tempfile.TemporaryDirectory() as d:
+            tic._git_repo(d)
+            tic._write(head, d, "docs", "changed.md")
+            tic._write("## 6. 사용자 원문\nnew-token\n", d, "docs", "new.md")
+            tic._write("## 6. 사용자 원문\nold-token\n", d, "docs", "old.md")
+            _ok(d, "add", "docs")
+            _ok(d, "commit", "-q", "-m", "heads")
+            return io_.build_origin(d, "HEAD", "HEAD", None, [], changed_docs=["docs/changed.md"])["origin"]
+
+    def test_both_keys_follow_only_new(self):
+        o = self._origin(tic._fm(source_intent="docs/new.md", source_interview="docs/old.md"))
+        self.assertIn("new-token", o)
+        self.assertNotIn("old-token", o)
+
+    def test_valueless_new_key_follows_old(self):
+        o = self._origin(tic._fm(source_intent="", source_interview="docs/old.md"))
+        self.assertIn("old-token", o)
+        self.assertNotIn("new-token", o)
+
+    def test_quoted_empty_new_key_does_not_fall_back(self):
+        o = self._origin(tic._fm(source_intent='""', source_interview="docs/old.md"))
+        self.assertNotIn("old-token", o)
+
+    def test_only_old_key_follows_old(self):
+        o = self._origin(tic._fm(source_interview="docs/old.md"))
+        self.assertIn("old-token", o)
 
 
 class TestAnswerOddValues(unittest.TestCase):
@@ -1361,14 +1367,15 @@ class TestWideRender(_WideRun, unittest.TestCase):
                                 "result_line", "none_reason", "mode", "reviewed_head",
                                 "reviewed_base", "session_dir", "answers_dir",
                                 "answers_dir_source", "commit", "breadth", "other_teams",
-                                "overlaps", "questions"])
+                                "overlaps", "answered_filtered", "questions"])
         fields = []
         for line in text.split("\n"):
             if (line.startswith("    ") and not line.startswith("     ")) or line.startswith("  - "):
                 fields.append(line.strip().lstrip("- ").split(":", 1)[0])
         self.assertEqual(fields, ["n", "id", "state", "answer", "answer_text", "wrong_choice",
                                   "failure", "file", "evidence", "question", "target_source",
-                                  "target_id", "label", "quote", "observation"])
+                                  "target_id", "label", "quote", "observation", "why",
+                                  "asked_before", "changed_observation"])
 
     def test_overlap_list_without_reviewer(self):
         self._prepare(wide=False, call="none")

@@ -3,6 +3,87 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [18.0.0] — 2026-11-26
+
+### Changed
+- 통째 끄기 변수가 켜져 있으면 진입 skill 이 계속할지 한 번 묻는다. 「계속한다」 를 고를 때만 간다. 물을 수 없거나 답이 없으면 멈춘다.
+- `review-diff.sh` 가 브랜치를 쥔 같은 이름의 등록 worktree 를 이 세션 사본으로 세지 않고 이전 실행의 트리로도 알리지 않는다.
+
+### Removed
+- 끄기 변수 은퇴 — 더 듣지 않는다.
+- `DEVBREW_QUALITY_GATES_DISABLE` — 대신: Claude Code 의 플러그인 끄기(`/plugin` · `claude plugin disable` · 설정의 `enabledPlugins`) — 새 세션부터 먹는다
+- `DEVBREW_QUALITY_GATES_DISABLE_SECURITY_REVIEWER` — 대신: 없음 — 보안 리뷰는 늘 돈다
+- `DEVBREW_QUALITY_GATES_DISABLE_CRITIQUE` — 대신: `/quality-gates:artifact-critique` 를 부르지 않는다
+- `DEVBREW_QUALITY_GATES_DISABLE_E2E` — 대신: e2e 질문에 「아니오」 로 답한다. 실행 자체를 막으려면 `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST`
+- `DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC` — 대신: 없음 — 읽기만 하는 단계다
+- `DEVBREW_SKIP_HOOKS=quality-gates:qg-gc` — 대신: 유예 시간 `DEVBREW_QUALITY_GATES_TTL_HOURS` 를 크게 준다 — 켜 둔 사용자는 정리가 다시 돈다. 지워지는 것은 유예 시간이 지난 남의 품질 게이트 세션 폴더다
+- 진입 사전 검사(`scripts/entry_preflight.py`)의 통째 끄기 판정 — `disabled` 감시줄과 `switch_name` 갈래. 끄기 변수가 켜져 있어도 사전 검사는 `ok` 감시줄을 낸다.
+- 진입 skill 의 통째 끄기 판독 표 행.
+- 끄기 판정 정본 `kill_switch_active.py` 의 사본(`scripts/kill_switch_active.py`).
+- 옛 작업 사본 자리(`.claude/quality-gates/worktrees`)의 치우기 · 옛 경로 받기 · 알림과 `setup-qg.sh` 의 `worktrees` 예약. 옛 자리에 남은 사본은 이 판부터 만들기도 지우기 명령도 다루지 않는다 — 손으로 지운다.
+
+## [17.1.2] — 2026-11-25
+
+### Fixed
+- `qg-worktree.sh` 가 앞 사본을 지우기 전에 등록된 worktree 목록(`git worktree list`)을 읽지 못하면 「등록 안 됨」 으로 보고 지우던 것을, 지우지 않고 `등록된 worktree 목록을 읽지 못했다` 사유와 함께 rc 2 로 멈춘다.
+
+## [17.1.1] — 2026-11-24
+
+### Fixed
+- codex 결과 파서(`scripts/codex_findings_to_yaml.py`, 정본 `shared/codex/`)가 깨진 바이트가 섞인 입력에서 UTF-8 로캘이면 `UnicodeDecodeError` 로 죽던 것 — 입력을 바이트로 읽어 깨진 바이트를 대체 글자로 바꾸고 `reason: malformed_json` 으로 강등을 알린다.
+- 문서 비평의 codex 결과 추출기(`scripts/extract_codex_artifact_yaml.py`)가 깨진 바이트가 섞인 입력에서 UTF-8 로캘이면 `UnicodeDecodeError` 로 죽던 것 — 성공 갈래 · 실패 갈래 모두 입력을 바이트로 읽어 깨진 바이트를 대체 글자로 바꾸고 강등(`codex_failed: true`)을 알린다.
+
+## [17.1.0] — 2026-11-24
+
+### Changed
+- 의도 문서 표시의 기본 목록이 여섯 항목으로 `source_intent` 를 더했고, 원문 따라가기가 `source_intent` 와 옛 `source_interview` 두 머리 키를 읽는다. 두 키가 함께 있으면 새 키에 값이 있을 때 새 키만 따라가고, 새 키가 없거나 값이 없으면 옛 키를 따라간다 — 설계문서 길과 바뀐 의도 문서 길이 같은 문서를 고른다.
+- `DEVBREW_QUALITY_GATES_INTENT_DOC_MARKERS` 를 레포가 직접 정했다면 그 값이 목록 전체를 갈아 끼우므로, 새 설계문서가 의도 문서로 세어지려면 그 목록에 `source_intent` 를 손으로 더해야 한다.
+- intent-critic 의 단계 낱말과 README 의 단계 낱말을 새 이름으로 맞췄다. 다른 팀 기록의 「확인 못 함」 줄 글도 고쳤다.
+
+## [17.0.0] — 2026-11-24
+
+### Changed
+- 돌려주는 꼴(`intent-return.md`)의 판이 3으로 올랐다(`contract: 3`). 2판까지만 읽는 쪽은 이 파일을 읽지 못한다.
+- 직접 묻는 틀은 질문 문장을 먼저 보이고 「왜 묻나」 한 줄을 그 아래에 단다.
+- 다른 팀 읽기가 `type: roadmap-review` 문서를 싣지 않는다.
+
+### Added
+- `--answered <경로>` — 지휘하는 쪽이 넘기는 「이미 답한 것」 파일을 받는다(`intent_critic.py prepare` · `setup-qg.sh`). 읽지 못하면 `넘겨받은 답을 읽지 못함 — <사유>` 를 알리고 이어 간다.
+- 돌려주는 꼴의 `answered_filtered`(머리) · `why` · `asked_before` · `changed_observation`(질문 칸).
+- `synthesize_findings.py --pre-merge-out` — 합치기 전 지적 목록을 세션 폴더의 `findings-pre-merge.yaml` 에 쓴다.
+
+### Fixed
+- README 를 동작에 맞췄다 — 근거의 종류는 질문 화면에 싣지 않고 결과 절 표 · 돌려주는 꼴에 남으며, `asked_before` 의 넷째 칸은 다시 묻는 까닭(`근거가 달라짐` · `고친 뒤에도 보임`)이다.
+
+## [16.0.0] — 2026-11-22
+
+### Removed
+- 고치기 반복 — Fix-loop · 항목별 적용/제외 분류표 · Max-iter 와 상한 · Retry · 「한 번 더 돌기」. 한 번 리뷰하고 끝난다. 막는 지적 · 차등 defect 가 있어도 묻지 않고 코드를 고치지도 않는다.
+- 범위 모드의 끝내기 질문(「지금 판정으로 끝내기」 · 「멈추기」).
+- e2e 걷기 직후 게이트의 고치기 · 다시 돌기 · 멈추기 갈래. 게이트 행은 `pass` · `fail` · `미확인` · `무효` 넷이다.
+- 판정 줄의 `제외 패치` 칸과 `iter` 칸, `verdict.py` 의 `--excluded` · `--iter`(받으면 거절한다).
+- 세션 파일 `excluded.md` · `extra-iterations.md` · `classification.md`.
+- 게시의 `skipped: aborted` 와 멈춘 실행은 게시하지 않던 갈래.
+- `security-reviewer` 의 `iteration` 입력 칸(frontmatter `input_slots`).
+
+### Added
+- `result.md` 의 `## 고칠 목록` 절 — `### 막는 지적` · `### 제안` · `### 차등 회귀` 셋. 막는 지적이 없어도 남는다(비는 절은 `(없음)`). 사용자가 고친 뒤 qg 를 다시 부른다.
+
+### Changed
+- 판정 줄은 `qg: <판정> · 막는 지적 B · 선택 O · 차등 새 실패 F[ · e2e E] · <sha>` 꼴이다.
+- 막는 지적으로 끝난 직접 호출도 판정을 게시한다(게시는 판정 그대로 한다).
+- `verdict.py` 의 e2e 칸에 값 `무효` 를 더했다 — 합치는 길은 `미확인` 과 같다(사유 `e2e-unconfirmed`).
+- 낮춘 지적 게이트의 자리는 「표면화 뒤 · 고칠 목록 앞」 이다.
+- 리뷰어(`intent-critic` 포함)가 내는 질문 글은 한 문장이고, 출력 예시의 질문도 한 문장으로 맞췄다. 직접 묻는 틀도 같다. 「여기는 직접 확인해 보세요」 한 줄은 그 뒤에 줄을 바꿔 달고, 다는 조건은 그대로다 — 읽어서 본 근거뿐이라 확신이 서지 않을 때만 단다.
+- 직접 묻는 틀은 질문 창에 질문 한 문장만 싣고, 근거의 종류 · 근거 줄 · 직접 확인 줄은 질문 앞 글에 보인다.
+- README — 흐름 그림을 한 번 지나는 꼴로, `## 한계` 를 중간 단계 말로 고쳤다. `### intent-critic 답 파일` 은 답 파일만 말하고 조언자를 부르는 규칙은 `### intent-critic 을 부르는 규칙` 으로 나눴다. `--paths` 로 문서만 고른 범위도 넓게 본다는 것 · 범위로 부른 리뷰가 바뀐 의도 문서의 머리 줄을 따라간다는 것 · 표시 줄의 값이 목록 · 매핑이면 그 표시만 무시된다는 것 · `record` 도 단계 스위치를 읽는다는 것을 적었고, `--origin` 으로 넘긴 원문은 그 로드맵과 함께 `HEAD` 에서 읽는다고 바로잡았다.
+- qg 본문(`skills/quality-pipeline/SKILL.md`) 제목의 판 표기를 `v16.0.0` 으로 맞췄다(제목 줄만).
+
+## [15.3.2] — 2026-11-22
+
+### Changed
+- spec-distill 9.0.0 이 진입 skill 둘의 이름을 바꾼 데 맞춰, 이 플러그인의 테스트 셋과 함께 싣는 문서 리뷰 엔진(`docreview_state.py`)의 설명 글이 새 이름을 쓴다. 동작은 그대로다.
+
 ## [15.3.1] — 2026-11-22
 
 ### Removed

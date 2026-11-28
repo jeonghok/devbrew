@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """build_seed_inline_blob.py — seed 리뷰 번들을 조립한다.
 
-문서 리뷰 엔진의 seed 자리(`request-framing` 의 `## 검증`)가 탐지 리뷰어 · codex 러너 · 재비판자에게
+문서 리뷰 엔진의 seed 자리(`intent-sync` 의 `## 검증`)가 탐지 리뷰어 · codex 러너 · 재비판자에게
 넘기는 문서가 이 파일의 출력이다. 엔진의 `--doc`(스냅숏 · 얼림 검사 대상)은 seed 파일 자신이고,
 리뷰어가 **읽는** 것은 이 번들이다.
 
@@ -129,7 +129,7 @@ def heading_shaped_warnings(audit_text: str, heading: str, body: str) -> list[in
 def assemble(seed_text: str, audit_text: str, claude_md_text: str | None, consumer: str = "detect") -> str:
     sec_raw, sec_questions, sec_decisions = UNTRUSTED_VERBATIM_SECTIONS
     parts = [
-        "## 초안 (interview-seed 본문)\n\n" + seed_body(seed_text).strip(),
+        "## 초안 (intent-seed 본문)\n\n" + seed_body(seed_text).strip(),
         f"## 사용자 원문 (audit `{sec_raw}`)\n\n" + _or_none(section_body(audit_text, sec_raw)),
         f"## 질문 전체 (audit `{sec_questions}`)\n\n" + _or_none(section_body(audit_text, sec_questions)),
     ]

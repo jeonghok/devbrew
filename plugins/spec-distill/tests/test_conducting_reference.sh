@@ -58,7 +58,7 @@ done
 once() {  # once <걸음> <문장> — 그 걸음 글에 문장이 정확히 한 번
   assert_eq "$(printf '%s\n' "$(step "$1")" | grep -oF -- "$2" | wc -l | tr -d ' ')" "1" "걸음 $1: 「${2}」 는 정확히 한 번이다"
 }
-for lit in 'spec-review 도 지휘 세션이 직접 돌린다' '`--bundle` 값이 설계문서 frontmatter `source_interview` 와 다르거나 읽을 수 없으면 리뷰하지 않고 끝나고' '`root=` 가 그 worktree 가 아니면 멈춘다' '다음 세션 줄의 writing-plans 를 직접 따르지 않고' '`## 지휘 기록` 에 한 줄로 커밋한다' '리뷰 원장이 라운드 · 상한을 잇는다' \
+for lit in 'spec-review 도 지휘 세션이 직접 돌린다' '`--bundle` 값이 설계문서 frontmatter `source_intent`(옛 문서는 `source_interview`) 와 다르거나 읽을 수 없으면 리뷰하지 않고 끝나고' '`root=` 가 그 worktree 가 아니면 멈춘다' '다음 세션 줄의 writing-plans 를 직접 따르지 않고' '`## 지휘 기록` 에 한 줄로 커밋한다' '리뷰 원장이 라운드 · 상한을 잇는다' \
            '그다음 메인 체크아웃으로 돌아온다' '「승인 — 계획 담당자에게 (권장)」' '그리고 같은 턴에 계획 agent 를 보낸다' \
            '승인 줄은 있고 계획은 없는 에픽' '`<SD>`(이 세션이 쓰는 spec-distill 플러그인 폴더의 절대경로)로' \
            'git switch --ignore-other-worktrees <에픽 브랜치>' '지휘 세션이 그 에픽 worktree 에 머문 채 격리 없이 보내고 agent 가 돌아올 때까지 떠나지 않는' \
@@ -232,7 +232,7 @@ assert_contains "$(cyc 1)" "→ ${REFRESH}\` 으로 기계 상태의 PR 캐시�
 assert_contains "$(cyc 1)" '`ledger claim` · `ledger takeover` · `ledger pr-refresh` 가 옛 판이 쓴 PR 캐시 줄이라고 멈추면(claim · takeover 는 표지를 잡은 뒤 멈춘다) 그 줄이 보인 `--reset` 명령으로' "지휘 걸음 1(판단): 옛 판 PR 줄에서 claim · takeover · pr-refresh 가 멈추면 --reset"
 assert_contains "$(cyc 4)" "${REFRESH} --epic <에픽>\` 으로 PR 캐시를 채운다" "지휘 걸음 4: PR 을 연 뒤 pr-refresh"
 assert_contains "$(cyc 4)" '`gh pr create -R "$(python3 "<SD>"/scripts/gh_repo.py slug)"`' "지휘 걸음 4: gh pr create 에 -R origin"
-assert_contains "$(cyc 5)" "${REFRESH} --epic <에픽>\` 으로 PR 캐시를 새로 채운 뒤 스위트 대조" "지휘 걸음 5(머지 전 확인): 스위트 대조 직전에 pr-refresh"
+assert_contains "$(cyc 5)" "${REFRESH} --epic <에픽>\` 으로 PR 캐시를 새로 채운 뒤 머지 앞 qg 리뷰와 되돌리기 → 스위트 대조" "지휘 걸음 5(머지 전 확인): 머지 앞 qg 리뷰와 스위트 대조 직전에 pr-refresh(R4)"
 assert_contains "$(cyc 5)" '그 답을 인자로 붙여 이 대조를 다시 돌리고(`… --keep-merged --test-command "<명령>"`' "지휘 걸음 5(rc 6): 사용자 답은 merge_check 의 --test-command 인자로 그 호출에만 넘긴다"
 assert_contains "$(cyc 5)" "답은 기계 상태에 적지 않는다" "지휘 걸음 5(rc 6): 답을 기계 상태에 적지 않는다"
 assert_contains "$(cyc 5)" "압축 · 새 세션 뒤에는 그 답을 기억하지 못하니 다시 묻는다" "지휘 걸음 5(rc 6): 압축 · 새 세션 뒤에는 답을 다시 묻는다"

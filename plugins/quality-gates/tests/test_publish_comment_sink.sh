@@ -76,7 +76,7 @@ g checkout -q -b feat
 echo change > "$REPO/b.txt"; g add b.txt; g commit -q -m 'feat: change'
 
 BODY="$T/body.md"
-printf '## 이 변경을 한 줄로\n무엇이 바뀌나.\n\n---\nqg: clean · 막는 지적 0 · 선택 0 · 차등 새 실패 0 · 제외 패치 0 · iter 1 · abc1234\n' > "$BODY"
+printf '## 이 변경을 한 줄로\n무엇이 바뀌나.\n\n---\nqg: clean · 막는 지적 0 · 선택 0 · 차등 새 실패 0 · abc1234\n' > "$BODY"
 
 # run_sink <PATH> [sink args…] — 결과는 RC · OUT · LAST · GHCALLS 에 둔다. 매번 로그를 비운다.
 run_sink() {
@@ -163,14 +163,12 @@ case_AC13_kill_switch_AC14_zero_network() {
   DEVBREW_QUALITY_GATES_DISABLE_PUBLISH=1 GH_PR="$OPEN_PR" run_sink "$WITH_GH" --body-file "$BODY"
   assert_eq "$LAST" "skipped: kill-switch" "AC13 kill-switch: 마지막 줄"
   assert_eq "$GHCALLS" "" "AC14: DISABLE_PUBLISH=1 이면 gh 호출이 0"
+  # 은퇴한 통째 끄기는 더 듣지 않는다 — 켜도 sink 가 게시한다(짝: 위 DISABLE_PUBLISH=1 은 gh 호출 0).
   DEVBREW_QUALITY_GATES_DISABLE=1 GH_PR="$OPEN_PR" run_sink "$WITH_GH" --body-file "$BODY"
-  assert_eq "$LAST" "skipped: kill-switch" "AC13 kill-switch(전역): 마지막 줄"
-  assert_eq "$GHCALLS" "" "AC14: 전역 DISABLE=1 이면 gh 호출이 0"
+  assert_eq "$LAST" "posted: https://github.com/o/r/pull/7#issuecomment-1" "은퇴한 전역 DISABLE=1 은 sink 를 끄지 않는다"
   # 전체 토큰 일치(E5) — 「1」 밖의 값은 스위치가 아니다.
   DEVBREW_QUALITY_GATES_DISABLE_PUBLISH=10 GH_PR="$OPEN_PR" run_sink "$WITH_GH" --body-file "$BODY"
   assert_eq "$LAST" "posted: https://github.com/o/r/pull/7#issuecomment-1" "E5: DISABLE_PUBLISH=10 은 스위치가 아니다"
-  DEVBREW_QUALITY_GATES_DISABLE=10 GH_PR="$OPEN_PR" run_sink "$WITH_GH" --body-file "$BODY"
-  assert_eq "$LAST" "posted: https://github.com/o/r/pull/7#issuecomment-1" "E5: 전역 DISABLE=10 도 스위치가 아니다"
 }
 case_AC13_scan_failed() {
   local bad="$T/bad.md"
@@ -519,7 +517,7 @@ case_I2_images_and_html_refused() {
 case_M4_session_dir_not_in_corpus() {
   local tok="Rb5nX9vC3mZ7qL1kT4wY8uH2jG6dS0pF" sd="$REPO/.claude/quality-gates/sess-m4-0001"
   mkdir -p "$sd"
-  printf '## 한 줄\n값 %s 이 바뀐다.\n\n---\nqg: clean · 막는 지적 0 · 선택 0 · 차등 새 실패 0 · 제외 패치 0 · iter 1 · abc1234\n' "$tok" > "$sd/comment.md"
+  printf '## 한 줄\n값 %s 이 바뀐다.\n\n---\nqg: clean · 막는 지적 0 · 선택 0 · 차등 새 실패 0 · abc1234\n' "$tok" > "$sd/comment.md"
   printf 'intent %s\n' "$tok" > "$sd/intent.md"
   git -C "$REPO" check-ignore -q "$sd/comment.md" && no "전제: 픽스처 리포가 세션 폴더를 무시한다" || ok "전제: 세션 폴더는 무시되지 않는 untracked 다"
   GH_PR="$OPEN_PR" run_sink "$WITH_GH" --body-file "$sd/comment.md"

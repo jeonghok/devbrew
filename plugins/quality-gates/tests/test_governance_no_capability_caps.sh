@@ -143,7 +143,7 @@ assert_not_contains "$p22" '<Use_When>' "AC12: P22 죽은 장치 없음"
 # AC12 바이트 같음 — 설계 §2 의 확정 문안 세 줄(설계 파일에서 읽지 않는다).
 FIXED_CLAUDE='- **모든 skill 은 frontmatter `metadata` 아래에 `cost_class` 를 선언한다** (`low`|`medium`|`high`|`variable`). `high` 는 크게 쓰기 전에 규모(띄울 agent 수 · 라운드 · 상한이 없으면 없다는 사실)를 한 줄로 알리고 진행한다. 어느 클래스의 skill 도 지출 승인을 묻지 않는다 — 상한 · 압축은 공시하고, 사용자가 상한을 여는 질문은 지출 승인이 아니다. 대상 · 모드 · 취소처럼 일의 범위를 고르는 질문도 지출 승인이 아니라 그대로 묻는다. 클래스보다 비싸게 도는 skill 은 버그다.'
 FIXED_P22_1='**Cross-cutting (L1·L2·L3) 집행.** 모든 스킬은 worst-case 기반으로 `cost_class: low|medium|high|variable`를 frontmatter `metadata` 아래에 선언한다. Load-bearing: `cost_class: high`는 크게 쓰기 전에 규모(띄울 agent 수 · 라운드 · 상한이 없으면 없다는 사실)를 한 줄로 알리고 진행한다 — fan-out 규모는 띄우기 전 이 공시 줄로 알린다. 어느 클래스의 스킬도 지출 승인을 묻지 않는다 — 상한 · 압축은 공시하고, 사용자가 상한을 여는 질문은 지출 승인이 아니다. 대상 · 모드 · 취소처럼 일의 범위를 고르는 질문은 사용자 결정이라 남는다(P17). 클래스보다 비싸게 도는 스킬은 버그다.'
-FIXED_P22_2='코드: `plugins/spec-distill/skills/epic-conductor/SKILL.md` 의 `### 4. 규모 공시` · `plugins/plugin-audit/skills/plugin-audit/SKILL.md` phase 0 step 3 · `shared/tests/test_cost_disclosure.sh`'
+FIXED_P22_2='코드: `plugins/spec-distill/skills/epic-conductor/SKILL.md` 의 `### 4. 규모 공시` · `plugins/plugin-audit/skills/plugin-audit/SKILL.md` phase 0 step 2 · `shared/tests/test_cost_disclosure.sh`'
 assert_eq "$(grep -cxF -- "$FIXED_CLAUDE" "$CLAUDE_MD")" "1" "AC12: CLAUDE.md cost 줄이 설계 §2 확정 문안과 바이트 같다"
 assert_eq "$(grep -cxF -- "$FIXED_P22_1" "$PHIL")" "1" "AC12: P22 본문 첫 줄이 설계 §2 확정 문안과 바이트 같다"
 assert_eq "$(grep -cxF -- "$FIXED_P22_2" "$PHIL")" "1" "AC12: P22 코드 줄이 설계 §2 확정 문안과 바이트 같다"
@@ -221,7 +221,7 @@ assert_contains "$LAW1_P" "$FACT" "AC4: 철학 Law 1 이 설계문서 쪽 사실
 assert_contains "$(grep -F '**Law 1 (Clarity Before Code)**' plugins/spec-distill/README.md)" "$FACT" "AC4a: spec-distill README Law 1 이 같은 사실"
 assert_not_contains "$(cat plugins/spec-distill/README.md)" '필수 섹션 게이트 구현은 0' "AC4a: README 옛 구 없음"
 assert_contains "$LAW1_C" '인터뷰 brief 는 `check_brief.py` 가 구조로 막는다' "AC4: CLAUDE.md Law 1 — brief 는 구조로 막는다"
-assert_contains "$LAW1_P" '인터뷰 brief 는 `check_brief.py` 가 구조로 막는다' "AC4: 철학 Law 1 — brief 는 구조로 막는다"
+assert_contains "$LAW1_P" 'context brief 는 `check_brief.py` 가 구조로 막는다' "AC4: 철학 Law 1 — brief 는 구조로 막는다"
 assert_not_contains "$LAW1_C" '최소한 **구조적 게이트** (필수 섹션:' "AC4: CLAUDE.md 에 없는 구조 게이트를 있다고 쓰던 옛 구가 없다"
 assert_not_contains "$LAW1_P" 'silent하게 skip할 수 없는 구조적 게이트' "AC4: 철학 Law 1 의 옛 구가 없다"
 
@@ -339,8 +339,8 @@ for p in plugins/spec-distill/agents/doc-recritic.md plugins/plugin-audit/agents
          plugins/plugin-audit/skills/plugin-audit/SKILL.md; do
   [ -f "$p" ] && ok "F6 AC13: 예시 이름 실재 — $p" || no "F6 AC13: 예시 이름이 없다 — $p"
 done
-RF="plugins/spec-distill/skills/request-framing/SKILL.md"
-assert_not_contains "$(cat "$RF")" '도구를 막을 수단이 없' "F6 AC18: request-framing 에 옛 믿음 문장이 없다"
+RF="plugins/spec-distill/skills/intent-sync/SKILL.md"
+assert_not_contains "$(cat "$RF")" '도구를 막을 수단이 없' "F6 AC18: intent-sync 에 옛 믿음 문장이 없다"
 assert_contains "$(cat "$RF")" '(does not — cannot 이 아닙니다. `allowed-tools` 는 제한이 아니고, 이 skill 은 도구를 빼는 키를 쓰지 않습니다.' "F6 AC18: 그 자리에 새 문장(양)"
 CC="docs/git-workflow/commit-conventions.md"
 assert_not_contains "$(cat "$CC")" 'release-please' "F6 AC17: 자동 릴리스 도구가 판을 올린다는 문장이 없다"
@@ -358,5 +358,22 @@ p5="$(awk '/^### P5/{f=1;next} /^(## |### )/{f=0} f' "$PHIL")"
 U6='에픽의 머지됨은 지휘자가 PR 을 열 때 기계 상태에 적은 PR 번호로 판정한다 — 그 PR 이 기본 브랜치로 머지됐을 때만 머지됨이다. 번호가 없는 에픽만 브랜치 이름과 이력으로 알아보고, 그 추정의 틈(같은 이름의 옛 브랜치 · 늦게 들어온 문서)은 공시한다.'
 assert_contains "$p5" "$U6" "R14 U6: P5 가 에픽 머지 판정 규칙을 쓴다"
 assert_contains "$p5" '`plugins/spec-distill/scripts/roadmap_status.py`' "R14 U6: P5 코드 줄이 번호 판정 스크립트를 가리킨다"
+
+# F7 AC25 — 철학 P13 · P17 · P21 절과 저술 가이드가 공식 플러그인 끄기와 끄기 변수 규칙을 말한다
+p13="$(awk '/^### P13 —/{f=1;next} /^(## |### )/{f=0} f' "$PHIL")"
+p17="$(awk '/^### P17 —/{f=1;next} /^(## |### )/{f=0} f' "$PHIL")"
+p21="$(awk '/^### P21 —/{f=1;next} /^(## |### )/{f=0} f' "$PHIL")"
+AC25_TREE="$p13
+$p21
+$(cat "$AUTHORING")"
+for tok in 'per-plugin kill switch' 'hooks kill switch' '어떤 훅도 inspect해서 거부할 수 없고' 'DEVBREW_<PLUGIN>_DISABLE=1'; do
+  assert_not_contains "$AC25_TREE" "$tok" "F7 AC25: P13 · P21 · 가이드에 옛 구절 «${tok}» 가 없다"
+done
+assert_contains "$p13" '플러그인 끄기' "F7 AC25: P13 절이 플러그인 끄기를 말한다(양)"
+assert_contains "$p21" '끄기 변수는 보안 컨트롤' "F7 AC25: P21 절이 끄기 변수는 보안 컨트롤이라 한다(양)"
+assert_contains "$(cat "$AUTHORING")" '플러그인 끄기' "F7 AC25: 가이드가 플러그인 끄기를 말한다(양)"
+assert_contains "$(cat "$AUTHORING")" '보안 컨트롤' "F7 AC25: 가이드가 보안 컨트롤을 말한다(양)"
+assert_not_contains "$p17" 'DEVBREW_QUALITY_GATES_DISABLE=1' "F7 AC25: P17 절에 은퇴한 전역 끄기 이름이 없다"
+assert_contains "$p17" 'DEVBREW_QUALITY_GATES_DISABLE_PUBLISH=1' "F7 AC25: P17 절에 남는 게시 끄기 이름은 있다(양)"
 
 finish

@@ -14,17 +14,17 @@ fence() {   # fence <파일> <마커 이름> → 그 마커 사이 첫 bash 펜�
     index($0,b){f=1;next} index($0,e){f=0} f&&/^```bash$/{c=1;next} f&&c&&/^```$/{c=0;next} f&&c' "$1"
 }
 nob() { no "$1"; printf '      출력: %s\n' "$2"; }   # 실패 이름은 고정 — 출력은 따로 보인다
-SK="$SD/skills/pm-interview/SKILL.md"; SF="$SD/skills/pm-interview/references/state-file.md"
-FIN="$SD/skills/pm-interview/references/finishing.md"; RB="$SD/skills/reviewing-brief/SKILL.md"
+SK="$SD/skills/context-build/SKILL.md"; SF="$SD/skills/context-build/references/state-file.md"
+FIN="$SD/skills/context-build/references/finishing.md"; RB="$SD/skills/reviewing-brief/SKILL.md"
 
 # AC2 — production 표면의 state.local.md 는 §1-7 이월 문면과 정리 코드에만
 hits="$(cd "$ROOT_REPO" && git grep --untracked -lF 'state.local.md' -- plugins/spec-distill/skills plugins/spec-distill/references plugins/spec-distill/scripts plugins/spec-distill/templates | sort)"
-want="$(printf '%s\n' plugins/spec-distill/scripts/interview_state.py plugins/spec-distill/scripts/ledger_sweep.py plugins/spec-distill/skills/pm-interview/references/state-file.md | sort)"
+want="$(printf '%s\n' plugins/spec-distill/scripts/interview_state.py plugins/spec-distill/scripts/ledger_sweep.py plugins/spec-distill/skills/context-build/references/state-file.md | sort)"
 assert_eq "$hits" "$want" "AC2: state.local.md 는 이월 문면(state-file.md) · interview_state.py · ledger_sweep.py 에만"
 grep -cF 'state.local.md' "$SF" | grep -qx 1 && ok "AC2: state-file.md 의 옛 이름은 §1-7 이월 문단 하나에만" || no "AC2: state-file.md 의 옛 이름 횟수"
 # 같은 개념의 다른 이름(세션 폴더 · Bash 전용 쓰기 · 세션 종료 정리)도 인터뷰 표면에서 사라졌다
 for tok in 'PN1' 'per-session' 'Bash 로만' 'SessionEnd' 'Bash write contract'; do
-  grep -qF -- "$tok" "$SK" "$SD"/skills/pm-interview/references/*.md \
+  grep -qF -- "$tok" "$SK" "$SD"/skills/context-build/references/*.md \
     && no "AC2(별칭): 인터뷰 표면에 「${tok}」 이 남았다" || ok "AC2(별칭): 인터뷰 표면에 「${tok}」 없음"
 done
 
@@ -34,9 +34,9 @@ D="$iv/docs/superpowers/interview"
 printf -- '---\ntype: interview-state\nseed: 없음\n---\n## R1\n' > "$D/2026-10-15-t-interview.state.md"
 ent() { ( cd "$iv" && CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID=sess-iv000001 DEVBREW_SPEC_DISTILL_SESSION_ID=sess-iv000001 \
           bash -c "ARG_PATH='$1'
-$(fence "$SK" interview-state-entry)" 2>/dev/null | tail -n 1 ); }
-[ -n "$(fence "$SK" interview-state-entry)" ] && ok "AC3: SKILL 에 진입 펜스(interview-state-entry)가 있다" || no "AC3: 진입 펜스가 없다"
-assert_eq "$(ent "$D/2026-10-15-t-interview.state.md")" "interview-state: RESUME $D/2026-10-15-t-interview.state.md" "AC3: @<…>.state.md 는 이어 가는 분기"
+$(fence "$SK" context-state-entry)" 2>/dev/null | tail -n 1 ); }
+[ -n "$(fence "$SK" context-state-entry)" ] && ok "AC3: SKILL 에 진입 펜스(context-state-entry)가 있다" || no "AC3: 진입 펜스가 없다"
+assert_eq "$(ent "$D/2026-10-15-t-interview.state.md")" "context-state: RESUME $D/2026-10-15-t-interview.state.md" "AC3: @<…>.state.md 는 이어 가는 분기"
 # 판결 표는 SKILL 줄 상한(test_conducting_interview_stage.sh SKILL_LINE_CAP) 때문에 state-file.md 「### 진입 판결」 에 산다.
 # REJECT 는 SKILL 이 멈추는 판결이라 SKILL 에 남는다. SKILL 은 판결마다의 동작이 state-file.md 에 있다는 줄을 갖는다.
 SF_VERDICT="$(python3 -I -c '
@@ -44,11 +44,11 @@ import sys
 t = open(sys.argv[1], encoding="utf-8").read()
 i = t.find("### 진입 판결")
 print(t[i:t.find("\n### ", i + 1)] if i >= 0 else "")' "$SF")"
-printf '%s\n' "$SF_VERDICT" | grep -qF '`interview-state: RESUME <경로>`' && ok "AC3: state-file.md 판결 표에 RESUME 행" || no "AC3: state-file.md 판결 표에 RESUME 행이 없다"
-for v in 'interview-state: ASK`' 'interview-state: LEGACY <경로>`' 'interview-state: NEW-SEED <주제> seed=<경로>`' 'interview-state: NEW`'; do
+printf '%s\n' "$SF_VERDICT" | grep -qF '`context-state: RESUME <경로>`' && ok "AC3: state-file.md 판결 표에 RESUME 행" || no "AC3: state-file.md 판결 표에 RESUME 행이 없다"
+for v in 'context-state: ASK`' 'context-state: LEGACY <경로>`' 'context-state: NEW-SEED <주제> seed=<경로>`' 'context-state: NEW`'; do
   printf '%s\n' "$SF_VERDICT" | grep -qF -- "$v" && ok "AC3: state-file.md 판결 표에 「${v}」" || no "AC3: state-file.md 판결 표에 「${v}」 이 없다"
 done
-grep -qF 'interview-state: REJECT …' "$SK" && ok "AC3: SKILL 이 REJECT 에서 멈춘다" || no "AC3: SKILL 에 REJECT 판결이 없다"
+grep -qF 'context-state: REJECT …' "$SK" && ok "AC3: SKILL 이 REJECT 에서 멈춘다" || no "AC3: SKILL 에 REJECT 판결이 없다"
 grep -qF '마지막 줄의 판결마다 동작은 아래 `Read` 줄의 state-file.md 에 있다' "$SK" && ok "AC3: SKILL 이 판결 표를 state-file.md 로 가리킨다" || no "AC3: SKILL 에 판결 표 가리킴이 없다"
 # 진입 스크립트가 죽으면(마지막 줄이 판결이 아니다) 판결 표의 어느 행에도 들지 않는다 — 3.6 본문이 멈춤을 정한다.
 S36="$(python3 -I -c '
@@ -56,17 +56,17 @@ import sys
 t = open(sys.argv[1], encoding="utf-8").read()
 i = t.find("### 3.6")
 print(t[i:t.find("\n### ", i + 1)] if i >= 0 else "")' "$SK")"
-printf '%s\n' "$S36" | grep -qF '마지막 줄이 `interview-state:` 판결이 아니면 그 출력을 보이고 멈춘다' \
+printf '%s\n' "$S36" | grep -qF '마지막 줄이 `context-state:` 판결이 아니면 그 출력을 보이고 멈춘다' \
   && ok "AC3: 3.6 — 판결 줄이 아니면 출력을 보이고 멈춘다" || no "AC3: 3.6 에 판결 아닌 마지막 줄의 행이 없다"
 # 끝난 인터뷰(짝 brief 가 있다)와 짝 brief · audit 의 링크는 진입 펜스에서 REJECT 다
 D2="$iv/docs/superpowers/interview"; OUTSIDE="$T/outside"; mkdir -p "$OUTSIDE"; printf '원본\n' > "$OUTSIDE/keys"
 printf -- '---\ntype: interview-state\nseed: 없음\n---\n## R1\n' > "$D2/2026-10-15-f-interview.state.md"
 printf -- '---\ntype: interview-brief\n---\n' > "$D2/2026-10-15-f-interview.md"
-assert_eq "$(ent "$D2/2026-10-15-f-interview.state.md")" "interview-state: REJECT $D2/2026-10-15-f-interview.state.md (이미 끝난 인터뷰다 — brief 가 있다)" "AC3: 끝난 인터뷰의 상태 파일은 REJECT"
+assert_eq "$(ent "$D2/2026-10-15-f-interview.state.md")" "context-state: REJECT $D2/2026-10-15-f-interview.state.md (이미 끝난 컨텍스트 쌓기다 — brief 가 있다)" "AC3: 끝난 컨텍스트 쌓기의 상태 파일은 REJECT"
 printf -- '---\ntype: interview-state\nseed: 없음\n---\n## R1\n' > "$D2/2026-10-15-l-interview.state.md"
 ln -s "$OUTSIDE/keys" "$D2/2026-10-15-l-interview.audit.md"
 case "$(ent "$D2/2026-10-15-l-interview.state.md")" in
-  "interview-state: REJECT $D2/2026-10-15-l-interview.state.md (2026-10-15-l-interview.audit.md: 링크를 거친다"*) ok "AC3: 짝 audit 가 링크면 REJECT" ;;
+  "context-state: REJECT $D2/2026-10-15-l-interview.state.md (2026-10-15-l-interview.audit.md: 링크를 거친다"*) ok "AC3: 짝 audit 가 링크면 REJECT" ;;
   *) no "AC3: 짝 audit 링크를 이어 가기가 받아들였다" ;;
 esac
 assert_eq "$(cat "$OUTSIDE/keys")" "원본" "AC3: 링크 너머 파일은 그대로"
@@ -74,11 +74,11 @@ rm -f "$D2/2026-10-15-l-interview.audit.md" "$D2/2026-10-15-l-interview.state.md
 printf -- '---\ntype: interview-seed\n---\n' > "$D/2026-10-15-s-interview.md"
 printf -- '---\ntype: interview-seed-audit\n---\n' > "$D/2026-10-15-s-interview.audit.md"
 v="$(ent "$D/2026-10-15-s-interview.md")"
-assert_eq "$v" "interview-state: NEW-SEED s-brief seed=docs/superpowers/interview/2026-10-15-s-interview.md" "AC3: seed 로 시작하면 주제에 -brief 꼬리"
-p="$(cd "$iv" && python3 "$SD/scripts/state_path.py" interview-state --topic s-brief --date 2026-10-15)"
-case "$p" in "$D/2026-10-15-s-brief-interview.state.md") ok "AC3: 같은 날 seed 와 겹치지 않는 경로";; *) no "AC3: 경로 $p";; esac
-grep -qF 'type: interview-state' "$SF" && grep -qF 'seed: <' "$SF" && ok "AC3: state-file.md 가 첫 두 키를 정한다" || no "AC3: 첫 두 키 문면"
-grep -qF 'state_path.py" interview-state --topic' "$SF" && grep -qF '그 출력 경로에만' "$SF" \
+assert_eq "$v" "context-state: NEW-SEED s-brief seed=docs/superpowers/interview/2026-10-15-s-interview.md" "AC3: seed 로 시작하면 주제에 -brief 꼬리"
+p="$(cd "$iv" && python3 "$SD/scripts/state_path.py" context-state --topic s-brief --date 2026-10-15)"
+case "$p" in "$iv/docs/superpowers/intent/2026-10-15-s-brief-context.state.md") ok "AC3: 옛 seed 로 시작해도 새 폴더 · 새 꼴 경로(seed 와 겹치지 않는다)";; *) no "AC3: 경로 $p";; esac
+grep -qF 'type: context-state' "$SF" && grep -qF 'seed: <' "$SF" && ok "AC3: state-file.md 가 첫 두 키를 정한다" || no "AC3: 첫 두 키 문면"
+grep -qF 'state_path.py" context-state --topic' "$SF" && grep -qF '그 출력 경로에만' "$SF" \
   && ok "AC3: 상태 파일은 스크립트가 낸 경로에만 만든다(문면)" || no "AC3: 상태 파일 자리를 스크립트 출력으로 묶지 않았다"
 
 # AC4 — 이어 감/새로 시작 질문 문면 · 새로 시작은 지우지 않는다
@@ -90,18 +90,18 @@ python3 -I - "$FIN" <<'PY' && ok "AC5: 커밋 펜스 자리(문면 순서)" || n
 import sys
 t = open(sys.argv[1], encoding="utf-8").read()
 a, a5, b3 = t.find("### Step A —"), t.find("### Step A.5"), t.find("#### B-3")
-c = t.find("<!-- interview-commit:begin -->")
+c = t.find("<!-- context-commit:begin -->")
 gate = t.find("`check_brief.py gate` 재실행(통과 확인)", b3)
 three = t.find("- **③ 확정 목록 수정**", b3); four = t.find("- **④ brief만 종료**", b3)
-nocommit = lambda s: "git commit" not in s and "interview-commit" not in s and "커밋 펜스" not in s
+nocommit = lambda s: "git commit" not in s and "context-commit" not in s and "커밋 펜스" not in s
 b1, b2 = t.find("#### B-1"), t.find("#### B-2")
 # Step A 의 비밀값 가림 문단은 B-3 의 펜스를 가리키기만 한다(그 자리에서 커밋하지 않는다) — 그 한 문장만 뺀다.
 ptr = "가린 파일은 B-3 의 커밋 펜스가 결과물과 같은 커밋에 넣는다."
 ok = (0 <= a < a5 < b1 < b2 < b3 < gate < c) and t[a:b1].count(ptr) == 1 and nocommit(t[a:b1].replace(ptr, ""))
 ok = ok and nocommit(t[b2:b3]) and nocommit(t[three:four])
 # B-1 의 끝 질문은 커밋 펜스를 한 번 부른다(「확정하고 끝낸다」) — 펜스 자체는 B-3 에만 있다
-ok = ok and t[b1:b2].count("interview-commit") == 1 and "git commit" not in t[b1:b2]
-ok = ok and "interview-commit" in t[four:t.find("#### B-4")]
+ok = ok and t[b1:b2].count("context-commit") == 1 and "git commit" not in t[b1:b2]
+ok = ok and "context-commit" in t[four:t.find("#### B-4")]
 sys.exit(0 if ok else 1)
 PY
 SF_END="$(awk '/^### 끝낼 때/{f=1;next} /^### /{f=0} f' "$SF")"
@@ -109,8 +109,8 @@ assert_contains "$SF_END" 'B-1 끝 질문의 「확정하고 끝낸다」 는 �
 assert_contains "$SF_END" 'B-1 의 「brief만 종료」 는 종료 안내 직전' "AC5: state-file.md 「끝낼 때」 가 B-1 「brief만 종료」 의 커밋 때를 말한다"
 case "$SF_END" in *'(①/② 의 확정 반영'*) no "AC5: state-file.md 「끝낼 때」 에 ①/② 만 적는 옛 구절이 남았다";; *) ok "AC5: state-file.md 「끝낼 때」 에 ①/② 만 적는 옛 구절이 없다";; esac
 
-cf="$(fence "$FIN" interview-commit)"
-[ -n "$cf" ] && ok "AC5: 커밋 펜스(interview-commit)가 있다" || no "AC5: 커밋 펜스가 없다"
+cf="$(fence "$FIN" context-commit)"
+[ -n "$cf" ] && ok "AC5: 커밋 펜스(context-commit)가 있다" || no "AC5: 커밋 펜스가 없다"
 mk() {   # mk <이름> → origin 을 가진 클론, docs 에 세 파일
   local o="$T/$1-origin.git" c="$T/$1"
   git init -q --bare -b main "$o"; git clone -q "$o" "$c" 2>/dev/null
@@ -138,7 +138,7 @@ o="$(runc "$c2")"
 assert_eq "$(git -C "$c2" show --name-only --pretty=format: HEAD | sed '/^$/d' | sort | tr '\n' ' ')" \
   "docs/superpowers/interview/2026-10-15-t-interview.audit.md docs/superpowers/interview/2026-10-15-t-interview.md docs/superpowers/interview/2026-10-15-t-interview.state.md " \
   "AC5: 기능 브랜치 — 세 경로만 한 커밋으로"
-assert_eq "$(git -C "$c2" log -1 --pretty=%s)" "docs(interview): 2026-10-15-t-interview brief · audit · 상태 기록" "R-h: 끝내기 커밋 메시지 꼴"
+assert_eq "$(git -C "$c2" log -1 --pretty=%s)" "docs(context): 2026-10-15-t-interview brief · audit · 상태 기록" "R-h: 끝내기 커밋 메시지 꼴"
 printf '%s\n' "$o" | grep -qF 'brief · audit · 상태 파일을 커밋했다' && ok "AC5: 커밋한 사실을 보인다" || no "AC5: 커밋 출력: $o"
 git -C "$c2" diff --cached --name-only | grep -qx other.txt && ok "Review Focus: staged_other_stays_staged" || no "staged 다른 파일이 사라졌다"
 c3="$(mk no-head)"; git -C "$c3" switch -q -c feature/y; git -C "$c3" remote set-head origin -d >/dev/null 2>&1
@@ -219,7 +219,7 @@ printf -- '---\ntype: interview-state\nseed: docs/elsewhere/2026-10-15-s-intervi
 o="$(runc "$r4")"
 assert_eq "$(git -C "$r4" rev-list --count HEAD)" "1" "B9 ④: 인터뷰 폴더 밖의 framing 기록 · seed 면 커밋하지 않는다"
 assert_eq "$(git -C "$r4" diff --cached --name-only)" "" "B9 ④: 그때 아무것도 stage 하지 않는다"
-assert_contains "$o" "커밋하지 않았다 — framing 기록 파일이 정해진 인터뷰 폴더 바로 아래가 아니다" "B9 ④: 그 사유를 보인다"
+assert_contains "$o" "커밋하지 않았다 — framing 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다" "B9 ④: 그 사유를 보인다"
 assert_contains "$o" "$r4/docs/elsewhere/2026-10-15-s-interview.audit.md" "B9 ④: 사유 줄에 기록 파일 경로가 있다"
 # ⑤ 같은 폴더 밖에서 기록은 깨끗하고 seed 만 고쳤다 → seed 쪽 판정이 커밋을 막는다
 r5="$(mkraw raw-elsewhere-seed fresh)"; mkdir -p "$r5/docs/elsewhere"
@@ -229,7 +229,7 @@ printf -- '---\ntype: interview-state\nseed: docs/elsewhere/2026-10-15-s-intervi
 printf -- '---\ntype: interview-seed\n---\n<REDACTED>\n' > "$r5/docs/elsewhere/2026-10-15-s-interview.md"
 o="$(runc "$r5")"
 assert_eq "$(git -C "$r5" rev-list --count HEAD)" "2" "B9 ⑤: 인터뷰 폴더 밖의 seed 만 고쳤어도 커밋하지 않는다"
-assert_contains "$o" "커밋하지 않았다 — seed 파일이 정해진 인터뷰 폴더 바로 아래가 아니다" "B9 ⑤: seed 쪽 사유를 보인다"
+assert_contains "$o" "커밋하지 않았다 — seed 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다" "B9 ⑤: seed 쪽 사유를 보인다"
 # ⑥ 기본 브랜치 위에서 기록 · seed 가 커밋된 적 없다 → 커밋하지 않고, 넣는다는 알림 없이 「브랜치에서 커밋하라」 목록에 두 파일이 든다
 r6="$(mkraw raw-main fresh)"; git -C "$r6" switch -q main
 o="$(runc "$r6")"
@@ -247,12 +247,12 @@ grep -qxF "[spec-distill] 커밋하지 않았다 — 지금 기본 브랜치(mai
 grep -qF '{label: "확정하고 끝낸다 (권장)", description: "얻음: 확정을 저장하고 커밋해 brief 를 다음 작업의 입력으로 남긴다 · ' "$FIN" && grep -qF '「확정하고 끝낸다」 는 PR 을 열지 않는다.' "$FIN" && ok "B-1: superpowers 가 없는 끝 질문의 「확정하고 끝낸다」 가 커밋한다고 말한다" || no "B-1: 끝 질문의 커밋 설명이 없다"
 grep -qF '브랜치에서 직접 커밋하라' "$FIN" && no "B-1: 옛 미커밋 안내가 남았다" || ok "B-1: 옛 미커밋 안내가 없다(양성 짝: 위 단언)"
 # 이어 갈 때의 「풀린 입력」 — 상태 파일 전문이 아니라 그 안의 블록
-python3 -I - "$SK" <<'PY' && ok "fix1: SKILL 3 · 3.5 가 interview-state 도 건너뛴다" || no "fix1: SKILL 3 · 3.5 가 interview-state 를 모른다"
+python3 -I - "$SK" <<'PY' && ok "fix1: SKILL 3 · 3.5 가 context-state 도 건너뛴다" || no "fix1: SKILL 3 · 3.5 가 context-state 를 모른다"
 import sys
 t = open(sys.argv[1], encoding="utf-8").read()
 s3 = t[t.index("### 3. trivia"):t.index("### 3.5")]
 s35 = t[t.index("### 3.5"):t.index("### 3.6")]
-sys.exit(0 if "type: interview-state" in s3 and "type: interview-state" in s35 else 1)
+sys.exit(0 if "type: context-state" in s3 and "type: context-state" in s35 else 1)
 PY
 grep -qF '본문 맨 앞에는 `## 풀린 입력` 블록을 두고' "$SF" && grep -qF 'NEW 면 받은 요청' "$SF" \
   && ok "fix1: 만들 때 「풀린 입력」을 블록에 남긴다(문면)" || no "fix1: 풀린 입력 블록 문면 없음"
@@ -272,9 +272,9 @@ grep -qF '상태 파일 전문이 아니다' "$SF" && grep -qF '`S1` 없음' "$S
 # AC12 — 옛 state.local.md 이월(펜스 + 스크립트)
 mkdir -p "$iv/.claude/spec-distill/sess-iv000001"
 printf -- '---\nsession_id: x\n---\n## R1\n' > "$iv/.claude/spec-distill/sess-iv000001/state.local.md"
-assert_eq "$(ent "")" "interview-state: LEGACY $iv/.claude/spec-distill/sess-iv000001/state.local.md" "AC12: 옛 진행 기록이 있으면 LEGACY"
+assert_eq "$(ent "")" "context-state: LEGACY $iv/.claude/spec-distill/sess-iv000001/state.local.md" "AC12: 옛 진행 기록이 있으면 LEGACY"
 o="$(cd "$iv" && CLAUDE_CODE_SESSION_ID=sess-iv000001 python3 "$SD/scripts/interview_state.py" migrate-legacy --session sess-iv000001 --topic old --date 2026-10-15)"
-printf '%s\n' "$o" | grep -qF "옛 위치의 진행 기록을 docs 로 옮겼다 — $D/2026-10-15-old-interview.state.md" \
+printf '%s\n' "$o" | grep -qF "옛 위치의 진행 기록을 docs 로 옮겼다 — $iv/docs/superpowers/intent/2026-10-15-old-context.state.md" \
   && ok "AC12: 옮기고 그 사실을 보인다" || no "AC12: $o"
 grep -qF 'interview_state.py" migrate-legacy' "$SF" && ok "AC12: state-file.md 가 LEGACY 에서 이월을 부른다" || no "AC12: 이월 호출 문면 없음"
 
@@ -296,7 +296,7 @@ for b in re.findall(r"```bash\n(.*?)\n```", t, re.S):
 print(n)
 PY
 n_heads="$(ls "$T/rbh" 2>/dev/null | wc -l | tr -d ' ')"
-n_state="$(grep -c '^STATE="${PAYLOAD:+${PAYLOAD%-interview.md}-interview.state.md}"' "$RB")"
+n_state="$(grep -c '^STATE="${PAYLOAD:+${PAYLOAD%.md}.state.md}"' "$RB")"
 [ "$n_heads" -ge 1 ] && [ "$n_heads" = "$n_state" ] && ok "§1-6: 머리 ${n_heads}개가 모두 STATE 를 상태 파일로 도출한다" || no "§1-6: 머리 ${n_heads}개 · 상태 파일 STATE ${n_state}줄"
 grep -qF 'brief_review_state.py" degrade-append "$STATE"' "$RB" && ok "§1-6 양의 짝: degrade 기록이 \$STATE 로 간다" || no "§1-6: degrade-append 호출이 없다"
 rbr="$T/rb"; mkdir -p "$rbr/docs/superpowers/interview" && git -C "$rbr" init -q

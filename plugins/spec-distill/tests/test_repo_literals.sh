@@ -18,7 +18,7 @@ SD="$ROOT/plugins/spec-distill"
 T="$(mktemp -d)" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
-TARGETS="skills/epic-conductor/SKILL.md references/conducting.md references/conductor-dispatch.md scripts/merge_check.py scripts/conductor_ledger.py agents/integration-reviewer.md agents/relay-checker.md skills/request-framing/SKILL.md skills/pm-interview/SKILL.md skills/pm-interview/references/finishing.md skills/pm-interview/references/state-file.md skills/spec-review/SKILL.md references/redecompose.md scripts/control_plane.py scripts/state_path.py scripts/roadmap_status.py scripts/walk_table.py scripts/conductor_branch.py scripts/conductor_mail.py scripts/conductor_status.py scripts/leader_seat.py references/conductor-state-branch.md skills/epic-conductor/references/qg-review.md scripts/merged_pr_range.py"
+TARGETS="skills/epic-conductor/SKILL.md references/conducting.md references/conductor-dispatch.md scripts/merge_check.py scripts/conductor_ledger.py agents/integration-reviewer.md agents/relay-checker.md skills/intent-sync/SKILL.md skills/context-build/SKILL.md skills/context-build/references/finishing.md skills/roadmap-draft/SKILL.md skills/roadmap-draft/references/pr-merge.md skills/context-build/references/state-file.md skills/spec-review/SKILL.md references/redecompose.md scripts/control_plane.py scripts/state_path.py scripts/roadmap_status.py scripts/walk_table.py scripts/conductor_branch.py scripts/conductor_mail.py scripts/conductor_status.py scripts/leader_seat.py references/conductor-state-branch.md skills/epic-conductor/references/qg-review.md scripts/merged_pr_range.py"
 scan() {  # scan <파일...> — 걸린 줄을 `<파일>:<줄>: <종류>` 로
   SCAN_DEPS="$SD/scripts" PYTHONIOENCODING=utf-8 python3 -I - "${SCAN_DEFS:-$SD/scripts}" "$@" <<'PY'
 import os, re, sys
@@ -216,38 +216,49 @@ shape_mut() {  # shape_mut <대상> <sed 식> <기대 사유> <라벨> [nocheck]
   if [ "${5:-}" != nocheck ] && cmp -s "$SD/$1" "$c"; then no "변이(${4}): 사본이 그대로다 — 판정이 공허하다"; return; fi
   case "$(shape "$c")" in *"$3"*) ok "변이(${4}): 잡는다" ;; *) no "변이(${4}): 못 잡는다" ;; esac
 }
-RF_T=skills/request-framing/SKILL.md
+RF_T=skills/intent-sync/SKILL.md
 shape_mut "$RF_T" 's/ || IDIR=""$//' "rc 확인 꼴이 아니다" "rc 확인 지움"
 shape_mut "$RF_T" '/^\[ -n "\$IDIR" \]/d' "빈 값을 확인하지 않는다" "빈 값 확인 지움"
 shape_mut "$RF_T" 's/^\[ -n "\$IDIR" \] || .*$/[ -n "$IDIR" ] || true/' "비면 셸을 멈추지 않는다" "빈 값 확인을 || true 로"
-shape_mut "$RF_T" 's/^\(python3 .*repo_defaults\.py" check-path interview_dir "\$AUDIT"\) || .*$/\1/' "거부되어도 셸을 멈추지 않는다" "handoff check-path 의 rc 처리 지움"
-shape_mut "$RF_T" 's/^\(python3 .*repo_defaults\.py" check-path interview_dir "\$AUDIT"\) || .*$/\1 || true/' "거부되어도 셸을 멈추지 않는다" "handoff check-path 를 || true 로"
-shape_mut "$RF_T" '/repo_defaults\.py" check-path interview_dir "\$AUDIT"/d' "경로 \$AUDIT 를 add 앞에서 판정하지 않는다" "handoff 펜스의 AUDIT 판정 지움"
-shape_mut "$RF_T" 's/^python3 \(.*repo_defaults\.py" check-path interview_dir "\$AUDIT"\)/# \1/' "경로 \$AUDIT 를 add 앞에서 판정하지 않는다" "handoff 펜스의 AUDIT 판정을 주석으로"
-shape_mut "$RF_T" '/repo_defaults\.py" check-path interview_dir /d' "check-path · roadmap-check 를 부르지 않는다" "handoff 펜스의 판정 줄 둘 다 지움"
-shape_mut "$RF_T" '/repo_defaults\.py" check-path interview_dir "\$SEED"/d' "경로 \$SEED 를 add 앞에서 판정하지 않는다" "handoff 펜스의 SEED 판정 지움"
+shape_mut "$RF_T" 's/^\(python3 .*repo_defaults\.py" check-path intent_dir "\$AUDIT"\) || .*$/\1/' "거부되어도 셸을 멈추지 않는다" "handoff check-path 의 rc 처리 지움"
+shape_mut "$RF_T" 's/^\(python3 .*repo_defaults\.py" check-path intent_dir "\$AUDIT"\) || .*$/\1 || true/' "거부되어도 셸을 멈추지 않는다" "handoff check-path 를 || true 로"
+shape_mut "$RF_T" '/repo_defaults\.py" check-path intent_dir "\$AUDIT"/d' "경로 \$AUDIT 를 add 앞에서 판정하지 않는다" "handoff 펜스의 AUDIT 판정 지움"
+shape_mut "$RF_T" 's/^python3 \(.*repo_defaults\.py" check-path intent_dir "\$AUDIT"\)/# \1/' "경로 \$AUDIT 를 add 앞에서 판정하지 않는다" "handoff 펜스의 AUDIT 판정을 주석으로"
+shape_mut "$RF_T" '/repo_defaults\.py" check-path intent_dir /d' "check-path · roadmap-check 를 부르지 않는다" "handoff 펜스의 판정 줄 둘 다 지움"
+shape_mut "$RF_T" '/repo_defaults\.py" check-path intent_dir "\$SEED"/d' "경로 \$SEED 를 add 앞에서 판정하지 않는다" "handoff 펜스의 SEED 판정 지움"
 shape_mut "$RF_T" '/^git add -- "\$AUDIT"/{h;s/.*/AUDIT="$SEED"/;G;}' "git add 경로 \$AUDIT 를 판정 뒤 다시 대입한다" "handoff 펜스의 판정과 add 사이 AUDIT 재대입"
 shape_mut "$RF_T" '/^git add -- "\$AUDIT"/{h;s/.*/AUDIT="$(printf %s x)"/;G;}' "git add 경로 \$AUDIT 를 판정 뒤 다시 대입한다" "handoff 펜스의 판정과 add 사이 AUDIT 명령 치환 재대입"
 rf_pre="$T/shape-pre-$(basename "$RF_T")"
-sed '/check-path interview_dir "\$AUDIT"/{h;s/.*/AUDIT="$SEED"/;G;}' "$SD/$RF_T" > "$rf_pre"
+sed '/check-path intent_dir "\$AUDIT"/{h;s/.*/AUDIT="$SEED"/;G;}' "$SD/$RF_T" > "$rf_pre"
 if cmp -s "$SD/$RF_T" "$rf_pre"; then no "음성 대조(판정 앞 대입): 사본이 그대로다 — 판정이 공허하다"
 else
   case "$(shape "$rf_pre")" in *"다시 대입한다"*|*"판정하지 않는다"*) no "음성 대조(판정 앞 대입): 판정 앞의 대입을 잘못 잡는다" ;;
     *) ok "음성 대조(판정 앞 대입): 판정 앞의 대입은 잡지 않는다" ;; esac
 fi
-FIN_T=skills/pm-interview/references/finishing.md
-shape_mut "$FIN_T" '/repo_defaults\.py" check-path /d;/repo_defaults\.py" roadmap-check /d' "check-path · roadmap-check 를 부르지 않는다" "끝내기 커밋 펜스의 판정 줄 지움"
-shape_mut "$FIN_T" '/repo_defaults\.py" check-path interview_dir "\$BRIEF"/d' "경로 \$BRIEF 를 add 앞에서 판정하지 않는다" "끝내기 커밋 펜스의 인터뷰 폴더 판정 지움"
-shape_mut "$FIN_T" '/repo_defaults\.py" check-path roadmaps_dir "\$RDIR"/d' "함께 부르지 않는다" "끝내기 커밋 펜스의 로드맵 폴더 판정 지움"
-shape_mut "$FIN_T" '/repo_defaults\.py" roadmap-check "\$r7"/d' "함께 부르지 않는다" "끝내기 커밋 펜스의 roadmap-check 지움"
-shape_mut "$FIN_T" '/repo_defaults\.py" check-path roadmaps_dir /d;/repo_defaults\.py" roadmap-check /d' "경로 \$RDIR 를 add 앞에서 판정하지 않는다" "끝내기 커밋 펜스의 로드맵 판정 둘 다 지움"
-shape_mut "$FIN_T" 's/^\( *python3 .*repo_defaults\.py" check-path roadmaps_dir "\$RDIR".*\) || {.*$/\1 || true/' "거부되어도 셸을 멈추지 않는다" "끝내기 커밋 펜스의 로드맵 폴더 판정을 || true 로"
+FIN_T=skills/context-build/references/finishing.md
+shape_mut "$FIN_T" '/repo_defaults\.py" check-path /d' "check-path · roadmap-check 를 부르지 않는다" "끝내기 커밋 펜스의 판정 줄 지움"
+shape_mut "$FIN_T" '/repo_defaults\.py" check-path intent_dir "\$BRIEF"/d' "경로 \$BRIEF 를 add 앞에서 판정하지 않는다" "끝내기 커밋 펜스의 인터뷰 폴더 판정 지움"
 shape_mut "$FIN_T" 's/^AUDIT_F="\${stem}\.audit\.md"$/AUDIT_F="$(printf %s "${stem}").audit.md"/' "경로 \$AUDIT_F 를 add 앞에서 판정하지 않는다" "끝내기 커밋 펜스의 audit 경로를 명령 치환으로"
-shape_mut "$FIN_T" '/check-path interview_dir "\$BRIEF"/{h;d;};/ add -- "\$BRIEF"/G' "경로 \$BRIEF 를 add 앞에서 판정하지 않는다" "끝내기 커밋 펜스의 인터뷰 폴더 판정을 add 뒤로"
-# 판정 뒤 `RDIR=""`(범위를 좁힘)는 지금 문서에 있고 위 펜스 꼴 단언이 통과시킨다 — 같은 자리에 빈 값이 아닌 값을 넣으면 잡는다
-shape_mut "$FIN_T" 's/^    RDIR=""$/    RDIR="$r7"/' "git add 경로 \$RDIR 를 판정 뒤 다시 대입한다" "끝내기 커밋 펜스의 판정 뒤 빈 값 대입을 다른 경로로"
-shape_mut "$FIN_T" 's/^    RDIR=""$/    RDIR=""$r7/' "git add 경로 \$RDIR 를 판정 뒤 다시 대입한다" "끝내기 커밋 펜스의 판정 뒤 빈 따옴표에 값을 덧붙임"
-shape_mut "$FIN_T" "s/^    RDIR=\"\"\$/    RDIR=''\"\$r7\"/" "git add 경로 \$RDIR 를 판정 뒤 다시 대입한다" "끝내기 커밋 펜스의 판정 뒤 빈 홑따옴표에 값을 덧붙임"
-shape_mut "$FIN_T" 's/^    RDIR=""$/    : "${RDIR:=$r7}"/' "git add 경로 \$RDIR 를 판정 뒤 다시 대입한다" "끝내기 커밋 펜스의 판정 뒤 기본값 대입(:=)"
-shape_mut "$FIN_T" 's/^    RDIR=""$/    RDIR+="$r7"/' "git add 경로 \$RDIR 를 판정 뒤 다시 대입한다" "끝내기 커밋 펜스의 판정 뒤 덧붙임 대입(+=)"
+shape_mut "$FIN_T" '/check-path intent_dir "\$BRIEF"/{h;d;};/ add -- "\$BRIEF"/G' "경로 \$BRIEF 를 add 앞에서 판정하지 않는다" "끝내기 커밋 펜스의 인터뷰 폴더 판정을 add 뒤로"
+RD_T=skills/roadmap-draft/SKILL.md
+shape_mut "$RD_T" '/repo_defaults\.py" roadmap-check "\$r7"/d' "함께 부르지 않는다" "로드맵 잡기 커밋 펜스의 roadmap-check 지움"
+shape_mut "$RD_T" '/repo_defaults\.py" check-path intent_dir "\$BRIEF"/d' "경로 \$STATE_F 를 add 앞에서 판정하지 않는다" "로드맵 잡기 커밋 펜스의 결과물 폴더 판정 지움"
+# 로드맵 폴더 판정은 로드맵 잡기의 커밋 펜스에만 있다(끝내기 커밋 펜스에서 옮겨 온 변이 자리)
+shape_mut "$RD_T" '/repo_defaults\.py" check-path roadmaps_dir "\$RDIR"/d' "함께 부르지 않는다" "로드맵 잡기 커밋 펜스의 로드맵 폴더 판정 지움"
+shape_mut "$RD_T" '/repo_defaults\.py" check-path roadmaps_dir /d;/repo_defaults\.py" roadmap-check /d' "경로 \$RDIR 를 add 앞에서 판정하지 않는다" "로드맵 잡기 커밋 펜스의 로드맵 판정 둘 다 지움"
+shape_mut "$RD_T" 's/^\(python3 .*repo_defaults\.py" check-path roadmaps_dir "\$RDIR".*\) || {.*$/\1 || true/' "거부되어도 셸을 멈추지 않는다" "로드맵 잡기 커밋 펜스의 로드맵 폴더 판정을 || true 로"
+# 판정과 add 사이에 빈 값이 아닌 값을 넣으면 잡는다 — 대입 꼴 다섯(=, 빈 따옴표 덧붙임 둘, :=, +=)
+shape_mut "$RD_T" '/^git -C "\$top" add -- "\$RDIR"/{h;s/.*/RDIR="$r7"/;G;}' "git add 경로 \$RDIR 를 판정 뒤 다시 대입한다" "로드맵 잡기 커밋 펜스의 판정 뒤 다른 경로 대입"
+shape_mut "$RD_T" '/^git -C "\$top" add -- "\$RDIR"/{h;s/.*/RDIR=""$r7/;G;}' "git add 경로 \$RDIR 를 판정 뒤 다시 대입한다" "로드맵 잡기 커밋 펜스의 판정 뒤 빈 따옴표에 값을 덧붙임"
+shape_mut "$RD_T" "/^git -C \"\\\$top\" add -- \"\\\$RDIR\"/{h;s/.*/RDIR=''\"\$r7\"/;G;}" "git add 경로 \$RDIR 를 판정 뒤 다시 대입한다" "로드맵 잡기 커밋 펜스의 판정 뒤 빈 홑따옴표에 값을 덧붙임"
+shape_mut "$RD_T" '/^git -C "\$top" add -- "\$RDIR"/{h;s/.*/: "${RDIR:=$r7}"/;G;}' "git add 경로 \$RDIR 를 판정 뒤 다시 대입한다" "로드맵 잡기 커밋 펜스의 판정 뒤 기본값 대입(:=)"
+shape_mut "$RD_T" '/^git -C "\$top" add -- "\$RDIR"/{h;s/.*/RDIR+="$r7"/;G;}' "git add 경로 \$RDIR 를 판정 뒤 다시 대입한다" "로드맵 잡기 커밋 펜스의 판정 뒤 덧붙임 대입(+=)"
+# 음성 대조 — 판정 뒤 `RDIR=""`(범위를 좁힘)는 다시 대입이 아니다
+rd_empty="$T/shape-empty-$(basename "$RD_T")"
+sed '/^git -C "\$top" add -- "\$RDIR"/{h;s/.*/RDIR=""/;G;}' "$SD/$RD_T" > "$rd_empty"
+if cmp -s "$SD/$RD_T" "$rd_empty"; then no "음성 대조(빈 값 대입): 사본이 그대로다 — 판정이 공허하다"
+else
+  case "$(shape "$rd_empty")" in *"다시 대입한다"*) no "음성 대조(빈 값 대입): 범위를 좁히는 빈 값 대입을 잘못 잡는다" ;;
+    *) ok "음성 대조(빈 값 대입): 범위를 좁히는 빈 값 대입은 잡지 않는다" ;; esac
+fi
 finish

@@ -43,7 +43,7 @@ source_brief: docs/superpowers/interview/2026-11-14-qg-epic-roadmap-intent-revie
 - 의도: qg 는 리뷰만 하고 스스로 고치는 반복을 걷어내 고칠 일을 지휘 흐름(구현 담당자 · 재분해)과 qg 를 부른 세션으로 넘기고, 지휘 중 qg 가 코드를 보는 때를 머지 앞으로 당겨 옆 세션의 지휘자 설계에 녹인다
 - 범위:
   - 한다: qg 고치기 반복 걷어내기 · 고칠 지적을 부른 쪽에 돌려주는 꼴 · 지휘 중 qg 리뷰를 머지 앞으로 당기기 · 막는 지적과 「잘못 골랐다」 를 그 에픽 안에서 고치게 구현 · 설계 길로 되돌리기 · 그 일로 다시 쓰는 지휘 절차 문서의 남은 가장자리 · qg 본문과 README 문장 다듬기 · 옆 세션 설계에 맞추기
-  - 안 한다: 쓴소리 리뷰어 본체 · 옆 세션의 팀 구조 자체 · qg 의 답 기록과 다른 팀 읽기(R6) · 심은 글에 속지 않기와 공유 스위트 잠금(R7)
+  - 안 한다: 쓴소리 리뷰어 본체 · 옆 세션의 팀 구조 자체 · 리뷰 글의 꼴과 답 이어지기(R6) · 심은 글에 속지 않기와 공유 스위트 잠금(R7) · qg 의 답 기록과 다른 팀 읽기 뒤처리(R8)
 - 의존: R1, R3
 - 브랜치: feature/qg-review-only
 - 묶음: R4.md
@@ -59,25 +59,45 @@ source_brief: docs/superpowers/interview/2026-11-14-qg-epic-roadmap-intent-revie
 - 묶음: R5.md
 - 경로 예약: plugins/quality-gates/scripts/intent_critic.py, plugins/quality-gates/scripts/intent_answers.py, plugins/quality-gates/scripts/intent_origin.py, plugins/quality-gates/scripts/other_teams.py, plugins/quality-gates/agents/intent-critic.md, plugins/quality-gates/skills/quality-pipeline/references/
 
-### R6 — qg 답 기록 · 다른 팀 읽기 뒤처리
-- 의도: 앞 에픽들이 미룬 qg 안쪽 가장자리 가운데 intent-critic 의 답 기록과 다른 팀 읽기에 닿는 것을 닫는다
+### R6 — 읽히는 리뷰 글 · 답 이어지기
+- 의도: 지휘 중 에픽마다 도는 qg 리뷰의 결과와 질문을 사용자가 한눈에 읽게 하고 한 번 한 답이 다음 리뷰로 이어지게 한다
 - 범위:
-  - 한다: 답 자리를 옆 세션 과제 폴더에 맞추기 · 에픽 · 로드맵 리뷰의 답을 qg 가 알게 하는 입구 · 정체가 틀린 머리 아래 직접 쓴 답 · 답 커밋 뒤 질문 기록 실패의 표시 · 옆 로드맵 과제 파일(INTENT.md) 읽기 · 올리지 않은 로컬 브랜치의 인용 · 기록 브랜치의 기록 파일이 다른 팀 근거로 섞이는 것 · 시간 한도와 브랜치 목록 실패의 사유 문구
-  - 안 한다: qg 본문 흐름과 지휘 절차(R4) · 심은 글에 속지 않기와 공유 스위트 잠금(R7) · 쓴소리 리뷰어 본체
+  - 한다: 리뷰 결과 글과 질문 앞 글의 꼴(맥락 머리 · 질문 먼저 · 왜 묻나 한 줄 · 근거는 파일로)을 지휘자의 묻기와 qg 가 직접 묻는 틀에 맞추기 · 리뷰어의 「왜 묻나」 칸과 돌려주는 꼴 · 지휘자를 거친 답을 qg 에 입력으로 넘겨 근거가 같으면 다시 묻지 않기 · 지휘자의 리뷰 기록 파일이 다른 팀 근거로 섞이지 않게 하기 · R4 가 구현 뒤 넘긴 둘(합쳐지기 전 지적 목록을 qg 가 파일로 남기기 · 이름으로 청한 리뷰 뒤의 좁은 재리뷰 세기)
+  - 안 한다: 답 자리 · 직접 쓴 답 · 읽기 실패 문구 같은 남은 뒤처리와 리뷰가 낸 막는 지적(R8) · 심은 글에 속지 않기와 공유 스위트 잠금(R7) · qg 가 직접 내는 결과 보고의 꼴 · qg 본문 흐름(R4)
 - 의존: R4
-- 브랜치: feature/qg-answer-record-edges
+- 브랜치: feature/qg-readable-review
 - 묶음: R6.md
-- 경로 예약: plugins/quality-gates/scripts/intent_critic.py, plugins/quality-gates/scripts/intent_answers.py, plugins/quality-gates/scripts/intent_origin.py, plugins/quality-gates/scripts/other_teams.py, plugins/quality-gates/skills/quality-pipeline/references/intent-critic.md
+- 경로 예약: plugins/quality-gates/scripts/intent_critic.py, plugins/quality-gates/scripts/intent_answers.py, plugins/quality-gates/scripts/other_teams.py, plugins/quality-gates/agents/intent-critic.md, plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/skills/quality-pipeline/references/intent-critic.md, plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md, plugins/quality-gates/scripts/setup-qg.sh, plugins/quality-gates/scripts/synthesize_findings.py, plugins/quality-gates/tests/, plugins/quality-gates/README.md, plugins/spec-distill/skills/epic-conductor/, plugins/spec-distill/scripts/qg_answered.py, plugins/spec-distill/tests/, plugins/spec-distill/README.md, plugins/spec-distill/dependencies.md
 
 ### R7 — qg 경계 굳히기 — 심은 글 · 공유 스위트 잠금
-- 의도: 리뷰 대상에 심은 글이 qg 의 리뷰어 입력과 게시 확인을 속이지 못하게 하고 qg 의 테스트 실행이 공유 스위트 잠금을 지키게 한다
+- 의도: 리뷰 대상에 심은 글이 qg 의 리뷰어 입력 · 게시 확인 · 기록 펜스를 속이지 못하게 하고, qg 의 테스트 실행이 공유 스위트 잠금을 지키며 맡지 못한 파일 때문에 인증 못 함으로 끝나지 않게 하고, R4 머지 뒤 리뷰가 qg 본문에 낸 막는 지적을 닫는다
 - 범위:
-  - 한다: 리뷰 대상 글이 리뷰어 입력의 칸 표지를 닫는 흉내 막기(판정에 드는 리뷰어를 포함한 모든 리뷰어의 칸) · 게시 한 번 검사가 심은 줄에 속지 않게 하기 · qg 의 테스트 실행이 다른 하위 agent 의 전체 스위트와 겹치지 않게 공유 스위트 잠금 지키기
-  - 안 한다: qg 본문 흐름과 지휘 절차(R4) · 답 기록과 다른 팀 읽기(R6) · 실행 격리
-- 의존: R4
+  - 한다: 리뷰 대상 글이 리뷰어 입력의 칸 표지를 닫는 흉내 막기(판정에 드는 리뷰어와 문서 비평의 리뷰어를 포함한 모든 리뷰어의 칸) · 게시 한 번 검사가 심은 줄에 속지 않게 하기 · qg 의 테스트 실행이 다른 하위 agent 의 전체 스위트와 겹치지 않게 공유 스위트 잠금 지키기 · qg 기록 펜스가 옮기는 글이 고정 끝 표지를 흉내 내지 못하게 하기(고칠 목록 · 걷기 기록) · 테스트 선택이 맡지 못한 파일 때문에 인증 못 함이 되는 것(TestCase 글자 없는 unittest 클래스 · tests 폴더의 테스트 아닌 파일) · R4 머지 뒤 리뷰가 qg 본문에 낸 막는 지적(무효 걷기 게이트의 선택지 하나 · 고칠 목록 가르기의 테스트 · 옛 세션 파일 부재 락의 범위) · 합성기가 판정 계산 앞에 합쳐지기 전 목록을 쓰는 순서
+  - 안 한다: 지휘 절차(R9 — 그 문서의 호출 줄 · 다시 부르기 규칙 · 겹침 문장은 이 에픽이 고친다) · qg 본문 흐름을 다시 짜기(R4) · 리뷰 글의 꼴과 답 이어지기(R6) · 답 기록과 다른 팀 읽기 뒤처리(R8) · 결과 파일 이름의 반복 번호 없애기 · 실행 격리
+- 의존: R4, R6
 - 브랜치: feature/qg-planted-text-suite-lock
 - 묶음: R7.md
-- 경로 예약: plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/skills/quality-pipeline/references/, plugins/quality-gates/scripts/build_codex_prompt.py, plugins/quality-gates/scripts/run-test-selection.sh, plugins/quality-gates/agents/
+- 경로 예약: plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/skills/quality-pipeline/references/, plugins/quality-gates/references/e2e.md, plugins/quality-gates/scripts/build_codex_prompt.py, plugins/quality-gates/scripts/build_artifact_codex_prompt.py, plugins/quality-gates/skills/artifact-critique/, plugins/quality-gates/scripts/run-test-selection.sh, plugins/quality-gates/scripts/synthesize_findings.py, plugins/quality-gates/scripts/intent_origin.py, plugins/quality-gates/agents/, plugins/quality-gates/tests/, plugins/quality-gates/README.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, shared/test-selection/, shared/tests/, tools/adjudication/check_slots.py, plugins/spec-distill/scripts/suite_lock.py, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/scripts/setup-qg.sh, plugins/quality-gates/scripts/intent_critic.py, plugins/quality-gates/scripts/synthesize_artifact_findings.py, plugins/quality-gates/scripts/publish-comment.sh, plugins/quality-gates/scripts/with-suite-lock.sh, plugins/quality-gates/scripts/suite_lock.py, plugins/quality-gates/scripts/qg_nonce.py, plugins/quality-gates/dependencies.md, shared/suite-lock/, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/scripts/merge_check.py, plugins/spec-distill/tests/, plugins/spec-distill/README.md, plugins/spec-distill/dependencies.md, plugins/spec-distill/references/roadmap-ontology.md
+
+### R8 — qg 답 기록 · 다른 팀 읽기 뒤처리와 리뷰가 낸 막는 지적
+- 의도: 앞 에픽들이 미룬 qg 안쪽 가장자리 가운데 intent-critic 의 답 기록과 다른 팀 읽기에 닿는 것과 R1 · R2 리뷰가 낸 막는 지적을 닫는다
+- 범위:
+  - 한다: 정체가 틀린 머리 아래 직접 쓴 답 · 답 커밋 뒤 질문 기록 실패의 표시 · 올리지 않은 로컬 브랜치의 인용 · 시간 한도와 브랜치 목록 실패의 사유 문구 · R1 과 R2 리뷰가 낸 막는 지적(답 파일 라벨 칸 무력화 · 답 파일 읽기 상한 · 직접 쓴 답의 라벨 읽기 · 표지 없는 옛 원문 공시 · 머리를 못 읽은 문서 세기 · 다른 팀 문서 거부 사유 공시) · 테스트 품질 리뷰가 낸 테스트 틈 · R6 머지 뒤 리뷰(PR #331)의 제안 열다섯(번호 3–14 · 18–20 — 목록은 R8 설계문서 §6) · 돌려주는 꼴에서 이미 「잘못 골랐다」 로 걸러진 질문만 있던 실행 가르기 · 넘겨받는 답 파일 경로의 빈칸 · 범위로 부른 리뷰의 의도 출처에서 리뷰 기록 파일 빼기 · 넘겨받은 답 열쇠의 제어 글자 · 스크립트가 내는 낱말 다듬기
+  - 안 한다: 리뷰 글의 꼴과 답 이어지기(R6) · 심은 글에 속지 않기와 공유 스위트 잠금(R7) · 지휘 절차(R9) · 옆 로드맵의 과제 폴더 구조에 맞추기(답 자리 · INTENT.md 읽기 — 그 구조를 쓰는 로드맵이 생긴 뒤) · 쓴소리 리뷰어 본체
+- 의존: R6
+- 브랜치: feature/qg-answer-record-edges
+- 묶음: R8.md
+- 경로 예약: plugins/quality-gates/scripts/intent_critic.py, plugins/quality-gates/scripts/intent_answers.py, plugins/quality-gates/scripts/intent_origin.py, plugins/quality-gates/scripts/other_teams.py, plugins/quality-gates/scripts/setup-qg.sh, plugins/quality-gates/skills/quality-pipeline/references/intent-critic.md, plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md, plugins/quality-gates/tests/, plugins/quality-gates/README.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json
+
+### R9 — 지휘 절차의 qg 리뷰 뒤처리 — 믿는 자리 · 다시 들어오기 · 답 넘기기
+- 의도: 지휘자가 qg 리뷰를 보내고 돌려받는 절차에서 앞 에픽들과 R4 머지 뒤 리뷰가 남긴 가장자리를 닫는다 — 검사받는 쪽이 고칠 수 있는 자리를 믿지 않고, 끊긴 뒤 다시 들어와도 리뷰 없이 머지 준비로 가지 않게 한다
+- 범위:
+  - 한다: 머지 앞 qg 리뷰 한 번의 상태(범위 · 단계 · 막는 지적과 처리 · 물을 것 · 답)를 지휘자가 쥐는 파일 하나에 모으고 스크립트가 재리뷰 범위 · 머지 관문 · 다시 들어왔을 때 할 일을 답하게 하기(PR 본문과 team 형식의 펜스는 표시로만) · 좁은 재리뷰 범위와 지난 리뷰의 끝을 PR 본문에서 읽는 자리를 검사받는 쪽이 고쳐 재리뷰를 비우지 못하게 하기 · 넘겨받는 답 기록의 진위 · 머지 앞 리뷰가 실패하거나 셀 수 없이 끝났을 때 머지 준비로 가지 않게 하기 · 되돌린 뒤 다시 들어왔을 때의 재리뷰 범위와 재전송 허용분 · 보고 없이 다시 들어온 길의 가장자리(거른 「잘못 골랐다」 목록 · 보내기 전 끊김 · 판정 절 없는 결과의 사유 문장 · 이름으로 청한 리뷰의 호출 줄) · 머지 직전 승인 기록 다시 보이기 · 답 넘기기 스크립트의 읽기 가장자리(읽지 못한 기록 · 새 답 없이 앞 답 빠짐 · 여러 줄 답 · 같은 날 같은 이름의 기록 파일 · 되풀이되는 알림을 푸는 길) · 여러 줄 지적 원문을 지휘 기록에 올리기 · 머지 관문과 team 형식 문장의 락 · 두 플러그인이 함께 쓰는 낱말과 지휘자가 읽는 qg 파일 꼴을 묶는 락
+  - 안 한다: qg 스크립트와 qg 본문(R7 · R8) · 지휘 절차를 다시 짜기(옆 로드맵) · 쓴소리 리뷰어 본체 · 실행 격리
+- 의존: R6
+- 브랜치: feature/conductor-qg-review-edges
+- 묶음: R9.md
+- 경로 예약: plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/references/conducting.md, plugins/spec-distill/scripts/qg_answered.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/tests/, plugins/spec-distill/README.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md, plugins/spec-distill/scripts/qg_review_state.py, plugins/spec-distill/references/team-files.md, plugins/spec-distill/dependencies.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json
 
 ## 지휘 절차
 
@@ -137,6 +157,59 @@ source_brief: docs/superpowers/interview/2026-11-14-qg-epic-roadmap-intent-revie
   - 「머지 앞으로 당겨」
   - 「머지 멈추고 그 에픽 안에서 고쳐」
   - 「이대로 다시 나눈다 (권장)」
+
+### 2026-11-22 · R6 을 읽히는 리뷰 글 · 답 이어지기로 다시 잡고 원래 R6 의 남은 뒤처리 여섯과 리뷰가 낸 막는 지적 · 테스트 틈을 새 에픽 R8 로 뗀다 — R7 은 R6 과 같은 파일을 고쳐 R6 뒤로 묶는다
+- 바뀜: 바뀐 에픽 R6 · R7 · 새 에픽 R8 「리뷰 결과에대해서랑 ask question이라던가 내용을 내가 더 명확하게 읽을 수 있음 좋겠고」 · 「지휘가 길다보니까 에픽 단위로 리뷰를 해줘서 문제가 뒤로 가며 커지지 않았음 좋겠어 그러니 지휘쪽에 이거를 녹이려 하는거지 수동으로 접근도 하겠지만 지휘에서 할일 중 하나가 될거야」 · 「둘로 나누자」 · 「이대로 다시 나눈다 (권장)」
+- 원문:
+  - 「리뷰 결과에대해서랑 ask question이라던가 내용을 내가 더 명확하게 읽을 수 있음 좋겠고」
+  - 「지휘가 길다보니까 에픽 단위로 리뷰를 해줘서 문제가 뒤로 가며 커지지 않았음 좋겠어 그러니 지휘쪽에 이거를 녹이려 하는거지 수동으로 접근도 하겠지만 지휘에서 할일 중 하나가 될거야」
+  - 「둘로 나누자」
+  - 「이대로 다시 나눈다 (권장)」
+
+### 2026-11-22 · R6 의 경로 예약에 qg 의 인자 읽는 스크립트(setup-qg.sh)와 상태 파일 형식 문서(state-file-format.md)를 더한다 — 지휘자가 지난 답을 qg 에 넘기는 인자를 받으려면 고쳐야 하는 파일이다(설계문서 점검의 지적)
+- 바뀜: 바뀐 에픽 R6 「둘을 더한다 (권장)」
+- 원문:
+  - 「둘을 더한다 (권장)」
+
+### 2026-11-23 · R6 범위에 R4 가 구현 뒤 넘긴 둘을 적고 경로 예약에 합성 스크립트를 더한다 — R4 블록의 옛 이름도 고친다
+- 바뀜: 바뀐 에픽 R4 · R6 「고친다 — 이 에픽이 받는다고 적는다 (권장)」
+- 원문:
+  - 「고친다 — 이 에픽이 받는다고 적는다 (권장)」
+
+### 2026-11-24 · 앞 에픽과 R4 머지 뒤 리뷰가 R7 · R8 로 미룬 범위 밖 항목을 받는다 — R7 에 qg 본문 쪽(기록 펜스의 끝 표지 · 맡지 못한 파일의 인증 못 함 · 리뷰가 낸 qg 쪽 막는 지적 · 합성 순서), R8 에 같은 스크립트의 작은 것 다섯, 지휘 절차 쪽은 새 에픽 R9 로. 손 확인은 로드맵 끝의 확인에 싣고 결과 파일 이름의 반복 번호 없애기와 좁은 재리뷰의 의도 점검 건너뛰기는 받지 않는다
+- 바뀜: 바뀐 에픽 R7 · R8 · 새 에픽 R9 「이대로 다시 나눈다 (권장)」
+- 원문:
+  - 「이대로 다시 나눈다 (권장)」
+
+### 2026-11-24 · R7 의 리뷰어 칸 막기에 문서 비평(artifact-critique)의 리뷰어 칸을 넣는다 — 같은 꼴의 구멍이라 함께 막고 경로 예약에 그 skill 과 프롬프트 스크립트를 더한다
+- 바뀜: 바뀐 에픽 R7 「같이 막자」
+- 원문:
+  - 「같이 막자」
+
+### 2026-11-24 · R7 의 경로 예약을 설계문서의 고칠 파일에 맞춘다 — 잠금 자리를 호출 줄로 넘기려면 지휘 절차의 호출 줄 정본과 qg 시작 스크립트를, 잠금 스크립트를 두 플러그인이 함께 쓰려면 shared 의 새 폴더를, 테스트 선택을 고치면 스위트 대조의 대체 경로와 공유 테스트를 고쳐야 한다
+- 바뀜: 바뀐 에픽 R7 「1」
+- 원문:
+  - 「1」
+
+### 2026-11-24 · R8 에서 옆 로드맵의 과제 폴더 구조에 맞추는 둘(답 자리 · INTENT.md 읽기)을 뺀다 — 그 구조를 쓰는 로드맵이 레포에 아직 없어 틀의 글자만 보고 짓게 된다
+- 바뀜: 바뀐 에픽 R8 「권장으로」
+- 원문:
+  - 「권장으로」
+
+### 2026-11-25 · R9 를 짓는 방식을 정한다 — 머지 앞 리뷰 한 번의 상태를 지휘자가 쥐는 파일 하나에 모으고 스크립트가 읽고 쓴다. 문장을 스무 군데 고치는 첫 설계 초안이 점검에서 규칙끼리 부딪히는 곳과 team 형식에 남는 구멍을 지적받았다. 경로 예약에 새 스크립트와 team 형식 문서를 더한다
+- 바뀜: 바뀐 에픽 R9 「그래」
+- 원문:
+  - 「그래」
+
+### 2026-11-25 · spec 승인 앞 qg 리뷰의 지적을 받아 경로 예약과 범위 문장을 설계에 맞춘다 — R7 예약에 qg 스크립트 여섯(의도 점검 스크립트 · 문서 비평 합성기 · 게시 sink · 잠금 감싸개 · 잠금 스크립트 링크 · 무작위 값 스크립트), R8 예약에 세션 파일 꼴 문서, R7 의 「안 한다 지휘 절차」 에 호출 줄 예외. 손 확인 목록은 로드맵 폴더 end-checks.md 에 둔다
+- 바뀜: 바뀐 에픽 R7 · R8 「이대로 고친다 (권장)」
+- 원문:
+  - 「이대로 고친다 (권장)」
+
+### 2026-11-26 · 승인한 R7 · R8 · R9 설계에 범위와 경로 예약을 맞춘다 — R8 범위에 R6 머지 뒤 리뷰(PR #331)의 제안 열다섯(R8 설계 G6 · §6), R7 예약에 roadmap-ontology.md(R7 설계 D48), R9 예약에 quality-gates 의 CHANGELOG.md · plugin.json(R9 설계 D2.3 · D48). 로드맵 끝의 확인 end-checks.md 의 5 에서 게시 표지를 빼고 1 에 R7 의 게시 앞 확인을 얹는다
+- 바뀜: 바뀐 에픽 R7 · R8 · R9 「낸다 (권장)」
+- 원문:
+  - 「낸다 (권장)」
 
 ## 위험 번호표
 
