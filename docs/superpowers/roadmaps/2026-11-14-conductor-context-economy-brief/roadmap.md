@@ -73,17 +73,16 @@ test_failure_pattern: "^FAILED (.+)$"
 - 순서 이유: 걸음과 세션 담당자가 선 뒤에 리더의 일을 덜 수 있다
 - 근거: S13 · S18 · 사용자 말 2026-11-18
 
-### E3 — 다른 서버에서 띄우기
-- 의도: 담당자 세션을 다른 서버에서 띄울 때의 위치 · 권한 · git 밖 파일을 정한다
-- 범위: 한다: 등록된 서버에서 띄워 재 보기, 서버 계정 안 위치(되도록 같은 레포 위치), 서버 안 권한, git 에 없는 데이터 · env secret 을 부모 세션 기준 최신으로 모으기(값은 적지 않는다) / 안 한다: 로드맵 사이 편지함, 감시 · 표시
+### E3 — herdr 길 넓히기 — 로드맵 사이와 다른 서버
+- 의도: 로드맵 사이에 주고받는 글을 herdr 길 하나로 모으고, 담당자 세션을 다른 서버에서 띄울 때의 자리를 정한다
+- 범위: 한다: 로드맵 사이 글을 파일과 hc 한 줄로 주고받기(받는 로드맵의 받은 글 폴더) · 상태 브랜치의 편지(받은 글 폴더와 보내기 · 읽기 · 받음 명령)를 알림 기간 없이 걷기 · 다른 서버에서의 자리(이 기계와 같은 경로 · 사람이 지정 · 못 찾으면 멈추고 알린다) · 다른 서버의 담당자에게 과제 글과 물음 파일이 닿는 길 · 의존 표에서 hc 판을 재는 행 / 안 한다: 등록된 서버에서 재 보기(이 기계에 등록된 서버가 없다 — 서버가 붙은 환경에서 처음 쓸 때 잰다) · 서버 안 권한과 git 에 없는 파일의 규칙(정하지 않는다) · 상태 브랜치의 현황판 · 감시 · 표시
 - 의존: E1
-- 브랜치: feature/remote-session-spawn
+- 브랜치: feature/roadmap-mail-herdr, feature/remote-session-spawn
 - 묶음: E3.md
-- 경로 예약: plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/dependencies.md, plugins/spec-distill/scripts/start_bundle.py, plugins/spec-distill/scripts/team_status.py
-- 크기: 중간
-- 병렬: R3 와 병렬 가능
-- 순서 이유: 이 기계에서 세션 담당자가 돈 뒤에 다른 서버로 넓힌다
-- 근거: 사용자 말 2026-11-17
+- 경로 예약: plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/dependencies.md, plugins/spec-distill/scripts/start_bundle.py, plugins/spec-distill/scripts/team_status.py, plugins/spec-distill/scripts/conductor_mail.py, plugins/spec-distill/scripts/conductor_branch.py, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/scripts/conductor_sync.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/scripts/check_deps.py, plugins/spec-distill/references/conductor-state-branch.md, plugins/spec-distill/references/conducting.md, plugins/spec-distill/references/conducting-step-1.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/redecompose.md, plugins/spec-distill/references/roadmap-ontology.md, plugins/spec-distill/references/team-files.md, plugins/spec-distill/README.md, docs/git-workflow/branch-strategy.md
+- 크기: 큼
+- 순서 이유: 이 기계에서 세션 담당자가 돈 뒤에 넓힌다 — 지휘 지시서와 지휘 스크립트에 닿는 계획은 E2 계획 1 이 머지된 뒤에 시작한다
+- 근거: 사용자 말 2026-11-17 · 2026-11-29 「길은 하나인게 좋아」 · 「바로 걷자」 · 「가로 가자」
 
 ### E4 — 새 형식 켜기 전 수리
 - 의도: 새 형식을 켜기 전에 앞 에픽들이 넘긴 수리를 끝낸다
@@ -93,7 +92,6 @@ test_failure_pattern: "^FAILED (.+)$"
 - 묶음: E4.md
 - 경로 예약: plugins/spec-distill/references/team-files.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/scripts/walk_table.py, plugins/spec-distill/scripts/human_lines.py, plugins/spec-distill/scripts/team_rules.py, plugins/spec-distill/scripts/team_check.py, plugins/spec-distill/scripts/team_layout.py, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/scripts/start_bundle.py, plugins/spec-distill/scripts/team_write.py, plugins/spec-distill/scripts/team_files.py, plugins/spec-distill/scripts/job_results.py, plugins/spec-distill/scripts/session_record.py, plugins/spec-distill/scripts/branch_tip.py, plugins/spec-distill/scripts/team_status.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/repo_defaults.py, plugins/spec-distill/scripts/spec_review_bundle.py, plugins/spec-distill/references/docreview-profiles/design-doc.md, plugins/spec-distill/templates/team/, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/scripts/roadmap_write.py, plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/roadmap_model.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/scripts/merge_check.py, plugins/spec-distill/README.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/agents/relay-checker.md, docs/superpowers/roadmaps/worker/, docs/superpowers/specs/2026-11-18-conductor-walk-gates-design.md
 - 크기: 큼
-- 병렬: E3 와 병렬 가능
 - 순서 이유: 수리가 머지된 뒤에 새 형식을 켠다 — 계획 넷 모두 E2 계획 1 이 머지된 뒤에 시작한다(지휘 지시서와 E2 가 예약한 스크립트에 닿는다)
 - 근거: 사용자 말 2026-11-25 「켜기전에 고치자」 · 「가」
 
@@ -241,6 +239,11 @@ test_failure_pattern: "^FAILED (.+)$"
 
 ### 2026-11-27 · E4 설계 승인 — 계획 넷의 브랜치를 올리고 설계가 고치는 파일로 경로 예약을 넓히며 범위 글과 병렬 줄을 설계에 맞춘다
 - 바뀜: 바뀐 에픽 E4 「이대로 다시 나눈다 (권장)」
+- 원문:
+  - 「이대로 다시 나눈다 (권장)」
+
+### 2026-11-29 · E3 를 herdr 길 넓히기로 다시 잡는다 — 로드맵 사이 글을 herdr 길 하나로 모으고 편지 명령을 걷으며, 다른 서버 쪽은 자리만 정한다(권한 · git 밖 파일은 정하지 않는다). E4 의 병렬 줄을 맞춘다
+- 바뀜: 바뀐 에픽 E3 · E4 「이대로 다시 나눈다 (권장)」
 - 원문:
   - 「이대로 다시 나눈다 (권장)」
 
