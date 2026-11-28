@@ -163,8 +163,28 @@ case_owner_name_only() {   # 겹침 줄의 <이름> 은 owner 파일(take 가 �
   rm -rf "$T/locks-name" "$T/locks-bare"
 }
 
+case_readme_names_read_texts() {   # 감싸개가 읽는 정본의 출력 글은 정본 README 「바꿀 때」 의 계약이다 — 감싸개에서 도출해 README 에 있는지 잰다
+  local rdm="$PLUGIN_ROOT/../../shared/suite-lock/README.md" heads n h chg
+  chg="$(awk '$0=="## 바꿀 때"{f=1;next} f&&/^## /{exit} f' "$rdm")"
+  [ -n "$chg" ] && ok "readme_names_read_texts: 정본 README 의 「바꿀 때」 를 읽었다" || no "readme_names_read_texts: 정본 README 에 「바꿀 때」 가 없다 — 아래 단언이 공허하다"
+  heads="$(grep -oE '\\?\[suite-lock\\?\] [^]\\'"'"'"]+ — ' "$W" | tr -d '\\' | sort -u)"
+  n=$(printf '%s\n' "$heads" | grep -c .)
+  assert_eq "$n" "3" "readme_names_read_texts: 감싸개가 읽는 [suite-lock] 줄 머리 셋을 도출했다(잡았다 · 풀었다 · 잠금을 잡지 못했다)"
+  while IFS= read -r h; do
+    [ -n "$h" ] || continue
+    assert_contains "$chg" "\`$h\`" "readme_names_read_texts: 「바꿀 때」 에 \`$h\`"
+  done <<HEADS
+$heads
+HEADS
+  grep -qF '.* — 주인 \(.*\) · 잡은 시각 ' "$W" && ok "readme_names_read_texts: 감싸개가 describe 꼴(주인 · 잡은 시각)을 읽는다(양성 증인)" \
+    || no "readme_names_read_texts: 감싸개에서 describe 꼴을 찾지 못했다 — 아래 단언의 근거가 없다"
+  assert_contains "$chg" '` — 주인 <주인> · 잡은 시각 <시각>`' "readme_names_read_texts: 「바꿀 때」 에 describe 꼴"
+  assert_contains "$(cat "$SL")" '"스위트 잠금: %s — 주인 %s · 잡은 시각 %s"' "readme_names_read_texts 짝: 정본 describe 가 그 꼴로 낸다"
+}
+
 for c in case_free_lock_held_during_command case_busy_runs_without_wait case_unusable_runs case_rc_not_mixed \
-         case_other_waits_for_qg case_no_lock_file_exec case_lock_path_with_space case_owner_name_only; do
+         case_other_waits_for_qg case_no_lock_file_exec case_lock_path_with_space case_owner_name_only \
+         case_readme_names_read_texts; do
   echo "== $c"; $c
 done
 finish
