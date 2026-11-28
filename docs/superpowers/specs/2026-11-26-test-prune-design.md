@@ -157,7 +157,7 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 
 ### §8 다른 일과의 겹침
 
-- **끄기 변수 은퇴(앞단 로드맵 F7 둘째 계획 · `feature/switch-retirement`).** 은퇴한 변수를 재던 확인 40줄쯤을 `shared/tests/` · `plugins/*/tests/` 에서 지우거나 줄이고 `docs/removed-tests.md` 에 싣는다. 그 브랜치는 PR 2 · 3 의 대상 일부(`test_conductor_ledger.py` · `test_parallel_recommend.py` · `test_framing_review_contract.sh` · `test_seed_edit_screen.sh`)와 §4 의 받은 것 몇(`test_handover_repairs.sh` · `test_merge_check.sh` · `test_epic_conductor_skill.sh`)도 고친다.
+- **끄기 변수 은퇴(앞단 로드맵 F7 둘째 계획 · `feature/switch-retirement`).** 은퇴한 변수를 재던 확인 40줄쯤을 `shared/tests/` · `plugins/*/tests/` 에서 지우거나 줄이고 `docs/removed-tests.md` 에 싣는다. 그 브랜치(2026-11-28 머리 `56b5117c` 기준)가 고치는 파일 가운데 이 설계의 대상은 §4 의 받은 것 `test_epic_conductor_skill.sh` 하나다 — PR 2 · 3 의 대상(`test_conductor_ledger.py` · `test_parallel_recommend.py` 등)은 고치지 않는다(두 파일을 마지막으로 고친 것은 #345 다).
   - 정리 PR(4–6): 그 브랜치가 고치는 파일은 그것이 머지된 뒤에 가른다 — 판정이 그 브랜치가 지운 확인을 다시 세지 않게.
   - 준비물 PR(1–3): 기다리지 않는다. 준비물 고침은 케이스의 준비를 바꾸고 그 브랜치는 확인 줄을 지우므로 같은 줄에 닿는 일이 드물다. 겹치는 파일을 고치기 전에 그 브랜치의 그 파일 diff 를 읽고, 그 브랜치가 지우는 확인은 준비물로 옮기지 않는다. 뒤에 머지되는 쪽이 기본 브랜치를 합쳐 맞춘다.
   - 두 경우 모두 판정 표를 만들기 전에 그 브랜치의 바뀐 파일 목록과 대상을 견주고, 겹치는 파일은 표의 「기대는 곳」 칸에 적는다. `docs/removed-tests.md` 는 두 일이 줄을 더하므로 머지 때 둘 다 남긴다.
