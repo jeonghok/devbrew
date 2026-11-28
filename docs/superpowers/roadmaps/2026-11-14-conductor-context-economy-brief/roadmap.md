@@ -73,16 +73,16 @@ test_failure_pattern: "^FAILED (.+)$"
 - 순서 이유: 걸음과 세션 담당자가 선 뒤에 리더의 일을 덜 수 있다
 - 근거: S13 · S18 · 사용자 말 2026-11-18
 
-### E3 — herdr 길 넓히기 — 로드맵 사이와 다른 서버
-- 의도: 로드맵 사이에 주고받는 글을 herdr 길 하나로 모으고, 담당자 세션을 다른 서버에서 띄울 때의 자리를 정한다
-- 범위: 한다: 로드맵 사이 글을 파일과 hc 한 줄로 주고받기(받는 로드맵의 받은 글 폴더) · 상태 브랜치의 편지(받은 글 폴더와 보내기 · 읽기 · 받음 명령)를 알림 기간 없이 걷기 · 다른 서버에서의 자리(이 기계와 같은 경로 · 사람이 지정 · 못 찾으면 멈추고 알린다) · 다른 서버의 담당자에게 과제 글과 물음 파일이 닿는 길 · 의존 표에서 hc 판을 재는 행 / 안 한다: 등록된 서버에서 재 보기(이 기계에 등록된 서버가 없다 — 서버가 붙은 환경에서 처음 쓸 때 잰다) · 서버 안 권한과 git 에 없는 파일의 규칙(정하지 않는다) · 상태 브랜치의 현황판 · 감시 · 표시
+### E3 — 편지 걷기와 다른 서버에서 띄우기
+- 의도: 로드맵 사이 편지 장치를 걷어 리더끼리 살아 있는 세션으로 직접 소통하게 하고, 담당자 세션을 다른 서버에서 띄울 때의 자리를 정한다
+- 범위: 한다: 상태 브랜치의 편지(받은 글 폴더와 보내기 · 읽기 · 받음 명령)를 알림 기간 없이 걷기 · 다른 로드맵의 리더 세션과 직접 글을 주고받을 수 있다는 것을 지휘 지시서에 적기 · 다른 서버에서의 자리(이 기계와 같은 경로 · 사람이 지정 · 못 찾으면 멈추고 알린다) · 다른 서버의 담당자에게 과제 글과 물음 파일이 닿는 길 · 의존 표에서 hc 판을 재는 행 / 안 한다: 로드맵 사이 글의 수단 · 꼴 · 받는 자리를 정하기(정하면 제약이 된다 — 사용자 2026-11-29) · 등록된 서버에서 재 보기(이 기계에 등록된 서버가 없다 — 서버가 붙은 환경에서 처음 쓸 때 잰다) · 서버 안 권한과 git 에 없는 파일의 규칙(정하지 않는다) · 상태 브랜치의 현황판 · 감시 · 표시
 - 의존: E1
-- 브랜치: feature/roadmap-mail-herdr, feature/remote-session-spawn
+- 브랜치: feature/roadmap-mail-retire, feature/remote-session-spawn
 - 묶음: E3.md
 - 경로 예약: plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/dependencies.md, plugins/spec-distill/scripts/start_bundle.py, plugins/spec-distill/scripts/team_status.py, plugins/spec-distill/scripts/conductor_mail.py, plugins/spec-distill/scripts/conductor_branch.py, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/scripts/conductor_sync.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/scripts/check_deps.py, plugins/spec-distill/references/conductor-state-branch.md, plugins/spec-distill/references/conducting.md, plugins/spec-distill/references/conducting-step-1.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/redecompose.md, plugins/spec-distill/references/roadmap-ontology.md, plugins/spec-distill/references/team-files.md, plugins/spec-distill/README.md, docs/git-workflow/branch-strategy.md
-- 크기: 큼
+- 크기: 중간
 - 순서 이유: 이 기계에서 세션 담당자가 돈 뒤에 넓힌다 — 지휘 지시서와 지휘 스크립트에 닿는 계획은 E2 계획 1 이 머지된 뒤에 시작한다
-- 근거: 사용자 말 2026-11-17 · 2026-11-29 「길은 하나인게 좋아」 · 「바로 걷자」 · 「가로 가자」
+- 근거: 사용자 말 2026-11-17 · 2026-11-29 「길은 하나인게 좋아」 · 「바로 걷자」 · 「가로 가자」 · 「이거 자체가 제약이 되어버릴텐데」 · 「소통이 가능하다는거는 적었음 좋겠는데」
 
 ### E4 — 새 형식 켜기 전 수리
 - 의도: 새 형식을 켜기 전에 앞 에픽들이 넘긴 수리를 끝낸다
@@ -246,6 +246,12 @@ test_failure_pattern: "^FAILED (.+)$"
 - 바뀜: 바뀐 에픽 E3 · E4 「이대로 다시 나눈다 (권장)」
 - 원문:
   - 「이대로 다시 나눈다 (권장)」
+
+### 2026-11-29 · E3 의 로드맵 사이 조각을 걷기로 줄인다 — 주고받는 수단과 꼴은 정하지 않고, 리더끼리 직접 소통할 수 있다는 것만 지휘 지시서에 적는다
+- 바뀜: 바뀐 에픽 E3 「아니면 이거 자체가 제약이 되어버릴텐데 도움이되는게 아니라」 · 「소통이 가능하다는거는 적었음 좋겠는데」
+- 원문:
+  - 「아니면 이거 자체가 제약이 되어버릴텐데 도움이되는게 아니라」
+  - 「소통이 가능하다는거는 적었음 좋겠는데」
 
 ## 위험 번호표
 
