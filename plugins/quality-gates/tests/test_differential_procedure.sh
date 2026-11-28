@@ -298,6 +298,15 @@ case_overlap_line_in_result() {
   assert_eq "$(printf '%s\n' "$out" | grep -cF -- '- 겹침:')" "0" "overlap_line_in_result: 겹치지 않았으면 겹침 줄이 없다"
   rm -rf "$T"
 }
+# 결과 파일 꼴의 정본(state-file-format.md 「## 형식」)도 기록 펜스가 쓰는 겹침 줄을 `## 차등 테스트` 에 적는다.
+case_overlap_line_in_state_file_format() {
+  local sff="$PLUGIN_ROOT/skills/quality-pipeline/references/state-file-format.md" blk
+  blk=$(awk '$0=="## 차등 테스트"{f=1;next} f&&/^## /{exit} f' "$sff")
+  [ -n "$blk" ] && ok "overlap_line_in_sff: 형식의 ## 차등 테스트 를 읽었다" || no "overlap_line_in_sff: 형식에 ## 차등 테스트 가 없다 — 아래 단언이 공허하다"
+  assert_contains "$blk" "${OVL_RESULT_HEAD}잠금 주인: <이름> · <잡은 시각>)" "overlap_line_in_sff: 형식의 ## 차등 테스트 에 겹침 줄(주인 · 잡은 시각)"
+  assert_contains "$blk" '괄호 안이 `잠금을 쓸 수 없었다`' "overlap_line_in_sff: 쓸 수 없었던 경우의 괄호 안"
+  assert_contains "$blk" '`suite-overlap.txt`' "overlap_line_in_sff: 겹침 줄의 출처는 겹침 기록"
+}
 # 겹침은 알리되 판정을 바꾸지 않는다(AC13). verdict.py 는 겹침 기록을 입력으로 받지 않으므로 verdict.py 를 두 번 돌려
 # 견주는 것은 실패할 수 없다 — 대신 겹침 기록이 판정에 닿을 수 있는 길 셋을 막는다:
 #   (1) 기록 펜스를 겹침 기록 있음 · 없음으로 돌려 `## 판정` 절이 같다(겹침 줄은 `## 차등 테스트` 에만 붙는다)
@@ -354,7 +363,7 @@ for c in case_AC28_investigation_runs_are_marked_and_never_feed_the_verdict \
          case_R6_memo_drop_after_record_before_publish case_skill_section_wires_the_reference \
          case_reference_steps_are_d0_to_d8 case_topic_path_wiring case_topic_axis_is_read_from_scope_file case_one_pass_vocabulary \
          case_run_lines_wrapped case_sequential_sentence case_two_runners_sequential_no_overlap \
-         case_overlap_line_in_result case_verdict_unchanged_with_overlap case_stale_overlap_cleared \
+         case_overlap_line_in_result case_overlap_line_in_state_file_format case_verdict_unchanged_with_overlap case_stale_overlap_cleared \
          case_disclosure_suffix; do
   echo "== $c"; $c
 done

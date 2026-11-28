@@ -44,7 +44,10 @@ started_at: "<ISO-8601 UTC>"
 ## 차등 테스트
 
 <`differential.yaml` 의 attribution_status · degrade_causes · resolution_disclosure · per_adapter 원문과
- `differential-not-counted.md`(커버리지로 세지 않은 테스트), 없으면 (이번 실행에 차등 출력 없음)>
+ `differential-not-counted.md`(커버리지로 세지 않은 테스트), 없으면 (이번 실행에 차등 출력 없음).
+ 차등 테스트가 다른 전체 테스트와 겹쳐 돌았으면(`suite-overlap.txt` 가 비어 있지 않으면) 차등 출력 뒤 · 세지 않은 테스트 앞에 겹침 줄 하나 —
+ `- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았다 — 결과가 경합일 수 있다(잠금 주인: <이름> · <잡은 시각>)`,
+ 잠금을 쓸 수 없었으면 괄호 안이 `잠금을 쓸 수 없었다`>
 
 ## e2e
 
