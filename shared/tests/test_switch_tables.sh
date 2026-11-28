@@ -372,8 +372,9 @@ else:
     for f, h in bad: no("은퇴 이름이 남았다: %s %s" % (f, " ".join(h)))
 bare = bound(SKIPNAME)
 got = sorted(f for f, t in corpus if bare.search(t) and not re.match(r"^plugins/[^/]+/README\.md$", f))   # 맨이름 집합은 코드 코퍼스의 것이다 — README 산문은 은퇴 이름 검사에만 든다
-want = ["plugins/spec-distill/scripts/review_entry.py", "shared/entry/entry_preflight.py"]
-if got == want: ok("맨이름 " + SKIPNAME + " 가 나오는 파일이 정확히 둘이다")
+# 셋째(tools/plugin-evals/run_evals.py)는 읽는 자리가 아니다 — 평가 명령에 넘길 환경변수 이름 목록에 그 이름을 실을 뿐이고 값으로 무엇을 끄지 않는다.
+want = ["plugins/spec-distill/scripts/review_entry.py", "shared/entry/entry_preflight.py", "tools/plugin-evals/run_evals.py"]
+if got == want: ok("맨이름 " + SKIPNAME + " 가 나오는 파일이 정확히 셋이다")
 else: no("맨이름 " + SKIPNAME + " 가 나오는 파일 집합이 다르다: " + repr(got))
 alltext = "\n".join(t for f_, t in corpus if not re.match(r"^plugins/[^/]+/README\.md$", f_))   # 남는 이름의 양성 짝은 코드 코퍼스에서 — README 산문은 은퇴 이름 검사에만 든다
 for n in sorted(kept_names):
