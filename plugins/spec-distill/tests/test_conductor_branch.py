@@ -407,7 +407,7 @@ class Ensure(StateRepoCopy):
         rc, out = cli(self.w, "ensure", "--roadmap", ghost, "--session", SID)
         self.assertEqual((rc, self.refs()), (1, refs), out)
 
-    def test_a_branch_named_conductor_blocks_creation_loudly(self):   # Review Focus 5
+    def test_a_branch_named_conductor_blocks_creation_loudly(self):
         self.claim()
         self.g("branch", "conductor", "trunk")
         before = self.snap()
@@ -417,7 +417,7 @@ class Ensure(StateRepoCopy):
         self.assertEqual(self.snap(), before)
         self.assertIsNone(CB.local_tip(self.w, ALPHA))
 
-    def test_no_git_identity_stops_without_leftovers(self):   # Review Focus 3
+    def test_no_git_identity_stops_without_leftovers(self):
         self.claim()
         for key in ("user.name", "user.email"):
             self.g("config", "--unset", key)
@@ -524,7 +524,7 @@ class Write(StateRepoCopy):
         self.assertEqual(self.g("rev-parse", "--is-shallow-repository", repo=d), "true")
         self.claim(repo=d)
         before = self.snap(d)
-        CB.ensure(d, rm(ALPHA), SID)                                # 원격에 이미 있다 — 과제 6 이 받아 오게 한다. 이 과제에서는 만들기만 본다
+        CB.ensure(d, rm(ALPHA), SID)                                # 원격에 이미 있다 — 받아 오는 길은 Publish 가 잰다. 여기서는 만들기만 본다
         r = CB.write(d, rm(ALPHA), SID, lambda base: {self.team.status: "얕은 클론\n"}, "STATUS")
         self.assertIsNotNone(r.commit)
         self.assertEqual(self.snap(d), before)
@@ -561,7 +561,7 @@ class WriteFloorGuards(StateRepoCopy):
         d = self.clone("sh2", "--depth", "1", "--no-local")
         self.claim(repo=d)
         remote_before = self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o)
-        root = self.g("commit-tree", EMPTY_TREE, "-m", "관계없는 뿌리", repo=d)   # 과제 6 의 ensure 는 받아 온다 — 관계없는 뿌리는 손으로 둔다
+        root = self.g("commit-tree", EMPTY_TREE, "-m", "관계없는 뿌리", repo=d)   # 받아 오는 길은 Publish 가 잰다 — 관계없는 뿌리는 손으로 둔다
         self.g("update-ref", CB.ref_of(ALPHA), root, repo=d)
         res = CB.write(d, rm(ALPHA), SID, lambda base: {self.team.status: "덮으려 한다\n"}, "STATUS")
         self.assertEqual((res.pushed, res.onto), (True, remote_before))                       # 거절된 뒤 원격 끝 위에 다시 만들었다
@@ -825,7 +825,7 @@ class Publish(StateRepoCopy):
         self.assertEqual(CB.read(self.w, local, self.received),
                          "- 저쪽 줄 0\n- 저쪽 줄 1\n- 저쪽 줄 2\n- 이쪽 줄\n")              # 이번 쓰기의 고침은 꼭 한 번
 
-    def test_single_branch_shallow_clone_fetches_by_explicit_refspec(self):   # Review Focus 2
+    def test_single_branch_shallow_clone_fetches_by_explicit_refspec(self):
         d = self.clone("sh", "--depth", "1", "--no-local")
         self.assertEqual(self.g("config", "--get-all", "remote.origin.fetch", repo=d), "+refs/heads/trunk:refs/remotes/origin/trunk")
         self.claim(repo=d)
@@ -930,7 +930,7 @@ class Publish(StateRepoCopy):
         self.assertTrue(r.pushed)
         self.assertEqual(CB.read(self.w, r.commit, inbox + "all/2026-11-19-02.md"), "이쪽\n")
 
-    def test_failed_push_reason_is_the_rejection_cell_not_the_error_banner(self):   # 과제 5 리뷰 M4
+    def test_failed_push_reason_is_the_rejection_cell_not_the_error_banner(self):
         hook = self.o / "hooks" / "pre-receive"
         hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
         hook.chmod(0o755)
@@ -970,7 +970,7 @@ REAL_GIT = CB.git
 
 
 class EnsureRace(StateRepoCopy):
-    def test_a_tip_that_appears_mid_creation_is_reported_not_built_on(self):   # 과제 5 리뷰 M1 · AC1 — 있으면 아무것도 바꾸지 않는다
+    def test_a_tip_that_appears_mid_creation_is_reported_not_built_on(self):   # AC1 — 있으면 아무것도 바꾸지 않는다
         self.claim()
         real, appeared = CB._build_commit, []
 
@@ -1216,7 +1216,7 @@ class Delete(StateRepoCopy):
         self.assertEqual(self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o), tip)
 
     def test_a_local_write_that_absorbed_a_remote_commit_does_not_make_the_old_count_valid(self):
-        """뒤집으면 붉다 — 확인 때의 로컬 끝과만 견주면 이 기계의 보통 쓰기가 남의 커밋을 흡수한 뒤 세지 않은 글이 지워진다(리뷰 I1)."""
+        """뒤집으면 붉다 — 확인 때의 로컬 끝과만 견주면 이 기계의 보통 쓰기가 남의 커밋을 흡수한 뒤 세지 않은 글이 지워진다."""
         import conductor_mail as CM
         counted = CB.local_tip(self.w, ALPHA)
         rc, out = cli(self.w, "delete", "--roadmap", rm(ALPHA), "--session", SID)
@@ -1344,7 +1344,7 @@ class DeleteBoundary(unittest.TestCase):
         self.assertNotRegex(self.SRC.split("def delete(", 1)[0], r"(?m)^import conductor_status|^from conductor_status")
 
 
-class OwnCommits(StateRepoCopy):   # R3 AC21 · Review Focus 1 · B3
+class OwnCommits(StateRepoCopy):   # R3 AC21 · B3
     def own(self):
         return [r["끝"] for r in cs.load(cs.machine_path(state_root(str(self.w)), rm(ALPHA)), rm(ALPHA))[cs.TRUST]
                 if r["까닭"] == "씀"]
@@ -1400,7 +1400,7 @@ class OwnCommits(StateRepoCopy):   # R3 AC21 · Review Focus 1 · B3
         self.assertNotIn(their_root, self.own())
 
 
-class OldRepoSettingsNotDroppedSilently(StateRepoCopy):   # 과제 2 리뷰 — 「씀」 기록이 옛 `## 레포 설정` 절을 지우면 원장 쓰기와 같은 알림을 낸다
+class OldRepoSettingsNotDroppedSilently(StateRepoCopy):   # 「씀」 기록이 옛 `## 레포 설정` 절을 지우면 원장 쓰기와 같은 알림을 낸다
     def plant(self):
         path = cs.machine_path(state_root(str(self.w)), rm(ALPHA))
         text = cs.render_machine(rm(ALPHA), cs.load(path, rm(ALPHA))) + "\n## 레포 설정\n\n- test_command · make test\n"

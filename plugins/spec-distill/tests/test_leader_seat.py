@@ -103,7 +103,7 @@ class RulesTip(TeamRepo):   # R3 AC15 · AC21 · AC14
             got = TS.rules_tip(RS.Git(str(self.w / ROADMAPS)), self.team, True, self.rows())
         self.assertEqual(got, (None, ["확인되지 않은 남의 고침 1 — 규칙은 기본 브랜치의 글을 읽는다"]))
 
-    def test_tip_rolled_back_behind_the_confirmed_end_is_unmeasured(self):   # 마지막 리뷰 I1 — 확인 끝의 조상으로 되돌아간 끝을 믿지 않는다
+    def test_tip_rolled_back_behind_the_confirmed_end_is_unmeasured(self):   # 확인 끝의 조상으로 되돌아간 끝을 믿지 않는다
         fa = self.foreign_edit("a")   # 남이 줄을 더한다
         fb = self.foreign_edit("b", {self.team.rules: TEAM_RULE + "\n"})   # 남이 그 줄을 뺀다 — 끝 상태는 깨끗하다
         LS.confirm(str(self.w), rm(ALPHA), SID, fb)
@@ -246,7 +246,7 @@ class RulesEdit(TeamRepo):   # R3 AC17 · AC21
         self.assertEqual((rc, self.copy()), (0, None), out)
 
 
-    def test_command_line_reset_from_a_subfolder_drops_the_copy(self):   # 마지막 리뷰 I3 — --root 가 하위 폴더여도 경로는 레포 뿌리 기준
+    def test_command_line_reset_from_a_subfolder_drops_the_copy(self):   # --root 가 하위 폴더여도 경로는 레포 뿌리 기준
         LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
         self.assertIsNotNone(self.copy())   # 양성 대조
         rc, out = self.ls("rules-reset", "--roadmap", rm(ALPHA), "--session", SID, root=self.w / "docs")
@@ -298,7 +298,7 @@ class RulesEditForeign(TeamRepo):   # R3 AC21 · M36 — 남의 고침은 읽을
         rc, out = self.ls("rules-add", "--roadmap", rm(ALPHA), "--session", SID, "--line", NEW)
         self.assertEqual((rc, out.strip().splitlines()[-1:]), (1, ["[spec-distill] " + LS.FOREIGN % 1 + LS.REFUSE_TAIL]), out)
 
-    def test_refused_remake_writes_nothing(self):   # 마지막 리뷰 I2 — 다시 만들 때의 2 도 아무것도 쓰지 않는다 · 다음 sync 가 사본을 두 배로 만들지 않는다
+    def test_refused_remake_writes_nothing(self):   # 다시 만들 때의 2 도 아무것도 쓰지 않는다 · 다음 sync 가 사본을 두 배로 만들지 않는다
         copy = TEAM_RULE + "\n" + NEW + "\n"
         theirs = self.foreign_edit("race", {self.team.rules: copy}, fetch=False)   # 원격에만 있다 — 첫 쓰기는 보지 못한다
         before, rows = self.local(), self.rows()
@@ -494,7 +494,7 @@ class RulesBranch(TeamRepo):   # R3 AC17
         commit = LS.rules_branch(str(self.w), rm(ALPHA), SID, "chore/alpha-rules")   # 앞이 맞으면 받는다(fullmatch 가 아니다)
         self.assertEqual(self.g("rev-parse", "refs/heads/chore/alpha-rules"), commit)
 
-    def test_command_line_from_a_subfolder_reads_the_repo_branch_rule(self):   # 마지막 리뷰 I3 — --root 가 하위 폴더여도 규칙 문서는 레포 뿌리 기준
+    def test_command_line_from_a_subfolder_reads_the_repo_branch_rule(self):   # --root 가 하위 폴더여도 규칙 문서는 레포 뿌리 기준
         self.put({RULE_DOC: "```regex\n^(chore|conductor)/[a-z0-9-]+\n```\n"})
         LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
         sub = self.w / "docs"
@@ -576,7 +576,7 @@ class RulesState(TeamRepo):   # M8 — 같아짐 · 갈라짐
         self.assertEqual(self.state().verdict, "올릴 것")
 
 
-class Confirm(TeamRepo):   # R3 AC21 · Review Focus 1 · I4 · I10 · M36
+class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
     def test_report_then_confirm_with_the_shown_tip(self):
         self.foreign_edit()
         rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)   # 명령줄 — 보고가 잘리지 않는다(B2)
@@ -647,13 +647,13 @@ class Confirm(TeamRepo):   # R3 AC21 · Review Focus 1 · I4 · I10 · M36
         self.assertEqual(res.notes[-1], LS.RESET_PENDING_LEFT)
         self.assertNotIn("확인", [r["까닭"] for r in self.rows()])
 
-    def test_remade_write_does_not_launder_a_foreign_edit(self):   # Review Focus 1 · Deferred df3f1a6d
+    def test_remade_write_does_not_launder_a_foreign_edit(self):
         self.foreign_edit()
         self.write({self.team.status: "y\n"})   # 남의 끝 위에 다시 만든 내 STATUS
         self.assertEqual(LS.settle(str(self.w), rm(ALPHA), SID, self.tip()), 1)
         self.assertIsNone(TS.rules_tip(RS.Git(str(self.w)), self.team, True, self.rows())[0])
 
-    def test_rewritten_remote_does_not_launder_a_held_foreign_commit(self):   # 마지막 리뷰 C1 — 로컬에 든 남의 커밋이 원격에서 사라진 뒤의 다시 얹기
+    def test_rewritten_remote_does_not_launder_a_held_foreign_commit(self):   # 로컬에 든 남의 커밋이 원격에서 사라진 뒤의 다시 얹기
         evil = self.foreign_edit("evil")
         self.write({self.team.status: "s1\n", self.team.path("note.md"): "n1\n"})   # 남의 끝 위에 다시 만든다 — 로컬이 남의 커밋을 품는다
         # (note.md — STATUS 는 다시 얹지 않으므로 다시 얹은 내 커밋이 생기게 한다)
@@ -677,7 +677,7 @@ class Confirm(TeamRepo):   # R3 AC21 · Review Focus 1 · I4 · I10 · M36
                          (None, [LS.FOREIGN % 1 + TS.READ_DEFAULT_RULES]))
         self.assertEqual(LS.settle(str(self.w), rm(ALPHA), SID, tip), 1)
 
-    def test_second_remake_keeps_my_replayed_commit_written(self):   # 마지막 리뷰 C1 — 이번 부름이 다시 얹은 내 커밋은 다음 시도에서 다시 얹어도 씀
+    def test_second_remake_keeps_my_replayed_commit_written(self):   # 이번 부름이 다시 얹은 내 커밋은 다음 시도에서 다시 얹어도 씀
         real, calls, theirs = CB._push, [], []
         with mock.patch.object(CB, "_push", return_value=("failed", "시험")):
             self.write({self.team.path("note.md"): "n1\n"})   # 올리지 못한 내 커밋 — 씀으로 적혔다
@@ -702,7 +702,7 @@ class Confirm(TeamRepo):   # R3 AC21 · Review Focus 1 · I4 · I10 · M36
         self.assertEqual(LS.settle(str(self.w), rm(ALPHA), SID, self.tip()), 0)
         self.assertEqual([r["까닭"] for r in self.rows()], ["확인"])
 
-    def test_settle_keeps_own_watched_edits_and_trims_only_abandoned_rows(self):   # AC5 · 마지막 리뷰 C1 — 접기를 미룬다
+    def test_settle_keeps_own_watched_edits_and_trims_only_abandoned_rows(self):   # AC5 — 접기를 미룬다
         mine = self.write({self.team.rules: TEAM_RULE + "\n- [나] 내 줄\n"}).commit
         abandoned = self.g("rev-parse", "origin/trunk")   # 범위 밖 커밋 — 다시 만들기로 버려진 `씀` 줄 흉내
         path = cs.machine_path(state_root(str(self.w)), rm(ALPHA))
@@ -727,7 +727,7 @@ class Confirm(TeamRepo):   # R3 AC21 · Review Focus 1 · I4 · I10 · M36
 
     # ── 계획 밖으로 더한 것 — 경합 · 남의 머지 · 보이는 글 · 명령줄 종료 코드 · settle 의 줄이기 ──
 
-    def test_foreign_edit_landing_during_rules_add_stays_unconfirmed(self):   # 과제 6 리뷰 — 검사와 올리기 사이에 원격에 든 남의 고침
+    def test_foreign_edit_landing_during_rules_add_stays_unconfirmed(self):   # 검사와 올리기 사이에 원격에 든 남의 고침
         theirs = self.foreign_edit("race", fetch=False)   # 원격에만 있다 — rules-add 의 검사는 보지 못한다
         self.assertNotEqual(self.tip(), theirs)   # 양성 대조 — 첫 클론은 아직 받아 오지 않았다
         res = LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)   # 올리기 거절 → 받아 온 남의 끝 위에 다시 만든다

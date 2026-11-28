@@ -443,7 +443,7 @@ class Show(CrossRepo):
     def test_own_rules_edit_is_listed_after_the_foreign_line(self):   # AC5
         team = CB.team_of(self.w, rm(ALPHA))
         CB.write(self.w, rm(ALPHA), SID, lambda b: {team.status: "s\n"}, "현황")   # STATUS 쓰기도 `씀` 이다 — 규칙 · 대기 줄 경로가 아니라 세지 않는다
-        self.assertNotIn("이 기계가 쓴 것으로 적힌 고침", self.text())          # 처음에는 없다(Review Focus 5)
+        self.assertNotIn("이 기계가 쓴 것으로 적힌 고침", self.text())          # 처음에는 없다
         commit = CB.write(self.w, rm(ALPHA), SID, lambda b: {team.rules: "- [나] 내 줄\n"}, "내").commit
         out = self.text()
         self.assertIn("\n" + CS.OWN_EDITS % 1 + "\n  %s · %s\n" % (commit[:8], team.rules), out)
@@ -472,7 +472,7 @@ class Show(CrossRepo):
     def trust_rows(self):
         return [(r["끝"], r["까닭"]) for r in cs.load(cs.machine_path(state_root(str(self.w)), rm(ALPHA)), rm(ALPHA))[cs.TRUST]]
 
-    def test_a_planted_own_edit_stays_listed_after_sync_until_confirmed(self):   # AC5 · 마지막 리뷰 C1 — 씀 을 심음 → sync → show
+    def test_a_planted_own_edit_stays_listed_after_sync_until_confirmed(self):   # AC5 — 씀 을 심음 → sync → show
         team = CB.team_of(self.w, rm(ALPHA))
         commit = self.foreign_write(ALPHA, {team.rules: "- [남] 심은 줄\n"})
         CB.record_own(self.w, rm(ALPHA), SID, [commit])
@@ -577,7 +577,7 @@ class Show(CrossRepo):
         self.g("update-ref", CB.ref_of(team.name), m)
         return team, m
 
-    def check_planted_merge_is_listed(self, shape):   # 리뷰 I1 — `씀` 병합이 두 목록에서 빠지거나 빈 경로 줄을 낸다
+    def check_planted_merge_is_listed(self, shape):   # `씀` 병합이 두 목록에서 빠지거나 빈 경로 줄을 낸다
         team, m = self.planted_merge(shape)
         self.assertIn(TS.FOREIGN_UNMEASURED, self.text())                          # 양성 대조 — 심기 전에는 남의 병합이라 재지 못한다
         CB.record_own(self.w, rm(ALPHA), SID, [m])
@@ -626,7 +626,7 @@ class Show(CrossRepo):
         self.assertIn("\n" + TS.FOREIGN_UNMEASURED + "\n", out)
         self.assertIsNone(CS.cross_view(self.w, rm(ALPHA), now=at(20))["foreign"])
 
-    def test_unreadable_suite_lock_is_named_and_does_not_stop_the_view(self):   # 과제 11 리뷰에서 넘어옴
+    def test_unreadable_suite_lock_is_named_and_does_not_stop_the_view(self):
         real = suite_lock.state
 
         def boom(path):
