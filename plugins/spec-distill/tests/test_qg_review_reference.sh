@@ -855,5 +855,9 @@ MROW="$(awk 'index($0, "| 기계 상태 |")==1' "$ONT")"
 [ -n "$MROW" ] && ok "ontology_names_qg: 기계 상태 행을 읽었다" || no "ontology_names_qg: 기계 상태 행이 없다 — 아래 단언이 공허하다"
 assert_contains "$MROW" '지휘자 스위트 대조 · 하위 agent 전체 스위트 · quality-gates 의 차등 테스트가 같이 쓴다' "ontology_names_qg: 잠금을 쓰는 쪽에 quality-gates 의 차등 테스트"
 assert_contains "$MROW" '하위에게 싣고 qg 호출 줄에도 싣는다' "ontology_names_qg: 잠금 경로를 qg 호출 줄에도 싣는다"
+# readme_names_qg — README 스크립트 목록의 잠금 줄도 잠금을 쓰는 쪽 셋을 든다(통합 리뷰 지적 4)
+SLROW="$(awk 'index($0, "- `scripts/suite_lock.py` — ")==1' "$ROOT/plugins/spec-distill/README.md")"
+[ -n "$SLROW" ] && ok "readme_names_qg: README 의 suite_lock.py 줄을 읽었다" || no "readme_names_qg: README 의 suite_lock.py 줄이 없다 — 아래 단언이 공허하다"
+assert_contains "$SLROW" '지휘자의 스위트 대조 · 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트' "readme_names_qg: 잠금을 쓰는 쪽 셋"
 
 finish

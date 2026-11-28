@@ -3,8 +3,8 @@
 """merge_check.py — 머지 전 스위트 대조(R5 AC18).
 
 합친 사본(origin 기본 브랜치 + 에픽 브랜치)과 기준선 사본(origin 기본 브랜치)을 일회용 worktree 로 만들고,
-그 레포의 스위트를 두 사본에서 돌려 실패를 단위와 «이름» 으로 대조한다. 동시 실행은 하위 agent 의 전체 스위트와
-같은 공유 스위트 잠금(`suite_lock.py` — 기계 상태 자원 폴더의 `suite-lock`)으로 막는다.
+그 레포의 스위트를 두 사본에서 돌려 실패를 단위와 «이름» 으로 대조한다. 동시 실행은 하위 agent 의 전체 스위트 ·
+quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(`suite_lock.py` — 기계 상태 자원 폴더의 `suite-lock`)으로 막는다.
 
 명령줄:
   merge_check.py run --roadmap <로드맵 레포 상대경로> --branch <브랜치|origin/브랜치> [--keep-merged] [--no-fetch] [--wait <초>] [--root <레포>]
@@ -138,7 +138,8 @@ def side_names(text: str, tree: Path, tmp: Path, pattern=None, shapes=None):
 
 
 # ── 잠금 ─────────────────────────────────────────────────────────────────────
-# 하위 agent 의 전체 스위트와 같은 잠금 하나(`suite_lock.py`) — 지휘자 대조와 담당자 스위트가 같은 시각에 돌지 않는다.
+# 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트와 같은 잠금 하나(`suite_lock.py`) — 지휘자 대조와 담당자 스위트가
+# 같은 시각에 돌지 않는다. qg 는 잠금이 잡혀 있으면 기다리지 않고 겹침 줄을 내며 잠금 없이 돈다.
 
 def take_lock(d: Path, branch: str, wait: float = 0) -> None:
     try:
