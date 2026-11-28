@@ -38,6 +38,7 @@ import conductor_state as cs  # noqa: E402
 import conductor_status as CS  # noqa: E402
 import conductor_toc as TOC  # noqa: E402
 import control_plane as CP  # noqa: E402
+import repo_defaults  # noqa: E402
 import roadmap_status as RS  # noqa: E402
 import team_layout as TL  # noqa: E402
 
@@ -452,7 +453,7 @@ def seg_orphans(roadmap):
 
 
 def seg_version():
-    rc, out, err = script("conductor_ledger.py", "version", "--plugin-json", str(SD / ".claude-plugin" / "plugin.json"))
+    rc, out, err = script("conductor_ledger.py", "version", "--plugin-json", str(SD / ".claude-plugin" / repo_defaults.VERSION_FILE))
     if rc or err:
         anomaly("판 차이", "있다", out + err)
     else:
