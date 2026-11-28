@@ -323,7 +323,7 @@ L_lockfree='그 줄이 `스위트 잠금: 비어 있음` 이거나, `스위트 �
 L_lockorder='다른 PR 의 스위트 대조와 qg 담당자 보내기가 겹치면 기본은 스위트 대조를 먼저 하고 그 대조가 끝난 뒤 보내는 것이다 — 스위트 대조까지 간 PR 이 머지에 더 가깝다. 일의 모양이 다르면 판단하고 그 이유를 지휘 기록에 적는다.'
 L_filtered='result.md 의 `## intent-critic` 에 `이미 「잘못 골랐다」 답이 있어 거른 질문:` 목록이 있으면 그 목록을 글자 그대로'
 L_innertests='전체 스위트를 따로 돌리지 않는다 — qg 안의 테스트 실행은 그대로 둔다.'
-L_shownotice='빠진 채 돌았다는 알림 줄은 파일로 돌리지 않고 화면에 남긴다 — 담당자 보고 첫머리의 줄(「답 이어지기 없이 돌았다 — …」 · 「합쳐지기 전 목록 없이 실었다 — …」), qg 가 무엇이 빠지거나 줄어든 채 돌았다고 알린 줄, 의도 점검이 원문이나 로드맵 없이 돌았다는 줄(「원문 없음 — <사유>」 · 「로드맵 없음 — <사유>」)을 맥락 머리 바로 아래에 글자 그대로 보인다.'
+L_shownotice='빠진 채 돌았다는 알림 줄은 파일로 돌리지 않고 화면에 남긴다 — 담당자 보고 첫머리의 줄(「답 이어지기 없이 돌았다 — …」 · 「잠금 없이 돌았다 — …」 · 「합쳐지기 전 목록 없이 실었다 — …」), qg 가 무엇이 빠지거나 줄어든 채 돌았다고 알린 줄, qg 가 낸 겹침 줄(「차등 테스트가 다른 전체 테스트와 겹쳐 돈다 — …」), 의도 점검이 원문이나 로드맵 없이 돌았다는 줄(「원문 없음 — <사유>」 · 「로드맵 없음 — <사유>」)을 맥락 머리 바로 아래에 글자 그대로 보인다.'
 L_relay='담당자가 미리 받은 답 밖의 질문에서 멈춰 (a) 쉬운 요약 (b) 질문 원문을 돌려보냈으면 아래 차례를 보지 않는다 — 먼저 그 담당자의 worktree 가 아직 있는지 본다 — 지워졌으면 이어 부를 수 없으니 사용자에게 옮기지 않고 아래 1 로 간다.'
 L_relayname='있으면 `<SD>/references/conductor-dispatch.md` 의 `## 사람 자리` 대로 사용자에게 옮기고, 답을 같은 담당자에게 이어 불러(`SendMessage`) 돌려준다. 「셀 수 없음」 으로 닫지 않는다. 그 relay 파일의 폴더는 `ledger resource-dir --roadmap <로드맵> --kind relay --name <에픽>` 이고, 로드맵 리뷰의 담당자면 `--name roadmap` 이다.'
 L_contractrec='「결과 파일의 판(<값>)을 읽지 못한다」 를 보이고, 그 자리의 리뷰를 1 과 같이 「셀 수 없음」 으로 기록한다.'
@@ -842,6 +842,12 @@ SLOCK="$(awk '/^```/{q=!q} !q&&$0=="### 스위트 잠금"{f=1;next} f&&!q&&/^##/
 once "$SLOCK" 'qg 가 낸 겹침 줄을 그대로 보인다' "overlap_sentence: qg 가 낸 겹침 줄을 그대로 보인다"
 assert_not_contains "$ALL" '경합일 수 있다고 보고에 적어' "overlap_sentence 음성: 지휘자가 경합을 따로 적던 옛 문장이 없다(양성 짝: 겹침 줄을 그대로)"
 once "$SLOCK" "$L_suitewait" "overlap_sentence 짝: 잠금이 잡혀 있으면 보내지 않는 규칙은 그대로"
+# overlap_line_carried — 「그대로 보인다」 는 겹침 줄이 담당자 마지막 보고와 화면에 남기는 줄의 열거에 이름으로 들어야 선다
+OVL_LEAD='차등 테스트가 다른 전체 테스트와 겹쳐 돈다 — '
+once "$DFENCE" "intent-critic 결과 줄 · 겹침 줄(「${OVL_LEAD}…」 — 겹쳤을 때만)을 글자 그대로" "overlap_line_carried: 담당자 마지막 보고가 겹침 줄을 글자 그대로 싣는다"
+assert_contains "$DISP" "qg 가 낸 겹침 줄(「${OVL_LEAD}…」)" "overlap_line_carried: 화면에 남기는 줄의 열거에 겹침 줄(L(shownotice) 안)"
+assert_contains "$DISP" '「잠금 없이 돌았다 — …」' "overlap_line_carried: 화면에 남기는 담당자 첫머리 줄에 잠금 없이 돌았다"
+assert_contains "$(cat "$ROOT/plugins/quality-gates/scripts/with-suite-lock.sh")" "$OVL_LEAD"'결과가 경합일 수 있다' "overlap_line_carried 짝: 인용한 머리가 qg 감싸개가 실제로 내는 화면 줄의 머리다"
 once "$SLOCK" '다른 PR 의 스위트 대조와 qg 담당자 보내기가 겹치면 기본은 스위트 대조를 먼저 하고 그 대조가 끝난 뒤 보내는 것이다' "overlap_sentence 짝: 스위트 대조를 먼저 하는 규칙은 그대로"
 # ontology_names_qg — 기계 상태 행의 잠금 문장이 qg 를 쓰는 쪽으로 든다
 ONT="$ROOT/plugins/spec-distill/references/roadmap-ontology.md"
