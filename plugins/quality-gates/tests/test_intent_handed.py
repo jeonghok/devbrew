@@ -184,6 +184,7 @@ class TestReadHanded(unittest.TestCase):
             with mock.patch("os.lstat", return_value=fake):
                 self.assertEqual(ia.read_handed(big), (None, ia.HANDED_TOO_BIG))   # 연 뒤의 크기
                 self.assertEqual(ia.read_handed(link), (None, ia.HANDED_NOT_FILE))  # O_NOFOLLOW
+                self.assertEqual(ia.read_handed(d), (None, ia.HANDED_NOT_FILE))     # 연 뒤의 종류
                 self.assertEqual(ia.read_handed(small), ([_entry()], None))         # 짝
                 # 연 뒤의 크기마저 작다고 나와도 실제로 읽은 바이트 수로 본다
                 with mock.patch("os.fstat", return_value=fake):
