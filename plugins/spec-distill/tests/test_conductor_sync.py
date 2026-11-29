@@ -918,6 +918,8 @@ class Workers(SyncRepo):
         self.addCleanup(shutil.rmtree, str(rep), True)
         for name in ("plan-e1.md", "done-w.md"):
             (rep / name).write_text("보고\n", encoding="utf-8")
+        (rep / "old").mkdir()   # 바로 아래 일반 파일만 센다 — 폴더와 링크는 세지 않는다
+        (rep / "link.md").symlink_to(rep / "done-w.md")
         rc, out, err = self.sync(env=dict(self.env, HC_TERMINAL_ID=ME))
         self.assertEqual(rc, 0, out + err)
         self.assertIn("\n    지울 줄(터미널 끝남): done-w · E1 · 구현 · 결과: 에픽 보고 폴더의 파일 2개"
