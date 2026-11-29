@@ -158,8 +158,8 @@ def copy_repo(src: Path, dst: Path) -> None:
 
 class StateRepoCopy(StateRepo):
     """StateRepo 를 클래스마다 한 번 견본으로 짓고(`build` 까지) 케이스마다 그 견본의 사본(copy_repo)을 받는다.
-    견본을 짓는 동안 인스턴스에 더해진 속성은 사본에도 둔다 — 견본 폴더 아래 경로는 사본 폴더 아래로 바꾸고,
-    나머지는 깊은 복사한다. 사본 파일의 수정 시각은 견본을 지은 때다 — 그 값에 기대는 케이스는 스스로 `os.utime` 을 건다."""
+    견본을 짓는 동안 인스턴스에 더해진 속성은 사본에도 둔다 — 견본 폴더 아래 경로는 사본 폴더 아래로 바꾸고
+    (링크를 푼 꼴로 적힌 경로는 링크를 푼 사본 폴더 아래로), 나머지는 깊은 복사한다. 사본 파일의 수정 시각은 견본을 지은 때다 — 그 값에 기대는 케이스는 스스로 `os.utime` 을 건다."""
 
     def build(self) -> None:
         """클래스 견본의 준비. 하위 클래스는 `super().build()` 를 먼저 부른다."""
@@ -187,8 +187,15 @@ class StateRepoCopy(StateRepo):
         self.addCleanup(patcher.stop)
         self.t = Path(tempfile.mkdtemp())
         copy_repo(self._tpl, self.t)
+        pairs = ((self._tpl, self.t), (self._tpl.resolve(), self.t.resolve()))
         for name, value in self._tpl_attrs.items():
-            if isinstance(value, Path) and (value == self._tpl or self._tpl in value.parents):
-                setattr(self, name, self.t / value.relative_to(self._tpl))
-            else:
-                setattr(self, name, copy.deepcopy(value))
+            setattr(self, name, _carried(value, pairs))
+
+
+def _carried(value, pairs):
+    """견본 아래 Path 면 짝의 사본 아래로 옮긴 값, 아니면 깊은 복사."""
+    if isinstance(value, Path):
+        for old, new in pairs:
+            if value == old or old in value.parents:
+                return new / value.relative_to(old)
+    return copy.deepcopy(value)

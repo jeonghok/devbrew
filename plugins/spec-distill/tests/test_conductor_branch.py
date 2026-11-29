@@ -54,8 +54,9 @@ class Fixture(StateRepoCopy):
         self.assertEqual(self.rc("merge-base", "--is-ancestor", "feature/a1", "trunk"), 1)   # 양성 대조 — rc 가 실제로 갈린다
 
     def test_copies_keep_their_own_remote_and_no_template_path(self):
-        """한 번 지어 복사하는 진입점(copy_repo) — 사본마다 원격은 그 사본의 bare 레포이고, 사본의 어느 파일에도 견본 경로가 없고,
-        작업 폴더 지문이 두 번 같다. 원격 주소는 `file://` 꼴(StateRepo)과 경로 꼴(지휘 원장 Repo) 둘 다 고친다."""
+        """한 번 지어 복사하는 진입점(copy_repo · StateRepoCopy) — 사본마다 원격은 그 사본의 bare 레포이고, 사본의 어느 파일에도 견본 경로가 없고,
+        작업 폴더 지문이 두 번 같다. 원격 주소는 `file://` 꼴(StateRepo)과 경로 꼴(지휘 원장 Repo) 둘 다 고친다.
+        케이스의 견본 아래 Path 속성은 링크를 푼 꼴로 적혀도 사본 아래로 옮겨지고, 케이스의 push 는 견본 원격에 닿지 않는다."""
         self.assertEqual((self.w.parent, self.o.parent), (self.t, self.t))     # 케이스의 속성 경로가 견본이 아니라 이 사본 아래다
         tpl_refs = self.refs(repo=self._tpl / "o.git")
         tpl = self.t / "tpl"
@@ -84,6 +85,20 @@ class Fixture(StateRepoCopy):
         self.g("push", "-q", "origin", "trunk:refs/heads/only-case")
         self.assertEqual(self.g("rev-parse", "refs/heads/only-case", repo=self.o), self.g("rev-parse", "trunk"))   # 양성 대조
         self.assertEqual(self.refs(repo=self._tpl / "o.git"), tpl_refs)       # 케이스의 push 가 견본 원격에 닿지 않는다
+        real, link = self.t / "real", self.t / "link"                            # 링크를 거친 견본 경로
+        (real / "tpl").mkdir(parents=True)
+        link.symlink_to(real, target_is_directory=True)
+        probe = type(self)()
+        probe._tpl = link / "tpl"
+        probe._tpl_attrs = {"as_link": link / "tpl" / "w", "as_resolved": (link / "tpl").resolve() / "w" / ".claude"}
+        try:
+            probe.setUp()
+            self.assertEqual((probe.as_link, probe.as_resolved),
+                             (probe.t / "w", probe.t.resolve() / "w" / ".claude"))   # 견본 아래 경로는 링크를 푼 꼴로 적혀도 사본 아래로 옮겨진다
+        finally:
+            if "t" in vars(probe):
+                probe.tearDown()
+            probe.doCleanups()
 
 
 RULE_OK = "# B\n\n```regex\n^(feature|fix)/[a-z0-9][a-z0-9.-]*$|^conductor/[a-z0-9][a-z0-9.-]*$\n```\n"
