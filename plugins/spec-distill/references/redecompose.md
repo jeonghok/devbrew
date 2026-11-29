@@ -122,7 +122,7 @@ exit "$u_rc"
 
 ## 6. 올리기
 
-로드맵 수정은 2 에서 만든 `<접두>roadmap-<요지>` 브랜치에서 PR 로 올린다(`${CLAUDE_PLUGIN_ROOT}/references/conducting-manual.md` 의 6). 이 PR 도 머지 전에 `${CLAUDE_PLUGIN_ROOT}/references/conducting-step-5.md` 의 스위트 대조를 거친다. 머지는 사용자가 한다. 다른 로드맵에 알릴 일(예약 파일 · 머지 순서)은 편지로 보낸다 — 절차는 `${CLAUDE_PLUGIN_ROOT}/references/conductor-state-branch.md`.
+로드맵 수정은 2 에서 만든 `<접두>roadmap-<요지>` 브랜치에서 PR 로 올린다(`${CLAUDE_PLUGIN_ROOT}/references/conducting-manual.md` 의 6). 이 PR 도 머지 전에 `${CLAUDE_PLUGIN_ROOT}/references/conducting-step-5.md` 의 스위트 대조를 거친다. 머지는 사용자가 한다. 다른 로드맵에 알릴 일(예약 파일 · 머지 순서)은 그 로드맵의 리더 세션에 알린다.
 
 ## 7. 끝내기
 
