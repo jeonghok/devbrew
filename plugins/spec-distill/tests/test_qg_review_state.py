@@ -501,13 +501,42 @@ class TestQgReviewState(unittest.TestCase):
                                  ("닫힘", "막는 지적 없음", "리뷰할 것 없음"))
                 self.assertEqual((rv.blocking, rv.asks), ([], []))
                 self.assertTrue(rv.result.verdict_line.startswith("qg: " + verdict), rv.result.verdict_line)
-        with self.subTest(verdict="not-certified (kill-switch) 는 리뷰할 것 없음이 아니다"):
+
+    def test_back_not_certified_is_not_obtained(self):
+        """not-certified 이고 사유가 리뷰할 것 없음 둘(trivia · scope-empty) 밖이면 고칠 목록이 비어도 「지적 목록을
+        얻지 못함」 — 관문이 닫힌 채 §3 의 질문 차례가 난다(§1 표 · AC2 · D81)."""
+        for why in ("error-axis", "angle-absent", "kill-switch", "merge-conflict", "declaration-invalid"):
+            with self.subTest(reason=why):
+                self.setUp()
+                folder = self.sent()
+                self.rig.write_result(folder, "not-certified (%s)" % why, self.base_sha, self.c1)
+                self.rig.write_intent_return(folder, [{"id": "q1", "state": "묻지 않음", "question": "맞나"}])
+                rv, _lines = self.came_back()
+                text = "qg 가 인증하지 못했다 — " + why
+                self.assertEqual((rv.stage, rv.close_reason, rv.result.kind, rv.result.reason),
+                                 ("돌아옴", "", "얻지 못함", text))
+                self.assertEqual(rv.asks, [F.Ask(kind=FAILED, id="q-failed", text=text)])
+                self.assertEqual(rv.blocking, [])
+                self.assertTrue(rv.result.verdict_line.startswith("qg: not-certified (%s)" % why))
+                self.assertEqual(self.gate_reasons(), [3])
+                lines = self.next()
+                self.assertEqual((self.row(lines), self.kind(lines)), ("R3a", "사용자 차례"))
+                self.assertEqual(self.asked(lines), ["물을 것 · %s · q-failed" % FAILED])
+        with self.subTest(case="고칠 목록에 막는 지적이 있어도 옮기지 않는다"):
             self.setUp()
             folder = self.sent()
-            self.rig.write_result(folder, "not-certified (kill-switch)", self.base_sha, self.c1)
-            self.rig.write_intent_return(folder, [])
+            self.rig.write_result(folder, "not-certified (angle-absent)", self.base_sha, self.c1,
+                                  blocking=["IMPORTANT src/a.py:1 — 값"])
             rv, _lines = self.came_back()
-            self.assertEqual((rv.result.kind, rv.stage, rv.close_reason), ("얻음", "닫힘", "막는 지적 없음"))
+            self.assertEqual((rv.result.kind, rv.blocking), ("얻지 못함", []))
+        with self.subTest(case="양의 짝 — clean · defect 는 얻음"):
+            for verdict in ("clean", "defect"):
+                self.setUp()
+                folder = self.sent()
+                self.rig.write_result(folder, verdict, self.base_sha, self.c1)
+                self.rig.write_intent_return(folder, [])
+                rv, _lines = self.came_back()
+                self.assertEqual((rv.result.kind, rv.stage, rv.close_reason), ("얻음", "닫힘", "막는 지적 없음"))
 
     def test_back_range_from_result_scope_when_intent_blank(self):
         heads = {"비었다": ("-", "-"), "다른 커밋을 말한다": (self.base_sha, self.base_sha)}

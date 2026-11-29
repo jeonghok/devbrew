@@ -23,6 +23,7 @@ INTENT_CONTRACT = 3
 OBTAINED, NOT_OBTAINED, NOTHING = "얻음", "얻지 못함", "리뷰할 것 없음"
 NO_VERDICT = "qg 가 끝까지 돌지 못했다 — 보관한 결과에 판정이 없다"
 OTHER_RANGE = "결과가 보낸 범위의 것이 아니다"
+NOT_CERTIFIED = "qg 가 인증하지 못했다 — %s"   # not-certified 이고 리뷰할 것 없음 둘 밖의 사유(설계 §1 표)
 UNCOUNTABLE = "의도 점검은 셀 수 없음"
 NO_YAML = "알림 · PyYAML 이 없다 — 합치기 전 지적 목록 대신 결과 파일의 고칠 목록에서 옮겼다"
 
@@ -246,7 +247,10 @@ def read_archive(folder: Path, review: F.Review) -> Outcome:
         return Outcome(kind=NOT_OBTAINED, reason=NO_VERDICT, seen_range=seen, verdict_line=line)
     if not (_same_commit(start, review.range_start) and _same_commit(end, review.range_end)):
         return Outcome(kind=NOT_OBTAINED, reason=OTHER_RANGE, seen_range=seen, verdict_line=line)
-    nothing = verdict == "not-certified" and why in NOTHING_REASONS
+    uncertified = verdict == "not-certified"
+    nothing = uncertified and why in NOTHING_REASONS
+    if uncertified and not nothing:
+        return Outcome(kind=NOT_OBTAINED, reason=NOT_CERTIFIED % (why or "-"), seen_range=seen, verdict_line=line)
     out = Outcome(kind=NOTHING if nothing else OBTAINED, seen_range=seen, verdict_line=line)
     yaml = _load_yaml()
     if not nothing:
