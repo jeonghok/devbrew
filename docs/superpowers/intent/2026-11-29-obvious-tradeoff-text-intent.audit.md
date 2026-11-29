@@ -102,6 +102,31 @@ devbrew를 쓰면 결국 지휘자까지 들어가니까 그걸 넘어갈 필요
 
 각 스킬이 비대화 해지자나
 
+### 받은 글 — 직접 친 글 · 사용자 · 2026-11-29
+
+그전에 우리가 하려는거 확실히 보여줘
+
+### 받은 글 — 직접 친 글 · 사용자 · 2026-11-29
+
+정리해서
+계층적으로
+
+### 받은 글 — 직접 친 글 · 사용자 · 2026-11-29
+
+그래 완전 이런거까지는 아니어도 나는 잘 정리된 글이었음 좋겠어 산문이면 읽기 힘들거든
+
+### 받은 글 — 직접 친 글 · 사용자 · 2026-11-29
+
+다음 맥락쌓기 진행은 더 높은 모델로 할거니까 그부분에 대해서도 언급해주고
+
+### 받은 글 — 직접 친 글 · 사용자 · 2026-11-29
+
+선호로 넣자
+
+### 받은 글 — 직접 친 글 · 사용자 · 2026-11-29
+
+둘다 선택
+
 ## 2. 질문 전체
 
 ### 라운드 1
@@ -185,6 +210,14 @@ devbrew를 쓰면 결국 지휘자까지 들어가니까 그걸 넘어갈 필요
 - 확인 질문: 물음 없이 보낸 글 셋(하나의 스킬 방식 · 모듈화 · 비대화)
   - 내가 읽은 것: 「공통 지침은 각 skill 에 복사하지 않고 한 곳에 모듈로 두어 skill 이 비대해지지 않게 한다」 — 고름
 
+### 라운드 10
+
+- 물은 것: 「산문보다 정리된 글」을 이번 일의 넷째 항목(공통 지침)으로 넣을까요?
+  - 선택지: 넷째 항목으로 넣는다 (권장) / 대화 방식으로만
+  - 당신이 답한 것 (라벨): 넷째 항목으로 넣는다
+- 확인 질문: 물음 없이 보낸 글 「그래 완전 이런거까지는 아니어도 나는 잘 정리된 글이었음 좋겠어 산문이면 읽기 힘들거든」
+  - 내가 읽은 것: 「사람에게 보이는 글은 산문보다 제목 · 목록 · 계층으로 잘 정리해 쓴다」 — 고름
+
 ## 3. 긴 초안
 
 D1. 관찰 — AskUserQuestion 선택지 설명의 얻음 · 내줌이 자명하게 나오는 경우가 많다. 사용자가 든 예는 steelman 뒤의 질문(유지 · 보완 · 전환 · 보류)이다. 사용자의 가설은 「선택지에 대해서 말하다 보니」 그렇게 된다는 것.
@@ -222,6 +255,10 @@ D17. 미리 보기 — 바뀐 뒤 질문이 어떻게 보일지 사용자에게 
 D18. 이번 일의 정체 — 장단점 표기 · 표준 용어 · 고를 근거 셋, 모두 AskUserQuestion 만이 아니라 공통 지침, 공통 지침은 다른 레포의 소비자에게도 닿는다(풀이 확인 — 라운드 8). 공통 지침의 실체는 shared/style/plain-language.md 원본을 각 SKILL.md 에 복사한 절이고 이미 답변 · 보고 · 경고 · PR 본문까지 걸린다. 범위가 커져 에픽 여럿으로 나눌지는 다음 단계 판단(Phase 0 제안).
 
 D19. 모듈화 — 공통 지침은 각 skill 에 복사하지 않고 한 곳에 모듈로 두어 skill 이 비대해지지 않게 한다(풀이 확인 — 라운드 9). 지금 복사 방식의 근거(2026-10-08 plain-language 설계 §2): 설치본에서 권한 질문 없이 본문으로 읽힌다 · 압축 뒤에도 앞 5,000토큰 안에 남는다. 대가로 블록이 앞 5,000토큰의 적지 않은 부분을 차지한다고 그 문서가 적었다. 모듈 후보 — 따로 둔 skill(불러야 읽힘) · skill 본문의 ! 사전 단계로 파일 내용을 싣기(권한 · 압축 생존 미확인). 사본 수는 지금 15(grep plain-language:begin).
+
+D20. 정리된 글 — 사람에게 보이는 글은 산문보다 제목 · 목록 · 계층으로 잘 정리해 쓴다(풀이 확인 — 라운드 10). 이번 일의 넷째 항목으로 넣는다(라벨 고름). 강제가 아니라 선호로 넣자(사용자 「선호로 넣자」). 공통 지침에는 이미 「제목과 목록으로 나누되」가 있으나 산문을 피하라고까지는 말하지 않는다. seed 자체는 check_seed.py 가 산문만 받는다 — 이것도 범위인지는 열림(Phase 0 관찰).
+
+D21. 다음 단계 모델 — 사용자는 다음 컨텍스트 쌓기를 더 높은 모델로 진행한다(사용자). 넘김 안내에 모델을 바꾸는 단계를 함께 적는다.
 
 D12. 열린 것 — 자리별로 무엇이 「꼭 필요한 고정」인지 · (권장) 첫 자리 규칙 등 쉬운 말 절의 다른 조항도 같은 기준으로 볼지 · 질문 자리 목록을 지울지 줄일지 · 쉬운 말 절의 다른 질문 형식 규칙(질문 하나에 결정 하나 등)은 묻지 않았다.
 
@@ -482,6 +519,155 @@ D12. 열린 것 — 자리별로 무엇이 「꼭 필요한 고정」인지 · (
 >   - 꼭 필요한 고정이 두 가지뿐인지
 > - **frontmatter 의 `audit_file`.** 이 파일이 무엇을 담고, context-build 가 읽어야 하는 것인지 모릅니다.
 
+### 라운드 3 — 탐지 1 (doc-critic)
+
+> ```docreview-layer1
+> []
+> ```
+>
+> ```docreview-layer2
+> []
+> ```
+>
+> Neither layer has any findings. I read the whole bundle at /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d/seed-bundle.md.
+>
+> How I checked layer 1:
+> - **Sentences marked as user-confirmed:** I checked each one against the "고름" (chose) lines in the full question list. Every one matches a chosen reading: round 2 (two), round 3 (two), round 4, round 5, round 7 (four), round 8 (three), round 9 and round 10. None is a model inference written up as the user's decision.
+> - **Prose sentences:** The four that describe user choices each trace to the user's own words or a label they picked:
+>   - "넷째 항목 · 선호로" comes from the round 10 label plus "선호로 넣자".
+>   - "사실 설명과 라벨은 남긴다" comes from the round 2 label.
+>   - "도구 정의 + 추천 쪽 단점" comes from the round 4 label.
+>   - "더 높은 모델" comes from the user's own text.
+> - **Choices left open:** The seed states as undecided everything the user left open: the standard for standard terms, whether those two are the only fixed parts that must stay, the best direction, the preview examples, the container for the common guideline and the scope of the fourth item.
+> - **Additions without a basis:** Two kinds of sentence come from Phase 0. One is the background facts, such as the edit-disposition question's three options. The other is a single inference: that the definition of "내줌" (the downside part of an option description) is the root of the repetition. That inference is disclosed in the "다시 검증할 것" (to re-check) paragraph. Neither adds a requirement.
+> - **Omissions:** A few of the user's messages are not in the seed or the table of removed items: "지금 현황부터 설명해줘", "각 내용이 이해가 안가", "이제는 안보여지는건가?" and "표준용어 관련한건 아직 라운드를 안돌았네". All are process requests or questions, not requirements, so I don't count them as omissions. The user's softness, "조금 소프트하게" and "완전 이런거까지는 아니어도", is carried by two seed sentences: the round 4 choice that drops the required shape (pros and cons only when useful) and the sentence that the fourth item is a preference, not a rule.
+> - **Earlier findings:** I did not re-raise the same defect as any earlier finding, so I made no `supersedes` links.
+>
+> This profile has no layer 2 items, so that block is empty.
+
+### 라운드 3 — codex
+
+> findings: []
+> meta:
+>   codex_failed: false
+>   exit_code: 0
+
+### 라운드 3 — 재비판 (doc-recritic)
+
+> ```docreview-recritic
+> verdicts: []
+> added: []
+> ```
+>
+> 받은 지적은 0건이었고, 제가 새로 찾아 더한 지적도 없습니다.
+>
+> seed 초안을 원문, 질문 전체(audit 2절), 덜어 낸 것 표, 그리고 리뷰 결정(audit 6절)의 사용자 문구와 줄마다 견주어 보았습니다.
+>
+> - **「(사용자 확인)」이 붙은 15문장:** 모두 질문 전체에 같은 문장의 「고름」 풀이가 있습니다(라운드 2, 3, 4, 5, 7, 8, 9, 10). 모델의 추론을 사용자의 결정처럼 쓴 문장은 없습니다.
+> - **라벨로 고른 답:** 라운드 2 「사실 설명과 라벨은 남긴다」, 라운드 4 「도구 정의 + 추천 쪽 단점」, 라운드 10 「넷째 항목으로 넣는다」와 「선호로 넣자」는 각각 seed 17, 21, 7줄에 반영돼 있습니다. 덧붙은 요구는 없습니다.
+> - **열어 둔 선택:** 표준 용어의 기준, 꼭 필요한 고정이 둘뿐인지, 지침을 담을 그릇, 에픽 분할, 미리 보기 예시의 범위는 seed 29, 17, 35, 39, 45줄에 정하지 않은 것으로 그대로 남아 있습니다. 섣불리 닫힌 것은 없습니다.
+> - **빠진 요구:** 원문의 요구는 모두 seed에 있습니다. 다른 자리도 찾기, 장치 삭제, 걷어낼 기준, 뜻과 방향, 얻는 것·내주는 것, 표준 용어와 그 범위, 고를 근거, 모듈화, 미리 보기, 지휘자까지라는 범위, 정리된 글을 선호로 넣기, 더 높은 모델로 진행하기가 그것입니다. 「지금 현황부터 설명해줘」, 「탐색해서」, 「이제는 안보여지는건가?」, 「그전에 … 보여줘」는 진행을 부탁한 말이라 요구로 세지 않았습니다.
+> - **판단만 하고 지적으로 내지 않은 것:** seed 3줄은 「내줌의 정의가 동어반복의 뿌리」를 사실처럼 씁니다. 하지만 45줄이 이것을 Phase 0의 추론이라 다시 검증해야 한다고 밝히고 있어서 결함으로 보지 않았습니다.
+>
+> 읽은 파일은 `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d/seed-bundle-recritic.md` 하나입니다.
+
+### 냉독 (seed-readback)
+
+> ## 무엇을 맡기려는 것으로 읽었나
+>
+> 이 seed 는 의도 정리를 마친 일을 다음 단계인 spec-distill 의 컨텍스트 쌓기로 넘기는 문서로 읽었다. 받는 쪽이 할 일은 설계가 아니다. 레포와 그 밖을 조사해 맥락을 쌓는 것이다. 무엇을 조사할지는 끝 문단의 「다시 검증할 것」이 대부분 정해 준다.
+>
+> 일의 몸통은 AskUserQuestion 선택지 설명에 붙는 장단점이 너무 뻔하게 나온다는 문제다. 원인은 두 겹으로 읽혔다.
+>
+> - context-build 의 steelman 참조 파일에 유지 · 보완 · 전환 · 보류 네 선택지의 설명이 고정 문구로 박혀 있다. 그래서 무엇을 의심했든 같은 글이 나간다.
+> - shared/style/plain-language.md 를 원본으로 각 SKILL.md 에 복사된 절이 있다. 이 절이 모든 설명을 얻음 · 내줌 모양으로 쓰라고 강제하고, 내줌을 「그 선택이 틀렸을 때의 원인」으로 정해 둔다. 그래서 모델이 그 자리에서 써도 동어반복이 나온다.
+>
+> 여기서 일이 넷으로 넓어졌다.
+>
+> 1. 장단점 표기
+> 2. 표준 용어
+> 3. 고를 근거
+> 4. 산문보다 정리된 글 (선호이고 강제가 아님)
+>
+> 넷 다 AskUserQuestion 하나의 문제가 아니라 공통 지침의 문제로 다룬다. 공통 지침은 다른 레포에서 devbrew 를 쓰는 사람에게도 닿는다.
+>
+> ## 방향은 무엇으로 읽혔나
+>
+> **선택지 설명**
+> - 기본은 모델이 그 자리에서 쓴다.
+> - 설명 칸의 규칙은 AskUserQuestion 도구 자신의 정의로 돌린다. 이 선택지가 무슨 뜻인지, 고르면 무슨 일이 일어나는지를 쓴다.
+> - 장단점은 쓸모 있을 때만 덧붙인다. 그때는 「얻는 것 · 내주는 것」이라는 말을 쓴다.
+> - 얻음 · 내줌 모양의 의무와 그것을 세는 검사는 지운다. 추천한 선택지에 단점이 있으면 적는다는 한 줄만 남긴다.
+>
+> **고정 문구**
+> - 남기기로 고른 것은 둘이다. 시스템이 실제로 하는 일을 적은 설명(예: 문서 리뷰 엔진의 「나중에 정한다」), 그리고 다음 단계가 글자로 읽는 선택지 라벨이다.
+> - 나머지 고정 문구와 그것을 지키는 장치는 우회로나 대체 장치 없이 지운다.
+> - 지울지를 가르는 기준은 「틀에 맞추느라 모델의 행동이나 말이 틀어지는가」다.
+>
+> **표준 용어**
+> - 지어낸 내부 용어를 실재하는 것의 표준 이름으로 바꾼다.
+> - 범위는 레포 전체이고, 플러그인이 다른 레포에서 사용자에게 내는 글도 든다.
+> - 무엇을 표준으로 칠지는 범위를 본 뒤 사용자가 다시 정한다.
+>
+> **고를 근거**
+> - 선택지만 보여 주지 말고 고를 근거를 함께 주는 것을 전체 지침으로 둔다.
+> - 그 지침을 skill 로 둘 수 있는지 확인한다.
+>
+> **지침을 두는 곳**
+> - 공통 지침은 skill 마다 복사하지 않고 한 곳에 모듈로 둔다.
+> - 다만 지금 복사해 두는 이유가 2026-10-08 쉬운 말 설계문서에 있다. 설치본에서 권한 질문 없이 읽히고, 대화가 압축돼도 남는다는 것이다. 이 이유는 받는 쪽이 따져 볼 재료로 넘어왔다.
+>
+> **미리 보기**
+> - 바뀐 뒤 질문이 어떻게 보일지 사용자에게 미리 보여 준다.
+> - 예시는 steelman 밖의 자리까지 넓힌다.
+>
+> ## 보낸 사람이 무엇을 신경 쓰는 것으로 읽혔나
+>
+> - 틀이 모델의 말을 비트는 것을 가장 싫어한다. 잃는 것이 없는 선택지에 억지로 내줌을 채우게 하는 것이 그 대표 예로 나온다.
+> - 회의 중에 실제로 그런 일이 났다는 점도 짚는다. 편집 처분 질문의 세 선택지가 모두 「내줌: 틀린 편집도 남는다」로 나왔다.
+> - 장치를 덧대는 것보다 걷어내는 쪽을 원한다. skill 이 비대해지는 것도 싫어한다.
+> - devbrew 밖 레포의 사용자가 실제로 보는 글을 신경 쓴다.
+> - 정한 것과 정하지 않은 것을 꼼꼼히 가르려 한다. 문장마다 「사용자 확인」 표시가 있고, Phase 0 의 추론은 따로 떼어 「다시 검증할 것」으로 모았다. 받는 쪽이 추론을 확정으로 읽지 않기를 바라는 것으로 읽었다.
+>
+> ## 읽으면서 「이건 모르겠다」 싶었던 곳
+>
+> **셋째 항목과 설명 칸의 경계**
+> - 「고를 근거」가 선택지 설명 칸 안의 일인지 모르겠다. 질문 앞에 두는 글처럼 칸 밖의 일일 수도 있다.
+> - 설명 칸에 「뜻과 방향」을 넣는 것과 「고를 근거를 함께 주는 것」이 어떻게 다른지 선이 보이지 않았다.
+>
+> **지침이 닿는 범위**
+> - 「공통 지침은 다른 레포에서 devbrew 를 쓰는 소비자에게도 닿는다」와 「devbrew skill 밖까지 닿게 할 필요는 일단 없다」가 처음엔 서로 부딪히는 것처럼 읽혔다.
+> - 앞의 것은 다른 레포에 깔린 devbrew 를, 뒤의 것은 devbrew 를 거치지 않는 대화를 말하는 것으로 짐작했지만 확실하지 않다.
+> - 「결국 지휘자까지 들어가므로」가 뒤의 결론을 어떻게 뒷받침하는지도 잘 따라가지 못했다. 지휘자가 덮으면 충분하다는 뜻인가 싶다.
+>
+> **표준 용어**
+> - 「얻는 것 · 내주는 것」이 표준 용어 기준에 맞는 말로 고른 것인지, 표준 용어 기준이 아직 없는 상태에서 따로 정한 것인지 모르겠다.
+> - 「지어낸 내부 용어」의 경계도 흐리다. 꼬리 · 떼기 같은 종류 이름은 예로 나왔다. 그러나 얻음 · 내줌 자체나 「steelman」 「지휘자」 같은 말도 지어낸 말에 드는지는 알 수 없었다.
+>
+> **지울 장치의 범위**
+> - 「그것을 지키는 장치」가 정확히 무엇까지인지 모르겠다. 세는 검사 스크립트만인지, 락 · 테스트 · 질문 자리 전수 목록까지인지 알 수 없다.
+> - 「우회나 새 장치 없이 삭제」가 CLAUDE.md 의 deprecation 창 규칙과 어떻게 맞물리는지도 적혀 있지 않다.
+>
+> **모듈과 복사 이유의 충돌**
+> - 모듈로 옮기는 것과, 복사해 둔 두 이유(권한 질문 없이 읽힘 · 압축 뒤에도 남음)를 지키는 것이 부딪힐 수 있어 보인다.
+> - 사용자는 앞의 것만 골랐고, 뒤의 것을 지켜야 하는지는 정하지 않았다고 적혀 있다. 받는 쪽이 이 충돌을 조사만 할지, 선택지로 만들어 사용자에게 물을지는 읽히지 않았다.
+>
+> **넷째 항목의 범위**
+> - 「사람에게 보이는 글」에 seed 자체가 드는지 모르겠다. seed 는 check_seed.py 가 산문 문단만 받는다.
+> - 공통 지침에 이미 있는 「제목과 목록으로 나누라」와 무엇이 달라지는지도 아직 정해지지 않은 것으로 읽었다.
+>
+> **자잘한 것**
+> - 「다음 컨텍스트 쌓기는 사용자가 더 높은 모델로 돌린다」가 받는 쪽에 무엇을 요구하는지 모르겠다. 단순한 기록으로 읽었다.
+> - 「편집 처분 질문」이 어느 skill 의 어느 질문인지 seed 만으로는 알 수 없다.
+> - 「Phase 0」은 의도 정리 단계로 짐작했다.
+>
+> **결과가 열려 있는 것**
+> - 꼭 필요한 고정이 둘뿐인지
+> - 추천을 첫 자리에 두는 규칙처럼 공통 지침의 다른 조항도 같은 기준으로 다시 볼지
+> - 에픽을 여럿으로 나눌지
+>
+> seed 스스로 정하지 않았다고 밝힌 것들이라, 받는 쪽이 어디까지 조사하고 어디서 물어야 하는지는 끝 문단에 기대어 읽어야 했다.
+
 ## 5. degrade
 
 - 이 단계는 상태 파일이 없어 경고 원장에 기록하지 못했다(no-state-in-phase-0).
@@ -502,3 +688,8 @@ D12. 열린 것 — 자리별로 무엇이 「꼭 필요한 고정」인지 · (
 - 편집 · r1 · 덩어리 3 · 그대로 둔다 · "1번 그대로 둔다, 2번 그대로 둔다, 3번 그대로 둔다" —
 - docreview 계수 — spec-distill-59ec298a/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d r1: advice_new=0 · advice_repeat=0 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d r2: advice_new=0 · advice_repeat=0 · mc_preexisting_new=0
+
+- 편집 · r1 · 덩어리 1 · 그대로 둔다 · "1번 그대로 둔다 / 둘다 선택" —
+
+- 편집 · r1 · 덩어리 2 · 그대로 둔다 · "1번 그대로 둔다 / 둘다 선택" —
+- docreview 계수 — spec-distill-59ec298a/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d r3: advice_new=0 · advice_repeat=0 · mc_preexisting_new=0
