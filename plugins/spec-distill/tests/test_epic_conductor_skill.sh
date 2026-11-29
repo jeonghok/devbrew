@@ -88,8 +88,8 @@ print(t.replace("### 4. ", "`" * 3 + "bash\npython3 \"$SD/scripts/state_path.py\
 assert_eq "$(printf '%s\n' "$mutated" | python3 -I -c "$ENTRY_FENCES")" "7 1 1 0 1 0 2" "양성 대조: 진입에 세션 id 펜스가 생기면 AC13 락이 잡는다"
 assert_contains "$BODY" '손 절차 파일은 지휘자를 부르지 않고 진행할 때의 것이다' "손 절차 파일은 이 skill 안에서 따르지 않는다고 적는다"
 assert_contains "$BODY" 'subagent_type: "spec-distill:integration-reviewer"' "통합 리뷰어 dispatch 자리"
-assert_contains "$(sec '### 7. 옮김 대조')" 'subagent_type: "spec-distill:relay-checker"' "옮김 대조 dispatch 자리(Ruling R37)"
-assert_eq "$(sec '### 7. 옮김 대조' | grep -oF -- '--name roadmap' | wc -l | tr -d ' ')" "1" "옮김 대조: 로드맵 끝에 로드맵 담당자의 relay 폴더(--name roadmap)로 한 번(R4 행 23)"
+assert_contains "$(sec '### 7. 옮김 대조')" 'subagent_type: "spec-distill:relay-checker"' "옮김 대조 dispatch 자리"
+assert_eq "$(sec '### 7. 옮김 대조' | grep -oF -- '--name roadmap' | wc -l | tr -d ' ')" "1" "옮김 대조: 로드맵 끝에 로드맵 담당자의 relay 폴더(--name roadmap)로 한 번"
 for s in '### 6. 통합 리뷰어' '### 7. 옮김 대조'; do
   assert_contains "$(sec "$s")" '`repo_defaults.py get review_model --roadmap <로드맵>`' "$s: 모델 칸은 해결자 get review_model 의 값"
   assert_contains "$(sec "$s")" '3(설정을 읽지 못함)이면 그 사유 줄을 보이고' "$s: 해결자 rc 3 이면 사유 줄을 보인다"

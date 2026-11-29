@@ -37,17 +37,17 @@ for f in /usr/bin/* /bin/*; do
 done
 assert_grep "$(PATH="$MOCKS/safe-v1:$TMP/no-timeout" CODEX_API_KEY=t bash "$PROBE")" 'skip_reason: timeout_binary_missing' "timeout_binary_missing"
 
-# Case 8/9: 버전 바닥·판독 불가 (합집합 — AC25)
+# Case 8/9: 버전 바닥·판독 불가 (AC25)
 assert_grep "$(PATH="$MOCKS/below-floor:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=t bash "$PROBE")" 'skip_reason: version_below_floor' "version_below_floor"
 assert_grep "$(PATH="$MOCKS/unreadable-version:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=t bash "$PROBE")" 'skip_reason: version_unreadable' "version_unreadable"
-# Case 10: AC7 timeout 5 wrap (qg 사본에만 있던 검사 — 합집합)
+# Case 10: AC7 timeout 5 wrap
 assert_file_grep "$PROBE" '\$TIMEOUT_BIN"?[[:space:]]+5[[:space:]]+codex[[:space:]]+--version' "codex --version이 timeout 5로 감싸져 있다"
 
 # AC1 regression: qg var DEVBREW_QUALITY_GATES_DISABLE_CODEX must NOT affect this script.
 assert_grep "$(PATH="$MOCKS/safe-v1:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=t DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 bash "$PROBE")" 'codex_available: true' "qg var inert"
 
-# $PROBE는 정본을 가리키는 심볼릭 링크라 본문에
-# 어느 변수명도 리터럴로 없다(형제 conf 로 이동). 그래서 형제 conf 를 본다 — 부재는
+# $PROBE는 정본을 가리키는 심볼릭 링크라 본문에 어느 변수명도 리터럴로 없다(변수명은
+# 형제 conf 에 있다). 그래서 형제 conf 를 본다 — 부재는
 # assert_file_grep/assert_file_absent 계약대로 fail-closed.
 assert_file_grep "$CONF" 'CODEX_KILL_SWITCH_VAR=DEVBREW_SPEC_DISTILL_DISABLE_CODEX' "kill-switch var name (expect DEVBREW_SPEC_DISTILL_DISABLE_CODEX)"
 # qg·pa 두 형제 파일은 자기 이웃 변수를 전부 확인한다(qg는

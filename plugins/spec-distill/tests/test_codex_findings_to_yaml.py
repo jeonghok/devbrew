@@ -341,7 +341,7 @@ class DocreviewKeys(unittest.TestCase):
         )
 
     def test_default_and_design_ignore_list_valued_scalar_field(self):
-        """리뷰 라운드 1 CRIT-1 회귀 가드 — `yaml_emit` 의 flow-list 분기는
+        """`yaml_emit` 의 flow-list 분기 회귀 가드 — 그 분기는
         `isinstance(v, list)` 만으로 열리면 안 된다. codex 출력은 신뢰 안 되는 외부
         LLM 생성 입력이라, `default`/`design` 이 선언한 스칼라 계약 필드(`file` ·
         `category`)에 기형으로 list 값이 실려도(`{"file": ["a.py","b.py"], ...}`)

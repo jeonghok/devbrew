@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check_brief.py gate (v0.23.0 2파일 계약) — payload 8섹션 + audit 5섹션.
+# check_brief.py gate (2파일 계약) — payload 8섹션 + audit 5섹션.
 # T1/T2  — 각 섹션 제거 시 red (payload 8 / audit 5), 런타임 생성 픽스처.
 # T7     — audit_file 부재 / traversal / 파일 부재 → red ×3 (fail-closed, AC9).
 # T13    — Coverage Ledger가 audit에 없으면 red (AC10).
@@ -51,7 +51,7 @@ p.write_text("".join(l for l in lines if l.strip() != f"## {hdr}"), encoding="ut
 PY
   # exit code만 보면 13개 섹션-헤더 규칙 전부가 잠금 없이 산다: SECTIONS에서 항목을
   # 통째로 지워도 landscape_unkeyed/skepticism_malformed 등 다른 §5 소비자가 여전히
-  # red를 내 exit code가 안 흔들린다(리뷰 발견). 메시지가 그 헤더 문자열을 실제로
+  # red를 내 exit code가 안 흔들린다. 메시지가 그 헤더 문자열을 실제로
   # 담고 있는지까지 확인해야 "이 규칙이 이 헤더를 잡는다"는 주장에 이빨이 생긴다.
   out="$(python3 "$SCRIPT" gate "$TMPD/p.md" 2>/dev/null)"; rc=$?
   { [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'missing payload sections' \
@@ -62,7 +62,7 @@ PY
     # FIX1 lock (negative assertion): §5가 없으면 section5_entries가 공집합을 반환해
     # bijection A의 refs가 항상 비므로, audit(여기선 canonical valid.audit.md)이 ST1을
     # 선언 중이면 declared-refs가 발화해 "판정 없는 steelman"이 진짜 원인(missing
-    # payload sections) 옆에 phantom으로 낀다(Important, 리뷰 발견) — sec5_absent 가드가
+    # payload sections) 옆에 phantom으로 낀다 — sec5_absent 가드가
     # 이걸 막는다. 이 실패 모드는 red/green을 안 바꾸는 **추가 노이즈**라 exit code나
     # "메시지가 있다" 류 assertion으론 절대 못 잡는다 — "없다"를 직접 확인해야 한다.
     ! printf '%s' "$out" | grep -q 'bijection A' \
@@ -107,7 +107,7 @@ done
 # T7/traversal(parent-dir): basename 가드가 exit code가 아니라 실제 메시지로 발화하는지 확인.
 # decoy를 진짜로 traversal target(TMPD2/interview-brief-valid.audit.md)에 놓는다 — 가드가
 # 없으면 "file not found"로 위장되지 않고 코드 그대로 그 decoy를 읽어 {"pass": true}로
-# 뚫린다(리뷰가 mutation으로 실증). TMPD2는 우리가 mktemp -d로 만든 전용 디렉토리이므로
+# 뚫린다. TMPD2는 우리가 mktemp -d로 만든 전용 디렉토리이므로
 # 그 부모(TMPD2 자체)에 decoy를 두고 통째로 rm -rf해도 안전 — 시스템 공유 tmp 부모를
 # 건드리지 않는다.
 TMPD2="$(mktemp -d)" || exit 1
@@ -151,9 +151,9 @@ python3 "$SCRIPT" gate "$FX/interview-brief-unchallenged.md" >/dev/null 2>&1 \
   && no "형식 미달 verdict 항목이 통과됨 (R3/AC5)" \
   || ok "형식 미달 verdict 항목이 종료를 차단 (R3/AC5)"
 
-# PN4: containment 검사가 형식 미달을 지목한다. v0.44.0 N1a에서 URL 요구를
-# 지웠으므로(payload 외부 URL은 이제 N1a가 전면 금지한다) 이 fixture(`verdict:` 뒤
-# 유효 단어 없음)의 결손은 더 이상 no-url이 아니라 no-verdict다.
+# PN4: containment 검사가 형식 미달을 지목한다. §5 verdict 항목에는 URL 요구가 없으므로
+# (payload 외부 URL은 N1a가 전면 금지한다) 이 fixture(`verdict:` 뒤 유효 단어 없음)의
+# 결손은 no-url이 아니라 no-verdict다.
 python3 "$SCRIPT" skepticism "$FX/interview-brief-unchallenged.md" 2>/dev/null | grep -q 'no-verdict' \
   && ok "PN4: skepticism containment가 형식 미달(no-verdict)을 플래그" \
   || no "PN4: skepticism containment가 형식 미달을 못 잡음"
@@ -192,15 +192,15 @@ python3 "$SCRIPT" gate "$FX/interview-brief-bad-frontmatter.md" >/dev/null 2>&1 
 # F8: web 켜짐 → 무키 §4 항목은 여전히 red. #13(landscape_unkeyed, ∀)은 web 상태와
 # 무관하므로 `interview-brief-web-disabled.md`(§4 항목에 URL도 «키»도 없음)를 여기서
 # **고치면 안 된다** — 고치면(«키»를 붙이면) #13이 web 무관하게 항상 통과하게 되고,
-# 그때 skepticism도 이미 URL 요구가 없으므로(v0.44.0 N1a) 이 fixture는 web 상태와
+# 그때 skepticism도 URL 요구가 없으므로(N1a) 이 fixture는 web 상태와
 # 무관하게 **항상 green**이 돼 이 F8 자체가 거짓이 된다(반증: 로컬에서 «키» 삽입 실험
 # → F8/AC8 동시 만족 불가능해짐을 확인했다). 그래서 이 fixture는 그대로 둔다.
 python3 "$SCRIPT" gate "$FX/interview-brief-web-disabled.md" >/dev/null 2>&1 \
   && no "F8: web 켜짐 상태에서 무키 §4 항목이 통과됨" \
   || ok "F8: web 켜짐 상태에서 무키 §4 항목이 차단됨 (#13, web 무관 불변)"
 
-# AC8: v0.44.0 이후 유일한 완화 대상은 #12(landscape_present)의 sentinel 경로뿐이다 —
-# §4 인용/URL 요구도, §5 verdict URL 요구도 더는 존재하지 않아 완화할 게 없다. 그래서
+# AC8: 유일한 완화 대상은 #12(landscape_present)의 sentinel 경로뿐이다 —
+# §4 인용/URL 요구도, §5 verdict URL 요구도 존재하지 않아 완화할 게 없다. 그래서
 # AC8은 web-disabled.md가 아니라 그 실제 완화 경로를 시험하는 sentinel-only.md로 확인한다
 # (U3-T8 블록과 같은 사실을 다른 이름 아래 한 번 더 고정 — AC8은 역사적 라벨로 남긴다).
 DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 python3 "$SCRIPT" gate "$FX/interview-brief-sentinel-only.md" >/dev/null 2>&1 \
@@ -263,9 +263,9 @@ rmdir "$TMPD/not-a-file.audit.md" 2>/dev/null || true
 # F13: 불릿 문자 비대칭으로 #13(§4 «출처키» 필수, ∀)을 우회할 수 없다.
 # `_entry_lines`가 `- `만 받고 `BODY_ITEM_RE`는 `[-*]`를 받던 시절, §4에 키 있는 `-` 항목 하나와
 # 키 없는 `*` 항목 하나를 두면 landscape_present는 만족되고 landscape_unkeyed는 `*`를 못 봐서
-# 게이트가 green이었다. v0.44.0의 개명(`landscape_uncited`→`landscape_unkeyed`)으로 이 락의
-# 실패 문구가 바뀌었다 — 옛 문구 'uncited landscape'를 그대로 두면 문구가 조용히 GREEN이 되고
-# (더 이상 안 나오는 문자열을 찾으니), 대신 URL만 지워 옛 술어로 되돌리면 검사 대상이 아닌
+# 게이트가 green이었다. 이 락은 지금 규칙 이름(`landscape_unkeyed`)의 실패 문구를
+# 찾는다 — 옛 문구 'uncited landscape'를 찾으면 문구가 조용히 GREEN이 되고
+# (안 나오는 문자열을 찾으니), 대신 URL만 지워 옛 술어로 되돌리면 검사 대상이 아닌
 # 것을 재검사하게 된다. fixture의 `-` 항목에 «키»를 붙이고 audit §7에 그 키를 선언해
 # «키»만 있으면 통과함을 먼저 확정한 뒤, `*` 항목만 무키로 남겨 red 이유를 하나로 고정한다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-star-bullet-uncited.md" 2>/dev/null)"; rc=$?
@@ -312,7 +312,7 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-empty-session.md" 2>/dev/null
 # R4: 같은 규칙이 audit_file에도 적용된다 — 하나만 고치면 나머지가 남는다(같은 모양 3개 전수 교정).
 # negative는 이 fixture의 **실제 인접 줄**을 짚어야 한다: `audit_file:` 다음 줄은 `user_sourced_items:`다.
 # 처음엔 `created_at`을 썼는데 그 키는 세 줄 *위*라 어떤 경우에도 출력에 나올 수 없었다 — 즉 그
-# conjunct는 항상 참인 죽은 절이었다(리뷰 적발). 주장하는 이빨과 실제 이빨이 다르면 락이 아니다.
+# conjunct는 항상 참인 죽은 절이었다. 주장하는 이빨과 실제 이빨이 다르면 락이 아니다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-empty-auditfile.md" 2>/dev/null)"; rc=$?
 { [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'audit_file key absent' \
     && ! printf '%s' "$out" | grep -q 'user_sourced_items'; } \
@@ -369,8 +369,8 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-borrowed-audit.md" 2>/dev/nul
 # 이전 세션의 export가 셸에 남아 있으면 이후 모든 brief가 이유 없이 통과한다. 두 방향을 다
 # 확인해야 이빨이 있다: 켜져 있을 때 나오고, **꺼져 있을 때는 안 나온다**(negative half —
 # 없으면 advisory를 무조건 붙이는 구현도 통과한다).
-# v0.44.0: 문면이 바뀌어 'web 비활성' 리터럴이 더는 안 나온다(Step 5) — 새 문면에
-# 안정적으로 남는 표현('완화된 것은')으로 앵커를 옮긴다.
+# advisory 문면에는 'web 비활성' 리터럴이 나오지 않는다 — 문면에 안정적으로 남는
+# 표현('완화된 것은')을 앵커로 쓴다.
 out_off="$(DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 python3 "$SCRIPT" gate "$FX/interview-brief-no-landscape.md" 2>/dev/null)"
 out_on="$(python3 "$SCRIPT" gate "$FX/interview-brief-valid.md" 2>/dev/null)"
 { printf '%s' "$out_off" | grep -q '완화된 것은' \
@@ -388,10 +388,9 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-copied-audit.md" 2>/dev/null)
   && ok "R11: 유도 경로에 복사된 남의 audit 내용 → red (payload 역참조)" \
   || no "R11: 남의 audit 내용을 sidecar 자리에 복사해 통과했다"
 
-# R12: v0.44.0 N1a 이후 `skepticism`도 §5 URL 요구를 잃어(이 커밋) kill switch로
-# 완화되는 **단독 서브커맨드가 이제 하나도 없다** — `landscape-keys`는 앞선 #13
-# 개명에서, `skepticism`은 이 커밋에서 빠졌다(main()의 서브커맨드별 advisory 분기를
-# 통째로 지웠다). 유일한 완화 지점은 `gate()` 내부 `landscape_present`(#12)뿐이고
+# R12: `skepticism`에도 §5 URL 요구가 없어 kill switch로 완화되는 **단독 서브커맨드가
+# 하나도 없다** — `landscape-keys`도 `skepticism`도 아니다(main()에 서브커맨드별 advisory
+# 분기가 없다). 유일한 완화 지점은 `gate()` 내부 `landscape_present`(#12)뿐이고
 # 그건 이미 R10이 확인한다. 여기서는 skepticism 단독 호출이 이제 **kill switch와
 # 무관**함을 확인한다 — 두 실행의 출력이 같고, 어느 쪽도 advisory를 내지 않는다.
 out_off="$(DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 python3 "$SCRIPT" skepticism "$FX/interview-brief-no-landscape.md" 2>&1)"
@@ -419,7 +418,7 @@ python3 "$SCRIPT" gate "$FX/interview-brief-item-no-evidence.md" >/dev/null 2>&1
   && no "T4: evidence 없는 항목이 통과됨" || ok "T4: evidence 없는 항목 → red"
 # T4 message teeth: 이 fixture는 bijection B(§2 body ⟨S1⟩ 부재)도 같이 red를 내므로
 # exit code만 보면 evidence-required 규칙 자체를 지워도 assertion이 안 걸린다(가짜 teeth,
-# bijection B 도입 리뷰 발견). items의 errors 키 안에서 그 규칙 고유 메시지를 직접 찾는다.
+# bijection B). items의 errors 키 안에서 그 규칙 고유 메시지를 직접 찾는다.
 errs="$(python3 "$SCRIPT" items "$FX/interview-brief-item-no-evidence.md" 2>/dev/null \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["errors"])')"
 printf '%s' "$errs" | grep -q 'evidence missing' \
@@ -467,7 +466,7 @@ python3 "$SCRIPT" gate "$FX/interview-brief-confirmed-zero-sentinel.md" >/dev/nu
 
 # T14/anchoring — sentinel은 **한 줄 전체**여야 한다. substring 검사였을 때, 템플릿이
 # 사용법을 설명하려고 인쇄하는 주석(`#   # confirmed 0건 — …`)이 그 검사를 만족시켜
-# **템플릿대로 만든 brief가 AC12를 통째로 우회**했다(리뷰가 재현). 픽스처는 그 주석 블록을
+# **템플릿대로 만든 brief가 AC12를 통째로 우회**했다. 픽스처는 그 주석 블록을
 # 축자로 담는다 — 템플릿이 나중에 그 문구를 다시 인쇄해도 이 락이 먼저 시끄러워진다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-template-comment-zero.md" 2>/dev/null)"; rc=$?
 { [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'sentinel 없음'; } \
@@ -517,7 +516,7 @@ out="$(python3 "$SCRIPT" gate "$TMPD/tpl.md" 2>/dev/null)"; rc=$?
   || { no "T-TPL: shipping 템플릿 쌍이 자기 게이트에 걸린다"; printf '    %s\n' "$out"; }
 # rc 만 보면 «어떤 통과인지»를 못 잰다. 출하 템플릿이 `coverage-mapper 0 (unavailable: …)`
 # advisory 로 지나가고 있어도 rc 는 0 이라 이 락이 조용했다 — 실제로 그랬고, 그 green 을
-# §2 머리 설명 산문의 예시 하나가 전부 지고 있었다(v0.57.0 수정 라운드 1 F4). 통과의
+# §2 머리 설명 산문의 예시 하나가 전부 지고 있었다. 통과의
 # **종류**까지 본다: 템플릿은 mapper advisory 없이 지나가야 한다.
 tpl_adv="$(PYTHONDONTWRITEBYTECODE=1 python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1]).get("advisories", [])))' "$out" 2>/dev/null)"
 tpl_adv_rc=$?
@@ -561,7 +560,7 @@ python3 "$SCRIPT" gate "$FX/interview-brief-body-malformed.md" >/dev/null 2>&1 \
   && no "형식 미달 §2 항목이 통과됨 (silent drop)" || ok "형식 미달 §2 항목 → red (loud)"
 
 # VS16 관용: 마커 뒤 U+FE0F(대부분의 이모지 입력 경로가 내는 변형 선택자)가 붙어도
-# 정상 항목으로 파싱돼야 한다(loud로 그치지 않고 green) — 리뷰 발견, BODY_ITEM_LOOSE_RE의
+# 정상 항목으로 파싱돼야 한다(loud로 그치지 않고 green) — BODY_ITEM_LOOSE_RE의
 # 원래 취지("기호로 시작하지만 문법에 안 맞으면 loud")가 VS16 앞에서는 과잉발화였다.
 python3 "$SCRIPT" gate "$FX/interview-brief-marker-vs16.md" >/dev/null 2>&1 \
   && ok "VS16 마커(☑️/🗣️)가 정상 항목으로 파싱돼 green" \
@@ -593,7 +592,7 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-st-orphan-audit.md" 2>/dev/nu
   && ok "T10: audit-only ST → '판정 없는 steelman'만 발화 (반대 방향 없음, message teeth)" \
   || no "T10: audit-only ST 메시지 방향이 틀렸거나 반대 방향이 섞여 있음"
 
-# T12 (v0.54.0 — C26): steelman 0건은 `검토 —` 기록 항목이 있어야 green. 기록이 없으면 red.
+# T12 (C26): steelman 0건은 `검토 —` 기록 항목이 있어야 green. 기록이 없으면 red.
 python3 "$SCRIPT" gate "$FX/interview-brief-steelman-empty.md" >/dev/null 2>&1 \
   && ok "T12: steelman 0건 + 검토 항목 1 → green" \
   || no "T12: 검토 항목이 있는 0건 payload 가 막힌다"
@@ -610,7 +609,7 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-review-only-no-reject.md" 2>/
   && ok "T12(R4): 검토 1 + 기각 0 → red 「§5 기각 항목 0건」 — 검토는 기각을 대신 못 한다 (AC12)" \
   || no "T12(R4): 검토 항목이 R4 기각으로 세어졌다"
 
-# T20 (v0.54.0 — C10/C15): 새 어휘. refined green · 옛 defended red · 보류 deferred 는 R4 로 안 센다.
+# T20 (C10/C15): 새 어휘. refined green · 옛 defended red · 보류 deferred 는 R4 로 안 센다.
 python3 "$SCRIPT" gate "$FX/interview-brief-verdict-refined.md" >/dev/null 2>&1 \
   && ok "T20: verdict: refined → green (AC13)" || no "T20: refined 가 막힌다"
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-verdict-defended.md" 2>/dev/null)"; rc=$?
@@ -629,8 +628,8 @@ for v in no-token short no-st; do
     && no "T11/$v: 결손 verdict 항목이 통과됨" || ok "T11/$v: 결손 verdict 항목 → red"
 done
 
-# T11/no-url: v0.44.0 N1a 이후 §5 verdict 항목에서 URL 제거는 GREEN이어야 한다(§4·§5
-# URL 요구를 지웠다 — payload 외부 URL은 N1a가 §6 예외 하나만 두고 전면 금지하고, 그건
+# T11/no-url: §5 verdict 항목에서 URL 제거는 GREEN이어야 한다(§4·§5
+# URL 요구가 없다 — payload 외부 URL은 N1a가 §6 예외 하나만 두고 전면 금지하고, 그건
 # 여기서 무관하다). **양성 대조 없는 GREEN-기대 assertion은 죽은 락과 구분이 안 되므로**
 # (설계 §7.1), 같은 줄에서 `verdict:` 절까지 지우면 여전히 red임을 함께 확인한다 — 이번엔
 # skepticism_malformed가 아니라 bijection A가 잡는다: 그 줄이 더 이상 verdict 항목으로
@@ -648,13 +647,12 @@ out="$(python3 "$SCRIPT" gate "$TMPD/vnu.md" 2>/dev/null)"; rc=$?
   && ok "T11/no-url(음성): 같은 줄에서 verdict: 절까지 지우면 여전히 red (bijection A)" \
   || no "T11/no-url(음성): verdict: 제거가 조용히 통과했다 — 양성만으론 죽은 락과 구분 안 됨"
 
-# FIX4 (리뷰 라운드): URL 경로 조각에 우연히 낀 word-bounded ST<N>(예: `/ST9/`)는
+# FIX4: URL 경로 조각에 우연히 낀 word-bounded ST<N>(예: `/ST9/`)는
 # 실제 참조로 치지 않는다 — has_st/refs 모두 URL을 먼저 벗겨낸 뒤 계산해야 한다.
 # exit code만으론 부족(bijection A가 phantom ref를 orphan으로 잡아 우연히 red가 될 수
 # 있음) — skepticism 서브커맨드 출력에서 no-ST-ref 태그를 직접 확인한다(message teeth).
 # 이 픽스처는 §5 에 URL 을 남겨 phantom ST9 가 살아 있게 한다(없으면 무이빨이 된다). 그 결과
-# N1a(payload_url_free)도
-# **함께** 발화한다(의도된 결과, url-in-sec4/url-in-s1과 같은 예외 취급) — 그래서
+# N1a(payload_url_free)도 **함께** 발화한다(의도된 결과, url-in-sec4/url-in-s1과 같은 예외 취급) — 그래서
 # gate 단언은 malformed §5 verdict entries뿐 아니라 payload 외부 URL 사유로도
 # red이고, 두 사유는 서로 독립적이다(하나를 mutation으로 꺼도 다른 하나가 여전히
 # red를 낸다 — U3-T8 이미 N1a 단독을 확인했으므로 여기서는 skepticism 반쪽만 잰다).
@@ -678,10 +676,9 @@ printf '%s' "$out" | grep -q 'ST9: payload §5가 참조하지만' \
   || ok "FIX4-bis: bijection A도 URL 안 phantom ST9를 참조로 안 본다"
 
 # T17: web kill switch 는 ST 참조 요구를 완화하지 않는다 (web과 무관한 파일-축 drift-guard).
-# 이 자리에 있던 앞 절반(「web 비활성 시 §4·§5 URL 없는 verdict 항목 → green」)은
-# v0.44.0 이 그 URL 요구를 지운 뒤로 **아무것도 재지 않았다** — web ON 에서도 같은
-# 픽스처가 green 이라 kill switch 와 무관했고, 「완화가 산다」는 거짓 인용만 남겼다.
-# 지운 이유를 여기 적어 둔다(다시 넣으면 그때는 실재하는 요구를 짚어야 한다).
+# 「web 비활성 시 §4·§5 URL 없는 verdict 항목 → green」은 재지 않는다 — §4·§5 에 URL 요구가
+# 없어 web ON 에서도 같은 픽스처가 green 이므로 kill switch 와 무관하고, 「완화가 산다」는
+# 거짓 인용이 된다(다시 넣으려면 실재하는 요구를 짚어야 한다).
 DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 python3 "$SCRIPT" gate "$FX/interview-brief-verdict-no-st.md" >/dev/null 2>&1 \
   && no "T17: web 비활성이 ST 참조 요구까지 완화시켰다 (과잉 완화)" \
   || ok "T17: web 비활성이어도 ST 참조는 계속 요구됨"
@@ -989,17 +986,17 @@ web_reach landscape_unkeyed    "$SD_SCRIPTS/check_brief.py" no
 web_reach payload_url_free     "$SD_SCRIPTS/check_brief.py" no
 web_reach skepticism_malformed "$SD_SCRIPTS/skepticism.py"  no
 
-# ── N1c — §6 경계 유일성 (v0.46.0) ──────────────────────────────────────────
+# ── N1c — §6 경계 유일성 ──────────────────────────────────────────
 # N1a 의 코퍼스(「payload 에서 §6 을 뺀 나머지」)와 N1b 의 코퍼스(「payload §6」)는 서로의
 # 여집합이다. 그래서 둘 다 **§6 이 어디부터 어디까지인지가 유일할 때만** 정의된다. 헤딩이
 # 둘이면 두 검사는 「첫 번째」를 골라야 하고, 그 선택은 곧 저자가 옮길 수 있는 경계가 된다.
 #
 # 축은 「두 번째 §6 헤딩이 **어디에** 놓이는가」다. 값 하나만 케이스로 잡으면 락이 그 자리에만
-# 이빨을 갖는다 — v0.44.0 이 «펜스 안» 가짜 헤딩만 닫고 «펜스 밖»을 열어 둔 것이 정확히 그
-# 실패였다(실측: §4 꼬리 rc 0). 그래서 축의 값들을 데이터로 돌린다:
+# 이빨을 갖는다 — «펜스 안» 가짜 헤딩만 닫고 «펜스 밖»을 열어 두면 §4 꼬리 주입이
+# rc 0 으로 지난다. 그래서 축의 값들을 데이터로 돌린다:
 #   frontmatter · §4 꼬리(펜스 밖) · 펜스 안 · audit 파일
-# **그리고 축은 하나가 아니라 둘이다.** §6 은 (시작, 종결) 두 좌표를 갖고, v0.46.0 은 시작만
-# 못 박아 종결 좌표로 같은 공격이 그대로 들어왔다 — audit §6 안에 **펜스로 감싼** `## 7.` 을
+# **그리고 축은 하나가 아니라 둘이다.** §6 은 (시작, 종결) 두 좌표를 갖고, 시작만
+# 못 박으면 종결 좌표로 같은 공격이 그대로 들어온다 — audit §6 안에 **펜스로 감싼** `## 7.` 을
 # 두면 게이트는 rc 0 인데 번들의 `<<<AUDIT-VERBATIM>>>` 이 비거나 위조본으로 바뀐다.
 # 그래서 종결 좌표의 값들도 같은 표에서 돈다.
 # 각 값마다 **양성 짝**을 함께 돌린다 — 주입한 줄에서 `##` 만 무력화한 판본이 green 이어야
@@ -1139,7 +1136,7 @@ while IFS=$'\t' read -r tag name; do
   esac
 done <<< "$n1c_fallback"
 
-# ── N1b 의 코퍼스는 **출하되는 바이트**다 (v0.46.0) ─────────────────────────
+# ── N1b 의 코퍼스는 **출하되는 바이트**다 ─────────────────────────
 # 결함: N1b 가 `_body()` 를 경유해 §6 을 찾았다. `_body()` 는 펜스를 벗기므로 payload §6
 # **안**의 펜스에 `- **S5**` 를 적으면 앵커 집합에서 빠져 검사가 만족되는데,
 # 그 줄은 payload 에 그대로 남아 번들에 실려 충실도 리뷰어에게 원문으로 나갔다(실측 rc 0).
@@ -1185,7 +1182,7 @@ python3 "$SCRIPT" gate "$TMPD/n1b-noanchor.md" >/dev/null 2>&1 \
   && ok "N1b(양성짝): §6 안 펜스에 앵커가 없으면 green — 펜스 자체가 red 의 원인이 아니다" \
   || no "N1b(양성짝): 앵커 없는 펜스가 red — 위 두 red 는 S5 가 원인이 아니다"
 
-# ── 코퍼스 분리의 기계 집행 (v0.46.0, `_body()` docstring 의 참) ─────────────
+# ── 코퍼스 분리의 기계 집행 (`_body()` docstring 의 참) ─────────────
 # `_body()` docstring 은 「payload §6 을 경계로 쓰는 검사(N1a·N1b)는 이 코퍼스를 쓰지
 # 않는다」고 **사실을 서술한다**. 산문은 틀려도 소리를 안 내므로 호출 그래프로 집행한다.
 # 셸 본문 추출기는 조용히 깨지므로 `ast` 로 판다.
@@ -1259,11 +1256,11 @@ while IFS=$'\t' read -r tag a b; do
   esac
 done <<< "$ast_report"
 
-# ── §6 경계는 한 곳에서만 계산된다 (v0.47.0) ────────────────────────────────
-# v0.46.0 은 §6 의 **시작** 좌표를 못 박았는데, 세 소비자가 각자 **종결** 규칙을 갖고 있었고
-# 셋이 서로 달랐다 — 게이트는 펜스 밖 `^##\s+\d+\.`, 번들은 원문 `^##\s+\d+\.`, 완전성
+# ── §6 경계는 한 곳에서만 계산된다 ────────────────────────────────
+# §6 의 **시작** 좌표만 못 박고 세 소비자가 각자 **종결** 규칙을 가지면
+# 셋이 서로 달라진다 — 게이트는 펜스 밖 `^##\s+\d+\.`, 번들은 원문 `^##\s+\d+\.`, 완전성
 # 검사는 원문 `^##\s`. audit §6 안에 펜스로 감싼 `## 7.` 하나면 게이트가 조용한 채 번들이
-# 거기서 잘렸다(실측 rc 0 — 원문 전량 소실 / 위조본 탑재 두 형태).
+# 거기서 잘린다(rc 0 — 원문 전량 소실 / 위조본 탑재 두 형태).
 #
 # 「종결도 못 박는다」로 고치면 세 번째 좌표에서 같은 일이 또 난다. 그래서 술어를 올렸다 —
 # **§6 은 모든 소비자에게 같은 영역으로 해석돼야 한다.** 구현은 계산기를 하나로 줄이는
@@ -1407,8 +1404,8 @@ tri_normal="$(grep '^TRI' <<<"$tri_report" | grep 'normal' | cut -f4)"
 # ── 경계 매처의 관대함 ──────────────────────────────────────────────────────
 # `START_RE` 에 제목을 요구하면 `## 6. 참고 자료` 같은 줄이 시작 후보에서 빠진다. 그 줄은
 # 사람에게도 「6번 절」로 읽히고, 예전 `check_verbatim_coverage.SECTION6_RE` 는 실제로 그것을
-# §6 시작으로 골랐다 — 좁히면 「모호(red)」가 「조용한 불일치」로 되돌아간다. v0.46.0 의
-# mutation 은 펜스 축만 흔들어 이 제목 축이 열려 있었다(실측: 제목을 요구하도록 좁혀도 157/157).
+# §6 시작으로 골랐다 — 좁히면 「모호(red)」가 「조용한 불일치」로 되돌아간다. 펜스 축만
+# 흔드는 mutation 은 이 제목 축을 못 본다(제목을 요구하도록 좁혀도 스위트가 그대로 통과한다).
 # **양성(매치해야) + 음성(매치하면 안 됨) 짝**이라 넓히는 방향의 변이도 잡힌다.
 SR_ERR="$(mktemp -t sdSRerr)"
 sr_report="$(python3 - "$REPO_ROOT/plugins/spec-distill/scripts" 2>"$SR_ERR" <<'PY'
@@ -1444,7 +1441,7 @@ while IFS="$(printf '\t')" read -r kind got form; do
   esac
 done <<< "$sr_report"
 
-# --- v0.57.0 AC3: 닫힌 행의 닫힘 근거는 실재 S 앵커 (spec §2.1) ---------------------
+# --- AC3: 닫힌 행의 닫힘 근거는 실재 S 앵커 (spec §2.1) ---------------------
 # fixture 를 파일로 복제하지 않는다(중복 락) — 정상 쌍에서 실행 시 생성한다(T1/T2 관례).
 ac3_pair() {  # $1 = stem. $TMPD/$1.md + $1.audit.md 를 정상 쌍에서 만든다.
   cp "$FX/interview-brief-valid.md" "$TMPD/$1.md"
@@ -1503,7 +1500,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 "$mut" gate "$TMPD/a_none.md" >/dev/null 2>&1 
   && ok "AC3(mutation): 검사 함수를 비우면 (a) 가 통과 — 락이 그 함수에 걸려 있다" \
   || no "AC3(mutation): 함수를 비웠는데도 red — 판정이 다른 곳에서 나온다(락 무의미)"
 
-# --- v0.57.0 AC4: §2 Budget 의 coverage-mapper <k> (k>=1 게이트, 0+unavailable advisory) ---
+# --- AC4: §2 Budget 의 coverage-mapper <k> (k>=1 게이트, 0+unavailable advisory) ---
 ac3_pair m_ok
 ac3_gate m_ok >/dev/null && ok "AC4: coverage-mapper 1 → 통과" || no "AC4: coverage-mapper 1 이 red"
 ac3_pair m_missing
@@ -1523,9 +1520,9 @@ out="$(ac3_gate m_unavail)"; rc=$?
   && ok "AC4: coverage-mapper 0 (unavailable: …) → advisory 통과, advisories 채널에 실림" \
   || no "AC4: unavailable sentinel 이 red 이거나 advisory 가 비었다"
 
-# --- v0.57.0 수정 라운드 2: «*» 불릿 데이터 줄도 게이트가 읽는다 (좁히기 회귀 고정) ---
-# `MAPPER_RE` 를 불릿 줄에 앵커하면서(라운드 1 F4) 불릿 문자를 `-` 단독으로 좁혔더니, 이 파일이
-# 이미 한 번 겪은 결함이 **방향만 바꿔** 되돌아왔다 — `ENTRY_BULLET_RE` 주석의 실증은 「같은 줄을
+# --- «*» 불릿 데이터 줄도 게이트가 읽는다 (좁히기 회귀 고정) ---
+# `MAPPER_RE` 를 불릿 줄에 앵커하면서 불릿 문자를 `-` 단독으로 좁히면, 이 파일이
+# 이미 한 번 겪은 결함이 **방향만 바꿔** 되돌아온다 — `ENTRY_BULLET_RE` 주석의 실증은 「같은 줄을
 # `-` 로 쓰면 red, `*` 로 쓰면 green」(우회)이고, 여기서는 `*` 로 쓴 정당한 데이터 줄이 «없는
 # 줄»로 읽혀 `coverage-mapper <k> line missing` **오탐-red** 가 난다. 형제 둘
 # (`ENTRY_BULLET_RE`·`BODY_ITEM_RE`)과 같은 `[-*]` 어휘를 쓰는지 여기서 고정한다.
@@ -1544,12 +1541,12 @@ out="$(ac3_gate m_star)"; rc=$?
   && ok "AC4: «*» 불릿으로 쓴 §2 데이터 줄도 통과 (형제 regex 와 같은 [-*] 어휘)" \
   || { no "AC4: «*» 불릿 데이터 줄이 오탐-red — MAPPER_RE 가 [-*] 아닌 - 로 좁혀졌다"; printf '    %s\n' "$out"; }
 
-# --- v0.57.0 AC5: 재개방 접미 «(재개방 n회 — 사유)» 가 원장 regex 를 깨지 않는다 ---
+# --- AC5: 재개방 접미 «(재개방 n회 — 사유)» 가 원장 regex 를 깨지 않는다 ---
 ac3_pair r_reopen
 sed -i.bak 's|^- floor:landscape — closed — \(.*\)$|- floor:landscape — closed — \1 (재개방 1회 — S1 과 충돌)|' "$TMPD/r_reopen.audit.md"; rm -f "$TMPD/r_reopen.audit.md.bak"
 ac3_gate r_reopen >/dev/null && ok "AC5: 재개방 접미가 붙은 닫힌 행 통과" || no "AC5: 재개방 접미가 원장 검사를 깬다"
 
-# --- v0.57.0 AC3 fail-open: 읽을 수 없는 원장 행은 «해당 없음» 이 아니라 실패다 ---
+# --- AC3 fail-open: 읽을 수 없는 원장 행은 «해당 없음» 이 아니라 실패다 ---
 # 형태 검사(`coverage_ledger_failures`)가 derived 를 `startswith("derived:")` 로만 세고,
 # 앵커 검사(`coverage_anchor_failures`)는 세 부분을 요구해 매치 실패를 `continue` 로 흘리던
 # 동안, **두 검사 사이**로 근거 없는 닫힘이 빠져나갔다. 실측: derived 닫힘 행에서 근거
@@ -1662,10 +1659,10 @@ v2run "$TMPD/d.md"
   && ok "V2-DEF: §3 항목이 줄끝 연결을 갖지 않아도 green (§3 은 대상이고 출처가 아니다)" \
   || no "V2-DEF: §3 이 순회 범위에 들어갔다 — 자기지시로 술어가 공허해진다"
 
-# V2-DEF(직접, 리뷰 F2): 위 V2-DEF 는 게이트 rc(라벨)만 재고, `research_entries`의 **본문**은
+# V2-DEF(직접): 위 V2-DEF 는 게이트 rc(라벨)만 재고, `research_entries`의 **본문**은
 # 못 본다 — v2-valid fixture 의 §3 유일 RC(`RC3`)가 §5 위험 줄에도 있어 §3 을 순회에 섞는 변이를
-# 넣어도 set 기반 `payload_rc_ids`로는 §3 포함 여부가 구별되지 않는다(실측: 리뷰가 그 변이로
-# 스위트 전체 무변화를 확인). 여기서는 `check_brief` 모듈을 직접 import 해 `research_entries`가
+# 넣어도 set 기반 `payload_rc_ids`로는 §3 포함 여부가 구별되지 않는다(그 변이로는
+# 스위트 전체가 그대로 통과한다). 여기서는 `check_brief` 모듈을 직접 import 해 `research_entries`가
 # 돌려주는 줄 자체를 §3·§4·§5 원본 줄 집합과 대조한다.
 v2def_direct="$(PYTHONDONTWRITEBYTECODE=1 python3 - "$SCRIPT" "$FXV" <<'PY'
 import importlib.util, pathlib, sys
@@ -1738,9 +1735,8 @@ s=s.replace(" [→ OQ1]"," [→ 없음]",1); p.write_text(s,encoding="utf-8")'
   && ok "V2-①(양의 짝): [→ 없음] sentinel 은 정직한 답이고 red 가 아니다" \
   || no "V2-①: sentinel 이 red 다 — 계약의 「빈 배열 허용」과 충돌하고 필러 절 압력을 만든다 (rc=$V2RC)"
 
-# ① 위치(변이 g1 이 드러낸 공백) — 연결이 줄 끝이 아니라 줄 중간에 있으면(뒤에 다른
-# 문자가 붙으면) 여전히 red. `LINK_RE` 의 `$` 앵커가 없으면 이 fixture 가 조용히 green 이 된다
-# (mutation-matrix.txt g1 실측: fail=0 → 이 단언 추가 후 fail>0 로 확인).
+# ① 위치 — 연결이 줄 끝이 아니라 줄 중간에 있으면(뒤에 다른
+# 문자가 붙으면) 여전히 red. `LINK_RE` 의 `$` 앵커가 없으면 이 fixture 가 조용히 green 이 된다.
 v2mut midline 'import sys,pathlib
 p=pathlib.Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
 s=s.replace(" [→ OQ1]"," [→ OQ1] (메모)",1); p.write_text(s,encoding="utf-8")'
@@ -1748,10 +1744,10 @@ s=s.replace(" [→ OQ1]"," [→ OQ1] (메모)",1); p.write_text(s,encoding="utf-
   && ok "V2-①(위치): 연결 뒤에 꼬리 문자가 붙으면 줄끝이 아니므로 red (LINK_RE 의 \$ 앵커)" \
   || no "V2-①: 줄 중간 연결이 통과됐다 — \$ 앵커가 무력화됐을 수 있다 (rc=$V2RC)"
 
-# ① 개수 무관(변이 g7 이 드러낸 공백) — 연결 누락이 4건 이상이어도 전부 red. ⟨C5⟩
+# ① 개수 무관 — 연결 누락이 4건 이상이어도 전부 red. ⟨C5⟩
 # (차단 판정에 개수 술어를 두지 않는다)의 실측: 메시지의 `[:3]` 은 표시 문면만 조이고 판정은
 # `if lm:` 로 여전히 개수 무관이다 — 이 단언이 없으면 「4건 넘으면 조용히 통과」로 바뀌어도
-# 스위트가 못 잡는다(mutation-matrix.txt g7 실측: fail=0 → 이 단언 추가 후 fail>0 로 확인).
+# 스위트가 못 잡는다.
 # audit §7 에도 같은 키를 선언해 「landscape keys not declared」가 섞여 원인이 두 갈래로
 # 안 갈리게 한다(원인 분리).
 v2mut manylink 'import sys,pathlib
@@ -1771,8 +1767,7 @@ a.write_text(t,encoding="utf-8")'
 
 # ⟨C5⟩(정적) — 위 동적 셀(manylink)은 4건이라는 리터럴 임계에 맞춰 만든 것이라, 다른 임계값
 # (예: `>= 10`)이나 `len()` 없이 개수를 세는 형태(`sum(1 for _ in bad) > N`)에는 손이 안 닿는다.
-# AST 로 다섯 술어 함수 +
-# gate() 의 `if contract_v2(text):` 블록 본문을 직접 파싱해, `len(...)` 호출과 정수 리터럴
+# AST 로 다섯 술어 함수 + gate() 의 `if contract_v2(text):` 블록 본문을 직접 파싱해, `len(...)` 호출과 정수 리터럴
 # 비교(`Compare` 피연산자에 int `Constant`)가 하나도 없는지 임계값과 무관하게 확인한다.
 # 양성 대조 둘 — (1) 발견된 함수 이름 집합이 정확히 다섯과 같다(개명해도 공허통과 안 됨)
 # (2) `contract_v2` If-노드를 실제로 찾았다 — 둘 중 하나라도 깨지면 그 사실 자체를 NO 로
@@ -1791,7 +1786,7 @@ TARGET_FUNCS = ("research_link_missing", "research_link_targets_missing",
                 "research_backref_missing", "internal_research_dimension_failures",
                 "research_confirm_missing", "_declared_decisions", "_leading_oq",
                 "_research_entries_split", "research_entries", "payload_rc_ids",
-                # R2 — §4 순회는 `section4_items` 로 옮겨 갔고(`_research_entries_split` 가 위임한다),
+                # R2 — §4 순회는 `section4_items` 가 하고(`_research_entries_split` 가 위임한다),
                 # §1 · 해결 결정 술어도 항목을 순회한다. 이름으로 넣지 않으면 개수 술어가 락 밖에 숨는다.
                 "section4_items", "_section4_heads", "section4_body_failures",
                 "section1_provenance_failures", "resolved_decision_failures", "_decision_line")
@@ -1873,7 +1868,7 @@ assert s.count(old)==1
 s=s.replace(old,"- OQ1: 인증 뷰의 캐시 전략"); p.write_text(s,encoding="utf-8")'
 { [[ "$V2RC" -ne 0 ]] && grep -q '역참조' <<<"$V2OUT"; } \
   && ok "V2-③: §3 의 역참조만 지워도 red (∀ 다 — ∃ 면 §0 하나로 만족된다)" \
-  || no "V2-③: ∃ 로 새 있다 — 라운드 1 이 지목한 구멍이 자리만 옮겼다 (rc=$V2RC)"
+  || no "V2-③: ∃ 로 새 있다 — §3 역참조가 빠져도 §0 하나로 통과했다 (rc=$V2RC)"
 
 # ③ §0 쪽도 같은 ∀
 v2mut nobackref0 'import sys,pathlib
@@ -1916,12 +1911,12 @@ p.write_text(s,encoding="utf-8")'
   && ok "V2-②(선두 OQ): 줄 중간의 OQ9 언급은 결정 선언이 아니다 — 그것을 가리키는 연결은 red" \
   || no "V2-②(선두 OQ): 줄 중간 언급이 결정을 선언했다 (rc=$V2RC)"
 
-# 회귀(Ruling 95) — 선두 OQ 판정이 강조 표기(`**OQ1**`)를 못 읽던 결함. 옛 `LEADING_OQ_RE =
+# 회귀 — 선두 OQ 판정이 강조 표기(`**OQ1**`)를 못 읽던 결함. 옛 `LEADING_OQ_RE =
 # re.compile(r"(OQ\d+)\b")`를 `.match()`로 쓰면 줄이 `*`로 시작할 때 위치 0에서 매치가 실패해
 # `_leading_oq`가 None을 반환했다 — §3 을 `- **OQ1**: …`로 쓰는 실제 brief(레포 실측:
 # `docs/archive/interview/2026-07-26-qg-impact-driven-qa-runtime-interview.md:155`)에서
-# ③의 forward 순회가 그 줄을 건너뛰어 `→ 근거 RC3`를 지워도 green이었다(사전-fix e75a4599는
-# red 였다). §0·§3 이 둘 다 강조돼 있으면 반대로 `_declared_decisions`가 OQ1을 못 찾아 ②가
+# ③의 forward 순회가 그 줄을 건너뛰어 `→ 근거 RC3`를 지워도 green이었다.
+# §0·§3 이 둘 다 강조돼 있으면 반대로 `_declared_decisions`가 OQ1을 못 찾아 ②가
 # 거짓 「결정 목록에 없다」red를 냈다. 고침: `LEADING_OQ_RE = re.compile(r"^[*_\`]*\s*(OQ\d+)\b")`
 # — 선두의 강조 마커만 건너뛰고, 줄 중간 상호참조(xref 셀)는 여전히 선두가 아니다.
 v2mut boldnobackref 'import sys,pathlib
@@ -1931,8 +1926,8 @@ assert s.count(old)==1
 s=s.replace(old,"- **OQ1**: 인증 뷰의 캐시 전략\n")
 p.write_text(s,encoding="utf-8")'
 { [[ "$V2RC" -ne 0 ]] && grep -q '§3 의 OQ1 줄이 근거 RC3' <<<"$V2OUT"; } \
-  && ok "V2-③(회귀 Ruling 95): §3 의 OQ1 이 \`**OQ1**\`로 강조돼도 선두로 읽혀 역참조 삭제가 여전히 red" \
-  || no "V2-③(회귀 Ruling 95): 강조된 OQ1 줄의 역참조 삭제가 통과됐다 — 선두 판정이 강조 표기를 못 읽는다 (rc=$V2RC)"
+  && ok "V2-③(회귀): §3 의 OQ1 이 \`**OQ1**\`로 강조돼도 선두로 읽혀 역참조 삭제가 여전히 red" \
+  || no "V2-③(회귀): 강조된 OQ1 줄의 역참조 삭제가 통과됐다 — 선두 판정이 강조 표기를 못 읽는다 (rc=$V2RC)"
 
 v2mut boldboth 'import sys,pathlib
 p=pathlib.Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
@@ -1942,8 +1937,8 @@ s=s.replace(o3,"- **OQ1**: 인증 뷰의 캐시 전략 → 근거 RC3")
 s=s.replace(o0,"- **OQ1** [열림] — 인증 뷰의 캐시 전략 → 근거 RC3")
 p.write_text(s,encoding="utf-8")'
 [[ "$V2RC" -eq 0 ]] \
-  && ok "V2-②(회귀 Ruling 95): §0·§3 의 OQ1 이 둘 다 강조돼도 green — 강조가 결정 목록 판독을 흐리지 않는다" \
-  || { no "V2-②(회귀 Ruling 95): 강조된 OQ1 이 결정 목록에서 사라져 거짓 red 다 (rc=$V2RC)"; printf '    %s\n' "$V2OUT"; }
+  && ok "V2-②(회귀): §0·§3 의 OQ1 이 둘 다 강조돼도 green — 강조가 결정 목록 판독을 흐리지 않는다" \
+  || { no "V2-②(회귀): 강조된 OQ1 이 결정 목록에서 사라져 거짓 red 다 (rc=$V2RC)"; printf '    %s\n' "$V2OUT"; }
 
 # 레포 실측 모양 — 위 archive 파일이 실제로 쓰는 형식은 id 와 제목을 함께 강조한
 # `- **OQ1 — 제목** → 근거 RC3`(em dash 가 강조 안에 있다). 역참조가 있으면 green, 지우면
@@ -1979,7 +1974,7 @@ a.write_text(re.sub(r"^- 확인 RC5 .*$\n","",s,flags=re.M),encoding="utf-8")'
 { [[ "$V2RC" -ne 0 ]] && grep -q 'RC5' <<<"$V2OUT"; } \
   && ok "V2-①(넷째 형식): [RC5 → 없음] 줄의 RC5 가 확인 줄 ∀ 의 순회에 든다 — 확인 줄을 지우면 red" \
   || no "V2-①(넷째 형식): [RC<n> → 없음] 의 RC 가 순회 밖이다 (rc=$V2RC)"
-# ③ 의 반대 방향(Ruling 76) — §3·§0 이 가리키는 RC 는 조사 항목(§4·§5)에 실재해야 한다.
+# ③ 의 반대 방향 — §3·§0 이 가리키는 RC 는 조사 항목(§4·§5)에 실재해야 한다.
 v2mut dangling 'import sys,pathlib
 p=pathlib.Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
 o3="- OQ1: 인증 뷰의 캐시 전략 → 근거 RC3\n"; o0="- OQ4 [해결 ⟨S1⟩] — 렌더링 전략 → 근거 RC3\n"
@@ -1995,7 +1990,7 @@ msgs=[x for x in d["failures"] if "역참조" in x]
 print("CLEAN" if msgs and not any(re.search(r"[0-9]+건|[0-9]+개", m) for m in msgs) else "BAD")' | grep -q CLEAN \
   && ok "V2-③(역방향): 차단 메시지에 개수가 없다 (⟨C5⟩)" || no "V2-③(역방향): 메시지가 없거나 개수가 들어갔다 (⟨C5⟩)"
 # V2-④ — 이름 정확 일치 derived + closed. **red 가 셋** 필요하다: 행 부재 · 이름 다름 · open.
-# 라운드 1 실측: `- derived:unrelated-ui — open — ` 한 줄이 기존 두 함수를 **둘 다** 통과했다.
+# `- derived:unrelated-ui — open — ` 한 줄이 요구를 채우면 안 된다 — 이름과 상태를 따로 잰다.
 v2mut d4a 'import sys,pathlib
 a=pathlib.Path(sys.argv[2]); s=a.read_text(encoding="utf-8")
 old="- derived:internal_research — closed — 내부 조사 축 (@S1)\n"
@@ -2106,7 +2101,7 @@ assert s.count(o)==1; p.write_text(s.replace(o,"- OQ1: 인증 뷰의 캐시 전�
 
 # 레포 주장(`RC<n>` 을 실은 줄)이 웹 형식 연결을 달면 ③ 의 요구가 통째로 빠진다.
 # 연결을 `[→ …]` 로 바꾸고 역참조를 전부 지운다 — ① 이 그 줄을 연결 없음으로 세야 한다.
-# 역참조 줄은 넷이다(§0 · §3 의 OQ1 · OQ4) — R2(N22) 부터 해결한 OQ4 도 §3 에 남는다. 아래 셀들도 같은 수를 센다.
+# 역참조 줄은 넷이다(§0 · §3 의 OQ1 · OQ4) — 해결한 OQ4 도 §3 에 남는다(R2 · N22). 아래 셀들도 같은 수를 센다.
 v2mut repoweblink 'import sys,pathlib
 p=pathlib.Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
 o="[RC3 → OQ1 · OQ4]"; assert s.count(o)==1; s=s.replace(o,"[→ OQ1 · OQ4]")
@@ -2340,7 +2335,7 @@ s=s.replace(o6,o6+"\n"+line,1); a.write_text(s,encoding="utf-8")'
   || no "V2-⑤(§5 범위): §5 밖의 확인 줄을 인정했다 (rc=$V2RC)"
 
 # AC9 「하위 불릿은 red」. 연결을 들여쓴 하위 불릿으로 내리면 항목 줄 끝에 연결이 없다.
-# R2(RC39) 부터 들여쓴 줄은 §4 항목의 본문이다 — 첫 줄 끝 연결 부재(①)와 본문 줄의 연결(`section4_body_failures`)이 둘 다 red.
+# 들여쓴 줄은 §4 항목의 본문이다(R2 · RC39) — 첫 줄 끝 연결 부재(①)와 본문 줄의 연결(`section4_body_failures`)이 둘 다 red.
 v2mut subbullet 'import sys,pathlib
 p=pathlib.Path(sys.argv[1]); s=p.read_text(encoding="utf-8"); o=" — 데이터 형태와 부합 [→ OQ1]\n"
 assert s.count(o)==1; p.write_text(s.replace(o," — 데이터 형태와 부합\n  - [→ OQ1]\n"),encoding="utf-8")'
@@ -2349,7 +2344,7 @@ assert s.count(o)==1; p.write_text(s.replace(o," — 데이터 형태와 부합\
   || no "V2-①(하위 불릿): 하위 불릿 연결이 통과됐다 (rc=$V2RC)"
 
 # V2-옵트인 격리 — `contract: v2` 가 없으면 술어 다섯(①~⑤)이 전부 미발동이어야
-# 한다. Step 4 의 all-broken 변이 다섯을 그대로 겹쳐 쓰되 `contract: v2` 줄만 먼저 지운다 —
+# 한다. 술어 ①~⑤ 를 하나씩 깨는 변이 다섯을 그대로 겹쳐 쓰되 `contract: v2` 줄만 먼저 지운다 —
 # 옵트인이 없는데 술어 하나라도 발동하면(예: 어느 술어가 `contract_v2(text)` 분기 밖으로
 # 나가면) 이 다섯 파괴 중 하나가 red 를 내야 정상인데, red 가 하나도 없어야 옳다(v1 공시만).
 v2mut optguard 'import re, sys, pathlib
