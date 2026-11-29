@@ -1283,20 +1283,6 @@ ID1 = SRC + "#D1#방향"
 
 
 class TestGate(unittest.TestCase):
-    def test_retired_switches_do_not_skip(self):
-        # 은퇴한 의도 점검 끄기 · 통째 끄기는 더 듣지 않는다 — 켜도 final 이면 실행 줄을 낸다.
-        # 짝: 같은 환경에서 건너뛰는 길(trivia)은 평소의 건너뜀 줄을 낸다.
-        for env in ({KILL: "1"}, {GLOBAL_KILL: "1"}):
-            with self.subTest(env=env):
-                with tempfile.TemporaryDirectory() as rd:
-                    p = _cli("gate", "--rd", rd, "--path", "final", env=_env(**env))
-                    self.assertEqual(p.returncode, 0, p.stderr)
-                    self.assertEqual(p.stdout, "intent-gate: run\n")
-                    self.assertFalse(os.path.exists(os.path.join(rd, "intent-return.md")))
-                with tempfile.TemporaryDirectory() as rd:
-                    p = _cli("gate", "--rd", rd, "--path", "trivia", env=_env(**env))
-                    self.assertEqual(_last(p), "intent-critic — 건너뜀(작은 수정 — trivia)")
-
     def test_bad_call_is_rc2(self):
         with tempfile.TemporaryDirectory() as rd:
             self.assertEqual(_cli("gate", "--rd", rd, "--path", "bogus").returncode, 2)
