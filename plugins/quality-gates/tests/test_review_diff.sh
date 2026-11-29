@@ -555,6 +555,33 @@ case_grammar_covers_state_file_format() {
   assert_eq "$(field files "$OUT")" 0 "리뷰 대상으로 새 나간 산출물 없음"
 }
 
+# 락 — SKILL.md Preflight P2 가 매 실행 지우는 세션 파일 이름 전부를 문법이 받는다. 이름은 P2 의 `rm -f` 줄에서
+# 도출한다 — 새 세션 파일을 P2 에 더하고 state-file-format.md 목록 · 문법에 빠뜨리면 여기서 빨개진다.
+case_grammar_covers_p2_names() {
+  echo "[문법이 P2 의 지우기 목록을 전부 받는다]"
+  local P2RM names n
+  P2RM="$(grep -m 1 '^rm -f "\$RD/differential.yaml"' "$PLUGIN_DIR/skills/quality-pipeline/SKILL.md")"
+  names=$(printf '%s\n' "$P2RM" | grep -oE '"\$RD/[^"]+"' | sed 's/^"\$RD\///; s/"$//' | sort -u)
+  n=$(printf '%s\n' "$names" | grep -c .)
+  [ "$n" -ge 15 ] && ok "P2 의 지우기 목록을 읽었다($n 개)" || no "P2 의 지우기 목록이 비었거나 짧다($n 개) — 앵커가 죽었다"
+  printf '%s\n' "$names" | grep -qx 'findings-pre-merge.yaml' && ok "P2 목록에 findings-pre-merge.yaml 이 있다(양성 증인)" \
+    || no "P2 목록에 findings-pre-merge.yaml 이 없다 — 도출이 공허하다"
+  mkfix
+  local S="$R/.claude/quality-gates/sess12345" name
+  mkdir -p "$S"
+  for name in $names; do : > "$S/$name"; done
+  rdd "$S" --mode session
+  assert_eq "$RC" 0 "rc 0"
+  assert_eq "$(field self_state "$OUT")" "$n" "P2 목록의 이름 전부가 self_state ($n)"
+  assert_eq "$(field files "$OUT")" 0 "리뷰 대상으로 새 나간 P2 목록 이름 없음"
+  local para
+  para=$(awk '/^같은 폴더의 다른 파일/{on=1} on{print} on&&/같은 생명주기를 따른다/{exit}' \
+    "$PLUGIN_DIR/skills/quality-pipeline/references/state-file-format.md")
+  for name in $names; do
+    assert_contains "$para" "\`$name\`" "state-file-format.md 「같은 폴더의 다른 파일」 에 \`${name}\`"
+  done
+}
+
 # 락 — 이 스크립트가 임시 폴더($T)에 쓰는 이름 전부를 문법이 받는다(끊긴 실행이 남긴 것도 자기 산출물이다).
 # 이름은 스크립트에서 뽑는다 — 새 임시 파일을 더하고 문법에 빠뜨리면 여기서 빨개진다.
 case_grammar_covers_temp_names() {
@@ -1401,6 +1428,7 @@ case_literal_pathspecs_env
 case_self_state_not_reviewed
 case_self_state_grammar
 case_grammar_covers_state_file_format
+case_grammar_covers_p2_names
 case_grammar_covers_temp_names
 case_self_state_bound_to_run_dir
 case_unregistered_worktree_folder_disclosed
