@@ -196,8 +196,8 @@ class TestQgReviewFile(unittest.TestCase):
         placed = [("qg-A1-premerge-pr12-2026-11-26", simple("pr12", 1)),
                   ("qg-A1-recheck-pr12-2026-11-26", simple("pr12", 2)),
                   ("qg-A2-premerge-pr13-2026-11-26", simple("pr13", 1)),
-                  ("qg-T3-premerge-plan1-2026-11-26", simple("T3-plan1", 1)),
-                  ("qg-T3-premerge-plan2-2026-11-26", simple("T3-plan2", 1))]
+                  ("qg-T3-premerge-T3-plan1-2026-11-26", simple("T3-plan1", 1)),
+                  ("qg-T3-premerge-T3-plan2-2026-11-26", simple("T3-plan2", 1))]
         for name, review in placed:
             F.write_review(self.rig.archive(name) / F.STATE_NAME, review)
         (root / "not-a-review").mkdir()
@@ -214,12 +214,43 @@ class TestQgReviewFile(unittest.TestCase):
         with self.assertRaises(F.Unreadable):
             F.reviews_for(root, "pr13")
         # 같은 대상 안에서 차례가 겹치거나 비면 읽지 못함
-        F.write_review(self.rig.archive("qg-A1-dup") / F.STATE_NAME, simple("pr12", 2))
-        with self.assertRaises(F.Unreadable):
+        dup = "qg-A1-recheck-pr12-2026-11-27"
+        F.write_review(self.rig.archive(dup) / F.STATE_NAME, simple("pr12", 2))
+        with self.assertRaises(F.Unreadable) as cm:
             F.reviews_for(root, "pr12")
-        F.write_review(root / "qg-A1-dup" / F.STATE_NAME, simple("pr12", 4))
-        with self.assertRaises(F.Unreadable):
+        self.assertIn("차례가 겹치거나 비었다", cm.exception.reason)
+        F.write_review(root / dup / F.STATE_NAME, simple("pr12", 4))
+        with self.assertRaises(F.Unreadable) as cm:
             F.reviews_for(root, "pr12")
+        self.assertIn("차례가 겹치거나 비었다", cm.exception.reason)
+
+    def test_state_file_only_in_archive_folders(self):
+        """보관 폴더 이름 틀(`qg-<에픽>-<자리 글자>-<YYYY-MM-DD>(-<n>)?`) 밖의 폴더에 있는 상태 파일은 리뷰로 세지
+        않고 읽지 못함이다 — 대상이 무엇이든. 구현 담당자에게 건네는 보고 폴더(`report/<에픽>/`)가 그 밖이다(D20)."""
+        root = self.rig.report_root
+        F.write_review(self.rig.archive("qg-A1-premerge-pr12-2026-11-26") / F.STATE_NAME, simple("pr12", 1))
+        for name in ("A1", "qg-A1", "qg-A1-premerge-pr12", "qg-A1-premerge-pr12-2026-11-26x",
+                     "qg-A1-other-pr12-2026-11-26", "xqg-A1-premerge-pr12-2026-11-26",
+                     "qg-A1-premerge-pr12-2026-11-26-0", "qg-A1-premerge-plan1-2026-11-26",
+                     "qg--premerge-pr12-2026-11-26"):
+            with self.subTest(folder=name):
+                stray = self.rig.archive(name) / F.STATE_NAME
+                for target in ("pr12", "pr99"):
+                    F.write_review(stray, simple(target, 2))
+                    with self.assertRaises(F.Unreadable) as cm:
+                        F.reviews_for(root, "pr12")
+                    self.assertIn(str(stray), cm.exception.reason)
+                    self.assertIn("보관 폴더 이름 틀 밖", cm.exception.reason)
+                stray.unlink()
+        self.assertEqual([r.order for r in F.reviews_for(root, "pr12")], [1])  # 치운 뒤에는 다시 읽힌다
+        # 양의 짝 — 이름 틀에 맞는 폴더(같은 날 -<n> · 이름으로 청함 · team 대상 · 에픽 이름의 . _ -)는 센다
+        for name, target, order in (("qg-A1-recheck-pr12-2026-11-26-2", "pr12", 2),
+                                    ("qg-A1-asked-2026-11-27", "pr12", 3),
+                                    ("qg-R1.x_y-z-recheck-pr12-2026-11-28-13", "pr12", 4),
+                                    ("qg-A1-premerge-T3-plan1-2026-11-26", "T3-plan1", 1)):
+            F.write_review(self.rig.archive(name) / F.STATE_NAME, simple(target, order))
+        self.assertEqual([r.order for r in F.reviews_for(root, "pr12")], [1, 2, 3, 4])
+        self.assertEqual([r.target for r in F.reviews_for(root, "T3-plan1")], ["T3-plan1"])
 
 
 if __name__ == "__main__":

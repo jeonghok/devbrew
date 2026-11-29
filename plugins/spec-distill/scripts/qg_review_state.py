@@ -389,7 +389,9 @@ class Ctx:
     def paths(self) -> dict:
         """그 대상의 차례 → 상태 파일 경로. 마지막 리뷰의 경로를 찾지 못하면 Stop."""
         found = {}
-        for path in sorted(self.report_root.glob("*/" + F.STATE_NAME)):
+        for path, archived in F.state_paths(self.report_root):
+            if not archived:
+                continue
             try:
                 review = F.read_review(path)
             except F.Unreadable:
@@ -1419,11 +1421,10 @@ def refuses_asked(reviews: List[F.Review], gs: GitState) -> Optional[Row]:
 
 
 def raw_values(report_root: Path, target: str) -> List[str]:
-    """읽지 못한 상태 파일들의 머리 줄을 원본 그대로 — 대상 줄이 다른 대상으로 읽히는 파일은 뺀다."""
+    """읽지 못한 상태 파일들의 머리 줄을 원본 그대로 — 대상 줄이 다른 대상으로 읽히는 파일은 뺀다.
+    보관 폴더 이름 틀 밖의 폴더에 있는 파일은 대상과 상관없이 싣는다(그 파일이 읽지 못한 까닭이다)."""
     out = []
-    if not Path(report_root).is_dir():
-        return out
-    for path in sorted(Path(report_root).glob("*/" + F.STATE_NAME)):
+    for path, archived in F.state_paths(report_root):
         try:
             with open(str(path), "r", encoding="utf-8", errors="replace") as fh:
                 lines = fh.read(HANDLING_READ_LIMIT).split("\n")[:RAW_HEAD_LINES]
@@ -1431,7 +1432,7 @@ def raw_values(report_root: Path, target: str) -> List[str]:
             out.append("값 · %s · 읽지 못했다 — %s" % (path, exc.__class__.__name__))
             continue
         named = [x[len("- 대상: "):] for x in lines if x.startswith("- 대상: ")]
-        if named and named[0] != target and F.TARGET_RE.fullmatch(named[0]):
+        if archived and named and named[0] != target and F.TARGET_RE.fullmatch(named[0]):
             continue
         out += ["값 · %s · %s" % (path, x) for x in lines if x.startswith("- ")]
     return out

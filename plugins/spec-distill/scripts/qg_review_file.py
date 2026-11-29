@@ -91,6 +91,10 @@ HANDLING_RE = re.compile(
     "%s|%s|%s|%s|%s %s(?: — [^\n]+)?|(?:%s|%s)(?: — [^\n]+)?"
     % (NO_HANDLING, RETURNED_AGAIN, USER_LEFT, NO_REVIEW, FIXED, _HASH, REBUTTED, UNTOUCHED))
 NO_RECORD_RE = re.compile("%s — [^\n]+" % NO_RECORD_BRANCH)
+# 보관 폴더 이름 틀 `qg-<에픽>-<자리 글자>-<YYYY-MM-DD>(-<n>)?` — qg_review_state.archive_name 이 짓는 꼴.
+# 에픽 글자는 `open --epic` 이 받는 글자(conductor_ledger.NAME_CHARS)다.
+ARCHIVE_RE = re.compile("qg-[A-Za-z0-9._-]+?-(?:(?:premerge|recheck)-(?:%s)|asked)-[0-9]{4}-[0-9]{2}-[0-9]{2}"
+                        "(?:-[1-9][0-9]*)?" % TARGET_RE.pattern)
 
 
 class Unreadable(Exception):
@@ -521,17 +525,27 @@ def _target_line(path: Path) -> Optional[str]:
     return None
 
 
-def reviews_for(report_root: Path, target: str) -> List[Review]:
-    """`report_root/*/qg-review-state.md` 가운데 대상이 `target` 인 리뷰들을 차례대로.
-
-    읽지 못한 파일은 머리 목록의 대상이 다른 대상으로 읽힐 때만 건너뛰고, 그 밖(같은 대상이거나
-    가를 수 없음)은 Unreadable 이다. 같은 대상 안에서 차례가 겹치거나 1 부터 비면 Unreadable.
-    """
+def state_paths(report_root: Path) -> List[Tuple[Path, bool]]:
+    """`report_root/*/qg-review-state.md` 와, 그 폴더 이름이 보관 폴더 이름 틀(ARCHIVE_RE)에 맞는지."""
     root = Path(report_root)
     if not root.is_dir():
         return []
+    return [(path, ARCHIVE_RE.fullmatch(path.parent.name) is not None)
+            for path in sorted(root.glob("*/" + STATE_NAME))]
+
+
+def reviews_for(report_root: Path, target: str) -> List[Review]:
+    """`report_root/*/qg-review-state.md` 가운데 대상이 `target` 인 리뷰들을 차례대로.
+
+    보관 폴더 이름 틀 밖의 폴더(구현 담당자에게 건네는 `report/<에픽>/` 등)에 있는 상태 파일은 대상이
+    무엇이든 Unreadable 이다 — 리뷰로 세지도 건너뛰지도 않는다. 읽지 못한 파일은 머리 목록의 대상이 다른
+    대상으로 읽힐 때만 건너뛰고, 그 밖(같은 대상이거나 가를 수 없음)은 Unreadable 이다. 같은 대상 안에서
+    차례가 겹치거나 1 부터 비면 Unreadable.
+    """
     found: List[Review] = []
-    for path in sorted(root.glob("*/" + STATE_NAME)):
+    for path, archived in state_paths(report_root):
+        if not archived:
+            raise Unreadable("%s — 보관 폴더 이름 틀 밖의 폴더에 있다(qg-<에픽>-<자리 글자>-<날짜>)" % path)
         try:
             review = read_review(path)
         except Unreadable as exc:

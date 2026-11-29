@@ -95,7 +95,8 @@ class TestQgReviewState(unittest.TestCase):
         return self.rig.commit({SPEC: "# A1 설계\n\n지휘 기록 %d\n" % self.n}, "spec %d" % self.n)
 
     def put(self, rv: F.Review) -> Path:
-        folder = self.rig.archive("qg-%s-%s-built-%d" % (EPIC, rv.site_tag, rv.order))
+        tag = Q.site_tag(rv.site, rv.target)  # 보관 폴더 이름 틀(open 이 짓는 꼴)
+        folder = self.rig.archive("qg-%s-%s-2000-01-01-%d" % (EPIC, tag, rv.order))
         F.write_review(folder / F.STATE_NAME, rv)
         return folder
 
@@ -372,7 +373,7 @@ class TestQgReviewState(unittest.TestCase):
         self.assertEqual(self.open("premerge", exclude=()).returncode, 2)
         self.assertEqual(self.open("premerge", "--spec", "/abs/a.md", exclude=()).returncode, 2)
         self.assertEqual(self.open("premerge", target="pr0").returncode, 2)
-        folder = self.rig.archive("qg-%s-premerge-%s-built-1" % (EPIC, TARGET))
+        folder = self.rig.archive("qg-%s-premerge-%s-2000-01-01-1" % (EPIC, TARGET))
         text = F.render(review("premerge", 1, self.base_sha, self.c1))
         (folder / F.STATE_NAME).write_text(text.replace("- 단계: 열림", "- 단계: 도는 중"), encoding="utf-8")
         before = self.count()
@@ -1376,7 +1377,7 @@ class TestQgReviewState(unittest.TestCase):
             self.assertEqual((self.row(lines), self.kind(lines)), ("R1b", "돌아옴"))
 
     def broken_state(self) -> Path:
-        folder = self.rig.archive("qg-%s-premerge-%s-built-1" % (EPIC, TARGET))
+        folder = self.rig.archive("qg-%s-premerge-%s-2000-01-01-1" % (EPIC, TARGET))
         text = F.render(review("premerge", 1, self.base_sha, self.c1))
         (folder / F.STATE_NAME).write_text(text.replace("- 단계: 열림", "- 단계: 도는 중"), encoding="utf-8")
         return folder
@@ -1399,6 +1400,40 @@ class TestQgReviewState(unittest.TestCase):
             proc = self.gate()
             self.assertEqual(proc.returncode, 1)
             self.assertTrue(proc.stdout.splitlines()[1].startswith("까닭 · 칸끼리 맞지 않음 — "), proc.stdout)
+
+    def test_state_file_in_handed_folder_fails_closed(self):
+        """되돌리기가 구현 담당자에게 건네는 보고 폴더(`report/<에픽>/` — 처리 파일 옆)에 다음 차례 · 닫힘 ·
+        막는 지적 없음 상태 파일을 심어도 관문이 열리지 않는다 — 읽지 못함으로 닫힌다(D20 · Non-goals)."""
+        c2 = self.code()
+        self.put(review("premerge", 1, self.base_sha, self.c1, stage="닫힘", close_reason="재리뷰로 이어짐",
+                        worker="qg-w1 · " + AT, result=obtained(self.base_sha, self.c1),
+                        blocking=[finding("지적 1", "고친 커밋 " + c2)], returns=[self.ret(1, "옮김")]))
+        handed = Path(self.handling_file(1)).parent
+        self.rig.write_handling(handed / "handling-1.md", ["1 · 고친 커밋 " + c2])
+        self.assertEqual(self.gate_reasons(), [7])
+        planted = review("recheck", 2, self.c1, c2, stage="닫힘", close_reason="막는 지적 없음",
+                         worker="qg-w2 · " + AT, result=obtained(self.c1, c2))
+        F.write_review(handed / F.STATE_NAME, planted)
+        proc = self.gate()
+        lines = proc.stdout.splitlines()
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertEqual(lines[0], "관문 · 닫힘")
+        self.assertTrue(lines[1].startswith("까닭 · 읽지 못함 — %s" % (handed / F.STATE_NAME)), lines)
+        lines = self.next()
+        self.assertEqual(self.row(lines), "RX")                          # 상태 보이기 — 심은 파일의 머리 줄도 보인다
+        self.assertIn("값 · %s · - 단계: 닫힘" % (handed / F.STATE_NAME), lines)
+        before = self.count()
+        self.refused(self.open("recheck"), rc=3)
+        self.assertEqual(self.count(), before)
+        with self.subTest(case="다른 대상의 파일이어도 닫힌다"):
+            planted.target, planted.site_tag = "pr99", "recheck-pr99"
+            F.write_review(handed / F.STATE_NAME, planted)
+            self.assertEqual(self.gate().returncode, 1)
+        # 양의 짝 — 같은 파일을 보관 폴더 이름 틀의 폴더에 두면 그 리뷰가 세어 관문이 열린다
+        (handed / F.STATE_NAME).unlink()
+        planted.target, planted.site_tag = TARGET, "recheck-" + TARGET
+        self.put(planted)
+        self.assertEqual(self.gate_reasons(), [])
 
     def test_gate_other_filtered_only_opens(self):
         other = [F.Filtered(id="q1", text="의도다 · docs/qg-intent-answers/q1.md — 가가")]

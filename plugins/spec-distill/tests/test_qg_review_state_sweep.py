@@ -274,7 +274,8 @@ def answer(ident, kind, value, record="") -> F.Answer:
 
 
 def put(rig, rv: F.Review) -> Path:
-    folder = rig.archive("qg-%s-%s-built-%d" % (EPIC, rv.site_tag, rv.order))
+    tag = "asked" if rv.site == "asked" else "%s-%s" % (rv.site, rv.target)  # 보관 폴더 이름 틀(open 이 짓는 꼴)
+    folder = rig.archive("qg-%s-%s-2000-01-01-%d" % (EPIC, tag, rv.order))
     F.write_review(folder / F.STATE_NAME, rv)
     return folder
 
@@ -546,7 +547,7 @@ def b_r9_no_review(rig):
 
 def b_rx_malformed(rig):
     text = F.render(review("premerge", 1, rig.base_sha, rig.c1))
-    folder = rig.archive("qg-%s-premerge-%s-built-1" % (EPIC, TARGET))
+    folder = rig.archive("qg-%s-premerge-%s-2000-01-01-1" % (EPIC, TARGET))
     (folder / F.STATE_NAME).write_text(text.replace("- 단계: 열림", "- 단계: 도는 중"), encoding="utf-8")
     return var("단계 값이 틀 밖", open_rc=3)
 
