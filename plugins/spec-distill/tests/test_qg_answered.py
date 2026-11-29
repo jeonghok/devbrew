@@ -259,7 +259,7 @@ class TestQgAnswered(unittest.TestCase):
                               rpath(rname("R7")): broken, rpath(rname("R8")): v4})
         p = e.run(["main", "nope"])
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual([x["key"] for x in e.entries()], [NAME + "#1", NAME + "#3"])
+        self.assertEqual(e.entries(), [])  # 읽지 못한 것이 하나라도 있으면 어느 답도 넘기지 않는다(D80)
         line = e.notice_text().splitlines()
         self.assertEqual(len(line), 1)
         self.assertTrue(line[0].startswith("읽지 못한 기록 3개: "), line[0])
@@ -290,7 +290,7 @@ class TestQgAnswered(unittest.TestCase):
         run_git(e.repo, "commit", "-q", "-m", "bin")
         p = e.run(["main"])
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual([x["key"] for x in e.entries()], [NAME + "#1", NAME + "#3"])
+        self.assertEqual(e.entries(), [])
         self.assertIn("읽지 못한 기록 8개: ", e.notice_text())
 
     def test_control_chars_in_record_file_name(self):
@@ -344,8 +344,6 @@ class TestQgAnswered(unittest.TestCase):
         sec = section(1, ident=evil_id, question=evil_q, ans="의도다",
                       obs=("- 답: 의도다", "## 질문 8", "`id`"))
         commit_files(e.repo, {rpath(NAME): record(2, [sec])})
-        esc = record(2, [section(1, question="a\x1bb")])
-        commit_files(e.repo, {rpath(NAME2): esc})
         p = e.run(["main"])
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertFalse(os.path.exists(os.path.join(e.work, "PWNED")))
@@ -355,7 +353,15 @@ class TestQgAnswered(unittest.TestCase):
         self.assertEqual(ents[0]["id"], evil_id)
         self.assertEqual(ents[0]["question"], evil_q)
         self.assertEqual(ents[0]["observation"], "- 답: 의도다\n## 질문 8\n`id`")
-        self.assertIn("읽지 못한 기록 1개: ", e.notice_text())
+        self.assertEqual(e.notice_text(), "")
+        # 제어 글자(ESC)가 든 기록은 읽지 못한 기록 — 어느 답도 넘어가지 않는다
+        e2 = Env(self)
+        commit_files(e2.repo, {rpath(NAME): record(2, [sec]),
+                               rpath(NAME2): record(2, [section(1, question="a\x1bb")])})
+        p = e2.run(["main"])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(e2.entries(), [])
+        self.assertIn("읽지 못한 기록 1개: ", e2.notice_text())
 
     def test_usage_errors(self):
         e = Env(self)
@@ -404,9 +410,39 @@ class TestQgAnsweredEdges(unittest.TestCase):
     def keys(self, env):
         return [x["key"] for x in env.entries()]
 
-    def test_unreadable_record_drops_same_target(self):
-        # 같은 에픽(R4)의 기록 하나가 깨졌으면 R4 의 답은 하나도 넘기지 않는다 — 깨진 파일 안의 「전에 한 답」
-        # 이 NAME#1 을 뒤집었을 수 있다. 다른 에픽(R6)의 답은 넘어간다
+    def test_unreadable_record_hides_cross_target_supersession(self):
+        # 뒤 기록(R5)이 다른 대상(R3)의 열쇠를 「잘못 골랐다」 로 뒤집었는데 그 기록을 읽지 못하면, R3 의 옛
+        # 「의도다」 도 넘기지 않는다 — 읽지 못한 기록이 하나라도 있으면 어느 대상의 답도 넘기지 않는다(§7 · D80)
+        old = rname("R3", "spec", day="2026-11-20")
+        later = rname("R5", "premerge-pr12")
+        flip = section(1, prior=prior_to(old + "#1"), ans="잘못 골랐다", route=ROUTE_IN)
+        e = Env(self)
+        commit_files(e.repo, {rpath(old): good_record(), rpath(NAME2): good_record(),
+                              rpath(later): record(3, [flip, section(2, ans="잘못 골랐다")])})  # 둘째 절에 행선 없음
+        p = e.run(["main"])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.keys(e), [])
+        self.assertEqual(e.notice_text().splitlines(), ["읽지 못한 기록 1개: main:%s" % rpath(later)])
+        # 양의 짝 — 그 기록이 읽히면 뒤집힌 R3#1 만 빠지고 나머지는 넘어간다
+        e2 = Env(self)
+        commit_files(e2.repo, {rpath(old): good_record(), rpath(NAME2): good_record(),
+                               rpath(later): record(3, [flip])})
+        p = e2.run(["main"])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.keys(e2), [NAME2 + "#1", later + "#1"])
+        self.assertEqual(e2.notice_text(), "")
+        # 읽는 자리 하나를 통째로 읽지 못해도 다른 자리의 답까지 넘기지 않는다
+        e3 = Env(self)
+        commit_files(e3.repo, {rpath(NAME): good_record(), rpath(NAME2): good_record()})
+        p = e3.run(["main", "docs/no-such-records"])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.keys(e3), [])
+        self.assertEqual(e3.notice_text().splitlines(),
+                         ["읽지 못한 기록 1개: docs/no-such-records:%s/" % FOLDER])
+
+    def test_unreadable_record_drops_every_target(self):
+        # 기록 하나가 깨졌으면 어느 대상의 답도 넘기지 않는다 — 깨진 파일 안의 「전에 한 답」 이 어느 대상의 답이든
+        # 뒤집었을 수 있다(§7 · AC13 · D80). 알림 줄은 깨진 기록을 그대로 짚는다
         later = rname("R4", "premerge-pr12")
         broken = record(3, [section(1, prior=prior_to(NAME + "#1")),
                             section(2, ans="잘못 골랐다")])  # 3판 「잘못 골랐다」 에 행선이 없다
@@ -415,32 +451,31 @@ class TestQgAnsweredEdges(unittest.TestCase):
                               rpath(later): broken})
         p = e.run(["main"])
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(self.keys(e), [NAME2 + "#1"])
+        self.assertEqual(self.keys(e), [])
         self.assertEqual(e.notice_text().splitlines(),
                          ["읽지 못한 기록 1개: main:%s" % rpath(later)])
-        # 양의 짝 — 깨진 파일이 없으면 R4 의 답도 넘어간다
+        # 양의 짝 — 깨진 파일이 없으면 두 대상의 답이 모두 넘어간다
         e2 = Env(self)
         commit_files(e2.repo, {rpath(NAME): good_record(2), rpath(NAME2): good_record()})
         p = e2.run(["main"])
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(self.keys(e2), [NAME + "#1", NAME + "#2", NAME2 + "#1"])
-        # 로드맵 대상 — 깨진 로드맵 기록은 로드맵의 답만 막는다
-        end = rname("roadmap", "end")
+        # 로드맵 대상의 깨진 기록도 에픽의 답까지 막는다
         e3 = Env(self)
-        commit_files(e3.repo, {rpath(NAME): good_record(), rpath(end): good_record(),
+        commit_files(e3.repo, {rpath(NAME): good_record(), rpath(rname("roadmap", "end")): good_record(),
                                rpath(rname("roadmap", "asked")): record(3, [section(1, ans="잘못 골랐다")])})
         p = e3.run(["main"])
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(self.keys(e3), [NAME + "#1"])
-        # 다른 ref 에 있는 같은 대상의 답도 막는다
+        self.assertEqual(self.keys(e3), [])
+        # 다른 ref 에 있는 깨진 기록도 모든 ref 의 답을 막는다
         e4 = Env(self)
         commit_files(e4.repo, {rpath(NAME): good_record(), rpath(NAME2): good_record()})
         run_git(e4.repo, "checkout", "-q", "-b", "docs/records")
         commit_files(e4.repo, {rpath(later): broken})
         p = e4.run(["main", "docs/records"])
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(self.keys(e4), [NAME2 + "#1"])
-        # 글로 읽지 못한 파일(UTF-8 아님)도 같은 대상을 막는다
+        self.assertEqual(self.keys(e4), [])
+        # 글로 읽지 못한 파일(UTF-8 아님)도 같다
         e5 = Env(self)
         commit_files(e5.repo, {rpath(NAME): good_record(), rpath(NAME2): good_record()})
         with open(os.path.join(e5.repo, rpath(later)), "wb") as fh:
@@ -449,7 +484,7 @@ class TestQgAnsweredEdges(unittest.TestCase):
         run_git(e5.repo, "commit", "-q", "-m", "bin")
         p = e5.run(["main"])
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(self.keys(e5), [NAME2 + "#1"])
+        self.assertEqual(self.keys(e5), [])
         self.assertEqual(e5.notice_text().splitlines(),
                          ["읽지 못한 기록 1개: main:%s" % rpath(later)])
 
@@ -545,13 +580,18 @@ class TestQgAnsweredEdges(unittest.TestCase):
             name = rname("R4", site.replace("<번호>", "12").replace("<과제>", "auth").replace("<n>", "1"))
             self.assertEqual(qg_answered._target(name), "R4", name)
 
-    def test_whole_ref_unreadable_drops_that_ref(self):
-        # 없는 ref · `-` 로 시작하는 ref 는 그 ref 의 답이 없고 알림 한 줄, 다른 ref 의 답은 넘어간다
+    def test_whole_ref_unreadable_drops_every_ref(self):
+        # 없는 ref · `-` 로 시작하는 ref 는 알림 한 줄에 실리고, 다른 ref 의 답도 넘어가지 않는다 — 읽지 못한
+        # 자리의 기록이 다른 자리의 답을 뒤집었을 수 있다(§7 · AC13 · D80)
         e = Env(self)
         commit_files(e.repo, {rpath(NAME): good_record()})
         p = e.run(["main", "nope"], extra=("--ref=-main",))
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(self.keys(e), [NAME + "#1"])
+        self.assertEqual(self.keys(e), [])
+        ok = Env(self)  # 양의 짝 — 읽는 자리가 모두 읽히면 넘어간다
+        commit_files(ok.repo, {rpath(NAME): good_record()})
+        self.assertEqual(ok.run(["main"]).returncode, 0)
+        self.assertEqual(self.keys(ok), [NAME + "#1"])
         lines = e.notice_text().splitlines()
         self.assertEqual(len(lines), 1, lines)
         self.assertTrue(lines[0].startswith("읽지 못한 기록 2개: "), lines[0])
@@ -616,7 +656,7 @@ class TestQgAnsweredEdges(unittest.TestCase):
 
     def test_prior_time_with_separator_unreadable(self):
         # 「전에 한 답」 의 둘째 칸(답한 때)이 꼴 밖이면 열쇠를 짐작하지 않고 그 기록을 읽지 못한 기록으로
-        # 센다 — 같은 대상(R4)의 답이 넘어가지 않고 알림이 남는다. 기록의 `- 답한 때:` 가 꼴 밖이어도 같다(AC30)
+        # 센다 — 어느 대상의 답도 넘어가지 않고 알림이 남는다. 기록의 `- 답한 때:` 가 꼴 밖이어도 같다(AC30)
         later = rname("R4", "recheck-pr12")
         variants = {
             "prior-time-sep": section(1, prior=prior_to(NAME + "#1", at="2026-11-22 · 21:25")),
@@ -633,7 +673,7 @@ class TestQgAnsweredEdges(unittest.TestCase):
                                   rpath(later): record(3, [sec])})
             p = e.run(["main"])
             self.assertEqual(p.returncode, 0, p.stderr)
-            self.assertEqual(self.keys(e), [NAME2 + "#1"], label)
+            self.assertEqual(self.keys(e), [], label)
             self.assertEqual(e.notice_text().splitlines(),
                              ["읽지 못한 기록 1개: main:%s" % rpath(later)], label)
         # 양의 짝 — `-` 인 답한 때 · 꼴 안의 답한 때는 읽혀 그 열쇠를 뺀다
@@ -671,7 +711,7 @@ class TestQgAnsweredEdges(unittest.TestCase):
                                   rpath(later): record(3, [sec])})
             p = e.run(["main"])
             self.assertEqual(p.returncode, 0, p.stderr)
-            self.assertEqual(self.keys(e), [NAME2 + "#1"], label)
+            self.assertEqual(self.keys(e), [], label)
             self.assertEqual(e.notice_text().splitlines(),
                              ["읽지 못한 기록 1개: main:%s" % rpath(later)], label)
 
@@ -698,7 +738,7 @@ class TestQgAnsweredEdges(unittest.TestCase):
         p = e.run(["main"])
         self.assertEqual(p.returncode, 4, p.stderr)
         self.assertEqual(p.stderr.splitlines(), [notice, NOTICE_FAIL])
-        self.assertEqual(self.keys(e), [NAME + "#1"])
+        self.assertEqual(self.keys(e), [])
         # 답 파일을 쓰지 못하면 rc 3 — 알림 줄은 그 전에 이미 표준 오류에 있다
         e2 = Env(self)
         commit_files(e2.repo, {rpath(NAME): good_record(),
@@ -727,7 +767,7 @@ class TestQgAnsweredEdges(unittest.TestCase):
         self.assertEqual(p.returncode, 4, p.stderr)
         self.assertEqual(sorted(os.listdir(e.work)), ["answered.yaml", "notices-dir"])
         self.assertEqual(os.listdir(e.notices), [])
-        self.assertEqual(self.keys(e), [NAME + "#1"])
+        self.assertEqual(self.keys(e), [])
         e2 = Env(self)
         commit_files(e2.repo, {rpath(NAME): good_record()})
         out_dir = os.path.join(e2.work, "out-dir")
@@ -745,9 +785,17 @@ class TestQgAnsweredEdges(unittest.TestCase):
                               rpath(rname("R8")): record(2, [section(1, ans="잘못 골랐다")])})
         p = e.run(["main"])
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(self.keys(e), [NAME + "#1", rname("R8") + "#1"])
+        self.assertEqual(self.keys(e), [])
         self.assertEqual(e.notice_text().splitlines(),
                          ["읽지 못한 기록 1개: main:%s" % rpath(rname("R7"))])
+        # 양의 짝 — 2판 기록은 자리에서 행선을 지어 읽힌다
+        e2 = Env(self)
+        commit_files(e2.repo, {rpath(NAME): good_record(),
+                               rpath(rname("R8")): record(2, [section(1, ans="잘못 골랐다")])})
+        p = e2.run(["main"])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.keys(e2), [NAME + "#1", rname("R8") + "#1"])
+        self.assertEqual(e2.notice_text(), "")
 
     def test_record_branch_answer_carries_epic_only_does_not(self):
         # 첫 머지 앞 리뷰의 기록은 기록 브랜치에만, 같은 대상의 다른 기록은 에픽 브랜치에만 있다 — 지휘 절차의

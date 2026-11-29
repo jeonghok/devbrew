@@ -8,8 +8,8 @@
 
 --ref 의 차례가 앞섬이다(같은 열쇠는 앞 자리 것을 싣는다). 자리마다 `<로드맵 폴더>/reviews/` 의
 `.md` 를 git 에서 읽는다(허용 git 하위 명령은 GIT_ALLOWED 뿐, 인자 목록 · 시간 상한).
-기록 하나를 읽지 못하면 그 이름의 대상(에픽 번호 · `roadmap`)의 답은 어느 자리 것도 싣지 않는다 —
-읽지 못한 기록이 그 답을 뒤집었을 수 있다. 이름이 틀 밖이면 대상을 가릴 수 없어 어느 답도 싣지 않는다.
+기록 하나를 읽지 못하거나(이름이 틀 밖인 것 포함) 자리 하나를 통째로 읽지 못하면 어느 답도 싣지 않는다 —
+읽지 못한 기록이 어느 대상의 답이든 뒤집었을 수 있다. 알림 줄은 그대로 낸다.
 출력: 알림 줄을 먼저 stderr 에 낸 뒤, --out 에 `contract: 1` · `entries`(답이 없으면 `entries: []`),
       그다음 --notices 에 같은 알림 줄(없으면 빈 파일)을 쓴다 — 둘 다 tmp + os.replace.
 종료 코드: 0 정상(알림이 있어도) · 2 사용법 · 3 답 파일을 쓰지 못함 · 4 답 파일은 썼는데 알림 파일을
@@ -60,13 +60,12 @@ NAME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-(?P<target>[A-Z][0-9]+[a-z]?|r
                      r"(?:spec|(?:premerge|recheck)-(?:pr[0-9]+|" + TEAM_TARGET + r")|end|asked"
                      r"|merged-pr[0-9]+)"
                      r"(?:-[0-9]+)?\.md")
-ALL_TARGETS = None
 NOTICE_FAIL = "[qg_answered] 알림 파일을 쓰지 못했다 — 알림은 위 줄뿐이다"
 NO_YAML = "[qg_answered] PyYAML 이 없다 — 답 없이 보낸다"
 
 
 class Unreadable(Exception):
-    """기록 파일 하나를 읽지 못한다 — 그 파일과 같은 대상의 항목은 하나도 싣지 않는다.
+    """기록 파일 하나를 읽지 못한다 — 하나라도 있으면 어느 항목도 싣지 않는다.
     인자는 사유(디버깅용) — 알림 글에는 싣지 않는다."""
 
 
@@ -286,8 +285,7 @@ def read_ref(repo, ref, folder):
 
 def collect(repo, roadmap, refs):
     folder = roadmap.rsplit("/", 1)[0] + "/reviews" if "/" in roadmap else "reviews"
-    unreadable = []
-    blocked = set()  # 읽지 못한 기록의 대상 — ALL_TARGETS 면 모든 대상
+    unreadable = []  # 읽지 못한 기록 · 자리 — 하나라도 있으면 어느 답도 싣지 않는다(설계 §7 · D80)
     per_file = []
     odd_answers = []
     for ref in refs:
@@ -295,33 +293,24 @@ def collect(repo, roadmap, refs):
         if bad_place is not None:
             unreadable.append(bad_place)
         for shown, name, path, text in found:
-            target = _target(name)
-            if target is None:
+            if _target(name) is None or text is None:
                 unreadable.append(shown)
-                blocked.add(ALL_TARGETS)
-                continue
-            if text is None:
-                unreadable.append(shown)
-                blocked.add(target)
                 continue
             try:
                 entries, prior, odd = parse_record(text, name, path)
             except Unreadable:
                 unreadable.append(shown)
-                blocked.add(target)
                 continue
-            per_file.append((target, entries, prior))
+            per_file.append((entries, prior))
             for num, value in odd:
                 odd_answers.append("%s 질문 %s 「%s」" % (shown, num, _esc(value)))
     superseded = set()
-    for _target_of, _entries, prior in per_file:
+    for _entries, prior in per_file:
         superseded.update(prior)
     kept = {}
     order = []
     conflicts = 0
-    for target, entries, _prior in per_file:
-        if ALL_TARGETS in blocked or target in blocked:
-            continue
+    for entries, _prior in ([] if unreadable else per_file):
         for entry in entries:
             if entry["key"] in superseded:
                 continue
