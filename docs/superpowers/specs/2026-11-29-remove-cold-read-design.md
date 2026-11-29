@@ -63,7 +63,7 @@ next_phase: superpowers:writing-plans
 | `skills/context-build/references/saturation.md` | 리뷰 쪽 건너뜀 자리 셋 → 둘(「읽어 보기」 뺌) |
 | `scripts/check_brief.py` | `SKIP_SPOTS` 에서 「읽어 보기」 · 자리 수 문구(여섯 → 다섯) · 머리 docstring 의 brief-readback 언급 |
 | `scripts/brief_review_state.py` | `COMPONENTS` · `AXES` · `SHORT_COMPONENT` 의 `readback` |
-| `scripts/seed_review_log.py` · `templates/interview-seed-audit-template.md` · intent-sync 의 두 `--section` 인자 | audit 절 이름 `## 4. 비평과 냉독` → `## 4. 비평`, 템플릿 안내문의 냉독 문장 |
+| `templates/interview-seed-audit-template.md` · intent-sync 의 `### 냉독` 안 `--section` 호출 | 템플릿 `## 4.` 절 안내문의 냉독 문장 · 냉독을 옮기던 `append-verbatim` 호출(절 이름 `## 4. 비평과 냉독` 은 그대로 — §2) |
 | `templates/interview-audit-template.md` | 건너뜀 자리 목록의 「읽어 보기」 · §5 의 「냉독: gap …」 줄 |
 | `README.md` | 흐름 그림의 냉독 줄 · Law 2 · Law 3 · AP9(agent 13 → 11) · `DISABLE_BRIEF_REVIEW` 행 · P21 한계의 `readback.txt` |
 | `docs/plugin-authoring.md` | 「측정(readback 류)」 예시 — 남은 예가 없으므로 「측정」 갈래 문구를 냉독 없이 다시 쓴다 |
@@ -73,7 +73,7 @@ next_phase: superpowers:writing-plans
 
 - **옛 audit 의 「읽어 보기」 건너뜀 줄.** `check_brief.py` 는 모르는 자리를 거절한다. 새 brief 는 그 줄을 쓰지 않으므로 「읽어 보기」 를 그냥 뺀다 — 옛 brief 를 다시 리뷰하다 걸리면 거절 사유가 자리 이름을 대므로 그 줄 하나를 지우면 된다. 하위 호환 분기를 두지 않는다.
 - **옛 경고 원장의 `readback` 기록.** 렌더는 `SHORT_COMPONENT.get(comp, comp)` 로 모르는 이름을 그대로 보이므로 읽기는 깨지지 않는다. 새 기록(`append --component readback`)만 거절된다.
-- **옛 seed audit 의 `## 4. 비평과 냉독`.** `append-verbatim` 은 진행 중인 intent-sync 세션 안에서만 쓰고 그 audit 은 그 세션이 템플릿에서 새로 만든다 — 옛 이름을 허용 목록에 남기지 않는다.
+- **seed audit 절 이름 `## 4. 비평과 냉독` 은 바꾸지 않는다.** 이 이름은 `seed_review_log.py` `AUDIT_HEADINGS` 에 있고, 그 목록은 비신뢰 원문이 섞인 audit 의 절 경계를 정하는 유일한 근거다. 바꾸면 업그레이드 전에 만든 audit 을 다음 세션(context-build)이 읽을 때 절 경계가 흐트러지고, 같은 이름을 데이터로 쓰는 보안 경계 테스트(`test_seed_trust_boundary.sh` 등 열 곳 넘게)를 변이와 양성 대조로 다시 재야 한다. 남는 「냉독」 은 절의 식별자일 뿐 단계를 부르지 않는다 — AC2 의 예외다.
 
 ### §3 상류 · 하류 연계
 
@@ -88,16 +88,15 @@ next_phase: superpowers:writing-plans
 |---|---|---|---|
 | `check_brief.py` (audit §2 건너뜀 줄) | `모델 판단으로 건너뜀 — 읽어 보기: <이유>` 줄이 「모르는 자리」 로 거절되고, 남은 다섯 자리는 그대로 받아진다 | 자리 목록에서 빼기를 잊거나 다른 자리를 같이 뺀 것을 잡는다 · 옛 brief 를 다시 리뷰하는 사람이 겪는 불편은 못 잡는다 | `plugins/spec-distill/tests/test_check_brief.sh`(있는 「읽어 보기」 받음 케이스를 거절 케이스로 고친다) |
 | `brief_review_state.py append` | `--component readback` · `--axis readback` 이 거절되고, `critic` 등 남은 이름은 받아진다 | 원장 이름표가 지운 단계를 계속 받는 것을 잡는다 · 옛 원장 렌더는 못 잡는다(§2 — `get` 대체로 깨지지 않음) | `plugins/spec-distill/tests/test_brief_review_state.py`(이름표 거절 케이스가 지금은 없다 — 새로 쓴다) |
-| `seed_review_log.py append-verbatim` | `--section "## 4. 비평"` 이 받아지고 옛 이름 `## 4. 비평과 냉독` 은 거절된다 | 템플릿 · skill · 허용 목록 셋 중 하나만 바꾼 어긋남을 잡는다 · 이미 커밋된 옛 audit 은 대상이 아니다 | `plugins/spec-distill/tests/test_seed_review_log.sh` |
 
 그 밖에 냉독 agent 의 `tools:` · 인라인 경계 · G1–G7 · 「읽어 보기」 갈래를 문던 확인은 지킬 동작이 사라져 지운다(Constraints 의 표 · 기록 절차). 「남은 이름」 anti-goal 은 새 부재 락을 두지 않고 Verification Plan 의 grep 으로 확인한다 — 동작을 정하는 문장이 아니라 이름의 잔재라서 `docs/testing.md` 「글을 무는 확인」 의 판별을 넘지 못한다.
 
 ## Acceptance Criteria
 
 - **AC1.** `plugins/spec-distill/agents/` 에 `seed-readback.md` · `brief-readback.md` 가 없고, `scripts/build_brief_inline_blob.py` 가 없다.
-- **AC2.** `plugins/` · `shared/` · `CLAUDE.md` · `docs/plugin-authoring.md` 의 살아 있는 파일(CHANGELOG 와 `docs/removed-tests.md` 제외)에 `seed-readback` · `brief-readback` · `build_brief_inline_blob` · `냉독` · `readback`(셸 변수 · 무관한 낱말이 아닌 이 단계를 뜻하는 것) · 건너뜀 자리 「읽어 보기」 가 남지 않는다.
+- **AC2.** `plugins/` · `shared/` · `CLAUDE.md` · `docs/plugin-authoring.md` 의 살아 있는 파일(CHANGELOG 와 `docs/removed-tests.md` 제외)에 `seed-readback` · `brief-readback` · `build_brief_inline_blob` · `냉독` · `readback`(셸 변수 · 무관한 낱말이 아닌 이 단계를 뜻하는 것) · 건너뜀 자리 「읽어 보기」 가 남지 않는다. 예외: seed audit 절 이름 `## 4. 비평과 냉독`(§2)과 그 이름을 데이터로 쓰는 테스트 · 픽스처.
 - **AC3.** reviewing-brief 는 마지막 게이트 뒤 곧장 Step B 로 돌아가고, Step B 는 산출물 둘(게이트 결과 · degrade)을 받는다. intent-sync 는 마지막 라운드 게이트 뒤 곧장 proceed 게이트로 간다.
-- **AC4.** 테스트할 자리 표의 세 동작이 테스트로 확인된다.
+- **AC4.** 테스트할 자리 표의 두 동작이 테스트로 확인된다.
 - **AC5.** spec-distill · shared 스위트가 머지 전 대조에서 새 실패 없이 돈다. 지운 · 줄인 테스트는 승인받은 표대로이고 `docs/removed-tests.md` 에 기록된다.
 - **AC6.** `plugin.json` 이 minor 로 오르고 CHANGELOG `### Removed` 에 지운 것이 적힌다. README 의 agent 수 · 흐름 그림이 맞다.
 
@@ -120,5 +119,5 @@ Approaches 절의 둘(deprecation 한 판 · 끄기 스위치)과 「다시 검�
 
 - 크기: 작은 변경(지우기만 — 새 동작 없음) · PR 하나
 - 결정: 두 냉독 모두 제거 · 「다시 검증할 것 —」 부재 알림은 함께 버림 · 한 PR 통째 제거 — 모두 사용자(2026-11-29)
-- 빌더 판단으로 정한 것: §2 의 셋(하위 호환 분기 없음) · minor 판 올림 · audit 절 이름 `## 4. 비평` · 부재 락을 두지 않음
+- 빌더 판단으로 정한 것: §2 의 셋(하위 호환 분기 없음 · seed audit 절 이름 유지 — 처음 안의 `## 4. 비평` 개명은 계획 조사에서 보안 경계 근거임이 드러나 되돌림) · minor 판 올림 · 부재 락을 두지 않음
 - 기준: `origin/main` f9fe5ecc (spec-distill 10.1.0)
