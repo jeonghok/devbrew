@@ -56,6 +56,62 @@ def _git_repo(root):
     return root
 
 
+_TEMPLATE_BASE = None
+_TEMPLATES = {}
+
+
+def _template_fingerprint(path):
+    """견본 리포의 지문 — HEAD · 작업 트리 상태 · `.git` 밖 경로 목록. 시험이 견본을 고치면 달라진다."""
+    head = _git(path, "rev-parse", "HEAD").stdout.strip()
+    status = _git(path, "status", "--porcelain", "--untracked-files=all").stdout
+    names = []
+    for d, dirs, files in os.walk(path):
+        if d == path:
+            dirs[:] = [x for x in dirs if x != ".git"]
+        names.extend(os.path.relpath(os.path.join(d, n), path) for n in dirs + files)
+    return (head, status, tuple(sorted(names)))
+
+
+def _template(builder):
+    """builder 로 지은 견본 리포의 경로 — 모듈에서 처음 부를 때 한 번 짓는다."""
+    global _TEMPLATE_BASE
+    key = builder.__name__
+    if key not in _TEMPLATES:
+        if _TEMPLATE_BASE is None:
+            _TEMPLATE_BASE = tempfile.mkdtemp()
+        path = os.path.join(_TEMPLATE_BASE, key)
+        os.mkdir(path)
+        builder(path)
+        _TEMPLATES[key] = (path, _template_fingerprint(path))
+    return _TEMPLATES[key][0]
+
+
+def _copy_template(builder, root):
+    shutil.copytree(_template(builder), root, symlinks=True, dirs_exist_ok=True)
+    # 복사한 파일은 inode · ctime 이 달라 index stat 이 낡는다 — plumbing 이 바뀐 파일로 보지 않게 새로 잰다.
+    _git(root, "update-index", "-q", "--refresh")
+    return root
+
+
+def _git_repo_copy(root):
+    """_git_repo 와 같은 리포를 root 에 둔다 — 한 번 지은 견본을 복사한다."""
+    return _copy_template(_git_repo, root)
+
+
+def tearDownModule():
+    global _TEMPLATE_BASE
+    try:
+        changed = [k for k, (path, fp) in sorted(_TEMPLATES.items())
+                   if _template_fingerprint(path) != fp]
+    finally:
+        if _TEMPLATE_BASE is not None:
+            shutil.rmtree(_TEMPLATE_BASE, ignore_errors=True)
+        _TEMPLATE_BASE = None
+        _TEMPLATES.clear()
+    if changed:
+        raise AssertionError("시험이 견본 리포를 고쳤다: %s" % ", ".join(changed))
+
+
 OTHER_LOCALE_LINE = "치명적: 영어가 아닌 로케일의 글"
 
 
@@ -217,7 +273,7 @@ class TestReadAnswered(unittest.TestCase):
 class TestCommitAnswers(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.root = _git_repo(self.tmp.name)
+        self.root = _git_repo_copy(self.tmp.name)
         self.rel = "docs/qg-intent-answers"
         self.files = [(ia.answer_filename(IDENT, AT1), _answer_text()),
                       (ia.answer_filename("a.md#D2#기본값", AT1),
@@ -251,7 +307,7 @@ class TestCommitAnswers(unittest.TestCase):
         """F2 — 답 자리 값이 pathspec 매직이어도 HEAD 커밋은 답 파일뿐이고 사용자 변경은 그대로다."""
         for magic in (":!x", ":(exclude)x"):
             with self.subTest(dir=magic), tempfile.TemporaryDirectory() as d:
-                root = _git_repo(d)
+                root = _git_repo_copy(d)
                 Path(root, "a.txt").write_text("changed\n", encoding="utf-8")
                 _git(root, "add", "a.txt")
                 Path(root, "b.txt").write_text("changed\n", encoding="utf-8")
@@ -282,7 +338,7 @@ class TestCommitAnswers(unittest.TestCase):
         n0, n1 = self.files[0][0], self.files[1][0]
         for globby, sibling in (("g*b", "gab"), ("q?x", "qax"), ("[ab]c", "ac")):
             with self.subTest(dir=globby), tempfile.TemporaryDirectory() as d:
-                root = _git_repo(d)
+                root = _git_repo_copy(d)
                 _write("user\n", root, sibling, n0)
                 _write("user\n", root, sibling, n1)
                 _git(root, "add", "--", sibling + "/" + n0)
@@ -302,7 +358,7 @@ class TestCommitAnswers(unittest.TestCase):
         """커밋이 실패해 답 파일을 스테이지에서 내릴 때도 glob 에 맞는 이웃 파일은 내리지 않는다."""
         n0 = self.files[0][0]
         with tempfile.TemporaryDirectory() as d:
-            root = _git_repo(d)
+            root = _git_repo_copy(d)
             _write("user\n", root, "gab", n0)
             _git(root, "add", "--", "gab/" + n0)
             hook = Path(root, ".git", "hooks", "pre-commit")
@@ -343,7 +399,7 @@ class TestCommitAnswers(unittest.TestCase):
                                  (self.rel, "*%s\n" % name[-20:]), (":!x", ":!x/\n")):
             with self.subTest(dir=rel, ignore=ignore_line), \
                     tempfile.TemporaryDirectory() as d, _other_locale_git():
-                root = _git_repo(d)
+                root = _git_repo_copy(d)
                 Path(root, "a.txt").write_text("changed\n", encoding="utf-8")
                 _git(root, "add", "a.txt")
                 Path(root, ".gitignore").write_text(ignore_line, encoding="utf-8")
@@ -536,6 +592,40 @@ def _diff(*verdicts):
     return out
 
 
+def _origin_repo_copy(root):
+    """_origin_repo 와 같은 리포를 root 에 둔다 — 한 번 지은 견본을 복사한다."""
+    return _copy_template(_origin_repo, root)
+
+
+class TestTemplateCopy(unittest.TestCase):
+    """복사한 리포끼리 · 견본과 상태를 나누지 않는다."""
+
+    def test_copies_are_isolated(self):
+        for copy, builder in ((_git_repo_copy, _git_repo), (_origin_repo_copy, _origin_repo)):
+            tpl = _template(builder)
+            forms = {os.fsencode(tpl), os.fsencode(os.path.realpath(tpl))}
+            with self.subTest(copy=copy.__name__), tempfile.TemporaryDirectory() as d:
+                a = copy(os.path.join(d, "a"))
+                b = copy(os.path.join(d, "b"))
+                for repo in (a, b):
+                    self.assertEqual(_git(repo, "diff-files", "--quiet").returncode, 0, repo)
+                    leaked = [str(p) for p in Path(repo, ".git").rglob("*")
+                              if p.is_file() and not p.is_symlink()
+                              and any(f in p.read_bytes() for f in forms)]
+                    self.assertEqual(leaked, [], repo)
+                head_b = _git(b, "rev-parse", "HEAD").stdout
+                Path(a, "added.txt").write_text("a\n", encoding="utf-8")
+                _git(a, "add", "added.txt")
+                _git(a, "commit", "-q", "-m", "a")
+                self.assertFalse(os.path.exists(os.path.join(b, "added.txt")))
+                self.assertEqual(_git(b, "rev-parse", "HEAD").stdout, head_b)
+                self.assertNotEqual(_git(a, "rev-parse", "HEAD").stdout, head_b)
+                if builder is _origin_repo:
+                    link = os.path.join(b, "docs", "link.md")
+                    self.assertTrue(os.path.islink(link))
+                    self.assertEqual(os.readlink(link), "old.md")
+
+
 class TestEvidence(unittest.TestCase):
     def test_all_green_is_not_evidence(self):
         self.assertFalse(io_.has_evidence(None, DIFF_GREEN)[0])
@@ -594,7 +684,7 @@ class TestReadTracked(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
-        cls.R = _origin_repo(cls.tmp.name)
+        cls.R = _origin_repo_copy(cls.tmp.name)
 
     @classmethod
     def tearDownClass(cls):
@@ -635,7 +725,7 @@ class TestHeadKeys(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
         root = cls.R = cls.tmp.name
-        _git_repo(root)
+        _git_repo_copy(root)
         files = {
             "docs/A.md": _fm(type="epic-bundle") + "## 6. 사용자 원문\nA-quote-token\n",
             "docs/B.md": _fm(type="epic-bundle") + "## 6. 사용자 원문\nB-quote-token\n",
@@ -684,7 +774,7 @@ class TestOriginLink(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
-        cls.R = _origin_repo(cls.tmp.name)
+        cls.R = _origin_repo_copy(cls.tmp.name)
 
     @classmethod
     def tearDownClass(cls):
@@ -823,7 +913,7 @@ class TestRoadmap(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
-        cls.R = _origin_repo(cls.tmp.name)
+        cls.R = _origin_repo_copy(cls.tmp.name)
 
     @classmethod
     def tearDownClass(cls):
@@ -1242,7 +1332,7 @@ class TestGate(unittest.TestCase):
 class TestConfig(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.repo = _git_repo(os.path.join(self.tmp.name))
+        self.repo = _git_repo_copy(os.path.join(self.tmp.name))
         # 사용자 전역 excludes 가 settings.local.json 을 무시해도 이 리포에서는 .gitignore 만 본다
         _git(self.repo, "config", "core.excludesFile", os.devnull)
         self.rd = tempfile.mkdtemp(dir=self.tmp.name)
@@ -1336,7 +1426,7 @@ class TestPrepare(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
-        cls.R = _origin_repo(os.path.join(cls.tmp.name))
+        cls.R = _origin_repo_copy(os.path.join(cls.tmp.name))
 
     @classmethod
     def tearDownClass(cls):
@@ -1410,7 +1500,7 @@ class TestPrepare(unittest.TestCase):
 
     def test_split_roadmap_doubts_without_bundle(self):
         with tempfile.TemporaryDirectory() as d:
-            repo = _git_repo(d)
+            repo = _git_repo_copy(d)
             _write(_fm(roadmap="docs/roadmap.md"), repo, "docs", "spec_r.md")
             _write(ROADMAP_BODY, repo, "docs", "roadmap.md")
             _git(repo, "add", "docs")
@@ -1821,7 +1911,7 @@ class TestPlantedMarkers(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         os.makedirs(os.path.join(self.tmp.name, "repo"))
-        self.R = _git_repo(os.path.join(self.tmp.name, "repo"))
+        self.R = _git_repo_copy(os.path.join(self.tmp.name, "repo"))
         files = {
             "docs/spec.md": _fm(source_interview="docs/B.md", roadmap="docs/rm.md") + "# 설계\n",
             "docs/B.md": _fm(type="epic-bundle", source_brief="docs/brief.md")
@@ -2153,7 +2243,7 @@ class TestFilter(unittest.TestCase):
 
     def test_no_verdict_args_line(self):
         os.makedirs(os.path.join(self.rd, "repo"))
-        repo = _git_repo(os.path.join(self.rd, "repo"))
+        repo = _git_repo_copy(os.path.join(self.rd, "repo"))
         rd = os.path.join(self.rd, "rd")
         os.makedirs(rd)
         outs = [_cli("gate", "--rd", rd, "--path", "final"),
@@ -2190,7 +2280,7 @@ class TestRecord(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         os.makedirs(os.path.join(self.tmp.name, "repo"))
-        self.repo = _git_repo(os.path.join(self.tmp.name, "repo"))
+        self.repo = _git_repo_copy(os.path.join(self.tmp.name, "repo"))
         self.rd = os.path.join(self.tmp.name, "rd")
         os.makedirs(self.rd)
 
@@ -2662,7 +2752,7 @@ class TestRender(unittest.TestCase):
     def test_render_carries_prepare_notices_over_cap(self):
         """F1 (a) — 원문 없음 · 한 번에 넣음 이 결과 절에도 남는다."""
         with tempfile.TemporaryDirectory() as d:
-            repo = _origin_repo(d)
+            repo = _origin_repo_copy(d)
             out, section = self._prepared_render(repo, "관찰\n", None, [], max_bytes=10)
         self.assertIn("intent-call: single", out)
         for prefix in ("원문 없음 — ", "한 번에 넣음 — "):
@@ -2673,7 +2763,7 @@ class TestRender(unittest.TestCase):
         """F1 (b) — 근거 없음(차등 결과를 읽지 못함)으로 끝나도 prepare 공시가 남는다."""
         line = "차등 결과를 읽지 못함 — 근거로 세지 않았다"
         with tempfile.TemporaryDirectory() as d:
-            repo = _origin_repo(d)
+            repo = _origin_repo_copy(d)
             out, section = self._prepared_render(repo, None, "{ not: [yaml", [])
         self.assertIn("intent-call: none", out)
         self.assertIn(line, out)
@@ -2683,7 +2773,7 @@ class TestRender(unittest.TestCase):
     def test_render_carries_prepare_notices_old_document(self):
         """F1 (c) — 옛 문서 전체 갈래의 「첫 호출에 의심이 섞였다」."""
         with tempfile.TemporaryDirectory() as d:
-            repo = _origin_repo(d)
+            repo = _origin_repo_copy(d)
             out, section = self._prepared_render(repo, "관찰\n", None, ["docs/spec_old.md"])
         self.assertIn("첫 호출에 의심이 섞였다", out)
         self.assertIn("- 첫 호출에 의심이 섞였다", section)
@@ -2719,7 +2809,7 @@ class TestRecordSilentDrops(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         os.makedirs(os.path.join(self.tmp.name, "repo"))
-        self.repo = _git_repo(os.path.join(self.tmp.name, "repo"))
+        self.repo = _git_repo_copy(os.path.join(self.tmp.name, "repo"))
         self.rd = os.path.join(self.tmp.name, "rd")
         os.makedirs(self.rd)
         _filter_rd(self.rd)
@@ -2787,7 +2877,7 @@ class TestRecordUnreadAnswers(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         os.makedirs(os.path.join(self.tmp.name, "repo"))
-        self.repo = _git_repo(os.path.join(self.tmp.name, "repo"))
+        self.repo = _git_repo_copy(os.path.join(self.tmp.name, "repo"))
         self.rd = os.path.join(self.tmp.name, "rd")
         os.makedirs(self.rd)
         _filter_rd(self.rd)
@@ -2926,7 +3016,7 @@ class TestUnwritableText(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         os.makedirs(os.path.join(self.tmp.name, "repo"))
-        self.repo = _git_repo(os.path.join(self.tmp.name, "repo"))
+        self.repo = _git_repo_copy(os.path.join(self.tmp.name, "repo"))
         self.rd = os.path.join(self.tmp.name, "rd")
         os.makedirs(self.rd)
 
@@ -3010,7 +3100,7 @@ class TestPlanInjection(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.repo = _git_repo(self.tmp.name)
+        self.repo = _git_repo_copy(self.tmp.name)
         files = {
             "docs/spec_inj.md": _fm(source_interview="docs/RB.md"),
             "docs/RB.md": _fm(type="epic-bundle", source_brief=self.INJECT)
