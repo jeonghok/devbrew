@@ -1,26 +1,12 @@
 #!/usr/bin/env bash
 # test_runtime_contract_invariance.sh — create-baseline + 기존 계약 바이트 무변경.
-# AC7 AC21 AC22 AC24 AC25 AC26 · T5 T16 T17 T18
+# AC7 AC24 AC25 · T5 T18 (AC26 의 verdict 토큰 집합은 test_one_pipeline_surface.sh case_old_surface_absent)
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 WT="$PLUGIN_ROOT/scripts/qg-worktree.sh"
-SKILL_REAL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
-
-# Task 31 fix round 1 (F1); Task 7 이 기대값을 뒤집었다: case_no_new_surfaces() 의
-# verdict 토큰 7종 부재(PASS/FAIL/SKIP_WITH_EVIDENCE/NEEDS_RESOLUTION/PARTIAL/
-# INCONCLUSIVE/DEGRADED_VERDICT — 전부 SKILL.md 밖) 는 판정이 실제로 만들어지는
-# 차등 테스트 절차를 잰다 — 그 절차가 references/differential-test.md 로 옮겨진
-# 뒤에도 동일 계약이므로, 분할 전과 동일한 논리적 문서로 재구성해 그 위에서 돈다.
-# 재구성 실패는 조용히 원본으로 폴백하지 않고 FAIL 한다.
-. "$SCRIPT_DIR/lib/reconstruct-skill.sh"
-if ! SKILL="$(reconstruct_skill_md "$SKILL_REAL")"; then
-  echo "FAIL: SKILL.md ↔ references/differential-test.md 재구성 실패 ($SKILL_REAL)"
-  exit 1
-fi
-trap 'rm -f "$SKILL"' EXIT
 
 REPO=""
 
@@ -69,8 +55,8 @@ case_create_baseline_is_still_idempotent() {
 
   local first second rc
   first=$(bash "$WT" create-baseline "$base_sha" "sess9999" 2>/dev/null)
-  # 앞선 실행이 남긴 **git-ignored 빌드 산출물**이 있는 상태가 정상 경로다 (C1 수정 이후
-  # cargo/venv 산출물은 전부 ignored 로 떨어진다). 여기서 막히면 게이트가 두 번째
+  # 앞선 실행이 남긴 **git-ignored 빌드 산출물**이 있는 상태가 정상 경로다
+  # (cargo/venv 산출물은 전부 ignored 로 떨어진다). 여기서 막히면 게이트가 두 번째
   # 실행부터 영구히 죽는다.
   mkdir -p "$first/target/debug" && : > "$first/target/debug/x.o"
   second=$(bash "$WT" create-baseline "$base_sha" "sess9999" 2>/dev/null); rc=$?
@@ -95,15 +81,7 @@ case_remove_namespace_guard() {
   cd / && rm -rf "$REPO"
 }
 
-# T16 + AC21′ (대상 소멸 — Task 7): detect-runtime.sh 가 삭제됐다. 이 스텝이 잠그던
-# "무단 변경 없음" 은 대상이 사라지며 함께 소멸한다 — case_detect_runtime_frozen 은
-# 지운다(케이스 목록에서도 제거).
-
-# T17 (대상 이전 — qg v10 ①): create-sandbox / mutation-guard 는 plugin-audit 의
-# scripts/audit-sandbox.sh 로 옮겨 갔다. 그 동작은 plugins/plugin-audit/tests/
-# test_audit_sandbox_create.sh · test_audit_sandbox_mutation_guard.sh 가 잰다.
-
-# T18 + AC24/AC25/AC26: 훅 항목 수 · 에이전트 파일 수 · verdict 토큰 집합 불변
+# T18 + AC24/AC25: 훅 항목 수 · 에이전트 파일 수 불변
 #
 # 이 락은 몰래 늘거나 주는 쪽 둘 다 잡는 알람이지, "늘기만 막는" 래칫이 아니다 —
 # 의도적 변경이면 이 숫자를 같은 커밋에서 의식적으로 고치는 게 정확히 이 락이
@@ -111,33 +89,11 @@ case_remove_namespace_guard() {
 case_no_new_surfaces() {
   local agents
   agents=$(ls "$PLUGIN_ROOT/agents" | wc -l | tr -d ' ')
-  # v10.0.0: 훅 둘(SessionStart · SessionEnd)을 지워 hooks/ 자체가 없다. 생기면 새 표면이다.
-  [[ ! -e "$PLUGIN_ROOT/hooks" ]] && ok "hooks/ 없음 (v10 — 훅 0개)" || no "hooks/ 가 다시 생겼다"
+  # hooks/ 자체가 없다(훅 0개). 생기면 새 표면이다.
+  [[ ! -e "$PLUGIN_ROOT/hooks" ]] && ok "hooks/ 없음 (훅 0개)" || no "hooks/ 가 다시 생겼다"
   [[ -d "$PLUGIN_ROOT/agents" ]] && ok "agents/ 는 있다 (위 부재가 경로 오타로 공허하지 않다)" \
     || no "agents/ 도 없다 — PLUGIN_ROOT 가 틀렸다"
-  # v10 ③: 게시 생성 agent 하나를 지워 6 → 5. ⑤: test-scope-validator 삭제로 5 → 4.
-  # R1(intent-critic 리뷰어 추가)으로 4 → 5.
   [[ "$agents" == "5" ]] && ok "agents/ 파일 5개 불변"    || no "agents 파일 수 $agents (기대 5)"
-  # verdict 토큰은 이제 SKILL.md 에 0종이 기대값이다 (Task 7 — invert). 판정 어휘는
-  # `scripts/verdict.py` 밖에 두지 않는다(global constraints) — PASS/FAIL/
-  # SKIP_WITH_EVIDENCE/NEEDS_RESOLUTION 은 옛 Runtime 게이트가 SKILL.md 에 직접
-  # 내던 판정값이었고, 그 게이트 자체가 대상 소멸했다. 레거시 3종
-  # (PARTIAL/INCONCLUSIVE/DEGRADED_VERDICT) 은 애초에 실재한 적이 없어 그대로 0종.
-  #
-  # **부재를 통과로 읽지 않는다 (qg iter-5 C3 계승).** `$SKILL` 이 없으면 grep 은
-  # **exit 2**(파일 오류)를 내고, 그것을 "매치 없음"과 같은 non-zero 로 읽으면
-  # 파일을 지워도·이름을 바꿔도·경로를 오타내도 GREEN 이 된다 — 그래서 파일 실재를
-  # 먼저 확인한다.
-  if [[ ! -f "$SKILL" ]]; then
-    no "SKILL.md 부재 ($SKILL) — verdict 토큰 락이 공허하게 통과할 뻔했다"
-  else
-    local present="" t
-    for t in PASS FAIL SKIP_WITH_EVIDENCE NEEDS_RESOLUTION PARTIAL INCONCLUSIVE DEGRADED_VERDICT; do
-      grep -qE "\\b${t}\\b" "$SKILL" && present="$present $t"
-    done
-    [[ -z "$present" ]] && ok "verdict 토큰 0종 (레거시 7종 전부 부재 — Task 7)" \
-      || no "verdict 토큰 잔존:$present"
-  fi
 }
 
 # T88 + §11 ⑬ / §6.7 S4: HEAD 축 트리는 기준선 트리와 **동시에 공존하는** 별개 트리다.
