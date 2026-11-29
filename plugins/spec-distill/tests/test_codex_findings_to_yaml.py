@@ -254,8 +254,8 @@ def _wrap(findings_literal):
     """평문 `{"findings": [...]}` 을 codex JSONL 이벤트(agent_message, 펜스드 json)로
     감싼다. `run()` 은 `extract_last_agent_message` 를 거치므로 이 봉투 없이 평문을
     바로 stdin 에 흘리면 `item.get("type") != "agent_message"` 라 findings 가 아니라
-    `reason: missing_result` 로 떨어진다(실측 — brief 초안의 raw-payload 케이스가
-    이 이유로 전부 RED 였다: 의도한 단언과 무관한 실패였다)."""
+    `reason: missing_result` 로 떨어진다 — 그 실패는 의도한 단언과 무관하므로 봉투로
+    감싸 단언이 실제 대상을 재게 한다."""
     import json as _json
     text = "```json\n{\"findings\": " + findings_literal + "}\n```"
     return _json.dumps({"type": "item.completed",
