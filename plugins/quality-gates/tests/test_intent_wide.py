@@ -1,4 +1,4 @@
-"""R2 넓게 보는 조언자 — 표시 · 넓이 · 준비 · 거름 · 렌더(scripts/intent_origin.py · intent_critic.py)."""
+"""넓게 보는 조언자 — 표시 · 넓이 · 준비 · 거름 · 렌더(scripts/intent_origin.py · intent_critic.py)."""
 import argparse
 import json
 import os
@@ -375,8 +375,8 @@ class TestWidePrepare(unittest.TestCase):
         self.assertIn("넓게 본다 — 범위 모드", p.stdout.splitlines())
 
     def _commit_record(self, brief=True):
-        # brief=True 픽스처는 AC21 의 일반 동작(바뀐 문서의 source_brief: 를 따라가기 · --origin 과 같은 파일이면
-        # 한 번만 싣기)을 잰다. 지휘자의 실제 기록 틀은 source_brief: 없이 roadmap: 만 싣는다(계획 검토 P2) —
+        # brief=True 픽스처는 일반 동작(바뀐 문서의 source_brief: 를 따라가기 · --origin 과 같은 파일이면
+        # 한 번만 싣기)을 잰다. 지휘자의 실제 기록 틀은 source_brief: 없이 roadmap: 만 싣는다 —
         # 그 꼴은 brief=False 와 test_range_roadmap_only_record_with_origin 이 잰다 — 로드맵 끝에서 머리만 커밋한
         # 틀 그대로(없음 표지 셋은 따옴표에 싼 "-" — 따옴표 없는 - 는 YAML 이 머리 전체를 읽지 못한다).
         if brief:
@@ -454,7 +454,7 @@ class TestWidePrepare(unittest.TestCase):
 
     def test_code_pr_is_r1(self):
         p = self._prep()
-        # 부르지 않는 좁은 실행의 stdout 은 R1 과 글자까지 같다
+        # 부르지 않는 좁은 실행의 stdout 은 근거 없음 줄과 intent-call: none 두 줄뿐이다
         self.assertEqual(p.stdout, "%s\nintent-call: none\n" % tic.NONE_LINE)
         self.assertIn("breadth: narrow", self._plan())
         tic._write("관찰 하나\n", self.rd, "e2e-record.md")
@@ -462,7 +462,7 @@ class TestWidePrepare(unittest.TestCase):
         self.assertEqual(tic._last(p), "intent-call: first-only")
         self.assertIn("breadth: narrow", self._plan())
         self.assertNotIn("넓게 본다 — 범위 모드", p.stdout)
-        # 다른 브랜치가 있고 다른 팀 기록이 상한을 넘어도 부르지 않는 실행의 stdout 은 R1 그대로 —
+        # 다른 브랜치가 있고 다른 팀 기록이 상한을 넘어도 부르지 않는 실행의 stdout 은 그 두 줄 그대로 —
         # 상한 줄은 기록의 `## 상한` 에만 있다. 리뷰어를 부르면 상한 줄을 공시한다.
         _other_branch(self.R)
         rd = self._new_rd(tic._config_text() + "other_teams_max_bytes: 10\n")
@@ -659,7 +659,7 @@ class TestWidePrepare(unittest.TestCase):
 
     def test_unreadable_frontmatter_does_not_stop_prepare(self):
         """바뀐 문서의 머리가 YAML 로 읽히지 않는다(없는 날짜) — 넓이는 정해지고 rc 0, 좁은 「근거 없음」 길의
-        출력은 R1 그대로다."""
+        출력은 근거 없음 줄과 intent-call: none 두 줄이다."""
         bad = "---\ncreated_at: 2026-02-30\nsource_interview: docs/rm/one/R1.md\n---\n# 틀린 머리\n"
         tic._write(bad, self.R, "docs", "bad.md")
         _ok(self.R, "add", "docs/bad.md")
@@ -731,7 +731,7 @@ TIMEOUT_NOTE = "git 읽기가 시간 한도 30초를 넘김"
 
 
 class TestOriginTimeout(unittest.TestCase):
-    """시간 한도 — 원문 읽기와 넓이 판정(AC16)."""
+    """시간 한도 — 원문 읽기와 넓이 판정."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -1201,7 +1201,7 @@ class TestWideFilter(_WideRun, unittest.TestCase):
         self.assertEqual([q["target_id"] for q in tic._by_state(self.rd, "over-cap")], ["D4"])
 
     def test_same_weight_teams_and_read_keep_input_order(self):
-        """같은 무게 방향의 두 후보(다른 팀 줄만 · 읽은 인용만) — 남은 차례는 늘 입력 차례(AC17 · 10c)."""
+        """같은 무게 방향의 두 후보(다른 팀 줄만 · 읽은 인용만) — 남은 차례는 늘 입력 차례."""
         first = tic._q("D1", lines=[1])
         second = tic._q("D2", lines=[], read_quotes=[RQ])
         for order in ((first, second), (second, first)):
@@ -1343,7 +1343,7 @@ class TestWideRender(_WideRun, unittest.TestCase):
         self.assertEqual(rows[0].split(" | ")[2], "돌려서 봄 · 읽어서 봄")
 
     def test_r1_record_kind_is_dash(self):
-        """근거의 종류가 없는 질문 레코드(R1 꼴) — 근거 칸과 돌려주는 꼴의 evidence 가 `-`."""
+        """근거의 종류가 없는 질문 레코드 — 근거 칸과 돌려주는 꼴의 evidence 가 `-`."""
         self._prepare(wide=False)
         data = {"status": "ran", "call": "first-only", "counts": {}, "notices": [], "commit": "-",
                 "questions": [{"id": tic.ID1, "state": "ask", "question": "Q", "target_id": "D1"}]}
@@ -1444,7 +1444,7 @@ class TestWideRender(_WideRun, unittest.TestCase):
                 self.assertEqual(tic._return_block(rd)[1]["status"], "ran")
 
     def test_wide_filtered_with_answered_is_no_question(self):
-        """이미 답한 질문으로 거른 것이 있으면 「모두 걸러짐」 이 아니다(R1 의 근거 없음 판정과 같은 조건)."""
+        """이미 답한 질문으로 거른 것이 있으면 「모두 걸러짐」 이 아니다(좁은 리뷰의 근거 없음 판정과 같은 조건)."""
         old = tic.OBS1
         out = tic._out([tic._q("D1", lines=[1], same_as=tic.ID1),
                         tic._q("D2", lines=[], read_quotes=[BAD_RQ])])

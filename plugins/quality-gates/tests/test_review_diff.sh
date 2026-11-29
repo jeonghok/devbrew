@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# review-diff.sh — 모든 범위 모드의 리뷰 diff 를 한 자리에서 만든다(AC23).
+# review-diff.sh — 모든 범위 모드의 리뷰 diff 를 한 자리에서 만든다.
 # 거르기 전 경로 · diff 와 문서 경로를 뺀 diff, doc_paths.py 의 결정을 파일로 남긴다.
 set -u
 
@@ -700,7 +700,7 @@ case_dir_outside_repo_skips_nothing() {
 }
 
 # 제외한 경로가 다른 바뀐 경로의 폴더 이름이면(파일 README.md 를 지우고 README.md/a.py 를 더함) 그 아래
-# 파일이 걸러진 diff 에서 조용히 빠지지 않는다(AC20). 제외 대상의 접두 규칙은 branch · session 둘 다 잰다.
+# 파일이 걸러진 diff 에서 조용히 빠지지 않는다. 제외 대상의 접두 규칙은 branch · session 둘 다 잰다.
 case_excluded_prefix_not_swallowed() {
   echo "[제외 경로가 다른 바뀐 경로의 폴더 이름 — 그 아래 파일이 빠지지 않는다]"
   local mode
@@ -754,7 +754,7 @@ case_excluded_prefix_not_swallowed() {
   assert_file_absent "$ROOT/err" 'CHANGELOG' "음의 짝: 알리는 줄 없음"
 }
 
-# 이름 대조 — 걸러진 diff 의 이름 목록이 남길 경로 하나를 빠뜨리면 degraded: yes 와 그 경로(AC20).
+# 이름 대조 — 걸러진 diff 의 이름 목록이 남길 경로 하나를 빠뜨리면 degraded: yes 와 그 경로.
 # git 대역: 남길 경로를 pathspec 매직으로 넘긴 --name-only 호출의 출력에서 src/a.py 를 지운다.
 case_name_reconcile_catches_missing() {
   echo "[이름 대조 — 걸러진 이름 목록에서 빠진 경로를 잡는다]"
@@ -810,7 +810,7 @@ case_all_excluded_no_pathspec() {
   done
 }
 
-# worktree 건너뛰기는 이 세션에 묶인다(AC21) — 세션 폴더 이름의 앞 8자가 (base|head)-<8자> 와 같을 때만.
+# worktree 건너뛰기는 이 세션에 묶인다 — 세션 폴더 이름의 앞 8자가 (base|head)-<8자> 와 같을 때만.
 # 다른 세션 접미의 등록 worktree 는 리뷰하지 않고 이유와 함께 알린다(degraded: yes).
 case_other_session_worktree_degraded() {
   echo "[다른 세션의 qg worktree — 건너뛰지 않고 이유와 함께 알린다]"
@@ -850,7 +850,7 @@ case_other_session_worktree_degraded() {
   assert_line "$ROOT/err" "$(stale_line "$R" worktrees/qg-base-sessAAAA)" "8자 미만 세션 폴더: 이 세션 트리도 이유 줄로 알린다"
 }
 
-# AC14 — 새 자리의 사용자 worktree(feat-x)는 지금처럼 중첩 레포로 알린다 — 새로 빠지지 않는다.
+# 새 자리의 사용자 worktree(feat-x)는 지금처럼 중첩 레포로 알린다 — 새로 빠지지 않는다.
 case_user_worktree_still_disclosed() {
   echo "[사용자 worktree — 건너뛰지 않고 알린다]"
   mkfix
@@ -860,9 +860,9 @@ case_user_worktree_still_disclosed() {
     && ok "사용자 worktree 를 등록했다" || no "사용자 worktree 를 만들지 못했다"
   rdd "$S" --mode session
   assert_eq "$RC" 0 "rc 0"
-  assert_file_grep "$S/review-i1.names" '^\.claude/worktrees/feat-x/$' "AC14: 사용자 worktree 는 names 에 있다(빠지지 않는다)"
-  assert_file_grep "$ROOT/err" "중첩 레포 \.claude/worktrees/feat-x/ ${NESTED_TAIL}\$" "AC14: 사용자 worktree 는 중첩 레포로 알린다"
-  assert_file_absent "$S/review-i1.self-state" 'feat-x' "AC14: 사용자 worktree 는 self_state 에 없다"
+  assert_file_grep "$S/review-i1.names" '^\.claude/worktrees/feat-x/$' "사용자 worktree 는 names 에 있다(빠지지 않는다)"
+  assert_file_grep "$ROOT/err" "중첩 레포 \.claude/worktrees/feat-x/ ${NESTED_TAIL}\$" "사용자 worktree 는 중첩 레포로 알린다"
+  assert_file_absent "$S/review-i1.self-state" 'feat-x' "사용자 worktree 는 self_state 에 없다"
   assert_eq "$(field self_state "$OUT")" 0 "self_state: 0"
   assert_eq "$(field degraded "$OUT")" yes "degraded: yes"
 }
@@ -1035,7 +1035,7 @@ mk_hostile_nested() {   # mk_hostile_nested <중첩 레포 폴더> <마커 폴�
 }
 
 # 추적 안 되는 중첩 레포는 그 레포 설정이 명령을 돌리거나 링크가 레포 밖 파일을 실을 수 있어 리뷰하지 않는다
-# (AC22) — 그 레포의 명령이 돌지 않고, 레포 밖 글이 diff 에 없고, 이유 줄과 degraded: yes 로 막는다.
+# — 그 레포의 명령이 돌지 않고, 레포 밖 글이 diff 에 없고, 이유 줄과 degraded: yes 로 막는다.
 case_nested_hostile_not_reviewed() {
   echo "[적대 중첩 레포 — 설정의 명령이 돌지 않고 레포 밖 글이 실리지 않는다]"
   mkfix

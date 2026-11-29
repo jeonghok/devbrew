@@ -810,7 +810,7 @@ def _edit_line(text, head, edit):
 
 
 class TestReturnDoc(unittest.TestCase):
-    """상태 문서의 칸 목록 · 수명 문장 · 절차 I2 · I7 의 글이 코드와 같다(AC9 · AC17)."""
+    """상태 문서의 칸 목록 · 수명 문장 · 절차 I2 · I7 의 글이 코드와 같다."""
 
     @classmethod
     def setUpClass(cls):
@@ -896,7 +896,7 @@ class TestReturnDoc(unittest.TestCase):
                 self.assertEqual(len(bad), 1, (kw, mutated))
 
     def test_contract_three_in_both_docs(self):
-        """상태 문서의 판 줄 · 제목 · 새 칸의 뜻 줄과 I7 의 3판 문장이 코드의 판과 같다(AC7 문서 쪽)."""
+        """상태 문서의 판 줄 · 제목 · 새 칸의 뜻 줄과 I7 의 3판 문장이 코드의 판과 같다."""
         self.assertEqual(ic.CONTRACT, 3)
         self.assertEqual(self.state.count("- `contract` — 꼴의 판(`3`)."), 1)
         self.assertEqual(self.state.count("## 돌려주는 꼴 — `intent-return.md` (3판)"), 1)
@@ -930,7 +930,7 @@ class TestReturnDoc(unittest.TestCase):
         self.assertEqual(i7.count(carry), 1)
 
     def test_i7_decides_from_fields(self):
-        """I7 의 할 일은 꼴의 칸에서 정한다 — 옛 칸 값 · 공시 줄 판독이 없다(AC9)."""
+        """I7 의 할 일은 꼴의 칸에서 정한다 — 옛 칸 값 · 공시 줄 판독이 없다."""
         i7 = self._section("I7 돌려주기")
         for field in ("`wrong_choice: true`", "`state: 답 기록 실패`", "`state: 답하지 않음`",
                       "`state: 묻지 않음`"):
