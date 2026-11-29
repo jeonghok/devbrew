@@ -191,11 +191,72 @@ class SessionDefault(Repo):
             self.assertIn("세션 번호를 얻지 못했다", out)
         self.assertEqual((self.marker().read_bytes(), L.mpath(self.w, RM).read_bytes()), before)
 
+    def test_empty_session_is_like_missing(self):
+        self.env()
+        rc, out = self.cli("claim", "--roadmap", RM, "--session", "")
+        self.assertEqual(rc, 3)
+        self.assertIn("세션 번호를 얻지 못했다", out)
+        self.assertFalse(self.marker().exists())
+        self.assertFalse(L.mpath(self.w, RM).exists())
+
+    def writer_calls(self):
+        return (
+            ("add", "--section", "자원", "--cells", "worktree · /x · A1 · 설계 · t"),
+            ("drop", "--section", "자원", "--where", "경로=/x"),
+            ("cleanup", "--path", str(self.w / "nothing")),
+            ("flush", "--epic", "A1", "--spec", str(self.w / "nothing.md")),
+            ("pr-refresh",),
+            ("pr-record", "--epic", "A1", "--pr", "1"),
+        )
+
+    def test_missing_session_covers_every_writer(self):
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        before = (self.marker().read_bytes(), L.mpath(self.w, RM).read_bytes())
+        self.env()
+        for cmd, *rest in self.writer_calls():
+            rc, out = self.cli(cmd, "--roadmap", RM, *rest)
+            self.assertEqual(rc, 3, cmd)
+            self.assertIn("세션 번호를 얻지 못했다", out, cmd)
+        self.assertEqual((self.marker().read_bytes(), L.mpath(self.w, RM).read_bytes()), before)
+
+    def test_resolver_english_line_is_not_shown(self):
+        self.env()
+        script = str(Path(L.__file__).resolve())
+        clean = {k: v for k, v in os.environ.items() if k not in self.ENV_KEYS}
+        for given in (None, ""):
+            args = [sys.executable, script, "--root", str(self.w), "claim", "--roadmap", RM]
+            if given is not None:
+                args += ["--session", given]
+            p = subprocess.run(args, capture_output=True, encoding="utf-8", env=clean)
+            self.assertEqual(p.returncode, 3, p.stderr)
+            self.assertIn("세션 번호를 얻지 못했다", p.stdout)
+            self.assertNotIn("session_id unresolved", p.stdout + p.stderr, repr(given))
+
     def test_explicit_session_wins(self):
         self.env(DEVBREW_SPEC_DISTILL_SESSION_ID="session-plan1-a")
         rc, _out = self.cli("claim", "--roadmap", RM, "--session", OTHER)
         self.assertEqual(rc, 0)
         self.assertEqual(self.marker().read_text(encoding="utf-8"), OTHER + "\n")
+
+
+class ReleaseThenClaim(Repo):
+    def marker(self):
+        return L.mpath(self.w, RM).parent / cs.MARKER
+
+    def test_released_marker_is_taken_without_question(self):
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        self.assertEqual(self.cli("release", "--roadmap", RM, "--session", SID)[0], 0)
+        rc, out = self.cli("claim", "--roadmap", RM, "--session", OTHER)
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.strip().splitlines()[-1], "acquired")
+        self.assertEqual(self.marker().read_bytes(), (OTHER + "\n").encode("utf-8"))
+
+    def test_unreleased_marker_is_five(self):
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        rc, out = self.cli("claim", "--roadmap", RM, "--session", OTHER)
+        self.assertEqual(rc, 5)
+        self.assertIn("다른 세션(session-aaaa1111)이 이 로드맵을 지휘하고 있다", out)
+        self.assertEqual(self.marker().read_bytes(), (SID + "\n").encode("utf-8"))
 
 
 class RetiredApproval(Repo):
