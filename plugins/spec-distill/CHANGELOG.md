@@ -9,7 +9,7 @@
 
 ### Changed
 - 리뷰 기록은 모두 로드맵의 기록 브랜치에 쓴다 — 에픽 브랜치에는 쓰지 않고, 에픽 브랜치의 기록은 답으로 읽지 않는다.
-- 머지 앞 절차가 리뷰 상태 스크립트를 부른다 — `qg-review.md` 의 `## 머지 앞 리뷰 상태`, 걸음 지시서 `conducting-step-1.md`(다시 들어오기) · `conducting-step-5.md`(머지 관문)와 `conducting-team.md` · `conducting-manual.md` 의 같은 자리.
+- 머지 앞 절차가 리뷰 상태 스크립트를 부른다 — `qg-review.md` 의 `## 머지 앞 리뷰 상태`, 걸음 지시서 `conducting-step-1.md`(다시 들어오기) · `conducting-step-5.md`(머지 관문)와 `conducting-team.md` · `conducting-manual.md` 의 같은 자리. 「잘못 골랐다」 로 설계 대화에 돌아간 에픽은 고친 설계의 구현 담당자가 돌아오면 `record` 의 `mark` 「다시 구현됨」 을 적는다(`conducting-step-3.md`).
 - 공유 스위트 잠금을 쓰는 쪽을 셋으로 적는다 — 지휘자의 스위트 대조 · 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트(걸음 1 · 5 지시서 · `conductor-dispatch.md` · README).
 - 이름으로 청한 리뷰는 그 대상의 앞 리뷰가 닫힌 뒤에만 열린다. 「에픽을 멈춤」 으로 닫힌 PR 과 표시 없는 「잘못 골랐다」 뒤에도 열지 않는다(D77).
 - spec 승인 앞의 다시 보내기 표지가 그때의 설계문서 커밋을 함께 적고, 설계문서의 `## 지휘 기록` 밖이 고쳐졌을 때만 풀린다.
