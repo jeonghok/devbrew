@@ -1705,6 +1705,13 @@ assert_contains "$(cat "$T/out.txt")" "git remote set-head origin -a" "기본 �
 assert_eq "$(uboriginal --base refs/remotes/origin/main)" "1" "준 기준 · 바꾼 source_brief: 덧붙이기 검사가 거절한다(rc 1)"
 assert_contains "$(cat "$T/out.txt")" "기준 refs/remotes/origin/main 의 사본에서 앞 줄을 바꾸거나 지웠다" "준 기준: 그 기준으로 덧붙이기 검사가 돈다"
 gx "$UB" checkout -q -- "${RD}ub"   # 바꾼 로드맵 · 지운 사본을 되돌린다
+ubsame() { (cd "$UB" && python3 "$RW" original --brief docs/iv/t-brief-interview.md --out "${RD}ub" "$@") > "$T/out.txt" 2>&1; echo $?; }   # 사본이 이미 출처와 같은 쓰지 않는 갈래
+assert_eq "$(ubsame)" "1" "기본 기준을 모름 · original(사본이 이미 같음): 쓰지 않는 갈래도 멈춘다(rc 1)"
+assert_contains "$(cat "$T/out.txt")" "검사 불가 — " "기본 기준을 모름 · original(사본이 이미 같음): 검사 불가라는 사유"
+assert_contains "$(cat "$T/out.txt")" "하지 못했다" "기본 기준을 모름 · original(사본이 이미 같음): 하지 못했다는 사유"
+assert_eq "$(ubsame --base refs/remotes/origin/main)" "0" "준 기준 · original(사본이 이미 같음): rc 0"
+assert_contains "$(cat "$T/out.txt")" "이미 출처와 같다" "준 기준 · original(사본이 이미 같음): 쓰지 않았다는 말"
+assert_contains "$(cat "$T/out.txt")" "알림: 기준 refs/remotes/origin/main 는 사람이 준 것이다" "준 기준 · original(사본이 이미 같음): 사람이 준 기준 알림"
 assert_eq "$(ubcheck)" "3" "기본 기준을 모름: 나무 검사는 rc 3"
 assert_not_contains "$(cat "$T/chk.txt")" "건너뛰었다" "기본 기준을 모름: 「건너뛰었다」 알림이 없다"
 assert_eq "$(ubcheck --base refs/remotes/origin/main)" "0" "준 기준: rc 0"
@@ -1743,6 +1750,15 @@ for cmd in create update original job; do
   assert_eq "$(ubbad $cmd --base=-x)" "2" "--base 가 - 로 시작한다 · $cmd: rc 2"
   assert_contains "$(cat "$T/out.txt")" "--base 는 ref 이름이다" "--base 가 - 로 시작한다 · $cmd: 사유"
 done
+
+# 기본 기준을 아는 레포에서 기본 브랜치가 아닌 커밋을 기준으로 주면 알림이 나온다 — check 와 update 가 그 기준을 검사까지 넘긴다
+gx "$UB" remote set-head origin main
+assert_eq "$(ubcheck --base refs/remotes/origin/main~1)" "0" "기본 기준을 아는 레포 · 다른 커밋을 준 기준: rc 0"
+assert_contains "$(cat "$T/chk.txt")" "알림: 기준 refs/remotes/origin/main~1 는 사람이 준 것이다" "기본 기준을 아는 레포 · 다른 커밋을 준 기준: 알림이 나온다"
+assert_eq "$(ubcheck --base refs/remotes/origin/main)" "0" "기본 기준을 아는 레포 · 같은 커밋을 다른 이름으로 준 기준: rc 0"
+assert_not_contains "$(cat "$T/chk.txt")" "사람이 준 것이다" "기본 기준을 아는 레포 · 같은 커밋을 준 기준: 알림이 없다"
+assert_eq "$(ubupdate --base refs/remotes/origin/main~1)" "4" "기본 기준을 아는 레포 · update --base: 손으로 고칠 것이 있어 rc 4"
+assert_contains "$(cat "$T/out.txt")" "알림: 기준 refs/remotes/origin/main~1 는 사람이 준 것이다" "기본 기준을 아는 레포 · update --base: 검사까지 넘어가 알림이 나온다"
 
 # b2: 기준에 그 경로가 있는데 파일이 아니어서 읽지 못한다 — 검사 불가(조용히 지나가지 않는다)
 fresh bb
