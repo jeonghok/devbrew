@@ -849,6 +849,21 @@ for lit in '보내기 직전에 `send --phase start` 를 부른다' '보낸 뒤�
   once "$MF" "$lit" "mf-calls-script: 명령마다 부르는 때 — ${lit}"
 done
 once "$MF" '`record` 가 내는 첫 줄은 살아 있는 담당자를 모르고 지은 줄이라 그 줄만 보고 다음 명령을 부르지 않는다' "mf-calls-script: record 뒤에는 next --alive 로 다시 본다"
+# worker-ask-before-back (AC8 · 머지 앞 리뷰 지적 7) — 담당자가 옮긴 질문은 back · next 보다 먼저 worker_ask 로 적는다.
+# worker_ask 는 단계 「보냄」 에서만 받아, back 을 먼저 부르면 그 질문을 적지 못하고 「지적 목록을 얻지 못함」 으로 떨어진다.
+# 네 진입점(next 문단 · 명령마다 부르는 때 · 돌아왔을 때의 머지 앞 문단 · 되돌리기 첫머리)마다 worker_ask 가 back 앞에 온다.
+L_wab='받는 즉시 `back` 보다 먼저 `record` 의 `worker_ask` 로 적고 `next` 를 부른다'
+once "$MF" "$L_wab" "worker-ask-before-back: 명령마다 부르는 때의 worker_ask 불릿이 back 보다 먼저 적게 한다"
+once "$MF" '그렇게 멈춘 게 아니면 담당자가 돌아오면 `back` 을 부른다' "worker-ask-before-back: back 불릿이 질문에서 멈춰 돌아온 경우를 뺀다"
+w_at="$(printf '%s\n' "$MF" | grep -nF -- "$L_wab" | head -1 | cut -d: -f1)"
+b_at="$(printf '%s\n' "$MF" | grep -nF -- '담당자가 돌아오면 `back` 을 부른다' | head -1 | cut -d: -f1)"
+[ -n "$w_at" ] && [ -n "$b_at" ] && [ "$w_at" -lt "$b_at" ] && ok "worker-ask-before-back: worker_ask 불릿이 back 불릿 앞에" || no "worker-ask-before-back: worker_ask 불릿이 back 불릿 앞에 없다(worker_ask=${w_at:-없음} · back=${b_at:-없음})"
+once "$MF" 'qg 담당자가 미리 받은 답 밖의 질문에서 멈춰 돌아왔으면 `next` 보다 먼저 `record` 의 `worker_ask` 로 그 질문을 적는다' "worker-ask-before-back: next 를 부르는 때의 문단이 worker_ask 를 먼저 적게 한다"
+once "$BACK" '`back` 을 부르고(미리 받은 답 밖의 질문에서 멈춰 돌아왔으면 `back` 보다 먼저 위 문단대로 `worker_ask` 를 적는다)' "worker-ask-before-back: 돌아왔을 때의 머지 앞 문단"
+L_retwab='담당자가 미리 받은 답 밖의 질문에서 멈춰 돌아왔으면 `back` 을 부르지 않고 먼저 `## 돌아왔을 때` 의 첫 문단대로 `record` 의 `worker_ask` 를 적은 뒤 `next` 를 부른다. 그렇지 않으면 위 `### 보내기` 아래 문단대로 보이고 `back` 을 부른 뒤'
+once "$RET" "$L_retwab" "worker-ask-before-back: 되돌리기 첫머리가 worker_ask 갈래를 back 앞에 둔다"
+o_wa="$(printf '%s\n' "$L_retwab" | awk '{print index($0, "`worker_ask` 를 적은 뒤")}')"; o_bk="$(printf '%s\n' "$L_retwab" | awk '{print index($0, "`back` 을 부른 뒤")}')"
+[ "$o_wa" -gt 0 ] && [ "$o_wa" -lt "$o_bk" ] && ok "worker-ask-before-back: 되돌리기 첫머리에서 worker_ask → back 차례" || no "worker-ask-before-back: 되돌리기 첫머리의 worker_ask · back 차례가 다르다"
 once "$CALL" '그 사실을 「qg 없음」 인자 `--no-qg` 로 `gate` · `next` · `render` 에 넘긴다' "mf-calls-script: qg 없음이면 --no-qg 를 gate · next · render 에 넘긴다"
 TODO_KINDS="$( { grep -oE 'Todo\("[^"]+"' "$SST" | sed 's/^Todo("//; s/"$//'; grep -oE '"할 일 · [^ ]+ [^ ]+ · ' "$SST" | sed 's/^"할 일 · //; s/ · $//'; } | LC_ALL=C sort -u)"
 assert_contains "$TODO_KINDS" '상태 보이기' "mf-calls-script: 스크립트에서 할 일 꼴을 읽었다(끝 줄 상태 보이기 포함)"
