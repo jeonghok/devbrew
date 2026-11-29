@@ -6,6 +6,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -54,6 +55,11 @@ def _wide_repo(root):
     _ok(root, "add", "docs", "src")
     _ok(root, "commit", "-q", "-m", "wide fixture")
     return root
+
+
+def _wide_repo_copy(root):
+    """_wide_repo 와 같은 리포를 root 에 둔다 — 한 번 지은 견본을 복사한다."""
+    return tic._copy_template(_wide_repo, root)
 
 
 def _other_branch(repo):
@@ -328,7 +334,7 @@ class TestWideConfig(unittest.TestCase):
 class TestWidePrepare(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.R = _wide_repo(os.path.join(self.tmp.name, "repo"))
+        self.R = _wide_repo_copy(os.path.join(self.tmp.name, "repo"))
         self.rd = self._new_rd()
 
     def tearDown(self):
@@ -729,7 +735,7 @@ class TestOriginTimeout(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.R = _wide_repo(os.path.join(self.tmp.name, "repo"))
+        self.R = _wide_repo_copy(os.path.join(self.tmp.name, "repo"))
         self.timeouts = []
         real = io_.subprocess.run
 
@@ -1003,8 +1009,7 @@ class _WideRun:
         """리뷰 트리(a.txt 가 `x\\n` 인 git 리포)와 세션 폴더 — 넓으면 계획 파일 끝에 `breadth: <넓이>`.
 
         `wide` 는 거짓(좁게) · 참(`range`) · 넓이 글자(`range` · `intent-docs`)."""
-        os.makedirs(self._tree(), exist_ok=True)
-        tic._git_repo(self._tree())
+        tic._git_repo_copy(self._tree())
         tic._filter_rd(self.rd, **kw)
         if wide:
             with open(os.path.join(self.rd, "intent-plan.txt"), "a", encoding="utf-8") as fh:
@@ -1454,6 +1459,38 @@ class TestWideRender(_WideRun, unittest.TestCase):
         for key in ("breadth", "other_teams", "overlaps"):
             self.assertEqual(block[key], "-", key)
             self.assertIn('\n%s: "-"\n' % key, text)
+
+
+class TestWideTemplateCopy(unittest.TestCase):
+    """복사한 리포끼리 · 견본과 상태를 나누지 않는다."""
+
+    def test_copies_are_isolated(self):
+        tpl = tic._template(_wide_repo)
+        forms = {os.fsencode(tpl), os.fsencode(os.path.realpath(tpl))}
+        with tempfile.TemporaryDirectory() as d:
+            a = _wide_repo_copy(os.path.join(d, "a"))
+            b = _wide_repo_copy(os.path.join(d, "b"))
+            for repo in (a, b):
+                self.assertEqual(tic._git(repo, "diff-files", "--quiet").returncode, 0, repo)
+                leaked = [str(p) for p in Path(repo, ".git").rglob("*")
+                          if p.is_file() and not p.is_symlink()
+                          and any(f in p.read_bytes() for f in forms)]
+                self.assertEqual(leaked, [], repo)
+            head_b = _ok(b, "rev-parse", "HEAD")
+            tic._write("a\n", a, "added.txt")
+            _ok(a, "add", "added.txt")
+            _ok(a, "commit", "-q", "-m", "a")
+            self.assertFalse(os.path.exists(os.path.join(b, "added.txt")))
+            self.assertEqual(_ok(b, "rev-parse", "HEAD"), head_b)
+            self.assertNotEqual(_ok(a, "rev-parse", "HEAD"), head_b)
+            self.assertEqual(_ok(b, "log", "--format=%s"), "wide fixture\ninit")
+            self.assertEqual(sorted(_ok(b, "ls-files").split("\n")),
+                             sorted(["a.txt", "b.txt"] + list(WIDE_FILES)))
+
+
+def tearDownModule():
+    # 이 파일의 견본도 tic 의 장부에 있다 — 지문을 견주고 지우는 일은 tic 이 한다.
+    tic.tearDownModule()
 
 
 if __name__ == "__main__":
