@@ -138,7 +138,7 @@ COMPACT="$(printf '%s\n' "$LOOP" | awk '$0=="### 끊고 잇기"{f=1;next} f&&/^#
 assert_contains "$COMPACT" '`/compact` 와 `/spec-distill:epic-conductor <로드맵>`' "/compact: 두 줄"
 assert_contains "$COMPACT" '커밋하고 기계 상태를 저장한 뒤' "/compact: 저장이 먼저"
 # 끊고 잇기(설계 §3.1 · §3.3 · §3.4) — 비우기는 사용자만 · 다섯 자리 밖에서는 두 줄 없음 · 기다리는 것을 말함 · 지난 시간 보기가 먼저
-for lit in '비우기 · 압축은 사용자만 한다' '두 줄을 주지 않는다' '무엇을 기다리는지' '표지 다시 잡기보다 먼저'; do
+for lit in '비우기 · 압축은 사용자만 한다' '이 다섯 자리 밖에서는 두 줄을 주지 않는다.' '담당자나 돌고 있는 일을 기다리는 중이면 무엇을 기다리는지를 말한다.' '표지 다시 잡기보다 먼저'; do
   assert_contains "$COMPACT" "$lit" "끊고 잇기: 「${lit}」"
 done
 assert_contains "$(cat "$CD")" '표지 다시 잡기보다 먼저' "차례: 돌아온 첫 턴은 지난 시간 보기가 표지 다시 잡기보다 먼저"
