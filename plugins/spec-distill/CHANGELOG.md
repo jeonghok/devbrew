@@ -1,5 +1,23 @@
 # Changelog
 
+## [11.1.0] — 2026-11-29
+
+호출 이름(`/spec-distill:epic-conductor` 등 slash 명령 · skill 이름)은 그대로다.
+
+### Added
+- `scripts/conductor_note.py` — 리더의 자리 글을 쓰고(`write`) 보고(`show`) 기계 상태를 마지막으로 쓴 때부터 지난 시간을 낸다. 쓰기는 표지를 쥔 세션만 한다.
+- `conductor_status.py waiting lower-others` — 다른 세션이 건 질문 창 줄을 내리고 지운 줄을 한 줄씩 낸다.
+- `conductor_sync.py` 의 새 구간 셋 — 앞 세션의 질문 창 내리기 · 세션 담당자 가르기(내 자식 · 다른 터미널의 담당자 · 끝난 담당자) · 지난 시간과 자리 글.
+
+### Changed
+- 끊고 잇기 지시서(`references/conducting-resume.md`)가 「비우고 잇기」 로 바뀌었다 — 자리 글을 쓰고 표지를 푼 뒤 `/clear` 하고 지휘자를 한 줄로 부른다.
+- 끊고 잇기 지시서의 비우기를 권하는 조건 둘째가 다른 세션에서 온 글도 본다(사용자 2026-11-29).
+- 세션 담당자 구간이 다른 터미널의 담당자와 끝난 담당자를 가른다.
+- 원장 명령은 `--session` 을 주지 않으면 이 세션의 번호를 스스로 읽고, 빈 `--session` 은 없는 번호로 멈춘다.
+- 차례(`references/conducting.md`)와 걸음 1 · 3 · 4 · 6 지시서 · 지휘자 skill 이 끊고 잇기 지시서를 가리킨다.
+- 리더 역할 문서(`templates/team/role-leader.md`)에 끊고 잇기 두 줄이 늘었다. 이미 깐 레포는 `docs/superpowers/roadmaps/leader/CLAUDE.md` 에 두 줄을 손으로 더한다.
+- 앞 판(9.4.0)이 손 절차를 가리키는 문서(`redecompose.md` · `epic-handoff.md` · `proceed-gate.md` · `qg-review.md`)를 고쳤던 것을 그 판 항목에 적지 못했다. 이 줄이 대신 적는다.
+
 ## [11.0.0] — 2026-11-29
 
 호출 이름(`/spec-distill:epic-conductor` 등 slash 명령 · skill 이름)은 그대로다.
