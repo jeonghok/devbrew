@@ -169,6 +169,8 @@ assert_contains "$RMF" '`type: roadmap-review` 문서는 다른 팀 기록에 �
 assert_contains "$RMF" '`다른 컴퓨터의 작업은 볼 수 없음 · 이 컴퓨터의 올리지 않은 브랜치는 이름과 겹치는 파일만 본다`' "README(R8 AC11): 「확인 못 함」 의 새 고정 줄"
 assert_contains "$RMF" '`올린 브랜치인지 가르지 못해 로컬 브랜치 <n>개의 내용을 읽지 않았다`' "README(R8 AC11): 가르는 물음이 실패한 실행의 줄"
 assert_not_contains "$RMF" '다른 컴퓨터와 올리지 않은 작업' "README(R8 AC11) 음성: 옛 고정 줄의 글이 없다(양성 짝: 새 고정 줄)"
+assert_contains "$(grep -F -- '**다른 팀 읽기.**' "$PROC")" ' · `다른 컴퓨터의 작업은 볼 수 없음 · 이 컴퓨터의 올리지 않은 브랜치는 이름과 겹치는 파일만 본다` · ' "절차 문서(R8 AC11): 다른 팀 읽기의 못 보는 것 목록에 새 고정 줄"
+assert_not_contains "$PF" '다른 컴퓨터와 올리지 않은 작업' "절차 문서(R8 AC11) 음성: 옛 고정 줄의 글이 없다(양성 짝: 새 고정 줄)"
 assert_contains "$RMF" '넘겨받은 답을 읽지 못함 — <사유>' "README: 읽지 못함 알림"
 assert_contains "$RMF" '파일을 읽지 못하면(여섯 가지 사유)' "README(R8 AC9): 넘겨받은 답의 읽지 못하는 사유는 여섯(입출력 오류 포함)"
 assert_not_contains "$RMF" '(다섯 가지 사유)' "README(R8 AC9) 음성: 입출력 오류가 없던 옛 사유 수가 없다(양성 짝: 여섯 가지 사유)"
