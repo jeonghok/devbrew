@@ -501,6 +501,29 @@ class TestQgAnsweredEdges(unittest.TestCase):
             self.assertEqual(e.notice_text().splitlines(),
                              ["읽지 못한 기록 1개: main:%s" % rpath(bad)], odd)
 
+    def test_legacy_merged_pr_records_read(self):
+        # 옛 자동 자리 `merged-pr<번호>` 의 기록(도는 중이던 로드맵에 남은 것 — qg-review.md 「쌓인 기록」 의
+        # 옛 자리 글자)은 이름 틀 안이다 — 그 기록 하나 때문에 다른 기록의 답이 모두 빠지지 않는다
+        asked = rname("F7", "asked")
+        legacy = [rname("F5", "merged-pr323"), rname("roadmap", "merged-pr345"), rname("F5", "merged-pr332-2")]
+        e = Env(self)
+        commit_files(e.repo, {rpath(asked): good_record(), **{rpath(n): good_record() for n in legacy}})
+        p = e.run(["main"])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn(asked + "#1", self.keys(e))
+        self.assertEqual(sorted(self.keys(e)), sorted([asked + "#1"] + [n + "#1" for n in legacy]))
+        self.assertEqual(e.notice_text(), "")
+        # 짝 — 옛 자리를 흉내 낸 틀 밖 이름은 여전히 어느 답도 넘기지 않는다
+        for odd in ("merged-pr", "merged-prx", "merged-pr12a", "merged", "merged-12", "merged-pr-12"):
+            e = Env(self)
+            bad = rname("F5", odd)
+            commit_files(e.repo, {rpath(asked): good_record(), rpath(bad): good_record()})
+            p = e.run(["main"])
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(e.entries(), [], odd)
+            self.assertEqual(e.notice_text().splitlines(),
+                             ["읽지 못한 기록 1개: main:%s" % rpath(bad)], odd)
+
     def test_doc_name_template_sites_read(self):
         # 지휘 절차(qg-review.md 「### 기록 파일」)의 이름 틀에 적힌 자리 글자마다 꼴을 채운 이름이 이름 틀 안이다
         doc = os.path.join(HERE, "..", "skills", "epic-conductor", "references", "qg-review.md")

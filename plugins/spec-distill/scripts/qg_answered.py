@@ -55,8 +55,10 @@ TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}|-")
 # 「전에 한 답」 둘째 칸만 더 받는 꼴 — qg 가 자기 답 폴더의 답에 쓰는 시각.
 # 기록의 `- 답한 때:` 줄은 TIME_RE 만 받는다.
 PRIOR_QG_TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+# 자리 `merged-pr<번호>` 는 옛 자동 자리 — 도는 중이던 로드맵에 남은 기록을 읽기만 한다(새로 쓰지 않는다).
 NAME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-(?P<target>[A-Z][0-9]+[a-z]?|roadmap)-"
-                     r"(?:spec|(?:premerge|recheck)-(?:pr[0-9]+|" + TEAM_TARGET + r")|end|asked)"
+                     r"(?:spec|(?:premerge|recheck)-(?:pr[0-9]+|" + TEAM_TARGET + r")|end|asked"
+                     r"|merged-pr[0-9]+)"
                      r"(?:-[0-9]+)?\.md")
 ALL_TARGETS = None
 NOTICE_FAIL = "[qg_answered] 알림 파일을 쓰지 못했다 — 알림은 위 줄뿐이다"
