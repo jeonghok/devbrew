@@ -38,6 +38,13 @@ git clone -q "$_RD_TPL/A" "$_RD_TPL/R"
 rm -rf "$_RD_TPL/R/.git/logs"   # clone 의 reflog 가 견본 경로를 적는다 — 사본에 견본 경로가 남지 않게 지운다
 g "$_RD_TPL/R" checkout -q -b feature
 
+tpl_git_state() {   # tpl_git_state <리포> — 로컬 git 설정과 .git/hooks 의 이름 · 내용 체크섬
+  git -C "$1" config --list --local
+  (cd "$1/.git/hooks" 2>/dev/null && find . ! -type d -exec cksum {} + | LC_ALL=C sort)
+}
+_RD_GIT_A=$(tpl_git_state "$_RD_TPL/A")
+_RD_GIT_R=$(tpl_git_state "$_RD_TPL/R")
+
 mkfix() {
   local d; d=$(mktemp -d "$ROOT/fix.XXXXXX")
   A="$d/A"; R="$d/R"; D="$d/out"; C0="$_RD_C0"
@@ -1407,7 +1414,8 @@ copy_is_own() {   # copy_is_own <사본 A> <사본 R> <이름> — R 의 origin 
 }
 
 # mkfix 가 주는 A · R 은 견본의 사본이다 — 사본끼리, 사본과 견본이 상태를 나누지 않는다.
-# 목록 맨 끝에 두어 앞 케이스들이 견본의 HEAD 를 옮겼는지(커밋) · 작업 트리를 바꿨는지 · worktree 를 등록했는지도 본다.
+# 목록 맨 끝에 두어 앞 케이스들이 견본의 HEAD 를 옮겼는지(커밋) · 작업 트리를 바꿨는지 · worktree 를 등록했는지 ·
+# 로컬 git 설정이나 .git/hooks 를 바꿨는지도 본다.
 case_mkfix_copies_are_isolated() {
   echo "[mkfix 사본 — 사본끼리 · 견본과 상태를 나누지 않는다]"
   local a1 r1 c
@@ -1428,6 +1436,8 @@ case_mkfix_copies_are_isolated() {
     "$C0 $C0" "견본 A · R 의 HEAD 는 c0 그대로다"
   assert_eq "$(git -C "$_RD_TPL/A" --no-optional-locks status --porcelain --untracked-files=all 2>&1; git -C "$_RD_TPL/R" --no-optional-locks status --porcelain --untracked-files=all 2>&1)" \
     "" "견본 A · R 의 작업 트리는 깨끗하다"
+  assert_eq "$(tpl_git_state "$_RD_TPL/A")" "$_RD_GIT_A" "견본 A 의 로컬 git 설정 · hooks 는 지은 때 그대로다"
+  assert_eq "$(tpl_git_state "$_RD_TPL/R")" "$_RD_GIT_R" "견본 R 의 로컬 git 설정 · hooks 는 지은 때 그대로다"
 }
 
 case_session_includes_untracked

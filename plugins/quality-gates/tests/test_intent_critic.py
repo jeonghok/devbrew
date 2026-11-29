@@ -60,16 +60,33 @@ _TEMPLATE_BASE = None
 _TEMPLATES = {}
 
 
+def _entry_print(p):
+    """경로 하나의 지문 — 링크는 대상 글자, 보통 파일은 내용의 sha256, 폴더는 표지만."""
+    if os.path.islink(p):
+        return ("link", os.readlink(p))
+    if os.path.isfile(p):
+        return ("file", hashlib.sha256(Path(p).read_bytes()).hexdigest())
+    return ("dir", "")
+
+
 def _template_fingerprint(path):
-    """견본 리포의 지문 — HEAD · 작업 트리 상태 · `.git` 밖 경로 목록. 시험이 견본을 고치면 달라진다."""
+    """견본 리포의 지문 — HEAD · 작업 트리 상태 · `.git` 밖 모든 경로(보통 파일은 내용 해시, 링크는 대상) ·
+    `.git/config` 바이트 · `.git/hooks` 의 이름과 내용 해시. 시험이 견본의 이 자리를 고치면 달라진다 —
+    `.git` 안의 다른 자리(HEAD 밖 ref · 객체 · index · info)는 재지 않는다."""
     head = _git(path, "rev-parse", "HEAD").stdout.strip()
     status = _git(path, "status", "--porcelain", "--untracked-files=all").stdout
-    names = []
+    entries = []
     for d, dirs, files in os.walk(path):
         if d == path:
             dirs[:] = [x for x in dirs if x != ".git"]
-        names.extend(os.path.relpath(os.path.join(d, n), path) for n in dirs + files)
-    return (head, status, tuple(sorted(names)))
+        for n in dirs + files:
+            p = os.path.join(d, n)
+            entries.append((os.path.relpath(p, path),) + _entry_print(p))
+    config = Path(path, ".git", "config").read_bytes()
+    hooks_dir = os.path.join(path, ".git", "hooks")
+    hooks = tuple((n,) + _entry_print(os.path.join(hooks_dir, n))
+                  for n in sorted(os.listdir(hooks_dir))) if os.path.isdir(hooks_dir) else None
+    return (head, status, tuple(sorted(entries)), config, hooks)
 
 
 def _template(builder):
