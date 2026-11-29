@@ -64,7 +64,9 @@ def _teams_repo(root):
       c0 ── m1(feature/merged 의 merge) ── m2(feature/squashed 를 한 커밋으로) ── m3(feature/rebased 를 새 커밋으로)
     feature/mine(c0 위: k1 · k2) · feature/mine-next(k2 위: n1) · feature/other(c0 위: o1)
     feature/far(c0 위: f1) · feature/merged(g1) · feature/squashed(s1 · s2) · feature/rebased(r1)
-    refs/remotes/origin/feature/other = feature/other. 체크아웃은 feature/mine.
+    다른 팀 브랜치(merged · squashed · rebased · other · far · mine-next)는 같은 끝에
+    refs/remotes/origin/<이름> 이 선 올린 브랜치다 — 내용을 읽는 다른 작업. 리뷰 브랜치 feature/mine
+    에는 원격 사본이 없다. 체크아웃은 feature/mine.
     """
     os.makedirs(root, exist_ok=True)
     clock = _Clock()
@@ -110,9 +112,16 @@ def _teams_repo(root):
     shas["m3"] = _commit(root, clock, "m3", {"r.txt": "r\n"})
     _run(root, "update-ref", DEFAULT_REF, shas["m3"])
     _run(root, "symbolic-ref", "refs/remotes/origin/HEAD", DEFAULT_REF)
-    _run(root, "update-ref", "refs/remotes/origin/feature/other", shas["o1"])
+    for name, key in (("merged", "g1"), ("squashed", "s2"), ("rebased", "r1"), ("other", "o1"),
+                      ("far", "f1"), ("mine-next", "n1")):
+        _pushed(root, "feature/" + name, shas[key])
     _run(root, "checkout", "-q", "feature/mine")
     return shas
+
+
+def _pushed(repo, name, sha):
+    """`refs/remotes/origin/<name>` 을 `sha` 에 세운다 — 그 브랜치를 올린 브랜치로(내용을 읽는 다른 작업)."""
+    _run(repo, "update-ref", "refs/remotes/origin/" + name, sha)
 
 
 class _NotARepo:
@@ -341,6 +350,7 @@ class TestOtherWork(_Fixture):
         tic._write("s\n", repo, "sig.txt")
         _run(repo, "add", "sig.txt")
         _run(repo, "commit", "-q", "-S", "-m", "signed", when=when)
+        _pushed(repo, "feature/signed", _run(repo, "rev-parse", "HEAD").strip())
         _run(repo, "checkout", "-q", "feature/mine")
         _run(repo, "config", "log.showSignature", "true")
         # 양성 대조 — 이 설정에서 git 은 서명 글을 이름 목록 앞에 실제로 낸다.
@@ -1160,6 +1170,7 @@ class TestCollectGitForms(_Fixture):
         glob_tip = _commit(repo, clock, "glob", {
             "team/*.md": "star-token\n", "team/b.md": "b-only-token\n",
             ":(top)x.md": tic._fm(roadmap="docs/rm/two/roadmap.md") + "# glob-intent-token\n"})
+        _pushed(repo, "feature/glob", glob_tip)
         _run(repo, "checkout", "-q", "feature/mine")
         # 리뷰 트리에 rev 와 같은 이름의 파일(ref 이름 · 다른 브랜치 끝과 merge-base 의 sha) — rev 뒤를
         # `--` 로 닫지 않은 호출은 「both revision and filename」 rc 128 로 드러난다(T4-6).
@@ -1518,15 +1529,19 @@ class TestSameNameRemote(_Fixture):
                 self.assertIn(FOLDED, _block(text, ot.HEAD_WORK))
 
     def test_other_remote_name_also_folds(self):
+        """origin 밖 원격(upstream)의 사본도 같은 이름으로 가른다 — 픽스처의 origin 사본(같은 끝)과 함께 둘을
+        묶고, 끝 · 로컬 끝이 같은 두 원격 후보는 이름이 앞선 origin 한 줄이 된다."""
         repo, shas = self._fresh()
         newer = _commit_off(repo, shas["f1"], {"z.txt": "z2\n"}, 50)
         _far_local(repo, shas["f1"], newer, remote="upstream")
         text = _collect(repo, names={"z.txt"})["text"]
-        head = _head_line(text, "### upstream/feature/far ")
-        self.assertTrue(head.startswith("### upstream/feature/far · %s · " % shas["f1"][:7]), head)
+        head = _head_line(text, "### origin/feature/far ")
+        self.assertTrue(head.startswith("### origin/feature/far · %s · " % shas["f1"][:7]), head)
         self.assertTrue(head.endswith(" · " + MARK), head)
         self.assertNotIn("### feature/far ", text)
-        self.assertIn(FOLDED, text)
+        self.assertNotIn("### upstream/feature/far ", text)
+        self.assertIn("같은 이름의 원격 사본 2개를 로컬 브랜치와 한 작업으로 묶었다",
+                      _block(text, ot.HEAD_WORK))
 
     def test_range_and_pr_same_rule(self):
         repo, shas = self._fresh()
@@ -1571,8 +1586,9 @@ class TestTopicSiblings(_Fixture):
         repo, shas = self._fresh()
         a = _commit_off(repo, shas["c0"], {"a.txt": "a\nsib-a\n"}, 50)
         b = _commit_off(repo, a, {"a.txt": "a\nsib-a\nsib-b\n"}, 51)
-        _run(repo, "branch", "feature/sib-a", a)
-        _run(repo, "branch", "feature/sib-b", b)
+        for name, sha in (("feature/sib-a", a), ("feature/sib-b", b)):
+            _run(repo, "branch", name, sha)
+            _pushed(repo, name, sha)
         before = _collect(repo, names={"a.txt"})["text"]
         self.assertIn("feature/sib-a", "".join(ot.summary(before)[0]))
         text = _collect(repo, names={"a.txt"}, siblings={"feature/sib-a", "feature/sib-b"})["text"]

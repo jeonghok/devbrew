@@ -44,6 +44,8 @@ class TestReviewRecordsSkipped(unittest.TestCase):
     def _commit(self):
         _git(self.repo, "add", "-A")
         _git(self.repo, "commit", "-q", "-m", "work")
+        # 올린 브랜치로 세운다 — 올리지 않은 브랜치는 문서를 읽지 않아 리뷰 기록 빼기를 재지 못한다.
+        _git(self.repo, "update-ref", "refs/remotes/origin/feature/x", "HEAD")
         _git(self.repo, "checkout", "-q", "main")
 
     def _text(self):

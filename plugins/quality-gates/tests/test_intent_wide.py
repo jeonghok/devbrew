@@ -63,6 +63,8 @@ def _other_branch(repo):
     _ok(repo, "checkout", "-q", "-b", "feature/other")
     tic._write("x = 2\n", repo, "src", "a.py")
     _ok(repo, "commit", "-q", "-am", "other")
+    # 올린 브랜치로 세운다 — 올리지 않은 브랜치는 이름과 겹치는 파일만 실려 내용을 읽는 다른 작업이 아니다.
+    _ok(repo, "update-ref", "refs/remotes/origin/feature/other", _ok(repo, "rev-parse", "HEAD"))
     _ok(repo, "checkout", "-q", "main")
     if _ok(repo, "remote"):
         raise AssertionError("이 리포에 원격이 있으면 열린 PR 조회가 네트워크에 닿는다")
