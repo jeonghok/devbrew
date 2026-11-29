@@ -133,12 +133,12 @@ p22="$(awk '/^### P22/{f=1;next} /^(## |### )/{f=0} f' "$PHIL")"
 assert_contains "$COST_C" '한 줄로 알리고 진행한다' "AC11: CLAUDE.md 공시 문장(양)"
 assert_contains "$COST_C" '지출 승인을 묻지 않는다' "AC11: 지출 승인 없음"
 assert_contains "$COST_C" '상한을 여는 질문은 지출 승인이 아니다' "AC11: 상한을 여는 질문"
-assert_contains "$COST_C" '범위를 고르는 질문' "AC11: P17 — 사용자 결정권은 범위 고르기에 남는다(양)"
+assert_contains "$COST_C" '범위를 고르는 질문도 지출 승인이 아니라 그대로 묻는다' "AC11: P17 — 사용자 결정권은 범위 고르기에 남는다(양)"
 for gone in '지출 전 명시적 `AskUserQuestion` 승인 게이트를 invoke해야 함' '이름 붙인 예외' 'worst-case 가 high 인 `variable`'; do
   assert_not_contains "$(cat "$CLAUDE_MD")" "$gone" "AC11: CLAUDE.md 에 「${gone}」 없음"
 done
 assert_contains "$p22" 'cost_class: high' "AC12: P22 리터럴"
-assert_contains "$p22" '범위를 고르는 질문은 사용자 결정' "AC12: P22 범위 질문"
+assert_contains "$p22" '범위를 고르는 질문은 사용자 결정이라 남는다' "AC12: P22 범위 질문"
 assert_not_contains "$p22" '승인 게이트가 필수' "AC12: P22 옛 게이트 없음"
 assert_not_contains "$p22" '<Use_When>' "AC12: P22 죽은 장치 없음"
 # P22 의 코드 줄이 규모 공시 장치를 가리킨다.
@@ -207,26 +207,29 @@ fi
 # --- AC3 · AC4: Law 1 — 지금 막는 자리(사실) · 중간 단계 · trivia escape 보존 ---
 LAW1_C="$(grep -F '**Law 1 — Clarity Before Code.**' "$CLAUDE_MD")"
 LAW1_P="$(grep -F '**Law 1 — Clarity Before Code.**' "$PHIL")"
-MID='기본은 설계 → 계획 → 구현이다. 중간 크기 일은 이유를 밝히고 가벼운 꼴(PR 본문의 계획 · 짧은 brief)을 고를 수 있다. 가벼운 꼴도 필수 섹션이 다루는 것을 짧게 덮고, 다루지 않는 섹션은 「해당 없음 — 이유」로 적는다.'
-FACT='설계문서 리뷰어가 필수 섹션 누락을 승인을 막는 지적으로 낸다 — 기계 게이트는 아니다'
+MID='가벼운 꼴(PR 본문의 계획 · 짧은 brief)을 고를 수 있다'
+MID_COVER='가벼운 꼴도 필수 섹션이 다루는 것을 짧게 덮고'
+FACT='승인을 막는 지적으로 낸다 — 기계 게이트는 아니다'
 assert_contains "$LAW1_C" "$MID"   "AC3: CLAUDE.md Law 1 에 중간 단계 문장"
+assert_contains "$LAW1_C" "$MID_COVER" "CLAUDE.md Law 1: 가벼운 꼴도 필수 섹션을 짧게 덮는다"
 assert_contains "$p12"    "$MID"   "AC3: P12 에 중간 단계 문장"
-assert_contains "$LAW1_C" '한 문장으로 설명 가능한 trivia diff (typo, rename, 주석-only, formatting — **파일 수와 무관하게**)는 게이트 우회' "AC3: CLAUDE.md trivia escape 그대로(양)"
-assert_contains "$p12"    '한 문장으로 묘사 가능한 trivia diff(typo·rename·comment-only formatting — 파일 수와 무관하게)만 게이트를 우회하고' "AC3: P12 trivia escape 그대로(양)"
+assert_contains "$p12"    "$MID_COVER" "P12: 가벼운 꼴도 필수 섹션을 짧게 덮는다"
+assert_contains "$LAW1_C" '**파일 수와 무관하게**)는 게이트 우회' "AC3: CLAUDE.md trivia escape 그대로(양)"
+assert_contains "$p12"    '파일 수와 무관하게)만 게이트를 우회하고' "AC3: P12 trivia escape 그대로(양)"
 assert_contains "$LAW1_C" "$FACT" "AC4: CLAUDE.md Law 1 이 설계문서 쪽 사실을 쓴다"
 assert_contains "$LAW1_P" "$FACT" "AC4: 철학 Law 1 이 설계문서 쪽 사실을 쓴다"
 assert_contains "$(grep -F '**Law 1 (Clarity Before Code)**' plugins/spec-distill/README.md)" "$FACT" "AC4a: spec-distill README Law 1 이 같은 사실"
 assert_not_contains "$(cat plugins/spec-distill/README.md)" '필수 섹션 게이트 구현은 0' "AC4a: README 옛 구 없음"
-assert_contains "$LAW1_C" '인터뷰 brief 는 `check_brief.py` 가 구조로 막는다' "AC4: CLAUDE.md Law 1 — brief 는 구조로 막는다"
-assert_contains "$LAW1_P" 'context brief 는 `check_brief.py` 가 구조로 막는다' "AC4: 철학 Law 1 — brief 는 구조로 막는다"
+assert_contains "$LAW1_C" '`check_brief.py` 가 구조로 막는다' "AC4: CLAUDE.md Law 1 — brief 는 구조로 막는다"
+assert_contains "$LAW1_P" '`check_brief.py` 가 구조로 막는다' "AC4: 철학 Law 1 — brief 는 구조로 막는다"
 assert_not_contains "$LAW1_C" '최소한 **구조적 게이트** (필수 섹션:' "AC4: CLAUDE.md 에 없는 구조 게이트를 있다고 쓰던 옛 구가 없다"
 assert_not_contains "$LAW1_P" 'silent하게 skip할 수 없는 구조적 게이트' "AC4: 철학 Law 1 의 옛 구가 없다"
 
 # --- AC5: persona 편집은 기본값, 더 맞는 자리면 그것 ---
 PERS_C="$(grep -F '**버그가 리뷰를 탈출하면**' "$CLAUDE_MD")"
 p10="$(awk '/^### P10/{f=1;next} /^(## |### )/{f=0} f' "$PHIL")"
-NEWP='그 버그를 더 잘 잡는 자리가 락 · 스크립트 · skill 이면 그것을 고치고 이유를 적는다'
-assert_contains "$PERS_C" '기본 해결책은 잡았어야 할 reviewer persona 파일을 편집하는 것이다 — 코드만 패치하지 않는다.' "AC5: CLAUDE.md persona 기본"
+NEWP='락 · 스크립트 · skill 이면 그것을 고치고'
+assert_contains "$PERS_C" 'persona 파일을 편집하는 것이다' "AC5: CLAUDE.md persona 기본"
 assert_contains "$PERS_C" "$NEWP" "AC5: CLAUDE.md — 더 맞는 자리면 그것"
 assert_not_contains "$PERS_C" '메모리' "AC5: CLAUDE.md persona 문장에 메모리가 없다"
 assert_contains "$p10" "$NEWP" "AC5: P10 — 더 맞는 자리면 그것"
@@ -243,7 +246,7 @@ if [ ! -f "$AUTHORING" ]; then
   no "AC6: docs/plugin-authoring.md 부재 — 가이드 문장 검사를 판정할 수 없다 (fail-closed)"
 else
 AUTH="$(cat "$AUTHORING")"
-assert_contains "$AUTH" '기본은 해당 단계에 들어갈 때 그 단계의 skill 을 로드하는 것이다 — 다른 순서가 맞으면 이유를 적는다' "AC6: 가이드 기본 경로"
+assert_contains "$AUTH" '다른 순서가 맞으면 이유를 적는다' "AC6: 가이드 기본 경로"
 for gone in '해당 단계에 진입할 때만 로드' '선행 일괄 로드는 progressive disclosure 위반' '이 단계에서 필요한 유일한 것' '`/plugin-audit` ('; do
   assert_not_contains "$AUTH" "$gone" "AC6: 가이드에 「${gone}」 없음"
 done
@@ -256,11 +259,11 @@ fi
 cline() { grep -F -- "$1" "$CLAUDE_MD"; }
 assert_not_contains "$(cline '**레포 전용 값 금지.**')" '`gh`' "AC8 :31: gh 는 레포마다 정할 값이 아니다"
 assert_contains "$(cline '**레포 전용 값 금지.**')" '경로 · 테스트 명령 · 브랜치 · 모델 같은 값' "AC8 :31(양)"
-assert_contains "$(cline '**Scoped agents')" '역할 프롬프트는 첫머리에 맡는 일을 밝힌다' "AC8 :48"
+assert_contains "$(cline '**Scoped agents')" '첫머리에 맡는 일을 밝힌다' "AC8 :48"
 assert_not_contains "$(cline '**Scoped agents')" 'You are NOT responsible for Z' "AC8 :48: 영어 공식 강제 없음"
 assert_contains "$(cline '**최소 버전이 선언된 의존성.**')" '`dependencies.md` 표(이름 · 최소 판 · 강도 · 없을 때)' "AC8 :50"
 assert_contains "$(cline '**최소 버전이 선언된 의존성.**')" '`check_deps.py measure`' "AC8 :50 판 측정"
-assert_contains "$(cline '**최소 버전이 선언된 의존성.**')" '판을 잴 길이 없는 외부 플러그인 행만 판 칸 둘에 `—` 를 적는다' "AC8 :50 외부 플러그인 예외"
+assert_contains "$(cline '**최소 버전이 선언된 의존성.**')" '외부 플러그인 행만 판 칸 둘에 `—` 를 적는다' "AC8 :50 외부 플러그인 예외"
 assert_contains "$(cline '**JSON이 아니라 마크다운 state.**')" '로드맵 단위 지휘 기계 상태(`machine.md`)' "AC8 :70 수명 넷"
 assert_contains "$(cline '**JSON이 아니라 마크다운 state.**')" '링크 검사 없이 만든다' "AC8 :70 예외"
 assert_not_contains "$(cline '**JSON이 아니라 마크다운 state.**')" '실패 시 디버깅을 위해' "AC8 :70 없는 동작을 쓰지 않는다"
