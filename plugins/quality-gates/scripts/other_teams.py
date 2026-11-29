@@ -55,6 +55,10 @@ LINE_NO_EPIC = "로드맵 %s 를 읽었지만 에픽 블록을 찾지 못함 —
 LINE_PR_LIMIT = "열린 PR 이 조회 상한에 닿아 일부를 못 봤을 수 있다"
 LINE_DIVERGED = "같은 이름의 원격 사본이 갈라져 있다 — %s"
 LINE_FOLDED = "같은 이름의 원격 사본 %d개를 로컬 브랜치와 한 작업으로 묶었다"
+# 원격 후보(앞섬 · 리뷰 범위 밖 갈라짐으로 남긴 원격 사본)의 작업 줄 표시 · 작업 줄이 없는 그 후보의 수 줄.
+MARK_LOCAL_COMMITS = "원격에 없는 로컬 커밋은 파일 이름만 겹침에 넣었다 — 내용은 읽지 않았다"
+LINE_LOCAL_COMMITS = ("원격에 없는 로컬 커밋이 있는 브랜치 %d개 — 겹침 · 의도 문서 없음 · "
+                      "그 커밋은 내용을 읽지 않았다")
 LINE_SIBLINGS = "토픽 리뷰의 형제 브랜치 %d개를 다른 팀에서 뺐다 — 이번 리뷰 범위다"
 LINE_REVIEW_RECORDS = "리뷰 기록 %d개는 다른 팀 근거로 싣지 않았다"
 LINE_TIMEOUTS = "git 읽기 %d번이 시간 한도 %d초를 넘겨 그 읽기를 확인 못 함"
@@ -142,11 +146,16 @@ def _ancestor(repo: str, older: str, newer: str) -> Optional[bool]:
     return proc.returncode == 0
 
 
-def _same_name_drops(repo: str, refs: List[tuple]) -> tuple:
-    """같은 이름의 원격 사본을 가른다 → (버릴 ref 이름들, 묶은 수, 갈라진 로컬 이름들).
+def _same_name_drops(repo: str, refs: List[tuple], end: str) -> tuple:
+    """같은 이름의 원격 사본을 가른다 → (버릴 ref 이름들, 묶은 수, 갈라진 로컬 이름들, carry).
 
-    원격이 로컬의 조상이면 원격을, 로컬이 원격의 조상이면 로컬을 버리고 묶음으로 센다. 서로
-    조상이 아니면 원격을 버리고 로컬 이름을 갈라짐에 남긴다. git 이 답하지 못하면 둘 다 둔다.
+    `carry` 는 남긴 원격 ref(전체 이름) → 그 로컬 끝 sha 다. 원격에 올라간 글은 읽고 로컬에만 있는
+    커밋은 바뀐 파일 이름만 겹침에 넣는다 — 로컬이 앞서면(원격이 로컬의 조상) 로컬을 버리고 원격을
+    남겨 carry 에 싣고 묶음으로 센다. 로컬이 원격의 조상이면 로컬을 버리고 묶음으로 센다. 서로 조상이
+    아니면(갈라짐) 로컬 끝이 리뷰 끝(`end`)에 드는지 한 번 더 묻는다 — 들거나 git 이 답하지 못하면
+    원격을 버리고 로컬을 남긴다(리뷰받는 브랜치의 옛 글을 읽지 않는다). 들지 않으면 로컬을 버리고
+    원격을 남겨 carry 에 싣는다. 갈라진 쌍은 묶음으로 세지 않고 로컬 이름을 갈라짐에 남긴다.
+    원격이 로컬의 조상인지 git 이 답하지 못하면 둘 다 둔다.
     """
     local: dict = {}
     for ref, sha in refs:
@@ -155,6 +164,7 @@ def _same_name_drops(repo: str, refs: List[tuple]) -> tuple:
     drops: set = set()
     folded = 0
     diverged: set = set()
+    carry: dict = {}
     for ref, sha in refs:
         if not ref.startswith(_REMOTES):
             continue
@@ -164,7 +174,8 @@ def _same_name_drops(repo: str, refs: List[tuple]) -> tuple:
         local_ref, local_sha = local[name]
         remote_old = _ancestor(repo, sha, local_sha)
         if remote_old:
-            drops.add(ref)
+            drops.add(local_ref)
+            carry[ref] = local_sha
             folded += 1
         elif remote_old is None:
             continue
@@ -174,16 +185,23 @@ def _same_name_drops(repo: str, refs: List[tuple]) -> tuple:
                 drops.add(local_ref)
                 folded += 1
             elif local_old is False:
-                drops.add(ref)
                 diverged.add(name)
-    return drops, folded, sorted(diverged)
+                if _ancestor(repo, local_sha, end) is False:
+                    drops.add(local_ref)
+                    carry[ref] = local_sha
+                else:
+                    drops.add(ref)
+    return drops, folded, sorted(diverged), carry
 
 
-def _tips(repo: str, notes: Optional[dict] = None) -> Optional[List[tuple]]:
-    """`(이름, sha, 시각)` — 끝 커밋 하나에 한 줄(로컬 브랜치 이름이 이긴다). 읽지 못하면 None.
+def _tips(repo: str, end: str, notes: Optional[dict] = None) -> Optional[List[dict]]:
+    """후보 `{"name", "sha", "time", "local_sha", "unpushed"}` — 끝 커밋 하나에 하나. 읽지 못하면 None.
 
-    같은 이름의 원격 사본은 sha 로 접기 전에 가른다(`_same_name_drops`). `notes` 가 있으면
-    `notes["folded"]`(묶은 수) · `notes["diverged"]`(갈라진 로컬 이름들)를 채운다.
+    같은 이름의 원격 사본은 sha 로 접기 전에 가른다(`_same_name_drops` — 리뷰 끝 `end` 를 넘긴다).
+    `local_sha` 는 앞섬 · 리뷰 범위 밖 갈라짐으로 남긴 원격 후보의 로컬 끝, 아니면 None. 끝이 같은
+    후보 가운데 그런 원격 후보가 이기고(로컬 끝을 잃지 않게), 다음은 로컬 브랜치 이름이 이긴다.
+    `notes` 가 있으면 `notes["folded"]`(묶은 수) · `notes["diverged"]`(갈라진 로컬 이름들) ·
+    `notes["push_unknown"]` 을 채운다.
     """
     proc = _git(repo, "for-each-ref",
                 "--format=%(refname)%00%(objectname)%00%(committerdate:unix)",
@@ -198,10 +216,11 @@ def _tips(repo: str, notes: Optional[dict] = None) -> Optional[List[tuple]]:
         if fields[0].startswith(_REMOTES) and fields[0].endswith("/HEAD"):
             continue
         rows.append(fields)
-    drops, folded, diverged = _same_name_drops(repo, [(f[0], f[1]) for f in rows])
+    drops, folded, diverged, carry = _same_name_drops(repo, [(f[0], f[1]) for f in rows], end)
     if notes is not None:
         notes["folded"] = folded
         notes["diverged"] = diverged
+        notes["push_unknown"] = 0
     chosen = {}
     for ref, sha, when in rows:
         if ref in drops:
@@ -212,10 +231,15 @@ def _tips(repo: str, notes: Optional[dict] = None) -> Optional[List[tuple]]:
             stamp = int(when)
         except ValueError:
             stamp = 0
-        rank = (0 if local else 1, name)
-        if sha not in chosen or rank < chosen[sha][0]:
-            chosen[sha] = (rank, name, stamp)
-    return [(name, sha, stamp) for sha, (_rank, name, stamp) in chosen.items()]
+        rank = (0 if ref in carry else 1 if local else 2, name)
+        if sha not in chosen or rank < chosen[sha]["rank"]:
+            chosen[sha] = {"rank": rank, "name": name, "sha": sha, "time": stamp,
+                           "local_sha": carry.get(ref), "unpushed": False}
+    out = []
+    for tip in chosen.values():
+        del tip["rank"]
+        out.append(tip)
+    return out
 
 
 def _z_paths(raw: bytes) -> set:
@@ -248,47 +272,66 @@ def _later_base(repo: str, sha: str, default_ref: str, end: str) -> Optional[str
     return on_end if _ok(anc) else on_default
 
 
+def _changed_paths(repo: str, tips: List[str], default_ref: str, end: str) -> Optional[set]:
+    """`tips` 에서 닿고 기본 브랜치에도 `end` 에도 없는 커밋이 바꾼 경로. 읽지 못하면 None."""
+    log = _git(repo, "log", "--no-show-signature", "--no-merges", "--no-renames", "--format=",
+               "--name-only", "-z", *tips, "--not", default_ref, end, "--")
+    if not _ok(log):
+        return None
+    return _z_paths(log.stdout)
+
+
 def _branch_entry(repo: str, name: str, sha: str, stamp: int, default_ref: str,
-                  end: str) -> tuple:
-    """`(항목 | None, 읽기 실패)` — 항목이 None 이고 실패가 아니면 다른 작업이 아니다."""
-    ahead = _git(repo, "rev-list", "--max-count=1", sha, "--not", default_ref, end,
-                 "--")
+                  end: str, local_sha: Optional[str] = None, unpushed: bool = False) -> tuple:
+    """`(항목 | None, 읽기 실패)` — 항목이 None 이고 실패가 아니면 다른 작업이 아니다.
+
+    `local_sha` 가 있으면(원격 후보) 다른 작업인지 가르는 물음 · 겹침 경로를 원격 끝 `sha` 와 로컬
+    끝 둘 다에서 모으고, 의도 문서를 고르는 경로(`doc_paths`)는 원격 끝에서만 모은다.
+    """
+    tips = [sha] if local_sha is None else [sha, local_sha]
+    ahead = _git(repo, "rev-list", "--max-count=1", *tips, "--not", default_ref, end, "--")
     if not _ok(ahead):
         return None, True
     if not ahead.stdout.strip():
         return None, False
-    log = _git(repo, "log", "--no-show-signature", "--no-merges", "--no-renames", "--format=",
-               "--name-only", "-z", sha, "--not", default_ref, end, "--")
-    if not _ok(log):
+    paths = _changed_paths(repo, tips, default_ref, end)
+    if paths is None:
         return None, True
-    paths = _z_paths(log.stdout)
-    diff = _git(repo, "-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff",
-                "--no-textconv", "--no-renames", "--name-only", "-z", default_ref, sha,
-                "--")
-    if not _ok(diff):
-        return None, True
-    if not paths & _z_paths(diff.stdout):
+    changed: set = set()
+    for tip in tips:
+        diff = _git(repo, "-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff",
+                    "--no-textconv", "--no-renames", "--name-only", "-z", default_ref, tip,
+                    "--")
+        if not _ok(diff):
+            return None, True
+        changed |= _z_paths(diff.stdout)
+    if not paths & changed:
         return None, False
+    from_remote = paths if local_sha is None else _changed_paths(repo, [sha], default_ref, end)
+    if from_remote is None:
+        return None, True
     base = _later_base(repo, sha, default_ref, end)
-    return {"name": name, "sha": sha, "time": stamp, "paths": paths, "base": base}, False
+    return {"name": name, "sha": sha, "time": stamp, "paths": paths, "doc_paths": from_remote,
+            "base": base, "local_sha": local_sha, "unpushed": unpushed}, False
 
 
 def other_work(repo: str, default_ref: str, end: str, notes: Optional[dict] = None) -> tuple:
     """`(항목들, 읽지 못한 브랜치 수)` — 기본 브랜치에도 `end` 에도 없는 커밋을 가진 브랜치.
 
-    항목 `{"name", "sha", "time", "paths", "base"}` 는 이름 순이다. git 이 실패한 브랜치는
-    항목에 넣지 않고 수로 센다. 브랜치 목록부터 읽지 못하면(또는 rev 가 옵션 꼴이면) 수가
-    None 이다 — 「셀 수 없음」 은 0 이 아니다.
+    항목 `{"name", "sha", "time", "paths", "doc_paths", "base", "local_sha", "unpushed"}` 는
+    이름 순이다. git 이 실패한 브랜치는 항목에 넣지 않고 수로 센다. 브랜치 목록부터 읽지 못하면
+    (또는 rev 가 옵션 꼴이면) 수가 None 이다 — 「셀 수 없음」 은 0 이 아니다.
     """
     if not _rev_ok(default_ref) or not _rev_ok(end):
         return [], None
-    tips = _tips(repo, notes)
+    tips = _tips(repo, end, notes)
     if tips is None:
         return [], None
     entries = []
     unreadable = 0
-    for name, sha, stamp in sorted(tips):
-        entry, failed = _branch_entry(repo, name, sha, stamp, default_ref, end)
+    for tip in sorted(tips, key=lambda t: (t["name"], t["sha"])):
+        entry, failed = _branch_entry(repo, tip["name"], tip["sha"], tip["time"], default_ref,
+                                      end, tip["local_sha"], tip["unpushed"])
         if failed:
             unreadable += 1
         elif entry is not None:
@@ -640,13 +683,15 @@ def _pr_label(entry: dict, prs_known: bool) -> str:
 
 def _intent_docs(repo: str, entry: dict, markers: List[str], unverified: List[str],
                  skipped: List[int]) -> List[tuple]:
-    """그 브랜치 끝에서 읽은 의도 문서 `(경로, 글)` — 다른 작업이 바꾼 문서 파일 가운데.
+    """그 브랜치 끝에서 읽은 의도 문서 `(경로, 글)` — 항목의 `doc_paths` 가운데 문서 파일.
 
+    원격 후보의 `doc_paths` 는 원격 끝에서 닿는 커밋이 바꾼 경로뿐이다 — 로컬에만 있는 커밋만 고친
+    문서는 원격 끝의 옛 글로도 고르지 않는다.
     머리가 YAML 로 읽히지 않는 문서는 의도 문서로 세지 않고 「확인 못 함」 에 그 브랜치 · 경로를 남긴다.
     머리의 `type` 이 `roadmap-review` 인 리뷰 기록은 싣지 않고 `skipped[0]` 에 센다.
     """
     docs: List[tuple] = []
-    for rel in sorted(entry["paths"]):
+    for rel in sorted(entry["doc_paths"]):
         # 「문서 파일」 은 넓이 판정(review_breadth)과 같은 뜻 — 모델이 읽는 파일은 빼고.
         if not doc_paths.is_doc_file(rel) or doc_paths.is_model_read(rel):
             continue
@@ -684,14 +729,20 @@ def _with_newline(text: str) -> str:
 
 def _branch_unit(repo: str, entry: dict, default_ref: str, prs_known: bool,
                  unverified: List[str]) -> tuple:
+    """작업 줄 하나 — 겹치는 파일 가운데 `doc_paths`(끝 커밋에서 닿는 경로)에 든 것만 diff 를 싣는다."""
     name = one_line(entry["name"])
     stamp = time.strftime("%Y-%m-%d", time.gmtime(entry["time"]))
-    parts = ["### %s · %s · %s · %s\n" % (name, entry["sha"][:7], stamp,
-                                         _pr_label(entry, prs_known))]
+    head = "### %s · %s · %s · %s" % (name, entry["sha"][:7], stamp, _pr_label(entry, prs_known))
+    if entry.get("local_sha"):
+        head += " · " + MARK_LOCAL_COMMITS
+    parts = [head + "\n"]
     for rel, text in entry["docs"]:
         parts.append("#### 의도 문서 %s\n%s" % (one_line(rel), _with_newline(text)))
     base = entry["base"] or default_ref
     for rel in entry["overlap"]:
+        if rel not in entry["doc_paths"]:
+            parts.append("#### 겹치는 파일 %s\n" % one_line(rel))
+            continue
         diff = _overlap_diff(repo, base, entry["sha"], rel)
         if diff is None:
             unverified.append("%s 의 %s diff 를 읽지 못함" % (name, one_line(rel)))
@@ -781,7 +832,8 @@ def collect(repo: str, tree_root: str, review_commit: str, names: Optional[set],
     overlapped: List[dict] = []
     rest: List[dict] = []
     plain = 0
-    notes: dict = {"folded": 0, "diverged": []}
+    local_commits = 0  # 작업 줄이 없는 원격 후보 — 로컬에만 있는 커밋은 내용을 읽지 않았다
+    notes: dict = {"folded": 0, "diverged": [], "push_unknown": 0}
     dropped_siblings = 0
     review_records = [0]
     prs_known = False
@@ -821,6 +873,8 @@ def collect(repo: str, tree_root: str, review_commit: str, names: Optional[set],
                 overlapped.append(entry)
             elif entry["docs"]:
                 rest.append(entry)
+            elif entry.get("local_sha"):
+                local_commits += 1
             else:
                 plain += 1
         overlapped.sort(key=lambda e: (-len(e["overlap"]), -e["time"], e["name"]))
@@ -853,6 +907,8 @@ def collect(repo: str, tree_root: str, review_commit: str, names: Optional[set],
              HEAD_MAP + "\n"] + maps + [HEAD_WORK + "\n"] + work
     if plain:
         parts.append("그 밖의 브랜치 %d개 — 겹침 · 의도 문서 없음\n" % plain)
+    if local_commits:
+        parts.append(LINE_LOCAL_COMMITS % local_commits + "\n")
     if notes["folded"]:
         parts.append(LINE_FOLDED % notes["folded"] + "\n")
     if dropped_siblings:

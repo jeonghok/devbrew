@@ -254,7 +254,11 @@ class TestOtherWork(_Fixture):
         other = _by_name(self._work()[0], "feature/other")
         self.assertEqual(other["sha"], self.shas["o1"])
         self.assertEqual(other["time"], DAY0 + 6 * 86400)
-        self.assertEqual(set(other), {"name", "sha", "time", "paths", "base"})
+        self.assertEqual(set(other), {"name", "sha", "time", "paths", "doc_paths", "base",
+                                      "local_sha", "unpushed"})
+        self.assertEqual(other["doc_paths"], other["paths"])
+        self.assertIsNone(other["local_sha"])
+        self.assertIs(other["unpushed"], False)
 
     def test_paths_from_unreachable_commits(self):
         entries = self._work()[0]
@@ -458,7 +462,8 @@ def _on_branch(repo, branch, files, day, msg="more"):
 
 # 기록의 머리 — 본문(로드맵 · 문서)의 `#` 줄과 가르려고 기록이 쓰는 머리만 끊는 자리로 본다.
 _TOP = (ot.HEAD_OVERLAP, ot.HEAD_UNVERIFIED, ot.HEAD_MAP, ot.HEAD_WORK, ot.HEAD_CAP)
-_UNIT = ("### 이번 로드맵 ", "### 다른 로드맵 ", "### feature/", "### origin/", "그 밖의 브랜치 ")
+_UNIT = ("### 이번 로드맵 ", "### 다른 로드맵 ", "### feature/", "### origin/", "### upstream/",
+         "그 밖의 브랜치 ", "원격에 없는 로컬 커밋이 있는 브랜치 ")
 _PART = ("#### 의도 문서 ", "#### 겹치는 파일 ")
 
 
@@ -1230,16 +1235,251 @@ def _heads(text):
 
 FOLDED = "같은 이름의 원격 사본 1개를 로컬 브랜치와 한 작업으로 묶었다"
 DIVERGED = "- 같은 이름의 원격 사본이 갈라져 있다 — feature/far"
+MARK = "원격에 없는 로컬 커밋은 파일 이름만 겹침에 넣었다 — 내용은 읽지 않았다"
+LOCAL_ONLY_COUNT = ("원격에 없는 로컬 커밋이 있는 브랜치 1개 — 겹침 · 의도 문서 없음 · "
+                    "그 커밋은 내용을 읽지 않았다")
+TIMEOUT_ONCE = "- git 읽기 1번이 시간 한도 30초를 넘겨 그 읽기를 확인 못 함"
+# 로컬에만 있는 커밋 · 원격 사본에만 있는 커밋에 심는 글 — 기록에 새면 그 글자가 드러난다.
+LOCAL_PLANT = "LOCAL-ONLY-PLANT"
+REMOTE_PLANT = "REMOTE-ONLY-PLANT"
+FAR_DOC = "docs/far-design.md"
+INTENT_HEAD = tic._fm(roadmap="docs/rm/two/roadmap.md")
+
+
+def _slow_when(pred, calls):
+    """git 호출 가운데 `pred(<git -C 리포 뒤의 인자 목록>)` 가 참인 것만 시간 한도로 — 나머지는 그대로 돈다.
+
+    `calls` 에 `(하위 명령, timeout)` 을 적는다. 같은 하위 명령을 여러 자리가 부를 때(`merge-base` 는
+    `_ancestor` · `_later_base` 가 함께 쓴다) 인자로 한 물음만 고른다.
+    """
+    real = subprocess.run
+
+    def slow(argv, *args, **kwargs):
+        if argv[0] == "git":
+            rest = list(argv[3:])
+            calls.append((_subcommand(rest), kwargs.get("timeout")))
+            if pred(rest):
+                raise subprocess.TimeoutExpired(argv, kwargs.get("timeout"))
+        return real(argv, *args, **kwargs)
+
+    return mock.patch.object(ot.subprocess, "run", slow)
+
+
+def _is_ancestor_query(older, newer):
+    """`merge-base --is-ancestor <older> <newer>` 물음 하나만 맞추는 술어."""
+    def pred(rest):
+        return rest[:4] == ["merge-base", "--is-ancestor", older, newer]
+    return pred
+
+
+def _head_line(text, prefix):
+    return _block(text, prefix).split("\n")[0]
 
 
 class TestSameNameRemote(_Fixture):
+    def _assert_reads_remote(self, text, remote):
+        """원격 사본 끝의 의도 문서 · diff 가 실리고, 로컬에만 있는 커밋은 파일 이름만 겹침에 오른다."""
+        head = _head_line(text, "### origin/feature/far ")
+        self.assertTrue(head.startswith("### origin/feature/far · %s · " % remote[:7]), head)
+        self.assertTrue(head.endswith(" · " + MARK), head)
+        self.assertNotIn("### feature/far ", text)
+        self.assertNotIn(LOCAL_PLANT, text)
+        self.assertIn("remote-intent-token", _block(text, "#### 의도 문서 " + FAR_DOC))
+        self.assertIn("+remote-diff-token", _block(text, "#### 겹치는 파일 z.txt"))
+        # 로컬 커밋만 바꾼 겹치는 파일 — 이름은 겹침 목록과 머리에 있고 그 아래 diff 는 없다.
+        self.assertEqual(_block(text, "#### 겹치는 파일 y.txt"), "#### 겹치는 파일 y.txt")
+        self.assertIn("- origin/feature/far — y.txt · z.txt", ot.summary(text)[0])
+
+    def test_ahead_reads_remote_and_names_local(self):
+        repo, shas = self._fresh()
+        remote = _commit_off(repo, shas["f1"], {
+            FAR_DOC: INTENT_HEAD + "# far remote-intent-token\n",
+            "z.txt": "z\nremote-diff-token\n"}, 50)
+        local = _commit_off(repo, remote, {
+            FAR_DOC: INTENT_HEAD + "# far " + LOCAL_PLANT + "\n",
+            "z.txt": "z\nremote-diff-token\n" + LOCAL_PLANT + "\n",
+            "y.txt": LOCAL_PLANT + "\n"}, 51)
+        _far_local(repo, remote, local)
+        text = _collect(repo, names={"y.txt", "z.txt"})["text"]
+        self._assert_reads_remote(text, remote)
+        self.assertIn(FOLDED, _block(text, ot.HEAD_WORK))
+
+    def test_diverged_outside_review_reads_remote(self):
+        repo, shas = self._fresh()
+        remote = _commit_off(repo, shas["f1"], {
+            FAR_DOC: INTENT_HEAD + "# far remote-intent-token " + REMOTE_PLANT + "\n",
+            "z.txt": "z\nremote-diff-token " + REMOTE_PLANT + "\n"}, 50)
+        local = _commit_off(repo, shas["f1"], {
+            FAR_DOC: INTENT_HEAD + "# far " + LOCAL_PLANT + "\n",
+            "z.txt": "z\n" + LOCAL_PLANT + "\n",
+            "y.txt": LOCAL_PLANT + "\n"}, 51)
+        _far_local(repo, remote, local)
+        text = _collect(repo, names={"y.txt", "z.txt"})["text"]
+        self._assert_reads_remote(text, remote)
+        # 짝(양성) — 리뷰 범위 밖이면 원격 사본에만 있는 글이 기록에 있다(범위 안 시험의 「없음」 이 공허하지 않게).
+        self.assertIn(REMOTE_PLANT, _block(text, "#### 의도 문서 " + FAR_DOC))
+        self.assertIn(REMOTE_PLANT, _block(text, "#### 겹치는 파일 z.txt"))
+        self.assertIn(DIVERGED, _unverified(text))
+        self.assertNotIn("한 작업으로 묶었다", text)
+        self.assertNotIn("올리지 않은 브랜치", text)
+
+    def test_local_only_intent_doc_not_selected(self):
+        """로컬에만 있는 커밋만 고친 의도 문서는 원격 사본 끝의 옛 글로도 실리지 않는다."""
+        repo, shas = self._fresh()
+        mine_doc = "docs/specs/mine-design.md"  # 원격 사본 끝(k2 위)에 옛 글 「# 내 설계」 로 있다
+        remote = _commit_off(repo, shas["k2"], {"z.txt": "z-on-mine\n"}, 50)
+        local = _commit_off(repo, remote, {
+            mine_doc: tic._fm(roadmap="docs/rm/one/roadmap.md") + "# 내 설계\n" + LOCAL_PLANT + "\n"},
+            51)
+        _far_local(repo, remote, local)
+        text = _collect(repo, names={mine_doc})["text"]
+        self.assertTrue(_head_line(text, "### origin/feature/far ").endswith(" · " + MARK))
+        self.assertNotIn("#### 의도 문서 " + mine_doc, text)
+        self.assertNotIn("# 내 설계", text)
+        self.assertNotIn(LOCAL_PLANT, text)
+        self.assertEqual(_block(text, "#### 겹치는 파일 " + mine_doc), "#### 겹치는 파일 " + mine_doc)
+
+    def _mine_remote_diverged(self, repo, shas):
+        """리뷰 브랜치 feature/mine 의 원격 사본을 갈라 둔다 — 원격 사본에만 있는 커밋이 의도 문서와
+        이 변경과 겹치는 파일(a.txt) 둘 다에 심은 글을 넣는다."""
+        remote = _commit_off(repo, shas["c0"], {
+            "docs/mine-old-design.md": INTENT_HEAD + "# 옛 설계 " + REMOTE_PLANT + "\n",
+            "a.txt": "a\n" + REMOTE_PLANT + "\n"}, 50)
+        _run(repo, "update-ref", "refs/remotes/origin/feature/mine", remote)
+
+    def _assert_mine_remote_not_read(self, text):
+        self.assertNotIn(REMOTE_PLANT, text)
+        self.assertFalse([h for h in _heads(text)
+                          if h.startswith(("### origin/feature/mine ", "### feature/mine "))])
+        self.assertEqual(ot.summary(text)[0], ["- feature/other — a.txt"])
+        work = _block(text, ot.HEAD_WORK)
+        self.assertIn("\n그 밖의 브랜치 2개 — 겹침 · 의도 문서 없음", work)
+        self.assertNotIn("원격에 없는 로컬 커밋이 있는 브랜치", work)
+        self.assertIn("- 같은 이름의 원격 사본이 갈라져 있다 — feature/mine", _unverified(text))
+
+    def test_diverged_inside_review_not_read(self):
+        for label in ("로컬 끝 == 리뷰 끝", "로컬 끝이 리뷰 끝의 조상"):
+            with self.subTest(label):
+                repo, shas = self._fresh()
+                self._mine_remote_diverged(repo, shas)
+                end = "HEAD"
+                if label.endswith("조상"):
+                    end = _commit_off(repo, shas["k2"], {"w.txt": "w\n"}, 51)
+                self._assert_mine_remote_not_read(
+                    _collect(repo, names={"a.txt"}, review_commit=end)["text"])
+
+    def test_diverged_inside_review_ancestor_timeout(self):
+        """둘째 조상 물음(로컬 끝이 리뷰 끝에 드는가)만 시간 한도 — 원격 사본을 읽지 않는 쪽으로 닫는다."""
+        repo, shas = self._fresh()
+        self._mine_remote_diverged(repo, shas)
+        calls = []
+        with _slow_when(_is_ancestor_query(shas["k2"], "HEAD"), calls):
+            text = _collect(repo, names={"a.txt"})["text"]
+        self.assertIn(TIMEOUT_ONCE, _unverified(text))  # 양성 대조 — 그 물음 하나만 걸렸다
+        self._assert_mine_remote_not_read(text)
+
+    def test_ancestor_unknown_keeps_both(self):
+        """첫 조상 물음(원격 사본이 로컬의 조상인가)이 시간 한도 — 두 끝 모두 남는다."""
+        repo, shas = self._fresh()
+        newer = _commit_off(repo, shas["f1"], {"z.txt": "z2\n"}, 50)
+        _far_local(repo, shas["f1"], newer)
+        calls = []
+        with _slow_when(_is_ancestor_query(shas["f1"], newer), calls):
+            text = _collect(repo, names={"z.txt"})["text"]
+        self.assertIn(TIMEOUT_ONCE, _unverified(text))
+        heads = _heads(text)
+        self.assertTrue([h for h in heads if h.startswith("### feature/far · %s · " % newer[:7])],
+                        heads)
+        remote_heads = [h for h in heads
+                        if h.startswith("### origin/feature/far · %s · " % shas["f1"][:7])]
+        self.assertEqual(len(remote_heads), 1, heads)
+        self.assertFalse(remote_heads[0].endswith(MARK))
+        self.assertNotIn("한 작업으로 묶었다", text)
+
+    def test_ahead_remote_already_in_default(self):
+        """원격 사본이 이미 기본 브랜치에 든, 로컬이 앞선 브랜치 — 로컬 커밋으로 다른 작업이 된다."""
+        repo, shas = self._fresh()
+        local = _commit_off(repo, shas["g1"], {
+            "g.txt": "g\n" + LOCAL_PLANT + "\n",
+            "docs/g-design.md": INTENT_HEAD + "# g " + LOCAL_PLANT + "\n"}, 50)
+        _run(repo, "update-ref", "refs/heads/feature/merged", local)
+        _run(repo, "update-ref", "refs/remotes/origin/feature/merged", shas["g1"])
+        text = _collect(repo, names={"g.txt"})["text"]
+        unit = _block(text, "### origin/feature/merged ")
+        head = unit.split("\n")[0]
+        self.assertTrue(head.startswith("### origin/feature/merged · %s · " % shas["g1"][:7]), head)
+        self.assertTrue(head.endswith(" · " + MARK), head)
+        self.assertNotIn("### feature/merged ", text)
+        self.assertNotIn("#### 의도 문서", unit)
+        self.assertEqual(_block(text, "#### 겹치는 파일 g.txt"), "#### 겹치는 파일 g.txt")
+        self.assertIn("- origin/feature/merged — g.txt", ot.summary(text)[0])
+        self.assertNotIn(LOCAL_PLANT, text)
+        self.assertIn(FOLDED, _block(text, ot.HEAD_WORK))
+        quiet = _collect(repo, names={"q.txt"})["text"]
+        self.assertFalse([h for h in _heads(quiet) if "feature/merged" in h])
+        self.assertIn("\n" + LOCAL_ONLY_COUNT, _block(quiet, ot.HEAD_WORK))
+        self.assertNotIn(LOCAL_PLANT, quiet)
+
+    def test_ahead_of_two_remotes(self):
+        """원격 둘(origin · upstream — 서로 다른 커밋)보다 로컬이 앞섰다 — 원격 후보마다 표시, 로컬 글 없음."""
+        repo, shas = self._fresh()
+        up = _commit_off(repo, shas["f1"], {"z.txt": "z\nupstream-line\n"}, 50)
+        local = _commit_off(repo, up, {"z.txt": "z\nupstream-line\n" + LOCAL_PLANT + "\n",
+                                       "y.txt": LOCAL_PLANT + "\n"}, 51)
+        _far_local(repo, shas["f1"], local)
+        _run(repo, "update-ref", "refs/remotes/upstream/feature/far", up)
+        text = _collect(repo, names={"y.txt", "z.txt"})["text"]
+        for remote, sha in (("origin", shas["f1"]), ("upstream", up)):
+            with self.subTest(remote):
+                unit = _block(text, "### %s/feature/far " % remote)
+                head = unit.split("\n")[0]
+                self.assertTrue(head.startswith("### %s/feature/far · %s · " % (remote, sha[:7])),
+                                head)
+                self.assertTrue(head.endswith(" · " + MARK), head)
+                self.assertEqual(_block(unit, "#### 겹치는 파일 y.txt"), "#### 겹치는 파일 y.txt")
+                self.assertIn("#### 겹치는 파일 z.txt\n", unit)
+        self.assertIn("+upstream-line",
+                      _block(_block(text, "### upstream/feature/far "), "#### 겹치는 파일 z.txt"))
+        self.assertNotIn(LOCAL_PLANT, text)
+        self.assertNotIn("### feature/far ", text)
+        self.assertIn("같은 이름의 원격 사본 2개를 로컬 브랜치와 한 작업으로 묶었다",
+                      _block(text, ot.HEAD_WORK))
+
+    def test_local_only_count_line(self):
+        """원격 사본 끝에서 닿는 경로에 의도 문서가 없고 겹침도 없다 — 따로 센다(로컬 커밋의 문서는 세지 않는다)."""
+        repo, shas = self._fresh()
+        local = _commit_off(repo, shas["f1"], {
+            "y.txt": LOCAL_PLANT + "\n",
+            "docs/l-design.md": INTENT_HEAD + "# l " + LOCAL_PLANT + "\n"}, 50)
+        _far_local(repo, shas["f1"], local)
+        text = _collect(repo, names={"q.txt"})["text"]
+        work = _block(text, ot.HEAD_WORK)
+        self.assertIn("\n" + LOCAL_ONLY_COUNT, work)
+        self.assertIn("\n그 밖의 브랜치 1개 — 겹침 · 의도 문서 없음", work)
+        self.assertFalse([h for h in _heads(text) if "feature/far" in h])
+        self.assertNotIn(LOCAL_PLANT, text)
+
+    def test_carried_remote_wins_shared_tip(self):
+        """남긴 원격 후보와 끝이 같은 로컬 브랜치가 있어도 로컬 끝(겹침 이름을 모을 자리)을 잃지 않는다."""
+        repo, shas = self._fresh()
+        local = _commit_off(repo, shas["f1"], {"y.txt": LOCAL_PLANT + "\n"}, 50)
+        _far_local(repo, shas["f1"], local)
+        _run(repo, "branch", "feature/twin", shas["f1"])
+        text = _collect(repo, names={"y.txt"})["text"]
+        self.assertIn("- origin/feature/far — y.txt", ot.summary(text)[0])
+        self.assertTrue(_head_line(text, "### origin/feature/far ").endswith(" · " + MARK))
+        self.assertNotIn(LOCAL_PLANT, text)
+
     def test_remote_behind_local_folded(self):
         repo, shas = self._fresh()
         newer = _commit_off(repo, shas["f1"], {"z.txt": "z2\n"}, 50)
         _far_local(repo, shas["f1"], newer)
         text = _collect(repo, names={"z.txt"})["text"]
-        self.assertFalse([h for h in _heads(text) if h.startswith("### origin/feature/far")])
-        self.assertIn("### feature/far · %s" % newer[:7], text)
+        head = _head_line(text, "### origin/feature/far ")
+        self.assertTrue(head.startswith("### origin/feature/far · %s · " % shas["f1"][:7]), head)
+        self.assertTrue(head.endswith(" · " + MARK), head)
+        self.assertNotIn("### feature/far ", text)
+        self.assertNotIn("z2", text)
         self.assertIn(FOLDED, _block(text, ot.HEAD_WORK))
 
     def test_remote_ahead_listed_and_counted(self):
@@ -1251,27 +1491,18 @@ class TestSameNameRemote(_Fixture):
                 text = _collect(repo, names={"z.txt"}, review_commit=end)["text"]
                 self.assertIn("### origin/feature/far · %s" % newer[:7], text)
                 self.assertNotIn("### feature/far ", text)
+                self.assertNotIn(MARK, text)
                 self.assertIn(FOLDED, _block(text, ot.HEAD_WORK))
-
-    def test_diverged_not_listed(self):
-        repo, shas = self._fresh()
-        local = _commit_off(repo, shas["f1"], {"z.txt": "local\n"}, 50)
-        remote = _commit_off(repo, shas["f1"], {"a.txt": "remote\n"}, 51)
-        _far_local(repo, remote, local)
-        text = _collect(repo, names={"a.txt"})["text"]
-        overlap, unverified = ot.summary(text)
-        self.assertIn(DIVERGED, unverified)
-        self.assertNotIn("### origin/feature/far", text)
-        for line in overlap:
-            self.assertNotIn("far", line)
-        self.assertNotIn("한 작업으로 묶었다", text)
 
     def test_other_remote_name_also_folds(self):
         repo, shas = self._fresh()
         newer = _commit_off(repo, shas["f1"], {"z.txt": "z2\n"}, 50)
         _far_local(repo, shas["f1"], newer, remote="upstream")
         text = _collect(repo, names={"z.txt"})["text"]
-        self.assertNotIn("### upstream/feature/far", text)
+        head = _head_line(text, "### upstream/feature/far ")
+        self.assertTrue(head.startswith("### upstream/feature/far · %s · " % shas["f1"][:7]), head)
+        self.assertTrue(head.endswith(" · " + MARK), head)
+        self.assertNotIn("### feature/far ", text)
         self.assertIn(FOLDED, text)
 
     def test_range_and_pr_same_rule(self):
@@ -1292,7 +1523,7 @@ class TestSameNameRemote(_Fixture):
         _far_local(repo, shas["f1"], newer)
         notes = {}
         ot.other_work(repo, DEFAULT_REF, "HEAD", notes)
-        self.assertEqual(notes, {"folded": 1, "diverged": []})
+        self.assertEqual(notes, {"folded": 1, "diverged": [], "push_unknown": 0})
 
 
 class TestTopicSiblings(_Fixture):
@@ -1334,17 +1565,7 @@ class TestTopicSiblings(_Fixture):
 
 class TestGitTimeout(_Fixture):
     def _slow(self, only, calls):
-        real = subprocess.run
-
-        def slow(argv, *args, **kwargs):
-            if argv[0] == "git":
-                sub = _subcommand(argv[3:])
-                calls.append((sub, kwargs.get("timeout")))
-                if sub == only:
-                    raise subprocess.TimeoutExpired(argv, kwargs.get("timeout"))
-            return real(argv, *args, **kwargs)
-
-        return mock.patch.object(ot.subprocess, "run", slow)
+        return _slow_when(lambda rest: _subcommand(rest) == only, calls)
 
     def test_refs_timeout_is_disclosed(self):
         calls = []
