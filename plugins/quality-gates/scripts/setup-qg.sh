@@ -19,6 +19,7 @@ SESSION_ID=""
 SCOPE_ARGS=0      # 범위 인자(branch · --paths · range) 개수
 RANGE_SEEN=0      # range 인자 개수 — range 는 다른 범위 인자와 함께 줄 수 없다(branch + --paths 조합은 v9 부터 허용)
 SUITE_LOCK=""     # --suite-lock 의 잠금 폴더 절대경로 — 끝나기 직전에 잠금 자리 파일로 남긴다
+AFTER_PATH_VALUE=0   # 바로 앞 낱말이 --answered 의 값이었으면 1 — 모르는 인자 멈춤의 둘째 줄(감싸 넘기는 길)을 가른다
 
 gone() {   # gone <인자 표기> <안내>
   GONE_ARGS="${GONE_ARGS}> [quality-gates] \`${1}\` 인자는 없어졌다 — ${2}. 실행하지 않는다."$'\n'
@@ -90,6 +91,8 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       shift
+      AFTER_PATH_VALUE=1
+      continue   # 아래 esac 뒤의 0 되돌림을 건너뛴다 — 표시는 다음 낱말 하나에만 선다
       ;;
     --suite-lock)
       # 공유 스위트 잠금 폴더 — 범위 인자가 아니다. 값 하나를 소비한다. 잠금 스크립트는 없는 부모 폴더를 만들어 버리므로
@@ -174,10 +177,15 @@ HELP_EOF
       ;;
     *)
       echo "❌ 모르는 인자다(Unknown argument): $1" >&2
+      if [[ $AFTER_PATH_VALUE -eq 1 ]]; then
+        # 인자 이름을 넣지 않는다 — 멈춘 줄에 든 인자를 빼고 다시 부르는 쪽이 답 경로를 버리지 않게.
+        echo "   앞 경로 값에 빈칸이 있었다면 작은따옴표로 감싸 한 인자로 넘긴다" >&2
+      fi
       echo "   쓰는 법은 --help 로 본다." >&2
       exit 1
       ;;
   esac
+  AFTER_PATH_VALUE=0
 done
 
 if [[ $RANGE_SEEN -gt 0 && $SCOPE_ARGS -gt 1 ]]; then

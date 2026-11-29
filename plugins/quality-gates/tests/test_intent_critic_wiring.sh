@@ -169,6 +169,10 @@ assert_contains "$RMF" '`type: roadmap-review` 문서는 다른 팀 기록에 �
 assert_contains "$RMF" '넘겨받은 답을 읽지 못함 — <사유>' "README: 읽지 못함 알림"
 assert_contains "$RMF" '파일을 읽지 못하면(여섯 가지 사유)' "README(R8 AC9): 넘겨받은 답의 읽지 못하는 사유는 여섯(입출력 오류 포함)"
 assert_not_contains "$RMF" '(다섯 가지 사유)' "README(R8 AC9) 음성: 입출력 오류가 없던 옛 사유 수가 없다(양성 짝: 여섯 가지 사유)"
+RM_ANS="$(grep -F -- '**`--answered <경로>`.**' "$RM")"
+assert_contains "$RM_ANS" '경로에 빈칸이 있으면 작은따옴표로 감싸 넘긴다 — 감싸지 않으면 뒷조각이 모르는 인자로 읽혀 시작에서 멈춘다' "README(R8 AC6): --answered 문단이 빈칸 경로를 감싸 넘기는 길을 적는다"
+assert_not_contains "$RM_ANS" '받지 못한다' "README(R8 AC6) 음성: --answered 문단에 「받지 못한다」 가 없다(양성 짝: 감싸 넘긴다)"
+assert_contains "$(grep -F -- '- `QG_INTENT_ANSWERED` — ' "$PROC")" '감싼 따옴표는 벗긴 경로' "I2(R8 AC6): QG_INTENT_ANSWERED 불릿은 감싼 따옴표를 벗긴 경로를 옮긴다"
 # R6 통합 리뷰 F5 — README 가 화면 틀 · asked_before 값과 맞는다
 assert_contains "$RMF" '를 결과 절 표의 `근거` 칸 · 돌려주는 꼴에 남긴다 — 질문 화면에는 싣지 않고 `자세히` 줄의 파일에 있다' "README(F5 가): 근거의 종류는 질문 화면에 싣지 않는다"
 assert_not_contains "$RMF" '질문 앞 글 · 결과 절 표의 `근거` 칸' "README(F5 가) 음성: 근거의 종류를 질문 앞 글에 보인다던 옛 문장이 없다(양성 짝: 질문 화면에는 싣지 않고)"

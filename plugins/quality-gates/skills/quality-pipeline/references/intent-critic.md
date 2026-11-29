@@ -72,7 +72,7 @@ fi
 
 - `QG_INTENT_JSON` — P3 이 낸 JSON 한 줄을 글자 그대로. P3 이 JSON 을 남기지 못했으면 빈 줄로 둔다(`prepare` 가 공시한다).
 - `QG_INTENT_ORIGIN` — 인자에 `--origin <경로>` 가 있었으면 그 경로를 글자 그대로, 없으면 빈 줄.
-- `QG_INTENT_ANSWERED` — 인자에 `--answered <경로>` 가 있었으면 그 경로를 글자 그대로, 없으면 빈 줄.
+- `QG_INTENT_ANSWERED` — 인자에 `--answered <경로>` 가 있었으면 그 경로를 글자 그대로(작은따옴표로 감싸 넘겼으면 감싼 따옴표는 벗긴 경로), 없으면 빈 줄.
 - `BASE` — PR 범위면 Step 1c 출력의 `base:` 값, 모르면 `-`. 범위 모드는 펜스가 범위 파일의 `start:` 를 읽으므로 비워 둔다. `prepare` 는 이 값으로 `<scope>` 칸의 커밋 제목(기준 커밋부터 리뷰한 커밋까지)을 읽는다.
 
 리뷰 트리 루트는 PR 범위면 리포 루트(`git rev-parse --show-toplevel`), 범위 모드면 I1 의 트리다 — `config` 는 그곳의 설정을, `prepare` 는 그곳의 docs 답 자리를 읽고 그 루트를 계획 파일에 적는다. 리뷰한 커밋은 PR 범위면 `HEAD`, 범위 모드면 끝 커밋이다.

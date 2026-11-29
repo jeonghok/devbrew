@@ -248,6 +248,40 @@ h="$("$SCRIPT" --help)"
 assert "--help 가 --answered 를 안내한다" "printf '%s' \"\$h\" | grep -qF -- \"--answered <path>    Conductor's already-answered file for the intent critic (absolute path)\""
 cd / && rm -rf "$TMPDIR"
 
+# --- R8 §1 · AC6 · D64 · D66: --answered 값 뒤의 모르는 인자 — 감싸 넘기는 길을 인자 이름 없이 말한다 ---
+TMPDIR=$(mktemp -d); cd "$TMPDIR"
+HINT='   앞 경로 값에 빈칸이 있었다면 작은따옴표로 감싸 한 인자로 넘긴다'
+HELP_LINE='   쓰는 법은 --help 로 본다.'
+# answered_space_hint — 감싸지 않은 빈칸 경로는 뒷조각에서 멈추고, 첫 줄 뒤에 감싸기 안내가 온다
+CLAUDE_CODE_SESSION_ID="test-ansspace-$$" "$SCRIPT" --ensure --answered /tmp/a b.yaml >out 2>err; rc=$?
+assert_eq "$rc" "1" "answered_space_hint: rc 1"
+assert_eq "$(sed -n 1p err)" '❌ 모르는 인자다(Unknown argument): b.yaml' "answered_space_hint: 첫 줄은 지금 그대로"
+assert_eq "$(sed -n 2p err)" "$HINT" "answered_space_hint: 둘째 줄이 작은따옴표로 감싸 넘기는 길"
+assert_contains "$(sed -n 2p err)" '작은따옴표로 감싸' "answered_space_hint: 둘째 줄에 「작은따옴표로 감싸」"
+assert_eq "$(sed -n 3p err)" "$HELP_LINE" "answered_space_hint: --help 줄은 안내 뒤"
+assert_not_contains "$(cat err)" '--answered' "answered_space_hint: stderr 에 --answered 글자가 없다(지휘자의 다시 부르기 규칙)"
+assert_not_contains "$(cat err)" '--suite-lock' "answered_space_hint: stderr 에 --suite-lock 글자가 없다"
+assert "answered_space_hint: 세션 폴더를 만들지 않는다" "! test -e '.claude/quality-gates/test-ansspace-$$'"
+# answered_quoted_path_accepted — 빈칸 든 실제 경로를 한 낱말로 넘기면 지금도 받는다
+mkdir -p "$TMPDIR/with space"; AP="$TMPDIR/with space/a b.yaml"; : > "$AP"
+CLAUDE_CODE_SESSION_ID="test-ansquoted-$$" "$SCRIPT" --ensure --answered "$AP" >out 2>err; rc=$?
+assert_eq "$rc" "0" "answered_quoted_path_accepted: rc 0"
+assert_not_contains "$(cat err out)" '모르는 인자' "answered_quoted_path_accepted: 모르는 인자로 읽지 않는다"
+# unknown_arg_plain — --answered 값 뒤가 아닌 모르는 인자는 지금 두 줄 그대로(짝)
+CLAUDE_CODE_SESSION_ID="test-ansplain-$$" "$SCRIPT" --ensure bogus >out 2>err; rc=$?
+assert_eq "$rc" "1" "unknown_arg_plain: rc 1"
+assert_eq "$(cat err)" "❌ 모르는 인자다(Unknown argument): bogus"$'\n'"${HELP_LINE}" "unknown_arg_plain: 지금 두 줄 그대로"
+assert_not_contains "$(cat err)" '작은따옴표로 감싸' "unknown_arg_plain: 감싸기 안내가 없다"
+# D66 — --origin · --suite-lock 의 값 뒤, --answered 값과 모르는 인자 사이에 다른 인자가 있을 때는 안내가 없다
+mkdir -p "$TMPDIR/locks"
+for combo in "--origin docs/a b.md" "--suite-lock $TMPDIR/locks/suite b" "--answered /tmp/a.yaml --ensure bogus"; do
+  CLAUDE_CODE_SESSION_ID="test-ansd66-$$" "$SCRIPT" --ensure $combo >out 2>err; rc=$?
+  assert_eq "$rc" "1" "D66(${combo}): rc 1"
+  assert_eq "$(sed -n 2p err)" "$HELP_LINE" "D66(${combo}): 둘째 줄은 --help 줄 그대로"
+  assert_not_contains "$(cat err)" '작은따옴표로 감싸' "D66(${combo}): 감싸기 안내가 없다"
+done
+cd / && rm -rf "$TMPDIR"
+
 # --- --suite-lock (R7 §4 · AC11 · AC15): 값 검사 넷 · 잠금 자리 파일을 시작마다 지우고 인자가 있으면 다시 쓴다 ---
 TMPDIR=$(mktemp -d); cd "$TMPDIR"
 unset CLAUDE_CODE_SESSION_ID
