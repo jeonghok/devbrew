@@ -70,7 +70,11 @@ LINE_LOCAL_COMMITS = ("원격에 없는 로컬 커밋이 있는 브랜치 %d개 
 LINE_SIBLINGS = "토픽 리뷰의 형제 브랜치 %d개를 다른 팀에서 뺐다 — 이번 리뷰 범위다"
 LINE_REVIEW_RECORDS = "리뷰 기록 %d개는 다른 팀 근거로 싣지 않았다"
 LINE_TIMEOUTS = "git 읽기 %d번이 시간 한도 %d초를 넘겨 그 읽기를 확인 못 함"
-LINE_DOC_TIMEOUT = "%s 의 %s 를 읽지 못함 — %s"
+# 다른 브랜치 문서를 읽지 못한 사유(시간 한도 · 링크 · 보통 파일 아님 · 경로 꼴) — 그 브랜치 끝에 없는 문서
+# (`REASON_UNTRACKED` — 지웠거나 옮긴 문서)는 싣지 않는다.
+LINE_DOC_UNREAD = "%s 의 %s 를 읽지 못함 — %s"
+# 끝 커밋 이름표(브랜치 목록)를 읽지 못한 실행 — PR 마다의 「그 브랜치가 이 리포에 없다」 대신 한 줄.
+LINE_PRS_UNMATCHED = "브랜치 목록을 읽지 못해 열린 PR %d개를 견주지 못했다"
 PR_NO_GH = "gh 없음"
 PR_NO_ORIGIN = "origin 을 읽지 못함"
 PR_TIMED_OUT = "시간 초과"
@@ -727,19 +731,22 @@ def _intent_docs(repo: str, entry: dict, markers: List[str], unverified: List[st
 
     원격 후보의 `doc_paths` 는 원격 끝에서 닿는 커밋이 바꾼 경로뿐이다 — 로컬에만 있는 커밋만 고친
     문서는 원격 끝의 옛 글로도 고르지 않는다.
+    읽지 못한 문서는 그 브랜치 · 경로 · 사유를 「확인 못 함」 에 남긴다 — 그 브랜치 끝에 없는 문서(추적 안 된
+    파일 또는 없음)만 빼고. 문서 파일인지는 인쇄할 수 없는 글자를 `?` 로 바꾼 이름으로 가린다 — 줄바꿈이 든
+    이름의 문서도 사유와 함께 남는다.
     머리가 YAML 로 읽히지 않는 문서는 의도 문서로 세지 않고 「확인 못 함」 에 그 브랜치 · 경로를 남긴다.
     머리의 `type` 이 `roadmap-review` 인 리뷰 기록은 싣지 않고 `skipped[0]` 에 센다.
     """
     docs: List[tuple] = []
     for rel in sorted(entry["doc_paths"]):
         # 「문서 파일」 은 넓이 판정(review_breadth)과 같은 뜻 — 모델이 읽는 파일은 빼고.
-        if not doc_paths.is_doc_file(rel) or doc_paths.is_model_read(rel):
+        shown = one_line(rel)
+        if not doc_paths.is_doc_file(shown) or doc_paths.is_model_read(shown):
             continue
         text, why = io_.read_tracked(repo, entry["sha"], rel)
         if text is None:
-            if why == io_.REASON_TIMEOUT:
-                unverified.append(LINE_DOC_TIMEOUT % (one_line(entry["name"]), one_line(rel),
-                                                      io_.REASON_TIMEOUT))
+            if why != io_.REASON_UNTRACKED:
+                unverified.append(LINE_DOC_UNREAD % (one_line(entry["name"]), shown, why))
         elif io_.frontmatter_unreadable(text):
             unverified.append(LINE_FRONTMATTER % (one_line(entry["name"]), one_line(rel)))
         elif io_.frontmatter_value(text, "type") == "roadmap-review":
@@ -877,6 +884,7 @@ def collect(repo: str, tree_root: str, review_commit: str, names: Optional[set],
     local_commits = 0  # 작업 줄이 없는 원격 후보 — 로컬에만 있는 커밋은 내용을 읽지 않았다
     unpushed = 0  # 겹침 없는 올리지 않은 브랜치 — 내용을 읽지 않았다
     notes: dict = {"folded": 0, "diverged": [], "push_unknown": 0}
+    entries: List[dict] = []  # 형제를 뺀 다른 작업 — 비면 「묶었다」 줄을 내지 않는다
     dropped_siblings = 0
     review_records = [0]
     prs_known = False
@@ -906,8 +914,12 @@ def collect(repo: str, tree_root: str, review_commit: str, names: Optional[set],
             unverified.append("열린 PR 확인 못 함 — %s" % one_line(str(why)))
         elif len(prs) >= PR_LIMIT:
             unverified.append(LINE_PR_LIMIT)
-        for number in _attach_prs(repo, entries, prs or [], by_tip):
-            unverified.append("PR #%d 내용 확인 못 함 — 그 브랜치가 이 리포에 없다" % number)
+        missing = _attach_prs(repo, entries, prs or [], by_tip)
+        if by_tip is not None:
+            for number in missing:
+                unverified.append("PR #%d 내용 확인 못 함 — 그 브랜치가 이 리포에 없다" % number)
+        elif prs:
+            unverified.append(LINE_PRS_UNMATCHED % len(prs))
         for entry in entries:
             entry["docs"] = []
             if not entry.get("unpushed"):  # 올리지 않은 브랜치는 의도 문서를 읽지 않는다
@@ -959,7 +971,7 @@ def collect(repo: str, tree_root: str, review_commit: str, names: Optional[set],
         parts.append(LINE_UNPUSHED % unpushed + "\n")
     if local_commits:
         parts.append(LINE_LOCAL_COMMITS % local_commits + "\n")
-    if notes["folded"]:
+    if notes["folded"] and entries:
         parts.append(LINE_FOLDED % notes["folded"] + "\n")
     if dropped_siblings:
         parts.append(LINE_SIBLINGS % dropped_siblings + "\n")

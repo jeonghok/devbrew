@@ -1,4 +1,6 @@
 """R2 다른 팀 읽기 — 다른 작업 찾기와 파일 겹침(scripts/other_teams.py)."""
+import argparse
+import inspect
 import json
 import os
 import shutil
@@ -12,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_intent_critic as tic  # noqa: E402 — 헬퍼만 빌린다
 
 ot = tic._load("other_teams")
+ic = tic._load("intent_critic")
 DEFAULT_REF = "refs/remotes/origin/main"
 DAY0 = 1767225600  # 2026-01-01T00:00:00Z — 커밋마다 하루씩 뒤로
 
@@ -1050,7 +1053,11 @@ class TestUntrustedText(_Fixture):
         overlap, unverified = ot.summary(text)
         self.assertEqual(overlap, ["- feature/other · PR #7 제목?## 확인 못 함?- 가짜 제목 — a.txt · "
                                    "evil?## 팀 지도?- 가짜.txt"])
-        self.assertNotIn("가짜", "\n".join(unverified))
+        # 그 이름의 문서는 한 줄로 바뀐 이름과 사유로만 「확인 못 함」 에 오른다(AC12) — 목록 줄을 흉내 내지 못한다.
+        self.assertIn("- feature/other 의 evil?## 팀 지도?- 가짜.txt 를 읽지 못함 — 여러 줄 또는 제어 문자",
+                      unverified)
+        self.assertFalse([line for line in unverified if line.startswith("- 가짜")], unverified)
+        self.assertNotIn("가짜 제목", "\n".join(unverified))
         self.assertIn("#### 겹치는 파일 evil?## 팀 지도?- 가짜.txt\n", text)
 
     def test_undecodable_path_written_as_question_mark(self):
@@ -1546,17 +1553,27 @@ class TestSameNameRemote(_Fixture):
         self.assertIn("같은 이름의 원격 사본 2개를 로컬 브랜치와 한 작업으로 묶었다",
                       _block(text, ot.HEAD_WORK))
 
-    def test_range_and_pr_same_rule(self):
-        repo, shas = self._fresh()
-        local = _commit_off(repo, shas["f1"], {"z.txt": "local\n"}, 50)
-        remote = _commit_off(repo, shas["f1"], {"a.txt": "remote\n"}, 51)
-        _far_local(repo, remote, local)
-        tip = _run(repo, "rev-parse", "HEAD").strip()
-        by_sha = _collect(repo, names={"a.txt"}, review_commit=tip)["text"]
-        by_head = _collect(repo, names={"a.txt"}, review_commit="HEAD")["text"]
-        self.assertEqual(_block(by_sha, ot.HEAD_WORK), _block(by_head, ot.HEAD_WORK))
-        self.assertEqual(_unverified(by_sha), _unverified(by_head))
-        self.assertIn(DIVERGED, _unverified(by_sha))
+    def test_mode_has_no_effect_on_collect(self):
+        """범위 모드와 PR 범위는 같은 규칙 — `collect` 에 모드 인자가 없고, `_teams` 는 모드만 다른 두 호출에
+        같은 인자를 넘긴다(T7)."""
+        params = inspect.signature(ot.collect).parameters
+        self.assertFalse([name for name in params if "mode" in name], list(params))
+        cfg = {"intent_doc_markers": list(MARKERS), "other_teams_max_bytes": CAP}
+        seen = {}
+        for mode in ("pr", "range"):
+            calls = []
+
+            def record(*args, **kwargs):
+                calls.append((args, kwargs))
+                return {"text": "기록\n", "notices": []}
+
+            args = argparse.Namespace(repo=self.repo, tree_root=self.repo, review_commit="HEAD",
+                                      mode=mode)
+            got = ic._teams(args, {"a.txt"}, [ROADMAP_PATH], cfg, {"feature/x"}, collect=record)
+            self.assertEqual(got, ("기록\n", []))
+            self.assertEqual(len(calls), 1, mode)
+            seen[mode] = calls[0]
+        self.assertEqual(seen["pr"], seen["range"])
 
     def test_notes_filled(self):
         repo, shas = self._fresh()
@@ -1829,6 +1846,117 @@ class TestLaterBase(_Fixture):
         _run(repo, "checkout", "-q", "feature/mine")
         _run(repo, "branch", "-q", "-D", "tmp-merge")
         self.assertEqual(ot._later_base(repo, merged, d1, e1), d1)
+
+
+class TestUnreadDocsAndRefs(_Fixture):
+    def test_doc_unread_reasons(self):
+        """다른 브랜치가 고친 문서 — 링크 · 폴더로 바뀐 경로 · 줄바꿈 이름은 사유와 함께 「확인 못 함」 에,
+        지운 문서는 줄이 없다(AC12)."""
+        repo, _ = self._fresh()
+        clock = _Clock()
+        clock.n = 49
+        _run(repo, "checkout", "-q", "feature/far")
+        _commit(repo, clock, "add", {"docs/gone-design.md": INTENT_HEAD + "# 지울 문서\n",
+                                     "docs/dir.md": "# 파일이던 경로\n"})
+        _run(repo, "rm", "-q", "--", ot.lit("docs/gone-design.md"), ot.lit("docs/dir.md"))
+        tic._write("안쪽\n", repo, "docs/dir.md/inner.txt")
+        os.symlink("../a.txt", os.path.join(repo, "docs", "link-design.md"))
+        tic._write(INTENT_HEAD + "# 줄바꿈 이름\n", repo, "docs/new\nline.md")
+        _run(repo, "add", "--", ot.lit("docs/dir.md/inner.txt"), ot.lit("docs/link-design.md"),
+             ot.lit("docs/new\nline.md"))
+        _run(repo, "commit", "-q", "-m", "reshape", when=clock.tick())
+        _pushed(repo, "feature/far", _run(repo, "rev-parse", "HEAD").strip())
+        _run(repo, "checkout", "-q", "feature/mine")
+        unverified = _unverified(_collect(repo, names={"a.txt"})["text"])
+        for rel, why in (("docs/link-design.md", "심볼릭 링크"), ("docs/dir.md", "보통 파일이 아님"),
+                         ("docs/new?line.md", "여러 줄 또는 제어 문자")):
+            self.assertIn("- feature/far 의 %s 를 읽지 못함 — %s" % (rel, why), unverified)
+        self.assertFalse([line for line in unverified if "gone-design" in line], unverified)
+        self.assertNotIn(ot.io_.REASON_UNTRACKED, "\n".join(unverified))
+
+    def test_refs_unreadable_one_pr_line(self):
+        """브랜치 목록(for-each-ref)을 읽지 못한 실행 — PR 마다의 「그 브랜치가 이 리포에 없다」 없이 한 줄(AC13)."""
+        real = ot._git
+
+        def failing(repo, *args):
+            if _subcommand(args) == "for-each-ref":
+                return subprocess.CompletedProcess(args, 128, b"", b"fatal")
+            return real(repo, *args)
+
+        def prs(_repo):
+            return ([{"number": 7, "title": "같은 리포", "branch": "feature/other", "fork": False},
+                     {"number": 8, "title": "없는 것", "branch": "feature/nowhere", "fork": False},
+                     {"number": 9, "title": "포크", "branch": "main", "fork": True}], None)
+
+        with mock.patch.object(ot, "_git", failing):
+            text = _collect(self.repo, names={"a.txt"}, list_prs=prs)["text"]
+        unverified = _unverified(text)
+        self.assertFalse([line for line in unverified if "그 브랜치가 이 리포에 없다" in line],
+                         unverified)
+        self.assertEqual(unverified.count("- 브랜치 목록을 읽지 못해 열린 PR 3개를 견주지 못했다"), 1)
+        self.assertIn("- 브랜치 목록을 읽지 못함 — 다른 브랜치를 읽지 않았다", unverified)
+        # 짝(양성) — 브랜치 목록을 읽은 실행은 PR 마다 줄을 내고 이 줄은 없다.
+        plain = _unverified(_collect(self.repo, names={"a.txt"}, list_prs=prs)["text"])
+        self.assertIn("- PR #8 내용 확인 못 함 — 그 브랜치가 이 리포에 없다", plain)
+        self.assertFalse([line for line in plain if "견주지 못했다" in line], plain)
+
+
+def _lone_repo(root):
+    """다른 작업이 0개인 리포 — 이름 → sha. 로컬 main 은 origin/main 보다 한 커밋 뒤(묶음 1),
+    리뷰 브랜치 feature/mine 의 원격 사본은 갈라져 있다(로컬 끝 = 리뷰 끝). 체크아웃은 feature/mine."""
+    os.makedirs(root, exist_ok=True)
+    clock = _Clock()
+    _run(root, "init", "-q", "-b", "main")
+    _run(root, "config", "user.name", "t")
+    _run(root, "config", "user.email", "t@example.com")
+    _run(root, "config", "commit.gpgsign", "false")
+    shas = {"c0": _commit(root, clock, "c0", {"a.txt": "a\n"})}
+    shas["c1"] = _commit(root, clock, "c1", {"b.txt": "b\n"})
+    _run(root, "update-ref", DEFAULT_REF, shas["c1"])
+    _run(root, "symbolic-ref", "refs/remotes/origin/HEAD", DEFAULT_REF)
+    _run(root, "checkout", "-q", "-b", "feature/mine", shas["c1"])
+    _run(root, "update-ref", "refs/heads/main", shas["c0"])
+    shas["k1"] = _commit(root, clock, "k1", {"a.txt": "a\nmine\n"})
+    shas["old"] = _commit_off(root, shas["c1"], {"a.txt": "a\nold\n"}, 40)
+    _run(root, "update-ref", "refs/remotes/origin/feature/mine", shas["old"])
+    return shas
+
+
+class TestZeroWork(unittest.TestCase):
+    """다른 작업이 0개인 실행 — 묶음 줄은 빠지고 갈라짐 줄은 남는다(AC14 · T4 첫째)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = os.path.join(tmp.name, "repo")
+        self.shas = _lone_repo(self.repo)
+
+    def _notes(self):
+        notes = {}
+        entries, unreadable = ot.other_work(self.repo, DEFAULT_REF, "HEAD", notes)
+        return entries, unreadable, notes
+
+    def test_zero_work_no_folded_line_diverged_kept(self):
+        entries, unreadable, notes = self._notes()
+        # 양성 대조 — 묶을 것(로컬 main)과 갈라진 것(feature/mine)이 실제로 있고 다른 작업은 없다.
+        self.assertEqual((entries, unreadable), ([], 0))
+        self.assertEqual((notes["folded"], notes["diverged"]), (1, ["feature/mine"]))
+        text = _collect(self.repo, names={"a.txt"}, roadmaps=[])["text"]
+        work = _block(text, ot.HEAD_WORK)
+        self.assertEqual(work, ot.HEAD_WORK)  # 작업 줄 0 · 수 줄 0 · 묶음 줄 없음
+        self.assertNotIn("한 작업으로 묶었다", text)
+        self.assertIn("- 같은 이름의 원격 사본이 갈라져 있다 — feature/mine", _unverified(text))
+
+    def test_count_lines_only_still_folded(self):
+        side = _commit_off(self.repo, self.shas["c1"], {"x.txt": "x\n"}, 50)
+        _run(self.repo, "branch", "feature/plain", side)
+        _pushed(self.repo, "feature/plain", side)
+        text = _collect(self.repo, names={"q.txt"}, roadmaps=[])["text"]
+        work = _block(text, ot.HEAD_WORK)
+        self.assertFalse([line for line in work.split("\n") if line.startswith("### ")], work)
+        self.assertIn("\n그 밖의 브랜치 1개 — 겹침 · 의도 문서 없음", work)
+        self.assertIn("\n" + FOLDED, work)
+        self.assertIn("- 같은 이름의 원격 사본이 갈라져 있다 — feature/mine", _unverified(text))
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -575,6 +576,29 @@ class TestWidePrepare(unittest.TestCase):
                 self.tearDown()
                 self.setUp()
                 self.assertIsNone(self._siblings_seen(text))
+
+    def test_topic_scope_from_emitter(self):
+        """범위 파일의 꼴은 `topic-head.sh` 의 `emit` 이 쓴 것으로 잰다 · 같은 키가 또 오면 첫 값이 이긴다(T6)."""
+        script = os.path.join(os.path.dirname(ic.__file__), "topic-head.sh")
+        with open(script, encoding="utf-8") as fh:
+            lines = fh.read().split("\n")
+        body = []
+        for line in lines:
+            if body or line.startswith("emit() {"):
+                body.append(line)
+                if line == "}":
+                    break
+        self.assertGreater(len(body), 2, "emit 함수를 뽑지 못했다 — 이 시험이 공허하다")
+        self.assertEqual(body[-1], "}")
+        env = dict(os.environ, KEY="t1", BRANCHES="feature/x,origin/feature/y")
+        proc = subprocess.run(["bash", "-c", "\n".join(body) + "\nemit ok -\n"],
+                              capture_output=True, encoding="utf-8", env=env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("\nbranches: feature/x,origin/feature/y\n", proc.stdout)
+        tic._write(proc.stdout, self.rd, "topic-scope.txt")
+        self.assertEqual(ic._topic_siblings(self.rd), {"feature/x", "origin/feature/y"})
+        tic._write(proc.stdout + "status: bad\nbranches: z\n", self.rd, "topic-scope.txt")
+        self.assertEqual(ic._topic_siblings(self.rd), {"feature/x", "origin/feature/y"})
 
     def test_topic_scope_member_pieces(self):
         tic._write("status: ok\nbranches:  feature/x, ,feature/y ,\n", self.rd, "topic-scope.txt")
