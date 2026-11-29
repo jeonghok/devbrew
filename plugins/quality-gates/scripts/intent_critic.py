@@ -186,6 +186,17 @@ COUNT_NOTICES = (
 QUESTION_STATES = ("답함", "답 기록 실패", "답하지 않음", "묻지 않음", "상한 넘어 남김")
 NOT_ASKED_RANGE = "intent-critic — 질문 %d개 묻지 않음(범위 모드)"
 NOT_ASKED_EARLY = "intent-critic — 질문 %d개 묻지 않음(묻기 전에 끝남)"
+# 커밋 앞 질문 기록을 쓰지 못한 실행 — 답 입력 파일은 있는데 질문 기록에 record_ran 이 없다.
+NOT_FINISHED = ("intent-critic — 질문 %d개를 물었지만 답 기록을 끝내지 못했다 · "
+                "작업 트리의 답 자리에 커밋되지 않은 답 파일이 있으면 커밋한다")
+# 커밋 결과를 질문 기록에 적지 못한 실행 — 「답함」 행이 있는데 commit 이 비었다.
+HASH_UNKNOWN = " · 커밋 해시 확인 못 함"
+COMMIT_UNKNOWN = "unknown — 커밋 해시 확인 못 함"
+# 「질문 없음」 의 거른 까닭 — 이미 「잘못 골랐다」 답이 있어 거른 질문 · 그 밖에 이미 답한 질문 · 둘 다.
+NONE_TAIL_WRONG = " — 이미 「잘못 골랐다」 답이 있는 질문은 다시 묻지 않았다"
+NONE_TAIL_OTHER = " — 이미 답한 질문은 다시 묻지 않았다"
+NONE_TAIL_BOTH = (" — 이미 「잘못 골랐다」 답이 있는 질문과 "
+                  "그 밖에 이미 답한 질문은 다시 묻지 않았다")
 TABLE_HEAD = "| 정체 | 상태 | 근거 | 답 | 답 파일 | 질문 |"
 KIND_SEP = " · "
 # 결과 절의 다른 팀 목록 — 리뷰어를 부르지 않은 실행에도 늘 보인다.
@@ -1899,13 +1910,34 @@ def _question_state(record: dict, mode: str, record_ran: bool) -> Optional[str]:
     return QUESTION_STATES[3]
 
 
-def _outcome(plan: Optional[dict], data: Optional[dict], mode: str) -> dict:
-    """키 `status` · `reason` · `reason_text` · `outcome` · `result_line` · `notices`."""
+def _none_tail(questions: List[dict]) -> str:
+    """「질문 없음」 끝에 붙는 거른 까닭 — 「잘못 골랐다」 쪽은 결과 파일의 그 목록과 같은 조건."""
+    wrong = other = False
+    for record in questions:
+        if record.get("state") not in FILTERED_STATES:
+            continue
+        if record.get("state") == "wrong-choice-filtered" and not record.get("handed"):
+            wrong = True
+        else:
+            other = True
+    if wrong and other:
+        return NONE_TAIL_BOTH
+    if wrong:
+        return NONE_TAIL_WRONG
+    return NONE_TAIL_OTHER if other else ""
+
+
+def _outcome(plan: Optional[dict], data: Optional[dict], mode: str, answers_present: bool) -> dict:
+    """키 `status` · `reason` · `reason_text` · `outcome` · `result_line` · `notices` · `commit_unknown`.
+
+    `answers_present` 는 세션 폴더에 답 입력 파일이 있는가 — record_ran 이 없는 PR 범위 실행에서 「묻기 전에
+    끝남」 과 「커밋 앞 질문 기록을 쓰지 못함」 을 가른다. `commit_unknown` 은 「답함」 행이 있는데 커밋 결과가
+    비어 커밋 해시를 모르는 실행."""
     notices = []
     if data is not None:
         notices = list(data.get("notices") or []) + list(data.get("record_notices") or [])
     out = {"status": "ran", "reason": "-", "reason_text": "-", "outcome": "-",
-           "result_line": "", "notices": notices}
+           "result_line": "", "notices": notices, "commit_unknown": False}
     if plan is None:
         out["notices"] = ["준비 파일(%s)을 읽지 못함" % PLAN] + notices
     elif plan["call"] == "none":
@@ -1946,19 +1978,26 @@ def _outcome(plan: Optional[dict], data: Optional[dict], mode: str) -> dict:
             else:
                 out.update(outcome="no-evidence", result_line=NO_EVIDENCE)
         else:
-            out.update(outcome="none", result_line=NO_QUESTION)
+            out.update(outcome="none", result_line=NO_QUESTION + _none_tail(data["questions"]))
         return out
     out["outcome"] = "questions"
     if mode == "range":
         out["result_line"] = NOT_ASKED_RANGE % not_asked
         return out
     if not record_ran:
-        out["result_line"] = NOT_ASKED_EARLY % not_asked
+        if answers_present:
+            asking = sum(1 for record in data["questions"] if record.get("state") == "ask")
+            out["result_line"] = NOT_FINISHED % asking
+        else:
+            out["result_line"] = NOT_ASKED_EARLY % not_asked
         return out
     line = "intent-critic — 질문 %d개를 물었다 · 답 %d개(잘못 골랐다 %d개)" % (
         answered + failed + unanswered, answered, wrong)
     if unanswered:
         line += UNANSWERED % unanswered
+    if answered and not data.get("commit"):
+        line += HASH_UNKNOWN
+        out["commit_unknown"] = True
     out["result_line"] = line
     return out
 
@@ -2087,7 +2126,7 @@ def _section(line: str, notices: List[str], data: Optional[dict], rows: List[dic
     if data and data.get("commit_line"):
         out.append("- " + data["commit_line"])
     if leftover and leftover.get("unread"):
-        out.append("- " + LEFTOVER_UNREAD % leftover["unread"])
+        out.append("- " + LEFTOVER_UNREAD % _one_line(leftover["unread"]))
     elif leftover:
         out += ["", LEFTOVER_HEAD]
         if leftover["whole"]:
@@ -2138,7 +2177,7 @@ def cmd_render(args) -> int:
     existing = _read(result_path) or ""
     plan = _read_plan(rd)
     data = _read_questions(rd) if plan is None or plan["call"] != "none" else None
-    outcome = _outcome(plan, data, args.mode)
+    outcome = _outcome(plan, data, args.mode, os.path.exists(_path(rd, ANSWERS_INPUT)))
     line, notices = outcome["result_line"], outcome["notices"]
     rows = _rows(data, args.mode)
     lead = "" if not existing or existing.endswith("\n") else "\n"
@@ -2154,6 +2193,8 @@ def cmd_render(args) -> int:
     leftover = _leftover(rd, data, args.mode)
     _append(result_path, lead + _section(line, shown, data, rows, (overlap, unverified), leftover))
     commit = "-" if args.mode == "range" else _text((data or {}).get("commit") or "-")
+    if outcome["commit_unknown"]:
+        commit = COMMIT_UNKNOWN
     breadth = "-" if plan is None else plan["breadth"]
     # 이미 답해 거른 수 — 거르기가 돈 실행에서만 센다. 건너뜀 · 셀 수 없음은 `-`.
     answered_filtered = ((data.get("counts") or {}).get("answered")
@@ -2283,7 +2324,9 @@ def _parser() -> argparse.ArgumentParser:
                                    % (HEADER, ID_SEP, PICK_SEP, ANSWERS_INPUT))
     p.add_argument("--rd", required=True, help="qg 세션 폴더")
     p.add_argument("--repo", required=True, help="리포 루트(답 파일을 쓰고 커밋할 곳)")
-    p.add_argument("--answers", required=True, help="답 입력 파일")
+    p.add_argument("--answers", required=True,
+                   help="답 입력 파일 — render 는 이 경로가 아니라 세션 폴더의 %s 만 다시 읽는다"
+                        % ANSWERS_INPUT)
     p.set_defaults(func=cmd_record)
 
     p = sub.add_parser("render", help="result.md 에 「## intent-critic」 을 덧붙이고 돌려주는 꼴을 쓴다",

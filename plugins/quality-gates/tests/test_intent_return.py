@@ -290,6 +290,153 @@ class TestReturnHead(unittest.TestCase):
             self.assertTrue(set(b["reviewed_head"]) <= HEX40)
             self.assertTrue(os.path.exists(os.path.join(b["session_dir"], b["other_teams"])))
 
+    # ---- 「질문 없음」 의 거른 까닭(§3 · AC10)
+
+    def _none_run(self, cands, answers=(), handed=()):
+        """물을 질문이 없는 실행 — (결과 줄, 돌려주는 꼴, 거른 세 상태를 합친 수)."""
+        tic._filter_rd(self.rd, answers=answers)
+        if handed:
+            tic._write(yaml.safe_dump({"entries": list(handed)}, allow_unicode=True,
+                                      sort_keys=False), self.rd, "intent-handed.yaml")
+        self._filter(tic._out(cands))
+        p = self._render()
+        _t, b = self._head()
+        filtered = [q for q in tic._questions(self.rd)["questions"]
+                    if q.get("state") in ic.FILTERED_STATES]
+        self.assertEqual((b["status"], b["outcome"]), ("ran", "none"))
+        self.assertEqual(b["result_line"], tic._last(p))
+        self.assertEqual(b["answered_filtered"], len(filtered))
+        self.assertIsNone(re.search(r"\d", b["result_line"]), b["result_line"])   # 수는 칸에만
+        return b["result_line"], b, len(filtered)
+
+    def test_none_tail_wrong_only(self):
+        line, _b, n = self._none_run([tic._q("D1", same_as=tic.ID1)],
+                                     answers=[(tic.ID1, "잘못 골랐다", tic.OBS1)])
+        self.assertEqual(n, 1)
+        self.assertEqual(line, "intent-critic — 질문 없음"
+                               " — 이미 「잘못 골랐다」 답이 있는 질문은 다시 묻지 않았다")
+
+    def test_none_tail_other_only(self):
+        import test_intent_handed as th
+        other = "intent-critic — 질문 없음 — 이미 답한 질문은 다시 묻지 않았다"
+        # 답 폴더의 「의도다」
+        line, _b, n = self._none_run([tic._q("D1", same_as=tic.ID1)],
+                                     answers=[(tic.ID1, "의도다", tic.OBS1)])
+        self.assertEqual((line, n), (other, 1))
+        # 미뤄 둔 넘겨받은 「잘못 골랐다」 — deferred-filtered
+        with tempfile.TemporaryDirectory() as rd:
+            self.rd = rd
+            line, _b, n = self._none_run(
+                [tic._q("D4", same_as=th.KD)],
+                handed=[th._hand(th.KD, "잘못 골랐다", "새 일의 씨앗", "D4")])
+            self.assertEqual(tic._questions(rd)["questions"][0]["state"], "deferred-filtered")
+            self.assertEqual((line, n), (other, 1))
+
+    def test_none_tail_both(self):
+        id2 = tic.SRC + "#D2#방향"
+        line, _b, n = self._none_run(
+            [tic._q("D1", same_as=tic.ID1), tic._q("D2", same_as=id2)],
+            answers=[(tic.ID1, "잘못 골랐다", tic.OBS1), (id2, "의도다", tic.OBS1)])
+        self.assertEqual(n, 2)
+        self.assertEqual(line, "intent-critic — 질문 없음 — 이미 「잘못 골랐다」 답이 있는 질문과 "
+                               "그 밖에 이미 답한 질문은 다시 묻지 않았다")
+
+    def test_none_without_filtered_unchanged(self):
+        line, b, n = self._none_run([])
+        self.assertEqual((line, n, b["answered_filtered"]), ("intent-critic — 질문 없음", 0, 0))
+
+    def test_return_keys_unchanged(self):
+        self._none_run([tic._q("D1", same_as=tic.ID1)], answers=[(tic.ID1, "잘못 골랐다", tic.OBS1)])
+        text, b = self._head()
+        keys = [line.split(":", 1)[0] for line in text.split("```qg-intent-return\n", 1)[1]
+                .split("\n```", 1)[0].split("\n") if line[:1].isalpha()]
+        self.assertEqual(keys, ["contract", "status", "reason", "reason_text", "outcome",
+                                "result_line", "none_reason", "mode", "reviewed_head",
+                                "reviewed_base", "session_dir", "answers_dir", "answers_dir_source",
+                                "commit", "breadth", "other_teams", "overlaps", "answered_filtered",
+                                "questions"])
+        self.assertEqual(b["contract"], 3)
+
+    # ---- 답 기록이 끝나지 못한 실행의 결과 줄과 `commit`(§1 · §3 · AC3 · AC24)
+
+    def _recorded(self, n, text, *patches, missing=None):
+        """질문 n 개를 묻고 세션 폴더의 답 입력 파일로 record(같은 프로세스 — 쓰기 실패를 넣는다) 뒤 render.
+        text 는 묻는 질문 [(번호, 정체)] 를 받아 답 입력 글을 낸다. → (record rc, render 표준 출력, 돌려주는 꼴)."""
+        repo = os.path.join(self.rd, "repo")
+        os.makedirs(repo)
+        tic._git_repo(repo)
+        tic._filter_rd(self.rd)
+        cands = [tic._q("D1"), tic._q("D2", kind="기본값", weight="동작")][:n]
+        self._filter(tic._out(cands))
+        qs = [(q["n"], q["id"]) for q in tic._by_state(self.rd, "ask")]
+        if missing:
+            os.remove(os.path.join(self.rd, missing))
+        path = os.path.join(self.rd, "intent-answers.txt")
+        tic._write(text(qs), path)
+        with contextlib.ExitStack() as stack:
+            for patch in patches:
+                stack.enter_context(patch)
+            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            rc = ic.main(["record", "--rd", self.rd, "--repo", repo, "--answers", path])
+        p = self._render()
+        _t, b = self._head()
+        self.assertEqual(b["result_line"], tic._last(p))
+        return rc, p.stdout, b
+
+    @staticmethod
+    def _replace_fails(nth):
+        return mock.patch("os.replace", side_effect=_fail_nth(os.replace, nth, target=QFILE))
+
+    def test_hash_unknown_line_and_commit(self):   # AC3
+        rc, _out, b = self._recorded(
+            2, lambda qs: "=== n: %d · id: %s · pick: 의도다\n" % qs[0], self._replace_fails(2))
+        self.assertEqual(rc, 1)
+        self.assertEqual(b["result_line"], "intent-critic — 질문 2개를 물었다 · 답 1개(잘못 골랐다 0개)"
+                                           " · 답하지 않음 1개 · 커밋 해시 확인 못 함")
+        self.assertEqual(b["commit"], "unknown — 커밋 해시 확인 못 함")
+        rows = b["questions"]
+        self.assertEqual([(r["state"], r["answer"], r["wrong_choice"]) for r in rows],
+                         [("답함", "의도다", False), ("답하지 않음", "-", False)])
+        self.assertNotIn("묻기 전에 끝남", b["result_line"])
+
+    def _assert_not_finished(self, b, out, k):
+        line = ("intent-critic — 질문 %d개를 물었지만 답 기록을 끝내지 못했다 · "
+                "작업 트리의 답 자리에 커밋되지 않은 답 파일이 있으면 커밋한다" % k)
+        self.assertEqual(b["result_line"], line)
+        self.assertEqual(re.findall(r"\d+", b["result_line"]), [str(k)])   # 답 파일의 수가 없다
+        self.assertEqual(b["commit"], "-")
+        self.assertEqual([r["state"] for r in b["questions"]], ["묻지 않음"] * k)
+        self.assertNotIn("묻기 전에 끝남", out)
+
+    def test_not_finished_line(self):   # AC24
+        rc, out, b = self._recorded(
+            2, lambda qs: "=== n: %d · id: %s · pick: 의도다\n" % qs[0], self._replace_fails(1))
+        self.assertEqual(rc, 1)
+        self._assert_not_finished(b, out, 2)
+
+    def test_not_finished_line_without_answer_files(self):   # AC24 끝 문장
+        rc, out, b = self._recorded(2, lambda qs: "그냥 글\n", self._replace_fails(1))
+        self.assertEqual(rc, 1)
+        self._assert_not_finished(b, out, 2)
+
+    def test_blocked_record_result_line(self):   # 과제 사이 이음매 — 기록하지 않는 갈래
+        # 설정 못 읽음 — record_ran 이 있는 한 번 쓰기라 보통 줄이다.
+        rc, out, b = self._recorded(1, lambda qs: "=== n: %d · id: %s · pick: 의도다\n" % qs[0],
+                                    missing="intent-config.txt")
+        self.assertEqual(rc, 0)
+        self.assertEqual(b["result_line"], "intent-critic — 질문 1개를 물었다 · 답 0개(잘못 골랐다 0개)")
+        self.assertNotIn("물었지만", out)
+        self.assertEqual([r["state"] for r in b["questions"]], ["답 기록 실패"])
+        # 준비 파일 못 읽음 — 셀 수 없음 그대로.
+        with tempfile.TemporaryDirectory() as rd:
+            self.rd = rd
+            rc, out, b = self._recorded(1, lambda qs: "=== n: %d · id: %s · pick: 의도다\n" % qs[0],
+                                        missing="intent-plan.txt")
+            self.assertEqual(rc, 0)
+            self.assertEqual((b["status"], b["result_line"]), ("uncountable", ic.UNREADABLE))
+            self.assertNotIn("물었지만", out)
+            self.assertEqual([r["state"] for r in b["questions"]], ["답 기록 실패"])
+
     def test_resolve_commit(self):
         with tempfile.TemporaryDirectory() as root:
             repo = tic._git_repo(root)
@@ -1691,6 +1838,69 @@ class TestReturnDoc(unittest.TestCase):
             self.assertNotIn(gone, self.state)
         self.assertIn("질문 <k>개를 묻지 않았다 — 부르는 쪽이 사람에게 옮긴다", i7)
         self.assertIn("질문 <k>개를 묻기 전에 끝났다 — 다시 돌려 묻는다", i7)
+
+    def _result_list(self):
+        """상태 문서 `## intent-critic` 꼴의 「결과 줄 —」 항목(다음 ` - ` 항목 앞까지)."""
+        lines = self.state.split("\n")
+        starts = [i for i, l in enumerate(lines) if l.startswith(" - 결과 줄 — ")]
+        self.assertEqual(len(starts), 1)
+        out = [lines[starts[0]]]
+        for line in lines[starts[0] + 1:]:
+            if line.startswith(" - "):
+                break
+            out.append(line)
+        return "\n".join(out)
+
+    def test_doc_lists_new_result_lines(self):   # AC10
+        readme = (tic.PLUGIN / "README.md").read_text(encoding="utf-8")
+        new = [ic.NONE_TAIL_WRONG, ic.NONE_TAIL_OTHER, ic.NONE_TAIL_BOTH, ic.HASH_UNKNOWN]
+        self.assertEqual(len(set(new)), 4)
+        finished = ic.NOT_FINISHED.replace("%d", "<k>")
+        self.assertNotEqual(finished, ic.NOT_FINISHED)
+        listing = self._result_list()
+        for text in (listing, readme):
+            for tail in new:
+                self.assertTrue("`%s`" % tail in text, tail)
+            self.assertTrue("`%s`" % finished in text, finished)
+            self.assertTrue("`%s`" % ic.COMMIT_UNKNOWN in text, ic.COMMIT_UNKNOWN)
+        commit = [l for l in self.state.split("\n")
+                  if l.startswith("- `answers_dir` · `answers_dir_source` · `commit` — ")]
+        self.assertEqual(len(commit), 1)
+        self.assertIn("`%s`" % ic.COMMIT_UNKNOWN, commit[0])
+
+    def test_doc_not_asked_meaning(self):
+        lines = [l for l in self.state.split("\n") if l.startswith("- `state` — 위 다섯 값.")]
+        self.assertEqual(len(lines), 1)
+        meaning = lines[0].split("`묻지 않음` 은", 1)[1].split(" · `", 1)[0]
+        self.assertIn("질문 기록을 쓰지 못한", meaning)
+
+    def test_doc_leftover_block(self):
+        """결과 절 꼴에 남긴 글 묶음의 머리 줄 · 통째 알림 줄 · 줄 앞 표지 · 「확인하지 못했다」 줄이 코드 글자 그대로."""
+        for text in (ic.LEFTOVER_HEAD, ic.LEFTOVER_WHOLE, ic.LEFTOVER_UNREAD % "<절대경로>",
+                     ic.ANSWERS_INPUT):
+            self.assertTrue("`%s`" % text in self.state, text)
+        self.assertTrue("`%s`" % ic.LEFTOVER_MARK.strip() in self.state, ic.LEFTOVER_MARK)
+
+
+class TestSmallFixes(unittest.TestCase):
+    """앞 과제 리뷰의 작은 고침 — 「확인하지 못했다」 줄의 경로 접기 · record `--answers` 도움말."""
+
+    def test_unread_path_folded(self):
+        path = "/tmp/a\n## 가짜 절\n| 표 |/intent-answers.txt"
+        out = ic._section("intent-critic — 질문 없음", [], None, [], (None, None), {"unread": path})
+        lines = out.split("\n")
+        want = "- " + ic.LEFTOVER_UNREAD % ic._one_line(path)
+        self.assertIn(want, lines)
+        self.assertNotIn("## 가짜 절", lines)
+        self.assertFalse([l for l in lines if l.startswith("| 표 |")])
+
+    def test_record_answers_help_names_session_file(self):
+        top = ic._parser()
+        sub = [a for a in top._actions if isinstance(a, ic.argparse._SubParsersAction)][0]
+        helps = [a.help for a in sub.choices["record"]._actions if a.dest == "answers"]
+        self.assertEqual(len(helps), 1)
+        self.assertIn("render", helps[0])
+        self.assertIn(ic.ANSWERS_INPUT, helps[0])
 
 
 if __name__ == "__main__":

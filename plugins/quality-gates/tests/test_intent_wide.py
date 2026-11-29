@@ -1445,7 +1445,7 @@ class TestWideRender(_WideRun, unittest.TestCase):
                         tic._q("D2", lines=[], read_quotes=[BAD_RQ])])
         self._run(out, wide=True, answers=[(tic.ID1, "의도다", old)])
         p, _section = self._render()
-        self.assertEqual(tic._last(p), tic.NOQ_LINE)
+        self.assertEqual(tic._last(p), tic.NOQ_OTHER)
 
     def test_gate_skip_return_has_dashes(self):
         p = tic._cli("gate", "--rd", self.rd, "--path", "trivia")

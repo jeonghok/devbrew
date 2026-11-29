@@ -1124,6 +1124,9 @@ ANS_DIR = "docs/qg-intent-answers"
 SRC = "docs/brief.md"
 NONE_LINE = "intent-critic — 근거 없음"
 NOQ_LINE = "intent-critic — 질문 없음"
+# 이미 답해 거른 질문이 있는 「질문 없음」 — 거른 까닭이 붙는다(§3 · AC10).
+NOQ_OTHER = NOQ_LINE + " — 이미 답한 질문은 다시 묻지 않았다"
+NOQ_WRONG = NOQ_LINE + " — 이미 「잘못 골랐다」 답이 있는 질문은 다시 묻지 않았다"
 UNREAD_LINE = "intent-critic — 리뷰어 출력을 읽지 못함(셀 수 없음)"
 # AC17 — 페르소나 첫머리 · result.md 절 첫 줄 · 질문 창 앞 글이 함께 싣는 뜻 문장(제목에는 없는 구절).
 MEANING = ("의도대로 만들었는지가 아니라 의도 자체"
@@ -2108,7 +2111,7 @@ class TestFilter(unittest.TestCase):
         self.assertIn("이미 답한 질문이라 거름 1", p.stdout.splitlines())
         self.assertEqual(_last(p), "intent-ask: 0")
         self.assertEqual(_by_state(self.rd, "answered-filtered")[0]["id"], ID1)
-        self.assertEqual(_last(self._render()), NOQ_LINE)
+        self.assertEqual(_last(self._render()), NOQ_OTHER)
 
     def test_same_as_missing_or_mismatch_asks(self):
         id2 = SRC + "#D2#방향"
@@ -2132,7 +2135,7 @@ class TestFilter(unittest.TestCase):
         self.assertIn("이미 답한 질문이라 거름 1", p.stdout.splitlines())
         self.assertEqual(_by_state(self.rd, "wrong-choice-filtered")[0]["id"], ID1)
         _write("## 판정\nv\n## 게시\np\n", self.rd, "result.md")
-        self.assertEqual(_last(self._render()), NOQ_LINE)
+        self.assertEqual(_last(self._render()), NOQ_WRONG)
         section = _read(self.rd, "result.md").split("## intent-critic", 1)[1]
         self.assertIn("이미 「잘못 골랐다」 답이 있어 거른 질문:", section)
         self.assertIn("잘못 고른 그 질문", section.split("이미 「잘못 골랐다」", 1)[1])
@@ -2705,7 +2708,7 @@ class TestRender(unittest.TestCase):
         _write(before, self.rd, "result.md")
         self._qy([self._item("D1", "answered-filtered")])
         p = _cli("render", "--rd", self.rd, "--mode", "pr")
-        self.assertEqual(_last(p), NOQ_LINE)
+        self.assertEqual(_last(p), NOQ_OTHER)
         after = _read(self.rd, "result.md")
         self.assertTrue(after.startswith(before))
         self.assertEqual(after.count("\n## intent-critic\n"), 2)
