@@ -142,22 +142,25 @@ else
   no "L: 격리 집합 불일치. 스캔=[$(printf '%s' "$ACTUAL_ISOLATED" | tr '\n' ' ')] 기대=[$(printf '%s' "$EXPECTED_ISOLATED" | tr '\n' ' ')]"
 fi
 # L+ (양의 짝) — 기대가 빈 집합이라 스캐너가 죽거나 엉뚱한 폴더를 봐도 L 은 통과한다.
-# ① L 이 스캔한 폴더(AGENTS_DIR)에 agent 파일이 실제로 있다(엔진 사본 셋 이상).
-# ② 그 폴더의 파일을 그대로 복사한 곳에 `tools: []` 프로브 하나와 `tools: Read` 프로브 하나를
-#    더하면, 같은 스캐너가 정확히 그 프로브 하나만 낸다.
+# ① L 이 스캔한 폴더(AGENTS_DIR)가 spec-distill 의 agent 폴더다 — 파일이 셋 이상이고, 이 플러그인에만
+#    있는 agent 둘(coverage-mapper · saturation-judge)이 있다. 엔진 사본 폴더(shared/docreview/agents)나
+#    다른 폴더를 가리키면 RED 다.
+# ② 그 폴더의 파일을 그대로 복사한 곳에 빈 리스트 프로브 둘(`tools: []` · `tools: [ ]`)과 `tools: Read`
+#    프로브 하나를 더하면, 같은 스캐너가 정확히 빈 리스트 프로브 둘만 낸다.
 L_COUNT=0
 for f in "$AGENTS_DIR"/*.md; do [ -e "$f" ] && L_COUNT=$((L_COUNT + 1)); done
-[ "$L_COUNT" -ge 3 ] \
-  && ok "L+①: L 이 스캔한 폴더에 agent 파일이 있다 (${L_COUNT}개)" \
-  || no "L+①: L 이 스캔한 폴더(${AGENTS_DIR})에 agent 파일이 ${L_COUNT}개다 — L 의 빈 집합 등식이 공허하다"
+{ [ "$L_COUNT" -ge 3 ] && [ -f "$AGENTS_DIR/coverage-mapper.md" ] && [ -f "$AGENTS_DIR/saturation-judge.md" ]; } \
+  && ok "L+①: L 이 스캔한 폴더가 spec-distill 의 agent 폴더다 (${L_COUNT}개 · coverage-mapper · saturation-judge 실재)" \
+  || no "L+①: L 이 스캔한 폴더(${AGENTS_DIR})가 spec-distill 의 agent 폴더가 아니다(파일 ${L_COUNT}개 · 이 플러그인의 agent 둘 확인) — L 의 빈 집합 등식이 공허하다"
 L_TMP="$(mktemp -d)" || { echo "L+: 임시 폴더를 만들지 못했다 — 멈춘다" >&2; exit 1; }
 [ -n "$L_TMP" ] && [ -d "$L_TMP" ] || { echo "L+: 임시 폴더 경로가 비었다 — 멈춘다" >&2; exit 1; }
 for f in "$AGENTS_DIR"/*.md; do [ -e "$f" ] && cp "$f" "$L_TMP/"; done
 printf -- '---\nname: zero-probe\ntools: []\n---\n# zero-probe\n' > "$L_TMP/zero-probe.md"
+printf -- '---\nname: zero-probe-spaced\ntools: [ ]\n---\n# zero-probe-spaced\n' > "$L_TMP/zero-probe-spaced.md"
 printf -- '---\nname: read-probe\ntools: Read\n---\n# read-probe\n' > "$L_TMP/read-probe.md"
-[ "$(scan_zero_tool_agents "$L_TMP")" = "zero-probe" ] \
-  && ok "L+②: 실제 agent 파일 옆에 둔 tools: [] 프로브 하나만 잡힌다 (L 의 빈 집합이 공허하지 않다)" \
-  || no "L+②: 스캐너가 실제 agent 파일 옆의 tools: [] 프로브만을 내지 않는다 — L 의 빈 집합 등식이 공허하다"
+[ "$(scan_zero_tool_agents "$L_TMP")" = "$(printf 'zero-probe\nzero-probe-spaced')" ] \
+  && ok "L+②: 실제 agent 파일 옆에 둔 빈 리스트 프로브 둘(tools: [] · tools: [ ])만 잡힌다 (L 의 빈 집합이 공허하지 않다)" \
+  || no "L+②: 스캐너가 실제 agent 파일 옆의 빈 리스트 프로브 둘(tools: [] · tools: [ ])만을 내지 않는다 — L 의 빈 집합 등식이 공허하다"
 rm -rf "$L_TMP"
 
 # --- M : 엔진 사본 둘의 tools 표면 — 집합 등식 (Task 4 Step 3 재조준) -----------
