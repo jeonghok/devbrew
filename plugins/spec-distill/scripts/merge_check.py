@@ -3,8 +3,8 @@
 """merge_check.py — 머지 전 스위트 대조(R5 AC18).
 
 합친 사본(origin 기본 브랜치 + 에픽 브랜치)과 기준선 사본(origin 기본 브랜치)을 일회용 worktree 로 만들고,
-그 레포의 스위트를 두 사본에서 돌려 실패를 단위와 «이름» 으로 대조한다. 동시 실행은 하위 agent 의 전체 스위트와
-같은 공유 스위트 잠금(`suite_lock.py` — 기계 상태 자원 폴더의 `suite-lock`)으로 막는다.
+그 레포의 스위트를 두 사본에서 돌려 실패를 단위와 «이름» 으로 대조한다. 동시 실행은 하위 agent 의 전체 스위트 ·
+quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(`suite_lock.py` — 기계 상태 자원 폴더의 `suite-lock`)으로 막는다.
 
 명령줄:
   merge_check.py run --roadmap <로드맵 레포 상대경로> --branch <브랜치|origin/브랜치> [--keep-merged] [--no-fetch] [--wait <초>] [--root <레포>]
@@ -138,7 +138,8 @@ def side_names(text: str, tree: Path, tmp: Path, pattern=None, shapes=None):
 
 
 # ── 잠금 ─────────────────────────────────────────────────────────────────────
-# 하위 agent 의 전체 스위트와 같은 잠금 하나(`suite_lock.py`) — 지휘자 대조와 담당자 스위트가 같은 시각에 돌지 않는다.
+# 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트와 같은 잠금 하나(`suite_lock.py`) — 지휘자 대조와 담당자 스위트가
+# 같은 시각에 돌지 않는다. qg 는 잠금이 잡혀 있으면 기다리지 않고 겹침 줄을 내며 잠금 없이 돈다.
 
 def take_lock(d: Path, branch: str, wait: float = 0) -> None:
     try:
@@ -393,6 +394,10 @@ def test_file_count(tree: Path):
     return int(out) if p.returncode == 0 and out.isdigit() else None
 
 
+# 배정 행의 둘째 칸 가운데 러너가 아닌 값 — unclaimed(맡는 러너 없음)와 support(지원 파일 — 돌리지 않는다).
+NOT_RUNNERS = ("unclaimed", "support")
+
+
 def _assign_rows(path: Path):
     rows = []
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -409,12 +414,12 @@ def assignment(tree: Path, work: Path):
     rc, _o, err = select("assign", str(tree), str(first), stdin=files + "\n")
     if rc:
         raise Stop(3, "배정이 실패했다: %s" % err.strip()[-300:])
-    claimed = [u for u, r, _g in _assign_rows(first) if r != "unclaimed"]
+    claimed = [u for u, r, _g in _assign_rows(first) if r not in NOT_RUNNERS]
     final = work / "units.assign"
     rc, _o, err = select("assign", str(tree), str(final), stdin="\n".join(claimed) + "\n")
     if rc:
         raise Stop(3, "배정이 실패했다: %s" % err.strip()[-300:])
-    return final, [r for r in _assign_rows(final) if r[1] != "unclaimed"]
+    return final, [r for r in _assign_rows(final) if r[1] not in NOT_RUNNERS]
 
 
 def run_side(tree: Path, side: str, rows: list, work: Path, tmp: Path) -> dict:
