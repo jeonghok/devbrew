@@ -43,7 +43,7 @@ PRIN="$(section '^## Principles Instantiated' "$RM")"
 RM_SCAN="$(printf '%s\n%s\n' "$PRIN" "$(section '^## 흐름' "$RM")")"
 # 이름 목록은 오늘 brief 자리의 리뷰어다. 옛 brief-critic·brief-direction-reviewer 는 문서 리뷰
 # 엔진 전환으로 지워졌다 — 그 이름을 요구하면 README 가 지워진 agent 를 계속 적어야 GREEN 이다.
-for kw in 'doc-critic' 'doc-recritic' 'brief-readback' 'reviewing-brief'; do
+for kw in 'doc-critic' 'doc-recritic' 'reviewing-brief'; do
   grep -qF "$kw" <<<"$RM_SCAN" \
     && ok "T15: README에 brief 자리 컴포넌트 '$kw'" || no "T15: README에 '$kw' 부재"
 done
@@ -142,14 +142,13 @@ done
 # 잡을 수단이 0이었다. 아래가 실제 열거 대조다.
 #
 # 판정 대상 = 파이프라인이 **게이트 결정이나 degrade 강등에 쓰는** 결정론 체크.
-DET_CHECKS="check_brief.py check_verbatim_coverage T-lock build_brief_inline_blob brief_review_state"
-# 아래 둘은 shipping에 실재하지만 §6.3 표에 **행이 없다**. design doc 수정은 사람 몫이라
+DET_CHECKS="check_brief.py check_verbatim_coverage T-lock brief_review_state"
+# 아래 하나는 shipping에 실재하지만 §6.3 표에 **행이 없다**. design doc 수정은 사람 몫이라
 # (이 사이클에서 문서는 read-only) 여기에 이름을 박아 gap을 greppable·강제 가능하게 만든다:
-#   - build_brief_inline_blob.py : 본문 audit 파일명 잔존 → exit 3 (호출자가 degrade 기록)
 #   - brief_review_state.py      : degrade 원장의 닫힌 열거 검증(component · axis · status ·
 #     ledger-key)과 손상 원장 거부 — 게이트가 아니라 degrade 강등을 기록하는 결정론 체크다.
 #     사람이 표에 행을 추가할 때 이빨 등급도 함께 판정해야 한다(기계가 못 하는 부분).
-DESIGN_GAP="build_brief_inline_blob brief_review_state"
+DESIGN_GAP="brief_review_state"
 missing=""
 for chk in $DET_CHECKS; do
   grep -qF "$chk" <<<"$T63" || missing="${missing}${missing:+ }${chk}"
