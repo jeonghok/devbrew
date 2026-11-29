@@ -3724,7 +3724,7 @@ class TestProcedureDoc(unittest.TestCase):
     """references/intent-critic.md — AC17 ③ 질문 창 앞 글."""
 
     DIRECT_ASK_FRONT = (
-        "<브랜치 이름> 리뷰\n"
+        "<리뷰 범위> 리뷰\n"
         "물을 것: <n>개[ · 전에 답해 묻지 않은 것 <m>개]\n"
         "\n"
         "질문 <n> — <질문 문장>\n"
@@ -3829,8 +3829,11 @@ class TestProcedureDoc(unittest.TestCase):
         self.assertEqual(section.count("- `<n>` — 그 항목의 `n`."), 1)
         self.assertEqual(section.count(
             "`=== n: <그 항목의 n> · id: <그 항목의 id> · pick: <고른 것>`. 번호 없는 머리 줄 · 번호와 정체가 "
-            "맞지 않는 머리 줄은 받지 않는다 — 그 줄과 아래 글은 어느 답에도 실리지 않고 "
-            "`정체가 맞지 않는 답 머리 <n>개` 로 공시된다."), 1)
+            "맞지 않는 머리 줄은 받지 않는다 — 그 줄로는 답 파일을 쓰지 않고 "
+            "`정체가 맞지 않는 답 머리 <n>개` 로 공시되며, 그 줄과 아래 글은 결과 파일 "
+            "`## intent-critic` 의 남긴 글 묶음(`" + ic.LEFTOVER_HEAD + "`)에 원문으로 남는다"
+            "(번호가 맞으면 그 질문의 실패 기록에도)."), 1)
+        self.assertNotIn("어느 답에도 실리지 않고", section)
         self.assertEqual(section.count("\n=== n: <첫 질문의 n> · id: <첫 질문의 id> · pick: "), 1)
         self.assertNotIn("=== id: <", section)
         self.assertNotIn("<k>` — 이 질문의 차례", section)

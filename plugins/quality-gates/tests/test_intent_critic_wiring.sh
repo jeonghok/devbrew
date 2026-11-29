@@ -3,6 +3,8 @@
 # 판정 불변(AC4 · AC15)과 답 커밋 범위(AC10). 판정 불변과 커밋 범위는 임시 리포에서 단계를 끝까지 돌려 잰다.
 # R7: 두 dispatch 는 칸 사본의 경로만 싣고(AC1) 응답 쓰기는 그 호출의 사본과 끝 값을 견준다(AC25) ·
 # I7 의 push 안내는 게시 여부를 읽지 않는 한 문장이다(AC34) · 출처 표지 무력화는 변이 넷 + 양성 대조로 잰다(AC6).
+# R8: 질문 앞 머리말의 리뷰 범위(AC21-18) · 답 기록 문단 · record 표 두 행 · I7 의 남긴 글과 할 일 둘(AC27)은
+# 글자 락이고, 지우기 · 뒤집기 사본이 각 검사를 RED 로 만든다(손대지 않은 사본 GREEN).
 # 실행 모드 넷(pr · range · wide · prwide). 변이 여섯(양성 대조 — 넓게 보는 실행의 둘 포함)이
 # 같은 검사를 RED 로 만들고, 바꾸지 않은 사본은 GREEN 이다. 넓게 보는 실행(새 세션 파일 other-teams.md)의 판정 불변은 AC11 이다.
 # gh 는 PATH 앞의 가짜이고 넓게 본 실행에서 불리지 않는다.
@@ -622,5 +624,162 @@ mkcopy "$TMP/copy-n5"
 mutate "$TMP/copy-n5/$IO_NAME" '    return neutralize_markers(value).replace(MARK_CLOSE, MARK_CLOSE_SAFE)' '    return neutralize_markers(value)'
 assert_eq "$?" 0 "변이 n5(필드의 --> 를 그대로 둔다)를 심었다"
 expect_planted "n5(필드)" "$TMP/copy-n5" RED
+
+# ---------------------------------------------------------------- R8 절차 문서 글자(AC27 · AC21-18)
+note "[R8 — 남긴 글 · 기록 실패 · 머리말]"
+# r8_check <절차 문서> — 줄마다 「PASS <케이스>:<검사>」 또는 「FAIL <케이스>:<검사>」. 화면 줄 · 결과 줄 · 남긴 글 글자는
+# 스크립트 상수에서 도출한다. 절 머리가 아니라 본문에만 있는 낱말을 문다 — 머리 줄만 남고 본문이 빠지면 RED 다.
+r8_check() {
+  # yaml 이 사용자 site 에 있을 수 있어 -I 를 쓰지 않는다 — 상수는 첫 인자 폴더의 intent_critic.py 에서 온다.
+  PYTHONDONTWRITEBYTECODE=1 python3 - "$SCRIPTS" "$1" <<'PY'
+import re, sys
+sys.path.insert(0, sys.argv[1])
+import intent_critic as ic
+with open(sys.argv[2], encoding="utf-8") as fh:
+    text = fh.read()
+def r(name, ok):
+    print(("PASS " if ok else "FAIL ") + name)
+def section(head):
+    parts = text.split("\n" + head + "\n")
+    return parts[1].split("\n## ", 1)[0] if len(parts) == 2 else ""
+def one(lines):
+    return lines[0] if len(lines) == 1 else ""
+i5 = section("## I5 거르기 · 묻기 · 답 기록")
+i7 = section("## I7 돌려주기")
+i5_lines = i5.split("\n")
+i7_lines = i7.split("\n")
+
+# header_scope — 질문 앞 글 펜스 첫 줄은 리뷰 범위이고, 브랜치 이름은 브랜치 범위 불릿에만(AC21-18).
+anchor = "**질문 (PR 범위 · k ≥ 1).**"
+front = i5.split(anchor, 1)[1] if i5.count(anchor) == 1 else ""
+m = re.search(r"```text\n([^\n]*)\n", front)
+r("header_scope:fence-first", bool(m) and m.group(1) == "<리뷰 범위> 리뷰")
+r("header_scope:no-branch-template", "<브랜치 이름> 리뷰" not in text and "`<브랜치 이름>`" not in text)
+rules = front.split("자리를 채우는 법:", 1)[1].split("```", 1)[0] if "자리를 채우는 법:" in front else ""
+rule_lines = rules.split("\n")
+parent = one([l for l in rule_lines if l.startswith("- `<리뷰 범위>` — ")])
+r("header_scope:mode-source", "`review-i<N>.mode`" in parent)
+def sub(scope):
+    return one([l for l in rule_lines if l.startswith("  - `%s` — " % scope)])
+rev = [l for l in text.split("\n") if "git rev-parse --abbrev-ref HEAD" in l]
+r("header_scope:rev-parse-branch-only", len(rev) == 1 and rev[0] == sub("branch") != ""
+  and "`HEAD <커밋 해시 앞 8자>`" in rev[0])
+r("header_scope:session", "`이번 세션에서 바뀐 파일 <n>개`" in sub("session") and "`review-i<N>.names`" in sub("session"))
+r("header_scope:topic", "`토픽 <토픽 열쇠>`" in sub("topic") and "`topic-scope.txt`" in sub("topic")
+  and "`topic_key:`" in sub("topic"))
+r("header_scope:paths", "`고른 파일 <n>개`" in sub("paths") and "`review-i<N>.names`" in sub("paths"))
+
+# record_paragraph — 맞지 않는 머리 줄과 아래 글은 남긴 글 묶음에 원문으로 남는다(어느 답에도 실리지 않는다가 아니다).
+para = one([l for l in i5_lines if l.startswith("**답 기록.**")])
+r("record_paragraph:old-gone", "어느 답에도 실리지 않고" not in text)
+r("record_paragraph:leftover", ("`%s`" % ic.LEFTOVER_HEAD) in para and "원문으로 남는다" in para
+  and "그 질문의 실패 기록에도" in para)
+
+# record_table_rows — 두 쓰기 실패 화면 줄의 행(글자는 상수에서) · 할 일은 I7.
+pre = ic.PRE_COMMIT_FAILED.replace("%d", "<n>").replace("%s", "<사유>")
+over = ic.OVERWRITE_FAILED.replace("%s", "<사유>")
+for name, line in (("pre-commit", pre), ("overwrite", over)):
+    row = one([l for l in i5_lines if l.startswith("| `%s` | " % line)])
+    r("record_table_rows:" + name, "그대로 보인다" in row and "(#i6-렌더)" in row and "(#i7-돌려주기)" in row)
+
+# i7_leftover — (가) 남긴 글 묶음과 「확인하지 못했다」 줄을 그대로 보인다.
+unread = "`- %s`" % (ic.LEFTOVER_UNREAD % "<절대경로>")
+lv = one([l for l in i7_lines if ic.LEFTOVER_HEAD in l])
+r("i7_leftover:bullet", lv.startswith("- ") and ("`%s`" % ic.LEFTOVER_HEAD) in lv and unread in lv
+  and "그대로 보인다" in lv)
+
+# i7_hash_unknown — (나) commit: unknown 이면 커밋됐는지 확인하고 두 갈래로 가른다.
+hu = one([l for l in i7_lines if ic.COMMIT_UNKNOWN in l])
+r("i7_hash_unknown:bullet", hu.startswith("  - `commit:` 이 `%s` 이면 — " % ic.COMMIT_UNKNOWN))
+start = hu.find("커밋됐는지 확인한다")
+b1 = re.search(r"`답 파일 <n>개를 커밋했다\(<해시>\)` 면[^,]*push 하고", hu)
+b2 = re.search(r"`답 파일을 커밋하지 못했다 — …` 면[^,]*을 커밋한다」", hu)
+r("i7_hash_unknown:check-first", start >= 0 and bool(b1) and bool(b2) and start < b1.start() < b2.start())
+r("i7_hash_unknown:pushed-branch", bool(b1))
+r("i7_hash_unknown:failed-branch", bool(b2))
+
+# i7_not_finished — (다) 물었지만 끝내지 못한 실행의 할 일 · 그 실행의 묻지 않음 행엔 다시 돌려 묻는다를 내지 않는다.
+nf_line = ic.NOT_FINISHED.split(" · ", 1)[0].replace("%d", "<k>")
+not_asked = "  - `state: 묻지 않음` 인 질문"
+nf = one([l for l in i7_lines if "물었지만 답 기록을 끝내지 못했다" in l and not l.startswith(not_asked)])
+r("i7_not_finished:result-line", ("`%s · …`" % nf_line) in nf and nf.startswith("  - 결과 줄이 "))
+r("i7_not_finished:commit-push", "커밋되지 않은 답 파일이 있으면 커밋하고 push 한다" in nf)
+r("i7_not_finished:count-from-record",
+  ("`record` 의 화면 줄 `%s`" % ic.PRE_COMMIT_FAILED.split(" — ", 1)[0].replace("%d", "<n>")) in nf)
+r("i7_not_finished:no-reask", bool(re.search(r"`묻지 않음` 행에는 「다시 돌려 묻는다」 를[^\n]*내지 않는다", nf))
+  and nf.count("내지 않는다") == 1)
+na = one([l for l in i7_lines if l.startswith(not_asked)])
+r("i7_not_finished:not-asked-pair", "질문 <k>개를 묻기 전에 끝났다 — 다시 돌려 묻는다" in na
+  and bool(re.search(r"끝내지 못했다[^\n]*빼고", na)))
+
+# render_answers_path — record 가 받는 답 입력 파일과 render 가 다시 읽는 고정 이름이 같다.
+fence = []
+on = False
+for line in text.split("\n"):
+    if line.lstrip().startswith("```"):
+        on = not on
+        continue
+    if on:
+        fence.append(line)
+rec = [l for l in fence if 'intent_critic.py" record ' in l]
+want = '"$RD/%s"' % ic.ANSWERS_INPUT
+r("render_answers_path:record", len(rec) == 1 and ("--answers " + want) in rec[0])
+r("render_answers_path:written", sum(1 for l in fence if l.startswith("cat > %s <<'QG_INTENT_ANSWERS_<8 hex>'" % want)) == 1)
+PY
+}
+R8_COUNT=23
+r8_tally() {   # r8_tally <라벨> <절차 문서> — 검사 수와 줄마다의 PASS 를 ok/no 로
+  local res st name
+  res="$(r8_check "$2" 2>&1)"
+  assert_eq "$(printf '%s\n' "$res" | grep -c '^\(PASS\|FAIL\) ')" "$R8_COUNT" "R8 $1: 검사 수"
+  while read -r st name; do
+    [ -n "$st" ] || continue
+    if [ "$st" = PASS ]; then ok "R8 $1: ${name}"; else no "R8 $1: ${name}"; fi
+  done <<EOF
+$res
+EOF
+}
+r8_tally "절차 문서" "$PROC"
+
+note "[R8 — 글자 락의 이빨: 손대지 않은 사본 GREEN · 지우기 · 뒤집기 사본 RED]"
+R8_DIR="$TMP/r8"
+mkdir -p "${R8_DIR}"
+[ -n "${R8_DIR}" ] && [ -d "${R8_DIR}" ] || { echo "R8 사본 폴더를 만들지 못했다: ${R8_DIR}"; exit 1; }
+cp "$PROC" "${R8_DIR}/plain.md"
+res="$(r8_check "${R8_DIR}/plain.md" 2>&1)"
+assert_eq "$(printf '%s\n' "$res" | grep -c '^PASS ')" "$R8_COUNT" "R8 손대지 않은 사본(양성 대조): 검사 전부 PASS"
+r8_mutant() {   # r8_mutant <이름> <과녁 케이스:검사> <옛 글> <새 글> — 사본 하나에 정확히 한 곳을 바꾸고 과녁 검사의 RED 를 본다
+  local f="${R8_DIR}/$1.md" res
+  cp "$PROC" "$f"
+  if ! mutate "$f" "$3" "$4"; then no "R8 변이 $1: 심지 못했다(옛 글이 정확히 한 번이 아니다)"; return; fi
+  res="$(r8_check "$f" 2>&1)"
+  if printf '%s\n' "$res" | grep -q -x -F "FAIL $2"; then ok "R8 변이 $1: $2 가 RED"
+  else no "R8 변이 $1: $2 가 RED 가 아니다 — $(printf '%s' "$res" | tr '\n' ' ')"; fi
+}
+R8_BRANCH='  - `branch` — `git rev-parse --abbrev-ref HEAD` 의 값. 분리된 HEAD 면 `HEAD <커밋 해시 앞 8자>`.
+'
+r8_mutant head-revert header_scope:fence-first $'```text\n<리뷰 범위> 리뷰\n' $'```text\n<브랜치 이름> 리뷰\n'
+r8_mutant head-branch-gone header_scope:rev-parse-branch-only "$R8_BRANCH" ''
+r8_mutant head-revparse-moved header_scope:rev-parse-branch-only '  - `session` — `이번 세션에서 바뀐 파일 <n>개`.' '  - `session` — `이번 세션에서 바뀐 파일 <n>개`(`git rev-parse --abbrev-ref HEAD` 아님).'
+r8_mutant head-topic-source header_scope:topic '`topic-scope.txt` 의 `topic_key:` 값' '토픽 선언의 이름'
+r8_mutant para-revert record_paragraph:old-gone '그 줄로는 답 파일을 쓰지 않고' '그 줄과 아래 글은 어느 답에도 실리지 않고'
+r8_mutant para-leftover-gone record_paragraph:leftover ', 그 줄과 아래 글은 결과 파일 `## intent-critic` 의 남긴 글 묶음(`답 기록 실패 — 답 파일에 실리지 않은 답 입력의 글:`)에 원문으로 남는다(번호가 맞으면 그 질문의 실패 기록에도)' ''
+r8_mutant row-pre-flip record_table_rows:pre-commit '| `질문 기록을 쓰지 못해 답 파일 <n>개를 커밋하지 않았다 — <사유>(파일은 남겼다)` | ' '| `질문 기록을 쓰지 못해 답 파일 <n>개를 커밋했다 — <사유>` | '
+r8_mutant row-over-gone record_table_rows:overwrite '| `질문 기록에 커밋 결과를 적지 못했다 — <사유>` | ' '| 질문 기록 덧쓰기 | '
+r8_mutant row-over-no-todo record_table_rows:overwrite '이 실행의 답 커밋 결과다 — [I6](#i6-렌더), 할 일은 [I7](#i7-돌려주기) |' '이 실행의 답 커밋 결과다 — [I6](#i6-렌더) |'
+R8_LEFT="$(grep -F -- '- `result.md` 의 `## intent-critic` 에 남긴 글 묶음(' "$PROC")"
+r8_mutant leftover-gone i7_leftover:bullet "${R8_LEFT}"$'\n' ''
+r8_mutant leftover-hidden i7_leftover:bullet '줄이 있으면 그것도 그대로 보인다' '줄이 있어도 보이지 않는다'
+r8_mutant leftover-unread-gone i7_leftover:bullet '이나 `- 남긴 글을 확인하지 못했다 — 답 입력 파일(<절대경로>)을 읽지 못함` 줄' ''
+r8_mutant hash-push-gone i7_hash_unknown:pushed-branch '`답 파일 <n>개를 커밋했다(<해시>)` 면 그 커밋을 push 하고, ' ''
+r8_mutant hash-push-flip i7_hash_unknown:pushed-branch '면 그 커밋을 push 하고,' '면 그 커밋을 push 하지 않고,'
+r8_mutant hash-commit-flip i7_hash_unknown:failed-branch '…` 면 답 파일 <`file:` 이 `-` 가 아닌 경로들>을 커밋한다」' '…` 면 답 파일 <`file:` 이 `-` 가 아닌 경로들>을 커밋하지 않는다」'
+r8_mutant hash-check-gone i7_hash_unknown:check-first '「답 파일이 커밋됐는지 확인한다 — ' '「'
+r8_mutant nf-reask-flip i7_not_finished:no-reask '「다시 돌려 묻는다」 를 내지 않는다' '「다시 돌려 묻는다」 를 낸다'
+r8_mutant nf-push-gone i7_not_finished:commit-push '커밋되지 않은 답 파일이 있으면 커밋하고 push 한다' '커밋되지 않은 답 파일이 있으면 커밋한다'
+r8_mutant nf-count-gone i7_not_finished:count-from-record ' — 수는 `record` 의 화면 줄 `질문 기록을 쓰지 못해 답 파일 <n>개를 커밋하지 않았다` 가 말한다' ''
+r8_mutant nf-pair-gone i7_not_finished:not-asked-pair ' 결과 줄이 「물었지만 답 기록을 끝내지 못했다」 인 실행은 빼고 위 할 일만 낸다.' ''
+r8_mutant nf-pair-flip i7_not_finished:not-asked-pair '인 실행은 빼고 위 할 일만 낸다' '인 실행에도 함께 낸다'
+r8_mutant answers-renamed render_answers_path:record 'record --rd "$RD" --repo "$TOP" --answers "$RD/intent-answers.txt"' 'record --rd "$RD" --repo "$TOP" --answers "$RD/answers.txt"'
 
 finish
