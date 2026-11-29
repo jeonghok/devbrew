@@ -79,14 +79,14 @@ test_failure_pattern: "^FAILED (.+)$"
 - 의존: E1
 - 브랜치: feature/roadmap-mail-retire, feature/remote-session-spawn
 - 묶음: E3.md
-- 경로 예약: plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/dependencies.md, plugins/spec-distill/scripts/start_bundle.py, plugins/spec-distill/scripts/team_status.py, plugins/spec-distill/scripts/conductor_mail.py, plugins/spec-distill/scripts/conductor_branch.py, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/scripts/conductor_sync.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/scripts/check_deps.py, plugins/spec-distill/references/conductor-state-branch.md, plugins/spec-distill/references/conducting.md, plugins/spec-distill/references/conducting-step-1.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/redecompose.md, plugins/spec-distill/references/roadmap-ontology.md, plugins/spec-distill/references/team-files.md, plugins/spec-distill/README.md, docs/git-workflow/branch-strategy.md
+- 경로 예약: plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/dependencies.md, plugins/spec-distill/scripts/start_bundle.py, plugins/spec-distill/scripts/team_status.py, plugins/spec-distill/scripts/conductor_mail.py, plugins/spec-distill/scripts/conductor_branch.py, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/scripts/conductor_sync.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/scripts/check_deps.py, plugins/spec-distill/references/conductor-state-branch.md, plugins/spec-distill/references/conducting.md, plugins/spec-distill/references/conducting-step-1.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/redecompose.md, plugins/spec-distill/references/roadmap-ontology.md, plugins/spec-distill/references/team-files.md, plugins/spec-distill/README.md, docs/git-workflow/branch-strategy.md, shared/deps/check_deps.py, plugins/spec-distill/references/conducting-step-6.md
 - 크기: 중간
 - 순서 이유: 이 기계에서 세션 담당자가 돈 뒤에 넓힌다 — 지휘 지시서와 지휘 스크립트에 닿는 계획은 E2 계획 1 이 머지된 뒤에 시작한다
 - 근거: 사용자 말 2026-11-17 · 2026-11-29 「길은 하나인게 좋아」 · 「바로 걷자」 · 「가로 가자」 · 「이거 자체가 제약이 되어버릴텐데」 · 「소통이 가능하다는거는 적었음 좋겠는데」
 
 ### E4 — 새 형식 켜기 전 수리
 - 의도: 새 형식을 켜기 전에 앞 에픽들이 넘긴 수리를 끝낸다
-- 범위: 한다: 앞 에픽 설계의 미룸 표에서 받는 곳이 E4 인 행 스물둘(R2 열셋 · E1 일곱 · R1 둘) — 원자료 출처 검사 · 사람 줄 판정(물러선 승인 · 다시 묻기) · 관문 읽기와 관문 이름을 한 곳으로 · 걸음 보기 · 결과 파일의 줄 종류 · 검수 결과 파일과 리뷰어 프로필의 과제 파일 모드 · 담당자가 받는 글 · 담당자의 파일 쓰기를 도구로 막을지 · team 넘김 줄과 spec-review 를 team 형식에 맞추기 · 켜기 전에 볼 작은 것들 / 안 한다: 규칙 줄을 조건으로 골라 싣기와 묶음 예산(켜는 조건이 차지 않았다 — 설계 §5) · 새 형식을 기본으로 켜기 · 「로드맵 잡기」 글 · 나누지 않는 일을 리더로 넘기기(E5 — 그 행들 안의 「create 의 기본으로 켜기」 와 「도는 로드맵이 없을 때 단순 작업의 자리」 두 조각도 E5), 담당자를 세션으로 띄우기 · 위아래 소통(E1), 옛 형식 로드맵을 새 형식으로 옮기기(R5)
+- 범위: 한다: 앞 에픽 설계의 미룸 표에서 받는 곳이 E4 인 행 스물둘(R2 열셋 · E1 일곱 · R1 둘) — 원자료 출처 검사 · 사람 줄 판정(물러선 승인 · 다시 묻기) · 관문 읽기와 관문 이름을 한 곳으로 · 걸음 보기 · 결과 파일의 줄 종류 · 검수 결과 파일과 리뷰어 프로필의 과제 파일 모드 · 담당자가 받는 글 · 담당자의 파일 쓰기를 도구로 막을지 · team 넘김 줄과 spec-review 를 team 형식에 맞추기 · 켜기 전에 볼 작은 것들 · 옮긴 질문의 선택지 이름을 줄이지 않는다는 문장(E2 의 옮김 대조가 드러낸 어긋남 — 계획 4) / 안 한다: 규칙 줄을 조건으로 골라 싣기와 묶음 예산(켜는 조건이 차지 않았다 — 설계 §5) · 새 형식을 기본으로 켜기 · 「로드맵 잡기」 글 · 나누지 않는 일을 리더로 넘기기(E5 — 그 행들 안의 「create 의 기본으로 켜기」 와 「도는 로드맵이 없을 때 단순 작업의 자리」 두 조각도 E5), E2 설계의 미룸 표가 넘긴 행 일곱(E5), 담당자를 세션으로 띄우기 · 위아래 소통(E1), 옛 형식 로드맵을 새 형식으로 옮기기(R5)
 - 의존: E1
 - 브랜치: feature/team-layout-repairs, feature/human-line-sessions, feature/result-and-walk-repairs, feature/team-layout-wording
 - 묶음: E4.md
@@ -97,7 +97,7 @@ test_failure_pattern: "^FAILED (.+)$"
 
 ### E5 — 새 형식 켜기와 받는 길
 - 의도: 새 형식을 로드맵 만들기의 기본으로 켜고 나누지 않는 작은 일을 리더가 받는 길을 낸다
-- 범위: 한다: 새 형식을 기본으로 켜기(생성기 기본값 · 표 검사가 새 표를 읽기 · 옛 형식으로 만들 길), 「로드맵 잡기」 글의 켤 자리 넷(나누기 전에 원자료 파일 만들기 · 승인 화면에 지시 원문 범위 보이기 · 생성 호출의 형식 값 · 커밋 범위와 PR 파일 세기에 역할 문서 넷과 HANDBOOK.md 넣기), 나누지 않는 일을 리더로 넘기기(로드맵 없이 과제 폴더 하나로 받는 길과 보내는 쪽의 끝), 넘김 지시 파일을 읽으라는 문장 대신 첨부로 넘길지, 임시 레포에서 새 형식 로드맵 하나를 끝까지 걸어 보기 / 안 한다: 켜기 전 수리(E4), 옛 형식 로드맵을 새 형식으로 옮기기(R5)
+- 범위: 한다: 새 형식을 기본으로 켜기(생성기 기본값 · 표 검사가 새 표를 읽기 · 옛 형식으로 만들 길), 「로드맵 잡기」 글의 켤 자리 넷(나누기 전에 원자료 파일 만들기 · 승인 화면에 지시 원문 범위 보이기 · 생성 호출의 형식 값 · 커밋 범위와 PR 파일 세기에 역할 문서 넷과 HANDBOOK.md 넣기), 나누지 않는 일을 리더로 넘기기(로드맵 없이 과제 폴더 하나로 받는 길과 보내는 쪽의 끝), 넘김 지시 파일을 읽으라는 문장 대신 첨부로 넘길지, 임시 레포에서 새 형식 로드맵 하나를 끝까지 걸어 보기, E2 설계의 미룸 표에서 받는 곳이 「새 형식을 켜는 에픽」 이던 행 일곱(재분해 절차가 새 형식 표를 다루기 · 작업 목록과 상태줄의 로드맵 밖 과제 알림 · 「나를 기다리는 리더」 줄 · 현황 캐시의 열쇠 · 「끝나지 않은 로드맵」 을 가르는 술어 모으기 · 「과제 폴더 없음」 표시 · 새 형식 지시서의 검수 묶음 줄) / 안 한다: 켜기 전 수리(E4), 옛 형식 로드맵을 새 형식으로 옮기기(R5)
 - 의존: E1, E4
 - 브랜치: feature/team-layout-default
 - 묶음: E5.md
@@ -252,6 +252,11 @@ test_failure_pattern: "^FAILED (.+)$"
 - 원문:
   - 「아니면 이거 자체가 제약이 되어버릴텐데 도움이되는게 아니라」
   - 「소통이 가능하다는거는 적었음 좋겠는데」
+
+### 2026-11-29 · E2 설계가 「새 형식을 켜는 에픽」 으로 넘긴 행 일곱을 E5 가 받는다 — E4 를 수리와 켜기로 가를 때 어느 쪽에도 실리지 않았다. 함께 E3 경로 예약에 승인된 설계가 고치는 파일 둘을 더하고, 옮긴 질문의 선택지 이름 문장을 E4 계획 4 에 싣는다
+- 바뀜: 바뀐 에픽 E3 · E4 · E5 「이대로 다시 나눈다 (권장)」
+- 원문:
+  - 「이대로 다시 나눈다 (권장)」
 
 ## 위험 번호표
 
