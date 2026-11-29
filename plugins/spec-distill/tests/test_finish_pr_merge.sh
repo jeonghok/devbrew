@@ -149,40 +149,51 @@ export FAKE_WAYS='{"mergeCommitAllowed":true,"squashMergeAllowed":true,"rebaseMe
 IDIR=docs/superpowers/interview
 STEM="$IDIR/2026-10-15-t-interview"
 RREL=docs/superpowers/roadmaps/2026-10-15-t
-mk() {   # mk <owner> → 클론 경로. origin 은 git@github.com:<owner>/r.git, 기능 브랜치에 옛 의도 폴더의 옛 꼴 결과물 묶음(세 파일) · 로드맵 폴더 커밋
-  local o="$T/remotes/$1/r.git" c="$T/$1"
-  mkdir -p "$T/remotes/$1" "$T/gh-$1" && git init -q --bare -b main "$o" || return 1
-  git clone -q "git@github.com:$1/r.git" "$c" 2>/dev/null || return 1
+mk_tpl() {   # mk_tpl <old|new> → 견본 클론 $T/tpl-<…> 과 그 원격 $T/remotes/tpl-<…>/r.git 을 짓는다(셸 루프 앞에서 한 번씩). mk · mknew 가 이것을 복사한다
+  # old: 기능 브랜치에 옛 의도 폴더의 옛 꼴 결과물 묶음(세 파일) · 로드맵 폴더 커밋
+  # new: 옛 seed 로 새로 시작한 일 — 결과물 묶음은 새 의도 폴더의 새 꼴, seed · framing 기록은 옛 의도 폴더의 옛 꼴
+  case "$1" in old|new) ;; *) return 1 ;; esac
+  local w="tpl-$1" nd=docs/superpowers/intent
+  local o="$T/remotes/$w/r.git" c="$T/$w"
+  mkdir -p "$T/remotes/$w" && git init -q --bare -b main "$o" || return 1
+  git clone -q "git@github.com:$w/r.git" "$c" 2>/dev/null || return 1
   git -C "$c" config user.email t@t.t; git -C "$c" config user.name t
   git -C "$c" symbolic-ref HEAD refs/heads/main   # 빈 레포의 클론은 첫 브랜치 이름을 원격에서 받지 못한다
   git -C "$c" commit -q --allow-empty -m init; git -C "$c" push -q origin main 2>/dev/null || return 1
   git -C "$c" remote set-head origin main >/dev/null 2>&1
   git -C "$c" switch -q -c feature/x
-  mkdir -p "$c/$IDIR" "$c/$RREL"
-  for s in .audit.md .state.md; do printf 'x\n' > "$c/$STEM$s"; done
-  printf -- '---\ntype: interview-brief\n---\n## 7. Next Action\n\n분해됨 — %s/roadmap.md\n' "$RREL" > "$c/$STEM.md"
-  printf -- '---\ntype: roadmap\n---\n# 로드맵\n' > "$c/$RREL/roadmap.md"; printf '# R1\n' > "$c/$RREL/R1.md"
-  git -C "$c" add -- "$IDIR" "$RREL"; git -C "$c" commit -q -m "docs(context): 2026-10-15-t-interview brief · audit · 상태 기록"
-  printf '%s' "$c"
+  if [ "$1" = old ]; then
+    mkdir -p "$c/$IDIR" "$c/$RREL"
+    for s in .audit.md .state.md; do printf 'x\n' > "$c/$STEM$s"; done
+    printf -- '---\ntype: interview-brief\n---\n## 7. Next Action\n\n분해됨 — %s/roadmap.md\n' "$RREL" > "$c/$STEM.md"
+    printf -- '---\ntype: roadmap\n---\n# 로드맵\n' > "$c/$RREL/roadmap.md"; printf '# R1\n' > "$c/$RREL/R1.md"
+    git -C "$c" add -- "$IDIR" "$RREL"; git -C "$c" commit -q -m "docs(context): 2026-10-15-t-interview brief · audit · 상태 기록"
+  else
+    mkdir -p "$c/$IDIR" "$c/$nd" "$c/$RREL"
+    printf -- '---\ntype: interview-seed\n---\n# seed\n' > "$c/$IDIR/2026-10-01-s-interview.md"
+    printf -- '---\ntype: interview-seed-audit\n---\n## 1. 원문\n\nx\n' > "$c/$IDIR/2026-10-01-s-interview.audit.md"
+    printf 'x\n' > "$c/$nd/2026-10-15-t-context.audit.md"
+    printf -- '---\ntype: context-state\nseed: %s\n---\n' "$IDIR/2026-10-01-s-interview.md" > "$c/$nd/2026-10-15-t-context.state.md"
+    printf -- '---\ntype: context-brief\n---\n## 7. Next Action\n\n분해됨 — %s/roadmap.md\n' "$RREL" > "$c/$nd/2026-10-15-t-context.md"
+    printf -- '---\ntype: roadmap\n---\n# 로드맵\n' > "$c/$RREL/roadmap.md"; printf '# R1\n' > "$c/$RREL/R1.md"
+    git -C "$c" add -- docs; git -C "$c" commit -q -m "docs(context): 2026-10-15-t-context brief · audit · 상태 기록"
+  fi
 }
-mknew() {   # mknew <owner> → mk 와 같되 옛 seed 로 새로 시작한 일: 결과물 묶음은 새 의도 폴더의 새 꼴, seed · framing 기록은 옛 의도 폴더의 옛 꼴
-  local o="$T/remotes/$1/r.git" c="$T/$1" nd=docs/superpowers/intent
-  mkdir -p "$T/remotes/$1" "$T/gh-$1" && git init -q --bare -b main "$o" || return 1
-  git clone -q "git@github.com:$1/r.git" "$c" 2>/dev/null || return 1
-  git -C "$c" config user.email t@t.t; git -C "$c" config user.name t
-  git -C "$c" symbolic-ref HEAD refs/heads/main
-  git -C "$c" commit -q --allow-empty -m init; git -C "$c" push -q origin main 2>/dev/null || return 1
-  git -C "$c" remote set-head origin main >/dev/null 2>&1
-  git -C "$c" switch -q -c feature/x
-  mkdir -p "$c/$IDIR" "$c/$nd" "$c/$RREL"
-  printf -- '---\ntype: interview-seed\n---\n# seed\n' > "$c/$IDIR/2026-10-01-s-interview.md"
-  printf -- '---\ntype: interview-seed-audit\n---\n## 1. 원문\n\nx\n' > "$c/$IDIR/2026-10-01-s-interview.audit.md"
-  printf 'x\n' > "$c/$nd/2026-10-15-t-context.audit.md"
-  printf -- '---\ntype: context-state\nseed: %s\n---\n' "$IDIR/2026-10-01-s-interview.md" > "$c/$nd/2026-10-15-t-context.state.md"
-  printf -- '---\ntype: context-brief\n---\n## 7. Next Action\n\n분해됨 — %s/roadmap.md\n' "$RREL" > "$c/$nd/2026-10-15-t-context.md"
-  printf -- '---\ntype: roadmap\n---\n# 로드맵\n' > "$c/$RREL/roadmap.md"; printf '# R1\n' > "$c/$RREL/R1.md"
-  git -C "$c" add -- docs; git -C "$c" commit -q -m "docs(context): 2026-10-15-t-context brief · audit · 상태 기록"
-  printf '%s' "$c"
+mk() {   # mk <owner> → 클론 경로. 견본 tpl-old 를 복사한다: origin 은 git@github.com:<owner>/r.git, 원격은 $T/remotes/<owner>/r.git
+  mkdir -p "$T/remotes/$1" "$T/gh-$1" || return 1
+  cp -R "$T/remotes/tpl-old/r.git" "$T/remotes/$1/r.git" || return 1
+  cp -R "$T/tpl-old" "$T/$1" || return 1
+  git -C "$T/$1" remote set-url origin "git@github.com:$1/r.git" || return 1
+  git -C "$T/$1" update-index -q --refresh || return 1   # 복사본은 파일 시각이 달라 index 의 stat 을 새로 맞춘다
+  printf '%s' "$T/$1"
+}
+mknew() {   # mknew <owner> → mk 와 같되 견본 tpl-new(옛 seed 로 새로 시작한 일)를 복사한다
+  mkdir -p "$T/remotes/$1" "$T/gh-$1" || return 1
+  cp -R "$T/remotes/tpl-new/r.git" "$T/remotes/$1/r.git" || return 1
+  cp -R "$T/tpl-new" "$T/$1" || return 1
+  git -C "$T/$1" remote set-url origin "git@github.com:$1/r.git" || return 1
+  git -C "$T/$1" update-index -q --refresh || return 1
+  printf '%s' "$T/$1"
 }
 SHELL_ARGV=()
 run() {   # run <owner> <펜스 본문> [<PR 주소> [<끝 커밋>]] → 자리표를 바꿔 지금 셸(SHELL_ARGV)로 돈 출력. gh 호출은 $T/gh-<owner>/log 에 쌓인다
@@ -207,6 +218,8 @@ CUT='echo $$ > "$FAKE_GH_DIR/fence.pid"'   # 테스트만의 한 줄 — 가짜 
 ERRF='exec 2> "$FAKE_GH_DIR/stderr"'       # 테스트만의 한 줄 — 펜스의 stderr 를 파일로 갈라 받는다(run 의 출력에는 stdout 만 남는다)
 head_of() { printf '%s\n' "$1" | sed -n 's/^roadmap-pr-head: //p'; }   # PR 펜스 출력에서 끝 커밋
 remote_ref() { git --git-dir="$T/remotes/$1/r.git" rev-parse -q --verify "refs/heads/$2" 2>/dev/null || true; }
+mk_tpl old || no "픽스처 견본 old"
+mk_tpl new || no "픽스처 견본 new"
 
 for sh_name in bash zsh; do
   sh_bin="$(command -v "$sh_name" 2>/dev/null)" || sh_bin=""
@@ -679,4 +692,18 @@ $mf" "$URL" "$H" 2>/dev/null)"
   assert_not_contains "$o" "$SRC" "값의 출처: 경고가 있어도 그 줄은 없다"
   assert_contains "$o" "roadmap-pr-files: ONLY" "값의 출처: 경고가 있어도 판정은 통과로 읽힌다"
 done
+
+# 사본 격리 — 견본에서 복사한 클론은 제 origin 만 가리키고, index 가 새것이며, 견본 경로를 품지 않고, push 가 다른 사본 · 견본에 닿지 않는다
+why=""
+{ [ -d "$T/tpl-old/.git" ] && [ -d "$T/remotes/tpl-old/r.git" ]; } || why="${why} (0)견본 없음"   # 없으면 아래 grep · rev-parse 가 공허하게 통과한다
+{ mk iso-a >/dev/null && mk iso-b >/dev/null; } || why="${why} 픽스처"
+[ "$(git -C "$T/iso-a" remote get-url origin 2>&1)" = "git@github.com:iso-a/r.git" ] || why="${why} (1)iso-a origin"
+[ "$(git -C "$T/iso-b" remote get-url origin 2>&1)" = "git@github.com:iso-b/r.git" ] || why="${why} (1)iso-b origin"
+git -C "$T/iso-a" diff-files --quiet || why="${why} (2)diff-files"
+[ -z "$(grep -rlF "$T/tpl-old" "$T/iso-a" "$T/remotes/iso-a" 2>&1)" ] || why="${why} (3)견본 경로"
+git -C "$T/iso-a" commit -q --allow-empty -m only-a && git -C "$T/iso-a" push -q origin HEAD:refs/heads/only-a 2>/dev/null || why="${why} (4)push"
+[ -n "$(remote_ref iso-a only-a)" ] || why="${why} (4)iso-a 에 없음"
+[ -z "$(remote_ref iso-b only-a)" ] || why="${why} (4)iso-b 에 닿음"
+[ -z "$(git --git-dir="$T/remotes/tpl-old/r.git" rev-parse -q --verify refs/heads/only-a 2>&1)" ] || why="${why} (4)견본에 닿음"
+[ -z "$why" ] && ok "사본 격리: 복사한 클론은 제 origin 만 가리키고 index 가 새것이며 견본 · 다른 사본과 섞이지 않는다" || nob "사본 격리: 복사한 클론이 견본 · 다른 사본과 섞이거나 index 가 낡았다" "$why"
 finish
