@@ -1588,17 +1588,16 @@ def parse_answer_input(text: str, known: dict) -> dict:
                 mismatched.append(stray)
             block = {"n": number, "accepted": accepted, "lines": [line]}
             blocks.append(block)
-            continue
-        if block is None:
+        elif block is None:
             preamble.append(line)
             if bare.strip():
                 orphan += 1
-            continue
-        block["lines"].append(line)
-        if current is not None:
-            current["lines"].append(line)
-        elif stray is not None:
-            stray["lines"].append(line)
+        else:
+            block["lines"].append(line)
+            if current is not None:
+                current["lines"].append(line)
+            elif stray is not None:
+                stray["lines"].append(line)
     return {"entries": entries, "orphan": orphan, "mismatched": mismatched,
             "duplicates": duplicates, "blocks": blocks, "preamble": preamble}
 
@@ -1610,12 +1609,13 @@ def read_label(text: str) -> str:
     """직접 쓴 답의 라벨 — 앞 공백을 뗀 글이 선택지 글자로 시작하고 그 바로 뒤가 글의 끝 · 공백 글자 ·
     `LABEL_SEPARATORS` 가운데 하나일 때만 그 선택지, 아니면 「지금은 모르겠다」(라벨 없는 글)."""
     head = text.lstrip()
+    label: Optional[str] = None
     for candidate in ia.ANSWERS:
-        if head.startswith(candidate):
-            rest = head[len(candidate):]
-            if not rest or rest[0].isspace() or rest[0] in LABEL_SEPARATORS:
-                return candidate
-    return "지금은 모르겠다"
+        rest = head[len(candidate):]
+        if (label is None and head.startswith(candidate)
+                and (not rest or rest[0].isspace() or rest[0] in LABEL_SEPARATORS)):
+            label = candidate
+    return label if label is not None else "지금은 모르겠다"
 
 
 def _read_pick(entry: dict) -> tuple:
@@ -1947,12 +1947,11 @@ def _none_tail(questions: List[dict]) -> str:
     """「질문 없음」 끝에 붙는 거른 까닭 — 「잘못 골랐다」 쪽은 결과 파일의 그 목록과 같은 조건."""
     wrong = other = False
     for record in questions:
-        if record.get("state") not in FILTERED_STATES:
-            continue
-        if record.get("state") == "wrong-choice-filtered" and not record.get("handed"):
-            wrong = True
-        else:
-            other = True
+        if record.get("state") in FILTERED_STATES:
+            if record.get("state") == "wrong-choice-filtered" and not record.get("handed"):
+                wrong = True
+            else:
+                other = True
     if wrong and other:
         return NONE_TAIL_BOTH
     if wrong:
@@ -2019,7 +2018,10 @@ def _outcome(plan: Optional[dict], data: Optional[dict], mode: str, answers_pres
         return out
     if not record_ran:
         if answers_present:
-            asking = sum(1 for record in data["questions"] if record.get("state") == "ask")
+            asking = 0
+            for record in data["questions"]:
+                if record.get("state") == "ask":
+                    asking += 1
             out["result_line"] = NOT_FINISHED % asking
         else:
             out["result_line"] = NOT_ASKED_EARLY % not_asked
@@ -2142,7 +2144,10 @@ def _leftover(rd: str, data: Optional[dict], mode: str) -> Optional[dict]:
         for block in parsed["blocks"]:
             if not (block["accepted"] and block["n"] in answered):
                 kept += block["lines"]
-    lines = [line.rstrip("\r") for line in kept if line.strip()]
+    lines: List[str] = []
+    for line in kept:
+        if line.strip():
+            lines.append(line.rstrip("\r"))
     if not lines:
         return None
     return {"lines": lines, "whole": whole}
@@ -2164,7 +2169,8 @@ def _section(line: str, notices: List[str], data: Optional[dict], rows: List[dic
         out += ["", LEFTOVER_HEAD]
         if leftover["whole"]:
             out.append(LEFTOVER_WHOLE)
-        out += [LEFTOVER_MARK + kept for kept in leftover["lines"]]
+        for kept in leftover["lines"]:
+            out.append(LEFTOVER_MARK + kept)
     if rows:
         out += ["", TABLE_HEAD, "|---|---|---|---|---|---|"]
     for row in rows:
