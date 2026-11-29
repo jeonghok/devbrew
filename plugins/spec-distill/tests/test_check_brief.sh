@@ -2505,23 +2505,44 @@ out="$(ac3_gate m5_order)"; rc=$?
 # --- AC18 · 브리프 판독기 하나(brief_body) — 문법 밖 앵커 · 결정 줄 · 열린 줄 참조 ------------------
 # 같은 정상 쌍에서 줄 하나만 바꾼 변형이 게이트에 걸리는지 본다(양성 대조: 변형 전 쌍은 통과).
 BB="$TMPD/bb"; mkdir -p "$BB"
-bb_variant() {  # <stem> <바꿀 글자> <새 글자> — 글자는 JSON 문자열 이스케이프(\n · \uXXXX)로 적는다
-  mkdir -p "$BB/$1"; cp "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" "$BB/$1/"
-  python3 -I - "$BB/$1/interview-brief-valid.md" "$2" "$3" <<'PY'
+bb_variant() {  # <stem> <바꿀 글자> <새 글자> [<stem> <바꿀 글자> <새 글자> …] — 글자는 JSON 문자열 이스케이프(\n · \uXXXX)로 적는다. 셋씩 받아 python 한 번으로 만든다
+  local bb_args=()
+  while [[ $# -ge 3 ]]; do
+    mkdir -p "$BB/$1"; cp "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" "$BB/$1/"
+    bb_args+=("$BB/$1/interview-brief-valid.md" "$2" "$3"); shift 3
+  done
+  python3 -I - "${bb_args[@]}" <<'PY'
 import json, sys
-p = sys.argv[1]
-old, rep = (json.loads('"' + a + '"') for a in sys.argv[2:4])
-t = open(p, encoding="utf-8").read()
-new = t.replace(old, rep)
-if new == t:
-    sys.exit("변형이 적용되지 않았다")
-open(p, "w", encoding="utf-8").write(new)
+bad = 0
+args = sys.argv[1:]
+for i in range(0, len(args), 3):
+    p = args[i]
+    try:
+        old, rep = (json.loads('"' + a + '"') for a in args[i + 1:i + 3])
+        t = open(p, encoding="utf-8").read()
+        new = t.replace(old, rep)
+        if new == t:
+            raise ValueError("변형이 적용되지 않았다")
+        open(p, "w", encoding="utf-8").write(new)
+    except Exception as exc:
+        print("%s: %s" % (p, exc), file=sys.stderr)
+        bad = 1
+sys.exit(bad)
 PY
+}
+bb_variant_specs() {  # <칸 이름들> <spec>… — spec 을 `|` 로 그 칸들에 읽어 stem · from · to 를 bb_variant 한 번에 넘긴다
+  local names="$1" spec stem why from to sid bb_args=()
+  shift
+  for spec in "$@"; do
+    IFS='|' read -r $names <<<"$spec"
+    bb_args+=("$stem" "$from" "$to")
+  done
+  bb_variant "${bb_args[@]}"
 }
 bb_gate() { python3 "$SCRIPT" gate "$BB/$1/interview-brief-valid.md" 2>/dev/null; }
 mkdir -p "$BB/bb_base"; cp "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" "$BB/bb_base/"
 bb_gate bb_base >/dev/null && ok "AC18(양성대조): 변형 전 정상 쌍은 통과" || no "AC18(양성대조): 정상 쌍이 통과하지 않는다"
-for spec in 'u_nbsp|anchor_unicode_space|\n- **S2**|\n\u00a0- **S2**' \
+bb_specs=('u_nbsp|anchor_unicode_space|\n- **S2**|\n\u00a0- **S2**' \
             'u_ideo|anchor_unicode_space|\n- **S2**|\n\u3000- **S2**' \
             'u_star|anchor_star_bullet|\n- **S2**|\n* **S2**' \
             'u_indent|anchor_indented|\n- **S2**|\n  - **S2**' \
@@ -2529,22 +2550,24 @@ for spec in 'u_nbsp|anchor_unicode_space|\n- **S2**|\n\u00a0- **S2**' \
             'u_sepvt|anchor_line_separator|\n- **S2**|\u000b- **S2**' \
             'u_fullS|anchor_confusable|\n- **S2**|\n- **\uff332**' \
             'u_zwsp|anchor_confusable|\n- **S2**|\n- **S\u200b2**' \
-            'u_lead0|anchor_shape|\n- **S2**|\n- **S02**'; do
+            'u_lead0|anchor_shape|\n- **S2**|\n- **S02**')
+bb_variant_specs "stem why from to" "${bb_specs[@]}"
+for spec in "${bb_specs[@]}"; do
   IFS='|' read -r stem why from to <<<"$spec"
-  bb_variant "$stem" "$from" "$to"
   out="$(bb_gate "$stem")"; rc=$?
   { [[ $rc -ne 0 ]] && grep -qF "$why" <<<"$out"; } \
     && ok "AC18: 문법 밖 §6 앵커(${stem}) → red «${why}»" \
     || { no "AC18: 문법 밖 §6 앵커(${stem})가 ${why} 로 막히지 않았다 (rc=$rc)"; printf '    %s\n' "$out" | head -c 400; }
 done
-for spec in 'd_num|decision_numbered|\n- OQ1: |\n1. OQ1: ' \
+bb_specs=('d_num|decision_numbered|\n- OQ1: |\n1. OQ1: ' \
             'd_quote|decision_quoted|\n- OQ1: |\n> - OQ1: ' \
             'd_num0|decision_numbered|\n- OQ1 [열림]|\n1. OQ1 [열림]' \
             'd_plus|decision_shape|\n- OQ1: 인증 뷰의 캐시 전략|\n+ OQ1 [해결 \u27e8S99\u27e9]: 인증 뷰의 캐시 전략' \
             'd_bare|decision_shape|\n- OQ1: 인증 뷰의 캐시 전략|\nOQ1 [해결 \u27e8S2\u27e9]: 인증 뷰의 캐시 전략' \
-            'd_plus0|decision_shape|\n- OQ1 [열림]|\n+ OQ1 [열림]'; do
+            'd_plus0|decision_shape|\n- OQ1 [열림]|\n+ OQ1 [열림]')
+bb_variant_specs "stem why from to" "${bb_specs[@]}"
+for spec in "${bb_specs[@]}"; do
   IFS='|' read -r stem why from to <<<"$spec"
-  bb_variant "$stem" "$from" "$to"
   out="$(bb_gate "$stem")"; rc=$?
   { [[ $rc -ne 0 ]] && grep -qF "$why" <<<"$out"; } \
     && ok "AC18: 결정 줄 모양(${stem}) → red «${why}»" \
@@ -2589,7 +2612,7 @@ grep -q open_line_unknown_ref <<<"$out" \
 
 # --- AC18 fix round 2 — 결정 줄은 정규형으로 판독하고 날 글자 불릿만 받는다(Ruling S12-c · F1 · F2) -------------
 # 글자는 JSON 문자열 이스케이프로 적는다. 결정 표지가 없는 열린 결정 줄도 결정 꼴이다(`OQ<n>` 뒤 `:` 또는 `[`).
-for spec in 'd2_plus|decision_shape|\n- OQ1: |\n+ OQ1: ' \
+bb_specs=('d2_plus|decision_shape|\n- OQ1: |\n+ OQ1: ' \
             'd2_bare|decision_shape|\n- OQ1: |\nOQ1: ' \
             'd2_kor|decision_shape|\n- OQ1 [열림]|\n가. OQ1 [열림]' \
             'd2_circ|decision_shape|\n- OQ1: |\n\u2460 OQ1: ' \
@@ -2599,9 +2622,10 @@ for spec in 'd2_plus|decision_shape|\n- OQ1: |\n+ OQ1: ' \
             'd2_nbsp|decision_confusable|\n- OQ1: |\n-\u00a0OQ1: ' \
             'd2_sep|decision_line_separator|\n- OQ1: 인증 뷰의 캐시 전략|\n- OQ1: 인증 뷰의 캐시 전략\u000b+ OQ2 [해결 \u27e8S2\u27e9]: 정함' \
             'd2_sep_cr|decision_|\n- OQ1: 인증 뷰의 캐시 전략|\n- OQ1: 인증 뷰의 캐시 전략\r+ OQ2 [해결 \u27e8S2\u27e9]: 정함' \
-            'g2_sep|decision_line_separator|\n- Goal: 대시보드 최초 페인트 시간 단축 \u27e8S1\u27e9|\n- Goal: 대시보드 최초 페인트 시간 단축 \u27e8S1\u27e9\u2028- Non-goal: 끼운 줄 \u27e8S1\u27e9'; do
+            'g2_sep|decision_line_separator|\n- Goal: 대시보드 최초 페인트 시간 단축 \u27e8S1\u27e9|\n- Goal: 대시보드 최초 페인트 시간 단축 \u27e8S1\u27e9\u2028- Non-goal: 끼운 줄 \u27e8S1\u27e9')
+bb_variant_specs "stem why from to" "${bb_specs[@]}"
+for spec in "${bb_specs[@]}"; do
   IFS='|' read -r stem why from to <<<"$spec"
-  bb_variant "$stem" "$from" "$to"
   out="$(bb_gate "$stem")"; rc=$?
   { [[ $rc -ne 0 ]] && grep -qF "$why" <<<"$out"; } \
     && ok "AC18: 결정 · 항목 줄 모양(${stem}) → red «${why}»" \
@@ -2613,16 +2637,17 @@ out="$(bb_gate d2_prose_ok)"; rc=$?
   || { no "AC18(양성대조): 산문 줄이 결정 줄로 막혔다 (rc=$rc)"; printf '    %s\n' "$out" | head -c 400; }
 
 # --- AC18 fix round 2 — 원문 번호 참조는 §6 밖 payload 전체에서 `S<n>` 토큰으로 뽑는다(F4) --------------------------
-for spec in 'r2_list|\n- OQ1: 인증 뷰의 캐시 전략|\n- OQ1: 인증 뷰의 캐시 전략 (S2, S99)|S99' \
+bb_specs=('r2_list|\n- OQ1: 인증 뷰의 캐시 전략|\n- OQ1: 인증 뷰의 캐시 전략 (S2, S99)|S99' \
             'r2_space|\n- OQ1: 인증 뷰의 캐시 전략|\n- OQ1: 인증 뷰의 캐시 전략 \u27e8 S99 \u27e9|S99' \
             'r2_guil|\n\nsuperpowers 있으면|\n\n«S99» 를 참고한다.\nsuperpowers 있으면|S99' \
             'r2_quote|\n✎ 렌더링 전략|\n✎ \u201cS99\u201d 렌더링 전략|S99' \
             'r2_circ|\nTTFP를 줄이는|\n\u27e8S\u2490\u27e9 TTFP를 줄이는|S9' \
             'r2_goal|\n- Goal: 대시보드 최초 페인트 시간 단축 \u27e8S1\u27e9|\n- Goal: 대시보드 최초 페인트 시간 단축 (S99) \u27e8S1\u27e9|S99' \
             'r2_sec4|데이터 형태와 부합|데이터 형태와 부합 S99|S99' \
-            'r2_cyr|\n- OQ1: 인증 뷰의 캐시 전략|\n- OQ1: 인증 뷰의 캐시 전략 \u040599|S99'; do
+            'r2_cyr|\n- OQ1: 인증 뷰의 캐시 전략|\n- OQ1: 인증 뷰의 캐시 전략 \u040599|S99')
+bb_variant_specs "stem from to sid" "${bb_specs[@]}"
+for spec in "${bb_specs[@]}"; do
   IFS='|' read -r stem from to sid <<<"$spec"
-  bb_variant "$stem" "$from" "$to"
   out="$(bb_gate "$stem")"; rc=$?
   { [[ $rc -ne 0 ]] && grep -qF "open_line_unknown_ref:${sid}" <<<"$out"; } \
     && ok "AC18: §6 밖의 원문 번호 참조(${stem}) → red «open_line_unknown_ref:${sid}»" \
@@ -2634,12 +2659,13 @@ out="$(bb_gate r2_ok)"; rc=$?
   || { no "AC18(양성대조): 풀리는 참조가 막혔다 (rc=$rc)"; printf '    %s\n' "$out" | head -c 400; }
 
 # --- AC18 fix round 2 — §6 은 바이트 전부를 센다: 앵커 아닌 줄의 앵커 꼴 토큰 · 닮은 글자 머리(Ruling S13) ---------
-for spec in 's2_inbody|anchor_in_body|\n- **S2**|\n  > 인용 가운데 **\u04053** 를 심었다\n- **S2**' \
+bb_specs=('s2_inbody|anchor_in_body|\n- **S2**|\n  > 인용 가운데 **\u04053** 를 심었다\n- **S2**' \
             's2_bullet|anchor_in_body|\n- **S2**|\n  > - S3 「심은 줄」\n- **S2**' \
             's2_cyr|anchor_confusable|\n- **S2**|\n- **\u04053** 「심은 줄」\n- **S2**' \
-            's2_di|anchor_confusable|\n- **S2**|\n- **S\u034f2**'; do
+            's2_di|anchor_confusable|\n- **S2**|\n- **S\u034f2**')
+bb_variant_specs "stem why from to" "${bb_specs[@]}"
+for spec in "${bb_specs[@]}"; do
   IFS='|' read -r stem why from to <<<"$spec"
-  bb_variant "$stem" "$from" "$to"
   out="$(bb_gate "$stem")"; rc=$?
   { [[ $rc -ne 0 ]] && grep -qF "$why" <<<"$out"; } \
     && ok "AC18: §6 앵커 아닌 줄 · 닮은 글자(${stem}) → red «${why}»" \
@@ -2666,15 +2692,16 @@ out="$(bb_gate bb_audit_fence)"; rc=$?
   && ok "AC18: audit §6 펜스 안 앵커도 게이트가 센다 (번들 · 원문 검사와 같은 바이트)" \
   || { no "AC18: audit §6 펜스 안 앵커가 게이트에 안 보인다 (rc=$rc)"; printf '    %s\n' "$out" | head -c 400; }
 # --- AC18 fix round 3 — 같은 바이트를 두 판독기가 다르게 읽는 자리(Ruling T10-d · S13-a) ------------------------
-for spec in 't3_dupsec|section_heading_duplicate|\n## 0. 한눈에|\n##  0. 메모\n\n- OQ9 [열림] — 미끼\n\n## 0. 한눈에' \
+bb_specs=('t3_dupsec|section_heading_duplicate|\n## 0. 한눈에|\n##  0. 메모\n\n- OQ9 [열림] — 미끼\n\n## 0. 한눈에' \
             't3_cgj|decision_confusable|\n- OQ1: 인증 뷰의 캐시 전략|\n- OQ\u034f1 — 인증 뷰의 캐시 전략' \
             't3_bare|decision_shape|\n- OQ1: 인증 뷰의 캐시 전략 — 해답공간으로 이월.\n|\n- OQ1: 인증 뷰의 캐시 전략 — 해답공간으로 이월.\nOQ2 — 맨 줄 결정\n' \
             't3_code|decision_shape|\n- OQ1: 인증 뷰의 캐시 전략 — 해답공간으로 이월.\n|\n- OQ1: 인증 뷰의 캐시 전략 — 해답공간으로 이월.\n메모 `[해결 \u27e8S2\u27e9]` 를 숨겼다\n' \
             't3_ref|ref_confusable|인증 뷰의 캐시 전략 — 해답공간으로 이월.\n\n## 4.|인증 뷰의 캐시 전략 S\u0417 — 해답공간으로 이월.\n\n## 4.' \
             't3_s6|anchor_confusable|\n- **S2**|\n- **S\u0417** 「심은 줄」\n- **S2**' \
-            't3_dash|anchor_confusable|\n- **S2**|\n\u2212 **S2**'; do
+            't3_dash|anchor_confusable|\n- **S2**|\n\u2212 **S2**')
+bb_variant_specs "stem why from to" "${bb_specs[@]}"
+for spec in "${bb_specs[@]}"; do
   IFS='|' read -r stem why from to <<<"$spec"
-  bb_variant "$stem" "$from" "$to"
   out="$(bb_gate "$stem")"; rc=$?
   { [[ $rc -ne 0 ]] && grep -qF "$why" <<<"$out"; } \
     && ok "AC18: 판독기 불일치 자리(${stem}) → red «${why}»" \
@@ -2685,16 +2712,17 @@ out="$(bb_gate t3_ok)"; rc=$?
 [[ $rc -eq 0 ]] && ok "AC18(양성대조): 구조 토큰 밖의 정규형 차이(원 숫자)와 한글 조사가 붙은 S2 는 막지 않는다" \
   || { no "AC18(양성대조): 정상 결정 줄이 막혔다 (rc=$rc)"; printf '    %s\n' "$out" | head -c 400; }
 # --- AC18 fix round 4 — 머리 판독 하나 · 읽히지 않는 결정 글 없음 · OQ 숫자는 ASCII(Ruling S14 · S13-b) ----------------
-for spec in 't4_sub|section_head_unknown|\n\n## 1. Goal|\n\n## 0.1 추가 결정\n\n- OQ8 [해결 \u27e8S2\u27e9] — 확정\n\n## 1. Goal' \
+bb_specs=('t4_sub|section_head_unknown|\n\n## 1. Goal|\n\n## 0.1 추가 결정\n\n- OQ8 [해결 \u27e8S2\u27e9] — 확정\n\n## 1. Goal' \
             't4_fw|section_head_unknown|\n## 0. 한눈에|\n## \uff10. 한눈에\n\n- OQ9 [열림] — 미끼\n\n## 0. 한눈에' \
             't4_zw|section_heading_duplicate|\n## 0. 한눈에|\n## 0\u200b. 한눈에\n\n- OQ9 [열림] — 미끼\n\n## 0. 한눈에' \
             't4_app|section_head_unknown|brainstorming 호출 → -design.md → reviewer → writing-plans.|brainstorming 호출 → -design.md → reviewer → writing-plans.\n\n## 8. 부록\n\n- OQ7 [열림] — 숨김' \
             't4_app2|decision_outside_sections|brainstorming 호출 → -design.md → reviewer → writing-plans.|brainstorming 호출 → -design.md → reviewer → writing-plans.\n\n## 8. 부록\n\n- OQ7 [열림] — 숨김' \
             't4_s2dec|decision_outside_sections|\n✎ 렌더링 전략|\n- OQ5 [해결 \u27e8S2\u27e9] — 숨긴 결정\n✎ 렌더링 전략' \
             't4_pre|decision_outside_sections|\n# Sample Topic — Interview Brief\n|\n# Sample Topic — Interview Brief\n\n- OQ6 [열림] — 머리말\n' \
-            't4_oqar|oq_confusable|\n- OQ1 [열림] — 인증 뷰의 캐시 전략 — 해답공간으로 이월.\n|\n- OQ1 [열림] — 인증 뷰의 캐시 전략 — 해답공간으로 이월.\n- OQ\u0661 [해결 \u27e8S2\u27e9] — 정함\n'; do
+            't4_oqar|oq_confusable|\n- OQ1 [열림] — 인증 뷰의 캐시 전략 — 해답공간으로 이월.\n|\n- OQ1 [열림] — 인증 뷰의 캐시 전략 — 해답공간으로 이월.\n- OQ\u0661 [해결 \u27e8S2\u27e9] — 정함\n')
+bb_variant_specs "stem why from to" "${bb_specs[@]}"
+for spec in "${bb_specs[@]}"; do
   IFS='|' read -r stem why from to <<<"$spec"
-  bb_variant "$stem" "$from" "$to"
   out="$(bb_gate "$stem")"; rc=$?
   { [[ $rc -ne 0 ]] && grep -qF "$why" <<<"$out"; } \
     && ok "AC18: 머리 · 절 밖 결정 · OQ 숫자(${stem}) → red «${why}»" \
@@ -2963,15 +2991,25 @@ open(ap, "w", encoding="utf-8").write(a)
 open(pp, "w", encoding="utf-8").write(p)
 PY
 }
-skip_json() {  # $1 = gate stdout(JSON), $2 = failures|advisories — 한 줄에 하나
+skip_json() {  # $1 = gate stdout(JSON) → failures 줄들 · 구분 \x1e · advisories 줄들(한 줄에 하나). 못 읽은 쪽은 「(JSON 아님)」
   python3 -I -c 'import json, sys
-for x in json.loads(sys.argv[1]).get(sys.argv[2], []):
-    print(x)' "$1" "$2"
+try:
+    d = json.loads(sys.argv[1])
+except Exception:
+    d = None
+parts = []
+for key in ("failures", "advisories"):
+    try:
+        parts.append("".join(str(x) + "\n" for x in d.get(key, [])).rstrip("\n"))
+    except Exception:
+        parts.append("(JSON 아님)")
+sys.stdout.write("\x1e".join(parts))' "$1"
 }
 skip_run() {  # $1 = stem → out · rc · fl(실패 줄) · adv(advisory 줄) · nadv(건너뜀 advisory 수). stderr 는 $TMPD/$1.err
   out="$(python3 "$SCRIPT" gate "$TMPD/$1.md" 2>"$TMPD/$1.err")"; rc=$?
-  fl="$(skip_json "$out" failures)" || fl="(JSON 아님)"
-  adv="$(skip_json "$out" advisories)" || adv="(JSON 아님)"
+  local both
+  both="$(skip_json "$out")" || both="(JSON 아님)"$'\x1e'"(JSON 아님)"
+  fl="${both%%$'\x1e'*}"; adv="${both#*$'\x1e'}"
   nadv="$(grep -c '^건너뜀 — ' <<<"$adv")"
 }
 skip_pass() {  # $1 = stem, $2 = 라벨, $3… = 나와야 할 건너뜀 advisory 줄(글자 그대로 · 이것이 전부여야 한다)
@@ -2995,12 +3033,18 @@ skip_fail() {  # $1 = stem, $2 = 라벨, $3 = 건너뜀 advisory 수, $4… = �
 }
 
 SKEV="${SKP} — 고칠 파일이 하나뿐이라 맹점 조사를 돌리지 않았다"
-skip_base() {  # $1 = stem, $2 = 자리 — 그 조사를 실제로 건너뛴 audit 꼴로 맞춘다(조사 자리 셋. 리뷰 부품 셋은 그대로 둔다)
+skip_base() {  # $1 = stem, $2 = 자리, $3… = 이어서 걸 변형 — 그 조사를 실제로 건너뛴 audit 꼴로 맞추고(조사 자리 셋. 리뷰 부품 셋은 그대로 둔다) 변형까지 skip_edit 한 번으로 건다
+  local base=""
   case "$2" in
-    "범위 조사") skip_edit "$1" "mapper=0" ;;
-    "포화 판정") skip_edit "$1" nosat ;;
-    "맹점 조사") skip_edit "$1" "row=floor:blind_spot=${SKEV}" ;;
+    "범위 조사") base="mapper=0" ;;
+    "포화 판정") base=nosat ;;
+    "맹점 조사") base="row=floor:blind_spot=${SKEV}" ;;
   esac
+  if [[ -n "$base" ]]; then
+    skip_edit "$1" "$base" "${@:3}"
+  elif [[ $# -gt 2 ]]; then
+    skip_edit "$1" "${@:3}"
+  fi
 }
 
 # 양성 대조 — 정상 쌍은 건너뜀 줄 없이 통과하고 건너뜀 advisory 가 0줄이다. 아래 칸은 모두 여기서 줄 하나씩 움직인다.
@@ -3011,7 +3055,7 @@ skip_pass sk_ctl "양성 대조: 건너뜀 줄 없는 정상 쌍"
 skn=0
 for sp in "범위 조사" "맹점 조사" "포화 판정" "재비판" "codex" "읽어 보기"; do
   skn=$((skn + 1)); st="sk${skn}"
-  ac3_pair "${st}_ok"; skip_base "${st}_ok" "${sp}"; skip_edit "${st}_ok" "add=- ${SKP} — ${sp}: 고칠 파일이 하나뿐인 작은 일"
+  ac3_pair "${st}_ok"; skip_base "${st}_ok" "${sp}" "add=- ${SKP} — ${sp}: 고칠 파일이 하나뿐인 작은 일"
   skip_pass "${st}_ok" "「${sp}」 줄 하나" "$(skip_adv "${sp}" '고칠 파일이 하나뿐인 작은 일')"
   # 나눈 일 — 같은 audit 에 payload §7 만 바꾼다. 통과하던 쌍이 실패로 갈린다.
   sk_sum="$(cksum < "$TMPD/${st}_ok.audit.md")"
@@ -3020,13 +3064,13 @@ for sp in "범위 조사" "맹점 조사" "포화 판정" "재비판" "codex" "�
     && ok "F4/건너뜀(양성대조): 「${sp}」 — audit 은 그대로이고 payload §7 에만 분해됨 줄이 들어갔다" \
     || no "F4/건너뜀(양성대조): 「${sp}」 — 나눈 일 변형이 적용되지 않았거나 audit 이 바뀌었다"
   skip_fail "${st}_ok" "「${sp}」 줄 + 나눈 일" 1 '건너뜀 줄: 나눈 일은 건너뛸 수 없다'
-  ac3_pair "${st}_unk"; skip_base "${st}_unk" "${sp}"; skip_edit "${st}_unk" "add=- ${SKP} — ${sp} 둘째: 작은 일"
+  ac3_pair "${st}_unk"; skip_base "${st}_unk" "${sp}" "add=- ${SKP} — ${sp} 둘째: 작은 일"
   skip_fail "${st}_unk" "모르는 자리 「${sp} 둘째」" 0 "건너뜀 줄: §2 Budget: 건너뜀 줄의 자리 «${sp} 둘째» 를 모른다"
-  ac3_pair "${st}_empty"; skip_base "${st}_empty" "${sp}"; skip_edit "${st}_empty" "add=- ${SKP} — ${sp}:"
+  ac3_pair "${st}_empty"; skip_base "${st}_empty" "${sp}" "add=- ${SKP} — ${sp}:"
   skip_fail "${st}_empty" "「${sp}」 빈 이유" 0 "건너뜀 줄: §2 Budget: 건너뜀 줄 «${sp}» 의 이유가 비었다"
-  ac3_pair "${st}_blank"; skip_base "${st}_blank" "${sp}"; skip_edit "${st}_blank" "add=- ${SKP} — ${sp}:   "
+  ac3_pair "${st}_blank"; skip_base "${st}_blank" "${sp}" "add=- ${SKP} — ${sp}:   "
   skip_fail "${st}_blank" "「${sp}」 공백뿐인 이유" 0 "건너뜀 줄: §2 Budget: 건너뜀 줄 «${sp}» 의 이유가 비었다"
-  ac3_pair "${st}_dup"; skip_base "${st}_dup" "${sp}"; skip_edit "${st}_dup" "add=- ${SKP} — ${sp}: 둘째 이유" "add=- ${SKP} — ${sp}: 첫 이유"
+  ac3_pair "${st}_dup"; skip_base "${st}_dup" "${sp}" "add=- ${SKP} — ${sp}: 둘째 이유" "add=- ${SKP} — ${sp}: 첫 이유"
   skip_fail "${st}_dup" "「${sp}」 두 줄" 1 "건너뜀 줄: §2 Budget: 건너뜀 줄 «${sp}» 가 두 줄 이상이다"
 done
 
