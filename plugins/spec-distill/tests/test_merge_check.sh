@@ -577,13 +577,16 @@ NG="$(mktemp -d /tmp/mc-ng.XXXXXX)" || NG=""
 if [ -n "$NG" ] && ! git -C "$NG" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   NG="$(cd "$NG" && pwd -P)"
   mkrepo st; put a.txt a; push_base; WR="$(cd "$W" && pwd -P)"   # git 안 후보
-  mkdir -p "$NG/a" "$NG/b" "$NG/fakegit" "$NG/fakegit-boundary" "$NG/fakegit-hint"; : > "$NG/file"
+  mkdir -p "$NG/a" "$NG/b" "$NG/fakegit" "$NG/fakegit-boundary" "$NG/fakegit-hint" "$NG/fakegit-nofatal" "$NG/fakegit-empty"; : > "$NG/file"
   printf '#!/bin/sh\necho "fatal: boom-e1r" >&2\nexit 1\n' > "$NG/fakegit/git"
   # 파일시스템 경계의 「레포 아님」 — git 이 두 줄을 내고 끝 줄에는 그 글자가 없다(git 2.54.0 · LC_ALL=C · cwd /dev 실측 글)
-  printf '#!/bin/sh\necho "fatal: not a git repository (or any parent up to mount point /)" >&2\necho "Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set)." >&2\nexit 128\n' > "$NG/fakegit-boundary/git"
+  printf '#!/bin/sh\necho "fatal: not a git repository (or any parent up to mount point /)" >&2\necho "Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set)." >&2\n: > "%s/boundary-ran"\nexit 128\n' "$NG" > "$NG/fakegit-boundary/git"
   # 다른 까닭의 실패 뒤에 힌트 줄이 붙는다
   printf '#!/bin/sh\necho "fatal: boom-hint" >&2\necho "hint: try something else" >&2\nexit 128\n' > "$NG/fakegit-hint/git"
-  chmod +x "$NG/fakegit/git" "$NG/fakegit-boundary/git" "$NG/fakegit-hint/git"
+  # fatal: 줄 없이 실패한다 · 아무것도 내지 않고 실패한다
+  printf '#!/bin/sh\necho "error: boom-nofatal" >&2\nexit 1\n' > "$NG/fakegit-nofatal/git"
+  printf '#!/bin/sh\nexit 1\n' > "$NG/fakegit-empty/git"
+  chmod +x "$NG/fakegit/git" "$NG/fakegit-boundary/git" "$NG/fakegit-hint/git" "$NG/fakegit-nofatal/git" "$NG/fakegit-empty/git"
   cat > "$T/side.py" <<'EOF'
 import os
 import sys
@@ -603,7 +606,8 @@ if case == "gettempdir-why":   # 기본 자리의 까닭만 남기고 나머지 
 elif case != "gettempdir":
     cands = {"mkdtemp": [ng / "a", ng / "b"], "half": [ng / "a", ng / "b"], "dotgit": [Path(repo) / ".git", ng / "b"],
              "dotgit-why": [Path(repo) / ".git"], "gitenv": [ng / "b"], "unknown": [ng / "b"],
-             "boundary": [ng / "b"], "hint": [ng / "b"], "why": [ng / "file", Path(repo), ng / "a"]}[case]
+             "boundary": [ng / "b"], "hint": [ng / "b"], "nofatal": [ng / "b"], "empty": [ng / "b"],
+             "why": [ng / "file", Path(repo), ng / "a"]}[case]
     m.tmp_candidates = lambda: [str(c) for c in cands]
 if case in ("mkdtemp", "why", "half"):   # 후보 a 에서만 폴더 만들기가 실패한다(half 는 둘째 사본 폴더에서만)
     def flaky(*a, **k):
@@ -615,8 +619,9 @@ if case in ("mkdtemp", "why", "half"):   # 후보 a 에서만 폴더 만들기�
 if case == "gitenv":   # 호출한 쪽이 다른 레포의 GIT_DIR · GIT_WORK_TREE 를 물려준다
     os.environ["GIT_DIR"] = str(Path(repo) / ".git")
     os.environ["GIT_WORK_TREE"] = repo
-FAKE = {"unknown": "fakegit", "boundary": "fakegit-boundary", "hint": "fakegit-hint"}
-if case in FAKE:   # git 이 가짜다 — 「레포 아님」 이 아닌 까닭 · 경계에서 두 줄 · 힌트 줄이 붙은 실패
+FAKE = {"unknown": "fakegit", "boundary": "fakegit-boundary", "hint": "fakegit-hint",
+        "nofatal": "fakegit-nofatal", "empty": "fakegit-empty"}
+if case in FAKE:   # git 이 가짜다 — 「레포 아님」 이 아닌 까닭 · 경계에서 두 줄 · 힌트 줄이 붙은 실패 · fatal: 줄 없음 · 빈 오류
     os.environ["PATH"] = str(ng / FAKE[case]) + os.pathsep + os.environ["PATH"]
 try:
     tmps, note = m.side_tmps(work)
@@ -653,12 +658,20 @@ EOF
   o="$(side unknown)"
   assert_contains "$o" "unknown merged=$NG/work-unknown/tmp-merged" "git 이 다른 까닭으로 실패하면 git 밖으로 치지 않고 대체 길로 간다"
   assert_contains "$o" "$NG/b: git 밖인지 가리지 못했다(fatal: boom-e1r)" "git 밖인지 가리지 못한 까닭을 알림에 싣는다"
+  rm -f "$NG/boundary-ran"
   o="$(side boundary)"
   assert_contains "$o" "boundary note=-" "파일시스템 경계의 「레포 아님」(두 줄 · 끝 줄에 그 글자 없음)도 git 밖이다(알림 없음)"
   assert_contains "$o" "boundary merged=$NG/b/merge-check-merged-" "파일시스템 경계의 「레포 아님」 후보를 git 밖으로 쓴다"
+  [ -e "$NG/boundary-ran" ] && ok "파일시스템 경계 경우에 가짜 git 이 돌았다(위 두 단언이 진짜 git 의 「레포 아님」 으로 공허하게 통과하지 않는다)" || no "파일시스템 경계 경우에 가짜 git 이 돌지 않았다(위 두 단언이 진짜 git 의 「레포 아님」 으로 공허하게 통과했을 수 있다)"
   o="$(side hint)"
   assert_contains "$o" "hint merged=$NG/work-hint/tmp-merged" "힌트 줄이 붙은 다른 까닭의 실패는 git 밖으로 치지 않는다(전제)"
   assert_contains "$o" "$NG/b: git 밖인지 가리지 못했다(fatal: boom-hint)" "까닭 글은 힌트 줄이 아니라 fatal: 줄이다"
+  o="$(side nofatal)"
+  assert_contains "$o" "nofatal merged=$NG/work-nofatal/tmp-merged" "fatal: 줄이 없는 실패도 git 밖으로 치지 않는다(전제)"
+  assert_contains "$o" "$NG/b: git 밖인지 가리지 못했다(error: boom-nofatal)" "fatal: 줄이 없으면 까닭은 마지막 줄이다"
+  o="$(side empty)"
+  assert_contains "$o" "empty merged=$NG/work-empty/tmp-merged" "빈 오류의 실패도 git 밖으로 치지 않는다(전제)"
+  assert_contains "$o" "$NG/b: git 밖인지 가리지 못했다(git rc 1)" "오류 글이 비면 까닭은 종료 코드다"
   o="$(side why)"
   assert_contains "$o" "why merged=$NG/work-why/tmp-merged" "후보가 모두 떨어지면 실행 폴더 안을 쓴다(전제)"
   assert_contains "$o" "$NG/file: 쓸 수 있는 폴더가 아니다" "대체 길 알림: 폴더가 아닌 후보의 까닭"
@@ -687,9 +700,10 @@ try:
 except Sticky:
     print("reraised Sticky")
 EOF
-o="$(python3 "$T/sticky.py" "$ROOT/plugins/spec-distill/scripts" 2>/dev/null)"
+o="$(python3 "$T/sticky.py" "$ROOT/plugins/spec-distill/scripts" 2>"$T/sticky.err")"
 assert_contains "$o" "reraised Sticky" "실행 꼴을 싣지 못해도 원래 예외를 그대로 올린다"
 assert_contains "$o" "[spec-distill] 멈춘 예외(Sticky)에 기준 사본을 어떻게 돌렸는지(listed)를 싣지 못했다(AttributeError) — 머리 줄 꼬리가 실제와 다를 수 있다" "실행 꼴을 싣지 못하면 표준 출력에 한 줄로 알린다"
+{ printf '%s' "$o" | grep -qF 'reraised Sticky' && printf '%s' "$o" | grep -qF '싣지 못했다(AttributeError)'; } || printf '      sticky 표준 오류: %s\n' "$(cat "$T/sticky.err")"
 
 
 # 20 — fallback_ignores_support: 테스트 명령 설정이 없는 레포의 대체 경로는 배정의 support 행(지원 파일)을 러너로 돌리지 않는다
