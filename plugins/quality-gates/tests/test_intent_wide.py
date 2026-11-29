@@ -518,7 +518,8 @@ class TestWidePrepare(unittest.TestCase):
         self._prep()
         run_input = io_.total_bytes(io_.build_evidence(walk, None)[0],
                                     *[self._f(n) for n in ("intent-origin.md", "intent-roadmap.md",
-                                                           "intent-intent.md", "intent-doubts.md")])
+                                                           "intent-intent.md", "intent-doubts.md",
+                                                           "intent-answered.md")])
         whole_input = run_input - io_.total_bytes(io_.build_evidence(walk, None)[0]) \
             + io_.total_bytes(self._f("intent-evidence.txt"))
         cap = run_input + 1

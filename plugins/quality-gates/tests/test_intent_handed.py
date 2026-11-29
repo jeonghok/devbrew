@@ -287,7 +287,7 @@ class TestPrepareHanded(unittest.TestCase):
             self.assertEqual(tic._read(self.rd, "intent-answered.md"), "답한 질문 없음\n", why)
 
     def test_cells_fold_and_empty_cells_become_dash(self):
-        e = _entry(KEY1, question="앞\r가짜 줄\t탭|파이프 끝", answer="의도다",
+        e = _entry(KEY1, question="앞\r가짜 줄\t탭|파이프\u2028끝", answer="의도다",
                    observation="")
         h = self._handed_file(_doc(_yaml_entry(e)))
         self._prep(h)
@@ -441,6 +441,18 @@ class TestFilterHanded(unittest.TestCase):
         rec = tic._questions(self.rd)["questions"][0]
         self.assertEqual(rec["state"], "answered-filtered")
         self.assertEqual(rec["identity_then"], _ident("D1"))
+
+    def test_fix_and_changed_observation_reason(self):
+        # 제안 19 — 「이 에픽 안에서 고친다」 넘겨받은 답에 관찰이 바뀐 근거까지 오면
+        # 「고친 뒤에도 보임」 이 이긴다(지금 코드가 고르는 쪽).
+        self._run([_hand(KC, "잘못 골랐다", "이 에픽 안에서 고친다", "D3")],
+                  [tic._q("D3", same_as=KC, observation_changed=_changed(3))])
+        rec = tic._questions(self.rd)["questions"][0]
+        self.assertEqual(rec["state"], "ask")
+        self.assertEqual(rec["asked_before"].split(" · ")[3], "고친 뒤에도 보임")
+        self.assertEqual(rec["asked_before"],
+                         "잘못 골랐다 · %s · %s · 고친 뒤에도 보임" % (AT_H, KC))
+        self.assertEqual(rec["changed_observation"], "-")
 
     def test_handed_key_with_other_identity_filters_and_marks(self):
         entries, cands = _eight()
@@ -668,6 +680,24 @@ class TestReturnThree(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             _t, block = tic._return_block(rd)
             self.assertEqual(block["answered_filtered"], "-")
+
+    def test_uncountable_answered_filtered_dash(self):
+        # 제안 20 — 거른 수가 있는 거르기 결과라도 셀 수 없는 실행(준비 파일 없음)은 `-` 다.
+        entries, cands = _eight()
+        tic._filter_rd(self.rd)
+        tic._write(yaml.safe_dump({"entries": entries}, allow_unicode=True, sort_keys=False),
+                   self.rd, "intent-handed.yaml")
+        tic._write(tic._out(cands), self.rd, "intent-critic-1.txt")
+        p = tic._cli("filter", "--rd", self.rd)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(tic._questions(self.rd)["counts"]["answered"], 4)  # 셀 거리가 있다 — 이빨
+        os.remove(os.path.join(self.rd, "intent-plan.txt"))
+        r = tic._cli("render", "--rd", self.rd, "--mode", "pr")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text, block = tic._return_block(self.rd)
+        self.assertEqual(block["status"], "uncountable")
+        self.assertEqual(block["answered_filtered"], "-")
+        self.assertIn('\nanswered_filtered: "-"\n', text)
 
 
 if __name__ == "__main__":

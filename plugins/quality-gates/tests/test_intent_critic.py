@@ -1424,6 +1424,16 @@ class TestConfig(unittest.TestCase):
         c = self._config(_env(**{ENV_DIR: "docs/answers/"}))
         self.assertEqual((c["answers_dir"], c["answers_dir_source"]), ("docs/answers", "env"))
 
+    def test_config_help_names_four(self):
+        # 최상위 도움말의 config 줄이 읽는 값 넷을 말한다(AC19) — 부속 명령의 help 는 여기에만 나온다.
+        p = _cli("--help", env=_env(COLUMNS="200"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        lines = [line for line in p.stdout.splitlines() if line.strip().startswith("config ")]
+        self.assertEqual(len(lines), 1, p.stdout)
+        self.assertIn("docs 답 자리 · 입력 상한 · 다른 팀 기록 상한 · 의도 문서 표시를 읽는다", lines[0])
+        self.assertIn("다른 팀 기록 상한", lines[0])
+        self.assertIn("의도 문서 표시", lines[0])
+
 
 class TestPrepare(unittest.TestCase):
     @classmethod
@@ -1440,7 +1450,8 @@ class TestPrepare(unittest.TestCase):
         _write(_config_text(), self.rd, "intent-config.txt")
         _write("## Goals\ngoal-body\n", self.rd, "intent.md")
 
-    def _prep(self, specs=(), specs_text=None, repo=None, tree_root=None, origin=None):
+    def _prep(self, specs=(), specs_text=None, repo=None, tree_root=None, origin=None,
+              answered=None):
         sp = os.path.join(self.rd, "intent-specs.json")
         if specs_text is None:
             specs_text = json.dumps({"intent_source": "spec-trailer", "specs": list(specs)})
@@ -1450,6 +1461,8 @@ class TestPrepare(unittest.TestCase):
                 "--review-commit", "HEAD", "--specs-json", sp]
         if origin:
             args += ["--origin", origin]
+        if answered:
+            args += ["--answered", answered]
         p = _cli(*args)
         self.assertEqual(p.returncode, 0, p.stderr)
         return p
@@ -1530,7 +1543,8 @@ class TestPrepare(unittest.TestCase):
     def test_single_over_cap_counts_roadmap(self):
         _write(DIFF_RED, self.rd, "differential.yaml")
         self._prep(["docs/spec.md"])
-        parts = ("intent-origin.md", "intent-roadmap.md", "intent-intent.md", "intent-doubts.md")
+        parts = ("intent-origin.md", "intent-roadmap.md", "intent-intent.md", "intent-doubts.md",
+                 "intent-answered.md")
         total = io_.total_bytes(io_.build_evidence(None, DIFF_RED)[0], *[self._f(n) for n in parts])
         without_roadmap = total - io_.total_bytes(self._f("intent-roadmap.md"))
         cap = total - 1
@@ -1545,6 +1559,43 @@ class TestPrepare(unittest.TestCase):
         self.assertIn("call: single", self._f("intent-plan.txt").splitlines())
         _write(_config_text(max_bytes=total), self.rd, "intent-config.txt")
         self.assertEqual(_last(self._prep(["docs/spec.md"])), "intent-call: split")
+
+    def test_answered_counts_toward_size(self):
+        """넘겨받은 답 줄을 더해야만 상한을 넘는 실행은 single 이고, 공시의 입력 바이트가
+        <answered> 를 포함한다(AC21-11)."""
+        walk = "관찰 하나\n"
+        _write(walk, self.rd, "e2e-record.md")
+        entry = {"key": "2026-11-22-R4-spec.md#2", "id": "diff#docs/a.md#갈라짐", "answer": "의도다",
+                 "question": "넘겨받은 그때의 질문 " + "가" * 40, "observation": "관찰 하나",
+                 "answered_at": "2026-11-22 21:25", "route": "-",
+                 "record": "road/reviews/2026-11-22-R4-spec.md"}
+        handed = os.path.join(self.rd, "handed-in.yaml")
+        _write(yaml.safe_dump({"contract": 1, "entries": [entry]}, allow_unicode=True,
+                              sort_keys=False), handed)
+        self._prep([], answered=handed)
+        answered = self._f("intent-answered.md")
+        self.assertIn(entry["key"], answered)          # 넘겨받은 줄이 <answered> 에 실렸다
+        parts = ("intent-origin.md", "intent-roadmap.md", "intent-intent.md", "intent-doubts.md")
+        run_input = io_.total_bytes(io_.build_evidence(walk, None)[0], *[self._f(n) for n in parts])
+        alone = len("답한 질문 없음\n".encode("utf-8"))
+        total = run_input + len(answered.encode("utf-8"))
+        cap = total - 1
+        self.assertGreaterEqual(cap, run_input + alone)  # 넘겨받은 답 없이는 상한 아래 — 이 시험의 이빨
+        _write(_config_text(max_bytes=cap), self.rd, "intent-config.txt")
+        p = self._prep([], answered=handed)
+        self.assertEqual(_last(p), "intent-call: single")
+        lines = p.stdout.splitlines()
+        self.assertIn("한 번에 넣음 — 입력 %d바이트가 상한 %d바이트를 넘었다" % (total, cap), lines)
+        shown = [line for line in lines if line.startswith("입력 ")]
+        self.assertEqual(len(shown), 1, lines)
+        self.assertTrue(shown[0].startswith("입력 %d바이트 · 다른 팀 기록 " % total), shown[0])
+        p = self._prep([])
+        self.assertEqual(_last(p), "intent-call: first-only")
+        self.assertEqual(self._f("intent-answered.md"), "답한 질문 없음\n")
+        shown = [line for line in p.stdout.splitlines() if line.startswith("입력 ")]
+        self.assertEqual(len(shown), 1, p.stdout)
+        self.assertTrue(shown[0].startswith("입력 %d바이트 · 다른 팀 기록 " % (run_input + alone)),
+                        shown[0])
 
     def test_bad_specs_json(self):
         _write("관찰\n", self.rd, "e2e-record.md")
@@ -2075,6 +2126,16 @@ class TestFilter(unittest.TestCase):
         p = _cli("render", "--rd", self.rd, "--mode", mode)
         self.assertEqual(p.returncode, 0, p.stderr)
         return p
+
+    def test_why_trailing_newline(self):
+        # 끝 줄바꿈 하나(YAML 블록 꼴이 붙인다)만 떼고 본다 — 가운데 줄바꿈이 남으면 `-`(AC21-14).
+        cases = (("한 줄\n", "한 줄"), ("한 줄\r\n", "한 줄"), ("가\n나", "-"), ("가\n나\n", "-"),
+                 ("한 줄", "한 줄"), ("한 줄\n\n", "-"), ("\n", "-"))
+        for raw, want in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(ic._why({"why": raw}), want)
+        self._run(_out([_q("D1", why="한 줄\n")]))
+        self.assertEqual(_questions(self.rd)["questions"][0]["why"], "한 줄")
 
     def test_citation_filter(self):
         p = self._run(_out([_q("D1", lines=[]), _q("D2", lines=[99]),

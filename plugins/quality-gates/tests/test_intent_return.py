@@ -223,11 +223,11 @@ class TestReturnHead(unittest.TestCase):
 
     def test_none_reason_is_folded_to_one_line(self):
         tic._filter_rd(self.rd)
-        self._filter(tic._out([], none_reason="줄1\n줄2: \"따옴표\" 끝"))
+        self._filter(tic._out([], none_reason="줄1\n줄2: \"따옴표\"\u2028끝"))
         self._render()
         text, b = self._head()
         self.assertEqual(b["none_reason"], "줄1 줄2: \"따옴표\" 끝")
-        self.assertNotIn(" ", text)
+        self.assertNotIn("\u2028", text)
 
     def test_contract_and_session_dir(self):
         for path in ("aborted", "tree-failed"):
@@ -289,6 +289,56 @@ class TestReturnHead(unittest.TestCase):
             self.assertEqual(len(b["reviewed_head"]), 40)
             self.assertTrue(set(b["reviewed_head"]) <= HEX40)
             self.assertTrue(os.path.exists(os.path.join(b["session_dir"], b["other_teams"])))
+
+    def test_reviewed_head_survives_answer_commit_when_asked(self):
+        # T1 — 리뷰어를 부르는 실행(first-only)에서 진짜 답 커밋이 HEAD 를 옮겨도
+        # 「리뷰한 커밋」 은 prepare 때 HEAD 다.
+        with tempfile.TemporaryDirectory() as root:
+            repo = os.path.join(root, "repo")
+            os.makedirs(repo)
+            tic._git_repo(repo)
+            review = tic._git(repo, "rev-parse", "HEAD").stdout.strip()
+            rd = os.path.join(root, "rd")
+            os.makedirs(rd)
+            tic._write(tic._config_text(), rd, "intent-config.txt")
+            tic._write("## Goals\nx\n", rd, "intent.md")
+            tic._write("관찰 하나\n", rd, "e2e-record.md")
+            sp = os.path.join(rd, "specs.json")
+            tic._write(json.dumps({"intent_source": "spec-trailer", "specs": []}), sp)
+            p = tic._cli("prepare", "--rd", rd, "--repo", repo, "--tree-root", repo, "--mode", "pr",
+                         "--head", "HEAD", "--review-commit", "HEAD", "--specs-json", sp)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(tic._last(p), "intent-call: first-only")
+            tic._slot_copies(rd)
+            tic._write(tic._out([tic._q("D1", src="diff")]), rd, "intent-critic-1.txt")
+            f = tic._cli("filter", "--rd", rd)
+            self.assertEqual(tic._last(f), "intent-ask: 1", f.stdout + f.stderr)
+            answers = os.path.join(rd, "intent-answers.txt")
+            tic._write(tic._header(rd, "diff#D1#방향", "의도다") + "\n", answers)
+            r = tic._cli("record", "--rd", rd, "--repo", repo, "--answers", answers)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(tic._last(r), "record: 1")
+            moved = tic._git(repo, "rev-parse", "HEAD").stdout.strip()
+            self.assertNotEqual(moved, review)          # 답 커밋이 HEAD 를 옮겼다
+            short = tic._git(repo, "rev-parse", "--short", "HEAD").stdout.strip()
+            g = tic._cli("render", "--rd", rd, "--mode", "pr")
+            self.assertEqual(g.returncode, 0, g.stderr)
+            _t, b = tic._return_block(rd)
+            _check_vocab(self, b)
+            self.assertEqual(b["outcome"], "questions")
+            self.assertEqual(b["reviewed_head"], review)
+            self.assertNotEqual(b["reviewed_head"], moved)
+            self.assertEqual(b["commit"], short)
+
+    def test_uncountable_reason_without_questions(self):
+        # T5 둘째 — 거르기 결과(intent-questions.yaml)가 없는 실행의 사유.
+        tic._filter_rd(self.rd)
+        self.assertFalse(os.path.exists(os.path.join(self.rd, "intent-questions.yaml")))
+        p = self._render()
+        _t, b = self._head()
+        self.assertEqual((b["status"], b["reason"], b["outcome"]), ("uncountable", "-", "-"))
+        self.assertEqual(b["reason_text"], "거르기 결과(intent-questions.yaml)가 없음")
+        self.assertEqual(b["result_line"], tic._last(p))
 
     # ---- 「질문 없음」 의 거른 까닭(§3 · AC10)
 
@@ -613,7 +663,7 @@ class TestQuestionRows(unittest.TestCase):
 
     def test_failure_and_answer_text_cells_are_folded(self):
         """답 기록 실패 행의 `answer` · `failure` · `answer_text`(목록 꼴) · 원문 칸도 한 줄로 접힌다."""
-        bad = "줄\n바꿈 가름‮방향\x07종 \"따옴표\" a: b"
+        bad = "줄\n바꿈\u2028가름\u202e방향\x07종 \"따옴표\" a: b"
         self._seed([{"record_failed": True, "failed_answer": bad, "failure": bad,
                      "answer_text": ["첫 " + bad, "둘째 줄"], "target_source": bad,
                      "target_id": bad}])
@@ -624,7 +674,7 @@ class TestQuestionRows(unittest.TestCase):
         for key in ("answer", "failure", "target_source", "target_id"):
             self.assertEqual(row[key], ic._one_line(bad), key)
         self.assertEqual(row["answer_text"], [ic._one_line("첫 " + bad), "둘째 줄"])
-        for ch in (" ", "‮", "\x07"):
+        for ch in ("\u2028", "\u202e", "\x07"):
             self.assertNotIn(ch, text)
         self.assertIn("    answer_text:\n      - %s\n      - \"둘째 줄\"\n"
                       % json.dumps(ic._one_line("첫 " + bad), ensure_ascii=False), text)
@@ -831,10 +881,10 @@ class TestAnswerInput(unittest.TestCase):
 
     def test_typed_answer_text_folded_in_return(self):
         qs = self._asked([tic._q("D1")])
-        self._record(self._head(qs[0], "typed") + "의도다 — 숨은 줄\x07종‮방향\n")
+        self._record(self._head(qs[0], "typed") + "의도다 — 숨은\u2028줄\x07종\u202e방향\n")
         _line, rows, text = self._render()
-        self.assertEqual(rows[qs[0][0]]["answer_text"], [ic._one_line("의도다 — 숨은 줄\x07종‮방향")])
-        for ch in (" ", "\x07", "‮"):
+        self.assertEqual(rows[qs[0][0]]["answer_text"], [ic._one_line("의도다 — 숨은\u2028줄\x07종\u202e방향")])
+        for ch in ("\u2028", "\x07", "\u202e"):
             self.assertNotIn(ch, text)
 
     def test_typed_answer_text_on_success(self):
@@ -1901,6 +1951,26 @@ class TestSmallFixes(unittest.TestCase):
         self.assertEqual(len(helps), 1)
         self.assertIn("render", helps[0])
         self.assertIn(ic.ANSWERS_INPUT, helps[0])
+
+
+# 보이지 않는 글자 — 줄 · 문단 가름, 방향 바꿈, 폭 없는 글자, BOM. 시험 소스에는 이스케이프로만 쓴다.
+INVISIBLE = tuple(chr(c) for c in list(range(0x200b, 0x2010)) + [0x2028, 0x2029]
+                  + list(range(0x202a, 0x202f)) + list(range(0x2066, 0x206a)) + [0xfeff])
+
+
+class TestSourceText(unittest.TestCase):
+    """T7 둘째 — 시험 소스에 날글자로 박힌 보이지 않는 글자가 없다(이스케이프로 쓴다)."""
+
+    FILES = ("test_intent_return.py", "test_other_teams.py", "test_intent_handed.py")
+
+    def test_no_raw_invisible_chars(self):
+        here = Path(__file__).resolve().parent
+        for ch in ("\u2028", "\u202e", "\u200f"):
+            self.assertIn(ch, INVISIBLE)
+        for name in self.FILES:
+            data = (here / name).read_bytes()
+            for ch in INVISIBLE:
+                self.assertEqual(data.count(ch.encode("utf-8")), 0, "%s U+%04X" % (name, ord(ch)))
 
 
 if __name__ == "__main__":

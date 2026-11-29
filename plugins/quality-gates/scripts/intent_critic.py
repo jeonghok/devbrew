@@ -6,6 +6,8 @@
   intent-evidence.txt · intent-origin.md · intent-roadmap.md · intent-intent.md ·
   intent-doubts.md · intent-answered.md · intent-plan.txt     prepare 가 쓴다
   intent-scope.md       prepare 가 쓴다 — 리뷰어의 <scope> 칸(넓이 · 읽은 인용을 받는지 · 바뀐 파일 · 커밋 제목)
+  intent-handed.yaml    prepare 가 쓴다 — 넘겨받은 답(--answered)의 사본. 넘겨받은 답이 없거나 리뷰어를 부르지
+                        않는 실행이면 지운다. filter 가 읽는다
   other-teams.md        prepare 가 쓴다 — 다른 팀 기록(other_teams.py). 기록이 없으면 지운다
   intent-prepare-notices.txt  prepare 의 공시 줄(한 줄에 하나) — render 가 결과 절 앞에 싣는다
   intent-slot-<k>-<칸>.md  slots 가 쓴다 — 호출 k(1 첫째 · 2 둘째 · 한 번에 넣은 호출)의 칸 사본(원본 + 끝 줄
@@ -241,6 +243,11 @@ def _write(path: str, text: str) -> None:
         fh.write(text)
 
 
+def _as_written(text: str) -> str:
+    """`_write` 가 파일에 남길 글 — UTF-8 로 쓸 수 없는 글자를 같은 이스케이프로 바꾼다. 크기를 잴 때 쓴다."""
+    return text.encode("utf-8", UNWRITABLE).decode("utf-8")
+
+
 def _append(path: str, text: str) -> None:
     with open(path, "a", encoding="utf-8", errors=UNWRITABLE) as fh:
         fh.write(text)
@@ -394,7 +401,7 @@ def _text_cell(value) -> str:
 
 def _write_return(rd: str, head: dict, rows: List[dict]) -> None:
     """돌려주는 꼴 3판. `head` 에 없는 칸은 `-`. `overlaps` 는 겹침 수(정수 — 날 수로) 또는 모름 `-`,
-    `answered_filtered` 는 이미 답해 거른 수(정수) 또는 건너뜀 · 셀 수 없음 `-`."""
+    `answered_filtered` 는 이미 답해 거른 수(정수) 또는 `-` — 건너뜀 · 셀 수 없음 · 실패, 셋 다 `-` 다."""
     cfg = _read_config(rd) or {}
     values = dict(head)
     values["contract"] = CONTRACT
@@ -766,8 +773,21 @@ def _prepare(args, notices: List[str]) -> str:
     if unreadable:
         _add_notice(notices, "읽지 못한 답 파일 %d" % unreadable)
 
-    # 나눠 부르기 판정은 돌려 본 줄로만 한다 — 다른 팀 기록은 자기 상한으로 묶이고 재서 공시한다.
-    total = io_.total_bytes(run_text, built["origin"], built["roadmap"], intent_kept, doubts)
+    handed: List[dict] = []
+    handed_unread = None   # 읽지 못한 사유 — 공시는 입력 크기 공시 뒤에 낸다
+    if args.answered:
+        entries, handed_why = ia.read_handed(args.answered)
+        if entries is None:
+            handed_unread = HANDED_UNREAD + str(handed_why)
+        else:
+            handed = entries
+    # 리뷰어의 <answered> 칸 — 답 폴더 줄과 넘겨받은 줄. 파일에 쓰이는 꼴(UTF-8 로 쓸 수 없는 글자는 이스케이프)로
+    # 지어 두어야 아래 크기가 파일의 바이트와 같다.
+    answered_text = _as_written(_answered_lines(answered, handed))
+
+    # 나눠 부르기 판정은 돌려 본 줄과 <answered> 로 한다 — 다른 팀 기록은 자기 상한으로 묶이고 재서 공시한다.
+    total = io_.total_bytes(run_text, built["origin"], built["roadmap"], intent_kept, doubts,
+                            answered_text)
     if total > cfg["max_bytes"]:
         call = "single"
         _add_notice(notices, "한 번에 넣음 — 입력 %d바이트가 상한 %d바이트를 넘었다"
@@ -784,19 +804,14 @@ def _prepare(args, notices: List[str]) -> str:
     _write(_path(rd, ROADMAP), built["roadmap"])
     _write(_path(rd, INTENT), intent_kept)
     _write(_path(rd, DOUBTS), doubts)
-    handed: List[dict] = []
-    if args.answered:
-        entries, handed_why = ia.read_handed(args.answered)
-        if entries is None:
-            _add_notice(notices, HANDED_UNREAD + str(handed_why))
-        else:
-            handed = entries
+    if handed_unread is not None:
+        _add_notice(notices, handed_unread)
     if handed:
         _write(_path(rd, HANDED), yaml.safe_dump({"entries": handed}, allow_unicode=True,
                                                  sort_keys=False))
     else:
         _remove(_path(rd, HANDED))
-    _write(_path(rd, ANSWERED), _answered_lines(answered, handed))
+    _write(_path(rd, ANSWERED), answered_text)
     _write_plan(rd, call, args.mode, tree_root, answers_root, built["sources"],
                 built["aliases"], notices, breadth=breadth, reviewed=reviewed)
     return call
@@ -1062,8 +1077,19 @@ def _asked_before(answer: str, at: str, key: str, why: str) -> str:
 
 def _prior(item: dict, ident: Optional[str], answered: dict, handed: dict, evidence: dict,
            wide: bool, tree_root: str) -> Optional[dict]:
-    """`same_as` 가 가리킨 지난 답 — {state: 거른 상태 | None, asked_before: 글 | "-",
-    changed: 목록 | "-", handed: 넘겨받은 항목 | None}. 가리킨 답이 없으면 None(거르지 않는다).
+    """`same_as` 가 가리킨 지난 답 — 키 넷의 사전 {state, asked_before, changed, handed}.
+
+    - `state`: 거른 상태(answered-filtered · wrong-choice-filtered · deferred-filtered) 또는 None(다시 묻는다).
+    - `asked_before`: 다시 묻는 까닭을 단 글(`답 · 때 · 열쇠 · 까닭`) 또는 `-`.
+    - `changed`: 「달라진 관찰」 목록 또는 `-`.
+    - `handed`: 넘겨받은 항목(넘겨받은 열쇠로 찾았을 때) 또는 None(답 폴더에서 찾았을 때).
+
+    불변식 — `state` 가 None 이면 `asked_before` 가 글이고, `state` 가 있으면 `asked_before` 와 `changed` 는
+    `-` 다. `changed` 가 목록이면 까닭은 「근거가 달라짐」 이다(「고친 뒤에도 보임」 은 `changed` 가 `-`).
+
+    None 을 돌려주는 경우(거르지도 다시 묻는 까닭을 달지도 않는다) — `same_as` 가 글자가 아니다 · 넘겨받은
+    열쇠가 아니고 지금 정체도 없거나 `same_as` 가 지금 정체와 다르다 · 답 폴더에 그 정체의 답이 없거나 그
+    답이 거르는 답(「의도다」 · 「잘못 골랐다」)이 아니다.
 
     넘겨받은 열쇠를 먼저 본다(정체는 견주지 않는다). 답 폴더는 `same_as` 가 지금 정체일 때만 본다 —
     열쇠(`#` 하나)와 정체(`#` 둘)는 겹치지 않는다.
@@ -1107,9 +1133,16 @@ def _prior(item: dict, ident: Optional[str], answered: dict, handed: dict, evide
 
 
 def _why(item: dict) -> str:
-    """리뷰어의 `why` — 줄바꿈 없는 빈 글 아닌 글이면 한 줄로 접은 글, 아니면 `-`."""
+    """리뷰어의 `why` — 끝의 줄바꿈 하나(`\\n` · `\\r\\n` — YAML 블록 꼴이 붙인다)를 뗀 글에 줄바꿈이 없고
+    빈 글이 아니면 한 줄로 접은 글, 아니면 `-`(여러 줄 `why` 는 리뷰어가 적지 않은 것으로 본다)."""
     raw = item.get("why")
-    if not isinstance(raw, str) or "\n" in raw or not _one_line(raw):
+    if not isinstance(raw, str):
+        return "-"
+    if raw.endswith("\r\n"):
+        raw = raw[:-2]
+    elif raw.endswith("\n"):
+        raw = raw[:-1]
+    if "\n" in raw or not _one_line(raw):
         return "-"
     return _one_line(raw)
 
@@ -2196,7 +2229,7 @@ def cmd_render(args) -> int:
     if outcome["commit_unknown"]:
         commit = COMMIT_UNKNOWN
     breadth = "-" if plan is None else plan["breadth"]
-    # 이미 답해 거른 수 — 거르기가 돈 실행에서만 센다. 건너뜀 · 셀 수 없음은 `-`.
+    # 이미 답해 거른 수 — 거르기가 돈 실행에서만 센다. 건너뜀 · 셀 수 없음 · 실패(gate 가 쓴다)는 `-`.
     answered_filtered = ((data.get("counts") or {}).get("answered")
                          if outcome["status"] == "ran" and data is not None else None)
     head = {"status": outcome["status"], "reason": outcome["reason"],
@@ -2232,7 +2265,8 @@ def _parser() -> argparse.ArgumentParser:
                    help="돌려주는 꼴의 mode 칸(모르면 생략 → -)")
     p.set_defaults(func=cmd_gate)
 
-    p = sub.add_parser("config", help="docs 답 자리 · 입력 상한을 읽는다",
+    p = sub.add_parser("config", help="docs 답 자리 · 입력 상한 · 다른 팀 기록 상한 · "
+                                      "의도 문서 표시를 읽는다",
                        description="환경 변수 %s · %s · %s · %s 를 읽어 intent-config.txt 여덟 줄(네 "
                                    "값과 저마다의 출처)을 쓴다. 리뷰 "
                                    "트리의 .claude/settings.json · settings.local.json 이 base 와 그 키가 "

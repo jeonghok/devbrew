@@ -1419,18 +1419,18 @@ class TestOpenPrLimit(_Fixture):
 class TestBodyCharacters(_Fixture):
     def test_unprintable_characters_replaced(self):
         repo, _ = self._fresh()
-        body = "x‮y\x1b[31mz w\rv\tkeep\nline2\n"
+        body = "x\u202ey\x1b[31mz\u2028w\rv\tkeep\nline2\n"
         _on_branch(repo, "feature/other", {"team/other-design.md": tic._fm(
             roadmap="docs/rm/two/roadmap.md") + body}, 50)
         text = _collect(repo, names={"a.txt"})["text"]
-        for bad in ("‮", "\x1b", " ", "\r"):
+        for bad in ("\u202e", "\x1b", "\u2028", "\r"):
             self.assertNotIn(bad, text)
         self.assertIn("x?y?[31mz?w?v\tkeep\nline2\n", text)
         _evidence, count = ot.io_.build_evidence(None, None, text)
         self.assertEqual(count, len([line for line in text.split("\n") if line.strip()]))
 
     def test_clean_keeps_tab_and_newline_only(self):
-        self.assertEqual(ot._clean("a\tb\nc\x07d\ud800e‏f"), "a\tb\nc?d?e?f")
+        self.assertEqual(ot._clean("a\tb\nc\x07d\ud800e\u200ff"), "a\tb\nc?d?e?f")
 
 
 class TestLaterBase(_Fixture):
