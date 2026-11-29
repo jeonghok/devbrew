@@ -1459,16 +1459,39 @@ class TestSameNameRemote(_Fixture):
         self.assertFalse([h for h in _heads(text) if "feature/far" in h])
         self.assertNotIn(LOCAL_PLANT, text)
 
-    def test_carried_remote_wins_shared_tip(self):
-        """남긴 원격 후보와 끝이 같은 로컬 브랜치가 있어도 로컬 끝(겹침 이름을 모을 자리)을 잃지 않는다."""
+    def test_carried_remote_beside_shared_tip_local(self):
+        """남긴 원격 후보와 끝이 같은 로컬 브랜치 — 로컬 이름 줄은 그대로, 원격 후보는 표시를 단 별도 줄."""
         repo, shas = self._fresh()
         local = _commit_off(repo, shas["f1"], {"y.txt": LOCAL_PLANT + "\n"}, 50)
         _far_local(repo, shas["f1"], local)
         _run(repo, "branch", "feature/twin", shas["f1"])
-        text = _collect(repo, names={"y.txt"})["text"]
-        self.assertIn("- origin/feature/far — y.txt", ot.summary(text)[0])
+        text = _collect(repo, names={"y.txt", "z.txt"})["text"]
+        overlap = ot.summary(text)[0]
+        self.assertIn("- origin/feature/far — y.txt · z.txt", overlap)
+        self.assertIn("- feature/twin — z.txt", overlap)
+        twin = _head_line(text, "### feature/twin ")
+        self.assertTrue(twin.startswith("### feature/twin · %s · " % shas["f1"][:7]), twin)
+        self.assertFalse(twin.endswith(MARK), twin)
         self.assertTrue(_head_line(text, "### origin/feature/far ").endswith(" · " + MARK))
         self.assertNotIn(LOCAL_PLANT, text)
+
+    def test_two_carried_remotes_same_tip(self):
+        """원격 후보 둘이 같은 끝을 가리키고 로컬이 각각 앞섰다 — 두 후보 모두 로컬 끝을 잃지 않는다."""
+        repo, shas = self._fresh()
+        shared = _commit_off(repo, shas["c0"], {"x.txt": "x\n"}, 50)
+        for name, rel, day in (("feature/a", "ya.txt", 51), ("feature/b", "yb.txt", 52)):
+            ahead = _commit_off(repo, shared, {rel: LOCAL_PLANT + "\n"}, day)
+            _run(repo, "update-ref", "refs/heads/" + name, ahead)
+            _run(repo, "update-ref", "refs/remotes/origin/" + name, shared)
+        text = _collect(repo, names={"ya.txt", "yb.txt"})["text"]
+        overlap = ot.summary(text)[0]
+        self.assertIn("- origin/feature/a — ya.txt", overlap)
+        self.assertIn("- origin/feature/b — yb.txt", overlap)
+        for name in ("origin/feature/a", "origin/feature/b"):
+            self.assertTrue(_head_line(text, "### %s " % name).endswith(" · " + MARK), name)
+        self.assertNotIn(LOCAL_PLANT, text)
+        self.assertIn("같은 이름의 원격 사본 2개를 로컬 브랜치와 한 작업으로 묶었다",
+                      _block(text, ot.HEAD_WORK))
 
     def test_remote_behind_local_folded(self):
         repo, shas = self._fresh()

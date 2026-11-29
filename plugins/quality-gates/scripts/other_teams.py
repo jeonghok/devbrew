@@ -195,11 +195,13 @@ def _same_name_drops(repo: str, refs: List[tuple], end: str) -> tuple:
 
 
 def _tips(repo: str, end: str, notes: Optional[dict] = None) -> Optional[List[dict]]:
-    """후보 `{"name", "sha", "time", "local_sha", "unpushed"}` — 끝 커밋 하나에 하나. 읽지 못하면 None.
+    """후보 `{"name", "sha", "time", "local_sha", "unpushed"}` — `(끝 커밋, local_sha)` 하나에 하나.
+    읽지 못하면 None.
 
-    같은 이름의 원격 사본은 sha 로 접기 전에 가른다(`_same_name_drops` — 리뷰 끝 `end` 를 넘긴다).
-    `local_sha` 는 앞섬 · 리뷰 범위 밖 갈라짐으로 남긴 원격 후보의 로컬 끝, 아니면 None. 끝이 같은
-    후보 가운데 그런 원격 후보가 이기고(로컬 끝을 잃지 않게), 다음은 로컬 브랜치 이름이 이긴다.
+    같은 이름의 원격 사본은 접기 전에 가른다(`_same_name_drops` — 리뷰 끝 `end` 를 넘긴다).
+    `local_sha` 는 앞섬 · 리뷰 범위 밖 갈라짐으로 남긴 원격 후보의 로컬 끝, 아니면 None. 접는 열쇠에
+    `local_sha` 를 넣어 끝이 같아도 로컬 끝이 다른 후보는 따로 남는다(로컬 끝을 잃지 않게). 같은 열쇠
+    안에서는 로컬 브랜치 이름이 이긴다.
     `notes` 가 있으면 `notes["folded"]`(묶은 수) · `notes["diverged"]`(갈라진 로컬 이름들) ·
     `notes["push_unknown"]` 을 채운다.
     """
@@ -231,9 +233,10 @@ def _tips(repo: str, end: str, notes: Optional[dict] = None) -> Optional[List[di
             stamp = int(when)
         except ValueError:
             stamp = 0
-        rank = (0 if ref in carry else 1 if local else 2, name)
-        if sha not in chosen or rank < chosen[sha]["rank"]:
-            chosen[sha] = {"rank": rank, "name": name, "sha": sha, "time": stamp,
+        rank = (0 if local else 1, name)
+        key = (sha, carry.get(ref))
+        if key not in chosen or rank < chosen[key]["rank"]:
+            chosen[key] = {"rank": rank, "name": name, "sha": sha, "time": stamp,
                            "local_sha": carry.get(ref), "unpushed": False}
     out = []
     for tip in chosen.values():
