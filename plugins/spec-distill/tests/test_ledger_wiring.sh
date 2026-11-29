@@ -130,64 +130,100 @@ sys.exit(1 if bad else 0)' "$ROOT_REPO"
 GUARDED="$(derive_guarded 2>"$T/derive-guarded.err")" && DERIVE_RC=0 || DERIVE_RC=$?
 # 읽기 전용 하위 명령 — 이 락의 유일한 목록이다(정적 검사와 아래 쓰기 명령 문단 대조가 함께 쓴다).
 AC8_READ_ONLY="advice-list ask-material gate related-changes state-dir-for profile-check gate-rows exempt-anchors"
-ac8_scan() {   # ac8_scan <파일> → rc 0 이면 확인 없는 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출이 없다
-  python3 -I - "$1" "$AC8_READ_ONLY" <<'PY'
-import re, sys
-text = open(sys.argv[1], encoding="utf-8", newline="").read()   # CRLF 를 LF 로 바꿔 읽지 않는다
-READ_ONLY = set(sys.argv[2].split())
+ac8_scan_many() {   # ac8_scan_many <파일>… → 파일마다 «<rc>\t<파일>» 한 줄. rc 0 이면 확인 없는 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출이 없다. 사유는 stderr
+  python3 -I - "$AC8_READ_ONLY" "$@" <<'PY'
+import re, sys, traceback
+READ_ONLY = set(sys.argv[1].split())
 NAME = re.compile(r'docreview_(?:state|route|anchor)')
 CALL = re.compile(r'"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?/scripts/docreview_(?:state|route|anchor)\.py"(?:[ \t]+([a-z][a-z-]*)(?![A-Za-z0-9_$"\'-]))?')
 GUARD = 'ledger_marker.py" check --dir "$STATE_DIR"'
 DISPOSITION = re.compile(r'^[ \t]*(?://|#)?[ \t]*\*\*처분\*\* —')
 FENCE = re.compile(r'^[ \t]*(`{3,}|~{3,})')
-bad = []
-fences, cur = [], None
-for ln in text.split("\n"):
-    if cur is None:
-        m = FENCE.match(ln)
-        if m:
-            cur = {"mark": m.group(1), "scan": ln == "```bash", "lines": []}
-    else:
-        if ln.strip() == cur["mark"]:
-            fences.append(cur); cur = None
+def scan(path):   # 파일 하나 — bad · fences · cur 는 파일마다 새로 잡는다
+    text = open(path, encoding="utf-8", newline="").read()   # CRLF 를 LF 로 바꿔 읽지 않는다
+    bad = []
+    fences, cur = [], None
+    for ln in text.split("\n"):
+        if cur is None:
+            m = FENCE.match(ln)
+            if m:
+                cur = {"mark": m.group(1), "scan": ln == "```bash", "lines": []}
         else:
-            cur["lines"].append(ln)
-if cur is not None:
-    fences.append(cur)
-for fc in fences:
-    if not fc["scan"]:
-        for ln in fc["lines"]:
-            if DISPOSITION.match(ln) and not re.search(r'[;&|`<>()]', ln):
-                continue        # 처분 한 줄은 소비자 경로를 이름으로 댄다 — 부르는 줄이 아니다
-            if NAME.search(ln):
-                bad.append("검사 밖 펜스의 엔진 호출: " + ln.strip()[:120])
-        continue
-    joined = []
-    for ln in fc["lines"]:                 # 줄 잇기만 한다 — 셸 문법을 흉내 내지 않는다
-        if joined and joined[-1].endswith("\\"):
-            joined[-1] = joined[-1][:-1] + " " + ln
-        else:
-            joined.append(ln)
-    for i, ln in enumerate(joined):
-        if not NAME.search(ln):
+            if ln.strip() == cur["mark"]:
+                fences.append(cur); cur = None
+            else:
+                cur["lines"].append(ln)
+    if cur is not None:
+        fences.append(cur)
+    for fc in fences:
+        if not fc["scan"]:
+            for ln in fc["lines"]:
+                if DISPOSITION.match(ln) and not re.search(r'[;&|`<>()]', ln):
+                    continue        # 처분 한 줄은 소비자 경로를 이름으로 댄다 — 부르는 줄이 아니다
+                if NAME.search(ln):
+                    bad.append("검사 밖 펜스의 엔진 호출: " + ln.strip()[:120])
             continue
-        calls = list(CALL.finditer(ln))
-        if len(NAME.findall(ln)) != len(calls):
-            bad.append("읽을 수 없는 엔진 호출: " + ln.strip()[:120])
-        if ">" in ln.replace("2>&1", "").replace("&>", ">"):
-            bad.append("넘기기: " + ln.strip()[:120])
-        for m in calls:
-            if m.group(1) not in READ_ONLY and GUARD not in "\n".join(joined[:i]):
-                bad.append("표지 확인 없는 쓰기: " + ln.strip()[:120])
-print("\n".join(bad), file=sys.stderr)
-sys.exit(1 if bad else 0)
+        joined = []
+        for ln in fc["lines"]:                 # 줄 잇기만 한다 — 셸 문법을 흉내 내지 않는다
+            if joined and joined[-1].endswith("\\"):
+                joined[-1] = joined[-1][:-1] + " " + ln
+            else:
+                joined.append(ln)
+        for i, ln in enumerate(joined):
+            if not NAME.search(ln):
+                continue
+            calls = list(CALL.finditer(ln))
+            if len(NAME.findall(ln)) != len(calls):
+                bad.append("읽을 수 없는 엔진 호출: " + ln.strip()[:120])
+            if ">" in ln.replace("2>&1", "").replace("&>", ">"):
+                bad.append("넘기기: " + ln.strip()[:120])
+            for m in calls:
+                if m.group(1) not in READ_ONLY and GUARD not in "\n".join(joined[:i]):
+                    bad.append("표지 확인 없는 쓰기: " + ln.strip()[:120])
+    print("\n".join(bad), file=sys.stderr)
+    return 1 if bad else 0
+for path in sys.argv[2:]:
+    try:
+        rc = scan(path)
+    except Exception:   # 읽지 못한 파일은 그 파일만 rc 1 이고 다음 파일을 계속 본다
+        traceback.print_exc(); rc = 1
+    print("%d\t%s" % (rc, path), flush=True)
 PY
 }
+ac8_scan() {   # ac8_scan <파일> → ac8_scan_many 를 파일 하나로 부른 rc(결과 줄이 없으면 2)
+  local r; r="$(ac8_scan_many "$1")"
+  [ "$r" = "0"$'\t'"$1" ] && return 0
+  [ "$r" = "1"$'\t'"$1" ] && return 1
+  return 2
+}
+# 스캐너는 파일마다 띄우지 않는다 — 차례에 올린 파일을 *_many 한 번으로 보고, 올린 차례대로 같은 라벨로 판정한다.
+probe_begin() {   # probe_begin <접두> → 차례를 비우고 첫 프로브 파일을 $pf 로 정한다
+  PR_N=0; PR_F=(); PR_W=(); PR_OK=(); PR_NO=(); PR_PFX="$1"; pf="$T/$1-probe-1.md"
+}
+probe_want() {   # probe_want <파일> <기대 rc> <ok 라벨> <no 라벨> → 차례에 올리고 $pf 를 다음 프로브 파일로 넘긴다
+  PR_N=$((PR_N + 1)); PR_F[$PR_N]="$1"; PR_W[$PR_N]="$2"; PR_OK[$PR_N]="$3"; PR_NO[$PR_N]="$4"
+  pf="$T/$PR_PFX-probe-$((PR_N + 1)).md"
+}
+probe_run() {   # probe_run <스캐너_many> [<사유 갈 곳>] → 올린 파일을 한 번에 보고 차례마다 ok · no(결과 줄이 없거나 다른 파일이면 no)
+  [ "$PR_N" -gt 0 ] || return 0
+  local i=1 got res="$T/$PR_PFX-results"
+  "$1" "${PR_F[@]}" > "$res" 2>"${2:-/dev/null}"
+  PR_R=(); while IFS= read -r got; do PR_R[${#PR_R[@]}]="$got"; done < "$res"
+  while [ "$i" -le "$PR_N" ]; do
+    got="${PR_R[$((i - 1))]:-}"
+    if [ "$got" = "${PR_W[$i]}"$'\t'"${PR_F[$i]}" ]; then ok "${PR_OK[$i]}"
+    elif [ "$got" = "0"$'\t'"${PR_F[$i]}" ] || [ "$got" = "1"$'\t'"${PR_F[$i]}" ]; then no "${PR_NO[$i]}"
+    else no "${PR_NO[$i]} — 스캐너가 이 파일의 결과 줄을 내지 않았다"; fi
+    i=$((i + 1))
+  done
+}
+probe_begin ac8-guarded
 for f in $GUARDED; do
-  ac8_scan "$f" && ok "AC8: $(basename "$(dirname "$f")")/$(basename "$f") — 엔진 쓰기 앞에 확인이 있고 넘기기가 없다" || no "AC8: $f — 확인 없는 엔진 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출"
+  probe_want "$f" 0 "AC8: $(basename "$(dirname "$f")")/$(basename "$f") — 엔진 쓰기 앞에 확인이 있고 넘기기가 없다" "AC8: $f — 확인 없는 엔진 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출"
 done
+probe_run ac8_scan_many /dev/stderr
 # AC8 음성 프로브 — 하위 명령 이름 축 · 넘기기 축 · 읽을 수 없는 꼴 축이 각각 잡는다(엔진 밖 원장 쓰기 — cp · echo > — 는 AC17).
-ac8f="$T/ac8-probe.md"
+probe_begin ac8
 for probe in 'python3 "$SD/scripts/docreview_state.py" advice --state-dir "$STATE_DIR" --render' \
              'python3 "$SD/scripts/docreview_state.py" advice --state-dir "$STATE_DIR" \
   --sink "$spec_path"' \
@@ -217,31 +253,31 @@ python3 "$SD/scripts/$D" decide --state-dir "$STATE_DIR"' \
              'eval "python3 \"$SD/scripts/docreview_state.py\" decide --state-dir \"$STATE_DIR\""' \
              "python3 'docreview_state.py' decide --state-dir \"\$STATE_DIR\"" \
              'bash -c "python3 \"$SD/scripts/docreview_state.py\" decide"'; do
-  printf '```bash\n%s\n```\n' "$probe" > "$ac8f"
-  ac8_scan "$ac8f" 2>/dev/null && no "AC8 음성 프로브: 새는 꼴이 있다: $probe" || ok "AC8 음성 프로브: 잡힌다 — $(printf '%s' "$probe" | head -n 1 | cut -c 1-100)"
+  printf '```bash\n%s\n```\n' "$probe" > "$pf"
+  probe_want "$pf" 1 "AC8 음성 프로브: 잡힌다 — $(printf '%s' "$probe" | head -n 1 | cut -c 1-100)" "AC8 음성 프로브: 새는 꼴이 있다: $probe"
 done
 # 펜스 모양 축 — ```bash 가 아닌 펜스 안의 엔진 호출은 검사 밖이라 거부한다.
 D1='python3 "$SD/scripts/docreview_state.py" decide --state-dir "$STATE_DIR"'
 for fcase in '```sh' '```shell' '  ```bash' '```bash ' '~~~bash' '```BASH'; do
-  printf '%s\n%s\n%s\n' "$fcase" "$D1" "$(printf '%s' "$fcase" | tr -d 'a-zA-Z')" > "$ac8f"
-  ac8_scan "$ac8f" 2>/dev/null && no "AC8 펜스 모양: 검사 밖 펜스가 새는 꼴이 있다: «${fcase}»" || ok "AC8 펜스 모양: 잡힌다 — «${fcase}» 펜스의 엔진 호출"
+  printf '%s\n%s\n%s\n' "$fcase" "$D1" "$(printf '%s' "$fcase" | tr -d 'a-zA-Z')" > "$pf"
+  probe_want "$pf" 1 "AC8 펜스 모양: 잡힌다 — «${fcase}» 펜스의 엔진 호출" "AC8 펜스 모양: 검사 밖 펜스가 새는 꼴이 있다: «${fcase}»"
 done
-printf '```bash\r\n%s\r\n```\r\n' 'python3 "$SD/scripts/docreview_state.py" advice-list --state-dir "$STATE_DIR"' > "$ac8f"   # 읽기 전용 호출 — 펜스 모양만이 잡는다
-ac8_scan "$ac8f" 2>/dev/null && no "AC8 펜스 모양: CRLF 펜스가 새는 꼴이 있다" || ok "AC8 펜스 모양: 잡힌다 — CRLF 펜스의 엔진 호출"
-printf '```js\n%s\n```\n' '// **처분** — consumer=orchestrator · fail-closed · disclosure=x' > "$ac8f"
-ac8_scan "$ac8f" 2>/dev/null && ok "AC8 펜스 모양(양성 짝): 처분 한 줄은 검사 밖 펜스에서도 통과한다" || no "AC8 펜스 모양(양성 짝): 처분 한 줄이 막혔다"
-printf '```js\n%s\n```\n' '// **처분** — consumer=plugins/x/docreview_route.py · fail-closed' > "$ac8f"
-ac8_scan "$ac8f" 2>/dev/null && ok "AC8 펜스 모양(양성 짝): 소비자 경로에 엔진 이름이 있는 처분 줄은 통과한다" || no "AC8 펜스 모양(양성 짝): 소비자 경로 처분 줄이 막혔다"
-printf '```js\n%s\n```\n' '// **처분** — consumer=x; python3 "$SD/scripts/docreview_state.py" decide' > "$ac8f"
-ac8_scan "$ac8f" 2>/dev/null && no "AC8 펜스 모양: 처분 줄에 얹은 호출이 샌다" || ok "AC8 펜스 모양: 처분 줄에 얹은 엔진 호출은 잡힌다"
+printf '```bash\r\n%s\r\n```\r\n' 'python3 "$SD/scripts/docreview_state.py" advice-list --state-dir "$STATE_DIR"' > "$pf"   # 읽기 전용 호출 — 펜스 모양만이 잡는다
+probe_want "$pf" 1 "AC8 펜스 모양: 잡힌다 — CRLF 펜스의 엔진 호출" "AC8 펜스 모양: CRLF 펜스가 새는 꼴이 있다"
+printf '```js\n%s\n```\n' '// **처분** — consumer=orchestrator · fail-closed · disclosure=x' > "$pf"
+probe_want "$pf" 0 "AC8 펜스 모양(양성 짝): 처분 한 줄은 검사 밖 펜스에서도 통과한다" "AC8 펜스 모양(양성 짝): 처분 한 줄이 막혔다"
+printf '```js\n%s\n```\n' '// **처분** — consumer=plugins/x/docreview_route.py · fail-closed' > "$pf"
+probe_want "$pf" 0 "AC8 펜스 모양(양성 짝): 소비자 경로에 엔진 이름이 있는 처분 줄은 통과한다" "AC8 펜스 모양(양성 짝): 소비자 경로 처분 줄이 막혔다"
+printf '```js\n%s\n```\n' '// **처분** — consumer=x; python3 "$SD/scripts/docreview_state.py" decide' > "$pf"
+probe_want "$pf" 1 "AC8 펜스 모양: 처분 줄에 얹은 엔진 호출은 잡힌다" "AC8 펜스 모양: 처분 줄에 얹은 호출이 샌다"
 for smuggle in 'cat <(python3 "$SD/scripts/docreview_state.py" decide)' 'tee >(python3 "$SD/scripts/docreview_state.py" decide)' \
                '> /dev/null python3 "$SD/scripts/docreview_state.py" decide' 'python3 "$SD/scripts/docreview_state.py" decide < /dev/null' '(python3 "$SD/scripts/docreview_state.py" decide)'; do
-  printf '```js\n%s\n```\n' "// **처분** — consumer=x $smuggle" > "$ac8f"
-  ac8_scan "$ac8f" 2>/dev/null && no "AC8 펜스 모양: 처분 줄에 얹은 꼴이 샌다: $smuggle" || ok "AC8 펜스 모양: 처분 줄에 얹은 꼴은 잡힌다 — $(printf '%s' "$smuggle" | cut -c 1-40)"
+  printf '```js\n%s\n```\n' "// **처분** — consumer=x $smuggle" > "$pf"
+  probe_want "$pf" 1 "AC8 펜스 모양: 처분 줄에 얹은 꼴은 잡힌다 — $(printf '%s' "$smuggle" | cut -c 1-40)" "AC8 펜스 모양: 처분 줄에 얹은 꼴이 샌다: $smuggle"
 done
 # 알려진 경계(범위 밖 — AC17): 같은 줄 넘기기만 본다. `| tee` 는 이 락이 못 본다는 사실을 못 박는다(잡히면 이 단언을 고친다).
-printf '```bash\n%s\n```\n' 'python3 "$SD/scripts/docreview_state.py" advice-list --state-dir "$STATE_DIR" | tee "$STATE_DIR/x"' > "$ac8f"
-ac8_scan "$ac8f" 2>/dev/null && ok "AC8 알려진 경계(AC17 몫): | tee 는 이 락이 보지 않는다" || no "AC8 알려진 경계: | tee 가 잡혔다 — 락 범위가 달라졌다, 문서와 이 단언을 고쳐라"
+printf '```bash\n%s\n```\n' 'python3 "$SD/scripts/docreview_state.py" advice-list --state-dir "$STATE_DIR" | tee "$STATE_DIR/x"' > "$pf"
+probe_want "$pf" 0 "AC8 알려진 경계(AC17 몫): | tee 는 이 락이 보지 않는다" "AC8 알려진 경계: | tee 가 잡혔다 — 락 범위가 달라졌다, 문서와 이 단언을 고쳐라"
 # AC8 양성 대조 — 읽기 전용 하위 명령의 «받기»(`$(…)`)와, 표지 확인 뒤의 쓰기는 통과한다.
 for probe in 'adv="$(python3 "$SD/scripts/docreview_state.py" advice-list --state-dir "$STATE_DIR")" || { echo "실패"; exit 0; }' \
              'g="$(python3 "$SD/scripts/docreview_state.py" gate --state-dir "$STATE_DIR" 2>&1)" || exit 1' \
@@ -251,9 +287,10 @@ python3 "$SD/scripts/docreview_state.py" advice --state-dir "$STATE_DIR" --rende
 python3 "$SD/scripts/docreview_route.py" finalize --state-dir "$STATE_DIR" --doc "$d"' \
              'g_out="$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$sid" 2>&1)" || exit 3
 python3 "$SD/scripts/docreview_state.py" log-decision --state-dir "$STATE_DIR" --log-file "$spec_path" --line "$l" --quote "$q"'; do
-  printf '```bash\n%s\n```\n' "$probe" > "$ac8f"
-  ac8_scan "$ac8f" 2>/dev/null && ok "AC8 양성 대조: 통과한다 — $(printf '%s' "$probe" | tail -n 1 | cut -c 1-80)" || no "AC8 양성 대조: 정당한 꼴이 막혔다: $probe"
+  printf '```bash\n%s\n```\n' "$probe" > "$pf"
+  probe_want "$pf" 0 "AC8 양성 대조: 통과한다 — $(printf '%s' "$probe" | tail -n 1 | cut -c 1-80)" "AC8 양성 대조: 정당한 꼴이 막혔다: $probe"
 done
+probe_run ac8_scan_many
 # AC12 — 대상은 도출한다(손으로 쓴 목록이 아니다). 링크 뒤의 정본이 빠지면 엔진 문서 규칙이 락 밖에 남는다.
 RD_CANON="$ROOT_REPO/shared/docreview/references/reviewing-document.md"
 assert_eq "$DERIVE_RC" "0" "AC12: 대상 도출이 읽지 못한 파일 · 레포 밖 링크 없이 끝난다 — $(cat "$T/derive-guarded.err")"
@@ -266,10 +303,9 @@ done
 # AC12 — 펜스 밖 산문 문단. 원장 쓰기 명령(declare-related · log-decision)을 `docreview_state.py` 꼴로 적은 문단은
 # 「표지 확인 줄 다음에만」 을 담아야 한다. 문단 = 빈 줄 사이 블록, 목록 안에서는 (들여쓴 것까지) `- ` · `* ` · `+ ` ·
 # `<숫자>. ` · `<숫자>) ` 항목 하나, `#` 제목 줄은 홀로 한 문단이다. 처분 줄(`**처분** —`)만 빼고 읽는다.
-ac12_prose_scan() {   # ac12_prose_scan <파일> → rc 0 이면 규칙 없는 쓰기 명령 문단이 없다
-  python3 -I - "$1" <<'PY'
-import re, sys
-text = open(sys.argv[1], encoding="utf-8", newline="").read()
+ac12_prose_scan_many() {   # ac12_prose_scan_many <파일>… → 파일마다 «<rc>\t<파일>» 한 줄. rc 0 이면 규칙 없는 쓰기 명령 문단이 없다. 사유는 stderr
+  python3 -I - "$@" <<'PY'
+import re, sys, traceback
 FORM = re.compile(r'docreview_state\.py[`"\']*\s*(?:의\s*)?[`"\']*\s*(declare-related|log-decision)(?![A-Za-z0-9-])')
 RULE = "표지 확인 줄 다음에만"
 FENCE = re.compile(r'^[ \t]*(`{3,}|~{3,})')
@@ -282,40 +318,58 @@ def flush():
     if cur:
         paras.append(cur)
     cur = []
-for ln in text.replace("\r\n", "\n").split("\n"):
-    if fence is None:
-        m = FENCE.match(ln)
-        if m:
-            flush(); fence = m.group(1); continue
-        if not ln.strip():
-            flush()
-        elif HEADING.match(ln):
-            flush(); cur.append(ln); flush()
-        elif ITEM.match(ln):
-            flush(); cur.append(ln)
-        else:
-            cur.append(ln)
-    elif ln.strip() == fence:
-        fence = None
-flush()
-bad = []
-for p in paras:
-    if p[0].startswith("**원장 쓰기 전 확인.**"):
-        continue
-    body = "\n".join(ln for ln in p if not DISPOSITION.match(ln))   # 처분 줄만 뺀다 — 바로 아래 줄은 그대로 읽는다
-    # 알려진 한계: 규칙 문구가 문단 안에 «있는지»만 본다 — 부정문에 든 문구도 통과한다.
-    if FORM.search(body) and RULE not in body:
-        bad.append("표지 확인 규칙 없는 쓰기 명령 문단: " + p[0].strip()[:100])
-print("\n".join(bad), file=sys.stderr)
-sys.exit(1 if bad else 0)
+def scan(path):   # 파일 하나 — paras · cur · fence · bad 는 파일마다 새로 잡는다
+    global paras, cur, fence
+    paras, cur, fence = [], [], None
+    text = open(path, encoding="utf-8", newline="").read()
+    for ln in text.replace("\r\n", "\n").split("\n"):
+        if fence is None:
+            m = FENCE.match(ln)
+            if m:
+                flush(); fence = m.group(1); continue
+            if not ln.strip():
+                flush()
+            elif HEADING.match(ln):
+                flush(); cur.append(ln); flush()
+            elif ITEM.match(ln):
+                flush(); cur.append(ln)
+            else:
+                cur.append(ln)
+        elif ln.strip() == fence:
+            fence = None
+    flush()
+    bad = []
+    for p in paras:
+        if p[0].startswith("**원장 쓰기 전 확인.**"):
+            continue
+        body = "\n".join(ln for ln in p if not DISPOSITION.match(ln))   # 처분 줄만 뺀다 — 바로 아래 줄은 그대로 읽는다
+        # 알려진 한계: 규칙 문구가 문단 안에 «있는지»만 본다 — 부정문에 든 문구도 통과한다.
+        if FORM.search(body) and RULE not in body:
+            bad.append("표지 확인 규칙 없는 쓰기 명령 문단: " + p[0].strip()[:100])
+    print("\n".join(bad), file=sys.stderr)
+    return 1 if bad else 0
+for path in sys.argv[1:]:
+    try:
+        rc = scan(path)
+    except Exception:   # 읽지 못한 파일은 그 파일만 rc 1 이고 다음 파일을 계속 본다
+        traceback.print_exc(); rc = 1
+    print("%d\t%s" % (rc, path), flush=True)
 PY
 }
+ac12_prose_scan() {   # ac12_prose_scan <파일> → ac12_prose_scan_many 를 파일 하나로 부른 rc(결과 줄이 없으면 2)
+  local r; r="$(ac12_prose_scan_many "$1")"
+  [ "$r" = "0"$'\t'"$1" ] && return 0
+  [ "$r" = "1"$'\t'"$1" ] && return 1
+  return 2
+}
+probe_begin ac12-guarded
 for f in $GUARDED; do
-  ac12_prose_scan "$f" && ok "AC12: ${f#$ROOT_REPO/} — 쓰기 명령을 적은 문단마다 표지 확인 규칙이 있다" || no "AC12: ${f#$ROOT_REPO/} — 표지 확인 규칙 없는 쓰기 명령 문단"
+  probe_want "$f" 0 "AC12: ${f#$ROOT_REPO/} — 쓰기 명령을 적은 문단마다 표지 확인 규칙이 있다" "AC12: ${f#$ROOT_REPO/} — 표지 확인 규칙 없는 쓰기 명령 문단"
 done
+probe_run ac12_prose_scan_many /dev/stderr
 RULE_TAIL='(진입 skill 의 표지 확인 줄 다음에만 부른다)'
-prosef="$T/ac12-probe.md"
-p12() { printf '%b\n' "$1" > "$prosef"; }
+probe_begin ac12
+p12() { printf '%b\n' "$1" > "$pf"; }
 for probe in 'docreview_state.py declare-related --state-dir D 로 묶는다.' \
              '`docreview_state.py log-decision` 으로 남긴다.' \
              '`docreview_state.py` 의 `declare-related` 로 묶는다.' \
@@ -330,7 +384,7 @@ for probe in 'docreview_state.py declare-related --state-dir D 로 묶는다.' \
              '표지 확인 줄 다음에만 부른다.\n## 제목\ndocreview_state.py log-decision 으로 쓴다.' \
              '**처분** — consumer=orchestrator · fail-closed · disclosure=x\ndocreview_state.py log-decision 으로 쓴다.'; do
   p12 "$probe"
-  ac12_prose_scan "$prosef" 2>/dev/null && no "AC12 음성 프로브: 새는 꼴이 있다: $probe" || ok "AC12 음성 프로브: 잡힌다 — $(printf '%s' "$probe" | head -n 1 | cut -c 1-70)"
+  probe_want "$pf" 1 "AC12 음성 프로브: 잡힌다 — $(printf '%s' "$probe" | head -n 1 | cut -c 1-70)" "AC12 음성 프로브: 새는 꼴이 있다: $probe"
 done
 for probe in 'docreview_state.py declare-related --state-dir D 로 묶는다.' \
              '`docreview_state.py log-decision` 으로 남긴다.' \
@@ -341,7 +395,7 @@ for probe in 'docreview_state.py declare-related --state-dir D 로 묶는다.' \
              '- 앞 항목.\n- 이 항목은 docreview_state.py log-decision 으로 쓴다 (표지 확인 줄 다음에만).' \
              '- 부모\n  - 앞 항목.\n  - 이 항목은 docreview_state.py log-decision 으로 쓴다 (표지 확인 줄 다음에만).'; do
   p12 "$probe $RULE_TAIL"
-  ac12_prose_scan "$prosef" 2>/dev/null && ok "AC12 양성 대조: 규칙을 담으면 통과한다 — $(printf '%s' "$probe" | head -n 1 | cut -c 1-70)" || no "AC12 양성 대조: 규칙을 담은 문단이 막혔다: $probe"
+  probe_want "$pf" 0 "AC12 양성 대조: 규칙을 담으면 통과한다 — $(printf '%s' "$probe" | head -n 1 | cut -c 1-70)" "AC12 양성 대조: 규칙을 담은 문단이 막혔다: $probe"
 done
 for probe in '`declare-related` 로 묶는다.' '`docreview_state.py check-intent` 로 확인한다.' '`docreview_state.py` 의 `check-intent` 를 부른다.' \
              'docreview_state.py log-decisions 와 닮은 이름.' \
@@ -349,8 +403,9 @@ for probe in '`declare-related` 로 묶는다.' '`docreview_state.py check-inten
              '**원장 쓰기 전 확인.** `docreview_state.py` 의 `declare-related` · `log-decision` 은 쓴다.' \
              '```bash\ndocreview_state.py log-decision\n```'; do
   p12 "$probe"
-  ac12_prose_scan "$prosef" 2>/dev/null && ok "AC12 양성 대조: 쓰기 명령 문단이 아니다 — $(printf '%s' "$probe" | head -n 1 | cut -c 1-60)" || no "AC12 양성 대조: 쓰기 명령 문단이 아닌데 막혔다: $probe"
+  probe_want "$pf" 0 "AC12 양성 대조: 쓰기 명령 문단이 아니다 — $(printf '%s' "$probe" | head -n 1 | cut -c 1-60)" "AC12 양성 대조: 쓰기 명령 문단이 아닌데 막혔다: $probe"
 done
+probe_run ac12_prose_scan_many
 # 엔진은 표지를 읽지 않는다(음) — 표지 이름은 spec-distill 쪽 스크립트에만 산다(양).
 n_engine_py="$(ls "$ROOT_REPO"/shared/docreview/scripts/*.py 2>/dev/null | grep -c .)"
 [ "$n_engine_py" -gt 0 ] && ok "AC12: 엔진 스크립트가 ${n_engine_py}개 있다(빈 글롭이 아니다)" || no "AC12: 엔진 스크립트 글롭이 비었다"
