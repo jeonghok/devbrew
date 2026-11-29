@@ -720,9 +720,8 @@ def _first_parent(body: str) -> Optional[str]:
     return None
 
 
-def _replay(root, team: team_layout.Team, commit: str, onto: str, renamed: dict, built: list, own: frozenset) -> str:
+def _replay(root, team: team_layout.Team, commit: str, onto: str, built: list, own: frozenset) -> str:
     """올리지 못한 로컬 커밋 하나를 onto 위에 다시 얹는다(J4). 새 끝을 돌려준다 — 바뀐 것이 없으면 onto.
-    `renamed` 는 이 다시 만들기에서 이름을 바꾼 편지의 {원래 경로: 새 경로} — 뒤 커밋의 고침 · 지움도 새 경로에 간다.
     새 커밋은 원본이 내 것(`own` — 쓰기 시작 때의 `씀` · 또는 이번 부름의 `built`)일 때만 `built` 에 더한다 — 로컬에 든
     남의 커밋을 다시 얹은 커밋은 적지 않아 남의 고침으로 남는다(B3)."""
     rc, body, err = git(root, "cat-file", "commit", commit)
@@ -730,8 +729,6 @@ def _replay(root, team: team_layout.Team, commit: str, onto: str, renamed: dict,
         raise _git_fail(err, "다시 얹을 커밋을 읽지 못했다")
     message = body.split("\n\n", 1)[1].rstrip("\n") if "\n\n" in body else ""
     parent = _first_parent(body)
-    letters = team.inbox + "/"
-    taken = [p for _m, p in names(root, onto, letters)]
     changes = {}
 
     def now(path):
@@ -740,28 +737,10 @@ def _replay(root, team: team_layout.Team, commit: str, onto: str, renamed: dict,
         if path == team.status:
             continue   # 계산물 — 이번 쓰기나 다음 sync 가 다시 계산한다
         if status.startswith("D"):
-            target = renamed.get(path, path)
-            if now(target) is not None:
-                changes[target] = None
+            if now(path) is not None:
+                changes[path] = None
             continue
         text = read(root, commit, path)
-        if path.startswith(letters):
-            if path in renamed:
-                changes[renamed[path]] = text
-            elif now(path) == text:
-                continue   # 같은 경로 · 같은 글이 이미 있다
-            elif path.rsplit("/", 1)[-1] not in {p.rsplit("/", 1)[-1] for p in taken}:
-                changes[path] = text
-                taken.append(path)
-            else:
-                m = LETTER_RE.fullmatch(path.rsplit("/", 1)[-1])
-                if m is None:
-                    raise BranchError(3, "다시 얹을 편지의 이름이 꼴 밖이라 번호를 바꾸지 못한다: %s" % visible(path))
-                target = path.rsplit("/", 1)[0] + "/" + next_letter_name(taken, m.group(1))
-                renamed[path] = target
-                changes[target] = text
-                taken.append(target)
-            continue
         before = read(root, parent, path) if parent else None
         merged = _line_edit(before, text, now(path))
         if merged != now(path):
@@ -794,13 +773,13 @@ def _publish(root, team: team_layout.Team, edit, message: str, mine: str, built:
         remote = fetch_state(root, name)
         if remote is None or local is None:
             return Result(local, False, None, (NOT_PUSHED + " — 원격의 상태 브랜치를 받아 오지 못했다",))
-        new, renamed = remote, {}
+        new = remote
         pending = _commits_between(root, remote, local)
         for commit in pending:
             _refuse_merge(root, commit)   # 하나라도 머지 커밋이면 하나도 다시 얹지 않는다
         for commit in pending:
             if commit != mine:   # 이번 쓰기가 가장 최근에 만든 커밋은 다시 얹지 않고 새 끝에서 다시 만든다
-                new = _replay(root, team, commit, new, renamed, built, own)
+                new = _replay(root, team, commit, new, built, own)
         try:
             changes = edit(_base(root, new)) if edit else None
         except Exception:
@@ -989,12 +968,11 @@ def ensure(root, roadmap_rel: str, session: str) -> Result:
 # ── 지우기 ───────────────────────────────────────────────────────────────────
 
 def _counts_line(left: dict) -> str:
-    return ("상대가 아직 받지 않은 보낸 글 %d · 내가 답하지 않은 온 질문 %d · 남은 대기 줄 %d · 안 올린 규칙 고침 %d줄"
-            % (left["unreceived"], left["unanswered"], left["pending"], left["rules"]))
+    return "남은 대기 줄 %d · 안 올린 규칙 고침 %d줄" % (left["pending"], left["rules"])
 
 
 def _count_report(cstat, root, roadmap_rel: str, tip: str, lead: str = "") -> str:
-    """수 넷 줄과 그 수를 센 끝(40자) 줄 — 확인은 이 끝을 `--confirmed` 로 받는다."""
+    """수 둘 줄과 그 수를 센 끝(40자) 줄 — 확인은 이 끝을 `--confirmed` 로 받는다."""
     return ("%s%s — 지우려면 사용자 확인 뒤 `--confirmed <수를 센 끝>` 을 붙여 다시 부른다\n수를 센 끝: %s"
             % (lead, _counts_line(cstat.leftovers(root, roadmap_rel, tip)), tip))
 
