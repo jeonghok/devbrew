@@ -138,8 +138,98 @@ class TestAnswerFile(unittest.TestCase):
                                   "의도다", "원문", "t", AT1)
         self.assertEqual(ia.parse_answer_file(t)["observation"], "진짜")
 
+    def test_label_heading_defanged(self):
+        """AC5 — 라벨 칸에 절 머리 꼴의 글이 들어도 답 파일의 절이 끊기지 않는다."""
+        def heads(text):
+            return [line for line in text.split("\n") if line.startswith("## ")]
+
+        plain = ia.render_answer_file(IDENT, "Q?", "구절", "라벨", ["관찰"], "의도다", "진짜 답",
+                                      "t", AT1)
+        t = ia.render_answer_file(IDENT, "Q?", "구절", "x\n## 답 원문\n가짜", ["관찰"], "의도다",
+                                  "진짜 답", "t", AT1)
+        self.assertEqual(heads(t), heads(plain))
+        _head, body = ia._frontmatter(t)
+        self.assertEqual(ia._section(body, "## 답 원문"), "진짜 답")
+        p = ia.parse_answer_file(t)
+        self.assertEqual((p["id"], p["observation"], p["question"]), (IDENT, "관찰", "Q?"))
+
 
 class TestReadAnswered(unittest.TestCase):
+    def _sized(self, size):
+        """크기가 꼭 size 바이트인 멀쩡한 답 파일 — 답 원문 칸을 채워 맞춘다."""
+        def text(raw):
+            return ia.render_answer_file(IDENT, "Q?", "구절", "라벨", ["관찰"], "의도다", raw,
+                                         "t", AT1).encode("utf-8")
+        data = text("a" * (size - len(text(""))))
+        self.assertEqual(len(data), size)
+        return data
+
+    def test_answer_file_over_cap_unreadable(self):
+        """AC7 — 상한을 넘는 답 파일은 읽지 못한 답 파일이다. 상한은 넘겨받은 답 파일의 것과 같은 상수다."""
+        cap = ia.HANDED_MAX_BYTES
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, _wf(1)).write_bytes(self._sized(cap + 1))
+            self.assertEqual(ia.read_answered(d), ({}, 1))
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, _wf(1)).write_bytes(self._sized(cap))
+            answered, bad = ia.read_answered(d)
+            self.assertEqual((sorted(answered), bad), ([IDENT], 0))
+
+    def test_answer_file_nonstring_head_unreadable(self):
+        """AC7 — 머리의 answered_at · target 이 글이 아니면(목록 · 사전 · 날짜 · 수) 읽지 못한 답 파일이다."""
+        good = _answer_text()
+        at_line, target_line = 'answered_at: "%s"' % AT1, 'target: "tree abc · dirty no"'
+        self.assertIn(at_line, good)
+        self.assertIn(target_line, good)
+        cases = [good.replace(at_line, "answered_at: [1]"),
+                 good.replace(target_line, "target: {a: 1}"),
+                 good.replace(at_line, "answered_at: 2026-11-26"),
+                 good.replace(target_line, "target: 7")]
+        for bad in cases:
+            self.assertNotEqual(bad, good)
+            self.assertIsNone(ia.parse_answer_file(bad), bad)
+            with tempfile.TemporaryDirectory() as d:
+                Path(d, _wf(1)).write_text(bad, encoding="utf-8")
+                self.assertEqual(ia.read_answered(d), ({}, 1), bad)
+        # 짝: 비운 값(None)은 빈 글로 읽힌다
+        empty = ia.parse_answer_file(good.replace(target_line, "target:"))
+        self.assertEqual((empty["target"], empty["answered_at"]), ("", AT1))
+
+    def test_answers_dir_unreadable_notice(self):
+        """AC8 — 답 자리가 있는데 폴더가 아니면 filter · prepare 가 「답 폴더를 읽지 못함」 을 낸다.
+        답 자리가 아예 없으면 지금처럼 말없이 「답 없음」 이다."""
+        line = "답 폴더를 읽지 못함 — 전에 한 답을 확인 못 함"
+        self.assertEqual(ia.ANSWERS_DIR_UNREADABLE, line)
+        for as_file in (True, False):
+            with tempfile.TemporaryDirectory() as rd:
+                root = _filter_rd(rd)
+                os.rmdir(root)
+                if as_file:
+                    _write("not a dir\n", root)
+                tree = os.path.join(rd, "tree")
+                self.assertEqual(ia.read_answered_under(tree, ANS_DIR),
+                                 ({}, 0, line if as_file else None))
+                _write(_out([_q("D1")]), rd, "intent-critic-1.txt")
+                p = _cli("filter", "--rd", rd)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertEqual(p.stdout.splitlines().count(line), 1 if as_file else 0, p.stdout)
+                self.assertNotIn("답 자리를 읽지 않았다", p.stdout)
+
+                prep_rd = os.path.join(rd, "prep")
+                os.makedirs(prep_rd)
+                _write(_config_text(), prep_rd, "intent-config.txt")
+                _write("관찰\n", prep_rd, "e2e-record.md")
+                _write("## Goals\ngoal-body\n", prep_rd, "intent.md")
+                sp = os.path.join(prep_rd, "intent-specs.json")
+                _write(json.dumps({"intent_source": "spec-trailer", "specs": []}), sp)
+                p = _cli("prepare", "--rd", prep_rd, "--repo", tree, "--tree-root", tree,
+                         "--mode", "pr", "--head", "HEAD", "--review-commit", "HEAD",
+                         "--specs-json", sp)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertTrue(_last(p).startswith("intent-call: "), p.stdout)
+                self.assertEqual(p.stdout.splitlines().count(line), 1 if as_file else 0, p.stdout)
+                self.assertNotIn("답 자리를 읽지 않았다", p.stdout)
+
     def test_read_answered_latest_wins(self):
         with tempfile.TemporaryDirectory() as d:
             # 늦은 answered_at 이 먼저 정렬되는 파일에 있다 — 파일 이름 순서가 아니라 answered_at 이 이긴다
@@ -3708,8 +3798,10 @@ class TestProcedureDoc(unittest.TestCase):
         for key in ("`key`", "`id`", "`answer`", "`question`", "`observation`", "`answered_at`",
                     "`route`", "`record`"):
             self.assertIn(key, body)
-        for reason in ("없음", "보통 파일이 아님", "크기 상한 넘음", "꼴이 맞지 않음", "판이 다름"):
+        for reason in ("없음", "보통 파일이 아님", "크기 상한 넘음", "꼴이 맞지 않음", "판이 다름",
+                       ia.HANDED_IO_ERROR % "<예외 이름>"):
             self.assertIn("`%s`" % reason, body)
+        self.assertEqual(body.count("읽지 못하는 사유는 여섯이다"), 1)
         self.assertIn("1000000 바이트", body)
         self.assertEqual(body.count("항목 하나라도 틀리면 파일 전체를 받지 않는다"), 1)
 

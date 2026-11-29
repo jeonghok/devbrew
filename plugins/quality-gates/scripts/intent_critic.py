@@ -724,7 +724,7 @@ def _prepare(args, notices: List[str]) -> str:
 
     answered, unreadable, why = ia.read_answered_under(tree_root, cfg["answers_dir"])
     if why:
-        _add_notice(notices, "답 자리를 읽지 않았다 — " + why)
+        _add_notice(notices, _answers_why_line(why))
     if unreadable:
         _add_notice(notices, "읽지 못한 답 파일 %d" % unreadable)
 
@@ -1237,6 +1237,13 @@ def _range_mark(path: str, ids: Optional[set], whole: bool) -> str:
     return "not-added" if whole else "unknown"
 
 
+def _answers_why_line(why: str) -> str:
+    """답 자리 읽기의 사유 → 공시 줄. 폴더를 읽지 못함은 그 글 그대로, 읽지 않은 사유는 머리를 붙인다."""
+    if why == ia.ANSWERS_DIR_UNREADABLE:
+        return why
+    return "답 자리를 읽지 않았다 — " + why
+
+
 def _load_answered(plan: dict, rd: str, notices: List[str]) -> dict:
     cfg = _read_config(rd)
     if not plan["tree_root"] or cfg is None:
@@ -1244,7 +1251,7 @@ def _load_answered(plan: dict, rd: str, notices: List[str]) -> dict:
         return {}
     answered, unreadable, why = ia.read_answered_under(plan["tree_root"], cfg["answers_dir"])
     if why:
-        notices.append("답 자리를 읽지 않았다 — " + why)
+        notices.append(_answers_why_line(why))
     if unreadable:
         notices.append("읽지 못한 답 파일 %d" % unreadable)
     return answered
@@ -1265,7 +1272,7 @@ def _load_handed(rd: str, notices: List[str]) -> dict:
     ok = isinstance(raw, list)
     for item in raw if ok else []:
         # 항목의 꼴은 넘겨받은 파일을 읽을 때와 같은 검사로 본다(복사본엔 판 칸이 없다).
-        entry = ia._handed_entry(item)
+        entry = ia.handed_entry(item)
         if entry is None or entry["key"] in handed:
             ok = False
         else:

@@ -165,6 +165,8 @@ assert_contains "$RMF" '직접 묻는 틀은 질문 문장을 먼저 보이고 �
 assert_contains "$RMF" '`findings-pre-merge.yaml` 은 재비판 처분을 반영한 뒤 · 같은 지적을 합치기 전의 목록이다' "README: 합치기 전 목록 파일"
 assert_contains "$RMF" '`type: roadmap-review` 문서는 다른 팀 기록에 싣지 않는다' "README: roadmap-review 제외"
 assert_contains "$RMF" '넘겨받은 답을 읽지 못함 — <사유>' "README: 읽지 못함 알림"
+assert_contains "$RMF" '파일을 읽지 못하면(여섯 가지 사유)' "README(R8 AC9): 넘겨받은 답의 읽지 못하는 사유는 여섯(입출력 오류 포함)"
+assert_not_contains "$RMF" '(다섯 가지 사유)' "README(R8 AC9) 음성: 입출력 오류가 없던 옛 사유 수가 없다(양성 짝: 여섯 가지 사유)"
 # R6 통합 리뷰 F5 — README 가 화면 틀 · asked_before 값과 맞는다
 assert_contains "$RMF" '를 결과 절 표의 `근거` 칸 · 돌려주는 꼴에 남긴다 — 질문 화면에는 싣지 않고 `자세히` 줄의 파일에 있다' "README(F5 가): 근거의 종류는 질문 화면에 싣지 않는다"
 assert_not_contains "$RMF" '질문 앞 글 · 결과 절 표의 `근거` 칸' "README(F5 가) 음성: 근거의 종류를 질문 앞 글에 보인다던 옛 문장이 없다(양성 짝: 질문 화면에는 싣지 않고)"

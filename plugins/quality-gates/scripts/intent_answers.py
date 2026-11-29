@@ -1,10 +1,13 @@
-"""intent-critic 질문의 정체 · 답 파일 · 그 파일만 담는 커밋.
+"""intent-critic 질문의 정체 · 답 파일 · 그 파일만 담는 커밋 · 넘겨받은 답 파일.
 
 질문 정체는 `<출처>#<무엇>#<종류>` 다. 답 파일은 docs 답 자리에 새로 쓰고(덮어쓰지 않는다),
 커밋은 그 파일만 담는다(이미 스테이지된 다른 변경은 건드리지 않는다).
+지휘하는 쪽이 넘긴 「이미 답한 것」 파일은 `read_handed` 가 읽는다. 답 파일과 그 파일은 같은 상한 읽기
+(`_read_capped` — 링크를 따라가지 않고 열어 연 뒤의 크기와 읽은 바이트 수로 본다)를 쓴다.
 """
 from __future__ import annotations
 
+import errno
 import hashlib
 import os
 import re
@@ -103,7 +106,7 @@ def render_answer_file(ident, question, quote, label, observation_lines, answer,
         "%s\n\n%s\n\n"
         "## 답 원문\n\n%s\n"
     ) % (TYPE_VALUE, _quoted(ident), answer, _quoted(answered_at), _quoted(target),
-         _defang(question), _defang(quote), label, _HEAD_OBS, obs, _defang(raw_text))
+         _defang(question), _defang(quote), _defang(label), _HEAD_OBS, obs, _defang(raw_text))
 
 
 def _frontmatter(text: str):
@@ -156,14 +159,15 @@ def parse_answer_file(text: str) -> Optional[dict]:
         return None
     at = data.get("answered_at")
     target = data.get("target")
-    try:
-        return {"id": ident, "answer": answer,
-                "answered_at": "" if at is None else str(at),
-                "observation": _observation(body),
-                "question": _section(body, "## 질문"),
-                "target": "" if target is None else str(target)}
-    except Exception:  # noqa: BLE001 — 글로 바꿀 수 없는 값은 읽지 못한 답 파일
-        return None
+    # 글 또는 없음만 받는다 — 목록 · 사전 · 날짜 · 수를 글로 바꿔 읽지 않는다.
+    for value in (at, target):
+        if value is not None and not isinstance(value, str):
+            return None
+    return {"id": ident, "answer": answer,
+            "answered_at": "" if at is None else at,
+            "observation": _observation(body),
+            "question": _section(body, "## 질문"),
+            "target": "" if target is None else target}
 
 
 HANDED_MISSING = "없음"
@@ -171,12 +175,59 @@ HANDED_NOT_FILE = "보통 파일이 아님"
 HANDED_TOO_BIG = "크기 상한 넘음"
 HANDED_BAD_SHAPE = "꼴이 맞지 않음"
 HANDED_BAD_VERSION = "판이 다름"
+HANDED_IO_ERROR = "입출력 오류(%s)"
 HANDED_MAX_BYTES = 1000000
 HANDED_CONTRACT = 1
+HANDED_ANSWERS = ("의도다", "잘못 골랐다")
 
 _HANDED_KEYS = ("key", "id", "answer", "question", "observation", "answered_at",
                 "route", "record")
 _HANDED_ROUTES = ("이 에픽 안에서 고친다", "새 일의 씨앗", "재분해 신호")
+_READ_CHUNK = 65536
+
+
+def _read_capped(path: str) -> tuple:
+    """링크를 따라가지 않고 열어 상한 안의 보통 파일 바이트를 읽는다 → (bytes, None) | (None, 사유).
+
+    크기는 연 뒤의 `fstat` 과 실제로 읽은 바이트 수(상한+1 까지 읽는다) 둘 다로 본다 — 앞서 본 크기와
+    여는 사이에 파일이 바뀌어도 상한 · 보통 파일 확인을 비켜 가지 못한다. 사유는 HANDED_* 글이다.
+    """
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(path, flags)
+    except FileNotFoundError:
+        return None, HANDED_MISSING
+    except OSError as exc:
+        if exc.errno in (errno.ELOOP, errno.EMLINK):  # O_NOFOLLOW 가 링크를 거절했다
+            return None, HANDED_NOT_FILE
+        return None, HANDED_IO_ERROR % type(exc).__name__
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            return None, HANDED_NOT_FILE
+        if st.st_size > HANDED_MAX_BYTES:
+            return None, HANDED_TOO_BIG
+        chunks = []
+        left = HANDED_MAX_BYTES + 1
+        while left > 0:
+            chunk = os.read(fd, min(left, _READ_CHUNK))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            left -= len(chunk)
+    except OSError as exc:
+        return None, HANDED_IO_ERROR % type(exc).__name__
+    finally:
+        os.close(fd)
+    data = b"".join(chunks)
+    if len(data) > HANDED_MAX_BYTES:
+        return None, HANDED_TOO_BIG
+    return data, None
+
+
+def _decoded(data: bytes) -> str:
+    """UTF-8 로 풀고 줄 끝을 `\\n` 으로 맞춘다(글 모드 `open` 과 같은 읽기). 풀 수 없으면 UnicodeDecodeError."""
+    return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _handed_key_ok(key: str) -> bool:
@@ -184,11 +235,12 @@ def _handed_key_ok(key: str) -> bool:
     if len(parts) != 2:
         return False
     name, num = parts
-    return (name.endswith(".md") and len(name) > 3 and "/" not in name
+    return (name.endswith(".md") and len(name) > 3 and "/" not in name and name.isprintable()
             and num.isascii() and num.isdigit())
 
 
-def _handed_entry(raw) -> Optional[dict]:
+def handed_entry(raw) -> Optional[dict]:
+    """넘겨받은 답의 항목 하나 → 칸 여덟의 사전, 꼴이 틀리면 None. prepare 가 둔 복사본을 읽을 때도 쓴다."""
     if not isinstance(raw, dict):
         return None
     entry = {}
@@ -197,7 +249,7 @@ def _handed_entry(raw) -> Optional[dict]:
         if not isinstance(v, str):
             return None
         entry[k] = v
-    if not _handed_key_ok(entry["key"]) or entry["answer"] not in ANSWERS[:2]:
+    if not _handed_key_ok(entry["key"]) or entry["answer"] not in HANDED_ANSWERS:
         return None
     if entry["answer"] == "의도다":
         if entry["route"] != "-":
@@ -217,10 +269,12 @@ def read_handed(path: str) -> tuple:
         return None, HANDED_NOT_FILE
     if st.st_size > HANDED_MAX_BYTES:
         return None, HANDED_TOO_BIG
+    raw_bytes, why = _read_capped(path)
+    if raw_bytes is None:
+        return None, why
     try:
-        with open(path, encoding="utf-8") as fh:
-            data = yaml.safe_load(fh.read())
-    except Exception:  # noqa: BLE001 — YAML · 인코딩 · 읽기 실패는 모두 꼴이 맞지 않음
+        data = yaml.safe_load(_decoded(raw_bytes))
+    except Exception:  # noqa: BLE001 — YAML · 인코딩 실패는 모두 꼴이 맞지 않음
         return None, HANDED_BAD_SHAPE
     if not isinstance(data, dict):
         return None, HANDED_BAD_SHAPE
@@ -233,7 +287,7 @@ def read_handed(path: str) -> tuple:
     entries = []
     seen = set()
     for raw in raw_entries:
-        entry = _handed_entry(raw)
+        entry = handed_entry(raw)
         if entry is None or entry["key"] in seen:
             return None, HANDED_BAD_SHAPE
         seen.add(entry["key"])
@@ -241,26 +295,41 @@ def read_handed(path: str) -> tuple:
     return entries, None
 
 
+ANSWERS_DIR_UNREADABLE = "답 폴더를 읽지 못함 — 전에 한 답을 확인 못 함"
+
+
 def read_answered(answers_dir: str) -> tuple:
+    """답 폴더 → (answered, 읽지 못한 답 파일 수). 폴더 자체를 읽지 못한 것은 read_answered_under 가 알린다."""
+    answered, unreadable, _dir_ok = _read_answered(answers_dir)
+    return answered, unreadable
+
+
+def _read_answered(answers_dir: str) -> tuple:
+    """→ (answered, 읽지 못한 수, 폴더를 읽었나). 폴더가 없으면 읽은 것(답 없음)이다."""
     answered = {}
     unreadable = 0
-    if not os.path.isdir(answers_dir):
-        return {}, 0
     try:
+        st = os.stat(answers_dir)
+        if not stat.S_ISDIR(st.st_mode):
+            return {}, 0, False
         names = sorted(os.listdir(answers_dir))
-    except OSError:
-        return {}, 0
+    except FileNotFoundError:
+        return {}, 0, True
+    except (OSError, ValueError):
+        return {}, 0, False
     for name in names:
         if not name.endswith(".md"):
             continue
         path = os.path.join(answers_dir, name)
-        if not is_answer_filename(name) or os.path.islink(path) or not os.path.isfile(path):
+        if not is_answer_filename(name):
             unreadable += 1
             continue
+        raw_bytes, _why = _read_capped(path)
         try:
-            with open(path, encoding="utf-8") as fh:
-                text = fh.read()
-        except (OSError, UnicodeDecodeError):
+            text = None if raw_bytes is None else _decoded(raw_bytes)
+        except UnicodeDecodeError:
+            text = None
+        if text is None:
             unreadable += 1
             continue
         try:
@@ -277,17 +346,18 @@ def read_answered(answers_dir: str) -> tuple:
         if prev is None or (parsed["answered_at"], name) >= (
                 prev["answered_at"], os.path.basename(prev["path"])):
             answered[parsed["id"]] = parsed
-    return answered, unreadable
+    return answered, unreadable, True
 
 
 REASON_LINKED = "답 자리가 심볼릭 링크를 지난다"
 
 
 def read_answered_under(tree_root: str, answers_dir: str) -> tuple:
-    """리뷰 트리 아래 답 자리를 읽는다 → (answered, 읽지 못한 수, 읽지 않은 사유 | None).
+    """리뷰 트리 아래 답 자리를 읽는다 → (answered, 읽지 못한 수, 사유 | None).
 
-    트리 루트 아래 경로 마디 가운데 심볼릭 링크가 하나라도 있으면 읽지 않는다 — 쓸 때와 같은 규칙이고,
-    링크 너머 파일은 리뷰 범위가 바꾼 파일 목록의 경로와 맞춰 볼 수 없다.
+    트리 루트 아래 경로 마디 가운데 심볼릭 링크가 하나라도 있으면 읽지 않는다(사유 REASON_LINKED) — 쓸 때와
+    같은 규칙이고, 링크 너머 파일은 리뷰 범위가 바꾼 파일 목록의 경로와 맞춰 볼 수 없다. 답 자리가 있는데
+    폴더가 아니거나 읽다 실패하면 사유는 ANSWERS_DIR_UNREADABLE 이다 — 그 글 그대로 공시한다.
     """
     cur = os.path.normpath(tree_root)
     linked = False
@@ -298,8 +368,8 @@ def read_answered_under(tree_root: str, answers_dir: str) -> tuple:
                 linked = True
     if linked:
         return {}, 0, REASON_LINKED
-    answered, unreadable = read_answered(cur)
-    return answered, unreadable, None
+    answered, unreadable, dir_ok = _read_answered(cur)
+    return answered, unreadable, (None if dir_ok else ANSWERS_DIR_UNREADABLE)
 
 
 def _inside(root_real: str, path_real: str) -> bool:

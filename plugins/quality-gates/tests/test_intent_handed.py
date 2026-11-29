@@ -3,6 +3,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
 
@@ -121,6 +122,73 @@ class TestReadHanded(unittest.TestCase):
                 self.assertEqual(ia.read_handed(p), (None, ia.HANDED_BAD_SHAPE))
             p = self._write(d, _doc(_yaml_entry(_entry(answer="의도다", route="새 일의 씨앗"))))
             self.assertEqual(ia.read_handed(p), (None, ia.HANDED_BAD_SHAPE))
+
+    def _prepare_lines(self, handed):
+        """prepare 를 리뷰 트리 하나로 돌려 표준 출력 줄을 낸다(넘겨받은 답 공시를 보려고)."""
+        with tempfile.TemporaryDirectory() as rd:
+            tree = os.path.join(rd, "tree")
+            os.makedirs(tree)
+            tic._write(tic._config_text(), rd, "intent-config.txt")
+            tic._write("관찰\n", rd, "e2e-record.md")
+            tic._write("## Goals\ngoal-body\n", rd, "intent.md")
+            sp = os.path.join(rd, "intent-specs.json")
+            tic._write('{"intent_source": "spec-trailer", "specs": []}', sp)
+            p = tic._cli("prepare", "--rd", rd, "--repo", tree, "--tree-root", tree, "--mode", "pr",
+                         "--head", "HEAD", "--review-commit", "HEAD", "--specs-json", sp,
+                         "--answered", handed)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertTrue(tic._last(p).startswith("intent-call: "), p.stdout)
+            return p.stdout.splitlines()
+
+    def test_key_with_control_char_rejected(self):
+        """AC9 · D61 — 열쇠의 파일 이름 몫에 보이지 않는 글자가 든 항목이 하나라도 있으면 파일 전체를 받지 않는다."""
+        # YAML 이스케이프로 싣는다 — 날글자 \x07 은 YAML 읽기부터 실패해 열쇠 검사를 재지 못한다.
+        for name, yaml_name in (("a\x07.md", "a\\x07.md"), ("a\u202e.md", "a\\u202e.md")):
+            with tempfile.TemporaryDirectory() as d:
+                odd = _yaml_entry(_entry("PLACEHOLDER#1")).replace("PLACEHOLDER", yaml_name)
+                text = _doc(_yaml_entry(_entry(KEY1)) + "\n" + _yaml_entry(_entry(KEY2)) + "\n" + odd)
+                self.assertEqual(yaml.safe_load(text)["entries"][2]["key"], name + "#1")
+                p = self._write(d, text)
+                self.assertEqual(ia.read_handed(p), (None, ia.HANDED_BAD_SHAPE), repr(name))
+                self.assertIn("넘겨받은 답을 읽지 못함 — 꼴이 맞지 않음", self._prepare_lines(p))
+                # 짝: 그 항목만 뺀 같은 파일은 받는다
+                ok = self._write(d, _doc(_yaml_entry(_entry(KEY1)) + "\n" + _yaml_entry(_entry(KEY2))))
+                self.assertEqual(ia.read_handed(ok), ([_entry(KEY1), _entry(KEY2)], None))
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root 는 권한 0 인 파일도 연다")
+    def test_open_failure_is_io_error(self):
+        """AC9 · 제안 6 — 열다 난 입출력 오류는 「꼴이 맞지 않음」 이 아니라 그 예외 이름으로 알린다."""
+        why = "입출력 오류(PermissionError)"
+        self.assertEqual(ia.HANDED_IO_ERROR % "PermissionError", why)
+        with tempfile.TemporaryDirectory() as d:
+            p = self._write(d, _doc(_yaml_entry(_entry())))
+            os.chmod(p, 0)
+            try:
+                self.assertEqual(ia.read_handed(p), (None, why))
+                lines = self._prepare_lines(p)
+                self.assertIn("넘겨받은 답을 읽지 못함 — " + why, lines)
+                self.assertNotIn("넘겨받은 답을 읽지 못함 — " + ia.HANDED_BAD_SHAPE, lines)
+            finally:
+                os.chmod(p, 0o600)
+
+    def test_swapped_after_lstat(self):
+        """제안 5 — 크기를 본 뒤 여는 사이의 바꿔치기. lstat 이 「작은 보통 파일」 을 돌려줘도 연 뒤에 다시 본다."""
+        with tempfile.TemporaryDirectory() as d:
+            small = self._write(d, _doc(_yaml_entry(_entry())), "small.yaml")
+            fake = os.lstat(small)
+            big = os.path.join(d, "big.yaml")
+            with open(big, "wb") as fh:
+                fh.write(b"a" * (ia.HANDED_MAX_BYTES + 1))
+            link = os.path.join(d, "link.yaml")
+            os.symlink(small, link)
+            with mock.patch("os.lstat", return_value=fake):
+                self.assertEqual(ia.read_handed(big), (None, ia.HANDED_TOO_BIG))   # 연 뒤의 크기
+                self.assertEqual(ia.read_handed(link), (None, ia.HANDED_NOT_FILE))  # O_NOFOLLOW
+                self.assertEqual(ia.read_handed(small), ([_entry()], None))         # 짝
+                # 연 뒤의 크기마저 작다고 나와도 실제로 읽은 바이트 수로 본다
+                with mock.patch("os.fstat", return_value=fake):
+                    self.assertEqual(ia.read_handed(big), (None, ia.HANDED_TOO_BIG))
+                    self.assertEqual(ia.read_handed(small), ([_entry()], None))
 
 
 class TestAnswerFileQuestion(unittest.TestCase):
