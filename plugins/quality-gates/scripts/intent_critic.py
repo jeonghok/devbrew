@@ -193,6 +193,13 @@ OVERLAP_HEAD = "다른 팀과 겹치는 곳:"
 UNVERIFIED_HEAD = "다른 팀 확인 못 함:"
 NO_TEAMS_RECORD = "- 다른 팀 기록 없음"
 TEAMS_UNREAD = "- 기록에서 이 절을 읽지 못함"
+# 남긴 글 — 답 파일에 실리지 않은 답 입력의 글(render 가 답 입력 파일에서 도출한다).
+ANSWERS_INPUT = "intent-answers.txt"
+LEFTOVER_HEAD = "답 기록 실패 — 답 파일에 실리지 않은 답 입력의 글:"
+LEFTOVER_WHOLE = ("어느 글이 답 파일에 실렸는지 가르지 못해 답 입력의 글을 모두 실었다 — "
+                  "답 파일에 이미 실린 글이 섞여 있을 수 있다")
+LEFTOVER_MARK = "> "
+LEFTOVER_UNREAD = "남긴 글을 확인하지 못했다 — 답 입력 파일(%s)을 읽지 못함"
 
 
 class InputError(Exception):
@@ -1500,7 +1507,8 @@ def parse_answer_input(text: str, known: dict) -> dict:
     라벨 · typed 가 아니면 `pick` 이 None 인 답이다(아래 글은 그 답에 싣지 않는다). 맞지 않는 머리의 아래 글은
     `mismatched` 에, 모든 머리와 그 아래 글은 `blocks` 에 차례대로 든다 — `preamble` 과 `blocks` 의 줄을 이으면
     입력의 줄 전부다. 줄은 `\\r` 을 떼지 않은 원래 글이다. 머리 꼴이 아닌 줄(`===` 로 시작하는 다른 줄 포함)은
-    지금 머리 아래 글이다.
+    지금 머리 아래 글이다. 답 파일에 실리지 않은 글(`preamble` 과 답 파일이 되지 않은 `blocks`)은 render 가
+    같은 읽기로 다시 갈라 결과 파일의 남긴 글에 싣는다(`_leftover`).
     """
     picks = ia.ANSWERS + (TYPED,)
     entries: List[dict] = []
@@ -2025,14 +2033,66 @@ def _filtered_mark(record: dict) -> str:
     return mark
 
 
+def _leftover(rd: str, data: Optional[dict], mode: str) -> Optional[dict]:
+    """답 파일에 실리지 않은 답 입력의 글 — None(묶음 없음) · {"unread": 답 입력 파일의 절대경로} ·
+    {"lines": 남긴 줄들, "whole": 통째로 실었나}.
+
+    세션 폴더의 답 입력 파일을 record 와 같은 읽기(`_read` · `parse_answer_input`)로 다시 가른다. 질문 기록에
+    답 기록 걸음이 돈 표시(`record_ran`)가 없거나 질문 기록을 읽지 못했으면 어느 글이 답 파일이 됐는지 가를
+    수 없어 빈 줄 아닌 줄을 모두 싣는다. 아니면 「답함」 질문의 받은 머리 줄과 그 아래 글만 뺀다. 답 입력
+    파일이 없으면 답 기록 걸음이 돈 실행만 「읽지 못함」 이다. 줄 끝 `\\r` 은 뗀다. 범위 모드는 None.
+    """
+    if mode == "range":
+        return None
+    path = os.path.abspath(_path(rd, ANSWERS_INPUT))
+    ran = bool((data or {}).get("record_ran"))
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except FileNotFoundError:
+        return {"unread": path} if ran else None
+    except OSError:
+        return {"unread": path}
+    whole = data is None or not ran
+    if whole:
+        kept = text.split("\n")
+    else:
+        known: dict = {}
+        answered: set = set()
+        for record in data.get("questions") or []:
+            if (isinstance(record, dict) and record.get("state") in ("ask", "answered")
+                    and type(record.get("n")) is int):
+                known[record["n"]] = record.get("id")
+                if record["state"] == "answered":
+                    answered.add(record["n"])
+        parsed = parse_answer_input(text, known)
+        kept = list(parsed["preamble"])
+        for block in parsed["blocks"]:
+            if not (block["accepted"] and block["n"] in answered):
+                kept += block["lines"]
+    lines = [line.rstrip("\r") for line in kept if line.strip()]
+    if not lines:
+        return None
+    return {"lines": lines, "whole": whole}
+
+
 def _section(line: str, notices: List[str], data: Optional[dict], rows: List[dict],
-             teams: tuple = (None, None)) -> str:
-    """결과 절. `teams` 는 `_teams_record` 의 (겹침 줄들, 확인 못 함 줄들) — None 이면 기록 없음."""
+             teams: tuple = (None, None), leftover: Optional[dict] = None) -> str:
+    """결과 절. `teams` 는 `_teams_record` 의 (겹침 줄들, 확인 못 함 줄들) — None 이면 기록 없음.
+    `leftover` 는 `_leftover` 의 값 — 공시 줄 · 커밋 줄 뒤, 질문 표 앞에 싣는다. 남긴 줄마다 `LEFTOVER_MARK`
+    를 달아 그 글이 절 머리 · 표 줄 · 공시 줄로 읽히지 않게 한다."""
     out = ["", SECTION, "", SECTION_LEAD, "", "- " + line]
     for notice in notices:
         out.append("- " + notice)
     if data and data.get("commit_line"):
         out.append("- " + data["commit_line"])
+    if leftover and leftover.get("unread"):
+        out.append("- " + LEFTOVER_UNREAD % leftover["unread"])
+    elif leftover:
+        out += ["", LEFTOVER_HEAD]
+        if leftover["whole"]:
+            out.append(LEFTOVER_WHOLE)
+        out += [LEFTOVER_MARK + kept for kept in leftover["lines"]]
     if rows:
         out += ["", TABLE_HEAD, "|---|---|---|---|---|---|"]
     for row in rows:
@@ -2091,7 +2151,8 @@ def cmd_render(args) -> int:
                 front.append(prepared)
         shown = front + shown
     other_teams, overlap, unverified, overlaps = _teams_record(rd)
-    _append(result_path, lead + _section(line, shown, data, rows, (overlap, unverified)))
+    leftover = _leftover(rd, data, args.mode)
+    _append(result_path, lead + _section(line, shown, data, rows, (overlap, unverified), leftover))
     commit = "-" if args.mode == "range" else _text((data or {}).get("commit") or "-")
     breadth = "-" if plan is None else plan["breadth"]
     # 이미 답해 거른 수 — 거르기가 돈 실행에서만 센다. 건너뜀 · 셀 수 없음은 `-`.
@@ -2213,11 +2274,13 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("record", help="답 파일을 docs 답 자리에 쓰고 그 파일만 커밋한다",
                        description="입력 꼴: 「%s<번호>%s<정체>%s<의도다|잘못 골랐다|지금은 모르겠다|typed>」 "
                                    "머리 줄 뒤 다음 머리 전까지가 답 원문. 번호 · 정체가 묻는 질문과 맞지 "
-                                   "않는 머리 · 같은 번호로 더 나온 머리와 그 아래 글은 어디에도 싣지 "
-                                   "않는다. 범위 모드면 아무것도 쓰지 않는다. 마지막 줄 「record: <n>」. "
+                                   "않는 머리 · 같은 번호로 더 나온 머리와 그 아래 글은 답 파일에 싣지 "
+                                   "않는다 — 답 파일에 실리지 않은 글은 render 가 세션 폴더의 %s 에서 "
+                                   "다시 갈라 result.md 에 남긴다. 범위 모드면 아무것도 쓰지 않는다. "
+                                   "마지막 줄 「record: <n>」. "
                                    "두 실패 갈래(커밋 앞 질문 기록 쓰기 실패 · 커밋 결과 덧쓰기 실패)만 "
                                    "rc 1, 그 밖은 rc 0."
-                                   % (HEADER, ID_SEP, PICK_SEP))
+                                   % (HEADER, ID_SEP, PICK_SEP, ANSWERS_INPUT))
     p.add_argument("--rd", required=True, help="qg 세션 폴더")
     p.add_argument("--repo", required=True, help="리포 루트(답 파일을 쓰고 커밋할 곳)")
     p.add_argument("--answers", required=True, help="답 입력 파일")

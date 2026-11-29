@@ -2295,9 +2295,9 @@ class TestRecord(unittest.TestCase):
         return [q["id"] for q in _by_state(self.rd, "ask")]
 
     def _record(self, text):
-        _write(text, self.tmp.name, "answers.txt")
+        _write(text, self.rd, "intent-answers.txt")
         p = _cli("record", "--rd", self.rd, "--repo", self.repo, "--answers",
-                 os.path.join(self.tmp.name, "answers.txt"))
+                 os.path.join(self.rd, "intent-answers.txt"))
         self.assertEqual(p.returncode, 0, p.stderr)
         return p
 
@@ -2542,7 +2542,8 @@ class TestRecord(unittest.TestCase):
         before = sorted(os.listdir(self.rd))
         self._record(_header(self.rd, ids[0], "의도다") + "\n")
         self.assertFalse(os.path.exists(os.path.join(self.rd, "intent-answers")))
-        self.assertEqual(sorted(os.listdir(self.rd)), before)
+        # 세션 폴더에 새로 든 것은 시험이 넘긴 답 입력 파일뿐이다.
+        self.assertEqual(sorted(os.listdir(self.rd)), sorted(before + ["intent-answers.txt"]))
 
     def test_record_range_mode_writes_nothing(self):
         ids = self._asked([_q("D1")], mode="range")
@@ -2821,9 +2822,9 @@ class TestRecordSilentDrops(unittest.TestCase):
         self.tmp.cleanup()
 
     def _record(self, text):
-        _write(text, self.tmp.name, "answers.txt")
+        _write(text, self.rd, "intent-answers.txt")
         p = _cli("record", "--rd", self.rd, "--repo", self.repo, "--answers",
-                 os.path.join(self.tmp.name, "answers.txt"))
+                 os.path.join(self.rd, "intent-answers.txt"))
         self.assertEqual(p.returncode, 0, p.stderr)
         return p
 
