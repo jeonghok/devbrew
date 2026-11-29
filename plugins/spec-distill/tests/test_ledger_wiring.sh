@@ -204,10 +204,10 @@ probe_want() {   # probe_want <파일> <기대 rc> <ok 라벨> <no 라벨> → �
   PR_N=$((PR_N + 1)); PR_F[$PR_N]="$1"; PR_W[$PR_N]="$2"; PR_OK[$PR_N]="$3"; PR_NO[$PR_N]="$4"
   pf="$T/$PR_PFX-probe-$((PR_N + 1)).md"
 }
-probe_run() {   # probe_run <스캐너_many> [<사유 갈 곳>] → 올린 파일을 한 번에 보고 차례마다 ok · no(결과 줄이 없거나 다른 파일이면 no)
+probe_run() {   # probe_run <스캐너_many> [<사유 갈 파일>] → 올린 파일을 한 번에 보고 차례마다 ok · no(결과 줄이 없거나 다른 파일이면 no). 파일을 안 주면 사유는 물려받은 stderr 로 간다
   [ "$PR_N" -gt 0 ] || return 0
   local i=1 got res="$T/$PR_PFX-results"
-  "$1" "${PR_F[@]}" > "$res" 2>"${2:-/dev/null}"
+  if [ "$#" -ge 2 ]; then "$1" "${PR_F[@]}" > "$res" 2>"$2"; else "$1" "${PR_F[@]}" > "$res"; fi
   PR_R=(); while IFS= read -r got; do PR_R[${#PR_R[@]}]="$got"; done < "$res"
   while [ "$i" -le "$PR_N" ]; do
     got="${PR_R[$((i - 1))]:-}"
@@ -221,7 +221,7 @@ probe_begin ac8-guarded
 for f in $GUARDED; do
   probe_want "$f" 0 "AC8: $(basename "$(dirname "$f")")/$(basename "$f") — 엔진 쓰기 앞에 확인이 있고 넘기기가 없다" "AC8: $f — 확인 없는 엔진 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출"
 done
-probe_run ac8_scan_many /dev/stderr
+probe_run ac8_scan_many
 # AC8 음성 프로브 — 하위 명령 이름 축 · 넘기기 축 · 읽을 수 없는 꼴 축이 각각 잡는다(엔진 밖 원장 쓰기 — cp · echo > — 는 AC17).
 probe_begin ac8
 for probe in 'python3 "$SD/scripts/docreview_state.py" advice --state-dir "$STATE_DIR" --render' \
@@ -290,7 +290,7 @@ python3 "$SD/scripts/docreview_state.py" log-decision --state-dir "$STATE_DIR" -
   printf '```bash\n%s\n```\n' "$probe" > "$pf"
   probe_want "$pf" 0 "AC8 양성 대조: 통과한다 — $(printf '%s' "$probe" | tail -n 1 | cut -c 1-80)" "AC8 양성 대조: 정당한 꼴이 막혔다: $probe"
 done
-probe_run ac8_scan_many
+probe_run ac8_scan_many /dev/null
 # AC12 — 대상은 도출한다(손으로 쓴 목록이 아니다). 링크 뒤의 정본이 빠지면 엔진 문서 규칙이 락 밖에 남는다.
 RD_CANON="$ROOT_REPO/shared/docreview/references/reviewing-document.md"
 assert_eq "$DERIVE_RC" "0" "AC12: 대상 도출이 읽지 못한 파일 · 레포 밖 링크 없이 끝난다 — $(cat "$T/derive-guarded.err")"
@@ -366,7 +366,7 @@ probe_begin ac12-guarded
 for f in $GUARDED; do
   probe_want "$f" 0 "AC12: ${f#$ROOT_REPO/} — 쓰기 명령을 적은 문단마다 표지 확인 규칙이 있다" "AC12: ${f#$ROOT_REPO/} — 표지 확인 규칙 없는 쓰기 명령 문단"
 done
-probe_run ac12_prose_scan_many /dev/stderr
+probe_run ac12_prose_scan_many
 RULE_TAIL='(진입 skill 의 표지 확인 줄 다음에만 부른다)'
 probe_begin ac12
 p12() { printf '%b\n' "$1" > "$pf"; }
@@ -405,7 +405,7 @@ for probe in '`declare-related` 로 묶는다.' '`docreview_state.py check-inten
   p12 "$probe"
   probe_want "$pf" 0 "AC12 양성 대조: 쓰기 명령 문단이 아니다 — $(printf '%s' "$probe" | head -n 1 | cut -c 1-60)" "AC12 양성 대조: 쓰기 명령 문단이 아닌데 막혔다: $probe"
 done
-probe_run ac12_prose_scan_many
+probe_run ac12_prose_scan_many /dev/null
 # 엔진은 표지를 읽지 않는다(음) — 표지 이름은 spec-distill 쪽 스크립트에만 산다(양).
 n_engine_py="$(ls "$ROOT_REPO"/shared/docreview/scripts/*.py 2>/dev/null | grep -c .)"
 [ "$n_engine_py" -gt 0 ] && ok "AC12: 엔진 스크립트가 ${n_engine_py}개 있다(빈 글롭이 아니다)" || no "AC12: 엔진 스크립트 글롭이 비었다"
