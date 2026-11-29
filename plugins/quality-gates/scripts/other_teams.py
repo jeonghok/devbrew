@@ -7,6 +7,8 @@ rev 와 경로를 함께 받는 하위 명령(rev-list · log · diff · ls-tree
 트리에 rev 와 같은 이름의 파일(`HEAD` · 기본 ref 경로)이 있어도 rev 로만 읽힌다. `log` 는
 `--no-show-signature` 를 단다 — 사용자 설정 `log.showSignature` 가 서명 글을 출력에 섞지 않게. 파일 내용은
 `intent_origin` 의 `read_tree` · `read_tracked`(추적되는 보통 파일만 · 링크 없음)로만 읽는다.
+올리지 않은 브랜치(끝이 어느 원격 브랜치에서도 닿지 않는 로컬 브랜치)는 이름과 겹치는 파일 이름만 싣고
+의도 문서 · diff 를 읽지 않는다.
 리포를 바꾸는 명령은 쓰지 않는다. 네트워크는 `open_prs` 의 열린 PR 목록 한 번뿐이다.
 이 모듈은 `adjudication` 을 쓰지 않는다.
 """
@@ -47,7 +49,13 @@ LINE_REFS_UNREADABLE = "브랜치 목록을 읽지 못함 — 다른 브랜치�
 LINE_INTERVIEW = "컨텍스트 쌓기 단계의 팀은 확인 못 함 — 그 문서의 표시가 설정에 없다"
 LINE_WORKTREES_UNREADABLE = "다른 worktree 를 확인 못 함 — worktree 목록을 읽지 못함"
 LINE_NO_FETCH = "원격 브랜치를 새로 받지 않았다 — 오래됐을 수 있다"
-LINE_UNSEEN = "다른 컴퓨터 · 올리지 않은 작업은 볼 수 없음"
+LINE_UNSEEN = ("다른 컴퓨터의 작업은 볼 수 없음 · "
+               "이 컴퓨터의 올리지 않은 브랜치는 이름과 겹치는 파일만 본다")
+# 올리지 않은 브랜치(끝이 어느 원격 브랜치에서도 닿지 않는 로컬 후보)의 작업 줄 표시 · 겹침 없는 그 수 줄 ·
+# 가르는 물음이 실패한 실행의 줄.
+MARK_UNPUSHED = "올리지 않은 브랜치 — 내용은 읽지 않았다"
+LINE_UNPUSHED = "올리지 않은 브랜치 %d개 — 겹침 없음 · 내용은 읽지 않았다"
+LINE_PUSH_UNKNOWN = "올린 브랜치인지 가르지 못해 로컬 브랜치 %d개의 내용을 읽지 않았다"
 # 브랜치 하나의 읽기가 예외로 끝남(그 브랜치만 빠진다) · 문서 머리가 YAML 로 읽히지 않음.
 LINE_BRANCH_FAILED = "브랜치 %s 를 읽지 못함 — %s"
 LINE_FRONTMATTER = "%s 의 %s 머리를 읽지 못함 — 의도 문서인지 확인 못 함"
@@ -194,6 +202,19 @@ def _same_name_drops(repo: str, refs: List[tuple], end: str) -> tuple:
     return drops, folded, sorted(diverged), carry
 
 
+def _unpushed(repo: str, local_shas: List[str]) -> Optional[set]:
+    """`local_shas` 가운데 어느 원격 브랜치에서도 닿지 않는 끝 — git 에 한 번 묻는다. 답하지 못하면 None."""
+    tips = sorted(set(local_shas))
+    if not tips:
+        return set()
+    if not all(_rev_ok(tip) for tip in tips):
+        return None
+    proc = _git(repo, "rev-list", *tips, "--not", "--remotes", "--")
+    if not _ok(proc):
+        return None
+    return set(_text(proc.stdout).split()) & set(tips)
+
+
 def _tips(repo: str, end: str, notes: Optional[dict] = None) -> Optional[List[dict]]:
     """후보 `{"name", "sha", "time", "local_sha", "unpushed"}` — `(끝 커밋, local_sha)` 하나에 하나.
     읽지 못하면 None.
@@ -202,8 +223,11 @@ def _tips(repo: str, end: str, notes: Optional[dict] = None) -> Optional[List[di
     `local_sha` 는 앞섬 · 리뷰 범위 밖 갈라짐으로 남긴 원격 후보의 로컬 끝, 아니면 None. 접는 열쇠에
     `local_sha` 를 넣어 끝이 같아도 로컬 끝이 다른 후보는 따로 남는다(로컬 끝을 잃지 않게). 같은 열쇠
     안에서는 로컬 브랜치 이름이 이긴다.
+    `unpushed` 는 남은 로컬 후보의 끝이 어느 원격 브랜치에서도 닿지 않을 때 참이다(`_unpushed` — 로컬
+    후보가 있을 때만 한 번 묻는다). 그 물음이 답하지 못하면 로컬 후보를 모두 참으로 둔다(원격 사본과 끝이
+    같아 하나로 접힌 로컬도).
     `notes` 가 있으면 `notes["folded"]`(묶은 수) · `notes["diverged"]`(갈라진 로컬 이름들) ·
-    `notes["push_unknown"]` 을 채운다.
+    `notes["push_unknown"]`(가르는 물음이 답하지 못했을 때 로컬 후보 수, 아니면 0) 을 채운다.
     """
     proc = _git(repo, "for-each-ref",
                 "--format=%(refname)%00%(objectname)%00%(committerdate:unix)",
@@ -238,6 +262,13 @@ def _tips(repo: str, end: str, notes: Optional[dict] = None) -> Optional[List[di
         if key not in chosen or rank < chosen[key]["rank"]:
             chosen[key] = {"rank": rank, "name": name, "sha": sha, "time": stamp,
                            "local_sha": carry.get(ref), "unpushed": False}
+    locals_ = [tip for tip in chosen.values() if tip["rank"][0] == 0]
+    if locals_:
+        unpushed = _unpushed(repo, [tip["sha"] for tip in locals_])
+        for tip in locals_:
+            tip["unpushed"] = unpushed is None or tip["sha"] in unpushed
+        if unpushed is None and notes is not None:
+            notes["push_unknown"] = len(locals_)
     out = []
     for tip in chosen.values():
         del tip["rank"]
@@ -289,7 +320,8 @@ def _branch_entry(repo: str, name: str, sha: str, stamp: int, default_ref: str,
     """`(항목 | None, 읽기 실패)` — 항목이 None 이고 실패가 아니면 다른 작업이 아니다.
 
     `local_sha` 가 있으면(원격 후보) 다른 작업인지 가르는 물음 · 겹침 경로를 원격 끝 `sha` 와 로컬
-    끝 둘 다에서 모으고, 의도 문서를 고르는 경로(`doc_paths`)는 원격 끝에서만 모은다.
+    끝 둘 다에서 모으고, 의도 문서를 고르는 경로(`doc_paths`)는 원격 끝에서만 모은다. `unpushed` 면
+    `doc_paths` 는 빈 집합이다 — 겹침 경로(이름)만 모으고 내용은 읽지 않는다.
     """
     tips = [sha] if local_sha is None else [sha, local_sha]
     ahead = _git(repo, "rev-list", "--max-count=1", *tips, "--not", default_ref, end, "--")
@@ -310,11 +342,16 @@ def _branch_entry(repo: str, name: str, sha: str, stamp: int, default_ref: str,
         changed |= _z_paths(diff.stdout)
     if not paths & changed:
         return None, False
-    from_remote = paths if local_sha is None else _changed_paths(repo, [sha], default_ref, end)
-    if from_remote is None:
+    if unpushed:
+        readable: Optional[set] = set()
+    elif local_sha is None:
+        readable = paths
+    else:
+        readable = _changed_paths(repo, [sha], default_ref, end)
+    if readable is None:
         return None, True
-    base = _later_base(repo, sha, default_ref, end)
-    return {"name": name, "sha": sha, "time": stamp, "paths": paths, "doc_paths": from_remote,
+    base = None if unpushed else _later_base(repo, sha, default_ref, end)
+    return {"name": name, "sha": sha, "time": stamp, "paths": paths, "doc_paths": readable,
             "base": base, "local_sha": local_sha, "unpushed": unpushed}, False
 
 
@@ -736,7 +773,9 @@ def _branch_unit(repo: str, entry: dict, default_ref: str, prs_known: bool,
     name = one_line(entry["name"])
     stamp = time.strftime("%Y-%m-%d", time.gmtime(entry["time"]))
     head = "### %s · %s · %s · %s" % (name, entry["sha"][:7], stamp, _pr_label(entry, prs_known))
-    if entry.get("local_sha"):
+    if entry.get("unpushed"):
+        head += " · " + MARK_UNPUSHED
+    elif entry.get("local_sha"):
         head += " · " + MARK_LOCAL_COMMITS
     parts = [head + "\n"]
     for rel, text in entry["docs"]:
@@ -836,6 +875,7 @@ def collect(repo: str, tree_root: str, review_commit: str, names: Optional[set],
     rest: List[dict] = []
     plain = 0
     local_commits = 0  # 작업 줄이 없는 원격 후보 — 로컬에만 있는 커밋은 내용을 읽지 않았다
+    unpushed = 0  # 겹침 없는 올리지 않은 브랜치 — 내용을 읽지 않았다
     notes: dict = {"folded": 0, "diverged": [], "push_unknown": 0}
     dropped_siblings = 0
     review_records = [0]
@@ -854,6 +894,8 @@ def collect(repo: str, tree_root: str, review_commit: str, names: Optional[set],
             unverified.append(LINE_NAMES_UNKNOWN)
         for name in notes["diverged"]:
             unverified.append(LINE_DIVERGED % one_line(name))
+        if notes["push_unknown"]:
+            unverified.append(LINE_PUSH_UNKNOWN % notes["push_unknown"])
         by_tip = _names_by_tip(repo) if unreadable is not None else None
         if siblings:
             entries, dropped_siblings = _without_siblings(entries, by_tip, siblings)
@@ -867,15 +909,18 @@ def collect(repo: str, tree_root: str, review_commit: str, names: Optional[set],
         for number in _attach_prs(repo, entries, prs or [], by_tip):
             unverified.append("PR #%d 내용 확인 못 함 — 그 브랜치가 이 리포에 없다" % number)
         for entry in entries:
-            try:
-                entry["docs"] = _intent_docs(repo, entry, markers, unverified, review_records)
-            except Exception as exc:  # noqa: BLE001 — 브랜치 하나의 실패가 기록 전체를 지우지 않게
-                entry["docs"] = []
-                unverified.append(_branch_failed(entry, exc))
+            entry["docs"] = []
+            if not entry.get("unpushed"):  # 올리지 않은 브랜치는 의도 문서를 읽지 않는다
+                try:
+                    entry["docs"] = _intent_docs(repo, entry, markers, unverified, review_records)
+                except Exception as exc:  # noqa: BLE001 — 브랜치 하나의 실패가 기록 전체를 지우지 않게
+                    unverified.append(_branch_failed(entry, exc))
             if entry["overlap"]:
                 overlapped.append(entry)
             elif entry["docs"]:
                 rest.append(entry)
+            elif entry.get("unpushed"):
+                unpushed += 1
             elif entry.get("local_sha"):
                 local_commits += 1
             else:
@@ -910,6 +955,8 @@ def collect(repo: str, tree_root: str, review_commit: str, names: Optional[set],
              HEAD_MAP + "\n"] + maps + [HEAD_WORK + "\n"] + work
     if plain:
         parts.append("그 밖의 브랜치 %d개 — 겹침 · 의도 문서 없음\n" % plain)
+    if unpushed:
+        parts.append(LINE_UNPUSHED % unpushed + "\n")
     if local_commits:
         parts.append(LINE_LOCAL_COMMITS % local_commits + "\n")
     if notes["folded"]:

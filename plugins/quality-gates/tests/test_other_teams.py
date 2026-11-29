@@ -1,4 +1,5 @@
 """R2 다른 팀 읽기 — 다른 작업 찾기와 파일 겹침(scripts/other_teams.py)."""
+import json
 import os
 import shutil
 import subprocess
@@ -431,8 +432,9 @@ class TestReadOnlyGit(_Fixture):
 ROADMAP_PATH = "docs/rm/one/roadmap.md"
 MARKERS = list(ot.io_.DEFAULT_MARKERS)
 CAP = 80000
-ALWAYS = ("- 원격 브랜치를 새로 받지 않았다 — 오래됐을 수 있다",
-          "- 다른 컴퓨터 · 올리지 않은 작업은 볼 수 없음")
+UNSEEN = ("- 다른 컴퓨터의 작업은 볼 수 없음 · "
+          "이 컴퓨터의 올리지 않은 브랜치는 이름과 겹치는 파일만 본다")
+ALWAYS = ("- 원격 브랜치를 새로 받지 않았다 — 오래됐을 수 있다", UNSEEN)
 INTERVIEW = "- 컨텍스트 쌓기 단계의 팀은 확인 못 함 — 그 문서의 표시가 설정에 없다"
 
 
@@ -473,7 +475,7 @@ def _on_branch(repo, branch, files, day, msg="more"):
 # 기록의 머리 — 본문(로드맵 · 문서)의 `#` 줄과 가르려고 기록이 쓰는 머리만 끊는 자리로 본다.
 _TOP = (ot.HEAD_OVERLAP, ot.HEAD_UNVERIFIED, ot.HEAD_MAP, ot.HEAD_WORK, ot.HEAD_CAP)
 _UNIT = ("### 이번 로드맵 ", "### 다른 로드맵 ", "### feature/", "### origin/", "### upstream/",
-         "그 밖의 브랜치 ", "원격에 없는 로컬 커밋이 있는 브랜치 ")
+         "그 밖의 브랜치 ", "올리지 않은 브랜치 ", "원격에 없는 로컬 커밋이 있는 브랜치 ")
 _PART = ("#### 의도 문서 ", "#### 겹치는 파일 ")
 
 
@@ -1332,7 +1334,8 @@ class TestSameNameRemote(_Fixture):
         self.assertIn(REMOTE_PLANT, _block(text, "#### 겹치는 파일 z.txt"))
         self.assertIn(DIVERGED, _unverified(text))
         self.assertNotIn("한 작업으로 묶었다", text)
-        self.assertNotIn("올리지 않은 브랜치", text)
+        # 고정 줄(「확인 못 함」)에도 그 낱말이 있어 다른 작업 절만 본다.
+        self.assertNotIn("올리지 않은 브랜치", _block(text, ot.HEAD_WORK))
 
     def test_local_only_intent_doc_not_selected(self):
         """로컬에만 있는 커밋만 고친 의도 문서는 원격 사본 끝의 옛 글로도 실리지 않는다."""
@@ -1562,6 +1565,128 @@ class TestSameNameRemote(_Fixture):
         notes = {}
         ot.other_work(repo, DEFAULT_REF, "HEAD", notes)
         self.assertEqual(notes, {"folded": 1, "diverged": [], "push_unknown": 0})
+
+
+UNPUSHED_PLANT = "UNPUSHED-PLANT"
+MARK_UNPUSHED = "올리지 않은 브랜치 — 내용은 읽지 않았다"
+UNPUSHED_COUNT = "올리지 않은 브랜치 1개 — 겹침 없음 · 내용은 읽지 않았다"
+LOCAL_DOC = "docs/local-design.md"
+
+
+def _push_check(rest):
+    """올린 브랜치인지 가르는 git 물음(`rev-list … --not --remotes --`)만 맞추는 술어."""
+    return _subcommand(rest) == "rev-list" and "--remotes" in rest
+
+
+class TestUnpushed(_Fixture):
+    """원격에서 닿지 않는 로컬 끝 — 이름과 겹치는 파일만 싣고 의도 문서 본문 · diff 는 읽지 않는다(AC11 · AC28)."""
+
+    def _local(self, repo, shas, push=False):
+        """로컬에만 있는 feature/local — 의도 문서와 겹치는 파일(a.txt)에 심은 글을 넣는다. 끝 sha 를 돌려준다."""
+        tip = _commit_off(repo, shas["c0"], {
+            LOCAL_DOC: INTENT_HEAD + "# local " + UNPUSHED_PLANT + "\n",
+            "a.txt": "a\n" + UNPUSHED_PLANT + "\n"}, 50)
+        _run(repo, "branch", "feature/local", tip)
+        if push:
+            _pushed(repo, "feature/local", tip)
+        return tip
+
+    def _prepare(self, repo, names):
+        """`intent_critic.py prepare` 를 이 리포에 돌려 (other-teams.md, intent-evidence.txt) 를 돌려준다."""
+        rd = tempfile.mkdtemp(dir=os.path.dirname(repo))
+        tic._write(tic._config_text(), rd, "intent-config.txt")
+        tic._write("## Goals\ngoal-body\n", rd, "intent.md")
+        tic._write("".join(n + "\n" for n in names), rd, "review-i1.names")
+        tic._write("관찰 하나\n", rd, "e2e-record.md")
+        specs = os.path.join(rd, "intent-specs.json")
+        tic._write(json.dumps({"intent_source": "spec-trailer", "specs": []}), specs)
+        p = tic._cli("prepare", "--rd", rd, "--repo", repo, "--tree-root", repo, "--mode", "pr",
+                     "--head", "HEAD", "--review-commit", "HEAD", "--specs-json", specs)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return tic._read(rd, ot.FILE), tic._read(rd, "intent-evidence.txt")
+
+    def test_unpushed_names_only(self):
+        repo, shas = self._fresh()
+        tip = self._local(repo, shas)
+        text = _collect(repo, names={"a.txt"})["text"]
+        unit = _block(text, "### feature/local ")
+        head = unit.split("\n")[0]
+        self.assertTrue(head.startswith("### feature/local · %s · " % tip[:7]), head)
+        self.assertTrue(head.endswith(" · " + MARK_UNPUSHED), head)
+        self.assertEqual(unit, head + "\n#### 겹치는 파일 a.txt")  # 겹치는 파일 머리만 — diff · 의도 문서 없음
+        self.assertNotIn("#### 의도 문서", unit)
+        self.assertNotIn(LOCAL_DOC, text)
+        self.assertNotIn(UNPUSHED_PLANT, text)
+        self.assertIn("- feature/local — a.txt", ot.summary(text)[0])
+        self.assertNotIn("올린 브랜치인지 가르지 못해", text)
+        # 올린 다른 브랜치는 그대로 읽힌다(이 시험의 「없음」 이 다른 팀 읽기 전체의 침묵이 아니다).
+        self.assertIn("#### 의도 문서 team/other-design.md\n", _block(text, "### feature/other "))
+        teams, evidence = self._prepare(repo, ["a.txt"])
+        self.assertIn("feature/local", teams)  # 양성 대조 — 기록에 그 브랜치가 실렸다
+        self.assertIn("[다른 팀] - feature/local — a.txt", evidence)
+        self.assertNotIn(UNPUSHED_PLANT, teams)
+        self.assertNotIn(UNPUSHED_PLANT, evidence)
+
+    def test_pushed_branch_still_read(self):
+        """원격 브랜치에 든 끝(같은 이름 · 다른 이름 · 그 끝을 품은 원격)은 지금처럼 의도 문서 · diff 를 싣는다."""
+        for label in ("같은 이름 · 같은 끝", "다른 이름 · 같은 끝", "다른 이름 · 그 끝을 품은 원격"):
+            with self.subTest(label):
+                repo, shas = self._fresh()
+                tip = self._local(repo, shas, push=label == "같은 이름 · 같은 끝")
+                if label == "다른 이름 · 같은 끝":
+                    _pushed(repo, "elsewhere", tip)
+                elif label.endswith("품은 원격"):
+                    _pushed(repo, "elsewhere", _commit_off(repo, tip, {"w.txt": "w\n"}, 51))
+                text = _collect(repo, names={"a.txt"})["text"]
+                unit = _block(text, "### feature/local ")
+                self.assertFalse(unit.split("\n")[0].endswith(MARK_UNPUSHED), unit)
+                self.assertIn(UNPUSHED_PLANT, _block(unit, "#### 의도 문서 " + LOCAL_DOC))
+                self.assertIn("+" + UNPUSHED_PLANT, _block(unit, "#### 겹치는 파일 a.txt"))
+                self.assertNotIn("올리지 않은 브랜치", _block(text, ot.HEAD_WORK))
+
+    def test_unpushed_no_overlap_count(self):
+        repo, shas = self._fresh()
+        quiet = _collect(repo, names={"q.txt"})["text"]
+        self.assertNotIn("올리지 않은 브랜치", _block(quiet, ot.HEAD_WORK))  # 0 이면 줄 없음
+        self.assertIn("\n그 밖의 브랜치 2개 — 겹침 · 의도 문서 없음", _block(quiet, ot.HEAD_WORK))
+        self._local(repo, shas)
+        text = _collect(repo, names={"q.txt"})["text"]
+        work = _block(text, ot.HEAD_WORK)
+        self.assertIn("\n" + UNPUSHED_COUNT, work)
+        self.assertEqual(text.count("올리지 않은 브랜치 "), 1)
+        self.assertIn("\n그 밖의 브랜치 2개 — 겹침 · 의도 문서 없음", work)  # 그 수에 들지 않는다
+        self.assertFalse([h for h in _heads(text) if "feature/local" in h])
+        self.assertNotIn(UNPUSHED_PLANT, text)
+
+    def test_push_check_failure_hides_locals(self):
+        """가르는 물음만 시간 한도 — 로컬 후보 모두 이름만(원격 사본과 끝이 같은 로컬도 · D62), 원격 후보는 읽는다."""
+        repo, shas = self._fresh()
+        self._local(repo, shas)
+        # 원격 사본보다 뒤처진 로컬 feature/far 는 같은 이름 사본 가르기에서 버려진다 — 세지 않는다.
+        newer = _commit_off(repo, shas["f1"], {"z.txt": "z\nfar-remote-token\n"}, 52)
+        _far_local(repo, newer, shas["f1"])
+        calls = []
+        with _slow_when(_push_check, calls):
+            text = _collect(repo, names={"a.txt", "z.txt"})["text"]
+        unverified = _unverified(text)
+        self.assertIn(TIMEOUT_ONCE, unverified)  # 양성 대조 — 그 물음 하나만 걸렸다
+        # 남은 로컬 후보: main · feature/merged · squashed · rebased · other · mine · mine-next · local
+        # (refs/heads 는 feature/far 까지 아홉).
+        self.assertIn("- 올린 브랜치인지 가르지 못해 로컬 브랜치 8개의 내용을 읽지 않았다", unverified)
+        self.assertNotIn(UNPUSHED_PLANT, text)
+        for name in ("feature/local", "feature/other"):
+            self.assertTrue(_head_line(text, "### %s " % name).endswith(" · " + MARK_UNPUSHED), name)
+        self.assertNotIn("# 다른 팀 설계", text)
+        self.assertNotIn("#### 의도 문서", text)
+        remote = _block(text, "### origin/feature/far ")
+        self.assertTrue(remote.startswith("### origin/feature/far · %s · " % newer[:7]), remote)
+        self.assertIn("+far-remote-token", _block(remote, "#### 겹치는 파일 z.txt"))
+
+    def test_unseen_fixed_line(self):
+        unverified = _unverified(_collect(self.repo)["text"])
+        self.assertEqual(unverified[-1], UNSEEN)
+        self.assertEqual("- " + ot.LINE_UNSEEN, UNSEEN)
+        self.assertNotIn("다른 컴퓨터 · 올리지 않은 작업은 볼 수 없음", "\n".join(unverified))
 
 
 class TestTopicSiblings(_Fixture):
