@@ -77,7 +77,7 @@ class Fail(Exception):
         self.rc = rc
 
 
-def session_or_fail(given):
+def session_or_fail(given: Optional[str]) -> str:
     """--session 을 비지 않은 글로 받았으면 그대로, 없거나 비면 이 세션의 번호. 얻지 못하면 기계 상태를 쓰기 전에 Fail(3)."""
     if given:
         return given
