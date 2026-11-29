@@ -114,6 +114,7 @@ fi
 COST_C="$(grep -F '**모든 skill 은 frontmatter `metadata` 아래에 `cost_class` 를 선언한다**' "$CLAUDE_MD")"
 p22="$(awk '/^### P22/{f=1;next} /^(## |### )/{f=0} f' "$PHIL")"
 assert_contains "$COST_C" '한 줄로 알리고 진행한다' "CLAUDE.md 공시 문장(양)"
+assert_contains "$COST_C" '크게 쓰기 전에 규모' "CLAUDE.md 공시는 크게 쓰기 전에 한다"
 assert_contains "$COST_C" '지출 승인을 묻지 않는다' "CLAUDE.md cost 줄: 지출 승인 없음"
 assert_contains "$COST_C" '상한을 여는 질문은 지출 승인이 아니다' "CLAUDE.md cost 줄: 상한을 여는 질문은 지출 승인이 아니다"
 assert_contains "$COST_C" '범위를 고르는 질문도 지출 승인이 아니라 그대로 묻는다' "P17 — 사용자 결정권은 범위 고르기에 남는다(양)"
