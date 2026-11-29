@@ -862,7 +862,8 @@ once "$MF" 'qg 담당자가 미리 받은 답 밖의 질문에서 멈춰 돌아�
 once "$BACK" '`back` 을 부르고(미리 받은 답 밖의 질문에서 멈춰 돌아왔으면 `back` 보다 먼저 위 문단대로 `worker_ask` 를 적는다)' "worker-ask-before-back: 돌아왔을 때의 머지 앞 문단"
 L_retwab='담당자가 미리 받은 답 밖의 질문에서 멈춰 돌아왔으면 `back` 을 부르지 않고 먼저 `## 돌아왔을 때` 의 첫 문단대로 `record` 의 `worker_ask` 를 적은 뒤 `next` 를 부른다. 그렇지 않으면 위 `### 보내기` 아래 문단대로 보이고 `back` 을 부른 뒤'
 once "$RET" "$L_retwab" "worker-ask-before-back: 되돌리기 첫머리가 worker_ask 갈래를 back 앞에 둔다"
-o_wa="$(printf '%s\n' "$L_retwab" | awk '{print index($0, "`worker_ask` 를 적은 뒤")}')"; o_bk="$(printf '%s\n' "$L_retwab" | awk '{print index($0, "`back` 을 부른 뒤")}')"
+o_wa="$(printf '%s\n' "$RET" | grep -nF -- '`worker_ask` 를 적은 뒤 `next` 를 부른다' | head -1 | cut -d: -f1)"; o_bk="$(printf '%s\n' "$RET" | grep -nF -- '`back` 을 부른 뒤' | head -1 | cut -d: -f1)"
+[ -n "$o_wa" ] && [ -n "$o_bk" ] && [ "$o_wa" -le "$o_bk" ] && o_wa="$(printf '%s\n' "$RET" | sed -n "${o_wa}p" | awk '{print index($0, "`worker_ask` 를 적은 뒤")}')" && o_bk="$(printf '%s\n' "$RET" | sed -n "${o_bk}p" | awk '{print index($0, "`back` 을 부른 뒤")}')" || { o_wa=0; o_bk=0; }
 [ "$o_wa" -gt 0 ] && [ "$o_wa" -lt "$o_bk" ] && ok "worker-ask-before-back: 되돌리기 첫머리에서 worker_ask → back 차례" || no "worker-ask-before-back: 되돌리기 첫머리의 worker_ask · back 차례가 다르다"
 once "$CALL" '그 사실을 「qg 없음」 인자 `--no-qg` 로 `gate` · `next` · `render` 에 넘긴다' "mf-calls-script: qg 없음이면 --no-qg 를 gate · next · render 에 넘긴다"
 TODO_KINDS="$( { grep -oE 'Todo\("[^"]+"' "$SST" | sed 's/^Todo("//; s/"$//'; grep -oE '"할 일 · [^ ]+ [^ ]+ · ' "$SST" | sed 's/^"할 일 · //; s/ · $//'; } | LC_ALL=C sort -u)"
