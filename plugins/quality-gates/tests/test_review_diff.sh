@@ -867,7 +867,7 @@ case_user_worktree_still_disclosed() {
   assert_eq "$(field degraded "$OUT")" yes "degraded: yes"
 }
 
-# J14 — 브랜치를 쥔 같은 이름(qg-base-<세션 8자>) worktree 는 사용자 것이다: 이 세션 사본으로 건너뛰지 않고,
+# 브랜치를 쥔 같은 이름(qg-base-<세션 8자>) worktree 는 사용자 것이다: 이 세션 사본으로 건너뛰지 않고,
 # 이전 실행이 남긴 트리로 알려 worktree remove 를 권하지도 않는다. 짝 — 같은 이름의 detached 등록 사본은 건너뛴다.
 case_branch_holding_same_name_worktree() {
   echo "[브랜치를 쥔 같은 이름 worktree — 이 세션 사본으로 빼지 않고 remove 를 권하지 않는다]"
@@ -878,12 +878,12 @@ case_branch_holding_same_name_worktree() {
     && ok "브랜치를 쥔 같은 이름 worktree 를 등록했다" || no "브랜치를 쥔 worktree 를 만들지 못했다"
   rdd "$S" --mode session
   assert_eq "$RC" 0 "rc 0"
-  assert_file_absent "$S/review-i1.self-state" 'qg-base-sessAAAA' "J14: 브랜치를 쥔 같은 이름은 self_state 에 없다"
-  assert_eq "$(field self_state "$OUT")" 0 "J14: self_state: 0"
-  assert_file_absent "$ROOT/err" 'worktree remove' "J14: git worktree remove 를 권하지 않는다"
-  assert_file_absent "$ROOT/err" '이전 qg 실행이 남긴' "J14: 이전 실행이 남긴 트리로 알리지 않는다"
-  assert_file_grep "$S/review-i1.names" '^\.claude/worktrees/qg-base-sessAAAA/$' "J14: names 에는 있다(사용자 worktree 처럼 다룬다)"
-  assert_file_grep "$ROOT/err" "중첩 레포 \.claude/worktrees/qg-base-sessAAAA/ ${NESTED_TAIL}\$" "J14: 사용자 worktree 처럼 중첩 레포로 알린다"
+  assert_file_absent "$S/review-i1.self-state" 'qg-base-sessAAAA' "브랜치를 쥔 같은 이름은 self_state 에 없다"
+  assert_eq "$(field self_state "$OUT")" 0 "self_state: 0"
+  assert_file_absent "$ROOT/err" 'worktree remove' "git worktree remove 를 권하지 않는다"
+  assert_file_absent "$ROOT/err" '이전 qg 실행이 남긴' "이전 실행이 남긴 트리로 알리지 않는다"
+  assert_file_grep "$S/review-i1.names" '^\.claude/worktrees/qg-base-sessAAAA/$' "names 에는 있다(사용자 worktree 처럼 다룬다)"
+  assert_file_grep "$ROOT/err" "중첩 레포 \.claude/worktrees/qg-base-sessAAAA/ ${NESTED_TAIL}\$" "사용자 worktree 처럼 중첩 레포로 알린다"
   # 양성 짝 — 같은 이름의 detached 등록 사본은 이 세션 사본으로 건너뛴다.
   rm -rf -- "$S"/review-i1.*
   git -C "$R" worktree remove --force --force "$R/.claude/worktrees/qg-base-sessAAAA"
