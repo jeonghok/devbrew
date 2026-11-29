@@ -207,11 +207,14 @@ fi
 # --- AC3 · AC4: Law 1 — 지금 막는 자리(사실) · 중간 단계 · trivia escape 보존 ---
 LAW1_C="$(grep -F '**Law 1 — Clarity Before Code.**' "$CLAUDE_MD")"
 LAW1_P="$(grep -F '**Law 1 — Clarity Before Code.**' "$PHIL")"
+MID_DEFAULT='기본은 설계 → 계획 → 구현이다'
 MID='가벼운 꼴(PR 본문의 계획 · 짧은 brief)을 고를 수 있다'
 MID_COVER='가벼운 꼴도 필수 섹션이 다루는 것을 짧게 덮고'
 FACT='승인을 막는 지적으로 낸다 — 기계 게이트는 아니다'
+assert_contains "$LAW1_C" "$MID_DEFAULT" "CLAUDE.md Law 1: 기본 흐름은 설계 → 계획 → 구현"
 assert_contains "$LAW1_C" "$MID"   "AC3: CLAUDE.md Law 1 에 중간 단계 문장"
 assert_contains "$LAW1_C" "$MID_COVER" "CLAUDE.md Law 1: 가벼운 꼴도 필수 섹션을 짧게 덮는다"
+assert_contains "$p12"    "$MID_DEFAULT" "P12: 기본 흐름은 설계 → 계획 → 구현"
 assert_contains "$p12"    "$MID"   "AC3: P12 에 중간 단계 문장"
 assert_contains "$p12"    "$MID_COVER" "P12: 가벼운 꼴도 필수 섹션을 짧게 덮는다"
 assert_contains "$LAW1_C" '**파일 수와 무관하게**)는 게이트 우회' "AC3: CLAUDE.md trivia escape 그대로(양)"
