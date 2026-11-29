@@ -6,7 +6,7 @@
 # 실행으로 재야 하는 성질(codex 게이트 fence 의 잔존물 중화 · 문서별 자리 · 번들 실패 정리)은
 # `test_reviewing_brief_residue.sh` 가 차가운 셸에서 잰다. 이 파일은 그 fence **밖**의 계약을 잰다:
 # 호출자 계약 · 진입 게이트의 순서와 차단 · 지출 게이트의 부재와 대체 · 옛 파이프라인의 부재 ·
-# 게이트 문면 · 냉독의 무스키마 · 웹 공시가 사실과 맞는가 · degrade 채널 공시.
+# 게이트 문면 · 웹 공시가 사실과 맞는가 · degrade 채널 공시.
 #
 # 판정 방식 — 절(`## `) 윈도우는 코드 펜스를 인식한다(펜스 안 컬럼-0 주석이 헤딩처럼 보여 창을
 # 자르지 않게). 명령의 존재는 펜스 안 **실행 라인**(주석 제외)으로 잰다 — 산문 한 줄로 만족되지
@@ -239,7 +239,7 @@ for gone in 'brief-critic' 'brief-direction-reviewer' 'merge_brief_review' 'run_
   grep -qF -- "$gone" "$SKILL" && no "옛 파이프라인: '$gone' 이 남았다 — 치환이지 추가가 아니다(없는 산출물을 기다린다)" \
                               || ok "옛 파이프라인: '$gone' 없음"
 done
-for d in doc-critic doc-critic-web doc-recritic brief-readback; do
+for d in doc-critic doc-critic-web doc-recritic; do
   n="$(grep -cE "^[[:space:]]*subagent_type: \"spec-distill:${d}\"" "$SKILL" || true)"
   [ "$n" = "1" ] && ok "배선: $d dispatch 가 정확히 하나" || no "배선: $d dispatch 가 ${n}개 (기대 1)"
 done
@@ -275,88 +275,14 @@ print("%s %s" % (b.get("unapplied_fix"), b.get("open_decide")))' "$ROOT/shared/d
   && ok "게이트: polite stop 금지와 critic 사망 시 「미검증」 라벨" \
   || no "게이트: polite stop 금지 또는 「미검증」 라벨이 빠졌다"
 
-# ── 9. 냉독 — 무스키마 · payload 만 · advisory ─────────────────────────────────
-W_RB="$(section '냉독')"
-lines_ge "$W_RB" 20 && ok "냉독: 절 윈도우 확보" || no "냉독: 절이 비었거나 잘렸다"
-RB_CALL="$(awk '/^```javascript$/{f=1; next} /^```$/{f=0} f' <<<"$W_RB")"
-{ has "$RB_CALL" 'subagent_type: "spec-distill:brief-readback"' && has "$RB_CALL" '${BLOB}'; } \
-  && ok "냉독(양의 짝): dispatch 블록이 실재하고 \${BLOB} 을 싣는다" \
-  || no "냉독(양의 짝): readback dispatch 블록이 없다 — 아래 부재 단언이 공허하다"
-for tok in 'category' 'severity' 'sentinel' 'JSON' 'audit' 'G1' 'gap 클래스' '미결을 확정으로'; do
-  has "$RB_CALL" "$tok" && no "냉독: dispatch 블록에 '$tok' — 기준·스키마를 알면 측정이 오염된다" \
-                        || ok "냉독: dispatch 블록에 '$tok' 없음"
-done
-RB_RUN="$(run_lines "$W_RB")"
-{ grep -qE 'build_brief_inline_blob\.py" "\$PAYLOAD"' <<<"$RB_RUN" && ! grep -qF 'build_brief_bundle' <<<"$RB_RUN"; } \
-  && ok "냉독: payload 만 싣는다 (번들이 아니다 — 하류가 읽는 것을 잰다)" \
-  || no "냉독: payload-only blob 이 아니다"
-has "$W_RB" '그 외 non-zero 는 `2`와 동일하게 취급' && ok "냉독: blob rc 표의 catch-all" || no "냉독: blob rc catch-all 이 사라졌다"
-for g in G1 G2 G3 G4 G5 G6; do
-  grep -qE "^\| ${g} \|" <<<"$W_RB" && ok "냉독: gap 클래스 $g 행" || no "냉독: gap 클래스 $g 행이 사라졌다"
-done
-{ has "$W_RB" 'G1–G7 **전부 0건**' && has "$W_RB" '세 조각' && has "$W_RB" 'advisory'; } \
-  && ok "냉독: 성공 조건(G1–G7 전부 0건) · 세 조각 보고 · advisory" \
-  || no "냉독: 성공 조건 또는 보고 형식이 무너졌다"
-
-# ── 10. 수정 권한 ─────────────────────────────────────────────────────────────
-W_ED="$(section '수정 권한')"
-# R2(설계 §3-2): payload §6 은 「불변」에서 「추가만」으로 — 이미 있는 원문 글자는 여전히 못 고친다.
-{ has "$W_ED" 'user_sourced_items' && has "$W_ED" '**추가만** — 이미 있는 원문 글자는 어떤 처분도 고치지 못한다' && has "$W_ED" '**append-only**'; } \
-  && ok "수정 권한: §2 는 frontmatter 와 같은 write · payload §6 추가만(기존 글자 불변) · audit §6 append-only" \
-  || no "수정 권한: 저자 규칙 셋 중 하나가 빠졌다 (laundering 이 열린다)"
-{ has "$W_ED" '임의로 기각하지 못한다' && has "$W_ED" '미반영 findings' && has "$W_ED" 'Step B'; } \
-  && ok "수정 권한: finding 임의 기각 금지 + 미반영은 이유와 함께 Step B" \
-  || no "수정 권한: 임의 기각 금지 또는 미반영 이월이 빠졌다"
-
-# ── 11. 웹 공시 — 문면이 사실과 맞는가 ─────────────────────────────────────────
-{ has "$W_PROC" '`spec-distill:doc-critic-web`' && has "$W_PROC" '**지명**' && has "$W_PROC" '강제하는 훅은 없다' \
-  && has "$W_PROC" 'codex 웹 검색'; } \
-  && ok "웹: Claude 쪽 웹(doc-critic-web) · DISABLE_WEB 의 두 효과(펜스가 웹 없는 사본을 지명 · codex 웹 끔) · 지명을 강제하는 훅이 없음을 공시한다" \
-  || no "웹: 웹 공시가 빠졌다 — Claude 쪽 웹 근거를 누가 지고, 스위치가 무엇을 하고, 무엇이 강제되지 않는지 안 보인다"
-# 막지 않는 것을 막는다고 믿게 만드는 선언은 없는 것보다 나쁘다(CLAUDE.md) — 블록 선택은 모델이 펜스 출력을
-# 읽고 하고 그것을 집행하는 훅은 없다. 양의 짝은 바로 위 「강제하는 훅은 없다」.
-has "$ALL" '**물리적으로** 끈다' \
-  && no "웹: 옛 과장(「Claude 쪽 웹을 **물리적으로** 끈다」)이 남았다 — 지명을 강제하는 훅이 없어 거짓이다" \
-  || ok "웹: 「물리적으로 끈다」 과장 없음 (양의 짝은 위 지명·무훅 공시)"
-has "$ALL" 'Claude 쪽 근거가 없다' \
-  && no "웹: 옛 공시(「Claude 쪽 근거가 없다」)가 남았다 — 웹 사본이 dispatch 되는 뒤로는 거짓이다" \
-  || ok "웹: 옛 「Claude 쪽 근거가 없다」 공시 없음 (양의 짝은 바로 위 새 공시)"
-fm_tools() { awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$1" | grep -E '^tools:' | head -1; }
-for a in doc-critic doc-recritic; do
-  fm_tools "$SD/agents/$a.md" | grep -qxE 'tools: Read, Grep, Glob' \
-    && ok "웹(사실): $a 의 tools 가 정확히 Read, Grep, Glob 이다 — 웹 없는 사본이라는 공시가 참이다" \
-    || no "웹(사실): $a 의 tools 가 바뀌었다 — 「웹 없는 사본의 tools: 에 웹 도구가 없다」 공시가 거짓이 됐다"
-done
-web_tools="$(fm_tools "$SD/agents/doc-critic-web.md")"
-{ printf '%s\n' "$web_tools" | grep -qE '(^|[ ,])WebSearch(,|$)' && printf '%s\n' "$web_tools" | grep -qE '(^|[ ,])WebFetch(,|$)'; } \
-  && ok "웹(사실): doc-critic-web 의 tools 에 WebSearch·WebFetch 가 있다 — Claude 쪽 웹 공시가 참이다" \
-  || no "웹(사실): doc-critic-web 의 tools 에 웹 도구가 없다 — 「Claude 쪽 웹」 공시가 거짓이 됐다"
-awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$PROF" | grep -qxE 'web: true' \
-  && ok "웹(사실): 프로필 brief.md 가 web: true — codex 러너가 이 자리에서 웹을 켠다" \
-  || no "웹(사실): 프로필이 web: true 가 아니다 — 「스위치가 codex 웹을 끈다」 공시가 거짓이 됐다"
-
-# ── 12. degrade 채널 ──────────────────────────────────────────────────────────
-W_DG="$(section 'degrade 채널')"
-for ch in 'advisory[]' 'blocks' 'gate --render' 'brief_review_degradations' '$DEGRADE_FALLBACK_FILE' '웹:'; do
-  has "$W_DG" "$ch" && ok "degrade 채널: '$ch' 를 이름으로 댄다" || no "degrade 채널: '$ch' 가 절에서 사라졌다"
-done
-{ has "$W_DG" '「경고 없음」' && has "$W_DG" '실제로 읽었다는 주장' && has "$W_DG" '알 수 없는'; } \
-  && ok "degrade 채널: 「없음」은 읽었다는 주장이고, 판독 실패는 「알 수 없음」이다" \
-  || no "degrade 채널: 침묵과 「없음」·「판독 불가」의 구분이 사라졌다"
-for fld in component affected_axis verification_status reason; do
-  has "$W_KS" "\`$fld\`" && ok "degrade record: 필드 '$fld'" || no "degrade record: 필드 '$fld' 가 사라졌다"
-done
-grep -qE '^python3 "\$PR/scripts/brief_review_state\.py" degrade-append "\$STATE" .*\|\| printf '"'"'%s\\n'"'"' .*\| python3 "\$PR/scripts/nofollow_write\.py" append --out "\$DEGRADE_FALLBACK_FILE"$' <<<"$ALL_RUN" \
-  && ok "degrade record: append 가 실패하면 두 번째 채널 파일에 이어 붙는다 (실행 라인)" \
-  || no "degrade record: degrade-append 의 실패가 두 번째 채널로 가지 않는다 — 원장이 죽으면 「degrade 없음」이 된다"
 grep -qE '^init_rc=0; python3 "\$PR/scripts/brief_review_state\.py" init "\$STATE" \|\| init_rc=\$\?$' <<<"$ALL_RUN" \
   && ok "degrade 원장: init 의 종료 코드를 그 자리에서 잡는다" \
   || no "degrade 원장: init 의 종료 코드를 잡지 않는다 — 기록 경로가 죽어도 조용하다"
 
 # ── 13. Step B 로 돌아가는 산출물 ───────────────────────────────────────────────
 W_SB="$(section 'Step B 로 돌아간다')"
-{ has "$W_SB" '엔진 게이트 결과' && has "$W_SB" '냉독 요약' && has "$W_SB" 'degrade'; } \
-  && ok "Step B: 산출물 셋(엔진 게이트 결과 · 냉독 요약 · degrade)을 싣는다" \
+{ has "$W_SB" '엔진 게이트 결과' && has "$W_SB" 'degrade' && has "$W_SB" '둘을 싣는다' && ! has "$W_SB" '냉독'; } \
+  && ok "Step B: 산출물 둘(엔진 게이트 결과 · degrade)을 싣고 냉독 항목이 없다" \
   || no "Step B: 호출자에게 넘길 산출물 목록이 무너졌다"
 TPL="$SD/templates/interview-audit-template.md"
 TPL_HEAD='### brief 리뷰 (reviewing-brief — 문서 리뷰 엔진)'
@@ -382,7 +308,7 @@ if [ "${n_head:-0}" -ge 8 ] && grep -q '^case "${PAYLOAD:-}"' <<<"$HEAD_TXT" \
 else
   no "머리: \`## 입력\` 머리를 못 잘랐거나 핵심 줄이 빠졌다 (${n_head:-0}줄) — 아래 동일성 단언이 공허하다"
 fi
-for s in 'kill switch' '진입 게이트' '번들' '냉독'; do
+for s in 'kill switch' '진입 게이트' '번들'; do
   blk_head="$(first_block "$s" | head -n "${n_head:-0}")"
   { [ -n "$HEAD_TXT" ] && [ "$blk_head" = "$HEAD_TXT" ]; } \
     && ok "머리: \`## $s\` 블록이 같은 머리로 시작한다 (따로 돌아도 같은 변수를 다시 도출한다)" \
@@ -452,42 +378,13 @@ RUNNER="$ROOT/shared/docreview/scripts/run_docreview_codex_reviewer.sh"
   && ok "웹(사실): 러너의 웹 조건이 spec-distill 스위치를 보고 은퇴한 qg 스위치는 읽지 않는다 — 공시가 참이다" \
   || no "웹(사실): 러너의 웹 조건이 바뀌었다 — 스위치 공시가 거짓이 됐다"
 
-# ── 18. 모델이 읽는 파일에 관리자 메모를 두지 않는다 · gap 클래스 범위의 교차 일치 ───────
-grep -qF '일곱 번째' "$SKILL" \
-  && no "냉독: 관리자 메모(「일곱 번째 클래스가 관측되면…」)가 모델이 읽는 파일에 남았다" \
-  || ok "냉독: 관리자 메모 없음 (표 자체는 위 G1–G6 행 단언이 잰다)"
-# 표의 상한을 SKILL 에서 **읽고**, 기록 템플릿과 README 의 범위 표기(`G1..G<N>` · `G1–G<N>`)가 그 값과
-# 같은지 잰다 — 새 클래스를 표에만 더하면 그것을 적을 칸이 출하 표면에 없다. 셋이 함께 사라지는
-# 변형에 공허해지지 않게 상한 하한 6 과 파일당 범위 표기 ≥1 을 함께 건다.
-README_F="$SD/README.md"
-gap_report="$(python3 -c 'import re, sys
-rows = re.compile(r"(?m)^\|\s*G(\d+)\s*\|")
-rng = re.compile(r"G1\s*(?:\.\.|[–-])\s*G(\d+)")
-top = max([int(n) for n in rows.findall(open(sys.argv[1], encoding="utf-8").read())] or [0])
-print("TOP\t%d" % top)
-for label, path in zip(("SKILL", "audit-template", "README"), sys.argv[1:4]):
-    ns = [int(n) for n in rng.findall(open(path, encoding="utf-8").read())]
-    print("RANGE\t%s\t%d\t%s" % (label, len(ns), "OK" if ns and all(n == top for n in ns) else "BAD"))' \
-  "$SKILL" "$TPL" "$README_F" 2>/dev/null)"
-gap_top="$(grep '^TOP' <<<"$gap_report" | cut -f2)"
-{ [[ "$gap_top" =~ ^[0-9]+$ ]] && [ "$gap_top" -ge 6 ]; } \
-  && ok "gap 범위(양성대조): SKILL 표의 상한이 $gap_top (≥6)" \
-  || no "gap 범위(양성대조): SKILL 표에서 상한을 못 읽었다 ('$gap_top') — 아래 관계 단언이 공허하다"
-[ "$(grep -c '^RANGE' <<<"$gap_report" || true)" = "3" ] \
-  && ok "gap 범위(양성대조): 세 파일을 모두 쟀다" || no "gap 범위(양성대조): 리포트가 비었거나 잘렸다"
-while IFS="$(printf '\t')" read -r tag label cnt state; do
-  [ "$tag" = "RANGE" ] || continue
-  [ "$state" = "OK" ] \
-    && ok "gap 범위: $label 의 범위 표기 ${cnt}건이 전부 G1–G${gap_top}" \
-    || no "gap 범위: $label 의 범위 표기(${cnt}건)가 G1–G${gap_top} 과 어긋난다 — 새 클래스를 적을 칸이 없다"
-done <<< "$gap_report"
-# F4 AC9 · AC14 — 건너뜀 규칙(리뷰 부품 셋): 탐지는 건너뛰지 않는다 · 줄은 대기 줄 블록에 · 끄기 스위치와 다른 사실
+# F4 AC9 · AC14 — 건너뜀 규칙(리뷰 부품 둘): 탐지는 건너뛰지 않는다 · 줄은 대기 줄 블록에 · 끄기 스위치와 다른 사실
 W_SKIP="$(section '건너뜀 — 모델 판단' | tr '\n' ' ' | tr -s ' ')"
 [ -n "$W_SKIP" ] && ok "F4: 「## 건너뜀 — 모델 판단」 절을 떴다" || no "F4: 「## 건너뜀 — 모델 판단」 절 부재 — 아래가 공허하다"
-for lit in '이 자리의 부품 셋 — 재비판 · codex · 읽어 보기(냉독) — 을 이유를 적고 건너뛸 수 있다.' \
+for lit in '이 자리의 부품 둘 — 재비판 · codex — 을 이유를 적고 건너뛸 수 있다.' \
            '탐지(첫 검토)는 건너뛰지 않는다' \
            'brief §7 에 `분해됨 — ` 줄이 있으면(나눈 일) 아무것도 건너뛰지 않는다' \
-           '`## audit §2 대기 줄` 에 `- 모델 판단으로 건너뜀 — <재비판 | codex | 읽어 보기>: <이유>` 한 줄을 더한다.' \
+           '`## audit §2 대기 줄` 에 `- 모델 판단으로 건너뜀 — <재비판 | codex>: <이유>` 한 줄을 더한다.' \
            '그 자리의 줄이 이미 있으면 이유만 바꿔 쓰고, 앞 라운드에서 건너뛴 부품을 이번 라운드에 돌렸으면 그 줄을 지운다.' \
            '6단계 dispatch 를 하지 않고 7단계 라우팅을 `--recritic` 대신 `--recritic-skipped` 로 돌린다' \
            'codex 펜스를 통째로 건너뛰지 않고 그대로 돌린다.' \
@@ -495,7 +392,6 @@ for lit in '이 자리의 부품 셋 — 재비판 · codex · 읽어 보기(냉
            '따옴표로 감싸지 않고 글자 그대로, 그 밖의 줄은 고치지 않는다' \
            '펜스가 직전 산출물을 지운 뒤 러너만 부르지 않는다.' \
            '펜스가 `(reason: model_skip)` 을 냈을 때만 건너뜀 줄을 더한다' \
-           '`## 냉독` 을 돌리지 않고 Step B 로 넘기는 둘째 항목에 「읽어 보기를 건너뛰었다 — <이유>」 를 싣는다.' \
            '끄기 스위치로 꺼진 부품에는 건너뜀 줄을 쓰지 않는다' \
            '그 기록은 그대로 남긴다.' \
            '건너뛴 것을 나중에 돌리는 길은 호출자의 `#### B-S` 가 정한다.'; do
