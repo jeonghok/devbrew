@@ -354,7 +354,8 @@ import re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
 s45 = re.search(r'^### Step 4\.5 .*?(?=^##)', text, re.M | re.S)
 lead_lines = [l for l in (s45.group(0) if s45 else "").splitlines() if "판정이 무엇이든" in l]
-lead = any("e2e" in l and "묻지 않는다" in l for l in lead_lines)
+lead = any(re.search(r'판정이 무엇이든 \[e2e\]\(#e2e\) 로 간다\.', l) and "묻지 않는다" in l
+           for l in lead_lines)
 print(f"LEAD_ONE_PASS:{1 if lead else 0}")
 # 옛 고정 상한 글자(N=5 · N = 5 · N < 5 · N <5 · N <= 5 · N ≤ 5)와 상한 라우팅 글자가 남지 않는다 — 위 LEAD 가 짝이다.
 old_n5 = re.findall(r'(?<![A-Za-z_])N\s*(?:=|<=|<|≤)\s*5(?![0-9])', text)
