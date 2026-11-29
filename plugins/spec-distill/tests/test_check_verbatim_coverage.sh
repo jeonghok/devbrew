@@ -3,7 +3,7 @@
 # AC10(L1) · AC11(L2 + P21 강등 + N1–N5 순서 + NFC) · AC12(exit 1/3/4 분리 + 예외 계약) · AC14(부분)
 # R2 — payload §6 이 S1~Sn 원문 전량이고 audit §6 은 S2 이상의 같은 글자 사본이다. 스크립트는
 # 3인자(payload state audit)를 받는다 — L1 은 payload 앵커를, 같은 앵커의 글자 대조는 합집합을
-# 본다. rc_of/json_of도 3인자다.
+# 본다. rc_of/json_of/cv_run도 3인자다.
 # Run: bash plugins/spec-distill/tests/test_check_verbatim_coverage.sh
 set -u -o pipefail
 
@@ -14,6 +14,8 @@ FX="$REPO_ROOT/plugins/spec-distill/tests/fixtures"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 rc_of() { python3 "$SCRIPT" "$1" "$2" "$3" >/dev/null 2>&1; echo $?; }
 json_of() { python3 "$SCRIPT" "$1" "$2" "$3" 2>/dev/null; }
+# 한 번 불러 종료 코드와 출력을 함께 받는다. 하위 셸 없이 불러야 CV_OUT · CV_RC 가 호출자에 남는다.
+cv_run() { CV_OUT="$(python3 "$SCRIPT" "$1" "$2" "$3" 2>/dev/null)"; CV_RC=$?; }
 
 test -f "$SCRIPT" || { no "스크립트 부재: $SCRIPT"; echo "Total: 1 | Pass: 0 | Fail: 1"; exit 1; }
 
@@ -22,20 +24,22 @@ test -f "$SCRIPT" || { no "스크립트 부재: $SCRIPT"; echo "Total: 1 | Pass:
   && ok "정상 fixture → exit 0" || no "정상 fixture가 exit 0이 아님"
 
 # --- T1 / AC10 : L1 ---------------------------------------------------------
-rc="$(rc_of "$FX/brief-verbatim-missing-anchor.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-missing-anchor.audit.md")"
+cv_run "$FX/brief-verbatim-missing-anchor.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-missing-anchor.audit.md"
+rc="$CV_RC"
 [[ "$rc" == "1" ]] && ok "T1: S<N> 앵커 누락 → exit 1" || no "T1: 앵커 누락이 exit 1이 아님 (rc=$rc)"
-# json_of의 스크립트는 위반 시 exit 1을 낸다; `set -o pipefail` 하에서 `cmd | grep` 형태로
+# 스크립트는 위반 시 exit 1을 낸다; `set -o pipefail` 하에서 `cmd | grep` 형태로
 # 바로 연결하면 파이프 전체 상태가 grep(성공)이 아니라 cmd(1)로 오염돼 항상 FAIL로 오분류된다.
 # 변수 캡처 후 grep해 파이프를 피한다.
-out="$(json_of "$FX/brief-verbatim-missing-anchor.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-missing-anchor.audit.md")"
+out="$CV_OUT"
 grep -q '"missing_ids": \["S2"\]' <<<"$out" \
   && ok "T1: missing_ids에 S2" || no "T1: missing_ids가 S2를 담지 않음"
 
 # --- T2 / AC11·AC14 : L2 ----------------------------------------------------
-rc="$(rc_of "$FX/brief-verbatim-summarized.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-summarized.audit.md")"
+cv_run "$FX/brief-verbatim-summarized.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-summarized.audit.md"
+rc="$CV_RC"
 [[ "$rc" == "1" ]] && ok "T2: 요약 치환 → exit 1" || no "T2: 요약 치환이 exit 1이 아님 (rc=$rc)"
 # (동일 pipefail 회피 — 위 T1 주석 참조)
-out="$(json_of "$FX/brief-verbatim-summarized.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-summarized.audit.md")"
+out="$CV_OUT"
 grep -q '"not_contained": \["S2"\]' <<<"$out" \
   && ok "T2: not_contained에 S2" || no "T2: not_contained가 S2를 담지 않음"
 
@@ -57,8 +61,9 @@ for src, name in ((pay, "p.md"), (aud, "p.audit.md")):
     assert old in t, "fixture drift: 대상 문장을 찾지 못함 — " + src
     (dst / name).write_text(t.replace(old, new), encoding="utf-8")
 PY
-  rc="$(rc_of "$tmpd_cut/p.md" "$FX/state-verbatim-ok.md" "$tmpd_cut/p.audit.md")"
-  out="$(json_of "$tmpd_cut/p.md" "$FX/state-verbatim-ok.md" "$tmpd_cut/p.audit.md")"
+  cv_run "$tmpd_cut/p.md" "$FX/state-verbatim-ok.md" "$tmpd_cut/p.audit.md"
+  rc="$CV_RC"
+  out="$CV_OUT"
   { [[ "$rc" == "1" ]] && grep -q '"not_contained": \["S2"\]' <<<"$out"; } \
     && ok "T2 mutation($cut): 부분 절단(양쪽 사본의 S2) → exit 1 · not_contained S2" \
     || no "T2 mutation($cut): 절단이 L2 로 잡히지 않았다 (rc=$rc $out)"
@@ -240,11 +245,12 @@ rm -rf "$tmpd"
 
 # --- C1 : P21 관여 → 절대 clean이 아니다 ------------------------------------
 for pair in placeholder placeholder-payload-only placeholder-state-only; do
-  rc="$(rc_of "$FX/brief-verbatim-$pair.md" "$FX/state-verbatim-$pair.md" "$FX/brief-verbatim-$pair.audit.md")"
+  cv_run "$FX/brief-verbatim-$pair.md" "$FX/state-verbatim-$pair.md" "$FX/brief-verbatim-$pair.audit.md"
+  rc="$CV_RC"
   [[ "$rc" == "3" ]] \
     && ok "C1($pair): P21 관여 → exit 3 (검사 불가, record 의무)" \
     || no "C1($pair): exit $rc — 0이면 조용한 통과, 1이면 정당한 redaction 오차단"
-  out="$(json_of "$FX/brief-verbatim-$pair.md" "$FX/state-verbatim-$pair.md" "$FX/brief-verbatim-$pair.audit.md")"
+  out="$CV_OUT"
   grep -q 'P21' <<<"$out" \
     && ok "C1($pair): advisory가 P21 관여를 명시" \
     || no "C1($pair): 어느 쪽 때문에 검사 불가인지 advisory에 없다"
@@ -389,11 +395,12 @@ python3 "$SCRIPT" "$FX/brief-verbatim-ok.md" "$FX/state-verbatim-ok.md" \
   || no "U2-T4: audit §6 이 없는데 exit $rc — 축소된 코퍼스로 '완전성 통과'를 냈는가"
 
 # --- C3 : 확정 위반이 뒤 항목의 불확정에 밀려 강등되지 않는다 ---------------
-rc="$(rc_of "$FX/brief-verbatim-mixed.md" "$FX/state-verbatim-mixed.md" "$FX/brief-verbatim-mixed.audit.md")"
+cv_run "$FX/brief-verbatim-mixed.md" "$FX/state-verbatim-mixed.md" "$FX/brief-verbatim-mixed.audit.md"
+rc="$CV_RC"
 [[ "$rc" == "1" ]] \
   && ok "C3: 위반(S1) + 불확정(S2) 혼합 → exit 1 (위반이 불확정보다 우선)" \
   || no "C3: 혼합 케이스가 exit $rc — 확정 위반이 강등돼 차단되지 않는다"
-out="$(json_of "$FX/brief-verbatim-mixed.md" "$FX/state-verbatim-mixed.md" "$FX/brief-verbatim-mixed.audit.md")"
+out="$CV_OUT"
 grep -q '"not_contained": \["S1"\]' <<<"$out" \
   && ok "C3: 강등 대신 S1 위반이 보존됨" || no "C3: S1 위반이 결과에서 사라졌다"
 rc="$(rc_of "$FX/brief-verbatim-ok.md" "$FX/state-verbatim-mixed.md" "$FX/brief-verbatim-ok.audit.md")"
@@ -457,8 +464,9 @@ if new == t:
     sys.exit("변형이 적용되지 않았다")
 open(p, "w", encoding="utf-8").write(new)
 PY
-  out="$(json_of "$VB/$stem.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-ok.audit.md")"
-  rc="$(rc_of "$VB/$stem.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-ok.audit.md")"
+  cv_run "$VB/$stem.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-ok.audit.md"
+  out="$CV_OUT"
+  rc="$CV_RC"
   { [[ "$rc" == "1" ]] && grep -qF "$why" <<<"$out"; } \
     && ok "AC18: 문법 밖 §6 앵커(${stem}) → exit 1 «${why}»" \
     || no "AC18: 문법 밖 §6 앵커(${stem})가 exit 1 + ${why} 가 아니다 (rc=$rc)"
@@ -481,8 +489,9 @@ if new == t:
     sys.exit("변형이 적용되지 않았다")
 open(p, "w", encoding="utf-8").write(new)
 PY
-  out="$(json_of "$FX/brief-verbatim-ok.md" "$FX/state-verbatim-ok.md" "$VB/$stem.audit.md")"
-  rc="$(rc_of "$FX/brief-verbatim-ok.md" "$FX/state-verbatim-ok.md" "$VB/$stem.audit.md")"
+  cv_run "$FX/brief-verbatim-ok.md" "$FX/state-verbatim-ok.md" "$VB/$stem.audit.md"
+  out="$CV_OUT"
+  rc="$CV_RC"
   { [[ "$rc" == "1" ]] && grep -qF "$why" <<<"$out"; } \
     && ok "AC18: audit §6 의 문법 밖 앵커(${stem}) → exit 1 «${why}»" \
     || no "AC18: audit §6 의 문법 밖 앵커(${stem})가 exit 1 + ${why} 가 아니다 (rc=$rc)"
