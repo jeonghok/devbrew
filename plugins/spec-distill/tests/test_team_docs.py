@@ -228,6 +228,8 @@ class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해�
         self.assertIn("기본 브랜치에 닿지 않은 다른 에픽 브랜치를 합치면", s10)
 
     def test_result_check_edges(self):   # 빈 범위는 검사 불가 · 거절과 검사 불가가 함께면 3 · 다 읽지 못한 결과 파일 · 펜스
+        s3 = self.doc("## §3 원자료")
+        self.assertIn("기준 이력에서 그 파일의 판을 거슬러", s3)
         s5 = self.doc("## §5 결과 파일")
         for words in ("계획 파일이 있는데 그 task 절에 설계문서의 AC 가 하나도 없으면 범위가 빈 것이라 통과가 아니라 검사 불가다",
                       "거절 사유와 검사 불가가 함께면 종료 코드는 3", TS.RESULT_UNREAD, "CommonMark"):

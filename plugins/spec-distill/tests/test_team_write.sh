@@ -1016,7 +1016,7 @@ sed 's/역할마다 문서를 둔다/역할마다 문서도 둔다/' "$T/fa.orig
 assert_eq "$(diff "$T/fa.orig" "$T/sq/$FA" | grep -c '^>')" "1" "대체 대조 픽스처(sq3): 기준 사본에서 한 줄만 바뀌었다"
 assert_eq "$(wc -l < "$T/sq/$FA")" "$(wc -l < "$T/fa.orig")" "대체 대조 픽스처(sq3): 줄 수는 그대로다"
 gx "$T/sq" commit -qm sq-base-char -- "$FA" && gx "$T/sq" push -q origin main
-git clone -q "$T/sq.git" "$T/sq3"
+git clone -q --depth 1 "file://$T/sq.git" "$T/sq3"   # 얕은 복제 — 기준 이력에 사본과 같은 옛 판이 없어야 「같은 줄과도 다르다」 로 간다(이력 대조는 따로 본다)
 git -C "$T/sq3" cat-file -e "${stamp}^{commit}" 2>/dev/null && no "대체 대조 픽스처(sq3): 출처 커밋이 남았다" || ok "대체 대조 픽스처(sq3): 출처 커밋이 없다"
 assert_eq "$(sqcheck "$T/sq3")" "3" "대체 대조: 기준의 같은 줄과 다르면 check rc 3(검사 불가)"
 assert_eq "$(grep -c '검사 불가 — ' "$T/chk.txt")" "1" "대체 대조: 검사 불가 줄은 하나(바뀐 원문 구간)"
@@ -1045,11 +1045,11 @@ awk '{ print } /^## 1\. 원문$/ { print "> 기준 쪽에만 끼운 줄." }' "$T
 assert_eq "$(( $(wc -l < "$T/sq/$FA") ))" "$(( $(wc -l < "$T/fa.orig") + 1 ))" "대체 대조 픽스처(sq6): 기준 사본이 원래보다 한 줄 길다(끼운 줄이 실제로 들어갔다)"
 grep -v '^> 기준 쪽에만 끼운 줄\.$' "$T/sq/$FA" | cmp -s - "$T/fa.orig" && ok "대체 대조 픽스처(sq6): 기준 사본은 원래 글에 한 줄만 더했다" || no "대체 대조 픽스처(sq6): 기준 사본이 한 줄 더하기가 아니다"
 gx "$T/sq" add -- "$FA" && gx "$T/sq" commit -qm sq-base-shift -- "$FA" && gx "$T/sq" push -q origin main
-git clone -q "$T/sq.git" "$T/sq6"
+git clone -q --depth 1 "file://$T/sq.git" "$T/sq6"   # 얕은 복제 — 기준 이력에 사본과 같은 옛 판이 없어야 「같은 줄과도 다르다」 로 간다(이력 대조는 따로 본다)
 assert_eq "$(sqcheck "$T/sq6")" "3" "대체 대조: 줄 수가 달라진 기준이면 check rc 3(검사 불가)"
 assert_eq "$(grep -c '검사 불가 — .*의 같은 줄과도 다르다' "$T/chk.txt")" "2" "대체 대조: 줄이 밀린 기준은 같은 줄 번호의 글이 달라 두 구간 모두 「같은 줄과도 다르다」"
 assert_contains "$(grep '같은 줄과도 다르다' "$T/chk.txt")" "· 원문 " "대체 대조: 줄이 밀린 기준 — 원문 구간도 검사 불가다"
-assert_not_contains "$(cat "$T/chk.txt")" " — 같다" "대체 대조: 줄이 밀린 기준에는 「 — 같다」 알림이 없다"
+assert_not_contains "$(grep '(출처 docs/iv/t-seed-interview.audit.md ' "$T/chk.txt")" " — 같다" "대체 대조: 줄이 밀린 기준에는 「 — 같다」 알림이 없다(얕은 복제라 다른 출처의 구간은 이력 밖이어서 대체 대조로 가므로 밀린 파일의 구간만 본다)"
 # sq5 — 기준을 모른다(origin/HEAD 를 지운 새 clone)
 gx "$T/sq5" remote set-head origin -d
 gx "$T/sq5" rev-parse -q --verify refs/remotes/origin/HEAD > /dev/null && no "대체 대조 픽스처(sq5): origin/HEAD 가 남았다" || ok "대체 대조 픽스처(sq5): origin/HEAD 가 없다"
@@ -1893,6 +1893,7 @@ plant "$SRC" "$SRCO" "$TB" "$side_commit" "$KL" "$KL"
 assert_eq "$(python3 "$T/sections_match.py" "$SRCO" "$T/src")" "ok" "AC2 다른 ref 의 위조: 구간이 출처 커밋의 그 줄과 바이트가 같다(옛 검사라면 지나갈 사본)"
 assert_eq "$(srccheck)" "3" "AC2 다른 ref 의 위조: rc 3"
 assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${side_commit:0:12} 가 기준 · HEAD 의 조상이 아니고 기준 refs/remotes/origin/HEAD 의 같은 줄과도 다르다" "AC2 다른 ref 의 위조: 기준과 견줘 다르다고 적는다"
+assert_contains "$(cat "$T/chk.txt")" "--base <그 커밋>" "AC4 이력에도 없음: 푸는 길"
 cp "$T/src.o" "$SRCO"
 # 다른 ref · 같은 바이트 — side2 에서 §6 밖의 줄만 바꾼다. 바뀌지 않은 §6 줄은 기준과 같아 지나간다
 gx "$SRC" checkout -qb side2
@@ -1913,6 +1914,42 @@ gx "$SRC" merge-base --is-ancestor "$local_commit" refs/remotes/origin/HEAD && n
 plant "$SRC" "$SRCO" "$TB" "$local_commit" "$TL" "$TL"
 assert_eq "$(srccheck)" "0" "AC2 HEAD 의 조상: rc 0"
 assert_not_contains "$(cat "$T/chk.txt")" "의 같은 줄과 견줬다" "AC2 HEAD 의 조상: 대체 대조가 돌지 않는다"
+cp "$T/src.o" "$SRCO"
+
+# b3 출처가 그 뒤 고쳐졌다 — 사본의 줄이 기준 이력의 옛 판과 바이트로 같으면 지나간다
+old_base="$(gx "$SRC" rev-parse refs/remotes/origin/HEAD)"
+gx "$SRC" checkout -q --detach "$old_base"
+sed 's/^  > 팀 폴더를 만들어 달라$/  > 기준에서 그 뒤 고친 말/' "$SRC/$TB" > "$T/b3.md" && cp "$T/b3.md" "$SRC/$TB"
+gx "$SRC" commit -qm b3-fixed -- "$TB"
+gx "$SRC" push -q origin HEAD:main
+gx "$SRC" checkout -q main
+plant "$SRC" "$SRCO" "$TB" "$old_base" "$TL" "$TL"
+sed "s/@${old_base} /@${NOSHA} /" "$SRCO" > "$T/src.b3" && cp "$T/src.b3" "$SRCO"
+assert_eq "$(grep -c "@${NOSHA} " "$SRCO")" "1" "픽스처: 붙인 구간의 출처 커밋을 없는 커밋으로 바꿨다(b3)"
+assert_eq "$(srccheck)" "0" "AC4 출처가 그 뒤 고쳐짐: 기준 이력의 같은 줄과 같으면 rc 0"
+assert_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "AC4: 어느 커밋의 줄과 같았는지 알림"
+cp "$T/src.o" "$SRCO"
+# 같은 줄이 --no-ff 로 머지된 가지에만 있다 — 파일 이력 줄이기가 그 가지를 가리면 못 찾는다(--full-history)
+fh_base="$(gx "$SRC" rev-parse refs/remotes/origin/HEAD)"
+gx "$SRC" checkout -q --detach "$fh_base"
+gx "$SRC" checkout -q -b fh-side
+sed 's/^  > 기준에서 그 뒤 고친 말$/  > 머지된 가지의 말/' "$SRC/$TB" > "$T/fh1.md" && cp "$T/fh1.md" "$SRC/$TB"
+gx "$SRC" commit -qm fh-side -- "$TB"
+fh_commit="$(gx "$SRC" rev-parse HEAD)"
+gx "$SRC" checkout -q --detach "$fh_base"
+sed 's/^  > 기준에서 그 뒤 고친 말$/  > 기준에서 한 번 더 고친 말/' "$SRC/$TB" > "$T/fh2.md" && cp "$T/fh2.md" "$SRC/$TB"
+gx "$SRC" commit -qm fh-main -- "$TB"
+gx "$SRC" merge -q -s ours --no-ff --no-edit fh-side
+gx "$SRC" push -q origin HEAD:main
+gx "$SRC" checkout -q main
+assert_eq "$(gx "$SRC" rev-list --parents -n 1 refs/remotes/origin/HEAD | wc -w | tr -d ' ')" "3" "픽스처: 기준의 끝이 머지 커밋이다(fh)"
+assert_eq "$(gx "$SRC" log --format=%H refs/remotes/origin/HEAD -- "$TB" | grep -c "$fh_commit")" "0" "픽스처: 이력 줄이기는 그 가지의 커밋을 가린다"
+assert_eq "$(gx "$SRC" log --full-history --format=%H refs/remotes/origin/HEAD -- "$TB" | grep -c "$fh_commit")" "1" "픽스처: --full-history 는 그 가지의 커밋을 낸다"
+plant "$SRC" "$SRCO" "$TB" "$fh_commit" "$TL" "$TL"
+sed "s/@${fh_commit} /@${NOSHA} /" "$SRCO" > "$T/src.fh" && cp "$T/src.fh" "$SRCO"
+assert_eq "$(grep -c "@${NOSHA} " "$SRCO")" "1" "픽스처: 붙인 구간의 출처 커밋을 없는 커밋으로 바꿨다(fh)"
+assert_eq "$(srccheck)" "0" "AC4 머지된 가지에만 있던 판: --full-history 로 찾아 rc 0"
+assert_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 ${fh_commit:0:12}" "AC4 머지된 가지: 그 가지의 커밋을 알림에 적는다"
 cp "$T/src.o" "$SRCO"
 
 finish

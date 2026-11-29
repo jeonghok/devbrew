@@ -83,6 +83,18 @@ def _span(data: bytes, s) -> bytes:
     return b"".join(F.byte_lines(data)[s.first - 1:s.last])
 
 
+def _history_match(top, commit: str, s, brief_rel) -> Optional[str]:
+    """기준 이력에서 s.source 의 판을 새것부터 읽어 같은 줄이 사본(s.body)과 바이트로 같고 출처 문제가 없는 첫 커밋. 없거나 git 이 실패하면 None."""
+    rc, out = git_bytes(top, "log", "--format=%H", "--full-history", commit, "--", ":(literal)" + s.source)
+    if rc != 0:
+        return None
+    for line in out.decode("utf-8", "replace").split():
+        blob = show(top, line, s.source)
+        if blob is not None and _span(blob, s) == s.body and source_problem(s.source, brief_rel, blob) is None:
+            return line
+    return None
+
+
 # 출처 커밋에서 파일을 읽지 못한 사정마다의 말 — [0] 기준과 같음(알림) · [1] 기준과 다름 · 기준에 없음 · 기준에서 못 읽음 · [2] 기준 모름
 _SRC_UNREAD = ("를 읽지 못해", "의 파일을 읽지 못했고", "의 파일을 읽지 못했다")              # 커밋을 읽지 못함
 _SRC_ABSENT = ("에 그 파일이 없어", "에 그 파일이 없고", "에 그 파일이 없다")                # 커밋은 있고 경로가 없음
@@ -344,8 +356,13 @@ def check_tree(top: Path, team, base=None) -> tuple:
         elif _span(at_base, s) == s.body:
             notes.append("%s %s 기준 %s 의 같은 줄과 견줬다 — 같다" % (lead, say[0], ref))
         else:
-            unknown.append("%s %s 기준 %s 의 같은 줄과도 다르다"
-                           " — 사본이 틀렸는지 출처가 그 뒤 고쳐졌는지 알 수 없다" % (lead, say[1], ref))
+            hit = _history_match(top, commit, s, brief_rel)
+            if hit:
+                notes.append("%s %s 기준 %s 의 같은 줄과는 다르나 기준 이력의 커밋 %s 의 같은 줄과 같다" % (lead, say[0], ref, hit[:12]))
+            else:
+                unknown.append("%s %s 기준 %s 의 같은 줄과도 다르다"
+                               " — 사본이 틀렸는지 출처가 그 뒤 고쳐졌는지 알 수 없다"
+                               " — 그 줄이 사본 그대로인 커밋이 있으면 `--base <그 커밋>` 으로 다시 검사한다" % (lead, say[1], ref))
 
     # 9. 덧붙이기만 — 기준 커밋의 사본이 지금 사본의 앞머리다
     if commit is None and base:
