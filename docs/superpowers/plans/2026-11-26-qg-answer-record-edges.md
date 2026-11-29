@@ -12,10 +12,12 @@
 
 ## 바뀐 것 (2026-11-29 — 기본 브랜치 79596e51 을 합친 뒤)
 
-에픽 브랜치에 기본 브랜치(R7 #346 · 끄기 변수 은퇴 #347 · 지휘 절차서 나눔 #341)를 합치고(dc415e77, 충돌 없음) 과제마다 지금 코드와 견줬다. 설계문서는 고치지 않았다 — 설계 글자를 바꿔야 풀리는 둘은 아래 「설계 답을 기다림」 이다.
+에픽 브랜치에 기본 브랜치(R7 #346 · 끄기 변수 은퇴 #347 · 지휘 절차서 나눔 #341)를 합치고(dc415e77, 충돌 없음) 과제마다 지금 코드와 견줬다. 설계 글자를 바꿔야 풀리는 둘은 사용자에게 물었고 답이 왔다(아래 첫 불릿).
 
-- **설계 답을 기다림 — Task 8.** 멈춤 문구에 `--answered` 를 넣으면 R7 이 바꾼 지휘자의 다시 부르기 규칙(멈춘 줄이 `--answered` 를 이름으로 들면 그 인자를 빼고 다시 부른다)이 값 조각 멈춤에서 `--answered` 를 빼고 돌 수 있다. 또 `setup-qg.sh` 는 인자를 셸이 나눈 대로 받아, 작은따옴표로 감싼 빈칸 경로는 이미 한 인자로 받는다 — 「받지 못한다」 는 지금 코드와 맞지 않는다. 길을 고를 때까지 구현하지 않는다(Task 8 머리).
-- **설계 답을 기다림(권하는 길로 썼다 — 막지 않는다) — AC20 의 T2 · T5.** 의도 점검 끄기(`DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC`)와 통째 끄기가 은퇴해 `_record` 의 스위치 갈래와 범위 모드의 스위치 한 줄이 없어졌다. T2 의 스위치 케이스는 같은 「기록하지 않는 갈래」 의 남은 사유인 준비 파일(`intent-plan.txt`) 못 읽음으로 바꿨고(Task 1 · 3 · 4 · 5), T5 의 「범위 모드의 스위치 한 줄」 시험 `test_range_switch_record_line` 과 그 변이는 잴 동작이 없어 뺐다(Task 7 — 범위 모드 `record` 가 아무 줄 없이 끝나는 것은 기존 `test_record_range_mode_writes_nothing` 이 잠근다).
+- **설계 답이 왔다(2026-11-29).** Task 8 은 길 A(「감싸 넘긴다」 — 설계 D64, 둘째 줄은 `--answered` 의 값 뒤에만 — D66), AC20 의 T2 · T5 는 길 가(남은 사유로 바꾸고 해당 없음을 적는다 — D65)로 확정했다. 설계문서의 §1 · Non-goal · AC6 을 같은 날 고쳤다.
+
+- **확정 — Task 8(길 A · D64 · D66).** 멈춤 문구에 `--answered` 를 넣으면 R7 이 바꾼 지휘자의 다시 부르기 규칙(멈춘 줄이 `--answered` 를 이름으로 들면 그 인자를 빼고 다시 부른다)이 값 조각 멈춤에서 `--answered` 를 빼고 돌 수 있다. 또 `setup-qg.sh` 는 인자를 셸이 나눈 대로 받아, 작은따옴표로 감싼 빈칸 경로는 이미 한 인자로 받는다 — 「받지 못한다」 는 지금 코드와 맞지 않는다. 그래서 첫 줄은 그대로 두고 `--answered` 의 값 뒤에서만 인자 이름 없는 둘째 줄로 「작은따옴표로 감싸 한 인자로 넘긴다」 를 낸다(Task 8).
+- **확정 — AC20 의 T2 · T5(길 가 · D65).** 의도 점검 끄기(`DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC`)와 통째 끄기가 은퇴해 `_record` 의 스위치 갈래와 범위 모드의 스위치 한 줄이 없어졌다. T2 의 스위치 케이스는 같은 「기록하지 않는 갈래」 의 남은 사유인 준비 파일(`intent-plan.txt`) 못 읽음으로 바꿨고(Task 1 · 3 · 4 · 5), T5 의 「범위 모드의 스위치 한 줄」 시험 `test_range_switch_record_line` 과 그 변이는 잴 동작이 없어 뺐다(Task 7 — 범위 모드 `record` 가 아무 줄 없이 끝나는 것은 기존 `test_record_range_mode_writes_nothing` 이 잠근다).
 - **고침 — 판 번호.** quality-gates 는 지금 18.1.0 이고 R9 가 먼저 머지될 예정이다(18.1.1). R8 의 판은 「머지 때 기본 브랜치 위의 다음 minor — 지휘자가 준다」, 지휘자가 주기 전 임시로 18.2.0 을 쓴다(Global Constraints · Task 13).
 - **고침 — 자리 · 이름.** 「R7 과 닿는 자리」 표를 머지된 R7 · #347 과 R9 · 열린 PR #352 로 다시 썼다. `state-file-format.md` 의 `state` 뜻 문장은 약 154행이다(설계 Files to Modify 의 「약 142행」 은 옛 자리). `_follow_roadmaps` 가 세우는 표시는 `rejected_roadmap` 이다(Task 12). README `--answered` 문단의 「다섯 가지 사유」 도 여섯으로 고친다(Task 2 — reference 와 같은 목록).
 - **고침 — R9 인계.** R9 가 먼저 머지되면 `state-file-format.md` 에 「qg 밖에서 이 폴더의 파일을 이름으로 읽는 쪽」 문단이 들어온다 — R9 지휘자가 `intent-return.md` 의 질문 칸 `state` 와 `## intent-critic` 의 거른 질문 목록 머리를 읽는다. 이 계획은 그 이름을 바꾸지 않는다. Task 13 Step 4 의 인계 절은 R9 가 아직 머지 전일 때만 쓴다.
@@ -67,7 +69,7 @@
 | 넘겨받은 답의 입출력 오류 사유 | `입출력 오류(<예외 이름>)` → 공시 `넘겨받은 답을 읽지 못함 — 입출력 오류(PermissionError)` 꼴(설계 D60 · AC9). 열기는 `os.open(path, O_RDONLY | O_NOFOLLOW)` → `fstat` 이 보통 파일 · 상한 안인지 다시 본다 |
 | 넘겨받은 답 열쇠의 파일 이름 몫 | `name.isprintable()` 이 거짓인 항목이 하나라도 있으면 그 파일 전체를 받지 않는다 — 공시 `넘겨받은 답을 읽지 못함 — 꼴이 맞지 않음`(지금처럼 항목 하나라도 틀리면 파일 전체 · 설계 D61 · AC9) |
 | 넘겨받은 답의 두 답 | `ia.HANDED_ANSWERS = ("의도다", "잘못 골랐다")` — `ANSWERS[:2]` 를 대신한다(제안 4). `ia._handed_entry` 는 `ia.handed_entry` 로 이름을 바꾸고 부르는 두 자리를 함께 고친다(제안 10) |
-| 넘겨받은 답 파일 경로의 빈칸 | **설계 답을 기다림**(Task 8). 옛 안: `setup-qg.sh` 의 모르는 인자 갈래가, 바로 앞 인자가 `--answered` 의 값이었으면 `❌ 모르는 인자다(Unknown argument): <인자> — --answered 의 경로에 빈칸이 있으면 받지 못한다` 를 낸다 — 이 글자는 쓰지 않는다(멈춘 줄에 `--answered` 가 이름으로 들어가 R7 의 다시 부르기 규칙에 걸린다) |
+| 넘겨받은 답 파일 경로의 빈칸 | 설계 §1 · AC6(D64 · D66). `setup-qg.sh` 의 모르는 인자 갈래는 첫 줄 `❌ 모르는 인자다(Unknown argument): <인자>` 를 지금 그대로 내고, 바로 앞 낱말이 `--answered` 의 값이었을 때만 둘째 줄 `   앞 경로 값에 빈칸이 있었다면 작은따옴표로 감싸 한 인자로 넘긴다` 를 더한다(rc 1 그대로 · 두 줄 모두 `--answered` · `--suite-lock` 글자 없음 · `--suite-lock` · `--origin` 의 값 뒤에는 내지 않는다). README 문장 `경로에 빈칸이 있으면 작은따옴표로 감싸 넘긴다 — 감싸지 않으면 뒷조각이 모르는 인자로 읽혀 시작에서 멈춘다`. 옛 글자(`— --answered 의 경로에 빈칸이 있으면 받지 못한다`)는 쓰지 않는다 |
 | 같은 이름 사본 고르기의 돌려주는 값 | `_same_name_drops(repo, refs, end) -> (drops: set, folded: int, diverged: List[str], carry: Dict[str, str])` — `carry` 는 남긴 원격 ref(전체 이름) → 그 로컬 끝 sha |
 | 후보 | `_tips(repo, end, notes=None) -> Optional[List[dict]]` — 키 `name` · `sha` · `time` · `local_sha`(앞섬 · 범위 밖 갈라짐으로 남긴 원격 후보만, 아니면 None) · `unpushed`(bool). `notes` 키: `folded` · `diverged` · `push_unknown`(가르는 물음이 실패했을 때 로컬 후보 수, 아니면 0) |
 | 올리지 않은 브랜치를 가르는 git 물음 | 로컬 후보가 하나 이상일 때만 한 번: `git rev-list <로컬 후보 끝들…> --not --remotes --`. 출력에 든 끝이 올리지 않은 것. 실패 · 시간 한도면 로컬 후보를 모두 올리지 않은 것으로 — 원격 사본과 끝이 같아 하나로 접힌 로컬 브랜치도(설계 D62) · `notes["push_unknown"]` = 로컬 후보 수(같은 이름 사본을 가른 뒤 남은 로컬 후보 — 뒤처져 버려진 로컬은 세지 않는다) |
@@ -102,11 +104,11 @@
 |---|---|---|---|
 | `references/intent-critic.md` 답 기록 문단(약 287행 — 「번호 없는 머리 줄 · 번호와 정체가 맞지 않는 머리 줄은 받지 않는다 — …」) | 값 받기 문장(`qg_nonce.py hex` 의 8자를 `<8 hex>` 두 자리에) · here-doc 끝 표지 `QG_INTENT_ANSWERS_<8 hex>`(R7) | 「어느 답에도 실리지 않고」 문장을 남긴 글 동작으로(Task 6) | 같은 문단의 다른 문장이다 — R7 의 값 받기 문장은 그대로 둔다. `record` 줄의 `--answers "$RD/intent-answers.txt"` 는 그대로다 |
 | `references/intent-critic.md` I7 돌려주기(약 338–354행) | `commit:` 이 커밋 해시면 push 안내 한 문장(게시 여부로 가르지 않음 — 약 347행)(R7) | 남긴 글 묶음 보이기 · `commit: unknown` 할 일 · 「물었지만 끝내지 못했다」 할 일 · `묻지 않음` 행 문장 가르기(Task 6) | R7 의 push 문장은 그대로 두고 그 옆에 불릿을 더한다. Task 6 의 테스트가 `test_intent_critic_wiring.sh` 의 `i7_sentence` 단언(약 109행)과 함께 통과해야 한다 |
-| `references/intent-critic.md` I2 의 `QG_INTENT_ANSWERED` 자리 · 질문 dispatch · 칸 채우기 | 칸이 경로가 되고 `slots` · `check-output --call` 을 쓴다(R7). `QG_INTENT_ANSWERED` 는 「인자의 `--answered` 경로를 글자 그대로」(약 75 · 93행 — 그대로) | 머리말 첫 줄(질문 앞 글 — 약 246 · 259행)만 고친다(Task 6). `QG_INTENT_ANSWERED` 자리는 Task 8 의 설계 답에 따라 닿을 수 있다 | Task 8 이 길 A 로 정해지면 그 자리에 「감싼 따옴표는 벗긴다」 한 마디가 든다 |
+| `references/intent-critic.md` I2 의 `QG_INTENT_ANSWERED` 자리 · 질문 dispatch · 칸 채우기 | 칸이 경로가 되고 `slots` · `check-output --call` 을 쓴다(R7). `QG_INTENT_ANSWERED` 는 「인자의 `--answered` 경로를 글자 그대로」(약 75 · 93행 — 그대로) | 머리말 첫 줄(질문 앞 글 — 약 246 · 259행)만 고친다(Task 6). `QG_INTENT_ANSWERED` 불릿에 「감싼 따옴표는 벗긴 경로」 한 마디를 더한다(Task 8) | 칸 · 펜스 꼴은 그대로 두고 불릿 글만 고친다 |
 | `references/state-file-format.md` | 「같은 폴더의 다른 파일」 목록 · 생명주기 문장(R7). R9 가 먼저 머지되면 머리에 「qg 밖에서 이 폴더의 파일을 이름으로 읽는 쪽」 문단(R9 — `intent-return.md` 의 질문 칸 `state` · `## intent-critic` 의 거른 질문 목록 머리 둘을 이름으로 든다) | 결과 줄 목록(약 72–73행) · 결과 절에 남긴 글 묶음 · `commit` 값 · `state` 뜻 문장(약 154행)(Task 5) · 공시 줄 목록(약 75행)(Task 12) | 다른 절이다. 이 계획은 새 세션 파일을 만들지 않고(임시 파일은 `intent-*` 지우기가 치운다), R9 문단이 든 이름(`state` 값 · 거른 질문 목록 머리)을 바꾸지 않는다 |
 | `scripts/intent_origin.py` `_add_origin_doc` · `_follow_roadmaps` | 본문 · 로드맵 글의 표지 꼴 무력화(`neutralize_markers`) · 표지 필드의 `-->` 무력화(`marker_field`)(R7) | 표지 없는 옛 원문 알림 · 로드맵 시간 한도 사유(Task 12) | 같은 함수다 — R7 의 무력화 뒤에 알림 판정을 둔다(무력화된 글에서 🗣 · ☑ 를 찾아도 같다) |
 | `scripts/intent_critic.py` | `slots` 부속 명령 · `check-output --call` · `_candidates` 대조 · 칸 사본(R7). `KILL_ENV` · `KILL_RECORD` · `KILL_FAILURE` · `KILL_LINE` · `_killed` 와 `gate` · `prepare` · `record` 의 스위치 갈래를 지움(#347 — `SKIP_REASONS` 의 `kill-switch` 값은 돌려주는 꼴의 닫힌 어휘로 남았다) | `parse_answer_input` · `_answers_in_input` · `_record` · `_write_questions` · `_outcome` · `_section` · `cmd_render` · `_why` · `_prepare` 의 입력 크기 · `config` 도움말(Task 1 · 3 · 4 · 5 · 7) | 함수가 겹치지 않는다. `_record` 의 기록하지 않는 갈래는 이제 준비 파일 못 읽음 · 거르기 결과 · 설정 · 답 입력 못 읽음 둘뿐이다(약 1697–1713행) — T2 와 갈래 시험은 그 둘로 잰다. `_parser` 는 둘 다 고친다 — R7 의 새 부속 명령 뒤에 `config` 의 `help` 만 고친다 |
-| `scripts/setup-qg.sh` | `--suite-lock` 갈래(값 없음 · 절대경로 · 부모 폴더 검사 — 약 94–112행) · 도움말 · 잠금 자리 파일(R7). 통째 끄기 갈래 지움(#347). `--answered` 갈래(약 85–93행)와 `*)` 갈래(약 175–179행)는 그대로 — 값 하나를 셸이 나눈 낱말 그대로 받는다 | 모르는 인자 갈래의 빈칸 경로 안내(Task 8 — 설계 답을 기다림) | 지휘자의 다시 부르기 규칙(`plugins/spec-distill/skills/epic-conductor/references/qg-review.md` 약 142행 — 멈춘 줄이 이름으로 든 인자가 `--answered` · `--suite-lock` 이면 그 인자와 값을 빼고 다시 부른다)과 호출 줄의 안내(같은 파일 약 17행 — 「qg 는 인자 글을 셸이 나눈 대로 읽는다」 · `--suite-lock` 값은 작은따옴표로 감싼다)에 걸리지 않게 한다. 그 파일은 spec-distill 이라 이 계획이 고치지 않는다 |
+| `scripts/setup-qg.sh` | `--suite-lock` 갈래(값 없음 · 절대경로 · 부모 폴더 검사 — 약 94–112행) · 도움말 · 잠금 자리 파일(R7). 통째 끄기 갈래 지움(#347). `--answered` 갈래(약 85–93행)와 `*)` 갈래(약 175–179행)는 그대로 — 값 하나를 셸이 나눈 낱말 그대로 받는다 | 모르는 인자 갈래의 빈칸 경로 둘째 줄(Task 8) | 지휘자의 다시 부르기 규칙(`plugins/spec-distill/skills/epic-conductor/references/qg-review.md` 약 142행 — 멈춘 줄이 이름으로 든 인자가 `--answered` · `--suite-lock` 이면 그 인자와 값을 빼고 다시 부른다)과 호출 줄의 안내(같은 파일 약 17행 — 「qg 는 인자 글을 셸이 나눈 대로 읽는다」 · `--suite-lock` 값은 작은따옴표로 감싼다)에 걸리지 않게 한다. 그 파일은 spec-distill 이라 이 계획이 고치지 않는다 |
 | `tests/test_intent_critic.py` · `test_intent_return.py` · `test_intent_critic_wiring.sh` · `test_setup_qg.sh` | 칸 사본 · 대조 · I7 문장 · here-doc 이름 자리(`tests/lib/verdict_fence.py` 의 `fill_heredoc` — `<이름>_<8 hex>` 꼴) · `--suite-lock` 시험의 `check_refused` 도우미(R7). 스위치 시험은 「은퇴한 끄기를 듣지 않는다」 시험으로 바뀌었다(`TestGate.test_retired_switches_do_not_skip` 등 — #347). `test_intent_return.py` 의 `GLOBAL` · `STAGE`(= `tic.KILL`) 상수는 은퇴한 이름으로 남아 있다 | 새 케이스 더함(Task 1–8) | 이 계획의 테스트가 reference 펜스를 뽑을 때는 `fill_heredoc` 꼴을 쓴다. 새 시험은 은퇴한 끄기 변수를 켜는 갈래를 쓰지 않는다 |
 | `tests/test_other_teams.py` | 바뀌지 않음. 열린 PR #352 가 고칠 예정 — `_work_once` · `_collect_once`(클래스마다 한 번 계산해 깊은 복사로 내줌) · `_assert_unpatched`(mock 안에서 그 도우미를 부르면 실패) 를 더하고, `test_entry_fields` 등(약 231–305행)과 `TestCollectGitForms`(약 1160 · 1196행)의 호출을 그 도우미로 바꾼다 | Task 9 · 10 · 11 의 새 시험 · 고치는 기존 시험 · 픽스처 | #352 가 먼저 머지되면: mock 을 쓰는 새 시험은 그 도우미를 부르지 않고, 공유 리포를 바꾸는 시험은 `_fresh()` 사본을 쓴다(메모가 바뀐 리포의 옛 값을 낸다). 새 모듈 함수(`_unpushed`)를 mock 하는 시험이 메모 도우미를 거치면 `_MEMO_PATH` 에 그 함수를 더한다 |
 | `README.md` · `CHANGELOG.md` · `plugin.json` | 18.0.0(#347) · 18.1.0(R7). R9 가 먼저 18.1.1 로 머지될 예정 | 판 · 항목(Task 13) | 머지 때 기본 브랜치 위의 다음 minor — 지휘자가 준다(임시 18.2.0) |
@@ -133,14 +135,14 @@
 | `intent_critic.py render` 명령줄 | 남긴 글 도출 · 묶음의 꼴 · 결과 줄 · `commit` 값 · 화면 출력이 결과 줄로 끝남 | 결과 파일 · 돌려주는 꼴 · 표준 출력 / 사람이 그 묶음을 실제로 보는지(reference 문장으로 지킴) | `tests/test_intent_return.py`(케이스 더함) |
 | `intent_answers.py` 함수 | 라벨 칸 무력화 · 답 파일 읽기 상한 · 값의 종류 · 답 폴더 알림 · 넘겨받은 답의 열쇠 · 입출력 오류 · 연 뒤 다시 보기 | 반환값 · 공시 / 다른 프로세스의 실제 경합(링크 바꿔치기는 연 뒤 크기 · 종류 검사로 잰다) | `tests/test_intent_critic.py` · `tests/test_intent_handed.py`(케이스 더함) |
 | 의도 점검 reference 문장 | 답 기록 문단 · `record` 출력 표 두 행 · 머리말 첫 줄 · I7 의 묶음 보이기와 할 일 둘 | 문장의 가장 짧은 낱말 / 모델이 실제로 따르는지 | `tests/test_intent_critic_wiring.sh`(케이스 더함) |
-| 세션 파일 꼴 문서 · README | 새 결과 줄 · `commit` 새 값 · `묻지 않음` 뜻 · 고정 줄 · 빈칸 경로 안내(Task 8 — 설계 답을 기다림) · 넘겨받은 답의 사유 여섯 | 문서 글자 / — | `tests/test_intent_return.py`(`TestReturnDoc` — 코드 상수에서 도출) · `tests/test_intent_critic_wiring.sh` |
-| `setup-qg.sh` | 빈칸 경로 멈춤의 안내(Task 8 — 설계 답을 기다림) | 스크립트 출력 · 종료 코드 / 지휘자 담당자가 그 줄을 어떻게 읽는지 | `tests/test_setup_qg.sh`(케이스 더함) |
+| 세션 파일 꼴 문서 · README | 새 결과 줄 · `commit` 새 값 · `묻지 않음` 뜻 · 고정 줄 · 빈칸 경로 안내(Task 8) · 넘겨받은 답의 사유 여섯 | 문서 글자 / — | `tests/test_intent_return.py`(`TestReturnDoc` — 코드 상수에서 도출) · `tests/test_intent_critic_wiring.sh` |
+| `setup-qg.sh` | 빈칸 경로 멈춤의 둘째 줄 · 감싼 경로 받기(Task 8) | 스크립트 출력 · 종료 코드 / 지휘자 담당자가 그 줄을 어떻게 읽는지 | `tests/test_setup_qg.sh`(케이스 더함) |
 | `other_teams.collect` | 올리지 않은 브랜치 · 앞섬 · 갈라짐(범위 안 · 밖) · 가르는 물음 실패 · 조상 물음 실패 · 수 줄 · 읽지 못한 문서 사유 · 브랜치 목록 실패 · 0개 실행 | 임시 리포의 기록 글 / 원격을 실제로 받는 경우(이 단계는 받지 않는다) | `tests/test_other_teams.py`(케이스 더함 · 픽스처 고침) |
 | `intent_origin` 함수 · `prepare` | 시간 한도 사유 · 표지 없는 원문 · 머리를 못 읽은 문서 · 리뷰 기록 빼기 · 좁은 리뷰의 넓이 글 | 반환값 · 공시 · scope 칸 / — | `tests/test_intent_wide.py` · `tests/test_intent_critic.py`(케이스 더함) |
 
 ## AC 대조
 
-AC1 · AC4 → Task 1 / AC2 · AC26 → Task 4 / AC3 → Task 3 · 5 / AC5 · AC7 · AC8 · AC9 → Task 2 / AC6 → Task 8(설계 답을 기다림) / AC10 → Task 5 / AC11 → Task 9 · 10 / AC12 · AC13 · AC14 → Task 11 / AC15 · AC16 · AC17 · AC18 · AC19 → Task 12(AC19 의 도움말은 Task 7) / AC20 → Task 1(T2 — 스위치 케이스는 준비 파일 못 읽음으로) · 7(T1 · T5 둘째 · T7 둘째 — T5 첫째는 동작이 은퇴해 해당 없음) · 9(T4 둘째) · 11(T4 첫째 · T6 · T7 첫째) · 12(T3) / AC21 → Task 2(5 · 6) · 6(18) · 7(11 · 14) · 13(PR 본문 표) / AC22 → Task 13 / AC23 → Task 3 · 4 / AC24 → Task 3 · 4 · 5 / AC25 → Task 3 / AC27 → Task 6 / AC28 → Task 10 / AC29 → Task 9.
+AC1 · AC4 → Task 1 / AC2 · AC26 → Task 4 / AC3 → Task 3 · 5 / AC5 · AC7 · AC8 · AC9 → Task 2 / AC6 → Task 8 / AC10 → Task 5 / AC11 → Task 9 · 10 / AC12 · AC13 · AC14 → Task 11 / AC15 · AC16 · AC17 · AC18 · AC19 → Task 12(AC19 의 도움말은 Task 7) / AC20 → Task 1(T2 — 스위치 케이스는 준비 파일 못 읽음으로) · 7(T1 · T5 둘째 · T7 둘째 — T5 첫째는 동작이 은퇴해 해당 없음) · 9(T4 둘째) · 11(T4 첫째 · T6 · T7 첫째) · 12(T3) / AC21 → Task 2(5 · 6) · 6(18) · 7(11 · 14) · 13(PR 본문 표) / AC22 → Task 13 / AC23 → Task 3 · 4 / AC24 → Task 3 · 4 · 5 / AC25 → Task 3 / AC27 → Task 6 / AC28 → Task 10 / AC29 → Task 9.
 
 ---
 
@@ -164,7 +166,7 @@ AC1 · AC4 → Task 1 / AC2 · AC26 → Task 4 / AC3 → Task 3 · 5 / AC5 · AC
 - [ ] **Step 1: 기본 브랜치를 합친 뒤 같은 자리를 다시 본다**
 
 Run: `git fetch origin main && git merge-base --is-ancestor origin/main HEAD || git merge --no-ff origin/main`(충돌이면 멈춰 보고). 그 뒤 위 자리마다 `grep -n` 한 줄씩(예: `grep -n 'def _same_name_drops' plugins/quality-gates/scripts/other_teams.py` · `grep -n 'QG_INTENT_ANSWERS' plugins/quality-gates/skills/quality-pipeline/references/intent-critic.md` · `grep -n 'blocked = ' plugins/quality-gates/scripts/intent_critic.py`). R9(`feature/conductor-qg-review-edges`)가 머지됐으면 `state-file-format.md` 의 그 문단이 든 이름이 이 계획이 바꾸는 이름과 겹치지 않는지 본다. 열린 PR #352 가 머지됐으면 `grep -n '_work_once\|_assert_unpatched' plugins/quality-gates/tests/test_other_teams.py` 로 도우미를 확인한다. 판 칸은 `git diff origin/main -- plugins/quality-gates/.claude-plugin/plugin.json` 으로 기본 브랜치 쪽 판을 본다.
-Expected: 위 자리는 뜻이 그대로다. 동작이 달라진 자리가 있으면 멈춰 보고한다(줄 번호만 달라졌으면 진행). Task 8 의 설계 답이 아직이면 Task 8 만 건너뛰고 나머지를 진행한다.
+Expected: 위 자리는 뜻이 그대로다. 동작이 달라진 자리가 있으면 멈춰 보고한다(줄 번호만 달라졌으면 진행).
 
 ---
 
@@ -199,7 +201,7 @@ def test_mismatched_label_wrong_choice_kept(self):   # AC1 — 지금 동작 그
     # pick: 잘못 골랐다 → wrong_choice True
 def test_mismatched_label_text_below_kept(self):     # AC1
     # 번호 맞고 정체 틀린 머리 + pick: 잘못 골랐다 + 그 아래 "이유 한 줄" → answer_text ["이유 한 줄"] · wrong_choice True
-def test_typed_wrong_choice_survives_unreadable_plan(self):   # T2 — 설계 답을 기다림(권하는 길로 썼다): 은퇴한 스위치 케이스 대신
+def test_typed_wrong_choice_survives_unreadable_plan(self):   # T2 — 은퇴한 스위치 케이스 대신(설계 D65)
     # intent-plan.txt 를 지움 + 맞는 머리 pick: typed "잘못 골랐다 — 이유\n둘째 줄"
     # → 돌려주는 꼴의 그 행: state "답 기록 실패" · answer "잘못 골랐다" · wrong_choice True · answer_text 두 줄
     #   · failure "준비 파일(intent-plan.txt)을 읽지 못함"(결과 줄은 셀 수 없음이어도 행은 있다)
@@ -456,7 +458,7 @@ def test_render_last_line_is_result_line(self):       # AC27 끝 문장
 
 ### Task 7: intent_critic.py 의 나머지 제안 · 테스트 틈(§6 · AC19 도움말 · AC20 T1 · T5 둘째 · T7 둘째 · AC21 11 · 14 · 제안 7 · 8 · 9 · 12 · 13 · 19 · 20)
 
-T5 의 첫째(범위 모드의 스위치 한 줄)는 **설계 답을 기다림(권하는 길로 썼다)** — 의도 점검 끄기가 은퇴해(#347) 범위 모드 `record` 가 스위치 줄을 낼 길이 없다. 옛 계획의 `test_range_switch_record_line` 과 그 변이(「범위 모드 스위치 공시 줄을 지움」)를 뺐다. 범위 모드 `record` 가 아무 줄 없이 `record: 0` 으로 끝나는 지금 동작은 `test_intent_critic.py` 의 `test_record_range_mode_writes_nothing` 이 이미 잠근다 — 새 시험을 더하지 않는다.
+T5 의 첫째(범위 모드의 스위치 한 줄)는 해당 없음이다(설계 D65 — PR 본문에 적는다) — 의도 점검 끄기가 은퇴해(#347) 범위 모드 `record` 가 스위치 줄을 낼 길이 없다. 옛 계획의 `test_range_switch_record_line` 과 그 변이(「범위 모드 스위치 공시 줄을 지움」)를 뺐다. 범위 모드 `record` 가 아무 줄 없이 `record: 0` 으로 끝나는 지금 동작은 `test_intent_critic.py` 의 `test_record_range_mode_writes_nothing` 이 이미 잠근다 — 새 시험을 더하지 않는다.
 
 **Files:**
 - Modify: `plugins/quality-gates/scripts/intent_critic.py`(`_prepare` 의 입력 크기 · `_why` · `config` 도움말 · 주석 · 독스트링)
@@ -486,11 +488,9 @@ T5 의 첫째(범위 모드의 스위치 한 줄)는 **설계 답을 기다림(�
 
 ---
 
-### Task 8: `--answered` 빈칸 경로(§1 · AC6) — **설계 답을 기다림**
+### Task 8: `--answered` 빈칸 경로(§1 · AC6 · D64 · D66)
 
-**설계 답이 오기 전에는 이 과제를 구현하지 않는다**(Task 0 Step 1 의 Expected). 옛 계획대로 멈춤 문구에 `--answered` 를 넣으면 값 조각 멈춤의 줄에 `--answered` 가 이름으로 들어가, 지휘자 담당자가 R7 의 다시 부르기 규칙(`qg-review.md` 약 142행)대로 `--answered` 를 빼고 다시 불러 답 이어지기 없이 돌고 「깔린 quality-gates 가 `--answered` 를 모른다」 는 틀린 까닭을 보고할 수 있다. 또 `setup-qg.sh` 는 작은따옴표로 감싼 빈칸 경로를 이미 한 인자로 받아(Task 0), 설계 §1 · Non-goal 의 「받지 못한다 — 빈칸 없는 경로로 옮겨 넘긴다」 를 README 에 적으면 같은 호출 줄의 `--suite-lock` 안내(「작은따옴표로 감싼다」)와 반대로 선다. 길 셋(A · B · C)과 권하는 길은 계획 담당자 보고(지휘 자원 `report/R8/plan-report-2.md` 의 「설계에 닿는다」 1)에 있다.
-
-아래는 권하는 길 **A**(감싸지 않은 빈칸 경로는 뒷조각에서 멈추고, 멈춤은 `--answered` · `--suite-lock` 이름 없이 「경로에 빈칸이 있었다면 작은따옴표로 감싸 한 인자로 넘긴다」 를 말한다)로 정해졌을 때의 걸음이다. B 로 정해지면 Step 1 의 `answered_space_message` · Step 3 의 `setup-qg.sh` 고침을 빼고 README 문장만 남긴다. C 로 정해지면 옛 계획(`--answered` 를 든 문구)으로 돌아가되 지휘 절차 쪽 수리가 먼저 머지된 뒤 시작한다.
+감싸지 않은 빈칸 경로는 뒷조각에서 멈추고, 멈춤은 `--answered` · `--suite-lock` 이름 없이 「앞 경로 값에 빈칸이 있었다면 작은따옴표로 감싸 한 인자로 넘긴다」 를 말한다(설계 D64 — 길 A). 둘째 줄은 바로 앞 낱말이 `--answered` 의 값이었을 때만 낸다(D66). 옛 계획처럼 멈춤 문구에 `--answered` 를 넣으면 지휘자 담당자가 R7 의 다시 부르기 규칙(`qg-review.md` 약 142행)대로 `--answered` 를 빼고 다시 불러 답 이어지기 없이 돌 수 있어 쓰지 않는다. 감싼 빈칸 경로는 지금도 한 인자로 받는다(Task 0).
 
 **Files:**
 - Modify: `plugins/quality-gates/scripts/setup-qg.sh`(`--answered)` 갈래 · `*)` 갈래 — 약 85–93 · 175–179행)
@@ -498,8 +498,8 @@ T5 의 첫째(범위 모드의 스위치 한 줄)는 **설계 답을 기다림(�
 - Modify: `plugins/quality-gates/skills/quality-pipeline/references/intent-critic.md`(I2 의 `QG_INTENT_ANSWERED` 불릿 — 약 75행 — 에 「감싼 따옴표는 벗긴 경로」)
 - Test: `plugins/quality-gates/tests/test_setup_qg.sh` · `plugins/quality-gates/tests/test_intent_critic_wiring.sh`
 
-**Interfaces(길 A):**
-- Produces: `--answered` 의 값을 소비한 직후 `AFTER_PATH_VALUE=1`, 다른 갈래를 지날 때마다 0. `*)` 갈래는 첫 줄(`❌ 모르는 인자다(Unknown argument): <인자>`)을 지금 그대로 내고, `AFTER_PATH_VALUE=1` 이면 둘째 줄로 `   앞 경로 값에 빈칸이 있었다면 작은따옴표로 감싸 한 인자로 넘긴다` 를 더한다(rc 1 그대로 · 두 줄 모두 `--answered` · `--suite-lock` 글자를 갖지 않는다). README 문장: `경로에 빈칸이 있으면 작은따옴표로 감싸 넘긴다 — 감싸지 않으면 뒷조각이 모르는 인자로 읽혀 시작에서 멈춘다`. 표시를 `--suite-lock` · `--origin` 의 값 뒤에도 세울지는 설계 답의 몫이다(정해지지 않으면 `--answered` 만).
+**Interfaces:**
+- Produces: `--answered` 의 값을 소비한 직후 `AFTER_PATH_VALUE=1`, 다른 갈래를 지날 때마다 0. `*)` 갈래는 첫 줄(`❌ 모르는 인자다(Unknown argument): <인자>`)을 지금 그대로 내고, `AFTER_PATH_VALUE=1` 이면 둘째 줄로 `   앞 경로 값에 빈칸이 있었다면 작은따옴표로 감싸 한 인자로 넘긴다` 를 더한다(rc 1 그대로 · 두 줄 모두 `--answered` · `--suite-lock` 글자를 갖지 않는다). README 문장: `경로에 빈칸이 있으면 작은따옴표로 감싸 넘긴다 — 감싸지 않으면 뒷조각이 모르는 인자로 읽혀 시작에서 멈춘다`. 표시는 `--answered` 의 값 뒤에만 세운다 — `--suite-lock` · `--origin` 의 값 뒤에는 세우지 않는다(D66).
 
 - [ ] **Step 1: 실패하는 시험** — `answered_space_hint`(`--ensure --answered /tmp/a b.yaml` 꼴 → rc 1 · stderr 첫 줄이 `❌ 모르는 인자다(Unknown argument): b.yaml` · 둘째 줄에 `작은따옴표로 감싸` · stderr 어디에도 `--answered` · `--suite-lock` 없음) · `answered_quoted_path_accepted`(빈칸 든 실제 경로를 한 낱말로 넘긴 `--ensure --answered "<빈칸 든 경로>"` → rc 0 — 지금 동작을 잠근다) · `unknown_arg_plain`(`--ensure bogus` → 지금 두 줄 그대로 · 감싸기 안내 없음 — 짝) · README 문장 단언과 I2 불릿 단언(`test_intent_critic_wiring.sh` 에 한 줄씩 — 「받지 못한다」 가 `--answered` 문단에 없음도 함께).
 - [ ] **Step 2: 실패를 본다** — Run: `bash plugins/quality-gates/tests/test_setup_qg.sh`.
@@ -655,4 +655,4 @@ Task 9–11 은 `tests/test_other_teams.py` 를 고친다. 열린 PR #352 가 �
   - 리뷰어의 AC 보고는 git 이 추적하지 않는 파일(`.claude/` 아래, `git check-ignore -q` 로 확인)에 그대로 적는다.
 - [ ] **Step 3: 미룸 표를 고친다** — 리뷰 보고의 「미룸」 · 「빠짐」 과 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 더해 커밋한다(`docs(spec): R8 미룸 표 — 구현 대조`).
 - [ ] **Step 4: 구현 대조를 돌려 경고를 사용자에게 보인다** — PR 을 만들기 전에: `python3 <spec-distill 캐시>/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-24-qg-answer-record-edges-design.md <Step 2 의 보고 파일>`.
-- [ ] **Step 5: PR 본문** — Task 13 Step 4 의 표들(state-file-format.md 절 포함)과 설계 Constraints 의 「여섯」 이 일곱이라는 보고 한 줄(설계 글자는 고치지 않았다), 그리고 AC20 의 T2 · T5 칸 처리(T2 의 스위치 케이스는 준비 파일 못 읽음으로 바꿨고 T5 의 스위치 한 줄은 동작이 은퇴해 해당 없음 — 설계 답대로) 한 줄.
+- [ ] **Step 5: PR 본문** — Task 13 Step 4 의 표들(state-file-format.md 절 포함)과 설계 Constraints 의 「여섯」 이 일곱이라는 보고 한 줄(설계 글자는 고치지 않았다), 그리고 AC20 의 T2 · T5 칸 처리(T2 의 스위치 케이스는 준비 파일 못 읽음으로 바꿨고 T5 의 스위치 한 줄은 동작이 은퇴해 해당 없음 — 설계 D65) 한 줄.
