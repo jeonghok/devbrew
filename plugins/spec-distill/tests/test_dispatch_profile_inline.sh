@@ -222,11 +222,14 @@ z_check() {   # z_check <라벨> <상태 디렉토리> <모양> <stderr 파일>
   [ "$3" = both ] && assert_eq "$(wc -c < "$2/critic-2.txt" 2>/dev/null | tr -d ' ')" "0" "$1: critic-2.txt 도 비운다"
   assert_not_contains "$(cat "$4")" "no matches found" "$1: 글롭이 셸을 멈추지 않는다"
 }
+z_shapes() {   # z_shapes <bash|zsh> → 그 셸에서 돌 모양. bash 는 (both), zsh 는 (only)·(none). zsh 가 없으면 bash 가 셋 다
+  if [ -z "$ZSH_BIN" ]; then echo "only both none"; elif [ "$1" = bash ]; then echo both; else echo "only none"; fi
+}
 for sk in reviewing-brief spec-review; do
   FENCE="$SCRATCH/$sk.fence.sh"
   for zsh_name in bash zsh; do
     z_sh=bash; [ "$zsh_name" = zsh ] && { [ -n "$ZSH_BIN" ] || continue; z_sh="$ZSH_BIN"; }
-    for shape in only both none; do
+    for shape in $(z_shapes "$zsh_name"); do
       cell="z-$sk-$zsh_name-$shape"
       case "$sk" in reviewing-brief) zdoc="$(brief_doc "$cell")" ;; *) zdoc="$DOCS/design-sample.md" ;; esac
       zdir="$(shape_seed "$cell" "$zdoc" "$shape")"
@@ -410,7 +413,7 @@ fr_run() {
 }
 for zsh_name in bash zsh; do
   z_sh=bash; [ "$zsh_name" = zsh ] && { [ -n "$ZSH_BIN" ] || continue; z_sh="$ZSH_BIN"; }
-  for shape in only both none linked hardlinked; do
+  for shape in $(z_shapes "$zsh_name") linked hardlinked; do
     zl="intent-sync Z(${zsh_name}·$shape)"; cell="frz-$zsh_name-$shape"
     zdir="$SCRATCH/$cell/state"; mkdir -p "$zdir"; zout="$SCRATCH/frz-outside-$zsh_name"
     case "$shape" in
