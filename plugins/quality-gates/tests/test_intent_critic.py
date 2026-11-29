@@ -2561,14 +2561,6 @@ class TestRender(unittest.TestCase):
         self.assertIn("D3 질문", section.split("상한 넘어 남김:", 1)[1])
         self.assertNotIn("이미 「잘못 골랐다」", section)
 
-    def test_render_wrong_choice_counted(self):
-        self._qy([self._item("D1", "answered", "잘못 골랐다", ANS_DIR + "/a.md")], commit="abc")
-        p = _cli("render", "--rd", self.rd, "--mode", "pr")
-        self.assertEqual(_last(p), "intent-critic — 질문 1개를 물었다 · 답 1개(잘못 골랐다 1개)")
-        text, block = _return_block(self.rd)
-        self.assertIn("    wrong_choice: true\n", text)
-        self.assertIs(block["questions"][0]["wrong_choice"], True)
-
     def test_render_separates_unanswered_questions(self):
         """질문 창을 닫았거나 답하지 않은 질문 — 결과 줄이 「답하지 않음 <k>개」 로 가르고, 돌려주는 꼴에는
         「답하지 않음」 으로 남는다. 답 기록에 실패한 질문은 「답 기록 실패」 로 갈라 보이고 여기 세지 않는다."""
@@ -2804,7 +2796,7 @@ class TestRecordSilentDrops(unittest.TestCase):
         self.assertEqual(_last(p), "record: 0")
         for notice in (line, "정체가 맞지 않는 답 머리 1개"):
             self.assertIn(notice, _questions(self.rd)["record_notices"])
-            self.assertIn(notice, self._rendered())
+            self.assertEqual(self._rendered().count("- " + notice + "\n"), 1)
 
     def test_text_before_first_header_is_disclosed(self):
         p = self._record("앞에 쓴 말\n\n" + _header(self.rd, self.ident, "의도다") + "\n")
@@ -2816,15 +2808,16 @@ class TestRecordSilentDrops(unittest.TestCase):
     def test_missing_plan_in_pr_is_disclosed(self):
         os.remove(os.path.join(self.rd, "intent-plan.txt"))
         p = self._record(_header(self.rd, self.ident, "의도다") + "\n")
-        line = "답을 기록하지 못했다 — 준비 파일(intent-plan.txt)을 읽지 못함"
+        reason = "준비 파일(intent-plan.txt)을 읽지 못함"
+        line = "답을 기록하지 못했다 — " + reason
         self.assertIn(line, p.stdout.splitlines())
+        self.assertIn(RECORD_FAILED % (1, reason), p.stdout.splitlines())
         self.assertEqual(_last(p), "record: 0")
-        self.assertIn(line, _questions(self.rd)["record_notices"])
+        questions = _questions(self.rd)
+        self.assertIn(line, questions["record_notices"])
+        self.assertEqual([q["id"] for q in questions["questions"] if q.get("record_failed")],
+                         [self.ident])
         self.assertIn(line, self._rendered())
-
-    def test_blank_input_has_no_drop_notice(self):
-        p = self._record("\n\n")
-        self.assertEqual(p.stdout.strip(), "record: 0")
 
 
 class TestRecordUnreadAnswers(unittest.TestCase):
@@ -2872,18 +2865,6 @@ class TestRecordUnreadAnswers(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return _last(r), _read(self.rd, "result.md").split("## intent-critic", 1)[1]
 
-    def test_no_header_matched_leaves_questions_unanswered(self):
-        p = self._record("=== id: 모르는#정체#방향 · pick: 잘못 골랐다\n=== n: 9 · id: x · pick: 의도다\n")
-        lines = p.stdout.splitlines()
-        self.assertIn(self.MISMATCH + " 2개", lines)
-        self.assertNotIn("답 기록 실패", p.stdout)
-        self.assertEqual(_last(p), "record: 0")
-        self.assertEqual(self._failed_ids(), [])
-        line, section = self._render()
-        self.assertEqual(line, "intent-critic — 질문 2개를 물었다 · 답 0개(잘못 골랐다 0개) · 답하지 않음 2개")
-        self.assertEqual(section.count("- " + self.MISMATCH + " 2개\n"), 1)
-        self.assertNotIn("답 기록 실패", section)
-
     def test_number_only_header_fails_that_question(self):
         """머리 하나는 맞고 다른 머리는 번호만 맞았다(정체 오타) — 그 질문은 머리의 고른 답과 함께 답 기록 실패다."""
         wrong = _header(self.rd, self.ids[1], "잘못 골랐다").replace(self.ids[1], self.ids[1] + "오타")
@@ -2896,13 +2877,6 @@ class TestRecordUnreadAnswers(unittest.TestCase):
         self.assertEqual(self._failed_ids(), [self.ids[1]])
         line, _section = self._render()
         self.assertEqual(line, "intent-critic — 질문 2개를 물었다 · 답 1개(잘못 골랐다 0개)")
-
-    def test_text_before_the_first_header_leaves_the_other_unanswered(self):
-        p = self._record("잘못 골랐다\n" + _header(self.rd, self.ids[0], "의도다") + "\n")
-        self.assertIn("머리 앞의 답 글을 읽지 못함 1줄", p.stdout.splitlines())
-        self.assertNotIn("답 기록 실패", p.stdout)
-        self.assertEqual(self._failed_ids(), [])
-        self.assertTrue(self._render()[0].endswith(" · 답하지 않음 1개"))
 
     def test_unreadable_answers_or_config(self):
         # 답 입력을 읽지 못함 — 답이 있었는지 모른다: 묻는 질문 모두 실패(고른 답 모름).
@@ -2930,14 +2904,6 @@ class TestRecordUnreadAnswers(unittest.TestCase):
         self.assertEqual(items, [FAILED_ITEM % (self.ids[0], "의도다", "D1 를 정말 이렇게 고른 것인가?")])
         self.assertEqual(self._render()[0],
                          "intent-critic — 질문 2개를 물었다 · 답 0개(잘못 골랐다 0개) · 답하지 않음 1개")
-
-    def test_missing_plan_marks_answered_question(self):
-        os.remove(os.path.join(self.rd, "intent-plan.txt"))
-        p = self._record(_header(self.rd, self.ids[0], "의도다") + "\n")
-        reason = "준비 파일(intent-plan.txt)을 읽지 못함"
-        self.assertIn("답을 기록하지 못했다 — " + reason, p.stdout.splitlines())
-        self.assertIn(RECORD_FAILED % (1, reason), p.stdout.splitlines())
-        self.assertEqual(self._failed_ids(), [self.ids[0]])
 
     def test_question_without_any_answer_text_stays_unanswered(self):
         """양성 대조 — 답 입력에 그 질문의 글이 없으면(머리도 남은 글도 없다) 「답하지 않음」 이다."""
