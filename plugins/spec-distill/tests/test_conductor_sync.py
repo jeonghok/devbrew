@@ -867,13 +867,21 @@ class Steps(SyncRepo):
 
 
 class Workers(SyncRepo):
-    def test_session_workers(self):
+    def put_rows(self, *cells_list):
+        """SID 로 표지를 잡고 「살아 있는 agent」 줄을 둔다 — 케이스 끝에 SID 로 지운다."""
         self.assertEqual(self.ledger("claim", "--roadmap", RM, "--session", SID)[0], 0)
-        for cells in ("plan-e1 · E1 · 계획 · /wt/e1 · t", "sub-x · E1 · 구현 · /wt/x · t", "done-w · E1 · 구현 · /wt/d · t"):
+        for cells in cells_list:
             self.assertEqual(self.ledger("add", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
                                          "--cells", cells)[0], 0)
             self.addCleanup(self.ledger, "drop", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
                             "--where", "이름=" + cells.split(" · ")[0])
+
+    def put_terms(self, terms):
+        self.hc_json.write_text(json.dumps({"hidden_finished": 0, "terminals": terms}), encoding="utf-8")
+        self.addCleanup(self.hc_json.write_text, json.dumps({"terminals": []}), encoding="utf-8")
+
+    def test_session_workers(self):
+        self.put_rows("plan-e1 · E1 · 계획 · /wt/e1 · t", "sub-x · E1 · 구현 · /wt/x · t", "done-w · E1 · 구현 · /wt/d · t")
         terms = [{"address": "t9b", "name": "plan-e1", "parent": ME, "state": "live", "status": "working"},
                  {"address": "t9c", "name": "stray", "parent": ME, "state": "live", "status": "idle"},
                  {"address": "t8z", "name": "sub-x", "parent": "t1a", "state": "live", "status": "working"},
@@ -881,16 +889,16 @@ class Workers(SyncRepo):
                   "exit_code": 0},   # 머지 앞 리뷰 지적 2 — 끝난 내 자식은 살아 있는 자식이 아니다
                  {"address": "t9e", "name": "gone-x", "parent": ME, "state": "finished", "status": None, "exit_code": 1},
                  {"address": ME, "name": "leader", "state": "live", "status": "working"}]
-        self.hc_json.write_text(json.dumps({"hidden_finished": 0, "terminals": terms}), encoding="utf-8")
-        self.addCleanup(self.hc_json.write_text, json.dumps({"terminals": []}), encoding="utf-8")
+        self.put_terms(terms)
         log = self.t / "hc.log"
         env = dict(self.env, HC_TERMINAL_ID=ME, FAKE_HC_LOG=str(log))
         rc, out, err = self.sync(env=env)
         self.assertEqual(rc, 0, out + err)
-        self.assertIn("\n세션 담당자 — 이상: 표 3 · 내 자식 2 · 어긋남 3\n", out)
-        self.assertIn("\n    견줄 줄: sub-x · E1 · 구현\n", out)
-        self.assertIn("\n    견줄 줄: done-w · E1 · 구현\n", out)   # 터미널이 끝난 담당자의 표 줄
-        self.assertNotIn("t9e", out)   # 표에 없는 끝난 터미널은 「표에 없는 내 자식」 이 아니다
+        self.assertIn("\n세션 담당자 — 이상: 표 3 · 내 자식 2 · 어긋남 4\n", out)
+        self.assertIn("\n    다른 터미널의 리더가 띄운 담당자 — 이 세션은 지시하거나 닫지 못한다: sub-x · E1 · 구현 · 부모 t1a\n", out)
+        self.assertIn("\n    지울 줄(터미널 끝남): done-w · E1 · 구현 · 결과: 에픽 보고 폴더 없음\n", out)   # 터미널이 끝난 담당자의 표 줄
+        self.assertNotIn("견줄 줄", out)   # 목록에 이름이 있는 줄은 견줄 줄이 아니다
+        self.assertIn("\n    표에 없는 끝난 내 자식: t9e gone-x\n", out)   # 걸음 1 지시서 — 보고 닫거나 표에 올린다
         self.assertIn("\n    표에 없는 내 자식: t9c stray idle\n", out)
         self.assertNotIn("plan-e1", out)
         self.assertEqual(log.read_text(encoding="utf-8").split("\n")[0], "ls --json --all")
@@ -899,6 +907,55 @@ class Workers(SyncRepo):
         rc, out, err = self.sync(env=nohc)
         self.assertEqual(rc, 0, out + err)
         self.assertIn("\n세션 담당자 — hc 없음 — 표의 줄 3 은 하니스 agent 목록과 견줄 줄\n", out)
+
+    def test_finished_worker_shows_report_files(self):   # 설계 §3.7 — 결과 파일이 있는지 보인다
+        self.put_rows("done-w · E1 · 구현 · /wt/d · t")
+        self.put_terms([{"address": "t9d", "name": "done-w", "parent": ME, "state": "finished", "status": None}])
+        rc, out, err = self.run_py(SCRIPTS / "conductor_ledger.py", "resource-dir", "--roadmap", RM, "--kind", "report",
+                                   "--name", "E1")
+        self.assertEqual(rc, 0, out + err)
+        rep = Path(out.strip().splitlines()[-1])
+        self.addCleanup(shutil.rmtree, str(rep), True)
+        for name in ("plan-e1.md", "done-w.md"):
+            (rep / name).write_text("보고\n", encoding="utf-8")
+        rc, out, err = self.sync(env=dict(self.env, HC_TERMINAL_ID=ME))
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("\n    지울 줄(터미널 끝남): done-w · E1 · 구현 · 결과: 에픽 보고 폴더의 파일 2개"
+                      "(같은 에픽의 앞 담당자 보고 포함 — 이 담당자 것인지는 이름으로 본다)\n", out)
+
+    def test_absent_name_is_compare_row(self):   # 설계 §3.6 — 하니스 하위 agent 줄은 이 대화의 목록과 견줄 줄
+        self.put_rows("sub-a · E1 · 구현 · /wt/a · t")
+        self.put_terms([{"address": ME, "name": "leader", "state": "live", "status": "working"}])
+        rc, out, err = self.sync(env=dict(self.env, HC_TERMINAL_ID=ME))
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("\n세션 담당자 — 이상: 표 1 · 내 자식 0 · 어긋남 1\n    견줄 줄: sub-a · E1 · 구현\n", out)
+
+    def test_same_name_live_wins(self):   # Review Focus 3 — 같은 이름이 여럿이면 live 를 먼저 본다
+        self.put_rows("plan-e1 · E1 · 계획 · /wt/e1 · t")
+        self.put_terms([{"address": "t9b", "name": "plan-e1", "parent": ME, "state": "finished", "status": None},
+                        {"address": "t9f", "name": "plan-e1", "parent": ME, "state": "live", "status": "working"}])
+        rc, out, err = self.sync(env=dict(self.env, HC_TERMINAL_ID=ME))
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("\n세션 담당자 — 표 1 · 내 자식 1 · 어긋남 0\n", out)
+
+    def test_unknown_state_is_shown(self):   # Review Focus 4 — 모르는 상태를 끝남이나 살아 있음으로 읽지 않는다
+        self.put_rows("plan-e1 · E1 · 계획 · /wt/e1 · t")
+        self.put_terms([{"address": "t9b", "name": "plan-e1", "parent": ME, "state": "paused", "status": None}])
+        rc, out, err = self.sync(env=dict(self.env, HC_TERMINAL_ID=ME))
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("\n세션 담당자 — 이상: 표 1 · 내 자식 0 · 어긋남 1\n    모르는 터미널 상태: plan-e1 · paused\n", out)
+
+    def test_same_terminal_after_clear_keeps_my_children(self):   # AC18 명령 쪽 — 세션 번호가 바뀌어도 터미널 주소가 같으면 내 자식
+        self.put_rows("plan-e1 · E1 · 계획 · /wt/e1 · t")
+        self.addCleanup(self.ledger, "claim", "--roadmap", RM, "--session", SID)   # 줄을 SID 로 지우기 전에 표지를 되찾는다
+        self.addCleanup(self.ledger, "release", "--roadmap", RM, "--session", OTHER)
+        self.put_terms([{"address": "t9b", "name": "plan-e1", "parent": ME, "state": "live", "status": "working"},
+                        {"address": ME, "name": "leader", "state": "live", "status": "working"}])
+        self.assertEqual(self.ledger("release", "--roadmap", RM, "--session", SID)[0], 0)
+        rc, out, err = self.sync(env=dict(self.env, HC_TERMINAL_ID=ME, DEVBREW_SPEC_DISTILL_SESSION_ID=OTHER))
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("\n표지 — 새로 잡았다\n", out)   # 넘겨받기 질문 없이 OTHER 가 빈 표지를 잡았다
+        self.assertIn("\n세션 담당자 — 표 1 · 내 자식 1 · 어긋남 0\n", out)
 
 
 class Team(SyncRepo):

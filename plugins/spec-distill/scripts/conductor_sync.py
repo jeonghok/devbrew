@@ -12,6 +12,9 @@
 끝나지 않은 일마다 서 있는 걸음과 지시서 · 머지 뒤 일이 남은 에픽 · 병렬 판단 줄 · 시각 줄이다.
 PR 캐시 구간이 캐시 줄의 칸을 하나라도 고쳤으면(갱신 때마다 바뀌는 확인한 때 · 쓴 세션만 뺀다) 끝 묶음은 작업 목록을 고친 캐시로 다시 센다(작업 목록 구간 줄은 처음 계산 그대로).
 다시 센 작업 목록이 실패하면 끝 묶음은 그 종료 코드와 표준 오류 줄을 낸다.
+세션 담당자 구간은 표의 줄마다 `hc ls --json --all` 의 같은 이름 터미널을 본다 — live 이고 부모가 지금 터미널이면 내 자식 ·
+live 인데 부모가 다르면 다른 터미널의 담당자 · finished 뿐이면 지울 줄(에픽 보고 폴더의 파일 수와 함께) · 그 밖의 상태는
+모르는 터미널 상태 · 목록에 이름이 없으면 견줄 줄(설계 §3.6 · §3.7).
 
 기계 상태 · 상태 브랜치는 직접 쓰지 않는다 — 쓰는 일은 부르는 스크립트(원장 · 상태 브랜치 · 현황)가 한다.
 표의 줄을 지우거나 터미널을 닫지 않는다 — 어긋난 줄을 낼 뿐이다.
@@ -52,7 +55,12 @@ INDENT = "    "
 PREFIX = "[spec-distill] "
 STAMP = "%Y-%m-%d %H:%M"
 AGENTS = "살아 있는 agent"
-HC_FINISHED = "finished"   # `hc ls --all` 이 함께 내는 끝난 터미널의 state — 살아 있는 내 자식으로 세지 않는다
+HC_LIVE = "live"           # `hc ls --all` 의 살아 있는 터미널 state — 이 값만 살아 있음으로 센다
+HC_FINISHED = "finished"   # `hc ls --all` 이 함께 내는 끝난 터미널의 state — 이 값뿐이면 「지울 줄」. 둘 밖의 값은 「모르는 터미널 상태」
+REPORT_KIND = "report"     # 에픽 보고 폴더의 자원 종류 — `<기계 상태 폴더>/files/report/<에픽>`(`ledger resource-dir --kind report`)
+REPORT_SEEN = ("결과: 에픽 보고 폴더의 파일 %d개"
+               "(같은 에픽의 앞 담당자 보고 포함 — 이 담당자 것인지는 이름으로 본다)")
+REPORT_NONE = "결과: 에픽 보고 폴더 없음"
 LEFT_ROWS = ("작업", "자원", AGENTS)   # 머지 뒤 일이 남았는지 보는 기계 상태 절(에픽 칸이 그 에픽인 줄) — 걸음 6 이 치우는 줄만 센다
 LEFT_KIND = "worktree"   # 자원 가운데 걸음 6 이 치우는 종류 — 보관 · 임시 · 옮김 폴더 같은 자원 줄은 세지 않는다(설계 §2)
 AGENTS_PER_EPIC = 9   # 계획 1 · 구현 1 · 통합 리뷰 1 · qg 담당자 4 · spec 리뷰 한 라운드의 리뷰어 2
@@ -401,29 +409,71 @@ def machine_of(root, roadmap):
         return None, str(exc)
 
 
-def seg_workers(machine, why):
+def report_of(root, roadmap, epic):
+    """에픽 보고 폴더 바로 아래의 일반 파일 수로 낸 「결과」 글 — 폴더를 만들지 않고 링크를 따라가지 않는다."""
+    try:
+        if not set(epic) <= L.NAME_CHARS or epic in ("", ".", ".."):
+            return REPORT_NONE   # `resource-dir` 이 만들지 않는 이름 — 그 폴더는 있을 수 없다
+        rep = L.mpath(root, roadmap).parent / L.FILES_DIR / REPORT_KIND / epic
+        if rep.is_symlink() or not rep.is_dir():
+            return REPORT_NONE
+        return REPORT_SEEN % sum(1 for p in rep.iterdir() if p.is_file() and not p.is_symlink())
+    except OSError as exc:
+        return "결과: 에픽 보고 폴더를 읽지 못했다 — %s" % type(exc).__name__
+
+
+def worker_line(row, same, me, root, roadmap):
+    """표의 한 줄과 같은 이름의 터미널들 — 어긋난 줄 하나(내 자식이면 None). 같은 이름이 여럿이면 live 를 먼저 본다."""
+    cells = "%s · %s · %s" % (row["이름"], row["에픽"], row["일"])
+    if not same:
+        return "견줄 줄: " + cells   # 목록에 이름이 없다 — 하니스 하위 agent 줄(설계 §3.6)
+    live = [t for t in same if t.get("state") == HC_LIVE]
+    if any(t.get("parent") == me for t in live):
+        return None
+    if live:
+        return "다른 터미널의 리더가 띄운 담당자 — 이 세션은 지시하거나 닫지 못한다: %s · 부모 %s" % (
+            cells, ", ".join(sorted({str(t.get("parent") or "(없음)") for t in live})))
+    odd = []
+    for t in same:
+        if t.get("state") != HC_FINISHED and str(t.get("state")) not in odd:
+            odd.append(str(t.get("state")))
+    if odd:
+        return "모르는 터미널 상태: %s · %s" % (row["이름"], ", ".join(odd))
+    return "지울 줄(터미널 끝남): %s · %s" % (cells, report_of(root, roadmap, row["에픽"]))
+
+
+def seg_workers(machine, why, root, roadmap):
     if machine is None:
         anomaly("세션 담당자", "기계 상태를 읽지 못했다", [why])
         return
     rows = machine[AGENTS]
-    me = os.environ.get("HC_TERMINAL_ID")
+    me = NOTE.terminal_here()
     if not (shutil.which("hc") and me):
         segment("세션 담당자", "hc 없음 — 표의 줄 %d 은 하니스 agent 목록과 견줄 줄" % len(rows))
         return
     rc, out, err = run(["hc", "ls", "--json", "--all"])
     try:
         terms = json.loads("\n".join(out))["terminals"] if rc == 0 else None
-        kids = [t for t in terms if t.get("parent") == me and t.get("state") != HC_FINISHED]
+        mine = [t for t in terms if t.get("parent") == me]
     except (ValueError, KeyError, TypeError, AttributeError):
-        kids = None
-    if kids is None:
+        mine = None
+    if mine is None:
         anomaly("세션 담당자", "hc ls 를 읽지 못했다(종료 코드 %d)" % rc, out + err)
         return
-    names = {t.get("name") for t in kids}
+    kids = [t for t in mine if t.get("state") == HC_LIVE]
     table = {r["이름"] for r in rows}
-    odd = ["견줄 줄: %s · %s · %s" % (r["이름"], r["에픽"], r["일"]) for r in rows if r["이름"] not in names]
-    odd += ["표에 없는 내 자식: %s %s %s" % (t.get("address"), t.get("name") or "(이름 없음)", t.get("status") or t.get("state"))
-            for t in kids if t.get("name") not in table]
+    odd = [ln for ln in (worker_line(r, [t for t in terms if t.get("name") == r["이름"]], me, root, roadmap)
+                         for r in rows) if ln]
+    for t in mine:
+        if t.get("name") in table:
+            continue
+        name = t.get("name") or "(이름 없음)"
+        if t.get("state") == HC_LIVE:
+            odd.append("표에 없는 내 자식: %s %s %s" % (t.get("address"), name, t.get("status") or t.get("state")))
+        elif t.get("state") == HC_FINISHED:
+            odd.append("표에 없는 끝난 내 자식: %s %s" % (t.get("address"), name))
+        else:
+            odd.append("모르는 터미널 상태: %s · %s" % (name, t.get("state")))
     head = "표 %d · 내 자식 %d · 어긋남 %d" % (len(rows), len(kids), len(odd))
     if odd:
         anomaly("세션 담당자", head, odd)
@@ -605,7 +655,7 @@ def sync(roadmap, given, takeover) -> int:
         recount = (rc, err) if rc else None
     seg_state_branch(roadmap, sid)
     machine, why = machine_of(root, roadmap)
-    seg_workers(machine, why)
+    seg_workers(machine, why, root, roadmap)
     seg_suite(roadmap)
     seg_progress(roadmap)
     if first:
