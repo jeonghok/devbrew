@@ -1016,22 +1016,42 @@ sed 's/역할마다 문서를 둔다/역할마다 문서도 둔다/' "$T/fa.orig
 assert_eq "$(diff "$T/fa.orig" "$T/sq/$FA" | grep -c '^>')" "1" "대체 대조 픽스처(sq3): 기준 사본에서 한 줄만 바뀌었다"
 assert_eq "$(wc -l < "$T/sq/$FA")" "$(wc -l < "$T/fa.orig")" "대체 대조 픽스처(sq3): 줄 수는 그대로다"
 gx "$T/sq" commit -qm sq-base-char -- "$FA" && gx "$T/sq" push -q origin main
-git clone -q --depth 1 "file://$T/sq.git" "$T/sq3"   # 얕은 복제 — 기준 이력에 사본과 같은 옛 판이 없어야 「같은 줄과도 다르다」 로 간다(이력 대조는 따로 본다)
+git clone -q "$T/sq.git" "$T/sq3"
 git -C "$T/sq3" cat-file -e "${stamp}^{commit}" 2>/dev/null && no "대체 대조 픽스처(sq3): 출처 커밋이 남았다" || ok "대체 대조 픽스처(sq3): 출처 커밋이 없다"
-assert_eq "$(sqcheck "$T/sq3")" "3" "대체 대조: 기준의 같은 줄과 다르면 check rc 3(검사 불가)"
-assert_eq "$(grep -c '검사 불가 — ' "$T/chk.txt")" "1" "대체 대조: 검사 불가 줄은 하나(바뀐 원문 구간)"
-assert_contains "$(grep '검사 불가 — ' "$T/chk.txt")" "· 원문 " "대체 대조: 그 검사 불가 줄은 원문 구간을 짚는다"
-assert_contains "$(cat "$T/chk.txt")" "[spec-distill] 검사 불가 — ${RD}sq/intent/original.md " "대체 대조: 기준과 다르면 「검사 불가 — 」 로 원자료 사본을 짚는다"
-assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${stamp:0:12} 의 파일을 읽지 못했고 기준 refs/remotes/origin/HEAD 의 같은 줄과도 다르다 — 사본이 틀렸는지 출처가 그 뒤 고쳐졌는지 알 수 없다" "대체 대조: 기준과 다르면 무엇과 견줬는지 적는다"
+assert_eq "$(sqcheck "$T/sq3")" "0" "대체 대조: 기준의 같은 줄과 다르나 기준 이력의 같은 줄과 같으면 check rc 0"
+assert_eq "$(grep -c '검사 불가 — ' "$T/chk.txt")" "0" "대체 대조: 기준 이력에서 찾으면 검사 불가 줄이 없다"
+assert_eq "$(grep -c '^\[spec-distill\] 알림: .*· 원문 .*기준 이력의 커밋 ' "$T/chk.txt")" "1" "대체 대조: 바뀐 원문 구간은 기준 이력의 커밋을 짚는 알림 한 줄(첫머리 「알림: 」)"
+assert_contains "$(cat "$T/chk.txt")" "의 같은 줄과는 다르나 기준 이력의 커밋 " "대체 대조: 기준과 다르나 이력과 같다고 적는다"
 assert_eq "$(grep ' 의 같은 줄과 견줬다 — 같다' "$T/chk.txt" | grep -c '· 질문 전체 ')" "1" "대체 대조: 그대로인 질문 전체 구간은 알림 「 — 같다」"
 assert_not_contains "$(cat "$T/chk.txt")" "바이트가 다르다" "대체 대조: 기준과 다른 것은 어긋남(1)이 아니다"
 sqmoved "$T/sq3" "$T/sq3-moved.md"
 b_sq3="$(snap "$T/sq3")"
-assert_eq "$(squpdate "$T/sq3" "$T/sq3-moved.md")" "1" "대체 대조: 기준과 다르면 update rc 1"
-assert_contains "$(cat "$T/out.txt")" "의 같은 줄과도 다르다" "대체 대조: update 가 기준과 다르다는 사유를 낸다"
-[ "$(snap "$T/sq3")" = "$b_sq3" ] && ok "대체 대조: 기준과 다르면 update 뒤 나무 그대로" || no "대체 대조: 기준과 다른데 update 가 나무를 바꿨다"
-assert_eq "$(ttc "$T/sq3" "$T/sq.md" "${RD}sq")" "1" "대체 대조: 기준과 다르면 create 다시 rc 1"
-[ "$(snap "$T/sq3")" = "$b_sq3" ] && ok "대체 대조: 기준과 다르면 create 뒤 나무 그대로" || no "대체 대조: 기준과 다른데 create 가 나무를 바꿨다"
+assert_eq "$(squpdate "$T/sq3" "$T/sq3-moved.md")" "0" "대체 대조: 기준 이력에서 찾으면 update rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: " "대체 대조: update 가 이력 알림을 화면에 낸다"
+assert_contains "$(cat "$T/out.txt")" "기준 이력의 커밋 " "대체 대조: update 의 알림이 이력의 커밋을 짚는다"
+[ "$(snap "$T/sq3")" != "$b_sq3" ] && ok "대체 대조: 기준 이력에서 찾으면 update 가 나무를 바꿨다(쓴다)" || no "대체 대조: update 가 rc 0 인데 나무가 그대로다"
+b_sq3c="$(snap "$T/sq3")"
+assert_eq "$(ttc "$T/sq3" "$T/sq.md" "${RD}sq")" "0" "대체 대조: 기준 이력에서 찾으면 create 다시 rc 0"
+assert_contains "$(cat "$T/out.txt")" "기준 이력의 커밋 " "대체 대조: create 의 알림이 이력의 커밋을 짚는다"
+[ "$(snap "$T/sq3")" != "$b_sq3c" ] && ok "대체 대조: 기준 이력에서 찾으면 create 가 나무를 바꿨다(쓴다)" || no "대체 대조: create 가 rc 0 인데 나무가 그대로다"
+# 얕은 복제 — 기준 이력이 잘려 같은 줄을 못 찾으면 「같은 줄과도 다르다」 로 검사 불가다(위 행들의 옛 갈래)
+git clone -q --no-local --depth 1 "file://$T/sq.git" "$T/sq3s"
+assert_eq "$(git -C "$T/sq3s" rev-parse --is-shallow-repository)" "true" "대체 대조 픽스처(sq3s): 얕은 복제다"
+git -C "$T/sq3s" cat-file -e "${stamp}^{commit}" 2>/dev/null && no "대체 대조 픽스처(sq3s): 출처 커밋이 남았다" || ok "대체 대조 픽스처(sq3s): 출처 커밋이 없다"
+assert_eq "$(sqcheck "$T/sq3s")" "3" "얕은 복제 · 대체 대조: 기준의 같은 줄과 다르면 check rc 3(검사 불가)"
+assert_eq "$(grep -c '검사 불가 — ' "$T/chk.txt")" "1" "얕은 복제 · 대체 대조: 검사 불가 줄은 하나(바뀐 원문 구간)"
+assert_contains "$(grep '검사 불가 — ' "$T/chk.txt")" "· 원문 " "얕은 복제 · 대체 대조: 그 검사 불가 줄은 원문 구간을 짚는다"
+assert_contains "$(cat "$T/chk.txt")" "[spec-distill] 검사 불가 — ${RD}sq/intent/original.md " "얕은 복제 · 대체 대조: 기준과 다르면 「검사 불가 — 」 로 원자료 사본을 짚는다"
+assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${stamp:0:12} 의 파일을 읽지 못했고 기준 refs/remotes/origin/HEAD 의 같은 줄과도 다르다 — 사본이 틀렸는지 출처가 그 뒤 고쳐졌는지 알 수 없다" "얕은 복제 · 대체 대조: 기준과 다르면 무엇과 견줬는지 적는다"
+assert_eq "$(grep ' 의 같은 줄과 견줬다 — 같다' "$T/chk.txt" | grep -c '· 질문 전체 ')" "1" "얕은 복제 · 대체 대조: 그대로인 질문 전체 구간은 알림 「 — 같다」"
+assert_not_contains "$(cat "$T/chk.txt")" "바이트가 다르다" "얕은 복제 · 대체 대조: 기준과 다른 것은 어긋남(1)이 아니다"
+sqmoved "$T/sq3s" "$T/sq3s-moved.md"
+b_sq3s="$(snap "$T/sq3s")"
+assert_eq "$(squpdate "$T/sq3s" "$T/sq3s-moved.md")" "1" "얕은 복제 · 대체 대조: 기준과 다르면 update rc 1"
+assert_contains "$(cat "$T/out.txt")" "의 같은 줄과도 다르다" "얕은 복제 · 대체 대조: update 가 기준과 다르다는 사유를 낸다"
+[ "$(snap "$T/sq3s")" = "$b_sq3s" ] && ok "얕은 복제 · 대체 대조: 기준과 다르면 update 뒤 나무 그대로" || no "얕은 복제 · 대체 대조: 기준과 다른데 update 가 나무를 바꿨다"
+assert_eq "$(ttc "$T/sq3s" "$T/sq.md" "${RD}sq")" "1" "얕은 복제 · 대체 대조: 기준과 다르면 create 다시 rc 1"
+[ "$(snap "$T/sq3s")" = "$b_sq3s" ] && ok "얕은 복제 · 대체 대조: 기준과 다르면 create 뒤 나무 그대로" || no "얕은 복제 · 대체 대조: 기준과 다른데 create 가 나무를 바꿨다"
 # sq4 — 기준에서 framing audit 파일을 지운다
 gx "$T/sq" rm -q -- "$FA" && gx "$T/sq" commit -qm sq-base-rm -- "$FA" && gx "$T/sq" push -q origin main
 rm_commit="$(gx "$T/sq" rev-parse HEAD)"   # framing audit 이 없는 커밋 — 아래 sq8 이 출처 커밋으로 쓴다
@@ -1045,11 +1065,12 @@ awk '{ print } /^## 1\. 원문$/ { print "> 기준 쪽에만 끼운 줄." }' "$T
 assert_eq "$(( $(wc -l < "$T/sq/$FA") ))" "$(( $(wc -l < "$T/fa.orig") + 1 ))" "대체 대조 픽스처(sq6): 기준 사본이 원래보다 한 줄 길다(끼운 줄이 실제로 들어갔다)"
 grep -v '^> 기준 쪽에만 끼운 줄\.$' "$T/sq/$FA" | cmp -s - "$T/fa.orig" && ok "대체 대조 픽스처(sq6): 기준 사본은 원래 글에 한 줄만 더했다" || no "대체 대조 픽스처(sq6): 기준 사본이 한 줄 더하기가 아니다"
 gx "$T/sq" add -- "$FA" && gx "$T/sq" commit -qm sq-base-shift -- "$FA" && gx "$T/sq" push -q origin main
-git clone -q --depth 1 "file://$T/sq.git" "$T/sq6"   # 얕은 복제 — 기준 이력에 사본과 같은 옛 판이 없어야 「같은 줄과도 다르다」 로 간다(이력 대조는 따로 본다)
-assert_eq "$(sqcheck "$T/sq6")" "3" "대체 대조: 줄 수가 달라진 기준이면 check rc 3(검사 불가)"
-assert_eq "$(grep -c '검사 불가 — .*의 같은 줄과도 다르다' "$T/chk.txt")" "2" "대체 대조: 줄이 밀린 기준은 같은 줄 번호의 글이 달라 두 구간 모두 「같은 줄과도 다르다」"
-assert_contains "$(grep '같은 줄과도 다르다' "$T/chk.txt")" "· 원문 " "대체 대조: 줄이 밀린 기준 — 원문 구간도 검사 불가다"
-assert_not_contains "$(grep '(출처 docs/iv/t-seed-interview.audit.md ' "$T/chk.txt")" " — 같다" "대체 대조: 줄이 밀린 기준에는 「 — 같다」 알림이 없다(얕은 복제라 다른 출처의 구간은 이력 밖이어서 대체 대조로 가므로 밀린 파일의 구간만 본다)"
+git clone -q "$T/sq.git" "$T/sq6"
+assert_eq "$(sqcheck "$T/sq6")" "0" "대체 대조: 줄이 밀린 기준이어도 기준 이력에 사본과 같은 판이 있으면 check rc 0"
+assert_eq "$(grep -c '검사 불가 — ' "$T/chk.txt")" "0" "대체 대조: 줄이 밀린 기준 — 두 구간 모두 이력에서 찾아 검사 불가 줄이 없다"
+assert_eq "$(grep -c '^\[spec-distill\] 알림: .*기준 이력의 커밋 ' "$T/chk.txt")" "2" "대체 대조: 줄이 밀린 기준 — 이력 알림이 구간마다 한 줄"
+assert_eq "$(grep -o '기준 이력의 커밋 [0-9a-f]*' "$T/chk.txt" | sort -u | wc -l | tr -d ' ')" "2" "대체 대조: 줄이 밀린 기준 — 두 구간이 서로 다른 커밋의 판과 같다"
+assert_not_contains "$(cat "$T/chk.txt")" " — 같다" "대체 대조: 줄이 밀린 기준에는 「 — 같다」 알림이 없다"
 # sq5 — 기준을 모른다(origin/HEAD 를 지운 새 clone)
 gx "$T/sq5" remote set-head origin -d
 gx "$T/sq5" rev-parse -q --verify refs/remotes/origin/HEAD > /dev/null && no "대체 대조 픽스처(sq5): origin/HEAD 가 남았다" || ok "대체 대조 픽스처(sq5): origin/HEAD 가 없다"
@@ -1894,6 +1915,19 @@ assert_eq "$(python3 "$T/sections_match.py" "$SRCO" "$T/src")" "ok" "AC2 다른 
 assert_eq "$(srccheck)" "3" "AC2 다른 ref 의 위조: rc 3"
 assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${side_commit:0:12} 가 기준 · HEAD 의 조상이 아니고 기준 refs/remotes/origin/HEAD 의 같은 줄과도 다르다" "AC2 다른 ref 의 위조: 기준과 견줘 다르다고 적는다"
 assert_contains "$(cat "$T/chk.txt")" "--base <그 커밋>" "AC4 이력에도 없음: 푸는 길"
+# I1 — git log 출력에 낱말이 섞여도(log.showSignature 꼴) 그 낱말을 커밋으로 읽지 않는다. 낱말 이름의 태그가 기준 이력 밖 커밋(위조)을 가리킨다
+gx "$SRC" tag signature "$side_commit"
+mkdir -p "$T/fg3" "$T/fg4"
+printf '#!/bin/sh\nL= N=\nfor a in "$@"; do [ "$a" = log ] && L=1; [ "$a" = --no-show-signature ] && N=1; done\n[ -n "$L" ] && [ -z "$N" ] && echo signature\nexec "%s" "$@"\n' "$REALGIT" > "$T/fg3/git"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = log ] && echo signature; done\nexec "%s" "$@"\n' "$REALGIT" > "$T/fg4/git"
+chmod +x "$T/fg3/git" "$T/fg4/git"
+srccheckp() { (cd "$T/src" && PATH="$1:$PATH" python3 "$S/team_layout.py" check --roadmap "${RD}src/roadmap.md") > "$T/chk.txt" 2>&1; echo $?; }
+assert_eq "$(gx "$SRC" rev-parse --verify -q "signature^{commit}")" "$side_commit" "픽스처: 낱말 signature 는 기준 이력 밖 위조 커밋을 가리킨다"
+assert_eq "$(srccheckp "$T/fg3")" "3" "I1 서명 줄이 섞인 log 출력(--no-show-signature 없이 부르면): 위조는 rc 3 그대로"
+assert_not_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "I1 서명 줄 · 플래그: 이력 밖 커밋을 이력의 판으로 받지 않는다"
+assert_eq "$(srccheckp "$T/fg4")" "3" "I1 log 출력에 커밋 번호 아닌 줄이 항상 섞임: 위조는 rc 3 그대로"
+assert_not_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "I1 번호 아닌 줄: 이력 밖 커밋을 이력의 판으로 받지 않는다"
+gx "$SRC" tag -d signature > /dev/null
 cp "$T/src.o" "$SRCO"
 # 다른 ref · 같은 바이트 — side2 에서 §6 밖의 줄만 바꾼다. 바뀌지 않은 §6 줄은 기준과 같아 지나간다
 gx "$SRC" checkout -qb side2
@@ -1950,6 +1984,30 @@ sed "s/@${fh_commit} /@${NOSHA} /" "$SRCO" > "$T/src.fh" && cp "$T/src.fh" "$SRC
 assert_eq "$(grep -c "@${NOSHA} " "$SRCO")" "1" "픽스처: 붙인 구간의 출처 커밋을 없는 커밋으로 바꿨다(fh)"
 assert_eq "$(srccheck)" "0" "AC4 머지된 가지에만 있던 판: --full-history 로 찾아 rc 0"
 assert_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 ${fh_commit:0:12}" "AC4 머지된 가지: 그 가지의 커밋을 알림에 적는다"
+cp "$T/src.o" "$SRCO"
+
+# I4 — 이력의 판에도 출처 꼴을 건다: 사본과 같은 옛 판의 머리가 framing 꼴이 아니었으면 받지 않는다
+shape_base="$(gx "$SRC" rev-parse refs/remotes/origin/HEAD)"
+gx "$SRC" checkout -q --detach "$shape_base"
+mkdir -p "$SRC/docs/x"
+printf -- '---\ntype: note\n---\n\n## 1. 원문\n\n> 옛 판의 줄\n' > "$SRC/docs/x/shape-a.md"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 옛 판의 줄\n' > "$SRC/docs/x/shape-b.md"
+gx "$SRC" add -- docs/x/shape-a.md docs/x/shape-b.md && gx "$SRC" commit -qm shape-old
+shape_old="$(gx "$SRC" rev-parse HEAD)"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 고친 줄\n' > "$SRC/docs/x/shape-a.md"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 고친 줄\n' > "$SRC/docs/x/shape-b.md"
+gx "$SRC" commit -qam shape-new
+gx "$SRC" push -q origin HEAD:main
+gx "$SRC" checkout -q main
+plant "$SRC" "$SRCO" docs/x/shape-a.md "$shape_old" 7 7
+sed "s/@${shape_old} /@${NOSHA} /" "$SRCO" > "$T/src.shape" && cp "$T/src.shape" "$SRCO"
+assert_eq "$(srccheck)" "3" "I4 옛 판의 머리가 framing 꼴이 아니었다: 이력의 같은 줄이어도 받지 않는다(rc 3)"
+assert_not_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "I4 옛 판의 머리가 framing 꼴이 아니었다: 이력 알림이 없다"
+cp "$T/src.o" "$SRCO"
+plant "$SRC" "$SRCO" docs/x/shape-b.md "$shape_old" 7 7
+sed "s/@${shape_old} /@${NOSHA} /" "$SRCO" > "$T/src.shape" && cp "$T/src.shape" "$SRCO"
+assert_eq "$(srccheck)" "0" "I4 옛 판의 머리가 framing 꼴이었다: 같은 줄이면 rc 0(양성 짝)"
+assert_contains "$(cat "$T/chk.txt")" "알림: " "I4 양성 짝: 이력 알림 줄이 「알림: 」 로 시작한다"
 cp "$T/src.o" "$SRCO"
 
 finish

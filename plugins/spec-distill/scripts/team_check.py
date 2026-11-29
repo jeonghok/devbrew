@@ -84,11 +84,14 @@ def _span(data: bytes, s) -> bytes:
 
 
 def _history_match(top, commit: str, s, brief_rel) -> Optional[str]:
-    """기준 이력에서 s.source 의 판을 새것부터 읽어 같은 줄이 사본(s.body)과 바이트로 같고 출처 문제가 없는 첫 커밋. 없거나 git 이 실패하면 None."""
-    rc, out = git_bytes(top, "log", "--format=%H", "--full-history", commit, "--", ":(literal)" + s.source)
+    """기준 이력에서 s.source 의 판을 새것부터 읽어 같은 줄이 사본(s.body)과 바이트로 같고 출처 문제가 없는 첫 커밋. 없거나 git 이 실패하면 None.
+    git 출력은 믿지 않는다 — 서명 줄이 섞이지 않게 하고(--no-show-signature), 커밋 번호 꼴이고 기준의 조상인 줄만 읽는다."""
+    rc, out = git_bytes(top, "log", "--format=%H", "--no-show-signature", "--full-history", commit, "--", ":(literal)" + s.source)
     if rc != 0:
         return None
-    for line in out.decode("utf-8", "replace").split():
+    for line in out.decode("utf-8", "replace").split("\n"):
+        if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", line) or not is_ancestor(top, line, commit):
+            continue
         blob = show(top, line, s.source)
         if blob is not None and _span(blob, s) == s.body and source_problem(s.source, brief_rel, blob) is None:
             return line
@@ -358,7 +361,7 @@ def check_tree(top: Path, team, base=None) -> tuple:
         else:
             hit = _history_match(top, commit, s, brief_rel)
             if hit:
-                notes.append("%s %s 기준 %s 의 같은 줄과는 다르나 기준 이력의 커밋 %s 의 같은 줄과 같다" % (lead, say[0], ref, hit[:12]))
+                notes.append("알림: %s %s 기준 %s 의 같은 줄과는 다르나 기준 이력의 커밋 %s 의 같은 줄과 같다" % (lead, say[0], ref, hit[:12]))
             else:
                 unknown.append("%s %s 기준 %s 의 같은 줄과도 다르다"
                                " — 사본이 틀렸는지 출처가 그 뒤 고쳐졌는지 알 수 없다"
