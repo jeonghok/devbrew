@@ -512,6 +512,8 @@ class TestWidePrepare(unittest.TestCase):
             if n > 1:
                 self.assertTrue(body.startswith("[다른 팀] "), row)
         self.assertIn("[다른 팀] - feature/other — src/a.py", rows[1] + rows[2])
+        # 올린 브랜치의 겹치는 파일 diff 가 실린다 — 픽스처의 원격 ref 가 내용 읽기를 지킨다.
+        self.assertIn("[다른 팀] +x = 2", "\n".join(rows))
 
     def test_other_teams_bytes_do_not_flip_split(self):
         _other_branch(self.R)
