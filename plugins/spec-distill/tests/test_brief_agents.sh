@@ -118,7 +118,7 @@ done
 # 표기 변형은 형제 락 test_seed_agents.sh 의 `"[]"|"[ ]")` 갈래를 물려받아 `[]` 와 `[ ]` 를
 # 둘 다 빈 리스트로 읽는다.
 # 사후 깊이 측정 agent 는 그 층의 제거(2.0.0)로, brief-critic 은 brief 자리 엔진 전환(T4)으로, seed-critic 은 seed 자리
-# 엔진 전환으로, 냉독 둘(brief-readback · seed-readback)은 냉독 단계 제거(10.2.0)로 빠졌다 — 격리 에이전트는 없다.
+# 엔진 전환으로, 냉독 둘(brief-readback · seed-readback)은 냉독 단계 제거(10.3.0)로 빠졌다 — 격리 에이전트는 없다.
 # 우변이 빈 리터럴이라 어느 agent 든 `tools: []` 로 생기면 좌변이 늘어 RED 다(스캐너가 살아 있다는 양의 짝은 아래 L+). brief-critic 파일의 부재 자체는 아래 N 블록이 별도로, 양의 짝(M)과 함께 잰다(측정 agent
 # 파일의 부재는 test_stale_terms.sh V10 이 잰다).
 EXPECTED_ISOLATED=""
