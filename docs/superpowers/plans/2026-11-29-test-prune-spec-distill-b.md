@@ -18,7 +18,7 @@
 |---|---|
 | AC1 · AC2 | 과제 17 Step 9(PR 본문 재료 — 승인 표 그대로 · 승인 줄 · 읽은 담당자 A · 다시 읽은 담당자 B · 갈린 행) |
 | AC6 | 과제 1 Step 5(고칠 자리가 표의 행뿐) · 과제 17 Step 4(바뀐 파일 대조) |
-| AC7 | 과제 7 · 10 · 12 의 변이 넷 표 · 과제 9 Step 6(4b-19 경계 변이) · 보안 범위를 지우지 않음(과제 3 · 5 · 6 의 「남김」 줄) |
+| AC7 | 과제 7 · 10 · 12 의 변이 넷 표 · 과제 9 Step 5(4b-19 경계 변이) · 보안 범위를 지우지 않음(과제 3 · 5 · 6 의 「남김」 줄) |
 | AC8 | 「지운 것 기록 줄」 표의 D1–D27 — 과제마다 그 줄을 더하는 걸음 · 과제 17 Step 10(PR 번호 채움) |
 | AC9 | 과제 10 · 11 · 12 의 「지운 이름 찾기」 걸음 · 과제 17 Step 3 |
 | AC10 | 과제 17 Step 3(§5 점검 · 테스트 다섯) |
@@ -33,16 +33,16 @@
 
 ## 설계에 없던 결정 (K 후보)
 
-계획이 정했고 설계 · 표 · 사용자 답에 없던 것이다. 지휘자가 읽고 사용자에게 물을지 정한다. ✎ 는 보이는 결과(파일 · 기록 · 시험 수)를 바꾸는 것이다. **물을 만한 것(표의 「없음」 이 서지 않을 수 있는 자리)은 K5 · K6 둘이다.**
+계획이 정했고 설계 · 표 · 사용자 답에 없던 것이다. 지휘자가 읽고 사용자에게 물을지 정한다. ✎ 는 보이는 결과(파일 · 기록 · 시험 수)를 바꾸는 것이다. **표의 「없음」 이 서지 않던 자리 K5 · K6 은 정해졌다 — K5 는 사용자 답(2026-11-29 「남김 (권장)」), K6 은 지휘자 결정(남김). 나머지 K 는 승인 표 · `docs/testing.md` · 앞 PR 선례 안의 구현 선택으로 받았다(지휘자 검토).**
 
 | # | 자리 | 정한 것 | 이유 | 다른 길 |
 |---|---|---|---|---|
 | K1 ✎ | 4b-1 의 README 핀 :44–49 · :53–82 | 지운다(첫째 줄 · D3). `:50` `KS` 추출과 `:51` Law 2 단언은 둔다 | 표 칸이 「지우거나 둘 이유를 적는다」 로 맡겼다. README 는 사람만 읽는 글이고 4b-7 · 4b-8 · 4b-10 과 기준을 맞춘다. `KS` 는 둠인 :89–98 이 읽는다. Law 2 줄은 `CLAUDE.md` 「Principles Instantiated」 규칙이 README 에 요구하는 항목이라 4b-8 이 남기는 「Principles 절 실재」 와 같은 기준이다 | 둠 + 이유 한 줄 |
 | K2 ✎ | `test_brief_review_meta.sh:21` · `test_readme_sync.sh:14` 주석 | 두 주석은 4b-1 이 지우는 판 하한 단언(4b-1 :26–27 · 4b-7 :41–43)의 설명 문단 안이라 단언과 함께 사라진다. 설계문서 `## 미룸` 의 「spec-distill 주석 둘 … E4 PR 5b」 행은 과제 17 에서 지운다 | `merge-order-notes` 「PR 4 · 5b 가운데 먼저 오는 쪽이 고친다」. 받은 일이 끝났는데 행이 남으면 다음 세션이 남은 일로 읽는다(4a K8 선례) | 행을 두고 PR 5b 가 닫음 |
-| K3 ✎ | 4b-15 의 딸린 줄 | `test_end_gates.sh` :66–69(`BHF` · `bhsec` · `CMS` · `BSS` 와 그 양성 대조)는 :74 · :83 · :87 을 지우면 쓰는 곳이 없어 함께 지운다. :65 주석은 :75 의 양성 짝이 `test_review_handoff_order.sh` 「F4 AC3: 공통 지시 절이 네 문장을 싣는다」 라고 고친다 | 죽은 추출 · 짝 잃은 양성 대조를 남기지 않는다 | 추출과 양성 대조를 남김 |
+| K3 ✎ | 4b-15 의 딸린 줄 | `test_end_gates.sh` :68 의 `CMS` 추출은 :74 를 지우면 쓰는 곳이 없어 뺀다. `BSS` · `BHF` · `bhsec` 는 남는 :83 · :87 이 읽어 둔다. :69 양성 대조는 `BSS` 하나로 줄인다. :65 주석은 :75 의 양성 짝이 `test_review_handoff_order.sh` 「F4 AC3: 공통 지시 절이 네 문장을 싣는다」 라고 고친다 | 죽은 추출을 남기지 않는다 | `CMS` 추출과 둘짜리 양성 대조를 남김 |
 | K4 ✎ | 4b-6 의 딸린 줄 | `test_entry_guidance.sh` 의 `TPL_LINE` · `RM_REL` · `TOK` · 「안내 줄과 로드맵 상대경로를 읽었다」 양성 대조(:31 · :33–35)도 RMAP 비교와 함께 지운다 | 그 줄들은 RMAP 비교에만 쓰인다 | 남김 |
-| K5 ✎ **물을 것** | 4b-15 가 더는 :83 · :87 | 표대로 지운다. 다만 :83 은 「brief 지시 파일과 에픽 넘김 줄의 원칙 문장이 **같은 글자**」 를 한 리터럴로 묶던 확인이다 — 지운 뒤에는 `test_end_gates.sh` 의 `SHARED`(에픽 넘김 줄)와 `test_review_handoff_order.sh` 의 기대 문장 15번째 줄(brief 지시 파일)이 우연히 같은 글자로 남을 뿐이고, 한쪽 문서만 고치면 아무 테스트도 갈림을 못 잡는다. D17 의 「지금 지키는 것」 에 이 몫을 「없음 — 받아들임」 으로 밝힌다 | 표 B 칸은 「고치면 잃는 확인: 없음」 이다. 계획이 판정을 바꾸지 않는다(설계 §2) | :83 · :87 을 남긴다(판정 바꿈 — 사용자 승인) |
-| K6 ✎ **물을 것** | 4b-23 AC2 의 description 단언(:30–32) | 지우지 않고 남긴다. 구현 보고와 PR 본문에 「표 범위 안이지만 상대가 없어 남김」 으로 적는다 | `shared/entry/check_invocation_surface.py` 는 name · user-invocable · 공식 키 밖을 보지만 description 실재는 보지 않는다(계획 담당자 확인 — `SKILL_KEYS` 는 키 이름 목록이다). 지키는 것이 남는데 상대가 없다 | 지우고 D25 에 「description 은 없음 — 받아들임」 |
+| K5 ✎ **사용자 답** | 4b-15 의 :83 · :87 | **남긴다**(사용자 답 2026-11-29 「남김 (권장)」). :83 은 「brief 지시 파일과 에픽 넘김 줄의 원칙 문장이 같은 글자」 를, :87 은 마지막 전체 리뷰의 묻는 구절이 같은 글자임을 한 리터럴로 묶는 확인이라, 지우면 한쪽 문서만 고쳐도 아무 테스트가 갈림을 못 잡는다. 4b-15 는 :74(공통 지시 네 문장)만 덜어 `test_review_handoff_order.sh` 쪽에 맡긴다 | 표 B 칸 「고치면 잃는 확인: 없음」 이 이 둘에서는 서지 않는다 — 계획 담당자가 짚고 사용자가 정했다 | 표대로 :83 · :87 도 지움 |
+| K6 ✎ **지휘자 결정** | 4b-23 AC2 의 description 단언(:30–32) | 지우지 않고 남긴다(확인을 더 남기는 쪽이라 사용자에게 묻지 않음 — 지휘자). 구현 보고와 PR 본문에 「표 범위 안이지만 상대가 없어 남김」 으로 적는다 | `shared/entry/check_invocation_surface.py` 는 name · user-invocable · 공식 키 밖을 보지만 description 실재는 보지 않는다(계획 담당자 확인 — `SKILL_KEYS` 는 키 이름 목록이다). 지키는 것이 남는데 상대가 없다 | 지우고 D25 에 「description 은 없음 — 받아들임」 |
 | K7 ✎ | 4b-21 :36 의 받는 꼴 | `test_review_hook_removed.py` `TestDeletedFiles` 에 메서드 `test_gc_script_absent` 를 더한다. `DELETED` 튜플에 넣지 않는다 | `DELETED` 는 BASE 커밋에서 식별자를 도출하는 입력이라, 그 커밋에 없을 수 있는 경로를 넣으면 도출이 달라진다 | `DELETED` 에 넣음 |
 | K8 ✎ | 4b-22 의 받는 꼴 | case 5(목록 꼴 토큰)는 `test_retired_switches_do_not_spare` 의 `envs` 에 더하고, case 6 은 메서드 `test_other_plugin_token_does_not_spare`, case 7 · 8 은 메서드 `test_ttl_hours_override` 로 `SafetyTest` 에 더한다. 양성 대조(스위치 없이 돌리면 지운다)는 이미 `OldSessionTest.test_old_folder_without_state_local_removed` 가 같은 준비로 지킨다 — 따로 옮기지 않고 R4 변이 표에 그 케이스를 양성 대조로 적는다 | 같은 준비 · 같은 단언의 케이스를 둘 두지 않는다 | 양성 대조 메서드를 따로 더함 |
 | K9 ✎ | 4b-20 의 받는 꼴 | `test_handoff_design_mode.sh` 에 셋을 더한다 — `defer_target` 이 `Deferred to plan` 을 댄다 · `layer1` 에 `handoff_incomplete` 가 없다 · `## 층 2` 창의 `handoff_incomplete` 첫 줄이 `Handoff Context` · `/compact` · `암묵 컨텍스트\|implicit context` 를 함께 댄다(창 비면 ✗). 라벨은 옛 파일의 AC 번호(AC3 · AC2 · AC4)를 앞에 단다 | 옮긴 확인을 옛 라벨로 찾게 한다 | AC7 라벨로 통일 |
@@ -63,7 +63,7 @@
 ## Global Constraints
 
 - **표에 없는 테스트는 고치지 않는다**(설계 §2 걸음 3). 고치는 파일은 아래 「파일 표」 뿐이다. 4b-24 `test_probe_sweep_residue.sh` 는 손대지 않는다(사용자 답 「둠」). 구현 중 새 후보를 찾으면 고치지 않고 보고에 적는다.
-- **#337 표 밖 단언은 바이트 그대로 둔다** — `test_end_gates.sh` 의 B-S 루프 안 「줄만 지우고 audit 을 그대로 두면 …」(main :222) · 「줄 하나만 지우면 …」(:226) · `BS_NOFENCE` 정의와 두 단언(:236–238). 줄이 옮겨 가도 글자는 같아야 한다(과제 6 Step 6 이 잰다).
+- **#337 표 밖 단언은 바이트 그대로 둔다** — `test_end_gates.sh` 의 B-S 루프 안 「줄만 지우고 audit 을 그대로 두면 …」(main :222) · 「줄 하나만 지우면 …」(:226) · `BS_NOFENCE` 정의와 두 단언(:236–238). 줄이 옮겨 가도 글자는 같아야 한다(과제 6 Step 5 가 잰다).
 - **4b-14 가 기대는 줄은 지우지 않는다.** `test_brief_review_meta.sh` 의 「C4(사실)」 루프(main :99–104 — 두 SKILL 에 공유 러너 codex 게이트 펜스가 정확히 하나)는 4b-14 가 `test_brief_codex_axes.sh` :72–78 을 지우는 근거다. 이 PR 안에서도, 과제 16 의 쓸기에서도 그 루프의 단언을 바꾸지 않는다. 뒤 PR 이 그 루프를 줄이려면 4b-14 의 마커 · 러너 호출 확인을 먼저 되살려야 한다 — 이 사실을 PR 본문 「겹침」 에 적는다.
 - **보안 범위는 남긴다**(표 「보안 확인이 섞였는가」 칸): `test_brief_review_meta.sh` :83–104(끄기 스위치 서술 · 펜스 사실) · `test_check_verbatim_coverage.sh` :771–792 · `test_readme_sync.sh` :62 의 끄기 변수 이름 둘 · `test_conductor_state_branch_docs.py` :59–64 · :130–158 · `test_blind_spot_prober_frontmatter.sh` :13–16(model 줄 — qg `test_agent_model_mutation.sh` 가 겨눈다) · `test_coverage_mapper_frontmatter.sh` :16–18 · `test_handoff_design_mode.sh` :38–66.
 - **지운 것 기록(설계 §7).** 확인이 다른 테스트로 옮겨지지 않고 사라지면 `docs/removed-tests.md` `## 항목` 끝에 아래 「지운 것 기록 줄」 표의 줄을 하나씩 적는다. 상대가 이미 다 지켜 옮길 것이 없던 둘째 줄 덜기도 적고, 「지금 지키는 것」 에 그 경로를 적는다. **받는 쪽으로 옮긴 확인**(4b-20 의 옮긴 셋 · 4b-21 :36 · 4b-22 case 5–8)은 적지 않는다. 꼴: `- <지운 날> · <테스트 파일 · 케이스> · 지키던 것: <한 문장> · 판정: <첫째 줄(지키는 것을 댈 수 없다) | 둘째 줄(같은 것을 다른 테스트가 지킨다)> · 지금 지키는 것: <경로 | 없음 — 받아들임> · PR #<번호>`. 날은 지운 커밋의 날, PR 번호는 PR 을 연 뒤 같은 PR 의 다음 커밋에서 채운다(과제 17 Step 10). 줄 번호는 합친 HEAD 의 번호로 쓴다.
@@ -99,7 +99,7 @@
 | `test_brief_review_meta.sh` | 4b-1(+K1) | 3 |
 | `test_check_verbatim_coverage.sh` · `test_compression_adopters.sh` · `test_entry_guidance.sh` · `test_parallel_recommend_docs.sh` · `test_handover_repairs.sh` · `test_roadmap_migrate.py` | 4b-2 · 3 · 6 · 9 · 11 · B+1 | 4 |
 | `test_readme_sync.sh` | 4b-7 · 4b-8 | 5 |
-| `test_end_gates.sh` · `test_review_handoff_order.sh`(:80 주석만) | 4b-5 · 4b-15 · R6 | 6 |
+| `test_end_gates.sh` | 4b-5 · 4b-15(:74 만 — K5) · R6(:65 주석) | 6 |
 | `test_blind_spot_prober_frontmatter.sh` · `test_coverage_mapper_frontmatter.sh` | 4b-12 · 4b-13 | 7 |
 | `test_brief_codex_axes.sh` | 4b-14 | 8 |
 | `test_reviewing_spec_design_only.sh` · `test_reviewing_spec_state_keying.sh` · `test_seed_input_provenance.sh` · `test_workspace_invariance.sh` | 4b-16 · 17 · 18 · 19 | 9 |
@@ -137,7 +137,7 @@
 | D14 | 7 | `test_blind_spot_prober_frontmatter.sh` · 금지 도구 일곱 루프(:29–34) | tools 에 쓰기 · 실행 · 위임 도구가 없다 | 둘째 | 같은 파일의 `tools:` 줄 등호 단언 · `plugins/quality-gates/tests/test_agent_frontmatter_keys.sh`(L2 · L3) |
 | D15 | 7 | `test_coverage_mapper_frontmatter.sh` · 금지 도구 · MCP · 웹 도구 유지(:31–45) | tools 에 쓰기 · 위임 · MCP grant 가 없고 웹 도구 둘이 있다 | 둘째 | 같은 파일의 `tools:` 줄 등호 단언 · `plugins/quality-gates/tests/test_agent_frontmatter_keys.sh`(L2 · L3) |
 | D16 | 8 | `test_brief_codex_axes.sh` · codex 게이트 마커 · 러너 호출(:72–78) | reviewing-brief SKILL 의 codex 게이트가 엔진 러너를 대고 배포 경로로 부른다 | 둘째 | `plugins/spec-distill/tests/test_brief_review_meta.sh` C4(사실) · `plugins/spec-distill/tests/test_reviewing_brief_skill.sh` 7(배선) |
-| D17 | 6 | `test_end_gates.sh` · F4 AC3 공통 지시 네 문장(:74) · AC22 원칙 문장(:83) · 있는 것 먼저 묻는 구절(:87) · 지시 파일 두 절 추출과 양성 대조(:66–69 — K3) | brief 지시 파일의 두 절이 그 문장들을 싣는다 | 둘째 | `plugins/spec-distill/tests/test_review_handoff_order.sh`(F4 AC2 · F4 AC3 등호) — 두 문서가 같은 글자인지는 없음 — 받아들임(K5) |
+| D17 | 6 | `test_end_gates.sh` · F4 AC3 공통 지시 네 문장(:74) | brief 지시 파일의 `## 공통 지시` 절이 네 문장을 싣는다 | 둘째 | `plugins/spec-distill/tests/test_review_handoff_order.sh`(F4 AC3 등호) |
 | D18 | 9 | `test_reviewing_spec_design_only.sh` · (2a) 모드 슬롯(:36–39) | spec-review SKILL 에 `$mode` · `mode: (design\|spec)` 이 없다 | 둘째 | `plugins/spec-distill/tests/test_review_hook_removed.py` `TestReviewingSpecContract.test_old_input_contract_absent` |
 | D19 | 9 | `test_reviewing_spec_state_keying.sh` · S1 · S2 · S2a2 · S3 · S5 | 입력 절이 STATE_DIR 을 문서마다 도출하고 CODEX_YAML 이 그 안이며 `$STATE` 가 없다 | 둘째 | `plugins/spec-distill/tests/test_reviewing_spec_residue.sh`(P 칸) · `plugins/spec-distill/tests/test_review_hook_removed.py`(`$STATE` 부재) · 같은 파일 S1b · S2a3 · S4 |
 | D20 | 9 | `test_seed_input_provenance.sh` · 분류기 실행 세 단언(:42–52) | classify 가 사용자 원문 · 저자 문장을 가르고 audit 이 없으면 그렇다고 낸다 | 둘째 | `plugins/spec-distill/tests/test_seed_provenance.sh`(classify 절) |
@@ -219,19 +219,18 @@
 - [ ] **Step 4: 돈다** — `bash -n` · 실행 실패 0. `before` 와 견주어 빠진 것이 Step 1 · 2 의 라벨이고 더한 것이 「Principles Instantiated 절을 읽었다」 하나다. `grep -nE '\$(PLUGIN_JSON|CHANGELOG|stop_row)\b'` → 0건.
 - [ ] **Step 5: 기록 · 커밋** — D9 · D10. `test(spec-distill): readme_sync 가 판 하한 · 옛 판 절 · README 문장을 물지 않는다`.
 
-### Task 6: 4b-5 · 4b-15 · R6 — `test_end_gates.sh` 와 `test_review_handoff_order.sh`
+### Task 6: 4b-5 · 4b-15 · R6 — `test_end_gates.sh`
 
 **Model:** Opus(두 파일의 같은 글자 · `# guards:` · #337 표 밖 줄).
 
-**Files:** Modify `plugins/spec-distill/tests/test_end_gates.sh` · `plugins/spec-distill/tests/test_review_handoff_order.sh:80`(주석만) · `docs/removed-tests.md`(D7 · D17)
+**Files:** Modify `plugins/spec-distill/tests/test_end_gates.sh` · `docs/removed-tests.md`(D7 · D17). `test_review_handoff_order.sh` 는 돌리기만 한다(K5 — :83 · :87 이 남아 그 파일 :80 주석의 「같은 글자(test_end_gates.sh)」 가 그대로 참이다)
 
 - [ ] **Step 1: 4b-5** — :259–267(CHANGELOG · README 단언 · `CL` · `RD`)을 지운다. :2 `# guards:` 와 `--emit-scanned`(:23–24)에서 `plugins/spec-distill/CHANGELOG.md` · `plugins/spec-distill/README.md` 를 함께 뺀다.
-- [ ] **Step 2: 4b-15 의 상대가 지키는지 먼저 본다** — `bash plugins/spec-distill/tests/test_review_handoff_order.sh` 에서 「F4 AC2: brainstorming 지시 절이 옛 줄의 지시 문장을 순서대로 모두 싣는다」 · 「F4 AC3: 공통 지시 절이 네 문장을 싣는다」 가 ✓ 이고, 그 기대 문장(`want_bs` 15줄 · `want_cm` 4줄)에 end_gates :71–73 의 네 조각 · `SHARED` · `USED` 가 글자로 들어 있음을 `grep -F` 로 본다. 하나라도 없으면 멈추고 보고한다.
-- [ ] **Step 3: 4b-15 · K3** — :74(루프 안 `assert_contains "$CMS" …` 한 줄) · :83 · :87 을 지우고, :66–69(`BHF` · `bhsec` · `CMS` · `BSS` · 양성 대조)를 지운다. 루프는 :75 의 부재 단언 하나만 남는다. :65 주석을 「공통 지시 네 문장은 지시 파일의 `## 공통 지시` 절에 산다 — 그 절이 네 문장을 싣는지는 `test_review_handoff_order.sh` F4 AC3 가 등호로 본다(아래 부재 단언의 짝)」 꼴로, :85 주석을 「에픽 넘김 줄의 마지막 전체 리뷰가 고른 것을 썼는지도 묻는다(같은 글자: `test_review_handoff_order.sh` 의 brainstorming 지시 절 · `test_conductor_dispatch_reference.sh`)」 꼴로 고친다(R6). `SHARED` · `USED` 정의와 :82 · :84 · :88 · :89 는 그대로다.
-- [ ] **Step 4: 남는 부재 단언의 짝(Review Focus 2)** — :84 `assert_not_contains "$BL" "$SHARED"` 의 짝은 :82, :88 의 짝은 :89 다(같은 리터럴 · 같은 파일). :75 의 짝은 `test_review_handoff_order.sh` 의 `want_cm` 등호다. 이 셋을 구현 보고에 한 줄씩 적는다.
-- [ ] **Step 5: `test_review_handoff_order.sh` :80 주석** — 끝의 「(test_end_gates.sh)」 를 「(에픽 넘김 줄 쪽은 `test_end_gates.sh` 의 `SHARED` · `USED`)」 로 고친다. 단언은 바꾸지 않는다.
-- [ ] **Step 6: 돈다 · #337 줄** — 두 파일 · `test_conductor_dispatch_reference.sh` · `bash plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh` 실패 0. `before` 와 견주어 end_gates 에서 빠진 것이 Step 1 · 3 의 라벨뿐이다(:74 는 네 번). `git show B0:plugins/spec-distill/tests/test_end_gates.sh` 와 지금 파일에서 「줄만 지우고 audit 을 그대로 두면」 · 「줄 하나만 지우면 남은 줄 때문에」 가 든 줄과 `BS_NOFENCE=` 줄 · 그 뒤 두 단언 줄을 글자로 뽑아 `cmp` 한다 — 같다.
-- [ ] **Step 7: 기록 · 커밋** — D7 · D17(K5 의 「없음 — 받아들임」 몫을 그 줄 끝에 그대로 싣는다). `test(spec-distill): end_gates 가 사람 글과 brief 지시 파일 문장을 물지 않는다 — 지시 파일은 review_handoff_order 가 등호로 본다`.
+- [ ] **Step 2: 4b-15 의 상대가 지키는지 먼저 본다** — `bash plugins/spec-distill/tests/test_review_handoff_order.sh` 에서 「F4 AC2: brainstorming 지시 절이 옛 줄의 지시 문장을 순서대로 모두 싣는다」 · 「F4 AC3: 공통 지시 절이 네 문장을 싣는다」 가 ✓ 이고, 그 기대 문장(`want_cm` 4줄)에 end_gates :71–73 의 네 조각이 글자로 들어 있음을 `grep -F` 로 본다. 하나라도 없으면 멈추고 보고한다.
+- [ ] **Step 3: 4b-15 · K3** — :74(루프 안 `assert_contains "$CMS" …` 한 줄)만 지운다. **:83 · :87 은 남긴다(K5 — 사용자 답).** 딸린 줄: :68 에서 `CMS=` 추출을 빼고 `BSS=` 는 남기며, :69 양성 대조는 `[ -n "$BSS" ]` 하나로 줄인다(라벨은 「F4(양성 대조): 지시 파일의 brainstorming 지시 절을 떴다」 · 실패 글은 「지시 파일의 brainstorming 지시 절 부재 — :83 · :87 이 공허하다」). `BHF` · `bhsec` 는 `BSS` 가 쓰므로 남는다. 루프(:70–76)는 :75 의 부재 단언 하나만 남는다. :65 주석을 「공통 지시 네 문장은 지시 파일의 `## 공통 지시` 절에 산다 — 그 절이 네 문장을 싣는지는 `test_review_handoff_order.sh` F4 AC3 가 등호로 본다(아래 부재 단언의 짝)」 꼴로 고친다. :85 주석은 :87 이 남아 그대로 참이라 고치지 않는다(R6 의 몫은 :65 주석 하나가 된다). `SHARED` · `USED` 정의와 :82 · :83 · :84 · :86–89 는 그대로다. `grep -n '\$CMS\b'` → 0건.
+- [ ] **Step 4: 남는 부재 단언의 짝(Review Focus 2)** — :84 `assert_not_contains "$BL" "$SHARED"` 의 짝은 :82 · :83, :88 의 짝은 :87 · :89 다(같은 리터럴 · 같은 파일 — :83 · :87 이 남아 그대로다). :75 의 짝은 :74 를 지우면 같은 파일 안에서 사라진다 — :83 · :87 은 다른 문장(`SHARED` · `USED`)이라 :75 의 네 조각을 짝짓지 않는다. 그 짝은 `test_review_handoff_order.sh` 의 `want_cm` 등호(F4 AC3)이고, 같은 부재 확인을 그 파일 「F4 AC3: 공통 지시 문장 k 이 문단에 글자로 없다」 루프가 짝과 함께 한다. 이 셋을 구현 보고에 한 줄씩 적는다.
+- [ ] **Step 5: 돈다 · #337 줄** — `test_end_gates.sh` · `test_review_handoff_order.sh` · `test_conductor_dispatch_reference.sh` · `bash plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh` 실패 0. `before` 와 견주어 end_gates 에서 빠진 것이 Step 1 의 라벨과 :74 의 네 번뿐이고, :69 라벨 하나가 바뀌었다. `git show B0:plugins/spec-distill/tests/test_end_gates.sh` 와 지금 파일에서 「줄만 지우고 audit 을 그대로 두면」 · 「줄 하나만 지우면 남은 줄 때문에」 가 든 줄과 `BS_NOFENCE=` 줄 · 그 뒤 두 단언 줄을 글자로 뽑아 `cmp` 한다 — 같다.
+- [ ] **Step 6: 기록 · 커밋** — D7 · D17. `test(spec-distill): end_gates 가 사람 글과 공통 지시 네 문장을 물지 않는다 — 공통 지시는 review_handoff_order 가 등호로 본다`.
 
 ### Task 7: 4b-12 · 4b-13 — agent 도구 표면 루프 덜기(보안)
 
@@ -405,7 +404,7 @@
   - 시간 앞뒤 — `times.md` 표. 변이 표 — `mut-7.md` … `mut-13.md` 와 기본 TMPDIR 한 바퀴 결과.
   - §5 점검 표 · `docs/removed-tests.md` 에 더한 줄 수와 D 번호 · AC15 「없음 — 4b-1 에는 넷째 줄로 줄인 글자 확인이 없다」.
   - 겹침 — PR 4a(머지 뒤 합침) · #360(4b-4 — 했으면 그 위에서, 보류면 그 사실) · #357(4b-10 — 같음) · PR 5b(K2 — 주석 둘은 이 PR 이 단언과 함께 지웠다 · 설계문서 미룸 행을 지웠다) · PR 4b-2(같은 파일 넷: end_gates · entry_guidance · parallel_recommend_docs · review_handoff_order · seed_input_provenance · handover_repairs · qg_review_readable — 이 PR 이 먼저 간다) · 4b-14 의 조건(`test_brief_review_meta.sh` 「C4(사실)」 루프를 뒤에서 줄이면 마커 · 러너 호출 확인을 되살려야 한다) · qg 차등 러너가 지운 다섯을 맡을 러너가 없어 silent-drop 으로 낼 수 있음(`merge-order-notes` 「로드맵 끝 후보 — qg 차등 러너의 silent-drop 두 꼴」 (1)).
-  - 설계에 없던 결정(K 표) — K5 · K6 은 「물을 것」 표시와 함께.
+  - 설계에 없던 결정(K 표) — K5(사용자 답 「남김 (권장)」 — end_gates :83 · :87 을 표와 달리 남김) · K6(지휘자 결정 — description 단언 남김)을 따로 밝힌다.
 - [ ] **Step 10: PR 번호 채움(AC8 — PR 을 연 뒤)** — 지휘자가 PR 을 열어 번호를 주면, `docs/removed-tests.md` 의 이 PR 줄 끝 `PR #<번호>` 를 그 번호로 바꿔 같은 PR 의 다음 커밋으로 올린다(`docs: 지운 테스트 기록에 PR 번호를 채운다` · push). 이 실행에서 번호를 받지 못하면 자리표시를 두고 AC8 의 번호 부분을 「미룸 — PR 연 뒤」 로 보고한다.
 
 ## 마지막 전체 리뷰에 싣는 것
@@ -414,8 +413,8 @@
 - 설계문서 `## Acceptance Criteria` 원문 · 승인 표 원문(`table-pr4b1-final.md` 의 「PR 4b-1」 · R2–R6 · 사용자 답) · 이 계획의 `## AC 가르기` · `## 설계에 없던 결정` · `## 지운 것 기록 줄` 표 · `pr4-337-list.md`.
 - 요청: 이 PR 몫 AC(`AC1,AC2,AC6,AC7,AC8,AC9,AC10,AC11,AC12,AC13,AC14,AC15,AC16`)마다 한 줄 `AC<n>: <구현됨|미룸|빠짐> — <근거(파일:줄 · 테스트 이름 · 명령 결과)>`. AC13 은 「미룸 — 지휘자 대조」. AC8 은 사라진 확인마다 `docs/removed-tests.md` 에 머리 꼴대로 한 줄이 있는지(D1–D27 — 보류 갈래의 D6 · D12 는 빠질 수 있다), 「지금 지키는 것」 경로가 실재하는지, 옮긴 확인(4b-20 의 셋 · 4b-21 :36 · 4b-22 case 5–8)에 줄이 없는 것이 맞는지, PR 번호 칸이 채워졌는지(못 채웠으면 「미룸 — PR 연 뒤」) 본다. AC15 는 「없음」 이 맞는지, AC16 은 「해당 없음」 이 맞는지 본다. AC3 · AC4 · AC5 · AC17 은 「미룸 — 다른 PR」. AC1 · AC2 의 PR 본문 몫은 「PR 본문 재료 · 과제 17 Step 9」 를 근거로.
 - 요청: 설계문서 `## 있는 것 검토` 가 고른 것을 실제로 썼는지, 같은 것을 다시 만들지 않았는지 — 받는 쪽은 있는 파일 안에서 고쳤는가(새 파일 없음) · 시간은 대상 파일만 공유 잠금 아래 쟀는가 · 기준은 `docs/testing.md` 그대로인가 · 점검에 `test_guards_coverage_bidirectional.sh` · `test_charter_citations.sh` 를 썼는가 · 평가 장치를 쓰지 않았는가.
-- 끝에서 끝을 따로 물어라: 옮긴 확인마다 옛 · 새가 같은 변이를 잡는가(변이 표) · 받는 쪽 넷(design_mode · review_hook_removed · ledger_sweep · state_root 는 상대만)이 새 글자 때문에 부재 락에 걸리지 않는가 · 지운 단언의 딸린 변수가 남거나 남는 단언의 변수가 지워지지 않았는가 · `# guards:` · `--emit-scanned` 가 함께 바뀌었는가 · #337 표 밖 줄이 바이트 그대로인가 · 4b-14 가 기대는 「C4(사실)」 루프가 그대로인가 · 보안 범위(Global Constraints 의 목록)가 그대로인가 · K5 · K6 의 자리가 계획대로인가.
-- **과제 사이 이음매를 따로 물어라:** 과제 1 의 합침 · 과제 14 · 15 의 합침 뒤 다른 과제의 커밋이 그대로 사는가 · 과제 16 의 쓸기가 과제 3–15 의 단언 · 라벨 · 변이가 기대는 글자(예: 과제 8 Step 3 의 「C4(사실)」 라벨 · 과제 6 Step 6 의 #337 줄)를 바꾸지 않았는가 · 과제 3 이 지운 `test_brief_review_meta.sh` 의 줄과 과제 8 · 11 이 기대는 줄(C4(사실) · T18)이 겹치지 않는가 · 과제 2 의 기준값 라벨이 과제 14 · 15 Step 1 에서 다시 만들어졌는가.
+- 끝에서 끝을 따로 물어라: 옮긴 확인마다 옛 · 새가 같은 변이를 잡는가(변이 표) · 받는 쪽 넷(design_mode · review_hook_removed · ledger_sweep · state_root 는 상대만)이 새 글자 때문에 부재 락에 걸리지 않는가 · 지운 단언의 딸린 변수가 남거나 남는 단언의 변수가 지워지지 않았는가 · `# guards:` · `--emit-scanned` 가 함께 바뀌었는가 · #337 표 밖 줄이 바이트 그대로인가 · 4b-14 가 기대는 「C4(사실)」 루프가 그대로인가 · 보안 범위(Global Constraints 의 목록)가 그대로인가 · K5 · K6 의 자리가 계획대로인가(end_gates :83 · :87 과 그 추출 `BSS` 가 남고 `CMS` 만 빠졌는가 · pm_interview :30–32 가 남았는가).
+- **과제 사이 이음매를 따로 물어라:** 과제 1 의 합침 · 과제 14 · 15 의 합침 뒤 다른 과제의 커밋이 그대로 사는가 · 과제 16 의 쓸기가 과제 3–15 의 단언 · 라벨 · 변이가 기대는 글자(예: 과제 8 Step 3 의 「C4(사실)」 라벨 · 과제 6 Step 5 의 #337 줄)를 바꾸지 않았는가 · 과제 3 이 지운 `test_brief_review_meta.sh` 의 줄과 과제 8 · 11 이 기대는 줄(C4(사실) · T18)이 겹치지 않는가 · 과제 2 의 기준값 라벨이 과제 14 · 15 Step 1 에서 다시 만들어졌는가.
 - **TMPDIR 링크 꼴을 따로 물어라:** 고친 테스트와 받는 쪽이 기본 값(`getconf DARWIN_USER_TEMP_DIR` — `/var` → `/private/var` 링크)에서도 도는가 — 과제 17 Step 2 의 결과를 근거로. 특히 `test_ledger_sweep.py` 의 `Path(tempfile.mkdtemp()).resolve()` 와 새 케이스 · `test_state_root.sh`.
 - 계획이 쓴 테스트 코드(과제 10 Interfaces · 과제 11 Step 1 · 과제 12 Interfaces)와 계획이 정한 변이(과제 7 · 8 · 9 · 10 · 11 · 12 · 13)는 계획이 정한 것이라고 밝혀 같은 눈으로 보게 한다. 고친 기존 시험에서 표 밖 단언 줄이 지워지거나 느슨해지지 않았는지 `git diff "$B0" -- 'plugins/*/tests/*'` 로 보게 한다 — 과제 16 은 주석 · 메시지만이어야 한다.
 
