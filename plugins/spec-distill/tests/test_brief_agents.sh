@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Spec B T7 (+ T21의 Bash 부재 절) — 브리핑 자리 agent 도구·모델 표면 락.
 # AC4(쓰기·실행·위임 도구 0) · AC5(model 키 부재) · N5(격리 집합 등식 L —
-# tools: [] 스캔 집합 == 리터럴 이름 셋)
+# tools: [] 스캔 집합 == 빈 리터럴, 양의 짝 L+)
 #
 # PR3 Task 4 재조준(2026-09-10): 옛 brief-critic·brief-direction-reviewer 는
 # 삭제됐다 — 그 둘이 지던 fidelity·direction 축은 공유 문서 리뷰 엔진의
@@ -107,21 +107,17 @@ done
 # 대상을 `tools: []` 에서 도출하면 `tools: Read` 로 넓히는 변이가 대상 집합을
 # 벗어나 락이 공허참으로 통과한다(∀x∈{x:P(x)}. P(x)).
 #
-# 우변이 리터럴이므로 세 방향이 전부 잡힌다:
-#   하나를 넓힘   → 좌변이 하나로 줄어 ≠  → RED
-#   셋째 추가     → 좌변이 셋으로 늘어 ≠   → RED
-#   둘을 동시에   → 좌변이 공집합 ≠        → RED
-# 세 번째가 잡히므로 "각 원소가 tools: [] 이다" 는 별도 락이 **논리적으로
-# 잉여**다 — 등식이 그것을 함의한다. 잉여를 필요하다고 적으면 다음 저자가
-# 등식 쪽을 지운다.
+# 우변이 빈 리터럴이므로 어느 agent 든 `tools: []` 로 생기면 좌변이 늘어 ≠ → RED 다.
+# 빈 집합 등식은 스캐너가 죽거나 엉뚱한 폴더를 봐도 통과하므로, 아래 L+ 가 실제
+# 폴더(AGENTS_DIR)를 스캔한다는 것과 스캐너가 `tools: []` 를 잡는다는 것을 함께 잰다.
 #
-# 표기 변형은 형제 락 test_seed_agents.sh 의 `"[]"|"[ ]")` 갈래를 물려받아 `[]` 와 `[ ]` 를
-# 둘 다 빈 리스트로 읽는다.
+# 표기 변형은 `"[]"|"[ ]")` 갈래로 `[]` 와 `[ ]` 를 둘 다 빈 리스트로 읽는다.
 # 사후 깊이 측정 agent 는 그 층의 제거(2.0.0)로, brief-critic 은 brief 자리 엔진 전환(T4)으로, seed-critic 은 seed 자리
 # 엔진 전환으로, 냉독 둘(brief-readback · seed-readback)은 냉독 단계 제거(10.3.0)로 빠졌다 — 격리 에이전트는 없다.
-# 우변이 빈 리터럴이라 어느 agent 든 `tools: []` 로 생기면 좌변이 늘어 RED 다(스캐너가 살아 있다는 양의 짝은 아래 L+). brief-critic 파일의 부재 자체는 아래 N 블록이 별도로, 양의 짝(M)과 함께 잰다(측정 agent
+# brief-critic 파일의 부재 자체는 아래 N 블록이 별도로, 양의 짝(M)과 함께 잰다(측정 agent
 # 파일의 부재는 test_stale_terms.sh V10 이 잰다).
 EXPECTED_ISOLATED=""
+AGENTS_DIR="$SD/agents"
 
 scan_zero_tool_agents() {
   # $1 = agents 디렉토리. 빈 리스트를 선언한 파일의 basename(확장자 제거)을
@@ -139,19 +135,29 @@ scan_zero_tool_agents() {
   done | sort
 }
 
-ACTUAL_ISOLATED="$(scan_zero_tool_agents "$SD/agents")"
+ACTUAL_ISOLATED="$(scan_zero_tool_agents "$AGENTS_DIR")"
 if [ "$ACTUAL_ISOLATED" = "$(printf '%s\n' "$EXPECTED_ISOLATED" | sort)" ]; then
   ok "L: tools 빈 리스트 집합 == 리터럴 목록 (전수)"
 else
   no "L: 격리 집합 불일치. 스캔=[$(printf '%s' "$ACTUAL_ISOLATED" | tr '\n' ' ')] 기대=[$(printf '%s' "$EXPECTED_ISOLATED" | tr '\n' ' ')]"
 fi
-# L+ (양의 짝) — 기대가 빈 집합이라 스캐너가 죽어도 L 은 통과한다. 같은 스캐너가 `tools: []` 를 실제로 잡는지 본다.
-L_TMP="$(mktemp -d)"
+# L+ (양의 짝) — 기대가 빈 집합이라 스캐너가 죽거나 엉뚱한 폴더를 봐도 L 은 통과한다.
+# ① L 이 스캔한 폴더(AGENTS_DIR)에 agent 파일이 실제로 있다(엔진 사본 셋 이상).
+# ② 그 폴더의 파일을 그대로 복사한 곳에 `tools: []` 프로브 하나와 `tools: Read` 프로브 하나를
+#    더하면, 같은 스캐너가 정확히 그 프로브 하나만 낸다.
+L_COUNT=0
+for f in "$AGENTS_DIR"/*.md; do [ -e "$f" ] && L_COUNT=$((L_COUNT + 1)); done
+[ "$L_COUNT" -ge 3 ] \
+  && ok "L+①: L 이 스캔한 폴더에 agent 파일이 있다 (${L_COUNT}개)" \
+  || no "L+①: L 이 스캔한 폴더(${AGENTS_DIR})에 agent 파일이 ${L_COUNT}개다 — L 의 빈 집합 등식이 공허하다"
+L_TMP="$(mktemp -d)" || { echo "L+: 임시 폴더를 만들지 못했다 — 멈춘다" >&2; exit 1; }
+[ -n "$L_TMP" ] && [ -d "$L_TMP" ] || { echo "L+: 임시 폴더 경로가 비었다 — 멈춘다" >&2; exit 1; }
+for f in "$AGENTS_DIR"/*.md; do [ -e "$f" ] && cp "$f" "$L_TMP/"; done
 printf -- '---\nname: zero-probe\ntools: []\n---\n# zero-probe\n' > "$L_TMP/zero-probe.md"
 printf -- '---\nname: read-probe\ntools: Read\n---\n# read-probe\n' > "$L_TMP/read-probe.md"
 [ "$(scan_zero_tool_agents "$L_TMP")" = "zero-probe" ] \
-  && ok "L+: 스캐너가 tools: [] 파일만 잡는다 (L 의 빈 집합이 공허하지 않다)" \
-  || no "L+: 스캐너가 tools: [] 를 못 잡는다 — L 의 빈 집합 등식이 공허하다"
+  && ok "L+②: 실제 agent 파일 옆에 둔 tools: [] 프로브 하나만 잡힌다 (L 의 빈 집합이 공허하지 않다)" \
+  || no "L+②: 스캐너가 실제 agent 파일 옆의 tools: [] 프로브만을 내지 않는다 — L 의 빈 집합 등식이 공허하다"
 rm -rf "$L_TMP"
 
 # --- M : 엔진 사본 둘의 tools 표면 — 집합 등식 (Task 4 Step 3 재조준) -----------

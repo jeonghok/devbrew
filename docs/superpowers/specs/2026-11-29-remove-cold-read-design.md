@@ -67,11 +67,11 @@ next_phase: superpowers:writing-plans
 | `templates/interview-audit-template.md` | 건너뜀 자리 목록의 「읽어 보기」 · §5 의 「냉독: gap …」 줄 |
 | `README.md` | 흐름 그림의 냉독 줄 · Law 2 · Law 3 · AP9(agent 13 → 11) · `DISABLE_BRIEF_REVIEW` 행 · P21 한계의 `readback.txt` |
 | `docs/plugin-authoring.md` | 「측정(readback 류)」 예시 — 남은 예가 없으므로 「측정」 갈래 문구를 냉독 없이 다시 쓴다 |
-| `CHANGELOG.md` · `plugin.json` | `## [10.2.0]` `### Removed` 에 두 agent · 스크립트 · 두 단계 · 「읽어 보기」 건너뜀 자리 · audit 절 이름 변경 |
+| `CHANGELOG.md` · `plugin.json` | `## [10.3.0]` `### Removed` 에 두 agent · 스크립트 · 두 단계 · 「읽어 보기」 건너뜀 자리(audit 절 이름은 유지 — §2) |
 
 ### §2 옛 기록과 만났을 때 (빌더 판단으로 정함)
 
-- **옛 audit 의 「읽어 보기」 건너뜀 줄.** `check_brief.py` 는 모르는 자리를 거절한다. 새 brief 는 그 줄을 쓰지 않으므로 「읽어 보기」 를 그냥 뺀다 — 옛 brief 를 다시 리뷰하다 걸리면 거절 사유가 자리 이름을 대므로 그 줄 하나를 지우면 된다. 하위 호환 분기를 두지 않는다.
+- **옛 audit 의 「읽어 보기」 건너뜀 줄.** `check_brief.py` 는 모르는 자리를 거절한다. 새 brief 는 그 줄을 쓰지 않으므로 「읽어 보기」 를 그냥 뺀다 — 옛 brief 를 다시 리뷰하다 걸리면 거절 사유가 자리 이름을 대므로 그 줄 하나를 지우면 된다 — 진행 중인 context-build 면 끝맺음이 audit §2 를 상태 파일의 `## audit §2 대기 줄` 블록에서 다시 지으므로 그 블록에서 지운다. 하위 호환 분기를 두지 않는다.
 - **옛 경고 원장의 `readback` 기록.** 렌더는 `SHORT_COMPONENT.get(comp, comp)` 로 모르는 이름을 그대로 보이므로 읽기는 깨지지 않는다. 새 기록(`append --component readback`)만 거절된다.
 - **seed audit 절 이름 `## 4. 비평과 냉독` 은 바꾸지 않는다.** 이 이름은 `seed_review_log.py` `AUDIT_HEADINGS` 에 있고, 그 목록은 비신뢰 원문이 섞인 audit 의 절 경계를 정하는 유일한 근거다. 바꾸면 업그레이드 전에 만든 audit 을 다음 세션(context-build)이 읽을 때 절 경계가 흐트러지고, 같은 이름을 데이터로 쓰는 보안 경계 테스트(`test_seed_trust_boundary.sh` 등 열 곳 넘게)를 변이와 양성 대조로 다시 재야 한다. 남는 「냉독」 은 절의 식별자일 뿐 단계를 부르지 않는다 — AC2 의 예외다.
 
@@ -107,7 +107,7 @@ next_phase: superpowers:writing-plans
 ## Verification Plan
 
 1. `git grep -n -i -e 냉독 -e readback -e '읽어 보기' -e build_brief_inline_blob -- plugins shared CLAUDE.md docs/plugin-authoring.md ':!*CHANGELOG.md'` 의 남은 줄을 하나씩 보고, 이 단계를 뜻하는 것이 0 인지 확인한다(AC2). 0건을 말하기 전 지우기 전 판에서 같은 명령이 줄을 내는 것을 양성 대조로 본다.
-2. 테스트할 자리의 세 테스트를 고친 뒤 실패를 먼저 보고(옛 동작에서 RED) 구현 후 GREEN 을 본다.
+2. 테스트할 자리의 두 테스트를 고친 뒤 실패를 먼저 보고(옛 동작에서 RED) 구현 후 GREEN 을 본다.
 3. 두 skill 을 처음부터 끝까지 읽어 지운 절을 가리키는 문장 · 셋을 전제한 개수 문장이 없는지 본다(AC3) — 리뷰어에게 이 끝에서 끝 흐름을 따로 물어 본다.
 4. 머지 전 스위트 대조 한 번(AC5).
 

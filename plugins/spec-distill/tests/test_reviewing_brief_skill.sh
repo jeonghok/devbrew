@@ -344,7 +344,7 @@ TPL_HEAD='### brief 리뷰 (reviewing-brief — 문서 리뷰 엔진)'
 # ── 14. 머리 — 매 bash 블록이 같은 도출로 시작한다 (Bash 호출마다 새 셸) ────────────
 # 따로 도는 블록이 `$PR`·`$STATE`·`$DEGRADE_FALLBACK_FILE` 을 물려받지 못하면 record 가 `>> ""` 로
 # 사라지고 그것이 「degrade 없음」으로 렌더된다. 실행 증거는 residue 락의 M3·I1 셀이고, 여기서는
-# 네 블록이 `## 입력` 머리와 **같은 줄들**로 시작하는지를 잰다 — 한 블록만 고치면 갈린다.
+# 세 블록이 `## 입력` 머리와 **같은 줄들**로 시작하는지를 잰다 — 한 블록만 고치면 갈린다.
 first_block() {   # first_block <절 이름 정규식> → 그 절의 첫 ```bash 블록(의존 확인 펜스는 건너뛴다 — 상태를 쓰지 않는다)
   section "$1" | awk '/^```bash$/ { if (!d) { b = 1; buf = ""; dep = 0; next } }
     b && /^```$/ { b = 0; if (!dep) { printf "%s", buf; d = 1 }; next }

@@ -15,7 +15,7 @@
 # 해도 이 스위트는 GREEN 이다 — 「책임을 담고 있다」는 주장은 **리터럴 실재까지만** 보장한다.
 # 리터럴 «삭제» 축에는 이빨이 있고, 리터럴 «부정» 축에는 없다 — 그 경계가 여기다.
 #
-# 형제 셋(`test_seed_gate_wiring.sh` · `test_seed_agents.sh` · `test_seed_codex_axes.sh`)은
+# 형제 둘(`test_seed_gate_wiring.sh` · `test_seed_codex_axes.sh`)은
 # 관측된 사후상태로 판정해 이 부류를 넘지만, 그것들은 실행할 대상이 있는 락이다. 진입 단계는
 # 실행되는 코드가 아니라 모델이 읽는 지시문이라 같은 방법을 쓸 수 없다 — 갭을 닫는 대신
 # 여기 적어 둔다. 사전 검사 줄 자체(감시줄 · kill switch 판정)는 `shared/` 의 진입 테스트가 잰다.
