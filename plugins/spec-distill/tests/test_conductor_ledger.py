@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""conductor_ledger.py — 기계 상태 쓰기 · 표지 · 로드맵 찾기(R5 계획 3 Task 4). 뒤 Task 가 클래스를 더한다.
+"""conductor_ledger.py — 기계 상태 쓰기 · 표지 · 로드맵 찾기.
 
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_conductor_ledger.py
 """
@@ -30,7 +30,7 @@ import suite_lock  # noqa: E402
 import team_files as TF  # noqa: E402
 import team_layout as TL  # noqa: E402
 import test_leader_seat as TLS  # noqa: E402
-from conductor_branch_fixture import BETA  # noqa: E402
+from conductor_branch_fixture import BETA, copy_repo  # noqa: E402
 import leader_seat as LS  # noqa: E402
 
 SID, OTHER = "session-aaaa1111", "session-bbbb2222"
@@ -64,23 +64,30 @@ BLOCK = ("### A1 — 가\n- 의도: 가\n- 범위:\n  - 한다: x\n  - 안 한�
 
 
 class Repo(unittest.TestCase):
-    """원격(bare, 기본 브랜치 trunk)과 클론 하나. self.w 가 작업 레포."""
+    """원격(bare, 기본 브랜치 trunk)과 클론 하나. self.w 가 작업 레포.
+    클래스마다 한 번 견본을 짓고 케이스마다 그 사본(copy_repo)을 받는다 — 견본은 읽기만 한다."""
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._tpl = Path(tempfile.mkdtemp())
+        cls.addClassCleanup(shutil.rmtree, str(cls._tpl), True)
+        o, w = cls._tpl / "o.git", cls._tpl / "w"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "trunk", str(o)], env=ENV, check=True)
+        subprocess.run(["git", "clone", "-q", str(o), str(w)], env=ENV, capture_output=True, check=True)
+        sh(w, "checkout", "-q", "-B", "trunk")
+        (w / "plan/rm").mkdir(parents=True)
+        (w / RM).write_text(roadmap(BLOCK), encoding="utf-8")
+        (w / "notes.md").write_text("---\ntype: note\n---\n", encoding="utf-8")
+        sh(w, "add", "-A")
+        sh(w, "commit", "-qm", "base")
+        sh(w, "push", "-q", "origin", "trunk")
+        sh(w, "remote", "set-head", "origin", "--auto")
+
     def setUp(self):
         self.t = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(self.t), True)   # 가장 먼저 건다 — 가장 늦게(chmod 되돌리기 뒤) 돈다
+        copy_repo(self._tpl, self.t)
         self.o, self.w = self.t / "o.git", self.t / "w"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "trunk", str(self.o)], env=ENV, check=True)
-        subprocess.run(["git", "clone", "-q", str(self.o), str(self.w)], env=ENV, capture_output=True, check=True)
-        sh(self.w, "checkout", "-q", "-B", "trunk")
-        (self.w / "plan/rm").mkdir(parents=True)
-        (self.w / RM).write_text(roadmap(BLOCK), encoding="utf-8")
-        (self.w / "notes.md").write_text("---\ntype: note\n---\n", encoding="utf-8")
-        sh(self.w, "add", "-A")
-        sh(self.w, "commit", "-qm", "base")
-        sh(self.w, "push", "-q", "origin", "trunk")
-        sh(self.w, "remote", "set-head", "origin", "--auto")
-
-    def tearDown(self):
-        shutil.rmtree(str(self.t), ignore_errors=True)
 
     def cli(self, *args):
         buf = io.StringIO()
@@ -1080,7 +1087,7 @@ def gh_pr(number, state, oid, cross, merge=None, head="feature/a1", base="trunk"
 
 
 class PrRefresh(Repo):
-    """ledger pr-refresh — head 이름의 PR 을 모두 받아 그 브랜치의 PR 캐시 줄을 통째로 바꾼다(R8 계획 2 Task 2 · AC17 · §4)."""
+    """ledger pr-refresh — head 이름의 PR 을 모두 받아 그 브랜치의 PR 캐시 줄을 통째로 바꾼다(AC17 · §4)."""
     THREE = [gh_pr(7, "MERGED", OID1, False, MOID), gh_pr(8, "MERGED", OID2, True, MOID.replace("a", "b"), base="dev"),
              gh_pr(9, "OPEN", OID3, False)]
 
@@ -1521,7 +1528,7 @@ class PrRecord(Repo):
     def raw(self):
         return L.mpath(self.w, RM).read_bytes()
 
-    def test_env_notices_are_shown(self):   # R14 미룸 — pr-refresh 와 같이 GH_REPO 를 무시한다고 알린다
+    def test_env_notices_are_shown(self):   # pr-refresh 와 같이 GH_REPO 를 무시한다고 알린다
         from unittest import mock
         with mock.patch.dict(os.environ, {"GH_REPO": "up/r"}):
             rc, out = self.record("--pr", "7")
@@ -1674,7 +1681,7 @@ class PrRecord(Repo):
 
 class RecordThenStatus(Repo):
     """이미 머지된 PR 을 `pr-record` 로 적은 직후(`pr-refresh` 없이) 상태 계산이 그 번호로 머지됨이라 판정한다(R14 AC20).
-    `pr-refresh --reset` 뒤에도 같다(AC19). `--drop` 뒤에는 이름 · 이력 길로 돌아간다(Review Focus 4)."""
+    `pr-refresh --reset` 뒤에도 같다(AC19). `--drop` 뒤에는 이름 · 이력 길로 돌아간다."""
     def setUp(self):
         super().setUp()
         self.gh_origin()
@@ -1714,7 +1721,7 @@ class RecordThenStatus(Repo):
 
     def test_reset_lifts_hold_on_old_rows(self):
         """옛 판 4칸 줄이 남은 기계 상태 — 상태 계산은 머지 판정을 보류하고(R14 AC21) 사유에 `--reset` 을 싣는다.
-        `pr-refresh --reset` 이 그 상태에서 돌고 보류를 푼다(Review Focus 1)."""
+        `pr-refresh --reset` 이 그 상태에서 돌고 보류를 푼다."""
         path = L.mpath(self.w, RM)
         old = "- feature/a1 · #3 · 열림 · 2026-10-17 10:00"
         path.write_text(path.read_text(encoding="utf-8").replace("## PR\n\n", "## PR\n\n" + old + "\n", 1),
@@ -2052,7 +2059,7 @@ class ReviewPack(Repo):
             os.environ["PATH"] = old
 
     def copy_branch(self, name, block_text, path, text):
-        """그 브랜치의 로드맵 사본이 블록을 block_text 로 바꾼다(계획 2 · 3 의 브랜치가 자기 사본에서 블록에 자신을 더하듯)."""
+        """그 브랜치의 로드맵 사본이 블록을 block_text 로 바꾼다(각 브랜치가 자기 사본에서 블록에 자신을 더하듯)."""
         sh(self.w, "checkout", "-q", "-b", name, "trunk")
         (self.w / RM).write_text(roadmap(block_text), encoding="utf-8")
         (self.w / path).write_text(text, encoding="utf-8")
@@ -2224,7 +2231,7 @@ class TeamRecords(Repo):   # R1 AC16
         self.assertIn("record --human", out)
         self.assertEqual(intent.read_bytes(), before)
 
-    def test_old_args_open_while_the_gate_is_off(self):   # 계획 1 이 재지 못한 변이 — 옛 인자 막기가 관문이 꺼져도 늘 적용되는 경우
+    def test_old_args_open_while_the_gate_is_off(self):   # 붉어지는 변이: 옛 인자 막기가 관문이 꺼져도 늘 적용된다
         intent, _design = team_tree(self)
         (self.w / ".devbrew.md").write_text("---\nhuman_gate: 끔\n---\n", encoding="utf-8")
         sh(self.w, "add", ".devbrew.md")
@@ -2319,7 +2326,7 @@ class TeamRecords(Repo):   # R1 AC16
                 self.assertIn(TF.DECISION_KINDS[0], out, line)
         self.assertEqual(intent.read_bytes(), before)
 
-    def test_confirm_line_without_a_date_cell_is_accepted(self):   # 넘김 확인 줄은 날짜 칸이 없는 꼴이다(계획 2 의 Q16)
+    def test_confirm_line_without_a_date_cell_is_accepted(self):   # 넘김 확인 줄은 날짜 칸이 없는 꼴이다
         intent, _design = team_tree(self)
         line = cs.confirm_line("E1", "넘길 일", "받았다")
         rc, out = self.cli("record", "--spec", str(intent), "--line", line)
@@ -2529,7 +2536,7 @@ class UncountedBlock(Repo):   # Q18 — 「브랜치 없음」 과 「브랜치�
         self.assertEqual(self.calls, ["feature/a1"])
         self.assertEqual([(r["브랜치"], r["번호"]) for r in cs.load(L.mpath(self.w, RM), RM)["PR"]], [("feature/a1", "#7")])
 
-    def test_record_stops_instead_of_saying_mismatch(self):   # 통합 리뷰 넘김 A — pr-record 도 같은 자리에서 멈춘다
+    def test_record_stops_instead_of_saying_mismatch(self):   # pr-record 도 같은 자리에서 멈춘다
         self.cli("claim", "--roadmap", RM, "--session", SID)
         rc, out = self.gh("pr-record", "--roadmap", RM, "--session", SID, "--epic", "A1", "--pr", "7")
         self.assertEqual(rc, 3, out)
@@ -2559,7 +2566,7 @@ class UncountedBlock(Repo):   # Q18 — 「브랜치 없음」 과 「브랜치�
             got = L._with_copy_branches(self.w, RM, blocks, warns)
         self.assertEqual([b["branches"] for b in got], [[], ["feature/a2", "feature/c"]])
 
-    def test_review_pack_refuses_unknown_layout(self):   # 통합 리뷰 넘김 B — 모르는 형식을 옛 형식 규칙으로 읽지 않는다
+    def test_review_pack_refuses_unknown_layout(self):   # 모르는 형식을 옛 형식 규칙으로 읽지 않는다
         out_dir = self.t / "pack"
         rc, out = self.cli("review-pack", "--roadmap", RM, "--epic", "A1", "--branch", "feature/a1", "--out", str(out_dir))
         self.assertEqual(rc, 3, out)
@@ -2708,7 +2715,7 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         self.assertTrue(out.startswith("지웠다 1줄 — 쌓인 기록: 글=spec 승인 · 2026-11-20 · 남이 넣음\n"), out)
         self.assertEqual(self.pending_text(), "- A1 · 지휘 기록 · 결정 · 2026-11-20 · 남길 줄\n")
 
-    def test_flush_moves_own_duplicates_once_each_and_leaves_the_foreign_line(self):   # AC21 · Review Focus 4
+    def test_flush_moves_own_duplicates_once_each_and_leaves_the_foreign_line(self):   # AC21
         intent, design = self.intent()
         for _ in range(2):
             self.add("A1 · 지휘 기록 · 결정 · 2026-11-20 · 내 줄")
