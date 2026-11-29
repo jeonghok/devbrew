@@ -233,6 +233,12 @@ def inconsistency(reviews: List[F.Review]) -> str:
     for review in reviews[:-1]:
         if review.stage != "닫힘":
             return "차례 %d 은 마지막 리뷰가 아닌데 닫히지 않았다(단계 %s)" % (review.order, review.stage)
+        # 행선 없는 「잘못 골랐다」 뒤에는 어느 자리도 열리지 않는다(_decide) — 뒤 리뷰가 있으면 칸끼리 맞지 않는다
+        if _has_wrong(review) and review.close_reason not in MARK_OF_REASON:
+            return "차례 %d 은 마지막 리뷰가 아닌데 행선을 적지 않은 「잘못 골랐다」 가 남았다" % review.order
+        if review.close_reason in MARK_OF_REASON and not review.close_mark:
+            return "차례 %d 은 마지막 리뷰가 아닌데 「%s」 로 닫히고 「%s」 표시가 없다" % (
+                review.order, review.close_reason, MARK_OF_REASON[review.close_reason])
     for review in reviews:
         if review.stage != "닫힘":
             continue

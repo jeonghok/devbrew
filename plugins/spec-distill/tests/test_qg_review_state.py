@@ -955,9 +955,38 @@ class TestQgReviewState(unittest.TestCase):
                             worker="qg-w1 · " + AT, result=obtained(self.base_sha, self.c1),
                             blocking=[finding("지적 1", "고친 커밋 " + c2)], returns=[self.ret(1, "옮김")],
                             answers=wrong))
-            self.put(review("recheck", 2, self.c1, c2, stage="닫힘", close_reason="막는 지적 없음",
-                            worker="qg-w2 · " + AT, result=obtained(self.c1, c2)))
-            self.assertEqual(self.gate_reasons(), [6])
+            folder = self.put(review("recheck", 2, self.c1, c2, stage="닫힘", close_reason="막는 지적 없음",
+                                     worker="qg-w2 · " + AT, result=obtained(self.c1, c2)))
+            # 앞 리뷰에 행선 없는 「잘못 골랐다」 가 남은 채 뒤 리뷰가 있는 꼴은 스크립트가 만들지 않는다(open 이
+            # 받지 않는다) — 「칸끼리 맞지 않음」 이다. gate · next · record · open 이 같은 기준을 본다(§4 「표가 덮는 것」).
+            proc = self.gate()
+            self.assertEqual(proc.returncode, 1, proc.stdout)
+            self.assertTrue(proc.stdout.splitlines()[1].startswith("까닭 · 칸끼리 맞지 않음 — 차례 1 "), proc.stdout)
+            lines = self.next()
+            self.assertEqual(self.row(lines), "RX")
+            self.assertTrue(lines[2].startswith("까닭 · 칸끼리 맞지 않음 — 차례 1 "), lines)
+            before = self.state_bytes(folder)
+            lines = self.refused(self.record([{"kind": "route", "question": "q1", "value": "설계 대화로"}]))
+            self.assertIn("칸끼리 맞지 않는다", lines[0])
+            self.assertEqual(self.state_bytes(folder), before)
+            count = self.count()
+            for site in ("premerge", "recheck", "asked"):
+                self.assertIn("칸끼리 맞지 않는다", self.refused(self.open(site))[0], site)
+            self.assertEqual(self.count(), count)
+        with self.subTest(case="「잘못 골랐다」 로 닫히고 표시 없는 리뷰 뒤에 리뷰가 있어도 칸끼리 맞지 않음"):
+            for reason in (F.REASON_DESIGN, F.REASON_RESPLIT):
+                self.setUp()
+                c2 = self.code()
+                self.put(review("premerge", 1, self.base_sha, self.c1, stage="닫힘", close_reason=reason,
+                                worker="qg-w1 · " + AT, result=obtained(self.base_sha, self.c1), answers=wrong))
+                self.put(review("premerge", 2, self.base_sha, c2, stage="닫힘", close_reason="막는 지적 없음",
+                                worker="qg-w2 · " + AT, result=obtained(self.base_sha, c2)))
+                proc = self.gate()
+                self.assertEqual(proc.returncode, 1, proc.stdout)
+                self.assertTrue(proc.stdout.splitlines()[1].startswith("까닭 · 칸끼리 맞지 않음 — 차례 1 "), reason)
+                lines = self.next()
+                self.assertEqual(self.row(lines), "RX", reason)
+                self.assertTrue(lines[2].startswith("까닭 · 칸끼리 맞지 않음 — 차례 1 "), lines)
         with self.subTest(case="양의 짝 — 표시가 붙은 리뷰 뒤는 세지 않는다"):
             self.setUp()
             c2 = self.code()
