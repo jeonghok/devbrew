@@ -767,7 +767,7 @@ for f in "$SR" "$RB"; do
   assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: OTHER:(알 수 없는 표지)" "fix1(4): $(basename "$(dirname "$f")") — 두 줄 표지는 OTHER:(알 수 없는 표지)"
 done
 
-# ── Task 8 — intent-sync: 이름 파일 없이 audit 의 session_id 로 이름을 되찾고, 원장 배선은 위와 같다 ──────
+# ── intent-sync: 이름 파일 없이 audit 의 session_id 로 이름을 되찾고, 원장 배선은 위와 같다 ──────
 RF="$SD/skills/intent-sync/SKILL.md"
 grep -qF 'interview-basename' "$RF" && no "AC11: intent-sync 에 interview-basename 이 남았다" || ok "AC11: interview-basename 이 없다"
 grep -qF 'interview_state.py" seed-audit-for-session --session "$sid"' "$RF" \

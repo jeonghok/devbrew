@@ -695,7 +695,7 @@ done
 
 # 사본 격리 — 견본에서 복사한 클론은 제 origin 만 가리키고, index 가 새것이며, 견본 경로를 품지 않고, push 가 다른 사본 · 견본에 닿지 않는다
 why=""
-{ [ -d "$T/tpl-old/.git" ] && [ -d "$T/remotes/tpl-old/r.git" ]; } || why="${why} (0)견본 없음"   # 없으면 아래 grep · rev-parse 가 공허하게 통과한다
+{ [ -d "$T/tpl-old/.git" ] && [ -d "$T/remotes/tpl-old/r.git" ]; } || why="${why} (0)견본 없음"   # 견본이 없으면 아래가 왜 붉은지 가려지지 않게 전제부터 잰다
 { mk iso-a >/dev/null && mk iso-b >/dev/null; } || why="${why} 픽스처"
 [ "$(git -C "$T/iso-a" remote get-url origin 2>&1)" = "git@github.com:iso-a/r.git" ] || why="${why} (1)iso-a origin"
 [ "$(git -C "$T/iso-b" remote get-url origin 2>&1)" = "git@github.com:iso-b/r.git" ] || why="${why} (1)iso-b origin"

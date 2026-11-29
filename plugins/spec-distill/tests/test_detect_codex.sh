@@ -46,17 +46,16 @@ assert_file_grep "$PROBE" '\$TIMEOUT_BIN"?[[:space:]]+5[[:space:]]+codex[[:space
 # AC1 regression: qg var DEVBREW_QUALITY_GATES_DISABLE_CODEX must NOT affect this script.
 assert_grep "$(PATH="$MOCKS/safe-v1:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=t DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 bash "$PROBE")" 'codex_available: true' "qg var inert"
 
-# 재조준(F1/C1 수정, 2026-08-17): $PROBE는 정본을 가리키는 심볼릭 링크라 본문에
-# 어느 변수명도 리터럴로 없다(형제 conf 로 이동). 형제 conf 로 재조준한다 — 부재는
+# $PROBE는 정본을 가리키는 심볼릭 링크라 본문에
+# 어느 변수명도 리터럴로 없다(형제 conf 로 이동). 그래서 형제 conf 를 본다 — 부재는
 # assert_file_grep/assert_file_absent 계약대로 fail-closed.
 assert_file_grep "$CONF" 'CODEX_KILL_SWITCH_VAR=DEVBREW_SPEC_DISTILL_DISABLE_CODEX' "kill-switch var name (expect DEVBREW_SPEC_DISTILL_DISABLE_CODEX)"
-# N6(round 2): qg·pa 두 형제 파일은 자기 이웃 변수를 전부 확인한다(qg는
+# qg·pa 두 형제 파일은 자기 이웃 변수를 전부 확인한다(qg는
 # SPEC_DISTILL|PLUGIN_AUDIT, pa는 QG·SPEC_DISTILL 각각). 이 파일은 QG만 봤다 —
-# baseline에서 그대로 옮겨와 회귀는 아니지만, 형제 conf로 재조준하는 김에 열거를
-# 맞춘다(C10: 추가는 허용, 감소만 금지).
+# 형제 conf 를 보면서 열거를 맞춘다(C10: 추가는 허용, 감소만 금지).
 assert_file_absent "$CONF" 'DEVBREW_QUALITY_GATES_DISABLE_CODEX|DEVBREW_PLUGIN_AUDIT_DISABLE_CODEX' "no stale foreign var"
 
-# F2 compounding: malformed conf 는 fail-closed 다.
+# malformed conf 는 fail-closed 다.
 # 검출기는 자기 곁(dirname "${BASH_SOURCE[0]}")의 conf 만 읽는다 — 임시 사본 곁에 conf 를 쓴다.
 mkdir -p "$TMP/probe"
 cp -L "$PROBE" "$TMP/probe/detect_codex.sh"

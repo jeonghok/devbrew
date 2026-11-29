@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R5 계획 3 — 진입 skill epic-conductor(AC15 · AC44)와 통합 리뷰어 agent(결정 D)의 정적 락.
+# 진입 skill epic-conductor(AC15 · AC44)와 통합 리뷰어 agent(결정 D)의 정적 락.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_epic_conductor_skill.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -179,7 +179,7 @@ b = t.index("### 5. ")
 parts = t[a:b].split("`" * 3)
 print(sum(1 for i in range(1, len(parts), 2) if "--session" in parts[i]))')"
 assert_eq "$bad_fence" "1" "양성 대조: 3~4절에 --session 펜스가 생기면 락이 잡는다"
-# 옛 PR 캐시 다시 채우기 — 3 + 옛 줄 문구면 멈추지 않고 reset → release → 맞추기 명령 다시(R8 계획 2 최종 리뷰 I-2).
+# 옛 PR 캐시 다시 채우기 — 3 + 옛 줄 문구면 멈추지 않고 reset → release → 맞추기 명령 다시.
 # 문구는 conductor_state 가 실제로 내는 OldPrRows 메시지의 부분 문자열이어야 한다.
 OLD_MSG="$(PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
 sys.path.insert(0, sys.argv[1])

@@ -3,7 +3,7 @@
 #
 # 두 엔진 자리(`reviewing-brief` · `spec-review`)의 탐지 · 재비판 dispatch 가 `<profile>` 슬롯에 프로필
 # **경로가 아니라 내용**을 싣는가. 설치본에서 프로필은 플러그인 캐시(사용자 cwd 밖)에 있어 리뷰어의 Read 가
-# 권한 거부되고, 리뷰어는 기준 없이 판정한다 — 엔진은 그 사실을 모른다(PR 3 최종 리뷰 F1, T9 p11 관측).
+# 권한 거부되고, 리뷰어는 기준 없이 판정한다 — 엔진은 그 사실을 모른다.
 #
 #   A  `## dispatch 블록 둘` 절 산문(펜스 밖)에 body-unique 문구 「경로가 아니라 **프로필 파일의 내용**을 싣는다」
 #   B  양의 짝 — 같은 절에 `<profile>${PROFILE}</profile>` 슬롯이 brief 3 · spec 2 개 실재
@@ -12,7 +12,7 @@
 #   X  그 펜스를 차가운 셸에서 실행한다 — 실제 플러그인 루트면 stdout 이 프로필 파일 내용 그대로(rc 0),
 #      프로필이 없는 루트면 rc 1 · loud advisory · stdout 비움. 앞 블록의 `set -euo pipefail` 을 물려받아도 같다.
 #      실패 분기는 미리 채워 둔 `$STATE_DIR/critic.txt`(직전 라운드 critic 출력)를 비우고, 성공 경로는 건드리지
-#      않는다(PR 3 qg iter 1). brief 는 실패를 degrade 원장(없으면 두 번째 채널)에 남긴다.
+#      않는다. brief 는 실패를 degrade 원장(없으면 두 번째 채널)에 남긴다.
 #   S  (설계 2026-09-27-review-stopping-criterion AC16) 세 진입 skill(reviewing-brief · spec-review ·
 #      intent-sync)의 profile-content 펜스 출력에 `must_catch:` 줄이 없고, 그 줄을 뺀 나머지는 프로필 파일과
 #      바이트 동일하다 — 막는 축을 아는 리뷰어는 category 라벨로 차단 여부를 조종할 수 있다.
@@ -64,7 +64,7 @@ fail_branch() {   # fail_branch <펜스 파일> → `if [ "$prof_rc" -ne 0 ]` �
   awk '!inb && /^if \[ "\$prof_rc" -ne 0 \]/ {inb=1} inb {print} inb && /^fi$/ {exit}' "$1"
 }
 expect_stripped() {   # expect_stripped <프로필> → frontmatter 의 must_catch 줄만 뺀 내용. 오라클은
-  # shared/tests/fixtures/docreview/strip_must_catch.py(Task 1 의 독립 스크립트) — 펜스는 sed 로 같은 일을
+  # shared/tests/fixtures/docreview/strip_must_catch.py(독립 스크립트) — 펜스는 sed 로 같은 일을
   # 하므로, 여기서 그 로직을 python 으로 다시 베끼면 두 구현이 같은 결함을 공유할 수 있다(펜스와 독립이 아니게
   # 된다). 스크립트를 그대로 불러 결과를 비교한다.
   local dst="$SCRATCH/expect-stripped.$(basename "$1" .md).txt"
@@ -189,7 +189,7 @@ for spec in "reviewing-brief:brief.md:3" "spec-review:design-doc.md:2"; do
       assert_eq "$(wc -c < "${seed_no%/*}/critic-2.txt" 2>/dev/null | tr -d ' ')" "0" "$sk X($mode): 그때 실패 분기가 번호 붙은 탐지 출력(\$STATE_DIR/critic-2.txt)도 비운다"
       assert_contains "$(cat "$SCRATCH/no-$sk-$mode.err")" "critic-<번호>.txt)을 비웠다." "$sk X($mode): 그때 비운 «뒤에» 「비웠다」고 보고한다"
       # 문서 슬롯(brief 는 PAYLOAD · spec 은 spec_path)을 같은 Bash 호출에서 대입하지 않은 실패 분기 — STATE_DIR 이 비어
-      # 비움을 건너뛰고, 그 사실을 말하며, 비웠다고 말하지 않는다(PR 3 qg iter 2 F-c).
+      # 비움을 건너뛰고, 그 사실을 말하며, 비웠다고 말하지 않는다.
       seed_nd="$(seed_critic "nd-$sk-$mode" "$(sdoc "nd-$sk-$mode")")"
       run_fence "nd-$sk-$mode" "$f" "$PR_NOPROF" nodoc
       assert_eq "$(cat "$SCRATCH/nd-$sk-$mode.rc")" "1" "$sk X($mode) 문서 슬롯 없음: 그래도 rc 1 (dispatch 하지 않는다)"
@@ -403,7 +403,7 @@ assert_eq "$fr_rc" "0" "intent-sync S: 펜스 rc 0"
 assert_eq "$(cat "$SCRATCH/fr.out")" "$(expect_stripped "$SEED_PROF")" "intent-sync S: stdout 이 seed 프로필에서 must_catch 줄만 뺀 것과 같다"
 assert_eq "$(grep -c '^must_catch:' "$SCRATCH/fr.out" || true)" "0" "intent-sync S: 펜스 출력에 must_catch 줄이 없다"
 assert_eq "$(grep -c '^must_catch:' "$SEED_PROF" || true)" "1" "intent-sync S 전제: seed 프로필에는 must_catch 줄이 있다"
-# Z — intent-sync 실패 분기(프로필 없음)의 비움도 bash 와 zsh 로, 모양 다섯으로(링크 둘은 W 와 같은 기대).
+# Z — intent-sync 실패 분기(프로필 없음)의 비움도 두 셸이 나눠 모양 다섯을 덮는다(z_shapes 참고 — 링크 둘은 W 와 같은 기대).
 # 펜스는 플러그인 루트(CLAUDE_PLUGIN_ROOT)의 비움 스크립트를 부른다. `fr_run <셀> <셸> <상태 폴더> <루트|"">`.
 fr_run() {
   local rootvar=(CLAUDE_PLUGIN_ROOT="$4"); [ -n "$4" ] || rootvar=()

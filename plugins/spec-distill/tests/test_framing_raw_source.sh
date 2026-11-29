@@ -128,7 +128,7 @@ framing_fails() {
   has "$body" '고른 사실과 그 뜻은 정답이지만, 라벨의 낱말 하나하나는 사용자가 쓴 글이 아니다.' || echo profile_label
   has "$body" '「라벨 · 적음」 이 붙은 답에서는 고른 라벨이 모델 문장이고 그 뒤의 적은 말은 사용자의 글이다' || echo profile_mixed
 
-  # --- intent-sync SKILL (Task 6) ---
+  # --- intent-sync SKILL ---
   local sk sec_s sj p ex1 rec ext shl pin_s ptr tok_rc dg
   if [ "$skill" = "$SK" ]; then
     sk="$R_sk"; sec_s="$R_sec_s"; sj="$R_sj"; tok_rc="$R_tok_rc"; ex1="$R_ex1"
@@ -195,7 +195,7 @@ framing_fails() {
   { [ -n "$dgrow" ] && [ "$dglast" = "$dgrow" ]; } || echo degrade_row_last
 }
 
-# 실제 파일 다섯의 추출값 — 첫 framing_fails 앞에서 한 번 뽑아 R_* 전역에 둔다(ST · PR 은 cat 그대로).
+# 실제 파일 셋(AT · SI · SK)의 추출값 — 첫 framing_fails 앞에서 한 번 뽑아 R_* 전역에 둔다(ST · PR 은 cat 그대로).
 cache_real() {
   local s1 s2 sep_rc ld3 sij sk sec_s sj tok_rc ex1 rec ext shl pin_s dg
   extract_at "$AT"; extract_si "$SI"; extract_sk "$SK"
