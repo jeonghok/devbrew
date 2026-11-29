@@ -84,10 +84,10 @@ names = set(re.findall(r"@<([^<>]+)>", m.group(1))) if m else set()
 rest = re.findall(r"<([^<>]+)>", l[m.end():]) if m else ["x"]
 print("ok" if m and all(x in names for x in rest) else "no")')" "ok" "Review Focus 4: spec-review 다음 세션 줄의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름만 쓴다"
 
-# ⑦ intent-sync 의 옛 채널 이름이 남지 않는다(처분 앵커 포함).
+# ⑦ intent-sync 의 옛 채널 이름이 남지 않는다.
 FR_FLAT="$(tr '\n' ' ' < "$FR" | tr -s ' ')"
 assert_eq "$(printf '%s' "$FR_FLAT" | grep -oE '게이트 질문 텍스트|게이트 텍스트' | wc -l | tr -d ' ')" "0" "Q3: intent-sync 에 옛 채널 이름(「게이트 질문 텍스트」·「게이트 텍스트」)이 줄바꿈을 접어도 없다"
-assert_file_grep "$FR" 'disclosure=proceed 게이트 앞 글' "Q3 양의 짝: 처분 앵커가 새 이름을 댄다"
+assert_file_grep "$FR" '그 라운드 게이트 앞 글에 글자 그대로 싣고' "Q3 양의 짝: 채널을 새 이름(게이트 앞 글)으로 부른다"
 
 # ⑧ 질문에 그대로 남는 예외가 명시돼 있다(Q4).
 assert_file_absent "$FR" '규칙 블록의 「따로 정한 자리」' "Q4: 저자 편집 덩어리를 질문에 그대로 싣는 예외가 없다"
