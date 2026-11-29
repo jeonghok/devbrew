@@ -1961,7 +1961,8 @@ INVISIBLE = tuple(chr(c) for c in list(range(0x200b, 0x2010)) + [0x2028, 0x2029]
 class TestSourceText(unittest.TestCase):
     """T7 둘째 — 시험 소스에 날글자로 박힌 보이지 않는 글자가 없다(이스케이프로 쓴다)."""
 
-    FILES = ("test_intent_return.py", "test_other_teams.py", "test_intent_handed.py")
+    FILES = ("test_intent_return.py", "test_other_teams.py", "test_intent_handed.py",
+             "test_intent_wide.py")
 
     def test_no_raw_invisible_chars(self):
         here = Path(__file__).resolve().parent

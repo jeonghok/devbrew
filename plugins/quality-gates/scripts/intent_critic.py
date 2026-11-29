@@ -635,16 +635,18 @@ def _write_plan(rd: str, call: str, mode: str, tree_root: str, answers_root: str
 NOTICE_NO_NAMES = "바뀐 파일 목록이 없어 넓게 보지 않는다"
 NOTICE_UNREAD_DOCS = "의도 문서인지 확인 못 한 문서 %d — 추적되지 않는다"
 NOTICE_TIMED_OUT_DOCS = "의도 문서인지 확인 못 한 문서 %d — " + io_.REASON_TIMEOUT
+NOTICE_HEAD_UNREAD_DOCS = "의도 문서인지 확인 못 한 문서 %d — 머리를 읽지 못함"
 NOTICE_NO_TREE = "리뷰 트리가 없어 읽은 인용을 확인하지 못함"
 NOTICE_TEAMS_FAILED = "다른 팀 읽기 실패 — %s"
 NOTICE_BYTES = "입력 %d바이트 · 다른 팀 기록 %d바이트(상한 %d — 나눠 부르기 판정에 넣지 않는다)"
 
 
 def _breadth(args, tree_root: str, cfg: dict, notices: List[str]) -> tuple:
-    """(바뀐 파일 목록 | None, 넓이, 바뀐 의도 문서들). 바뀐 문서는 리뷰 트리에서 읽는다."""
+    """(바뀐 파일 목록 | None, 넓이, 바뀐 의도 문서들, 의도 문서인지 확인 못 한 문서 수). 바뀐 문서는
+    리뷰 트리에서 읽는다. 확인 못 한 수는 파일 자체를 읽지 못한 문서와 머리를 읽지 못한 문서를 함께 센다."""
     names = _range_names(args.rd)
     timed_out: List[str] = []
-    breadth, docs, unread = io_.review_breadth(
+    breadth, docs, unread, head_unread = io_.review_breadth(
         args.mode, names, lambda rel: io_.read_changed_doc(tree_root, rel, timed_out),
         cfg["intent_doc_markers"])
     if args.mode == "range" and names is None:
@@ -655,7 +657,9 @@ def _breadth(args, tree_root: str, cfg: dict, notices: List[str]) -> tuple:
         _add_notice(notices, NOTICE_UNREAD_DOCS % (unread - len(timed_out)))
     if timed_out:
         _add_notice(notices, NOTICE_TIMED_OUT_DOCS % len(timed_out))
-    return names, breadth, docs
+    if head_unread:
+        _add_notice(notices, NOTICE_HEAD_UNREAD_DOCS % head_unread)
+    return names, breadth, docs, unread + head_unread
 
 
 def _topic_siblings(rd: str) -> Optional[set]:
@@ -713,7 +717,7 @@ def _prepare(args, notices: List[str]) -> str:
     tree_root = os.path.abspath(args.tree_root)
     answers_root = os.path.join(tree_root, cfg["answers_dir"])
 
-    names, breadth, docs = _breadth(args, tree_root, cfg, notices)
+    names, breadth, docs, unsure = _breadth(args, tree_root, cfg, notices)
     # PR 범위의 리뷰 커밋은 글자 HEAD 로 오고 답 커밋이 HEAD 를 옮긴다 — 지금 해시로 풀어 둔다.
     reviewed = (_resolve_commit(args.repo, args.review_commit),
                 _resolve_commit(args.repo, args.base))
@@ -730,7 +734,7 @@ def _prepare(args, notices: List[str]) -> str:
     for line in teams_notices:
         _add_notice(notices, line)
     _write(_path(rd, SCOPE), io_.render_scope(breadth, names, args.repo, args.base,
-                                              args.review_commit))
+                                              args.review_commit, unsure))
 
     e2e = _read(_path(rd, "e2e-record.md"))
     differential = _read(_path(rd, "differential.yaml"))

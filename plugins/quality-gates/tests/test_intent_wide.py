@@ -22,6 +22,7 @@ ENV_MARKERS = "DEVBREW_QUALITY_GATES_INTENT_DOC_MARKERS"
 DIFF_SHAPE = "차등 결과의 꼴이 다르다 — 읽지 못한 부분은 근거로 세지 않았다"
 REC = "docs/rm/one/reviews/2026-11-20-roadmap-end.md"
 UNREAD_ONE = "의도 문서인지 확인 못 한 문서 1 — 추적되지 않는다"
+HEAD_UNREAD_ONE = "의도 문서인지 확인 못 한 문서 1 — 머리를 읽지 못함"
 
 
 def _ok(repo, *args):
@@ -141,18 +142,42 @@ class TestBreadth(unittest.TestCase):
 
     def test_range_lists_changed_intent_docs(self):
         design = "docs/specs/a-design.md"
-        self.assertEqual(self._b("range", {"src/a.py", design}), ("range", [], 0))
-        self.assertEqual(self._b("range", {design, "CHANGELOG.md"}), ("range", [design], 0))
-        self.assertEqual(self._b("range", {"docs/guide.md", "src/a.py"}), ("range", [], 0))
-        self.assertEqual(self._b("range", {"skills/x/SKILL.md"}), ("range", [], 0))   # 모델이 읽는 파일은 읽지 않는다
-        self.assertEqual(self._b("range", None), ("narrow", [], 0))
+        self.assertEqual(self._b("range", {"src/a.py", design}), ("range", [], 0, 0))
+        self.assertEqual(self._b("range", {design, "CHANGELOG.md"}), ("range", [design], 0, 0))
+        self.assertEqual(self._b("range", {"docs/guide.md", "src/a.py"}), ("range", [], 0, 0))
+        self.assertEqual(self._b("range", {"skills/x/SKILL.md"}), ("range", [], 0, 0))   # 모델이 읽는 파일은 읽지 않는다
+        self.assertEqual(self._b("range", None), ("narrow", [], 0, 0))
 
     def test_untracked_doc_counted(self):
         design = "docs/specs/a-design.md"
         self.assertEqual(self._b("pr", {design, "docs/new-design.md"}),
-                         ("intent-docs", [design], 1))
-        self.assertEqual(self._b("pr", {"docs/new-design.md"}), ("narrow", [], 1))
-        self.assertEqual(self._b("pr", {"src/a.py", "docs/new-design.md"}), ("narrow", [], 0))
+                         ("intent-docs", [design], 1, 0))
+        self.assertEqual(self._b("pr", {"docs/new-design.md"}), ("narrow", [], 1, 0))
+        self.assertEqual(self._b("pr", {"src/a.py", "docs/new-design.md"}), ("narrow", [], 0, 0))
+
+    def test_head_unreadable_counted(self):
+        """머리가 YAML 로 안 읽히는 바뀐 문서는 의도 문서가 아니라 「확인 못 한 문서」 다(AC17)."""
+        bad = "---\ncreated_at: 2026-02-30\nsource_interview: docs/R1.md\n---\n# 틀린 머리\n"
+        docs = dict(DOCS, **{"docs/bad.md": bad})
+        design = "docs/specs/a-design.md"
+        self.assertEqual(io_.review_breadth("pr", {"docs/bad.md"}, docs.get, MARKERS),
+                         ("narrow", [], 0, 1))
+        self.assertEqual(io_.review_breadth("pr", {"docs/bad.md", design}, docs.get, MARKERS),
+                         ("intent-docs", [design], 0, 1))
+        self.assertEqual(io_.review_breadth("range", {"docs/bad.md"}, docs.get, MARKERS),
+                         ("range", [], 0, 1))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _wide_repo(os.path.join(tmp, "repo"))
+            tic._write(bad, repo, "docs", "bad.md")
+            _ok(repo, "add", "docs/bad.md")
+            rd = tempfile.mkdtemp(dir=tmp)
+            tic._write("docs/bad.md\n", rd, "review-i1.names")
+            notices = []
+            got = ic._breadth(argparse.Namespace(rd=rd, mode="pr"), repo,
+                              {"intent_doc_markers": MARKERS}, notices)
+            self.assertEqual(got, ({"docs/bad.md"}, "narrow", [], 1))
+            self.assertIn(HEAD_UNREAD_ONE, notices)
+            self.assertNotIn(UNREAD_ONE, notices)
 
 
 class TestReadTree(unittest.TestCase):
@@ -668,6 +693,43 @@ class TestWidePrepare(unittest.TestCase):
         self.assertIn("- ## 바뀐 파일", lines)
         self.assertIn("- ## 커밋 제목", lines)
 
+    def _scope_head(self, names):
+        rd = self._new_rd()
+        p = self._prep(names=names, rd=rd)
+        self.assertIn("breadth: narrow", self._plan(rd))
+        return self._f("intent-scope.md", rd).split("\n")[0], p.stdout.splitlines()
+
+    def test_narrow_label_by_change(self):
+        """좁은 리뷰의 넓이 글이 변경의 종류와 맞다 — 차례대로 처음 맞는 것(AC19 · D58 · D62 · D63)."""
+        code = "넓이: 좁게 본다 — 코드가 바뀐 PR"
+        unsure = "넓이: 좁게 본다 — 의도 문서인지 확인 못 한 문서가 있다"
+        self.assertEqual(self._scope_head(("src/a.py",))[0], code)
+        self.assertEqual(self._scope_head(("docs/guide.md",))[0],
+                         "넓이: 좁게 본다 — 의도 문서가 바뀌지 않았다")
+        for names in (None, ()):
+            with self.subTest(names=names):
+                self.assertEqual(self._scope_head(names)[0], "넓이: 좁게 본다 — 바뀐 파일 목록을 모른다")
+        bad = "---\ncreated_at: 2026-02-30\nsource_interview: docs/rm/one/R1.md\n---\n# 틀린 머리\n"
+        tic._write(bad, self.R, "docs", "bad.md")
+        _ok(self.R, "add", "docs/bad.md")
+        head, out = self._scope_head(("docs/bad.md", "docs/guide.md"))
+        self.assertEqual(head, unsure)
+        self.assertIn(HEAD_UNREAD_ONE, out)
+        tic._write(tic._fm(source_interview="docs/rm/one/R1.md"), self.R, "docs", "new-design.md")
+        os.symlink("guide.md", os.path.join(self.R, "docs", "ln.md"))
+        _ok(self.R, "add", "docs/ln.md")
+        for rel in ("docs/new-design.md", "docs/ln.md"):   # 추적되지 않음 · 심볼릭 링크 — 각각
+            with self.subTest(rel=rel):
+                head, out = self._scope_head((rel, "docs/guide.md"))
+                self.assertEqual(head, unsure)
+                self.assertIn(UNREAD_ONE, out)
+        self.assertEqual(self._scope_head(("src/a.py", "docs/bad.md"))[0], code)
+        # 차례 — 바뀐 파일 목록을 모름이 먼저, 그다음 코드, 그다음 확인 못 한 문서.
+        self.assertEqual(io_.narrow_label({"src/a.py", "docs/bad.md"}, 1), code[len("넓이: "):])
+        self.assertEqual(io_.narrow_label({"skills/x/SKILL.md"}, 1), code[len("넓이: "):])
+        self.assertEqual(io_.narrow_label(None, 1), "좁게 본다 — 바뀐 파일 목록을 모른다")
+        self.assertEqual(io_.narrow_label({"docs/bad.md"}, 1), unsure[len("넓이: "):])
+
     def test_marker_added_widens_call(self):
         p = self._prep(names=("docs/seed.md",))
         self.assertIn("breadth: narrow", self._plan())
@@ -682,12 +744,13 @@ class TestWidePrepare(unittest.TestCase):
 
     def test_unreadable_frontmatter_does_not_stop_prepare(self):
         """바뀐 문서의 머리가 YAML 로 읽히지 않는다(없는 날짜) — 넓이는 정해지고 rc 0, 좁은 「근거 없음」 길의
-        출력은 R1 그대로다."""
+        출력은 「확인 못 한 문서」 공시 한 줄 뒤 R1 그대로다(AC17)."""
         bad = "---\ncreated_at: 2026-02-30\nsource_interview: docs/rm/one/R1.md\n---\n# 틀린 머리\n"
         tic._write(bad, self.R, "docs", "bad.md")
         _ok(self.R, "add", "docs/bad.md")
         p = self._prep(names=("docs/bad.md",))
-        self.assertEqual(p.stdout, "%s\nintent-call: none\n" % tic.NONE_LINE)
+        self.assertEqual(p.stdout, "%s\n%s\nintent-call: none\n"
+                         % (HEAD_UNREAD_ONE, tic.NONE_LINE))
         self.assertIn("breadth: narrow", self._plan())
         rd = self._new_rd()
         p = self._prep(names=("docs/bad.md", "docs/specs/x-design.md"), rd=rd)
@@ -760,11 +823,13 @@ class TestOriginTimeout(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.R = _wide_repo(os.path.join(self.tmp.name, "repo"))
         self.timeouts = []
+        self.pred = lambda rest: rest[0] in ("show", "ls-files")
         real = io_.subprocess.run
 
         def fake(cmd, *a, **k):
+            # 시험마다 `self.pred(<git -C 리포 뒤의 인자 목록>)` 가 참인 git 물음만 시간 한도로.
             self.timeouts.append(k.get("timeout"))
-            if "show" in cmd or "ls-files" in cmd:
+            if cmd[0] == "git" and self.pred(list(cmd[3:])):
                 raise io_.subprocess.TimeoutExpired(cmd, k.get("timeout"))
             return real(cmd, *a, **k)
 
@@ -774,6 +839,46 @@ class TestOriginTimeout(unittest.TestCase):
     def tearDown(self):
         self.patch.stop()
         self.tmp.cleanup()
+
+    def test_ls_tree_timeout_reason(self):
+        """트리 읽기(`ls-tree`)만 시간 한도 — 사유는 시간 한도이고 「추적」 글도 「링크 거부」 요약도 없다(T3 · AC15)."""
+        design = "docs/specs/x-design.md"
+        self.pred = lambda rest: rest[0] == "ls-tree"
+        built = io_.build_origin(self.R, "HEAD", "HEAD", None, [design])
+        self.assertIn("%s 를 읽지 못함 — %s" % (design, TIMEOUT_NOTE), built["notices"])
+        for line in built["notices"]:
+            self.assertNotIn("추적", line)
+            self.assertNotIn("링크 거부", line)
+        self.assertEqual(built["origin"], "원문 없음 — 시간 한도로 읽지 못함")
+        self.assertIn("원문 없음 — 시간 한도로 읽지 못함", built["notices"])
+
+    def test_roadmap_show_timeout_reason(self):
+        """설계문서 · 원문은 읽고 로드맵의 `show` 만 시간 한도 — 로드맵 요약이 시간 한도를 말한다(T3 · AC15)."""
+        roadmap = "docs/rm/one/roadmap.md"
+        self.pred = lambda rest: rest[0] == "show" and rest[1].endswith(":" + roadmap)
+        built = io_.build_origin(self.R, "HEAD", "HEAD", None, ["docs/specs/x-design.md"])
+        self.assertIn("bundle-quote-token", built["origin"])
+        self.assertIn("로드맵 %s 를 읽지 못함 — %s" % (roadmap, TIMEOUT_NOTE), built["notices"])
+        for line in built["notices"]:
+            self.assertNotIn("로드맵 링크 거부", line)
+        self.assertEqual(built["roadmap"], "로드맵 없음 — 시간 한도로 읽지 못함")
+        self.assertIn("로드맵 없음 — 시간 한도로 읽지 못함", built["notices"])
+
+    def test_real_link_rejection_unchanged(self):
+        """링크 문서는 지금처럼 「원문 링크 거부」 — 시간 한도와 함께여도 실제 거부가 이긴다(AC15)."""
+        os.symlink("brief.md", os.path.join(self.R, "docs", "link.md"))
+        tic._write(tic._fm(source_interview="docs/link.md"), self.R, "docs", "specs", "l-design.md")
+        _ok(self.R, "add", "docs/link.md", "docs/specs/l-design.md")
+        _ok(self.R, "commit", "-q", "-m", "link")
+        self.pred = lambda rest: False
+        built = io_.build_origin(self.R, "HEAD", "HEAD", None, ["docs/specs/l-design.md"])
+        self.assertIn("원문 링크 거부 — 심볼릭 링크", built["notices"])
+        self.assertEqual(built["origin"], "원문 없음 — 원문 링크 거부")
+        design = "docs/specs/x-design.md"
+        self.pred = lambda rest: rest[0] == "ls-tree" and rest[-1] == ":(literal)" + design
+        built = io_.build_origin(self.R, "HEAD", "HEAD", None, ["docs/specs/l-design.md", design])
+        self.assertIn("%s 를 읽지 못함 — %s" % (design, TIMEOUT_NOTE), built["notices"])
+        self.assertEqual(built["origin"], "원문 없음 — 원문 링크 거부")
 
     def test_origin_timeout_is_not_untracked(self):
         design = "docs/specs/x-design.md"
@@ -792,8 +897,9 @@ class TestOriginTimeout(unittest.TestCase):
         # 자식 프로세스는 대역을 받지 않는다 — 같은 프로세스에서 _breadth 를 부른다.
         a = argparse.Namespace(rd=rd, mode="pr")
         notices = []
-        names, breadth, docs = ic._breadth(a, self.R, {"intent_doc_markers": MARKERS}, notices)
+        names, breadth, docs, unsure = ic._breadth(a, self.R, {"intent_doc_markers": MARKERS}, notices)
         self.assertEqual(breadth, "narrow")
+        self.assertEqual(unsure, 1)
         self.assertIn("의도 문서인지 확인 못 한 문서 1 — " + TIMEOUT_NOTE, notices)
         self.assertNotIn(UNREAD_ONE, notices)
 
@@ -1158,7 +1264,7 @@ class TestWideFilter(_WideRun, unittest.TestCase):
         """확인된 인용 글 가운데의 줄 가름 · 제어 글자는 관찰 줄에서 `?` — 관찰 줄이 둘로 갈라져 답 파일의
         머리 줄을 흉내 내지 못한다. read_quotes 기록은 글자 그대로 남는다."""
         self._prepare(wide=True)
-        odd = "a\x85b c\rd\x1be"
+        odd = "a\x85b\u2028c\rd\x1be"
         tic._write("%s\n" % odd, self._tree(), "o.txt")
         self._git_ok(self._tree(), "add", "o.txt")
         quote = {"path": "o.txt", "line": 1, "text": odd}
@@ -1168,7 +1274,7 @@ class TestWideFilter(_WideRun, unittest.TestCase):
         self.assertEqual(q["observation"], ["[읽음] o.txt:1 a?b?c?d?e"])
         for line in q["observation"]:
             self.assertEqual(len(line.splitlines()), 1, line)
-            for ch in ("\x85", " ", "\r", "\x1b"):
+            for ch in ("\x85", "\u2028", "\r", "\x1b"):
                 self.assertNotIn(ch, line)
         self.assertEqual(q["read_quotes"], [quote])
 

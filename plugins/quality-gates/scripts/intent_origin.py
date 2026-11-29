@@ -35,6 +35,8 @@ REGULAR_MODES = ("100644", "100755")
 LINK_MODE = "120000"
 # 의도 문서를 가리는 머리 표시 — `<키>` 는 그 줄이 있음, `<키>=<값>` 은 그 줄의 값이 같음.
 DEFAULT_MARKERS = ("source_intent", "source_interview", "roadmap", "source_brief", "type=roadmap", "type=epic-bundle")
+# 로드맵 리뷰 기록의 머리 `type` — 로드맵의 결과물이지 팀의 의도가 아니다(다른 팀 읽기가 싣지 않는다).
+REVIEW_RECORD_TYPE = "roadmap-review"
 
 _INTENT_DOUBT_WORDS = ("위험", "기각", "열린 질문", "risk", "rejected", "open question")
 _ROADMAP_DOUBT_WORDS = ("위험", "열린 질문", "risk", "open question")
@@ -390,17 +392,42 @@ def commit_titles(repo: str, base: str, end: str) -> Optional[List[str]]:
     return out
 
 
-BREADTH_LABELS = {"narrow": "좁게 본다 — 코드가 바뀐 PR", "range": "넓게 본다 — 범위 모드",
+BREADTH_LABELS = {"range": "넓게 본다 — 범위 모드",
                   "intent-docs": "넓게 본다 — 의도 문서가 바뀐 변경"}
+NARROW_NO_NAMES = "좁게 본다 — 바뀐 파일 목록을 모른다"
+NARROW_CODE = "좁게 본다 — 코드가 바뀐 PR"
+NARROW_UNSURE = "좁게 본다 — 의도 문서인지 확인 못 한 문서가 있다"
+NARROW_NO_INTENT = "좁게 본다 — 의도 문서가 바뀌지 않았다"
 
 
-def render_scope(breadth: str, names: Optional[set], repo: str, base: str, end: str) -> str:
+def _has_non_doc(names) -> bool:
+    """문서 아닌 파일이나 모델이 읽는 파일이 하나라도 있나 — 넓이 판정과 좁은 넓이 글이 함께 쓴다."""
+    for rel in names:
+        if not doc_paths.is_doc_file(rel) or doc_paths.is_model_read(rel):
+            return True
+    return False
+
+
+def narrow_label(names: Optional[set], unsure: int) -> str:
+    """좁은 리뷰의 넓이 글 — 차례대로 처음 맞는 것. `unsure` 는 파일 자체나 머리를 읽지 못한 바뀐 문서 수."""
+    if not names:
+        return NARROW_NO_NAMES
+    if _has_non_doc(names):
+        return NARROW_CODE
+    if unsure:
+        return NARROW_UNSURE
+    return NARROW_NO_INTENT
+
+
+def render_scope(breadth: str, names: Optional[set], repo: str, base: str, end: str,
+                 unsure: int = 0) -> str:
     """리뷰어의 `<scope>` 칸(`intent-scope.md`) — 넓이 · 읽은 인용을 받는지 · 바뀐 파일 · 커밋 제목.
 
     경로 · 커밋 제목은 다른 사람의 글이다 — 줄마다 `- ` 를 붙여, 어떤 값도 머리 두 줄이나 절 머리와
     같은 줄이 되지 못하게 한다.
     """
-    lines = ["넓이: " + BREADTH_LABELS[breadth],
+    label = narrow_label(names, unsure) if breadth == "narrow" else BREADTH_LABELS[breadth]
+    lines = ["넓이: " + label,
              "읽은 인용: " + ("받지 않는다" if breadth == "narrow" else "받는다"), "", "## 바뀐 파일"]
     items = ["모름"] if names is None else []
     for rel in sorted(names or ()):
@@ -498,36 +525,39 @@ def is_intent_doc(text: str, markers: List[str]) -> bool:
 
 
 def _intent_docs(ordered: List[str], read_doc, markers: List[str]) -> tuple:
-    """(의도 문서 경로 목록, 읽지 못한 문서 수) — `read_doc(rel)` 이 None 이면 읽지 못한 것."""
+    """(의도 문서 경로 목록, 읽지 못한 문서 수, 머리를 읽지 못한 문서 수) — `read_doc(rel)` 이 None 이면
+    읽지 못한 것, 읽었는데 머리가 YAML 로 읽히지 않으면 머리를 읽지 못한 것(둘 다 의도 문서로 세지 않는다)."""
     intent_docs: List[str] = []
     unread = 0
+    head_unread = 0
     for rel in ordered:
         text = read_doc(rel)
         if text is None:
             unread += 1
+        elif frontmatter_unreadable(text):
+            head_unread += 1
         elif is_intent_doc(text, markers):
             intent_docs.append(rel)
-    return intent_docs, unread
+    return intent_docs, unread, head_unread
 
 
 def review_breadth(mode: str, names: Optional[set], read_doc, markers: List[str]) -> tuple:
-    """(넓이, 의도 문서 경로 목록, 읽지 못한 문서 수).
+    """(넓이, 의도 문서 경로 목록, 읽지 못한 문서 수, 머리를 읽지 못한 문서 수).
 
     넓이: `range`(범위 모드 · 바뀐 파일 있음) · `intent-docs`(PR 의 바뀐 파일이 모두 문서 파일이고
     의도 문서가 하나 이상) · `narrow`(그 밖). `read_doc(rel)` 이 None 인 문서는 의도 문서로 세지
-    않고 읽지 못한 수에 더한다. 범위 모드도 바뀐 파일이 모두 문서 파일이고 모델이 읽는 파일이
-    없을 때만 바뀐 의도 문서 목록을 낸다.
+    않고 읽지 못한 수에 더한다. 머리가 YAML 로 읽히지 않는 문서도 의도 문서로 세지 않고 머리를 읽지
+    못한 수에 더한다. 범위 모드도 바뀐 파일이 모두 문서 파일이고 모델이 읽는 파일이 없을 때만 바뀐
+    의도 문서 목록을 낸다.
     """
     if mode not in ("range", "pr") or not names:
-        return ("narrow", [], 0)
-    ordered = sorted(names)
-    for rel in ordered:
-        if not doc_paths.is_doc_file(rel) or doc_paths.is_model_read(rel):
-            return ("range", [], 0) if mode == "range" else ("narrow", [], 0)
-    intent_docs, unread = _intent_docs(ordered, read_doc, markers)
+        return ("narrow", [], 0, 0)
+    if _has_non_doc(names):
+        return ("range", [], 0, 0) if mode == "range" else ("narrow", [], 0, 0)
+    intent_docs, unread, head_unread = _intent_docs(sorted(names), read_doc, markers)
     if mode == "range":
-        return ("range", intent_docs, unread)
-    return ("intent-docs" if intent_docs else "narrow", intent_docs, unread)
+        return ("range", intent_docs, unread, head_unread)
+    return ("intent-docs" if intent_docs else "narrow", intent_docs, unread, head_unread)
 
 
 # ---------------------------------------------------------------- 절 가르기
@@ -685,6 +715,18 @@ def strip_roadmap_doubts(text: str) -> tuple:
 
 _ORIGIN_HEADS = ("## 6.", "## 2.")
 _DOUBT_HEADS = ("## 5.", "## 3.")
+# 직접 쓴 말 · 고른 라벨 표지 — 원문 절에 하나도 없으면 둘을 가를 수 없다.
+_ORIGIN_MARKS = ("\U0001f5e3", "\u2611")
+# 시간 한도로 원문 · 로드맵을 읽지 못한 실행의 요약 사유 — 실제 거부가 하나라도 있으면 「링크 거부」 가 이긴다.
+TIMED_OUT_SUMMARY = "시간 한도로 읽지 못함"
+
+
+def _has_origin_marks(text: str) -> bool:
+    for mark in _ORIGIN_MARKS:
+        if mark in text:
+            return True
+    return False
+
 
 # 출처 표지 — 원문 · 로드맵 · 의심 칸에서 스크립트가 쓰는 표지 줄은 `<!-- … -->` 다. 리뷰받는 쪽 글(본문 · 표지
 # 안의 필드)의 `<!` 는 모두 `&lt;!` 로 바꿔 싣는다 — 표지 꼴을 가려 내지 않는다(어떤 꼴도 표지로 읽히지 않게).
@@ -723,9 +765,10 @@ def _open_doc(read, rel: str, st: dict, label: str) -> Optional[str]:
     if text is None:
         if why == REASON_TIMEOUT:
             _note(st, "%s 를 읽지 못함 — %s" % (rel, REASON_TIMEOUT))
+            st["timed_out"] = True
         else:
             _note(st, "%s — %s" % (label, why))
-        st["rejected"] = True
+            st["rejected"] = True
         return None
     st["opened"].append((rel, read, text))
     return text
@@ -762,6 +805,8 @@ def _add_origin_doc(rel: str, text: str, st: dict) -> None:
         _note(st, "직접 쓴 말 · 고른 라벨을 가르지 못함")
         _note(st, "첫 호출에 의심이 섞였다")
         return
+    if origin_parts and not _has_origin_marks("".join(origin_parts)):
+        _note(st, "직접 쓴 말 · 고른 라벨을 가르지 못함")
     origin_text, recheck = move_recheck_paragraphs("".join(origin_parts))
     doubt_text = _join_moved("".join(doubt_parts), recheck)
     st["origin"].append(marker + "\n" + origin_text)
@@ -783,9 +828,10 @@ def _follow_roadmaps(st: dict) -> str:
         if body is None:
             if why == REASON_TIMEOUT:
                 _note(st, "로드맵 %s 를 읽지 못함 — %s" % (path, why))
+                st["timed_out_roadmap"] = True
             else:
                 _note(st, "로드맵 링크 거부 — %s" % why)
-            st["rejected_roadmap"] = True
+                st["rejected_roadmap"] = True
             continue
         kept, moved = strip_roadmap_doubts(neutralize_markers(body))
         st["roadmaps"].append(path)
@@ -795,7 +841,12 @@ def _follow_roadmaps(st: dict) -> str:
             st["doubts"].append("<!-- roadmap-doubts: %s -->\n%s" % (marker_field(path), moved))
     if parts:
         return "\n".join(parts)
-    reason = "로드맵 링크 거부" if st.get("rejected_roadmap") else "연 문서에 roadmap: 없음"
+    if st.get("rejected_roadmap"):
+        reason = "로드맵 링크 거부"
+    elif st.get("timed_out_roadmap"):
+        reason = TIMED_OUT_SUMMARY
+    else:
+        reason = "연 문서에 roadmap: 없음"
     line = "로드맵 없음 — " + reason
     _note(st, line)
     return line
@@ -837,7 +888,7 @@ def build_origin(repo: str, head_commit: str, review_commit: str,
     `tree_root` 가 있으면 리뷰 트리에서, 없으면 `review_commit` 에서 읽는다. 부른 쪽 원문과 그 로드맵은
     늘 `head_commit` 에서 읽는다."""
     st: dict = {"origin": [], "doubts": [], "sources": [], "aliases": {}, "notices": [],
-                "mixed": False, "rejected": False, "opened": [], "done": [],
+                "mixed": False, "rejected": False, "timed_out": False, "opened": [], "done": [],
                 "own_roadmaps": [], "roadmaps": []}
     review = _reader(repo, review_commit, tree_root)
     if caller_origin:
@@ -862,6 +913,8 @@ def build_origin(repo: str, head_commit: str, review_commit: str,
     else:
         if st["rejected"]:
             reason = "원문 링크 거부"
+        elif st["timed_out"]:
+            reason = TIMED_OUT_SUMMARY
         elif not specs and not caller_origin and not changed_docs:
             reason = "의도 출처에 설계문서 없음"
         else:

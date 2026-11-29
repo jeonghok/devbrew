@@ -550,7 +550,7 @@ def _fm(**kv):
 BUNDLE_BODY = (
     "# 묶음\n## 1. 머리말\nintro-token\n## 2. 제약\nconstraint-token\n"
     "## 3. 열린 질문\nopenq-token\n## 4. 계획\nplan-token\n"
-    "## 5. 기각 · 위험\nrisk-token\n## 6. 사용자 원문\n> 원문 줄 quote-token\n"
+    "## 5. 기각 · 위험\nrisk-token\n## 6. 사용자 원문\n> \U0001f5e3 원문 줄 quote-token\n"
     ">\n> 다시 검증할 것 — recheck-token\n> 이어지는 recheck-more\n>\n> 끝 줄 tail-token\n")
 
 ROADMAP_BODY = (
@@ -857,6 +857,28 @@ class TestOriginLink(unittest.TestCase):
         self.assertIn("첫 호출에 의심이 섞였다", o["notices"])
         self.assertEqual(o["sources"], ["docs/old.md"])
         self.assertEqual(o["aliases"], {})
+
+    def test_markerless_origin_noticed(self):
+        """원문 절 머리는 있는데 🗣 · ☑ 표지가 하나도 없는 묶음은 「가르지 못함」 을 알린다 —
+        표지가 있는 같은 꼴 문서에는 그 줄이 없다(AC16)."""
+        line = "직접 쓴 말 · 고른 라벨을 가르지 못함"
+        o = self._o(["docs/spec3.md"])
+        self.assertIn("only-quote-token", o["origin"])
+        self.assertIn(line, o["notices"])
+        self.assertFalse(o["mixed"])
+        self.assertNotIn("첫 호출에 의심이 섞였다", o["notices"])
+        o = self._o(["docs/spec_shape.md"])
+        self.assertIn("s1-token", o["origin"])
+        self.assertNotIn(line, o["notices"])
+        for mark in ("\U0001f5e3", "☑"):   # 표지 하나만 있어도 가를 수 있다
+            with self.subTest(mark=mark):
+                st = {"origin": [], "doubts": [], "sources": [], "aliases": {}, "notices": [],
+                      "done": []}
+                io_._add_origin_doc("x.md", "## 6. 사용자 원문\n- %s 말\n" % mark, st)
+                self.assertNotIn(line, st["notices"])
+                st["done"] = []
+                io_._add_origin_doc("x.md", "## 6. 사용자 원문\n- 말\n", st)
+                self.assertIn(line, st["notices"])
 
     def test_two_specs_each_followed(self):
         o = self._o(["docs/spec.md", "docs/spec2.md"])

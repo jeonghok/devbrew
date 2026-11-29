@@ -749,7 +749,7 @@ def _intent_docs(repo: str, entry: dict, markers: List[str], unverified: List[st
                 unverified.append(LINE_DOC_UNREAD % (one_line(entry["name"]), shown, why))
         elif io_.frontmatter_unreadable(text):
             unverified.append(LINE_FRONTMATTER % (one_line(entry["name"]), one_line(rel)))
-        elif io_.frontmatter_value(text, "type") == "roadmap-review":
+        elif io_.frontmatter_value(text, "type") == io_.REVIEW_RECORD_TYPE:
             skipped[0] += 1
         elif io_.is_intent_doc(text, markers):
             docs.append((rel, text))
