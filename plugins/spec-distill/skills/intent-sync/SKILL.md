@@ -102,11 +102,8 @@ seed 는 태그를 쓰지 않습니다. 대신 산문 규약 셋으로 Phase 1 �
   dispatch 의 입력으로 씁니다.
 - **그 밖의 모든 문장은 미확인**입니다. 필요하면 Phase 1 이 질문으로 검증합니다.
 
-문단이 없으면 냉독
-(seed-readback)이 **그 문단의 부재**를 사람에게 보입니다. **마커 오용**(추론 문장에
-«(사용자 확인)» 을 잘못 붙이는 것 — 사용자 결정처럼 표현된 모델 자신의 추론)은 냉독의 몫이
-아닙니다: `seed-readback` 은 `<seed>` 하나만 받고 원문·`CLAUDE.md` 와 대조할 근거가 없어
-자기 정의에 «판정·점수·개선 무엇도 하지 마세요»가 못 박혀 있습니다. 그것을 잡는 것은 두 겹입니다 —
+**마커 오용**(추론 문장에 «(사용자 확인)» 을 잘못 붙이는 것 — 사용자 결정처럼 표현된 모델 자신의
+추론)을 잡는 것은 두 겹입니다 —
 기계는 `seed_provenance.py marks` 가 `## 검증` 에서 근거 없는 표시를 떼고
 `## 확정` 직전에 다시 검사하며, 리뷰 엔진의 탐지 리뷰어는 seed 프로필 층 1 의
 `inference_as_decision`(«모델의 추론이 사용자의 결정처럼 쓰임»)으로 표시 없는 문장까지 봅니다.
@@ -444,7 +441,7 @@ ledger_rc=1   # Phase 0 에는 상태 파일이 없다 — degrade 는 no-state-
 ## 검증
 
 seed 는 공유 문서 리뷰 엔진으로 리뷰합니다. 한 라운드의 절차는 엔진 절차서가 갖고 있고, 여기 남는 것은
-이 자리의 것 — 번들 · 프로필 · codex 게이트 · dispatch 둘 · 산출물 기록 · 게이트 · 냉독 — 뿐입니다. 경로는
+이 자리의 것 — 번들 · 프로필 · codex 게이트 · dispatch 둘 · 산출물 기록 · 게이트 — 뿐입니다. 경로는
 전부 `## 상태` 블록이 도출하고, 아래 펜스는 전부 그 블록을 **앞에 이어 붙여 같은 `Bash` 호출 안에서** 돕니다.
 
 엔진의 앵커 부류(`protected_headings` · `immutable`)는 seed 프로필에서 둘 다 비어 있습니다. seed 는 헤딩이
@@ -1060,46 +1057,6 @@ echo "pre_rc=$pre_rc rev_rc=$rev_rc log_rc=$log_rc used_rc=$used_rc"
 「되돌린다」 번호를 전부 쉼표로 모아 `--ids` 에 한 번에 넘깁니다. `hunks` 는 그 출력을 사용자에게 보이는 자리에서만
 부릅니다 — 부르면 매번 «공시됨»으로 기록되기 때문입니다. 미리 보기는 `hunks` 를 부르지 않습니다.
 
-### 냉독
-
-마지막 라운드의 게이트가 닫힌 뒤 한 번 돕니다 — 문서가 더 바뀌지 않는 시점이어야 측정이 뜻을 가집니다.
-경로는 `## 상태` 가 이미 도출했습니다. 아래 펜스는 그 블록이 대입한 `$SEED` 를 소비하므로 `## 상태` 블록을
-**이 펜스 앞에 이어 붙여 같은 `Bash` 호출 안에서** 함께 돌립니다.
-
-```bash
-if [[ -z "${SEED:-}" ]]; then
-  echo "[spec-distill] 냉독 입력 부재 — SEED='${SEED:-}'. 「## 상태」 블록을 이 펜스 앞에 이어 붙여 같은 Bash 호출 안에서 함께 돌려라. 이 라운드의 냉독 축은 돌지 않는다." >&2
-  seed_text_rc=2
-else
-  cat "$SEED"; seed_text_rc=$?
-fi
-```
-
-**이 `cat` 이 `${SEED_TEXT}` 의 출처입니다.** 블록의 출력에 seed 전문이 그대로 나오고, 아래 dispatch 는 그
-출력을 인라인합니다. seed 냉독에는 경로를 넘기지 않는다 — `seed-readback` 은 파일을 열 도구가 없다. `$SEED` 는
-이 skill 에서 **경로**이고 `${SEED_TEXT}` 가 **내용**입니다 — 번들의 `$BUNDLE`(경로) / `${DOCUMENT}`(내용) 과
-같은 쌍이며, 두 이름을 섞지 않습니다.
-
-`seed_text_rc` 가 0 이 아니면 냉독을 **돌리지 않고**, 그 사실을 `## degrade 채널` 의 냉독 행으로 남깁니다.
-
-```javascript
-Agent({ description: "Seed cold readback", subagent_type: "spec-distill:seed-readback",
-        prompt: `아래 seed 만 읽고 «내가 이해한 것은 이것이다» 를 산문으로 말하라.
-<seed>${SEED_TEXT}</seed>` })
-// **처분** — consumer=human · fail-open · disclosure=proceed 게이트 앞 글
-```
-
-**싱크됐는지는 사용자가 읽고 판정합니다.** 에이전트가 통과·미달을 내게 하지 않는다 — 내면 어긋남의 감각이 사용자에게 오지
-않는다. 냉독 출력은 판정 경로 밖이라 엔진 게이트를 거치지 않고 proceed 게이트 앞 글에 그대로 실리며,
-audit `## 4. 비평과 냉독` 에도 옮깁니다 — 출력을 요약 없이 **Write 도구로** `$STATE_DIR/readback.txt` 에 쓰고 아래
-펜스로 인용 블록째 붙입니다(인용 표시가 없으면 출력 안의 제목 모양 줄이 audit 절 경계로 읽힌다). degrade 가
-있으면 그것은 `## degrade 채널` 로 나갑니다.
-
-```bash
-python3 "$SD/scripts/seed_review_log.py" append-verbatim "$AUDIT_ABS" --section "## 4. 비평과 냉독" --title "냉독 (seed-readback)" "$STATE_DIR/readback.txt" \
-  || echo "[spec-distill] audit ## 4 에 냉독을 옮기지 못했다 — 게이트 앞 글에 그 사실을 싣는다" >&2
-```
-
 ## degrade 채널
 
 degrade 는 **채널 넷**으로 나갑니다 — 엔진의 셋과 이 skill 의 하나.
@@ -1123,7 +1080,6 @@ degrade 는 **채널 넷**으로 나갑니다 — 엔진의 셋과 이 skill 의
 | `prof_rc` 가 0 이 아니다 | `critic` · `suppression` | `unavailable` | seed 프로필 판독 불가(cat rc) |
 | `marks_rc` 가 2 다(표시 검사 불가) | `pipeline` · `suppression` | `degraded` | `seed_provenance.py marks` 의 stderr — 표시가 떼어지지 않았을 수 있다 |
 | `base_rc` 가 0 이 아니다 · 공시 펜스가 rc 3 | `pipeline` · `all` | `degraded` | 기준 사본 부재 — 저자 편집을 비교할 수 없는 구간이 있다 |
-| `seed_text_rc` 가 0 이 아니다 | `readback` · `readback` | `unavailable` | 냉독 입력 부재 — 관측한 `$SEED` 값과 `seed_text_rc` |
 | 「다른 다음 단계」 의 평문 줄에서 원자료 판결 줄이 `raw-source: LOST` 이거나 없다 | `handoff` · `raw-source` | `degraded` | 원자료(framing 기록 파일)를 찾지 못했다 — LOST 줄의 사유(판결 줄이 없으면 `판결 줄이 없다(종료 코드 <n>)`). 다음 단계에는 seed 만 넘긴다 |
 
 이 skill 채널의 경고는 질문용으로 「요청 정리 경고 N개: <component> <status> · …」 한 줄을 모델이 쓴다 — 이름은 쉬운 말로, 같은 이름은 `×k` 로 묶고 N 은 위 표의 경고 수다. 그 줄을 질문의 경고 줄에 잇고, 이 채널의 줄 전체를 `channel_lines` 에 넣는다. `handoff` · `raw-source` 행은 경고 원장(`brief_review_state.py`)이 받는 이름 밖이라 경고 원장에 남지 않는다 — 게이트 앞 글에만 있다.
@@ -1144,12 +1100,6 @@ Phase 0 은 degrade 원장에 쓰지 않고 게이트 앞 글만 남습니다. �
 동안 쓰기가 없는 원장만 걷습니다. 원장이 사라지면 엔진 호출이 `state_missing` 으로 죽고, 저자 편집
 공시는 기준 사본 부재(`### 저자 편집 공시` 의 rc 3 경로)로 떨어집니다. 사용자 결정은 audit `## 6. 리뷰 결정`
 에 남아 있어 잃지 않고, 확정 직전 drop 검사는 엔진 원장 없이 그 기록으로 대조합니다(`### 게이트 직전` 검사 3).
-
-**냉독 축도 죽을 수 있고, 죽으면 여기 보입니다.** 그 축의 입력은 `${SEED_TEXT}` 이고 그 출처는 `### 냉독` 의
-`cat "$SEED"` 입니다 — `$SEED` 가 비면 냉독은 아무 내용도 없이 돌게 되므로 **돌리지 않습니다**. 리뷰 축은
-codex 를 잃어도 탐지 리뷰어가 남지만 **냉독 축에는 남는 담당이 없습니다** — 담당이 하나뿐인 축이라 통째로
-없어집니다. 그래서 그 행은 「모델 다양성 손실」이 아니라 **축 소실**이고, 게이트 앞 글에도 그렇게
-씁니다.
 
 ## 확정 — proceed 게이트
 

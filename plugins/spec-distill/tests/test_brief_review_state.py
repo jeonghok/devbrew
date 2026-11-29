@@ -204,6 +204,17 @@ class TestLedgerKeyOverride(Base):
                    "--reason", reason, "--axis", axis, "--status", status,
                    "--ledger-key", ledger_key)
 
+    def test_readback_component_and_axis_are_rejected(self):
+        """냉독 단계를 지웠다 — 그 이름표가 원장에 새로 들어오지 않는다."""
+        rc, _, _ = self.append("brief_review_degradations")          # 양의 짝: 기본값(critic · suppression)은 받는다
+        self.assertEqual(rc, 0)
+        rc, out, _ = self.append("brief_review_degradations", component="readback")
+        self.assertEqual(rc, 1)
+        self.assertIn("component가 닫힌 열거 밖", out)
+        rc, out, _ = self.append("brief_review_degradations", axis="readback")
+        self.assertEqual(rc, 1)
+        self.assertIn("affected_axis가 닫힌 열거 밖", out)
+
     def test_ledger_key_override_writes_to_named_key(self):
         """--ledger-key가 주어지면 그 키에 append한다(기본값은 불변)."""
         rc, _, _ = self.append("framing_degradations")
