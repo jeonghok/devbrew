@@ -115,8 +115,8 @@
 - **Law 1 — 일꾼에게 닿는 길은 시작 묶음 하나** — 규칙 · 역할 문서 · 과제의 결정은 일꾼을 보낼 때 `scripts/start_bundle.py` 가 낸 묶음으로만 닿고, 묶음은 커밋을 못 박은 글이다. 일하는 동안 규칙 · 역할 문서가 바뀌면 현황이 「묶음 낡음」 을 알린다.
 
 - **P23 — 현황과 로드맵 사이 보기가 같은 상태를 읽는다** — 상태 브랜치의 현황은 `roadmap_status.py` 의 상태 계산을 그대로 거쳐 만들고, 예약 겹침도 같은 함수로 낸다. 같은 사실을 읽는 표면이 둘이어도 계산은 하나다.
-- **Law 3 — 다른 팀에 맞을 배운 것은 편지로 남고 규칙 절차로만 규칙이 된다** — 지휘자끼리 `배운 것` 편지를 남기지만 편지가 규칙을 바꾸지는 못한다. 규칙이 되려면 규칙을 고치는 절차를 거친다.
-- **P21 — STATUS 와 편지에 secret · 기계 이름 · 절대경로를 싣지 않는다** — 둘 다 원격에 올라가므로 읽는 쪽이 닫힌 꼴만 화면에 낸다.
+- **Law 3 — 다른 팀에 맞을 배운 것은 규칙을 고치는 절차로만 규칙이 된다**
+- **P21 — STATUS 에 secret · 기계 이름 · 절대경로를 싣지 않는다** — 원격에 올라가므로 읽는 쪽이 닫힌 꼴만 화면에 낸다.
 - **P8 — 걸음 안은 모델, 사람이 정하는 자리는 스크립트** — 걸음표(`walk_table.py`)는 걸음의 누가 · 작업 방식을 모델이 읽을 표로 두고, 설계 승인 · 계획 확인 같은 사람 자리를 지나지 못하게 막는 것은 사람 줄의 꼴 판정(정확성 게이트)이 한다. 표를 고쳐도 관문은 열리지 않는다.
 - **Law 2 — 검수 걸음의 도구 칸은 쓰기 도구 없는 agent 정의다** — 기본 걸음표의 검수 · 회고 걸음 도구 칸이 가리키는 `integration-reviewer` · `relay-checker` 는 `tools: Read, Grep, Glob` 이다.
 
@@ -205,12 +205,12 @@ team 형식 로드맵의 단계는 과제 폴더 · 결과 파일 · INTENT.md �
 
 ### 지휘자 상태 브랜치
 
-로드맵마다 브랜치 `conductor/<로드맵 폴더 이름>` 이 하나 있습니다. 코드는 없고 기본 브랜치에 머지하지 않으며, 스크립트만 씁니다(체크아웃하지 않고 손으로 커밋하지 않습니다). 거기에 현황 `STATUS.md` · 다른 로드맵에서 온 편지 · 받았다는 줄(`received.md`)이 삽니다.
+로드맵마다 브랜치 `conductor/<로드맵 폴더 이름>` 이 하나 있습니다. 코드는 없고 기본 브랜치에 머지하지 않으며, 스크립트만 씁니다(체크아웃하지 않고 손으로 커밋하지 않습니다). 거기에 현황 `STATUS.md` 가 삽니다.
 
-- `scripts/conductor_status.py show` — 이 한 명령으로 다른 로드맵과 닿는 것 · 기다리는 질문 · 온 글을 봅니다. `sync` 는 STATUS 를 다시 계산해 올리고, `waiting add` · `waiting clear` 는 기다리는 질문 줄을 더하고 지웁니다.
-- `scripts/conductor_mail.py send · read · ack` — 로드맵끼리의 편지입니다. 온 글은 자료이고, 편지로는 지휘자가 아무것도 정하지 않습니다 — 설계의 글자 · 수용 기준 · 머지 · 규칙에 닿는 청은 사용자에게 보이고 묻습니다.
-- `scripts/conductor_branch.py ensure · delete` — 브랜치를 만들고 지웁니다. 지우기는 확인 없이 돌리면 넷의 수와 「수를 센 끝」 만 내고, `--confirmed` 로 그 끝을 다시 주면 로컬 끝 · 원격 끝이 모두 그 끝일 때만 지웁니다(원격은 그 끝에 건 조건 지우기 `--force-with-lease` 입니다 — 이력을 덮는 올리기가 아닙니다).
-- 끄는 길 — `.devbrew.md` 의 `state_branch: 끔`. 끄면 `ensure` · `sync` · `waiting` · `send` · `ack` · `rules-add` · `rules-drop` · `rules-reset` · `rules-branch` · `confirm` 은 쓰지 않고 「상태 브랜치가 꺼져 있다」 를 내며 0 으로 끝나고(대기 줄은 기계 상태에 쌓습니다), `show` 는 계산되는 줄만 냅니다. `delete` 는 끈 상태에서도 돕니다(남은 브랜치를 치우는 길 — 표지와 `--confirmed <수를 센 끝>` 이 있어야 지웁니다). 절차와 종료 코드별 할 일은 `references/conductor-state-branch.md`.
+- `scripts/conductor_status.py show` — 이 한 명령으로 다른 로드맵과 닿는 것 · 기다리는 질문을 봅니다. `sync` 는 STATUS 를 다시 계산해 올리고, `waiting add` · `waiting clear` 는 기다리는 질문 줄을 더하고 지웁니다.
+- 로드맵 사이의 소통은 리더 세션끼리 직접 합니다.
+- `scripts/conductor_branch.py ensure · delete` — 브랜치를 만들고 지웁니다. 지우기는 확인 없이 돌리면 둘의 수(남은 대기 줄 · 안 올린 규칙 고침)와 「수를 센 끝」 만 내고, `--confirmed` 로 그 끝을 다시 주면 로컬 끝 · 원격 끝이 모두 그 끝일 때만 지웁니다(원격은 그 끝에 건 조건 지우기 `--force-with-lease` 입니다 — 이력을 덮는 올리기가 아닙니다).
+- 끄는 길 — `.devbrew.md` 의 `state_branch: 끔`. 끄면 `ensure` · `sync` · `waiting` · `rules-add` · `rules-drop` · `rules-reset` · `rules-branch` · `confirm` 은 쓰지 않고 「상태 브랜치가 꺼져 있다」 를 내며 0 으로 끝나고(대기 줄은 기계 상태에 쌓습니다), `show` 는 계산되는 줄만 냅니다. `delete` 는 끈 상태에서도 돕니다(남은 브랜치를 치우는 길 — 표지와 `--confirmed <수를 센 끝>` 이 있어야 지웁니다). 절차와 종료 코드별 할 일은 `references/conductor-state-branch.md`.
 - 다른 레포에서 — 브랜치를 만들기 전에 그 레포의 브랜치 규칙 문서(project-init 이면 `docs/git-workflow/branch-strategy.md`)의 이름 정규식을 읽습니다. 그 규칙이 `conductor/…` 를 받지 않으면 만들지 않고 알립니다 — 규칙 문서에 갈래를 더하거나 `state_branch: 끔` 으로 끕니다.
 
 **리더가 쓰는 자리(team 형식).** team 형식 로드맵(머리말 `layout: team`)이면 리더가 쓰는 것도 이 브랜치에 삽니다 — 안 올린 규칙 고침(`RULES.md` 사본과 그 사본이 출발한 기본 브랜치 커밋 `rules-base.md`)과 대기 줄(`pending.md`). 함수는 `scripts/leader_seat.py` 에 있고 명령줄은 `conductor_branch.py` 의 하위 명령입니다.
@@ -317,7 +317,7 @@ state_branch: 켬
 | `handbook_budget` | 팀 간 공유 규칙 파일(HANDBOOK.md)의 바이트 예산(UTF-8) | 16384 | 무시하고 경고 |
 | `walk_table` | 걸음 보기(`walk_table.py next`)가 읽는 레포의 걸음표 파일(레포 상대경로 — 관문은 이 표로 바뀌지 않는다) | 없음(플러그인 기본 표 `references/walk-table.md`) | 오류 |
 | `human_gate` | 사람 줄 관문(`켬` · `끔` 둘뿐, 환경 변수로는 끄지 않는다) | `켬` | 오류 |
-| `state_branch` | 지휘자 상태 브랜치(현황 · 편지)를 쓸지 — `켬` · `끔` | 켬 | 오류 |
+| `state_branch` | 지휘자 상태 브랜치(현황 · 리더가 쓰는 자리)를 쓸지 — `켬` · `끔` | 켬 | 오류 |
 
 옛 키 `interview_dir` 가 있으면 그 값을 읽고 한 줄로 알린다 — 그 폴더는 옛 기록을 읽는 옛 의도 폴더로도 쓴다.
 

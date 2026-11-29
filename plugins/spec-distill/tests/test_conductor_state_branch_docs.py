@@ -182,8 +182,9 @@ class Documents(unittest.TestCase):   # R3 AC19 — 계획 1 몫
         # state_branch 는 설정 표가 이미 담은 낱말이라 이 절이 더한 낱말(스크립트 이름 · 절 이름)을 단언한다
         readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
         for word in ("### 지휘자 상태 브랜치", "conductor/<로드맵 폴더 이름>", "STATUS.md", "conductor_status.py show",
-                     "conductor_mail.py send", "conductor_branch.py ensure", "branch-strategy.md", "수를 센 끝"):
+                     "conductor_branch.py ensure", "branch-strategy.md", "수를 센 끝"):
             self.assertIn(word, readme, word)
+        self.assertNotIn("conductor_mail", readme)
         heads = ("\n" + (PLUGIN / "CHANGELOG.md").read_text(encoding="utf-8")).split("\n## [")[1:]
         mine = [body for body in heads if body.startswith("8.26.0] — ")]
         self.assertEqual(len(mine), 1, "CHANGELOG 에 8.26.0 절이 하나가 아니다")   # 맨 위 절이 아니라 판 번호로 고른다 — 뒤의 판 올림이 새 절을 더해도 맞는다
@@ -192,6 +193,15 @@ class Documents(unittest.TestCase):   # R3 AC19 — 계획 1 몫
             self.assertIn(word, top, word)
         self.assertIn("`delete` 는 끈 상태에서도 돈다", top)   # m1 — 꺼도 지우기는 돈다
         self.assertIn("`delete` 는 끈 상태에서도 돕니다", readme)
+
+    def test_mail_command_is_gone_from_every_surface(self):   # AC1
+        self.assertFalse((PLUGIN / "scripts" / "conductor_mail.py").exists())
+        self.assertFalse((PLUGIN / "tests" / "test_conductor_mail.py").exists())
+        corpus = [PLUGIN / "README.md"] + [p for d in ("scripts", "references", "skills", "agents", "templates")
+                                           for p in sorted((PLUGIN / d).rglob("*")) if p.is_file() and "__pycache__" not in p.parts]
+        hits = [str(p.relative_to(PLUGIN)) for p in corpus if "conductor_mail" in p.read_text(encoding="utf-8", errors="replace")]
+        self.assertEqual(hits, [])
+        self.assertTrue(any("conductor_status" in p.read_text(encoding="utf-8", errors="replace") for p in corpus))   # 짝 — 코퍼스가 비지 않았다
 
 
 RESET_NOTE = "「%s」" % LS.RESET_OWN_LEFT   # 코드의 알림 글자와 묶는다
