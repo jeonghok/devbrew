@@ -859,7 +859,16 @@ w_at="$(printf '%s\n' "$MF" | grep -nF -- "$L_wab" | head -1 | cut -d: -f1)"
 b_at="$(printf '%s\n' "$MF" | grep -nF -- '담당자가 돌아오면 `back` 을 부른다' | head -1 | cut -d: -f1)"
 [ -n "$w_at" ] && [ -n "$b_at" ] && [ "$w_at" -lt "$b_at" ] && ok "worker-ask-before-back: worker_ask 불릿이 back 불릿 앞에" || no "worker-ask-before-back: worker_ask 불릿이 back 불릿 앞에 없다(worker_ask=${w_at:-없음} · back=${b_at:-없음})"
 once "$MF" 'qg 담당자가 미리 받은 답 밖의 질문에서 멈춰 돌아왔으면 `next` 보다 먼저 `record` 의 `worker_ask` 로 그 질문을 적는다' "worker-ask-before-back: next 를 부르는 때의 문단이 worker_ask 를 먼저 적게 한다"
-once "$BACK" '`back` 을 부르고(미리 받은 답 밖의 질문에서 멈춰 돌아왔으면 `back` 보다 먼저 위 문단대로 `worker_ask` 를 적는다)' "worker-ask-before-back: 돌아왔을 때의 머지 앞 문단"
+# 돌아왔을 때의 머지 앞 문단 — 이어 부를 수 있는 담당자가 질문을 돌려주면 back 없이 worker_ask → next, 답 뒤에는 기다린다(좁은 재리뷰 지적 5)
+L_bwa='미리 받은 답 밖의 질문에서 멈춰 돌아왔고 그 담당자의 worktree 가 아직 있으면 `back` 을 부르지 않는다 — 위 문단대로 `record` 의 `worker_ask` 를 적고 `next` 를 부른다'
+once "$BACK" "$L_bwa" "worker-ask-before-back: 돌아왔을 때의 머지 앞 문단 — 질문을 돌려준 담당자는 worker_ask → next"
+once "$BACK" '같은 담당자를 이어 부른 뒤에는 그 담당자가 끝나기를 기다린다' "worker-ask-before-back: 돌아왔을 때의 머지 앞 문단 — 답을 적고 이어 부른 뒤에는 기다린다"
+once "$BACK" '- 미리 받은 답 밖의 질문 없이 끝나 돌아왔으면 `back` 을 부르고 `next` 를 부른다.' "worker-ask-before-back: 돌아왔을 때의 머지 앞 문단 — back 은 질문 없이 끝난 갈래"
+assert_not_contains "$BACK" '`back` 보다 먼저 위 문단대로 `worker_ask` 를 적는다' "worker-ask-before-back 음성: worker_ask 뒤에 곧장 back 을 부르던 옛 괄호가 없다(양성 짝: 위 갈래)"
+bw_line="$(printf '%s\n' "$BACK" | grep -F -- "$L_bwa" | head -1)"
+[ -n "$bw_line" ] && ! printf '%s\n' "$bw_line" | grep -qF -- '`back` 을 부르고' && ok "worker-ask-before-back: 질문 갈래 줄에 back 을 부르는 차례가 없다" || no "worker-ask-before-back: 질문 갈래 줄에 back 을 부르는 차례가 있거나 그 줄이 없다"
+bw_at="$(printf '%s\n' "$BACK" | grep -nF -- "$L_bwa" | head -1 | cut -d: -f1)"; bb_at="$(printf '%s\n' "$BACK" | grep -nF -- '질문 없이 끝나 돌아왔으면 `back` 을 부르고' | head -1 | cut -d: -f1)"
+[ -n "$bw_at" ] && [ -n "$bb_at" ] && [ "$bw_at" -lt "$bb_at" ] && ok "worker-ask-before-back: 질문 갈래가 back 갈래 앞에" || no "worker-ask-before-back: 질문 갈래가 back 갈래 앞에 없다(질문=${bw_at:-없음} · back=${bb_at:-없음})"
 L_retwab='담당자가 미리 받은 답 밖의 질문에서 멈춰 돌아왔으면 `back` 을 부르지 않고 먼저 `## 돌아왔을 때` 의 첫 문단대로 `record` 의 `worker_ask` 를 적은 뒤 `next` 를 부른다. 그렇지 않으면 위 `### 보내기` 아래 문단대로 보이고 `back` 을 부른 뒤'
 once "$RET" "$L_retwab" "worker-ask-before-back: 되돌리기 첫머리가 worker_ask 갈래를 back 앞에 둔다"
 o_wa="$(printf '%s\n' "$RET" | grep -nF -- '`worker_ask` 를 적은 뒤 `next` 를 부른다' | head -1 | cut -d: -f1)"; o_bk="$(printf '%s\n' "$RET" | grep -nF -- '`back` 을 부른 뒤' | head -1 | cut -d: -f1)"
