@@ -72,14 +72,6 @@ def _is_shallow(top) -> bool:
     return rc == 0 and out.decode("utf-8", "replace").strip() == "true"
 
 
-def _in_history(top, commit: str, rel: str) -> Optional[bool]:
-    """그 커밋까지의 이력에서 그 경로가 한 번이라도 있었다 — 있었으면 True · 없었으면 False · git 실패 None."""
-    rc, out = git_bytes(top, "log", "-1", "--full-history", "--format=%H", commit, "--", ":(literal)" + rel)
-    if rc != 0:
-        return None
-    return bool(out.strip())
-
-
 def _span(data: bytes, s) -> bytes:
     """구간 s 의 출처 줄 범위(first–last)를 data 에서 잘라 이은 바이트 — 「같은 줄」 의 뜻."""
     return b"".join(F.byte_lines(data)[s.first - 1:s.last])
@@ -99,9 +91,9 @@ GIVEN_BASE = "알림: 기준 %s 는 사람이 준 것이다 — 원자료 출처
 FRAMING_TYPE = legacy_names.INTENT_SEED_AUDIT
 SOURCE_NOT_ALLOWED = ("출처가 로드맵 source_brief(%s) · 그 audit · framing audit 가운데 하나가 아니다"
                       " — team 로드맵의 결과물(brief)은 옮기지 않는다(옮겼으면 그 경로로 되돌린다)")
-GONE_FRAMING = ("출처 %s 가 기준 %s 의 이력에도 지금 HEAD 에도 없다 — 같은 브랜치에서 넣었다 지운 기록은 출처로 받지 않는다. "
+GONE_FRAMING = ("출처 %s 가 지금 HEAD 에 없고 출처 커밋 %s 가 기준 %s 의 조상이 아니다 — 같은 브랜치에서 넣었다 지운 기록은 출처로 받지 않는다. "
                 "기록을 되살리거나 기본 브랜치에 먼저 머지한다")
-HISTORY_SHALLOW = "얕은 복제라 기준 %s 의 이력을 읽을 수 없어 출처 %s 가 기준 이력에 있었는지 보지 못했다"
+HISTORY_SHALLOW = "얕은 복제라 기준 %s 의 이력을 읽을 수 없어 출처 커밋 %s 가 기준의 조상인지 보지 못했다"
 
 
 def audit_of(brief_rel: str) -> Optional[str]:
@@ -309,19 +301,15 @@ def check_tree(top: Path, team, base=None) -> tuple:
                 errors.append("%s: %s" % (where, problem))
             else:
                 if s.source not in (brief_rel, audit_of(brief_rel) if brief_rel else None) and not _has_path(top, head, s.source):
-                    # framing 꼴로 받은 구간 — 지금 HEAD 에 없으면 기준 이력에 있었어야 한다
+                    # framing 꼴로 받은 구간 — 지금 HEAD 에 없으면 출처 커밋이 기준의 조상이어야 한다
                     if commit is None:
-                        unknown.append("%s: 기준(%s)을 몰라 출처 %s 가 기준 이력에 있었는지 보지 못했다" % (where, ref, s.source))
+                        unknown.append("%s: 기준(%s)을 몰라 출처 커밋 %s 가 기준의 조상인지 보지 못했다" % (where, ref, s.commit[:12]))
                         continue
                     if _is_shallow(top):
-                        unknown.append("%s: %s" % (where, HISTORY_SHALLOW % (ref, s.source)))
+                        unknown.append("%s: %s" % (where, HISTORY_SHALLOW % (ref, s.commit[:12])))
                         continue
-                    hist = _in_history(top, commit, s.source)
-                    if hist is None:
-                        unknown.append("%s: 기준 %s 의 이력을 읽지 못해 출처 %s 가 그 이력에 있었는지 보지 못했다" % (where, ref, s.source))
-                        continue
-                    if not hist:
-                        errors.append("%s: %s" % (where, GONE_FRAMING % (s.source, ref)))
+                    if not is_ancestor(top, s.commit, commit):
+                        errors.append("%s: %s" % (where, GONE_FRAMING % (s.source, s.commit[:12], ref)))
                         continue
                 if _span(blob, s) != s.body:
                     errors.append("%s: 출처의 그 줄들과 바이트가 다르다" % where)

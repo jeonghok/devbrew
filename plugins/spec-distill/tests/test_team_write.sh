@@ -1647,7 +1647,7 @@ gx "$SRC" rm -q -- docs/x/gone-seed.audit.md && gx "$SRC" commit -qm gone-seed-r
 [ ! -e "$SRC/docs/x/gone-seed.audit.md" ] && ok "픽스처: 지운 framing 꼴 파일이 HEAD 에 없다" || no "픽스처: 지운 framing 꼴 파일이 남았다"
 plant "$SRC" "$SRCO" docs/x/gone-seed.audit.md "$gone_commit" 7 7
 assert_eq "$(srccheck)" "1" "AC1 넣었다 지운 기록: 커밋했다 지운 framing 꼴 파일의 줄은 rc 1"
-assert_contains "$(cat "$T/chk.txt")" "출처 docs/x/gone-seed.audit.md 가 기준 refs/remotes/origin/HEAD 의 이력에도 지금 HEAD 에도 없다" "AC1 넣었다 지운 기록: 사유"
+assert_contains "$(cat "$T/chk.txt")" "출처 docs/x/gone-seed.audit.md 가 지금 HEAD 에 없고 출처 커밋 ${gone_commit:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "AC1 넣었다 지운 기록: 사유"
 assert_contains "$(cat "$T/chk.txt")" "기록을 되살리거나 기본 브랜치에 먼저 머지한다" "AC1 넣었다 지운 기록: 할 일"
 # 얕은 복제 — 지운 커밋과 그 앞 커밋만 든 복제에서는 기준 이력을 읽을 수 없어 검사 불가다(--no-local 이 아니면 depth 를 무시한다)
 rm -rf "$T/shal"
@@ -1683,6 +1683,18 @@ gx "$SRC" rm -q -- docs/x/kept-seed.audit.md && gx "$SRC" commit -qm kept-seed-r
 gx "$SRC" merge-base --is-ancestor "$kept_commit" refs/remotes/origin/HEAD && ok "픽스처: 그 기록의 커밋이 기준 이력에 있다" || no "픽스처: 그 기록의 커밋이 기준 이력에 없다"
 plant "$SRC" "$SRCO" docs/x/kept-seed.audit.md "$kept_commit" 7 7
 assert_eq "$(srccheck)" "0" "AC1 넣었다 지운 기록 · 기준 이력에 있던 기록: rc 0(양성 짝)"
+cp "$T/src.o" "$SRCO"
+# 기준 이력에 있던 경로에 같은 브랜치에서 다른 내용을 커밋하고 옮긴 뒤 지운다 — 경로는 기준 이력에 있으나 출처 커밋은 기준의 조상이 아니다
+mkdir -p "$SRC/docs/x"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 같은 경로에 지어낸 framing 말\n' > "$SRC/docs/x/kept-seed.audit.md"
+gx "$SRC" add -- docs/x/kept-seed.audit.md && gx "$SRC" commit -qm kept-seed-forged
+forged_commit="$(gx "$SRC" rev-parse HEAD)"
+gx "$SRC" rm -q -- docs/x/kept-seed.audit.md && gx "$SRC" commit -qm kept-seed-forged-removed
+gx "$SRC" cat-file -e "refs/remotes/origin/HEAD:docs/x/kept-seed.audit.md" 2>/dev/null && ok "픽스처: 그 경로는 기준에 있다(지금 HEAD 에는 없다)" || no "픽스처: 그 경로가 기준에 없다"
+gx "$SRC" merge-base --is-ancestor "$forged_commit" refs/remotes/origin/HEAD && no "픽스처: 고친 커밋이 기준의 조상이다" || ok "픽스처: 고친 커밋은 기준의 조상이 아니다"
+plant "$SRC" "$SRCO" docs/x/kept-seed.audit.md "$forged_commit" 7 7
+assert_eq "$(srccheck)" "1" "AC1 기준 이력에 있던 경로에 다른 내용을 커밋하고 옮긴 뒤 지움: rc 1"
+assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${forged_commit:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "AC1 기준 이력에 있던 경로에 다른 내용: 사유"
 cp "$T/src.o" "$SRCO"
 # 양성 짝 — 넣었다 지운 브랜치가 머지 커밋으로 기준에 들어간 뒤에는 그 기록의 커밋이 기준 이력에 있어 지나간다(이력 줄이기가 그 커밋을 가리면 안 된다)
 gx "$SRC" checkout -q -b merged-side refs/remotes/origin/HEAD
