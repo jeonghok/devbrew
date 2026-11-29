@@ -25,7 +25,6 @@ SD = ROOT / "plugins" / "spec-distill"
 QG = ROOT / "plugins" / "quality-gates"
 sys.path[:0] = [str(SD / "scripts"), str(QG / "scripts")]
 
-CONDUCTING = SD / "references" / "conducting.md"
 QG_REVIEW = SD / "skills" / "epic-conductor" / "references" / "qg-review.md"
 STATE_FMT = QG / "skills" / "quality-pipeline" / "references" / "state-file-format.md"
 ARCHIVE_PY = SD / "scripts" / "qg_review_archive.py"
@@ -43,6 +42,27 @@ def check(cond, msg, detail=""):
 def read(path):
     with open(str(path), "r", encoding="utf-8") as fh:
         return fh.read()
+
+
+def conducting(kind):
+    """지휘 지시서 — 차례(`conductor_toc.py files`)가 이름 붙인 파일들. kind: all · step · extra · manual.
+    차례를 읽지 못하면 NO 를 내고 빈 목록(아래 「읽었다」 단언이 그 자리에서 빨개진다)."""
+    got = subprocess.run([sys.executable, str(SD / "scripts" / "conductor_toc.py"), "files", "--kind", kind],
+                         capture_output=True, text=True)
+    paths = [Path(x) for x in got.stdout.split("\n") if x.strip()]
+    check(got.returncode == 0 and paths != [], "지휘 차례에서 %s 지시서 목록을 읽었다(%d개)" % (kind, len(paths)),
+          (got.stderr or got.stdout)[:200])
+    return paths if got.returncode == 0 else []
+
+
+def conducting_text(kind):
+    return "\n".join(read(p) for p in conducting(kind))
+
+
+def conducting_named(kind, name):
+    hits = [p for p in conducting(kind) if p.name == name]
+    check(len(hits) == 1, "지휘 차례의 %s 목록에 `%s` 가 하나 있다" % (kind, name), repr([str(p) for p in hits]))
+    return read(hits[0]) if hits else ""
 
 
 def heading_body(text, head):
@@ -100,19 +120,19 @@ def lock_gate_call():
     check(len(subs) >= 2, "qg_review_state.py --help 가 하위 명령 목록을 낸다", helped.stdout[:200])
     for name in ("gate", "next"):
         check(name in subs, "하위 명령 `%s` 가 --help 에 있다" % name, sorted(subs))
-    text = read(CONDUCTING)
+    steps = conducting_text("step")
     gate_before_suite = re.compile("스위트 대조[^.\n]{0,40}(?:앞|전)[^.\n]{0,40}qg_review_state[.]py gate`")
-    step5 = "\n".join(heading_body(text, "### 5. 머지 전 확인"))
-    team = heading_body(text, "## team 형식 로드맵")
+    step5 = "\n".join(heading_body(steps, "### 5. 머지 전 확인"))
+    team = heading_body(conducting_named("extra", "conducting-team.md"), "## team 형식 로드맵")
     team_pr = line_starting(team, "- **PR 전 확인.**")
-    manual = heading_body(text, "## 손으로 따르는 절차")
+    manual = heading_body(conducting_text("manual"), "## 손으로 따르는 절차")
     manual8 = line_starting(manual, "   - **머지 앞 qg 리뷰.**")
     for where, body in (("지휘 순환 걸음 5(옛 형식)", step5), ("team 형식 「PR 전 확인」", team_pr),
                         ("손 절차 8 「머지 앞 qg 리뷰」", manual8)):
         check(body != "", "%s 문장을 읽었다" % where)
         check(bool(gate_before_suite.search(body)),
               "%s — 스위트 대조 앞에서 `qg_review_state.py gate` 를 부른다" % where)
-    step1 = "\n".join(heading_body(text, "### 1. 맞추기"))
+    step1 = "\n".join(heading_body(steps, "### 1. 맞추기"))
     manual1 = line_starting(manual, "1. **맞추기.**")
     for where, body in (("지휘 순환 걸음 1", step1), ("손 절차 1", manual1)):
         check(body != "", "%s 문장을 읽었다" % where)
@@ -124,9 +144,9 @@ def lock_gate_call():
 def lock_team_sentences():
     import qg_review_file as F
     import qg_review_state as S
-    text = read(CONDUCTING)
     qr = read(QG_REVIEW)
-    team_qg = line_starting(heading_body(text, "## team 형식 로드맵"), "- **검수 걸음의 qg.**")
+    team_qg = line_starting(heading_body(conducting_named("extra", "conducting-team.md"), "## team 형식 로드맵"),
+                            "- **검수 걸음의 qg.**")
     check(team_qg != "", "team 형식 「검수 걸음의 qg」 문장을 읽었다")
     m = re.search("「([^」]+)」 는 옛 형식과 같", team_qg)
     name = m.group(1) if m else ""
@@ -324,7 +344,8 @@ def lock_no_paths():
     lead = line_starting(back, "**되돌리기에서 보내는 글.**")
     check("처리 파일의 절대경로만 싣고, 리뷰 보관 폴더와 상태 파일의 경로는 싣지 않는다" in lead,
           "되돌리기 문단이 보관 폴더 · 상태 파일 경로를 싣지 않는다고 말한다")
-    team_qg = line_starting(heading_body(read(CONDUCTING), "## team 형식 로드맵"), "- **검수 걸음의 qg.**")
+    team_qg = line_starting(heading_body(conducting_named("extra", "conducting-team.md"), "## team 형식 로드맵"),
+                            "- **검수 걸음의 qg.**")
     check(bool(re.search("처리 파일은 .{0,200}?절대경로", team_qg)), "team 형식 다음 시도 — 처리 파일의 절대경로 자리를 적는다")
     check("싣는 글에는 리뷰 보관 폴더 · 상태 파일의 경로를 싣지 않는다" in team_qg,
           "team 형식 — 시작 묶음 · 결정 기록에 보관 폴더 · 상태 파일 경로를 싣지 않는다고 말한다")
@@ -344,7 +365,7 @@ def lock_no_paths():
                         ("PR 본문 호출 줄 문장", pr_body)):
         for token in banned:
             check(token not in body, "%s에 `%s` 가 없다" % (where, token))
-    live = [t for t in banned if t in qr_text or t in read(CONDUCTING)]
+    live = [t for t in banned if t in qr_text or t in conducting_text("all")]
     check("보관 폴더" in live and "--answered" in live, "금지 낱말이 문서의 다른 자리에는 있다(살아 있는 낱말 %d개)" % len(live))
     writes = [n for n in ast.walk(ast.parse(read(SD / "scripts" / "qg_review_state.py")))
               if isinstance(n, ast.Attribute) and n.attr == "STATE_NAME"

@@ -54,6 +54,21 @@ else
   no "pytest 가 없어 1번 장면을 돌리지 못했다 — 이 기계에 pytest 를 깔고 다시 돈다"
 fi
 
+# 1a — pytest: 영어가 아닌 글자가 든 폴더의 테스트도 단위로 짝지어 돈다(git 의 core.quotePath 기본값은
+# 그런 경로를 따옴표 · 8진 이스케이프로 감싸 낸다 — 그 글자 그대로 넘기면 단위가 빠져 새 실패가 사라진다)
+if python3 -m pytest --version >/dev/null 2>&1; then
+  mkrepo pk; put pytest.ini '[pytest]'
+  put "tests/한글/test_k.py" $'def test_a():\n    assert True'
+  push_base
+  put "tests/한글/test_k.py" $'def test_a():\n    assert True\n\ndef test_c():\n    assert 0'
+  branch_with feature/pk
+  out="$(mc --branch feature/pk)"; rc=$?
+  assert_eq "$rc" "1" "pytest: 영어가 아닌 글자가 든 폴더의 새 실패 → rc 1"
+  assert_contains "$out" "tests/한글/test_k.py::test_c" "pytest: 영어가 아닌 글자가 든 폴더의 새 실패 이름"
+else
+  no "pytest 가 없어 1a 번 장면을 돌리지 못했다 — 이 기계에 pytest 를 깔고 다시 돈다"
+fi
+
 # 1b — pytest: 양쪽 빨간 파일 안에서 fixture 가 터지는 새 테스트(ERROR 줄)도 새 실패다
 if python3 -m pytest --version >/dev/null 2>&1; then
   mkrepo pe; put pytest.ini '[pytest]'
@@ -262,7 +277,7 @@ sys.exit(m.main(["run", "--roadmap", sys.argv[2], "--no-fetch", "--branch", "fea
 assert_eq "$rc" "3" "내부 오류 → rc 3"
 assert_contains "$out" "내부 오류: ValueError: x" "내부 오류 줄"
 
-# 8 — 잠금: 하위 agent 의 전체 스위트와 같은 공유 스위트 잠금(지휘자 수리 2). 살아 있는 주인이면 5, 죽은 주인이면 풀고 간다
+# 8 — 잠금: 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(지휘자 수리 2). 살아 있는 주인이면 5, 죽은 주인이면 풀고 간다
 LOCKD="$(cd "$T/ut" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import conductor_state as cs, suite_lock as sl, state_path as s; print(sl.lock_path(cs.machine_dir(s.state_root(), sys.argv[2])))' "$ROOT/plugins/spec-distill/scripts" "$RM")"
 LEDGER_LOCK="$(cd "$T/ut" && python3 "$ROOT/plugins/spec-distill/scripts/conductor_ledger.py" suite-lock --roadmap "$RM" | head -1)"
 assert_eq "$LEDGER_LOCK" "$LOCKD" "스위트 대조와 담당자에게 싣는 경로(ledger suite-lock)가 같은 잠금이다"
@@ -675,5 +690,21 @@ EOF
 o="$(python3 "$T/sticky.py" "$ROOT/plugins/spec-distill/scripts" 2>/dev/null)"
 assert_contains "$o" "reraised Sticky" "실행 꼴을 싣지 못해도 원래 예외를 그대로 올린다"
 assert_contains "$o" "[spec-distill] 멈춘 예외(Sticky)에 기준 사본을 어떻게 돌렸는지(listed)를 싣지 못했다(AttributeError) — 머리 줄 꼬리가 실제와 다를 수 있다" "실행 꼴을 싣지 못하면 표준 출력에 한 줄로 알린다"
+
+
+# 20 — fallback_ignores_support: 테스트 명령 설정이 없는 레포의 대체 경로는 배정의 support 행(지원 파일)을 러너로 돌리지 않는다
+#   (AC18 · qg 설계 2026-11-24 §5). 지원 파일(tests/data.txt)이 바뀌어도 그 폴더의 셸 단위만 두 사본에서 한 번씩 돈다.
+mkrepo fs; mkdir -p "$W/tests"
+cat > "$W/tests/t.sh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$PWD" >> "${MC_LOG:-/dev/null}"
+exit 0
+EOF
+chmod +x "$W/tests/t.sh"; put tests/data.txt a; push_base; put tests/data.txt b; branch_with feature/fs
+out="$(MC_LOG="$T/fs.log" mc --branch feature/fs)"; rc=$?
+assert_eq "$rc" "0" "fallback_ignores_support: 지원 파일이 바뀐 대조가 끝난다 → rc 0"
+assert_contains "$out" "무엇을 돌렸나: 탐지한 러너 shell" "fallback_ignores_support: 돌린 러너는 shell 하나다"
+assert_not_contains "$out" "support" "fallback_ignores_support: support 를 러너로 돌리거나 이름으로 싣지 않는다"
+assert_eq "$(wc -l < "$T/fs.log" | tr -d ' ')" "2" "fallback_ignores_support: 그 폴더의 셸 단위가 두 사본에서 한 번씩 돌았다"
 
 finish
