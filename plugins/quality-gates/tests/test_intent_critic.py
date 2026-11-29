@@ -3261,8 +3261,17 @@ class TestFilteredListed(unittest.TestCase):
         bad = ("garbage\n", "", "\n", "session", "session\nbranch\n", "session \n", " session\n",
                "SESSION\n", "session\r\n", "session\r", "session\x00\n", "-\n", "session\n\n",
                "session\n" + "x" * 100, "\ufeffsession\n")
-        for text in bad:
-            with self.subTest(text=text):
+        with tempfile.TemporaryDirectory() as rd:
+            _write("a.txt\n", rd, "review-i1.names")
+            _write("session\n", rd, "review-i1.mode")
+            self.assertEqual(ic._review_mode(rd), "session", "같은 자리의 맞는 글은 읽는다")
+            for text in bad:
+                with self.subTest(text=text):
+                    _write(text, rd, "review-i1.mode")
+                    self.assertIsNone(ic._review_mode(rd))
+        # CLI 끝에서 끝(filter · render)은 대표 둘(garbage · BOM 붙은 글)만 — 버린 모드 파일이 인자로 가는 배선을 본다.
+        for text in (bad[0], bad[-1]):
+            with self.subTest(cli=text):
                 row, section = self._row({1: "a.txt\n"}, modes={1: text})
                 self.assertIn(" · " + RANGE_UNKNOWN + " — ", row)
                 row, section = self._row({1: "a.txt\n"}, review_mode="session", modes={1: text})
