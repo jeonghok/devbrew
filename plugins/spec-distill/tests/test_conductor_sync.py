@@ -267,10 +267,14 @@ class Repeat(SyncRepo):
         then = time.time() - 2 * 3600
         for name in names:
             os.utime(str(mdir / name), (then, then))
+        self.assertEqual(self.ledger("release", "--roadmap", RM, "--session", SID)[0], 0)   # 표지를 지운다 — 기계 상태 시각은 남는다
+        machine = cs.machine_path(self.w / ".claude" / "spec-distill", RM)
+        self.assertLess(machine.stat().st_mtime, then + 60)
+        self.assertFalse((mdir / cs.MARKER).exists())
         rc, out, err = self.sync()   # 이 실행이 표지를 잡고 캐시를 쓴다
         self.assertEqual(rc, 0, out + err)
+        self.assertIn("\n표지 — 새로 잡았다\n", out)
         self.assertIn("지난 시간 — 기계 상태를 마지막으로 쓴 때부터 2시간 0분", out.splitlines())
-        machine = cs.machine_path(self.w / ".claude" / "spec-distill", RM)
         self.assertGreater(machine.stat().st_mtime, then + 3600)   # 이 실행이 기계 상태를 썼다 — 끝에서 쟀다면 0분이다
 
 

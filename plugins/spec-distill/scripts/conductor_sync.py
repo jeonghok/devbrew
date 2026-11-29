@@ -491,7 +491,7 @@ def seg_note(roadmap, mdir, elapsed):
     """지난 시간 · 자리 글 — 자리 글 보기 명령과 같은 함수가 낸 줄 그대로."""
     mdir = mdir if mdir is not None else note_dir(roadmap)
     try:
-        lines = NOTE.view_lines(mdir, elapsed, os.environ.get("HC_TERMINAL_ID", ""))
+        lines = NOTE.view_lines(mdir, elapsed, NOTE.terminal_here())
     except Exception as exc:  # noqa: BLE001 — 폴더를 못 얻었거나 예상 밖 예외 — 맞추기는 끝까지 간다
         # 첫 줄(지난 시간)은 elapsed 만으로 정해진다 — 자리 글이 놓일 수 없는 자리로 그 줄만 받는다
         lines = NOTE.view_lines(Path(os.devnull), elapsed, "")[:1]
