@@ -182,6 +182,13 @@ class Show(NoteRepo):
         self.assertEqual(out.splitlines(), ["지난 시간 — 모름(기계 상태 파일이 없다)", "자리 글 — 없음"])
         self.assertFalse((self.w / ".claude").exists())
 
+    def test_folder_without_countable_files_is_unknown(self):   # 하위 폴더 · 점 파일만 있으면 셀 파일이 없다
+        (self.mdir / "files" / "report").mkdir(parents=True)
+        (self.mdir / ".machine.abc.tmp").write_text("", encoding="utf-8")
+        rc, out, err = self.show()
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(out.splitlines()[0], "지난 시간 — 모름(기계 상태 파일이 없다)")
+
     def test_show_with_a_bad_roadmap_path_is_3(self):
         rc, out, err = self.cli("show", "--roadmap", "roadmap.md")
         self.assertEqual(rc, 3, out + err)
