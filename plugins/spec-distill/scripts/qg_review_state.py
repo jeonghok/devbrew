@@ -1063,7 +1063,8 @@ def reasons(reviews: List[F.Review], git_state: GitState, no_qg: bool) -> List[i
             out.append(4)
         if _pending_record(last):
             out.append(5)
-        if any(_has_wrong(rv) for rv in scope):   # 까닭 6 은 마지막 리뷰에 한하지 않는다(§3)
+        # 까닭 6 은 마지막 리뷰에 한하지 않는다(§3) — 마지막이 아닌 리뷰의 행선 없는 「잘못 골랐다」 는 inconsistency 가 먼저 잡는다
+        if any(_has_wrong(rv) for rv in scope):
             out.append(6)
         # 「재리뷰로 이어짐」 으로 닫힌 마지막 리뷰는 올라온 커밋이 재리뷰를 받기 전이다(§1 · §4 「표가 덮는 것」).
         rereview = closed and last.close_reason == "재리뷰로 이어짐"

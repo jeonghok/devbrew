@@ -863,6 +863,12 @@ once "$MF" 'qg 담당자가 미리 받은 답 밖의 질문에서 멈춰 돌아�
 L_bwa='미리 받은 답 밖의 질문에서 멈춰 돌아왔고 그 담당자의 worktree 가 아직 있으면 `back` 을 부르지 않는다 — 위 문단대로 `record` 의 `worker_ask` 를 적고 `next` 를 부른다'
 once "$BACK" "$L_bwa" "worker-ask-before-back: 돌아왔을 때의 머지 앞 문단 — 질문을 돌려준 담당자는 worker_ask → next"
 once "$BACK" '같은 담당자를 이어 부른 뒤에는 그 담당자가 끝나기를 기다린다' "worker-ask-before-back: 돌아왔을 때의 머지 앞 문단 — 답을 적고 이어 부른 뒤에는 기다린다"
+L_resume='답을 `record` 의 `answer` 로 적은 뒤에는 `next` 를 부르기 전에 같은 담당자를 이어 부르고, 그 이름을 `--alive` 로 넘겨 `next` 를 부른다'
+once "$BACK" "$L_resume" "worker-ask-before-back: 답을 적은 뒤에는 이어 부르기가 next 보다 먼저다(이어 부르기 전 next 는 R1e 「돌아옴」)"
+o_rs="$(printf '%s\n' "$L_resume" | awk '{print index($0, "이어 부르고")}')"; o_nx="$(printf '%s\n' "$L_resume" | awk '{print index($0, "`--alive` 로 넘겨 `next`")}')"
+[ "$o_rs" -gt 0 ] && [ "$o_rs" -lt "$o_nx" ] && ok "worker-ask-before-back: 이어 부르기 → next --alive 차례" || no "worker-ask-before-back: 이어 부르기 · next 차례가 다르다"
+once "$MF" '(담당자가 옮긴 질문의 답을 적은 뒤에는 그 담당자를 먼저 이어 부르고 부른다' "worker-ask-before-back: record 뒤 next 문장이 이어 부르기 먼저를 가리킨다"
+once "$BACK" '- 그 담당자의 worktree 가 지워져 이어 부를 수 없으면(질문을 옮기기 전이든 답을 받은 뒤든) `back` 을 부르고 `next` 를 부른다.' "worker-ask-before-back: worktree 가 지워진 갈래는 back → next"
 once "$BACK" '- 미리 받은 답 밖의 질문 없이 끝나 돌아왔으면 `back` 을 부르고 `next` 를 부른다.' "worker-ask-before-back: 돌아왔을 때의 머지 앞 문단 — back 은 질문 없이 끝난 갈래"
 assert_not_contains "$BACK" '`back` 보다 먼저 위 문단대로 `worker_ask` 를 적는다' "worker-ask-before-back 음성: worker_ask 뒤에 곧장 back 을 부르던 옛 괄호가 없다(양성 짝: 위 갈래)"
 bw_line="$(printf '%s\n' "$BACK" | grep -F -- "$L_bwa" | head -1)"

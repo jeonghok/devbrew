@@ -928,7 +928,7 @@ class TestQgReviewState(unittest.TestCase):
 
     def test_open_refuses_closed_review_with_wrong_choice(self):
         """「잘못 골랐다」 표시 없는 닫힘(이 변경 전에 닫힌 상태 포함)에서는 「다음」 이 R6a 를 내고 「열기」 도 받지
-        않는다 — 둘이 같은 기준(§2). 관문 까닭 6 은 세는 범위의 어느 리뷰에서든 걸린다(§3 까닭 6)."""
+        않는다 — 둘이 같은 기준(§2). 마지막이 아닌 리뷰에 그것이 남은 꼴은 칸끼리 맞지 않음이다(§4 「표가 덮는 것」)."""
         wrong = [answer("q1", INTENT, "잘못 골랐다", RECORD)]
         cases = (("막는 지적 없음 · 이름으로 청한 리뷰만", "premerge",
                   lambda: review("asked", 1, self.base_sha, self.c1, stage="닫힘", close_reason="막는 지적 없음",
