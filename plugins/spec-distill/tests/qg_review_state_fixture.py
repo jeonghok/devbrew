@@ -163,7 +163,7 @@ class Rig:
                      wrong=(), over=(), trivia=False) -> Path:
         """qg 결과 파일 `result.md` 를 `state-file-format.md` 꼴로 쓴다.
 
-        `verdict` 는 `clean` · `defect` · `not-certified (<사유>)` 또는 None(판정 절 없음).
+        `verdict` 는 `clean` · `defect` · `not-certified (<사유>[, <사유>…])` 또는 None(판정 절 없음).
         `trivia` 가 참이면 판정은 `not-certified (trivia)`. `start` 가 None 이면 범위 절이 없다.
         `blocking` · `regress` 는 고칠 목록 줄(앞의 `- ` 없이). `filtered` · `wrong` · `over` 는
         intent-critic 목록 — 항목이 글이면 `- ` 뒤 줄 그대로, (정체, 질문) 쌍이면 그 목록의 꼴로 짓는다.
@@ -176,10 +176,11 @@ class Rig:
             verdict = "not-certified (trivia)"
         if verdict is not None:
             value, _sep, reason = verdict.partition(" (")
-            reason = reason.rstrip(")")
+            reasons = [x.strip() for x in reason.rstrip(")").split(",") if x.strip()]
+            reason = reasons[0] if reasons else ""   # verdict.py 처럼 reason 은 reasons 의 첫째
             lines = ["verdict: " + value]
             if reason:
-                lines += ["reason: " + reason, "reasons: [%s]" % reason]
+                lines += ["reason: " + reason, "reasons: [%s]" % ", ".join(reasons)]
             head = "qg: " + value + (" (%s)" % reason if reason else "")
             lines.append("%s · 막는 지적 %d · 선택 0 · 차등 새 실패 %d · %s"
                          % (head, len(blocking), len(regress), (end or "0000000")[:7]))

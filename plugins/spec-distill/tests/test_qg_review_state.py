@@ -522,6 +522,25 @@ class TestQgReviewState(unittest.TestCase):
                 lines = self.next()
                 self.assertEqual((self.row(lines), self.kind(lines)), ("R3a", "사용자 차례"))
                 self.assertEqual(self.asked(lines), ["물을 것 · %s · q-failed" % FAILED])
+        with self.subTest(case="사유가 여럿이면 하나라도 리뷰할 것 없음 둘 밖이면 얻지 못함"):
+            for verdict, want in (("not-certified (scope-empty, angle-absent)", ("얻지 못함", "angle-absent")),
+                                  ("not-certified (scope-empty, findings-lost, error-axis)",
+                                   ("얻지 못함", "findings-lost")),
+                                  ("not-certified (trivia, scope-empty)", ("리뷰할 것 없음", "")),
+                                  ("not-certified", ("얻지 못함", "-"))):
+                self.setUp()
+                folder = self.sent()
+                self.rig.write_result(folder, verdict, self.base_sha, self.c1)
+                rv, _lines = self.came_back()
+                why = ("qg 가 인증하지 못했다 — " + want[1]) if want[0] == "얻지 못함" else ""
+                self.assertEqual((rv.result.kind, rv.result.reason), (want[0], why), verdict)
+        with self.subTest(case="범위가 다른 not-certified 는 범위 사유가 먼저다"):
+            self.setUp()
+            tip = self.code()
+            folder = self.sent(end=tip)
+            self.rig.write_result(folder, "not-certified (error-axis)", self.base_sha, self.c1)
+            rv, _lines = self.came_back()
+            self.assertEqual((rv.result.kind, rv.result.reason), ("얻지 못함", OTHER_RANGE))
         with self.subTest(case="고칠 목록에 막는 지적이 있어도 옮기지 않는다"):
             self.setUp()
             folder = self.sent()

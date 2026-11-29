@@ -40,7 +40,7 @@ ASK_INTENT = "의도 점검"
 @dataclass
 class Outcome:
     kind: str                                   # 얻음 · 얻지 못함 · 리뷰할 것 없음
-    reason: str = ""                            # 얻지 못함의 사유(NO_VERDICT · OTHER_RANGE)
+    reason: str = ""                            # 얻지 못함의 사유(NO_VERDICT · OTHER_RANGE · NOT_CERTIFIED)
     seen_range: str = ""                        # 결과 파일의 범위 절이 말한 `<시작>..<끝>`(읽었으면)
     verdict_line: str = ""
     intent_line: str = ""
@@ -128,14 +128,20 @@ def _same_commit(a: str, b: str) -> bool:
 
 # ---------------------------------------------------------------- 판정 · 범위
 
-def _verdict(lines: List[str]) -> Tuple[str, str, str]:
-    """(판정 값, 사유, 판정 줄). 판정 값이 없으면 빈 글."""
+def _verdict(lines: List[str]) -> Tuple[str, List[str], str]:
+    """(판정 값, 사유 목록, 판정 줄). 판정 값이 없으면 빈 글. 사유 목록은 `reasons: [a, b]` 줄에서 읽고,
+    그 줄이 없으면 `reason:` 한 칸이다(verdict.py 의 `reason` 은 `reasons` 의 첫째일 뿐이라 뒤 사유를 가린다)."""
     got = _fields(lines)
-    verdict, reason = got.get("verdict", ""), got.get("reason", "")
+    verdict = got.get("verdict", "")
+    listed = got.get("reasons", "")
+    if listed.startswith("[") and listed.endswith("]"):
+        reasons = [x.strip() for x in listed[1:-1].split(",") if x.strip()]
+    else:
+        reasons = [got["reason"]] if got.get("reason") else []
     shown = [line for line in lines if line.startswith("qg: ")]
     first = [line for line in lines if line.strip()]
     line = shown[0] if shown else (first[0] if first else "")
-    return verdict, reason, line.strip()
+    return verdict, reasons, line.strip()
 
 
 def _range(lines: Optional[List[str]]) -> Tuple[str, str]:
@@ -242,15 +248,17 @@ def read_archive(folder: Path, review: F.Review) -> Outcome:
     start, end = _range(parts.get("범위"))
     seen = "%s..%s" % (start, end) if start or end else ""
     verdict_lines = parts.get("판정")
-    verdict, why, line = _verdict(verdict_lines) if verdict_lines is not None else ("", "", "")
+    verdict, whys, line = _verdict(verdict_lines) if verdict_lines is not None else ("", [], "")
     if not verdict:
         return Outcome(kind=NOT_OBTAINED, reason=NO_VERDICT, seen_range=seen, verdict_line=line)
     if not (_same_commit(start, review.range_start) and _same_commit(end, review.range_end)):
         return Outcome(kind=NOT_OBTAINED, reason=OTHER_RANGE, seen_range=seen, verdict_line=line)
     uncertified = verdict == "not-certified"
-    nothing = uncertified and why in NOTHING_REASONS
-    if uncertified and not nothing:
-        return Outcome(kind=NOT_OBTAINED, reason=NOT_CERTIFIED % (why or "-"), seen_range=seen, verdict_line=line)
+    outside = [x for x in whys if x not in NOTHING_REASONS]   # 리뷰할 것 없음 둘 밖의 사유 — 하나라도 있으면 얻지 못함
+    if uncertified and (outside or not whys):
+        return Outcome(kind=NOT_OBTAINED, reason=NOT_CERTIFIED % (outside[0] if outside else "-"),
+                       seen_range=seen, verdict_line=line)
+    nothing = uncertified
     out = Outcome(kind=NOTHING if nothing else OBTAINED, seen_range=seen, verdict_line=line)
     yaml = _load_yaml()
     if not nothing:
