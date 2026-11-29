@@ -1706,7 +1706,21 @@ mkdir -p "$SRC/docs/x/folder-seed.audit.md" && printf 'x\n' > "$SRC/docs/x/folde
 gx "$SRC" add -- docs/x/folder-seed.audit.md && gx "$SRC" commit -qm folder-seed-replaced
 assert_eq "$(gx "$SRC" cat-file -t "HEAD:docs/x/folder-seed.audit.md")" "tree" "픽스처: 지금 HEAD 에 그 경로는 폴더다"
 plant "$SRC" "$SRCO" docs/x/folder-seed.audit.md "$folder_commit" 7 7
+gx "$SRC" merge-base --is-ancestor "$folder_commit" refs/remotes/origin/HEAD && no "픽스처: 그 출처 커밋이 기준의 조상이다" || ok "픽스처: 그 출처 커밋은 기준의 조상이 아니다"
 assert_eq "$(srccheck)" "1" "AC1 지운 파일 자리의 같은 이름 폴더: rc 1"
+assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${folder_commit:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "AC1 지운 파일 자리의 같은 이름 폴더: 사유"
+cp "$T/src.o" "$SRCO"
+# 남는 것 — 지금 HEAD 에 그 경로의 파일이 있기만 하면 내용은 견주지 않는다: 새로 넣고 옮긴 뒤 다른 내용으로 덮어써도 지나간다(형식 정본이 공시하는 성질 — 닫으면 이 행이 붉어진다)
+mkdir -p "$SRC/docs/x"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 덮어쓸 framing 말\n' > "$SRC/docs/x/over-seed.audit.md"
+gx "$SRC" add -- docs/x/over-seed.audit.md && gx "$SRC" commit -qm over-seed
+over_commit="$(gx "$SRC" rev-parse HEAD)"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 다른 내용으로 덮어쓴 말\n' > "$SRC/docs/x/over-seed.audit.md"
+gx "$SRC" add -- docs/x/over-seed.audit.md && gx "$SRC" commit -qm over-seed-overwritten
+assert_eq "$(gx "$SRC" cat-file -t "HEAD:docs/x/over-seed.audit.md")" "blob" "픽스처: 지금 HEAD 에 그 경로는 파일이다"
+gx "$SRC" merge-base --is-ancestor "$over_commit" refs/remotes/origin/HEAD && no "픽스처: 그 출처 커밋이 기준의 조상이다" || ok "픽스처: 그 출처 커밋은 기준의 조상이 아니다"
+plant "$SRC" "$SRCO" docs/x/over-seed.audit.md "$over_commit" 7 7
+assert_eq "$(srccheck)" "0" "남는 것(덮어쓴 파일): 지금 HEAD 에 그 경로의 파일이 있으면 내용이 달라도 rc 0"
 cp "$T/src.o" "$SRCO"
 # 양성 짝 — 넣었다 지운 브랜치가 머지 커밋으로 기준에 들어간 뒤에는 그 기록의 커밋이 기준 이력에 있어 지나간다(이력 줄이기가 그 커밋을 가리면 안 된다)
 gx "$SRC" checkout -q -b merged-side refs/remotes/origin/HEAD
