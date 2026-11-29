@@ -32,19 +32,16 @@ allowed-tools:
 
 ## 진입 단계
 
-이 절이 다른 모든 절보다 먼저 돈다. 이 제목 바로 위, 사전 검사 줄이 남긴 자리를 읽고 아래 순서대로 간다. 감시줄 아래에 `[devbrew-switch]` 로 시작하는 줄이 있으면 감시줄이 무엇이든 그 줄들을 고치지 않고 사용자에게 보인다.
+이 절이 다른 모든 절보다 먼저 돈다. 이 제목 바로 위, 사전 검사 줄이 남긴 자리를 읽고 아래 순서대로 간다. 감시줄 아래에 `[devbrew-switch]` 로 시작하는 줄이 있으면 감시줄이 무엇이든 그 줄들을 고치지 않고 사용자에게 보인다. 감시줄 아래에 `[devbrew-switch] 더 듣지 않는다 — spec-distill 전체(` 로 시작하는 줄이나 `[devbrew-switch] 끄기 변수 표를 읽지 못했다` 로 시작하는 줄이 있으면 그 줄을 보인 뒤 `AskUserQuestion` 으로 계속할지 한 번 묻고, 「계속한다」 를 고를 때만 간다 — 물을 수 없거나 답이 없으면 멈춘다. 질문 `끄던 변수가 켜져 있지만 더 듣지 않는다 — 계속하면 이 skill 이 그대로 돈다(codex · 웹 조사로 내용을 보내거나, 남의 코드를 돌리거나, PR 에 글을 올릴 수 있다). 계속할까?` · 선택지 `계속한다`(얻음: 이 skill 을 지금 쓴다 · 내줌: 꺼 두었다고 믿던 일이 돈다) · `멈춘다`(얻음: 아무것도 돌지 않는다 · 내줌: 변수를 풀거나 플러그인 끄기를 쓴 뒤 다시 불러야 한다). (추천을 달지 않는다 — 꺼 두었다고 믿던 일을 다시 돌릴지는 사용자가 고른다)
 
 ### 1. 감시줄 판독
 
 | 그 자리의 내용 | 동작 |
 |---|---|
 | `[devbrew-entry] ok …` | 1.5 로 간다. 그 줄의 `root=` 값을 2 에서 쓴다 |
-| `[devbrew-entry] disabled …` | 그 줄을 그대로 보이고 멈춘다(no-op) |
 | `[devbrew-entry] error …` | `[spec-distill] roadmap-draft 사전 검사 실패 — <reason= 값>. 로드맵을 잡지 않는다.` 를 내고 멈춘다 |
 | `[shell command execution disabled by policy]` | `[spec-distill] roadmap-draft 사전 검사 불가(정책) — disableSkillShellExecution 이 사전 검사를 막았다. 로드맵을 잡지 않는다.` 를 내고 멈춘다 |
 | 감시줄 없음 · 그 밖 | `[spec-distill] roadmap-draft 사전 검사 결과 없음 — 그 자리에 감시줄이 없다(치환 실패 · 출력 소실). 정책 설정과는 무관하다. 로드맵을 잡지 않는다.` 를 내고 멈춘다 |
-
-이 표가 보는 kill switch 는 `DEVBREW_SPEC_DISTILL_DISABLE=1` 하나다. `DEVBREW_SKIP_HOOKS` 는 진입 skill 에 걸리지 않는다.
 
 ### 1.5 의존 확인
 
@@ -129,7 +126,7 @@ python3 "$SD/scripts/roadmap_write.py" check --brief "$BRIEF" --audit "${BRIEF%.
 
    - `roadmap-table: OK …` 면 승인 질문으로 간다.
    - `roadmap-table: FAIL …` 이면 그 줄과 목록을 보인 채 승인 질문으로 간다. 0 이 아닌 수가 있는 표는 생성기가 받지 않는다(`## 5.` 의 생성이 rc 1 로 돌아온다).
-   - 첫 줄이 `brief-risk: FAIL` 이면 결과물 쪽 결함이다 — `## 되돌아가는 길` 의 둘째 갈래로 간다. 그 밖의 `roadmap-table: UNKNOWN <사유>` 면 표의 꼴을 고친 뒤 다시 돌린다.
+   - 첫 줄이 `brief-risk: FAIL 못 읽었다: <사유>` 면 사유를 보이고 멈추고, 그 밖의 `brief-risk: FAIL` 은 결과물 쪽 결함이라 `## 되돌아가는 길` 의 둘째 갈래로 간다. `roadmap-table: UNKNOWN <사유>` 는 표의 결함이다 — 표의 꼴을 고친 뒤 다시 돌린다.
    - rc 2 는 사용법 오류다 — 펜스가 글자 그대로인지 맞춘 뒤 한 번만 다시 돌리고, 또 rc 2 면 출력을 보이고 멈춘다.
 
 ## 4. 고치기 · 승인
@@ -145,7 +142,7 @@ python3 "$SD/scripts/roadmap_write.py" check --brief "$BRIEF" --audit "${BRIEF%.
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 RMDIR="$(python3 "$SD/scripts/repo_defaults.py" get roadmaps_dir)" || RMDIR=""
 [ -n "$RMDIR" ] || { echo "[spec-distill] 로드맵 폴더를 정하지 못했다 — 위 줄의 사유를 고친 뒤 다시 돌린다" >&2; exit 1; }
-BRIEF_REL="$(git -C "$(dirname -- "<결과물 절대경로>")" ls-files --full-name -- "<결과물 절대경로>")"
+BRIEF_REL="$(git -C "$(dirname -- "<결과물 절대경로>")" -c core.quotePath=false ls-files --full-name -- "<결과물 절대경로>")"
 [ -n "$BRIEF_REL" ] || { echo "[spec-distill] 결과물의 레포 상대경로를 git 에서 얻지 못했다(커밋되지 않았거나 레포 밖이다) — 진입 검사부터 다시 돈다" >&2; exit 1; }
 IFS= read -r title <<'DEVBREW_ROADMAP_TITLE_EOF'
 <주제 한 줄>
