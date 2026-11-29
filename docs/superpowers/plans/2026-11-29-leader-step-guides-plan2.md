@@ -263,7 +263,7 @@
 
 ### Task 6: 끊고 잇기 지시서 고쳐 쓰기와 가리킴
 
-설계 §3.1 ~ §3.8 · §1.2(차례의 끊고 잇기 줄) · §3.9 끝 문장(옛 형식 리더는 차례와 지시서가 싣는다) · AC14 · AC16(지시서 쪽) · AC20(지시서 쪽 — 「어느 쪽이든 §3.1 의 조건은 둔다」).
+설계 §3.1 ~ §3.8 · §1.2(차례의 끊고 잇기 줄) · §3.9 끝 문장(옛 형식 리더는 차례와 지시서가 싣는다) · AC14 · AC16(지시서 쪽) · AC20(지시서 쪽 — 「어느 쪽이든 §3.1 의 조건은 둔다」) · AC36(바탕 쪽 — 비우고 이은 리더가 에픽마다의 단계 · 사용자를 기다리는 것 · 다음에 할 일을 맞추기 출력 · 자리 글 · 지시서에서 스스로 말할 수 있게 쓴다. 걸어 보기 자체는 「리더가 재는 것」).
 
 **Files:**
 - Modify: `references/conducting-resume.md`(통째로) · `references/conducting.md`(「걸음에 달리지 않은 지시서」 의 끊고 잇기 줄 · 머리의 돌아온 첫 턴 한 줄) · `references/conducting-step-1.md`(기본값 · 판단 · 세션 담당자의 원천 불릿) · `references/conducting-step-3.md`(보낸 뒤 문장 · 남기는 것에 설계 대화 기록) · `references/conducting-step-4.md` · `references/conducting-step-6.md`(끊기 좋은 자리 한 문장씩) · `skills/epic-conductor/SKILL.md`(`### 3.` 첫 문단의 구간 목록)
