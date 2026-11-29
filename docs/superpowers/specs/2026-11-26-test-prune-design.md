@@ -273,7 +273,8 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 | `conductor_ledger.py` `_has_kind` 의 「줄 없음」 갈래에서, 꼴을 못 읽은 계획 검토 줄을 재는 테스트 | 원래부터 없다 — 옛 테스트도 재지 않았다(잃은 것이 아니다) | 없음 — 다음에 `_has_kind` 의 「줄 없음」 확인을 고치는 일(§4 대상 밖) — 다음에 `_has_kind` 나 그 테스트를 고치는 세션이 받는다 |
 | `test_team_status.sh` 의 `trap 'rm -rf "$T"'` 이 끝날 때의 `$T` 만 지워, 묶음 안에서 멈추면 바깥 임시 폴더가 남는다(이번 PR 전부터) | PR 1 의 범위 밖이다 | 없음 — 다음에 `test_team_status.sh` 의 임시 폴더 정리를 고치는 일(§4 대상 밖) — 다음에 그 파일의 trap 을 고치는 세션이 받는다 |
 | `docs/removed-tests.md` 의 케이스 칸에 칸 구분자 ` · ` 가 섞인 줄(`15 · 16` 등) | 계획이 정한 글이고, 지금 그 파일을 읽는 스크립트가 없다 | 없음 — 그 파일을 기계로 읽는 일이 생길 때 |
-| E4 PR 2 보안 변이에서 가르지 못한 원래 있던 빈틈 셋 — M3 shape(`conductor_branch.visible` 의 이스케이프 꼴 `\\x%02x`→`\\x%x`: 표시 모양만 바뀌고 날 제어 글자는 나가지 않는다) · M6 shape(`conductor_status.scrub` 의 `tok[:min(hits)]`→`tok[:max(hits)]`: 한 낱말 안에 가릴 자리가 둘이면 앞쪽 개인 경로가 STATUS 에 실릴 수 있다) · M7 shape(`conductor_mail._check_about` 의 `w.startswith(("/", "~"))`→`w.startswith("/")`: `~bob` · `~` 같은 낱말이 about 을 통과한다) | 이 PR 이 잃은 확인이 아니다 — 옛 사본(cdc044fe)에서도 녹색이고 이 PR 은 확인을 옮기지도 더하지도 않는다(범위 밖). 근거 기록은 PR 본문의 변이 표 | (사용자 선택 대기 — E4 PR 4 / 없음) |
+| E4 PR 2 보안 변이에서 가르지 못한 원래 있던 빈틈 — M6 shape(`conductor_status.scrub` 의 `tok[:min(hits)]`→`tok[:max(hits)]`: 한 낱말 안에 가릴 자리가 둘이면 앞쪽 개인 경로가 STATUS 에 실릴 수 있다) | 이 PR 이 잃은 확인이 아니다 — 옛 사본(cdc044fe)에서도 녹색이고 이 PR 은 이 빈틈을 메우는 확인을 더하지 않는다(범위 밖). 근거 기록은 PR 본문의 변이 표 | E4 PR 4 |
+| E4 PR 2 보안 변이에서 가르지 못한 원래 있던 빈틈 둘 — M3 shape(`conductor_branch.visible` 의 이스케이프 꼴 `\\x%02x`→`\\x%x`: 표시 모양만 바뀌고 날 제어 글자는 나가지 않는다) · M7 shape(`conductor_mail._check_about` 의 `w.startswith(("/", "~"))`→`w.startswith("/")`: `~bob` · `~` 같은 낱말이 about 을 통과한다) | 이 PR 이 잃은 확인이 아니다 — 옛 사본(cdc044fe)에서도 녹색이고 이 PR 은 이 빈틈을 메우는 확인을 더하지 않는다(범위 밖). 근거 기록은 PR 본문의 변이 표 | 없음 — 원래 있던 빈틈 · 영향 작음(사용자 2026-11-29 「M6만 PR 4로」) |
 
 ## 번호 대조
 
