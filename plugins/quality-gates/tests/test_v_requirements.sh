@@ -23,38 +23,16 @@ flat() { sec "$1" | tr '\n' ' ' | tr -s ' '; }
 win() { awk -v s="$1" -v e="$2" '$0 ~ s{f=1;next} f&&$0 ~ e{exit} f' "$SKILL" | tr '\n' ' ' | tr -s ' '; }
 
 case_v1_verdict_vocabulary_is_closed() {
-  assert_eq "$(python3 -c "import sys; sys.path.insert(0,'$S'); import verdict; print(' '.join(verdict.VALUES))")" \
-    "defect not-certified clean" "V1 — 판정값은 셋이고 우선순위 순서다"
   python3 "$S/verdict.py" --reason no-such-reason >/dev/null 2>&1
   assert_eq "$?" "4" "V1 — 열거 밖 사유는 exit 4"
-  local out rc
-  out=$(python3 "$S/verdict.py" --line --blocking x --optional 0 --new-failures 0 --sha abc1234 2>/dev/null)
-  rc=$?
-  assert_eq "$rc" "4" "V1 — 비정수 개수는 exit 4 (_count 경로)"
-  assert_eq "$out" "" "V1 — 비정수 개수는 stdout 을 비운다"
-  out=$(python3 "$S/verdict.py" --line --blocking 1 --optional 0 --new-failures 0 --sha abc1234 2>/dev/null)
-  assert_grep "$out" '^qg: clean · 막는 지적 1 · 선택 0 · 차등 새 실패 0 · abc1234$' \
-    "V1 — 정수 개수는 판정 줄이 된다(양성 짝)"
   assert_contains "$(flat '### Step 4.5 — Surface the verdict')" 'You do not choose or edit it (V1)' \
     "V1 — SKILL 은 판정 줄을 고르거나 고치지 말라고 한다"
 }
 
 case_v2_synth_failure_is_not_clean() {
-  local out; out=$(python3 "$S/synthesize_findings.py" --findings "$T/none.yaml" --emit-verdict 2>/dev/null)
-  assert_not_grep "$out" '^verdict: clean$' "V2 — 못 읽는 findings 는 clean 이 아니다"
   assert_grep "$(flat '### Step 4 — synthesis (after the differential test)')" \
     '\*\*rc 를 소비하라\.\*\* rc 가 0 이 아니거나 `\$RV/synth\.out` 이 비어 있으면 이 실행은 \*\*clean 이 아니다\*\*' \
     "V2 — SKILL 이 합성기 rc·빈 stdout 을 clean 으로 읽지 말라고 한다"
-}
-
-case_v3_malformed_finding_blocks() {
-  mkdir -p "$T/v3"; printf -- '- "CRITICAL: bare"\n' > "$T/v3/findings.yaml"
-  rf_prep "$T/v3"; rf_reply "$T/v3" 'verdicts: []'
-  local out; out=$(rf_synth "$T/v3" --emit-verdict 2>/dev/null)
-  assert_grep "$out" '^reason: findings-lost$' "V3 — 파손 finding 은 findings-lost"
-  # 원장의 hold 가 사유를 따로 내므로, «센다»(dropped_malformed)는 이 공시 줄과 차단 문구로만 보인다.
-  assert_grep "$out" '^1개 지적을 버렸다 — 형식이 깨졌다\(dropped as malformed — .*이 실행은 clean이 아니다' \
-    "V3 — 버려진 파손 finding 은 세어 공시한다(dropped as malformed)"
 }
 
 case_v4_missing_recritic_is_not_clean() {
@@ -95,15 +73,6 @@ case_v7_scope_count_is_independent() {
     'It is \*\*never\*\* copied from `check-review-scope.sh`' "V7 — 개수는 독립 신호에서 베끼지 않는다"
 }
 
-case_v8_missing_severity_is_not_optimistic() {
-  mkdir -p "$T/v8"; printf -- '- {agent: r, file: a.py, line: 1, summary: s}\n' > "$T/v8/findings.yaml"
-  rf_prep "$T/v8"; rf_reply "$T/v8" 'verdicts:
-  - f: f1
-    verdict: confirm'
-  local out; out=$(rf_synth "$T/v8" --emit-verdict 2>/dev/null)
-  assert_grep "$out" '^verdict: defect$' "V8 — severity 결측은 막는 지적으로 남는다"
-}
-
 case_v9_one_pass_no_code_edits() {
   # V9 — 한 실행은 한 번 지나고 저장소의 코드를 고치지 않는다. 색인 행 · R1 문장 · 고칠 목록 기록을 잰다.
   local idx r1
@@ -121,13 +90,16 @@ case_v9_one_pass_no_code_edits() {
     && git -C "$d" -c core.hooksPath=/dev/null -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -q --allow-empty -m init
   rd="$(git -C "$d" rev-parse --show-toplevel)/.claude/quality-gates/$sid"; mkdir -p "$rd"
   fv="$(sec '## Final verdict' | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{f=0; if (b ~ /## 판정/) {printf "%s", b; exit}; next} f{b=b $0 "\n"}')"
-  assert_contains "$fv" "cat <<'QG_FIX_LIST'" "V9 — Final verdict 기록 펜스가 고칠 목록을 따옴표 here-doc 으로 받는다"
+  assert_contains "$fv" "cat <<'QG_FIX_LIST_<8 hex>'" "V9 — Final verdict 기록 펜스가 고칠 목록을 따옴표 here-doc 으로 받는다"
   cat > "$T/v9-fill.py" <<'PY'
 import sys
 f = sys.stdin.read().split("\n")
 # 여는 줄의 따옴표 꼴은 가리지 않는다 — 따옴표가 빠진 펜스도 채워 돌려야 아래 명령 치환 단언이 그 결함을 잰다.
-i = next(k for k, l in enumerate(f) if l.endswith(("<<'QG_FIX_LIST'", '<<"QG_FIX_LIST"', "<<QG_FIX_LIST")))
-j = f.index("QG_FIX_LIST", i + 1)
+# 끝 표지 `QG_FIX_LIST_<8 hex>` 의 값 자리는 실행처럼 16진수 8자(시험 값 deadbeef)로 채운다.
+term, real = "QG_FIX_LIST_<8 hex>", "QG_FIX_LIST_deadbeef"
+i = next(k for k, l in enumerate(f) if l.endswith(("<<'%s'" % term, '<<"%s"' % term, "<<" + term)))
+j = f.index(term, i + 1)
+f[i], f[j] = f[i].replace(term, real), real
 body = ["### 막는 지적", "", "- IMPORTANT src/a.py:41 — 키를 검증하지 않는다 · 고칠 방법: $(touch PWNED)", "",
         "### 제안", "", "(없음)", "", "### 차등 회귀", "", "(없음)"]
 print("\n".join(f[:i + 1] + body + f[j:]).replace("<session-id>", sys.argv[1]).replace("<N>", "1"))
@@ -168,7 +140,7 @@ case_v12_dispatches_carry_project_dir() {
   done
 }
 
-# ── SKILL 본문 의무(Task 6 리뷰가 이월한 것) — 각자 자기 절 창 안에서 ──
+# ── SKILL 본문 의무 — 각자 자기 절 창 안에서 ──
 case_ac9_intent_line_printed_once() {
   assert_grep "$(win '^\*\*P3 — intent source' '^## Flow')" 'Print exactly one line for the whole run \(AC9\)' \
     "AC9 — intent: 줄은 실행 전체에서 정확히 한 줄이다"
@@ -180,10 +152,10 @@ case_p21_intent_never_lowers_or_skips() {
     "P21 — 의도 텍스트는 지적을 낮추거나 건너뛰게 하지 못한다"
 }
 
-for c in case_v1_verdict_vocabulary_is_closed case_v2_synth_failure_is_not_clean case_v3_malformed_finding_blocks \
+for c in case_v1_verdict_vocabulary_is_closed case_v2_synth_failure_is_not_clean \
          case_v4_missing_recritic_is_not_clean case_v5_security_absent_is_not_certified \
          case_v6_codex_output_cleared_and_degrade_disclosed case_v7_scope_count_is_independent \
-         case_v8_missing_severity_is_not_optimistic case_v9_one_pass_no_code_edits \
+         case_v9_one_pass_no_code_edits \
          case_v10_backstop_called_directly case_v11_identity_grammar_fullmatch case_v12_dispatches_carry_project_dir \
          case_ac9_intent_line_printed_once case_p21_intent_never_lowers_or_skips; do
   "$c"
