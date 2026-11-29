@@ -35,10 +35,9 @@ case_every_synth_call_emits_verdict_and_angles() {
 import re, sys
 
 def strip_hash_comment(line):
-    # Fix round 2, Minor B — bash 처럼 «단어 시작 위치» 의 `#` 만 주석으로 지운다.
-    # 단어는 줄 시작 · 공백 뒤 · `;` `|` `&` `(` 뒤(공백 없이 붙어도)에서 시작한다.
-    # 옛 버전(「공백 또는 줄 시작 뒤의 #」)은 `;#`(S7 — 공백 없이 붙은 `;#comment`)를
-    # 못 잡았다. 따옴표 안의 `#` 는 «단어 시작」이라도 절대 안 지운다(P2/P3 — 그
+    # bash 처럼 «단어 시작 위치» 의 `#` 만 주석으로 지운다.
+    # 단어는 줄 시작 · 공백 뒤 · `;` `|` `&` `(` 뒤(공백 없이 붙어도)에서 시작한다 —
+    # 공백 없이 붙은 `;#comment` 도 주석이다. 따옴표 안의 `#` 는 «단어 시작」이라도 절대 안 지운다(그
     # 뒤에 이어지는 `\` continuation 을 삼키면 다음 논리 줄이 통째로 잘못 붙는다).
     quote = None
     at_word_start = True
@@ -287,24 +286,24 @@ def seg(pattern):
     m = re.search(pattern, text, re.S)
     return norm(m.group(0)) if m else None
 
-# --- I1-D: resolution_disclosure 공시 줄 — 「verbatim/그대로」 지시가 같은 좁은 구간에 있다 ---
+# --- resolution_disclosure 공시 줄 — 「verbatim/그대로」 지시가 같은 좁은 구간에 있다 ---
 d = seg(r'`resolution_disclosure:`.{0,80}')
 print(f"DISCLOSURE_FOUND:{1 if d is not None else 0}")
 print(f"DISCLOSURE_VERBATIM:{1 if (d and re.search(r'verbatim|그대로', d)) else 0}")
 
-# --- I1-E: non-green 선택 — STILL_GREEN 바로 뒤에 「아닌」 부정이 있고, 예시로
+# --- non-green 선택 — STILL_GREEN 바로 뒤에 「아닌」 부정이 있고, 예시로
 #     NEW_REGRESSION 이 있으며, "STILL_GREEN 만/인 것만"(선택 반전) 은 없다 ---
 a = seg(r'.{0,20}STILL_GREEN.{0,160}')
 print(f"ATTR_FOUND:{1 if a is not None else 0}")
 # 이 정규식은 backtick 을 담는다 — f-string 중괄호 «안» 에 직접 넣지 않는다
 # (bash 가 $(...) 의 짝을 heredoc 본문까지 통틀어 backtick 짝수로 찾다가, 홀수
-# backtick 하나로 이 스크립트 자체의 문법을 깬다 — 실측: qg 최종 리뷰 2차 라운드).
+# backtick 하나로 이 스크립트 자체의 문법을 깬다).
 attr_negated = bool(a and re.search(r'STILL_GREEN`?\s*이?\s*\*{0,2}아닌', a))
 print(f"ATTR_NEGATED:{1 if attr_negated else 0}")
 print(f"ATTR_EXAMPLE:{1 if (a and 'NEW_REGRESSION' in a) else 0}")
 print(f"ATTR_FLIPPED_TO_ONLY_GREEN:{1 if (a and re.search(r'STILL_GREEN[^가-힣]{0,6}(만|인 것만)', a)) else 0}")
 
-# --- I1-C: 차등 결함 — 고칠 목록의 `### 차등 회귀` 불릿 한 구간에서 잰다.
+# --- 차등 결함 — 고칠 목록의 `### 차등 회귀` 불릿 한 구간에서 잰다.
 #     조건(차등 · confirmed_product_defect: true) · 고를 unit(차등 판정기의 결함 집합 DEFECTS 와 같은 값만) ·
 #     고칠 방법을 오케스트레이터가 쓴다는 것이 같은 구간에 있다. 막는 지적이 있어도 싣는다(blocking 조건 없음).
 r = seg(r'- `### 차등 회귀` — .*?한 줄로 쓴다\.')
