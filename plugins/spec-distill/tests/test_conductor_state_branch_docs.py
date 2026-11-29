@@ -23,7 +23,6 @@ import human_lines as HL  # noqa: E402
 import control_plane as cp  # noqa: E402
 import team_layout as TL  # noqa: E402
 from conductor_branch_fixture import ALPHA, ENV, ROADMAPS, SID, StateRepo, rm, roadmap_text  # noqa: E402
-import conductor_mail as CM  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import conductor_status as CS  # noqa: E402
 import leader_seat as LS  # noqa: E402
@@ -65,13 +64,13 @@ class Procedure(unittest.TestCase):
     def test_every_command_and_closed_word_is_named(self):
         text = NEW.read_text(encoding="utf-8")
         for word in ("conductor_branch.py ensure", "conductor_status.py sync", "conductor_status.py show", "conductor_status.py waiting add",
-                     "conductor_status.py waiting clear", "conductor_mail.py send", "conductor_mail.py read", "conductor_mail.py ack",
+                     "conductor_status.py waiting clear",
                      "conductor_branch.py delete", "--confirmed", "state_branch"):
             self.assertIn(word, text, word)
         # 닫힌 목록은 문서가 쓰는 꼴(백틱 낱말을 ` · ` 로 이은 한 줄) 전체로 찾는다 — 짧은 낱말 하나는 문서 어디에나 있다
-        for words in (CM.KINDS, cs.ASK_KINDS, cs.ASK_VIA):
+        for words in (cs.ASK_KINDS, cs.ASK_VIA):
             self.assertIn(listed(words), text, words)
-        for word in ("inbox/all/", "--re", CB.NOT_PUSHED, CB.OFF_NOTE, CS.OTHER_SESSION, CS.NO_FETCH, CB.ELSEWHERE.split(" — ")[0]):
+        for word in (CB.NOT_PUSHED, CB.OFF_NOTE, CS.OTHER_SESSION, CS.NO_FETCH, CB.ELSEWHERE.split(" — ")[0]):
             self.assertIn(word, text, word)
         self.assertIn("`delete` 는 끈 상태에서도 돈다 — 남은 상태 브랜치를 치우는 길", text)   # m1 — 끄면 쓰기만 멈춘다
         self.assertIn("## 종료 코드를 받았을 때", text)   # m2 — 표는 코드 다섯 줄이 있다
@@ -107,7 +106,7 @@ class Procedure(unittest.TestCase):
         self.assertIn("\n## 편지를 쓸 때\n", NEW.read_text(encoding="utf-8"))   # 가리킨 절이 그 파일에 있다
 
 
-NEW_MODULES = {"conductor_branch.py", "conductor_mail.py", "conductor_status.py", "leader_seat.py"}   # leader_seat — R3 계획 2(S13)
+NEW_MODULES = {"conductor_branch.py", "conductor_status.py", "leader_seat.py"}   # leader_seat — R3 계획 2(S13)
 
 
 def closure(start: str, top_only: bool = False, scripts=None) -> set:
@@ -137,14 +136,13 @@ class Closure(unittest.TestCase):   # J41 — 상태 계산은 새 모듈을 가
 
     def test_the_new_modules_load_the_status_computation(self):   # 양성 대조 — 닫힘을 재는 손이 새 모듈에서 상태 계산에 닿는다
         got = closure("conductor_status.py")
-        for name in ("conductor_mail.py", "conductor_branch.py", "roadmap_status.py", "conductor_ledger.py", "conductor_state.py"):
+        for name in ("conductor_branch.py", "roadmap_status.py", "conductor_ledger.py", "conductor_state.py"):
             self.assertIn(name, got, name)
 
-    def test_import_direction_among_the_three(self):   # 맨 위의 import 로는 한쪽으로만 간다 — 서로 가져오지 않는다
-        # 붉어지는 뒤집기: conductor_mail 이 맨 위에서 conductor_status 를 import 하거나 conductor_branch 가 conductor_mail 을 import 하면 붉다.
-        self.assertEqual(closure("conductor_mail.py", top_only=True) & {"conductor_status.py", "conductor_ledger.py", "roadmap_status.py"}, set())
-        self.assertEqual(closure("conductor_branch.py", top_only=True) & {"conductor_mail.py", "conductor_status.py", "conductor_ledger.py", "roadmap_status.py"}, set())
-        self.assertIn("conductor_branch.py", closure("conductor_mail.py", top_only=True))   # 양성 대조
+    def test_import_direction_among_the_two(self):   # 맨 위의 import 로는 한쪽으로만 간다 — 서로 가져오지 않는다
+        # 붉어지는 뒤집기: conductor_branch 가 맨 위에서 conductor_status 를 import 하면 붉다.
+        self.assertEqual(closure("conductor_branch.py", top_only=True) & {"conductor_status.py", "conductor_ledger.py", "roadmap_status.py"}, set())
+        self.assertIn("conductor_branch.py", closure("conductor_status.py", top_only=True))   # 양성 대조
 
     def test_a_planted_import_in_a_copy_is_caught_by_the_closure_hand(self):   # 변이 16 — 닫힘 락의 이빨
         with tempfile.TemporaryDirectory() as tmp:
@@ -153,7 +151,7 @@ class Closure(unittest.TestCase):   # J41 — 상태 계산은 새 모듈을 가
             self.assertEqual(closure("roadmap_status.py", scripts=copy) & NEW_MODULES, set())   # 심기 전에는 비어 있다
             path = copy / "roadmap_status.py"
             path.write_text("import conductor_status\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
-            self.assertEqual(closure("roadmap_status.py", scripts=copy) & NEW_MODULES, {"conductor_status.py", "conductor_branch.py", "conductor_mail.py", "leader_seat.py"})
+            self.assertEqual(closure("roadmap_status.py", scripts=copy) & NEW_MODULES, {"conductor_status.py", "conductor_branch.py", "leader_seat.py"})
 
 
 class Documents(unittest.TestCase):   # R3 AC19 — 계획 1 몫

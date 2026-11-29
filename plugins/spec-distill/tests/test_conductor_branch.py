@@ -703,7 +703,7 @@ class Publish(StateRepo):
         self.assertEqual(CB.read(self.w, r.commit, self.lines), "- 같은 줄\n- 지울 줄\n- 같은 줄\n- 같은 줄\n- 지울 줄\n")
 
     def test_two_rejections_in_a_row_run_the_edit_once_per_attempt_and_leave_one_copy(self):   # J4 — 이번 쓰기는 다시 얹지 않는다
-        """뒤집으면 붉다 — 둘째 거절에서 앞 시도의 「이번 쓰기」 커밋까지 다시 얹으면 번호를 다시 센 같은 글이 둘 실린다."""
+        """뒤집으면 붉다 — 둘째 거절에서 앞 시도의 「이번 쓰기」 커밋까지 다시 얹으면 이번 쓰기의 edit 가 시도마다 한 번이 아니라 더 돌고 사본이 둘 이상 남는다."""
         from unittest import mock
         CB.ensure(self.m2, rm(ALPHA), SID)
         CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄 1"), "받음")       # 첫 거절의 까닭
@@ -908,19 +908,6 @@ class EnsureFetchFails(StateRepo):
         self.assertIn("원격의 것을 받아 왔다", out)
 
 
-class LetterNames(unittest.TestCase):
-    def test_next_number_is_one_past_the_largest_of_that_day_across_the_whole_inbox(self):   # 판정 P3 · J23
-        N = CB.next_letter_name
-        self.assertEqual(N([], "2026-11-19"), "2026-11-19-01.md")
-        self.assertEqual(N(["a/2026-11-19-01.md", "b/2026-11-19-03.md"], "2026-11-19"), "2026-11-19-04.md")   # 구멍(02)을 다시 쓰지 않는다
-        self.assertEqual(N(["2026-11-18-07.md", "c/2026-11-19-02.md", "c/2026-11-19-05.md.bak", "note.md", "2026-11-19-5.md"],
-                           "2026-11-19"), "2026-11-19-03.md")                                                # 다른 날 · 꼴 밖 이름은 세지 않는다
-        self.assertEqual(N(["2026-11-19-98.md"], "2026-11-19"), "2026-11-19-99.md")                          # 경계 양성 대조
-        with self.assertRaises(CB.BranchError) as c:
-            N(["x/2026-11-19-99.md"], "2026-11-19")
-        self.assertEqual(c.exception.rc, 2)
-
-
 class PublishGateGuards(StateRepo):
     def test_fetch_and_ls_remote_take_only_the_safe_forms(self):
         for form in (("fetch", "origin", "+refs/heads/trunk:refs/heads/trunk"), ("fetch", "origin", "refs/heads/x"), ("fetch", "origin"),
@@ -983,6 +970,7 @@ class Delete(StateRepo):
         rc, out = cli(self.w, "delete", "--roadmap", rm(ALPHA), "--session", SID)
         self.assertEqual(rc, 1, out)
         self.assertIn("남은 대기 줄 2 · 안 올린 규칙 고침 0줄 — ", out)
+        self.assertNotIn("보낸 글", out)
         self.assertIn("수를 센 끝: " + CB.local_tip(self.w, ALPHA), out)
 
     def test_confirmed_deletes_local_and_remote_and_nothing_else(self):  # R3 AC23
@@ -1339,8 +1327,6 @@ class SettingsErrorIsZero(StateRepo):   # M25 ② · F14 — 설정 오류면 �
     def commands(self, session):
         common = ("--roadmap", rm(ALPHA), "--session", session)
         return (("conductor_branch.py", ("ensure",) + common), ("conductor_status.py", ("sync",) + common),
-                ("conductor_mail.py", ("send",) + common + ("--to", BETA, "--kind", "예고", "--body", "글")),
-                ("conductor_mail.py", ("ack",) + common + ("--letter", BETA + "/2026-11-19-01.md")),
                 ("conductor_branch.py", ("rules-add",) + common + ("--line", "- 규칙 하나")),
                 ("conductor_branch.py", ("confirm",) + common))
 

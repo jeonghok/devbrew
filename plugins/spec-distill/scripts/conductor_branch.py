@@ -39,7 +39,6 @@ import team_layout  # noqa: E402
 
 STATE_BRANCH_PREFIX = team_layout.STATE_BRANCH_PREFIX
 NAME_RE = re.compile(r"[a-z0-9][a-z0-9.-]*")
-RECEIVED_FILE = "received.md"
 PENDING_FILE = "pending.md"
 OFF_NOTE = "상태 브랜치가 꺼져 있다"
 RULE_REFUSES = "이 레포의 브랜치 규칙이 conductor/ 를 받지 않는다 — 규칙 문서에 갈래를 더하거나 state_branch 를 끈다"
@@ -63,9 +62,7 @@ ZERO_OID = "0" * 40
 WRITE_ATTEMPTS = 3
 REMAKE_ATTEMPTS = 3
 NET_TIMEOUT = 60   # push · fetch · ls-remote — 넘기면 올리지 못한 것으로 친다
-LETTER_RE = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})-([0-9]{2})\.md")   # 남의 글을 읽는다 — `\d` 는 다른 문자의 숫자도 받는다
 STAMP_UNKNOWN = "때를 읽지 못함"
-LETTER_MAX = 99
 _NO_STATUS = "상태 계산 출력을 읽지 못했다(rc %d)"
 
 
@@ -656,19 +653,6 @@ def _commit_stamp(root, commit: str) -> str:
             except (ValueError, OverflowError, OSError):
                 return STAMP_UNKNOWN
     return STAMP_UNKNOWN
-
-
-def next_letter_name(names, day: str) -> str:
-    """그 날짜의 다음 편지 이름 `<날짜>-NN.md` — 받은 이름들(경로여도 된다) 가운데 그 날짜의 가장 큰 번호 + 1.
-    중간의 빈 번호는 다시 쓰지 않는다(지운 글의 이름을 받음 줄이 아직 가리킬 수 있다). 99 를 넘으면 BranchError(2)."""
-    top = 0
-    for path in names:
-        m = LETTER_RE.fullmatch(path.rsplit("/", 1)[-1])
-        if m and m.group(1) == day:
-            top = max(top, int(m.group(2)))
-    if top >= LETTER_MAX:
-        raise BranchError(2, "%s 의 편지 번호가 %d 을 넘는다 — 더 쓰지 않는다" % (visible(day), LETTER_MAX))
-    return "%s-%02d.md" % (day, top + 1)
 
 
 def _commits_between(root, remote: str, local: str) -> list:
