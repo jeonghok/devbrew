@@ -681,7 +681,6 @@ def _add_state_view(root, roadmap_rel: str, me: str, table: list, view: dict) ->
     team = CB.team_of(root, roadmap_rel)
     local = CB.local_tip(root, me)
     seen, split = CB.seen_tip(root, me)
-    tip = seen or local
     view["status_text"] = CB.read(root, local, team.status) if local else None   # 내 현황은 내 로컬 끝에서 읽는다(J37)
     if seen or split:   # 상태 브랜치가 없으면 셀 것이 없다
         view["foreign"], view["own"] = _edits(root, roadmap_rel, team, seen)

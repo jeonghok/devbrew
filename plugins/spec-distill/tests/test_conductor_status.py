@@ -75,7 +75,7 @@ class Shape(StatusRepo):
         for old, new in (("# STATUS — ", "# 현황 — "), ("- 계산: 2026-11-19 02:30 +0900", "- 계산: 2026-11-19 02:30"), ("## 열린 PR\n- 없음\n\n", ""),
                          ("- 계산: 2026-11-19 02:30 +0900", "- 계산: 2026-13-45 99:99 +9999"),          # 꼴은 맞고 달력에 없다
                          ("- 계산: 2026-11-19 02:30 +0900", "- 계산: ٢٠٢٦-11-19 02:30 +0900"),
-                         ("## 작업\n- 없음", "## 작업\n없음"), ("## 안 올린 규칙 고침", "## 안 올린 규칙 고침함"), ("기준 커밋 ", "기준 "), ("- 0줄\n", "- 0줄\n\n## 덤\n- x\n")):
+                         ("## 작업\n- 없음", "## 작업\n없음"), ("## 작업", "## 작업함"), ("기준 커밋 ", "기준 "), ("- 0줄\n", "- 0줄\n\n## 덤\n- x\n")):
             bad = good.replace(old, new, 1)
             self.assertNotEqual(bad, good, old)
             with self.assertRaises(CS.StatusError, msg=old):
@@ -257,7 +257,6 @@ class Scrub(StatusRepo):
             self.assertEqual(out.count("<경로>"), 2, out)
         self.assertEqual(CS.scrub("홈 ~/notes 끝", self.w), "홈 <경로> 끝")
         self.assertEqual(CS.scrub("줄\n바꿈\r끝\u2028x", self.w), "줄 바꿈 끝\\u2028x")
-
 
     def test_private_roots_live_in_the_status_module(self):   # AC7 — 상태 루트를 가리는 단언
         roots = CS.private_roots(self.w)

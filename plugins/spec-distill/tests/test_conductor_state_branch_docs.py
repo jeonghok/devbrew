@@ -201,7 +201,8 @@ class Documents(unittest.TestCase):   # R3 AC19 — 계획 1 몫
                                            for p in sorted((PLUGIN / d).rglob("*")) if p.is_file() and "__pycache__" not in p.parts]
         hits = [str(p.relative_to(PLUGIN)) for p in corpus if "conductor_mail" in p.read_text(encoding="utf-8", errors="replace")]
         self.assertEqual(hits, [])
-        self.assertTrue(any("conductor_status" in p.read_text(encoding="utf-8", errors="replace") for p in corpus))   # 짝 — 코퍼스가 비지 않았다
+        self.assertIn(PLUGIN / "scripts" / "conductor_status.py", corpus)   # 짝 — scripts 가 코퍼스에 든다
+        self.assertIn(PLUGIN / "README.md", corpus)
 
 
 RESET_NOTE = "「%s」" % LS.RESET_OWN_LEFT   # 코드의 알림 글자와 묶는다
