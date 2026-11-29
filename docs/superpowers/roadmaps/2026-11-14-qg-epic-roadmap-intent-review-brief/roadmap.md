@@ -97,7 +97,17 @@ source_brief: docs/superpowers/interview/2026-11-14-qg-epic-roadmap-intent-revie
 - 의존: R6
 - 브랜치: feature/conductor-qg-review-edges
 - 묶음: R9.md
-- 경로 예약: plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/references/conducting.md, plugins/spec-distill/scripts/qg_answered.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/tests/, plugins/spec-distill/README.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md, plugins/spec-distill/scripts/qg_review_state.py, plugins/spec-distill/references/team-files.md, plugins/spec-distill/dependencies.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json
+- 경로 예약: plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/references/conducting.md, plugins/spec-distill/scripts/qg_answered.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/tests/, plugins/spec-distill/README.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md, plugins/spec-distill/scripts/qg_review_state.py, plugins/spec-distill/references/team-files.md, plugins/spec-distill/dependencies.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, shared/deps/check_deps.py, shared/tests/, plugins/plugin-audit/CHANGELOG.md, plugins/plugin-audit/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
+
+### R10 — qg 와 지휘 절차의 남은 가장자리 — R7 이 미룬 여덟
+- 의도: R7 이 미룬 가장자리 여덟을 닫는다 — 모두 지금은 안전한 쪽으로 실패하지만 조용히 빠지거나 사람이 손으로 풀어야 하는 자리다
+- 범위:
+  - 한다: 겹침 기록을 쓰지 못했을 때 결과 파일에서 겹침 줄이 조용히 빠지는 것 · 옛 합쳐지기 전 목록 지우기가 실패해도 알리지 않는 것 · unittest 맡기 탐침의 한계(시간 한도 · 폴더마다 프로세스 하나 · 위조한 결과 줄 · 맡기는 중 준비 · 같은 경로 두 번) · R7 락의 빈틈(here-doc 끝 줄 견줌 · 바꿔 쓴 말 · 세션 폴더 표기 · root 로 도는 시험) · 게시 확인이 댓글 쪽 크기 기본값에 기대는 것과 가짜 gh 의 쪽 나누기 · 의도 출처 무해화의 가장자리 · 잠금 자리에 잠금 꼴이 아닌 것이 있을 때 잠금 스크립트가 따로 알리고 지휘자의 보내기 전 확인이 빈 잠금으로 읽지 않게 하기 · 지휘자 호출 줄의 따옴표와 넘겨받는 답 경로의 빈칸 인용(다시 부르기 포함 — R8 의 멈춤 문구와 맞춘다)
+  - 안 한다: R7 · R8 · R9 가 이미 하는 것 · 탐침과 잠금을 다시 짜기 · 지휘 절차를 다시 짜기(옆 로드맵) · 쓴소리 리뷰어 본체 · 실행 격리
+- 의존: R7, R8, R9
+- 브랜치: feature/qg-conductor-leftover-edges
+- 묶음: R10.md
+- 경로 예약: plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/skills/quality-pipeline/references/, plugins/quality-gates/scripts/with-suite-lock.sh, plugins/quality-gates/scripts/synthesize_findings.py, plugins/quality-gates/scripts/publish-comment.sh, plugins/quality-gates/scripts/intent_origin.py, plugins/quality-gates/scripts/setup-qg.sh, plugins/quality-gates/tests/, plugins/quality-gates/README.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, shared/test-selection/, shared/suite-lock/, shared/tests/, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/tests/, plugins/spec-distill/README.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/spec-distill/dependencies.md
 
 ## 지휘 절차
 
@@ -210,6 +220,12 @@ source_brief: docs/superpowers/interview/2026-11-14-qg-epic-roadmap-intent-revie
 - 바뀜: 바뀐 에픽 R7 · R8 · R9 「낸다 (권장)」
 - 원문:
   - 「낸다 (권장)」
+
+### 2026-11-29 · R7 이 미룬 가장자리 여덟(qg 안쪽 여섯 · 지휘 절차 쪽 둘)을 새 에픽 R10 으로 모으고, R9 의 경로 예약을 구현이 고친 파일(의존 확인 스크립트 · 공유 테스트 · plugin-audit 과 project-init 의 판과 변경 기록)까지 넓힌다 — R7 통합 리뷰에서 받는 곳 없는 미룸으로 드러났다
+- 바뀜: 바뀐 에픽 R9 · 새 에픽 R10 「새 에픽 하나에 모은다」 · 「이대로 다시 나눈다」
+- 원문:
+  - 「새 에픽 하나에 모은다」
+  - 「이대로 다시 나눈다」
 
 ## 위험 번호표
 
