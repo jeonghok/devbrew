@@ -8,6 +8,8 @@
   intent-scope.md       prepare 가 쓴다 — 리뷰어의 <scope> 칸(넓이 · 읽은 인용을 받는지 · 바뀐 파일 · 커밋 제목)
   other-teams.md        prepare 가 쓴다 — 다른 팀 기록(other_teams.py). 기록이 없으면 지운다
   intent-prepare-notices.txt  prepare 의 공시 줄(한 줄에 하나) — render 가 결과 절 앞에 싣는다
+  intent-slot-<k>-<칸>.md  slots 가 쓴다 — 호출 k(1 첫째 · 2 둘째 · 한 번에 넣은 호출)의 칸 사본(원본 + 끝 줄
+                        `qg-slot-end: <값>`). 원본은 그대로다
   intent-critic-1.txt · intent-critic-2.txt                   리뷰어 응답(오케스트레이터가 쓴다)
   intent-questions.yaml  filter 가 쓰고 record 가 고친다
   intent-return.md       gate(건너뜀) · render 가 쓴다
@@ -40,8 +42,8 @@ from render_disposition import disposition_report  # noqa: E402
 import intent_answers as ia  # noqa: E402
 import intent_origin as io_  # noqa: E402
 import other_teams as ot  # noqa: E402
+import qg_nonce  # noqa: E402
 
-KILL_ENV = "DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC"
 DIR_ENV = "DEVBREW_QUALITY_GATES_INTENT_ANSWERS_DIR"
 MAX_ENV = "DEVBREW_QUALITY_GATES_INTENT_CRITIC_MAX_BYTES"
 DEFAULT_DIR = "docs/qg-intent-answers"
@@ -66,6 +68,14 @@ SCOPE = "intent-scope.md"
 OTHER_TEAMS = ot.FILE
 OUT1 = "intent-critic-1.txt"
 OUT2 = "intent-critic-2.txt"
+# 칸 사본 — 호출마다의 칸(차례대로)과 그 원본. k=2(둘째 · 한 번에 넣은 호출)만 의심을 싣는다.
+SLOT_COPY = "intent-slot-%d-%s.md"
+SLOT_NAMES = {1: ("diff", "scope", "evidence", "origin", "roadmap", "intent", "answered"),
+              2: ("diff", "scope", "evidence", "origin", "roadmap", "intent", "doubts", "answered")}
+SLOT_SOURCES = {"diff": "review-i1.diff", "scope": SCOPE, "evidence": EVIDENCE, "origin": ORIGIN,
+                "roadmap": ROADMAP, "intent": INTENT, "doubts": DOUBTS, "answered": ANSWERED}
+# 스크립트가 쓴 출처 표지가 든 칸 — prepare · doubts-append 가 본문의 `<!` 를 이미 바꿨다. 나머지 칸은 사본에서 바꾼다.
+SLOTS_WITH_MARKERS = ("origin", "roadmap", "doubts")
 QUESTIONS = "intent-questions.yaml"
 RETURN = "intent-return.md"
 RESULT = "result.md"
@@ -111,8 +121,6 @@ MISMATCH_FAILURE = "정체가 맞지 않는 답 머리"
 DUPLICATE_HEADERS = "같은 질문 번호의 답 머리를 한 번만 받았다 — 더 나온 머리 %d개"
 NO_HEADER = "답 입력에서 묻는 질문의 머리를 찾지 못함 — 묻는 질문 %d개"
 ORPHAN = "머리 앞의 답 글을 읽지 못함 %d줄"
-KILL_RECORD = "%s — 답 파일을 쓰지 않고 커밋하지 않았다"
-KILL_FAILURE = "kill switch(%s)가 켜져 있어 기록하지 않음"
 # 기록되지 않은 답의 질문마다 한 줄 — 공시로 사람에게 보이는 글이다. 돌려주는 꼴도 그 답을 싣는다(질문의 `answer` · `failure`).
 RECORD_FAILED_ITEM = "답 기록 실패 질문 — %s · 고른 답: %s · 질문: %s"
 PICK_UNREAD = "답을 읽지 못함"
@@ -138,8 +146,6 @@ GATE_SKIPS = {
     "tree-failed": ("intent-critic — 리뷰 트리를 만들지 못함", "리뷰 트리를 만들지 못함",
                     "failed", "tree-failed"),
 }
-KILL_LINE = "intent-critic 꺼짐(kill switch)"
-GLOBAL_KILL_ENV = "DEVBREW_QUALITY_GATES_DISABLE"
 
 # 돌려주는 꼴 3판 — 닫힌 어휘와 칸 차례.
 CONTRACT = 3
@@ -393,47 +399,7 @@ def _write_return(rd: str, head: dict, rows: List[dict]) -> None:
 
 # ---------------------------------------------------------------- gate
 
-def _switches_on() -> List[str]:
-    """켜진(`== "1"`) 끄기 스위치 변수 이름 — 전역이 앞이다."""
-    on: List[str] = []
-    for name in (GLOBAL_KILL_ENV, KILL_ENV):
-        if os.environ.get(name) == "1":
-            on.append(name)
-    return on
-
-
-def _kill_names(names: List[str]) -> str:
-    """`<변수>=1` 을 ` · ` 로 이은 글 — 전역이 앞이다."""
-    parts = []
-    for name in names:
-        parts.append(name + "=1")
-    return " · ".join(parts)
-
-
-def _kill_text(names: List[str]) -> str:
-    return "intent-critic 꺼짐(kill switch — %s)" % _kill_names(names)
-
-
-def _killed(rd: str, mode: str, stale=()) -> bool:
-    """kill switch 가 켜졌으면 꺼짐 처리(`stale` 세션 파일 지우기 · 돌려주는 꼴 · 꺼짐 줄)를 하고 참.
-
-    `gate` 와 `prepare` 가 함께 쓴다 — 두 자리의 꺼짐 출력이 갈라지지 않게.
-    """
-    names = _switches_on()
-    if not names:
-        return False
-    for name in stale:
-        _remove(_path(rd, name))
-    _write_return(rd, {"status": "skipped", "reason": "kill-switch",
-                       "reason_text": _kill_text(names), "outcome": "-",
-                       "result_line": KILL_LINE, "mode": mode}, [])
-    print(KILL_LINE)
-    return True
-
-
 def cmd_gate(args) -> int:
-    if _killed(args.rd, args.mode):
-        return 0
     if args.path == "final":
         print("intent-gate: run")
         return 0
@@ -754,7 +720,7 @@ def _prepare(args, notices: List[str]) -> str:
     if intent_moved.strip():
         if doubts and not doubts.endswith("\n"):
             doubts += "\n"
-        doubts += INTENT_DOUBTS_MARK + "\n" + intent_moved
+        doubts += INTENT_DOUBTS_MARK + "\n" + io_.neutralize_markers(intent_moved)
 
     answered, unreadable, why = ia.read_answered_under(tree_root, cfg["answers_dir"])
     if why:
@@ -816,9 +782,6 @@ def _prepare_notices(rd: str) -> List[str]:
 
 
 def cmd_prepare(args) -> int:
-    # gate 를 거치지 않고 불려도 스위치가 넓이 판정 · 다른 팀 읽기 · gh 조회를 끈다 — 앞 실행의 두 파일도 지운다.
-    if _killed(args.rd, args.mode, stale=(OTHER_TEAMS, SCOPE, HANDED)):
-        return 0
     notices: List[str] = []
     try:
         call = _prepare(args, notices)
@@ -876,8 +839,65 @@ def parse_reviewer_output(text: str) -> Optional[dict]:
     return data
 
 
+def _slot_paths(rd: str, k: int) -> List[str]:
+    paths: List[str] = []
+    for slot in SLOT_NAMES[k]:
+        paths.append(_path(rd, SLOT_COPY % (k, slot)))
+    return paths
+
+
+def _checked_output(path: str, rd: str, k: int) -> tuple:
+    """(dict | None, 사유, 끝 값 대조의 실패인가). 대조가 먼저다 — 칸 사본이 하나라도 없거나 그 끝 값이
+    응답에 없으면 `끝 값 없음` · `읽지 못함`(qg_nonce.check). 빈 응답(죽은 리뷰어)은 대조의 실패가 아니다 —
+    지금의 읽기 사유(펜스가 없음)로 간다."""
+    text = _read(path)
+    if text is None:
+        return None, "파일을 읽지 못함", False
+    reason = qg_nonce.check(text, _slot_paths(rd, k))
+    if reason is not None and reason != qg_nonce.NO_RESPONSE:
+        return None, reason, True
+    data, why = _parse_output(text)
+    return data, why, False
+
+
+def _call_why(label: str, why: str, slot_fail: bool) -> str:
+    """실패 사유 — 끝 값 대조면 괄호(`첫째 호출(끝 값 없음)`), 그 밖이면 지금 꼴(`첫째 호출 — <사유>`)."""
+    return "%s(%s)" % (label, why) if slot_fail else "%s — %s" % (label, why)
+
+
+def cmd_slots(args) -> int:
+    rd, k = args.rd, args.call
+    written = []
+    try:
+        for slot in SLOT_NAMES[k]:
+            out = _path(rd, SLOT_COPY % (k, slot))
+            src = _path(rd, SLOT_SOURCES[slot])
+            if slot in SLOTS_WITH_MARKERS:
+                qg_nonce.attach(src, out)
+            else:
+                try:
+                    with open(src, "rb") as fh:
+                        body = fh.read()
+                except OSError:
+                    raise qg_nonce.IoFail("읽지 못했다", src)
+                # 리뷰받는 쪽 글의 `<!` 는 사본에서 `&lt;!` 로 — 원본은 그대로다(다른 소비자가 읽는다).
+                body = body.replace(io_.MARK_OPEN.encode("ascii"), io_.MARK_OPEN_SAFE.encode("ascii"))
+                qg_nonce.attach_body(body, out)
+            written.append((slot, out))
+    except qg_nonce.IoFail as exc:
+        for slot in SLOT_NAMES[k]:
+            _remove(_path(rd, SLOT_COPY % (k, slot)))
+        sys.stderr.write("[intent_critic] 칸 사본을 쓰지 못했다(%s — %s) — 이 호출의 리뷰어를 부르지 "
+                         "않는다\n" % (exc.reason, exc.path))
+        return 4
+    for slot, out in written:
+        print("%s\t%s" % (slot, out))
+    return 0
+
+
 def cmd_check_output(args) -> int:
-    data, why = _parse_output(_read(args.file))
+    path = os.path.abspath(args.file)
+    data, why, _slot_fail = _checked_output(path, os.path.dirname(path), args.call)
     if data is None:
         print("unreadable: " + why)
         return 3
@@ -886,7 +906,7 @@ def cmd_check_output(args) -> int:
 
 
 def cmd_doubts_append(args) -> int:
-    data, why = _parse_output(_read(_path(args.rd, OUT1)))
+    data, why, _slot_fail = _checked_output(_path(args.rd, OUT1), args.rd, 1)
     if data is None:
         print("첫째 호출 출력을 읽지 못함 — 덧붙이지 않았다(%s)" % why)
         print("doubts-append: 0")
@@ -894,8 +914,8 @@ def cmd_doubts_append(args) -> int:
     path = _path(args.rd, DOUBTS)
     existing = _read(path) or ""
     count = len(data["questions"])
-    dumped = yaml.safe_dump({"questions": data["questions"]}, allow_unicode=True,
-                            sort_keys=False)
+    dumped = io_.neutralize_markers(yaml.safe_dump({"questions": data["questions"]},
+                                                   allow_unicode=True, sort_keys=False))
     block = "\n%s\n\n```yaml\n%s```\n" % (FIRST_CANDIDATES, dumped)
     # 이미 덧붙였는지는 파일 끝이 이 블록인지로 본다 — 의심 본문(리뷰 트리에서 온 글)에 같은
     # 머리 줄이 있어도 덧붙이기를 막지 못하게.
@@ -932,11 +952,26 @@ def _cited(numbers, evidence: dict) -> bool:
     return ok
 
 
+def _known_raw(value, known) -> object:
+    """리뷰어가 칸 사본(`<!` · `-->` 를 바꾼 꼴)에서 옮긴 값 — 그대로 아는 값이면 그대로, 되돌린 꼴이 아는
+    값이면 되돌린 값. 아니면 그대로."""
+    if not isinstance(value, str) or value in known:
+        return value
+    raw = io_.unescape_markers(value)
+    return raw if raw in known else value
+
+
+def _unescaped(value) -> object:
+    """견줄 목록이 없는 값(diff 의 경로) — `&lt;!` · `--&gt;` 를 되돌린다."""
+    return io_.unescape_markers(value) if isinstance(value, str) else value
+
+
 def _identity(item: dict, plan: dict) -> Optional[str]:
-    source = item.get("target_source")
+    source = _known_raw(item.get("target_source"),
+                        set(plan["sources"]) | set(plan["aliases"]) | {"diff"})
     if isinstance(source, str) and source in plan["aliases"]:
         source = plan["aliases"][source]
-    ident = ia.make_id(source, item.get("target_id"), item.get("kind"))
+    ident = ia.make_id(source, _unescaped(item.get("target_id")), item.get("kind"))
     if ident is None or (source != "diff" and source not in plan["sources"]):
         return None
     return ident
@@ -954,7 +989,12 @@ def _observation_changed(value, observation: str, evidence: dict, wide: bool,
     if not isinstance(previous, str) or not previous.strip():
         return False
     folded = _one_line(previous)
-    if previous not in observation and not (folded and folded in _one_line(observation)):
+    # 리뷰어는 `<answered>` 칸 사본(`<!` 가 `&lt;!`)에서 옮겨 적는다 — 원래 관찰과 바꾼 꼴 둘 다와 견준다.
+    matched = False
+    for seen in (observation, io_.neutralize_markers(observation)):
+        if previous in seen or (folded and folded in _one_line(seen)):
+            matched = True
+    if not matched:
         return False
     if _cited(value.get("now_lines"), evidence):
         return True
@@ -993,6 +1033,7 @@ def _prior(item: dict, ident: Optional[str], answered: dict, handed: dict, evide
     same = item.get("same_as")
     if not isinstance(same, str):
         return None
+    same = _known_raw(same, set(handed) | set(answered))
     value = item.get("observation_changed")
     entry = handed.get(same)
     if entry is not None:
@@ -1081,12 +1122,12 @@ def _candidates(plan: dict, rd: str, ledger: Ledger, notices: List[str],
     쓴 출력의 `none_reason` 이 빈 글 아닌 글이면 한 줄로 접어 `reasons` 에 더한다.
     """
     call = plan["call"]
-    first, first_why = _parse_output(_read(_path(rd, OUT1)))
-    second, second_why = _parse_output(_read(_path(rd, OUT2)))
+    first, first_why, first_slot = _checked_output(_path(rd, OUT1), rd, 1)
+    second, second_why, second_slot = _checked_output(_path(rd, OUT2), rd, 2)
     if call == "single":
-        main, main_why, extra = second, "한 번에 넣은 호출 — " + second_why, None
+        main, main_why, extra = second, _call_why("한 번에 넣은 호출", second_why, second_slot), None
     elif call in ("first-only", "split"):
-        main, main_why, extra = first, "첫째 호출 — " + first_why, None
+        main, main_why, extra = first, _call_why("첫째 호출", first_why, first_slot), None
         if call == "split":
             extra = second
     else:
@@ -1103,7 +1144,8 @@ def _candidates(plan: dict, rd: str, ledger: Ledger, notices: List[str],
     for i, item in enumerate(main["questions"], 1):
         out.append(("%s %d" % ("첫째" if number == 1 else "한 번", i), number, item))
     if call == "split" and extra is None:
-        ledger.source_failed("intent-critic", "둘째 호출 — " + second_why, primary=False)
+        ledger.source_failed("intent-critic", _call_why("둘째 호출", second_why, second_slot),
+                             primary=False)
         notices.append(SECOND_FAILED)
     elif extra is not None:
         for i, item in enumerate(extra["questions"], 1):
@@ -1627,11 +1669,8 @@ def _input_notices(parsed: dict, known: dict, asked: List[dict], text: Optional[
 
 def _record(args) -> tuple:
     """(공시 줄들, 기록한 답 파일 수)."""
-    switches = _switches_on()
     plan = _read_plan(args.rd)
     if plan is not None and plan["mode"] == "range":
-        if switches:
-            return [KILL_RECORD % _kill_text(switches)], 0
         return [], 0
     data = _read_questions(args.rd)
     if data is not None:
@@ -1656,11 +1695,7 @@ def _record(args) -> tuple:
     # 기록하지 않는 갈래 — 입력에 답이 있던 질문에만 그 갈래의 사유로 실패 표지를 단다. 답 입력 파일 자체를
     # 읽지 못하면 답이 있었는지 알 수 없어 묻는 질문 모두에 단다.
     blocked = None
-    lead = None
-    if switches:
-        blocked = KILL_FAILURE % _kill_names(switches)
-        lead = KILL_RECORD % _kill_text(switches)
-    elif plan is None:
+    if plan is None:
         blocked = "준비 파일(%s)을 읽지 못함" % PLAN
     elif data is None or cfg is None or text is None:
         blocked = "거르기 결과 · 설정 · 답 입력 중 읽지 못한 것이 있다"
@@ -1673,7 +1708,7 @@ def _record(args) -> tuple:
             failed.append((record, _read_pick(entry)[0], blocked))
         for record, picked, _why in own:
             failed.append((record, picked, blocked))
-        notices = [lead or "답을 기록하지 못했다 — " + blocked] + notices + _failed_notices(failed)
+        notices = ["답을 기록하지 못했다 — " + blocked] + notices + _failed_notices(failed)
         _save_record(args.rd, data, notices)
         return notices, 0
 
@@ -1986,7 +2021,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.required = True
 
     p = sub.add_parser("gate", help="돌지 건너뛸지 정한다",
-                       description="kill switch 를 먼저 본다. final 이면 「intent-gate: run」, "
+                       description="final 이면 「intent-gate: run」, "
                                    "건너뛰면 공시 한 줄과 intent-return.md 를 쓴다. rc 0 · 잘못된 호출 2.")
     p.add_argument("--rd", required=True, help="qg 세션 폴더")
     p.add_argument("--path", required=True, choices=("final",) + tuple(GATE_SKIPS),
@@ -2011,9 +2046,7 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("prepare", help="근거 · 원문 · 로드맵 · 의도 · 의심 · 답을 조립한다",
                        description="intent-config.txt 가 먼저 있어야 한다. 리뷰의 넓이를 정하고 다른 "
                                    "팀 기록(%s) · scope 칸(%s)을 쓴다. 공시 줄들 뒤 "
-                                   "「intent-call: <none|first-only|split|single>」. rc 0 · 입력 못 읽음 4. "
-                                   "kill switch 가 켜져 있으면 아무것도 조립하지 않고 gate 와 같은 꺼짐 "
-                                   "줄 · 돌려주는 꼴만 낸다(rc 0)."
+                                   "「intent-call: <none|first-only|split|single>」. rc 0 · 입력 못 읽음 4."
                                    % (OTHER_TEAMS, SCOPE))
     p.add_argument("--rd", required=True, help="qg 세션 폴더(e2e-record.md · differential.yaml · "
                                                "intent.md 를 읽는다)")
@@ -2032,10 +2065,29 @@ def _parser() -> argparse.ArgumentParser:
                    help="지휘자가 넘긴 「이미 답한 것」 파일(절대 경로) — intent-critic 단계에만 쓴다")
     p.set_defaults(func=cmd_prepare)
 
+    p = sub.add_parser("slots", help="호출 하나의 칸 사본을 쓴다",
+                       description="세션 폴더의 원본(review-i1.diff · %s · %s · %s · %s · %s · %s(k=2 만) · "
+                                   "%s)마다 원본 끝에 `qg-slot-end: <16 hex>` 줄을 붙인 사본 "
+                                   "intent-slot-<k>-<칸>.md 를 쓰고 「<칸>\\t<경로>」 줄을 낸다 — 칸마다 · "
+                                   "호출마다 새 값. 원본은 그대로다. 사본에서는 리뷰받는 쪽 글의 `<!` 가 "
+                                   "`&lt;!` 다(원문 · 로드맵 · 의심은 prepare 가 이미 바꿨다). 둘째 호출의 사본은 doubts-append 뒤에 "
+                                   "만든다. rc 0 · 원본을 읽지 못했거나 쓰지 못함 4(이 호출의 사본을 "
+                                   "모두 지운다)."
+                                   % (SCOPE, EVIDENCE, ORIGIN, ROADMAP, INTENT, DOUBTS, ANSWERED))
+    p.add_argument("--rd", required=True, help="qg 세션 폴더")
+    p.add_argument("--call", required=True, type=int, choices=(1, 2),
+                   help="1 첫째 호출 · 2 둘째 호출 또는 한 번에 넣은 호출")
+    p.set_defaults(func=cmd_slots)
+
     p = sub.add_parser("check-output", help="리뷰어 응답을 읽을 수 있나 본다",
-                       description="qg-intent-critic 펜스 하나 + questions 목록이면 「readable」 rc 0, "
-                                   "아니면 「unreadable: <사유>」 rc 3.")
+                       description="먼저 응답 파일과 같은 폴더의 그 호출 칸 사본(intent-slot-<k>-*.md)의 "
+                                   "끝 값이 응답에 모두 있는지 본다 — 아니면 「unreadable: 끝 값 없음」 "
+                                   "(응답에 QG_INPUT_UNREADABLE: 로 시작하는 줄이 있으면 「unreadable: 읽지 "
+                                   "못함」) rc 3. 응답이 비었으면(공백만) 대조를 건너뛴다. 그다음 qg-intent-critic 펜스 하나 + questions 목록이면 "
+                                   "「readable」 rc 0, 아니면 「unreadable: <사유>」 rc 3.")
     p.add_argument("file", help="리뷰어 응답 파일")
+    p.add_argument("--call", required=True, type=int, choices=(1, 2),
+                   help="그 응답의 호출 — 1 첫째 · 2 둘째 또는 한 번에 넣은 호출")
     p.set_defaults(func=cmd_check_output)
 
     p = sub.add_parser("doubts-append", help="첫째 호출의 후보를 의심 파일 끝에 덧붙인다",
@@ -2046,7 +2098,8 @@ def _parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("filter", help="후보를 거르고 상한을 둔다",
                        description="intent-plan.txt 의 call 로 응답을 고른다(first-only=1 · single=2 · "
-                                   "split=1 과 2 의 합). 근거 · 정체 · 이미 답함 · 상한 순으로 거르고 "
+                                   "split=1 과 2 의 합). 응답마다 그 호출의 칸 사본 끝 값과 먼저 견준다 — "
+                                   "맞지 않으면 그 응답을 쓰지 않는다. 근거 · 정체 · 이미 답함 · 상한 순으로 거르고 "
                                    "intent-questions.yaml 을 쓴다. 공시 줄들 뒤 「intent-ask: <k>」. rc 0.")
     p.add_argument("--rd", required=True, help="qg 세션 폴더")
     p.add_argument("--review-mode", default="-",
@@ -2061,8 +2114,7 @@ def _parser() -> argparse.ArgumentParser:
                        description="입력 꼴: 「%s<번호>%s<정체>%s<의도다|잘못 골랐다|지금은 모르겠다|typed>」 "
                                    "머리 줄 뒤 다음 머리 전까지가 답 원문. 번호 · 정체가 묻는 질문과 맞지 "
                                    "않는 머리 · 같은 번호로 더 나온 머리와 그 아래 글은 어디에도 싣지 "
-                                   "않는다. 범위 모드면 아무것도 쓰지 않는다. kill switch 가 켜져 있으면 "
-                                   "답 파일을 쓰지 않고 커밋하지 않는다. 마지막 줄 「record: <n>」. rc 0."
+                                   "않는다. 범위 모드면 아무것도 쓰지 않는다. 마지막 줄 「record: <n>」. rc 0."
                                    % (HEADER, ID_SEP, PICK_SEP))
     p.add_argument("--rd", required=True, help="qg 세션 폴더")
     p.add_argument("--repo", required=True, help="리포 루트(답 파일을 쓰고 커밋할 곳)")

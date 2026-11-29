@@ -1,5 +1,83 @@
 # Changelog
 
+## [10.2.0] — 2026-11-29
+
+### Added
+- 지휘자의 qg 호출 줄이 그 로드맵의 공유 스위트 잠금 자리를 싣는다 — `--suite-lock '<스위트 잠금 경로>'`(값은 `ledger suite-lock --roadmap <로드맵>` 의 첫 줄, 빈칸이 든 경로도 한 인자로 넘어가게 작은따옴표로 감싼다). qg 의 차등 테스트가 테스트 명령마다 그 잠금을 쥐어 스위트 대조 · 하위 agent 의 전체 스위트와 겹치지 않는다.
+
+### Changed
+- 옛 qg 가 모르는 인자라며 시작에서 멈췄을 때의 다시 부르기 — 멈춘 줄이 이름으로 든 인자와 그 값을 빼고 다시 부른다. 모르는 인자마다 한 번씩, 많아야 두 번이고, `--suite-lock` 은 따옴표로 감싼 값까지 통째로 뺀다. 멈춘 줄이 든 이름이 `--answered` · `--suite-lock` 이 아니면 다시 부르지 않고 보고한다. 뺀 인자마다 마지막 보고 첫머리에 한 줄을 적는다 — `--suite-lock` 이면 「잠금 없이 돌았다 — 깔린 quality-gates 가 `--suite-lock` 을 모른다」.
+- qg 의 차등 테스트가 다른 전체 테스트와 겹쳐 돌았으면 qg 가 낸 겹침 줄을 그대로 보인다(예전에는 담당자가 경합일 수 있다고 적었다). 담당자 마지막 보고가 그 줄을 글자 그대로 싣고, 지휘자는 그 줄과 담당자 보고 첫머리의 「잠금 없이 돌았다 — …」 를 맥락 머리 바로 아래에 남긴다.
+- 잠금 정본 자리 — `scripts/suite_lock.py` 는 `shared/suite-lock/suite_lock.py` 를 가리키는 링크다(quality-gates 와 같은 정본). 명령줄과 종료 코드는 그대로다.
+- 머지 전 대조(`merge_check.py`)의 테스트 명령 설정이 없는 레포의 대체 경로가 배정의 지원 파일 행(`support`)을 돌릴 대상으로 읽지 않는다. 함께 싣는 테스트 선택 스크립트가 unittest 파일을 불러 보아 맡게 되어, 전에 조용히 빠지던 파일이 그 경로에서도 돈다 — 그 경로는 `assign` 을 두 번 부르므로 준비와 불러 보기도 두 번 돈다.
+- 의존 표 quality-gates 행 — 최소 판이 18.1.0 이고, 「없을 때」 칸이 `--suite-lock` 을 모르는 판의 동작과 푸는 길을 적는다. 판 칸을 다시 쟀다(superpowers 7.0.2).
+
+### Fixed
+- 스위트 잠금이 잠금 꼴이 아닌 것을 치우지 않는다 — 잠금 자리에 잠금 꼴이 아닌 것(`owner` 파일 말고 다른 것이 든 폴더 · 폴더가 아닌 것 — 일반 파일 · 대상 없는 링크)이 있으면 바쁘든 아니든 치우지도 옮기지도 않고 기다리지 않은 채 종료 코드 3(「쓸 수 없다」)으로 끝낸다. 예전에는 잠금 인자가 다른 폴더(보고 · 보관이 든 자원 폴더 등)를 가리키면 그 폴더를 통째로 지웠다. Finder 가 남긴 `.DS_Store` · `._*` 가 든 남은 잠금도 사람이 지울 때까지 3 이다.
+
+## [10.1.0] — 2026-11-29
+
+호출 이름(`/spec-distill:epic-conductor` 등 slash 명령 · skill 이름)은 그대로다.
+
+### Added
+- `scripts/conductor_sync.py` — 지휘 걸음 1(맞추기)을 명령 하나로 돈다. 구간마다 한 줄, 이상이 있는 구간만 원문을 낸다. 상태 보기의 닿는 것 정보 줄(예약 겹침 · 바꾼 파일 겹침 · 기본 브랜치의 움직임 · 도는 스위트)은 이상일 때도 개수와 다시 볼 명령으로만 내고, 끝 묶음의 머지 뒤 일이 남은 에픽(걸음 6)은 걸음 6 이 치우는 줄(worktree 자원 · 살아 있는 agent · 끝나지 않은 작업)로만 센다. 표지를 잡을 때 원장이 낸 알림은 표지 구간의 원문으로 낸다. 상태 브랜치를 꺼 둔 레포(`state_branch: 끔`)에서는 그 구간이 「꺼져 있다」 한 줄이다.
+- `scripts/conductor_toc.py` — 지휘 차례의 걸음 표를 읽어 지시서 경로를 낸다(`files` · `step`).
+- 걸음 지시서 열 파일 — `references/conducting-step-1.md` ~ `conducting-step-7.md` · `conducting-resume.md` · `conducting-team.md` · `conducting-manual.md`.
+- 원장 명령(`conductor_ledger.py`)이 `--session` 을 생략하면 세션 번호를 스스로 읽는다.
+
+### Changed
+- 지휘 절차서(`references/conducting.md`)가 차례가 됐다 — 걸음 표와 걸음마다의 지시서 경로만 두고 본문은 걸음 지시서로 옮겼다.
+- 지휘자 skill 이 진입에서 맞추기 명령 하나와 차례만 읽는다.
+- 병렬 답 줄의 시각을 날짜 칸에 붙이지 않고 날짜 다음 칸에 따로 둔다 — 여러 설계문서 사이의 순서는 날짜와 그 시각으로 정한다.
+- 지휘자를 부르지 않고 진행하는 손 절차는 `references/conducting-manual.md` 로 자리를 옮겼다.
+
+## [10.0.0] — 2026-11-26
+
+### Changed
+- 통째 끄기 변수가 켜져 있으면 진입 skill 이 계속할지 한 번 묻는다. 「계속한다」 를 고를 때만 간다. 물을 수 없거나 답이 없으면 멈춘다.
+- `spec-review` 진입 검사의 옛 토큰 알림이 설계문서 리뷰를 끄는 길로 `/spec-distill:spec-review` 를 부르지 않는 것과 Claude Code 의 플러그인 끄기를 권한다.
+- 문서 리뷰 엔진이 모델 판단으로 건너뛴 재비판의 사유를 「모델 판단」 으로 적는다 — 경고 줄은 `(doc-recritic: 모델 판단, skipped)` 가 된다.
+
+### Removed
+- 끄기 변수 은퇴 — 더 듣지 않는다.
+- `DEVBREW_SPEC_DISTILL_DISABLE` — 대신: Claude Code 의 플러그인 끄기(`/plugin` · `claude plugin disable` · 설정의 `enabledPlugins`) — 새 세션부터 먹는다
+- `DEVBREW_SPEC_DISTILL_DISABLE_RECRITIC` — 대신: 없음 — 작은 일에서 건너뛰는 것은 모델 판단이 이유를 적고 한다
+- `DEVBREW_SPEC_DISTILL_DISABLE_BRIEF_REVIEW` — 대신: 없음 — 첫 검토는 늘 돈다. 작은 일에서 재비판 · codex · 읽어 보기를 건너뛰는 것은 모델 판단이 이유를 적고 한다
+- `DEVBREW_SPEC_DISTILL_DISABLE_WORKTREE` — 대신: 질문에 「아니오」 로 답한다
+- `DEVBREW_SPEC_DISTILL_DESIGN_MODE_DISABLE` — 대신: `/spec-distill:spec-review` 를 부르지 않는다
+- `DEVBREW_SKIP_HOOKS=spec-distill:review-entry` — 대신: `/spec-distill:spec-review` 를 부르지 않는다
+- `DEVBREW_QUALITY_GATES_DISABLE_WEB` — 대신: `DEVBREW_SPEC_DISTILL_DISABLE_WEB`
+- `DEVBREW_SKIP_HOOKS=spec-distill:statusline` — 대신: 상태줄 설정을 지운다
+- `DEVBREW_SKIP_HOOKS=spec-distill:SessionEnd` · `DEVBREW_SKIP_HOOKS=spec-distill:session-end-cleanup` — 대신: 유예 시간 `DEVBREW_SPEC_DISTILL_TTL_HOURS` 를 크게 준다
+- `DEVBREW_SKIP_HOOKS=spec-distill:spec-distill-gc` — 대신: 유예 시간 `DEVBREW_SPEC_DISTILL_TTL_HOURS` 를 크게 준다
+- 위 두 줄의 정리 끄기를 켜 둔 사용자는 정리가 다시 돈다 — 지워지는 것은 문서가 사라진 리뷰 원장과, `state.local.md` 가 없고 유예 시간이 지난 옛 세션 폴더다. 미루려면 유예 시간 `DEVBREW_SPEC_DISTILL_TTL_HOURS` 를 크게 준다.
+- 진입 사전 검사(`scripts/entry_preflight.py`)의 통째 끄기 판정 — `disabled` 감시줄과 `switch_name` 갈래. 끄기 변수가 켜져 있어도 사전 검사는 `ok` 감시줄을 낸다.
+- 진입 skill 의 통째 끄기 판독 표 행.
+- 끄기 판정 정본 `kill_switch_active.py` 의 사본(`scripts/kill_switch_active.py`)과 지도 · 원장 정리, `spec-review` 진입 검사(`review_entry.py`)의 스위치 갈래.
+
+## [9.3.5] — 2026-11-27
+
+### Fixed
+- `/spec-distill:roadmap-draft` 가 분해 표를 승인받은 뒤 「brief 에서 줄을 찾지 못한 번호」 로 로드맵을 쓰지 못하던 막힘을 고쳤다. brief §5 에 번호가 줄 끝 연결(`[RC11 → OQ17]`)로만 있거나, 괄호 없이 인용만 되었거나, 한 줄의 둘째 번호이거나, ST 번호가 ` — STn — ` 꼴이 아니면 번호는 세면서 줄은 찾지 못해 표를 고쳐도 그대로 두어도 막혔다. 이제 번호를 세는 쪽과 줄을 찾는 쪽이 번호를 읽는 식 하나를 함께 쓰고, 한 번호는 그 번호가 나오는 §5 줄을 모두 받는다 — 줄 꼴을 가리지 않는다. 그 줄들은 그 번호를 배정한 에픽의 묶음 · 과제 원자료의 「기각 · 위험」 에 번호 순서대로(한 번호 안에서는 brief 에 나온 차례로) 한 번씩 실린다. 예전에 되던 brief 는 예전 줄을 그대로 받고, 같은 번호가 나오는 줄이 더 있으면 그 줄이 더 실린다. 한 줄에 번호 둘이 같은 에픽에 배정돼도 그 줄은 한 번만 실린다.
+
+## [9.3.4] — 2026-11-26
+
+### Fixed
+- 저자 편집 덩어리가 다섯 이상이라 처분 질문이 여럿으로 나뉘면 질문 글이 모두 같았다 — 나뉜 질문마다 글 앞에 맡은 범위 「편집 <처음>–<끝> 가운데 」 가 붙는다. 질문이 하나뿐일 때의 글은 그대로다.
+- intent-sync 의 원문 보존 걸음과 기록 파일 템플릿이 `### 받은 글 — …` 구분 줄과 받은 글 사이에 빈 줄 하나를 두라고 적는다 — 붙여 쓰면 받은 글의 첫 문장이 원문 단위에서 빠졌다.
+- 컨텍스트 쌓기 끝맺음의 원자료 판결 펜스가, 판결 스크립트가 예외로 죽어 0 · 3 · 4 가 아닌 종료 코드로 판결 줄 없이 끝난 실행을 「판결 줄이 없다 — 멈춘다」 로 다룬다(전에는 「위 판결 줄대로 간다」 로 이어 갔다). 진입 쪽 펜스는 막지 않는 그대로이되 같은 실행을 「판결 줄이 없다」 갈래로 보내고, 사유 칸은 `[raw_source]` 줄이 없으면 오류 출력의 마지막 줄을 쓴다.
+- 로드맵 잡기 진입(`roadmap_draft_entry.py`)이 상태 파일의 두 절 밖 판정에서 줄바꿈 꼴(CRLF · LF)과 절 끝의 빈 줄을 견주지 않는다 — `## 분해안` 을 앞 빈 줄 없이 덧붙이거나 CRLF 로 커밋된 상태 파일이면 이어 가기(RESUME) 대신 거짓으로 멈췄다.
+- 로드맵 잡기 진입이 커밋된 상태 파일이 작업 트리에서 지워졌으면 「상태 파일이 커밋된 뒤 작업 트리에서 지워졌다」 사유로 멈춘다(전에는 OK 였다).
+- brief 리뷰의 `not_chosen` 행이 다시 돌 걸음을 「7 게이트 · 8 위험 번호 검사(「나눈다」 를 고른 결과물만)」 로 적는다 — 옮겨 간 로드맵 생성을 다시 돌라고 했다.
+- 레포 리터럴 락이 `skills/roadmap-draft/references/pr-merge.md` 도 읽는다. AC18 상태 보기 락의 「나눈다」 결과물 픽스처를 상태 보기가 실제로 읽는 의도 폴더에 둔다.
+- `roadmap_write.py check` 가 결과물 · audit · 상태 파일 쪽 결함(못 읽음 · 번호를 셀 수 없음)을 첫 줄 `brief-risk: FAIL 못 읽었다: <사유>` 로 낸다 — 전에는 표 결함과 같은 `roadmap-table: UNKNOWN` 에 섞여 로드맵 잡기가 「표를 고친 뒤 다시」 를 상한 없이 돌았다. `roadmap-table: UNKNOWN` 은 표 자체의 결함에만 남는다.
+- 경로에 영어가 아닌 글자(한글 의도 폴더 등)가 있으면 git 이 낸 경로 글자가 따옴표 · 8진 이스케이프로 감싸여 없는 경로가 되던 자리에서 `core.quotePath` 를 끈다 — roadmap-draft 생성 펜스의 결과물 레포 상대경로(생성기가 실패했다), 스위트 대조의 단위 목록(그 폴더의 테스트가 빠졌다), 지휘자 판 비교의 plugin.json 목록, 통합 리뷰 묶음의 설계문서 첫 커밋 찾기, 로드맵 끝 리뷰 표지를 찾는 `ls-tree` 지시.
+
+### Deprecated
+- `state_path.py interview-state` 하위 명령을 한 판 동안 다시 받는다 — 9.3.0 앞과 같게 옛 의도 폴더(레포 설정의 옛 키 `interview_dir` 값, 없으면 `docs/superpowers/interview/`)의 옛 꼴 이름(`…-interview.state.md`) 경로를 내고, rc 는 `context-state` 와 같은 계산이다. stderr 에 옛 이름이라는 알림 한 줄을 낸다. 대신 `context-state` 를 쓴다.
+- `repo_defaults.py get interview_dir` · `check-path interview_dir` 의 인자를 한 판 동안 다시 받는다 — 9.3.0 앞과 같게 옛 의도 폴더를 내고 그 폴더 바로 아래인지로 경로를 잰다. 같은 알림 한 줄을 낸다. 대신 `intent_dir` 를 쓴다.
+- 둘 다 다음 minor 판에서 지운다(이슈 #337 이 받는다). 9.3.0 이 함께 적은 옛 판결 글자 `interview-state:` 는 이름이 바뀌지 않은 `interview_state.py` 가 내던 것이라, 옛 이름으로 불린 것을 가를 길이 없어 되살리지 않았다.
+
 ## [9.3.3] — 2026-11-25
 
 ### Changed
