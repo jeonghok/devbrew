@@ -458,12 +458,28 @@ class StatusView(SyncRepo):
         self.assertEqual(len(shown), 1, out)
         self.assertTrue(shown[0].endswith("부터"), shown[0])
 
+    def test_status_block_reads_an_old_shape_head_without_anomaly(self):   # 옛 꼴 머리(편지 절이 낀 것)가 이상으로 나오지 않는다
+        import conductor_status as CS
+        import conductor_sync as SY
+        sections = dict((name, [CS.NONE_LINE]) for name in CS.STATUS_SECTIONS)
+        sections[CS.STATUS_SECTIONS[-1]] = ["0줄"]
+        new = CS.render_status(CS.Status("r", RM, "2026-11-25 09:00 +0900", "0123abcd", "session-", sections)).split("\n")
+        at = new.index("## " + CS.LEGACY_AFTER) + 2
+        old = new[:at] + ["", "## " + CS.LEGACY_SECTION, "- 보낸 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0 · 받은 글 0"] + new[at:]
+        self.assertEqual(SY._status_block(new), (len(new) - 1, []))   # 양성 짝 — 새 꼴
+        got = SY._status_block(old)
+        self.assertEqual(got[1], [])
+        self.assertEqual(got[0], SY._status_block(new)[0] + 3)
+        asked = list(old)
+        k = asked.index("## 기다리는 질문") + 1
+        asked[k] = "- 이 로드맵 · E1 · spec 승인 · 11-25 09:00부터"
+        self.assertEqual(SY._status_block(asked)[1], ["- 이 로드맵 · E1 · spec 승인 · 11-25 09:00부터"])
+
     def test_unknown_view_lines_are_kept(self):   # 목록에 없는 줄을 버리는 갈래가 없다 — 어느 자리의 모르는 줄도 이상
         import conductor_status as CS
         import conductor_sync as SY
         sections = dict((name, [CS.NONE_LINE]) for name in CS.STATUS_SECTIONS)
         sections[CS.STATUS_SECTIONS[-1]] = ["0줄"]
-        sections["편지"] = ["보낸 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0 · 받은 글 0"]   # sync 가 늘 쓰는 꼴
         head = CS.render_status(CS.Status("r", RM, "2026-11-25 09:00 +0900", "0123abcd", "session-", sections)).split("\n")
         tail = ["다른 로드맵과 닿는 것 (계산 09:00)", "- 닿는 것 없음", "사용자를 기다리는 질문 (오래된 순)", "- 없음",
                 "온 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0"]
@@ -477,24 +493,17 @@ class StatusView(SyncRepo):
         self.assertEqual(SY.read_view(rules + tail)[3], ["## 안 올린 규칙 고침: 3줄"])   # STATUS 안의 0 이 아닌 고침
         for pending in ("온 글 0 · 아직 받지 않은 보낸 글 1 · 답 기다리는 글 0", "온 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 2"):
             self.assertEqual(SY.read_view(head + tail[:-1] + [pending])[3], [pending])   # 보낸 글이 걸려 있으면 이상 없음 꼴이 아니다
-        mail = [l.replace("보낸 글 0 · 아직 받지 않은 보낸 글 0", "보낸 글 1 · 아직 받지 않은 보낸 글 1") for l in head]
-        self.assertNotEqual(mail, head)
-        self.assertEqual(SY.read_view(mail + tail)[3], ["## 편지: 보낸 글 1 · 아직 받지 않은 보낸 글 1 · 답 기다리는 글 0 · 받은 글 0"])
-        sent = [l.replace("보낸 글 0 · 아직", "보낸 글 3 · 아직").replace("받은 글 0", "받은 글 3") for l in head]
-        self.assertNotEqual(sent, head)
-        self.assertEqual(SY.read_view(sent + tail)[3], [])   # 다 받은 지난 글의 수는 이상이 아니다
 
     def test_missing_view_lines_are_anomaly(self):   # 비거나 빠진 현황 화면은 이상 없음이 아니다
         import conductor_status as CS
         import conductor_sync as SY
         sections = dict((name, [CS.NONE_LINE]) for name in CS.STATUS_SECTIONS)
         sections[CS.STATUS_SECTIONS[-1]] = ["0줄"]
-        sections["편지"] = ["보낸 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0 · 받은 글 0"]   # sync 가 늘 쓰는 꼴
         head = CS.render_status(CS.Status("r", RM, "2026-11-25 09:00 +0900", "0123abcd", "session-", sections)).split("\n")
         tail = ["다른 로드맵과 닿는 것 (계산 09:00)", "- 닿는 것 없음", "사용자를 기다리는 질문 (오래된 순)", "- 없음",
                 "온 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0"]
         self.assertEqual(SY.read_view(head + tail)[4], [])   # 양성 짝
-        self.assertEqual(len(SY.read_view([])[4]), 4)   # 빈 출력 — STATUS · 닿는 것 · 기다리는 질문 · 편지 줄이 다 빠졌다
+        self.assertEqual(len(SY.read_view([])[4]), 4)   # 빈 출력 — STATUS · 닿는 것 · 기다리는 질문 · 온 글 줄이 다 빠졌다
         for i in range(len(tail)):
             if tail[i].startswith("- "):
                 continue

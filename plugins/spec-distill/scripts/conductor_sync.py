@@ -66,9 +66,7 @@ TOUCH_INFO = ("- 예약 겹침: ", "- 바꾼 파일 겹침: ", "- 기본 브랜�
 WAITING_HEAD = "사용자를 기다리는 질문 (오래된 순)"
 QUIET_TAIL = " · 기다리는 질문 없음   (STATUS "
 LETTERS_RE = re.compile(r"온 글 ([0-9]+) · 아직 받지 않은 보낸 글 ([0-9]+) · 답 기다리는 글 ([0-9]+)")
-MAIL_RE = re.compile(r"보낸 글 [0-9]+ · 아직 받지 않은 보낸 글 ([0-9]+) · 답 기다리는 글 ([0-9]+) · 받은 글 [0-9]+")   # STATUS 의 편지 절
 RULES_ZERO = "0줄"
-MAIL = "편지"
 NEEDED = ("STATUS", "다른 로드맵과 닿는 것", "사용자를 기다리는 질문", "온 글")   # 이상 없음 꼴의 현황 화면에 있어야 할 줄
 
 
@@ -292,8 +290,6 @@ def _status_block(lines):
         stop = next((i for i, ln in enumerate(lines) if ln.startswith(TOUCH_HEAD)), len(lines))
         return stop, [ln for ln in lines[:stop] if ln]
     odd = ["- " + q for q in status.sections["기다리는 질문"] if q != CS.NONE_LINE]
-    odd += ["## %s: %s" % (MAIL, r) for r in status.sections[MAIL]
-            if not (MAIL_RE.fullmatch(r) and MAIL_RE.fullmatch(r).groups() == ("0", "0"))]
     odd += ["## %s: %s" % (CS.STATUS_SECTIONS[-1], r) for r in status.sections[CS.STATUS_SECTIONS[-1]] if r != RULES_ZERO]
     return end, odd
 

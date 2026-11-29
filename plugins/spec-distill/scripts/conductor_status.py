@@ -3,7 +3,7 @@
 """conductor_status.py — 지휘자 현황(STATUS)의 꼴 · 계산 · `sync`.
 
 STATUS 는 이 스크립트가 계산해 상태 브랜치에 쓴다. 손으로 고치지 않는다. 재료는 상태 계산(`roadmap_status.py --json`) ·
-기계 상태 · 상태 브랜치의 편지이고, 글에 싣는 칸은 모두 `scrub` 를 거친다(질문 본문 · 기계 이름 · 절대경로는 나가지 않는다).
+기계 상태이고, 글에 싣는 칸은 모두 `scrub` 를 거친다(질문 본문 · 기계 이름 · 절대경로는 나가지 않는다).
 
 종료 코드: 0 · 1(없음/아님) · 2 사용법 · 3 읽기 불가 · 5 다른 세션의 표지.
 
@@ -35,7 +35,9 @@ import suite_lock  # noqa: E402
 import team_status as TS  # noqa: E402
 from state_path import state_root  # noqa: E402
 
-STATUS_SECTIONS = ("에픽", "열린 PR", "기다리는 질문", "작업", "편지", "안 올린 규칙 고침")
+STATUS_SECTIONS = ("에픽", "열린 PR", "기다리는 질문", "작업", "안 올린 규칙 고침")
+LEGACY_SECTION = "편지"   # 옛 판이 쓴 현황판의 절 — 읽고 버린다
+LEGACY_AFTER = "작업"     # 그 절이 오던 자리 바로 앞 절
 NONE_LINE = "없음"
 STALE_AFTER = 3600   # 초 — 마지막 계산이 이보다 낡으면 달라진 것이 없어도 다시 쓴다
 OTHER_SESSION = "다른 세션이 이 로드맵의 현황을 쓰고 있다"
@@ -88,7 +90,8 @@ def render_status(status: Status) -> str:
 
 
 def parse_status(text: str) -> Status:
-    """꼴이 이 모듈이 쓰는 것과 다르면 StatusError — 남이 쓴 글일 수 있으니 이 밖의 예외는 내지 않는다."""
+    """꼴이 이 모듈이 쓰는 것과 다르면 StatusError — 남이 쓴 글일 수 있으니 이 밖의 예외는 내지 않는다.
+    다섯째 자리의 옛 「편지」 절은 읽고 버린다(옛 판이 쓴 현황판)."""
     if not isinstance(text, str) or not text.endswith("\n") or text.endswith("\n\n"):
         raise StatusError("글이 줄바꿈 하나로 끝나지 않는다")
     lines = text[:-1].split("\n")
@@ -103,7 +106,8 @@ def parse_status(text: str) -> Status:
     if CB.parse_stamp(computed) is None:
         raise StatusError("계산 시각이 달력에 없다")
     sections, i = {}, 4
-    for name in STATUS_SECTIONS:
+    def read_section(name):
+        nonlocal i
         if i + 2 > len(lines) or lines[i] != "" or lines[i + 1] != "## " + name:
             raise StatusError("절 %s 의 자리가 다르다" % name)
         i += 2
@@ -113,7 +117,12 @@ def parse_status(text: str) -> Status:
             i += 1
         if not body:
             raise StatusError("절 %s 에 줄이 없다" % name)
-        sections[name] = body
+        return body
+
+    for name in STATUS_SECTIONS:
+        sections[name] = read_section(name)
+        if name == LEGACY_AFTER and i + 1 < len(lines) and lines[i] == "" and lines[i + 1] == "## " + LEGACY_SECTION:
+            read_section(LEGACY_SECTION)
     if i != len(lines):
         raise StatusError("절 밖에 글이 더 있다")
     return Status(lines[0][len(TITLE_HEAD):], lines[2][len(ROADMAP_HEAD):], computed, m.group(1), m.group(2), sections)
@@ -121,14 +130,24 @@ def parse_status(text: str) -> Status:
 
 # ── 가리기 ───────────────────────────────────────────────────────────────────
 
+def private_roots(root) -> set:
+    """글에 부분 문자열로도 실리면 안 되는 이 기계의 절대경로 — 레포 뿌리 · 상태 루트 · 홈 폴더(절대 · 실경로)."""
+    found = set()
+    for base in (Path(str(root)), state_root(str(root)), Path.home()):
+        for shape in (base.absolute(), base.resolve()):
+            if len(str(shape)) > 1:
+                found.add(str(shape))
+    return found
+
+
 def scrub(text: str, root) -> str:
     """STATUS 에 싣는 재료 칸의 글 — 줄바꿈은 빈칸, 이 기계의 경로는 `<경로>`, 기계 이름은 `<기계>`(J18)."""
     text = "".join(" " if ch in "\r\n" else ch for ch in str(text))
-    roots = CM.private_roots(root)
+    roots = private_roots(root)
     out = []
     for tok in re.split(r"(\s+)", text):
         hits = [tok.find(r) for r in roots if r in tok]
-        if CB.looks_absolute(tok):   # 경계(괄호 · `=` · `:` 등) 뒤의 절대경로 꼴 — 가리기 · 편지 about 과 한 정의다(M26)
+        if CB.looks_absolute(tok):   # 경계(괄호 · `=` · `:` 등) 뒤의 절대경로 꼴 (M26)
             hits.append(CB.ABSOLUTE_RE.search(tok).start())
         if hits:
             tok = tok[:min(hits)] + PATH_MARK
@@ -224,9 +243,7 @@ def build_status(root, roadmap_rel: str, session: str, tip: Optional[str], now=N
         owner = w["담당"] != NONE_LINE
         when = _local_stamp(sent_at.get(w["담당"], NO_TIME), now) if owner else NO_TIME
         work.append("%s · %s · 담당자 %d · %s" % (scrub(w["종류"], root), scrub(w["이름"], root), 1 if owner else 0, when))
-    c = CM.counts(root, team.name, tip, table)
-    letters = "보낸 글 %d · 아직 받지 않은 보낸 글 %d · 답 기다리는 글 %d · 받은 글 %d" % (c.sent, c.unreceived, c.awaiting, c.acked)
-    sections = {"에픽": epics, "열린 PR": prs, "기다리는 질문": asking, "작업": work, "편지": [letters],
+    sections = {"에픽": epics, "열린 PR": prs, "기다리는 질문": asking, "작업": work,
                 "안 올린 규칙 고침": ["%d줄" % rules_gap(root, roadmap_rel, tip)]}
     for name in STATUS_SECTIONS:
         sections[name] = sections[name] or [NONE_LINE]
