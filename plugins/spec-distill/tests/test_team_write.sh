@@ -1604,6 +1604,7 @@ UL="$(grep -n '^  > 팀 폴더를 만들어 달라$' "$SRC/docs/iv/u-brief-inter
 [ -n "$UL" ] && ok "픽스처: 다른 brief 에 그 줄이 있다(${UL}행)" || no "픽스처: 다른 brief 에 그 줄이 없다"
 plant "$SRC" "$SRCO" docs/iv/u-brief-interview.md "$(gx "$SRC" rev-parse HEAD)" "$UL" "$UL"
 assert_eq "$(srccheck)" "1" "AC1 다른 brief: 다른 brief 의 §6 줄을 붙인 사본은 rc 1"
+assert_contains "$(cat "$T/chk.txt")" "team 로드맵의 결과물(brief)은 옮기지 않는다" "AC5 결과물을 옮긴 로드맵: 문구"
 assert_contains "$(cat "$T/chk.txt")" "(출처 docs/iv/u-brief-interview.md · 사용자 원문 " "AC1 다른 brief: 그 구간의 자리를 짚는다"
 assert_contains "$(cat "$T/chk.txt")" "출처가 로드맵 source_brief(docs/iv/t-brief-interview.md) · 그 audit · framing audit 가운데 하나가 아니다" "AC1 다른 brief: 사유를 낸다"
 cp "$T/src.o" "$SRCO"
@@ -1645,11 +1646,55 @@ gone_commit="$(gx "$SRC" rev-parse HEAD)"
 gx "$SRC" rm -q -- docs/x/gone-seed.audit.md && gx "$SRC" commit -qm gone-seed-removed
 [ ! -e "$SRC/docs/x/gone-seed.audit.md" ] && ok "픽스처: 지운 framing 꼴 파일이 HEAD 에 없다" || no "픽스처: 지운 framing 꼴 파일이 남았다"
 plant "$SRC" "$SRCO" docs/x/gone-seed.audit.md "$gone_commit" 7 7
-assert_eq "$(srccheck)" "0" "남는 것(지운 framing 꼴): 커밋했다 지운 파일의 줄은 rc 0"
+assert_eq "$(srccheck)" "1" "AC1 넣었다 지운 기록: 커밋했다 지운 framing 꼴 파일의 줄은 rc 1"
+assert_contains "$(cat "$T/chk.txt")" "출처 docs/x/gone-seed.audit.md 가 기준 refs/remotes/origin/HEAD 의 이력에도 지금 HEAD 에도 없다" "AC1 넣었다 지운 기록: 사유"
+assert_contains "$(cat "$T/chk.txt")" "기록을 되살리거나 기본 브랜치에 먼저 머지한다" "AC1 넣었다 지운 기록: 할 일"
+# 얕은 복제 — 지운 커밋과 그 앞 커밋만 든 복제에서는 기준 이력을 읽을 수 없어 검사 불가다(--no-local 이 아니면 depth 를 무시한다)
+rm -rf "$T/shal"
+git clone -q --no-local --depth 2 "file://$T/src" "$T/shal"
+assert_eq "$(git -C "$T/shal" rev-parse --is-shallow-repository)" "true" "픽스처: 얕은 복제다"
+git -C "$T/shal" cat-file -e "${gone_commit}^{commit}" 2>/dev/null && ok "픽스처: 얕은 복제에 지운 커밋이 든다" || no "픽스처: 얕은 복제에 지운 커밋이 없다"
+SHALO="$T/shal/${RD}src/intent/original.md"; cp "$SHALO" "$T/shal.o"
+shalcheck() { (cd "$T/shal" && python3 "$S/team_layout.py" check --roadmap "${RD}src/roadmap.md") > "$T/chk.txt" 2>&1; echo $?; }
+assert_eq "$(shalcheck)" "0" "AC1 얕은 복제: 만든 그대로의 사본은 rc 0(양성 짝)"
+plant "$T/shal" "$SHALO" docs/x/gone-seed.audit.md "$gone_commit" 7 7
+assert_eq "$(shalcheck)" "3" "AC1 얕은 복제 · 지운 기록: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "얕은 복제라 기준" "AC1 얕은 복제: 사유"
+cp "$T/shal.o" "$SHALO"
+plant "$T/shal" "$SHALO" docs/x/fake-seed.audit.md "$(git -C "$T/shal" rev-parse HEAD)" 7 7
+assert_eq "$(shalcheck)" "0" "AC1 얕은 복제 · 지금 HEAD 에 있는 framing 꼴 파일의 구간: rc 0"
+cp "$T/shal.o" "$SHALO"
 changed="$(gx "$SRC" diff --name-only refs/remotes/origin/HEAD HEAD)"
 assert_contains "$changed" "docs/x/fake-seed.audit.md" "남는 것(지운 framing 꼴): 지우지 않은 파일은 바뀐 파일 목록에 나온다(양성 대조)"
 assert_not_contains "$changed" "gone-seed" "남는 것(지운 framing 꼴): 지운 파일은 바뀐 파일 목록에 나오지 않는다"
 cp "$T/src.o" "$SRCO"
+# 양성 짝 — 기준 이력에 있던 기록은 같은 브랜치에서 지워도 지나간다(그 기록의 커밋만 기준에 올린다)
+br="$(gx "$SRC" symbolic-ref --short HEAD)"
+gx "$SRC" checkout -q --detach refs/remotes/origin/HEAD
+mkdir -p "$SRC/docs/x"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 기준에 있던 framing 말\n' > "$SRC/docs/x/kept-seed.audit.md"
+gx "$SRC" add -- docs/x/kept-seed.audit.md && gx "$SRC" commit -qm kept-seed
+kept_commit="$(gx "$SRC" rev-parse HEAD)"
+gx "$SRC" push -q origin HEAD:main
+gx "$SRC" checkout -q "$br"
+gx "$SRC" merge -q --no-edit refs/remotes/origin/main
+gx "$SRC" rm -q -- docs/x/kept-seed.audit.md && gx "$SRC" commit -qm kept-seed-removed
+[ ! -e "$SRC/docs/x/kept-seed.audit.md" ] && ok "픽스처: 기준에 있던 기록이 HEAD 에 없다" || no "픽스처: 기준에 있던 기록이 남았다"
+gx "$SRC" merge-base --is-ancestor "$kept_commit" refs/remotes/origin/HEAD && ok "픽스처: 그 기록의 커밋이 기준 이력에 있다" || no "픽스처: 그 기록의 커밋이 기준 이력에 없다"
+plant "$SRC" "$SRCO" docs/x/kept-seed.audit.md "$kept_commit" 7 7
+assert_eq "$(srccheck)" "0" "AC1 넣었다 지운 기록 · 기준 이력에 있던 기록: rc 0(양성 짝)"
+cp "$T/src.o" "$SRCO"
+# b20 새 폴더 · 새 이름 꼴 결과물 — 글자 대조로 받는다
+fresh nf
+NF="$T/nf"
+mkdir -p "$NF/docs/superpowers/intent"
+cp "$NF/docs/iv/t-brief-interview.md" "$NF/docs/superpowers/intent/n-context.md"
+cp "$NF/docs/iv/t-brief-interview.audit.md" "$NF/docs/superpowers/intent/n-context.audit.md"
+gx "$NF" add -- docs/superpowers/intent && gx "$NF" commit -qm nf-brief && gx "$NF" push -q origin main
+assert_eq "$(ttc "$NF" "$T/nf.md" "${RD}nf" --brief docs/superpowers/intent/n-context.md --audit docs/superpowers/intent/n-context.audit.md)" "0" "픽스처: 새 폴더 · 새 이름 꼴 결과물로 create --layout team rc 0"
+gx "$NF" add -- "${RD}nf" && gx "$NF" commit -qm nf-team
+nfcheck() { (cd "$NF" && python3 "$S/team_layout.py" check --roadmap "${RD}nf/roadmap.md") > "$T/chk.txt" 2>&1; echo $?; }
+assert_eq "$(nfcheck)" "0" "AC5 새 폴더 · 새 이름 꼴 결과물: 나무 검사 rc 0"
 # 옛 기록 읽기 — framing audit 의 머리 type 은 새 글자 · 옛 글자 둘 다 출처로 받고, framing 이 아닌 종류(context-audit)는 받지 않는다
 for k in intent-seed-audit interview-seed-audit context-audit; do
   printf -- '---\ntype: %s\n---\n\n## 1. 원문\n\n> %s framing 말\n' "$k" "$k" > "$SRC/docs/x/kind-${k}.audit.md"
