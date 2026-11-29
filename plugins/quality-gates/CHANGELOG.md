@@ -3,7 +3,7 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [17.2.0] — 2026-11-27
+## [18.1.0] — 2026-11-29
 
 ### Added
 - `--suite-lock <경로>` — `/quality-gates:quality-pipeline` 이 공유 스위트 잠금 폴더의 절대경로를 받는다. 차등 테스트의 테스트 명령(HEAD 축 · 기준선 축 · 흔들림 확인의 다시 돌리기)마다 그 잠금을 쥐고 풀며(`scripts/with-suite-lock.sh` · `scripts/suite_lock.py`), 잠금 자리가 있는 실행은 테스트 명령을 하나씩 돌린다. 잠금이 잡혀 있거나 쓸 수 없으면 기다리지 않고 잠금 없이 돌리고, 화면에 처음 한 번 `> [quality-gates] 차등 테스트가 다른 전체 테스트와 겹쳐 돈다 — 결과가 경합일 수 있다(잠금 주인: <이름> · <잡은 시각>).` 를, 결과 파일 `## 차등 테스트` 에 같은 뜻의 한 줄을 남긴다 — 판정 값 · 사유는 바뀌지 않는다. 값이 없거나 `-` 로 시작하거나 절대경로가 아니거나 그 부모 폴더가 없으면 시작에서 멈춘다. 인자가 없으면 출력이 전과 같다.
@@ -30,6 +30,25 @@
 - 리뷰 diff 가 이 실행의 세션 폴더에 남은 `findings-pre-merge.yaml` 도 qg 자기 상태로 건너뛴다(`self_state`에 센다) — 세션 파일 목록(`references/state-file-format.md`)에도 그 이름을 적었다.
 - 합성기의 「고칠 방법」 줄이 파일 칸의 줄바꿈도 접는다.
 - `setup-qg.sh --ensure` 가 세션 폴더가 이미 있을 때도 링크 가드를 먼저 돈다 — `.claude` · state root · 세션 폴더 자신이 링크면 잠금 자리 파일을 쓰기 전에 거부하고 rc 1 로 끝난다.
+
+## [18.0.0] — 2026-11-26
+
+### Changed
+- 통째 끄기 변수가 켜져 있으면 진입 skill 이 계속할지 한 번 묻는다. 「계속한다」 를 고를 때만 간다. 물을 수 없거나 답이 없으면 멈춘다.
+- `review-diff.sh` 가 브랜치를 쥔 같은 이름의 등록 worktree 를 이 세션 사본으로 세지 않고 이전 실행의 트리로도 알리지 않는다.
+
+### Removed
+- 끄기 변수 은퇴 — 더 듣지 않는다.
+- `DEVBREW_QUALITY_GATES_DISABLE` — 대신: Claude Code 의 플러그인 끄기(`/plugin` · `claude plugin disable` · 설정의 `enabledPlugins`) — 새 세션부터 먹는다
+- `DEVBREW_QUALITY_GATES_DISABLE_SECURITY_REVIEWER` — 대신: 없음 — 보안 리뷰는 늘 돈다
+- `DEVBREW_QUALITY_GATES_DISABLE_CRITIQUE` — 대신: `/quality-gates:artifact-critique` 를 부르지 않는다
+- `DEVBREW_QUALITY_GATES_DISABLE_E2E` — 대신: e2e 질문에 「아니오」 로 답한다. 실행 자체를 막으려면 `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST`
+- `DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC` — 대신: 없음 — 읽기만 하는 단계다
+- `DEVBREW_SKIP_HOOKS=quality-gates:qg-gc` — 대신: 유예 시간 `DEVBREW_QUALITY_GATES_TTL_HOURS` 를 크게 준다 — 켜 둔 사용자는 정리가 다시 돈다. 지워지는 것은 유예 시간이 지난 남의 품질 게이트 세션 폴더다
+- 진입 사전 검사(`scripts/entry_preflight.py`)의 통째 끄기 판정 — `disabled` 감시줄과 `switch_name` 갈래. 끄기 변수가 켜져 있어도 사전 검사는 `ok` 감시줄을 낸다.
+- 진입 skill 의 통째 끄기 판독 표 행.
+- 끄기 판정 정본 `kill_switch_active.py` 의 사본(`scripts/kill_switch_active.py`).
+- 옛 작업 사본 자리(`.claude/quality-gates/worktrees`)의 치우기 · 옛 경로 받기 · 알림과 `setup-qg.sh` 의 `worktrees` 예약. 옛 자리에 남은 사본은 이 판부터 만들기도 지우기 명령도 다루지 않는다 — 손으로 지운다.
 
 ## [17.1.2] — 2026-11-25
 

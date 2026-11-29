@@ -1,6 +1,6 @@
 # Changelog
 
-## [9.4.0] — 2026-11-27
+## [10.2.0] — 2026-11-29
 
 ### Added
 - 지휘자의 qg 호출 줄이 그 로드맵의 공유 스위트 잠금 자리를 싣는다 — `--suite-lock '<스위트 잠금 경로>'`(값은 `ledger suite-lock --roadmap <로드맵>` 의 첫 줄, 빈칸이 든 경로도 한 인자로 넘어가게 작은따옴표로 감싼다). qg 의 차등 테스트가 테스트 명령마다 그 잠금을 쥐어 스위트 대조 · 하위 agent 의 전체 스위트와 겹치지 않는다.
@@ -10,10 +10,50 @@
 - qg 의 차등 테스트가 다른 전체 테스트와 겹쳐 돌았으면 qg 가 낸 겹침 줄을 그대로 보인다(예전에는 담당자가 경합일 수 있다고 적었다). 담당자 마지막 보고가 그 줄을 글자 그대로 싣고, 지휘자는 그 줄과 담당자 보고 첫머리의 「잠금 없이 돌았다 — …」 를 맥락 머리 바로 아래에 남긴다.
 - 잠금 정본 자리 — `scripts/suite_lock.py` 는 `shared/suite-lock/suite_lock.py` 를 가리키는 링크다(quality-gates 와 같은 정본). 명령줄과 종료 코드는 그대로다.
 - 머지 전 대조(`merge_check.py`)의 테스트 명령 설정이 없는 레포의 대체 경로가 배정의 지원 파일 행(`support`)을 돌릴 대상으로 읽지 않는다. 함께 싣는 테스트 선택 스크립트가 unittest 파일을 불러 보아 맡게 되어, 전에 조용히 빠지던 파일이 그 경로에서도 돈다 — 그 경로는 `assign` 을 두 번 부르므로 준비와 불러 보기도 두 번 돈다.
-- 의존 표 quality-gates 행 — 최소 판이 17.2.0 이고, 「없을 때」 칸이 `--suite-lock` 을 모르는 판의 동작과 푸는 길을 적는다. 판 칸을 다시 쟀다(superpowers 7.0.2).
+- 의존 표 quality-gates 행 — 최소 판이 18.1.0 이고, 「없을 때」 칸이 `--suite-lock` 을 모르는 판의 동작과 푸는 길을 적는다. 판 칸을 다시 쟀다(superpowers 7.0.2).
 
 ### Fixed
 - 스위트 잠금이 잠금 꼴이 아닌 것을 치우지 않는다 — 잠금 자리에 잠금 꼴이 아닌 것(`owner` 파일 말고 다른 것이 든 폴더 · 폴더가 아닌 것 — 일반 파일 · 대상 없는 링크)이 있으면 바쁘든 아니든 치우지도 옮기지도 않고 기다리지 않은 채 종료 코드 3(「쓸 수 없다」)으로 끝낸다. 예전에는 잠금 인자가 다른 폴더(보고 · 보관이 든 자원 폴더 등)를 가리키면 그 폴더를 통째로 지웠다. Finder 가 남긴 `.DS_Store` · `._*` 가 든 남은 잠금도 사람이 지울 때까지 3 이다.
+
+## [10.1.0] — 2026-11-29
+
+호출 이름(`/spec-distill:epic-conductor` 등 slash 명령 · skill 이름)은 그대로다.
+
+### Added
+- `scripts/conductor_sync.py` — 지휘 걸음 1(맞추기)을 명령 하나로 돈다. 구간마다 한 줄, 이상이 있는 구간만 원문을 낸다. 상태 보기의 닿는 것 정보 줄(예약 겹침 · 바꾼 파일 겹침 · 기본 브랜치의 움직임 · 도는 스위트)은 이상일 때도 개수와 다시 볼 명령으로만 내고, 끝 묶음의 머지 뒤 일이 남은 에픽(걸음 6)은 걸음 6 이 치우는 줄(worktree 자원 · 살아 있는 agent · 끝나지 않은 작업)로만 센다. 표지를 잡을 때 원장이 낸 알림은 표지 구간의 원문으로 낸다. 상태 브랜치를 꺼 둔 레포(`state_branch: 끔`)에서는 그 구간이 「꺼져 있다」 한 줄이다.
+- `scripts/conductor_toc.py` — 지휘 차례의 걸음 표를 읽어 지시서 경로를 낸다(`files` · `step`).
+- 걸음 지시서 열 파일 — `references/conducting-step-1.md` ~ `conducting-step-7.md` · `conducting-resume.md` · `conducting-team.md` · `conducting-manual.md`.
+- 원장 명령(`conductor_ledger.py`)이 `--session` 을 생략하면 세션 번호를 스스로 읽는다.
+
+### Changed
+- 지휘 절차서(`references/conducting.md`)가 차례가 됐다 — 걸음 표와 걸음마다의 지시서 경로만 두고 본문은 걸음 지시서로 옮겼다.
+- 지휘자 skill 이 진입에서 맞추기 명령 하나와 차례만 읽는다.
+- 병렬 답 줄의 시각을 날짜 칸에 붙이지 않고 날짜 다음 칸에 따로 둔다 — 여러 설계문서 사이의 순서는 날짜와 그 시각으로 정한다.
+- 지휘자를 부르지 않고 진행하는 손 절차는 `references/conducting-manual.md` 로 자리를 옮겼다.
+
+## [10.0.0] — 2026-11-26
+
+### Changed
+- 통째 끄기 변수가 켜져 있으면 진입 skill 이 계속할지 한 번 묻는다. 「계속한다」 를 고를 때만 간다. 물을 수 없거나 답이 없으면 멈춘다.
+- `spec-review` 진입 검사의 옛 토큰 알림이 설계문서 리뷰를 끄는 길로 `/spec-distill:spec-review` 를 부르지 않는 것과 Claude Code 의 플러그인 끄기를 권한다.
+- 문서 리뷰 엔진이 모델 판단으로 건너뛴 재비판의 사유를 「모델 판단」 으로 적는다 — 경고 줄은 `(doc-recritic: 모델 판단, skipped)` 가 된다.
+
+### Removed
+- 끄기 변수 은퇴 — 더 듣지 않는다.
+- `DEVBREW_SPEC_DISTILL_DISABLE` — 대신: Claude Code 의 플러그인 끄기(`/plugin` · `claude plugin disable` · 설정의 `enabledPlugins`) — 새 세션부터 먹는다
+- `DEVBREW_SPEC_DISTILL_DISABLE_RECRITIC` — 대신: 없음 — 작은 일에서 건너뛰는 것은 모델 판단이 이유를 적고 한다
+- `DEVBREW_SPEC_DISTILL_DISABLE_BRIEF_REVIEW` — 대신: 없음 — 첫 검토는 늘 돈다. 작은 일에서 재비판 · codex · 읽어 보기를 건너뛰는 것은 모델 판단이 이유를 적고 한다
+- `DEVBREW_SPEC_DISTILL_DISABLE_WORKTREE` — 대신: 질문에 「아니오」 로 답한다
+- `DEVBREW_SPEC_DISTILL_DESIGN_MODE_DISABLE` — 대신: `/spec-distill:spec-review` 를 부르지 않는다
+- `DEVBREW_SKIP_HOOKS=spec-distill:review-entry` — 대신: `/spec-distill:spec-review` 를 부르지 않는다
+- `DEVBREW_QUALITY_GATES_DISABLE_WEB` — 대신: `DEVBREW_SPEC_DISTILL_DISABLE_WEB`
+- `DEVBREW_SKIP_HOOKS=spec-distill:statusline` — 대신: 상태줄 설정을 지운다
+- `DEVBREW_SKIP_HOOKS=spec-distill:SessionEnd` · `DEVBREW_SKIP_HOOKS=spec-distill:session-end-cleanup` — 대신: 유예 시간 `DEVBREW_SPEC_DISTILL_TTL_HOURS` 를 크게 준다
+- `DEVBREW_SKIP_HOOKS=spec-distill:spec-distill-gc` — 대신: 유예 시간 `DEVBREW_SPEC_DISTILL_TTL_HOURS` 를 크게 준다
+- 위 두 줄의 정리 끄기를 켜 둔 사용자는 정리가 다시 돈다 — 지워지는 것은 문서가 사라진 리뷰 원장과, `state.local.md` 가 없고 유예 시간이 지난 옛 세션 폴더다. 미루려면 유예 시간 `DEVBREW_SPEC_DISTILL_TTL_HOURS` 를 크게 준다.
+- 진입 사전 검사(`scripts/entry_preflight.py`)의 통째 끄기 판정 — `disabled` 감시줄과 `switch_name` 갈래. 끄기 변수가 켜져 있어도 사전 검사는 `ok` 감시줄을 낸다.
+- 진입 skill 의 통째 끄기 판독 표 행.
+- 끄기 판정 정본 `kill_switch_active.py` 의 사본(`scripts/kill_switch_active.py`)과 지도 · 원장 정리, `spec-review` 진입 검사(`review_entry.py`)의 스위치 갈래.
 
 ## [9.3.5] — 2026-11-27
 

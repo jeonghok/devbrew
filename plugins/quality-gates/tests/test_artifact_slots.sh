@@ -97,7 +97,7 @@ assert_contains "$sig" "changed: true" "변경 신호는 대상 파일의 변경
 printf 'x\n' >> "$MS"
 assert_eq "$(cd "$R" && bash "$PLUGIN_ROOT/scripts/artifact_change_signal.sh" doc.md)" "$sig" "몫 폴더의 파일이 바뀌어도 변경 신호는 같다"
 assert_contains "$sig_before" "changed: false" "고치기 전 변경 신호(양의 짝)"
-( cd "$R" && env -u DEVBREW_QUALITY_GATES_DISABLE -u DEVBREW_QUALITY_GATES_DISABLE_CRITIQUE bash "$PLUGIN_ROOT/scripts/artifact_commit.sh" doc.md "critique(round 1): t" ) >/dev/null 2>&1
+( cd "$R" && bash "$PLUGIN_ROOT/scripts/artifact_commit.sh" doc.md "critique(round 1): t" ) >/dev/null 2>&1
 assert_eq "$(git -C "$R" show --name-only --format= HEAD)" "doc.md" "라운드 커밋 파일은 대상 하나 — 몫 폴더의 파일이 없다"
 
 note "── dispatch_path_tag"
