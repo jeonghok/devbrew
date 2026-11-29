@@ -28,6 +28,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from typing import List, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -320,8 +321,27 @@ def _read_questions(rd: str) -> Optional[dict]:
     return data
 
 
+def _write_atomic(path: str, text: str) -> None:
+    """같은 폴더의 새 임시 파일(O_EXCL — 링크를 따라가지 않는다)에 쓰고 fsync 한 뒤 바꿔치기한다.
+    어느 걸음에서든 실패하면 임시 파일을 지우고 OSError 를 다시 던진다 — 앞 파일은 바이트 그대로 남는다."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".",
+                               prefix=os.path.basename(path) + ".tmp.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", errors=UNWRITABLE) as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def _write_questions(rd: str, data: dict) -> None:
-    _write(_path(rd, QUESTIONS), yaml.safe_dump(data, allow_unicode=True, sort_keys=False))
+    _write_atomic(_path(rd, QUESTIONS), yaml.safe_dump(data, allow_unicode=True, sort_keys=False))
 
 
 # ---------------------------------------------------------------- 돌려주는 꼴
@@ -1650,12 +1670,25 @@ def _failed_notices(failed: List[tuple]) -> List[str]:
     return lines
 
 
-def _save_record(rd: str, data: Optional[dict], notices: List[str]) -> None:
-    """record 의 공시 · 표지를 거르기 결과에 남겨 render 가 result.md 에 보이게 한다."""
+PRE_COMMIT_FAILED = "질문 기록을 쓰지 못해 답 파일 %d개를 커밋하지 않았다 — %s(파일은 남겼다)"
+OVERWRITE_FAILED = "질문 기록에 커밋 결과를 적지 못했다 — %s"
+
+
+def _try_write_questions(rd: str, data: dict) -> Optional[str]:
+    """질문 기록을 쓴다 — 쓰지 못하면 그 사유(`strerror`, 없으면 예외 이름을 한 줄로), 아니면 None."""
+    try:
+        _write_questions(rd, data)
+    except OSError as exc:
+        return _one_line(exc.strerror or type(exc).__name__)
+    return None
+
+
+def _save_record(rd: str, data: Optional[dict], notices: List[str]) -> Optional[str]:
+    """record 의 공시 · 표지를 거르기 결과에 남겨 render 가 result.md 에 보이게 한다 — 쓰지 못하면 그 사유."""
     if data is None:
-        return
+        return None
     data["record_notices"] = list(data.get("record_notices") or []) + notices
-    _write_questions(rd, data)
+    return _try_write_questions(rd, data)
 
 
 def _keep_typed(record: dict, entry: dict) -> None:
@@ -1718,10 +1751,10 @@ def _input_notices(parsed: dict, known: dict, asked: List[dict], text: Optional[
 
 
 def _record(args) -> tuple:
-    """(공시 줄들, 기록한 답 파일 수)."""
+    """(공시 줄들, 쓴 답 파일 수, 종료 코드). 질문 기록 쓰기가 실패한 두 갈래(커밋 앞 · 커밋 결과 덧쓰기)만 1."""
     plan = _read_plan(args.rd)
     if plan is not None and plan["mode"] == "range":
-        return [], 0
+        return [], 0, 0
     data = _read_questions(args.rd)
     if data is not None:
         data["record_ran"] = True   # render 가 「묻기 전에 끝남」 과 「답하지 않음」 을 가른다
@@ -1760,13 +1793,11 @@ def _record(args) -> tuple:
         for record, picked, _why in own:
             failed.append((record, picked, blocked))
         notices = ["답을 기록하지 못했다 — " + blocked] + notices + _failed_notices(failed)
-        _save_record(args.rd, data, notices)
-        return notices, 0
+        return _single_write(args.rd, notices, _save_record(args.rd, data, notices))
 
     if not good:
         notices += _failed_notices(own)
-        _save_record(args.rd, data, notices)
-        return notices, 0
+        return _single_write(args.rd, notices, _save_record(args.rd, data, notices))
     answers_dir = cfg["answers_dir"]
     target = _review_target(args.repo, answers_dir)
     now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
@@ -1793,29 +1824,47 @@ def _record(args) -> tuple:
             failed.append((record, answer, write_error or "답 파일이 없다"))
     notices += _failed_notices(failed + own)
     data["record_notices"] = list(data.get("record_notices") or []) + notices
-    if paths:
-        sha, commit_error = ia.commit_answer_files(args.repo, paths,
-                                                   COMMIT_MESSAGE % len(paths))
-        if sha:
-            data["commit"] = sha
-            line = "답 파일 %d개를 커밋했다(%s)" % (len(paths), sha)
-        else:
-            data["commit"] = "failed — " + commit_error
-            line = "답 파일을 커밋하지 못했다 — %s(파일은 남겼다)" % commit_error
-    else:
+    if not paths:
+        # 답 파일이 하나도 생기지 않았다 — 커밋하지 않으니 질문 기록은 한 번만 쓴다.
         data["commit"] = "failed — " + (write_error or "답 파일이 없다")
-        line = "답 파일을 쓰지 못했다 — %s" % (write_error or "답 파일이 없다")
+        data["commit_line"] = "답 파일을 쓰지 못했다 — %s" % (write_error or "답 파일이 없다")
+        notices.append(data["commit_line"])
+        return _single_write(args.rd, notices, _try_write_questions(args.rd, data))
+    # 커밋 앞 기록 — 답 · 상태 · 직접 쓴 글 · 공시 · 답 기록 걸음이 돌았다는 표시를 싣고 커밋 결과는 비운다.
+    # 이 쓰기가 실패하면 커밋하지 않는다(질문 기록은 거르기 결과 그대로 — record_ran 이 없다).
+    data["commit"] = ""
+    data.pop("commit_line", None)
+    why = _try_write_questions(args.rd, data)
+    if why is not None:
+        return notices + [PRE_COMMIT_FAILED % (len(paths), why)], len(paths), 1
+    sha, commit_error = ia.commit_answer_files(args.repo, paths, COMMIT_MESSAGE % len(paths))
+    if sha:
+        data["commit"] = sha
+        line = "답 파일 %d개를 커밋했다(%s)" % (len(paths), sha)
+    else:
+        data["commit"] = "failed — " + commit_error
+        line = "답 파일을 커밋하지 못했다 — %s(파일은 남겼다)" % commit_error
     data["commit_line"] = line
     notices.append(line)
-    _write_questions(args.rd, data)
-    return notices, len(paths)
+    # 커밋 결과 덧쓰기 — commit · commit_line 만 바뀐다. 실패하면 커밋 앞 기록이 바이트 그대로 남는다.
+    why = _try_write_questions(args.rd, data)
+    if why is not None:
+        return notices + [OVERWRITE_FAILED % why], len(paths), 1
+    return notices, len(paths), 0
+
+
+def _single_write(rd: str, notices: List[str], why: Optional[str]) -> tuple:
+    """답 파일 없이 한 번만 쓴 실행의 돌려주는 값 — 그 쓰기가 실패했으면 커밋 앞 쓰기 실패 줄(답 파일 0개)과 1."""
+    if why is not None:
+        return notices + [PRE_COMMIT_FAILED % (0, why)], 0, 1
+    return notices, 0, 0
 
 
 def cmd_record(args) -> int:
-    notices, count = _record(args)
+    notices, count, rc = _record(args)
     _emit(notices)
     print("record: %d" % count)
-    return 0
+    return rc
 
 
 # ---------------------------------------------------------------- render
@@ -2165,7 +2214,9 @@ def _parser() -> argparse.ArgumentParser:
                        description="입력 꼴: 「%s<번호>%s<정체>%s<의도다|잘못 골랐다|지금은 모르겠다|typed>」 "
                                    "머리 줄 뒤 다음 머리 전까지가 답 원문. 번호 · 정체가 묻는 질문과 맞지 "
                                    "않는 머리 · 같은 번호로 더 나온 머리와 그 아래 글은 어디에도 싣지 "
-                                   "않는다. 범위 모드면 아무것도 쓰지 않는다. 마지막 줄 「record: <n>」. rc 0."
+                                   "않는다. 범위 모드면 아무것도 쓰지 않는다. 마지막 줄 「record: <n>」. "
+                                   "두 실패 갈래(커밋 앞 질문 기록 쓰기 실패 · 커밋 결과 덧쓰기 실패)만 "
+                                   "rc 1, 그 밖은 rc 0."
                                    % (HEADER, ID_SEP, PICK_SEP))
     p.add_argument("--rd", required=True, help="qg 세션 폴더")
     p.add_argument("--repo", required=True, help="리포 루트(답 파일을 쓰고 커밋할 곳)")

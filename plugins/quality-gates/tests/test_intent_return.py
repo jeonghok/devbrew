@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -883,7 +884,237 @@ class TestAnswerInput(unittest.TestCase):
                 tic._git(self.repo, "reset", "--hard", "-q", "HEAD~1")
 
 
-STATE_DOC = tic.REFERENCE.parent / "state-file-format.md"
+NOSPACE = "No space left on device"
+QFILE = "intent-questions.yaml"
+
+
+def _fail_nth(real, nth, keep=None, target=None):
+    """real 을 감싸 nth 번째 호출(target 이 있으면 대상 파일 이름이 그것인 호출만 센다)에 디스크 참 실패를 낸다.
+    keep 이 있으면 실패 직전에 그 함수를 부른다(그때의 질문 기록 바이트를 잡는다)."""
+    calls = []
+
+    def fake(*args, **kwargs):
+        if target is None or os.path.basename(str(args[1])) == target:
+            calls.append(args)
+            if len(calls) == nth:
+                if keep:
+                    keep()
+                raise OSError(28, NOSPACE)
+        return real(*args, **kwargs)
+    return fake
+
+
+class TestRecordOrder(unittest.TestCase):
+    """질문 기록 — 커밋 앞 원자 쓰기 · 커밋 뒤 커밋 결과만 덧쓰기 · 두 실패 갈래의 화면 줄과 종료 코드
+    (§1 · AC3 · AC23 · AC24 · AC25). 쓰기 실패는 같은 프로세스의 `main` 에 표준 라이브러리 호출로 넣는다."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = os.path.join(self.tmp.name, "repo")
+        os.makedirs(self.repo)
+        tic._git_repo(self.repo)
+        self.rd = os.path.join(self.tmp.name, "rd")
+        os.makedirs(self.rd)
+
+    def tearDown(self):
+        os.chmod(self.rd, 0o755)
+        self.tmp.cleanup()
+
+    def _asked(self, cands):
+        tic._filter_rd(self.rd)
+        tic._write(tic._out(cands), self.rd, "intent-critic-1.txt")
+        p = tic._cli("filter", "--rd", self.rd)
+        self.assertEqual(tic._last(p), "intent-ask: %d" % len(cands))
+        return [(q["n"], q["id"]) for q in tic._by_state(self.rd, "ask")]
+
+    def _head(self, q, pick):
+        return "=== n: %d · id: %s · pick: %s\n" % (q[0], q[1], pick)
+
+    def _run(self, text, *patches):
+        """`main(["record", …])` 을 같은 프로세스에서 — (rc, 표준 출력 줄들). 예외가 새면 시험이 죽는다."""
+        path = os.path.join(self.tmp.name, "answers.txt")
+        tic._write(text, path)
+        out = io.StringIO()
+        with contextlib.ExitStack() as stack:
+            for patch in patches:
+                stack.enter_context(patch)
+            stack.enter_context(contextlib.redirect_stdout(out))
+            rc = ic.main(["record", "--rd", self.rd, "--repo", self.repo, "--answers", path])
+        return rc, out.getvalue().splitlines()
+
+    def _replace_fails(self, nth, keep=None):
+        return mock.patch("os.replace", side_effect=_fail_nth(os.replace, nth, keep, QFILE))
+
+    def _fsync_fails(self, nth, keep=None):
+        return mock.patch("os.fsync", side_effect=_fail_nth(os.fsync, nth, keep))
+
+    def _qbytes(self):
+        return Path(self.rd, QFILE).read_bytes()
+
+    def _head_sha(self):
+        return tic._git(self.repo, "rev-parse", "HEAD").stdout.strip()
+
+    def _short_sha(self):
+        return tic._git(self.repo, "rev-parse", "--short", "HEAD").stdout.strip()
+
+    def _ans_files(self):
+        d = os.path.join(self.repo, ANS_DIR)
+        return sorted(os.listdir(d)) if os.path.isdir(d) else []
+
+    def _ignore_answers(self):
+        tic._write(ANS_DIR + "/\n", self.repo, ".gitignore")
+
+    def test_pre_commit_record_has_rows_and_empty_commit(self):   # AC3
+        qs = self._asked([tic._q("D1"), tic._q("D2", kind="기본값", weight="동작"),
+                          tic._q("D3", kind="기본값", weight="동작")])
+        text = (self._head(qs[0], "typed") + "의도다 — 이유\n"
+                + "=== n: %d · id: 틀린#정체#방향 · pick: 잘못 골랐다\n" % qs[2][0])
+        before = self._head_sha()
+        rc, _lines = self._run(text, self._replace_fails(2))
+        self.assertEqual(rc, 1)
+        self.assertNotEqual(self._head_sha(), before)   # 커밋은 됐다 — 덧쓰기만 실패
+        data = tic._questions(self.rd)
+        rows = {}
+        for record in data["questions"]:
+            rows[record["n"]] = record
+        first, second, third = rows[qs[0][0]], rows[qs[1][0]], rows[qs[2][0]]
+        self.assertEqual((first["state"], first["answer"], first["answer_text"]),
+                         ("answered", "의도다", ["의도다 — 이유"]))
+        self.assertEqual(first["file"], ANS_DIR + "/" + self._ans_files()[0])
+        self.assertEqual(second["state"], "ask")
+        self.assertNotIn("file", second)
+        self.assertEqual((third["state"], third["failed_answer"], third["failure"]),
+                         ("ask", "잘못 골랐다", MISMATCH))
+        self.assertTrue(third["record_failed"])
+        self.assertIs(data["record_ran"], True)
+        self.assertEqual(data["commit"], "")
+        self.assertNotIn("commit_line", data)
+        self.assertIn(MISMATCH + " 1개", data["record_notices"])
+
+    def test_post_commit_overwrite_failure(self):   # AC3
+        qs = self._asked([tic._q("D1")])
+        listing = sorted(os.listdir(self.rd))
+        rc, lines = self._run(self._head(qs[0], "의도다"), self._replace_fails(2))
+        self.assertEqual(rc, 1)
+        self.assertEqual(lines[-3:], ["답 파일 1개를 커밋했다(%s)" % self._short_sha(),
+                                      "질문 기록에 커밋 결과를 적지 못했다 — " + NOSPACE,
+                                      "record: 1"])
+        # 임시 파일 · 커밋 표지 파일 같은 새 파일이 없다.
+        self.assertEqual(sorted(os.listdir(self.rd)), listing)
+
+    def test_post_commit_overwrite_failure_after_commit_failure(self):   # AC3 · AC25
+        qs = self._asked([tic._q("D1")])
+        self._ignore_answers()
+        rc, lines = self._run(self._head(qs[0], "의도다"), self._replace_fails(2))
+        self.assertEqual(rc, 1)
+        self.assertEqual(lines[-3:], ["답 파일을 커밋하지 못했다 — 답 자리를 git 이 무시한다(파일은 남겼다)",
+                                      "질문 기록에 커밋 결과를 적지 못했다 — " + NOSPACE,
+                                      "record: 1"])
+
+    def test_commit_failure_rows_answered(self):   # AC25
+        qs = self._asked([tic._q("D1")])
+        self._ignore_answers()
+        rc, lines = self._run(self._head(qs[0], "의도다"))
+        self.assertEqual(rc, 0)
+        line = "답 파일을 커밋하지 못했다 — 답 자리를 git 이 무시한다(파일은 남겼다)"
+        self.assertEqual(lines[-2:], [line, "record: 1"])
+        data = tic._questions(self.rd)
+        self.assertEqual((data["questions"][0]["state"], data["questions"][0]["answer"]),
+                         ("answered", "의도다"))
+        self.assertEqual((data["commit"], data["commit_line"]),
+                         ("failed — 답 자리를 git 이 무시한다", line))
+
+    def test_pre_commit_write_fails_no_commit(self):   # AC24
+        qs = self._asked([tic._q("D1")])
+        before, old = self._head_sha(), self._qbytes()
+        listing = sorted(os.listdir(self.rd))
+        rc, lines = self._run(self._head(qs[0], "의도다"), self._replace_fails(1))
+        self.assertEqual(rc, 1)
+        self.assertEqual(lines[-2:], ["질문 기록을 쓰지 못해 답 파일 1개를 커밋하지 않았다 — "
+                                      + NOSPACE + "(파일은 남겼다)", "record: 1"])
+        self.assertEqual(self._head_sha(), before)
+        self.assertEqual(len(self._ans_files()), 1)
+        self.assertEqual(tic._git(self.repo, "ls-files", "--", ANS_DIR).stdout, "")
+        self.assertEqual(self._qbytes(), old)
+        self.assertNotIn("record_ran", tic._questions(self.rd))
+        self.assertEqual(sorted(os.listdir(self.rd)), listing)
+
+    def test_pre_commit_write_fails_without_answer_files(self):   # AC24 끝 문장
+        # 받은 답 없음(머리 줄 없는 입력) · 기록하지 않는 갈래(설정 못 읽음) — 둘 다 한 번만 쓰는 쓰기다.
+        for case in ("no-header", "blocked"):
+            with self.subTest(case=case):
+                shutil.rmtree(self.rd)
+                os.makedirs(self.rd)
+                qs = self._asked([tic._q("D1")])
+                text = "그냥 글\n"
+                if case == "blocked":
+                    os.remove(os.path.join(self.rd, "intent-config.txt"))
+                    text = self._head(qs[0], "의도다")
+                old = self._qbytes()
+                rc, lines = self._run(text, self._replace_fails(1))
+                self.assertEqual(rc, 1)
+                self.assertEqual(lines[-2:], ["질문 기록을 쓰지 못해 답 파일 0개를 커밋하지 않았다 — "
+                                              + NOSPACE + "(파일은 남겼다)", "record: 0"])
+                self.assertEqual(self._qbytes(), old)
+                self.assertEqual(self._ans_files(), [])
+
+    def test_atomic_write_keeps_previous_bytes(self):   # AC23
+        qs = self._asked([tic._q("D1")])
+        listing = sorted(os.listdir(self.rd))
+        old = self._qbytes()
+        before = self._head_sha()
+        # 여는 단계 실패 — 세션 폴더에 새 파일을 만들 수 없다.
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            self.skipTest("root 는 쓰기 권한을 막을 수 없다")
+        os.chmod(self.rd, 0o555)
+        try:
+            rc, lines = self._run(self._head(qs[0], "의도다"))
+        finally:
+            os.chmod(self.rd, 0o755)
+        self.assertEqual(rc, 1)
+        self.assertEqual(lines[-2], "질문 기록을 쓰지 못해 답 파일 1개를 커밋하지 않았다 — "
+                                    "Permission denied(파일은 남겼다)")
+        self.assertEqual((self._qbytes(), sorted(os.listdir(self.rd))), (old, listing))
+        self.assertEqual(self._head_sha(), before)
+        # 쓰는 도중 실패 — 커밋 앞 쓰기의 fsync.
+        shutil.rmtree(os.path.join(self.repo, "docs"))
+        rc, lines = self._run(self._head(qs[0], "의도다"), self._fsync_fails(1))
+        self.assertEqual(rc, 1)
+        self.assertEqual((self._qbytes(), sorted(os.listdir(self.rd))), (old, listing))
+        self.assertEqual(self._head_sha(), before)
+        # 커밋 앞 기록이 있는 상태에서 덧쓰기 도중 실패 — 커밋 앞 기록이 바이트 그대로 남는다.
+        shutil.rmtree(os.path.join(self.repo, "docs"))
+        caught = []
+        rc, lines = self._run(self._head(qs[0], "의도다"),
+                              self._fsync_fails(2, keep=lambda: caught.append(self._qbytes())))
+        self.assertEqual(rc, 1)
+        self.assertEqual(lines[-2], "질문 기록에 커밋 결과를 적지 못했다 — " + NOSPACE)
+        self.assertEqual(len(caught), 1)
+        self.assertEqual(self._qbytes(), caught[0])
+        self.assertNotEqual(caught[0], old)
+        self.assertEqual(tic._questions(self.rd)["commit"], "")
+        self.assertEqual(sorted(os.listdir(self.rd)), listing)
+
+    def test_blocked_single_write_has_record_ran(self):   # 과제 사이 이음매(Task 4 · 5 가 읽는 신호)
+        for missing in ("intent-plan.txt", "intent-config.txt"):
+            with self.subTest(missing=missing):
+                shutil.rmtree(self.rd)
+                os.makedirs(self.rd)
+                qs = self._asked([tic._q("D1")])
+                os.remove(os.path.join(self.rd, missing))
+                rc, _lines = self._run(self._head(qs[0], "의도다"))
+                self.assertEqual(rc, 0)
+                data = tic._questions(self.rd)
+                self.assertIs(data["record_ran"], True)
+                self.assertEqual(data["commit"], "-")
+
+    def test_state_values_unchanged(self):   # AC3
+        self.assertEqual(ic.QUESTION_STATES,
+                         ("답함", "답 기록 실패", "답하지 않음", "묻지 않음", "상한 넘어 남김"))
+        self.assertEqual(ic.RETURN_OUTCOMES, ("questions", "none", "no-evidence", "all-filtered"))
+
+
+STATE_DOC =tic.REFERENCE.parent / "state-file-format.md"
 # 상태 문서에서 칸 목록을 싣는 일곱 줄의 머리(글자 그대로 — 뒤는 백틱 토큰만).
 DOC_HEADS = (
     "- 머리 칸(차례대로):",
