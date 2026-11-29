@@ -1,5 +1,6 @@
 """R7 §2-2 · §2-4 — ledger_marker.py (AC7 · AC8 의 모듈 쪽)."""
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,7 +28,9 @@ def ledger(d: Path, rnd: int):
 
 class MarkerTest(unittest.TestCase):
     def setUp(self):
-        self.d = Path(tempfile.mkdtemp()) / "k"
+        base = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(base), True)
+        self.d = base / "k"
         self.d.mkdir()
 
     def m(self, sub, sid):
@@ -155,7 +158,9 @@ class MarkerTest(unittest.TestCase):
 
 class ResumeNoteTest(unittest.TestCase):
     def setUp(self):
-        self.d = Path(tempfile.mkdtemp()) / "k"
+        base = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(base), True)
+        self.d = base / "k"
 
     def note(self, sid):
         return run("resume-note", "--dir", str(self.d), "--session", sid)

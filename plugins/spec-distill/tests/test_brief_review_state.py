@@ -8,6 +8,7 @@ AC15(degradation record 4필드 + 닫힌 enum + append-only). 단계·재리뷰 
 Run: cd plugins/spec-distill/tests && python3 -m unittest test_brief_review_state -v
 """
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -255,6 +256,7 @@ class TestDegradationLedgerValueValidation(unittest.TestCase):
 
     def _state(self, degrade_line: str) -> Path:
         d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(d), True)
         p = d / "state.local.md"
         p.write_text(
             "---\n"
