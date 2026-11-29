@@ -74,7 +74,7 @@ def _is_shallow(top) -> bool:
 
 def _in_history(top, commit: str, rel: str) -> Optional[bool]:
     """그 커밋까지의 이력에서 그 경로가 한 번이라도 있었다 — 있었으면 True · 없었으면 False · git 실패 None."""
-    rc, out = git_bytes(top, "log", "-1", "--format=%H", commit, "--", ":(literal)" + rel)
+    rc, out = git_bytes(top, "log", "-1", "--full-history", "--format=%H", commit, "--", ":(literal)" + rel)
     if rc != 0:
         return None
     return bool(out.strip())

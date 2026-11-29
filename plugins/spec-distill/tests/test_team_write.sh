@@ -1684,6 +1684,25 @@ gx "$SRC" merge-base --is-ancestor "$kept_commit" refs/remotes/origin/HEAD && ok
 plant "$SRC" "$SRCO" docs/x/kept-seed.audit.md "$kept_commit" 7 7
 assert_eq "$(srccheck)" "0" "AC1 넣었다 지운 기록 · 기준 이력에 있던 기록: rc 0(양성 짝)"
 cp "$T/src.o" "$SRCO"
+# 양성 짝 — 넣었다 지운 브랜치가 머지 커밋으로 기준에 들어간 뒤에는 그 기록의 커밋이 기준 이력에 있어 지나간다(이력 줄이기가 그 커밋을 가리면 안 된다)
+gx "$SRC" checkout -q -b merged-side refs/remotes/origin/HEAD
+mkdir -p "$SRC/docs/x"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 머지된 브랜치의 framing 말\n' > "$SRC/docs/x/merged-seed.audit.md"
+gx "$SRC" add -- docs/x/merged-seed.audit.md && gx "$SRC" commit -qm merged-seed
+merged_add="$(gx "$SRC" rev-parse HEAD)"
+gx "$SRC" rm -q -- docs/x/merged-seed.audit.md && gx "$SRC" commit -qm merged-seed-removed
+gx "$SRC" checkout -q --detach refs/remotes/origin/HEAD
+gx "$SRC" merge -q --no-ff --no-edit merged-side
+gx "$SRC" push -q origin HEAD:main
+gx "$SRC" checkout -q "$br"
+gx "$SRC" merge -q --no-edit refs/remotes/origin/main
+gx "$SRC" branch -q -D merged-side
+assert_eq "$(gx "$SRC" rev-list --parents -n 1 refs/remotes/origin/HEAD | wc -w | tr -d ' ')" "3" "픽스처: 기준의 끝이 머지 커밋이다"
+gx "$SRC" merge-base --is-ancestor "$merged_add" refs/remotes/origin/HEAD && ok "픽스처: 넣은 커밋이 기준 이력에 있다" || no "픽스처: 넣은 커밋이 기준 이력에 없다"
+[ ! -e "$SRC/docs/x/merged-seed.audit.md" ] && ok "픽스처: 그 기록이 HEAD 에 없다" || no "픽스처: 그 기록이 HEAD 에 남았다"
+plant "$SRC" "$SRCO" docs/x/merged-seed.audit.md "$merged_add" 7 7
+assert_eq "$(srccheck)" "0" "AC1 넣었다 지운 기록 · 머지 커밋으로 기준에 들어간 뒤: rc 0(양성 짝)"
+cp "$T/src.o" "$SRCO"
 # b20 새 폴더 · 새 이름 꼴 결과물 — 글자 대조로 받는다
 fresh nf
 NF="$T/nf"
