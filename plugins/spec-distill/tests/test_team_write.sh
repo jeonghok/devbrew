@@ -1918,13 +1918,14 @@ assert_contains "$(cat "$T/chk.txt")" "--base <그 커밋>" "AC4 이력에도 �
 # I1 — git log 출력에 낱말이 섞여도(log.showSignature 꼴) 그 낱말을 커밋으로 읽지 않는다. 낱말 이름의 태그가 기준 이력 밖 커밋(위조)을 가리킨다
 gx "$SRC" tag signature "$side_commit"
 mkdir -p "$T/fg3" "$T/fg4"
-printf '#!/bin/sh\nL= N=\nfor a in "$@"; do [ "$a" = log ] && L=1; [ "$a" = --no-show-signature ] && N=1; done\n[ -n "$L" ] && [ -z "$N" ] && echo signature\nexec "%s" "$@"\n' "$REALGIT" > "$T/fg3/git"
+printf '#!/bin/sh\nL= N=\nfor a in "$@"; do [ "$a" = log ] && L=1; [ "$a" = --no-show-signature ] && N=1; done\n[ -n "$L" ] && [ -n "$N" ] && echo seen >> "%s/seen"\n[ -n "$L" ] && [ -z "$N" ] && echo signature\nexec "%s" "$@"\n' "$T/fg3" "$REALGIT" > "$T/fg3/git"
 printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = log ] && echo signature; done\nexec "%s" "$@"\n' "$REALGIT" > "$T/fg4/git"
 chmod +x "$T/fg3/git" "$T/fg4/git"
 srccheckp() { (cd "$T/src" && PATH="$1:$PATH" python3 "$S/team_layout.py" check --roadmap "${RD}src/roadmap.md") > "$T/chk.txt" 2>&1; echo $?; }
 assert_eq "$(gx "$SRC" rev-parse --verify -q "signature^{commit}")" "$side_commit" "픽스처: 낱말 signature 는 기준 이력 밖 위조 커밋을 가리킨다"
 assert_eq "$(srccheckp "$T/fg3")" "3" "I1 서명 줄이 섞인 log 출력(--no-show-signature 없이 부르면): 위조는 rc 3 그대로"
 assert_not_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "I1 서명 줄 · 플래그: 이력 밖 커밋을 이력의 판으로 받지 않는다"
+[ -s "$T/fg3/seen" ] && ok "I1 서명 줄 · 플래그: 이력 대조의 git log 에 --no-show-signature 가 붙는다" || no "I1: 이력 대조의 git log 에 --no-show-signature 가 없다"
 assert_eq "$(srccheckp "$T/fg4")" "3" "I1 log 출력에 커밋 번호 아닌 줄이 항상 섞임: 위조는 rc 3 그대로"
 assert_not_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "I1 번호 아닌 줄: 이력 밖 커밋을 이력의 판으로 받지 않는다"
 gx "$SRC" tag -d signature > /dev/null
