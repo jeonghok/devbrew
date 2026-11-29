@@ -1407,7 +1407,7 @@ copy_is_own() {   # copy_is_own <사본 A> <사본 R> <이름> — R 의 origin 
 }
 
 # mkfix 가 주는 A · R 은 견본의 사본이다 — 사본끼리, 사본과 견본이 상태를 나누지 않는다.
-# 목록 맨 끝에 두어 앞 케이스들이 견본에 커밋 · worktree · 파일 변경을 남겼는지도 본다.
+# 목록 맨 끝에 두어 앞 케이스들이 견본의 HEAD 를 옮겼는지(커밋) · 작업 트리를 바꿨는지 · worktree 를 등록했는지도 본다.
 case_mkfix_copies_are_isolated() {
   echo "[mkfix 사본 — 사본끼리 · 견본과 상태를 나누지 않는다]"
   local a1 r1 c
