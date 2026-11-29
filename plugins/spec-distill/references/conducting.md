@@ -10,6 +10,8 @@
 
 읽는 규칙 — 걸음에 들어설 때 그 걸음의 지시서를 읽는다. 이 대화에서 이미 읽은 지시서는 다시 읽지 않는다. 압축이나 비우기 뒤에는 읽은 것으로 치지 않는다. 차례가 이름 붙이는 파일은 지금 있는 것 전부다.
 
+돌아온 첫 턴 — 돌고 있는 일을 기다리거나 할 일 없이 멈춰 있다가 사용자 글을 받은 첫 턴에는 답하기 전에 자리 글 보기(`python3 "<SD>"/scripts/conductor_note.py show --roadmap <로드맵>`)로 지난 시간을 보고 이어 갈지 새로 시작할지를 먼저 말한다 — 지난 시간 보기가 표지 다시 잡기보다 먼저다. 얼마가 오래인지는 리더가 정해 밝힌다.
+
 - `<SD>` 는 spec-distill 플러그인 폴더의 절대경로, `<로드맵>` 은 로드맵 파일의 레포 루트 기준 경로, `<세션>` 은 `python3 "<SD>"/scripts/state_path.py session-id` 의 값이다. `ledger <명령>` 은 `python3 "<SD>"/scripts/conductor_ledger.py <명령>` 을 줄인 것이다. `<설계문서>` 는 그 에픽 worktree 안 설계문서의 절대경로다 — `ledger record` · `ledger write-sections` · `ledger flush` 는 상대경로를 지금 작업 폴더 기준으로 풀어서, 메인 체크아웃에서 부르면 다른 사본을 고친다. 기계 상태 자원 폴더는 `ledger resource-dir --roadmap <로드맵> --kind tmp|relay|report --name <이름>` 이 만들고 경로를 낸다 — 만든 것은 `## 자원` 에 적고, 끝나면 `ledger cleanup` 이 확인 없이 지운다. 「에픽 worktree」 는 그 에픽 브랜치가 지금 서 있는 worktree 다 — 하위 agent 가 자기 격리 worktree 에서 그 브랜치에 섰으면(걸음 3 의 「하위 agent 의 자리」) 그 worktree 다.
 - 레포마다 다른 값은 박지 않고 읽는다 — 기본 브랜치는 `origin/HEAD`, 브랜치 이름은 로드맵 블록의 `브랜치:`, 설계문서 · 계획 폴더 · 테스트 명령 · 리뷰 모델(`specs_dir` · `plans_dir` · `test_command` · `review_model`)은 해결자(`repo_defaults.py get`)가 로드맵 · 레포 설정 파일 · 기본값에서 낸다.
 - 하위에게 보내는 글은 같은 폴더 `conductor-dispatch.md` 의 틀이다 — 읽는 때는 걸음 표의 함께 읽는 것 칸이다. 각 칸의 주인은 같은 폴더 `roadmap-ontology.md` 에 있다.
@@ -33,7 +35,7 @@
 
 ### 걸음에 달리지 않은 지시서
 
-- 승인 뒤 계획 담당자를 보낸 직후 · 담당자를 보낸 뒤처럼 끊기 좋은 자리에서 맥락이 무거울 때 — `<SD>/references/conducting-resume.md`
+- 끊기 좋은 자리(설계가 승인되어 계획 담당자를 보낸 직후 · 계획 확인이 끝나 구현 담당자를 보낸 직후 · 머지 준비 담당자를 보낸 직후 · 에픽 PR 이 머지되어 걸음 6 을 마친 직후 · 오래 쉬었다 돌아온 첫 턴)에서 — `<SD>/references/conducting-resume.md`
 - 로드맵 머리말이 `layout: team` 일 때만 — `<SD>/references/conducting-team.md`
 
 ### 알림

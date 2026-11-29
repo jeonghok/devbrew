@@ -134,9 +134,30 @@ for lit in "$PAR" '권장 수는 기본 3 이고 상한이 아니다 — 사용�
            '머지 명령 줄은 이 로드맵의 PR 가운데 한 번에 하나만 낸다 — 낸 PR 이 머지됨이 되면 다음 PR 을 낸다.'; do
   assert_eq "$(cap_hits "$lit")" "" "양성 짝: 권장(기본값) · 사용자가 늘림 문장은 허용 — 「${lit:0:40}…」"
 done
-COMPACT="$(printf '%s\n' "$LOOP" | awk '$0=="### /compact 시점"{f=1;next} f&&/^### /{exit} f')"
+COMPACT="$(printf '%s\n' "$LOOP" | awk '$0=="### 끊고 잇기"{f=1;next} f&&/^### /{exit} f')"
 assert_contains "$COMPACT" '`/compact` 와 `/spec-distill:epic-conductor <로드맵>`' "/compact: 두 줄"
 assert_contains "$COMPACT" '커밋하고 기계 상태를 저장한 뒤' "/compact: 저장이 먼저"
+# 끊고 잇기(설계 §3.1 · §3.3 · §3.4) — 비우기는 사용자만 · 다섯 자리 밖에서는 두 줄 없음 · 기다리는 것을 말함 · 지난 시간 보기가 먼저
+for lit in '비우기 · 압축은 사용자만 한다' '두 줄을 주지 않는다' '무엇을 기다리는지' '표지 다시 잡기보다 먼저'; do
+  assert_contains "$COMPACT" "$lit" "끊고 잇기: 「${lit}」"
+done
+assert_contains "$(cat "$CD")" '표지 다시 잡기보다 먼저' "차례: 돌아온 첫 턴은 지난 시간 보기가 표지 다시 잡기보다 먼저"
+cut_order() {  # cut_order <글> — 자리 글 쓰기 → 표지 풀기 → `/clear` 의 첫 자리가 이 차례면 yes
+  PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
+t = sys.argv[1]
+ix = [t.find(k) for k in ("conductor_note.py write", "ledger release", "/clear")]
+print("yes" if min(ix) >= 0 and ix == sorted(ix) else "no")' "$1"
+}
+assert_eq "$(cut_order "$COMPACT")" "yes" "끊고 잇기: 자리 글 쓰기 → 표지 풀기 → 두 줄(\`/clear\`) 차례"
+assert_eq "$(cut_order '`/clear` 를 준다. ledger release 로 푼다. conductor_note.py write 로 쓴다.')" "no" "양성 대조: 두 줄을 먼저 주면 no"
+assert_eq "$(cut_order 'conductor_note.py write 로 쓴다. ledger release 로 푼다. `/clear` 를 준다.')" "yes" "양성 짝: 쓰기 → 풀기 → 두 줄이면 yes"
+RESUME_LINE="$(awk '$0=="### 걸음에 달리지 않은 지시서"{f=1;next} f&&/^#/{exit} f' "$CD" | grep -F 'conducting-resume.md' || true)"
+assert_eq "$(printf '%s' "$RESUME_LINE" | grep -c . || true)" "1" "차례: 끊고 잇기 지시서 줄이 하나"
+for lit in '계획 담당자를 보낸 직후' '구현 담당자를 보낸 직후' '머지 준비 담당자를 보낸 직후' '걸음 6 을 마친 직후' '돌아온 첫 턴'; do
+  assert_contains "$RESUME_LINE" "$lit" "차례: 끊고 잇기 줄이 끊기 좋은 자리 「${lit}」 를 든다"
+done
+assert_eq "${RESUME_LINE##* — }" '`<SD>/references/conducting-resume.md`' "차례: 끊고 잇기 줄의 마지막 ' — ' 뒤가 지시서 경로다"
+assert_eq "$(cd_resume_file | sed 's#.*/plugins/spec-distill/##')" "references/conducting-resume.md" "차례 파서(files --kind extra)가 끊고 잇기 지시서 경로를 낸다"
 ALERT="$(printf '%s\n' "$LOOP" | awk '$0=="### 알림"{f=1;next} f&&/^### /{exit} f')"
 assert_contains "$ALERT" '멈췄을 때와 모두 끝났거나 더 갈 일이 없을 때만' "알림: 두 경우만"
 # 순서: 옮겨 간 뒤 root= 확인이 spec-review 부르기보다 먼저(같은 문장 안)
@@ -188,7 +209,9 @@ assert_contains "$HAND" "$GUARD_RE" "손 절차 3: 보내기 앞에 live-agent �
 assert_contains "$HAND" '--section "살아 있는 agent"' "손 절차 3: 보낸 뒤 살아 있는 agent 에 적는다"
 assert_contains "$(step 3)" '--section "살아 있는 agent"' "걸음 3: 보낸 뒤 살아 있는 agent 에 적는다"
 assert_contains "$(step 1)" '「spec 승인됨(…) · 계획 없음」' "걸음 1: 승인됐고 계획이 없는 에픽에 계획 agent 를 보낸다"
-assert_contains "$(step 3)" '보낸 뒤는 끊기 좋은 자리다 — 맥락이 무거우면 `<SD>/references/conducting-resume.md` 대로 압축을 권하고' "걸음 3: 보낸 뒤 압축은 지휘자 판단(R5 범위)"
+assert_contains "$(step 3)" '보낸 뒤는 끊기 좋은 자리다 — 준비된 다음 에픽이 없으면 `<SD>/references/conducting-resume.md` 대로 비우기를 권하고(이어서 해야 할 때는 그 지시서의 압축 길), 아니면 같은 턴에 다음 에픽의 설계로 간다' "걸음 3: 보낸 뒤 준비된 다음 에픽이 없으면 비우기를 권하고 있으면 같은 턴에 다음 설계로(설계 §3.3 · 사용자 2026-11-29)"
+assert_contains "$(step 3)" '끊기 좋은 자리에서는 이 터미널의 `/clear` 와 지휘자를 부르는 한 줄을' "걸음 3: 끊기 좋은 자리에서 주는 줄은 이 터미널의 \`/clear\` 와 지휘자 한 줄(설계 §3.3)"
+assert_not_contains "$(step 3)" '`/compact` 뒤 이어 갈 줄만 준다' "걸음 3: \`/compact\` 만 주던 옛 구절이 없다(양성 짝: 바로 위 \`/clear\` 줄)"
 once 5 '바탕 브랜치를 지우면 위 PR 이 닫히고 다시 열 수 없다'
 assert_contains "$(step 5)" '`<SD>/references/conducting-step-6.md` 의 충돌 처리' "걸음 5: 충돌 처리는 걸음 6 지시서를 가리킨다"
 assert_contains "$(step 6)" '--section "쌓인 기록" --where' "걸음 6: PR 본문에 실은 쌓인 기록을 뺀다"
