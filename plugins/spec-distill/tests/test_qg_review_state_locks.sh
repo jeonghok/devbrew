@@ -367,6 +367,13 @@ def lock_no_paths():
             check(token not in body, "%s에 `%s` 가 없다" % (where, token))
     live = [t for t in banned if t in qr_text or t in conducting_text("all")]
     check("보관 폴더" in live and "--answered" in live, "금지 낱말이 문서의 다른 자리에는 있다(살아 있는 낱말 %d개)" % len(live))
+    calls = [b for b in fences(heading_body(qr_text, "## 호출 줄")) if any("quality-pipeline range" in x for x in b)]
+    call_args = "\n".join(calls[0]).split() if calls else []
+    check(call_args != [], "qg-review.md `## 호출 줄` 의 qg 호출 줄 펜스를 읽었다")
+    for token in ("--answered", "--suite-lock"):
+        check(call_args.count(token) == 1 and call_args.index(token) + 1 < len(call_args)
+              and not call_args[call_args.index(token) + 1].startswith("--"),
+              "금지 낱말 `%s` 가 지휘 절차의 qg 호출 줄에 값을 가진 인자로 한 번 있다(양성 짝)" % token, repr(call_args))
     writes = [n for n in ast.walk(ast.parse(read(SD / "scripts" / "qg_review_state.py")))
               if isinstance(n, ast.Attribute) and n.attr == "STATE_NAME"
               and isinstance(n.value, ast.Name) and n.value.id == "F"]
