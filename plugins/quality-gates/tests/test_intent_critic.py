@@ -2840,7 +2840,8 @@ class TestRecordSilentDrops(unittest.TestCase):
 class TestRecordUnreadAnswers(unittest.TestCase):
     """답 기록 실패 표지는 입력에 그 질문의 답이 있던 질문(받은 답 · 번호만 맞은 머리)에만 단다(4b). 맞는 머리가
     없거나 붙이지 못한 글만 있는 질문은 「답하지 않음」 이다. 예외 — 답 입력 파일 자체를 읽지 못하면 답이 있었는지
-    알 수 없어 묻는 질문 모두가 「답 기록 실패」 다."""
+    알 수 없어 묻는 질문 모두가 「답 기록 실패」 다(맞는 머리 없음 · 머리 앞 글 갈래는 test_intent_return.py 의
+    test_unknown_number_only_disclosed · test_stray_text_does_not_fail_others 가 잰다)."""
 
     MISMATCH = "정체가 맞지 않는 답 머리"
     BLOCKED = "거르기 결과 · 설정 · 답 입력 중 읽지 못한 것이 있다"

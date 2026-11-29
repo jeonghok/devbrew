@@ -453,6 +453,7 @@ class TestWidePrepare(unittest.TestCase):
         self.assertIn("breadth: narrow", self._plan())
 
     def test_code_pr_is_r1(self):
+        """코드 PR 은 좁은 리뷰(이름의 r1 — scripts/intent_critic.py 가 R1 이라 부르는 넓게 보기 전의 꼴)로 돈다."""
         p = self._prep()
         # 부르지 않는 좁은 실행의 stdout 은 근거 없음 줄과 intent-call: none 두 줄뿐이다
         self.assertEqual(p.stdout, "%s\nintent-call: none\n" % tic.NONE_LINE)
@@ -1343,7 +1344,8 @@ class TestWideRender(_WideRun, unittest.TestCase):
         self.assertEqual(rows[0].split(" | ")[2], "돌려서 봄 · 읽어서 봄")
 
     def test_r1_record_kind_is_dash(self):
-        """근거의 종류가 없는 질문 레코드 — 근거 칸과 돌려주는 꼴의 evidence 가 `-`."""
+        """근거의 종류가 없는 질문 레코드(이름의 r1 — scripts/intent_critic.py 가 R1 꼴이라 부르는 좁은 리뷰의 레코드)
+        — 근거 칸과 돌려주는 꼴의 evidence 가 `-`."""
         self._prepare(wide=False)
         data = {"status": "ran", "call": "first-only", "counts": {}, "notices": [], "commit": "-",
                 "questions": [{"id": tic.ID1, "state": "ask", "question": "Q", "target_id": "D1"}]}
