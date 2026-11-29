@@ -1696,6 +1696,18 @@ plant "$SRC" "$SRCO" docs/x/kept-seed.audit.md "$forged_commit" 7 7
 assert_eq "$(srccheck)" "1" "AC1 기준 이력에 있던 경로에 다른 내용을 커밋하고 옮긴 뒤 지움: rc 1"
 assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${forged_commit:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "AC1 기준 이력에 있던 경로에 다른 내용: 사유"
 cp "$T/src.o" "$SRCO"
+# 지운 파일 자리에 같은 이름의 폴더를 둔다 — 지금 HEAD 에 그 경로의 항목은 있어도 파일이 아니다
+mkdir -p "$SRC/docs/x"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 폴더로 가릴 framing 말\n' > "$SRC/docs/x/folder-seed.audit.md"
+gx "$SRC" add -- docs/x/folder-seed.audit.md && gx "$SRC" commit -qm folder-seed
+folder_commit="$(gx "$SRC" rev-parse HEAD)"
+gx "$SRC" rm -q -- docs/x/folder-seed.audit.md
+mkdir -p "$SRC/docs/x/folder-seed.audit.md" && printf 'x\n' > "$SRC/docs/x/folder-seed.audit.md/keep.txt"
+gx "$SRC" add -- docs/x/folder-seed.audit.md && gx "$SRC" commit -qm folder-seed-replaced
+assert_eq "$(gx "$SRC" cat-file -t "HEAD:docs/x/folder-seed.audit.md")" "tree" "픽스처: 지금 HEAD 에 그 경로는 폴더다"
+plant "$SRC" "$SRCO" docs/x/folder-seed.audit.md "$folder_commit" 7 7
+assert_eq "$(srccheck)" "1" "AC1 지운 파일 자리의 같은 이름 폴더: rc 1"
+cp "$T/src.o" "$SRCO"
 # 양성 짝 — 넣었다 지운 브랜치가 머지 커밋으로 기준에 들어간 뒤에는 그 기록의 커밋이 기준 이력에 있어 지나간다(이력 줄이기가 그 커밋을 가리면 안 된다)
 gx "$SRC" checkout -q -b merged-side refs/remotes/origin/HEAD
 mkdir -p "$SRC/docs/x"

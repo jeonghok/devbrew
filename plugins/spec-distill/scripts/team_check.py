@@ -66,6 +66,12 @@ def _has_path(top, commit: str, rel: str) -> bool:
     return rc == 0
 
 
+def _has_file(top, commit: str, rel: str) -> bool:
+    """그 커밋의 그 경로가 파일(blob)이다 — 같은 이름의 폴더는 아니다."""
+    rc, out = git_bytes(top, "cat-file", "-t", "%s:%s" % (commit, rel))
+    return rc == 0 and out.strip() == b"blob"
+
+
 def _is_shallow(top) -> bool:
     """얕은 복제다 — 이력이 잘려 있어 「이력에 없다」 를 믿을 수 없다."""
     rc, out = git_bytes(top, "rev-parse", "--is-shallow-repository")
@@ -300,7 +306,7 @@ def check_tree(top: Path, team, base=None) -> tuple:
             if problem:
                 errors.append("%s: %s" % (where, problem))
             else:
-                if s.source not in (brief_rel, audit_of(brief_rel) if brief_rel else None) and not _has_path(top, head, s.source):
+                if s.source not in (brief_rel, audit_of(brief_rel) if brief_rel else None) and not _has_file(top, head, s.source):
                     # framing 꼴로 받은 구간 — 지금 HEAD 에 없으면 출처 커밋이 기준의 조상이어야 한다
                     if commit is None:
                         unknown.append("%s: 기준(%s)을 몰라 출처 커밋 %s 가 기준의 조상인지 보지 못했다" % (where, ref, s.commit[:12]))
