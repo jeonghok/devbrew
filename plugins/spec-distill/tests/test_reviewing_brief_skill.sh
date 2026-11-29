@@ -275,6 +275,57 @@ print("%s %s" % (b.get("unapplied_fix"), b.get("open_decide")))' "$ROOT/shared/d
   && ok "게이트: polite stop 금지와 critic 사망 시 「미검증」 라벨" \
   || no "게이트: polite stop 금지 또는 「미검증」 라벨이 빠졌다"
 
+# ── 10. 수정 권한 ─────────────────────────────────────────────────────────────
+W_ED="$(section '수정 권한')"
+# R2(설계 §3-2): payload §6 은 「불변」에서 「추가만」으로 — 이미 있는 원문 글자는 여전히 못 고친다.
+{ has "$W_ED" 'user_sourced_items' && has "$W_ED" '**추가만** — 이미 있는 원문 글자는 어떤 처분도 고치지 못한다' && has "$W_ED" '**append-only**'; } \
+  && ok "수정 권한: §2 는 frontmatter 와 같은 write · payload §6 추가만(기존 글자 불변) · audit §6 append-only" \
+  || no "수정 권한: 저자 규칙 셋 중 하나가 빠졌다 (laundering 이 열린다)"
+{ has "$W_ED" '임의로 기각하지 못한다' && has "$W_ED" '미반영 findings' && has "$W_ED" 'Step B'; } \
+  && ok "수정 권한: finding 임의 기각 금지 + 미반영은 이유와 함께 Step B" \
+  || no "수정 권한: 임의 기각 금지 또는 미반영 이월이 빠졌다"
+
+# ── 11. 웹 공시 — 문면이 사실과 맞는가 ─────────────────────────────────────────
+{ has "$W_PROC" '`spec-distill:doc-critic-web`' && has "$W_PROC" '**지명**' && has "$W_PROC" '강제하는 훅은 없다' \
+  && has "$W_PROC" 'codex 웹 검색'; } \
+  && ok "웹: Claude 쪽 웹(doc-critic-web) · DISABLE_WEB 의 두 효과(펜스가 웹 없는 사본을 지명 · codex 웹 끔) · 지명을 강제하는 훅이 없음을 공시한다" \
+  || no "웹: 웹 공시가 빠졌다 — Claude 쪽 웹 근거를 누가 지고, 스위치가 무엇을 하고, 무엇이 강제되지 않는지 안 보인다"
+# 막지 않는 것을 막는다고 믿게 만드는 선언은 없는 것보다 나쁘다(CLAUDE.md) — 블록 선택은 모델이 펜스 출력을
+# 읽고 하고 그것을 집행하는 훅은 없다. 양의 짝은 바로 위 「강제하는 훅은 없다」.
+has "$ALL" '**물리적으로** 끈다' \
+  && no "웹: 옛 과장(「Claude 쪽 웹을 **물리적으로** 끈다」)이 남았다 — 지명을 강제하는 훅이 없어 거짓이다" \
+  || ok "웹: 「물리적으로 끈다」 과장 없음 (양의 짝은 위 지명·무훅 공시)"
+has "$ALL" 'Claude 쪽 근거가 없다' \
+  && no "웹: 옛 공시(「Claude 쪽 근거가 없다」)가 남았다 — 웹 사본이 dispatch 되는 뒤로는 거짓이다" \
+  || ok "웹: 옛 「Claude 쪽 근거가 없다」 공시 없음 (양의 짝은 바로 위 새 공시)"
+fm_tools() { awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$1" | grep -E '^tools:' | head -1; }
+for a in doc-critic doc-recritic; do
+  fm_tools "$SD/agents/$a.md" | grep -qxE 'tools: Read, Grep, Glob' \
+    && ok "웹(사실): $a 의 tools 가 정확히 Read, Grep, Glob 이다 — 웹 없는 사본이라는 공시가 참이다" \
+    || no "웹(사실): $a 의 tools 가 바뀌었다 — 「웹 없는 사본의 tools: 에 웹 도구가 없다」 공시가 거짓이 됐다"
+done
+web_tools="$(fm_tools "$SD/agents/doc-critic-web.md")"
+{ printf '%s\n' "$web_tools" | grep -qE '(^|[ ,])WebSearch(,|$)' && printf '%s\n' "$web_tools" | grep -qE '(^|[ ,])WebFetch(,|$)'; } \
+  && ok "웹(사실): doc-critic-web 의 tools 에 WebSearch·WebFetch 가 있다 — Claude 쪽 웹 공시가 참이다" \
+  || no "웹(사실): doc-critic-web 의 tools 에 웹 도구가 없다 — 「Claude 쪽 웹」 공시가 거짓이 됐다"
+awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$PROF" | grep -qxE 'web: true' \
+  && ok "웹(사실): 프로필 brief.md 가 web: true — codex 러너가 이 자리에서 웹을 켠다" \
+  || no "웹(사실): 프로필이 web: true 가 아니다 — 「스위치가 codex 웹을 끈다」 공시가 거짓이 됐다"
+
+# ── 12. degrade 채널 ──────────────────────────────────────────────────────────
+W_DG="$(section 'degrade 채널')"
+for ch in 'advisory[]' 'blocks' 'gate --render' 'brief_review_degradations' '$DEGRADE_FALLBACK_FILE' '웹:'; do
+  has "$W_DG" "$ch" && ok "degrade 채널: '$ch' 를 이름으로 댄다" || no "degrade 채널: '$ch' 가 절에서 사라졌다"
+done
+{ has "$W_DG" '「경고 없음」' && has "$W_DG" '실제로 읽었다는 주장' && has "$W_DG" '알 수 없는'; } \
+  && ok "degrade 채널: 「없음」은 읽었다는 주장이고, 판독 실패는 「알 수 없음」이다" \
+  || no "degrade 채널: 침묵과 「없음」·「판독 불가」의 구분이 사라졌다"
+for fld in component affected_axis verification_status reason; do
+  has "$W_KS" "\`$fld\`" && ok "degrade record: 필드 '$fld'" || no "degrade record: 필드 '$fld' 가 사라졌다"
+done
+grep -qE '^python3 "\$PR/scripts/brief_review_state\.py" degrade-append "\$STATE" .*\|\| printf '"'"'%s\\n'"'"' .*\| python3 "\$PR/scripts/nofollow_write\.py" append --out "\$DEGRADE_FALLBACK_FILE"$' <<<"$ALL_RUN" \
+  && ok "degrade record: append 가 실패하면 두 번째 채널 파일에 이어 붙는다 (실행 라인)" \
+  || no "degrade record: degrade-append 의 실패가 두 번째 채널로 가지 않는다 — 원장이 죽으면 「degrade 없음」이 된다"
 grep -qE '^init_rc=0; python3 "\$PR/scripts/brief_review_state\.py" init "\$STATE" \|\| init_rc=\$\?$' <<<"$ALL_RUN" \
   && ok "degrade 원장: init 의 종료 코드를 그 자리에서 잡는다" \
   || no "degrade 원장: init 의 종료 코드를 잡지 않는다 — 기록 경로가 죽어도 조용하다"
