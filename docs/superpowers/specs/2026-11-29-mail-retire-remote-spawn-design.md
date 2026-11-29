@@ -46,7 +46,7 @@ next_phase: superpowers:writing-plans
 - 리더와 담당자 사이의 소통(E1 의 과제 글 · 결과 · 물음 파일과 hc 한 줄)을 바꾸지 않는다 — 스크립트가 결과 파일을 읽으므로 그쪽은 꼴이 있어야 한다(사용자 확인 2026-11-29 「기존의 리더 담당자 워커 간에 소통은 아직 그대로 인거지?」).
 - 등록된 서버에서 재 보지 않는다 — 서버가 붙은 환경에서 처음 쓸 때 잰다(사용자 「가로 가자」).
 - 서버 안 권한과 git 에 없는 파일은 정하지 않기로 했다(사용자 2026-11-29).
-- 현황판(`STATUS.md`)과 그 계산 · 감시 · 표시는 건드리지 않는다.
+- 현황판(`STATUS.md`)에서 편지 절을 빼는 것 밖의 계산 · 감시 · 표시는 건드리지 않는다.
 
 ## Anti-goals
 
@@ -152,6 +152,7 @@ next_phase: superpowers:writing-plans
 - `hc exec --on <서버> --cwd <레포 자리> git rev-parse --show-toplevel` 로 레포가 있는지 본다(읽기만 한다).
 - 없거나 명령이 실패하면 띄우지 않고 사용자에게 알린다(사용자 「멈추고 알리는게 맞아」). 레포를 받아 오지 않고, 이 기계에서 대신 띄우지도 않는다 — 어느 쪽으로 갈지는 사용자가 정한다.
 - 있으면 그 서버에서 origin 을 받아 오고 그 브랜치의 worktree 를 만든다. 실패하면 같은 길로 멈춘다. 관문 설정과 규칙은 그 서버 레포의 `origin/HEAD` — 방금 받아 온 것 — 에서 읽힌다.
+- 확인 명령은 그 자리가 git 레포인지만 본다 — 다른 레포면 그 브랜치를 받아 오거나 worktree 를 만드는 데서 멈춘다. 받아 오기와 worktree 만들기는 `hc exec` 의 시간 상한(기본 60초 · 많아야 600초)에 걸릴 수 있어 상한을 늘려 부른다.
 - 그 서버의 플러그인 폴더를 찾는다. 찾지 못하면 같은 길로 멈춘다(리더가 정함 — 과제 글을 채울 수 없다).
 - 그 서버의 상태 루트를 그 서버의 스크립트로 먼저 만든다(`state_path.py state-root <레포 자리> --ensure`) — 자기 `.gitignore` 가 함께 생겨, 리더가 그 아래에 쓰는 파일이 그 레포의 추적 안 된 파일로 보이지 않는다.
 - 이 기계에도 그 브랜치의 worktree 를 지금처럼 둔다 — 리더가 기록을 쓰는 자리다. 담당자가 도는 동안 리더는 그 브랜치에 쓰지 않는다는 지금 규칙 그대로이고, 담당자가 돌아오면 origin 에서 받아 와 ff 로 맞춘 뒤 쓰고 올린다(리더가 정함).
@@ -164,6 +165,7 @@ next_phase: superpowers:writing-plans
 - 받을 때, worktree 밖의 파일 — 옛 형식의 결과 파일 · 물음 파일 · 멈춤 파일 · 사용자 말 파일은 `hc file read --on <서버> <경로>` 로 읽어 이 기계의 같은 폴더에 같은 이름으로 둔다. 그 뒤의 일은 이 기계의 파일로 한다.
 - 받을 때, worktree 안의 파일 — team 형식의 결과 파일과 막힘 파일 · 설계 · 계획은 브랜치로 온다. 꼬리에 「리더에게 알리기 전에 커밋하지 않은 결과 · 막힘 파일을 커밋하고 브랜치를 origin 에 올린다」 한 줄을 더한다(다른 서버일 때만). 리더는 알림을 받으면 origin 에서 그 브랜치를 받아 온다.
 - 파일로 보내는 답과 고칠 글도 `hc file write` 로 그 서버에 쓴다.
+- 이어 갈 때 — 물음으로 멈춘 담당자에게 답을 보내 같은 세션을 이어 가기 전에, 리더가 그 사이 그 브랜치에 올린 커밋이 있으면 그 서버의 worktree 에서 origin 을 받아 ff 로 맞춘다. 맞추지 못하면(커밋 안 된 변경이 있다 · ff 가 안 된다) 이어 가지 않고 사용자에게 알린다.
 - 리더 주소 — 꼬리의 리더 주소는 그 서버에서 닿는 꼴로 채운다(hc 안내서에서 읽는다).
 
 과제 글 · 물음 · 사용자 말을 git 브랜치로 나르지 않는다 — 공개 원격에 사용자 말과 물음이 올라간다.
@@ -171,7 +173,7 @@ next_phase: superpowers:writing-plans
 #### §2.4 적기와 거두기
 
 - 기계 상태 `## 살아 있는 agent` 의 worktree 칸과 `## 자원` 의 경로 칸은 `<서버>:<경로>` 로 적는다.
-- 거두는 때는 이 기계와 같다 — 세션을 닫을 때는 세션과 표의 줄만 내리고, 그 서버의 worktree 와 그 서버에 쓴 파일은 머지 뒤(걸음 6)에 `hc exec --on <서버>` 로 지우고 자원 줄을 뺀다. 계획 세션과 구현 세션이 같은 worktree 를 이어 쓴다.
+- 거두는 때는 이 기계와 같다 — 세션을 닫을 때는 세션과 표의 줄만 내리고, 그 서버의 worktree 와 그 서버에 쓴 파일은 머지 뒤(걸음 6)에 `hc exec --on <서버>` 로 지우고 자원 줄을 `ledger drop --section "자원"` 으로 뺀다(`ledger cleanup` 은 그 꼴 경로를 없는 폴더로 판정해 줄을 둔 채 끝난다). 계획 세션과 구현 세션이 같은 worktree 를 이어 쓴다.
 - 자원 정리 명령(`ledger cleanup-check` · `cleanup`)은 `<서버>:<경로>` 꼴 경로에서 이 기계의 파일을 지우지 않는다 — 지금도 그 글자를 없는 경로로 판정한다. 그 동작을 테스트로 못 박는다.
 
 #### §2.5 지시서의 자리와 「돌려 보지 않았다」 줄
@@ -197,7 +199,8 @@ next_phase: superpowers:writing-plans
 - 서버 안 권한과 git 에 없는 파일 — 정하지 않기로 했다(사용자 2026-11-29). 지시서 · README 에 문장을 넣지 않는다.
 - 다른 서버에서 「확인한 끝」 을 이어받는 길 — 지금 동작을 둔다(받은 넘김).
 - 등록된 서버에서 재 보기 · 이 기계를 자기에게 붙여 재기.
-- 현황판 · 감시 · 표시.
+- 현황판에서 편지 절을 빼는 것 밖의 계산 · 감시 · 표시.
+- 다른 기계에서 같은 로드맵을 지휘하는 것을 막기 · 다른 기계에서 쓴 사람 줄의 근거 대조 · 「확인한 끝」 절에 `확인` 줄을 직접 심는 길을 막는 장치(받은 넘김 — 사용자 2026-11-29).
 
 ### §4 계획 나누기
 
@@ -210,7 +213,7 @@ next_phase: superpowers:writing-plans
 
 ## 받은 넘김
 
-앞 설계의 미룸 표에서 받는 곳이 E3 인 행 넷과 처분이다.
+앞 설계의 미룸 표에서 받는 곳이 E3 인 행 일곱과 처분이다. 처음 쓸 때는 넷만 실었다 — 뒤 셋은 설계 승인 앞 품질 게이트 리뷰가 짚었고, 사용자가 받지 않기로 했다(2026-11-29 의도 점검 「의도다」).
 
 | 넘긴 곳 | 행 | 처분 |
 |---|---|---|
@@ -218,6 +221,9 @@ next_phase: superpowers:writing-plans
 | E1 | 세션 길의 파일 창구가 다른 서버의 담당자에게 닿는 길 | §2.3 — 리더가 hc 의 파일 명령으로 나른다 |
 | E1 | 의존 표에서 herdr-core 의 판을 재는 행 | §2.6 |
 | R3 | 기계 상태가 없는 곳에서 시작 묶음을 돌리면 규칙 사본을 만든 커밋이 모두 확인되지 않은 남의 고침이 된다 — 「확인한 끝」 을 넘길 길 | 하지 않는다(리더가 정함). 지금 동작은 닫히는 쪽이다 — 그 서버에는 기계 상태가 없어 규칙 사본의 커밋이 모두 확인되지 않은 남의 고침으로 세어지고, 시작 묶음은 멈추지 않고 「확인되지 않은 남의 고침 N」 알림 한 줄과 함께 기본 브랜치의 규칙을 읽는다. 대가: 리더가 아직 PR 로 올리지 않은 규칙 고침은 다른 서버의 담당자에게 닿지 않는다 |
+| R3 | 다른 기계에서 같은 로드맵을 지휘하는 것을 막기(지휘 표지가 기계 안의 파일이다) | 하지 않는다(사용자 2026-11-29). 이 에픽은 담당자를 다른 서버에서 띄우는 것까지이고 리더는 한 기계에 있다. 남는 것: 두 기계에서 같은 로드맵을 지휘해도 표지가 막지 못한다 — 상태 브랜치의 현황판 머리에 지휘 세션이 보일 뿐이다 |
+| R2 | 다른 기계에서 쓴 사람 줄의 근거 대조(기록 파일이 그 기계에 있다) | 하지 않는다(사용자 2026-11-29). 승인은 리더 세션에서만 받고 리더는 한 기계에 있어 사람 줄은 이 기계에서 쓰인다. 남는 것: 다른 기계에서 쓴 사람 줄은 지금처럼 「확인 못 함」 으로 닫힌다 |
+| qg 보안 지적 설계 | 「확인한 끝」 절에 `확인` 줄을 직접 심는 길을 막는 장치 — 확인 기록을 다른 서버로 넘기는 설계와 함께 정한다고 넘겼다 | 하지 않는다(사용자 2026-11-29). 이 설계는 확인 기록을 다른 서버로 넘기지 않는다(위 행). 남는 것: 그 줄을 손으로 심는 길은 드러내기(알림)까지만 있다 — 앞 설계가 지은 그대로다 |
 
 ## 있는 것 검토
 
@@ -239,8 +245,8 @@ next_phase: superpowers:writing-plans
 - **받는 곳.** E1 설계(`2026-11-22-session-workers-design.md`)의 세션 담당자 보내기 절차와 미룸 행 셋 · R3 설계(`2026-11-19-conductor-state-branch-design.md`)의 상태 브랜치와 미룸 행 하나.
 - **넘기는 곳.** R5 — 다른 서버 길을 서버가 붙은 환경에서 잰 기록(미룸). R3 가 R5 로 넘긴 「로드맵 폴더를 옮기면 STATUS · 편지 · 받음 줄을 찾지 못한다」 행에서 편지와 받음 줄은 이 에픽으로 없어진다.
 - **되돌아오는 길.** 계획의 첫 과제가 이 문서와 다른 사실을 찾으면 그 조각만 멈추고 리더에게 돌려보낸다. 다른 서버 길이 처음 쓰일 때 어긋나면 그 리더가 멈춰 사용자에게 알리고, 고칠 것은 그 로드맵에서 정한다.
-- **같은 상태를 읽는 다른 표면.** 현황판은 모든 로드맵의 리더가 읽는다(§1.3). 맞추기는 `show` 의 출력 글자를 읽는다 — 둘은 같은 판의 스크립트라 함께 바뀐다. 기계 상태의 새 절은 리더만 읽고 쓴다.
-- **이음매 담당.** 같은 파일을 고치는 열린 일 — E2 의 계획들과 E4 의 계획 넷(`conductor-dispatch.md` · 지휘 지시서 · `conductor_ledger.py` · `conductor_state.py` · README · CHANGELOG · 판 파일). 머지 차례는 리더가 계획을 보낼 때 정하고 뒤에 가는 쪽이 기본 브랜치를 합친다. 공유 스크립트(`shared/deps/check_deps.py`)는 다른 플러그인도 링크로 쓴다 — 계획 2 가 그 플러그인들의 판 규칙을 확인한다.
+- **같은 상태를 읽는 다른 표면.** 현황판은 모든 로드맵의 리더가 읽는다(§1.3). 맞추기는 `show` 의 출력 글자를 읽는다 — 둘은 같은 판의 스크립트라 함께 바뀐다. 기계 상태 파일은 리더만 쓰지만 현황 화면(`roadmap_status.py` · `control_plane.py`)도 모든 로드맵의 것을 읽는다 — 새 절이 있는 파일을 그 화면들이 읽을 수 있어야 한다(AC10).
+- **이음매 담당.** 같은 파일을 고치는 열린 일 — E2 의 계획들과 E4 의 계획 넷(`conductor-dispatch.md` · 지휘 지시서 · `conductor_ledger.py` · `conductor_state.py` · README · CHANGELOG · 판 파일). 머지 차례는 리더가 계획을 보낼 때 정하고 뒤에 가는 쪽이 기본 브랜치를 합친다. 공유 스크립트(`shared/deps/check_deps.py`)는 다른 플러그인 셋(quality-gates · plugin-audit · project-init)도 링크로 쓴다 — 계획 2 가 그 셋의 판과 CHANGELOG 를 함께 올린다(Files to Modify). 다른 로드맵의 열린 일도 같은 파일에 닿는다 — 테스트 방식 로드맵이 지휘 스크립트의 테스트 파일들을 다시 짜고 있고, 품질 게이트 로드맵의 R9 가 지휘 지시서 · `conductor_ledger.py` · `shared/deps/check_deps.py` 를 예약해 두었다. 누가 먼저 고칠지를 미리 맞추지 않고 계획을 보낸다(사용자 2026-11-29 의도 점검 「의도다」) — 계획의 첫 과제가 그 브랜치들의 바뀐 파일을 보고, 뒤에 머지하는 쪽이 기본 브랜치를 합친다.
 
 ## Acceptance Criteria
 
@@ -258,7 +264,7 @@ next_phase: superpowers:writing-plans
 
 계획 2.
 
-- AC10. 기계 상태에 `## 서버 자리` 절(서버 · 레포 자리 · 적은 때)이 있고 `ledger add` 로 적고 `ledger drop` 으로 뺀다. 그 절이 없는 옛 기계 상태 파일은 그대로 읽힌다.
+- AC10. 기계 상태에 `## 서버 자리` 절(서버 · 레포 자리 · 적은 때)이 있고 `ledger add` 로 적고 `ledger drop` 으로 뺀다. 그 절이 없는 옛 기계 상태 파일은 그대로 읽힌다. 그 절이 있는 기계 상태 파일을 현황 화면(`control_plane.py show` · `roadmap_status.py`)이 읽는다.
 - AC11. `conductor-dispatch.md` 의 `## 세션 담당자` 에 `### 다른 서버에서 띄울 때` 가 있고 §2.5 의 첫 줄 · 자리 규칙 · 띄우기 전 확인 · 「없으면 띄우지 않고 사용자에게 알린다」 · 플러그인 폴더와 상태 루트 · 파일을 쓰고 읽어 오는 명령 · 커밋하고 브랜치를 올리는 꼬리 줄 · 적기와 거두는 때를 싣는다. 「다른 서버에서 띄우는 자리는 이 절이 다루지 않는다」 가 없다.
 - AC12. 그 절에 서버 안 권한과 사용자의 git 밖 파일(데이터 · env · secret)을 다루는 문장이 없다.
 - AC13. `conducting-step-4.md` 와 `conducting-step-6.md` 가 다른 서버의 담당자일 때 그 절을 가리킨다.
@@ -272,7 +278,7 @@ next_phase: superpowers:writing-plans
 
 계획 1 — 지운다: `scripts/conductor_mail.py` · `tests/test_conductor_mail.py` †. 고친다: `scripts/conductor_status.py` · `scripts/conductor_sync.py` · `scripts/conductor_branch.py` · `references/conducting.md` · `references/conducting-step-1.md` · `references/conductor-state-branch.md` · `references/redecompose.md` · `references/roadmap-ontology.md` · `references/team-files.md` · `README.md` · `CHANGELOG.md` † · `.claude-plugin/plugin.json` † · `docs/git-workflow/branch-strategy.md`(레포 루트). 테스트 †: `tests/test_conductor_branch.py` · `test_conductor_cross.py` · `test_conductor_status.py` · `test_conductor_sync.py` · `test_conductor_state_branch_docs.py` · `test_conductor_state_branch_e2e.sh` · `test_repo_literals.sh`(대상 목록에서 지운 파일을 뺀다) · `test_roadmap_ontology.py`(편지 머리 칸을 가져오는 줄 · 객체 · 핀) · `test_conducting_loop.sh`(걸음 1 의 문장).
 
-계획 2 — 고친다: `references/conductor-dispatch.md` · `references/conducting-step-4.md` · `references/conducting-step-6.md` † · `scripts/conductor_state.py` · `scripts/conductor_ledger.py`(AC14 가 고침을 요구할 때만) · `dependencies.md` · `shared/deps/check_deps.py` †(레포 루트 — `scripts/check_deps.py` 가 이 파일의 링크다) · `README.md` · `CHANGELOG.md` † · `.claude-plugin/plugin.json` †. 테스트 †: `tests/test_conductor_dispatch_reference.sh` · `tests/test_conductor_ledger.py` · `tests/test_conductor_state.py`(있으면) · `shared/tests/test_check_deps.py`(레포 루트).
+계획 2 — 고친다: `references/conductor-dispatch.md` · `references/conducting-step-4.md` · `references/conducting-step-6.md` † · `scripts/conductor_state.py` · `scripts/conductor_ledger.py`(AC14 가 고침을 요구할 때만) · `dependencies.md` · `shared/deps/check_deps.py` †(레포 루트 — `scripts/check_deps.py` 가 이 파일의 링크다) · `README.md` · `CHANGELOG.md` † · `.claude-plugin/plugin.json` † · 공유 스크립트를 링크로 쓰는 다른 플러그인 셋(`plugins/quality-gates` · `plugins/plugin-audit` · `plugins/project-init`)의 `.claude-plugin/plugin.json` 과 `CHANGELOG.md` †. 테스트 †: `tests/test_conductor_dispatch_reference.sh` · `tests/test_conductor_ledger.py` · `tests/test_conductor_state.py`(있으면) · `shared/tests/test_check_deps.py`(레포 루트).
 
 고치지 않는 것: `scripts/team_layout.py`(§1.1) · `scripts/start_bundle.py` · `scripts/team_status.py`(받은 넘김 — 지금 동작을 둔다. 예약에는 있다) · `scripts/leader_seat.py` · `skills/epic-conductor/SKILL.md`.
 
@@ -354,6 +360,9 @@ next_phase: superpowers:writing-plans
 - 2026-11-29 사용자 · 설계 대화 — 다른 서버의 자리는 서버마다 같은 경로이고 사람이 지정할 수도 있다 — 「서버마다 같은 경로에 둬 사람이 지정할수도 있고」
 - 2026-11-29 사용자 · 설계 대화 — 그 서버에 레포가 없으면 멈추고 알린다(받아 오기 · 이 기계에서 돌리기를 받지 않음) — 「멈추고 알리는게 맞아」
 - 2026-11-29 사용자 · 설계 대화 — 짓는 길은 가(에픽 하나 · 계획 둘 · 다른 서버 쪽은 돌려 보지 않은 채 머지). 풀어 두는 것(git 에 없는 파일 · 권한)은 산출물에 언급하지 않는다 — 「가로 가자, 풀어둘거라면 굳이 언급하지 말자 권한도,」
+- 2026-11-29 사용자 · 설계 승인 앞 리뷰의 의도 점검 — 앞 설계가 이 에픽으로 넘긴 행 가운데 셋(다른 기계에서 같은 로드맵 지휘 막기 · 다른 기계에서 쓴 사람 줄의 근거 대조 · `확인` 줄을 직접 심는 길을 막는 장치)은 받지 않는다 — 「의도다」
+- 2026-11-29 사용자 · 설계 승인 앞 리뷰의 의도 점검 — 테스트 방식 로드맵 · 품질 게이트 로드맵과 누가 먼저 고칠지 미리 맞추지 않고 계획을 보낸다 — 「의도다」
+- 2026-11-29 사용자 · 설계 승인 앞 리뷰의 의도 점검 — 남은 편지 2통의 내용을 상대에게 따로 전하는 일을 설계에 두지 않고 걷는다 — 「의도다」
 - 2026-11-29 리더 · 설계 — 남은 편지 파일을 지우지 않는다 · 폴더 이름 상수를 둔다 · 옛 현황판 꼴을 읽는다 · 홈 기준 같은 경로 · 지정한 자리는 로드맵마다 적는다 · 파일은 리더가 hc 의 파일 명령으로 나른다 · 플러그인 폴더를 못 찾아도 멈춘다 · 이 기계에도 worktree 를 두고 리더는 거기에 기록한다 · 거두는 때는 이 기계와 같다 · 「확인한 끝」 을 넘기지 않는다 · 계획 1 의 판은 major.
 
 ## 지휘 기록
@@ -361,3 +370,11 @@ next_phase: superpowers:writing-plans
 - 2026-11-29 설계 대화 — 조사 담당 둘(Sonnet · 읽기 전용)의 보고와 리더가 직접 읽은 코드로 썼다. 조사 보고와 달리 리더가 찾은 것 하나: 현황판의 가리기가 편지 스크립트의 함수(`private_roots`)를 쓴다 — 스크립트를 지우면 함수를 옮겨야 한다. 로드맵 E3 블록은 설계 대화의 결정에 맞춰 PR #348 로 다시 썼다.
 - 2026-11-29 설계문서 점검(builder check · 하위 agent · opus · 읽기 전용) — 계획 전에 답이 필요하다는 물음 여섯과 코드 · 문서 안 어긋남 넷을 받았다. 사용자 몫은 없었다 — 모두 다른 서버 쪽의 「어떻게」 다. 리더가 정해 문서에 넣은 것: 리더가 기록하는 자리(이 기계의 worktree · 지금의 「도는 동안 쓰지 않는다」 규칙 그대로) · 과제 글의 레포 밖 경로(플러그인 폴더는 그 서버의 것 · 스위트 잠금과 임시 폴더는 같은 경로 규칙) · 그 서버의 상태 루트를 스크립트로 먼저 만든다 · 거두는 때(이 기계와 같이 머지 뒤) · 절대경로의 출처(확인 명령의 출력) · worktree 안 파일은 브랜치로 온다 · 서버 자리 절은 로드맵마다.
 - 같은 점검이 짚어 고친 어긋남: 기계 상태가 없는 서버에서 나오는 알림은 「재지 못했다」 가 아니라 「확인되지 않은 남의 고침 N」 이다 · 자원 정리 명령은 지금도 그 꼴 경로를 없는 경로로 판정한다(AC14 는 못 박는 테스트) · 걸음 1 문장을 무는 테스트를 고칠 파일에 더했다.
+- 2026-11-29 · 설계 승인 앞 품질 게이트 리뷰(범위 f9fe5ecc..72200123 · 담당자 하위 agent · 세션 모델). 판정 줄은 `qg: defect · 막는 지적 3 · 선택 3 · 차등 새 실패 0 · e2e 안 함 · 72200123` 이다. 다른 팀 기록은 상한 80000바이트로 열다섯 가운데 다섯만 실렸다. 차등 테스트는 돌릴 테스트가 0개였다. 담당자 보고에 따르면 리뷰어에게 긴 칸을 내용 대신 파일 경로로 넘겼다. 의도 점검 질문 셋은 사용자가 모두 「의도다」 로 답했다(기록 파일 `reviews/2026-11-29-E3-spec.md`). 지적 여섯은 모두 이 문서에 반영했다 — 원문은 아래다.
+  - 막는 지적 · 49행 · IMPORTANT — Lines 49, 200 — the Non-goal contradicts what §1.1 and AC2 / AC3 change. Line 49 says "현황판(`STATUS.md`)과 그 계산 · 감시 · 표시는 건드리지 않는다", and §3 line 200 repeats it. But §1.1 (lines 91–93) changes STATUS.md from six sections to five and changes how `parse_status` reads it. It also removes the 온 글 line and the count line from `show`. AC2 and AC3 test those changes, and §1.3 accepts that old versions will show the status as 「검사 불가」. The intent (E3.md) excludes "상태 브랜치의 현황판 · 감시 · 표시" but hands over "편지 없는 상태 브랜치(현황판은 남는다)". So the change itself fits the intent; only the document's own scope sentence is wrong. A plan or reviewer reading it literally would see AC2 and AC3 as breaking a non-goal. 고치는 법: change line 49 to "현황판에서 편지 절을 빼는 것 밖의 계산 · 감시 · 표시는 건드리지 않는다". Narrow line 200 the same way.
+  - 막는 지적 · 157행 · IMPORTANT — 리더가 기록을 올린 뒤 살아 있는 원격 담당자를 재개할 때 원격 worktree를 동기화하는 절차가 없어 브랜치가 갈라진다. 고치는 법: 같은 원격 세션을 재개하기 전에도 리더가 올린 커밋을 fetch하고 ff-only로 맞추는 절차를 명시한다. 기존 conducting-step-4.md는 담당자가 멈췄을 때 리더가 설계와 결정 기록을 고칠 수 있고, conductor-dispatch.md는 답을 같은 세션에 보내 이어 가도록 한다. 현재 설계는 리더 쪽의 fetch·ff만 정하므로 이 경로에서 담당자가 이전 커밋 위에 작업해 다음 push가 거절된다. 재개 전 동기화가 실패하거나 미커밋 변경 때문에 불가능하면 작업을 재개하지 않고 알리도록 정한다.
+  - 막는 지적 · 275행 · IMPORTANT — Lines 275, 339 (also 243) — the plugins that share `check_deps.py` are missing from Files to Modify and from the path reservations. Plan 2 changes `shared/deps/check_deps.py`. That file is linked as `scripts/check_deps.py` in four plugins: spec-distill, quality-gates, plugin-audit and project-init. CLAUDE.md requires a SemVer bump on every PR that touches a plugin, plus a CHANGELOG entry for plugins at v1.0.0 or later. The last time this file changed, commit c7ce4ca3 bumped `plugin.json` and `CHANGELOG.md` in all four plugins. Line 243 only says plan 2 "checks" those plugins' version rules. Files to Modify (275) and the reservation handoff (339) still list only spec-distill's own files. Other open roadmaps that touch quality-gates `plugin.json` and `CHANGELOG.md` would therefore not show up as reservation overlaps. 고치는 법: add `plugin.json` and `CHANGELOG.md` for `plugins/{quality-gates,plugin-audit,project-init}` to plan 2 in Files to Modify, marked †. Add them to the list of files to put in the reservations at line 339.
+  - 제안 · 152행 · SUGGESTION — Lines 152, 154 — the repo check does not prove it is the same repo, and `exec` has a time limit. `git rev-parse --show-toplevel` succeeds in any git repository. Usually a different repo fails later at worktree creation and stops safely, but only by accident. `hc exec` ends the command after 60 s by default (hc `--skill`: "--timeout S, at most 600"), so fetching origin and creating the worktree can be cut off on a large repo.
+  - 제안 · 174행 · SUGGESTION — Lines 174, 262 — the step that removes a remote resource row does not name a command. The usual step-6 cleanup command, `ledger cleanup`, fails on a `<서버>:<경로>` row (`c_cleanup`: Fail(2) "폴더가 없다") and leaves the row in place. The document says "자원 줄을 뺀다" but not how.
+  - 제안 · 242행 · SUGGESTION — Line 242 (AC10 at 261) — "the new machine-state section is read and written only by the leader" is not accurate. `roadmap_status.py:670` and `control_plane.machine_for` parse the `machine.md` of every roadmap. Version differences already stop at `_check_writer`, so nothing new breaks. The upstream/downstream surface list is still incomplete.
+- 2026-11-29 위 리뷰의 반영 — 현황판 문장을 「편지 절을 빼는 것 밖의」 로 좁혔다(Non-goals · §3) · 다른 서버의 담당자를 같은 세션으로 이어 가기 전에 그 서버의 worktree 를 맞추는 문장을 더했다(§2.3) · 공유 스크립트를 링크로 쓰는 다른 플러그인 셋의 판 파일과 CHANGELOG 를 고칠 파일에 더했다 · 확인 명령이 보는 것과 `hc exec` 의 시간 상한(§2.2) · 자원 줄을 빼는 명령(§2.4) · 기계 상태 파일을 현황 화면도 읽는다는 것(상류 · 하류 연계 · AC10)을 적었다. 의도 점검이 드러낸 것 — 앞 설계가 이 에픽으로 넘긴 행은 넷이 아니라 일곱이었다(조사와 리더가 셋을 놓쳤다). 「받은 넘김」 에 일곱을 모두 실었고 뒤 셋은 사용자 답대로 「하지 않는다」 로 닫았다.
