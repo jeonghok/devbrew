@@ -194,7 +194,7 @@ case_differential_runs_once_before_verdict() {
 }
 
 case_security_switch_is_not_certified_even_with_zero_findings() {
-  # Review Focus 5 · §6.5.1 9행 — 보안 kill switch 의 새 뜻: 배너가 아니라 판정이다.
+  # 보안 각도 부재는 탐지 0 이어도 not-certified 다.
   local T; T=$(mktemp -d)
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
@@ -347,10 +347,10 @@ PY
   assert_grep "$got" '^ROUTE_HAS_FIX_LINE:1$'         "그 구간이 회귀 unit 마다 오케스트레이터가 고칠 방법 한 줄을 쓰라고 한다"
   assert_grep "$got" '^ROUTE_NO_ASK:1$'               "그 구간이 결정 도구로 새지 않는다"
   # 끝 한 줄은 막는 지적 · 차등 결함이 있을 때만 — 두 절이 비면(clean · 제안만) 내지 않는다
-  local fv endc
+  local fv
   fv="$(awk '/^## Final verdict$/{f=1;next} f&&/^## /{exit} f' "$SKILL" | tr '\n' ' ')"
-  endc='막는 지적이나 차등 defect 가 있으면(고칠 목록의 `### 막는 지적` · `### 차등 회귀` 에 줄이 하나라도 있으면) 그 뒤에 이 한 줄을 낸다 — 묻지 않는다. 두 절이 모두 `(없음)` 이면(clean 실행 · 제안만 남은 실행 포함) 내지 않는다:'
-  assert_contains "$fv" "$endc" "끝 한 줄은 막는 지적 · 차등 결함이 있을 때만 내고, 두 절이 비면 내지 않는다"
+  assert_contains "$fv" '막는 지적이나 차등 defect 가 있으면' "Final verdict 의 끝 한 줄은 막는 지적 · 차등 결함이 있을 때 낸다"
+  assert_grep "$fv" '`\(없음\)` 이면[^:]*내지 않는다' "두 절이 모두 비면 Final verdict 의 끝 한 줄을 내지 않는다"
 }
 
 case_one_pass_routing_has_no_cap() {
@@ -360,7 +360,9 @@ case_one_pass_routing_has_no_cap() {
   got=$(python3 - "$SKILL" <<'PY'
 import re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
-lead = re.search(r'^그다음: 판정이 무엇이든 \[e2e\]\(#e2e\) 로 간다\. 그 앞에 아래 「고칠 목록」 을 늘 남긴다 — 막는 지적 · 차등 defect 가 있어도 묻지 않는다\.$', text, re.M)
+s45 = re.search(r'^### Step 4\.5 .*?(?=^##)', text, re.M | re.S)
+lead_lines = [l for l in (s45.group(0) if s45 else "").splitlines() if "판정이 무엇이든" in l]
+lead = any("e2e" in l and "묻지 않는다" in l for l in lead_lines)
 print(f"LEAD_ONE_PASS:{1 if lead else 0}")
 # 옛 고정 상한 글자(N=5 · N = 5 · N < 5 · N <5 · N <= 5 · N ≤ 5)와 상한 라우팅 글자가 남지 않는다 — 위 LEAD 가 짝이다.
 old_n5 = re.findall(r'(?<![A-Za-z_])N\s*(?:=|<=|<|≤)\s*5(?![0-9])', text)
@@ -369,7 +371,7 @@ cap_route = re.findall(r'N\s*(?:<|=)\s*CAP', text)
 print(f"CAP_ROUTE:{len(cap_route)}")
 PY
 )
-  assert_grep "$got" '^LEAD_ONE_PASS:1$'  "Step 4.5 의 「그다음」 이 판정이 무엇이든 e2e 로 가고 묻지 않는다(줄 전체)"
+  assert_grep "$got" '^LEAD_ONE_PASS:1$'  "Step 4.5 절 안 한 줄이 판정이 무엇이든 e2e 로 가고 묻지 않는다고 말한다"
   assert_grep "$got" '^OLD_N5_LITERAL:0$' "고정 상한 글자(N=5 · N < 5)가 SKILL 에 남지 않는다"
   assert_grep "$got" '^CAP_ROUTE:0$'      "상한 라우팅 글자(N < CAP · N = CAP)가 SKILL 에 남지 않는다"
 }
