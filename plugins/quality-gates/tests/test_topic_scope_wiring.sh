@@ -152,7 +152,7 @@ print("PARA_OVERRIDE_NEGATED:%d" % (1 if ("가 없으면" in para_text or "가 �
 PY
 
 case_trivia_escape_is_gated_by_declaration() {
-  # Review Focus 2 · R-AO — 선언이 있으면 trivia escape 를 쓰지 않는다.
+  # 선언이 있으면 trivia escape 를 쓰지 않는다.
   local got; got=$(python3 -c "$PY_TRIVIA" "$SKILL")
   assert_grep "$got" '^DETECT:1$'         "Trivia escape 절에 detect 호출 펜스가 하나"
   assert_grep "$got" '^DETECT_FIRST:1$'   "detect 가 trivia 판단(「작은 수정이라 파이프라인을 건너뛰었다」)보다 먼저 나온다"
@@ -172,7 +172,7 @@ case_trivia_escape_is_gated_by_declaration() {
 }
 
 case_step1_writes_scope_file() {
-  # R-AJ — ① 1a 가 매 iteration topic-head.sh 출력을 고정 경로에 쓴다. 산문으로 옮기면
+  # ① 1a 가 매 iteration topic-head.sh 출력을 고정 경로에 쓴다. 산문으로 옮기면
   # 실행되지 않으므로 bash 펜스 «안»의 줄만 센다. 줄 전체를 fullmatch 로 잰다 — 부분
   # 문자열 락은 꼬리에 `|| true` 를 붙여 실패를 삼키는 변이를 못 잡는다.
   # 경로는 리포 루트 기준이다 — cwd 상대면 하위 디렉토리 cwd 에서 리다이렉트가 먼저 만든
@@ -191,7 +191,7 @@ case_step1_writes_scope_file() {
 }
 
 case_status_table_is_total_over_statuses() {
-  # R-AK — 상태 표가 scope_tuple.STATUSES 전부를 받고, ok 만 topic 이다.
+  # 상태 표가 scope_tuple.STATUSES 전부를 받고, ok 만 topic 이다.
   local got; got=$(python3 -c "$PY_STATUS" "$SKILL" "$PLUGIN_ROOT/scripts")
   assert_grep "$got" '^MISSING:$' "상태 표가 STATUSES 여덟 전부를 정확히 한 행씩 받는다"
   assert_grep "$got" '^WRONG:$'   "ok 행만 **topic**, 나머지는 session"
@@ -216,7 +216,7 @@ case_topic_diff_comes_from_review_diff() {
 }
 
 case_step4_row_carries_scope() {
-  # R-AL — 두 사유와 scope: 블록은 합성기가 이 파일에서 낸다. SKILL 의 의무는 싣는 것 하나.
+  # 두 사유와 scope: 블록은 합성기가 이 파일에서 낸다. SKILL 의 의무는 싣는 것 하나.
   local rows
   rows=$(grep -F -- '--scope "$(git rev-parse --show-toplevel)/.claude/quality-gates/<session-id>/topic-scope.txt"' "$SKILL")
   assert_eq "$(printf '%s\n' "$rows" | grep -c '^[[:space:]]*|')" "1" "Step 4 판정 입력 표에 --scope 행이 하나"

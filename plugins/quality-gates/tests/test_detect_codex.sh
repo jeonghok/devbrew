@@ -94,7 +94,7 @@ assert_file_grep "$CONF" 'CODEX_KILL_SWITCH_VAR=DEVBREW_QUALITY_GATES_DISABLE_CO
 echo "=== Case 12: 이웃 플러그인 변수 잔존 없음 ==="
 assert_file_absent "$CONF" 'DEVBREW_SPEC_DISTILL_DISABLE_CODEX|DEVBREW_PLUGIN_AUDIT_DISABLE_CODEX' "이웃 변수 잔존 없음"
 
-# F2 — malformed conf 가 fail-closed 하는지. 추적 conf 는 덮지 않는다 —
+# malformed conf 는 fail-closed 다. 추적 conf 는 덮지 않는다 —
 # 링크를 푼 감지기 사본을 $TMP/probe 에 두고, 감지기가 dirname "${BASH_SOURCE[0]}"
 # 로 찾는 형제 conf 자리에 망가진 값을 쓴다.
 mkdir -p "$TMP/probe"

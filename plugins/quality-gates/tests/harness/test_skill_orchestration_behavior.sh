@@ -266,8 +266,8 @@ else
   fail=$((fail + 1))
 fi
 
-# The disposition line on the code-recritic dispatch must be fail-closed (R-R) —
-# the only place that measures R-R is actually true.
+# The disposition line on the code-recritic dispatch must be fail-closed —
+# the only place that measures that the line actually says so.
 if [[ "$review_line" -gt 0 ]] && awk -v s="$review_line" -v e="$((review_line + 5))" \
     'NR>=s && NR<=e && /fail-closed/ {f=1} END{exit !f}' "$SKILL_MD"; then
   echo "PASS: code-recritic disposition line is fail-closed (R-R)"

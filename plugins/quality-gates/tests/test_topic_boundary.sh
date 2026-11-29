@@ -622,7 +622,7 @@ case_local_branch_named_origin_main() {
   done
 }
 
-# ── detect: 현재 브랜치가 base 위에 얹은 커밋의 트레일러 → 토픽 키 (R-AI) ────────────
+# ── detect: 현재 브랜치가 base 위에 얹은 커밋의 트레일러 → 토픽 키 ────────────
 case_detect_statuses() {
   new_repo
   local R out; R=$(git rev-parse HEAD)
@@ -721,7 +721,7 @@ case_unrelated_after_merge_not_member() {
   cleanup
 }
 
-# ── N1 회귀 락: 머지 뒤 쌓인 main 이력이 리뷰 대상에 흡수되지 않는다 ────────────
+# ── 머지 뒤 쌓인 main 이력이 리뷰 대상에 흡수되지 않는다 ────────────
 case_n1_main_history_not_absorbed() {
   new_repo
   git checkout -q -b topicA; decl_commit a.txt a1 "a1"
@@ -738,7 +738,7 @@ case_n1_main_history_not_absorbed() {
   cleanup
 }
 
-# ── N2 회귀 락: 중첩 머지(git-flow)에서 구성원이 넓어지지 않는다 ─────────────────
+# ── 중첩 머지(git-flow)에서 구성원이 넓어지지 않는다 ─────────────────
 case_n2_nested_merge_not_expanded() {
   new_repo
   git checkout -q -b develop
@@ -770,7 +770,7 @@ case_squash_front_still_member() {
   cleanup
 }
 
-# ── 옛 2단계(머지된 구성원) 기계가 되살아나지 않는다 — N2 · N3 의 원인 ──────────
+# ── 옛 2단계(머지된 구성원) 기계가 되살아나지 않는다 — 위 회귀들의 원인 ──────────
 case_no_merged_member_machinery() {
   local code; code=$(grep -vE '^[[:space:]]*#' "$RT")
   assert_eq "$(printf '%s\n' "$code" | grep -c -- '--ancestry-path')" "0" "코드에 --ancestry-path 가 없다"
