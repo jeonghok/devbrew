@@ -266,6 +266,10 @@ def _decide(reviews: List[F.Review], gs: GitState, site: str) -> Tuple[bool, str
     reason = last.close_reason
     if last.stage != "닫힘":
         return False, "마지막 리뷰(차례 %d)가 닫히지 않았다 — 단계 %s" % (last.order, last.stage), ""
+    if site != "asked" and _has_wrong(last) and reason not in MARK_OF_REASON:
+        # 「다음」 의 R6a 줄과 같은 기준 — 행선을 적어 「잘못 골랐다」 로 닫기 전에는 어느 자리도 열지 않는다(§2 · §4 까닭 6)
+        return False, ("마지막 리뷰(차례 %d)에 행선을 적지 않은 「잘못 골랐다」 가 있다 — 그 행선을 먼저 적는다"
+                       % last.order), ""
     if reason == "다시 보냄" and site == last.site:
         return True, "다시 보냄 — 같은 자리 · 같은 범위", "same"
     if site == "asked":
@@ -651,6 +655,8 @@ def close_if_ready(review: F.Review, reviews: List[F.Review], git_state: GitStat
         return close("에픽을 멈춤")
     routes = []
     if any(a.kind == ASK_INTENT and a.answer == WRONG_CHOICE for a in latest):
+        if not route:
+            return review       # 행선을 적지 않은 「잘못 골랐다」 — 닫지 않는다(§4 까닭 6 줄이 행선을 적어 닫는다)
         routes.append(route)
     routes += [x.dest for x in review.filtered_wrong]
     if routes and all(routes) and not review.asks:
@@ -1051,7 +1057,7 @@ def reasons(reviews: List[F.Review], git_state: GitState, no_qg: bool) -> List[i
             out.append(4)
         if _pending_record(last):
             out.append(5)
-        if _has_wrong(last):
+        if any(_has_wrong(rv) for rv in scope):   # 까닭 6 은 마지막 리뷰에 한하지 않는다(§3)
             out.append(6)
         # 「재리뷰로 이어짐」 으로 닫힌 마지막 리뷰는 올라온 커밋이 재리뷰를 받기 전이다(§1 · §4 「표가 덮는 것」).
         rereview = closed and last.close_reason == "재리뷰로 이어짐"

@@ -847,6 +847,79 @@ class TestQgReviewState(unittest.TestCase):
             self.refused(self.record([{"kind": "route", "question": "q9", "value": "설계 대화로"}]))
             self.assertEqual(self.state_bytes(folder), before)
 
+    def test_unrouted_wrong_choice_stays_returned(self):
+        """의도 점검 답 「잘못 골랐다」 에 행선이 아직 없으면 막는 지적이 없어도 닫히지 않는다 — 답과 기록 파일 경로를
+        따로 적어도 「돌아옴」 에 머물고(§4 까닭 6 줄), 「열기」 는 받지 않고, 관문에 까닭 6 이 걸린다."""
+        self.returned(site="asked", asks=[ask(INTENT, "q1")])   # 이름으로 청한 리뷰만 있다(첫 리뷰 없음)
+        rv, _lines = self.recorded([item_answer("q1", INTENT, "잘못 골랐다")])
+        self.assertEqual(rv.stage, "돌아옴")
+        rv, _lines = self.recorded([{"kind": "record_path", "question": "q1", "path": RECORD}])
+        self.assertEqual((rv.stage, rv.close_reason), ("돌아옴", ""))
+        self.assertEqual(self.row(self.next()), "R6a")
+        before = self.count()
+        self.refused(self.open("premerge"))
+        self.assertEqual(self.count(), before)
+        self.assertIn(6, self.gate_reasons())
+        rv, _lines = self.recorded([{"kind": "route", "question": "q1", "value": "설계 대화로"}])  # 양의 짝
+        self.assertEqual((rv.stage, rv.close_reason), ("닫힘", F.REASON_DESIGN))
+        with self.subTest(case="닫힌 리뷰에 다시 띄운 질문의 답 「잘못 골랐다」 — 재리뷰로 이어짐으로 빠지지 않는다"):
+            self.setUp()
+            c2 = self.code()
+            self.put(review("premerge", 1, self.base_sha, self.c1, stage="닫힘", close_reason="재리뷰로 이어짐",
+                            worker="qg-w1 · " + AT, result=obtained(self.base_sha, self.c1),
+                            blocking=[finding("지적 1", "고친 커밋 " + c2)], returns=[self.ret(1, "옮김")],
+                            answers=[answer("q1", INTENT, "의도다", RECORD)]))
+            self.recorded([item_answer("q1", INTENT, "잘못 골랐다")])
+            rv, _lines = self.recorded([{"kind": "record_path", "question": "q1", "path": RECORD}])
+            self.assertEqual((rv.stage, rv.close_reason), ("돌아옴", ""))
+            self.assertEqual(self.row(self.next()), "R6a")
+            before = self.count()
+            self.refused(self.open("recheck"))
+            self.assertEqual(self.count(), before)
+            self.assertIn(6, self.gate_reasons())
+
+    def test_open_refuses_closed_review_with_wrong_choice(self):
+        """「잘못 골랐다」 표시 없는 닫힘(이 변경 전에 닫힌 상태 포함)에서는 「다음」 이 R6a 를 내고 「열기」 도 받지
+        않는다 — 둘이 같은 기준(§2). 관문 까닭 6 은 세는 범위의 어느 리뷰에서든 걸린다(§3 까닭 6)."""
+        wrong = [answer("q1", INTENT, "잘못 골랐다", RECORD)]
+        cases = (("막는 지적 없음 · 이름으로 청한 리뷰만", "premerge",
+                  lambda: review("asked", 1, self.base_sha, self.c1, stage="닫힘", close_reason="막는 지적 없음",
+                                 worker="qg-w1 · " + AT, result=obtained(self.base_sha, self.c1), answers=wrong)),
+                 ("재리뷰로 이어짐 · 기준 커밋 있음", "recheck",
+                  lambda: review("premerge", 1, self.base_sha, self.c1, stage="닫힘", close_reason="재리뷰로 이어짐",
+                                 worker="qg-w1 · " + AT, result=obtained(self.base_sha, self.c1),
+                                 blocking=[finding("지적 1", F.USER_LEFT)], answers=wrong)))
+        for name, site, built in cases:
+            with self.subTest(case=name):
+                self.setUp()
+                self.code()
+                self.put(built())
+                self.assertEqual(self.row(self.next()), "R6a")
+                before = self.count()
+                lines = self.refused(self.open(site))
+                self.assertIn("잘못 골랐다", lines[0])
+                self.assertEqual(self.count(), before)
+                self.assertIn(6, self.gate_reasons())
+        with self.subTest(case="까닭 6 — 마지막 리뷰가 아니어도"):
+            self.setUp()
+            c2 = self.code()
+            self.put(review("premerge", 1, self.base_sha, self.c1, stage="닫힘", close_reason="재리뷰로 이어짐",
+                            worker="qg-w1 · " + AT, result=obtained(self.base_sha, self.c1),
+                            blocking=[finding("지적 1", "고친 커밋 " + c2)], returns=[self.ret(1, "옮김")],
+                            answers=wrong))
+            self.put(review("recheck", 2, self.c1, c2, stage="닫힘", close_reason="막는 지적 없음",
+                            worker="qg-w2 · " + AT, result=obtained(self.c1, c2)))
+            self.assertEqual(self.gate_reasons(), [6])
+        with self.subTest(case="양의 짝 — 표시가 붙은 리뷰 뒤는 세지 않는다"):
+            self.setUp()
+            c2 = self.code()
+            self.put(review("premerge", 1, self.base_sha, self.c1, stage="닫힘", close_reason=F.REASON_DESIGN,
+                            close_mark="%s %s" % (F.MARK_REIMPLEMENTED, AT), worker="qg-w1 · " + AT,
+                            result=obtained(self.base_sha, self.c1), answers=wrong))
+            self.put(review("premerge", 2, self.base_sha, c2, stage="닫힘", close_reason="막는 지적 없음",
+                            worker="qg-w2 · " + AT, result=obtained(self.base_sha, c2)))
+            self.assertEqual(self.gate_reasons(), [])
+
     def test_close_epic_stop_even_with_asks(self):
         self.returned(blocking=[finding("지적 1", "반박 — 설계가 그렇게 정했다")], returns=[self.ret(1, "옮김")],
                       asks=[ask(INTENT, "q1"), ask(UNFIXED, "q-unfixed-1")])
