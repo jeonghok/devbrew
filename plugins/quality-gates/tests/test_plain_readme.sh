@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: plugins/quality-gates/README.md
 #
-# README 의 원칙 절 제목(Principles Instantiated)과 review-diff.sh 의 출력 칸 수가 머리 주석과 맞는지 문다.
+# README 원칙 절 제목이 Principles Instantiated 인지와, review-diff.sh 의 출력 칸 수가 그 스크립트 머리 주석의 줄 수와 맞는지 문다.
 set -u
 PLUGIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO_ROOT="$(cd "$PLUGIN_ROOT/../.." && pwd)"
