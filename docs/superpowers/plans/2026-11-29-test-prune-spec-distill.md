@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 사용자가 승인한 PR 4a 판정 표(22행 + 받는 쪽 R1)대로 `plugins/spec-distill/tests/` 를 고친다. 대상 6 의 느린 파일에서는 시간이 드는 자리를 줄이고, 대상 5 의 두 파일은 임시 폴더 안에서만 쓰게 하고, 받은 확인 셋(merge_check 장면 19 · 19b · M6)을 고치거나 더하고, NG9 를 `test_state_root.sh` 로 합친다. 사라지는 확인은 없다.
+**Goal:** 사용자가 승인한 PR 4a 판정 표(22행 + 받는 쪽 R1)대로 `plugins/spec-distill/tests/` 를 고친다. 대상 6 의 느린 파일에서는 시간이 드는 자리를 줄이고, 대상 5 의 두 파일은 임시 폴더 안에서만 쓰게 하고, 받은 확인 셋(merge_check 장면 19 · 19b · M6)을 고치거나 더하고, NG9 를 `test_state_root.sh` 로 합친다. 사라지는 확인은 4a-1 · 4a-8 두 자리뿐이고 `docs/removed-tests.md` 에 한 줄씩 적는다(설계 §7).
 
 **Architecture:** #355(E4 PR 2)가 머지된 main 위에서 한다(과제 1 이 관문). 표의 행마다(관련 행은 묶어) 과제 하나다. 시간 고침은 확인 글을 바꾸지 않고 준비 · 호출 꼴만 바꾼다. 그래서 고치기 전 커밋(옛)과 고친 커밋(새)의 `git archive` 사본에 같은 변이를 걸어 ✗ 줄 집합이 같은지 견준다. 보안 행은 변이 넷(삭제 · 추가 · 반전 · 형태)과 양성 대조를 건다. 이력 주석 · 꼬리표는 마지막에 고친 파일 안에서 한 번 쓴다.
 
@@ -19,7 +19,7 @@
 | AC1 · AC2 | 과제 17 Step 9(PR 본문 재료 — 승인 표 그대로 · 승인 줄 · 읽은 담당자 A · 다시 읽은 담당자 B · 갈린 행) |
 | AC6 | 과제 1 Step 5(고칠 파일이 표의 행뿐) · 과제 17 Step 4(바뀐 파일 대조). 대상 6 의 spec-distill 일곱은 표의 4a-2 · 3 · 4 · 5 · 6 · 7 · 8 행이다 |
 | AC7 | 과제 4 · 5 · 6 · 7 · 8 · 10 · 11 · 12 · 15 의 변이 표 |
-| AC8 | 해당 없음 — 사라지는 확인이 없다(`docs/removed-tests.md` 에 줄을 쓰지 않는다). 구현 중 쓸 일이 생기면 멈추고 보고한다 |
+| AC8 | 과제 3 Step 4(4a-1 한 줄) · 과제 9 Step 5(4a-8 한 줄) · 과제 17 Step 10(PR 번호 채움). 그 밖에 확인이 실제로 사라지는 자리가 생기면 멈추고 보고한다 |
 | AC9 | 과제 14 Step 5 · 과제 17 Step 3(지운 파일 `test_hook_output_schema.py` 를 막는 문서에서 0건) |
 | AC10 | 과제 3 Step 3(공유 락 여덟을 직접 돌림) · 과제 17 Step 3(§5 점검 · 테스트 다섯) |
 | AC11 | 과제 16 |
@@ -61,12 +61,12 @@
 
 - **표에 없는 테스트는 고치지 않는다**(설계 §2 걸음 3). 고치는 테스트 파일은 아래 「파일 표」 의 열다섯(지우는 `test_hook_output_schema.py` 포함)뿐이다. 4a-4 · 4a-11 · 4a-18–20 · 4a-22 의 파일과 그 밖의 파일은 건드리지 않는다. 구현 중 새 후보를 찾으면 고치지 않고 보고에 적는다.
 - **#337 표 밖 단언은 바이트 그대로 둔다** — `test_framing_raw_source.sh` 의 :144(overlap_unchanged 비교) · :147(secret_seed_rationale) · :211(sk5 변이 줄) · :223(sk16 변이 줄) · :36–44(OVERLAP_PIN). 줄이 옮겨 가도 글자는 같아야 한다(과제 8 Step 6 이 잰다).
-- **확인은 사라지지 않는다.** 줄어드는 단언 인스턴스는 표가 정한 둘뿐이다: 4a-1 의 공유 락 루프(✓ 라벨 여덟)와 4a-8 B안이 빼는 Z 칸(첫 절 6칸 · 둘째 절 3칸의 라벨). 둘 다 승인 표가 「고치면 잃는 확인: 없음」 으로 판정했다. `docs/removed-tests.md` 는 바꾸지 않는다 — 써야 할 것 같으면 멈추고 보고한다.
+- **사라지는 확인은 두 자리뿐이고 기록한다(설계 §7).** 4a-1 의 공유 락 루프(✓ 라벨 여덟)와 4a-8 B안이 빼는 Z 칸(첫 절 6칸 · 둘째 절 3칸의 라벨)이다. 둘 다 승인 표가 「고치면 잃는 확인: 없음」 으로 판정했지만, 확인이 다른 테스트로 옮겨지지 않고 사라지므로 `docs/removed-tests.md` `## 항목` 끝에 한 줄씩 적는다. 「지금 지키는 것」 에는 이미 지키던 자리의 경로를 적는다. 꼴은 그 파일 머리의 줄 꼴이다: `- 2026-11-29 · <테스트 파일 · 케이스> · 지키던 것: <한 문장> · 판정: <「값 대비 비용」 의 어느 줄> · 지금 지키는 것: <경로> · PR #<번호>`. 날은 지운 커밋의 날이고, PR 번호는 PR 을 연 뒤 같은 PR 의 다음 커밋에서 채운다(과제 17 Step 10). 옮긴 합치기(4a-21)와 같은 확인을 더 싼 꼴로 바꾼 것(4a-3 · 4a-5 · 4a-6 · 4a-7 · 4a-9 · 4a-12 · 4a-13)은 적지 않는다. 그 밖에 확인이 실제로 사라지는 자리가 생기면 멈추고 보고한다.
 - **보안 확인**(표 「보안 확인이 섞였는가」 칸의 줄 범위)은 첫째 · 넷째 줄로 지우거나 줄이지 않는다. 준비 · 호출 꼴을 바꾼 보안 범위는 변이 넷과 양성 대조를 구현 보고에 싣는다(`docs/testing.md` 「망가뜨려 보기」).
 - **변이 견주기의 꼴.** 과제 2 의 `mut.py` 로만 한다. 사본은 `git archive <커밋>` 을 `$W/m/<이름>/` 에 푼다(작업 트리를 고치지 않는다). 옛 = 그 과제의 고치기 전 커밋, 새 = 고친 커밋. 같은 변이를 같은 글자로 건다 — 자리가 0개면 무효다. 둘 이상이면 `nth` 로 하나를 짚고, 짚지 않았으면 무효다. 기대: 옛 ✗ 집합 = 새 ✗ 집합(확인 글이 그대로이니 같아야 한다). 변이 없는 두 사본은 실패 0 이어야 한다(양성 대조). **옛만 잡는 변이가 나오면** 그 과제의 고침이 이빨을 뺀 것이다 — 고침을 고쳐 다시 견준다. 고칠 수 없으면 멈추고 보고한다. 변이가 옛에서도 붉지 않으면 무효다 — 같은 갈래의 다른 자리를 골라 까닭을 적는다. 변이 전에는 커밋해 둔다. 돌릴 때 `PYTHONDONTWRITEBYTECODE=1`.
 - **같은 결과의 기준.** 셸 테스트는 ✓/✗ 라벨 목록(`^  [✓✗] ` 줄)과 `Total` 줄, python 은 `-v` 케이스 id 와 결과다. 과제마다 고치기 전(과제 2 기준값) · 뒤를 견준다. 다른 것은 그 과제가 정한 더함 · 뺌뿐이어야 한다.
 - 새 파일을 만들지 않는다(`test_hook_output_schema.py` 를 지우는 것 말고). 실행 비트를 바꾸지 않는다 — 고친 셸 테스트는 `git ls-files -s` 로 100755 다.
-- 판을 올리지 않는다 — 바뀌는 파일이 `plugins/spec-distill/tests/` · `docs/` 뿐이어야 한다(CLAUDE.md 판 올림 규칙의 제외). `plugin.json` · `CHANGELOG.md` · `plugins/spec-distill/tests/test_stage_prose_trim.sh` · `docs/testing.md` · `docs/removed-tests.md` · 제품 스크립트(`plugins/*/scripts/` · `shared/`)를 바꾸지 않는다 — 변이는 사본에서만 건다.
+- 판을 올리지 않는다 — 바뀌는 파일이 `plugins/spec-distill/tests/` · `docs/` 뿐이어야 한다(CLAUDE.md 판 올림 규칙의 제외). `plugin.json` · `CHANGELOG.md` · `plugins/spec-distill/tests/test_stage_prose_trim.sh` · `docs/testing.md` · 제품 스크립트(`plugins/*/scripts/` · `shared/`)를 바꾸지 않는다 — 변이는 사본에서만 건다.
 - bash 3.2: 연관 배열 · `${v,,}` · `mapfile` 이 없다. `$v` 바로 뒤에 한글 · 「」 가 오면 `${v}` 로 쓴다. `$( )` 안에 here-doc 을 두지 않는다. Bash 도구의 셸은 zsh 다 — 파이프 종료 코드는 `bash -c` 안에서 잡는다. python 파일 읽기 · 쓰기에 `encoding="utf-8"` 를 쓰고, 긴 한글 줄은 인접 문자열로 나눈다. git 경로 꼴은 `'plugins/*/tests/*'` 다(`'plugins/*/tests'` 는 0건).
 - **전체 스위트(`tools/suite/run-all.sh`)는 돌지 않는다.** 과제는 고친 파일 · 받는 쪽 · 그 파일을 읽는 레포 락만 돈다. AC13 은 「미룸 — 지휘자 대조」.
 - **시간은 대상 파일만, 공유 잠금 아래에서만**: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/10.2.0/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner e4-impl-sd-a --wait 7200 -- bash "$W/time.sh" <목록 파일> <결과 tsv>`. 지휘자가 dispatch 에 다른 잠금 명령을 주면 그것을 따른다. 잠금을 못 잡으면 잠금 없이 돌리지 않고 주인 · 잡은 시각을 보고한다.
@@ -105,6 +105,7 @@
 | `test_state_root.sh` · `test_hook_output_schema.py`(지움) | 4a-21 · R1 | 14 |
 | `test_conductor_status.py` | 4a-17 M6(mail-retire 뒤) | 15 |
 | 위 파일 전부 | 이력 주석 · 꼬리표 | 16 |
+| `docs/removed-tests.md` | 사라지는 확인 두 줄(4a-1 · 4a-8) · PR 번호 | 3 · 9 · 17 |
 | `docs/superpowers/specs/2026-11-26-test-prune-design.md` | 합침 충돌 · `## 미룸`(K8 · 리뷰 후속) | 1 · 17 |
 
 받는 쪽 · 읽는 락으로 돌리기만 하는 것(`$W/receivers.txt`): `plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh` · `shared/tests/test_charter_citations.sh` · `plugins/spec-distill/tests/test_begin_round_snapshot.sh`(코퍼스에 ledger_wiring) · `shared/tests/test_presence_corpus_behavior.sh`(spec-distill `tests/*.sh` 를 지킴) · `shared/tests/test_docreview_ask.sh`(`cases_ask.sh:326` 이 `^AC8_READ_ONLY=` 를 읽음) · `plugins/quality-gates/tests/test_run_test_selection.sh`(:569 가 roadmap_draft_entry 를 목록에 실음) · `shared/tests/test_no_new_duplication.sh` · 공유 락 여덟(과제 3).
@@ -147,12 +148,13 @@
 
 **Model:** Opus.
 
-**Files:** Modify `plugins/spec-distill/tests/test_epic_conductor_skill.sh:134-139`
+**Files:** Modify `plugins/spec-distill/tests/test_epic_conductor_skill.sh:134-139` · `docs/removed-tests.md`(한 줄)
 
 - [ ] **Step 1: 루프를 지운다** — `for f in test_invocation_surface.sh … test_inline_python_isolated.sh; do … done` 여섯 줄을 지운다. 다른 줄은 그대로 둔다.
 - [ ] **Step 2: 돈다** — `bash plugins/spec-distill/tests/test_epic_conductor_skill.sh`. 기대: 실패 0. `before` 라벨과 견주어 빠진 것이 「공유 락 <이름> 가 통과한다」 여덟뿐이다.
 - [ ] **Step 3: 공유 락 여덟을 직접 돈다(AC10)** — `shared/tests/` 의 `test_invocation_surface.sh` · `test_dispatch_disposition.sh` · `test_agent_input_slots.sh` · `test_plain_language_block.sh` · `test_skill_reference_pointers.sh` · `test_plugin_root_no_cwd_fallback.sh` · `test_skill_body_no_positional_tokens.sh` · `test_inline_python_isolated.sh` 를 하나씩 `bash` 로 돌려 rc 와 `Total` 줄을 `$W/shared-eight.tsv` 에 적는다. 기대: 여덟 모두 rc 0. 여덟 모두 `git ls-files -s` 로 100755 다(스위트가 따로 돈다는 근거).
-- [ ] **Step 4: 커밋** — `test(spec-distill): epic_conductor_skill 이 공유 락 여덟을 다시 돌리지 않는다`.
+- [ ] **Step 4: 기록 한 줄(AC8)** — `docs/removed-tests.md` `## 항목` 끝에: `- 2026-11-29 · plugins/spec-distill/tests/test_epic_conductor_skill.sh 공유 락 여덟 다시 돌리기 루프 · 지키던 것: 공유 락 여덟이 이 파일을 돌릴 때 함께 통과함 · 판정: 겹침(둘째 줄 — 여덟 모두 스위트에서 따로 돈다) · 지금 지키는 것: shared/tests/test_invocation_surface.sh · shared/tests/test_dispatch_disposition.sh · shared/tests/test_agent_input_slots.sh · shared/tests/test_plain_language_block.sh · shared/tests/test_skill_reference_pointers.sh · shared/tests/test_plugin_root_no_cwd_fallback.sh · shared/tests/test_skill_body_no_positional_tokens.sh · shared/tests/test_inline_python_isolated.sh · PR #<번호>`. 여덟 경로는 Step 3 에서 실제로 돈 파일 이름과 글자로 같아야 한다(`git ls-files` 로 확인). `PR #<번호>` 는 그대로 둔다(과제 17 Step 10).
+- [ ] **Step 5: 커밋** — `test(spec-distill): epic_conductor_skill 이 공유 락 여덟을 다시 돌리지 않는다` (경로 둘).
 
 ### Task 4: 4a-2 — `test_finish_pr_merge.sh` 견본 복사
 
@@ -263,7 +265,7 @@
 
 **Model:** Opus.
 
-**Files:** Modify `plugins/spec-distill/tests/test_dispatch_profile_inline.sh:227-240`(첫 Z 루프) · `:411-438`(intent-sync Z 루프) · 머리말 :206–207 은 그대로
+**Files:** Modify `plugins/spec-distill/tests/test_dispatch_profile_inline.sh:227-240`(첫 Z 루프) · `:411-438`(intent-sync Z 루프) · 머리말 :206–207 은 그대로 · `docs/removed-tests.md`(한 줄)
 
 **Interfaces:**
 - Produces(이 파일 안): 꼴 고르기 — bash 는 `both`, zsh 는 `only none`. zsh 가 없으면 bash 가 `only both none`(K3). intent-sync Z 는 bash `both linked hardlinked` · zsh `only none linked hardlinked`, zsh 가 없으면 bash 가 다섯 꼴 모두(K2).
@@ -272,6 +274,7 @@
 - [ ] **Step 2: 돈다** — 실패 0. `before` 라벨과 견주어 빠진 것이 첫 Z 의 `Z(bash·only)` · `Z(bash·none)` · `Z(zsh·both)` 칸(두 skill)과 intent-sync 의 같은 세 칸 라벨뿐이다. 커밋 `test(spec-distill): dispatch_profile_inline 의 Z 칸을 셸마다 회귀가 보이는 꼴로 줄인다` 를 `B9` 로.
 - [ ] **Step 3: 머리말이 지키는 회귀를 남겼다(지휘자 지시)** — 펜스가 인라인 글롭으로 되돌아간 회귀를 사본에 심는다: `plugins/spec-distill/skills/reviewing-brief/SKILL.md` 와 `plugins/spec-distill/skills/spec-review/SKILL.md` 의 실패 분기 펜스에서 `clear_critic_outputs.sh` 를 부르는 줄을 `: > "$STATE_DIR/critic.txt"; for f in "$STATE_DIR"/critic-[0-9]*.txt; do : > "$f"; done` 로 바꾼다(줄 글자는 합친 HEAD 에서 그대로 옮겨 edits 의 old 로 쓴다). 옛(`B0`) · 새(`B9`)에 건다. 기대: 새의 ✗ 에 `Z(zsh·only)` · `Z(zsh·none)` 의 「글롭이 셸을 멈추지 않는다」 가 있다(두 skill). 옛 ✗ 가운데 새에 없는 것은 빠진 칸의 라벨뿐이다. 양성 대조 실패 0.
 - [ ] **Step 4: zsh 없는 기계(Review Focus 5)** — 새 사본을 `PATH` 에서 zsh 를 뺀 폴더(`/usr/bin` · `/bin` 의 링크에서 `zsh` 만 뺀 폴더 — `test_detect_codex.sh` Case 7 의 꼴)로 돌린다. 기대: 실패 0, 「zsh 없음」 알림, 첫 Z 의 `Z(bash·only)` · `Z(bash·both)` · `Z(bash·none)` 라벨이 있다.
+- [ ] **Step 5: 기록 한 줄(AC8)** — `docs/removed-tests.md` `## 항목` 끝에: `- 2026-11-29 · plugins/spec-distill/tests/test_dispatch_profile_inline.sh Z 칸 bash·only · bash·none · zsh·both(reviewing-brief · spec-review · intent-sync) · 지키던 것: 실패 분기가 그 셸 · 그 모양에서 critic 출력을 비우고 「비웠다」 고 보고함 · 판정: 겹침(둘째 줄 — 대표만) · 지금 지키는 것: plugins/spec-distill/tests/test_dispatch_profile_inline.sh 의 남는 Z 칸 bash·both · zsh·only · zsh·none(첫 Z 루프 :<줄> · intent-sync Z 루프 :<줄> — zsh 가 없으면 bash 가 세 꼴) · PR #<번호>`. `:<줄>` 은 이 과제 커밋의 두 `for shape` 줄 번호로 채운다. `PR #<번호>` 는 그대로 둔다(과제 17 Step 10). 커밋 `docs: dispatch_profile_inline 에서 뺀 Z 칸을 지운 테스트 기록에 적는다`(경로 하나).
 
 ### Task 10: 4a-9 — `test_check_verbatim_coverage.sh` rc · 출력 한 번 호출
 
@@ -436,7 +439,7 @@
 - [ ] **Step 1: 뒤 시간** — 잠금 명령으로 `bash "$W/time.sh" "$W/targets-after.txt" "$W/after-times.tsv"`(`targets.txt` 에서 지운 파일을 빼고, 과제 15 를 했으면 `test_conductor_status.py` 를 넣은 목록). 파일마다 앞 · 뒤 · 차이 · 부하를 `$W/times.md` 표로 만든다. 표의 「줄어드는 초」 가 음수인 행(4a-1 · 2 · 3 · 5 · 6 · 7 · 8 · 9 · 10)에서 뒤가 앞보다 작지 않으면 까닭(부하 · 흔들림 · 겹침)을 적어 지휘자에게 알린다. `test_hook_output_schema.py`(지움)와 `test_state_root.sh`(받음)는 따로 적는다.
 - [ ] **Step 2: 기본 TMPDIR 한 바퀴(K15 · Review Focus 2)** — 고친 테스트 파일을 `TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)"` 로 하나씩 돈다. 그 값이 링크 꼴(`/var/…` — `realpath` 와 다름)인지 먼저 적는다. 기대: 모두 실패 0. 붉으면 그 파일 · 단언을 적고 고친다 — 지휘자 TMPDIR 에서는 녹색이던 것이면 그 사실을 보고 맨 앞에 싣는다.
 - [ ] **Step 3: §5 점검(AC9 · AC10)** — 구현 보고에 기대는 꼴마다 한 줄씩 적는다(표의 「기대는 곳」 칸과 견준다). 지움을 막는 문서: 과제 14 Step 5(0건). 실행 · 목록 요구: 고친 파일 이름마다 `git grep -l -F <이름> -- 'plugins/*/tests/*' 'shared/tests/*'` 로 부르는 쪽을 찾아 그쪽이 도는지(`receivers.txt`). import: 지운 파일을 import 하는 곳 0. `# guards:`: `bash plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh`. 실패 원장 등재: 고친 이름 0. 부재 락 코퍼스: `shared/tests/test_presence_corpus_behavior.sh` · `plugins/spec-distill/tests/test_review_hook_removed.py`. 공유 락 여덟: 과제 3 Step 3 의 표. 4a-1 뒤 설계 §5 의 「락 여덟」 기대가 없어졌다는 한 줄(K9). 그리고 하나씩 돌려 실패 0 을 본다: `bash plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh` · `bash shared/tests/test_charter_citations.sh` · `bash plugins/spec-distill/tests/test_epic_conductor_skill.sh` · `bash plugins/spec-distill/tests/test_begin_round_snapshot.sh` · `bash shared/tests/test_presence_corpus_behavior.sh` · `bash shared/tests/test_no_new_duplication.sh` · `bash shared/tests/test_docreview_ask.sh` · `bash plugins/quality-gates/tests/test_run_test_selection.sh`. 실패가 있으면 `B0` 사본에서도 같은지 가른다.
-- [ ] **Step 4: 판 · 금지 파일(AC6 · AC12 · AC14)** — `git diff --name-only origin/main...HEAD` 에 `plugin.json` · `CHANGELOG.md` · `test_stage_prose_trim.sh` · `docs/testing.md` · `docs/removed-tests.md` · `plugins/*/scripts/*` · `shared/*`(`shared/tests/*` 도 없어야 한다)가 없다. 바뀐 파일이 파일 표의 것 · 설계문서 · 이 계획뿐이다. 지운 파일은 `test_hook_output_schema.py` 하나다(`--diff-filter=D`). `git ls-files -s` 로 고친 셸 테스트가 100755 다. tests 만 바뀌었으니 판 올림이 없다 — 그 판단을 보고에 한 줄로 적는다.
+- [ ] **Step 4: 판 · 금지 파일(AC6 · AC12 · AC14)** — `git diff --name-only origin/main...HEAD` 에 `plugin.json` · `CHANGELOG.md` · `test_stage_prose_trim.sh` · `docs/testing.md` · `plugins/*/scripts/*` · `shared/*`(`shared/tests/*` 도 없어야 한다)가 없다. 바뀐 파일이 파일 표의 것 · 설계문서 · 이 계획뿐이다. `git diff origin/main...HEAD -- docs/removed-tests.md` 는 더한 줄 둘(4a-1 · 4a-8)뿐이고 지운 줄이 없다. 지운 파일은 `test_hook_output_schema.py` 하나다(`--diff-filter=D`). `git ls-files -s` 로 고친 셸 테스트가 100755 다. tests 만 바뀌었으니 판 올림이 없다 — 그 판단을 보고에 한 줄로 적는다.
 - [ ] **Step 5: push** — `git push origin feature/test-prune-spec-distill`.
 - [ ] **Step 6: 마지막 전체 리뷰** — 아래 「마지막 전체 리뷰에 싣는 것」 대로 Opus 리뷰어(쓰기 도구 없는 agent)를 띄우고, AC 보고를 git 이 추적하지 않는 `$W/ac-report.md` 에 쓴다.
 - [ ] **Step 7: 미룸** — (가) 과제 15 를 했으면 설계문서 `## 미룸` 의 M6 행(과제 1 Step 4)을 지운다(K8). 보류면 행을 두고 보고에 「M6 행 그대로 — 4a-17 보류」 로 적는다. (나) 리뷰가 「미룸」 · 「빠짐」 으로 낸 AC(AC13 과 다른 PR 몫은 빼고)와 리뷰 후속으로 미룬 것을 `## 미룸` 표(항목 · 이유 · 받는 곳)에 한 줄씩 더한다. 커밋 `docs(spec): E4 PR 4a 의 미룸 줄을 맞춘다`(바꿀 것이 없으면 건너뛴다) · push.
@@ -447,15 +450,16 @@
   - 판정자 — 읽은 담당자 A · 다시 읽은 담당자 B(서로 다른 하위 agent). 갈린 행은 4a-4 · 4a-8 이다(A · B 원문 그대로, 고른 쪽 표시).
   - 시간 앞뒤 — `times.md` 표.
   - 변이 표 — `mut-4.md` … `mut-15.md` 와 기본 TMPDIR 한 바퀴 결과.
-  - §5 점검 · 공유 락 여덟 표 · 「사라진 확인 없음 — `docs/removed-tests.md` 줄 없음」 · AC15 「없음 — 4a 에는 넷째 줄로 줄인 글자 확인이 없다」.
+  - §5 점검 · 공유 락 여덟 표 · `docs/removed-tests.md` 에 더한 두 줄(4a-1 · 4a-8) · AC15 「없음 — 4a 에는 넷째 줄로 줄인 글자 확인이 없다」.
   - 겹침 — #355(머지 뒤 합침) · #357(merge_check 주석 한 줄 · 머지 여부) · mail-retire(4a-17 차례 — 보류였으면 그 사실) · 4a-11 conductor_sync 둠(그쪽 로드맵 「E2 계획 4」 시간 행과 같은 일 — 견본 복사 ≈ −6초 · 시간은 sync 호출 안) · qg 차등 러너가 지운 파일(`test_hook_output_schema.py`)을 맡을 러너가 없어 silent-drop 으로 낼 수 있음(merge-order-notes 「로드맵 끝 후보 — qg 차등 러너의 silent-drop 두 꼴」 (1)).
   - 설계에 없던 결정(K 표)과 4a-17 보류 여부.
+- [ ] **Step 10: PR 번호 채움(AC8 — PR 을 연 뒤)** — 지휘자가 PR 을 열어 번호를 주면, `docs/removed-tests.md` 의 이 PR 두 줄 끝 `PR #<번호>` 를 그 번호로 바꿔 같은 PR 의 다음 커밋으로 올린다(`docs: 지운 테스트 기록 두 줄에 PR 번호를 채운다` · push). 이 실행에서 번호를 받지 못하면 자리표시를 두고 AC8 의 번호 부분을 「미룸 — PR 연 뒤」 로 보고한다.
 
 ## 마지막 전체 리뷰에 싣는 것
 
 - 범위: `origin/main...HEAD` 전체. 리뷰어는 쓰기 도구가 없는 agent 다(Law 2). 모델은 Opus.
 - 설계문서 `## Acceptance Criteria` 원문 · 승인 표 원문(`table-pr4a-final.md` 의 「PR 4a」 · R1 · 사용자 답) · 이 계획의 `## AC 가르기` · `## 설계에 없던 결정` 표 · `pr4-337-list.md`.
-- 요청: 이 PR 몫 AC(`AC1,AC2,AC6,AC7,AC8,AC9,AC10,AC11,AC12,AC13,AC14,AC15,AC16`)마다 한 줄 `AC<n>: <구현됨|미룸|빠짐> — <근거(파일:줄 · 테스트 이름 · 명령 결과)>`. AC13 은 「미룸 — 지휘자 대조」. AC8 은 「해당 없음 — 사라진 확인 없음」 이 맞는지(지운 단언이 4a-1 루프 · 4a-8 칸뿐이고 둘 다 표가 「잃는 확인 없음」 으로 판정했는지) 확인한다. AC15 는 「없음」 이 맞는지 본다. AC3 · AC4 · AC5 · AC17 은 「미룸 — 다른 PR」. AC1 · AC2 의 PR 본문 몫은 「PR 본문 재료 · 과제 17 Step 9」 를 근거로.
+- 요청: 이 PR 몫 AC(`AC1,AC2,AC6,AC7,AC8,AC9,AC10,AC11,AC12,AC13,AC14,AC15,AC16`)마다 한 줄 `AC<n>: <구현됨|미룸|빠짐> — <근거(파일:줄 · 테스트 이름 · 명령 결과)>`. AC13 은 「미룸 — 지휘자 대조」. AC8 은 지운 단언이 4a-1 루프 · 4a-8 칸뿐인지, 그 둘에 `docs/removed-tests.md` 줄이 머리 꼴대로 하나씩 있는지, 「지금 지키는 것」 경로가 실재하는지, PR 번호 칸이 채워졌는지(못 채웠으면 「미룸 — PR 연 뒤」) 본다. 4a-21(옮긴 합치기)과 더 싼 꼴로 바꾼 행에 줄이 없는 것이 맞는지도 본다. AC15 는 「없음」 이 맞는지 본다. AC3 · AC4 · AC5 · AC17 은 「미룸 — 다른 PR」. AC1 · AC2 의 PR 본문 몫은 「PR 본문 재료 · 과제 17 Step 9」 를 근거로.
 - 요청: 설계문서 `## 있는 것 검토` 가 고른 것을 실제로 썼는지, 같은 것을 다시 만들지 않았는지 — 준비물은 있는 파일 안에서 고쳤는가(새 도우미 파일 없음) · 시간은 대상 파일만 공유 잠금 아래 쟀는가 · 기준은 `docs/testing.md` 그대로인가 · 점검에 `test_guards_coverage_bidirectional.sh` · `test_charter_citations.sh` 를 썼는가 · 평가 장치를 쓰지 않았는가.
 - 끝에서 끝을 따로 물어라: 견본은 한 번만 짓는가(4a-2 셸 루프 밖 · 4a-10 열쇠마다) · 사본마다 원격 · index · 견본 경로가 맞는가 · 4a-7 캐시가 사본 경로에서 다시 계산하는가 · 4a-6 스캐너가 파일마다 상태를 새로 잡는가 · 4a-8 이 zsh 없는 기계에서 only · none 을 잃지 않는가 · 4a-12 가 작업 트리 conf 를 더는 덮지 않는가 · 4a-21 받는 쪽 단언이 `CLAUDE_PROJECT_DIR` 를 실제로 거는가 · 변이 표에서 옛 · 새 ✗ 가 같은가 · #337 표 밖 줄이 바이트 그대로인가.
 - **과제 사이 이음매를 따로 물어라:** 과제 1 의 합침 · 과제 15 의 둘째 합침 뒤 다른 과제의 커밋이 그대로 사는가 · 과제 16 의 쓸기가 과제 3–15 의 단언 · 라벨 · 계측이 기대는 글자(예: 과제 9 Step 3 의 라벨 · 과제 13 의 단언 글)를 바꾸지 않았는가 · 과제 2 의 기준값 라벨이 과제 15 Step 1 에서 다시 만들어졌는가.
