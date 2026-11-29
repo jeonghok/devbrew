@@ -206,6 +206,30 @@ class Show(NoteRepo):
         self.assertTrue(bad[0].startswith("자리 글 — 이상: 읽지 못했다 — "), out)
         self.assertNotIn("    ## 지금 자리", out)
 
+    def note_lines(self):
+        rc, out, err = self.show()
+        self.assertEqual(rc, 0, out + err)
+        return out, [ln for ln in out.splitlines() if ln.startswith("자리 글 — ")]
+
+    def test_show_does_not_follow_a_link(self):   # Review Focus 2 — 읽는 쪽도 링크를 따라가지 않는다
+        self.claim()
+        self.assertEqual(self.write()[0], 0)
+        outside = self.t / "outside.md"
+        outside.write_bytes(self.note.read_bytes().replace("E1 · 걸음 4".encode("utf-8"), "밖의 글".encode("utf-8")))
+        os.unlink(str(self.note))
+        os.symlink(str(outside), str(self.note))
+        out, lines = self.note_lines()
+        self.assertEqual(len(lines), 1, out)
+        self.assertTrue(lines[0].startswith("자리 글 — 이상: 읽지 못했다 — "), out)
+        self.assertNotIn("밖의 글", out)
+
+    def test_empty_note_is_not_read_as_missing(self):   # 0바이트 파일은 「없음」 이 아니라 「이상」
+        self.claim()
+        self.note.write_bytes(b"")
+        out, lines = self.note_lines()
+        self.assertEqual(len(lines), 1, out)
+        self.assertTrue(lines[0].startswith("자리 글 — 이상: 읽지 못했다 — "), out)
+
     def test_future_mtime_is_zero(self):
         self.claim()
         self.age("machine.md", -3600)
