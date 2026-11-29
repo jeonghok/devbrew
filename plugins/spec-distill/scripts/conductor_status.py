@@ -55,7 +55,6 @@ NO_FETCH = "상태 브랜치를 받아 오지 않는 설정이다"
 FETCH_HINT = "git fetch origin 'refs/heads/%s*:refs/remotes/origin/%s*' 로 받아 온다" % (CB.STATE_BRANCH_PREFIX, CB.STATE_BRANCH_PREFIX)
 NO_STATUS = "STATUS 없음 — conductor_status.py sync 를 돌린다"
 SUITE_UNREAD = "스위트 잠금을 읽지 못했다"
-LETTERS_UNREAD = "갈라진 상태 브랜치라 글을 읽지 못했다"
 OWN_EDITS = "이 기계가 쓴 것으로 적힌 고침 %d"
 FOREIGN_TAIL = " — conductor_branch.py confirm 으로 차이를 보고 사용자 확인 뒤 기록한다"
 
@@ -600,7 +599,7 @@ def cross_view(root, roadmap_rel: str, now=None) -> dict:
     git = RS.Git(str(root))
     view = {"me": me, "computed": CB.stamp(now), "reserve": [], "changed": [], "versions": [], "version_unreadable": 0,
             "moves": [], "suites": [], "unchecked_roadmaps": [], "unavailable": None, "status_text": None, "waiting": [], "quiet": [], "malformed_only": [],
-            "no_branch": [], "status_unreadable": [], "waiting_malformed": 0, "incoming": None, "counts": None, "no_fetch": False,
+            "no_branch": [], "status_unreadable": [], "waiting_malformed": 0, "no_fetch": False,
             "foreign": 0, "own": [], "bad_names": CB.bad_state_names(root)}
     mine_open = open_branches(root, mine)
     open_by = {me: mine_open}
@@ -681,7 +680,7 @@ def _waiting_rows(status: Status) -> tuple:
 
 
 def _add_state_view(root, roadmap_rel: str, me: str, table: list, view: dict) -> None:
-    """상태 브랜치에서 읽는 칸들 — 내 STATUS · 모든 로드맵의 기다리는 질문 · 온 글과 수 · 받아 오는 설정. 쓰지도 받아 오지도 않는다."""
+    """상태 브랜치에서 읽는 칸들 — 내 STATUS · 모든 로드맵의 기다리는 질문 · 받아 오는 설정. 쓰지도 받아 오지도 않는다."""
     team = CB.team_of(root, roadmap_rel)
     local = CB.local_tip(root, me)
     seen, split = CB.seen_tip(root, me)
@@ -717,13 +716,6 @@ def _add_state_view(root, roadmap_rel: str, me: str, table: list, view: dict) ->
         if not rows:
             (view["malformed_only"] if bad else view["quiet"]).append((label, status.computed, bad) if bad else (label, status.computed))
     view["waiting"] = sorted(waiting, key=lambda w: (_asked_since({"언제부터": w["since"]}), w["roadmap"], w["epic"], w["kind"]))
-    try:
-        view["incoming"] = CM.incoming(root, me, tip)
-        view["counts"] = CM.counts(root, me, tip, table)
-    except Exception as exc:   # 글을 읽지 못해도 화면은 선다 — 읽지 못했다고 알린다
-        view["unchecked_roadmaps"].append((me, "온 글을 읽지 못했다 — %s: %s" % (type(exc).__name__, CB.visible(str(exc).split("\n")[0]))))
-    if view["incoming"] is not None:
-        view["unchecked_roadmaps"] += [(n, LETTERS_UNREAD) for n in view["incoming"].unread if n not in view["status_unreadable"]]
     view["no_fetch"] = _fetch_skips_state_branches(root)
 
 
@@ -803,18 +795,6 @@ def _state_lines(view: dict, now: datetime.datetime) -> list:
     out += ["- %s · STATUS 를 읽지 못했다" % name for name in view["status_unreadable"]]
     if view["waiting_malformed"]:
         out.append("읽지 못한 기다리는 질문 줄 %d" % view["waiting_malformed"])
-    inc, c = view["incoming"], view["counts"]
-    if inc is not None and c is not None:
-        out.append("온 글 %d · 아직 받지 않은 보낸 글 %d · 답 기다리는 글 %d" % (len(inc.letters), c.unreceived, c.awaiting))
-        for l in inc.letters:
-            out.append("- %s → %s · %s · %s:%s" % (CB.visible(l.sender), CB.visible(l.kind), CB.visible(l.about) or "-",
-                                                  CB.branch_of(CB.visible(l.sender)), CB.visible(l.path)))
-        if c.no_branch or c.to_finished:
-            out.append("상대 상태 브랜치 없음 %d · 끝난 로드맵에 보낸 글 %d(세지 않았다)" % (c.no_branch, c.to_finished))
-        for text, n in (("보낸 쪽이 맞지 않아 내지 않은 글", inc.wrong_from), ("꼴이 맞지 않아 내지 않은 글", inc.malformed),
-                        ("로드맵 없는 상태 브랜치", inc.stray)):
-            if n:
-                out.append("%s %d" % (text, n))
     if view["no_fetch"]:
         out.append("%s — %s" % (NO_FETCH, FETCH_HINT))
     return out
@@ -848,7 +828,7 @@ def main(argv=None) -> int:
     sy = sub.add_parser("sync", help="현황을 계산해 상태 브랜치에 쓴다")
     sy.add_argument("--roadmap", required=True)
     sy.add_argument("--session", required=True)
-    sh = sub.add_parser("show", help="다른 로드맵과 닿는 것 · 기다리는 질문 · 온 글을 한 화면에 낸다(읽기만 한다)")
+    sh = sub.add_parser("show", help="다른 로드맵과 닿는 것 · 기다리는 질문을 한 화면에 낸다(읽기만 한다)")
     sh.add_argument("--roadmap", required=True)
     wa = sub.add_parser("waiting", help="사용자에게 건 질문을 올리고 내린다")
     wsub = wa.add_subparsers(dest="wcmd", required=True)

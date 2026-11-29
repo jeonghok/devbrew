@@ -202,7 +202,7 @@ class Segments(SyncRepo):
         self.assertTrue(last.startswith("맞추기 — ") and last.endswith(" 기준"), last)
         self.assertTrue(TIME_LINE.fullmatch(last), last)
         self.assertFalse([l for l in out.splitlines() if " — 이상:" in l], out)   # 깨끗한 상태 — 거짓 이상이 없다
-        for line in ("상태 브랜치 — 기다리는 질문 0 · 온 글 0", "PR 캐시 — 달라진 것 없음", "주인 모를 worktree — 없음", "판 차이 — 없음"):
+        for line in ("상태 브랜치 — 기다리는 질문 0", "PR 캐시 — 달라진 것 없음", "주인 모를 worktree — 없음", "판 차이 — 없음"):
             self.assertIn(line, out.splitlines(), line)
 
 
@@ -453,7 +453,7 @@ class StatusView(SyncRepo):
                         "--epic", "E1")
         rc, out, err = self.sync()
         self.assertEqual(rc, 0, out + err)
-        self.assertIn("\n상태 브랜치 — 이상: 기다리는 질문 1 · 온 글 0\n", out)
+        self.assertIn("\n상태 브랜치 — 이상: 기다리는 질문 1\n", out)
         shown = [l for l in out.splitlines() if l.startswith("    - 이 로드맵 · E1 · spec 승인 · ")]   # 현황 화면의 그 질문 줄 그대로
         self.assertEqual(len(shown), 1, out)
         self.assertTrue(shown[0].endswith("부터"), shown[0])
@@ -481,18 +481,15 @@ class StatusView(SyncRepo):
         sections = dict((name, [CS.NONE_LINE]) for name in CS.STATUS_SECTIONS)
         sections[CS.STATUS_SECTIONS[-1]] = ["0줄"]
         head = CS.render_status(CS.Status("r", RM, "2026-11-25 09:00 +0900", "0123abcd", "session-", sections)).split("\n")
-        tail = ["다른 로드맵과 닿는 것 (계산 09:00)", "- 닿는 것 없음", "사용자를 기다리는 질문 (오래된 순)", "- 없음",
-                "온 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0"]
-        self.assertEqual(SY.read_view(head + tail), (0, 0, 0, [], []))   # 양성 짝 — 아는 꼴만이면 이상이 없다
+        tail = ["다른 로드맵과 닿는 것 (계산 09:00)", "- 닿는 것 없음", "사용자를 기다리는 질문 (오래된 순)", "- 없음"]
+        self.assertEqual(SY.read_view(head + tail), (0, 0, [], []))   # 양성 짝 — 아는 꼴만이면 이상이 없다
         for at in range(len(tail) + 1):
             lines = head + tail[:at] + ["처음 보는 줄 %d" % at] + tail[at:]
-            self.assertIn("처음 보는 줄 %d" % at, SY.read_view(lines)[3], at)
+            self.assertIn("처음 보는 줄 %d" % at, SY.read_view(lines)[2], at)
         got = SY.read_view(head + tail[:2] + ["- 예약 겹침: a — b"] + tail[2:])
-        self.assertEqual((got[2], got[3]), (1, []))   # 정보 줄은 개수로 센다
+        self.assertEqual((got[1], got[2]), (1, []))   # 정보 줄은 개수로 센다
         rules = head[:-2] + ["- 3줄", ""]
-        self.assertEqual(SY.read_view(rules + tail)[3], ["## 안 올린 규칙 고침: 3줄"])   # STATUS 안의 0 이 아닌 고침
-        for pending in ("온 글 0 · 아직 받지 않은 보낸 글 1 · 답 기다리는 글 0", "온 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 2"):
-            self.assertEqual(SY.read_view(head + tail[:-1] + [pending])[3], [pending])   # 보낸 글이 걸려 있으면 이상 없음 꼴이 아니다
+        self.assertEqual(SY.read_view(rules + tail)[2], ["## 안 올린 규칙 고침: 3줄"])   # STATUS 안의 0 이 아닌 고침
 
     def test_missing_view_lines_are_anomaly(self):   # 비거나 빠진 현황 화면은 이상 없음이 아니다
         import conductor_status as CS
@@ -500,16 +497,15 @@ class StatusView(SyncRepo):
         sections = dict((name, [CS.NONE_LINE]) for name in CS.STATUS_SECTIONS)
         sections[CS.STATUS_SECTIONS[-1]] = ["0줄"]
         head = CS.render_status(CS.Status("r", RM, "2026-11-25 09:00 +0900", "0123abcd", "session-", sections)).split("\n")
-        tail = ["다른 로드맵과 닿는 것 (계산 09:00)", "- 닿는 것 없음", "사용자를 기다리는 질문 (오래된 순)", "- 없음",
-                "온 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0"]
-        self.assertEqual(SY.read_view(head + tail)[4], [])   # 양성 짝
-        self.assertEqual(len(SY.read_view([])[4]), 4)   # 빈 출력 — STATUS · 닿는 것 · 기다리는 질문 · 온 글 줄이 다 빠졌다
+        tail = ["다른 로드맵과 닿는 것 (계산 09:00)", "- 닿는 것 없음", "사용자를 기다리는 질문 (오래된 순)", "- 없음"]
+        self.assertEqual(SY.read_view(head + tail)[3], [])   # 양성 짝
+        self.assertEqual(len(SY.read_view([])[3]), 3)   # 빈 출력 — STATUS · 닿는 것 · 기다리는 질문 줄이 다 빠졌다
         for i in range(len(tail)):
             if tail[i].startswith("- "):
                 continue
             got = SY.read_view(head + tail[:i] + tail[i + 1:])
-            self.assertEqual(len(got[4]), 1, (tail[i], got))
-        self.assertIn("STATUS", SY.read_view(tail)[4])   # STATUS 가 빠졌다
+            self.assertEqual(len(got[3]), 1, (tail[i], got))
+        self.assertIn("STATUS", SY.read_view(tail)[3])   # STATUS 가 빠졌다
 
 
 class OtherRoadmap(SyncRepo):   # 다른 로드맵의 상태 브랜치를 바꾼다 — 이 클래스의 레포에만 남는다
@@ -522,16 +518,15 @@ class OtherRoadmap(SyncRepo):   # 다른 로드맵의 상태 브랜치를 바꾼
         rc, out, err = self.sync()
         self.assertEqual(rc, 0, out + err)
         lines = out.splitlines()
-        self.assertIn("상태 브랜치 — 이상: 기다리는 질문 1 · 온 글 0", lines)
-        at = lines.index("상태 브랜치 — 이상: 기다리는 질문 1 · 온 글 0")
+        self.assertIn("상태 브랜치 — 이상: 기다리는 질문 1", lines)
+        at = lines.index("상태 브랜치 — 이상: 기다리는 질문 1")
         raw = []
         for l in lines[at + 1:]:
             if not l.startswith("    ") and l:
                 break
             raw.append(l[4:])
         self.assertTrue(raw[0].startswith("[spec-distill] ") and "conductor/rm(" in raw[0], raw)   # ensure 원문부터
-        for want in ("# STATUS — 버릴 로드맵", "## 에픽", "- E1 가 · 준비 · 의존 완료 · 브랜치 없음", WAITING_HEAD_TEXT,
-                     "온 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0"):
+        for want in ("# STATUS — 버릴 로드맵", "## 에픽", "- E1 가 · 준비 · 의존 완료 · 브랜치 없음", WAITING_HEAD_TEXT):
             self.assertIn(want, raw, want)
         self.assertTrue([l for l in raw if l.startswith("다른 로드맵과 닿는 것 (계산 ")], raw)
         self.assertTrue([l for l in raw if l.startswith("- tm · T1 · spec 승인 · ") and "부터" in l], raw)
@@ -556,7 +551,7 @@ class InfoLines(SyncRepo):   # 두 로드맵이 같은 경로를 예약한다 �
         rc, out, err = self.sync()
         self.assertEqual(rc, 0, out + err)
         lines = out.splitlines()
-        self.assertIn("상태 브랜치 — 이상: 기다리는 질문 1 · 온 글 0", lines)
+        self.assertIn("상태 브랜치 — 이상: 기다리는 질문 1", lines)
         self.assertTrue([l for l in lines if l.startswith("    - 이 로드맵 · E1 · spec 승인 · ") and l.endswith("부터")], out)
         self.assertTrue([l for l in lines if l.startswith("    다른 로드맵과 닿는 것 (계산 ")], out)   # 정보 줄 밖은 원문 그대로
         self.assertFalse([l for l in lines if "- 예약 겹침: " in l], out)   # 정보 줄은 원문에 싣지 않는다
@@ -596,17 +591,21 @@ class StateBranchOff(SyncRepo):   # 레포 설정 state_branch: 끔 — 기본 �
         self.assertEqual((got[0], got[1], got[3]), (1, [], [3]))   # 정보 줄은 세고 그 자리를 낸다
 
 
-class Letters(SyncRepo):   # 보낸 글이 상태 브랜치에 남는다 — 이 클래스의 레포에만 남는다
-    def test_pending_sent_letter_is_anomaly(self):
+class OldLetters(SyncRepo):   # 옛 편지 파일이 상태 브랜치에 남는다 — 이 클래스의 레포에만 남는다
+    def test_letter_files_left_on_the_state_branch_are_no_anomaly(self):   # AC4
         self.assertEqual(self.sync("--roadmap", TM)[0], 0)
         self.assertEqual(self.sync()[0], 0)
-        rc, out, err = self.run_py(SCRIPTS / "conductor_mail.py", "send", "--roadmap", RM, "--session", SID, "--to", "tm",
-                                   "--kind", "예고", "--body", "곧 E1 을 시작한다")
+        code = ("import sys; sys.path.insert(0, %r); import conductor_branch as CB; "
+                "team = CB.team_of(%r, %r); "
+                "CB.write(%r, %r, %r, lambda base: {team.inbox + '/tm/2026-11-19-01.md': "
+                "'---\\ntype: conductor-letter\\nfrom: %s\\nto: tm\\nkind: 예고\\nsent_at: 2026-11-19 02:40 +0900\\n---\\n본문\\n', "
+                "team.path('received.md'): '- 아무 줄\\n'}, '옛 편지')") % (str(SCRIPTS), str(self.w), RM, str(self.w), RM, SID, RM)
+        rc, out, err = self.run_py("-c", code)
         self.assertEqual(rc, 0, out + err)
         rc, out, err = self.sync()
         self.assertEqual(rc, 0, out + err)
-        self.assertTrue([l for l in out.splitlines() if l.startswith("상태 브랜치 — 이상: ")], out)
-        self.assertIn("\n    온 글 0 · 아직 받지 않은 보낸 글 1 · 답 기다리는 글 0\n", out)
+        self.assertIn("상태 브랜치 — 기다리는 질문 0", out.splitlines())
+        self.assertFalse([l for l in out.splitlines() if " — 이상:" in l], out)
 
 
 class Steps(SyncRepo):
