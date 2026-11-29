@@ -1,5 +1,6 @@
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -49,12 +50,13 @@ class TestCodexFindingsToYaml(unittest.TestCase):
         out = run('{"type":"item.completed","item":{"type":"other"}}\n')
         self.assertIn("reason: missing_result", out)
 
-    def test_auth_error_in_stderr(self, tmp=Path("/tmp")):
-        f = tmp / "sd_auth_stderr.txt"
-        f.write_text("Error: authentication failed: invalid API key\n")
+    def test_auth_error_in_stderr(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        f = Path(td.name) / "sd_auth_stderr.txt"
+        f.write_text("Error: authentication failed: invalid API key\n", encoding="utf-8")
         out = run("", stderr_file=f)
         self.assertIn("reason: auth_error_in_stderr", out)
-        f.unlink()
 
     # --- CR-2: 스키마 불일치는 성공으로 마킹하지 않는다 ---------------------
     # 수정 전 실측: `{"findings": {}}` → `findings: []` + `codex_failed: false`

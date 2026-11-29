@@ -7,14 +7,7 @@ PROBE="$PLUGIN_ROOT/scripts/detect_codex.sh"
 CONF="$PLUGIN_ROOT/scripts/codex-killswitch.conf"
 MOCKS="$SCRIPT_DIR/mocks"
 TMP="$(mktemp -d -t sd-detect-codex-test-XXXXXX)"
-CONF_BACKUP="$TMP/codex-killswitch.conf.orig"
-[ -f "$CONF" ] && cp -p "$CONF" "$CONF_BACKUP"
-restore_conf() { [ -f "$CONF_BACKUP" ] && cp -p "$CONF_BACKUP" "$CONF"; }
-# N5 잔여 위험(round 2): SIGKILL은 EXIT trap을 못 받는다 — 그때는 추적 중인
-# codex-killswitch.conf가 malformed 값(CRLF/공백만)으로 덮인 채 남는다. 테스트
-# 실패로는 안 깨진다(복원이 판정보다 먼저, no()는 exit하지 않는다). git checkout --
-# 로 복구 가능하고 데이터 손실은 없다 — 다음 사람이 워킹트리가 왜 더러운지 알도록 남긴다.
-trap 'restore_conf; rm -rf "$TMP"' EXIT
+trap 'rm -rf "$TMP"' EXIT
 chmod +x "$MOCKS"/bin-stubs/* "$MOCKS"/safe-v1/* "$MOCKS"/bad-version/* \
          "$MOCKS"/below-floor/* "$MOCKS"/unreadable-version/* 2>/dev/null || true
 
@@ -64,14 +57,15 @@ assert_file_grep "$CONF" 'CODEX_KILL_SWITCH_VAR=DEVBREW_SPEC_DISTILL_DISABLE_COD
 assert_file_absent "$CONF" 'DEVBREW_QUALITY_GATES_DISABLE_CODEX|DEVBREW_PLUGIN_AUDIT_DISABLE_CODEX' "no stale foreign var"
 
 # F2 compounding: malformed conf 는 fail-closed 다.
-printf 'CODEX_KILL_SWITCH_VAR=DEVBREW_SPEC_DISTILL_DISABLE_CODEX\r\n' > "$CONF"
-out="$(bash "$PROBE" 2>&1)"
-restore_conf
+# 검출기는 자기 곁(dirname "${BASH_SOURCE[0]}")의 conf 만 읽는다 — 임시 사본 곁에 conf 를 쓴다.
+mkdir -p "$TMP/probe"
+cp -L "$PROBE" "$TMP/probe/detect_codex.sh"
+printf 'CODEX_KILL_SWITCH_VAR=DEVBREW_SPEC_DISTILL_DISABLE_CODEX\r\n' > "$TMP/probe/codex-killswitch.conf"
+out="$(bash "$TMP/probe/detect_codex.sh" 2>&1)"
 assert_grep "$out" 'skip_reason: killswitch_config_invalid' "malformed conf(CRLF) fail-closed"
 
-printf 'CODEX_KILL_SWITCH_VAR="   "\n' > "$CONF"
-out="$(bash "$PROBE" 2>&1)"
-restore_conf
+printf 'CODEX_KILL_SWITCH_VAR="   "\n' > "$TMP/probe/codex-killswitch.conf"
+out="$(bash "$TMP/probe/detect_codex.sh" 2>&1)"
 assert_grep "$out" 'skip_reason: killswitch_config_invalid' "malformed conf(공백만) fail-closed"
 
 finish
