@@ -64,6 +64,15 @@ def check_screen(unknown: list, notes: list) -> list:
     return [PREFIX + UNCHECKABLE + u for u in unknown] + [PREFIX + n for n in notes]
 
 
+def base_arg(value, W):
+    """`--base` 값 — 없으면 None, 비었거나 `-` 로 시작하면 Usage, 아니면 그 값."""
+    if value is None:
+        return None
+    if not value or value.startswith("-"):
+        raise W.Usage("--base 는 ref 이름이다: %r" % value)
+    return value
+
+
 # ── 자리 ─────────────────────────────────────────────────────────────────────
 
 def roadmaps_dir_of(top: Path, W) -> str:
@@ -431,6 +440,7 @@ def range_screen(top: Path, team, rows) -> list:
 # ── 명령 ─────────────────────────────────────────────────────────────────────
 
 def cmd_original(a, W) -> int:
+    base = base_arg(a.base, W)
     out_dir = Path(os.path.realpath(a.out))
     top = W.git_top(out_dir)
     team = team_for(top, out_dir, W)
@@ -448,7 +458,9 @@ def cmd_original(a, W) -> int:
     if new == existing:
         shown = []
         if roadmap.exists():
-            _errors, unknown, check_notes = team_check.check_tree(top, team)
+            _errors, unknown, check_notes = team_check.check_tree(top, team, base)
+            if unknown:
+                raise W.Refused(UNCHECKABLE + " / ".join(unknown))
             shown = check_screen(unknown, check_notes)
         print(PREFIX + "원자료 사본이 이미 출처와 같다 — 쓰지 않았다: %s" % team.original)
         for line in shown:
@@ -463,9 +475,11 @@ def cmd_original(a, W) -> int:
         txn.ensure_dir(target.parent)
         txn.write(target, new.decode("utf-8"))
         if roadmap.exists():
-            errors, unknown, check_notes = team_check.check_tree(top, team)
+            errors, unknown, check_notes = team_check.check_tree(top, team, base)
             if errors:
                 raise W.Refused("검사 실패 — %s" % " / ".join(errors))
+            if unknown:
+                raise W.Refused(UNCHECKABLE + " / ".join(unknown))
             shown.extend(check_screen(unknown, check_notes))
 
     W.run_txn(txn, body)
@@ -577,7 +591,7 @@ def cmd_job_new(a, W) -> int:
         for rel_path, content in zip(targets, (intent, "")):
             txn.ensure_dir((top / rel_path).parent)
             txn.write(top / rel_path, content)
-        errors, unknown, check_notes = team_check.check_tree(top, team)
+        errors, unknown, check_notes = team_check.check_tree(top, team, base_arg(a.base, W))
         if errors:
             raise W.Refused("team 나무 검사 실패 — %s" % " / ".join(errors))
         shown.extend(check_screen(unknown, check_notes))

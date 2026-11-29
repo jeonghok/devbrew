@@ -267,10 +267,13 @@ class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해�
         self.assertIn("같은 브랜치에 framing audit 꼴을 갖춘 파일을 새로 커밋하면 이 검사를 지나간다 — 그 파일은 PR 에 새 파일로 보인다. "
                       "그 파일을 같은 브랜치에서 다시 지워도 지나간다 — 그때는 PR 의 바뀐 파일 목록에 나오지 않고 커밋별 보기에서만 보인다.\n", s3)
         # 남는 것 셋째 — 견줄 기준의 사본이 없을 때 바꾼 source_brief(PR #330 품질 게이트 리뷰 · 좁은 재리뷰)
-        self.assertIn("\n  - 덧붙이기 검사가 견줄 기준의 사본이 없으면 로드맵의 `source_brief` 를 다른 brief 로 바꾸고 사본을 그 brief 로 다시 만들어도 "
-                      "이 검사를 지나간다 — 기준에 그 팀 폴더가 아직 없는 브랜치와, 기본 기준을 몰라 덧붙이기 검사를 건너뛴 때(그 알림 줄이 나온다)다. "
+        self.assertIn("\n  - 덧붙이기 검사가 견줄 기준의 사본이 없으면 — 기준에 그 팀 폴더가 아직 없는 브랜치(로드맵을 처음 만드는 PR)다 — "
+                      "로드맵의 `source_brief` 를 다른 brief 로 바꾸고 사본을 그 brief 로 다시 만들어도 이 검사를 지나간다. "
+                      "로드맵 전체가 새 파일이고 그 PR 을 사용자가 통째로 승인하므로 코드로 보지 않는다. "
                       "PR 에는 로드맵 파일의 `source_brief` 값으로 보인다. 기준의 사본에 옛 brief 의 구간이 있으면 `source_brief` 를 바꿔도 "
                       "그 구간이 어긋남으로 남고, 사본을 다시 만들면 덧붙이기 검사가 거절한다.\n", s3)
+        self.assertIn("기본 기준을 모르면(`origin/HEAD` 가 없다) 검사 불가다", s3)
+        self.assertIn("기준 <ref> 는 사람이 준 것이다", s3)
         # 대체 대조의 사유 글 — 출처 쪽 말머리는 코드의 상수, 기준 쪽 글은 코드에 있는 글과 같은지 함께 본다
         for say in (TC._SRC_UNREAD, TC._SRC_ABSENT, TC._SRC_BROKEN, TC._SRC_FOREIGN):
             self.assertIn("`%s`" % say[0], s3, say)

@@ -78,6 +78,10 @@ _SRC_BROKEN = ("에서 그 파일을 읽지 못해", "에서 그 파일을 읽�
 _SRC_FOREIGN = ("가 기준 · HEAD 의 조상이 아니어서", "가 기준 · HEAD 의 조상이 아니고", "가 기준 · HEAD 의 조상이 아니다")  # 읽히나 기준 · HEAD 밖
 
 # 원자료 사본 구간의 출처가 될 수 있는 파일 — 로드맵 source_brief · 그 audit · framing audit(머리 type 이 FRAMING_TYPE · 옛 기록은 옛 글자)
+DEFAULT_UNKNOWN = ("%s: 기본 브랜치(%s)를 몰라 덧붙이기 검사를 하지 못했다 — `--base <ref>` 로 기준을 주거나 "
+                   "`git remote set-head origin -a` 로 기본 브랜치를 정한다")
+BASE_UNREAD = "%s: 기준 %s 의 사본을 읽지 못했다"
+GIVEN_BASE = "알림: 기준 %s 는 사람이 준 것이다 — 원자료 출처 검사는 그 기준만큼만 믿을 수 있다"
 FRAMING_TYPE = legacy_names.INTENT_SEED_AUDIT
 SOURCE_NOT_ALLOWED = "출처가 로드맵 source_brief(%s) · 그 audit · framing audit 가운데 하나가 아니다"
 
@@ -319,9 +323,15 @@ def check_tree(top: Path, team, base=None) -> tuple:
     if commit is None and base:
         unknown.append("%s: 기준 %s 를 읽지 못했다" % (team.original, base))
     elif commit is None:
-        notes.append("%s: 기본 브랜치(%s)를 몰라 덧붙이기 검사를 건너뛰었다" % (team.original, ref))
+        unknown.append(DEFAULT_UNKNOWN % (team.original, ref))
     else:
         old = show(top, commit, team.original)
+        if old is None and _has_path(top, commit, team.original):
+            unknown.append(BASE_UNREAD % (team.original, ref))
+        if base:
+            default = _commit_of(top, M.DEFAULT_REF)
+            if default is None or default != commit:
+                notes.append(GIVEN_BASE % base)
         if old is not None and original is not None and not original.startswith(old):
             errors.append("%s: 기준 %s 의 사본에서 앞 줄을 바꾸거나 지웠다 — 원자료 사본은 덧붙이기만 받는다" % (team.original, ref))
     return errors, unknown, notes

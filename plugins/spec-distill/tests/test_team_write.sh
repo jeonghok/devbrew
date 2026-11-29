@@ -1055,7 +1055,9 @@ gx "$T/sq5" remote set-head origin -d
 gx "$T/sq5" rev-parse -q --verify refs/remotes/origin/HEAD > /dev/null && no "대체 대조 픽스처(sq5): origin/HEAD 가 남았다" || ok "대체 대조 픽스처(sq5): origin/HEAD 가 없다"
 assert_eq "$(sqcheck "$T/sq5")" "3" "대체 대조: 기준을 모르면 check rc 3(검사 불가)"
 assert_eq "$(grep -c "검사 불가 — .*출처 커밋 ${stamp:0:12} 의 파일을 읽지 못했다 — 기준(refs/remotes/origin/HEAD)을 몰라 같은 줄과 견주지 못했다" "$T/chk.txt")" "2" "대체 대조: 기준을 모르면 두 구간이 그렇게 적힌 검사 불가"
-assert_contains "$(cat "$T/chk.txt")" "기본 브랜치(refs/remotes/origin/HEAD)를 몰라 덧붙이기 검사를 건너뛰었다" "대체 대조: 기준을 모르면 덧붙이기 검사를 건너뛰었다는 알림은 그대로"
+assert_contains "$(cat "$T/chk.txt")" "검사 불가 — " "대체 대조: 기준을 모르면 덧붙이기 검사도 검사 불가로 적힌다"
+assert_contains "$(cat "$T/chk.txt")" "기본 브랜치(refs/remotes/origin/HEAD)를 몰라 덧붙이기 검사를 하지 못했다" "대체 대조: 기준을 모르면 덧붙이기 검사를 하지 못했다는 줄이 나온다"
+assert_not_contains "$(cat "$T/chk.txt")" "건너뛰었다" "대체 대조: 기준을 모르면 「건너뛰었다」 알림이 없다"
 assert_eq "$(sqcheckb "$T/sq5" main)" "0" "대체 대조: --base main 이면 check rc 0"
 assert_eq "$(grep -c "출처 커밋 ${stamp:0:12} 를 읽지 못해 기준 main 의 같은 줄과 견줬다 — 같다" "$T/chk.txt")" "2" "대체 대조: --base 로 준 기준의 이름을 알림에 적는다"
 assert_not_contains "$(cat "$T/chk.txt")" "refs/remotes/origin/HEAD" "대체 대조: --base 를 주면 기본 브랜치를 보지 않는다"
@@ -1688,17 +1690,74 @@ UB="$T/ub"
 assert_eq "$(ttc "$UB" "$T/ub.md" "${RD}ub")" "0" "기준을 모르는 픽스처: create --layout team rc 0"
 gx "$UB" add -- "${RD}ub" && gx "$UB" commit -qm ub-team && gx "$UB" push -q origin main
 gx "$UB" cat-file -e "refs/remotes/origin/HEAD:${RD}ub/intent/original.md" 2>/dev/null && ok "픽스처: 기준에 그 사본이 있다" || no "픽스처: 기준에 그 사본이 없다"
-ubcheck() { (cd "$UB" && python3 "$S/team_layout.py" check --roadmap "${RD}ub/roadmap.md") > "$T/chk.txt" 2>&1; echo $?; }
-uboriginal() { (cd "$UB" && python3 "$RW" original --brief docs/iv/u-brief-interview.md --out "${RD}ub") > "$T/out.txt" 2>&1; echo $?; }
+ubcheck() { (cd "$UB" && python3 "$S/team_layout.py" check --roadmap "${RD}ub/roadmap.md" "$@") > "$T/chk.txt" 2>&1; echo $?; }
+uboriginal() { (cd "$UB" && python3 "$RW" original --brief docs/iv/u-brief-interview.md --out "${RD}ub" "$@") > "$T/out.txt" 2>&1; echo $?; }
 sed "s|^source_brief: .*|source_brief: docs/iv/u-brief-interview.md|" "$UB/${RD}ub/roadmap.md" > "$T/ub.rm" && cp "$T/ub.rm" "$UB/${RD}ub/roadmap.md"
 rm "$UB/${RD}ub/intent/original.md"
 assert_eq "$(uboriginal)" "1" "바꾼 source_brief · 기준에 사본 있음 · 사본 다시 만들기: rc 1"
 assert_contains "$(cat "$T/out.txt")" "기준 refs/remotes/origin/HEAD 의 사본에서 앞 줄을 바꾸거나 지웠다 — 원자료 사본은 덧붙이기만 받는다" "바꾼 source_brief · 기준에 사본 있음 · 사본 다시 만들기: 덧붙이기 검사가 거절한다"
 gx "$UB" remote set-head origin -d
 gx "$UB" rev-parse -q --verify refs/remotes/origin/HEAD > /dev/null && no "픽스처: origin/HEAD 가 남았다" || ok "픽스처: origin/HEAD 가 없다(기본 기준을 모른다)"
-assert_eq "$(uboriginal)" "0" "기본 기준을 모름 · 바꾼 source_brief: 사본을 그 brief 로 다시 만든다(rc 0)"
-assert_eq "$(ubcheck)" "0" "남는 것(기본 기준을 모름): source_brief 와 사본을 함께 바꿔도 rc 0"
-assert_contains "$(cat "$T/chk.txt")" "기본 브랜치(refs/remotes/origin/HEAD)를 몰라 덧붙이기 검사를 건너뛰었다" "남는 것(기본 기준을 모름): 건너뛴 알림 줄이 나온다"
+assert_eq "$(uboriginal)" "1" "기본 기준을 모름 · original: 검사 불가면 쓰지 않고 멈춘다(rc 1)"
+assert_contains "$(cat "$T/out.txt")" "기본 브랜치(refs/remotes/origin/HEAD)를 몰라 덧붙이기 검사를 하지 못했다" "기본 기준을 모름 · original: 사유"
+assert_contains "$(cat "$T/out.txt")" "git remote set-head origin -a" "기본 기준을 모름 · original: 풀 길 둘을 말한다"
+[ ! -e "$UB/${RD}ub/intent/original.md" ] && ok "기본 기준을 모름 · original: 사본을 쓰지 않았다" || no "기본 기준을 모름 · original: 사본이 생겼다"
+assert_eq "$(uboriginal --base refs/remotes/origin/main)" "1" "준 기준 · 바꾼 source_brief: 덧붙이기 검사가 거절한다(rc 1)"
+assert_contains "$(cat "$T/out.txt")" "기준 refs/remotes/origin/main 의 사본에서 앞 줄을 바꾸거나 지웠다" "준 기준: 그 기준으로 덧붙이기 검사가 돈다"
+gx "$UB" checkout -q -- "${RD}ub"   # 바꾼 로드맵 · 지운 사본을 되돌린다
+assert_eq "$(ubcheck)" "3" "기본 기준을 모름: 나무 검사는 rc 3"
+assert_not_contains "$(cat "$T/chk.txt")" "건너뛰었다" "기본 기준을 모름: 「건너뛰었다」 알림이 없다"
+assert_eq "$(ubcheck --base refs/remotes/origin/main)" "0" "준 기준: rc 0"
+assert_contains "$(cat "$T/chk.txt")" "알림: 기준 refs/remotes/origin/main 는 사람이 준 것이다" "준 기준 · 기본 브랜치를 모름: 사람이 준 기준 알림"
+assert_eq "$(srccheck --base refs/remotes/origin/HEAD)" "0" "준 기준이 기본 브랜치와 같다: rc 0"
+assert_not_contains "$(cat "$T/chk.txt")" "사람이 준 것이다" "준 기준이 기본 브랜치와 같다: 알림이 없다(Review Focus 2)"
+# 생성기 명령의 --base
+cp "$T/ub.md" "$T/ub2.md"
+assert_eq "$(ttc "$UB" "$T/ub2.md" "${RD}ub2")" "1" "--base 없이 · 기본 기준을 모름: create --layout team 은 쓰지 않고 멈춘다(rc 1)"
+assert_contains "$(cat "$T/out.txt")" "검사 불가 — " "--base 없이 · create: 검사 불가라는 사유"
+assert_contains "$(cat "$T/out.txt")" "를 몰라 덧붙이기 검사를 하지 못했다" "--base 없이 · create: 기준을 모른다는 사유"
+cp "$T/ub.md" "$T/ub2.md"
+assert_eq "$(ttc "$UB" "$T/ub2.md" "${RD}ub2" --base refs/remotes/origin/main)" "0" "--base 를 주고 create --layout team: rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: 기준 refs/remotes/origin/main 는 사람이 준 것이다" "--base 를 주고 create: 사람이 준 기준 알림"
+ubjob() { (cd "$UB" && python3 "$RW" job new --roadmap "${RD}ub/roadmap.md" --name ub-job --branch fix/ub --paths a.py --goal "기준 과제" "$@" < "$T/said2.txt") > "$T/out.txt" 2>&1; echo $?; }
+assert_eq "$(ubjob --base refs/remotes/origin/main)" "0" "--base 를 주고 job new: rc 0(인자를 받는다)"
+assert_contains "$(cat "$T/out.txt")" "알림: 기준 refs/remotes/origin/main 는 사람이 준 것이다" "--base 를 주고 job new: 사람이 준 기준 알림"
+ubupdate() { (cd "$UB" && python3 "$RW" update --roadmap "${RD}ub/roadmap.md" --brief docs/iv/t-brief-interview.md --audit docs/iv/t-brief-interview.audit.md \
+     --plan-table "$T/ub3.md" --date 2026-11-15 --change "기준 재분해" --approval "다시 나눈다" "$@") > "$T/out.txt" 2>&1; echo $?; }
+(cd "$UB" && python3 "$RW" extract --roadmap "${RD}ub/roadmap.md") > "$T/ub3x.md"
+cell "$T/ub3x.md" "$T/ub3.md" E1 "의도" "기준 재분해 의도"
+# update 는 기본 브랜치를 모르면 머지 여부를 계산하는 앞 단계에서 먼저 멈춘다 — 여기서는 --base 를 받는 것만 본다
+ubupdate --base refs/remotes/origin/main > /dev/null
+assert_not_contains "$(cat "$T/out.txt")" "unrecognized arguments" "--base 를 주고 update: 모르는 인자가 아니다"
+ubbad() {  # ubbad <명령> <--base 꼴> — 쓰지 않고 rc 2 와 사유를 낸다
+  case "$1" in
+    create) (cd "$UB" && python3 "$RW" create --layout team --brief docs/iv/t-brief-interview.md --audit docs/iv/t-brief-interview.audit.md --plan-table "$T/ub2.md" --out "${RD}ub4" --title t --date 2026-11-14 --approval a "$2") ;;
+    update) (cd "$UB" && python3 "$RW" update --roadmap "${RD}ub/roadmap.md" --brief docs/iv/t-brief-interview.md --audit docs/iv/t-brief-interview.audit.md --plan-table "$T/ub3.md" --date 2026-11-15 --change c --approval a "$2") ;;
+    original) (cd "$UB" && python3 "$RW" original --brief docs/iv/t-brief-interview.md --out "${RD}ub" "$2") ;;
+    job) (cd "$UB" && python3 "$RW" job new --roadmap "${RD}ub/roadmap.md" --name ub-bad --branch fix/b --paths a.py --goal g "$2" < "$T/said2.txt") ;;
+  esac > "$T/out.txt" 2>&1; echo $?
+}
+for cmd in create update original job; do
+  assert_eq "$(ubbad $cmd --base=)" "2" "--base 가 비었다 · $cmd: rc 2"
+  assert_contains "$(cat "$T/out.txt")" "--base 는 ref 이름이다" "--base 가 비었다 · $cmd: 사유"
+  assert_eq "$(ubbad $cmd --base=-x)" "2" "--base 가 - 로 시작한다 · $cmd: rc 2"
+  assert_contains "$(cat "$T/out.txt")" "--base 는 ref 이름이다" "--base 가 - 로 시작한다 · $cmd: 사유"
+done
+
+# b2: 기준에 그 경로가 있는데 파일이 아니어서 읽지 못한다 — 검사 불가(조용히 지나가지 않는다)
+fresh bb
+BB="$T/bb"
+assert_eq "$(ttc "$BB" "$T/bb.md" "${RD}bb")" "0" "b2 픽스처: create --layout team rc 0"
+gx "$BB" add -- "${RD}bb" && gx "$BB" commit -qm bb-team && gx "$BB" push -q origin main
+bb_c1="$(gx "$BB" rev-parse HEAD)"
+gx "$BB" rm -q -- "${RD}bb/intent/original.md"
+mkdir -p "$BB/${RD}bb/intent/original.md" && printf 'x\n' > "$BB/${RD}bb/intent/original.md/inner.md"
+gx "$BB" add -- "${RD}bb/intent" && gx "$BB" commit -qm bb-dir && gx "$BB" push -q origin main
+gx "$BB" checkout -q -b bb-work "$bb_c1"
+[ -f "$BB/${RD}bb/intent/original.md" ] && ok "b2 픽스처: 작업 트리의 사본은 파일이다" || no "b2 픽스처: 작업 트리의 사본이 파일이 아니다"
+bbcheck() { (cd "$BB" && python3 "$S/team_layout.py" check --roadmap "${RD}bb/roadmap.md" "$@") > "$T/chk.txt" 2>&1; echo $?; }
+assert_eq "$(bbcheck)" "3" "b2 기준 판을 읽지 못함: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "기준 refs/remotes/origin/HEAD 의 사본을 읽지 못했다" "b2: 사유"
 
 # ── 기준 · HEAD 의 조상이 아닌 출처 커밋 (보안 지적 AC2) ──────────────────────────────
 # 커밋이 읽혀도 기준 · 지금 HEAD 어느 쪽의 조상도 아니면 기준의 같은 파일 · 같은 줄과 견준다(출처 커밋을 읽지 못한 때와 같다).
