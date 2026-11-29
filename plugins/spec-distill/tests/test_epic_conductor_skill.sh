@@ -131,12 +131,6 @@ done
 for t in review_request merged_copy pr_diff open_diffs handoffs; do
   assert_eq "$(fm "$AG" | grep -c "tag: $t$")" "1" "agent 입력 칸 $t"
 done
-for f in test_invocation_surface.sh test_dispatch_disposition.sh test_agent_input_slots.sh test_plain_language_block.sh \
-         test_skill_reference_pointers.sh test_plugin_root_no_cwd_fallback.sh test_skill_body_no_positional_tokens.sh test_inline_python_isolated.sh; do
-  out="$(bash "$ROOT/shared/tests/$f" 2>&1)"; rc=$?
-  assert_eq "$rc" "0" "공유 락 $f 가 통과한다"
-  [ "$rc" -eq 0 ] || printf '%s\n' "$out" | grep -E '✗|RED|FAIL' | head -5
-done
 # 3~4절 펜스: 세션 번호는 명령이 스스로 읽는다 — 이 절들의 펜스가 --session 을 넘기지 않는다
 fence_check="$(PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
 t = open(sys.argv[1], encoding="utf-8").read()
