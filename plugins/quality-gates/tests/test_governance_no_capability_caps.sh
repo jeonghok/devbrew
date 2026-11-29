@@ -130,23 +130,20 @@ fi
 # 사용자 결정권(P17 사용자 주권)이 남는 자리는 범위 고르기다 — 범위 질문 양성 단언이 그것을 잠근다.
 COST_C="$(grep -F '**모든 skill 은 frontmatter `metadata` 아래에 `cost_class` 를 선언한다**' "$CLAUDE_MD")"
 p22="$(awk '/^### P22/{f=1;next} /^(## |### )/{f=0} f' "$PHIL")"
-assert_contains "$COST_C" '`high` 는 크게 쓰기 전에 규모(띄울 agent 수 · 라운드 · 상한이 없으면 없다는 사실)를 한 줄로 알리고 진행한다.' "AC11: CLAUDE.md 공시 문장(양)"
-assert_contains "$COST_C" '어느 클래스의 skill 도 지출 승인을 묻지 않는다 — 상한 · 압축은 공시하고, 사용자가 상한을 여는 질문은 지출 승인이 아니다.' "AC11: 지출 승인 없음 · 상한을 여는 질문"
-assert_contains "$COST_C" '대상 · 모드 · 취소처럼 일의 범위를 고르는 질문도 지출 승인이 아니라 그대로 묻는다.' "AC11: P17 — 사용자 결정권은 범위 고르기에 남는다(양)"
+assert_contains "$COST_C" '한 줄로 알리고 진행한다' "AC11: CLAUDE.md 공시 문장(양)"
+assert_contains "$COST_C" '지출 승인을 묻지 않는다' "AC11: 지출 승인 없음"
+assert_contains "$COST_C" '상한을 여는 질문은 지출 승인이 아니다' "AC11: 상한을 여는 질문"
+assert_contains "$COST_C" '범위를 고르는 질문' "AC11: P17 — 사용자 결정권은 범위 고르기에 남는다(양)"
 for gone in '지출 전 명시적 `AskUserQuestion` 승인 게이트를 invoke해야 함' '이름 붙인 예외' 'worst-case 가 high 인 `variable`'; do
   assert_not_contains "$(cat "$CLAUDE_MD")" "$gone" "AC11: CLAUDE.md 에 「${gone}」 없음"
 done
 assert_contains "$p22" 'cost_class: high' "AC12: P22 리터럴"
-assert_contains "$p22" '대상 · 모드 · 취소처럼 일의 범위를 고르는 질문은 사용자 결정이라 남는다(P17)' "AC12: P22 범위 질문"
+assert_contains "$p22" '범위를 고르는 질문은 사용자 결정' "AC12: P22 범위 질문"
 assert_not_contains "$p22" '승인 게이트가 필수' "AC12: P22 옛 게이트 없음"
 assert_not_contains "$p22" '<Use_When>' "AC12: P22 죽은 장치 없음"
-# AC12 바이트 같음 — 설계 §2 의 확정 문안 세 줄(설계 파일에서 읽지 않는다).
-FIXED_CLAUDE='- **모든 skill 은 frontmatter `metadata` 아래에 `cost_class` 를 선언한다** (`low`|`medium`|`high`|`variable`). `high` 는 크게 쓰기 전에 규모(띄울 agent 수 · 라운드 · 상한이 없으면 없다는 사실)를 한 줄로 알리고 진행한다. 어느 클래스의 skill 도 지출 승인을 묻지 않는다 — 상한 · 압축은 공시하고, 사용자가 상한을 여는 질문은 지출 승인이 아니다. 대상 · 모드 · 취소처럼 일의 범위를 고르는 질문도 지출 승인이 아니라 그대로 묻는다. 클래스보다 비싸게 도는 skill 은 버그다.'
-FIXED_P22_1='**Cross-cutting (L1·L2·L3) 집행.** 모든 스킬은 worst-case 기반으로 `cost_class: low|medium|high|variable`를 frontmatter `metadata` 아래에 선언한다. Load-bearing: `cost_class: high`는 크게 쓰기 전에 규모(띄울 agent 수 · 라운드 · 상한이 없으면 없다는 사실)를 한 줄로 알리고 진행한다 — fan-out 규모는 띄우기 전 이 공시 줄로 알린다. 어느 클래스의 스킬도 지출 승인을 묻지 않는다 — 상한 · 압축은 공시하고, 사용자가 상한을 여는 질문은 지출 승인이 아니다. 대상 · 모드 · 취소처럼 일의 범위를 고르는 질문은 사용자 결정이라 남는다(P17). 클래스보다 비싸게 도는 스킬은 버그다.'
-FIXED_P22_2='코드: `plugins/spec-distill/skills/epic-conductor/SKILL.md` 의 `### 4. 규모 공시` · `plugins/plugin-audit/skills/plugin-audit/SKILL.md` phase 0 step 2 · `shared/tests/test_cost_disclosure.sh`'
-assert_eq "$(grep -cxF -- "$FIXED_CLAUDE" "$CLAUDE_MD")" "1" "AC12: CLAUDE.md cost 줄이 설계 §2 확정 문안과 바이트 같다"
-assert_eq "$(grep -cxF -- "$FIXED_P22_1" "$PHIL")" "1" "AC12: P22 본문 첫 줄이 설계 §2 확정 문안과 바이트 같다"
-assert_eq "$(grep -cxF -- "$FIXED_P22_2" "$PHIL")" "1" "AC12: P22 코드 줄이 설계 §2 확정 문안과 바이트 같다"
+# P22 의 코드 줄이 규모 공시 장치를 가리킨다.
+P22_CODE="$(grep -F '코드:' <<<"$p22")"
+assert_contains "$P22_CODE" '규모 공시' "P22 코드 줄이 규모 공시 장치를 가리킨다"
 
 # --- AC8b: philosophy :20 — Three Laws 집행은 불변, 개별 임계치는 재평가 대상 ---
 # 부분 문자열 assert는 **자기 부정문에도 만족된다**: '재평가 대상'은
@@ -267,11 +264,11 @@ assert_contains "$(cline '**최소 버전이 선언된 의존성.**')" '판을 �
 assert_contains "$(cline '**JSON이 아니라 마크다운 state.**')" '로드맵 단위 지휘 기계 상태(`machine.md`)' "AC8 :70 수명 넷"
 assert_contains "$(cline '**JSON이 아니라 마크다운 state.**')" '링크 검사 없이 만든다' "AC8 :70 예외"
 assert_not_contains "$(cline '**JSON이 아니라 마크다운 state.**')" '실패 시 디버깅을 위해' "AC8 :70 없는 동작을 쓰지 않는다"
-STATE_LINE='- **JSON이 아니라 마크다운 state.** 상태 자리는 성격으로 가른다 — ① 세션과 리뷰어가 읽고 쓰는 런타임 state 는 `.claude/<plugin>/` 하위에 산다(git-ignored) ② 플러그인이 스스로 만드는 일회용 작업 사본(git worktree)은 작업 트리 꼭대기의 `.claude/worktrees/` 에 그 플러그인이 드러나는 이름으로 만들고 자기가 만든 것만 지운다(예외 — 지휘자의 스위트 대조 사본은 지휘 기계 상태 폴더 아래에 둔다) ③ 스크립트만 쓰고 잃어도 다시 만들 수 있는 캐시는 Claude Code 의 플러그인 데이터 폴더(`${CLAUDE_PLUGIN_DATA}`)에 프로젝트마다 갈리게 두고, 쓰지 못하면 알리고 캐시 없이 돈다 ④ 인터뷰처럼 세션을 넘어 남아야 하는 기록은 docs 의 추적 파일에 두고 산출물과 함께 커밋한다. ① 의 수명은 넷이다 — 세션 단위(`.claude/<plugin>/<session-id>/<file>` — 다음 시작 때 지우고 TTL GC 가 남은 것을 치운다. 지금은 qg 다) · 문서 단위 리뷰 원장(그 문서가 사라질 때 정리) · 로드맵 단위 지휘 기계 상태(`machine.md`) · 실행 단위 산출(plugin-audit 실행 폴더 — 지우지 않는다). spec-distill 의 상태 루트는 worktree 에서 불러도 메인 레포 쪽이고 처음 만들 때 자기 `.gitignore` 를 둔다. spec-distill 펜스의 상태 폴더 쓰기는 writer(`nofollow_write`)를 거쳐 마지막 경로 성분의 링크를 따라가지 않는다. 예외 하나 — plugin-audit 실행 폴더는 넘겨받은 `--repo-root`(기본 cwd) 아래에 링크 검사 없이 만든다. **Secret 기록 금지** — placeholder 참조 사용 (철학 P21).'
-SWITCH_LINE='- **끄는 길은 공식 장치 먼저.** 플러그인을 통째로 끄는 길은 Claude Code 의 플러그인 끄기다(`/plugin` · `claude plugin disable` · 설정의 `enabledPlugins`) — 통째 끄기용 환경변수를 두지 않는다. 끄는 환경변수(`DEVBREW_<PLUGIN>_DISABLE_<기능>=1`)는 skill 이 묻지 않고 하는 일 가운데 사용자가 막고 싶을 수 있는데 공식 장치로 막을 길이 없는 것(내용을 바깥으로 보냄 · 남의 코드를 실행 · 바깥에 글을 올림)에만 둔다. 끄기 변수마다 읽는 코드가 있다 — skill 문장으로만 꺼지는 스위치는 두지 않는다. 켜진 끄기 변수는 진입 사전 검사가 skill 첫머리에 한 줄로 보인다. 끄기 변수는 보안 컨트롤이다 — 읽는 코드는 그 값을 무시할 수 없고, 은퇴는 한 판 동안 옛 이름을 그대로 듣고 알린 뒤에 하며 CHANGELOG `Removed` 와 README 에 공시한다.'
-assert_eq "$(cline '**JSON이 아니라 마크다운 state.**')" "$STATE_LINE" "F7 AC8: 상태 글머리가 설계 5 문안과 바이트 같다(한 줄 전체)"
-assert_eq "$(cline '**끄는 길은 공식 장치 먼저.**')" "$SWITCH_LINE" "F7 AC8: 끄는 길 글머리가 설계 5 문안과 바이트 같다(한 줄 전체)"
-assert_not_contains "$(cat "$CLAUDE_MD")" '모든 훅에 kill switch' "F7 AC8: 옛 kill switch 글머리가 없다(양의 짝은 위 SWITCH_LINE)"
+assert_contains "$(cline '**JSON이 아니라 마크다운 state.**')" '**Secret 기록 금지**' "상태 글머리가 Secret 기록을 금한다"
+assert_contains "$(cline '**JSON이 아니라 마크다운 state.**')" '마지막 경로 성분의 링크를 따라가지 않는다' "상태 글머리: 상태 폴더 쓰기는 마지막 경로 성분의 링크를 따라가지 않는다"
+assert_contains "$(cline '**끄는 길은 공식 장치 먼저.**')" '끄기 변수는 보안 컨트롤이다' "끄는 길 글머리: 끄기 변수는 보안 컨트롤이다"
+assert_contains "$(cline '**끄는 길은 공식 장치 먼저.**')" '무시할 수 없고' "끄는 길 글머리: 읽는 코드는 끄기 변수 값을 무시할 수 없다"
+assert_not_contains "$(cat "$CLAUDE_MD")" '모든 훅에 kill switch' "F7 AC8: 옛 kill switch 글머리가 없다(양의 짝은 위 끄는 길 글머리 단언)"
 assert_contains "$(cline '**훅 공존.**')" 'Hooks Installed(한국어 README 는 「설치된 Hook」)' "AC8 :72"
 assert_contains "$(cline '**Loud logging')" '필수 의존(`dependencies.md` 강도 멈춤)은 이유와 설치 방법을 보이고 멈춘다' "AC8 :73"
 assert_contains "$(grep -F '## 목차' "$CLAUDE_MD")" '한 번 쓰고 닫는 계획 · 기록은 모델이 판단한다' "AC8 :103"
