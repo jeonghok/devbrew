@@ -580,7 +580,8 @@ class TestAnswerInput(unittest.TestCase):
         self.assertEqual((first["state"], first["answer_text"]), ("답함", ["이유 글"]))
         self.assertEqual((second["state"], second["answer"], second["wrong_choice"], second["failure"]),
                          ("답 기록 실패", "잘못 골랐다", True, MISMATCH))
-        self.assertEqual(second["answer_text"], "-")
+        # 번호만 맞은 머리 아래 글은 답 파일에 실리지 않고 그 질문의 실패 기록에 남는다(AC1).
+        self.assertEqual(second["answer_text"], ["딸린 글"])
 
     def test_unknown_number_only_disclosed(self):
         qs = self._two()
@@ -732,6 +733,139 @@ class TestAnswerInput(unittest.TestCase):
         for q in qs:
             self.assertEqual((rows[q[0]]["state"], rows[q[0]]["answer"]), ("답 기록 실패", "-"))
         self.assertEqual(line, "intent-critic — 질문 2개를 물었다 · 답 0개(잘못 골랐다 0개)")
+
+    # ---- 직접 쓴 답의 라벨 읽기(AC4) · 어긋난 머리의 원문과 「잘못 골랐다」(AC1) · T2
+
+    def _wrong_head(self, q, pick):
+        return "=== n: %d · id: 틀린#정체#방향 · pick: %s\n" % (q[0], pick)
+
+    def test_typed_label_needs_separator(self):
+        """선택지 글자 바로 뒤가 끝 · 공백 · 구분 글자(— - : , .)일 때만 그 선택지다(AC4)."""
+        qs = self._asked([tic._q("D1")])
+        p = self._record(self._head(qs[0], "typed") + "의도다만 아닌 것 같다\n")
+        self.assertEqual(tic._last(p), "record: 1")
+        _line, rows, _t = self._render()
+        row = rows[qs[0][0]]
+        self.assertEqual((row["state"], row["answer"], row["answer_text"]),
+                         ("답함", "지금은 모르겠다", ["의도다만 아닌 것 같다"]))
+        self.assertEqual(ic.ia.parse_answer_file(self._body(self._files()[0]))["answer"],
+                         "지금은 모르겠다")
+        for text in ("의도다 — 이유", "의도다", "의도다\n둘째 줄", "의도다: x", "의도다, x",
+                     "의도다. x", "의도다-x", "  의도다 — 앞 공백", "의도다\t탭", "의도다\r\n둘째 줄"):
+            with self.subTest(text=text):
+                self.assertEqual(ic.read_label(text), "의도다")
+        self.assertEqual(ic.read_label("잘못 골랐다 — 이유"), "잘못 골랐다")
+        self.assertEqual(ic.read_label("지금은 모르겠다."), "지금은 모르겠다")
+        for text in ("의도다만 아닌 것 같다", "잘못 골랐다고 보진 않는다", "", "아마 의도다"):
+            with self.subTest(text=text):
+                self.assertEqual(ic.read_label(text), "지금은 모르겠다")
+
+    def test_label_followed_by_other_punctuation(self):
+        """목록 밖 글자(! ? ) 전각 ：)가 붙으면 라벨 없는 글 — 원문은 남는다(Review Focus 3)."""
+        qs = self._two()
+        p = self._record(self._head(qs[0], "typed") + "의도다!\n"
+                         + self._head(qs[1], "typed") + "잘못 골랐다)\n")
+        self.assertEqual(tic._last(p), "record: 2")
+        _line, rows, _t = self._render()
+        for q, raw in ((qs[0], "의도다!"), (qs[1], "잘못 골랐다)")):
+            row = rows[q[0]]
+            self.assertEqual((row["state"], row["answer"], row["wrong_choice"], row["answer_text"]),
+                             ("답함", "지금은 모르겠다", False, [raw]))
+        for text in ("의도다?", "의도다：x", "잘못 골랐다)"):
+            with self.subTest(text=text):
+                self.assertEqual(ic.read_label(text), "지금은 모르겠다")
+
+    def test_mismatched_typed_text_kept_and_wrong_choice(self):
+        """번호는 맞고 정체가 틀린 머리 아래 직접 쓴 「잘못 골랐다 — 이유」 — 원문이 남고 wrong_choice 가 선다(AC1)."""
+        qs = self._two()
+        p = self._record(self._wrong_head(qs[0], "typed") + "잘못 골랐다 — 이유\n둘째 줄\n")
+        self.assertIn(MISMATCH + " 1개", p.stdout.splitlines())
+        self.assertEqual(tic._last(p), "record: 0")
+        self.assertEqual(self._files(), [])
+        _line, rows, _t = self._render()
+        row = rows[qs[0][0]]
+        self.assertEqual((row["state"], row["answer"], row["wrong_choice"], row["failure"],
+                          row["file"]),
+                         ("답 기록 실패", "잘못 골랐다", True, MISMATCH, "-"))
+        self.assertEqual(row["answer_text"], ["잘못 골랐다 — 이유", "둘째 줄"])
+        self.assertEqual(rows[qs[1][0]]["state"], "답하지 않음")
+
+    def test_mismatched_typed_not_wrong_when_text_negates(self):
+        """「잘못 골랐다고 보진 않는다」 는 「잘못 골랐다」 가 아니다 — wrong_choice 가 서지 않고 원문은 남는다(AC1)."""
+        qs = self._two()
+        self._record(self._wrong_head(qs[0], "typed") + "잘못 골랐다고 보진 않는다\n")
+        self.assertEqual(self._files(), [])
+        _line, rows, _t = self._render()
+        row = rows[qs[0][0]]
+        self.assertEqual((row["state"], row["wrong_choice"], row["failure"]),
+                         ("답 기록 실패", False, MISMATCH))
+        self.assertNotEqual(row["answer"], "잘못 골랐다")
+        self.assertEqual(row["answer_text"], ["잘못 골랐다고 보진 않는다"])
+
+    def test_mismatched_label_wrong_choice_kept(self):
+        """번호만 맞은 머리가 선택지 「잘못 골랐다」 를 골랐다 — 지금처럼 wrong_choice 가 선다(AC1)."""
+        qs = self._two()
+        self._record(self._wrong_head(qs[0], "잘못 골랐다"))
+        self.assertEqual(self._files(), [])
+        _line, rows, _t = self._render()
+        row = rows[qs[0][0]]
+        self.assertEqual((row["state"], row["answer"], row["wrong_choice"], row["failure"],
+                          row["answer_text"]),
+                         ("답 기록 실패", "잘못 골랐다", True, MISMATCH, "-"))
+
+    def test_mismatched_label_text_below_kept(self):
+        """번호만 맞은 머리가 라벨을 골랐고 그 아래 글이 있다 — 그 글이 answer_text 에 남는다(AC1)."""
+        qs = self._two()
+        self._record(self._wrong_head(qs[0], "잘못 골랐다") + "\n이유 한 줄\n\n")
+        self.assertEqual(self._files(), [])
+        _line, rows, _t = self._render()
+        row = rows[qs[0][0]]
+        self.assertEqual((row["state"], row["answer"], row["wrong_choice"], row["answer_text"]),
+                         ("답 기록 실패", "잘못 골랐다", True, ["이유 한 줄"]))
+
+    def _typed_wrong_survives(self, missing, failure):
+        """기록하지 않는 갈래에서도 직접 쓴 「잘못 골랐다」 가 그 행에 남는다(T2 — 설계 D65)."""
+        qs = self._two()
+        os.remove(os.path.join(self.rd, missing))
+        p = self._record(self._head(qs[0], "typed") + "잘못 골랐다 — 이유\n둘째 줄\n")
+        self.assertEqual(p.stdout.splitlines()[0], "답을 기록하지 못했다 — " + failure)
+        self.assertEqual(tic._last(p), "record: 0")
+        self.assertEqual(self._files(), [])
+        _line, rows, _t = self._render()
+        row = rows[qs[0][0]]
+        self.assertEqual((row["state"], row["answer"], row["wrong_choice"], row["failure"]),
+                         ("답 기록 실패", "잘못 골랐다", True, failure))
+        self.assertEqual(row["answer_text"], ["잘못 골랐다 — 이유", "둘째 줄"])
+
+    def test_typed_wrong_choice_survives_unreadable_plan(self):
+        self._typed_wrong_survives("intent-plan.txt", "준비 파일(intent-plan.txt)을 읽지 못함")
+
+    def test_typed_wrong_choice_survives_unreadable_config(self):
+        self._typed_wrong_survives("intent-config.txt", BLOCKED)
+
+    def test_parse_answer_input_blocks_and_preamble(self):
+        """`blocks` 는 첫 머리 앞 글을 뺀 모든 줄을 머리 줄째 차례대로 덮고, `preamble` 은 첫 머리 앞 줄들이다."""
+        known = {1: "a#D1#방향", 2: "a#D2#방향"}
+        text = ("앞 글\r\n"
+                "=== n: 1 · id: a#D1#방향 · pick: typed\r\n의도다\r\n"
+                "=== n: 2 · id: 틀림 · pick: typed\r\n잘못 골랐다\n\n"
+                "=== n: 1 · id: a#D1#방향 · pick: 의도다\n더 나온 글\n"
+                "=== n: 2 · id: a#D2#방향 · pick: 아마\n못 읽은 글\n"
+                "=== id: x · pick: 의도다\n번호 없는 글\n")
+        parsed = ic.parse_answer_input(text, known)
+        self.assertEqual(parsed["preamble"], ["앞 글\r"])
+        self.assertEqual([(b["n"], b["accepted"]) for b in parsed["blocks"]],
+                         [(1, True), (2, False), (1, False), (2, True), (None, False)])
+        covered = []
+        for block in parsed["blocks"]:
+            covered += block["lines"]
+        self.assertEqual(parsed["preamble"] + covered, text.split("\n"))
+        self.assertEqual(parsed["blocks"][0]["lines"][0], "=== n: 1 · id: a#D1#방향 · pick: typed\r")
+        self.assertEqual(parsed["mismatched"],
+                         [{"n": 2, "pick": "typed", "lines": ["잘못 골랐다", ""]},
+                          {"n": None, "pick": "의도다", "lines": ["번호 없는 글", ""]}])
+        self.assertEqual((parsed["orphan"], parsed["duplicates"], len(parsed["entries"])), (1, 1, 2))
+        self.assertEqual(ic.parse_answer_input("", known)["blocks"], [])
 
     def test_retired_switches_do_not_stop_record(self):
         # 은퇴한 두 변수는 record 를 막지 않는다 — 켜도 답 파일을 쓰고 커밋한다.

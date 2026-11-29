@@ -1465,43 +1465,78 @@ def parse_answer_input(text: str, known: dict) -> dict:
     """`=== n: <번호> · id: <정체> · pick: <답|typed>` 머리로 가른 답들. `known` 은 묻는 질문의 {번호: 정체}.
 
     → {"entries": [{"n", "id", "pick", "lines"}], "orphan": 첫 머리 앞의 빈 줄 아닌 줄 수,
-       "mismatched": [(번호 | None, 읽힌 고른 답 | None)], "duplicates": 같은 번호의 머리가 더 나온 수}.
-    답 머리 꼴 줄은 늘 지금 답을 끝낸다. 번호 · 정체가 맞는 그 번호의 첫 머리만 답이고, 고른 것이 라벨 · typed
-    가 아니면 `pick` 이 None 인 답이다(아래 글은 싣지 않는다). 맞지 않는 머리 · 더 나온 머리와 그 아래 글은
-    어디에도 싣지 않는다. 머리 꼴이 아닌 줄(`===` 로 시작하는 다른 줄 포함)은 지금 답의 원문이다.
+       "mismatched": [{"n": 번호 | None, "pick": 라벨 | typed | None, "lines": 그 머리 아래 줄}],
+       "duplicates": 같은 번호의 머리가 더 나온 수,
+       "blocks": [{"n": 번호 | None, "accepted": bool, "lines": 머리 줄과 그 아래 줄}],
+       "preamble": 첫 머리 앞 줄들}.
+    답 머리 꼴 줄은 늘 지금 답을 끝낸다. 번호 · 정체가 맞는 그 번호의 첫 머리만 답(`accepted`)이고, 고른 것이
+    라벨 · typed 가 아니면 `pick` 이 None 인 답이다(아래 글은 그 답에 싣지 않는다). 맞지 않는 머리의 아래 글은
+    `mismatched` 에, 모든 머리와 그 아래 글은 `blocks` 에 차례대로 든다 — `preamble` 과 `blocks` 의 줄을 이으면
+    입력의 줄 전부다. 줄은 `\\r` 을 떼지 않은 원래 글이다. 머리 꼴이 아닌 줄(`===` 로 시작하는 다른 줄 포함)은
+    지금 머리 아래 글이다.
     """
     picks = ia.ANSWERS + (TYPED,)
     entries: List[dict] = []
-    mismatched: List[tuple] = []
+    mismatched: List[dict] = []
+    blocks: List[dict] = []
+    preamble: List[str] = []
     taken: set = set()
     duplicates = 0
     orphan = 0
-    started = False
     current: Optional[dict] = None
+    stray: Optional[dict] = None
+    block: Optional[dict] = None
     for line in text.split("\n"):
         bare = line.rstrip("\r")
         if bare.startswith(HEADER_SHAPES):
-            started = True
             current = None
+            stray = None
             number, ident, pick = _header_parts(bare)
+            accepted = False
             if number is not None and number in known and ident == known[number]:
                 if number in taken:
                     duplicates += 1
                 else:
                     taken.add(number)
+                    accepted = True
                     entry = {"n": number, "id": ident, "pick": pick if pick in picks else None,
                              "lines": []}
                     entries.append(entry)
                     if entry["pick"] is not None:
                         current = entry
             else:
-                mismatched.append((number, pick if pick in picks else None))
-        elif current is not None:
+                stray = {"n": number, "pick": pick if pick in picks else None, "lines": []}
+                mismatched.append(stray)
+            block = {"n": number, "accepted": accepted, "lines": [line]}
+            blocks.append(block)
+            continue
+        if block is None:
+            preamble.append(line)
+            if bare.strip():
+                orphan += 1
+            continue
+        block["lines"].append(line)
+        if current is not None:
             current["lines"].append(line)
-        elif not started and bare.strip():
-            orphan += 1
+        elif stray is not None:
+            stray["lines"].append(line)
     return {"entries": entries, "orphan": orphan, "mismatched": mismatched,
-            "duplicates": duplicates}
+            "duplicates": duplicates, "blocks": blocks, "preamble": preamble}
+
+
+LABEL_SEPARATORS = ("—", "-", ":", ",", ".")
+
+
+def read_label(text: str) -> str:
+    """직접 쓴 답의 라벨 — 앞 공백을 뗀 글이 선택지 글자로 시작하고 그 바로 뒤가 글의 끝 · 공백 글자 ·
+    `LABEL_SEPARATORS` 가운데 하나일 때만 그 선택지, 아니면 「지금은 모르겠다」(라벨 없는 글)."""
+    head = text.lstrip()
+    for candidate in ia.ANSWERS:
+        if head.startswith(candidate):
+            rest = head[len(candidate):]
+            if not rest or rest[0].isspace() or rest[0] in LABEL_SEPARATORS:
+                return candidate
+    return "지금은 모르겠다"
 
 
 def _read_pick(entry: dict) -> tuple:
@@ -1509,12 +1544,7 @@ def _read_pick(entry: dict) -> tuple:
     raw = "\n".join(entry["lines"]).strip("\n")
     if entry["pick"] != TYPED:
         return entry["pick"], raw or entry["pick"]
-    answer = "지금은 모르겠다"
-    head = raw.lstrip()
-    for candidate in ia.ANSWERS:
-        if head.startswith(candidate) and answer == "지금은 모르겠다":
-            answer = candidate
-    return answer, raw
+    return read_label(raw), raw
 
 
 def _git_out(repo: str, *args: str) -> Optional[str]:
@@ -1633,7 +1663,9 @@ def _answers_in_input(parsed: dict, by_n: dict) -> tuple:
     """입력에 답이 있던 질문 — (받은 답 [(질문, 답 항목)], 제 사유로 기록하지 못할 답 [(질문, 고른 답 | None, 사유)]).
 
     받은 답 · 고른 것을 읽지 못한 머리(`답을 읽지 못함`) · 번호만 맞은 머리(`정체가 맞지 않는 답 머리` — 같은
-    번호에 받은 머리가 따로 있으면 그것이 이긴다)가 든다.
+    번호에 받은 머리가 따로 있으면 그것이 이긴다)가 든다. 번호만 맞은 머리의 고른 답은 라벨이면 그 라벨,
+    typed 면 그 아래 글의 `read_label`, 아니면 None 이고, 아래 글이 빈 줄뿐이 아니면 앞뒤 빈 줄을 뗀 그 줄들을
+    그 질문의 `answer_text` 에 싣는다.
     """
     good: List[tuple] = []
     own: List[tuple] = []
@@ -1646,10 +1678,21 @@ def _answers_in_input(parsed: dict, by_n: dict) -> tuple:
         else:
             good.append((record, entry))
             _keep_typed(record, entry)
-    for number, pick in parsed["mismatched"]:
+    for stray in parsed["mismatched"]:
+        number = stray["n"]
         if number in by_n and number not in hit:
             hit.add(number)
-            own.append((by_n[number], pick if pick in ia.ANSWERS else None, MISMATCH_FAILURE))
+            lines = list(stray["lines"])
+            while lines and not lines[0].strip():
+                lines.pop(0)
+            while lines and not lines[-1].strip():
+                lines.pop()
+            picked = stray["pick"] if stray["pick"] in ia.ANSWERS else None
+            if stray["pick"] == TYPED:
+                picked = read_label("\n".join(lines))
+            if lines:
+                by_n[number]["answer_text"] = lines
+            own.append((by_n[number], picked, MISMATCH_FAILURE))
     return good, own
 
 
@@ -1686,7 +1729,8 @@ def _record(args) -> tuple:
             if type(record.get("n")) is int:
                 known[record["n"]] = record.get("id")
                 by_n[record["n"]] = record
-    parsed = {"entries": [], "orphan": 0, "mismatched": [], "duplicates": 0}
+    parsed = {"entries": [], "orphan": 0, "mismatched": [], "duplicates": 0, "blocks": [],
+              "preamble": []}
     if data is not None and text is not None:
         parsed = parse_answer_input(text, known)
     good, own = _answers_in_input(parsed, by_n)
