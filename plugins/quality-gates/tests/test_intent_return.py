@@ -75,13 +75,18 @@ class TestReturnHead(unittest.TestCase):
     # ---- gate · prepare 의 건너뜀과 실패
 
     def test_skip_and_fail_codes(self):
-        cases = (("aborted", "skipped", "halted", "멈춘 실행"),
-                 ("trivia", "skipped", "trivia", "작은 수정 — trivia"),
-                 ("scope-empty", "skipped", "empty-diff", "리뷰할 diff 없음"),
-                 ("tree-failed", "failed", "tree-failed", "리뷰 트리를 만들지 못함"))
-        for path, status, reason, text in cases:
+        cases = (("aborted", "skipped", "halted", "멈춘 실행",
+                  "intent-critic — 건너뜀(멈춘 실행)"),
+                 ("trivia", "skipped", "trivia", "작은 수정 — trivia",
+                  "intent-critic — 건너뜀(작은 수정 — trivia)"),
+                 ("scope-empty", "skipped", "empty-diff", "리뷰할 diff 없음",
+                  "intent-critic — 건너뜀(리뷰할 diff 없음)"),
+                 ("tree-failed", "failed", "tree-failed", "리뷰 트리를 만들지 못함",
+                  "intent-critic — 리뷰 트리를 만들지 못함"))
+        for path, status, reason, text, line in cases:
             with self.subTest(path=path):
                 p = self._gate(path, mode="range")
+                self.assertEqual(tic._last(p), line)
                 _t, block = self._head()
                 self.assertEqual((block["status"], block["reason"], block["outcome"]),
                                  (status, reason, "-"))

@@ -1297,31 +1297,6 @@ class TestGate(unittest.TestCase):
                     p = _cli("gate", "--rd", rd, "--path", "trivia", env=_env(**env))
                     self.assertEqual(_last(p), "intent-critic — 건너뜀(작은 수정 — trivia)")
 
-    def test_paths(self):
-        cases = {"aborted": "intent-critic — 건너뜀(멈춘 실행)",
-                 "trivia": "intent-critic — 건너뜀(작은 수정 — trivia)",
-                 "scope-empty": "intent-critic — 건너뜀(리뷰할 diff 없음)"}
-        for path, line in cases.items():
-            with tempfile.TemporaryDirectory() as rd:
-                p = _cli("gate", "--rd", rd, "--path", path)
-                self.assertEqual((p.returncode, _last(p)), (0, line), path)
-                text, block = _return_block(rd)
-                self.assertEqual((block["status"], block["reason"]),
-                                 ("skipped", {"aborted": "halted", "trivia": "trivia",
-                                              "scope-empty": "empty-diff"}[path]), path)
-        with tempfile.TemporaryDirectory() as rd:
-            p = _cli("gate", "--rd", rd, "--path", "final")
-            self.assertEqual((p.returncode, _last(p)), (0, "intent-gate: run"))
-            self.assertFalse(os.path.exists(os.path.join(rd, "intent-return.md")))
-
-    def test_tree_failed_writes_return_block(self):
-        with tempfile.TemporaryDirectory() as rd:
-            p = _cli("gate", "--rd", rd, "--path", "tree-failed", "--mode", "range")
-            self.assertEqual((p.returncode, _last(p)), (0, "intent-critic — 리뷰 트리를 만들지 못함"))
-            text, block = _return_block(rd)
-            self.assertEqual((block["status"], block["reason"]), ("failed", "tree-failed"))
-            self.assertEqual(block["mode"], "range")
-
     def test_bad_call_is_rc2(self):
         with tempfile.TemporaryDirectory() as rd:
             self.assertEqual(_cli("gate", "--rd", rd, "--path", "bogus").returncode, 2)
