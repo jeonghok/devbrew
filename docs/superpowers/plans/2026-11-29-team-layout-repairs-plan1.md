@@ -21,6 +21,7 @@
 - persona 파일(`agents/*.md` · `references/docreview-profiles/*.md`)은 이 계획에서 고치지 않는다.
 - 옛 형식 로드맵의 바른 길 출력은 바이트로 그대로다(AC11). 멈춤 · 알림 쪽으로만 달라지는 지휘 기록 스크립트 고침 셋(b13 의 둘 · b1 1g)은 형식을 가르지 않는다.
 - 뒤집히는 테스트: 기존 단언이 붉어지면 `.claude/e4-plan1/flipped-tests.md`(git 이 추적하지 않는다 — `.claude/*` 는 무시된다)의 표에 한 줄을 적고 고친다. 칸: `테스트 파일:줄과 단언 | 바꾼 조각 번호 | 옛 기대값 → 새 기대값 | 지우거나 느슨하게 했나`. 이 계획의 조각이 정한 동작 변화로 설명되지 않는 붉음은 고치지 않고 멈춰 리더에게 돌려보낸다. 픽스처만 고친 것(예: `job new` 앞에 브랜치를 체크아웃)도 적는다.
+- 단언을 지우거나 줄여야 하면(같음 → 포함 · 수를 세는 단언 빼기 · 케이스 지우기 · 합치기) 위 표에 적고 넘어가지 않는다 — 멈추고 `docs/testing.md` 「지우기 · 합치기 · 줄이기의 승인과 기록」 의 다섯 칸(테스트(파일과 케이스) · 판정(「값 대비 비용」 의 어느 줄) · 지키던 것 · 겹침 상대를 열어 봤는가 · 보안 확인이 섞였는가(섞였으면 줄 범위)) 표를 리더에게 돌려보낸다. 사용자 승인 뒤에 지운다. 기대값만 바뀌는 뒤집기는 위 표에 적는다.
 - 과제 구현 agent 는 전체 스위트를 돌리지 않는다 — 과제 경계에서는 그 과제의 「돌릴 락」 만 돈다. 전체 스위트는 머지 전 대조에서 한 번이고, 손으로 돌려야 하면 이 줄만 쓴다(지휘자 대조와 같은 공유 잠금):
   `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/9.3.5"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner e4-plan1 --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`
   못 잡으면 주인 · 잡은 시각을 보고한다. 하위 agent 에게 보내는 글에 이 줄과 경로를 그대로 싣는다.
@@ -34,16 +35,17 @@
 1. 얕은 복제인데 framing 꼴 출처 파일이 지금 HEAD 에 있다 — 지금 HEAD 에 있으면 이력을 볼 필요가 없으니 통과(0)여야 한다(검사 불가로 멈추면 바른 흐름을 막는다). 테스트: Task 3.
 2. 사람이 준 기준이 기본 브랜치와 같은 커밋이다 — 「사람이 준 것이다」 알림이 나오지 않아야 한다(알림이 늘 뜨면 본 사람이 할 일이 없다). 테스트: Task 2.
 3. 과제 브랜치가 기본 브랜치를 합친 적이 없는데 그 뒤 기본 브랜치에서 리더가 `RULES.md` 를 고쳤다 — 과제 브랜치의 지킬 파일 검사는 통과(0)하고 알림도 없어야 한다(기준을 기본 브랜치 끝으로 잡으면 거짓 거절이 된다). 테스트: Task 8.
-4. 역할 이름 폴더에 `type: roadmap` 파일이 있는 레포에서 지휘자의 로드맵 목록(`conductor_ledger.py roadmaps`) — 표준 출력의 탭 줄은 바이트 그대로이고 알림은 표준 오류에만 나와야 한다(목록 줄을 읽는 쪽이 깨지지 않게). 테스트: Task 10.
+4. 역할 이름 폴더에 `type: roadmap` 파일이 있는 레포에서 지휘자의 로드맵 목록(`conductor_ledger.py roadmaps`) — 표준 출력의 탭 줄은 바이트 그대로이고 알림은 표준 오류에만 나와야 한다(목록 줄을 읽는 쪽이 깨지지 않게). 현황 화면도 같다 — 알림은 `show` 지도에만 나오고 상태줄 · `show --tasks` 의 줄은 그대로여야 한다. 테스트: Task 10.
 5. `job new` 를 바른 브랜치의 worktree 에서 끝 `/` 붙은 폴더 경로로 부른다 — 새 거절 둘에 걸리지 않고 0 이어야 한다(양성 대조). 테스트: Task 9.
 
 ## 다시 확인 결과 (계획을 쓰며 2026-11-29 에 본 것)
 
-- 이 브랜치는 `fbbc558d`(origin/main `f9fe5ecc` 를 합친 커밋)이고 origin 과 같다. 기본 브랜치는 그 뒤 문서 PR #354(`4edf39c1`)만 움직였다 — spec-distill 파일 변경 없음.
+- 이 브랜치는 `fbbc558d`(origin/main `f9fe5ecc` 를 합친 커밋)에서 계획 커밋(`8c4e7a354`) 뒤에 리더가 커밋 둘을 더했다 — 설계문서에 계획 검토의 사용자 답과 지휘 기록(`bc28ed2f9`) · 기본 브랜치를 합친 커밋(`44096d0cc`). 그 사이 기본 브랜치는 문서 PR #354 와 PR #346(R7 — 리뷰어 칸을 경로로 · 차등 테스트가 공유 스위트 잠금을 쥔다)을 머지했다. #346 이 spec-distill 의 판을 **10.2.0** 으로 올리고 `merge_check.py` · `suite_lock.py` · `README.md`(125행 근처) · `CHANGELOG.md` · `dependencies.md` · `references/roadmap-ontology.md` · `skills/epic-conductor/references/qg-review.md` 와 테스트 몇을 고쳤다. 이 계획이 고치는 스크립트 · 형식 정본과는 겹치지 않는다 — `README.md` 는 자리가 다르고(이 계획은 189행), `CHANGELOG.md` 는 Task 12 가 그 절 위에 새 절을 둔다. `merge_check.py` 는 계획 3 의 몫이다. 계획 1 의 기준 커밋은 Task 1 이 그때의 HEAD 로 적는다.
 - 조사 보고(커밋 `8380f389` 기준)의 자리: 계획 1 이 고치는 파일 가운데 그 뒤 바뀐 것은 `conductor_ledger.py` · `roadmap_model.py` · `roadmap_write.py` · `README.md` · `tests/test_conductor_ledger.py` · `tests/test_roadmap_status.sh` 다. 줄만 밀렸고 근거는 그대로다 — `conductor_ledger.py` 는 +10 ~ +19줄(`_status` 465 · `team_intent` 667 · `c_pr_refresh` 1702 · `uncounted` 1723), `roadmap_write.py` 의 거절 머리는 720, README 의 「막는 것은 도구 권한이다」 문장은 189행이다. `team_check.py` · `team_write.py` · `team_files.py` · `team_layout.py` · `team_rules.py` · `job_results.py` · `roadmap_status.py` · `references/team-files.md` · `tests/test_team_write.sh` 는 바뀌지 않았다.
 - `Git.touched` 를 부르는 곳은 `job_results.py:291` 하나다(설계 점검과 같다).
 - b4 의 범위: 임시 레포에서 `core.autocrlf=true` 로 다시 받은 원자료 사본이 CRLF 가 되고 `team_files.parse_original` 이 「1행이 구간의 출처 줄이 아니다」 로 거절했다 — 조사의 넓은 범위가 맞다. 그래서 넓은 안(필터 견주기 + 팀 폴더 `.gitattributes`)을 하고, b1 1c 는 설계 §5 대로 하지 않는다.
-- 열린 PR: #352(quality-gates 만) · #346(spec-distill 의 `plugin.json` 을 10.1.0 → **10.2.0** · `CHANGELOG.md` · `README.md` · `merge_check.py` 등). 이 계획이 지금의 기본 브랜치에서 minor 로 올리면 같은 번호를 잡는다 — 머지 차례는 리더가 정한다. `README.md` 는 둘 다 고치나 자리가 다르다(#346 은 125행 근처, 이 계획은 189행).
+- 열린 PR: 계획을 처음 쓸 때 #352(quality-gates 만) · #346(위 — 그 뒤 머지됐다)이었다. 판은 그때의 기본 브랜치 판(지금 10.2.0)에서 minor 로 올린다 — 같은 플러그인을 고치는 다른 열린 PR 이 같은 번호를 잡는지는 Task 12 가 그때 다시 본다.
+- 경로 예약: 로드맵 E4 블록(PR #356 — `feature/roadmap-e5-takes-e2-rows` 의 roadmap.md)이 이 계획이 고치는 파일을 모두 담는다 — `job_guard.py` · `control_plane.py` 가 더해졌다. 테스트 파일은 예약 목록에 없다.
 
 ## 「Deferred to plan」 표에서 이 계획이 정한 줄
 
@@ -56,7 +58,7 @@
 | 45aa453b#r2.1 (git 읽기 목록) | 계획 1 은 허용 목록에 하위 명령을 더하지 않는다(Global Constraints). worktree 목록 읽기는 계획 3 의 몫이다 |
 | 012f4dbb#r2.1 (계획 1 의 브랜치) | 이 브랜치에 기본 브랜치를 이미 합쳤다(`fbbc558d`) — Task 1 이 다시 맞춘다 |
 | 13eade19#r4.1 (새 꼴 결과물) | 본문대로 못 박는다(Task 3) |
-| 7c2453be#r5.1 (옛 형식에 닿는 고침 셋) | 본문대로 — 옛 형식에도 닿고, 세지 못한 블록이 없는 옛 형식의 `pr-*` 출력이 같음을 잰다(Task 11 · 12) |
+| 7c2453be#r5.1 (옛 형식에 닿는 고침 셋) | 본문대로 — 옛 형식에도 닿고, 세지 못한 블록이 없는 옛 형식의 `pr-*` 출력이 같음을 잰다(Task 11 · 12). 다른 사유로 3 인 옛 형식 로드맵의 사유 줄은 AC10 쪽으로 골랐다 — 리더에게 돌려보낸 물음 |
 | 그 밖의 줄 | 계획 2 · 3 · 4 의 절이거나 문서 정리라 이 계획이 정하지 않는다 |
 
 ---
@@ -395,15 +397,17 @@ git -C <worktree> commit -m "fix(spec-distill): 받은 뒤 변경이 merge 커�
 ### Task 8: 담당자가 고치면 안 되는 파일 셋 (c1)
 
 **Files:**
-- Create: `scripts/job_guard.py`
+- Create: `scripts/job_guard.py`(새 책임은 별도 모듈 — 리더가 정함. E4 경로 예약 안)
+- Modify: `scripts/team_check.py` — 「9.」 의 덧붙이기 판정(`original.startswith(old)`)을 `appended_only` 함수로 꺼내 「9.」 와 `job_guard` 가 함께 부른다(동작 같음)
 - Modify: `scripts/job_results.py` — `_check` 가 `job_guard.guard` 를 부른다
 - Modify: `references/team-files.md` — 461행 문장 · 결과 대조 절에 지킬 파일 문단
 - Modify: `README.md:189` — 같은 문장
 - Test: `tests/test_job_results.sh` · `tests/test_team_docs.py`
 
 **Interfaces:**
-- Consumes: `roadmap_status.Git` 의 `run_err` · `blob` · `absent` · `merge_base` · `pathspec_env`, `team_layout.handbook(roadmaps_dir)`, `team_files.intent_sections` · `decision_lines` · `decision_problem` · `SECTIONS`, Task 7 의 remerge 뜻.
-- Produces:
+- Consumes(있는 함수를 쓴다 — 설계 §1.2 「받음 뒤 변경(b5)과 같은 함수」 · 있는 것 검토): `roadmap_status.Git` 의 `merge_base` · `touched`(Task 7 이 remerge 로 고친 그 함수 — 자기 커밋이 건드린 파일, merge 안 손 고침 포함) · `diff_names`(merge-base 판과 끝 판 사이의 남은 변경) · `changed_by`(어느 커밋이 건드렸는지 — 알림 · 사유의 커밋 번호) · `blob` · `absent` · `commit`, `job_results._oid`, `team_check.appended_only`, `team_layout.handbook(roadmaps_dir)` · `team_layout.HANDBOOK_FILE`, `team_files.TEMPLATES` · `intent_sections` · `decision_lines` · `decision_problem` · `SECTIONS`.
+- 있는 함수로 안 되는 조각 하나: 공통 규칙 파일 **틀**의 레포 안 경로를 찾는 것 — 경로를 박지 않으려면 끝 판의 추적 파일 목록에서 찾아야 하는데 그 목록을 내는 도우미가 없다. 그 한 번만 `git.run("ls-tree", "-r", "--name-only", "-z", <tip>)`(이미 허용된 읽기 · 같은 Git 객체)을 쓴다.
+- Produces: `team_check.appended_only(old: bytes, new: bytes) -> bool`(`new.startswith(old)` — 「9.」 가 이것을 부르게 바꾼다). 그리고:
 
 ```python
 class Guard(NamedTuple):
@@ -424,19 +428,27 @@ OTHER_JOB_CHANGED = ("다른 과제 폴더의 %s 를 과제 브랜치에서 바�
 FIELD_CHANGED = ("과제 파일 %s 의 %s 칸을 커밋 %s 가 `결정` 줄 없이 고쳤다 — 재분해 뒤 손 고침이면 같은 커밋에 결정 기록 끝 "
                  "`- 결정 · <날짜> · 「…」` 줄을 함께 커밋하고, 아니면 그 변경을 되돌리는 커밋을 더한다")
 RECORD_CHANGED = "과제 파일 %s 의 결정 기록 앞 줄을 바꾸거나 지웠다 — 결정 기록은 끝에 덧붙이기만 받는다. 그 변경을 되돌리는 커밋을 더한다"
-MERGE_INTENT = "과제 파일 %s 를 merge 커밋 %s 안에서 손으로 고쳤다 — merge 가 아닌 커밋으로 고치거나 그 변경을 되돌리는 커밋을 더한다"
-REVERTED = "지킬 파일 %s 를 커밋 %s 가 건드렸으나 뒤 커밋이 되돌려 남은 변경이 없다 — 받았다"
-FIELD_REVERTED = "과제 파일 %s 의 %s 칸을 커밋 %s 가 고쳤으나 뒤 커밋이 되돌려 남은 변경이 없다 — 받았다"
+MERGE_INTENT = ("과제 파일 %s 의 %s 칸을 merge 커밋 %s 안에서 손으로 고쳤다 — `결정` 줄이 있어도 받지 않는다. "
+                "merge 가 아닌 커밋으로 고치거나 그 변경을 되돌리는 커밋을 더한다")
+MERGE_RULES = "(merge 커밋 안의 손 고침 포함)"   # RULES_CHANGED · OTHER_JOB_CHANGED 의 커밋 칸 끝에 — touched 에만 나오고 changed_by 에 없을 때
+REVERTED = ("지킬 파일 %s 를 커밋 %s 가 건드렸으나 끝에 남은 변경이 없다(마지막으로 건드린 커밋 %s) — 받았다")
+FIELD_REVERTED = ("과제 파일 %s 의 %s 칸을 커밋 %s 가 고쳤으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 %s) — 받았다")
 FIELD_DECIDED = "과제 파일 %s 의 %s 칸을 커밋 %s 가 같은 커밋의 `결정` 줄과 함께 고쳤다(재분해 뒤 손 고침) — 받았다"
 ```
 
 판정(계획이 정함 — 「남는 변경」 은 merge-base 판과 끝 판을 견준다):
 - `base = git.merge_base(tip, main)` — 과제 브랜치가 마지막으로 합친 기본 브랜치 자리(합친 적이 없으면 갈라진 자리). 못 읽으면 `unknown`.
-- 자기 커밋 목록: `git log --reverse --diff-merges=remerge --full-history --no-renames --format=… --name-only -z <tip> ^<main> -- <지킬 경로들 + 자기 과제 파일>` — (커밋, 부모들, 바꾼 경로 집합). merge 커밋의 경로는 remerge 차이뿐이다.
-- 규칙 파일(`team.rules` · `team_layout.handbook(team.roadmaps_dir)`)과 다른 과제 폴더(`team.jobs + "/"` 아래, `team.job(job) + "/"` 밖): `git diff --name-only -z --no-renames <base> <tip> -- <그 경로들>` 에 나온 경로는 남은 변경 → `problems`(그 경로를 건드린 자기 커밋 8자들을 ` · ` 로). 자기 커밋이 건드렸는데 diff 에 없는 경로 → `notes` 에 `REVERTED`. 다른 팀 폴더는 보지 않는다.
-- 자기 과제 파일(`team.intent(job)`): 기준 글 = `base` 의 판. `base` 에 없고(`git.absent`) 자기 커밋 가운데 그 파일을 처음 더한 커밋이 있으면 그 커밋의 판이 기준이고, 칸 판정은 그 뒤 커밋만 본다(처음 더한 커밋의 규칙 파일 · 다른 과제 폴더 변경은 위 판정이 그대로 본다). 글을 머리(머리말 줄들) · 칸 셋(`SECTIONS[:3]`) · 결정 기록 줄(`decision_lines`)로 가른다 — 끝 판을 가르지 못하면 `problems`, 기준 판을 가르지 못하면 `unknown`.
-  - 결정 기록: 기준 줄들이 끝 줄들의 앞머리가 아니면 `RECORD_CHANGED`.
-  - 칸(머리 포함): 끝 값이 기준 값과 다른 칸마다, 그 칸을 바꾼 마지막 자기 커밋 c 를 새것부터 찾는다(merge 커밋이 그 파일을 건드렸으면 `MERGE_INTENT` 로 거절하고 그 칸은 끝낸다). c 가 같은 커밋에서 결정 기록 끝에 `- 결정 · ` 로 시작하고 `decision_problem` 이 None 인 줄을 더했으면 `notes` 에 `FIELD_DECIDED`, 아니면 `problems` 에 `FIELD_CHANGED`. 끝 값이 기준 값과 같은데 그 칸을 바꾼 자기 커밋이 있으면 `notes` 에 `FIELD_REVERTED`.
+- 지킬 경로: 규칙 파일 `team.rules` · 공통 규칙 파일 사본 `team_layout.handbook(team.roadmaps_dir)` · 공통 규칙 파일 **틀**(아래) · 다른 과제 폴더(`team.jobs + "/"` 아래, `team.job(job) + "/"` 밖). 다른 팀 폴더는 보지 않는다.
+- 공통 규칙 파일 틀(AC7 의 「틀」 — 설계 §1.2 「공통 규칙 파일 틀 고침(틀과 이 레포 사본을 함께 고치는 일)」 · Constraints 의 역할 문서 틀과 같은 `templates/team/` 의 파일): 레포 전용 경로를 박지 않고 도출한다. 플러그인 뿌리 = `team_files.TEMPLATES.parent.parent`, 이름 = 그 뿌리의 `.claude-plugin/plugin.json` 의 `name`, 꼬리 = `"%s/%s" % (TEMPLATES.relative_to(뿌리).as_posix(), team_layout.HANDBOOK_FILE)`. 끝 판의 추적 파일(`ls-tree` 한 번) 가운데 `"<이름>/<꼬리>"` 와 같거나 `"/<이름>/<꼬리>"` 로 끝나는 경로가 틀이다 — 없으면(플러그인을 개발하지 않는 레포) 지킬 경로에 넣지 않는다. 틀은 거절 문구가 사본과 같다(`RULES_CHANGED`).
+- 남은 변경: `git.diff_names(base, tip, 지킬 경로)` 에 나온 경로(자기 과제 폴더 아래는 뺀다) → `problems`. 커밋 칸은 `git.changed_by("%s..%s" % (main, tip), [그 경로])` 의 커밋 8자들을 ` · ` 로 잇고, `git.touched(tip, [main], [그 경로])` 에는 나오는데 `changed_by` 에 없으면(merge 안 손 고침뿐) 끝에 `MERGE_RULES` 를 붙인다.
+- 되돌림(사용자 2026-11-27 「되돌렸으면 받고 알린다」): `git.touched(tip, [main], 지킬 경로)` 에 나오는데 남은 변경이 아닌 경로 → `notes` 에 `REVERTED` — 건드린 커밋(가장 앞)과 마지막으로 건드린 커밋 둘을 싣는다(AC7 「두 커밋이 `알림:` 줄로 나온다」).
+  - 이 세기의 한 동작(설계 글자와 견줌 — 리더에게 돌려보냄): 과제 브랜치가 지킬 파일을 고친 뒤 기본 브랜치가 **같은 변경**을 들여왔고 과제 브랜치가 그것을 합쳤으면, merge-base 판과 끝 판이 같아 받고 `REVERTED` 알림을 낸다(그래서 알림 글이 「되돌렸다」 가 아니라 「끝에 남은 변경이 없다」 다). 설계 글자 「과제 브랜치 자신의 커밋들이 그 파일에 낸 변경만 차례로 이어 놓았을 때 남는 것이 없으면」 으로 읽으면 이 경우는 거절이다. 계획은 이 동작으로 짓고 리더의 답에 따라 바꾼다 — 거절로 가면 「기본 브랜치에 같은 변경이 있다」 를 가를 길(자기 커밋 diff 를 이어 붙이는 세기)이 새로 든다.
+- 자기 과제 파일(`team.intent(job)`): 기준 글 = `base` 의 판. `base` 에 없고(`git.absent`) 자기 커밋 가운데 그 파일을 처음 더한 커밋(`changed_by` 에서 가장 앞이고 그 부모 판이 없는 것)이 있으면 그 커밋의 판이 기준이고, 칸 판정은 그 뒤 커밋만 본다(처음 더한 커밋의 규칙 파일 · 다른 과제 폴더 변경은 위 판정이 그대로 본다). 글을 머리(머리말 줄들) · 칸 셋(`SECTIONS[:3]`) · 결정 기록 줄(`decision_lines`)로 가른다 — 끝 판을 가르지 못하면 `problems`, 기준 판을 가르지 못하면 `unknown`.
+  - 결정 기록: 기준 줄들을 `"\n".join(...)` 한 바이트가 끝 줄들의 앞머리가 아니면(`team_check.appended_only` 가 거짓) `RECORD_CHANGED`. merge 커밋이 결정 기록에 줄을 덧붙이기만 했으면(충돌 풀이) 이 판정을 지난다 — 결정 기록은 이 순 판정만 본다.
+  - 칸(머리 포함): 끝 값이 기준 값과 다른 칸마다, 그 칸을 바꾼 마지막 자기 커밋 c 를 `changed_by` 의 차례(새것부터)로 찾는다. 커밋마다 `git.commit(c + "^2")` 이 있으면 merge 커밋이다.
+    - merge 커밋의 손 고침 판정: 그 칸의 값이 두 부모(`c^1` · `c^2`) 어느 쪽의 값과도 다르면 그 merge 가 그 칸을 손으로 고친 것이다 → `problems` 에 `MERGE_INTENT`(같은 커밋에 `결정` 줄이 있어도 거절 — 사용자 2026-11-29 「결정 줄이 있어도 거절」) 를 넣고 그 칸은 끝낸다. 한쪽 부모와 같으면 그 merge 는 그 칸을 고치지 않은 것이고(결정 기록에만 줄을 덧붙인 merge 가 여기 든다) 더 앞 커밋으로 간다.
+    - merge 아닌 c: 그 칸의 값이 `c^1` 판과 다르면 c 가 고친 커밋이다. c 가 같은 커밋에서 결정 기록 끝에 `- 결정 · ` 로 시작하고 `decision_problem` 이 None 인 줄을 더했으면 `notes` 에 `FIELD_DECIDED`, 아니면 `problems` 에 `FIELD_CHANGED`.
+    - 끝 값이 기준 값과 같은데 그 칸을 바꾼 자기 커밋이 있으면 `notes` 에 `FIELD_REVERTED`(처음 고친 커밋 · 마지막으로 고친 커밋).
   - 칸 이름: 머리는 `머리`, 나머지는 `SECTIONS` 의 이름.
 
 `job_results._check`: `scope` 를 구한 뒤 `g = job_guard.guard(git, main, tip, team, a.job)`; `g.unknown` 이 있으면 `Unchecked(g.unknown[0])`; `check_result(..., extra=_gate_reasons(...) + g.problems)`; 첫 줄 뒤 `GATE_OFF` 알림 다음에 `for n in g.notes: print("알림: %s" % n)`. 단계 계산의 받음 다시 계산(`receipt`)은 부르지 않는다.
@@ -451,16 +463,21 @@ FIELD_DECIDED = "과제 파일 %s 의 %s 칸을 커밋 %s 가 같은 커밋의 `
 | `$TM/jobs/E2/INTENT.md` 고침 | 1 | `다른 과제 폴더의` · `과제 브랜치 밖` |
 | `$TM/jobs/E9/INTENT.md` 새로 만듦(재분해를 과제 브랜치에서) | 1 | `다른 과제 폴더의` |
 | 공통 규칙 파일 사본(`HANDBOOK.md`) 고침 | 1 | `과제 브랜치 밖에서 한다` |
+| 공통 규칙 파일 틀만 고침 — 픽스처 레포에 `<이름>/templates/team/HANDBOOK.md` 꼴의 추적 파일을 두고(이름은 테스트가 플러그인 `plugin.json` 의 `name` 에서 읽는다) 그것만 고친 브랜치 | 1 | `지킬 파일` · `templates/team/HANDBOOK.md` |
+| 틀 꼴의 파일이 없는 레포에서 같은 이름의 다른 자리(`docs/templates/team/HANDBOOK.md`) 고침 | 0 | 「지킬 파일」 글 없음(틀이 아니다) |
 | 자기 INTENT 목표 칸을 `결정` 줄 없이 고침 | 1 | `목표 칸을 커밋` · `` `결정` 줄 없이 `` |
 | 목표 칸 고침 + 같은 커밋에 `- 결정 · 2026-11-29 · 「재분해 뒤 목표 고침」` | 0 | `알림: 과제 파일` · `같은 커밋의 `결정` 줄과 함께` |
 | 결정 기록의 앞 줄 하나 바꿈 | 1 | `결정 기록 앞 줄을 바꾸거나 지웠다` |
 | 결정 기록 끝에 덧붙이기만(`decide`) | 0 | (지킬 파일 알림 없음) |
 | 기본 브랜치에서 `RULES.md` · `jobs/E2/INTENT.md` 를 고쳐 push 한 뒤 과제 브랜치가 main 을 merge | 0 | 「지킬 파일」 · 「다른 과제 폴더」 글 없음 |
-| main 을 merge 하는 커밋 안에서 `RULES.md` 를 손으로 고침 | 1 | `지킬 파일` |
-| `RULES.md` 고침 → 되돌리는 커밋 | 0 | `알림: 지킬 파일` · `되돌려 남은 변경이 없다` |
-| `RULES.md` 고침 → main(그 파일의 다른 줄을 고침) merge → 되돌리는 커밋 | 0 | `되돌려 남은 변경이 없다` |
+| main 을 merge 하는 커밋 안에서 `RULES.md` 를 손으로 고침 | 1 | `지킬 파일` · `merge 커밋 안의 손 고침 포함` |
+| `RULES.md` 고침(커밋 X) → 되돌리는 커밋(Y) | 0 | `알림: 지킬 파일` · `끝에 남은 변경이 없다` · X 의 8자 · Y 의 8자(두 커밋을 다 싣는다) |
+| `RULES.md` 고침 → main(그 파일의 다른 줄을 고침) merge → 되돌리는 커밋 | 0 | `끝에 남은 변경이 없다` |
+| `RULES.md` 고침 → 기본 브랜치가 같은 변경을 들여옴 → merge | 0 | `끝에 남은 변경이 없다` (위 「이 세기의 한 동작」 — 리더 답에 따라 바뀔 행) |
 | `RULES.md` 두 줄 고침 → 한 줄만 되돌림 | 1 | `되돌리는 커밋을 더한` |
-| 목표 칸을 `결정` 줄 없이 고침 → 되돌림 | 0 | `알림: 과제 파일` · `되돌려` |
+| 목표 칸을 `결정` 줄 없이 고침 → 되돌림 | 0 | `알림: 과제 파일` · `끝에 남은 변경이 없다` |
+| 목표 칸 고침 + 같은 커밋 `결정` 줄(커밋 A) → main merge 가 결정 기록에서 충돌해 줄을 덧붙이기만 하고 풂(merge B) | 0 | `같은 커밋의 `결정` 줄과 함께` · A 의 8자 (merge B 는 거절 사유가 아니다) |
+| main merge 커밋 안에서 목표 칸을 손으로 고치고 같은 커밋에 `결정` 줄도 덧붙임 | 1 | `merge 커밋` · `` `결정` 줄이 있어도 받지 않는다 `` (사용자 2026-11-29) |
 | 다른 팀 폴더의 `RULES.md` 고침 | 0 | 「지킬 파일」 글 없음 |
 | 갈라진 뒤 기본 브랜치에서만 `RULES.md` 가 바뀜(과제 브랜치는 합치지 않음) | 0 | 「지킬 파일」 글 없음 (Review Focus 3) |
 
@@ -475,16 +492,16 @@ Expected: 거절이어야 할 행이 0 으로 붉다(구멍이 열려 있음). �
 
 - [ ] **Step 3: `scripts/job_guard.py` 를 쓰고 `_check` 에 잇는다** — 위 Interfaces 의 판정대로. 모듈 머리 docstring 에 무엇을 지키는지 한 문단, 파일 맨 위 `sys.path.insert(0, str(Path(__file__).resolve().parent))`. `roadmap_status` 는 맨 위에서 import 하지 않는다(받은 `git` 객체만 쓴다).
 
-형식 정본: 461행을 「역할 문서는 알림이고 지킬 파일 셋은 결과를 받을 때 스크립트가 거절한다 — 이 문장은 역할 문서에 쓰지 않는다 — 일꾼이 읽는 문서가 스스로 그렇게 말하면 하지 않을 일의 무게가 깎인다.」 로. 결과 대조 절(`job_results.py check` 를 적은 절)에 설계 §1.2 의 표(지킬 것 · 거절하는 변경 · 받는 변경)와 다섯 문장 — 그 과제가 속한 팀의 것만 본다 · 남은 변경이 없으면 받고 알린다(기본 브랜치를 합쳐 들어온 변경은 세지 않는다) · 과제 파일을 처음 만드는 커밋은 기준이다 · 재분해(`update`)와 공통 규칙 파일 틀 고침은 과제 브랜치에서 하지 않는다 · 재분해 뒤 손 고침은 같은 커밋의 `결정` 줄로 받고 알린다(그 줄을 지어 붙이면 막지 못한다) — 을 적는다. README 189행의 「역할 문서는 알림이고 막는 것은 도구 권한이다 — 역할 문서의 하지 않을 일은 도구를 막지 않습니다.」 를 「역할 문서는 알림이고 지킬 파일 셋은 결과를 받을 때 스크립트가 거절한다 — 역할 문서의 하지 않을 일은 도구를 막지 않습니다.」 로.
+형식 정본: 461행을 「역할 문서는 알림이고 지킬 파일 셋은 결과를 받을 때 스크립트가 거절한다 — 이 문장은 역할 문서에 쓰지 않는다 — 일꾼이 읽는 문서가 스스로 그렇게 말하면 하지 않을 일의 무게가 깎인다.」 로. 결과 대조 절(`job_results.py check` 를 적은 절)에 설계 §1.2 의 표(지킬 것 · 거절하는 변경 · 받는 변경)와 다섯 문장 — 그 과제가 속한 팀의 것만 본다 · 남은 변경이 없으면 받고 알린다(기본 브랜치를 합쳐 들어온 변경은 세지 않는다) · 과제 파일을 처음 만드는 커밋은 기준이다 · 재분해(`update`)와 공통 규칙 파일 틀 고침은 과제 브랜치에서 하지 않는다 · 재분해 뒤 손 고침은 같은 커밋의 `결정` 줄로 받고 알린다(그 줄을 지어 붙이면 막지 못한다 · merge 커밋 안에서 칸을 고친 것은 `결정` 줄이 있어도 거절한다 — merge 커밋의 손 고침은 두 부모 어느 쪽과도 다른 것이다) — 을 적는다. README 189행의 「역할 문서는 알림이고 막는 것은 도구 권한이다 — 역할 문서의 하지 않을 일은 도구를 막지 않습니다.」 를 「역할 문서는 알림이고 지킬 파일 셋은 결과를 받을 때 스크립트가 거절한다 — 역할 문서의 하지 않을 일은 도구를 막지 않습니다.」 로.
 
 - [ ] **Step 4: 통과를 본다** — Step 2 의 명령. 알려진 길잡이: 단순 작업 브랜치에서 받음 줄을 내는 `test_team_tasks.sh:143 · 381` · `test_start_bundle.sh:449` 는 처음 더한 커밋 규칙으로 그대로여야 한다 — 붉으면 그 원인을 표에 적기 전에 멈추고 보고한다.
 
 - [ ] **Step 5: 돌릴 락 · 커밋**
 
-Run: `bash plugins/spec-distill/tests/test_job_results.sh` · `bash plugins/spec-distill/tests/test_team_tasks.sh` · `bash plugins/spec-distill/tests/test_start_bundle.sh` · `python3 plugins/spec-distill/tests/test_team_results.py` · `python3 plugins/spec-distill/tests/test_team_docs.py` · `bash plugins/spec-distill/tests/test_conductor_dispatch_reference.sh`(AC8 — 막는 옵션 글자 0 그대로) · Global Constraints 의 새 파이썬 파일 락 넷.
+Run: `bash plugins/spec-distill/tests/test_job_results.sh` · `bash plugins/spec-distill/tests/test_team_write.sh`(「9.」 가 `appended_only` 를 부르게 바뀌었다 — 동작 같음) · `bash plugins/spec-distill/tests/test_team_tasks.sh` · `bash plugins/spec-distill/tests/test_start_bundle.sh` · `python3 plugins/spec-distill/tests/test_team_results.py` · `python3 plugins/spec-distill/tests/test_team_docs.py` · `bash plugins/spec-distill/tests/test_conductor_dispatch_reference.sh`(AC8 — 막는 옵션 글자 0 그대로) · Global Constraints 의 새 파이썬 파일 락 넷.
 
 ```bash
-git -C <worktree> add plugins/spec-distill/scripts/job_guard.py plugins/spec-distill/scripts/job_results.py plugins/spec-distill/references/team-files.md plugins/spec-distill/README.md plugins/spec-distill/tests/test_job_results.sh plugins/spec-distill/tests/test_team_docs.py
+git -C <worktree> add plugins/spec-distill/scripts/job_guard.py plugins/spec-distill/scripts/team_check.py plugins/spec-distill/scripts/job_results.py plugins/spec-distill/references/team-files.md plugins/spec-distill/README.md plugins/spec-distill/tests/test_job_results.sh plugins/spec-distill/tests/test_team_docs.py
 git -C <worktree> commit -m "feat(spec-distill): 결과 대조가 담당자의 규칙 · 남의 과제 · 자기 과제 파일 고침을 거절한다"
 ```
 
@@ -535,7 +552,7 @@ assert_eq "$(jobnew_on fix/dir --name dir-slash --branch fix/dir --paths src/ --
 - [ ] **Step 3: 고친다**
 
 - `team_name_problem`: `name in (".", "..")` 이면 `"팀 이름으로 . · .. 을 쓰지 않는다(%r)" % name`.
-- `job_name_refusal`: `BLOCK_ID_RE.fullmatch(name)` 을 `re.fullmatch(BLOCK_ID_RE.pattern, name, re.IGNORECASE)` 로.
+- `job_name_refusal`: `BLOCK_ID_RE.fullmatch(name)` 을 `re.fullmatch(BLOCK_ID_RE.pattern, name, re.IGNORECASE)` 로. 이러면 `e7` 뿐 아니라 `v2` · `s3` · `k8s` · `i18n` 같은 이름도 거절된다 — 사용자에게 알렸고 설계 §1.3 글자 그대로 간다(리더 2026-11-29). 형식 정본의 문장에 이 예를 함께 적는다.
 - `cmd_job_new`: 이름 검사 뒤 `paths` 가운데 `/` 로 끝나지 않고 `(top / p).is_dir()` 인 것이 있으면 `W.Refused(FOLDER_PATH % (p, p))`. 그다음 `team_check.git_bytes(top, "rev-parse", "--abbrev-ref", "HEAD")` 가 rc 0 이 아니거나 출력이 `branch` 와 다르면 `W.Refused(JOB_BRANCH % (출력 또는 "알 수 없음", branch, branch))`. 커밋은 지금처럼 하지 않는다.
 - `_candidates`: `rules` 가 None 이면 `_check` 가 어긋남을 낼 때와 같은 꼴로 `FIRST_HEAD + "어긋남 1개"` 와 `"%s: %s" % (op.team.rules, NO_FILE)` 를 내고 1.
 - 형식 정본: §2 의 `job new` 문장에 「지금 브랜치가 `--branch` 와 다르면 거절한다 — 그 브랜치를 체크아웃한 worktree 에서 돌린다. `paths` 의 폴더가 작업 트리에 있는데 `/` 로 끝나지 않으면 거절한다. 에픽 번호 꼴 검사는 대소문자를 가리지 않는다.」, `candidates` 줄을 「`candidates` 는 팀 규칙 파일이 없으면 `check` 와 같이 `<경로>: 파일이 없다` 줄과 1 로 끝난다.」 로.
@@ -556,6 +573,7 @@ git -C <worktree> commit -m "fix(spec-distill): 팀 이름 . · .. · 소문자 
 **Files:**
 - Modify: `scripts/roadmap_model.py` — `role_folder_notes` 새 함수
 - Modify: `scripts/conductor_ledger.py:757-800` — `_default_roadmaps` 가 알림도 돌려주고 `c_roadmaps` 가 표준 오류에 낸다
+- Modify: `scripts/control_plane.py` — 현황 화면(`show` 의 전체 지도)에 같은 알림(사용자 2026-11-29 「현황 화면에도 낸다」). `gather` 가 `view["role_notes"]` 를 채우고 `show_text` 가 싣는다
 - Modify: `scripts/roadmap_status.py` — 로드맵 밖 과제의 겹침(`job_overlaps`)과 그 렌더
 - Modify: `references/team-files.md`(로드맵 밖 과제 · 겹침 문장)
 - Test: `tests/test_roadmap_model.py` · `tests/test_conductor_ledger.py` · `tests/test_team_tasks.sh`
@@ -580,6 +598,11 @@ def test_role_folder_roadmap_is_noted(self):   # b14 · AC9
 
 `tests/test_conductor_ledger.py`: `roadmaps` 명령 픽스처에 `<roadmaps_dir>leader/roadmap.md`(`type: roadmap`)를 더한 레포에서 표준 출력이 그 파일이 없을 때와 바이트로 같고 표준 오류에 `알림: 역할 이름 폴더(leader)의 로드맵은 목록에 싣지 않는다` 가 있으며 종료 코드가 같다(Review Focus 4). 그 테스트 파일의 `roadmaps` 테스트 도우미가 표준 오류를 따로 잡지 않으면 잡게 한다.
 
+`tests/test_control_plane.sh`: 기본 브랜치에 `<roadmaps_dir>leader/roadmap.md`(`type: roadmap`)를 둔 픽스처에서
+- `control_plane.py show` 출력에 `알림: 역할 이름 폴더(leader)의 로드맵은 목록에 싣지 않는다` 줄이 한 번 있고, 「캐시를 쓰지 못했다」 줄이 있으면 그 앞이다. 같은 명령을 한 번 더 부른 출력(캐시를 맞힌다)에도 그 줄이 있다.
+- `control_plane.py statusline` · `show --tasks` 의 출력은 그 파일이 없을 때와 바이트로 같다(시각 글자는 그 테스트 파일이 이미 쓰는 길로 지운다).
+- 그 파일이 없는 픽스처의 `show` 출력에는 `알림: 역할 이름 폴더` 가 없다.
+
 `tests/test_team_tasks.sh`: 로드맵 밖 과제의 `paths` 가 끝나지 않은 블록의 예약과 겹치면 `roadmap_status.py <로드맵>` 출력에 `↔ 과제 <과제 이름>: <경로>` 줄이 있고, 그 블록의 병렬 권장 목록(`--json` 의 `parallel`)에 과제 이름이 없다. 겹침이 없는 과제 하나뿐인 507 – 509행은 그대로.
 
 - [ ] **Step 2: 실패를 본다**
@@ -588,13 +611,17 @@ def test_role_folder_roadmap_is_noted(self):   # b14 · AC9
 
 - `role_folder_notes` 는 `find_roadmaps` 를 바꾸지 않고 따로 둔다.
 - `_default_roadmaps` 가 같은 `entries` · 읽기로 `role_folder_notes` 를 불러 셋째로 돌려주고, `c_roadmaps` 가 `print("[spec-distill] 알림: %s" % n, file=sys.stderr)`. 종료 코드와 표준 출력은 그대로.
+- `control_plane` (계획이 정함):
+  - 자리: `gather` 의 로드맵 경로 인자가 없는 갈래에서 `listing` 이 낸 `tree` 가운데 `_roadmap_shape` 사유가 역할 이름 폴더인 `.md` 만 골라, 있을 때만 `cat_batch(repo, <그 blob 들>)` 로 읽고 `role_folder_notes` 를 불러 `view["role_notes"]` 에 둔다(없으면 `[]` — git 을 더 부르지 않는다). 현황 캐시 밖에서 계산한다 — 캐시를 맞혀도 알림이 빠지지 않는다. `view` 를 만드는 자리(`"notes": []` 옆)에 `"role_notes": []` 를 둔다.
+  - 화면: `show_text(items, interview, notes, first_line_fn, select_error=None, role_notes=())` — 면담 줄 뒤 · 「캐시를 쓰지 못했다」 줄 앞에 `clean("알림: %s" % n)` 한 줄씩. `cmd_show` 가 전체 지도를 내는 두 자리(1446 · 1458행 근처)에서 `v.get("role_notes", [])` 를 넘긴다.
+  - 싣지 않는 표면: 상태줄(`statusline` — 한 줄을 다른 프로그램이 읽는다) · `show --tasks`(작업 목록 탭 줄) · 에픽 보기 · 경로 인자로 연 한 로드맵 보기. 이 셋의 출력은 그대로다.
 - `roadmap_status.build` 의 team 갈래: `task_jobs` 에 넘기는 `scan` 이 받은 과제의 `id` · `reserved` 를 모은다(`reserve_notes` 결과는 그대로 돌려준다). `task_jobs` 뒤 `report["job_overlaps"] = job_overlaps(<그 build 의 blocks>, 모은 것, names)`. `parallel_with` 는 그 앞에서 이미 계산되므로 손대지 않는다. `render`: `"job_overlaps" in report` 일 때만 겹침 수에 그 수를 더하고 `"    %s ↔ 과제 %s: %s" % (o["block"], o["job"], " · ".join(o["paths"]))` 줄을 블록 겹침 줄 뒤에 둔다. 머리 줄의 정보 수에도 더한다(team 로드맵만).
-- 형식 정본: 로드맵 밖 과제 문장 가까이에 「로드맵 밖 과제의 `paths` 가 끝나지 않은 블록의 경로 예약과 겹치면 겹침 정보 줄에 싣는다 — 병렬 권장 목록에는 넣지 않고 종료 코드를 바꾸지 않는다.」, 로드맵 찾기 문장 가까이에 「역할 이름 폴더에 둔 `type: roadmap` 파일은 지휘자의 로드맵 목록에서 빠지고 그때 알림 한 줄이 표준 오류에 나온다.」.
+- 형식 정본: 로드맵 밖 과제 문장 가까이에 「로드맵 밖 과제의 `paths` 가 끝나지 않은 블록의 경로 예약과 겹치면 겹침 정보 줄에 싣는다 — 병렬 권장 목록에는 넣지 않고 종료 코드를 바꾸지 않는다.」, 로드맵 찾기 문장 가까이에 「역할 이름 폴더에 둔 `type: roadmap` 파일은 로드맵 목록에서 빠진다 — 그때 지휘자의 로드맵 목록은 표준 오류에, 현황 화면은 지도 끝에 알림 한 줄을 낸다. 상태줄과 작업 목록에는 싣지 않는다.」.
 
 - [ ] **Step 4: 통과를 본다** · **Step 5: 돌릴 락 · 커밋** — `python3 plugins/spec-distill/tests/test_roadmap_model.py` · `python3 plugins/spec-distill/tests/test_conductor_ledger.py` · `bash plugins/spec-distill/tests/test_team_tasks.sh` · `bash plugins/spec-distill/tests/test_roadmap_status.sh` · `bash plugins/spec-distill/tests/test_control_plane.sh` · `python3 plugins/spec-distill/tests/test_team_docs.py`.
 
 ```bash
-git -C <worktree> add plugins/spec-distill/scripts/roadmap_model.py plugins/spec-distill/scripts/conductor_ledger.py plugins/spec-distill/scripts/roadmap_status.py plugins/spec-distill/references/team-files.md plugins/spec-distill/tests/test_roadmap_model.py plugins/spec-distill/tests/test_conductor_ledger.py plugins/spec-distill/tests/test_team_tasks.sh
+git -C <worktree> add plugins/spec-distill/scripts/roadmap_model.py plugins/spec-distill/scripts/conductor_ledger.py plugins/spec-distill/scripts/control_plane.py plugins/spec-distill/scripts/roadmap_status.py plugins/spec-distill/references/team-files.md plugins/spec-distill/tests/test_roadmap_model.py plugins/spec-distill/tests/test_conductor_ledger.py plugins/spec-distill/tests/test_control_plane.sh plugins/spec-distill/tests/test_team_tasks.sh
 git -C <worktree> commit -m "feat(spec-distill): 역할 이름 폴더의 로드맵과 로드맵 밖 과제 겹침을 알린다"
 ```
 
@@ -622,7 +649,7 @@ def status_notice(rep: dict) -> list   # rep["exit"] == 3 이면 [STATUS_3 % (�
 
 - `test_team_job_path_without_roadmap_stops`: 로드맵 폴더 아래 `t/jobs/x/design.md` 꼴의 설계문서(그 팀의 `roadmap.md` 없음)로 지휘 기록 명령(`team_intent` 를 거치는 `record` 류 — 그 파일의 기존 테스트가 부르는 꼴)을 부르면 rc 3, 출력에 `team 과제 폴더 꼴의 경로인데 그 팀의 로드맵`, 설계문서 바이트가 그대로다. 같은 경로 꼴이 옛 형식 로드맵만 있는 레포에서도 같다(AC11).
 - `test_reset_with_uncounted_blocks_keeps_cache`(세지 못한 블록 픽스처 클래스 — 2498행 근처): `claim` 뒤 PR 캐시에 줄 하나를 두고(그 클래스의 다른 테스트가 쓰는 길로) `pr-refresh --reset` → rc 3, 출력에 `세지 못한 블록이 있어 PR 캐시를 비우지 않았다`, 캐시 줄이 그대로, `self.calls == []`.
-- `test_pr_commands_carry_exit_3_reason`: 단계가 있는 블록과 검사 불가 사유가 함께인 상태 보고(종료 코드 3)에서 `pr-refresh` 출력에 `[spec-distill] 알림: 상태 보고가 검사 불가(3)로 끝났다 — <사유>` 가 있다. 종료 코드 0 인 보고에서는 그 줄이 없다(AC11 — 세지 못한 블록이 없는 옛 형식 로드맵의 `pr-*` 출력은 그대로).
+- `test_pr_commands_carry_exit_3_reason`: 단계가 있는 블록과 검사 불가 사유가 함께인 상태 보고(종료 코드 3)에서 `pr-refresh` 출력에 `[spec-distill] 알림: 상태 보고가 검사 불가(3)로 끝났다 — <사유>` 가 있다. 종료 코드 0 인 보고에서는 그 줄이 없다(AC11 — 세지 못한 블록이 없는 옛 형식 로드맵의 `pr-*` 출력은 그대로). 세지 못한 블록이 없는데 다른 사유로 3 인 옛 형식 로드맵에서도 그 줄은 나온다 — 계획이 AC10 쪽을 골랐다(Task 12 Step 1 의 예외 · 리더에게 돌려보낸 물음).
 
 - [ ] **Step 2: 실패를 본다**
 
@@ -651,8 +678,13 @@ git -C <worktree> commit -m "fix(spec-distill): 지휘 기록이 로드맵 없�
 
 - [ ] **Step 1: AC11 — 옛 형식 출력의 바이트 대조**
 
-`.claude/e4-plan1/base-commit` 의 커밋 스크립트를 `$TMPDIR/base` 에 풀고(`git -C <worktree> archive <base> plugins/spec-distill/scripts | tar -x -C "$TMPDIR/base"`), 같은 순간의 같은 레포에서 옛 스크립트와 지금 스크립트를 차례로 돌린다(복합 명령은 job tmp 스크립트 파일로). 대상: `git -C <worktree> ls-files 'docs/superpowers/roadmaps/*/*.md' | xargs grep -l '^type: roadmap' | xargs grep -L '^layout: team'` 의 로드맵마다 `roadmap_status.py <로드맵>`(첫 줄의 `받은 시각: …` 은 `sed 's/받은 시각: [^)]*/받은 시각: -/'` 로 지운다) · `roadmap_status.py --json <로드맵>`(`fetched_at` 를 지운 JSON) · `conductor_ledger.py roadmaps` 의 표준 출력.
-Expected: 둘의 `diff` 가 모두 비었다. 다르면 멈추고 차이를 보고한다.
+`.claude/e4-plan1/base-commit` 의 커밋 스크립트를 `$TMPDIR/base` 에 풀고(`git -C <worktree> archive <base> plugins/spec-distill/scripts | tar -x -C "$TMPDIR/base"`), 옛 스크립트와 지금 스크립트를 같은 꼴의 대상에서 차례로 돌려 출력을 견준다(복합 명령은 job tmp 스크립트 파일로). 이 레포에는 team 형식 로드맵이 없다 — 레포 전체가 「옛 형식 로드맵만 있는 레포」 다.
+
+- 읽기만 하는 명령(이 worktree 에서 같은 순간에): `git -C <worktree> ls-files 'docs/superpowers/roadmaps/*/*.md' | xargs grep -l '^type: roadmap' | xargs grep -L '^layout: team'` 의 로드맵마다 `roadmap_status.py <로드맵>`(첫 줄의 `받은 시각: …` 은 `sed 's/받은 시각: [^)]*/받은 시각: -/'` 로 지운다) · `roadmap_status.py --json <로드맵>`(`fetched_at` 를 지운 JSON) · `conductor_ledger.py roadmaps` 의 표준 출력.
+- 쓰는 명령(바깥과 이 레포의 상태에 쓰지 않게 임시 사본에서): 옛 쪽 · 지금 쪽마다 `git clone -q --no-local <worktree> "$TMPDIR/ac11-<쪽>"` 로 사본을 하나씩 같은 꼴로 만든다(같은 커밋 · `git -C <사본> remote set-head origin <worktree 의 지금 브랜치>` 로 같은 `origin/HEAD`). `PATH` 앞에 `[]` 만 내는 가짜 `gh` 를 둔다(네트워크에 나가지 않는다). 사본 안에서 각 쪽의 스크립트로, 위 로드맵마다 `conductor_ledger.py claim --roadmap <로드맵> --session ac11` → `pr-refresh --roadmap <로드맵> --session ac11` → 블록마다 `pr-handoffs --roadmap <로드맵> --epic <블록>` → 첫 블록에 `pr-record --roadmap <로드맵> --session ac11 --epic <블록> --pr 1 --drop`(그 명령의 실제 인자 꼴로)을 돌려 표준 출력 · 표준 오류 · 종료 코드를 모은다. 출력의 채운 시각(`… 에 채웠다`)은 지운다.
+- 현황 화면: 같은 두 사본에서 각 쪽의 `control_plane.py show` 를 한 번씩 돌린다(사본마다 캐시가 따로다). 지운 시각 글자(받은 시각 · n분 전 등 돌린 때에 따라 바뀌는 칸)는 무엇을 지웠는지 보고에 적는다.
+
+Expected: 모든 `diff` 가 비었다. 단 하나의 예외 — 상태 보고가 세지 못한 블록 **아닌** 사유로 종료 코드 3 인 옛 형식 로드맵에서는 `pr-*` 출력에 `[spec-distill] 알림: 상태 보고가 검사 불가(3)로 끝났다 — …` 한 줄이 더해지는 것만 다르다(계획이 고른 쪽 — AC10 「상태 보고의 종료 코드 3 의 사유가 `pr-*` 출력에 실린다」 와 AC11 셋째 문장 「사유 싣기는 옛 형식 로드맵에서도 같다」 를 따랐다. AC11 둘째 문장 「세지 못한 블록이 없는 옛 형식 로드맵의 `pr-*` 명령 출력도 앞뒤로 같다」 와는 이 경우에 글자가 부딪친다 — 리더에게 돌려보낸 물음이다). 그런 로드맵이 있으면 이름과 그 한 줄을 보고에 적는다. 그 밖의 차이가 있으면 멈추고 차이를 보고한다.
 
 - [ ] **Step 2: 판과 CHANGELOG**
 
@@ -670,7 +702,7 @@ git -C <worktree> commit -m "chore(spec-distill): 판을 올리고 계획 1 의 
 리뷰 agent(쓰기 도구 없는 역할 · 가장 능력 있는 모델)에게 브랜치 전체(`git diff <base-commit>..HEAD`)와 이 계획 · 설계문서를 주고 넷을 묻는다. 보내는 글에 Global Constraints 의 공유 잠금 줄을 그대로 싣는다.
 1. 설계문서 `## Acceptance Criteria` 의 이 계획 몫 — AC1 · AC2 · AC3 · AC4 · AC5 · AC6 · AC7 · AC8 · AC9 · AC10 · AC11 · AC36 · AC37 — 마다 한 줄씩 `AC1: 구현됨 — <근거(커밋 · 테스트 이름)>` 꼴로 판정(구현됨 · 미룸 · 빠짐 가운데 하나). AC37 은 머지 전 대조가 돌기 전이면 「미룸 — 머지 전 대조에서 잰다」 다.
 2. §행 대조의 계획 1 조각(b2 · b3 · b4 · b5 · b9 · b12 · b13 · b14 · b15 · b16 · b18 · b20 · b21 · b1 1e · 1f · 1g · c1)마다 처분대로 된 근거(AC36).
-3. 설계문서 `## 있는 것 검토` 절이 고른 것(덧붙이기 판정 · `touched` 세기 · `_has_path` · 조상 판정 · `team_layout.py check` 의 `--base`)을 실제로 썼는가 — 같은 것을 다시 만들지 않았는가.
+3. 설계문서 `## 있는 것 검토` 절이 고른 것(덧붙이기 판정 — `team_check.appended_only` · `touched` 세기 · `_has_path` · 조상 판정 · `team_layout.py check` 의 `--base`)을 실제로 썼는가 — 같은 것을 다시 만들지 않았는가. 특히 `job_guard.py` 가 자기 `git log` · `git diff` 를 새로 짜지 않고 `Git.touched` · `diff_names` · `changed_by` · `job_results._oid` · `team_check.appended_only` 를 부르는가(틀 경로를 찾는 `ls-tree` 한 번만 예외).
 4. `.claude/e4-plan1/flipped-tests.md` 의 줄마다 조각 번호가 그 기대값 변경을 설명하는가 — 조각이 말하지 않은 기대값 변경이 있으면 반려.
 리뷰의 AC 판정 줄을 `.claude/e4-plan1/ac-report.md` 에 적는다(git 이 추적하지 않는다).
 
@@ -680,4 +712,7 @@ git -C <worktree> commit -m "chore(spec-distill): 판을 올리고 계획 1 의 
 Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/9.3.5/scripts/check_bundle_coverage.py --impl <worktree>/docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md <worktree>/.claude/e4-plan1/ac-report.md --acs "AC1~AC11 · AC36 · AC37"`
 Expected: 경고가 있으면 사용자에게 그대로 보인다. 전체 스위트는 이 과제가 돌리지 않는다 — 머지 전 대조(지휘자)가 공유 잠금 아래 한 번 돈다.
 
-사람에게 쓰는 글(PR 본문 · 보고)은 첫 줄에 상태, 번호 · 해시는 내용을 문장으로 먼저 쓰고 괄호 안에, 끝에 할 일(기본 하나 — 여럿이거나 병렬이면 밝힌다)이다. PR 본문에 「persona 파일은 고치지 않았다」 와 계획이 고친 파일 가운데 E4 경로 예약 밖(`roadmap_write.py` · `roadmap_status.py` · `roadmap_model.py` · `README.md`)을 적는다.
+사람에게 쓰는 글(PR 본문 · 보고)은 첫 줄에 상태, 번호 · 해시는 내용을 문장으로 먼저 쓰고 괄호 안에, 끝에 할 일(기본 하나 — 여럿이거나 병렬이면 밝힌다)이다. PR 본문에 적을 것:
+- 「persona 파일은 고치지 않았다」.
+- E4 경로 예약 밖 파일 — 그때의 기본 브랜치 로드맵(지금은 PR #356 의 `roadmap.md` E4 블록)의 `경로 예약` 줄과 `git diff --name-only <base-commit>..HEAD` 를 견줘 나온 것만 적는다. 지금 예약으로는 스크립트 · 문서 · 틀이 모두 예약 안이다(`job_guard.py` · `control_plane.py` 포함) — 없으면 「없음」 이다.
+- 설계 `## 테스트할 자리` 의 대표 테스트 목록에 없는 테스트 파일을 고친 이유(그 절 아래 문장 「표에 없는 자리에 테스트가 필요해지면 더하고 이유를 PR 본문에 적는다」): `test_team_layout.py`(b9 — 팀 이름 거절의 단위 자리) · `test_team_tasks.sh`(b15 픽스처 맞추기 · b16 겹침 정보) · `test_team_review_entry.sh`(b15 픽스처 맞추기) · `test_roadmap_model.py`(b14 — 목록 알림 함수) · `test_control_plane.sh`(b14 — 현황 화면) · `test_team_rules.sh`(b12) 처럼 그때 고친 파일마다 한 줄.
