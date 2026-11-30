@@ -196,6 +196,13 @@ g checkout -q -b fix/overlap main && printf '에픽 자리 하나를 같이 고�
   && (cd "$W" && python3 "$RW" job new --roadmap "$RM" --name overlap --branch fix/overlap --paths src/e3/own.txt --goal "겹친 자리" < "$T/said.txt") > "$T/out.txt" 2>&1 \
   && g add -- "$TM/jobs/overlap" && g commit -qm "과제 폴더 overlap" && bump src/e3/own.txt "E3 도 예약한 자리" "겹친 자리 고침" || failed "fix/overlap — $(cat "$T/out.txt")"
 assert_eq "$(jget overlap fix/overlap notes)" "[]" "AC11: 머리 paths 가 다른 에픽의 예약과 겹친 자리를 바꾸면 경로 예약 위반이 아니다(자기 고칠 자리)"
+# 로드맵 밖 과제의 paths 가 끝나지 않은 블록의 예약과 겹치면 겹침 정보 줄에 싣는다 — 병렬 권장 목록에는 넣지 않고 종료 코드는 그대로
+(cd "$W" && python3 "$RS" "$RM") > "$T/jov.txt" 2>&1
+assert_contains "$(cat "$T/jov.txt")" "    E3 ↔ 과제 overlap: src/e3/" "b16: 로드맵 밖 과제의 paths 가 끝나지 않은 블록의 예약과 겹치면 「↔ 과제 <이름>: <경로>」 줄이 있다"
+assert_eq "$(js "$T/s.json" "r['job_overlaps']")" "[{'job': 'overlap', 'block': 'E3', 'paths': ['src/e3/']}]" "b16: 보고의 job_overlaps 가 과제 · 블록 · 경로를 담는다"
+assert_eq "$(js "$T/s.json" "[p['id'] for b in r['blocks'] for p in b['parallel']].count('overlap')")" "0" "b16: 블록의 병렬 권장 목록에 과제 이름이 없다"
+assert_contains "$(cat "$T/jov.txt")" "경로 예약 겹침(정보): 1개" "b16: 겹침 수에 과제 겹침이 든다"
+assert_eq "$RC" "$REACH_RC" "b16: 겹침 정보는 종료 코드를 바꾸지 않는다"
 g checkout -q main && g branch -q -D fix/overlap && g push -q origin --delete fix/overlap && again || failed "fix/overlap 지움"
 # 예약 밖 변경 줄임(R3 Q2) — 단순 작업도 블록과 같은 글: 다섯이면 다섯 그대로, 넘으면 이름 순 앞 다섯과 「외 n개」
 newjob wide fix/wide && put docs/w-a.md a && put docs/w-b.md b && put docs/w-c.md c && put docs/w-d.md d && put docs/w-e.md e \

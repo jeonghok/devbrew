@@ -258,6 +258,20 @@ class Roadmaps(Repo):
         self.assertEqual(rc, 0, out)
         return dict(l.split("\t") for l in out.strip().splitlines())
 
+    def cli_err(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = L.main(["--root", str(self.w), *args])
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_role_folder_roadmap_is_noted_on_stderr_only(self):   # b14 · Review Focus 4
+        rc0, out0, err0 = self.cli_err("roadmaps")
+        self.assertNotIn("역할 이름 폴더", err0)
+        self.put({"plan/roadmaps/leader/roadmap.md": roadmap(BLOCK)})
+        rc1, out1, err1 = self.cli_err("roadmaps")
+        self.assertEqual((rc1, out1), (rc0, out0))   # 표준 출력 · 종료 코드는 그 파일이 없을 때와 같다
+        self.assertIn("알림: 역할 이름 폴더(leader)의 로드맵은 목록에 싣지 않는다", err1)
+
     def assertUnchecked(self, row, why=None):
         """검사 불가 줄의 둘째 칸 = 「검사 불가 — <사유>」, 사유는 비지 않는다(why 를 주면 그 사유 그대로)."""
         self.assertIsNotNone(row)

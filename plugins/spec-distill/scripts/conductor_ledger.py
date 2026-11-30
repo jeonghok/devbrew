@@ -60,7 +60,8 @@ import team_files  # noqa: E402
 import team_layout  # noqa: E402
 from roadmap_model import (APPROVAL_PREFIX, DEFAULT_REF, IMPL_PREFIX, RECORD_HEADING,  # noqa: E402
                            RULINGS_HEADING, FormatError, approval_date, blob_reader, field_list, find_roadmaps,
-                           frontmatter, parse_roadmap, section_lines, tree_entries)
+                           frontmatter, parse_roadmap, role_folder_entries, role_folder_notes, section_lines,
+                           tree_entries)
 from state_path import StateRootError, ensure_state_root, resolve_session_id, state_root  # noqa: E402
 
 DONE = ("머지됨", "끝남")
@@ -755,7 +756,8 @@ def _key(row: dict) -> tuple:
 
 
 def _default_roadmaps(root, main: str) -> tuple:
-    """(로드맵 경로들, [(검사 불가 경로, 사유)]) — 기본 브랜치의 로드맵 폴더 목록과 blob 읽기로 find_roadmaps 를 부른다."""
+    """(로드맵 경로들, [(검사 불가 경로, 사유)], [알림]) — 기본 브랜치의 로드맵 폴더 목록과 blob 읽기로 find_roadmaps 를 부른다.
+    알림은 역할 이름 폴더에 둔 로드맵(목록에서 빠진다)."""
     folder = _roadmaps_dir(root)
     p = subprocess.run([GIT, "ls-tree", "-r", "-z", main, "--", folder], cwd=str(root), capture_output=True)
     if p.returncode:
@@ -765,11 +767,15 @@ def _default_roadmaps(root, main: str) -> tuple:
     def cat(sha):
         c = subprocess.run([GIT, "cat-file", "blob", sha], cwd=str(root), capture_output=True)
         return c.returncode, c.stdout
-    return find_roadmaps(list(entries), blob_reader(entries, cat, set()), folder)
+    roles = role_folder_entries(p.stdout, folder)
+    notes = role_folder_notes(list(roles), blob_reader(roles, cat, set()), folder)
+    return (*find_roadmaps(list(entries), blob_reader(entries, cat, set()), folder), notes)
 
 
 def c_roadmaps(root, a) -> int:
-    found_paths, unchecked = _default_roadmaps(root, _default_sha(root))
+    found_paths, unchecked, role_notes = _default_roadmaps(root, _default_sha(root))
+    for n in role_notes:
+        print("[spec-distill] 알림: %s" % n, file=sys.stderr)
     unchecked = dict(unchecked)
     found = 0
 

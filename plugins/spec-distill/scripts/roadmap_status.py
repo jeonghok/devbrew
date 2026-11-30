@@ -1187,6 +1187,21 @@ def overlaps(blocks: list, names=SHARED_BASENAMES) -> list:
     return out
 
 
+def job_overlaps(blocks: list, jobs: dict, names=SHARED_BASENAMES) -> list:
+    """로드맵 밖 과제(jobs: {과제 이름: 머리 paths})의 예약이 끝나지 않은 블록의 예약과 겹치는 곳 — overlaps 와 같은 규칙.
+    정보라 병렬 권장 목록에 넣지 않고 종료 코드를 바꾸지 않는다."""
+    out = []
+    for name in sorted(jobs):
+        for b in blocks:
+            if b["stage"] in DONE:
+                continue
+            shared = sorted({ea for ea in b["reserved"] for eb in jobs[name]
+                             if not (_shared(ea, names) or _shared(eb, names)) and (_reserves(ea, eb) or _reserves(eb, ea))})
+            if shared:
+                out.append({"job": name, "block": b["id"], "paths": shared})
+    return out
+
+
 def parallel_with(blocks: list, overlap_list: list) -> dict:
     """블록마다 함께 갈 수 있는 끝나지 않은 블록 — 의존 관계가 어느 쪽으로도 없는 것. 경로 예약 겹침은 정보로 함께."""
     reach = _reachable(blocks)
@@ -1404,8 +1419,13 @@ def build(git: Git, args) -> dict:
                 "intent": team.team.intent(b["id"]), "plan": None, "result": None}, job_folder=job_folder(src, team.team.intent(b["id"])))
     if team:   # 로드맵 밖 과제는 따로 된 목록이다 — 과제의 사정은 알림(job_notes) · 읽지 못함은 검사 불가
         names = settings.get("shared_files") or SHARED_BASENAMES
-        report["jobs"], report["job_notes"] = team_status.task_jobs(
-            team, blocks, scan=lambda job: reserve_notes(git, main, job, blocks, names, team))
+        scanned = {}   # 받은 과제의 이름 -> 머리 paths(예약)
+
+        def scan(job):
+            scanned[job["id"]] = list(job["reserved"])
+            return reserve_notes(git, main, job, blocks, names, team)
+        report["jobs"], report["job_notes"] = team_status.task_jobs(team, blocks, scan=scan)
+        report["job_overlaps"] = job_overlaps(blocks, scanned, names)
         for j in report["jobs"]:
             j["task_status"] = task_status(j["stage"])
         for f in git.failures[told_failures:]:   # 과제 폴더 읽기 · 과제 훑기의 git 읽기 실패 — 블록의 것과 같은 길 · 같은 줄은 한 번
@@ -1437,7 +1457,7 @@ def exit_code(report: dict) -> int:
 
 def render(report: dict) -> str:
     nwarn = sum(len(b["warnings"]) for b in report["blocks"])
-    ninfo = sum(len(b.get("notes", [])) for b in report["blocks"]) + len(report["overlaps"])
+    ninfo = sum(len(b.get("notes", [])) for b in report["blocks"]) + len(report["overlaps"]) + len(report.get("job_overlaps", []))
     lines = ["로드맵 상태 — 블록 %d개 · 경고 %d개 · 정보 %d개 · 검사 불가 %d개 (사본: %s · 읽은 트리: %s · 받은 시각: %s)"
              % (len(report["blocks"]), nwarn, ninfo,
                 len(report["format_errors"]) + len(report["unknown_reasons"]),
@@ -1466,9 +1486,11 @@ def render(report: dict) -> str:
             lines.append("    %s — %s · %s" % (name, j["stage"], j["reason"]))
             lines += ["        정보: %s" % n for n in j.get("notes", [])]
         lines += ["    정보: %s" % n for n in report.get("job_notes", [])]
-    lines.append("경로 예약 겹침(정보): %d개" % len(report["overlaps"]))
+    lines.append("경로 예약 겹침(정보): %d개" % (len(report["overlaps"]) + len(report.get("job_overlaps", []))))
     lines += ["    %s ↔ %s: %s" % (o["blocks"][0], o["blocks"][1], " · ".join(o["paths"]))
               for o in report["overlaps"]]
+    if "job_overlaps" in report:   # team 로드맵의 로드맵 밖 과제 — 옛 형식의 글은 그대로
+        lines += ["    %s ↔ 과제 %s: %s" % (o["block"], o["job"], " · ".join(o["paths"])) for o in report["job_overlaps"]]
     lines += ["형식 깨짐: %s" % e for e in report["format_errors"]]
     lines += ["검사 불가: %s" % r for r in report["unknown_reasons"]]
     return "\n".join(lines)
