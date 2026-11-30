@@ -501,7 +501,7 @@ assert_contains "$out" "테스트 명령을 실행하지 못했다(rc 127)" "기
 assert_eq "$(headline "$out" feature/nb "을 돌렸고 기본 브랜치 사본은 합친 사본의 실패 목록\(SUITE_ONLY_FAILED_FILE\)을 건네 돌렸다")" "1" "기준 사본에서 멈춰도 머리 줄은 목록을 건네 돌렸다고 말한다"
 
 # 18 — 대조가 테스트에 주는 임시 폴더는 git 작업 트리 밖이다(호출한 쪽 TMPDIR 이 git 안이어도) · 링크를 푼 경로다.
-#   실행 폴더 안에 두던 때의 성질(사본마다 따로 · 대조가 끝나면 지움 · 경로 자리표시 <tmp>)을 새 자리에서 잰다.
+#   대조가 주는 임시 폴더는 사본마다 따로이고 · 대조가 끝나면 지워지고 · 경로 자리표시는 <tmp> 다.
 #   자리표시는 7b · 10c 가 잰다. 테스트 명령은 받은 TMPDIR · 그 풀린 경로를 MC_LOG 에 남기고, TMPDIR 이 git 안이면 실패 이름을 낸다.
 mkrepo tg 'test_command: bash run.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
 cat > "$W/run.sh" <<'EOF'

@@ -130,10 +130,9 @@ class TestCodexFindingsToYaml(unittest.TestCase):
         self.assertNotIn("INJECT", out)
 
     def test_trailing_blank_agent_message_does_not_clobber_real_one(self):
-        """진짜 답 뒤에 빈 agent_message가 흐르면
-        진짜 것이 살아남아야 한다 — plugin-audit에만 있던 공백 가드
-        (`codex_jsonl.py:extract_last_agent_message`)를 정본이 흡수한 이후의
-        보장. 가드가 없으면 빈 후보가 last_text를 덮어써 파싱이 실패하고
+        """진짜 답 뒤에 빈 agent_message 가 흘러도 진짜 것이 살아남는다
+        (`codex_jsonl.py:extract_last_agent_message` 의 공백 가드).
+        가드가 없으면 빈 후보가 last_text를 덮어써 파싱이 실패하고
         `codex_failed: true`(`reason: malformed_json`)로 findings가 소실된다
         (실측) — fail-open 방향의 판정 변경이라 별도로
         고정한다.

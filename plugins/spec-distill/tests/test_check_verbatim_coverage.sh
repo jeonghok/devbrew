@@ -430,7 +430,7 @@ rc="$(rc_of "$FX/brief-verbatim-original-request.md" "$FX/state-verbatim-origina
   || no "C5: 원문 있는 정상 케이스가 exit $rc — 오프셋 없이는 이 케이스가 clean이 아니다"
 
 # C5 회귀: 오프셋을 적용하지 않은(고치기 전) state — 첫 실제 답변이 S1을 자칭하면
-# payload의 S1(원문)과 대조돼 not_contained, 그 뒤로 밀린 S2도 함께 어긋난다. 이 fixture는
+# payload의 S1(원문)과 대조돼 not_contained, 그 뒤로 밀린 S2도 함께 어긋난다.
 # 이 fixture는 번호 드리프트 시나리오를 영구 회귀로 고정한다.
 rc="$(rc_of "$FX/brief-verbatim-original-request.md" "$FX/state-verbatim-original-request-old-formula.md" "$FX/brief-verbatim-original-request.audit.md")"
 [[ "$rc" == "1" ]] \

@@ -417,8 +417,8 @@ python3 "$SCRIPT" gate "$FX/interview-brief-no-items.md" >/dev/null 2>&1 \
 python3 "$SCRIPT" gate "$FX/interview-brief-item-no-evidence.md" >/dev/null 2>&1 \
   && no "T4: evidence 없는 항목이 통과됨" || ok "T4: evidence 없는 항목 → red"
 # T4 message teeth: 이 fixture는 bijection B(§2 body ⟨S1⟩ 부재)도 같이 red를 내므로
-# exit code만 보면 evidence-required 규칙 자체를 지워도 assertion이 안 걸린다(가짜 teeth,
-# bijection B). items의 errors 키 안에서 그 규칙 고유 메시지를 직접 찾는다.
+# exit code만 보면 evidence-required 규칙 자체를 지워도 assertion이 안 걸린다(가짜 teeth).
+# items의 errors 키 안에서 그 규칙 고유 메시지를 직접 찾는다.
 errs="$(python3 "$SCRIPT" items "$FX/interview-brief-item-no-evidence.md" 2>/dev/null \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["errors"])')"
 printf '%s' "$errs" | grep -q 'evidence missing' \
@@ -2377,7 +2377,7 @@ print("YES" if ok else "NO")' 2>/dev/null)"
 { [[ "$V2RC" -eq 0 ]] && [[ "$v2opt_check" == "YES" ]]; } \
   && ok "V2-옵트인 격리: contract 없는 brief 는 다섯 술어가 전부 깨져도 green (v1 공시만)" \
   || no "V2-옵트인 격리: rc=$V2RC · 검사=$v2opt_check — 계약 없는 payload 에서 새 술어가 발동했다 (failures 비었는지·v1 advisory 있는지 확인)"
-# --- 설계 §5: audit §2 의 «마지막» 포화 판정 줄 (saturation_failures) ---
+# --- 설계 2026-10-12-interview-persistent-explore §5: audit §2 의 «마지막» 포화 판정 줄 (saturation_failures) ---
 # 정상 쌍에서 포화 줄을 전부 지우고, 둘째 인자의 줄(들)을 mapper 데이터 줄 바로 뒤에 넣는다.
 sat_case() {  # $1 = stem, $2 = 넣을 줄(개행으로 여럿 · 빈 값이면 넣지 않는다)
   ac3_pair "$1"
@@ -2472,7 +2472,7 @@ for spec in "m1_sat|- 포화 판정 1: 포화 — coverage-mapper 2 출력이 �
     && ok "M1: mapper 줄 부재 + ${label} 줄의 coverage-mapper → red «line missing»" \
     || { no "M1: ${label} 줄이 mapper 줄을 대신했다"; printf '    %s\n' "$out"; }
 done
-# --- M5(설계 §4): 조사 호출 줄의 위치가 판정을 바꾸지 않는다 ---
+# --- M5(설계 2026-10-12-interview-persistent-explore §4): 조사 호출 줄의 위치가 판정을 바꾸지 않는다 ---
 # 조사 호출 줄을 mapper 줄 «앞»에, 상한 도달 줄을 그 사이에 둔다. 두 검사 모두 통과해야 한다.
 ac3_pair m5_order
 python3 -I - "$TMPD/m5_order.audit.md" <<'PY'
@@ -2755,7 +2755,7 @@ PY
     && ok "AC18: audit §6 출처 표기 앞의 끼운 머리(${stem}) → red (싣는 §6 에 출처 표기가 없다)" \
     || { no "AC18: audit §6 출처 표기 앞의 끼운 머리(${stem})가 막히지 않았다 (rc=$rc)"; printf '    %s\n' "$out" | head -c 400; }
 done
-# --- AC25: 번호 박힌 §5 위험 줄 -----------------------------------------------
+# --- 설계 2026-10-19-interview-open-research AC25: 번호 박힌 §5 위험 줄 -----------------------------------------------
 ac3_pair k_stamped
 sed -i.bak 's#^- 위험 — 숨은 가정 |#- 위험 K1 — 숨은 가정 |#' "$TMPD/k_stamped.md"; rm -f "$TMPD/k_stamped.md.bak"
 grep -qF -- '- 위험 K1 — 숨은 가정 |' "$TMPD/k_stamped.md" \
@@ -2763,7 +2763,7 @@ grep -qF -- '- 위험 K1 — 숨은 가정 |' "$TMPD/k_stamped.md" \
 out="$(ac3_gate k_stamped)"; rc=$?
 [[ $rc -eq 0 ]] && ok "AC25: 번호 박힌 위험 줄도 게이트를 지난다" \
   || { no "AC25: 번호 박힌 위험 줄이 막혔다 (rc=$rc)"; printf '    %s\n' "$out" | head -c 400; }
-# --- AC28: §4 강조 «» 는 「」 안내가 먼저 ------------------------------------
+# --- 설계 2026-10-19-interview-open-research AC28: §4 강조 «» 는 「」 안내가 먼저 ------------------------------------
 emph_pair() {  # $1 = stem, $2 = 바꿀 모양(head|body|fixed)
   ac3_pair "$1"
   python3 -I - "$TMPD/$1.md" "$2" <<'PY'
@@ -2925,7 +2925,7 @@ out="$(irr_run fresh_after)"; rc=$?
 { [[ $rc -ne 0 ]] && grep -qF '결정 연결 없음' <<<"$out"; } \
   && ok "AC9 fresh_after(양성 대조): 확인 꼬리를 연결 뒤에 두면 red «결정 연결 없음»" \
   || { no "AC9 fresh_after: 연결 뒤 꼬리가 통과했거나 사유가 다르다 (rc=${rc})"; printf '    %s\n' "$out"; }
-# --- 설계 2026-11-15-front-stage-exit §2 · AC4–AC7 — audit §2 의 건너뜀 줄 ------------------------
+# --- F4(설계 2026-11-15-front-stage-exit §2 · AC4–AC7): audit §2 의 건너뜀 줄 ------------------------
 # 줄 꼴은 `- 모델 판단으로 건너뜀 — <자리>: <이유>`, 자리는 다섯이다. 정상 쌍을 $TMPD 로 복사해 줄 하나씩만 바꾼다.
 # rc 만 보지 않는다 — 실패는 사유 글자를, 통과는 advisory 글자(JSON `advisories` 와 stderr 둘 다)와 그 개수를 함께 본다.
 SKP='모델 판단으로 건너뜀'

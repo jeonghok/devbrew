@@ -203,8 +203,9 @@ for spec in "reviewing-brief:brief.md:3" "spec-review:design-doc.md:2"; do
 done
 
 # S — intent-sync. 이 펜스는 `$PROFILE` 을 앞 블록(「## 상태」)에서 받으므로 그 값만 env 로 준다.
-# Z — 실패 분기의 비움을 bash 와 zsh 로, 직전 출력 모양 셋으로 돌린다: (only) critic.txt 만 · (both) critic.txt +
-# critic-2.txt · (none) 아무것도 없음. zsh 는 맞는 파일이 없는 글롭에서 멈추므로 bash 만으로는 (only)·(none) 이 안 보인다.
+# Z — 실패 분기의 비움을 직전 출력 모양 셋으로 나눠 돌린다(z_shapes): bash 가 (both) critic.txt + critic-2.txt,
+# zsh 가 (only) critic.txt 만 · (none) 아무것도 없음 — zsh 는 맞는 파일이 없는 글롭에서 멈추므로 그 둘은 zsh 에서 잰다.
+# zsh 가 없으면 bash 가 셋을 다 돈다. intent-sync 의 링크 모양 둘은 두 셸 모두에서 돈다.
 ZSH_BIN="$(command -v zsh 2>/dev/null || true)"
 [ -n "$ZSH_BIN" ] || echo "  - Z(zsh): zsh 없음 — zsh 실행 확인을 건너뛴다"
 shape_seed() {   # shape_seed <셀> <문서> <only|both|none> → 그 셀의 상태 디렉토리(비면 도출 실패)
