@@ -105,6 +105,10 @@ assert_contains "$cf" '`/new` 뒤 같은 줄에' "AC2: /new 뒤 같은 줄에 �
 assert_contains "$cf" '세션 이름' "AC2: 같은 줄 텍스트가 세션 이름이 된다는 사실"
 assert_contains "$cf" '명령 노출(①/②) 바로 앞' "§4: 핸드오프 직전 커밋 시점 = 명령 노출 바로 앞"
 assert_not_contains "$cf" '<seed 전문>' "§1: 호출 모양 절에 옛 붙여넣기 자리표가 없다"
+for n in '이어서 컨텍스트 쌓기 (권장)' '같은 턴에 Skill 도구로 `spec-distill:context-build` 를 `@<seed 경로>` 인자로 부른다' \
+         '부르지 않고 사유 한 줄' '«미커밋 — <사유>» 를 적은 채 부른다'; do
+  assert_contains "$cf" "$n" "이어 가는 게이트: 호출 모양 — $n"
+done
 
 gb="$(block '^### 두 가드' '^##' "$SK")"
 stop="$(printf '%s\n' "$gb" | awk '/^- \*\*cross-compact 조기 진행 금지\*\*/{f=1; print; next} f && /^- /{f=0} f' | flat)"
@@ -115,6 +119,7 @@ for n in '①/② 어느 쪽이든' '턴 종료(STOP)' '같은 턴에서 컨텍�
 done
 [ -n "$pol" ] && ok "§1(양성): polite stop 불릿을 읽었다" || no "§1(양성): polite stop 불릿이 없다 — 아래 단언이 공허하다"
 assert_contains "$pol" '두 줄 명령을 노출하지 않고 설명만 하고 끝내는 것' "§1: 핸드오프 옵션의 polite stop 정의"
+assert_contains "$pol" '컨텍스트 쌓기를 부르지 않고 설명만 하고 끝내는 것' "이어 가는 게이트: polite stop = 컨텍스트 쌓기를 부르지 않고 설명만"
 assert_not_contains "$gb" '다음 단계로 가지 않는 것은' "§1: 옛 polite stop 문면이 남지 않았다"
 
 # ── 이름 가드: 공백 거부 — 문구가 아니라 case 패턴을 실제로 돌려 잰다 ──────
