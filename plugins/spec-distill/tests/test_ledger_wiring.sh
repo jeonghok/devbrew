@@ -190,12 +190,6 @@ for path in sys.argv[2:]:
     print("%d\t%s" % (rc, path), flush=True)
 PY
 }
-ac8_scan() {   # ac8_scan <파일> → ac8_scan_many 를 파일 하나로 부른 rc(결과 줄이 없으면 2)
-  local r; r="$(ac8_scan_many "$1")"
-  [ "$r" = "0"$'\t'"$1" ] && return 0
-  [ "$r" = "1"$'\t'"$1" ] && return 1
-  return 2
-}
 # 스캐너는 파일마다 띄우지 않는다 — 차례에 올린 파일을 *_many 한 번으로 보고, 올린 차례대로 같은 라벨로 판정한다.
 probe_begin() {   # probe_begin <접두> → 차례를 비우고 첫 프로브 파일을 $pf 로 정한다
   PR_N=0; PR_F=(); PR_W=(); PR_OK=(); PR_NO=(); PR_PFX="$1"; pf="$T/$1-probe-1.md"
@@ -355,12 +349,6 @@ for path in sys.argv[1:]:
         traceback.print_exc(); rc = 1
     print("%d\t%s" % (rc, path), flush=True)
 PY
-}
-ac12_prose_scan() {   # ac12_prose_scan <파일> → ac12_prose_scan_many 를 파일 하나로 부른 rc(결과 줄이 없으면 2)
-  local r; r="$(ac12_prose_scan_many "$1")"
-  [ "$r" = "0"$'\t'"$1" ] && return 0
-  [ "$r" = "1"$'\t'"$1" ] && return 1
-  return 2
 }
 probe_begin ac12-guarded
 for f in $GUARDED; do
