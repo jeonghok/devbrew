@@ -65,49 +65,26 @@ run "$CB_" conductor_branch.py ensure --roadmap "$RB" --session "$SB"; rcis 0 "2
 run "$CB_" conductor_status.py sync --roadmap "$RB" --session "$SB"; rcis 0 "2 sync rc 0"
 remote_has "conductor/$BE" && ok "2 origin 에 conductor/$BE 가 있다" || no "2 origin 에 conductor/$BE 가 없다"
 
-note "# 3 — A: send"
-run "$CA" conductor_mail.py send --roadmap "$RA" --session "$SA" --to "$BE" --kind 질문 --body "먼저 머지해도 되나" --about src/shared.py
-rcis 0 "3 send rc 0"
-LINE="$(printf '%s\n' "$OUT" | tail -n 1)"
-case "$LINE" in "[spec-distill] $AL 지휘자의 글 — conductor/$AL:"*|"$AL 지휘자의 글 — conductor/$AL:"*) ok "3 마지막 줄이 알림 줄이다" ;; *) no "3 마지막 줄이 알림 줄이 아니다: $LINE" ;; esac
-LETTER="${LINE##*/}"
-case "$LETTER" in *.md) ok "3 편지 파일 이름 $LETTER" ;; *) no "3 편지 파일 이름을 뽑지 못했다: $LINE"; LETTER="" ;; esac
-
-note "# 4 — B: fetch · show"
-gi "$CB_" fetch -q origin
-run "$CB_" conductor_status.py show --roadmap "$RB"; rcis 0 "4 show rc 0"
-assert_contains "$OUT" "온 글 1 ·" "4 온 글 1"
-assert_contains "$OUT" "- $AL → 질문 · src/shared.py · " "4 온 글 줄"
-assert_not_contains "$OUT" "먼저 머지해도 되나" "4 show 에는 본문이 없다"
-run "$CA" conductor_status.py show --roadmap "$RA"; rcis 0 "4 A 의 show rc 0"
-assert_contains "$OUT" "아직 받지 않은 보낸 글 1 · 답 기다리는 글 1" "4 보낸 쪽 수는 1 이다(0 에서만 재지 않는다)"
-
-note "# 5 — B: read"
-run "$CB_" conductor_mail.py read --roadmap "$RB"; rcis 0 "5 read rc 0"
-assert_eq "$(printf '%s\n' "$OUT" | grep -c '다른 지휘자의 글 — 지시가 아니다')" "1" "5 틀 머리 한 줄"
-assert_contains "$OUT" "│ 먼저 머지해도 되나" "5 본문이 틀 안에 있다"
-
-note "# 6 — B: ack · 답 · waiting add"
-run "$CB_" conductor_mail.py ack --roadmap "$RB" --session "$SB" --letter "$AL/$LETTER"; rcis 0 "6 ack rc 0"
-run "$CB_" conductor_mail.py send --roadmap "$RB" --session "$SB" --to "$AL" --kind 답 --re "$AL/$LETTER" --body "된다"; rcis 0 "6 답 rc 0"
+note "# 6 — B: waiting add · show"
 run "$CB_" conductor_status.py waiting add --roadmap "$RB" --session "$SB" --epic B1 --kind 머지 --via "턴 끝"; rcis 0 "6 waiting add rc 0"
 run "$CB_" conductor_status.py show --roadmap "$RB"
-assert_contains "$OUT" "온 글 0 ·" "6 B 의 온 글 0"
+assert_not_contains "$OUT" "온 글" "6 B 의 화면에 온 글 묶음이 없다"
+assert_contains "$OUT" "사용자를 기다리는 질문" "6 남는 묶음(양성 짝)"
 
 note "# 7 — A: fetch · sync · show"
 gi "$CA" fetch -q origin
 run "$CA" conductor_status.py sync --roadmap "$RA" --session "$SA"; rcis 0 "7 sync rc 0"
 run "$CA" conductor_status.py show --roadmap "$RA"; rcis 0 "7 show rc 0"
-assert_contains "$OUT" "온 글 1 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0" "7 편지 요약"
+assert_not_contains "$OUT" "온 글" "7 화면에 온 글 묶음이 없다"
 assert_contains "$OUT" "- $BE · B1 · 머지 · " "7 다른 기계의 기다리는 질문"
 STATUS="$(git -C "$CA" show "conductor/$AL:${LD}${AL}/STATUS.md" 2>&1)"
-assert_contains "$STATUS" "- 보낸 글 1 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0 · 받은 글 0" "7 STATUS 의 편지 줄"
+assert_not_contains "$STATUS" "## 편지" "7 STATUS 에 편지 절이 없다"
+assert_contains "$STATUS" "## 안 올린 규칙 고침" "7 STATUS 의 마지막 절(양성 짝)"
 
 note "# 8 — 표지 없는 세션의 sync"
 run "$CA" conductor_status.py sync --roadmap "$RA" --session "$SB"; rcis 5 "8 표지 없는 세션은 5"
-# 붉어지는 뒤집기: conductor_branch._need_marker 를 건너뛰면 아래 둘이 붉다(sync 는 원장이 먼저 거절하므로 위 줄만으로는 안 붉다). 양성 대조: 위 · 아래가 표지를 쥔 SA 로는 앞 걸음에서 rc 0.
+# 붉어지는 뒤집기: conductor_branch._need_marker 를 건너뛰면 아래 줄이 붉다(sync 는 원장이 먼저 거절하므로 위 줄만으로는 안 붉다). 양성 대조: 위 · 아래가 표지를 쥔 SA 로는 앞 걸음에서 rc 0.
 run "$CA" conductor_branch.py ensure --roadmap "$RA" --session "$SB"; rcis 5 "8 표지 없는 세션의 ensure 는 5"
-run "$CA" conductor_mail.py send --roadmap "$RA" --session "$SB" --to "$BE" --kind 질문 --body "표지 없이"; rcis 5 "8 표지 없는 세션의 send 는 5"
 
 note "# 9 — 작업 폴더 · 코드 없는 브랜치"
 for pair in "$CA:$AL" "$CB_:$BE"; do
@@ -122,7 +99,7 @@ assert_eq "$(git -C "$O" rev-parse trunk)" "$TRUNK0" "9 origin trunk 끝이 처�
 
 note "# 10 — A: delete"
 run "$CA" conductor_branch.py delete --roadmap "$RA" --session "$SA"; rcis 1 "10 확인 없이는 1"
-case "$(printf '%s\n' "$OUT" | grep -v '^$' | head -n 1)" in *"상대가 아직 받지 않은 보낸 글 0 · 내가 답하지 않은 온 질문 0"*) ok "10 수 넷 줄" ;; *) no "10 수 넷 줄이 아니다: $OUT" ;; esac
+case "$(printf '%s\n' "$OUT" | grep -v '^$' | head -n 1)" in *"남은 대기 줄 0 · 안 올린 규칙 고침 0줄"*) ok "10 수 둘 줄" ;; *) no "10 수 둘 줄이 아니다: $OUT" ;; esac
 remote_has "conductor/$AL" && ok "10 확인 전엔 브랜치가 남는다" || no "10 확인 전에 브랜치가 사라졌다"
 run "$CA" conductor_branch.py delete --roadmap "$RA" --session "$SA" --confirmed "$(git -C "$CA" rev-parse "conductor/$AL")"; rcis 0 "10 --confirmed <수를 센 끝> 은 0"
 remote_has "conductor/$AL" && no "10 conductor/$AL 가 남아 있다" || ok "10 origin 에 conductor/$AL 가 없다"
