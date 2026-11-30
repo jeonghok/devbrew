@@ -292,7 +292,7 @@ def seed_common(top: Path, roadmaps_dir: str, W) -> dict:
     return out
 
 
-GITATTRIBUTES = "intent/original.md -text\njobs/**/INTENT.md -text\n"
+GITATTRIBUTES = "%s -text\n%s/**/%s -text\n" % (team_layout.original_rel(), team_layout.JOBS_DIR, team_layout.INTENT_FILE)
 GITATTRIBUTES_FILE = ".gitattributes"
 GITATTRIBUTES_KEPT = ("팀 폴더의 .gitattributes 가 이미 있어 그대로 뒀다 — 줄바꿈 변환을 끄는 두 줄(%s)이 없으면 손으로 더한다"
                       % " · ".join(GITATTRIBUTES.split("\n")[:2]))
