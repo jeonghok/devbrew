@@ -17,7 +17,7 @@
 - 설정 넷 — `DEVBREW_QUALITY_GATES_INTENT_ANSWERS_DIR` · `DEVBREW_QUALITY_GATES_INTENT_CRITIC_MAX_BYTES` · `DEVBREW_QUALITY_GATES_OTHER_TEAMS_MAX_BYTES` · `DEVBREW_QUALITY_GATES_INTENT_DOC_MARKERS`. 값을 정해 두었다면 더 읽지 않는다.
 
 ### Changed
-- 품질 게이트 실행은 저장소에 쓰지 않는다 — 세션 상태 폴더와 버리는 worktree 는 저장소 쓰기가 아니다.
+- `/quality-gates:quality-pipeline` 실행은 저장소에 쓰지 않는다 — 세션 상태 폴더와 버리는 worktree 는 저장소 쓰기가 아니다.
 - 실행의 마지막 스크립트 출력은 게시 줄(또는 게시 건너뜀 공시)이다. 그 뒤 할 일 줄로 끝낸다 — 질문 창이 뜨지 않는다.
 - 은퇴한 끄기 변수 `DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC` 행(`switches.md` · README 「끄는 길」 표)의 넷째 칸이 `없음 — 단계를 지웠다(19.0.0)` 다. 상태 칸 「은퇴」 는 그대로다.
 

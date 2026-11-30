@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/* plugins/spec-distill/references/* plugins/spec-distill/templates/* plugins/spec-distill/agents/* plugins/spec-distill/README.md plugins/spec-distill/switches.md plugins/spec-distill/dependencies.md shared/docreview/agents/* shared/docreview/references/* shared/docreview/scripts/docreview_state.py plugins/spec-distill/scripts/* plugins/quality-gates/*
+# guards: plugins/spec-distill/skills/* plugins/spec-distill/references/* plugins/spec-distill/templates/* plugins/spec-distill/agents/* plugins/spec-distill/README.md plugins/spec-distill/switches.md plugins/spec-distill/dependencies.md plugins/spec-distill/.claude-plugin/plugin.json shared/docreview/agents/* shared/docreview/references/* shared/docreview/scripts/docreview_state.py plugins/spec-distill/scripts/* plugins/quality-gates/*
 # 글 속 낱말(AC40 의 계획 1 몫) — skill 글 · 펜스 · 템플릿 · README · reference · agent 정의 · 리뷰 기준에
 # 단계를 가리키는 옛 낱말(「인터뷰」 · interview brief · docs(interview) · 옛 펜스 표지 · 홀로 쓰인 영어 interview)과
 # 지운 의도 점검의 낱말(「의도 점검」 · intent-critic · qg_answered · 기록 브랜치 · 설정 넷 · qg 의 두 인자 …)이 없고,
@@ -12,7 +12,7 @@ SD="$ROOT/plugins/spec-distill"
 if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일: 아래 corpus() 와 같은 묶음
   git -C "$ROOT" ls-files -- 'plugins/spec-distill/skills/*' 'plugins/spec-distill/references/*' \
     'plugins/spec-distill/templates/*' 'plugins/spec-distill/agents/*' 'plugins/spec-distill/README.md' \
-    'plugins/spec-distill/switches.md' 'plugins/spec-distill/dependencies.md' \
+    'plugins/spec-distill/switches.md' 'plugins/spec-distill/dependencies.md' 'plugins/spec-distill/.claude-plugin/plugin.json' \
     'shared/docreview/agents/*' 'shared/docreview/references/*' 'shared/docreview/scripts/docreview_state.py' \
     'plugins/spec-distill/scripts/*'
   git -C "$ROOT" ls-files -- plugins/quality-gates ':!plugins/quality-gates/tests' ':!plugins/quality-gates/CHANGELOG.md'
@@ -22,7 +22,7 @@ fi
 
 corpus() { git -C "$ROOT" ls-files -- 'plugins/spec-distill/skills/*' 'plugins/spec-distill/references/*' \
   'plugins/spec-distill/templates/*' 'plugins/spec-distill/agents/*' 'plugins/spec-distill/README.md' \
-  'plugins/spec-distill/switches.md' 'plugins/spec-distill/dependencies.md' \
+  'plugins/spec-distill/switches.md' 'plugins/spec-distill/dependencies.md' 'plugins/spec-distill/.claude-plugin/plugin.json' \
   'shared/docreview/agents/*' 'shared/docreview/references/*' 'shared/docreview/scripts/docreview_state.py' \
   'plugins/spec-distill/scripts/*'
   git -C "$ROOT" ls-files -- plugins/quality-gates ':!plugins/quality-gates/tests' ':!plugins/quality-gates/CHANGELOG.md'; }
@@ -112,38 +112,49 @@ EXEMPT = [
     ("plugins/quality-gates/README.md", "| `DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC` | 의도 점검 | 은퇴 |",
      "은퇴한 끄기 변수 행(README 「끄는 길」 표) — switches.md 와 같은 바이트다"),
 ]
-hits = []
+hits = {}
 exempted = 0
 accepted_old = 0
 used = set()
+
+
+def check(rel, no, line, hit):
+    """hit(rel, 글) 이 참인 줄을 면제 목록에 비춰 hits 에 넣는다."""
+    global exempted
+    if not hit(rel, line):
+        return
+    ex = [i for i, (f, frag, _r) in enumerate(EXEMPT) if f == rel and frag in line]
+    if ex:
+        exempted += 1
+        used.update(ex)
+        rest = line
+        for i in ex:
+            rest = rest.replace(EXEMPT[i][1], "")
+        if not hit(rel, rest):
+            return
+    hits.setdefault(f"{rel}:{no}", line.strip())
+
+
+def stage_hit(rel, line):
+    return bool(STAGE.search(line) or BARE.search(line) or layer_hit(rel, line))
+
+
 for rel in Path(sys.argv[2]).read_text(encoding="utf-8").split():
     text = (root / rel).read_text(encoding="utf-8")
     for no, line in pieces(rel, text):
         if not rel.endswith(".py") and LAYER.search(line) and "옛 " in line:
             accepted_old += 1
-        if not (STAGE.search(line) or BARE.search(line) or layer_hit(rel, line) or gone_hit(rel, line)):
-            continue
-        ex = [i for i, (f, frag, _r) in enumerate(EXEMPT) if f == rel and frag in line]
-        if ex:
-            exempted += 1
-            used.update(ex)
-            rest = line
-            for i in ex:
-                rest = rest.replace(EXEMPT[i][1], "")
-            if not (STAGE.search(rest) or BARE.search(rest) or layer_hit(rel, rest) or gone_hit(rel, rest)):
-                continue
-        hits.append(f"{rel}:{no}: {line.strip()}")
-    if rel.endswith(".py"):   # 식별자 같은 문자열 하나(환경 변수 · 모듈 이름)는 pieces 가 빼므로 지운 낱말만 따로 본다
-        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
-            if tok.type == tokenize.STRING and IDENT_STRING.fullmatch(tok.string) and GONE.search(tok.string):
-                hits.append(f"{rel}:{tok.start[0]}: {tok.string}")
+        check(rel, no, line, stage_hit)
+    # 지운 의도 점검의 낱말은 날 줄 전부에서 본다 — py 의 이름(import · 호출)과 쉬운 말 규칙 블록도 건너뛰지 않는다
+    for no, line in enumerate(text.splitlines(), 1):
+        check(rel, no, line, gone_hit)
 stale = [f"{EXEMPT[i][0]} 「{EXEMPT[i][1]}」" for i in range(len(EXEMPT)) if i not in used]
 print(f"EXEMPTED {exempted}")
 print(f"OLDOK {accepted_old}")
 for s in stale:
     print(f"STALE {s}")
-for h in hits:
-    print(f"HIT {h}")
+for at, line in hits.items():
+    print(f"HIT {at}: {line}")
 PY
 rc_py=$?
 OUT="$(cat "$SCAN_OUT")"
