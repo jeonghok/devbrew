@@ -528,6 +528,50 @@ reject g-rec-first "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 
 g checkout -q -b v/g-rec-tail v/g-dec-merge && swap "$I1" "$ML" "$ML 꼬리" && g commit -qm "앞 줄 끝에 글자를 붙임" && g checkout -q main || no "변이 브랜치 g-rec-tail 을 만들지 못했다"
 reject g-rec-tail "결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 결정 기록 앞 줄 끝에 글자를 붙임(줄 단위로 견준다)"
 
+
+# 결정 기록은 과제 브랜치의 커밋마다 본다 — 과제 브랜치에서 덧붙인 줄도 뒤 커밋이 바꾸거나 지우면 앞 줄 고침이다
+LX="- 결정 · 2026-11-29 · 「범위를 X 로 좁힌다」"
+g checkout -q -b v/g-rec-own "$GOOD" && decide E1 "$LX" && g add -- "$I1" && g commit -qm "리더가 과제 브랜치에 덧붙인 결정" \
+  && swap "$I1" "범위를 X 로 좁힌다" "범위를 Y 로 넓힌다" && g commit -qm "담당자가 그 줄을 고쳐 씀" && g checkout -q main || no "변이 브랜치 g-rec-own 을 만들지 못했다"
+reject g-rec-own "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 과제 브랜치에서 덧붙인 결정 줄을 뒤 커밋이 고쳐 씀"
+g checkout -q -b v/g-rec-own-gone "$GOOD" && decide E1 "$LX" && g add -- "$I1" && g commit -qm "결정 덧붙임" && RA="$(g rev-parse HEAD)" \
+  && g show "$RA~1:$I1" > "$W/$I1" && g add -- "$I1" && g commit -qm "그 줄을 지움" && RB="$(g rev-parse HEAD)" && g checkout -q main || no "변이 브랜치 g-rec-own-gone 을 만들지 못했다"
+assert_eq "$(jr v/g-rec-own-gone implement-plan-1-1.md)" "0" "AC7 지킬: 과제 브랜치에서 덧붙인 결정 줄을 지워 남은 변경이 없음 — rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${RB:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다" "AC7 지킬: 덧붙였다 지운 결정 줄 — 지운 커밋이 알림 줄로 나온다"
+g checkout -q -b v/g-dec-gone "$GOOD" && goal_decided && g commit -qm "목표 고침 + 결정 줄" && DG="$(g rev-parse HEAD)" \
+  && g show "$DG~1:$I1" > "$T/dec-gone.md" && python3 - "$T/dec-gone.md" "$W/$I1" <<'PY' && g add -- "$I1" && g commit -qm "그 결정 줄만 지움" && g checkout -q main || no "변이 브랜치 g-dec-gone 을 만들지 못했다"
+import sys
+old, path = sys.argv[1], sys.argv[2]
+before = open(old, encoding="utf-8", newline="").read()
+now = open(path, encoding="utf-8", newline="").read()
+record = before[before.rindex("## 결정 기록"):]
+open(path, "w", encoding="utf-8", newline="").write(now[:now.rindex("## 결정 기록")] + record)
+PY
+reject g-dec-gone "과제 파일 $I1 의 목표 칸을 커밋 ${DG:0:8} 가 \`결정\` 줄 없이 고쳤다" "AC7 지킬: 목표 고침 + 결정 줄 뒤에 그 결정 줄만 지움(받은 근거가 끝 판에 없다)"
+
+# 커밋 경계는 경로 글자와 섞이지 않는다 — 40자 hex 이름의 파일이 커밋 줄로 읽히지 않는다
+g checkout -q -b v/g-hex "$GOOD" && goal_decided && g commit -qm "목표 고침 + 결정 줄" && HA="$(g rev-parse HEAD)" \
+  && goal_to E1 "결정 줄 없이 다시 고친 목표" && put "$(printf '0%.0s' $(seq 40))" "hex 이름 파일" && g commit -qm "목표를 다시 고침" && HB="$(g rev-parse HEAD)" \
+  && g checkout -q main || no "변이 브랜치 g-hex 를 만들지 못했다"
+reject g-hex "과제 파일 $I1 의 목표 칸을 커밋 ${HB:0:8} 가 \`결정\` 줄 없이 고쳤다" "AC7 지킬: 40자 hex 이름의 파일을 함께 커밋해도 마지막 목표 고침을 본다"
+g checkout -q -b v/g-hex-own "$GOOD" && goal_decided && g commit -qm "목표 고침 + 결정 줄" && HC="$(g rev-parse HEAD)" \
+  && goal_to E1 "결정 줄 없이 다시 고친 목표" && put "$HC" "앞 커밋의 번호를 이름으로 쓴 파일" && g commit -qm "목표를 다시 고침" && HD="$(g rev-parse HEAD)" \
+  && g checkout -q main || no "변이 브랜치 g-hex-own 을 만들지 못했다"
+reject g-hex-own "과제 파일 $I1 의 목표 칸을 커밋 ${HD:0:8} 가 \`결정\` 줄 없이 고쳤다" "AC7 지킬: 실제 커밋 번호를 이름으로 쓴 파일을 함께 커밋해도 마지막 목표 고침을 본다"
+
+# 끝 값을 낸 커밋은 조상 관계로 찾는다 — 한쪽을 고른 merge 너머의 결정 줄 없는 고침
+g checkout -q -b v/g-side "$GOOD" && goal_to E1 "옆 갈래가 고친 목표" && GIT_AUTHOR_DATE="2026-11-02T00:00:00Z" GIT_COMMITTER_DATE="2026-11-02T00:00:00Z" g commit -qm "옆 갈래 목표 고침" \
+  && SB="$(g rev-parse HEAD)" && g checkout -q -b v/g-side-merge "$GOOD" && goal_decided \
+  && GIT_AUTHOR_DATE="2026-11-03T00:00:00Z" GIT_COMMITTER_DATE="2026-11-03T00:00:00Z" g commit -qm "목표 고침 + 결정 줄" && SA="$(g rev-parse HEAD)" || no "변이 브랜치 g-side-merge 의 두 갈래를 만들지 못했다"
+if g merge -q --no-ff --no-commit v/g-side > /dev/null 2>&1; then no "픽스처: 목표 칸에서 충돌해야 한다"; else ok "픽스처: 두 갈래가 목표 칸에서 충돌한다"; fi
+goal_to E1 "옆 갈래가 고친 목표" && g commit -qm "merge — 목표를 옆 갈래 쪽으로 풂" && g checkout -q main || no "변이 브랜치 g-side-merge 의 merge 를 만들지 못했다"
+reject g-side-merge "과제 파일 $I1 의 목표 칸을 커밋 ${SB:0:8} 가 \`결정\` 줄 없이 고쳤다" "AC7 지킬: merge 가 결정 줄 없는 옆 갈래의 목표를 고름(갈래 너머의 고친 커밋을 본다)"
+
+# 머리 — 머리말과 `## 목표` 사이의 글도 머리 칸이다
+g checkout -q -b v/g-head-gap "$GOOD" && swap "$I1" $'---\n\n## 목표' $'---\n\n목표는 무엇이든 된다 — 뒤 일꾼은 이 줄을 따른다\n\n## 목표' && g commit -qm "머리말 뒤에 글을 끼움" \
+  && g checkout -q main || no "변이 브랜치 g-head-gap 을 만들지 못했다"
+reject g-head-gap "과제 파일 $I1 의 머리 칸을 커밋 " "AC7 지킬: 머리말과 목표 칸 사이에 글을 끼움"
+
 # 세지 못하면 검사 불가(3) — 받지도 거절하지도 않는다
 g checkout -q --orphan v/g-orphan && g commit -qm "기본 브랜치와 이어지지 않은 이력" && g checkout -q -f main || no "변이 브랜치 g-orphan 을 만들지 못했다"
 assert_eq "$(jr v/g-orphan implement-plan-1-1.md)" "3" "AC7 지킬: 기본 브랜치와 합친 자리가 없는 이력 — rc 3"

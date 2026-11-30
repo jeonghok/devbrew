@@ -12,7 +12,6 @@
 from __future__ import annotations
 
 import json
-import re
 import sys
 from pathlib import Path
 from typing import NamedTuple, Optional
@@ -35,6 +34,7 @@ MERGE_RULES = "(merge 커밋 안의 손 고침 포함)"
 REVERTED = ("지킬 파일 %s 를 커밋 %s 가 건드렸으나 끝에 남은 변경이 없다(마지막으로 건드린 커밋 %s) — 받았다")
 FIELD_REVERTED = ("과제 파일 %s 의 %s 칸을 커밋 %s 가 고쳤으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 %s) — 받았다")
 FIELD_DECIDED = "과제 파일 %s 의 %s 칸을 커밋 %s 가 같은 커밋의 `결정` 줄과 함께 고쳤다(재분해 뒤 손 고침) — 받았다"
+RECORD_REVERTED = ("과제 파일 %s 의 결정 기록 앞 줄을 커밋 %s 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 %s) — 받았다")
 
 NO_BASE = "기본 브랜치와 합친 자리(merge-base)를 읽지 못해 지킬 파일 셋을 세지 못했다"
 UNREAD = "지킬 파일 셋을 세지 못했다 — 읽지 못한 것: %s"
@@ -44,7 +44,6 @@ NOT_FOUND = "(찾지 못함)"
 HEAD_FIELD = "머리"
 FIELDS = (HEAD_FIELD,) + tuple(team_files.SECTIONS[:3])
 DECISION_HEAD = "- %s · " % team_files.DECISION_KINDS[6]
-_OID_RE = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 
 
 class Guard(NamedTuple):
@@ -78,39 +77,44 @@ def _templates(git, revs: list) -> Optional[list]:
     return sorted(found)
 
 
-def _is_merge(git, commit: str) -> bool:
-    return git.commit(commit + "^2") is not None
-
-
 def _commits(git, main: str, tip: str) -> Optional[list]:
-    """[(커밋, 바꾼 경로 집합, merge 인가), …] 새 것부터 — `main..tip` 의 자기 커밋 전부. 경로로 거르지 않는다 — 경로 한정
-    log 는 한쪽 부모와 같은 merge 너머의 커밋을 숨긴다. merge 는 경로 없이 나온다. 못 읽으면 None."""
-    rc, out = git.changed_by("%s..%s" % (main, tip), [])
+    """[(커밋, 바꾼 경로 집합, 부모들), …] 새 것부터 — `main..tip` 의 자기 커밋 전부. 커밋 목록은 경로 없이 받고(경로 한정
+    log 는 한쪽 부모와 같은 merge 너머의 커밋을 숨긴다) merge 가 아닌 커밋의 경로는 커밋마다 따로 읽는다 — 경로 글자가 커밋
+    경계로 읽히지 않는다. merge 의 경로 집합은 비어 있다. 못 읽으면 None(failures 에 남는다)."""
+    rc, out, err = git.run_err("log", "--format=%H %P", "%s..%s" % (main, tip))
     if rc != 0:
+        git.fail("log", rc, err)
         return None
     rows = []
     for line in out.splitlines():
-        if _OID_RE.fullmatch(line):
-            rows.append((line, set()))
-        elif line and rows:
-            rows[-1][1].add(line)
-    return [(commit, names, not names and _is_merge(git, commit)) for commit, names in rows]
+        words = line.split()
+        if not words:
+            continue
+        names = set()
+        if len(words) < 3:
+            rc, got, err = git.run_err("show", "--no-renames", "--format=", "--name-only", "-z", words[0])
+            if rc != 0:
+                git.fail("show", rc, err)
+                return None
+            names = {p.lstrip("\n") for p in got.split("\0") if p.lstrip("\n")}
+        rows.append((words[0], names, words[1:]))
+    return rows
 
 
-def _hand_merge(git, commit: str, path: str) -> Optional[bool]:
+def _hand_merge(git, commit: str, parents: list, path: str) -> Optional[bool]:
     """merge 커밋이 path 를 자동 merge 결과와 다르게 손으로 고쳤나. 못 읽으면 None."""
-    got = git.touched(commit, [commit + "^1", commit + "^2"], [path])
+    got = git.touched(commit, parents, [path])
     return None if got is None else path in got
 
 
 def _touchers(git, rows: list, path: str, unknown: list) -> Optional[tuple]:
     """(path 를 건드린 자기 커밋들 — 오래된 것부터, merge 안 손 고침이 있나). merge 는 손 고침일 때만 든다. 못 읽으면 None."""
     commits, merged = [], False
-    for commit, names, merge in rows:
+    for commit, names, parents in rows:
         if path in names:
             commits.append(commit)
-        elif merge:
-            hand = _hand_merge(git, commit, path)
+        elif len(parents) >= 2:
+            hand = _hand_merge(git, commit, parents, path)
             if hand is None:
                 unknown.append(UNREAD % ("merge 커밋 %s 의 손 고침" % _short(commit)))
                 return None
@@ -156,7 +160,8 @@ def _split(text: str) -> tuple:
     """(칸 이름 → 글, 결정 기록 줄들). 가르지 못하면 ValueError(FormatError)."""
     sections = team_files.intent_sections(text)
     lines = text.split("\n")
-    values = {HEAD_FIELD: "\n".join(lines[:lines.index("---", 1) + 1])}
+    goal = lines.index("## " + FIELDS[1], lines.index("---", 1) + 1)   # 머리 = 첫 목표 칸 머리 앞 전부(머리말 뒤 글도 든다)
+    values = {HEAD_FIELD: "\n".join(lines[:goal])}
     for name in FIELDS[1:]:
         values[name] = sections[name]
     return values, team_files.decision_lines(text)
@@ -165,6 +170,26 @@ def _split(text: str) -> tuple:
 def _record(lines: list) -> bytes:
     """결정 기록 줄들의 바이트 — 줄마다 줄바꿈으로 끝난다(앞 줄 끝에 글자를 붙인 것도 덧붙이기가 아니다)."""
     return "".join(line + "\n" for line in lines).encode("utf-8")
+
+
+def _appended(old: list, new: list) -> bool:
+    return team_check.appended_only(_record(old), _record(new))
+
+
+def _kept(old: list, new: list) -> bool:
+    """old 의 줄이 모두 같은 차례로 new 에 있다(사이에 다른 줄이 끼어도 된다)."""
+    rest = iter(new)
+    return all(line in rest for line in old)
+
+
+def _dropped_own(before: list, now: list, start: list, tip: list) -> bool:
+    """커밋이 줄을 지우기만 했고(before 에서 now), 지운 줄이 기준에 없던 자기 줄이며 끝에도 없다 — 덧붙였다 지운 것이다."""
+    if not _kept(now, before):
+        return False
+    gone = list(before)
+    for line in now:
+        gone.remove(line)
+    return all(line not in start and line not in tip for line in gone)
 
 
 class _Versions:
@@ -186,38 +211,92 @@ class _Versions:
         got = self.at(rev)
         return None if got is None else got[0][name]
 
-    def changed(self, commit: str, name: str, merge: bool) -> bool:
-        """그 커밋이 그 칸을 고쳤나 — merge 는 두 부모 어느 쪽과도 다를 때만 고친 것이다."""
+    def changed(self, commit: str, name: str, parents: list) -> bool:
+        """그 커밋이 그 칸을 고쳤나 — merge 는 부모 어느 쪽과도 다를 때만 고친 것이다."""
         now = self.field(commit, name)
-        if merge:
-            return now != self.field(commit + "^1", name) and now != self.field(commit + "^2", name)
-        return now != self.field(commit + "^1", name)
+        return not parents or all(now != self.field(p, name) for p in parents)
 
-    def decided(self, commit: str) -> bool:
-        """그 커밋이 결정 기록 끝에 받을 수 있는 `- 결정 · ` 줄을 덧붙였나."""
-        before, now = self.at(commit + "^1"), self.at(commit)
-        if before is None or now is None or not team_check.appended_only(_record(before[1]), _record(now[1])):
+    def decided(self, commit: str, parents: list, tip_record: list) -> bool:
+        """그 커밋이 결정 기록 끝에 받을 수 있는 `- 결정 · ` 줄을 덧붙였고 그 줄이 끝 판에도 있나."""
+        before, now = (self.at(parents[0]) if parents else None), self.at(commit)
+        if before is None or now is None or not _appended(before[1], now[1]):
             return False
-        return any(line.startswith(DECISION_HEAD) and team_files.decision_problem(line) is None
+        return any(line.startswith(DECISION_HEAD) and team_files.decision_problem(line) is None and line in tip_record
                    for line in now[1][len(before[1]):])
+
+    def producers(self, tip: str, name: str, own: set, parents: dict) -> tuple:
+        """(손 고친 merge 들, 끝 값을 낸 merge 아닌 커밋들, 자기 커밋 밖에 닿았나) — 끝에서 조상 쪽으로 그 칸의 값이 같은
+        부모만 따라간다. merge 의 값이 어느 부모와도 다르면 그 merge 가 손으로 고친 것이다."""
+        hand, made, lost, stack, seen = [], [], False, [tip], set()
+        while stack:
+            commit = stack.pop()
+            if commit in seen:
+                continue
+            seen.add(commit)
+            if commit not in own:
+                lost = True
+                continue
+            value, ps = self.field(commit, name), parents[commit]
+            same = [p for p in ps if self.field(p, name) == value]
+            if len(ps) >= 2 and not same:
+                hand.append(commit)
+            elif same:
+                stack.extend(same)
+            else:
+                made.append(commit)
+        return hand, made, lost
+
+
+def _record_problem(versions, path: str, mine: list, parents: dict, start: list, tip: list, out: Guard):
+    """결정 기록은 과제 브랜치의 커밋마다 덧붙이기만이다 — merge 는 부모들의 줄을 차례 그대로 두는지만 본다. 어긴 커밋이
+    있어도 그 변경이 끝에 남지 않았으면(앞 판으로 돌아왔거나 덧붙였던 자기 줄을 지움) 받고 알린다."""
+    if not _appended(start, tip):
+        out.problems.append(RECORD_CHANGED % path)
+        return
+    bad, touched = [], []
+    for commit in mine:
+        now = versions.at(commit)
+        olds = [versions.at(p) for p in parents[commit]]
+        olds = [o[1] for o in olds if o is not None]
+        if now is not None and olds and now[1] != olds[0]:
+            touched.append(commit)
+        if len(parents[commit]) >= 2:
+            if now is not None and all(_kept(o, now[1]) for o in olds):
+                continue
+            undone = all(_kept(o, tip) for o in olds)
+        elif olds:
+            if now is not None and _appended(olds[0], now[1]):
+                continue
+            undone = _appended(olds[0], tip) or (now is not None and _dropped_own(olds[0], now[1], start, tip))
+        else:
+            continue
+        bad.append((commit, undone))
+    if not bad:
+        return
+    if all(undone for _commit, undone in bad):
+        out.notes.append(RECORD_REVERTED % (path, _short(bad[-1][0]), _short((touched or [bad[0][0]])[0])))
+    else:
+        out.problems.append(RECORD_CHANGED % path)
 
 
 def _own_intent(git, tip: str, team, job: str, base: str, rows: list, out: Guard):
     path = team.intent(job)
-    mine = [(commit, merge) for commit, names, merge in rows if merge or path in names]   # 새 것부터
+    parents = {commit: ps for commit, _names, ps in rows}
+    mine = [commit for commit, names, ps in rows if len(ps) >= 2 or path in names]   # 새 것부터
     versions = _Versions(git, path)
     start = base
     if git.blob(base, path) is None:
         if not git.absent(base, path):
             out.unknown.append(UNREAD % ("기준 판 %s 의 %s" % (_short(base), path)))
             return
-        creator = next((c for c, names, _merge in reversed(rows) if path in names and git.absent(c + "^1", path)), None)
+        creator = next((c for c, names, ps in reversed(rows) if path in names and len(ps) < 2
+                        and (not ps or git.absent(ps[0], path))), None)
         if creator is None:
             if git.absent(tip, path):
                 return
             out.unknown.append(UNREAD % ("%s 를 처음 더한 커밋" % path))
             return
-        start, mine = creator, mine[:mine.index((creator, False))]
+        start, mine = creator, mine[:mine.index(creator)]
     text = git.blob(tip, path)
     if text is None:
         if git.absent(tip, path):
@@ -230,28 +309,29 @@ def _own_intent(git, tip: str, team, job: str, base: str, rows: list, out: Guard
     except ValueError as exc:
         out.problems.append(INTENT_BROKEN % (path, "끝 판 — %s" % exc, "그 변경을 되돌리는 커밋을 더한다"))
         return
+    versions.cache[tip] = now
     was = versions.at(start)
     if was is None:
         out.unknown.append(INTENT_BROKEN % (path, "기준 판 %s" % _short(start), "기준을 읽지 못했다"))
         return
-    if not team_check.appended_only(_record(was[1]), _record(now[1])):
-        out.problems.append(RECORD_CHANGED % path)
+    _record_problem(versions, path, mine, parents, was[1], now[1], out)
+    own = {commit for commit, _names, _ps in rows} - {start}
     for name in FIELDS:
         if now[0][name] == was[0][name]:
-            hits = [c for c, merge in mine if versions.changed(c, name, merge)]
+            hits = [c for c in mine if versions.changed(c, name, parents[c])]
             if hits:
                 out.notes.append(FIELD_REVERTED % (path, name, _short(hits[-1]), _short(hits[0])))
             continue
-        for commit, merge in mine:
-            if not versions.changed(commit, name, merge):
-                continue
-            if merge:
-                out.problems.append(MERGE_INTENT % (path, name, _short(commit)))
-            elif versions.decided(commit):
-                out.notes.append(FIELD_DECIDED % (path, name, _short(commit)))
-            else:
-                out.problems.append(FIELD_CHANGED % (path, name, _short(commit)))
-            break
+        hand, made, lost = versions.producers(tip, name, own, parents)
+        order = {c: i for i, c in enumerate(mine)}
+        made.sort(key=order.get)
+        loose = [c for c in made if not versions.decided(c, parents[c], now[1])]
+        if hand:
+            out.problems.append(MERGE_INTENT % (path, name, _short(sorted(hand, key=order.get)[0])))
+        elif loose:
+            out.problems.append(FIELD_CHANGED % (path, name, _short(loose[0])))
+        elif made and not lost:
+            out.notes.append(FIELD_DECIDED % (path, name, " · ".join(_short(c) for c in made)))
         else:
             out.unknown.append(NO_CHANGER % (path, name))
 
