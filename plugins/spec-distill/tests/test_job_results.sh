@@ -557,9 +557,10 @@ reject g-dec-gone "과제 파일 $I1 의 목표 칸을 커밋 ${DG:0:8} 가 \`�
 # 결정 기록을 고쳤다가 되돌린 브랜치 — 남은 변경이 없으면 받고 알린다. 일부만 되돌리면 거절이다
 g checkout -q -b v/g-rec-back "$GOOD" && decide E1 "$LX" && g add -- "$I1" && g commit -qm "결정 덧붙임" \
   && swap "$I1" "범위를 X 로 좁힌다" "범위를 Y 로 넓힌다" && g commit -qm "그 줄을 고쳐 씀" && NW1="$(g rev-parse HEAD)" \
-  && g checkout -q "$NW1~1" -- "$I1" && g commit -qm "고쳐 쓴 줄을 되돌림" && g checkout -q main || no "변이 브랜치 g-rec-back 을 만들지 못했다"
+  && g checkout -q "$NW1~1" -- "$I1" && g commit -qm "고쳐 쓴 줄을 되돌림" && NW2="$(g rev-parse HEAD)" && g checkout -q main || no "변이 브랜치 g-rec-back 을 만들지 못했다"
 assert_eq "$(jr v/g-rec-back implement-plan-1-1.md)" "0" "AC7 지킬: 과제 브랜치에서 덧붙인 결정 줄을 고쳤다가 되돌림 — rc 0"
 assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${NW1:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다" "AC7 지킬: 결정 줄 고침 뒤 되돌림 — 고친 커밋이 알림 줄로 나온다"
+assert_contains "$(cat "$T/out.txt")" "(마지막으로 고친 커밋 ${NW2:0:8})" "AC7 지킬: 결정 줄 고침 뒤 되돌림 — 마지막으로 고친 커밋은 되돌린 커밋이다"
 g checkout -q -b v/g-rec-half "$GOOD" && decide E1 "$LX" && decide E1 "- 결정 · 2026-11-29 · 「둘째 줄」" && g add -- "$I1" && g commit -qm "결정 두 줄" \
   && swap "$I1" "범위를 X 로 좁힌다" "범위를 Y 로 넓힌다" && swap "$I1" "「둘째 줄」" "「둘째 줄 바꿈」" && g commit -qm "두 줄을 고쳐 씀" && NH1="$(g rev-parse HEAD)" \
   && swap "$I1" "범위를 Y 로 넓힌다" "범위를 X 로 좁힌다" && g commit -qm "한 줄만 되돌림" && g checkout -q main || no "변이 브랜치 g-rec-half 를 만들지 못했다"
@@ -602,6 +603,73 @@ g checkout -q -b v/g-s6 "$GOOD" && dec "X 줄" && g commit -qm "X" && swap "$I1"
   && dec "Z 줄" && g commit -qm "Z" && swap "$I1" "「Y 줄」" "「X 줄」" && g commit -qm "Y→X" && g checkout -q main || no "변이 브랜치 g-s6 을 만들지 못했다"
 assert_eq "$(jr v/g-s6 implement-plan-1-1.md)" "0" "AC7 지킬: 고침 → 사이에 덧붙임 → 되돌림(S6) — rc 0"
 assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${S6W:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다" "AC7 지킬: S6 — 고친 커밋이 알림 줄로 나온다"
+
+# 정당한 기록 — 커밋마다 부모의 정당한 기록에서 센다(덧붙임은 잇고 · 자기 줄 지움은 빼고 · 위반은 바꾸지 않는다). 끝 판이 그것과 같아야 받는다
+setrec() {  # setrec <줄>… — E1 결정 기록을 GOOD 판의 줄 + 주어진 줄로 바꾸고 add 한다
+  python3 - "$S" "$W" "$I1" "$GOOD" "$@" <<'PY' && g add -- "$I1"
+import subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import team_files
+w, path, good = sys.argv[2:5]
+show = subprocess.run(["git", "-C", w, "show", "%s:%s" % (good, path)], stdout=subprocess.PIPE, check=True).stdout.decode("utf-8")
+t = open(w + "/" + path, encoding="utf-8", newline="").read()
+head = t[:t.rindex("## 결정 기록")]
+open(w + "/" + path, "w", encoding="utf-8", newline="").write(head + "## 결정 기록\n\n" + "\n".join(team_files.decision_lines(show) + sys.argv[5:]) + "\n")
+PY
+}
+dated() { GIT_AUTHOR_DATE="$1" GIT_COMMITTER_DATE="$1" g commit -qm "$2"; }   # dated <시각> <메시지> — 그 시각으로 커밋한다
+g checkout -q -b v/g-o1 "$GOOD" && dec "A 줄" && g commit -qm "A" && swap "$I1" "「A 줄」" "「A2 줄」" && g commit -qm "A→A2" \
+  && dec "X 줄" && dec "Z 줄" && g commit -qm "X · Z" && swap "$I1" "「X 줄」" "「Y 줄」" && g commit -qm "X→Y" \
+  && swap "$I1" "「A2 줄」" "「A 줄」" && g commit -qm "A2→A" && g checkout -q main || no "변이 브랜치 g-o1 을 만들지 못했다"
+reject g-o1 "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 위반이 열린 동안 덧붙인 줄을 가운데에서 고치고 첫 위반만 되돌림(O1)"
+assert_not_contains "$(cat "$T/out.txt")" "끝에 남은 변경이 없다" "AC7 지킬: O1 — 남은 변경이 없다고 알리지 않는다"
+g checkout -q -b v/g-o5 "$GOOD" && dec "A 줄" && g commit -qm "A" && setrec "$(dl "Q 줄")" "$(dl "A 줄")" && g commit -qm "Q 를 A 앞에 끼움" && O5Q="$(g rev-parse HEAD)" \
+  && setrec "$(dl "A 줄")" && g commit -qm "Q 뺌" && O5R="$(g rev-parse HEAD)" && g checkout -q main || no "변이 브랜치 g-o5 를 만들지 못했다"
+assert_eq "$(jr v/g-o5 implement-plan-1-1.md)" "0" "AC7 지킬: 가운데에 끼웠다가 그대로 뺌(O5) — rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${O5Q:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${O5R:0:8})" "AC7 지킬: O5 — 끼운 커밋과 뺀 커밋이 알림 줄로 나온다"
+g checkout -q -b v/g-o5b "$GOOD" && dec "A 줄" && g commit -qm "A" && setrec "$(dl "Q 줄")" "$(dl "A 줄")" && g commit -qm "Q 를 A 앞에 끼움" && O5BQ="$(g rev-parse HEAD)" \
+  && dec "X 줄" && g commit -qm "X" && setrec "$(dl "A 줄")" "$(dl "X 줄")" && g commit -qm "Q 뺌" && O5BR="$(g rev-parse HEAD)" && g checkout -q main || no "변이 브랜치 g-o5b 를 만들지 못했다"
+assert_eq "$(jr v/g-o5b implement-plan-1-1.md)" "0" "AC7 지킬: 끼움 → 덧붙임 → 뺌(O5b) — rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${O5BQ:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${O5BR:0:8})" "AC7 지킬: O5b — 끼운 커밋과 뺀 커밋이 알림 줄로 나온다"
+g checkout -q -b v/g-o3 "$GOOD" && dec "A 줄" && dated "2030-01-01T00:00:01Z" "A" && O3A="$(g rev-parse HEAD)" \
+  && dec "X 줄" && dec "Z 줄" && dated "2030-01-01T00:00:02Z" "X · Z" \
+  && g checkout -q -b v/g-o3-side "$O3A" && swap "$I1" "「A 줄」" "「A2 줄」" && dated "2030-01-01T00:00:03Z" "옆 A→A2" \
+  && g checkout -q v/g-o3 && swap "$I1" "「X 줄」" "「Y 줄」" && dated "2030-01-01T00:00:04Z" "X→Y" \
+  && g checkout -q v/g-o3-side && swap "$I1" "「A2 줄」" "「A 줄」" && dated "2030-01-01T00:00:05Z" "옆 A2→A" \
+  && g checkout -q v/g-o3 && GIT_AUTHOR_DATE="2030-01-01T00:00:06Z" GIT_COMMITTER_DATE="2030-01-01T00:00:06Z" g merge -q --no-ff --no-edit v/g-o3-side \
+  && g checkout -q main || no "변이 브랜치 g-o3 을 만들지 못했다"
+reject g-o3 "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 옆 갈래의 고쳤다 되돌림이 본 갈래의 고침을 닫지 않는다 — 정직한 시각(O3)"
+mk_o4() {  # mk_o4 <이름> <옆 갈래 첫 커밋 시각> — A · X Z · X→Y(본) · 옆 A→A2 · 옆 A2→A · merge 를 이 차례로 만든다
+  local q
+  g checkout -q -b "v/$1" "$GOOD" && dec "A 줄" && dated "2030-02-01T00:00:10Z" "A" && q="$(g rev-parse HEAD)" \
+    && dec "X 줄" && dec "Z 줄" && dated "2030-02-01T00:00:20Z" "X · Z" && swap "$I1" "「X 줄」" "「Y 줄」" && dated "2030-02-01T00:00:30Z" "X→Y" \
+    && g checkout -q -b "v/$1-side" "$q" && swap "$I1" "「A 줄」" "「A2 줄」" && dated "$2" "옆 A→A2" \
+    && swap "$I1" "「A2 줄」" "「A 줄」" && dated "2030-02-01T00:00:40Z" "옆 A2→A" \
+    && g checkout -q "v/$1" && GIT_AUTHOR_DATE="2030-02-01T00:00:50Z" GIT_COMMITTER_DATE="2030-02-01T00:00:50Z" g merge -q --no-ff --no-edit "v/$1-side" \
+    && g checkout -q main
+}
+mk_o4 g-o4h "2030-02-01T00:00:35Z" || no "변이 브랜치 g-o4h 를 만들지 못했다"
+reject g-o4h "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 옆 갈래 고쳤다 되돌림 + 본 갈래 고침 — 시각이 만든 차례와 같음(O4h)"
+mk_o4 g-o4 "2030-02-01T00:00:25Z" || no "변이 브랜치 g-o4 를 만들지 못했다"
+reject g-o4 "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: O4h 와 같은 이력에서 옆 갈래 첫 커밋 시각만 과거로 — 판정이 시각에 기대지 않는다(O4)"
+g checkout -q -b v/g-o6 "$GOOD" && dec "A 줄" && g commit -qm "A" && swap "$I1" "「A 줄」" "「A2 줄」" && g commit -qm "A→A2" && O6A="$(g rev-parse HEAD)" \
+  && { g merge -q --no-ff --no-commit main > /dev/null 2>&1; resolve_record "$O6A"; } && g commit -qm "merge — 결정 기록 충돌을 덧붙이기로 풂" \
+  && swap "$I1" "「A2 줄」" "「A 줄」" && g commit -qm "A2→A" && O6R="$(g rev-parse HEAD)" && g checkout -q main || no "변이 브랜치 g-o6 을 만들지 못했다"
+assert_eq "$(jr v/g-o6 implement-plan-1-1.md)" "0" "AC7 지킬: 결정 줄 고침 → main merge(덧붙이기로 풂) → 되돌림(O6) — rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${O6A:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${O6R:0:8})" "AC7 지킬: O6 — 고친 커밋과 되돌린 커밋이 알림 줄로 나온다"
+g checkout -q -b v/g-o8 "$GOOD" && dec "X 줄" && dec "Z 줄" && g commit -qm "X · Z" && dropline "$(dl "Z 줄")" && g commit -qm "Z 지움" && O8D="$(g rev-parse HEAD)" \
+  && dec "Z 줄" && g commit -qm "Z 다시" && g checkout -q main || no "변이 브랜치 g-o8 을 만들지 못했다"
+assert_eq "$(jr v/g-o8 implement-plan-1-1.md)" "0" "AC7 지킬: 끝 줄을 지웠다 같은 자리에 다시 덧붙임(O8) — rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${O8D:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다" "AC7 지킬: O8 — 지운 커밋이 알림 줄로 나온다"
+g checkout -q -b v/g-o8b "$GOOD" && dec "X 줄" && dec "Z 줄" && g commit -qm "X · Z" && dropline "$(dl "X 줄")" && g commit -qm "X 지움" \
+  && dec "X 줄" && g commit -qm "X 끝에 다시" && g checkout -q main || no "변이 브랜치 g-o8b 를 만들지 못했다"
+reject g-o8b "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 가운데 줄을 지웠다 끝에 다시 덧붙여 차례를 바꿈(O8b)"
+g checkout -q -b v/g-mrev "$GOOD" && dec "A 줄" && g commit -qm "A" && MRA="$(g rev-parse HEAD)" && swap "$I1" "「A 줄」" "「A2 줄」" && g commit -qm "A→A2" && MRB="$(g rev-parse HEAD)" \
+  && g checkout -q -b v/g-mrev-side "$MRA" && put src/e1/mrev.txt "옆 갈래" && g commit -qm "옆 갈래" && g checkout -q v/g-mrev \
+  && { g merge -q --no-ff --no-commit v/g-mrev-side > /dev/null 2>&1; swap "$I1" "「A2 줄」" "「A 줄」"; } && g commit -qm "merge 안에서 A2→A 로 되돌림" && MRM="$(g rev-parse HEAD)" \
+  && g checkout -q main || no "변이 브랜치 g-mrev 를 만들지 못했다"
+assert_eq "$(jr v/g-mrev implement-plan-1-1.md)" "0" "AC7 지킬: 결정 줄 고침을 merge 커밋 안에서 되돌림 — rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${MRB:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${MRM:0:8})" "AC7 지킬: merge 안 되돌림 — 고친 커밋과 merge 가 알림 줄로 나온다"
 
 # 커밋 경계는 경로 글자와 섞이지 않는다 — 40자 hex 이름의 파일이 커밋 줄로 읽히지 않는다
 g checkout -q -b v/g-hex "$GOOD" && goal_decided && g commit -qm "목표 고침 + 결정 줄" && HA="$(g rev-parse HEAD)" \
