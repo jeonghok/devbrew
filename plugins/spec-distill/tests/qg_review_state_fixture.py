@@ -36,35 +36,7 @@ ROADMAP_TEXT = (
     "### A1 — 가\n- 의도: 가\n- 범위:\n  - 한다: x\n  - 안 한다: y\n- 의존: 없음\n"
     "- 브랜치: feature/a1\n- 묶음: A1.md\n- 경로 예약: 없음\n\n"
     "## 결정 기록\n\n## 재분해 이력\n\n- 없음\n\n## 위험 번호표\n")
-INTENT_LEAD = ("intent-critic 은 의도대로 만들었는지가 아니라 의도 자체(사용자가 고른 방향 · 기능 · "
-               "동작)가 맞는지를 점검한다. 이 절은 판정에 들지 않는다.")
-RETURN_KEYS = ("contract", "status", "reason", "reason_text", "outcome", "result_line", "none_reason",
-               "mode", "reviewed_head", "reviewed_base", "session_dir", "answers_dir",
-               "answers_dir_source", "commit", "breadth", "other_teams", "overlaps",
-               "answered_filtered")
-QUESTION_KEYS = ("n", "id", "state", "answer", "answer_text", "wrong_choice", "failure", "file",
-                 "evidence", "question", "target_source", "target_id", "label", "quote",
-                 "observation", "why", "asked_before", "changed_observation")
 HANDLING_HEAD = "## 지적마다의 처리"
-
-
-PLAIN_KEYS = ("status", "reason", "outcome", "mode", "reviewed_head", "reviewed_base", "answers_dir",
-              "answers_dir_source", "commit", "breadth", "other_teams", "state")
-_PLAIN_BAD_START = "-?:,[]{}#&*!|>'\"%@` 0123456789.+~"
-_YAML_WORDS = ("true", "false", "null", "yes", "no", "on", "off", "y", "n")
-
-
-def _q(value) -> str:
-    """글 칸 — 큰따옴표로 싼 한 줄(JSON 문자열은 YAML 로도 읽힌다). 없음은 `"-"`."""
-    return json.dumps("-" if value in (None, "") else str(value), ensure_ascii=False)
-
-
-def _scalar(value) -> str:
-    """닫힌 어휘 칸 — qg 의 `_scalar` 처럼 글자 그대로 읽히는 글은 따옴표 없이, 아니면 싼다."""
-    text = "-" if value in (None, "") else str(value)
-    plain = (text[0] not in _PLAIN_BAD_START and ": " not in text and " #" not in text
-             and "\n" not in text and not text.endswith((" ", ":")) and text.lower() not in _YAML_WORDS)
-    return text if plain else json.dumps(text, ensure_ascii=False)
 
 
 class Rig:
@@ -159,14 +131,12 @@ class Rig:
 
     # ------------------------------------------------------------ qg 가 남기는 파일
 
-    def write_result(self, folder, verdict, start, end, blocking=(), regress=(), filtered=(),
-                     wrong=(), over=(), trivia=False) -> Path:
+    def write_result(self, folder, verdict, start, end, blocking=(), regress=(), trivia=False) -> Path:
         """qg 결과 파일 `result.md` 를 `state-file-format.md` 꼴로 쓴다.
 
         `verdict` 는 `clean` · `defect` · `not-certified (<사유>[, <사유>…])` 또는 None(판정 절 없음).
         `trivia` 가 참이면 판정은 `not-certified (trivia)`. `start` 가 None 이면 범위 절이 없다.
-        `blocking` · `regress` 는 고칠 목록 줄(앞의 `- ` 없이). `filtered` · `wrong` · `over` 는
-        intent-critic 목록 — 항목이 글이면 `- ` 뒤 줄 그대로, (정체, 질문) 쌍이면 그 목록의 꼴로 짓는다.
+        `blocking` · `regress` 는 고칠 목록 줄(앞의 `- ` 없이).
         """
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
@@ -192,28 +162,6 @@ class Rig:
         for name, items in (("막는 지적", blocking), ("제안", ()), ("차등 회귀", regress)):
             out += ["### " + name, ""] + (["- " + x for x in items] or ["(없음)"]) + [""]
         out.pop()
-
-        wrong_ids = {x[0] for x in wrong if not isinstance(x, str)}
-
-        def listed(items, kind):
-            rows = []
-            for item in items:
-                if isinstance(item, str):
-                    rows.append("- " + item)
-                elif kind == "filtered":
-                    prev = "잘못 골랐다" if item[0] in wrong_ids else "의도다"
-                    rows.append("- %s · %s · docs/qg-intent-answers/%s.md — %s"
-                                % (item[0], prev, item[0], item[1]))
-                else:
-                    rows.append("- %s — %s" % (item[0], item[1]))
-            return rows
-
-        out += ["", "## intent-critic", "", INTENT_LEAD, "", "- intent-critic — 질문 없음", "",
-                "- 다른 팀 기록 없음", "", "상한 넘어 남김:"] + (listed(over, "over") or ["- 없음"])
-        if filtered:
-            out += ["", "이미 답한 질문이라 거른 질문:"] + listed(filtered, "filtered")
-        if wrong:
-            out += ["", "이미 「잘못 골랐다」 답이 있어 거른 질문:"] + listed(wrong, "wrong")
         path = folder / "result.md"
         path.write_text("\n".join(out) + "\n", encoding="utf-8")
         return path
@@ -225,48 +173,6 @@ class Rig:
         path = folder / "findings-pre-merge.yaml"
         path.write_text(json.dumps({"findings": list(findings)}, ensure_ascii=False, indent=2) + "\n",
                         encoding="utf-8")
-        return path
-
-    def write_intent_return(self, folder, questions, **head) -> Path:
-        """의도 점검의 돌려주는 꼴 3판 `intent-return.md`. `questions` 는 칸 dict 목록(`state` 는 필수).
-        `head` 로 머리 칸을 바꾼다(기본 `status: ran` · 질문이 있으면 `outcome: questions`)."""
-        folder = Path(folder)
-        folder.mkdir(parents=True, exist_ok=True)
-        values = {"contract": 3, "status": "ran", "outcome": "questions" if questions else "none",
-                  "result_line": "intent-critic — 질문 %d개" % len(questions), "mode": "range",
-                  "session_dir": str(folder), "breadth": "range", "answered_filtered": 0}
-        values.update(head)
-        lines = ["```qg-intent-return"]
-        for key in RETURN_KEYS:
-            value = values.get(key)
-            if key in ("contract", "answered_filtered", "overlaps") and type(value) is int:
-                lines.append("%s: %d" % (key, value))
-            elif key in PLAIN_KEYS:
-                lines.append("%s: %s" % (key, _scalar(value)))
-            else:
-                lines.append("%s: %s" % (key, _q(value)))
-        lines.append("questions: []" if not questions else "questions:")
-        for n, q in enumerate(questions, 1):
-            if "state" not in q:
-                raise ValueError("질문마다 state 가 있어야 한다")
-            lines.append("  - n: %d" % q.get("n", n))
-            for key in QUESTION_KEYS[1:]:
-                value = q.get(key)
-                if key == "wrong_choice":
-                    lines.append("    wrong_choice: " + ("true" if value else "false"))
-                elif key in ("answer_text", "observation", "changed_observation"):
-                    if not value:
-                        lines.append("    %s: %s" % (key, "[]" if key == "observation" else _q("-")))
-                    else:
-                        lines.append("    %s:" % key)
-                        lines += ["      - " + _q(item) for item in value]
-                elif key == "state":
-                    lines.append("    state: " + _scalar(value))
-                else:
-                    lines.append("    %s: %s" % (key, _q(value)))
-        lines.append("```")
-        path = folder / "intent-return.md"
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return path
 
     def write_handling(self, path, items, header: bool = True) -> Path:

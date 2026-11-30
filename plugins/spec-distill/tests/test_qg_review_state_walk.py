@@ -142,7 +142,6 @@ class Walk:
         else:
             self.rig.write_result(folder, "clean", rv.range_start, rv.range_end)
             self.rig.write_pre_merge(folder, [])
-        self.rig.write_intent_return(folder, [])
 
     def spawn_impl(self, return_list: list) -> str:
         name = "impl-w%d" % self.returns
