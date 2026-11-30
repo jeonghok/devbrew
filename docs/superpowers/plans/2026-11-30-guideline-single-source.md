@@ -49,6 +49,8 @@
 
 ### Task 1: 기본 브랜치를 합치고 기준을 잡는다
 
+**맡는 AC:** 없음(AC11 의 판 기준을 잡는다).
+
 계획을 쓸 때 브랜치는 `3d0d6c4d` 에서 갈라져 있고 `origin/main` 이 앞서 있다(판: plugin-audit 2.0.1 · project-init 6.0.1 · quality-gates 18.1.1 · spec-distill 10.4.0, 계획 시점). `git merge-tree` 로 충돌 없음을 확인했다.
 
 **Files:** 없음(합침 커밋만)
@@ -81,6 +83,8 @@ Expected: 11 · 0(기본 브랜치가 제목 목록 고정을 이미 걷어, 설
 ---
 
 ### Task 2: 사전 검사 스크립트가 지침을 싣는다
+
+**맡는 AC:** AC2 · AC3 · AC4 · AC9.
 
 **Files:**
 - Modify: `shared/entry/entry_preflight.py`
@@ -215,6 +219,8 @@ git ls-files -s -- 'plugins/*/references/plain-language.md'   # 넷 다 120000
 
 ### Task 3: 원본의 표시 줄과 SKILL.md 11곳의 사본을 걷고 사본 대조를 지운다
 
+**맡는 AC:** AC1 · AC5 · AC7.
+
 지우는 커밋이다 — 설계 `## 지울 테스트` 표의 승인(2026-11-30)이 이미 있다.
 
 **Files:**
@@ -256,7 +262,7 @@ git rm shared/tests/plain_language_block.py
 ```
 - <커밋 날> · shared/tests/test_plain_language_block.sh 사본 대조(「대상 도출: git 과 find 가 같은 수를 낸다」 · 「판정 모듈이 rc 0 으로 끝났다」 · 판정 모듈이 낸 대상마다의 줄) · shared/tests/plain_language_block.py(파일) · 지키던 것: SKILL.md · 명령 파일마다 지침 사본이 제목 바로 다음에 있고 원본과 바이트가 같다 · 판정: 지우기(동작이 사라져 지킬 것이 없다) · 지금 지키는 것: 없음 — 받아들임(사본이 없다. 지침이 skill 에 실리는지는 `shared/tests/test_entry_preflight.sh` 가 문다) · PR #<번호>
 ```
-`<번호>` 는 PR 을 연 뒤 채운다(「마무리」).
+`<번호>` 는 PR 을 연 뒤 채운다(Task 8).
 
 - [ ] **Step 6: 돌린다**
 
@@ -279,6 +285,8 @@ git commit -m "refactor(style): SKILL.md 11곳의 지침 사본과 사본 대조
 ---
 
 ### Task 4: 표시 줄에 기대던 처리를 걷는다
+
+**맡는 AC:** AC6.
 
 **Files:**
 - Modify: `plugins/spec-distill/tests/test_conducting_interview_stage.sh` (`skill_own_lines`)
@@ -326,6 +334,8 @@ git commit -m "test(spec-distill): 지침 표시 줄에 기대던 줄 세기와 
 
 ### Task 5: 끄는 스위치 목록의 자리를 지침이 실린 글로 잰다
 
+**맡는 AC:** AC8.
+
 **Files:**
 - Modify: `plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh` (`AC2` 앞 5,000토큰 확인)
 
@@ -351,6 +361,8 @@ git commit -m "test(qg): 끄는 스위치 목록 자리를 지침이 실린 skil
 ---
 
 ### Task 6: 문서와 판
+
+**맡는 AC:** AC10 · AC11.
 
 **Files:**
 - Modify: `plugins/quality-gates/tests/test_governance_no_capability_caps.sh` (`AC8` 양의 확인)
@@ -419,6 +431,8 @@ git commit -m "docs(plugins): 공통 지침을 사전 검사 줄이 싣는다고
 
 ### Task 7: 설치본 손 확인(AC12)
 
+**맡는 AC:** AC12.
+
 스위트가 아니라 사람 · 지휘자가 보는 확인이다. 구현 담당자가 하지 못하면 「하지 못했다 — 이유」 를 보고에 적고 지휘자에게 넘긴다(설계 AC12 — 지휘자도 못 하면 머지하지 않고 사용자에게 돌아온다).
 
 **관측 방법(계획이 정함).** 「실렸다 · 남았다 · 보였다」 는 격리 설정 폴더의 세션 기록 파일(`$CLAUDE_CONFIG_DIR/projects/*/<세션 id>.jsonl`)에서 잰다 — 기록에 실린 skill 글 안에 원본 지침의 머리 `## 사람에게 쓰는 글` 과 그 다음 줄이 감시줄 `[devbrew-entry] ok plugin=spec-distill skill=roadmap-status` 보다 앞에 있으면 「실렸다」. 압축 뒤 다시 붙은 skill 글(압축 다음의 기록 항목)에서 같은 글이 보이면 「남았다」. 모델이 사용자에게 보낸 마지막 글에 `[devbrew-guideline]` 줄이 있으면 「보였다」. 잰 명령 · 찾은 줄 수 · 세션 id 를 PR 본문에 싣는다.
@@ -445,7 +459,9 @@ git commit -m "docs(plugins): 공통 지침을 사전 검사 줄이 싣는다고
 
 ---
 
-## 마무리 — 마지막 전체 리뷰와 PR 앞
+### Task 8: 마무리 — 마지막 전체 리뷰 · 스위트 대조 · PR 앞
+
+**맡는 AC:** AC13 — 머지 전 스위트 대조(전체 스위트)는 지휘자가 한 번 돌린다. 구현 담당자는 새 실패가 나오면 고친다.
 
 - **마지막 전체 리뷰의 요청 글에 싣는 것.**
   - 설계문서 `## Acceptance Criteria` 의 AC1–AC13 을 글자 그대로 싣고, AC 마다 한 줄씩 `AC1: 구현됨 — <근거>` 꼴(판정은 구현됨 · 미룸 · 빠짐 가운데 하나)로 보고하게 한다.
