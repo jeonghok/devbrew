@@ -193,7 +193,7 @@ Law 1 낱말은 새 시험을 더하지 않는다 — 그 문장을 무는 시�
 | 항목 | 이유 | 받는 곳 |
 |---|---|---|
 | AC5 — PR 본문의 승인 표 · `docs/removed-tests.md` 12줄 끝의 `PR #<번호>` | PR 을 열기 전이다 | 지휘자 — PR 을 열 때 표를 본문에 싣고 번호를 채워 커밋한다 |
-| AC7 — CLAUDE.md Law 1 낱말 | #362 가 열려 있다(「설계」 4 의 갈래 ②) | #362 머지 뒤 한 낱말 PR(지휘자가 로드맵 밖 작업으로 적음) |
+| AC7 — CLAUDE.md Law 1 낱말 | #362 가 열려 있다(「설계」 4 의 갈래 ②) — #362 머지 뒤 지휘자가 한 낱말 PR 로 고친다(로드맵 밖 작업) | #337 |
 | AC8 — 레포 설정의 테스트 명령으로 돈 스위트 대조 | 구현 담당은 좁은 시험만 돈다 | 지휘자 — 머지 전 스위트 대조 한 번 |
 
 ## Metadata
@@ -239,8 +239,29 @@ Law 1 낱말은 새 시험을 더하지 않는다 — 그 문장을 무는 시�
 - 지휘자 할 일 · 2026-11-30 · PR 을 열 때 test_repo_defaults.py 와 docs/removed-tests.md 를 예약한 다른 로드맵 에픽을 예약 겹침 출력과 따로 찾아 알린다(spec 리뷰 2라운드 참고 1)
 - 기본값과 다르게 · 2026-11-30 · herdr 가 있지만 계획 담당자를 따로 띄운 세션이 아니라 격리 하위 agent 로 보냈다 — 지휘 세션이 격리돼 있어 에픽 worktree 를 따로 만들 수 없고 세션에 줄 자리가 없다. 지휘 세션의 worktree 는 E1 브랜치를 놓았다(detached)
 - 계획 검수 · 2026-11-30 · 계획(docs/superpowers/plans/2026-11-30-legacy-names-law1-word.md)을 통째로 읽었다 — 설계에 없던 결정(범위 · 인터페이스 · 파일 배치) 없음. 짝을 잃는 확인을 지우는 기본값은 설계의 Deferred to plan 둘째 참고에서 왔고 지우기 표의 사용자 승인을 거친다. 실행 방식은 writing-plans 가 권한 Subagent-driven. 설계 뒤 달라진 것: #357 머지로 기본 브랜치의 spec-distill 판이 10.4.0 — 계획 과제 5 가 다시 읽는다
+- 사용자 결정 · 2026-11-30 · 사라지는 시험 확인의 승인 표(12행 — 고쳐 쓰기 5 · 지우기 7)를 「승인 (권장)」 — 지휘자가 만든 질문이고 옮김 기록은 relay-1
+- 구현 돌아옴 · 2026-12-01 · 구현 담당자가 과제 1–7 을 마치고 돌아왔다(브랜치 끝 44d3b346) — 판정 9개 · AC 8개 중 구현됨 5 · 미룸 3 · 빠짐 0. 기본 브랜치는 담당자가 과제 5 에서 합친 뒤 움직이지 않아 다시 합치지 않았다. 에픽 worktree 를 지휘 세션 worktree 안쪽에 만들어 기록과 PR 을 거기서 한다
 
 ## 결정 기록
 
 - docreview 계수 — spec-distill-59ec298a/2026-11-30-legacy-names-law1-word-design-edeb2ce28a566a12 r1: advice_new=0 · advice_repeat=0 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-11-30-legacy-names-law1-word-design-edeb2ce28a566a12 r2: advice_new=2 · advice_repeat=0 · mc_preexisting_new=0
+
+## 판정
+
+### docs/superpowers/plans/2026-11-30-legacy-names-law1-word.md
+
+- Ruling: Task 1 run inline by controller — read-only commands with fixed expected values, no judgment; a subagent adds nothing — cost if wrong: none (no commit).
+- Ruling: Task 2 output gets no task-reviewer seat before the stop — no diff exists (untracked table) and the user's approval is the binding review; controller reads the table against brief before returning — cost if wrong: a table flaw reaches the user, who can ask for fixes.
+- Ruling: removed-tests.md lines end with literal 「PR #<번호>」 per plan Step 5 — no lock parses that file (git grep found none); conductor fills at PR open — cost if wrong: one-line follow-up edit.
+- Ruling: Task 4 replaces 깃 226–243 (not 226–242) and keeps 244–245 — plan brief was off by one; approved table row is 깃:241–243 — cost if wrong: a kept positive pair lost, caught by task review.
+- Ruling: Task 5 review range starts at the merge commit, not 4dde3e4eb — 4dde..HEAD would pull all of main's merged changes into a task review; merge was conflict-free and the version check is a named risk for the reviewer — cost if wrong: a silent merge mis-resolution, caught by conductor suite comparison.
+- Ruling: Task 6 executed inline by controller — branch ② is a state read with no file change; no implementer/reviewer seat — cost if wrong: none.
+- Ruling: no fix wave — the only Important is a conductor step the plan already assigns at PR open (Task 3 Step 5 「PR 을 연 뒤 채운다」), not a code defect; Minors are optional and adding an anti-goal-B test would add a check the design did not promise — cost if wrong: PR merges with placeholder PR numbers if the conductor misses it (flagged in report).
+- Ruling: declined-to-judge lines in final-review.md all accepted as outside this branch (Law 1 word 갈래 ②, docs already reviewed, suite by conductor, PR body, reservation notices, #360 version overlap rule, 미룸 table by Task 7, unknown subcommand prefix pre-existing, README never mentioned old names, leader_seat flake) — cost if wrong: one of them resurfaces at conductor's merge check.
+- Ruling: left 미룸 receivers as prose (plan Task 7 Step 2 prescribes AC7's receiver text verbatim; AC5/AC8 land on this epic's own not-yet-opened PR) rather than inventing an epic id — the rc 1 warning is passed to the conductor verbatim — cost if wrong: conductor rewrites three receiver cells to #<PR> after opening the PR.
+
+## 구현 대조 — docs/superpowers/plans/2026-11-30-legacy-names-law1-word.md
+
+- 구현 대조: 구현 대조: 경고 2개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 0개 · 받는 곳 없는 미룸 2개 · 받는 곳 검사 불가 0개 · 빠짐 0개
+- 보고: AC 8개 중 구현됨 5 · 미룸 3 · 빠짐 0
