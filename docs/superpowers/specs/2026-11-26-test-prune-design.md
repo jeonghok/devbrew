@@ -598,9 +598,9 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 - Ruling: T5 는 `tic._copy_template(_wide_repo, root)` 로 `_wide_repo_copy` 를 짓고, test_intent_wide 의 `tearDownModule` 은 `tic.tearDownModule()` 을 부른다(장부 하나 · 대조 · 지움 한 군데) — 리뷰 ⚠️: unittest 는 시험 클래스 모듈의 tearDownModule 만 부르므로 안 부르면 tic 견본(_git_repo · _wide_repo)이 TMPDIR 에 남고 대조도 안 됨 · 같은 코드를 옮겨 적으면 20줄 중복 락 위험 · 계획의 「과제 4 와 같은 꼴 · 이 파일의 tearDownModule 이 지문 대조」 를 지킨다 — 틀리면 두 모듈 상태가 엮임(같은 프로세스에서 tic 시험과 함께 돌 때 — 지금 없음).
 - Ruling: T5 Minor(지문이 ref · 브랜치 더함을 못 봄 — _other_branch)는 둔다 — 견본에 닿으려면 진입점 결함이 있어야 하고 그건 사본 확인이 잡음 · 쓰지 않는 구현 대비 금지 — 틀리면 견본 ref 오염이 조용히 남음(뒤 시험의 브랜치 목록에 영향).
 - Ruling: 리뷰 Minor 1(test_readme_sync.sh:17 「qg 락과 같은 관용구로」)은 둔다 — 표 · 계획이 정한 고침은 괄호 구절뿐이고 K2 가 spec-distill 두 파일을 쓸기에서 뺐다 — 틀리면 이력 문구 하나가 남음(PR 4 · 6 후보로 보고).
-- Ruling: removed-tests.md:48(#347 줄)의 옛 「지금 지키는 것」 은 고치지 않는다 — 원장은 그날 기준 기록, :134 가 같은 이름으로 사슬을 잇는다 — 틀리면 :48 만 읽은 사람이 지운 시험을 찾음(이름 검색으로 :134 가 함께 나옴).
+- Ruling: removed-tests.md 의 #347 줄(지운 test_retired_switches_do_not_skip 을 「지금 지키는 것」 으로 댐)은 고치지 않는다 — 원장은 그날 기준 기록, 이 PR 의 TestGate.test_retired_switches_do_not_skip 줄이 같은 이름으로 사슬을 잇는다 — 틀리면 #347 줄만 읽은 사람이 지운 시험을 찾음(이름 검색으로 이 PR 의 줄이 함께 나옴).
 - Ruling: 리뷰 Minor 1(받는 쪽은 켠 환경 trivia 를 「둘 함께」 · 블록으로만 재 「엄격한 부분집합」 보다 조금 좁음 — 변수 하나만 켠 trivia 의 줄 글자)은 고치지 않고 지휘 · PR 본문에 공시 — 받는 쪽 :92–132 는 「둠」 보안 범위라 표 밖 편집 · cmd_gate 는 환경을 읽지 않아 빈틈을 무는 변이는 꾸민 꼴뿐 · 계획 변이 넷 모두 잡힘 — 틀리면 켠 환경 전용 회귀 하나를 리뷰만 잡음.
-- Ruling: T7 Minor(removed-tests:138 앞머리 꼴이 셋과 다름)는 둔다 — 머리 꼴(한 문장) 지킴, 꼴 고르기만 — 틀릴 것 없음.
+- Ruling: T7 Minor(removed-tests 의 TestRecordSilentDrops.test_blank_input_has_no_drop_notice 줄 앞머리 꼴이 셋과 다름)는 둔다 — 머리 꼴(한 문장) 지킴, 꼴 고르기만 — 틀릴 것 없음.
 - Ruling: 계획 Step 2 기대(strip 변이에서 대표 둘도 ✗)는 틀린 기대 — garbage 는 strip 해도 낱말 아님 · BOM 은 strip 이 안 지움; 구현자가 배선 변이(return word or None)로 대표 둘 ✗2 를 보임 — 받아들임 — 틀릴 것 없음.
 - Ruling: brief 밖 양성 짝 1줄(session → "session")은 둔다 — 15개 assertIsNone 이 준비 오류로 공허해지는 것을 막는 같은 시험 안의 짝 — 틀리면 단언 1 늚.
 - Ruling: 파일이 겹치지 않는 다음 과제 구현을 앞 과제 리뷰와 겹쳐 띄운다(T9 리뷰 ∥ T10 구현) — 지금까지 리뷰가 모두 Critical/Important 0 이고 벽시계를 줄임; 고침이 생기면 그 과제 리뷰 패키지는 경로로 걸러 만든다 — 틀리면 리뷰 패키지에 남의 커밋이 섞임(경로 거르기로 막음).
