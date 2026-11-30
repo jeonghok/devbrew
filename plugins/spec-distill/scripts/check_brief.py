@@ -18,7 +18,7 @@ v0.23.0부터 brief는 payload + audit 2파일 쌍이다. `gate <payload>`는 pa
 
 이 게이트는 **Law 1 구조 자기검사**다.
 Law 2 분리 리뷰는 v0.24.0부터 그 위에 얹혔다 — 지금 `skills/reviewing-brief/`는 공유 문서
-리뷰 엔진(doc-critic 층 1 방향성 · 층 2 충실도 → doc-recritic, + codex)과 brief-readback(냉독)을
+리뷰 엔진(doc-critic 층 1 방향성 · 층 2 충실도 → doc-recritic, + codex)을
 돌린다. 즉 "brief는 분리 리뷰를 받지 않는다"는 더 이상 사실이 아니다(NG3 교정,
 Spec B AC17).
 
@@ -1541,7 +1541,7 @@ SKIP_PREFIX = "모델 판단으로 건너뜀"
 SAT_EVENT_PREFIXES = ("상한 도달 ", "판정 상한 도달 ", "조사 호출 ", SKIP_PREFIX)
 
 # 건너뜀 줄 — audit §2 의 불릿 `모델 판단으로 건너뜀 — <자리>: <이유>`. 자리마다 한 줄이다.
-SKIP_SPOTS = ("범위 조사", "맹점 조사", "포화 판정", "재비판", "codex", "읽어 보기")
+SKIP_SPOTS = ("범위 조사", "맹점 조사", "포화 판정", "재비판", "codex")
 SKIP_LINE_RE = re.compile(r"^모델 판단으로 건너뜀 — ([^:]+):(?:[ \t]+(\S.*))?$")
 SKIP_ADVISORY = "건너뜀 — {spot}: {reason} (모델 판단 — 사람이 확인할 것)"
 SPLIT_LINE_PREFIX = "분해됨 — "
@@ -1569,7 +1569,7 @@ def skip_lines(audit_text: str) -> tuple[dict[str, str], list[str]]:
         spot, reason = m.group(1), (m.group(2) or "").strip()
         if spot not in SKIP_SPOTS:
             fails.append(f"§2 Budget: 건너뜀 줄의 자리 «{spot[:40]}» 를 모른다 — "
-                         f"건너뛸 수 있는 자리는 {' · '.join(SKIP_SPOTS)} 여섯이다")
+                         f"건너뛸 수 있는 자리는 {' · '.join(SKIP_SPOTS)} 다섯이다")
         elif not reason:
             fails.append(f"§2 Budget: 건너뜀 줄 «{spot}» 의 이유가 비었다")
         elif spot in skips:
@@ -1705,7 +1705,7 @@ def skip_conflict_failures(audit_text: str) -> list[str]:
     """돌린 조사의 건너뜀 줄이 남았는가 — 남으면 실패다(돌린 조사가 사람에게 「건너뛴 것」 으로 보이지 않게).
 
     조사 자리 셋만 본다: `범위 조사` 줄 + mapper 계수 1 이상 · `포화 판정` 줄 + 포화 판정 · 사용자 종료 줄 ·
-    `맹점 조사` 줄 + 건너뜀으로 시작하지 않는 `floor:blind_spot` 근거. 리뷰 부품 셋(재비판 · codex · 읽어 보기)은
+    `맹점 조사` 줄 + 건너뜀으로 시작하지 않는 `floor:blind_spot` 근거. 리뷰 부품 둘(재비판 · codex)은
     보지 않는다 — 그 부품이 돌았는지는 이 검사가 읽는 글에 없다."""
     skips = skip_lines(audit_text)[0]
     fails: list[str] = []

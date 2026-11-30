@@ -1,6 +1,6 @@
 # Changelog
 
-## [10.3.0] — 2026-11-29
+## [10.4.0] — 2026-11-30
 
 ### Added
 - 머지 앞 qg 리뷰(첫 리뷰 · 좁은 재리뷰 · 구현이 끝난 뒤 이름으로 청한 리뷰)의 상태 스크립트 `scripts/qg_review_state.py` — 명령 일곱(`open` · `send` · `back` · `record` · `next` · `gate` · `render`)이 리뷰마다 보관 폴더의 상태 파일 하나를 만들고 옮기고 읽는다. 보내도 되는지 · 범위 · 횟수 · 다시 들어왔을 때 할 일 · 머지 준비로 가도 되는지를 스크립트가 정한다. 상태 파일의 꼴은 `scripts/qg_review_file.py`, 보관 폴더의 결과 파일 읽기는 `scripts/qg_review_archive.py` 가 맡는다. 꼴이 어긋난 상태 파일은 지우거나 고치지 않고 「읽지 못함」 으로 다뤄 관문을 닫는다.
@@ -22,6 +22,21 @@
 - 마지막 리뷰가 아닌 리뷰에 행선을 적지 않은 「잘못 골랐다」 가 남았거나, 「잘못 골랐다」 로 닫히고 「다시 구현됨」 · 「재분해 뒤 이어 감」 표시가 없는 리뷰 뒤에 리뷰가 있는 상태 파일은 「칸끼리 맞지 않음」 이다 — 스크립트가 만들지 않는 꼴(이 변경 전에 닫힌 상태)이라 관문은 닫히고 `next` 는 상태 보이기, `record` · `open` 은 받지 않는다. 관문만 닫히고 `next` 가 따라갈 줄이 없던 것을 고쳤다.
 - 머지 앞 리뷰의 qg 담당자가 미리 받은 답 밖의 질문에서 멈춰 돌아오면 `back` · `next` 보다 먼저 `record` 의 `worker_ask` 를 적는다 — `qg-review.md` 의 네 진입점(`next` 를 부르는 때 · 명령마다 부르는 때 · `## 돌아왔을 때` 의 머지 앞 문단 · `## 되돌리기` 첫머리)이 이 차례를 적는다. 전에는 `back` 을 먼저 불러 그 질문이 「지적 목록을 얻지 못함」 으로 떨어질 수 있었다. `## 돌아왔을 때` 의 머지 앞 문단은 갈래 셋(이어 부를 수 있는 담당자의 질문 — `worker_ask` → `next`, 답을 적은 뒤에는 `next` 보다 먼저 그 담당자를 이어 부르고 `--alive` 로 넘긴다 · 이어 부른 뒤에는 끝나기를 기다린다 · worktree 가 지워짐 — `back` · 질문 없이 끝남 — `back`)으로 나눴다.
 - 머지 앞 리뷰의 판정이 `not-certified` 이고 사유 목록(`reasons:`)에 리뷰할 것 없음 둘(`trivia` · `scope-empty`) 밖의 사유가 하나라도 있으면(`error-axis` · `angle-absent` · `kill-switch` · `merge-conflict` · `declaration-invalid` 등 — `scope-empty` 와 함께여도) 고칠 목록이 비어도 「지적 목록을 얻지 못함」 으로 다룬다 — 사유 「qg 가 인증하지 못했다 — <사유>」. 관문이 닫힌 채 있는 질문(다시 보낸다 · 리뷰 없이 · 멈춘다)으로 묻는다. 전에는 「얻음」 으로 보아 막는 지적 없이 관문이 열렸다.
+
+## [10.3.0] — 2026-11-29
+
+호출 이름(slash 명령 · skill 이름)은 그대로다.
+
+### Removed
+- **냉독 두 단계** — intent-sync 의 seed 냉독(마지막 라운드 게이트 뒤 `seed-readback` 산문을 게이트 앞 글과 audit `## 4.` 에 싣던 것)과 reviewing-brief 의 brief 냉독(`brief-readback` 요약을 brief 와 대조해 G1–G7 로 가르던 것). 사용자가 정한 제거라 deprecation 창 없이 지운다.
+- agent `seed-readback` · `brief-readback`, 스크립트 `scripts/build_brief_inline_blob.py`.
+- 건너뜀 자리 「읽어 보기」 와 `context-build` 끝맺음 B-S 의 「읽어 보기」 되돌리기 갈래. 옛 audit 에 `모델 판단으로 건너뜀 — 읽어 보기: …` 줄이 남아 있으면 구조 검사(`check_brief.py`)가 모르는 자리로 거절한다. 업그레이드 전에 시작해 아직 진행 중인 context-build 면 그 줄을 상태 파일의 `## audit §2 대기 줄` 블록에서 지운다 — 끝맺음이 audit §2 를 그 블록에서 다시 지어서, audit 에서만 지우면 줄이 되살아난다. 상태 파일이 없는 옛 brief 면 audit 에서 그 줄을 지우면 된다.
+- brief 경고 원장의 이름표 `readback`(component · axis). 옛 원장의 `readback` 기록은 그대로 읽히고 이름 그대로 보인다.
+- seed 쪽에서 「다시 검증할 것 —」 문단이 빠졌을 때 그 사실을 알리던 자리(냉독이 유일했다). 문단을 쓰라는 지시는 그대로다.
+
+### Changed
+- reviewing-brief 가 Step B 로 넘기는 산출물이 둘(엔진 게이트 결과 · degrade)이다. `finishing.md` B-2 게이트 앞 글 목록도 넷(리뷰 게이트 결과 · 남은 항목 · 경고 · 건너뛴 것)이다.
+- seed audit 절 이름 `## 4. 비평과 냉독` 은 절 경계의 근거(`seed_review_log.py` `AUDIT_HEADINGS`)라 그대로 둔다 — 그 절에는 이제 엔진 산출물만 들어간다.
 
 ## [10.2.0] — 2026-11-29
 

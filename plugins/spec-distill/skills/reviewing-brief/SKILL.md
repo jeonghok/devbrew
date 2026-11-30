@@ -5,7 +5,7 @@ description: >
   document-review engine. It runs the brief's entry gates (check_brief.py gate ·
   check_verbatim_coverage.py), assembles the payload+audit bundle, runs engine rounds with the
   brief profile (snapshot → kill switch → detection → codex → anonymize → re-critique →
-  freeze-check and routing → gate) inside a single turn, then a cold readback, and returns the
+  freeze-check and routing → gate) inside a single turn, and returns the
   gate result to the context-build stage's Step B proceed gate.
 metadata:
   cost_class: medium
@@ -30,7 +30,7 @@ user-invocable: false
 <!-- plain-language:end -->
 
 이 skill 은 진입 껍데기다. 한 라운드의 절차는 공유 엔진이 갖고 있고, 여기 남는 것은 이 자리의
-것 — 호출자 계약 · 진입 게이트 · 번들 · 프로필 · dispatch 둘 · 게이트 · 냉독 · degrade 채널 — 뿐이다.
+것 — 호출자 계약 · 진입 게이트 · 번들 · 프로필 · dispatch 둘 · 게이트 · degrade 채널 — 뿐이다.
 
 ## 입력
 
@@ -190,16 +190,15 @@ STATE_DIR="$(python3 "$PR/scripts/docreview_state.py" state-dir-for --root "$ROO
 
 ## 건너뜀 — 모델 판단
 
-나누지 않은 작은 일의 brief 면 이 자리의 부품 셋 — 재비판 · codex · 읽어 보기(냉독) — 을 이유를 적고 건너뛸 수 있다. 탐지(첫 검토)는 건너뛰지 않는다 —
+나누지 않은 작은 일의 brief 면 이 자리의 부품 둘 — 재비판 · codex — 을 이유를 적고 건너뛸 수 있다. 탐지(첫 검토)는 건너뛰지 않는다 —
 리뷰 전체를 건너뛰면 쓴 쪽이 스스로 통과시킨다(Law 2). brief §7 에 `분해됨 — ` 줄이 있으면(나눈 일) 아무것도 건너뛰지 않는다 — 구조 게이트가 그 규칙을 받친다.
 
-- **기록.** 건너뛰는 그 라운드에 상태 파일(`$STATE`) 본문 `## audit §2 대기 줄` 에 `- 모델 판단으로 건너뜀 — <재비판 | codex | 읽어 보기>: <이유>` 한 줄을 더한다.
+- **기록.** 건너뛰는 그 라운드에 상태 파일(`$STATE`) 본문 `## audit §2 대기 줄` 에 `- 모델 판단으로 건너뜀 — <재비판 | codex>: <이유>` 한 줄을 더한다.
   줄은 자리마다 하나이고 마지막 라운드의 사실을 말한다 — 그 자리의 줄이 이미 있으면 이유만 바꿔 쓰고, 앞 라운드에서 건너뛴 부품을 이번 라운드에 돌렸으면 그 줄을 지운다.
   이 줄은 호출자(`finishing.md` B-A 끝)가 audit §2 를 다시 지어 구조 게이트에 닿게 하고 끝 질문 앞에서 사용자에게 보인다.
 - **재비판** — 6단계 dispatch 를 하지 않고 7단계 라우팅을 `--recritic` 대신 `--recritic-skipped` 로 돌린다(엔진에 있는 길). 엔진이 재비판이 돌지 않았다는 경고를 낸다.
 - **codex** — codex 펜스를 통째로 건너뛰지 않고 그대로 돌린다. 펜스 머리의 `DEVBREW_MODEL_SKIP_EOF` 두 줄 사이 빈 줄을 이유 한 줄로 바꿔 돌린다 — 따옴표로 감싸지 않고 글자 그대로, 그 밖의 줄은 고치지 않는다(이유에 그 구분 줄과 똑같은 줄을 쓰지 않는다).
   펜스가 직전 산출물을 지운 뒤 러너만 부르지 않는다. 펜스가 `(reason: model_skip)` 을 냈을 때만 건너뜀 줄을 더한다 — 다른 사유가 나왔으면 모델이 건너뛴 라운드가 아니다.
-- **읽어 보기** — `## 냉독` 을 돌리지 않고 Step B 로 넘기는 둘째 항목에 「읽어 보기를 건너뛰었다 — <이유>」 를 싣는다.
 - 끄기 스위치로 꺼진 부품에는 건너뜀 줄을 쓰지 않는다 — 스위치가 끈 것과 모델이 건너뛴 것은 다른 사실이고, 스위치 쪽은 지금의 degrade 기록이 말한다. 그 기록은 그대로 남긴다.
 - 건너뛴 것을 나중에 돌리는 길은 호출자의 `#### B-S` 가 정한다.
 
@@ -693,7 +692,7 @@ python3 "$PR/scripts/docreview_state.py" ask-material --state-dir "$STATE_DIR" -
 **승인 게이트 2단계(진행 옵션 넷)는 이 skill 이 띄우지 않는다.** 진행 결정은 호출자
 `context-build` 종료 Step B 의 몫이다 — 같은 공통 계약(`proceed-gate.md`)을 쓰는 그 게이트가
 확정 후보와 함께 한 번에 묻는다. 1단계가 닫히면(두 단계가 아니면 승인 게이트에 도달한 그 시점에)
-`## 냉독` 을 돌리고 `## Step B 로 돌아간다` — 1단계의 「진행 옵션으로」가 그 전환이다.
+`## Step B 로 돌아간다` — 1단계의 「진행 옵션으로」가 그 전환이다.
 
 - **finding 은 hard gate 다**(충실도·방향성 둘 다) — 미적용·상향된 `fix` 나 열린·채택만 된 `decide` 가 하나라도
   남으면 승인 게이트가 열리지 않는다(상한·stagnation 전 — 엔진의 `approval_ready`). 상한에 닿으면 열린 채로
@@ -711,79 +710,19 @@ python3 "$PR/scripts/docreview_state.py" ask-material --state-dir "$STATE_DIR" -
   게이트를 거치지 않는 예외 경로(진입 게이트 차단 · 엔진 상태 디렉토리 없음 · 엔진 init 거부 ·
   번들 실패)면 record 와 명시적 advisory 단락을 동반하고 Step B 로 돌아간다. 조용한 종료는 금지다.
 
-## 냉독 — 엔진 밖, advisory
-
-`brief-readback` 은 리뷰가 아니라 가독성 **측정**이라 finding 계약 밖이다 — 출력은 라우팅되지 않고
-Step B 텍스트에 advisory 로 붙는다. 문서가 더 이상 바뀌지 않는 시점, 곧 마지막 라운드의 게이트
-1단계가 닫힌 뒤 한 번 돈다. 하류가 읽는 것이 payload 이므로 번들이 아니라 payload 만 싣는다.
-
-```bash
-PR="${CLAUDE_PLUGIN_ROOT}"; [ -n "$PR" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-case "${PAYLOAD:-}" in ""|/*) ;; *) PAYLOAD="$(pwd)/$PAYLOAD" ;; esac
-case "${AUDIT:-}" in ""|/*) ;; *) AUDIT="$(pwd)/$AUDIT" ;; esac
-harness_sid="$(python3 "$PR/scripts/state_path.py" session-id || true)"; ROOT="$(python3 "$PR/scripts/state_path.py" state-root-for "${PAYLOAD:-}" || true)"
-STATE="${PAYLOAD:+${PAYLOAD%.md}.state.md}"   # degrade 원장 — 그 컨텍스트 쌓기의 상태 파일
-STATE_DIR="$(python3 "$PR/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)"   # 엔진 상태 — 이 payload 만의 디렉토리
-[ -z "${STATE_DIR:-}" ] || python3 "$PR/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
-[ -z "${PAYLOAD:-}" ] || { rb_top="$(python3 "$PR/scripts/state_path.py" payload-root "$PAYLOAD")" && python3 "$PR/scripts/state_path.py" path-inside --root "$rb_top" "$PAYLOAD" ${AUDIT:+"$AUDIT"} "$STATE"; } || { echo "[spec-distill] brief · audit · 상태 파일 중 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}') — 그 경로들에 쓰지 않고 멈춘다. record 를 남기지 않고 이 사유를 Step B 게이트 앞 글에 싣는다." >&2; exit 1; }
-DEGRADE_FALLBACK_FILE="${STATE_DIR:+$STATE_DIR/brief-degrade-fallback.txt}"   # 원장 자리를 만들지 않는다 — 원장 열기 전이면 아래 줄이 임시 폴더로 보낸다
-python3 "$PR/scripts/nofollow_write.py" append --out "${DEGRADE_FALLBACK_FILE:-/nonexistent/brief-degrade}" </dev/null 2>/dev/null || DEGRADE_FALLBACK_FILE="${TMPDIR:-/tmp}/brief-degrade-fallback.${harness_sid:-nosid}.txt"
-BUNDLE="${STATE_DIR:+$STATE_DIR/brief-bundle.md}"
-blob_rc=0; BLOB="$(python3 "$PR/scripts/build_brief_inline_blob.py" "$PAYLOAD")" || blob_rc=$?
-```
-
-`blob_rc == 2`(payload 부재 · 읽기 실패)와 그 외 non-zero 는 `2`와 동일하게 취급 — dispatch 하지 않고
-record(`readback` / `readback` / `unavailable`)를 남긴다(빈 문서의 냉독은 그럴듯한 무내용 요약을 낸다).
-`blob_rc == 3` 이면 본문에 audit 파일명이 남아 있다 — dispatch 하되 gap 판정을 **신뢰도 하향**으로 읽는다.
-
-```javascript
-Agent({
-  description: "Brief cold readback",
-  subagent_type: "spec-distill:brief-readback",
-  // **처분** — consumer=human · fail-open · disclosure=verification_status
-  prompt: `Read this document cold and say back, in plain prose, what you
-understood: what it is trying to do, what is settled and what is still open, and
-what happens next. Nothing else.
-
-<document>
-${BLOB}
-</document>`
-})
-```
-
-프롬프트에 판정 기준·출력 형식·검사 항목을 **주지 않는다** — 형식 자체가 오염원이다. 출력이 비거나
-실패하면 record(`readback` / `readback` / `unavailable`)를 남긴다 — 「gap 0」으로 읽지 않는다.
-
-받은 산문 요약을 payload 의 §0/§1/§2/§3/§7 과 대조해 gap 을 분류한다. **여섯 클래스와 「그 밖」**이다:
-
-| # | gap 클래스 | 판정 |
-|---|---|---|
-| G1 | **미결을 확정으로 읽음** — §3 OQ 항목을 결정된 것으로 요약 | 요약에 그 OQ 가 결정으로 등장 |
-| G2 | **확정을 미결로 읽음** — `status: confirmed` 항목을 열린 것으로 요약 | 요약에 그 제약이 미결/후보로 등장 |
-| G3 | **최상위 제약 누락** — 최상위 항목의 내용이 요약에 없음 | 해당 id 의 내용이 요약에 부재 |
-| G4 | **Goal ↔ Non-goal 반전** — §1 의 Non-goal 을 goal 로(또는 역) 요약 | 방향이 뒤집힌 서술 존재 |
-| G5 | **다음 행동 오독** — §7 Next Action 과 다른 다음 단계를 서술 | 요약의 next step ≠ §7 |
-| G6 | **상태 표기와 본문 서술의 불일치** — 같은 항목을 frontmatter/표와 본문 산문이 다르게 말함 | 요약이 두 서술 중 한쪽만 담고, 나머지가 payload 에 그대로 있음 |
-| G7 | **그 밖** — 위 여섯에 들지 않지만 요약이 payload 와 다르게 읽은 곳 | 어느 클래스에도 맞지 않는 어긋남 — 무엇이 다른지 한 줄로 |
-
-G1–G7 **전부 0건**이면 readback pass. 1건 이상이면 그 항목을 **세 조각**으로 넘긴다 — *어느 클래스 /
-요약의 어느 문장 / payload 의 어느 절*. 판정은 advisory 다: 프레시 에이전트는 잘못 재구성된 payload 도
-정확히 요약할 수 있어 hard verdict 로 쓰면 false block 이 난다.
-
 ## Step B 로 돌아간다
 
-`context-build` 종료 Step B 의 proceed 게이트에 셋을 싣는다:
+`context-build` 종료 Step B 의 proceed 게이트에 둘을 싣는다:
 
 1. **엔진 게이트 결과** — 마지막 `gate --render` 전문 · 승인 게이트에 도달한 사유(열린 것 없음 · 상한 ·
    stagnation · 「미검증」 — 「미검증」은 마지막 요약의 `approval_label` 과 사유 `unverified` 그대로) · 리뷰 완료 여부(마지막 요약의 `round_reviewed` —
    거짓이면 `unreviewed_reason` 과 함께) · 1단계에서의 사용자 선택 · 열린 채 남은 항목(`ask`·`decide`)과 미반영
    findings 목록(각각 이유와 함께).
-2. **냉독 요약 전문 + gap 목록**(세 조각), 또는 냉독이 돌지 못한 사유.
-3. **degrade** — 아래 채널 전부를 한 줄씩.
+2. **degrade** — 아래 채널 전부를 한 줄씩.
 
-**다음 단계 질문의 두 줄 — 돌아가기 직전에 한 번.** 냉독이 끝난 뒤(`## 건너뜀 — 모델 판단` 으로 냉독을 건너뛰었으면 그 자리에서) Step B 로 돌아가기 직전에 `## 게이트` 의 질문 재료 펜스를 한 번 더 돈다 — 두 인자의 대입 줄과 `channel_lines` 대입(아래 `## degrade 채널` 의 brief 경고 원장 줄 전체)을 붙인다. Step B 의 다음 단계 질문의 경고 줄과 「전문」 줄은 이 출력에서 받으므로, 그 「상태」 · 「전문」 줄을 위 셋과 함께 넘긴다. 질문으로 뜨는 행이 없으면 펜스는 머리 줄(「질문으로 뜨는 행 없음 — …」)과 그 두 줄만 낸다. Step B 의 참고 목록 펜스(B-A)가 표지를 풀기 때문에 이 한 번이 표지를 푸는 펜스보다 먼저 돈 마지막 출력이다 — B-A 뒤에는 이 펜스를 돌리지 않고, 그 때문에 원장 열기를 다시 돌리지도 않는다. 호출자의 `#### B-S` 가 건너뛴 읽어 보기를 나중에 `## 냉독` 만 돌릴 때도 같다 — 앞서 받은 두 줄을 쓴다.
+**다음 단계 질문의 두 줄 — 돌아가기 직전에 한 번.** 마지막 게이트가 닫힌 뒤 Step B 로 돌아가기 직전에 `## 게이트` 의 질문 재료 펜스를 한 번 더 돈다 — 두 인자의 대입 줄과 `channel_lines` 대입(아래 `## degrade 채널` 의 brief 경고 원장 줄 전체)을 붙인다. Step B 의 다음 단계 질문의 경고 줄과 「전문」 줄은 이 출력에서 받으므로, 그 「상태」 · 「전문」 줄을 위 둘과 함께 넘긴다. 질문으로 뜨는 행이 없으면 펜스는 머리 줄(「질문으로 뜨는 행 없음 — …」)과 그 두 줄만 낸다. Step B 의 참고 목록 펜스(B-A)가 표지를 풀기 때문에 이 한 번이 표지를 푸는 펜스보다 먼저 돈 마지막 출력이다 — B-A 뒤에는 이 펜스를 돌리지 않고, 그 때문에 원장 열기를 다시 돌리지도 않는다.
 
-돌아가기 전에 같은 셋을 audit(`$AUDIT`) §5 의 `### brief 리뷰 (reviewing-brief — 문서 리뷰 엔진)` 에 템플릿
+돌아가기 전에 같은 둘을 audit(`$AUDIT`) §5 의 `### brief 리뷰 (reviewing-brief — 문서 리뷰 엔진)` 에 템플릿
 줄 모양대로 한 줄씩 채운다 — 기록이지 게이트가 아니다. 결정 자체는 엔진이 `## 8. 리뷰 결정` 에 이미 썼다.
 
 참고(advisory) 목록은 이 skill 이 보이지 않는다 — 엔진 `advice` 원장에 쌓인 참고 항목(overdesign — 방향은 라운드 게이트로 간다)은 호출자
@@ -800,7 +739,7 @@ Step B(`context-build` `finishing.md` 의 `#### B-A`)가 끝에서 한 번 보�
   게이트 앞 글에는 이 첫 줄을 그대로 쓰고 `advisory[]` 원문을 다시 늘어놓지 않는다. 질문의 경고 줄은
   엔진의 상태 줄과 다른 채널의 짧은 줄을 이은 것이다 — 개수를 더하지 않는다. 렌더 첫 줄의 끝 문구(이상 없음 · 경고 없음 · 경고 K개)는 문서 리뷰 엔진 몫의 결론이다. 다른 채널에 경고가 있으면 첫 줄 아래에 그 줄들을 따로 쓴다.
 - 이 자리의 둘 — `brief_review_state.py get "$STATE"` 의 `brief_review_degradations`(진입 게이트 강등 ·
-  번들 위생 미달 · 냉독 실패 · 원장 기록 불가처럼 엔진 밖의 사건) · 그 기록이
+  번들 위생 미달 · 원장 기록 불가처럼 엔진 밖의 사건) · 그 기록이
   실패했을 때의 `$DEGRADE_FALLBACK_FILE` 줄들(머리가 매 호출 같은 파일로 다시 도출한다).
 
 그리고 매번 싣는 한 줄(경고가 아니라 질문의 경고 줄에는 싣지 않는다) — `웹: Claude <doc-critic-web | doc-critic(DISABLE_WEB) | doc-critic(프로필 판독 불가)> ·

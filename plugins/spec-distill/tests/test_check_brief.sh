@@ -2904,7 +2904,7 @@ out="$(irr_run fresh_after)"; rc=$?
   && ok "AC9 fresh_after(양성 대조): 확인 꼬리를 연결 뒤에 두면 red «결정 연결 없음»" \
   || { no "AC9 fresh_after: 연결 뒤 꼬리가 통과했거나 사유가 다르다 (rc=${rc})"; printf '    %s\n' "$out"; }
 # --- F4(설계 2026-11-15-front-stage-exit §2 · AC4–AC7): audit §2 의 건너뜀 줄 ------------------------
-# 줄 꼴은 `- 모델 판단으로 건너뜀 — <자리>: <이유>`, 자리는 여섯이다. 정상 쌍을 $TMPD 로 복사해 줄 하나씩만 바꾼다.
+# 줄 꼴은 `- 모델 판단으로 건너뜀 — <자리>: <이유>`, 자리는 다섯이다. 정상 쌍을 $TMPD 로 복사해 줄 하나씩만 바꾼다.
 # rc 만 보지 않는다 — 실패는 사유 글자를, 통과는 advisory 글자(JSON `advisories` 와 stderr 둘 다)와 그 개수를 함께 본다.
 SKP='모델 판단으로 건너뜀'
 SKROAD='분해됨 — docs/superpowers/roadmaps/2026-11-15-sample/roadmap.md'
@@ -2995,7 +2995,7 @@ skip_fail() {  # $1 = stem, $2 = 라벨, $3 = 건너뜀 advisory 수, $4… = �
 }
 
 SKEV="${SKP} — 고칠 파일이 하나뿐이라 맹점 조사를 돌리지 않았다"
-skip_base() {  # $1 = stem, $2 = 자리 — 그 조사를 실제로 건너뛴 audit 꼴로 맞춘다(조사 자리 셋. 리뷰 부품 셋은 그대로 둔다)
+skip_base() {  # $1 = stem, $2 = 자리 — 그 조사를 실제로 건너뛴 audit 꼴로 맞춘다(조사 자리 셋. 리뷰 부품 둘은 그대로 둔다)
   case "$2" in
     "범위 조사") skip_edit "$1" "mapper=0" ;;
     "포화 판정") skip_edit "$1" nosat ;;
@@ -3007,9 +3007,9 @@ skip_base() {  # $1 = stem, $2 = 자리 — 그 조사를 실제로 건너뛴 au
 ac3_pair sk_ctl
 skip_pass sk_ctl "양성 대조: 건너뜀 줄 없는 정상 쌍"
 
-# (1) 자리 여섯 × 문법 넷 + 나눈 일 — AC4 · AC6 · advisory
+# (1) 자리 다섯 × 문법 넷 + 나눈 일 — AC4 · AC6 · advisory
 skn=0
-for sp in "범위 조사" "맹점 조사" "포화 판정" "재비판" "codex" "읽어 보기"; do
+for sp in "범위 조사" "맹점 조사" "포화 판정" "재비판" "codex"; do
   skn=$((skn + 1)); st="sk${skn}"
   ac3_pair "${st}_ok"; skip_base "${st}_ok" "${sp}"; skip_edit "${st}_ok" "add=- ${SKP} — ${sp}: 고칠 파일이 하나뿐인 작은 일"
   skip_pass "${st}_ok" "「${sp}」 줄 하나" "$(skip_adv "${sp}" '고칠 파일이 하나뿐인 작은 일')"
@@ -3032,7 +3032,7 @@ done
 
 # (2) 문법 — 자리 집합 밖 · 형식 밖. 리뷰의 탐지는 건너뛸 수 있는 자리가 아니다.
 skn=0
-for bad in "탐지" "Codex" "범위조사"; do
+for bad in "탐지" "Codex" "범위조사" "읽어 보기"; do
   skn=$((skn + 1)); ac3_pair "sk_unk${skn}"; skip_edit "sk_unk${skn}" "add=- ${SKP} — ${bad}: 작은 일"
   skip_fail "sk_unk${skn}" "모르는 자리 「${bad}」" 0 "건너뜀 줄의 자리 «${bad}» 를 모른다"
 done
@@ -3046,9 +3046,9 @@ ac3_pair sk_star; skip_edit sk_star "add=* ${SKP} — codex: 작은 일"
 skip_pass sk_star "«*» 불릿 건너뜀 줄" "$(skip_adv codex '작은 일')"
 # 여러 줄 — 줄마다 advisory 한 줄, §2 에 적힌 순서대로.
 ac3_pair sk_multi
-skip_edit sk_multi "add=- ${SKP} — 읽어 보기: 셋째" "add=- ${SKP} — codex: 둘째" "add=- ${SKP} — 재비판: 첫째"
-skip_pass sk_multi "리뷰 부품 셋" "$(skip_adv 재비판 첫째)" "$(skip_adv codex 둘째)" "$(skip_adv '읽어 보기' 셋째)"
-assert_eq "$(grep '^건너뜀 — ' <<<"$adv")" "$(printf '%s\n%s\n%s' "$(skip_adv 재비판 첫째)" "$(skip_adv codex 둘째)" "$(skip_adv '읽어 보기' 셋째)")" \
+skip_edit sk_multi nosat "add=- ${SKP} — 포화 판정: 셋째" "add=- ${SKP} — codex: 둘째" "add=- ${SKP} — 재비판: 첫째"
+skip_pass sk_multi "건너뜀 줄 셋" "$(skip_adv 재비판 첫째)" "$(skip_adv codex 둘째)" "$(skip_adv '포화 판정' 셋째)"
+assert_eq "$(grep '^건너뜀 — ' <<<"$adv")" "$(printf '%s\n%s\n%s' "$(skip_adv 재비판 첫째)" "$(skip_adv codex 둘째)" "$(skip_adv '포화 판정' 셋째)")" \
   "F4/건너뜀: advisory 는 §2 에 적힌 순서대로 나온다"
 
 # (3) 범위 조사 — `coverage-mapper 0` 은 `범위 조사` 줄이 있을 때만 통과한다(AC5). 줄만 지우면 실패한다.
@@ -3157,7 +3157,7 @@ done
 ac3_pair sk_split_bad; skip_edit sk_split_bad "p7=${SKROAD}" "add=- ${SKP} — 탐지: 작은 일"
 skip_fail sk_split_bad "나눈 일 + 문법이 틀린 건너뜀 줄" 0 '건너뜀 줄: 나눈 일은 건너뛸 수 없다' '건너뜀 줄의 자리 «탐지» 를 모른다'
 
-# (8) 돌린 조사의 건너뜀 줄이 남으면 실패한다 — 그 줄만 지우면 통과한다. 리뷰 부품 셋에는 이 검사가 없다((1) 의 통과 칸).
+# (8) 돌린 조사의 건너뜀 줄이 남으면 실패한다 — 그 줄만 지우면 통과한다. 리뷰 부품 둘에는 이 검사가 없다((1) 의 통과 칸).
 SKCF_MAP='건너뜀 줄: §2 Budget: `범위 조사` 건너뜀 줄이 있는데 mapper 줄이 coverage-mapper'
 SKCF_SAT='건너뜀 줄: §2 Budget: `포화 판정` 건너뜀 줄이 있는데 포화 판정 · 사용자 종료 줄이'
 SKCF_BS='건너뜀 줄: §2 Budget: `맹점 조사` 건너뜀 줄이 있는데 audit §1 의 floor:blind_spot 근거가 「모델 판단으로 건너뜀」 으로 시작하지 않는다 — 맹점 조사를 돌렸으면 그 건너뜀 줄을 지운다'
@@ -3204,7 +3204,7 @@ for form in "* " "  - " "  * "; do
   skip_pass "${st}_bs" "「${form}」 꼴 「맹점 조사」 줄 + 건너뜀 근거" "$(skip_adv '맹점 조사' '작은 일')"
   ac3_pair "${st}_cf"; skip_edit "${st}_cf" "add=${form}${SKP} — 범위 조사: 작은 일"
   skip_fail "${st}_cf" "「${form}」 꼴 「범위 조사」 줄 + coverage-mapper 1" 1 "${SKCF_MAP} 1 이다"
-  ac3_pair "${st}_split"; skip_edit "${st}_split" "p7=${SKROAD}" "add=${form}${SKP} — 읽어 보기: 작은 일"
+  ac3_pair "${st}_split"; skip_edit "${st}_split" "p7=${SKROAD}" "add=${form}${SKP} — codex: 작은 일"
   skip_fail "${st}_split" "「${form}」 꼴 건너뜀 줄 + 나눈 일" 1 '건너뜀 줄: 나눈 일은 건너뛸 수 없다'
 done
 # 이유 글의 판정 줄 글자는 판정 줄을 대신 지지 않는다 — 진짜 판정 줄도 `포화 판정` 건너뜀 줄도 없으면 여전히 「줄 없음」 이다.
