@@ -224,7 +224,7 @@ class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해�
 
     def test_received_line_limits(self):   # 받은 뒤 바뀜이 보지 못하는 것 · 세는 것
         s10 = self.doc("## §10 단계 계산")
-        self.assertIn("merge 커밋 안에서 손으로 고친 것은 보지 못한다", s10)
+        self.assertIn("merge 커밋 안에서 손으로 고친 것(자동 merge 결과와 다른 것 — 충돌 풀이도 든다)은 센다", s10)
         self.assertIn("기본 브랜치에 닿지 않은 다른 에픽 브랜치를 합치면", s10)
 
     def test_result_check_edges(self):   # 빈 범위는 검사 불가 · 거절과 검사 불가가 함께면 3 · 다 읽지 못한 결과 파일 · 펜스

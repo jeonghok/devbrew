@@ -254,13 +254,13 @@ class Git:
         return sorted(p[len(prefix):] for p in out.split("\0") if p.startswith(prefix))
 
     def touched(self, tip: str, excludes: list, paths: list):
-        """tip 에서 닿고 excludes 의 어느 커밋에서도 닿지 않는 merge 아닌 커밋이 paths 아래에서 바꾼 파일(정렬 · 겹침 없음).
+        """tip 에서 닿고 excludes 의 어느 커밋에서도 닿지 않는 커밋(merge 커밋은 자동 merge 결과와의 차이)이 paths 아래에서 바꾼 파일(정렬 · 겹침 없음).
         paths 는 레포 뿌리 기준 · 글자 그대로의 경로다(폴더면 그 아래 전부 — cwd 와 무관하다).
         paths 가 비면 git 을 부르지 않고 []. 실패하면 failures 에 남기고 None.
         이 호출의 환경에서만 LITERAL_PATHSPEC_OFF 를 뺀다(다른 git 호출의 환경은 그대로)."""
         if not paths:
             return []
-        rc, out, err = self.run_err("log", "--no-merges", "--full-history", "--no-renames", "--format=", "--name-only", "-z",
+        rc, out, err = self.run_err("log", "--diff-merges=remerge", "--full-history", "--no-renames", "--format=", "--name-only", "-z",
                                     tip, *["^" + e for e in excludes if e], "--", *_top_literal(paths),
                                     env=self.pathspec_env())
         if rc != 0:

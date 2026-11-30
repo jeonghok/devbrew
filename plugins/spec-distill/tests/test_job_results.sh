@@ -345,5 +345,7 @@ assert_eq "$(rcpt v/merged "$LINE_GOOD")" "받음||implement-plan-1-1.md" "받�
 g checkout -q -b e2side main && put src/e1/q.txt "다른 에픽이 머지 전에 고친 자리" && g commit -qm "다른 에픽" && g checkout -q main
 g checkout -q -b v/epic-merge "$GOOD" && g merge -q --no-ff --no-edit e2side && g checkout -q main
 assert_eq "$(rcpt v/epic-merge "$LINE_GOOD" | cut -d'|' -f1,2)" "낡음|받은 뒤 바뀜: implement-plan-1-1.md — src/e1/q.txt" "받음: 기본 브랜치에 없는 다른 브랜치를 합친 변경은 받은 뒤 바뀜이다(Q6)"
+g checkout -q -b v/merge-hand "$GOOD" && g merge -q --no-ff --no-commit main && put src/e1/h.txt "merge 안에서 손으로 고친 고칠 자리" && g commit -qm "merge 안 손 고침" && g checkout -q main
+assert_eq "$(rcpt v/merge-hand "$LINE_GOOD" | cut -d'|' -f1,2)" "낡음|받은 뒤 바뀜: implement-plan-1-1.md — src/e1/h.txt" "AC7 받음: merge 안에서 고칠 자리를 손으로 고치면 받은 뒤 바뀜(b5)"
 
 finish
