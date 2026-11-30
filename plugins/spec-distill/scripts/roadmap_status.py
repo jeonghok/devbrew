@@ -256,7 +256,7 @@ class Git:
     def touched(self, tip: str, excludes: list, paths: list):
         """tip 에서 닿고 excludes 의 어느 커밋에서도 닿지 않는 커밋(merge 커밋은 자동 merge 결과와의 차이)이 paths 아래에서 바꾼 파일(정렬 · 겹침 없음).
         paths 는 레포 뿌리 기준 · 글자 그대로의 경로다(폴더면 그 아래 전부 — cwd 와 무관하다).
-        paths 가 비면 git 을 부르지 않고 []. 실패하면 failures 에 남기고 None.
+        paths 가 비면 git 을 부르지 않고 []. 실패하면(rc 가 0 이 아니거나 rc 0 이어도 표준 오류가 있으면) failures 에 남기고 None.
         이 호출의 환경에서만 LITERAL_PATHSPEC_OFF 를 뺀다(다른 git 호출의 환경은 그대로)."""
         if not paths:
             return []
@@ -264,6 +264,9 @@ class Git:
                                     tip, *["^" + e for e in excludes if e], "--", *_top_literal(paths),
                                     env=self.pathspec_env())
         if rc != 0:
+            self.fail("log", rc, err)
+            return None
+        if err.strip():   # remerge 는 .git/objects 에 임시 폴더를 못 만들어도 rc 0 · 빈 출력으로 끝난다 — 표준 오류가 있으면 읽지 못한 것이다
             self.fail("log", rc, err)
             return None
         return sorted({p.lstrip("\n") for p in out.split("\0") if p.lstrip("\n")})

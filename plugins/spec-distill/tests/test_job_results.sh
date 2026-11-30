@@ -347,5 +347,12 @@ g checkout -q -b v/epic-merge "$GOOD" && g merge -q --no-ff --no-edit e2side && 
 assert_eq "$(rcpt v/epic-merge "$LINE_GOOD" | cut -d'|' -f1,2)" "낡음|받은 뒤 바뀜: implement-plan-1-1.md — src/e1/q.txt" "받음: 기본 브랜치에 없는 다른 브랜치를 합친 변경은 받은 뒤 바뀜이다(Q6)"
 g checkout -q -b v/merge-hand "$GOOD" && g merge -q --no-ff --no-commit main && put src/e1/h.txt "merge 안에서 손으로 고친 고칠 자리" && g commit -qm "merge 안 손 고침" && g checkout -q main
 assert_eq "$(rcpt v/merge-hand "$LINE_GOOD" | cut -d'|' -f1,2)" "낡음|받은 뒤 바뀜: implement-plan-1-1.md — src/e1/h.txt" "AC7 받음: merge 안에서 고칠 자리를 손으로 고치면 받은 뒤 바뀜(b5)"
+ro_objects() { chmod -R a-w "$W/.git/objects"; }; rw_objects() { chmod -R u+w "$W/.git/objects"; }
+trap rw_objects EXIT
+ro_objects
+RO_ERR="$(cd "$W" && git log --diff-merges=remerge -1 --format= --name-only v/merge-hand 2>&1 >/dev/null)"
+assert_contains "$RO_ERR" "unable to create temporary object directory" "픽스처: 쓰지 못하는 .git/objects 가 remerge 를 실제로 실패시킨다(root 면 여기서 드러난다)"
+assert_eq "$(rcpt v/merge-hand "$LINE_GOOD" | cut -d'|' -f1,2)" "세지 않음|받음 줄을 세지 않았다: implement-plan-1-1.md — 받은 뒤의 변경을 읽지 못했다" "받음: remerge 가 임시 객체 폴더를 못 만들어 rc 0 · 빈 출력이어도 받음이 아니라 읽지 못함"
+rw_objects
 
 finish
