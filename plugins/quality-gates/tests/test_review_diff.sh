@@ -29,15 +29,17 @@ g() {   # g <repo> <git args…> — 전역 설정에 기대지 않는 커밋
 # A · R 은 파일에 한 번 지은 견본(_RD_TPL)을 케이스마다 새 폴더에 복사한 것이다. 견본에는 worktree 를 등록하지
 # 않는다 — worktree 메타가 절대 경로를 쥐어 사본이 견본을 가리키게 된다.
 _RD_TPL="$ROOT/tpl"
-mkdir -p "$_RD_TPL/A/src" "$_RD_TPL/A/lib" "$_RD_TPL/A/docs"
-git init -q -b trunk "$_RD_TPL/A"
-echo "# a" > "$_RD_TPL/A/README.md"; echo 'x = 1' > "$_RD_TPL/A/src/a.py"; echo 'y = 1' > "$_RD_TPL/A/lib/b.py"
-echo "doc" > "$_RD_TPL/A/docs/x.md"
-g "$_RD_TPL/A" add -A; g "$_RD_TPL/A" commit -q -m c0
-_RD_C0=$(git -C "$_RD_TPL/A" rev-parse HEAD)
+# 견본을 짓지 못하면 모든 케이스가 엉뚱하게 실패한다 — 그 자리에서 한 줄로 알리고 끝낸다.
 # clone 의 reflog 가 견본 경로를 적는다 — 사본에 견본 경로가 남지 않게, clone 이 된 뒤에만 지운다.
-git clone -q "$_RD_TPL/A" "$_RD_TPL/R" && rm -rf "$_RD_TPL/R/.git/logs"
-g "$_RD_TPL/R" checkout -q -b feature
+mkdir -p "$_RD_TPL/A/src" "$_RD_TPL/A/lib" "$_RD_TPL/A/docs" \
+  && git init -q -b trunk "$_RD_TPL/A" \
+  && echo "# a" > "$_RD_TPL/A/README.md" && echo 'x = 1' > "$_RD_TPL/A/src/a.py" \
+  && echo 'y = 1' > "$_RD_TPL/A/lib/b.py" && echo "doc" > "$_RD_TPL/A/docs/x.md" \
+  && g "$_RD_TPL/A" add -A && g "$_RD_TPL/A" commit -q -m c0 \
+  && _RD_C0=$(git -C "$_RD_TPL/A" rev-parse HEAD) \
+  && git clone -q "$_RD_TPL/A" "$_RD_TPL/R" && rm -rf "$_RD_TPL/R/.git/logs" \
+  && g "$_RD_TPL/R" checkout -q -b feature \
+  || { echo "test_review_diff: 견본 리포를 짓지 못했다" >&2; exit 1; }
 
 tpl_git_state() {   # tpl_git_state <리포> — 로컬 git 설정과 .git/hooks 의 이름 · 내용 체크섬
   git -C "$1" config --list --local
@@ -50,10 +52,13 @@ mkfix() {
   local d; d=$(mktemp -d "$ROOT/fix.XXXXXX") && [ -n "$d" ] && [ -d "$d" ] \
     || { echo "mkfix: 사본 폴더를 만들지 못했다" >&2; exit 1; }
   A="$d/A"; R="$d/R"; D="$d/out"; C0="$_RD_C0"
-  cp -R "$_RD_TPL/A" "$A"; cp -R "$_RD_TPL/R" "$R"; mkdir -p "$D"
-  git -C "$R" remote set-url origin "$A"
+  cp -R "$_RD_TPL/A" "$A" && cp -R "$_RD_TPL/R" "$R" && mkdir -p "$D" \
+    || { echo "mkfix: 견본을 복사하지 못했다" >&2; exit 1; }
+  git -C "$R" remote set-url origin "$A" \
+    || { echo "mkfix: 사본 R 의 origin 을 사본 A 로 바꾸지 못했다" >&2; exit 1; }
   # 복사한 파일은 inode · ctime 이 달라 index stat 이 낡는다 — plumbing 이 추적 파일을 바뀐 것으로 보지 않게 고친다.
-  git -C "$R" update-index -q --refresh
+  git -C "$R" update-index -q --refresh \
+    || { echo "mkfix: 사본 R 의 index stat 을 새로 재지 못했다" >&2; exit 1; }
 }
 
 rd() {   # rd <args…> — R 안에서 review-diff 를 돌린다. OUT · RC 를 채운다.
@@ -864,7 +869,6 @@ case_other_session_worktree_degraded() {
 case_user_worktree_still_disclosed() {
   echo "[사용자 worktree — 건너뛰지 않고 알린다]"
   mkfix
-  [ -n "${R:-}" ] && [ -d "$R" ] || { no "mkfix 실패"; return; }
   local S="$R/.claude/quality-gates/sessAAAA0000"; mkdir -p "$S"
   git -C "$R" worktree add -q --detach "$R/.claude/worktrees/feat-x" "$C0" \
     && ok "사용자 worktree 를 등록했다" || no "사용자 worktree 를 만들지 못했다"
@@ -882,7 +886,6 @@ case_user_worktree_still_disclosed() {
 case_branch_holding_same_name_worktree() {
   echo "[브랜치를 쥔 같은 이름 worktree — 이 세션 사본으로 빼지 않고 remove 를 권하지 않는다]"
   mkfix
-  [ -n "${R:-}" ] && [ -d "$R" ] || { no "mkfix 실패"; return; }
   local S="$R/.claude/quality-gates/sessAAAA0000"; mkdir -p "$S"
   git -C "$R" worktree add -q -b userbr-j14 "$R/.claude/worktrees/qg-base-sessAAAA" "$C0" \
     && ok "브랜치를 쥔 같은 이름 worktree 를 등록했다" || no "브랜치를 쥔 worktree 를 만들지 못했다"
