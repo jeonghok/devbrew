@@ -266,6 +266,8 @@ case "$(printf '%s\n' "$out" | head -n 1)" in
   "[devbrew-guideline]"*) no "지침 16 KiB 경계: 첫 줄이 알림이 아니다" ;;
   *) ok "지침 16 KiB 경계: 첫 줄이 알림이 아니다" ;;
 esac
+if printf '%s\n' "$out" | head -c 16384 | cmp -s - "$I/references/plain-language.md"; then ok "지침 16 KiB 경계: 출력 앞 16384 바이트가 지침 파일과 같다(실렸다)"
+else no "지침 16 KiB 경계: 출력 앞 16384 바이트가 지침 파일과 같다(실렸다)"; fi
 cut_guide
 assert_eq "$out" "$(printf '%s\n%s' "$SENT" "$L_STAY")" "지침 16 KiB 경계: 뗀 나머지는 감시줄 + 끄기 변수 줄"
 : > "$I/references/plain-language.md"; check_guide_unreadable "지침 비어 있음" "지침 파일이 비어 있다"

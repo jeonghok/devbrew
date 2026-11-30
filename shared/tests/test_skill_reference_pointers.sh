@@ -291,8 +291,9 @@ assert_eq "$(resolve_target "plugins/quality-gates/skills/quality-pipeline/SKILL
 #    그래서 정방향이 **실제로 해석해 낸 대상 집합**에 드는지로 판정한다 — 정방향의
 #    정확한 쌍대(dual)이며, 어느 SKILL.md 가 가리키든 한 곳이면 충분하다.
 #    포인터가 없으면 스크립트 소비자를 하나 더 본다 — 같은 플러그인의 git 추적
-#    `scripts/entry_preflight.py` 의 글에 리터럴 `"references"` 와 `"<f>"` 가 둘 다
-#    있으면 그 스크립트가 읽는 파일이다(사전 검사가 `references/plain-language.md` 를
+#    `scripts/entry_preflight.py` 의 글에 이어 쓴 리터럴 `"references", "<f>"`(guide_path 의
+#    꼴)가 있으면 그 스크립트가 읽는 파일이다 — 두 리터럴을 따로 찾으면 다른 자리의
+#    `"switches.md"` 같은 이름이 증거로 새므로 이어 쓴 꼴만 본다(사전 검사가 `references/plain-language.md` 를
 #    읽어 진입 skill 출력에 싣는다). 파일마다 이름을 박지 않고 파일 이름에서 도출한다.
 #
 # 코퍼스 자체가 0 이면(추출 실패든 정말 없든) 아래 대조가 공허해지므로,
@@ -344,9 +345,8 @@ while IFS= read -r reffile; do
       elif reader="${reffile%/references/*}/scripts/entry_preflight.py" \
            && printf '%s\n' "$READER_CORPUS" | grep -qxF -- "$reader" \
            && [ -f "$reader" ] \
-           && grep -qF -- '"references"' "$reader" \
-           && grep -qF -- "\"${reffile##*/}\"" "$reader"; then
-        ok "orphan: $reffile ← $reader 가 읽는다 (플러그인 레벨, 스크립트 소비자: \"references\" · \"${reffile##*/}\" 리터럴)"
+           && grep -qF -- "\"references\", \"${reffile##*/}\"" "$reader"; then
+        ok "orphan: $reffile ← $reader 가 읽는다 (플러그인 레벨, 스크립트 소비자: \"references\", \"${reffile##*/}\" 리터럴)"
       else
         no "orphan: $reffile (플러그인 레벨) 로 해석되는 포인터가 어느 출처에도 없다"
         orphans=$((orphans + 1))
