@@ -1478,13 +1478,17 @@ class TestWideTemplateCopy(unittest.TestCase):
                           if p.is_file() and not p.is_symlink()
                           and any(f in p.read_bytes() for f in forms)]
                 self.assertEqual(leaked, [], repo)
+                self.assertEqual(tic._links_into(repo, tpl), [], repo)
             head_b = _ok(b, "rev-parse", "HEAD")
             tic._write("a\n", a, "added.txt")
             _ok(a, "add", "added.txt")
             _ok(a, "commit", "-q", "-m", "a")
             self.assertFalse(os.path.exists(os.path.join(b, "added.txt")))
             self.assertEqual(_ok(b, "rev-parse", "HEAD"), head_b)
-            self.assertNotEqual(_ok(a, "rev-parse", "HEAD"), head_b)
+            head_a = _ok(a, "rev-parse", "HEAD")
+            self.assertNotEqual(head_a, head_b)
+            # 첫 사본의 새 커밋 객체가 둘째 사본에 없다 — 두 사본이 객체 저장소를 나누지 않는다.
+            self.assertNotEqual(tic._git(b, "cat-file", "-e", head_a).returncode, 0, head_a)
             self.assertEqual(_ok(b, "log", "--format=%s"), "wide fixture\ninit")
             self.assertEqual(sorted(_ok(b, "ls-files").split("\n")),
                              sorted(["a.txt", "b.txt"] + list(WIDE_FILES)))

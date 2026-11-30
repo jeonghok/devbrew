@@ -106,8 +106,15 @@ def _template(builder):
 def _copy_template(builder, root):
     shutil.copytree(_template(builder), root, symlinks=True, dirs_exist_ok=True)
     # 복사한 파일은 inode · ctime 이 달라 index stat 이 낡는다 — plumbing 이 바뀐 파일로 보지 않게 새로 잰다.
-    _git(root, "update-index", "-q", "--refresh")
+    _git(root, "update-index", "-q", "--refresh").check_returncode()
     return root
+
+
+def _links_into(repo, tpl):
+    """repo 의 `.git` 아래 링크 가운데 대상이 견본 tpl 안(tpl 자신 포함)인 것."""
+    tpl_real = os.path.realpath(tpl) + os.sep
+    return [str(p) for p in Path(repo, ".git").rglob("*")
+            if p.is_symlink() and (os.path.realpath(p) + os.sep).startswith(tpl_real)]
 
 
 def _git_repo_copy(root):
@@ -630,13 +637,17 @@ class TestTemplateCopy(unittest.TestCase):
                               if p.is_file() and not p.is_symlink()
                               and any(f in p.read_bytes() for f in forms)]
                     self.assertEqual(leaked, [], repo)
+                    self.assertEqual(_links_into(repo, tpl), [], repo)
                 head_b = _git(b, "rev-parse", "HEAD").stdout
                 Path(a, "added.txt").write_text("a\n", encoding="utf-8")
                 _git(a, "add", "added.txt")
                 _git(a, "commit", "-q", "-m", "a")
                 self.assertFalse(os.path.exists(os.path.join(b, "added.txt")))
                 self.assertEqual(_git(b, "rev-parse", "HEAD").stdout, head_b)
-                self.assertNotEqual(_git(a, "rev-parse", "HEAD").stdout, head_b)
+                head_a = _git(a, "rev-parse", "HEAD").stdout
+                self.assertNotEqual(head_a, head_b)
+                # 첫 사본의 새 커밋 객체가 둘째 사본에 없다 — 두 사본이 객체 저장소를 나누지 않는다.
+                self.assertNotEqual(_git(b, "cat-file", "-e", head_a.strip()).returncode, 0, head_a)
                 if builder is _origin_repo:
                     link = os.path.join(b, "docs", "link.md")
                     self.assertTrue(os.path.islink(link))
