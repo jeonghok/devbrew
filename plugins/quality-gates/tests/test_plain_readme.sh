@@ -115,6 +115,8 @@ case_readme_rows_10_26_32() {
   assert_contains "$(sed -n '1,40p' "$PLUGIN_ROOT/scripts/review-diff.sh")" "stdout 11줄" "review-diff.sh 머리 주석이 stdout 11줄이라 말한다(실제 출력과 같은 수)"
   # 행 26 — 범위로 부른 리뷰에서 문서만 바뀐 범위는 바뀐 의도 문서의 머리 줄을 따라간다.
   assert_eq "$(printf '%s' "$flat" | grep -oF '범위로 부른 리뷰에서 문서만 바뀐 범위면 바뀐 의도 문서의 머리 줄을 따라간다' | wc -l | tr -d ' ')" "1" "범위 호출이 바뀐 의도 문서의 머리 줄을 따라간다는 문장이 한 번 있다"
+  # R8 AC18 — 범위 호출은 로드맵 리뷰 기록의 머리 줄을 따라가지 않는다.
+  assert_eq "$(printf '%s' "$flat" | grep -oF '인 문서는 범위로 부른 리뷰에서 의도 문서로 싣지 않고 그 머리 줄도 따라가지 않는다' | wc -l | tr -d ' ')" "1" "범위 호출이 리뷰 기록의 머리 줄을 따라가지 않는다는 문장이 한 번 있다(AC18)"
 }
 
 for c in case_readme_one_pass case_readme_limits_one_pass case_readme_rows_10_26_32; do

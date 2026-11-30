@@ -524,9 +524,10 @@ def is_intent_doc(text: str, markers: List[str]) -> bool:
     return False
 
 
-def _intent_docs(ordered: List[str], read_doc, markers: List[str]) -> tuple:
+def _intent_docs(ordered: List[str], read_doc, markers: List[str], skip_records: bool = False) -> tuple:
     """(의도 문서 경로 목록, 읽지 못한 문서 수, 머리를 읽지 못한 문서 수) — `read_doc(rel)` 이 None 이면
-    읽지 못한 것, 읽었는데 머리가 YAML 로 읽히지 않으면 머리를 읽지 못한 것(둘 다 의도 문서로 세지 않는다)."""
+    읽지 못한 것, 읽었는데 머리가 YAML 로 읽히지 않으면 머리를 읽지 못한 것(둘 다 의도 문서로 세지 않는다).
+    `skip_records` 면 머리 `type` 이 리뷰 기록(`REVIEW_RECORD_TYPE`)인 문서는 표시가 있어도 의도 문서가 아니다."""
     intent_docs: List[str] = []
     unread = 0
     head_unread = 0
@@ -536,7 +537,8 @@ def _intent_docs(ordered: List[str], read_doc, markers: List[str]) -> tuple:
             unread += 1
         elif frontmatter_unreadable(text):
             head_unread += 1
-        elif is_intent_doc(text, markers):
+        elif is_intent_doc(text, markers) and not (
+                skip_records and frontmatter_value(text, "type") == REVIEW_RECORD_TYPE):
             intent_docs.append(rel)
     return intent_docs, unread, head_unread
 
@@ -548,13 +550,15 @@ def review_breadth(mode: str, names: Optional[set], read_doc, markers: List[str]
     의도 문서가 하나 이상) · `narrow`(그 밖). `read_doc(rel)` 이 None 인 문서는 의도 문서로 세지
     않고 읽지 못한 수에 더한다. 머리가 YAML 로 읽히지 않는 문서도 의도 문서로 세지 않고 머리를 읽지
     못한 수에 더한다. 범위 모드도 바뀐 파일이 모두 문서 파일이고 모델이 읽는 파일이 없을 때만 바뀐
-    의도 문서 목록을 낸다.
+    의도 문서 목록을 낸다. 범위 모드는 리뷰 기록(`REVIEW_RECORD_TYPE`)을 의도 문서로 싣지 않는다 —
+    그 머리 줄(원문 링크 · `roadmap:`)도 따라가지 않는다. PR 범위는 리뷰 기록도 표시대로 센다.
     """
     if mode not in ("range", "pr") or not names:
         return ("narrow", [], 0, 0)
     if _has_non_doc(names):
         return ("range", [], 0, 0) if mode == "range" else ("narrow", [], 0, 0)
-    intent_docs, unread, head_unread = _intent_docs(sorted(names), read_doc, markers)
+    intent_docs, unread, head_unread = _intent_docs(sorted(names), read_doc, markers,
+                                                    skip_records=(mode == "range"))
     if mode == "range":
         return ("range", intent_docs, unread, head_unread)
     return ("intent-docs" if intent_docs else "narrow", intent_docs, unread, head_unread)

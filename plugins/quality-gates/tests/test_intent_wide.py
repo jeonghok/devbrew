@@ -155,6 +155,21 @@ class TestBreadth(unittest.TestCase):
         self.assertEqual(self._b("pr", {"docs/new-design.md"}), ("narrow", [], 1, 0))
         self.assertEqual(self._b("pr", {"src/a.py", "docs/new-design.md"}), ("narrow", [], 0, 0))
 
+    def test_review_record_not_intent_doc(self):
+        """범위로 부른 리뷰는 종류가 리뷰 기록인 바뀐 문서를 의도 문서로 싣지 않는다 — PR 범위는 그대로(AC18)."""
+        rec = "docs/rm/x/reviews/2026-11-20-roadmap-end.md"
+        design = "docs/specs/a-design.md"
+        text = tic._fm(type=io_.REVIEW_RECORD_TYPE, roadmap="docs/rm/x/roadmap.md",
+                       source_brief="docs/brief.md")
+        self.assertEqual(io_.REVIEW_RECORD_TYPE, "roadmap-review")
+        self.assertTrue(io_.is_intent_doc(text, MARKERS))   # 표시는 있다 — 빼는 것은 종류다
+        docs = dict(DOCS, **{rec: text})
+        self.assertEqual(io_.review_breadth("range", {rec}, docs.get, MARKERS), ("range", [], 0, 0))
+        self.assertEqual(io_.review_breadth("range", {rec, design}, docs.get, MARKERS),
+                         ("range", [design], 0, 0))
+        self.assertEqual(io_.review_breadth("pr", {rec}, docs.get, MARKERS),
+                         ("intent-docs", [rec], 0, 0))
+
     def test_head_unreadable_counted(self):
         """머리가 YAML 로 안 읽히는 바뀐 문서는 의도 문서가 아니라 「확인 못 한 문서」 다(AC17)."""
         bad = "---\ncreated_at: 2026-02-30\nsource_interview: docs/R1.md\n---\n# 틀린 머리\n"
@@ -397,9 +412,8 @@ class TestWidePrepare(unittest.TestCase):
         self.assertIn("넓게 본다 — 범위 모드", p.stdout.splitlines())
 
     def _commit_record(self, brief=True):
-        # brief=True 픽스처는 AC21 의 일반 동작(바뀐 문서의 source_brief: 를 따라가기 · --origin 과 같은 파일이면
-        # 한 번만 싣기)을 잰다. 지휘자의 실제 기록 틀은 source_brief: 없이 roadmap: 만 싣는다(계획 검토 P2) —
-        # 그 꼴은 brief=False 와 test_range_roadmap_only_record_with_origin 이 잰다 — 로드맵 끝에서 머리만 커밋한
+        # 범위로 부른 리뷰는 리뷰 기록(type: roadmap-review)의 머리 줄을 따라가지 않는다(R8 AC18). brief=True 는
+        # 원문 링크(source_brief:)까지 든 기록, brief=False 는 지휘자의 실제 기록 틀 — 로드맵 끝에서 머리만 커밋한
         # 틀 그대로(없음 표지 셋은 따옴표에 싼 "-" — 따옴표 없는 - 는 YAML 이 머리 전체를 읽지 못한다).
         if brief:
             fm = dict(type="roadmap-review", roadmap="docs/rm/one/roadmap.md", source_brief="docs/brief.md")
@@ -411,27 +425,40 @@ class TestWidePrepare(unittest.TestCase):
         _ok(self.R, "commit", "-q", "-m", "record")
 
     def test_range_roadmap_only_record_with_origin(self):
+        """지휘자의 기록 틀만 바뀐 범위 — 기록의 roadmap: 을 따라가지 않고, 원문은 --origin 의 것뿐이다(AC18)."""
         self._commit_record(brief=False)
         p = self._prep(mode="range", names=(REC,), origin="docs/brief.md")
         self.assertIn("breadth: range", self._plan())
-        self.assertIn("one-intent-token", self._f("intent-roadmap.md"))
+        self.assertEqual(self._f("intent-roadmap.md"), "로드맵 없음 — 연 문서에 roadmap: 없음")
         origin = self._f("intent-origin.md")
         self.assertEqual(origin.count("brief-quote-token"), 1)
         out = p.stdout.splitlines()
-        self.assertFalse([l for l in out if l.startswith("로드맵 없음") or l.startswith("원문 없음")])
+        self.assertIn("로드맵 없음 — 연 문서에 roadmap: 없음", out)
+        self.assertFalse([l for l in out if l.startswith("원문 없음")])
+        self.assertNotIn("### 이번 로드맵 ", self._f(ot.FILE))
+        # PR 범위는 그대로 — 같은 기록이 의도 문서라 그 로드맵이 실린다.
+        rd = self._new_rd()
+        self._prep(mode="pr", names=(REC,), rd=rd)
+        self.assertIn("breadth: intent-docs", self._plan(rd))
+        self.assertIn("one-intent-token", self._f("intent-roadmap.md", rd))
 
-    def test_range_record_follows_roadmap_and_brief(self):
+    def test_range_record_not_followed(self):
+        """원문 링크(source_brief:)까지 든 기록도 범위 리뷰에서는 따라가지 않는다 — 원문 · 로드맵 칸이 빈다(AC18)."""
         self._commit_record()
         p = self._prep(mode="range", names=(REC,))
         self.assertIn("breadth: range", self._plan())
-        self.assertIn("one-intent-token", self._f("intent-roadmap.md"))
-        self.assertIn("brief-quote-token", self._f("intent-origin.md"))
+        self.assertEqual(self._f("intent-roadmap.md"), "로드맵 없음 — 연 문서에 roadmap: 없음")
+        self.assertEqual(self._f("intent-origin.md"), "원문 없음 — 의도 출처에 설계문서 없음")
         out = p.stdout.splitlines()
-        self.assertFalse([l for l in out if l.startswith("로드맵 없음") or l.startswith("원문 없음")])
+        self.assertIn("원문 없음 — 의도 출처에 설계문서 없음", out)
+        self.assertIn("로드맵 없음 — 연 문서에 roadmap: 없음", out)
+        self.assertNotIn("source: docs/brief.md", self._plan())
 
     def test_range_origin_same_file_loaded_once(self):
-        self._commit_record()
-        self._prep(mode="range", names=(REC,), origin="docs/brief.md")
+        # 리뷰 기록이 아닌 바뀐 의도 문서(에픽 묶음)의 source_brief: 가 --origin 과 같은 파일이면 한 번만 싣는다.
+        p = self._prep(mode="range", names=("docs/rm/one/R1.md",), origin="docs/brief.md")
+        self.assertIn("one-intent-token", self._f("intent-roadmap.md"))
+        self.assertFalse([l for l in p.stdout.splitlines() if l.startswith(("로드맵 없음", "원문 없음"))])
         origin = self._f("intent-origin.md")
         self.assertEqual(origin.count("brief-quote-token"), 1)
         self.assertEqual(origin.count("<!-- origin-source: docs/brief.md · file: docs/brief.md -->"), 1)
