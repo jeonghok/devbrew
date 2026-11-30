@@ -84,10 +84,10 @@ names = set(re.findall(r"@<([^<>]+)>", m.group(1))) if m else set()
 rest = re.findall(r"<([^<>]+)>", l[m.end():]) if m else ["x"]
 print("ok" if m and all(x in names for x in rest) else "no")')" "ok" "Review Focus 4: spec-review 다음 세션 줄의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름만 쓴다"
 
-# ⑦ intent-sync 의 옛 채널 이름이 남지 않는다(처분 앵커 포함).
+# ⑦ intent-sync 의 옛 채널 이름이 남지 않는다.
 FR_FLAT="$(tr '\n' ' ' < "$FR" | tr -s ' ')"
 assert_eq "$(printf '%s' "$FR_FLAT" | grep -oE '게이트 질문 텍스트|게이트 텍스트' | wc -l | tr -d ' ')" "0" "Q3: intent-sync 에 옛 채널 이름(「게이트 질문 텍스트」·「게이트 텍스트」)이 줄바꿈을 접어도 없다"
-assert_file_grep "$FR" 'disclosure=proceed 게이트 앞 글' "Q3 양의 짝: 처분 앵커가 새 이름을 댄다"
+assert_file_grep "$FR" '그 라운드 게이트 앞 글에 글자 그대로 싣고' "Q3 양의 짝: 채널을 새 이름(게이트 앞 글)으로 부른다"
 
 # ⑧ 질문에 그대로 남는 예외가 명시돼 있다(Q4).
 assert_file_absent "$FR" '규칙 블록의 「따로 정한 자리」' "Q4: 저자 편집 덩어리를 질문에 그대로 싣는 예외가 없다"
@@ -151,7 +151,7 @@ assert_eq "$(cd_all | grep -cF '검사 불가는 막지 않고 승인 질문의 
 assert_eq "$(cnt "$F_RS" '셋 다 비었을 때만, 남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」이다 — 그 문구는')" "1" "구분: spec-review 승인 게이트의 「셋 다 비었을 때만」 구분"
 assert_eq "$(cnt "$F_RS" '남은 것은 있고 경고가 없으면 「경고 없음」, 남은 것도 경고도 없으면 「이상 없음」이 온다.')" "1" "구분: spec-review 가 첫 줄의 두 문구를 가른다"
 assert_eq "$(cnt "$F_RB" '전부 비었을 때만, 남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」이다 — 그 문구는')" "1" "구분: reviewing-brief 의 「전부 비었을 때만」 구분"
-assert_eq "$(cnt "$F_FIN" '남은 항목(위 3)도 없을 때만 「이상 없음」, 남은 항목이 있으면 「경고 없음」 한 줄이다.')" "1" "구분: finishing 목록 4 의 「없을 때만」 구분"
+assert_eq "$(cnt "$F_FIN" '남은 항목(위 2)도 없을 때만 「이상 없음」, 남은 항목이 있으면 「경고 없음」 한 줄이다.')" "1" "구분: finishing 목록 3 의 「없을 때만」 구분"
 assert_eq "$(cnt "$F_PG" '채널을 다 읽었는데 경고가 없으면, 남은 항목도 없으면 「이상 없음」, 남은 항목이 있으면 「경고 없음」 한 줄이다 — 침묵과')" "1" "구분: 정본의 이상 없음/경고 없음 구분"
 assert_eq "$(cnt "$F_FR" '경고가 없을 때의 두 문구는 **채널을 실제로 읽었다는 주장**이라 읽지 않은 채 쓰지 않습니다.')" "1" "구분: intent-sync 이 경고 없을 때의 두 문구를 읽은 뒤에만 쓴다"
 
@@ -166,7 +166,7 @@ for v in F_RS F_RB F_FR F_FIN F_PG F_RD; do
 done
 
 # ⑭ finishing — degrade record 는 앞 글에 한 줄씩, 질문 본문은 정본의 규칙대로(M11).
-assert_eq "$(cnt "$F_FIN" '모든 degrade record 는 **게이트 앞 글**(위 목록 4)에 한 줄씩 씁니다. 질문 본문에는')" "1" \
+assert_eq "$(cnt "$F_FIN" '모든 degrade record 는 **게이트 앞 글**(위 목록 3)에 한 줄씩 씁니다. 질문 본문에는')" "1" \
   "finishing: degrade record 는 앞 글에 쓰고 질문 본문은 정본의 규칙을 따른다"
 assert_eq "$(cnt "$F_FIN" '옵션 description 에 싣지 않습니다')" "0" "finishing: 옵션 description 에 경고를 싣지 않는다는 옛 문장이 없다(설명은 얻음 · 내줌 꼴)"
 
@@ -176,6 +176,6 @@ for ph in '`brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLB
 done
 
 # ⑮ 읽지 못한 채널은 「알 수 없음 — <사유>」 한 줄(M3 · M4).
-assert_eq "$(cnt "$F_FIN" '읽지 못한 채널은 「알 수 없음 — <사유>」 로 따로 한 줄 쓴다.')" "1" "알 수 없음: finishing 목록 4"
+assert_eq "$(cnt "$F_FIN" '읽지 못한 채널은 「알 수 없음 — <사유>」 로 따로 한 줄 쓴다.')" "1" "알 수 없음: finishing 목록 3"
 assert_eq "$(cnt "$F_PG" '읽지 못한 채널은 「알 수 없음 — <사유>」로 따로 쓴다.')" "1" "알 수 없음: 정본"
 finish

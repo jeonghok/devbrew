@@ -6,6 +6,10 @@
 `<session-id>` 는 `$CLAUDE_CODE_SESSION_ID` 이고 `[A-Za-z0-9_-]{8,}` 를 통과해야 한다. 형제 폴더는
 다른 세션의 것이다 — 건드리지 않는다.
 
+qg 밖에서 이 폴더의 파일을 이름으로 읽는 쪽이 있다 — spec-distill 지휘자의 머지 앞 리뷰가 `result.md` 의
+`## 판정` · `## 범위` · `## 고칠 목록`(`### 막는 지적` · `### 차등 회귀`) · `## intent-critic` 의 거른 질문 목록 머리 둘,
+`findings-pre-merge.yaml` 의 키, `intent-return.md` 의 질문 칸 `state` 를 읽는다. 이 이름을 바꾸면 그쪽도 함께 바꾼다.
+
 ## 형식
 
 ```markdown
@@ -18,7 +22,8 @@ started_at: "<ISO-8601 UTC>"
 
 ## 판정
 
-<verdict.py 출력 원문 — verdict: · reason: · reasons: 줄과 판정 줄>
+<verdict.py 출력 원문 — verdict: · reason: · reasons: 줄과 판정 줄. `verdict: not-certified` 에 `reason: trivia`(파이프라인을 건너뜀) ·
+ `reason: scope-empty`(대조할 대상이 0)이면 리뷰할 대상이 없던 실행이다>
 
 ## 범위
 
@@ -110,6 +115,11 @@ intent-critic 은 의도대로 만들었는지가 아니라 의도 자체(사용
 `findings-pre-merge.yaml`(합성기가 재비판 처분을 반영한 뒤 · 같은 지적을 합치기 전에 쓰는 지적 목록. 판정은 이 파일을 읽지 않는다) ·
 `suite-overlap.txt`(차등 테스트의 겹침 기록 — 잠금 감싸개가 겹친 테스트 명령마다 탭으로 나눈 한 줄을 덧붙인다: 잡혀 있었으면 busy · 주인 이름 · 잡은 시각, 쓸 수 없었으면 unusable · - · -) —
 도 같은 생명주기를 따른다.
+
+합치기 전 지적 목록 `findings-pre-merge.yaml` 은 합성기 `--pre-merge-out` 이 쓴다 —
+합성 단계에 닿지 않은 실행과 합성기가 쓰지 못한 실행(표준 오류에 「합치기 전 목록을 쓰지 못했다」 한 줄)에는 없다.
+맨 위 키 `findings` 아래 지적마다 `severity` · `file` · `summary` 칸이 있고, `line` · `proposed_fix` 는 없을 수 있다.
+막는 지적은 `severity` 가 `CRITICAL` · `IMPORTANT` 인 항목이다.
 
 `suite-lock-path.txt`(공유 스위트 잠금 폴더의 절대경로 한 줄 — `--suite-lock` 이 있을 때만)는 쓰는 쪽이 `setup-qg.sh` 하나다 — 시작마다(`--ensure` 로 폴더를 그대로 둘 때도) 지우고 인자가 있으면 다시 쓴다. 그래서 Preflight P2 의 지우기 목록에는 들지 않는다. 읽는 쪽은 잠금 감싸개다.
 

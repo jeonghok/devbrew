@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, block, rm, roadmap_text  # noqa: E402
+from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepoCopy, block, rm, roadmap_text  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_ledger as L  # noqa: E402
 import conductor_mail as CM  # noqa: E402
@@ -36,9 +36,9 @@ def cli(repo, *args):
     return p.returncode, p.stdout + p.stderr
 
 
-class StatusRepo(StateRepo):
-    def setUp(self):
-        super().setUp()
+class StatusRepo(StateRepoCopy):
+    def build(self):
+        super().build()
         self.mdir = self.claim()
         CB.ensure(self.w, rm(ALPHA), SID)
         self.team = CB.team_of(self.w, rm(ALPHA))
@@ -61,7 +61,7 @@ class Shape(StatusRepo):
             "## 편지\n- 보낸 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0 · 받은 글 0\n\n"
             "## 안 올린 규칙 고침\n- 0줄\n") % (rm(ALPHA), base))
 
-    def test_read_back_is_byte_equal_even_with_a_separator_in_the_title(self):   # Review Focus 1
+    def test_read_back_is_byte_equal_even_with_a_separator_in_the_title(self):
         CS.sync(self.w, rm(ALPHA), SID, now=T0)
         text = self.status_text()
         parsed = CS.parse_status(text)
@@ -173,7 +173,7 @@ class Sync(StatusRepo):
         self.assertEqual((rc, CB.local_tip(self.w, ALPHA)), (0, tip), out)
         self.assertIn("상태 브랜치가 꺼져 있다", out)
 
-    def test_another_session_writing_after_my_claim_is_told(self):   # 설계 §1 — Deferred 0b618227 의 두 경우  # R3 AC22
+    def test_another_session_writing_after_my_claim_is_told(self):   # 설계 §1 · R3 AC22
         marker = self.mdir / cs.MARKER
         cs.takeover(self.mdir, OTHER)
         CS.sync(self.w, rm(ALPHA), OTHER, now=at(0))                                 # 다른 세션이 쓴 현황

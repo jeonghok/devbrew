@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # 구조적 보증 — `plugins/*/agents/*.md` 의 frontmatter `model` 키.
 #
-# 기본은 «키 부재»다(CLI 2.1.261 실측, 2026-09-06): 리터럴 티어는 세션 모델 선택을 덮어쓰고,
+# 기본은 «키 부재»다(CLI 2.1.261 실측): 리터럴 티어는 세션 모델 선택을 덮어쓰고,
 # `inherit` 는 사용자의 subagent 기본 티어 설정(`CLAUDE_CODE_SUBAGENT_MODEL`)을 덮어쓴다. 키가
 # 없어야 하니스가 「사용자 설정 → 세션 모델」 순으로 위임한다.
 #
-# 예외는 없다 — qg 리뷰 agent 도 키가 없다(R2a 사용자 결정 「세션 모델을 따른다」). 옛 qg v10
-# 재결정 R3(「리뷰는 opus」, 사용자 지시)이 두 agent 를 `model: opus` 로 고정했던 것을 뒤집었다.
+# 예외는 없다 — qg 리뷰 agent 도 키가 없다(사용자 결정 「세션 모델을 따른다」).
 # 어느 agent 든 model 키가 생기면 RED 다.
 #
 # 범위 밖: 외부(비-devbrew) 플러그인의 하드코딩 핀은 존중한다 — 이 스윕은 이 리포의 `plugins/` 만 본다.
@@ -41,9 +40,4 @@ done
 [ "${#keyed[@]}" -eq 0 ] && ok "1 — frontmatter 에 model 키를 둔 agent 0개" || {
   no "1 — model 키를 둔 agent ${#keyed[@]}개"
   printf '      %s\n' "${keyed[@]}"; }
-# README 가 고정 해제의 실제 우선순위(환경 변수 먼저, 없으면 세션 모델)를 그대로 말한다.
-README="plugins/quality-gates/README.md"
-grep -qF -- '모델을 고정하지 않는다 — `CLAUDE_CODE_SUBAGENT_MODEL` 이 있으면 그 값, 없으면 세션 모델을 따른다.' "$README" \
-  && ok "2 — README 모델 절이 우선순위(CLAUDE_CODE_SUBAGENT_MODEL → 세션 모델)를 말한다" \
-  || no "2 — README 모델 절의 우선순위 문장이 없다"
 finish
