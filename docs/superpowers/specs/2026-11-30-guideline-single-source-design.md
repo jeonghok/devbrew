@@ -97,7 +97,7 @@ next_phase: superpowers:writing-plans
   - 지침 자리에 한 줄을 낸다 — `[devbrew-guideline] 공통 지침을 싣지 못했다 — <사유>. 플러그인을 다시 설치하면 고쳐진다. 이 줄을 사용자에게 그대로 보인다`.
   - 이 출력은 skill 글의 일부라 모델이 읽는다. 사용자에게 보이라는 말을 줄 자체가 싣는다 — SKILL.md 의 진입 단계 문장을 고치지 않는다.
   - 감시줄과 끄기 변수 줄은 그대로 낸다. 종료 코드는 0 이다. skill 은 계속 돈다.
-  - 끄기 변수 표를 읽지 못했을 때 한 줄을 내고 계속 가는 지금 방식과 같다.
+  - 스크립트의 동작은 끄기 변수 표를 읽지 못했을 때(한 줄을 내고 계속 간다)와 같다. 다른 점은 보이라는 지시의 자리다 — 끄기 변수 줄은 진입 단계 문장이 보이라고 하고, 이 줄은 줄 자신이 말한다. 사용자가 이 꼴을 골랐다(결정 기록 B1).
 - 읽는 크기에 상한을 둔다 — 16KB. 넘으면 읽지 못한 것으로 보고 위 한 줄을 낸다.
   - 압축 뒤 남는 앞 5,000토큰보다 큰 지침은 어차피 잘린다 — 한글 16KB 는 그 창을 넘는 크기다.
   - `!` 출력이 Bash 도구의 인라인 상한을 넘으면 알림 없이 파일 경로와 미리 보기로 바뀐다. 그 상한의 숫자는 확인하지 못했다 — 계획이 공식 문서에서 확인하고, 16KB 가 그보다 크면 이 상한을 그 아래로 낮춘다.
@@ -131,6 +131,7 @@ next_phase: superpowers:writing-plans
   - 지금은 SKILL.md 파일의 줄로 앞 5,000토큰 경계를 잰다. 사본을 지우면 파일이 짧아져 지침이 실린 실제 글보다 경계가 뒤로 잡힌다.
   - 사전 검사 줄 자리에 원본 지침의 줄을 끼운 글로 재게 고친다.
   - 고친 확인이 실패하는 것을 한 번 본다 — 지침을 길게 늘린 사본으로.
+- **`shared/README.md` 의 `style/` 행 확인**(`plugins/quality-gates/tests/test_governance_no_capability_caps.sh`) — 「글롭에서 도출」 을 찾던 양의 확인을 새 행의 글자(플러그인이 링크로 싣는다는 구절)를 찾게 바꾼다. 사본 수 숫자가 없다는 확인은 그대로 둔다.
 - **제목 순서 확인**(`plugins/quality-gates/tests/test_one_pipeline_surface.sh`) — quality-pipeline SKILL.md 의 `## ` 제목 목록에서 `## 사람에게 쓰는 글` 을 뺀다.
 - 그 밖에 SKILL.md 안의 사본에 기대던 확인이 스위트에서 드러나면 같은 원칙(지키는 것은 그대로, 사본 처리만 걷는다)으로 고치고 PR 본문에 적는다.
 
@@ -169,7 +170,7 @@ next_phase: superpowers:writing-plans
 ## 묶음과 달라진 것
 
 - 묶음의 열린 질문 OQ15(skill 밖 대화까지)는 설계에서 다시 보라고 넘어왔다. 사용자가 hook 방식을 고르지 않아 「하지 않는다」 로 닫았다.
-- 로드맵 E1 블록의 경로 예약에 없는 파일을 고친다 — `plugins/spec-distill/tests/` 넷 · `plugins/quality-gates/tests/` 둘 · `tools/plain-language/token_boundary.py` · `shared/README.md` · `docs/plugin-authoring.md` · `docs/removed-tests.md` · 플러그인 넷의 새 링크(`references/`).
+- 로드맵 E1 블록의 경로 예약에 없는 파일을 고친다 — `plugins/spec-distill/tests/` 넷 · `plugins/quality-gates/tests/` 셋 · `tools/plain-language/token_boundary.py` · `shared/README.md` · `docs/plugin-authoring.md` · `docs/removed-tests.md` · 플러그인 넷의 새 링크(`references/`).
   - 같은 로드맵의 뒤 에픽(E2–E7) 예약과 겹치지만 모두 E1 뒤에 돈다.
   - 다른 로드맵(이슈 337 후속 — `docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/`)의 예약과도 겹친다 — 상류 · 하류 연계.
   - 사본이 사라지면 함께 고쳐야 스위트가 서는 자리들이라 이 PR 에 넣는다. 로드맵 블록은 고치지 않는다.
@@ -233,7 +234,7 @@ next_phase: superpowers:writing-plans
 | `shared/tests/test_entry_preflight.sh` | 새 확인 · 있는 확인의 대조 범위 · `# guards:` 줄 |
 | `shared/tests/test_plain_language_block.sh` · `shared/tests/plain_language_block.py` | 사본 대조 삭제 · `# guards:` 와 `--emit-scanned` 를 남는 확인에 맞춤 / 파일 삭제 |
 | `plugins/spec-distill/tests/test_conducting_interview_stage.sh` · `test_interview_raw_source_entry.sh` · `test_stage_prose_trim.sh` · `test_stage_words.sh` | 표시 줄 처리 걷기 |
-| `plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh` · `test_one_pipeline_surface.sh` | 경계를 실린 글 기준으로 / 제목 목록 |
+| `plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh` · `test_one_pipeline_surface.sh` · `test_governance_no_capability_caps.sh` | 경계를 실린 글 기준으로 / 제목 목록 / `shared/README.md` 행의 새 글자 |
 | `tools/plain-language/token_boundary.py` | 쓰이지 않는 표시 줄 상수 삭제 |
 | `plugins/*/README.md` 넷 | 전제 조건 한 줄 |
 | `shared/README.md` · `docs/plugin-authoring.md` | 새 꼴 설명 |
@@ -248,6 +249,8 @@ next_phase: superpowers:writing-plans
 4. `git diff` 로 AC1 · AC5 를, `git grep` 으로 AC6 을 본다. `git ls-files -s` 로 링크의 mode 를 본다(AC2).
 5. plugin-audit 의 결정론 검사와 `claude plugin validate` 를 플러그인 넷에 돌린다 — `references/` 에 링크가 하나 는다.
 6. 설치본 손 확인(AC12): 격리 설정 폴더에 이 브랜치의 마켓플레이스를 깔고 진입 skill 하나를 부른 뒤 압축한다. 구현 담당자가 하지 못하면 지휘자가 한다.
+   - 지침 파일을 뺀 설치본에서도 skill 하나를 불러 알림 줄이 사용자에게 보이는지 한 번 본다(결정 기록 B1).
+   - 무엇을 보고 「실렸다 · 남았다 · 보였다」 고 하는지를 PR 본문에 함께 적는다 — 관측 방법은 계획이 정한다.
 7. 품질 게이트를 PR 에 돌린다.
 
 ## Rejected Alternatives
@@ -340,8 +343,10 @@ next_phase: superpowers:writing-plans
 
 **품질 게이트(설계 승인 앞 · 2026-11-30)가 짚은 것과 처리.** 막는 지적 하나 — 꼭대기 링크가 링크 계약 검사를 깨뜨린다 → 링크를 `references/` 로 옮겼다(§2 · 되비춤에서 보인 자리와 달라졌다 — 사용자에게 알렸다). 제안 넷 — agent 를 빼는 이유의 글(Non-goals) · 지침 부분을 떼는 도우미가 확인을 공허하게 만들 수 있다(§5) · 같은 파일에 닿는 뒤 에픽을 덜 적었다(묶음과 달라진 것) · hook 이 이 스크립트를 import 한다(Constraints) — 모두 반영했다. 의도 점검 질문 셋(고른 길 · 이슈 337 후속 로드맵과의 순서 · agent 를 지침 밖에 두는 것)은 사용자가 모두 「의도다」 로 답했다. 기록은 `docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/reviews/2026-11-30-E1-spec.md` 다.
 
+**설계 리뷰(2026-11-30 · 두 라운드)가 짚은 것과 처리.** 라운드 1 — 사용자가 정한 것 하나: 압축 뒤 확인을 건너뛸 수 없게 한다(AC12 · 결정 기록 D1.1). 바로 고친 것 넷(§3 상한 근거 · Metadata 의 S30 · §6 README 자리 · 있는 것 검토의 승인 줄). 링크 자리(`references/`)는 사용자가 따로 승인했다. 라운드 2 — 막는 지적 없음. 참고 넷은 이 문서에 반영했다: 알림 줄이 사용자에게 닿는 길(사용자가 정했다 — 결정 기록 B1 · §3 · Verification Plan 6) · `shared/README.md` 행을 무는 확인(§5 · Files to Modify) · 상한 숫자 확인과 손 확인의 관측 방법(계획이 정할 것). 라운드 2 뒤에 고친 이 글들은 리뷰가 다시 보지 않았다.
+
 **계획이 정할 것.**
-- 스크립트 안 함수의 짜임 · 테스트 픽스처의 꼴 · 지침 부분을 떼는 도우미 · 커밋 나누기(지우는 커밋은 표 승인 뒤) · SKILL.md 안의 사본에 기대던 그 밖의 확인을 스위트로 찾는 차례 · quality-pipeline 제목의 판 글자(`v18.0.0`)처럼 판 올림에 따라 붙는 자리.
+- `!` 출력의 인라인 상한 숫자를 공식 문서에서 확인하고 16KB 상한을 그 아래로 맞추기(§3) · 설치본 손 확인의 관측 방법(Verification Plan 6) · 스크립트 안 함수의 짜임 · 테스트 픽스처의 꼴 · 지침 부분을 떼는 도우미 · 커밋 나누기(지우는 커밋은 표 승인 뒤) · SKILL.md 안의 사본에 기대던 그 밖의 확인을 스위트로 찾는 차례 · quality-pipeline 제목의 판 글자(`v18.0.0`)처럼 판 올림에 따라 붙는 자리.
 
 ## 지휘 기록
 
@@ -350,7 +355,20 @@ next_phase: superpowers:writing-plans
 - 2026-11-30 · 문서 사실 다시 확인 — 담당자 하나(Sonnet — 정해진 쪽을 읽고 인용하는 일).
 - 2026-11-30 · 빌더 점검 — 담당자 하나(Opus — 설계의 빈 곳을 판단하는 일). 물은 것 셋 가운데 하나를 사용자에게 옮겼다.
 - 2026-11-30 · 품질 게이트(설계 승인 앞) — 담당자 하나(Opus — 긴 절차를 빠짐없이 따르는 일). 범위 3d0d6c4d..009dd35f. 판정 줄 `qg: defect · 막는 지적 1 · 선택 4 · 차등 새 실패 0 · e2e 안 함 · 009dd35f1`. codex 리뷰는 사용 한도로 돌지 못해 다른 모델의 시각이 빠졌다. 지적 다섯은 설계문서에 반영했다(Handoff Context). 보관: 지휘 상태 폴더 `files/report/qg-E1-spec-2026-11-30`. 고친 설계문서에 품질 게이트를 다시 보내지 않았다 — 「잘못 골랐다」 가 없었다.
+- 2026-11-30 · 설계 리뷰 — 두 라운드를 돌고 닫았다(재리뷰 1/2). 사용자가 정할 지적은 라운드마다 1 · 0개였고, 라운드 2 의 참고 가운데 하나를 지휘자가 질문으로 만들어 여쭸다(B1). codex 리뷰는 두 라운드 모두 사용 한도로 돌지 못해 다른 모델의 시각이 빠졌다. 탐지 · 재비판에는 문서 · 프로필 · 지적 목록을 경로로 넘겼다(프로필은 임시 폴더의 사본). 번호 대조 진입 검사에는 레포 루트로 이 에픽 worktree 를 줬다 — 지휘 세션의 worktree 를 주면 묶음이 `source_intent` 와 다른 파일로 읽혀 거부된다. 라운드 2 뒤에 고친 글(참고 넷의 반영)은 리뷰가 다시 보지 않았다. 아래 「Deferred to plan」 표의 참고 행은 리뷰가 끝맺으며 박아 둔 것이고 모두 이 문서에서 이미 다뤘다.
 
 ## 결정 기록
 
 - D1.1 · r1 · adopt · 89a93115#r1.1 · "고친다 — 확인 못 함 출구 빼기 (권장)" — 묶음이 하기로 한 「압축 뒤에도 지침이 남는지 확인하기」 가, 확인하지 못해도 통과하는 수용 기준으로 바뀌어 있다 (AC12).
+- B1 · 결정 · 2026-11-30 · 지침을 싣지 못했다는 알림 줄(§3) — 지금 꼴을 둔다(보이라는 말을 줄 자신이 싣고 SKILL.md 의 진입 단계 문장은 고치지 않는다). 설치본 손 확인에 지침 파일을 뺀 설치본에서 알림이 사용자에게 보이는지를 더한다. 리뷰 두 라운드가 참고로 짚은 것을 지휘자가 질문으로 만들어 여쭸다 — 「지금대로 + 손 확인 추가 (권장)」
+- docreview 계수 — spec-distill-59ec298a/2026-11-30-guideline-single-source-desig-2cd16df0c023d930 r1: advice_new=1 · advice_repeat=0 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-11-30-guideline-single-source-desig-2cd16df0c023d930 r2: advice_new=3 · advice_repeat=0 · mc_preexisting_new=0
+
+### Deferred to plan
+
+| # | 항목 |
+|---|---|
+| 4ce970ca#r1.1 | 참고(data_flow) #3-사전-검사-스크립트sharedentryentry_preflightpy — 지침을 싣지 못했다는 알림이 사용자에게 닿는 길이 그 줄 자신의 말뿐이고, 닿는지는 어떤 확인도 보지 않는다 — 이 방식은 작성자가 사용자에게 보이지 않고 정했다. — 고치면: 둘 가운데 고른다 — (가) 지금 방식을 두고, 설치본 손 확인에 「지침 파일을 지운 설치본에서 skill 을 불러 알림이 화면에 나오는지」 한 번을 더한다. (나) 진입 단계 10곳에 이 알림 줄도 보이라는 구절을 더한다 — SKILL.md 의 다른 문장을 고치지 않는다는 Non-goal 을 연다. |
+| aee216b2#r2.1 | 참고(data_flow) #설계 — 지침 파일을 읽지 못했을 때 내는 알림 줄을 사용자에게 보이라는 지시가 그 줄 자신에게만 있고 진입 skill 의 진입 단계 문장에는 없어, 알림이 사용자에게 닿는다는 약속이 없다 (설계 §3 의 `[devbrew-guideline]` 줄). — 고치면: 둘 가운데 하나다 — ① 진입 skill 10곳의 진입 단계 첫 문단에 「감시줄 위에 `[devbrew-guideline]` 로 시작하는 줄이 있으면 고치지 않고 사용자에게 보인다」 한 문장을 더하고, 「SKILL.md 의 다른 문장을 고치지 않는다」(Non-goals)와 「변경은 사본 블록 삭제뿐」(수용 기준)을 그 한 문장만큼 푼다. ② 지금 꼴을 두되 「지금 방식과 같다」 를 「스크립트 동작은 같고, 보이라는 지시는 줄 자신에게만 있다」 로 고쳐 적고, 설치본 손 확인에 지침 파일을 뺀 설치본에서 알림이 실제로 사용자에게 보이는지를 한 번 더한다. |
+| e1b5b3be#r2.1 | 참고(handoff_incomplete) #handoff-context — 본문이 계획에 맡긴 일 하나(사전 검사 줄 출력의 인라인 상한 숫자를 공식 문서에서 확인하고 16KB 상한을 그 아래로 맞추기)가 넘김 절의 「계획이 정할 것」 목록에 빠져 있다. |
+| 9cad9456#r2.1 | 참고(handoff_incomplete) #설계 — shared/README.md 의 style 행을 새 꼴로 고치면 그 행에 「글롭에서 도출」 이라는 글자가 있는지 보는 기존 확인이 실패하는데, 그 테스트 파일이 고칠 테스트 목록과 고칠 파일 표 어디에도 없다. — 고치면: §5 에 한 줄을 더한다 — 「shared/README.md 의 style 행 확인(`plugins/quality-gates/tests/test_governance_no_capability_caps.sh`) — 「글롭에서 도출」 을 찾던 양의 확인을 새 행의 글자(플러그인이 링크로 싣는다는 구절)를 찾게 바꾼다. 사본 수 숫자가 없다는 확인은 그대로 둔다.」 같은 파일을 Files to Modify 표와 Verification Plan 2 의 돌릴 테스트에 넣고, 묶음과 달라진 것의 「`plugins/quality-gates/tests/` 둘」 을 셋으로 고친다. 확인을 바꾸지 않고 지우기로 하면 지울 테스트 표에 행을 더하고 승인을 받는다. |
