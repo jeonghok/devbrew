@@ -1,7 +1,7 @@
 # STATUS — 사람에게 쓰는 글의 낡은 틀 걷어내기 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md
-- 계산: 2026-11-29 18:29 +0900 · 기준 커밋 3d0d6c4d · 지휘 세션 ad402c39
+- 계산: 2026-11-30 20:28 +0900 · 기준 커밋 c77a2640 · 지휘 세션 ad402c39
 
 ## 에픽
 - E1 공통 지침의 자리 · 설계 중 · 브랜치 있음 · spec 없음
