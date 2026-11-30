@@ -903,6 +903,7 @@ case_branch_holding_same_name_worktree() {
   git -C "$R" worktree add -q --detach "$R/.claude/worktrees/qg-base-sessAAAA" "$C0" \
     && ok "양성 짝: detached 같은 이름을 등록했다" || no "양성 짝: detached 를 만들지 못했다"
   rdd "$S" --mode session
+  assert_eq "$RC" 0 "양성 짝: rc 0"
   assert_eq "$(field self_state "$OUT")" 1 "양성 짝: self_state: 1"
   assert_file_grep "$S/review-i1.self-state" '^\.claude/worktrees/qg-base-sessAAAA/$' "양성 짝: detached 사본은 건너뛴다"
   assert_file_absent "$ROOT/err" 'worktree' "양성 짝: 알리는 줄 없음"
