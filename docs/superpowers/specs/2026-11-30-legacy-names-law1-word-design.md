@@ -221,3 +221,20 @@ Law 1 낱말은 새 시험을 더하지 않는다 — 그 문장을 무는 시�
 - qg 지적 3 · 2026-11-30 · SUGGESTION · 줄 64 · 설계 1 은 state_path.py 의 rename_notice · OLD_STATE_COMMAND import 만 지운다고 하지만, old 매개변수가 사라지면 OLD_TAIL (state_path.py 줄 362 에서만 쓰임)도 쓰이지 않게 된다. OLD_DEFAULT_DIR 은 줄 243 에서 쓰여 남는다. · 고치는 법: OLD_TAIL import 도 지운다고 적거나, 계획의 첫 과제가 import 사용처를 다시 세게 한다.
 - 사용자 결정 · 2026-11-30 · 「셋은 빼고 진행 (권장)」 — 열린 PR 이 바꾸는 파일을 기다리는 규칙(C13)에서 PR 마다 한 줄씩 더하는 파일 셋(spec-distill 의 plugin.json · CHANGELOG.md · docs/removed-tests.md)을 뺀다. 이 로드맵의 남은 에픽에도 쓴다
 - qg 지적 반영 · 2026-11-30 · 지적 1(Constraints 에 열린 PR 넷 · removed-tests.md 겹침 · 예외와 승인) · 지적 2(test_repo_defaults.py 의 옛 키 인자 시험을 지우는 것으로 설계 2 · 테스트할 자리 · Files to Modify 에 더함) · 지적 3(OLD_TAIL import) 을 spec 리뷰 앞에 설계문서에 반영했다 — 같은 설계 안의 수정이라 qg 를 다시 보내지 않는다
+
+### Deferred to plan
+
+| # | 항목 |
+|---|---|
+| 88c5c9a0#r2.1 | 참고(feasibility) #상류--하류-연계 — 알릴 상대를 지휘자의 예약 겹침 출력에서 읽는다고 했는데, 이 설계가 고치는 파일 가운데 둘은 로드맵의 이 에픽 경로 예약에 없어 그 출력에 잡히지 않는다. — 고치면: 「다른 로드맵과 닿는 곳」 에 한 줄을 더한다 — 설계가 더한 파일 둘(`test_repo_defaults.py` · `docs/removed-tests.md`)은 로드맵의 E1 경로 예약에 없으니, 그 예약 줄에 둘을 더하게 지휘자에게 알리거나, 이 둘을 예약한 에픽은 예약 겹침 출력과 따로 찾아 알린다고 적는다. |
+| 7fc1fcb4#r2.1 | 참고(ambiguity) #2-시험 — 바꿀 확인과 둘 확인을 갈랐지만, 옛 이름 알림이 사라지면 짝을 잃는 「새 이름 호출에는 그 알림이 없다」 류의 확인은 어느 쪽에도 들지 않고 승인 표에 싣는 대상에서도 빠져 있다. — 고치면: 「2. 시험」 에 한 줄을 더한다 — 알림 글이 사라져 짝을 잃는 「알림이 없다」 확인(test_state_path.sh · test_repo_defaults_git.sh 에 하나씩)과 옛 · 새 이름의 인자 오류 종료 코드를 견주는 확인은 함께 지우고 승인 표에 싣는다(또는 두는 쪽을 고르고 이유를 적는다). 「Handoff Context」 의 표 대상 문장도 「받는다」 확인에 더해 이 확인들을 든다고 맞춘다. |
+- spec 승인 · 2026-11-30 · 「승인 — 계획 담당자에게 (권장)」
+- 병렬 답 · 2026-11-30 · 22:11 · 「병렬 (권장)」 · 준비 에픽 E2 · E4
+- spec 리뷰 · 2026-11-30 · 2라운드로 끝 — 1라운드 지적 넷 반영 · 2라운드 지적 둘은 참고로 「Deferred to plan」 에 적힘 · codex 는 두 라운드 모두 돌지 못했다(사용 한도)
+- 기본값과 다르게 · 2026-11-30 · spec 리뷰의 탐지 · 재비판 리뷰어에게 문서와 프로필을 글로 싣지 않고 작업 사본 안 파일 경로로 넘겼다 — 옮겨 적다 글자가 달라지는 것을 피했다(프로필은 must_catch 줄을 뺀 사본을 .claude/docreview-inputs/e1-spec/ 에 둠)
+- 지휘자 할 일 · 2026-11-30 · PR 을 열 때 test_repo_defaults.py 와 docs/removed-tests.md 를 예약한 다른 로드맵 에픽을 예약 겹침 출력과 따로 찾아 알린다(spec 리뷰 2라운드 참고 1)
+
+## 결정 기록
+
+- docreview 계수 — spec-distill-59ec298a/2026-11-30-legacy-names-law1-word-design-edeb2ce28a566a12 r1: advice_new=0 · advice_repeat=0 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-11-30-legacy-names-law1-word-design-edeb2ce28a566a12 r2: advice_new=2 · advice_repeat=0 · mc_preexisting_new=0
