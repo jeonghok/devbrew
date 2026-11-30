@@ -73,19 +73,19 @@ next_phase: superpowers:writing-plans
 
 ## 설계
 
-### 1. 원본 파일
+### §1 원본 파일
 
 - 자리는 그대로 `shared/style/plain-language.md` 다. `CLAUDE.md` 와 `shared/tests/test_window_phrases.sh` 가 이 경로를 가리킨다.
 - 첫 줄과 끝 줄의 표시 줄(`<!-- plain-language:begin -->` · `<!-- plain-language:end -->`)을 지운다. 사본의 경계를 재려던 줄이라 사본이 없으면 쓸 데가 없다.
 - 그 밖의 글자는 바꾸지 않는다. 파일은 `## 사람에게 쓰는 글` 로 시작한다.
 
-### 2. 플러그인이 싣는 길
+### §2 플러그인이 싣는 길
 
 - 플러그인 넷에 링크를 하나씩 둔다 — `plugins/<플러그인>/plain-language.md` → `../../shared/style/plain-language.md`.
 - 자리는 플러그인 꼭대기, `switches.md` 옆이다. 사전 검사 스크립트가 `switches.md` 를 찾는 길(부른 경로의 플러그인 폴더, 링크를 풀지 않음)을 그대로 쓴다.
 - 이 레포에서는 링크를 따라 원본을 읽고, 마켓플레이스 설치본에서는 링크가 풀린 실제 파일을 읽는다.
 
-### 3. 사전 검사 스크립트(`shared/entry/entry_preflight.py`)
+### §3 사전 검사 스크립트(`shared/entry/entry_preflight.py`)
 
 - 출력 순서: **지침 글 전체 → 감시줄 → 끄기 변수 줄.**
   - 감시줄이 여전히 `## 진입 단계` 바로 위에 온다. SKILL.md 의 진입 단계 문장을 고치지 않는다.
@@ -99,7 +99,7 @@ next_phase: superpowers:writing-plans
 - 인자가 틀린 호출(사용법 오류)에서는 지금 끄기 변수 줄을 내지 않는 것과 같이 지침도 내지 않는다.
 - import 는 늘지 않는다.
 
-### 4. SKILL.md 11곳
+### §4 SKILL.md 11곳
 
 - 사본 블록(표시 줄 둘과 그 사이)을 지운다. 그 밖의 줄은 고치지 않는다.
   - plugin-audit · project-init · artifact-critique · quality-pipeline · context-build · epic-conductor · intent-sync · reviewing-brief · roadmap-draft · roadmap-status · spec-review
@@ -107,7 +107,7 @@ next_phase: superpowers:writing-plans
 - 지침이 실리는 자리는 사전 검사 줄의 자리다. project-init · artifact-critique · quality-pipeline 은 그 줄이 제목(H1)보다 앞이고, 나머지 일곱은 제목 뒤다. 줄을 옮기지 않는다.
 - **reviewing-brief** 는 모델만 부르는 skill 이고 사전 검사 줄이 없다. 사본만 지우고 줄을 더하지 않는다 — 늘 context-build 가 부르고, 그 대화에 context-build 의 사전 검사 줄이 실은 지침이 있다.
 
-### 5. 테스트
+### §5 테스트
 
 - **사전 검사 스크립트 테스트**(`shared/tests/test_entry_preflight.sh`)
   - 새 확인은 `## 테스트할 자리` 표대로 쓴다.
@@ -126,7 +126,7 @@ next_phase: superpowers:writing-plans
 - **제목 순서 확인**(`plugins/quality-gates/tests/test_one_pipeline_surface.sh`) — quality-pipeline SKILL.md 의 `## ` 제목 목록에서 `## 사람에게 쓰는 글` 을 뺀다.
 - 그 밖에 SKILL.md 안의 사본에 기대던 확인이 스위트에서 드러나면 같은 원칙(지키는 것은 그대로, 사본 처리만 걷는다)으로 고치고 PR 본문에 적는다.
 
-### 6. 문서 · 판
+### §6 문서 · 판
 
 - **README 넷**의 전제 조건 절(quality-gates 는 `## 사전 요건`, 나머지는 `## Prerequisites`)에 한 줄: skill 의 셸 실행을 꺼 둔 환경(`disableSkillShellExecution`)에서는 공통 지침이 실리지 않는다. quality-gates 에는 그 절이 있으면 거기, 없으면 가까운 절에 적는다.
 - `shared/README.md` 의 `style/` 행 — 「모든 SKILL.md 에 복사된다 · 같음은 … 가 잰다」 를 「플러그인 넷이 링크로 싣고 사전 검사 줄이 낸다」 로.
@@ -265,13 +265,13 @@ next_phase: superpowers:writing-plans
 | C1 | 반영 | Anti-goals · §5 · 지울 테스트 — 사본과 동일성 검사를 새 장치 없이 지운다 |
 | C2 | 반영 | G2 · §2 — 설치본에 실리는 길로 다른 레포의 사용자에게도 닿는다 |
 | C16 | 반영 | 있는 것 검토 — 플랫폼 기본 기능 위에서 한다 |
-| D6 | 반영 | Approaches 2 · §1–§3 |
+| D6 | 반영 | Approaches 2 · §1 · §2 · §3 |
 | D13 | 반영 | §3 — 화면에 새로 나가는 글은 읽지 못했을 때의 한 줄뿐이고, 근거는 이 문서와 PR 에 둔다 |
 | D14 | 반영 | Constraints · §3 — 감시줄과 끄기 변수 줄은 글자 그대로, 지침은 줄이지 않고 바이트 그대로 싣는다 |
 | D15 | 반영 | 이 문서는 E1 의 몫만 다룬다(Non-goals · 미룸) |
-| OQ1 | 반영 | Approaches · §1–§3 |
-| OQ10 | 반영 | D13 과 같다 |
-| OQ11 | 반영 | D14 와 같다 |
+| OQ1 | 반영 | Approaches · §1 · §2 · §3 |
+| OQ10 | 반영 | §3 — D13 과 같다 |
+| OQ11 | 반영 | Constraints · §3 — D14 와 같다 |
 | OQ12 | 반영 | 묶음과 달라진 것 — 설계로 넘어온 이 에픽의 열린 질문은 OQ15 하나다 |
 | OQ14 | 반영 | 있는 것 검토 — 새 조사는 공식 문서 확인으로 한정했다 |
 | OQ15 | 반영 | Approaches · Non-goals — 하지 않는 쪽으로 닫았다(사용자 2026-11-29 「2」) |
