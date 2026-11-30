@@ -469,6 +469,7 @@ class TestQgReviewState(unittest.TestCase):
         rc, out = proc.returncode, proc.stdout
         self.assertEqual(rc, 1)
         self.assertIn("모르는 판이다", out)
+        self.assertEqual(self.row(self.next()), "RX")       # 상태 보이기
 
     def test_range_mismatch_closes_gate_reason_3(self):
         # result.md 의 ## 범위 start/end 가 보낸 범위와 다르다 — 결과 「얻지 못함」 · 관문 까닭 3 · 어긋남 줄 꼴
@@ -478,7 +479,10 @@ class TestQgReviewState(unittest.TestCase):
         self.rig.write_result(folder, "defect", seen_start, seen_end, blocking=["IMPORTANT src/a.py:1 — 값"])
         rv, _lines = self.came_back()
         self.assertEqual((rv.stage, rv.result.kind, rv.blocking), ("돌아옴", "얻지 못함", []))
-        shown = "\n".join(self.next())
+        lines = self.next()
+        self.assertEqual(self.row(lines), "R3a")
+        self.assertEqual(self.asked(lines), ["물을 것 · 지적 목록을 얻지 못함 · q-failed"])
+        shown = "\n".join(lines)
         gate_out = self.gate().stdout
         self.assertIn("결과가 보낸 범위의 것이 아니다(%s..%s)" % (seen_start[:8], seen_end[:8]), shown)
         self.assertIn("까닭 · 3 ", gate_out)

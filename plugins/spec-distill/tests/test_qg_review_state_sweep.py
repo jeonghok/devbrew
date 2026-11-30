@@ -705,6 +705,7 @@ class TestQgReviewStateSweep(unittest.TestCase):
 
     def test_open_refused_where_next_does_not_open(self):
         # R0 은 상태 파일이 없는 R8a 와 같은 상태다 — 「qg 없음」 은 `next` 의 인자라 `open` 은 받는다.
+        self.assertEqual(ASKED_REFUSED, {"R2"})
         ids = [r for r in ORDER if r not in OPEN_ROWS and r != "R0"]
         for row_id, build in self.variants(ids):
             with self.subTest(row=row_id, variant=build.__name__):
