@@ -3,6 +3,24 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.0.0] — 2026-11-30
+
+두 플러그인을 함께 올린다 — 새 quality-gates(19.0.0)와 옛 spec-distill 지휘자(10.x)가 만나면 옛 호출 줄의 `--origin` 에서 qg 가 멈추고, 지휘자의 qg 리뷰가 매번 「셀 수 없음」 으로 끝난다. spec-distill 을 11.0.0 으로 함께 올린다. 호출 이름(slash 명령 · skill 이름)은 그대로다.
+
+### Removed
+- **의도 점검 단계** — 판정과 게시 뒤에 사용자가 고른 것 자체를 의심해 묻던 판정 밖 조언 단계. 사용자가 정한 제거라 deprecation 창 없이 지운다. 판정 리뷰어 · 임계치는 그대로다.
+- agent `quality-gates:intent-critic` 과 그 reference(`skills/quality-pipeline/references/intent-critic.md`), 스크립트 `scripts/intent_critic.py` · `scripts/intent_answers.py` · `scripts/intent_origin.py` · `scripts/other_teams.py`.
+- 인자 `--origin` · `--answered` — 이제 다른 모르는 인자처럼 시작에서 멈춘다(rc 1 · `❌ 모르는 인자다(Unknown argument): <인자>`).
+- 답 파일과 답 커밋 — 고른 답을 docs 의 답 자리에 파일로 쓰고 지금 브랜치에 커밋하던 것. 남은 `docs/qg-intent-answers/` 는 지워도 된다 — 더 읽지 않는다.
+- 다른 팀 읽기 — 열린 PR 의 의도 문서를 읽어 세션 파일 `other-teams.md` 에 싣던 것.
+- 돌려주는 꼴 `intent-return.md` 와 그 밖의 의도 점검 세션 파일(`intent-scope.md` · `intent-questions.yaml` · `intent-rendered.txt` · 칸 사본 `intent-slot-*`), 리뷰 diff 가 쓰던 `review-i<N>.mode`.
+- 설정 넷 — `DEVBREW_QUALITY_GATES_INTENT_ANSWERS_DIR` · `DEVBREW_QUALITY_GATES_INTENT_CRITIC_MAX_BYTES` · `DEVBREW_QUALITY_GATES_OTHER_TEAMS_MAX_BYTES` · `DEVBREW_QUALITY_GATES_INTENT_DOC_MARKERS`. 값을 정해 두었다면 더 읽지 않는다.
+
+### Changed
+- 품질 게이트 실행은 저장소에 쓰지 않는다 — 세션 상태 폴더와 버리는 worktree 는 저장소 쓰기가 아니다.
+- 실행의 마지막 스크립트 출력은 게시 줄(또는 게시 건너뜀 공시)이다. 그 뒤 할 일 줄로 끝낸다 — 질문 창이 뜨지 않는다.
+- 은퇴한 끄기 변수 `DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC` 행(`switches.md` · README 「끄는 길」 표)의 넷째 칸이 `없음 — 단계를 지웠다(19.0.0)` 다. 상태 칸 「은퇴」 는 그대로다.
+
 ## [18.1.1] — 2026-11-29
 
 ### Changed
