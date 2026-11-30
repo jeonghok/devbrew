@@ -246,39 +246,47 @@ class _Versions:
         return hand, made, lost
 
 
+def _closes(anchor: list, before: list, now: list) -> bool:
+    """열린 위반을 닫는 판인가 — now 가 닻(위반 전 판)에서 덧붙이기만이고, 닻 뒤에 덧붙인 줄들도 앞 판(before)의 닻 뒤
+    줄들에서 덧붙이기만이다(되돌리는 커밋에 다른 줄 고침을 얹으면 닫지 않는다)."""
+    return _appended(anchor, now) and _appended(before[len(anchor):], now[len(anchor):])
+
+
 def _record_problem(versions, path: str, mine: list, parents: dict, start: list, tip: list, out: Guard):
-    """결정 기록은 과제 브랜치의 커밋마다 덧붙이기만이다 — merge 는 부모들의 줄을 차례 그대로 두는지만 본다. 어긴 커밋이
-    있어도 그 변경이 끝에 남지 않았으면 받고 알린다 — 어기기 전 판이 끝의 앞머리로 돌아왔거나, 앞의 어긴 커밋을 그 전
-    판으로 되돌린 커밋이거나, 덧붙였던 자기 줄을 지우기만 했을 때다."""
+    """결정 기록을 과제 브랜치의 커밋마다, 오래된 것부터 본다(앞 판 → 이 커밋의 판). merge 는 부모들의 줄을 차례 그대로
+    두면 덧붙임으로 친다. 열린 위반이 없을 때 덧붙이기가 아니면 위반을 연다 — 닻은 그 앞 판이다. 열린 위반은 닻에서
+    덧붙이기만인 판이 오면 닫힌다(되돌림). 덧붙였던 자기 줄을 지우기만 한 커밋은 그 자리에서 열고 닫는다. 끝에 열린 위반이
+    남으면 거절, 닫힌 것만 있으면 받고 알린다."""
     if not _appended(start, tip):
         out.problems.append(RECORD_CHANGED % path)
         return
-    bad, touched, before_bad = [], [], []   # bad · before_bad 는 오래된 것부터
+    anchor, opened, closed = None, None, []   # closed: [(연 커밋, 닫은 커밋)] 오래된 것부터
     for commit in reversed(mine):
         now = versions.at(commit)
         olds = [versions.at(p) for p in parents[commit]]
         olds = [o[1] for o in olds if o is not None]
-        if now is not None and olds and now[1] != olds[0]:
-            touched.append(commit)
-        if len(parents[commit]) >= 2:
-            if now is not None and all(_kept(o, now[1]) for o in olds):
-                continue
-            undone = all(_kept(o, tip) for o in olds)
-        elif olds:
-            if now is not None and _appended(olds[0], now[1]):
-                continue
-            undone = (_appended(olds[0], tip) or (now is not None and _dropped_own(olds[0], now[1], start, tip))
-                      or (now is not None and any(_appended(b, now[1]) for b in before_bad)))
-            before_bad.append(olds[0])
-        else:
+        if not olds:
             continue
-        bad.append((commit, undone))
-    if not bad:
-        return
-    if all(undone for _commit, undone in bad):
-        out.notes.append(RECORD_REVERTED % (path, _short(bad[0][0]), _short((touched or [bad[-1][0]])[-1])))
-    else:
+        before, cur = olds[0], (None if now is None else now[1])
+        if len(parents[commit]) >= 2:
+            fine = cur is not None and all(_kept(o, cur) for o in olds)
+        else:
+            fine = cur is not None and _appended(before, cur)
+        if anchor is not None:
+            if cur is not None and _closes(anchor, before, cur):
+                closed.append((opened, commit))
+                anchor = opened = None
+            continue
+        if fine:
+            continue
+        if cur is not None and len(parents[commit]) < 2 and _dropped_own(before, cur, start, tip):
+            closed.append((commit, commit))
+            continue
+        anchor, opened = before, commit
+    if anchor is not None:
         out.problems.append(RECORD_CHANGED % path)
+    elif closed:
+        out.notes.append(RECORD_REVERTED % (path, _short(closed[0][0]), _short(closed[-1][1])))
 
 
 def _own_intent(git, tip: str, team, job: str, base: str, rows: list, out: Guard):
