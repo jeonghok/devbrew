@@ -111,9 +111,10 @@ def _copy_template(builder, root):
 
 
 def _links_into(repo, tpl):
-    """repo 의 `.git` 아래 링크 가운데 대상이 견본 tpl 안(tpl 자신 포함)인 것."""
+    """repo 의 `.git` 자신과 그 아래 링크 가운데 대상이 견본 tpl 안(tpl 자신 포함)인 것."""
     tpl_real = os.path.realpath(tpl) + os.sep
-    return [str(p) for p in Path(repo, ".git").rglob("*")
+    dot_git = Path(repo, ".git")
+    return [str(p) for p in [dot_git, *dot_git.rglob("*")]
             if p.is_symlink() and (os.path.realpath(p) + os.sep).startswith(tpl_real)]
 
 
