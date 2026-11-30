@@ -469,10 +469,16 @@ for w in "지휘 순환:$(lhead)" "손 절차:$(mhead)"; do
   assert_eq "$(cnt "$b" "${QE}「이름으로 청함」)")" "1" "${t} 머리: 이름으로 청함 한 번"
   assert_eq "$(cnt "$b" "$QE")" "1" "${t} 머리: 들어가는 문장은 그 한 번뿐"
 done
-for n in 3 7; do assert_eq "$(cnt "$(lstep "$n")" 'qg-review.md')" "0" "지휘 순환 걸음 ${n} 음성: 들어가는 문장이 없다(양성 짝: 걸음 5 · 머지 앞)"; done
-for n in 3 9; do assert_eq "$(cnt "$(mstep "$n")" 'qg-review.md')" "0" "손 절차 ${n} 음성: 들어가는 문장이 없다(양성 짝: 손 절차 8 · 머지 앞)"; done
-assert_eq "$(cnt "$(lstep 1)" '아직 묻지 못한 질문')" "0" "지휘 순환 걸음 1 음성: 아직 묻지 못한 질문 자리가 없다(양성 짝: 걸음 5 · 머지 앞)"
-assert_eq "$(cnt "$(mstep 1)" '아직 묻지 못한 질문')" "0" "손 절차 1 음성: 아직 묻지 못한 질문 자리가 없다(양성 짝: 손 절차 8 · 머지 앞)"
+for n in 3 7; do assert_eq "$(cnt "$(lstep "$n")" 'qg-review.md')" "0" "지휘 순환 걸음 ${n} 음성: 들어가는 문장이 없다(양성 짝: 아래 같은 걸음의 남은 문장)"; done
+assert_contains "$(lstep 3)" '  - spec 리뷰: 설계문서는' "지휘 순환 걸음 3 양성 짝: spec 리뷰 줄이 남아 있다"
+assert_contains "$(lstep 7)" '끝에서 끝 확인' "지휘 순환 걸음 7 양성 짝: 끝에서 끝 확인이 남아 있다"
+for n in 3 9; do assert_eq "$(cnt "$(mstep "$n")" 'qg-review.md')" "0" "손 절차 ${n} 음성: 들어가는 문장이 없다(양성 짝: 아래 같은 절차의 남은 문장)"; done
+assert_contains "$(mstep 3)" '**흐름과 설계.**' "손 절차 3 양성 짝: 절차 3 이 남아 있다"
+assert_contains "$(mstep 9)" '**끝.**' "손 절차 9 양성 짝: 절차 9 가 남아 있다"
+assert_eq "$(cnt "$(lstep 1)" '아직 묻지 못한 질문')" "0" "지휘 순환 걸음 1 음성: 아직 묻지 못한 질문 자리가 없다(양성 짝: 아래 같은 걸음의 머지 앞 리뷰 줄)"
+assert_eq "$(cnt "$(mstep 1)" '아직 묻지 못한 질문')" "0" "손 절차 1 음성: 아직 묻지 못한 질문 자리가 없다(양성 짝: 아래 같은 절차의 머지 앞 리뷰 문장)"
+assert_contains "$(lstep 1)" '머지 앞 리뷰: 머지 앞 리뷰가 있는 PR' "지휘 순환 걸음 1 양성 짝: 머지 앞 리뷰 줄이 남아 있다"
+assert_contains "$(mstep 1)" '머지 앞 리뷰가 있는 PR(team 형식은 과제 · 계획)마다' "손 절차 1 양성 짝: 머지 앞 리뷰 문장이 남아 있다"
 # R4 Task 11 — 걸음 5 의 머지 앞 · 걸음 6 의 머지 뒤 qg 빼기 · 합치기 미루기(AC9 · AC11)
 for n in 6; do
   assert_eq "$(cnt "$(lstep "$n")" 'qg-review.md')" "0" "AC9 음성: 지휘 순환 걸음 ${n} 에 qg 담당자를 보내는 문장이 없다(양성 짝: 걸음 5 의 머지 앞)"
