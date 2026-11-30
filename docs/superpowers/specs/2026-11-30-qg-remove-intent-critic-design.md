@@ -48,7 +48,7 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 ## Constraints
 
 - 한 PR 에서 두 플러그인을 함께 바꾼다. qg 만 먼저 인자를 빼면, 깔린 지휘자가 `--origin` · `--answered` 를 붙여 부르다가 멈춘다. 지휘자만 먼저 바꾸면, 하위 agent 안에서 qg 가 의도 점검 질문을 띄운다.
-- 판 올림(CLAUDE.md 「판 올림」): quality-gates 18.0.0 → **19.0.0**(인자 · 단계 제거 = breaking). spec-distill 10.1.0 → **11.0.0**(지휘자 자리 · 기록 장치 제거 = breaking). spec-distill `dependencies.md` 의 quality-gates 행은 `check_deps.py measure` 로 다시 잰다.
+- 판 올림(CLAUDE.md 「판 올림」): quality-gates 18.1.0 → **19.0.0**(인자 · 단계 제거 = breaking). spec-distill 10.3.0 → **11.0.0**(지휘자 자리 · 기록 장치 제거 = breaking). spec-distill `dependencies.md` 의 quality-gates 행은 `check_deps.py measure` 로 다시 잰다.
 - 사용자가 명시로 정한 제거라 deprecation 창 없이 지우고 CHANGELOG `Removed` 에 적는다(CLAUDE.md 「사용자가 명시 결정한 재건」). 호출 이름(skill 이름)은 바뀌지 않는다. 지우는 agent `quality-gates:intent-critic` 은 skill 이 아니라 dispatch 대상이다. README 의 agent 목록과 Prerequisites 를 맞춘다.
 - 테스트를 지울 때는 `docs/testing.md` 「지우기 · 합치기 · 줄이기의 승인과 기록」을 따른다. 표를 사용자에게 보여 승인받은 뒤 지우는 커밋을 만들고, 확인이 사라지는 것은 `docs/removed-tests.md` 에 한 줄씩 남긴다.
 - 페르소나 · 리뷰어 파일 삭제는 보안 민감 편집이다(CLAUDE.md 「Persona 파일」). PR 본문에 「지우는 리뷰어는 판정 밖 조언자였고 판정 리뷰어 · 임계치는 그대로」임을 적는다.
@@ -65,18 +65,18 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 ### qg (quality-gates 19.0.0)
 
 1. **단계 제거.** `SKILL.md` 의 Final verdict 끝에서 「게시 뒤 intent-critic 단계」로 가는 줄을 지운다. 실행의 마지막 스크립트 출력은 게시 줄(또는 게시 건너뜀 공시)이 되고, 그 뒤에 돌려주는 꼴(return block)과 할 일 줄로 끝낸다. 흐름 그림(` └ intent-critic ── …`), frontmatter `description` 의 끝 문장, 「저장소에 쓰는 곳은 답 파일 하나」 문장(쓰는 곳 없음으로), 불변식 표의 IC1 행, gh 를 부르는 스크립트 목록의 `other_teams.py` 도 맞춘다.
-2. **지우는 파일.** `agents/intent-critic.md` · `skills/quality-pipeline/references/intent-critic.md` · `scripts/intent_critic.py` · `scripts/intent_answers.py` · `scripts/intent_origin.py` · `scripts/other_teams.py`. 이 넷은 서로만 import 한다(조사로 확인). 계획 단계에서 한 번 더 전수 grep 한다.
+2. **지우는 파일.** `agents/intent-critic.md` · `skills/quality-pipeline/references/intent-critic.md` · `scripts/intent_critic.py` · `scripts/intent_answers.py` · `scripts/intent_origin.py` · `scripts/other_teams.py`. 이 넷 밖의 파일은 이 넷을 import 하지 않는다(조사로 확인 — 밖에서 가리키는 것은 `review-diff.sh` 의 주석 하나다). 이 넷이 가져오는 공유 모듈(`adjudication` · `doc_paths` · `render_disposition` · `qg_nonce`)은 다른 스크립트도 쓰므로 지우지 않는다. 계획 단계에서 한 번 더 전수 grep 한다.
 3. **인자.** `setup-qg.sh` 의 `--origin` · `--answered` 갈래와 도움말 줄을 지운다. 이제 두 인자는 알 수 없는 인자로 멈춘다(rc 와 사유는 다른 알 수 없는 인자와 같다). `SKILL.md` 의 두 인자 설명 문단도 지운다.
-4. **세션 파일.** 시작 때 지우는 목록에서 `other-teams.md` 와 `intent-*` 를 뺀다. `review-diff.sh` 가 쓰는 `review-i<N>.mode` 는 `intent_critic.py filter` 만 읽었다. 다른 독자가 없으면 쓰기를 멈춘다. 있으면 두고 주석만 고친다(계획 단계에서 독자를 전수로 확인). `QG_NAMES` 의 `other-teams\.md` 갈래를 지운다.
+4. **세션 파일.** 시작 때 지우는 목록에서 `other-teams.md` 와 `intent-*` 를 뺀다. `review-diff.sh` 가 쓰는 `review-i<N>.mode` 는 `intent_critic.py filter` 만 읽었다(조사로 확인 — 다른 독자 없음). 그 쓰기와 머리 주석 줄을 지우고, 그 쓰기를 무는 `test_review_diff.sh` 의 `case_mode_file_records_the_mode` 를 지운다. `QG_NAMES` 의 `other-teams\.md` 갈래를 지운다.
 5. **문서.** `state-file-format.md` 의 `## intent-critic` 절과 `intent-*` 파일 설명 · README 의 intent-critic 절 · 다른 팀 기록 절 · agent 목록 · CHANGELOG `## [19.0.0]`(Removed: 단계 · agent · 인자 둘 · 답 파일 · 다른 팀 읽기)을 맞춘다.
 6. **이미 커밋된 답 파일.** 이 레포에는 `docs/qg-intent-answers/` 파일이 없다. 다른 레포에 남은 답 파일은 그대로 두고 더 읽지 않는다. CHANGELOG 에 「남은 `docs/qg-intent-answers/` 는 지워도 된다」 한 줄을 적는다.
 
 ### 지휘자 (spec-distill 11.0.0)
 
-1. **호출 줄.** `qg-review.md` `## 호출 줄` 을 `/quality-gates:quality-pipeline range <시작>..<끝>` 으로 줄인다. `--origin` · `--answered` 와 「`--answered` 를 모르면 빼고 다시 부른다」 예외를 지운다. 보내는 글의 「두 번 부르지 않는다」에는 이제 예외가 없다.
+1. **호출 줄.** `qg-review.md` `## 호출 줄` 을 `/quality-gates:quality-pipeline range <시작>..<끝> --suite-lock '<스위트 잠금 경로>'` 로 줄인다 — `--origin` · `--answered` 만 빼고 스위트 잠금 인자는 남긴다. 담당자의 「모르는 인자면 빼고 다시 부른다」 예외는 `--suite-lock` 하나만 남긴다(`--answered` 갈래와 그 보고 줄을 지운다).
 2. **자리.** 자리 표를 두 행(머지 앞 · 이름으로 청함)으로 줄인다. 표의 「원문」 · 「잘못 골랐다」 · 「기록이 실리는 곳」 칸도 지운다. 지울 것:
    - `### spec 승인 앞` 절, 그리고 `conducting-step-3.md` 의 「spec 리뷰를 부르기 전에 품질 게이트 리뷰를 끝낸다」 줄. 설계 → spec 리뷰로 바로 간다. `spec-resend` 표지도 없어진다.
-   - `### 로드맵 끝` 절, 그리고 `conducting-step-7.md` 의 로드맵 끝 qg 리뷰 · 그 담당자의 옮김 대조 줄. 걸음 7 은 끝에서 끝 확인 → 지휘 기록을 실은 로드맵 수정 PR(지금 「기록 브랜치의 PR 이 없으면」 갈래)로 닫는다. 로드맵을 닫았다는 표지는 지금 `reviews/<날짜>-roadmap-end.md` 다. 이것은 로드맵 수정 PR 머지 · 기계 상태 정리로 대신한다. 무엇으로 가를지는 걸음 7 에서 이미 쓰는 표지를 계획 단계에서 확인해 고른다.
+   - `### 로드맵 끝` 절, 그리고 `conducting-step-7.md` 의 로드맵 끝 qg 리뷰 · 그 담당자의 옮김 대조 줄. 걸음 7 은 끝에서 끝 확인 → 지휘 기록을 실은 로드맵 수정 PR(지금 「기록 브랜치의 PR 이 없으면」 갈래)로 닫는다. `### 이미 보낸 것` 의 「로드맵을 닫는 PR 이 머지된 로드맵에서는 자동 자리를 보내지 않는다」 문단(`reviews/<날짜>-roadmap-end.md` 표지)은 대신할 표지를 두지 않고 지운다 — 남는 자동 자리(머지 앞 · 좁은 재리뷰)는 둘 다 열린 에픽 PR 이 있어야 생기므로 닫힌 로드맵에서는 애초에 생기지 않는다. *(설계자 판단 — 지휘자가 PR 없이 스스로 보내는 자동 자리가 다시 생기면 그때 정리 뒤에도 남는 표지를 새로 정한다)*
    - `### 이미 보낸 것` 의 자동 자리는 머지 앞과 그 좁은 재리뷰 둘이 된다.
 3. **이름으로 청함.** 대상 상태별 갈래를 이렇게 바꾼다.
    - 머지된 에픽 · 구현이 끝난 머지 전 에픽 · 구현 중인 에픽: 지금 범위 그대로 보낸다.
@@ -85,14 +85,17 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
    - 이름으로 청한 리뷰의 지적은 지금처럼 후속 PR 의 고칠 목록에 올린다.
 4. **결과 읽기.** 담당자가 옮기는 파일은 `result.md` · `findings-pre-merge.yaml`(있으면)이다. `intent-return.md` · 다른 팀 기록은 옮기지 않는다.
    - 결과가 왔는지의 표지는 「보관 폴더에 `## 판정` 절이 있는 `result.md`」다.
-   - 보낸 범위의 것인지는 `result.md` 의 `## 범위`(range-scope 원문)의 `start` · `end` 를 호출 줄의 시작 · 끝과 앞 8자로 견준다. 다르거나 `## 범위` 가 없으면 「셀 수 없음 — 결과가 보낸 범위의 것이 아니다」로 기록한다. 지금 `reviewed_base` · `reviewed_head` 확인의 자리를 옮기는 것이다.
+   - 보낸 범위의 것인지는 `result.md` 의 `## 범위`(range-scope 원문)의 `start` · `end` 를 호출 줄의 시작 · 끝과 앞 8자로 견준다. 지금의 `reviewed_base` · `reviewed_head` 확인은 의도 점검 질문을 옮길지만 갈랐다 — 지적 목록은 담당자 보고에서 와서 그대로 썼다. 새 확인은 **보관 파일을 쓸지**를 가른다. 그래서 동작이 이렇게 된다. *(설계자 판단)*
+     - 담당자 보고가 있는 길(기본): 지적 목록은 지금처럼 담당자 보고에서 쓴다. 범위가 다르거나 `## 범위` 가 없으면 결과 글 맥락 머리 아래에 「보관 파일이 보낸 범위의 것이 아니다(<start 앞 8자>..<end 앞 8자>) — 담당자 보고의 지적만 썼다」 한 줄을 보인다. 머지 앞이면 지금처럼 막는 지적은 `## 되돌리기` 로 간다.
+     - 담당자 보고 없이 다시 들어온 길(압축 · 새 세션 뒤 — 보관 파일만 있다): 범위가 다르거나 `## 범위` 가 없으면 지적을 다시 싣지 않고 결과 줄 전체를 「셀 수 없음 — 결과가 보낸 범위의 것이 아니다」 로 쓴다. 그 뒤는 지금의 `### 보내지 못했거나 셀 수 없이 끝난 리뷰` 그대로다(사유와 함께 보이고 쌓인 기록에 한 줄 · 스스로 다시 보내지 않고 사용자가 이름으로 청하면 다시 시도한다). 머지 앞이면 그 상태로 머지 준비를 막지 않되, 이 사실을 머지 명령 줄 앞에 보인다.
    - 「· 의도 점검은 셀 수 없음」 꼬리 · 「물을 것」 줄 · 「전에 답해 묻지 않은 것」 · `qg-answered-notices.txt` 줄 · 「원문 없음 / 로드맵 없음」 공시 줄은 지운다.
 5. **지우는 것.** `## 묻기` 의 의도 점검 질문 블록 · 질문 틀 · `## 「잘못 골랐다」 의 행선` · `## 보관과 기록 파일` 의 `### 기록 파일` · `### 기록 브랜치` · `### 이미 답한 것` · 「좁은 재리뷰의 의도 점검」 문단 · `scripts/qg_answered.py` 를 지운다. `## 보관과 기록 파일` 은 `### 보관` 만 남긴다.
    - `## 묻기` 의 다른 질문(고치지 않은 막는 지적 · 두 번까지)은 `## 되돌리기` 에 있어 남는다.
    - 「질문이 없는 리뷰」의 쌓인 기록 한 줄은 모든 리뷰의 한 줄이 된다: `<자리 글자> · <범위> · <판정 줄> · <보관 폴더 이름>`.
    - `conducting-step-5.md` 의 「승인 기록 다시 보이기」는 머지 앞 기록 파일의 `- 답:` 줄을 읽었다. 그 출처를 뺀다.
-6. **도는 로드맵.** 업그레이드 때 도는 로드맵의 기계 상태에 의도 점검의 `## 기다리는 질문` 줄이나 기록 브랜치 worktree 자원이 남을 수 있다. 옮기는 코드를 두지 않는다. CHANGELOG `## [11.0.0]` 에 「남은 줄은 `ledger drop` 으로, 기록 브랜치는 그대로 두거나 지운다」를 적는다. *(설계자 판단 — 지금 도는 로드맵이 없으면 이 한 줄로 충분하다)*
-7. **문서.** README(지휘자 절 · Prerequisites 의 qg 판), `dependencies.md` 의 quality-gates 행(「없을 때」 칸에서 `--answered` · 3판 · 의도 점검 문장을 뺀다), `conducting.md` 의 걸음 표 「읽을 것」 칸, `conducting-team.md` · `conducting-manual.md` 가 의도 점검 · 기록 파일을 가리키는 줄, CHANGELOG `## [11.0.0]` 을 맞춘다.
+6. **규모 줄.** 지휘자 시작의 규모 줄 agent 수가 지운 두 자리를 세지 않게 한다. `conductor_sync.py` 의 `AGENTS_PER_EPIC` 은 9 → 8(qg 담당자 4 → 3: 머지 앞 1 · 좁은 재리뷰 기본 2), `AGENTS_ROADMAP_END` 는 1 → 0(또는 상수와 그 덧셈을 지운다 — 계획이 고른다). epic-conductor `SKILL.md` 의 「`9 × 남은 에픽 수 + 1` 대략」 문장과 그 풀이를 `8 × 남은 에픽 수` 로 고친다.
+7. **도는 로드맵.** 업그레이드 때 도는 로드맵의 기계 상태에 의도 점검의 `## 기다리는 질문` 줄이나 기록 브랜치 worktree 자원이 남을 수 있다. 옮기는 코드를 두지 않는다. CHANGELOG `## [11.0.0]` 에 「남은 줄은 `ledger drop` 으로, 기록 브랜치는 그대로 두거나 지운다」를 적는다. *(설계자 판단 — 지금 도는 로드맵이 없으면 이 한 줄로 충분하다)*
+8. **문서.** README(지휘자 절 · Prerequisites 의 qg 판), `dependencies.md` 의 quality-gates 행(「없을 때」 칸에서 `--answered` · 3판 · 의도 점검 문장을 뺀다), `conducting.md` 의 걸음 표 「읽을 것」 칸, `conducting-team.md` · `conducting-manual.md` 가 의도 점검 · 기록 파일을 가리키는 줄, CHANGELOG `## [11.0.0]` 을 맞춘다.
 
 ### shared
 
@@ -124,9 +127,9 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 - **AC2** `setup-qg.sh … --answered <p>` 와 `--origin <p>` 가 다른 알 수 없는 인자와 같은 rc · 같은 사유 꼴로 멈춘다.
 - **AC3** 지운 여섯 파일이 없고, 플러그인 안 어디에서도 import · 경로로 가리키지 않는다. `quality-gates:intent-critic` agent 가 없다.
 - **AC4** qg 가 저장소에 쓰는 곳이 없다 — `git commit` 을 부르는 qg 스크립트가 없다.
-- **AC5** 지휘자 호출 줄이 `range <시작>..<끝>` 꼴이고 `--origin` · `--answered` 가 없다. 자동 자리는 머지 앞 · 좁은 재리뷰뿐이다. 걸음 3 은 설계 → spec 리뷰, 걸음 7 은 끝에서 끝 확인 → 로드맵 수정 PR 이다.
-- **AC6** 지휘자가 결과를 `result.md` 로 가른다: `## 판정` 없음 · `result.md` 없음 → 「셀 수 없음 — <사유>」, `## 범위` 의 시작 · 끝 불일치 → 「셀 수 없음 — 결과가 보낸 범위의 것이 아니다」. 어느 갈래도 「막는 지적 없음」으로 넘어가지 않는다.
-- **AC7** 「의도다」 · 「잘못 골랐다」 · 「의도 점검」 · `intent-return` · `qg_answered` · 기록 브랜치 · `spec-resend` · `roadmap-end` 가 두 플러그인의 설치본 파일(CHANGELOG 제외)에 남지 않는다.
+- **AC5** 지휘자 호출 줄이 `range <시작>..<끝> --suite-lock '<스위트 잠금 경로>'` 꼴이다 — `--origin` · `--answered` 가 없고 `--suite-lock` 은 남는다. 담당자의 다시 부르기 예외는 `--suite-lock` 하나다. 자동 자리는 머지 앞 · 좁은 재리뷰뿐이다. 걸음 3 은 설계 → spec 리뷰, 걸음 7 은 끝에서 끝 확인 → 로드맵 수정 PR 이다. 규모 줄의 agent 수가 `8 × 남은 에픽 수` 다.
+- **AC6** 지휘자가 결과를 `result.md` 로 가른다: `## 판정` 없음 · `result.md` 없음 → 「셀 수 없음 — <사유>」. `## 범위` 의 시작 · 끝 불일치는 담당자 보고가 있으면 보고의 지적만 쓰고 그 사실을 한 줄 보이며, 보고 없이 다시 들어왔으면 「셀 수 없음 — 결과가 보낸 범위의 것이 아니다」. 어느 갈래도 「막는 지적 없음」으로 넘어가지 않는다.
+- **AC7** 「의도다」 · 「잘못 골랐다」 · 「의도 점검」 · `intent-return` · `qg_answered` · 기록 브랜치 · `spec-resend` · `roadmap-end` 가 두 플러그인의 설치본 파일에 남지 않는다. 예외는 CHANGELOG 와 `switches.md` 의 은퇴한 끄기 변수 행 하나다.
 - **AC8** 판 19.0.0 · 11.0.0, 두 CHANGELOG(Removed · 남은 파일 · 줄 처리), README, `dependencies.md`, `switches.md` 가 맞춰졌다.
 - **AC9** 지운 테스트는 승인받은 표로 지웠고 `docs/removed-tests.md` 에 줄이 있다. qg · spec-distill · shared 스위트가 통과한다.
 
@@ -140,7 +143,7 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 | 지휘자 자리 | 자리 표가 두 행이고 걸음 3 · 7 문서에 qg 자리가 없다 | 잡는 것: 빈 자리의 잔재 / 못 잡는 것: 흐름 전체의 정합(리뷰 몫) | `test_qg_review_reference.sh` |
 
 - 단계 전용 테스트(`test_intent_critic.py` · `test_intent_handed.py` · `test_intent_return.py` · `test_intent_wide.py` · `test_other_teams.py` · `test_other_teams_review_records.py` · `test_intent_critic_wiring.sh` · spec-distill `test_qg_answered.py`)는 지운다. 지키던 기능이 사라져 옮길 확인이 없다 — `docs/removed-tests.md` 에 「지금 지키는 것: 없음 — 기능 제거」로 남긴다.
-- 옛 글자를 무는 나머지 테스트(`test_plain_qg_templates.sh` · `test_plain_readme.sh` · `test_publish_gh_two_files.sh` · `test_range_wiring.sh` · `test_v_requirements.sh` · `tests/lib/reconstruct-skill.sh` · `test_heredoc_nonce.sh` · `test_one_pipeline_surface.sh` · `test_publish_pipeline_wiring.sh` · `test_run_test_selection.sh` · `test_slot_files.sh` · spec-distill `test_seed_edit_screen.sh` · `test_stage_words.sh`)는 계획이 전수로 열어 고친다.
+- 옛 글자를 무는 나머지 테스트(`test_plain_qg_templates.sh` · `test_plain_readme.sh` · `test_publish_gh_two_files.sh` · `test_range_wiring.sh` · `test_v_requirements.sh` · `tests/lib/reconstruct-skill.sh` · `test_heredoc_nonce.sh` · `test_one_pipeline_surface.sh` · `test_publish_pipeline_wiring.sh` · `test_run_test_selection.sh` · `test_slot_files.sh` · `test_review_diff.sh`(모드 파일 쓰기 케이스) · spec-distill `test_seed_edit_screen.sh` · `test_stage_words.sh` · `test_epic_conductor_skill.sh`(규모 공식 `9 × 남은 에픽 수 + 1` → `8 × 남은 에픽 수`))는 계획이 전수로 열어 고친다.
 - AC7 의 부재 확인은 기존 낡은 말 락(`test_stage_words.sh` 류)에 낱말을 더하는 것으로 한다. 부재 락에는 양성 짝(같은 파일에 남아야 할 낱말)을 함께 둔다.
 
 ## Files to Modify
@@ -149,6 +152,7 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 - quality-gates 지움: `agents/intent-critic.md` · `skills/quality-pipeline/references/intent-critic.md` · `scripts/intent_critic.py` · `scripts/intent_answers.py` · `scripts/intent_origin.py` · `scripts/other_teams.py`
 - spec-distill: `skills/epic-conductor/references/qg-review.md` · `skills/epic-conductor/SKILL.md` · `references/conducting.md` · `conducting-step-3.md` · `conducting-step-5.md` · `conducting-step-7.md` · `conducting-manual.md` · `conducting-step-1.md` · `conducting-team.md` · `README.md` · `CHANGELOG.md` · `dependencies.md` · `.claude-plugin/plugin.json`
 - spec-distill 지움: `scripts/qg_answered.py`
+- spec-distill 규모 계산: `scripts/conductor_sync.py`
 - shared: `tests/fixtures/ask-sites.tsv`
 - docs: `docs/removed-tests.md`
 - 테스트: 위 `## 테스트할 자리` 의 목록
@@ -165,21 +169,23 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 - **A — 묻기 · 답 기록만 걷어내기:** 굳는 원인은 없애지만 같은 의심이 매 실행 다시 보이고 리뷰어 비용이 남는다. 사용자가 B 를 골랐다.
 - **지휘자 빈 자리를 남기고 코드 리뷰만:** 설계문서 diff 를 코드 리뷰하는 값이 작다(설계는 spec 리뷰가 본다). 로드맵 끝은 기록 브랜치가 없어지면 볼 diff 가 거의 없다.
 - **설계 승인 앞만 걷어내기:** 로드맵 끝에 볼 범위를 새로 정해야 해서 새 설계가 는다.
-- **qg 가 두 인자를 한 판 동안 받고 무시하기:** 같은 PR 에서 지휘자가 인자를 빼므로 두 플러그인을 함께 갱신하면 필요 없다. 지울 코드를 하나 더 만든다. 판 어긋남은 `dependencies.md` 의 최소 판이 알린다. *(설계자 판단)*
+- **qg 가 두 인자를 한 판 동안 받고 무시하기:** 같은 PR 에서 지휘자가 인자를 빼므로 두 플러그인을 함께 갱신하면 필요 없다. 지울 코드를 하나 더 만든다. 대가: 새 qg(19) 와 옛 지휘자(10.x)가 만나면 옛 호출 줄의 `--origin` 에서 qg 가 멈추고, 옛 담당자는 `--origin` 을 빼고 다시 부르지 않으므로 지휘자의 qg 리뷰가 매번 「셀 수 없음」으로 끝난다. 옛 spec-distill 의 최소 판(18.1.0)은 19 를 막지 않아 이것을 알리지 못한다. 그래서 두 CHANGELOG 와 두 README 에 「두 플러그인을 함께 올린다 — 새 qg 와 옛 지휘자면 지휘자 qg 리뷰가 셀 수 없음으로 끝난다」를 적는다. *(설계자 판단)*
 
 ## Metadata
 
-- 플러그인: quality-gates (18.0.0 → 19.0.0) · spec-distill (10.1.0 → 11.0.0)
+- 플러그인: quality-gates (18.1.0 → 19.0.0) · spec-distill (10.3.0 → 11.0.0)
 - 브랜치: `feature/qg-remove-intent-critic`
 - 크기: 한 PR · 한 계획. 과제는 qg 제거 · 지휘자 축소 · 테스트 정리 · 문서 · 판으로 나뉜다.
 
 ## Handoff Context
 
 - 이 문서만으로 계획을 쓸 수 있다. 사용자가 정한 것: B(통째로) · 지휘자 빈 자리 둘 다 걷어내기.
-- 「설계자 판단」 표시 자리는 사용자가 정하지 않았다 — 리뷰에서 고칠 수 있다: 설계만 있는 에픽 · 로드맵 이름으로 청함의 안내 · 도는 로드맵의 남은 줄 처리 · 인자 호환 창 없음.
-- 계획이 먼저 확인할 것: `review-i<N>.mode` 의 다른 독자 · 지운 py 넷의 다른 import · 걸음 7 의 로드맵 닫힘 표지 · `roadmap-status` 가 기록 파일 · 기록 브랜치를 읽는지 · dispatch 앵커 수를 고정해 세는 락.
+- 「설계자 판단」 표시 자리는 사용자가 정하지 않았다 — 리뷰에서 고칠 수 있다: 설계만 있는 에픽 · 로드맵 이름으로 청함의 안내 · 도는 로드맵의 남은 줄 처리 · 인자 호환 창 없음 · 닫힌 로드맵 확인을 대신 표지 없이 지움 · 범위 불일치 때의 두 갈래.
+- 계획이 먼저 확인할 것: 지운 py 넷의 다른 import(한 번 더) · `roadmap-status` 가 기록 파일 · 기록 브랜치를 읽는지 · dispatch 앵커 수를 고정해 세는 락.
+- 이 문서는 리뷰 1라운드(옛 경로 원장)의 지적을 반영한 뒤 worktree 로 옮겨 새 원장에서 다시 리뷰받는다 — 옛 원장의 결정은 위 결정 기록 줄로 옮겼다.
 
 ## 결정 기록
 
 - 2026-11-30 사용자: 길 B(단계 통째로 걷어내기).
 - 2026-11-30 사용자: 지휘자의 설계 승인 앞 · 로드맵 끝 자리 둘 다 걷어낸다.
+- 2026-11-30 사용자(리뷰 1라운드): 지휘자 호출 줄에서 `--origin` · `--answered` 만 빼고 `--suite-lock` 은 남긴다.
