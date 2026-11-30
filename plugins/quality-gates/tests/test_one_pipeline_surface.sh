@@ -163,6 +163,7 @@ case_old_session_files_absent_wide() {
   list="$tmp/corpus.txt"
   old_session_corpus > "$list"
   for f in plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/references/e2e.md \
+           plugins/quality-gates/skills/quality-pipeline/references/differential-test.md \
            plugins/quality-gates/scripts/synthesize_findings.py; do
     grep -qxF -- "$f" "$list" && ok "옛 세션 파일 코퍼스에 $f 가 든다" || no "옛 세션 파일 코퍼스에 $f 가 없다"
   done
