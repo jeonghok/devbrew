@@ -112,11 +112,11 @@ def _committed(top: Path, rel: str, W) -> tuple:
         raise W.Refused(UNCOMMITTED % rel)
     if rc != 0 or not _SHA_RE.fullmatch(commit):
         raise W.Refused(NO_COMMIT % (rel, rc, commit[:80]))
-    if team_check.show_filtered(top, commit, rel) != work:   # 작업 트리는 필터를 거친 판 — core.autocrlf 레포에서도 같다
-        raise W.Refused(UNCOMMITTED % rel)
     blob = team_check.show(top, commit, rel)   # 사본에 옮기는 바이트는 필터 없는 블롭이다
     if blob is None:
         raise W.Refused(NO_COMMIT % (rel, rc, commit[:80]))
+    if work != blob and work != team_check.show_filtered(top, commit, rel):   # 블롭이나 필터를 거친 판 하나와 같으면 커밋된 것 — core.autocrlf 레포에서도 같다
+        raise W.Refused(UNCOMMITTED % rel)
     return commit, blob
 
 

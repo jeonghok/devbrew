@@ -2068,4 +2068,15 @@ assert_eq "$(ttc "$CG" "$T/cg.md" "${RD}cg")" "0" "AC6 있던 .gitattributes: cr
 assert_eq "$(cat "$CG/${RD}cg/.gitattributes")" "*.md text" "AC6 있던 .gitattributes: 바이트 그대로"
 assert_contains "$(cat "$T/out.txt")" "알림: 팀 폴더의 .gitattributes 가 이미 있어 그대로 뒀다" "AC6 있던 .gitattributes: 두 줄이 없으면 알린다"
 
+# autocrlf 레포에서 LF 로 쓰고 커밋한 출처(다시 내려받지 않은 작업 트리) — 필터 없는 블롭과 같으면 받는다
+fresh cl
+CL="$T/cl"
+gx "$CL" config core.autocrlf true
+assert_eq "$(grep -c $'\r' "$CL/docs/iv/t-brief-interview.md")" "0" "autocrlf LF 픽스처: brief 작업 트리가 LF 다"
+assert_eq "$(gx "$CL" status --porcelain)" "" "autocrlf LF 픽스처: 작업 트리가 깨끗하다"
+assert_eq "$(ttc "$CL" "$T/cl.md" "${RD}cl")" "0" "autocrlf LF 출처: create --layout team rc 0"
+assert_eq "$(grep -c $'\r' "$CL/${RD}cl/intent/original.md")" "0" "autocrlf LF 출처: 사본 바이트가 블롭 그대로다(CR 없음)"
+assert_eq "$( (cd "$CL" && python3 "$RW" original --brief docs/iv/t-brief-interview.md --out "${RD}cl2") >/dev/null 2>&1; echo $?)" "0" "autocrlf LF 출처: original rc 0"
+cmp -s "$CL/${RD}cl/intent/original.md" "$CL/${RD}cl2/intent/original.md" && ok "autocrlf LF 출처: original 사본이 create 사본과 같다" || no "autocrlf LF 출처: 두 사본이 다르다"
+
 finish
