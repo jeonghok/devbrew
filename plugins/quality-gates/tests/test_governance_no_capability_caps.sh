@@ -280,7 +280,7 @@ assert_contains "$p13" '`plugins/project-init/hooks/hooks.json` · `shared/entry
 assert_not_contains "$p13" 'hook=집행 레이어' "AC8 P13 옛 구 없음"
 STYLE="$(grep -F '`style/`' shared/README.md)"
 assert_not_grep "$STYLE" '[0-9]+곳' "AC8: shared/README 에 사본 수 숫자가 없다"
-assert_contains "$STYLE" '글롭에서 도출' "AC8: shared/README 가 도출을 말한다(양)"
+assert_contains "$STYLE" '링크로 싣' "AC8: shared/README 가 플러그인이 링크로 싣는다고 말한다(양)"
 
 # --- F6 규칙 개정 — 공식 쪽으로 옮긴 규칙 문장(설계 2026-11-15-rules-toward-official) ---
 META_C="$(cline '**`plugin.json` — 필수 키와 판 올림.**')"
