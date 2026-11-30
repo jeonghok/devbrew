@@ -95,9 +95,9 @@ class TestReturnHead(unittest.TestCase):
                 self.assertEqual(block["mode"], "range")
 
     def test_retired_switches_do_not_skip_gate(self):
-        # 은퇴한 의도 점검 끄기 · 통째 끄기는 더 듣지 않는다 — 켜도 gate 가 실행 줄을 낸다.
+        # 은퇴한 의도 점검 끄기 · 통째 끄기는 더 듣지 않는다 — 변수가 없는 기본 환경과 같이 켜도 gate 가 실행 줄을 낸다.
         # 짝: 건너뛰는 길(trivia)은 같은 환경에서도 건너뜀 블록을 쓴다.
-        for env in ({STAGE: "1"}, {GLOBAL: "1"}, {GLOBAL: "1", STAGE: "1"}):
+        for env in ({}, {STAGE: "1"}, {GLOBAL: "1"}, {GLOBAL: "1", STAGE: "1"}):
             with self.subTest(env=env):
                 p = self._gate("final", **env)
                 self.assertEqual(p.stdout, "intent-gate: run\n")
