@@ -652,6 +652,8 @@ mk_o4 g-o4h "2030-02-01T00:00:35Z" || no "변이 브랜치 g-o4h 를 만들지 �
 reject g-o4h "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 옆 갈래 고쳤다 되돌림 + 본 갈래 고침 — 시각이 만든 차례와 같음(O4h)"
 mk_o4 g-o4 "2030-02-01T00:00:25Z" || no "변이 브랜치 g-o4 를 만들지 못했다"
 reject g-o4 "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: O4h 와 같은 이력에서 옆 갈래 첫 커밋 시각만 과거로 — 판정이 시각에 기대지 않는다(O4)"
+mk_o4 g-o4p "2030-02-01T00:00:05Z" || no "변이 브랜치 g-o4p 를 만들지 못했다"
+reject g-o4p "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 옆 갈래 첫 커밋 시각이 갈라진 커밋보다 앞 — 부모보다 먼저 세지 않는다(O4p)"
 g checkout -q -b v/g-o6 "$GOOD" && dec "A 줄" && g commit -qm "A" && swap "$I1" "「A 줄」" "「A2 줄」" && g commit -qm "A→A2" && O6A="$(g rev-parse HEAD)" \
   && { g merge -q --no-ff --no-commit main > /dev/null 2>&1; resolve_record "$O6A"; } && g commit -qm "merge — 결정 기록 충돌을 덧붙이기로 풂" \
   && swap "$I1" "「A2 줄」" "「A 줄」" && g commit -qm "A2→A" && O6R="$(g rev-parse HEAD)" && g checkout -q main || no "변이 브랜치 g-o6 을 만들지 못했다"
