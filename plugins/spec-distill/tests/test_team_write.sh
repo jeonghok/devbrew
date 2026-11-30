@@ -844,7 +844,30 @@ assert_eq "$(check)" "0" "픽스처: job new 앞의 t1 이 구조 검사를 통�
 assert_eq "$(sed -n '/^## 에픽/,/^## 재분해 이력/p' "$W/${RD}t1/roadmap.md" | grep '^### ' | cut -d' ' -f2 | tr '\n' ' ')" "P1 E1 E2 E4 " "픽스처: t1 로드맵의 블록 번호는 P1 · E1 · E2 · E4 다"
 [ ! -e "$W/${RD}t1/jobs/P1" ] && [ -d "$W/${RD}t1/jobs/E1" ] && [ ! -e "$W/${RD}t1/jobs/fix-typo" ] && ok "픽스처: 결정 블록 P1 은 과제 폴더가 없고 E1 은 있고 fix-typo 는 아직 없다" || no "픽스처: t1 의 jobs 아래가 예상과 다르다"
 head0="$(g rev-parse HEAD)"; branches0="$(g branch --list --format='%(refname)')"
-jobnew() { (cd "$W" && python3 "$RW" job new --roadmap "${RD}t1/roadmap.md" "$@") > "$T/out.txt" 2>&1; echo $?; }
+atbranch() {  # atbranch <레포> <브랜치> <명령…> — 그 브랜치를 체크아웃(없으면 만든다)하고 명령을 돈 뒤 원래 브랜치로 돌아온다(만든 브랜치는 지운다)
+  local repo="$1" b="$2" back rc made=0; shift 2
+  back="$(git -C "$repo" rev-parse --abbrev-ref HEAD)"
+  if ! git -C "$repo" checkout -q "$b" > /dev/null 2>&1; then git -C "$repo" checkout -qb "$b" > /dev/null 2>&1; made=1; fi
+  "$@"; rc=$?
+  git -C "$repo" checkout -q "$back" > /dev/null 2>&1
+  [ "$made" = 1 ] && git -C "$repo" branch -qD "$b" > /dev/null 2>&1
+  return $rc
+}
+jobnew_raw() { (cd "$W" && python3 "$RW" job new --roadmap "${RD}t1/roadmap.md" "$@") > "$T/out.txt" 2>&1; echo $?; }
+jobnew_on() {  # jobnew_on <브랜치> <job new 인자…> — 그 브랜치를 체크아웃(없으면 만든다)하고 job new 를 부른 뒤 원래 브랜치로 돌아온다, rc 를 echo 한다
+  local b="$1" back rc made=0; shift
+  back="$(git -C "$W" rev-parse --abbrev-ref HEAD)"
+  if ! git -C "$W" checkout -q "$b" > /dev/null 2>&1; then git -C "$W" checkout -qb "$b" > /dev/null 2>&1; made=1; fi
+  rc="$(jobnew_raw "$@")"
+  git -C "$W" checkout -q "$back" > /dev/null 2>&1
+  [ "$made" = 1 ] && git -C "$W" branch -qD "$b" > /dev/null 2>&1   # 만든 브랜치는 지운다 — job new 가 브랜치를 만들지 않는다는 행(P10)이 읽는다
+  echo "$rc"
+}
+jobnew() {  # jobnew <job new 인자…> — --branch 의 브랜치에서 부른다(job new 는 지금 브랜치가 --branch 와 같아야 한다)
+  local b="" prev
+  for a in "$@"; do [ "$prev" = "--branch" ] && b="$a"; prev="$a"; done
+  if [ -n "$b" ]; then jobnew_on "$b" "$@"; else jobnew_raw "$@"; fi
+}
 printf '줄 하나\n## 하지 않을 것\n{{JOB}} 그대로\r\n끝 줄바꿈 없음' > "$T/said.bin"
 assert_eq "$(jobnew --name fix-typo --branch fix/typo --paths "a/b.py, docs/c.md" --goal "오타를 고친다" --not "코드 동작 바꾸기" < "$T/said.bin")" "0" "AC7: job new rc 0"
 J="$W/${RD}t1/jobs/fix-typo"
@@ -875,6 +898,14 @@ assert_eq "$(jobnew --name two-not --branch fix/two-not --paths "y.py" --goal "�
 assert_eq "$(sed -n '/^## 하지 않을 것$/,/^## 결정 기록$/p' "$W/${RD}t1/jobs/two-not/INTENT.md")" "$(printf '## 하지 않을 것\n\n- 가 하기\n- 나 하기\n\n## 결정 기록')" "--not 둘: 한 줄씩 「- 」 를 붙여 준 순서로"
 assert_eq "$(check)" "0" "task 과제 폴더 셋이 든 나무도 구조 검사를 통과한다"
 
+assert_eq "$(jobnew_on main --name off-branch --branch fix/elsewhere --paths src/a.txt --goal x < "$T/said.bin")" "1" "AC9 다른 브랜치에서 부른 job new: rc 1"
+assert_contains "$(cat "$T/out.txt")" "지금 브랜치(main)가 --branch(fix/elsewhere)와 다르다" "AC9 다른 브랜치: 사유"
+[ ! -e "$W/${RD}t1/jobs/off-branch" ] && ok "AC9 다른 브랜치: 과제 폴더를 만들지 않았다" || no "AC9 다른 브랜치: 과제 폴더가 생겼다"
+mkdir -p "$W/src" && printf 'x\n' > "$W/src/a.txt"
+assert_eq "$(jobnew_on fix/dir --name dir-noslash --branch fix/dir --paths src --goal x < "$T/said.bin")" "1" "AC9 끝 / 없는 폴더 paths: rc 1"
+assert_contains "$(cat "$T/out.txt")" "--paths 의 src 는 폴더다" "AC9 끝 / 없는 폴더: 사유"
+assert_eq "$(jobnew_on fix/dir --name dir-slash --branch fix/dir --paths src/ --goal x < "$T/said.bin")" "0" "AC9 양성: 바른 브랜치 · 끝 / 붙은 폴더는 rc 0(Review Focus 5)"
+rm -r "$W/${RD}t1/jobs/dir-slash" "$W/src"
 #  · 실패한 경우마다 jobs/ 아래 나무가 그대로다 — 경우마다 부르기 직전의 레포 전체(.git 밖)의 폴더 · 파일 내용 · 링크와 견준다
 jin() {  # jin <기대 rc> <말> <라벨> <받은 말 파일> [job new 인자…] — rc · 말 · 나무 그대로를 단언한다
   local want="$1" says="$2" label="$3" said="$4"; shift 4
@@ -932,7 +963,7 @@ jfail 2 "--not" "--not 에 줄바꿈" --name u1 --branch fix/x --paths a.py --go
 jfail 2 "--not" "--not 이 빈 글" --name u1 --branch fix/x --paths a.py --goal "목표" --not ""
 [ ! -e "$W/${RD}t1/jobs/u1" ] && ok "사용법 오류: 과제 폴더 u1 을 만들지 않았다" || no "사용법 오류인데 u1 폴더가 생겼다"
 # 한 줄 값이 칸 제목 꼴이면 쓰기 전에 되읽어 멈춘다(받은 말 안의 제목 꼴 줄은 위 AC7 처럼 그대로 받는다)
-jfail 1 "되읽히지 않는다" "--goal 이 「## 지시 원문」" --name u2 --branch fix/x --paths a.py --goal "## 지시 원문"
+jfail 1 "되읽히지 않는다" "--goal 이 「## 지시 원문」" --name goal-head --branch fix/x --paths a.py --goal "## 지시 원문"
 #  · 옛 형식 로드맵(old1)에 → rc 1 「team 형식 로드맵이 아니다」
 before="$(snap "$W")"
 assert_eq "$( (cd "$W" && python3 "$RW" job new --roadmap "${RD}old1/roadmap.md" --name old-job --branch fix/x --paths a.py --goal "목표" < "$T/said.bin") > "$T/out.txt" 2>&1; echo $?)" "1" "옛 형식 로드맵(old1): rc 1"
@@ -963,7 +994,8 @@ sqorig() { (cd "$1" && python3 "$RW" original --brief docs/iv/t-brief-interview.
 squpdate() {  # squpdate <레포> <표> — 그 레포의 sq 로드맵을 다시 나눈다, rc 를 echo 한다
   (cd "$1" && python3 "$RW" update --roadmap "${RD}sq/roadmap.md" --brief docs/iv/t-brief-interview.md --audit docs/iv/t-brief-interview.audit.md \
      --plan-table "$2" --date 2026-11-15 --change "출처 커밋 재분해" --approval "다시 나눈다") > "$T/out.txt" 2>&1; echo $?; }
-sqjob() {  # sqjob <레포> — 그 레포의 sq 로드맵에 단순 작업 sq-job 을 만든다, rc 를 echo 한다
+sqjob() { atbranch "$1" fix/sq sqjob_raw "$1"; }
+sqjob_raw() {  # sqjob <레포> — 그 레포의 sq 로드맵에 단순 작업 sq-job 을 만든다(fix/sq 에서), rc 를 echo 한다
   (cd "$1" && python3 "$RW" job new --roadmap "${RD}sq/roadmap.md" --name sq-job --branch fix/sq --paths a.py --goal "출처 커밋 과제" < "$T/said2.txt") > "$T/out.txt" 2>&1; echo $?; }
 sqmoved() {  # sqmoved <레포> <새 표> — 그 레포의 sq 표를 뽑아 D2 를 E1 에서 E2 로 옮긴 표
   (cd "$1" && python3 "$RW" extract --roadmap "${RD}sq/roadmap.md") > "$T/sqx.md"
@@ -1487,7 +1519,8 @@ rzupdate() {  # rzupdate <표> — rz 로드맵을 다시 나눈다, rc 를 echo
   (cd "$RZ" && python3 "$RW" update --roadmap "${RD}rz/roadmap.md" --brief docs/iv/t-brief-interview.md --audit docs/iv/t-brief-interview.audit.md \
      --plan-table "$1" --date 2026-11-16 --change "잔여 재분해" --approval "다시 나눈다") > "$T/out.txt" 2>&1; echo $?; }
 rzextract() { (cd "$RZ" && python3 "$RW" extract --roadmap "${RD}rz/roadmap.md") > "$1" 2>&1; echo $?; }   # rzextract <출력 파일> — rc 를 echo 한다
-rzjob() {  # rzjob <이름> — rz 로드맵에 단순 작업을 만든다, rc 를 echo 한다
+rzjob() { atbranch "$RZ" fix/rz rzjob_raw "$1"; }
+rzjob_raw() {  # rzjob <이름> — rz 로드맵에 단순 작업을 만든다(fix/rz 에서), rc 를 echo 한다
   (cd "$RZ" && python3 "$RW" job new --roadmap "${RD}rz/roadmap.md" --name "$1" --branch fix/rz --paths a.py --goal "잔여 과제" < "$T/said2.txt") > "$T/out.txt" 2>&1; echo $?; }
 assert_eq "$(ttc "$RZ" "$T/rz.md" "${RD}rz")" "0" "잔여 픽스처: create --layout team rc 0"
 gx "$RZ" add -- "${RD}rz" && gx "$RZ" commit -qm rz-team && gx "$RZ" push -q origin main
@@ -1498,7 +1531,9 @@ assert_contains "$(cat "$T/out.txt")" "E7 은 에픽 번호 꼴이다 — 뒤에
 [ "$(snap "$RZ")" = "$b_rz" ] && ok "job new --name E7: 나무 그대로" || no "job new --name E7: 나무가 바뀌었다"
 assert_eq "$(rzjob E7a)" "1" "job new --name E7a: 끝 소문자 하나가 붙은 번호 꼴도 rc 1"
 assert_contains "$(cat "$T/out.txt")" "E7a 은 에픽 번호 꼴이다 — 뒤에 올 에픽의 과제 폴더 자리를 막는다" "job new --name E7a: 에픽 번호 꼴이라는 사유로 거절한다"
-assert_eq "$(rzjob e7x)" "0" "job new --name e7x: rc 0(에픽 번호 꼴이 아니다)"
+assert_eq "$(rzjob e7x)" "1" "job new --name e7x: rc 1(대소문자 없이 보면 에픽 번호 꼴 E7x 다)"
+assert_eq "$(rzjob e7)" "1" "AC9 job new --name e7: 소문자 에픽 번호 꼴도 거절"
+assert_contains "$(cat "$T/out.txt")" "은 에픽 번호 꼴이다" "AC9 e7: 사유"
 # 범위 줄이 없는 INTENT.md — extract 가 표가 틀렸다고 내지 않고 그 파일을 짚는다
 I1RZ="$RZ/${RD}rz/jobs/E1/INTENT.md"
 cp "$I1RZ" "$T/rz-i1"
@@ -1879,7 +1914,8 @@ assert_contains "$(cat "$T/out.txt")" "를 몰라 덧붙이기 검사를 하지 
 cp "$T/ub.md" "$T/ub2.md"
 assert_eq "$(ttc "$UB" "$T/ub2.md" "${RD}ub2" --base refs/remotes/origin/main)" "0" "--base 를 주고 create --layout team: rc 0"
 assert_contains "$(cat "$T/out.txt")" "알림: 기준 refs/remotes/origin/main 는 사람이 준 것이다" "--base 를 주고 create: 사람이 준 기준 알림"
-ubjob() { (cd "$UB" && python3 "$RW" job new --roadmap "${RD}ub/roadmap.md" --name ub-job --branch fix/ub --paths a.py --goal "기준 과제" "$@" < "$T/said2.txt") > "$T/out.txt" 2>&1; echo $?; }
+ubjob() { atbranch "$UB" fix/ub ubjob_raw "$@"; }
+ubjob_raw() { (cd "$UB" && python3 "$RW" job new --roadmap "${RD}ub/roadmap.md" --name ub-job --branch fix/ub --paths a.py --goal "기준 과제" "$@" < "$T/said2.txt") > "$T/out.txt" 2>&1; echo $?; }
 assert_eq "$(ubjob --base refs/remotes/origin/main)" "0" "--base 를 주고 job new: rc 0(인자를 받는다)"
 assert_contains "$(cat "$T/out.txt")" "알림: 기준 refs/remotes/origin/main 는 사람이 준 것이다" "--base 를 주고 job new: 사람이 준 기준 알림"
 ubupdate() { (cd "$UB" && python3 "$RW" update --roadmap "${RD}ub/roadmap.md" --brief docs/iv/t-brief-interview.md --audit docs/iv/t-brief-interview.audit.md \
@@ -1889,12 +1925,13 @@ cell "$T/ub3x.md" "$T/ub3.md" E1 "의도" "기준 재분해 의도"
 # update 는 기본 브랜치를 모르면 머지 여부를 계산하는 앞 단계에서 먼저 멈춘다 — 여기서는 --base 를 받는 것만 본다
 ubupdate --base refs/remotes/origin/main > /dev/null
 assert_not_contains "$(cat "$T/out.txt")" "unrecognized arguments" "--base 를 주고 update: 모르는 인자가 아니다"
+ubbad_job() { (cd "$UB" && python3 "$RW" job new --roadmap "${RD}ub/roadmap.md" --name ub-bad --branch fix/b --paths a.py --goal g "$1" < "$T/said2.txt"); }
 ubbad() {  # ubbad <명령> <--base 꼴> — 쓰지 않고 rc 2 와 사유를 낸다
   case "$1" in
     create) (cd "$UB" && python3 "$RW" create --layout team --brief docs/iv/t-brief-interview.md --audit docs/iv/t-brief-interview.audit.md --plan-table "$T/ub2.md" --out "${RD}ub4" --title t --date 2026-11-14 --approval a "$2") ;;
     update) (cd "$UB" && python3 "$RW" update --roadmap "${RD}ub/roadmap.md" --brief docs/iv/t-brief-interview.md --audit docs/iv/t-brief-interview.audit.md --plan-table "$T/ub3.md" --date 2026-11-15 --change c --approval a "$2") ;;
     original) (cd "$UB" && python3 "$RW" original --brief docs/iv/t-brief-interview.md --out "${RD}ub" "$2") ;;
-    job) (cd "$UB" && python3 "$RW" job new --roadmap "${RD}ub/roadmap.md" --name ub-bad --branch fix/b --paths a.py --goal g "$2" < "$T/said2.txt") ;;
+    job) atbranch "$UB" fix/b ubbad_job "$2" ;;
   esac > "$T/out.txt" 2>&1; echo $?
 }
 for cmd in create update original job; do

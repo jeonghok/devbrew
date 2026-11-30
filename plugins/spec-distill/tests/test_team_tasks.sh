@@ -26,8 +26,17 @@ newjob() {  # newjob <이름> <브랜치> [<머리에 적을 branch>] — main �
   if [ "$1" = fix-typo ]; then goal="오타 고치기"; paths="docs/a.md"; fi
   g checkout -q -b "$2" main || return 1
   printf '로드맵에 없는 일 하나 — %s\n' "$1" > "$T/said.txt"
-  (cd "$W" && python3 "$RW" job new --roadmap "$RM" --name "$1" --branch "${3:-$2}" --paths "$paths" --goal "$goal" < "$T/said.txt") \
+  (cd "$W" && python3 "$RW" job new --roadmap "$RM" --name "$1" --branch "$2" --paths "$paths" --goal "$goal" < "$T/said.txt") \
     > "$T/out.txt" 2>&1 || { cat "$T/out.txt"; return 1; }
+  if [ -n "${3:-}" ]; then   # job new 는 지금 브랜치와 --branch 가 같아야 한다 — 머리 branch 를 일부러 다르게 한 과제는 만든 뒤 머리를 고친다
+    python3 - "$W/$TM/jobs/$1/INTENT.md" "$2" "$3" <<'PY' || return 1
+import sys
+p, old, new = sys.argv[1:4]
+t = open(p, encoding="utf-8").read()
+assert "\nbranch: %s\n" % old in t
+open(p, "w", encoding="utf-8").write(t.replace("\nbranch: %s\n" % old, "\nbranch: %s\n" % new, 1))
+PY
+  fi
   g add -- "$TM/jobs/$1" && g commit -qm "과제 폴더 $1"
 }
 bump() {  # bump <레포 상대 경로> <글> <커밋 메시지> — 지금 브랜치에 그 파일을 써서 커밋하고 올린 뒤 다시 계산한다
@@ -305,9 +314,9 @@ assert_eq "$(cat "$T/nodiff.txt")" "rc 3 | git 읽기 실패 — git diff 실패
 # ── 얕은 클론 — 브랜치의 과제는 단계를 셀 이력이 없다: 「알 수 없음」 · 머지된 과제는 머지됨 ──
 # 얕은 클론 묶음 전용 과제 shal — 기본 브랜치 위 커밋 둘(과제 폴더 · 예약 밖 파일). 깊이 1 은 merge base 가 잘리고 깊이 3 은 닿는다.
 # 얕지 않은 레포에서는 예약 알림을 내는 과제다(아래 얕은 사본들의 양의 짝)
-# 기본 브랜치에는 깨진 과제 폴더가 있어 job new 의 나무 검사가 거절한다 — 깨끗한 사본에서 과제 폴더를 만들어 가져온다
+# 기본 브랜치에는 깨진 과제 폴더가 있어 job new 의 나무 검사가 거절한다(job new 는 --branch 브랜치에서 돈다) — 깨끗한 사본에서 과제 폴더를 만들어 가져온다
 SHAL_GEN="$T/shalgen"
-git clone -q --no-local "$W" "$SHAL_GEN" && git -C "$SHAL_GEN" checkout -q "$(g rev-parse fix/broken~1)" && printf '얕은 클론 묶음의 과제\n' > "$T/said.txt" \
+git clone -q --no-local "$W" "$SHAL_GEN" && git -C "$SHAL_GEN" checkout -q -b fix/shal "$(g rev-parse fix/broken~1)" && printf '얕은 클론 묶음의 과제\n' > "$T/said.txt" \
   && (cd "$SHAL_GEN" && python3 "$RW" job new --roadmap "$RM" --name shal --branch fix/shal --paths docs/shal-only.md --goal "얕은 클론 묶음의 과제" < "$T/said.txt") > "$T/out.txt" 2>&1 \
   && g checkout -q -b fix/shal main && mkdir -p "$W/$TM/jobs" && cp -R "$SHAL_GEN/$TM/jobs/shal" "$W/$TM/jobs/shal" \
   && g add -- "$TM/jobs/shal" && g commit -qm "과제 폴더 shal" || failed "fix/shal 과제 폴더 — $(cat "$T/out.txt")"

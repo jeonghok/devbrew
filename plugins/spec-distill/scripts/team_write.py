@@ -50,6 +50,8 @@ HAND_FIX = ("손으로 고칠 것 — %s 의 INTENT.md(%s)는 다시 쓰지 않�
             "없으면 이 브랜치의 것을 고친다.")
 RANGE_READ = ("지시 원문 범위는 이 브랜치의 INTENT.md 에서 읽는다 — 과제 브랜치의 INTENT.md 를 고쳤으면 그 브랜치가 "
               "이 브랜치에 합쳐진 뒤에 같은 표로 다시 돌아야 0 이다(그 전에는 같은 고칠 글을 다시 내고 종료 코드 4 다)")
+JOB_BRANCH = "지금 브랜치(%s)가 --branch(%s)와 다르다 — %s 를 체크아웃한 worktree 에서 돌린다"
+FOLDER_PATH = "--paths 의 %s 는 폴더다 — 폴더는 `/` 로 끝낸다(%s/)"
 EPIC_SHAPED = "%s 은 에픽 번호 꼴이다 — 뒤에 올 에픽의 과제 폴더 자리를 막는다"
 FOREIGN = "이 생성기가 만들지 않은 파일은 덮어쓰지 않는다 — %s"
 LEFT_FILE = ("%s 가 이미 있다 — 묶음이 아니던 과제 %s 의 자리에 남은 파일이다(앞서 묶음이었다가 그대로 둔 과제 폴더일 수 있다). "
@@ -591,7 +593,7 @@ def job_name_refusal(top: Path, team, name: str, roadmap_text: str):
     if hit:
         return "%s 는 로드맵 %s 의 블록 번호(%s)와 겹친다 — 에픽 · 결정 블록 번호는 과제 이름으로 쓰지 않는다" % (
             name, team.roadmap, hit[0])
-    if BLOCK_ID_RE.fullmatch(name):
+    if re.fullmatch(BLOCK_ID_RE.pattern, name, re.IGNORECASE):
         return EPIC_SHAPED % name
     folder = top / team.job(name)
     parent = folder.parent
@@ -620,6 +622,13 @@ def cmd_job_new(a, W) -> int:
     refusal = job_name_refusal(top, team, a.name, text)
     if refusal:
         raise W.Refused(refusal)
+    for p in paths:
+        if not p.endswith("/") and (top / p).is_dir():
+            raise W.Refused(FOLDER_PATH % (p, p))
+    rc, head = team_check.git_bytes(top, "rev-parse", "--abbrev-ref", "HEAD")
+    now = head.decode("utf-8", "replace").strip() if rc == 0 else ""
+    if rc != 0 or now != branch:
+        raise W.Refused(JOB_BRANCH % (now or "알 수 없음", branch, branch))
     said = received_text(sys.stdin.buffer.read(), W)
     not_do = "\n".join("- %s" % n for n in nots) if nots else team_files.not_text("")
     intent = team_files.render_intent(W.read(team_files.TEMPLATES / team_layout.INTENT_FILE), a.name, team_files.KIND_TASK,
