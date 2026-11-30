@@ -38,7 +38,7 @@ next_phase: superpowers:writing-plans
 - 지침 문장의 내용을 고치는 것 — 뒤 에픽이 한다. 이 에픽에서 원본 파일이 달라지는 것은 표시 줄 두 개가 빠지는 것뿐이다.
 - devbrew skill 을 쓰지 않는 대화까지 지침이 닿게 하는 것 — 사용자가 세션 시작 hook 방식을 고르지 않았다(Approaches).
 - 출력 스타일 강제, 플러그인 루트의 CLAUDE.md 에 담기.
-- 하위 agent 에 지침을 싣는 것 — 지침은 사용자에게 보이는 글에만 적용되고, 하위 agent 는 사용자에게 직접 쓰지 않는다.
+- 하위 agent 에 지침을 싣는 것. agent 가 쓴 글 가운데 사용자에게 옮겨지는 것(리뷰어의 질문 글 · 커밋 · PR 글)이 있지만, agent 정의에 싣는 길은 이 에픽이 고른 길(사전 검사 줄)과 다른 장치다. 사용자가 의도 점검에서 그대로 두기로 했다(2026-11-30 「의도다」).
 - 사전 검사 줄의 자리를 옮기거나 SKILL.md 의 다른 문장을 고치는 것.
 
 ## Anti-goals
@@ -52,6 +52,7 @@ next_phase: superpowers:writing-plans
 - **사전 허용은 한 줄 그대로다.** 허용되지 않은 `!` 명령은 묻지 않고 호출을 끊는다. `CLAUDE.md` 는 skill 의 `allowed-tools` 를 진입 사전 검사 한 줄에만 쓰게 한다.
 - **스크립트가 글자로 읽는 줄은 그대로다.** 감시줄(`[devbrew-entry] …`)과 끄기 변수 줄(`[devbrew-switch] …`)의 글자 · 서로의 순서를 바꾸지 않는다. SKILL.md 의 `## 진입 단계` 는 「이 제목 바로 위」 에서 감시줄을 읽는다.
 - **스크립트의 바닥.** import 는 `os` · `subprocess` · `sys` 뿐이고 3.8 문법이다(테스트가 잰다). 형제 모듈을 import 하지 않는다.
+- **스크립트를 import 하는 곳.** `plugins/project-init/hooks/post-tool-use.py` 가 이 스크립트를 모듈로 import 해 `read_table` · `active_names` 를 쓴다. 두 함수의 이름과 인자를 바꾸지 않고, import 만으로는 아무것도 출력하지 않는다.
 - **압축 뒤.** 부른 skill 은 가장 최근 호출의 앞 5,000토큰만 다시 실린다. 지침은 skill 글의 앞쪽에 있어야 남는다.
 - **셸 실행을 꺼 둔 환경.** `disableSkillShellExecution` 이 켜져 있으면 `!` 줄 자리에 `[shell command execution disabled by policy]` 만 들어가 지침이 실리지 않는다. 그 환경에서는 지금도 진입 skill 이 「사전 검사 불가」 로 멈춘다. 받아들이고 README 에 밝힌다(K10 · S27).
 - **링크가 풀리는 조건.** 플러그인 밖 `shared/` 를 가리키는 링크는 마켓플레이스 설치 때 실제 파일로 풀린다(공식 문서: 「Elsewhere within the same marketplace: the symlink is dereferenced.」). 사전 검사 스크립트 자신이 이미 같은 길로 실린다 — 새 조건이 아니다.
@@ -81,8 +82,9 @@ next_phase: superpowers:writing-plans
 
 ### §2 플러그인이 싣는 길
 
-- 플러그인 넷에 링크를 하나씩 둔다 — `plugins/<플러그인>/plain-language.md` → `../../shared/style/plain-language.md`.
-- 자리는 플러그인 꼭대기, `switches.md` 옆이다. 사전 검사 스크립트가 `switches.md` 를 찾는 길(부른 경로의 플러그인 폴더, 링크를 풀지 않음)을 그대로 쓴다.
+- 플러그인 넷에 링크를 하나씩 둔다 — `plugins/<플러그인>/references/plain-language.md` → `../../../shared/style/plain-language.md`. plugin-audit 와 project-init 에는 `references/` 폴더가 새로 생긴다.
+- 사전 검사 스크립트는 `switches.md` 를 찾는 길(부른 경로의 플러그인 폴더, 링크를 풀지 않음)에서 `references/plain-language.md` 를 읽는다.
+- 있는 링크 계약 검사(`shared/tests/test_copy_of_contract.sh`)가 `scripts` · `agents` · `references` 아래의 링크마다 있음과 대상을 잰다. 그 검사가 보는 자리에 두어 새 검사 없이 지켜지게 한다.
 - 이 레포에서는 링크를 따라 원본을 읽고, 마켓플레이스 설치본에서는 링크가 풀린 실제 파일을 읽는다.
 
 ### §3 사전 검사 스크립트(`shared/entry/entry_preflight.py`)
@@ -116,6 +118,7 @@ next_phase: superpowers:writing-plans
 - **사전 검사 스크립트 테스트**(`shared/tests/test_entry_preflight.sh`)
   - 새 확인은 `## 테스트할 자리` 표대로 쓴다.
   - 있는 확인은 출력 전체를 기대값과 대조한다. 지침 부분을 뗀 나머지(감시줄부터 끝까지)를 대조하게 고치고 기대값은 그대로 둔다.
+  - 떼는 도우미는 감시줄을 찾지 못하면 실패한다 — 뗀 나머지가 비어 「줄이 없다」 를 보는 확인이 공허하게 통과하지 않게 한다.
   - 끄기 변수 줄 확인은 보안 갈래다 — 고친 뒤 변이(삭제 · 추가 · 반전 · 형태 바꾸기)와 양성 대조를 구현 보고에 싣는다.
 - **사본 동일성 검사**는 지운다(`## 지울 테스트`). 같은 파일의 지침 문장 확인은 남긴다.
 - **표시 줄에 기대는 자리**는 그 처리를 걷는다.
@@ -134,7 +137,7 @@ next_phase: superpowers:writing-plans
 
 - **README 넷**의 전제 조건 절(quality-gates 는 `## 사전 요건`, 나머지는 `## Prerequisites`)에 한 줄: skill 의 셸 실행을 꺼 둔 환경(`disableSkillShellExecution`)에서는 공통 지침이 실리지 않는다. quality-gates 에는 그 절이 있으면 거기, 없으면 가까운 절에 적는다.
 - `shared/README.md` 의 `style/` 행 — 「모든 SKILL.md 에 복사된다 · 같음은 … 가 잰다」 를 「플러그인 넷이 링크로 싣고 사전 검사 줄이 낸다」 로.
-- `docs/plugin-authoring.md` 의 플러그인 트리에 `plain-language.md` 링크 한 줄.
+- `docs/plugin-authoring.md` 의 플러그인 트리 `references/` 줄에 `plain-language.md` 링크(진입 skill 이 있으면 둔다)를 적는다.
 - 플러그인 넷의 판을 patch 로 올리고 CHANGELOG 에 적는다 — 넷 다 `plugins/<X>/` 아래 파일이 바뀐다. 실리는 지침 글은 같다.
 - `docs/removed-tests.md` 에 지운 확인의 줄을 남긴다.
 - 바꾸지 않는 가리킴: `plugins/quality-gates/references/e2e.md` 의 「SKILL.md `## 사람에게 쓰는 글` 을 따른다」 와 reference 들의 「쉬운 말 규칙」 부름말. 모델이 읽는 실린 skill 글에는 그 절이 그대로 있다.
@@ -145,7 +148,7 @@ next_phase: superpowers:writing-plans
 |---|---|---|---|
 | `entry_preflight.py` 의 표준 출력 — 설치본 꼴 픽스처 | 지침 파일이 있으면 그 글 전체가 감시줄 앞에 나온다(기대값은 픽스처에 쓴 아는 글자) | 잡는 것: 지침이 안 실림 · 일부만 실림 · 감시줄 뒤로 밀림 / 못 잡는 것: Claude Code 가 그 출력을 skill 글에 넣는지 | `shared/tests/test_entry_preflight.sh` |
 | 같은 자리 — 지침 파일이 없음 · 디렉토리임 · UTF-8 아님 · 상한 초과 | 종료 코드 0 · 지침 자리에 알림 한 줄 · 감시줄과 끄기 변수 줄은 그대로 | 잡는 것: 지침 때문에 skill 이 끊김 · 감시줄 소실 / 못 잡는 것: 알림을 모델이 사용자에게 전하는지 | 같은 파일 |
-| 레포의 배포 지점 넷(`plugins/<p>/scripts/entry_preflight.py`) | 링크로 부르면 출력의 지침 부분이 `shared/style/plain-language.md` 와 같다 | 잡는 것: 링크 누락 · 잘못된 대상 / 못 잡는 것: 마켓플레이스 설치가 링크를 실제 파일로 푸는지 | 같은 파일 |
+| 레포의 배포 지점(`plugins/<p>/scripts/entry_preflight.py`) | 링크로 부르면 출력의 지침 부분이 `shared/style/plain-language.md` 와 같다 | 잡는 것: 스크립트가 찾는 자리와 링크를 둔 자리의 어긋남 / 못 잡는 것: 마켓플레이스 설치가 링크를 실제 파일로 푸는지(링크의 있음과 대상은 `test_copy_of_contract.sh` 가 본다) | 같은 파일 |
 | artifact-critique SKILL.md 의 `## kill switch` 절 자리 | 지침이 실린 글 기준으로 앞 5,000토큰 안에서 시작한다 | 잡는 것: 지침이 길어져 끄는 스위치 목록이 압축 뒤 잘림 / 못 잡는 것: 근사식과 실제 토큰 수의 차이 | `plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh` |
 
 - 마켓플레이스 설치본에서 지침이 실리는지와 압축 뒤 남는지는 스위트가 아니라 Verification Plan 의 손 확인이 본다.
@@ -165,8 +168,9 @@ next_phase: superpowers:writing-plans
 ## 묶음과 달라진 것
 
 - 묶음의 열린 질문 OQ15(skill 밖 대화까지)는 설계에서 다시 보라고 넘어왔다. 사용자가 hook 방식을 고르지 않아 「하지 않는다」 로 닫았다.
-- 로드맵 E1 블록의 경로 예약에 없는 파일을 고친다 — `plugins/spec-distill/tests/` 넷 · `plugins/quality-gates/tests/` 둘 · `tools/plain-language/token_boundary.py` · `shared/README.md` · `docs/plugin-authoring.md` · `docs/removed-tests.md` · 플러그인 넷의 새 링크.
-  - 같은 로드맵 E2 · E6 · E7 의 예약과 겹치지만 모두 E1 뒤에 돈다.
+- 로드맵 E1 블록의 경로 예약에 없는 파일을 고친다 — `plugins/spec-distill/tests/` 넷 · `plugins/quality-gates/tests/` 둘 · `tools/plain-language/token_boundary.py` · `shared/README.md` · `docs/plugin-authoring.md` · `docs/removed-tests.md` · 플러그인 넷의 새 링크(`references/`).
+  - 같은 로드맵의 뒤 에픽(E2–E7) 예약과 겹치지만 모두 E1 뒤에 돈다.
+  - 다른 로드맵(이슈 337 후속 — `docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/`)의 예약과도 겹친다 — 상류 · 하류 연계.
   - 사본이 사라지면 함께 고쳐야 스위트가 서는 자리들이라 이 PR 에 넣는다. 로드맵 블록은 고치지 않는다.
 
 ## 있는 것 검토
@@ -198,12 +202,13 @@ next_phase: superpowers:writing-plans
 - **같은 상태를 읽는 표면.**
   - `shared/style/plain-language.md` — 사전 검사 스크립트 · `test_plain_language_block.sh` · `test_window_phrases.sh` · `token_boundary.py` · `CLAUDE.md` 의 가리킴.
   - 사전 검사 스크립트의 출력 — SKILL.md 10곳의 `## 진입 단계`(감시줄 · 끄기 변수 줄을 읽는다).
-  - 이음매 담당은 지휘자다. 지휘 로드맵(2026-11-14)의 열린 에픽이 `plugins/spec-distill/` 를 고치고 있어, PR 을 열기 전에 그 브랜치들의 바뀐 SKILL.md 와 견준다.
+  - 사전 검사 스크립트의 함수 — `plugins/project-init/hooks/post-tool-use.py`(Constraints).
+  - 이음매 담당은 지휘자다. 지휘 로드맵(2026-11-14)의 열린 에픽이 `plugins/spec-distill/` 를 고치고 있다. 이슈 337 후속 로드맵의 E4 · E5 · E6 · E7 은 같은 SKILL.md · 테스트 · `shared/entry/entry_preflight.py` 를 예약했다(E6 은 끄기 변수 표를 읽지 못했을 때의 글을 고친다). 순서를 미리 맞추지 않고 간다(사용자 2026-11-30 의도 점검 「의도다」) — PR 을 열기 전에 그 브랜치들의 바뀐 파일과 견주고, 겹치면 그 지휘 세션에 알린다.
 
 ## Acceptance Criteria
 
 - **AC1** `shared/style/plain-language.md` 의 변경은 표시 줄 두 개의 삭제뿐이다.
-- **AC2** 플러그인 넷에 `plugins/<플러그인>/plain-language.md` 가 `../../shared/style/plain-language.md` 를 가리키는 심볼릭 링크(mode 120000)로 있다.
+- **AC2** 플러그인 넷에 `plugins/<플러그인>/references/plain-language.md` 가 `../../../shared/style/plain-language.md` 를 가리키는 심볼릭 링크(mode 120000)로 있고, `shared/tests/test_copy_of_contract.sh` 가 통과한다.
 - **AC3** 레포의 배포 지점 넷으로 사전 검사 스크립트를 부르면 표준 출력이 지침 글 전체 → 감시줄 → 끄기 변수 줄 순서이고 종료 코드가 0 이다. 지침 부분은 원본 파일과 바이트가 같다.
 - **AC4** 지침 파일을 읽지 못하는 설치본 꼴에서 종료 코드가 0 이고, 지침 자리에 알림 한 줄이 나오고, 감시줄과 끄기 변수 줄은 지침 파일이 있을 때와 글자가 같다.
 - **AC5** SKILL.md 11곳에 사본이 없다. 그 파일들의 변경은 사본 블록 삭제뿐이고, 사전 검사 줄과 `allowed-tools` 줄은 글자가 같다. reviewing-brief 에는 사전 검사 줄이 없다.
@@ -221,7 +226,7 @@ next_phase: superpowers:writing-plans
 | 파일 | 하는 일 |
 |---|---|
 | `shared/style/plain-language.md` | 표시 줄 둘 삭제 |
-| `plugins/{plugin-audit,project-init,quality-gates,spec-distill}/plain-language.md` | 새 링크 |
+| `plugins/{plugin-audit,project-init,quality-gates,spec-distill}/references/plain-language.md` | 새 링크 |
 | `shared/entry/entry_preflight.py` | 지침 내기 · 읽지 못했을 때 한 줄 |
 | `plugins/*/skills/*/SKILL.md` 11곳 | 사본 블록 삭제 |
 | `shared/tests/test_entry_preflight.sh` | 새 확인 · 있는 확인의 대조 범위 · `# guards:` 줄 |
@@ -237,10 +242,10 @@ next_phase: superpowers:writing-plans
 ## Verification Plan
 
 1. 새 스크립트 확인은 하나씩 쓰고 실패를 먼저 본다(AC3 · AC4).
-2. 고친 테스트 파일과 `plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh` · `shared/tests/test_invocation_surface.sh` · `shared/tests/test_window_phrases.sh` 를 돌린다. 전체 스위트는 머지 전 대조가 한 번 돈다(AC13).
+2. 고친 테스트 파일과 `shared/tests/test_copy_of_contract.sh` · `plugins/project-init/tests/` 의 hook 테스트 · `plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh` · `shared/tests/test_invocation_surface.sh` · `shared/tests/test_window_phrases.sh` 를 돌린다. 전체 스위트는 머지 전 대조가 한 번 돈다(AC13).
 3. 보안 갈래 확인의 변이 넷과 양성 대조(AC9), 끄는 스위치 자리 확인의 실패 보기(AC8)를 구현 보고에 싣는다.
 4. `git diff` 로 AC1 · AC5 를, `git grep` 으로 AC6 을 본다. `git ls-files -s` 로 링크의 mode 를 본다(AC2).
-5. plugin-audit 의 결정론 검사와 `claude plugin validate` 를 플러그인 넷에 돌린다 — 꼭대기에 링크가 하나 는다.
+5. plugin-audit 의 결정론 검사와 `claude plugin validate` 를 플러그인 넷에 돌린다 — `references/` 에 링크가 하나 는다.
 6. 설치본 손 확인(AC12): 격리 설정 폴더에 이 브랜치의 마켓플레이스를 깔고 진입 skill 하나를 부른 뒤 압축한다. 구현 담당자가 하지 못하면 지휘자가 한다.
 7. 품질 게이트를 PR 에 돌린다.
 
@@ -249,6 +254,7 @@ next_phase: superpowers:writing-plans
 - **사전 검사 줄 옆에 `cat` 줄을 하나 더 두기.** 파일이 없으면 종료 코드가 0 이 아니어서 skill 호출 전체가 끊기고, `allowed-tools` 에 사전 허용이 한 줄 는다.
 - **감시줄을 먼저, 지침을 뒤에 내기.** 있는 테스트의 「첫 줄은 감시줄」 은 그대로 서지만, SKILL.md 의 「이 제목 바로 위」 에 감시줄 대신 지침이 온다 — 10곳의 진입 단계 문장을 고쳐야 한다.
 - **지침을 읽지 못하면 skill 을 멈추기(감시줄을 `error` 로).** 있는 멈춤 길을 쓰니 새 줄이 없지만, 글 쓰는 지침이 없다고 일을 못 하게 막는 것은 지나치다.
+- **링크를 플러그인 꼭대기(`switches.md` 옆)에 두기.** 처음 안이었다. 있는 링크 계약 검사는 `scripts` · `agents` · `references` 아래에서만 배포 지점을 찾아, 꼭대기 링크는 「배포 지점 0건」 으로 실패한다(품질 게이트의 지적). 검사를 넓히기보다 검사가 이미 보는 자리에 둔다.
 - **reviewing-brief 에 사전 검사 줄을 더하기.** 사전 허용 줄과 `## 진입 단계` 절이 따라 붙는다(호출 표면 검사가 사전 검사 줄이 있는 skill 에 그 절을 요구한다). 걷어내는 일에 새 절차를 얹게 된다. 따로 불린 세션의 글이 지침 없이 쓰이는 것은 사용자가 받아들였다(2026-11-30).
 - **`test_plain_language_block.sh` 를 파일째 지우기.** 남은 문장 확인은 지침 문장을 지킨다. 문장을 고치지 않는 이 에픽에서 지울 근거가 없다.
 - **사본이 없다는 것을 재는 검사를 새로 두기.** 사용자 방향 — 걷어낸 자리에 새 장치를 넣지 않는다.
@@ -323,12 +329,14 @@ next_phase: superpowers:writing-plans
 - reviewing-brief 는 사본만 걷는다 — 따로 불린 세션에서 지침이 실리지 않는 것을 받아들인다(2026-11-30 「그래 추천으로 가자」 — 빌더 점검이 물은 것).
 
 **작성자가 정하고 사용자가 되비춤에서 고치지 않은 것(2026-11-30 「djqtdma」(한글 자판으로 「없음」 — 되비춤의 「틀렸거나 빠진 것이 있는지」 에 대한 답)).**
-- 같은 스크립트가 지침을 낸다 · 순서는 지침 → 감시줄 · 링크는 플러그인 꼭대기 · 읽지 못하면 한 줄 내고 계속 · reviewing-brief 는 사본만 걷는다 · 표시 줄을 걷는다 · 새 검사를 만들지 않는다 · 끄는 스위치 자리 확인을 실린 글 기준으로 · README 한 줄과 patch 올림 · 예약 밖 경로를 이 PR 에서 고치고 로드맵은 고치지 않는다 · 지울 테스트 표.
+- 같은 스크립트가 지침을 낸다 · 순서는 지침 → 감시줄 · 링크는 플러그인 꼭대기(뒤에 `references/` 로 바꿨다 — 아래 품질 게이트) · 읽지 못하면 한 줄 내고 계속 · reviewing-brief 는 사본만 걷는다 · 표시 줄을 걷는다 · 새 검사를 만들지 않는다 · 끄는 스위치 자리 확인을 실린 글 기준으로 · README 한 줄과 patch 올림 · 예약 밖 경로를 이 PR 에서 고치고 로드맵은 고치지 않는다 · 지울 테스트 표.
 
 **작성자가 정한 것(되비춤에 싣지 않은 세부).**
 - 알림 줄의 머리(`[devbrew-guideline]`)와 글(사용자에게 보이라는 말을 줄이 싣는 것 포함) · 16KB 상한 · 사용법 오류 때 지침을 내지 않는 것 · 있는 확인을 「지침 부분을 뗀 나머지」 로 대조하게 고치는 방식 · `test_one_pipeline_surface.sh` 의 제목 목록.
 
 **빌더 점검(2026-11-30 · 읽는 담당자 하나)이 물은 셋과 처리.** ① 알림 줄을 사용자에게 보여야 하는가 → 작성자가 정했다: 줄 자체가 보이라는 말을 싣고 SKILL.md 는 고치지 않는다(§3). ② reviewing-brief 가 따로 불릴 때 → 사용자가 정했다(위). ③ 지침이 커질 때의 상한 → 작성자가 정했다: 16KB(§3). 레포와 어긋난 사실 셋(reviewing-brief 전제 · 테스트 경로 · `e2e.md` 의 가리킴)은 §4 · Verification Plan · §6 에 반영했다.
+
+**품질 게이트(설계 승인 앞 · 2026-11-30)가 짚은 것과 처리.** 막는 지적 하나 — 꼭대기 링크가 링크 계약 검사를 깨뜨린다 → 링크를 `references/` 로 옮겼다(§2 · 되비춤에서 보인 자리와 달라졌다 — 사용자에게 알렸다). 제안 넷 — agent 를 빼는 이유의 글(Non-goals) · 지침 부분을 떼는 도우미가 확인을 공허하게 만들 수 있다(§5) · 같은 파일에 닿는 뒤 에픽을 덜 적었다(묶음과 달라진 것) · hook 이 이 스크립트를 import 한다(Constraints) — 모두 반영했다. 의도 점검 질문 셋(고른 길 · 이슈 337 후속 로드맵과의 순서 · agent 를 지침 밖에 두는 것)은 사용자가 모두 「의도다」 로 답했다. 기록은 `docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/reviews/2026-11-30-E1-spec.md` 다.
 
 **계획이 정할 것.**
 - 스크립트 안 함수의 짜임 · 테스트 픽스처의 꼴 · 지침 부분을 떼는 도우미 · 커밋 나누기(지우는 커밋은 표 승인 뒤) · SKILL.md 안의 사본에 기대던 그 밖의 확인을 스위트로 찾는 차례 · quality-pipeline 제목의 판 글자(`v18.0.0`)처럼 판 올림에 따라 붙는 자리.
@@ -339,3 +347,4 @@ next_phase: superpowers:writing-plans
 - 2026-11-29 · 설계 전 조사 — 공식 문서를 읽는 담당자 하나를 띄웠다. 레포 코드는 지휘 세션이 읽었다.
 - 2026-11-30 · 문서 사실 다시 확인 — 담당자 하나(Sonnet — 정해진 쪽을 읽고 인용하는 일).
 - 2026-11-30 · 빌더 점검 — 담당자 하나(Opus — 설계의 빈 곳을 판단하는 일). 물은 것 셋 가운데 하나를 사용자에게 옮겼다.
+- 2026-11-30 · 품질 게이트(설계 승인 앞) — 담당자 하나(Opus — 긴 절차를 빠짐없이 따르는 일). 범위 3d0d6c4d..009dd35f. 판정 줄 `qg: defect · 막는 지적 1 · 선택 4 · 차등 새 실패 0 · e2e 안 함 · 009dd35f1`. codex 리뷰는 사용 한도로 돌지 못해 다른 모델의 시각이 빠졌다. 지적 다섯은 설계문서에 반영했다(Handoff Context). 보관: 지휘 상태 폴더 `files/report/qg-E1-spec-2026-11-30`. 고친 설계문서에 품질 게이트를 다시 보내지 않았다 — 「잘못 골랐다」 가 없었다.
