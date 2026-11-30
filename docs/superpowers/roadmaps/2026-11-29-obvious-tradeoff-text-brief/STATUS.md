@@ -1,10 +1,10 @@
 # STATUS — 사람에게 쓰는 글의 낡은 틀 걷어내기 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md
-- 계산: 2026-11-30 23:07 +0900 · 기준 커밋 36bd2494 · 지휘 세션 ad402c39
+- 계산: 2026-12-01 00:04 +0900 · 기준 커밋 36bd2494 · 지휘 세션 ad402c39
 
 ## 에픽
-- E1 공통 지침의 자리 · 계획 · 계획 있음
+- E1 공통 지침의 자리 · 구현 중 · Spec: 트레일러 커밋 있음: docs/superpowers/plans/2026-11-30-guideline-single-source.md
 - E2 선택지 설명과 추천 표시 · 대기 · 의존 미완료: E1
 - E3 고를 근거를 싣는 질문의 꼴 · 대기 · 의존 미완료: E2
 - E4 원문 그대로 보이기와 화면 글 줄이기 · 대기 · 의존 미완료: E1
