@@ -72,6 +72,15 @@ mkdir -p "$T/plain"; printf '# A\n' > "$T/plain/a-design.md"
 out="$(run "$T/plain/a-design.md" "$T/plain")"
 case "$(last "$out")" in "spec-commit: REFUSED "?*) ok "test_refuses_outside_git: REFUSED" ;; *) no "test_refuses_outside_git: REFUSED 가 아니다 — $(last "$out")" ;; esac
 
+# test_refuses_untracked — git add 를 하지 않는다: 추적하지 않는 문서는 커밋하지 않고 손 커밋을 보인다
+r="$(mkrepo untracked)"; printf '# N\n' > "$r/docs/specs/n-design.md"; h0="$(g -C "$r" rev-parse HEAD)"
+out="$(run "$r/docs/specs/n-design.md" "$r")"
+assert_eq "$(last "$out")" "spec-commit: REFUSED 추적하지 않는 문서" "test_refuses_untracked: REFUSED 추적하지 않는 문서"
+assert_contains "$out" "직접 커밋하라: $r/docs/specs/n-design.md" "test_refuses_untracked: 손으로 커밋할 경로를 보인다"
+assert_eq "$(g -C "$r" rev-parse HEAD)" "$h0" "test_refuses_untracked: HEAD 그대로"
+assert_eq "$(g -C "$r" diff --cached --name-only)" "" "test_refuses_untracked: stage 에 아무것도 올리지 않는다"
+assert_not_contains "$BODY" "git -C \"\$top\" add" "펜스 본문에 git add 가 없다(양성 짝: test_commits_only_spec 의 COMMITTED)"
+
 # test_refuses_empty_input
 out="$(run "" "$T")"
 case "$(last "$out")" in "spec-commit: REFUSED "?*) ok "test_refuses_empty_input: REFUSED" ;; *) no "test_refuses_empty_input: REFUSED 가 아니다 — $(last "$out")" ;; esac

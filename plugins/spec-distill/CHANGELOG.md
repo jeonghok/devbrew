@@ -16,7 +16,7 @@
 - 이어 가는 게이트(의도 맞추기 끝의 제안 없는 호출 · 나눈 일의 컨텍스트 쌓기 끝 · 로드맵 에픽이 아닌 spec 리뷰 승인)의 `/compact` · `/new` 선택지. 사용자가 설계 승인 게이트에서 승인한 재건(2026-11-30)이라 deprecation 창 없이 뺀다 — 같은 일은 기타 칸 「/compact 후」 · 「/new 후」 로 남는다.
 
 ### Added
-- spec-review `## 게이트` 의 설계문서 커밋 펜스(`spec-commit`) — 판결 줄 `spec-commit: CLEAN` · `spec-commit: COMMITTED <짧은 해시>` · `spec-commit: REFUSED <사유>`.
+- spec-review `## 게이트` 의 설계문서 커밋 펜스(`spec-commit`) — git 이 추적하는 설계문서만 경로를 정해 커밋한다(새 파일은 올리지 않고 손 커밋을 안내한다). 판결 줄 `spec-commit: CLEAN` · `spec-commit: COMMITTED <짧은 해시>` · `spec-commit: REFUSED <사유>`.
 
 ## [11.0.0] — 2026-12-01
 

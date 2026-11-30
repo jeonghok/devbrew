@@ -825,7 +825,7 @@ fi
 
 ### 커밋 — 이어 가는 게이트의 승인
 
-설계문서 하나만 경로를 정해 커밋한다 — 이미 stage 된 다른 파일을 끌어들이지 않는다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌리고 나온 `[spec-distill]` 줄을 그대로 보인다.
+git 이 추적하는 설계문서 하나만 경로를 정해 커밋한다 — 이미 stage 된 다른 파일을 끌어들이지 않고 새 파일을 올리지 않는다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌리고 나온 `[spec-distill]` 줄을 그대로 보인다.
 
 <!-- spec-commit:begin -->
 ```bash
@@ -842,10 +842,10 @@ def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --ro
 cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
 [ -n "$cur" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 브랜치 위가 아니다(detached HEAD). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED detached HEAD"; exit 0; }
 [ "$cur" != "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 기본 브랜치(${def})에 있다. 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 기본 브랜치"; exit 0; }
+git -C "$top" ls-files --error-unmatch -- "$spec_path" >/dev/null 2>&1 || { echo "[spec-distill] 커밋하지 않았다 — git 이 추적하지 않는 문서다(이 펜스는 새 파일을 올리지 않는다). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 추적하지 않는 문서"; exit 0; }
 stem="$(basename -- "$spec_path")"; stem="${stem%.md}"
 c_rc=0
-git -C "$top" add -- "$spec_path" || c_rc=$?
-[ "$c_rc" -ne 0 ] || git -C "$top" commit -q --only -m "docs(spec): ${stem} 리뷰 결과" -- "$spec_path" || c_rc=$?
+git -C "$top" commit -q --only -m "docs(spec): ${stem} 리뷰 결과" -- "$spec_path" || c_rc=$?
 if [ "$c_rc" -ne 0 ]; then
   echo "[spec-distill] 커밋하지 않았다 — 커밋이 실패했다(rc ${c_rc}). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 커밋 실패 rc ${c_rc}"
 else
