@@ -233,6 +233,8 @@ Law 1 낱말은 새 시험을 더하지 않는다 — 그 문장을 무는 시�
 - spec 리뷰 · 2026-11-30 · 2라운드로 끝 — 1라운드 지적 넷 반영 · 2라운드 지적 둘은 참고로 「Deferred to plan」 에 적힘 · codex 는 두 라운드 모두 돌지 못했다(사용 한도)
 - 기본값과 다르게 · 2026-11-30 · spec 리뷰의 탐지 · 재비판 리뷰어에게 문서와 프로필을 글로 싣지 않고 작업 사본 안 파일 경로로 넘겼다 — 옮겨 적다 글자가 달라지는 것을 피했다(프로필은 must_catch 줄을 뺀 사본을 .claude/docreview-inputs/e1-spec/ 에 둠)
 - 지휘자 할 일 · 2026-11-30 · PR 을 열 때 test_repo_defaults.py 와 docs/removed-tests.md 를 예약한 다른 로드맵 에픽을 예약 겹침 출력과 따로 찾아 알린다(spec 리뷰 2라운드 참고 1)
+- 기본값과 다르게 · 2026-11-30 · herdr 가 있지만 계획 담당자를 따로 띄운 세션이 아니라 격리 하위 agent 로 보냈다 — 지휘 세션이 격리돼 있어 에픽 worktree 를 따로 만들 수 없고 세션에 줄 자리가 없다. 지휘 세션의 worktree 는 E1 브랜치를 놓았다(detached)
+- 계획 검수 · 2026-11-30 · 계획(docs/superpowers/plans/2026-11-30-legacy-names-law1-word.md)을 통째로 읽었다 — 설계에 없던 결정(범위 · 인터페이스 · 파일 배치) 없음. 짝을 잃는 확인을 지우는 기본값은 설계의 Deferred to plan 둘째 참고에서 왔고 지우기 표의 사용자 승인을 거친다. 실행 방식은 writing-plans 가 권한 Subagent-driven. 설계 뒤 달라진 것: #357 머지로 기본 브랜치의 spec-distill 판이 10.4.0 — 계획 과제 5 가 다시 읽는다
 
 ## 결정 기록
 
