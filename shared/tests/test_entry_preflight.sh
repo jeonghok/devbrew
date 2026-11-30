@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# guards: shared/entry/entry_preflight.py plugins/*/scripts/entry_preflight.py plugins/*/switches.md
+# guards: shared/entry/entry_preflight.py plugins/*/scripts/entry_preflight.py plugins/*/switches.md shared/style/plain-language.md plugins/*/references/plain-language.md
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -P)"
 S="$ROOT/shared/entry/entry_preflight.py"
 # 사전 검사 링크와 끄기 변수 표를 싣는 플러그인 — 아래 「깨끗한 환경」 과 절 1 이 이 목록으로 읽고, --emit-scanned 도 이 목록으로 낸다
 PLUGINS="spec-distill quality-gates plugin-audit project-init"
 if [ "${1:-}" = "--emit-scanned" ]; then
-  printf '%s\n' shared/entry/entry_preflight.py
+  printf '%s\n' shared/entry/entry_preflight.py shared/style/plain-language.md
   for p in $PLUGINS; do
-    printf '%s\n' "plugins/$p/scripts/entry_preflight.py" "plugins/$p/switches.md"
+    printf '%s\n' "plugins/$p/scripts/entry_preflight.py" "plugins/$p/switches.md" "plugins/$p/references/plain-language.md"
   done
   exit 0
 fi
@@ -69,6 +69,17 @@ out="$(cd "$PLAIN" && $CLEAN "$PY" "$(L project-init)" project-init project-init
 cut_guide
 assert_eq "$rc" "0" "비-git: rc 0"
 assert_eq "$out" "[devbrew-entry] ok plugin=project-init skill=project-init root=$PLAIN root_source=cwd" "비-git: root_source=cwd"
+
+# test_repo_guide_matches_canonical — 레포의 배포 지점 넷이 낸 지침 부분이 원본과 바이트가 같고 바로 다음이 감시줄이다
+GUIDE="$ROOT/shared/style/plain-language.md"
+GN="$(wc -l < "$GUIDE" | tr -d ' ')"
+for p in $PLUGINS; do
+  (cd "$PLAIN" && $CLEAN "$PY" "$(L "$p")" "$p" x-skill) > "$TMP/out.$p"; rc=$?
+  assert_eq "$rc" "0" "$p: 지침을 싣는 호출 rc 0"
+  if head -n "$GN" "$TMP/out.$p" | cmp -s - "$GUIDE"; then ok "$p: 지침 부분이 원본과 바이트가 같다"
+  else no "$p: 지침 부분이 원본과 바이트가 같다"; fi
+  assert_eq "$(sed -n "$((GN + 1))p" "$TMP/out.$p")" "[devbrew-entry] ok plugin=$p skill=x-skill root=$PLAIN root_source=cwd" "$p: 지침 바로 다음 줄이 감시줄이다"
+done
 
 # 3. .git 안 — 작업 트리 밖이라 cwd 로
 git init -q "$TMP/repo"
@@ -146,6 +157,7 @@ git init -q "$TMP/한글 리포"
 mkdir -p "$TMP/한글 리포/하위 폴더"
 KREPO="$(cd "$TMP/한글 리포" && pwd -P)"
 out="$(cd "$TMP/한글 리포/하위 폴더" && $CLEAN -u PYTHONIOENCODING $NONUTF8 "$PY" "$(L spec-distill)" spec-distill s)"; rc=$?
+cut_guide
 assert_eq "$rc" "0" "한글 리포 + 비-UTF-8: rc 0"
 assert_not_contains "$out" "root_source=cwd" "한글 리포 + 비-UTF-8: cwd 로 떨어지지 않는다"
 assert_contains "$out" "skill=s root=" "한글 리포 + 비-UTF-8: ok 줄"
@@ -158,6 +170,11 @@ assert_eq "$?" "0" "3.8 문법으로 파싱된다"
 # 10. 형제 import 없음 — 링크로 실행되면 sys.path[0] 이 정본 디렉토리다
 bad="$(grep -nE '^[[:space:]]*(from|import)[[:space:]]' "$S" | grep -vE '^[0-9]+:import (os|subprocess|sys)$' || true)"
 assert_eq "$bad" "" "import 는 os · subprocess · sys 뿐이다"
+
+# 10b. import 만으로는 아무것도 내지 않는다 — project-init 훅이 모듈로 import 한다
+out="$(cd "$PLAIN" && "$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); import entry_preflight' "$(dirname "$S")" 2>&1)"; rc=$?
+assert_eq "$rc" "0" "import: rc 0"
+assert_eq "$out" "" "import 만으로는 아무것도 내지 않는다"
 
 # 11. 끊긴 파이프 — 읽는 쪽이 닫힌 stdout 에 써도 rc 0 (종료 flush 의 rc 120 금지)
 bp_rc="$("$PY" -c 'import os,subprocess,sys
@@ -188,7 +205,11 @@ run_inst() { (cd "$PLAIN" && $CLEAN "$@" "$PY" "$IS" spec-distill s); }
 nlines() { printf '%s\n' "$1" | wc -l | tr -d ' '; }
 tail_of() { printf '%s\n' "$1" | tail -n +2; }
 reset_table() { cp "$TMP/fix/good.md" "$I/switches.md"; }
+# 지침 픽스처 — 설치본 꼴의 $I/references/plain-language.md(실제 파일)
+printf '%s\n' '## 픽스처 지침' '첫 규칙 줄' > "$TMP/fix/guide.md"
+reset_guide() { mkdir -p "$I/references"; rm -rf "$I/references/plain-language.md"; cp "$TMP/fix/guide.md" "$I/references/plain-language.md"; }
 reset_table
+reset_guide
 
 # test_lines_by_state
 L_STAY="[devbrew-switch] 꺼져 있다 — 남는 것(DEVBREW_FIX_STAY=1)"
@@ -207,6 +228,48 @@ assert_eq "$out" "$(printf '%s\n%s' "$SENT" "$L_GONE")" "은퇴: 더 듣지 않�
 out="$(run_inst DEVBREW_FIX_GONE=1 DEVBREW_FIX_STAY=1 DEVBREW_FIX_SOON=1)"
 cut_guide
 assert_eq "$out" "$(printf '%s\n%s\n%s\n%s' "$SENT" "$L_STAY" "$L_SOON" "$L_GONE")" "셋을 켜면 표의 행 순서로 세 줄"
+
+# test_guide_first
+reset_guide
+out="$(run_inst DEVBREW_FIX_STAY=1)"; rc=$?
+assert_eq "$rc" "0" "지침: rc 0"
+assert_eq "$out" "$(printf '%s\n%s\n%s\n%s' '## 픽스처 지침' '첫 규칙 줄' "$SENT" "$L_STAY")" "지침: 지침 글 전체 → 감시줄 → 끄기 변수 줄"
+
+# test_guide_no_trailing_newline — 끝에 줄바꿈이 없으면 하나 붙여 감시줄이 제 줄에 선다
+printf '%s' '한 줄 지침' > "$I/references/plain-language.md"
+out="$(run_inst)"
+assert_eq "$(printf '%s\n' "$out" | sed -n 1p)" "한 줄 지침" "끝 줄바꿈 없음: 첫 줄이 지침 글이다"
+assert_eq "$(printf '%s\n' "$out" | sed -n 2p)" "$SENT" "끝 줄바꿈 없음: 둘째 줄이 감시줄이다"
+reset_guide
+
+# test_guide_unreadable — 지침을 읽지 못하면 지침 자리에 알림 한 줄, 감시줄 · 끄기 변수 줄은 그대로, rc 0
+L_GUIDE_ERR="[devbrew-guideline] 공통 지침을 싣지 못했다 — "
+L_GUIDE_TAIL=". 플러그인을 다시 설치하면 고쳐진다. 이 줄을 사용자에게 그대로 보인다"
+check_guide_unreadable() { # <라벨> <사유>
+  out="$(run_inst DEVBREW_FIX_STAY=1)"; rc=$?
+  assert_eq "$rc" "0" "$1: rc 0"
+  assert_eq "$(printf '%s\n' "$out" | head -n 1)" "${L_GUIDE_ERR}${2}${L_GUIDE_TAIL}" "$1: 첫 줄이 지침 알림 그대로"
+  assert_eq "$(nlines "$out")" "3" "$1: 줄은 셋(알림 · 감시줄 · 끄기 변수 줄)"
+  cut_guide
+  assert_eq "$out" "$(printf '%s\n%s' "$SENT" "$L_STAY")" "$1: 뗀 나머지는 감시줄 + 끄기 변수 줄 그대로"
+}
+rm -f "$I/references/plain-language.md"; check_guide_unreadable "지침 없음" "지침 파일이 없다"
+rm -f "$I/references/plain-language.md"; mkdir "$I/references/plain-language.md"; check_guide_unreadable "지침 자리가 디렉토리" "지침 파일을 열지 못했다"
+rm -rf "$I/references/plain-language.md"; ln -s plain-language.md "$I/references/plain-language.md"; check_guide_unreadable "지침 링크 고리" "지침 파일을 열지 못했다"
+reset_guide; printf '\377\376\n' > "$I/references/plain-language.md"; check_guide_unreadable "지침 UTF-8 아님" "지침 파일이 UTF-8 이 아니다"
+head -c 16385 /dev/zero | LC_ALL=C tr '\0' 'x' > "$I/references/plain-language.md"; check_guide_unreadable "지침 16 KiB 넘음" "지침 파일이 너무 크다"
+# 양의 짝 — 정확히 16 KiB(끝은 줄바꿈)는 실린다
+{ head -c 16383 /dev/zero | LC_ALL=C tr '\0' 'x'; printf '\n'; } > "$I/references/plain-language.md"
+out="$(run_inst DEVBREW_FIX_STAY=1)"; rc=$?
+assert_eq "$rc" "0" "지침 16 KiB 경계: rc 0"
+case "$(printf '%s\n' "$out" | head -n 1)" in
+  "[devbrew-guideline]"*) no "지침 16 KiB 경계: 첫 줄이 알림이 아니다" ;;
+  *) ok "지침 16 KiB 경계: 첫 줄이 알림이 아니다" ;;
+esac
+cut_guide
+assert_eq "$out" "$(printf '%s\n%s' "$SENT" "$L_STAY")" "지침 16 KiB 경계: 뗀 나머지는 감시줄 + 끄기 변수 줄"
+: > "$I/references/plain-language.md"; check_guide_unreadable "지침 비어 있음" "지침 파일이 비어 있다"
+reset_guide
 
 # test_alias
 out="$(run_inst DEVBREW_FIX_ALIAS_B=1)"
