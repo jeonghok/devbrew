@@ -137,7 +137,7 @@ for rel in Path(sys.argv[2]).read_text(encoding="utf-8").split():
         for tok in tokenize.generate_tokens(io.StringIO(text).readline):
             if tok.type == tokenize.STRING and IDENT_STRING.fullmatch(tok.string) and GONE.search(tok.string):
                 hits.append(f"{rel}:{tok.start[0]}: {tok.string}")
-stale =[f"{EXEMPT[i][0]} 「{EXEMPT[i][1]}」" for i in range(len(EXEMPT)) if i not in used]
+stale = [f"{EXEMPT[i][0]} 「{EXEMPT[i][1]}」" for i in range(len(EXEMPT)) if i not in used]
 print(f"EXEMPTED {exempted}")
 print(f"OLDOK {accepted_old}")
 for s in stale:
