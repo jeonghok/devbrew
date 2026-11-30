@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: shared/style/plain-language.md plugins/*/skills/*/SKILL.md plugins/spec-distill/references/redecompose.md
 #
-# 지침 문장 · 옛 꼬리 부재 · spec-review · redecompose 꼬리 — 지침은 사본 없이 원본 하나만 있다.
+# 지침 문장 · 옛 꼬리 부재 · spec-review · redecompose 꼬리.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ "${1:-}" = "--emit-scanned" ]; then
