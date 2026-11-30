@@ -5,9 +5,9 @@
 지키는 것은 그 과제가 속한 팀의 규칙 파일 · 공통 규칙 파일 사본과 레포 안의 그 틀(`<플러그인 이름>/<틀 폴더>/<공통
 규칙 파일 이름>` 꼴) · 같은 팀의 다른 과제 폴더 · 자기 과제 파일(INTENT.md)의 결정 기록
 밖 칸(머리 · 목표 · 지시 원문 · 하지 않을 것)과 결정 기록 앞 줄이다. 남은 변경은 과제 브랜치가 기본 브랜치와 마지막으로
-합친 자리(merge-base)의 판과 끝 판을 견준다 — 기본 브랜치를 합쳐 들어온 변경은 세지 않는다. 건드린 커밋 · merge 안 손
-고침은 받음 뒤 변경과 같은 `roadmap_status.Git` 의 함수(`touched` · `changed_by` · `diff_names`)로 센다. 다른 팀 폴더는
-보지 않는다. 읽기만 한다 — 받은 `git` 객체만 쓴다.
+합친 자리(merge-base)의 판과 끝 판을 견준다 — 기본 브랜치를 합쳐 들어온 변경은 세지 않는다. 지킬 파일을 건드린 커밋 ·
+merge 안 손 고침 · 남은 변경은 받음 뒤 변경과 같은 `roadmap_status.Git` 의 함수(`touched` · `diff_names`)로 세고, 자기 커밋과
+그 경로는 `log` · `show` 로 읽는다. 다른 팀 폴더는 보지 않는다. 읽기만 한다 — 받은 `git` 객체만 쓴다.
 """
 from __future__ import annotations
 
@@ -82,9 +82,10 @@ def _templates(git, revs: list) -> Optional[list]:
 def _commits(git, main: str, tip: str) -> Optional[list]:
     """[(커밋, 바꾼 경로 집합, 부모들), …] 새 것부터 위상 차례(자식이 늘 부모 앞 — 커밋 시각에 기대지 않는다) — `main..tip`
     의 자기 커밋 전부. 커밋 목록은 경로 없이 받고(경로 한정 log 는 한쪽 부모와 같은 merge 너머의 커밋을 숨긴다) merge 가 아닌
-    커밋의 경로는 커밋마다 따로 읽는다 — 경로 글자가 커밋 경계로 읽히지 않는다. merge 의 경로 집합은 비어 있다. 못 읽으면
-    None(failures 에 남는다)."""
-    rc, out, err = git.run_err("log", "--topo-order", "--format=%H %P", "%s..%s" % (main, tip))
+    커밋의 경로는 커밋마다 따로 읽는다 — 경로 글자가 커밋 경계로 읽히지 않는다. merge 의 경로 집합은 비어 있다. git 출력은
+    믿지 않는다 — 서명 줄이 섞이지 않게 하고(--no-show-signature), 낱말이 모두 커밋 번호 꼴인 줄만 읽는다. 못 읽으면(그
+    밖의 줄이 있어도) None(git 실패는 failures 에 남는다)."""
+    rc, out, err = git.run_err("log", "--topo-order", "--no-show-signature", "--format=%H %P", "%s..%s" % (main, tip))
     if rc != 0:
         git.fail("log", rc, err)
         return None
@@ -93,9 +94,11 @@ def _commits(git, main: str, tip: str) -> Optional[list]:
         words = line.split()
         if not words:
             continue
+        if not all(team_check.COMMIT_RE.fullmatch(w) for w in words):
+            return None
         names = set()
         if len(words) < 3:
-            rc, got, err = git.run_err("show", "--no-renames", "--format=", "--name-only", "-z", words[0])
+            rc, got, err = git.run_err("show", "--no-show-signature", "--no-renames", "--format=", "--name-only", "-z", words[0])
             if rc != 0:
                 git.fail("show", rc, err)
                 return None

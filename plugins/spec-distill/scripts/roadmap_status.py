@@ -260,8 +260,8 @@ class Git:
         이 호출의 환경에서만 LITERAL_PATHSPEC_OFF 를 뺀다(다른 git 호출의 환경은 그대로)."""
         if not paths:
             return []
-        rc, out, err = self.run_err("log", "--diff-merges=remerge", "--full-history", "--no-renames", "--format=", "--name-only", "-z",
-                                    tip, *["^" + e for e in excludes if e], "--", *_top_literal(paths),
+        rc, out, err = self.run_err("log", "--no-show-signature", "--diff-merges=remerge", "--full-history", "--no-renames", "--format=",
+                                    "--name-only", "-z", tip, *["^" + e for e in excludes if e], "--", *_top_literal(paths),
                                     env=self.pathspec_env())
         if rc != 0:
             self.fail("log", rc, err)

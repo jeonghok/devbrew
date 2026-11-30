@@ -52,6 +52,9 @@ def show_filtered(top, commit: str, rel: str):
     return out if rc == 0 else None
 
 
+COMMIT_RE = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")   # 커밋 번호 꼴(sha1 40자 · sha256 64자)
+
+
 def appended_only(old: bytes, new: bytes) -> bool:
     """new 가 old 에 덧붙이기만 한 바이트인가 — old 가 new 의 앞머리다."""
     return new.startswith(old)
@@ -60,7 +63,7 @@ def appended_only(old: bytes, new: bytes) -> bool:
 def _commit_of(top, ref: str):
     rc, out = git_bytes(top, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
     sha = out.decode("utf-8", "replace").strip()
-    return sha if rc == 0 and re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", sha) else None
+    return sha if rc == 0 and COMMIT_RE.fullmatch(sha) else None
 
 
 def is_ancestor(top, commit: str, of: Optional[str]) -> bool:
@@ -101,7 +104,7 @@ def _history_match(top, commit: str, s, brief_rel) -> Optional[str]:
     if rc != 0:
         return None
     for line in out.decode("utf-8", "replace").split("\n"):
-        if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", line) or not is_ancestor(top, line, commit):
+        if not COMMIT_RE.fullmatch(line) or not is_ancestor(top, line, commit):
             continue
         blob = show(top, line, s.source)
         if blob is not None and _span(blob, s) == s.body and source_problem(s.source, brief_rel, blob) is None:

@@ -801,6 +801,32 @@ g checkout -q -b v/g-s2 v/g-dec-merge && swap "$I1" "$ML" "$ML 꼬리" && g comm
   && dec "X 줄" && g commit -qm "X" && swap "$I1" "「X 줄」" "「Y 줄」" && g commit -qm "X→Y" && g checkout -q main || no "변이 브랜치 g-s2 를 만들지 못했다"
 reject g-s2 "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 기준 판 줄을 고쳤다 되돌린 뒤 덧붙인 줄을 고침(S2)"
 
+# 서명 줄은 커밋 줄이 아니다 — log.showSignature 가 켜진 레포에서 서명한 커밋도 같은 판정(ssh 서명 · 키는 이 테스트가 만든다)
+ssh-keygen -q -t ed25519 -N '' -C t -f "$T/sig" > /dev/null 2>&1 && printf 't@example.invalid namespaces="git" %s\n' "$(cat "$T/sig.pub")" > "$T/allowed" \
+  && g config gpg.format ssh && g config user.signingkey "$T/sig" && g config gpg.ssh.allowedSignersFile "$T/allowed" || no "픽스처: 서명 키를 만들지 못했다(ssh-keygen)"
+g checkout -q -b v/g-sig "$GOOD" && decide E1 "$LX" && g add -- "$I1" && g commit -S -qm "리더가 덧붙인 결정(서명)" \
+  && swap "$I1" "범위를 X 로 좁힌다" "범위를 Y 로 넓힌다" && g commit -S -qm "담당자가 그 줄을 고쳐 씀(서명)" && g checkout -q main || no "변이 브랜치 g-sig 를 만들지 못했다"
+g checkout -q -b v/g-sig-rules "$GOOD" && addline "$TM/RULES.md" "- 잠깐 바꾼 규칙" && g commit -S -qm "규칙 고침(서명)" \
+  && g checkout -q HEAD~1 -- "$TM/RULES.md" && g commit -S -qm "규칙 되돌림(서명)" && SGR="$(g rev-parse HEAD)" && g checkout -q main || no "변이 브랜치 g-sig-rules 를 만들지 못했다"
+assert_eq "$(g log -1 --format=%G? v/g-sig)" "G" "픽스처: g-sig 의 커밋은 검증되는 서명을 가졌다"
+SIG_TOUCH="$(pyq 'git.touched("v/g-sig-rules", ["main"], [team.rules])')"
+assert_eq "$SIG_TOUCH" "['$TM/RULES.md']" "픽스처: 서명 줄 없이 Git.touched 가 규칙 파일을 댄다(양성 대조)"
+reject g-sig "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 서명한 커밋이 덧붙인 결정 줄을 고쳐 씀(서명 줄을 켜기 전 — 양성 대조)"
+g config log.showSignature true
+assert_contains "$(git -C "$W" log -1 --format=%H v/g-sig)" "Good \"git\" signature" "픽스처: log.showSignature 가 log 출력에 서명 줄을 섞는다"
+reject g-sig "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: log.showSignature 를 켠 레포에서 서명한 커밋이 덧붙인 결정 줄을 고쳐 씀 — 서명 줄을 커밋 줄로 읽지 않는다"
+assert_eq "$(pyq 'git.touched("v/g-sig-rules", ["main"], [team.rules])')" "$SIG_TOUCH" "Git.touched: log.showSignature 를 켠 레포에서도 서명 줄이 경로에 섞이지 않는다"
+assert_eq "$(jr v/g-sig-rules implement-plan-1-1.md)" "0" "AC7 지킬: log.showSignature 를 켠 레포에서 서명한 규칙 고침 뒤 되돌림 — rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: 지킬 파일 $TM/RULES.md 를 커밋 " "AC7 지킬: 서명한 되돌림 — 건드린 커밋이 알림 줄로 나온다"
+assert_contains "$(cat "$T/out.txt")" "(마지막으로 건드린 커밋 ${SGR:0:8})" "AC7 지킬: 서명한 되돌림 — 되돌린 커밋을 댄다(서명 글자를 커밋으로 대지 않는다)"
+g config --unset log.showSignature
+fake_commits() {  # fake_commits <log 출력 파이썬 식> — 그 출력을 내는 가짜 git 으로 job_guard._commits 를 부르는 식(show 는 경로 x 하나)
+  printf '__import__("job_guard")._commits(type("F", (), {"failures": [], "run_err": lambda self, *a, **k: (0, %s, "") if a[0] == "log" else (0, "x\\0", ""), "fail": lambda self, *a: self.failures.append(a)})(), "m", "t")' "$1"
+}
+assert_eq "$(pyq "$(fake_commits '"a" * 40 + "\n"')")" "[('$(printf 'a%.0s' $(seq 40))', {'x'}, [])]" "_commits: 커밋 번호 꼴 줄은 읽는다(양성 대조)"
+assert_eq "$(pyq "$(fake_commits '"gpg: Signature made Mon\n" + "a" * 40 + "\n"')")" "None" "_commits: 커밋 번호 꼴이 아닌 낱말이 든 줄이 있으면 읽지 못함(None)"
+assert_eq "$(pyq "$(fake_commits '"a" * 40 + " " + "b" * 39 + "\n"')")" "None" "_commits: 부모 자리의 낱말이 커밋 번호 꼴이 아니어도 읽지 못함(None)"
+
 # 세지 못하면 검사 불가(3) — 받지도 거절하지도 않는다
 g checkout -q --orphan v/g-orphan && g commit -qm "기본 브랜치와 이어지지 않은 이력" && g checkout -q -f main || no "변이 브랜치 g-orphan 을 만들지 못했다"
 assert_eq "$(jr v/g-orphan implement-plan-1-1.md)" "3" "AC7 지킬: 기본 브랜치와 합친 자리가 없는 이력 — rc 3"
