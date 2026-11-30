@@ -251,6 +251,10 @@ class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해�
         self.assertNotIn("사본에 framing 구간이 이미 있어도 ② 없이 부르면 같은 사유로 멈춘다", s3)
         for words in ("틀려도 멈추는 쪽으로만 틀린다", "덧붙인 뒤에도 brief 쪽 출처 줄 끝의 표지는 남는다", "트리 밖이라"):
             self.assertIn(words, s3, words)
+        for words in ("`<표지>` 는 셋이다 — `framing audit 없음` · `앞머리가 달라 통째로 다시 옮김` · `framing <경로>`",
+                      "brief 구간에 `framing <경로>` 표지가 있고 사본에 그 경로의 원문 · 질문 전체 구간이 있으면 차례와 상관없이 짝으로 읽는다 — ② 를 주지 않아도 된다. "
+                      "표지가 없는 옛 사본은 아래 차례 규칙으로 읽는다."):
+            self.assertIn(words, s3, words)
         # 「그 밖에는」 의 경우는 진짜 명령으로 잰 것만 — audit 를 나중에 고친 사본 · 링크로 준 audit 의 사본은 짝이 남아 지나간다
         self.assertNotIn("그 audit 를 고쳐 사본과 달라진 경우", s3)
         self.assertNotIn("심볼릭 링크로 준 audit 로 만든 사본 —", s3)

@@ -184,8 +184,32 @@ assert_eq "$(sections_match)" "ok" "AC5: 옮긴 구간이 출처와 바이트가
 cp "$O" "$T/o1"; assert_eq "$(orig)" "0" "original 다시: rc 0"; cmp -s "$O" "$T/o1" && ok "다시 불러도 바이트가 같다" || no "다시 부르니 바뀌었다"
 assert_eq "$(marker_heads "$O")" \
   "$(printf '%s\n' '<!-- 출처: docs/iv/t-seed-interview.audit.md · 원문 -->' '<!-- 출처: docs/iv/t-seed-interview.audit.md · 질문 전체 -->' \
-     '<!-- 출처: docs/iv/t-brief-interview.md · 사용자 원문 -->' '<!-- 출처: docs/iv/t-brief-interview.audit.md · 사용자 원문 -->')" \
+     '<!-- 출처: docs/iv/t-brief-interview.md · 사용자 원문 · framing docs/iv/t-seed-interview.audit.md -->' '<!-- 출처: docs/iv/t-brief-interview.audit.md · 사용자 원문 -->')" \
   "구간 순서: framing 원문 · framing 질문 전체 · brief · audit"
+# ── 출처 줄의 짝 표지 (b18) ───────────────────────────────────────────────────
+assert_grep "$(marker_heads "$O" | grep 't-brief-interview\.md · 사용자 원문')" ' · framing docs/iv/t-seed-interview\.audit\.md -->$' "AC5 짝 표지: framing 을 찾은 사본의 brief 구간 출처 줄에 표지가 있다"
+cat > "$T/fp.py" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import team_files, team_write
+scene = sys.argv[2]
+F, B, OB = "docs/iv/f.audit.md", "docs/iv/b.md", "docs/iv/other.md"
+SHA = "a" * 40
+def sec(src, label, note=""):
+    return team_files.marker_line(src, SHA, label, 1, 1, note) + "\n" + "본문\n"
+mark = "framing " + F
+parts = {
+    "marked-apart": [sec(F, "원문"), sec(F, "질문 전체"), sec(OB, "사용자 원문"), sec(B, "사용자 원문", mark)],
+    "unmarked-apart": [sec(F, "원문"), sec(F, "질문 전체"), sec(OB, "사용자 원문"), sec(B, "사용자 원문")],
+    "unmarked-adjacent": [sec(F, "원문"), sec(F, "질문 전체"), sec(B, "사용자 원문")],
+    "marked-missing": [sec(OB, "사용자 원문"), sec(B, "사용자 원문", mark)],
+}[scene]
+print(team_write.framing_pair("".join(parts).encode("utf-8"), B))
+PY
+assert_eq "$(python3 -I "$T/fp.py" "$S" marked-apart)" "docs/iv/f.audit.md" "AC5 짝 표지: 차례가 떨어져 있어도 표지로 짝을 찾는다"
+assert_eq "$(python3 -I "$T/fp.py" "$S" unmarked-apart)" "None" "AC5 옛 사본: 표지가 없으면 지금 차례 규칙(떨어지면 짝이 아니다)"
+assert_eq "$(python3 -I "$T/fp.py" "$S" unmarked-adjacent)" "docs/iv/f.audit.md" "AC5 옛 사본: 표지 없는 바로 앞 짝은 그대로 짝이다"
+assert_eq "$(python3 -I "$T/fp.py" "$S" marked-missing)" "None" "AC5 짝 표지: 표지가 가리키는 구간이 사본에 없으면 짝이 아니다"
 assert_eq "$(grep -c '^## 3\. 긴 초안' "$O")" "0" "질문 전체 구간은 긴 초안 절 앞에서 끝난다"
 assert_file_has "$O" "## 2. 질문 전체" "질문 전체 구간은 그 절 머리부터다"
 assert_eq "$(tree_of "$W/${RD}t1")" "./intent/original.md" "original 은 original.md 하나만 만든다"
@@ -1325,7 +1349,13 @@ assert_eq "$(fa_orig_in pa po)" "0" "같은 사본에서 pa 는 제 짝이 바�
 assert_contains "$(cat "$T/out.txt")" "이미 출처와 같다" "pa 인자 없이: 붙일 것이 없다"
 # 짝과 brief 사이에 다른 구간 — 같은 사본에 pb 를 --framing-audit 로 덧붙이면 pb 의 첫 구간 앞은 pa 의 audit 구간이다
 assert_eq "$(fa_orig_in pb po --framing-audit docs/fa/ka-other.audit.md)" "0" "짝 픽스처: pb 를 --framing-audit 로 덧붙인다"
-assert_eq "$(marker_heads "$(fa_o po)" | sed -n 4,5p)" "$(printf '%s\n' '<!-- 출처: docs/fa/pa-brief.audit.md · 사용자 원문 -->' '<!-- 출처: docs/fa/pb-brief.md · 사용자 원문 -->')" "짝 픽스처: pb 의 첫 구간 바로 앞이 pa 의 audit 구간이다"
+assert_eq "$(marker_heads "$(fa_o po)" | sed -n 4,5p)" "$(printf '%s\n' '<!-- 출처: docs/fa/pa-brief.audit.md · 사용자 원문 -->' '<!-- 출처: docs/fa/pb-brief.md · 사용자 원문 · framing docs/fa/ka-other.audit.md -->')" "짝 픽스처: pb 의 첫 구간 바로 앞이 pa 의 audit 구간이다"
+# 표지가 짝을 가리키면 떨어져 있어도 짝이다(b18) — 아래는 표지가 없는 옛 사본의 차례 규칙이라 표지를 떼어 옛 사본을 흉내 낸다
+cp "$(fa_o po)" "$T/po.marked"
+assert_eq "$(fa_orig_in pb po)" "0" "짝 표지: 사이에 다른 구간이 들어도 표지가 짝을 가리키면 인자 없이 rc 0"
+assert_contains "$(cat "$T/out.txt")" "이미 출처와 같다" "짝 표지: 붙일 것이 없다"
+cmp -s "$(fa_o po)" "$T/po.marked" && ok "짝 표지: 사본 바이트 그대로" || no "짝 표지: 사본이 바뀌었다"
+sed 's/ · framing docs\/fa\/ka-other\.audit\.md -->$/ -->/' "$T/po.marked" > "$(fa_o po)"
 b_pair="$(snap "$FA")"
 pair_stop "$(fa_orig_in pb po)" "짝과 brief 첫 구간 사이에 다른 구간이 든 사본"
 # 질문 전체 없는 원문 — pc 의 사본에서 질문 전체 구간을 뺀다
@@ -1344,13 +1374,13 @@ open(path, "wb").write(b"".join(lines[:s.start - 2] + lines[s.start - 1 + s.last
 PY
 assert_eq "$(fa_orig_in pc pq --framing-audit docs/fa/ka-other.audit.md)" "0" "짝 픽스처: pc 의 사본을 --framing-audit 로 만든다"
 python3 "$T/drop_section.py" "$S" "$(fa_o pq)" "질문 전체"
-assert_eq "$(marker_heads "$(fa_o pq)" | sed -n 1,2p)" "$(printf '%s\n' '<!-- 출처: docs/fa/ka-other.audit.md · 원문 -->' '<!-- 출처: docs/fa/pc-brief.md · 사용자 원문 -->')" "짝 픽스처: 원문 구간 바로 뒤가 pc 의 첫 구간이다(질문 전체 없음)"
+assert_eq "$(marker_heads "$(fa_o pq)" | sed -n 1,2p)" "$(printf '%s\n' '<!-- 출처: docs/fa/ka-other.audit.md · 원문 -->' '<!-- 출처: docs/fa/pc-brief.md · 사용자 원문 · framing docs/fa/ka-other.audit.md -->')" "짝 픽스처: 원문 구간 바로 뒤가 pc 의 첫 구간이다(질문 전체 없음)"
 b_pair="$(snap "$FA")"
 pair_stop "$(fa_orig_in pc pq)" "질문 전체 없이 원문만 앞에 든 사본"
 # 출처가 다른 두 구간 — pd 의 사본에서 질문 전체 구간의 출처 경로만 다른 audit 로 바꾼다
 assert_eq "$(fa_orig_in pd pm --framing-audit docs/fa/ka-other.audit.md)" "0" "짝 픽스처: pd 의 사본을 --framing-audit 로 만든다"
 sed '/ · 질문 전체 · /s#docs/fa/ka-other.audit.md@#docs/fa/ka-seed.audit.md@#' "$(fa_o pm)" > "$T/pm.o" && cp "$T/pm.o" "$(fa_o pm)"
-assert_eq "$(marker_heads "$(fa_o pm)" | sed -n 1,3p)" "$(printf '%s\n' '<!-- 출처: docs/fa/ka-other.audit.md · 원문 -->' '<!-- 출처: docs/fa/ka-seed.audit.md · 질문 전체 -->' '<!-- 출처: docs/fa/pd-brief.md · 사용자 원문 -->')" "짝 픽스처: 원문과 질문 전체의 출처가 다르다"
+assert_eq "$(marker_heads "$(fa_o pm)" | sed -n 1,3p)" "$(printf '%s\n' '<!-- 출처: docs/fa/ka-other.audit.md · 원문 -->' '<!-- 출처: docs/fa/ka-seed.audit.md · 질문 전체 -->' '<!-- 출처: docs/fa/pd-brief.md · 사용자 원문 · framing docs/fa/ka-other.audit.md -->')" "짝 픽스처: 원문과 질문 전체의 출처가 다르다"
 b_pair="$(snap "$FA")"
 pair_stop "$(fa_orig_in pd pm)" "출처가 다른 원문 · 질문 전체가 앞에 든 사본"
 # 짝이 있고 brief 쪽이 자랐다 — 새 꼬리 구간에 「framing audit 없음」 표지를 적지 않는다(T-i ③)
@@ -1392,7 +1422,7 @@ assert_eq "$(fa_orig_in qc1 mc --framing-audit docs/fa/ka-seed.audit.md)" "0" "�
 assert_eq "$(fa_orig_in qc2 mc)" "0" "건너뛴 framing 픽스처: qc2 를 인자 없이 옮긴다"
 assert_eq "$(fa_orig_in qc2 mc --framing-audit docs/fa/ka-other.audit.md)" "0" "건너뛴 framing 픽스처: qc2 에 X 짝을 끝에 덧붙인다"
 assert_eq "$(fa_orig_in qc3 mc --framing-audit docs/fa/ka-seed.audit.md)" "0" "건너뛴 framing 픽스처: qc3 을 --framing-audit Y 로 옮긴다(Y 구간은 이미 같아 건너뛴다)"
-assert_eq "$(marker_heads "$(fa_o mc)" | sed -n 7,9p)" "$(printf '%s\n' '<!-- 출처: docs/fa/ka-other.audit.md · 원문 -->' '<!-- 출처: docs/fa/ka-other.audit.md · 질문 전체 -->' '<!-- 출처: docs/fa/qc3-brief.md · 사용자 원문 -->')" "건너뛴 framing 픽스처: qc3 의 첫 구간(표지 없음)이 X 짝 바로 뒤다"
+assert_eq "$(marker_heads "$(fa_o mc)" | sed -n 7,9p)" "$(printf '%s\n' '<!-- 출처: docs/fa/ka-other.audit.md · 원문 -->' '<!-- 출처: docs/fa/ka-other.audit.md · 질문 전체 -->' '<!-- 출처: docs/fa/qc3-brief.md · 사용자 원문 · framing docs/fa/ka-seed.audit.md -->')" "건너뛴 framing 픽스처: qc3 의 첫 구간(framing 표지는 Y)이 X 짝 바로 뒤다"
 assert_eq "$(marker_heads "$(fa_o mc)" | grep -c 'ka-seed.audit.md · ')" "2" "건너뛴 framing 픽스처: qc3 이 받은 Y 의 원문 · 질문 전체가 사본에 있다"
 cp "$(fa_o mc)" "$T/mc.o"
 assert_eq "$(fa_orig_in qc3 mc)" "0" "건너뛴 framing: 제 framing(Y)이 사본에 있는 brief 는 인자 없이 다시 불러도 rc 0"

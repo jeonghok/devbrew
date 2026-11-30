@@ -188,7 +188,13 @@ def framing_pair(existing: bytes, brief_rel: str):
     except team_files.FormatError:
         return None
     first = next((i for i, s in enumerate(sections) if s.source == brief_rel and s.label == team_files.LABELS[2]), None)
-    if first is None or first < 2 or NO_FRAMING in sections[first].note.split(" · "):
+    if first is None:
+        return None
+    marked = team_files.framing_of(sections[first].note)
+    if marked is not None:   # 표지가 짝을 가리킨다 — 차례와 상관없이 그 출처의 두 구간이 사본에 모두 있어야 한다
+        have = {s.label for s in sections if s.source == marked}
+        return marked if set(team_files.LABELS[:2]) <= have else None
+    if first < 2 or NO_FRAMING in sections[first].note.split(" · "):
         return None
     head, questions = sections[first - 2], sections[first - 1]
     if (head.label, questions.label) != team_files.LABELS[:2] or head.source != questions.source:
@@ -217,8 +223,9 @@ def wanted_sections(top: Path, brief: Path, framing_audit, W, existing: bytes = 
     if lost and not given and not paired:   # framing 을 거친 컨텍스트 쌓기다 — 그 원문 없이 조용히 가지 않는다
         raise W.Refused(lost)
     framing = found or given
-    out, note = [], ""
+    out, note, brief_note = [], "", ""
     if framing:
+        brief_note = team_files.framing_note(framing)
         commit, data = _committed(top, framing, W)
         _decoded(framing, data, W)   # UTF-8 로 읽지 못하면 그 사유로 거절한다
         kind = team_check.head_type(data)
@@ -226,12 +233,12 @@ def wanted_sections(top: Path, brief: Path, framing_audit, W, existing: bytes = 
             raise W.Refused("%s 는 framing audit 이 아니다 — 머리 type 이 %s 가 아니다(%s)" % (framing, team_check.FRAMING_TYPE, kind or "없음"))
         out += [(framing, commit, label, first, lines, "") for label, first, lines in _framing_parts(framing, data, W)]
     elif not paired:
-        note = NO_FRAMING
+        note = brief_note = NO_FRAMING
     b_commit, b_data = _committed(top, brief_rel, W)
     a_commit, a_data = _committed(top, audit_rel, W)
     b_first, b_lines, b_sids = _user_words(brief_rel, b_data, W)
     a_first, a_lines, a_sids = _user_words(audit_rel, a_data, W)
-    out.append((brief_rel, b_commit, team_files.LABELS[2], b_first, b_lines, note))
+    out.append((brief_rel, b_commit, team_files.LABELS[2], b_first, b_lines, brief_note))
     # audit 에 발화 번호가 있고 그것이 모두 brief §6 에 있을 때만 audit 구간은 같은 말을 두 번 싣는 것이다 —
     # 번호가 하나도 없는 audit §6 의 글은 빈 집합이 「모두 있다」 로 읽혀 빠지면 안 된다
     if not (a_sids and a_sids <= b_sids):
