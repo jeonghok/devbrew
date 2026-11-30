@@ -232,10 +232,13 @@ else
     && ok "넘김 표: 압축 게이트 행이 있다" \
     || no "넘김 표: 게이트 꼴 칸에 「압축 게이트」 가 한 번도 없다 — 표가 비었거나 꼴 이름이 바뀌었다"
   owners=""
+  cont_pairs=""   # 이어 가는 행의 「주인<TAB>다음 단계」 — 역방향 라벨 대조가 읽는다
   while IFS= read -r row; do
     [ -n "$row" ] || continue
     owner="$(printf '%s' "$row" | awk -F'|' '{print $3}' | tr -d '` ')"
     form="$(printf '%s' "$row" | awk -F'|' '{print $5}')"
+    # 다음 단계 이름 — 넘김 칸의 「→ 」 뒤에서 괄호 풀이를 뗀 것(행 단위로 라벨을 도출한다)
+    next="$(printf '%s' "$row" | awk -F'|' '{print $2}' | sed -e 's/^.*→ *//' -e 's/ *(.*$//' -e 's/ *$//')"
     [ -n "$owner" ] && [ "$owner" != "—" ] || continue
     owners="${owners}${owner}
 "
@@ -253,6 +256,10 @@ else
       miss=""
       printf '%s' "$surf" | grep -qF '이어 가는 게이트' || miss="${miss} 「이어 가는 게이트」"
       printf '%s' "$surf" | grep -qE '이어서 [^」"|]* \(권장\)' || miss="${miss} 「이어서 … (권장)」 라벨"
+      printf '%s' "$surf" | grep -qF "이어서 ${next}" || miss="${miss} 이 행의 라벨 「이어서 ${next} … (권장)」"
+      printf '%s' "$surf" | grep -F '부르지 않' | grep -F '설명만 하고 끝내' | grep -qF 'polite stop' || miss="${miss} 「부르지 않고 설명만 하고 끝내면 polite stop」"
+      cont_pairs="${cont_pairs}${owner}	${next}
+"
       printf '%s' "$surf" | grep -E '같은 턴에' | grep -qF '부른다' || miss="${miss} 「같은 턴에 … 부른다」"
       printf '%s' "$surf" | grep -qF '부르지 않고 사유 한 줄' || miss="${miss} 「부르지 않고 사유 한 줄」"
       [ -z "$miss" ] \
@@ -270,6 +277,27 @@ else
   done <<EOF_ROWS
 $rows
 EOF_ROWS
+  # 역방향(라벨) — 주인 표면의 「이어서 <이름> (권장)」 라벨마다 그 주인 · 그 다음 단계의 이어 가는 행이 표에 있어야 한다.
+  # 표에서 한 행의 꼴만 압축 게이트로 바꾸고 skill 은 그대로 둔 넘김이 여기서 RED 가 된다.
+  for o in $(printf '%s' "$owners" | sort -u); do
+    odir="$SD/skills/${o}"; [ -d "$odir" ] || continue
+    labs="$(cat "$odir/SKILL.md" "$odir"/references/*.md 2>/dev/null | grep -oE '이어서 [^」"|(<]* \(권장\)' | sed -e 's/^이어서 //' -e 's/ (권장)$//' | sort -u)"
+    while IFS= read -r lab; do
+      [ -n "$lab" ] || continue
+      hit=""
+      while IFS='	' read -r po pn; do
+        [ "$po" = "$o" ] || continue
+        case "$lab" in "$pn"*) hit=1 ;; esac
+      done <<EOF_PAIRS
+$cont_pairs
+EOF_PAIRS
+      [ -n "$hit" ] \
+        && ok "${o}: 라벨 「이어서 ${lab} (권장)」 에 맞는 이어 가는 행이 표에 있다" \
+        || no "${o}: 라벨 「이어서 ${lab} (권장)」 이 있는데 넘김 표에 그 다음 단계의 이어 가는 행이 없다 — 표와 skill 의 게이트 꼴이 갈라졌다"
+    done <<EOF_LABS
+$labs
+EOF_LABS
+  done
   # 역방향 — 정본을 채택한 skill 은 넘김 표에 자기 행이 있어야 한다.
   while IFS= read -r a; do
     [ -n "$a" ] || continue

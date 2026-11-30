@@ -110,6 +110,7 @@ for n in '이어서 컨텍스트 쌓기 (권장)' '같은 턴에 Skill 도구로
   assert_contains "$cf" "$n" "이어 가는 게이트: 호출 모양 — $n"
 done
 
+assert_contains "$(cat "$SK")" '4. 진행 게이트에서 「이어서 컨텍스트 쌓기」 나 ①/② 를 고르면 **handoff 직전** 커밋 1회' "워크트리 절차: 이어 가는 게이트의 선택도 handoff 직전 커밋"
 gb="$(block '^### 두 가드' '^##' "$SK")"
 stop="$(printf '%s\n' "$gb" | awk '/^- \*\*cross-compact 조기 진행 금지\*\*/{f=1; print; next} f && /^- /{f=0} f' | flat)"
 pol="$(printf '%s\n' "$gb" | awk '/^- \*\*polite stop 금지/{f=1; print; next} f && /^- /{f=0} f' | flat)"

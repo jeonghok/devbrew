@@ -17,6 +17,9 @@ fence() {   # fence <파일> <마커 이름> → 그 마커 사이 첫 bash 펜�
 BODY="$(fence "$SR" spec-commit)"
 [ -n "$BODY" ] && ok "양성: spec-commit 펜스를 뽑았다" || { no "SKILL.md 에 spec-commit 펜스가 없다 — 아래 단언이 공허하다"; finish; exit $?; }
 
+assert_contains "$(cat "$SR")" '문서가 바뀌므로 진행 직전의 미커밋 확인이 그 변경을 알리고, 이어 가는 게이트의 승인이면 커밋 펜스가 커밋한다' "spec-review: 참고 목록 박제 뒤 커밋 시점이 이어 가는 게이트와 맞는다"
+assert_not_contains "$(cat "$SR")" '①/② 의 미커밋 확인이 그 변경을' "spec-review: 옛 「①/② 의 미커밋 확인이 그 변경을」 이 없다(양성 짝: 위 단언)"
+
 g() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@"; }
 mkrepo() {   # mkrepo <이름> → origin(bare) 의 main 을 기본으로 둔 작업 저장소, feat 브랜치 위
   local r="$T/$1"
