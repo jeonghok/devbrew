@@ -20,7 +20,7 @@ assert_contains "$(cat "$S")" 'detect_codex.sh' "reuses codex detection"
 # E1 three-branch classify
 assert_file_grep "$S" 'code.*(종료|안내|exit)|코드.*종료' "E1 code -> stop"
 assert_contains "$(cat "$S")" 'ambiguous' "E1 ambiguous branch"
-# 본문의 게이트 호출(백틱으로 감싼 `AskUserQuestion`)만 잰다 — frontmatter 목록의 맨 낱말로는 통과하지 않는다.
+# 본문의 게이트 호출(백틱으로 감싼 `AskUserQuestion` 뒤에 「으로」 나 「:」)만 잰다 — 낱말만 언급한 산문으로는 통과하지 않는다.
 assert_file_grep "$S" '`AskUserQuestion`(으로|:)' "E1/E3 gates use AskUserQuestion (body invocation, not frontmatter)"
 
 # E2b clean precondition + E3 consent-integrity
@@ -71,7 +71,7 @@ assert_file_grep "$S" '미판정|un-adjudicated|unadjudicated' "un-adjudicated l
 assert_contains "$(cat "$S")" '라운드당 디스패치는 기본 3(비평자 1 · codex 가용 시 1 · 반박자 1)이다' "fan-out 기본 3 documented"
 
 # ORDERING LOCK: change-signal reference BEFORE commit reference — 본문(frontmatter 제외)에서 각 스크립트 이름의
-# 마지막 자리로 잰다(frontmatter 목록과 E2b 의 루프 앞 호출이 첫 자리를 채우므로) — 루프의 6b 가 7 앞이다.
+# 마지막 자리로 잰다(E2b 의 루프 앞 호출이 첫 자리를 채우므로) — 루프의 6b 가 7 앞이다.
 fm_end="$(awk '/^---$/{n++; if (n==2){print NR; exit}}' "$S" 2>/dev/null)"
 body_lines() { tail -n "+$((${fm_end:-0}+1))" "$S" 2>/dev/null; }
 sig_ln="$(body_lines | grep -nF 'artifact_change_signal.sh' | tail -1 | cut -d: -f1)"
@@ -86,7 +86,7 @@ assert_file_grep "$S" '커밋 전|커밋-전|pre-commit|BEFORE.*commit|before th
 
 # ORDERING LOCK: path-auth (E2c) must run BEFORE the reviewers read the artifact — 아니면 project_dir 밖을 가리키는
 # tracked symlink 를 critic/codex 가 먼저 읽는다(수렴 라운드는 step 6 을 건너뛴다). 본문에서 artifact_path_auth.py 의
-# 첫 자리가 첫 artifact-critic dispatch 앞이다(frontmatter 목록 · step-6 TOCTOU 재확인은 세지 않는 자리).
+# 첫 자리가 첫 artifact-critic dispatch 앞이다(step-6 TOCTOU 재확인은 세지 않는 자리).
 auth_ln="$(body_lines | grep -nF 'artifact_path_auth.py' | head -1 | cut -d: -f1)"
 critic_ln="$(body_lines | grep -nF 'quality-gates:artifact-critic' | head -1 | cut -d: -f1)"
 if [ -n "$auth_ln" ] && [ -n "$critic_ln" ] && [ "$auth_ln" -lt "$critic_ln" ]; then

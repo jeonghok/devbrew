@@ -73,7 +73,7 @@ else
 fi
 
 # 두 particle 변형(를/가) 모두 커버 — 같은 문구가 "single-agent를 default로"와
-# "single-agent가 default다"로 문서마다 다르게 적힌다.
+# "single-agent가 default다"로 문서마다 다르게 적힐 수 있다.
 if grep -qE 'single-agent(를|가) default' "${GOV_DOCS[@]}"; then
   no "'single-agent ... default' 기본값 편향 문구가 잔존한다"
 else

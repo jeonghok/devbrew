@@ -57,7 +57,7 @@ case_R24_differential_line_comes_from_the_machine() {
 }
 # 기록 펜스는 D5 가 세션 폴더에 남긴 사본을 그대로 붙인다(기록이지 판정 입력이 아니다 — 판정 펜스의 재읽기 부재는
 # test_e2e_docs.sh 가 잰다). SKILL 펜스에 메모 경로 자리표시가 없다.
-case_R24_differential_copy_and_record_fence() {
+case_differential_copy_and_record_fence() {
   local d5; d5=$(section "$REF" '## D5 짝짓기')
   assert_contains "$d5" 'cp "<memo>/diff-i1.yaml" "$RD/differential.yaml"' "D5 가 이 실행의 출력을 세션 폴더 사본으로 덮어쓴다"
   assert_contains "$d5" $'else\n  rm -f "$RD/differential.yaml"\nfi' "D5: 출력이 없거나 실패면 사본을 지운다(남은 값이 없다)"
@@ -351,7 +351,7 @@ case_stale_overlap_cleared() {
 
 for c in case_AC28_investigation_runs_are_marked_and_never_feed_the_verdict \
          case_R18_failed_pairing_routes_to_error_axis case_R22_orchestrator_honors_kill_switch \
-         case_R24_differential_line_comes_from_the_machine case_R24_differential_copy_and_record_fence \
+         case_R24_differential_line_comes_from_the_machine case_differential_copy_and_record_fence \
          case_R6_memo_drop_after_record_before_publish case_skill_section_wires_the_reference \
          case_reference_steps_are_d0_to_d8 case_topic_path_wiring case_topic_axis_is_read_from_scope_file case_one_pass_vocabulary \
          case_run_lines_wrapped case_sequential_sentence case_two_runners_sequential_no_overlap \

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# test_e2e_docs.sh — e2e 의 배선 문면(색인 K-2 · X3 · X5).
+# test_e2e_docs.sh — e2e 걸음의 배선 문면(quality-pipeline SKILL.md · references/e2e.md · state-file-format.md).
 #
 # 문면 락은 「있다」만 재면 뒤에 부정을 붙여도 통과한다. 그래서 위치(절 순서) · 옛 문장의 부재를 함께 재고, 행동을
-# 정하는 줄은 고정 문자열 전체로, 줄인 표 행 · 문장은 뜻 낱말로 잰다. 부재 단언에는 같은 자리의 양성 짝을 둔다.
+# 정하는 줄은 고정 문자열 전체로, 그 밖의 표 행 · 문장은 뜻 낱말로 잰다. 부재 단언에는 같은 자리의 양성 짝을 둔다.
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
