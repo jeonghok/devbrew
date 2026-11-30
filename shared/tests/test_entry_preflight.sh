@@ -23,6 +23,14 @@ trap 'rm -rf "$TMP"' EXIT
 GIT_CEILING_DIRECTORIES="$(cd "$TMP" && pwd -P)" || exit 1
 export GIT_CEILING_DIRECTORIES
 L() { printf '%s' "$ROOT/plugins/$1/scripts/entry_preflight.py"; }
+# cut_guide — 전역 out 에서 첫 감시줄([devbrew-entry] ) 앞의 지침 부분을 떼고 감시줄부터 끝까지를 남긴다.
+# 감시줄이 없으면 실패를 하나 세고 out 을 그대로 둔다(뗀 나머지가 비어 「줄이 없다」 확인이 공허하게 통과하지 않게).
+# $( ) 안에서 부르지 않는다 — 셈이 서브셸에서 사라진다.
+cut_guide() {
+  local cut
+  cut="$(printf '%s\n' "$out" | LC_ALL=C awk 'f || index($0, "[devbrew-entry] ") == 1 { f = 1; print }')"
+  if [ -n "$cut" ]; then out="$cut"; else no "지침 떼기: 감시줄이 없다"; fi
+}
 
 # 깨끗한 환경 — 네 표의 환경변수 이름 전부와 DEVBREW_SKIP_HOOKS 를 걷는다(개발자 셸에 남은 끄기 변수가 거짓 RED 를 내지 않게)
 NAMES="$("$PY" -c 'import sys,importlib.util
@@ -49,6 +57,7 @@ for p in $PLUGINS; do
   [ -L "$link" ] && tgt="$(cd "$(dirname "$link")" && cd "$(dirname "$(readlink "$link")")" && pwd -P)/$(basename "$(readlink "$link")")"
   assert_eq "$tgt" "$S" "$p: 배포 지점이 정본을 가리키는 심볼릭 링크다"
   out="$(cd "$ROOT" && $CLEAN "$PY" "$link" "$p" x-skill)"; rc=$?
+  cut_guide
   assert_eq "$rc" "0" "$p: rc 0"
   assert_eq "$out" "[devbrew-entry] ok plugin=$p skill=x-skill root=$ROOT" "$p: ok 감시줄 + 리포 루트"
 done
@@ -57,6 +66,7 @@ done
 mkdir -p "$TMP/plain"
 PLAIN="$(cd "$TMP/plain" && pwd -P)"
 out="$(cd "$PLAIN" && $CLEAN "$PY" "$(L project-init)" project-init project-init)"; rc=$?
+cut_guide
 assert_eq "$rc" "0" "비-git: rc 0"
 assert_eq "$out" "[devbrew-entry] ok plugin=project-init skill=project-init root=$PLAIN root_source=cwd" "비-git: root_source=cwd"
 
@@ -69,6 +79,7 @@ assert_contains "$out" "root_source=cwd" ".git 안: root_source=cwd"
 # 4. git 부재
 REPO="$(cd "$TMP/repo" && pwd -P)"
 out="$(cd "$REPO" && $CLEAN "$PY" "$(L spec-distill)" spec-distill s)"
+cut_guide
 assert_eq "$out" "[devbrew-entry] ok plugin=spec-distill skill=s root=$REPO" "git 있음(대조): 리포 루트"
 out="$(cd "$REPO" && $CLEAN PATH=/nonexistent "$PY" "$(L spec-distill)" spec-distill s)"; rc=$?
 assert_eq "$rc" "0" "git 부재: rc 0"
@@ -89,6 +100,7 @@ assert_contains "$out" "[devbrew-entry] error plugin=? skill=? reason=usage" "�
 for p in spec-distill quality-gates plugin-audit project-init; do
   var="DEVBREW_$(printf '%s' "$p" | tr 'a-z-' 'A-Z_')_DISABLE"
   out="$(cd "$PLAIN" && $CLEAN "$var=1" "$PY" "$(L "$p")" "$p" s)"
+  cut_guide
   case "$(printf '%s\n' "$out" | sed -n 1p)" in
     "[devbrew-entry] ok plugin=$p "*) ok "$p $var=1: 첫 줄이 ok 감시줄이다" ;;
     *) no "$p $var=1: 첫 줄이 ok 감시줄이다"; printf '      out: %s\n' "$out" ;;
@@ -103,17 +115,21 @@ for p in spec-distill quality-gates plugin-audit project-init; do
   assert_eq "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" "2" "$p $var=1: 두 줄이다(양성 짝 — 값 1 은 줄을 낸다)"
   for v in true " 1" 0 ""; do
     out="$(cd "$PLAIN" && $CLEAN "$var=$v" "$PY" "$(L "$p")" "$p" s)"
+    cut_guide
     assert_eq "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" "1" "$p $var='$v': 감시줄 한 줄뿐이다"
     assert_not_contains "$out" "[devbrew-switch]" "$p $var='$v': 은퇴 줄이 없다"
   done
 done
 out="$(cd "$PLAIN" && $CLEAN DEVBREW_SKIP_HOOKS=spec-distill:statusline "$PY" "$(L spec-distill)" spec-distill s)"
+cut_guide
 case "$(printf '%s\n' "$out" | sed -n 1p)" in
   "[devbrew-entry] ok plugin=spec-distill "*) ok "SKIP_HOOKS 토큰: 첫 줄이 ok 감시줄이다" ;;
   *) no "SKIP_HOOKS 토큰: 첫 줄이 ok 감시줄이다" ;;
 esac
 assert_contains "$(printf '%s\n' "$out" | sed -n 2p)" "[devbrew-switch] 더 듣지 않는다 — 상태줄과 로드맵 지도" "SKIP_HOOKS 토큰: 둘째 줄이 은퇴 줄이다"
-out="$(cd "$PLAIN" && $CLEAN DEVBREW_SKIP_HOOKS="spec-distill:spec-review,spec-distill:_" "$PY" "$(L spec-distill)" spec-distill spec-review | head -n 1 | awk '{print $2}')"
+out="$(cd "$PLAIN" && $CLEAN DEVBREW_SKIP_HOOKS="spec-distill:spec-review,spec-distill:_" "$PY" "$(L spec-distill)" spec-distill spec-review)"
+cut_guide
+out="$(printf '%s\n' "$out" | head -n 1 | awk '{print $2}')"
 assert_eq "$out" "ok" "DEVBREW_SKIP_HOOKS 는 진입에 걸리지 않는다(D1.1)"
 
 # 8. 비-UTF-8 로캘 + 한글 cwd — 출력 인코딩 실패가 rc≠0 으로 새지 않는다
@@ -179,52 +195,66 @@ L_STAY="[devbrew-switch] 꺼져 있다 — 남는 것(DEVBREW_FIX_STAY=1)"
 L_SOON="[devbrew-switch] 꺼져 있다 — 곧 가는 것(DEVBREW_FIX_SOON=1). 곧 은퇴한다 — 대신: 대신 쓸 길"
 L_GONE="[devbrew-switch] 더 듣지 않는다 — 간 것(DEVBREW_FIX_GONE=1). 대신: 이미 없다"
 out="$(run_inst DEVBREW_FIX_STAY=1)"; rc=$?
+cut_guide
 assert_eq "$rc" "0" "남음: rc 0"
 assert_eq "$out" "$(printf '%s\n%s' "$SENT" "$L_STAY")" "남음: 감시줄 + 남음 줄"
 out="$(run_inst DEVBREW_FIX_SOON=1)"
+cut_guide
 assert_eq "$out" "$(printf '%s\n%s' "$SENT" "$L_SOON")" "은퇴 예정: 곧 은퇴한다 + 대신 줄"
 out="$(run_inst DEVBREW_FIX_GONE=1)"
+cut_guide
 assert_eq "$out" "$(printf '%s\n%s' "$SENT" "$L_GONE")" "은퇴: 더 듣지 않는다 + 대신 줄"
 out="$(run_inst DEVBREW_FIX_GONE=1 DEVBREW_FIX_STAY=1 DEVBREW_FIX_SOON=1)"
+cut_guide
 assert_eq "$out" "$(printf '%s\n%s\n%s\n%s' "$SENT" "$L_STAY" "$L_SOON" "$L_GONE")" "셋을 켜면 표의 행 순서로 세 줄"
 
 # test_alias
 out="$(run_inst DEVBREW_FIX_ALIAS_B=1)"
+cut_guide
 assert_eq "$(tail_of "$out")" "[devbrew-switch] 꺼져 있다 — 별칭 있는 것(DEVBREW_FIX_ALIAS_B=1)" "별칭 하나만 켜도 줄이 나오고 켠 이름이 보인다"
 out="$(run_inst DEVBREW_FIX_ALIAS_A=1 DEVBREW_FIX_ALIAS_B=1)"
+cut_guide
 assert_eq "$(tail_of "$out")" "[devbrew-switch] 꺼져 있다 — 별칭 있는 것(DEVBREW_FIX_ALIAS_A=1 · DEVBREW_FIX_ALIAS_B=1)" "별칭 둘을 켜면 한 줄에 · 로 둘"
 
 # test_value_not_one
 for v in true " 1" 0 ""; do
   out="$(run_inst "DEVBREW_FIX_STAY=$v" "DEVBREW_FIX_SOON=$v" "DEVBREW_FIX_GONE=$v")"
+  cut_guide
   assert_eq "$out" "$SENT" "값이 '$v' 이면 줄이 없다(감시줄 한 줄)"
 done
 
 # test_not_in_table
 out="$(run_inst DEVBREW_QUALITY_GATES_DISABLE_CODEX=1)"
+cut_guide
 assert_eq "$out" "$SENT" "표에 없는 끄기 변수는 줄이 없다"
 
 # test_skip_hooks_tokens
 L_TOK="[devbrew-switch] 꺼져 있다 — 토큰 것(DEVBREW_SKIP_HOOKS=spec-distill:review-entry)"
 out="$(run_inst "DEVBREW_SKIP_HOOKS=x:y, spec-distill:review-entry ,foo")"
+cut_guide
 assert_eq "$(tail_of "$out")" "$L_TOK" "쉼표로 나눠 양끝 공백을 걷은 전체 토큰이면 그 행 한 줄"
 for v in "spec-distill:review-entry-x" "review-entry" "quality-gates:review-entry" "xspec-distill:review-entry" ""; do
   out="$(run_inst "DEVBREW_SKIP_HOOKS=$v")"
+  cut_guide
   assert_eq "$out" "$SENT" "토큰 '$v' 는 줄이 없다"
 done
 
 # test_location_follows_invoked_path
 out="$(cd "$PLAIN" && $CLEAN DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1 "$PY" "$(L spec-distill)" spec-distill s)"
+cut_guide
 assert_eq "$(tail_of "$out")" "[devbrew-switch] 꺼져 있다 — codex 리뷰(DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1)" "리포 링크로 부르면 리포 표의 끄는 것"
 out="$(run_inst DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1)"
+cut_guide
 assert_eq "$(tail_of "$out")" "[devbrew-switch] 꺼져 있다 — 픽스처 codex(DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1)" "설치본 사본으로 부르면 fixture 의 끄는 것(양성 대조)"
 out="$(cd "$PLAIN" && $CLEAN DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1 "$PY" "$S" spec-distill s)"
+cut_guide
 assert_eq "$(nlines "$out")" "2" "정본 경로로 부르면 줄이 둘이다(감시줄 + 읽지 못함)"
 assert_contains "$(tail_of "$out")" "$UNR" "정본 경로로 부르면 표를 읽지 못했다는 줄"
 
 # test_unreadable — 망가진 꼴마다 감시줄 그대로 + 읽지 못함 한 줄, rc 0
 check_unreadable() { # <라벨>
   out="$(run_inst DEVBREW_FIX_STAY=1)"; rc=$?
+  cut_guide
   assert_eq "$rc" "0" "$1: rc 0"
   assert_eq "$(printf '%s\n' "$out" | head -n 1)" "$SENT" "$1: 첫 줄은 감시줄 그대로"
   assert_contains "$(tail_of "$out" | head -n 1)" "$UNR" "$1: 둘째 줄은 읽지 못함"
@@ -251,12 +281,15 @@ reset_table; printf '\n%s\n%s\n' '| 이름 | 끄는 것 | 상태 | 대신할 길
 # test_bom_crlf_empty
 { printf '\357\273\277'; cat "$TMP/fix/good.md"; } > "$I/switches.md"
 out="$(run_inst DEVBREW_FIX_STAY=1)"
+cut_guide
 assert_eq "$(tail_of "$out")" "$L_STAY" "BOM 이 붙은 표는 정상으로 읽힌다"
 awk '{printf "%s\r\n", $0}' "$TMP/fix/good.md" > "$I/switches.md"
 out="$(run_inst DEVBREW_FIX_STAY=1)"
+cut_guide
 assert_eq "$(tail_of "$out")" "$L_STAY" "CRLF 줄끝 표는 정상으로 읽힌다"
 cp "$TMP/fix/head.txt" "$I/switches.md"
 out="$(run_inst DEVBREW_FIX_STAY=1)"
+cut_guide
 assert_eq "$out" "$SENT" "행이 없는 표는 줄 없이 감시줄 하나"
 reset_table
 
