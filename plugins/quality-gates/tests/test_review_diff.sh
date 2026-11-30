@@ -847,6 +847,7 @@ case_other_session_worktree_degraded() {
   wa=$(cd "$R" && bash "$PLUGIN_DIR/scripts/qg-worktree.sh" create-baseline "$C0" sessAAAA0000 2>/dev/null)
   [ -n "$wa" ] && [ -d "$wa" ] && ok "이 세션 트리를 만들었다" || no "이 세션 트리를 만들지 못했다"
   rdd "$S" --mode session
+  assert_eq "$RC" 0 "양성 짝: rc 0"
   assert_eq "$(field degraded "$OUT")" no "양성 짝: degraded: no"
   assert_eq "$(field self_state "$OUT")" 1 "양성 짝: self_state: 1"
   assert_file_grep "$S/review-i1.self-state" '^\.claude/worktrees/qg-base-sessAAAA/$' "양성 짝: 이 세션 트리는 건너뛴다"
