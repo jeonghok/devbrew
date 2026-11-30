@@ -275,21 +275,45 @@ def _embed(old: list, new: list) -> list:
 
 def _legit_merge(now: list, sides: list) -> list:
     """merge 의 정당한 기록. sides 는 정당한 기록이 있는 부모마다 (그 판의 결정 기록 — 없거나 깨졌으면 None, 그 부모의 L).
-    1) 부모마다 그 판이 L 과 다른 줄(위반이 들인 줄) 가운데 merge 판에 놓인 것을 뺀다. 어느 부모의 L 에도 없는 줄(merge 가
-       새로 쓴 줄 · 정당한 기록이 없는 부모에게서 온 줄)도 뺀다 — 기본 브랜치에서 들어온 줄은 그 부모의 L 에 있다.
-    2) 부모마다 그 L 이 같은 차례로 들어 있게 빠진 줄을 채운다 — 다음 L 줄이 놓인 자리 앞, 없으면 끝. 이미 든 줄은 다시
-       넣지 않는다(두 부모가 함께 가진 조상 줄은 한 번). 판이 없거나 깨진 부모도 L 은 채운다.
+    1) 부모마다 그 판이 L 과 다른 줄(위반이 들인 줄) 가운데 merge 판에 놓인 것을 빼고 그 자리에 대신 L 줄을 둔다 — 위반이
+       지운 L 줄은 그 앞 줄이 놓인 자리 뒤에 둔다. 자리는 merge 판의 자리라 부모 차례에 기대지 않는다. merge 판에 이미 남은
+       줄 · 이미 둔 줄은 다시 두지 않는다(여러 부모가 같은 줄을 두면 한 번). 어느 부모의 L 에도 없는 줄(merge 가 새로 쓴 줄 ·
+       정당한 기록이 없는 부모에게서 온 줄)도 뺀다 — 기본 브랜치에서 들어온 줄은 그 부모의 L 에 있다.
+    2) 부모마다 그 L 이 같은 차례로 들어 있게 아직 빠진 줄을 채운다 — 다음 L 줄이 놓인 자리 앞, 없으면 끝. 이미 든 줄은 다시
+       넣지 않는다(두 부모가 함께 가진 조상 줄은 한 번). 판이 없거나 깨진 부모의 L 은 여기서만 채운다.
     정당한 기록이 없는 부모는 줄을 내지 않는다."""
-    gone = set()
+    instead, after = {}, {}   # instead: merge 판의 자리 → 그 줄 대신 둘 L 줄들 · after: 자리(-1 = 맨 앞) → 그 뒤에 둘 L 줄들
     for record, legit in sides:
         if record is None:
             continue
         pos = _embed(record, now)
-        for tag, i1, i2, _j1, _j2 in SequenceMatcher(None, record, legit, autojunk=False).get_opcodes():
-            if tag in ("replace", "delete"):
-                gone.update(p for p in pos[i1:i2] if p is not None)
+        for tag, i1, i2, j1, j2 in SequenceMatcher(None, record, legit, autojunk=False).get_opcodes():
+            if tag == "equal":
+                continue
+            here = [p for p in pos[i1:i2] if p is not None]
+            for p in here:
+                instead.setdefault(p, [])
+            if here:
+                instead[here[0]].extend(legit[j1:j2])
+            else:
+                after.setdefault(max([p for p in pos[:i1] if p is not None], default=-1), []).extend(legit[j1:j2])
     known = {line for _record, legit in sides for line in legit}
-    out = [line for k, line in enumerate(now) if k not in gone and line in known]
+    left = [line if k not in instead and line in known else None for k, line in enumerate(now)]
+    placed = set(line for line in left if line is not None)
+    out = []
+
+    def put(lines: list):
+        for line in lines:
+            if line not in placed:
+                placed.add(line)
+                out.append(line)
+
+    put(after.get(-1, []))
+    for k, line in enumerate(left):
+        put(instead.get(k, []))
+        if line is not None:
+            out.append(line)
+        put(after.get(k, []))
     for _record, legit in sides:
         out = _fill(out, legit)
     return out

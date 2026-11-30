@@ -725,6 +725,21 @@ g checkout -q -b v/g-q8g "$Q8EA" && swap "$I1" "「A 줄」" "「A2 줄」" && g
   && g checkout -q -b v/g-q8g-main "$Q8EA" && put src/e1/q8g.txt "본" && g commit -qm "본 갈래 다른 파일" && Q8GM="$(g rev-parse HEAD)" \
   && g checkout -q v/g-q8g && g merge -q --no-ff --no-edit "$Q8GM" && swap "$I1" "「A2 줄」" "「A 줄」" && g commit -qm "A2→A" && g checkout -q main || no "변이 브랜치 g-q8g 를 만들지 못했다"
 assert_eq "$(jr v/g-q8g implement-plan-1-1.md)" "0" "AC7 지킬: 위반한 갈래가 첫 부모인 merge 뒤 되돌림(Q8g) — rc 0"
+g checkout -q -b v/g-q8cg "$Q8CA" && swap "$I1" "「A 줄」" "「A2 줄」" && g commit -qm "옆 A→A2" && Q8GS="$(g rev-parse HEAD)" \
+  && g checkout -q -b v/g-q8cg-main "$Q8CA" && dec "X 줄" && g commit -qm "본 X" && g checkout -q v/g-q8cg \
+  && { g merge -q --no-ff --no-commit v/g-q8cg-main > /dev/null 2>&1; setrec "$(dl "A2 줄")" "$(dl "X 줄")"; } && g commit -qm "merge — A2 · X(위반한 갈래가 첫 부모)" \
+  && g checkout -q -b v/g-q8cg-r v/g-q8cg && swap "$I1" "「A2 줄」" "「A 줄」" && g commit -qm "A2→A" && Q8GR="$(g rev-parse HEAD)" && g checkout -q main || no "변이 브랜치 g-q8cg 를 만들지 못했다"
+reject g-q8cg "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 위반한 갈래가 첫 부모인 merge 가 위반을 남김(Q8cg)"
+assert_eq "$(jr v/g-q8cg-r implement-plan-1-1.md)" "0" "AC7 지킬: 위반한 갈래가 첫 부모인 merge(A2 · X) 뒤 되돌림 — 부모 차례에 기대지 않는다(Q8cg-r) — rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${Q8GS:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${Q8GR:0:8})" "AC7 지킬: Q8cg-r — 고친 커밋과 되돌린 커밋이 알림 줄로 나온다"
+g checkout -q -b v/g-oc-b1 "$Q8CA" && swap "$I1" "「A 줄」" "「A2 줄」" && g commit -qm "b1 A→A2" \
+  && g checkout -q -b v/g-oc-b2 "$Q8CA" && dec "X 줄" && g commit -qm "b2 X" \
+  && g checkout -q -b v/g-oc-b3 "$Q8CA" && put src/e1/oc3.txt "b3" && g commit -qm "b3 다른 파일" \
+  && g checkout -q -b v/g-oc1r "$Q8CA" && put src/e1/oc.txt "본" && g commit -qm "본 다른 파일" \
+  && { g merge -q --no-ff --no-commit -s ours v/g-oc-b1 v/g-oc-b2 v/g-oc-b3 > /dev/null 2>&1; setrec "$(dl "A2 줄")" "$(dl "X 줄")"; } && g commit -qm "octopus — A2 · X" \
+  && OCM="$(g rev-parse HEAD)" && swap "$I1" "「A2 줄」" "「A 줄」" && g commit -qm "A2→A" && g checkout -q main || no "변이 브랜치 g-oc1r 을 만들지 못했다"
+assert_eq "$(git -C "$W" log -1 --format=%P "$OCM" | wc -w | tr -d ' ')" "4" "픽스처: oc1r 의 merge 는 부모가 넷이다"
+assert_eq "$(jr v/g-oc1r implement-plan-1-1.md)" "0" "AC7 지킬: 부모 넷 octopus(A2 · X) 뒤 되돌림 — 부모 차례에 기대지 않는다(oc1r) — rc 0"
 g checkout -q -b v/g-p4 "$GOOD" && dec "A 줄" && g commit -qm "A" && swap "$I1" "「A 줄」" "「A2 줄」" && g commit -qm "A→A2" && P4F="$(g rev-parse HEAD)" \
   && dec "X 줄" && g commit -qm "X" && g checkout -q -b v/g-p4-side "$P4F" && put src/e1/p4.txt "옆" && g commit -qm "옆 갈래" \
   && g checkout -q v/g-p4 && g merge -q --no-ff --no-edit v/g-p4-side && swap "$I1" "「A2 줄」" "「A 줄」" && g commit -qm "A2→A" && g checkout -q main || no "변이 브랜치 g-p4 를 만들지 못했다"
