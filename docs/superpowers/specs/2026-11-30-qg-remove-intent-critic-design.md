@@ -48,7 +48,7 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 ## Constraints
 
 - 한 PR 에서 두 플러그인을 함께 바꾼다. qg 만 먼저 인자를 빼면, 깔린 지휘자가 `--origin` · `--answered` 를 붙여 부르다가 멈춘다. 지휘자만 먼저 바꾸면(옛 qg), 지휘자는 늘 범위 모드로 부르고 범위 모드의 qg 는 묻지 않으므로 질문은 뜨지 않는다 — 대신 qg 가 의도 점검 리뷰어(많아야 넷)와 다른 팀 읽기를 그대로 돌리고, 지휘자는 그 결과를 읽지 않아 비용만 든다.
-- 판 올림(CLAUDE.md 「판 올림」): quality-gates 18.1.0 → **19.0.0**(인자 · 단계 제거 = breaking). spec-distill 10.3.0 → **11.0.0**(지휘자 자리 · 기록 장치 제거 = breaking). spec-distill `dependencies.md` 의 quality-gates 행은 `check_deps.py measure` 로 다시 잰다.
+- 판 올림(CLAUDE.md 「판 올림」): quality-gates 18.1.1 → **19.0.0**(인자 · 단계 제거 = breaking). spec-distill 10.4.0 → **11.0.0**(지휘자 자리 · 기록 장치 제거 = breaking). spec-distill `dependencies.md` 의 quality-gates 행은 `check_deps.py measure` 로 다시 잰다.
 - 사용자가 명시로 정한 제거라 deprecation 창 없이 지우고 CHANGELOG `Removed` 에 적는다(CLAUDE.md 「사용자가 명시 결정한 재건」). 호출 이름(skill 이름)은 바뀌지 않는다. 지우는 agent `quality-gates:intent-critic` 은 skill 이 아니라 dispatch 대상이다. README 의 agent 목록과 Prerequisites 를 맞춘다.
 - 테스트를 지울 때는 `docs/testing.md` 「지우기 · 합치기 · 줄이기의 승인과 기록」을 따른다. 표를 사용자에게 보여 승인받은 뒤 지우는 커밋을 만들고, 확인이 사라지는 것은 `docs/removed-tests.md` 에 한 줄씩 남긴다.
 - 페르소나 · 리뷰어 파일 삭제는 보안 민감 편집이다(CLAUDE.md 「Persona 파일」). PR 본문에 「지우는 리뷰어는 판정 밖 조언자였고 판정 리뷰어 · 임계치는 그대로」임을 적는다.
@@ -86,7 +86,7 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 4. **결과 읽기.** 담당자가 옮기는 파일은 `result.md` · `findings-pre-merge.yaml`(있으면)이다. `intent-return.md` · 다른 팀 기록은 옮기지 않는다.
    - 결과가 왔는지의 표지는 「보관 폴더에 `## 판정` 절이 있는 `result.md`」다.
    - 보낸 범위의 것인지는 `result.md` 의 `## 범위`(range-scope 원문)의 `start` · `end` 를 호출 줄의 시작 · 끝과 앞 8자로 견준다. 지금의 `reviewed_base` · `reviewed_head` 확인은 의도 점검 질문을 옮길지만 갈랐다 — 지적 목록은 담당자 보고에서 와서 그대로 썼다. 새 확인은 **리뷰 전체를 셀지**를 가른다 — 담당자 보고의 지적도 같은 qg 세션 폴더(`findings-pre-merge.yaml`)에서 나오므로, 범위가 다르면 보고도 다른 실행의 것으로 본다. *(사용자 결정 — 리뷰 3라운드)*
-     - 범위가 다르거나 `## 범위` 가 없으면 담당자 보고가 있든 없든 지적을 싣지 않고 결과 줄 전체를 「셀 수 없음 — 결과가 보낸 범위의 것이 아니다(<start 앞 8자>..<end 앞 8자>)」 로 쓴다. 그 뒤는 지금의 `### 보내지 못했거나 셀 수 없이 끝난 리뷰` 그대로다(사유와 함께 보이고 쌓인 기록에 한 줄 · 스스로 다시 보내지 않고 사용자가 이름으로 청하면 다시 시도한다). 머지 앞이면 그 상태로 머지 준비를 막지 않되, 이 사실을 머지 명령 줄 앞에 보인다.
+     - 범위가 다르거나 `## 범위` 가 없으면 담당자 보고가 있든 없든 지적을 싣지 않고 결과 줄 전체를 「셀 수 없음 — 결과가 보낸 범위의 것이 아니다(<start 앞 8자>..<end 앞 8자>)」 로 쓴다. 그 뒤는 지금의 `### 보내지 못했거나 셀 수 없이 끝난 리뷰` 그대로다(사유와 함께 보이고 쌓인 기록에 한 줄 · 스스로 다시 보내지 않고 사용자가 이름으로 청하면 다시 시도한다). 머지 앞이면 #357 의 머지 관문을 따른다 — 그 리뷰는 「얻지 못함」 이라 관문이 닫히고, `next` 가 「리뷰가 지적 목록을 얻지 못했을 때」 질문(다시 보낸다 · 리뷰 없이 간다 · 멈춘다)을 낸다. *(사용자 결정 — 계획 단계)*
    - 「· 의도 점검은 셀 수 없음」 꼬리 · 「물을 것」 줄 · 「전에 답해 묻지 않은 것」 · `qg-answered-notices.txt` 줄 · 「원문 없음 / 로드맵 없음」 공시 줄은 지운다.
 5. **지우는 것.** `## 묻기` 의 의도 점검 질문 블록 · 질문 틀 · `## 「잘못 골랐다」 의 행선` · `## 보관과 기록 파일` 의 `### 기록 파일` · `### 기록 브랜치` · `### 이미 답한 것` · 「좁은 재리뷰의 의도 점검」 문단 · `scripts/qg_answered.py` 를 지운다. `## 보관과 기록 파일` 은 `### 보관` 만 남긴다.
    - `## 묻기` 의 다른 질문(고치지 않은 막는 지적 · 두 번까지)은 `## 되돌리기` 에 있어 남는다.
@@ -152,6 +152,8 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 - quality-gates 지움: `agents/intent-critic.md` · `skills/quality-pipeline/references/intent-critic.md` · `scripts/intent_critic.py` · `scripts/intent_answers.py` · `scripts/intent_origin.py` · `scripts/other_teams.py`
 - spec-distill: `skills/epic-conductor/references/qg-review.md` · `skills/epic-conductor/SKILL.md` · `references/conducting.md` · `conducting-step-3.md` · `conducting-step-5.md` · `conducting-step-7.md` · `conducting-manual.md` · `conducting-step-1.md` · `conducting-team.md` · `README.md` · `CHANGELOG.md` · `dependencies.md` · `.claude-plugin/plugin.json`
 - spec-distill 지움: `scripts/qg_answered.py`
+- spec-distill 리뷰 상태(#357 이 더함): `scripts/qg_review_state.py` · `scripts/qg_review_file.py` · `scripts/qg_review_archive.py` — 의도 점검 줄 · 거른 질문 · 「잘못 골랐다」 닫힘과 표시 · 답의 기록 경로 · 관문 까닭 5 · 6 · 그 `next` 행을 걷는다. 상태 파일 꼴의 판을 올린다(옮기는 코드 없음). `conductor_ledger.py` 는 바꾸지 않는다
+- spec-distill 걸음 지시서 하나 더: `references/conducting-step-6.md`(절이 `qg 리뷰` 인 쌓인 기록 줄)
 - spec-distill 규모 계산: `scripts/conductor_sync.py`
 - shared: `tests/fixtures/ask-sites.tsv`
 - docs: `docs/removed-tests.md`
@@ -169,11 +171,12 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 - **A — 묻기 · 답 기록만 걷어내기:** 굳는 원인은 없애지만 같은 의심이 매 실행 다시 보이고 리뷰어 비용이 남는다. 사용자가 B 를 골랐다.
 - **지휘자 빈 자리를 남기고 코드 리뷰만:** 설계문서 diff 를 코드 리뷰하는 값이 작다(설계는 spec 리뷰가 본다). 로드맵 끝은 기록 브랜치가 없어지면 볼 diff 가 거의 없다.
 - **설계 승인 앞만 걷어내기:** 로드맵 끝에 볼 범위를 새로 정해야 해서 새 설계가 는다.
-- **qg 가 두 인자를 한 판 동안 받고 무시하기:** 같은 PR 에서 지휘자가 인자를 빼므로 두 플러그인을 함께 갱신하면 필요 없다. 지울 코드를 하나 더 만든다. 대가: 새 qg(19) 와 옛 지휘자(10.x)가 만나면 옛 호출 줄의 `--origin` 에서 qg 가 멈추고, 옛 담당자는 `--origin` 을 빼고 다시 부르지 않으므로 지휘자의 qg 리뷰가 매번 「셀 수 없음」으로 끝난다. 옛 spec-distill 의 최소 판(18.1.0)은 19 를 막지 않아 이것을 알리지 못한다. 그래서 두 CHANGELOG 와 두 README 에 「두 플러그인을 함께 올린다 — 새 qg 와 옛 지휘자면 지휘자 qg 리뷰가 셀 수 없음으로 끝난다」를 적는다. *(설계자 판단)*
+- **qg 가 두 인자를 한 판 동안 받고 무시하기:** 같은 PR 에서 지휘자가 인자를 빼므로 두 플러그인을 함께 갱신하면 필요 없다. 지울 코드를 하나 더 만든다. 대가: 새 qg(19) 와 옛 지휘자(10.x)가 만나면 옛 호출 줄의 `--origin` 에서 qg 가 멈추고, 옛 담당자는 `--origin` 을 빼고 다시 부르지 않으므로 지휘자의 qg 리뷰가 매번 「셀 수 없음」으로 끝난다. 옛 spec-distill 의 최소 판(18.1.1)은 19 를 막지 않아 이것을 알리지 못한다. 그래서 두 CHANGELOG 와 두 README 에 「두 플러그인을 함께 올린다 — 새 qg 와 옛 지휘자면 지휘자 qg 리뷰가 셀 수 없음으로 끝난다」를 적는다. *(설계자 판단)*
 
 ## Metadata
 
-- 플러그인: quality-gates (18.1.0 → 19.0.0) · spec-distill (10.3.0 → 11.0.0)
+- 플러그인: quality-gates (18.1.1 → 19.0.0) · spec-distill (10.4.0 → 11.0.0)
+- 기준: PR #357(로드맵 「qg 의도 점검」 R9 — 머지 관문 · 리뷰 상태 파일)을 먼저 머지하고 그 위에서 구현한다
 - 브랜치: `feature/qg-remove-intent-critic`
 - 크기: 한 PR · 한 계획. 과제는 qg 제거 · 지휘자 축소 · 테스트 정리 · 문서 · 판으로 나뉜다.
 
@@ -190,6 +193,8 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 - 2026-11-30 사용자: 길 B(단계 통째로 걷어내기).
 - 2026-11-30 사용자: 지휘자의 설계 승인 앞 · 로드맵 끝 자리 둘 다 걷어낸다.
 - 2026-11-30 사용자(리뷰 1라운드): 지휘자 호출 줄에서 `--origin` · `--answered` 만 빼고 `--suite-lock` 은 남긴다.
+- 2026-11-30 사용자(계획 단계): 같은 파일을 고치는 열린 PR #357(R9)을 먼저 머지하고 그 위에서 계획 · 구현한다 — 「#357 먼저 머지 (권장)」. #357 이 더한 리뷰 상태 스크립트의 답 · 질문 · 기록 부분도 이 일이 걷는다. 머지 관문처럼 의도 점검과 무관한 부분은 남긴다.
+- 2026-11-30 사용자(계획 단계): 머지 앞 리뷰의 범위가 어긋나 셀 수 없을 때 설계의 「머지 준비를 막지 않고 알리기만」 대신 #357 머지 관문을 따른다 — 「관문을 따른다 (권장)」. 근거: 관문을 남기기로 했고, 관문은 얻지 못한 리뷰를 이미 닫는다.
 - docreview 계수 — spec-distill-59ec298a/2026-11-30-qg-remove-intent-critic-desig-78aa9ea8c90f64be r1: advice_new=1 · advice_repeat=2 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-11-30-qg-remove-intent-critic-desig-78aa9ea8c90f64be r2: advice_new=2 · advice_repeat=0 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-11-30-qg-remove-intent-critic-desig-78aa9ea8c90f64be r3: advice_new=5 · advice_repeat=0 · mc_preexisting_new=0
