@@ -213,7 +213,8 @@ assert_not_contains "$LAW1_P" 'silent하게 skip할 수 없는 구조적 게이�
 PERS_C="$(grep -F '**버그가 리뷰를 탈출하면**' "$CLAUDE_MD")"
 p10="$(awk '/^### P10/{f=1;next} /^(## |### )/{f=0} f' "$PHIL")"
 NEWP='락 · 스크립트 · skill 이면 그것을 고치고'
-assert_contains "$PERS_C" 'persona 파일을 편집하는 것이다' "CLAUDE.md persona 기본"
+assert_contains "$PERS_C" '기본 해결책은 잡았어야 할 reviewer persona 파일을 편집하는 것이다' "CLAUDE.md persona 편집이 기본 해결책이다"
+assert_contains "$PERS_C" '코드만 패치하지 않는다' "CLAUDE.md 코드만 패치하지 않는다"
 assert_contains "$PERS_C" "$NEWP" "CLAUDE.md — 더 맞는 자리면 그것"
 assert_not_contains "$PERS_C" '메모리' "CLAUDE.md persona 문장에 메모리가 없다"
 assert_contains "$p10" "$NEWP" "P10 — 더 맞는 자리면 그것"
@@ -230,7 +231,9 @@ if [ ! -f "$AUTHORING" ]; then
   no "docs/plugin-authoring.md 부재 — 가이드 문장 검사를 판정할 수 없다 (fail-closed)"
 else
 AUTH="$(cat "$AUTHORING")"
-assert_contains "$AUTH" '다른 순서가 맞으면 이유를 적는다' "가이드 기본 경로"
+AUTH_STEP="$(grep -F '**단계별 문법 레퍼런스**' "$AUTHORING")"
+assert_contains "$AUTH_STEP" '기본은 해당 단계에 들어갈 때 그 단계의 skill 을 로드' "가이드 기본 경로: 단계에 들어갈 때 그 단계의 skill 을 로드"
+assert_contains "$AUTH_STEP" '다른 순서가 맞으면 이유를 적는다' "가이드 기본 경로: 다른 순서는 이유를 적는다(같은 문단)"
 for gone in '해당 단계에 진입할 때만 로드' '선행 일괄 로드는 progressive disclosure 위반' '이 단계에서 필요한 유일한 것' '`/plugin-audit` ('; do
   assert_not_contains "$AUTH" "$gone" "가이드에 「${gone}」 없음"
 done
@@ -247,7 +250,7 @@ assert_contains "$(cline '**Scoped agents')" '첫머리에 맡는 일을 밝힌�
 assert_not_contains "$(cline '**Scoped agents')" 'You are NOT responsible for Z' "Scoped agents 글머리: 영어 공식 강제 없음"
 assert_contains "$(cline '**최소 버전이 선언된 의존성.**')" '`dependencies.md` 표(이름 · 최소 판 · 강도 · 없을 때)' "의존성 글머리: dependencies.md 표의 칸"
 assert_contains "$(cline '**최소 버전이 선언된 의존성.**')" '`check_deps.py measure`' "의존성 글머리: 판 측정"
-assert_contains "$(cline '**최소 버전이 선언된 의존성.**')" '외부 플러그인 행만 판 칸 둘에 `—` 를 적는다' "의존성 글머리: 외부 플러그인 예외"
+assert_contains "$(cline '**최소 버전이 선언된 의존성.**')" '판을 잴 길이 없는 외부 플러그인 행만 판 칸 둘에 `—` 를 적는다' "의존성 글머리: 판을 잴 길이 없는 외부 플러그인 행만 예외"
 assert_contains "$(cline '**JSON이 아니라 마크다운 state.**')" '로드맵 단위 지휘 기계 상태(`machine.md`)' "상태 글머리: 수명 넷"
 assert_contains "$(cline '**JSON이 아니라 마크다운 state.**')" '링크 검사 없이 만든다' "상태 글머리: 링크 검사 없는 예외"
 assert_not_contains "$(cline '**JSON이 아니라 마크다운 state.**')" '실패 시 디버깅을 위해' "상태 글머리: 없는 동작을 쓰지 않는다"
@@ -255,6 +258,7 @@ assert_contains "$(cline '**JSON이 아니라 마크다운 state.**')" '**Secret
 assert_contains "$(cline '**JSON이 아니라 마크다운 state.**')" '마지막 경로 성분의 링크를 따라가지 않는다' "상태 글머리: 상태 폴더 쓰기는 마지막 경로 성분의 링크를 따라가지 않는다"
 assert_contains "$(cline '**끄는 길은 공식 장치 먼저.**')" '끄기 변수는 보안 컨트롤이다' "끄는 길 글머리: 끄기 변수는 보안 컨트롤이다"
 assert_contains "$(cline '**끄는 길은 공식 장치 먼저.**')" '무시할 수 없고' "끄는 길 글머리: 읽는 코드는 끄기 변수 값을 무시할 수 없다"
+assert_contains "$(cline '**끄는 길은 공식 장치 먼저.**')" '은퇴는 한 판 동안 옛 이름을 그대로 듣고 알린 뒤에 하며 CHANGELOG `Removed` 와 README 에 공시한다' "끄는 길 글머리: 끄기 변수 은퇴는 한 판 동안 옛 이름을 듣고 알린 뒤에 하고 공시한다"
 assert_not_contains "$(cat "$CLAUDE_MD")" '모든 훅에 kill switch' "옛 kill switch 글머리가 없다(양의 짝은 위 끄는 길 글머리 단언)"
 assert_contains "$(cline '**훅 공존.**')" 'Hooks Installed(한국어 README 는 「설치된 Hook」)' "훅 공존 글머리: 설치된 Hook 절 이름"
 assert_contains "$(cline '**Loud logging')" '필수 의존(`dependencies.md` 강도 멈춤)은 이유와 설치 방법을 보이고 멈춘다' "Loud logging 글머리: 필수 의존은 이유와 설치 방법을 보이고 멈춘다"
