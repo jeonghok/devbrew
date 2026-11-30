@@ -52,6 +52,11 @@ def show_filtered(top, commit: str, rel: str):
     return out if rc == 0 else None
 
 
+def appended_only(old: bytes, new: bytes) -> bool:
+    """new 가 old 에 덧붙이기만 한 바이트인가 — old 가 new 의 앞머리다."""
+    return new.startswith(old)
+
+
 def _commit_of(top, ref: str):
     rc, out = git_bytes(top, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
     sha = out.decode("utf-8", "replace").strip()
@@ -386,7 +391,7 @@ def check_tree(top: Path, team, base=None) -> tuple:
             default = _commit_of(top, M.DEFAULT_REF)
             if default is None or default != commit:
                 notes.append(GIVEN_BASE % base)
-        if old is not None and original is not None and not original.startswith(old):
+        if old is not None and original is not None and not appended_only(old, original):
             errors.append("%s: 기준 %s 의 사본에서 앞 줄을 바꾸거나 지웠다 — 원자료 사본은 덧붙이기만 받는다" % (team.original, ref))
     return errors, unknown, notes
 

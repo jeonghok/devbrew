@@ -51,7 +51,7 @@ class TeamFilesDoc(unittest.TestCase):   # R1 AC26 — 계획 1 몫
             self.assertIn("\n" + line + "\n", text)
 
     def test_notice_not_enforcement_lives_here_and_in_readme_only(self):   # D2.19
-        sentence = "역할 문서는 알림이고 막는 것은 도구 권한이다"
+        sentence = "역할 문서는 알림이고 지킬 파일 셋은 결과를 받을 때 스크립트가 거절한다"
         self.assertIn(sentence, DOC.read_text(encoding="utf-8"))
         self.assertIn(sentence, README.read_text(encoding="utf-8"))
 
@@ -234,6 +234,7 @@ class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해�
         for words in ("계획 파일이 있는데 그 task 절에 설계문서의 AC 가 하나도 없으면 범위가 빈 것이라 통과가 아니라 검사 불가다",
                       "거절 사유와 검사 불가가 함께면 종료 코드는 3", TS.RESULT_UNREAD, "CommonMark"):
             self.assertIn(words, s5, words)
+        self.assertIn("재분해(`update`)와 공통 규칙 파일 틀 고침은 과제 브랜치에서 하지 않는다", DOC.read_text(encoding="utf-8"))
 
     def test_redecompose_reads_this_branch(self):   # 재분해가 읽는 INTENT.md — 화면 글은 코드의 상수
         import team_write

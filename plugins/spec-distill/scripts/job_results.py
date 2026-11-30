@@ -24,6 +24,7 @@ from typing import NamedTuple, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import human_lines  # noqa: E402
+import job_guard  # noqa: E402
 import team_files  # noqa: E402
 import team_layout  # noqa: E402
 from check_bundle_coverage import AC_TOKEN_RE, acceptance_ids, check_impl  # noqa: E402
@@ -455,10 +456,15 @@ def _check(a) -> int:
     reader = team_status.Reader(git, main, team, lambda path: git.blob(main, path), lambda path: git.absent(main, path))
     plain = block is None or reader.flow(block) == team_status.PLAIN_FLOW   # 흐름은 로드맵에서만 정한다(J32) — --branch 는 읽을 브랜치만 정한다
     scope = reader.scope(tip, a.job, (block.get("branches") or []) if block is not None else [branch])
-    c = check_result(git, tip, team, a.job, a.result, extra=_gate_reasons(scope, a.result, plain))
+    g = job_guard.guard(git, main, tip, team, a.job)
+    if g.unknown:
+        raise Unchecked(g.unknown[0])
+    c = check_result(git, tip, team, a.job, a.result, extra=_gate_reasons(scope, a.result, plain) + g.problems)
     print(c.first)
     if not scope.gate_on:
         print("알림: %s" % human_lines.GATE_OFF)
+    for n in g.notes:
+        print("알림: %s" % n)
     if tip_note:
         print(tip_note)
     print("브랜치: %s · 끝 %s" % (branch, tip[:8]))
