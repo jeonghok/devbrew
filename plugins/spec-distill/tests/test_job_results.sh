@@ -666,6 +666,9 @@ assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 결정 기�
 g checkout -q -b v/g-o8b "$GOOD" && dec "X 줄" && dec "Z 줄" && g commit -qm "X · Z" && dropline "$(dl "X 줄")" && g commit -qm "X 지움" \
   && dec "X 줄" && g commit -qm "X 끝에 다시" && g checkout -q main || no "변이 브랜치 g-o8b 를 만들지 못했다"
 reject g-o8b "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 가운데 줄을 지웠다 끝에 다시 덧붙여 차례를 바꿈(O8b)"
+g checkout -q -b v/g-vadd "$GOOD" && dec "A 줄" && g commit -qm "A" && swap "$I1" "「A 줄」" "「A2 줄」" && dec "X 줄" && g commit -qm "A→A2 와 X 덧붙임을 한 커밋에" \
+  && swap "$I1" "「A2 줄」" "「A 줄」" && g commit -qm "A2→A" && g checkout -q main || no "변이 브랜치 g-vadd 를 만들지 못했다"
+reject g-vadd "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 위반 커밋이 함께 덧붙인 줄은 정당한 기록에 들지 않는다 — 위반만 되돌려도 거절"
 g checkout -q -b v/g-mrev "$GOOD" && dec "A 줄" && g commit -qm "A" && MRA="$(g rev-parse HEAD)" && swap "$I1" "「A 줄」" "「A2 줄」" && g commit -qm "A→A2" && MRB="$(g rev-parse HEAD)" \
   && g checkout -q -b v/g-mrev-side "$MRA" && put src/e1/mrev.txt "옆 갈래" && g commit -qm "옆 갈래" && g checkout -q v/g-mrev \
   && { g merge -q --no-ff --no-commit v/g-mrev-side > /dev/null 2>&1; swap "$I1" "「A2 줄」" "「A 줄」"; } && g commit -qm "merge 안에서 A2→A 로 되돌림" && MRM="$(g rev-parse HEAD)" \
