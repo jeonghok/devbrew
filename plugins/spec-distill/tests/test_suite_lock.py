@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""suite_lock.py — 지휘자의 스위트 대조와 하위 agent 의 전체 스위트가 같이 쓰는 공유 잠금(지휘자 수리 2).
+"""suite_lock.py — 지휘자의 스위트 대조 · 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트가 같이 쓰는 공유 잠금(지휘자 수리 2).
 
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_suite_lock.py
 """
