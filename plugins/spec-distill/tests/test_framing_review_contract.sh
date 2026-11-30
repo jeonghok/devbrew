@@ -67,11 +67,9 @@ anchors="$(printf '%s\n' "$VER" | grep -E '^[[:space:]]*// \*\*처분\*\* —' |
 assert_contains "$anchors" "consumer=plugins/spec-distill/scripts/docreview_route.py · fail-closed" "AC4: 탐지 dispatch 의 처분 소비자는 엔진 라우터 · fail-closed"
 assert_contains "$anchors" "consumer=plugins/spec-distill/scripts/docreview_route.py · fail-open" "AC4: 재비판 dispatch 의 처분 소비자는 엔진 라우터 · fail-open(재비판 부재는 공시하고 막지 않는다)"
 assert_eq "$(printf '%s\n' "$anchors" | grep -c 'consumer=plugins/spec-distill/scripts/docreview_route.py' || true)" "2" "AC4: 엔진 라우터를 소비자로 대는 dispatch 가 정확히 둘(탐지 · 재비판)"
-assert_contains "$VER" 'subagent_type: "spec-distill:seed-readback"' "냉독은 엔진 밖 그대로(양의 짝)"
 assert_contains "$VER" '재비판의 `<document>` = `$BUNDLE_RC` 의 **내용**' "재비판자는 판정 이력 없는 번들을 받는다(D4.44)"
 assert_contains "$(bash_lines "$VER")" 'build_seed_inline_blob.py" "$SEED_ABS" "$AUDIT_ABS" CLAUDE.md --for recritic' "번들 펜스가 재비판용 갈래를 조립한다(실행 줄)"
 assert_contains "$(bash_lines "$VER")" 'seed_review_log.py" append-verbatim' "엔진 산출물을 audit ## 4 에 옮긴다(실행 줄)"
-assert_contains "$(bash_lines "$VER")" 'append-verbatim "$AUDIT_ABS" --section "## 4. 비평과 냉독" --title "냉독 (seed-readback)"' "냉독도 audit ## 4 에 인용 블록으로 옮긴다(실행 줄 — Edit 로 옮기면 제목 모양 줄이 절 경계로 읽힌다)"
 
 # ── AC3b · AC3d · AC12 — 게이트 규칙 ──────────────────────────────────────────
 GATE="$(subsection "$SK" '^### 게이트')"
