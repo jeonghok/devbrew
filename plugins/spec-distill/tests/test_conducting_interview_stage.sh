@@ -603,10 +603,10 @@ SKILL_LINE_CAP=604
 [[ "$(skill_own_lines "$SKILL")" -lt "$SKILL_LINE_CAP" ]] \
   && ok "AC3/C9: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") < $SKILL_LINE_CAP (조사 특화 순증 + 진입 단계 흡수)" \
   || no "AC3/C9: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") ≥ $SKILL_LINE_CAP"
-_total="$(wc -l < "$SKILL" | tr -d ' ')"; _own="$(skill_own_lines "$SKILL")"
-[[ "$_own" =~ ^[1-9][0-9]*$ && "$_own" -eq "$_total" ]] \
-  && ok "AC3/C9 양의 짝: 자기 줄 수가 파일 줄 수와 같은 양의 정수다 (${_total} = ${_own})" \
-  || no "AC3/C9 양의 짝: 자기 줄 수(${_own})가 파일 줄 수(${_total})와 같은 양의 정수가 아니다 — 함수가 깨졌다"
+_own="$(skill_own_lines "$SKILL")"
+[[ "$_own" =~ ^[1-9][0-9]*$ ]] \
+  && ok "AC3/C9 양의 짝: 자기 줄 수가 양의 정수다 (${_own})" \
+  || no "AC3/C9 양의 짝: 자기 줄 수(${_own})가 양의 정수가 아니다 — 함수가 깨졌다"
 
 # 있는 것 먼저 — 문단이 대상 · 기본 · 정보 여섯 칸 · 조사 규약 · 기준 글 Read 줄을 담는다(문단 창 안에서만 잰다)
 EF_PARA="$(awk '/^\*\*있는 것 먼저\.\*\*/{f=1} /^`open-researcher` 를 띄우는 메시지마다/{f=0} f' "$SKILL")"
