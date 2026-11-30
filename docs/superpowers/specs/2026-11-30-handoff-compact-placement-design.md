@@ -32,7 +32,7 @@ spec-distill 의 단계 넘김에서 `/compact` 를 **생각의 종류가 바뀌
    | 의도 맞추기 → 컨텍스트 쌓기 | 안 함 | 바뀜 — 둘째 질문(다른 다음 단계 제안)이 뜨면 「함」(리뷰 결정 D1.2) |
    | 컨텍스트 쌓기 → brainstorming (spec 하나로) | 함 | 그대로 |
    | 컨텍스트 쌓기 → 로드맵 잡기 (나눈 일) | 안 함 | 바뀜 — superpowers 가 없는 환경의 끝 질문도 같다(리뷰 결정 D1.3) |
-   | 로드맵 잡기 → 지휘자 | 함 | 새로 — 게이트가 아니라 머지 뒤 끝 줄 |
+   | 로드맵 잡기 → 지휘자 | — | 이 일에서 바꾸지 않는다 — 로드맵 `2026-11-29-issue-337-followup-brief` E2 가 정한다(결정 B6) |
    | spec 리뷰 → 계획 | 안 함 | 바뀜 — 사용자 결정(리뷰 결정 D1.1) |
    | spec 리뷰(지휘 세션 없이 부른 로드맵 에픽) → 지휘자 | 함 | 그대로 — 설계자 판단(지휘자 앞은 맥락이 바뀌는 자리라는 B1 원칙 · 사용자가 지휘자 바로 부르기를 취소함 B4) |
 
@@ -55,7 +55,7 @@ spec-distill 의 단계 넘김에서 `/compact` 를 **생각의 종류가 바뀌
 
 - `/compact` 는 사용자만 칠 수 있다 — 모델이 압축할 수 없다. 그래서 「함」 넘김은 계속 두 줄을 보이고 턴을 끝낸다.
 - 모델이 Skill 도구로 skill 을 불러도 진입 사전 검사(`!` 줄)가 돈다 — 실측: `docs/superpowers/plans/2026-10-09-skill-only-surface.md` 예비 M1.
-- 다섯 skill 모두 `disable-model-invocation` 이 없다 — 모델이 부를 수 있다.
+- 다섯 skill(intent-sync · context-build · roadmap-draft · spec-review · epic-conductor) 모두 `disable-model-invocation` 이 없다 — 모델이 부를 수 있다. 같은 턴에 부르는 외부 skill `superpowers:writing-plans` 도 그 키가 없다(2026-11-30 실측, superpowers 7.0.2).
 - 받는 쪽 모양은 그대로다: `context-build` · `roadmap-draft` 는 인자의 `@경로` 를 스스로 푼다. `writing-plans` 는 외부 skill 이라 인자를 받지 않고 운반 문장으로 지시를 받는다.
 - 정본 `proceed-gate.md` 의 코퍼스 경계 — 게이트 앵커는 각 skill 표면에 있고, 정본 파일은 그 스캔의 코퍼스가 아니다.
 - 사람에게 쓰는 글 규칙(`shared/style/plain-language.md`) — 추천은 첫 자리 + 「(권장)」, 설명은 「얻음 · 내줌」.
@@ -74,7 +74,7 @@ A 는 이미 있는 「여기서 계속」 길(압축 없이 이 세션에서 �
 
 ### 1. 정본 — 두 게이트 꼴 (`references/proceed-gate.md`)
 
-- **넘김 표.** `## Step B` 앞에 위 Goals 1 의 표를 정본으로 싣는다. 각 skill 은 자기 넘김의 행을 따른다. 로드맵 잡기 → 지휘자 행은 질문 게이트가 아니라 끝 줄이라 표에 「게이트 아님」 으로 표시하고, 표 ↔ 게이트 일치 락은 게이트 행만 잰다(그 행은 `test_finish_pr_merge.sh` 가 잰다).
+- **넘김 표.** `## Step B` 앞에 위 Goals 1 의 표를 정본으로 싣는다. 각 skill 은 자기 넘김의 행을 따른다. 로드맵 잡기 → 지휘자 행은 질문 게이트가 아니라 끝 줄이라 표에 「게이트 아님」 으로 표시하고, 표 ↔ 게이트 일치 락은 게이트 행만 잰다(그 행의 동작은 로드맵 잡기의 머지 뒤 끝 줄이 정한다 — 결정 B6).
 - **압축 게이트**(표의 「함」) — 지금 Step B 그대로: 선택지 넷 ① `/compact` (권장) · ② `/new` · ③ 수정 · ④ 멈춤. 두 가드 · 「여기서 계속」 기타 칸도 그대로다.
 - **이어 가는 게이트**(표의 「안 함」) — 새 꼴, 선택지 셋:
   - ① 「이어서 <다음 단계> (권장)」 — 얻음: 이 대화의 맥락을 안고 <다음 단계> 를 바로 시작한다 · 내줌: 맥락이 무거우면 다음 단계 중간에 자동 압축이 끼어들 수 있다
@@ -83,7 +83,7 @@ A 는 이미 있는 「여기서 계속」 길(압축 없이 이 세션에서 �
 - **① 의 완료 동작.** skill 고유 단계(커밋 · 미커밋 확인)를 마친 뒤 **같은 턴에** 다음 skill 을 부른다. 부르는 법은 지금 「여기서 계속」 문단의 규칙을 옮긴다:
   - slash 줄이면 그 skill 을 같은 인자로 Skill 도구로 부른다.
   - 평문 줄(외부 skill)이면 `@` 경로의 파일을 이 세션에서 읽고, 그 skill 을 부른 뒤 운반 문장의 지시를 따른다.
-- **부르기에 실패하거나 고유 단계가 끝나지 않으면**(skill 을 찾지 못함 · 거부 · 커밋 실패 · 미커밋 확인에서 커밋하지 않음 등) 다음 skill 을 부르지 않는다 — 사유 한 줄 · 다음 세션 줄(손으로 할 일이 있으면 그 목록) · 위치를 보이고 턴을 끝낸다. 조용히 멈추지 않는다. 이 규칙은 정본 한 문장이고 세 채택자에 같다 (설계자 판단). 단 다음 skill 이 고유 단계의 결과 없이도 시작할 수 있는 곳(intent-sync 의 「미커밋」 — context-build 는 seed 파일만 있으면 된다)은 지금처럼 미커밋을 게이트 앞 글에 알리고 부른다.
+- **부르기에 실패하거나 고유 단계가 끝나지 않으면**(skill 을 찾지 못함 · 거부 · 커밋 실패 · 미커밋 확인에서 커밋하지 않음 등) 다음 skill 을 부르지 않는다 — 사유 한 줄 · 다음 세션 줄(손으로 할 일이 있으면 그 목록) · 위치를 보이고 턴을 끝낸다. 조용히 멈추지 않는다. 이 규칙은 정본 한 문장이고 세 채택자에 같다 (설계자 판단). 단 다음 skill 이 고유 단계의 결과 없이도 시작할 수 있는 곳(intent-sync 의 「미커밋」 — context-build 는 seed 파일만 있으면 된다)은 지금처럼 미커밋을 게이트 앞 글에 알리고 부른다. spec 리뷰의 미커밋은 예외가 아니다 — 5절대로 커밋한 뒤 부른다.
 - **가드.** 가드 1(polite stop)은 두 꼴 모두에 선다 — 이어 가는 게이트에서는 ① 을 고르고 다음 skill 을 부르지 않은 채 설명만 하고 끝내는 것이다. 가드 2(압축 뒤 조기 진행 금지)는 압축 게이트에만 선다.
 - **기타 칸.** 압축 게이트의 「여기서 계속」 은 그대로다. 이어 가는 게이트에서는 ① 이 그 일을 하므로 「여기서 계속」 문단을 두지 않고, 대신 기타 칸에 「`/compact` 후」 또는 「`/new` 후」(같은 뜻의 말 포함)를 적으면 skill 고유 단계를 마친 뒤 그 명령과 다음 세션 줄 두 줄을 보이고 턴을 끝낸다 — 압축 게이트의 ① · ② 와 같고 가드 2 가 선다. 선택지 수는 셋 그대로다. 정본 「기타 칸」 문단은 두 꼴로 갈라 쓴다. (설계자 판단 — 선택지를 없애며 빈 맥락으로 가는 길을 남기려는 것)
 - **둘째 질문.** 압축 게이트의 둘째 질문 규칙은 그대로다. 이어 가는 게이트에는 둘째 질문을 두지 않는다 — 둘째 질문(다른 다음 단계 제안)을 띄워야 하는 넘김은 그 호출을 압축 게이트 꼴로 띄운다(의도 맞추기 — 리뷰 결정 D1.2). 나눈 일에는 지금처럼 둘째 질문을 두지 않는다(`finishing.md` 「둘째 질문」 문단 끝 — 에픽마다의 흐름은 로드맵 `흐름:` 칸이 정한다).
@@ -105,15 +105,15 @@ A 는 이미 있는 「여기서 계속」 길(압축 없이 이 세션에서 �
 - 「로드맵 잡기 줄 — 나눈 일」 문단: `brief만 종료` 갈래에서 보이는 줄에서 `/compact` 첫 줄을 뺀다 — 로드맵 잡기 줄 한 줄과 위치만 보인다.
 - B-2 이름 표 · B-3 · B-4 와 「대화에 기대지 않는다」(지금 `finishing.md` 「로드맵 잡기 줄」 문단 끝)를 새 꼴에 맞춘다. B-3 「이름이 바뀌어도 절차는 같다」 문단의 「같은 턴에서 호출하지 말 것은 그 줄이 부르는 skill 모두에 선다」 는 「압축 게이트(하나짜리 brief)에만 선다 — 나눈 일 ① 은 같은 턴에 로드맵 잡기를 부른다」 로 한정한다. B-4 의 cross-compact 가드도 하나짜리 brief 의 ①/② 로 한정한다.
 
-### 4. 로드맵 잡기 (`skills/roadmap-draft/SKILL.md` · `references/pr-merge.md`)
+### 4. 로드맵 잡기 (`skills/roadmap-draft/SKILL.md`)
 
 - **읽기.** 결과물이 기준이다. 같은 세션에서 컨텍스트 쌓기에 이어 불렸으면 대화(조사 · 사용자 말)를 에픽 표를 짜는 보탬으로 쓴다. 대화에만 있고 결과물에 없는 것을 분해안에 쓰면, 분해안 표 바로 아래에 「대화에서 온 근거: <에픽 번호> — <한 줄>」 줄로 밝힌다 — 분해안 표의 기본 칸에는 근거 칸이 없어 칸을 더하지 않는다 (설계자 판단 — 새 세션에서 불러도 같은 결과물로 돌아야 하므로 출처를 가른다).
-- **머지 뒤.** 지휘자 줄 앞에 맨 `/compact` 줄을 더해 두 줄을 보이고, 따로 입력하라는 안내와 위치를 함께 낸다. 머지가 안 된 갈래(직접 머지 · PR 없음 등)도 같은 두 줄에 「머지된 뒤 입력하라」 를 붙인다. 「같은 턴에 지휘자를 부르지 않는다」 는 그대로다.
+- **머지 뒤** — 이 일에서 바꾸지 않는다(결정 B6 · `## 미룸`).
 - 되돌아가는 길의 「spec 하나로」 끝 줄은 그대로(새 세션 · `/compact` 또는 `/new` 뒤 brainstorming).
 
 ### 5. spec 리뷰 승인 (`skills/spec-review/SKILL.md`)
 
-- 지휘 세션 없이 부른 리뷰이고 로드맵 에픽이 **아니면** 2단계 게이트가 이어 가는 꼴이 된다: ① 「승인 — 이어서 계획 작성 (권장)」 → `### 미커밋 확인` → 같은 턴에 `superpowers:writing-plans` 를 부르고 다음 세션 줄의 운반 문장을 따른다 · ② 수정 필요(지금 ③ 과 그 갈래 그대로) · ③ 멈춤.
+- 지휘 세션 없이 부른 리뷰이고 로드맵 에픽이 **아니면** 2단계 게이트가 이어 가는 꼴이 된다: ① 「승인 — 이어서 계획 작성 (권장)」 → `### 미커밋 확인` → 커밋되지 않은 변경이 있으면 설계문서 하나를 경로 지정으로 커밋(커밋 펜스) → 커밋됐거나 변경이 없으면 같은 턴에 `superpowers:writing-plans` 를 부르고 다음 세션 줄의 운반 문장을 따른다. 커밋 펜스가 커밋하지 않으면 실패 갈래(결정 B5) · ② 수정 필요(지금 ③ 과 그 갈래 그대로) · ③ 멈춤.
 - 지휘 세션 없이 부른 **로드맵 에픽**의 리뷰는 지금 그대로 압축 게이트다(① `/compact` 후 지휘자 줄). 지휘 세션이 돌린 리뷰의 승인 질문도 그대로다.
 - 한 skill 안에 두 꼴이 있으므로 「①/② 의 정지 요건」 불릿은 압축 게이트(로드맵 에픽) 쪽으로 한정하고, 이어 가는 꼴의 완료 동작 불릿을 따로 둔다.
 
@@ -145,13 +145,13 @@ A 는 이미 있는 「여기서 계속」 길(압축 없이 이 세션에서 �
 ## Acceptance Criteria
 
 - **AC1** 정본 `proceed-gate.md` 에 넘김 표(여섯 행 — 지휘자 행은 「게이트 아님」)와 이어 가는 게이트 꼴(선택지 셋 · 완료 동작 · 실패 · 미완 갈래 · 가드 1 만 섬 · 기타 칸 「`/compact` 후」 · 「`/new` 후」)이 있다.
-- **AC2** intent-sync 게이트: 다른 다음 단계 제안이 없으면 ① 「이어서 컨텍스트 쌓기 (권장)」 을 고를 때 커밋 뒤 같은 턴에 context-build 가 seed 인자로 시작되고 `/compact` · `/new` 선택지가 없다. 제안이 있으면 압축 게이트(선택지 넷 · `/compact` 권장)다.
+- **AC2** intent-sync 게이트: 다른 다음 단계 제안이 없으면 ① 「이어서 컨텍스트 쌓기 (권장)」 을 고를 때 커밋(또는 게이트 앞 글의 미커밋 공시) 뒤 같은 턴에 context-build 가 seed 인자로 시작되고 `/compact` · `/new` 선택지가 없다. 제안이 있으면 압축 게이트(선택지 넷 · `/compact` 권장)다.
 - **AC3** context-build 나눈 일 게이트(superpowers 가 없는 환경의 끝 질문 포함): 선택지 셋, ① 을 고르고 커밋됐으면 같은 턴에 roadmap-draft 가 결과물 인자로 시작된다. 커밋되지 않았으면 부르지 않고 손 커밋 목록과 줄을 보인다.
 - **AC4** context-build 하나짜리 brief 게이트는 지금과 같다(선택지 넷 · `/compact` 권장 · 가드 2).
-- **AC5** roadmap-draft 머지 뒤 출력이 `/compact` 와 지휘자 줄 두 줄 · 따로 입력 안내 · 위치다. 같은 턴에 지휘자를 부르지 않는다.
+- **AC5** (미룸 — `## 미룸`) 로드맵 잡기 머지 뒤 출력은 이 일에서 바꾸지 않는다.
 - **AC6** roadmap-draft 가 같은 세션 대화를 보탬으로 쓰고, 결과물에 없는 근거는 「대화」 로 밝힌다.
-- **AC7** spec-review(지휘 세션 없음 · 로드맵 에픽 아님): 승인 → 미커밋 확인 → 같은 턴 writing-plans. 지휘 세션 없이 부른 로드맵 에픽의 게이트와 지휘 세션이 돌린 리뷰의 질문은 그대로다.
-- **AC8** 이어 가는 게이트에서 다음 skill 을 부르지 못하거나 고유 단계가 끝나지 않으면 부르지 않고 사유 한 줄 · 다음 세션 줄 · 위치를 보이고 턴을 끝낸다.
+- **AC7** spec-review(지휘 세션 없음 · 로드맵 에픽 아님): 승인 → 미커밋 확인 → (변경이 있으면) 설계문서 커밋 → 같은 턴 writing-plans. 커밋하지 못하면 부르지 않고 손 커밋 경로 · 다음 세션 줄 · 위치를 보인다. 지휘 세션 없이 부른 로드맵 에픽의 게이트와 지휘 세션이 돌린 리뷰의 질문은 그대로다.
+- **AC8** 이어 가는 게이트에서 다음 skill 을 부르지 못하거나 고유 단계가 끝나지 않으면 부르지 않고 사유 한 줄 · 다음 세션 줄 · 위치를 보이고 턴을 끝낸다. 단 의도 맞추기의 미커밋(워크트리가 아님 · 경로 판정이 멈춤)은 게이트 앞 글에 미커밋을 알리고 컨텍스트 쌓기를 부른다.
 - **AC9** 판 minor 올림 · CHANGELOG(Changed · 재결정 세 칸 · Removed) · README 가 맞춰졌다.
 - **AC10** spec-distill · shared 스위트가 통과한다.
 
@@ -161,7 +161,7 @@ A 는 이미 있는 「여기서 계속」 길(압축 없이 이 세션에서 �
 |---|---|---|---|
 | 정본 넘김 표 ↔ 각 skill 게이트 | 표의 행마다 그 skill 표면의 게이트 꼴이 같다 — 「안 함」 행은 「이어서 … (권장)」 첫 선택지와 같은 턴 호출 문장, 「함」 행은 `/compact` 첫 선택지와 가드 2 정지 어휘 | 잡는 것: 표와 skill 이 갈라짐 · 한쪽만 고친 넘김 / 못 잡는 것: 실제 실행에서 모델이 부르는지 | `test_proceed_gate_adopters.sh` (채택자 도출에 꼴 판별을 더한다) |
 | 이어 가는 게이트의 polite stop 앵커 | 세 채택자 표면에 ① 완료 동작(같은 턴 호출) · polite stop 금지 · 실패 갈래가 함께 있다 | 잡는 것: 완료 동작이나 실패 갈래 문장의 소실 / 못 잡는 것: 문장 사이의 정합(리뷰 몫) | `test_proceed_gate_adopters.sh` |
-| roadmap-draft 머지 뒤 | 두 줄(`/compact` · 지휘자 줄)과 따로 입력 안내가 있고, 같은 턴 호출 금지가 남아 있다 | 잡는 것: 압축 줄 소실 · 같은 턴 호출로의 회귀 / 못 잡는 것: 줄의 경로 치환 | `test_finish_pr_merge.sh` |
+| spec 리뷰 커밋 펜스 | 변경 없음 · 커밋함 · 거절(기본 브랜치 · detached · 작업 트리 밖)마다 판결 줄 · 다른 stage 파일을 끌어들이지 않음 | 잡는 것: 펜스 동작 회귀 / 못 잡는 것: 모델이 판결을 읽고 부르는지 | `test_spec_review_commit_fence.sh` |
 | context-build 나눈 일 · 커밋 실패 갈래 | 커밋하지 않았으면 부르지 않고 손 커밋 목록 · 줄을 보인다는 문장이 ① 갈래 안에 있다 | 잡는 것: 커밋 없는 결과물로 로드맵 잡기를 부르는 회귀 / 못 잡는 것: 펜스 출력 판독 | `test_decompose_surface.sh` |
 
 기존 락이 옛 글자(「확정하고 /compact 후 로드맵 잡기로」 등)를 물고 있으면 새 꼴로 옮긴다 — 지우는 확인은 `docs/testing.md` 「지우기 · 합치기 · 줄이기」 대로 기록한다.
@@ -171,10 +171,12 @@ A 는 이미 있는 「여기서 계속」 길(압축 없이 이 세션에서 �
 - `plugins/spec-distill/references/proceed-gate.md`
 - `plugins/spec-distill/skills/intent-sync/SKILL.md`
 - `plugins/spec-distill/skills/context-build/SKILL.md` · `references/finishing.md`
-- `plugins/spec-distill/skills/roadmap-draft/SKILL.md` · `references/pr-merge.md`
+- `plugins/spec-distill/skills/roadmap-draft/SKILL.md`
+- `plugins/spec-distill/skills/context-build/references/state-file.md`
+- `shared/tests/fixtures/ask-sites.tsv` · `plugins/spec-distill/tests/test_spec_review_commit_fence.sh`(새)
 - `plugins/spec-distill/skills/spec-review/SKILL.md`
 - `plugins/spec-distill/.claude-plugin/plugin.json` · `CHANGELOG.md` · `README.md`
-- 테스트(옛 글자를 무는 것 — 계획이 전수로 연다): `test_proceed_gate_adopters.sh` · `test_next_session_command.sh` · `test_end_gates.sh` · `test_decompose_surface.sh` · `test_seed_at_path_handoff.sh` · `test_review_handoff_order.sh` · `test_handoff_conversation_reference.sh` · `test_superpowers_presence.sh` · `test_finish_pr_merge.sh` · `test_stale_terms.sh` · `test_conducting_*.sh` 와 `shared/tests/fixtures/seamprobe/MEASUREMENT.md` 를 무는 테스트
+- 테스트(옛 글자를 무는 것 — 계획이 전수로 연다): `test_proceed_gate_adopters.sh` · `test_next_session_command.sh` · `test_end_gates.sh` · `test_decompose_surface.sh` · `test_seed_at_path_handoff.sh` · `test_review_handoff_order.sh` · `test_handoff_conversation_reference.sh` · `test_superpowers_presence.sh` · `test_stale_terms.sh` · `test_conducting_*.sh` 와 `shared/tests/fixtures/seamprobe/MEASUREMENT.md` 를 무는 테스트
 
 ## Verification Plan
 
@@ -211,6 +213,8 @@ A 는 이미 있는 「여기서 계속」 길(압축 없이 이 세션에서 �
 - D1.1 · r1 · adopt · 53459216#r1.1 · "고친다 — 안 함으로 확정 (권장)" — spec 리뷰 승인 뒤 계획 작성으로 넘어갈 때 맥락을 비우지 않기로 바꾸는데, 근거로 든 사용자의 말은 결정이 아니라 「모르겠다」는 불확실 표현이다
 - D1.2 · r1 · adopt · 6fcd7542#r1.1 · "고친다 — 둘째 질문 땐 압축 (권장)" — 의도 맞추기 끝에서 둘째 질문으로 다른 다음 단계(예: brainstorming 같은 설계 단계)를 골라도 압축 없이 같은 턴에 이어 가게 되어, 맥락이 바뀌는 곳에서만 비운다는 사용자 원칙과 어긋나고 컨텍스트 쌓기 끝의 같은 경우와 반대로 처리된다
 - D1.3 · r1 · adopt · 7fdb30a9#r1.1 · "고친다 — 없어도 이어서 (권장)" — superpowers 가 없는 환경에서 나눈 일을 끝내면 「확정하고 끝낸다」 뒤에 로드맵 잡기를 같은 턴에 부르지 않고 줄만 보이는데, 이는 「안 함」 넘김은 고르면 같은 턴에 다음 단계를 부른다는 목표와 어긋난다(로드맵 잡기는 superpowers 없이도 돈다)
+- B5 · 결정 · 2026-11-30 · spec 리뷰 승인 때 설계문서가 커밋 전이면 커밋하고 이어서 계획 작성을 부른다 — 「커밋하고 이어서 (권장)」
+- B6 · 결정 · 2026-11-30 · 로드맵 PR 머지 뒤 동작은 이 일에서 바꾸지 않고 로드맵 2026-11-29-issue-337-followup-brief 의 E2 에 맡긴다 — 「E2 에 맡긴다 (권장)」
 - docreview 계수 — spec-distill-59ec298a/2026-11-30-handoff-compact-placement-des-45b569ead52cd42c r1: advice_new=3 · advice_repeat=1 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-11-30-handoff-compact-placement-des-45b569ead52cd42c r2: advice_new=1 · advice_repeat=1 · mc_preexisting_new=0
 
@@ -222,3 +226,9 @@ A 는 이미 있는 「여기서 계속」 길(압축 없이 이 세션에서 �
 | 00f4602b#r1.1 | 참고(ambiguity) #constraints — 모델이 부를 수 있다는 제약이 「다섯 skill」 이라고만 하고 어느 다섯인지 적지 않으며, 같은 턴에 부르는 외부 skill(writing-plans)이 그 안에 드는지 알 수 없다 — 대상을 이름으로 열거하고 writing-plans 도 그 조건을 만족한다고 적는다 |
 | 15d13084#r1.1 | 참고(ambiguity) #1-정본--두-게이트-꼴-referencesproceed-gatemd — spec 리뷰 승인 뒤 spec 이 커밋되지 않은 상태면 계획 작성을 같은 턴에 부르는지 멈추는지 두 가지로 읽힌다. 실패 목록에는 「미커밋 확인에서 커밋하지 않음」이 들어 있어 멈추는 것으로 읽히는데, 예외는 「다음 skill 이 고유 단계의 결과 없이도 시작할 수 있는 곳」이고 계획 작성도 커밋되지 않은 spec 파일로 시작할 수 있다. 그런데 예외의 예로는 의도 맞추기만 든다. 지금의 spec 리뷰 미커밋 확인은 진행을 막지 않는다. — 고치면: 둘 중 하나를 고른다. (가) spec 리뷰도 예외로 넣어 그 이름을 적는다 — 미커밋이면 게이트 앞 글에 알리고 계획 작성을 부른다(지금처럼 진행을 막지 않음). 예외를 의도 맞추기 하나로 한정하지 않고 이름으로 열거한다. (나) spec 리뷰의 미커밋은 계획 작성을 부르지 않고 멈춘다고 정하고, 이것이 지금 동작(막지 않음)을 바꾼다는 사실을 Goals 나 수용 기준에 적는다. |
 | db1ff333#r2.1 | 참고(data_flow) #5-spec-리뷰-승인-skillsspec-reviewskillmd — spec 리뷰 승인 뒤 「이어서 계획 작성」을 골라도 설계문서가 거의 언제나 커밋 전이라, 이 설계의 실패 규칙대로면 계획 작성이 같은 턴에 시작되지 않고 줄만 보이며 끝난다. 미커밋이면 부르는지 · 먼저 커밋하는지 · 멈추는지가 정해져 있지 않다. — 고치면: spec 리뷰의 ① 동작을 셋 가운데 하나로 못박는다 — (가) 미커밋 확인 뒤 설계문서를 커밋하고, 커밋되면 같은 턴에 계획 작성을 부르며 커밋이 실패하면 실패 갈래로 간다. (나) 계획 작성은 커밋 없이도 시작할 수 있으니 intent-sync 처럼 예외로 두고, 미커밋을 게이트 앞 글에 알린 뒤 부른다. (다) 미커밋이면 부르지 않고 손 커밋 목록과 줄을 보인다(지금 실패 규칙 그대로 — 대신 이 넘김은 대개 이어지지 않는다는 점을 받아들인다). 고른 것을 5절 · AC7 · AC8 에 같은 글로 적는다. |
+
+## 미룸
+
+| 항목 | 이유 | 받는 곳 |
+|---|---|---|
+| AC5 — 로드맵 잡기 머지 뒤 `/compact` 두 줄 | 같은 문단을 「기본은 같은 세션이 지휘로 이어 간다」 로 바꾸기로 확정한 에픽이 있다(결정 B6) | 로드맵 `2026-11-29-issue-337-followup-brief` E2 |
