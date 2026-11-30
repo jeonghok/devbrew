@@ -92,7 +92,14 @@ case_readme_no_intent_critic_sections() {
   assert_eq "$(grep -c '^## 의도 출처 (`discover-spec.sh`)$' "$RM")" "1" "README 에 의도 출처 머리가 한 번 있다(양의 짝)"
 }
 
-for c in case_readme_one_pass case_readme_limits_one_pass case_readme_no_intent_critic_sections; do
+case_review_diff_header_count() {
+  local hdr_n
+  hdr_n="$(grep -F "printf 'mode: %s" "$PLUGIN_ROOT/scripts/review-diff.sh" | grep -o '%s' | wc -l | tr -d ' ')"
+  assert_eq "$hdr_n" "11" "review-diff.sh 의 출력이 11 칸이다"
+  assert_contains "$(sed -n '1,40p' "$PLUGIN_ROOT/scripts/review-diff.sh")" "stdout 11줄" "review-diff.sh 머리 주석이 stdout 11줄이라 말한다(실제 출력과 같은 수)"
+}
+
+for c in case_readme_one_pass case_readme_limits_one_pass case_readme_no_intent_critic_sections case_review_diff_header_count; do
   "$c"
 done
 finish

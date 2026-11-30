@@ -126,7 +126,6 @@ quality-gates/
 
 `quality-pipeline` skill은 `cost_class: variable` — 리뷰어는 시작 구성(code-reviewer · security-reviewer · codex + 신호에 맞는 조건부 + 재비판)에 모델이 근거를 적어 더한 리뷰어가 얹히고 상한은 없으며, 비용은 diff 크기에 따라 달라진다 — 리뷰는 한 번 지나고 끝난다. trivia 로 닫힌 실행은 리뷰어를 부르지 않는다.
 
-
 트리거 조건과 override flag는 아래 「쓰는 법」 · 「범위」 절 참고.
 
 ### Codex reviewer cost
@@ -395,7 +394,7 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 - **Python 3** — 스킬이 부르는 `scripts/*.py` 는 사용자의 `python3` 로 돈다. 이 플러그인에는 훅이 없어
   devbrew 의 출하 Python 바닥(루트 README 「Python」)을 집행하는 해석기를 거치지 않는다.
 - **e2e** — `curl`(API 시나리오를 걸을 때 오케스트레이터가 쓴다) · `pgrep` / `ps`(남은 앱 정리)가 필요하다. 웹 화면을 걸으려면 브라우저 자동화 MCP 가 있으면 좋고, 없으면 그 시나리오는 걸을 도구가 없다고 판정 줄에 남는다.
-- **spec-distill** (같은 마켓플레이스, 지휘자 qg 리뷰가 qg 를 부른다) — 두 플러그인을 함께 올린다 — 새 qg 와 옛 지휘자면 지휘자 qg 리뷰가 셀 수 없음으로 끝난다.
+- **spec-distill 과 함께 쓰는 경우** — 두 플러그인을 함께 올린다 — 새 qg 와 옛 지휘자면 지휘자 qg 리뷰가 셀 수 없음으로 끝난다.
 
 | 플러그인 | 필수 | 사용처 | 목적 |
 |---------|------|-------|------|
@@ -524,7 +523,7 @@ state는 Claude Code 세션마다 `.claude/quality-gates/<session-id>/`에 추�
 
 - `result.md` — 로컬 결과. setup 이 frontmatter(session_id · started_at)와 `# qg result` 제목을 쓰고, 파이프라인이 판정 · 지적 · 고칠 목록 · 차등 테스트 절을 덧붙인다([형식](skills/quality-pipeline/references/state-file-format.md)). 옛 판이 남긴 `pipeline.md` 폴더도 GC 가 회수한다.
 - `findings-pre-merge.yaml` — 합성 때 재비판 처분을 반영한 뒤 · 같은 지적을 합치기 전의 지적 목록(`--pre-merge-out`). 판정 계산 뒤에 쓰고, 판정은 이 파일을 읽지 않는다.
-- `review-i1-slot-<리뷰어>-b<B>-t<T>-<칸>.txt` · `intent-slot-<k>-<칸>.md` — 리뷰어 칸에 경로로 싣는 사본. 끝 줄이 호출마다 새 끝 값(`qg-slot-end: …`)이다.
+- `review-i1-slot-<리뷰어>-b<B>-t<T>-<칸>.txt` — 리뷰어 칸에 경로로 싣는 사본. 끝 줄이 호출마다 새 끝 값(`qg-slot-end: …`)이다.
 - `publish-at.txt` — 게시 펜스가 덧붙인 `## 게시` 절의 자리(`<시작 바이트> <길이 바이트>`). 같은 실행에서 다시 돌린 게시 펜스가 그 자리를 바꿔 쓴다.
 - `suite-lock-path.txt` — `--suite-lock` 으로 받은 잠금 자리(한 줄). `setup-qg.sh` 가 시작마다 지우고 인자가 있으면 다시 쓴다.
 - `suite-overlap.txt` — 차등 테스트가 잠금 없이 돈 명령마다 한 줄(`busy\t<주인 이름>\t<잡은 시각>` 또는 `unusable\t-\t-`). 화면의 겹침 줄과 결과 파일의 겹침 줄이 이것을 읽는다.
