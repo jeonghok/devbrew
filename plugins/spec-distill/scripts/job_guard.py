@@ -248,12 +248,13 @@ class _Versions:
 
 def _record_problem(versions, path: str, mine: list, parents: dict, start: list, tip: list, out: Guard):
     """결정 기록은 과제 브랜치의 커밋마다 덧붙이기만이다 — merge 는 부모들의 줄을 차례 그대로 두는지만 본다. 어긴 커밋이
-    있어도 그 변경이 끝에 남지 않았으면(앞 판으로 돌아왔거나 덧붙였던 자기 줄을 지움) 받고 알린다."""
+    있어도 그 변경이 끝에 남지 않았으면 받고 알린다 — 어기기 전 판이 끝의 앞머리로 돌아왔거나, 앞의 어긴 커밋을 그 전
+    판으로 되돌린 커밋이거나, 덧붙였던 자기 줄을 지우기만 했을 때다."""
     if not _appended(start, tip):
         out.problems.append(RECORD_CHANGED % path)
         return
-    bad, touched = [], []
-    for commit in mine:
+    bad, touched, before_bad = [], [], []   # bad · before_bad 는 오래된 것부터
+    for commit in reversed(mine):
         now = versions.at(commit)
         olds = [versions.at(p) for p in parents[commit]]
         olds = [o[1] for o in olds if o is not None]
@@ -266,14 +267,16 @@ def _record_problem(versions, path: str, mine: list, parents: dict, start: list,
         elif olds:
             if now is not None and _appended(olds[0], now[1]):
                 continue
-            undone = _appended(olds[0], tip) or (now is not None and _dropped_own(olds[0], now[1], start, tip))
+            undone = (_appended(olds[0], tip) or (now is not None and _dropped_own(olds[0], now[1], start, tip))
+                      or (now is not None and any(_appended(b, now[1]) for b in before_bad)))
+            before_bad.append(olds[0])
         else:
             continue
         bad.append((commit, undone))
     if not bad:
         return
     if all(undone for _commit, undone in bad):
-        out.notes.append(RECORD_REVERTED % (path, _short(bad[-1][0]), _short((touched or [bad[0][0]])[0])))
+        out.notes.append(RECORD_REVERTED % (path, _short(bad[0][0]), _short((touched or [bad[-1][0]])[-1])))
     else:
         out.problems.append(RECORD_CHANGED % path)
 

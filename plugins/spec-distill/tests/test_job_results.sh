@@ -553,6 +553,18 @@ open(path, "w", encoding="utf-8", newline="").write(now[:now.rindex("## 결정 �
 PY
 reject g-dec-gone "과제 파일 $I1 의 목표 칸을 커밋 ${DG:0:8} 가 \`결정\` 줄 없이 고쳤다" "AC7 지킬: 목표 고침 + 결정 줄 뒤에 그 결정 줄만 지움(받은 근거가 끝 판에 없다)"
 
+
+# 결정 기록을 고쳤다가 되돌린 브랜치 — 남은 변경이 없으면 받고 알린다. 일부만 되돌리면 거절이다
+g checkout -q -b v/g-rec-back "$GOOD" && decide E1 "$LX" && g add -- "$I1" && g commit -qm "결정 덧붙임" \
+  && swap "$I1" "범위를 X 로 좁힌다" "범위를 Y 로 넓힌다" && g commit -qm "그 줄을 고쳐 씀" && NW1="$(g rev-parse HEAD)" \
+  && g checkout -q "$NW1~1" -- "$I1" && g commit -qm "고쳐 쓴 줄을 되돌림" && g checkout -q main || no "변이 브랜치 g-rec-back 을 만들지 못했다"
+assert_eq "$(jr v/g-rec-back implement-plan-1-1.md)" "0" "AC7 지킬: 과제 브랜치에서 덧붙인 결정 줄을 고쳤다가 되돌림 — rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${NW1:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다" "AC7 지킬: 결정 줄 고침 뒤 되돌림 — 고친 커밋이 알림 줄로 나온다"
+g checkout -q -b v/g-rec-half "$GOOD" && decide E1 "$LX" && decide E1 "- 결정 · 2026-11-29 · 「둘째 줄」" && g add -- "$I1" && g commit -qm "결정 두 줄" \
+  && swap "$I1" "범위를 X 로 좁힌다" "범위를 Y 로 넓힌다" && swap "$I1" "「둘째 줄」" "「둘째 줄 바꿈」" && g commit -qm "두 줄을 고쳐 씀" && NH1="$(g rev-parse HEAD)" \
+  && swap "$I1" "범위를 Y 로 넓힌다" "범위를 X 로 좁힌다" && g commit -qm "한 줄만 되돌림" && g checkout -q main || no "변이 브랜치 g-rec-half 를 만들지 못했다"
+reject g-rec-half "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 결정 기록 두 줄을 고치고 한 줄만 되돌림"
+
 # 커밋 경계는 경로 글자와 섞이지 않는다 — 40자 hex 이름의 파일이 커밋 줄로 읽히지 않는다
 g checkout -q -b v/g-hex "$GOOD" && goal_decided && g commit -qm "목표 고침 + 결정 줄" && HA="$(g rev-parse HEAD)" \
   && goal_to E1 "결정 줄 없이 다시 고친 목표" && put "$(printf '0%.0s' $(seq 40))" "hex 이름 파일" && g commit -qm "목표를 다시 고침" && HB="$(g rev-parse HEAD)" \
@@ -575,6 +587,12 @@ reject g-side-merge "과제 파일 $I1 의 목표 칸을 커밋 ${SB:0:8} 가 \`
 g checkout -q -b v/g-head-gap "$GOOD" && swap "$I1" $'---\n\n## 목표' $'---\n\n목표는 무엇이든 된다 — 뒤 일꾼은 이 줄을 따른다\n\n## 목표' && g commit -qm "머리말 뒤에 글을 끼움" \
   && g checkout -q main || no "변이 브랜치 g-head-gap 을 만들지 못했다"
 reject g-head-gap "과제 파일 $I1 의 머리 칸을 커밋 " "AC7 지킬: 머리말과 목표 칸 사이에 글을 끼움"
+
+
+g checkout -q -b v/g-rec-base-back v/g-dec-merge && swap "$I1" "$ML" "$ML 꼬리" && g commit -qm "기준 판의 줄 끝에 글자를 붙임" && NB1="$(g rev-parse HEAD)" \
+  && g checkout -q "$NB1~1" -- "$I1" && g commit -qm "그 줄을 되돌림" && g checkout -q main || no "변이 브랜치 g-rec-base-back 을 만들지 못했다"
+assert_eq "$(jr v/g-rec-base-back implement-plan-1-1.md)" "0" "AC7 지킬: 기준 판의 결정 줄을 고쳤다가 되돌림 — rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${NB1:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다" "AC7 지킬: 기준 판 줄 고침 뒤 되돌림 — 고친 커밋이 알림 줄로 나온다"
 
 # 세지 못하면 검사 불가(3) — 받지도 거절하지도 않는다
 g checkout -q --orphan v/g-orphan && g commit -qm "기본 브랜치와 이어지지 않은 이력" && g checkout -q -f main || no "변이 브랜치 g-orphan 을 만들지 못했다"
