@@ -1,0 +1,202 @@
+---
+name: legacy-names-law1-word
+type: design
+created_at: 2026-11-30
+next_phase: superpowers:writing-plans
+source_intent: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/E1.md
+roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.md
+---
+
+# 정해진 수리 둘 — 옛 이름 지우기와 Law 1 낱말 · Design
+
+> 유예가 지난 옛 스크립트 이름 둘을 받는 갈래를 지우고, CLAUDE.md Law 1 문장의 낱말 하나를 철학 문서와 맞춘다. 이슈 #337 후속 수리 로드맵의 첫 에픽(E1)이다.
+
+## Context / Why
+
+- 사용자는 이슈 #337(앞단 로드맵 끝의 후속 수리)을 닫으려 한다(C1 · S1). 그 가운데 둘은 컨텍스트 쌓기에서 이미 「지운다」 · 「맞춘다」 로 정했다(C10 · S4, C11 · S5).
+- 옛 이름 둘 — `state_path.py` 의 하위 명령 `interview-state` 와 `repo_defaults.py get` · `check-path` 의 키 인자 `interview_dir` — 은 9.3.0 판에서 한 번 지웠다가(그때는 종료 코드 2), 9.3.4 판이 「한 판 동안」 다시 받게 하고 「다음 minor 판에서 지운다」 고 알렸다(RC1). 그 뒤로 판이 넷(10.0.0 · 10.1.0 · 10.2.0 · 10.3.0) 나왔고 지우지 않았다(RC2 — 묶음은 셋으로 적었고 설계 전 재확인에서 하나 늘었다). 알림 글은 지금도 「다음 minor 판에서 지운다」 고 말해 사실과 다르다(RC129).
+- CLAUDE.md Law 1 문장은 「인터뷰 brief 는」 이라 쓰고 철학 문서의 같은 문장은 「context brief 는」 이라 쓴다(RC22). 이름이 바뀐 뒤 CLAUDE.md 만 옛 낱말로 남았다.
+
+## Goals
+
+- 옛 이름 둘을 받는 갈래를 지운다 — 옛 이름으로 부르면 다른 모르는 이름과 똑같이 거절된다.
+- 그 갈래에만 쓰이던 알림 글과 옛 키 인자의 출처 줄(RC116)이 함께 사라진다.
+- CLAUDE.md Law 1 문장의 「인터뷰 brief」 가 「context brief」 가 된다.
+
+## Non-goals
+
+- 설정 파일(`.devbrew.md`)의 옛 키 `interview_dir` 읽기 — 그대로 둔다(RC5).
+- 옛 종류 글자(`type: interview-state` 등) · 옛 꼴 파일 이름 · 옛 머리 키를 읽는 길 — 그대로 둔다(RC236 · K6).
+- 그 밖의 스크립트 수리 — 같은 로드맵의 E6 이 한다.
+- CLAUDE.md 의 다른 「인터뷰」 한 곳(런타임 상태 문단의 「④ 인터뷰처럼 세션을 넘어 …」) — Law 1 문장 밖이라 손대지 않는다. 표준 용어를 맡은 다른 로드맵(`2026-11-29-obvious-tradeoff-text-brief` 의 E6)이 CLAUDE.md 를 예약했다.
+
+## Anti-goals
+
+- 옛 이름을 알아보고 「새 이름을 쓰라」 고 안내하는 갈래를 새로 두는 것 — 옛 이름을 알아보는 코드가 남으면 지운 것이 아니다.
+- `legacy_names.py` 의 상수(`OLD_KIND` · `OLD_SETTING_KEY` · `OLD_DEFAULT_DIR` · `OLD_TAIL`)를 지우는 것 — 옛 기록을 읽는 길이 함께 끊긴다(K6).
+
+## Constraints
+
+- **받는 갈래만 지운다**(C10 · K6). 옛 하위 명령 이름은 옛 종류 글자와 같은 상수에서 나오므로(`OLD_STATE_COMMAND = OLD_KIND[CONTEXT_STATE]`) 지우는 것은 그 별칭 한 줄이고 `OLD_KIND` 는 둔다.
+- **다른 로드맵이 예약한 파일은 알리고 고친다. 열린 PR 이 바꾸는 파일만 그 PR 머지 뒤로 미룬다**(C13 · S8).
+  - 예약: `repo_defaults.py`(지휘 맥락 경제 로드맵 E4 — RC207) · `CLAUDE.md`(같은 로드맵 R5 — RC204, 화면 글 로드맵 E6).
+  - 열린 PR(2026-11-30 21:24 기준): #362 가 Law 1 시험 파일을, #357 · #360 이 spec-distill 의 CHANGELOG 와 `plugin.json` 을 바꾼다. 스크립트 셋과 그 시험 둘을 바꾸는 열린 PR 은 없다.
+- **시험의 확인을 지우거나 줄이는 변경은 PR 마다 표 하나로 사용자 승인을 받은 뒤 커밋한다**(`docs/testing.md` 「지우기 · 합치기 · 줄이기의 승인과 기록」).
+- 판 번호 · 테스트 명령 · 기본 브랜치는 박지 않는다 — 구현 때 `plugin.json` 과 레포 설정(`repo_defaults.py get`)에서 읽는다.
+
+## Approaches
+
+| 길 | 얻는 것 | 내주는 것 |
+|---|---|---|
+| A. 갈래를 통째로 지우고 옛 이름은 모르는 이름과 똑같이 거절(고름) | 9.3.0 때의 동작으로 돌아간다. 옛 이름을 알아보는 코드가 남지 않는다 | 옛 이름으로 부른 사람은 「새 이름」 안내 없이 종료 코드 2 만 본다 — 지금 부르는 곳은 시험뿐이다(RC238 · RC128) |
+| B. 갈래는 지우되 옛 이름이면 안내 한 줄을 내고 거절 | 옛 이름을 쓴 사람이 새 이름을 바로 안다 | 옛 이름을 알아보는 갈래가 남아 「지운다」 가 아니다. 다음에 또 지울 것이 생긴다 |
+| C. Law 1 낱말까지 한 PR 로 묶고 열린 PR #362 를 기다린다 | PR 이 하나다 | 낱말 하나 때문에 옛 이름 지우기가 서고, 이 에픽에 기대는 E3 · E6 이 함께 선다 |
+
+사용자가 A 를 골랐다(2026-11-30 「그래」 — Law 1 낱말은 #362 가 머지돼 있으면 같은 PR 에, 아니면 뒤따르는 한 낱말 PR 로).
+
+## 설계
+
+### 1. 옛 이름 갈래 지우기
+
+- `plugins/spec-distill/scripts/state_path.py`
+  - `main` 의 옛 이름 갈래(`old_name = sub == OLD_STATE_COMMAND` 와 그 아래 알림 · 바꿔치기)를 지운다. 지운 뒤 `interview-state` 는 맨 끝의 「모르는 하위 명령」 길로 떨어져 종료 코드 2 다.
+  - `context-state` 갈래가 넘기던 `old=old_name` 을 지운다. `interview_state_path` 의 `old` 매개변수는 다른 부르는 곳이 없으면 그 매개변수와 그것만 타던 갈래도 지운다 — 부르는 곳은 계획의 첫 과제가 다시 센다.
+  - `rename_notice` · `OLD_STATE_COMMAND` 의 import 를 지운다.
+- `plugins/spec-distill/scripts/repo_defaults.py`
+  - `_old_key_argument` 와 `main` 의 `old_key` 갈래 셋(레포 밖 `get` · 값 내기 · `check-path` 판정)을 지운다. 옛 키 인자의 출처 줄(RC116)은 그 갈래와 함께 사라진다.
+  - 지운 뒤 `get interview_dir` · `check-path interview_dir …` 은 argparse 의 `choices` 가 거절해 종료 코드 2 다.
+  - 설정 파일의 옛 키를 읽는 길(`merge_layers` · `intent_dirs` · `_old_folder_verdict`)은 손대지 않는다.
+- `plugins/spec-distill/scripts/legacy_names.py`
+  - `rename_notice` 와 `OLD_STATE_COMMAND` 를 지운다. 나머지 상수와 함수는 그대로다.
+
+### 2. 시험
+
+- `plugins/spec-distill/tests/test_state_path.sh` — 옛 하위 명령이 「옛 꼴 경로를 낸다 · 알림을 낸다」 는 확인 묶음을 「종료 코드 2 · 경로를 내지 않는다」 는 확인으로 바꾼다. 새 이름의 양의 짝과 「usage 줄에 옛 하위 명령이 없다」 는 둔다.
+- `plugins/spec-distill/tests/test_repo_defaults_git.sh` — 옛 키 인자가 「옛 의도 폴더를 낸다 · 알린다 · 그 폴더로 잰다」 는 확인들을 「`get` · `check-path` 둘 다 종료 코드 2」 로 바꾼다. 설정 파일의 옛 키를 읽는 확인(옛 키만 있을 때 · 두 키가 함께 있을 때의 새 키 인자 호출)은 둔다.
+- 바뀌는 확인은 「받는다」 가 사라지고 「거절한다」 가 들어오는 것이다. 사라지는 확인을 `docs/testing.md` 의 다섯 칸 표로 만들어 사용자 승인을 받은 뒤 커밋하고, PR 본문에 그 표를 싣고, `docs/removed-tests.md` 에 줄을 남긴다.
+
+### 3. 판 · 변경 기록
+
+- spec-distill 의 판을 minor 로 올린다 — 9.3.4 가 「다음 minor 판」 이라 알렸고, 9.3.0 이 같은 것을 지울 때도 minor 였다. 번호는 구현 때 기본 브랜치의 `plugin.json` 에서 읽어 잡는다(다른 열린 PR 이 먼저 머지되면 다시 잡는다).
+- `CHANGELOG.md` 의 그 판 `### Removed` 에 두 이름과 대신 쓸 이름(`context-state` · `intent_dir`), 그리고 설정 파일의 옛 키는 그대로 읽는다는 것을 적는다.
+
+### 4. Law 1 낱말
+
+- `CLAUDE.md` Law 1 문장의 「인터뷰 brief 는」 을 「context brief 는」 으로 바꾼다. 한 낱말이다.
+- 그 문장을 무는 시험(`plugins/quality-gates/tests/test_governance_no_capability_caps.sh`)은 지금 두 낱말을 따로 박고 있고(RC45), 열린 PR #362 가 그 두 줄을 낱말 없이 뒤 구절(「`check_brief.py` 가 구조로 막는다」)만 보게 고친다.
+- 구현이 이 과제에 닿았을 때의 갈래:
+  - #362 가 머지돼 있으면 — 같은 PR 에서 CLAUDE.md 만 고친다. 시험은 고치지 않는다.
+  - #362 가 아직 열려 있으면 — 이 PR 에는 싣지 않는다. #362 머지 뒤 한 낱말 PR 로 따로 낸다(한 문장으로 설명되는 변경이라 설계 · 계획 없이 간다). 지휘자가 그 일을 로드맵 밖 작업으로 적어 두고, 이슈 닫기 회계(E8)는 그 PR 까지 끝난 뒤에 연다.
+  - #362 가 머지되지 않고 닫혔으면 — CLAUDE.md 와 그 시험의 CLAUDE.md 쪽 한 줄을 같은 커밋에서 고친다(묶음의 원래 풀이).
+
+## 있는 것 검토
+
+- 찾은 곳: 레포 안 — 지울 이름을 쓰는 줄 전부(`git grep` 으로 스크립트 · 시험 · skill 글 · README), 9.3.0 · 9.3.4 의 변경 기록, 열린 PR 넷의 바뀐 파일 목록.
+- 찾은 후보와 고른 것:
+  - `state_path.py` 에 이미 있는 「모르는 하위 명령」 길(종료 코드 2) — 그대로 쓴다.
+  - Python argparse 의 `choices` 거절(종료 코드 2) — 그대로 쓴다. 이미 쓰는 플랫폼 기본 기능이다.
+  - 9.3.0 판이 같은 이름을 지웠을 때의 동작(변경 기록의 `### Removed`) — 방식을 그대로 따른다.
+- 바깥은 찾지 않았다 — 있는 갈래를 지우는 일이라 들이거나 감쌀 것이 없다.
+- 직접 만드는 것: 없음.
+- 승인: 위 둘(있는 거절 길을 그대로 쓴다 · 안내 갈래를 새로 두지 않는다)은 2026-11-30 설계 대화에서 사용자가 「그래」 로 승인했다.
+
+## 상류 · 하류 연계
+
+- **받는 곳**: 에픽 묶음 `docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/E1.md`.
+- **넘기는 곳**:
+  - E3(보안이 민감한 몫) · E6(스크립트 수리) — 옛 이름 갈래가 빠진 `state_path.py` · `repo_defaults.py` · `legacy_names.py` 위에서 고친다. 둘 다 이 에픽의 머지를 기다린다.
+  - E8(이슈 닫기 회계) — 끝난 항목 넷을 넘긴다: 옛 하위 명령 · 옛 키 인자 · 옛 키 인자의 출처 줄 · Law 1 낱말. Law 1 낱말이 따로 PR 로 가면 그 PR 번호도 넘긴다.
+- **되돌아오는 길**: 옛 이름으로 부르는 사용자가 나타나면 변경 기록의 `### Removed` 가 대신 쓸 이름을 알린다. 옛 이름을 되살리는 것은 새 결정이다.
+- **같은 상태를 읽는 다른 표면**: 설정 파일의 옛 키 · 옛 꼴 파일 · 옛 종류 글자를 읽는 길은 이 에픽이 건드리지 않는다 — 그 확인들(`test_repo_defaults.py` · `test_legacy_names.py` · `test_interview_state.py` 등)이 그대로 통과해야 한다.
+- **다른 로드맵과 닿는 곳**: 「Constraints」 의 예약 둘과 열린 PR 셋. PR 을 열 때 지휘자가 예약한 로드맵에 알린다. spec-distill 의 판 번호는 #357 · #360 과 겹칠 수 있다 — 먼저 머지되는 쪽이 번호를 갖는다.
+
+## 테스트할 자리
+
+| 자리 | 확인할 동작 | 잡는 것 · 못 잡는 것 | 테스트 파일 |
+|---|---|---|---|
+| `state_path.py` 명령줄 — 옛 하위 명령 `interview-state` | 종료 코드 2 이고 경로를 내지 않는다 | 잡는 것: 옛 이름을 다시 받는 회귀 · 못 잡는 것: 옛 종류 글자를 읽는 길(다른 시험이 지킨다) | `plugins/spec-distill/tests/test_state_path.sh` |
+| `repo_defaults.py get` · `check-path` — 옛 키 인자 `interview_dir` | 둘 다 종료 코드 2 | 잡는 것: 옛 키 인자를 다시 받는 회귀 · 못 잡는 것: 설정 파일의 옛 키 읽기(같은 파일의 다른 확인이 지킨다) | `plugins/spec-distill/tests/test_repo_defaults_git.sh` |
+
+Law 1 낱말은 새 시험을 더하지 않는다 — 그 문장을 무는 시험이 이미 있고, #362 뒤에는 낱말과 무관하게 통과한다.
+
+## Acceptance Criteria
+
+- **AC1** — `state_path.py interview-state --topic <t> --date <d> --cwd <dir>` 가 종료 코드 2 로 끝나고 표준 출력에 경로를 내지 않는다.
+- **AC2** — `repo_defaults.py get interview_dir` 와 `repo_defaults.py check-path interview_dir <경로>` 가 종료 코드 2 로 끝난다.
+- **AC3** — 설정 파일에 옛 키 `interview_dir` 만 있는 레포에서 `repo_defaults.py get intent_dir` 가 그 값을 내고, 옛 종류 글자 · 옛 꼴 이름을 읽는 기존 확인이 모두 통과한다.
+- **AC4** — spec-distill 의 scripts 폴더에 `rename_notice` · `OLD_STATE_COMMAND` · `_old_key_argument` 가 없고 「다음 minor 판에서 지운다」 는 글자가 없다.
+- **AC5** — 사라지는 시험 확인의 표를 사용자가 승인한 뒤에 그 커밋이 만들어졌고, PR 본문에 그 표가 있고, `docs/removed-tests.md` 에 그 줄이 있다.
+- **AC6** — spec-distill 의 판이 minor 로 올랐고, 변경 기록의 그 판 `### Removed` 에 두 이름 · 대신 쓸 이름 · 「설정 파일의 옛 키는 그대로 읽는다」 가 있다.
+- **AC7** — CLAUDE.md Law 1 문장이 「context brief 는 `check_brief.py` 가 구조로 막는다」 를 담는다 — 이 PR 에서, 또는 「설계」 4 의 갈래대로 뒤따르는 PR 에서. 어느 쪽인지 PR 본문에 적는다.
+- **AC8** — 레포 설정의 테스트 명령으로 돌린 스위트에 이 변경이 만든 새 실패가 없다.
+
+## Files to Modify
+
+- `plugins/spec-distill/scripts/state_path.py` · `repo_defaults.py` · `legacy_names.py`
+- `plugins/spec-distill/tests/test_state_path.sh` · `test_repo_defaults_git.sh`
+- `plugins/spec-distill/CHANGELOG.md` · `plugins/spec-distill/.claude-plugin/plugin.json`
+- `docs/removed-tests.md`
+- `CLAUDE.md`(갈래에 따라 이 PR 또는 뒤따르는 PR) · `plugins/quality-gates/tests/test_governance_no_capability_caps.sh`(#362 가 닫혔을 때만)
+
+## Verification Plan
+
+- 시험 둘을 먼저 고쳐 실패를 본다(옛 이름이 아직 받아지므로 「거절한다」 확인이 빨갛다) → 갈래를 지워 통과를 본다.
+- spec-distill 의 Python 시험과 셸 시험 가운데 `legacy_names` · `repo_defaults` · `state_path` · `interview_state` 를 타는 것을 돌린다.
+- 머지 전 스위트 대조는 지휘자가 레포 설정의 테스트 명령으로 한 번 돌린다.
+- AC4 는 `git grep` 으로 확인한다.
+
+## Rejected Alternatives
+
+- 「Approaches」 의 B · C.
+- 상수째 지우기 — 옛 종류 글자와 설정 파일의 옛 키 읽기가 같은 상수를 쓴다(K6 · RC236).
+- 판을 major 로 올리기 — 미리 알린 지우기이고 알림이 minor 라 했다. 호출 이름(slash 명령 · skill 이름)의 변경이 아니다.
+
+## 번호 대조
+
+| 번호 | 반영/기각 | 자리 또는 이유 |
+|---|---|---|
+| C1 | 반영 | Context / Why |
+| C10 | 반영 | 설계 1 · AC1 · AC2 · AC4 |
+| C11 | 반영 | 설계 4 · AC7 |
+| C13 | 반영 | Constraints · 설계 4 · 상류 · 하류 연계 |
+| OQ4 | 반영 | 해결된 질문 — 설계 1 |
+| OQ5 | 반영 | 해결된 질문 — 설계 4 |
+| OQ10 | 반영 | 해결된 질문 — Constraints |
+| RC1 | 반영 | Context / Why |
+| RC2 | 반영 | Context / Why — 재확인: 지금은 10.3.0 까지 나왔다 |
+| RC5 | 반영 | Non-goals · AC3 |
+| RC22 | 반영 | 설계 4 |
+| RC45 | 반영 | 설계 4 — 재확인: 열린 PR #362 가 그 두 줄을 고친다 |
+| RC116 | 반영 | 설계 1 — 갈래와 함께 사라진다 |
+| RC125 | 반영 | 설계 1 — 지금 자리는 `state_path.py` 줄 436 |
+| RC127 | 반영 | 설계 1 — 지금 자리는 `repo_defaults.py` 의 `_old_key_argument`(줄 644–661) |
+| RC128 | 반영 | 설계 2 |
+| RC129 | 반영 | 설계 1 — `rename_notice` 를 지운다 |
+| RC204 | 반영 | Constraints · 상류 · 하류 연계 |
+| RC207 | 반영 | Constraints · 상류 · 하류 연계 |
+| RC228 | 반영 | 설계 3 — 재확인: 지금 판은 10.3.0 이고 번호는 구현 때 읽는다 |
+| RC236 | 반영 | Constraints · Anti-goals |
+| RC238 | 반영 | Approaches · 설계 2 |
+| K6 | 반영 | Constraints · Anti-goals · AC3 |
+| K10 | 반영 | 설계 전 재확인에서 달라진 것 둘(판 10.3.0 · #362)을 Context 와 설계 4 에 실었다 |
+| S1 | 반영 | Context / Why |
+| S4 | 반영 | 설계 1 |
+| S5 | 반영 | 설계 4 |
+| S8 | 반영 | Constraints |
+
+## 미룸
+
+미룬 것 없음.
+
+## Metadata
+
+- 에픽: E1 · 로드맵 `docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.md`
+- 브랜치: 로드맵 블록의 `브랜치:` 값
+- 크기: 작은 변경 — 스크립트 셋에서 갈래를 지우고 시험 둘을 고친다
+- 닿는 플러그인: spec-distill(판 올림) · quality-gates(테스트 폴더만 — 판 올림 없음)
+
+## 지휘 기록
+
+- 흐름 · 2026-11-30 · 설계 흐름(기본) — 사용자가 설계 대화에서 접근 A 를 골랐다(「그래」)
+- 기본값과 다르게 · 2026-11-30 · 에픽 worktree 를 따로 만들지 않고 지휘 세션의 worktree 에서 에픽 브랜치를 만들었다 — 격리된 세션의 셸이 자기 worktree 밖에 쓰는 worktree 만들기를 거절했다. 담당자를 보낼 때는 이 worktree 에서 브랜치를 놓는다
+- 기본값과 다르게 · 2026-11-30 · 설계문서 점검(builder check)을 돌리지 않았다 — 작은 변경이라 brainstorming 의 짧은 설계 길을 탔다. spec 리뷰는 그대로 거친다
