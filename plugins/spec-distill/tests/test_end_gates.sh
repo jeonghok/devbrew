@@ -40,8 +40,9 @@ B2="$(win "$FIN" '^#### B-2' '^#### ')"; B3="$(win "$FIN" '^#### B-3' '^#### ')"
 [ -n "$B2" ] && [ -n "$B3" ] && ok "양성 대조: B-2 · B-3 를 떴다" || no "B-2 · B-3 부재"
 # AC21 — 분해된 일의 이름 · 하나짜리 이름 그대로 · /compact 가 ①(권장)
 assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 없음 | 확정하고 /compact 후 brainstorming (권장) | 확정하고 /new 후 brainstorming |' "AC21: 하나짜리 brief 이름 그대로"
-assert_contains "$B2" '| 분해된 일 | 확정하고 /compact 후 로드맵 잡기로 (권장) | 확정하고 /new 후 로드맵 잡기로 |' "AC21 · AC5: 분해된 일은 로드맵 잡기로"
-assert_contains "$B2" '| 로드맵 잡기 — 결과물을 읽어 에픽 표를 짜고 로드맵을 만든다 |' "AC5: 분해된 일의 다음 단계 칸이 로드맵 잡기를 말한다"
+assert_contains "$B2" '**나눈 일 — 이어 가는 게이트(선택지 셋).**' "AC5: 나눈 일은 이어 가는 게이트 문단으로 묻는다"
+assert_contains "$B2" '「확정하고 이어서 로드맵 잡기 (권장)」' "AC5: 나눈 일의 첫 선택지는 확정하고 이어서 로드맵 잡기"
+assert_not_contains "$B2" '확정하고 /compact 후 로드맵 잡기로' "AC5: 옛 「확정하고 /compact 후 로드맵 잡기로」 이름이 없다(양성 짝: 위 단언)"
 assert_not_contains "$B2" '후 지휘자로' "AC5: 이름 표에 옛 「지휘자로」 이름이 없다(양성 짝: 위 단언)"
 # AC23 — 둘째 질문이 있으면 단계 안 가리키는 이름 · 정본을 가리킴 · 제안 없으면 없음 · 분해된 일엔 없음
 assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 있음 | 확정하고 /compact 후 다음 단계로 (권장) | 확정하고 /new 후 다음 단계로 |' "AC23: 둘째 질문이 있으면 단계를 가리키지 않는 이름"
@@ -74,7 +75,7 @@ for lit in 'confirmed 항목은 근거 있으면 보고 후 재결정 가능, �
   assert_contains "$CMS" "$lit" "F4 AC3: 공통 지시 절 «${lit}»"
   assert_not_contains "$NEWP" "$lit" "F4 AC3: 「다른 다음 단계의 줄」 문단에는 글자로 없다 «${lit}»"
 done
-assert_contains "$SAMEP" '「같은 턴에서 호출하지 말 것」은 그 줄이 부르는 skill(로드맵 잡기 · 고른 skill) 모두에 선다.' "AC23: 같은 턴 금지가 로드맵 잡기 · 고른 skill 모두에 선다"
+assert_contains "$SAMEP" '「같은 턴에서 호출하지 말 것」은 압축 게이트(하나짜리 brief)에만 선다' "AC23: 같은 턴 금지는 압축 게이트(하나짜리 brief)에만 선다"
 EH="$SD/references/epic-handoff.md"; TPL="$SD/templates/interview-brief-template.md"; SKI="$SD/skills/context-build/SKILL.md"
 nsl() { awk -v m="$2" '$0==m{f=1;next} f&&NF{print;exit}' "$1"; }
 BL="$(nsl "$FIN" '**다음 세션 줄 — ①/② 공통**')"; EL="$(nsl "$EH" '**에픽 넘김 줄**')"
@@ -266,7 +267,7 @@ grep -qF '하나짜리 brief 에서도' "$RD" && no "README: 옛 「에서도」
 CB_SKILL="$SKI"
 FINT="$(cat "$FIN")"
 for lit in '/spec-distill:roadmap-draft @<결과물 절대경로>' \
-           '끝 질문의 어느 갈래로 끝나든 커밋했으면 로드맵 잡기 줄을 낸다' \
+           '로드맵 잡기를 같은 턴에 부르지 않고 끝나는 갈래' \
            '손으로 커밋할 파일 목록과 함께 로드맵 잡기 줄을 내고 「커밋한 뒤 입력하라」 고 알린다' \
            'python3 "$SD/scripts/roadmap_write.py" check --brief' \
            '숨은 가정 · 실패 양식 · 리뷰 참고 순으로 K1 부터 매긴다'; do
