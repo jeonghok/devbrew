@@ -727,6 +727,17 @@ g checkout -q -b v/g-q4 "$GOOD" && dec "A 줄" && g commit -qm "A" && Q4A="$(g r
   && { g merge -q --no-ff --no-commit v/g-q4-side > /dev/null 2>&1; swap "$I1" "「A 줄」" "「A2 줄」"; } && g commit -qm "merge 안에서 A→A2" \
   && setrec "$(dl "A2 줄")" "$(dl "A 줄")" "$(dl "S 줄")" && g commit -qm "A 를 A2 뒤에 끼움" && g checkout -q main || no "변이 브랜치 g-q4 를 만들지 못했다"
 reject g-q4 "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: merge 가 새로 쓴 줄(A2)은 정당하지 않다 — 뒤에 A 를 끼워 넣어도 거절(Q4)"
+g checkout -q -b v/g-dupmerge "$GOOD" && dec "A 줄" && dec "X 줄" && g commit -qm "A · X" && DMA="$(g rev-parse HEAD)" \
+  && setrec "$(dl "A 줄")" "$(dl "A 줄")" "$(dl "X 줄")" && g commit -qm "A 를 겹쳐 둠" \
+  && g checkout -q -b v/g-dupmerge-side "$DMA" && put src/e1/dupmerge.txt "옆" && g commit -qm "옆 갈래" \
+  && g checkout -q v/g-dupmerge && g merge -q --no-ff --no-edit v/g-dupmerge-side && g checkout -q main || no "변이 브랜치 g-dupmerge 를 만들지 못했다"
+reject g-dupmerge "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 위반이 겹쳐 둔 줄은 다른 부모의 L 에 같은 글자가 있어도 merge 의 L 에 들지 않는다"
+g checkout -q -b v/g-mnew "$GOOD" && dec "A 줄" && g commit -qm "A" && MNA="$(g rev-parse HEAD)" \
+  && g checkout -q -b v/g-mnew-side "$MNA" && put src/e1/mnew.txt "옆" && g commit -qm "옆 갈래" && g checkout -q v/g-mnew \
+  && { g merge -q --no-ff --no-commit v/g-mnew-side > /dev/null 2>&1; dec "N 줄"; } && g commit -qm "merge 안에서 N 을 씀" && MNM="$(g rev-parse HEAD)" \
+  && dropline "$(dl "N 줄")" && g commit -qm "N 을 지움" && g checkout -q main || no "변이 브랜치 g-mnew 를 만들지 못했다"
+assert_eq "$(jr v/g-mnew implement-plan-1-1.md)" "0" "AC7 지킬: merge 가 새로 쓴 줄을 뒤 커밋이 지움 — rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${MNM:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다" "AC7 지킬: 새 줄을 쓴 merge 가 알림의 첫 커밋이다"
 g checkout -q -b v/g-mrev "$GOOD" && dec "A 줄" && g commit -qm "A" && MRA="$(g rev-parse HEAD)" && swap "$I1" "「A 줄」" "「A2 줄」" && g commit -qm "A→A2" && MRB="$(g rev-parse HEAD)" \
   && g checkout -q -b v/g-mrev-side "$MRA" && put src/e1/mrev.txt "옆 갈래" && g commit -qm "옆 갈래" && g checkout -q v/g-mrev \
   && { g merge -q --no-ff --no-commit v/g-mrev-side > /dev/null 2>&1; swap "$I1" "「A2 줄」" "「A 줄」"; } && g commit -qm "merge 안에서 A2→A 로 되돌림" && MRM="$(g rev-parse HEAD)" \
