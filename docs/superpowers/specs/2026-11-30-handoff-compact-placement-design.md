@@ -118,7 +118,8 @@ A 는 이미 있는 「여기서 계속」 길(압축 없이 이 세션에서 �
 
 ### 6. 판 · 기록
 
-- spec-distill `plugin.json` 판을 minor 로 올린다(10.1.0 → 10.2.0, 설계자 판단 — 게이트 선택지가 바뀌지만 호출 이름은 그대로라 major 가 아니다).
+- spec-distill `plugin.json` 판을 머지 시점 기본 브랜치의 판에서 minor 로 올린다(설계를 쓸 때 10.3.0 → 10.4.0, 설계자 판단 — 게이트 선택지가 바뀌지만 호출 이름은 그대로라 major 가 아니다).
+- 겹침: 진행 중인 로드맵 `2026-11-29-obvious-tradeoff-text-brief` 의 에픽들이 `plugins/spec-distill/skills/` · `references/` 를 경로 예약했다. 이 일은 로드맵 밖이고 고치는 문단(넘김 게이트)이 그 에픽들의 문단(사람에게 쓰는 글 블록 · 지침)과 다르다 — 머지 전에 기본 브랜치를 합치고 충돌을 푼다.
 - CHANGELOG: `Changed` — 넘김 표와 이어 가는 게이트. 재결정 기록 세 칸(원래 / 재결정 / 근거) — 원래: 세 게이트 ① `/compact`(권장)(2026-10-12) · 재결정: 맥락이 바뀌는 넘김에만 `/compact` · 근거: 위 사용자 원문. `Removed` — 이어 가는 게이트의 `/new` 선택지(사용자가 결정한 재건이라 deprecation 창 없음).
 - README 의 흐름 설명에서 넘김 줄을 새 표에 맞춘다.
 
@@ -150,7 +151,7 @@ A 는 이미 있는 「여기서 계속」 길(압축 없이 이 세션에서 �
 - **AC6** roadmap-draft 가 같은 세션 대화를 보탬으로 쓰고, 결과물에 없는 근거는 「대화」 로 밝힌다.
 - **AC7** spec-review(지휘 세션 없음 · 로드맵 에픽 아님): 승인 → 미커밋 확인 → 같은 턴 writing-plans. 지휘 세션 없이 부른 로드맵 에픽의 게이트와 지휘 세션이 돌린 리뷰의 질문은 그대로다.
 - **AC8** 이어 가는 게이트에서 다음 skill 을 부르지 못하거나 고유 단계가 끝나지 않으면 부르지 않고 사유 한 줄 · 다음 세션 줄 · 위치를 보이고 턴을 끝낸다.
-- **AC9** 판 10.2.0 · CHANGELOG(Changed · 재결정 세 칸 · Removed) · README 가 맞춰졌다.
+- **AC9** 판 minor 올림 · CHANGELOG(Changed · 재결정 세 칸 · Removed) · README 가 맞춰졌다.
 - **AC10** spec-distill · shared 스위트가 통과한다.
 
 ## 테스트할 자리
@@ -190,7 +191,7 @@ A 는 이미 있는 「여기서 계속」 길(압축 없이 이 세션에서 �
 
 ## Metadata
 
-- 플러그인: spec-distill (10.1.0 → 10.2.0)
+- 플러그인: spec-distill (머지 시점 판에서 minor — 설계 때 10.3.0 → 10.4.0)
 - 브랜치: `feature/handoff-compact-placement`
 - 크기: 한 계획 — 정본 하나 · skill 넷 · 테스트
 
