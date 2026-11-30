@@ -518,7 +518,8 @@ rm -rf "$STATE_DIR"
 mutant nonblock 'os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_NOFOLLOW", 0)' 'os.O_RDONLY'
 cp "$REAL/state_path.py" "$T/m-nonblock/state_path.py"; mkdir -p "$STATE_DIR"
 mkfifo "$STATE_DIR/2026-10-20-pipe-context.state.md"
-out="$(cd "$W" && timed 5 python3 "$T/m-nonblock/control_plane.py" statusline </dev/null)"
+# 상한은 본 단언의 허용(6초)보다 길다 — 그 안에 끝나는 느린 실행을 멈춤으로 세지 않는다
+out="$(cd "$W" && timed 6.5 python3 "$T/m-nonblock/control_plane.py" statusline </dev/null)"
 assert_eq "$out" "TIMEOUT" "변이 잡힘: 파이프를 막힘 없이 열지 않으면 상태줄이 멈춘다(시간 단언이 RED)"
 rm -rf "$STATE_DIR"
 
