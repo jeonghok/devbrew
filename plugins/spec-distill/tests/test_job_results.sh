@@ -450,6 +450,7 @@ st_job() {  # st_job <이름> [처음 더하는 커밋 전에 돌릴 명령…] 
 JOB=st-ok
 st_job st-ok || no "단순 작업 st-ok 를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"
 calm fix/st-ok "단순 작업 — job new → 커밋 → 결정 기록에 덧붙임(처음 더한 커밋은 고침이 아니다)" implement-1.md
+assert_not_contains "$(cat "$T/out.txt")" "알림: 과제 파일" "AC7 지킬: 단순 작업 — 처음 더한 커밋은 칸을 고친 커밋으로도 알리지 않는다"
 g checkout -q -b v/st-goal fix/st-ok && goal_to st-ok "처음 더한 뒤 고친 목표" && g commit -qm "목표 고침" && g checkout -q main || no "변이 브랜치 st-goal 을 만들지 못했다"
 reject st-goal "과제 파일 $TM/jobs/st-ok/INTENT.md 의 목표 칸을 커밋 " "AC7 지킬: 단순 작업 — 처음 더한 커밋 뒤에 목표를 고침" implement-1.md
 JOB=st-rules
