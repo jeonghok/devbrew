@@ -212,7 +212,7 @@ assert_eq "$(python3 -I "$T/fp.py" "$S" unmarked-adjacent)" "docs/iv/f.audit.md"
 assert_eq "$(python3 -I "$T/fp.py" "$S" marked-missing)" "None" "AC5 짝 표지: 표지가 가리키는 구간이 사본에 없으면 짝이 아니다"
 assert_eq "$(grep -c '^## 3\. 긴 초안' "$O")" "0" "질문 전체 구간은 긴 초안 절 앞에서 끝난다"
 assert_file_has "$O" "## 2. 질문 전체" "질문 전체 구간은 그 절 머리부터다"
-assert_eq "$(tree_of "$W/${RD}t1")" "./intent/original.md" "original 은 original.md 하나만 만든다"
+assert_eq "$(tree_of "$W/${RD}t1")" "$(printf './.gitattributes\n./intent/original.md')" "original 은 original.md 와 .gitattributes 만 만든다"
 assert_eq "$(g status --porcelain -- docs/iv)" "" "original 은 출처 파일을 건드리지 않는다"
 
 # ── 커밋되지 않은 출처 (Review Focus 2) ─────────────────────────────────────────
@@ -359,7 +359,7 @@ tcreate() { (cd "$W" && python3 "$RW" create --layout team --brief docs/iv/t-bri
 ttable "$T/state.md" "$TP1" "$TE1" "$TE2"
 assert_eq "$(tcreate "$T/state.md" "${RD}t1")" "0" "AC3: create --layout team rc 0"
 cp "$T/out.txt" "$T/out.create.txt"
-assert_eq "$(tree_of "$W/${RD}t1")" "$(printf './RULES.md\n./intent/original.md\n./jobs/E1/INTENT.md\n./jobs/E1/results/.gitkeep\n./jobs/E1/sources.md\n./jobs/E2/INTENT.md\n./jobs/E2/results/.gitkeep\n./jobs/E2/sources.md\n./roadmap.md')" "AC3: §11 의 파일(결정 블록은 과제 폴더가 없다)"
+assert_eq "$(tree_of "$W/${RD}t1")" "$(printf './.gitattributes\n./RULES.md\n./intent/original.md\n./jobs/E1/INTENT.md\n./jobs/E1/results/.gitkeep\n./jobs/E1/sources.md\n./jobs/E2/INTENT.md\n./jobs/E2/results/.gitkeep\n./jobs/E2/sources.md\n./roadmap.md')" "AC3: §11 의 파일(결정 블록은 과제 폴더가 없다)"
 assert_eq "$(sed -n 1,5p "$W/${RD}t1/roadmap.md")" "$(printf -- '---\ntype: roadmap\nlayout: team\nsource_brief: docs/iv/t-brief-interview.md\n---')" "AC3: 머리말 layout: team"
 assert_file_has "$W/${RD}t1/roadmap.md" "- 묶음: jobs/E1/sources.md" "블록의 묶음 값이 번호 파일을 가리킨다"
 assert_file_has "$W/${RD}t1/roadmap.md" "에픽마다 과제 폴더의 INTENT.md 를 넘긴다." "로드맵 머리 글이 team 문장이다"
@@ -2046,5 +2046,26 @@ sed "s/@${shape_old} /@${NOSHA} /" "$SRCO" > "$T/src.shape" && cp "$T/src.shape"
 assert_eq "$(srccheck)" "0" "I4 옛 판의 머리가 framing 꼴이었다: 같은 줄이면 rc 0(양성 짝)"
 assert_contains "$(cat "$T/chk.txt")" "알림: " "I4 양성 짝: 이력 알림 줄이 「알림: 」 로 시작한다"
 cp "$T/src.o" "$SRCO"
+
+# ── core.autocrlf 레포 (b4) — 작업 트리 바이트는 필터를 거친 커밋 판과 견준다 ─────────────────────────
+fresh cr
+CR="$T/cr"
+gx "$CR" config core.autocrlf true
+gx "$CR" rm -rq --cached . && gx "$CR" reset -q --hard
+[ "$(grep -c $'\r' "$CR/docs/iv/t-brief-interview.md")" != "0" ] && ok "autocrlf 픽스처: brief 작업 트리에 CR 이 생겼다" || no "autocrlf 픽스처: brief 에 CR 이 없다"
+assert_eq "$(ttc "$CR" "$T/cr.md" "${RD}cr")" "0" "AC6 core.autocrlf: create --layout team rc 0"
+assert_eq "$(cat "$CR/${RD}cr/.gitattributes")" "$(printf 'intent/original.md -text\njobs/**/INTENT.md -text')" "AC6: 팀 폴더에 줄바꿈 변환을 끄는 .gitattributes"
+gx "$CR" add -- "${RD}cr" && gx "$CR" commit -qm cr-team
+rm -rf "$CR/${RD}cr/intent" && gx "$CR" checkout -q -- "${RD}cr"
+assert_eq "$(grep -c $'\r' "$CR/${RD}cr/intent/original.md")" "0" "AC6: 다시 받은 original.md 에 CR 이 없다"
+assert_eq "$( (cd "$CR" && python3 "$S/team_layout.py" check --roadmap "${RD}cr/roadmap.md") >/dev/null 2>&1; echo $?)" "0" "AC6: 다시 받은 뒤 team_layout.py check rc 0"
+# 팀 폴더에 .gitattributes 가 이미 있으면 덮어쓰지 않고, 두 줄이 없을 때만 알린다
+fresh cg
+CG="$T/cg"
+mkdir -p "$CG/${RD}cg" && printf '*.md text\n' > "$CG/${RD}cg/.gitattributes"
+gx "$CG" add -- "${RD}cg" && gx "$CG" commit -qm cg-attr
+assert_eq "$(ttc "$CG" "$T/cg.md" "${RD}cg")" "0" "AC6 있던 .gitattributes: create rc 0"
+assert_eq "$(cat "$CG/${RD}cg/.gitattributes")" "*.md text" "AC6 있던 .gitattributes: 바이트 그대로"
+assert_contains "$(cat "$T/out.txt")" "알림: 팀 폴더의 .gitattributes 가 이미 있어 그대로 뒀다" "AC6 있던 .gitattributes: 두 줄이 없으면 알린다"
 
 finish

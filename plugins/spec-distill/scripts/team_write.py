@@ -112,9 +112,12 @@ def _committed(top: Path, rel: str, W) -> tuple:
         raise W.Refused(UNCOMMITTED % rel)
     if rc != 0 or not _SHA_RE.fullmatch(commit):
         raise W.Refused(NO_COMMIT % (rel, rc, commit[:80]))
-    if team_check.show(top, commit, rel) != work:
+    if team_check.show_filtered(top, commit, rel) != work:   # 작업 트리는 필터를 거친 판 — core.autocrlf 레포에서도 같다
         raise W.Refused(UNCOMMITTED % rel)
-    return commit, work
+    blob = team_check.show(top, commit, rel)   # 사본에 옮기는 바이트는 필터 없는 블롭이다
+    if blob is None:
+        raise W.Refused(NO_COMMIT % (rel, rc, commit[:80]))
+    return commit, blob
 
 
 def _decoded(rel: str, data: bytes, W) -> str:
@@ -287,6 +290,42 @@ def seed_common(top: Path, roadmaps_dir: str, W) -> dict:
     return out
 
 
+GITATTRIBUTES = "intent/original.md -text\njobs/**/INTENT.md -text\n"
+GITATTRIBUTES_FILE = ".gitattributes"
+GITATTRIBUTES_KEPT = ("팀 폴더의 .gitattributes 가 이미 있어 그대로 뒀다 — 줄바꿈 변환을 끄는 두 줄(%s)이 없으면 손으로 더한다"
+                      % " · ".join(GITATTRIBUTES.split("\n")[:2]))
+
+
+def seed_gitattributes(txn, top: Path, team) -> list:
+    """팀 폴더에 `.gitattributes`(줄바꿈 변환을 끄는 두 줄)가 없으면 거래로 쓰고 [] 를 낸다. 있으면 쓰지 않고, 그 파일에 두 줄이
+    다 없을 때만 알림 한 줄을 낸다. 폴더 성분이 링크면 쓰지 않는다(Refused 는 부르는 쪽 검사가 낸다)."""
+    rel = team.path(GITATTRIBUTES_FILE)
+    path = top / rel
+    if not os.path.lexists(str(path)):
+        txn.ensure_dir(path.parent)
+        txn.write(path, GITATTRIBUTES)
+        return []
+    try:
+        have = path.read_text(encoding="utf-8").split("\n") if path.is_file() else []
+    except (OSError, UnicodeDecodeError):
+        have = []
+    if all(line in have for line in GITATTRIBUTES.split("\n")[:2]):
+        return []
+    return [PREFIX + "알림: " + GITATTRIBUTES_KEPT]
+
+
+class _Collect:
+    """거래 대신 쓸 글을 모으는 자리 — create_files 는 거래 밖에서 파일 묶음을 만든다."""
+    def __init__(self, once: dict):
+        self.once = once
+
+    def ensure_dir(self, _path):
+        pass
+
+    def write(self, path, text):
+        self.once[path] = text
+
+
 def _intent_text(template: str, r, roadmap_rel: str) -> str:
     """묶음 행 하나의 INTENT.md 글 — 목표 · 지시 원문(줄 범위) · 하지 않을 것을 행에서 채운다."""
     return team_files.render_intent(template, r.id, team_files.KIND_EPIC, roadmap_rel, team_files.goal_text(r.intent, r.scope),
@@ -322,6 +361,8 @@ def create_files(top: Path, team, rows, idx, title, brief_rel, roadmap_rel, hist
     for path in rewrite:
         _refuse_links(top, path.relative_to(top).as_posix(), W)
     once.update(seed_common(top, team.roadmaps_dir, W))
+    _refuse_links(top, team.path(GITATTRIBUTES_FILE), W)
+    said += seed_gitattributes(_Collect(once), top, team)
     return rewrite, once, said
 
 
@@ -476,11 +517,13 @@ def cmd_original(a, W) -> int:
     added = len(team_files.parse_original(new)) - (len(team_files.parse_original(existing)) if existing else 0)
     said = framing_notice(existing, new)
     shown = []   # 화면 줄은 거래 안에서 계산한다 — 커밋 뒤에는 예외가 날 일을 하지 않는다
+    _refuse_links(top, team.path(GITATTRIBUTES_FILE), W)
     txn = W.Txn()
 
     def body():
         txn.ensure_dir(target.parent)
         txn.write(target, new.decode("utf-8"))
+        said.extend(seed_gitattributes(txn, top, team))
         if roadmap.exists():
             errors, unknown, check_notes = team_check.check_tree(top, team, base)
             if errors:

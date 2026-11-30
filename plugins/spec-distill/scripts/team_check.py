@@ -46,6 +46,12 @@ def show(top, commit: str, rel: str):
     return out if rc == 0 else None
 
 
+def show_filtered(top, commit: str, rel: str):
+    """그 커밋의 파일 바이트를 작업 트리로 내릴 때의 변환(줄바꿈 등)을 거쳐. 그 커밋이나 파일이 없으면 None."""
+    rc, out = git_bytes(top, "cat-file", "--filters", "%s:%s" % (commit, rel))
+    return out if rc == 0 else None
+
+
 def _commit_of(top, ref: str):
     rc, out = git_bytes(top, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
     sha = out.decode("utf-8", "replace").strip()
