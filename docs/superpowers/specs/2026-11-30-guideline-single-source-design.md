@@ -272,8 +272,7 @@ next_phase: superpowers:writing-plans
 | `test_plain_language_block.sh` 에 남은 지침 문장 확인의 정리 | 지침 문장을 고칠 때 함께 다룬다 | E2 |
 | `tools/plain-language/token_boundary.py` 의 측정 본체(블록을 넣기 전 · 뒤 견주기)와 그 README 설명 | 나아졌는지 확인하는 수단을 다시 정하는 일이다 | E7 |
 | 규칙 문서 · reference 의 「규칙 블록」 이라는 부름말 | 용어를 고치는 일이다 | E6 |
-| AC12 설치본 세션 안 확인 셋(실렸다 · 남았다 · 보였다) | 격리 설정 폴더에 로그인이 없어 구현 담당자가 세션을 띄우지 못했다 — 스크립트 수준 확인(실제 파일 · 바이트 같음 · 순서 · 알림 줄)은 했다 | 지휘자 — 머지 전 |
-| AC13 머지 전 전체 스위트 대조 | 지휘자의 잠긴 스위트 대조가 한 번 돈다 | 지휘자 — 머지 전 |
+| AC13 머지 전 전체 스위트 대조 | 지휘자의 잠긴 스위트 대조가 머지 전에 한 번 돈다 | #368 |
 
 ## 번호 대조
 
@@ -361,6 +360,11 @@ next_phase: superpowers:writing-plans
 - spec 승인 · 2026-11-30 · 「승인 — 계획 담당자에게 (권장)」
 - 2026-11-30 · 계획 — 따로 띄운 세션의 담당자 하나(Opus — 설계를 과제로 쪼개는 판단 일). 계획 `docs/superpowers/plans/2026-11-30-guideline-single-source.md`(과제 여덟 · 계획에 없는 AC 없음). 기본 브랜치가 앞서 있어 계획의 첫 과제가 그것을 합친다 — 그 사이 `test_one_pipeline_surface.sh` 의 제목 목록 고정이 기본 브랜치에서 풀려 §5 의 그 항목은 할 일이 없고, 다음 판은 2.0.2 · 6.0.2 · 18.1.2 · 10.4.1 이다. 지침 크기 상한은 공식 문서의 Bash 인라인 상한(약 30,000자) 아래라 16KB 그대로다.
 - 2026-11-30 · 계획 검토 — 계획이 낸 설계에 없던 결정 넷을 지휘자가 질문으로 만들어 여쭸고 사용자가 「그대로 간다 (권장)」 로 답했다(결정 기록 B2). 수용 기준 AC5 와 §3 의 글자를 그 답대로 고쳤다. 실행 방식은 계획이 권한 방식(과제마다 구현 · 리뷰 담당자를 따로 두는 방식)이다.
+- 2026-12-01 · 구현 — 따로 띄운 세션의 담당자 하나(Opus — 계획을 과제마다 나눠 맡기고 결과를 가르는 일). 과제 여덟을 계획이 권한 방식으로 돌았다: 과제 구현 담당자(스크립트와 보안 변이 과제는 Opus, 나머지는 Sonnet) · 과제 리뷰 담당자(Sonnet) · 마지막 전체 리뷰(Fable). 마지막 전체 리뷰가 낸 중요한 지적 하나(테스트의 지침 떼기 도우미가 감시줄 앞으로 샌 끄기 변수 줄을 놓친다)와 작은 지적 셋을 고쳤고 좁은 재리뷰가 다섯 모두 고쳐졌다고 답했다. 판정 열여덟(`## 판정`)은 지휘자가 읽어 모두 설계 안의 것으로 갈랐다 — 수용 기준이나 의도를 바꾸는 것은 없다. 다만 승인받은 지울 테스트 표에 없던 테스트 변경 하나(판정 11 — `test_conducting_interview_stage.sh` 의 「정확히 15줄」 확인을 「양의 정수」 확인으로)는 사용자에게 여쭌다.
+- 2026-12-01 · 기본 브랜치 합침 — 구현이 도는 동안 다른 로드맵의 PR #360 이 먼저 들어와 spec-distill 판이 11.0.0 이 됐다. 이 브랜치의 patch 올림을 10.4.1 에서 11.0.1 로 옮겼다(AC11 은 「patch 하나씩」 이라 글자는 그대로다). 충돌 셋(`plugin.json` · CHANGELOG · `docs/removed-tests.md`)은 두 쪽 기록을 모두 남겨 풀었고, 합친 뒤 이 브랜치가 고친 테스트와 판 · 변경 기록 테스트 16개가 통과했다.
+- 2026-12-01 · 설치본 손 확인(AC12) — 구현 담당자는 격리 설정 폴더에 로그인이 없어 세션 안 확인 셋을 하지 못하고 지휘자에게 넘겼다(스크립트 수준 확인은 했다). 지휘자가 봤다: 실렸다 · 압축 뒤 남았다 · 지침 파일을 뺀 설치본에서 알림이 보였다. 설계의 확인 방법과 다른 점 하나 — 격리 설정 폴더로 세션을 띄울 수 없어, 세션은 평소 설정으로 띄우고 격리 폴더에 깐 설치본(판 11.0.1)을 `--plugin-dir` 로 실었다(세션 기록의 skill 폴더 줄이 그 설치본을 가리킨다). 알림 줄의 끝 문장은 모델이 옮기지 않았고 무엇이 안 됐고 어떻게 고치는지는 그대로 보였다. 기록: 지휘 상태 폴더 `files/report/E1/impl-install-check-leader.md`.
+- 2026-12-01 · 구현 담당자가 본 테스트 실패 — 전체 스위트를 공유 잠금 아래 한 번 돌려 실패 둘을 봤다: plugin-audit 의 `test_default_helper_is_the_sibling_script_not_cwd`(임시 폴더를 레포 밖으로 주면 통과한다 — 담당자에게 준 임시 폴더가 레포 안이었다) · `test_team_review_entry.sh` 의 두 줄(따로 돌리면 52/52). 새 실패인지는 머지 전 스위트 대조가 판정한다.
+- 2026-12-01 · PR #368 를 열었다. 지운 테스트 기록의 PR 번호 자리 둘과 미룸 표의 AC13 받는 곳을 그 번호로 채웠다.
 
 ## 결정 기록
 
@@ -378,3 +382,31 @@ next_phase: superpowers:writing-plans
 | e1b5b3be#r2.1 | 참고(handoff_incomplete) #handoff-context — 본문이 계획에 맡긴 일 하나(사전 검사 줄 출력의 인라인 상한 숫자를 공식 문서에서 확인하고 16KB 상한을 그 아래로 맞추기)가 넘김 절의 「계획이 정할 것」 목록에 빠져 있다. |
 | 9cad9456#r2.1 | 참고(handoff_incomplete) #설계 — shared/README.md 의 style 행을 새 꼴로 고치면 그 행에 「글롭에서 도출」 이라는 글자가 있는지 보는 기존 확인이 실패하는데, 그 테스트 파일이 고칠 테스트 목록과 고칠 파일 표 어디에도 없다. — 고치면: §5 에 한 줄을 더한다 — 「shared/README.md 의 style 행 확인(`plugins/quality-gates/tests/test_governance_no_capability_caps.sh`) — 「글롭에서 도출」 을 찾던 양의 확인을 새 행의 글자(플러그인이 링크로 싣는다는 구절)를 찾게 바꾼다. 사본 수 숫자가 없다는 확인은 그대로 둔다.」 같은 파일을 Files to Modify 표와 Verification Plan 2 의 돌릴 테스트에 넣고, 묶음과 달라진 것의 「`plugins/quality-gates/tests/` 둘」 을 셋으로 고친다. 확인을 바꾸지 않고 지우기로 하면 지울 테스트 표에 행을 더하고 승인을 받는다. |
 - B2 · 결정 · 2026-11-30 · 계획 검토 — 계획이 낸 설계에 없던 결정 넷을 그대로 간다: 사본 블록과 함께 그 바로 뒤 빈 줄 하나도 지운다(AC5) · 0바이트 지침 파일은 읽지 못한 것으로 보고 알림 줄을 낸다(§3) · 알림 줄의 사유 글자는 「없다 · 열지 못했다 · UTF-8 이 아니다 · 너무 크다 · 비어 있다」 다섯이다 · README 한 줄에 그 환경에서는 진입 skill 도 사전 검사를 못 해 멈춘다는 구절을 더한다. 지휘자가 만든 질문의 답이다 — 「그대로 간다 (권장)」
+
+## 판정
+
+### docs/superpowers/plans/2026-11-30-guideline-single-source.md
+
+- Final re-review: 5/5 ADDRESSED; new Minor 3 → parked: commit type of 586dcb37a is test() though docs-heavy — Ruling: leave (no history rewrite allowed; cosmetic); trailers verified by controller on all 12 commits; lead check matches [devbrew-switch] at column 1 only — Ruling: matches the script's own line format (lines always start with prefix) — cost: an indented leak would pass, not producible by the single write path.
+- Ruling: (1) TMPDIR = .../files/tmp/impl-E1 (run order) instead of plan's tmp/plan-E1 — run order is newer and names this session — cost if wrong: baseline files in a different folder, harmless.
+- Ruling: (2) no full suite per task; dispatch says so explicitly; full suite once at end under the lock — run order + leader note — cost if wrong: late detection, conductor comparison still runs.
+- Ruling: (3) per task also run tests that name a changed file (grep tests/ for the changed path or basename); T2 additionally runs the Review Focus corpus tests (shared/tests/test_ask_recommendation.sh, plugins/quality-gates/tests/test_law2_prose.sh, test_no_secret_prompts.py) because the new links enter plugins/*/references/*.md globs — run order line 5 — cost: a few extra minutes.
+- Ruling: (4) PR not opened by me (leader does). removed-tests `PR #<번호>` stays a placeholder; PR-body items go into the result file — run order "PR 은 열지 않는다" — cost: leader fills the number.
+- Ruling: (5) Task 7 — if isolated login needs a human, record what blocked in the result file (not "확인 못 함") and hand to leader — run order leader note — cost: leader does it.
+- Ruling: (6) Task 1 run by the controller (merge + baseline commands, no authored code; a task review of an upstream merge has nothing to judge) — cost if wrong: one unreviewed merge commit, conflicts would have stopped it anyway.
+- Ruling: (7) models — T2–T6 implementers sonnet (multi-step TDD/prose plans), task reviewers sonnet, T7 sonnet, final review fable (SDD: most capable for final review).
+- Ruling: (7b) T2 implementer opus (core script + security mutations, judgment-heavy) — cost: higher spend.
+- Ruling: (8) fix the orphan check in T2 with derived owner evidence (plugin's scripts/entry_preflight.py names "references" + the file) + mutation RED — plan Review Focus / design §5 last line (keep guard, adapt to new shape) — cost if wrong: one test edit the final review may challenge.
+- Ruling: (9) fix the plan-mandated boundary check (add assertion that the 16383-x first line / guide bytes are present) — spec Review Focus 3 says the boundary file 「실린다」; adding an assertion fulfils the plan's intent, contradicts no text — cost: none.
+- Ruling: (10) Minor 1 (orphan evidence = two loose literals; would own plugins/<p>/references/switches.md) folded into the fix round — my Ruling 8 wording caused it; tighten to the joined form `"references", "<f>"` — cost: one line.
+- Ruling: (11) test_conducting_interview_stage.sh 「AC3/C9 양의 짝: 블록 14줄 + 뒤 빈 줄 1」 loses its object once markers are gone. T4 rewrites it (not delete) into the non-vacuity guard it also served — design §5 「표시 줄 처리를 걷는다 · 지키는 것은 그대로」 + plan T3 Step 6 — cost if wrong: leader/user may want it listed in the approval table; flagged here. (After the final review it was reduced to `[[ "$_own" =~ ^[1-9][0-9]*$ ]]` and got a docs/removed-tests.md line, 판정 바꾸기.)
+- Ruling: (12) Task 7 run by the controller — measurement only, no authored code — cost if wrong: no task review of a measurement record.
+- Ruling: (13) fix wave takes all four final-review findings (Important + 3 minors) in one dispatch; cut_guide fix as the reviewer measured; AC12/AC13 go to design ## 미룸 with 받는 곳 = 지휘자(머지 전) per plan Task 8 — cost if wrong: small doc row the leader may reword.
+- Ruling: (14) (final re-review park) commit type of 586dcb37a is test() though docs-heavy — leave it (no history rewrite allowed; cosmetic) — cost: one mislabeled commit type.
+- Ruling: (15) (final re-review park) cut_guide lead check matches `[devbrew-switch]` at column 1 only — matches the script's own line format (lines always start with the prefix) — cost: an indented leak would pass, not producible by the single write path.
+- Ruling: (16) finish = premade answer option 3 (keep branch as-is) — no merge, no push, no PR — run order — cost: none.
+
+## 구현 대조 — docs/superpowers/plans/2026-11-30-guideline-single-source.md
+
+- 구현 대조: 구현 대조: 경고 없음 (AC 13개 · 구현됨 12개 · 미룸 1개) (받는 곳 규칙: 로드맵의 에픽 또는 PR 번호(#숫자) — 작업 트리의 로드맵으로 쟀다)
+- 보고: AC 13개 중 구현됨 12 · 미룸 1 · 빠짐 0
