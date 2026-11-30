@@ -454,12 +454,12 @@ mhead() { printf '%s\n' "$MAN" | awk 'index($0, "1. ")==1{exit} 1'; }
 cnt() { printf '%s\n' "$1" | grep -oF -- "$2" | wc -l | tr -d ' '; }
 CDALL0="$(cd_all)"
 [ -n "$LOOP" ] && [ -n "$MAN" ] && ok "conducting.md 의 두 절을 읽었다" || no "conducting.md 의 두 절이 비었다 — 아래 단언이 공허하다"
-for pair in "3:spec 승인 앞" "5:머지 앞" "7:로드맵 끝"; do
+for pair in "5:머지 앞"; do
   n="${pair%%:*}"; name="${pair#*:}"
   assert_eq "$(cnt "$(lstep "$n")" "$QE")" "1" "지휘 순환 걸음 ${n}: 들어가는 문장 한 번"
   assert_contains "$(lstep "$n")" "${QE}「${name}」)" "지휘 순환 걸음 ${n}: 자리 이름 ${name}"
 done
-for pair in "3:spec 승인 앞" "8:머지 앞" "9:로드맵 끝"; do
+for pair in "8:머지 앞"; do
   n="${pair%%:*}"; name="${pair#*:}"
   assert_eq "$(cnt "$(mstep "$n")" "$QE")" "1" "손 절차 ${n}: 들어가는 문장 한 번"
   assert_contains "$(mstep "$n")" "${QE}「${name}」)" "손 절차 ${n}: 자리 이름 ${name}"
@@ -469,8 +469,10 @@ for w in "지휘 순환:$(lhead)" "손 절차:$(mhead)"; do
   assert_eq "$(cnt "$b" "${QE}「이름으로 청함」)")" "1" "${t} 머리: 이름으로 청함 한 번"
   assert_eq "$(cnt "$b" "$QE")" "1" "${t} 머리: 들어가는 문장은 그 한 번뿐"
 done
-assert_eq "$(cnt "$(lstep 1)" "${QE}「아직 묻지 못한 질문」")" "1" "지휘 순환 걸음 1: 아직 묻지 못한 질문 한 번"
-assert_eq "$(cnt "$(mstep 1)" "${QE}「아직 묻지 못한 질문」")" "1" "손 절차 1: 아직 묻지 못한 질문 한 번"
+for n in 3 7; do assert_eq "$(cnt "$(lstep "$n")" 'qg-review.md')" "0" "지휘 순환 걸음 ${n} 음성: 들어가는 문장이 없다(양성 짝: 걸음 5 · 머지 앞)"; done
+for n in 3 9; do assert_eq "$(cnt "$(mstep "$n")" 'qg-review.md')" "0" "손 절차 ${n} 음성: 들어가는 문장이 없다(양성 짝: 손 절차 8 · 머지 앞)"; done
+assert_eq "$(cnt "$(lstep 1)" '아직 묻지 못한 질문')" "0" "지휘 순환 걸음 1 음성: 아직 묻지 못한 질문 자리가 없다(양성 짝: 걸음 5 · 머지 앞)"
+assert_eq "$(cnt "$(mstep 1)" '아직 묻지 못한 질문')" "0" "손 절차 1 음성: 아직 묻지 못한 질문 자리가 없다(양성 짝: 손 절차 8 · 머지 앞)"
 # R4 Task 11 — 걸음 5 의 머지 앞 · 걸음 6 의 머지 뒤 qg 빼기 · 합치기 미루기(AC9 · AC11)
 for n in 6; do
   assert_eq "$(cnt "$(lstep "$n")" 'qg-review.md')" "0" "AC9 음성: 지휘 순환 걸음 ${n} 에 qg 담당자를 보내는 문장이 없다(양성 짝: 걸음 5 의 머지 앞)"
@@ -495,15 +497,14 @@ m8s="$(printf '%s\n' "$M8" | grep -nF -- '- **스위트 대조.**' | head -1 | c
 assert_contains "$(printf '%s\n' "$M8" | grep -F -- '- **머지 앞 qg 리뷰.**')" "${QE}「머지 앞」)" "AC9: 손 절차 8 의 머지 앞 qg 리뷰 불릿이 들어가는 문장을 가진다"
 assert_eq "$(cnt "$(printf '%s\n' "$M8" | grep -F -- '- **머지 앞 qg 리뷰.**')" '에픽 PR 이면 스위트 대조 앞에 품질 게이트 리뷰는')" "1" "AC9: 손 절차 8 의 머지 앞 qg 리뷰 불릿이 「스위트 대조 앞에」 를 낱말로 말한다"
 assert_eq "$(cnt "$(printf '%s\n' "$M8" | head -1)" 'PR 마다 아래 스위트 대조 · 통합 리뷰 · 리뷰 뒤 반영 셋을 한다')" "1" "손 절차 8 머리: 「아래 셋」 이 어느 셋인지 이름으로 말한다(qg 불릿은 그 앞에 따로)"
-assert_eq "$(cnt "$(lstep 5 | grep -F -- '- 기록:')" '머지 앞 qg 리뷰 → 상태 파일(`qg_review_state.py` 만 쓴다) · PR 본문 `## qg 리뷰` 는 `render --kind pr-body` 의 글 · 의도 점검 답의 기록 파일은 로드맵의 기록 브랜치')" "1" "AC9(R9 §5 · §6): 걸음 5 기록 줄 — 상태 파일 · PR 본문은 render 의 글 · 기록 파일은 기록 브랜치"
+assert_eq "$(cnt "$(lstep 5 | grep -F -- '- 기록:')" '머지 앞 qg 리뷰 → 상태 파일(`qg_review_state.py` 만 쓴다) · PR 본문 `## qg 리뷰` 는 `render --kind pr-body` 의 글.')" "1" "AC9(R9 §5 · §6): 걸음 5 기록 줄 — 상태 파일 · PR 본문은 render 의 글"
 assert_not_contains "$(lstep 5 | grep -F -- '- 기록:')" '머지 앞 qg 리뷰 → PR 본문 `## qg 리뷰`.' "AC9 음성(R9): 기록 줄이 PR 본문 절을 qg 리뷰의 기록 자리로 적던 옛 글이 없다(양성 짝: 상태 파일)"
 assert_contains "$RET" '`## qg 리뷰`' "AC9 결합: qg-review.md 되돌리기가 같은 PR 본문 절 이름 \`## qg 리뷰\` 을 쓴다"
 # 걸음 1 행 22 · 걸음 7 행 21 · 23 (AC16)
-assert_eq "$(cnt "$(lstep 1)" '(에픽 줄은 `control_plane.py show <로드맵> <에픽>` 의 `기다리는 질문:` 칸, 로드맵 단위 줄은 기계 상태 파일 `machine.md` 의 `## 기다리는 질문` 절)')" "1" "행 22: 걸음 1 이 기다리는 질문 줄을 읽는 길을 가리킨다"
-assert_eq "$(cnt "$(lstep 7)" '품질 게이트가 설치돼 있지 않을 때는 `qg-review.md` 의 `## 호출 줄` 대로 한다')" "1" "행 21: 걸음 7 의 설치 안 됨은 qg-review.md 의 호출 줄을 가리킨다"
+assert_eq "$(cnt "$(lstep 5)" '품질 게이트가 설치돼 있지 않을 때는 `qg-review.md` 의 `## 호출 줄` 대로 한다')" "1" "행 21: 걸음 5 의 설치 안 됨은 qg-review.md 의 호출 줄을 가리킨다"
 assert_eq "$(cnt "$CDALL0" '설치돼 있지 않다')" "0" "행 21 음성: 「설치돼 있지 않다」 규칙이 conducting.md 에 없다(양성 짝: qg-review.md 호출 줄에 한 번)"
 assert_eq "$(cnt "$CALL" '설치돼 있지 않다')" "1" "행 21 양성 짝: 「설치돼 있지 않다」 규칙이 qg-review.md 의 호출 줄에 한 번"
-assert_eq "$(cnt "$(lstep 7)" 'ledger resource-dir --roadmap <로드맵> --kind relay --name roadmap')" "1" "행 23: 걸음 7 이 로드맵 담당자의 relay 폴더로 옮김 대조를 부른다"
+assert_eq "$(cnt "$(lstep 7)" '--name roadmap')" "0" "행 23 음성: 걸음 7 에 로드맵 담당자 relay 폴더 대조가 없다(양성 짝: 걸음 7 의 끝에서 끝 확인)"
 # team 형식 절의 검수 걸음 qg(AC10 · AC11 · AC13 · AC19)
 team_sec="$(awk '$0=="## team 형식 로드맵"{f=1;next} f&&/^## /{exit} f' "$(cd_team_file)")"
 TQ="$(printf '%s\n' "$team_sec" | awk 'index($0, "- **검수 걸음의 qg.**")==1')"
@@ -518,7 +519,7 @@ assert_not_contains "$team_sec" '과제 결정 기록의 줄로 적고 거기서
 # AC2 음성 + 양성 짝 — 절차가 새지 않았다
 CDALL="$(cd_all)"
 assert_not_contains "$CDALL" '로드맵 시작 커밋부터' "AC2: 범위 절차(로드맵 시작 커밋부터)가 conducting.md 에 없다"
-assert_contains "$(lstep 7)" "$QE" "AC2 양성 짝: 걸음 7 은 들어가는 문장을 가진다"
+assert_contains "$(lstep 5)" "$QE" "AC2 양성 짝: 걸음 5 는 들어가는 문장을 가진다"
 for lit in 'merged_pr_range.py' 'qg-<대상>-<자리>'; do
   assert_not_contains "$CDALL" "$lit" "절차가 새지 않았다: conducting.md 에 ${lit} 없음"
   assert_contains "$ALL" "$lit" "양성 짝: qg-review.md 에는 ${lit} 가 있다"
@@ -530,19 +531,20 @@ for lit in 'intent-return.md' '의도 점검 <n>' 'reviews/<YYYY-MM-DD>'; do
 done
 assert_not_contains "$(lstep 7)" 'skill 목록에 `quality-gates:quality-pipeline` 이 없으면' "행 21 음성: 걸음 7 이 설치 안 됨 규칙을 따로 두지 않는다(양성 짝: 호출 줄을 가리키는 문장)"
 # conducting.md 걸음 6 · 7 — 한 구절씩
-L_cd6='아직 설계문서로 옮길(`ledger flush`) 줄은 두고, 절이 `qg 리뷰` 인 줄은 싣지 않고 둔다(로드맵을 닫는 PR 이 싣고 뺀다).'
-L_cd7='기록만 담은 로드맵 수정 PR(로드맵을 닫는 기록 브랜치 PR 이 있으면 그 PR)로 싣고'
+L_cd6='아직 설계문서로 옮길(`ledger flush`) 줄은 두고, 절이 `qg 리뷰` 인 줄은 싣지 않고 둔다(걸음 7 의 로드맵 수정 PR 이 싣고 뺀다).'
+L_cd7='기록만 담은 로드맵 수정 PR 로 싣고'
 assert_eq "$(cnt "$(lstep 6)" "$L_cd6")" "1" "재리뷰 지적 6: conducting.md 걸음 6 기록 칸 — qg 리뷰 줄은 싣지 않고 둔다"
-assert_eq "$(cnt "$(lstep 7)" "$L_cd7")" "1" "재리뷰 지적 5: conducting.md 걸음 7 — 닫는 기록 브랜치 PR 이 있으면 그 PR"
+assert_eq "$(cnt "$(lstep 7)" "$L_cd7")" "1" "재리뷰 지적 5: conducting.md 걸음 7 — 기록만 담은 로드맵 수정 PR 로 싣는다"
 assert_not_contains "$(lstep 6)" '아직 설계문서로 옮길(`ledger flush`) 줄은 두고.' "나 B 음성: 걸음 6 의 옛 구절이 없다(양성 짝: L(cd6))"
 
 SK="$ROOT/plugins/spec-distill/skills/epic-conductor/SKILL.md"
 SKSEC() { awk -v h="$1" '/^```/{q=!q} !q&&$0==h{f=1;next} f&&!q&&/^## |^### /{exit} f' "$SK"; }
-for lit in 'qg 담당자(spec 승인 앞 1 · 에픽 PR 마다 머지 앞 1 · 좁은 재리뷰 PR 마다 기본 2 — 사용자가 더 열 수 있다)' '로드맵 끝 qg 담당자 1'; do
+for lit in 'qg 담당자(에픽 PR 마다 머지 앞 1 · 좁은 재리뷰 PR 마다 기본 2 — 사용자가 더 열 수 있다)'; do
   assert_eq "$(cnt "$(SKSEC '### 4. 규모 공시')" "$lit")" "1" "SKILL.md 규모 공시: ${lit} 한 번"
 done
+assert_eq "$(cnt "$(SKSEC '### 4. 규모 공시')" '로드맵 끝 qg 담당자')" "0" "SKILL.md 규모 공시 음성: 로드맵 끝 qg 담당자를 더하던 글이 없다(양성 짝: 에픽 PR 마다 머지 앞 1)"
 assert_not_contains "$(cat "$SK")" '머지된 PR 마다 1' "SKILL.md 규모 공시 음성: 머지 뒤 qg 담당자를 세던 옛 글이 없다(양성 짝: 에픽 PR 마다 머지 앞 1)"
-assert_eq "$(cnt "$(SKSEC '## 보이기')" '의도 점검 질문')" "1" "SKILL.md 보이기: 의도 점검 질문 한 번"
+assert_eq "$(cnt "$(SKSEC '## 보이기')" '의도 점검 질문')" "0" "SKILL.md 보이기 음성: 의도 점검 질문 문장이 없다(양성 짝: 아래 qg-review.md 를 가리킨다)"
 assert_contains "$(SKSEC '## 보이기')" 'references/qg-review.md' "SKILL.md 보이기: qg-review.md 를 가리킨다"
 assert_eq "$(grep -cF "$(printf 'skills/epic-conductor/references/qg-review.md\t비움\t**의도 점검 질문.**')" "$ROOT/shared/tests/fixtures/ask-sites.tsv")" "0" "ask-sites.tsv 음성: 의도 점검 질문 행이 없다(양성 짝: 아래 failed-review-question 의 꼬리 행)"
 
@@ -552,11 +554,11 @@ DEPS="$ROOT/plugins/spec-distill/dependencies.md"
 PREQ="$(awk '$0=="## Prerequisites"{f=1;next} f&&/^## /{exit} f' "$RDME")"
 QGL="$(printf '%s\n' "$PREQ" | awk 'index($0, "- **quality-gates**")==1')"
 [ -n "$QGL" ] && ok "README Prerequisites 절 본문의 quality-gates 줄을 읽었다" || no "README Prerequisites 절 본문에 quality-gates 줄이 없다 — 아래 AC18 단언이 공허하다"
-for lit in 'spec 승인 앞 · 머지 앞 · 로드맵 끝 · 이름으로 청한 리뷰' '품질 게이트 없이 간다 — quality-gates 가 설치돼 있지 않다' '리뷰할 diff 없음'; do
+for lit in '머지 앞 · 이름으로 청한 리뷰' '품질 게이트 없이 간다 — quality-gates 가 설치돼 있지 않다' '리뷰할 diff 없음'; do
   assert_contains "$QGL" "$lit" "AC18 README: quality-gates 줄에 ${lit}"
 done
 assert_not_contains "$QGL" '걸음 7 이 범위 입력을 받으면' "AC18 음성 짝: quality-gates 줄에 걸음 7 범위 입력 문구가 없다"
-assert_contains "$(awk 'index($0, "| quality-gates |")==1' "$DEPS")" '자리 넷' "AC18 dependencies.md: quality-gates 행 「없을 때」 칸에 자리 넷"
+assert_contains "$(awk 'index($0, "| quality-gates |")==1' "$DEPS")" '자리 둘' "AC18 dependencies.md: quality-gates 행 「없을 때」 칸에 자리 둘"
 
 # 통합 리뷰 지적 넷 — 세션 담당자 되돌리기 · 걸음 4 대응 · P18 실례 (승인 기록의 qg 답은 test_conducting_loop.sh)
 RETX="$(sec '## 되돌리기')"
