@@ -92,10 +92,12 @@ next_phase: superpowers:writing-plans
   - spec-distill skill 에서는 지금 실리는 순서(지침 → 감시줄)와 같다.
 - 지침 글은 파일의 바이트를 그대로 낸다(끝에 줄바꿈이 없으면 하나 붙인다). 줄이거나 고쳐 쓰지 않는다.
 - 지침 파일을 읽지 못하면(없음 · 열지 못함 · UTF-8 아님 · 너무 큼 · 그 밖의 예외):
-  - 지침 자리에 한 줄을 낸다 — `[devbrew-guideline] 공통 지침을 싣지 못했다 — <사유>. 플러그인을 다시 설치하면 고쳐진다`.
+  - 지침 자리에 한 줄을 낸다 — `[devbrew-guideline] 공통 지침을 싣지 못했다 — <사유>. 플러그인을 다시 설치하면 고쳐진다. 이 줄을 사용자에게 그대로 보인다`.
+  - 이 출력은 skill 글의 일부라 모델이 읽는다. 사용자에게 보이라는 말을 줄 자체가 싣는다 — SKILL.md 의 진입 단계 문장을 고치지 않는다.
   - 감시줄과 끄기 변수 줄은 그대로 낸다. 종료 코드는 0 이다. skill 은 계속 돈다.
   - 끄기 변수 표를 읽지 못했을 때 한 줄을 내고 계속 가는 지금 방식과 같다.
-- 읽는 크기에 상한을 둔다(끄기 변수 표와 같은 64KB).
+- 읽는 크기에 상한을 둔다 — 16KB. 넘으면 읽지 못한 것으로 보고 위 한 줄을 낸다.
+  - 압축 뒤 남는 앞 5,000토큰보다 큰 지침은 어차피 잘린다. `!` 출력이 Bash 도구의 인라인 상한을 넘으면 알림 없이 파일 경로와 미리 보기로 바뀌는데, 그보다 먼저 이 상한에서 알린다.
 - 인자가 틀린 호출(사용법 오류)에서는 지금 끄기 변수 줄을 내지 않는 것과 같이 지침도 내지 않는다.
 - import 는 늘지 않는다.
 
@@ -105,7 +107,9 @@ next_phase: superpowers:writing-plans
   - plugin-audit · project-init · artifact-critique · quality-pipeline · context-build · epic-conductor · intent-sync · reviewing-brief · roadmap-draft · roadmap-status · spec-review
 - 사전 검사 줄과 `allowed-tools` 줄은 글자가 같다 — 같은 명령이 지침까지 낸다.
 - 지침이 실리는 자리는 사전 검사 줄의 자리다. project-init · artifact-critique · quality-pipeline 은 그 줄이 제목(H1)보다 앞이고, 나머지 일곱은 제목 뒤다. 줄을 옮기지 않는다.
-- **reviewing-brief** 는 모델만 부르는 skill 이고 사전 검사 줄이 없다. 사본만 지우고 줄을 더하지 않는다 — 늘 context-build 가 부르고, 그 대화에 context-build 의 사전 검사 줄이 실은 지침이 있다.
+- **reviewing-brief** 는 모델만 부르는 skill 이고 사전 검사 줄이 없다. 사본만 지우고 줄을 더하지 않는다.
+  - context-build 가 부를 때는 그 대화에 context-build 의 사전 검사 줄이 실은 지침이 있다.
+  - 새 세션에서 모델이 이 skill 만 따로 부르는 길이 있다(`plugins/spec-distill/skills/context-build/references/finishing.md` 의 「세션을 넘겨 따로 부른 리뷰」). 그 세션에서는 지침 없이 돈다 — 받아들인다(사용자 2026-11-30 「그래 추천으로 가자」). 리뷰 판정은 달라지지 않고, 그 세션의 리뷰 결과 글과 질문이 지침 없이 쓰인다.
 
 ### §5 테스트
 
@@ -133,6 +137,7 @@ next_phase: superpowers:writing-plans
 - `docs/plugin-authoring.md` 의 플러그인 트리에 `plain-language.md` 링크 한 줄.
 - 플러그인 넷의 판을 patch 로 올리고 CHANGELOG 에 적는다 — 넷 다 `plugins/<X>/` 아래 파일이 바뀐다. 실리는 지침 글은 같다.
 - `docs/removed-tests.md` 에 지운 확인의 줄을 남긴다.
+- 바꾸지 않는 가리킴: `plugins/quality-gates/references/e2e.md` 의 「SKILL.md `## 사람에게 쓰는 글` 을 따른다」 와 reference 들의 「쉬운 말 규칙」 부름말. 모델이 읽는 실린 skill 글에는 그 절이 그대로 있다.
 
 ## 테스트할 자리
 
@@ -232,7 +237,7 @@ next_phase: superpowers:writing-plans
 ## Verification Plan
 
 1. 새 스크립트 확인은 하나씩 쓰고 실패를 먼저 본다(AC3 · AC4).
-2. 고친 테스트 파일과 `shared/tests/test_guards_coverage_bidirectional.sh` · `test_invocation_surface.sh` · `test_window_phrases.sh` 를 돌린다. 전체 스위트는 머지 전 대조가 한 번 돈다(AC13).
+2. 고친 테스트 파일과 `plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh` · `shared/tests/test_invocation_surface.sh` · `shared/tests/test_window_phrases.sh` 를 돌린다. 전체 스위트는 머지 전 대조가 한 번 돈다(AC13).
 3. 보안 갈래 확인의 변이 넷과 양성 대조(AC9), 끄는 스위치 자리 확인의 실패 보기(AC8)를 구현 보고에 싣는다.
 4. `git diff` 로 AC1 · AC5 를, `git grep` 으로 AC6 을 본다. `git ls-files -s` 로 링크의 mode 를 본다(AC2).
 5. plugin-audit 의 결정론 검사와 `claude plugin validate` 를 플러그인 넷에 돌린다 — 꼭대기에 링크가 하나 는다.
@@ -244,7 +249,7 @@ next_phase: superpowers:writing-plans
 - **사전 검사 줄 옆에 `cat` 줄을 하나 더 두기.** 파일이 없으면 종료 코드가 0 이 아니어서 skill 호출 전체가 끊기고, `allowed-tools` 에 사전 허용이 한 줄 는다.
 - **감시줄을 먼저, 지침을 뒤에 내기.** 있는 테스트의 「첫 줄은 감시줄」 은 그대로 서지만, SKILL.md 의 「이 제목 바로 위」 에 감시줄 대신 지침이 온다 — 10곳의 진입 단계 문장을 고쳐야 한다.
 - **지침을 읽지 못하면 skill 을 멈추기(감시줄을 `error` 로).** 있는 멈춤 길을 쓰니 새 줄이 없지만, 글 쓰는 지침이 없다고 일을 못 하게 막는 것은 지나치다.
-- **reviewing-brief 에 사전 검사 줄을 더하기.** 사전 허용 줄과 진입 단계가 따라 붙는다. 그 skill 은 늘 지침이 실린 대화 안에서 돈다.
+- **reviewing-brief 에 사전 검사 줄을 더하기.** 사전 허용 줄과 `## 진입 단계` 절이 따라 붙는다(호출 표면 검사가 사전 검사 줄이 있는 skill 에 그 절을 요구한다). 걷어내는 일에 새 절차를 얹게 된다. 따로 불린 세션의 글이 지침 없이 쓰이는 것은 사용자가 받아들였다(2026-11-30).
 - **`test_plain_language_block.sh` 를 파일째 지우기.** 남은 문장 확인은 지침 문장을 지킨다. 문장을 고치지 않는 이 에픽에서 지울 근거가 없다.
 - **사본이 없다는 것을 재는 검사를 새로 두기.** 사용자 방향 — 걷어낸 자리에 새 장치를 넣지 않는다.
 - **표시 줄을 원본에 남기기.** 실리는 글은 지금과 바이트까지 같아지지만, 쓰는 곳이 없는 줄이 모델이 읽는 글에 남는다.
@@ -266,7 +271,7 @@ next_phase: superpowers:writing-plans
 | C2 | 반영 | G2 · §2 — 설치본에 실리는 길로 다른 레포의 사용자에게도 닿는다 |
 | C16 | 반영 | 있는 것 검토 — 플랫폼 기본 기능 위에서 한다 |
 | D6 | 반영 | Approaches 2 · §1 · §2 · §3 |
-| D13 | 반영 | §3 — 화면에 새로 나가는 글은 읽지 못했을 때의 한 줄뿐이고, 근거는 이 문서와 PR 에 둔다 |
+| D13 | 반영 | §3 — 화면에 새로 나갈 수 있는 글은 읽지 못했을 때 모델이 전하는 한 줄뿐이고, 근거는 이 문서와 PR 에 둔다 |
 | D14 | 반영 | Constraints · §3 — 감시줄과 끄기 변수 줄은 글자 그대로, 지침은 줄이지 않고 바이트 그대로 싣는다 |
 | D15 | 반영 | 이 문서는 E1 의 몫만 다룬다(Non-goals · 미룸) |
 | OQ1 | 반영 | Approaches · §1 · §2 · §3 |
@@ -315,12 +320,15 @@ next_phase: superpowers:writing-plans
 - 이유는 표준 권장 방식을 따르는 것이다(2026-11-29).
 - 길 2 — 원본 파일 하나를 사전 검사 줄이 불러온다(2026-11-29 「2」). skill 밖 대화까지는 하지 않는다.
 - 걷어낸 자리에 새 장치를 넣지 않는다.
+- reviewing-brief 는 사본만 걷는다 — 따로 불린 세션에서 지침이 실리지 않는 것을 받아들인다(2026-11-30 「그래 추천으로 가자」 — 빌더 점검이 물은 것).
 
 **작성자가 정하고 사용자가 되비춤에서 고치지 않은 것(2026-11-30 「djqtdma」(한글 자판으로 「없음」 — 되비춤의 「틀렸거나 빠진 것이 있는지」 에 대한 답)).**
 - 같은 스크립트가 지침을 낸다 · 순서는 지침 → 감시줄 · 링크는 플러그인 꼭대기 · 읽지 못하면 한 줄 내고 계속 · reviewing-brief 는 사본만 걷는다 · 표시 줄을 걷는다 · 새 검사를 만들지 않는다 · 끄는 스위치 자리 확인을 실린 글 기준으로 · README 한 줄과 patch 올림 · 예약 밖 경로를 이 PR 에서 고치고 로드맵은 고치지 않는다 · 지울 테스트 표.
 
 **작성자가 정한 것(되비춤에 싣지 않은 세부).**
-- 알림 줄의 머리(`[devbrew-guideline]`)와 글 · 64KB 상한 · 사용법 오류 때 지침을 내지 않는 것 · 있는 확인을 「지침 부분을 뗀 나머지」 로 대조하게 고치는 방식 · `test_one_pipeline_surface.sh` 의 제목 목록.
+- 알림 줄의 머리(`[devbrew-guideline]`)와 글(사용자에게 보이라는 말을 줄이 싣는 것 포함) · 16KB 상한 · 사용법 오류 때 지침을 내지 않는 것 · 있는 확인을 「지침 부분을 뗀 나머지」 로 대조하게 고치는 방식 · `test_one_pipeline_surface.sh` 의 제목 목록.
+
+**빌더 점검(2026-11-30 · 읽는 담당자 하나)이 물은 셋과 처리.** ① 알림 줄을 사용자에게 보여야 하는가 → 작성자가 정했다: 줄 자체가 보이라는 말을 싣고 SKILL.md 는 고치지 않는다(§3). ② reviewing-brief 가 따로 불릴 때 → 사용자가 정했다(위). ③ 지침이 커질 때의 상한 → 작성자가 정했다: 16KB(§3). 레포와 어긋난 사실 셋(reviewing-brief 전제 · 테스트 경로 · `e2e.md` 의 가리킴)은 §4 · Verification Plan · §6 에 반영했다.
 
 **계획이 정할 것.**
 - 스크립트 안 함수의 짜임 · 테스트 픽스처의 꼴 · 지침 부분을 떼는 도우미 · 커밋 나누기(지우는 커밋은 표 승인 뒤) · SKILL.md 안의 사본에 기대던 그 밖의 확인을 스위트로 찾는 차례 · quality-pipeline 제목의 판 글자(`v18.0.0`)처럼 판 올림에 따라 붙는 자리.
@@ -330,3 +338,4 @@ next_phase: superpowers:writing-plans
 - 2026-11-29 · 흐름 — 설계 흐름(brainstorming → spec 리뷰 → 계획 → 구현)으로 간다. 로드맵 블록에 `흐름:` 칸이 없다.
 - 2026-11-29 · 설계 전 조사 — 공식 문서를 읽는 담당자 하나를 띄웠다. 레포 코드는 지휘 세션이 읽었다.
 - 2026-11-30 · 문서 사실 다시 확인 — 담당자 하나(Sonnet — 정해진 쪽을 읽고 인용하는 일).
+- 2026-11-30 · 빌더 점검 — 담당자 하나(Opus — 설계의 빈 곳을 판단하는 일). 물은 것 셋 가운데 하나를 사용자에게 옮겼다.
