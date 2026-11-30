@@ -821,10 +821,10 @@ fresh(os.environ.get("LOCAL_DIR"), sys.argv[1:])
 check(sys.argv[1:])
 PY
 }
-out="$(LOCAL_DIR="$S" static_check "$RS" "$S/check_bundle_coverage.py" "$S/roadmap_model.py" "$S/team_layout.py" "$S/spec_review_bundle.py" "$S/repo_defaults.py" "$S/section6.py" "$S/brief_body.py" "$S/team_check.py" "$S/team_files.py" "$S/workflow_superpowers.py" "$S/job_results.py" "$S/team_status.py" "$S/branch_tip.py" "$S/human_lines.py" "$S/session_record.py" "$S/legacy_names.py")"; rc=$?
+out="$(LOCAL_DIR="$S" static_check "$RS" "$S/check_bundle_coverage.py" "$S/roadmap_model.py" "$S/team_layout.py" "$S/spec_review_bundle.py" "$S/repo_defaults.py" "$S/section6.py" "$S/brief_body.py" "$S/team_check.py" "$S/team_files.py" "$S/workflow_superpowers.py" "$S/job_results.py" "$S/job_guard.py" "$S/team_status.py" "$S/branch_tip.py" "$S/human_lines.py" "$S/session_record.py" "$S/legacy_names.py")"; rc=$?
 assert_eq "$rc" "0" "정적 검사기가 죽지 않았다(rc 0)"
-assert_eq "$(printf '%s\n' "$out" | grep -v '^CHECKED ')" "" "정적: 열일곱 스크립트에 쓰기 · 네트워크 · git 밖 subprocess · 허용 밖 git · 이름 import · 잠긴 파일 밖 로컬 import 가 없다"
-assert_eq "$(printf '%s\n' "$out" | grep '^CHECKED ')" "CHECKED 17" "정적 검사가 열일곱 스크립트를 셌다"
+assert_eq "$(printf '%s\n' "$out" | grep -v '^CHECKED ')" "" "정적: 열여덟 스크립트에 쓰기 · 네트워크 · git 밖 subprocess · 허용 밖 git · 이름 import · 잠긴 파일 밖 로컬 import 가 없다"
+assert_eq "$(printf '%s\n' "$out" | grep '^CHECKED ')" "CHECKED 18" "정적 검사가 열여덟 스크립트를 셌다"
 # 아래 양성 대조는 정적 검사를 묶음 실행 하나(python 한 프로세스)로 돈다 — sc_add 가 목록에 한 줄을 더하고,
 # 단언은 묶음 실행 뒤 <이름>.out 을 읽는다. 묶음마다 모듈 캐시 · LOCAL_DIR 를 새로 한다(fresh).
 TAB="$(printf '\t')"
@@ -850,7 +850,7 @@ printf 'import subprocess\nsubprocess.run(["ls"])\n' > "$T/ctl_run.py"
 sc_add run - "$T/ctl_run.py"
 printf 'import conductor_state\n' > "$T/ctl_local.py"
 sc_add local "$S" "$T/ctl_local.py"
-assert_contains "$(LOCAL_DIR="$S" static_check "$T/ctl_local.py")" "잠긴 파일 밖 로컬 모듈 import conductor_state" "양성 대조: 묶음 없이 부른 정적 검사도 LOCAL_DIR 로 잠긴 파일 밖 로컬 모듈 import 를 잡는다(열일곱 스크립트를 보는 경로)"
+assert_contains "$(LOCAL_DIR="$S" static_check "$T/ctl_local.py")" "잠긴 파일 밖 로컬 모듈 import conductor_state" "양성 대조: 묶음 없이 부른 정적 검사도 LOCAL_DIR 로 잠긴 파일 밖 로컬 모듈 import 를 잡는다(열여덟 스크립트를 보는 경로)"
 # 상태 계산은 잠긴 파일 밖에서 읽기 함수만 이름으로 가져온다(PR 캐시 · origin 소유자) — 허용 밖 이름 · 모듈째 import · 다른 파일은 잡는다
 mkdir -p "$T/ctlrs/save" "$T/ctlrs/whole" "$T/ctlrs/ghjson" "$T/ctlmods"
 assert_contains "$(cat "$RS")" "from conductor_state import MachineError, machine_path, parse_machine" "양의 짝: 상태 계산이 PR 캐시 읽기 함수를 이름으로 가져온다"
@@ -1035,7 +1035,7 @@ printf 'x\n' >> "$W/README.txt"; after2="$(snap)"; git -C "$W" checkout -q -- RE
 # ── 6. 변이 — 첫째 부모 이력 제한(D4.24)과 조상 아님 조건(D1.1)에 이빨이 있는지 ──────
 M="$T/mut"; mkdir -p "$M"; cp "$S/section6.py" "$S/brief_body.py" "$S/check_bundle_coverage.py" "$S/roadmap_model.py" "$S/team_layout.py" "$S/repo_defaults.py" "$S/legacy_names.py" \
   "$S/conductor_state.py" "$S/gh_repo.py" "$S/state_path.py" "$S/ledger_marker.py" "$S/workflow_superpowers.py" \
-  "$S/team_status.py" "$S/job_results.py" "$S/team_files.py" "$S/branch_tip.py" "$S/human_lines.py" "$S/session_record.py" "$M/"
+  "$S/team_status.py" "$S/job_results.py" "$S/job_guard.py" "$S/team_check.py" "$S/team_files.py" "$S/branch_tip.py" "$S/human_lines.py" "$S/session_record.py" "$M/"
 # 변이 사본의 conductor_state 가 자기 판을 읽는 자리(../.claude-plugin) — 없으면 기계 상태를 못 읽어 변이가 머지 판정 보류로 간다
 mkdir -p "$T/.claude-plugin"; cp "$S/../.claude-plugin/plugin.json" "$T/.claude-plugin/"
 sed 's/"log", "--first-parent", "--merges"/"log", "--merges"/' "$RS" > "$M/roadmap_status.py"
@@ -1091,7 +1091,7 @@ assert_contains "$(js "$T/f9.json" "r['unknown_reasons']")" "F9 미룸 표" "AC9
 # 변이(AC15) — 받는 곳 판정을 끄면 경고가 사라진다
 M3="$T/mut3"; mkdir -p "$M3"; cp "$S/section6.py" "$S/brief_body.py" "$S/check_bundle_coverage.py" "$S/roadmap_model.py" "$S/team_layout.py" "$S/repo_defaults.py" "$S/legacy_names.py" \
   "$S/conductor_state.py" "$S/gh_repo.py" "$S/state_path.py" "$S/ledger_marker.py" "$S/workflow_superpowers.py" \
-  "$S/team_status.py" "$S/job_results.py" "$S/team_files.py" "$S/branch_tip.py" "$S/human_lines.py" "$S/session_record.py" "$M3/"
+  "$S/team_status.py" "$S/job_results.py" "$S/job_guard.py" "$S/team_check.py" "$S/team_files.py" "$S/branch_tip.py" "$S/human_lines.py" "$S/session_record.py" "$M3/"
 sed 's/^            bad = \[item for item, _why, recv in rows if not receiver_ok(recv, known_ids)\]$/            bad = []/' "$RS" > "$M3/roadmap_status.py"
 cmp -s "$RS" "$M3/roadmap_status.py" && no "변이 적용 안 됨(받는 곳 판정)" || ok "변이 적용됨(받는 곳 판정)"
 (cd "$W" && python3 "$M3/roadmap_status.py" --json docs/rm8/roadmap.md > "$T/md8.json")
