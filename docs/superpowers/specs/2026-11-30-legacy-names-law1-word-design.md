@@ -40,7 +40,8 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - **받는 갈래만 지운다**(C10 · K6). 옛 하위 명령 이름은 옛 종류 글자와 같은 상수에서 나오므로(`OLD_STATE_COMMAND = OLD_KIND[CONTEXT_STATE]`) 지우는 것은 그 별칭 한 줄이고 `OLD_KIND` 는 둔다.
 - **다른 로드맵이 예약한 파일은 알리고 고친다. 열린 PR 이 바꾸는 파일만 그 PR 머지 뒤로 미룬다**(C13 · S8).
   - 예약: `repo_defaults.py`(지휘 맥락 경제 로드맵 E4 — RC207) · `CLAUDE.md`(같은 로드맵 R5 — RC204, 화면 글 로드맵 E6).
-  - 열린 PR(2026-11-30 21:24 기준): #362 가 Law 1 시험 파일을, #357 · #360 이 spec-distill 의 CHANGELOG 와 `plugin.json` 을 바꾼다. 스크립트 셋과 그 시험 둘을 바꾸는 열린 PR 은 없다.
+  - 열린 PR 넷(2026-11-30 21:43 기준): #362 가 Law 1 시험 파일을, #357 · #360 이 spec-distill 의 `CHANGELOG.md` 와 `plugin.json` 을, #360 · #362 · #363 이 `docs/removed-tests.md` 를 바꾼다. 스크립트 셋과 그 시험 셋을 바꾸는 열린 PR 은 없다.
+  - 예외 — PR 마다 한 줄씩 더하는 파일 셋(spec-distill 의 `plugin.json` · `CHANGELOG.md` · `docs/removed-tests.md`)은 기다리지 않고 고친다. 겹치면 뒤에 머지되는 쪽이 판 번호와 줄을 다시 맞춘다. 사용자가 2026-11-30 에 「셋은 빼고 진행」 으로 승인했고, 이 로드맵의 남은 에픽에도 같은 답을 쓴다. Law 1 시험 파일은 예외가 아니다 — 「설계」 4 의 갈래대로 #362 를 기다린다.
 - **시험의 확인을 지우거나 줄이는 변경은 PR 마다 표 하나로 사용자 승인을 받은 뒤 커밋한다**(`docs/testing.md` 「지우기 · 합치기 · 줄이기의 승인과 기록」).
 - 판 번호 · 테스트 명령 · 기본 브랜치는 박지 않는다 — 구현 때 `plugin.json` 과 레포 설정(`repo_defaults.py get`)에서 읽는다.
 
@@ -61,7 +62,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - `plugins/spec-distill/scripts/state_path.py`
   - `main` 의 옛 이름 갈래(`old_name = sub == OLD_STATE_COMMAND` 와 그 아래 알림 · 바꿔치기)를 지운다. 지운 뒤 `interview-state` 는 맨 끝의 「모르는 하위 명령」 길로 떨어져 종료 코드 2 다.
   - `context-state` 갈래가 넘기던 `old=old_name` 을 지운다. `interview_state_path` 의 `old` 매개변수는 다른 부르는 곳이 없으면 그 매개변수와 그것만 타던 갈래도 지운다 — 부르는 곳은 계획의 첫 과제가 다시 센다.
-  - `rename_notice` · `OLD_STATE_COMMAND` 의 import 를 지운다.
+  - `rename_notice` · `OLD_STATE_COMMAND` 의 import 를 지운다. `old` 매개변수가 사라지면 그 갈래만 쓰던 `OLD_TAIL` 의 import 도 지운다(`OLD_DEFAULT_DIR` 은 다른 자리가 써서 남는다) — 쓰이지 않게 된 import 는 계획의 첫 과제가 다시 센다.
 - `plugins/spec-distill/scripts/repo_defaults.py`
   - `_old_key_argument` 와 `main` 의 `old_key` 갈래 셋(레포 밖 `get` · 값 내기 · `check-path` 판정)을 지운다. 옛 키 인자의 출처 줄(RC116)은 그 갈래와 함께 사라진다.
   - 지운 뒤 `get interview_dir` · `check-path interview_dir …` 은 argparse 의 `choices` 가 거절해 종료 코드 2 다.
@@ -73,6 +74,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 
 - `plugins/spec-distill/tests/test_state_path.sh` — 옛 하위 명령이 「옛 꼴 경로를 낸다 · 알림을 낸다」 는 확인 묶음을 「종료 코드 2 · 경로를 내지 않는다」 는 확인으로 바꾼다. 새 이름의 양의 짝과 「usage 줄에 옛 하위 명령이 없다」 는 둔다.
 - `plugins/spec-distill/tests/test_repo_defaults_git.sh` — 옛 키 인자가 「옛 의도 폴더를 낸다 · 알린다 · 그 폴더로 잰다」 는 확인들을 「`get` · `check-path` 둘 다 종료 코드 2」 로 바꾼다. 설정 파일의 옛 키를 읽는 확인(옛 키만 있을 때 · 두 키가 함께 있을 때의 새 키 인자 호출)은 둔다.
+- `plugins/spec-distill/tests/test_repo_defaults.py` — 옛 키 인자를 `check-path` 에 넘겨 「받는다 · 한 번 알린다」 를 확인하는 시험 하나(`test_check_path_old_key_argument_is_taken_for_one_minor`)를 지운다. 같은 자리의 「거절한다」 는 위 셸 시험이 확인하므로 여기에 다시 쓰지 않는다. 바로 아래 `test_get_choices` 의 주석(「옛 키 하나만 한 판 동안 새 키로 받는다」)을 지금 동작에 맞게 고친다. 설정 파일의 옛 키를 읽는 확인들은 둔다.
 - 바뀌는 확인은 「받는다」 가 사라지고 「거절한다」 가 들어오는 것이다. 사라지는 확인을 `docs/testing.md` 의 다섯 칸 표로 만들어 사용자 승인을 받은 뒤 커밋하고, PR 본문에 그 표를 싣고, `docs/removed-tests.md` 에 줄을 남긴다.
 
 ### 3. 판 · 변경 기록
@@ -107,8 +109,8 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
   - E3(보안이 민감한 몫) · E6(스크립트 수리) — 옛 이름 갈래가 빠진 `state_path.py` · `repo_defaults.py` · `legacy_names.py` 위에서 고친다. 둘 다 이 에픽의 머지를 기다린다.
   - E8(이슈 닫기 회계) — 끝난 항목 넷을 넘긴다: 옛 하위 명령 · 옛 키 인자 · 옛 키 인자의 출처 줄 · Law 1 낱말. Law 1 낱말이 따로 PR 로 가면 그 PR 번호도 넘긴다.
 - **되돌아오는 길**: 옛 이름으로 부르는 사용자가 나타나면 변경 기록의 `### Removed` 가 대신 쓸 이름을 알린다. 옛 이름을 되살리는 것은 새 결정이다.
-- **같은 상태를 읽는 다른 표면**: 설정 파일의 옛 키 · 옛 꼴 파일 · 옛 종류 글자를 읽는 길은 이 에픽이 건드리지 않는다 — 그 확인들(`test_repo_defaults.py` · `test_legacy_names.py` · `test_interview_state.py` 등)이 그대로 통과해야 한다.
-- **다른 로드맵과 닿는 곳**: 「Constraints」 의 예약 둘과 열린 PR 셋. PR 을 열 때 지휘자가 예약한 로드맵에 알린다. spec-distill 의 판 번호는 #357 · #360 과 겹칠 수 있다 — 먼저 머지되는 쪽이 번호를 갖는다.
+- **같은 상태를 읽는 다른 표면**: 설정 파일의 옛 키 · 옛 꼴 파일 · 옛 종류 글자를 읽는 길은 이 에픽이 건드리지 않는다 — 그 확인들(`test_repo_defaults.py` 의 설정 파일 옛 키 확인 · `test_legacy_names.py` · `test_interview_state.py` 등)이 그대로 통과해야 한다.
+- **다른 로드맵과 닿는 곳**: 「Constraints」 의 예약 둘과 열린 PR 넷. PR 을 열 때 지휘자가 예약한 로드맵에 알린다. spec-distill 의 판 번호는 #357 · #360 과 겹칠 수 있다 — 먼저 머지되는 쪽이 번호를 갖는다.
 
 ## 테스트할 자리
 
@@ -116,6 +118,8 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 |---|---|---|---|
 | `state_path.py` 명령줄 — 옛 하위 명령 `interview-state` | 종료 코드 2 이고 경로를 내지 않는다 | 잡는 것: 옛 이름을 다시 받는 회귀 · 못 잡는 것: 옛 종류 글자를 읽는 길(다른 시험이 지킨다) | `plugins/spec-distill/tests/test_state_path.sh` |
 | `repo_defaults.py get` · `check-path` — 옛 키 인자 `interview_dir` | 둘 다 종료 코드 2 | 잡는 것: 옛 키 인자를 다시 받는 회귀 · 못 잡는 것: 설정 파일의 옛 키 읽기(같은 파일의 다른 확인이 지킨다) | `plugins/spec-distill/tests/test_repo_defaults_git.sh` |
+
+`test_repo_defaults.py` 의 옛 키 인자 시험은 지우기만 한다 — 그 자리(`check-path` 의 옛 키 인자)는 위 둘째 행의 셸 시험 하나가 확인한다.
 
 Law 1 낱말은 새 시험을 더하지 않는다 — 그 문장을 무는 시험이 이미 있고, #362 뒤에는 낱말과 무관하게 통과한다.
 
@@ -133,14 +137,14 @@ Law 1 낱말은 새 시험을 더하지 않는다 — 그 문장을 무는 시�
 ## Files to Modify
 
 - `plugins/spec-distill/scripts/state_path.py` · `repo_defaults.py` · `legacy_names.py`
-- `plugins/spec-distill/tests/test_state_path.sh` · `test_repo_defaults_git.sh`
+- `plugins/spec-distill/tests/test_state_path.sh` · `test_repo_defaults_git.sh` · `test_repo_defaults.py`
 - `plugins/spec-distill/CHANGELOG.md` · `plugins/spec-distill/.claude-plugin/plugin.json`
 - `docs/removed-tests.md`
 - `CLAUDE.md`(갈래에 따라 이 PR 또는 뒤따르는 PR) · `plugins/quality-gates/tests/test_governance_no_capability_caps.sh`(#362 가 닫혔을 때만)
 
 ## Verification Plan
 
-- 시험 둘을 먼저 고쳐 실패를 본다(옛 이름이 아직 받아지므로 「거절한다」 확인이 빨갛다) → 갈래를 지워 통과를 본다.
+- 셸 시험 둘을 먼저 고쳐 실패를 본다(옛 이름이 아직 받아지므로 「거절한다」 확인이 빨갛다) → 갈래를 지워 통과를 본다. `test_repo_defaults.py` 의 옛 키 인자 시험은 승인된 표대로 같은 커밋에서 지운다.
 - spec-distill 의 Python 시험과 셸 시험 가운데 `legacy_names` · `repo_defaults` · `state_path` · `interview_state` 를 타는 것을 돌린다.
 - 머지 전 스위트 대조는 지휘자가 레포 설정의 테스트 명령으로 한 번 돌린다.
 - AC4 는 `git grep` 으로 확인한다.
@@ -204,3 +208,5 @@ Law 1 낱말은 새 시험을 더하지 않는다 — 그 문장을 무는 시�
 - qg 지적 1 · 2026-11-30 · IMPORTANT · 줄 43 · C13 를 일부만 반영했다(E1.md C13) — C13 · S8 은 「열린 PR 이 바꾸는 파일만 그 PR 머지 뒤로 미룬다」 인데, 설계는 #357 · #360 이 spec-distill 의 CHANGELOG.md · plugin.json 을 바꾼다고 스스로 적고도 그 둘을 이 PR 에서 미루지 않고 고치며 예외 이유 · 사용자 승인이 없다. Files to Modify 의 docs/removed-tests.md 도 열린 PR #360 · #362 · #363 이 바꾸는데 Constraints 목록(줄 43)에 없고, #363 이 빠졌다 (「있는 것 검토」 는 「열린 PR 넷」 이라 하나 Constraints 는 셋만 든다). · 고치는 법: Constraints 에 #363 과 docs/removed-tests.md 겹침을 더한다. CHANGELOG.md · plugin.json · removed-tests.md 에 대해 예외(머지 때 다시 맞추는 덧붙임 · 판 올림 파일)와 그 이유를 사용자 승인과 함께 적거나, C13 대로 그 파일들을 미루는 길을 고른다.
 - qg 지적 2 · 2026-11-30 · IMPORTANT · 줄 75 · 설계 2 · 테스트할 자리 · Files to Modify 가 옛 키 인자를 부르는 셋째 시험을 빠뜨렸다 — plugins/spec-distill/tests/test_repo_defaults.py:404 test_check_path_old_key_argument_is_taken_for_one_minor 가 rd.main(["check-path", "interview_dir", ...]) 로 rc 0 과 알림 한 번을 단언하므로 `_old_key_argument` 를 지우면 argparse SystemExit(2) 로 실패한다. 그런데 설계는 줄 110 에서 test_repo_defaults.py 를 「그대로 통과해야 한다」 목록에 넣었다. 사라지는 확인 표(AC5)에서 빠지고 스위트에 새 실패(AC8)가 생긴다. 줄 417 test_get_choices 주석도 낡는다. · 고치는 법: test_repo_defaults.py 를 설계 2 · 테스트할 자리 · Files to Modify 에 더하고, 그 시험을 「check-path interview_dir → rc 2」 로 바꾸거나 지우고 지우기 표에 싣는다. test_get_choices 주석을 고치고, 줄 110 의 「그대로 통과」 목록에서 test_repo_defaults.py 를 빼거나 설정 파일 읽기 확인으로 좁힌다.
 - qg 지적 3 · 2026-11-30 · SUGGESTION · 줄 64 · 설계 1 은 state_path.py 의 rename_notice · OLD_STATE_COMMAND import 만 지운다고 하지만, old 매개변수가 사라지면 OLD_TAIL (state_path.py 줄 362 에서만 쓰임)도 쓰이지 않게 된다. OLD_DEFAULT_DIR 은 줄 243 에서 쓰여 남는다. · 고치는 법: OLD_TAIL import 도 지운다고 적거나, 계획의 첫 과제가 import 사용처를 다시 세게 한다.
+- 사용자 결정 · 2026-11-30 · 「셋은 빼고 진행 (권장)」 — 열린 PR 이 바꾸는 파일을 기다리는 규칙(C13)에서 PR 마다 한 줄씩 더하는 파일 셋(spec-distill 의 plugin.json · CHANGELOG.md · docs/removed-tests.md)을 뺀다. 이 로드맵의 남은 에픽에도 쓴다
+- qg 지적 반영 · 2026-11-30 · 지적 1(Constraints 에 열린 PR 넷 · removed-tests.md 겹침 · 예외와 승인) · 지적 2(test_repo_defaults.py 의 옛 키 인자 시험을 지우는 것으로 설계 2 · 테스트할 자리 · Files to Modify 에 더함) · 지적 3(OLD_TAIL import) 을 spec 리뷰 앞에 설계문서에 반영했다 — 같은 설계 안의 수정이라 qg 를 다시 보내지 않는다
