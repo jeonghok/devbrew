@@ -198,7 +198,7 @@ claim || no "지휘 표지를 쥐지 못했다 — $(cat "$T/led.txt")"
 decide E1 "spec 승인 · 2026-11-20 · 「이대로 승인 (권장)」" && step "손으로 적은 승인 줄" || fail_step "손으로 적은 승인 줄"
 assert_eq "$(st E1)" "설계 중" "AC8: 손으로 적은 승인 줄로는 계획이 되지 않는다"
 assert_contains "$(why E1)" "design.md 있음 · spec 승인 줄이 지나지 못했다 — 근거 없음" "AC8: 사유에 판정"
-drop "$TM/jobs/E1/INTENT.md" "spec 승인 · 2026-11-20"
+drop "$TM/jobs/E1/INTENT.md" "spec 승인 · 2026-11-20" && step "손 줄 지움" || fail_step "손 줄 지움"
 [ "$(human "spec 승인" E1 - - 2026-11-20)" = "0" ] && step "승인" || fail_step "승인"
 assert_eq "$(st E1) · $(why E1)" "계획 · spec 승인됨(2026-11-20) · plan-1.md 없음 · implement 결과 파일 없음" "단계: 승인 줄 — 계획"
 mv "$CLAUDE_CONFIG_DIR" "$T/claude.away" && restat
