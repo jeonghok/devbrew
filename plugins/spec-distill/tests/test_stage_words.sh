@@ -133,7 +133,11 @@ for rel in Path(sys.argv[2]).read_text(encoding="utf-8").split():
             if not (STAGE.search(rest) or BARE.search(rest) or layer_hit(rel, rest) or gone_hit(rel, rest)):
                 continue
         hits.append(f"{rel}:{no}: {line.strip()}")
-stale = [f"{EXEMPT[i][0]} 「{EXEMPT[i][1]}」" for i in range(len(EXEMPT)) if i not in used]
+    if rel.endswith(".py"):   # 식별자 같은 문자열 하나(환경 변수 · 모듈 이름)는 pieces 가 빼므로 지운 낱말만 따로 본다
+        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+            if tok.type == tokenize.STRING and IDENT_STRING.fullmatch(tok.string) and GONE.search(tok.string):
+                hits.append(f"{rel}:{tok.start[0]}: {tok.string}")
+stale =[f"{EXEMPT[i][0]} 「{EXEMPT[i][1]}」" for i in range(len(EXEMPT)) if i not in used]
 print(f"EXEMPTED {exempted}")
 print(f"OLDOK {accepted_old}")
 for s in stale:
