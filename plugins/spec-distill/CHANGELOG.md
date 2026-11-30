@@ -16,6 +16,7 @@
 - 원장 명령은 `--session` 을 주지 않으면 이 세션의 번호를 스스로 읽고, 빈 `--session` 은 없는 번호로 멈춘다.
 - 차례(`references/conducting.md`)와 걸음 1 · 3 · 4 · 6 지시서 · 지휘자 skill 이 끊고 잇기 지시서를 가리킨다.
 - 리더 역할 문서(`templates/team/role-leader.md`)에 끊고 잇기 두 줄이 늘었다. 이미 깐 레포는 `docs/superpowers/roadmaps/leader/CLAUDE.md` 에 두 줄을 손으로 더한다.
+- 환경 때문에 기본값을 지키지 못하면 리더가 스스로 풀 길을 먼저 찾고, 풀지 못하면 대안으로 넘어가는 응답에서 무엇이 막혔는지 알린다(`references/conducting.md`).
 - 앞 판(10.1.0)이 손 절차를 가리키는 문서(`redecompose.md` · `epic-handoff.md` · `proceed-gate.md` · `qg-review.md`)를 고쳤던 것을 그 판 항목에 적지 못했다. 이 줄이 대신 적는다.
 
 ## [11.0.0] — 2026-11-29
