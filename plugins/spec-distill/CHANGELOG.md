@@ -1,6 +1,6 @@
 # Changelog
 
-## [11.0.0] — 2026-11-30
+## [11.0.0] — 2026-12-01
 
 호출 이름(`/spec-distill:epic-conductor` 등 slash 명령 · skill 이름)은 그대로다.
 
