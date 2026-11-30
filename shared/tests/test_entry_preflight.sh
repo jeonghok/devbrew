@@ -25,11 +25,15 @@ export GIT_CEILING_DIRECTORIES
 L() { printf '%s' "$ROOT/plugins/$1/scripts/entry_preflight.py"; }
 # cut_guide — 전역 out 에서 첫 감시줄([devbrew-entry] ) 앞의 지침 부분을 떼고 감시줄부터 끝까지를 남긴다.
 # 감시줄이 없으면 실패를 하나 세고 out 을 그대로 둔다(뗀 나머지가 비어 「줄이 없다」 확인이 공허하게 통과하지 않게).
+# 버려지는 앞부분에 끄기 변수 줄이 있어도 실패를 센다(감시줄 앞으로 샌 줄이 숨지 않게).
 # $( ) 안에서 부르지 않는다 — 셈이 서브셸에서 사라진다.
 cut_guide() {
-  local cut
+  local cut lead
   cut="$(printf '%s\n' "$out" | LC_ALL=C awk 'f || index($0, "[devbrew-entry] ") == 1 { f = 1; print }')"
-  if [ -n "$cut" ]; then out="$cut"; else no "지침 떼기: 감시줄이 없다"; fi
+  if [ -z "$cut" ]; then no "지침 떼기: 감시줄이 없다"; return; fi
+  lead="$(printf '%s\n' "$out" | LC_ALL=C awk 'index($0, "[devbrew-entry] ") == 1 { exit } index($0, "[devbrew-switch]") == 1 { print }')"
+  [ -z "$lead" ] || no "지침 떼기: 감시줄 앞에 끄기 변수 줄이 있다"
+  out="$cut"
 }
 
 # 깨끗한 환경 — 네 표의 환경변수 이름 전부와 DEVBREW_SKIP_HOOKS 를 걷는다(개발자 셸에 남은 끄기 변수가 거짓 RED 를 내지 않게)
