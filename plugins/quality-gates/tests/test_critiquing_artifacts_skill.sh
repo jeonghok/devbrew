@@ -21,7 +21,7 @@ assert_contains "$(cat "$S")" 'detect_codex.sh' "reuses codex detection"
 assert_file_grep "$S" 'code.*(종료|안내|exit)|코드.*종료' "E1 code -> stop"
 assert_contains "$(cat "$S")" 'ambiguous' "E1 ambiguous branch"
 # 본문의 게이트 호출(백틱으로 감싼 `AskUserQuestion` 뒤에 「으로」 나 「:」)만 잰다 — 낱말만 언급한 산문으로는 통과하지 않는다.
-assert_file_grep "$S" '`AskUserQuestion`(으로|:)' "E1/E3 gates use AskUserQuestion (body invocation, not frontmatter)"
+assert_file_grep "$S" '`AskUserQuestion`(으로|:)' "E1/E3 gates call AskUserQuestion in the body (call form followed by 으로 or :, not a bare mention in prose)"
 
 # E2b clean precondition + E3 consent-integrity
 # `커밋/stash 후 재실행` 은 E2b 집행 본문의 dirty 거절 안내에만 있다 — 절 머리로는 통과하지 않는다.
