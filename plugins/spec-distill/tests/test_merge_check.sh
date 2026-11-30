@@ -583,8 +583,8 @@ if [ -n "$NG" ] && ! git -C "$NG" rev-parse --is-inside-work-tree >/dev/null 2>&
   printf '#!/bin/sh\necho "fatal: not a git repository (or any parent up to mount point /)" >&2\necho "Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set)." >&2\n: > "%s/boundary-ran"\nexit 128\n' "$NG" > "$NG/fakegit-boundary/git"
   # 다른 까닭의 실패 뒤에 힌트 줄이 붙는다
   printf '#!/bin/sh\necho "fatal: boom-hint" >&2\necho "hint: try something else" >&2\nexit 128\n' > "$NG/fakegit-hint/git"
-  # fatal: 줄 없이 실패한다 · 아무것도 내지 않고 실패한다
-  printf '#!/bin/sh\necho "error: boom-nofatal" >&2\nexit 1\n' > "$NG/fakegit-nofatal/git"
+  # fatal: 줄 없이 두 줄을 내고 실패한다(까닭은 끝 줄) · 아무것도 내지 않고 실패한다
+  printf '#!/bin/sh\necho "warning: first-nofatal" >&2\necho "error: boom-nofatal" >&2\nexit 1\n' > "$NG/fakegit-nofatal/git"
   printf '#!/bin/sh\nexit 1\n' > "$NG/fakegit-empty/git"
   chmod +x "$NG/fakegit/git" "$NG/fakegit-boundary/git" "$NG/fakegit-hint/git" "$NG/fakegit-nofatal/git" "$NG/fakegit-empty/git"
   cat > "$T/side.py" <<'EOF'
