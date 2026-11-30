@@ -570,6 +570,55 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 - Ruling: K5 조건 충족 — 가짜 전역 pre-push 훅: 맨 push 양성 대조 fired · `-k Marker`(견본 짓기) fired 없음 · `Marker.setUpClass()` 단독 fired 없음 · 견본 짓는 git 은 모두 env=ENV 하위 프로세스 → ledger 견본에 GIT_ENV 패치 걸지 않는다 — 틀리면 setUpClass 에 패치 한 줄.
 - Ruling: 과제 1 앞 시간(잠금 17:30:38–17:43:14, recheck.md)은 PR 5a 머지 전 대조(17:52–18:50)와 겹치지 않는다 — 다시 재지 않는다 — 틀리면 앞 시간 아홉 행 재측.
 
+### docs/superpowers/plans/2026-11-29-test-prune-spec-distill.md
+
+- Ruling: scan clean; no plan-internal conflict found — proceed.
+- Ruling: 4a-2 security anchor for Task 4 = test_finish_pr_merge.sh :388–399 · :604–618 (gh_repo.py 「다른 레포 주소」 scenes), keep :534–542 as conservative extra — table text unchanged, only line numbers mis-cited; mutations target gh_repo.py so the plan's mutation text stands — cost if wrong: reviewer looks at wrong lines.
+- Ruling: 4a-14 boundary assertions = test_merge_check.sh :656–658 (not :654–655) — anchors.tsv measured — cost if wrong: Task 13 edits unknown-scene.
+- Ruling: 4a-12 receiver qg codex_gate_observation.sh:32 comment already removed by PR 5a on main — nothing to do, mention in PR body overlap.
+- Ruling: 4a-6 scanner range extends to :352 — Task 7 covers all scanner uses.
+- Ruling: Task 15 skip (#360 OPEN, not on main) — recheck at Task 15 time.
+- Ruling: refine 4a-2 security anchor to :388–399 · :614–618 (reviewer Minor 1: :604–613 is placeholder scene); drop :534–542 (12b unrelated) — cost if wrong: none, mutations target gh_repo.py.
+- Ruling: accept mut.py "env" extension (needed by Task 8 FF_LOG) — plan-shaped superset — cost if wrong: none.
+- Ruling: keep the plan-verbatim removed-tests line (file+case joined by space; 판정 「겹침(둘째 줄 — …)」) — matches existing line 13 style, no lock parses it — cost if wrong: cosmetic.
+- Ruling: test-run TMPDIR = link-resolved system temp (`cd $(getconf DARWIN_USER_TEMP_DIR) && pwd -P`), not the conductor folder — conductor TMPDIR is inside the devbrew git tree and flips "not a git repo" premises (test_ledger_wiring.sh:470); artifacts stay in $W — cost if wrong: conductor may expect their folder; report it in final report.
+- Ruling: Task 4 told to hold mutation steps until mut.py fixed and to use the run TMPDIR.
+- Ruling: label normalization also replaces commit hashes (<H>) — four finish_pr_merge labels embed per-run hashes — cost if wrong: masks a hash-content regression (low; labels are not hash assertions).
+- Ruling: after-times (Task 17) run with the same TMPDIR as before-times (conductor folder, as time.sh ran) for comparability; correctness runs use the link-resolved system temp — cost if wrong: timing skew small.
+- Ruling: do not widen the edit to wrap :481/:482 in timed (table row = two cap numbers only; new candidate → report). Outer-cap wrapper counts the hang as a ✗ for old=new comparison — cost if wrong: hang remains in suite until a later PR.
+- Ruling: per-task timing not required (Task 17 times after under lock) — suite lock held by merge_check qg-b at 21:52.
+- Ruling: Task 6 commit 7e90d2ae5 is on a stale base → stop Task 6, `git revert 7e90d2ae5` (forward commit), then `git merge origin/main`, then re-baseline (B0' = new merge) for all remaining targets (labels via labels.sh from a B0' copy; re-time remaining targets under lock), and redo Task 6 on the merged file. Tasks 7–14 use B0' as "old" for mutations (B0 has stale SKILL/check_brief content) — cost if wrong: extra re-run time only.
+- Ruling: removed-tests.md merge keeps both sides' lines in date order.
+- Ruling: accept the −8.4 s estimate below the −10~20 s band — remaining cheap shapes add ~0.5 s; batching gate runs/security ranges is forbidden — cost if wrong: smaller saving reported honestly.
+- Ruling: accept −8.4 s (controller adjudication of a plan-text finding) — the band is the approved table's saving estimate, not an AC; reaching it needs re-shaping 66 v2mut mutation cells that sit right next to gate runs and assertions, more risk than a ~1.6 s gap is worth; report the measured saving in PR body — cost if wrong: ~2 s less saving.
+- Ruling: ac8 delete mutation uses re-indented old-text in the new copy (body moved into a function, +4 spaces) — same semantic edit, unavoidable — cost if wrong: none if reviewer confirms the same lines are removed.
+- Ruling: accept Step 4 method (reversed scanner input order inside probe_run + leak positive control) as equal-or-stronger than the brief's reversed-loop copy — it shakes the in-process file order directly — cost if wrong: none.
+- Ruling: accept z_shapes helper — one condition in one place instead of duplicated in two for-lines; loop bodies untouched — cost if wrong: trivial.
+- Ruling: inv mutation new ✗ = old ✗ + the new copy-isolation case is an expected superset (the case did not exist in old) — cost if wrong: none.
+- Task 11: minor (deferred, plan-written code): `"objects" not in p.parts` filter also skips .git/objects/info/alternates and any ancestor named objects. Ruling: leave as is — alternates only arises with a clone --shared implementation that does not exist (user 2026-11-28: no checks for unused implementations) — cost if wrong: a future switch to --shared would pass this case.
+- Ruling: that line is a historical record pinned to commit c7b4f580 (not a reference that blocks or runs the deleted file; the lock stays green) → AC9 holds; file is outside the table so not edited; disclose in report/PR body — cost if wrong: conductor may want the lock's list updated in a later PR.
+- Ruling: fix it (fold rc into the same two asserts, no label change) instead of recording a removal — the plan allows removals only at 4a-1/4a-8 — cost if wrong: none.
+- Ruling: version tails count as history (same family as 「날짜 + 고침」) — remove from heads/parentheses; in-sentence history narration → present-tense guarded sentence; keep version strings that are asserted text or product artifacts — cost if wrong: comment churn only.
+- Ruling: `I-1 형 회귀` kept (product check_brief.py uses it as the regression name); `R2(RC39)부터` → `(R2 · RC39)` (product tag form).
+- Ruling: merge main only when #362 is MERGED (check before Step 5 push and before final review); if not merged by then, leave it to the conductor's merge-time step and say so in the report.
+- Task 16: fix round 1/5 re-review Approved (59619a452). Ruling: keep `81b0c9b` in test_codex_findings_to_yaml.py docstring — it is the input of a working reproduction command (reviewer reproduced the asserted bytes), not a history tail. One leftover docstring history sentence (_wrap, ~:257) sent back to the same fixer.
+- Task 16: follow-up b08547e96 (docstring one sentence, ast-equal, 21 OK). Ruling: no separate re-review for a one-sentence docstring change already verified ast-equal; the final whole-branch review covers it — cost if wrong: caught at final review.
+- Ruling: no separate review for these two (comment-only line; one docs table row) — both match the final review's own fix instructions — cost if wrong: caught by conductor's qg.
+- Ruling: 테스트를 돌리는 TMPDIR 은 링크를 푼 시스템 temp, 시간 재기는 받은 TMPDIR — 받은 폴더가 git 작업 트리 안이라서.
+- Ruling: 옛 사본의 기준은 #359 뒤 B0'=6385ab0f3.
+- Ruling: 4a-2 · 4a-14 의 줄 번호를 합친 main 위에서 바로잡음.
+- Ruling: mut.py 의 env 확장과 해시 정규화를 받음.
+- Ruling: 4a-5 의 −8.4s 를 받음(−10~20 띠 미달) — v2mut 66칸을 다시 짜는 것은 위험이 큼.
+- Ruling: 4a-3 의 test_control_plane.sh:480 상한 없는 show 는 고치지 않고 미룸으로 올림(원래 있던 문제).
+- Ruling: 4a-6 걸음 4 를 대체 방법으로 · ac8 삭제 변이는 들여쓰기를 맞춘 글자로.
+- Ruling: 4a-7 단언 줄 다섯은 같은 조건 · 같은 메시지, 안의 추출만 변수로.
+- Ruling: 4a-8 의 z_shapes 도우미를 받음.
+- Ruling: 4a-10 의 inv 상위집합과 objects 걸러내기는 그대로(쓰지 않는 구현 대비 금지).
+- Ruling: 4a-21 의 rc 단언을 되살림(그러지 않으면 부분 확인이 사라짐).
+- Ruling: AC9 의 test_review_hook_removed.py:97 은 c7b4f580 에 핀된 역사 기록 — 표 밖이라 고치지 않음.
+- Ruling: 판 꼬리는 이력으로 보고 덜어 냄 · 81b0c9b 는 재현 명령 입력이라 둠 · 「I-1 형 회귀」 는 제품 이름이라 둠.
+- Ruling: 마지막 고침 둘(주석 한 줄 · 미룸 한 행)은 따로 리뷰하지 않음 — 마지막 전체 리뷰가 덮음.
+
 ## 구현 대조 — docs/superpowers/plans/2026-11-27-test-prune-docreview.md
 
 - 구현 대조: 경고 10개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 0개 · 받는 곳 없는 미룸 10개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 7개) (이 PR 몫 AC 열로 쟀다(--acs) · 경고는 설계문서 미룸 표의 받는 곳이 「없음 — …」 · 「E4 PR 6」 · 「E4 §9」 꼴이라 규칙(에픽 · PR #숫자)에 안 맞는 줄들 · 지휘자가 사용자에게 보였다)
@@ -589,3 +638,8 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 
 - 구현 대조: 경고 20개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 4개 · 받는 곳 없는 미룸 16개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 7개) (「받는 곳 없는 미룸」 은 미룸 표의 받는 곳이 「없음 — …」 · 「E4 PR 6」 꼴인 줄들 · 「미룸 표에 없는 미룸」 넷(AC1 · AC2 · AC4 · AC13)은 PR 본문 · 시간 승인 · 지휘자 대조 몫)
 - 보고: AC 10개(이 PR 몫 AC1 · AC2 · AC4 · AC7 · AC9–AC14) 중 구현됨 6 · 미룸 4(AC1 · AC2 본문 재료 · AC4 시간 공시와 사용자 승인 · AC13 지휘자 대조) · 빠짐 0 — AC8 은 사라진 확인이 없어 해당 없음 · AC3 · AC5 · AC6 · AC15–AC17 은 다른 PR 몫
+
+## 구현 대조 — docs/superpowers/plans/2026-11-29-test-prune-spec-distill.md
+
+- 구현 대조: 경고 28개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 1개 · 받는 곳 없는 미룸 27개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 4개) (「받는 곳 없는 미룸」 은 설계문서 미룸 표의 받는 곳이 「E4 PR 4」 · 「없음 — …」 꼴이라 규칙(에픽 · PR #숫자)에 안 맞는 줄들 — 이 PR 이 만든 꼴이 아님 · 「미룸 표에 없는 미룸」 AC13 은 지휘자 대조 몫이라 미룸 표의 행이 아님)
+- 보고: AC 13개(이 PR 몫 AC1 · AC2 · AC6–AC16) 중 구현됨 11 · 미룸 1(AC13 지휘자 대조) · 해당 없음 1(AC15 「없음」) · 빠짐 0 — AC3 · AC4 · AC5 · AC17 은 다른 PR 몫 · 4a-17(M6) 보류(#360 대기)
