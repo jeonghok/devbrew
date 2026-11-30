@@ -13,6 +13,21 @@
 - 가리기용 경로 목록(`private_roots`)을 `conductor_status.py` 로 옮겼다.
 - 지우기 전 수는 둘(남은 대기 줄 · 안 올린 규칙 고침).
 
+## [10.3.0] — 2026-11-29
+
+호출 이름(slash 명령 · skill 이름)은 그대로다.
+
+### Removed
+- **냉독 두 단계** — intent-sync 의 seed 냉독(마지막 라운드 게이트 뒤 `seed-readback` 산문을 게이트 앞 글과 audit `## 4.` 에 싣던 것)과 reviewing-brief 의 brief 냉독(`brief-readback` 요약을 brief 와 대조해 G1–G7 로 가르던 것). 사용자가 정한 제거라 deprecation 창 없이 지운다.
+- agent `seed-readback` · `brief-readback`, 스크립트 `scripts/build_brief_inline_blob.py`.
+- 건너뜀 자리 「읽어 보기」 와 `context-build` 끝맺음 B-S 의 「읽어 보기」 되돌리기 갈래. 옛 audit 에 `모델 판단으로 건너뜀 — 읽어 보기: …` 줄이 남아 있으면 구조 검사(`check_brief.py`)가 모르는 자리로 거절한다. 업그레이드 전에 시작해 아직 진행 중인 context-build 면 그 줄을 상태 파일의 `## audit §2 대기 줄` 블록에서 지운다 — 끝맺음이 audit §2 를 그 블록에서 다시 지어서, audit 에서만 지우면 줄이 되살아난다. 상태 파일이 없는 옛 brief 면 audit 에서 그 줄을 지우면 된다.
+- brief 경고 원장의 이름표 `readback`(component · axis). 옛 원장의 `readback` 기록은 그대로 읽히고 이름 그대로 보인다.
+- seed 쪽에서 「다시 검증할 것 —」 문단이 빠졌을 때 그 사실을 알리던 자리(냉독이 유일했다). 문단을 쓰라는 지시는 그대로다.
+
+### Changed
+- reviewing-brief 가 Step B 로 넘기는 산출물이 둘(엔진 게이트 결과 · degrade)이다. `finishing.md` B-2 게이트 앞 글 목록도 넷(리뷰 게이트 결과 · 남은 항목 · 경고 · 건너뛴 것)이다.
+- seed audit 절 이름 `## 4. 비평과 냉독` 은 절 경계의 근거(`seed_review_log.py` `AUDIT_HEADINGS`)라 그대로 둔다 — 그 절에는 이제 엔진 산출물만 들어간다.
+
 ## [10.2.0] — 2026-11-29
 
 ### Added

@@ -29,9 +29,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # 중복이 소멸한다(설계 §6.1③).
 from hook_common import _yaml_scalar  # noqa: E402
 
-COMPONENTS = ("critic", "direction_reviewer", "readback", "codex",
+COMPONENTS = ("critic", "direction_reviewer", "codex",
               "verbatim_coverage", "pipeline")
-AXES = ("fidelity", "direction", "readback", "completeness", "suppression", "all")
+AXES = ("fidelity", "direction", "completeness", "suppression", "all")
 # `retried`는 없다 — 오염 재시도 메커니즘이 spec round-3에서 삭제됐다.
 STATUSES = ("skipped", "degraded", "unavailable")
 
@@ -173,7 +173,7 @@ def cmd_get(args) -> int:
 
 
 # 질문의 경고 줄에 싣는 쉬운 말 — 열거 밖 값은 원문 그대로 둔다(숨기지 않는다).
-SHORT_COMPONENT = {"critic": "탐지 리뷰어", "direction_reviewer": "방향 리뷰어", "readback": "냉독",
+SHORT_COMPONENT = {"critic": "탐지 리뷰어", "direction_reviewer": "방향 리뷰어",
                    "codex": "codex", "verbatim_coverage": "원문 대조", "pipeline": "리뷰 전체"}
 SHORT_STATUS = {"skipped": "건너뜀", "degraded": "일부만", "unavailable": "못 돎"}
 
