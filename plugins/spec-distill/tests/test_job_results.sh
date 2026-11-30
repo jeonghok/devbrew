@@ -693,6 +693,13 @@ reject g-q1m "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠
 g checkout -q -b v/g-q1r "$GOOD" && dec "X 줄" && dec "Z 줄" && g commit -qm "X · Z" && g rm -q -- "$I1" && g commit -qm "과제 파일을 지움" \
   && mkside g-q1r-side "$(dl "Z 줄")" "$(dl "X 줄")" && g checkout -q v/g-q1r && g merge -q --no-ff --no-edit v/g-q1r-side && g checkout -q main || no "변이 브랜치 g-q1r 을 만들지 못했다"
 reject g-q1r "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 지운 뒤 합친 갈래가 차례를 바꿈(Q1r)"
+g checkout -q -b v/g-q1i "$GOOD" && dec "X 줄" && dec "Z 줄" && g commit -qm "X · Z" && g rm -q -- "$I1" && g commit -qm "과제 파일을 지움" \
+  && mkside g-q1i-side "$(dl "X 줄")" "$(dl "E 줄")" "$(dl "Z 줄")" && g checkout -q v/g-q1i && g merge -q --no-ff --no-edit v/g-q1i-side && g checkout -q main || no "변이 브랜치 g-q1i 를 만들지 못했다"
+reject g-q1i "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 결정 기록이 없던 자리에서 만든 갈래가 가운데에 끼운 줄은 정당하지 않다"
+g checkout -q -b v/g-q2d "$GOOD" && dec "X 줄" && g commit -qm "X" && swap "$I1" "## 결정 기록" "## 결정 기록 깨짐" && g commit -qm "형식을 깸" \
+  && { g merge -q --no-ff --no-commit main > /dev/null 2>&1; g show "main:$I1" > "$W/$I1"; g add -- "$I1"; } && g commit -qm "merge — 기본 브랜치 판으로 풀어 X 를 버림" \
+  && g checkout -q main || no "변이 브랜치 g-q2d 를 만들지 못했다"
+reject g-q2d "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 형식이 깨진 부모의 정당한 줄을 merge 가 버림(merge 버림과 같다)"
 g checkout -q -b v/g-q2m "$GOOD" && dec "X 줄" && g commit -qm "X" && swap "$I1" "## 결정 기록" "## 결정 기록 깨짐" && g commit -qm "형식을 깸" \
   && { g merge -q --no-ff --no-commit main > /dev/null 2>&1; g show "main:$I1" > "$W/$I1"; decide E1 "$(dl "X2 줄")"; g add -- "$I1"; } && g commit -qm "merge — 기본 브랜치 판에 X2 를 씀" \
   && g checkout -q main || no "변이 브랜치 g-q2m 을 만들지 못했다"
