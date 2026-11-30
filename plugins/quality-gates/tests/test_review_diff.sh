@@ -1405,10 +1405,17 @@ case_usage() {
   assert_eq "$RC" 2 "range 에 scope-file 없음 rc 2"
 }
 
-copy_is_own() {   # copy_is_own <사본 A> <사본 R> <이름> — R 의 origin 이 그 사본의 A 이고, .git 에 견본 경로가 없고, index stat 이 낡지 않았다
-  local a="$1" r="$2" n="$3" url hits
+copy_is_own() {   # copy_is_own <사본 A> <사본 R> <이름> — A · R 이 리포이고, R 의 origin 이 그 사본의 A 이고, .git 에 견본 경로가 없고, index stat 이 낡지 않았다
+  local a="$1" r="$2" n="$3" url got hits
+  # 사본이 없으면 아래 확인들이 빈 값 · 없는 경로로 통과한다 — 리포인지 먼저 본다.
+  [ -d "$a/.git" ] && [ -d "$r/.git" ] && ok "$n 사본: A · R 이 git 리포다" || no "$n 사본: A 또는 R 이 리포가 아니다"
   url=$(git -C "$r" remote get-url origin)
-  assert_eq "$(cd "$url" 2>/dev/null && pwd -P)" "$(cd "$a" && pwd -P)" "$n 사본: R 의 origin 이 그 사본의 A 다"
+  got=$(cd "$url" 2>/dev/null && pwd -P)
+  if [ -n "$got" ] && [ "$got" = "$(cd "$a" 2>/dev/null && pwd -P)" ]; then
+    ok "$n 사본: R 의 origin 이 그 사본의 A 다"
+  else
+    no "$n 사본: R 의 origin 이 그 사본의 A 가 아니다"; printf '      origin: %s\n      A:      %s\n' "$url" "$a"
+  fi
   hits=$(grep -rlF -e "$_RD_TPL" -e "$(cd "$_RD_TPL" 2>/dev/null && pwd -P || echo "$_RD_TPL")" "$a/.git" "$r/.git" 2>/dev/null)
   assert_eq "$hits" "" "$n 사본: A · R 의 .git 에 견본 경로가 없다"
   git -C "$r" diff-files --quiet && ok "$n 사본: R 에서 diff-files 가 바뀐 파일을 내지 않는다(index stat 이 낡지 않음)" \
