@@ -1928,6 +1928,11 @@ assert_not_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "I1 서명 
 [ -s "$T/fg3/seen" ] && ok "I1 서명 줄 · 플래그: 이력 대조의 git log 에 --no-show-signature 가 붙는다" || no "I1: 이력 대조의 git log 에 --no-show-signature 가 없다"
 assert_eq "$(srccheckp "$T/fg4")" "3" "I1 log 출력에 커밋 번호 아닌 줄이 항상 섞임: 위조는 rc 3 그대로"
 assert_not_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "I1 번호 아닌 줄: 이력 밖 커밋을 이력의 판으로 받지 않는다"
+mkdir -p "$T/fg5"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = log ] && echo "%s"; done\nexec "%s" "$@"\n' "$side_commit" "$REALGIT" > "$T/fg5/git"
+chmod +x "$T/fg5/git"
+assert_eq "$(srccheckp "$T/fg5")" "3" "I1 log 출력에 기준 이력 밖 커밋의 전체 번호가 섞임: 조상 검사가 막아 rc 3"
+assert_not_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "I1 이력 밖 커밋 번호: 이력의 판으로 받지 않는다"
 gx "$SRC" tag -d signature > /dev/null
 cp "$T/src.o" "$SRCO"
 # 다른 ref · 같은 바이트 — side2 에서 §6 밖의 줄만 바꾼다. 바뀌지 않은 §6 줄은 기준과 같아 지나간다
@@ -2003,6 +2008,7 @@ gx "$SRC" checkout -q main
 plant "$SRC" "$SRCO" docs/x/shape-a.md "$shape_old" 7 7
 sed "s/@${shape_old} /@${NOSHA} /" "$SRCO" > "$T/src.shape" && cp "$T/src.shape" "$SRCO"
 assert_eq "$(srccheck)" "3" "I4 옛 판의 머리가 framing 꼴이 아니었다: 이력의 같은 줄이어도 받지 않는다(rc 3)"
+assert_contains "$(cat "$T/chk.txt")" "의 같은 줄과도 다르다" "I4 옛 판의 머리가 framing 꼴이 아니었다: 사유는 기준의 같은 줄과도 다르다"
 assert_not_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "I4 옛 판의 머리가 framing 꼴이 아니었다: 이력 알림이 없다"
 cp "$T/src.o" "$SRCO"
 plant "$SRC" "$SRCO" docs/x/shape-b.md "$shape_old" 7 7
