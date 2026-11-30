@@ -342,7 +342,7 @@ PY
   fv="$(awk '/^## Final verdict$/{f=1;next} f&&/^## /{exit} f' "$SKILL" | tr '\n' ' ')"
   assert_contains "$fv" '막는 지적이나 차등 defect 가 있으면' "Final verdict 의 끝 한 줄은 막는 지적 · 차등 결함이 있을 때 낸다"
   assert_contains "$fv" '그 뒤에 이 한 줄을 낸다 — 묻지 않는다.' "있으면 끝 한 줄을 내고 묻지 않는다"
-  assert_grep "$fv" '`\(없음\)` 이면[^:]*내지 않는다' "두 절이 모두 비면 Final verdict 의 끝 한 줄을 내지 않는다"
+  assert_grep "$fv" '두 절이 모두 `\(없음\)` 이면[^.:]*내지 않는다' "두 절이 모두 비면 Final verdict 의 끝 한 줄을 내지 않는다"
 }
 
 case_one_pass_routing_has_no_cap() {
