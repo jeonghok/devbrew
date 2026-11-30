@@ -46,6 +46,7 @@ plugins/spec-distill/references/trivia-escape.md	떼기	`<판정 근거>` 와 `<
 plugins/spec-distill/references/proceed-gate.md	꼬리	## Step B — 단일 `AskUserQuestion`	다시 불러야 이어진다 |	1	4
 plugins/spec-distill/references/proceed-gate.md	꼬리	**둘째 질문(선택) — 다음 단계 갈래.**			2
 plugins/spec-distill/references/proceed-gate.md	꼬리	**지휘자 아래 — 승인 질문 하나.**			3
+plugins/spec-distill/references/proceed-gate.md	꼬리	**이어 가는 게이트 — 선택지 셋.**			3
 shared/docreview/references/reviewing-document.md	지시	게이트(`decide` 묶음 + 차단 `ask`, 렌더 순서)를 **`AskUserQuestion` 최대 4개씩 연속 호출**로 나눠	응답을 `decide`·`fix`·`ask` 서브커맨드로 반영.	1
 shared/docreview/references/reviewing-document.md	지시	**열린 것이 0 이면 1단계 선택지는 「추가 라운드 1회 열기」와 「진행 옵션으로」 둘뿐인 질문	권하는 쪽이 있으면 첫 자리로 옮기고 라벨 끝에 「(권장)」을 단다
 shared/docreview/references/reviewing-document.md	지시	**열린 것이 있으면 그 열린 항목들과 함께 「추가 라운드 1회 열기」가 별개 항목으로	「추가 라운드 1회 열기」를 고르면
