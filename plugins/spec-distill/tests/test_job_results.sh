@@ -523,6 +523,10 @@ if g merge -q --no-ff --no-commit main > /dev/null 2>&1; then no "픽스처: 결
 resolve_record "$DA" && g commit -qm "merge — 결정 기록 충돌을 덧붙이기로 풂" && g checkout -q main || no "변이 브랜치 g-dec-merge 의 merge B 를 만들지 못했다"
 assert_eq "$(jr v/g-dec-merge implement-plan-1-1.md)" "0" "AC7 지킬: 목표 고침 + 결정 줄(A) → 결정 기록 충돌을 덧붙이기만 하고 푼 merge(B) — rc 0"
 assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 목표 칸을 커밋 ${DA:0:8} 가 같은 커밋의 \`결정\` 줄과 함께 고쳤다" "AC7 지킬: 알림은 커밋 A 를 댄다(merge B 는 거절 사유가 아니다)"
+assert_not_contains "$(cat "$T/out.txt")" "결정 기록 앞 줄을" "AC7 지킬: 결정 기록 충돌을 덧붙이기로 푼 merge 는 앞 줄 고침으로도 알리지 않는다"
+g checkout -q -b v/g-merge-drop "$GOOD" && { g merge -q --no-ff --no-commit main > /dev/null 2>&1; g show "main:$I1" > "$W/$I1"; } && g add -- "$I1" \
+  && g commit -qm "merge — 결정 기록 충돌을 기본 브랜치 쪽으로 풀어 과제 브랜치의 줄을 버림" && g checkout -q main || no "변이 브랜치 g-merge-drop 을 만들지 못했다"
+reject g-merge-drop "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: merge 가 결정 기록 충돌을 풀며 과제 브랜치에서 덧붙인 줄을 버림"
 g checkout -q -b v/g-rec-first v/g-dec-merge && swap "$I1" "「기본 브랜치가 덧붙인 결정」" "「기본 브랜치가 덧붙인 결정을 바꿈」" && g commit -qm "앞 줄 바꿈" && g checkout -q main || no "변이 브랜치 g-rec-first 를 만들지 못했다"
 reject g-rec-first "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 결정 기록의 앞 줄 하나를 바꿈"
 g checkout -q -b v/g-rec-tail v/g-dec-merge && swap "$I1" "$ML" "$ML 꼬리" && g commit -qm "앞 줄 끝에 글자를 붙임" && g checkout -q main || no "변이 브랜치 g-rec-tail 을 만들지 못했다"

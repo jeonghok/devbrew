@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import NamedTuple, Optional
 
@@ -186,9 +187,7 @@ def _dropped_own(before: list, now: list, start: list, tip: list) -> bool:
     """커밋이 줄을 지우기만 했고(before 에서 now), 지운 줄이 기준에 없던 자기 줄이며 끝에도 없다 — 덧붙였다 지운 것이다."""
     if not _kept(now, before):
         return False
-    gone = list(before)
-    for line in now:
-        gone.remove(line)
+    gone = Counter(before) - Counter(now)
     return all(line not in start and line not in tip for line in gone)
 
 
