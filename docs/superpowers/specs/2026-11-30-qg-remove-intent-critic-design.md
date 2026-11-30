@@ -85,9 +85,8 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
    - 이름으로 청한 리뷰의 지적은 지금처럼 후속 PR 의 고칠 목록에 올린다.
 4. **결과 읽기.** 담당자가 옮기는 파일은 `result.md` · `findings-pre-merge.yaml`(있으면)이다. `intent-return.md` · 다른 팀 기록은 옮기지 않는다.
    - 결과가 왔는지의 표지는 「보관 폴더에 `## 판정` 절이 있는 `result.md`」다.
-   - 보낸 범위의 것인지는 `result.md` 의 `## 범위`(range-scope 원문)의 `start` · `end` 를 호출 줄의 시작 · 끝과 앞 8자로 견준다. 지금의 `reviewed_base` · `reviewed_head` 확인은 의도 점검 질문을 옮길지만 갈랐다 — 지적 목록은 담당자 보고에서 와서 그대로 썼다. 새 확인은 **보관 파일을 쓸지**를 가른다. 그래서 동작이 이렇게 된다. *(설계자 판단)*
-     - 담당자 보고가 있는 길(기본): 지적 목록은 지금처럼 담당자 보고에서 쓴다. 범위가 다르거나 `## 범위` 가 없으면 결과 글 맥락 머리 아래에 「보관 파일이 보낸 범위의 것이 아니다(<start 앞 8자>..<end 앞 8자>) — 담당자 보고의 지적만 썼다」 한 줄을 보인다. 머지 앞이면 지금처럼 막는 지적은 `## 되돌리기` 로 간다.
-     - 담당자 보고 없이 다시 들어온 길(압축 · 새 세션 뒤 — 보관 파일만 있다): 범위가 다르거나 `## 범위` 가 없으면 지적을 다시 싣지 않고 결과 줄 전체를 「셀 수 없음 — 결과가 보낸 범위의 것이 아니다」 로 쓴다. 그 뒤는 지금의 `### 보내지 못했거나 셀 수 없이 끝난 리뷰` 그대로다(사유와 함께 보이고 쌓인 기록에 한 줄 · 스스로 다시 보내지 않고 사용자가 이름으로 청하면 다시 시도한다). 머지 앞이면 그 상태로 머지 준비를 막지 않되, 이 사실을 머지 명령 줄 앞에 보인다.
+   - 보낸 범위의 것인지는 `result.md` 의 `## 범위`(range-scope 원문)의 `start` · `end` 를 호출 줄의 시작 · 끝과 앞 8자로 견준다. 지금의 `reviewed_base` · `reviewed_head` 확인은 의도 점검 질문을 옮길지만 갈랐다 — 지적 목록은 담당자 보고에서 와서 그대로 썼다. 새 확인은 **리뷰 전체를 셀지**를 가른다 — 담당자 보고의 지적도 같은 qg 세션 폴더(`findings-pre-merge.yaml`)에서 나오므로, 범위가 다르면 보고도 다른 실행의 것으로 본다. *(사용자 결정 — 리뷰 3라운드)*
+     - 범위가 다르거나 `## 범위` 가 없으면 담당자 보고가 있든 없든 지적을 싣지 않고 결과 줄 전체를 「셀 수 없음 — 결과가 보낸 범위의 것이 아니다(<start 앞 8자>..<end 앞 8자>)」 로 쓴다. 그 뒤는 지금의 `### 보내지 못했거나 셀 수 없이 끝난 리뷰` 그대로다(사유와 함께 보이고 쌓인 기록에 한 줄 · 스스로 다시 보내지 않고 사용자가 이름으로 청하면 다시 시도한다). 머지 앞이면 그 상태로 머지 준비를 막지 않되, 이 사실을 머지 명령 줄 앞에 보인다.
    - 「· 의도 점검은 셀 수 없음」 꼬리 · 「물을 것」 줄 · 「전에 답해 묻지 않은 것」 · `qg-answered-notices.txt` 줄 · 「원문 없음 / 로드맵 없음」 공시 줄은 지운다.
 5. **지우는 것.** `## 묻기` 의 의도 점검 질문 블록 · 질문 틀 · `## 「잘못 골랐다」 의 행선` · `## 보관과 기록 파일` 의 `### 기록 파일` · `### 기록 브랜치` · `### 이미 답한 것` · 「좁은 재리뷰의 의도 점검」 문단 · `scripts/qg_answered.py` 를 지운다. `## 보관과 기록 파일` 은 `### 보관` 만 남긴다.
    - `## 묻기` 의 다른 질문(고치지 않은 막는 지적 · 두 번까지)은 `## 되돌리기` 에 있어 남는다.
@@ -128,7 +127,7 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 - **AC3** 지운 여섯 파일이 없고, 플러그인 안 어디에서도 import · 경로로 가리키지 않는다. `quality-gates:intent-critic` agent 가 없다.
 - **AC4** quality-pipeline 실행이 저장소에 쓰는 곳이 없다 — quality-pipeline 이 부르는 스크립트 가운데 `git commit` 을 부르는 것이 없다(artifact-critique 의 `artifact_commit.sh` 는 범위 밖이다).
 - **AC5** 지휘자 호출 줄이 `range <시작>..<끝> --suite-lock '<스위트 잠금 경로>'` 꼴이다 — `--origin` · `--answered` 가 없고 `--suite-lock` 은 남는다. 담당자의 다시 부르기 예외는 `--suite-lock` 하나다. 자동 자리는 머지 앞 · 좁은 재리뷰뿐이다. 걸음 3 은 설계 → spec 리뷰, 걸음 7 은 끝에서 끝 확인 → 로드맵 수정 PR 이다. 규모 줄의 agent 수가 `8 × 남은 에픽 수` 다.
-- **AC6** 지휘자가 결과를 `result.md` 로 가른다: `## 판정` 없음 · `result.md` 없음 → 「셀 수 없음 — <사유>」. `## 범위` 의 시작 · 끝 불일치는 담당자 보고가 있으면 보고의 지적만 쓰고 그 사실을 한 줄 보이며, 보고 없이 다시 들어왔으면 「셀 수 없음 — 결과가 보낸 범위의 것이 아니다」. 어느 갈래도 「막는 지적 없음」으로 넘어가지 않는다.
+- **AC6** 지휘자가 결과를 `result.md` 로 가른다: `## 판정` 없음 · `result.md` 없음 → 「셀 수 없음 — <사유>」. `## 범위` 가 없거나 시작 · 끝이 다르면 담당자 보고가 있든 없든 「셀 수 없음 — 결과가 보낸 범위의 것이 아니다」. 어느 갈래도 「막는 지적 없음」으로 넘어가지 않는다.
 - **AC7** 「의도다」 · 「잘못 골랐다」 · 「의도 점검」 · `intent-return` · `qg_answered` · 기록 브랜치 · `spec-resend` · `roadmap-end` 가 두 플러그인의 설치본 파일에 남지 않는다. 예외는 CHANGELOG 와 `switches.md` 의 은퇴한 끄기 변수 행 하나다.
 - **AC8** 판 19.0.0 · 11.0.0, 두 CHANGELOG(Removed · 남은 파일 · 줄 처리), README, `dependencies.md`, `switches.md` 가 맞춰졌다.
 - **AC9** 지운 테스트는 승인받은 표로 지웠고 `docs/removed-tests.md` 에 줄이 있다. qg · spec-distill · shared 스위트가 통과한다.
@@ -181,7 +180,8 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 ## Handoff Context
 
 - 이 문서만으로 계획을 쓸 수 있다. 사용자가 정한 것: B(통째로) · 지휘자 빈 자리 둘 다 걷어내기.
-- 「설계자 판단」 표시 자리는 사용자가 정하지 않았다 — 리뷰에서 고칠 수 있다: 설계만 있는 에픽 · 로드맵 이름으로 청함의 안내 · 도는 로드맵의 남은 줄 처리 · 인자 호환 창 없음 · 닫힌 로드맵 확인을 대신 표지 없이 지움 · 범위 불일치 때의 두 갈래.
+- 「설계자 판단」 표시 자리는 사용자가 정하지 않았다 — 리뷰에서 고칠 수 있다: 설계만 있는 에픽 · 로드맵 이름으로 청함의 안내 · 도는 로드맵의 남은 줄 처리 · 인자 호환 창 없음 · 닫힌 로드맵 확인을 대신 표지 없이 지움. (범위 불일치 때의 동작은 사용자가 정했다 — 결정 기록 B1.)
+- `### Deferred to plan` 표의 참고 항목은 계획이 받는다 — 특히 끝 흐름에서 「돌려주는 꼴(return block)」을 빼는 것, AC7 의 부재 낱말과 예외(README 의 같은 끄기 변수 행), 끄기 변수 행은 상태 칸 「은퇴」를 바꾸지 않는다는 것, `conducting-step-1.md` 의 의도 점검 질문 줄을 지우는 것.
 - 계획이 먼저 확인할 것: 지운 py 넷의 다른 import(한 번 더) · dispatch 앵커 수를 고정해 세는 락.
 - 이 문서는 리뷰 1라운드(옛 경로 원장)의 지적을 반영한 뒤 worktree 로 옮겨 새 원장에서 다시 리뷰받는다 — 옛 원장의 결정은 아래 결정 기록 줄로 옮겼다.
 
@@ -192,6 +192,7 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 - 2026-11-30 사용자(리뷰 1라운드): 지휘자 호출 줄에서 `--origin` · `--answered` 만 빼고 `--suite-lock` 은 남긴다.
 - docreview 계수 — spec-distill-59ec298a/2026-11-30-qg-remove-intent-critic-desig-78aa9ea8c90f64be r1: advice_new=1 · advice_repeat=2 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-11-30-qg-remove-intent-critic-desig-78aa9ea8c90f64be r2: advice_new=2 · advice_repeat=0 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-11-30-qg-remove-intent-critic-desig-78aa9ea8c90f64be r3: advice_new=5 · advice_repeat=0 · mc_preexisting_new=0
 
 ### Deferred to plan
 
@@ -200,3 +201,18 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
 | fccf272b#r1.1 | 참고(ambiguity) #acceptance-criteria — 「git commit 을 부르는 qg 스크립트가 없다」는 수용 기준이 리포 사실과 어긋난다. 같은 quality-gates 플러그인의 문서 비평 스크립트가 git commit 을 부르기 때문에 글자대로는 만족할 수 없다. — 고치면: AC4 를 「quality-pipeline 실행이 저장소에 쓰지 않는다 — quality-pipeline 이 부르는 스크립트 가운데 git commit 을 부르는 것이 없다(artifact-critique 의 artifact_commit.sh 는 범위 밖)」로 좁힌다. |
 | 034e43e7#r2.1 | 참고(handoff_incomplete) #qg-quality-gates-1900 — 의도 점검 전용 세션 파일 이름이 지울 목록에서 일부 빠졌습니다. review-diff.sh 의 QG_NAMES 에서 other-teams.md 만 빼고, intent-slot 칸 사본 갈래와 모드 파일 갈래는 남습니다. |
 | 31ef411a#r2.1 | 참고(handoff_incomplete) #shared — 지휘자 qg-review.md 의 dispatch 처분 줄 공시 글자에 「의도 점검 결과와 질문」 · 「거른 질문 목록」 이 들어 있는데, 고칠 자리로 적혀 있지 않습니다. shared 절은 intent-critic.md 의 두 자리만 말합니다. |
+- D3.1 · r3 · adopt · 8e81e781#r3.1 · "현재 변경 유지 (권장)" — finding 없이 바뀜: Constraints (modified)
+- D3.2 · r3 · adopt · 93a5c0ad#r3.1 · "현재 변경 유지 (권장)" — finding 없이 바뀜: Acceptance Criteria (modified)
+- D3.3 · r3 · adopt · 96a7ec6e#r3.1 · "현재 변경 유지 (권장)" — finding 없이 바뀜: 지휘자 (spec-distill 11.0.0) (modified)
+- D3.4 · r3 · adopt · c934ff7b#r3.1 · "현재 변경 유지 (권장)" — finding 없이 바뀜: 상류 · 하류 연계 (modified)
+- D3.5 · r3 · adopt · e09185f8#r3.1 · "현재 변경 유지 (권장)" — finding 없이 바뀜: Goals (modified)
+- D3.6 · r3 · adopt · e3ff3375#r3.1 · "현재 변경 유지 (권장)" — finding 없이 바뀜: Handoff Context (modified)
+- B1 · 결정 · 2026-11-30 · 재결정 — 범위 불일치 때의 두 갈래(설계자 판단)를 하나로: 담당자 보고가 있어도 리뷰 전체를 셀 수 없음으로 (근거: 보고의 지적도 같은 세션 폴더에서 나온다 — 리뷰 3라운드 참고 지적) — 「셈 수 없음으로 통일 (권장)」
+
+| # | 항목 |
+|---|---|
+| 87505d1b#r3.1 | 참고(data_flow) #qg-quality-gates-1900 — qg 실행 끝에 남기기로 한 돌려주는 꼴(return block)은 이번에 지우는 의도 점검 스크립트만 만들던 것이라, 지운 뒤에는 만드는 곳이 없습니다. — 고치면: 끝 흐름을 「게시 줄(또는 게시 건너뜀 공시) → 완료 보고 → 할 일 줄」로 고치고 return block 을 뺍니다. 테스트할 자리의 「qg SKILL 끝 흐름」 행에서도 return block 을 끝 흐름과 양성 짝에서 빼고, 대신 return block 문장이 없다는 확인을 둡니다. |
+| 5eb1ed01#r3.1 | 참고(tradeoffs) #지휘자-spec-distill-1100 — 결과 파일의 범위가 보낸 범위와 다를 때, 담당자 보고가 있으면 그 보고의 지적을 그대로 쓰기로 했습니다. 그런데 그 보고의 지적도 같은 qg 세션 폴더의 파일에서 오므로, 다른 실행의 결과를 믿고 머지 앞을 넘길 수 있습니다. — 고치면: 범위가 다르거나 `## 범위` 가 없으면 담당자 보고가 있든 없든 지적을 싣지 않습니다. 결과 줄 전체를 「셀 수 없음 — 결과가 보낸 범위의 것이 아니다(<start 앞 8자>..<end 앞 8자>)」로 쓰고, 그 뒤는 지금의 「보내지 못했거나 셀 수 없이 끝난 리뷰」를 따릅니다. 머지 앞이면 머지 명령 줄 앞에 이 사실을 보입니다. 두 갈래가 하나로 줄고, 수용 기준의 범위 불일치 문장도 이에 맞춰 하나로 줄입니다. |
+| 0b618227#r3.1 | 참고(testing) #acceptance-criteria — 남으면 안 되는 낱말을 정한 수용 기준이 실제와 맞지 않습니다. README 의 끄기 변수 표는 switches.md 와 바이트로 같아야 해서 「의도 점검」 행이 README 에도 남는데, 예외 목록에 README 가 없습니다. 또 지우는 기능의 영어 이름(intent-critic · other-teams · 두 인자 · 설정 넷)이 부재 확인 목록에 없습니다. — 고치면: 예외를 「CHANGELOG 와, switches.md 의 은퇴한 끄기 변수 행 · README 「끄는 길」 표의 같은 행(두 표는 바이트로 같다)」으로 넓힙니다. 부재 낱말에는 `intent-critic` · `intent_critic` · `other-teams` · `other_teams` · 설정 네 이름(`DEVBREW_QUALITY_GATES_INTENT_ANSWERS_DIR` · `…_INTENT_CRITIC_MAX_BYTES` · `…_OTHER_TEAMS_MAX_BYTES` · `…_INTENT_DOC_MARKERS`)을 더합니다. `--origin` · `--answered` 는 quality-gates 와 qg-review.md 에서만 부재를 봅니다. |
+| 00f4602b#r3.1 | 참고(ambiguity) #constraints — 은퇴한 끄기 변수 행을 「단계 제거(19.0.0)」로 고친다는 문장이 어느 칸을 고치는지 말하지 않습니다. 상태 칸을 고치면 끄기 변수 표 대조 테스트가 깨지고, README 표도 같은 바이트로 함께 바뀌어야 합니다. |
+| 03f3f858#r3.1 | 참고(handoff_incomplete) #지휘자-spec-distill-1100 — 걸음 1 지시서(conducting-step-1.md)가 고칠 파일 목록에는 있는데, 무엇을 고칠지는 설계 본문에 없습니다. 그 파일에는 기다리는 질문 가운데 의도 점검 질문을 지울 절(질문 블록)로 보내는 줄이 있습니다. |
