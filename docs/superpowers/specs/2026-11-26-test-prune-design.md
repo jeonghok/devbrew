@@ -283,7 +283,7 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 | E4 PR 2 보안 변이에서 가르지 못한 원래 있던 빈틈 둘 — M3 shape(`conductor_branch.visible` 의 이스케이프 꼴 `\\x%02x`→`\\x%x`: 표시 모양만 바뀌고 날 제어 글자는 나가지 않는다) · M7 shape(`conductor_mail._check_about` 의 `w.startswith(("/", "~"))`→`w.startswith("/")`: `~bob` · `~` 같은 낱말이 about 을 통과한다) | 이 PR 이 잃은 확인이 아니다 — 옛 사본(cdc044fe)에서도 녹색이고 이 PR 은 이 빈틈을 메우는 확인을 더하지 않는다(범위 밖). 근거 기록은 PR 본문의 변이 표 | 없음 — 원래 있던 빈틈 · 영향 작음(사용자 2026-11-29 「M6만 PR 4로」) |
 | PR 5b · `review-diff.sh` `is_registered_wt` 의 경로 정규화(`pwd -P`)를 레포 안 경로 성분이 링크일 때 재는 시험이 없다 — 지운 등록 worktree 케이스와 남은 양성 짝 모두 형태 변이(`pwd -P` 지움)를 못 잡는다 | git 이 worktree 경로를 실제 경로로 내 이 PR 의 픽스처에서 동치다 · 잃은 확인이 아니고 표 밖 강화다 | 없음 — 다음에 review-diff 의 worktree 판정을 고치는 일 |
 | PR 5b · `plugins/quality-gates/tests/test_plain_qg_templates.sh:58` 주석이 「글자는 case_gate_rows_one_pass 가 잰다」 고 한다 — 이 PR 뒤로는 표 행을 선택지 낱말로 잰다 | 표에 없는 파일이다(받는 쪽 락으로 돌리기만) | 없음 — 다음에 그 파일을 고치는 일 |
-| PR 5b · `plugins/spec-distill/tests/test_readme_sync.sh:17` 「qg 락과 같은 관용구로」 가 지운 qg 판 바닥 락을 이름 없이 가리킨다 | 이 PR 은 괄호 구절만 덜었다(표 · 계획 범위) | E4 PR 4(spec-distill 정리) 판정 표 후보 |
+| PR 5b · `plugins/spec-distill/tests/test_readme_sync.sh:17` 「qg 락과 같은 관용구로」 가 지운 qg 판 바닥 락을 이름 없이 가리킨다 | 이 PR 은 괄호 구절만 덜었다(표 · 계획 범위) | 없음 — E4 PR 4b-1 이 판 하한 문단(머리말 :1–31 · :41–60)을 지울 때 함께 사라진다 |
 
 ## 번호 대조
 
