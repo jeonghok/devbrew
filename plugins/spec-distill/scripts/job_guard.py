@@ -240,14 +240,13 @@ class _Versions:
         return hand, made, lost
 
 
-def _dropped_own(before: list, now: list, legit: list, start: list, tip: list) -> Optional[Counter]:
-    """커밋이 줄을 지우기만 했고(before 에서 now), 지운 줄이 정당한 기록에 든 자기 줄(기준에 없던 줄)이며 끝에도 없으면 지운
-    줄들(Counter), 아니면 None — 덧붙였다 지운 것이다."""
+def _dropped_own(before: list, now: list, start: list, tip: list) -> Optional[Counter]:
+    """커밋이 줄을 지우기만 했고(before 에서 now), 지운 줄이 기준에 없던 자기 줄이며 끝에도 없으면 지운 줄들(Counter),
+    아니면 None — 덧붙였다 지운 것이다. 정당한 기록에서는 그 안에 있는 만큼만 빠진다(`_without`)."""
     if not _kept(now, before):
         return None
     gone = Counter(before) - Counter(now)
-    have = Counter(legit)
-    if all(line not in start and line not in tip and have[line] >= n for line, n in gone.items()):
+    if all(line not in start and line not in tip for line in gone):
         return gone
     return None
 
@@ -275,48 +274,48 @@ def _embed(old: list, new: list) -> list:
 
 
 def _legit_merge(now: list, sides: list) -> list:
-    """merge 의 정당한 기록 — merge 의 판(now)에서, 부모마다 그 판(record)이 now 에 놓인 자리를 그 부모의 정당한 기록(legit)
-    으로 바꾼다. merge 가 버린 부모 줄은 그 뒤 줄이 놓인 자리(없으면 끝)에 되돌린다. 여러 부모가 같은 자리에 같은 줄을
-    넣으면 한 번만 넣는다. 부모가 모두 판 = 정당한 기록이고 merge 가 줄을 버리지 않았으면 now 그대로다."""
-    gone, adds = set(), {}
+    """merge 의 정당한 기록. sides 는 정당한 기록이 있는 부모마다 (그 판의 결정 기록 — 없거나 깨졌으면 None, 그 부모의 L).
+    1) 부모마다 그 판이 L 과 다른 줄(위반이 들인 줄) 가운데 merge 판에 놓인 것을 뺀다. 어느 부모의 L 에도 없는 줄(merge 가
+       새로 쓴 줄 · 정당한 기록이 없는 부모에게서 온 줄)도 뺀다 — 기본 브랜치에서 들어온 줄은 그 부모의 L 에 있다.
+    2) 부모마다 그 L 이 같은 차례로 들어 있게 빠진 줄을 채운다 — 다음 L 줄이 놓인 자리 앞, 없으면 끝. 이미 든 줄은 다시
+       넣지 않는다(두 부모가 함께 가진 조상 줄은 한 번). 판이 없거나 깨진 부모도 L 은 채운다.
+    정당한 기록이 없는 부모는 줄을 내지 않는다."""
+    gone = set()
     for record, legit in sides:
+        if record is None:
+            continue
         pos = _embed(record, now)
-
-        def after(i: int) -> int:
-            return next((pos[k] for k in range(i, len(pos)) if pos[k] is not None), len(now))
-
-        for tag, i1, i2, j1, j2 in SequenceMatcher(None, record, legit, autojunk=False).get_opcodes():
-            if tag == "equal":
-                for k in range(i1, i2):
-                    if pos[k] is None:
-                        _put(adds, after(k), record[k:k + 1])
-                continue
-            placed = [p for p in pos[i1:i2] if p is not None]
-            gone.update(placed)
-            at, seg = (placed[0] if placed else after(i2)), legit[j1:j2]
-            if not placed and len(seg) <= at and now[at - len(seg):at] == seg \
-                    and not set(range(at - len(seg), at)) & {p for p in pos if p is not None}:
-                continue   # merge 가 그 부모 줄을 버리고 그 자리에 이미 L 의 줄을 두었다(merge 안의 되돌림)
-            _put(adds, at, seg)
-    out = []
-    for k in range(len(now) + 1):
-        for lines in adds.get(k, []):
-            out.extend(lines)
-        if k < len(now) and k not in gone:
-            out.append(now[k])
+        for tag, i1, i2, _j1, _j2 in SequenceMatcher(None, record, legit, autojunk=False).get_opcodes():
+            if tag in ("replace", "delete"):
+                gone.update(p for p in pos[i1:i2] if p is not None)
+    known = {line for _record, legit in sides for line in legit}
+    out = [line for k, line in enumerate(now) if k not in gone and line in known]
+    for _record, legit in sides:
+        out = _fill(out, legit)
     return out
 
 
-def _put(adds: dict, at: int, lines: list):
-    if lines and lines not in adds.setdefault(at, []):
-        adds[at].append(lines)
+def _fill(lines: list, legit: list) -> list:
+    """legit 이 같은 차례로 lines 에 들게 빠진 줄을 채운 것 — 빠진 줄은 legit 의 다음 줄이 놓인 자리 앞, 없으면 끝에."""
+    out, at = list(lines), 0
+    for j, line in enumerate(legit):
+        k = next((i for i in range(at, len(out)) if out[i] == line), None)
+        if k is None:
+            rest = legit[j + 1:]
+            k = next((i for i in range(at, len(out)) if out[i] in rest), len(out))
+            out = out[:k] + [line] + out[k:]
+        at = k + 1
+    return out
 
 
-def _record_problem(versions, path: str, rows: list, start: list, tip: list, out: Guard):
+def _record_problem(versions, path: str, rows: list, creator: Optional[str], start: list, tip: list,
+                    out: Guard):
     """결정 기록을 정당한 기록 L 로 본다 — 커밋마다 부모의 L 에서 센다(조상 관계로 · rows 는 위상 차례). 자기 커밋이 아닌
-    판(기준 쪽)과 과제 파일이 처음 생긴 판의 L 은 그 판의 결정 기록이다. merge 아닌 커밋은: 판이 부모의 L 과 같으면 L 그대로
+    판(기준 쪽)과 과제 파일을 처음 더한 커밋(creator)의 L 은 그 판의 결정 기록이다. 그 밖에 결정 기록이 없던 줄기에서 생긴
+    기록의 L 은 비어 있고 위반이다. merge 아닌 커밋은: 판이 부모의 L 과 같으면 L 그대로
     (되돌림) · 덧붙이기만이면 덧붙인 줄을 L 에 잇는다 · 덧붙였던 자기 줄을 지우기만 했으면 그 줄을 L 에서 뺀다 · 그 밖은
-    위반이고 L 을 바꾸지 않는다. merge 는 부모들의 L 을 merge 의 판 위에 잇고(`_legit_merge`), 부모 줄을 버렸으면 위반이다.
+    위반이고 L 을 바꾸지 않는다(부모 판이 없거나 깨졌어도). merge 는 부모들의 L 을 merge 의 판 위에 잇고(`_legit_merge`), 부모
+    줄을 버렸으면 위반이다.
     끝 판 == 끝의 L 이면 받고(덧붙이기만이 아닌 커밋이 있었으면 알린다), 다르면 거절."""
     if not _appended(start, tip):
         out.problems.append(RECORD_CHANGED % path)
@@ -338,31 +337,33 @@ def _record_problem(versions, path: str, rows: list, start: list, tip: list, out
             legit[commit] = lps[0]
             continue
         cur = record(commit)
-        sides = [(record(p), lp) for p, lp in zip(ps, lps) if lp is not None and record(p) is not None]
-        if not sides:   # 부모 판에 과제 파일이 없다 — 처음 생긴 판이면 그 판이 L, 지웠다 되살린 판이면 L 은 그대로이고 위반이다
-            known = [lp for lp in lps if lp is not None]
-            legit[commit] = known[0] if known else cur
-            if known:
+        known = [(p, lp) for p, lp in zip(ps, lps) if lp is not None]
+        if not known:   # 부모 줄기에 결정 기록이 없다 — 과제 파일을 처음 더한 커밋만 그 판이 L 이고, 그 밖에 생긴 기록은 정당하지 않다
+            fresh = cur is None or commit == creator
+            legit[commit] = cur if fresh else []
+            if not fresh:
                 bad.append(commit)
             continue
         if len(ps) >= 2:
+            sides = [(record(p), lp) for p, lp in known]
             if cur is None:
                 legit[commit] = sides[0][1]
                 bad.append(commit)
                 continue
             legit[commit] = _legit_merge(cur, sides)
-            if not all(_kept(r, cur) for r, _l in sides):
+            anyone = {line for _r, lg in sides for line in lg}
+            if not all(_kept(r, cur) for r, _l in sides if r is not None) or any(line not in anyone for line in cur):
                 bad.append(commit)
             continue
-        before, was = sides[0]
+        before, was = record(ps[0]), lps[0]
         if cur is not None and cur == was:
             legit[commit] = was
-            if not _appended(before, cur):
+            if before is None or not _appended(before, cur):
                 bad.append(commit)
-        elif cur is not None and _appended(before, cur):
+        elif cur is not None and before is not None and _appended(before, cur):
             legit[commit] = was + cur[len(before):]
         else:
-            gone = None if cur is None else _dropped_own(before, cur, was, start, tip)
+            gone = None if cur is None or before is None else _dropped_own(before, cur, start, tip)
             legit[commit] = was if gone is None else _without(was, gone)
             bad.append(commit)
     last = rows[0][0] if rows else None
@@ -377,7 +378,7 @@ def _own_intent(git, tip: str, team, job: str, base: str, rows: list, out: Guard
     parents = {commit: ps for commit, _names, ps in rows}
     mine = [commit for commit, names, ps in rows if len(ps) >= 2 or path in names]   # 새 것부터
     versions = _Versions(git, path)
-    start = base
+    start, creator = base, None
     if git.blob(base, path) is None:
         if not git.absent(base, path):
             out.unknown.append(UNREAD % ("기준 판 %s 의 %s" % (_short(base), path)))
@@ -407,7 +408,7 @@ def _own_intent(git, tip: str, team, job: str, base: str, rows: list, out: Guard
     if was is None:
         out.unknown.append(INTENT_BROKEN % (path, "기준 판 %s" % _short(start), "기준을 읽지 못했다"))
         return
-    _record_problem(versions, path, rows, was[1], now[1], out)
+    _record_problem(versions, path, rows, creator, was[1], now[1], out)
     own = {commit for commit, _names, _ps in rows} - {start}
     for name in FIELDS:
         if now[0][name] == was[0][name]:
