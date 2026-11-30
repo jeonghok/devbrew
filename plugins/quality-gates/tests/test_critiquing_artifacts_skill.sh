@@ -214,7 +214,9 @@ if [ -n "$ks_lines" ] && [ -n "$gate_line" ] && [ "$ks_lines" -lt "$gate_line" ]
 else
   no "AC2: kill switch 목록 절(L${ks_lines:-?})이 진입 게이트(L${gate_line:-?})보다 앞이 아니다"
 fi
-if [ -n "$ks_loaded" ] && [ "$ks_loaded" -gt 0 ] && [ -n "$bound" ] && [ "$ks_loaded" -lt "$bound" ]; then
+if [ "$loaded" = "no" ]; then
+  no "AC2: 사전 검사 줄이 정확히 하나가 아니다"
+elif [ -n "$ks_loaded" ] && [ "$ks_loaded" -gt 0 ] && [ -n "$bound" ] && [ "$ks_loaded" -lt "$bound" ]; then
   ok "AC2: kill switch 목록 절이 앞 5,000토큰 안에서 시작한다(지침이 실린 글 L${ks_loaded} · 경계 L${bound})"
 else
   no "AC2: kill switch 목록 절(L${ks_loaded:-?})이 앞 5,000토큰 경계(L${bound:-?}) 밖이다"
