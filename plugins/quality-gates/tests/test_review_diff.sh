@@ -11,7 +11,8 @@ RR="$PLUGIN_DIR/scripts/resolve-range.sh"
 
 unset DEVBREW_QUALITY_GATES_DOC_PATHS
 
-ROOT=$(mktemp -d)
+ROOT=$(mktemp -d) && [ -n "$ROOT" ] && [ -d "$ROOT" ] \
+  || { echo "test_review_diff: 임시 폴더를 만들지 못했다" >&2; exit 1; }
 trap 'rm -rf "$ROOT"' EXIT
 TAB=$(printf '\t')
 # 이 머신 사용자의 git 설정(전역 · 시스템 · XDG)을 읽지 않는다 — 그 설정이 바꾸는 결과는 케이스마다 픽스처로 준다.
@@ -34,8 +35,8 @@ echo "# a" > "$_RD_TPL/A/README.md"; echo 'x = 1' > "$_RD_TPL/A/src/a.py"; echo 
 echo "doc" > "$_RD_TPL/A/docs/x.md"
 g "$_RD_TPL/A" add -A; g "$_RD_TPL/A" commit -q -m c0
 _RD_C0=$(git -C "$_RD_TPL/A" rev-parse HEAD)
-git clone -q "$_RD_TPL/A" "$_RD_TPL/R"
-rm -rf "$_RD_TPL/R/.git/logs"   # clone 의 reflog 가 견본 경로를 적는다 — 사본에 견본 경로가 남지 않게 지운다
+# clone 의 reflog 가 견본 경로를 적는다 — 사본에 견본 경로가 남지 않게, clone 이 된 뒤에만 지운다.
+git clone -q "$_RD_TPL/A" "$_RD_TPL/R" && rm -rf "$_RD_TPL/R/.git/logs"
 g "$_RD_TPL/R" checkout -q -b feature
 
 tpl_git_state() {   # tpl_git_state <리포> — 로컬 git 설정과 .git/hooks 의 이름 · 내용 체크섬
@@ -46,7 +47,8 @@ _RD_GIT_A=$(tpl_git_state "$_RD_TPL/A")
 _RD_GIT_R=$(tpl_git_state "$_RD_TPL/R")
 
 mkfix() {
-  local d; d=$(mktemp -d "$ROOT/fix.XXXXXX")
+  local d; d=$(mktemp -d "$ROOT/fix.XXXXXX") && [ -n "$d" ] && [ -d "$d" ] \
+    || { echo "mkfix: 사본 폴더를 만들지 못했다" >&2; exit 1; }
   A="$d/A"; R="$d/R"; D="$d/out"; C0="$_RD_C0"
   cp -R "$_RD_TPL/A" "$A"; cp -R "$_RD_TPL/R" "$R"; mkdir -p "$D"
   git -C "$R" remote set-url origin "$A"
