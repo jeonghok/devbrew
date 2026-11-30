@@ -683,7 +683,7 @@ r("header_scope:paths", "`고른 파일 <n>개`" in sub("paths") and "`review-i<
 para = one([l for l in i5_lines if l.startswith("**답 기록.**")])
 r("record_paragraph:old-gone", "어느 답에도 실리지 않고" not in text)
 r("record_paragraph:leftover", ("`%s`" % ic.LEFTOVER_HEAD) in para and "원문으로 남는다" in para
-  and "그 질문의 실패 기록에도" in para)
+  and "번호가 맞고 같은 번호로 받은 머리가 없으면 그 질문의 실패 기록에도" in para)
 
 # record_table_rows — 두 쓰기 실패 화면 줄의 행(글자는 상수에서) · 할 일은 I7.
 pre = ic.PRE_COMMIT_FAILED.replace("%d", "<n>").replace("%s", "<사유>")
@@ -773,7 +773,8 @@ r8_mutant head-branch-gone header_scope:rev-parse-branch-only "$R8_BRANCH" ''
 r8_mutant head-revparse-moved header_scope:rev-parse-branch-only '  - `session` — `이번 세션에서 바뀐 파일 <n>개`.' '  - `session` — `이번 세션에서 바뀐 파일 <n>개`(`git rev-parse --abbrev-ref HEAD` 아님).'
 r8_mutant head-topic-source header_scope:topic '`topic-scope.txt` 의 `topic_key:` 값' '토픽 선언의 이름'
 r8_mutant para-revert record_paragraph:old-gone '그 줄로는 답 파일을 쓰지 않고' '그 줄과 아래 글은 어느 답에도 실리지 않고'
-r8_mutant para-leftover-gone record_paragraph:leftover ', 그 줄과 아래 글은 결과 파일 `## intent-critic` 의 남긴 글 묶음(`답 기록 실패 — 답 파일에 실리지 않은 답 입력의 글:`)에 원문으로 남는다(번호가 맞으면 그 질문의 실패 기록에도)' ''
+r8_mutant para-leftover-gone record_paragraph:leftover ', 그 줄과 아래 글은 결과 파일 `## intent-critic` 의 남긴 글 묶음(`답 기록 실패 — 답 파일에 실리지 않은 답 입력의 글:`)에 원문으로 남는다(번호가 맞고 같은 번호로 받은 머리가 없으면 그 질문의 실패 기록에도)' ''
+r8_mutant para-leftover-widen record_paragraph:leftover '(번호가 맞고 같은 번호로 받은 머리가 없으면 그 질문의' '(번호가 맞으면 그 질문의'
 r8_mutant row-pre-flip record_table_rows:pre-commit '| `질문 기록을 쓰지 못해 답 파일 <n>개를 커밋하지 않았다 — <사유>(파일은 남겼다)` | ' '| `질문 기록을 쓰지 못해 답 파일 <n>개를 커밋했다 — <사유>` | '
 r8_mutant row-over-gone record_table_rows:overwrite '| `질문 기록에 커밋 결과를 적지 못했다 — <사유>` | ' '| 질문 기록 덧쓰기 | '
 r8_mutant row-over-no-todo record_table_rows:overwrite '이 실행의 답 커밋 결과다 — [I6](#i6-렌더), 할 일은 [I7](#i7-돌려주기) |' '이 실행의 답 커밋 결과다 — [I6](#i6-렌더) |'

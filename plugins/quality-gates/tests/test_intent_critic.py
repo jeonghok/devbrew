@@ -2434,7 +2434,7 @@ class TestRecord(unittest.TestCase):
 
     def test_record_typed_multiline_and_fake_header(self):
         """답 머리 꼴(`=== n: ` · `=== id: `)이 아닌 줄은 typed 답의 원문이다. 머리 꼴 줄은 답을 끝내고, 번호가 묻는
-        질문을 가리키지 않는 머리와 그 아래 글은 어느 답에도 실리지 않는다."""
+        질문을 가리키지 않는 머리와 그 아래 글은 답 파일에 실리지 않는다(남긴 글 묶음에 남는다)."""
         ids = self._asked([_q("D1"), _q("D2", kind="기본값", weight="동작")])
         typed = ("잘못 골랐다 — 이유\n==== id: 머리 아님\n둘째 줄\t탭 뒤\n=== n:2 붙여 씀\n"
                  "=== id: 모르는#정체#방향\n뒤 글\n=== id: %s · pick: 의도다\n" % ids[1])
@@ -3915,7 +3915,7 @@ class TestProcedureDoc(unittest.TestCase):
             "맞지 않는 머리 줄은 받지 않는다 — 그 줄로는 답 파일을 쓰지 않고 "
             "`정체가 맞지 않는 답 머리 <n>개` 로 공시되며, 그 줄과 아래 글은 결과 파일 "
             "`## intent-critic` 의 남긴 글 묶음(`" + ic.LEFTOVER_HEAD + "`)에 원문으로 남는다"
-            "(번호가 맞으면 그 질문의 실패 기록에도)."), 1)
+            "(번호가 맞고 같은 번호로 받은 머리가 없으면 그 질문의 실패 기록에도)."), 1)
         self.assertNotIn("어느 답에도 실리지 않고", section)
         self.assertEqual(section.count("\n=== n: <첫 질문의 n> · id: <첫 질문의 id> · pick: "), 1)
         self.assertNotIn("=== id: <", section)

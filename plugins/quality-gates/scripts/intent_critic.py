@@ -13,6 +13,7 @@
   intent-slot-<k>-<칸>.md  slots 가 쓴다 — 호출 k(1 첫째 · 2 둘째 · 한 번에 넣은 호출)의 칸 사본(원본 + 끝 줄
                         `qg-slot-end: <값>`). 원본은 그대로다
   intent-critic-1.txt · intent-critic-2.txt                   리뷰어 응답(오케스트레이터가 쓴다)
+  intent-answers.txt     오케스트레이터가 쓴다 — record 가 읽고 render 가 다시 읽어 남긴 글을 도출한다
   intent-questions.yaml  filter 가 쓰고 record 가 고친다
   intent-return.md       gate(건너뜀) · render 가 쓴다
   intent-rendered.txt    render 가 쓴다 — 두 번째 render 는 덧붙이지 않는다
