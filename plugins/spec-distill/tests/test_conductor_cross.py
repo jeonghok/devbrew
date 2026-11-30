@@ -18,7 +18,6 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, StateRepoCopy, block, rm, roadmap_text  # noqa: E402
 import conductor_branch as CB  # noqa: E402
-import conductor_mail as CM  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import conductor_status as CS  # noqa: E402
 import leader_seat as LS  # noqa: E402
@@ -194,7 +193,7 @@ class Show(CrossRepo):
         CS.waiting_add(self.w, rm(BETA), SID, "B1", "계획 검토", "턴 끝", now=datetime.datetime(2026, 11, 18, 16, 40, tzinfo=utc))   # 01:40 +0900
         CS.waiting_add(self.w, rm(ALPHA), SID, "A1", "spec 승인", "턴 끝", now=at(-25))                                              # 02:05 +0900
         out = CS.render_view(CS.cross_view(self.w, rm(ALPHA), now=T0), now=T0)
-        block = out[out.index("사용자를 기다리는 질문 (오래된 순)\n"):out.index("온 글 ")]
+        block = out[out.index("사용자를 기다리는 질문 (오래된 순)\n"):]
         self.assertRegex(block, r"\A사용자를 기다리는 질문 \(오래된 순\)\n- %s · B1 · 계획 검토 · [^\n]+부터   \(STATUS \d+(분|시간) 전 계산\)\n"
                                 r"- 이 로드맵 · A1 · spec 승인 · [^\n]+부터\n\Z" % BETA)
         local = datetime.datetime(2026, 11, 18, 16, 40, tzinfo=utc).astimezone()
@@ -246,22 +245,18 @@ class Show(CrossRepo):
         self.assertEqual(rc, 0, shown)
         self.assertIn("- %s · STATUS 를 읽지 못했다\n" % BETA, shown)
 
-    def test_about_of_an_incoming_letter_is_shown_without_control_characters(self):
+    def test_letter_files_on_other_branches_change_nothing_on_screen(self):   # AC3
+        CS.sync(self.w, rm(BETA), SID, now=T0)
+        before = self.text()
+        self.assertNotIn("온 글", before)
+        self.assertIn("사용자를 기다리는 질문 (오래된 순)\n", before)                        # 짝 — 남는 묶음
         team = CB.team_of(self.w, rm(BETA))
-        raw = CM.render_letter(BETA, ALPHA, "예고", "2026-11-19 02:40 +0900", "글", about="src/shared.py")
-        CB.write(self.w, rm(BETA), SID, lambda base: {team.inbox + "/" + ALPHA + "/2026-11-19-01.md": raw.replace("about: src/shared.py", "about: x\x1b[2Ky")}, "심기")
-        out = self.text()
-        self.assertNotIn("\x1b", out)
-        self.assertIn("꼴이 맞지 않아 내지 않은 글 1\n", out)                           # 그런 about 을 가진 글은 내지 않고 센다
-
-    def test_letters_line_and_incoming_without_bodies(self):
-        CM.send(self.w, rm(BETA), SID, ALPHA, "예고", "본문은 여기 나오면 안 된다", about="src/shared.py", now=T0)
-        CM.send(self.w, rm(ALPHA), SID, BETA, "질문", "먼저 머지해도 되나", now=T0)
-        out = self.text()
-        self.assertIn("온 글 1 · 아직 받지 않은 보낸 글 1 · 답 기다리는 글 1\n", out)
-        self.assertIn("- %s → 예고 · src/shared.py · conductor/%s:docs/superpowers/roadmaps/%s/inbox/%s/2026-11-19-01.md\n" % (BETA, BETA, BETA, ALPHA), out)
-        self.assertNotIn("본문은 여기 나오면 안 된다", out)
-        self.assertNotIn("상대 상태 브랜치 없음", out)
+        CB.write(self.w, rm(BETA), SID, lambda base: {
+            team.inbox + "/" + ALPHA + "/2026-11-19-01.md": "---\ntype: conductor-letter\nfrom: %s\nto: %s\nkind: 예고\nsent_at: 2026-11-19 02:40 +0900\n---\n본문\n" % (BETA, ALPHA),
+            team.inbox + "/all/2026-11-19-02.md": "about: x\x1b[2Ky\n",
+            team.inbox + "/" + ALPHA + "/깨진 이름.md": "x\n",
+            team.path("received.md"): "- 아무 줄\n"}, "옛 편지")
+        self.assertEqual(self.text(), before)
 
     def test_my_status_is_shown_as_written(self):
         self.assertIn("STATUS 없음 — conductor_status.py sync 를 돌린다\n", self.text())
@@ -279,7 +274,8 @@ class Show(CrossRepo):
         for f in ("git", "gh"):
             (bindir / f).chmod(0o755)
         env = dict(ENV, PATH=str(bindir) + os.pathsep + ENV["PATH"])
-        CM.send(self.w, rm(BETA), SID, ALPHA, "예고", "글", now=T0)
+        team = CB.team_of(self.w, rm(BETA))
+        CB.write(self.w, rm(BETA), SID, lambda base: {team.inbox + "/" + ALPHA + "/2026-11-19-01.md": "옛 편지\n"}, "옛 편지")
         refs, tree, snap = self.refs(), self.state_listing(), self.snap()
         rc, out = cli(self.w, "show", "--roadmap", rm(ALPHA), env=env)
         self.assertEqual(rc, 0, out)
@@ -331,16 +327,6 @@ class Show(CrossRepo):
         out = CS.render_view(CS.cross_view(self.w, rm(ALPHA), now=T0), now=T0)
         self.assertLess(out.index("- 이 로드맵 · A1 · 머지"), out.index("- %s · B1 · 머지" % BETA))
 
-    def test_render_cleans_the_text_of_others_even_if_the_reader_let_it_through(self):
-        """뒤집으면 붉다 — 렌더가 남의 글자를 거르지 않으면 제어 글자가 화면에 실린다. 읽는 쪽을 거치지 않은 자료로 렌더만 흔든다."""
-        letter = CM.Letter("x" + BETA, ALPHA, "2026-11-19-01.md", "예고", "src\x1b[2K", "", "2026-11-19 02:40 +0900", "글", "c" * 40,
-                           "docs/a\x1b/inbox/b.md")
-        view = CS.cross_view(self.w, rm(ALPHA), now=T0)
-        view.update(incoming=CM.Incoming([letter], 0, 0, 0, ()), counts=CM.Counts(0, 0, 0, 0, 0, 0))
-        out = CS.render_view(view, now=T0)
-        self.assertNotIn("\x1b", out)
-        self.assertIn("src\\x1b[2K", out)
-
     def plant(self, lines):
         """BETA 의 STATUS 「기다리는 질문」 절을 이 줄들로 바꿔 올린다."""
         team = CB.team_of(self.w, rm(BETA))
@@ -382,14 +368,6 @@ class Show(CrossRepo):
         self.assertNotIn("%s · %s" % (BETA, CB.NO_BRANCH), out)
         self.assertNotIn("검사 불가: %s" % BETA, out)                              # 같은 이름을 두 번 알리지 않는다
 
-    def test_finished_roadmap_with_diverged_branch_is_named_as_unchecked(self):
-        self.merge_epic("feature/b1")                                              # BETA 가 끝났다 — 질문 쪽에는 나오지 않는다
-        real = CB.seen_tip
-        with mock.patch.object(CB, "seen_tip", lambda root, name: (None, "갈라졌다") if name == BETA else real(root, name)):
-            out = self.text()
-        self.assertIn("- 검사 불가: %s — %s\n" % (BETA, CS.LETTERS_UNREAD), out)
-        self.assertNotIn("%s · STATUS" % BETA, out)
-
     def test_unreadable_machine_state_of_mine_is_named_and_the_rest_is_shown(self):   # J37
         path = cs.machine_path(state_root(str(self.w)), rm(ALPHA))
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -397,21 +375,6 @@ class Show(CrossRepo):
         out = self.text()
         self.assertIn("- 검사 불가: %s — 기계 상태를 읽지 못했다" % ALPHA, out)
         self.assertIn("- 예약 겹침: src/shared.py", out)
-
-    def test_letters_that_cannot_be_read_are_named_and_do_not_stop_the_view(self):
-        with mock.patch.object(CM, "incoming", side_effect=RuntimeError("boom")):
-            out = self.text()
-        self.assertIn("- 검사 불가: %s — 온 글을 읽지 못했다 — RuntimeError: boom\n" % ALPHA, out)
-        self.assertNotIn("온 글 ", out.replace("온 글을 읽지", ""))
-        self.assertIn("- 예약 겹침: src/shared.py", out)
-
-    def test_counts_of_letters_to_roadmaps_without_a_branch_or_already_finished(self):   # J28
-        gamma = "2026-01-03-gamma"
-        self.put({rm(gamma): roadmap_text("감마", block("G1", "마", "feature/g1"))})
-        CM.send(self.w, rm(ALPHA), SID, gamma, "예고", "글", now=T0)
-        CM.send(self.w, rm(ALPHA), SID, BETA, "예고", "글", now=T0)
-        self.merge_epic("feature/b1")                                              # BETA 가 끝났다
-        self.assertIn("\n상대 상태 브랜치 없음 1 · 끝난 로드맵에 보낸 글 1(세지 않았다)\n", self.text())
 
     def test_my_status_is_read_from_my_local_tip(self):   # J37
         CS.sync(self.w, rm(ALPHA), SID, now=T0)

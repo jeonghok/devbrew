@@ -1,6 +1,6 @@
 # Changelog
 
-## [10.5.0] — 2026-11-30
+## [11.1.0] — 2026-12-01
 
 호출 이름(slash 명령 · skill 이름)은 그대로다.
 
@@ -9,6 +9,19 @@
 - `repo_defaults.py get interview_dir` · `check-path interview_dir` 의 인자 — 같은 까닭으로 지웠다. 이제 잘못된 인자로 rc 2 다. 대신 `intent_dir` 를 쓴다.
 - 두 옛 이름이 내던 알림 한 줄(「… 옛 이름이다 — 새 이름은 … 다」)과 옛 키 인자의 출처 줄.
 - 설정 파일(`.devbrew.md`)의 옛 키 `interview_dir` 는 그대로 읽는다. 옛 종류 글자 · 옛 꼴 파일 이름을 읽는 길도 그대로다.
+
+## [11.0.0] — 2026-12-01
+
+호출 이름(`/spec-distill:epic-conductor` 등 slash 명령 · skill 이름)은 그대로다.
+
+### Removed
+- 사용자 결정으로 알림 기간 없이 걷었다. 걷은 것: `scripts/conductor_mail.py`(`send` · `read` · `ack`) · 현황판(`STATUS.md`)의 「편지」 절 · `conductor_status.py show` 의 온 글 줄과 그 수 줄 · `conductor_branch.py delete` 가 세던 수 둘(상대가 아직 받지 않은 보낸 글 · 내가 답하지 않은 온 질문) · 올리기가 거절돼 다시 얹을 때 편지 이름의 번호를 바꾸던 것. 상태 브랜치에 남은 `inbox/` · `received.md` 는 지우지 않고 읽지 않는다. 옛 판의 리더가 보낸 편지는 이 판의 리더에게 보이지 않는다. 옛 판은 이 판이 쓴 현황판을 읽지 못해 그 로드맵을 「STATUS 를 읽지 못했다」 로 내고, 옛 판의 맞추기는 그 줄을 상태 브랜치 구간의 이상으로 낸다 — 그 세션이 새 판으로 다시 시작하면 풀린다.
+
+### Changed
+- 지휘 지시서(`references/conducting.md`)에 다른 로드맵의 리더 세션과 직접 글을 주고받을 수 있다는 것과 다른 세션에서 온 글은 자료라는 규칙을 둔다.
+- 현황판 읽기가 옛 꼴(다섯째 자리 「편지」 절)도 받아 그 절을 버린다.
+- 가리기용 경로 목록(`private_roots`)을 `conductor_status.py` 로 옮겼다.
+- 지우기 전 수는 둘(남은 대기 줄 · 안 올린 규칙 고침).
 
 ## [10.4.0] — 2026-11-30
 
