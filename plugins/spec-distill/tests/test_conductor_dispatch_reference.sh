@@ -205,4 +205,16 @@ for n in 4 6; do
 done
 assert_contains "$(grep -F -- '  - 다른 서버의 담당자: ' "$ROOT/plugins/spec-distill/references/conducting-step-4.md" || true)" \
   '`## 파일이 닿는 길`' "AC13: 걸음 4 의 그 줄이 돌아올 때 가져오는 절에 닿는다"
+# 고침 1 — 차례(읽기만 하는 확인 뒤에 worktree 를 만든다) · 강제로 지우지 않는다 · team 틀 대체 줄 · 실패 멈춤
+wa="$(grep -nF -- 'git worktree add' "$RF" 2>/dev/null | head -1 | cut -d: -f1)"
+tip="$(grep -nF -- '끝 커밋이 리더가 올린' "$RF" 2>/dev/null | tail -1 | cut -d: -f1)"
+pl="$(grep -nF -- 'claude plugin list --json' "$RF" 2>/dev/null | tail -1 | cut -d: -f1)"
+if [ -n "$wa" ] && [ -n "$tip" ] && [ -n "$pl" ] && [ "$wa" -gt "$tip" ] && [ "$wa" -gt "$pl" ]; then
+  ok "AC11: git worktree add(${wa}행)가 끝 커밋 확인(${tip}행) · 판 확인(${pl}행) 뒤에 온다"
+else
+  no "AC11: git worktree add 가 끝 커밋 확인 · 판 확인 뒤에 오지 않는다(add=${wa:-없음} · 끝 커밋=${tip:-없음} · 판=${pl:-없음})"
+fi
+assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- '--force' || true)" "0" "AC11: 다른 서버 지시서에 「--force」 가 없다"
+assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- 'git worktree remove <그 서버의 worktree>' || true)" "1" "AC11: 지우는 명령 「git worktree remove <그 서버의 worktree>」 가 한 번(양의 짝)"
+assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- '「<그 서버의 묶음 파일> 을 시작 묶음의 출력으로 읽는다 — 시작 묶음 명령을 돌리지 않는다.」' || true)" "1" "AC11: team 틀 대체 줄이 한 번"
 finish
