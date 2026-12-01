@@ -113,6 +113,7 @@ plugins/spec-distill/references/conducting-step-4.md	지시	구현이 막히면(
 plugins/spec-distill/references/conducting-step-4.md	지시	같은 자리(한 메커니즘의 보안 리뷰 등)가 라운드마다	계획 중간에 돌아온 구현 agent 를
 plugins/spec-distill/references/conducting-step-6.md	지시	머지된 에픽의 worktree 는 `ledger cleanup-check` 뒤	머지를 확인하면 `## 작업` 에서
 plugins/spec-distill/references/conducting-step-6.md	지시	맡을 에픽이 없으면 GitHub 이슈(`#<n>`)를 받는 곳으로 쓸 수 있으나	- 부를 skill: 없음.
+plugins/spec-distill/references/conductor-remote.md	지시	강제로 지우지 않는다 — 남은 것이 있으면 보이고 묻는다	지우는 것은 리더가 쓴 그 경로들뿐이다
 plugins/spec-distill/references/conducting-manual.md	언급	2. **에픽과 브랜치.**	
 plugins/spec-distill/references/conducting-manual.md	꼬리	3. **흐름과 설계.**	승인된 흐름 · 산출물은 로드맵 블록의	1	2
 plugins/spec-distill/references/conducting-manual.md	꼬리	지휘 세션이 돌린 리뷰라 승인 게이트는 질문 하나(	승인이면 지휘 세션은 게이트가 낸		3
