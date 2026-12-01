@@ -1699,7 +1699,7 @@ class TestSameNameManyRemotes(_Fixture):
         self.assertIn("같은 이름의 원격 사본 2개를 로컬 브랜치와 한 작업으로 묶었다",
                       _block(text, ot.HEAD_WORK))
 
-    def _diverged_upstream(self, repo, text):
+    def _diverged_upstream(self, text):
         """갈라진 upstream 사본 줄 — 그 끝의 글을 읽고, 로컬 끝은 싣지 않아 표시가 없다."""
         unit = _block(text, "### upstream/feature/far ")
         self.assertFalse(unit.split("\n")[0].endswith(MARK), unit)
@@ -1721,7 +1721,7 @@ class TestSameNameManyRemotes(_Fixture):
         self.assertTrue(unit.startswith("### feature/far · %s · " % local[:7]), unit)
         self.assertIn("+local-fresh-token", _block(unit, "#### 겹치는 파일 z.txt"))
         self.assertNotIn(MARK, text)
-        self._diverged_upstream(repo, text)
+        self._diverged_upstream(text)
 
     def test_behind_and_diverged_reads_both(self):
         """origin 사본은 뒤처짐 · upstream 사본은 갈라짐(로컬 끝은 리뷰 범위 밖) — 뒤처진 사본은 로컬 끝을
@@ -1739,7 +1739,40 @@ class TestSameNameManyRemotes(_Fixture):
         self.assertTrue(origin.endswith(" · " + MARK), origin)
         self.assertEqual(text.count(MARK), 1)
         self.assertNotIn(LOCAL_PLANT, text)
-        self._diverged_upstream(repo, text)
+        self._diverged_upstream(text)
+
+    def test_behind_and_diverged_inside_review_not_read(self):
+        """리뷰 브랜치 feature/mine 에 뒤처진 origin 사본과 갈라진 upstream 사본 — 로컬 끝이 리뷰 범위 안이라
+        갈라진 사본은 읽지 않는다(D48). 갈라짐 줄은 난다."""
+        repo, shas = self._fresh()
+        up = _commit_off(repo, shas["c0"], {"a.txt": "a\n" + REMOTE_PLANT + "\n"}, 50)
+        _run(repo, "update-ref", "refs/remotes/origin/feature/mine", shas["k1"])
+        _run(repo, "update-ref", "refs/remotes/upstream/feature/mine", up)
+        text = _collect(repo, names={"a.txt"})["text"]
+        self.assertNotIn(REMOTE_PLANT, text)
+        self.assertFalse([h for h in _heads(text) if "feature/mine " in h], _heads(text))
+        self.assertIn("- 같은 이름의 원격 사본이 갈라져 있다 — feature/mine", _unverified(text))
+        # 양성 대조 — 다른 팀 브랜치는 그대로 읽혔다.
+        self.assertIn("#### 의도 문서 team/other-design.md\n", _block(text, "### feature/other "))
+
+    def test_only_diverged_copies_newest_carries(self):
+        """같은 이름 사본 둘이 모두 로컬과 갈라짐(리뷰 범위 밖) — 더 새 사본 하나만 로컬 끝을 실은 원격 후보로
+        남고(표시), 더 옛 사본의 글은 없다."""
+        repo, shas = self._fresh()
+        local = _commit_off(repo, shas["f1"], {"y.txt": LOCAL_PLANT + "\n"}, 50)
+        old = _commit_off(repo, shas["f1"], {"z.txt": "z\n" + STALE_PLANT + "\n"}, 51)
+        new = _commit_off(repo, old, {"z.txt": "z\nnewer-line\n"}, 52)
+        _far_local(repo, old, local)
+        _run(repo, "update-ref", "refs/remotes/upstream/feature/far", new)
+        text = _collect(repo, names={"y.txt", "z.txt"})["text"]
+        heads = self._far_heads(text)
+        self.assertEqual(len(heads), 1, heads)
+        self.assertTrue(heads[0].startswith("### upstream/feature/far · %s · " % new[:7]), heads)
+        self.assertTrue(heads[0].endswith(" · " + MARK), heads)
+        self.assertIn("+newer-line", _block(text, "#### 겹치는 파일 z.txt"))
+        self.assertNotIn(STALE_PLANT, text)
+        self.assertNotIn(LOCAL_PLANT, text)
+        self.assertIn(DIVERGED, _unverified(text))
 
     def _incomparable(self, repo, shas):
         """서로 조상이 아닌 두 원격 사본(origin · upstream)을 둘 다 품은 로컬 끝 — 로컬 끝을 돌려준다."""
