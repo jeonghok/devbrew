@@ -158,52 +158,91 @@ def _ancestor(repo: str, older: str, newer: str) -> Optional[bool]:
     return proc.returncode == 0
 
 
+def _newest(repo: str, copies: List[tuple]) -> Optional[tuple]:
+    """`copies`(ref 이름 순) 가운데 나머지 모두를 조상으로 품은(또는 끝이 같은) 첫 사본 — 없거나 git 이
+    답하지 못하면 None."""
+    for ref, sha in copies:
+        if all(other == sha or _ancestor(repo, other, sha)
+               for _other_ref, other in copies if _other_ref != ref):
+            return ref, sha
+    return None
+
+
 def _same_name_drops(repo: str, refs: List[tuple], end: str) -> tuple:
     """같은 이름의 원격 사본을 가른다 → (버릴 ref 이름들, 묶은 수, 갈라진 로컬 이름들, carry).
 
     `carry` 는 남긴 원격 ref(전체 이름) → 그 로컬 끝 sha 다. 원격에 올라간 글은 읽고 로컬에만 있는
-    커밋은 바뀐 파일 이름만 겹침에 넣는다 — 로컬이 앞서면(원격이 로컬의 조상) 로컬을 버리고 원격을
-    남겨 carry 에 싣고 묶음으로 센다. 로컬이 원격의 조상이면 로컬을 버리고 묶음으로 센다. 서로 조상이
-    아니면(갈라짐) 로컬 끝이 리뷰 끝(`end`)에 드는지 한 번 더 묻는다 — 들거나 git 이 답하지 못하면
-    원격을 버리고 로컬을 남긴다(리뷰받는 브랜치의 옛 글을 읽지 않는다). 들지 않으면 로컬을 버리고
-    원격을 남겨 carry 에 싣는다. 갈라진 쌍은 묶음으로 세지 않고 로컬 이름을 갈라짐에 남긴다.
-    원격이 로컬의 조상인지 git 이 답하지 못하면 둘 다 둔다.
+    커밋은 바뀐 파일 이름만 겹침에 넣는다. 한 로컬 이름의 원격 사본들을 함께 갈라 carry 는 한 이름에
+    많아야 하나다.
+    - 로컬이 원격의 조상이면(앞선 사본) 로컬을 버리고 묶음으로 센다.
+    - 원격이 로컬의 조상이면(뒤처진 사본) 묶음으로 센다. 로컬 끝이 같은 이름의 다른 사본과 같거나 앞선
+      사본에 들면 그 사본을 버린다(로컬 끝은 이미 원격에 있다). 아니면 뒤처진 사본 가운데 가장 새것
+      (`_newest`) 하나를 남겨 carry 에 싣고 로컬과 나머지 사본을 버린다 — 가장 새것을 가르지 못하면
+      뒤처진 사본을 모두 버리고 로컬을 남긴다(로컬 끝은 올린 브랜치인지 따로 가른다).
+    - 서로 조상이 아니면(갈라짐) 로컬 이름을 갈라짐에 남기고 묶음으로 세지 않는다. 로컬 끝이 이미
+      원격에 있거나, 뒤처진 사본이 있거나, 로컬 끝이 리뷰 끝(`end`)에 들거나 git 이 그것을 답하지
+      못하면 원격을 버린다(리뷰받는 브랜치의 옛 글을 읽지 않는다). 아니면 갈라진 사본 가운데 가장 새것
+      하나를 남겨 carry 에 싣고 로컬과 나머지를 버린다 — 가르지 못하면 갈라진 사본을 모두 버린다.
+    - 원격이 로컬의 조상인지 git 이 답하지 못하면 그 사본과 로컬을 둘 다 둔다.
     """
     local: dict = {}
     for ref, sha in refs:
         if ref.startswith(_HEADS):
             local[ref[len(_HEADS):]] = (ref, sha)
+    copies: dict = {}
+    for ref, sha in sorted(refs):
+        if not ref.startswith(_REMOTES):
+            continue
+        _remote, _sep, name = ref[len(_REMOTES):].partition("/")
+        if name in local:
+            copies.setdefault(name, []).append((ref, sha))
     drops: set = set()
     folded = 0
     diverged: set = set()
     carry: dict = {}
-    for ref, sha in refs:
-        if not ref.startswith(_REMOTES):
-            continue
-        _remote, _sep, name = ref[len(_REMOTES):].partition("/")
-        if name not in local or local[name][1] == sha:
-            continue
+    for name in sorted(copies):
         local_ref, local_sha = local[name]
-        remote_old = _ancestor(repo, sha, local_sha)
-        if remote_old:
+        pushed = False
+        behind: List[tuple] = []
+        split: List[tuple] = []
+        for ref, sha in copies[name]:
+            if sha == local_sha:
+                pushed = True
+                continue
+            remote_old = _ancestor(repo, sha, local_sha)
+            if remote_old:
+                behind.append((ref, sha))
+                folded += 1
+            elif remote_old is False:
+                local_old = _ancestor(repo, local_sha, sha)
+                if local_old:
+                    pushed = True
+                    drops.add(local_ref)
+                    folded += 1
+                elif local_old is False:
+                    split.append((ref, sha))
+                    diverged.add(name)
+        if split:
+            if pushed or behind or _ancestor(repo, local_sha, end) is not False:
+                keep = None
+            else:
+                keep = _newest(repo, split)
+            _keep_one(split, keep, local_ref, local_sha, drops, carry)
+        if behind:
+            keep = None if pushed else _newest(repo, behind)
+            _keep_one(behind, keep, local_ref, local_sha, drops, carry)
+    return drops, folded, sorted(diverged), carry
+
+
+def _keep_one(copies: List[tuple], keep: Optional[tuple], local_ref: str, local_sha: str,
+              drops: set, carry: dict) -> None:
+    """`copies` 가운데 `keep` 하나만 남겨 carry 에 싣고 로컬을 버린다 — `keep` 이 None 이면 모두 버린다."""
+    for ref, _sha in copies:
+        if keep is not None and ref == keep[0]:
             drops.add(local_ref)
             carry[ref] = local_sha
-            folded += 1
-        elif remote_old is None:
-            continue
         else:
-            local_old = _ancestor(repo, local_sha, sha)
-            if local_old:
-                drops.add(local_ref)
-                folded += 1
-            elif local_old is False:
-                diverged.add(name)
-                if _ancestor(repo, local_sha, end) is False:
-                    drops.add(local_ref)
-                    carry[ref] = local_sha
-                else:
-                    drops.add(ref)
-    return drops, folded, sorted(diverged), carry
+            drops.add(ref)
 
 
 def _unpushed(repo: str, local_shas: List[str]) -> Optional[set]:
