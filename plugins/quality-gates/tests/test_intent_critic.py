@@ -43,16 +43,24 @@ def _git(repo, *args):
                           text=True, encoding="utf-8")
 
 
+def _git_ok(repo, *args):
+    """_git 과 같되 실패하면 명령 · rc · stderr 를 담아 멈춘다 — 리포 짓기가 덜 지어진 채 넘어가지 않게."""
+    p = _git(repo, *args)
+    if p.returncode != 0:
+        raise RuntimeError("git %s 실패(rc %d): %s" % (" ".join(args), p.returncode, p.stderr.strip()))
+    return p
+
+
 def _git_repo(root):
     """임시 git 리포(첫 커밋 포함, user 설정, a.txt · b.txt 추적)를 root 에 만든다."""
-    _git(root, "init", "-q", "-b", "main")
-    _git(root, "config", "user.name", "t")
-    _git(root, "config", "user.email", "t@example.com")
-    _git(root, "config", "commit.gpgsign", "false")
+    _git_ok(root, "init", "-q", "-b", "main")
+    _git_ok(root, "config", "user.name", "t")
+    _git_ok(root, "config", "user.email", "t@example.com")
+    _git_ok(root, "config", "commit.gpgsign", "false")
     for n in ("a.txt", "b.txt"):
         Path(root, n).write_text("x\n", encoding="utf-8")
-    _git(root, "add", "a.txt", "b.txt")
-    _git(root, "commit", "-q", "-m", "init")
+    _git_ok(root, "add", "a.txt", "b.txt")
+    _git_ok(root, "commit", "-q", "-m", "init")
     return root
 
 
@@ -70,10 +78,12 @@ def _entry_print(p):
 
 
 def _template_fingerprint(path):
-    """견본 리포의 지문 — HEAD · 작업 트리 상태 · `.git` 밖 모든 경로(보통 파일은 내용 해시, 링크는 대상) ·
-    `.git/config` 바이트 · `.git/hooks` 의 이름과 내용 해시. 시험이 견본의 이 자리를 고치면 달라진다 —
-    `.git` 안의 다른 자리(HEAD 밖 ref · 객체 · index · info)는 재지 않는다."""
-    head = _git(path, "rev-parse", "HEAD").stdout.strip()
+    """견본 리포의 지문 — HEAD 커밋 · HEAD 가 가리키는 브랜치 · 작업 트리 상태 · `.git` 밖 모든 경로(보통 파일은
+    내용 해시, 링크는 대상) · `.git/config` 바이트 · `.git/hooks` 의 이름과 내용 해시. 시험이 견본의 이 자리를
+    고치면 달라진다 — `.git` 안의 다른 자리(HEAD 밖 ref · 객체 · index · info)는 재지 않는다."""
+    commit = _git(path, "rev-parse", "--verify", "-q", "HEAD")
+    branch = _git(path, "symbolic-ref", "-q", "HEAD")
+    head = (commit.returncode, commit.stdout.strip(), branch.returncode, branch.stdout.strip())
     status = _git(path, "status", "--porcelain", "--untracked-files=all").stdout
     entries = []
     for d, dirs, files in os.walk(path):
@@ -98,8 +108,19 @@ def _template(builder):
             _TEMPLATE_BASE = tempfile.mkdtemp()
         path = os.path.join(_TEMPLATE_BASE, key)
         os.mkdir(path)
-        builder(path)
-        _TEMPLATES[key] = (path, _template_fingerprint(path))
+        try:
+            builder(path)
+            # 첫 커밋이 없는 견본은 지문의 HEAD 칸이 비어도 사본 시험이 통과한다 — 지문을 뜨기 전에 멈춘다.
+            head = _git(path, "rev-parse", "--verify", "HEAD")
+            if head.returncode != 0:
+                raise RuntimeError("견본 %s 를 지었는데 HEAD 커밋이 없다(rc %d): %s"
+                                   % (key, head.returncode, head.stderr.strip()))
+            fingerprint = _template_fingerprint(path)
+        except BaseException:
+            # 반쯤 지은 폴더가 남으면 뒤 시험이 os.mkdir 의 FileExistsError 로 실패해 이 오류를 가린다.
+            shutil.rmtree(path, ignore_errors=True)
+            raise
+        _TEMPLATES[key] = (path, fingerprint)
     return _TEMPLATES[key][0]
 
 
@@ -599,8 +620,8 @@ def _origin_repo(root):
         Path(root, rel).parent.mkdir(parents=True, exist_ok=True)
         Path(root, rel).write_text(text, encoding="utf-8")
     os.symlink("old.md", os.path.join(root, "docs", "link.md"))
-    _git(root, "add", "docs")
-    _git(root, "commit", "-q", "-m", "fixture")
+    _git_ok(root, "add", "docs")
+    _git_ok(root, "commit", "-q", "-m", "fixture")
     Path(root, "docs", "new.md").write_text("untracked\n", encoding="utf-8")
     return root
 
