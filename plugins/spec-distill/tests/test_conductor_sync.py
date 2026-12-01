@@ -624,6 +624,8 @@ class RemoteRows(SyncRepo):   # E3 계획 2 AC10 — 경로 칸이 `<서버>:<�
         self.assertEqual(rc, 0, out + err)
         self.assertIn("주인 모를 worktree — 없음", out.splitlines())
         self.assertNotIn("Traceback", out + err)
+        self.assertIn("세션 담당자 — hc 없음 — 표의 줄 1 은 하니스 agent 목록과 견줄 줄", out.splitlines())   # 맞추기 자신이 원격 줄을 읽었다
+        self.assertFalse([l for l in out.splitlines() if " — 이상:" in l], out)
         m = self.machine()   # 맞추기를 지난 뒤에도 두 줄이 그대로 읽힌다 — roadmap_status 의 read_machine 과 같은 파서
         self.assertEqual([r["경로"] for r in m["자원"]], [self.FAR])
         self.assertEqual([r["worktree"] for r in m["살아 있는 agent"]], [self.FAR])
