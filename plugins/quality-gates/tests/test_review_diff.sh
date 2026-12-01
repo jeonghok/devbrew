@@ -310,6 +310,9 @@ case_topic_uses_boundary_tree() {
   assert_eq "$(field base "$OUT")" "$C0" "base = boundary"
   assert_eq "$(field head "$OUT")" "$tree" "head = tree"
   assert_eq "$(cat "$D/review-i1.names")" "lib/b.py" "names = lib/b.py"
+  printf 'boundary: -\ntree: %s\n' "$tree" > "$S"
+  rd --mode topic --scope-file "$S"
+  assert_eq "$RC" 2 "boundary 가 '-' 면 rc 2"
 }
 
 case_settings_change_falls_back() {
