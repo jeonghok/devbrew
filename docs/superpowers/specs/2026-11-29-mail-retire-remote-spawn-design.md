@@ -180,11 +180,11 @@ next_phase: superpowers:writing-plans
 
 #### §2.5 지시서의 자리와 「돌려 보지 않았다」 줄
 
-`references/conductor-dispatch.md` 의 `## 세션 담당자` 에 `### 다른 서버에서 띄울 때` 를 두고 §2.1 – §2.4 를 싣는다. 「다른 서버에서 띄우는 자리는 이 절이 다루지 않는다」 문장은 뺀다. 그 절의 첫 줄은 이렇다.
+§2.1 – §2.4 는 따로 둔 지시서 `references/conductor-remote.md` 에 싣는다. `references/conductor-dispatch.md` 의 `## 세션 담당자` 에는 `### 다른 서버에서 띄울 때` 머리와 「다른 서버에서 띄울 때만 그 파일을 읽고 따른다」 한 줄만 둔다. 「다른 서버에서 띄우는 자리는 이 절이 다루지 않는다」 문장은 뺀다. 그 파일의 첫 글은 이렇다.
 
-> 이 절은 서버가 붙은 환경에서 돌려 보지 않았다 — 처음 쓸 때는 명령마다 결과를 보고, 아래와 다르게 돌면 멈춰 사용자에게 알린다.
+> 이 파일은 서버가 붙은 환경에서 돌려 보지 않았다 — 처음 쓸 때는 명령마다 결과를 보고, 아래와 다르게 돌면 멈춰 사용자에게 알린다.
 
-`references/conducting-step-4.md`(돌아오기)와 `references/conducting-step-6.md`(머지 뒤 거두기)에는 다른 서버의 담당자면 그 절을 따른다는 한 줄씩만 둔다. README 와 CHANGELOG 도 돌려 보지 않았다는 것을 적는다.
+`references/conducting-step-4.md`(돌아오기)와 `references/conducting-step-6.md`(머지 뒤 거두기)에는 다른 서버의 담당자면 그 파일을 따른다는 한 줄씩만 둔다. README 와 CHANGELOG 도 돌려 보지 않았다는 것을 적는다.
 
 돌려 보지 못해 모르는 것 여덟 — `--cwd` 에 준 홈 기준 경로가 그 서버의 홈에서 풀리는지 · 다른 서버의 자식이 `hc ls` 에 이 리더의 자식으로 뜨는지(맞추기의 세션 담당자 구간이 그것으로 견준다 — 뜨지 않으면 그 구간이 「견줄 줄」 이상을 낸다) · 다른 서버의 담당자가 리더에게 보내는 주소의 꼴 · 리더가 끝날 때 다른 서버의 담당자도 끝나는지 · 그 서버의 claude 가 띄워졌을 때 뜨는 창 · 큰 파일의 `hc file` 왕복 · 그 서버에서 플러그인의 설치 경로와 판을 읽는 명령의 꼴 · 플러그인 경로를 바꿔 실은 시작 묶음의 글로 그 서버의 담당자가 결과 파일을 맞출 수 있는지.
 
@@ -270,9 +270,9 @@ next_phase: superpowers:writing-plans
 계획 2.
 
 - AC10. 기계 상태의 형식은 그대로다. 경로 칸이 `<서버>:<경로>` 인 자원 줄과 worktree 칸이 그 꼴인 살아 있는 agent 줄을 `ledger add` 로 적고 `ledger drop` 으로 뺀다. 그 줄이 있는 기계 상태를 현황 화면(`control_plane.py show` · `roadmap_status.py`)과 맞추기가 읽고, 맞추기의 주인 모를 worktree 구간이 그 줄 때문에 죽지 않는다.
-- AC11. `conductor-dispatch.md` 의 `## 세션 담당자` 에 `### 다른 서버에서 띄울 때` 가 있고 §2.5 의 첫 줄 · 자리 규칙 · 띄우기 전 확인 · 「없으면 띄우지 않고 사용자에게 알린다」 · 같은 레포인지 보는 끝 커밋 견주기 · 플러그인 폴더와 판(다르면 띄우지 않는다) · 상태 루트 · 새 형식의 시작 묶음은 리더가 돌려 나른다는 것 · 파일을 쓰고 읽어 오는 명령과 사용자 말 파일을 읽어 오는 때 · 커밋하고 브랜치를 올리는 꼬리 줄과 올리지 못했을 때의 길 · 실행 원장을 적지 않는다는 것 · 자원 줄 둘 · 적기와 거두는 때를 싣는다. 읽기만 하는 확인은 worktree 를 만들기 전에 하고, 묶음 글의 플러그인 경로를 바꿔 실으며, 결과 · 물음 · 멈춤 파일과 브랜치는 알림에 기대지 않고 돌아올 때마다 가져온다고 싣는다. 「다른 서버에서 띄우는 자리는 이 절이 다루지 않는다」 가 없다.
-- AC12. 그 절에 서버 안 권한과 사용자의 git 밖 파일(데이터 · env · secret)을 다루는 문장이 없다.
-- AC13. `conducting-step-4.md` 와 `conducting-step-6.md` 가 다른 서버의 담당자일 때 그 절을 가리킨다.
+- AC11. `conductor-dispatch.md` 의 `## 세션 담당자` 에 `### 다른 서버에서 띄울 때` 가 있고 그 절이 `references/conductor-remote.md` 를 가리킨다. 그 파일이 §2.5 의 첫 줄 · 자리 규칙 · 띄우기 전 확인 · 「없으면 띄우지 않고 사용자에게 알린다」 · 같은 레포인지 보는 끝 커밋 견주기 · 플러그인 폴더와 판(다르면 띄우지 않는다) · 상태 루트 · 새 형식의 시작 묶음은 리더가 돌려 나른다는 것 · 파일을 쓰고 읽어 오는 명령과 사용자 말 파일을 읽어 오는 때 · 커밋하고 브랜치를 올리는 꼬리 줄과 올리지 못했을 때의 길 · 실행 원장을 적지 않는다는 것 · 자원 줄 둘 · 적기와 거두는 때 · 같은 세션을 이어 가기 전에 그 서버의 worktree 를 맞추고, 맞추지 못하면 이어 가지 않고 사용자에게 알린다는 것을 싣는다. 읽기만 하는 확인은 worktree 를 만들기 전에 하고, 묶음 글의 플러그인 경로를 바꿔 실으며, 결과 · 물음 · 멈춤 파일과 브랜치는 알림에 기대지 않고 돌아올 때마다 가져온다고 싣는다. 「다른 서버에서 띄우는 자리는 이 절이 다루지 않는다」 가 없다.
+- AC12. 그 파일에 서버 안 권한과 사용자의 git 밖 파일(데이터 · env · secret)을 다루는 문장이 없다.
+- AC13. `conducting-step-4.md` 와 `conducting-step-6.md` 가 다른 서버의 담당자일 때 그 파일을 가리킨다.
 - AC14. `ledger cleanup-check` 와 `cleanup` 이 `<서버>:<경로>` 꼴 경로에서 이 기계의 파일을 지우지 않는다(지금 동작을 못 박는 테스트 — 코드 고침이 없을 수 있다).
 - AC15. `dependencies.md` 의 표에 `herdr-core` 행(강도 `기록`)이 있고 `check_deps.py measure` 가 `hc --version` 으로 그 행의 판 칸을 쓴다. hc 가 없으면 그 행을 그대로 두고 알린다. `## 권장 도구` 절에 「재지 않는다」 문장이 없다. 어느 진입 확인도 이 행을 부르지 않는다.
 - AC16. README 와 CHANGELOG 가 다른 서버 길을 적고, 서버가 붙은 환경에서 돌려 보지 않았다는 것을 적는다. 판이 올랐다.
@@ -283,7 +283,7 @@ next_phase: superpowers:writing-plans
 
 계획 1 — 지운다: `scripts/conductor_mail.py` · `tests/test_conductor_mail.py` †. 고친다: `scripts/conductor_status.py` · `scripts/conductor_sync.py` · `scripts/conductor_branch.py` · `references/conducting.md` · `references/conducting-step-1.md` · `references/conductor-state-branch.md` · `references/redecompose.md` · `references/roadmap-ontology.md` · `references/team-files.md` · `README.md` · `CHANGELOG.md` † · `.claude-plugin/plugin.json` † · `docs/git-workflow/branch-strategy.md`(레포 루트). 테스트 †: `tests/test_conductor_branch.py` · `test_conductor_cross.py` · `test_conductor_status.py` · `test_conductor_sync.py` · `test_conductor_state_branch_docs.py` · `test_conductor_state_branch_e2e.sh` · `test_repo_literals.sh`(대상 목록에서 지운 파일을 뺀다) · `test_roadmap_ontology.py`(편지 머리 칸을 가져오는 줄 · 객체 · 핀) · `test_conducting_loop.sh`(걸음 1 의 문장).
 
-계획 2 — 고친다: `references/conductor-dispatch.md` · `references/conducting-step-4.md` · `references/conducting-step-6.md` † · `scripts/conductor_ledger.py`(AC10 · AC14 가 고침을 요구할 때만) · `dependencies.md` · `shared/deps/check_deps.py` †(레포 루트 — `scripts/check_deps.py` 가 이 파일의 링크다) · `README.md` · `CHANGELOG.md` † · `.claude-plugin/plugin.json` † · 공유 스크립트를 링크로 쓰는 다른 플러그인 셋(`plugins/quality-gates` · `plugins/plugin-audit` · `plugins/project-init`)의 `.claude-plugin/plugin.json` 과 `CHANGELOG.md` †. 테스트 †: `tests/test_conductor_dispatch_reference.sh` · `tests/test_conductor_ledger.py` · `tests/test_conductor_sync.py` · `shared/tests/test_check_deps.py`(레포 루트).
+계획 2 — 고친다: `references/conductor-remote.md`(새 파일) · `references/conductor-dispatch.md` · `references/conducting-step-4.md` · `references/conducting-step-6.md` † · `scripts/conductor_ledger.py`(AC10 · AC14 가 고침을 요구할 때만) · `dependencies.md` · `shared/deps/check_deps.py` †(레포 루트 — `scripts/check_deps.py` 가 이 파일의 링크다) · `README.md` · `CHANGELOG.md` † · `.claude-plugin/plugin.json` † · 공유 스크립트를 링크로 쓰는 다른 플러그인 셋(`plugins/quality-gates` · `plugins/plugin-audit` · `plugins/project-init`)의 `.claude-plugin/plugin.json` 과 `CHANGELOG.md` †. 테스트 †: `tests/test_conductor_dispatch_reference.sh` · `tests/test_conductor_ledger.py` · `tests/test_conductor_sync.py` · `tests/test_repo_literals.sh`(대상 목록) · `tests/test_team_docs.py` · `shared/tests/test_check_deps.py` · `shared/tests/test_check_deps.sh` · `shared/tests/fixtures/ask-sites.tsv`(레포 루트).
 
 고치지 않는 것: `scripts/team_layout.py`(§1.1) · `scripts/start_bundle.py` · `scripts/team_status.py`(받은 넘김 — 고치지 않는다. 예약에는 있다) · `scripts/conductor_state.py`(기계 상태의 형식을 바꾸지 않는다. 예약에는 있다) · `scripts/leader_seat.py` · `skills/epic-conductor/SKILL.md`.
 
@@ -298,7 +298,7 @@ next_phase: superpowers:writing-plans
 | 모델이 읽고 따르는 글(지휘 지시서 · 상태 브랜치 절차 · 객체 지도 · 형식 정본) — 계획 1 · 2 | §1.2 의 더하는 문장이 있고 빼는 것이 없다 · 다른 뜻의 「받음 줄」 · 「온 글」 문장이 남아 있다 · 다른 서버 절의 문장(AC1 · AC8 · AC11 – AC13) | 잡는 것: 편지 절차를 가리키는 줄이 남는 것, 같은 낱말의 다른 장치 문장을 함께 지우는 것 · 못 잡는 것: 리더가 그 문장을 따르는지 | `tests/test_conductor_state_branch_docs.py` · `test_conducting_loop.sh` · `test_roadmap_ontology.py` · `test_conductor_dispatch_reference.sh` |
 | 기계 상태의 줄(`ledger add · drop` · 현황 화면 · 맞추기) — 계획 2 | `<서버>:<경로>` 꼴 자원 줄과 살아 있는 agent 줄을 적고 빼기 · 그 줄이 있는 기계 상태를 현황 화면과 맞추기가 읽기(AC10) | 잡는 것: 그 글자 때문에 현황 화면이나 맞추기가 죽는 것 · 못 잡는 것: 그 서버에 그 경로가 실제로 있는지 | `tests/test_conductor_ledger.py` · `test_conductor_sync.py` |
 | 자원 정리(`ledger cleanup-check` · `cleanup`) — 계획 2 | `<서버>:<경로>` 꼴 줄에서 이 기계의 파일을 지우지 않는다(AC14) | 잡는 것: 다른 서버의 경로 글자가 이 기계의 경로로 풀려 지워지는 것 · 못 잡는 것: 그 서버의 파일이 실제로 거둬졌는지 | `tests/test_conductor_ledger.py` |
-| 의존 표 재기(`check_deps.py measure` · `entry`) — 계획 2 | hc 가 있을 때 판 칸을 쓴다 · 없을 때 행을 둔다 · 진입 확인이 이 행으로 멈추지 않는다(AC15) | 잡는 것: 권장 도구가 진입을 막게 되는 것 · 못 잡는 것: hc 의 판 글자 꼴이 바뀌는 것(가짜 hc 로 잰다) | `shared/tests/test_check_deps.py` |
+| 의존 표 재기(`check_deps.py measure` · `entry`) — 계획 2 | hc 가 있을 때 판 칸을 쓴다 · 없을 때 행을 둔다 · 진입 확인이 이 행으로 멈추지 않는다(AC15) | 잡는 것: 권장 도구가 진입을 막게 되는 것 · 못 잡는 것: hc 의 판 글자 꼴이 바뀌는 것(가짜 hc 로 잰다) | `shared/tests/test_check_deps.sh` |
 
 다른 서버에서 실제로 띄우는 길(§2.1 – §2.4 의 hc 명령)은 테스트하지 않는다 — 등록된 서버가 없고, 이 레포의 테스트는 hc 를 부르지 않는다. 사람만 읽는 글(README · CHANGELOG)의 문장은 새로 물지 않고, 지금 그 문장을 무는 테스트는 기대 글자만 바꾼다.
 
@@ -320,7 +320,7 @@ next_phase: superpowers:writing-plans
 - **레포가 없으면 받아 오기 · 이 기계에서 대신 돌리기** — 사용자 「멈추고 알리는게 맞아」.
 - **띄우기 전에 그 서버의 claude · 원격 받기와 올리기까지 확인하기 · 서버에 놓은 파일의 경로를 자원 표에 적기** — 사용자 「풀어둘거라면 굳이 언급하지 말자 권한도」.
 - **과제 글 · 물음 파일을 git 브랜치로 나르기** — 공개 원격에 사용자 말과 물음이 올라간다.
-- **사람이 지정한 서버 자리를 적을 절을 기계 상태에 더하기**(처음 안) — 형식 코드 · 현황 화면 호환 · 테스트가 함께 는다. 돌려 보지 못한 길이라 자원 줄로 대신한다(설계 리뷰의 참고 지적). 서버가 붙은 환경에서 같은 자리를 되풀이해 묻는 것이 불편하다고 확인되면 그때 더한다.
+- **사람이 지정한 서버 자리를 적을 절을 기계 상태에 더하기**(처음 안) — 형식 코드 · 현황 화면 호환 · 테스트가 함께 는다. 돌려 보지 못한 길이라 자원 줄로 대신한다(설계 리뷰의 참고 지적). 거둔 뒤 새 세션이 예전에 지정한 자리를 몰라 사용자가 같은 자리를 다시 말해야 하는 것이 불편하다고 확인되면 그때 더한다.
 - **새 형식에서는 다른 서버 길을 쓰지 않는다고 적기** — 새 형식이 기본이 되면 다른 서버 길을 쓸 수 없다. 사용자 「리더가 시작 묶음을 돌려 나른다」.
 - **그 서버의 플러그인 판이 달라도 견주지 않고 보내기** — 사용자 「판이 다르면 멈추고 알린다」.
 - **다른 서버의 경로를 내는 명령을 스크립트에 더하기** — 규칙이 「레포 자리만 바꾼다」 하나라 문장으로 충분하고, 돌려 보지 못한 길에 코드를 얹지 않는다.
