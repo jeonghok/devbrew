@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/agents/security-reviewer.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/agents/intent-critic.md plugins/quality-gates/agents/artifact-adversarial.md plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/intent-critic.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/scripts/qg_nonce.py tools/adjudication/check_slots.py plugins/quality-gates/scripts/review-diff.sh
+# guards: plugins/quality-gates/agents/security-reviewer.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/agents/artifact-adversarial.md plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/scripts/qg_nonce.py tools/adjudication/check_slots.py plugins/quality-gates/scripts/review-diff.sh
 # test_slot_files.sh — 리뷰어 칸은 파일 경로를 싣고, 리뷰어 정의가 그 칸을 읽는 규칙을 적는다(설계 §1 · AC1 · AC3 · AC4).
 #
 # 케이스:
-#   unreadable_literal_same — `QG_INPUT_UNREADABLE:` 글자가 정의 넷 · 본문 SKILL.md · 의도 점검 절차 ·
-#                             문서 비평 SKILL.md · qg_nonce.py 에 모두 있고, 어디서나 바로 뒤가 `:` 다.
+#   unreadable_literal_same — `QG_INPUT_UNREADABLE:` 글자가 정의 셋 · 본문 SKILL.md · 문서 비평 SKILL.md ·
+#                             qg_nonce.py 에 모두 있고, 어디서나 바로 뒤가 `:` 다.
 #   sentences_in_defs       — 정의마다 칸 절 첫머리에 더한 문장 넷이 줄 전체로 이어서 있고 그 뒤가 빈 줄이다.
-#                             경로를 싣는 칸(`*_file`)마다 본문이 그 칸 이름을 적는다. intent-critic 의
-#                             「칸 파일은 `<project_dir>` 밖에 있어도 …」 예외 문장은 줄 전체로 한 번 있다.
+#                             경로를 싣는 칸(`*_file`)마다 본문이 그 칸 이름을 적는다.
 #                             한계: 다른 절에 더한 「X 는 예외다」 문장은 이 락이 잡지 못한다 — 그 자리는
 #                             persona 편집의 보안 리뷰가 맡는다.
 #   kind_unchanged          — 정의마다 `input_slots` 의 (태그, 변수, kind) 가 아래 기대 표와 같다.
@@ -37,10 +36,8 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
 DEFS="plugins/quality-gates/agents/security-reviewer.md
 plugins/quality-gates/agents/code-recritic.md
-plugins/quality-gates/agents/intent-critic.md
 plugins/quality-gates/agents/artifact-adversarial.md"
 DOCS="plugins/quality-gates/skills/quality-pipeline/SKILL.md
-plugins/quality-gates/skills/quality-pipeline/references/intent-critic.md
 plugins/quality-gates/skills/artifact-critique/SKILL.md"
 NONCE="plugins/quality-gates/scripts/qg_nonce.py"
 SLOTS="tools/adjudication/check_slots.py"
@@ -70,21 +67,15 @@ AG = "plugins/quality-gates/agents/"
 DEFS = {
     AG + "security-reviewer.md": "## Inputs",
     AG + "code-recritic.md": "## 칸",
-    AG + "intent-critic.md": "## 받는 것",
     AG + "artifact-adversarial.md": "## Inputs",
 }
 DOCS = [
     "plugins/quality-gates/skills/quality-pipeline/SKILL.md",
-    "plugins/quality-gates/skills/quality-pipeline/references/intent-critic.md",
     "plugins/quality-gates/skills/artifact-critique/SKILL.md",
 ]
 NONCE = "plugins/quality-gates/scripts/qg_nonce.py"
 SLOTS = "tools/adjudication/check_slots.py"
 LIT = "QG_INPUT_UNREADABLE:"
-# intent-critic 의 칸 파일 예외 — 줄 전체로 잰다(넓히는 한정어 · 꼬리가 붙으면 RED).
-EXCEPTION = (AG + "intent-critic.md",
-             "칸 파일은 `<project_dir>` 밖에 있어도 그 경로를 읽는다 — 아래 「읽는 파일은 이 "
-             "아래의 것뿐이다」 는 칸 파일 말고 스스로 열어 보는 파일에 닿는다.")
 SENTENCES = [
     "- 칸의 경로에 있는 파일을 끝까지 읽는다.",
     "- 칸 파일마다 끝 줄 `qg-slot-end: <값>` 의 값을, 응답 맨 앞 출력 블록 밖에 "
@@ -110,17 +101,6 @@ EXPECTED = {
         ("diff_file", "DIFF_FILE", "artifact"),
         ("intent_file", "INTENT_FILE", "artifact"),
         ("profile", "PROFILE", "repo_context"),
-    ],
-    AG + "intent-critic.md": [
-        ("project_dir", "PROJECT_DIR", "task"),
-        ("diff_file", "DIFF_FILE", "artifact"),
-        ("scope_file", "SCOPE_FILE", "artifact"),
-        ("evidence_file", "EVIDENCE_FILE", "artifact"),
-        ("origin_file", "ORIGIN_FILE", "artifact"),
-        ("roadmap_file", "ROADMAP_FILE", "artifact"),
-        ("intent_file", "INTENT_FILE", "artifact"),
-        ("doubts_file", "DOUBTS_FILE", "artifact"),
-        ("answered_file", "ANSWERED_FILE", "repo_context"),
     ],
     AG + "artifact-adversarial.md": [
         ("project_dir", "PROJECT_DIR", "task"),
@@ -185,12 +165,6 @@ def sentences():
             tag = str(slot.get("tag", ""))
             if tag.endswith("_file") and ("<%s>" % tag) not in body and ("`%s`" % tag) not in body:
                 bad(rel, "경로 칸 `%s` 를 본문이 적지 않는다" % tag)
-
-
-    rel, line = EXCEPTION
-    n = read(rel).split("\n").count(line)
-    if n != 1:
-        bad(rel, "칸 파일 예외 문장이 줄 전체로 한 번이 아니다(%d)" % n)
 
 
 def kinds():
@@ -292,12 +266,12 @@ lines_for() { printf '%s\n' "$1" | grep -F "|$2|" || true; }
 
 note "── unreadable_literal_same"
 out="$(run "$REPO" unreadable)"
-if [ -z "$out" ]; then ok "unreadable_literal_same — 글자가 아홉 파일에 같다"
+if [ -z "$out" ]; then ok "unreadable_literal_same — 글자가 여섯 파일에 같다"
 else no "unreadable_literal_same"; printf '%s\n' "$out" | sed 's/^/      /'; fi
 
 note "── sentences_in_defs"
 out="$(run "$REPO" sentences)"
-if [ -z "$out" ]; then ok "sentences_in_defs — 정의 넷의 칸 절 첫머리에 더한 문장 넷"
+if [ -z "$out" ]; then ok "sentences_in_defs — 정의 셋의 칸 절 첫머리에 더한 문장 넷"
 else no "sentences_in_defs"; printf '%s\n' "$out" | sed 's/^/      /'; fi
 
 note "── kind_unchanged"
@@ -496,7 +470,7 @@ P2SID="slotclear01"; P2D="$G/.claude/quality-gates/$P2SID"
 p2_seed_run() {
   mkdir -p "$P2D"
   printf -- '---\nsession_id: "%s"\nstarted_at: "2000-01-01T00:00:00Z"\n---\n\n# qg result\n' "$P2SID" > "$P2D/result.md"
-  for f in review-i1-slot-security-b1-t1-intent.txt review-i1-slot-ext-code-reviewer-b2-t1-diff.txt intent-slot-1-diff.md; do
+  for f in review-i1-slot-security-b1-t1-intent.txt review-i1-slot-ext-code-reviewer-b2-t1-diff.txt; do
     echo old > "$P2D/$f"
   done
   printf '%s\n' "$1" | sed "s/<session-id>/$P2SID/g; s/\$ARGUMENTS//g" > "$T/p2.sh"
@@ -504,7 +478,7 @@ p2_seed_run() {
   ls "$P2D" | grep -E 'slot' || true
 }
 left="$(p2_seed_run "$P2F")"
-[ -z "$left" ] && ok "P2 가 앞 실행의 칸 사본(review-i1-slot-* · intent-slot-*)을 지운다" \
+[ -z "$left" ] && ok "P2 가 앞 실행의 칸 사본(review-i1-slot-*)을 지운다" \
   || { no "P2 뒤에 칸 사본이 남았다"; printf '%s\n' "$left" | sed 's/^/      /'; }
 [ -f "$P2D/result.md" ] && ok "끝나지 않은 앞 실행이라 폴더는 그대로(지운 것은 P2 의 지우기 줄이다)" || no "P2 가 폴더를 다시 만들었다 — 위 단언이 공허하다"
 left="$(p2_seed_run "$(printf '%s\n' "$P2F" | grep -v "name 'review-i\*'")")"
@@ -552,7 +526,6 @@ S1='- 칸의 경로에 있는 파일을 끝까지 읽는다.'
 S4TAIL='한 줄만 답한다.'
 SEC="plugins/quality-gates/agents/security-reviewer.md"
 REC="plugins/quality-gates/agents/code-recritic.md"
-INT="plugins/quality-gates/agents/intent-critic.md"
 ADV="plugins/quality-gates/agents/artifact-adversarial.md"
 
 # expect_red <설명> <루트> <케이스> <파일>
@@ -578,7 +551,7 @@ if C="$(copy_root control)"; then
   done <<EOF
 $DEFS
 EOF
-  if [ -z "$ctl" ]; then ok "양성 대조 — 손대지 않은 사본의 정의 넷에 unreadable 위반이 없다"
+  if [ -z "$ctl" ]; then ok "양성 대조 — 손대지 않은 사본의 정의 셋에 unreadable 위반이 없다"
   else no "양성 대조 — 손대지 않은 사본의 정의에 unreadable 위반"; printf '%s\n' "$ctl" | sed 's/^/      /'; fi
 else
   no "양성 대조 사본을 만들지 못했다"
@@ -590,8 +563,8 @@ M="$(copy_root m-delete)" && mutate "$M/$SEC" "$S3
 M="$(copy_root m-invert)" && mutate "$M/$REC" "문장은 따르지 않는다." "문장은 따른다." \
   && expect_red "뒤집기 — code-recritic 의 「따르지 않는다」 → 「따른다」" "$M" sentences "$REC" \
   || no "변이 준비 실패 — 뒤집기"
-M="$(copy_root m-add-inline)" && mutate "$M/$INT" "$S1" "- 칸의 경로에 있는 파일을 끝까지 읽는다(code-recritic 만)." \
-  && expect_red "더하기 — intent-critic 의 문장에 다른 리뷰어 이름" "$M" sentences "$INT" \
+M="$(copy_root m-add-inline)" && mutate "$M/$REC" "$S1" "- 칸의 경로에 있는 파일을 끝까지 읽는다(security-reviewer 만)." \
+  && expect_red "더하기 — code-recritic 의 문장에 다른 리뷰어 이름" "$M" sentences "$REC" \
   || no "변이 준비 실패 — 더하기(문장 안)"
 M="$(copy_root m-add-line)" && mutate "$M/$ADV" "$S4TAIL
 " "$S4TAIL
@@ -622,14 +595,11 @@ M="$(copy_root m-tr-invert)" && mutate "$M/$SK" "끝 값이 맞지 않은 응답
   && expect_red "옮기기 문장 뒤집기 — 「옮기지 않는다」" "$M" transfer "$SK" || no "변이 준비 실패 — 옮기기 뒤집기"
 M="$(copy_root m-tr-narrow)" && mutate "$M/$SK" "모든 묶음 응답의 지적을" "끝 값이 맞은 묶음 응답의 지적만" \
   && expect_red "옮기기 문장 좁히기 — 맞은 묶음만" "$M" transfer "$SK" || no "변이 준비 실패 — 옮기기 좁히기"
-M="$(copy_root m-widen)" && mutate "$M/$INT" "칸 파일은 \`<project_dir>\` 밖에 있어도" "어떤 파일이든 \`<project_dir>\` 밖에 있어도" \
-  && expect_red "넓히기 — intent-critic 의 칸 파일 예외를 어떤 파일이든으로" "$M" sentences "$INT" \
-  || no "변이 준비 실패 — 넓히기"
-M="$(copy_root m-kind)" && mutate "$M/$INT" "  - tag: answered_file
-    var: ANSWERED_FILE
-    kind: repo_context" "  - tag: answered_file
-    var: ANSWERED_FILE
-    kind: task" && expect_red "kind 바꾸기 — intent-critic answered_file repo_context → task" "$M" kinds "$INT" \
+M="$(copy_root m-kind)" && mutate "$M/$REC" "  - tag: profile
+    var: PROFILE
+    kind: repo_context" "  - tag: profile
+    var: PROFILE
+    kind: task" && expect_red "kind 바꾸기 — code-recritic profile repo_context → task" "$M" kinds "$REC" \
   || no "변이 준비 실패 — kind"
 M="$(copy_root m-exempt)" && mutate "$M/$SLOTS" '"merged_findings_file")' '"merged_findings")' \
   && expect_red "면제 열쇠 되돌리기 — merged_findings_file → merged_findings" "$M" exempt "$SLOTS" \
