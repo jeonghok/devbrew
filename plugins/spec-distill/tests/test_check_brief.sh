@@ -2499,13 +2499,16 @@ out="$(ac3_gate m5_order)"; rc=$?
 # --- AC18 · 브리프 판독기 하나(brief_body) — 문법 밖 앵커 · 결정 줄 · 열린 줄 참조 ------------------
 # 같은 정상 쌍에서 줄 하나만 바꾼 변형이 게이트에 걸리는지 본다(양성 대조: 변형 전 쌍은 통과).
 BB="$TMPD/bb"; mkdir -p "$BB"
-bb_variant() {  # <stem> <바꿀 글자> <새 글자> [<stem> <바꿀 글자> <새 글자> …] — 글자는 JSON 문자열 이스케이프(\n · \uXXXX)로 적는다. 셋씩 받아 python 한 번으로 만든다
-  local bb_args=()
+bb_variant() {  # <stem> <바꿀 글자> <새 글자> [<stem> <바꿀 글자> <새 글자> …] — 글자는 JSON 문자열 이스케이프(\n · \uXXXX)로 적는다. 셋씩 받아 python 한 번으로 만든다. 못 만든 변형은 no 로 알린다
+  local bb_args=() bb_stems=""
   while [[ $# -ge 3 ]]; do
     mkdir -p "$BB/$1"; cp "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" "$BB/$1/"
-    bb_args+=("$BB/$1/interview-brief-valid.md" "$2" "$3"); shift 3
+    bb_args+=("$BB/$1/interview-brief-valid.md" "$2" "$3"); bb_stems="${bb_stems} $1"; shift 3
   done
-  python3 -I - "${bb_args[@]}" <<'PY'
+  [[ $# -eq 0 && ${#bb_args[@]} -gt 0 ]] \
+    || no "AC18: bb_variant 인자가 셋씩 맞지 않는다(남은 인자 ${#}개 ·${bb_stems:- 변형 없음}) — 아래 단언이 공허하다"
+  [[ ${#bb_args[@]} -gt 0 ]] || return 1
+  python3 -I - "${bb_args[@]}" <<'PY' || { no "AC18: 변형이 적용되지 않았다(${bb_stems# }) — 아래 단언이 공허하다"; return 1; }
 import json, sys
 bad = 0
 args = sys.argv[1:]
