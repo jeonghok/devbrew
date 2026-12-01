@@ -1,5 +1,15 @@
 # Changelog
 
+## [11.2.0] — 2026-12-01
+
+### Added
+- 다른 서버에서 띄울 때의 지시서 `references/conductor-remote.md` 와 그것을 가리키는 줄(`references/conductor-dispatch.md` 의 `### 다른 서버에서 띄울 때` · 지휘 절차서 걸음 4 · 6). 서버가 붙은 환경에서 돌려 보지 않았다 — 처음 쓸 때 명령마다 결과를 보고 다르게 돌면 멈춘다.
+- 의존 표(`dependencies.md`)의 `herdr-core` 행 — 강도 기록이다. `check_deps.py measure` 가 `hc --version` 으로 판을 잰다. 진입 확인은 이 행을 부르지 않는다.
+
+### Changed
+- README 와 의존 표 `## 권장 도구` 에서 「판은 재지 않는다」 를 뺐다.
+- 기계 상태 줄의 경로 칸에 `<서버>:<경로>` 를 적는다(형식은 그대로).
+
 ## [11.0.0] — 2026-12-01
 
 호출 이름(`/spec-distill:epic-conductor` 등 slash 명령 · skill 이름)은 그대로다.

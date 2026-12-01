@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.0.2] — 2026-12-01
+
+### Changed
+- 의존 측정(`check_deps.py measure`)이 herdr-core 판(`hc --version`)을 잰다 — 공유 파일 변경.
+
 ## [2.0.1] — 2026-11-29
 
 ### Changed
