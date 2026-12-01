@@ -6,7 +6,7 @@
 
     # qg 리뷰 상태
 
-    - 판: 1
+    - 판: 2
     - 자리: premerge
     - 자리 글자: premerge-pr12
     - 대상: pr12
@@ -14,11 +14,10 @@
     - 범위: <시작>..<끝>
     - 단계: 열림
     - 닫힘 사유:
-    - 닫힘 표시:
     - 담당자:
 
     ## 돌아온 결과
-    ...(절 일곱 — SECTIONS)
+    ...(절 여섯 — SECTIONS)
 
 목록 절의 항목은 `### <번호>` 아래 `- 이름: 값` 줄이고, 빈 목록은 `(없음)` 한 줄이다. 여러 줄 값은
 `- 이름:` 다음 줄부터 두 칸 들여 쓰고(빈 줄은 두 칸만), 빈 값이면 들여 쓴 줄이 없다. 머리 줄은
@@ -35,21 +34,14 @@ from typing import List, Optional, Tuple
 import nofollow_write
 
 STATE_NAME = "qg-review-state.md"
-FORMAT_VERSION = "1"
+FORMAT_VERSION = "2"
 TITLE = "# qg 리뷰 상태"
 EMPTY_LIST = "(없음)"
 INDENT = "  "
 
 SITES = ("premerge", "recheck", "asked")
 STAGES = ("열림", "보내는 중", "보냄", "돌아옴", "닫힘")
-REASON_DESIGN = "「잘못 골랐다」 — 설계 대화로"
-REASON_RESPLIT = "「잘못 골랐다」 — 재분해 신호"
-CLOSE_REASONS = ("막는 지적 없음", "재리뷰로 이어짐", "사용자가 남김", "리뷰 없이 감", "다시 보냄",
-                 REASON_DESIGN, REASON_RESPLIT, "에픽을 멈춤")
-MARK_REIMPLEMENTED = "다시 구현됨"
-MARK_RESPLIT_CONTINUE = "재분해 뒤 이어 감"
-# 닫힘 표시는 그 사유에만 붙는다.
-MARK_FOR_REASON = {MARK_REIMPLEMENTED: REASON_DESIGN, MARK_RESPLIT_CONTINUE: REASON_RESPLIT}
+CLOSE_REASONS = ("막는 지적 없음", "재리뷰로 이어짐", "사용자가 남김", "리뷰 없이 감", "다시 보냄", "에픽을 멈춤")
 
 NO_HANDLING = "처리 없음"
 FIXED = "고친 커밋"
@@ -66,15 +58,12 @@ HANDLINGS = (NO_HANDLING, FIXED, REBUTTED, UNTOUCHED, UNTOUCHED_NO_FILE, UNTOUCH
              RETURNED_AGAIN, USER_LEFT, NO_REVIEW)
 
 RETURN_MOVED = ("옮김", "아직", "처리 파일 없이 끝남", "옮겼으나 범위 밖 커밋")
-ASK_KINDS = ("의도 점검", "지적 목록을 얻지 못함", "고치지 않은 막는 지적", "두 번까지", "담당자가 옮긴 질문")
+ASK_KINDS = ("지적 목록을 얻지 못함", "고치지 않은 막는 지적", "두 번까지", "담당자가 옮긴 질문")
 FINDING_KINDS = ("막는 지적", "새로 깨진 테스트", "고른 제안", "되올린 지적")
 RESULT_KINDS = ("", "얻음", "얻지 못함", "리뷰할 것 없음")
-DESTINATIONS = ("", "설계 대화로", "재분해 신호")
-FILTER_LISTS = ("잘못 골랐다", "그 밖")
-NO_RECORD_BRANCH = "기록 브랜치 없음"
 
-SECTIONS = ("돌아온 결과", "막는 지적", "돌려보냄", "거른 질문", "물을 것", "사용자 답", "멈출 조건")
-HEAD_FIELDS = ("자리", "자리 글자", "대상", "차례", "범위", "단계", "닫힘 사유", "닫힘 표시", "담당자")
+SECTIONS = ("돌아온 결과", "막는 지적", "돌려보냄", "물을 것", "사용자 답", "멈출 조건")
+HEAD_FIELDS = ("자리", "자리 글자", "대상", "차례", "범위", "단계", "닫힘 사유", "담당자")
 
 _HASH = "[0-9a-f]{7,64}"
 _TIME = "[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}"
@@ -86,11 +75,9 @@ TAG_RE = re.compile("[A-Za-z0-9][A-Za-z0-9._-]*")
 TEAM_TARGET = "[A-Za-z0-9][A-Za-z0-9._-]*-plan[1-9][0-9]*"  # team 형식 대상 `<과제>-plan<n>`
 TARGET_RE = re.compile("pr[1-9][0-9]*|" + TEAM_TARGET)
 WORKER_RE = re.compile("([^\n]+) · (%s)" % _TIME)
-MARK_RE = re.compile("(%s|%s) (%s)" % (MARK_REIMPLEMENTED, MARK_RESPLIT_CONTINUE, _TIME))
 HANDLING_RE = re.compile(
     "%s|%s|%s|%s|%s %s(?: — [^\n]+)?|(?:%s|%s)(?: — [^\n]+)?"
     % (NO_HANDLING, RETURNED_AGAIN, USER_LEFT, NO_REVIEW, FIXED, _HASH, REBUTTED, UNTOUCHED))
-NO_RECORD_RE = re.compile("%s — [^\n]+" % NO_RECORD_BRANCH)
 # 보관 폴더 이름 틀 `qg-<에픽>-<자리 글자>-<YYYY-MM-DD>(-<n>)?` — qg_review_state.archive_name 이 짓는 꼴.
 # 에픽 글자는 `open --epic` 이 받는 글자(conductor_ledger.NAME_CHARS)다.
 ARCHIVE_RE = re.compile("qg-[A-Za-z0-9._-]+?-(?:(?:premerge|recheck)-(?:%s)|asked)-[0-9]{4}-[0-9]{2}-[0-9]{2}"
@@ -111,7 +98,6 @@ class Result:
     reason: str = ""        # 얻지 못함의 사유
     seen_range: str = ""    # 결과 파일이 말한 본 범위(`<시작>..<끝>`)
     verdict_line: str = ""
-    intent_line: str = ""
 
 
 @dataclass
@@ -132,17 +118,10 @@ class ReturnLine:
 
 
 @dataclass
-class Filtered:
-    id: str
-    text: str               # 결과 파일 목록 줄의 정체 뒤 글
-    dest: str = ""          # 행선 — 「잘못 골랐다」 목록만, 쓰기 전이면 빔
-
-
-@dataclass
 class Ask:
     kind: str               # ASK_KINDS
     text: str               # 질문 글(여러 줄)
-    id: str = ""            # 질문 정체(의도 점검)
+    id: str = ""            # 질문 정체
 
 
 @dataclass
@@ -152,7 +131,6 @@ class Answer:
     answer: str
     at: str                 # 적은 때
     answer_text: str = ""   # 답 원문(여러 줄)
-    record: str = ""        # "" | 기록 파일 경로 | `기록 브랜치 없음 — <사유>`
     question: str = ""      # 답을 적을 때 물을 것에서 옮긴 질문 글(여러 줄) — 승인 기록 다시 보이기가 싣는다
 
 
@@ -166,13 +144,10 @@ class Review:
     range_end: str
     stage: str = "열림"
     close_reason: str = ""
-    close_mark: str = ""
     worker: str = ""
     result: Result = field(default_factory=Result)
     blocking: List[Finding] = field(default_factory=list)
     returns: List[ReturnLine] = field(default_factory=list)
-    filtered_wrong: List[Filtered] = field(default_factory=list)
-    filtered_other: List[Filtered] = field(default_factory=list)
     asks: List[Ask] = field(default_factory=list)
     answers: List[Answer] = field(default_factory=list)
     stop_rule: str = ""
@@ -220,11 +195,6 @@ def check(review: Review) -> None:
         _among("닫힘 사유", review.close_reason, CLOSE_REASONS)
     elif review.close_reason != "":
         raise Unreadable("닫히지 않았는데 닫힘 사유가 있다")
-    if review.close_mark != "":
-        _shape("닫힘 표시", review.close_mark, MARK_RE)
-        mark = MARK_RE.fullmatch(review.close_mark).group(1)
-        if review.close_reason != MARK_FOR_REASON[mark]:
-            raise Unreadable("닫힘 표시 「%s」 가 그 사유에 붙지 않았다" % mark)
     if review.worker != "":
         _shape("담당자", review.worker, WORKER_RE)
     r = review.result
@@ -232,8 +202,7 @@ def check(review: Review) -> None:
     _one_line("사유", r.reason)
     if (r.kind == "얻지 못함") != (r.reason != ""):
         raise Unreadable("얻지 못함에만 사유가 붙는다")
-    for name, value in (("본 범위", r.seen_range), ("판정 줄", r.verdict_line),
-                        ("의도 점검 줄", r.intent_line)):
+    for name, value in (("본 범위", r.seen_range), ("판정 줄", r.verdict_line)):
         _one_line(name, value)
     for f in review.blocking:
         _among("종류", f.kind, FINDING_KINDS)
@@ -247,11 +216,6 @@ def check(review: Review) -> None:
         _shape("보낸 때", line.at, TIME_RE)
         _filled("처리 파일", line.path)
         _among("옮김", line.moved, RETURN_MOVED)
-    for items, dests in ((review.filtered_wrong, DESTINATIONS), (review.filtered_other, ("",))):
-        for item in items:
-            _filled("정체", item.id)
-            _one_line("글", item.text)
-            _among("행선", item.dest, dests)
     for ask in review.asks:
         _among("종류", ask.kind, ASK_KINDS)
         _one_line("정체", ask.id)
@@ -262,9 +226,6 @@ def check(review: Review) -> None:
         _block("질문 글", a.question, required=False)
         _filled("답", a.answer)
         _block("답 원문", a.answer_text, required=False)
-        _one_line("기록", a.record)
-        if a.record.startswith(NO_RECORD_BRANCH):
-            _shape("기록", a.record, NO_RECORD_RE)
         _shape("적은 때", a.at, TIME_RE)
     _block("멈출 조건", review.stop_rule, required=False)
 
@@ -301,12 +262,11 @@ def render(review: Review) -> str:
     head = [TITLE, "", _field("판", FORMAT_VERSION)]
     values = (review.site, review.site_tag, review.target, str(review.order),
               "%s..%s" % (review.range_start, review.range_end), review.stage,
-              review.close_reason, review.close_mark, review.worker)
+              review.close_reason, review.worker)
     head += [_field(n, v) for n, v in zip(HEAD_FIELDS, values)]
     bodies = {
         "돌아온 결과": [_field("지적 목록", r.kind), _field("사유", r.reason),
-                    _field("본 범위", r.seen_range), _field("판정 줄", r.verdict_line),
-                    _field("의도 점검 줄", r.intent_line)],
+                    _field("본 범위", r.seen_range), _field("판정 줄", r.verdict_line)],
         "막는 지적": _items([[_field("종류", f.kind), _field("처리", f.handling),
                            _field("되돌린 커밋", f.reverted), _field("낸 리뷰", f.from_review)]
                           + _block_lines("원문", f.text)
@@ -314,16 +274,11 @@ def render(review: Review) -> str:
         "돌려보냄": _items([[_field("담당자", x.worker), _field("보낸 때", x.at),
                           _field("처리 파일", x.path), _field("옮김", x.moved)]
                          for x in review.returns]),
-        "거른 질문": _items([[_field("목록", which), _field("정체", x.id), _field("글", x.text),
-                           _field("행선", x.dest)]
-                          for which, items in zip(FILTER_LISTS,
-                                                  (review.filtered_wrong, review.filtered_other))
-                          for x in items]),
         "물을 것": _items([[_field("종류", a.kind), _field("정체", a.id)] + _block_lines("글", a.text)
                         for a in review.asks]),
         "사용자 답": _items([[_field("정체", a.id), _field("종류", a.kind)] + _block_lines("질문 글", a.question)
                          + [_field("답", a.answer)] + _block_lines("답 원문", a.answer_text)
-                         + [_field("기록", a.record), _field("적은 때", a.at)]
+                         + [_field("적은 때", a.at)]
                          for a in review.answers]),
         "멈출 조건": _block_lines("글", review.stop_rule),
     }
@@ -422,12 +377,6 @@ def _read_return(c: _Cursor) -> ReturnLine:
                       moved=c.field("옮김"))
 
 
-def _read_filtered(c: _Cursor) -> Tuple[str, Filtered]:
-    which = c.field("목록")
-    item = Filtered(id=c.field("정체"), text=c.field("글"), dest=c.field("행선"))
-    return which, item
-
-
 def _read_ask(c: _Cursor) -> Ask:
     kind, ident = c.field("종류"), c.field("정체")
     return Ask(kind=kind, id=ident, text=c.block("글"))
@@ -438,8 +387,8 @@ def _read_answer(c: _Cursor) -> Answer:
     question = c.block("질문 글")
     answer = c.field("답")
     text = c.block("답 원문")
-    return Answer(id=ident, kind=kind, answer=answer, answer_text=text, record=c.field("기록"),
-                  at=c.field("적은 때"), question=question)
+    return Answer(id=ident, kind=kind, answer=answer, answer_text=text, at=c.field("적은 때"),
+                  question=question)
 
 
 def _section(c: _Cursor, name: str) -> None:
@@ -465,34 +414,23 @@ def parse(text: str) -> Review:
         raise Unreadable("범위 값의 꼴이 틀렸다: %r" % head["범위"])
     _section(c, SECTIONS[0])
     result = Result(kind=c.field("지적 목록"), reason=c.field("사유"), seen_range=c.field("본 범위"),
-                    verdict_line=c.field("판정 줄"), intent_line=c.field("의도 점검 줄"))
+                    verdict_line=c.field("판정 줄"))
     _section(c, SECTIONS[1])
     blocking = c.items(_read_finding)
     _section(c, SECTIONS[2])
     returns = c.items(_read_return)
     _section(c, SECTIONS[3])
-    wrong: List[Filtered] = []
-    other: List[Filtered] = []
-    for which, item in c.items(_read_filtered):
-        if which == FILTER_LISTS[0] and not other:
-            wrong.append(item)
-        elif which == FILTER_LISTS[1]:
-            other.append(item)
-        else:
-            raise Unreadable("거른 질문의 목록 값이 틀렸거나 차례가 섞였다: %r" % which)
-    _section(c, SECTIONS[4])
     asks = c.items(_read_ask)
-    _section(c, SECTIONS[5])
+    _section(c, SECTIONS[4])
     answers = c.items(_read_answer)
-    _section(c, SECTIONS[6])
+    _section(c, SECTIONS[5])
     stop_rule = c.block("글")
     if c.peek() is not None:
         raise Unreadable("%d번째 줄부터 꼴 밖의 글이 있다" % (c.i + 1))
     review = Review(site=head["자리"], site_tag=head["자리 글자"], target=head["대상"],
                     order=int(head["차례"]), range_start=span.group(1), range_end=span.group(2),
-                    stage=head["단계"], close_reason=head["닫힘 사유"], close_mark=head["닫힘 표시"],
-                    worker=head["담당자"], result=result, blocking=blocking, returns=returns,
-                    filtered_wrong=wrong, filtered_other=other, asks=asks, answers=answers,
+                    stage=head["단계"], close_reason=head["닫힘 사유"], worker=head["담당자"],
+                    result=result, blocking=blocking, returns=returns, asks=asks, answers=answers,
                     stop_rule=stop_rule)
     check(review)
     return review

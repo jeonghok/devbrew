@@ -198,54 +198,30 @@ for combo in "branch range x" "--paths a/* range x" "range x branch"; do
 done
 h="$("$SCRIPT" --help)"
 assert "--help 가 range 를 안내한다" "printf '%s' \"\$h\" | grep -qF 'range <시작>[..<끝>]'"
-assert "--help: --origin 줄 다음 줄이 roadmap: 과 로드맵 없음 을 담는다(AC17)" "printf '%s' \"\$h\" | grep -A1 -F -e '--origin <path>' | tail -1 | grep -qF 'roadmap:' && printf '%s' \"\$h\" | grep -A1 -F -e '--origin <path>' | tail -1 | grep -qF '로드맵 없음'"
 assert "--help 가 critique 를 없어진 인자로 안내한다" "printf '%s' \"\$h\" | grep -qF 'critique (→ /quality-gates:artifact-critique)'"
 out="$("$SCRIPT" --session-id "test-range-$$" range abc..def 2>&1)"; rc=$?
 assert "range a..b: rc 0" "[ $rc = 0 ]"
 assert "range a..b: 모르는 인자로 읽지 않는다" "! printf '%s' \"\$out\" | grep -q '모르는 인자'"
 cd / && rm -rf "$TMPDIR"
 
-# --- intent-critic --origin: 값 하나를 소비하고 범위 인자로 세지 않는다 ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"
-out="$("$SCRIPT" --session-id "test-origin-$$" --origin docs/brief.md 2>&1)"; rc=$?
-assert "--origin <경로>: rc 0" "[ $rc = 0 ]"
-assert "--origin <경로>: 모르는 인자로 읽지 않는다" "! printf '%s' \"\$out\" | grep -q '모르는 인자'"
-assert "--origin <경로>: 실행이 진행해 세션 폴더를 만든다" "test -f '.claude/quality-gates/test-origin-$$/result.md'"
-for combo in "range x --origin docs/a.md" "--paths a/* --origin docs/a.md" "--origin docs/a.md branch"; do
-  out="$("$SCRIPT" --session-id "test-origin-$$" $combo 2>&1)"; rc=$?
-  assert "범위 인자 하나 + --origin($combo): rc 0" "[ $rc = 0 ]"
-  assert "범위 인자 하나 + --origin($combo): 범위 인자 둘로 세지 않는다" "! printf '%s' \"\$out\" | grep -q '범위 인자는 하나만'"
+# --- 없어진 인자 --origin · --answered: 다른 모르는 인자와 같은 rc · 같은 사유 꼴로 멈춘다 ---
+TMPDIR=$(mktemp -d); cd "$TMPDIR"; git init -q -b trunk; unset CLAUDE_CODE_SESSION_ID
+for arg in --origin --answered; do
+  for combo in "${arg} docs/a.md" "range x ${arg} docs/a.md"; do
+    sid="test-gone-arg-$$-${arg#--}"
+    err="$("$SCRIPT" --session-id "$sid" $combo 2>&1 >/dev/null)"; rc=$?
+    assert "없어진 인자(${combo}): rc 1" "[ $rc = 1 ]"
+    assert "없어진 인자(${combo}): stderr 첫 줄이 모르는 인자 사유다" "[ \"\$(printf '%s\n' \"\$err\" | head -1)\" = '❌ 모르는 인자다(Unknown argument): ${arg}' ]"
+    assert "없어진 인자(${combo}): 세션 폴더가 생기지 않는다" "! test -e '.claude/quality-gates/${sid}'"
+  done
 done
-out="$("$SCRIPT" --session-id "test-origin-$$" range x --origin docs/a.md branch 2>&1)"; rc=$?
-assert "--origin 사이의 range + branch 는 그대로 거부된다: rc 1" "[ $rc = 1 ]"
-assert "--origin 사이의 range + branch 는 그대로 거부된다: 이유" "printf '%s' \"\$out\" | grep -q '범위 인자는 하나만'"
-for rest in "" "--ensure" "-x"; do
-  out="$("$SCRIPT" --session-id "test-origin-$$" --origin $rest 2>&1)"; rc=$?
-  assert "--origin 값 없음(뒤: '$rest'): rc 1" "[ $rc = 1 ]"
-  assert "--origin 값 없음(뒤: '$rest'): 이유 한 줄" "printf '%s' \"\$out\" | grep -qxF '❌ --origin 뒤에 원문 파일 경로가 없다.'"
-done
+out="$("$SCRIPT" --session-id "test-gone-arg-pos-$$" range x 2>&1)"; rc=$?
+assert "없어진 인자의 양성 짝 — range x 만이면 rc 0" "[ $rc = 0 ]"
+assert "없어진 인자의 양성 짝 — range x 만이면 세션 폴더를 만든다" "test -f '.claude/quality-gates/test-gone-arg-pos-$$/result.md'"
 h="$("$SCRIPT" --help)"
-assert "--help 가 --origin 을 안내한다" "printf '%s' \"\$h\" | grep -qF -- \"--origin <path>      Caller's origin file for the intent critic (tracked file in this repo)\""
-cd / && rm -rf "$TMPDIR"
-
-# --- intent-critic --answered: --origin 과 같은 꼴 — 값 하나를 소비하고 범위 인자로 세지 않는다 ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"
-out="$("$SCRIPT" --session-id "test-answered-$$" --answered /tmp/x.yaml 2>&1)"; rc=$?
-assert "--answered <경로>: rc 0" "[ $rc = 0 ]"
-assert "--answered <경로>: 모르는 인자로 읽지 않는다" "! printf '%s' \"\$out\" | grep -q '모르는 인자'"
-assert "--answered <경로>: 실행이 진행해 세션 폴더를 만든다" "test -f '.claude/quality-gates/test-answered-$$/result.md'"
-for combo in "range x --answered /tmp/a.yaml" "--paths a/* --answered /tmp/a.yaml" "--answered /tmp/a.yaml branch" "range x --origin docs/a.md --answered /tmp/a.yaml"; do
-  out="$("$SCRIPT" --session-id "test-answered-$$" $combo 2>&1)"; rc=$?
-  assert "범위 인자 하나 + --answered($combo): rc 0" "[ $rc = 0 ]"
-  assert "범위 인자 하나 + --answered($combo): 범위 인자 둘로 세지 않는다" "! printf '%s' \"\$out\" | grep -q '범위 인자는 하나만'"
-done
-for rest in "" "--ensure" "-x"; do
-  out="$("$SCRIPT" --session-id "test-answered-$$" --answered $rest 2>&1)"; rc=$?
-  assert "--answered 값 없음(뒤: '$rest'): rc 1" "[ $rc = 1 ]"
-  assert "--answered 값 없음(뒤: '$rest'): 이유 한 줄" "printf '%s' \"\$out\" | grep -qxF '❌ --answered 뒤에 「이미 답한 것」 파일 경로가 없다.'"
-done
-h="$("$SCRIPT" --help)"
-assert "--help 가 --answered 를 안내한다" "printf '%s' \"\$h\" | grep -qF -- \"--answered <path>    Conductor's already-answered file for the intent critic (absolute path)\""
+assert "--help 에 --origin 이 없다" "! printf '%s' \"\$h\" | grep -qF -- '--origin'"
+assert "--help 에 --answered 가 없다" "! printf '%s' \"\$h\" | grep -qF -- '--answered'"
+assert "--help 에 --suite-lock 이 있다(양성 짝)" "printf '%s' \"\$h\" | grep -qF -- '--suite-lock <path>'"
 cd / && rm -rf "$TMPDIR"
 
 # --- --suite-lock (R7 §4 · AC11 · AC15): 값 검사 넷 · 잠금 자리 파일을 시작마다 지우고 인자가 있으면 다시 쓴다 ---
