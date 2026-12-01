@@ -3,11 +3,11 @@
 """conductor_status.py — 지휘자 현황(STATUS)의 꼴 · 계산 · `sync`.
 
 STATUS 는 이 스크립트가 계산해 상태 브랜치에 쓴다. 손으로 고치지 않는다. 재료는 상태 계산(`roadmap_status.py --json`) ·
-기계 상태 · 상태 브랜치의 편지이고, 글에 싣는 칸은 모두 `scrub` 를 거친다(질문 본문 · 기계 이름 · 절대경로는 나가지 않는다).
+기계 상태이고, 글에 싣는 칸은 모두 `scrub` 를 거친다(질문 본문 · 기계 이름 · 절대경로는 나가지 않는다).
 
 종료 코드: 0 · 1(없음/아님) · 2 사용법 · 3 읽기 불가 · 5 다른 세션의 표지.
 
-가져오는 모듈은 `conductor_branch` · `conductor_mail` · `conductor_ledger` · `conductor_state` · `repo_defaults` · `roadmap_model` ·
+가져오는 모듈은 `conductor_branch` · `conductor_ledger` · `conductor_state` · `repo_defaults` · `roadmap_model` ·
 `roadmap_status` · `suite_lock` · `state_path` · `team_status`(남의 고침을 세는 읽기 함수) 다.
 `sync` 는 함수 안에서 `leader_seat` 를 가져온다(규칙 사본의 같아짐 · 갈라짐 · 남의 고침 · 확인한 끝 줄이기) — `show` 는 가져오지 않는다.
 """
@@ -26,7 +26,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import conductor_branch as CB  # noqa: E402
 import conductor_ledger as L  # noqa: E402
-import conductor_mail as CM  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import repo_defaults  # noqa: E402
 import roadmap_model  # noqa: E402
@@ -35,7 +34,9 @@ import suite_lock  # noqa: E402
 import team_status as TS  # noqa: E402
 from state_path import state_root  # noqa: E402
 
-STATUS_SECTIONS = ("에픽", "열린 PR", "기다리는 질문", "작업", "편지", "안 올린 규칙 고침")
+STATUS_SECTIONS = ("에픽", "열린 PR", "기다리는 질문", "작업", "안 올린 규칙 고침")
+LEGACY_SECTION = "편지"   # 옛 판이 쓴 현황판의 절 — 읽고 버린다
+LEGACY_AFTER = "작업"     # 그 절이 오던 자리 바로 앞 절
 NONE_LINE = "없음"
 STALE_AFTER = 3600   # 초 — 마지막 계산이 이보다 낡으면 달라진 것이 없어도 다시 쓴다
 OTHER_SESSION = "다른 세션이 이 로드맵의 현황을 쓰고 있다"
@@ -53,7 +54,6 @@ NO_FETCH = "상태 브랜치를 받아 오지 않는 설정이다"
 FETCH_HINT = "git fetch origin 'refs/heads/%s*:refs/remotes/origin/%s*' 로 받아 온다" % (CB.STATE_BRANCH_PREFIX, CB.STATE_BRANCH_PREFIX)
 NO_STATUS = "STATUS 없음 — conductor_status.py sync 를 돌린다"
 SUITE_UNREAD = "스위트 잠금을 읽지 못했다"
-LETTERS_UNREAD = "갈라진 상태 브랜치라 글을 읽지 못했다"
 OWN_EDITS = "이 기계가 쓴 것으로 적힌 고침 %d"
 FOREIGN_TAIL = " — conductor_branch.py confirm 으로 차이를 보고 사용자 확인 뒤 기록한다"
 
@@ -88,7 +88,8 @@ def render_status(status: Status) -> str:
 
 
 def parse_status(text: str) -> Status:
-    """꼴이 이 모듈이 쓰는 것과 다르면 StatusError — 남이 쓴 글일 수 있으니 이 밖의 예외는 내지 않는다."""
+    """꼴이 이 모듈이 쓰는 것과 다르면 StatusError — 남이 쓴 글일 수 있으니 이 밖의 예외는 내지 않는다.
+    다섯째 자리의 옛 「편지」 절은 읽고 버린다(옛 판이 쓴 현황판)."""
     if not isinstance(text, str) or not text.endswith("\n") or text.endswith("\n\n"):
         raise StatusError("글이 줄바꿈 하나로 끝나지 않는다")
     lines = text[:-1].split("\n")
@@ -103,7 +104,8 @@ def parse_status(text: str) -> Status:
     if CB.parse_stamp(computed) is None:
         raise StatusError("계산 시각이 달력에 없다")
     sections, i = {}, 4
-    for name in STATUS_SECTIONS:
+    def read_section(name):
+        nonlocal i
         if i + 2 > len(lines) or lines[i] != "" or lines[i + 1] != "## " + name:
             raise StatusError("절 %s 의 자리가 다르다" % name)
         i += 2
@@ -113,7 +115,12 @@ def parse_status(text: str) -> Status:
             i += 1
         if not body:
             raise StatusError("절 %s 에 줄이 없다" % name)
-        sections[name] = body
+        return body
+
+    for name in STATUS_SECTIONS:
+        sections[name] = read_section(name)
+        if name == LEGACY_AFTER and i + 1 < len(lines) and lines[i] == "" and lines[i + 1] == "## " + LEGACY_SECTION:
+            read_section(LEGACY_SECTION)
     if i != len(lines):
         raise StatusError("절 밖에 글이 더 있다")
     return Status(lines[0][len(TITLE_HEAD):], lines[2][len(ROADMAP_HEAD):], computed, m.group(1), m.group(2), sections)
@@ -121,14 +128,24 @@ def parse_status(text: str) -> Status:
 
 # ── 가리기 ───────────────────────────────────────────────────────────────────
 
+def private_roots(root) -> set:
+    """글에 부분 문자열로도 실리면 안 되는 이 기계의 절대경로 — 레포 뿌리 · 상태 루트 · 홈 폴더(절대 · 실경로)."""
+    found = set()
+    for base in (Path(str(root)), state_root(str(root)), Path.home()):
+        for shape in (base.absolute(), base.resolve()):
+            if len(str(shape)) > 1:
+                found.add(str(shape))
+    return found
+
+
 def scrub(text: str, root) -> str:
     """STATUS 에 싣는 재료 칸의 글 — 줄바꿈은 빈칸, 이 기계의 경로는 `<경로>`, 기계 이름은 `<기계>`(J18)."""
     text = "".join(" " if ch in "\r\n" else ch for ch in str(text))
-    roots = CM.private_roots(root)
+    roots = private_roots(root)
     out = []
     for tok in re.split(r"(\s+)", text):
         hits = [tok.find(r) for r in roots if r in tok]
-        if CB.looks_absolute(tok):   # 경계(괄호 · `=` · `:` 등) 뒤의 절대경로 꼴 — 가리기 · 편지 about 과 한 정의다(M26)
+        if CB.looks_absolute(tok):   # 경계(괄호 · `=` · `:` 등) 뒤의 절대경로 꼴 (M26)
             hits.append(CB.ABSOLUTE_RE.search(tok).start())
         if hits:
             tok = tok[:min(hits)] + PATH_MARK
@@ -156,15 +173,13 @@ def rules_gap(root, roadmap_rel: str, tip: Optional[str]) -> int:
 
 
 def leftovers(root, roadmap_rel: str, tip: Optional[str] = None) -> dict:
-    """지우기 전에 보이는 남은 것 넷 — 상대가 아직 받지 않은 보낸 글 · 내가 답하지 않은 온 질문 · 남은 대기 줄 · 안 올린 규칙 고침.
+    """지우기 전에 보이는 남은 것 둘 — 남은 대기 줄 · 안 올린 규칙 고침.
     `tip` 이 없으면 로컬 끝에서 센다. 남은 대기 줄은 그 끝의 `pending.md` 에서 `- ` 로 시작하는 줄 수다(파일이 없으면 0)."""
     team = CB.team_of(root, roadmap_rel)
     if tip is None:
         tip = CB.local_tip(root, team.name)
     pending = (CB.read(root, tip, team.path(CB.PENDING_FILE)) or "") if tip is not None else ""
-    return {"unreceived": CM.counts(root, team.name, tip, CB.roadmaps(root)).unreceived,
-            "unanswered": CM.unanswered(root, team.name, tip),
-            "pending": sum(1 for line in pending.splitlines() if line.startswith("- ")),
+    return {"pending": sum(1 for line in pending.splitlines() if line.startswith("- ")),
             "rules": rules_gap(root, roadmap_rel, tip)}
 
 
@@ -224,9 +239,7 @@ def build_status(root, roadmap_rel: str, session: str, tip: Optional[str], now=N
         owner = w["담당"] != NONE_LINE
         when = _local_stamp(sent_at.get(w["담당"], NO_TIME), now) if owner else NO_TIME
         work.append("%s · %s · 담당자 %d · %s" % (scrub(w["종류"], root), scrub(w["이름"], root), 1 if owner else 0, when))
-    c = CM.counts(root, team.name, tip, table)
-    letters = "보낸 글 %d · 아직 받지 않은 보낸 글 %d · 답 기다리는 글 %d · 받은 글 %d" % (c.sent, c.unreceived, c.awaiting, c.acked)
-    sections = {"에픽": epics, "열린 PR": prs, "기다리는 질문": asking, "작업": work, "편지": [letters],
+    sections = {"에픽": epics, "열린 PR": prs, "기다리는 질문": asking, "작업": work,
                 "안 올린 규칙 고침": ["%d줄" % rules_gap(root, roadmap_rel, tip)]}
     for name in STATUS_SECTIONS:
         sections[name] = sections[name] or [NONE_LINE]
@@ -583,7 +596,7 @@ def cross_view(root, roadmap_rel: str, now=None) -> dict:
     git = RS.Git(str(root))
     view = {"me": me, "computed": CB.stamp(now), "reserve": [], "changed": [], "versions": [], "version_unreadable": 0,
             "moves": [], "suites": [], "unchecked_roadmaps": [], "unavailable": None, "status_text": None, "waiting": [], "quiet": [], "malformed_only": [],
-            "no_branch": [], "status_unreadable": [], "waiting_malformed": 0, "incoming": None, "counts": None, "no_fetch": False,
+            "no_branch": [], "status_unreadable": [], "waiting_malformed": 0, "no_fetch": False,
             "foreign": 0, "own": [], "bad_names": CB.bad_state_names(root)}
     mine_open = open_branches(root, mine)
     open_by = {me: mine_open}
@@ -664,11 +677,10 @@ def _waiting_rows(status: Status) -> tuple:
 
 
 def _add_state_view(root, roadmap_rel: str, me: str, table: list, view: dict) -> None:
-    """상태 브랜치에서 읽는 칸들 — 내 STATUS · 모든 로드맵의 기다리는 질문 · 온 글과 수 · 받아 오는 설정. 쓰지도 받아 오지도 않는다."""
+    """상태 브랜치에서 읽는 칸들 — 내 STATUS · 모든 로드맵의 기다리는 질문 · 받아 오는 설정. 쓰지도 받아 오지도 않는다."""
     team = CB.team_of(root, roadmap_rel)
     local = CB.local_tip(root, me)
     seen, split = CB.seen_tip(root, me)
-    tip = seen or local
     view["status_text"] = CB.read(root, local, team.status) if local else None   # 내 현황은 내 로컬 끝에서 읽는다(J37)
     if seen or split:   # 상태 브랜치가 없으면 셀 것이 없다
         view["foreign"], view["own"] = _edits(root, roadmap_rel, team, seen)
@@ -700,13 +712,6 @@ def _add_state_view(root, roadmap_rel: str, me: str, table: list, view: dict) ->
         if not rows:
             (view["malformed_only"] if bad else view["quiet"]).append((label, status.computed, bad) if bad else (label, status.computed))
     view["waiting"] = sorted(waiting, key=lambda w: (_asked_since({"언제부터": w["since"]}), w["roadmap"], w["epic"], w["kind"]))
-    try:
-        view["incoming"] = CM.incoming(root, me, tip)
-        view["counts"] = CM.counts(root, me, tip, table)
-    except Exception as exc:   # 글을 읽지 못해도 화면은 선다 — 읽지 못했다고 알린다
-        view["unchecked_roadmaps"].append((me, "온 글을 읽지 못했다 — %s: %s" % (type(exc).__name__, CB.visible(str(exc).split("\n")[0]))))
-    if view["incoming"] is not None:
-        view["unchecked_roadmaps"] += [(n, LETTERS_UNREAD) for n in view["incoming"].unread if n not in view["status_unreadable"]]
     view["no_fetch"] = _fetch_skips_state_branches(root)
 
 
@@ -786,18 +791,6 @@ def _state_lines(view: dict, now: datetime.datetime) -> list:
     out += ["- %s · STATUS 를 읽지 못했다" % name for name in view["status_unreadable"]]
     if view["waiting_malformed"]:
         out.append("읽지 못한 기다리는 질문 줄 %d" % view["waiting_malformed"])
-    inc, c = view["incoming"], view["counts"]
-    if inc is not None and c is not None:
-        out.append("온 글 %d · 아직 받지 않은 보낸 글 %d · 답 기다리는 글 %d" % (len(inc.letters), c.unreceived, c.awaiting))
-        for l in inc.letters:
-            out.append("- %s → %s · %s · %s:%s" % (CB.visible(l.sender), CB.visible(l.kind), CB.visible(l.about) or "-",
-                                                  CB.branch_of(CB.visible(l.sender)), CB.visible(l.path)))
-        if c.no_branch or c.to_finished:
-            out.append("상대 상태 브랜치 없음 %d · 끝난 로드맵에 보낸 글 %d(세지 않았다)" % (c.no_branch, c.to_finished))
-        for text, n in (("보낸 쪽이 맞지 않아 내지 않은 글", inc.wrong_from), ("꼴이 맞지 않아 내지 않은 글", inc.malformed),
-                        ("로드맵 없는 상태 브랜치", inc.stray)):
-            if n:
-                out.append("%s %d" % (text, n))
     if view["no_fetch"]:
         out.append("%s — %s" % (NO_FETCH, FETCH_HINT))
     return out
@@ -831,7 +824,7 @@ def main(argv=None) -> int:
     sy = sub.add_parser("sync", help="현황을 계산해 상태 브랜치에 쓴다")
     sy.add_argument("--roadmap", required=True)
     sy.add_argument("--session", required=True)
-    sh = sub.add_parser("show", help="다른 로드맵과 닿는 것 · 기다리는 질문 · 온 글을 한 화면에 낸다(읽기만 한다)")
+    sh = sub.add_parser("show", help="다른 로드맵과 닿는 것 · 기다리는 질문을 한 화면에 낸다(읽기만 한다)")
     sh.add_argument("--roadmap", required=True)
     wa = sub.add_parser("waiting", help="사용자에게 건 질문을 올리고 내린다")
     wsub = wa.add_subparsers(dest="wcmd", required=True)

@@ -470,7 +470,7 @@ for n in 1 2 5 7; do
   assert_contains "$(sed -n 2p "$(guide "$n")")" '`<SD>/references/conductor-state-branch.md`' "AC6: 걸음 ${n} 의 읽을 것 줄에 상태 브랜치 절차가 있다"
 done
 assert_eq "$(reads_in conductor-state-branch.md '' "$(guide 3)" "$(guide 4)" "$(guide 6)")" "" "AC6: 걸음 3 · 4 · 6 지시서에 상태 브랜치 절차를 읽으라는 문장이 없다"
-assert_contains "$(printf '%s\n' '- 온 글은 `conductor-state-branch.md` 를 읽고 받는다.' | reads_in conductor-state-branch.md '' -)" '읽고 받는다' "양성 대조: 상태 브랜치 절차를 읽으라는 문장을 잡는다"
+assert_contains "$(printf '%s\n' '- 이상이 나면 `conductor-state-branch.md` 를 읽고 따른다.' | reads_in conductor-state-branch.md '' -)" '읽고 따른다' "양성 대조: 상태 브랜치 절차를 읽으라는 문장을 잡는다"
 # 겹침(설계 §1.3) — 걸음끼리 함께 쓰는 문단은 한 지시서에만 둔다: 지시서 둘에 같은 문장(마침표로 끝나는 80자 이상)이 없다
 OVERLAP_PY='import re, sys
 def sents(t):
