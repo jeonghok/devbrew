@@ -86,38 +86,20 @@ case_readme_limits_one_pass() {
   done
 }
 
-case_readme_rows_10_26_32() {
-  local ans first rules flat row tree hdr_n
-  # 행 10 ① — 답 파일 머리 아래 첫 문단은 답 파일만 말하고, 조언자 규칙은 새 머리 아래에 있다.
-  ans="$(awk '/^### intent-critic 답 파일$/{f=1;next} f&&/^### /{exit} f' "$RM")"
-  first="$(printf '%s\n' "$ans" | awk 'NF{p=1} p&&!NF{exit} p')"
-  assert_contains "$first" "답 파일" "답 파일 머리의 첫 문단이 답 파일을 말한다(양의 짝)"
-  for tok in '조언자' '부르는 조건' '넓게 보는' '다른 팀'; do
-    assert_not_contains "$ans" "$tok" "답 파일 절에 조언자 규칙 낱말 '${tok}' 이 없다"
-  done
-  assert_contains "$ans" "- 답 커밋은 push 하지 않는다" "답 파일 절에 답 커밋 불릿이 있다(양의 짝)"
-  assert_eq "$(grep -c '^### intent-critic 을 부르는 규칙$' "$RM")" "1" "새 머리 「intent-critic 을 부르는 규칙」 이 한 번 있다"
-  rules="$(awk '/^### intent-critic 을 부르는 규칙$/{f=1;next} f&&/^### /{exit} f' "$RM")"
-  assert_contains "$rules" "리뷰어를 부르는 조건은 리뷰의 넓이로 갈린다." "조언자 규칙이 새 머리 아래에 있다(양의 짝)"
-  assert_contains "$rules" "부르는 횟수는 넓이와 상관없이 최대 둘" "부르는 횟수 문단도 새 머리 아래에 있다"
-  flat="$(flat_rm)"
-  # 행 10 ② — 문서만 고른 `--paths` 범위도 넓게 본다.
-  assert_eq "$(printf '%s' "$flat" | grep -oF '`--paths` 로 문서만 고른 범위도 넓게 본다' | wc -l | tr -d ' ')" "1" "「--paths 로 문서만 고른 범위도 넓게 본다」 가 한 번 있다"
-  # 행 10 ③ — 그 표시만 무시된다 · --origin 의 「만」 · 구조 트리 · review-diff.sh 머리 주석.
-  assert_contains "$flat" "표시 줄의 값이 목록 · 매핑인 문서는 그 표시만 무시된다" "표시 줄의 값이 목록 · 매핑인 문서는 그 표시만 무시된다(양의 짝)"
-  assert_not_contains "$flat" "표시 줄의 값이 목록 · 매핑인 문서는 의도 문서로 세지 않는다" "옛 문장(의도 문서로 세지 않는다)이 없다"
-  tree="$(grep -F 'intent_origin.py' "$RM" | head -1)"
-  assert_contains "$tree" "그 표시만 무시된다" "구조 트리의 intent_origin.py 줄이 그 표시만 무시된다고 말한다"
-  assert_contains "$flat" "넘긴 원문과 그 로드맵은 \`HEAD\` 에서 읽는다" "--origin 설명이 원문과 그 로드맵을 HEAD 에서 읽는다고 말한다(양의 짝)"
-  assert_not_contains "$flat" "넘긴 원문만 \`HEAD\` 에서 읽는다" "--origin 설명에 옛 「만」 이 없다"
+case_readme_no_intent_critic_sections() {
+  # 의도 점검 단계의 절을 지웠다 — 음의 단언은 양의 짝(의도 출처 절은 남는다)과 함께 선다.
+  assert_eq "$(grep -c '^### intent-critic' "$RM")" "0" "README 에 intent-critic 으로 시작하는 머리가 없다"
+  assert_eq "$(grep -c '^## 의도 출처 (`discover-spec.sh`)$' "$RM")" "1" "README 에 의도 출처 머리가 한 번 있다(양의 짝)"
+}
+
+case_review_diff_header_count() {
+  local hdr_n
   hdr_n="$(grep -F "printf 'mode: %s" "$PLUGIN_ROOT/scripts/review-diff.sh" | grep -o '%s' | wc -l | tr -d ' ')"
   assert_eq "$hdr_n" "11" "review-diff.sh 의 출력이 11 칸이다"
   assert_contains "$(sed -n '1,40p' "$PLUGIN_ROOT/scripts/review-diff.sh")" "stdout 11줄" "review-diff.sh 머리 주석이 stdout 11줄이라 말한다(실제 출력과 같은 수)"
-  # 행 26 — 범위로 부른 리뷰에서 문서만 바뀐 범위는 바뀐 의도 문서의 머리 줄을 따라간다.
-  assert_eq "$(printf '%s' "$flat" | grep -oF '범위로 부른 리뷰에서 문서만 바뀐 범위면 바뀐 의도 문서의 머리 줄을 따라간다' | wc -l | tr -d ' ')" "1" "범위 호출이 바뀐 의도 문서의 머리 줄을 따라간다는 문장이 한 번 있다"
 }
 
-for c in case_readme_one_pass case_readme_limits_one_pass case_readme_rows_10_26_32; do
+for c in case_readme_one_pass case_readme_limits_one_pass case_readme_no_intent_critic_sections case_review_diff_header_count; do
   "$c"
 done
 finish
