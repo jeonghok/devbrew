@@ -40,21 +40,23 @@ source_brief: docs/superpowers/intent/2026-11-29-issue-337-followup-brief-contex
 - 경로 예약: plugins/spec-distill/agents/coverage-mapper.md, plugins/spec-distill/scripts/check_verbatim_coverage.py, plugins/spec-distill/scripts/state_path.py, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json
 
 ### E4 — 이유 문장 열넷
-- 의도: 시험이 글자로 무는 이유 문장 열넷을 걷을지 항목마다 정하고 그 처분을 테스트 정리 로드맵에 알린다
+- 의도: 시험이 글자로 무는 이유 문장 열넷을 걷을지 정하고 그 처분을 테스트 정리 로드맵에 알린다
 - 범위:
-  - 한다: 열넷의 문장과 그것을 무는 시험 줄 찾기(하나는 무는 줄을 찾지 못했다) · 테스트 정리 로드맵이 묻는 목록(문서 · 문장 · 무는 테스트)에 답하기 · 걷을 문장과 지울 확인을 표 하나로 사용자 승인 받기 · 승인된 문장 걷기와 그 확인 지우기 · 하기로 한 것과 하지 않기로 한 것 모두 그 로드맵에 알리기
-  - 안 한다: 열넷 밖의 시험 확인 지우기 · 테스트 정리 설계문서 고치기
+  - 한다: 열넷의 문장과 그것을 무는 시험 줄을 지금 기본 브랜치에서 다시 찾기 · 처분(열넷 모두 둔다)을 로드맵 결정 기록과 로드맵 폴더의 처분 표에 남기기 · 테스트 정리 로드맵이 묻는 목록(문서 · 문장 · 무는 테스트)에 답하고 처분 알리기
+  - 안 한다: 열넷의 문장 걷기 · 그 문장을 무는 시험 확인 고치기와 지우기 · 테스트 정리 설계문서 고치기
 - 의존: 없음
-- 브랜치: feature/reason-sentences-removal
-- 묶음: E4.md
-- 경로 예약: plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/skills/context-build/references/finishing.md, plugins/spec-distill/skills/intent-sync/SKILL.md, plugins/spec-distill/tests/test_stage_prose_trim.sh, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json
+- 완료: 결정 기록
+- 묶음: 없음
+- 경로 예약: 없음
+- 발화: S1 · S8 · S10 · S26
+- 항목: C1 · C2 · C13 · C15 · C26 · OQ8 · OQ10 · RC14 · RC15 · RC26 · RC54 · RC212 · K10 · K12
 
 ### E5 — 글 수리 — 지시문 · 문서 · 템플릿
 - 의도: 이슈 #337 과 작은 수리 가운데 skill 글 · reference · 템플릿 · README 에 있는 항목을 고친다 — 보이는 글자나 동작이 바뀌는 항목은 표로 사용자가 정한다
 - 범위:
   - 한다: 옛 번호가 남은 글 다섯 자리 · 옛 코드 번호가 남은 문서 글 · 템플릿 예시 · 경고 표 문장 · 다듬기 항목 · skill 펜스 안의 실패 사유를 버리는 셸 줄 · 멈춤 우선 문장과 종료 코드 3 의 안내(둘 다 「사용자 결정」 행 — 종료 코드 3 은 스크립트의 글까지 여기서 정한다) · README 와 의존 표의 글 · 작은 수리 265-8 · 265-17 · 268-7 · 항목마다 보이는 변화가 있는지 다시 가르고 있으면 묶음마다 표로 여쭙기
   - 안 한다: 이어 가기가 고치는 문장(E2) · 이유 문장 열넷(E4) · 그 밖의 스크립트 안 글(E6)
-- 의존: E2, E4
+- 의존: E2
 - 브랜치: feature/issue-337-prose-repairs
 - 묶음: E5.md
 - 경로 예약: plugins/spec-distill/skills/context-build/references/state-file.md, plugins/spec-distill/skills/context-build/references/steelman.md, plugins/spec-distill/skills/context-build/references/state-migration.md, plugins/spec-distill/skills/context-build/references/finishing.md, plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/skills/intent-sync/SKILL.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md, plugins/spec-distill/skills/reviewing-brief/SKILL.md, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/references/compression.md, plugins/spec-distill/references/proceed-gate.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/templates/interview-audit-template.md, plugins/spec-distill/templates/interview-brief-template.md, plugins/spec-distill/scripts/roadmap_draft_entry.py, plugins/spec-distill/README.md, plugins/spec-distill/dependencies.md, plugins/project-init/README.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json
@@ -74,7 +76,7 @@ source_brief: docs/superpowers/intent/2026-11-29-issue-337-followup-brief-contex
 - 범위:
   - 한다: 이슈 #337 의 락 맹점 · 약한 락 · 사유 낱말 시험 · 소음 항목 · 작은 수리 가운데 테스트 파일 항목 열셋(265-13 · 266-3 · 266-4 · 266-5 · 266-6 · 266-8 · 266-15 · 266-16 · 266-17 · 266-18 · 266-19 · 268-5b · 268-10) · 자리를 정하지 못한 약한 락 둘은 정본 문장에서 다시 찾기 · 265-13 과 266-8 은 대상과 읽기를 먼저 확인하기 · 확인을 지우거나 줄이는 변경은 PR 마다 표 하나로 승인받기
   - 안 한다: 플러그인 코드와 skill 글 고치기 · 이유 문장 열넷의 확인(E4) · 기준 밖 일곱
-- 의존: E4
+- 의존: 없음
 - 브랜치: feature/issue-337-test-locks
 - 묶음: E7.md
 - 경로 예약: plugins/spec-distill/tests/test_stage_words.sh, plugins/spec-distill/tests/test_legacy_literals.sh, plugins/spec-distill/tests/test_legacy_names.py, plugins/spec-distill/tests/test_stage_prose_trim.sh, plugins/spec-distill/tests/test_check_brief.sh, plugins/spec-distill/tests/test_first_cell_check.py, plugins/spec-distill/tests/test_reviewing_brief_residue.sh, plugins/spec-distill/tests/test_interview_raw_source_entry.sh, plugins/spec-distill/tests/test_brief_bundle.sh, plugins/spec-distill/tests/test_raw_source_text.py, plugins/spec-distill/tests/test_seed_trust_boundary.sh, plugins/spec-distill/tests/test_handover_repairs.sh, plugins/spec-distill/tests/test_roadmap_draft_skill.sh, plugins/spec-distill/tests/test_epic_conductor_skill.sh, plugins/spec-distill/tests/test_conductor_e2e.sh, plugins/spec-distill/tests/test_conductor_ledger.py, plugins/spec-distill/tests/test_resume_candidate_names.sh, plugins/spec-distill/tests/test_bundle_coverage.sh, plugins/spec-distill/tests/test_roadmap_status.sh, plugins/quality-gates/tests/test_review_diff.sh, plugins/quality-gates/tests/test_governance_no_capability_caps.sh, plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh, shared/tests/test_switch_tables.sh, shared/tests/test_docreview_profiles.sh, shared/tests/test_check_deps.sh, plugins/project-init/tests/test_post_tool_use.py
@@ -101,11 +103,19 @@ source_brief: docs/superpowers/intent/2026-11-29-issue-337-followup-brief-contex
 
 줄 형식은 `- <블록> · <결정|머지> · <YYYY-MM-DD> · 「원문」` 이다. 컨텍스트 쌓기 뒤의 사용자 말은 새 S 번호 없이 원문 그대로 인용한다. 「머지」 줄은 PR 없이 로컬에서 머지한 에픽에만 적는다 — PR 로 머지한 에픽은 지휘자가 채운 PR 상태로 머지됨이 된다(squash · rebase 포함).
 
+- E4 · 결정 · 2026-12-01 · 「이 목적이면 앞 판정을 그대로 받아 「열넷은 둔다」 로 정하고 알리는 것으로 충분합니다 (…) 이 읽기가 맞으면, 다음 메시지에서 그 방향의 구체안을 정리해 고르실 수 있게 드리겠습니다」 → 「그래」
+- E4 · 결정 · 2026-12-01 · 「어느 갈래로 갈까요? — 갈래 1: 「결정」 으로 닫는다(열넷은 모두 두고 처분 표를 로드맵 폴더에 남기며, 테스트 정리 로드맵에 그 확인들을 표 밖으로 빼 둘 이유가 없어졌다고 알린다 — 처분 표: reason-sentences-disposition.md)」 → 「1」
+
 ## 재분해 이력
 
 ### 2026-11-30 · 처음 로드맵
 - 원문:
   - 「승인 (권장)」
+
+### 2026-12-01 · E4 를 구현 없는 결정 에픽으로 바꾼다 — 이유 문장 열넷은 모두 둔다
+- 바뀜: 바뀐 에픽 E4 · E5 · E7 「이대로 다시 나눈다 (권장)」
+- 원문:
+  - 「이대로 다시 나눈다 (권장)」
 
 ## 위험 번호표
 
