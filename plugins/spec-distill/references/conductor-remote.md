@@ -23,7 +23,7 @@
    - 같은 레포인지 — 그 서버가 받아 온 그 브랜치의 끝 커밋이 리더가 올린 브랜치 끝과 같은지 본다. 다르거나 확인하지 못하면 띄우지 않고 사용자에게 알린다.
    - 플러그인 폴더와 판 — 이 기계의 판은 리더가 돌고 있는 플러그인 폴더(`<SD>`)의 `.claude-plugin/plugin.json` 의 `version` 이다 — 과제 글과 꼬리를 만드는 판이고, 이 기계에 깔린 다른 판이 아니다. 그 서버의 것은 `hc exec --on <서버> claude plugin list --json` 이 내는 spec-distill 항목의 `installPath`(`<그 서버의 SD>`)와 `version` 으로 읽는다. 처음 쓸 때는 그 `version` 이 `hc file read --on <서버> <installPath>/.claude-plugin/plugin.json` 의 `version` 과 같은지 확인한다. 찾지 못하거나 판이 다르면 띄우지 않고 사용자에게 알린다.
 5. 그 서버의 상태 루트를 그 서버의 스크립트로 만든다 — `hc exec --on <서버> python3 "<그 서버의 SD>"/scripts/state_path.py state-root <레포 자리> --ensure`. 자기 `.gitignore` 가 함께 생겨, 리더가 그 아래에 쓰는 파일이 그 레포의 추적 안 된 파일로 보이지 않는다.
-6. 그 서버의 자원 줄이 이미 있으면(앞 세션이 만든 worktree — `## 적기와 거두기`) 새로 만들지 않고 그 worktree 를 쓴다. 없으면 그 서버에 그 브랜치의 worktree 를 만든다 — `hc exec --on <서버> --cwd <레포 자리> --timeout <초> git worktree add <그 서버의 worktree> <브랜치>`. 그 서버의 자원 줄은 worktree 를 만든 직후에 적는다(`## 적기와 거두기`).
+6. 그 서버에 이 브랜치 worktree 의 자원 줄(경로 칸이 `<서버>:<그 서버의 worktree>`)이 이미 있으면(앞 세션이 만든 worktree — `## 적기와 거두기`) 새로 만들지 않고 그 worktree 를 쓴다. 없으면 그 서버에 그 브랜치의 worktree 를 만든다 — `hc exec --on <서버> --cwd <레포 자리> --timeout <초> git worktree add <그 서버의 worktree> <브랜치>`. 그 서버의 자원 줄은 worktree 를 만든 직후에 적는다(`## 적기와 거두기`).
 7. 이 기계에도 그 브랜치의 worktree 를 둔다 — 리더가 기록을 쓰는 자리다. 담당자가 도는 동안 리더는 그 브랜치에 쓰지 않고, 담당자가 돌아오면 origin 에서 받아 와 ff 로 맞춘 뒤 쓰고 올린다.
 
 ## 파일이 닿는 길
@@ -58,5 +58,5 @@
 - 머지 뒤(걸음 6) 그 서버의 worktree 와 그 서버에 쓴 파일을 거둔다.
   1. 지우기 전에 `hc exec --on <서버> --cwd <그 서버의 worktree> git status --porcelain --untracked-files=all --ignored` 로 남은 것(바뀐 파일 · 추적 안 된 파일 전부 · git 이 무시하는 파일 — 실행 방식 작업 폴더가 여기 든다)을 본다.
   2. 강제로 지우지 않는다 — 남은 것이 있으면 보이고 묻는다(권하는 쪽이 있으면 첫 자리로 옮기고 라벨 끝에 「(권장)」을 단다).
-  3. 지우는 것은 리더가 쓴 그 경로들뿐이다 — 그 서버의 worktree(`hc exec --on <서버> --cwd <레포 자리> git worktree remove <그 서버의 worktree>`)와 리더가 `hc file write` 로 그 서버에 쓴 파일.
+  3. 지우는 것은 리더가 쓴 그 경로들뿐이다 — 그 서버의 worktree(`hc exec --on <서버> --cwd <레포 자리> git worktree remove <그 서버의 worktree>`)와 리더가 `hc file write` 로 그 서버에 쓴 파일(`hc exec --on <서버> rm <그 경로>`).
   4. 지운 뒤 그 줄은 `ledger drop --roadmap <로드맵> --section "자원" --where "경로=<서버>:<경로>"` 로 뺀다 — `ledger cleanup` · `cleanup-check` 는 그 꼴 경로를 없는 폴더로 판정해 줄을 둔 채 끝나고 이 기계의 파일을 지우지 않는다.

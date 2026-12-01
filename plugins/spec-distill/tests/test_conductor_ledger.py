@@ -870,6 +870,7 @@ class RemoteRows(Repo):   # E3 계획 2 AC10 · AC14 — 경로 칸이 `<서버>
         rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
         self.assertEqual(rc, 0, out)
         self.assertFalse(p.exists())
+        self.assertEqual([r["경로"] for r in L.load(self.w, RM)["자원"]], [far])   # 원격 줄은 이 기계의 같은 경로 worktree 를 거둬도 남는다
 
 
 class Audit(unittest.TestCase):
