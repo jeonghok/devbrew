@@ -319,8 +319,8 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-empty-auditfile.md" 2>/dev/nu
   && ok "R4: 빈 audit_file은 부재로 읽힌다 (다음 줄 포획 금지)" \
   || no "R4: 빈 audit_file이 다음 줄 키를 파일명으로 삼켰다"
 
-# R5: 세 번째 키(type)도 같은 규칙. R3/R4를 고쳤을 때 이 케이스만 blast radius가 0이었다 —
-# 세 regex를 함께 고쳤는데 검증은 둘만 덮은 상태였다는 뜻이라, 셋째도 명시적으로 잠근다.
+# R5: 세 번째 키(type)도 같은 규칙. 세 키의 regex 가운데 R3/R4 케이스는 둘만 덮으므로,
+# 셋째 키도 이 케이스로 따로 잠근다.
 # 빈 `type:`은 다음 줄 `payload:`를 값으로 삼켜도 값 불일치로 red가 되므로 exit code로는 구분이
 # 안 된다 — **부재 메시지**를 요구하고 삼킨 값이 등장하지 않음을 함께 확인해야 이빨이 생긴다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-empty-audittype.md" 2>/dev/null)"; rc=$?
