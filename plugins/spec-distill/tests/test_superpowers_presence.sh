@@ -75,13 +75,19 @@ for lit in '{label: "확정하고 끝낸다 (권장)", description: "얻음: 확
            '<경고 줄 — 채널마다의 짧은 줄을 「 · 」로 이은 것 | 경고 없음 | 이상 없음>. 전문: <경로>. superpowers 가 없어 다음 단계로 넘기지 않는다.' \
            '커밋 펜스(`context-commit`) → 여기서 멈춘다. 하나짜리 일은 끝에' \
            '`[spec-distill] superpowers 가 없어 다음 단계를 열지 못했다 — 설치한 뒤 새 세션에서 아래 줄로 잇는다.`' \
-           '나눈 일은 B-3 의 「로드맵 잡기 줄 — 나눈 일」 대로 끝낸다.' \
+           '나눈 일은 이 선택지 대신 「확정하고 이어서 로드맵 잡기 (권장)」 를 띄운다' \
            '고친 뒤에는 B-2 가 아니라 이 끝 질문을 다시 띄운다' \
            '기타 칸에 「여기서 계속」 이 적히면 하나짜리 일은 `[spec-distill] superpowers 가 없어 이어 갈 다음 단계가 없다.` 한 줄을 보이고 같은 질문을 다시 띄운다.' \
-           '나눈 일은 「확정하고 끝낸다」 의 절차를 커밋 펜스까지(Step A 8 포함) 돈 뒤 B-3 의 「로드맵 잡기 줄 — 나눈 일」 문단을 그대로 따른다.' \
+           '나눈 일의 기타 칸은 B-3 「나눈 일 — 기타 칸」 을 따른다' \
            '건너뛴 것을 하라는 말이면 B-S 로 간다.'; do
   assert_contains "$B1" "$lit" "F4 AC10: B-1 «${lit}»"
 done
+# 나눈 일의 superpowers 없는 끝 질문 — 질문 글과 첫 선택지가 맞고, 정본 넘김 표의 이어 가는 게이트로 센다
+assert_contains "$B1" '나눈 일이면 질문 글의 「superpowers 가 없어 다음 단계로 넘기지 않는다.」 를 「superpowers 가 없어도 로드맵 잡기는 이어 간다.」 로 바꾼다' "나눈 일: superpowers 없는 끝 질문의 글이 첫 선택지와 맞는다"
+assert_contains "$absent" '나눈 일이면 첫 선택지가 바뀌어 정본 넘김 표의 이어 가는 게이트(나눈 일 행)다' "나눈 일: superpowers 없는 끝 질문은 정본 넘김 표의 이어 가는 게이트다"
+DEPS_SP="$(grep -E '^\| superpowers \|' "$SD/dependencies.md")"
+assert_contains "$DEPS_SP" '나눈 일이면 커밋한 뒤 같은 턴에 로드맵 잡기를 부른다' "dependencies.md 없을 때 칸: 나눈 일은 같은 턴에 로드맵 잡기"
+assert_not_contains "$DEPS_SP" '나눈 일이면 로드맵 잡기 줄을 낸다' "dependencies.md 없을 때 칸: 옛 「로드맵 잡기 줄을 낸다」 가 없다(양성 짝: 위 단언)"
 assert_not_contains "$(cat "$FIN")" 'superpowers 가 없어 여기서 멈춘다' "F4 AC10: 옛 멈춤 안내가 없다(양성 짝: 위 단언)"
 avail_line="$(printf '%s\n' "$B1" | grep -F -- '- **superpowers 가용 시**' | head -1)"
 assert_eq "$avail_line" "- **superpowers 가용 시**: B-2 proceed 게이트 제시." "finishing.md B-1: superpowers 가 있으면 B-2 게이트로 간다"
