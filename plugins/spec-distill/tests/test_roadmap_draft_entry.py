@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -38,6 +39,29 @@ def git(repo, *args):
 def digest(root: Path) -> dict:
     return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted(root.rglob("*")) if p.is_file() and ".git" not in p.relative_to(root).parts}
+
+
+def files_naming(root: Path, needles) -> list:
+    """root 아래에서 needles 바이트 가운데 하나를 품은 파일 · 링크. 링크는 따라가지 않고 그 대상 글자를 본다.
+    압축된 git 객체(`.git/objects/<16진 두 자리>/…` · `.git/objects/pack/…`)만 건너뛴다 — `.git/objects/info/` 는 본다."""
+    found = []
+    for dirpath, dirnames, filenames in os.walk(str(root), followlinks=False):
+        rel = Path(dirpath).relative_to(root).parts
+        for name in dirnames + filenames:
+            p = Path(dirpath) / name
+            parts = rel + (name,)
+            if p.is_symlink():
+                data = os.fsencode(os.readlink(str(p)))
+            elif not p.is_file():
+                continue
+            elif (len(parts) >= 4 and parts[:2] == (".git", "objects")
+                  and (parts[2] == "pack" or re.fullmatch(r"[0-9a-f]{2}", parts[2]))):
+                continue
+            else:
+                data = p.read_bytes()
+            if any(n in data for n in needles):
+                found.append(str(p))
+    return found
 
 
 def make_fixture(dest, mode, split, state_extra, settings, split_value) -> dict:
@@ -118,7 +142,8 @@ class Base(unittest.TestCase):
 
 class TestEntry(Base):
     def test_build_copies_share_nothing_and_carry_no_template_path(self):
-        """build 의 사본 — 사본끼리 상태를 나누지 않고, 사본의 어느 파일에도 견본 경로가 없고, index 가 낡지 않았다."""
+        """build 의 사본 — 사본끼리 상태를 나누지 않고, 압축된 git 객체 밖의 어느 파일 · 링크 대상 글자에도 견본 경로가 없고,
+        index 가 낡지 않았다."""
         self.build()
         first = self.repo
         self.append(self.brief, "\n첫 사본에만\n")
@@ -128,9 +153,7 @@ class TestEntry(Base):
         self.assertEqual(subprocess.run(["git", "diff-files", "--quiet"], cwd=str(self.repo)).returncode, 0)
         tpl = [str(p) for p in getattr(type(self), "_tpl", {}).values()]
         self.assertTrue(tpl, "전제: 견본이 지어지지 않았다")
-        left = [str(p) for p in self.repo.rglob("*") if p.is_file() and "objects" not in p.parts
-                and any(t.encode("utf-8") in p.read_bytes() for t in tpl)]
-        self.assertEqual(left, [])
+        self.assertEqual(files_naming(self.repo, [t.encode("utf-8") for t in tpl]), [])
         rc, out, err = self.run_entry()
         self.assertEqual(rc, 0, out + err)                                           # 양성 대조 — 사본에서 진입이 돈다
 
