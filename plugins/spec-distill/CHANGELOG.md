@@ -1,5 +1,15 @@
 # Changelog
 
+## [11.1.0] — 2026-12-01
+
+호출 이름(slash 명령 · skill 이름)은 그대로다.
+
+### Removed
+- `state_path.py interview-state` 하위 명령 — 9.3.4 가 한 판 동안 다시 받던 옛 이름이다. 이제 모르는 하위 명령으로 rc 2 다. 대신 `context-state` 를 쓴다.
+- `repo_defaults.py get interview_dir` · `check-path interview_dir` 의 인자 — 같은 까닭으로 지웠다. 이제 잘못된 인자로 rc 2 다. 대신 `intent_dir` 를 쓴다.
+- 두 옛 이름이 내던 알림 한 줄(「… 옛 이름이다 — 새 이름은 … 다」)과 옛 키 인자의 출처 줄.
+- 설정 파일(`.devbrew.md`)의 옛 키 `interview_dir` 는 그대로 읽는다. 옛 종류 글자 · 옛 꼴 파일 이름을 읽는 길도 그대로다.
+
 ## [11.0.0] — 2026-12-01
 
 호출 이름(`/spec-distill:epic-conductor` 등 slash 명령 · skill 이름)은 그대로다.
