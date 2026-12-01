@@ -283,7 +283,6 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 | PR 5a · `shared/tests/test_copy_of_contract.sh` 의 축 1a · 1c 도 지운 `copies_agree` 층④ 의 몫을 진다(기록 줄은 (b) 만 댄다) | PR 6 이 그 파일 구조를 고친다 | E4 PR 6 |
 | PR 5a · `test_entry_safety_e1_e6.sh` E6 은 구성원 하나라 형제 합치기 길에서 훅을 재지 않는다(지운 `topic_head` 훅 케이스도 같았다) | 잃은 것이 아니고 표 밖이다 | 없음 — 표 밖 강화 |
 | PR 5a · `shared/tests/test_adjudication_wiring.sh` `COMP_BASELINE`(:330–423)의 이력 · 낡은 줄 인용 | PR 6 의 폴더다 | E4 PR 6 |
-| E4 PR 2 보안 변이에서 가르지 못한 원래 있던 빈틈 — M6 shape(`conductor_status.scrub` 의 `tok[:min(hits)]`→`tok[:max(hits)]`: 한 낱말 안에 가릴 자리가 둘이면 앞쪽 개인 경로가 STATUS 에 실릴 수 있다) | 이 PR 이 잃은 확인이 아니다 — 옛 사본(cdc044fe)에서도 녹색이고 이 PR 은 이 빈틈을 메우는 확인을 더하지 않는다(범위 밖). 근거 기록은 PR 본문의 변이 표 | E4 PR 4 |
 | E4 PR 2 보안 변이에서 가르지 못한 원래 있던 빈틈 둘 — M3 shape(`conductor_branch.visible` 의 이스케이프 꼴 `\\x%02x`→`\\x%x`: 표시 모양만 바뀌고 날 제어 글자는 나가지 않는다) · M7 shape(`conductor_mail._check_about` 의 `w.startswith(("/", "~"))`→`w.startswith("/")`: `~bob` · `~` 같은 낱말이 about 을 통과한다) | 이 PR 이 잃은 확인이 아니다 — 옛 사본(cdc044fe)에서도 녹색이고 이 PR 은 이 빈틈을 메우는 확인을 더하지 않는다(범위 밖). 근거 기록은 PR 본문의 변이 표 | 없음 — 원래 있던 빈틈 · 영향 작음(사용자 2026-11-29 「M6만 PR 4로」) |
 | PR 4a · `plugins/spec-distill/tests/test_control_plane.sh:480` 의 `out="$(show)"` 에 시간 상한이 없다 — `O_NONBLOCK` 회귀가 생기면 그 파일이 실패하지 않고 멈춘다(4a-3 보안 변이에서 찾음 · 고치는 길은 `timed 15` 로 감싸고 `body` 를 단언하는 것) | 승인된 4a-3 행(상한 숫자만)의 밖이고, 이 PR 전부터 있던 빈 곳이다 | 없음 — 다음에 `test_control_plane.sh` 를 고치는 일 · 또는 PR 4b 판정 표 후보 |
 
@@ -642,4 +641,4 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 ## 구현 대조 — docs/superpowers/plans/2026-11-29-test-prune-spec-distill.md
 
 - 구현 대조: 경고 28개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 1개 · 받는 곳 없는 미룸 27개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 4개) (「받는 곳 없는 미룸」 은 설계문서 미룸 표의 받는 곳이 「E4 PR 4」 · 「없음 — …」 꼴이라 규칙(에픽 · PR #숫자)에 안 맞는 줄들 — 이 PR 이 만든 꼴이 아님 · 「미룸 표에 없는 미룸」 AC13 은 지휘자 대조 몫이라 미룸 표의 행이 아님)
-- 보고: AC 13개(이 PR 몫 AC1 · AC2 · AC6–AC16) 중 구현됨 11 · 미룸 1(AC13 지휘자 대조) · 해당 없음 1(AC15 「없음」) · 빠짐 0 — AC3 · AC4 · AC5 · AC17 은 다른 PR 몫 · 4a-17(M6) 보류(#360 대기)
+- 보고: AC 13개(이 PR 몫 AC1 · AC2 · AC6–AC16) 중 구현됨 11 · 미룸 1(AC13 지휘자 대조) · 해당 없음 1(AC15 「없음」) · 빠짐 0 — AC3 · AC4 · AC5 · AC17 은 다른 PR 몫 · 4a-17(M6) 들어감 — 0521c407e 가 `Scrub.test_two_private_roots_in_one_word_cover_from_the_first` 를 더했고, `tok[:min(hits)]`→`tok[:max(hits)]` 변이는 옛 사본에서 녹색 · 새 사본에서 이 케이스 하나만 붉다(레포가 홈 아래인 꼴도 붉다)
