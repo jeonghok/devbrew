@@ -179,10 +179,11 @@ def _same_name_drops(repo: str, refs: List[tuple], end: str) -> tuple:
       사본에 들면 그 사본을 버린다(로컬 끝은 이미 원격에 있다). 아니면 뒤처진 사본 가운데 가장 새것
       (`_newest`) 하나를 남겨 carry 에 싣고 로컬과 나머지 사본을 버린다 — 가장 새것을 가르지 못하면
       뒤처진 사본을 모두 버리고 로컬을 남긴다(로컬 끝은 올린 브랜치인지 따로 가른다).
-    - 서로 조상이 아니면(갈라짐) 로컬 이름을 갈라짐에 남기고 묶음으로 세지 않는다. 로컬 끝이 이미
-      원격에 있거나, 뒤처진 사본이 있거나, 로컬 끝이 리뷰 끝(`end`)에 들거나 git 이 그것을 답하지
-      못하면 원격을 버린다(리뷰받는 브랜치의 옛 글을 읽지 않는다). 아니면 갈라진 사본 가운데 가장 새것
-      하나를 남겨 carry 에 싣고 로컬과 나머지를 버린다 — 가르지 못하면 갈라진 사본을 모두 버린다.
+    - 서로 조상이 아니면(갈라짐) 로컬 이름을 갈라짐에 남기고 묶음으로 세지 않는다. 로컬 끝이 리뷰
+      끝(`end`)에 들거나 git 이 그것을 답하지 못하면 원격을 버린다(리뷰받는 브랜치의 옛 글을 읽지
+      않는다). 아니면 갈라진 사본 가운데 가장 새것 하나를 남기고 나머지를 버린다 — 가르지 못하면 모두
+      버린다. 남긴 사본은 로컬 끝이 이미 원격에 있거나 뒤처진 사본이 있으면 로컬 끝을 싣지 않는 원격
+      줄로(로컬 끝은 그쪽 줄에 실린다), 아니면 carry 에 싣고 로컬을 버린다.
     - 원격이 로컬의 조상인지 git 이 답하지 못하면 그 사본과 로컬을 둘 다 둔다.
     """
     local: dict = {}
@@ -223,11 +224,18 @@ def _same_name_drops(repo: str, refs: List[tuple], end: str) -> tuple:
                     split.append((ref, sha))
                     diverged.add(name)
         if split:
-            if pushed or behind or _ancestor(repo, local_sha, end) is not False:
+            if _ancestor(repo, local_sha, end) is not False:
                 keep = None
             else:
                 keep = _newest(repo, split)
-            _keep_one(split, keep, local_ref, local_sha, drops, carry)
+            if pushed or behind:
+                # 로컬 끝은 다른 줄(로컬 · 앞선 사본 · 뒤처진 사본)에 실린다 — 남긴 갈라진 사본은 로컬 끝을
+                # 싣지 않는 원격 줄이다(carry 없음 · 표시 없음).
+                for ref, _sha in split:
+                    if keep is None or ref != keep[0]:
+                        drops.add(ref)
+            else:
+                _keep_one(split, keep, local_ref, local_sha, drops, carry)
         if behind:
             keep = None if pushed else _newest(repo, behind)
             _keep_one(behind, keep, local_ref, local_sha, drops, carry)
