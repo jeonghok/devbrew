@@ -173,7 +173,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 | C2 | 반영 | 설계 1 · 2 — 보이는 글자가 바뀌는 ② 를 사용자가 정했다 |
 | C13 | 반영 | Constraints — 열린 PR #363 · 예약 밖 시험 파일 |
 | C15 | 반영 | Approaches — ② 의 갈래를 표로 여쭸다 |
-| OQ8 | 반영 | ① ② 는 넣고 ③ 은 넣지 않는다(사용자 2026-12-01) |
+| OQ8 | 반영 | 설계 1 · 설계 2 · `## 미룸` — ① ② 는 넣고 ③ 은 넣지 않는다(사용자 2026-12-01) |
 | OQ10 | 반영 | Constraints |
 | RC13 | 반영 | 재결정 기록 |
 | RC17 | 반영 | Constraints — 보안 리뷰 |
