@@ -616,6 +616,7 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 - Ruling: 4a-10 의 inv 상위집합과 objects 걸러내기는 그대로(쓰지 않는 구현 대비 금지).
 - Ruling: 4a-21 의 rc 단언을 되살림(그러지 않으면 부분 확인이 사라짐).
 - Ruling: 4a-6 은 계획 K12(한 파일 함수는 얇은 감싸개로 남긴다)와 달리 감싸개 둘(`ac8_scan` · `ac12_prose_scan`)을 지움(a8e569baa) — 부르는 곳 0 · `shared/tests/fixtures/docreview/cases_ask.sh:326` 은 `^AC8_READ_ONLY=` 만 읽는다 — 틀리면 단일 파일 스캐너를 부르는 새 테스트가 `_many` 를 감싸 다시 쓴다(비용 작음).
+- Ruling: 4a-10 의 objects 걸러내기를 사본 뿌리 기준(`.git/objects/<16진 두 자리>/…` · `.git/objects/pack/…` 만 건너뜀)으로 바꾸고 링크를 따라가지 않게 함(ad1beb481) — 위 「Task 11: minor … leave as is」 줄과 「4a-10 의 inv 상위집합과 objects 걸러내기는 그대로」 줄의 「그대로」 를 대신한다. 조상 폴더 이름이 objects 면 검사가 통째로 비는 것은 지금 구현의 구멍이라 쓰지 않는 구현 대비가 아니다 · 단언 · 라벨은 늘지 않음 — 틀리면 검사 범위가 조금 넓을 뿐(비용 작음).
 - Ruling: AC9 의 test_review_hook_removed.py:97 은 c7b4f580 에 핀된 역사 기록 — 표 밖이라 고치지 않음.
 - Ruling: 판 꼬리는 이력으로 보고 덜어 냄 · 81b0c9b 는 재현 명령 입력이라 둠 · 「I-1 형 회귀」 는 제품 이름이라 둠.
 - Ruling: 마지막 고침 둘(주석 한 줄 · 미룸 한 행)은 따로 리뷰하지 않음 — 마지막 전체 리뷰가 덮음.
