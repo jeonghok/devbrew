@@ -382,6 +382,7 @@ next_phase: superpowers:writing-plans
 | e1b5b3be#r2.1 | 참고(handoff_incomplete) #handoff-context — 본문이 계획에 맡긴 일 하나(사전 검사 줄 출력의 인라인 상한 숫자를 공식 문서에서 확인하고 16KB 상한을 그 아래로 맞추기)가 넘김 절의 「계획이 정할 것」 목록에 빠져 있다. |
 | 9cad9456#r2.1 | 참고(handoff_incomplete) #설계 — shared/README.md 의 style 행을 새 꼴로 고치면 그 행에 「글롭에서 도출」 이라는 글자가 있는지 보는 기존 확인이 실패하는데, 그 테스트 파일이 고칠 테스트 목록과 고칠 파일 표 어디에도 없다. — 고치면: §5 에 한 줄을 더한다 — 「shared/README.md 의 style 행 확인(`plugins/quality-gates/tests/test_governance_no_capability_caps.sh`) — 「글롭에서 도출」 을 찾던 양의 확인을 새 행의 글자(플러그인이 링크로 싣는다는 구절)를 찾게 바꾼다. 사본 수 숫자가 없다는 확인은 그대로 둔다.」 같은 파일을 Files to Modify 표와 Verification Plan 2 의 돌릴 테스트에 넣고, 묶음과 달라진 것의 「`plugins/quality-gates/tests/` 둘」 을 셋으로 고친다. 확인을 바꾸지 않고 지우기로 하면 지울 테스트 표에 행을 더하고 승인을 받는다. |
 - B2 · 결정 · 2026-11-30 · 계획 검토 — 계획이 낸 설계에 없던 결정 넷을 그대로 간다: 사본 블록과 함께 그 바로 뒤 빈 줄 하나도 지운다(AC5) · 0바이트 지침 파일은 읽지 못한 것으로 보고 알림 줄을 낸다(§3) · 알림 줄의 사유 글자는 「없다 · 열지 못했다 · UTF-8 이 아니다 · 너무 크다 · 비어 있다」 다섯이다 · README 한 줄에 그 환경에서는 진입 skill 도 사전 검사를 못 해 멈춘다는 구절을 더한다. 지휘자가 만든 질문의 답이다 — 「그대로 간다 (권장)」
+- B3 · 결정 · 2026-12-01 · 승인받은 지울 테스트 표에 없던 테스트 변경 하나 — `plugins/spec-distill/tests/test_conducting_interview_stage.sh` 의 「SKILL.md 줄 수에서 지침 사본 15줄이 정확히 빠졌다」 확인을 구현 담당자가 「줄 수가 양의 정수다」 로 바꾼 것(판정 11)을 그대로 둔다. 지휘자가 구현 판정을 읽고 질문으로 만들어 여쭸다 — 「바꾼 대로 둔다 (권장)」
 
 ## 판정
 
