@@ -94,7 +94,7 @@ qg 의 마지막 단계인 의도 점검(intent-critic)을 통째로 걷어낸�
    - `conducting-step-5.md` 의 「승인 기록 다시 보이기」는 머지 앞 기록 파일의 `- 답:` 줄을 읽었다. 그 출처를 뺀다.
 6. **규모 줄.** 지휘자 시작의 규모 줄 agent 수가 지운 두 자리를 세지 않게 한다. `conductor_sync.py` 의 `AGENTS_PER_EPIC` 은 9 → 8(qg 담당자 4 → 3: 머지 앞 1 · 좁은 재리뷰 기본 2), `AGENTS_ROADMAP_END` 는 1 → 0(또는 상수와 그 덧셈을 지운다 — 계획이 고른다). epic-conductor `SKILL.md` 의 「`9 × 남은 에픽 수 + 1` 대략」 문장과 그 풀이를 `8 × 남은 에픽 수` 로 고친다.
 7. **도는 로드맵.** 업그레이드 때 도는 로드맵의 기계 상태에 의도 점검의 `## 기다리는 질문` 줄이나 기록 브랜치 worktree 자원이 남을 수 있다. 옮기는 코드를 두지 않는다. CHANGELOG `## [12.0.0]` 에 「남은 줄은 `ledger drop` 으로, 기록 브랜치는 그대로 두거나 지운다」를 적는다. *(설계자 판단 — 지금 도는 로드맵이 없으면 이 한 줄로 충분하다)*
-8. **문서.** README(지휘자 절 · Prerequisites 의 qg 판), `dependencies.md` 의 quality-gates 행(「없을 때」 칸에서 `--answered` · 3판 · 의도 점검 문장을 빼고, 반대 조합을 적는다 — 「깔린 판이 19.0.0 보다 낮으면 qg 가 의도 점검 리뷰어(많아야 넷)와 다른 팀 읽기를 그대로 돌린다. 지휘자는 그 결과를 읽지 않으므로 비용만 든다 — quality-gates 를 19.0.0 이상으로 올린다」. 같은 문장을 spec-distill README Prerequisites 에도 싣는다), `conducting.md` 의 걸음 표 「읽을 것」 칸, `conducting-team.md` · `conducting-manual.md` 가 의도 점검 · 기록 파일을 가리키는 줄, CHANGELOG `## [11.0.0]` 을 맞춘다.
+8. **문서.** README(지휘자 절 · Prerequisites 의 qg 판), `dependencies.md` 의 quality-gates 행(「없을 때」 칸에서 `--answered` · 3판 · 의도 점검 문장을 빼고, 반대 조합을 적는다 — 「깔린 판이 19.0.0 보다 낮으면 qg 가 의도 점검 리뷰어(많아야 넷)와 다른 팀 읽기를 그대로 돌린다. 지휘자는 그 결과를 읽지 않으므로 비용만 든다 — quality-gates 를 19.0.0 이상으로 올린다」. 같은 문장을 spec-distill README Prerequisites 에도 싣는다), `conducting.md` 의 걸음 표 「읽을 것」 칸, `conducting-team.md` · `conducting-manual.md` 가 의도 점검 · 기록 파일을 가리키는 줄, CHANGELOG `## [12.0.0]` 을 맞춘다.
 
 ### shared
 
