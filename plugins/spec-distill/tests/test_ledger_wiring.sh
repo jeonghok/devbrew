@@ -130,7 +130,7 @@ sys.exit(1 if bad else 0)' "$ROOT_REPO"
 GUARDED="$(derive_guarded 2>"$T/derive-guarded.err")" && DERIVE_RC=0 || DERIVE_RC=$?
 # 읽기 전용 하위 명령 — 이 락의 유일한 목록이다(정적 검사와 아래 쓰기 명령 문단 대조가 함께 쓴다).
 AC8_READ_ONLY="advice-list ask-material gate related-changes state-dir-for profile-check gate-rows exempt-anchors"
-ac8_scan_many() {   # ac8_scan_many <파일>… → 파일마다 «<rc>\t<파일>» 한 줄. rc 0 이면 확인 없는 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출이 없다. 사유는 stderr
+ac8_scan_many() {   # ac8_scan_many <파일>… → 파일마다 «<rc>\t<파일>» 한 줄. rc 0 이면 확인 없는 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출이 없다 · 1 이면 있다 · 3 이면 스캐너가 예외로 멈췄다. 사유는 stderr
   python3 -I - "$AC8_READ_ONLY" "$@" <<'PY'
 import re, sys, traceback
 READ_ONLY = set(sys.argv[1].split())
@@ -185,8 +185,8 @@ def scan(path):   # 파일 하나 — bad · fences · cur 는 파일마다 새�
 for path in sys.argv[2:]:
     try:
         rc = scan(path)
-    except Exception:   # 읽지 못한 파일은 그 파일만 rc 1 이고 다음 파일을 계속 본다
-        traceback.print_exc(); rc = 1
+    except Exception:   # 스캐너가 예외로 멈춘 파일은 그 파일만 rc 3(위반 rc 1 과 다르다)이고 다음 파일을 계속 본다
+        traceback.print_exc(); rc = 3
     print("%d\t%s" % (rc, path), flush=True)
 PY
 }
@@ -198,7 +198,7 @@ probe_want() {   # probe_want <파일> <기대 rc> <ok 라벨> <no 라벨> → �
   PR_N=$((PR_N + 1)); PR_F[$PR_N]="$1"; PR_W[$PR_N]="$2"; PR_OK[$PR_N]="$3"; PR_NO[$PR_N]="$4"
   pf="$T/$PR_PFX-probe-$((PR_N + 1)).md"
 }
-probe_run() {   # probe_run <스캐너_many> [<사유 갈 파일>] → 올린 파일을 한 번에 보고 차례마다 ok · no(결과 줄이 없거나 다른 파일이면 no). 파일을 안 주면 사유는 물려받은 stderr 로 간다
+probe_run() {   # probe_run <스캐너_many> [<사유 갈 파일>] → 올린 파일을 한 번에 보고 차례마다 ok · no(스캐너가 예외로 멈췄거나 결과 줄이 없거나 다른 파일이면 기대와 상관없이 no). 파일을 안 주면 사유는 물려받은 stderr 로 간다
   [ "$PR_N" -gt 0 ] || return 0
   local i=1 got res="$T/$PR_PFX-results"
   if [ "$#" -ge 2 ]; then "$1" "${PR_F[@]}" > "$res" 2>"$2"; else "$1" "${PR_F[@]}" > "$res"; fi
@@ -206,6 +206,7 @@ probe_run() {   # probe_run <스캐너_many> [<사유 갈 파일>] → 올린 �
   while [ "$i" -le "$PR_N" ]; do
     got="${PR_R[$((i - 1))]:-}"
     if [ "$got" = "${PR_W[$i]}"$'\t'"${PR_F[$i]}" ]; then ok "${PR_OK[$i]}"
+    elif [ "$got" = "3"$'\t'"${PR_F[$i]}" ]; then no "${PR_NO[$i]} — 스캐너가 이 파일에서 예외로 멈췄다(사유: ${2:-stderr})"
     elif [ "$got" = "0"$'\t'"${PR_F[$i]}" ] || [ "$got" = "1"$'\t'"${PR_F[$i]}" ]; then no "${PR_NO[$i]}"
     else no "${PR_NO[$i]} — 스캐너가 이 파일의 결과 줄을 내지 않았다"; fi
     i=$((i + 1))
@@ -284,7 +285,7 @@ python3 "$SD/scripts/docreview_state.py" log-decision --state-dir "$STATE_DIR" -
   printf '```bash\n%s\n```\n' "$probe" > "$pf"
   probe_want "$pf" 0 "AC8 양성 대조: 통과한다 — $(printf '%s' "$probe" | tail -n 1 | cut -c 1-80)" "AC8 양성 대조: 정당한 꼴이 막혔다: $probe"
 done
-probe_run ac8_scan_many /dev/null
+probe_run ac8_scan_many "$T/ac8-probe.err"
 # AC12 — 대상은 도출한다(손으로 쓴 목록이 아니다). 링크 뒤의 정본이 빠지면 엔진 문서 규칙이 락 밖에 남는다.
 RD_CANON="$ROOT_REPO/shared/docreview/references/reviewing-document.md"
 assert_eq "$DERIVE_RC" "0" "AC12: 대상 도출이 읽지 못한 파일 · 레포 밖 링크 없이 끝난다 — $(cat "$T/derive-guarded.err")"
@@ -297,7 +298,7 @@ done
 # AC12 — 펜스 밖 산문 문단. 원장 쓰기 명령(declare-related · log-decision)을 `docreview_state.py` 꼴로 적은 문단은
 # 「표지 확인 줄 다음에만」 을 담아야 한다. 문단 = 빈 줄 사이 블록, 목록 안에서는 (들여쓴 것까지) `- ` · `* ` · `+ ` ·
 # `<숫자>. ` · `<숫자>) ` 항목 하나, `#` 제목 줄은 홀로 한 문단이다. 처분 줄(`**처분** —`)만 빼고 읽는다.
-ac12_prose_scan_many() {   # ac12_prose_scan_many <파일>… → 파일마다 «<rc>\t<파일>» 한 줄. rc 0 이면 규칙 없는 쓰기 명령 문단이 없다. 사유는 stderr
+ac12_prose_scan_many() {   # ac12_prose_scan_many <파일>… → 파일마다 «<rc>\t<파일>» 한 줄. rc 0 이면 규칙 없는 쓰기 명령 문단이 없다 · 1 이면 있다 · 3 이면 스캐너가 예외로 멈췄다. 사유는 stderr
   python3 -I - "$@" <<'PY'
 import re, sys, traceback
 FORM = re.compile(r'docreview_state\.py[`"\']*\s*(?:의\s*)?[`"\']*\s*(declare-related|log-decision)(?![A-Za-z0-9-])')
@@ -345,8 +346,8 @@ def scan(path):   # 파일 하나 — paras · cur · fence · bad 는 파일마
 for path in sys.argv[1:]:
     try:
         rc = scan(path)
-    except Exception:   # 읽지 못한 파일은 그 파일만 rc 1 이고 다음 파일을 계속 본다
-        traceback.print_exc(); rc = 1
+    except Exception:   # 스캐너가 예외로 멈춘 파일은 그 파일만 rc 3(위반 rc 1 과 다르다)이고 다음 파일을 계속 본다
+        traceback.print_exc(); rc = 3
     print("%d\t%s" % (rc, path), flush=True)
 PY
 }
@@ -393,7 +394,7 @@ for probe in '`declare-related` 로 묶는다.' '`docreview_state.py check-inten
   p12 "$probe"
   probe_want "$pf" 0 "AC12 양성 대조: 쓰기 명령 문단이 아니다 — $(printf '%s' "$probe" | head -n 1 | cut -c 1-60)" "AC12 양성 대조: 쓰기 명령 문단이 아닌데 막혔다: $probe"
 done
-probe_run ac12_prose_scan_many /dev/null
+probe_run ac12_prose_scan_many "$T/ac12-probe.err"
 # 엔진은 표지를 읽지 않는다(음) — 표지 이름은 spec-distill 쪽 스크립트에만 산다(양).
 n_engine_py="$(ls "$ROOT_REPO"/shared/docreview/scripts/*.py 2>/dev/null | grep -c .)"
 [ "$n_engine_py" -gt 0 ] && ok "AC12: 엔진 스크립트가 ${n_engine_py}개 있다(빈 글롭이 아니다)" || no "AC12: 엔진 스크립트 글롭이 비었다"
