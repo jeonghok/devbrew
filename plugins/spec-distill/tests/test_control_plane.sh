@@ -491,6 +491,8 @@ rm -f "$CACHE" "$HANG/orphans"
 [ "$(alive "$HANG/orphans")" -gt 0 ] && ok "변이 잡힘: 묶음째 죽이지 않으면 남은 하위 프로세스 단언이 RED" || no "변이 생존: 프로세스 묶음"
 for pid in $(cat "$HANG/orphans" 2>/dev/null); do kill "$pid" 2>/dev/null; done
 mutant budget 'STATUSLINE_BUDGET = 3.0' 'STATUSLINE_BUDGET = 60.0'
+# 예산을 60초로 늘리면 멈춘 git 앞에서 상태줄이 끝나지 않는다. 상한 6.5초는 위 멈춘 git 단언(within 6)의 허용보다
+# 0.5초 길어 그 단언이 RED 가 되는지만 보고, 60초를 기다리지 않는다
 out="$(cd "$W" && timed 6.5 env PATH="$HANG:$PATH" python3 "$T/m-budget/control_plane.py" statusline </dev/null)"
 within "$out" 6 && no "변이 생존: 상태줄 시간 예산" || ok "변이 잡힘: 예산을 늘리면 시간 단언이 RED"
 for pid in $(cat "$HANG/orphans" 2>/dev/null); do kill "$pid" 2>/dev/null; done
@@ -518,7 +520,8 @@ rm -rf "$STATE_DIR"
 mutant nonblock 'os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_NOFOLLOW", 0)' 'os.O_RDONLY'
 cp "$REAL/state_path.py" "$T/m-nonblock/state_path.py"; mkdir -p "$STATE_DIR"
 mkfifo "$STATE_DIR/2026-10-20-pipe-context.state.md"
-# 상한은 본 단언의 허용(6초)보다 길다 — 그 안에 끝나는 느린 실행을 멈춤으로 세지 않는다
+# 상한 6.5초는 위 파이프 단언(「파이프 · 파이프로 가는 링크 — 기다리지 않는다」 의 within 6)의 허용보다 0.5초 길다
+# — 그 안에 끝나는 느린 실행을 멈춤으로 세지 않는다
 out="$(cd "$W" && timed 6.5 python3 "$T/m-nonblock/control_plane.py" statusline </dev/null)"
 assert_eq "$out" "TIMEOUT" "변이 잡힘: 파이프를 막힘 없이 열지 않으면 상태줄이 멈춘다(시간 단언이 RED)"
 rm -rf "$STATE_DIR"

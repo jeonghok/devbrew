@@ -241,7 +241,8 @@ rm -rf "$tmpd"
 #     **P21 placeholder가 어느 쪽에든 관여하면 검사 결과는 절대 rc 0이 아니다.**
 #
 # rc 3(검사 불가)은 SKILL rc 표에서 degradation record가 **의무**인 행이라 Step B 사용자에게
-# 반드시 도달한다. 원래 CRITICAL의 본질은 "통과했다"가 아니라 "강등이 조용했다"였다.
+# 반드시 도달한다. 막는 것은 "통과"가 아니라 "조용한 강등"이다 — 그래서 rc 3 과 record 의무로
+# 사용자에게 닿게 한다.
 
 # --- C1 : P21 관여 → 절대 clean이 아니다 ------------------------------------
 for pair in placeholder placeholder-payload-only placeholder-state-only; do
