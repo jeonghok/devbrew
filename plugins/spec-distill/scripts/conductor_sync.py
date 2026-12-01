@@ -58,7 +58,7 @@ PREFIX = "[spec-distill] "
 STAMP = "%Y-%m-%d %H:%M"
 AGENTS = "살아 있는 agent"
 HC_LIVE = "live"           # `hc ls --all` 의 살아 있는 터미널 state — 이 값만 살아 있음으로 센다
-HC_FINISHED = "finished"   # `hc ls --all` 이 함께 내는 끝난 터미널의 state — 이 값뿐이면 「지울 줄」. 둘 밖의 값은 「모르는 터미널 상태」
+HC_FINISHED = "finished"   # `hc ls --all` 이 함께 내는 끝난 터미널의 state — 같은 이름이 모두 이 값이고 그중 내 자식이 있어야 「지울 줄」. 둘 밖의 값은 「모르는 터미널 상태」
 REPORT_KIND = "report"     # 에픽 보고 폴더의 자원 종류 — `<기계 상태 폴더>/files/report/<에픽>`(`ledger resource-dir --kind report`)
 REPORT_SEEN = ("결과: 에픽 보고 폴더의 파일 %d개"
                "(같은 에픽의 앞 담당자 보고 포함 — 이 담당자 것인지는 이름으로 본다)")
@@ -437,32 +437,38 @@ def report_of(root, roadmap, epic, layout):
         return "결과: 에픽 보고 폴더를 읽지 못했다 — %s" % type(exc).__name__
 
 
+def parents_of(terms):
+    return ", ".join(sorted({str(t.get("parent") or "(없음)") for t in terms}))
+
+
 def worker_line(row, same, me, root, roadmap, layout):
-    """표의 한 줄과 같은 이름의 터미널들 — 어긋난 줄 하나(내 자식이면 None). 같은 이름이 여럿이면 부모가 나인 것만 보고,
-    그것이 없을 때만 남의 것을 본다. 그 안에서는 live 를 먼저 본다."""
+    """표의 한 줄과 같은 이름의 터미널들 — 어긋난 줄 하나(내 산 자식이 있으면 None). 「지울 줄」 은 같은 이름의 터미널이
+    모두 끝났고 그중 부모가 나인 것이 있을 때만 낸다 — 남의 산 터미널이나 상태 모를 터미널이 하나라도 있으면 내지 않는다."""
     cells = "%s · %s · %s" % (row["이름"], row["에픽"], row["일"])
     result = report_of(root, roadmap, row["에픽"], layout)
     if not same:
         return "견줄 줄: %s · %s" % (cells, result)   # 목록에 이름이 없다 — 하니스 하위 agent 줄(설계 §3.6)
     mine = [t for t in same if t.get("parent") == me]
-    pool = mine or same
-    live = [t for t in pool if t.get("state") == HC_LIVE]
-    if mine and live:
+    others = [t for t in same if t.get("parent") != me]
+    if any(t.get("state") == HC_LIVE for t in mine):
         return None
-    if live:
-        return "다른 터미널의 리더가 띄운 담당자 — 이 세션은 지시하거나 닫지 못한다: %s · 부모 %s" % (
-            cells, ", ".join(sorted({str(t.get("parent") or "(없음)") for t in live})))
+    others_live = [t for t in others if t.get("state") == HC_LIVE]
     odd = []
-    for t in pool:
-        if t.get("state") != HC_FINISHED and str(t.get("state")) not in odd:
+    for t in mine + others:
+        if t.get("state") not in (HC_LIVE, HC_FINISHED) and str(t.get("state")) not in odd:
             odd.append(str(t.get("state")))
+    mine_odd = any(t.get("state") != HC_FINISHED for t in mine)
+    if mine_odd:   # 상태 모를 내 터미널이 이 줄의 담당자일 수 있다 — 남의 산 터미널은 꼬리로 함께 보인다
+        tail = " · 같은 이름의 살아 있는 터미널은 부모 %s" % parents_of(others_live) if others_live else ""
+        return "모르는 터미널 상태: %s · %s%s" % (row["이름"], ", ".join(odd), tail)
+    if others_live:   # 내 터미널이 끝났어도 같은 이름의 남의 산 터미널이 이 줄의 담당자일 수 있다(설계 AC19)
+        return "다른 터미널의 리더가 띄운 담당자 — 이 세션은 지시하거나 닫지 못한다: %s · 부모 %s" % (cells, parents_of(others_live))
     if odd:
         return "모르는 터미널 상태: %s · %s" % (row["이름"], ", ".join(odd))
     if mine:
         return "지울 줄(터미널 끝남): %s · %s" % (cells, result)
     # 남의 끝난 터미널뿐이다 — 같은 이름의 다른 로드맵 담당자일 수 있어 지울 줄로 확정하지 않는다
-    return "견줄 줄: %s · %s · 같은 이름의 끝난 터미널은 부모 %s — 내 자식이 아니다" % (
-        cells, result, ", ".join(sorted({str(t.get("parent") or "(없음)") for t in pool})))
+    return "견줄 줄: %s · %s · 같은 이름의 끝난 터미널은 부모 %s — 내 자식이 아니다" % (cells, result, parents_of(others))
 
 
 def seg_workers(machine, why, root, roadmap, layout):

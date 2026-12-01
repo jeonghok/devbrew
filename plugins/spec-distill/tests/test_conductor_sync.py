@@ -933,14 +933,60 @@ class Workers(SyncRepo):
         self.assertIn("\n세션 담당자 — 이상: 표 1 · 내 자식 0 · 어긋남 1\n    견줄 줄: sub-a · E1 · 구현 · 결과: 에픽 보고 폴더 없음\n",
                       out)   # 머지 앞 리뷰(PR #367) 지적 3 — 설계 AC19 의 「결과 파일이 있는지 보인다」 를 이 줄에도
 
-    def test_my_finished_beats_other_live(self):   # 머지 앞 리뷰(PR #367) 지적 2 갈래 A — 같은 이름이면 내 자식을 먼저 본다
+    def test_my_finished_does_not_hide_other_live(self):   # 좁은 재리뷰 1(PR #367) 막는 지적 둘 — 내 끝난 터미널이 같은 이름의 남의 산 터미널을 가리지 않는다(AC19)
         self.put_rows("plan-e1 · E1 · 계획 · /wt/e1 · t")
         self.put_terms([{"address": "t9b", "name": "plan-e1", "parent": ME, "state": "finished", "status": None},
                         {"address": "t7y", "name": "plan-e1", "parent": "t7x", "state": "live", "status": "working"}])
         rc, out, err = self.sync(env=dict(self.env, HC_TERMINAL_ID=ME))
         self.assertEqual(rc, 0, out + err)
-        self.assertIn("\n    지울 줄(터미널 끝남): plan-e1 · E1 · 계획 · 결과: 에픽 보고 폴더 없음\n", out)
-        self.assertNotIn("다른 터미널의 리더가 띄운 담당자", out)
+        self.assertIn("\n    다른 터미널의 리더가 띄운 담당자 — 이 세션은 지시하거나 닫지 못한다: plan-e1 · E1 · 계획 · 부모 t7x\n",
+                      out)
+        self.assertNotIn("지울 줄", out)
+
+    WORKER_CELLS = {   # 경우 표 — (내 것, 남의 것) → 낼 줄. None 은 없음 · "paused" · "stopped" 는 상태 모름. 줄을 지워도 된다는 칸은 「지울 줄」 둘뿐
+        (None, None): "견줄 줄: plan-e1 · E1 · 계획 · {r}",
+        (None, "live"): "다른 터미널의 리더가 띄운 담당자 — 이 세션은 지시하거나 닫지 못한다: plan-e1 · E1 · 계획 · 부모 t7x",
+        (None, "finished"): "견줄 줄: plan-e1 · E1 · 계획 · {r} · 같은 이름의 끝난 터미널은 부모 t7x — 내 자식이 아니다",
+        (None, "stopped"): "모르는 터미널 상태: plan-e1 · stopped",
+        ("live", None): None,
+        ("live", "live"): None,
+        ("live", "finished"): None,
+        ("live", "stopped"): None,
+        ("finished", None): "지울 줄(터미널 끝남): plan-e1 · E1 · 계획 · {r}",
+        ("finished", "live"): "다른 터미널의 리더가 띄운 담당자 — 이 세션은 지시하거나 닫지 못한다: plan-e1 · E1 · 계획 · 부모 t7x",
+        ("finished", "finished"): "지울 줄(터미널 끝남): plan-e1 · E1 · 계획 · {r}",
+        ("finished", "stopped"): "모르는 터미널 상태: plan-e1 · stopped",
+        ("paused", None): "모르는 터미널 상태: plan-e1 · paused",
+        ("paused", "live"): "모르는 터미널 상태: plan-e1 · paused · 같은 이름의 살아 있는 터미널은 부모 t7x",
+        ("paused", "finished"): "모르는 터미널 상태: plan-e1 · paused",
+        ("paused", "stopped"): "모르는 터미널 상태: plan-e1 · paused, stopped",
+    }
+
+    def test_worker_line_cells(self):   # 좁은 재리뷰 1(PR #367) — 내 것 넷 × 남의 것 넷의 칸마다 낼 줄
+        row = {"이름": "plan-e1", "에픽": "E1", "일": "계획"}
+        for (mine, other), want in self.WORKER_CELLS.items():
+            same = ([{"address": "t9b", "name": "plan-e1", "parent": ME, "state": mine}] if mine else []) + \
+                   ([{"address": "t7y", "name": "plan-e1", "parent": "t7x", "state": other}] if other else [])
+            with self.subTest(mine=mine, other=other):
+                self.assertEqual(SY.worker_line(row, same, ME, self.w, RM, None),
+                                 want and want.format(r=SY.REPORT_UNREAD))
+
+    def test_other_parents_absent_or_many(self):   # 좁은 재리뷰 1 제안 12 — 같은 이름의 남의 터미널에 부모가 없거나 여럿일 때
+        row = {"이름": "sub-b", "에픽": "E1", "일": "구현"}
+        r = SY.REPORT_UNREAD
+        fin = [{"address": "t7y", "name": "sub-b", "state": "finished"},
+               {"address": "t8y", "name": "sub-b", "parent": "t8x", "state": "finished"},
+               {"address": "t6y", "name": "sub-b", "parent": "t6x", "state": "finished"}]
+        self.assertEqual(SY.worker_line(row, fin, ME, self.w, RM, None),
+                         "견줄 줄: sub-b · E1 · 구현 · %s · 같은 이름의 끝난 터미널은 부모 (없음), t6x, t8x — 내 자식이 아니다" % r)
+        self.assertEqual(SY.worker_line(row, fin[:1], ME, self.w, RM, None),
+                         "견줄 줄: sub-b · E1 · 구현 · %s · 같은 이름의 끝난 터미널은 부모 (없음) — 내 자식이 아니다" % r)
+        live = [dict(t, state="live") for t in fin]
+        mine = [{"address": "t9b", "name": "sub-b", "parent": ME, "state": "finished"}]
+        self.assertEqual(SY.worker_line(row, mine + live, ME, self.w, RM, None),
+                         "다른 터미널의 리더가 띄운 담당자 — 이 세션은 지시하거나 닫지 못한다: sub-b · E1 · 구현 · 부모 (없음), t6x, t8x")
+        self.assertEqual(SY.worker_line(row, [dict(mine[0], state="paused")] + live, ME, self.w, RM, None),
+                         "모르는 터미널 상태: sub-b · paused · 같은 이름의 살아 있는 터미널은 부모 (없음), t6x, t8x")
 
     def test_other_finished_is_not_a_confirmed_delete(self):   # 머지 앞 리뷰(PR #367) 지적 2 갈래 B — 남의 끝난 터미널로 지울 줄을 확정하지 않는다
         self.put_rows("sub-b · E1 · 구현 · /wt/b · t")
