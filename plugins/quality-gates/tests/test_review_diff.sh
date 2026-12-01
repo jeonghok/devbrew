@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# review-diff.sh — 모든 범위 모드의 리뷰 diff 를 한 자리에서 만든다(AC23).
+# review-diff.sh — 모든 범위 모드의 리뷰 diff 를 한 자리에서 만든다.
 # 거르기 전 경로 · diff 와 문서 경로를 뺀 diff, doc_paths.py 의 결정을 파일로 남긴다.
 set -u
 
@@ -11,7 +11,8 @@ RR="$PLUGIN_DIR/scripts/resolve-range.sh"
 
 unset DEVBREW_QUALITY_GATES_DOC_PATHS
 
-ROOT=$(mktemp -d)
+ROOT=$(mktemp -d) && [ -n "$ROOT" ] && [ -d "$ROOT" ] \
+  || { echo "test_review_diff: 임시 폴더를 만들지 못했다" >&2; exit 1; }
 trap 'rm -rf "$ROOT"' EXIT
 TAB=$(printf '\t')
 # 이 머신 사용자의 git 설정(전역 · 시스템 · XDG)을 읽지 않는다 — 그 설정이 바꾸는 결과는 케이스마다 픽스처로 준다.
@@ -25,17 +26,39 @@ g() {   # g <repo> <git args…> — 전역 설정에 기대지 않는 커밋
 
 # 픽스처: 레포 A(trunk: c0 README · src/a.py · lib/b.py · docs/x.md) 와 그 클론 R(origin/HEAD = trunk).
 # R 은 feature 브랜치에 있다. 전역 A R D C0 을 채운다.
+# A · R 은 파일에 한 번 지은 견본(_RD_TPL)을 케이스마다 새 폴더에 복사한 것이다. 견본에는 worktree 를 등록하지
+# 않는다 — worktree 메타가 절대 경로를 쥐어 사본이 견본을 가리키게 된다.
+_RD_TPL="$ROOT/tpl"
+# 견본을 짓지 못하면 모든 케이스가 엉뚱하게 실패한다 — 그 자리에서 한 줄로 알리고 끝낸다.
+# clone 의 reflog 가 견본 경로를 적는다 — 사본에 견본 경로가 남지 않게, clone 이 된 뒤에만 지운다.
+mkdir -p "$_RD_TPL/A/src" "$_RD_TPL/A/lib" "$_RD_TPL/A/docs" \
+  && git init -q -b trunk "$_RD_TPL/A" \
+  && echo "# a" > "$_RD_TPL/A/README.md" && echo 'x = 1' > "$_RD_TPL/A/src/a.py" \
+  && echo 'y = 1' > "$_RD_TPL/A/lib/b.py" && echo "doc" > "$_RD_TPL/A/docs/x.md" \
+  && g "$_RD_TPL/A" add -A && g "$_RD_TPL/A" commit -q -m c0 \
+  && _RD_C0=$(git -C "$_RD_TPL/A" rev-parse HEAD) \
+  && git clone -q "$_RD_TPL/A" "$_RD_TPL/R" && rm -rf "$_RD_TPL/R/.git/logs" \
+  && g "$_RD_TPL/R" checkout -q -b feature \
+  || { echo "test_review_diff: 견본 리포를 짓지 못했다" >&2; exit 1; }
+
+tpl_git_state() {   # tpl_git_state <리포> — 로컬 git 설정과 .git/hooks 의 이름 · 내용 체크섬
+  git -C "$1" config --list --local
+  (cd "$1/.git/hooks" 2>/dev/null && find . ! -type d -exec cksum {} + | LC_ALL=C sort)
+}
+_RD_GIT_A=$(tpl_git_state "$_RD_TPL/A")
+_RD_GIT_R=$(tpl_git_state "$_RD_TPL/R")
+
 mkfix() {
-  local d; d=$(mktemp -d "$ROOT/fix.XXXXXX")
-  A="$d/A"; R="$d/R"; D="$d/out"
-  mkdir -p "$A/src" "$A/lib" "$A/docs" "$D"
-  git init -q -b trunk "$A"
-  echo "# a" > "$A/README.md"; echo 'x = 1' > "$A/src/a.py"; echo 'y = 1' > "$A/lib/b.py"
-  echo "doc" > "$A/docs/x.md"
-  g "$A" add -A; g "$A" commit -q -m c0
-  C0=$(git -C "$A" rev-parse HEAD)
-  git clone -q "$A" "$R"
-  g "$R" checkout -q -b feature
+  local d; d=$(mktemp -d "$ROOT/fix.XXXXXX") && [ -n "$d" ] && [ -d "$d" ] \
+    || { echo "mkfix: 사본 폴더를 만들지 못했다" >&2; exit 1; }
+  A="$d/A"; R="$d/R"; D="$d/out"; C0="$_RD_C0"
+  cp -R "$_RD_TPL/A" "$A" && cp -R "$_RD_TPL/R" "$R" && mkdir -p "$D" \
+    || { echo "mkfix: 견본을 복사하지 못했다" >&2; exit 1; }
+  git -C "$R" remote set-url origin "$A" \
+    || { echo "mkfix: 사본 R 의 origin 을 사본 A 로 바꾸지 못했다" >&2; exit 1; }
+  # 복사한 파일은 inode · ctime 이 달라 index stat 이 낡는다 — plumbing 이 추적 파일을 바뀐 것으로 보지 않게 고친다.
+  git -C "$R" update-index -q --refresh \
+    || { echo "mkfix: 사본 R 의 index stat 을 새로 재지 못했다" >&2; exit 1; }
 }
 
 rd() {   # rd <args…> — R 안에서 review-diff 를 돌린다. OUT · RC 를 채운다.
@@ -667,23 +690,8 @@ case_dir_outside_repo_skips_nothing() {
   assert_eq "$(field degraded "$OUT")" yes "건너뛰지 않은 등록된 트리가 있으면 degraded: yes"
 }
 
-# 등록된 qg 트리만 있으면 degraded 가 아니다(양의 짝).
-case_registered_worktree_only_not_degraded() {
-  echo "[등록된 qg 트리만 — degraded 아님]"
-  mkfix
-  local S="$R/.claude/quality-gates/mysess001"; mkdir -p "$S"
-  local wt; wt=$(cd "$R" && bash "$PLUGIN_DIR/scripts/qg-worktree.sh" create-baseline "$C0" mysess001 2>/dev/null)
-  [ -n "$wt" ] && [ -d "$wt" ] && ok "등록된 qg 트리를 만들었다" || no "qg-worktree.sh create-baseline 이 트리를 만들지 못했다"
-  echo 'new = 1' > "$R/new.py"
-  rdd "$S" --mode session
-  assert_eq "$RC" 0 "rc 0"
-  assert_eq "$(field degraded "$OUT")" no "degraded: no"
-  assert_eq "$(field self_state "$OUT")" 1 "self_state: 1"
-  assert_file_absent "$ROOT/err" '중첩 레포' "알리는 줄 없음"
-}
-
 # 제외한 경로가 다른 바뀐 경로의 폴더 이름이면(파일 README.md 를 지우고 README.md/a.py 를 더함) 그 아래
-# 파일이 걸러진 diff 에서 조용히 빠지지 않는다(AC20). 제외 대상의 접두 규칙은 branch · session 둘 다 잰다.
+# 파일이 걸러진 diff 에서 조용히 빠지지 않는다. 제외 대상의 접두 규칙은 branch · session 둘 다 잰다.
 case_excluded_prefix_not_swallowed() {
   echo "[제외 경로가 다른 바뀐 경로의 폴더 이름 — 그 아래 파일이 빠지지 않는다]"
   local mode
@@ -737,7 +745,7 @@ case_excluded_prefix_not_swallowed() {
   assert_file_absent "$ROOT/err" 'CHANGELOG' "음의 짝: 알리는 줄 없음"
 }
 
-# 이름 대조 — 걸러진 diff 의 이름 목록이 남길 경로 하나를 빠뜨리면 degraded: yes 와 그 경로(AC20).
+# 이름 대조 — 걸러진 diff 의 이름 목록이 남길 경로 하나를 빠뜨리면 degraded: yes 와 그 경로.
 # git 대역: 남길 경로를 pathspec 매직으로 넘긴 --name-only 호출의 출력에서 src/a.py 를 지운다.
 case_name_reconcile_catches_missing() {
   echo "[이름 대조 — 걸러진 이름 목록에서 빠진 경로를 잡는다]"
@@ -793,7 +801,7 @@ case_all_excluded_no_pathspec() {
   done
 }
 
-# worktree 건너뛰기는 이 세션에 묶인다(AC21) — 세션 폴더 이름의 앞 8자가 (base|head)-<8자> 와 같을 때만.
+# worktree 건너뛰기는 이 세션에 묶인다 — 세션 폴더 이름의 앞 8자가 (base|head)-<8자> 와 같을 때만.
 # 다른 세션 접미의 등록 worktree 는 리뷰하지 않고 이유와 함께 알린다(degraded: yes).
 case_other_session_worktree_degraded() {
   echo "[다른 세션의 qg worktree — 건너뛰지 않고 이유와 함께 알린다]"
@@ -821,6 +829,7 @@ case_other_session_worktree_degraded() {
   wa=$(cd "$R" && bash "$PLUGIN_DIR/scripts/qg-worktree.sh" create-baseline "$C0" sessAAAA0000 2>/dev/null)
   [ -n "$wa" ] && [ -d "$wa" ] && ok "이 세션 트리를 만들었다" || no "이 세션 트리를 만들지 못했다"
   rdd "$S" --mode session
+  assert_eq "$RC" 0 "양성 짝: rc 0"
   assert_eq "$(field degraded "$OUT")" no "양성 짝: degraded: no"
   assert_eq "$(field self_state "$OUT")" 1 "양성 짝: self_state: 1"
   assert_file_grep "$S/review-i1.self-state" '^\.claude/worktrees/qg-base-sessAAAA/$' "양성 짝: 이 세션 트리는 건너뛴다"
@@ -833,46 +842,45 @@ case_other_session_worktree_degraded() {
   assert_line "$ROOT/err" "$(stale_line "$R" worktrees/qg-base-sessAAAA)" "8자 미만 세션 폴더: 이 세션 트리도 이유 줄로 알린다"
 }
 
-# AC14 — 새 자리의 사용자 worktree(feat-x)는 지금처럼 중첩 레포로 알린다 — 새로 빠지지 않는다.
+# 새 자리의 사용자 worktree(feat-x)는 지금처럼 중첩 레포로 알린다 — 새로 빠지지 않는다.
 case_user_worktree_still_disclosed() {
   echo "[사용자 worktree — 건너뛰지 않고 알린다]"
   mkfix
-  [ -n "${R:-}" ] && [ -d "$R" ] || { no "mkfix 실패"; return; }
   local S="$R/.claude/quality-gates/sessAAAA0000"; mkdir -p "$S"
   git -C "$R" worktree add -q --detach "$R/.claude/worktrees/feat-x" "$C0" \
     && ok "사용자 worktree 를 등록했다" || no "사용자 worktree 를 만들지 못했다"
   rdd "$S" --mode session
   assert_eq "$RC" 0 "rc 0"
-  assert_file_grep "$S/review-i1.names" '^\.claude/worktrees/feat-x/$' "AC14: 사용자 worktree 는 names 에 있다(빠지지 않는다)"
-  assert_file_grep "$ROOT/err" "중첩 레포 \.claude/worktrees/feat-x/ ${NESTED_TAIL}\$" "AC14: 사용자 worktree 는 중첩 레포로 알린다"
-  assert_file_absent "$S/review-i1.self-state" 'feat-x' "AC14: 사용자 worktree 는 self_state 에 없다"
+  assert_file_grep "$S/review-i1.names" '^\.claude/worktrees/feat-x/$' "사용자 worktree 는 names 에 있다(빠지지 않는다)"
+  assert_file_grep "$ROOT/err" "중첩 레포 \.claude/worktrees/feat-x/ ${NESTED_TAIL}\$" "사용자 worktree 는 중첩 레포로 알린다"
+  assert_file_absent "$S/review-i1.self-state" 'feat-x' "사용자 worktree 는 self_state 에 없다"
   assert_eq "$(field self_state "$OUT")" 0 "self_state: 0"
   assert_eq "$(field degraded "$OUT")" yes "degraded: yes"
 }
 
-# J14 — 브랜치를 쥔 같은 이름(qg-base-<세션 8자>) worktree 는 사용자 것이다: 이 세션 사본으로 건너뛰지 않고,
+# 브랜치를 쥔 같은 이름(qg-base-<세션 8자>) worktree 는 사용자 것이다: 이 세션 사본으로 건너뛰지 않고,
 # 이전 실행이 남긴 트리로 알려 worktree remove 를 권하지도 않는다. 짝 — 같은 이름의 detached 등록 사본은 건너뛴다.
 case_branch_holding_same_name_worktree() {
   echo "[브랜치를 쥔 같은 이름 worktree — 이 세션 사본으로 빼지 않고 remove 를 권하지 않는다]"
   mkfix
-  [ -n "${R:-}" ] && [ -d "$R" ] || { no "mkfix 실패"; return; }
   local S="$R/.claude/quality-gates/sessAAAA0000"; mkdir -p "$S"
   git -C "$R" worktree add -q -b userbr-j14 "$R/.claude/worktrees/qg-base-sessAAAA" "$C0" \
     && ok "브랜치를 쥔 같은 이름 worktree 를 등록했다" || no "브랜치를 쥔 worktree 를 만들지 못했다"
   rdd "$S" --mode session
   assert_eq "$RC" 0 "rc 0"
-  assert_file_absent "$S/review-i1.self-state" 'qg-base-sessAAAA' "J14: 브랜치를 쥔 같은 이름은 self_state 에 없다"
-  assert_eq "$(field self_state "$OUT")" 0 "J14: self_state: 0"
-  assert_file_absent "$ROOT/err" 'worktree remove' "J14: git worktree remove 를 권하지 않는다"
-  assert_file_absent "$ROOT/err" '이전 qg 실행이 남긴' "J14: 이전 실행이 남긴 트리로 알리지 않는다"
-  assert_file_grep "$S/review-i1.names" '^\.claude/worktrees/qg-base-sessAAAA/$' "J14: names 에는 있다(사용자 worktree 처럼 다룬다)"
-  assert_file_grep "$ROOT/err" "중첩 레포 \.claude/worktrees/qg-base-sessAAAA/ ${NESTED_TAIL}\$" "J14: 사용자 worktree 처럼 중첩 레포로 알린다"
+  assert_file_absent "$S/review-i1.self-state" 'qg-base-sessAAAA' "브랜치를 쥔 같은 이름은 self_state 에 없다"
+  assert_eq "$(field self_state "$OUT")" 0 "self_state: 0"
+  assert_file_absent "$ROOT/err" 'worktree remove' "git worktree remove 를 권하지 않는다"
+  assert_file_absent "$ROOT/err" '이전 qg 실행이 남긴' "이전 실행이 남긴 트리로 알리지 않는다"
+  assert_file_grep "$S/review-i1.names" '^\.claude/worktrees/qg-base-sessAAAA/$' "names 에는 있다(사용자 worktree 처럼 다룬다)"
+  assert_file_grep "$ROOT/err" "중첩 레포 \.claude/worktrees/qg-base-sessAAAA/ ${NESTED_TAIL}\$" "사용자 worktree 처럼 중첩 레포로 알린다"
   # 양성 짝 — 같은 이름의 detached 등록 사본은 이 세션 사본으로 건너뛴다.
   rm -rf -- "$S"/review-i1.*
   git -C "$R" worktree remove --force --force "$R/.claude/worktrees/qg-base-sessAAAA"
   git -C "$R" worktree add -q --detach "$R/.claude/worktrees/qg-base-sessAAAA" "$C0" \
     && ok "양성 짝: detached 같은 이름을 등록했다" || no "양성 짝: detached 를 만들지 못했다"
   rdd "$S" --mode session
+  assert_eq "$RC" 0 "양성 짝: rc 0"
   assert_eq "$(field self_state "$OUT")" 1 "양성 짝: self_state: 1"
   assert_file_grep "$S/review-i1.self-state" '^\.claude/worktrees/qg-base-sessAAAA/$' "양성 짝: detached 사본은 건너뛴다"
   assert_file_absent "$ROOT/err" 'worktree' "양성 짝: 알리는 줄 없음"
@@ -1018,7 +1026,7 @@ mk_hostile_nested() {   # mk_hostile_nested <중첩 레포 폴더> <마커 폴�
 }
 
 # 추적 안 되는 중첩 레포는 그 레포 설정이 명령을 돌리거나 링크가 레포 밖 파일을 실을 수 있어 리뷰하지 않는다
-# (AC22) — 그 레포의 명령이 돌지 않고, 레포 밖 글이 diff 에 없고, 이유 줄과 degraded: yes 로 막는다.
+# — 그 레포의 명령이 돌지 않고, 레포 밖 글이 diff 에 없고, 이유 줄과 degraded: yes 로 막는다.
 case_nested_hostile_not_reviewed() {
   echo "[적대 중첩 레포 — 설정의 명령이 돌지 않고 레포 밖 글이 실리지 않는다]"
   mkfix
@@ -1379,6 +1387,53 @@ case_usage() {
   assert_eq "$RC" 2 "range 에 scope-file 없음 rc 2"
 }
 
+copy_is_own() {   # copy_is_own <사본 A> <사본 R> <이름> — A · R 이 리포이고, R 의 origin 이 그 사본의 A 이고, .git 에 견본 경로가 없고, index stat 이 낡지 않았다
+  local a="$1" r="$2" n="$3" url got hits
+  # 사본이 없으면 아래 확인들이 빈 값 · 없는 경로로 통과한다 — 리포인지 먼저 본다.
+  [ -d "$a/.git" ] && [ -d "$r/.git" ] && ok "$n 사본: A · R 이 git 리포다" || no "$n 사본: A 또는 R 이 리포가 아니다"
+  url=$(git -C "$r" remote get-url origin)
+  # url 이 비면 cd "" 가 지금 폴더에 머물러 그 폴더를 origin 으로 견준다 — 비교 전에 따로 실패한다.
+  got=$([ -n "$url" ] && cd "$url" 2>/dev/null && pwd -P)
+  if [ -z "$url" ]; then
+    no "$n 사본: R 의 origin 이 비었다"
+  elif [ -n "$got" ] && [ "$got" = "$(cd "$a" 2>/dev/null && pwd -P)" ]; then
+    ok "$n 사본: R 의 origin 이 그 사본의 A 다"
+  else
+    no "$n 사본: R 의 origin 이 그 사본의 A 가 아니다"; printf '      origin: %s\n      A:      %s\n' "$url" "$a"
+  fi
+  hits=$(grep -rlF -e "$_RD_TPL" -e "$(cd "$_RD_TPL" 2>/dev/null && pwd -P || echo "$_RD_TPL")" "$a/.git" "$r/.git" 2>/dev/null)
+  assert_eq "$hits" "" "$n 사본: A · R 의 .git 에 견본 경로가 없다"
+  git -C "$r" diff-files --quiet && ok "$n 사본: R 에서 diff-files 가 바뀐 파일을 내지 않는다(index stat 이 낡지 않음)" \
+    || no "$n 사본: R 에서 diff-files 가 바뀐 파일을 낸다(index stat 이 낡음)"
+}
+
+# mkfix 가 주는 A · R 은 견본의 사본이다 — 사본끼리, 사본과 견본이 상태를 나누지 않는다.
+# 목록 맨 끝에 두어 앞 케이스들이 견본의 HEAD 를 옮겼는지(커밋) · 작업 트리를 바꿨는지 · worktree 를 등록했는지 ·
+# 로컬 git 설정이나 .git/hooks 를 바꿨는지도 본다.
+case_mkfix_copies_are_isolated() {
+  echo "[mkfix 사본 — 사본끼리 · 견본과 상태를 나누지 않는다]"
+  local a1 r1 c
+  mkfix; a1="$A"; r1="$R"
+  g "$r1" commit -q --allow-empty -m only-in-first
+  c=$(git -C "$r1" rev-parse HEAD)
+  mkfix
+  if git -C "$R" cat-file -e "$c^{commit}" 2>/dev/null || git -C "$A" cat-file -e "$c^{commit}" 2>/dev/null; then
+    no "첫 사본 R 에 더한 커밋이 둘째 사본에 있다"
+  else
+    ok "첫 사본 R 에 더한 커밋이 둘째 사본(A · R)에 없다"
+  fi
+  copy_is_own "$a1" "$r1" 첫
+  copy_is_own "$A" "$R" 둘째
+  assert_eq "$(git -C "$_RD_TPL/A" worktree list --porcelain 2>/dev/null | grep -c '^worktree ') $(git -C "$_RD_TPL/R" worktree list --porcelain 2>/dev/null | grep -c '^worktree ')" \
+    "1 1" "견본 A · R 에 등록된 worktree 는 저 자신 하나다"
+  assert_eq "$(git -C "$_RD_TPL/A" rev-parse HEAD 2>/dev/null) $(git -C "$_RD_TPL/R" rev-parse HEAD 2>/dev/null)" \
+    "$C0 $C0" "견본 A · R 의 HEAD 는 c0 그대로다"
+  assert_eq "$(git -C "$_RD_TPL/A" --no-optional-locks status --porcelain --untracked-files=all 2>&1; git -C "$_RD_TPL/R" --no-optional-locks status --porcelain --untracked-files=all 2>&1)" \
+    "" "견본 A · R 의 작업 트리는 깨끗하다"
+  assert_eq "$(tpl_git_state "$_RD_TPL/A")" "$_RD_GIT_A" "견본 A 의 로컬 git 설정 · hooks 는 지은 때 그대로다"
+  assert_eq "$(tpl_git_state "$_RD_TPL/R")" "$_RD_GIT_R" "견본 R 의 로컬 git 설정 · hooks 는 지은 때 그대로다"
+}
+
 case_session_includes_untracked
 case_binary_attr_not_reviewed
 case_binary_nul_not_reviewed
@@ -1407,7 +1462,6 @@ case_grammar_covers_temp_names
 case_self_state_bound_to_run_dir
 case_unregistered_worktree_folder_disclosed
 case_dir_outside_repo_skips_nothing
-case_registered_worktree_only_not_degraded
 case_excluded_prefix_not_swallowed
 case_name_reconcile_catches_missing
 case_all_excluded_no_pathspec
@@ -1432,4 +1486,5 @@ case_tracked_under_self_dir_reviewed
 case_settings_local
 case_from_subdir
 case_usage
+case_mkfix_copies_are_isolated
 finish
