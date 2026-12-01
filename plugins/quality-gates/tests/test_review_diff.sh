@@ -1415,8 +1415,11 @@ copy_is_own() {   # copy_is_own <사본 A> <사본 R> <이름> — A · R 이 �
   # 사본이 없으면 아래 확인들이 빈 값 · 없는 경로로 통과한다 — 리포인지 먼저 본다.
   [ -d "$a/.git" ] && [ -d "$r/.git" ] && ok "$n 사본: A · R 이 git 리포다" || no "$n 사본: A 또는 R 이 리포가 아니다"
   url=$(git -C "$r" remote get-url origin)
-  got=$(cd "$url" 2>/dev/null && pwd -P)
-  if [ -n "$got" ] && [ "$got" = "$(cd "$a" 2>/dev/null && pwd -P)" ]; then
+  # url 이 비면 cd "" 가 지금 폴더에 머물러 그 폴더를 origin 으로 견준다 — 비교 전에 따로 실패한다.
+  got=$([ -n "$url" ] && cd "$url" 2>/dev/null && pwd -P)
+  if [ -z "$url" ]; then
+    no "$n 사본: R 의 origin 이 비었다"
+  elif [ -n "$got" ] && [ "$got" = "$(cd "$a" 2>/dev/null && pwd -P)" ]; then
     ok "$n 사본: R 의 origin 이 그 사본의 A 다"
   else
     no "$n 사본: R 의 origin 이 그 사본의 A 가 아니다"; printf '      origin: %s\n      A:      %s\n' "$url" "$a"
