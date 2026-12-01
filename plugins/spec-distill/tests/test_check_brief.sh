@@ -193,8 +193,8 @@ python3 "$SCRIPT" gate "$FX/interview-brief-bad-frontmatter.md" >/dev/null 2>&1 
 # 무관하므로 `interview-brief-web-disabled.md`(§4 항목에 URL도 «키»도 없음)를 여기서
 # **고치면 안 된다** — 고치면(«키»를 붙이면) #13이 web 무관하게 항상 통과하게 되고,
 # 그때 skepticism도 URL 요구가 없으므로(N1a) 이 fixture는 web 상태와
-# 무관하게 **항상 green**이 돼 이 F8 자체가 거짓이 된다(반증: 로컬에서 «키» 삽입 실험
-# → F8/AC8 동시 만족 불가능해짐을 확인했다). 그래서 이 fixture는 그대로 둔다.
+# 무관하게 **항상 green**이 돼 이 F8 자체가 거짓이 된다 — «키»를 붙인 fixture 로는
+# F8 과 AC8 을 함께 만족시킬 수 없다. 그래서 이 fixture는 그대로 둔다.
 python3 "$SCRIPT" gate "$FX/interview-brief-web-disabled.md" >/dev/null 2>&1 \
   && no "F8: web 켜짐 상태에서 무키 §4 항목이 통과됨" \
   || ok "F8: web 켜짐 상태에서 무키 §4 항목이 차단됨 (#13, web 무관 불변)"
@@ -202,7 +202,7 @@ python3 "$SCRIPT" gate "$FX/interview-brief-web-disabled.md" >/dev/null 2>&1 \
 # AC8: 유일한 완화 대상은 #12(landscape_present)의 sentinel 경로뿐이다 —
 # §4 인용/URL 요구도, §5 verdict URL 요구도 존재하지 않아 완화할 게 없다. 그래서
 # AC8은 web-disabled.md가 아니라 그 실제 완화 경로를 시험하는 sentinel-only.md로 확인한다
-# (U3-T8 블록과 같은 사실을 다른 이름 아래 한 번 더 고정 — AC8은 역사적 라벨로 남긴다).
+# (U3-T8 블록과 같은 사실을 AC8 이름 아래 한 번 더 고정한다).
 DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 python3 "$SCRIPT" gate "$FX/interview-brief-sentinel-only.md" >/dev/null 2>&1 \
   && ok "AC8: web 비활성 시 §4 sentinel 경로가 완화된다 (#12, 유일한 완화)" \
   || no "AC8: web 비활성 시 sentinel 경로가 완화돼야 한다"
@@ -391,7 +391,7 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-copied-audit.md" 2>/dev/null)
 # R12: `skepticism`에도 §5 URL 요구가 없어 kill switch로 완화되는 **단독 서브커맨드가
 # 하나도 없다** — `landscape-keys`도 `skepticism`도 아니다(main()에 서브커맨드별 advisory
 # 분기가 없다). 유일한 완화 지점은 `gate()` 내부 `landscape_present`(#12)뿐이고
-# 그건 이미 R10이 확인한다. 여기서는 skepticism 단독 호출이 이제 **kill switch와
+# 그건 이미 R10이 확인한다. 여기서는 skepticism 단독 호출이 **kill switch와
 # 무관**함을 확인한다 — 두 실행의 출력이 같고, 어느 쪽도 advisory를 내지 않는다.
 out_off="$(DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 python3 "$SCRIPT" skepticism "$FX/interview-brief-no-landscape.md" 2>&1)"
 out_on="$(python3 "$SCRIPT" skepticism "$FX/interview-brief-no-landscape.md" 2>&1)"
@@ -1402,8 +1402,8 @@ tri_normal="$(grep '^TRI' <<<"$tri_report" | grep 'normal' | cut -f4)"
 
 # ── 경계 매처의 관대함 ──────────────────────────────────────────────────────
 # `START_RE` 에 제목을 요구하면 `## 6. 참고 자료` 같은 줄이 시작 후보에서 빠진다. 그 줄은
-# 사람에게도 「6번 절」로 읽히고, 예전 `check_verbatim_coverage.SECTION6_RE` 는 실제로 그것을
-# §6 시작으로 골랐다 — 좁히면 「모호(red)」가 「조용한 불일치」로 되돌아간다. 펜스 축만
+# 사람에게도 「6번 절」로 읽혀 §6 시작 후보로 남아야 한다 — 좁히면 그 줄이 후보에서 빠져
+# 「모호(red)」 대신 「조용한 불일치」가 난다. 펜스 축만
 # 흔드는 mutation 은 이 제목 축을 못 본다(아래 짝이 없으면 제목을 요구하도록 좁혀도 스위트가 그대로 통과한다).
 # **양성(매치해야) + 음성(매치하면 안 됨) 짝**이라 넓히는 방향의 변이도 잡힌다.
 SR_ERR="$(mktemp -t sdSRerr)"
@@ -1910,14 +1910,15 @@ p.write_text(s,encoding="utf-8")'
   && ok "V2-②(선두 OQ): 줄 중간의 OQ9 언급은 결정 선언이 아니다 — 그것을 가리키는 연결은 red" \
   || no "V2-②(선두 OQ): 줄 중간 언급이 결정을 선언했다 (rc=$V2RC)"
 
-# 회귀 — 선두 OQ 판정이 강조 표기(`**OQ1**`)를 못 읽던 결함. 옛 `LEADING_OQ_RE =
-# re.compile(r"(OQ\d+)\b")`를 `.match()`로 쓰면 줄이 `*`로 시작할 때 위치 0에서 매치가 실패해
-# `_leading_oq`가 None을 반환했다 — §3 을 `- **OQ1**: …`로 쓰는 실제 brief(레포 실측:
+# 회귀 — 선두 OQ 판정은 강조 표기(`**OQ1**`)된 줄도 선두로 읽는다. `LEADING_OQ_RE` 는
+# `.match()` 로 쓰이므로 선두의 강조 마커(`*` · `_` · `` ` ``)를 먼저 건너뛰는 꼴이다 — 건너뛰지
+# 않으면 줄이 `*`로 시작할 때 위치 0에서 매치가 실패해 `_leading_oq`가 None을 낸다. 그러면
+# §3 을 `- **OQ1**: …`로 쓰는 brief(실례:
 # `docs/archive/interview/2026-07-26-qg-impact-driven-qa-runtime-interview.md:155`)에서
-# ③의 forward 순회가 그 줄을 건너뛰어 `→ 근거 RC3`를 지워도 green이었다.
-# §0·§3 이 둘 다 강조돼 있으면 반대로 `_declared_decisions`가 OQ1을 못 찾아 ②가
-# 거짓 「결정 목록에 없다」red를 냈다. 고침: `LEADING_OQ_RE = re.compile(r"^[*_\`]*\s*(OQ\d+)\b")`
-# — 선두의 강조 마커만 건너뛰고, 줄 중간 상호참조(xref 셀)는 여전히 선두가 아니다.
+# ③의 forward 순회가 그 줄을 건너뛰어 `→ 근거 RC3`를 지워도 green이 되고,
+# §0·§3 이 둘 다 강조돼 있으면 `_declared_decisions`가 OQ1을 못 찾아 ②가
+# 거짓 「결정 목록에 없다」red를 낸다. 건너뛰는 것은 선두의 강조 마커뿐이라
+# 줄 중간 상호참조(xref 셀)는 여전히 선두가 아니다.
 v2mut boldnobackref 'import sys,pathlib
 p=pathlib.Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
 old="- OQ1: 인증 뷰의 캐시 전략 → 근거 RC3\n"
