@@ -1681,6 +1681,24 @@ class TestSameNameManyRemotes(_Fixture):
         self.assertIn("local-fresh-token", _block(text, "#### 의도 문서 " + FAR_DOC))
         self.assertIn(FOLDED, _block(text, ot.HEAD_WORK))
 
+    def test_one_remote_ahead_other_behind(self):
+        """origin 사본은 로컬보다 앞섬 · upstream 사본은 뒤처짐 — 로컬 끝은 origin 사본에 들어 있어 원격 후보를
+        만들지 않는다. origin 사본 줄 하나(표시 없음)이고 upstream 끝의 옛 글은 없다."""
+        repo, shas = self._fresh()
+        up, local = self._stale_upstream(repo, shas)
+        ahead = _commit_off(repo, local, {"z.txt": "z\nup\nlocal-fresh-token\nahead-line\n"}, 52)
+        _far_local(repo, ahead, local)
+        _run(repo, "update-ref", "refs/remotes/upstream/feature/far", up)
+        text = _collect(repo, names={"z.txt"})["text"]
+        heads = self._far_heads(text)
+        self.assertEqual(len(heads), 1, heads)
+        self.assertTrue(heads[0].startswith("### origin/feature/far · %s · " % ahead[:7]), heads)
+        self.assertNotIn(MARK, text)
+        self.assertNotIn(STALE_PLANT, text)
+        self.assertIn("+ahead-line", _block(text, "#### 겹치는 파일 z.txt"))
+        self.assertIn("같은 이름의 원격 사본 2개를 로컬 브랜치와 한 작업으로 묶었다",
+                      _block(text, ot.HEAD_WORK))
+
     def test_local_equals_one_remote_other_diverged(self):
         """로컬 == origin 사본 · upstream 사본은 갈라짐(로컬 끝은 리뷰 범위 밖) — 원격 후보를 만들지 않는다."""
         repo, shas = self._fresh()
