@@ -824,6 +824,54 @@ class LiveAgent(Repo):
         self.assertNotIn("agent 없음", p.stdout)
 
 
+class RemoteRows(Repo):   # E3 계획 2 AC10 · AC14 — 경로 칸이 `<서버>:<경로>` 인 줄(설계 §2.4)
+    FAR = "srv1:/home/u/r/wt/a1"
+    add_wt = Resources.add_wt
+
+    def test_remote_rows_are_added_and_dropped(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        rc, out = self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원",
+                           "--cells", "worktree · %s · A1 · 계획 · t" % self.FAR)
+        self.assertEqual(rc, 0, out)
+        rc, out = self.cli("add", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
+                           "--cells", "plan-a1 · A1 · 계획 · %s · t" % self.FAR)
+        self.assertEqual(rc, 0, out)
+        m = L.load(self.w, RM)
+        self.assertEqual([r["경로"] for r in m["자원"]], [self.FAR])
+        self.assertEqual([r["worktree"] for r in m["살아 있는 agent"]], [self.FAR])
+        self.assertIn(self.FAR, self.cli("resources", "--roadmap", RM)[1])
+        self.assertEqual(self.cli("live-agent", "--roadmap", RM, "--epic", "A1", "--work", "계획")[0], 0)
+        self.assertEqual(self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "자원",
+                                  "--where", "경로=" + self.FAR)[0], 0)
+        self.assertEqual(self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
+                                  "--where", "이름=plan-a1")[0], 0)
+        m = L.load(self.w, RM)
+        self.assertEqual((m["자원"], m["살아 있는 agent"]), ([], []))
+
+    def test_cleanup_never_touches_this_machine_for_a_remote_row(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        p = self.add_wt("wt-far", "feature/a1")   # 이 기계의 진짜 worktree — 원격 줄의 경로 부분과 같은 글자
+        far = "srv1:%s" % p
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원",
+                 "--cells", "worktree · %s · A1 · 계획 · t" % far)
+        for extra in ((), ("--roadmap", RM)):
+            rc, out = self.cli("cleanup-check", *extra, "--path", far)
+            self.assertEqual(rc, 2, out)
+            self.assertIn("worktree 가 아니다", out)
+            self.assertNotIn("지워도 된다", out)
+        rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", far)
+        self.assertEqual(rc, 2, out)
+        self.assertTrue(p.is_dir())
+        self.assertIn(str(p.resolve()), sh(self.w, "worktree", "list", "--porcelain"))
+        self.assertEqual([r["경로"] for r in L.load(self.w, RM)["자원"]], [far])   # 줄은 drop 이 뺀다
+        # 양성 대조 — 같은 worktree 를 이 기계의 경로로 주면 지운다(위 단언이 「아무것도 안 지우는 명령」 을 잰 것이 아니다)
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원",
+                 "--cells", "worktree · %s · A1 · 계획 · t" % p)
+        rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(p.exists())
+
+
 class Audit(unittest.TestCase):
     def test_handoff_section_and_after_review(self):
         body = ("## 요약\n\n가\n\n## 통합 리뷰 인계\n\n- 이 PR 이 고침: x\n- R3 이 고침: y\n\n## 기타\n\n"
