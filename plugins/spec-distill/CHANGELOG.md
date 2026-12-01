@@ -1,10 +1,20 @@
 # Changelog
 
-## [11.0.1] — 2026-12-01
+## [11.1.1] — 2026-12-01
 
 ### Changed
 - 「사람에게 쓰는 글」 공통 지침을 SKILL.md 마다 복사해 두지 않는다. 진입 skill 의 사전 검사 줄이 `references/plain-language.md`(공통 원본의 링크)를 읽어 감시줄 앞에 싣는다 — 실리는 글은 전과 같다. 지침 파일을 읽지 못하면 그 자리에 알림 한 줄을 내고 skill 은 계속 돈다.
 - reviewing-brief 를 새 세션에서 따로 부르면 지침이 실리지 않는다(사전 검사 줄이 없는 skill 이다).
+
+## [11.1.0] — 2026-12-01
+
+호출 이름(slash 명령 · skill 이름)은 그대로다.
+
+### Removed
+- `state_path.py interview-state` 하위 명령 — 9.3.4 가 한 판 동안 다시 받던 옛 이름이다. 이제 모르는 하위 명령으로 rc 2 다. 대신 `context-state` 를 쓴다.
+- `repo_defaults.py get interview_dir` · `check-path interview_dir` 의 인자 — 같은 까닭으로 지웠다. 이제 잘못된 인자로 rc 2 다. 대신 `intent_dir` 를 쓴다.
+- 두 옛 이름이 내던 알림 한 줄(「… 옛 이름이다 — 새 이름은 … 다」)과 옛 키 인자의 출처 줄.
+- 설정 파일(`.devbrew.md`)의 옛 키 `interview_dir` 는 그대로 읽는다. 옛 종류 글자 · 옛 꼴 파일 이름을 읽는 길도 그대로다.
 
 ## [11.0.0] — 2026-12-01
 
