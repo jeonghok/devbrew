@@ -415,6 +415,7 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 - #347 머지 · 2026-11-29 · #347(끄기 변수 은퇴)이 main 에 머지(6fa65b2a, 03:32) — #352 는 main 을 합치고(removed-tests 양쪽 줄 · 은퇴 변수 grep) 머지 전 대조를 다시 돈다 · PR 5b 표 다시 읽기(읽은 담당자 A) 시작
 - 계획 검토 · 2026-11-29 · PR 5b 계획(docs/superpowers/plans/2026-11-29-test-prune-qg-b.md · 7415acaa · 과제 17)을 지휘자가 읽었다 — 설계에 없던 결정 후보 K1–K14(끝낸 5b 미룸 행 지움 · spec-distill 두 파일은 쓸기 밖 · 준비만 바꾸는 보안 범위는 이름 · 결과 대조 · 준비물마다 사본 격리 확인 · 진입점 둘 · 표 밖 1 지움도 기록 줄 · 실패 메시지까지 쓸기 · msgnorm 비교 · 5b 승인 줄 차례 · plain_readme 정리 · 시간은 11개만 · #352 전이면 멈춤)는 승인 표와 앞 PR 선례 · docs/testing.md 안의 구현 선택이라 사용자에게 묻지 않았다. 구현은 #352 머지 뒤 띄운다(과제 1 이 #352 관문)
 - 판정 표 승인 · 2026-11-29 · PR 4a(spec-distill 정리 — 시간 · 구조 · 받은 것 23행) 「승인 (권장)」 — 표는 지휘 상태 폴더 files/relay/E4/table-pr4a-final.md(다시 읽은 담당자 B 의 「PR 4a」 절 · 원문 table-pr4-a.md · table-pr4-b.md, 서로 다른 하위 agent). PR 4 는 셋으로 나눔(4a · 4b-1 지우기 · 합치기 · 4b-2 넷째 줄 — 4b 가 56행이라 한 번에 읽기에 커서, 지휘자 결정). 함께 정함: 4a-4 team_write 「둠 (권장)」 · 4a-8 dispatch_profile_inline 「B안: bash both + zsh only·none (권장)」 · 20초 미만 셋(conducting_loop · conducting_reference · interview_raw_source_entry) 「글자만 넷째 줄로 (권장)」 — 구조는 미룸 그대로, 글자 핀은 4b-2. #337 이유 문장 열넷 목록은 앞단 지휘 세션이 닫혀 PR #335 본문에서 옮김(files/relay/E4/pr4-337-list.md)
+- 계획 검토 · 2026-11-29 · PR 4a 계획(docs/superpowers/plans/2026-11-29-test-prune-spec-distill.md · 385a3982e · 과제 17)을 지휘자가 읽었다 — 설계에 없던 결정 후보 K1–K19(K1 4a-7 의 보안 변이 · K2 4a-8 B안의 범위 · K3 zsh 가 없는 기계 · K4 새 복사 준비물의 사본 확인 · K5 4a-17 의 글 차례 · K6 4a-21 에서 옮기는 것 · K7 이력 꼬리표 쓸기의 범위 · K8 설계문서 `## 미룸` 의 M6 행 · K9 설계 §5 의 락 여덟 · K10 변이 자리 · K11 4a-5 에서 묶을 보조 python · K12 4a-6 의 꼴 · K13 4a-7 의 캐시 열쇠 · K14 4a-3 의 「실패를 먼저 보는 변이」 · K15 기본 TMPDIR 한 바퀴 · K16 설계문서 합침의 같은 날 줄 · K17 4a-14–16 의 꼴 · K18 4a-12 의 사본 · K19 #355 · mail-retire 관문)는 모두 승인 표 · 앞 PR 선례 안의 구현 선택이라 사용자에게 묻지 않았다. removed-tests 는 4a-1(공유 락 여덟 루프) · 4a-8(빼는 Z 칸) 두 줄만 · M6 미룸 행은 받는 곳이 `E4 PR 4` 로 시작하는 행 하나만 고른다(385a3982e)
 
 ## 판정
 
@@ -614,6 +615,7 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 - Ruling: 4a-8 의 z_shapes 도우미를 받음.
 - Ruling: 4a-10 의 inv 상위집합과 objects 걸러내기는 그대로(쓰지 않는 구현 대비 금지).
 - Ruling: 4a-21 의 rc 단언을 되살림(그러지 않으면 부분 확인이 사라짐).
+- Ruling: 4a-6 은 계획 K12(한 파일 함수는 얇은 감싸개로 남긴다)와 달리 감싸개 둘(`ac8_scan` · `ac12_prose_scan`)을 지움(a8e569baa) — 부르는 곳 0 · `shared/tests/fixtures/docreview/cases_ask.sh:326` 은 `^AC8_READ_ONLY=` 만 읽는다 — 틀리면 단일 파일 스캐너를 부르는 새 테스트가 `_many` 를 감싸 다시 쓴다(비용 작음).
 - Ruling: AC9 의 test_review_hook_removed.py:97 은 c7b4f580 에 핀된 역사 기록 — 표 밖이라 고치지 않음.
 - Ruling: 판 꼬리는 이력으로 보고 덜어 냄 · 81b0c9b 는 재현 명령 입력이라 둠 · 「I-1 형 회귀」 는 제품 이름이라 둠.
 - Ruling: 마지막 고침 둘(주석 한 줄 · 미룸 한 행)은 따로 리뷰하지 않음 — 마지막 전체 리뷰가 덮음.
