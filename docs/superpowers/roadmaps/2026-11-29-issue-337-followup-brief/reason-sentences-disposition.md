@@ -26,11 +26,11 @@
 | 1 | `skills/context-build/SKILL.md:209` | 되묻기는 직전 답에 기대므로 묶지 않는다 | `tests/test_open_research.sh:68` | 남김 — 지시가 섞임 | 둔다 |
 | 2 | `skills/context-build/references/finishing.md:108` | 원문 보존은 \*\*관례가 아니라 요구\*\*입니다 | `tests/test_conducting_interview_stage.sh:1119` | 남김 — 범위 | 둔다 |
 | 3 | `skills/context-build/references/finishing.md:145–146` | 상한 도달 · 판정 상한 도달 · 포화 판정 · 사용자 종료 · 모델 판단으로 건너뜀 줄이 사건 순간 거기 쌓였습니다 | `tests/test_saturation_reference.sh:197`(이유 구절) · `:121`(같은 문장의 지시 앞부분) | 남김 — 범위 | 둔다 |
-| 4 | `skills/context-build/references/finishing.md:243` | 세션을 넘겨 따로 부른 리뷰는 끝난 결과물이라 고치지 않는다 | `tests/test_first_cell_finishing.sh:106` · `:154` | 남김 — 지시가 섞임 | 둔다 |
+| 4 | `skills/context-build/references/finishing.md:243` | 세션을 넘겨 따로 부른 리뷰는 끝난 결과물이라 고치지 않는다 | `tests/test_first_cell_finishing.sh:106` · `:154` · `:155` | 남김 — 지시가 섞임 | 둔다 |
 | 5 | `skills/context-build/references/finishing.md:431` | 줄만 지우고 audit 을 그대로 두면 그 skill 의 진입 게이트가 옛 audit 으로 구조 게이트를 돌려 나눈 일은 다시 막힌다 | `tests/test_end_gates.sh:222` | 남김 — 범위 | 둔다 |
 | 6 | `skills/context-build/references/finishing.md:434` | 줄 하나만 지우면 남은 줄 때문에 진입 게이트가 다시 막는다 | `tests/test_end_gates.sh:224` | 남김 — 범위 | 둔다 |
 | 7 | `skills/context-build/references/finishing.md:437` | 이 질문은 B-A 가 표지를 푼 뒤라 질문 재료 펜스를 돌리지 않고 | `tests/test_end_gates.sh:233` | 남김 — 지시가 섞임 | 둔다 |
-| 8 | `skills/context-build/references/finishing.md:501` · `skills/intent-sync/SKILL.md:1069` · `skills/reviewing-brief/SKILL.md:740` | 렌더 첫 줄의 끝 문구(이상 없음 · 경고 없음 · 경고 K개)는 문서 리뷰 엔진 몫의 결론이다 | `tests/test_plain_gate_templates.sh:134`(세 파일에 한 번씩 있는지 센다) | 남김 — 범위 | 둔다 |
+| 8 | `skills/context-build/references/finishing.md:501` · `skills/intent-sync/SKILL.md:1069` · `skills/reviewing-brief/SKILL.md:740` | 렌더 첫 줄의 끝 문구(이상 없음 · 경고 없음 · 경고 K개)는 문서 리뷰 엔진 몫의 결론이다 | `tests/test_plain_gate_templates.sh:134`(글자를 정하는 줄) · `:136`–`:138` · `:142`(세 파일에 한 번씩 있는지 세는 줄) | 남김 — 범위 | 둔다 |
 | 9 | `skills/intent-sync/SKILL.md:251` | seed 는 긴 초안을 깎아 만들고 긴 초안도 가린 글로 쓰므로 seed 에도 가린 글만 간다 | `tests/test_framing_raw_source.sh:147`(이유 구절) · `:145` · `:219`(「seed 에도 가린 글만 간다」 보장과 그 변이) | 걷음 | 둔다 — 비밀값 가리기 문단 |
 | 10 | `skills/intent-sync/SKILL.md:331` | (does not — cannot 이 아닙니다. | `plugins/quality-gates/tests/test_governance_no_capability_caps.sh:344` | 남김 — 범위 | 둔다 |
 | 11 | `skills/intent-sync/SKILL.md:607` | 않으면 매 라운드 같은 자리에서 막힙니다 | `tests/test_framing_raw_source.sh:36–44`(문단을 통째로 박은 핀) · `:143–144` | 남김 — 범위 | 둔다 |

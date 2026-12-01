@@ -3662,7 +3662,7 @@ Sources:
 - E1 · plugins/spec-distill/scripts/repo_defaults.py 줄 658(옛 키 인자를 새 키로 바꾸는 갈래) · CLAUDE.md 줄 24 · plugins/quality-gates/tests/test_governance_no_capability_caps.sh 줄 223–224 — RC125 · RC127 · RC22 · RC45
 - E2 · plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md 줄 3 · 줄 103 · plugins/spec-distill/references/proceed-gate.md 줄 100 · plugins/spec-distill/tests/test_finish_pr_merge.sh 줄 68 — RC10 · RC243 · RC233
 - E3 · plugins/spec-distill/agents/coverage-mapper.md 줄 66 — RC99 · RC80 · RC81(뒤 둘은 줄을 다시 열지 않았다 — 기록 파일의 확인 줄에 기댄다)
-- E4 · plugins/spec-distill/skills/context-build/references/finishing.md 줄 108 · plugins/spec-distill/tests/test_stage_prose_trim.sh 줄 158 — RC15 · RC54
+- E4 · 결정 — 경로 예약 없음(이유 문장 열넷은 모두 둔다 · 문장마다의 자리와 무는 테스트 줄은 로드맵 폴더의 reason-sentences-disposition.md)
 - E5 · plugins/spec-distill/skills/epic-conductor/SKILL.md 줄 73 — RC176 · RC37 · RC83(뒤 둘은 줄을 다시 열지 않았다)
 - E6 · shared/codex/codex_jsonl.py 줄 27 · 사본 셋(plugin-audit · quality-gates · spec-distill 의 scripts 폴더) — RC198 · RC42 · RC108(뒤 둘은 줄을 다시 열지 않았다)
 - E7 · shared/tests/test_check_deps.sh 줄 68 — RC187 · RC60(뒤는 줄을 다시 열지 않았다)
