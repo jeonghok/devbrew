@@ -146,7 +146,7 @@ cat > "$TARGET" <<'T'
 # `|| [ -n "$_line" ]` 는 장식이 아니다: payload 는 `printf '%s'` 로 와서 **끝에 개행이
 # 없고**, 그 가드가 없으면 마지막(=유일한) 줄이 통째로 버려져 A10 이 조용히 RED 다
 # 〔/bin/sh · dash · ksh 셋 다 실측〕. 리포의 같은 관용구:
-# plugins/spec-distill/tests/test_seed_agents.sh:173
+# plugins/quality-gates/scripts/review-diff.sh:388
 echo "TARGET-RAN"
 while IFS= read -r _line || [ -n "$_line" ]; do printf '%s\n' "$_line"; done
 T

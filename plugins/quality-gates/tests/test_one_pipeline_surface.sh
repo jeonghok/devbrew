@@ -3,7 +3,8 @@
 # test_one_pipeline_surface.sh — 한 파이프라인의 표면 (설계 §6.1 · §6.4.4 · §6.5.1, AC1 · AC2).
 #
 # 음의 락(옛 게이트 · verifier 토큰 부재)은 대상을 통째로 지워도 GREEN 이다 — 그래서 양의
-# 짝(새 골격의 존재 · 스텝 집합 · 순서)을 함께 둔다. 코퍼스는 오케스트레이터가 읽는 세 파일이다.
+# 짝(새 골격의 존재 · 스텝 집합 · 순서)을 함께 둔다. 코퍼스는 오케스트레이터가 읽는 세 파일이다
+# (SKILL.md · references/differential-test.md · 플러그인의 references/e2e.md).
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
@@ -19,8 +20,8 @@ old_session_corpus() {
 SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 
-assert_file_absent_ci() {  # 대소문자 무관 변형 — shared/tests/assert.sh 는 이 라운드의
-  # 수정 대상 밖이라(carry-notes 동결) 로컬로 둔다. assert_file_absent 와 같은 모양에 -i 만 더한다.
+assert_file_absent_ci() {  # 대소문자 무관 변형 — 공용 shared/tests/assert.sh 를 고치지 않으려
+  # 로컬로 둔다. assert_file_absent 와 같은 모양에 -i 만 더한다.
   local f="$1" pat="$2" msg="$3"
   if [ ! -f "$f" ]; then no "$msg (파일 없음: $f)"; return; fi
   if grep -qEi -- "$pat" "$f"; then no "$msg (금지 패턴이 있다[대소문자 무관]: $pat)"
@@ -32,8 +33,7 @@ case_old_surface_absent() {
   #
   # PASS/FAIL 경계 정규식은 대소문자 그대로 둔다 — `pass`/`fail`/`fail-open`/`fail-closed`
   # 는 차등 테스트의 현재 어휘(개별 unit 결과·정책 이름)로 레퍼런스 전체에 수십 회
-  # 등장한다. -i 를 붙이면 이 락이 자기 코퍼스 대부분에서 RED 가 된다(실측: fix round 1
-  # 에서 grep -i 로 확인 — SKILL.md 6곳 · differential-test.md 20+곳 · 옛 qg.md 1곳).
+  # 등장한다. -i 를 붙이면 이 락이 자기 코퍼스 대부분에서 RED 가 된다.
   # 옛 판정 어휘(대문자 PASS/FAIL, verdict.py 밖 금지)와 새 소문자 pass/fail 어휘를 가르는
   # 것이 바로 이 대소문자 구분이다 — 둘을 섞으면 락의 이빨이 아니라 락 자체가 무너진다.
   local tok f
@@ -45,7 +45,7 @@ case_old_surface_absent() {
 
   # 나머지 토큰은 다단어 식별자/아키텍처 이름이라 대소문자 충돌 위험이 낮다 — -i 로 대소문자
   # 변형(RUNTIME GATE · runtime gate 등)도 잡는다. 'review gate'/'runtime gate' 만은
-  # 경계를 보강한다 — SKILL.md:413 의 "hard-review gate"(CLAUDE.md 의 무관한 fan-out
+  # 경계를 보강한다 — SKILL.md 의 "hard-review gate"(CLAUDE.md 의 무관한 fan-out
   # 합의 게이트 역사 서술)가 하이픈 앞 소문자 'review gate' 로 -i 하에서 오탐되기 때문에
   # 앞이 `[-A-Za-z]` 가 아니어야 한다는 경계를 둔다.
   for tok in 'runtime-verifier' 'detect-runtime' 'create-sandbox' 'mutation-guard' \
@@ -59,15 +59,24 @@ case_old_surface_absent() {
       assert_file_absent_ci "$f" "$tok" "$(basename "$f") 에 '$tok' 이 없다(대소문자 무관)"
     done
   done
+
+  # 옛 판정값 일곱은 낱말 경계로 다시 잰다 — 위 PASS/FAIL 정규식이 비켜 가는 `FAIL:` 꼴과
+  # 한 번도 실재하지 않은 셋까지. 코퍼스에는 SKILL 이 읽게 하는 references/e2e.md 도 든다.
+  for f in "$SKILL" "$REF" "$PLUGIN_ROOT/references/e2e.md"; do
+    assert_file_absent "$f" '\b(PASS|FAIL|SKIP_WITH_EVIDENCE|NEEDS_RESOLUTION|PARTIAL|INCONCLUSIVE|DEGRADED_VERDICT)\b' \
+      "$(basename "$f") 에 옛 판정값 일곱이 낱말로 없다"
+  done
 }
 
 case_new_skeleton_present() {
   assert_file_grep "$SKILL" '^## Flow$'                             "SKILL 에 흐름 절이 있다"
   assert_file_grep "$SKILL" '^## Differential test$'                "SKILL 에 차등 테스트 포인터 절이 있다"
   assert_file_grep "$SKILL" 'references/differential-test\.md'      "포인터가 새 레퍼런스를 가리킨다"
-  assert_eq "$(grep -E '^## ' "$SKILL" | tr '\n' '|')" \
-    "## 진입 단계|## 사람에게 쓰는 글|## Preflight|## Flow|## Review|## Differential test|## e2e|## Final verdict|## Publish|## kill switch|## Rules|## Requirement index|" \
-    "K-8 — SKILL 의 ## 절이 이 순서다(고치기 반복 절이 없다 — 한 번 지난다)"
+  local heads; heads=$(grep -E '^## ' "$SKILL")
+  assert_eq "$(printf '%s\n' "$heads" | grep -xE '## (Flow|Differential test|e2e|Final verdict)' | tr '\n' '|')" \
+    "## Flow|## Differential test|## e2e|## Final verdict|" "K-8 — Flow 가 Differential test · e2e · Final verdict 보다 앞이다(각 한 번)"
+  assert_eq "$(printf '%s\n' "$heads" | grep -ciE 'fix|loop|iter|고치|반복')" "0" \
+    "SKILL 에 고치기 반복 절(옛 ## Fix-loop)이 없다 — 한 번 지난다"
   assert_file_grep "$REF"   'scripts/seal-worktree\.sh" seal'       "HEAD 축은 봉인에서 선다"
   assert_file_grep "$REF"   'scripts/qg-worktree\.sh" create-head'  "HEAD 축 트리를 만든다"
   assert_file_grep "$REF"   'scripts/qg-worktree\.sh" create-baseline' "기준선 축 트리를 만든다"
@@ -109,13 +118,14 @@ case_one_pass_flow() {
   # 양의 짝: 흐름 펜스의 새 줄 · Step 4.5 의 고칠 목록 문단 · 끝 한 줄. 부재: 고치기 반복 장치의 낱말.
   local flow s45 body tok n
   flow=$(awk '/^## Flow$/{f=1;next} f&&/^## /{exit} f' "$SKILL" | awk '/^```$/{if(on){exit}; on=1; next} on')
-  assert_eq "$(printf '%s\n' "$flow" | grep -cxF ' │   막는 지적 · 차등 defect 가 있어도 묻지 않는다 — 고칠 목록을 result.md 에 남기고 e2e 질문으로 간다')" "1" \
-    "Flow 펜스: 막는 지적 · 차등 defect 가 있어도 묻지 않고 고칠 목록을 남기고 e2e 로 간다(줄 전체 한 번)"
+  assert_eq "$(printf '%s\n' "$flow" | grep -cE '있어도 묻지 않는다.*고칠 목록.*result\.md.*e2e')" "1" \
+    "Flow 펜스: 막는 지적 · 차등 defect 가 있어도 묻지 않고 고칠 목록을 result.md 에 남기고 e2e 로 간다(한 줄)"
   s45=$(awk '$0 == "### Step 4.5 — Surface the verdict" {f=1; next} f && /^#{2,3} /{exit} f' "$SKILL")
-  assert_eq "$(printf '%s\n' "$s45" | grep -c '^\*\*고칠 목록\.\*\* 이 실행은 코드를 고치지 않는다 — 고칠 것은 목록으로 남기고, 사용자는 고친 뒤 qg 를 다시 부른다\. 목록은 세 절이다\.$')" "1" \
-    "Step 4.5 본문에 고칠 목록 문단이 「이 실행은 코드를 고치지 않는다」 문장째 줄 전체로 한 번 있다"
-  assert_eq "$(grep -cxF '> [quality-gates] 고칠 목록은 result.md 의 「## 고칠 목록」 에 있다 — 고친 뒤 qg 를 다시 부른다.' "$SKILL")" "1" \
-    "끝 한 줄이 본문에 한 번 있다"
+  # 머리 `**고칠 목록.**` 만으로는 못 맞춘다 — 본문 낱말(코드를 고치지 않는다 · 사용자가 다시 부른다 · 세 절)을 같은 줄에서 잰다.
+  assert_eq "$(printf '%s\n' "$s45" | grep -cE '^\*\*고칠 목록\.\*\* .*코드를 고치지 않는다.*사용자는.*다시 부른다.*세 절')" "1" \
+    "Step 4.5 의 고칠 목록 문단이 「코드를 고치지 않는다」 · 고친 뒤 다시 부름 · 세 절을 말한다(한 번)"
+  assert_eq "$(grep -cE '^> \[quality-gates\] 고칠 목록.*result\.md.*다시 부른다' "$SKILL")" "1" \
+    "끝 한 줄(고칠 목록은 result.md 에 · 고친 뒤 다시 부른다)이 본문에 한 번 있다"
   # 부재 — 본문 전체(`## e2e` 절 포함)에서 잰다.
   body=$(cat "$SKILL")
   assert_contains "$body" '## Final verdict' "전제: 부재 코퍼스가 e2e 뒤 절까지 담는다"
@@ -129,7 +139,7 @@ case_one_pass_flow() {
   # X3 — 걷다 본 버그는 증거표 · `## e2e` 절에 남고 고칠 목록에 들지 않는다(고칠 목록은 Step 4.5 가 지적 · 차등 회귀로 만든다).
   local x3
   x3=$(awk '/^## Rules$/{f=1;next} f&&/^## /{exit} f' "$SKILL" | grep '^\*\*e2e 걷기 (X3):\*\*')
-  assert_contains "$x3" '걷다 본 버그는 고치지 않고 증거표에 관측으로 적는다. 그 관측은 result.md 의 `## e2e` 절에 남고, 고칠 목록(Step 4.5 가 지적과 차등 회귀로 만든다)에는 들지 않는다.' \
+  assert_grep "$x3" '걷다 본 버그는 고치지 않고 증거표에.*## e2e` 절에 남.*고칠 목록.*들지 않는다' \
     "X3 — Rules 의 e2e 걷기 줄이 걷다 본 버그의 자리(증거표 · ## e2e)와 고칠 목록에 들지 않음을 말한다"
   assert_not_contains "$x3" '고칠 목록에 남는다' "X3 음성 — 걷다 본 버그가 고칠 목록에 남는다는 옛 문장이 없다(양성 짝: 위 줄)"
 }

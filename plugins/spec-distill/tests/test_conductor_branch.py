@@ -18,13 +18,13 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, rm  # noqa: E402
+from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepoCopy, copy_repo, rm  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_state as cs  # noqa: E402
 from state_path import state_root  # noqa: E402
 
 
-class Fixture(StateRepo):
+class Fixture(StateRepoCopy):
     def test_two_roadmaps_are_found_and_staged(self):
         out = subprocess.run([sys.executable, str(SCRIPTS / "roadmap_status.py"), "--json", rm(ALPHA)], cwd=str(self.w),
                              env=ENV, capture_output=True, encoding="utf-8").stdout
@@ -53,13 +53,60 @@ class Fixture(StateRepo):
         self.assertEqual(self.rc("merge-base", "--is-ancestor", "trunk", "feature/a1"), 0)
         self.assertEqual(self.rc("merge-base", "--is-ancestor", "feature/a1", "trunk"), 1)   # 양성 대조 — rc 가 실제로 갈린다
 
+    def test_copies_keep_their_own_remote_and_no_template_path(self):
+        """한 번 지어 복사하는 진입점(copy_repo · StateRepoCopy) — 사본마다 원격은 그 사본의 bare 레포이고, 사본의 어느 파일에도 견본 경로가 없고,
+        작업 폴더 지문이 두 번 같다. 원격 주소는 `file://` 꼴(StateRepo)과 경로 꼴(지휘 원장 Repo) 둘 다 고친다.
+        케이스의 견본 아래 Path 속성은 링크를 푼 꼴로 적혀도 사본 아래로 옮겨지고, 케이스의 push 는 견본 원격에 닿지 않는다."""
+        self.assertEqual((self.w.parent, self.o.parent), (self.t, self.t))     # 케이스의 속성 경로가 견본이 아니라 이 사본 아래다
+        tpl_refs = self.refs(repo=self._tpl / "o.git")
+        tpl = self.t / "tpl"
+        copy_repo(self._tpl, tpl)
+        self.claim(repo=tpl / "w")
+        CB.ensure(tpl / "w", rm(ALPHA), SID)                                     # 견본에 표지 · 상태 브랜치 · 기계 상태를 둔다
+        a, b = self.t / "a", self.t / "b"
+        copy_repo(tpl, a)
+        copy_repo(tpl, b)
+        for c in (a, b):
+            self.assertEqual(self.g("remote", "get-url", "origin", repo=c / "w"), "file://%s" % (c / "o.git"))
+            self.assertEqual(self.snap(c / "w"), self.snap(c / "w"))
+        self.assertTrue((a / "w" / ".claude").is_dir())                         # 양성 대조 — 상태 폴더가 실려 왔다
+        needle = str(tpl).encode("utf-8")
+        left = [str(p) for p in a.rglob("*") if p.is_file() and "objects" not in p.parts and needle in p.read_bytes()]
+        self.assertEqual(left, [])
+        self.g("push", "-q", "origin", "trunk:refs/heads/only-a", repo=a / "w")
+        self.assertEqual(self.g("rev-parse", "refs/heads/only-a", repo=a / "o.git"), self.g("rev-parse", "trunk", repo=a / "w"))   # 양성 대조
+        for other in (b / "o.git", tpl / "o.git", self._tpl / "o.git"):
+            self.assertEqual(self.g("rev-parse", "--verify", "-q", "refs/heads/only-a", repo=other, check=False), "", other)
+        p, q = self.t / "p", self.t / "q"                                       # 경로 꼴 원격
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "trunk", str(p / "o.git")], env=ENV, check=True)
+        subprocess.run(["git", "clone", "-q", str(p / "o.git"), str(p / "w")], env=ENV, capture_output=True, check=True)
+        copy_repo(p, q)
+        self.assertEqual(self.g("remote", "get-url", "origin", repo=q / "w"), str(q / "o.git"))
+        self.g("push", "-q", "origin", "trunk:refs/heads/only-case")
+        self.assertEqual(self.g("rev-parse", "refs/heads/only-case", repo=self.o), self.g("rev-parse", "trunk"))   # 양성 대조
+        self.assertEqual(self.refs(repo=self._tpl / "o.git"), tpl_refs)       # 케이스의 push 가 견본 원격에 닿지 않는다
+        real, link = self.t / "real", self.t / "link"                            # 링크를 거친 견본 경로
+        (real / "tpl").mkdir(parents=True)
+        link.symlink_to(real, target_is_directory=True)
+        probe = type(self)()
+        probe._tpl = link / "tpl"
+        probe._tpl_attrs = {"as_link": link / "tpl" / "w", "as_resolved": (link / "tpl").resolve() / "w" / ".claude"}
+        try:
+            probe.setUp()
+            self.assertEqual((probe.as_link, probe.as_resolved),
+                             (probe.t / "w", probe.t.resolve() / "w" / ".claude"))   # 견본 아래 경로는 링크를 푼 꼴로 적혀도 사본 아래로 옮겨진다
+        finally:
+            if "t" in vars(probe):
+                probe.tearDown()
+            probe.doCleanups()
+
 
 RULE_OK = "# B\n\n```regex\n^(feature|fix)/[a-z0-9][a-z0-9.-]*$|^conductor/[a-z0-9][a-z0-9.-]*$\n```\n"
 RULE_NO = "# B\n\n```regex\n^(feature|fix)/[a-z0-9][a-z0-9.-]*$\n```\n"
 RULE_DOC = "docs/git-workflow/branch-strategy.md"
 
 
-class Names(StateRepo):
+class Names(StateRepoCopy):
     def test_name_branch_and_team_paths(self):
         self.assertEqual(CB.roadmap_name(rm(ALPHA)), ALPHA)
         self.assertEqual((CB.branch_of(ALPHA), CB.ref_of(ALPHA)), ("conductor/" + ALPHA, "refs/heads/conductor/" + ALPHA))
@@ -82,7 +129,7 @@ class Names(StateRepo):
         self.assertIsNotNone(CB.parse_stamp(CB.stamp()))
 
 
-class Availability(StateRepo):
+class Availability(StateRepoCopy):
     def test_default_is_usable(self):
         self.assertIsNone(CB.availability(self.w, rm(ALPHA)))   # 규칙 문서가 없는 레포 — 만든다
 
@@ -172,7 +219,7 @@ class Availability(StateRepo):
         self.assertEqual(seen, {True, False})   # 표가 두 답을 다 지난다
 
 
-class Reading(StateRepo):
+class Reading(StateRepoCopy):
     def test_read_names_and_tips(self):
         trunk = self.g("rev-parse", "trunk")
         self.assertIn("# 알파 — 로드맵", CB.read(self.w, trunk, rm(ALPHA)))
@@ -257,7 +304,7 @@ class Showing(unittest.TestCase):
             self.assertEqual(CB.redact(raw), want, raw)
 
 
-class AvailabilityWithoutAnOrigin(StateRepo):
+class AvailabilityWithoutAnOrigin(StateRepoCopy):
     """기본 브랜치를 몰라 설정 층을 건너뛴 레포 — 설정 파일이 있을 때만 닫는다(P1)."""
 
     def drop_origin(self):
@@ -280,7 +327,7 @@ class AvailabilityWithoutAnOrigin(StateRepo):
         self.assertIsNone(CB.availability(self.w, rm(ALPHA)))
 
 
-class OthersTextCannotBuildPaths(StateRepo):
+class OthersTextCannotBuildPaths(StateRepoCopy):
     def test_team_of_refuses_dot_dot_role_and_bad_names(self):
         for bad in ("..", ".", "inbox", "leader", "jobs", "Alpha", "-x", "a b", "x.lock"):
             with self.assertRaises(CB.BranchError, msg=bad) as c:
@@ -306,7 +353,7 @@ def cli(repo, *args, env=None):
     return p.returncode, p.stdout + p.stderr
 
 
-class Ensure(StateRepo):
+class Ensure(StateRepoCopy):
     def test_creates_an_unrelated_branch_and_touches_no_checkout(self):
         self.claim()
         (self.w / "dirty.txt").write_text("x", encoding="utf-8")
@@ -375,7 +422,7 @@ class Ensure(StateRepo):
         rc, out = cli(self.w, "ensure", "--roadmap", ghost, "--session", SID)
         self.assertEqual((rc, self.refs()), (1, refs), out)
 
-    def test_a_branch_named_conductor_blocks_creation_loudly(self):   # Review Focus 5
+    def test_a_branch_named_conductor_blocks_creation_loudly(self):
         self.claim()
         self.g("branch", "conductor", "trunk")
         before = self.snap()
@@ -385,7 +432,7 @@ class Ensure(StateRepo):
         self.assertEqual(self.snap(), before)
         self.assertIsNone(CB.local_tip(self.w, ALPHA))
 
-    def test_no_git_identity_stops_without_leftovers(self):   # Review Focus 3
+    def test_no_git_identity_stops_without_leftovers(self):
         self.claim()
         for key in ("user.name", "user.email"):
             self.g("config", "--unset", key)
@@ -411,9 +458,9 @@ class Ensure(StateRepo):
         self.assertFalse(os.path.exists(made[0]))                           # 지워졌다
 
 
-class Write(StateRepo):
-    def setUp(self):
-        super().setUp()
+class Write(StateRepoCopy):
+    def build(self):
+        super().build()
         self.claim()
         CB.ensure(self.w, rm(ALPHA), SID)
         self.team = CB.team_of(self.w, rm(ALPHA))
@@ -492,15 +539,15 @@ class Write(StateRepo):
         self.assertEqual(self.g("rev-parse", "--is-shallow-repository", repo=d), "true")
         self.claim(repo=d)
         before = self.snap(d)
-        CB.ensure(d, rm(ALPHA), SID)                                # 원격에 이미 있다 — 과제 6 이 받아 오게 한다. 이 과제에서는 만들기만 본다
+        CB.ensure(d, rm(ALPHA), SID)                                # 원격에 이미 있다 — 받아 오는 길은 Publish 가 잰다. 여기서는 만들기만 본다
         r = CB.write(d, rm(ALPHA), SID, lambda base: {self.team.status: "얕은 클론\n"}, "STATUS")
         self.assertIsNotNone(r.commit)
         self.assertEqual(self.snap(d), before)
 
 
-class WriteFloorGuards(StateRepo):
-    def setUp(self):
-        super().setUp()
+class WriteFloorGuards(StateRepoCopy):
+    def build(self):
+        super().build()
         self.claim()
         CB.ensure(self.w, rm(ALPHA), SID)
         self.team = CB.team_of(self.w, rm(ALPHA))
@@ -529,7 +576,7 @@ class WriteFloorGuards(StateRepo):
         d = self.clone("sh2", "--depth", "1", "--no-local")
         self.claim(repo=d)
         remote_before = self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o)
-        root = self.g("commit-tree", EMPTY_TREE, "-m", "관계없는 뿌리", repo=d)   # 과제 6 의 ensure 는 받아 온다 — 관계없는 뿌리는 손으로 둔다
+        root = self.g("commit-tree", EMPTY_TREE, "-m", "관계없는 뿌리", repo=d)   # ensure 는 원격 끝을 받아 온다 — 관계없는 뿌리는 손으로 둔다
         self.g("update-ref", CB.ref_of(ALPHA), root, repo=d)
         res = CB.write(d, rm(ALPHA), SID, lambda base: {self.team.status: "덮으려 한다\n"}, "STATUS")
         self.assertEqual((res.pushed, res.onto), (True, remote_before))                       # 거절된 뒤 원격 끝 위에 다시 만들었다
@@ -538,7 +585,7 @@ class WriteFloorGuards(StateRepo):
         self.assertEqual(self.rc("merge-base", "--is-ancestor", root, res.commit, repo=d), 1)          # 관계없는 뿌리는 이력에 들지 않는다
 
 
-class MainCatchesEverything(StateRepo):
+class MainCatchesEverything(StateRepoCopy):
     def test_unexpected_exception_exits_3_with_one_line(self):            # I3
         import contextlib
         import io
@@ -550,7 +597,7 @@ class MainCatchesEverything(StateRepo):
         self.assertIn("RuntimeError", err.getvalue())
 
 
-class GitGateGuards(StateRepo):
+class GitGateGuards(StateRepoCopy):
     def test_push_and_update_ref_refuse_overwriting_forms(self):         # I1
         ref = CB.ref_of(ALPHA)
         bad_push = (("--force", "origin", ref + ":" + ref), ("-f", "origin", ref + ":" + ref), ("--force-with-lease", "origin", ref),
@@ -591,13 +638,13 @@ class WriteBoundary(unittest.TestCase):
         self.assertEqual(CB.Base._fields, ("commit", "read", "names"))
 
 
-class Publish(StateRepo):
-    def setUp(self):
-        super().setUp()
+class Publish(StateRepoCopy):
+    def build(self):
+        super().build()
         self.claim()
         CB.ensure(self.w, rm(ALPHA), SID)
         self.team = CB.team_of(self.w, rm(ALPHA))
-        self.received = self.team.path(CB.RECEIVED_FILE)
+        self.lines = self.team.path(CB.PENDING_FILE)
         self.m2 = self.clone("m2")                     # 같은 로드맵을 쓰는 다른 기계
         self.claim(repo=self.m2)
 
@@ -623,7 +670,7 @@ class Publish(StateRepo):
 
     def test_rejected_push_is_remade_on_the_remote_tip_without_force(self):
         CB.ensure(self.m2, rm(ALPHA), SID)
-        theirs = CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.received, "- 저쪽 줄"), "받음")
+        theirs = CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄"), "받음")
         calls = []
 
         def status(base):
@@ -634,23 +681,23 @@ class Publish(StateRepo):
         self.assertEqual(self.g("rev-parse", r.commit + "^"), theirs.commit)                  # 올라간 커밋 위에 얹었다 — 고치지 않았다
         self.assertTrue(any(n.startswith("다른 곳에서 이 브랜치에 썼다 — %s · " % theirs.commit[:8]) for n in r.notes), r.notes)
         self.assertEqual(self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o), r.commit)
-        self.assertEqual(CB.read(self.w, r.commit, self.received), "- 저쪽 줄\n")
+        self.assertEqual(CB.read(self.w, r.commit, self.lines), "- 저쪽 줄\n")
         self.assertEqual(CB.read(self.w, r.commit, self.team.status), "내 STATUS\n")
 
     def test_line_file_gets_the_same_edit_not_an_overwrite(self):
         CB.ensure(self.m2, rm(ALPHA), SID)
-        CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.received, "- 저쪽 줄"), "받음")
-        r = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.received, "- 이쪽 줄"), "받음")
-        self.assertEqual(CB.read(self.w, r.commit, self.received), "- 저쪽 줄\n- 이쪽 줄\n")
+        CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄"), "받음")
+        r = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.lines, "- 이쪽 줄"), "받음")
+        self.assertEqual(CB.read(self.w, r.commit, self.lines), "- 저쪽 줄\n- 이쪽 줄\n")
 
     def test_no_origin_keeps_the_local_commit_and_the_next_write_carries_it(self):
         url = self.g("remote", "get-url", "origin")
         self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
-        r1 = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.received, "- 하나"), "받음")
+        r1 = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.lines, "- 하나"), "받음")
         self.assertEqual((r1.pushed, CB.local_tip(self.w, ALPHA)), (False, r1.commit))
         self.assertTrue(any(n.startswith("아직 안 올라옴") for n in r1.notes), r1.notes)
         self.g("remote", "set-url", "origin", url)
-        r2 = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.received, "- 둘"), "받음")
+        r2 = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.lines, "- 둘"), "받음")
         self.assertTrue(r2.pushed)
         self.assertEqual(self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o), r2.commit)
         self.assertEqual(self.rc("merge-base", "--is-ancestor", r1.commit, r2.commit), 0)
@@ -664,22 +711,25 @@ class Publish(StateRepo):
         self.assertIn("아직 안 올라옴", out)
         self.assertIsNotNone(CB.local_tip(self.w, BETA))
 
-    def test_unpushed_earlier_commits_survive_a_later_rejection(self):   # J4
+    def test_an_old_local_commit_under_inbox_replays_by_lines(self):   # J4 · AC6 — 옛 편지 경로도 줄로 얹는다
         CB.ensure(self.m2, rm(ALPHA), SID)
         letter = self.team.inbox + "/" + BETA + "/2026-11-19-01.md"
+        received = self.team.path("received.md")
         url = self.g("remote", "get-url", "origin")
         self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
         CB.write(self.w, rm(ALPHA), SID, lambda base: {letter: "이쪽 글\n"}, "편지")
-        CB.write(self.w, rm(ALPHA), SID, self.add_line(self.received, "- 이쪽 줄"), "받음")
+        CB.write(self.w, rm(ALPHA), SID, lambda base: {self.lines: "- 이쪽 줄\n", received: "- 이쪽 받음\n", self.team.rules: "- 이쪽 규칙\n"}, "줄")
         CB.write(self.m2, rm(ALPHA), SID, lambda base: {letter: "저쪽 글\n"}, "편지")
-        theirs = CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.received, "- 저쪽 줄"), "받음")
+        theirs = CB.write(self.m2, rm(ALPHA), SID, lambda base: {self.lines: "- 저쪽 줄\n", received: "- 저쪽 받음\n", self.team.rules: "- 저쪽 규칙\n"}, "줄")
         self.g("remote", "set-url", "origin", url)
         r = CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.status: "내 STATUS\n"}, "STATUS")
         self.assertEqual((r.onto, r.pushed), (theirs.commit, True))
         self.assertEqual(self.rc("merge-base", "--is-ancestor", theirs.commit, r.commit), 0)
-        self.assertEqual(CB.read(self.w, r.commit, letter), "저쪽 글\n")                                   # 올라간 글은 그대로
-        self.assertEqual(CB.read(self.w, r.commit, letter.replace("-01.md", "-02.md")), "이쪽 글\n")       # 내 글은 다음 번호로
-        self.assertEqual(CB.read(self.w, r.commit, self.received), "- 저쪽 줄\n- 이쪽 줄\n")
+        self.assertEqual(CB.read(self.w, r.commit, letter), "저쪽 글\n이쪽 글\n")                       # 같은 경로에 줄로 얹었다
+        self.assertIsNone(CB.read(self.w, r.commit, letter.replace("-01.md", "-02.md")))                # 이름을 바꾸지 않는다
+        self.assertEqual(CB.read(self.w, r.commit, received), "- 저쪽 받음\n- 이쪽 받음\n")
+        self.assertEqual(CB.read(self.w, r.commit, self.lines), "- 저쪽 줄\n- 이쪽 줄\n")                # 대기 줄 — 앞뒤로 같은 결과
+        self.assertEqual(CB.read(self.w, r.commit, self.team.rules), "- 저쪽 규칙\n- 이쪽 규칙\n")      # 규칙 사본 — 앞뒤로 같은 결과
         self.assertEqual(self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o), r.commit)
 
     def offline(self):
@@ -688,57 +738,28 @@ class Publish(StateRepo):
         self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
         return url
 
-    def test_replayed_letter_names_stay_unique_across_the_whole_inbox(self):   # J4 · J23 — 경로가 아니라 이름을 inbox 전체에서 본다
-        """뒤집으면 붉다 — 이름 겹침을 경로로만 보면 all/…-01 이 그대로 더해져 같은 이름의 글이 둘 생기고,
-        같은 폴더에서만 다음 번호를 찾으면 …-03 이 둘 생긴다. 읽는 쪽은 그런 글을 둘 다 내지 않는다(J24)."""
-        CB.ensure(self.m2, rm(ALPHA), SID)
-        inbox = self.team.inbox + "/"
-        url = self.offline()
-        CB.write(self.w, rm(ALPHA), SID, lambda base: {inbox + "all/2026-11-19-01.md": "이쪽 모두에게\n"}, "편지")        # 폴더는 다르고 이름이 같다
-        CB.write(self.w, rm(ALPHA), SID, lambda base: {inbox + BETA + "/2026-11-19-02.md": "이쪽 베타에게\n"}, "편지")   # 경로가 같고 글이 다르다
-        CB.write(self.m2, rm(ALPHA), SID, lambda base: {inbox + BETA + "/2026-11-19-01.md": "저쪽 1\n"}, "편지")
-        CB.write(self.m2, rm(ALPHA), SID, lambda base: {inbox + BETA + "/2026-11-19-02.md": "저쪽 2\n"}, "편지")
-        CB.write(self.m2, rm(ALPHA), SID, lambda base: {inbox + "all/2026-11-19-03.md": "저쪽 3\n"}, "편지")            # 다음 번호가 다른 폴더에 이미 있다
-        self.g("remote", "set-url", "origin", url)
-        r = CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.status: "s\n"}, "STATUS")
-        got = {p[len(inbox):]: CB.read(self.w, r.commit, p) for _m, p in CB.names(self.w, r.commit, inbox)}
-        self.assertEqual(got, {BETA + "/2026-11-19-01.md": "저쪽 1\n", BETA + "/2026-11-19-02.md": "저쪽 2\n", "all/2026-11-19-03.md": "저쪽 3\n",
-                               "all/2026-11-19-04.md": "이쪽 모두에게\n", BETA + "/2026-11-19-05.md": "이쪽 베타에게\n"})
-        names = [p.rsplit("/", 1)[1] for p in got]
-        self.assertEqual(len(names), len(set(names)))
-
-    def test_same_letter_on_both_sides_is_not_doubled(self):
-        CB.ensure(self.m2, rm(ALPHA), SID)
-        path = self.team.inbox + "/all/2026-11-19-01.md"
-        url = self.offline()
-        CB.write(self.w, rm(ALPHA), SID, lambda base: {path: "같은 글\n"}, "편지")
-        CB.write(self.m2, rm(ALPHA), SID, lambda base: {path: "같은 글\n"}, "편지")          # 같은 경로 · 같은 글
-        self.g("remote", "set-url", "origin", url)
-        r = CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.status: "s\n"}, "STATUS")
-        self.assertEqual([p for _m, p in CB.names(self.w, r.commit, self.team.inbox + "/")], [path])
-
     def test_line_file_replay_counts_lines_as_a_multiset(self):   # J52
         CB.ensure(self.m2, rm(ALPHA), SID)
         url = self.offline()
-        CB.write(self.w, rm(ALPHA), SID, lambda base: {self.received: "- 같은 줄\n- 같은 줄\n- 지울 줄\n"}, "받음")      # 같은 줄 둘을 더한다
-        CB.write(self.w, rm(ALPHA), SID, lambda base: {self.received: "- 같은 줄\n- 같은 줄\n"}, "받음")                 # 한 줄을 뺀다
-        CB.write(self.m2, rm(ALPHA), SID, lambda base: {self.received: "- 같은 줄\n- 지울 줄\n- 지울 줄\n"}, "받음")     # 저쪽에도 같은 글자의 줄이 있다
+        CB.write(self.w, rm(ALPHA), SID, lambda base: {self.lines: "- 같은 줄\n- 같은 줄\n- 지울 줄\n"}, "받음")      # 같은 줄 둘을 더한다
+        CB.write(self.w, rm(ALPHA), SID, lambda base: {self.lines: "- 같은 줄\n- 같은 줄\n"}, "받음")                 # 한 줄을 뺀다
+        CB.write(self.m2, rm(ALPHA), SID, lambda base: {self.lines: "- 같은 줄\n- 지울 줄\n- 지울 줄\n"}, "받음")     # 저쪽에도 같은 글자의 줄이 있다
         self.g("remote", "set-url", "origin", url)
         r = CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.status: "s\n"}, "STATUS")
         # 저쪽 셋 + 더한 셋(이미 있어도 더한다) − 뺀 하나(앞에서부터 하나만)
-        self.assertEqual(CB.read(self.w, r.commit, self.received), "- 같은 줄\n- 지울 줄\n- 같은 줄\n- 같은 줄\n- 지울 줄\n")
+        self.assertEqual(CB.read(self.w, r.commit, self.lines), "- 같은 줄\n- 지울 줄\n- 같은 줄\n- 같은 줄\n- 지울 줄\n")
 
     def test_two_rejections_in_a_row_run_the_edit_once_per_attempt_and_leave_one_copy(self):   # J4 — 이번 쓰기는 다시 얹지 않는다
-        """뒤집으면 붉다 — 둘째 거절에서 앞 시도의 「이번 쓰기」 커밋까지 다시 얹으면 번호를 다시 센 같은 글이 둘 실린다."""
+        """뒤집으면 붉다 — 둘째 거절에서 앞 시도의 「이번 쓰기」 커밋까지 다시 얹으면 이번 쓰기의 edit 가 시도마다 한 번이 아니라 더 돌고 사본이 둘 이상 남는다."""
         from unittest import mock
         CB.ensure(self.m2, rm(ALPHA), SID)
-        CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.received, "- 저쪽 줄 1"), "받음")       # 첫 거절의 까닭
+        CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄 1"), "받음")       # 첫 거절의 까닭
         real_fetch, sneaked, bases = CB.fetch_state, [], []
 
         def fetch_then_the_other_machine_writes_again(root, name):
             tip = real_fetch(root, name)
             if not sneaked:                                                                         # 받아 온 직후 다른 기계가 한 번 더 쓴다 — 둘째 거절의 까닭
-                sneaked.append(CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.received, "- 저쪽 줄 2"), "받음").commit)
+                sneaked.append(CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄 2"), "받음").commit)
             return tip
 
         def numbered(base):                                                                         # send 처럼 새 끝에서 번호를 다시 센다
@@ -751,20 +772,20 @@ class Publish(StateRepo):
         self.assertEqual((r.pushed, r.onto), (True, sneaked[0]))
         self.assertEqual([p for _m, p in CB.names(self.w, r.commit, self.team.inbox + "/")],
                          [self.team.inbox + "/all/2026-11-19-01.md"])                               # 같은 글이 두 번 실리지 않는다
-        self.assertEqual(CB.read(self.w, r.commit, self.received), "- 저쪽 줄 1\n- 저쪽 줄 2\n")
+        self.assertEqual(CB.read(self.w, r.commit, self.lines), "- 저쪽 줄 1\n- 저쪽 줄 2\n")
 
     def test_remote_that_refuses_is_not_retried(self):
         hook = self.o / "hooks" / "pre-receive"
         hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
         hook.chmod(0o755)
-        r = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.received, "- 줄"), "받음")
+        r = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.lines, "- 줄"), "받음")
         self.assertEqual((r.pushed, r.onto), (False, None))
         self.assertTrue(any(n.startswith("아직 안 올라옴") for n in r.notes), r.notes)
 
     def test_three_rejections_stop_with_the_local_commit_kept(self):   # 거절은 실제다 — 받아 올 때마다 다른 기계가 또 올린다
         from unittest import mock
         CB.ensure(self.m2, rm(ALPHA), SID)
-        CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.received, "- 저쪽 줄 0"), "받음")   # 처음 올리기의 거절 까닭
+        CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄 0"), "받음")   # 처음 올리기의 거절 까닭
         real_fetch, fetched, judged, other = CB.fetch_state, [], [], []
         real_judge = CB.push_outcome
 
@@ -772,7 +793,7 @@ class Publish(StateRepo):
             tip = real_fetch(root, name)
             fetched.append(tip)
             other.append(True)                                                             # 저쪽 기계의 올리기 판정은 세지 않는다
-            CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.received, "- 저쪽 줄 %d" % len(fetched)), "받음")
+            CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄 %d" % len(fetched)), "받음")
             other.pop()
             return tip
 
@@ -784,28 +805,28 @@ class Publish(StateRepo):
         with mock.patch.object(CB, "fetch_state", side_effect=fetch_then_the_other_machine_writes), \
                 mock.patch.object(CB, "push_outcome", side_effect=judge):
             with self.assertRaises(CB.BranchError) as c:
-                CB.write(self.w, rm(ALPHA), SID, self.add_line(self.received, "- 이쪽 줄"), "받음")
+                CB.write(self.w, rm(ALPHA), SID, self.add_line(self.lines, "- 이쪽 줄"), "받음")
         self.assertEqual((c.exception.rc, judged), (1, ["behind"] * 4))                 # 처음 한 번 + 다시 만들기 세 번 — 모두 실제 거절
         self.assertIn("세 번 다시 만들어도 올리지 못했다", str(c.exception))
         local = CB.local_tip(self.w, ALPHA)
         self.assertEqual(self.g("rev-parse", local + "^"), fetched[-1])                   # 로컬 커밋은 마지막으로 받아 온 끝 위에 남았다
         self.assertNotEqual(self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o), local)   # 올라가지 않았다
-        self.assertEqual(CB.read(self.w, local, self.received),
+        self.assertEqual(CB.read(self.w, local, self.lines),
                          "- 저쪽 줄 0\n- 저쪽 줄 1\n- 저쪽 줄 2\n- 이쪽 줄\n")              # 이번 쓰기의 고침은 꼭 한 번
 
-    def test_single_branch_shallow_clone_fetches_by_explicit_refspec(self):   # Review Focus 2
+    def test_single_branch_shallow_clone_fetches_by_explicit_refspec(self):
         d = self.clone("sh", "--depth", "1", "--no-local")
         self.assertEqual(self.g("config", "--get-all", "remote.origin.fetch", repo=d), "+refs/heads/trunk:refs/remotes/origin/trunk")
         self.claim(repo=d)
         CB.ensure(d, rm(ALPHA), SID)
-        theirs = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.received, "- 저쪽 줄"), "받음")
-        r = CB.write(d, rm(ALPHA), SID, self.add_line(self.received, "- 얕은 쪽 줄"), "받음")
+        theirs = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄"), "받음")
+        r = CB.write(d, rm(ALPHA), SID, self.add_line(self.lines, "- 얕은 쪽 줄"), "받음")
         self.assertEqual((r.onto, r.pushed), (theirs.commit, True))
-        self.assertEqual(CB.read(d, r.commit, self.received), "- 저쪽 줄\n- 얕은 쪽 줄\n")
+        self.assertEqual(CB.read(d, r.commit, self.lines), "- 저쪽 줄\n- 얕은 쪽 줄\n")
 
     def test_elsewhere_names_the_remote_tip_and_its_own_time(self):
         CB.ensure(self.m2, rm(ALPHA), SID)
-        theirs = CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.received, "- 저쪽 줄"), "받음")
+        theirs = CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄"), "받음")
         when = self.g("log", "-1", "--format=%cd", "--date=format:%Y-%m-%d %H:%M %z", theirs.commit, repo=self.m2)   # 그 커밋의 시간대 그대로
         r = CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.status: "s\n"}, "STATUS")
         self.assertEqual(r.notes, (CB.ELSEWHERE % (theirs.commit[:8], when),))
@@ -822,20 +843,20 @@ class Publish(StateRepo):
     def test_a_local_write_during_a_remake_is_replayed_not_overwritten(self):   # 옛 값 조건 — 다시 만들기의 update-ref
         """뒤집으면 붉다 — 다시 만든 끝을 그 시도가 읽은 로컬 끝이 아닌 값을 옛 값으로 두면 그 사이 로컬에 끼어든 커밋이 사라진다."""
         CB.ensure(self.m2, rm(ALPHA), SID)
-        CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.received, "- 저쪽 줄"), "받음")
-        pending, calls = self.team.path(CB.PENDING_FILE), []
+        CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄"), "받음")
+        sneaked, calls = self.team.rules, []
 
         def edit(base):
             calls.append(base.commit)
             if len(calls) == 2:   # 첫 다시 만들기 — 받아 온 뒤 · ref 를 옮기기 전에 로컬에 다른 쓰기가 끼어든다
                 local = CB.local_tip(self.w, ALPHA)
-                sneak = CB._build_commit(self.w, local, {pending: "- 끼어든 줄\n"}, "끼어든 쓰기", False)
+                sneak = CB._build_commit(self.w, local, {sneaked: "- 끼어든 줄\n"}, "끼어든 쓰기", False)
                 self.g("update-ref", CB.ref_of(ALPHA), sneak, local)
             return {self.team.status: "내 STATUS\n"}
         r = CB.write(self.w, rm(ALPHA), SID, edit, "STATUS")
         self.assertTrue(r.pushed)
-        self.assertEqual(CB.read(self.w, r.commit, pending), "- 끼어든 줄\n")         # 끼어든 커밋은 다음 시도에서 다시 얹혔다
-        self.assertEqual(CB.read(self.w, r.commit, self.received), "- 저쪽 줄\n")
+        self.assertEqual(CB.read(self.w, r.commit, sneaked), "- 끼어든 줄\n")         # 끼어든 커밋은 다음 시도에서 다시 얹혔다
+        self.assertEqual(CB.read(self.w, r.commit, self.lines), "- 저쪽 줄\n")
         self.assertEqual(len(calls), 3)                                                  # 옮기기 실패도 한 번으로 센다
 
     def test_push_outcome_needs_the_bang_flag_and_the_third_cell(self):
@@ -844,22 +865,6 @@ class Publish(StateRepo):
                      "!\t[rejected]\t%s\n" % ref, "!\t%s\n" % ref):
             self.assertEqual(CB.push_outcome(1, text), "failed", text)
         self.assertEqual(CB.push_outcome(1, "To o\n!\t%s\t[rejected] (stale info)\n" % ref), "behind")   # 양성 대조
-
-    def test_letters_renamed_within_one_replayed_commit_count_each_other(self):   # J23 — 이 다시 얹기에서 앞서 더한 이름도 센다
-        """뒤집으면 붉다 — 한 커밋 안에서 앞서 더한 이름을 세지 않으면 둘이 같은 번호를 받아 하나가 덮이고,
-        그대로 더한 이름을 세지 않으면 다른 폴더의 같은 이름이 또 그대로 더해진다."""
-        CB.ensure(self.m2, rm(ALPHA), SID)
-        inbox = self.team.inbox + "/"
-        url = self.offline()
-        CB.write(self.w, rm(ALPHA), SID, lambda base: {inbox + "all/2026-11-19-01.md": "이쪽 가\n", inbox + "all/2026-11-19-02.md": "이쪽 나\n",
-                                                       inbox + "all/2026-11-19-05.md": "이쪽 다\n", inbox + BETA + "/2026-11-19-05.md": "이쪽 라\n"}, "편지")
-        CB.write(self.m2, rm(ALPHA), SID, lambda base: {inbox + "all/2026-11-19-01.md": "저쪽 1\n", inbox + "all/2026-11-19-02.md": "저쪽 2\n"}, "편지")
-        self.g("remote", "set-url", "origin", url)
-        r = CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.status: "s\n"}, "STATUS")
-        got = {p[len(inbox):]: CB.read(self.w, r.commit, p) for _m, p in CB.names(self.w, r.commit, inbox)}
-        # 경로 차례(BETA 폴더가 먼저) — BETA/05 는 그대로, 겹치는 all/01 · all/02 · all/05 는 06 · 07 · 08
-        self.assertEqual(got, {"all/2026-11-19-01.md": "저쪽 1\n", "all/2026-11-19-02.md": "저쪽 2\n", BETA + "/2026-11-19-05.md": "이쪽 라\n",
-                               "all/2026-11-19-06.md": "이쪽 가\n", "all/2026-11-19-07.md": "이쪽 나\n", "all/2026-11-19-08.md": "이쪽 다\n"})
 
     def odd_commit(self, repo, committer_time):
         """그 클론의 상태 브랜치 끝 위에 committer 때가 이상한 커밋을 손으로 만들어 올린다(git 의 날짜 검사를 지나지 않게)."""
@@ -878,67 +883,39 @@ class Publish(StateRepo):
         CB.ensure(self.m2, rm(ALPHA), SID)
         for n, when in enumerate(("1700000000 +9900", "99999999999999 +0000", "1700000000 +0099")):
             odd = self.odd_commit(self.m2, when)
-            r = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.received, "- 이쪽 줄 %d" % n), "받음")
+            r = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.lines, "- 이쪽 줄 %d" % n), "받음")
             self.assertEqual((r.pushed, r.onto), (True, odd), when)
             self.assertEqual(r.notes, (CB.ELSEWHERE % (odd[:8], CB.STAMP_UNKNOWN),), when)
             self.g("fetch", "-q", "origin", "+%s:%s" % (CB.ref_of(ALPHA), CB.ref_of(ALPHA)), repo=self.m2)   # 다음 이상한 커밋을 새 끝 위에
 
-    def test_letter_names_with_other_scripts_digits_are_not_numbers(self):   # 남의 글 — `\d` 는 ٩٩ 도 받는다
-        self.assertEqual(CB.next_letter_name(["all/2026-11-19-\u0669\u0669.md", "all/2026-11-19-01.md"], "2026-11-19"), "2026-11-19-02.md")
-        self.assertEqual(CB.next_letter_name(["\uff12\uff10\uff12\uff16-11-19-05.md"], "\uff12\uff10\uff12\uff16-11-19"),
-                         "\uff12\uff10\uff12\uff16-11-19-01.md")   # 전각 숫자 날짜도 꼴 밖이다
-        CB.ensure(self.m2, rm(ALPHA), SID)
-        inbox = self.team.inbox + "/"
-        url = self.offline()
-        CB.write(self.w, rm(ALPHA), SID, lambda base: {inbox + "all/2026-11-19-01.md": "이쪽\n"}, "편지")
-        CB.write(self.m2, rm(ALPHA), SID, lambda base: {inbox + "all/2026-11-19-\u0669\u0669.md": "저쪽 ٩٩\n",
-                                                        inbox + BETA + "/2026-11-19-01.md": "저쪽\n"}, "편지")
-        self.g("remote", "set-url", "origin", url)
-        r = CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.status: "s\n"}, "STATUS")   # 다시 얹기가 막히지 않는다
-        self.assertTrue(r.pushed)
-        self.assertEqual(CB.read(self.w, r.commit, inbox + "all/2026-11-19-02.md"), "이쪽\n")
-
-    def test_failed_push_reason_is_the_rejection_cell_not_the_error_banner(self):   # 과제 5 리뷰 M4
+    def test_failed_push_reason_is_the_rejection_cell_not_the_error_banner(self):
         hook = self.o / "hooks" / "pre-receive"
         hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
         hook.chmod(0o755)
-        r = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.received, "- 줄"), "받음")
+        r = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.lines, "- 줄"), "받음")
         self.assertEqual(r.notes, (CB.NOT_PUSHED + " — [remote rejected] (pre-receive hook declined)",))
         self.assertEqual(CB.local_tip(self.w, ALPHA), r.commit)                       # 로컬 커밋은 남는다
-
-    def test_a_renamed_letter_deleted_later_in_the_chain_does_not_delete_the_remote_letter(self):   # J4 — 이름을 바꾼 편지의 뒤 고침은 바꾼 이름에
-        """뒤집으면 붉다 — 지움을 원래 경로에 그대로 적용하면 저쪽 기계가 쓴 같은 이름의 편지가 지워지고 바꾼 이름의 사본이 남는다."""
-        CB.ensure(self.m2, rm(ALPHA), SID)
-        letter = self.team.inbox + "/" + BETA + "/2026-11-19-01.md"
-        url = self.offline()
-        CB.write(self.w, rm(ALPHA), SID, lambda base: {letter: "이쪽 글\n"}, "편지")
-        CB.write(self.w, rm(ALPHA), SID, lambda base: {letter: None}, "지움")
-        CB.write(self.m2, rm(ALPHA), SID, lambda base: {letter: "저쪽 글\n"}, "편지")
-        self.g("remote", "set-url", "origin", url)
-        r = CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.status: "s\n"}, "STATUS")
-        self.assertEqual([p for _m, p in CB.names(self.w, r.commit, self.team.inbox + "/")], [letter])
-        self.assertEqual(CB.read(self.w, r.commit, letter), "저쪽 글\n")
 
     def test_replayed_commit_keeps_its_message_and_status_is_not_replayed(self):   # J4 — 계산물은 다시 얹지 않는다
         CB.ensure(self.m2, rm(ALPHA), SID)
         url = self.offline()
-        early = CB.write(self.w, rm(ALPHA), SID, lambda base: {self.received: "- 이쪽 줄\n", self.team.status: "옛 STATUS\n"}, "받음과 STATUS")
+        early = CB.write(self.w, rm(ALPHA), SID, lambda base: {self.lines: "- 이쪽 줄\n", self.team.status: "옛 STATUS\n"}, "받음과 STATUS")
         theirs = CB.write(self.m2, rm(ALPHA), SID, lambda base: {self.team.status: "저쪽 STATUS\n"}, "STATUS")
         self.g("remote", "set-url", "origin", url)
-        r = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.received, "- 둘"), "받음")
+        r = CB.write(self.w, rm(ALPHA), SID, self.add_line(self.lines, "- 둘"), "받음")
         replayed = self.g("rev-parse", r.commit + "^")
         self.assertEqual(self.g("rev-parse", replayed + "^"), theirs.commit)
         self.assertEqual(self.g("log", "-1", "--format=%B", replayed), self.g("log", "-1", "--format=%B", early.commit))
         self.assertEqual(CB.read(self.w, r.commit, self.team.status), "저쪽 STATUS\n")   # 옛 계산물로 덮지 않는다
-        self.assertEqual(CB.read(self.w, r.commit, self.received), "- 이쪽 줄\n- 둘\n")
+        self.assertEqual(CB.read(self.w, r.commit, self.lines), "- 이쪽 줄\n- 둘\n")
 
 
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 REAL_GIT = CB.git
 
 
-class EnsureRace(StateRepo):
-    def test_a_tip_that_appears_mid_creation_is_reported_not_built_on(self):   # 과제 5 리뷰 M1 · AC1 — 있으면 아무것도 바꾸지 않는다
+class EnsureRace(StateRepoCopy):
+    def test_a_tip_that_appears_mid_creation_is_reported_not_built_on(self):   # AC1 — 있으면 아무것도 바꾸지 않는다
         self.claim()
         real, appeared = CB._build_commit, []
 
@@ -954,7 +931,7 @@ class EnsureRace(StateRepo):
         self.assertEqual((r.commit, r.notes), (None, ("있다 — %s(%s)" % (CB.branch_of(ALPHA), appeared[0][:8]),)))
 
 
-class EnsureFetchFails(StateRepo):
+class EnsureFetchFails(StateRepoCopy):
     def test_remote_branch_that_cannot_be_fetched_is_not_recreated(self):   # J6 — 원격에 있으면 둘째 뿌리를 만들지 않는다
         """뒤집으면 붉다 — 받아 오지 못했을 때 뿌리를 만들면 「만들었다」 가 나오고 원격과 관계없는 브랜치가 생긴다."""
         self.claim()
@@ -978,20 +955,7 @@ class EnsureFetchFails(StateRepo):
         self.assertIn("원격의 것을 받아 왔다", out)
 
 
-class LetterNames(unittest.TestCase):
-    def test_next_number_is_one_past_the_largest_of_that_day_across_the_whole_inbox(self):   # 판정 P3 · J23
-        N = CB.next_letter_name
-        self.assertEqual(N([], "2026-11-19"), "2026-11-19-01.md")
-        self.assertEqual(N(["a/2026-11-19-01.md", "b/2026-11-19-03.md"], "2026-11-19"), "2026-11-19-04.md")   # 구멍(02)을 다시 쓰지 않는다
-        self.assertEqual(N(["2026-11-18-07.md", "c/2026-11-19-02.md", "c/2026-11-19-05.md.bak", "note.md", "2026-11-19-5.md"],
-                           "2026-11-19"), "2026-11-19-03.md")                                                # 다른 날 · 꼴 밖 이름은 세지 않는다
-        self.assertEqual(N(["2026-11-19-98.md"], "2026-11-19"), "2026-11-19-99.md")                          # 경계 양성 대조
-        with self.assertRaises(CB.BranchError) as c:
-            N(["x/2026-11-19-99.md"], "2026-11-19")
-        self.assertEqual(c.exception.rc, 2)
-
-
-class PublishGateGuards(StateRepo):
+class PublishGateGuards(StateRepoCopy):
     def test_fetch_and_ls_remote_take_only_the_safe_forms(self):
         for form in (("fetch", "origin", "+refs/heads/trunk:refs/heads/trunk"), ("fetch", "origin", "refs/heads/x"), ("fetch", "origin"),
                      ("fetch", "--upload-pack=touch x", "origin", "+refs/heads/a:refs/remotes/origin/a"),
@@ -1026,15 +990,12 @@ class PublishBoundary(unittest.TestCase):
         self.assertEqual(CB.NET_TIMEOUT, 60)
 
 
-class Delete(StateRepo):
-    def setUp(self):
-        super().setUp()
-        import conductor_mail as CM
+class Delete(StateRepoCopy):
+    def build(self):
+        super().build()
         for name in (ALPHA, BETA):
             self.claim(name)
             CB.ensure(self.w, rm(name), SID)
-        CM.send(self.w, rm(ALPHA), SID, BETA, "예고", "아직 읽지 않았을 글")
-        CM.send(self.w, rm(BETA), SID, ALPHA, "질문", "답을 기다리는 질문")
         team = CB.team_of(self.w, rm(ALPHA))
         CB.write(self.w, rm(ALPHA), SID, lambda base: {team.path(CB.PENDING_FILE): "- A1 · 결정 기록 · 줄 하나\n- A1 · 결정 기록 · 줄 둘\n"}, "대기 줄")
 
@@ -1043,10 +1004,21 @@ class Delete(StateRepo):
         rc, out = cli(self.w, "delete", "--roadmap", rm(ALPHA), "--session", SID)
         self.assertEqual((rc, CB.local_tip(self.w, ALPHA)), (1, tip), out)
         self.assertEqual(self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o), tip)
-        self.assertIn("상대가 아직 받지 않은 보낸 글 1 · 내가 답하지 않은 온 질문 1 · 남은 대기 줄 2 · 안 올린 규칙 고침 0줄", out)
+        self.assertIn("남은 대기 줄 2 · 안 올린 규칙 고침 0줄 — ", out)
+        self.assertNotIn("보낸 글", out)
         self.assertIn("--confirmed", out)
         self.assertIn("수를 센 끝: " + tip, out)
         self.assertEqual(len([ln for ln in out.splitlines() if ln.startswith("[spec-distill] ") or ln.startswith("수를 센 끝")]), 2)
+
+    def test_old_letters_left_on_the_branch_are_not_counted(self):   # AC5 — 옛 편지 파일이 남은 브랜치
+        team = CB.team_of(self.w, rm(ALPHA))
+        CB.write(self.w, rm(ALPHA), SID, lambda base: {team.inbox + "/" + BETA + "/2026-11-19-01.md": "옛 글\n",
+                                                      team.path("received.md"): "- 옛 줄\n"}, "옛 편지")
+        rc, out = cli(self.w, "delete", "--roadmap", rm(ALPHA), "--session", SID)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("남은 대기 줄 2 · 안 올린 규칙 고침 0줄 — ", out)
+        self.assertNotIn("보낸 글", out)
+        self.assertIn("수를 센 끝: " + CB.local_tip(self.w, ALPHA), out)
 
     def test_confirmed_deletes_local_and_remote_and_nothing_else(self):  # R3 AC23
         before, beta, tip = self.snap(), CB.local_tip(self.w, BETA), CB.local_tip(self.w, ALPHA)
@@ -1082,17 +1054,17 @@ class Delete(StateRepo):
 
     def test_remote_that_moved_is_not_deleted_and_the_count_is_taken_again(self):   # J39 — 다른 기계가 올린 글을 세지 않고 지우지 않는다  # R3 AC23
         """뒤집으면 붉다 — 받아 와 견주지 않고 지우면 첫 --confirmed 가 0 으로 끝나고 다른 기계의 글이 원격에서 사라진다."""
-        import conductor_mail as CM
         m2 = self.clone("m2")
         self.claim(repo=m2)
         CB.ensure(m2, rm(ALPHA), SID)
-        theirs = CM.send(m2, rm(ALPHA), SID, BETA, "예고", "다른 기계가 올린 글")[0].commit
+        p = CB.team_of(m2, rm(ALPHA)).path(CB.PENDING_FILE)
+        theirs = CB.write(m2, rm(ALPHA), SID, lambda base: {p: (base.read(p) or "") + "- A1 · 결정 기록 · 다른 기계의 줄\n"}, "대기 줄").commit
         mine = CB.local_tip(self.w, ALPHA)
         self.assertNotEqual(mine, theirs)
         rc, out = cli(self.w, "delete", "--roadmap", rm(ALPHA), "--session", SID, "--confirmed", mine)
         self.assertEqual(rc, 1, out)
         self.assertEqual(self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o), theirs)                # 원격은 그대로다
-        self.assertIn("상대가 아직 받지 않은 보낸 글 2 · ", out)                                      # 받아 온 끝에서 다시 셌다(이 기계의 것 1 + 다른 기계의 것 1)
+        self.assertIn("남은 대기 줄 3 · ", out)                                                    # 받아 온 끝에서 다시 셌다(이 기계의 것 2 + 다른 기계의 것 1)
         self.assertEqual(CB.local_tip(self.w, ALPHA), theirs)                                       # 로컬은 받아 온 끝으로 옮겨졌다 — 다음 확인은 같은 끝을 센다
         self.assertIn("수를 센 끝: " + theirs, out)                                                  # 다시 센 끝이 새 끝 줄로 나온다
         rc, out = cli(self.w, "delete", "--roadmap", rm(ALPHA), "--session", SID, "--confirmed", theirs)
@@ -1107,9 +1079,9 @@ class Delete(StateRepo):
 
     def test_local_commit_not_pushed_is_kept_and_not_moved(self):
         """로컬만 앞선 채(올리지 못한 커밋)로는 원격이 같다고 볼 수 없다 — 지우지 않고 로컬 끝도 옮기지 않는다."""
-        import conductor_mail as CM
         self.g("remote", "set-url", "--push", "origin", "file://" + str(self.t / "gone.git"))
-        CM.send(self.w, rm(ALPHA), SID, BETA, "예고", "올리지 못한 글")
+        p = CB.team_of(self.w, rm(ALPHA)).path(CB.PENDING_FILE)
+        CB.write(self.w, rm(ALPHA), SID, lambda base: {p: (base.read(p) or "") + "- A1 · 결정 기록 · 올리지 못한 줄\n"}, "대기 줄")
         mine, remote = CB.local_tip(self.w, ALPHA), self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o)
         self.assertNotEqual(mine, remote)
         self.g("remote", "set-url", "--push", "origin", str(self.o))
@@ -1184,23 +1156,23 @@ class Delete(StateRepo):
         self.assertEqual(self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o), tip)
 
     def test_a_local_write_that_absorbed_a_remote_commit_does_not_make_the_old_count_valid(self):
-        """뒤집으면 붉다 — 확인 때의 로컬 끝과만 견주면 이 기계의 보통 쓰기가 남의 커밋을 흡수한 뒤 세지 않은 글이 지워진다(리뷰 I1)."""
-        import conductor_mail as CM
+        """뒤집으면 붉다 — 확인 때의 로컬 끝과만 견주면 이 기계의 보통 쓰기가 남의 커밋을 흡수한 뒤 세지 않은 글이 지워진다."""
         counted = CB.local_tip(self.w, ALPHA)
         rc, out = cli(self.w, "delete", "--roadmap", rm(ALPHA), "--session", SID)
         self.assertIn("수를 센 끝: " + counted, out)
         m2 = self.clone("m2")
         self.claim(repo=m2)
         CB.ensure(m2, rm(ALPHA), SID)
-        theirs = CM.send(m2, rm(ALPHA), SID, BETA, "예고", "수를 센 뒤 다른 기계가 보낸 글")[0].commit
-        CB.write(self.w, rm(ALPHA), SID, lambda base: {CB.team_of(self.w, rm(ALPHA)).path(CB.PENDING_FILE): "- A1 · 결정 기록 · 줄 셋\n"}, "끼어든 쓰기")
+        p = CB.team_of(m2, rm(ALPHA)).path(CB.PENDING_FILE)
+        theirs = CB.write(m2, rm(ALPHA), SID, lambda base: {p: (base.read(p) or "") + "- A1 · 결정 기록 · 다른 기계의 줄\n"}, "대기 줄").commit
+        CB.write(self.w, rm(ALPHA), SID, lambda base: {p: (base.read(p) or "") + "- A1 · 결정 기록 · 줄 셋\n"}, "끼어든 쓰기")
         mine = CB.local_tip(self.w, ALPHA)
         self.assertEqual(self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o), mine)                   # 로컬이 남의 커밋을 흡수해 원격 끝과 같다
         self.assertNotEqual(mine, counted)
         rc, out = cli(self.w, "delete", "--roadmap", rm(ALPHA), "--session", SID, "--confirmed", counted)
         self.assertEqual(rc, 1, out)
         self.assertEqual((CB.local_tip(self.w, ALPHA), self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o)), (mine, mine))   # 아무것도 지우지 않았다
-        self.assertIn("상대가 아직 받지 않은 보낸 글 2 · ", out)                                      # 다시 센 수에 그 글이 들어 있다
+        self.assertIn("남은 대기 줄 4 · ", out)                                                    # 다시 센 수에 그 줄이 들어 있다
         self.assertIn("수를 센 끝: " + mine, out)
         rc, out = cli(self.w, "delete", "--roadmap", rm(ALPHA), "--session", SID, "--confirmed", mine)   # 양성 대조 — 같은 끝이면 지운다
         self.assertEqual(rc, 0, out)
@@ -1252,15 +1224,15 @@ class Delete(StateRepo):
         rc, out = cli(self.w, "delete", "--roadmap", rm(ALPHA), "--session", SID)
         self.assertIn("안 올린 규칙 고침 3줄", out)
 
-    def test_leftovers_count_four_things_at_a_given_or_local_tip(self):
+    def test_leftovers_count_two_things_at_a_given_or_local_tip(self):
         import conductor_status as cstat
-        want = {"unreceived": 1, "unanswered": 1, "pending": 2, "rules": 0}
+        want = {"pending": 2, "rules": 0}
         self.assertEqual(cstat.leftovers(self.w, rm(ALPHA)), want)
         self.assertEqual(cstat.leftovers(self.w, rm(ALPHA), CB.local_tip(self.w, ALPHA)), want)
         self.assertEqual(cstat.leftovers(self.w, rm(BETA))["pending"], 0)                        # 파일이 없으면 0
 
 
-class DeleteGateGuards(StateRepo):
+class DeleteGateGuards(StateRepoCopy):
     def test_delete_forms_are_refused_unless_the_delete_mark_is_given_for_that_exact_form(self):
         ref, oid = CB.ref_of(ALPHA), "a" * 40
         lease = "--force-with-lease=%s:%s" % (ref, oid)
@@ -1312,7 +1284,7 @@ class DeleteBoundary(unittest.TestCase):
         self.assertNotRegex(self.SRC.split("def delete(", 1)[0], r"(?m)^import conductor_status|^from conductor_status")
 
 
-class OwnCommits(StateRepo):   # R3 AC21 · Review Focus 1 · B3
+class OwnCommits(StateRepoCopy):   # R3 AC21 · B3
     def own(self):
         return [r["끝"] for r in cs.load(cs.machine_path(state_root(str(self.w)), rm(ALPHA)), rm(ALPHA))[cs.TRUST]
                 if r["까닭"] == "씀"]
@@ -1368,7 +1340,7 @@ class OwnCommits(StateRepo):   # R3 AC21 · Review Focus 1 · B3
         self.assertNotIn(their_root, self.own())
 
 
-class OldRepoSettingsNotDroppedSilently(StateRepo):   # 과제 2 리뷰 — 「씀」 기록이 옛 `## 레포 설정` 절을 지우면 원장 쓰기와 같은 알림을 낸다
+class OldRepoSettingsNotDroppedSilently(StateRepoCopy):   # 「씀」 기록이 옛 `## 레포 설정` 절을 지우면 원장 쓰기와 같은 알림을 낸다
     def plant(self):
         path = cs.machine_path(state_root(str(self.w)), rm(ALPHA))
         text = cs.render_machine(rm(ALPHA), cs.load(path, rm(ALPHA))) + "\n## 레포 설정\n\n- test_command · make test\n"
@@ -1393,7 +1365,7 @@ class OldRepoSettingsNotDroppedSilently(StateRepo):   # 과제 2 리뷰 — 「�
         self.assertIn(res.commit, own)
 
 
-class SettingsErrorIsZero(StateRepo):   # M25 ② · F14 — 설정 오류면 쓰는 명령이 3 이 아니라 알리고 0 · 표지가 먼저다
+class SettingsErrorIsZero(StateRepoCopy):   # M25 ② · F14 — 설정 오류면 쓰는 명령이 3 이 아니라 알리고 0 · 표지가 먼저다
     def run_cli(self, script, *args):
         p = subprocess.run([sys.executable, str(SCRIPTS / script), "--root", str(self.w), *args],
                            cwd=str(self.w), env=ENV, capture_output=True, encoding="utf-8")
@@ -1402,8 +1374,6 @@ class SettingsErrorIsZero(StateRepo):   # M25 ② · F14 — 설정 오류면 �
     def commands(self, session):
         common = ("--roadmap", rm(ALPHA), "--session", session)
         return (("conductor_branch.py", ("ensure",) + common), ("conductor_status.py", ("sync",) + common),
-                ("conductor_mail.py", ("send",) + common + ("--to", BETA, "--kind", "예고", "--body", "글")),
-                ("conductor_mail.py", ("ack",) + common + ("--letter", BETA + "/2026-11-19-01.md")),
                 ("conductor_branch.py", ("rules-add",) + common + ("--line", "- 규칙 하나")),
                 ("conductor_branch.py", ("confirm",) + common))
 
@@ -1452,7 +1422,7 @@ class SettingsErrorIsZero(StateRepo):   # M25 ② · F14 — 설정 오류면 �
             self.assertEqual((rc, self.refs()), (5, refs), (args[0], out))
 
 
-class HandMadeMerge(StateRepo):   # M25 ④ — 다시 얹을 커밋에 부모 둘 이상인 것이 있으면 다시 얹지 않는다
+class HandMadeMerge(StateRepoCopy):   # M25 ④ — 다시 얹을 커밋에 부모 둘 이상인 것이 있으면 다시 얹지 않는다
     def test_a_rejected_write_over_a_hand_made_merge_commit_stops_with_three(self):
         """뒤집으면 붉다 — 검사를 지우면 머지 커밋을 첫 부모에 견줘 다시 얹고 올려 끝난다(원격이 바뀐다)."""
         self.claim()
@@ -1503,7 +1473,7 @@ class DoneStages(unittest.TestCase):   # M27 — 글자로 복제한 목록이 �
         self.assertEqual(CB.DONE_STAGES, RS.DONE)
 
 
-class CommandLineIdentity(StateRepo):   # B2 — 함수 안에서 가져온 모듈이 던진 BranchError 도 그 종료 코드로 끝난다
+class CommandLineIdentity(StateRepoCopy):   # B2 — 함수 안에서 가져온 모듈이 던진 BranchError 도 그 종료 코드로 끝난다
     def test_branch_error_raised_from_a_late_import_keeps_its_code(self):
         p = subprocess.run([sys.executable, str(SCRIPTS / "conductor_branch.py"), "--root", str(self.w),
                             "ensure", "--roadmap", rm(ALPHA), "--session", SID], capture_output=True, encoding="utf-8")

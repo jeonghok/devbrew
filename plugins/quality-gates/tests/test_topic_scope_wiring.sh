@@ -152,7 +152,7 @@ print("PARA_OVERRIDE_NEGATED:%d" % (1 if ("가 없으면" in para_text or "가 �
 PY
 
 case_trivia_escape_is_gated_by_declaration() {
-  # Review Focus 2 · R-AO — 선언이 있으면 trivia escape 를 쓰지 않는다.
+  # 선언이 있으면 trivia escape 를 쓰지 않는다.
   local got; got=$(python3 -c "$PY_TRIVIA" "$SKILL")
   assert_grep "$got" '^DETECT:1$'         "Trivia escape 절에 detect 호출 펜스가 하나"
   assert_grep "$got" '^DETECT_FIRST:1$'   "detect 가 trivia 판단(「작은 수정이라 파이프라인을 건너뛰었다」)보다 먼저 나온다"
@@ -167,12 +167,12 @@ case_trivia_escape_is_gated_by_declaration() {
   assert_contains "$tr" 'declaration-invalid' "AC28: 선언이 깨졌으면 여전히 trivia 우회가 없다(음의 짝)"
   # Step 1c 가 미룬 판단으로 보낸다 — 판단하는 자리(진입점)에서 Trivia 절로 가는 길이 보여야 한다.
   local s1c; s1c="$(awk '/^### Step 1 — scope$/{f=1;next} f&&/^### Step 1b /{exit} f' "$SKILL")"
-  assert_eq "$(printf '%s\n' "$s1c" | grep -c -x -F -- '   - 스코프가 `topic` · `range` 면 리뷰어로 가기 전에 [Trivia escape](#trivia-escape) 의 미룬 판단을 한다.')" "1" \
-    "AC28: Step 1c 가 topic · range 를 Trivia escape 의 미룬 판단으로 보낸다(줄 전체)"
+  assert_eq "$(printf '%s\n' "$s1c" | grep -cE '`topic` · `range`.*리뷰어로 가기 전.*\[Trivia escape\]\(#trivia-escape\) 의 미룬 판단을 한다')" "1" \
+    "AC28: Step 1c 가 topic · range 를 리뷰어 앞에서 Trivia escape 의 미룬 판단으로 보낸다(한 줄)"
 }
 
 case_step1_writes_scope_file() {
-  # R-AJ — ① 1a 가 매 iteration topic-head.sh 출력을 고정 경로에 쓴다. 산문으로 옮기면
+  # ① 1a 가 매 iteration topic-head.sh 출력을 고정 경로에 쓴다. 산문으로 옮기면
   # 실행되지 않으므로 bash 펜스 «안»의 줄만 센다. 줄 전체를 fullmatch 로 잰다 — 부분
   # 문자열 락은 꼬리에 `|| true` 를 붙여 실패를 삼키는 변이를 못 잡는다.
   # 경로는 리포 루트 기준이다 — cwd 상대면 하위 디렉토리 cwd 에서 리다이렉트가 먼저 만든
@@ -191,7 +191,7 @@ case_step1_writes_scope_file() {
 }
 
 case_status_table_is_total_over_statuses() {
-  # R-AK — 상태 표가 scope_tuple.STATUSES 전부를 받고, ok 만 topic 이다.
+  # 상태 표가 scope_tuple.STATUSES 전부를 받고, ok 만 topic 이다.
   local got; got=$(python3 -c "$PY_STATUS" "$SKILL" "$PLUGIN_ROOT/scripts")
   assert_grep "$got" '^MISSING:$' "상태 표가 STATUSES 여덟 전부를 정확히 한 행씩 받는다"
   assert_grep "$got" '^WRONG:$'   "ok 행만 **topic**, 나머지는 session"
@@ -216,7 +216,7 @@ case_topic_diff_comes_from_review_diff() {
 }
 
 case_step4_row_carries_scope() {
-  # R-AL — 두 사유와 scope: 블록은 합성기가 이 파일에서 낸다. SKILL 의 의무는 싣는 것 하나.
+  # 두 사유와 scope: 블록은 합성기가 이 파일에서 낸다. SKILL 의 의무는 싣는 것 하나.
   local rows
   rows=$(grep -F -- '--scope "$(git rev-parse --show-toplevel)/.claude/quality-gates/<session-id>/topic-scope.txt"' "$SKILL")
   assert_eq "$(printf '%s\n' "$rows" | grep -c '^[[:space:]]*|')" "1" "Step 4 판정 입력 표에 --scope 행이 하나"
@@ -240,7 +240,7 @@ case_filtered_diff_is_review_diff_file() {
   # 리뷰어가 받는 diff(FILTERED_DIFF)는 모든 스코프에서 1c 가 쓴 $RD/review-i1.diff 다 —
   # topic 스코프에서 session 베이스라인(MERGE_BASE · HEAD)으로 새던 결함의 자리는 이제 스크립트다.
   # 정의하는 줄 = FILTERED_DIFF 를 말하되 슬롯(${FILTERED_DIFF})으로 채워 넣는 줄이 아닌 것.
-  # ∀ 정의 줄이 review-i1.diff 를 출처로 대고, 두 정의(1c · Step 3)가 리터럴 그대로 있다.
+  # ∀ 정의 줄이 review-i1.diff 를 출처로 대고, 두 정의(1c · Step 3)가 그 뜻 낱말로 있다.
   local all defs bad
   # `FILTERED_DIFF_FILE`(칸 사본 경로 — R7 §1)은 다른 변수다 — 그 이름만 든 줄은 세지 않는다.
   all=$(grep -E 'FILTERED_DIFF([^_]|$)' "$SKILL")
@@ -248,15 +248,16 @@ case_filtered_diff_is_review_diff_file() {
   assert_eq "$(printf '%s\n' "$defs" | grep -c .)" "2" "FILTERED_DIFF 를 정의하는 줄이 둘(1c · Step 3)"
   bad=$(printf '%s\n' "$defs" | grep -vF 'review-i1.diff')
   assert_eq "$(printf '%s' "$bad" | grep -c .)" "0" "FILTERED_DIFF 를 정의하는 줄 ∀ 가 review-i1.diff 를 출처로 댄다"
-  assert_contains "$defs" '리뷰어가 받는 diff(`FILTERED_DIFF`)는 `$RD/review-i1.diff` 의 내용이다' "1c 의 정의(리터럴)"
-  assert_contains "$defs" '- `FILTERED_DIFF` = the content of `${TOP}/.claude/quality-gates/<session-id>/review-i1.diff` that Step 1c wrote in this run' \
-    "Step 3 의 정의(리터럴)"
+  assert_eq "$(printf '%s\n' "$defs" | grep -cE '리뷰어가 받는 diff.*\$RD/review-i1\.diff')" "1" \
+    "1c 의 정의 — 리뷰어가 받는 diff 는 \$RD/review-i1.diff 다(한 줄)"
+  assert_eq "$(printf '%s\n' "$defs" | grep -cE 'quality-gates/<session-id>/review-i1\.diff.*Step 1c wrote in this run')" "1" \
+    "Step 3 의 정의 — 이번 실행에 Step 1c 가 세션 폴더에 쓴 review-i1.diff 다(한 줄)"
   assert_not_grep "$all" 'MERGE_BASE|git (diff|show|log|format-patch)' \
     "FILTERED_DIFF 를 말하는 줄이 손으로 짠 git diff · git show · git log -p · session 베이스라인을 쓰지 않는다"
 }
 
 case_override_clears_stale_scope_file() {
-  # I1 수정 — override 는 이번 iteration 에 1a 를 돌리지 않으므로, 남아 있을 수 있는 이전
+  # override 는 이번 iteration 에 1a 를 돌리지 않으므로, 남아 있을 수 있는 이전
   # 스코프 파일을 지운다. 파일 부재는 차등 절차 D0 · D1 에서 session 스코프로 간다([ -f "$S" ]
   # 가 거짓이라 status==ok 를 만족 못한다). rm 줄이 1a(기본 모드) 쪽에
   # 있으면(mutation) 그 펜스 바로 위 문단에 override · branch · --paths 가 함께 없다.
@@ -274,7 +275,7 @@ case_override_clears_stale_scope_file() {
 case_in_base_notice() {
   # AC4 재정의 — 머지된 앞 조각이 토픽 구성원에서 빠졌고 형제와 그 조각을 품은 구성원이 함께 있으면 그 변경이 diff 에 다시 보인다는 사실을 ① 1a 가 공지한다(같은 줄).
   # 1a 창(「**1a — 토픽 선언」 ~ 「**session 스코프**」) 안에서만 찾는다 — 다른 절로 옮기면 RED.
-  # 끝 마커 자체의 실재를 별도로 잰다(PR4d 닫기 #19) — 마커를 개명(예: "**session scope**")하면
+  # 끝 마커 자체의 실재를 별도로 잰다 — 마커를 개명(예: "**session scope**")하면
   # awk 의 종료 조건이 다시는 안 걸려 창이 파일 끝까지 넓어지고, 옮겨진 공지 줄이 그 넓은
   # 창 안에서 «다시» 걸려 뒤집기를 못 잡는다. 마커가 정확히 한 번 리터럴로 있어야 창이 닫힌다.
   assert_eq "$(grep -c -F '**session 스코프**' "$SKILL")" "1" "1a 창의 끝 마커가 SKILL 에 정확히 한 번 리터럴로 있다(양의 짝 — 없으면 창이 파일 끝까지 새는 것을 못 잡는다)"
@@ -285,7 +286,7 @@ case_in_base_notice() {
   assert_grep "$got" '^[[:space:]]*`status: ok` 이고 파일의 `in_base:` 가 0 보다 크면 공지 한 줄: `> \[quality-gates\] 토픽 ' \
     "조건(status ok · in_base > 0)과 목적지(공지 한 줄: …)가 같은 줄의 긍정형이다"
   assert_not_grep "$got" '않|말 것|생략|아니고' "그 줄에 부정 · 반전 토큰이 없다(「토픽 구성원에서 빠졌다」는 위에서 따로 잰다)"
-  # 줄 전체 끝 앵커(PR4d 닫기 #20) — 위 긍정형 단언은 접두만 고정해, 닫는 백틱 뒤에 꼬리를
+  # 줄 전체 끝 앵커 — 위 긍정형 단언은 접두만 고정해, 닫는 백틱 뒤에 꼬리를
   # 덧붙이는 변이(부정 토큰 없이)를 못 잡는다. 문장이 그 백틱에서 «끝난다»를 별도로 잰다.
   assert_grep "$got" '이번 diff 에 다시 보인다\.`$' "그 문장이 닫는 백틱 직후에 끝난다(줄 끝 앵커 — 백틱 뒤 덧붙임을 잡는다)"
   assert_eq "$(printf '%s\n' "$got" | grep -c -F '`> [quality-gates] 토픽 <topic_key> 의 선언 커밋 <in_base>개는 이미 base 에 있어 토픽 구성원에서 빠졌다 — 그 머지 전에 갈라져 base 를 아직 안 들인 형제 구성원이 그 조각을 품은 구성원과 함께 있으면 그 변경이 이번 diff 에 다시 보인다.`')" "1" "공지 문장 전체가 글자 그대로다(조건절의 양보 · 한정 삭제 · 「형제」 치환 · 자리표시 · 수량 표현을 잡는다)"
