@@ -1,7 +1,7 @@
 # STATUS — 지휘 맥락 경제 — my-team 구조로 지휘 재설계 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md
-- 계산: 2026-12-01 22:15 +0900 · 기준 커밋 616f31e6 · 지휘 세션 e5d1d717
+- 계산: 2026-12-01 22:32 +0900 · 기준 커밋 616f31e6 · 지휘 세션 e5d1d717
 
 ## 에픽
 - E2 리더 덜기와 다시 띄우기 · 일부 머지 1/4 · feature/leader-clear-resume — 구현 끝 · 구현 대조 절 있음: docs/superpowers/plans/2026-11-29-leader-step-guides-plan2.md
@@ -15,7 +15,7 @@
 - E4 · #370 · feature/team-layout-repairs
 
 ## 기다리는 질문
-- E2 · 옮긴 질문 · 2026-12-01 22:15 +0900
+- 없음
 
 ## 작업
 - 설계 · E4 새 형식 켜기 전 수리 · 담당자 1 · -
