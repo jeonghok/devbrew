@@ -12,9 +12,11 @@
 끝나지 않은 일마다 서 있는 걸음과 지시서 · 머지 뒤 일이 남은 에픽 · 병렬 판단 줄 · 시각 줄이다.
 PR 캐시 구간이 캐시 줄의 칸을 하나라도 고쳤으면(갱신 때마다 바뀌는 확인한 때 · 쓴 세션만 뺀다) 끝 묶음은 작업 목록을 고친 캐시로 다시 센다(작업 목록 구간 줄은 처음 계산 그대로).
 다시 센 작업 목록이 실패하면 끝 묶음은 그 종료 코드와 표준 오류 줄을 낸다.
-세션 담당자 구간은 표의 줄마다 `hc ls --json --all` 의 같은 이름 터미널을 본다 — live 이고 부모가 지금 터미널이면 내 자식 ·
-live 인데 부모가 다르면 다른 터미널의 담당자 · finished 뿐이면 지울 줄(에픽 보고 폴더의 파일 수와 함께) · 그 밖의 상태는
-모르는 터미널 상태 · 목록에 이름이 없으면 견줄 줄(설계 §3.6 · §3.7).
+세션 담당자 구간은 표의 줄마다 `hc ls --json --all` 의 같은 이름 터미널을 본다 — 부모가 지금 터미널인 것이 있으면 그것만 본다:
+live 가 있으면 내 자식 · finished 뿐이면 지울 줄. 내 것이 없으면 live 가 있을 때 다른 터미널의 담당자 · finished 뿐이면
+견줄 줄(남의 끝난 터미널로 지울 줄을 확정하지 않는다 — 같은 이름의 다른 로드맵 담당자일 수 있다). 그 밖의 상태는 모르는
+터미널 상태 · 목록에 이름이 없으면 견줄 줄(설계 §3.6 · §3.7). 지울 줄 · 견줄 줄은 결과 자리를 함께 낸다 — 옛 형식은 에픽
+보고 폴더의 파일 수, team 형식은 과제 폴더 results/ 를 가리키는 글, 형식을 모르면 그 사실.
 
 기계 상태 · 상태 브랜치는 직접 쓰지 않는다 — 쓰는 일은 부르는 스크립트(원장 · 상태 브랜치 · 현황)가 한다.
 표의 줄을 지우거나 터미널을 닫지 않는다 — 어긋난 줄을 낼 뿐이다.
@@ -61,6 +63,9 @@ REPORT_KIND = "report"     # 에픽 보고 폴더의 자원 종류 — `<기계 
 REPORT_SEEN = ("결과: 에픽 보고 폴더의 파일 %d개"
                "(같은 에픽의 앞 담당자 보고 포함 — 이 담당자 것인지는 이름으로 본다)")
 REPORT_NONE = "결과: 에픽 보고 폴더 없음"
+REPORT_TEAM = "결과: team 형식 — 과제 폴더 results/ 에서 본다(이 명령은 과제 브랜치를 읽지 않는다)"
+REPORT_UNREAD = "결과: 로드맵 형식을 읽지 못했다 — 작업 목록을 읽지 못해 결과 자리를 모른다"
+LAYOUT_OLD = "old"   # 작업 목록 보고에 layout 이 없는 로드맵(옛 형식) — 결과 자리는 에픽 보고 폴더
 LEFT_ROWS = ("작업", "자원", AGENTS)   # 머지 뒤 일이 남았는지 보는 기계 상태 절(에픽 칸이 그 에픽인 줄) — 걸음 6 이 치우는 줄만 센다
 LEFT_KIND = "worktree"   # 자원 가운데 걸음 6 이 치우는 종류 — 보관 · 임시 · 옮김 폴더 같은 자원 줄은 세지 않는다(설계 §2)
 AGENTS_PER_EPIC = 9   # 계획 1 · 구현 1 · 통합 리뷰 1 · qg 담당자 4 · spec 리뷰 한 라운드의 리뷰어 2
@@ -409,8 +414,18 @@ def machine_of(root, roadmap):
         return None, str(exc)
 
 
-def report_of(root, roadmap, epic):
-    """에픽 보고 폴더 바로 아래의 일반 파일 수로 낸 「결과」 글 — 폴더를 만들지 않고 링크를 따라가지 않는다."""
+def layout_of(report):
+    """작업 목록 보고의 형식 — 보고가 없으면 None(모름), layout 이 없으면 옛 형식."""
+    return None if report is None else (report.get("layout") or LAYOUT_OLD)
+
+
+def report_of(root, roadmap, epic, layout):
+    """「결과」 글. 옛 형식은 에픽 보고 폴더 바로 아래의 일반 파일 수 — 폴더를 만들지 않고 링크를 따라가지 않는다.
+    team 형식의 결과 파일은 과제 브랜치의 과제 폴더 results/ 에 있어 그 자리를 가리키고, 형식을 모르면 그렇게 낸다."""
+    if layout == TL.LAYOUT_TEAM:
+        return REPORT_TEAM
+    if layout != LAYOUT_OLD:
+        return REPORT_UNREAD
     try:
         if not set(epic) <= L.NAME_CHARS or epic in ("", ".", ".."):
             return REPORT_NONE   # `resource-dir` 이 만들지 않는 이름 — 그 폴더는 있을 수 없다
@@ -422,27 +437,35 @@ def report_of(root, roadmap, epic):
         return "결과: 에픽 보고 폴더를 읽지 못했다 — %s" % type(exc).__name__
 
 
-def worker_line(row, same, me, root, roadmap):
-    """표의 한 줄과 같은 이름의 터미널들 — 어긋난 줄 하나(내 자식이면 None). 같은 이름이 여럿이면 live 를 먼저 본다."""
+def worker_line(row, same, me, root, roadmap, layout):
+    """표의 한 줄과 같은 이름의 터미널들 — 어긋난 줄 하나(내 자식이면 None). 같은 이름이 여럿이면 부모가 나인 것만 보고,
+    그것이 없을 때만 남의 것을 본다. 그 안에서는 live 를 먼저 본다."""
     cells = "%s · %s · %s" % (row["이름"], row["에픽"], row["일"])
+    result = report_of(root, roadmap, row["에픽"], layout)
     if not same:
-        return "견줄 줄: " + cells   # 목록에 이름이 없다 — 하니스 하위 agent 줄(설계 §3.6)
-    live = [t for t in same if t.get("state") == HC_LIVE]
-    if any(t.get("parent") == me for t in live):
+        return "견줄 줄: %s · %s" % (cells, result)   # 목록에 이름이 없다 — 하니스 하위 agent 줄(설계 §3.6)
+    mine = [t for t in same if t.get("parent") == me]
+    pool = mine or same
+    live = [t for t in pool if t.get("state") == HC_LIVE]
+    if mine and live:
         return None
     if live:
         return "다른 터미널의 리더가 띄운 담당자 — 이 세션은 지시하거나 닫지 못한다: %s · 부모 %s" % (
             cells, ", ".join(sorted({str(t.get("parent") or "(없음)") for t in live})))
     odd = []
-    for t in same:
+    for t in pool:
         if t.get("state") != HC_FINISHED and str(t.get("state")) not in odd:
             odd.append(str(t.get("state")))
     if odd:
         return "모르는 터미널 상태: %s · %s" % (row["이름"], ", ".join(odd))
-    return "지울 줄(터미널 끝남): %s · %s" % (cells, report_of(root, roadmap, row["에픽"]))
+    if mine:
+        return "지울 줄(터미널 끝남): %s · %s" % (cells, result)
+    # 남의 끝난 터미널뿐이다 — 같은 이름의 다른 로드맵 담당자일 수 있어 지울 줄로 확정하지 않는다
+    return "견줄 줄: %s · %s · 같은 이름의 끝난 터미널은 부모 %s — 내 자식이 아니다" % (
+        cells, result, ", ".join(sorted({str(t.get("parent") or "(없음)") for t in pool})))
 
 
-def seg_workers(machine, why, root, roadmap):
+def seg_workers(machine, why, root, roadmap, layout):
     if machine is None:
         anomaly("세션 담당자", "기계 상태를 읽지 못했다", [why])
         return
@@ -462,7 +485,7 @@ def seg_workers(machine, why, root, roadmap):
         return
     kids = [t for t in mine if t.get("state") == HC_LIVE]
     table = {r["이름"] for r in rows}
-    odd = [ln for ln in (worker_line(r, [t for t in terms if t.get("name") == r["이름"]], me, root, roadmap)
+    odd = [ln for ln in (worker_line(r, [t for t in terms if t.get("name") == r["이름"]], me, root, roadmap, layout)
                          for r in rows) if ln]
     for t in mine:
         if t.get("name") in table:
@@ -646,6 +669,7 @@ def sync(roadmap, given, takeover) -> int:
     root = seg_place()
     seg_fetch()
     report, lines, items = seg_tasks(roadmap)
+    layout = layout_of(report)   # 세션 담당자 구간의 결과 자리 — 다시 센 작업 목록이 실패해도 처음 읽은 형식을 쓴다
     sid, first = seg_marker(roadmap, given, takeover)
     seg_default(roadmap, sid)
     seg_windows(roadmap, sid)
@@ -655,7 +679,7 @@ def sync(roadmap, given, takeover) -> int:
         recount = (rc, err) if rc else None
     seg_state_branch(roadmap, sid)
     machine, why = machine_of(root, roadmap)
-    seg_workers(machine, why, root, roadmap)
+    seg_workers(machine, why, root, roadmap, layout)
     seg_suite(roadmap)
     seg_progress(roadmap)
     if first:

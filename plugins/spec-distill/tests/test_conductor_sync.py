@@ -930,7 +930,53 @@ class Workers(SyncRepo):
         self.put_terms([{"address": ME, "name": "leader", "state": "live", "status": "working"}])
         rc, out, err = self.sync(env=dict(self.env, HC_TERMINAL_ID=ME))
         self.assertEqual(rc, 0, out + err)
-        self.assertIn("\n세션 담당자 — 이상: 표 1 · 내 자식 0 · 어긋남 1\n    견줄 줄: sub-a · E1 · 구현\n", out)
+        self.assertIn("\n세션 담당자 — 이상: 표 1 · 내 자식 0 · 어긋남 1\n    견줄 줄: sub-a · E1 · 구현 · 결과: 에픽 보고 폴더 없음\n",
+                      out)   # 머지 앞 리뷰(PR #367) 지적 3 — 설계 AC19 의 「결과 파일이 있는지 보인다」 를 이 줄에도
+
+    def test_my_finished_beats_other_live(self):   # 머지 앞 리뷰(PR #367) 지적 2 갈래 A — 같은 이름이면 내 자식을 먼저 본다
+        self.put_rows("plan-e1 · E1 · 계획 · /wt/e1 · t")
+        self.put_terms([{"address": "t9b", "name": "plan-e1", "parent": ME, "state": "finished", "status": None},
+                        {"address": "t7y", "name": "plan-e1", "parent": "t7x", "state": "live", "status": "working"}])
+        rc, out, err = self.sync(env=dict(self.env, HC_TERMINAL_ID=ME))
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("\n    지울 줄(터미널 끝남): plan-e1 · E1 · 계획 · 결과: 에픽 보고 폴더 없음\n", out)
+        self.assertNotIn("다른 터미널의 리더가 띄운 담당자", out)
+
+    def test_other_finished_is_not_a_confirmed_delete(self):   # 머지 앞 리뷰(PR #367) 지적 2 갈래 B — 남의 끝난 터미널로 지울 줄을 확정하지 않는다
+        self.put_rows("sub-b · E1 · 구현 · /wt/b · t")
+        self.put_terms([{"address": "t7y", "name": "sub-b", "parent": "t7x", "state": "finished", "status": None},
+                        {"address": ME, "name": "leader", "state": "live", "status": "working"}])
+        rc, out, err = self.sync(env=dict(self.env, HC_TERMINAL_ID=ME))
+        self.assertEqual(rc, 0, out + err)
+        self.assertNotIn("지울 줄", out)
+        self.assertIn("\n    견줄 줄: sub-b · E1 · 구현 · 결과: 에픽 보고 폴더 없음 · 같은 이름의 끝난 터미널은 부모 t7x"
+                      " — 내 자식이 아니다\n", out)
+
+    def test_team_finished_worker_points_to_results(self):   # 머지 앞 리뷰(PR #367) 지적 1 — team 형식의 결과 파일은 과제 폴더 results/
+        self.assertEqual(self.ledger("claim", "--roadmap", TM, "--session", SID)[0], 0)
+        self.assertEqual(self.ledger("add", "--roadmap", TM, "--session", SID, "--section", "살아 있는 agent",
+                                     "--cells", "done-t · T1 · 구현 · /wt/t · t")[0], 0)
+        self.addCleanup(self.ledger, "drop", "--roadmap", TM, "--session", SID, "--section", "살아 있는 agent",
+                        "--where", "이름=done-t")
+        rc, out, err = self.run_py(SCRIPTS / "conductor_ledger.py", "resource-dir", "--roadmap", TM, "--kind", "report",
+                                   "--name", "T1")
+        self.assertEqual(rc, 0, out + err)
+        rep = Path(out.strip().splitlines()[-1])
+        self.addCleanup(shutil.rmtree, str(rep), True)
+        (rep / "old.md").write_text("보고\n", encoding="utf-8")   # 보고 폴더에 파일이 있어도 team 형식의 결과 자리가 아니다
+        self.put_terms([{"address": "t9d", "name": "done-t", "parent": ME, "state": "finished", "status": None}])
+        rc, out, err = self.sync("--roadmap", TM, env=dict(self.env, HC_TERMINAL_ID=ME))
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("\n    지울 줄(터미널 끝남): done-t · T1 · 구현 · 결과: team 형식 — 과제 폴더 results/ 에서 본다"
+                      "(이 명령은 과제 브랜치를 읽지 않는다)\n", out)
+        self.assertNotIn("에픽 보고 폴더", out)
+
+    def test_unread_layout_says_so(self):   # 지적 1 의 짝 — 작업 목록을 읽지 못해 형식을 모르면 보고 폴더를 세지 않는다
+        row = {"이름": "done-w", "에픽": "E1", "일": "구현"}
+        same = [{"address": "t9d", "name": "done-w", "parent": ME, "state": "finished"}]
+        line = SY.worker_line(row, same, ME, self.w, RM, None)
+        self.assertEqual(line, "지울 줄(터미널 끝남): done-w · E1 · 구현 · 결과: 로드맵 형식을 읽지 못했다"
+                               " — 작업 목록을 읽지 못해 결과 자리를 모른다")
 
     def test_same_name_live_wins(self):   # Review Focus 3 — 같은 이름이 여럿이면 live 를 먼저 본다
         self.put_rows("plan-e1 · E1 · 계획 · /wt/e1 · t")
