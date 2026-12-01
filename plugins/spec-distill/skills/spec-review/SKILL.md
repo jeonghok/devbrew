@@ -835,7 +835,10 @@ case "${spec_path:-}" in "") echo "[spec-distill] 커밋하지 않았다 — spe
 top="$(git -C "$(dirname -- "$spec_path")" rev-parse --show-toplevel 2>/dev/null)" || top=""
 [ -n "$top" ] || { echo "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED git 저장소가 아니다"; exit 0; }
 python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$spec_path" || { echo "[spec-distill] 커밋하지 않았다 — 설계문서가 작업 트리 밖이거나 링크를 거친다(위 사유). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 작업 트리 밖"; exit 0; }
-s_rc=0; s_out="$(git -C "$top" status --porcelain --ignored -- "$spec_path")" || s_rc=$?
+l_rc=0; l_err="$(git -C "$top" ls-files --error-unmatch -- "$spec_path" 2>&1 >/dev/null)" || l_rc=$?
+[ "$l_rc" -ne 1 ] || { echo "[spec-distill] 커밋하지 않았다 — git 이 추적하지 않는 문서다(이 펜스는 새 파일을 올리지 않는다). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 추적하지 않는 문서"; exit 0; }
+[ "$l_rc" -eq 0 ] || { echo "[spec-distill] 커밋하지 않았다 — 추적 여부를 확인하지 못했다(git rc ${l_rc}: ${l_err}). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 상태 확인 실패 rc ${l_rc}"; exit 0; }
+s_rc=0; s_out="$(git -C "$top" status --porcelain --ignored --untracked-files=all -- "$spec_path")" || s_rc=$?
 [ "$s_rc" -eq 0 ] || { echo "[spec-distill] 커밋하지 않았다 — 커밋 여부를 확인하지 못했다(git rc ${s_rc}, 위 사유). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 상태 확인 실패 rc ${s_rc}"; exit 0; }
 [ -n "$s_out" ] || { echo "spec-commit: CLEAN"; exit 0; }
 d_rc=0
@@ -844,7 +847,6 @@ def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --ro
 cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
 [ -n "$cur" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 브랜치 위가 아니다(detached HEAD). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED detached HEAD"; exit 0; }
 [ "$cur" != "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 기본 브랜치(${def})에 있다. 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 기본 브랜치"; exit 0; }
-git -C "$top" ls-files --error-unmatch -- "$spec_path" >/dev/null 2>&1 || { echo "[spec-distill] 커밋하지 않았다 — git 이 추적하지 않는 문서다(이 펜스는 새 파일을 올리지 않는다). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 추적하지 않는 문서"; exit 0; }
 stem="$(basename -- "$spec_path")"; stem="${stem%.md}"
 c_rc=0
 git -C "$top" commit -q --only -m "docs(spec): ${stem} 리뷰 결과" -- "$spec_path" || c_rc=$?

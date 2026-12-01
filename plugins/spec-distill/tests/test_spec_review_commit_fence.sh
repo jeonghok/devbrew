@@ -95,6 +95,19 @@ out="$(run "$r/docs/specs/a-design.md" "$r")"
 case "$(last "$out")" in "spec-commit: REFUSED 상태 확인 실패 rc "?*) ok "test_refuses_status_failure: REFUSED 상태 확인 실패" ;; *) no "test_refuses_status_failure: REFUSED 상태 확인 실패가 아니다 — $(last "$out")" ;; esac
 assert_contains "$out" "직접 커밋하라: $r/docs/specs/a-design.md" "test_refuses_status_failure: 손으로 커밋할 경로를 보인다"
 
+# test_refuses_untracked_status_uno — status.showUntrackedFiles=no 여도 추적 안 된 문서는 CLEAN 이 아니라 REFUSED
+r="$(mkrepo uno)"; g -C "$r" config status.showUntrackedFiles no; printf '# N\n' > "$r/docs/specs/n-design.md"; h0="$(g -C "$r" rev-parse HEAD)"
+out="$(run "$r/docs/specs/n-design.md" "$r")"
+assert_eq "$(last "$out")" "spec-commit: REFUSED 추적하지 않는 문서" "test_refuses_untracked_status_uno: 설정이 미추적을 숨겨도 REFUSED"
+assert_eq "$(g -C "$r" rev-parse HEAD)" "$h0" "test_refuses_untracked_status_uno: HEAD 그대로"
+
+# test_refuses_commit_failure — git commit 이 실패하면 COMMITTED 가 아니라 REFUSED
+r="$(mkrepo commitfail)"; printf '# A\nmore\n' > "$r/docs/specs/a-design.md"; printf '#!/bin/sh\nexit 1\n' > "$r/.git/hooks/pre-commit"; chmod +x "$r/.git/hooks/pre-commit"; h0="$(g -C "$r" rev-parse HEAD)"
+out="$(run "$r/docs/specs/a-design.md" "$r")"
+assert_eq "$(last "$out")" "spec-commit: REFUSED 커밋 실패 rc 1" "test_refuses_commit_failure: 커밋이 실패하면 REFUSED"
+assert_contains "$out" "직접 커밋하라: $r/docs/specs/a-design.md" "test_refuses_commit_failure: 손으로 커밋할 경로를 보인다"
+assert_eq "$(g -C "$r" rev-parse HEAD)" "$h0" "test_refuses_commit_failure: HEAD 그대로"
+
 # test_refuses_empty_input
 out="$(run "" "$T")"
 case "$(last "$out")" in "spec-commit: REFUSED "?*) ok "test_refuses_empty_input: REFUSED" ;; *) no "test_refuses_empty_input: REFUSED 가 아니다 — $(last "$out")" ;; esac
