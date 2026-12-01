@@ -168,6 +168,26 @@ def _newest(repo: str, copies: List[tuple]) -> Optional[tuple]:
     return None
 
 
+def _not_older(repo: str, copies: List[tuple]) -> List[tuple]:
+    """`copies`(ref 이름 순) 가운데 다른 사본의 조상으로 밝혀지지 않은 것 — 끝이 같은 사본은 이름 순 첫 것만.
+    git 이 답하지 못한 물음은 조상이 아닌 것으로 본다(그 사본을 남긴다)."""
+    out = []
+    for i, (ref, sha) in enumerate(copies):
+        older = False
+        for j, (_other_ref, other) in enumerate(copies):
+            if i == j:
+                continue
+            if other == sha:
+                older = j < i
+            else:
+                older = _ancestor(repo, sha, other) is True
+            if older:
+                break
+        if not older:
+            out.append((ref, sha))
+    return out
+
+
 def _same_name_drops(repo: str, refs: List[tuple], end: str) -> tuple:
     """같은 이름의 원격 사본을 가른다 → (버릴 ref 이름들, 묶은 수, 갈라진 로컬 이름들, carry).
 
@@ -181,9 +201,10 @@ def _same_name_drops(repo: str, refs: List[tuple], end: str) -> tuple:
       뒤처진 사본을 모두 버리고 로컬을 남긴다(로컬 끝은 올린 브랜치인지 따로 가른다).
     - 서로 조상이 아니면(갈라짐) 로컬 이름을 갈라짐에 남기고 묶음으로 세지 않는다. 로컬 끝이 리뷰
       끝(`end`)에 들거나 git 이 그것을 답하지 못하면 원격을 버린다(리뷰받는 브랜치의 옛 글을 읽지
-      않는다). 아니면 갈라진 사본 가운데 가장 새것 하나를 남기고 나머지를 버린다 — 가르지 못하면 모두
-      버린다. 남긴 사본은 로컬 끝이 이미 원격에 있거나 뒤처진 사본이 있으면 로컬 끝을 싣지 않는 원격
-      줄로(로컬 끝은 그쪽 줄에 실린다), 아니면 carry 에 싣고 로컬을 버린다.
+      않는다). 아니면 다른 갈라진 사본의 조상으로 밝혀진 사본만 버리고 나머지는 모두 남긴다(`_not_older`
+      — 가장 새것을 가르지 못하면 사본마다 남는다). 로컬 끝이 이미 원격에 있거나 뒤처진 사본이 있으면 남긴
+      사본은 모두 로컬 끝을 싣지 않는 원격 줄이다(로컬 끝은 그쪽 줄에 실린다). 아니면 이름 순 첫 사본
+      하나만 carry 에 싣고 로컬을 버린다.
     - 원격이 로컬의 조상인지 git 이 답하지 못하면 그 사본과 로컬을 둘 다 둔다.
     """
     local: dict = {}
@@ -225,17 +246,17 @@ def _same_name_drops(repo: str, refs: List[tuple], end: str) -> tuple:
                     diverged.add(name)
         if split:
             if _ancestor(repo, local_sha, end) is not False:
-                keep = None
+                kept: List[tuple] = []
             else:
-                keep = _newest(repo, split)
-            if pushed or behind:
-                # 로컬 끝은 다른 줄(로컬 · 앞선 사본 · 뒤처진 사본)에 실린다 — 남긴 갈라진 사본은 로컬 끝을
-                # 싣지 않는 원격 줄이다(carry 없음 · 표시 없음).
-                for ref, _sha in split:
-                    if keep is None or ref != keep[0]:
-                        drops.add(ref)
-            else:
-                _keep_one(split, keep, local_ref, local_sha, drops, carry)
+                kept = _not_older(repo, split)
+            for copy in split:
+                if copy not in kept:
+                    drops.add(copy[0])
+            if kept and not (pushed or behind):
+                # 로컬 끝은 이름 순 첫 사본 하나에만 싣는다(표시 한 줄). 그 밖의 남긴 사본과, 로컬 끝이 다른 줄
+                # (로컬 · 앞선 사본 · 뒤처진 사본)에 실릴 때의 남긴 사본은 로컬 끝을 싣지 않는 원격 줄이다.
+                drops.add(local_ref)
+                carry[kept[0][0]] = local_sha
         if behind:
             keep = None if pushed else _newest(repo, behind)
             _keep_one(behind, keep, local_ref, local_sha, drops, carry)

@@ -534,6 +534,7 @@ def _on_branch(repo, branch, files, day, msg="more"):
 # 기록의 머리 — 본문(로드맵 · 문서)의 `#` 줄과 가르려고 기록이 쓰는 머리만 끊는 자리로 본다.
 _TOP = (ot.HEAD_OVERLAP, ot.HEAD_UNVERIFIED, ot.HEAD_MAP, ot.HEAD_WORK, ot.HEAD_CAP)
 _UNIT = ("### 이번 로드맵 ", "### 다른 로드맵 ", "### feature/", "### origin/", "### upstream/",
+         "### fork/",
          "그 밖의 브랜치 ", "올리지 않은 브랜치 ", "원격에 없는 로컬 커밋이 있는 브랜치 ")
 _PART = ("#### 의도 문서 ", "#### 겹치는 파일 ")
 
@@ -1773,6 +1774,117 @@ class TestSameNameManyRemotes(_Fixture):
         self.assertNotIn(STALE_PLANT, text)
         self.assertNotIn(LOCAL_PLANT, text)
         self.assertIn(DIVERGED, _unverified(text))
+        # 버린 옛 갈라진 사본은 묶음으로 세지 않는다(갈라짐 줄이 알린다).
+        self.assertNotIn("한 작업으로 묶었다", text)
+
+    def _split_pair(self, repo, shas, chained=False):
+        """로컬(f1 위 · y.txt)과 갈라진 origin · upstream 사본 — 둘이 서로 조상이 아니거나(`chained` 면 upstream
+        이 origin 의 자손). (origin 끝, upstream 끝, 로컬 끝)."""
+        local = _commit_off(repo, shas["f1"], {"y.txt": LOCAL_PLANT + "\n"}, 50)
+        a = _commit_off(repo, shas["f1"], {"z.txt": "z\nA-PLANT\n"}, 51)
+        b = _commit_off(repo, a if chained else shas["f1"], {"z.txt": "z\nB-PLANT\n"}, 52)
+        _far_local(repo, a, local)
+        _run(repo, "update-ref", "refs/remotes/upstream/feature/far", b)
+        return a, b, local
+
+    def _assert_copy_read(self, text, remote, sha, plant, marked):
+        unit = _block(text, "### %s/feature/far " % remote)
+        head = unit.split("\n")[0]
+        self.assertTrue(head.startswith("### %s/feature/far · %s · " % (remote, sha[:7])), head)
+        self.assertEqual(head.endswith(" · " + MARK), marked, head)
+        self.assertIn("+" + plant, _block(unit, "#### 겹치는 파일 z.txt"))
+
+    def test_split_incomparable_each_read(self):
+        """갈라진 사본 둘이 로컬과도 서로끼리도 갈라짐(리뷰 범위 밖) — 사본마다 그 끝을 읽는 줄로 남는다.
+        로컬 끝은 이름 순 첫 사본(origin) 하나에만 실려 표시는 한 줄이다. 올리지 않은 브랜치로 실리지 않는다."""
+        repo, shas = self._fresh()
+        a, b, _local = self._split_pair(repo, shas)
+        text = _collect(repo, names={"y.txt", "z.txt"})["text"]
+        heads = self._far_heads(text)
+        self.assertEqual(len(heads), 2, heads)
+        self._assert_copy_read(text, "origin", a, "A-PLANT", True)
+        self._assert_copy_read(text, "upstream", b, "B-PLANT", False)
+        self.assertEqual(text.count(MARK), 1)
+        self.assertNotIn(LOCAL_PLANT, text)
+        self.assertNotIn("올리지 않은 브랜치", _block(text, ot.HEAD_WORK))
+        self.assertNotIn("한 작업으로 묶었다", text)
+        self.assertIn(DIVERGED, _unverified(text))
+
+    def test_split_three_drops_only_proven_older(self):
+        """갈라진 사본 셋 — origin 은 upstream 의 조상, fork 는 둘과 갈라짐. 조상으로 밝혀진 origin 만 버리고
+        upstream · fork 는 각각 읽는다(로컬 끝은 이름 순 첫 fork 에). origin 끝의 옛 글은 없다."""
+        repo, shas = self._fresh()
+        a, b, _local = self._split_pair(repo, shas, chained=True)
+        c = _commit_off(repo, shas["f1"], {"z.txt": "z\nC-PLANT\n"}, 53)
+        _run(repo, "update-ref", "refs/remotes/fork/feature/far", c)
+        text = _collect(repo, names={"y.txt", "z.txt"})["text"]
+        heads = self._far_heads(text)
+        self.assertEqual(len(heads), 2, heads)
+        self._assert_copy_read(text, "fork", c, "C-PLANT", True)
+        self._assert_copy_read(text, "upstream", b, "B-PLANT", False)
+        self.assertNotIn("A-PLANT", text)
+        self.assertEqual(text.count(MARK), 1)
+
+    def test_split_with_ahead_copy(self):
+        """origin 사본은 로컬보다 앞섬 · upstream 사본은 갈라짐(리뷰 범위 밖) — origin 끝을 읽는 줄(표시 없음)과
+        upstream 끝을 읽는 줄(표시 없음)이 따로 실린다."""
+        repo, shas = self._fresh()
+        local = _commit_off(repo, shas["f1"], {"y.txt": "y\n"}, 50)
+        ahead = _commit_off(repo, local, {"z.txt": "z\nA-PLANT\n"}, 51)
+        up = _commit_off(repo, shas["f1"], {"z.txt": "z\nB-PLANT\n"}, 52)
+        _far_local(repo, ahead, local)
+        _run(repo, "update-ref", "refs/remotes/upstream/feature/far", up)
+        text = _collect(repo, names={"y.txt", "z.txt"})["text"]
+        self.assertEqual(len(self._far_heads(text)), 2, self._far_heads(text))
+        self._assert_copy_read(text, "origin", ahead, "A-PLANT", False)
+        self._assert_copy_read(text, "upstream", up, "B-PLANT", False)
+        self.assertNotIn(MARK, text)
+
+    def test_split_ancestor_query_timeout_keeps_both(self):
+        """갈라진 사본끼리의 조상 물음만 시간 한도(upstream 이 origin 의 자손인데 답을 못 받음) — 둘 다 남아
+        각각 읽힌다(git 이 답하지 못하면 둘 다 남긴다)."""
+        repo, shas = self._fresh()
+        a, b, _local = self._split_pair(repo, shas, chained=True)
+        calls = []
+        with _slow_when(_is_ancestor_query(a, b), calls):
+            text = _collect(repo, names={"y.txt", "z.txt"})["text"]
+        self.assertIn(TIMEOUT_ONCE, _unverified(text))  # 양성 대조 — 그 물음 하나만 걸렸다
+        self.assertEqual(len(self._far_heads(text)), 2, self._far_heads(text))
+        self._assert_copy_read(text, "origin", a, "A-PLANT", True)
+        self._assert_copy_read(text, "upstream", b, "B-PLANT", False)
+
+    def test_split_review_end_timeout_reads_none(self):
+        """리뷰 끝 물음(로컬 끝이 리뷰 범위에 드는가)만 시간 한도 — 지금처럼 갈라진 사본을 읽지 않는 쪽으로 닫는다."""
+        repo, shas = self._fresh()
+        _a, _b, local = self._split_pair(repo, shas)
+        calls = []
+        with _slow_when(_is_ancestor_query(local, "HEAD"), calls):
+            text = _collect(repo, names={"y.txt", "z.txt"})["text"]
+        self.assertIn(TIMEOUT_ONCE, _unverified(text))
+        self.assertNotIn("A-PLANT", text)
+        self.assertNotIn("B-PLANT", text)
+        heads = self._far_heads(text)
+        self.assertEqual(len(heads), 1, heads)
+        self.assertTrue(heads[0].startswith("### feature/far · %s · " % local[:7]), heads)
+        self.assertTrue(heads[0].endswith(" · " + MARK_UNPUSHED), heads)
+
+    def test_behind_and_split_incomparable(self):
+        """origin 사본은 뒤처짐 · upstream · fork 사본은 로컬과도 서로끼리도 갈라짐 — origin 이 로컬 끝을 실은
+        원격 후보(표시)이고, 갈라진 둘은 각각 표시 없는 줄로 읽힌다."""
+        repo, shas = self._fresh()
+        local = _commit_off(repo, shas["f1"], {"y.txt": LOCAL_PLANT + "\n"}, 50)
+        b = _commit_off(repo, shas["f1"], {"z.txt": "z\nB-PLANT\n"}, 51)
+        c = _commit_off(repo, shas["f1"], {"z.txt": "z\nC-PLANT\n"}, 52)
+        _far_local(repo, shas["f1"], local)
+        _run(repo, "update-ref", "refs/remotes/upstream/feature/far", b)
+        _run(repo, "update-ref", "refs/remotes/fork/feature/far", c)
+        text = _collect(repo, names={"y.txt", "z.txt"})["text"]
+        self.assertEqual(len(self._far_heads(text)), 3, self._far_heads(text))
+        self.assertTrue(_head_line(text, "### origin/feature/far ").endswith(" · " + MARK))
+        self._assert_copy_read(text, "upstream", b, "B-PLANT", False)
+        self._assert_copy_read(text, "fork", c, "C-PLANT", False)
+        self.assertEqual(text.count(MARK), 1)
+        self.assertNotIn(LOCAL_PLANT, text)
 
     def _incomparable(self, repo, shas):
         """서로 조상이 아닌 두 원격 사본(origin · upstream)을 둘 다 품은 로컬 끝 — 로컬 끝을 돌려준다."""
