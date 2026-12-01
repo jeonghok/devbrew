@@ -3,8 +3,8 @@
 #
 # 원문이 받은 글자 그대로 남는 규약(raw-source canon)의 문면 락 — 기록 파일(audit) 템플릿의 `## 1` ·
 # `## 2` 설명, seed 템플릿 · seed 입력 규약의 «seed 는 모델이 줄인 글» 문장, seed 리뷰 프로필의 읽는 법.
-# `framing_fails` 는 실패한 항목 이름을 한 줄씩 낸다(빈 출력 = 통과). 항목마다 한 검사다 — 뒤 Task 가
-# 같은 함수에 항목을 더한다. 변이 검사는 임시 사본을 같은 함수에 먹여 그 이름으로 실패하는지 본다.
+# `framing_fails` 는 실패한 항목 이름을 한 줄씩 낸다(빈 출력 = 통과). 항목마다 한 검사다.
+# 변이 검사는 임시 사본을 같은 함수에 먹여 그 이름으로 실패하는지 본다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SK="$ROOT/plugins/spec-distill/skills/intent-sync/SKILL.md"

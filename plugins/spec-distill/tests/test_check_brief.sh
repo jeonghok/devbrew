@@ -3,8 +3,8 @@
 # T1/T2  — 각 섹션 제거 시 red (payload 8 / audit 5), 런타임 생성 픽스처.
 # T7     — audit_file 부재 / traversal / 파일 부재 → red ×3 (fail-closed, AC9).
 # T13    — Coverage Ledger가 audit에 없으면 red (AC10).
-# T15    — 정상 쌍은 green (happy-path 스모크 — 이후 모든 태스크에서 green 유지).
-# F3/F4/F5/F8/F9 — 기존 실패 클래스를 새 좌표로 이관.
+# T15    — 정상 쌍은 green (happy-path 스모크).
+# F3/F4/F5/F8/F9 — 빈 §4 · 펜스 안 헤더 · 읽을 수 없는 brief/audit · web 켜짐의 무키 §4 · 잘못된 frontmatter → red.
 set -u -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -664,12 +664,11 @@ python3 "$SCRIPT" gate "$FX/interview-brief-verdict-st-in-url.md" >/dev/null 2>&
   && no "FIX4: URL 안 phantom ST9 픽스처가 게이트를 통과함" \
   || ok "FIX4: URL 안 phantom ST9 픽스처 → red"
 
-# FIX4-bis (sweep 발견): bijection_a_errors (skepticism.py)도 ST<N>을 찾기 전에
-# URL을 벗겨낸다 — skepticism_malformed와 같은 방어를 다른 소비자에서 반복한 것이다.
-# 위 FIX4의 gate 단언은 exit code만 보므로 이 defense를 안 껐어도 다른 사유(malformed
-# §5 verdict entries)로 이미 red라 이 결함을 못 잡는다(sweep 실행 실증: 그 URL 벗기기를
-# 무력화해도 123/123 그대로 GREEN). message teeth로 직접 잡는다 — phantom ST9가
-# "판정 없는 steelman"으로 오탐되면 안 된다.
+# FIX4-bis: bijection_a_errors (skepticism.py)도 ST<N>을 찾기 전에
+# URL을 벗겨낸다 — skepticism_malformed와 같은 방어를 다른 소비자에도 둔다.
+# 위 FIX4의 gate 단언은 exit code만 보는데, 이 픽스처는 다른 사유(malformed
+# §5 verdict entries)로도 red 라 그 URL 벗기기를 꺼도 exit code 는 같다.
+# 그래서 메시지로 직접 잡는다 — phantom ST9가 "판정 없는 steelman"으로 오탐되면 안 된다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-verdict-st-in-url.md" 2>/dev/null)"
 printf '%s' "$out" | grep -q 'ST9: payload §5가 참조하지만' \
   && no "FIX4-bis: bijection A가 URL 안 phantom ST9를 판정 없는 steelman으로 오탐" \
@@ -1405,7 +1404,7 @@ tri_normal="$(grep '^TRI' <<<"$tri_report" | grep 'normal' | cut -f4)"
 # `START_RE` 에 제목을 요구하면 `## 6. 참고 자료` 같은 줄이 시작 후보에서 빠진다. 그 줄은
 # 사람에게도 「6번 절」로 읽히고, 예전 `check_verbatim_coverage.SECTION6_RE` 는 실제로 그것을
 # §6 시작으로 골랐다 — 좁히면 「모호(red)」가 「조용한 불일치」로 되돌아간다. 펜스 축만
-# 흔드는 mutation 은 이 제목 축을 못 본다(제목을 요구하도록 좁혀도 스위트가 그대로 통과한다).
+# 흔드는 mutation 은 이 제목 축을 못 본다(아래 짝이 없으면 제목을 요구하도록 좁혀도 스위트가 그대로 통과한다).
 # **양성(매치해야) + 음성(매치하면 안 됨) 짝**이라 넓히는 방향의 변이도 잡힌다.
 SR_ERR="$(mktemp -t sdSRerr)"
 sr_report="$(python3 - "$REPO_ROOT/plugins/spec-distill/scripts" 2>"$SR_ERR" <<'PY'
@@ -1661,8 +1660,8 @@ v2run "$TMPD/d.md"
 
 # V2-DEF(직접): 위 V2-DEF 는 게이트 rc(라벨)만 재고, `research_entries`의 **본문**은
 # 못 본다 — v2-valid fixture 의 §3 유일 RC(`RC3`)가 §5 위험 줄에도 있어 §3 을 순회에 섞는 변이를
-# 넣어도 set 기반 `payload_rc_ids`로는 §3 포함 여부가 구별되지 않는다(그 변이로는
-# 스위트 전체가 그대로 통과한다). 여기서는 `check_brief` 모듈을 직접 import 해 `research_entries`가
+# 넣어도 set 기반 `payload_rc_ids`로는 §3 포함 여부가 구별되지 않는다(이 직접 대조가 없으면
+# 그 변이로는 스위트 전체가 그대로 통과한다). 여기서는 `check_brief` 모듈을 직접 import 해 `research_entries`가
 # 돌려주는 줄 자체를 §3·§4·§5 원본 줄 집합과 대조한다.
 v2def_direct="$(PYTHONDONTWRITEBYTECODE=1 python3 - "$SCRIPT" "$FXV" <<'PY'
 import importlib.util, pathlib, sys

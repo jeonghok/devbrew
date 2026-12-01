@@ -81,7 +81,7 @@ rc="$(rc_of "$FX/brief-verbatim-nfkc.md" "$FX/state-verbatim-nfkc.md" "$FX/brief
                    || no "T31: ①↔1이 통과했다 — NFKC 징후 (rc=$rc)"
 
 # --- T3 / AC11 : P21 관여 시 판정 포기 ('exit 0 강등'이 아니다) ---
-# 세 fixture(양쪽·state만·payload만)의 계약은 이제 C1 블록이 단독으로 집행한다.
+# 세 fixture(양쪽·state만·payload만)의 계약은 아래 C1 블록이 단독으로 집행한다.
 # 여기서는 advisory 문구가 **어느 쪽 때문인지**를 말하는지만 본다(사용자가 Step B에서
 # 원인을 구분할 수 있어야 한다).
 for pair in placeholder placeholder-payload-only placeholder-state-only; do

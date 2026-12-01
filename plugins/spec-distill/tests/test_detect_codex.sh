@@ -50,9 +50,8 @@ assert_grep "$(PATH="$MOCKS/safe-v1:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KE
 # 형제 conf 에 있다). 그래서 형제 conf 를 본다 — 부재는
 # assert_file_grep/assert_file_absent 계약대로 fail-closed.
 assert_file_grep "$CONF" 'CODEX_KILL_SWITCH_VAR=DEVBREW_SPEC_DISTILL_DISABLE_CODEX' "kill-switch var name (expect DEVBREW_SPEC_DISTILL_DISABLE_CODEX)"
-# qg·pa 두 형제 파일은 자기 이웃 변수를 전부 확인한다(qg는
-# SPEC_DISTILL|PLUGIN_AUDIT, pa는 QG·SPEC_DISTILL 각각). 이 파일은 QG만 봤다 —
-# 형제 conf 를 보면서 열거를 맞춘다(C10: 추가는 허용, 감소만 금지).
+# 형제 conf 에 이웃 플러그인의 변수가 없다 — QG · PLUGIN_AUDIT 둘 다 본다(qg · pa 의
+# 형제 테스트도 자기 이웃 변수를 전부 본다). 이웃은 더 열거해도 되고, 빼면 안 된다.
 assert_file_absent "$CONF" 'DEVBREW_QUALITY_GATES_DISABLE_CODEX|DEVBREW_PLUGIN_AUDIT_DISABLE_CODEX' "no stale foreign var"
 
 # malformed conf 는 fail-closed 다.

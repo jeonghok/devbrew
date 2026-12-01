@@ -43,7 +43,7 @@ for lit in '`규모 —` 줄' '남은 에픽' 'agent 약' '라운드마다 부�
            '규모 줄을 보이고 5 로 간다 — 지출 승인을 묻지 않는다.'; do
   assert_contains "$APP" "$lit" "규모 공시: $lit"
 done
-# [내가 더한 단언] 규모 줄의 꼴 낱말은 이제 명령이 짓는다 — SKILL 이 적은 꼴이 명령의 것과 같다
+# 규모 줄의 꼴 낱말은 명령(conductor_sync.py)이 짓는다 — SKILL 이 적은 꼴이 명령의 것과 같다
 for lit in '남은 에픽' 'agent 약' \
            'spec 리뷰는 라운드마다 리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지(사용자가 더 열 수 있다)' \
            '구현 안 agent 수는 task 수에 따라 — 상한 없음'; do
