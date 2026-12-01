@@ -220,6 +220,17 @@ head_of() { printf '%s\n' "$1" | sed -n 's/^roadmap-pr-head: //p'; }   # PR 펜�
 remote_ref() { git --git-dir="$T/remotes/$1/r.git" rev-parse -q --verify "refs/heads/$2" 2>/dev/null || true; }
 mk_tpl old || no "픽스처 견본 old"
 mk_tpl new || no "픽스처 견본 new"
+tpl_print() {   # tpl_print → 견본 둘(클론 · 원격)의 참조 · 작업 트리 상태 · 파일 내용 지문. 셸 루프 앞 · 뒤에 같아야 한다
+  local w
+  for w in tpl-old tpl-new; do
+    printf '== %s\n' "$w"
+    git -C "$T/$w" for-each-ref --format='%(refname) %(objectname)' 2>&1
+    GIT_OPTIONAL_LOCKS=0 git -C "$T/$w" status --porcelain --untracked-files=all 2>&1   # 지문을 재는 동안 index 를 다시 쓰지 않는다
+    git --git-dir="$T/remotes/$w/r.git" for-each-ref --format='%(refname) %(objectname)' 2>&1
+    (cd "$T" && find "$w" "remotes/$w" -type f -print0 | sort -z | xargs -0 cksum) 2>&1
+  done
+}
+TPL_PRINT0="$(tpl_print)"
 
 for sh_name in bash zsh; do
   sh_bin="$(command -v "$sh_name" 2>/dev/null)" || sh_bin=""
@@ -693,17 +704,26 @@ $mf" "$URL" "$H" 2>/dev/null)"
   assert_contains "$o" "roadmap-pr-files: ONLY" "값의 출처: 경고가 있어도 판정은 통과로 읽힌다"
 done
 
-# 사본 격리 — 견본에서 복사한 클론은 제 origin 만 가리키고, index 가 새것이며, 견본 경로를 품지 않고, push 가 다른 사본 · 견본에 닿지 않는다
-why=""
-{ [ -d "$T/tpl-old/.git" ] && [ -d "$T/remotes/tpl-old/r.git" ]; } || why="${why} (0)견본 없음"   # 견본이 없으면 아래가 왜 붉은지 가려지지 않게 전제부터 잰다
-{ mk iso-a >/dev/null && mk iso-b >/dev/null; } || why="${why} 픽스처"
-[ "$(git -C "$T/iso-a" remote get-url origin 2>&1)" = "git@github.com:iso-a/r.git" ] || why="${why} (1)iso-a origin"
-[ "$(git -C "$T/iso-b" remote get-url origin 2>&1)" = "git@github.com:iso-b/r.git" ] || why="${why} (1)iso-b origin"
-git -C "$T/iso-a" diff-files --quiet || why="${why} (2)diff-files"
-[ -z "$(grep -rlF "$T/tpl-old" "$T/iso-a" "$T/remotes/iso-a" 2>&1)" ] || why="${why} (3)견본 경로"
-git -C "$T/iso-a" commit -q --allow-empty -m only-a && git -C "$T/iso-a" push -q origin HEAD:refs/heads/only-a 2>/dev/null || why="${why} (4)push"
-[ -n "$(remote_ref iso-a only-a)" ] || why="${why} (4)iso-a 에 없음"
-[ -z "$(remote_ref iso-b only-a)" ] || why="${why} (4)iso-b 에 닿음"
-[ -z "$(git --git-dir="$T/remotes/tpl-old/r.git" rev-parse -q --verify refs/heads/only-a 2>&1)" ] || why="${why} (4)견본에 닿음"
-[ -z "$why" ] && ok "사본 격리: 복사한 클론은 제 origin 만 가리키고 index 가 새것이며 견본 · 다른 사본과 섞이지 않는다" || nob "사본 격리: 복사한 클론이 견본 · 다른 사본과 섞이거나 index 가 낡았다" "$why"
+# 사본 격리 — 견본에서 복사한 클론은 제 origin 만 가리키고, index 가 새것이며, 견본 경로를 품지 않고, push 가 다른 사본 · 견본에 닿지 않는다. mk(tpl-old) · mknew(tpl-new) 둘 다
+for iso in 'mk tpl-old iso-a iso-b' 'mknew tpl-new iso-c iso-d'; do
+  read -r b tw x y <<<"$iso"
+  tag=""; [ "$b" = mk ] || tag="($b)"
+  why=""
+  { [ -d "$T/$tw/.git" ] && [ -d "$T/remotes/$tw/r.git" ]; } || why="${why} (0)견본 없음"   # 견본이 없으면 아래가 왜 붉은지 가려지지 않게 전제부터 잰다
+  { "$b" "$x" >/dev/null && "$b" "$y" >/dev/null; } || why="${why} 픽스처"
+  [ "$(git -C "$T/$x" remote get-url origin 2>&1)" = "git@github.com:$x/r.git" ] || why="${why} (1)$x origin"
+  [ "$(git -C "$T/$y" remote get-url origin 2>&1)" = "git@github.com:$y/r.git" ] || why="${why} (1)$y origin"
+  git -C "$T/$x" diff-files --quiet || why="${why} (2)diff-files"
+  [ -z "$(grep -rlF -e "$T/$tw" -e "$T/remotes/$tw" "$T/$x" "$T/remotes/$x" 2>&1)" ] || why="${why} (3)견본 경로"
+  git -C "$T/$x" commit -q --allow-empty -m "only-$x" && git -C "$T/$x" push -q origin "HEAD:refs/heads/only-$x" 2>/dev/null || why="${why} (4)push"
+  [ -n "$(remote_ref "$x" "only-$x")" ] || why="${why} (4)$x 에 없음"
+  [ -z "$(remote_ref "$y" "only-$x")" ] || why="${why} (4)$y 에 닿음"
+  [ -z "$(git --git-dir="$T/remotes/$tw/r.git" rev-parse -q --verify "refs/heads/only-$x" 2>&1)" ] || why="${why} (4)견본에 닿음"
+  [ -z "$why" ] && ok "사본 격리${tag}: 복사한 클론은 제 origin 만 가리키고 index 가 새것이며 견본 · 다른 사본과 섞이지 않는다" || nob "사본 격리${tag}: 복사한 클론이 견본 · 다른 사본과 섞이거나 index 가 낡았다" "$why"
+done
+# 견본 불변 — 셸 루프의 모든 경우와 위 격리 확인이 지나도 견본 둘(클론 · 원격)의 참조 · 작업 트리 · 파일 내용이 지은 직후와 같다
+tpl_now="$(tpl_print)"
+[ -n "$TPL_PRINT0" ] && [ "$tpl_now" = "$TPL_PRINT0" ] \
+  && ok "견본 불변: 모든 경우가 지나도 견본 tpl-old · tpl-new 의 클론과 원격이 지은 직후 그대로다" \
+  || nob "견본 불변: 견본 tpl-old · tpl-new 가 지은 뒤에 바뀌었다" "$(diff <(printf '%s\n' "$TPL_PRINT0") <(printf '%s\n' "$tpl_now") | head -n 20)"
 finish
