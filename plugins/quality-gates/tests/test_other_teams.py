@@ -1868,6 +1868,35 @@ class TestSameNameManyRemotes(_Fixture):
         self.assertTrue(heads[0].startswith("### feature/far · %s · " % local[:7]), heads)
         self.assertTrue(heads[0].endswith(" · " + MARK_UNPUSHED), heads)
 
+    def test_split_three_incomparable_all_read(self):
+        """갈라진 사본 셋이 로컬과도 서로끼리도 갈라짐(리뷰 범위 밖) — 셋 다 그 끝을 읽는 줄로 실리고 표시는
+        이름 순 첫 사본(fork) 한 줄이다."""
+        repo, shas = self._fresh()
+        a, b, _local = self._split_pair(repo, shas)
+        c = _commit_off(repo, shas["f1"], {"z.txt": "z\nC-PLANT\n"}, 53)
+        _run(repo, "update-ref", "refs/remotes/fork/feature/far", c)
+        text = _collect(repo, names={"y.txt", "z.txt"})["text"]
+        self.assertEqual(len(self._far_heads(text)), 3, self._far_heads(text))
+        self._assert_copy_read(text, "fork", c, "C-PLANT", True)
+        self._assert_copy_read(text, "origin", a, "A-PLANT", False)
+        self._assert_copy_read(text, "upstream", b, "B-PLANT", False)
+        self.assertEqual(text.count(MARK), 1)
+        self.assertNotIn(LOCAL_PLANT, text)
+
+    def test_split_pair_beside_same_tip_copy(self):
+        """로컬 == fork 사본 · origin · upstream 사본은 로컬과도 서로끼리도 갈라짐(리뷰 범위 밖) — 로컬 이름 줄과
+        갈라진 두 줄이 실리고, 로컬 끝은 이미 원격에 있어 표시는 없다."""
+        repo, shas = self._fresh()
+        a, b, local = self._split_pair(repo, shas)
+        _run(repo, "update-ref", "refs/remotes/fork/feature/far", local)
+        text = _collect(repo, names={"y.txt", "z.txt"})["text"]
+        self.assertEqual(len(self._far_heads(text)), 3, self._far_heads(text))
+        self.assertTrue(_head_line(text, "### feature/far ").startswith("### feature/far · %s · " % local[:7]))
+        self._assert_copy_read(text, "origin", a, "A-PLANT", False)
+        self._assert_copy_read(text, "upstream", b, "B-PLANT", False)
+        self.assertNotIn(MARK, text)
+        self.assertNotIn(MARK_UNPUSHED, text)
+
     def test_behind_and_split_incomparable(self):
         """origin 사본은 뒤처짐 · upstream · fork 사본은 로컬과도 서로끼리도 갈라짐 — origin 이 로컬 끝을 실은
         원격 후보(표시)이고, 갈라진 둘은 각각 표시 없는 줄로 읽힌다."""

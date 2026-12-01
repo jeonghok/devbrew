@@ -206,6 +206,8 @@ def _same_name_drops(repo: str, refs: List[tuple], end: str) -> tuple:
       사본은 모두 로컬 끝을 싣지 않는 원격 줄이다(로컬 끝은 그쪽 줄에 실린다). 아니면 이름 순 첫 사본
       하나만 carry 에 싣고 로컬을 버린다.
     - 원격이 로컬의 조상인지 git 이 답하지 못하면 그 사본과 로컬을 둘 다 둔다.
+    - 사본끼리의 조상 물음을 git 이 답하지 못하면 갈라진 사본은 남기고(`_not_older`) 뒤처진 사본은 가장 새것을
+      가르지 못한 것으로 보아 모두 버린다(`_newest`) — 둘이 다르게 넘어진다.
     """
     local: dict = {}
     for ref, sha in refs:
