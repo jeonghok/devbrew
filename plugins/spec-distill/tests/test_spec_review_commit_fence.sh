@@ -81,6 +81,20 @@ assert_eq "$(g -C "$r" rev-parse HEAD)" "$h0" "test_refuses_untracked: HEAD 그�
 assert_eq "$(g -C "$r" diff --cached --name-only)" "" "test_refuses_untracked: stage 에 아무것도 올리지 않는다"
 assert_not_contains "$BODY" "git -C \"\$top\" add" "펜스 본문에 git add 가 없다(양성 짝: test_commits_only_spec 의 COMMITTED)"
 
+# test_refuses_ignored — git 이 무시하는 미추적 문서를 CLEAN 으로 읽지 않는다
+r="$(mkrepo ignored)"; printf 'docs/specs/i-design.md\n' > "$r/.gitignore"; g -C "$r" add .gitignore; g -C "$r" commit -q -m ignore
+printf '# I\n' > "$r/docs/specs/i-design.md"; h0="$(g -C "$r" rev-parse HEAD)"
+out="$(run "$r/docs/specs/i-design.md" "$r")"
+assert_eq "$(last "$out")" "spec-commit: REFUSED 추적하지 않는 문서" "test_refuses_ignored: 무시되는 문서는 CLEAN 이 아니라 REFUSED"
+assert_contains "$out" "직접 커밋하라: $r/docs/specs/i-design.md" "test_refuses_ignored: 손으로 커밋할 경로를 보인다"
+assert_eq "$(g -C "$r" rev-parse HEAD)" "$h0" "test_refuses_ignored: HEAD 그대로"
+
+# test_refuses_status_failure — git status 가 실패하면 CLEAN 이 아니라 REFUSED
+r="$(mkrepo statusfail)"; printf '# A\nmore\n' > "$r/docs/specs/a-design.md"; printf 'garbage' > "$r/.git/index"
+out="$(run "$r/docs/specs/a-design.md" "$r")"
+case "$(last "$out")" in "spec-commit: REFUSED 상태 확인 실패 rc "?*) ok "test_refuses_status_failure: REFUSED 상태 확인 실패" ;; *) no "test_refuses_status_failure: REFUSED 상태 확인 실패가 아니다 — $(last "$out")" ;; esac
+assert_contains "$out" "직접 커밋하라: $r/docs/specs/a-design.md" "test_refuses_status_failure: 손으로 커밋할 경로를 보인다"
+
 # test_refuses_empty_input
 out="$(run "" "$T")"
 case "$(last "$out")" in "spec-commit: REFUSED "?*) ok "test_refuses_empty_input: REFUSED" ;; *) no "test_refuses_empty_input: REFUSED 가 아니다 — $(last "$out")" ;; esac
