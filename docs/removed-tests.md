@@ -194,3 +194,4 @@
 - 2026-12-02 · plugins/spec-distill/tests/test_brief_review_meta.sh · T15 README 컴포넌트 이름 · C4 흐름 그림(:43–48 · :52–81) — K1 · 지키던 것: README 가 brief 자리 리뷰어 이름과 흐름 그림의 차례를 적는다 · 판정: 첫째 줄(지키는 것을 댈 수 없다) · 지금 지키는 것: 없음 — 받아들임 · PR #<번호>
 - 2026-12-02 · plugins/spec-distill/tests/test_check_verbatim_coverage.sh · README · CHANGELOG 문장(:803–810) · 지키던 것: README · CHANGELOG 가 대조의 시점 · 출처 한계를 적는다 · 판정: 첫째 줄(지키는 것을 댈 수 없다) · 지금 지키는 것: 없음 — 받아들임 · PR #<번호>
 - 2026-12-02 · plugins/spec-distill/tests/test_compression_adopters.sh · 압축 불변량 · 확산-후-압축 낱말(:120–128) · 지키던 것: 채택 skill 표면에 「의도 · steering · 방향 · goal」 · 「확산 … 압축 · 깎」 낱말이 한 줄 이상 있다 · 판정: 첫째 줄(지키는 것을 댈 수 없다) · 지금 지키는 것: 없음 — 받아들임 · PR #<번호>
+- 2026-12-02 · plugins/spec-distill/tests/test_entry_guidance.sh · 옛 로드맵 비교 갈래(RMAP — :11 · :22 의 RMAP · :31–43) · 지키던 것: 고치지 않는 기록 로드맵(2026-10-11)의 지휘자 안내 줄이 템플릿 줄과 경로 · 은퇴 구절만 다르다 · 판정: 첫째 줄(지키는 것을 댈 수 없다) · 지금 지키는 것: 없음 — 받아들임(템플릿 쪽 단언은 같은 파일에 남는다) · PR #<번호>
