@@ -26,13 +26,6 @@ grep -qE '^tools: Read, Grep, Glob, WebSearch, WebFetch$' <<<"$FM" \
 grep -qE '^(allowedTools|disallowedTools):' <<<"$FM" \
   && no "죽은 allowedTools / denylist 잔존" || ok "denylist 없음"
 
-# Law 2: 쓰기·실행·위임 물리 부재
-for t in Write Edit MultiEdit NotebookEdit Bash Agent Monitor; do
-  grep -qE "^tools:.*(^|,)[[:space:]]*${t}[[:space:]]*(,|$)" <<<"$FM" \
-    && no "tools: 에 $t 가 있다 (Law 2 위반)" \
-    || ok "tools: 에 $t 없음"
-done
-
 # AC6: Output 스키마 키
 grep -q 'hidden_assumptions' "$AGENT" \
   && ok "Output: hidden_assumptions 키 존재" || no "hidden_assumptions 키 부재"

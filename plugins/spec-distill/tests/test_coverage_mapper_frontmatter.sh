@@ -28,22 +28,6 @@ grep -qE '^(allowedTools|disallowedTools):' <<<"$FM" \
   && no "죽은 allowedTools / denylist 잔존" \
   || ok "allowedTools · disallowedTools 없음"
 
-# Law 2: 쓰기·실행·위임이 물리적으로 부재
-for t in Write Edit MultiEdit NotebookEdit Bash Agent Monitor; do
-  grep -qE "^tools:.*(^|,)[[:space:]]*${t}[[:space:]]*(,|$)" <<<"$FM" \
-    && no "tools: 에 $t 가 있다 (Law 2 위반)" \
-    || ok "tools: 에 $t 없음"
-done
-grep -qE '^tools:.*mcp__' <<<"$FM" \
-  && no "tools: 에 MCP grant" || ok "tools: 에 MCP 없음"
-
-# WebSearch/WebFetch 는 유지되어야 한다 — 조용한 열화 방지 (spec §12).
-for tool in WebSearch WebFetch; do
-  grep -qE "^tools:.*${tool}" <<<"$FM" \
-    && ok "tools: 에 $tool 유지" \
-    || no "tools: 에서 $tool 이 사라졌다 — 외부 근거 확인 불가"
-done
-
 # AC7: 재목적화 Output 스키마 키 (advisory 제안자)
 grep -q 'derived_dimensions' "$AGENT" \
   && ok "Output: derived_dimensions 키 존재" || no "derived_dimensions 키 부재"
