@@ -283,9 +283,7 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 | PR 5b · `review-diff.sh` `is_registered_wt` 의 경로 정규화(`pwd -P`)를 레포 안 경로 성분이 링크일 때 재는 시험이 없다 — 지운 등록 worktree 케이스와 남은 양성 짝 모두 형태 변이(`pwd -P` 지움)를 못 잡는다 | git 이 worktree 경로를 실제 경로로 내 이 PR 의 픽스처에서 동치다 · 잃은 확인이 아니고 표 밖 강화다 | 없음 — 다음에 review-diff 의 worktree 판정을 고치는 일 |
 | PR 5b · `plugins/quality-gates/tests/test_plain_qg_templates.sh:58` 주석이 「글자는 case_gate_rows_one_pass 가 잰다」 고 한다 — 이 PR 뒤로는 표 행을 선택지 낱말로 잰다 | 표에 없는 파일이다(받는 쪽 락으로 돌리기만) | 없음 — 다음에 그 파일을 고치는 일 |
 | PR 4a · `plugins/spec-distill/tests/test_control_plane.sh:480` 의 `out="$(show)"` 에 시간 상한이 없다 — `O_NONBLOCK` 회귀가 생기면 그 파일이 실패하지 않고 멈춘다(4a-3 보안 변이에서 찾음 · 고치는 길은 `timed 15` 로 감싸고 `body` 를 단언하는 것) | 승인된 4a-3 행(상한 숫자만)의 밖이고, 이 PR 전부터 있던 빈 곳이다 | 없음 — 승인된 4a-3 행 밖 · 이 PR 전부터 있던 빈 곳 · 다음에 `test_control_plane.sh` 를 고치는 일 |
-| PR 4b-1 · `plugins/spec-distill/tests/test_handover_repairs.sh` 의 `# guards:` · `FILES` 가 이제 읽지 않는 `build_brief_bundle.py` 를 댄다 | 승인 표 11행이 선언을 고치지 않게 했다(표 밖) | E4 PR 4b-2(spec-distill 넷째 줄)가 그 파일을 고칠 때 |
-| PR 4b-1 · `plugins/quality-gates/tests/test_codex_gate_observation.sh` 가 `<!--` 꼴 마커를 러너 단위로 모아 reviewing-brief 쪽 HTML 주석 꼴 빠짐을 못 잡는다 | 4b-14 가 지운 마커 단언만 그 꼴을 봤고 표 밖 강화다 | 없음 — 표 밖 강화 |
-| PR 4b-1 · `plugins/spec-distill/tests/test_reviewing_spec_state_keying.sh` 의 남은 S2a3 · W 와 `test_reviewing_spec_residue.sh` P4 는 `CODEX_YAML=` 대입이 한 곳이라 그 길만 실행해 본다 — 새 펜스가 대입을 들이면 못 잡는다 | 지금 대입이 하나라 잃은 것이 없다 | 없음 — 대입을 더하는 일 |
+| PR 4b-1 · `plugins/spec-distill/tests/test_handover_repairs.sh` 의 `# guards:` · `FILES` 가 이제 읽지 않는 `build_brief_bundle.py` 를 댄다 | 승인 표 11행이 선언을 고치지 않게 했다(표 밖) | 없음 — 다음에 `test_handover_repairs.sh` 의 선언을 고치는 일 |
 
 ## 번호 대조
 
@@ -669,6 +667,20 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 - Ruling: 판 꼬리는 이력으로 보고 덜어 냄 · 81b0c9b 는 재현 명령 입력이라 둠 · 「I-1 형 회귀」 는 제품 이름이라 둠.
 - Ruling: 마지막 고침 둘(주석 한 줄 · 미룸 한 행)은 따로 리뷰하지 않음 — 마지막 전체 리뷰가 덮음.
 
+### docs/superpowers/plans/2026-11-29-test-prune-spec-distill-b.md
+
+- Ruling: 작업 폴더는 지휘자가 준 e4-impl-sd-b1 그 자체 · 시간은 suite_peers 기다림 뒤 공유 잠금 아래 · 묶음 대조는 가장 새 판(11.1.0) — 틀리면 경로 · 대기만 다르다(비용 작음).
+- Ruling: 4b-21 test_hooks.sh :38–39(hook_common 에 `def fire_and_forget_gc` 없음)도 test_review_hook_removed.py `TestDeletedFiles.test_gc_launcher_absent` 로 옮김 — 지휘자 결정(표 전제 바로잡음). TestResidue 는 BASE−HEAD 로 금지 이름을 도출해 되살린 이름에 공허했다(프로브) — 틀리면 단언 하나가 더 남을 뿐.
+- Ruling: 4b-23 seed 템플릿 next_phase 「정확히 새 이름」 한 줄(AC31)을 남김 — 지휘자 결정(표 전제 바로잡음). 축 I 는 옛 이름 복귀만 잡았다 — 틀리면 단언 하나가 더 남을 뿐.
+- Ruling: qg 1라운드 뒤 4b-17 의 S3(줄머리 `CODEX_YAML=` 대입 전부가 `$STATE_DIR/docreview-codex.yaml`)를 단언 하나로 되살림 — residue P4 는 실행한 한 펜스의 값만 봐 다른 펜스의 둘째 대입을 못 잡는다 · 표 17행의 「잃는 확인: 없음」 을 지키는 쪽 — 틀리면 단언 하나가 더 남을 뿐.
+- Ruling: qg 1라운드 뒤 4b-23 의 옛 skill 경로 부재(`[ ! -e ] && [ ! -L ]`)를 남김 — 공용 검사기는 SKILL.md 로 끝나는 경로만 보아 디렉토리 링크로 되살아남을 못 잡는다(지휘자 지시) — 틀리면 단언 하나가 더 남을 뿐.
+- Ruling: qg 1라운드 뒤 test_brief_review_meta.sh 「C4(사실)」 마커 확인을 HTML 주석 줄 전체(`grep -cxF`)로 강화 — 4b-14 로 reviewing-brief 의 `<!--` 꼴을 보는 곳이 없어졌다(지휘자 지시 · 계획의 「C4(사실) 루프를 바꾸지 않는다」 를 넘는 강화, 라벨은 그대로) — 틀리면 마커 꼴 바꿈 때 테스트도 함께 고친다.
+- Ruling: K5 end_gates :84 · :88 남김(사용자) · K6 pm_interview description 단언 남김(지휘자) · K24 README `--answered` 부재는 받아들임 「없음 — README 글은 리뷰가 맡는다」(지휘자).
+- Ruling: removed-tests 줄에 계획 K 번호 꼬리를 쓰지 않고, 「없음 — 받아들임」 이어도 부분 상대가 있으면 괄호로 댐 · D22 · D23 · D24 는 확인을 옮겼어도 지운 파일을 받는 쪽으로 가리키게 둠 — 틀리면 기록 글만 고친다.
+- Ruling: test_handover_repairs.sh 의 `# guards:` · `FILES` 의 build_brief_bundle.py 는 표 11행대로 둠 — 미룸 행(받는 곳 「없음 — 다음에 그 선언을 고치는 일」) · 4b-2 계획은 그 선언을 바이트 그대로 둔다.
+- Ruling: 계획 과제 12 의 양성 대조 `-k "A or B"` 는 0건만 돌아 `-k A -k B` 로 돌렸고 계획 줄도 고침(0b367a987).
+- Ruling: 기록만 고친 작은 고침(과제 7 의 D14 · D15 · 마지막의 D25 케이스 칸)은 재리뷰 agent 대신 지휘가 diff 를 보고 받음 — 마지막 전체 리뷰 · qg 가 덮는다.
+
 ## 구현 대조 — docs/superpowers/plans/2026-11-27-test-prune-docreview.md
 
 - 구현 대조: 경고 10개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 0개 · 받는 곳 없는 미룸 10개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 7개) (이 PR 몫 AC 열로 쟀다(--acs) · 경고는 설계문서 미룸 표의 받는 곳이 「없음 — …」 · 「E4 PR 6」 · 「E4 §9」 꼴이라 규칙(에픽 · PR #숫자)에 안 맞는 줄들 · 지휘자가 사용자에게 보였다)
@@ -698,3 +710,8 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 
 - 구현 대조: 경고 26개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 1개 · 받는 곳 없는 미룸 25개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 4개) (「받는 곳 없는 미룸」 스물다섯은 설계문서 미룸 표 25행 전부다 — 표 전체가 받는 곳을 「없음 — …」 · 「없음」 · 「E4 PR 6 …」 · 「E4 §9 …」 꼴로 적어 규칙(에픽 · PR #숫자)에 안 맞는다 · 이 PR 이 더한 PR 4a 행도 표의 그 꼴을 따른다 · 「미룸 표에 없는 미룸」 AC13 은 계획대로 미룸인 지휘자 대조 몫이라 미룸 표의 행이 아님)
 - 보고: AC 13개(이 PR 몫 AC1 · AC2 · AC6–AC16) 중 구현됨 11 · 미룸 1(AC13 지휘자 대조) · 해당 없음 1(AC15 「없음」) · 빠짐 0 — AC3 · AC4 · AC5 · AC17 은 다른 PR 몫 · 4a-17(M6) 들어감 — 0521c407e 가 `Scrub.test_two_private_roots_in_one_word_cover_from_the_first` 를 더했고, `tok[:min(hits)]`→`tok[:max(hits)]` 변이는 옛 사본에서 녹색 · 새 사본에서 이 케이스 하나만 붉다(레포가 홈 아래인 꼴도 붉다)
+
+## 구현 대조 — docs/superpowers/plans/2026-11-29-test-prune-spec-distill-b.md
+
+- 구현 대조: 경고 26개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 1개 · 받는 곳 없는 미룸 25개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 4개) (「받는 곳 없는 미룸」 스물다섯은 설계문서 미룸 표 25행 전부다 — 표 전체가 받는 곳을 「없음 — …」 · 「없음」 · 「E4 PR 6 …」 · 「E4 §9 …」 꼴로 적어 규칙(에픽 · PR #숫자)에 안 맞는다 · 이 PR 이 더한 행도 그 꼴을 따른다 · 「미룸 표에 없는 미룸」 AC13 은 계획대로 미룸인 지휘자 대조 몫이라 미룸 표의 행이 아님)
+- 보고: AC 13개(이 PR 몫 AC1 · AC2 · AC6–AC16) 중 구현됨 12 · 미룸 1(AC13 지휘자 대조) · 빠짐 0 — AC15 는 「없음」 · AC16 은 「해당 없음」 이 맞다는 판정 · AC3 · AC4 · AC5 · AC17 은 다른 PR 몫 · 지휘자 결정으로 표 전제를 바로잡아 남긴 단언 넷(4b-21 :38–39 이동 · 4b-23 next_phase · 옛 skill 경로 · 4b-17 S3)과 C4(사실) 마커 강화
