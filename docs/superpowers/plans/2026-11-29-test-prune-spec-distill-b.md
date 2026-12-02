@@ -338,7 +338,7 @@
   - 반전(기본 TTL 이 짧아짐): 같은 줄 → `    ttl = ttl_ns("DEVBREW_SPEC_DISTILL_TTL_HOURS", 1)` → 옛 case 7 ✗ · 새 `test_ttl_hours_override` FAIL.
   - 추가(목록 꼴 토큰을 듣는다): `    if docreview_state.yaml is None:` → `    if "," in os.environ.get("DEVBREW_SKIP_HOOKS", ""):\n        return 0\n    if docreview_state.yaml is None:` → 옛 case 5 ✗ · 새 `test_retired_switches_do_not_spare` FAIL.
   - 형태(다른 플러그인 토큰을 자기 것으로 읽음): 같은 자리 → `    if os.environ.get("DEVBREW_SKIP_HOOKS", "").startswith("quality-gates:"):\n        return 0\n    if docreview_state.yaml is None:` → 옛 case 6 ✗ · 새 `test_other_plugin_token_does_not_spare` FAIL.
-  양성 대조: 변이 없는 두 사본 실패 0 — 새 쪽은 `-k "SafetyTest or test_old_folder_without_state_local_removed"` 로 돌려 그 케이스(스위치 없이 지운다)도 OK 임을 적는다(K8). 결과를 `$W/mut-12.md` 에.
+  양성 대조: 변이 없는 두 사본 실패 0 — 새 쪽은 `-k SafetyTest -k test_old_folder_without_state_local_removed` 로 돌려 그 케이스(스위치 없이 지운다)도 OK 임을 적는다(K8) — `-v` 출력에 `test_old_folder_without_state_local_removed` 가 `ok` 로 나오는지 본다(0건이면 공허). 결과를 `$W/mut-12.md` 에.
 - [ ] **Step 4: 지운다 · 찾는다(AC9 · §5)** — `git rm -q -- plugins/spec-distill/tests/test_kill_switches_v060.sh`. 과제 10 Step 5 와 같은 명령을 `-F test_kill_switches_v060` 으로 → 0건. `test_review_hook_removed.py` · `test_probe_sweep_residue.sh` 실패 0.
 - [ ] **Step 5: 기록 · 커밋** — D24. `test(spec-distill): 은퇴 스위치 행렬을 ledger_sweep SafetyTest 로 옮기고 kill_switches_v060 을 지운다`.
 
