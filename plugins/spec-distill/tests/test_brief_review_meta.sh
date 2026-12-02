@@ -33,11 +33,14 @@ if grep -qE '3곳|세 곳|세 지점|run_brief_codex_reviewer' <<<"$KS_CODEX"; t
 else
   ok "C4/부재: 은퇴한 세 호출 지점 · 지워진 러너 서술 없음"
 fi
+# 두 수를 센다 — 느슨한 수는 펜스 소비자(residue 둘 · ledger_wiring 의 추출기)와 같은 꼴(들여쓰기 · 주석 없음도 센다),
+# 줄 수는 HTML 주석 줄 전체다. 둘 다 1 이어야 한다.
 for sk in spec-review reviewing-brief; do
+  n_loose="$(grep -cE 'codex-gate:begin[[:space:]]+runner=run_docreview_codex_reviewer\.sh' "$SD/skills/$sk/SKILL.md" 2>/dev/null || true)"
   n_fence="$(grep -cxF '<!-- codex-gate:begin runner=run_docreview_codex_reviewer.sh -->' "$SD/skills/$sk/SKILL.md" 2>/dev/null || true)"
-  [[ "$n_fence" == "1" ]] \
+  [[ "$n_loose|$n_fence" == "1|1" ]] \
     && ok "C4(사실): $sk 에 공유 러너의 codex 게이트 펜스가 정확히 하나 — README 의 「펜스 하나」가 참이다" \
-    || no "C4(사실): $sk 의 공유 러너 codex 게이트 펜스가 '${n_fence:-없음}'개 — README 의 「펜스 하나」 주장과 어긋난다"
+    || no "C4(사실): $sk 의 공유 러너 codex 게이트 펜스가 HTML 주석 줄 '${n_fence:-없음}'개 · 느슨한 마커 '${n_loose:-없음}'개 — README 의 「펜스 하나」 주장과 어긋난다"
 done
 
 # --- T18 / AC22a : 훅 표면 무증가 — 6.0.0 부터 설치되는 훅이 없다(hooks/ 부재) -----
