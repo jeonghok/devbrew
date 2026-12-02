@@ -430,6 +430,7 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 - 머지 · 2026-11-29 · PR 2(#355) 사용자 「머지」 → 35edc096(끝 0033ed4b · main 2a14c7e9 위). worktree 셋 지움. 다음: PR 4a 구현 담당자
 - 구현 시작 · 2026-11-29 · PR 4a 구현 담당자(opus · 격리 worktree · SDD) 보냄 — 계획 385a3982(과제 17) · #355 머지됨 → 과제 1 이 main 합침 · 4a-17 은 #360 대기면 보류 · 계획 worktree 는 브랜치에서 뗌
 - 표 승인 · 2026-12-02 · PR 4b-2 덧붙임 — 20초 미만 세 파일(test_interview_raw_source_entry · test_conducting_reference · test_conducting_loop)의 넷째 줄 표 「승인 (권장)」 — 표는 지휘 상태 폴더 files/relay/E4/table-pr4b2x-final.md(다시 읽은 담당자 B · 원문 table-pr4b2x-a.md · table-pr4b2x-b.md, 서로 다른 하위 agent · origin/main 580c1a1d). 갈린 loop :86 은 「지운다 (권장)」(같은 파일 :88 이 지킨다). 함께 정함(사용자 2026-12-02): 48행 「건너뛰고 미룸에」 · SHARED · USED 글자 묶음(27 · 30 · 37행) 「바이트 그대로」. 지휘자: 36행은 그대로 구현하고 「대상 없음 — #372」 공시 · loop · reference 행은 #367 뒤, interview 행은 #368 뒤 — 4b-2 구현 때 머지되지 않았으면 그 행은 미룸 행으로 올리고 먼저 간다
+- 계획 검토 · 2026-12-02 · PR 4b-2 계획(docs/superpowers/plans/2026-12-02-test-prune-spec-distill-c.md · e0ca99445 · 과제 21)을 지휘자가 읽었다. 재판정 넷 가운데 G1 · G3 · 덧붙임 표는 사용자 답(48행 미룸 · SHARED · USED 바이트 그대로 · 세 파일 표 승인 · loop :86 지움), G4 · K18 은 지휘자. K1 · K22 는 사용자 답 · K19 · K20 · K21 은 승인된 덧붙임 표(B)의 잣대 · K2(보안 후보 글자 그대로) · K3(#364 처분 표대로 #337 표 밖) · K4 · K5–K9 · K13 · K14 는 표 · testing.md · 선례 안이라 묻지 않음. 구현은 4b-1 머지 뒤(과제 1 관문) · 세 파일 묶음은 #367 · #368 머지 여부로 갈린다
 
 ## 판정
 
