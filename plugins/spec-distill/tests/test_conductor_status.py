@@ -15,12 +15,12 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, block, rm, roadmap_text  # noqa: E402
+from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepoCopy, block, rm, roadmap_text  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_ledger as L  # noqa: E402
-import conductor_mail as CM  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import conductor_status as CS  # noqa: E402
+from state_path import state_root  # noqa: E402
 
 KST = datetime.timezone(datetime.timedelta(hours=9))
 T0 = datetime.datetime(2026, 11, 19, 2, 30, tzinfo=KST)
@@ -36,9 +36,9 @@ def cli(repo, *args):
     return p.returncode, p.stdout + p.stderr
 
 
-class StatusRepo(StateRepo):
-    def setUp(self):
-        super().setUp()
+class StatusRepo(StateRepoCopy):
+    def build(self):
+        super().build()
         self.mdir = self.claim()
         CB.ensure(self.w, rm(ALPHA), SID)
         self.team = CB.team_of(self.w, rm(ALPHA))
@@ -58,10 +58,9 @@ class Shape(StatusRepo):
             "# STATUS — 알파 — 로드맵\n\n- 로드맵: %s\n- 계산: 2026-11-19 02:30 +0900 · 기준 커밋 %s · 지휘 세션 aaaa1111\n\n"
             "## 에픽\n- A1 가 · 나 · 준비 · 의존 완료 · 브랜치 없음\n- A2 다 · 준비 · 의존 완료 · 브랜치 없음\n\n"
             "## 열린 PR\n- 없음\n\n## 기다리는 질문\n- 없음\n\n## 작업\n- 없음\n\n"
-            "## 편지\n- 보낸 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0 · 받은 글 0\n\n"
             "## 안 올린 규칙 고침\n- 0줄\n") % (rm(ALPHA), base))
 
-    def test_read_back_is_byte_equal_even_with_a_separator_in_the_title(self):   # Review Focus 1
+    def test_read_back_is_byte_equal_even_with_a_separator_in_the_title(self):
         CS.sync(self.w, rm(ALPHA), SID, now=T0)
         text = self.status_text()
         parsed = CS.parse_status(text)
@@ -76,10 +75,23 @@ class Shape(StatusRepo):
         for old, new in (("# STATUS — ", "# 현황 — "), ("- 계산: 2026-11-19 02:30 +0900", "- 계산: 2026-11-19 02:30"), ("## 열린 PR\n- 없음\n\n", ""),
                          ("- 계산: 2026-11-19 02:30 +0900", "- 계산: 2026-13-45 99:99 +9999"),          # 꼴은 맞고 달력에 없다
                          ("- 계산: 2026-11-19 02:30 +0900", "- 계산: ٢٠٢٦-11-19 02:30 +0900"),
-                         ("## 작업\n- 없음", "## 작업\n없음"), ("## 편지", "## 편지함"), ("기준 커밋 ", "기준 "), ("- 0줄\n", "- 0줄\n\n## 덤\n- x\n")):
+                         ("## 작업\n- 없음", "## 작업\n없음"), ("## 작업", "## 작업함"), ("기준 커밋 ", "기준 "), ("- 0줄\n", "- 0줄\n\n## 덤\n- x\n")):
             bad = good.replace(old, new, 1)
             self.assertNotEqual(bad, good, old)
             with self.assertRaises(CS.StatusError, msg=old):
+                CS.parse_status(bad)
+
+    def test_old_shape_with_a_letters_section_is_read_and_the_section_dropped(self):   # AC2 · 섞인 판(설계 §1.3)
+        CS.sync(self.w, rm(ALPHA), SID, now=T0)
+        new = self.status_text()
+        old = new.replace("## 작업\n- 없음\n\n", "## 작업\n- 없음\n\n## 편지\n- 보낸 글 3 · 아직 받지 않은 보낸 글 1 · 답 기다리는 글 0 · 받은 글 2\n- 낯선 줄\n\n")
+        self.assertNotEqual(old, new)
+        self.assertEqual(CS.parse_status(old), CS.parse_status(new))           # 편지 절을 버린 다섯 절
+        self.assertEqual(list(CS.parse_status(old).sections), list(CS.STATUS_SECTIONS))
+        for bad in (new.replace("## 작업\n- 없음\n\n", "## 작업\n- 없음\n\n## 편지\n\n"),                       # 본문 없는 편지 절
+                    new.replace("## 에픽\n", "## 편지\n- x\n\n## 에픽\n"),                                        # 다섯째가 아닌 자리
+                    new + "\n## 편지\n- x\n"):                                                                  # 맨 끝
+            with self.assertRaises(CS.StatusError):
                 CS.parse_status(bad)
 
     def test_material_fills_every_section(self):
@@ -173,7 +185,7 @@ class Sync(StatusRepo):
         self.assertEqual((rc, CB.local_tip(self.w, ALPHA)), (0, tip), out)
         self.assertIn("상태 브랜치가 꺼져 있다", out)
 
-    def test_another_session_writing_after_my_claim_is_told(self):   # 설계 §1 — Deferred 0b618227 의 두 경우  # R3 AC22
+    def test_another_session_writing_after_my_claim_is_told(self):   # 설계 §1 · R3 AC22
         marker = self.mdir / cs.MARKER
         cs.takeover(self.mdir, OTHER)
         CS.sync(self.w, rm(ALPHA), OTHER, now=at(0))                                 # 다른 세션이 쓴 현황
@@ -220,12 +232,13 @@ class Sync(StatusRepo):
         self.claim(BETA)
         CB.ensure(self.w, rm(BETA), SID)
         beta = CB.team_of(self.w, rm(BETA))
-        letter = CM.render_letter(BETA, ALPHA, "질문", "2026-11-19 02:40 +0900", "글").replace("2026-11-19 02:40 +0900", "2026-13-45 99:99 +9999")
+        letter = "---\ntype: conductor-letter\nfrom: %s\nto: %s\nkind: 질문\nsent_at: 2026-13-45 99:99 +9999\n---\n글\n" % (BETA, ALPHA)
         CB.write(self.w, rm(BETA), SID, lambda base: {beta.inbox + "/" + ALPHA + "/2026-11-19-01.md": letter,
-                                                     beta.path(CB.RECEIVED_FILE): "- 꼴이 다른 받음 줄\n", beta.status: "깨진 현황\n"}, "심기")
+                                                     beta.path("received.md"): "- 꼴이 다른 받음 줄\n", beta.status: "깨진 현황\n"}, "심기")
         out = CS.sync(self.w, rm(ALPHA), SID, now=T0)
         self.assertTrue(out.wrote)
-        self.assertIn("## 편지\n- 보낸 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0 · 받은 글 0\n", self.status_text())
+        self.assertNotIn("## 편지", self.status_text())
+        self.assertEqual(list(CS.parse_status(self.status_text()).sections), list(CS.STATUS_SECTIONS))
 
     def test_status_of_another_roadmap_file_in_the_same_folder_is_not_overwritten(self):   # J22
         other = "docs/superpowers/roadmaps/%s/second.md" % ALPHA
@@ -235,23 +248,21 @@ class Sync(StatusRepo):
         rc, out = cli(self.w, "sync", "--roadmap", rm(ALPHA), "--session", SID)
         self.assertEqual((rc, CB.local_tip(self.w, ALPHA)), (3, tip), out)
 
-    def test_letter_counts_ride(self):
-        self.claim(BETA)
-        CB.ensure(self.w, rm(BETA), SID)
-        CM.send(self.w, rm(ALPHA), SID, BETA, "질문", "먼저 머지해도 되나", now=T0)
-        CS.sync(self.w, rm(ALPHA), SID, now=T0)
-        self.assertIn("## 편지\n- 보낸 글 1 · 아직 받지 않은 보낸 글 1 · 답 기다리는 글 1 · 받은 글 0\n", self.status_text())
-
 
 class Scrub(StatusRepo):
     def test_a_private_path_in_the_middle_of_a_word_is_covered(self):   # 낱말 앞에 글자가 붙으면 `/` 로 시작하는 낱말 규칙이 못 본다
-        for base in (str(self.w), str(self.w.resolve()), str(Path.home())):
+        for base in (str(self.w), str(self.w.resolve()), str(state_root(str(self.w))), str(Path.home())):
             out = CS.scrub("파일=%s/src/a.py 와 (%s)" % (base, base), self.w)
             self.assertNotIn(base, out)
             self.assertEqual(out.count("<경로>"), 2, out)
         self.assertEqual(CS.scrub("홈 ~/notes 끝", self.w), "홈 <경로> 끝")
         self.assertEqual(CS.scrub("줄\n바꿈\r끝\u2028x", self.w), "줄 바꿈 끝\\u2028x")
 
+    def test_private_roots_live_in_the_status_module(self):   # AC7 — 상태 루트를 가리는 단언
+        roots = CS.private_roots(self.w)
+        for base in (str(self.w), str(self.w.resolve()), str(state_root(str(self.w))), str(Path.home())):
+            self.assertIn(base, roots)
+        self.assertEqual(CS.scrub("x=%s/a" % state_root(str(self.w)), self.w), "x=<경로>")
 
     def test_paths_glued_to_a_character_are_covered(self):   # AC5 — 앞 글자가 붙은 절대경로
         for text in ("(/var/folders/ab/cd)", "경로=/opt/tools/bin", "위치:/private/tmp/x", "(~/notes/a)"):
@@ -263,6 +274,16 @@ class Scrub(StatusRepo):
         self.assertEqual(CS.scrub("리더/담당자/일꾼 · ./a/b · /Users/x/y · ~/k/l · key=/p/q · /나의/폴더", self.w),
                          "리더/담당자/일꾼 · ./a/b · <경로> · <경로> · key=<경로> · <경로>")
         self.assertEqual(CS.scrub("x'/a/b'tail", self.w), "x'<경로>")   # 낱말 안 경계 뒤부터 낱말 끝까지 — 따옴표로 가르는 redact 만으로는 꼬리가 남는다
+
+    def test_two_private_roots_in_one_word_cover_from_the_first(self):   # 한 낱말에 가릴 자리가 둘이면 앞쪽부터 가린다
+        home, repo = str(Path.home()), str(self.w)
+        text = "가%s/a가%s/b" % (home, repo)
+        hits = {text.find(r) for r in CS.private_roots(self.w) if r in text}
+        self.assertGreaterEqual(len(hits), 2, "전제: 두 자리가 같아 max 로 자르는 꼴과 가르지 못한다 — %r" % sorted(hits))
+        out = CS.scrub(text, self.w)
+        self.assertEqual(out, "가<경로>")
+        self.assertNotIn(home, out)
+        self.assertNotIn(repo, out)
 
 
 class SessionNoticeAndTwoFiles(StatusRepo):

@@ -15,42 +15,35 @@ OBS_REPO="$ROOT"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
 SCRATCH="$(mktemp -d -t qg-gate-XXXXXX)" || exit 1
-# F5(Task 15 fix round 1)의 "감지기 부재" 시나리오가 실제 배포 지점의 detect_codex.sh
-# 심볼릭 링크를 잠깐 지웠다 되살린다. **`mv`로 다른 디렉토리에 옮기지 않는다** — 이
-# 심볼릭 링크는 **상대** 링크(`../../../shared/codex/detect_codex.sh`)라, mv로
-# 옮기면 새 위치 기준으로 재해석되어 dangling이 되고, 그 dangling 링크를 백업으로
-# 쓰면 `-e` 검사가 항상 거짓이라 원복 분기를 못 타 원본이 통째로 유실된다(실측:
-# 이 라운드에서 실제로 겪음 — SCRATCH가 지워지며 두 배포 지점이 사라졌다가 `ln -s`로
-# 즉시 재생성해 복구했다). 그래서 target 문자열만 `readlink`로 뽑아 두고 `rm -f` +
-# `ln -sf`로 복원한다 — 파일 이동이 아니라 지우고-다시-만들기라 상대 경로 문제가
-# 없다. 정상 종료든 조기 종료든 원복이 보장돼야 하므로, EXIT trap이 "지워진 채로
-# 남았으면"(_ACTIVE_DETECTOR_TARGET이 비지 않았으면) 되살리고 나서 SCRATCH를 지운다.
-# 정상 경로에서는 루프 안에서 이미 되살려 이 trap은 no-op이다.
-# **단, 이 "보장"은 SIGKILL 앞에서는 깨진다** — EXIT trap 자체가 SIGKILL을 못 받으므로
-# 그 시점에는 배포 지점 심볼릭 링크가 지워진 채로 남는다. 이것이 이 라운드가 다루는
-# 두 SIGKILL 잔여(round 2 findings) 중 **더 나쁜 쪽**이다 — 형제 conf 헬퍼들의
-# 잔여(malformed 값으로 덮인 conf, `test_detect_codex.sh`·`test_detect_codex.py` 주석
-# 참조)는 conf 를 읽는 코드가 fail-closed 로 죽지만, 이쪽은 배포 지점 자체가
-# 사라진다(그래도 `git checkout --`로 복구 가능하고 데이터 손실은 없다 — 심볼릭
-# 링크는 target 문자열만 알면 완전히 재구성되는 무상태 포인터다, round 1 사고 복구
-# 참조).
+# 감지기 부재는 사본의 링크를 지워 재고, 실제 배포 지점은 건드리지 않는다.
+# 사본 트리는 `plugins/<플러그인>/` 과 `shared/` 를 레포와 같은 깊이로 둔다 — 감지기 링크는
+# 상대 링크(`../../../shared/codex/detect_codex.sh`)라 그 깊이여야 사본 안을 가리킨다.
+COPY_TREE="$SCRATCH/tree"
+copy_plugin_tree() {   # $1=플러그인 이름 → 사본의 플러그인 루트를 낸다
+  local p="$1"
+  if [ ! -d "$COPY_TREE/shared" ]; then
+    mkdir -p "$COPY_TREE/plugins" && cp -R "$ROOT/shared" "$COPY_TREE/shared" || return 1
+  fi
+  if [ ! -d "$COPY_TREE/plugins/$p" ]; then
+    cp -R "$ROOT/plugins/$p" "$COPY_TREE/plugins/$p" || return 1
+  fi
+  printf '%s\n' "$COPY_TREE/plugins/$p"
+}
 _ACTIVE_DETECTOR_ORIG=""
 _ACTIVE_DETECTOR_TARGET=""
 restore_active_detector() {
-  # N5(round 2): 파괴는 무조건, 복원은 조건부였던 결함의 짝 — `ln -sf` 실패를
-  # 조용히 삼키면 복원 시도가 있었다는 사실만으로 안전하다고 오판하게 된다.
-  # 실패하면 `no()` 로 소리 낸다(이 함수는 EXIT trap 에서도 불리므로 실패 시점의
-  # `$label` 을 그대로 참조 — bash 함수는 호출부의 전역 변수를 그대로 본다).
+  # 같은 플러그인의 다음 label 이 같은 사본에서 감지기 부재를 잰다 — `ln -sf` 실패를
+  # 삼키지 않고 `no()` 로 센다.
   if [ -n "$_ACTIVE_DETECTOR_TARGET" ]; then
     if ln -sf "$_ACTIVE_DETECTOR_TARGET" "$_ACTIVE_DETECTOR_ORIG"; then
       _ACTIVE_DETECTOR_TARGET=""
     else
-      no "${label:-detector}: 배포 지점 복원 실패 — $_ACTIVE_DETECTOR_ORIG 를 $_ACTIVE_DETECTOR_TARGET 로 못 되살렸다"
+      no "${label:-detector}: 사본의 감지기 복원 실패 — $_ACTIVE_DETECTOR_ORIG 를 $_ACTIVE_DETECTOR_TARGET 로 못 되살렸다"
       _ACTIVE_DETECTOR_TARGET=""
     fi
   fi
 }
-trap 'restore_active_detector; rm -rf "$SCRATCH"' EXIT
+trap 'rm -rf "$SCRATCH"' EXIT
 obs_setup "$SCRATCH"
 
 # ── 양방향 ratchet: 게이트가 **없는** 러너의 원장 ────────────────────────────
@@ -60,19 +53,10 @@ obs_setup "$SCRATCH"
 UNGATED_run_codex_reviewer_sh='quality-pipeline/SKILL.md 이 산문 게이트 — 이 사이클 범위 밖 (설계 §10 미해결 1)'
 UNGATED_run_artifact_codex_reviewer_sh='artifact-critique/SKILL.md 이 산문 게이트 — 이 사이클 범위 밖 (설계 §10 미해결 1)'
 UNGATED_test_codex_json_extraction_sh='수동 spike — 어떤 SKILL도 부르지 않는다'
-# spec-distill 의 옛 design-doc 러너 등재는 여기서 **지웠다**(T7). 등재 사유는 "게이트
-# 마커는 이미 옮겨갔는데 러너 파일이 아직 남아 ratchet 이 RED 를 낸다"였고, T7 이 그
-# 파일을 지우면서 후보 목록에서 빠졌다 — 후보가 사라지면 그 변수는 아무도 읽지 않고
-# 단언도 note 도 나오지 않는다(**이 원장은 그 방향으로는 자동 만료되지 않는다**: 위
-# 헤더의 "목록은 줄어들기만 한다"는 «게이트가 생김» 방향에만 참이다). 그래서 삭제를
-# 손으로 함께 했다 — 남겨두면 조용히 썩는 죽은 코드다.
-# `run_docreview_codex_reviewer.sh`의 등재는 여기서 **지웠다**(2026-09-08). 등재 사유는
-# "호출자 0 — 진입 skill이 아직 이 러너를 안 부른다"였는데, `spec-review`이 문서 리뷰
-# 엔진의 껍데기가 되면서 그 skill의 SKILL.md가 `codex-gate:begin runner=run_docreview_
-# codex_reviewer.sh` 마커 짝으로 이 러너를 부른다 — 위 ratchet이 그 순간 "게이트가
-# 생겼는데 원장에 아직 있다(stale)"로 RED를 냈고, 이 삭제가 그 RED가 지시한 조치다.
-# (등재 당시의 예상대로 자동 만료는 없었다 — 마커가 SKILL.md 안에 놓였으므로 ratchet이
-#  대신 소리를 냈다.)
+# 등재된 러너 파일이 지워지면 그 변수는 아무도 읽지 않고 단언도 note 도 나오지 않는다 —
+# **이 원장은 그 방향으로는 자동 만료되지 않는다**(위 헤더의 "목록은 줄어들기만 한다"는
+# «게이트가 생김» 방향에만 참이다). 러너를 지울 때 등재도 손으로 함께 지운다 — 남겨두면
+# 조용히 썩는 죽은 코드다.
 ungated_key() { printf 'UNGATED_%s' "$(printf '%s' "$1" | tr '.-' '__')"; }
 
 # ── 마킹된 게이트 블록 수집 ──────────────────────────────────────────────────
@@ -143,8 +127,8 @@ codex_resolved_desc() {   # 진단용 — 위와 같은 PATH에서 실제 해석
 }
 
 # ── 마킹된 게이트를 아래 시나리오들(가용·kill switch·미설치·버전 바닥 미달·감지기
-# 부재 — 목록은 아래 루프 본문이 정의하며 여기서 개수를 세지 않는다: N4, 개수
-# 리터럴은 시나리오가 늘 때마다 이 자리에서 또 stale 해진다)로 실행한다 ───────────
+# 부재 — 목록은 아래 루프 본문이 정의하며 여기서 개수를 세지 않는다: 개수
+# 리터럴은 시나리오가 늘 때마다 이 자리에서 stale 해진다)로 실행한다 ───────────
 # 블록이 요구하는 변수는 하니스가 전부 공급한다 — 어느 이름을 쓰는지는 블록 자유다.
 run_gate() {   # $1=SKILL, $2=runner basename, $3=capture, $4=gate_path(전제 검증 통과), $5..=env KEY=VAL
   local sk="$1" runner="$2" cap="$3" gate_path="$4"; shift 4
@@ -191,7 +175,7 @@ run_scenario() {   # $1=SKILL $2=runner $3=capture $4=gate_path $5=기대디렉�
 mkdir -p "$SCRATCH/home"
 # bash/awk/sed/grep/python3/mktemp 등 게이트·러너가 쓰는 coreutils가 여기 있다
 # (리포 선례: test_codex_copies_agree.sh의 probe_out()과 동일 계열). homebrew 등
-# 사용자 설치 경로는 명시적으로 제외한다 — 그게 이 라운드가 막는 leak 경로다.
+# 사용자 설치 경로는 명시적으로 제외한다 — 진짜 codex 로 새는 leak 경로다.
 BASE_SUFFIX="/usr/bin:/bin"
 
 for i in "${!GATED_RUNNER[@]}"; do
@@ -232,11 +216,11 @@ for i in "${!GATED_RUNNER[@]}"; do
     *) no "$label: 미설치 → codex ${n}회" ;;
   esac
 
-  # 버전 바닥 미달 — **계측 가능한** below-floor mock 을 쓴다 (C1, qg 2026-08-13).
-  # 예전에는 `mocks/below-floor/codex` 를 썼는데 그 mock 은 CODEX_CAPTURE_DIR 에
-  # 아무것도 쓰지 않는다. 그래서 아래 `0` 기대값은 "게이트가 막았다" 와 "게이트가
-  # 발화했는데 실행된 바이너리가 캡처를 안 한다" 를 구별하지 못했다 — 죽은 계측기의
-  # 값과 기대값이 같았다. 캡처하는 쌍둥이를 쓰면 발화 시 call-0 이 남아 `0` 이
+  # 버전 바닥 미달 — **계측 가능한** below-floor mock 을 쓴다.
+  # `mocks/below-floor/codex` 는 CODEX_CAPTURE_DIR 에 아무것도 쓰지 않아, 아래 `0`
+  # 기대값이 "게이트가 막았다" 와 "게이트가 발화했는데 실행된 바이너리가 캡처를 안
+  # 한다" 를 구별하지 못한다 — 죽은 계측기의 값과 기대값이 같다. 캡처하는 쌍둥이를
+  # 쓰면 발화 시 call-0 이 남아 `0` 이
   # 비로소 무언가를 주장한다. (공유 자산을 고치지 않는 이유는 그 mock 헤더 참조.)
   FLOOR_BIN="$SCRATCH/floor-$label-bin"; mkdir -p "$FLOOR_BIN"
   cp "$ROOT/plugins/quality-gates/tests/mocks/below-floor-capturing/codex" "$FLOOR_BIN/codex"
@@ -249,70 +233,58 @@ for i in "${!GATED_RUNNER[@]}"; do
     *) no "$label: 바닥 미달 → codex ${n}회" ;;
   esac
 
-  # 감지기 부재(F5, Task 15 fix round 1 도입) — Step 9 loud-failure 수정의 보안 관련
-  # 절반이 실행 관측 없이 남아 있었다. detect_codex.sh 심볼릭 링크가 dangling 이
-  # 되면(예: 배포가 target 없이 나가면) 게이트 스크립트 자체가 안 돈다 — 그 상태에서도
-  # codex 를 부르면 안 된다. PATH 는 "가용" 시나리오와 동일하게 codex 가 정상
-  # 해석되도록 둔다 — PATH 문제가 아니라 감지기 부재 자체가 codex 호출을 막는지를
-  # 격리해서 잰다. 세 fence 전부 dangling 링크로 실측 완료 — 셋 다
-  # `skip_reason=detector_not_runnable` 을 올바르게 만든다. `reviewing-brief` 는 문서 리뷰
-  # 엔진 껍데기가 되면서 else 분기가 no-op 에서 SKIPPED 공시로 바뀌어, 이제 stderr 로
-  # 관측된다(아래 case 의 stderr 계열).
+  # 감지기 부재 — detect_codex.sh 심볼릭 링크가 dangling 이 되면(예: 배포가
+  # target 없이 나가면) 게이트 스크립트 자체가 안 돈다 — 그 상태에서도 codex 를 부르면
+  # 안 된다. PATH 는 "가용" 시나리오와 동일하게 codex 가 정상 해석되도록 둔다 — PATH
+  # 문제가 아니라 감지기 부재 자체가 codex 호출을 막는지를 격리해서 잰다.
   #
-  # round 2 수정(N3): 호출 **횟수만** 세면 이 축이 무엇도 재지 못한다 — 감지기가
-  # 없으면 codex_avail 이 빈 문자열이라 세 fence 모두 `if [[ "$codex_avail" == "true"
-  # ]]` 로 codex 를 안 부르므로, `skip_reason="detector_not_runnable"` 세 줄을 통째로
-  # 지워도 호출 수는 그대로 0 이다(호출-수 axis 는 "codex 미설치"·"kill switch" 등
-  # 다른 모든 스킵 경로와 값이 같아 구별 불가). `run_gate` 가 이미 stderr 를
-  # `"$cap.stderr"` 로 캡처하므로, stderr 에 skip_reason 값을 echo 하는 fence 는 그
-  # 캡처를 직접 grep 해 진짜 이빨을 만든다 — 아래 case 의 stderr 계열(reviewing-brief 도
-  # 문서 리뷰 엔진 전환 뒤 SKIPPED 공시로 사유를 내므로 이 계열이다). mutation 증명: 그
-  # fence 들의 `skip_reason="detector_not_runnable"` 줄을 지우면 stderr 가
-  # `${skip_reason:-unknown}` 의 fallback 인 "unknown" 을 내 grep 이 실패해 RED 다.
-  _ACTIVE_DETECTOR_ORIG="$plugin_root_dir/scripts/detect_codex.sh"
-  # N5(round 2): 파괴(`rm -f`) 앞에 링크 여부를 확인한다. `readlink` 는 대상이
-  # 심볼릭 링크가 아니면 빈 출력 + rc=1을 내는데, 이 스크립트는 `-e` 없이
-  # `set -u -o pipefail` 뿐이라 그 실패를 무시하고 진행한다 — 확인 없이 진행하면
-  # `_ACTIVE_DETECTOR_TARGET` 이 빈 문자열로 잡히고, 그 뒤 `rm -f` 는 **실파일**을
-  # 지운다. 복원 가드(`[ -n "$_ACTIVE_DETECTOR_TARGET" ]`)는 빈 문자열에 대해
-  # 거짓이라 복원 분기를 안 타 원본이 통째로 유실된다 — 이번 라운드가 만든
-  # 사고(round 1 의 mv-dangling 사고)의 방향만 바꾼 재현이다. 그래서 파괴를
-  # **아예 시작하지 않는다**: 심볼릭 링크가 아니면 이 플러그인의 감지기-부재
-  # 시나리오만 건너뛴다(다른 시나리오들은 이 블록 앞에서 이미 돌았다 — 순서상
-  # 영향 없음).
+  # 호출 **횟수만** 세면 이 축이 무엇도 재지 못한다 — 감지기가 없으면 codex_avail 이 빈
+  # 문자열이라 fence 가 `if [[ "$codex_avail" == "true" ]]` 로 codex 를 안 부르므로,
+  # `skip_reason="detector_not_runnable"` 줄을 지워도 호출 수는 그대로 0 이다(호출-수 축은
+  # "codex 미설치"·"kill switch" 등 다른 모든 스킵 경로와 값이 같아 구별 불가). `run_gate` 가
+  # stderr 를 `"$cap.stderr"` 로 캡처하므로, 아래 case 의 stderr 계열은 그 캡처를 직접
+  # grep 해 진짜 이빨을 만든다 — 그 줄을 지우면 stderr 가 `${skip_reason:-unknown}` 의
+  # fallback 인 "unknown" 을 내 grep 이 실패해 RED 다.
+  # 게이트 블록은 사본의 SKILL 에서 잘라 `CLAUDE_PLUGIN_ROOT` 가 사본을 가리키게 돈다.
+  # 펜스가 그 변수가 아닌 고정 경로로 실제 감지기를 부르면 여기서 codex 1회가 나와 RED 다.
+  if ! copy_root="$(copy_plugin_tree "$plugin")"; then
+    no "$label: 사본 트리를 못 만들었다 — 감지기 부재 시나리오를 건너뛴다"
+    continue
+  fi
+  copy_sk="$copy_root/${sk#"$plugin_root_dir/"}"
+  _ACTIVE_DETECTOR_ORIG="$copy_root/scripts/detect_codex.sh"
+  # 지우는 자리는 SCRATCH 안의 사본뿐이다. 링크가 아니면 `readlink` 가 빈 값을 내 아래
+  # `rm -f` 가 실파일을 지우고 복원도 건너뛰므로, 지우기를 시작하지 않는다.
+  case "$_ACTIVE_DETECTOR_ORIG" in
+    "$SCRATCH"/*) ;;
+    *) no "$label: 지울 감지기가 사본 밖이다($_ACTIVE_DETECTOR_ORIG) — 감지기 부재 시나리오를 건너뛴다"; continue ;;
+  esac
   if [ ! -L "$_ACTIVE_DETECTOR_ORIG" ]; then
-    no "$label: 배포 지점이 심볼릭 링크가 아니다 — 파괴적 시나리오를 건너뛴다"
+    no "$label: 사본의 감지기가 심볼릭 링크가 아니다 — 감지기 부재 시나리오를 건너뛴다"
+    continue
+  fi
+  # 지우기 전에 링크가 사본 안에서 풀려야 한다 — 이미 풀리지 않는 사본이면 「부재」 를 지우기가 아니라 사본이 만든다.
+  if [ ! -e "$_ACTIVE_DETECTOR_ORIG" ]; then
+    no "$label: 사본 링크가 풀리지 않는다 — 감지기 부재 시나리오를 건너뛴다"
     continue
   fi
   _ACTIVE_DETECTOR_TARGET="$(readlink "$_ACTIVE_DETECTOR_ORIG")"
   rm -f "$_ACTIVE_DETECTOR_ORIG"
   NODETECT_CAP="$SCRATCH/g-$label-nodetect"
-  n="$(run_scenario "$sk" "$r" "$NODETECT_CAP" "$OBS_MOCKBIN:$BASE_SUFFIX" "$OBS_MOCKBIN" "IGNORE=1")"
-  # 이 in-loop 호출이 `restore_active_detector`의 `ln -sf` 실패 검사(N5, round 2)가
-  # **실제로 관측 가능한** 유일한 경로다: `finish`(shared/tests/assert.sh:111-114)는
-  # 이 스크립트 끝에서 한 번만 불려 Total 을 찍고 종료 상태를 확정하는데, `no()`가
-  # EXIT trap 경로(:53)에서만 불리면 `finish` 가 이미 지나간 뒤라 `✗` 줄만 찍히고
-  # 아무것도 안 바뀐다(round 3 재리뷰가 확인한 잠재 사실 — 지금은 도달 불가능하다:
-  # 이 호출이 `rm -f`와 모든 `case` 분기(`PREMISE_FAIL:*` 포함) 사이에 **무조건**
-  # 있고, `run_scenario`는 `$( )` 안에서 도니 부모를 종료시킬 수 없다). **이 호출을
-  # 나중에 옮기면 그 이빨을 조용히 잃는다** — 옮길 일이 있으면 이 사실부터 다시 확인할 것.
+  n="$(run_scenario "$copy_sk" "$r" "$NODETECT_CAP" "$OBS_MOCKBIN:$BASE_SUFFIX" "$OBS_MOCKBIN" "IGNORE=1")"
+  # 복원은 `finish` 앞이어야 그 실패가 Total 에 든다 — 이 호출을 루프 밖으로 옮기지 않는다.
   restore_active_detector
   case "$n" in
     0)
-      # R1(round 3): `GATED_RUNNER`는 **선언이 아니라 발견**이다(`:60-68`, SKILL.md를
-      # 스캔해 채운다) — 그래서 아래 label 분류는 "stderr를 실제로 확인해 본 fence의
-      # 열거"이지 fail-closed 총합이 아니었다. 이전 판은 미분류 label을 `*)`에서
-      # 조용히 `ok`로 통과시키며 "이 fence는 else가 no-op이라 관측 불가"라는 구체
-      # 문장까지 붙였다 — reviewing-brief에 대해서는 참이지만, 넷째 gated fence가
-      # 생기면 아무도 확인하지 않은 그 fence에 대해 자동으로 거짓이 되는 문장이다
-      # (N1/N2와 같은 종류의 결함, 이번엔 프로즈가 아니라 코드가 낸다). `:181-186`이
-      # 이미 같은 모양(미인식 값을 추측하지 않고 `no … ; continue`)의 idiom을 쓰고
-      # 있다 — 그것을 그대로 따른다: 분류된 두 갈래만 이름으로 열거하고, 나머지는
-      # 전부 loud `no`로 떨어뜨려 다음 사람이 위 두 갈래 중 하나에 등재하게 만든다.
-      # (`quality-pipeline/SKILL.md:386-388`이 나머지 두 산문 게이트의 리터럴화가
-      # "이 사이클 범위 밖"이라고 적어 뒀다 — 즉 이 목록은 언젠가 반드시 자란다.)
+      # `GATED_RUNNER`는 **선언이 아니라 발견**이다(SKILL.md 를 스캔해 채운다) — 그래서
+      # 아래 label 분류는 "stderr 를 실제로 확인해 본 fence 의 열거"이고 fail-closed 총합이
+      # 아니다. 미분류 label 을 `*)` 에서 `ok` 로 통과시키면 새 gated fence 가 생길 때 아무도
+      # 확인하지 않은 그 fence 를 통과시킨다 — 위 플러그인 분류와 같은 idiom(미인식 값을
+      # 추측하지 않고 `no … ; continue`)을 따른다: 분류된 갈래만 이름으로 열거하고, 나머지는
+      # 전부 loud `no`로 떨어뜨려 다음 사람이 위 갈래에 등재하게 만든다. 산문 게이트(위
+      # UNGATED 원장)가 리터럴 게이트가 되면 이 목록은 자란다.
       case "$label" in
-        # 라벨 = skill 디렉토리 이름(위 label= 도출). spec-distill 5.0.0 · plugin-audit 1.0.0 개명을 따른다.
+        # 라벨 = skill 디렉토리 이름(위 label= 도출).
         plugin-audit|spec-review|reviewing-brief|intent-sync)
           if grep -q 'detector_not_runnable' "$NODETECT_CAP.stderr" 2>/dev/null; then
             ok "$label: 감지기 부재 → codex 0회 + stderr에 detector_not_runnable (loud-failure 확인)"

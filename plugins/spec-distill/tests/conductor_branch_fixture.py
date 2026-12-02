@@ -3,6 +3,7 @@
 """지휘자 상태 브랜치 테스트의 임시 레포 — 원격(bare) 하나 · 클론 하나 · 로드맵 둘. 테스트 파일이 가져다 쓴다."""
 from __future__ import annotations
 
+import copy
 import hashlib
 import os
 import shutil
@@ -130,3 +131,71 @@ class StateRepo(unittest.TestCase):
 
     def refs(self, repo=None) -> str:
         return self.g("for-each-ref", "--format=%(refname) %(objectname)", repo=repo)
+
+
+def copy_repo(src: Path, dst: Path) -> None:
+    """src 폴더를 dst 로 복사하고, dst 바로 아래 클론마다 원격 주소의 src 머리를 dst 로 돌린 뒤 index 를 새로 읽힌다.
+    원격 주소는 `file://` 꼴과 경로 꼴 둘 다 고친다. 파일의 수정 시각은 src 의 것이 그대로 실린다 —
+    그 값에 기대는 케이스는 스스로 `os.utime` 을 건다."""
+    shutil.copytree(str(src), str(dst), symlinks=True, dirs_exist_ok=True)
+    head, new = str(src), str(dst)
+    for clone in sorted(dst.iterdir()):
+        if not (clone / ".git").is_dir():
+            continue
+        got = subprocess.run(["git", "config", "--get", "remote.origin.url"], cwd=str(clone), env=ENV,
+                             capture_output=True, encoding="utf-8")
+        if got.returncode not in (0, 1):   # 1 은 「그 키가 없다」
+            raise subprocess.CalledProcessError(got.returncode, got.args, got.stdout, got.stderr)
+        url = got.stdout.strip()
+        if url:
+            scheme = "file://" if url.startswith("file://") else ""
+            path = url[len(scheme):]
+            if path == head or path.startswith(head + "/"):
+                subprocess.run(["git", "remote", "set-url", "origin", scheme + new + path[len(head):]],
+                               cwd=str(clone), env=ENV, capture_output=True, check=True)
+        subprocess.run(["git", "update-index", "-q", "--refresh"], cwd=str(clone), env=ENV, capture_output=True, check=True)
+
+
+class StateRepoCopy(StateRepo):
+    """StateRepo 를 클래스마다 한 번 견본으로 짓고(`build` 까지) 케이스마다 그 견본의 사본(copy_repo)을 받는다.
+    견본을 짓는 동안 인스턴스에 더해진 속성은 사본에도 둔다 — 견본 폴더 아래 경로는 사본 폴더 아래로 바꾸고
+    (링크를 푼 꼴로 적힌 경로는 링크를 푼 사본 폴더 아래로), 나머지는 깊은 복사한다. 사본 파일의 수정 시각은 견본을 지은 때다 — 그 값에 기대는 케이스는 스스로 `os.utime` 을 건다."""
+
+    def build(self) -> None:
+        """클래스 견본의 준비. 하위 클래스는 `super().build()` 를 먼저 부른다."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        patcher = mock.patch.dict(os.environ, GIT_ENV)
+        patcher.start()
+        cls.addClassCleanup(patcher.stop)
+        maker = cls()
+        before = set(vars(maker))
+        StateRepo.setUp(maker)
+        cls.addClassCleanup(shutil.rmtree, str(maker.t), True)
+        try:
+            maker.build()
+        finally:
+            maker.doCleanups()
+        cls._tpl = maker.t
+        cls._tpl_attrs = {k: v for k, v in vars(maker).items() if k not in before and k != "t"}
+
+    def setUp(self):
+        patcher = mock.patch.dict(os.environ, GIT_ENV)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.t = Path(tempfile.mkdtemp())
+        copy_repo(self._tpl, self.t)
+        pairs = ((self._tpl, self.t), (self._tpl.resolve(), self.t.resolve()))
+        for name, value in self._tpl_attrs.items():
+            setattr(self, name, _carried(value, pairs))
+
+
+def _carried(value, pairs):
+    """견본 아래 Path 면 짝의 사본 아래로 옮긴 값, 아니면 깊은 복사."""
+    if isinstance(value, Path):
+        for old, new in pairs:
+            if value == old or old in value.parents:
+                return new / value.relative_to(old)
+    return copy.deepcopy(value)
