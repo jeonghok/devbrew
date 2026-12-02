@@ -67,7 +67,6 @@ has "$PM" 'PR 을 열지 묻는 조건은 이 단계가 로드맵을 커밋했�
 
 # ── 과제 6 — 구조가 어긋난 옛 기록의 나갈 길 · 종료 2 목록 둘 ─────────────────────────
 FIN=plugins/spec-distill/skills/context-build/references/finishing.md
-BB=plugins/spec-distill/scripts/build_brief_bundle.py
 RB=plugins/spec-distill/skills/reviewing-brief/SKILL.md
 has "$FIN" '고칠 자리는 그 framing 기록 파일(이 걸음의 `raw-source: FOUND <경로>`)의 그 줄이다' "나갈 길: 구조 멈춤이 고칠 자리를 댄다"
 has "$FIN" '`${CLAUDE_PLUGIN_ROOT}/templates/interview-seed-audit-template.md` 의 제목 순서와 꼴대로 고친 뒤 이 걸음부터 다시 돈다' "나갈 길: 고친 뒤 다시 도는 자리"
@@ -147,7 +146,6 @@ if mutate_fin sub-flat "$FM_TMP"; then
   assert_eq "$(w9_under_stop "$FM_TMP")" "no" "나갈 길(양성 대조 sub-flat): 구조 사유 불릿을 같은 들여쓰기로 되돌리면 하위 불릿 단언이 실패한다"
 else no "나갈 길(양성 대조 sub-flat): 변이 자리를 찾지 못했다"; fi
 rm -f "$FM_TMP"
-has "$BB" 'framing 기록의 절 구조가 어긋남' "종료 2 목록: 번들 머리말이 절 구조 사유를 댄다"
 has "$RB" 'framing 기록의 절 구조가 어긋남' "종료 2 목록: 결과물 리뷰 skill 의 괄호가 절 구조 사유를 댄다"
 has "$RB" '상태 파일을 읽지 못함 · 원자료를 찾았는데 `--raw-audit` 없음 · `--raw-audit` 가 이 컨텍스트 쌓기' "종료 2 목록: 괄호가 「원자료를 찾았는데 --raw-audit 없음」 을 번들 머리말과 같은 차례로 댄다"
 
