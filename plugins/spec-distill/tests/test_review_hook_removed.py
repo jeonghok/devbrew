@@ -310,8 +310,8 @@ def read_head(path: str):
 
 class TestHooksJson(unittest.TestCase):
     """AC1 — `Stop` 이 없다. 6.0.0 부터 `hooks.json` 자체가 없다(존재 짝이던 SessionEnd 도 걷혔다 —
-    그 부재는 `test_hooks.sh` 의 AC10 이, 후계 `ledger_sweep.py` 의 존재는 `test_successors_present`
-    가 잰다). 파일이 다시 생기면 `Stop` 부재를 그 파일에서 잰다."""
+    그 부재(`hooks/` 가 없다)는 `test_brief_review_meta.sh` 의 T18 이, 후계 `ledger_sweep.py` 의
+    존재는 `test_successors_present` 가 잰다). 파일이 다시 생기면 `Stop` 부재를 그 파일에서 잰다."""
 
     def test_no_stop(self):
         hj = REPO / SD / "hooks" / "hooks.json"
