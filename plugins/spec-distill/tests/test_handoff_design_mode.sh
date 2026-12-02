@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# AC7 — design 자리의 층 2 체크리스트에 `handoff_incomplete` 가 일곱 번째로 실려 있다.
+# design 자리 문서 리뷰 프로필의 handoff 계약과 「있는 것 먼저」 항목을 잰다.
+# 대상은 `references/docreview-profiles/design-doc.md` 의 layer_rubric 과 층 2 본문이다.
 #
-# ── 앵커 재조준 (문서 리뷰 엔진 전환, T7) ────────────────────────────────────
-# 옛 대상은 삭제된 design-doc 리뷰어 agent 의 「Design Mode Branch」 블록이었다.
-# 그 agent 는 엔진 전환으로 사라졌고, 이 자리의 체크리스트를 오늘 소유하는 것은
-# `references/docreview-profiles/design-doc.md` 의 `layer_rubric.layer2` 다 — 탐지
-# 리뷰어(`doc-critic`)가 층 2 에서 그 목록을 그대로 검토 항목으로 쓴다.
-#
-# 재는 것은 그대로다: **일곱 카테고리가 한 목록 안에 함께 있는가.** 대상만 바뀐다.
+# 재는 것:
+#   · AC7: 층 2 체크리스트(`layer_rubric.layer2`)에 일곱 카테고리(placeholder · ambiguity · scope_creep ·
+#     approaches_comparison · isolation · testing · handoff_incomplete)가 함께 있다.
+#   · AC3: `defer_target` 이 `Deferred to plan` 을 댄다.
+#   · AC2: `handoff_incomplete` 는 `layer_rubric.layer1` 에 없다.
+#   · AC3 · AC4: 층 2 rubric 의 `handoff_incomplete` 줄이 Handoff Context 부재와 `/compact` 뒤 암묵
+#     컨텍스트를 발화 조건으로 댄다(층 2 창이나 그 줄이 비면 ✗).
+#   · 있는 것 먼저: `approaches_comparison` 항목이 「있는 것 검토」 절을 읽는 여섯 경우 · 처분 · 한계를 싣고,
+#     `references/existing-first.md` 의 우리 절이 바깥 후보 여섯 칸과 「승인 전」 문장을 싣는다.
+#   · 있는 것 먼저: `must_catch` 목록이 그대로다(approaches_comparison 을 올리지 않는다).
 set -u -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
