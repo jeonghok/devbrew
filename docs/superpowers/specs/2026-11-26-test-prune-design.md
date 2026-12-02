@@ -283,7 +283,7 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 | PR 5b · `review-diff.sh` `is_registered_wt` 의 경로 정규화(`pwd -P`)를 레포 안 경로 성분이 링크일 때 재는 시험이 없다 — 지운 등록 worktree 케이스와 남은 양성 짝 모두 형태 변이(`pwd -P` 지움)를 못 잡는다 | git 이 worktree 경로를 실제 경로로 내 이 PR 의 픽스처에서 동치다 · 잃은 확인이 아니고 표 밖 강화다 | 없음 — 다음에 review-diff 의 worktree 판정을 고치는 일 |
 | PR 5b · `plugins/quality-gates/tests/test_plain_qg_templates.sh:58` 주석이 「글자는 case_gate_rows_one_pass 가 잰다」 고 한다 — 이 PR 뒤로는 표 행을 선택지 낱말로 잰다 | 표에 없는 파일이다(받는 쪽 락으로 돌리기만) | 없음 — 다음에 그 파일을 고치는 일 |
 | PR 5b · `plugins/spec-distill/tests/test_readme_sync.sh:17` 「qg 락과 같은 관용구로」 가 지운 qg 판 바닥 락을 이름 없이 가리킨다 | 이 PR 은 괄호 구절만 덜었다(표 · 계획 범위) | 없음 — E4 PR 4b-1 이 판 하한 문단(머리말 :1–31 · :41–60)을 지울 때 함께 사라진다 |
-| PR 4a · `plugins/spec-distill/tests/test_control_plane.sh:480` 의 `out="$(show)"` 에 시간 상한이 없다 — `O_NONBLOCK` 회귀가 생기면 그 파일이 실패하지 않고 멈춘다(4a-3 보안 변이에서 찾음 · 고치는 길은 `timed 15` 로 감싸고 `body` 를 단언하는 것) | 승인된 4a-3 행(상한 숫자만)의 밖이고, 이 PR 전부터 있던 빈 곳이다 | 없음 — 다음에 `test_control_plane.sh` 를 고치는 일 · 또는 PR 4b 판정 표 후보 |
+| PR 4a · `plugins/spec-distill/tests/test_control_plane.sh:480` 의 `out="$(show)"` 에 시간 상한이 없다 — `O_NONBLOCK` 회귀가 생기면 그 파일이 실패하지 않고 멈춘다(4a-3 보안 변이에서 찾음 · 고치는 길은 `timed 15` 로 감싸고 `body` 를 단언하는 것) | 승인된 4a-3 행(상한 숫자만)의 밖이고, 이 PR 전부터 있던 빈 곳이다 | 없음 — 승인된 4a-3 행 밖 · 이 PR 전부터 있던 빈 곳 · 다음에 `test_control_plane.sh` 를 고치는 일 |
 
 ## 번호 대조
 
@@ -633,6 +633,7 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 - Ruling: per-task timing not required (Task 17 times after under lock) — suite lock held by merge_check qg-b at 21:52.
 - Ruling: Task 6 commit 7e90d2ae5 is on a stale base → stop Task 6, `git revert 7e90d2ae5` (forward commit), then `git merge origin/main`, then re-baseline (B0' = new merge) for all remaining targets (labels via labels.sh from a B0' copy; re-time remaining targets under lock), and redo Task 6 on the merged file. Tasks 7–14 use B0' as "old" for mutations (B0 has stale SKILL/check_brief content) — cost if wrong: extra re-run time only.
 - Ruling: removed-tests.md merge keeps both sides' lines in date order.
+- Ruling: removed-tests 충돌은 main 줄의 글자 · 차례를 그대로 두고 4a 두 줄(4a-1 · 4a-8)을 끝에 둔다(지휘 notice 3a) — 위 「removed-tests.md merge keeps both sides' lines in date order」 줄을 대신한다. 날짜가 모두 2026-11-29 라 날짜 차례로는 정해지지 않는다 — 틀리면 줄 차례만 바뀐다(비용 작음).
 - Ruling: accept the −8.4 s estimate below the −10~20 s band — remaining cheap shapes add ~0.5 s; batching gate runs/security ranges is forbidden — cost if wrong: smaller saving reported honestly.
 - Ruling: accept −8.4 s (controller adjudication of a plan-text finding) — the band is the approved table's saving estimate, not an AC; reaching it needs re-shaping 66 v2mut mutation cells that sit right next to gate runs and assertions, more risk than a ~1.6 s gap is worth; report the measured saving in PR body — cost if wrong: ~2 s less saving.
 - Ruling: ac8 delete mutation uses re-indented old-text in the new copy (body moved into a function, +4 spaces) — same semantic edit, unavoidable — cost if wrong: none if reviewer confirms the same lines are removed.
@@ -692,5 +693,5 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 
 ## 구현 대조 — docs/superpowers/plans/2026-11-29-test-prune-spec-distill.md
 
-- 구현 대조: 경고 27개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 1개 · 받는 곳 없는 미룸 26개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 4개) (「받는 곳 없는 미룸」 스물여섯은 설계문서 미룸 표 26행 전부다 — 표 전체가 받는 곳을 「없음 — …」 · 「E4 PR 5b(#347 뒤)」 · 「E4 PR 6」 · 「E4 §9 …」 꼴로 적어 규칙(에픽 · PR #숫자)에 안 맞는다 · 이 PR 이 더한 PR 4a 행도 표의 그 꼴을 따른다 · 「미룸 표에 없는 미룸」 AC13 은 계획대로 미룸인 지휘자 대조 몫이라 미룸 표의 행이 아님)
+- 구현 대조: 경고 26개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 1개 · 받는 곳 없는 미룸 25개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 4개) (「받는 곳 없는 미룸」 스물다섯은 설계문서 미룸 표 25행 전부다 — 표 전체가 받는 곳을 「없음 — …」 · 「없음」 · 「E4 PR 6 …」 · 「E4 §9 …」 꼴로 적어 규칙(에픽 · PR #숫자)에 안 맞는다 · 이 PR 이 더한 PR 4a 행도 표의 그 꼴을 따른다 · 「미룸 표에 없는 미룸」 AC13 은 계획대로 미룸인 지휘자 대조 몫이라 미룸 표의 행이 아님)
 - 보고: AC 13개(이 PR 몫 AC1 · AC2 · AC6–AC16) 중 구현됨 11 · 미룸 1(AC13 지휘자 대조) · 해당 없음 1(AC15 「없음」) · 빠짐 0 — AC3 · AC4 · AC5 · AC17 은 다른 PR 몫 · 4a-17(M6) 들어감 — 0521c407e 가 `Scrub.test_two_private_roots_in_one_word_cover_from_the_first` 를 더했고, `tok[:min(hits)]`→`tok[:max(hits)]` 변이는 옛 사본에서 녹색 · 새 사본에서 이 케이스 하나만 붉다(레포가 홈 아래인 꼴도 붉다)
