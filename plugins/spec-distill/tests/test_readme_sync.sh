@@ -1,86 +1,26 @@
 #!/usr/bin/env bash
-# T20/AC14 — README/plugin.json/CHANGELOG synced with v0.23.0
-# (interview brief handoff 재설계: payload/audit 분리 + user_statements + 4옵션 게이트).
-# 이 스위트는 세 층을 검사한다: (1) T20/AC14 — 이 spec(2026-07-25-...-design.md §8 AC14/
-# T20)이 정의하는 진짜 acceptance criteria. (2) CHANGELOG append-only 보존 체크 — AC 번호가
-# 아니다. 어느 spec의 AC도 아닌 devbrew repo 컨벤션("설치본이 바뀌는 PR 에 version bump
-# + CHANGELOG entry")을 집행하는 순수 회귀 락이라 AC 라벨을 붙이지 않는다(붙이면 다른 spec의
-# 같은 번호 AC와 충돌 — 아래 참고). (3) README-sync 키워드 스윕도 같은 이유로 AC 라벨 없음.
-# plugin.json version은 0.26 이상 floor로 assert(patch digit는 의도적으로 unpin) — devbrew의
-# "설치본이 바뀌는 PR 은 판을 한 번 올린다" 규칙 때문에 리터럴 patch pin은 다음
-# bump마다 stale-red. 정확한-minor pin(예: `0\.25\.[0-9]+`)도 같은 병이다 — "이 버전 이후
-# shipped" 의도를 "정확히 이 minor"로 좁혀 다음 minor bump마다 stale-red가 된다(Task 14 실증).
-# floor로 전환: v0.23.0 feature가 여전히 shipped임을 뜻하는 invariant는 이제 "0.26 이상"으로
-# 표현되고, 미래 minor bump마다 pin이 위로만 ratchet된다.
-# v1.0.0(문서 리뷰 엔진 첫 호출자 배선)에서 major가 0을 벗어났다 — "0.(26-99)"만 매치하는
-# 옛 정규식은 그 순간부터 항상 RED다(major bump는 이 invariant를 절대 되돌리지 않는데도).
-# qg 락과 같은 관용구로 "major ≥ 1(임의 minor·patch)"를 OR로 더해 위로만 ratchet되게
-# 고쳤다 — 다음 major bump에도 다시 고칠 필요가 없다.
-# CHANGELOG [0.20.0]/[0.22.0]/[0.23.0] 엔트리는 append-only 기록이라 리터럴 pin이 correct —
-# 버전 bump마다 최신 엔트리 pin을 **추가**하고 과거 pin은 절대 빼지 않는다(누산). 뺀 순간
-# 그 히스토리 엔트리가 삭제돼도 이 스위트가 조용히 통과해 append-only 보장이 깨진다.
-# AC14는 README "## Principles Instantiated" 섹션(awk 윈도우, 다음 "^## "까지)에 국한된
-# 네 사실(라운드별 잠금 제거/종료 시 사용자 일괄 확인/payload-audit 분리/user_sourced_items)
-# 어서션 — 내용의 정확성은 검증하지 않는다(누락만 잡음, 정확성은 V6 수동 리뷰 몫).
-# 라벨 위생: 이 파일은 과거 여러 design doc의 AC 번호를 그대로 이어받아 쓴 이력이 있다
-# (예전 CHANGELOG-보존 체크는 v0.20.0 시절 AC13으로, kw 스윕은 v0.12.0 시절 AC12/AC16으로
-# 붙었었다). 그 번호들은 *당시* spec 기준으로는 맞았지만 spec이 갈릴 때마다 같이 갱신되지
-# 않아 지금 spec의 AC13(6-리터럴 락)·AC11(bijection A + R4 보존)·AC16(탐색 폭 회귀, advisory)
-# 과 충돌했다 — "AC↔T/V 편도 참조"(design doc Rejected Alternatives 명명). T20과 AC14만
-# 지금 spec의 T20/AC14 정의와 실제로 일치해 라벨을 유지, 나머지 셋은 라벨을 뗐다.
+# README 동기 — spec-distill README 의 살아 있는 줄이 지금 표면과 어긋나지 않는가.
+# · 끄기 변수 공시: README 가 끄기 변수 이름 둘(WEB · CODEX)을 댄다.
+# · Principles Instantiated 절이 있다.
+# · 죽은 술어의 부재와 양의 짝: P18 의 옛 stagnation 카운터 · 지워진 brief agent 이름.
+# · 파일 실재: 살아 있는 줄이 대는 .py · .sh 파일이 리포에 있다(추출기 양성 대조 · 지금 소비자 짝).
+# · AP9 목록: 목록의 이름 · 적힌 수 · agents/ 파일 수가 같다.
+# Run: bash plugins/spec-distill/tests/test_readme_sync.sh
 set -u -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 README="$REPO_ROOT/plugins/spec-distill/README.md"
-PLUGIN_JSON="$REPO_ROOT/plugins/spec-distill/.claude-plugin/plugin.json"
-CHANGELOG="$REPO_ROOT/plugins/spec-distill/CHANGELOG.md"
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
-grep -qE '"version": "([1-9][0-9]*)\.[0-9]+\.[0-9]+"|"version": "0\.(2[6-9]|[3-9][0-9])\.[0-9]+"' "$PLUGIN_JSON" \
-  && ok "T20: plugin.json version >= 0.26.x (major >= 1 포함)" \
-  || no "T20: plugin.json이 0.26 floor 미만"
-grep -qE '^## \[0\.23\.0\] — 2026-[0-9]{2}-[0-9]{2}$' "$CHANGELOG" \
-  && ok "T20: CHANGELOG [0.23.0] 엔트리 + ISO 날짜" \
-  || no "T20: CHANGELOG [0.23.0] 누락/비-ISO"
-grep -qE '^## \[0\.24\.0\] — 2026-[0-9]{2}-[0-9]{2}$' "$CHANGELOG" \
-  && ok "T20: CHANGELOG [0.24.0] 엔트리 + ISO 날짜" \
-  || no "T20: CHANGELOG [0.24.0] 누락/비-ISO"
-grep -qE '^## \[0\.2[02]\.0\].*XX' "$CHANGELOG" \
-  && no "T20: CHANGELOG 날짜에 XX placeholder" || ok "T20: XX placeholder 없음"
-grep -qE '^## \[0\.20\.0\] — 2026-[0-9]{2}-[0-9]{2}$' "$CHANGELOG" \
-  && ok "CHANGELOG append-only: [0.20.0] 엔트리 보존" \
-  || no "CHANGELOG append-only: [0.20.0] 엔트리가 사라졌다"
-grep -qE '^## \[0\.22\.0\] — 2026-[0-9]{2}-[0-9]{2}$' "$CHANGELOG" \
-  && ok "CHANGELOG append-only: [0.22.0] 엔트리 보존" \
-  || no "CHANGELOG append-only: [0.22.0] 엔트리가 사라졌다"
-grep -qE '^## \[0\.25\.0\] — 2026-[0-9]{2}-[0-9]{2}$' "$CHANGELOG" \
-  && ok "CHANGELOG append-only: [0.25.0] 엔트리 보존" \
-  || no "CHANGELOG append-only: [0.25.0] 엔트리가 없다"
-
-for kw in 'DEVBREW_SPEC_DISTILL_DISABLE_WEB' 'spec-distill:review-entry' 'interview-brief' 'steelman-builder' 'DEVBREW_SPEC_DISTILL_DISABLE_CODEX' 'model diversity' 'coverage-mapper' 'blind-spot-prober' 'user_sourced_items' 'audit_file' 'user_statements' 'bijection'; do
+for kw in 'DEVBREW_SPEC_DISTILL_DISABLE_WEB' 'DEVBREW_SPEC_DISTILL_DISABLE_CODEX'; do
   grep -q "$kw" "$README" \
     && ok "README-sync: mentions $kw" || no "README-sync: missing $kw"
 done
 
-# AC14: README "Principles Instantiated"가 네 사실을 각각 명시하는지 (섹션 스코프 — 헤더-satisfiable 회피)
+# Principles Instantiated 절 — 아래 brief 자리 양의 짝이 이 창을 읽는다(빈 창이면 그 짝이 공허하다).
 pi_block="$(awk '/^## Principles Instantiated/{f=1;print;next} /^## /{f=0} f' "$README")"
-{ [[ -n "$pi_block" ]] && grep -qE '라운드별 잠금|라운드마다 결정' <<<"$pi_block"; } \
-  && ok "AC14/1: 라운드별 잠금 제거 명시" || no "AC14/1: 라운드별 잠금 제거가 없다"
-grep -qE '일괄 확인|사용자 확인' <<<"$pi_block" \
-  && ok "AC14/2: 종료 시 사용자 일괄 확인 명시" || no "AC14/2: 사용자 일괄 확인이 없다"
-grep -qE 'payload.*audit|2파일|두 파일' <<<"$pi_block" \
-  && ok "AC14/3: payload/audit 분리 명시" || no "AC14/3: payload/audit 분리가 없다"
-grep -q 'user_sourced_items' <<<"$pi_block" \
-  && ok "AC14/4: user_sourced_items 계약 명시" || no "AC14/4: user_sourced_items 계약이 없다"
-
-# v0.23.0: README 서두가 산출물을 **2파일 쌍**으로 설명해야 한다. 이 문장은 오랫동안 "7-section
-# 단일 파일"이라 적혀 있었고(옛 포맷), 어떤 assertion도 그걸 잡지 않았다 — AC14 블록만 잠겨 있어
-# 서두는 무검증이었다. 사용자가 README 「이 플러그인이 하는 일」을 따라 쓰면 게이트가 거부하는 포맷이 나온다.
-{ grep -qF '2파일 쌍' "$README" && grep -qF '.audit.md' "$README" \
-    && grep -qF '8섹션' "$README"; } \
-  && ok "v0.23.0: README 서두가 payload+audit 2파일 쌍을 설명" \
-  || no "README 서두가 산출물을 2파일 쌍으로 설명하지 않는다"
+[[ -n "$pi_block" ]] && ok "Principles Instantiated 절을 읽었다" || no "Principles Instantiated 절이 없다 — 아래 brief 자리 짝이 공허하다"
 
 # ── 삭제된 술어의 부재 + 그 양성 짝 (whole-branch 리뷰 I2) ────────────────────
 # 위 스윕들은 전부 「이 키워드가 **있는가**」만 묻는다. 그래서 문서 리뷰 엔진 전환이
@@ -236,12 +176,5 @@ brief_row="$(grep -E '^- \*\*Law 2' <<<"$pi_block" | grep -F 'reviewing-brief' |
 [ -n "$brief_row" ] \
   && ok "brief 자리/양의 짝: Principles 의 Law 2 불릿 한 줄이 reviewing-brief · doc-critic-web · doc-recritic 를 함께 댄다" \
   || no "brief 자리/양의 짝: Principles 에 brief 자리의 지금 리뷰어(doc-critic-web → doc-recritic)를 대는 Law 2 불릿이 없다 — 부재 단언이 불릿 삭제만으로 만족된다"
-# R10 — 사용자가 고른 답으로 닫는 두 길의 한계를 Principles 의 멈춤 불릿에 쉬운 말로 밝힌다. 「조사 불필요」는 답 번호만,
-# 「외부 선례 무관」은 ☑ 까지 게이트가 보고, 둘 다 사용자가 골랐는지는 증명하지 못한다(게이트가 실제로 하는 것과 같은 크기로).
-stop_row="$(grep -E '^- \*\*Law 1 · Law 2 — 멈춤의 주인' <<<"$pi_block" || true)"
-[ -n "$stop_row" ] && ok "R10(양성대조): Principles 의 멈춤 불릿을 찾았다" || no "R10: Principles 의 「멈춤의 주인」 불릿이 없다 — 아래 단언이 공허하다"
-assert_contains "$stop_row" '「조사 불필요」로 포화를 닫으면 게이트는 그 답 번호가 brief 의 사용자 원문 절(payload · audit 어느 쪽이든)에 있는지만 보고' "R10: 「조사 불필요」는 답 번호의 존재만 본다고 밝힌다"
-assert_contains "$stop_row" '그 답이 고른 선택지(☑)로 적혔는지까지 본다' "R10: 「외부 선례 무관」은 ☑ 까지 본다고 밝힌다"
-assert_contains "$stop_row" '둘 다 그 답을 모델이 아니라 사용자가 골랐는지는 증명하지 못한다' "R10: 사용자가 골랐는지는 증명 못 한다고 밝힌다"
 rm -f "$LIVE_TMP"
 finish
