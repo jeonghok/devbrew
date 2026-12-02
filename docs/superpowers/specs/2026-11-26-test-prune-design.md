@@ -680,6 +680,9 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 - Ruling: test_handover_repairs.sh 의 `# guards:` · `FILES` 의 build_brief_bundle.py 는 표 11행대로 둠 — 미룸 행(받는 곳 「없음 — 다음에 그 선언을 고치는 일」) · 4b-2 계획은 그 선언을 바이트 그대로 둔다.
 - Ruling: 계획 과제 12 의 양성 대조 `-k "A or B"` 는 0건만 돌아 `-k A -k B` 로 돌렸고 계획 줄도 고침(0b367a987).
 - Ruling: 기록만 고친 작은 고침(과제 7 의 D14 · D15 · 마지막의 D25 케이스 칸)은 재리뷰 agent 대신 지휘가 diff 를 보고 받음 — 마지막 전체 리뷰 · qg 가 덮는다.
+- Ruling: qg 2라운드 뒤 4b-19 받는 쪽 test_state_root.sh 가 스테이징 · 커밋 두 꼴로 `--ensure` · `claim` 을 돈다 — 지운 절은 커밋한 추적 파일을 봤는데 `mktracked` 는 `git add -f` 까지만 했다 · 표 19행의 「잃는 확인: 없음」 을 참으로 만드는 쪽(지휘자) — 틀리면 픽스처 꼴 하나가 더 돌 뿐.
+- Ruling: qg 2라운드 뒤 C4(사실) 는 펜스 소비자와 같은 꼴의 느슨한 마커 수와 정확한 줄 수를 둘 다 세어 둘 다 1 이어야 통과 — 위 「`grep -cxF` 로 강화」 줄을 대신한다(들여쓴 둘째 마커를 줄 수만으로는 못 셌다 · 지휘자) — 틀리면 마커 꼴 바꿈 때 테스트도 함께 고친다.
+- Ruling: qg 2라운드 뒤 AC7 을 옮긴 보안 확인마다 변이 넷으로 맞대어 적었고, 옛 · 처음 받는 쪽 모두 놓치던 「추가」 두 칸(defer_target 절 이름 뒤 글 · rubric 줄 끝 면제 절)을 메우려고 test_handoff_design_mode.sh 의 단언 둘을 글자 그대로 무는 꼴로 바꿈(새 단언 없음 · 보안 갈래) — 틀리면 프로필 문구를 다듬을 때 테스트도 함께 고친다.
 
 ## 구현 대조 — docs/superpowers/plans/2026-11-27-test-prune-docreview.md
 
