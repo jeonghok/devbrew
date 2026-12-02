@@ -210,6 +210,10 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - 흐름 · 2026-12-01 · 설계 흐름(기본) — 고칠 것이 있고 agent 정의 편집과 재결정이 들어 있어 독립 리뷰를 그대로 받는다.
 - 조사 · 2026-12-01 · 세 자리를 기본 브랜치 616f31e65 에서 다시 확인했다 — `coverage-mapper.md:66` · `state_path.py:275` · `check_verbatim_coverage.py:348`. 링크 사유를 무는 시험 가운데 괄호 안까지 무는 것은 `test_roadmap_draft_entry.py:468` · `:477` 둘뿐이다.
 - 정정 · 2026-12-01 · 설계 대화에서 갈래 A 를 「이름이 새는 길을 한 곳에서 다 막는다」 고 말했는데 넓게 말한 것이다 — 멈춤 안내가 받은 경로를 되비추는 앞부분에는 절대경로가 남는다(화면에만 나간다). 기록에 남는 원자료 사유에서는 없어진다. 사용자에게 바로잡아 알렸다.
+- qg 리뷰 · 2026-12-01 · 설계 승인 앞 품질 리뷰(범위 616f31e6..b9c789d2 · 보관 폴더 qg-E3-spec-2026-12-01) — `qg: defect · 막는 지적 1 · 선택 2 · 차등 새 실패 0 · e2e 안 함 · b9c789d2f`. codex 는 사용 한도로 돌지 못했다(모델 다양성 없음). 의도 점검 질문 셋(AC6 의 seed 길 · 알릴 곳에 화면 글 로드맵 리더 · 따르는 입력에 `<open_decisions>`)에 사용자가 모두 「의도다」 로 답했다(2026-12-01 22:56 · 기록은 기록 브랜치의 `reviews/2026-12-01-E3-spec.md`).
+- qg 지적 · 막는 지적 · `:69` · IMPORTANT · The rewritten data sentence names only seed, the «다시 검증할 것» paragraph, …(전문: qg-E3-spec-2026-12-01의 지적 목록) — 지휘자가 확인했다: 지금 문장의 머리 「입력 슬롯의 글」 은 원장 상태 · 사용자 제약 요지 · External Landscape 발췌도 덮는데 초안은 이름으로 든 것만 덮는다.
+- qg 지적 · 제안 · `:26` · Goals 2 and AC6 (line 137) say LOST reasons will contain no absolute path. …(전문: qg-E3-spec-2026-12-01의 지적 목록) — 지휘자가 확인했다: `locate --seed` 길은 경로 확인을 거치지 않고 받은 경로를 사유에 그대로 싣는다(`raw_source.py` 의 `_chain`). 그 사유는 화면에만 나간다.
+- qg 지적 · 제안 · `:83` · The list of places that receive the link reason leaves out `state_path._check_state_root` (state_path.py:168-170). …(전문: qg-E3-spec-2026-12-01의 지적 목록)
 
 ## 결정 기록
 
