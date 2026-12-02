@@ -237,7 +237,7 @@ if [ -n "$nauto" ] && [ -n "$nre" ] && [ "$nauto" -lt "$nre" ]; then
 else
   no "reenter-without-report: 자리가 어긋났다(자동 자리=${nauto:-없음} · 문단=${nre:-없음})"
 fi
-# 다시 싣는 문단의 「합쳐지기 전 목록 없이 실었다」 줄은 지적이 하나도 없으면 보이지 않는다(D31 과 같은 뜻 · 재리뷰 N2)
+# 다시 싣는 문단의 「합쳐지기 전 목록 없이 실었다」 줄은 지적이 하나도 없으면 보이지 않는다(D31 과 같은 뜻 · N2)
 one "$RE" '지적이 하나도 없는 실행(합성 단계에 닿지 않아 그 파일이 없는 실행)에는 이 줄을 보이지 않는다 — 합쳐졌을 지적이 없다.' "reenter-no-findings(N2 · D31): 지적이 하나도 없으면 다시 싣는 화면에도 합쳐지기 전 목록 없이 실었다 줄이 없다"
 in_order "$RE" "reenter-no-findings(N2): 합쳐지기 전 목록 없이 실었다 → 지적 없으면 보이지 않음 → 얻지 못했으면 차례" \
   '같은 줄의 지적이 하나로 합쳐졌을 수 있다」 를 보인다.' '지적이 하나도 없는 실행' '얻지 못했으면 개수를 쓰지 않고'
@@ -252,7 +252,7 @@ one "$BACK" '예외는 셋이다 — 담당자 마지막 보고 없이 다시 �
 zero "$WHOLE" '예외는 둘이다' "reenter-without-report 음성: 셋을 둘이라 세던 옛 낱말이 없다(양성 짝: 예외는 셋이다)"
 zero "$WHOLE" '(없으면 보관한 `result.md`)을 읽는다' "back-exception-files(낱말) 음성: result.md 를 yaml 이 없을 때만 읽는다던 옛 괄호가 없다(양성 짝: 위 줄)"
 zero "$WHOLE" 'qg 본문을 읽지 않는다. 아래를 차례로 본다.' "reenter-without-report 음성: 예외 없이 결과 파일만 읽던 옛 문장이 없다(양성 짝: 예외는 셋이다)"
-# carry-original-onward (재리뷰 N3 · D33 의 둘째 예외를 넓힘) — 후속 PR 의 고칠 목록 · 지휘 기록에 올리는 지적도 보관 폴더의 원문을 싣는다
+# carry-original-onward (N3 · D33 의 둘째 예외를 넓힘) — 후속 PR 의 고칠 목록 · 지휘 기록에 올리는 지적도 보관 폴더의 원문을 싣는다
 ORIG='올리는 글은 그 항목의 원문을 보관 폴더의 `findings-pre-merge.yaml`(없으면 보관한 `result.md` 의 그 줄)에서 읽어 싣는다.'
 RWAY="$(lead "$RES" '**보인 지적을 받는 길.**')"
 RRAISE="$(lead "$RES" '사용자가 되올릴 지적을 말하면 ')"
