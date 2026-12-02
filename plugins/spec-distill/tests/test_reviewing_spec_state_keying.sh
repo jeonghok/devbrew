@@ -6,11 +6,11 @@
 #   · `## 입력` 이 `state_path.py` 의 state-root-for 로 문서가 사는 레포의 상태 루트를 해석한다.
 #   · SKILL 의 모든 `STATE_DIR=` 대입이 같은 도출(엔진의 `state-dir-for --root "$ROOT" --doc "${spec_path:-}"`)을
 #     거친다(실패 분기의 `STATE_DIR=""` 리셋만 뺀다).
+#   · S3: SKILL 의 줄머리 `CODEX_YAML=` 대입이 1건 이상이고 전부 `$STATE_DIR/docreview-codex.yaml` 이다.
 #   · `## 절차` 가 `--state-dir` 로 그 `$STATE_DIR` 을 넘긴다.
 #
-# 문서별 자리(두 문서가 원장을 나눠 쓰지 않고, 같은 문서는 세션을 넘어 같은 원장을 쓴다) · CODEX_YAML 이 그
-# `$STATE_DIR` 안이라는 것 · 옛 상태 파일 변수 `$STATE` 의 부재는 test_reviewing_spec_residue.sh 의 P 칸과
-# test_review_hook_removed.py 가 잰다. `## 입력` 상태 디렉토리 펜스의 STATE_DIR 줄 끝과 session-id 줄은
+# 문서별 자리(두 문서가 원장을 나눠 쓰지 않고, 같은 문서는 세션을 넘어 같은 원장을 쓴다) · 옛 상태 파일
+# 변수 `$STATE` 의 부재는 test_reviewing_spec_residue.sh 의 P 칸과 test_review_hook_removed.py 가 잰다. `## 입력` 상태 디렉토리 펜스의 STATE_DIR 줄 끝과 session-id 줄은
 # test_reviewing_spec_entry_fence.sh 의 상태 디렉토리 절이 그 펜스를 실행해 잰다.
 set -u -o pipefail
 
@@ -53,6 +53,15 @@ elif [[ "$sd_tot" -eq "$sd_der" ]]; then
   ok "S2a3: STATE_DIR 대입 ${sd_tot}건이 전부 문서별 도출을 거친다 (실패 분기의 빈 리셋 ${sd_reset}건은 모집단 밖)"
 else
   no "S2a3: STATE_DIR 대입 ${sd_tot}건 중 문서별 도출은 ${sd_der}건 — 나머지가 세션 디렉토리를 문서를 넘어 나눠 쓴다"
+fi
+
+# S3 (∀, 하한 1): 어느 펜스의 `CODEX_YAML=` 대입도 codex 산출물을 그 문서의 `$STATE_DIR` 밖으로 보내지 않는다.
+cy_tot=$(grep -cE '^[[:space:]]*CODEX_YAML=' "$SKILL")
+cy_ok=$(grep -cE '^[[:space:]]*CODEX_YAML="\$STATE_DIR/docreview-codex\.yaml"$' "$SKILL")
+if [[ "$cy_tot" -ge 1 && "$cy_tot" -eq "$cy_ok" ]]; then
+  ok "S3: codex 산출물 대입 ${cy_tot}건이 전부 그 문서의 \$STATE_DIR 안이다"
+else
+  no "S3: codex 산출물 대입 ${cy_tot}건 중 \$STATE_DIR/docreview-codex.yaml 은 ${cy_ok}건 — 엔진 상태와 다른 디렉토리로 갈린다"
 fi
 
 proc="$(bounded_window '^## 절차$' '^## dispatch 블록 둘$')"
