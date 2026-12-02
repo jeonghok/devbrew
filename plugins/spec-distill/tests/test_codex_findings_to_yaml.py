@@ -1,5 +1,6 @@
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -25,8 +26,7 @@ VALID = (
 
 class TestCodexFindingsToYaml(unittest.TestCase):
     def test_new_keys_emitted(self):
-        # 2026-08-17 무게 감축 이후 emit keyset은 호출자 인자다(`--emit-keys`) —
-        # emit keyset 은 호출자가 정한다 — 이 테스트는 design keyset 을 명시해 새 키 방출을 잰다.
+        # emit keyset 은 호출자 인자다(`--emit-keys`) — 이 테스트는 design keyset 을 명시해 새 키 방출을 잰다.
         out = run(VALID, argv_extra=("--emit-keys", "design"))
         self.assertIn("category: ambiguity", out)      # AC7: new key
         self.assertIn('target_section: "#2-goals"', out)  # AC7: new key
@@ -49,12 +49,13 @@ class TestCodexFindingsToYaml(unittest.TestCase):
         out = run('{"type":"item.completed","item":{"type":"other"}}\n')
         self.assertIn("reason: missing_result", out)
 
-    def test_auth_error_in_stderr(self, tmp=Path("/tmp")):
-        f = tmp / "sd_auth_stderr.txt"
-        f.write_text("Error: authentication failed: invalid API key\n")
+    def test_auth_error_in_stderr(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        f = Path(td.name) / "sd_auth_stderr.txt"
+        f.write_text("Error: authentication failed: invalid API key\n", encoding="utf-8")
         out = run("", stderr_file=f)
         self.assertIn("reason: auth_error_in_stderr", out)
-        f.unlink()
 
     # --- CR-2: 스키마 불일치는 성공으로 마킹하지 않는다 ---------------------
     # 수정 전 실측: `{"findings": {}}` → `findings: []` + `codex_failed: false`
@@ -129,12 +130,11 @@ class TestCodexFindingsToYaml(unittest.TestCase):
         self.assertNotIn("INJECT", out)
 
     def test_trailing_blank_agent_message_does_not_clobber_real_one(self):
-        """F2 (2026-08-17 fix round 1): 진짜 답 뒤에 빈 agent_message가 흐르면
-        진짜 것이 살아남아야 한다 — plugin-audit에만 있던 공백 가드
-        (`codex_jsonl.py:extract_last_agent_message`)를 정본이 흡수한 이후의
-        보장. 가드가 없으면 빈 후보가 last_text를 덮어써 파싱이 실패하고
+        """진짜 답 뒤에 빈 agent_message 가 흘러도 진짜 것이 살아남는다
+        (`codex_jsonl.py:extract_last_agent_message` 의 공백 가드).
+        가드가 없으면 빈 후보가 last_text를 덮어써 파싱이 실패하고
         `codex_failed: true`(`reason: malformed_json`)로 findings가 소실된다
-        (실측, fix round 1 리뷰) — fail-open 방향의 판정 변경이라 별도로
+        (실측) — fail-open 방향의 판정 변경이라 별도로
         고정한다.
         """
         import json as _json
@@ -158,7 +158,7 @@ class TestCodexFindingsToYaml(unittest.TestCase):
 class TestSummaryScalarRoundTrip(unittest.TestCase):
     """`summary` 는 codex 가 쓴 임의의 모델 텍스트다 — 그 모양이 문서를 죽이면 안 된다.
 
-    2026-08-19 실측(수정 전, 이 스크립트 종단): `summary` 가 `[` 로 시작하면
+    실측(수정 전, 이 스크립트 종단): `summary` 가 `[` 로 시작하면
     (`"[CRITICAL] …"` — 리뷰어가 흔히 쓰는 모양) 인용 없이 나가 **문서 전체가**
     ParserError 로 죽었다. 소비자(문서 리뷰 엔진 `docreview_route.py` 의
     `prepare-recritic` — `yaml.safe_load`)는 그 파일을 읽지 못해 codex 부재로 처리하고
@@ -253,8 +253,8 @@ def _wrap(findings_literal):
     """평문 `{"findings": [...]}` 을 codex JSONL 이벤트(agent_message, 펜스드 json)로
     감싼다. `run()` 은 `extract_last_agent_message` 를 거치므로 이 봉투 없이 평문을
     바로 stdin 에 흘리면 `item.get("type") != "agent_message"` 라 findings 가 아니라
-    `reason: missing_result` 로 떨어진다(실측 — brief 초안의 raw-payload 케이스가
-    이 이유로 전부 RED 였다: 의도한 단언과 무관한 실패였다)."""
+    `reason: missing_result` 로 떨어진다 — 그 실패는 의도한 단언과 무관하므로 봉투로
+    감싸 단언이 실제 대상을 재게 한다."""
     import json as _json
     text = "```json\n{\"findings\": " + findings_literal + "}\n```"
     return _json.dumps({"type": "item.completed",
@@ -340,7 +340,7 @@ class DocreviewKeys(unittest.TestCase):
         )
 
     def test_default_and_design_ignore_list_valued_scalar_field(self):
-        """리뷰 라운드 1 CRIT-1 회귀 가드 — `yaml_emit` 의 flow-list 분기는
+        """`yaml_emit` 의 flow-list 분기 회귀 가드 — 그 분기는
         `isinstance(v, list)` 만으로 열리면 안 된다. codex 출력은 신뢰 안 되는 외부
         LLM 생성 입력이라, `default`/`design` 이 선언한 스칼라 계약 필드(`file` ·
         `category`)에 기형으로 list 값이 실려도(`{"file": ["a.py","b.py"], ...}`)
