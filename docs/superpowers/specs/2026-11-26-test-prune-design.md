@@ -430,6 +430,7 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 - 머지 · 2026-11-29 · PR 2(#355) 사용자 「머지」 → 35edc096(끝 0033ed4b · main 2a14c7e9 위). worktree 셋 지움. 다음: PR 4a 구현 담당자
 - 구현 시작 · 2026-11-29 · PR 4a 구현 담당자(opus · 격리 worktree · SDD) 보냄 — 계획 385a3982(과제 17) · #355 머지됨 → 과제 1 이 main 합침 · 4a-17 은 #360 대기면 보류 · 계획 worktree 는 브랜치에서 뗌
 - 판정 표 승인 · 2026-11-29 · PR 4b-2(spec-distill 정리 — 문장 전체를 무는 확인을 뜻 낱말로 줄이는 넷째 줄 26행) 「승인 (권장)」 — 표는 지휘 상태 폴더 files/relay/E4/table-pr4b2-final.md(다시 읽은 담당자 B 의 「PR 4b-2」 절 · 원문 table-pr4-a.md · table-pr4-b.md, 서로 다른 하위 agent). PR 4 는 셋으로 나눔(4a 승인 줄에 적음). 함께 정함: 4b-29 distortion_devices 「B: 셋으로 나눔 (권장)」(E5 둠 / A 넷째 / B 첫째 · 넷째 · 둠) · 4b-43 team_docs · 4b-44 walk_docs 「B: 나눔 (권장)」(README · CHANGELOG 는 첫째). 쓰는 조건 넷 목록은 없음. 20초 미만 셋(4a 답)의 글자 핀 행은 #357 머지 뒤 이 PR 에 붙인다
+- 표 승인 · 2026-12-02 · PR 4b-2 덧붙임 — 20초 미만 세 파일(test_interview_raw_source_entry · test_conducting_reference · test_conducting_loop)의 넷째 줄 표 「승인 (권장)」 — 표는 지휘 상태 폴더 files/relay/E4/table-pr4b2x-final.md(다시 읽은 담당자 B · 원문 table-pr4b2x-a.md · table-pr4b2x-b.md, 서로 다른 하위 agent · origin/main 580c1a1d). 갈린 loop :86 은 「지운다 (권장)」(같은 파일 :88 이 지킨다). 함께 정함(사용자 2026-12-02): 48행 「건너뛰고 미룸에」 · SHARED · USED 글자 묶음(27 · 30 · 37행) 「바이트 그대로」. 지휘자: 36행은 그대로 구현하고 「대상 없음 — #372」 공시 · loop · reference 행은 #367 뒤, interview 행은 #368 뒤 — 4b-2 구현 때 머지되지 않았으면 그 행은 미룸 행으로 올리고 먼저 간다
 
 ## 판정
 
