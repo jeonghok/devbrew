@@ -43,7 +43,7 @@
 # criterion 을 충족하는 이유가 정확히 이 실측 하나다.
 #
 # **잔여 위험을 숨기지 않는다.** 하한은 개수이지 구성원이 아니다 — `context-build`
-# 가 포인터를 잃는 동시에 무관한 셋째 skill 이 우연히 압축 어휘를 자기 표면에 갖게 되면
+# 가 포인터를 잃는 동시에 무관한 셋째 skill 이 우연히 정본 포인터를 자기 표면에 갖게 되면
 # 개수는 그대로 2라 이 하한은 그 치환을 못 잡는다. 형제 락은 이 정확한 간극을 「정본
 # 본문이 이름을 대는 skill 을 합집합으로 더한다」로 닫았다(`proceed-gate.md` 는 skill
 # 디렉터리 이름을 리터럴로 문다) — 그러나 `references/compression.md` 는 "seed"/"brief"
@@ -58,9 +58,9 @@
 # 라는 성질이 조용히 무너져도 GREEN 인 것이 바로 이번에 실측으로 잡은 결함이다.
 #
 # ── 코퍼스 스코프 ───────────────────────────────────────────────────────────
-# **정본을 코퍼스에 넣지 않는다.** 정본은 계약을 서술하느라 앵커 어휘를 그대로 담고
-# 있어서, 들어오면 아래 존재 단언이 정본 하나로 만족되고 채택 skill 이 자기 문구를
-# 통째로 잃어도 GREEN 이 된다(형제 락의 F1 위험과 같은 모양).
+# **정본을 코퍼스에 넣지 않는다.** 스캔 대상은 채택 skill 이 소유한 표면(`SKILL.md` ·
+# `references/*.md`)뿐이어야 한다 — 정본은 플러그인 공용 계약이라 skill 소유가 아니다.
+# 정본이 들어 있으면 도출이 skill 소유 밖 파일까지 훑고 있다는 뜻이다.
 set -u
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$REPO_ROOT/plugins/spec-distill"
@@ -99,9 +99,9 @@ done < <(printf '%s' "$scanned")
 assert_presence_corpus_skill_owned "압축 채택자 표면" "${SCANNED_ARR[@]+"${SCANNED_ARR[@]}"}"
 
 if printf '%s' "$scanned" | grep -qxF -- "$CANON"; then
-  no "코퍼스: 정본($CANON)이 스캔 대상에 들어 있다 — 앵커 어휘를 담은 파일이라 단언이 그것으로 만족된다"
+  no "코퍼스: 정본($CANON)이 스캔 대상에 들어 있다 — skill 소유 밖 파일이 코퍼스에 들었다"
 else
-  ok "코퍼스: 정본이 스캔 대상에 없다 (자기 만족 불가)"
+  ok "코퍼스: 정본이 스캔 대상에 없다 (skill 소유 표면만)"
 fi
 
 while IFS= read -r skill_dir; do
