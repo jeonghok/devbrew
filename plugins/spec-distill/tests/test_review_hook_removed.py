@@ -338,6 +338,14 @@ class TestDeletedFiles(unittest.TestCase):
         self.assertFalse(gc.exists() or gc.is_symlink(), "설치되는 GC 스크립트가 되살아났다")
         self.assertTrue((REPO / SD / "scripts" / "ledger_sweep.py").is_file())
 
+    def test_gc_launcher_absent(self):
+        # 지운 이름은 조각으로 잇는다 — 그 리터럴은 TestResidue 의 도출 토큰이다.
+        hc = REPO / HOOK_COMMON
+        text = hc.read_text(encoding="utf-8") if hc.is_file() else ""
+        self.assertTrue(text.strip(), "hook_common.py 를 읽지 못했다")
+        self.assertIsNone(re.search(r"^def fire_and_forget_g[c]", text, re.MULTILINE),
+                          "hook_common 에 GC 기동이 되살아났다")
+
 
 class TestDerivationInstrument(unittest.TestCase):
     """계측기 — 도출이 비지 않았고 스캐너가 실제 잔존을 잡는다."""
