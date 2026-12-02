@@ -5,7 +5,8 @@
 # ── 앵커 (3.0.0) ─────────────────────────────────────────────────────────────
 # 이 파일의 주제 — *"이 skill 은 design 자리 전용인가"* — 를 오늘 지탱하는 것은 **프로필
 # 고정**이다: 이 skill 은 `design-doc.md` 하나만 고르고, 호출 인자에는 모드가 없다. 그래서
-# 양의 단언은 `## 프로필` 절의 고정 문장을, 음의 단언은 옛 모드 슬롯의 부재를 잰다.
+# 양의 단언은 `## 프로필` 절의 고정 문장을 잰다. 옛 모드 슬롯(`$mode` · `mode: design|spec`)의 부재는
+# test_review_hook_removed.py 의 test_old_input_contract_absent 가 잰다.
 #
 # 아래 **부재** 단언 넷(re-consensus · mode_b_violation · spec-mode 표 행 · drafting-spec)
 # 은 그대로다 — 그것들이 잠그는 개념은 되살아나면 안 된다.
@@ -32,11 +33,6 @@ elif grep -qE 'design-doc\.md.*고정' <<<"$PROF_WIN"; then
 else
   no "(2) '## 프로필' 절에 design-doc.md 고정 문장이 없다 — 이 skill 이 어느 자리인지 말하지 않는다"
 fi
-
-# (2a) 옛 모드 슬롯이 없다 — 모드 값으로 프로필이 갈라질 입력 자체가 없어야 한다.
-grep -qE '\$mode|mode: (design|spec)' "$SKILL" \
-  && no "(2a) 모드 슬롯(\$mode / mode: design|spec)이 남았다" \
-  || ok "(2a) 모드 슬롯이 없다"
 
 # (2b) 위 (2)는 «주장»을 재고, 이 축은 «사실»을 잰다: 실재하는 프로필 파일 중 이 skill 이
 #      이름 대는 것이 design-doc 하나뿐인가. 대상은 열거가 아니라 프로필 디렉터리에서
