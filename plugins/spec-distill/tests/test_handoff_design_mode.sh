@@ -5,10 +5,10 @@
 # 재는 것:
 #   · AC7: 층 2 체크리스트(`layer_rubric.layer2`)에 일곱 카테고리(placeholder · ambiguity · scope_creep ·
 #     approaches_comparison · isolation · testing · handoff_incomplete)가 함께 있다.
-#   · AC3: `defer_target` 이 `Deferred to plan` 을 댄다.
+#   · AC3: `defer_target` 이 `### Deferred to plan` 절을 댄다(값 전체를 글자로 문다).
 #   · AC2: `handoff_incomplete` 는 `layer_rubric.layer1` 에 없다.
 #   · AC3 · AC4: 층 2 rubric 의 `handoff_incomplete` 줄이 Handoff Context 부재와 `/compact` 뒤 암묵
-#     컨텍스트를 발화 조건으로 댄다(층 2 창이나 그 줄이 비면 ✗).
+#     컨텍스트를 발화 조건으로 댄다(줄 전체를 글자로 문다 — 층 2 창이나 그 줄이 비면 ✗).
 #   · 있는 것 먼저: `approaches_comparison` 항목이 「있는 것 검토」 절을 읽는 여섯 경우 · 처분 · 한계를 싣고,
 #     `references/existing-first.md` 의 우리 절이 바깥 후보 여섯 칸과 「승인 전」 문장을 싣는다.
 #   · 있는 것 먼저: `must_catch` 목록이 그대로다(approaches_comparison 을 올리지 않는다).
@@ -53,7 +53,7 @@ RUBRIC="$(printf '%s\n' "$BODY2" | grep -F 'handoff_incomplete' | head -1)"
 
 if [[ -z "$DEFER" ]]; then
   no "AC3(받음): defer_target 이 'Deferred to plan' 을 이름으로 가리킨다 — defer_target 을 추출하지 못했다"
-elif printf '%s' "$DEFER" | grep -qF 'Deferred to plan'; then
+elif [[ "$DEFER" == '{kind: doc_section, heading: "### Deferred to plan"}' ]]; then
   ok "AC3(받음): defer_target 이 'Deferred to plan' 을 이름으로 가리킨다"
 else
   no "AC3(받음): defer_target 이 'Deferred to plan' 을 이름으로 가리킨다 — 다른 절을 가리킨다 ($DEFER)"
@@ -73,12 +73,10 @@ else
   no "AC3(받음): 층 2 창과 handoff_incomplete rubric 줄을 읽었다 — 창 또는 rubric 줄이 비었다"
 fi
 
-if printf '%s' "$RUBRIC" | grep -qF 'Handoff Context' \
-   && printf '%s' "$RUBRIC" | grep -qF '/compact' \
-   && printf '%s' "$RUBRIC" | grep -qE '암묵 컨텍스트|implicit context'; then
+if [[ "$RUBRIC" == '- `handoff_incomplete` — Handoff Context 가 없거나, `/compact` 뒤 이 문서만 읽고 이어갈 수 없는 암묵 컨텍스트가 남아 있다.' ]]; then
   ok "AC3 · AC4(받음): rubric 이 Handoff Context 부재와 /compact 뒤 암묵 컨텍스트를 발화 조건으로 댄다"
 else
-  no "AC3 · AC4(받음): rubric 이 Handoff Context 부재와 /compact 뒤 암묵 컨텍스트를 발화 조건으로 댄다 — 셋 가운데 빠진 것이 있다 ($RUBRIC)"
+  no "AC3 · AC4(받음): rubric 이 Handoff Context 부재와 /compact 뒤 암묵 컨텍스트를 발화 조건으로 댄다 — 줄이 기대한 글자와 다르다 ($RUBRIC)"
 fi
 
 # approaches_comparison 항목이 「있는 것 검토」 절도 읽는다 — 낼 때 여섯 · 처분 · 한계(항목 창 안에서만 잰다)
