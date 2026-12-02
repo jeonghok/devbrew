@@ -34,7 +34,7 @@ else
   ok "C4/부재: 은퇴한 세 호출 지점 · 지워진 러너 서술 없음"
 fi
 for sk in spec-review reviewing-brief; do
-  n_fence="$(grep -c 'codex-gate:begin runner=run_docreview_codex_reviewer.sh' "$SD/skills/$sk/SKILL.md" 2>/dev/null || true)"
+  n_fence="$(grep -cxF '<!-- codex-gate:begin runner=run_docreview_codex_reviewer.sh -->' "$SD/skills/$sk/SKILL.md" 2>/dev/null || true)"
   [[ "$n_fence" == "1" ]] \
     && ok "C4(사실): $sk 에 공유 러너의 codex 게이트 펜스가 정확히 하나 — README 의 「펜스 하나」가 참이다" \
     || no "C4(사실): $sk 의 공유 러너 codex 게이트 펜스가 '${n_fence:-없음}'개 — README 의 「펜스 하나」 주장과 어긋난다"

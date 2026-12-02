@@ -6,7 +6,7 @@
 # 채운다.
 #
 # 부재 판정만으로는 `plugins/spec-distill/scripts/` 를 통째로 비워도 GREEN 이다. 그래서 같은
-# 디렉토리의 엔진 배포 링크 둘(codex 러너 · 라우터)과 skill 의 처분 앵커(마커 · 러너 호출은
+# 디렉토리의 엔진 배포 링크 둘(codex 러너 · 라우터)과 skill 의 처분 앵커(HTML 주석 꼴 마커 · 러너 호출은
 # `test_brief_review_meta.sh` C4(사실) · `test_reviewing_brief_skill.sh` 가 본다)를 양의 짝으로
 # 함께 잰다 — 디렉토리가 비거나 skill 이 옛 파이프라인으로 돌아가면 이쪽이 RED 다.
 #
