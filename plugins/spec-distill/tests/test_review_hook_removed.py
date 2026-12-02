@@ -333,6 +333,11 @@ class TestDeletedFiles(unittest.TestCase):
             with self.subTest(p=p):
                 self.assertTrue((REPO / p).is_file())
 
+    def test_gc_script_absent(self):
+        gc = REPO / SD / "scripts" / "spec-distill-gc.py"
+        self.assertFalse(gc.exists() or gc.is_symlink(), "설치되는 GC 스크립트가 되살아났다")
+        self.assertTrue((REPO / SD / "scripts" / "ledger_sweep.py").is_file())
+
 
 class TestDerivationInstrument(unittest.TestCase):
     """계측기 — 도출이 비지 않았고 스캐너가 실제 잔존을 잡는다."""
