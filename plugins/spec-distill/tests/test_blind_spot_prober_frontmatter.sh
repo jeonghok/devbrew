@@ -67,7 +67,7 @@ grep -qiF -- 'once per' <<<"$AGENT_FLAT" && no "AC22: 옛 상한 문구 «once p
 grep -qiF -- 'fan-out 1' <<<"$AGENT_FLAT" && no "AC22: 옛 상한 문구 «fan-out 1» 잔존" || ok "AC22: «fan-out 1» 없음"
 grep -qiF -- '인터뷰당 1회' <<<"$AGENT_FLAT" && no "AC22: 옛 상한 문구 «인터뷰당 1회» 잔존" || ok "AC22: «인터뷰당 1회» 없음"
 grep -qiF -- '재dispatch 금지' <<<"$AGENT_FLAT" && no "AC22: 옛 상한 문구 «재dispatch 금지» 잔존" || ok "AC22: «재dispatch 금지» 없음"
-# R1(2026-10-12): 자격 · 예산을 걷었다. 부재(영어 · 한국어 · 비사용 항목) + 양의 짝(새 부르기 서술).
+# 자격 · 예산을 걷었다. 부재(영어 · 한국어 · 비사용 항목) + 양의 짝(새 부르기 서술).
 for tok in 'eligibility' 'reopen count' '자격 + 예산' '자격 없음' '예산 고갈'; do
   grep -qiF -- "$tok" <<<"$AGENT_FLAT" && no "R1/B: 옛 자격·예산 «${tok}» 잔존" || ok "R1/B: «${tok}» 없음"
 done

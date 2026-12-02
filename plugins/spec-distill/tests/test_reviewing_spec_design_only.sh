@@ -69,9 +69,9 @@ grep -q 'drafting-spec' "$SKILL" \
 # drafting-spec/Mode-B refs (design 자리 리뷰어 persona · 템플릿 주석).
 # 그 persona 파일은 문서 리뷰 엔진 전환(T7)으로 사라졌지만 두 디렉토리는 여전히
 # 스캔 루트다 — 코퍼스를 좁히면 이 부재 단언이 조용히 약해진다.
-# Task 33: `$PLUGIN/references` (플러그인 레벨 공유 계약, skills/ 밖) 도 스캔 루트다.
+# `$PLUGIN/references` (플러그인 레벨 공유 계약, skills/ 밖) 도 스캔 루트다.
 #
-# 〔fix round 1 / F4〕 루트를 덧붙이기만 하면 오타·개명 시 `grep -r` 의 *No such file* 이
+# 루트를 덧붙이기만 하면 오타·개명 시 `grep -r` 의 *No such file* 이
 # `2>/dev/null` 에 삼켜지고, 이 **부재** 단언은 좁아진 코퍼스 위에서 통과한다(조용한 축소).
 # 열거한 루트가 전부 실재하는지 먼저 잰다. `hooks/` 는 6.0.0 에서 지워져 루트에서 뺐다 — 그 부재는
 # test_brief_review_meta.sh 의 T18 이 잰다.

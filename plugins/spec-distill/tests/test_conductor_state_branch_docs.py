@@ -120,7 +120,7 @@ class Procedure(unittest.TestCase):
                 self.assertIn(s, text, (name, s))
 
 
-NEW_MODULES = {"conductor_branch.py", "conductor_status.py", "leader_seat.py"}   # leader_seat — R3 계획 2(S13)
+NEW_MODULES = {"conductor_branch.py", "conductor_status.py", "leader_seat.py"}   # leader_seat — S13
 
 
 def closure(start: str, top_only: bool = False, scripts=None) -> set:
@@ -168,7 +168,7 @@ class Closure(unittest.TestCase):   # J41 — 상태 계산은 새 모듈을 가
             self.assertEqual(closure("roadmap_status.py", scripts=copy) & NEW_MODULES, {"conductor_status.py", "conductor_branch.py", "leader_seat.py"})
 
 
-class Documents(unittest.TestCase):   # R3 AC19 — 계획 1 몫
+class Documents(unittest.TestCase):   # R3 AC19
     def test_team_files_no_longer_says_undecided(self):
         text = (PLUGIN / "references" / "team-files.md").read_text(encoding="utf-8")
         lines = [l for l in text.split("\n") if "STATUS.md" in l]
@@ -197,7 +197,7 @@ ROW_DO = ("표시 없는 `confirm` 이 낸 「이 기계가 쓴 것으로 적힌
           "사용자가 받아들이면 그 끝으로 `confirm --confirmed` — 1 이면 새로 낸 목록과 끝으로 다시 묻는다")   # 접기 전 목록은 confirm 의 것
 
 
-class LeaderSeatDocs(unittest.TestCase):   # R3 AC12(걸음 5) · AC19(계획 2 몫)
+class LeaderSeatDocs(unittest.TestCase):   # R3 AC12(걸음 5) · AC19
     def test_step_five_and_the_skill(self):
         for word in (FILE_NAME, "안 올린 규칙 고침", "conductor_branch.py rules-branch", "판 번호"):
             self.assertIn(word, step(5), word)

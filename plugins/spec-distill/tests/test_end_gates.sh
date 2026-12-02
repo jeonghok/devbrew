@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/references/brief-handoff.md plugins/spec-distill/references/trivia-escape.md plugins/spec-distill/agents/steelman-builder.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/scripts/roadmap_render.py plugins/spec-distill/scripts/roadmap_model.py
 #
-# R10 계획 2 — 끝 게이트: 정본의 둘째 질문(선택) · 인터뷰 끝 ①② 이름 표 · 다른 다음 단계의 줄.
+# 끝 게이트: 정본의 둘째 질문(선택) · 인터뷰 끝 ①② 이름 표 · 다른 다음 단계의 줄.
 # 정적 락이다 — 모델이 이 문면을 실제로 따르는지는 재지 못한다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -251,7 +251,7 @@ assert_not_contains "$(cat "$FIN")" 'B-1 부재 advisory와 같은 톤' "F4 AC10
 assert_contains "$B3" '설계(brainstorming)로 넘기지 않는다' "F4 AC10: ④ 의 남은 글은 그대로다(양성 짝: 위 부재 단언)"
 assert_contains "$B3" '게이트(①/②)나 B-1 끝 질문의 「확정하고 끝낸다」 를 통해서만 바뀐다' "F4 AC10: ③ 의 status 변경 경로에 B-1 끝 질문이 든다"
 assert_contains "$B3" '**끝내기 커밋 — ①/② 는 게이트 재실행 통과 · 나눈 일이면 위험 번호 검사 통과 뒤 두 줄 노출 전, B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 · 나눈 일이면 위험 번호 검사 통과 뒤 끝 안내 전, ④ 와 B-1 의 「brief만 종료」 는 (나눈 일이면 위험 번호 검사 통과 뒤) 종료 안내 직전, 한 번.**' "F4 AC10 · AC39: 끝내기 커밋 문장이 B-1 의 때와 커밋 전 위험 번호 검사를 말한다"
-# 과제 9 — 컨텍스트 쌓기는 확정 · 커밋까지(AC5 · AC15 · AC39). 나눈 일의 끝 줄은 로드맵 잡기 줄이다.
+# 컨텍스트 쌓기는 확정 · 커밋까지(AC5 · AC15 · AC39). 나눈 일의 끝 줄은 로드맵 잡기 줄이다.
 CB_SKILL="$SKI"
 FINT="$(cat "$FIN")"
 for lit in '/spec-distill:roadmap-draft @<결과물 절대경로>' \
@@ -259,7 +259,7 @@ for lit in '/spec-distill:roadmap-draft @<결과물 절대경로>' \
            '손으로 커밋할 파일 목록과 함께 로드맵 잡기 줄을 내고 「커밋한 뒤 입력하라」 고 알린다' \
            'python3 "$SD/scripts/roadmap_write.py" check --brief' \
            '숨은 가정 · 실패 양식 · 리뷰 참고 순으로 K1 부터 매긴다'; do
-  assert_contains "$FINT" "$lit" "과제 9: finishing «${lit}»"
+  assert_contains "$FINT" "$lit" "finishing «${lit}»"
 done
 assert_not_contains "$FINT" '분해 판단 표가 이 순서로 미리 배정했다' "AC25: 위험 번호 문단에 「분해 판단 표가 미리 배정했다」 가 없다(양성 짝: 위 「K1 부터 매긴다」)"
 assert_contains "$(cat "$CB_SKILL")" '모델 판단으로 건너뜀' "AC15: SKILL 에 모델 판단 건너뜀"

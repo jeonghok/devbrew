@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R5 계획 3 — 지휘자를 가리키는 진입 안내: 나눈 일의 다음 세션 줄(AC36) · 템플릿의 지휘 절차(AC37) ·
+# 지휘자를 가리키는 진입 안내: 나눈 일의 다음 세션 줄(AC36) · 템플릿의 지휘 절차(AC37) ·
 # 에픽 넘김 줄은 지휘자를 끈 경우에만(AC31) · spec-review 승인 게이트의 로드맵 갈래(AC42 · 결정 K) · 재분해 이력 문면.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_entry_guidance.sh
 set -u

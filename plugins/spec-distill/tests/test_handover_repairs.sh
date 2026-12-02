@@ -34,7 +34,7 @@ lacks() { [ -s "$ROOT/$1" ] || { no "$3 — 파일이 없거나 비었다 — �
           grep -qF -- "$2" "$ROOT/$1" && no "$3 — 남아 있다: «$2» ($1)" || ok "$3"; }
 count() { grep -oF -- "$2" "$ROOT/$1" 2>/dev/null | wc -l | tr -d ' '; }
 
-# ── 과제 2 — 에픽 넘김 줄 라벨 · 낡은 문장 (AC33) ─────────────────────────────────
+# ── 에픽 넘김 줄 라벨 · 낡은 문장 (AC33) ─────────────────────────────────
 EH=plugins/spec-distill/references/epic-handoff.md
 WS=plugins/spec-distill/scripts/workflow_superpowers.py
 lacks "$EH" '사용자 선호:' "AC33: 에픽 넘김 줄 파일에 「사용자 선호:」 라벨이 없다"
@@ -51,21 +51,21 @@ lacks "$EH" '과 같은 모양이고' "AC33: 머리 문단의 낡은 문장(brie
 has "$EH" 'brief-handoff.md' "AC33(양의 짝): 머리 문단이 지금의 brief 넘김 파일을 가리킨다"
 has "$EH" '지시 절을 가리키고' "AC33(양의 짝): 머리 문단이 그 파일의 지시 절을 가리킨다"
 
-# ── 과제 4 — 로드맵 잡기 진입의 §7 값 멈춤 갈래 ─────────────────────────────────────
+# ── 로드맵 잡기 진입의 §7 값 멈춤 갈래 ─────────────────────────────────────
 RD=plugins/spec-distill/skills/roadmap-draft/SKILL.md
 has "$RD" '로드맵 경로나 자리면 결과물 쪽 결함' \
   "§7 값의 꼴: 진입 STOP 이 결과물 쪽 결함 갈래로 간다"
 has "$RD" '번호와 같이 `## 되돌아가는 길` 의 둘째 갈래대로 길 둘을 보인다' \
   "§7 값의 꼴: 그 갈래의 행동이 길 둘을 보이는 것이다(그 사유만 보이고 멈추는 갈래가 아니다)"
 
-# ── 과제 5 — 커밋 뒤 끊긴 로드맵 잡기가 PR 걸음으로 간다 ───────────────────────────────
+# ── 커밋 뒤 끊긴 로드맵 잡기가 PR 걸음으로 간다 ───────────────────────────────
 PM=plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md
 has "$PM" '「로드맵 폴더 · 상태 파일은 이미 커밋돼 있다」 줄(앞서 끊긴 로드맵 잡기가 커밋해 둔 것)' \
   "끊긴 로드맵 잡기: PR 걸음이 「이미 커밋돼 있다」 줄도 받는다"
 has "$PM" 'PR 을 열지 묻는 조건은 이 단계가 로드맵을 커밋했는가 하나다' \
   "끊긴 로드맵 잡기(양의 짝): PR 을 여는 조건이 커밋했는가 하나로 남았다"
 
-# ── 과제 6 — 구조가 어긋난 옛 기록의 나갈 길 · 종료 2 목록 둘 ─────────────────────────
+# ── 구조가 어긋난 옛 기록의 나갈 길 · 종료 2 목록 둘 ─────────────────────────
 FIN=plugins/spec-distill/skills/context-build/references/finishing.md
 RB=plugins/spec-distill/skills/reviewing-brief/SKILL.md
 has "$FIN" '고칠 자리는 그 framing 기록 파일(이 걸음의 `raw-source: FOUND <경로>`)의 그 줄이다' "나갈 길: 구조 멈춤이 고칠 자리를 댄다"
@@ -149,7 +149,7 @@ rm -f "$FM_TMP"
 has "$RB" 'framing 기록의 절 구조가 어긋남' "종료 2 목록: 결과물 리뷰 skill 의 괄호가 절 구조 사유를 댄다"
 has "$RB" '상태 파일을 읽지 못함 · 원자료를 찾았는데 `--raw-audit` 없음 · `--raw-audit` 가 이 컨텍스트 쌓기' "종료 2 목록: 괄호가 「원자료를 찾았는데 --raw-audit 없음」 을 번들 머리말과 같은 차례로 댄다"
 
-# ── 과제 7 — 「있는 것 먼저」 여섯 칸의 자리 ─────────────────────────────────────────
+# ── 「있는 것 먼저」 여섯 칸의 자리 ─────────────────────────────────────────
 CB=plugins/spec-distill/skills/context-build/SKILL.md
 has "$CB" '후보마다 정보 여섯 칸(공식인가 · 널리 쓰임과 재는 단위 · 유지 · 안정 단계 · 실행하고 닿는 것과 알려진 보안 문제 · 라이선스와 의무)을 함께 싣는다. 칸은 그 후보 항목' \
   "여섯 칸의 자리: 여섯 칸 문장 바로 뒤 같은 줄에 자리 문장이 있다"
@@ -190,7 +190,7 @@ PY
 assert_eq "$(six_cells 0)" "True False" "여섯 칸의 자리: 웹 항목의 들여쓴 본문 줄에 여섯 칸을 실은 결과물이 구조 게이트를 지난다"
 assert_eq "$(six_cells 1)" "False True" "여섯 칸의 자리(양성 대조): 본문 줄에 결정 연결을 두면 게이트가 그 사유(본문 줄 결정 연결)로 막는다"
 
-# ── 과제 8 — 결과물 리뷰 기준 다섯 문장 · 범위 조사 agent (보안 리뷰 묶음) ─────────────
+# ── 결과물 리뷰 기준 다섯 문장 · 범위 조사 agent (보안 리뷰 묶음) ─────────────
 BP=plugins/spec-distill/references/docreview-profiles/brief.md
 CM=plugins/spec-distill/agents/coverage-mapper.md
 lacks "$BP" '사용자 줄이다. — §2 요약' "리뷰 기준 ⑤: 끼운 문장이 대시 절을 끊지 않는다"

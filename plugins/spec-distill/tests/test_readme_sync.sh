@@ -22,7 +22,7 @@ done
 pi_block="$(awk '/^## Principles Instantiated/{f=1;print;next} /^## /{f=0} f' "$README")"
 [[ -n "$pi_block" ]] && ok "Principles Instantiated 절을 읽었다" || no "Principles Instantiated 절이 없다 — 아래 brief 자리 짝이 공허하다"
 
-# ── 삭제된 술어의 부재 + 그 양성 짝 (whole-branch 리뷰 I2) ────────────────────
+# ── 삭제된 술어의 부재 + 그 양성 짝 ────────────────────
 # 위 스윕들은 전부 「이 키워드가 **있는가**」만 묻는다. 그래서 문서 리뷰 엔진 전환이
 # 옛 stagnation 술어의 생산자와 소비자를 design doc 자리에서 통째로 걷어낸 뒤에도, 그
 # 술어를 현재형으로 서술하는 README 줄이 그대로 살아남아 이 스위트를 통과했다 —
