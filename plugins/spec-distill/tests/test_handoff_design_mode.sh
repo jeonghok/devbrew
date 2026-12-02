@@ -41,6 +41,42 @@ for cat in "placeholder" "ambiguity" "scope_creep" "approaches_comparison" "isol
     || no "AC7: 층 2 카테고리 '$cat' 부재"
 done
 
+# handoff 자리의 나머지 계약 — defer 가 가리키는 절 이름 · 층 1 에 없음 · 층 2 본문 rubric 의 발화 조건
+LAYER1="$(sed -n 's/^[[:space:]]*layer1:[[:space:]]*//p' "$PROFILE" | head -1)"
+DEFER="$(sed -n 's/^[[:space:]]*defer_target:[[:space:]]*//p' "$PROFILE" | head -1)"
+BODY2="$(awk '/^## 층 2/{f=1; print; next} f && /^## /{f=0} f' "$PROFILE")"
+RUBRIC="$(printf '%s\n' "$BODY2" | grep -F 'handoff_incomplete' | head -1)"
+
+if [[ -z "$DEFER" ]]; then
+  no "AC3(받음): defer_target 이 'Deferred to plan' 을 이름으로 가리킨다 — defer_target 을 추출하지 못했다"
+elif printf '%s' "$DEFER" | grep -qF 'Deferred to plan'; then
+  ok "AC3(받음): defer_target 이 'Deferred to plan' 을 이름으로 가리킨다"
+else
+  no "AC3(받음): defer_target 이 'Deferred to plan' 을 이름으로 가리킨다 — 다른 절을 가리킨다 ($DEFER)"
+fi
+
+if [[ -z "$LAYER1" ]]; then
+  no "AC2(받음): handoff_incomplete 는 layer1 에 없다 — layer_rubric.layer1 을 추출하지 못했다"
+elif printf '%s' "$LAYER1" | grep -qF 'handoff_incomplete'; then
+  no "AC2(받음): handoff_incomplete 는 layer1 에 없다 — layer1 에도 실렸다 ($LAYER1)"
+else
+  ok "AC2(받음): handoff_incomplete 는 layer1 에 없다"
+fi
+
+if [[ -n "$BODY2" && -n "$RUBRIC" ]]; then
+  ok "AC3(받음): 층 2 창과 handoff_incomplete rubric 줄을 읽었다"
+else
+  no "AC3(받음): 층 2 창과 handoff_incomplete rubric 줄을 읽었다 — 창 또는 rubric 줄이 비었다"
+fi
+
+if printf '%s' "$RUBRIC" | grep -qF 'Handoff Context' \
+   && printf '%s' "$RUBRIC" | grep -qF '/compact' \
+   && printf '%s' "$RUBRIC" | grep -qE '암묵 컨텍스트|implicit context'; then
+  ok "AC3 · AC4(받음): rubric 이 Handoff Context 부재와 /compact 뒤 암묵 컨텍스트를 발화 조건으로 댄다"
+else
+  no "AC3 · AC4(받음): rubric 이 Handoff Context 부재와 /compact 뒤 암묵 컨텍스트를 발화 조건으로 댄다 — 셋 가운데 빠진 것이 있다 ($RUBRIC)"
+fi
+
 # approaches_comparison 항목이 「있는 것 검토」 절도 읽는다 — 낼 때 여섯 · 처분 · 한계(항목 창 안에서만 잰다)
 AC_ITEM="$(awk '/^- `approaches_comparison`/{f=1} /^- `isolation`/{f=0} f' "$PROFILE")"
 for lit in '`## 있는 것 검토` 절도 이 항목이 읽는다 — 있는 것이라는 대안을 견주는 자리다. 아래 여섯 가운데 하나면 낸다.' \
