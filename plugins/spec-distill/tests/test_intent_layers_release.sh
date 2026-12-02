@@ -29,5 +29,4 @@ sec_has plugins/spec-distill/CHANGELOG.md 'intent_dir' '옮기지 않고 그대�
 sec_has plugins/quality-gates/CHANGELOG.md 'source_intent' '두 머리 키를 읽는다' \
   && ok "quality-gates 변경 기록: source_intent" || no "quality-gates 변경 기록에 source_intent 를 적은 절이 없다"
 has plugins/spec-distill/README.md 'docs/superpowers/intent/'
-has plugins/quality-gates/README.md 'source_intent,source_interview,roadmap,source_brief,type=roadmap,type=epic-bundle'
 finish

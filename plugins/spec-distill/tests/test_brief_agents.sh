@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Spec B T7 (+ T21의 Bash 부재 절) — 브리핑 자리 agent 도구·모델 표면 락.
 # AC4(쓰기·실행·위임 도구 0) · AC5(model 키 부재) · N5(격리 집합 등식 L —
-# tools: [] 스캔 집합 == 리터럴 이름 셋)
+# tools: [] 스캔 집합 == 빈 리터럴, 양의 짝 L+)
 #
 # PR3 Task 4 재조준(2026-09-10): 옛 brief-critic·brief-direction-reviewer 는
 # 삭제됐다 — 그 둘이 지던 fidelity·direction 축은 공유 문서 리뷰 엔진의
@@ -24,7 +24,7 @@ set -u -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$REPO_ROOT/plugins/spec-distill"
-ALL=("doc-critic" "doc-critic-web" "doc-recritic" "brief-readback")
+ALL=("doc-critic" "doc-critic-web" "doc-recritic")
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 fm_of() { awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$1"; }
@@ -107,22 +107,17 @@ done
 # 대상을 `tools: []` 에서 도출하면 `tools: Read` 로 넓히는 변이가 대상 집합을
 # 벗어나 락이 공허참으로 통과한다(∀x∈{x:P(x)}. P(x)).
 #
-# 우변이 리터럴이므로 세 방향이 전부 잡힌다:
-#   하나를 넓힘   → 좌변이 하나로 줄어 ≠  → RED
-#   셋째 추가     → 좌변이 셋으로 늘어 ≠   → RED
-#   둘을 동시에   → 좌변이 공집합 ≠        → RED
-# 세 번째가 잡히므로 "각 원소가 tools: [] 이다" 는 별도 락이 **논리적으로
-# 잉여**다 — 등식이 그것을 함의한다. 잉여를 필요하다고 적으면 다음 저자가
-# 등식 쪽을 지운다.
+# 우변이 빈 리터럴이므로 어느 agent 든 `tools: []` 로 생기면 좌변이 늘어 ≠ → RED 다.
+# 빈 집합 등식은 스캐너가 죽거나 엉뚱한 폴더를 봐도 통과하므로, 아래 L+ 가 실제
+# 폴더(AGENTS_DIR)를 스캔한다는 것과 스캐너가 `tools: []` 를 잡는다는 것을 함께 잰다.
 #
-# 표기 변형은 형제 락 test_seed_agents.sh 의 `"[]"|"[ ]")` 갈래를 물려받아 `[]` 와 `[ ]` 를
-# 둘 다 빈 리스트로 읽는다.
-# 사후 깊이 측정 agent 는 그 층의 제거(2.0.0)로, brief-critic 은 brief 자리 엔진 전환(T4)으로 빠졌다
-# — 격리 에이전트는 둘이다(seed-critic 은 seed 자리 엔진 전환으로 빠졌다). 리터럴이라 셋 중 하나가 `tools: []` 로 되살아나면 좌변이 셋으로 늘어
-# RED 다. brief-critic 파일의 부재 자체는 아래 N 블록이 별도로, 양의 짝(M)과 함께 잰다(측정 agent
+# 표기 변형은 `"[]"|"[ ]")` 갈래로 `[]` 와 `[ ]` 를 둘 다 빈 리스트로 읽는다.
+# 사후 깊이 측정 agent 는 그 층의 제거(2.0.0)로, brief-critic 은 brief 자리 엔진 전환(T4)으로, seed-critic 은 seed 자리
+# 엔진 전환으로, 냉독 둘(brief-readback · seed-readback)은 냉독 단계 제거(10.3.0)로 빠졌다 — 격리 에이전트는 없다.
+# brief-critic 파일의 부재 자체는 아래 N 블록이 별도로, 양의 짝(M)과 함께 잰다(측정 agent
 # 파일의 부재는 test_stale_terms.sh V10 이 잰다).
-EXPECTED_ISOLATED="brief-readback
-seed-readback"
+EXPECTED_ISOLATED=""
+AGENTS_DIR="$SD/agents"
 
 scan_zero_tool_agents() {
   # $1 = agents 디렉토리. 빈 리스트를 선언한 파일의 basename(확장자 제거)을
@@ -140,12 +135,33 @@ scan_zero_tool_agents() {
   done | sort
 }
 
-ACTUAL_ISOLATED="$(scan_zero_tool_agents "$SD/agents")"
+ACTUAL_ISOLATED="$(scan_zero_tool_agents "$AGENTS_DIR")"
 if [ "$ACTUAL_ISOLATED" = "$(printf '%s\n' "$EXPECTED_ISOLATED" | sort)" ]; then
   ok "L: tools 빈 리스트 집합 == 리터럴 목록 (전수)"
 else
   no "L: 격리 집합 불일치. 스캔=[$(printf '%s' "$ACTUAL_ISOLATED" | tr '\n' ' ')] 기대=[$(printf '%s' "$EXPECTED_ISOLATED" | tr '\n' ' ')]"
 fi
+# L+ (양의 짝) — 기대가 빈 집합이라 스캐너가 죽거나 엉뚱한 폴더를 봐도 L 은 통과한다.
+# ① L 이 스캔한 폴더(AGENTS_DIR)가 spec-distill 의 agent 폴더다 — 파일이 셋 이상이고, 이 플러그인에만
+#    있는 agent 둘(coverage-mapper · saturation-judge)이 있다. 엔진 사본 폴더(shared/docreview/agents)나
+#    다른 폴더를 가리키면 RED 다.
+# ② 그 폴더의 파일을 그대로 복사한 곳에 빈 리스트 프로브 둘(`tools: []` · `tools: [ ]`)과 `tools: Read`
+#    프로브 하나를 더하면, 같은 스캐너가 정확히 빈 리스트 프로브 둘만 낸다.
+L_COUNT=0
+for f in "$AGENTS_DIR"/*.md; do [ -e "$f" ] && L_COUNT=$((L_COUNT + 1)); done
+{ [ "$L_COUNT" -ge 3 ] && [ -f "$AGENTS_DIR/coverage-mapper.md" ] && [ -f "$AGENTS_DIR/saturation-judge.md" ]; } \
+  && ok "L+①: L 이 스캔한 폴더가 spec-distill 의 agent 폴더다 (${L_COUNT}개 · coverage-mapper · saturation-judge 실재)" \
+  || no "L+①: L 이 스캔한 폴더(${AGENTS_DIR})가 spec-distill 의 agent 폴더가 아니다(파일 ${L_COUNT}개 · 이 플러그인의 agent 둘 확인) — L 의 빈 집합 등식이 공허하다"
+L_TMP="$(mktemp -d)" || { echo "L+: 임시 폴더를 만들지 못했다 — 멈춘다" >&2; exit 1; }
+[ -n "$L_TMP" ] && [ -d "$L_TMP" ] || { echo "L+: 임시 폴더 경로가 비었다 — 멈춘다" >&2; exit 1; }
+for f in "$AGENTS_DIR"/*.md; do [ -e "$f" ] && cp "$f" "$L_TMP/"; done
+printf -- '---\nname: zero-probe\ntools: []\n---\n# zero-probe\n' > "$L_TMP/zero-probe.md"
+printf -- '---\nname: zero-probe-spaced\ntools: [ ]\n---\n# zero-probe-spaced\n' > "$L_TMP/zero-probe-spaced.md"
+printf -- '---\nname: read-probe\ntools: Read\n---\n# read-probe\n' > "$L_TMP/read-probe.md"
+[ "$(scan_zero_tool_agents "$L_TMP")" = "$(printf 'zero-probe\nzero-probe-spaced')" ] \
+  && ok "L+②: 실제 agent 파일 옆에 둔 빈 리스트 프로브 둘(tools: [] · tools: [ ])만 잡힌다 (L 의 빈 집합이 공허하지 않다)" \
+  || no "L+②: 스캐너가 실제 agent 파일 옆의 빈 리스트 프로브 둘(tools: [] · tools: [ ])만을 내지 않는다 — L 의 빈 집합 등식이 공허하다"
+rm -rf "$L_TMP"
 
 # --- M : 엔진 사본 둘의 tools 표면 — 집합 등식 (Task 4 Step 3 재조준) -----------
 # 옛 direction-reviewer 의 "정확 문자열 일치" 자리를 대신한다. 대상은 두 사본
@@ -203,20 +219,19 @@ else
   no "M-web: 웹 사본 또는 웹 없는 사본이 없다 — plugins/spec-distill/agents/{doc-critic,doc-critic-web}.md"
 fi
 
-# --- IB : 주입 경계 — 엔진 사본 전부 + brief-readback 의 **본문**에 규칙이 있다 ------------
+# --- IB : 주입 경계 — 엔진 사본 전부의 **본문**에 규칙이 있다 ------------
 # 대상은 이 플러그인의 agents/ 에서 도출한다 — 머리에 `# copy-of: shared/docreview/agents/` 마커를 단
-# 엔진 사본 전부(새 엔진 사본도 자동으로 대상) + brief-readback. shared/ 는 읽지 않는다: 이 락은 배포
+# 엔진 사본 전부(새 엔진 사본도 자동으로 대상). shared/ 는 읽지 않는다: 이 락은 배포
 # 단위(plugins/spec-distill)만으로 돌아야 한다(test_brief_review_no_external_precondition.sh). 정본 쪽 ∀ 는
 # shared/tests/test_docreview_agents.sh 가, 사본이 정본과 같은지는 test_copy_of_contract.sh 가 잰다.
 # 문구는 frontmatter 를 뺀 본문에서만 찾는다: description 이 같은 문구를 담아도 본문 규칙을 지우면
-# RED 다. 본문 추출이 살아 있다는 양의 짝은 H1 헤딩의 존재다. 하한 4 = 엔진 사본 셋 + readback.
+# RED 다. 본문 추출이 살아 있다는 양의 짝은 H1 헤딩의 존재다. 하한 3 = 엔진 사본 셋.
 body_of() { awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{f=0;b=1;next} b' "$1"; }
 IB_TARGETS=""
 for c in "$SD"/agents/*.md; do
   [ -f "$c" ] || continue
   head -20 "$c" | grep -cE '^# copy-of: shared/docreview/agents/' >/dev/null && IB_TARGETS="$IB_TARGETS $c"
 done
-IB_TARGETS="$IB_TARGETS $SD/agents/brief-readback.md"
 n_ib=0
 for f in $IB_TARGETS; do
   n_ib=$((n_ib+1)); a="$(basename "$f" .md)"
@@ -233,7 +248,7 @@ for f in $IB_TARGETS; do
     no "IB: $a 본문에 주입 경계 규칙이 없다 — 문서 안 사용자 원문의 지시를 따를 수 있다"
   fi
 done
-[ "$n_ib" -ge 4 ] && ok "IB: 대상 ${n_ib}건 (copy-of 마커로 도출한 엔진 사본 + readback, vacuous 아님)" \
+[ "$n_ib" -ge 3 ] && ok "IB: 대상 ${n_ib}건 (copy-of 마커로 도출한 엔진 사본, vacuous 아님)" \
   || no "IB: 대상이 ${n_ib}건뿐 — 엔진 사본의 copy-of 마커 도출이 깨졌다"
 
 # --- N : 옛 agent 둘의 부재 (양의 짝은 위 M) -----------------------------------
@@ -242,37 +257,6 @@ for gone in brief-critic brief-direction-reviewer; do
     && no "N: $SD/agents/$gone.md 가 아직 있다 — T4 삭제가 반영 안 됐다" \
     || ok "N: $gone.md 없음 (doc-critic·doc-recritic 엔진 사본이 대신한다 — 양의 짝은 위 M)"
 done
-
-# 역할 프롬프트가 X / NOT Z를 명시한다 (CLAUDE.md 컴포넌트 격리 규약)
-# qg iter-1: 이전 형태 `grep -q "NOT"`는 **"NOTE"·"NOTHING"으로 충족**됐다 — 세 `**NOT**`
-# 불릿을 "NOTE: 자유롭게 쓰세요."로 바꿔 역할 경계를 뒤집어도 green이었다. 마커 형태와
-# 열거 크기를 함께 핀한다. T4: 대상에서 brief-critic·brief-direction-reviewer 를 뺀다
-# (삭제됐다) — doc-critic·doc-recritic 은 같은 경계를 "- **NOT** " 불릿이 아니라
-# 산문 "책임이 아닌 것" 문장으로 지므로(다른 표기) 이 락의 대상이 아니다.
-for a in brief-readback; do
-  n_not="$(grep -cE '^[[:space:]]*-[[:space:]]+\*\*NOT\*\* ' "$SD/agents/$a.md" || true)"
-  # `-ge 2`는 3개 중 **어느 하나를 지워도** 통과한다(iter-2가 맨앞·중간·맨끝 3곳 모두
-  # 실증했고, 맨끝은 Law 2 역할 경계 불릿이었다). 실제 출하 개수로 핀한다.
-  [[ "$n_not" -eq 3 ]] \
-    && ok "$a: NOT 불릿 정확히 3개 (마커 형태 + 열거 크기 핀)" \
-    || no "$a: '- **NOT** …' 불릿이 ${n_not}개 — 3개여야 한다(하나만 지워도 역할 경계가 깨진다)"
-done
-
-# AC3 — readback 프롬프트에 출력 스키마 어휘와 '금지 문구'가 둘 다 없다
-RB="$SD/agents/brief-readback.md"
-for tok in "category" "severity" "sentinel" "JSON"; do
-  grep -qF "$tok" "$RB" && no "AC3: readback에 스키마 어휘 '$tok'" || ok "AC3: readback에 '$tok' 없음"
-done
-for tok in "audit" "readback 기준" "red-flag"; do
-  grep -qiF "$tok" "$RB" && no "AC3: readback에 '$tok' 언급 (존재 누설)" || ok "AC3: readback에 '$tok' 없음"
-done
-for tok in "G1" "gap 클래스" "미결을 확정으로"; do
-  grep -qF "$tok" "$RB" && no "AC25: readback에 gap 클래스 어휘 '$tok'" || ok "AC25: readback에 '$tok' 없음"
-done
-
-# readback 프롬프트에 payload 경로/디렉토리가 실리지 않는다 (AC3의 정적 절)
-grep -qF "docs/superpowers/interview/" "$RB" \
-  && no "AC3: readback 프롬프트에 interview 디렉토리 문자열" || ok "AC3: readback에 interview 디렉토리 없음"
 
 # E10 — 신규 에이전트에 단일 호출 상한 표현 없음 (T28의 agent 절)
 for a in "${ALL[@]}"; do

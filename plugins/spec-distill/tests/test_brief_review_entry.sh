@@ -211,13 +211,13 @@ grep -qF 'floor 5차원' "${CI_FILES[@]}" && ok "종료 driver(floor 5) 보존" 
 grep -qF '# confirmed 0건 — 사용자가 전부 잠정으로 판단' "${CI_FILES[@]}" \
   && ok "confirmed 0건 sentinel 보존" || no "sentinel 문구 손실"
 
-# --- Step B 실기 (reviewing-brief 산출물 셋 + degrade) -----------------------
+# --- Step B 실기 (reviewing-brief 산출물 둘 — 게이트 결과 + degrade) -----------------------
 WB2="$(window '^#### B-2')"
 [[ -n "$WB2" ]] && ok "B-2 윈도우 존재" || no "B-2 윈도우 부재"
 grep -qF 'AskUserQuestion' <<<"$WB2" && ok "B-2 게이트 보존" || no "B-2 게이트 손실"
 n_opt="$(grep -cE '^\s*\{label:' <<<"$WB2" || true)"
 [[ "$n_opt" == "4" ]] && ok "B-2 4옵션 구조 불변 (${n_opt})" || no "B-2 옵션이 ${n_opt} 개 (구조 변경)"
-for tok in 'readback' 'gap' 'degrade'; do
+for tok in 'degrade'; do
   grep -qF "$tok" <<<"$WB2" && ok "B-2 절에 '$tok' 이 있다 (느슨한 substring, defense-in-depth)" || no "B-2에 '$tok' 부재"
 done
 # reviewing-brief 가 넘기는 첫 산출물은 「리뷰 게이트 결과」다 — 게이트 앞 프로즈 목록의 **번호 항목**

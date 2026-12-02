@@ -117,6 +117,13 @@ run "$T/F-wt" state-root --ensure
 assert_eq "$RC|$OUT" "0|$F/.claude/spec-distill" "linked_worktree: 연결된 worktree 를 cwd 로 --ensure → rc 0"
 assert_eq "$(cat "$F/.claude/spec-distill/.gitignore" 2>/dev/null)" "*" "linked_worktree: 본 체크아웃의 상태 루트에 .gitignore"
 [ ! -e "$T/F-wt/.claude" ] && ok "linked_worktree: worktree 쪽에 상태 폴더가 생기지 않는다" || no "linked_worktree: worktree 쪽에 상태 폴더가 생겼다"
+mkdir -p "$T/F-wt/docs"; echo x > "$T/F-wt/docs/d.md"
+OUT="$(cd "$T/F-wt" && CLAUDE_PROJECT_DIR="$T/F-wt" python3 "$HELPER" state-root 2>"$T/err")"; RC=$?
+[ "$RC|$OUT" = "0|$F/.claude/spec-distill" ] && why="" || why=" — stderr: $(cat "$T/err")"
+assert_eq "$RC|$OUT" "0|$F/.claude/spec-distill" "linked_worktree: CLAUDE_PROJECT_DIR 가 worktree 를 가리켜도 state-root 는 본 체크아웃${why}"
+OUT="$(cd "$T/F-wt" && CLAUDE_PROJECT_DIR="$T/F-wt" python3 "$HELPER" state-root-for "$T/F-wt/docs/d.md" 2>"$T/err")"; RC=$?
+[ "$RC|$OUT" = "0|$F/.claude/spec-distill" ] && why="" || why=" — stderr: $(cat "$T/err")"
+assert_eq "$RC|$OUT" "0|$F/.claude/spec-distill" "linked_worktree: CLAUDE_PROJECT_DIR 가 worktree 를 가리켜도 state-root-for 는 본 체크아웃${why}"
 mktracked "$F"
 run "$T/F-wt" state-root --ensure
 assert_eq "$RC|$OUT" "3|" "linked_worktree: 본 체크아웃에서 추적시키면 연결된 worktree 에서도 rc 3"
