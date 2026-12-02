@@ -279,11 +279,13 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 | PR 5a · `shared/tests/test_copy_of_contract.sh` 의 축 1a · 1c 도 지운 `copies_agree` 층④ 의 몫을 진다(기록 줄은 (b) 만 댄다) | PR 6 이 그 파일 구조를 고친다 | E4 PR 6 |
 | PR 5a · `test_entry_safety_e1_e6.sh` E6 은 구성원 하나라 형제 합치기 길에서 훅을 재지 않는다(지운 `topic_head` 훅 케이스도 같았다) | 잃은 것이 아니고 표 밖이다 | 없음 — 표 밖 강화 |
 | PR 5a · `shared/tests/test_adjudication_wiring.sh` `COMP_BASELINE`(:330–423)의 이력 · 낡은 줄 인용 | PR 6 의 폴더다 | E4 PR 6 |
-| E4 PR 2 보안 변이에서 가르지 못한 원래 있던 빈틈 둘 — M3 shape(`conductor_branch.visible` 의 이스케이프 꼴 `\\x%02x`→`\\x%x`: 표시 모양만 바뀌고 날 제어 글자는 나가지 않는다) · M7 shape(`conductor_mail._check_about` 의 `w.startswith(("/", "~"))`→`w.startswith("/")`: `~bob` · `~` 같은 낱말이 about 을 통과한다) | 이 PR 이 잃은 확인이 아니다 — 옛 사본(cdc044fe)에서도 녹색이고 이 PR 은 이 빈틈을 메우는 확인을 더하지 않는다(범위 밖). 근거 기록은 PR 본문의 변이 표 | 없음 — 원래 있던 빈틈 · 영향 작음(사용자 2026-11-29 「M6만 PR 4로」) |
+| E4 PR 2 보안 변이에서 가르지 못한 원래 있던 빈틈 하나 — M3 shape(`conductor_branch.visible` 의 이스케이프 꼴 `\\x%02x`→`\\x%x`: 표시 모양만 바뀌고 날 제어 글자는 나가지 않는다) | 이 PR 이 잃은 확인이 아니다 — 옛 사본(cdc044fe)에서도 녹색이고 이 PR 은 이 빈틈을 메우는 확인을 더하지 않는다(범위 밖). 근거 기록은 PR 본문의 변이 표 | 없음 — 원래 있던 빈틈 · 영향 작음(사용자 2026-11-29 「M6만 PR 4로」) |
 | PR 5b · `review-diff.sh` `is_registered_wt` 의 경로 정규화(`pwd -P`)를 레포 안 경로 성분이 링크일 때 재는 시험이 없다 — 지운 등록 worktree 케이스와 남은 양성 짝 모두 형태 변이(`pwd -P` 지움)를 못 잡는다 | git 이 worktree 경로를 실제 경로로 내 이 PR 의 픽스처에서 동치다 · 잃은 확인이 아니고 표 밖 강화다 | 없음 — 다음에 review-diff 의 worktree 판정을 고치는 일 |
 | PR 5b · `plugins/quality-gates/tests/test_plain_qg_templates.sh:58` 주석이 「글자는 case_gate_rows_one_pass 가 잰다」 고 한다 — 이 PR 뒤로는 표 행을 선택지 낱말로 잰다 | 표에 없는 파일이다(받는 쪽 락으로 돌리기만) | 없음 — 다음에 그 파일을 고치는 일 |
-| PR 5b · `plugins/spec-distill/tests/test_readme_sync.sh:17` 「qg 락과 같은 관용구로」 가 지운 qg 판 바닥 락을 이름 없이 가리킨다 | 이 PR 은 괄호 구절만 덜었다(표 · 계획 범위) | 없음 — E4 PR 4b-1 이 판 하한 문단(머리말 :1–31 · :41–60)을 지울 때 함께 사라진다 |
 | PR 4a · `plugins/spec-distill/tests/test_control_plane.sh:480` 의 `out="$(show)"` 에 시간 상한이 없다 — `O_NONBLOCK` 회귀가 생기면 그 파일이 실패하지 않고 멈춘다(4a-3 보안 변이에서 찾음 · 고치는 길은 `timed 15` 로 감싸고 `body` 를 단언하는 것) | 승인된 4a-3 행(상한 숫자만)의 밖이고, 이 PR 전부터 있던 빈 곳이다 | 없음 — 승인된 4a-3 행 밖 · 이 PR 전부터 있던 빈 곳 · 다음에 `test_control_plane.sh` 를 고치는 일 |
+| PR 4b-1 · `plugins/spec-distill/tests/test_handover_repairs.sh` 의 `# guards:` · `FILES` 가 이제 읽지 않는 `build_brief_bundle.py` 를 댄다 | 승인 표 11행이 선언을 고치지 않게 했다(표 밖) | E4 PR 4b-2(spec-distill 넷째 줄)가 그 파일을 고칠 때 |
+| PR 4b-1 · `plugins/quality-gates/tests/test_codex_gate_observation.sh` 가 `<!--` 꼴 마커를 러너 단위로 모아 reviewing-brief 쪽 HTML 주석 꼴 빠짐을 못 잡는다 | 4b-14 가 지운 마커 단언만 그 꼴을 봤고 표 밖 강화다 | 없음 — 표 밖 강화 |
+| PR 4b-1 · `plugins/spec-distill/tests/test_reviewing_spec_state_keying.sh` 의 남은 S2a3 · W 와 `test_reviewing_spec_residue.sh` P4 는 `CODEX_YAML=` 대입이 한 곳이라 그 길만 실행해 본다 — 새 펜스가 대입을 들이면 못 잡는다 | 지금 대입이 하나라 잃은 것이 없다 | 없음 — 대입을 더하는 일 |
 
 ## 번호 대조
 
