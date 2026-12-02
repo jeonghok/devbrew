@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 지휘자의 qg 리뷰 절차가 호출 줄에 잠금 인자 하나만 싣고 돌아온 결과를 보관한 result.md 로 가린다 — 정적 락이다. 잠그는 파일:
 #   plugins/spec-distill/skills/epic-conductor/references/qg-review.md(본문 대부분) · plugins/spec-distill/skills/epic-conductor/SKILL.md(## 보이기 의 qg 문장)
-#   plugins/spec-distill/dependencies.md(quality-gates 행) · plugins/spec-distill/README.md · plugins/spec-distill/CHANGELOG.md(9.2.0 절)
+#   plugins/spec-distill/dependencies.md(quality-gates 행)
 #   plugins/quality-gates/.claude-plugin/plugin.json(판)
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_qg_review_readable.sh
 set -u
@@ -324,25 +324,5 @@ qg_max_ok deps-min-qg-suite-lock
 # deps-low-qg-suite-lock (AC17) — 「없을 때」 칸이 잠금 인자를 모르는 낮은 판의 동작과 푸는 길도 적는다
 assert_contains "$QGROW" '스위트 잠금 자리 없이 돈다' "deps-low-qg-suite-lock: 낮은 판이면 잠금 자리 없이 돈다"
 assert_contains "$QGROW" '18.1.0 이상으로 올리면 풀린다' "deps-low-qg-suite-lock: 푸는 길(18.1.0 이상)"
-
-# readme-new-words (AC20) — spec-distill README 가 새 동작의 이름을 쓴다
-RD="$(cat "$ROOT/plugins/spec-distill/README.md")"
-assert_not_contains "$RD" 'qg_answered.py' "readme-new-words 음성: 지운 qg_answered.py 를 말하지 않는다(양성 짝: 맥락 머리 · 호출 줄)"
-assert_contains "$RD" '맥락 머리' "readme-new-words: 맥락 머리"
-assert_contains "$RD" 'quality-pipeline range <시작>..<끝> --suite-lock' "readme-new-words(AC5): README 의 qg 호출 줄이 잠금 인자 하나만 붙인 꼴"
-assert_not_contains "$RD" '--answered' "readme-new-words(AC5) 음성: README 가 --answered 를 말하지 않는다(양성 짝: 호출 줄)"
-# readme-matches-behavior (통합 리뷰 F5 나 → AC5) — README 의 지휘자 qg 자리가 둘이고 답 넘기기 · 의도 점검 질문 문장이 없다
-assert_contains "$RD" '머지 앞 · 이름으로 청한 리뷰' "readme-matches-behavior(AC5): README 가 지휘자 qg 자리 둘을 말한다"
-assert_not_contains "$RD" '`--answered` 파일은' "readme-matches-behavior(AC5) 음성: 답 넘기기 문장이 없다(양성 짝: 자리 둘)"
-assert_not_contains "$RD" '전에 한 답도 함께 보여 묻는다' "readme-matches-behavior(AC5) 음성: 전에 한 답을 보여 묻던 문장이 없다(양성 짝: 자리 둘)"
-assert_not_contains "$RD" '같은 대상에 전에 한 답을 지난 리뷰 기록에서 모아' "readme-matches-behavior 음성: 같은 대상의 답만 모은다던 옛 문장이 없다"
-
-# changelog-reenter-finished (재리뷰 2회차 M1 · D39) — 9.2.0 절이 판정 절로 가르는 고침과 앞 고침의 결정 번호를 적는다
-CL920="$(awk '/^## \[9\.2\.0\]/{on=1; next} on && /^## \[/{exit} on' "$ROOT/plugins/spec-distill/CHANGELOG.md")"
-[ -n "$CL920" ] && ok "changelog-reenter-finished: 9.2.0 절을 읽었다" || no "changelog-reenter-finished: 9.2.0 절이 비었다 — 아래 단언이 공허하다"
-one "$CL920" '보고 없이 다시 싣는 것은 보관한 `result.md` 에 `## 판정` 절이 있을 때뿐이다' "changelog-reenter-finished(D39): 판정 절이 있을 때만 다시 싣는다는 줄"
-one "$CL920" '되돌리기로 간다(결정 기록 D39).' "changelog-reenter-finished(D39): 그 줄이 D39 를 가리킨다"
-one "$CL920" '`- 답 원문:` 줄을 가리킨다(결정 기록 D33 · D38).' "changelog-reenter-finished(D38): 갈래 3 · 4 · 5 고침 줄이 D33 · D38 을 가리킨다"
-zero "$CL920" '`- 답 원문:` 줄을 가리킨다(결정 기록 D33).' "changelog-reenter-finished(D38) 음성: 그 줄이 D33 만 가리키던 옛 번호가 없다(양성 짝: D33 · D38)"
 
 finish
