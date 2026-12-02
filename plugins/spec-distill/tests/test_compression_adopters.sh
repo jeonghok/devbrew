@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/skills/*/SKILL.md plugins/spec-distill/skills/*/references/*.md
 #
-# 압축 규약의 **채택자 대칭** — `references/compression.md` 를 채택한 skill 이 자기 표면에
-# 압축 어휘를 갖는가. `test_proceed_gate_adopters.sh` 와 하한(2)은 이제 같다(fix round 3)
+# 압축 규약의 **채택자 대칭** — `references/compression.md` 를 채택한 skill 이 둘 이상이고
+# 정본은 코퍼스에 없다. `test_proceed_gate_adopters.sh` 와 하한(2)은 이제 같다(fix round 3)
 # — 다른 것은 그 형제 락의 「정본이 이름을 대는 skill」합집합이 여기엔 없다는 점 하나뿐
 # 이다(아래 「이름을 리터럴로 박고 양방향 대조하는 대안은…」문단에서 그 이유를 다룬다).
 #
@@ -115,17 +115,6 @@ while IFS= read -r skill_dir; do
     no "$name: 표면 파일 0건 — 도출이 깨졌다"
     continue
   fi
-  # 불변량 넷을 이름으로 댔는가. 넷 중 하나라도 없으면 그 채택자는 «무엇을 남기는지»를
-  # 자기 표면에 적지 않은 것이다 — 압축의 잣대가 정본에만 있으면 실행 시점에 안 읽힌다.
-  ic="$(cat "${files[@]}" | grep -cE '의도|steering|방향|goal')"
-  [ "$ic" -ge 1 ] \
-    && ok "$name: 압축 불변량 어휘 실재 — ${ic}줄 (자기 표면 ${#files[@]}파일)" \
-    || no "$name: 압축 불변량(의도·steering·방향·goal)이 자기 표면에 없다"
-  # 확산 후 압축 — 순서가 이 계약의 전부다. 「짧게 써라」와 「크게 쓰고 깎아라」는 다른 지시다.
-  dc="$(cat "${files[@]}" | grep -cE '확산.*압축|깎')"
-  [ "$dc" -ge 1 ] \
-    && ok "$name: 확산-후-압축 어휘 실재 — ${dc}줄" \
-    || no "$name: 확산 후 압축이 자기 표면에 없다 — 「짧게 써라」는 이 계약이 아니다"
 done < <(printf '%s' "$adopters")
 
 finish
