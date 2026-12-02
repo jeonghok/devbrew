@@ -10,7 +10,8 @@
 #
 # 문서별 자리(두 문서가 원장을 나눠 쓰지 않고, 같은 문서는 세션을 넘어 같은 원장을 쓴다) · CODEX_YAML 이 그
 # `$STATE_DIR` 안이라는 것 · 옛 상태 파일 변수 `$STATE` 의 부재는 test_reviewing_spec_residue.sh 의 P 칸과
-# test_review_hook_removed.py 가 잰다.
+# test_review_hook_removed.py 가 잰다. `## 입력` 상태 디렉토리 펜스의 STATE_DIR 줄 끝과 session-id 줄은
+# test_reviewing_spec_entry_fence.sh 의 상태 디렉토리 절이 그 펜스를 실행해 잰다.
 set -u -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
