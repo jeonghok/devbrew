@@ -410,10 +410,11 @@ def _own_intent(git, tip: str, team, job: str, base: str, rows: list, out: Guard
         if not git.absent(base, path):
             out.unknown.append(UNREAD % ("기준 판 %s 의 %s" % (_short(base), path)))
             return
-        creator = next((c for c, names, ps in reversed(rows) if path in names and len(ps) < 2
-                        and (not ps or git.absent(ps[0], path))), None)
+        roots = [c for c, names, ps in reversed(rows) if path in names and len(ps) < 2
+                 and (not ps or git.absent(ps[0], path))]
+        creator = roots[0] if len(roots) == 1 else None   # 둘 이상이면 기준을 고르지 않는다 — 검사받는 브랜치가 merge 부모 차례로 기준을 고를 수 있다
         if creator is None:
-            if git.absent(tip, path):
+            if not roots and git.absent(tip, path):
                 return
             out.unknown.append(UNREAD % ("%s 를 처음 더한 커밋" % path))
             return

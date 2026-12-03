@@ -453,6 +453,21 @@ calm fix/st-ok "단순 작업 — job new → 커밋 → 결정 기록에 덧붙
 assert_not_contains "$(cat "$T/out.txt")" "알림: 과제 파일" "AC7 지킬: 단순 작업 — 처음 더한 커밋은 칸을 고친 커밋으로도 알리지 않는다"
 g checkout -q -b v/st-goal fix/st-ok && goal_to st-ok "처음 더한 뒤 고친 목표" && g commit -qm "목표 고침" && g checkout -q main || no "변이 브랜치 st-goal 을 만들지 못했다"
 reject st-goal "과제 파일 $TM/jobs/st-ok/INTENT.md 의 목표 칸을 커밋 " "AC7 지킬: 단순 작업 — 처음 더한 커밋 뒤에 목표를 고침" implement-1.md
+# 처음 더한 커밋이 둘 — 갈라진 자리에서 목표를 고친 과제 파일을 따로 더한 커밋(F)을 합쳐 F 쪽으로 풀면, merge 의 부모 차례가 어느 쪽이든 기준을 고르지 않는다
+SI="$TM/jobs/st-ok/INTENT.md"
+SM="$(g merge-base fix/st-ok main)"
+st_fork() {  # st_fork <이름> — 갈라진 자리에서 v/<이름> 을 갈라 fix/st-ok 끝 판의 과제 파일(목표만 고침)을 더해 커밋한다
+  g checkout -q -b "v/$1" "$SM" && mkdir -p "$W/$(dirname "$SI")" && g show "fix/st-ok:$SI" > "$W/$SI" && goal_to st-ok "갈라진 자리에서 고친 목표" && g commit -qm "따로 더한 과제 파일"
+}
+st_fork st-root-f && g checkout -q -b v/st-root1 fix/st-ok && { g merge -q --no-ff --no-commit v/st-root-f > /dev/null 2>&1; g show "v/st-root-f:$SI" > "$W/$SI"; g add -- "$SI"; } \
+  && g commit -qm "merge — 따로 더한 쪽으로 풂(첫 부모 = 과제 브랜치)" && g checkout -q main || no "변이 브랜치 st-root1 을 만들지 못했다"
+st_fork st-root2 && { g merge -q --no-ff --no-commit fix/st-ok > /dev/null 2>&1; g show "HEAD:$SI" > "$W/$SI"; g add -- "$SI"; } \
+  && g commit -qm "merge — 따로 더한 쪽으로 풂(첫 부모 = F)" && g checkout -q main || no "변이 브랜치 st-root2 를 만들지 못했다"
+for v in st-root1 st-root2; do
+  assert_eq "$(jr "v/$v" implement-1.md)" "3" "AC7 지킬: 단순 작업 — 처음 더한 커밋이 둘($v) — 기준을 고르지 않고 검사 불가 3"
+  assert_contains "$(sed -n 1p "$T/out.txt")" "$SI 를 처음 더한 커밋" "AC7 지킬: 처음 더한 커밋이 둘($v) — 사유가 처음 더한 커밋을 댄다"
+  assert_not_contains "$(cat "$T/out.txt")" "- 결과 받음 · " "AC7 지킬: 처음 더한 커밋이 둘($v) — 받음 줄을 내지 않는다"
+done
 JOB=st-rules
 st_job st-rules addline "$TM/RULES.md" "- 과제 폴더와 함께 고친 규칙" || no "단순 작업 st-rules 를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"
 assert_eq "$(jr fix/st-rules implement-1.md)" "1" "AC7 지킬: 단순 작업 — 처음 더한 커밋에 규칙 파일 변경을 함께 넣음 — rc 1"
