@@ -219,6 +219,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - qg 지적 · 제안 · `:26` · Goals 2 and AC6 (line 137) say LOST reasons will contain no absolute path. …(전문: qg-E3-spec-2026-12-01의 지적 목록) — 지휘자가 확인했다: `locate --seed` 길은 경로 확인을 거치지 않고 받은 경로를 사유에 그대로 싣는다(`raw_source.py` 의 `_chain`). 그 사유는 화면에만 나간다.
 - qg 지적 · 제안 · `:83` · The list of places that receive the link reason leaves out `state_path._check_state_root` (state_path.py:168-170). …(전문: qg-E3-spec-2026-12-01의 지적 목록)
 - 판단 · 2026-12-03 · 세 지적을 설계에 반영했다(B3 · B4 와 자리 목록 보충). 고친 설계에 품질 리뷰를 다시 보내지 않는다(기본값 그대로 — 「잘못 골랐다」 가 없었다). 고친 문장은 이어지는 설계 리뷰와 머지 앞 리뷰가 본다.
+- spec 승인 · 2026-12-03 · 「승인 — 계획 담당자에게 (권장)」
 
 ## 결정 기록
 
@@ -231,3 +232,19 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - D2.2 · r2 · adopt · 14944641#r2.1 · "현재 변경 유지 — 자리 목록 고침 (권장)" — finding 없이 바뀜: 2. 링크 사유의 경로 (`plugins/spec-distill/scripts/state_path.py` 의 `inside_root`) (modified)
 - D2.3 · r2 · adopt · 6b8e656d#r2.1 · "고친다 — Input 목록과 슬롯 안으로 묶는다 (권장)" — 고친 문장은 「슬롯 셋을 뺀 입력은 전부 데이터」 라고 적는데, 부르는 쪽이 슬롯 태그 밖에 직접 적어 보내는 지시(원자료 파일을 읽으라는 말 · 웹 끄기일 때 웹 도구를 쓰지 말라는 말 · 차원을 제안하라는 말)도 그 「입력」 에 든다 — 좁히려던 문장이 다른 쪽으로 넓게 읽힌다.
 - D2.4 · r2 · drop · aee216b2#r1.1 · "설계 2 절에서 이미 반영했다 — 고칠 범위가 윗절로 적혀 얼림 검사가 그 변경을 따로 잡았고 사용자가 현재 변경 유지로 닫았다(14944641#r2.1)" — 경로 검사 명령 두 개가 같은 링크 사유를 받는다고 적었지만, `payload-root`는 자체 오류 문구를 만든다.
+- docreview 계수 — spec-distill-59ec298a/2026-12-01-issue-337-security-repairs-de-8ab5c75b161f4b31 r1: advice_new=4 · advice_repeat=0 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-12-01-issue-337-security-repairs-de-8ab5c75b161f4b31 r2: advice_new=1 · advice_repeat=2 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-12-01-issue-337-security-repairs-de-8ab5c75b161f4b31 r3: advice_new=3 · advice_repeat=0 · mc_preexisting_new=0
+
+### Deferred to plan
+
+| # | 항목 |
+|---|---|
+| 96c277ea#r1.1 | 참고(component_relations) #files-to-modify — 새 확인을 둘 후보 파일 하나(test_handover_repairs.sh)가 같은 로드맵의 다른 에픽(E7)이 예약한 파일인데 알릴 곳에 E7 이 없고, 수용 기준 하나는 그 파일을 「고치지 않고 통과한다」 고 적어 후보 목록과 어긋난다. — 고치면: 둘 가운데 하나를 고른다. (가) agent 문장의 새 확인을 test_handover_repairs.sh 에 두지 않는다 — 후보에서 그 파일을 빼고 E7 이 예약하지 않은 파일(예: agent 정의를 실제로 집행하는 test_coverage_mapper_frontmatter.sh)에 둔다. AC4 는 글자 그대로 참이 된다. (나) 그 파일에 둔다 — 알릴 곳과 Constraints 에 E7 을 맡을 세션을 더하고 AC4 를 「그 파일에 이미 있는 확인 둘을 고치지 않고 통과한다」 로 좁혀 적는다. 어느 쪽이든 닿는 시험 파일을 이름으로 적어 「셋」 이 무엇인지 맞춘다. |
+| 0d04ad3a#r1.1 | 참고(feasibility) #goals — 링크 사유의 괄호만 고쳐도 상태 파일에서 읽은 절대경로가 리뷰 기록에 남을 수 있다. — 고치면: 보장 범위를 정한다. 현재 수리 범위를 유지하면 목표와 수용 기준에 ‘상태 파일에 저장된 seed가 상대경로일 때, 링크 사유가 홈 경로를 덧붙이지 않는다’고 적는다. 상태 파일로 찾는 모든 경우에 홈 경로를 숨기려면 실패 줄에 seed와 기록 파일 경로를 넣는 곳도 수정 범위에 포함하고 기존 시험의 기대값을 갱신한다. |
+| 7354bec2#r1.1 | 참고(data_flow) #non-goals — seed 경로를 직접 받는 길의 실패 사유도 로컬 게이트 전문 파일에 남을 수 있다. — 고치면: 직접 받은 seed 경로는 이번 수리 범위 밖이라고 유지한다. 의도 싱크가 다른 다음 단계로 넘길 때에는 실패 사유가 화면에 나오고, `channel_lines`를 통해 로컬 게이트 전문 파일에도 실릴 수 있다고 명시한다. 커밋되는 리뷰 기록과 이 로컬 파일을 구분한다. |
+| 87e08645#r1.1 | 참고(handoff_incomplete) #constraints — 판 올림 파일은 열린 PR 을 기다리지 않는다는 예외가 「이 로드맵에서 앞서 정한 예외」 로만 적혀 있어, 어디서 누가 정했는지 이 문서만으로는 찾을 수 없다. |
+| a231cc98#r2.1 | 참고(ambiguity) #files-to-modify — 수용 기준이 「고치지 않고 통과한다」 고 적은 시험 파일이 새 확인을 둘 후보에도 들어 있고, 그 파일은 같은 로드맵의 다른 에픽이 예약한 파일이다 — 닿는 시험 파일이 넷까지 될 수 있는데 문서는 「시험 파일 셋」 이라고만 적어 어느 셋인지도 알 수 없다. — 고치면: 새 확인의 후보에서 `test_handover_repairs.sh` 를 빼고(그러면 수용 기준이 글자 그대로 참이고 다른 에픽에 알릴 일도 없다), agent 문장의 새 확인을 둘 자리는 계획이 그 밖에서 고른다고 적는다. Constraints 와 알릴 곳의 「시험 파일 셋」 은 닿는 파일을 이름으로 적는다. |
+| fccf272b#r3.1 | 참고(ambiguity) #acceptance-criteria — 수용 기준 하나는 범위 조사 agent 를 지키는 기존 시험 파일을 「고치지 않고 통과한다」 고 적는데, 고칠 파일 목록은 같은 파일을 새 확인을 둘 후보로 든다 — 그 후보를 고르면 기준을 글자대로는 지킬 수 없다 (AC4 와 Files to Modify). — 고치면: 기준을 「그 파일에 이미 있는 확인 둘(물린 구절 · tools 줄)을 고치지 않고 통과한다 — 새 확인을 더하는 것은 된다」 로 좁혀 적는다. 다른 길: 기준은 그대로 두고 고칠 파일 목록의 후보에서 그 파일을 뺀다. |
+| 00f4602b#r3.1 | 참고(ambiguity) #constraints — 제약의 「시험 파일 셋」 이 어느 셋인지 정해지지 않는다 — 고칠 파일 목록에는 기대값을 고치는 시험 파일 하나와 새 확인의 후보 셋이 있어 수가 맞지 않는다. 알릴 파일을 이름으로 적는다. |
+| d8091a83#r3.1 | 참고(ambiguity) #상류--하류-연계 — 알릴 곳의 괄호도 같은 「시험 파일 셋」 이다 — 제약 줄에서 정한 이름과 같게 맞춘다. |
