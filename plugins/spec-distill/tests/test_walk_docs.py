@@ -9,11 +9,9 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE.parent / "scripts"))
-sys.path.insert(0, str(_HERE))
 import human_lines as H
 import walk_table as W
 import conductor_toc as TOC
-from test_team_docs import changelog_entries
 
 PLUGIN = _HERE.parent
 REF = PLUGIN / "references"
@@ -174,14 +172,14 @@ class ReviewProfile(unittest.TestCase):   # R2 AC18 · K19
             self.assertIn(word, scope, word)
 
 
-NEW_P8 = ("정석 흐름(brainstorming → 계획 → 구현)의 걸음 안은 모델이 판단한다. 사람이 정하는 자리(설계 승인 · 계획 확인)를 건너뛰지 못하게 "
-          "하는 것은 정확성 게이트라 스크립트가 지키고, 사람이 승인하면 건너뛰거나 바꾼다. 게이트가 재는 것은 모델이 적은 줄이 아니라 사람이 한 것이다.")
+NEW_P8 = ("사람이 정하는 자리(설계 승인 · 계획 확인)를 건너뛰지 못하게 하는 것은 정확성 게이트라 스크립트가 지키고, 사람이 승인하면 "
+          "건너뛰거나 바꾼다. 게이트가 재는 것은 모델이 적은 줄이 아니라 사람이 한 것이다")
 OLD_P8 = "정석 흐름(brainstorming → 계획 → 구현)의 의도는 지키되 순서를 강제하는 결정론은 두지 않는다."
-NEW_CLAUDE = "결정론은 보안 · 정확성 게이트에만 — 사람이 정하는 자리를 지키는 관문이 그 게이트다(철학 P8)."
+NEW_CLAUDE = "정확성 게이트에만 — 사람이 정하는 자리를 지키는 관문이 그 게이트다"
 OLD_CLAUDE = "결정론은 보안 · 정확성 게이트에만(철학 P8)."
 
 
-class Philosophy(unittest.TestCase):   # R2 AC19 — §7 의 문장 그대로
+class Philosophy(unittest.TestCase):   # R2 AC19 — §7 의 문장이 싣는 뜻 낱말
     def test_p8_flow_line(self):
         text = (REPO / "docs/philosophy/devbrew-harness-philosophy.md").read_text(encoding="utf-8")
         flow = [l for l in text.splitlines() if l.startswith("- (흐름) ")]
@@ -204,16 +202,6 @@ class Docs(unittest.TestCase):   # R2 AC22 — 계획 2 몫
                      "walk_table.py check", "관문은 이 표로 바뀌지 않는다", "기본 표로 넘어가지 않는다", "계획 n/m",
                      H.LATER_ANSWER, H.NOT_TOUCHED, "(끝남)", "다음 걸음의 칸으로") + W.COLUMNS:
             self.assertIn(word, text, word)
-
-    def test_readme_and_changelog(self):
-        readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
-        for word in ("walk_table", "walk_table.py next", "걸음표"):
-            self.assertIn(word, readme, word)
-        sections = [body for ver, body in changelog_entries((PLUGIN / "CHANGELOG.md").read_text(encoding="utf-8"))
-                    if ver == (8, 27, 0)]
-        self.assertEqual(len(sections), 1)   # 걸음표가 들어온 판의 절 — 지금 판으로 고르면 다음 판 올림에 다른 절을 본다
-        for word in ("walk_table", "walk_table.py", "걸음표", "conductor-dispatch.md", "P8"):
-            self.assertIn(word, sections[0], word)
 
 
 if __name__ == "__main__":

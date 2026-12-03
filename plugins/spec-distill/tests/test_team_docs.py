@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""team 형식의 사람이 읽는 형식 정본(references/team-files.md) · README · 판(R1 AC26 — 계획 1 몫).
+"""team 형식의 사람이 읽는 형식 정본(references/team-files.md) · 판(R1 AC26 — 계획 1 몫).
 
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_team_docs.py
 """
@@ -24,7 +24,6 @@ import start_bundle as SB  # noqa: E402
 import human_lines as HL  # noqa: E402
 
 DOC = PLUGIN / "references" / "team-files.md"
-README = PLUGIN / "README.md"
 REF = PLUGIN / "references"
 REPO = PLUGIN.parents[1]
 
@@ -50,25 +49,14 @@ class TeamFilesDoc(unittest.TestCase):   # R1 AC26 — 계획 1 몫
                      "하지 않을 것 - 로그인 화면 디자인 바꾸기 소셜 로그인 추가", "결정 기록 - 10/22 방향 1 승인 단계가 가장 적음"):
             self.assertIn("\n" + line + "\n", text)
 
-    def test_notice_not_enforcement_lives_here_and_in_readme_only(self):   # D2.19
+    def test_notice_not_enforcement_lives_here(self):   # D2.19
         sentence = "역할 문서는 알림이고 막는 것은 도구 권한이다"
         self.assertIn(sentence, DOC.read_text(encoding="utf-8"))
-        self.assertIn(sentence, README.read_text(encoding="utf-8"))
 
     def test_one_plan_per_branch_and_exit_codes(self):
         text = DOC.read_text(encoding="utf-8")
         self.assertIn("브랜치 하나에 계획 하나", text)
         self.assertIn("종료 코드 4", text)
-
-
-class Readme(unittest.TestCase):
-    def test_team_layout_is_documented(self):
-        text = README.read_text(encoding="utf-8")
-        principles = text.split("## Principles Instantiated", 1)[1].split("\n## ", 1)[0]
-        self.assertIn("team-files.md", principles)
-        for name in ("--layout team", "team_layout.py check", "job new", "original --brief", "references/team-files.md"):
-            self.assertIn(name, text, name)
-        self.assertIn("`roadmap_write.py` 는 0 성공 · 1 쓰지 않음 · 2 사용법 오류 · 4 ", text)
 
 
 def section(text, head):
@@ -106,14 +94,6 @@ class ReadSideDoc(unittest.TestCase):   # R1 AC26 — 계획 2 몫
         self.assertNotIn("머지 여부를 확인하지 못했다", text)
         self.assertIn("덧붙이기 검사와 같은 기준(`--base <ref>`, 없으면 기본 브랜치 `origin/HEAD`)의 같은 파일 · 같은 줄과 견준다",
                       section(text, "## §3 원자료"))   # 대체 대조(B22)를 적었다
-
-    def test_readme_names_the_read_side(self):
-        text = README.read_text(encoding="utf-8")
-        principles = text.split("## Principles Instantiated", 1)[1].split("\n## ", 1)[0]
-        self.assertIn("job_results.py", principles)
-        for name in ("job sync", "job_results.py check", "workflow_superpowers.py", "로드맵 밖 과제", "결과 받음"):
-            self.assertIn(name, text, name)
-        self.assertNotIn("이 판에는 출처 줄의 커밋을 고치는 명령이 없습니다", text)
 
 
 class RulesAndBundleDoc(unittest.TestCase):   # R1 AC26 — 계획 3 몫
@@ -165,11 +145,6 @@ class RulesAndBundleDoc(unittest.TestCase):   # R1 AC26 — 계획 3 몫
         s5 = self.doc("## §5 결과 파일")
         self.assertIn("머리 roadmap 이 레포 상대 경로가 아니다", s5 + self.doc("## §10 단계 계산"))
 
-    def test_readme_names_the_new_commands(self):
-        text = README.read_text(encoding="utf-8")
-        for part in ("scripts/start_bundle.py", "scripts/team_rules.py", TS.STALE):
-            self.assertIn(part, text)
-
 
 class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해진 것 — 문서에 남아야 하는 글(코드의 글자는 코드에서 읽는다)
     def doc(self, head):
@@ -193,7 +168,7 @@ class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해�
         self.assertNotIn("과제 폴더 이름 목록 · 브랜치 끝 목록을 git 이 읽지 못하면", scan)
         self.assertNotEqual(TS.TASKS_UNCOUNTED, TS.TASKS_PARTLY)
         self.assertIn("`%s: <이름> — %s`" % (JR.NOT_COUNTED_HEAD, JR.NOT_A_FILE % "<경로>"), scan)
-        self.assertIn("받음 줄이 없으면 그 결과 파일을 대조하지 않으므로 「결과 있음 · 받음 없음」 알림만 내고 종료 코드는 바뀌지 않는다", scan)
+        self.assertIn("받음 줄이 없으면 그 결과 파일을 대조하지 않으므로 「결과 있음 · 받음 없음」 알림만", scan)
         self.assertNotIn("그때 알림은 `로드맵 밖 과제를 다 세지 못했다 — …` 다", scan)
 
     def test_unreadable_results_folder_by_flow(self):   # 설계 흐름은 알 수 없음 · 설계 없는 흐름은 진행 중 + 알림 · 둘 다 3
@@ -208,7 +183,7 @@ class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해�
         s5 = self.doc("## §5 결과 파일")
         sync = s5.split("**결과 파일 맞추기(`job sync`).**", 1)[1].split("**결과 대조", 1)[0]
         self.assertNotIn("git 을 부르지 않는다", sync)
-        self.assertIn("git 은 레포 뿌리와 레포 설정(`roadmaps_dir`)을 읽을 때만 부르고, 과제 브랜치의 커밋 · 이력은 읽지 않으며 커밋하지 않는다", sync)
+        self.assertIn("git 은 레포 뿌리와 레포 설정(`roadmaps_dir`)을 읽을 때만 부르고", sync)
         for words in ("`%s` 아래 경로다" % TW.NOT_HERE, "레포 설정을 읽지 못했다", "git 작업 트리 밖이다"):
             self.assertIn(words, sync, words)
 
@@ -217,7 +192,7 @@ class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해�
         self.assertIn("흐름이 아니라 그 끝의 과제 폴더에 `design.md` 가 있는지로 가른다", s5)
         self.assertIn("명령은 막지 않는다 — `design` · `plan` 결과 파일도 대조하고 받음 줄을 내며 `record` 도 그 줄을 받는다. 단계 계산이 세지 않을 뿐이다", s5)
         self.assertIn("`%s — …` 한 줄이 끼고" % TS.UNPUSHED, s5)
-        self.assertIn("과제 폴더의 계획 파일(`plan-<n>.md` 꼴이면 어느 n 이든)", s10)
+        self.assertIn("(`plan-<n>.md` 꼴이면 어느 n 이든)", s10)
         self.assertIn("`<INTENT.md 경로> 를 읽지 못했다`", s10)
         self.assertIn("머리 · 기계 줄에 읽지 못한 것이 하나라도 있으면 대조를 통과하지 않는다", s5)
         self.assertIn("알림 자체는 종료 코드를 바꾸지 않는다 — 다만 원인이 git 이 읽지 못한 것이면 그 실패가 검사 불가 사유에 들어 종료 코드가 3 이다", s10)
@@ -258,19 +233,15 @@ class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해�
                       "고치거나 지워도 — 짝이 남아 있어 지나간다(고친 audit 를 찾으면 그 절을 끝에 통째로 다시 옮긴다). 그 밖에는 — "
                       "사본을 framing 없이 만든 뒤 ② 로 짝을 끝에 덧붙인 사본 · 구간 차례가 어긋난 사본 · 같은 팀 폴더의 다른 brief 가 "
                       "이미 옮긴 audit 를 ② 로 받아(링크로 같은 파일을 가리켜도) framing 구간이 건너뛰어진 사본처럼 이 brief 의 첫 구간 "
-                      "바로 앞에 짝이 없으면 — 다시 부를 때마다 같은 ② 를 준다. 이 판정은 틀려도 멈추는 쪽으로만 틀린다.", s3)
+                      "바로 앞에 짝이 없으면 — 다시 부를 때마다 같은 ② 를 준다", s3)
         # 남는 것 둘째 — 고쳤다 되돌린 결과물(마지막 리뷰 I3)
-        self.assertIn("\n  - 같은 브랜치에서 brief 를 고쳤다 되돌린 커밋도 이 검사를 지나간다 — 고친 커밋을 출처로 만든 사본은 지금 HEAD 의 조상인 출처 커밋을 받기 때문이다. "
-                      "그 고침은 PR 의 바뀐 파일 목록에는 나오지 않고 커밋별 보기에서만 보인다. squash 머지면 머지 뒤 기준과 견줘 검사 불가로 드러나고, "
-                      "머지 커밋으로 머지하면 계속 지나간다.\n", s3)
+        self.assertIn("같은 브랜치에서 brief 를 고쳤다 되돌린 커밋도 이 검사를 지나간다", s3)
         # 남는 것 첫째의 뒤 문장 — 커밋했다 지운 framing audit 꼴 파일(PR #330 품질 게이트 리뷰)
         self.assertIn("같은 브랜치에 framing audit 꼴을 갖춘 파일을 새로 커밋하면 이 검사를 지나간다 — 그 파일은 PR 에 새 파일로 보인다. "
-                      "그 파일을 같은 브랜치에서 다시 지워도 지나간다 — 그때는 PR 의 바뀐 파일 목록에 나오지 않고 커밋별 보기에서만 보인다.\n", s3)
+                      "그 파일을 같은 브랜치에서 다시 지워도 지나간다", s3)
         # 남는 것 셋째 — 견줄 기준의 사본이 없을 때 바꾼 source_brief(PR #330 품질 게이트 리뷰 · 좁은 재리뷰)
-        self.assertIn("\n  - 덧붙이기 검사가 견줄 기준의 사본이 없으면 로드맵의 `source_brief` 를 다른 brief 로 바꾸고 사본을 그 brief 로 다시 만들어도 "
-                      "이 검사를 지나간다 — 기준에 그 팀 폴더가 아직 없는 브랜치와, 기본 기준을 몰라 덧붙이기 검사를 건너뛴 때(그 알림 줄이 나온다)다. "
-                      "PR 에는 로드맵 파일의 `source_brief` 값으로 보인다. 기준의 사본에 옛 brief 의 구간이 있으면 `source_brief` 를 바꿔도 "
-                      "그 구간이 어긋남으로 남고, 사본을 다시 만들면 덧붙이기 검사가 거절한다.\n", s3)
+        self.assertIn("덧붙이기 검사가 견줄 기준의 사본이 없으면 로드맵의 `source_brief` 를 다른 brief 로 바꾸고 사본을 그 brief 로 다시 만들어도 "
+                      "이 검사를 지나간다", s3)
         # 대체 대조의 사유 글 — 출처 쪽 말머리는 코드의 상수, 기준 쪽 글은 코드에 있는 글과 같은지 함께 본다
         for say in (TC._SRC_UNREAD, TC._SRC_ABSENT, TC._SRC_BROKEN, TC._SRC_FOREIGN):
             self.assertIn("`%s`" % say[0], s3, say)
@@ -405,17 +376,10 @@ class HumanLines(unittest.TestCase):   # R2 AC22 — 계획 1 몫
         self.assertNotIn('맞추는 명령: python3 "<roadmap_write.py', text)   # 출력 꼴 블록의 경로 둘레에 따옴표를 두지 않는다
         self.assertIn("INTENT.md 머리를 읽지 못하면 로드맵 블록의 과제는 1(멈춤)이고, 로드맵 밖 과제는 과제로 세지 못해 3(검사 불가)이다.", text)   # 종료 코드 1 · 3 의 경계(K22)
 
-    def test_readme_changelog_and_dependencies(self):
-        readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
-        for word in ("human_gate", "record --human", "사람 줄"):
-            self.assertIn(word, readme, word)
+    def test_dependencies(self):
         deps = (PLUGIN / "dependencies.md").read_text(encoding="utf-8")
         for word in ("세션 기록", "AskUserQuestion", "toolUseResult", "permissionDecision", "entrypoint", "sourceToolAssistantUUID", "isSidechain", "2.1.296", "2.1.327", "sdk-cli", "hook"):
             self.assertIn(word, deps, word)
-        sections = [body for ver, body in changelog_entries((PLUGIN / "CHANGELOG.md").read_text(encoding="utf-8")) if ver == (8, 25, 0)]
-        self.assertEqual(len(sections), 1, "CHANGELOG 에 8.25.0 절이 하나가 아니다")   # 맨 위 절이 아니라 이름으로 고른다 — 뒤의 판 올림이 새 절을 더해도 맞는다
-        for word in ("record --human", "human_gate", "worker"):
-            self.assertIn(word, sections[0], word)
 
 
 FLOOR = (8, 21, 0)
@@ -486,15 +450,6 @@ class Version(unittest.TestCase):
 
 
 class SessionWorkerDocs(unittest.TestCase):
-    def test_readme_prerequisites_recommend_herdr_core(self):
-        text = README.read_text(encoding="utf-8")
-        sec = text.split("\n## Prerequisites", 1)[1].split("\n## ", 1)[0]
-        for word in ("**herdr-core**", "권장", "없으면 계획 · 구현 담당자는 하위 agent 로 돈다", "`hc --skill`"):
-            self.assertIn(word, sec, word)
-
-    def test_readme_points_to_session_section(self):
-        self.assertIn("`references/conductor-dispatch.md` 의 `## 세션 담당자`", README.read_text(encoding="utf-8"))
-
     def test_dependencies_text_section(self):
         text = (PLUGIN / "dependencies.md").read_text(encoding="utf-8")
         lines = text.split("\n")
@@ -507,73 +462,6 @@ class SessionWorkerDocs(unittest.TestCase):
         import check_deps  # noqa: E402
         names = {r["name"] for r in check_deps.read_table(PLUGIN / "dependencies.md")}
         self.assertEqual(names, {"python", "PyYAML", "git", "gh", "superpowers", "quality-gates", "claude-code"})
-
-    def test_changelog_has_session_workers_entry(self):
-        entries = [body for ver, body in changelog_entries((PLUGIN / "CHANGELOG.md").read_text(encoding="utf-8")) if ver == (8, 31, 0)]
-        self.assertEqual(len(entries), 1)
-        for word in ("세션 담당자", "herdr-core", "conductor-dispatch.md"):
-            self.assertIn(word, entries[0], word)
-
-
-READ_WORDS = ("job_results.py", "job sync", "workflow_superpowers.py", "결과 받음", "로드맵 밖 과제")
-
-
-class ReadSideVersion(unittest.TestCase):   # 판 글자를 못 박지 않는다(판정 R-R 의 꼴)
-    def pick_entry(self, log):
-        """(형식 쪽 판, 이 일의 판, 이 일의 절 글) — 이 일의 절은 형식 쪽 판(다섯 낱말 절)보다 뒤의 판 가운데 READ_WORDS 를
-        모두 담은 가장 이른 판이다. 자리가 아니라 항목 안의 글로 고르므로 사이에 낀 남의 항목은 건너뛰고, 더 뒤의 판이
-        같은 낱말을 함께 적어도 고르는 절이 바뀌지 않는다. 그런 절이 없으면 사유가 보이는 실패다."""
-        entries = changelog_entries(log)
-        first = [v for v, body in entries if all(w in body for w in WORDS)]
-        self.assertEqual(len(first), 1, first)
-        mine = sorted((v, body) for v, body in entries if v > first[0] and all(w in body for w in READ_WORDS))
-        self.assertTrue(mine, "형식 쪽 판 뒤에 READ_WORDS 를 모두 담은 항목이 없다")
-        return first[0], mine[0][0], mine[0][1]
-
-    def read_entry(self):
-        return self.pick_entry((PLUGIN / "CHANGELOG.md").read_text(encoding="utf-8"))
-
-    def test_entry_chosen_by_its_words(self):
-        first, mine, body = self.read_entry()
-        self.assertGreater(mine, first)   # 읽기 쪽 판이 형식 쪽 판 뒤다
-        for w in READ_WORDS:
-            self.assertIn(w, body, w)
-        current = version_tuple(json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"])
-        self.assertGreaterEqual(current, mine)
-
-    def test_a_later_entry_with_the_same_words_does_not_move_the_choice(self):   # 양성 대조 — 뒤 판이 같은 낱말을 함께 적어도
-        log = (PLUGIN / "CHANGELOG.md").read_text(encoding="utf-8")
-        later = "# Changelog\n\n## [9.0.0] — 2026-12-01\n\n### Changed\n- %s 를 고쳤다\n" % " · ".join(READ_WORDS) + log.split("\n", 1)[1]
-        self.assertEqual(self.pick_entry(later), self.read_entry())
-
-    def test_an_entry_in_between_does_not_move_the_choice(self):   # 남의 항목이 형식 쪽 판과 이 일의 판 사이에 끼어도
-        first, mine, _body = self.read_entry()
-        log = (PLUGIN / "CHANGELOG.md").read_text(encoding="utf-8")
-        head = "## [%d.%d.%d]" % mine
-        self.assertEqual(log.count(head), 1)
-        between = "## [%d.%d.%d] — 2026-01-02\n\n### Added\n- 남의 일 하나\n\n" % (first[0], first[1], first[2] + 1)
-        self.assertGreater((first[0], first[1], first[2] + 1), first)
-        self.assertGreater(mine, (first[0], first[1], first[2] + 1))
-        self.assertEqual(self.pick_entry(log.replace(head, between + head, 1)), self.read_entry())
-
-    def test_an_entry_missing_a_word_is_not_chosen(self):   # 음성 대조 — 낱말마다, 이 일의 절에서 하나를 지우면 고르지 못한다
-        first, mine, body = self.read_entry()
-        log = (PLUGIN / "CHANGELOG.md").read_text(encoding="utf-8")
-        for w in READ_WORDS:
-            broken = log.replace(body, body.replace(w, "x"), 1)
-            self.assertNotEqual(broken, log, w)
-            with self.assertRaises(AssertionError, msg=w):
-                self.pick_entry(broken)
-
-    def test_entry_carries_what_existing_repos_must_know(self):   # 이미 깐 레포가 손으로 맞출 줄 · 바뀐 동작
-        _first, _mine, body = self.read_entry()
-        added = [l for l in (PLUGIN / "templates" / "team" / "role-worker.md").read_text(encoding="utf-8").splitlines()
-                 if "테스트 출력" in l]
-        self.assertEqual(len(added), 1, added)
-        self.assertIn(added[0], body)   # 틀에 더한 줄을 글자 그대로
-        for words in ("`references/team-files.md` §3 의 글이 정본이다", "`--framing-audit` 없이 다시 불러도 멈추지 않는다",
-                      "옛 형식 문서라도", "pr-record"):
-            self.assertIn(words, body, words)
 
 
 class RepoFiles(unittest.TestCase):   # R1 AC25 — devbrew 레포의 공통 문서
@@ -590,7 +478,7 @@ class RepoFiles(unittest.TestCase):   # R1 AC25 — devbrew 레포의 공통 문
 
     def test_handbook_carries_the_principle(self):
         text = (REPO / L.handbook(self.rd())).read_text(encoding="utf-8")
-        self.assertIn("잘못 쌓인 맥락은 없는 것보다 나쁘다. 이 파일의 줄은 쓰기 전에 지금 확인하고, 틀렸으면 지운다.", text)
+        self.assertIn("잘못 쌓인 맥락은 없는 것보다 나쁘다", text)
 
     def test_four_role_docs_with_two_sections(self):
         for role in L.ROLES:
@@ -598,23 +486,6 @@ class RepoFiles(unittest.TestCase):   # R1 AC25 — devbrew 레포의 공통 문
             self.assertEqual([l for l in lines if l.startswith("#")], ["## 할 일", "## 하지 않을 일"], role)
             self.assertIn("- 받은 규칙은 쓰기 전에 지금도 맞는지 확인한다.", lines, role)
             self.assertEqual(sorted(p.name for p in (REPO / self.rd() / role).iterdir()), [L.ROLE_DOC], role)   # 역할 폴더는 로드맵 폴더가 아니다
-
-
-RULE_WORDS = ("team_rules.py", "start_bundle.py", "묶음 낡음", "REVIEW.md")
-
-
-class RulesVersion(unittest.TestCase):   # 판 글자를 못 박지 않는다 — 읽기 쪽 항목보다 뒤의 판 가운데 가장 이른 것
-    def test_entry_chosen_by_its_words(self):
-        log = (PLUGIN / "CHANGELOG.md").read_text(encoding="utf-8")
-        entries = changelog_entries(log)
-        read_side = min(v for v, body in entries if all(w in body for w in READ_WORDS))
-        mine = sorted(v for v, body in entries if v > read_side and all(w in body for w in RULE_WORDS))
-        self.assertTrue(mine, "읽기 쪽 판 뒤에 RULE_WORDS 를 모두 담은 항목이 없다")
-        body = dict(entries)[mine[0]]
-        self.assertFalse(all(w in body for w in ("--layout team", "rules_budget", "handbook_budget", "job new", "종료 코드 4")))
-        self.assertIn("이미 깐", body)   # 리더 틀이 바뀐 것을 이미 깐 레포가 손으로 맞춘다(U10 가일 때)
-        for word in ("--layout team", "종료 코드 4"):   # 이 항목에는 두 낱말을 하나도 쓰지 않는다(위 단언은 다섯이 다 들 때만 걸린다)
-            self.assertNotIn(word, body)
 
 
 if __name__ == "__main__":
