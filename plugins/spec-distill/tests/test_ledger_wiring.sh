@@ -926,10 +926,10 @@ assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: OTHER:sess-rfee0005"
 # ── T8 fix1 — 도출 지점의 관문: 링크된 .docreview 면 STATE_DIR 이 비고 어느 펜스도 링크 너머에 쓰지 않는다 ──────
 cgate() { awk '/codex-gate:begin[[:space:]]+runner=run_docreview_codex_reviewer\.sh/ {g=1; next} /codex-gate:end/ {g=0} g && /^```bash$/ {b=1; next} g && b && /^```$/ {b=0; next} g && b' "$1"; }
 crashy() { printf '%s\n' "$1" | grep -E 'unbound variable|syntax error|Traceback|command not found' || true; }
-C1="$(bash_with "$RF" 'marks "$SEED_ABS" "$AUDIT_ABS" || marks_rc')"; C2="$(bash_with "$RF" 'hunks-final.json')"; C3="$(bash_with "$RF" 'gate-final.json')"
+C1="$(bash_with "$RF" 'marks "$SEED_ABS" "$AUDIT_ABS" || marks_rc')"; C2="$(bash_with "$RF" 'gate-final.json')"
 SRIN="$(bash_with "$SR" '# 엔진 상태 — 이 문서만의 디렉토리')"; SRCX="$(cgate "$SR")"
 RBBU="$(bash_with "$RB" 'nofollow_write.py" run --out "$BUNDLE" -- python3 "$PR/scripts/build_brief_bundle.py" "$PAYLOAD" "$AUDIT"')"; RBCX="$(cgate "$RB")"
-for v in C1 C2 C3 SRIN SRCX RBBU RBCX; do
+for v in C1 C2 SRIN SRCX RBBU RBCX; do
   eval "x=\"\$$v\""; [ -n "$x" ] && ok "전제(T8 관문): 펜스 $v 를 뽑았다" || no "전제(T8 관문): 펜스 $v 가 비었다 — 아래 칸이 공허하다"
 done
 G_LINE='|| python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" ||'
@@ -961,8 +961,8 @@ lk_setup() {   # lk_setup <repo> <밖 폴더> [link] → seed · audit · brief 
 }
 lkr="$T/lk"; lko="$T/lk-outside"; lk_setup "$lkr" "$lko" link
 [ -L "$lkr/.claude/spec-distill/.docreview" ] && ok "전제(T8 관문): .docreview 가 밖을 가리키는 링크다" || no "전제(T8 관문): 링크가 아니다"
-# (a) intent-sync — 상태 블록 + 확정 직전 검사 1 · 2 · 3, 각각 한 호출
-for i in 1 2 3; do
+# (a) intent-sync — 상태 블록 + 확정 직전 검사 1 · 2, 각각 한 호출
+for i in 1 2; do
   eval "body=\"\$C$i\""
   o="$(cd "$lkr" && lk_env sess-lk000001 "$blkT
 $body")"
@@ -971,18 +971,13 @@ $body")"
   assert_contains "$o" "원장 자리가 레포 밖으로 풀리거나 링크를 지난다" "T8 관문(a): 검사 $i — 리뷰 산출물을 건너뛴다는 한 줄을 낸다"
 done
 assert_contains "$LKA1" "marks_rc=" "T8 관문(a): 검사 1 이 판정 줄을 낸다"
-# 원장 자리를 거부한 세션은 seed 리뷰 라운드를 건너뛰었다 — 확정 직전 검사 2 · 3 은 열리지 않고 «검사 불가» 로 막는다.
+# 원장 자리를 거부한 세션은 seed 리뷰 라운드를 건너뛰었다 — 확정 직전 검사 2 는 열리지 않고 «검사 불가» 로 막는다.
 # 아래 셋은 그 펜스만 내는 글로 잰다 — 앞에 붙인 상태 블록의 한 줄이 대신 만족시키지 않게
-assert_contains "$LKA1" "원장 자리를 거부했다(링크 · 레포 밖) — 검사 2 · 3 은 «검사 불가»로 막힌다" "T8 관문(a): 검사 1 이 검사 2 · 3 이 «검사 불가» 로 막힌다고 알린다"
-assert_contains "$LKA2" "리뷰 없이 확정하지 않는다" "T8 관문(a): 검사 2 가 원장 자리 거부를 이유로 막는다"
-assert_contains "$LKA3" "엔진 리뷰 없이 drop 검사를 통과시키지 않는다" "T8 관문(a): 검사 3 이 원장 자리 거부를 이유로 막는다"
-assert_contains "$LKA2" "게이트를 띄우지 않는다" "T8 관문(a): 검사 2 가 게이트를 막는다"
-assert_not_contains "$LKA2" "진행한다(막지 않는다)" "T8 관문(a): 검사 2 가 막지 않고 진행한다고 하지 않는다"
-assert_contains "$LKA2" "final_hunks_rc=2" "T8 관문(a): 검사 2 는 «검사 불가»(rc 2)로 막는다 — 「이대로 둔다」 를 묻는 rc 3 갈래가 아니다"
-assert_not_contains "$LKA2" "「이대로 둔다 / 멈춘다」" "T8 관문(a): 검사 2 가 리뷰 없는 seed 를 이대로 둘지 묻지 않는다"
-assert_contains "$LKA3" "final_drops_rc=2" "T8 관문(a): 검사 3 은 «검사 불가»(rc 2)로 막는다"
-assert_not_contains "$LKA3" "final_drops_rc=0" "T8 관문(a): 검사 3 이 audit 대조만으로 통과 판정을 내지 않는다"
-assert_contains "$LKA2$LKA3" "그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다" "T8 관문(a): 막을 때 푸는 길(링크를 걷어 내고 다시 돈다)을 댄다"
+assert_contains "$LKA1" "원장 자리를 거부했다(링크 · 레포 밖) — 검사 2 는 «검사 불가»로 막힌다" "T8 관문(a): 검사 1 이 검사 2 가 «검사 불가» 로 막힌다고 알린다"
+assert_contains "$LKA2" "엔진 리뷰 없이 drop 검사를 통과시키지 않는다" "T8 관문(a): 검사 2 가 원장 자리 거부를 이유로 막는다"
+assert_contains "$LKA2" "final_drops_rc=2" "T8 관문(a): 검사 2 는 «검사 불가»(rc 2)로 막는다"
+assert_not_contains "$LKA2" "final_drops_rc=0" "T8 관문(a): 검사 2 가 audit 대조만으로 통과 판정을 내지 않는다"
+assert_contains "$LKA2" "그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다" "T8 관문(a): 막을 때 푸는 길(링크를 걷어 내고 다시 돈다)을 댄다"
 assert_eq "$(ls -A "$lko")" "" "T8 관문(a): 링크 너머 폴더가 비어 있다"
 # (b) spec-review — ## 입력 + codex 펜스
 o="$(cd "$lkr" && lk_env sess-lk000001 "spec_path='$lkr/docs/d-design.md'
@@ -1002,10 +997,10 @@ assert_eq "$(ls -A "$lko")" "" "T8 관문(c): reviewing-brief 펜스 뒤 링크 
 # 양성 대조 — 링크가 없으면 같은 펜스가 원장 자리에 산출물을 만든다
 lpr="$T/lkp"; lk_setup "$lpr" "$T/lkp-outside"
 o="$(cd "$lpr" && lk_env sess-lk000001 "$blkT
-$C3")"
+$C2")"
 LP_RF="$(cd "$lpr" && lk_env sess-lk000001 "$blkT
 echo \"SD_IS=\$STATE_DIR\"" | sed -n 's/^SD_IS=//p')"
-{ [ -n "$LP_RF" ] && [ -f "$LP_RF/gate-final.json" ]; } && ok "T8 관문 양성 대조(a): 링크가 없으면 검사 3 이 원장 자리에 gate-final.json 을 쓴다" || no "T8 관문 양성 대조(a): 원장 자리 산출물이 없다('$LP_RF'): $o"
+{ [ -n "$LP_RF" ] && [ -f "$LP_RF/gate-final.json" ]; } && ok "T8 관문 양성 대조(a): 링크가 없으면 검사 2 가 원장 자리에 gate-final.json 을 쓴다" || no "T8 관문 양성 대조(a): 원장 자리 산출물이 없다('$LP_RF'): $o"
 assert_not_contains "$o" "원장 자리가 레포 밖으로" "T8 관문 양성 대조(a): 링크가 없으면 건너뜀 줄이 없다"
 o="$(cd "$lpr" && lk_env sess-lk000001 "spec_path='$lpr/docs/d-design.md'
 $SRIN
