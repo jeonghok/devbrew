@@ -119,6 +119,7 @@ assert_not_contains "$(step 3)" '끝나면 메인 체크아웃으로 돌아온�
 assert_eq "$(grep -c '^\*\*/compact\.\*\*' "$CD" || true)" "0" "손 절차: 「/compact.」 문단이 없다"
 assert_not_contains "$(cat "$CDALL")" '/compact' "conducting*.md: /compact 가 없다"
 assert_not_contains "$(cat "$CDALL")" '압축을 권' "conducting*.md: 「압축을 권」 이 없다"
+assert_not_contains "$(cat "$CDALL")" 'spec 리뷰가 끝나 계획 agent 를 보낸 직후처럼 끊기 좋은 자리' "conducting*.md: 「끊기 좋은 자리는 spec 리뷰가 끝나 계획 agent 를 보낸 직후」 문장이 없다"
 assert_contains "$(cat "$CDALL")" '압축이나 비우기 뒤에는 읽은 것으로 치지 않는다' "conducting*.md: 압축 · 비우기 뒤 회복 규칙은 남는다(양성 짝)"
 for lit in '(a) 사람에게 보일 쉬운 요약' '내부 기호는 괄호에만' 'writing-plans 가 끝에 묻는 계획 검토' '선택지의 수 · 순서 · 라벨 글자와 원문이 라벨에 붙인 「(권장)」 꼬리는 그대로' '「고르면 무엇이 달라지나」(그대로 두면 · 고치면)' '「지휘자 의견:」 한 줄' '한 줄로만 쓰고 그 줄 끝에 그 의견을 따르면 내주는 것을 한 구절 붙이며' '원문은 늘 붙인다' '사용자 답은 지휘자가 더한 꼬리를 뗀 원문 라벨 글자로 같은 agent 에 돌려보내 이어 가게 한다' '꼬리를 더하는 길은 `conductor-dispatch.md` 의 둘' '어느 꼬리가 지휘자의 것인지와 이유' '이유를 설계문서 `## 지휘 기록` 에 적는다'; do
   once 4 "$lit"
