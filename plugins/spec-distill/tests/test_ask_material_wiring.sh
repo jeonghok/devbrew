@@ -54,22 +54,22 @@ assert_contains "$(awk '/<!-- ask-material:begin -->/{f=1} /<!-- ask-material:en
 assert_not_contains "$(am_body "$SR")$(am_body "$RB")" '--fix-rows' "spec-review · reviewing-brief 는 수정 행 묶음을 받지 않는다(양의 짝)"
 for lit in '질문마다 엔진의 질문 재료' '고치면 무엇이 바뀌는지' \
            '예외는 이 자리의 두 칸' '리뷰어가 낸 길이 아니다' \
-           '기타 칸에 「전문」' '「덧줄」로 나온다'; do
+           '기타 칸에 「전문」' '「덧줄」로 나온다 — 질문 본문에 그대로 싣는다'; do
   assert_eq "$(grep -cF -- "$lit" "$PROC")" "1" "절차서: ${lit:0:24}…"
 done
 [ -L "$REPO_ROOT/plugins/spec-distill/references/reviewing-document.md" ] && ok "절차서의 플러그인 쪽은 정본을 가리키는 링크다" || no "절차서의 플러그인 쪽이 링크가 아니다"
 
 # 다음 단계 질문의 두 줄 — 표지를 푸는 펜스보다 먼저 돈 질문 재료 펜스의 마지막 출력에서(AC8 · §4-3)
 PG="$SD/references/proceed-gate.md"; FIN="$SD/skills/context-build/references/finishing.md"
-assert_eq "$(grep -cF '표지를 푸는 펜스(참고 목록 · 계수 기록)보다 먼저 돈' "$PG")" "1" "정본: 두 줄의 출처와 순서"
-assert_eq "$(grep -cF '표지를 푸는 펜스(아래 참고 목록 펜스)보다 먼저' "$SR")" "1" "spec-review: 2단계 · 승인 질문 하나의 두 줄 출처"
-assert_eq "$(grep -cF '질문 재료 펜스를 돌리지 않는다' "$SR")" "1" "spec-review: 표지를 푼 뒤에는 그 펜스를 돌리지 않는다"
+assert_eq "$(grep -cF '표지를 푸는 펜스(참고 목록 · 계수 기록)보다 먼저 돈 질문 재료 펜스의 마지막 출력에서 받는다' "$PG")" "1" "정본: 두 줄의 출처와 순서"
+assert_eq "$(grep -cF '표지를 푸는 펜스(아래 참고 목록 펜스)보다 먼저 돈 질문 재료 펜스의 마지막 출력에서 받는다' "$SR")" "1" "spec-review: 2단계 · 승인 질문 하나의 두 줄 출처"
+assert_eq "$(grep -cF '참고 목록 펜스 뒤에는 질문 재료 펜스를 돌리지 않는다' "$SR")" "1" "spec-review: 표지를 푼 뒤에는 그 펜스를 돌리지 않는다"   # Ruling: 옛 문장 그대로 — 조건 「참고 목록 펜스 뒤에는」 을 다른 테스트가 물지 않는다
 assert_eq "$(grep -cF '질문 재료 펜스를 한 번 더 돈다' "$RB")" "1" "reviewing-brief: 돌아가기 직전의 마지막 질문 재료 펜스"
 assert_eq "$(grep -cF '`channel_lines` 로 넣는다' "$RB")" "1" "reviewing-brief: 원장 줄 전체가 그 한 번에 실린다"
-assert_eq "$(grep -cF '이 계수 기록 펜스보다 먼저' "$RF")" "1" "intent-sync: 확정 게이트의 두 줄 출처"
+assert_eq "$(grep -cF '이 계수 기록 펜스보다 먼저 돈 질문 재료 펜스의 마지막 출력에서 받는다' "$RF")" "1" "intent-sync: 확정 게이트의 두 줄 출처"
 assert_eq "$(grep -cF '(B-A 가 표지를 풀기 전의 마지막 출력)' "$FIN")" "1" "인터뷰 끝 B-2: 엔진 줄의 출처"
 assert_eq "$(grep -cF '마지막 질문 재료 출력의 「전문:」' "$FIN")" "1" "인터뷰 끝 B-2: 전문 줄의 출처"
-assert_eq "$(grep -cF '표지를 푸는 펜스보다 먼저 돈' "$PROC")" "1" "절차서 8단계: 두 줄의 출처"
+assert_eq "$(grep -cF '표지를 푸는 펜스보다 먼저 돈 질문 재료 펜스의 마지막 출력에서 받는다' "$PROC")" "1" "절차서 8단계: 두 줄의 출처"
 assert_eq "$(grep -cF '0 이 아닌 코드로 끝나면' "$PROC")" "1" "절차서 8단계: 질문 재료가 실패했을 때의 길"
 assert_eq "$(grep -cF '그 채널의 짧은 줄만' "$PROC")" "1" "절차서 8단계: 경고 없는 문구와 다른 채널 줄이 부딪힐 때"
 for f in "$RB" "$RF"; do

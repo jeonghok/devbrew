@@ -131,7 +131,8 @@ BA="$(win "$FIN" '^#### B-A' '^#### ')"; BR="$(win "$RDS" '^## 5[.] 생성' '^##
 parab() { awk -v m="$2" 'index($0,m)==1{f=1} f&&!NF{exit} f{print}' "$1" | tr '\n' ' ' | tr -s ' '; }
 RISKP="$(parab "$FIN" '   **위험 번호.**')"
 assert_contains "$SA" ' **위험 번호.** payload §5 의 위험 줄마다' "AC25: 「위험 번호」 문단이 Step A 안에 있다"
-for lit in '`- 위험 K<n> — <숨은 가정 | 실패 양식 | 리뷰 참고> …`' '리뷰 참고 순으로 K1 부터 매긴다' \
+# Ruling: 「K1 부터 매긴다」 는 옛 글자 그대로 — 차례 「숨은 가정 · 실패 양식」 을 다른 테스트가 물지 않는다
+for lit in '`- 위험 K<n> — <숨은 가정 | 실패 양식 | 리뷰 참고> …`' '숨은 가정 · 실패 양식 · 리뷰 참고 순으로 K1 부터 매긴다' \
            '다른 줄의 번호를 고치지 않는다.' \
            '다시 쓰지 않는다 — 새로 더하는 위험 줄은 지금까지 나온 가장 큰 K'; do
   assert_contains "$RISKP" "$lit" "AC25: Step A 「위험 번호」 «${lit}»"
@@ -154,9 +155,10 @@ DJ5="$(parab "$RDS" '5. **기록.**')"
 assert_contains "$RDJ" '5. **기록.**' "분해 판단 5 가 roadmap-draft 의 고치기 · 승인 절 안에 있다"
 assert_contains "$DJ5" '폴더 이름은 brief 파일 이름(`<줄기>.md`)에서 끝의 `-context.md`' "분해 판단 5: 로드맵 폴더 이름을 brief 파일 이름에서 도출"
 assert_not_contains "$DJ5" '(brief 와 같은 날짜 · 주제)' "분해 판단 5: 옛 「brief 와 같은 날짜 · 주제」 없음(양성 짝: 위 단언)"
+# Ruling: 「unknown_ids」 줄은 옛 문장 그대로 — 사유 이름과 처리가 문장 두 끝에 있고 다른 테스트가 사유 이름을 물지 않는다
 for lit in '사유가 `unassigned` · `orphans` · `unknown_ids` 이거나 `brief 에서 줄을 찾지 못한 번호` 면' \
-           '배정한 것이다 — 표에서 그 번호를 뺀다' \
-           '그 번호를 brief 에서 찾아 가른다' \
+           '`unknown_ids` 는 표가 brief 에 없는 번호(지운 위험의 K 등)를 배정한 것이다 — 표에서 그 번호를 뺀다.' \
+           '`brief 에서 줄을 찾지 못한 번호` 면 그 번호를 brief 에서 찾아 가른다' \
            '생성기의 빈틈) — 표를 고치지 않고' \
            '결과물을 고치지 않고 `## 되돌아가는 길`'; do
   assert_contains "$BR" "$lit" "AC25: B-R «${lit}»"
@@ -208,7 +210,8 @@ for lit in '`advisories` 가운데 `건너뜀 — ` 으로 시작하는 줄' \
 done
 assert_not_contains "$B2" '「경고 N개」 에는 센다' "F4 AC8: 건너뛴 것을 경고 개수에 더하라는 옛 문장이 없다(양성 짝: 위 「건너뛴 것 <N>개」 짧은 줄)"
 assert_not_contains "$B2" '끄기 스위치가 아니라 모델 판단' "AC23: 재비판 건너뜀 줄에 덧붙이던 옛 문장이 없다(양성 짝: 위 「(경고에도 있다)」 단언)"
-for lit in '다시 짓고 구조 게이트를 다시 돕니다' \
+# Ruling: 첫째는 옛 문장 그대로 — 조건 「적을 참고 항목이 없어도」 와 동작이 문장 두 끝에 있고 다른 테스트가 조건을 물지 않는다
+for lit in '적은 뒤 — 적을 참고 항목이 없어도 — audit §2 의 사건 줄을 상태 파일의 `## audit §2 대기 줄` 블록에서 다시 짓고 구조 게이트를 다시 돕니다.' \
            '`advisories` 는 이 실행의 것입니다' \
            '건너뛸 수 없다」 면 끝 질문을 띄우지 않고'; do
   assert_contains "$BA" "$lit" "F4 AC8: B-A «${lit}»"
@@ -224,7 +227,7 @@ for lit in '지우고 audit §2 를 그 블록에서 다시 짓는다' \
            '열지 않으면 지운 줄을 대기 줄 블록에 그대로 되돌리고' \
            '`[spec-distill] 나눈 일은 건너뛴 리뷰 부품을 돌려야 끝낼 수 있다 — 추가 라운드를 열거나, 나누지 않기로 하면 그렇게 말해 달라.` 를 보이고 턴을 끝낸다.' \
            'brief 가 바뀌면 리뷰를 다시 지난다' \
-           '라운드가 끝나면 Step B 를 B-0 부터'; do
+           '라운드가 끝나면 Step B 를 B-0 부터 다시 돈다'; do
   assert_contains "$BSW" "$lit" "F4 AC14: B-S «${lit}»"
 done
 # 재리뷰 상한이 찬 길의 「추가 라운드 1회 열기」 질문은 B-A 가 표지를 푼 뒤라 질문 재료 펜스를 다시 돌리지 않는다
@@ -250,15 +253,16 @@ assert_not_contains "$B0" '확정-후-진행 옵션(①/②)을 고를 때만 �
 assert_not_contains "$(cat "$FIN")" 'B-1 부재 advisory와 같은 톤' "F4 AC10: ④ 에 끊긴 「B-1 부재 advisory」 가리킴이 없다"
 assert_contains "$B3" '설계(brainstorming)로 넘기지 않는다' "F4 AC10: ④ 의 남은 글은 그대로다(양성 짝: 위 부재 단언)"
 assert_contains "$B3" 'B-1 끝 질문의 「확정하고 끝낸다」 를 통해서만 바뀐다' "F4 AC10: ③ 의 status 변경 경로에 B-1 끝 질문이 든다"
-assert_contains "$B3" '「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 · 나눈 일이면 위험 번호 검사 통과 뒤' "F4 AC10 · AC39: 끝내기 커밋 문장이 B-1 의 때와 커밋 전 위험 번호 검사를 말한다"
+assert_contains "$B3" '「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 · 나눈 일이면 위험 번호 검사 통과 뒤 끝 안내 전' "F4 AC10 · AC39: 끝내기 커밋 문장이 B-1 의 때와 커밋 전 위험 번호 검사를 말한다"
 # 컨텍스트 쌓기는 확정 · 커밋까지(AC5 · AC15 · AC39). 나눈 일의 끝 줄은 로드맵 잡기 줄이다.
 CB_SKILL="$SKI"
 FINT="$(cat "$FIN")"
+# Ruling: 「K1 부터 매긴다」 는 옛 글자 그대로(위 「위험 번호」 단언과 같은 글자)
 for lit in '/spec-distill:roadmap-draft @<결과물 절대경로>' \
            '로드맵 잡기를 같은 턴에 부르지 않고 끝나는 갈래' \
            '「커밋한 뒤 입력하라」 고 알린다' \
            'python3 "$SD/scripts/roadmap_write.py" check --brief' \
-           '리뷰 참고 순으로 K1 부터 매긴다'; do
+           '숨은 가정 · 실패 양식 · 리뷰 참고 순으로 K1 부터 매긴다'; do
   assert_contains "$FINT" "$lit" "finishing «${lit}»"
 done
 assert_not_contains "$FINT" '분해 판단 표가 이 순서로 미리 배정했다' "AC25: 위험 번호 문단에 「분해 판단 표가 미리 배정했다」 가 없다(양성 짝: 위 「K1 부터 매긴다」)"

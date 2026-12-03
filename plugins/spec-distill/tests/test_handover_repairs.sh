@@ -147,7 +147,7 @@ if mutate_fin sub-flat "$FM_TMP"; then
 else no "나갈 길(양성 대조 sub-flat): 변이 자리를 찾지 못했다"; fi
 rm -f "$FM_TMP"
 has "$RB" 'framing 기록의 절 구조가 어긋남' "종료 2 목록: 결과물 리뷰 skill 의 괄호가 절 구조 사유를 댄다"
-has "$RB" '상태 파일을 읽지 못함 · 원자료를 찾았는데 `--raw-audit` 없음 · `--raw-audit` 가' "종료 2 목록: 결과물 리뷰 skill 의 종료 2 사유가 이 차례다 — 상태 파일을 읽지 못함 · 원자료를 찾았는데 --raw-audit 없음 · --raw-audit 가 framing 기록 파일이 아님"
+has "$RB" '상태 파일을 읽지 못함 · 원자료를 찾았는데 `--raw-audit` 없음 · `--raw-audit` 가' "종료 2 목록: 결과물 리뷰 skill 의 종료 2 사유가 이 차례다 — 상태 파일을 읽지 못함 · 원자료를 찾았는데 --raw-audit 없음 · --raw-audit 가 …"
 
 # ── 「있는 것 먼저」 여섯 칸의 자리 ─────────────────────────────────────────
 CB=plugins/spec-distill/skills/context-build/SKILL.md

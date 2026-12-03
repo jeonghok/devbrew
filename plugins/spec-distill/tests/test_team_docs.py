@@ -482,7 +482,7 @@ class RepoFiles(unittest.TestCase):   # R1 AC25 — devbrew 레포의 공통 문
 
     def test_handbook_carries_the_principle(self):
         text = (REPO / L.handbook(self.rd())).read_text(encoding="utf-8")
-        self.assertIn("잘못 쌓인 맥락은 없는 것보다 나쁘다", text)
+        self.assertIn("잘못 쌓인 맥락은 없는 것보다 나쁘다. 이 파일의 줄은 쓰기 전에 지금 확인하고, 틀렸으면 지운다.", text)   # Ruling: 옛 문장 그대로 — 운영 규칙 절반을 다른 테스트가 물지 않는다(틀 쪽은 test_team_files.py)
 
     def test_four_role_docs_with_two_sections(self):
         for role in L.ROLES:

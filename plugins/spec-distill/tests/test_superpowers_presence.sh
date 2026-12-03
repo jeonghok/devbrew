@@ -66,12 +66,13 @@ assert_contains "$absent" "**선택지 셋의 따로 된 끝 질문**을 띄운�
 assert_contains "$absent" "공통 계약(\`proceed-gate.md\` Step B)의 질문이 아니다" "F4 AC10: 그 질문은 공통 계약의 질문이 아니다"
 assert_contains "$absent" "crash·spec-mode fallback **금지**" "finishing.md B-1: crash · spec-mode fallback 금지는 그대로다"
 assert_eq "$(printf '%s\n' "$B1" | grep -c '^        {label: ')" "3" "F4 AC10: 끝 질문의 선택지는 셋이다"
+# Ruling: 「상태 줄」 · 「B-S」 둘은 옛 문장 그대로 — 「경고 줄과 「전문」 줄은 B-2 의 본문 규칙대로」 · 조건 「건너뛴 것을 하라는 말이면」 을 다른 테스트가 물지 않는다
 for lit in '{label: "확정하고 끝낸다 (권장)"' \
            '{label: "확정 목록 수정"' \
            '{label: "brief만 종료"' \
            '두 번 고친 뒤에는 계속할지 묻는다' \
            'B-2 의 게이트 앞 글 목록(리뷰 게이트 결과 · 남은 항목 · 경고 · 건너뛴 것)을 같은 순서 · 같은 규칙으로 보인다.' \
-           '상태 줄도 B-2 와 같은 꼴이다' \
+           '질문의 상태 줄도 B-2 와 같은 꼴이다 — 경고 줄과 「전문」 줄은 B-2 의 본문 규칙대로 싣는다.' \
            '이상 없음>. 전문: <경로>. superpowers 가 없어 다음 단계로 넘기지 않는다.' \
            '(`context-commit`) → 여기서 멈춘다' \
            '다음 단계를 열지 못했다 — 설치한 뒤 새 세션에서' \
@@ -79,7 +80,7 @@ for lit in '{label: "확정하고 끝낸다 (권장)"' \
            'B-2 가 아니라 이 끝 질문을 다시 띄운다' \
            '이어 갈 다음 단계가 없다.` 한 줄을 보이고 같은 질문을 다시 띄운다' \
            'B-3 「나눈 일 — 기타 칸」' \
-           'B-S'; do
+           '건너뛴 것을 하라는 말이면 B-S 로 간다.'; do
   assert_contains "$B1" "$lit" "F4 AC10: B-1 «${lit}»"
 done
 # 나눈 일의 superpowers 없는 끝 질문 — 질문 글과 첫 선택지가 맞고, 정본 넘김 표의 이어 가는 게이트로 센다

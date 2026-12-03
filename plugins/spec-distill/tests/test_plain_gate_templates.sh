@@ -95,11 +95,12 @@ assert_file_grep "$FR" '화면 글은 게이트 앞 글에' "Q4 양의 짝: 저�
 
 # ⑨ 게이트 질문의 경고 줄은 엔진의 상태 줄을 잇는다 — 렌더 첫 줄은 같은 사실의 원문들을 한 줄로 합쳐 사실을 세므로
 #    앞 글에 `advisory[]` 원문을 다시 늘어놓으면 질문의 경고 줄과 앞 글의 줄 수가 갈린다(계획 Q9). 줄바꿈을 접어 잰다.
+#    Ruling: 「늘어놓지 않」 단언은 옛 글자 그대로 — 무엇을(`advisory[]` 원문) 늘어놓지 않는지를 다른 테스트가 물지 않는다.
 for f in "$RS" "$RB" "$FR" "$FIN"; do
   flat="$(tr '\n' ' ' < "$f" | tr -s ' ')"
   assert_eq "$(printf '%s' "$flat" | grep -oF '짧은 줄을 이은 것이다' | wc -l | tr -d ' ')" "1" \
     "Q9: $(basename "$(dirname "$f")") 가 질문의 경고 줄을 엔진의 상태 줄과 다른 채널의 짧은 줄을 이은 것으로 정한다"
-  assert_eq "$(printf '%s' "$flat" | grep -oF '다시 늘어놓지 않' | wc -l | tr -d ' ')" "1" \
+  assert_eq "$(printf '%s' "$flat" | grep -oF '`advisory[]` 원문을 다시 늘어놓지 않' | wc -l | tr -d ' ')" "1" \
     "Q9: $(basename "$(dirname "$f")") 가 앞 글에 advisory 원문을 다시 늘어놓지 않는다고 적는다"
 done
 
@@ -123,7 +124,7 @@ assert_eq "$(cnt "$F_RD" "첫 호출 **앞 글**에 한 번 쓴다. 질문은 �
 PGBODY='결정 하나, 경고 줄 하나'
 PGREF='정본(`proceed-gate.md`)의 본문 규칙대로'
 assert_eq "$(cnt "$F_PG" "$PGBODY")" "1" "I1: 정본(proceed-gate.md)에 승인 게이트의 질문 본문 규칙이 한 번 있다"
-assert_eq "$(cnt "$F_PG" "위 표의 얻음 · 내줌 꼴이다. 머리글은")" "1" "I1: 정본의 본문 규칙이 선택지 설명을 표로 가리키고 머리글 문장으로 이어진다"
+assert_eq "$(cnt "$F_PG" "선택지 넷의 설명은 위 표의 얻음 · 내줌 꼴이다. 머리글은")" "1" "I1: 정본의 본문 규칙이 선택지 설명을 표로 가리키고 머리글 문장으로 이어진다"   # Ruling: 옛 글자 그대로 — 「선택지 넷의 설명은」 을 다른 테스트가 물지 않는다
 assert_eq "$(cnt "$F_RS" "읽지 않은 채 쓰지 않는다. ${S1}")" "0" "I1: spec-review 승인 게이트 문단에 라운드 게이트 문장이 들어가지 않는다"
 assert_eq "$(cnt "$F_RS" "승인 게이트 질문의 본문은 ${PGREF} 싣는다.")" "1" "I1: spec-review 승인 게이트 문단이 정본의 본문 규칙을 가리킨다"
 assert_eq "$(cnt "$F_RB" "$PGREF")" "1" "I1: reviewing-brief Step B 문단이 정본의 본문 규칙을 가리킨다"

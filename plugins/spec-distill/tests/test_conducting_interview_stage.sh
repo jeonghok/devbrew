@@ -219,7 +219,8 @@ grep -qE '임의 변경.*금지' <<<"$bh_bs" \
 for w in 1 2; do
   wv="b3_opt${w}"; win="${!wv}"
   if [[ -z "$win" ]]; then no "AC4(next-session): B-3 옵션 ${w} 창이 비었다 — 아래 단언이 공허하다"; continue; fi
-  for n in '다음 세션 줄' '턴 종료(STOP)' '`brainstorming`을 호출하지 말 것' '다음 턴' '사용자 트리거'; do
+  # Ruling: 셋째는 옛 글자 그대로 — 「같은 턴에서」 를 다른 테스트가 물지 않는다
+  for n in '다음 세션 줄' '턴 종료(STOP)' '같은 턴에서 `brainstorming`을 호출하지 말 것' '다음 턴' '사용자 트리거'; do
     grep -qF "$n" <<<"$win" && ok "AC4(next-session): B-3 옵션 ${w} 창에 ${n}" || no "AC4(next-session): B-3 옵션 ${w} 창에 ${n} 이 없다"
   done
   grep -qF '바로' <<<"$win" && no "AC4(next-session): B-3 옵션 ${w} 창에 「바로」 진행이 남았다" || ok "AC4(next-session): B-3 옵션 ${w} 창에 「바로」 진행이 없다"
@@ -341,9 +342,9 @@ mig_flat="$(tr '\n' ' ' <<<"$mig_block" | tr -s ' ')"
 grep -qF '`research_dispatches.open_researcher` · `research_limit` · `saturation_limit` · `research_log` · `research_log[].batch`' <<<"$mig_flat" \
   && ok "R10/state: migration 절의 「이 릴리스가 바꾼 키」가 새 장치 칸 · 묶음 번호를 이름으로 댄다" \
   || no "R10/state: migration 절의 「이 릴리스가 바꾼 키」 열거가 open_researcher · batch 를 빠뜨렸다"
-grep -qF ': <k>` 는 `research_dispatches.coverage_mapper: <k>' <<<"$mig_flat" \
+grep -qF 'coverage_mapper_dispatches: <k>` 는 `research_dispatches.coverage_mapper: <k>' <<<"$mig_flat" \
   && ok "R1/state: 이월 — coverage_mapper_dispatches 값 보존" || no "R1/state: coverage_mapper_dispatches 이월 규칙 부재 — 상한 계수가 0 으로 되돌아간다"
-grep -qF ': <k>` 는 `research_dispatches.blind_spot_prober: <k>' <<<"$mig_flat" \
+grep -qF 'blind_spot_dispatches: <k>` 는 `research_dispatches.blind_spot_prober: <k>' <<<"$mig_flat" \
   && ok "R1/state: 이월 — blind_spot_dispatches 값 보존" || no "R1/state: blind_spot_dispatches 이월 규칙 부재"
 grep -qF 'true` 가 있으면 `research_dispatches.blind_spot_prober: 1' <<<"$mig_flat" \
   && ok "R1/state: 이월 — 더 옛 키 true → 1" || no "R1/state: blind_spot_dispatched 이월 규칙 부재"
@@ -493,12 +494,13 @@ nd_line="$(awk '/^### 다음 결정$/{getline; print; exit}' <<<"$round_block")"
   && ok "AC13: 라운드 규약 «다음 결정» 템플릿 줄이 OQ<n>: 으로 시작한다 (발급 자리)" \
   || no "AC13: «다음 결정» 템플릿 줄에 OQ<n> 자리가 없다 — open_decisions 가 비고 조사 축이 조용히 공허해진다: «${nd_line}»"
 # 발급 규칙이 템플릿과 모순하지 않는다 — 새 결정은 새 번호, 이어가는 결정은 기존 번호.
-tr '\n' ' ' < "$SKILL" | tr -s ' ' | grep -qF '이어가는 결정이면 기존 번호' \
+# Ruling: 옛 문장 그대로 — 「새 결정이면 새 번호」 는 문장의 다른 끝에 있고 다른 테스트가 물지 않는다
+tr '\n' ' ' < "$SKILL" | tr -s ' ' | grep -qF '새 결정이면 새 번호 — 순증, 컨텍스트 쌓기 안에서만 유일 — 이어가는 결정이면 기존 번호' \
   && ok "AC13: OQ<n> 발급 — 새 결정은 새 번호 · 이어가는 결정은 기존 번호" \
   || no "AC13: OQ<n> 발급 규칙이 없거나 뒤집혔다 — 이어가는 결정에 새 번호를 주면 같은 결정이 둘로 갈린다"
 grep -qF '1회다. 기본은 질문 1개' <<<"$round_flat" \
   && ok "AC3: 라운드마다 AskUserQuestion 1회 · 기본 질문 1개" || no "AC3: 질문 1개 규칙 부재"
-grep -qF '라벨 끝에 `(권장)` 을 단다' <<<"$round_flat" \
+grep -qF '첫 선택지에 두고 그 라벨 끝에 `(권장)` 을 단다' <<<"$round_flat" \
   && ok "AC3: 첫 선택지가 추천 (권장)" || no "AC3: 추천 첫 선택지 규칙 부재"
 grep -qF '모든 선택지 설명을 「얻음: … · 내줌: …」 한 줄로' <<<"$round_flat" \
   && ok "AC3: description = 얻음 · 내줌 한 줄" || no "AC3: description 규칙 부재"
@@ -677,7 +679,7 @@ close_flat="$(tr '\n' ' ' <<<"$close_block" | tr -s ' ')"
 # 한정어 «그 차원에 관한» 을 문구째 잡는다 — 어느 S 로 닫혔는지 보는 게이트가 없어(설계
 # 2026-09-10-remove-depth-audit OQ2 = SKILL.md 가 «spec OQ6» 이라 부르는 한계) 이 산문이
 # 유일한 방어선이고, 한정어가 빠지면 아무 S 나 인용해 닫는 것이 규칙상 허용된다.
-{ [[ -n "$close_block" ]] && grep -qF '그 차원에 관한 질문에 사용자가 답한 S' <<<"$close_flat"; } \
+{ [[ -n "$close_block" ]] && grep -qF '그 차원에 관한 질문에 사용자가 답한 S 를 근거로만 닫는다' <<<"$close_flat"; } \
   && ok "AC4/G2: «차원은 그 차원에 관한 질문에 사용자가 답한 S 를 근거로만 닫는다»" \
   || no "AC4/G2: 닫힘 규칙(한정어 «그 차원에 관한» 포함) 부재"
 grep -qE '횟수[^.]{0,30}닫힘 근거가 아니' <<<"$close_flat" \
@@ -810,12 +812,13 @@ grep -qF '유지 / 보완 / 전환 / 보류' <<<"$r3_block" \
 # (예: 「… 이 아니라 …」), 리터럴 밖의 변경, 동의어로 바꿔 쓴 규칙은 못 잡는다. 부재 락은 R3 블록 안의 괄호형
 # `(Recommended)`·`(권장)` 두 리터럴만 본다. 어느 락도 모델이 실제로 라벨을 그렇게 붙이는지는 재지 않는다.
 steelman_q="$(grep -m1 '^- \*\*질문\*\*' <<<"$r3_block")"
+# Ruling: 「재검토 사유 없음」 줄은 옛 문장 그대로 — 조건 앞 절반 「builder 추천이 switched 이고」 를 다른 테스트가 물지 않는다
 for lit in \
   '추천을 첫 자리로 옮기지 않는다' \
   'builder 가 추천한 선택지 라벨 뒤에 `(builder 추천)`' \
   'orchestrator 판정 선택지 라벨 뒤에 `(orchestrator 추천)`' \
   '같은 선택지면 `(builder·orchestrator 추천)` 하나만' \
-  '`재검토 사유 없음` 이면 전환 라벨은 `(builder 추천 · 전제 충돌 없음)`' \
+  'builder 추천이 switched 이고 Step 2.5 가 `재검토 사유 없음` 이면 전환 라벨은 `(builder 추천 · 전제 충돌 없음)`' \
   '접미사는 붙이지 않는다' \
   'builder 의 kept / refined / switched 는 유지 / 보완 / 전환이다'; do
   grep -qF "$lit" <<<"$steelman_q" && ok "R3 추천 표시 질문 줄: $lit" \
@@ -1425,9 +1428,10 @@ for pair in "D6:$i2_d6" "prober:$i2_prober" "steelman(R3):$i2_r3" "repo:$i2_repo
     || no "AC10(산출자·포인터): ${lbl} 절이 비었거나 admit 포인터가 없다"
 done
 # AC20 — D6 의무의 내용과 극성. 포인터만 물면 「repo_claims 를 산출하지 않는다」로 뒤집어도 통과한다.
-for lit in '`repo_claims` 를 산출해 V1 을 태운다' \
-           '「인과 추정」은 대상이 아니다' \
-           '이 의무는 미발동이고'; do
+# Ruling: 앞 둘은 옛 문장 그대로 — 「레포로 확인 가능한 항목마다」 · 「사용자만 답할 수 있는 것」 을 다른 테스트가 물지 않는다
+for lit in '**레포로 확인 가능한 항목마다** `repo_claims` 를 산출해 V1 을 태운다' \
+           '「사용자만 답할 수 있는 것」과 「인과 추정」은 대상이 아니다' \
+           '미발동이고, 그 사실을 audit §5 에 한 줄로 공시한다'; do
   grep -qF -- "$lit" <<<"$i2_d6" && ok "AC20(D6): «${lit}»" || no "AC20(D6): 의무 문구 «${lit}» 부재 또는 반전"
 done
 grep -qF '그 차원은 레포 주장의 처분 S 로 닫고' <<<"$c43_flat" \

@@ -117,8 +117,9 @@ framing_fails() {
     has "$s2" '  - 내가 읽은 것: 「<풀이 문장>」 — <고름 | 고르지 않음>'
   } || echo tpl_answer_mark
   if [ "$si" = "$SI" ]; then sij="$R_sij"; else extract_si "$si"; fi
+  # seed 입력 규약 쪽의 넘기는 곳(다음 세션의 첫 턴)은 아래 si1 변이 바늘이 문다
   {
-    has "$(cat "$st")" '모델이 줄인 글이다. 사용자의 말은 기록 파일(audit)의 원자료다' &&
+    has "$(cat "$st")" '다음 세션의 첫 턴에 넘기는, 모델이 줄인 글이다. 사용자의 말은 기록 파일(audit)의 원자료다' &&
     has "$(cat "$si")" '모델이 줄인 글**이다. 사용자의 말은 seed 옆 기록 파일(audit)의 원자료다' &&
     ! has "$sij" '사용자가 확정한 메시지' &&
     ! has "$sij" '그것이 이 세션의 최초 사용자 발화다'
