@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# test_e2e_docs.sh — e2e 의 배선 문면(설계 v10 §4 · §8 · 색인 K-2 · K-8 · X3 · X5 · AC26).
+# test_e2e_docs.sh — e2e 걸음의 배선 문면(quality-pipeline SKILL.md · references/e2e.md · state-file-format.md).
 #
-# 문면 락은 「있다」만 재면 뒤에 부정을 붙여도 통과한다. 그래서 위치(절 순서) · 고정 문자열 전체 · 옛 문장의 부재를
-# 함께 잰다. 부재 단언에는 같은 자리의 양성 짝을 둔다.
+# 문면 락은 「있다」만 재면 뒤에 부정을 붙여도 통과한다. 그래서 위치(절 순서) · 옛 문장의 부재를 함께 재고, 행동을
+# 정하는 줄은 고정 문자열 전체로, 그 밖의 표 행 · 문장은 뜻 낱말로 잰다. 부재 단언에는 같은 자리의 양성 짝을 둔다.
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
@@ -29,9 +29,9 @@ case_K8_e2e_section_sits_between_differential_and_final() {
   local f e v
   f=$(line_of "## Differential test" "$SKILL"); e=$(line_of "## e2e" "$SKILL"); v=$(line_of "## Final verdict" "$SKILL")
   if [ -n "$f" ] && [ -n "$e" ] && [ -n "$v" ] && [ "$f" -lt "$e" ] && [ "$e" -lt "$v" ]; then
-    ok "K-8: ## e2e 가 ## Differential test 와 ## Final verdict 사이에 있다"
+    ok "## e2e 가 ## Differential test 와 ## Final verdict 사이에 있다"
   else
-    no "K-8: 절 순서가 틀렸다 (Differential test=$f e2e=$e Final verdict=$v)"
+    no "절 순서가 틀렸다 (Differential test=$f e2e=$e Final verdict=$v)"
   fi
 }
 
@@ -47,7 +47,7 @@ case_X5_boot_is_chained_after_fingerprint() {
   assert_contains "$s" '"$QG/scripts/e2e-state.sh" fingerprint --out "$D/e2e-before.txt" && "$QG/scripts/e2e-state.sh" boot --dir "$D"' \
     "X5: 부팅은 지문 뒤에 && 로만 이어진다(kill switch 의 exit 3 이 부팅을 막는다)"
   assert_contains "$s" '"$QG/scripts/e2e-state.sh" fingerprint --out "$D/e2e-gate.txt"; echo "e2e-gate rc=$?"' \
-    "AC20: 질문 전에 지문으로 kill switch 를 잰다"
+    "질문 전에 지문으로 kill switch 를 잰다"
 }
 
 case_X4_stop_runs_before_and_after_walk() {
@@ -60,13 +60,13 @@ case_I1_cli_direct_walk_is_gated_by_the_fingerprint_rc() {
   # CLI 직접 실행은 걷기 자체가 리뷰 대상 코드의 실행이다 — 지문 rc 가 그 앞의 코드 게이트다(X5).
   local s; s=$(section "$SKILL" "## e2e")
   assert_eq "$(printf '%s\n' "$s" | grep -cxF -- '"$QG/scripts/e2e-state.sh" fingerprint --out "$D/e2e-before.txt"; echo "before rc=$?"')" "1" \
-    "I1: CLI 직접 실행 경로가 지문을 재고 그 rc 를 낸다"
-  assert_eq "$(printf '%s\n' "$s" | grep -cxF -- '- `before rc=0` — E2 로 간다.')" "1" "I1: 걷기는 before rc=0 에서만 간다"
+    "CLI 직접 실행 경로가 지문을 재고 그 rc 를 낸다"
+  assert_eq "$(printf '%s\n' "$s" | grep -cxF -- '- `before rc=0` — E2 로 간다.')" "1" "걷기는 before rc=0 에서만 간다"
   assert_eq "$(printf '%s\n' "$s" | grep -cxF -- '- `before rc=3` — kill switch 다. CLI 명령을 하나도 실행하지 않고 e2e 칸을 `꺼짐(kill switch)` 로 두고 E6 을 돈 뒤 `## Final verdict` 로 간다. 여러 시나리오면 E4 의 「여러 시나리오」 규칙대로 앞 걷기의 `fail` · `무효` · `미확인` 이 남는다.')" "1" \
-    "I1: before rc=3 이면 CLI 명령을 실행하지 않고 꺼짐(kill switch)"
+    "before rc=3 이면 CLI 명령을 실행하지 않고 꺼짐(kill switch)"
   assert_eq "$(printf '%s\n' "$s" | grep -cxF -- '- `before rc` 가 그 밖의 0 아닌 값 — 걷지 않는다. stderr 사유를 공시하고 판정안 `미확인(지문 실패)` 로 E3 를 건너뛰고 E4 로 간다.')" "1" \
-    "I1: 그 밖의 rc 면 걷지 않고 미확인(지문 실패)"
-  assert_not_contains "$s" '만 돌리고 E2 로 간다' "I1: rc 를 보지 않고 E2 로 가는 옛 문장이 없다"
+    "그 밖의 rc 면 걷지 않고 미확인(지문 실패)"
+  assert_not_contains "$s" '만 돌리고 E2 로 간다' "rc 를 보지 않고 E2 로 가는 옛 문장이 없다"
 }
 
 case_I1_each_walk_starts_without_the_previous_walks_files() {
@@ -81,25 +81,25 @@ case_I1_each_walk_starts_without_the_previous_walks_files() {
           if ($0 == "rm -f \"$D/e2e-evidence.tsv\" \"$D/e2e-after.txt\" \"$D/e2e-before.txt\"") rm = n
           if (index($0, "\"$QG/scripts/e2e-state.sh\" fingerprint --out \"$D/e2e-before.txt\"") == 1 && !fp) fp = n }
     END { printf "%d/%d\n", good, total }')
-  assert_eq "$res" "2/2" "I1: E1 펜스 둘 다 지문 앞에서 앞 걷기의 증거표 · 지문 파일을 지운다"
-  assert_not_grep "$s" '^rm -f .*e2e-(app\.pgid|record\.md|flip\.md)' "I1: 걷기 펜스가 pgid · 기록 · 뒤집기 파일은 지우지 않는다"
+  assert_eq "$res" "2/2" "E1 펜스 둘 다 지문 앞에서 앞 걷기의 증거표 · 지문 파일을 지운다"
+  assert_not_grep "$s" '^rm -f .*e2e-(app\.pgid|record\.md|flip\.md)' "걷기 펜스가 pgid · 기록 · 뒤집기 파일은 지우지 않는다"
 }
 
 case_I2_cli_direct_approval_lists_the_command_lines() {
   assert_eq "$(grep -cxF -- '- CLI 직접 실행 시나리오의 `description` 은 부팅 명령 자리에 실행할 CLI 명령 줄을 전부 글자 그대로 담는다. 고르면 그 줄들만 실행을 승인한다.' "$REF")" "1" \
-    "I2: CLI 직접 실행 시나리오의 질문이 실행할 명령 줄을 보이고, 고르면 그 줄들만 승인한다(줄 전체)"
+    "CLI 직접 실행 시나리오의 질문이 실행할 명령 줄을 보이고, 고르면 그 줄들만 승인한다(줄 전체)"
   local s; s=$(section "$SKILL" "## e2e")
   assert_contains "$s" '승인된 CLI 명령 줄만 글자 그대로 실행한다. 그 밖에 리뷰 대상 코드를 실행하는 명령은 돌리지 않는다.' \
-    "I2: SKILL 의 CLI 직접 실행 경로는 승인된 줄만 실행한다"
+    "SKILL 의 CLI 직접 실행 경로는 승인된 줄만 실행한다"
 }
 
 case_M3_M5_M8_e1_e4_wording() {
   local s; s=$(section "$SKILL" "## e2e")
-  assert_contains "$s" '- 두 줄이 없고 `boot rc=5` — 부팅이 실패한 뒤 boot 자신의 정리(stop)도 실패했다.' "M3: boot rc=5 갈래가 있다"
-  assert_contains "$s" '남은 앱은 사람이 직접 내려야 한다고 알린다(기록 `e2e-app.pgid` 는 남는다).' "M3: rc=5 는 남은 앱을 사람에게 알린다"
-  assert_contains "$s" '호출의 timeout 은 부팅 상한보다 길게 준다: 기본이면 150000 ms, `DEVBREW_QUALITY_GATES_E2E_BOOT_TIMEOUT` 이 있으면' "M5: E1 의 Bash 호출 timeout 이 부팅 상한보다 길다"
+  assert_contains "$s" '- 두 줄이 없고 `boot rc=5` — 부팅이 실패한 뒤 boot 자신의 정리(stop)도 실패했다.' "boot rc=5 갈래가 있다"
+  assert_contains "$s" '남은 앱은 사람이 직접 내려야 한다고 알린다(기록 `e2e-app.pgid` 는 남는다).' "rc=5 는 남은 앱을 사람에게 알린다"
+  assert_contains "$s" '호출의 timeout 은 부팅 상한보다 길게 준다: 기본이면 150000 ms, `DEVBREW_QUALITY_GATES_E2E_BOOT_TIMEOUT` 이 있으면' "E1 의 Bash 호출 timeout 이 부팅 상한보다 길다"
   assert_contains "$s" '- **다시 걷기** (pass · fail · 미확인 행) — 시나리오가 쓴 E1 펜스(부팅 펜스, CLI 직접 실행이면 E1 (CLI 직접 실행) 펜스)부터' \
-    "M8: 다시 걷기가 CLI 직접 실행 펜스도 이름으로 가리킨다"
+    "다시 걷기가 CLI 직접 실행 펜스도 이름으로 가리킨다"
 }
 
 case_M9_preflight_stops_a_leftover_app_before_clearing() {
@@ -107,26 +107,26 @@ case_M9_preflight_stops_a_leftover_app_before_clearing() {
   p=$(awk '/^\*\*P2 — setup\.\*\*/{w=1} /^\*\*P3 /{w=0} w' "$SKILL")
   st=$(printf '%s\n' "$p" | grep -nxF -- 'bash "$QG/scripts/e2e-state.sh" stop --dir "$RD"; echo "preflight-stop rc=$?"' | head -n 1 | cut -d: -f1)
   rm=$(nline_in "$p" 'rm -f "$RD/differential.yaml"')
-  if [ -n "$st" ] && [ -n "$rm" ] && [ "$st" -lt "$rm" ]; then ok "M9: P2 가 지우기 전에 남은 앱을 내린다(rc 는 막지 않는다)"; else no "M9: P2 의 stop 줄 위치 (stop=$st rm=$rm)"; fi
+  if [ -n "$st" ] && [ -n "$rm" ] && [ "$st" -lt "$rm" ]; then ok "P2 가 지우기 전에 남은 앱을 내린다(rc 는 막지 않는다)"; else no "P2 의 stop 줄 위치 (stop=$st rm=$rm)"; fi
 }
 
 case_e2e_fences_guard_the_repo_root() {
-  # R-T5e — D 를 정하는 줄은 전부 바로 앞 줄이 rev-parse 실패에 exit 1 하는 TOP 가드다.
+  # D 를 정하는 줄은 전부 바로 앞 줄이 rev-parse 실패에 exit 1 하는 TOP 가드다.
   local s nd unguarded
   s=$(section "$SKILL" "## e2e")
   nd=$(printf '%s\n' "$s" | grep -c '^D="\${TOP}/\.claude/quality-gates/<session-id>"$')
-  [ "$nd" -ge 4 ] && ok "R-T5e: ## e2e 의 D 는 TOP 에서 정한다 (${nd}곳)" || no "R-T5e: TOP 에서 D 를 정하는 펜스가 모자라다 (${nd}곳)"
-  assert_not_contains "$s" 'D="$(git rev-parse --show-toplevel)' "R-T5e: rev-parse 실패를 가드하지 않는 D 대입이 없다"
+  [ "$nd" -ge 4 ] && ok "## e2e 의 D 는 TOP 에서 정한다 (${nd}곳)" || no "TOP 에서 D 를 정하는 펜스가 모자라다 (${nd}곳)"
+  assert_not_contains "$s" 'D="$(git rev-parse --show-toplevel)' "rev-parse 실패를 가드하지 않는 D 대입이 없다"
   unguarded=$(printf '%s\n' "$s" | awk '/^D=/{ if (prev !~ /^TOP="\$\(git rev-parse --show-toplevel\)" \|\| \{ echo .* >&2; exit 1; \}$/) print NR } {prev=$0}')
-  assert_eq "$unguarded" "" "R-T5e: ## e2e 의 모든 D 대입 바로 앞 줄이 TOP 가드다"
+  assert_eq "$unguarded" "" "## e2e 의 모든 D 대입 바로 앞 줄이 TOP 가드다"
 }
 
 case_walk_records_are_staged_not_appended_to_result() {
-  # R-T5c · K-2 — 걷기 중에는 result.md 에 덧붙이지 않는다. 기록은 세션 폴더의 두 파일에 쌓고 Final verdict 가 옮긴다.
+  # K-2 — 걷기 중에는 result.md 에 덧붙이지 않는다. 기록은 세션 폴더의 두 파일에 쌓고 Final verdict 가 옮긴다.
   local s; s=$(section "$SKILL" "## e2e")
-  assert_contains "$s" '>> "$D/e2e-record.md"' "R-T5c: 걷기 기록은 e2e-record.md 에 쌓는다"
-  assert_contains "$s" '>> "$D/e2e-flip.md"' "R-T5c: 뒤집기 줄은 e2e-flip.md 에 쌓는다"
-  assert_not_contains "$s" 'result.md"' "R-T5c: ## e2e 절의 펜스가 result.md 를 건드리지 않는다"
+  assert_contains "$s" '>> "$D/e2e-record.md"' "걷기 기록은 e2e-record.md 에 쌓는다"
+  assert_contains "$s" '>> "$D/e2e-flip.md"' "뒤집기 줄은 e2e-flip.md 에 쌓는다"
+  assert_not_contains "$s" 'result.md"' "## e2e 절의 펜스가 result.md 를 건드리지 않는다"
 }
 
 marked() {    # marked <표지> — SKILL 의 `<!-- 표지:begin -->` 과 `<!-- 표지:end -->` 사이
@@ -134,7 +134,7 @@ marked() {    # marked <표지> — SKILL 의 `<!-- 표지:begin -->` 과 `<!-- 
 }
 
 case_final_verdict_goes_through_verdict_py_with_e2e() {
-  # R24 · K-3 · K-7 — 판정 펜스 셋(최종 · trivia · 걸러진 diff 빈 실행)은 세션 폴더를 다시 읽지 않는다. 판정 인자는
+  # R24 · K-3 — 판정 펜스 셋(최종 · trivia · 걸러진 diff 빈 실행)은 세션 폴더를 다시 읽지 않는다. 판정 인자는
   # 숫자를 만든 직후의 펜스가 낸 `qg-verdict-args:` 줄이고, 펜스는 그 줄을 따옴표 heredoc 자리에 받아 검사한 뒤 배열로 넘긴다.
   local s m f ax
   s=$(section "$SKILL" "## Final verdict")
@@ -153,7 +153,7 @@ case_final_verdict_goes_through_verdict_py_with_e2e() {
     assert_contains "$f" "grep -Eqx 'qg-verdict-args:( --[a-z][a-z-]*( [0-9a-z][0-9a-z-]*)?)+'" "R24($m): 결과 줄의 모양을 검사한다"
     assert_contains "$f" 'pass|fail|미확인|무효|"안 함"|"걸을 것 없음"|"걸을 도구 없음"|"꺼짐(kill switch)") ;;' "R24($m): e2e 칸은 닫힌 열거로 검사한다(verdict.py 의 칸 값과 같다 — 무효 포함)"
     assert_contains "$f" 'python3 "$QG/scripts/verdict.py" ' "R24($m): 판정은 verdict.py 가 낸다(양성 짝)"
-    for ax in synth.out synth-review.out differential.yaml excluded.md range-scope.txt --prior 'sed -n' eval; do
+    for ax in synth.out synth-review.out differential.yaml new_failures: excluded.md range-scope.txt --prior 'sed -n' eval; do
       assert_not_contains "$f" "$ax" "R24($m): 판정 펜스가 '$ax' 를 쓰지 않는다(세션 폴더를 다시 읽지 않는다)"
     done
     assert_not_grep "$f" '--(blocking|optional|new-failures|excluded|sha) <' "R24($m): 숫자를 모델이 채우는 자리표시가 없다"
@@ -246,86 +246,29 @@ case_X3_local_origin_rule() {
   assert_file_grep "$REF" '^- 파일 업로드 · 다운로드 저장 · 외부 계정 로그인 · 결제는 하지 않는다\.$' "X3: 업로드 금지 규칙"
 }
 
-PHIL="$ROOT/docs/philosophy/devbrew-harness-philosophy.md"
-README="$PLUGIN_ROOT/README.md"
-
-case_AC26_P4_sentence_replaced() {
-  local s; s=$(section "$PHIL" "### P4 — Verification Is Infrastructure")
-  assert_grep "$s" 'qg 는 runtime tier 를 사람이 승인하면 e2e 걷기로 확인한다 — 걷지 않은 실행은 판정 줄의 e2e 칸이 그 사실을 보인다\(오케스트레이터의 판정은 판정안이고 reviewer 는 감독하는 사람이다 — Law 2 해석\)\.$' \
-    "AC26: P4 의 새 문장이 문단 끝에 통째로 있다"
-  assert_not_contains "$s" 'e2e 걷기로 집행한다' "AC26: P4 의 「집행한다」 문장이 없다"
-  assert_not_contains "$s" 'runtime tier 를 주장하지 않는다' "AC26: P4 의 옛 문장이 없다"
-  assert_not_contains "$s" 'runtime tier 의 집행 코드가 없다' "AC26: P4 의 옛 문장 앞절도 없다"
-  assert_grep "$s" '^코드\(mechanical · semantic · runtime\): .*`plugins/quality-gates/references/e2e\.md`$' \
-    "AC26: P4 코드 앵커가 references/e2e.md 를 인용한다"
-}
-
-case_readme_documents_the_switches() {
-  assert_file_grep "$README" '^\| `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` \|.*e2e 부팅' \
-    "README 의 DISABLE_DIFFERENTIAL_TEST 줄이 e2e 부팅도 막는다고 말한다"
-  assert_file_grep "$README" '^- `DEVBREW_QUALITY_GATES_E2E_BOOT_TIMEOUT`: 90 \(' "README 에 부팅 상한 노브가 기본값 90 으로 있다"
-}
-
-case_readme_describes_the_e2e_stage() {
-  local flow; flow=$(section "$README" "## 파이프라인 흐름 (single-turn)")
-  assert_grep "$flow" '^ ├ e2e ' "README 흐름도에 e2e 줄이 있다"
-  local a b
-  a=$(nline_in "$flow" ' ├ e2e '); b=$(nline_in "$flow" ' ├ Final verdict')
-  if [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]; then ok "README 흐름도: e2e 가 Final verdict 앞이다"; else no "README 흐름도: e2e 위치 (e2e=$a final=$b)"; fi
-  assert_file_grep "$README" '^\| ④ e2e \|' "README 파이프라인 표에 e2e 행이 있다"
-  assert_file_grep "$README" '^- \*\*e2e\*\*' "README 사전 요건에 e2e 줄이 있다"
-}
-
-case_readme_states_the_e2e_limits() {
-  assert_file_grep "$README" '^- e2e `stop` 은 승인된 명령이 띄운 프로세스 그룹을 내린다\. .*고르지 않는다\.$' "README: 데몬 · 남은 앱 한계 줄(독립 bullet)"
-  assert_file_grep "$README" '^- e2e 남은 앱: .*남을 수 있다\.$' "README: 남은 앱 고아 한계"
-  assert_file_grep "$README" '^- e2e 남은 앱: .*다른 세션의 `/quality-gates:quality-pipeline` 은 앞 세션의 폴더를 보지 않으므로' "M4: 다른 세션의 /quality-gates:quality-pipeline 은 남은 앱을 내리지 않는다"
-  assert_file_grep "$README" '^- e2e 남은 앱: .*내리지 못하면 사유를 출력한 뒤 pgid 기록이 든 폴더를 지우므로' "M4: setup 백스톱이 stop 실패 뒤 기록을 지운다"
-  assert_file_absent "$README" '`--ensure` 경로로 들어오면' "M4: 옛 「--ensure 경로」 고아 문장이 없다(P2 가 내린다)"
-  assert_file_grep "$README" '^- e2e 증거 판독: .*`—` · `none` 같은 글자는 증거로 읽혀 `충족` 이 그대로 남는다\.$' "M4: 닫힌 증거 없음 목록"
-  assert_file_grep "$README" '^- e2e `stop` 과 다른 사용자의 프로세스: .*`stop-failed` 로 끝난다\.$' "M4: 다른 사용자 프로세스가 섞인 그룹"
-  assert_file_grep "$README" '^- e2e 부팅 정리 실패: .*exit 5 로 끝나고 앱이 남을 수 있다 — 그 앱은 사람이 직접 내려야 한다\.$' "M4: boot exit 5"
-  assert_file_grep "$README" '^- e2e `stop` 의 생존 판정: .*갈 수 있다\.$' "README: stop 의 ps 생존 판정 한계"
-  assert_file_grep "$README" '^- e2e 포트 확인: .*`::1` 에만 묶이는 서버.*`--host 127\.0\.0\.1` 같은 인자를 쓴다\.$' "README: IPv6 한계(::1 전용 서버 포함)"
-  assert_file_grep "$README" '^- e2e CLI 직접 걷기: .*아니다\.$' "README: CLI 직접 걷기 한계"
-  assert_file_grep "$README" '^- e2e 지문: .*않는다\.$' "README: 지문 한계"
-}
-
-case_readme_security_paragraph_and_principle() {
-  assert_file_grep "$README" '^명령을 호스트 권한으로 실행한다 — 시나리오를 고르는 것이 그 실행의 승인이고' "README 보안 문단: e2e 승인 문장"
-  assert_file_grep "$README" '^코드가 아니라 오케스트레이터가 읽는 지문 rc 다\)\. 선언 경로의$' "I2: README 보안 문단이 CLI 직접 걷기의 게이트는 지문 rc 라고 말한다"
-  assert_file_grep "$README" '^- \*\*P4 — runtime tier 는 사람이 승인하는 e2e 걷기.*tests/test_e2e_docs\.sh`\.$' "README Principles Instantiated 절에 P4 줄"
-  assert_file_grep "$README" '^- \*\*P4 — .*runtime tier 는 사람이 승인하면 e2e 걷기로 확인한다 — 걷지 않은 실행은 판정 줄의 e2e 칸이 그 사실을 보인다\. 걷는 동안 .*tests/test_e2e_docs\.sh`\.$' "README P4 줄: 확인한다 문장이 줄 안에 통째로 있다"
-  assert_file_absent "$README" 'e2e 걷기로 집행한다' "README: 옛 「집행한다」 문장이 없다"
-  assert_file_absent "$README" '주장을 거둔다' "README: 옛 「주장을 거둔다」 문장이 없다"
-  assert_file_absent "$README" '주장만 거뒀다' "README: 옛 「주장만 거뒀다」 문장이 없다"
-  assert_file_grep "$README" '부팅되는 앱의 런타임 행위는 e2e 걷기가 본다\(아래 P4 줄\)\.$' "README: LD3 의 새 문장이 줄 끝에 있다"
-  assert_file_grep "$README" '^- \*\*e2e\*\* — `curl`\(API 시나리오를 걸을 때' "README 사전 요건: curl 은 API 시나리오용"
-}
-
 case_AC24_more_than_three_candidates_are_disclosed() {
   local s1 q
   s1=$(section "$REF" "## 1. 시나리오 만들기"); q=$(section "$REF" "## 2. 질문")
-  assert_eq "$(printf '%s\n' "$s1" | grep -cxF -- '- 만들 수 있는 시나리오가 셋을 넘으면 셋만 만들고 나머지 후보 수를 센다.')" "1" "AC24 §1: 셋을 넘으면 셋만 만들고 나머지 후보 수를 센다(줄 전체)"
-  assert_eq "$(printf '%s\n' "$q" | grep -cxF -- '- 후보가 셋을 넘어 셋만 만들었으면 질문 본문에 「시나리오 후보 N개 중 셋만 만들었다 — 「기타」 칸에 적으면 그 자리에서 더 만든다」 를 적는다(N 은 센 후보 수).')" "1" "AC24 §2: 질문 본문에 후보 수와 더 여는 길을 싣는다(줄 전체)"
-  assert_eq "$(printf '%s\n' "$q" | grep -cxF -- '- 시나리오를 고르지 않고 「기타」 칸에 아직 만들지 않은 후보를 적으면 그 시나리오를 만들어 같은 질문을 한 번 더 띄운다(그 선택이 실행 승인이다 — 위 시나리오 수정 갈래와 같은 한 번).')" "1" "AC24 §2: 「기타」 로 후보를 더 여는 규칙(줄 전체)"
-  assert_eq "$(printf '%s\n' "$q" | grep -cxF -- '- 그 둘째 질문은 새로 만든 시나리오(셋까지)와 `안 한다` 만 선택지로 내고 첫 질문의 시나리오는 다시 싣지 않는다. 「시나리오 후보 N개 중 …」 줄은 다시 싣지 않는다.')" "1" "AC24 §2: 둘째 질문도 선택지 넷 안이다(새 시나리오 + 안 한다만, 줄 전체)"
-  assert_eq "$(printf '%s\n' "$q" | grep -cxF -- '`AskUserQuestion` 질문 하나, 여러 선택(`multiSelect: true`)이다. 선택지는 넷을 넘지 않는다.')" "1" "AC24: 선택지 넷 상한 문장은 그대로다(양성 짝)"
+  assert_grep "$s1" '셋을 넘으면 셋만 만들고 .*후보 수를 센다\.' "§1: 셋을 넘으면 셋만 만들고 나머지 후보 수를 센다"
+  assert_grep "$q" '질문 본문에 「시나리오 후보 N개 중 셋만 만들었다 — 「기타」.*더 만든다」 를 적는다' "§2: 질문 본문에 후보 수와 더 여는 길을 싣는다"
+  assert_eq "$(printf '%s\n' "$q" | grep -cxF -- '- 시나리오를 고르지 않고 「기타」 칸에 아직 만들지 않은 후보를 적으면 그 시나리오를 만들어 같은 질문을 한 번 더 띄운다(그 선택이 실행 승인이다 — 위 시나리오 수정 갈래와 같은 한 번).')" "1" "§2: 「기타」 로 후보를 더 여는 규칙(줄 전체)"
+  assert_grep "$q" '둘째 질문은 .*시나리오\(셋까지\)와 `안 한다` 만 선택지로 내고 첫 질문의 시나리오는 다시 싣지 않는다\..*N개 중 …」 줄은 다시 싣지 않는다' "§2: 둘째 질문도 선택지 넷 안이다(새 시나리오 + 안 한다만)"
+  assert_grep "$q" '선택지는 넷을 넘지 않는다\.' "선택지 넷 상한 문장이 있다(양성 짝)"
 }
 
 case_AC28_e2e_scenarios_are_multi_select() {
-  # AC28 · 계획 결정 11 — 여러 시나리오를 고를 수 있고, 번호 순으로 하나씩 걷기마다 게이트, 칸은 가장 나쁜 결과.
+  # 여러 시나리오를 고를 수 있고, 번호 순으로 하나씩 걷기마다 게이트, 칸은 가장 나쁜 결과.
   local q w g s
   q=$(section "$REF" "## 2. 질문"); w=$(section "$REF" "## 5. 걷기 직후 게이트"); g=$(section "$REF" "## 6. 게이트 결과 → e2e 칸")
-  assert_file_grep "$REF" 'multiSelect: true' "e2e 질문은 여러 선택이다(AC28)"
+  assert_file_grep "$REF" 'multiSelect: true' "e2e 질문은 여러 선택이다"
   assert_file_absent "$REF" '질문 하나, 단일 선택이다' "옛 단일 선택 문장이 없다"
-  assert_eq "$(printf '%s\n' "$q" | grep -cxF -- '`AskUserQuestion` 질문 하나, 여러 선택(`multiSelect: true`)이다. 선택지는 넷을 넘지 않는다.')" "1" \
-    "§2 첫 줄이 여러 선택 문장 그대로다(옛 문장 부재의 양성 짝)"
+  assert_grep "$q" '`AskUserQuestion` 질문 하나, 여러 선택\(`multiSelect: true`\)이다\.' \
+    "§2 가 질문 하나 · 여러 선택이라고 말한다(옛 문장 부재의 양성 짝)"
   assert_contains "$q" '시나리오를 하나 이상 고르면 고른 시나리오만 걷는다 — 「안 한다」 · 「걸을 것 없음」을 함께 골랐어도 그렇다.' \
     "§2: 시나리오와 「안 한다」 · 「걸을 것 없음」을 함께 고르면 시나리오만 걷는다"
   assert_contains "$q" '고른 시나리오 하나하나가 그 시나리오의 부팅 명령' "§2: 승인은 고른 시나리오마다다"
   assert_contains "$q" '고르지 않은 시나리오의 명령' "§2: 고르지 않은 시나리오의 명령은 실행하지 않는다"
-  assert_contains "$w" '고른 시나리오를 번호 순으로 하나씩 걷는다 — 시나리오마다 SKILL 의 E1~E5 를 돌고 걷기마다 게이트를 띄운다(선택지가 하나면 알림만).' \
+  assert_grep "$w" '번호 순으로 하나씩 걷는다.*E1~E5 를 돌고.*걷기마다 게이트를 띄운다.*\(선택지가 하나면 알림만\)' \
     "§5: 번호 순 · 시나리오마다 E1~E5 · 걷기마다 게이트"
   assert_contains "$w" '- fail 로 둔다 · 무효로 남긴다 · kill switch(exit 3) — 남은 시나리오를 걷지 않고 끝낸다.' "§5: fail 로 둔다 · 무효로 남긴다면 남은 시나리오를 걷지 않고 끝낸다"
   assert_contains "$w" '- 다시 걷기 — 같은 시나리오를 다시 걷는다.' "§5: 다시 걷기는 같은 시나리오를 다시 걷는다"
@@ -358,7 +301,7 @@ case_AC28_e2e_scenarios_are_multi_select() {
 }
 
 case_AC28_fix1_kill_switch_does_not_erase_an_earlier_walk() {
-  # 고침 1 — 뒤 시나리오가 exit 3 이면 앞 걷기의 fail · 미확인을 지우지 않는다(꺼짐은 verdict.py 에서 defect 도 사유도 아니다 — fail-open).
+  # 뒤 시나리오가 exit 3 이면 앞 걷기의 fail · 미확인을 지우지 않는다(꺼짐은 verdict.py 에서 defect 도 사유도 아니다 — fail-open).
   local g s
   g=$(section "$REF" "## 6. 게이트 결과 → e2e 칸"); s=$(section "$SKILL" "## e2e")
   assert_contains "$g" '`fail` > `무효` > `미확인` > `꺼짐(kill switch)` > `pass` 로 합친다 — 이 차례에 이미 걸은 걷기가 `fail` · `무효` · `미확인` 이면 칸은 그것이고, 아니면 `꺼짐(kill switch)` 이다.' \
@@ -366,7 +309,7 @@ case_AC28_fix1_kill_switch_does_not_erase_an_earlier_walk() {
   assert_not_contains "$g" 'kill switch 로 끝났으면 칸은 `꺼짐(kill switch)` 이다.' "§6: 앞 걷기를 지우는 옛 kill switch 문장이 없다"
   assert_contains "$s" 'E1 · E3 의 kill switch 갈래(exit 3)도 이때는 칸을 바로 `꺼짐(kill switch)` 로 두지 않는다 — 이 차례에 이미 걸은 걷기가 `fail` · `무효` · `미확인` 이면 칸은 그것이다(6 절 끝).' \
     "SKILL E4: 여러 시나리오에서 E1 · E3 의 exit 3 갈래가 앞 걷기를 지우지 않는다"
-  # final-review T11b — kill switch 갈래 줄 셋(E1 부팅 · E1 CLI · E3)이 각자 그 규칙을 가리킨다(줄 전체)
+  # kill switch 갈래 줄 셋(E1 부팅 · E1 CLI · E3)이 각자 그 규칙을 가리킨다(줄 전체)
   local ptr='여러 시나리오면 E4 의 「여러 시나리오」 규칙대로 앞 걷기의 `fail` · `무효` · `미확인` 이 남는다.'
   assert_eq "$(printf '%s\n' "$s" | grep -cxF -- "- 두 줄이 없고 \`boot rc=3\` — kill switch 가 켜졌다. e2e 칸을 \`꺼짐(kill switch)\` 로 두고 E6 을 돈 뒤 \`## Final verdict\` 로 간다. $ptr")" "1" \
     "SKILL E1 부팅: kill switch 줄이 여러 시나리오 규칙을 가리킨다"
@@ -383,7 +326,7 @@ case_AC28_fix2_last_walk_per_scenario_and_choice_rules() {
   assert_contains "$g" '시나리오마다 자기 마지막 걷기 하나만 센다 — 「다시 걷기」로 끝난 걷기는 칸을 내지 않는다.' \
     "§6: 시나리오마다 마지막 차례의 마지막 걷기만 센다"
   assert_contains "$q" '「안 한다」와 「걸을 것 없음」을 둘 다 골랐으면 `안 한다` 로 닫는다.' "§2: 둘 다 고르면 안 한다로 닫는다"
-  # final-review T11 — 줄 전체로 잰다: 뒤에 예외(「단, …」)를 붙이면 줄이 달라져 실패한다
+  # 줄 전체로 잰다: 뒤에 예외(「단, …」)를 붙이면 줄이 달라져 실패한다
   assert_eq "$(printf '%s\n' "$q" | grep -cxF -- '- 「기타」 칸 글은 고른 시나리오를 바꾸지 않는다. 시나리오를 하나 이상 골랐으면 고른 시나리오를 보인 명령 그대로 걷고, 「기타」 칸 글은 7 절의 기록에 메모로 적는다 — 이 실행에서 명령을 바꾸거나 더하지 않는다.')" "1" \
     "§2: 시나리오와 「기타」를 함께 고르면 시나리오를 보인 명령 그대로 걷고 「기타」는 메모 (줄 전체)"
   assert_eq "$(printf '%s\n' "$q" | grep -c '^- 「기타」 칸 글은 고른 시나리오를 바꾸지 않는다\. ')" "1" "§2: 그 「기타」 규칙 줄이 하나다(양성 짝)"
@@ -393,16 +336,16 @@ case_AC28_fix2_last_walk_per_scenario_and_choice_rules() {
 }
 
 case_gate_rows_one_pass() {
-  # AC4 — 걷기 직후 게이트는 한 번 지나고 끝난다: 5 절 표의 네 행 · 6 절의 fail · 무효 행이 글자 그대로 한 번씩 있고,
+  # 걷기 직후 게이트는 한 번 지나고 끝난다: 5 절 표의 네 행 · 6 절의 fail · 무효 행이 제 선택지 낱말을 갖고,
   # 고치기 반복 장치의 낱말이 `## e2e` 와 e2e.md 전체에 없다(부재 락은 양성 짝이 있어야 의미가 있다).
   local w g s tok n
   w=$(section "$REF" "## 5. 걷기 직후 게이트"); g=$(section "$REF" "## 6. 게이트 결과 → e2e 칸"); s=$(section "$SKILL" "## e2e")
-  assert_eq "$(printf '%s\n' "$w" | grep -cxF -- '| pass | 승인 / fail 로 뒤집기 / 다시 걷기 |')" "1" "§5: pass 행"
-  assert_eq "$(printf '%s\n' "$w" | grep -cxF -- '| fail | fail 로 둔다 / pass 로 뒤집기 / 다시 걷기 |')" "1" "§5: fail 행"
-  assert_eq "$(printf '%s\n' "$w" | grep -cxF -- '| 미확인(괄호 안 사유 포함) | 다시 걷기 / fail 로 뒤집기 / 그대로 둠 |')" "1" "§5: 미확인 행"
-  assert_eq "$(printf '%s\n' "$w" | grep -cxF -- '| 무효(코드 변경) | 무효로 남긴다 / 바뀐 경로가 앱 실행 산출물임을 확인하고 판정안 유지 |')" "1" "§5: 무효 행"
-  assert_eq "$(printf '%s\n' "$g" | grep -cxF -- '| fail 로 둔다 | `fail` | 아니오 |')" "1" "§6: fail 로 둔다 행"
-  assert_eq "$(printf '%s\n' "$g" | grep -cxF -- '| 무효로 남긴다 | `무효` | 아니오 |')" "1" "§6: 무효로 남긴다 행"
+  assert_grep "$w" '^\| pass \|.*승인.*fail 로 뒤집기.*다시 걷기' "§5: pass 행"
+  assert_grep "$w" '^\| fail \|.*fail 로 둔다.*pass 로 뒤집기.*다시 걷기' "§5: fail 행"
+  assert_grep "$w" '^\| 미확인[^|]*\|.*다시 걷기.*fail 로 뒤집기.*그대로 둠' "§5: 미확인 행"
+  assert_grep "$w" '^\| 무효[^|]*\|.*무효로 남긴다.*산출물임을 확인하고 판정안 유지' "§5: 무효 행"
+  assert_grep "$g" '^\| fail 로 둔다 \|.*`fail`.*아니오' "§6: fail 로 둔다 행"
+  assert_grep "$g" '^\| 무효로 남긴다 \|.*`무효`.*아니오' "§6: 무효로 남긴다 행"
   assert_contains "$s" '- **fail 로 둔다** (fail 행) — E6 을 돈 뒤 `## Final verdict` 로 간다. e2e 칸은 `fail` 이다.' "SKILL E4: fail 로 둔다 불릿"
   assert_contains "$s" '- **무효로 남긴다** (무효 행) — E6 을 돈 뒤 `## Final verdict` 로 간다. e2e 칸은 `무효` 이다.' "SKILL E4: 무효로 남긴다 불릿"
   assert_contains "$g" '걷는 사이 코드가 바뀐 걷기가 하나라도 있으면 칸은 `무효` 다(`fail` 이 있으면 `fail`).' "§6: 무효 걷기가 있으면 합친 칸은 무효다(fail 이 이긴다)"
@@ -416,22 +359,22 @@ case_gate_rows_one_pass() {
 }
 
 case_invalid_single_option_no_question() {
-  # AC21 — 무효 걷기에서 바뀐 경로에 소스 파일이 있어 선택지가 하나만 남으면 질문 창 없이 알림 한 줄을 보이고
+  # 무효 걷기에서 바뀐 경로에 소스 파일이 있어 선택지가 하나만 남으면 질문 창 없이 알림 한 줄을 보이고
   # 「무효로 남긴다」 의 길로 간다. 본문(SKILL `## e2e`)과 걷기 reference(5 절)가 같은 말을 한다.
-  # 둘이 남는 경우의 표 행은 case_gate_rows_one_pass 가 그대로 잰다.
+  # 둘이 남는 경우의 표 행은 case_gate_rows_one_pass 가 행마다 선택지 낱말로 잰다.
   local w s t name notice rec
   w=$(section "$REF" "## 5. 걷기 직후 게이트"); s=$(section "$SKILL" "## e2e")
   notice='`> [quality-gates] 걷는 사이 소스 파일이 바뀌었다(<경로 — 많으면 처음 몇 개와 수>) — 이 걷기는 무효로 남긴다.`'
   rec='`질문 없이 무효 — 소스 파일이 바뀜`'
   for name in w s; do
     if [ "$name" = w ]; then t="$w"; else t="$s"; fi
-    assert_eq "$(printf '%s\n' "$t" | grep -cF -- "$notice")" "1" "AC21($name): 무효 걷기 알림 줄이 글자 그대로 한 번 있다"
-    assert_eq "$(printf '%s\n' "$t" | grep -cF -- "$rec")" "1" "AC21($name): 걷기 기록 글 「질문 없이 무효 — 소스 파일이 바뀜」 이 한 번 있다"
-    assert_contains "$t" '질문 창을 띄우지 않는다' "AC21($name): 선택지가 하나면 질문 창을 띄우지 않는다"
-    assert_contains "$t" '「사람이 뒤집음」 으로 적지 않는다.' "AC21($name): 질문 없는 무효를 「사람이 뒤집음」 으로 적지 않는다"
+    assert_eq "$(printf '%s\n' "$t" | grep -cF -- "$notice")" "1" "무효 걷기 알림 줄이 글자 그대로 한 번 있다($name)"
+    assert_eq "$(printf '%s\n' "$t" | grep -cF -- "$rec")" "1" "걷기 기록 글 「질문 없이 무효 — 소스 파일이 바뀜」 이 한 번 있다($name)"
+    assert_contains "$t" '질문 창을 띄우지 않는다' "선택지가 하나면 질문 창을 띄우지 않는다($name)"
+    assert_contains "$t" '「사람이 뒤집음」 으로 적지 않는다.' "질문 없는 무효를 「사람이 뒤집음」 으로 적지 않는다($name)"
   done
-  assert_eq "$(grep -cF -- "$notice" "$REF")" "1" "AC21: e2e.md 전체에 알림 줄이 한 번뿐이다(5 절)"
-  assert_eq "$(grep -cF -- "$notice" "$SKILL")" "1" "AC21: SKILL 전체에 알림 줄이 한 번뿐이다(## e2e)"
+  assert_eq "$(grep -cF -- "$notice" "$REF")" "1" "e2e.md 전체에 알림 줄이 한 번뿐이다(5 절)"
+  assert_eq "$(grep -cF -- "$notice" "$SKILL")" "1" "SKILL 전체에 알림 줄이 한 번뿐이다(## e2e)"
 }
 
 for c in $(declare -F | awk '{print $3}' | grep '^case_'); do

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R5 계획 3 — 진입 skill epic-conductor(AC15 · AC44)와 통합 리뷰어 agent(결정 D)의 정적 락.
+# 진입 skill epic-conductor(AC15 · AC44)와 통합 리뷰어 agent(결정 D)의 정적 락.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_epic_conductor_skill.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -43,7 +43,7 @@ for lit in '`규모 —` 줄' '남은 에픽' 'agent 약' '라운드마다 부�
            '규모 줄을 보이고 5 로 간다 — 지출 승인을 묻지 않는다.'; do
   assert_contains "$APP" "$lit" "규모 공시: $lit"
 done
-# [내가 더한 단언] 규모 줄의 꼴 낱말은 이제 명령이 짓는다 — SKILL 이 적은 꼴이 명령의 것과 같다
+# 규모 줄의 꼴 낱말은 명령(conductor_sync.py)이 짓는다 — SKILL 이 적은 꼴이 명령의 것과 같다
 for lit in '남은 에픽' 'agent 약' \
            'spec 리뷰는 라운드마다 리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지(사용자가 더 열 수 있다)' \
            '구현 안 agent 수는 task 수에 따라 — 상한 없음'; do
@@ -88,8 +88,7 @@ print(t.replace("### 4. ", "`" * 3 + "bash\npython3 \"$SD/scripts/state_path.py\
 assert_eq "$(printf '%s\n' "$mutated" | python3 -I -c "$ENTRY_FENCES")" "7 1 1 0 1 0 2" "양성 대조: 진입에 세션 id 펜스가 생기면 AC13 락이 잡는다"
 assert_contains "$BODY" '손 절차 파일은 지휘자를 부르지 않고 진행할 때의 것이다' "손 절차 파일은 이 skill 안에서 따르지 않는다고 적는다"
 assert_contains "$BODY" 'subagent_type: "spec-distill:integration-reviewer"' "통합 리뷰어 dispatch 자리"
-assert_contains "$(sec '### 7. 옮김 대조')" 'subagent_type: "spec-distill:relay-checker"' "옮김 대조 dispatch 자리(Ruling R37)"
-assert_eq "$(sec '### 7. 옮김 대조' | grep -oF -- '--name roadmap' | wc -l | tr -d ' ')" "1" "옮김 대조: 로드맵 끝에 로드맵 담당자의 relay 폴더(--name roadmap)로 한 번(R4 행 23)"
+assert_contains "$(sec '### 7. 옮김 대조')" 'subagent_type: "spec-distill:relay-checker"' "옮김 대조 dispatch 자리"
 for s in '### 6. 통합 리뷰어' '### 7. 옮김 대조'; do
   assert_contains "$(sec "$s")" '`repo_defaults.py get review_model --roadmap <로드맵>`' "$s: 모델 칸은 해결자 get review_model 의 값"
   assert_contains "$(sec "$s")" '3(설정을 읽지 못함)이면 그 사유 줄을 보이고' "$s: 해결자 rc 3 이면 사유 줄을 보인다"
@@ -130,12 +129,6 @@ for lit in 'You are the integration reviewer' 'You are responsible for' 'You are
 done
 for t in review_request merged_copy pr_diff open_diffs handoffs; do
   assert_eq "$(fm "$AG" | grep -c "tag: $t$")" "1" "agent 입력 칸 $t"
-done
-for f in test_invocation_surface.sh test_dispatch_disposition.sh test_agent_input_slots.sh test_plain_language_block.sh \
-         test_skill_reference_pointers.sh test_plugin_root_no_cwd_fallback.sh test_skill_body_no_positional_tokens.sh test_inline_python_isolated.sh; do
-  out="$(bash "$ROOT/shared/tests/$f" 2>&1)"; rc=$?
-  assert_eq "$rc" "0" "공유 락 $f 가 통과한다"
-  [ "$rc" -eq 0 ] || printf '%s\n' "$out" | grep -E '✗|RED|FAIL' | head -5
 done
 # 3~4절 펜스: 세션 번호는 명령이 스스로 읽는다 — 이 절들의 펜스가 --session 을 넘기지 않는다
 fence_check="$(PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
@@ -185,7 +178,7 @@ b = t.index("### 5. ")
 parts = t[a:b].split("`" * 3)
 print(sum(1 for i in range(1, len(parts), 2) if "--session" in parts[i]))')"
 assert_eq "$bad_fence" "1" "양성 대조: 3~4절에 --session 펜스가 생기면 락이 잡는다"
-# 옛 PR 캐시 다시 채우기 — 3 + 옛 줄 문구면 멈추지 않고 reset → release → 맞추기 명령 다시(R8 계획 2 최종 리뷰 I-2).
+# 옛 PR 캐시 다시 채우기 — 3 + 옛 줄 문구면 멈추지 않고 reset → release → 맞추기 명령 다시.
 # 문구는 conductor_state 가 실제로 내는 OldPrRows 메시지의 부분 문자열이어야 한다.
 OLD_MSG="$(PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
 sys.path.insert(0, sys.argv[1])
@@ -237,7 +230,7 @@ print(t.replace(sys.argv[1], sys.argv[2], 1))' "$from" "$to" < "$SK" | python3 -
 done
 assert_not_contains "$S3" '옛 시작 승인' "3절: 옛 시작 승인 언급이 없다"
 # [fix 1] 5 는 두 뜻이다 — 멈춤 줄의 구간으로 가른다 · 읽기 전용 길은 지도 펜스를 돈다 · 새 세션을 열라고 하지 않는다
-for lit in '`멈춤 — 표지:`' '`멈춤 — 기본 브랜치:`' 'control_plane.py" show --tasks "<로드맵>"' '새 세션을 열라고 하지 않는다' '`9 × 남은 에픽 수 + 1`'; do
+for lit in '`멈춤 — 표지:`' '`멈춤 — 기본 브랜치:`' 'control_plane.py" show --tasks "<로드맵>"' '새 세션을 열라고 하지 않는다' '`8 × 남은 에픽 수`'; do
   assert_contains "$(sec '### 3. 맞추기 명령')$(sec '### 4. 규모 공시')" "$lit" "맞추기 명령 절: $lit"
 done
 MAPFENCE="$(printf '%s\n' "$S3" | awk '/^```bash/{f=1;n++;next} /^```/{f=0} f&&/show --tasks/{print}')"

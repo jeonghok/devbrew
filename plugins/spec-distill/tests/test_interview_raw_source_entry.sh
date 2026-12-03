@@ -86,7 +86,7 @@ fence_fails() {
 entry_fails() {
   local root="$1" cap own
   cap="$(grep -E '^SKILL_LINE_CAP=[0-9]+$' "$CAPF" | head -n 1 | cut -d= -f2)"
-  own="$(awk '/^<!-- plain-language:begin -->$/{s=1} s==0{n++} s==2{s=0; if ($0 != "") n++; next} /^<!-- plain-language:end -->$/{s=2} END{print n+0}' "$root/skills/context-build/SKILL.md")"
+  own="$(wc -l < "$root/skills/context-build/SKILL.md" | tr -d ' ')"
   { [ -n "$cap" ] && [ "$own" -lt "$cap" ]; } || echo skill_lines
   python3 -I -B - "$root" <<'ENTRY_WORDS_PY' || echo words_checker_crashed
 import os
