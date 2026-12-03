@@ -268,7 +268,7 @@ assert_contains "$p13" '`plugins/project-init/hooks/hooks.json` · `shared/entry
 assert_not_contains "$p13" 'hook=집행 레이어' "P13 옛 구 없음"
 STYLE="$(grep -F '`style/`' shared/README.md)"
 assert_not_grep "$STYLE" '[0-9]+곳' "shared/README 에 사본 수 숫자가 없다"
-assert_contains "$STYLE" '글롭에서 도출' "shared/README 가 도출을 말한다(양)"
+assert_contains "$STYLE" '링크로 싣' "shared/README 가 플러그인이 링크로 싣는다고 말한다(양)"
 
 # --- 공식 쪽으로 옮긴 규칙 문장 ---
 META_C="$(cline '**`plugin.json` — 필수 키와 판 올림.**')"

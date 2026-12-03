@@ -38,7 +38,7 @@ trap 'rm -rf -- "$TMPD"' EXIT
 has()   { grep -qF -- "$2" "$ROOT/$1" && ok "$3" || no "$3 — 없다: «$2» ($1)"; }
 lacks() { grep -qF -- "$2" "$ROOT/$1" && no "$3 — 남아 있다: «$2» ($1)" || ok "$3"; }
 
-# ── AC30 — 옛 번호 스캐너(쉬운 말 규칙 블록만 빼고 코드 블록 안까지 본다) ──────────────────
+# ── AC30 — 옛 번호 스캐너(코드 블록 안까지 본다) ──────────────────
 scan_ids() {
   python3 - "$@" <<'PY'
 import re
@@ -60,15 +60,8 @@ if args == ["--self"]:
     print("self-live %d %s" % (len(live), " ".join(live)))
     sys.exit(0)
 for path in args:
-    inside = False
     with open(path, encoding="utf-8") as fh:
         for no, line in enumerate(fh, 1):
-            if "<!-- plain-language:begin -->" in line:
-                inside = True
-            if inside:
-                if "<!-- plain-language:end -->" in line:
-                    inside = False
-                continue
             for m in OLD.finditer(line):
                 print("%s:%d: %s" % (path, no, m.group(0)))
 PY

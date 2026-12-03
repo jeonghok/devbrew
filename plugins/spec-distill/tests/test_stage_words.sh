@@ -3,7 +3,7 @@
 # 글 속 낱말(AC40 의 계획 1 몫) — skill 글 · 펜스 · 템플릿 · README · reference · agent 정의 · 리뷰 기준에
 # 단계를 가리키는 옛 낱말(「인터뷰」 · interview brief · docs(interview) · 옛 펜스 표지 · 홀로 쓰인 영어 interview)과
 # 지운 의도 점검의 낱말(「의도 점검」 · intent-critic · qg_answered · 기록 브랜치 · 설정 넷 · qg 의 두 인자 …)이 없고,
-# 새 글자가 자리마다 실제로 있다(양의 짝). 쉬운 말 규칙 블록과 면제 목록의 줄은 건너뛴다.
+# 새 글자가 자리마다 실제로 있다(양의 짝). 면제 목록의 줄은 건너뛴다.
 # 정적 락이다 — 모델이 이 글을 실제로 따르는지는 재지 못한다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_stage_words.sh
 set -u
@@ -31,7 +31,7 @@ CORPUS="$(corpus)"
 n_files="$(printf '%s\n' "$CORPUS" | grep -c .)"
 [ "$n_files" -ge 40 ] && ok "코퍼스(양성 짝): 추적 파일 ${n_files}개" || no "코퍼스가 ${n_files}개 — 부재 단언이 공허하다"
 
-# 부재 — 쉬운 말 규칙 블록을 뺀 본문에서 금지 토큰을 찾는다
+# 부재 — 본문에서 금지 토큰을 찾는다
 # (heredoc 을 $( ) 안에 두지 않는다 — 본문 글자에 따라 파싱이 깨진다. 결과는 임시 파일로 받는다)
 SCAN_OUT="$(mktemp)"; LIST="$(mktemp)"
 trap 'rm -f "$SCAN_OUT" "$LIST"' EXIT
@@ -73,7 +73,7 @@ IDENT_STRING = re.compile(r"[rbuRBU]{0,2}[\"'][A-Za-z_][A-Za-z0-9_]*[\"']")   # 
 
 
 def pieces(rel, text):
-    """(줄 번호, 글) — .py 는 문자열 · 주석 토큰만(식별자 같은 문자열 하나는 뺀다), 그 밖은 쉬운 말 규칙 블록을 뺀 줄."""
+    """(줄 번호, 글) — .py 는 문자열 · 주석 토큰만(식별자 같은 문자열 하나는 뺀다), 그 밖은 모든 줄."""
     if rel.endswith(".py"):
         for tok in tokenize.generate_tokens(io.StringIO(text).readline):
             name = tokenize.tok_name.get(tok.type, "")
@@ -84,14 +84,7 @@ def pieces(rel, text):
             for i, line in enumerate(tok.string.splitlines()):
                 yield tok.start[0] + i, line
         return
-    inside = False
     for no, line in enumerate(text.splitlines(), 1):
-        if "<!-- plain-language:begin -->" in line:
-            inside = True
-        if inside:
-            if "<!-- plain-language:end -->" in line:
-                inside = False
-            continue
         yield no, line
 
 
