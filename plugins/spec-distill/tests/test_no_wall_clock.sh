@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # spec-distill — 인터뷰 월클락 제거 회귀 락 (v0.17.0).
 # Run: bash plugins/spec-distill/tests/test_no_wall_clock.sh
-# 월클락 토큰이 라이브 surface(2 SKILL + README)로 되살아나지 않음을 보장.
+# 월클락 토큰이 라이브 surface(README + SKILL + 참조)로 되살아나지 않음을 보장.
 # CHANGELOG는 history 보존이라 스캔 제외(과거 Removed 엔트리가 정당하게 "wall-clock" 언급).
 # Exits 0 on pass, 1 on fail.
 
@@ -19,24 +19,24 @@ PLUGIN_ROOT="$REPO_ROOT/plugins/spec-distill"
 # 보는 범위는 그 스킬에서 614줄 중 396줄로 줄었는데도 GREEN 이었다(실측). 하필 종료
 # 절차가 "얼마나 오래 걸렸나"를 다시 재고 싶어지는 **가장 그럴듯한 자리**다.
 # 그래서 references/*.md 를 **열거가 아니라 도출**한다 — 새 참조 파일이 생기면 자동으로
-# 대상이 된다. 열거한 세 파일은 그대로 두고(명시적 계약), 도출분을 더한다.
+# 대상이 된다. README 만 열거하고 SKILL · 참조는 도출한다 — 새 skill 의 SKILL.md 도 자동으로 대상이 된다.
 SURFACES=(
-  "$PLUGIN_ROOT/skills/context-build/SKILL.md"
-  "$PLUGIN_ROOT/skills/spec-review/SKILL.md"
   "$PLUGIN_ROOT/README.md"
 )
 #
 # Task 33: 두 skill 이 공유하는 참조 파일은 어느 skill 밑도 아닌 **플러그인 레벨**
 # `plugins/<p>/references/*.md` 에 산다(proceed-gate.md). `skills/*/references/` 글롭만
 # 두면 그 자리가 다시 스캔 밖이다 — 같은 실패의 한 칸 위 버전이다.
+SKILLS=()
 DERIVED=()
 n_plugin_ref=0
 while IFS= read -r _f; do
   [[ -n "$_f" ]] || continue
+  case "$_f" in */skills/*/SKILL.md) SKILLS+=("$_f"); continue ;; esac
   DERIVED+=("$_f")
   case "$_f" in */skills/*/references/*) ;; *) n_plugin_ref=$((n_plugin_ref + 1)) ;; esac
-done < <(ls "$PLUGIN_ROOT"/skills/*/references/*.md "$PLUGIN_ROOT"/references/*.md 2>/dev/null)
-SURFACES+=("${DERIVED[@]+"${DERIVED[@]}"}")
+done < <(ls "$PLUGIN_ROOT"/skills/*/SKILL.md "$PLUGIN_ROOT"/skills/*/references/*.md "$PLUGIN_ROOT"/references/*.md 2>/dev/null)
+SURFACES+=("${SKILLS[@]+"${SKILLS[@]}"}" "${DERIVED[@]+"${DERIVED[@]}"}")
 
 # 금지 토큰 (재도입 방지).
 TOKENS=(
