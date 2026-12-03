@@ -401,7 +401,7 @@ for lit in '`## qg 리뷰` 절은 `render --kind pr-body` 의 글을 올린다' 
   assert_contains "$R_PR" "$lit" "PR 본문 불릿: ${lit}"
 done
 assert_not_contains "$R_PR" '첫 리뷰가 돌아온 뒤와 좁은 재리뷰가 돌아올 때마다 고친다' "PR 본문 불릿(R9) 음성: 지휘자가 손으로 고치던 옛 문장이 없다(양성 짝: render --kind pr-body)"
-assert_eq "$(printf '%s\n' "$RET" | grep -oF 'AskUserQuestion' | wc -l | tr -d ' ')" "0" "되돌리기: 도구 이름을 쓰지 않는다(질문 자리 목록의 덮는 수 0 — ask-sites.tsv 행은 Task 12)"
+assert_eq "$(printf '%s\n' "$RET" | grep -oF 'AskUserQuestion' | wc -l | tr -d ' ')" "0" "되돌리기: 도구 이름을 쓰지 않는다(질문 자리 목록의 덮는 수 0 — ask-sites.tsv 행)"
 # 항목 (a)–(f)
 once "$MERGED" '이름으로 청한 spec 승인 뒤 · 머지 전 에픽은 구현 담당자가 아직 일하는 중이면 이 줄대로, 구현이 끝난 뒤(구현 담당자가 돌아와 PR 을 연 뒤)면 위 자리 표의 「머지 앞」 줄대로 한다' "(a) 이름으로 청한 머지 전 에픽 — 구현 중 · 구현 뒤 갈래(설계 §2)"
 assert_not_contains "$ALL" '머지 전 자리(spec 승인 앞 · 이름으로 청한 머지 전 에픽)' "(a) 음성: 이름으로 청한 머지 전 에픽을 통째로 막지 않는다던 옛 문장이 없다(양성 짝: L(premerge))"

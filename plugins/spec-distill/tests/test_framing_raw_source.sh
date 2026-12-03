@@ -33,7 +33,7 @@ join() { python3 -I -c 'import re,sys; sys.stdout.write(re.sub(r"\n[ \t]*", " ",
 subsec() { awk -v h="$2" 'index($0,h)==1{f=1; next} /^#+ /{f=0} f' "$1"; }
 # 문단 추출 — 그 글자가 든 첫 줄부터 다음 빈 줄 앞까지.
 para() { awk -v h="$2" '!f&&index($0,h){f=1} f&&/^$/{exit} f' "$1"; }
-# 겹침 문단(AC6) — 기본 브랜치의 글자 그대로. 이 브랜치는 이 문단을 고치지 않는다.
+# 겹침 문단(AC6) — 기본 브랜치(f0a437c0)의 글자 그대로. 이 브랜치는 이 문단을 고치지 않는다.
 read -r -d '' OVERLAP_PIN <<'PINEOF'
 **audit 템플릿 절 제목이 중복되면** — stderr 가 템플릿 제목이 여러 번 나온다고 대면(조립기의 「… 가 N번(줄 …)
 나온다」 · `marks` 의 `duplicate_heading`) 사용자가 붙여 넣은 원문에 그 제목과 같은 줄이 있는 것이고, 손대지
