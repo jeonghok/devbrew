@@ -25,7 +25,7 @@ plugins/spec-distill/skills/context-build/references/finishing.md	꼬리	**선�
 plugins/spec-distill/skills/context-build/references/finishing.md	떼기	끝 질문의 답은 라벨 끝의	
 plugins/spec-distill/skills/context-build/references/finishing.md	언급	#### B-2 — 단일 `AskUserQuestion` proceed 게이트	
 plugins/spec-distill/skills/context-build/references/finishing.md	언급	`AskUserQuestion` 게이트 자체는 아님)	
-plugins/spec-distill/skills/context-build/references/finishing.md	꼬리	brief 유효 시 **한 번의** `AskUserQuestion`으로 다음 단계를 제안합니다:	**①② 이름 — 일의 모양에 따라.**	2	4
+plugins/spec-distill/skills/context-build/references/finishing.md	꼬리	brief 유효 시 **한 번의** `AskUserQuestion`으로 다음 단계를 제안합니다:	**이름 — 일의 모양에 따라.**	2	3
 plugins/spec-distill/skills/context-build/references/finishing.md	꼬리	**둘째 질문 — 다른 다음 단계.**			2
 plugins/spec-distill/skills/context-build/references/finishing.md	꼬리	**나눈 일 — 이어 가는 게이트(선택지 셋).**			3
 plugins/spec-distill/skills/context-build/references/finishing.md	꼬리	나눈 일이면 첫 선택지를 「확정하고 이어서 로드맵 잡기 (권장)」			1
