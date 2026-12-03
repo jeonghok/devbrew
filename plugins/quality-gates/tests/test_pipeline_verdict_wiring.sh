@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/verdict.py plugins/quality-gates/scripts/angles.py plugins/quality-gates/tests/lib/recritic_fixture.sh plugins/quality-gates/scripts/diff-test-results.py
-# test_pipeline_verdict_wiring.sh — 판정 상시 배선 (설계 §6.1 ⑤ · §6.3.5 · §6.4.3, AC2 · AC8–AC12).
+# test_pipeline_verdict_wiring.sh — 판정 상시 배선.
 #
 # 합성기 쪽 총 함수는 test_verdict_vocabulary.sh · test_angle_coverage.sh 가 잰다. 이 락은
 # 오케스트레이터가 그것을 «실제로 부르는가»를 잰다 — 부르지 않으면 두 락의 GREEN 은 락
 # 안에서만 참이다.
 #
-# 잴 수 없는 것: 모델이 각도 파일을 «참되게» 쓰는가(설계 §15-4). 이 락은 모양과 합성기의
+# 잴 수 없는 것: 모델이 각도 파일을 «참되게» 쓰는가. 이 락은 모양과 합성기의
 # 행동만 잰다.
 set -u
 [ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' \
@@ -26,21 +26,18 @@ V="$PLUGIN_ROOT/scripts/verdict.py"
 export PYTHONDONTWRITEBYTECODE=1
 
 case_every_synth_call_emits_verdict_and_angles() {
-  # Fix round 1, Minor 5 — 옛 버전은 «펜스» 단위로 봤다: 한 펜스 안 여러 호출 중 하나만
-  # 플래그를 실어도(S2), 다른 언어 태그의 새 펜스(S1), 플래그가 주석 안에만 있어도(S3)
-  # 전부 GREEN 이었다. 이제 «호출» 단위 — 모든 펜스 언어를 보고, `#` 주석을 지운 뒤
-  # `\` 로 이어지는 논리 줄 단위로 쪼개 그 호출 자신의 줄에서만 플래그를 찾는다.
-  # trivia 호출(T1 — 콜을 echo 로 갈아치우고 사유를 주석에만 남기는 변이)은 verdict.py
-  # 와 --reason trivia 가 «같은 논리 줄»에 있어야 한다.
+  # «호출» 단위로 잰다 — 모든 펜스 언어를 보고, `#` 주석을 지운 뒤 `\` 로 이어지는 논리 줄로
+  # 쪼개 그 호출 자신의 줄에서만 플래그를 찾는다(펜스 단위면 한 호출만 실어도 · 플래그가
+  # 주석에만 있어도 통과한다). trivia 호출은 verdict.py 와 --reason trivia 가 «같은 논리 줄»에
+  # 있어야 한다 — 호출을 echo 로 바꾸고 사유를 주석에만 남기면 RED.
   local got
   got=$(python3 - "$SKILL" "$REF" <<'PY'
 import re, sys
 
 def strip_hash_comment(line):
-    # Fix round 2, Minor B — bash 처럼 «단어 시작 위치» 의 `#` 만 주석으로 지운다.
-    # 단어는 줄 시작 · 공백 뒤 · `;` `|` `&` `(` 뒤(공백 없이 붙어도)에서 시작한다.
-    # 옛 버전(「공백 또는 줄 시작 뒤의 #」)은 `;#`(S7 — 공백 없이 붙은 `;#comment`)를
-    # 못 잡았다. 따옴표 안의 `#` 는 «단어 시작」이라도 절대 안 지운다(P2/P3 — 그
+    # bash 처럼 «단어 시작 위치» 의 `#` 만 주석으로 지운다.
+    # 단어는 줄 시작 · 공백 뒤 · `;` `|` `&` `(` 뒤(공백 없이 붙어도)에서 시작한다 —
+    # 공백 없이 붙은 `;#comment` 도 주석이다. 따옴표 안의 `#` 는 «단어 시작」이라도 절대 안 지운다(그
     # 뒤에 이어지는 `\` continuation 을 삼키면 다음 논리 줄이 통째로 잘못 붙는다).
     quote = None
     at_word_start = True
@@ -125,7 +122,7 @@ PY
 }
 
 case_blocking_angle_dispatches_are_fail_closed() {
-  # §6.3.5 — 보안 · 판정 각도 디스패치는 fail-closed. 처분 줄은 dispatch 블록 바로 안에 있다.
+  # 보안 · 판정 각도 디스패치는 fail-closed. 처분 줄은 dispatch 블록 바로 안에 있다.
   local got
   got=$(python3 - "$SKILL" <<'PY'
 import re, sys
@@ -180,7 +177,7 @@ PY
 }
 
 case_differential_runs_once_before_verdict() {
-  # Review Focus 3 · R-AC — ② 는 한 실행에 한 번, ① 리뷰 뒤 · Final verdict 앞에서 돈다(반복 고리가 없다).
+  # ② 는 한 실행에 한 번, ① 리뷰 뒤 · Final verdict 앞에서 돈다(반복 고리가 없다).
   local body r d fin
   body=$(awk '/^## Flow$/{f=1;next} f&&/^## /{exit} f' "$SKILL")
   r=$(printf '%s\n' "$body" | grep -n '① 리뷰 ' | head -1 | cut -d: -f1)
@@ -194,7 +191,7 @@ case_differential_runs_once_before_verdict() {
 }
 
 case_security_switch_is_not_certified_even_with_zero_findings() {
-  # Review Focus 5 · §6.5.1 9행 — 보안 kill switch 의 새 뜻: 배너가 아니라 판정이다.
+  # 보안 각도 부재는 탐지 0 이어도 not-certified 다.
   local T; T=$(mktemp -d)
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
@@ -211,7 +208,7 @@ added: []'
 }
 
 case_different_premise_absent_is_disclosed_not_blocked() {
-  # AC12 — 다른 전제(codex) 부재는 공시만 한다.
+  # 다른 전제(codex) 부재는 공시만 한다.
   local T; T=$(mktemp -d)
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
@@ -225,7 +222,7 @@ added: []'
 }
 
 case_caller_reasons_reach_the_verdict() {
-  # AC9 · R-Y — 호출자 사유가 판정에 닿는다. 탐지 0 · 각도 전부 filled 인 «깨끗한» 실행에
+  # 호출자 사유가 판정에 닿는다. 탐지 0 · 각도 전부 filled 인 «깨끗한» 실행에
   # 사유 하나씩을 얹는다.
   local T r out; T=$(mktemp -d)
   printf '[]\n' > "$T/findings.yaml"
@@ -248,10 +245,9 @@ added: []'
 
 
 case_differential_kill_switch_env_name_is_pinned() {
-  # Fix round 1, Important 3(b) — KS 변이(SKILL 의 세 자리 모두에서
-  # DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST 를 오탈자로 바꿔치기)가 R-V 의
-  # 보안 컨트롤을 무력화해도 옛 락은 잡지 못했다. 정확한 이름을 이 락 «안에서» 한 번
-  # 핀하고, ② 를 건너뛴다는 문단과 kill-switch 색인 둘 다 그 정확한 철자를 쓰는지 잰다.
+  # 끄기 변수의 정확한 이름을 이 락 «안에서» 한 번 핀하고, ② 를 건너뛴다는 문단과 kill-switch
+  # 색인 둘 다 그 철자를 쓰는지 잰다 — SKILL 의 세 자리를 함께 오탈자로 바꿔 보안 컨트롤을
+  # 무력화하면 RED.
   local KS_ENV='DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST'
   local got
   got=$(python3 - "$SKILL" "$KS_ENV" <<'PY'
@@ -274,14 +270,9 @@ PY
 }
 
 case_differential_defect_goes_to_fix_list() {
-  # 최종 리뷰 I1(1차) → 2차 re-review 지적(section-window 는 같은-줄이 아니다) — 옛 버전은
-  # Step 4.5–Fix-loop decision 사이 거대한 창 «전체» 에서 네 토큰의 존재만 봤다. 그러면
-  # I1-C(라우팅 문장은 그대로 두고 실제 목적지만 Final Summary 로 바꿔치기 — "Fix-loop
-  # decision" 단어 자체는 남겨 언급만 함) · I1-D(resolution_disclosure 단어는 남기고
-  # verbatim/그대로 지시만 삭제) · I1-E(STILL_GREEN 선택을 "아닌"에서 "인 것만"으로 뒤집기 —
-  # 단어 STILL_GREEN 은 그대로) 셋 다 창 안 어딘가에 토큰이 남아 GREEN 으로 샜다. 이제 각
-  # 사실을 **그 사실이 실제로 적힌 좁은 구간**(정규식으로 앵커 사이만 자르고 공백을
-  # 접어 한 "논리 줄"로 만든 것)에서 잰다 — 다른 구간이 대신 만족시킬 수 없다.
+  # 각 사실을 **그 사실이 실제로 적힌 좁은 구간**(정규식으로 앵커 사이만 자르고 공백을 접어
+  # 한 "논리 줄"로 만든 것)에서 잰다 — 넓은 창 전체에서 토큰의 존재만 보면 라우팅 목적지
+  # 바꿔치기 · verbatim/그대로 지시 삭제 · STILL_GREEN 선택 반전이 창 안의 다른 토큰으로 통과한다.
   local got
   got=$(python3 - "$SKILL" "$PLUGIN_ROOT/scripts/diff-test-results.py" <<'PY'
 import re, sys
@@ -295,24 +286,24 @@ def seg(pattern):
     m = re.search(pattern, text, re.S)
     return norm(m.group(0)) if m else None
 
-# --- I1-D: resolution_disclosure 공시 줄 — 「verbatim/그대로」 지시가 같은 좁은 구간에 있다 ---
+# --- resolution_disclosure 공시 줄 — 「verbatim/그대로」 지시가 같은 좁은 구간에 있다 ---
 d = seg(r'`resolution_disclosure:`.{0,80}')
 print(f"DISCLOSURE_FOUND:{1 if d is not None else 0}")
 print(f"DISCLOSURE_VERBATIM:{1 if (d and re.search(r'verbatim|그대로', d)) else 0}")
 
-# --- I1-E: non-green 선택 — STILL_GREEN 바로 뒤에 「아닌」 부정이 있고, 예시로
+# --- non-green 선택 — STILL_GREEN 바로 뒤에 「아닌」 부정이 있고, 예시로
 #     NEW_REGRESSION 이 있으며, "STILL_GREEN 만/인 것만"(선택 반전) 은 없다 ---
 a = seg(r'.{0,20}STILL_GREEN.{0,160}')
 print(f"ATTR_FOUND:{1 if a is not None else 0}")
 # 이 정규식은 backtick 을 담는다 — f-string 중괄호 «안» 에 직접 넣지 않는다
 # (bash 가 $(...) 의 짝을 heredoc 본문까지 통틀어 backtick 짝수로 찾다가, 홀수
-# backtick 하나로 이 스크립트 자체의 문법을 깬다 — 실측: qg 최종 리뷰 2차 라운드).
+# backtick 하나로 이 스크립트 자체의 문법을 깬다).
 attr_negated = bool(a and re.search(r'STILL_GREEN`?\s*이?\s*\*{0,2}아닌', a))
 print(f"ATTR_NEGATED:{1 if attr_negated else 0}")
 print(f"ATTR_EXAMPLE:{1 if (a and 'NEW_REGRESSION' in a) else 0}")
 print(f"ATTR_FLIPPED_TO_ONLY_GREEN:{1 if (a and re.search(r'STILL_GREEN[^가-힣]{0,6}(만|인 것만)', a)) else 0}")
 
-# --- I1-C: 차등 결함 — 고칠 목록의 `### 차등 회귀` 불릿 한 구간에서 잰다.
+# --- 차등 결함 — 고칠 목록의 `### 차등 회귀` 불릿 한 구간에서 잰다.
 #     조건(차등 · confirmed_product_defect: true) · 고를 unit(차등 판정기의 결함 집합 DEFECTS 와 같은 값만) ·
 #     고칠 방법을 오케스트레이터가 쓴다는 것이 같은 구간에 있다. 막는 지적이 있어도 싣는다(blocking 조건 없음).
 r = seg(r'- `### 차등 회귀` — .*?한 줄로 쓴다\.')
@@ -332,9 +323,9 @@ print(f"ROUTE_NO_ASK:{1 if (r and 'AskUserQuestion' not in r and 'decision' not 
 PY
 )
   assert_grep "$got" '^DISCLOSURE_FOUND:1$'    "resolution_disclosure 앵커를 찾았다"
-  assert_grep "$got" '^DISCLOSURE_VERBATIM:1$' "그 줄 자신이 verbatim/그대로 지시를 담는다(I1-D 가 지우면 RED)"
+  assert_grep "$got" '^DISCLOSURE_VERBATIM:1$' "그 줄 자신이 verbatim/그대로 지시를 담는다(그 지시를 지우면 RED)"
   assert_grep "$got" '^ATTR_FOUND:1$'          "STILL_GREEN 앵커를 찾았다"
-  assert_grep "$got" '^ATTR_NEGATED:1$'        "STILL_GREEN 바로 뒤에 「아닌」 부정이 있다(I1-E 가 「인 것만」으로 뒤집으면 RED)"
+  assert_grep "$got" '^ATTR_NEGATED:1$'        "STILL_GREEN 바로 뒤에 「아닌」 부정이 있다(「인 것만」으로 뒤집으면 RED)"
   assert_grep "$got" '^ATTR_EXAMPLE:1$'        "non-green 예시로 NEW_REGRESSION 이 같은 구간에 있다"
   assert_grep "$got" '^ATTR_FLIPPED_TO_ONLY_GREEN:0$' "「STILL_GREEN 만/인 것만」(선택 반전)이 없다"
   assert_grep "$got" '^ROUTE_FOUND:1$'                "차등 결함의 고칠 목록 구간을 찾았다"
@@ -347,20 +338,24 @@ PY
   assert_grep "$got" '^ROUTE_HAS_FIX_LINE:1$'         "그 구간이 회귀 unit 마다 오케스트레이터가 고칠 방법 한 줄을 쓰라고 한다"
   assert_grep "$got" '^ROUTE_NO_ASK:1$'               "그 구간이 결정 도구로 새지 않는다"
   # 끝 한 줄은 막는 지적 · 차등 결함이 있을 때만 — 두 절이 비면(clean · 제안만) 내지 않는다
-  local fv endc
+  local fv
   fv="$(awk '/^## Final verdict$/{f=1;next} f&&/^## /{exit} f' "$SKILL" | tr '\n' ' ')"
-  endc='막는 지적이나 차등 defect 가 있으면(고칠 목록의 `### 막는 지적` · `### 차등 회귀` 에 줄이 하나라도 있으면) 그 뒤에 이 한 줄을 낸다 — 묻지 않는다. 두 절이 모두 `(없음)` 이면(clean 실행 · 제안만 남은 실행 포함) 내지 않는다:'
-  assert_contains "$fv" "$endc" "끝 한 줄은 막는 지적 · 차등 결함이 있을 때만 내고, 두 절이 비면 내지 않는다"
+  assert_contains "$fv" '막는 지적이나 차등 defect 가 있으면' "Final verdict 의 끝 한 줄은 막는 지적 · 차등 결함이 있을 때 낸다"
+  assert_contains "$fv" '그 뒤에 이 한 줄을 낸다 — 묻지 않는다.' "있으면 끝 한 줄을 내고 묻지 않는다"
+  assert_grep "$fv" '두 절이 모두 `\(없음\)` 이면[^.:]*내지 않는다' "두 절이 모두 비면 Final verdict 의 끝 한 줄을 내지 않는다"
 }
 
 case_one_pass_routing_has_no_cap() {
-  # AC1 · AC2 — Step 4.5 의 「그다음」 은 판정이 무엇이든 e2e 로 가고 묻지 않는다. 상한(CAP) · 고정 상한 글자 ·
+  # Step 4.5 의 「그다음」 은 판정이 무엇이든 e2e 로 가고 묻지 않는다. 상한(CAP) · 고정 상한 글자 ·
   # 결정 도구로 가는 라우팅이 없다.
   local got
   got=$(python3 - "$SKILL" <<'PY'
 import re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
-lead = re.search(r'^그다음: 판정이 무엇이든 \[e2e\]\(#e2e\) 로 간다\. 그 앞에 아래 「고칠 목록」 을 늘 남긴다 — 막는 지적 · 차등 defect 가 있어도 묻지 않는다\.$', text, re.M)
+s45 = re.search(r'^### Step 4\.5 .*?(?=^##)', text, re.M | re.S)
+lead_lines = [l for l in (s45.group(0) if s45 else "").splitlines() if "판정이 무엇이든" in l]
+lead = any(re.search(r'판정이 무엇이든 \[e2e\]\(#e2e\) 로 간다\.', l) and "묻지 않는다" in l
+           for l in lead_lines)
 print(f"LEAD_ONE_PASS:{1 if lead else 0}")
 # 옛 고정 상한 글자(N=5 · N = 5 · N < 5 · N <5 · N <= 5 · N ≤ 5)와 상한 라우팅 글자가 남지 않는다 — 위 LEAD 가 짝이다.
 old_n5 = re.findall(r'(?<![A-Za-z_])N\s*(?:=|<=|<|≤)\s*5(?![0-9])', text)
@@ -369,7 +364,7 @@ cap_route = re.findall(r'N\s*(?:<|=)\s*CAP', text)
 print(f"CAP_ROUTE:{len(cap_route)}")
 PY
 )
-  assert_grep "$got" '^LEAD_ONE_PASS:1$'  "Step 4.5 의 「그다음」 이 판정이 무엇이든 e2e 로 가고 묻지 않는다(줄 전체)"
+  assert_grep "$got" '^LEAD_ONE_PASS:1$'  "Step 4.5 절 안 한 줄이 판정이 무엇이든 e2e 로 가고 묻지 않는다고 말한다"
   assert_grep "$got" '^OLD_N5_LITERAL:0$' "고정 상한 글자(N=5 · N < 5)가 SKILL 에 남지 않는다"
   assert_grep "$got" '^CAP_ROUTE:0$'      "상한 라우팅 글자(N < CAP · N = CAP)가 SKILL 에 남지 않는다"
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/* plugins/spec-distill/references/* plugins/spec-distill/templates/* plugins/spec-distill/agents/* plugins/spec-distill/README.md plugins/spec-distill/switches.md plugins/spec-distill/dependencies.md shared/docreview/agents/* shared/docreview/references/* shared/docreview/scripts/docreview_state.py plugins/spec-distill/scripts/* plugins/quality-gates/*
+# guards: plugins/spec-distill/skills/* plugins/spec-distill/references/* plugins/spec-distill/templates/* plugins/spec-distill/agents/* plugins/spec-distill/README.md plugins/spec-distill/switches.md plugins/spec-distill/dependencies.md plugins/spec-distill/.claude-plugin/plugin.json shared/docreview/agents/* shared/docreview/references/* shared/docreview/scripts/docreview_state.py plugins/spec-distill/scripts/* plugins/quality-gates/*
 # 글 속 낱말(AC40 의 계획 1 몫) — skill 글 · 펜스 · 템플릿 · README · reference · agent 정의 · 리뷰 기준에
-# 단계를 가리키는 옛 낱말(「인터뷰」 · interview brief · docs(interview) · 옛 펜스 표지 · 홀로 쓰인 영어 interview)이 없고,
+# 단계를 가리키는 옛 낱말(「인터뷰」 · interview brief · docs(interview) · 옛 펜스 표지 · 홀로 쓰인 영어 interview)과
+# 지운 의도 점검의 낱말(「의도 점검」 · intent-critic · qg_answered · 기록 브랜치 · 설정 넷 · qg 의 두 인자 …)이 없고,
 # 새 글자가 자리마다 실제로 있다(양의 짝). 면제 목록의 줄은 건너뛴다.
 # 정적 락이다 — 모델이 이 글을 실제로 따르는지는 재지 못한다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_stage_words.sh
@@ -11,7 +12,7 @@ SD="$ROOT/plugins/spec-distill"
 if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일: 아래 corpus() 와 같은 묶음
   git -C "$ROOT" ls-files -- 'plugins/spec-distill/skills/*' 'plugins/spec-distill/references/*' \
     'plugins/spec-distill/templates/*' 'plugins/spec-distill/agents/*' 'plugins/spec-distill/README.md' \
-    'plugins/spec-distill/switches.md' 'plugins/spec-distill/dependencies.md' \
+    'plugins/spec-distill/switches.md' 'plugins/spec-distill/dependencies.md' 'plugins/spec-distill/.claude-plugin/plugin.json' \
     'shared/docreview/agents/*' 'shared/docreview/references/*' 'shared/docreview/scripts/docreview_state.py' \
     'plugins/spec-distill/scripts/*'
   git -C "$ROOT" ls-files -- plugins/quality-gates ':!plugins/quality-gates/tests' ':!plugins/quality-gates/CHANGELOG.md'
@@ -21,7 +22,7 @@ fi
 
 corpus() { git -C "$ROOT" ls-files -- 'plugins/spec-distill/skills/*' 'plugins/spec-distill/references/*' \
   'plugins/spec-distill/templates/*' 'plugins/spec-distill/agents/*' 'plugins/spec-distill/README.md' \
-  'plugins/spec-distill/switches.md' 'plugins/spec-distill/dependencies.md' \
+  'plugins/spec-distill/switches.md' 'plugins/spec-distill/dependencies.md' 'plugins/spec-distill/.claude-plugin/plugin.json' \
   'shared/docreview/agents/*' 'shared/docreview/references/*' 'shared/docreview/scripts/docreview_state.py' \
   'plugins/spec-distill/scripts/*'
   git -C "$ROOT" ls-files -- plugins/quality-gates ':!plugins/quality-gates/tests' ':!plugins/quality-gates/CHANGELOG.md'; }
@@ -58,6 +59,16 @@ LAYER = re.compile(
     r"|interview-(?:seed-audit|seed|state|brief|audit)(?![-A-Za-z0-9_])"
     r"|-interview\.(?:state\.|audit\.)?md"
 )
+# 지운 의도 점검의 낱말 — 두 플러그인 설치본 어디에도 없다(은퇴한 끄기 변수 행은 면제 목록).
+GONE = re.compile(
+    r"의도다|잘못 골랐다|의도 점검|intent-return|qg_answered|qg-answered|기록 브랜치|spec-resend|roadmap-end"
+    r"|intent-critic|intent_critic|intent-slot|other-teams|other_teams|qg-intent-answers"
+    r"|DEVBREW_QUALITY_GATES_(?:INTENT_ANSWERS_DIR|INTENT_CRITIC_MAX_BYTES|OTHER_TEAMS_MAX_BYTES|INTENT_DOC_MARKERS)"
+)
+# 지운 qg 인자 둘 — quality-gates 자기 파일과 지휘자 qg-review.md 에서만 본다. 다른 도구의 같은 이름 인자는 무관하다
+# (심볼릭 링크로 실린 shared 파일 — docreview_state.py 의 `ask --answered` — 은 그 도구의 인자라 건너뛴다).
+GONE_ARGS = re.compile(r"--origin(?![-\w])|--answered(?![-\w])")
+GONE_ARGS_FILES = ("plugins/spec-distill/skills/epic-conductor/references/qg-review.md",)
 IDENT_STRING = re.compile(r"[rbuRBU]{0,2}[\"'][A-Za-z_][A-Za-z0-9_]*[\"']")   # "interview" 같은 사전 키 — 식별자로 본다
 
 
@@ -80,39 +91,63 @@ def pieces(rel, text):
 def layer_hit(rel, line):
     return not rel.endswith(".py") and bool(LAYER.search(line)) and "옛 " not in line
 
+
+def gone_hit(rel, line):
+    if GONE.search(line):
+        return True
+    own_qg = rel.startswith("plugins/quality-gates/") and not (root / rel).is_symlink()
+    return (own_qg or rel in GONE_ARGS_FILES) and bool(GONE_ARGS.search(line))
+
 # 면제 목록 — (파일, 줄에 든 글자, 이유).
 EXEMPT = [
-    ("plugins/quality-gates/README.md", "`source_intent,source_interview,roadmap,source_brief,type=roadmap,type=epic-bundle`",
-     "기본 표지 목록 리터럴(설정 표의 `DEVBREW_QUALITY_GATES_INTENT_DOC_MARKERS` 줄) — 설정 기본값이라 같은 줄에 「옛 」 을 둘 수 없다(옛 머리 키를 읽는 표지)"),
+    ("plugins/quality-gates/switches.md", "| `DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC` | 의도 점검 | 은퇴 |",
+     "은퇴한 끄기 변수 행 — 이름을 남겨 공시한다"),
+    ("plugins/quality-gates/README.md", "| `DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC` | 의도 점검 | 은퇴 |",
+     "은퇴한 끄기 변수 행(README 「끄는 길」 표) — switches.md 와 같은 바이트다"),
 ]
-hits = []
+hits = {}
 exempted = 0
 accepted_old = 0
 used = set()
+
+
+def check(rel, no, line, hit):
+    """hit(rel, 글) 이 참인 줄을 면제 목록에 비춰 hits 에 넣는다."""
+    global exempted
+    if not hit(rel, line):
+        return
+    ex = [i for i, (f, frag, _r) in enumerate(EXEMPT) if f == rel and frag in line]
+    if ex:
+        exempted += 1
+        used.update(ex)
+        rest = line
+        for i in ex:
+            rest = rest.replace(EXEMPT[i][1], "")
+        if not hit(rel, rest):
+            return
+    hits.setdefault(f"{rel}:{no}", line.strip())
+
+
+def stage_hit(rel, line):
+    return bool(STAGE.search(line) or BARE.search(line) or layer_hit(rel, line))
+
+
 for rel in Path(sys.argv[2]).read_text(encoding="utf-8").split():
     text = (root / rel).read_text(encoding="utf-8")
     for no, line in pieces(rel, text):
         if not rel.endswith(".py") and LAYER.search(line) and "옛 " in line:
             accepted_old += 1
-        if not (STAGE.search(line) or BARE.search(line) or layer_hit(rel, line)):
-            continue
-        ex = [i for i, (f, frag, _r) in enumerate(EXEMPT) if f == rel and frag in line]
-        if ex:
-            exempted += 1
-            used.update(ex)
-            rest = line
-            for i in ex:
-                rest = rest.replace(EXEMPT[i][1], "")
-            if not (STAGE.search(rest) or BARE.search(rest) or layer_hit(rel, rest)):
-                continue
-        hits.append(f"{rel}:{no}: {line.strip()}")
+        check(rel, no, line, stage_hit)
+    # 지운 의도 점검의 낱말은 날 줄 전부에서 본다 — py 의 이름(import · 호출)과 쉬운 말 규칙 블록도 건너뛰지 않는다
+    for no, line in enumerate(text.splitlines(), 1):
+        check(rel, no, line, gone_hit)
 stale = [f"{EXEMPT[i][0]} 「{EXEMPT[i][1]}」" for i in range(len(EXEMPT)) if i not in used]
 print(f"EXEMPTED {exempted}")
 print(f"OLDOK {accepted_old}")
 for s in stale:
     print(f"STALE {s}")
-for h in hits:
-    print(f"HIT {h}")
+for at, line in hits.items():
+    print(f"HIT {at}: {line}")
 PY
 rc_py=$?
 OUT="$(cat "$SCAN_OUT")"
@@ -156,8 +191,8 @@ some_in "plugins/spec-distill/skills/context-build/SKILL.md" '<!-- context-state
 some_in "plugins/spec-distill/skills/context-build/references/state-file.md" 'context-state: RESUME'
 some_in "plugins/spec-distill/README.md" 'intent_dir'
 some_in "plugins/spec-distill/references/docreview-profiles/design-doc.md" 'source_intent'
-some_in "plugins/quality-gates/scripts/other_teams.py" '컨텍스트 쌓기 단계의 팀'
-some_in "plugins/quality-gates/scripts/intent_origin.py" '"source_intent"'
+some_in "plugins/quality-gates/skills/quality-pipeline/SKILL.md" "the publish result line (or its skip notice) is the run's last script output."
+some_in "plugins/spec-distill/skills/epic-conductor/references/qg-review.md" "--suite-lock '<스위트 잠금 경로>'"
 # 「의도 폴더」 는 로드맵 폴더 아래 intent/ 를 가리키지 않는다
 none_line_with "$CORPUS" '의도 폴더' 'roadmaps/'
 finish
