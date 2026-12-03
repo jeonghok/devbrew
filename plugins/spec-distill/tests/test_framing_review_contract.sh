@@ -408,10 +408,16 @@ assert_eq "$(cmp -s "$T/revert1/base.md" "$T/revert1/base.before" && echo same)"
 assert_eq "$n6_after" "$n6_before" "fix2: revert 실패면 log 도 돌지 않는다 — audit ## 6 에 편집 줄이 늘지 않는다"
 
 # ── 공시 펜스 둘 — 기준 사본이 있을 때(AC6 의 양의 짝) ──────────────────────────
-# T10-d 는 기준 사본 부재만 잰다. 여기서는 라운드 게이트 앞 공시 펜스를 기준 사본이
+# 위 T10-d 는 기준 사본 부재만 잰다. 여기서는 라운드 게이트 앞 공시 펜스를 기준 사본이
 # 있는 채로 돌려, 편집이 없으면 «저자 편집 없음» 을, 있으면 덩어리를 내는지 본다.
 nth_bash_with "$DISC" 'hunks.json' > "$T/round_disc.sh"
 [ -s "$T/round_disc.sh" ] && ok "추출: 라운드 게이트 앞 공시 펜스" || no "추출: 라운드 게이트 앞 공시 펜스가 비었다"
+# ── T10-d — 라운드 공시가 기준 사본 부재를 «저자 편집 없음»으로 내지 않는다 ─
+mkdir -p "$T/nobase"
+printf -- '---\ntype: interview-seed\n---\n\nNOBASE_SEED_LINE.\n' > "$T/nobase/seed.md"
+nb_out="$(coldx "$T/round_disc.sh" STATE_DIR="$T/nobase" SEED_BASE="$T/nobase/missing-baseline.md" SEED_ABS="$T/nobase/seed.md")"
+assert_not_contains "$nb_out" "저자 편집 없음" "T10-d: 라운드 공시가 기준 사본 부재를 «저자 편집 없음»으로 내지 않는다"
+assert_contains "$(cat "$T/round_disc.sh.err")" "기준 사본이 없다" "T10-d: 라운드 공시가 기준 사본 부재를 알린다"
 # 화면 조립이 실패하는 플러그인 사본 — 스크립트를 링크째 풀어 베끼고 화면 조립만 실패하는 대역으로 바꾼다
 mkdir -p "$T/sdbad"; cp -RL "$ROOT/plugins/spec-distill/scripts" "$T/sdbad/scripts"
 # 대역은 권장이 든 화면 JSON 을 내고 실패한다 — 실패한 화면의 출력을 펜스가 흘리면 아래 「(권장)」 부재가 잡는다
@@ -662,5 +668,11 @@ DGC="$(section "$SK" '^## degrade 채널$')"
 for ch in 'advisory[]' 'blocks' 'gate --render' 'framing_degradations' '게이트 앞 글'; do
   assert_contains "$DGC" "$ch" "degrade 채널 '$ch' 를 이름으로 댄다"
 done
+
+# ── README 의 Law 2 (seed 자리) 줄 — 확정 직전 공시가 없다 ─────────────────────
+RM="$(grep -F '**Law 2 (seed 자리)' "$ROOT/plugins/spec-distill/README.md")"
+assert_contains "$RM" "라운드 게이트 앞에서 덩어리마다 처분받고" "README: 저자 편집은 라운드 게이트 앞에서 처분받는다(양의 짝)"
+assert_not_contains "$RM" "확정 게이트 앞에서" "README: 확정 게이트 앞 공시를 주장하지 않는다"
+assert_not_contains "$RM" "다음 공시에서 반드시 보이고" "README: 마지막 라운드 뒤 편집도 반드시 보인다고 주장하지 않는다"
 
 finish
