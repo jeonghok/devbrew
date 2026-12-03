@@ -73,6 +73,8 @@
 
 ### Task 0: 출발 확인
 
+**AC:** AC4 · AC10
+
 **Files:** 고치지 않는다. 기록은 git 이 추적하지 않는 `$TMPDIR` 에 둔다(`TMPDIR=/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/tmp/e2-impl`).
 
 **Interfaces:**
@@ -101,6 +103,8 @@ Expected: 계획을 쓴 때(2026-12-03)는 PR #375 의 spec-distill 테스트 28
 ---
 
 ### Task 1: 검사 장치를 지운다
+
+**AC:** AC9 · AC10
 
 **Files:**
 - Delete: `shared/tests/ask_recommendation.py` · `shared/tests/test_ask_recommendation.sh` · `shared/tests/fixtures/ask-sites.tsv` · `shared/tests/fixtures/ask_recommendation/`(파일 셋)
@@ -139,6 +143,8 @@ Q4 의 답이 「qg 테스트로 옮긴다」 면 Step 1 앞에 그 확인을 qg
 
 ### Task 2: 공통 지침 문장(§1)
 
+**AC:** AC1 · AC10
+
 **Files:**
 - Modify: `shared/style/plain-language.md`(2 · 5 · 12행 — 설계 §1 표 그대로)
 - Modify: `shared/tests/test_plain_language_block.sh` · `shared/tests/test_window_phrases.sh` — 부록 T1 「규칙 문장을 무는 확인」 의 이 두 파일 행
@@ -162,6 +168,8 @@ git commit -m "docs(shared): 공통 지침에서 얻음 · 내줌 꼴과 추천 
 ---
 
 ### Task 3: `docreview_ask.py` 의 질문 재료(§5)
+
+**AC:** AC7 · AC10
 
 **Files:**
 - Modify: `shared/docreview/scripts/docreview_ask.py:38-67,174-207`
@@ -198,6 +206,8 @@ git commit -m "refactor(docreview): 질문 재료의 고정 설명을 엔진이 
 
 ### Task 4: `seed_edit_screen.py` 의 설명(§5)
 
+**AC:** AC7 · AC10
+
 **Files:**
 - Modify: `plugins/spec-distill/scripts/seed_edit_screen.py:299-317`
 - Test: `plugins/spec-distill/tests/test_seed_edit_screen.sh` — 부록 T2 「test_seed_edit_screen.sh」 행(고친다 7 · 두다 4)
@@ -230,6 +240,8 @@ git commit -m "refactor(spec-distill): seed 편집 화면 설명에서 얻음 ·
 
 ### Task 5: 측정 도구(§8)
 
+**AC:** AC11 · AC10
+
 **Files:**
 - Modify: `tools/plain-language/measure_questions.py:11,159-171,222-224` · `tools/plain-language/README.md` · `tools/plain-language/test_measure_questions.py` — 부록 T1 「tools/plain-language/」 행
 
@@ -251,6 +263,8 @@ git commit -m "refactor(tools): 질문 측정에서 얻음 · 내줌 비율 값�
 ---
 
 ### Task 6: 옮김 대조 역할 파일(보안 갈래 · AC8)
+
+**AC:** AC8 · AC10
 
 **Files:**
 - Modify: `plugins/spec-distill/agents/relay-checker.md` — 설계 「역할 파일 문장」 표 다섯 자리, 칸의 글자 그대로(부록 D 「plugins/spec-distill/agents/relay-checker.md」)
@@ -289,6 +303,8 @@ git commit -m "test(spec-distill): 옮김 대조 역할 파일의 새 볼 것을
 
 ### Task 7: 지휘자가 옮기는 질문(§6)
 
+**AC:** AC2 · AC3 · AC10
+
 **Files:**
 - Modify: `R/conductor-dispatch.md` `## 사람 자리`(57 근처) · `R/conducting-manual.md` 4번(14) · `R/conducting-step-*.md` · `EC/SKILL.md` `## 보이기`(157) — 부록 D 「§6」 의 바뀐 뒤 글 그대로
 - Test: `plugins/spec-distill/tests/test_conducting_reference.sh` · `test_conductor_dispatch_reference.sh` — 부록 T2 의 그 파일 행(고친다 3 · 줄이기 1)
@@ -312,6 +328,8 @@ git commit -m "docs(spec-distill): 지휘자가 옮긴 질문의 라벨에 표�
 ---
 
 ### Task 8: 끄는 스위치 질문 9곳(보안 갈래 · AC4)
+
+**AC:** AC4 · AC10
 
 **Files:**
 - Modify: 진입 skill 아홉의 끄는 스위치 줄 — PA:35 · AC:22 · QP:23 · `context-build/SKILL.md:24` · `EC/SKILL.md:22` · IS:24 · SR:27 · DR:20 · ST:22(부록 A · B · C · D 표 1 의 「끄는 스위치」 행 — 바뀐 뒤 글)
@@ -351,6 +369,8 @@ git commit -m "docs: 끄는 스위치 질문에서 박힌 설명만 걷는다"
 
 ### Task 9: 글 묶음 A — quality-gates · plugin-audit · project-init
 
+**AC:** AC2 · AC3 · AC5 · AC10
+
 **Files:** PI · PA · E2E · AC · QP(부록 A). 테스트: `plugins/project-init/tests/test_command_contract.py` · `plugins/plugin-audit/tests/test_skill_orchestration.py` · `plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh`(43 · 187 부재 락은 둔다 · 44 는 「실행」 알림 문장으로 고친다 · 45 는 지운다).
 
 - 알림으로 남기는 자리: AC 「실행」(설계 §2 — 「「실행」의 설명에는 codex 를 쓸 수 있으면 대상 파일 내용이 바깥 프로그램에 넘어간다는 사실을 싣는다」) · E2E 실행 승인 문장 둘(그대로) · Q1 의 답으로 고른 PI 238 · PA 67–68.
@@ -359,6 +379,8 @@ git commit -m "docs: 끄는 스위치 질문에서 박힌 설명만 걷는다"
 - 커밋: `docs(qg,audit,init): 선택지 설명과 추천 꼬리를 걷는다`.
 
 ### Task 10: 글 묶음 B — context-build · 게이트 reference
+
+**AC:** AC2 · AC3 · AC5 · AC6 · AC10
 
 **Files:** `context-build/SKILL.md` · `references/finishing.md` · `saturation.md` · `state-file.md` · `steelman.md` · `R/trivia-escape.md` · `R/redecompose.md` · `R/existing-first.md` · `R/proceed-gate.md`(부록 B). 테스트: 부록 T2 에서 이 파일들을 무는 행(`test_end_gates.sh` · `test_first_cell_finishing.sh` · `test_interview_state_flow.sh` · `test_proceed_gate_adopters.sh` · `test_saturation_reference.sh` · `test_seed_at_path_handoff.sh` · `test_superpowers_presence.sh` · `test_review_handoff_order.sh` · `test_decompose_surface.sh` · `test_distortion_devices.sh` · `test_plain_gate_templates.sh` · `test_conducting_interview_stage.sh` · `test_entry_guidance.sh` · `test_finish_pr_merge.sh` 의 해당 행).
 
@@ -372,6 +394,8 @@ git commit -m "docs: 끄는 스위치 질문에서 박힌 설명만 걷는다"
 
 ### Task 11: 글 묶음 C — intent-sync · 리뷰 skill · 로드맵 skill
 
+**AC:** AC2 · AC3 · AC5 · AC10
+
 **Files:** IS · SR · RB · DR · PM · ST · `R/docreview-profiles/brief.md` · `design-doc.md`(부록 C — RD 는 Task 3 이 했다). 테스트: 부록 T2 에서 이 파일들을 무는 행(`test_framing_raw_source.sh` — 겹침 핀 · 설명 단언 지우기, 절차 단언 둔다 · `test_ledger_wiring.sh` · `test_request_framing_open.sh` · `test_reviewing_brief_skill.sh` · `test_spec_review_bundle.sh` · `test_finish_pr_merge.sh` · `test_parallel_recommend_docs.sh` · `test_qg_review_readable.sh` 의 해당 행).
 
 - §4 가 남기는 떼기 문장: `intent-sync/SKILL.md` 의 seed 편집 화면 답 읽기 · `begin-round --extra-approval` 로 넘기는 `reviewing-brief/SKILL.md` · `spec-review/SKILL.md` 자리(부록 C 표 3 의 `남긴다` 행).
@@ -380,6 +404,8 @@ git commit -m "docs: 끄는 스위치 질문에서 박힌 설명만 걷는다"
 - 커밋: `docs(spec-distill): 인터뷰와 리뷰 · 로드맵 글에서 선택지 설명과 추천 꼬리를 걷는다`.
 
 ### Task 12: 글 묶음 D — 지휘자
+
+**AC:** AC2 · AC3 · AC5 · AC10
 
 **Files:** `R/conducting-manual.md` · `R/conducting-step-*.md` · `R/conducting-team.md` · `R/conductor-dispatch.md` · `R/conductor-state-branch.md` · `R/team-files.md` · `EC/SKILL.md` · `EC/references/qg-review.md`(부록 D 표 1 · 2 · 3 — §6 자리는 Task 7 이 했다). 테스트: 부록 T2 에서 이 파일들을 무는 행(`test_conducting_loop.sh` · `test_qg_review_reference.sh` · `test_ledger_wiring.sh` · `test_parallel_recommend_docs.sh` · `test_conducting_interview_stage.sh` 의 해당 행). `fixtures/team_repo.sh` · `fixtures/conductor-e2e/roadmap.md` 와 기록 줄 픽스처는 둔다.
 
@@ -393,6 +419,8 @@ git commit -m "docs: 끄는 스위치 질문에서 박힌 설명만 걷는다"
 ---
 
 ### Task 13: 문서 · 판(§9)
+
+**AC:** AC13 · AC10
 
 **Files:**
 - Modify: `plugins/spec-distill/README.md` — 세 곳: 박힌 꼬리를 라벨에 적은 두 줄(게이트 요약의 「이어서 <다음 단계> (권장)」 · 동시 리뷰 표지의 「그만둠 (권장)」) · 옮김 대조가 「(권장)」 을 대조한다는 설명 · 지운 검사(`test_ask_recommendation.sh`)의 한계 공시(423 근처)
@@ -413,6 +441,8 @@ git commit -m "docs: 플러그인 넷의 판을 올리고 선택지 설명 정�
 ---
 
 ### Task 14: 끝 확인
+
+**AC:** AC2 · AC3 · AC4 · AC8 · AC9 · AC10 · AC12 · AC14
 
 - [ ] **Step 1: AC2 · AC3 · AC9 grep**
 
