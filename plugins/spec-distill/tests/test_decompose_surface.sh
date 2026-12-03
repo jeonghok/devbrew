@@ -135,7 +135,7 @@ assert_file_has "$TPL" "분해됨 — <로드맵 경로>" "brief 템플릿 §7: 
 RED="$SD/references/redecompose.md"
 if [ -f "$RED" ]; then ok "redecompose.md 실재"; else no "redecompose.md 없음"; fi
 RTXT="$(cat "$RED" 2>/dev/null)"
-for lit in '빠짐 · 축소 · 여러 spec' '게이트 ③' '「로드맵 다시 잡기」' '지휘 세션' \
+for lit in '빠짐 · 축소 · 여러 spec' 'spec-review 게이트의 「수정 필요」' '「로드맵 다시 잡기」' '지휘 세션' \
            'roadmap_write.py" extract' '`## 분해안`' \
            '| 에픽 | 바뀌는 것 | 옮겨 가는 번호 | 새 의존 | 진행 중인 브랜치 · 설계문서 |' \
            '"이대로 다시 나눈다 (권장)"' '"고치기"' '"그만둔다"' \
@@ -148,7 +148,7 @@ done
 for lit in 'roadmap-<요지>` 브랜치를 전용 worktree' \
            '에픽의 feature 브랜치(진행 중인 설계문서가 있는 브랜치)는 고치지 않는다' \
            '## 7. 끝내기' '`check_bundle_coverage.py <묶음> <설계문서>` 를 먼저 돌려' 'spec-review 를 다시 돌린다' \
-           'spec-review 게이트 ③ 의 후속 질문' '`## 분해안` 표를 `roadmap_write.py extract` 출력으로 바꿔 둔다' \
+           'spec-review 게이트 「수정 필요」 의 후속 질문' '`## 분해안` 표를 `roadmap_write.py extract` 출력으로 바꿔 둔다' \
            '머지되거나 끝난 에픽' '재분해가 그 리뷰의 「로드맵 다시 잡기」 갈래에서 왔다'; do
   has "$RTXT" "$lit" "redecompose(리뷰): $lit"
 done
@@ -176,7 +176,7 @@ for lit in '`--bundle <묶음의 레포 상대경로>` 를 붙여 spec-review �
   has "$RTXT" "$lit" "redecompose(R3 넘김): $lit"
 done
 EH_LINE="$(grep -m1 '^> `@<bundle-abs>' "$SD/references/epic-handoff.md")"
-has "$EH_LINE" 'roadmap 에 <roadmap-rel> 을 적는다' "에픽 넘김 줄: 설계문서 frontmatter roadmap(게이트 ③ 의 열쇠)"
+has "$EH_LINE" 'roadmap 에 <roadmap-rel> 을 적는다' "에픽 넘김 줄: 설계문서 frontmatter roadmap(「수정 필요」 후속 갈래의 열쇠)"
 
 # ── R5 계획 2 AC32 — 재분해 신호는 열린 목록 · 이력 설명은 새 꼴 ──────────────────
 SIG="$(win "$RED" '## 1. 신호' '## ')"
@@ -198,7 +198,7 @@ for lit in '`### <날짜> · <사유>`' '`- 바뀜:`' '`- 원문:`' '원문 칸�
 done
 case "$APPLY" in *'재분해 이력에 한 줄('*) no "재분해 이력: 옛 한 줄 꼴 설명이 남았다" ;; *) ok "재분해 이력: 옛 한 줄 꼴 설명이 없다(양성 짝: 새 꼴)" ;; esac
 FIN7="$(win "$RED" '## 7. 끝내기' '## ')"
-has "$FIN7" '(「지적대로 고치기」 · 「이 에픽 다시 설계」 · 「로드맵 다시 잡기」 · 「직접 편집」 네 갈래)' "AC33: 재분해 7 이 게이트 ③ 의 네 갈래로 돌아간다"
+has "$FIN7" '(「지적대로 고치기」 · 「이 에픽 다시 설계」 · 「로드맵 다시 잡기」 · 「직접 편집」 네 갈래)' "AC33: 재분해 7 이 「수정 필요」 후속 질문의 네 갈래로 돌아간다"
 SRV="$SD/skills/spec-review/SKILL.md"
 SRTXT="$(cat "$SRV" 2>/dev/null)"
 has "$SRTXT" '「컨텍스트 쌓기 다시 열기」 갈래의 라벨은 로드맵 에픽이면 「로드맵 다시 잡기」 다' "로드맵 다시 잡기: spec-review 불릿이 로드맵 에픽의 라벨을 정한다"
@@ -207,7 +207,10 @@ has "$SRTXT" '「컨텍스트 쌓기 다시 열기」(`context-build` 재진입)
 has "$RTXT" '「로드맵 다시 잡기」 갈래를 골랐을 때' "로드맵 다시 잡기: 재분해 1 이 새 라벨을 문다"
 has "$(cat "$SD/README.md" 2>/dev/null)" '재분해(「로드맵 다시 잡기」)' "로드맵 다시 잡기: README 가 새 라벨을 쓴다"
 case "$FIN7" in *'세 갈래)'*) no "AC33: 재분해 7 에 옛 「세 갈래」가 남았다" ;; *) ok "AC33: 재분해 7 에 옛 「세 갈래」가 없다(양성 짝: 네 갈래)" ;; esac
-assert_file_has "$SD/references/epic-handoff.md" '게이트 ③ 에서 「이 에픽 다시 설계」 와 재분해 갈래를 연다' "AC33: 넘김 줄 자리표 설명이 게이트 ③ 의 두 갈래를 말한다"
+assert_file_has "$SD/references/epic-handoff.md" '게이트의 「수정 필요」 후속 질문에서 「이 에픽 다시 설계」 와 재분해 갈래를 연다' "AC33: 넘김 줄 자리표 설명이 「수정 필요」 후속 질문의 두 갈래를 말한다"
+# 지운 압축 게이트의 번호(③)로 가리키지 않는다 — 양성 짝: 위 이름으로 가리키는 단언들.
+assert_file_absent "$SD/references/epic-handoff.md" '게이트 ③' "AC33: 넘김 줄 자리표 설명에 옛 「게이트 ③」 이 없다"
+assert_file_absent "$RED" '게이트 ③' "redecompose: 옛 「게이트 ③」 이 없다"
 UP="$(win "$RED" '## 6. 올리기' '## ')"
 has "$UP" '`${CLAUDE_PLUGIN_ROOT}/references/conducting-manual.md` 의 6' "재분해 6: 손 절차 파일의 6 을 가리킨다"
 has "$UP" '`${CLAUDE_PLUGIN_ROOT}/references/conducting-step-5.md` 의 스위트 대조' "재분해 6: 스위트 대조는 지휘 순환 걸음 5 지시서를 가리킨다"

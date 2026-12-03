@@ -227,7 +227,7 @@ def rejected(spec: str, root: str) -> list:
     n = sum(len(ids) for ids, _cell in rows)
     if not n:
         return ["%s 없음" % REJECTED_HEAD]
-    head = ("%s %d개 — 반영으로 되돌릴 번호가 있으면 ③ 수정 필요를 고르고 이어지는 질문의 기타 칸에 그 번호를 적는다."
+    head = ("%s %d개 — 반영으로 되돌릴 번호가 있으면 「수정 필요」를 고르고 이어지는 질문의 기타 칸에 그 번호를 적는다."
             % (REJECTED_HEAD, n))
     return [head] + ["- %s — %s" % (" · ".join(ids), cell) for ids, cell in rows]
 
