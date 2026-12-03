@@ -546,6 +546,10 @@ g checkout -q -b v/g-rec-first v/g-dec-merge && swap "$I1" "「기본 브랜치�
 reject g-rec-first "과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 결정 기록의 앞 줄 하나를 바꿈"
 g checkout -q -b v/g-rec-tail v/g-dec-merge && swap "$I1" "$ML" "$ML 꼬리" && g commit -qm "앞 줄 끝에 글자를 붙임" && g checkout -q main || no "변이 브랜치 g-rec-tail 을 만들지 못했다"
 reject g-rec-tail "결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 결정 기록 앞 줄 끝에 글자를 붙임(줄 단위로 견준다)"
+g checkout -q -b v/g-rec-mid v/g-dec-merge && swap "$I1" "$ML"$'\n' "$ML"$'\n'"  위 결정은 범위를 넓힌다는 뜻이다"$'\n' && g commit -qm "앞 기록 줄 아래에 들여 쓴 글을 끼움" \
+  && g checkout -q main || no "변이 브랜치 g-rec-mid 를 만들지 못했다"
+reject g-rec-mid "결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 결정 기록 앞 줄 아래에 \`- \` 로 시작하지 않는 글을 끼움(칸 본문 전체로 견준다)"
+calm v/g-dec-merge "양성 짝 — 같은 바탕(결정 기록 끝에 덧붙이기만)은 그대로 받는다"
 
 
 # 결정 기록은 과제 브랜치의 커밋마다 본다 — 과제 브랜치에서 덧붙인 줄도 뒤 커밋이 바꾸거나 지우면 앞 줄 고침이다

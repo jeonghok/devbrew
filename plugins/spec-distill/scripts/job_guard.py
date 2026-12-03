@@ -163,14 +163,16 @@ def _protected(git, main: str, tip: str, team, job: str, base: str, rows: list, 
 
 
 def _split(text: str) -> tuple:
-    """(칸 이름 → 글, 결정 기록 줄들). 가르지 못하면 ValueError(FormatError)."""
+    """(칸 이름 → 글, 결정 기록 줄들). 결정 기록 줄은 `- ` 줄만이 아니라 칸 본문의 모든 줄이다 — 앞 줄 사이에 끼운 맨 글도
+    앞 줄 고침으로 센다. 가르지 못하면 ValueError(FormatError)."""
     sections = team_files.intent_sections(text)
     lines = text.split("\n")
     goal = lines.index("## " + FIELDS[1], lines.index("---", 1) + 1)   # 머리 = 첫 목표 칸 머리 앞 전부(머리말 뒤 글도 든다)
     values = {HEAD_FIELD: "\n".join(lines[:goal])}
     for name in FIELDS[1:]:
         values[name] = sections[name]
-    return values, team_files.decision_lines(text)
+    record = sections[team_files.SECTIONS[3]]
+    return values, (record.split("\n") if record else [])
 
 
 def _record(lines: list) -> bytes:
