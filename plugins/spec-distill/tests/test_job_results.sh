@@ -474,6 +474,20 @@ for v in st-root1 st-root2; do
   assert_contains "$(sed -n 1p "$T/out.txt")" "$SI 를 처음 더한 커밋" "AC7 지킬: 처음 더한 커밋이 둘($v) — 사유가 처음 더한 커밋을 댄다"
   assert_not_contains "$(cat "$T/out.txt")" "- 결과 받음 · " "AC7 지킬: 처음 더한 커밋이 둘($v) — 받음 줄을 내지 않는다"
 done
+# 과제 파일을 지웠다가 다시 더함 — 다시 더한 커밋은 처음 더한 커밋의 후손이라 처음 더한 커밋이 기준이다(서로 조상이 아닌 생성 커밋은 위처럼 검사 불가)
+g checkout -q -b v/st-restore fix/st-ok && g rm -q -- "$SI" && g commit -qm "과제 파일 지움" && SD="$(g rev-parse HEAD)" \
+  && g revert --no-edit HEAD > /dev/null && SR="$(g rev-parse HEAD)" && g checkout -q main || no "변이 브랜치 st-restore 를 만들지 못했다"
+calm v/st-restore "단순 작업 — 과제 파일을 지웠다가 글자 그대로 되살림(지운 커밋을 git revert)" implement-1.md
+assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $SI 의 목표 칸을 커밋 ${SD:0:8} 가 고쳤으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${SR:0:8}) — 받았다" \
+  "AC7 지킬: 단순 작업 — 지웠다가 되살림 — 지운 커밋과 되살린 커밋이 알림 줄로 나온다"
+assert_contains "$(cat "$T/out.txt")" "- 결과 받음 · " "AC7 지킬: 단순 작업 — 지웠다가 되살림 — 받음 줄을 낸다"
+g checkout -q -b v/st-readd fix/st-ok && g rm -q -- "$SI" && g commit -qm "과제 파일 지움" && g show "fix/st-ok:$SI" > "$W/$SI" \
+  && goal_to st-ok "다시 더하며 고친 목표" && g commit -qm "목표를 바꿔 다시 더함" && g checkout -q main || no "변이 브랜치 st-readd 를 만들지 못했다"
+reject st-readd "과제 파일 $SI 의 목표 칸을 커밋 " "AC7 지킬: 단순 작업 — 과제 파일을 지웠다가 목표를 바꿔 다시 더함" implement-1.md
+g checkout -q -b v/st-restore-f v/st-restore && { g merge -q --no-ff --no-commit v/st-root-f > /dev/null 2>&1; g show "v/st-root-f:$SI" > "$W/$SI"; g add -- "$SI"; } \
+  && g commit -qm "merge — 되살린 브랜치에 따로 더한 쪽을 합쳐 그쪽으로 풂" && g checkout -q main || no "변이 브랜치 st-restore-f 를 만들지 못했다"
+assert_eq "$(jr v/st-restore-f implement-1.md)" "3" "AC7 지킬: 단순 작업 — 되살린 브랜치에 갈라진 자리에서 따로 더한 커밋을 합침 — 서로 조상이 아닌 생성 커밋이라 검사 불가 3"
+assert_contains "$(sed -n 1p "$T/out.txt")" "$SI 를 처음 더한 커밋" "AC7 지킬: 되살림 + 따로 더한 커밋 — 사유가 처음 더한 커밋을 댄다"
 JOB=st-rules
 st_job st-rules addline "$TM/RULES.md" "- 과제 폴더와 함께 고친 규칙" || no "단순 작업 st-rules 를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"
 assert_eq "$(jr fix/st-rules implement-1.md)" "1" "AC7 지킬: 단순 작업 — 처음 더한 커밋에 규칙 파일 변경을 함께 넣음 — rc 1"

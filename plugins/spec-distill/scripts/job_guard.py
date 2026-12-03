@@ -402,6 +402,17 @@ def _record_problem(versions, path: str, rows: list, creator: Optional[str], sta
         out.notes.append(RECORD_REVERTED % (path, _short(bad[0]), _short(bad[-1])))
 
 
+def _ancestors(commit: str, parents: dict) -> set:
+    """자기 커밋(parents 의 열쇠) 가운데 commit 의 조상들 — commit 은 빼고, 자기 커밋 밖은 따라가지 않는다."""
+    seen, stack = set(), list(parents.get(commit, []))
+    while stack:
+        c = stack.pop()
+        if c in parents and c not in seen:
+            seen.add(c)
+            stack.extend(parents[c])
+    return seen
+
+
 def _own_intent(git, tip: str, team, job: str, base: str, rows: list, out: Guard):
     path = team.intent(job)
     parents = {commit: ps for commit, _names, ps in rows}
@@ -413,8 +424,10 @@ def _own_intent(git, tip: str, team, job: str, base: str, rows: list, out: Guard
             out.unknown.append(UNREAD % ("기준 판 %s 의 %s" % (_short(base), path)))
             return
         roots = [c for c, names, ps in reversed(rows) if path in names and len(ps) < 2
-                 and (not ps or git.absent(ps[0], path))]
-        creator = roots[0] if len(roots) == 1 else None   # 둘 이상이면 기준을 고르지 않는다 — 검사받는 브랜치가 merge 부모 차례로 기준을 고를 수 있다
+                 and (not ps or git.absent(ps[0], path))]   # 오래된 것부터(조상이 늘 앞)
+        # 처음 더한 커밋은 나머지 모두의 조상인 하나다 — 뒤의 것은 지웠다가 다시 더한 커밋이고 처음 더한 판을 기준으로 견준다.
+        # 서로 조상이 아닌 것이 있으면 기준을 고르지 않는다 — 검사받는 브랜치가 merge 부모 차례로 기준을 고를 수 있다
+        creator = roots[0] if roots and all(roots[0] in _ancestors(r, parents) for r in roots[1:]) else None
         if creator is None:
             if not roots and git.absent(tip, path):
                 return
