@@ -250,3 +250,23 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 | fccf272b#r3.1 | 참고(ambiguity) #acceptance-criteria — 수용 기준 하나는 범위 조사 agent 를 지키는 기존 시험 파일을 「고치지 않고 통과한다」 고 적는데, 고칠 파일 목록은 같은 파일을 새 확인을 둘 후보로 든다 — 그 후보를 고르면 기준을 글자대로는 지킬 수 없다 (AC4 와 Files to Modify). — 고치면: 기준을 「그 파일에 이미 있는 확인 둘(물린 구절 · tools 줄)을 고치지 않고 통과한다 — 새 확인을 더하는 것은 된다」 로 좁혀 적는다. 다른 길: 기준은 그대로 두고 고칠 파일 목록의 후보에서 그 파일을 뺀다. |
 | 00f4602b#r3.1 | 참고(ambiguity) #constraints — 제약의 「시험 파일 셋」 이 어느 셋인지 정해지지 않는다 — 고칠 파일 목록에는 기대값을 고치는 시험 파일 하나와 새 확인의 후보 셋이 있어 수가 맞지 않는다. 알릴 파일을 이름으로 적는다. |
 | d8091a83#r3.1 | 참고(ambiguity) #상류--하류-연계 — 알릴 곳의 괄호도 같은 「시험 파일 셋」 이다 — 제약 줄에서 정한 이름과 같게 맞춘다. |
+
+## 판정
+
+### docs/superpowers/plans/2026-12-03-issue-337-security-repairs.md
+
+- Ruling: Task 1 run inline by controller (3+2 read-only greps, no code change) — a fresh subagent for five greps is pure overhead and no review gate applies to a no-diff task — cost if wrong: none (results recorded below).
+- Ruling: Task 6 Step 3 follows relay impl-task overrides (leader opens PR; draft body to file; run check_bundle_coverage --impl and paste full output in result file) — relay is leader's binding instruction — cost if wrong: leader re-runs.
+- Ruling: Spec 설계 1 says "문장은 구현자가 다듬되"; plan + leader say verbatim, no polishing — stricter path taken (verbatim) — cost if wrong: none, the four constraints are met by the draft text.
+- Ruling: commit trailer `Spec: docs/superpowers/specs/2026-12-01-issue-337-security-repairs-design.md` + Co-Authored-By on every implementation commit (relay line 9).
+- Ruling: plan Task 3 Step 3 count command `grep -c '^[-+][^-+]'` is a plan defect (changed lines begin `--`/`+-` because the bullet itself starts with `-`), not an implementation defect — controller re-measured: header-excluded count = 2, `--stat` agents/ = 1 file 1+/1-, line 66 == brief bullet byte-for-byte (python compare, unique) — cost if wrong: none; Task 4 must not reuse that count command.
+- Ruling: absence checks left matching the resolved (/private/var) spelling only — full-line equality is the binding guard and P2 shows it fires; adding a second spelling is optional polish outside the plan — cost if wrong: a future reason format that changes the line but leaks only /var spelling would still be caught by assertEqual; low.
+- Ruling: Task 5 commit keeps `Co-Authored-By: Claude Haiku 5.5` (plan literal says Opus 5.5) — the commit was in fact written by a Haiku subagent, so the trailer is truthful; rewriting it needs amend (history rewrite) for no functional gain — cost if wrong: leader may amend before PR; Spec trailer is present on all 3 commits.
+- Ruling: M1/M2 go into the PR body (known limits) rather than CHANGELOG/agent edits — changing user-visible CHANGELOG wording or agent text needs discussion; reviewer offered PR body as sufficient — cost if wrong: leader adds a CHANGELOG qualifier.
+- Ruling: M4 left as is — CHANGELOG lists places that receive the reason per spec §설계 2; unreachable branch is harmless — cost if wrong: one inaccurate word in CHANGELOG.
+- Ruling: nothing added to design ## 미룸 — final review AC tally 미룸 0/빠짐 0; M1 (absolute seed: value echoed) is a known limit outside AC6 (tool-written state is repo-relative), recorded as a PR-body known-limit line, not deferred work — cost if wrong: leader adds a 미룸 row with a 받는 곳.
+
+## 구현 대조 — docs/superpowers/plans/2026-12-03-issue-337-security-repairs.md
+
+- 구현 대조: 구현 대조: 경고 1개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 0개 · 받는 곳 없는 미룸 1개 · 받는 곳 검사 불가 0개 · 빠짐 0개
+- 보고: AC 13개 중 구현됨 13개 · 미룸 0개 · 빠짐 0개
