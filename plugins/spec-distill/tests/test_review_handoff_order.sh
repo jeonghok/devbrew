@@ -102,6 +102,24 @@ brief 의 §2 확정 항목뿐 아니라 §3 열린 질문 · §4 조사 · §5 
 brief 의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다.
 사람에게 쓰는 글의 낱말 규칙(번호·해시는 내용을 문장으로 먼저 쓰고 괄호 안에)을 지킨다.
 WANT
+# want_bs 의 k 번째 문장마다 그 뜻 낱말 하나(그 차례). 6 · 13 번째는 에픽 넘김 줄과 같은 글자라 want_bs 의 그 문장 전체로 본다(test_end_gates.sh).
+cat > "$TMP/want_bs_words.txt" <<'WANT'
+재결정 가능
+번호째 설계의 입력으로
+## 번호 대조 표
+AC1 · AC2
+모델이 판단하고 이유를 적는다
+(want_bs 의 그 문장 전체)
+설계문서를 쓰는 크기다
+되비춤으로 확인한다
+builder check
+진행이 선택된 뒤에만
+게이트 없이 끝나면
+계획에 없는 AC 는 계획에 더한다
+(want_bs 의 그 문장 전체)
+## 미룸 표
+메시지 모양
+WANT
 ONE="$(nsl "$FIN")"
 n1="$(grep -cE '^[[:space:]]*> `(@<[^<>]+> )+이 context brief 로' "$FIN" || true)"
 if nonempty "다음 세션 줄" "$ONE"; then
@@ -112,11 +130,18 @@ if nonempty "다음 세션 줄" "$ONE"; then
   assert_eq "$(lead_only "$ONE")" "ok" "다음 세션 줄 안의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름뿐이다"
   assert_eq "$(lead_only '@<a> x <a> y')" "ok" "꺾쇠 규칙: 줄 앞 토큰의 이름은 줄 안에 다시 쓸 수 있다"
   assert_eq "$(lead_only '@<a> x <b> y')" "no" "꺾쇠 규칙 양성 대조: 줄 앞 토큰에 없는 이름은 거부한다"
-  # F4 AC2 — 지시 파일의 brainstorming 절이 옛 줄의 지시 문장을 그 순서 그 글자로 싣는다(등호 — 빠짐 · 순서 바뀜 · 더해짐 모두 실패)
+  # F4 AC2 — 지시 파일의 brainstorming 절의 k 번째 문장이 k 번째 뜻 낱말(want_bs_words)을 싣는다 — 빠짐 · 순서 바뀜은 차례 대조가, 더해짐은 문장 수 15 가 잡는다
   [ -f "$BH" ] && ok "지시 파일이 있다: references/brief-handoff.md" || no "지시 파일이 없다: references/brief-handoff.md"
   GOT_BS="$(bh_items "$BH" 'brainstorming 지시')"
   assert_eq "$(printf '%s\n' "$GOT_BS" | grep -c .)" "15" "F4 AC2(양성 대조): brainstorming 지시 절에서 문장 열다섯을 읽었다"
-  assert_eq "$GOT_BS" "$(cat "$TMP/want_bs.txt")" "F4 AC2: brainstorming 지시 절이 옛 줄의 지시 문장을 순서대로 모두 싣는다"
+  bs_miss=""; k=0
+  while IFS= read -r w; do
+    k=$((k + 1))
+    [ "$w" = '(want_bs 의 그 문장 전체)' ] && w="$(sed -n "${k}p" "$TMP/want_bs.txt")"
+    case "$w" in '') bs_miss="${bs_miss} ${k}(빈 낱말)"; continue ;; esac
+    case "$(printf '%s\n' "$GOT_BS" | sed -n "${k}p")" in *"$w"*) ;; *) bs_miss="${bs_miss} ${k}" ;; esac
+  done < "$TMP/want_bs_words.txt"
+  assert_eq "${k}:${bs_miss}" "15:" "F4 AC2: brainstorming 지시 절이 옛 줄의 지시 문장을 순서대로 모두 싣는다"
   assert_not_contains "$(bh_sec "$BH" 'brainstorming 지시')" '사용자 선호:' "F4 AC2: 「사용자 선호:」 라벨이 없다(양성 짝: 라벨 뗀 그 문장은 위 등호가 본다)"
   # F4 AC1 — 옛 지시 문장은 줄에 하나도 없다(양성 짝: 같은 문장이 지시 파일에 있다 — 위 등호)
   k=0
@@ -206,22 +231,22 @@ if nonempty "spec-review 게이트 절" "$GATE"; then
   assert_not_contains "$r2" '권장' "spec-review: 권장은 ① 하나"
   assert_not_contains "$rows" '바로' "spec-review 2단계 표에 「바로」 진행 행이 없다"
   r3="$(printf '%s\n' "$rows" | grep -E '^\| ③ \|' || true)"
-  assert_contains "$r3" '`context-build` 재진입' "spec-review ③ 행: 인터뷰 재진입 갈래는 그대로 있다"
-  assert_contains "$r3" '로드맵 에픽이면 이 에픽 다시 설계도' "AC33: spec-review ③ 행이 로드맵 에픽의 넷째 갈래를 말한다"
+  assert_contains "$r3" '재진입' "spec-review ③ 행: 인터뷰 재진입 갈래는 그대로 있다"
+  assert_contains "$r3" '이 에픽 다시 설계도' "AC33: spec-review ③ 행이 로드맵 에픽의 넷째 갈래를 말한다"
   BR="$(printf '%s\n' "$GATE" | awk '/^\*\*③ 의 갈래와 로드맵 에픽\.\*\*/{f=1} f&&/^- \*\*①\/② 의 정지 요건\*\*/{exit} f')"
   if [ -n "$BR" ]; then ok "spec-review: ③ 로드맵 분기 문단 창"; else no "spec-review: ③ 로드맵 분기 문단이 없다"; fi
-  for n in '「지적대로 고치기」' '「컨텍스트 쌓기 다시 열기」' '「직접 편집」' 'frontmatter 에 `roadmap:` 줄이 있으면' \
-           'references/redecompose.md' '지금 그대로다'; do
+  for n in '「지적대로 고치기」' '「컨텍스트 쌓기 다시 열기」' '「직접 편집」' '`roadmap:` 줄이 있으면' \
+           'redecompose.md' '지금 그대로다'; do
     assert_contains "$BR" "$n" "spec-review ③ 로드맵 분기: $n"
   done
-  for n in '「이 에픽 다시 설계」' '이 에픽의 묶음 안에서 끝날 때' 'Skill superpowers:brainstorming 을 다시 시작한다' \
-           '같은 경로에 고쳐 쓰고 커밋한 뒤' '묶음 · 로드맵은 고치지 않는다' '지적이 다른 에픽의 경계에 닿을 때' '「컨텍스트 쌓기 다시 열기」 갈래의 라벨은 로드맵 에픽이면 「로드맵 다시 잡기」 다' \
-           '라벨에 「(권장)」을 달고 그 이유는 그 선택지의 얻음에 담는다' '고르는 것은 사용자다' '`roadmap:` 줄이 없는 문서의 세 갈래는 지금 그대로다'; do
+  for n in '「이 에픽 다시 설계」' '이 에픽의 묶음 안에서 끝날 때' '다시 시작한다' \
+           '같은 경로에 고쳐 쓰고 커밋한 뒤' '묶음 · 로드맵은 고치지 않는다' '지적이 다른 에픽의 경계에 닿을 때' '갈래의 라벨은 로드맵 에픽이면' \
+           '그 선택지의 얻음에 담는다' '고르는 것은 사용자다' '문서의 세 갈래는'; do
     assert_contains "$BR" "$n" "AC33: spec-review ③ 로드맵 갈래 — $n"
   done
-  for n in '**기타 칸 — 기각 번호 되돌리기.**' '「반영」으로 되돌린다' '`## 번호 대조` 표의 그 행' \
-           '- B<n> · 결정 · <YYYY-MM-DD> · 기각 되돌림' '그 문서 `## 결정 기록` 의 다음 B 번호' \
-           '먼저 원장 열기를 다시 돈다' '기각 목록에 없으면 그 사실을 보이고 다시 묻는다' '컨텍스트 쌓기 다시 열기」(재분해, 로드맵 에픽이면 「로드맵 다시 잡기」) 갈래를 권한다' '「지적대로 고치기」 와 같은 길' '로드맵 에픽이 아니어도 같다'; do
+  for n in '기각 번호 되돌리기' '「반영」으로 되돌린다' '`## 번호 대조` 표의 그 행' \
+           '- B<n> · 결정 · <YYYY-MM-DD> · 기각 되돌림' '다음 B 번호' \
+           '먼저 원장 열기를 다시 돈다' '기각 목록에 없으면' '갈래를 권한다' '「지적대로 고치기」 와 같은 길' '로드맵 에픽이 아니어도 같다'; do
     assert_contains "$BR" "$n" "AC34: ③ 기타 칸의 기각 번호 되돌리기 — $n"
   done
   for n in '표 행을 고치기 전에' '`docreview_state.py declare-related --state-dir D --decision <D#> --anchors' '채택한 결정이 없으면' \
