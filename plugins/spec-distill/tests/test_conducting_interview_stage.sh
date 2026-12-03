@@ -608,7 +608,7 @@ _own="$(skill_own_lines "$SKILL")"
   && ok "AC3/C9 양의 짝: 자기 줄 수가 양의 정수다 (${_own})" \
   || no "AC3/C9 양의 짝: 자기 줄 수(${_own})가 양의 정수가 아니다 — 함수가 깨졌다"
 
-# 있는 것 먼저 — 문단이 대상 · 기본 · 정보 여섯 칸 · 조사 규약 · 기준 글 Read 줄을 담는다(문단 창 안에서만 잰다)
+# 있는 것 먼저 — 문단이 대상 · 기본 · 여섯 칸 문장의 끝 · 조사 규약 · 기준 글 Read 줄을 담는다(문단 창 안에서만 잰다)
 EF_PARA="$(awk '/^\*\*있는 것 먼저\.\*\*/{f=1} /^`open-researcher` 를 띄우는 메시지마다/{f=0} f' "$SKILL")"
 for lit in '바깥의 있는 것' \
            '그 위에서 만드는 쪽' \
@@ -1107,11 +1107,11 @@ grep -qF '**최초 요청 원문은 `S1`이다.**' <<<"$stepa_flat" \
   && ok "R-L: S1 = 최초 요청 원문 정의 (Step A 스코프, exact literal)" \
   || no "R-L: 'S1 = 최초 요청 원문' 정의 문장이 Step A 에 없다"
 
-grep -qF '`user_statements`의 첫 항목과 **같은 형식**으로 §6 맨 앞에' <<<"$stepa_flat" \
+grep -qF '「풀린 입력」(진입 단계 2 의 결과 — rough request 그대로이거나 `@경로` 의 파일 전문)을 `user_statements`의 첫 항목과 **같은 형식**으로 §6 맨 앞에 넣습니다' <<<"$stepa_flat" \
   && ok "R-L: 풀린 입력 → S1 형식 → §6 배치 지시 (한 문장 결속)" \
   || no "R-L: 풀린 입력을 §6 맨 앞에 S1 형식으로 넣으라는 지시가 한 문장으로 없다"
 
-grep -qF '`S1`을 만들지 않고 `S2`부터 시작하지 않습니다' <<<"$stepa_flat" \
+grep -qF '비어 있으면(인자 없이 호출) `S1`을 만들지 않고 `S2`부터 시작하지 않습니다' <<<"$stepa_flat" \
   && ok "R-L: 빈 \$ARGUMENTS 시 S1 미생성 + S2 번호 유지 규칙 (한 문장 결속)" \
   || no "R-L: 빈 인자 규칙(S1 미생성·S2부터 시작 안 함)이 한 문장으로 없다"
 
@@ -1339,7 +1339,7 @@ grep -qF '다시 검증할 것' <<<"$seed_flat" \
   || no "AC11: seed 재검증 문단 소비 부재"
 # 위 단언은 낱말 하나만 봐서 그 문단을 «어디에» 쓰는지는 못 잰다. 한 문장 안에서 R1 의
 # «지금 이해» · coverage-mapper 첫 dispatch 둘 다와 결속됐는지 본다.
-grep -qF 'R1 의 «지금 이해»·질문의 재료이자 coverage-mapper 첫 dispatch 의 입력' <<<"$seed_flat" \
+grep -qF '검증할 것 —»** 은 R1 의 «지금 이해»·질문의 재료이자 coverage-mapper 첫 dispatch' <<<"$seed_flat" \
   && ok "AC4: seed 재검증 문단 = R1 «지금 이해»·질문의 재료 + coverage-mapper 첫 dispatch 입력" \
   || no "AC4: seed 재검증 문단의 소비 자리가 R1 «지금 이해»·coverage-mapper 로 결속되지 않았다"
 # 위 단언의 코퍼스는 seed 참조 «산문» 뿐이라 dispatch 를 못 본다 — 실제 호출이 seed 를
@@ -1523,7 +1523,7 @@ grep -qF '원장에 admit 한다' <<<"$c43_flat" \
 # steelman). 「경로 (a) 가 … 산출하면」 으로 좁혀 있으면 mapper 첫 dispatch(D6 의무)가 repo_claims
 # 를 낸 인터뷰에 admit 지시가 없고 게이트 ④ 가 red 이며 유일한 탈출이 RC 삭제다. 조건과 동사를 한
 # 리터럴로 문다 — 좁히면(산출자를 빼면) 리터럴이 사라진다.
-grep -qF '(경로 (a) · repo-researcher · coverage-mapper · blind-spot-prober · steelman) `repo_claims[]` 가 처음 산출되면' <<<"$c43_flat" \
+grep -qF '어느 자리든(경로 (a) · repo-researcher · coverage-mapper · blind-spot-prober · steelman) `repo_claims[]` 가 처음 산출되면 그 자리에서 derived 차원 internal_research 를 원장에 admit 한다' <<<"$c43_flat" \
   && ok "AC10(산출자·조건): 어느 산출자든 repo_claims 첫 산출이면 internal_research 를 admit 한다" \
   || no "AC10(산출자·조건): admit 조건이 산출자 넷을 다 덮지 않는다(또는 극성 반전) — mapper·prober·steelman 경로가 ④ 에 막힌다"
 # 그 문장을 나머지 산출자 절이 가리킨다 — 각 절을 읽는 턴이 C43 절을 안 읽고 지나가도 admit 이 돈다.
