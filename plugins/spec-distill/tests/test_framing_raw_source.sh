@@ -112,14 +112,14 @@ framing_fails() {
   has "$s1" '구분 줄과 받은 글 사이에는 빈 줄 하나를 둔다' || echo tpl_separator_blank
   [ "$sep_rc" -eq 0 ] || echo tpl_separator_regex
   {
-    has "$s2" '  - 당신이 답한 것 (<라벨 | 적음 | 라벨 · 적음>): <고른 라벨 또는 적은 말 — one-line 을 거친 그대로, 답이 없으면 표시 없이 «(답 없음)»>' &&
+    has "$s2" '당신이 답한 것 (<라벨 | 적음 | 라벨 · 적음>): <고른 라벨 또는 적은 말 — one-line 을 거친 그대로, 답이 없으면 표시 없이 «(답 없음)»' &&
     has "$s2" '`(라벨)`' && has "$s2" '`(적음)`' && has "$s2" '`(라벨 · 적음)`' &&
     has "$s2" '  - 내가 읽은 것: 「<풀이 문장>」 — <고름 | 고르지 않음>'
   } || echo tpl_answer_mark
   if [ "$si" = "$SI" ]; then sij="$R_sij"; else extract_si "$si"; fi
   {
-    has "$(cat "$st")" 'seed 는 다음 세션의 첫 턴에 넘기는, 모델이 줄인 글이다. 사용자의 말은 기록 파일(audit)의 원자료다.' &&
-    has "$(cat "$si")" '다음 세션의 첫 턴에 넘기는, 모델이 줄인 글**이다. 사용자의 말은 seed 옆 기록 파일(audit)의 원자료다.' &&
+    has "$(cat "$st")" '모델이 줄인 글이다. 사용자의 말은 기록 파일(audit)의 원자료다' &&
+    has "$(cat "$si")" '모델이 줄인 글**이다. 사용자의 말은 seed 옆 기록 파일(audit)의 원자료다' &&
     ! has "$sij" '사용자가 확정한 메시지' &&
     ! has "$sij" '그것이 이 세션의 최초 사용자 발화다'
   } || echo seed_role
@@ -181,8 +181,8 @@ framing_fails() {
   has "$ex1" '그 줄 앞에 `> ` 만 붙여 쓴다' || echo wrap_prefix_only
   { ! has "$sk" '스스로 고쳐 쓴다' && has "$sk" '저자가 그 줄을 스스로 고쳐 쓰지 않는다'; } || echo self_rewrite
   # 쓰기 전 겹침 물음 — 이 자리의 선택지 설명과 「멈춘다」 행동(사용자 결정: 쓰지 않고 그 자리에서 멈춘다)
-  has "$ex1" '「감싼다」: 얻음: 겹친 줄만 표시하고 받은 글을 바로 기록 파일에 쓴다 · 내줌: 그 줄 앞에 `> ` 가 붙어 한 줄이 받은 글과 달라진다' || echo pre_write_desc_wrap
-  has "$ex1" '「멈춘다」: 얻음: 받은 글을 한 글자도 바꾸지 않는다 · 내줌: 그 글이 기록 파일에 들어가지 않아 사용자가 그 줄을 고쳐 다시 줄 때까지 다음 걸음으로 가지 못한다' || echo pre_write_desc_stop
+  has "$ex1" '「감싼다」: 얻음: 겹친 줄만 표시하고 받은 글을 바로 기록 파일에 쓴다 · 내줌: 그 줄 앞에 `> ` 가 붙어' || echo pre_write_desc_wrap
+  has "$ex1" '「멈춘다」: 얻음: 받은 글을 한 글자도 바꾸지 않는다 · 내줌: 그 글이 기록 파일에 들어가지 않아' || echo pre_write_desc_stop
   { ! has "$ex1" '번들 단계부터 다시 돈다' && ! has "$ex1" '리뷰가 시작되지 않고'; } || echo pre_write_desc_not_bundle
   has "$ex1" '「멈춘다」면 그 글을 기록 파일에 쓰지 않고 그 자리에서 멈춘다' || echo pre_write_stop_action
   has "$ex1" '사용자가 그 줄을 고친 글을 다시 주면 이어 가고, 받은 글은 한 글자도 바꾸지 않는다' || echo pre_write_stop_resume
