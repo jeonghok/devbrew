@@ -627,6 +627,7 @@ op_fb() {  # 앞 줄 바꿈(판 ≠ 정당한 기록) 동안 덧붙였다 되돌
     && g revert --no-edit HEAD > /dev/null && g revert --no-edit HEAD~2 > /dev/null
 }
 op_del() { recx "$J" del "$X" && g commit -qm "기준 판의 줄 지움"; }
+op_delback() { op_del && g revert --no-edit HEAD > /dev/null; }
 op_mod() { recx "$J" mod "$X" "$X 고침" && g commit -qm "기준 판의 줄 바꿈"; }
 op_mine() { recx "$J" add "$X" "$DN" && g commit -qm "덧붙임" && recx "$J" del "$X" && g commit -qm "기준 판의 같은 글자 줄 지움"; }
 for s in 0 1 2; do
@@ -638,7 +639,7 @@ for s in 0 1 2; do
   esac || no "단순 작업 $J 를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"
   calm "fix/$J" "같은 글자 줄 — 기준 판에 ${s}개인 바탕" implement-1.md
   ops="add rev first twice again fb"
-  [ "$s" = 0 ] || ops="$ops del mod mine"
+  [ "$s" = 0 ] || ops="$ops del delback mod mine"
   for k in B M D; do
     case $k in B) X="" ;; M) X="$XM" ;; D) X="$XD" ;; esac
     for op in $ops; do
@@ -657,7 +658,7 @@ for s in 0 1 2; do
       fi
       calm "v/$v" "같은 글자 줄 $k 가 기준 판에 ${s}개 — $op" implement-1.md
       case $op in
-        rev|first|twice|again|fb) assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $TM/jobs/$J/INTENT.md 의 결정 기록 앞 줄을 커밋 " \
+        rev|first|twice|again|fb|delback) assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $TM/jobs/$J/INTENT.md 의 결정 기록 앞 줄을 커밋 " \
           "AC7 지킬: 같은 글자 줄 $k 가 기준 판에 ${s}개 — $op 는 되돌림 알림을 낸다" ;;
       esac
     done
