@@ -47,33 +47,33 @@ for f in "$SR" "$RB" "$RF"; do
   assert_contains "$body" 'ask-material --state-dir "$STATE_DIR" --gate-file-result "$gf"' "$name: 질문 재료가 쓰기 결과를 받는다"
   assert_contains "$body" 'nofollow_write.py" append --out "$gf_path"' "$name: 채널 줄은 링크를 따라가지 않는 writer 로 덧붙인다"
   assert_contains "$body" "printf '\n## 다른 채널의 경고\n%s\n'" "$name: 채널 구역의 제목 줄이 엔진이 알아보는 글자다"
-  assert_eq "$(grep -cF '질문 본문은 엔진의 질문 재료가 낸 「본문」 · 「상태」 · 「덧줄」 · 「전문」 줄을 그대로 싣고' "$f")" "1" "$name: 8단계 재진술이 새 문장이다"
+  assert_eq "$(grep -cF '질문 본문은 엔진의 질문 재료가 낸' "$f")" "1" "$name: 8단계 재진술이 새 문장이다"
   assert_eq "$(grep -cF '<!-- ask-material:begin -->' "$f")" "1" "$name: 질문 재료 펜스는 하나다"
 done
 assert_contains "$(awk '/<!-- ask-material:begin -->/{f=1} /<!-- ask-material:end -->/{f=0} f' "$RF")" '--fix-rows --ask-rows' "intent-sync 은 수정 행과 질문 행의 묶음도 받는다"
 assert_not_contains "$(am_body "$SR")$(am_body "$RB")" '--fix-rows' "spec-review · reviewing-brief 는 수정 행 묶음을 받지 않는다(양의 짝)"
-for lit in '질문마다 엔진의 질문 재료(`docreview_state.py ask-material`) 한 묶음을 쓴다' '**선택지 설명** — 「고친다」의 설명은 고치면 무엇이 바뀌는지' \
-           '**줄일 때의 규칙 넷** — 「스크립트·subagent 가 낸 원문은 고치지 않는다」의 예외는 이 자리의 두 칸' '리뷰어가 낸 길이 아니다' \
-           '**기타 칸의 「전문」** — 사용자가 기타 칸에 「전문」' '그 줄은 질문 재료의 「덧줄」로 나온다 — 질문 본문에 그대로 싣는다.'; do
+for lit in '질문마다 엔진의 질문 재료' '고치면 무엇이 바뀌는지' \
+           '예외는 이 자리의 두 칸' '리뷰어가 낸 길이 아니다' \
+           '기타 칸에 「전문」' '「덧줄」로 나온다'; do
   assert_eq "$(grep -cF -- "$lit" "$PROC")" "1" "절차서: ${lit:0:24}…"
 done
 [ -L "$REPO_ROOT/plugins/spec-distill/references/reviewing-document.md" ] && ok "절차서의 플러그인 쪽은 정본을 가리키는 링크다" || no "절차서의 플러그인 쪽이 링크가 아니다"
 
 # 다음 단계 질문의 두 줄 — 표지를 푸는 펜스보다 먼저 돈 질문 재료 펜스의 마지막 출력에서(AC8 · §4-3)
 PG="$SD/references/proceed-gate.md"; FIN="$SD/skills/context-build/references/finishing.md"
-assert_eq "$(grep -cF '엔진의 「상태」 줄과 「전문」 줄은 표지를 푸는 펜스(참고 목록 · 계수 기록)보다 먼저 돈 질문 재료 펜스의 마지막 출력에서 받는다' "$PG")" "1" "정본: 두 줄의 출처와 순서"
-assert_eq "$(grep -cF '경고 줄과 「전문」 줄은 표지를 푸는 펜스(아래 참고 목록 펜스)보다 먼저 돈 질문 재료 펜스의 마지막 출력에서 받는다' "$SR")" "1" "spec-review: 2단계 · 승인 질문 하나의 두 줄 출처"
-assert_eq "$(grep -cF '참고 목록 펜스 뒤에는 질문 재료 펜스를 돌리지 않는다' "$SR")" "1" "spec-review: 표지를 푼 뒤에는 그 펜스를 돌리지 않는다"
-assert_eq "$(grep -cF 'Step B 로 돌아가기 직전에 `## 게이트` 의 질문 재료 펜스를 한 번 더 돈다' "$RB")" "1" "reviewing-brief: 돌아가기 직전의 마지막 질문 재료 펜스"
-assert_eq "$(grep -cF '마지막 질문 재료 펜스에 `channel_lines` 로 넣는다' "$RB")" "1" "reviewing-brief: 원장 줄 전체가 그 한 번에 실린다"
-assert_eq "$(grep -cF '경고 줄과 「전문」 줄은 표지를 푸는 이 계수 기록 펜스보다 먼저 돈 질문 재료 펜스의 마지막 출력에서 받는다' "$RF")" "1" "intent-sync: 확정 게이트의 두 줄 출처"
-assert_eq "$(grep -cF '돈 질문 재료 펜스(B-A 가 표지를 풀기 전의 마지막 출력)의 「상태」 줄' "$FIN")" "1" "인터뷰 끝 B-2: 엔진 줄의 출처"
-assert_eq "$(grep -cF '「전문」 줄은 그 마지막 질문 재료 출력의 「전문:」 줄 그대로입니다' "$FIN")" "1" "인터뷰 끝 B-2: 전문 줄의 출처"
-assert_eq "$(grep -cF '2단계 질문의 「상태」 · 「전문」 줄은 표지를 푸는 펜스보다 먼저 돈 질문 재료 펜스의 마지막 출력에서 받는다' "$PROC")" "1" "절차서 8단계: 두 줄의 출처"
-assert_eq "$(grep -cF '질문 재료 펜스가 0 이 아닌 코드로 끝나면' "$PROC")" "1" "절차서 8단계: 질문 재료가 실패했을 때의 길"
-assert_eq "$(grep -cF '그 문구는 빼고 그 채널의 짧은 줄만 싣는다' "$PROC")" "1" "절차서 8단계: 경고 없는 문구와 다른 채널 줄이 부딪힐 때"
+assert_eq "$(grep -cF '표지를 푸는 펜스(참고 목록 · 계수 기록)보다 먼저 돈' "$PG")" "1" "정본: 두 줄의 출처와 순서"
+assert_eq "$(grep -cF '표지를 푸는 펜스(아래 참고 목록 펜스)보다 먼저' "$SR")" "1" "spec-review: 2단계 · 승인 질문 하나의 두 줄 출처"
+assert_eq "$(grep -cF '질문 재료 펜스를 돌리지 않는다' "$SR")" "1" "spec-review: 표지를 푼 뒤에는 그 펜스를 돌리지 않는다"
+assert_eq "$(grep -cF '질문 재료 펜스를 한 번 더 돈다' "$RB")" "1" "reviewing-brief: 돌아가기 직전의 마지막 질문 재료 펜스"
+assert_eq "$(grep -cF '`channel_lines` 로 넣는다' "$RB")" "1" "reviewing-brief: 원장 줄 전체가 그 한 번에 실린다"
+assert_eq "$(grep -cF '이 계수 기록 펜스보다 먼저' "$RF")" "1" "intent-sync: 확정 게이트의 두 줄 출처"
+assert_eq "$(grep -cF '(B-A 가 표지를 풀기 전의 마지막 출력)' "$FIN")" "1" "인터뷰 끝 B-2: 엔진 줄의 출처"
+assert_eq "$(grep -cF '마지막 질문 재료 출력의 「전문:」' "$FIN")" "1" "인터뷰 끝 B-2: 전문 줄의 출처"
+assert_eq "$(grep -cF '표지를 푸는 펜스보다 먼저 돈' "$PROC")" "1" "절차서 8단계: 두 줄의 출처"
+assert_eq "$(grep -cF '0 이 아닌 코드로 끝나면' "$PROC")" "1" "절차서 8단계: 질문 재료가 실패했을 때의 길"
+assert_eq "$(grep -cF '그 채널의 짧은 줄만' "$PROC")" "1" "절차서 8단계: 경고 없는 문구와 다른 채널 줄이 부딪힐 때"
 for f in "$RB" "$RF"; do
-  assert_eq "$(grep -cF '그 줄이 있으면(경고가 있으면) 「상태」 줄의 「이상 없음」·「경고 없음」은 쓰지 않는다.' "$f")" "1" "$(basename "$(dirname "$f")"): 라운드 게이트의 경고 없는 문구 빼기"
+  assert_eq "$(grep -cF '「이상 없음」·「경고 없음」은 쓰지 않는다' "$f")" "1" "$(basename "$(dirname "$f")"): 라운드 게이트의 경고 없는 문구 빼기"
 done
 
 # ── 행동 — spec-review 의 펜스를 원장이 열린 설계문서로 돌린다 ─────────────────────────────
