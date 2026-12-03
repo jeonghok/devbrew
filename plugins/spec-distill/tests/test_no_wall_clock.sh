@@ -63,6 +63,15 @@ fi
 if [[ -d "$PLUGIN_ROOT/references" && "$n_plugin_ref" -lt 1 ]]; then
   no "코퍼스: $PLUGIN_ROOT/references 는 있는데 도출이 0건 — 플러그인 레벨 글롭이 깨졌다"
 fi
+# SKILL.md 도출도 같은 함정이다 — 0건이면 참조만으로 위 두 가드가 통과한다. 기대값은 skill 폴더 수라는
+# 독립 신호에서 얻는다(폴더마다 SKILL.md 하나).
+n_skill_dirs=0
+for _d in "$PLUGIN_ROOT"/skills/*/; do [[ -d "$_d" ]] && n_skill_dirs=$((n_skill_dirs + 1)); done
+if [[ "$n_skill_dirs" -ge 1 && "${#SKILLS[@]}" -eq "$n_skill_dirs" ]]; then
+  ok "코퍼스: skills/*/SKILL.md ${#SKILLS[@]}건 도출 (skill 폴더 ${n_skill_dirs}개와 같다)"
+else
+  no "코퍼스: skills/*/SKILL.md 를 ${#SKILLS[@]}건 도출했다 — skill 폴더는 ${n_skill_dirs}개, SKILL 스캔이 조용히 좁아졌다"
+fi
 
 for surface in "${SURFACES[@]}"; do
   rel="${surface#"$REPO_ROOT"/}"

@@ -38,14 +38,14 @@ for lit in 'conductor_ledger.py" claim' 'conductor_ledger.py" takeover' 'state_p
 done
 APP="$(sec '### 4. 규모 공시')"
 for lit in '`규모 —` 줄' '남은 에픽' 'agent 약' '라운드마다 부르는 리뷰어 agent' 'qg 담당자' \
-           '리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지' \
+           '리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지(사용자가 더 열 수 있다)' \
            'agent 수는 task 수에 따라 — 상한 없음' \
            '지출 승인을 묻지 않는다'; do
   assert_contains "$APP" "$lit" "규모 공시: $lit"
 done
 # 규모 줄의 꼴 낱말은 명령(conductor_sync.py)이 짓는다 — SKILL 이 적은 꼴이 명령의 것과 같다
 for lit in '남은 에픽' 'agent 약' \
-           '리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지' \
+           '리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지(사용자가 더 열 수 있다)' \
            'agent 수는 task 수에 따라 — 상한 없음'; do
   assert_contains "$(cat "$ROOT/plugins/spec-distill/scripts/conductor_sync.py")" "$lit" "규모 줄(스크립트): $lit"
 done
@@ -248,7 +248,7 @@ others="$(grep -l '이름 붙인 예외' "$ROOT"/plugins/*/skills/*/SKILL.md || 
 assert_eq "$others" "" "예외를 주장하는 skill 이 없다(epic-conductor 포함)"
 # 지휘자 수리 2 — 보이기: 지휘자 질문과 brainstorming 대화의 모양을 나눈다 · 에픽 이름은 질문 문장 앞머리
 SHOW="$(awk '$0=="## 보이기"{f=1;next} f&&/^## /{exit} f' "$SK")"
-for lit in '질문 문장 앞머리에 에픽 이름을 쓴다' 'brainstorming 이 정한 메시지 모양' \
+for lit in '질문 문장 앞머리에 에픽 이름을 쓴다' 'brainstorming 대화는 brainstorming 이 정한 메시지 모양' \
            '끝 할 일)를 붙이지 않고 낱말 규칙만' '메시지에 얹지 않고 따로 된 메시지로' '「계획 담당자」 · 「구현 담당자」'; do
   assert_contains "$SHOW" "$lit" "보이기: $lit"
 done
