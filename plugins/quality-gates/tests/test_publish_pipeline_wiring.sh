@@ -146,16 +146,16 @@ case_rerun_cases() {
     || no "planted_publish_line_second_run($sh): 앞 절이 바뀌었거나 게시 절이 둘이다"
   assert_eq "$(grep -cx '## 게시' "$R")" "2" "planted_publish_line_second_run($sh): ## 게시 줄은 심은 줄 1 + 펜스 절 1"
 
-  # third_run_after_rewrite_keeps_tail · intent_section_after_kept — 뒤에 붙은 `## intent-critic` 절이 그대로 남는다.
+  # third_run_after_rewrite_keeps_tail · tail_section_after_kept — 뒤에 붙은 `## 다음 절` 이 그대로 남는다.
   fresh_proj
   cp "$R" "$T/before.md"
   SINK_LAST="posted: https://github.com/o/r/pull/7#issuecomment-1234567" run_fence "$sh" "finished"
-  printf '\n## intent-critic\n\n의도 점검 줄 하나\n둘째 줄\n' > "$T/tail.md"
+  printf '\n## 다음 절\n\n뒤 절 줄 하나\n둘째 줄\n' > "$T/tail.md"
   cat "$T/tail.md" >> "$R"
   SINK_LAST="skipped: already-posted" run_fence "$sh" "finished"
   want_result "$T/before.md" "skipped: already-posted" "$T/tail.md" \
-    && ok "intent_section_after_kept($sh): 게시 절은 제자리에서 바뀌고 ## intent-critic 절은 끝에 그대로" \
-    || no "intent_section_after_kept($sh): 결과 파일이 「앞 + 게시 절 + intent-critic」 이 아니다"
+    && ok "tail_section_after_kept($sh): 게시 절은 제자리에서 바뀌고 뒤 절은 끝에 그대로" \
+    || no "tail_section_after_kept($sh): 결과 파일이 「앞 + 게시 절 + 뒤 절」 이 아니다"
   SINK_LAST="posted: z" run_fence "$sh" "finished"
   want_result "$T/before.md" "posted: z" "$T/tail.md" \
     && ok "third_run_after_rewrite_keeps_tail($sh): 줄 길이가 바뀐 뒤 세 번째 실행도 뒤 절을 자르지 않는다" \
@@ -169,10 +169,10 @@ case_rerun_cases() {
   for kind in outside not-head overrun garbage empty short-head head-only short-mid long-tail glued-tail; do
     fresh_proj
     SINK_LAST="posted: x" run_fence "$sh" "finished"
-    # long-tail — 뒤에 `## intent-critic` 절이 붙은 결과 파일(길이를 늘려도 파일 안에 든다)
-    [ "$kind" = long-tail ] && printf '\n## intent-critic\n\n의도 점검 줄 하나\n' >> "$R"
+    # long-tail — 뒤에 `## 다음 절` 이 붙은 결과 파일(길이를 늘려도 파일 안에 든다)
+    [ "$kind" = long-tail ] && printf '\n## 다음 절\n\n뒤 절 줄 하나\n' >> "$R"
     # glued-tail — 빈 줄 없이 붙은 다음 절(절 끝 바로 뒤가 `## `)
-    [ "$kind" = glued-tail ] && printf '## intent-critic\n\n의도 점검 줄 하나\n' >> "$R"
+    [ "$kind" = glued-tail ] && printf '## 다음 절\n\n뒤 절 줄 하나\n' >> "$R"
     size="$(wc -c < "$R" | tr -d ' ')"
     at0="$(sed 's/ .*//' "$(AT_FILE)")"; len0="$(sed 's/.* //' "$(AT_FILE)")"
     case "$kind" in

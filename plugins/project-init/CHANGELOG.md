@@ -5,6 +5,11 @@
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)를 기준으로 하고,
 이 프로젝트는 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)을 따릅니다.
 
+## [6.0.2] — 2026-12-01
+
+### Changed
+- 「사람에게 쓰는 글」 공통 지침을 SKILL.md 마다 복사해 두지 않는다. 진입 skill 의 사전 검사 줄이 `references/plain-language.md`(공통 원본의 링크)를 읽어 감시줄 앞에 싣는다 — 실리는 글은 전과 같다. 지침 파일을 읽지 못하면 그 자리에 알림 한 줄을 내고 skill 은 계속 돈다.
+
 ## [6.0.1] — 2026-11-29
 
 ### Changed

@@ -49,8 +49,7 @@ AGENTS = "살아 있는 agent"
 HC_FINISHED = "finished"   # `hc ls --all` 이 함께 내는 끝난 터미널의 state — 살아 있는 내 자식으로 세지 않는다
 LEFT_ROWS = ("작업", "자원", AGENTS)   # 머지 뒤 일이 남았는지 보는 기계 상태 절(에픽 칸이 그 에픽인 줄) — 걸음 6 이 치우는 줄만 센다
 LEFT_KIND = "worktree"   # 자원 가운데 걸음 6 이 치우는 종류 — 보관 · 임시 · 옮김 폴더 같은 자원 줄은 세지 않는다(설계 §2)
-AGENTS_PER_EPIC = 9   # 계획 1 · 구현 1 · 통합 리뷰 1 · qg 담당자 4 · spec 리뷰 한 라운드의 리뷰어 2
-AGENTS_ROADMAP_END = 1   # 로드맵 끝 qg 담당자
+AGENTS_PER_EPIC = 8   # 계획 1 · 구현 1 · 통합 리뷰 1 · qg 담당자 3(머지 앞 1 · 좁은 재리뷰 기본 2) · spec 리뷰 한 라운드의 리뷰어 2
 SCALE_TAIL = ("spec 리뷰는 라운드마다 리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지(사용자가 더 열 수 있다) · "
               "구현 안 agent 수는 task 수에 따라 — 상한 없음")
 NO_STEP = "걸음 없음 — 차례 표에 이 단계가 없다"
@@ -65,11 +64,8 @@ TOUCH_NONE = "- 닿는 것 없음"
 TOUCH_INFO = ("- 예약 겹침: ", "- 바꾼 파일 겹침: ", "- 기본 브랜치의 움직임: ", "- 이 기계에서 도는 스위트: ")
 WAITING_HEAD = "사용자를 기다리는 질문 (오래된 순)"
 QUIET_TAIL = " · 기다리는 질문 없음   (STATUS "
-LETTERS_RE = re.compile(r"온 글 ([0-9]+) · 아직 받지 않은 보낸 글 ([0-9]+) · 답 기다리는 글 ([0-9]+)")
-MAIL_RE = re.compile(r"보낸 글 [0-9]+ · 아직 받지 않은 보낸 글 ([0-9]+) · 답 기다리는 글 ([0-9]+) · 받은 글 [0-9]+")   # STATUS 의 편지 절
 RULES_ZERO = "0줄"
-MAIL = "편지"
-NEEDED = ("STATUS", "다른 로드맵과 닿는 것", "사용자를 기다리는 질문", "온 글")   # 이상 없음 꼴의 현황 화면에 있어야 할 줄
+NEEDED = ("STATUS", "다른 로드맵과 닿는 것", "사용자를 기다리는 질문")   # 이상 없음 꼴의 현황 화면에 있어야 할 줄
 
 
 class Stop(Exception):
@@ -292,17 +288,15 @@ def _status_block(lines):
         stop = next((i for i, ln in enumerate(lines) if ln.startswith(TOUCH_HEAD)), len(lines))
         return stop, [ln for ln in lines[:stop] if ln]
     odd = ["- " + q for q in status.sections["기다리는 질문"] if q != CS.NONE_LINE]
-    odd += ["## %s: %s" % (MAIL, r) for r in status.sections[MAIL]
-            if not (MAIL_RE.fullmatch(r) and MAIL_RE.fullmatch(r).groups() == ("0", "0"))]
     odd += ["## %s: %s" % (CS.STATUS_SECTIONS[-1], r) for r in status.sections[CS.STATUS_SECTIONS[-1]] if r != RULES_ZERO]
     return end, odd
 
 
 def read_view(lines, info=None):
-    """(기다리는 질문 수, 온 글 수, 닿는 것 수, 이상 줄들, 빠진 줄들) — 아는 「이상 없음」 꼴이 아닌 줄은 모두 이상이고,
+    """(기다리는 질문 수, 닿는 것 수, 이상 줄들, 빠진 줄들) — 아는 「이상 없음」 꼴이 아닌 줄은 모두 이상이고,
     이상 없음 꼴에 있어야 할 줄(`NEEDED`)이 빠져도 이상이다. `info` 를 주면 정보 줄(닿는 것)의 자리를 거기에 담는다."""
     end, odd = _status_block(lines)
-    waiting = letters = touch = 0
+    waiting = touch = 0
     part = "head"
     seen = {NEEDED[0]} if lines and lines[0].startswith(CS.TITLE_HEAD) else set()
     for i, ln in enumerate(lines[end:], end):
@@ -313,14 +307,6 @@ def read_view(lines, info=None):
         if ln == WAITING_HEAD:
             part = "waiting"
             seen.add(NEEDED[2])
-            continue
-        m = LETTERS_RE.fullmatch(ln)
-        if m:
-            part = "letters"
-            seen.add(NEEDED[3])
-            letters = int(m.group(1))
-            if m.groups() != ("0", "0", "0"):
-                odd.append(ln)
             continue
         if part == "head" and ln == "":
             continue
@@ -336,7 +322,7 @@ def read_view(lines, info=None):
         if part == "waiting" and ln.startswith("- ") and "부터" in ln:
             waiting += 1
         odd.append(ln)
-    return waiting, letters, touch, odd, [n for n in NEEDED if n not in seen]
+    return waiting, touch, odd, [n for n in NEEDED if n not in seen]
 
 
 def _off_view(outs, show):
@@ -345,7 +331,7 @@ def _off_view(outs, show):
     if any(o != [PREFIX + CB.OFF_NOTE] for o in outs) or not show or show[0] != CB.OFF_NOTE:
         return None
     info = []
-    _w, _l, touch, odd, missing = read_view(show[1:], info)
+    _w, touch, odd, missing = read_view(show[1:], info)
     return touch, odd, [m for m in missing if m == NEEDED[1]], [i + 1 for i in info]
 
 
@@ -370,9 +356,9 @@ def seg_state_branch(roadmap, sid):
         touch, odd, missing, info = off
         head, notes = "꺼져 있다", []
     else:
-        waiting, letters, touch, seen, missing = read_view(out, info)
+        waiting, touch, seen, missing = read_view(out, info)
         odd += seen + err + (["conductor_status.py show 종료 코드 %d" % rc] if rc else [])
-        head = "기다리는 질문 %d · 온 글 %d" % (waiting, letters)
+        head = "기다리는 질문 %d" % waiting
         notes = [ln for ln in odd if ln.startswith("conductor_")]
     notes += ["빠진 줄: " + " · ".join(missing)] if missing else []
     if odd or missing:   # 원문은 이 구간이 부른 세 명령의 출력 — 정보 줄(닿는 것)만 빼고, 그 수는 아래 한 줄이 낸다
@@ -488,7 +474,7 @@ def scale_line(report):
     left = [b for b in report.get("blocks") or [] if b.get("stage") not in RS.DONE]
     ids = [b.get("id") for b in left]
     return "남은 에픽 %d(%s) · agent 약 %d · 순서 %s · %s" % (
-        len(ids), " · ".join(ids), AGENTS_PER_EPIC * len(ids) + AGENTS_ROADMAP_END,
+        len(ids), " · ".join(ids), AGENTS_PER_EPIC * len(ids),
         " → ".join(order_of(left)) or "없음", SCALE_TAIL)
 
 

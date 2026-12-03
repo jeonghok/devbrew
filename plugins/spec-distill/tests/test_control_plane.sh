@@ -110,7 +110,7 @@ assert_eq "$(calls)" "4" "진행 중 컨텍스트 쌓기 상태 파일이 생겨
 age "$STATE_DIR/2026-10-15-t-context.state.md" 3000
 assert_eq "$(sl)" "$LINE · 컨텍스트 쌓기 조사 3/20" "인터뷰 상태 파일 수정 시각이 바뀌어도 줄은 맞고"
 assert_eq "$(calls)" "4" "상태 계산은 다시 부르지 않는다"
-# R10 — 장치 칸 다섯(open_researcher 포함) · 기본 60. 마지막 칸이 0 이 아니어야 «마지막 칸 빠뜨림»이 보인다.
+# 장치 칸 다섯(open_researcher 포함) · 기본 60. 마지막 칸이 0 이 아니어야 «마지막 칸 빠뜨림»이 보인다.
 printf -- '---\ntype: context-state\nseed: none\norchestration:\n  research_dispatches: {coverage_mapper: 1, blind_spot_prober: 1, steelman_builder: 1, repo_researcher: 1, open_researcher: 2}\n  research_limit: 60\n---\n' \
   > "$STATE_DIR/2026-10-19-o-context.state.md"
 assert_eq "$(sl)" "$LINE · 컨텍스트 쌓기 조사 6/60 외 1" "장치 칸 다섯을 모두 더한다(open_researcher 2 포함)"
@@ -491,7 +491,9 @@ rm -f "$CACHE" "$HANG/orphans"
 [ "$(alive "$HANG/orphans")" -gt 0 ] && ok "변이 잡힘: 묶음째 죽이지 않으면 남은 하위 프로세스 단언이 RED" || no "변이 생존: 프로세스 묶음"
 for pid in $(cat "$HANG/orphans" 2>/dev/null); do kill "$pid" 2>/dev/null; done
 mutant budget 'STATUSLINE_BUDGET = 3.0' 'STATUSLINE_BUDGET = 60.0'
-out="$(cd "$W" && timed 10 env PATH="$HANG:$PATH" python3 "$T/m-budget/control_plane.py" statusline </dev/null)"
+# 예산을 60초로 늘리면 멈춘 git 앞에서 상태줄이 끝나지 않는다. 상한 6.5초는 위 멈춘 git 단언(within 6)의 허용보다
+# 0.5초 길어 그 단언이 RED 가 되는지만 보고, 60초를 기다리지 않는다
+out="$(cd "$W" && timed 6.5 env PATH="$HANG:$PATH" python3 "$T/m-budget/control_plane.py" statusline </dev/null)"
 within "$out" 6 && no "변이 생존: 상태줄 시간 예산" || ok "변이 잡힘: 예산을 늘리면 시간 단언이 RED"
 for pid in $(cat "$HANG/orphans" 2>/dev/null); do kill "$pid" 2>/dev/null; done
 mutant stdin 'end = time.monotonic() + STDIN_WAIT' 'end = time.monotonic() + 30'
@@ -518,7 +520,9 @@ rm -rf "$STATE_DIR"
 mutant nonblock 'os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_NOFOLLOW", 0)' 'os.O_RDONLY'
 cp "$REAL/state_path.py" "$T/m-nonblock/state_path.py"; mkdir -p "$STATE_DIR"
 mkfifo "$STATE_DIR/2026-10-20-pipe-context.state.md"
-out="$(cd "$W" && timed 10 python3 "$T/m-nonblock/control_plane.py" statusline </dev/null)"
+# 상한 6.5초는 위 파이프 단언(「파이프 · 파이프로 가는 링크 — 기다리지 않는다」 의 within 6)의 허용보다 0.5초 길다
+# — 그 안에 끝나는 느린 실행을 멈춤으로 세지 않는다
+out="$(cd "$W" && timed 6.5 python3 "$T/m-nonblock/control_plane.py" statusline </dev/null)"
 assert_eq "$out" "TIMEOUT" "변이 잡힘: 파이프를 막힘 없이 열지 않으면 상태줄이 멈춘다(시간 단언이 RED)"
 rm -rf "$STATE_DIR"
 
@@ -706,7 +710,7 @@ assert_contains "$out" "2026-10-18-digits-context.state.md — 셀 수 없음(" 
 [ "$(printf '%s\n' "$out" | awk 'length($0) > 400' | wc -l | tr -d ' ')" -gt 0 ] && ok "변이 잡힘: 사유를 줄이지 않으면 줄 길이 단언이 RED" || no "변이 생존: 사유 줄이기"
 rm -rf "$STATE_DIR"
 
-echo "=== 의도 폴더는 기본 브랜치의 레포 설정(R8) ==="
+echo "=== 의도 폴더는 기본 브랜치의 레포 설정 ==="
 cp "$REAL/state_path.py" "$S/state_path.py"
 push_file .devbrew.md "$(printf -- '---\nintent_dir: notes/iv/\n---')"
 write_state "$W/notes/iv" 2026-10-20-n-context.state.md 2

@@ -7,7 +7,7 @@ Run: cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unitt
 이 테스트가 뒤 과제(4–7)에 고정하는 접점:
 - `qg_review_state.NEXT_ROWS` — 설계 §4 표의 줄을 위에서부터 차례대로 담은 목록. 줄마다
   `Row(id, reason, kind, conductor_choices)` 의 속성을 갖는다.
-  - `reason` — 「까닭」 칸의 번호(1–8, int). 번호가 아닌 칸(R0 · R9 「없음 — 관문 열림」, RX 「—」)은 None.
+  - `reason` — 「까닭」 칸의 번호(1 · 2 · 3 · 4 · 7 · 8, int). 번호가 아닌 칸(R0 · R9 「없음 — 관문 열림」, RX 「—」)은 None.
   - `kind` — 「할 일」 의 꼴 낱말(아래 KINDS 가운데 하나). 보관 폴더에 따라 꼴이 갈리는 줄(R1b)만
     꼴 낱말의 tuple 이다.
   - `conductor_choices` — 「지휘자가 가린다」 줄(R1b · R1c · R7c)에서 지휘자가 대신 부를 수 있는 명령의
@@ -19,8 +19,8 @@ Run: cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unitt
   3 파일 · 4 받지 않음. 명령별 인자는 계획 Task 4–7 그대로(open `--site --base --head --epic --session` ·
   send `--phase start|done [--worker]` · record `--input <JSON>` · next `--alive <이름>... --no-qg` ·
   gate `--no-qg`).
-- `record --input` 의 JSON — `{"items": [...]}`, 항목 `kind` 는 answer · record_path · handling · return ·
-  return_moved · route · mark (칸 이름은 계획 Task 6).
+- `record --input` 의 JSON — `{"items": [...]}`, 항목 `kind` 는 answer · handling · return · return_moved ·
+  pick · worker_ask · stop_rule (칸 이름은 계획 Task 6).
 
 테스트 쪽에는 줄 id 마다 상태를 짓는 BUILD[id](변형마다 짓는 함수의 목록)와 그 할 일을 하는
 DO[id](rig, out) 만 두고, 줄의 꼴 · 까닭은 NEXT_ROWS 에서 읽는다. EXPECTED 는 설계 §4 의 「까닭」 칸 번호와
@@ -44,20 +44,17 @@ from qg_review_state_fixture import BASE, EPIC, HEAD, ROADMAP, SESSION, Rig  # n
 TARGET = "pr12"
 SPEC = "docs/superpowers/specs/a1-design.md"
 AT = "2026-11-26 10:00"
-LATER = "2026-11-26 11:00"
-RECORD = "docs/qg-intent-answers/A1-q1.md"
 NO_VERDICT = "qg 가 끝까지 돌지 못했다 — 보관한 결과에 판정이 없다"
 QG_WORKER = "qg-w1"
 IMPL_WORKER = "impl-w1"
 
-KINDS = ("열기", "보냄", "돌아옴", "답 적기", "사용자 차례", "기다린다", "돌려보낸다", "기록 파일 쓰기",
-         "머지 준비", "상태 보이기")
+KINDS = ("열기", "보냄", "돌아옴", "답 적기", "사용자 차례", "기다린다", "돌려보낸다", "머지 준비", "상태 보이기")
 
 # 설계 §4 표의 줄 — 위에서부터 하나도 빼지 않고.
-ORDER = ["R0", "R8a", "R1a", "R1b", "R1c", "R1d", "R1e", "R2", "R3a", "R3b", "R4", "R5",
-         "R6a", "R6b", "R6c", "R6d", "R6e", "R7a", "R7b", "R7c", "R7d", "R7e", "R7f", "R8b", "R9", "RX"]
+ORDER = ["R0", "R8a", "R1a", "R1b", "R1c", "R1d", "R1e", "R2", "R3a", "R3b", "R4",
+         "R7a", "R7b", "R7c", "R7d", "R7e", "R7f", "R8b", "R9", "RX"]
 EXPECTED_IDS = frozenset(ORDER)
-TABLE_ROWS = 26
+TABLE_ROWS = 20
 
 # 줄 id → (「까닭」 칸 번호 | None, 「할 일」 의 꼴 낱말들)
 EXPECTED = {
@@ -72,12 +69,6 @@ EXPECTED = {
     "R3a": (3, ("사용자 차례",)),
     "R3b": (3, ("열기",)),
     "R4": (4, ("사용자 차례",)),
-    "R5": (5, ("기록 파일 쓰기",)),
-    "R6a": (6, ("답 적기",)),
-    "R6b": (6, ("기다린다",)),
-    "R6c": (6, ("열기",)),
-    "R6d": (6, ("사용자 차례",)),
-    "R6e": (6, ("열기",)),
     "R7a": (7, ("기다린다",)),
     "R7b": (7, ("답 적기",)),
     "R7c": (7, ("답 적기",)),
@@ -94,8 +85,8 @@ NO_ACTION = frozenset({"R0", "R9", "RX"})
 
 # 「그 할 일 뒤 상태」 칸의 단계 낱말을 줄 id 로 — 보냄 · 돌아옴에 머묾 · 닫힘.
 SENT = frozenset({"R1c", "R1d", "R1e"})
-RETURNED = frozenset({"R3a", "R4", "R5", "R6a", "R7a", "R7b", "R7c", "R7d"})
-CLOSED = frozenset({"R2", "R3b", "R6a", "R6b", "R6c", "R6d", "R6e", "R7e", "R7f", "R8b", "R9"})
+RETURNED = frozenset({"R3a", "R4", "R7a", "R7b", "R7c", "R7d"})
+CLOSED = frozenset({"R2", "R3b", "R7e", "R7f", "R8b", "R9"})
 _AFTER_R7B = frozenset({"R7e", "R9", "R8b", "R4", "R7d"})
 AFTER = {
     "R8a": {"R1a"},                                     # 열림
@@ -107,13 +98,7 @@ AFTER = {
     "R2": RETURNED | (CLOSED - {"R2"}),                 # 돌아옴 — 닫는 조건으로 다시 가린다
     "R3a": {"R3b", "R9", "R8b", "R2"},                  # 닫힘 — 다시 보냄 · 리뷰 없이 감 · 에픽을 멈춤
     "R3b": {"R1a"},                                     # 새 리뷰가 열림
-    "R4": set(ORDER[ORDER.index("R5"):-1]) | {"R2"},     # 답이 있다 — 닫히거나 아래 줄 · 멈춤
-    "R5": set(ORDER[ORDER.index("R6a"):-1]),            # 경로가 적힘 — 이 줄은 다시 맞지 않는다
-    "R6a": {"R6b", "R6d"},                              # 닫힘 — 설계 대화로 · 재분해 신호
-    "R6b": {"R6c"},                                     # 「다시 구현됨」 표시가 붙음
-    "R6c": {"R1a"},                                     # 열림
-    "R6d": {"R6e"},                                     # 「재분해 뒤 이어 감」 표시가 붙음
-    "R6e": {"R1a"},                                     # 열림
+    "R4": set(ORDER[ORDER.index("R7a"):-1]) | {"R2"},    # 답이 있다 — 닫히거나 아래 줄 · 멈춤
     "R7a": {"R7b", "R7c"},                              # 「아직」 · 담당자 없음
     "R7b": set(_AFTER_R7B),                             # 재리뷰로 이어짐 · 사용자가 남김 · 까닭 4 · 처리 없음 줄
     "R7c": {"R7a", "R4"},                               # 첫째: 새 「아직」 줄 · 두 번째: 까닭 4
@@ -269,8 +254,8 @@ def finding(text, handling=F.NO_HANDLING, kind="막는 지적") -> F.Finding:
     return F.Finding(kind=kind, text=text, handling=handling)
 
 
-def answer(ident, kind, value, record="") -> F.Answer:
-    return F.Answer(id=ident, kind=kind, answer=value, at=AT, record=record)
+def answer(ident, kind, value) -> F.Answer:
+    return F.Answer(id=ident, kind=kind, answer=value, at=AT)
 
 
 def put(rig, rv: F.Review) -> Path:
@@ -330,10 +315,7 @@ def b_r1a(rig):
 
 
 def _sending(rig) -> Path:
-    folder = put(rig, review("premerge", 1, rig.base_sha, rig.c1, stage="보내는 중"))
-    (folder / "qg-answered.yaml").write_text("answers: []\n", encoding="utf-8")
-    (folder / "qg-answered-notices.txt").write_text("", encoding="utf-8")
-    return folder
+    return put(rig, review("premerge", 1, rig.base_sha, rig.c1, stage="보내는 중"))
 
 
 def b_r1b_pre_only(rig):
@@ -362,7 +344,6 @@ def b_r1d(rig):
 def b_r1e(rig):
     folder = put(rig, review("premerge", 1, rig.base_sha, rig.c1, stage="보냄", worker=qg(1)))
     rig.write_result(folder, "clean", rig.base_sha, rig.c1)
-    rig.write_intent_return(folder, [])
     return var("담당자가 없다 · 결과 파일 있음", after={"R9"})
 
 
@@ -386,13 +367,6 @@ def b_r3b(rig):
     return var("다시 보냄 · 새 리뷰 없음", open_site="premerge", open_range=(rig.base_sha, rig.c1))
 
 
-def b_r4_intent(rig):
-    put(rig, review("premerge", 1, rig.base_sha, rig.c1, stage="돌아옴", worker=qg(1),
-                    result=obtained(rig.base_sha, rig.c1),
-                    asks=[F.Ask(kind="의도 점검", id="q1", text="이 기능이 정말 필요한가")]))
-    return var("의도 점검", after={"R5"})
-
-
 def b_r4_two_max(rig):
     c2, c3 = at_cap(rig)
     put(rig, review("recheck", 3, c2, c3, stage="돌아옴", worker=qg(3), result=obtained(c2, c3),
@@ -408,55 +382,6 @@ def b_r4_unfixed(rig):
                     returns=[ret(rig, 1, "옮김")],
                     asks=[F.Ask(kind="고치지 않은 막는 지적", id="q-unfixed", text="반박한 지적을 어떻게 할까")]))
     return var("고치지 않은 막는 지적", after={"R9"})
-
-
-def b_r5(rig):
-    put(rig, review("premerge", 1, rig.base_sha, rig.c1, stage="돌아옴", worker=qg(1),
-                    result=obtained(rig.base_sha, rig.c1),
-                    answers=[answer("q1", "의도 점검", "의도다")]))
-    return var("기록 경로 빔", after={"R9"})
-
-
-def b_r6a_returned(rig):
-    put(rig, review("premerge", 1, rig.base_sha, rig.c1, stage="돌아옴", worker=qg(1),
-                    result=obtained(rig.base_sha, rig.c1), blocking=[finding("지적 1")],
-                    answers=[answer("q1", "의도 점검", "잘못 골랐다", RECORD)]))
-    return var("돌아옴 · 의도 점검 답 「잘못 골랐다」", after={"R6b"})
-
-
-def b_r6a_closed(rig):
-    put(rig, review("premerge", 1, rig.base_sha, rig.c1, stage="닫힘", close_reason="막는 지적 없음",
-                    worker=qg(1), result=obtained(rig.base_sha, rig.c1),
-                    filtered_wrong=[F.Filtered(id="q7", text="앞서 잘못 골랐다고 답한 방향")]))
-    return var("닫힘 · 거른 「잘못 골랐다」 목록", after={"R6d"})
-
-
-def _wrong_closed(rig, reason, mark=""):
-    put(rig, review("premerge", 1, rig.base_sha, rig.c1, stage="닫힘", close_reason=reason,
-                    close_mark=mark, worker=qg(1), result=obtained(rig.base_sha, rig.c1),
-                    answers=[answer("q1", "의도 점검", "잘못 골랐다", RECORD)]))
-
-
-def b_r6b(rig):
-    _wrong_closed(rig, F.REASON_DESIGN)
-    spec_only(rig)  # 고친 설계문서 커밋으로 끝이 움직여도 표시 전에는 열지 않는다(AC9)
-    return var("설계 대화로 · 표시 없음")
-
-
-def b_r6c(rig):
-    _wrong_closed(rig, F.REASON_DESIGN, "%s %s" % (F.MARK_REIMPLEMENTED, LATER))
-    tip = code(rig, "reimpl")
-    return var("설계 대화로 · 「다시 구현됨」", open_site="premerge", open_range=(rig.base_sha, tip))
-
-
-def b_r6d(rig):
-    _wrong_closed(rig, F.REASON_RESPLIT)
-    return var("재분해 신호 · 표시 없음")
-
-
-def b_r6e(rig):
-    _wrong_closed(rig, F.REASON_RESPLIT, "%s %s" % (F.MARK_RESPLIT_CONTINUE, LATER))
-    return var("재분해 신호 · 「재분해 뒤 이어 감」", open_site="premerge", open_range=(rig.base_sha, rig.c1))
 
 
 def _pending_return(rig, header: bool):
@@ -562,9 +487,7 @@ def b_rx_mismatch(rig):
 BUILD = {
     "R0": [b_r0], "R8a": [b_r8a], "R1a": [b_r1a], "R1b": [b_r1b_pre_only, b_r1b_moved],
     "R1c": [b_r1c], "R1d": [b_r1d], "R1e": [b_r1e], "R2": [b_r2], "R3a": [b_r3a], "R3b": [b_r3b],
-    "R4": [b_r4_intent, b_r4_two_max, b_r4_unfixed], "R5": [b_r5],
-    "R6a": [b_r6a_returned, b_r6a_closed], "R6b": [b_r6b], "R6c": [b_r6c], "R6d": [b_r6d],
-    "R6e": [b_r6e], "R7a": [b_r7a], "R7b": [b_r7b], "R7c": [b_r7c_first, b_r7c_second],
+    "R4": [b_r4_two_max, b_r4_unfixed], "R7a": [b_r7a], "R7b": [b_r7b], "R7c": [b_r7c_first, b_r7c_second],
     "R7d": [b_r7d], "R7e": [b_r7e_under_cap, b_r7e_two_max_answered], "R7f": [b_r7f],
     "R8b": [b_r8b], "R9": [b_r9_clean, b_r9_user_left, b_r9_no_review],
     "RX": [b_rx_malformed, b_rx_mismatch],
@@ -615,39 +538,11 @@ def do_resend_answer(rig, out):
 
 def do_r4(rig, out):
     label = rig.v.label
-    if label == "의도 점검":
-        item = item_answer("q1", "의도 점검", "의도다")
-    elif label == "「두 번까지」":
+    if label == "「두 번까지」":
         item = item_answer("q-cap", "두 번까지", "한 번 더 돌려보낸다")
     else:
         item = item_answer("q-unfixed", "고치지 않은 막는 지적", "반박을 받아들이고 남긴 지적으로 적는다")
     ok(rig, run_record(rig, [item]), "record answer " + label)
-    return ()
-
-
-def do_r5(rig, out):
-    ok(rig, run_record(rig, [{"kind": "record_path", "question": "q1", "path": RECORD}]),
-       "record record_path")
-    return ()
-
-
-def do_r6a(rig, out):
-    if rig.v.label.startswith("돌아옴"):
-        item = {"kind": "route", "question": "q1", "value": "설계 대화로"}
-    else:
-        item = {"kind": "route", "question": "q7", "value": "재분해 신호"}
-    ok(rig, run_record(rig, [item]), "record route")
-    return ()
-
-
-def do_r6b(rig, out):
-    code(rig, "reimpl")  # 설계 대화 · spec 승인 뒤 다시 구현했다
-    ok(rig, run_record(rig, [{"kind": "mark", "value": F.MARK_REIMPLEMENTED}]), "record mark")
-    return ()
-
-
-def do_r6d(rig, out):
-    ok(rig, run_record(rig, [{"kind": "mark", "value": F.MARK_RESPLIT_CONTINUE}]), "record mark")
     return ()
 
 
@@ -682,8 +577,7 @@ def do_r7f(rig, out):
 DO = {
     "R0": None, "R9": None, "RX": None,
     "R8a": do_open, "R1a": do_r1a, "R1b": do_r1b, "R1c": do_r1c, "R1d": do_drop_alive, "R1e": do_back,
-    "R2": do_resend_answer, "R3a": do_resend_answer, "R3b": do_open, "R4": do_r4, "R5": do_r5,
-    "R6a": do_r6a, "R6b": do_r6b, "R6c": do_open, "R6d": do_r6d, "R6e": do_open,
+    "R2": do_resend_answer, "R3a": do_resend_answer, "R3b": do_open, "R4": do_r4,
     "R7a": do_drop_alive, "R7b": do_r7b, "R7c": do_r7c, "R7d": do_r7d, "R7e": do_open, "R7f": do_r7f,
     "R8b": do_open,
 }
@@ -708,9 +602,9 @@ def choose_r7c(rig):
 CHOOSE = {"R1b": ("send", choose_r1b), "R1c": ("back", choose_r1c), "R7c": ("record", choose_r7c)}
 
 OPEN_ROWS = frozenset(r for r, (_n, kinds) in EXPECTED.items() if kinds == ("열기",))
-# 마지막 리뷰가 닫혀 있어도 이름으로 청한 리뷰를 받지 않는 줄 — 까닭 2 와 까닭 6 의 표시 없는 줄(설계 §2
-# 「앞 리뷰가 닫힌 뒤에 보낸다」 · AC33 · D77 · D78). 표시 뒤(R6c · R6e)와 그 밖의 닫힘에서는 받는다.
-ASKED_REFUSED = frozenset(r for r, (n, kinds) in EXPECTED.items() if n in (2, 6) and kinds != ("열기",))
+# 마지막 리뷰가 닫혀 있어도 이름으로 청한 리뷰를 받지 않는 줄 — 까닭 2 의 줄(설계 §2 「앞 리뷰가 닫힌 뒤에
+# 보낸다」 · AC33 · D77 · D78). 그 밖의 닫힘에서는 받는다.
+ASKED_REFUSED = frozenset(r for r, (n, kinds) in EXPECTED.items() if n == 2 and kinds != ("열기",))
 
 
 class TestQgReviewStateSweep(unittest.TestCase):
@@ -811,6 +705,7 @@ class TestQgReviewStateSweep(unittest.TestCase):
 
     def test_open_refused_where_next_does_not_open(self):
         # R0 은 상태 파일이 없는 R8a 와 같은 상태다 — 「qg 없음」 은 `next` 의 인자라 `open` 은 받는다.
+        self.assertEqual(ASKED_REFUSED, {"R2"})
         ids = [r for r in ORDER if r not in OPEN_ROWS and r != "R0"]
         for row_id, build in self.variants(ids):
             with self.subTest(row=row_id, variant=build.__name__):
@@ -839,27 +734,13 @@ class TestQgReviewStateSweep(unittest.TestCase):
                 self.assertIn("할 일 · %s · " % now.kind, proc.stdout, proc.stdout + "\n--- next ---\n" + now.text)
                 self.assertIn("줄 · %s" % now.id, lines, proc.stdout + "\n--- next ---\n" + now.text)
 
-    def test_asked_accepted_after_mark(self):
-        # 거절만 재면 늘 거절하는 구현도 통과한다 — 표시가 붙은 뒤에는 이름으로 청한 리뷰를 받는다(D77).
-        self.assertEqual(ASKED_REFUSED, {"R2", "R6a", "R6b", "R6d"})
-        for row_id, build in self.variants(["R6c", "R6e"]):
-            with self.subTest(row=row_id, variant=build.__name__):
-                rig, v = self.build(build)
-                self.assert_row(run_next(rig, v.alive, v.no_qg), row_id, v.label)
-                before = state_count(rig)
-                ok(rig, run_open(rig, "asked"), "open --site asked (표시 뒤)")
-                self.assertEqual(state_count(rig), before + 1)
-                self.assertEqual((last(rig).site, last(rig).stage), ("asked", "열림"))
-
     def test_closed_reasons_sweep(self):
         cases = [
-            ("막는 지적 없음", [b_r9_clean, b_r8b, b_r6a_closed]),
+            ("막는 지적 없음", [b_r9_clean, b_r8b]),
             ("재리뷰로 이어짐", [b_r7e_under_cap, b_r7e_two_max_answered, b_r7f]),
             ("사용자가 남김", [b_r9_user_left]),
             ("리뷰 없이 감", [b_r9_no_review]),
             ("다시 보냄", [b_r3b]),
-            (F.REASON_DESIGN, [b_r6b, b_r6c]),
-            (F.REASON_RESPLIT, [b_r6d, b_r6e]),
             ("에픽을 멈춤", [b_r2]),
         ]
         self.assertEqual({reason for reason, _ in cases}, set(F.CLOSE_REASONS))
@@ -919,20 +800,8 @@ class TestQgReviewStateSweep(unittest.TestCase):
                             answers=[answer("q-cap", "두 번까지", "한 번 더 돌려보낸다")]))
             folder = put(rig, review("recheck", 4, c3, c4, stage="보냄", worker=qg(4)))
             rig.write_result(folder, "defect", c3, c4, blocking=["새 지적 4 — src/a.py"])
-            rig.write_intent_return(folder, [])
             ok(rig, run_back(rig), "back")
             self.assert_two_max_turn(rig, "(나)")
-
-        with self.subTest(case="상한에 닿았는데 거른 「잘못 골랐다」 목록"):
-            rig = fresh(self)
-            c2, c3 = at_cap(rig)
-            folder = put(rig, review("recheck", 3, c2, c3, stage="보냄", worker=qg(3)))
-            rig.write_result(folder, "defect", c2, c3, blocking=["지적 3 — src/a.py"],
-                             filtered=[("q9", "방향이 맞나")], wrong=[("q9", "방향이 맞나")])
-            rig.write_intent_return(folder, [], answered_filtered=1)
-            ok(rig, run_back(rig), "back")
-            self.assertNotIn("두 번까지", [a.kind for a in last(rig).asks])
-            self.assert_row(run_next(rig), "R6a", "잘못 골랐다")
 
         with self.subTest(case="예외 — 「두 번까지」 답 뒤 기준 커밋으로 재리뷰로 이어짐"):
             rig = fresh(self)
@@ -941,53 +810,6 @@ class TestQgReviewStateSweep(unittest.TestCase):
             self.assert_row(out, "R7e", "예외")
             self.assertEqual(out.kind, "열기", out.text)
             ok(rig, run_open(rig, "recheck"), "open --site recheck")
-
-    def resplit_then_open(self, rig) -> Path:
-        """상한에 닿은 PR 이 재분해 신호로 닫혔다 → 표시 전 R6d · 열기 거절 → 표시 뒤 R6e · 첫 리뷰(PR 전체)."""
-        c2, c3 = at_cap(rig)
-        put(rig, review("recheck", 3, c2, c3, stage="닫힘", close_reason=F.REASON_RESPLIT, worker=qg(3),
-                        result=obtained(c2, c3), blocking=[finding("지적 3")],
-                        answers=[answer("q1", "의도 점검", "잘못 골랐다", RECORD)]))
-        self.assert_row(run_next(rig), "R6d", "표시 전")
-        before = state_count(rig)
-        for site in ("premerge", "recheck"):
-            self.assertEqual(run_open(rig, site).returncode, 4, site)
-        self.assertEqual(state_count(rig), before)
-        ok(rig, run_record(rig, [{"kind": "mark", "value": F.MARK_RESPLIT_CONTINUE}]), "record mark")
-        self.assertTrue(last(rig).close_mark.startswith(F.MARK_RESPLIT_CONTINUE + " "), last(rig).close_mark)
-        self.assert_row(run_next(rig), "R6e", "표시 뒤")
-        proc = ok(rig, run_open(rig, "premerge"), "open --site premerge")
-        new = last(rig)
-        self.assertEqual((new.site, new.order, new.stage), ("premerge", 4, "열림"))
-        self.assertTrue(same_commit(new.range_start, rig.base_sha) and same_commit(new.range_end, c3),
-                        "PR 전체가 아니다: %s..%s" % (new.range_start, new.range_end))
-        ok(rig, run_send(rig, "start"), "send --phase start")
-        ok(rig, run_send(rig, "done", "qg-w4"), "send --phase done")
-        return Path(proc.stdout.splitlines()[0][len("보관 폴더 · "):])
-
-    def test_resplit_mark(self):
-        with self.subTest(case="관문이 표시 뒤 첫 리뷰부터 센다"):
-            rig = fresh(self)
-            folder = self.resplit_then_open(rig)
-            new = last(rig)
-            rig.write_result(folder, "clean", new.range_start, new.range_end)
-            rig.write_intent_return(folder, [])
-            ok(rig, run_back(rig), "back")
-            proc = run_gate(rig)
-            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-            self.assert_row(run_next(rig), "R9", "표시 뒤 첫 리뷰가 깨끗함")
-
-        with self.subTest(case="세는 재리뷰가 표시 뒤 첫 리뷰부터 센다"):
-            rig = fresh(self)
-            folder = self.resplit_then_open(rig)
-            new = last(rig)
-            rig.write_result(folder, "defect", new.range_start, new.range_end, blocking=["새 지적 — src/a.py"])
-            rig.write_intent_return(folder, [])
-            ok(rig, run_back(rig), "back")
-            self.assertNotIn("두 번까지", [a.kind for a in last(rig).asks])
-            out = run_next(rig)
-            self.assert_row(out, "R7d", "상한 안 — 표시 앞 재리뷰 둘을 세지 않는다")
-            self.assertEqual(out.kind, "돌려보낸다", out.text)
 
 
 if __name__ == "__main__":

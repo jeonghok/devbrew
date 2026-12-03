@@ -44,12 +44,10 @@ OBTAINED = ("얻음", "리뷰할 것 없음")             # 리뷰할 것 없음
 FIRST_CAP = 2
 ASK_TWO_MAX = "두 번까지"
 ONE_MORE = "한 번 더 돌려보낸다"
-ASK_INTENT = "의도 점검"
 CLEAN_CLOSES = ("막는 지적 없음", "재리뷰로 이어짐", "사용자가 남김")
 FIRST_AFTER = ("막는 지적 없음", "사용자가 남김", "리뷰 없이 감")
 FAILED_CLOSES = ("다시 보냄", "리뷰 없이 감")
 OPEN_HANDLINGS = (F.NO_HANDLING, F.RETURNED_AGAIN)
-MARK_OF_REASON = {reason: mark for mark, reason in F.MARK_FOR_REASON.items()}
 
 REPORT_KIND = "report"
 RESOURCE_KIND = "qg 보관"
@@ -66,7 +64,6 @@ OLD_TARGET_RE = re.compile("pr[1-9][0-9]*")
 ASK_FAILED_ID = "q-failed"
 ASK_TWO_MAX_ID = "q-cap"
 ASK_UNFIXED_ID = "q-unfixed-%d"          # 뒤 수는 그 질문을 적을 때의 「돌려보냄」 줄 수 — 세기를 처음부터 다시 할 자리
-WRONG_CHOICE = "잘못 골랐다"
 
 ASK_FAILED = "지적 목록을 얻지 못함"
 ASK_UNFIXED = "고치지 않은 막는 지적"
@@ -81,9 +78,6 @@ CHOICES = {ASK_FAILED: (RESEND, NO_REVIEW_GO, STOP_EPIC),
 RECOMMENDED_TAIL = "(권장)"
 MOVED, NOT_YET, NO_FILE, OUT_OF_RANGE = F.RETURN_MOVED
 EMPTY_RETURNS = (NO_FILE, OUT_OF_RANGE)
-ROUTES = ("설계 대화로", "재분해 신호")
-REASON_OF_ROUTE = {"설계 대화로": F.REASON_DESIGN, "재분해 신호": F.REASON_RESPLIT}
-ROUTE_OF_REASON = {reason: route for route, reason in REASON_OF_ROUTE.items()}
 PICK_KINDS = ("고른 제안", "되올린 지적")
 # 구현 담당자가 적는 처리 — 사용자 · 스크립트만 적는 값(사용자가 남김 · 다시 돌려보냄 · 리뷰 없이 가기로 함)은 받지 않는다.
 WORKER_HANDLING_HEADS = (F.NO_HANDLING, F.FIXED + " ", F.REBUTTED, F.UNTOUCHED)
@@ -91,15 +85,12 @@ OUT_OF_RANGE_NOTICE = "알림 · 적어 낸 고친 커밋 %s 가 범위에 없�
 # 입력 항목 — 종류마다 (칸 이름, 꼴) — 꼴: line(한 줄 · 빈 글 아님) · text(여러 줄 · 빈 글 아님) · any(여러 줄 · 빈 글 됨) · int
 ITEM_FIELDS = {
     "answer": (("question", "line"), ("ask_kind", "line"), ("value", "line"), ("original", "any")),
-    "record_path": (("question", "line"), ("path", "line")),
     "handling": (("finding", "int"), ("value", "line")),
     "return": (("worker", "line"), ("handling_file", "line")),
     "return_moved": (("value", "line"),),
     "pick": (("text", "text"), ("from_order", "int"), ("pick_kind", "line")),
     "worker_ask": (("question", "line"), ("text", "text")),
-    "route": (("question", "line"), ("value", "line")),
     "stop_rule": (("text", "any"),),
-    "mark": (("value", "line"),),
 }
 
 
@@ -198,27 +189,19 @@ def recheck_start(reviews: List[F.Review]) -> Optional[str]:
     return None
 
 
-def counting_from(reviews: List[F.Review]) -> List[F.Review]:
-    """세는 범위 — 「다시 구현됨」 · 「재분해 뒤 이어 감」 표시가 붙은 마지막 리뷰 뒤부터."""
-    for i in range(len(reviews) - 1, -1, -1):
-        if reviews[i].close_mark:
-            return list(reviews[i + 1:])
-    return list(reviews)
-
-
 def _counted(review: F.Review) -> bool:
     return review.site == "recheck" and is_obtained(review)
 
 
 def counted_rechecks(reviews: List[F.Review]) -> int:
-    """세는 재리뷰 수 — 세는 범위 안의 좁은 재리뷰 가운데 지적 목록을 얻은 것."""
-    return sum(1 for review in counting_from(reviews) if _counted(review))
+    """세는 재리뷰 수 — 좁은 재리뷰 가운데 지적 목록을 얻은 것."""
+    return sum(1 for review in reviews if _counted(review))
 
 
 def cap(reviews: List[F.Review]) -> int:
     """상한 — 처음 2, 「두 번까지」 답이 「한 번 더 돌려보낸다」 인 리뷰마다 그 리뷰까지의 세는 수 + 1."""
     limit, seen = FIRST_CAP, 0
-    for review in counting_from(reviews):
+    for review in reviews:
         if _counted(review):
             seen += 1
         if any(a.kind == ASK_TWO_MAX and a.answer == ONE_MORE for a in review.answers):
@@ -233,12 +216,6 @@ def inconsistency(reviews: List[F.Review]) -> str:
     for review in reviews[:-1]:
         if review.stage != "닫힘":
             return "차례 %d 은 마지막 리뷰가 아닌데 닫히지 않았다(단계 %s)" % (review.order, review.stage)
-        # 행선 없는 「잘못 골랐다」 뒤에는 어느 자리도 열리지 않는다(_decide) — 뒤 리뷰가 있으면 칸끼리 맞지 않는다
-        if _has_wrong(review) and review.close_reason not in MARK_OF_REASON:
-            return "차례 %d 은 마지막 리뷰가 아닌데 행선을 적지 않은 「잘못 골랐다」 가 남았다" % review.order
-        if review.close_reason in MARK_OF_REASON and not review.close_mark:
-            return "차례 %d 은 마지막 리뷰가 아닌데 「%s」 로 닫히고 「%s」 표시가 없다" % (
-                review.order, review.close_reason, MARK_OF_REASON[review.close_reason])
     for review in reviews:
         if review.stage != "닫힘":
             continue
@@ -254,8 +231,6 @@ def inconsistency(reviews: List[F.Review]) -> str:
                 return head + "처리를 옮기지 않은 돌려보냄이 있다"
         if review.close_reason in FAILED_CLOSES and review.result.kind != "얻지 못함":
             return head + "지적 목록을 얻지 못한 리뷰가 아니다"
-        if any(a.kind == ASK_INTENT and a.record == "" for a in review.answers):
-            return head + "의도 점검 답의 기록 파일 경로가 비었다"
     return ""
 
 
@@ -272,10 +247,6 @@ def _decide(reviews: List[F.Review], gs: GitState, site: str) -> Tuple[bool, str
     reason = last.close_reason
     if last.stage != "닫힘":
         return False, "마지막 리뷰(차례 %d)가 닫히지 않았다 — 단계 %s" % (last.order, last.stage), ""
-    if site != "asked" and _has_wrong(last) and reason not in MARK_OF_REASON:
-        # 「다음」 의 R6a 줄과 같은 기준 — 행선을 적어 「잘못 골랐다」 로 닫기 전에는 어느 자리도 열지 않는다(§2 · §4 까닭 6)
-        return False, ("마지막 리뷰(차례 %d)에 행선을 적지 않은 「잘못 골랐다」 가 있다 — 그 행선을 먼저 적는다"
-                       % last.order), ""
     if reason == "다시 보냄" and site == last.site:
         return True, "다시 보냄 — 같은 자리 · 같은 범위", "same"
     if site == "asked":
@@ -297,17 +268,8 @@ def _decide(reviews: List[F.Review], gs: GitState, site: str) -> Tuple[bool, str
         if counted_rechecks(reviews) >= cap(reviews) and not answered:
             return False, "세는 재리뷰가 상한(%d)에 닿았다 — 「두 번까지」 의 답이 없다" % cap(reviews), ""
         return True, "좁은 재리뷰", "recheck"
-    if reason in MARK_OF_REASON:
-        if not last.close_mark:
-            return False, ("마지막 리뷰가 「%s」 로 닫혔고 「%s」 표시가 없다"
-                           % (reason, MARK_OF_REASON[reason])), ""
-        if site != "premerge":
-            return False, "표시 뒤에는 첫 리뷰(--site premerge)를 연다", ""
-        return True, "표시 뒤 첫 리뷰", "whole"
     if reason in FIRST_AFTER:
-        if last.filtered_wrong:
-            return False, "거른 「잘못 골랐다」 목록이 있다 — 그 행선을 먼저 적는다", ""
-        if any(r.site == "premerge" for r in counting_from(reviews)):
+        if any(r.site == "premerge" for r in reviews):
             return False, "마지막 리뷰가 「%s」 로 닫혔고 머지 앞 첫 리뷰가 이미 있다" % reason, ""
         if site != "premerge":
             return False, "머지 앞 첫 리뷰가 없다 — 첫 리뷰(--site premerge)를 연다", ""
@@ -500,22 +462,16 @@ def apply_outcome(reviews: List[F.Review], out: A.Outcome) -> F.Review:
     review = reviews[-1]
     r = review.result
     r.kind, r.reason, r.seen_range = out.kind, out.reason, out.seen_range
-    r.verdict_line, r.intent_line = out.verdict_line, out.intent_line
+    r.verdict_line = out.verdict_line
     if out.kind == A.NOT_OBTAINED:
         review.asks.append(F.Ask(kind="지적 목록을 얻지 못함", id=ASK_FAILED_ID, text=out.reason))
         review.stage = "돌아옴"
         return review
     review.blocking += out.blocking
-    review.filtered_wrong += out.filtered_wrong
-    review.filtered_other += out.filtered_other
-    review.asks += out.asks
-    wrong = review.filtered_wrong or any(a.kind == ASK_INTENT and a.answer == WRONG_CHOICE
-                                         for a in review.answers)
-    if out.blocking and not wrong and counted_rechecks(reviews) >= cap(reviews):
+    if out.blocking and counted_rechecks(reviews) >= cap(reviews):
         review.asks.append(F.Ask(kind=ASK_TWO_MAX, id=ASK_TWO_MAX_ID,
                                  text=_two_max_text(cap(reviews), len(out.blocking))))
-    pending_record = any(a.kind == ASK_INTENT and a.record == "" for a in review.answers)
-    if not review.blocking and not review.asks and not pending_record:
+    if not review.blocking and not review.asks:
         review.stage, review.close_reason = "닫힘", "막는 지적 없음"
     else:
         review.stage = "돌아옴"
@@ -553,16 +509,6 @@ def _unfixed(handling: str) -> bool:
 
 def _open(handling: str) -> bool:
     return handling in OPEN_HANDLINGS
-
-
-def _has_wrong(review: F.Review) -> bool:
-    """같은 리뷰에 의도 점검 답 「잘못 골랐다」 나 거른 「잘못 골랐다」 목록이 있다."""
-    return bool(review.filtered_wrong) or any(
-        a.kind == ASK_INTENT and a.answer == WRONG_CHOICE for a in latest_answers(review).values())
-
-
-def _pending_record(review: F.Review) -> bool:
-    return any(a.kind == ASK_INTENT and a.record == "" for a in review.answers)
 
 
 def _reset_index(review: F.Review, answer: F.Answer) -> int:
@@ -643,30 +589,19 @@ def revert_unreachable(review: F.Review, gs: GitState) -> List[str]:
     return notices
 
 
-def close_if_ready(review: F.Review, reviews: List[F.Review], git_state: GitState, route: str = "") -> F.Review:
-    """「돌아옴」 인 리뷰를 설계 §1 「닫는 조건」 의 사유 차례로 보고, 맞으면 닫는다.
-
-    `route` 는 의도 점검 답 「잘못 골랐다」 의 행선(설계 대화로 · 재분해 신호) — 그 답에는 행선 칸이 없어 부르는 쪽이 넘긴다.
-    """
-    if review.stage != "돌아옴" or _pending_record(review):
+def close_if_ready(review: F.Review, reviews: List[F.Review], git_state: GitState) -> F.Review:
+    """「돌아옴」 인 리뷰를 설계 §1 「닫는 조건」 의 사유 차례로 보고, 맞으면 닫는다."""
+    if review.stage != "돌아옴":
         return review
     latest = latest_answers(review).values()
     answers = {(a.kind, a.answer) for a in latest}
 
     def close(reason: str) -> F.Review:
-        review.stage, review.close_reason, review.close_mark = "닫힘", reason, ""
+        review.stage, review.close_reason = "닫힘", reason
         return review
 
     if any(a.answer == STOP_EPIC for a in latest):
         return close("에픽을 멈춤")
-    routes = []
-    if any(a.kind == ASK_INTENT and a.answer == WRONG_CHOICE for a in latest):
-        if not route:
-            return review       # 행선을 적지 않은 「잘못 골랐다」 — 닫지 않는다(§4 까닭 6 줄이 행선을 적어 닫는다)
-        routes.append(route)
-    routes += [x.dest for x in review.filtered_wrong]
-    if routes and all(routes) and not review.asks:
-        return close(F.REASON_RESPLIT if "재분해 신호" in routes else F.REASON_DESIGN)
     if (ASK_FAILED, NO_REVIEW_GO) in answers:
         return close("리뷰 없이 감")
     if (ASK_FAILED, RESEND) in answers:
@@ -685,7 +620,7 @@ def close_if_ready(review: F.Review, reviews: List[F.Review], git_state: GitStat
 
 
 def _reopen(review: F.Review) -> None:
-    review.stage, review.close_reason, review.close_mark = "돌아옴", "", ""
+    review.stage, review.close_reason = "돌아옴", ""
 
 
 def _refuse(why: str):
@@ -746,15 +681,6 @@ def _check_item(item: dict) -> None:
         allowed = CHOICES.get(item["ask_kind"])
         if allowed and item["value"] not in allowed:
             raise Usage("「%s」 질문의 답은 %s 가운데 하나다: %r" % (item["ask_kind"], " · ".join(allowed), item["value"]))
-    elif kind == "record_path":
-        path = item["path"]
-        if path.startswith(F.NO_RECORD_BRANCH):
-            if not F.NO_RECORD_RE.fullmatch(path):
-                raise Usage("「%s — <사유>」 꼴이다: %r" % (F.NO_RECORD_BRANCH, path))
-        else:
-            rel = PurePosixPath(path)
-            if rel.is_absolute() or ".." in rel.parts or path.startswith("-"):
-                raise Usage("기록 파일 경로는 레포 상대경로다: %r" % path)
     elif kind == "handling":
         value = item["value"]
         if not F.HANDLING_RE.fullmatch(value) or not value.startswith(WORKER_HANDLING_HEADS):
@@ -770,10 +696,6 @@ def _check_item(item: dict) -> None:
         raise Usage("return_moved 값은 %s · %s 가운데 하나다: %r" % (MOVED, NO_FILE, item["value"]))
     elif kind == "pick" and item["pick_kind"] not in PICK_KINDS:
         raise Usage("pick_kind 는 %s 가운데 하나다: %r" % (" · ".join(PICK_KINDS), item["pick_kind"]))
-    elif kind == "route" and item["value"] not in ROUTES:
-        raise Usage("행선은 %s 가운데 하나다: %r" % (" · ".join(ROUTES), item["value"]))
-    elif kind == "mark" and item["value"] not in F.MARK_FOR_REASON:
-        raise Usage("표시는 %s 가운데 하나다: %r" % (" · ".join(F.MARK_FOR_REASON), item["value"]))
 
 
 class Recorder:
@@ -781,20 +703,14 @@ class Recorder:
 
     def __init__(self, reviews: List[F.Review], gs: GitState, at: str):
         self.reviews, self.review, self.gs, self.at = reviews, reviews[-1], gs, at
-        self.route = ROUTE_OF_REASON.get(self.review.close_reason, "")
         self.notices: List[str] = []
         self.prior_changed: List[F.Review] = []
         self.evaluate = False
-        self.intent_routed = False
 
-    # 닫힌 리뷰를 되돌린다 — 표시가 붙은 리뷰는 그 결정 뒤의 일이라 되돌리지 않는다.
-    def reopen(self, what: str) -> None:
-        rv = self.review
-        if rv.stage == "닫힘":
-            if rv.close_mark:
-                _refuse("마지막 리뷰(차례 %d)에 「%s」 표시가 있다 — %s 를 적지 않는다"
-                        % (rv.order, rv.close_mark.rsplit(" ", 2)[0], what))
-            _reopen(rv)
+    def reopen(self) -> None:
+        """닫힌 리뷰를 되돌린다."""
+        if self.review.stage == "닫힘":
+            _reopen(self.review)
         self.evaluate = True
 
     def need_stage(self, what: str, *stages: str) -> None:
@@ -821,14 +737,12 @@ class Recorder:
         else:
             self.need_stage("답", "돌아옴", "닫힘")
         if rv.stage != "보냄":
-            self.reopen("다른 답")
+            self.reopen()
         rv.asks = [a for a in rv.asks if a.id != ident]
         question = asked[0].text if asked else prior.question       # 물을 것에서 내리기 전에 질문 글을 옮긴다
         rv.answers.append(F.Answer(id=ident, kind=kind, answer=value, at=self.at, answer_text=item["original"],
                                    question=question))
-        if kind == ASK_INTENT and value == WRONG_CHOICE:
-            rv.asks = [a for a in rv.asks if a.kind != ASK_TWO_MAX]   # 거둔다 — 답으로 적지 않는다
-        elif kind == ASK_UNFIXED and value in (RETURN_AGAIN, ACCEPT_REBUTTAL):
+        if kind == ASK_UNFIXED and value in (RETURN_AGAIN, ACCEPT_REBUTTAL):
             to = F.RETURNED_AGAIN if value == RETURN_AGAIN else F.USER_LEFT
             for f in rv.blocking:
                 if _unfixed(f.handling):
@@ -854,19 +768,6 @@ class Recorder:
             if changed:
                 self.prior_changed.append(prior)
 
-    def record_path(self, item: dict) -> None:
-        rv, ident = self.review, item["question"]
-        prior = latest_answers(rv).get(ident)
-        if prior is None or prior.kind != ASK_INTENT:
-            _refuse("마지막 리뷰(차례 %d)에 의도 점검 답 %s 가 없다" % (rv.order, ident))
-        if prior.record == item["path"]:
-            return
-        if prior.record:
-            _refuse("의도 점검 답 %s 의 기록 파일 경로가 이미 적혀 있다: %s" % (ident, prior.record))
-        self.need_stage("기록 파일 경로", "돌아옴")
-        prior.record = item["path"]
-        self.evaluate = True
-
     def handle_return(self, item: dict) -> None:
         rv = self.review
         self.need_stage("돌려보냄", "돌아옴")
@@ -874,8 +775,6 @@ class Recorder:
             _refuse("처리를 아직 옮기지 않은 「돌려보냄」 이 있다 — 다시 돌려보내지 않는다")
         if rv.asks:
             _refuse("물을 것이 남았다(먼저 「%s」) — 답을 받은 뒤 돌려보낸다" % rv.asks[0].kind)
-        if _has_wrong(rv):
-            _refuse("「잘못 골랐다」 가 있다 — 구현 길로 돌려보내지 않고 설계 대화가 먼저다")
         if not any(_open(f.handling) for f in rv.blocking):
             _refuse("돌려보낼 막는 지적(처리 없음 · 다시 돌려보냄)이 없다")
         rv.returns.append(F.ReturnLine(worker=item["worker"], at=self.at, path=item["handling_file"]))
@@ -912,10 +811,10 @@ class Recorder:
                     % (rv.order, rv.close_reason or rv.result.kind or rv.stage))
         if item["from_order"] > rv.order:
             _refuse("차례 %d 의 리뷰가 없다" % item["from_order"])
-        self.reopen("고른 제안")
+        self.reopen()
         origin = "" if item["from_order"] == rv.order else str(item["from_order"])
         rv.blocking.append(F.Finding(kind=item["pick_kind"], text=item["text"], from_review=origin))
-        if not _has_wrong(rv) and counted_rechecks(self.reviews) >= cap(self.reviews):
+        if counted_rechecks(self.reviews) >= cap(self.reviews):
             count = sum(1 for f in rv.blocking if f.kind in PICK_KINDS and _open(f.handling))
             _add_ask(rv, ASK_TWO_MAX, ASK_TWO_MAX_ID,
                      "세는 재리뷰가 상한(%d)에 닿았는데 고른 제안 · 되올린 지적 %d개를 돌려보내야 한다 — "
@@ -928,33 +827,6 @@ class Recorder:
             _refuse("질문 %s 가 이미 물을 것에 있다" % item["question"])
         rv.asks.append(F.Ask(kind=ASK_WORKER, id=item["question"], text=item["text"]))
 
-    def set_route(self, item: dict) -> None:
-        rv, ident = self.review, item["question"]
-        listed = [x for x in rv.filtered_wrong if x.id == ident]
-        prior = latest_answers(rv).get(ident)
-        intent = prior is not None and prior.kind == ASK_INTENT and prior.answer == WRONG_CHOICE
-        if not listed and not intent:
-            _refuse("질문 %s 는 의도 점검 답 「잘못 골랐다」 도, 거른 「잘못 골랐다」 목록의 질문도 아니다" % ident)
-        self.need_stage("행선", "돌아옴", "닫힘")
-        if intent and prior.record == "":
-            _refuse("의도 점검 답 %s 의 기록 파일 경로를 먼저 적는다" % ident)
-        if rv.asks:
-            _refuse("물을 것이 남았다(먼저 「%s」) — 답을 받은 뒤 행선을 적는다" % rv.asks[0].kind)
-        self.reopen("행선")
-        for x in listed:
-            x.dest = item["value"]
-        if intent:
-            self.route, self.intent_routed = item["value"], True
-
-    def mark(self, item: dict) -> None:
-        rv, value = self.review, item["value"]
-        want = F.MARK_FOR_REASON[value]
-        if rv.stage != "닫힘" or rv.close_reason != want or rv.close_mark:
-            _refuse("「%s」 표시는 「%s」 로 닫히고 표시가 없는 마지막 리뷰에만 붙는다 — 지금 %s%s"
-                    % (value, want, rv.stage, (" · " + rv.close_reason) if rv.close_reason else "")
-                    + (" · 표시 있음" if rv.close_mark else ""))
-        rv.close_mark = "%s %s" % (value, self.at)
-
     def revert(self) -> None:
         """기준 커밋에 없는 고친 커밋을 되돌리고, 그것으로 줄이 쓸 처리 없이 끝난 두 번째가 됐으면 그 출구로."""
         notices = revert_unreachable(self.review, self.gs)
@@ -964,7 +836,7 @@ class Recorder:
 
     def bare(self) -> None:
         """적을 값 없이 — git 과 닫는 조건에 대어 다시 가린다. git 이 사유를 바꾸지 못하는 닫힘(에픽을 멈춤 ·
-        「잘못 골랐다」 · 다시 보냄 · 리뷰 없이 감)은 그대로 둔다."""
+        다시 보냄 · 리뷰 없이 감)은 그대로 둔다."""
         rv = self.review
         self.need_stage("다시 가리기", "돌아옴", "닫힘")
         if rv.stage == "닫힘" and rv.close_reason not in CLEAN_CLOSES:
@@ -972,7 +844,7 @@ class Recorder:
         if rv.stage == "닫힘":
             _reopen(rv)
         self.revert()
-        close_if_ready(rv, self.reviews, self.gs, self.route)
+        close_if_ready(rv, self.reviews, self.gs)
 
     def run(self, items: List[dict]) -> None:
         if not items:
@@ -995,19 +867,16 @@ class Recorder:
             elif kind == "stop_rule":
                 self.review.stop_rule = item["text"]
             else:
-                getattr(self, kind if kind != "route" else "set_route")(item)
+                getattr(self, kind)(item)
         if self.evaluate and self.review.stage == "돌아옴":
             self.revert()
-            close_if_ready(self.review, self.reviews, self.gs, self.route)
-        if self.intent_routed and self.review.close_reason not in MARK_OF_REASON:
-            # 의도 점검 답에는 행선 칸이 없어, 닫지 못한 행선은 남지 않는다 — 조용히 잃지 않고 거절한다.
-            _refuse("행선을 적어도 닫히지 않는다 — 거른 「잘못 골랐다」 목록의 행선도 같은 입력에 적는다")
+            close_if_ready(self.review, self.reviews, self.gs)
 
 
 # ---------------------------------------------------------------- 관문 · 다음
 
 REASON_NAMES = {1: "리뷰가 도는 중", 2: "에픽을 멈춤", 3: "지적 목록을 얻지 못함", 4: "물을 것이 남음",
-                5: "기록 파일 경로가 빔", 6: "「잘못 골랐다」", 7: "열린 막는 지적", 8: "첫 리뷰 없음"}
+                7: "열린 막는 지적", 8: "첫 리뷰 없음"}
 RUNNING = ("열림", "보내는 중", "보냄")
 STOPPED = "에픽을 멈춤"
 GATE_OPEN = "관문 · 열림"
@@ -1017,12 +886,12 @@ NO_QG_IGNORED = "알림 · qg 없음 인자를 쓰지 않았다 — 이 PR 에 �
 UNREADABLE = "읽지 못함"
 MISMATCH = "칸끼리 맞지 않음"
 # 보관 폴더에서 지휘자가 보내기 전에 만드는 파일 — 이 밖의 것은 담당자가 옮긴 파일이다(설계 §4 · D75).
-PRE_SEND_FILES = (F.STATE_NAME, "qg-answered.yaml", "qg-answered-notices.txt")
+PRE_SEND_FILES = (F.STATE_NAME,)
 HANDLING_HEAD = "## 지적마다의 처리"
 HANDLING_READ_LIMIT = 1 << 20
 RAW_HEAD_LINES = 16
-# 물을 것의 차례 — 지적 목록을 얻지 못함 → 담당자가 옮긴 질문 → 의도 점검 → 「두 번까지」 → 고치지 않은 막는 지적.
-ASK_ORDER = (ASK_FAILED, ASK_WORKER, ASK_INTENT, ASK_TWO_MAX, ASK_UNFIXED)
+# 물을 것의 차례 — 지적 목록을 얻지 못함 → 담당자가 옮긴 질문 → 「두 번까지」 → 고치지 않은 막는 지적.
+ASK_ORDER = (ASK_FAILED, ASK_WORKER, ASK_TWO_MAX, ASK_UNFIXED)
 
 
 def _latest_failed_answer(review: F.Review) -> bool:
@@ -1039,15 +908,15 @@ def _finding_open(scope: List[F.Review], i: int, f: F.Finding) -> bool:
 
 
 def reasons(reviews: List[F.Review], git_state: GitState, no_qg: bool) -> List[int]:
-    """관문을 닫는 까닭(설계 §3 의 여덟) — 걸린 번호들. 빈 목록이면 관문이 열린다.
+    """관문을 닫는 까닭(설계 §3 — 1 · 2 · 3 · 4 · 7 · 8) — 걸린 번호들. 빈 목록이면 관문이 열린다.
 
-    세는 범위는 「다시 구현됨」 · 「재분해 뒤 이어 감」 표시가 붙은 마지막 리뷰 뒤부터다. `git_state` 는 「다음」 과
-    같은 꼴로 받는다 — 기준 커밋을 품었는지는 뒤 리뷰가 지적 목록을 얻었는지로 가린다(§3 까닭 7).
+    세는 범위는 그 대상의 리뷰 전부다. `git_state` 는 「다음」 과 같은 꼴로 받는다 — 기준 커밋을 품었는지는 뒤 리뷰가
+    지적 목록을 얻었는지로 가린다(§3 까닭 7).
     """
     del git_state
     if not reviews:
         return [] if no_qg else [8]
-    scope = counting_from(reviews)
+    scope = list(reviews)
     out = []
     if scope:
         last = scope[-1]
@@ -1061,11 +930,6 @@ def reasons(reviews: List[F.Review], git_state: GitState, no_qg: bool) -> List[i
             out.append(3)
         if last.stage not in RUNNING and any(a.kind != ASK_FAILED for a in last.asks):
             out.append(4)
-        if _pending_record(last):
-            out.append(5)
-        # 까닭 6 은 마지막 리뷰에 한하지 않는다(§3) — 마지막이 아닌 리뷰의 행선 없는 「잘못 골랐다」 는 inconsistency 가 먼저 잡는다
-        if any(_has_wrong(rv) for rv in scope):
-            out.append(6)
         # 「재리뷰로 이어짐」 으로 닫힌 마지막 리뷰는 올라온 커밋이 재리뷰를 받기 전이다(§1 · §4 「표가 덮는 것」).
         rereview = closed and last.close_reason == "재리뷰로 이어짐"
         if rereview or any(_finding_open(scope, i, f) for i, rv in enumerate(scope) for f in rv.blocking):
@@ -1236,35 +1100,6 @@ def _e_r4(v: View) -> Todo:
                 ask=(ask.kind, _ident(ask.id)))
 
 
-def _e_r5(v: View) -> Todo:
-    idents = [_ident(a.id) for a in v.last.answers if a.kind == ASK_INTENT and a.record == ""]
-    return Todo("기록 파일 쓰기", "의도 점검 답(%s)의 기록 파일을 기록 브랜치에 쓰고 record 로 그 경로를 적는다 — "
-                            "그 질문을 다시 내지 않는다. 기록 브랜치를 만들지 못하면 「%s — <사유>」 를 적는다"
-                % (", ".join(idents), F.NO_RECORD_BRANCH))
-
-
-def _e_r6a(v: View) -> Todo:
-    rv = v.last
-    idents = [_ident(a.id) for a in latest_answers(rv).values() if a.kind == ASK_INTENT and a.answer == WRONG_CHOICE]
-    idents += [_ident(x.id) for x in rv.filtered_wrong if not x.dest]
-    return Todo("답 적기", "「잘못 골랐다」 의 행선(%s)을 정해 record 로 적는다 — 구현 길로 돌려보내지 않는다 · 질문 %s"
-                % (" · ".join(ROUTES), ", ".join(idents)))
-
-
-def _e_r6b(v: View) -> Todo:
-    return Todo("기다린다", "설계 대화 · spec 승인 · 구현이 상태 파일 밖에서 나아간다 — 다시 구현한 것이 돌아오면 "
-                         "record 로 「%s」 표시를 붙인다. 브랜치 끝이 움직인 것만으로는 열지 않는다" % F.MARK_REIMPLEMENTED)
-
-
-def _e_open_after_mark(v: View) -> Todo:
-    return Todo("열기", "첫 리뷰(open --site premerge — PR 전체)를 새로 연다 — 관문과 「두 번까지」 는 이 리뷰부터 센다")
-
-
-def _e_r6d(v: View) -> Todo:
-    return Todo("사용자 차례", "재분해 신호로 멈춰 있다 — 재분해 신호를 사용자에게 보인다. 재분해가 끝나 이 PR 을 이어 가기로 "
-                           "하면 record 로 「%s」 표시를 붙인다" % F.MARK_RESPLIT_CONTINUE)
-
-
 def _e_r7a(v: View) -> Todo:
     return Todo("기다린다", "구현 담당자 %s 가 살아 있다 — 다시 돌려보내지 않는다. 끝나 살아 있는 이름에서 빠지면 처리 파일을 본다"
                 % _pending_return(v.last).worker)
@@ -1336,16 +1171,6 @@ NEXT_ROWS = [
         _e_r3a),
     Row("R3b", 3, "열기", (), lambda v: v.closed("다시 보냄") and v.opens(v.last.site), _e_r3b),
     Row("R4", 4, "사용자 차례", (), lambda v: v.stage("돌아옴") and bool(v.last.asks), _e_r4),
-    Row("R5", 5, "기록 파일 쓰기", (), lambda v: v.stage("돌아옴") and _pending_record(v.last), _e_r5),
-    Row("R6a", 6, "답 적기", (),
-        lambda v: v.stage("돌아옴", "닫힘") and _has_wrong(v.last) and v.last.close_reason not in MARK_OF_REASON,
-        _e_r6a),
-    Row("R6b", 6, "기다린다", (), lambda v: v.closed(F.REASON_DESIGN) and not v.last.close_mark, _e_r6b),
-    Row("R6c", 6, "열기", (),
-        lambda v: v.closed(F.REASON_DESIGN) and bool(v.last.close_mark) and v.opens("premerge"), _e_open_after_mark),
-    Row("R6d", 6, "사용자 차례", (), lambda v: v.closed(F.REASON_RESPLIT) and not v.last.close_mark, _e_r6d),
-    Row("R6e", 6, "열기", (),
-        lambda v: v.closed(F.REASON_RESPLIT) and bool(v.last.close_mark) and v.opens("premerge"), _e_open_after_mark),
     Row("R7a", 7, "기다린다", (), lambda v: _m_r7(v, alive=True), _e_r7a),
     Row("R7b", 7, "답 적기", (), lambda v: _m_r7(v, header=True), _e_r7b),
     Row("R7c", 7, "답 적기", ("record --input <return_moved 옮김 · handling>",),
@@ -1391,7 +1216,7 @@ def _review_values(reviews: List[F.Review]) -> List[str]:
     out = []
     for rv in reviews:
         head = "값 · 차례 %d" % rv.order
-        tail = [x for x in (rv.close_reason, rv.close_mark) if x]
+        tail = [rv.close_reason] if rv.close_reason else []
         out.append(" · ".join([head, rv.site, rv.stage] + tail + ["범위 %s..%s" % (rv.range_start[:8], rv.range_end[:8]),
                                                                 "지적 목록 %s" % (rv.result.kind or "빔")]))
         for n, f in enumerate(rv.blocking, 1):
@@ -1401,9 +1226,7 @@ def _review_values(reviews: List[F.Review]) -> List[str]:
         for a in rv.asks:
             out.append("%s · 물을 것 · %s · %s" % (head, a.kind, _ident(a.id)))
         for a in rv.answers:
-            out.append("%s · 사용자 답 · %s · %s · %s · 기록 %s" % (head, a.kind, _ident(a.id), a.answer, a.record or "빔"))
-        for x in rv.filtered_wrong:
-            out.append("%s · 거른 「잘못 골랐다」 · %s · 행선 %s" % (head, _ident(x.id), x.dest or "빔"))
+            out.append("%s · 사용자 답 · %s · %s · %s" % (head, a.kind, _ident(a.id), a.answer))
     return out
 
 
@@ -1428,9 +1251,9 @@ def next_lines(reviews: List[F.Review], gs: GitState, alive: Tuple[str, ...] = (
 
 
 def refuses_asked(reviews: List[F.Review], gs: GitState) -> Optional[Row]:
-    """이름으로 청한 리뷰를 받지 않는 닫힘 — 그 상태의 줄이 까닭 2 · 까닭 6 의 「열기」 아닌 줄이면 그 줄(설계 §2 · D77 · D78)."""
+    """이름으로 청한 리뷰를 받지 않는 닫힘 — 그 상태의 줄이 까닭 2 의 「열기」 아닌 줄이면 그 줄(설계 §2 · D77 · D78)."""
     row = first_row(View(reviews, gs))
-    return row if row.reason in (2, 6) and not row.opens_review() else None
+    return row if row.reason == 2 and not row.opens_review() else None
 
 
 def raw_values(report_root: Path, target: str) -> List[str]:
@@ -1525,12 +1348,11 @@ def c_gate(ctx: Ctx) -> int:
 RENDER_KINDS = ("pr-body", "approval", "return-list", "team-fence")
 NO_QG_LINE = "qg 리뷰 없음(quality-gates 가 설치돼 있지 않다)"
 NO_REVIEW_LINE = "qg 리뷰 없이 감 — 사용자 결정(%s)"
-EARLIER_ANSWERED = "앞 리뷰에서 답함"
 NO_QUESTION_TEXT = "질문 글이 상태 파일에 없다"
 HANDLING_FILE_LINE = "처리 파일: %s"
 HANDLING_FILE_RULE = "이 파일의 `%s` 머리 아래에 지적마다의 처리를 쓴다" % HANDLING_HEAD
 FENCE_MIN = 3
-# 글은 상태 파일의 칸에서만 짓는다 — 경로를 담은 칸(「돌려보냄」 의 처리 파일 · 답의 기록)은 싣지 않는다.
+# 글은 상태 파일의 칸에서만 짓는다 — 경로를 담은 칸(「돌려보냄」 의 처리 파일)은 싣지 않는다.
 # 처리 파일 경로는 return-list 의 인자에서만 온다.
 
 
@@ -1559,7 +1381,7 @@ def _question_line(review: F.Review, a: F.Answer) -> str:
 def _closing(review: F.Review) -> str:
     if review.stage != "닫힘":
         return "닫히지 않음 — 단계 %s" % review.stage
-    return " · ".join(x for x in (review.close_reason, review.close_mark) if x)
+    return review.close_reason
 
 
 def _verdict(review: F.Review) -> str:
@@ -1598,8 +1420,6 @@ def pr_body_lines(reviews: List[F.Review]) -> List[str]:
         out += ["- 호출 · %s · %s..%s" % (rv.site_tag, rv.range_start, rv.range_end), "- 판정 · " + _verdict(rv)]
         if rv.close_reason == "리뷰 없이 감":
             out.append("- " + NO_REVIEW_LINE % rv.result.reason)
-        if rv.result.intent_line:
-            out.append("- 의도 점검 · " + rv.result.intent_line)
         for n, f in enumerate(rv.blocking, 1):
             out += [_finding_head(n, f)] + _indented(f.text)
         if rv.stop_rule != "":
@@ -1621,7 +1441,7 @@ def _kept_lines(rv: F.Review, n: int, f: F.Finding) -> List[str]:
 
 def approval_lines(reviews: List[F.Review]) -> List[str]:
     """승인 기록 다시 보이기의 qg 몫 — 맨 위 「qg 리뷰 없이 감」 과 그 아래 「리뷰 없이 가기로 함」 지적 · 「사용자가 남김」 지적,
-    그다음 리뷰마다 사용자 답 전부와 앞 리뷰에서 답한 질문, 끝에 리뷰마다 닫힘 사유 한 줄. 상태 파일이 없으면 qg 없음 줄."""
+    그다음 리뷰마다 사용자 답 전부, 끝에 리뷰마다 닫힘 사유 한 줄. 상태 파일이 없으면 qg 없음 줄."""
     if not reviews:
         return [NO_QG_LINE]
     out: List[str] = []
@@ -1644,13 +1464,6 @@ def approval_lines(reviews: List[F.Review]) -> List[str]:
     for rv in reviews:
         for a in rv.answers:
             out += _answer_lines(rv, a, rv.order)
-        for items, wrong in ((rv.filtered_wrong, True), (rv.filtered_other, False)):
-            for x in items:
-                line = "- 질문 · 차례 %d · %s · %s" % (rv.order, EARLIER_ANSWERED, x.id)
-                line += (" · " + x.text) if x.text else ""
-                if wrong:
-                    line += " · 「%s」 · 행선 %s" % (WRONG_CHOICE, x.dest or "빔")
-                out.append(line)
     out += ["- 닫힘 · 차례 %d · %s · %s" % (rv.order, rv.site_tag, _closing(rv)) for rv in reviews]
     return out
 

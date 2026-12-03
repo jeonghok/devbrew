@@ -50,7 +50,7 @@ for lit in 'superpowers:systematic-debugging' 'superpowers:verification-before-c
   assert_contains "$(step 5)" "$lit" "걸음 5: $lit"
 done
 for lit in '직접 merge 하지 않는다' '다음 task 경계에서 merge 하라고' '그 에픽만 멈추고 알린다' '`redecompose.md`' '브랜치는 지우지 않는다' 'ledger pending' '맡을 에픽을 제안하고' '이슈를 새로 만드는 것은 그때마다 묻는다'; do once 6 "$lit"; done
-for lit in '끝에서 끝 확인' 'qg-review.md` 를 읽고 그 자리(「로드맵 끝」)' '`qg-review.md` 의 `## 호출 줄` 대로 한다' 'ledger release'; do once 7 "$lit"; done
+for lit in '끝에서 끝 확인' 'ledger release'; do once 7 "$lit"; done
 for lit in 'qg-review.md` 를 읽고 그 자리(「머지 앞」)' '머지 앞 qg 리뷰와 되돌리기 → 관문(`gate`) → 스위트 대조'; do once 5 "$lit"; done
 # 병렬 — 보내거나 거둘 때마다 동시 가능한 일을 훑어 바로 보낸다(사용자 「일단 더 병렬진행 안한 이유는 3개 진행중이어서인거야?」)
 PAR='agent 를 보내거나 거둘 때마다 상태 계산의 동시 가능 목록과 승인된 설계의 남은 계획을 훑어, 의존 · 같은 파일 겹침 · 기다리는 답이 없는 일은 규모를 알리고 바로 보낸다 — 동시에 돌리는 큰 작업의 권장 수는 기본 3(레포 설정 파일이나 로드맵 머리말의 `parallel_default` 로 바꾼다)이고 상한이 아니다(사용자가 늘린다).'
@@ -264,13 +264,13 @@ SNAMES="$(PYTHONDONTWRITEBYTECODE=1 python3 -I -c 'import sys
 sys.path.insert(0, sys.argv[1])
 import qg_review_state as S
 print("cmd", "|".join(S.COMMANDS)); print("kind", "|".join(S.RENDER_KINDS)); print("item", "|".join(sorted(S.ITEM_FIELDS)))
-print("mark", "|".join(sorted(S.F.MARK_FOR_REASON))); print("head", S.HANDLING_HEAD)' "$ROOT/plugins/spec-distill/scripts")"
+print("head", S.HANDLING_HEAD)' "$ROOT/plugins/spec-distill/scripts")"
 [ -n "$SNAMES" ] && ok "R9: qg_review_state 의 이름들을 읽었다" || no "R9: qg_review_state 의 이름들을 읽지 못했다"
 unknown_state_names() {  # unknown_state_names <글> — 스크립트에 없는 명령 · 종류를 한 줄씩
   PYTHONIOENCODING=utf-8 python3 -I -c 'import re, sys
 names = dict(l.split(" ", 1) for l in sys.argv[2].splitlines() if " " in l)
 cmds, kinds = names["cmd"].split("|"), names["kind"].split("|")
-items, marks = names["item"].split("|"), names["mark"].split("|")
+items = names["item"].split("|")
 t = sys.argv[1]
 seen = 0
 for m in re.finditer(r"qg_review_state\.py`? ([a-z][a-z-]*)", t):
@@ -280,13 +280,11 @@ for m in re.finditer(r"render --kind ([a-z][a-z-]*)", t):
     if m.group(1) not in kinds: print("kind:" + m.group(1))
 for m in re.finditer(r"`record` 의 `([a-z_]+)`", t):
     if m.group(1) not in items: print("item:" + m.group(1))
-for m in re.finditer(r"`mark` 「([^」]+)」", t):
-    if m.group(1) not in marks: print("mark:" + m.group(1))
 if seen == 0: print("none")' "$1" "$SNAMES"
 }
 assert_eq "$(unknown_state_names "$WHOLE")" "" "R9: conducting.md 가 인용한 qg_review_state 명령 · 종류 · 표시는 스크립트에 있다"
 assert_eq "$(unknown_state_names '`python3 "<SD>"/scripts/qg_review_state.py nosuch` 를 부른다')" "cmd:nosuch" "양성 대조: 없는 명령을 잡는다"
-assert_eq "$(unknown_state_names 'qg_review_state.py render --kind nosuch-kind · `record` 의 `nosuch_item` · `mark` 「없는 표시」')" "$(printf 'kind:nosuch-kind\nitem:nosuch_item\nmark:없는 표시')" "양성 대조: 없는 종류 · 답 적기 · 표시를 잡는다"
+assert_eq "$(unknown_state_names 'qg_review_state.py render --kind nosuch-kind · `record` 의 `nosuch_item`')" "$(printf 'kind:nosuch-kind\nitem:nosuch_item')" "양성 대조: 없는 종류 · 답 적기를 잡는다"
 assert_eq "$(unknown_state_names '스크립트 이름이 없는 글')" "none" "양성 대조: 인용이 하나도 없으면 공허하지 않게 none"
 assert_eq "$(grep -cxF -- '## 머지 앞 리뷰 상태' "$QRS")" "1" "R9: 가리키는 qg-review.md 의 \`## 머지 앞 리뷰 상태\` 절이 실재한다"
 # step1-calls-next — 다시 들어오면 머지 앞 리뷰가 있는 PR 마다 next 를 부르고, 살아 있는 이름은 걸음 1 의 원천으로 센다(AC8 · §4)
@@ -388,8 +386,11 @@ RCP='종료 코드의 뜻(2 부른 꼴을 고친다 · 3 사유를 보이고 멈
 for w in "걸음 5:$(step 5)" "손 절차 8:$M8B" "team PR 전 확인:$TPR"; do onein "${w%%:*}" "${w#*:}" "$RCP"; done
 # step1-resource(fix 1 m3) — 보관 폴더를 자원에 적는 것은 두 형식 모두
 once 1 '두 형식 모두 그 보관 폴더는 `open` 이 `## 자원` 에 적는다'
-# mark-timing-step3 — 설계 대화로 돌아간 에픽은 고친 설계의 구현이 돌아오면 mark 「다시 구현됨」(AC9)
-once 3 '고친 설계의 구현 담당자가 돌아오면 `qg_review_state.py record` 의 `mark` 「다시 구현됨」 을 적고 `next` 를 부른다'
+# step3-no-mark(AC5) — 걸음 3 은 「잘못 골랐다」 행선 · mark 를 말하지 않고, spec 리뷰 줄은 품질 게이트 리뷰를 끝내라고 하지 않는다
+assert_not_contains "$(step 3)" '「잘못 골랐다」 의 행선' "step3-no-mark 음성: 걸음 3 에 행선 절 인용이 없다(양성 짝: 아래 spec 리뷰 줄)"
+assert_not_contains "$(step 3)" '`mark`' "step3-no-mark 음성: 걸음 3 에 mark 가 없다(양성 짝: 아래 spec 리뷰 줄)"
+assert_not_contains "$(step 3)" '품질 게이트 리뷰를 끝낸다' "step3-no-mark 음성: spec 리뷰 앞 품질 게이트 문장이 없다(양성 짝: 아래 spec 리뷰 줄)"
+assert_eq "$(step 3 | grep -cF -- '  - spec 리뷰: 설계문서는')" "1" "step3-no-mark 양성: 걸음 3 의 spec 리뷰 줄이 「spec 리뷰:」 로 시작한다"
 assert_not_contains "$(step 5)" '(team 형식은 검수 결과 파일의 펜스 안)' "걸음 5: qg 답 자리가 옛 형식 문장 안 괄호에만 있지 않다"
 assert_contains "$(cd_all | sed -n '/^- \*\*PR 전 확인.\*\*/p')" '머지 앞 qg 의 사용자 답(`human-check` 은 사람 줄만 낸다)은 걸음 5 「승인 기록 다시 보이기」 의 두 형식 공통 문장대로 함께 보인다' "team PR 전 확인: qg 답을 걸음 5 공통 문장으로 가리킨다"
 assert_not_contains "$(step 4)" 'hc keys' "걸음 4: 리더가 키를 넣는 길을 적지 않는다"
@@ -470,7 +471,7 @@ for n in 1 2 5 7; do
   assert_contains "$(sed -n 2p "$(guide "$n")")" '`<SD>/references/conductor-state-branch.md`' "AC6: 걸음 ${n} 의 읽을 것 줄에 상태 브랜치 절차가 있다"
 done
 assert_eq "$(reads_in conductor-state-branch.md '' "$(guide 3)" "$(guide 4)" "$(guide 6)")" "" "AC6: 걸음 3 · 4 · 6 지시서에 상태 브랜치 절차를 읽으라는 문장이 없다"
-assert_contains "$(printf '%s\n' '- 온 글은 `conductor-state-branch.md` 를 읽고 받는다.' | reads_in conductor-state-branch.md '' -)" '읽고 받는다' "양성 대조: 상태 브랜치 절차를 읽으라는 문장을 잡는다"
+assert_contains "$(printf '%s\n' '- 이상이 나면 `conductor-state-branch.md` 를 읽고 따른다.' | reads_in conductor-state-branch.md '' -)" '읽고 따른다' "양성 대조: 상태 브랜치 절차를 읽으라는 문장을 잡는다"
 # 겹침(설계 §1.3) — 걸음끼리 함께 쓰는 문단은 한 지시서에만 둔다: 지시서 둘에 같은 문장(마침표로 끝나는 80자 이상)이 없다
 OVERLAP_PY='import re, sys
 def sents(t):
