@@ -378,8 +378,8 @@ assert_eq "$(cat "$T/job.err")" "[spec-distill] 멈춤 — P1 는 로드맵의 �
 # 로드맵 밖 과제의 브랜치를 세우고 올린다 — task_branch <브랜치> <이름> <머리 branch>
 task_branch() {
   g checkout -q -b "$1" main
-  printf '로드맵 밖 일\n' | (cd "$W" && python3 "$RW" job new --roadmap "$RM" --name "$2" --branch "$1" --paths docs/tv/ --goal "로드맵 밖 일") > "$T/out.txt" 2>&1   # job new 는 --branch 의 브랜치에서 돈다
-  [ "$1" = "$3" ] || python3 -c 'import sys; p, a, b = sys.argv[1:4]; t = open(p, encoding="utf-8").read(); assert "\nbranch: %s\n" % a in t; open(p, "w", encoding="utf-8").write(t.replace("\nbranch: %s\n" % a, "\nbranch: %s\n" % b, 1))' "$W/$TM/jobs/$2/INTENT.md" "$1" "$3"   # 머리 branch 를 일부러 다르게 한 과제는 만든 뒤 머리를 고친다
+  printf '로드맵 밖 일\n' | (cd "$W" && python3 "$RW" job new --roadmap "$RM" --name "$2" --branch "$1" --paths docs/tv/ --goal "로드맵 밖 일") > "$T/out.txt" 2>&1; local nrc=$?   # job new 는 --branch 의 브랜치에서 돈다
+  [ "$nrc" = 0 ] && { [ "$1" = "$3" ] || python3 -c 'import sys; p, a, b = sys.argv[1:4]; t = open(p, encoding="utf-8").read(); assert "\nbranch: %s\n" % a in t; open(p, "w", encoding="utf-8").write(t.replace("\nbranch: %s\n" % a, "\nbranch: %s\n" % b, 1))' "$W/$TM/jobs/$2/INTENT.md" "$1" "$3"; }   # 머리 branch 를 일부러 다르게 한 과제는 만든 뒤 머리를 고친다
   assert_eq "$?" "0" "준비: 로드맵 밖 과제 $2 ($1)"
   g add -- "$TM/jobs/$2" && g commit -qm "과제 $2" && g push -q origin "$1" && g fetch -q origin
   g checkout -q main
