@@ -42,6 +42,24 @@ PR 을 열 때 테스트 정리 로드맵의 리더에게 알릴 목록이다(�
 - 고치지 않고 통과만 보는 파일: `plugins/spec-distill/tests/test_handover_repairs.sh`(E7 이 예약한 파일 — AC4).
 - E7 의 경로 예약(로드맵 E7 블록)과 겹치는 파일은 없다.
 
+## AC 대응
+
+| AC | 받는 과제 · 자리 |
+|---|---|
+| AC1 | 과제 3 — 불릿 글자(Step 3) · 범위와 이름 확인(Step 1) |
+| AC2 | 과제 3 — 뺀 셋 · 끝 문장 확인 |
+| AC3 | 과제 3 — 「사용자가 한 말을 옮긴」 부재 · 「모델이 줄인 글」 확인 |
+| AC4 | 과제 3 Step 5 — `test_handover_repairs.sh` 를 고치지 않고 통과 |
+| AC5 | 과제 2 — `inside_root` 반환 줄 · `path-inside` 사유 확인 |
+| AC6 | 과제 2 — `locate --interview` LOST 링크 네 케이스의 부재 · 줄 전체 대조 |
+| AC7 | 과제 2 — 다른 사유 셋 · 반환 꼴 · 판정을 고치지 않음(Step 4) · 사유를 쓰는 자리의 시험(Step 7) |
+| AC8 | 과제 2 Step 6 — 기대값 두 줄 |
+| AC9 | 과제 4 — 변이 기록 표 → PR 본문 |
+| AC10 | 과제 6 Step 1 — `check_verbatim_coverage.py` 가 그대로 · PR 본문의 ③ 처분 한 줄 |
+| AC11 | 과제 3 Step 3 의 diff 확인 · 과제 6 Step 1 |
+| AC12 | 과제 5 |
+| AC13 | 「닿는 시험 파일」 표 · 과제 6 Step 3 의 PR 본문 |
+
 ## Review Focus
 
 - 기준 폴더를 끝 `/` 를 붙여 주었을 때(`--root "$PI/"`) — 사유는 붙이지 않았을 때와 같은 `(docs/lnk)` 다.
@@ -91,6 +109,8 @@ Expected: `plugins/spec-distill/tests/test_roadmap_draft_entry.py` 의 두 줄�
 ---
 
 ### Task 2: 링크 사유가 기준 폴더에서 본 경로를 싣는다
+
+**AC:** AC5 · AC6 · AC7 · AC8
 
 **Files:**
 - Modify: `plugins/spec-distill/scripts/state_path.py:271-275`(`inside_root` 의 성분 걷기)
@@ -215,6 +235,8 @@ git commit -m "fix(spec-distill): 링크 사유의 괄호에 기준 폴더에서
 
 ### Task 3: 범위 조사 agent 의 데이터 문장을 좁힌다
 
+**AC:** AC1 · AC2 · AC3 · AC4 · AC11
+
 **Files:**
 - Modify: `plugins/spec-distill/agents/coverage-mapper.md:66`(`## Input` 의 마지막 불릿 하나)
 - Test: `plugins/spec-distill/tests/test_coverage_mapper_frontmatter.sh`(`finish` 바로 앞)
@@ -287,6 +309,8 @@ git commit -m "fix(spec-distill): 범위 조사 agent 의 데이터 문장을 In
 
 ### Task 4: 보안 갈래 확인을 망가뜨려 본다
 
+**AC:** AC9
+
 과제 2 · 3 의 확인 가운데 보안 갈래(경로와 링크의 울타리 · 비밀이 기록되지 않는가 · 믿지 않는 입력의 검증)를 `docs/testing.md` 「망가뜨려 보기」 · 「보안 갈래」 대로 흔든다 — 변이 넷(삭제 · 추가 · 반전 · 형태 바꾸기)과 양성 대조, 「없어야 한다」 확인마다 「있을 때 잡힌다」 짝. 커밋하지 않는다. 기록은 PR 본문에 싣는다(AC9).
 
 **Files:**
@@ -348,6 +372,8 @@ Expected: 모두 통과(`Fail: 0` · `OK`). 하나라도 실패하면 사본이 
 
 ### Task 5: 판 올림과 CHANGELOG
 
+**AC:** AC12
+
 **Files:**
 - Modify: `plugins/spec-distill/.claude-plugin/plugin.json`(`version`)
 - Modify: `plugins/spec-distill/CHANGELOG.md`(맨 위에 새 판)
@@ -384,7 +410,19 @@ git commit -m "chore(spec-distill): 판 patch 올림 — 링크 사유 경로 ·
 
 ---
 
-## 마지막 전체 리뷰 · PR 앞
+### Task 6: 마지막 전체 리뷰 · PR 앞
+
+**AC:** AC10 · AC11 · AC13 (그리고 AC1–AC13 전체를 리뷰가 판정한다)
+
+- [ ] **Step 1: 고치지 않는 파일이 그대로인지 본다**
+
+Run:
+```bash
+git diff --stat "$(git merge-base HEAD origin/HEAD)"..HEAD -- plugins/spec-distill/scripts/check_verbatim_coverage.py plugins/spec-distill/scripts/raw_source.py plugins/spec-distill/tests/test_handover_repairs.sh 'plugins/*/agents/*.md'
+```
+Expected: `plugins/spec-distill/agents/coverage-mapper.md` 한 줄만 나온다(AC10 · AC11 · AC4).
+
+- [ ] **Step 2: 마지막 전체 리뷰를 띄운다**
 
 고른 실행 방식의 마지막 전체 리뷰(브랜치 전체)에 아래를 싣는다.
 
@@ -393,7 +431,7 @@ git commit -m "chore(spec-distill): 판 patch 올림 — 링크 사유 경로 ·
 - agent 정의 편집이 그 한 불릿뿐인가(보안 리뷰 — CLAUDE.md 「Persona 파일은 보안-민감 코드」).
 - 리뷰어에게 보내는 글에도 Global Constraints 의 전체 스위트 잠금 줄과 경로를 그대로 싣는다.
 
-리뷰 뒤:
+- [ ] **Step 3: 리뷰 뒤 기록 · PR 본문**
 
 1. 리뷰의 AC 보고를 git 이 추적하지 않는 파일 `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E3/ac-review.md` 에 적는다.
 2. 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올리고 커밋한다(설계문서 pathspec).
