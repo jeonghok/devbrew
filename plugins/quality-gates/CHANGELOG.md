@@ -3,6 +3,11 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.0.1] — 2026-12-03
+
+### Changed
+- 「사람에게 쓰는 글」 공통 지침을 SKILL.md 마다 복사해 두지 않는다. 진입 skill 의 사전 검사 줄이 `references/plain-language.md`(공통 원본의 링크)를 읽어 감시줄 앞에 싣는다 — 실리는 글은 전과 같다. 지침 파일을 읽지 못하면 그 자리에 알림 한 줄을 내고 skill 은 계속 돈다.
+
 ## [19.0.0] — 2026-11-30
 
 두 플러그인을 함께 올린다 — 새 quality-gates(19.0.0)와 옛 spec-distill 지휘자(11.x 이하)가 만나면 옛 호출 줄의 `--origin` 에서 qg 가 멈추고, 지휘자의 qg 리뷰가 매번 「셀 수 없음」 으로 끝난다. spec-distill 을 12.0.0 으로 함께 올린다. 호출 이름(slash 명령 · skill 이름)은 그대로다.

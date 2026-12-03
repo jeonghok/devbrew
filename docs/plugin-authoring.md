@@ -16,6 +16,7 @@ plugins/<your-plugin>/
 │   └── SKILL.md              # frontmatter metadata 아래 cost_class 선언 · trigger. 진입 skill 의 꼴(allowed-tools 한 줄 · ! 사전 검사 줄 · ## 진입 단계)은 있는 진입 skill(plugins/spec-distill/skills/spec-review/SKILL.md)을 본보기로
 ├── agents/                   # optional — 각각 tools: allowlist 선언 (fail-closed)
 ├── references/               # optional — skill · agent 가 필요할 때 읽는 긴 절차 · 계약
+│   └── plain-language.md     # 진입 skill 이 있으면 둔다 — ../../../shared/style/plain-language.md 의 심볼릭 링크. 사전 검사 줄이 이 글을 skill 글에 싣는다
 ├── hooks/                    # optional — 끄는 길은 Claude Code 의 플러그인 끄기다(통째 끄기용 환경변수를 두지 않는다)
 ├── scripts/                  # optional — 진입 skill 이 있으면 진입 사전 검사 스크립트(entry_preflight.py, shared/entry/ 정본의 심볼릭 링크)가 여기 있다. 그 밖에 hook · skill 이 부르는 shell/python 헬퍼
 ├── templates/                # optional — 플러그인이 설치하는 정적 파일

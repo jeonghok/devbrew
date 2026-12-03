@@ -14,7 +14,6 @@ import sys
 
 PROFILES = {"cons": (1.0, 1.0, 3.0), "cent": (0.8, 1.0, 3.7)}
 LIMIT = 5000
-BEGIN, END = "<!-- plain-language:begin -->", "<!-- plain-language:end -->"
 
 
 def toks(s, prof):
