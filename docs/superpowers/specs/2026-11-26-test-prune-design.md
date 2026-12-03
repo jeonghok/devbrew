@@ -285,6 +285,7 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 | PR 4a · `plugins/spec-distill/tests/test_control_plane.sh:480` 의 `out="$(show)"` 에 시간 상한이 없다 — `O_NONBLOCK` 회귀가 생기면 그 파일이 실패하지 않고 멈춘다(4a-3 보안 변이에서 찾음 · 고치는 길은 `timed 15` 로 감싸고 `body` 를 단언하는 것) | 승인된 4a-3 행(상한 숫자만)의 밖이고, 이 PR 전부터 있던 빈 곳이다 | 없음 — 승인된 4a-3 행 밖 · 이 PR 전부터 있던 빈 곳 · 다음에 `test_control_plane.sh` 를 고치는 일 |
 | PR 4b-1 · `plugins/spec-distill/tests/test_handover_repairs.sh` 의 `# guards:` · `FILES` 가 이제 읽지 않는 `build_brief_bundle.py` 를 댄다 | 승인 표 11행이 선언을 고치지 않게 했다(표 밖) | 없음 — 다음에 `test_handover_repairs.sh` 의 선언을 고치는 일 |
 | E4 PR 4b-2 덧붙임 · test_conducting_reference.sh N10–N16 · test_conducting_loop.sh N17–N25(넷째 줄 줄이기 · loop :86 지움) | 같은 파일을 고치는 #367 이 4b-2 구현 때 머지되지 않았다(설계 §8) | 없음 — #367 머지 뒤 두 파일을 고치는 일이 덧붙임 표 table-pr4b2x-final.md 의 N10–N25 로 한다(:192 는 #367 의 새 문장으로) |
+| PR 4b-2 · 승인 표 48행 `test_qg_review_readable.sh` 긴 문장 줄이기 | PR #372 가 그 행이 지키던 글(`--answered` · 판 3 · 기대는 곳 reference :189 · :213)을 qg-review.md 에서 지웠고, 남은 긴 문장(결과 글 · reenter · carry-original · pre-merge-file)은 표가 본 것과 다른 확인이다(사용자 2026-12-02 「건너뛰고 미룸에」) | 없음 — 다음에 `test_qg_review_readable.sh` 를 고치는 일이 남은 긴 문장을 새로 판정한다 |
 
 ## 번호 대조
 
