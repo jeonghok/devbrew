@@ -581,6 +581,89 @@ g checkout -q -b v/g-rec-mid v/g-dec-merge && swap "$I1" "$ML"$'\n' "$ML"$'\n'" 
   && g checkout -q main || no "변이 브랜치 g-rec-mid 를 만들지 못했다"
 reject g-rec-mid "결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 결정 기록 앞 줄 아래에 \`- \` 로 시작하지 않는 글을 끼움(칸 본문 전체로 견준다)"
 calm v/g-dec-merge "양성 짝 — 같은 바탕(결정 기록 끝에 덧붙이기만)은 그대로 받는다"
+# 결정 기록의 같은 글자 줄 — 빈 줄(B) · 맨 글(M) · `결정` 줄(D)이 기준 판(과제 파일을 처음 더한 커밋)에 0 · 1 · 2개일 때. 빈 줄 · 맨 글은
+# 정체가 없어 자기가 덧붙인 줄을 되돌리면 같은 글자가 기준 · 끝 판에 남아 있어도 받는다. `- ` 줄은 글자가 정체라 같은 줄을 겹쳐 덧붙였다
+# 되돌리거나 지운 줄이 끝에 다시 있으면 거절이다(위 O8b · S5L 과 같다). 기준 판의 줄을 지우거나 바꾸면 자기 줄에 같은 글자가 있어도 거절이다
+recx() {  # recx <과제> add <줄…> | del <줄> | mod <옛 줄> <새 줄> | cut <앞 줄> <줄> — 그 과제 INTENT.md 의 결정 기록(칸 본문의 줄)을 바꾸고 add 한다(del · mod 는 그 글자의 첫 줄 · cut 은 그 줄과 바로 앞 줄)
+  python3 - "$W/$TM/jobs/$1/INTENT.md" "${@:2}" <<'PY' && g add -- "$TM/jobs/$1/INTENT.md"
+import sys
+p, op, args = sys.argv[1], sys.argv[2], sys.argv[3:]
+t = open(p, encoding="utf-8", newline="").read()
+k = t.rindex("## 결정 기록\n")
+r = t[k:].split("\n")[1:]
+while r and r[0] == "":
+    r.pop(0)
+while r and r[-1] == "":
+    r.pop()
+if op == "add":
+    r += args
+elif op == "del":
+    r.pop(r.index(args[0]))
+elif op == "mod":
+    r[r.index(args[0])] = args[1]
+elif op == "cut":
+    i = r.index(args[1])
+    if i < 1 or r[i - 1] != args[0]:
+        sys.exit("앞 줄이 다르다: " + args[1])
+    del r[i - 1:i + 1]
+else:
+    sys.exit("모르는 동작: " + op)
+open(p, "w", encoding="utf-8", newline="").write(t[:k] + "## 결정 기록\n\n" + "\n".join(r) + "\n")
+PY
+}
+XA="- 결정 · 2026-11-27 · 「기준 판의 첫 결정」"
+XM="  기준 판의 맨 글"
+XD="- 결정 · 2026-11-27 · 「겹치는 결정」"
+DN="- 결정 · 2026-11-30 · 「뒤에 덧붙인 결정 하나」"
+DM="- 결정 · 2026-11-30 · 「뒤에 덧붙인 결정 둘」"
+DP="- 결정 · 2026-11-30 · 「되돌린 뒤 덧붙인 결정」"
+op_add() { recx "$J" add "$X" "$DN" && g commit -qm "덧붙임"; }
+op_rev() { recx "$J" add "$X" "$DN" && g commit -qm "덧붙임 하나" && recx "$J" add "$X" "$DM" && g commit -qm "덧붙임 둘" && g revert --no-edit HEAD > /dev/null; }
+op_twice() { recx "$J" add "$X" && g commit -qm "같은 줄 하나" && recx "$J" add "$X" && g commit -qm "같은 줄 둘" && g revert --no-edit HEAD > /dev/null; }
+op_first() { recx "$J" add "$X" "$DN" && g commit -qm "덧붙임 하나" && recx "$J" add "$X" "$DM" && g commit -qm "덧붙임 둘" && recx "$J" cut "$X" "$DN" && g commit -qm "앞의 덧붙임을 되돌림"; }
+op_again() { op_rev && recx "$J" add "$X" "$DP" && g commit -qm "되돌린 뒤 덧붙임"; }
+op_fb() {  # 앞 줄 바꿈(판 ≠ 정당한 기록) 동안 덧붙였다 되돌리고, 앞 줄 바꿈도 되돌린다
+  recx "$J" mod "$XA" "$XA 고침" && g commit -qm "앞 줄 바꿈" && recx "$J" add "$X" "$DN" && g commit -qm "덧붙임" \
+    && g revert --no-edit HEAD > /dev/null && g revert --no-edit HEAD~2 > /dev/null
+}
+op_del() { recx "$J" del "$X" && g commit -qm "기준 판의 줄 지움"; }
+op_mod() { recx "$J" mod "$X" "$X 고침" && g commit -qm "기준 판의 줄 바꿈"; }
+op_mine() { recx "$J" add "$X" "$DN" && g commit -qm "덧붙임" && recx "$J" del "$X" && g commit -qm "기준 판의 같은 글자 줄 지움"; }
+for s in 0 1 2; do
+  J="st-r$s"; JOB="$J"
+  case $s in
+    0) st_job "$J" recx "$J" add "$XA" ;;
+    1) st_job "$J" recx "$J" add "$XA" "" "$XM" "$XD" ;;
+    2) st_job "$J" recx "$J" add "$XA" "" "$XM" "$XD" "" "$XM" "$XD" ;;
+  esac || no "단순 작업 $J 를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"
+  calm "fix/$J" "같은 글자 줄 — 기준 판에 ${s}개인 바탕" implement-1.md
+  ops="add rev first twice again fb"
+  [ "$s" = 0 ] || ops="$ops del mod mine"
+  for k in B M D; do
+    case $k in B) X="" ;; M) X="$XM" ;; D) X="$XD" ;; esac
+    for op in $ops; do
+      [ "$k$op" = Btwice ] && continue   # 끝에 빈 줄만 더하면 칸 본문이 그대로라 커밋할 것이 없다
+      v="rec-s$s-$k-$op"
+      { g checkout -q -b "v/$v" "fix/$J" && "op_$op"; } || no "변이 브랜치 $v 를 만들지 못했다"
+      g checkout -q main
+      want=0
+      case "$k:$op" in
+        *:del|*:mod|*:mine|D:rev|D:first|D:twice|D:again) want=1 ;;
+        D:fb) [ "$s" = 0 ] || want=1 ;;
+      esac
+      if [ "$want" = 1 ]; then
+        reject "$v" "과제 파일 $TM/jobs/$J/INTENT.md 의 결정 기록 앞 줄을 바꾸거나 지웠다" "AC7 지킬: 같은 글자 줄 $k 가 기준 판에 ${s}개 — $op" implement-1.md
+        continue
+      fi
+      calm "v/$v" "같은 글자 줄 $k 가 기준 판에 ${s}개 — $op" implement-1.md
+      case $op in
+        rev|first|twice|again|fb) assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $TM/jobs/$J/INTENT.md 의 결정 기록 앞 줄을 커밋 " \
+          "AC7 지킬: 같은 글자 줄 $k 가 기준 판에 ${s}개 — $op 는 되돌림 알림을 낸다" ;;
+      esac
+    done
+  done
+done
+JOB=E1
 
 
 # 결정 기록은 과제 브랜치의 커밋마다 본다 — 과제 브랜치에서 덧붙인 줄도 뒤 커밋이 바꾸거나 지우면 앞 줄 고침이다

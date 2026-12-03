@@ -246,12 +246,16 @@ class _Versions:
 
 
 def _dropped_own(before: list, now: list, start: list, tip: list) -> Optional[Counter]:
-    """커밋이 줄을 지우기만 했고(before 에서 now), 지운 줄이 기준에 없던 자기 줄이며 끝에도 없으면 지운 줄들(Counter),
-    아니면 None — 덧붙였다 지운 것이다. 정당한 기록에서는 그 안에 있는 만큼만 빠진다(`_without`)."""
+    """커밋이 줄을 지우기만 했고(before 에서 now) 지운 줄이 모두 기준에 없던 자기 줄이면 지운 줄들(Counter), 아니면 None —
+    덧붙였다 지운 것이다. 정당한 기록에서는 그 안에 있는 만큼만 빠진다(`_without`).
+    `- ` 줄은 글자가 정체다 — 기준에 없고 끝에도 없어야 한다(끝에 다시 있으면 지운 줄을 다른 자리에 다시 덧붙인 것이다).
+    빈 줄 · 맨 글은 정체가 없는 구분 글이라 같은 글자가 기준 · 끝 판에 있어도 된다 — 지운 수가 부모 판의 수에서 기준 판의
+    수를 뺀 것(자기가 덧붙인 수)을 넘지 않으면 된다."""
     if not _kept(now, before):
         return None
-    gone = Counter(before) - Counter(now)
-    if all(line not in start and line not in tip for line in gone):
+    gone, have, base = Counter(before) - Counter(now), Counter(before), Counter(start)
+    if all((line not in start and line not in tip) if line.startswith("- ") else k <= have[line] - base[line]
+           for line, k in gone.items()):
         return gone
     return None
 
