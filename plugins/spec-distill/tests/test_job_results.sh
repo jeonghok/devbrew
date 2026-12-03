@@ -493,6 +493,17 @@ reject g-tpl "지킬 파일 $TPL 를 과제 브랜치에서 고쳤다" "AC7 지�
 assert_contains "$(cat "$T/out.txt")" "templates/team/HANDBOOK.md" "AC7 지킬: 틀 고침 — 틀 경로를 댄다"
 g checkout -q -b v/g-tpl-rm v/g-tpl-merged && g rm -q -- "$TPL" && g commit -qm "틀 지움" && g checkout -q main || no "변이 브랜치 g-tpl-rm 을 만들지 못했다"
 reject g-tpl-rm "지킬 파일 $TPL 를 과제 브랜치에서 고쳤다" "AC7 지킬: 공통 규칙 파일 틀을 지움(끝 판에 없는 틀도 지킨다)"
+# 틀 찾기는 부르는 자리(작업 폴더)와 무관하다 — 레포 뿌리 · 하위 폴더 · 틀이 든 폴더에서 같은 거절, 레포 밖은 검사 불가
+for at in "" docs/tv tools; do
+  assert_eq "$(cd "$W/$at" && python3 "$JRC" check --roadmap "$RM" --job E1 --branch v/g-tpl --result implement-plan-1-1.md --date 2026-11-20 > "$T/out.txt" 2>&1; echo $?)" "1" \
+    "AC7 지킬: 틀 고침 — 작업 폴더 「${at:-레포 뿌리}」 에서 대조해도 rc 1"
+  assert_contains "$(cat "$T/out.txt")" "지킬 파일 $TPL 를 과제 브랜치에서 고쳤다" "AC7 지킬: 틀 고침 — 작업 폴더 「${at:-레포 뿌리}」 — 사유가 틀 경로(레포 뿌리 기준)를 댄다"
+  assert_contains "$(AT="$at" rcpt v/g-tpl "$LINE_GOOD")" "세지 않음|받음 줄을 세지 않았다: implement-plan-1-1.md — 지킬 파일 $TPL 를 과제 브랜치에서 고쳤다" \
+    "AC7 받음: 받은 뒤 틀 고침 — 작업 폴더 「${at:-레포 뿌리}」 에서 다시 세도 세지 않음"
+done
+mkdir -p "$T/outside"
+assert_eq "$(cd "$T/outside" && GIT_CEILING_DIRECTORIES="$T" python3 "$JRC" check --roadmap "$RM" --job E1 --branch v/g-tpl --result implement-plan-1-1.md --date 2026-11-20 > "$T/out.txt" 2>&1; echo $?)" "3" \
+  "AC7 지킬: 틀 고침 — 레포 밖 작업 폴더에서 대조하면 검사 불가 3"
 
 # 기본 브랜치가 규칙 · 남의 과제를 고친 뒤 — 합쳐 들어온 변경은 세지 않는다
 g checkout -q main && printf '# RULES\n\n- 규칙 하나\n- 규칙 둘\n- 규칙 셋\n- 규칙 넷\n- 규칙 다섯\n- 규칙 여섯\n' > "$W/$TM/RULES.md" && g add -- "$TM/RULES.md" \

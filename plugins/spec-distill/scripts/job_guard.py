@@ -71,7 +71,7 @@ def _templates(git, revs: list) -> Optional[list]:
     tail = template_tail()
     found = set()
     for rev in revs:
-        rc, out, err = git.run_err("ls-tree", "-r", "--name-only", "-z", rev)
+        rc, out, err = git.run_err("ls-tree", "--full-tree", "-r", "--name-only", "-z", rev)   # 부르는 작업 폴더와 무관하게 레포 뿌리 기준 경로
         if rc != 0:
             git.fail("ls-tree", rc, err)
             return None
