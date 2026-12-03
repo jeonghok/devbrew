@@ -292,6 +292,9 @@ def receipt(git, main: str, tip: str, team, job: str, intent_text: str, stage: s
     changed = git.touched(tip, [head, main], list(reserved) + list(outputs) + [design, job_dir])
     if changed is None:
         return NOT_COUNTED, notes + [file_note(NOT_COUNTED_HEAD, last.name, "받은 뒤의 변경을 읽지 못했다")], latest
+    g = job_guard.guard(git, main, tip, team, job)   # 결과 대조(§5)의 지킬 파일 셋 — 받은 뒤 고친 지킬 파일도 여기서 막는다
+    if g.unknown or g.problems:   # 대조(`check`)처럼 검사 불가 사유가 앞이다
+        return NOT_COUNTED, notes + [file_note(NOT_COUNTED_HEAD, last.name, (g.unknown + g.problems)[0])], latest
     left = [p for p in changed if _kept(p, job_dir, design, outputs) and not _same_since(git, head, tip, p, job_dir, design)]
     if left:
         shown = " · ".join(left[:SHOWN_FILES])

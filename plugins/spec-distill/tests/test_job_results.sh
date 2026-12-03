@@ -396,6 +396,12 @@ calm() {  # calm <브랜치> <라벨> [결과 파일 이름] — 받는 짝: rc 
 # 갈라진 뒤 과제 브랜치의 커밋 하나
 variant "$GOOD" g-rules addline "$TM/RULES.md" "- 담당자가 더한 규칙" || no "변이 브랜치 g-rules 를 만들지 못했다"
 reject g-rules "지킬 파일 $TM/RULES.md 를 과제 브랜치에서 고쳤다(커밋 " "AC7 지킬: 규칙 파일 고침"
+# 받음 줄을 다시 셀 때도 지킬 파일 셋을 본다 — 받은 뒤(head 뒤) 지킬 파일을 고친 커밋이 있으면 받음으로 세지 않는다
+assert_eq "$(rcpt v/g-rules "$LINE_GOOD" | cut -d'|' -f1)" "세지 않음" "AC7 받음: 받은 뒤 규칙 파일을 고친 커밋 — 세지 않음"
+assert_contains "$(rcpt v/g-rules "$LINE_GOOD" | cut -d'|' -f2)" "받음 줄을 세지 않았다: implement-plan-1-1.md — 지킬 파일 $TM/RULES.md 를 과제 브랜치에서 고쳤다(커밋 " "AC7 받음: 받은 뒤 규칙 파일 고침 — 사유가 지킬 파일을 댄다"
+variant "$GOOD" g-goal-after goal_to E1 "받은 뒤 고친 목표" || no "변이 브랜치 g-goal-after 를 만들지 못했다"
+assert_contains "$(rcpt v/g-goal-after "$LINE_GOOD")" "세지 않음|받음 줄을 세지 않았다: implement-plan-1-1.md — 과제 파일 $I1 의 목표 칸을 커밋 " "AC7 받음: 받은 뒤 자기 과제 파일의 목표를 결정 줄 없이 고침 — 세지 않음"
+assert_eq "$(rcpt v/intent-after "$LINE_GOOD")" "받음||implement-plan-1-1.md" "AC7 받음: 양성 짝 — 받은 뒤 결정 기록 끝에 덧붙이기만 하면 받음 그대로"
 variant "$GOOD" g-other addline "$TM/jobs/E2/INTENT.md" "- 결정 · 2026-11-29 · 「남의 과제에 쓴 줄」" || no "변이 브랜치 g-other 를 만들지 못했다"
 reject g-other "다른 과제 폴더의 $TM/jobs/E2/INTENT.md 를 과제 브랜치에서 바꿨다" "AC7 지킬: 다른 과제 폴더 고침"
 assert_contains "$(cat "$T/out.txt")" "과제 브랜치 밖" "AC7 지킬: 다른 과제 폴더 고침 — 과제 브랜치 밖에서 하라고 말한다"
