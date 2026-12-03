@@ -5,8 +5,8 @@
 # 뒤의 함수는 그 값을 낸다(명령 치환 안에서 부른 `no` 는 셈이 사라지므로).
 #   cd_files [all|step|extra|manual]  — 절대경로 한 줄씩(all 은 차례가 맨 앞)
 #   cd_all                            — cd_files all 의 파일을 차례대로 이은 글
-#   cd_loop                           — 차례의 `## 지휘 순환` 절 + 걸음 지시서 일곱 + 끊고 잇기 지시서
-#   cd_manual_file · cd_team_file · cd_resume_file — 그 파일의 절대경로
+#   cd_loop                           — 차례의 `## 지휘 순환` 절 + 걸음 지시서 일곱
+#   cd_manual_file · cd_team_file — 그 파일의 절대경로
 
 _CD_TOC_PY="$ROOT/plugins/spec-distill/scripts/conductor_toc.py"
 
@@ -51,9 +51,7 @@ cd_loop() {
   toc="$(cd_files all | head -1)"
   awk '$0=="## 지휘 순환"{f=1} f&&/^## /&&$0!="## 지휘 순환"{exit} f' "$toc"
   cd_files step | while IFS= read -r p; do cat "$p"; done
-  cat "$(cd_resume_file)"
 }
 
 cd_manual_file() { cd_files manual; }
 cd_team_file() { _cd_named extra conducting-team.md; }
-cd_resume_file() { _cd_named extra conducting-resume.md; }

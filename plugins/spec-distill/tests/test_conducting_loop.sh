@@ -135,9 +135,9 @@ for lit in "$PAR" '권장 수는 기본 3 이고 상한이 아니다 — 사용�
            '머지 명령 줄은 이 로드맵의 PR 가운데 한 번에 하나만 낸다 — 낸 PR 이 머지됨이 되면 다음 PR 을 낸다.'; do
   assert_eq "$(cap_hits "$lit")" "" "양성 짝: 권장(기본값) · 사용자가 늘림 문장은 허용 — 「${lit:0:40}…」"
 done
-COMPACT="$(printf '%s\n' "$LOOP" | awk '$0=="### /compact 시점"{f=1;next} f&&/^### /{exit} f')"
-assert_contains "$COMPACT" '`/compact` 와 `/spec-distill:epic-conductor <로드맵>`' "/compact: 두 줄"
-assert_contains "$COMPACT" '커밋하고 기계 상태를 저장한 뒤' "/compact: 저장이 먼저"
+assert_not_contains "$LOOP" '### /compact 시점' "지휘 순환: 「/compact 시점」 절이 없다"
+assert_not_contains "$LOOP" '/compact' "지휘 순환: 압축을 권하는 말이 없다(양성 짝: 아래 회복 규칙)"
+assert_contains "$(cat "$(cd_files all | head -1)")" '압축이나 비우기 뒤에는 읽은 것으로 치지 않는다' "지휘 차례: 압축 · 비우기 뒤 회복 규칙은 남는다(AC7)"
 ALERT="$(printf '%s\n' "$LOOP" | awk '$0=="### 알림"{f=1;next} f&&/^### /{exit} f')"
 assert_contains "$ALERT" '멈췄을 때와 모두 끝났거나 더 갈 일이 없을 때만' "알림: 두 경우만"
 # 순서: 옮겨 간 뒤 root= 확인이 spec-review 부르기보다 먼저(같은 문장 안)
@@ -189,7 +189,8 @@ assert_contains "$HAND" "$GUARD_RE" "손 절차 3: 보내기 앞에 live-agent �
 assert_contains "$HAND" '--section "살아 있는 agent"' "손 절차 3: 보낸 뒤 살아 있는 agent 에 적는다"
 assert_contains "$(step 3)" '--section "살아 있는 agent"' "걸음 3: 보낸 뒤 살아 있는 agent 에 적는다"
 assert_contains "$(step 1)" '「spec 승인됨(…) · 계획 없음」' "걸음 1: 승인됐고 계획이 없는 에픽에 계획 agent 를 보낸다"
-assert_contains "$(step 3)" '보낸 뒤는 끊기 좋은 자리다 — 맥락이 무거우면 `<SD>/references/conducting-resume.md` 대로 압축을 권하고' "걸음 3: 보낸 뒤 압축은 지휘자 판단(R5 범위)"
+assert_not_contains "$(step 3)" '압축을 권하고' "걸음 3: 보낸 뒤 압축을 권하지 않는다"
+assert_contains "$(step 3)" '보낸 뒤 같은 턴에 다음 에픽의 설계로 간다' "걸음 3: 보낸 뒤 같은 턴에 다음 에픽의 설계로 간다(양성 짝)"
 once 5 '바탕 브랜치를 지우면 위 PR 이 닫히고 다시 열 수 없다'
 assert_contains "$(step 5)" '`<SD>/references/conducting-step-6.md` 의 충돌 처리' "걸음 5: 충돌 처리는 걸음 6 지시서를 가리킨다"
 assert_contains "$(step 6)" '--section "쌓인 기록" --where' "걸음 6: PR 본문에 실은 쌓인 기록을 뺀다"
