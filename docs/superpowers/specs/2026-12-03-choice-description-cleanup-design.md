@@ -109,9 +109,9 @@ next_phase: superpowers:writing-plans
 **걷는 법 — 자리마다 차례로 본다.**
 
 1. 그 설명 문장(「설명은 이렇게 쓴다 — …」 문단, 표의 설명 칸, 코드 블록의 `description:` 값)을 지운다.
-2. 그 문장에만 있던 사실 — 고르면 시스템이 하는 일, 수량, 뒤에 남는 상태 — 이 같은 skill 글의 절차 문장에 이미 있는지 본다.
+2. 그 문장에만 있던 사실 — 고르면 시스템이 하는 일, 수량, 뒤에 남는 상태 — 이 절차 문장에 이미 있는지 본다. 보는 범위는 그 질문을 띄우는 흐름이 읽는 글 전체다(SKILL.md 와 그것이 읽으라고 한 reference).
    - 있으면 옮기지 않는다. 예: 플러그인 감사의 「여섯 축 전부」 설명에 있던 규모는 바로 아래 「규모 공시」 문장에 이미 있다.
-   - 없으면 그 선택지를 고른 뒤의 절차 문장(「<이름>이면 …한다」)으로 옮긴다. 선택지 옆에 재료 줄로 두지 않는다.
+   - 없으면 그 선택지를 고른 뒤의 절차 문장(「<이름>이면 …한다」)으로 옮긴다. 옮기는 자리는 그 질문이 있는 파일의 그 질문 뒤 절차다 — 질문을 띄울 때 모델이 읽고 있는 글이다. 선택지 옆에 재료 줄로 두지 않는다.
 3. 사실이 아닌 말(「아무것도 돌지 않는다」 를 뒤집은 「다시 불러야 한다」, 「틀렸으면 틀린 채 남는다」 같은 조건문)은 옮기지 않고 지운다.
 
 **문장을 남기는 자리 — 둘뿐이다.**
@@ -126,7 +126,7 @@ next_phase: superpowers:writing-plans
 
 **steelman 질문**(`plugins/spec-distill/skills/context-build/references/steelman.md` 의 「질문」 문단).
 
-- 그대로: 선택지 넷의 이름과 고정 순서(유지 · 보완 · 전환 · 보류), 누가 권했는지 표시(`(builder 추천)` 등).
+- 그대로: 선택지 넷의 이름과 고정 순서(유지 · 보완 · 전환 · 보류), 누가 권했는지 표시(`(builder 추천)` 등), 「추천을 첫 자리로 옮기지 않는다」, 「도구·라운드 규약의 `(Recommended)`·`(권장)` 접미사는 붙이지 않는다」 — 뒤의 둘이 없으면 질문 도구의 기본 안내가 고정 순서와 부딪친다.
 - 지운다: 설명 넷의 고정 문장과 「보완을 고른 뒤 버릴 것을 되묻는 질문은 내줌에 담지 않는다」.
 - 더한다: 설명은 그때 나온 대안과 그 선택으로 버려질 전제를 담아 쓴다는 한 문장(묶음 D11).
 
@@ -152,13 +152,14 @@ next_phase: superpowers:writing-plans
 
 질문 도구는 지금도 추천에 「(Recommended)」 를 붙일 수 있다. 그래서 문장을 자리의 쓰임으로 가른다.
 
-- **남긴다** — 고른 이름을 스크립트 인자 · 기록 줄 · 생성 문서에 글자로 넣는 자리.
+- **남긴다** — 고른 이름을 스크립트 인자 · 기록 줄 · 생성 문서에 글자로 넣는 자리. 가르는 것은 이 기준이고 아래는 지금 아는 자리다.
   - `epic-conductor/references/qg-review.md` 의 답 값 두 곳(`qg_review_state.py` 가 꼬리 달린 값을 거절한다)
   - `references/team-files.md` 의 승인 기록 줄 대조 두 곳
   - `project-init/SKILL.md` 의 생성 문서에 이름이 들어가는 두 곳
   - `intent-sync/SKILL.md` 의 seed 편집 화면 답 읽기(§5 — 그 꼬리는 스크립트가 붙인다)
+  - 고른 선택지 이름을 문서 리뷰 엔진에 `begin-round --extra-approval` 인자로 넘기는 곳 — `reviewing-brief/SKILL.md` · `spec-review/SKILL.md` · `reviewing-document.md` 의 두 곳
 - **지운다** — 모델이 다음 분기를 고르려고 읽는 자리(나머지). 「교체 (Recommended)」 를 「교체」 로 읽는 데 문장이 필요하지 않다.
-- 계획이 44줄을 자리별 표로 가른다. `relay-checker.md` · `conductor-dispatch.md` · `conducting-manual.md` 의 문장은 §6 이다.
+- 계획이 44줄을 자리별 표로 가른다 — 고른 이름이 어디로 가는지 그 자리의 절차를 읽어 정한다(`e2e.md` · `quality-pipeline/SKILL.md` · `trivia-escape.md` 의 문장도 그렇게 가른다). `relay-checker.md` · `conductor-dispatch.md` · `conducting-manual.md` 의 문장은 §6 이다.
 
 ### §5 질문 글을 짓는 스크립트 둘
 
@@ -170,7 +171,7 @@ next_phase: superpowers:writing-plans
 
 **`plugins/spec-distill/scripts/seed_edit_screen.py`**
 
-- 「그대로 둔다」 설명: `KEEP_HEAD` · `KEEP_TAIL` 의 표지와 「틀린 편집도 남는다」 를 없애고, 덩어리 요약과 고친 이유(저자가 댐)만 싣는다. 길이 맞추기는 그대로다. `_unmark` 는 쓸 곳이 없어져 지운다.
+- 「그대로 둔다」 설명: `KEEP_HEAD` · `KEEP_TAIL` 의 표지와 「틀린 편집도 남는다」 를 없애고, 덩어리 요약과 고친 이유(저자가 댐)만 싣는다. 길이 맞추기는 그대로다. `_unmark` 는 흉내 낼 표지가 없어져 지운다 — 저자가 댄 이유의 글자는 고치지 않고 싣는다.
 - 「되돌린다」 설명: 표지를 없애고 사실만 남긴다 — 기준 사본의 글로 돌아가고, 지적을 고친 편집이면 그 지적은 안 고친 채 남는다.
 - **그대로 둔다 — 스크립트가 정하는 권장.** 라벨의 「 (권장)」 · 권장을 앞에 놓는 순서 · `RECOMMEND_NOTE` · 권장을 붙이지 못할 때의 알림은 고치지 않는다.
   - 이것은 모델에게 표시하게 하는 규칙이 아니라, 사용자가 적용하기로 한 지적을 고친 편집인지를 원장에서 코드가 판정한 결과다.
@@ -190,7 +191,7 @@ next_phase: superpowers:writing-plans
 
 ### §7 검사 장치와 테스트
 
-- **장치를 지운다.** `shared/tests/ask_recommendation.py` · `shared/tests/test_ask_recommendation.sh` · `shared/tests/fixtures/ask-sites.tsv` · `shared/tests/fixtures/ask_recommendation/` 와, 그것을 부르거나 가리키는 줄(`test_conducting_lock_targets.sh` · `test_framing_review_contract.sh` · `test_qg_review_reference.sh` · `test_request_framing_open.sh`).
+- **장치를 지운다.** `shared/tests/ask_recommendation.py` · `shared/tests/test_ask_recommendation.sh` · `shared/tests/fixtures/ask-sites.tsv` · `shared/tests/fixtures/ask_recommendation/` 와, 그것을 부르거나 가리키는 줄(`test_conducting_lock_targets.sh` · `test_framing_review_contract.sh` · `test_qg_review_reference.sh` · `test_request_framing_open.sh`). `plugins/quality-gates/tests/test_compute_test_scope_candidates.sh` 는 목록 파일의 경로를 지어낸 입력 글자로만 쓴다 — 있는 다른 픽스처 경로로 바꾼다.
 - **글자를 무는 확인을 정리한다.** 얻음 · 내줌 · 「(권장)」 글자를 가진 테스트 · 도구 파일은 66개다(2026-12-03 셈). 갈래마다 하는 일은 「지울 테스트」 절의 표다.
 - **남기는 확인.** 라벨을 글자로 읽는 동작(`test_human_lines.py` · `test_human_judge.py` · `test_human_record.sh` · `test_session_record.py` · `test_qg_review_state.py` · `fixtures/team_repo.sh`)과, 같은 글자를 다른 뜻으로 쓰는 파일(qg 리뷰 결과 종류 「얻음」 등 다섯)은 고치지 않는다.
 - **E1 이 넘긴 것.** `shared/tests/test_plain_language_block.sh` 에 남은 지침 문장 확인 가운데 §1 이 뺀 문장을 무는 것(추천 · 예외 · 예시)을 지운다. `shared/tests/test_window_phrases.sh` 의 얻음 · 내줌 문장 확인도 같다.
@@ -203,7 +204,7 @@ next_phase: superpowers:writing-plans
 
 ### §9 문서 · 판
 
-- `plugins/spec-distill/README.md` 의 두 문장을 맞춘다 — 옮김 대조가 「(권장)」 을 대조한다는 설명, 지운 검사(`test_ask_recommendation.sh`)의 한계 공시.
+- `plugins/spec-distill/README.md` 의 세 곳을 맞춘다 — 「그만둠 (권장)」 라벨을 글자로 적은 줄, 옮김 대조가 「(권장)」 을 대조한다는 설명, 지운 검사(`test_ask_recommendation.sh`)의 한계 공시.
 - 플러그인 넷의 판을 minor 로 올린다 — 질문 화면이 달라진다. CHANGELOG `Changed` · `Removed` 에 적는다(사용자가 정한 재건이라 기다리는 기간 없이 지운다 — 묶음 RC24). 다음 판 번호는 PR 을 열 때 기본 브랜치에서 다시 정한다.
 - `docs/removed-tests.md` 에 지운 확인의 줄을 남긴다.
 
@@ -277,6 +278,7 @@ next_phase: superpowers:writing-plans
 | 지휘자가 만든 질문 문단 | 「그 질문은 정본 규칙을 따르므로 라벨의 「(권장)」 꼬리는 일치이고, 지휘자 의견이 선택지 설명 안에 들어간 것만 어긋남이다」 · 끝의 「(원문에 없는 꼬리는 4 대로 본다)」 | 「지휘자 의견이 선택지 설명 안에 들어간 것만 어긋남이다」 · 끝은 「(원문에 없는 표시가 라벨에 붙은 것은 3 대로 본다)」 |
 
 - 그 밖의 문장(맡는 일 · 입력 · 볼 것 1 · 2 · 내는 것 · 확인 못 함)과 `tools:` 는 그대로다.
+- 이 표의 승인은 설계 승인과 같은 자리에서 따로 된 질문으로 받는다. 역할 파일을 고치는 커밋은 다른 변경과 섞지 않고 따로 만든다.
 - 승인: 승인 전.
 
 ## 테스트할 자리
@@ -352,17 +354,17 @@ next_phase: superpowers:writing-plans
 
 - **AC1** `shared/style/plain-language.md` 의 변경은 §1 표의 뺀 문장 · 더한 문장뿐이다.
 - **AC2** `plugins/*/skills/` · `plugins/*/references/` · `plugins/*/agents/` · `shared/docreview/references/` 의 글에 「얻음:」 · 「내줌:」 이 없다.
-- **AC3** 같은 범위에 「첫 자리로 옮기고 라벨 끝에」 지시 문장이 없고, 선택지 이름에 박힌 「 (권장)」 은 seed 편집 화면을 설명하는 문장(스크립트가 붙이는 꼬리)에만 있다.
-- **AC4** 「추천을 달지 않는다 — 」 문장 22줄이 글자 그대로 있다. 진입 단계의 끄는 스위치 질문 9곳은 질문 문장 · 선택지 이름 · 그 구절이 글자 그대로이고 `test_switch_tables.sh` 가 그것을 문다.
+- **AC3** 같은 범위에 「첫 자리로 옮기고 라벨 끝에」 지시 문장이 없고, 띄울 선택지의 이름에 「 (권장)」 이 박혀 있지 않다. 남는 「(권장)」 글자는 넷뿐이다 — seed 편집 화면을 설명하는 문장(스크립트가 붙이는 꼬리) · §4 가 남긴 떼기 문장과 그 예시 · steelman 의 「접미사는 붙이지 않는다」 · 역할 파일의 새 문장.
+- **AC4** 「추천을 달지 않는다 — <이유>」 구절 22개가 글자 그대로 있다(같은 줄의 다른 글은 바뀔 수 있다). 진입 단계의 끄는 스위치 질문 9곳은 질문 문장 · 선택지 이름 · 그 구절이 글자 그대로이고 `test_switch_tables.sh` 가 그것을 문다.
 - **AC5** 자리별 표 셋(설명 188 · 박힌 꼬리 52 · 떼기 문장 44)이 계획에 있고, 표의 「절차로 옮긴다」 행마다 옮긴 문장이 그 skill 글에 있다. 알림으로 남긴 자리마다 「설명에는 …을 싣는다」 문장이 있다.
 - **AC6** steelman 질문 문단에 설명 넷의 고정 문장이 없고, 선택지 넷의 이름 · 순서 · 출처 표시 문장은 그대로이며, 그때의 대안과 버려질 전제를 담아 쓴다는 문장이 있다.
-- **AC7** `docreview_ask.py` 와 `seed_edit_screen.py` 의 출력에 「얻음:」 · 「내줌:」 이 없다. 앞의 것은 선택지마다 엔진이 하는 일을 내고, 뒤의 것은 권장이 붙는 조건 · 순서 · 알림이 지금과 같다.
-- **AC8** `relay-checker.md` 의 변경은 「역할 파일 문장」 표와 같고, 그 표의 승인이 지우는 커밋보다 앞에 있다. PR 의 머지 앞 리뷰가 보안 리뷰를 돌았고 PR 본문이 역할 파일 변경을 밝힌다.
-- **AC9** `shared/tests/ask_recommendation.py` · `test_ask_recommendation.sh` · `fixtures/ask-sites.tsv` · `fixtures/ask_recommendation/` 가 없고, 그 이름이 테스트 · 스크립트 · README 에 없다 — 기록(`docs/superpowers/` · CHANGELOG · `docs/removed-tests.md`)은 뺀다.
+- **AC7** `docreview_ask.py` 와 `seed_edit_screen.py` 가 스스로 쓰는 글에 「얻음:」 · 「내줌:」 이 없다(저자가 댄 이유에 든 글자는 그대로 실린다). 앞의 것은 선택지마다 엔진이 하는 일을 내고, 뒤의 것은 권장이 붙는 조건 · 순서 · 알림이 지금과 같다.
+- **AC8** `relay-checker.md` 의 변경은 「역할 파일 문장」 표와 같고, 그 파일만 고치는 커밋 하나이며, 그 표의 승인(「역할 파일 문장」 절의 승인 줄)이 그 커밋보다 앞에 있다. PR 의 머지 앞 리뷰가 보안 리뷰를 돌았고 PR 본문이 역할 파일 변경을 밝힌다.
+- **AC9** `shared/tests/ask_recommendation.py` · `test_ask_recommendation.sh` · `fixtures/ask-sites.tsv` · `fixtures/ask_recommendation/` 가 없고, 그것을 부르거나 읽는 곳이 테스트 · 스크립트 · README 에 없다 — 기록(`docs/superpowers/` · CHANGELOG · `docs/removed-tests.md`)은 뺀다.
 - **AC10** 테스트를 지우는 커밋은 케이스 단위 표의 승인 뒤에 있고, PR 본문이 그 표를 싣고, `docs/removed-tests.md` 에 줄이 있다. 「테스트할 자리」 의 다섯 확인이 통과한다.
 - **AC11** `measure_questions.py` 에 얻음 · 내줌 비율 값이 없고 README 의 기준에 그 항목이 없다.
 - **AC12** 이 브랜치의 플러그인으로 질문 둘 이상을 실제로 띄운 화면(선택지 이름과 설명)을 PR 본문에 싣는다 — 끄는 스위치 질문이 아닌 것으로, 하나는 박힌 설명이 있던 자리다. 구현 담당자가 못 하면 지휘자가 한다. 설명이 비거나 절차와 다른 사실이 나오면 머지하지 않고 그 자리를 고친다.
-- **AC13** 플러그인 넷의 판이 minor 하나씩 올랐고 CHANGELOG 에 `Changed` · `Removed` 항목이 있다. `plugins/spec-distill/README.md` 의 두 문장이 새 꼴을 말한다.
+- **AC13** 플러그인 넷의 판이 minor 하나씩 올랐고 CHANGELOG 에 `Changed` · `Removed` 항목이 있다. `plugins/spec-distill/README.md` 의 세 곳이 새 꼴을 말한다.
 - **AC14** 머지 전 스위트 대조에 새 실패가 없다.
 
 ## Files to Modify
@@ -376,6 +378,7 @@ next_phase: superpowers:writing-plans
 | `plugins/spec-distill/agents/relay-checker.md` | 역할 파일 문장 |
 | `shared/tests/ask_recommendation.py` · `test_ask_recommendation.sh` · `fixtures/ask-sites.tsv` · `fixtures/ask_recommendation/` | 삭제 |
 | `shared/tests/` · `plugins/*/tests/` 의 글자를 무는 확인 | 지울 테스트 표 |
+| `plugins/quality-gates/tests/test_compute_test_scope_candidates.sh` | 지어낸 입력 경로를 다른 픽스처 경로로 |
 | `tools/plain-language/measure_questions.py` · `test_measure_questions.py` · `README.md` | §8 |
 | `plugins/spec-distill/README.md` | §9 |
 | `plugins/*/.claude-plugin/plugin.json` · `plugins/*/CHANGELOG.md` 넷씩 | 판 minor · 항목 |
@@ -385,7 +388,7 @@ next_phase: superpowers:writing-plans
 
 1. 스크립트 둘의 새 확인은 하나씩 쓰고 실패를 먼저 본다(AC7 · 테스트할 자리).
 2. 자리별 표 셋을 `git grep` 으로 다시 뽑아 만들고, 고친 뒤 같은 명령으로 AC2 · AC3 · AC9 를 본다. 검색은 `git grep` 으로 한다 — 링크와 숨김 폴더를 건너뛰는 도구로 「0건」 을 말하지 않는다.
-3. AC4 는 고치기 전과 뒤의 「추천을 달지 않는다」 줄을 `git diff` 로 견준다.
+3. AC4 는 고치기 전과 뒤에 「추천을 달지 않는다 — 」 로 시작하는 구절을 뽑아 견준다(줄 전체가 아니라 구절).
 4. 고친 테스트 파일과 `shared/tests/test_switch_tables.sh` · `test_copy_of_contract.sh` · `test_invocation_surface.sh` · `plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh`(지운 파일을 `# guards:` 가 가리키던 자리)를 돌린다. 전체 스위트는 머지 전 대조가 한 번 돈다(AC14).
 5. 손 확인(AC12): 이 브랜치의 플러그인을 실어 질문 둘 이상을 띄우고 화면 글을 적는다.
 6. plugin-audit 의 결정론 검사와 `claude plugin validate` 를 플러그인 넷에 돌린다.
@@ -477,7 +480,7 @@ next_phase: superpowers:writing-plans
 ## Metadata
 
 - 묶음: `docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/E2.md` · 로드맵 블록 E2.
-- 조사: 2026-12-03 — 읽는 담당자 셋(지침과 skill 글 · 스크립트와 테스트 · 역할 파일과 앞뒤 연계). 수치(188 · 24 · 167 · 38 · 44 · 22 · 66 · 166)는 지휘자가 `git grep` 으로 다시 셌다. 자리의 갈래(자명 · 사실 · 틀)는 담당자가 읽고 가른 어림이라 이 문서의 기준으로 계획이 다시 가른다.
+- 조사: 2026-12-03 — 읽는 담당자 셋(지침과 skill 글 · 스크립트와 테스트 · 역할 파일과 앞뒤 연계). 수치(188 · 24 · 167 · 38 · 44 · 22 · 66 · 166)는 지휘자가 `git grep` 으로 다시 셌다. 자리의 갈래(자명 · 사실 · 틀)는 담당자가 읽고 가른 어림이라 이 문서의 기준으로 계획이 다시 가른다. 66개는 `git grep -lE '얻음|내줌|\(권장\)|Recommended'` 를 `shared/tests` · `plugins/*/tests` · `tools` 에 돌린 수다(끝 낱말을 빼면 65).
 - Claude Code 판: 레포가 기록한 판은 `plugins/spec-distill/dependencies.md` 에 있다. 질문 도구의 추천 안내 문구는 이 세션의 도구 정의에서 읽었다.
 - 계획 나누기: 계획 하나 · PR 하나.
 - 판 올림: 넷 다 minor.
@@ -494,6 +497,8 @@ next_phase: superpowers:writing-plans
 **작성자가 정한 것(대화에서 보이지 않은 세부 — 승인 앞에서 짚는다).**
 - 공통 지침의 문장 글자(§1) · 안전한 쪽을 권하던 자리는 「…를 권한다」 로 남기는 기준(§3) · seed 편집 화면의 스크립트 권장을 남긴다(§5) · 지휘자가 옮긴 질문에 꼬리를 더하지 않는다와 역할 파일 문장(§6) · 판이 바뀔 때 알아채는 수단을 두지 않는다 · 판은 minor · PR 하나 · 예약 밖 파일 넷을 이 PR 에서 고치고 로드맵은 고치지 않는다 · 지울 테스트의 파일 묶음 표.
 
+**빌더 점검(2026-12-03 · 읽는 담당자 하나)이 물은 여섯과 처리.** 모두 작성자가 정했다 — 사용자에게 옮긴 것은 없다. ① 떼기 문장을 남기는 자리는 기준으로 가른다 — 엔진에 인자로 넘기는 네 곳을 더했다(§4). ② 역할 파일 표는 설계 승인과 같은 자리에서 따로 묻고 커밋을 따로 만든다(역할 파일 문장 · AC8). ③ 남는 「(권장)」 글자 넷을 적었다 — steelman 의 「접미사는 붙이지 않는다」 를 남긴다(§2 · AC3). ④ 「같은 skill 글」 은 그 질문을 띄우는 흐름이 읽는 글 전체이고, 옮기는 자리는 질문이 있는 파일이다(§2). ⑤ 「추천을 달지 않는다」 는 구절로 견준다(AC4). ⑥ 스크립트가 스스로 쓰는 글만 잰다(AC7). 레포와 어긋난 사실 셋(목록 경로를 입력 글자로 쓰는 테스트 · README 의 셋째 자리 · 세는 식)은 §7 · §9 · Metadata 에 반영했다.
+
 **계획이 정할 것.**
 - 자리별 표 셋(설명 188 · 박힌 꼬리 52 · 떼기 문장 44)과 케이스 단위의 지울 테스트 표 · 커밋 나누기(지우는 커밋은 표 승인 뒤) · 스크립트 둘의 함수 짜임과 픽스처 · `# guards:` 줄이 지운 파일을 가리키던 자리 · 손 확인의 방법 · 열린 PR 넷과 견주는 차례.
 
@@ -501,4 +506,5 @@ next_phase: superpowers:writing-plans
 
 - 2026-12-03 · 흐름 — 설계 흐름(brainstorming → spec 리뷰 → 계획 → 구현)으로 간다. 로드맵 블록에 `흐름:` 칸이 없다.
 - 2026-12-03 · 설계 전 조사 — 읽는 담당자 셋을 함께 띄웠다(Sonnet — 정해진 범위를 읽고 세는 일).
+- 2026-12-03 · 빌더 점검 — 담당자 하나(Opus — 설계의 빈 곳을 판단하는 일). 물은 것 여섯은 모두 지휘자가 정해 문서에 반영했다.
 - 2026-12-03 · 설계 대화 — 질문 셋(문장을 남길 자리 · steelman 읽기 확인 · 만드는 방법)에 사용자가 답했다. 답은 Handoff Context 에 있다.
