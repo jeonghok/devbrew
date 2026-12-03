@@ -158,7 +158,9 @@ assert_contains "$NSC" '첫 줄은 `/new` 하나다.' "AC1(next-session): 규칙
 assert_not_contains "$NSC" '/compact' "AC1(next-session): 다음 세션 명령 절에 /compact 가 없다 (양성 짝: 위 단언)"
 assert_not_contains "$stepb" '바로 진행' "AC1(next-session): Step B 에 「바로 진행」이 없다 (양성 짝: 위 선택지 셋)"
 # 기타 칸 — 「여기서 계속」 문단은 지웠다. 「여기서 계속」 은 「이어서」 로 읽는다.
-for n in '**기타 칸 — 「여기서 계속」.**' '압축 없이 이 세션에서 다음 세션 줄의 지시를 그대로 따른다' '①/② 고유 단계'; do
+for n in '**기타 칸 — 「여기서 계속」.**' '압축 없이 이 세션에서 다음 세션 줄의 지시를 그대로 따른다' '①/② 고유 단계' \
+         '게이트를 건너뛴 것이 아니다' '가드 2 가 다루는 자리도 아니다' '「여기서 계속」(같은 뜻의 말 포함)은 ① 로 읽는다' \
+         '권장 핸드오프 — ' '차선 핸드오프 — '; do
   assert_not_contains "$STEPB_F" "$n" "AC35: 정본 Step B 에 지운 압축 꼴 문장이 없다 — $n"
 done
 for n in '「여기서 계속」(같은 뜻의 말 포함)은 「이어서」 로 읽는다' '가드 2 가 다루는 자리가 아니다' '불분명하면 다시 묻는다'; do
@@ -209,7 +211,7 @@ ver="$(block '^## 검증' '^## ' "$CANON" | flat)"
 assert_contains "$ver" '명령을 노출하는 자리(기타 칸 「`/new` 후」)의 서술 *블록 안에서*' "§2: 검증 절 리뷰 레이어 = 명령 노출 자리(기타 칸 「/new 후」)"
 assert_contains "$ver" '「다음 세션 줄 — ①/② 공통」 블록' "AC1(next-session): 앵커 절 — 세 skill 의 표지 블록"
 assert_contains "$ver" '기타 칸 「`/new` 후」 문장' "앵커 절 — 기타 칸 「/new 후」 문장"
-for n in '「호출 모양」 절 옵션 표 ①·② 행' '「①/② 의 정지 요건」 불릿' 'Step B 표의 ① 행'; do
+for n in '「호출 모양」 절 옵션 표 ①·② 행' '「①/② 의 정지 요건」 불릿' 'Step B 표의 ① 행' '명령을 노출하는 각 옵션의 서술'; do
   assert_not_contains "$ver" "$n" "앵커 절 — 지운 압축 꼴 앵커가 없다: $n (양성 짝: 위 표지 블록 · 기타 칸 단언)"
 done
 
