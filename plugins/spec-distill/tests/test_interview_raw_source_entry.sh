@@ -74,11 +74,11 @@ fence_fails() {
     { [ "$(cat "$W/$tag.rc")" = 0 ] && [ "$(verdicts "$tag")" = 1 ] && grep -q '^raw-source: FOUND ' "$W/$tag.out"; } || echo "fence_seed_only:$nm"
     tag="noverdict-$nm"; run_fence "$sf" "$sh" "" "$BAD_STATE" "$tag"
     { [ "$(cat "$W/$tag.rc")" = 0 ] && [ "$(verdicts "$tag")" = 0 ] \
-      && grep -qF '판결 종료 코드 2' "$W/$tag.err" && grep -qF '「판결 줄이 없다」 갈래대로 간다' "$W/$tag.err"; } || echo "fence_no_verdict:$nm"
+      && grep -F '「판결 줄이 없다」 갈래대로 간다' "$W/$tag.err" | grep -qF '판결 종료 코드 2'; } || echo "fence_no_verdict:$nm"
     tag="crash-$nm"; FENCE_ROOT="$CRASH_ROOT" run_fence "$sf" "$sh" "$REC_SEED" "$REC_STATE" "$tag"
     { [ "$(cat "$W/$tag.rc")" = 0 ] && [ "$(verdicts "$tag")" = 0 ] && ! grep -qF '멈추지 않는다' "$W/$tag.err" \
-      && grep -qF '판결 종료 코드 1' "$W/$tag.err" && grep -qF 'audit=없음(' "$W/$tag.err" \
-      && grep -qF '갈래대로 간다' "$W/$tag.err"; } || echo "fence_crash:$nm"
+      && grep -F 'audit=없음(' "$W/$tag.err" | grep -qF '판결 종료 코드 1' \
+      && grep -F '갈래대로 간다' "$W/$tag.err" | grep -qF '판결 종료 코드 1'; } || echo "fence_crash:$nm"
   done
 }
 
