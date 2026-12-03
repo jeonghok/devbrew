@@ -586,13 +586,16 @@ assert_not_contains "$OUTLINE" "src/e1/" "AC11: 자기 고칠 자리는 예약 �
 assert_not_contains "$OUTLINE" "$TM/jobs/E1/" "AC11: 자기 과제 폴더는 예약 밖 변경이 아니다"
 assert_eq "$OUTLINE" "예약 밖 변경: docs/free.md · $TM/RULES.md" "AC11: 예약 밖 변경은 한 줄 · 이름 순"
 assert_contains "$(notes E1)" "경로 예약 위반: src/e3/steal.txt 은 E3 만 예약했다" "AC11: 경로 예약 위반 알림은 그대로다"
-assert_eq "$(rc) · $(st E1)" "${before_rc} · 구현 끝" "AC11: 종료 코드와 단계는 그대로다"
+assert_eq "$(rc)" "${before_rc}" "AC11: 종료 코드는 그대로다"
+assert_eq "$(st E1)" "구현 중" "AC7 받음: 받은 뒤 규칙 파일(지킬 파일)을 고친 브랜치는 받음으로 세지 않는다 — 구현 끝에서 물러선다"
+assert_contains "$(notes E1)" "받음 줄을 세지 않았다: implement-plan-1-1.md — 지킬 파일 $TM/RULES.md 를 과제 브랜치에서 고쳤다" "AC7 받음: 세지 않은 사유가 지킬 파일을 댄다"
 decide E1 "예약 밖 변경 · 2026-11-26 · 「docs/free.md 를 함께 고쳤다」" && step "예약 밖 변경 결정 줄" || fail_step "예약 밖 변경 결정 줄"
 assert_contains "$(notes E1)" "예약 밖 변경: docs/free.md · $TM/RULES.md" "Q13: 결정 기록의 예약 밖 변경 줄은 알림을 끄지 않는다"
 back "$RECEIVED_AT"
 # 예약 밖 변경 줄임(R3 Q2) — 다섯이면 다섯 그대로, 넘으면 이름 순 앞 다섯과 「외 n개」
 outline() { js "$T/s.json" "[n for b in r['blocks'] if b['id']=='E1' for n in b['notes'] if n.startswith('예약 밖 변경: ')]"; }
 put docs/out-a.md a && put docs/out-b.md b && put docs/out-c.md c && put docs/out-d.md d && put docs/out-e.md e && step "예약 밖 다섯" || fail_step "예약 밖 다섯"
+assert_eq "$(st E1)" "구현 끝" "AC11: 예약 밖 변경 알림만으로는 단계가 그대로다(지킬 파일이 없는 양의 짝)"
 assert_eq "$(outline)" "['예약 밖 변경: docs/out-a.md · docs/out-b.md · docs/out-c.md · docs/out-d.md · docs/out-e.md']" "Q2: 예약 밖 파일이 다섯이면 다섯 그대로"
 put docs/out-0.md 0 && put docs/out-z.md z && step "예약 밖 일곱" || fail_step "예약 밖 일곱"
 assert_eq "$(outline)" "['예약 밖 변경: docs/out-0.md · docs/out-a.md · docs/out-b.md · docs/out-c.md · docs/out-d.md 외 2개']" \
