@@ -85,7 +85,7 @@ spec-distill 이 사용자에게 `/compact` 를 치라고 권하는 자리를 �
 - **이어 가는 게이트가 Step B 의 기본 꼴이 된다** — 선택지 셋: 「이어서 <다음 단계> (권장)」 · 「수정 필요」 · 「멈춤」. 지금 ③ · ④ 를 가리키던 문장은 「수정 필요」 · 「멈춤」 을 이름으로 가리킨다. 완료 동작 · 실패 갈래 · 고유 단계 예외 규칙은 지금 문단 그대로다.
 - **「이어서」 의 내줌 문구** — 「맥락이 무거우면 다음 단계 중간에 자동 압축이 끼어들 수 있다」 를 「다음 단계가 문서보다 이 대화에 기대 돌 수 있다」 로 바꾼다(설계자 판단 — 자동 압축을 손해로 적은 문구가 이번 근거와 맞지 않는다. 남는 실제 손해는 문서 자족성을 시험받지 않는다는 것이다). 세 skill 의 같은 문구도 함께 바꾼다.
 - **둘째 질문을 이어 가는 게이트로 옮긴다** — 지금 「이 꼴에는 둘째 질문이 없다」 를 지운다. 둘째 질문이 뜨면 첫 선택지 이름은 단계를 가리키지 않는다: 「이어서 다음 단계로 (권장)」 (얻음: 이 대화의 맥락을 안고 고른 다음 단계를 같은 턴에 시작한다 · 내줌: 다음 단계가 문서보다 이 대화에 기대 돌 수 있다). 두 질문이 한 호출에 나가므로 이름이 둘째 답에 기대지 않는다. 이어서를 고르면 둘째 질문에서 고른 단계의 줄을 같은 턴에 따른다 — slash 줄이면 Skill 도구로, 평문 줄이면 `@` 파일을 읽고 그 skill 을 부른 뒤 운반 문장을 따른다(지금 이어 가는 게이트 ① 의 부르는 법 그대로). 지휘자 아래 승인 질문의 둘째 질문 규칙(병렬 질문뿐)은 그대로다.
-- **기타 칸** — 「`/compact` 후」 갈래를 지운다. 「`/new` 후」(같은 뜻의 말 포함)는 남는다 — 고유 단계를 마친 뒤 `/new` 와 다음 세션 줄 두 줄 · 따로 입력 안내 · 위치를 보이고 턴을 끝낸다. 「여기서 계속」 은 「이어서」 로 읽는다. 사용자가 기타 칸에 `/compact` 를 적으면 「`/new` 후」 와 같이 다루지 않는다 — 불분명한 말로 보고 다시 묻는다(설계자 판단 — 맥락 압축은 사용자가 언제든 직접 칠 수 있어 게이트가 줄을 만들어 줄 일이 아니다).
+- **기타 칸** — 「`/compact` 후」 갈래를 지운다. 「`/new` 후」(같은 뜻의 말 포함)는 남는다 — 고유 단계를 마친 뒤 `/new` 와 다음 세션 줄 두 줄 · 따로 입력 안내 · 위치를 보이고 턴을 끝낸다. 「여기서 계속」 은 「이어서」 로 읽는다. 사용자가 기타 칸에 맥락 압축을 뜻하는 말을 적으면 「`/new` 후」 와 같이 다루지 않는다 — 불분명한 말로 보고 다시 묻는다(설계자 판단 — 맥락 압축은 사용자가 언제든 직접 칠 수 있어 게이트가 줄을 만들어 줄 일이 아니다). 이 문장은 슬래시 명령 글자를 쓰지 않는다 — AC1 의 부재 확인에 예외를 두지 않으려는 것이다.
 - **압축 게이트 쪽 「기타 칸 — 여기서 계속」 문단** — 압축 게이트가 없어지므로 지운다. 그 문단의 부르는 법은 이미 이어 가는 게이트 문단에 옮겨져 있다.
 - **`## 다음 세션 명령`** — 첫 줄은 기타 칸 「`/new` 후」 의 `/new` 하나뿐이다. 규칙 1 의 `/compact` 뒤 텍스트 설명을 지우고 `/new` 뒤 텍스트가 세션 이름이 된다는 설명만 남긴다. 나머지 규칙(읽힐 경로 목록 · 줄의 모양 · 한도 표 · 치환 · Step A · 위치 공시)은 그대로다 — 이어 가는 게이트에서 그 줄은 같은 턴에 따를 지시이자 부르지 못할 때 보일 줄이다.
 - **가드** — 가드 1(polite stop)은 그대로. 가드 2 는 이름을 「명령 노출 뒤 조기 진행 금지」 로 바꾸고 기타 칸 「`/new` 후」 하나에만 선다고 적는다(설계자 판단 — 「cross-compact」 이름은 지운 동작을 가리킨다). 앵커 번호(AC19)는 그대로 둔다.
@@ -122,7 +122,7 @@ spec-distill 이 사용자에게 `/compact` 를 치라고 권하는 자리를 �
   - `conducting-step-3.md` 의 「압축은 `<SD>/references/conducting-resume.md` 의 판단이다.」 문장을 지운다.
   - `conducting-step-3.md` 의 「보낸 뒤는 끊기 좋은 자리다 — 맥락이 무거우면 `<SD>/references/conducting-resume.md` 대로 압축을 권하고, 아니면 같은 턴에 다음 에픽의 설계로 간다.」 를 「보낸 뒤 같은 턴에 다음 에픽의 설계로 간다.」 로 바꾼다.
   - `README.md` 의 지시서 목록에서 「끊고 잇기(`conducting-resume.md`)」 를 지운다. CHANGELOG 의 옛 항목은 이력이라 그대로 둔다.
-  - 테스트: `tests/conducting_corpus.sh` 의 `cd_resume_file` · `tests/test_conducting_loop.sh` 의 「/compact 시점」 확인 · `tests/test_conductor_toc.py` 가 실제 차례를 읽는 확인(합성 픽스처의 문자열은 파서 시험이라 그대로 둘 수 있다 — 계획이 가른다). 파일을 지우므로 `# guards:` 글롭 커버리지 락을 함께 돌린다.
+  - 테스트: `tests/conducting_corpus.sh` 의 `cd_resume_file` · `tests/test_conducting_loop.sh` 의 「/compact 시점」 확인 · `tests/test_conductor_toc.py` 가 실제 차례를 읽는 확인(합성 픽스처의 문자열은 파서 시험이라 그대로 둘 수 있다 — 계획이 가른다) · `tests/test_plain_gate_templates.sh` 와 `tests/test_repo_literals.sh` 의 대상 파일 목록. 파일을 지우는 과제에서 이 다섯과 `# guards:` 글롭 커버리지 락을 함께 돌린다 — 지운 파일을 목록에 쥔 락이 조용히 RED 가 되거나 공허해지는 것을 그 과제 안에서 본다.
 - `conducting-step-3.md` 의 「사용자에게 다른 세션을 열라는 줄을 주지 않는다 — 같은 세션의 `/compact` 뒤 이어 갈 줄만 준다.」 를 「사용자에게 다른 세션을 열라는 줄을 주지 않는다.」 로 줄인다.
 - 「압축이나 비우기 뒤에는 읽은 것으로 치지 않는다」(`conducting.md`) · 「압축 뒤 다시 부른 경우」 · 「끊김 · 압축 뒤」(`conducting-step-3.md`)는 그대로다.
 
@@ -194,7 +194,7 @@ spec-distill 이 사용자에게 `/compact` 를 치라고 권하는 자리를 �
 | `plugins/spec-distill/skills/roadmap-draft/SKILL.md` | 설계 6 |
 | `plugins/spec-distill/references/brief-handoff.md` · `references/epic-handoff.md` · `references/docreview-profiles/design-doc.md` | 설계 7 |
 | `plugins/spec-distill/README.md` · `CHANGELOG.md` · `.claude-plugin/plugin.json` | 설계 8 |
-| `plugins/spec-distill/tests/*` | 아래 「테스트할 자리」 — 지금 `/compact` · 압축 게이트를 무는 확인(2026-12-03 실측 약 25개 파일)을 새 동작으로 고치거나 부재 확인 + 양성 짝으로 뒤집는다 |
+| `plugins/spec-distill/tests/*` | 아래 「테스트할 자리」 — 지금 `/compact` · 압축 게이트 · `cross-compact` · `conducting-resume` 를 무는 확인을 새 동작으로 고치거나 부재 확인 + 양성 짝으로 뒤집는다. 2026-12-03 실측 18개 파일(`git grep -l -E '/compact|압축 게이트|cross-compact|conducting-resume' -- plugins/spec-distill/tests`). 압축 게이트의 「①/②」 이름만 무는 파일이 더 있을 수 있어 계획이 `①/②` 로도 찾는다. 「테스트할 자리」 표에 없는 파일(`test_conductor_ledger.py` · `test_roadmap_approval.py` · `test_brief_review_entry.sh` · `test_seed_grammar_crosscheck.py` · `test_epic_handoff.sh` · `test_handoff_conversation_reference.sh` 등)도 같은 기준으로 고친다 — 테스트 데이터 안의 옛 라벨 글자(예: 원장의 승인 줄 예시)는 동작을 무는 것이 아니면 그대로 둘 수 있다 |
 
 ## 테스트할 자리
 
@@ -241,5 +241,5 @@ spec-distill 이 사용자에게 `/compact` 를 치라고 권하는 자리를 �
 ## Metadata
 
 - 플러그인: spec-distill (설계를 쓸 때 12.1.1)
-- 크기: 프로젝트 — 정본 하나 · skill 셋 · 지휘자 reference 둘 · 테스트 약 25개 파일
+- 크기: 프로젝트 — 정본 하나 · skill 셋 · 지휘자 reference 셋(하나는 삭제) · 테스트 18개 파일 이상
 - 위험: 낮음 — 보안 · 정확성 게이트를 바꾸지 않는다. 리뷰어 persona 의 `handoff_incomplete` 한 줄은 낱말만 바꾸고 기준을 약하게 하지 않는다
