@@ -12,7 +12,7 @@ EH="$SD/references/epic-handoff.md"
 SR="$SD/skills/spec-review/SKILL.md"
 RED="$SD/references/redecompose.md"
 . "$ROOT/plugins/spec-distill/tests/conducting_corpus.sh"
-SHARED='계획 검토는 계획에 설계에 없던 결정이 있을 때만 기다린다'
+SHARED='writing-plans 가 권하는 방식이고, 계획 검토는 계획에 설계에 없던 결정이 있을 때만 기다린다'
 MARK='**지휘자 줄 — 로드맵 PR 이 머지된 뒤**'
 DLINE="$(awk -v m="$MARK" '$0==m{f=1;next} f&&NF{print;exit}' "$SD/skills/roadmap-draft/SKILL.md")"
 assert_eq "$DLINE" '`/spec-distill:epic-conductor <roadmap-path>`' "AC36: 나눈 일의 다음 세션 줄이 지휘자 호출 한 줄"

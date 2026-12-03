@@ -167,7 +167,7 @@ done
 # ── R3 넘김 — 분해된 일의 설계는 에픽 넘김 줄 · --bundle 로 ──────────────────
 RTPL="$SD/templates/roadmap-template.md"
 CONDUCT="$(win "$RTPL" '## 지휘 절차' '## ')"
-for lit in '/spec-distill:epic-conductor {{ROADMAP}}' '손으로 따르는 절차' '계획 검토는 계획에 설계에 없던 결정이 있을 때만 기다린다'; do
+for lit in '/spec-distill:epic-conductor {{ROADMAP}}' '손으로 따르는 절차' 'writing-plans 가 권하는 방식이고, 계획 검토는 계획에 설계에 없던 결정이 있을 때만 기다린다'; do
   has "$CONDUCT" "$lit" "로드맵 템플릿 지휘 절차: $lit"
 done
 for lit in '`--bundle <묶음의 레포 상대경로>` 를 붙여 spec-review' \
