@@ -78,6 +78,27 @@ has 'PR 을 열지 묻는 조건은 이 단계가 로드맵을 커밋했는가 �
 lacks '분해된 일 ①/② 만'                    # 앞 단계의 끝 질문 답을 읽지 않는다
 lacks '여기서 계속'                          # 같은 턴에 지휘자를 부르는 갈래가 없다
 has '머지가 확인되면 언제나 지휘자를 부르는 명령 줄을 보이고 턴을 끝낸다'
+# 머지 뒤 — 판결 × 꼴의 갈래(설계 2절의 표)
+AFTER="$(awk 'index($0,"**머지 뒤.**")==1{f=1} f&&/^$/{exit} f' "$PR")"
+assert_contains "$AFTER" '**머지 뒤.**' "전제: 「머지 뒤」 블록을 뽑았다 — 아래 칸이 공허하지 않다"
+after_has() { assert_contains "$AFTER" "$1" "머지 뒤: ${1}"; }
+after_has '다시 확인 펜스의 `MERGED` 도 같다'
+after_has '이어 가는 꼴이면 같은 턴에 Skill 도구로 지휘자를'
+after_has '진입 단계를 건너뛰지 않고'
+after_has '압축 꼴이면 같은 턴에 지휘자를 부르지 않는다'
+after_has '지휘자 줄을 보이는 갈래마다 그 앞에 `/compact`'
+after_has '받지 못했다」 줄이 있으면 꼴과 무관하게 부르지 않는다'
+after_has '꼴을 알 수 없으면 압축 꼴'
+after_has '그만두라고 한 턴과 다른 일을 시킨 턴에는 꼴과 무관하게 부르지 않는다'
+after_has '판결만 물은 턴은 다른 일이 아니다'
+after_has '부르지 못하면 사유 한 줄'
+lacks '언제나 지휘자를 부르는 명령 줄'      # 옛 「언제나 멈춘다」 로 돌아가지 않는다(양성 짝: 위 after_has)
+# 3 걸음 — 기다림 줄에 꼴을 남기고, 판결은 「머지 뒤」 대로 잇는다
+assert_contains "$STEP3" '머지 뒤 꼴:' "3 걸음: 기다림 줄에 정한 꼴을 덧붙인다"
+assert_contains "$STEP3" '「머지 뒤」 대로' "3 걸음: 판결을 「머지 뒤」 의 갈래대로 잇는다(아래 부재의 양성 짝)"
+assert_not_contains "$STEP3" '지휘자 줄을 보이고 턴을 끝내며(머지 안내 없이)' "3 걸음(부재): 옛 끝 문장 — MERGED 면 언제나 줄을 보이고 끝낸다"
+assert_not_contains "$STEP3" '지휘자 줄을 보이고 턴을 끝내는 완료 동작은' "3 걸음(부재): 옛 완료 동작 문장"
+assert_not_contains "$STEP3" '판결 줄이 이미 있으면 그 판결대로 잇는다' "3 걸음(부재): 그만둔 턴이 「머지 뒤」 를 거치지 않고 잇는 옛 문장"
 assert_file_grep "$RDS" '/spec-distill:epic-conductor <roadmap-path>' "AC10: /spec-distill:epic-conductor <roadmap-path>(지휘자 줄은 SKILL.md 에 남는다)"
 # AC16 — PR 본문 펜스는 seed 경로를 상태 파일의 seed 값에서 읽고, framing 기록 경로에서 거꾸로 짓지 않는다.
 # (기록은 seed 이름에서 도출되므로 동작 픽스처로는 두 값을 가를 수 없다 — 펜스 글로 문다.)
