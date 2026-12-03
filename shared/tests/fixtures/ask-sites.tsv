@@ -99,9 +99,9 @@ plugins/spec-distill/skills/intent-sync/SKILL.md	떼기	질문은 「적용 / �
 plugins/spec-distill/skills/intent-sync/SKILL.md	꼬리	- 덩어리가 있으면 **처분을 한 묶음으로 묻는다**	확정 게이트 직전 화면에는 권장이 없다.		0
 plugins/spec-distill/skills/intent-sync/SKILL.md	떼기	고른 덩어리는 「그대로 둔다」 로,	
 plugins/spec-distill/skills/intent-sync/SKILL.md	비움	- 기준 사본이 없으면(rc 3 — 원장이 정리됐다)	처분을 받은 뒤 순서가 계약입니다
-plugins/spec-distill/skills/intent-sync/SKILL.md	꼬리	게이트의 네 옵션은 이 모양을 그대로 씁니다	컨텍스트 쌓기가 시작되지 않아 다시 불러야 이어진다 |		4
+plugins/spec-distill/skills/intent-sync/SKILL.md	꼬리	둘째 질문이 떠도 선택지는 셋이고	이 대화에 기대 돌 수 있다).		1
 plugins/spec-distill/skills/intent-sync/SKILL.md	꼬리	**제안이 없으면 — 이어 가는 게이트(선택지 셋).**			3
-plugins/spec-distill/skills/intent-sync/SKILL.md	꼬리	**다른 다음 단계(둘째 질문).**			2
+plugins/spec-distill/skills/intent-sync/SKILL.md	꼬리	**다른 다음 단계(둘째 질문).**	같은 내용을 질문으로 다시 확인하게 된다」다.		2
 plugins/spec-distill/skills/intent-sync/SKILL.md	비움	덜어 낸 것이 1개 이상이면 `AskUserQuestion` 한 번으로 묻습니다	되살린 항목은 seed 에	1
 
 # 지휘자 (Task 6)
