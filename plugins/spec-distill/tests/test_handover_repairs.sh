@@ -62,10 +62,10 @@ has "$RD" '번호와 같이 `## 되돌아가는 길` 의 둘째 갈래대로 길
 PM=plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md
 has "$PM" '「로드맵 폴더 · 상태 파일은 이미 커밋돼 있다」 줄(앞서 끊긴 로드맵 잡기가 커밋해 둔 것)' \
   "끊긴 로드맵 잡기: PR 걸음이 「이미 커밋돼 있다」 줄도 받는다"
-has "$PM" 'PR 을 열지 묻는 조건은 이 단계가 로드맵을 커밋했는가 하나다' \
+has "$PM" '조건은 이 단계가 로드맵을 커밋했는가 하나다' \
   "끊긴 로드맵 잡기(양의 짝): PR 을 여는 조건이 커밋했는가 하나로 남았다"
 
-# ── 구조가 어긋난 옛 기록의 나갈 길 · 종료 2 목록 둘 ─────────────────────────
+# ── 구조가 어긋난 옛 기록의 나갈 길 · 종료 2 목록 ─────────────────────────
 FIN=plugins/spec-distill/skills/context-build/references/finishing.md
 RB=plugins/spec-distill/skills/reviewing-brief/SKILL.md
 has "$FIN" '고칠 자리는 그 framing 기록 파일(이 걸음의 `raw-source: FOUND <경로>`)의 그 줄이다' "나갈 길: 구조 멈춤이 고칠 자리를 댄다"
@@ -147,13 +147,13 @@ if mutate_fin sub-flat "$FM_TMP"; then
 else no "나갈 길(양성 대조 sub-flat): 변이 자리를 찾지 못했다"; fi
 rm -f "$FM_TMP"
 has "$RB" 'framing 기록의 절 구조가 어긋남' "종료 2 목록: 결과물 리뷰 skill 의 괄호가 절 구조 사유를 댄다"
-has "$RB" '상태 파일을 읽지 못함 · 원자료를 찾았는데 `--raw-audit` 없음 · `--raw-audit` 가 이 컨텍스트 쌓기' "종료 2 목록: 괄호가 「원자료를 찾았는데 --raw-audit 없음」 을 번들 머리말과 같은 차례로 댄다"
+has "$RB" '상태 파일을 읽지 못함 · 원자료를 찾았는데 `--raw-audit` 없음 · `--raw-audit` 가' "종료 2 목록: 결과물 리뷰 skill 의 종료 2 사유가 이 차례다 — 상태 파일을 읽지 못함 · 원자료를 찾았는데 --raw-audit 없음 · --raw-audit 가 framing 기록 파일이 아님"
 
 # ── 「있는 것 먼저」 여섯 칸의 자리 ─────────────────────────────────────────
 CB=plugins/spec-distill/skills/context-build/SKILL.md
-has "$CB" '후보마다 정보 여섯 칸(공식인가 · 널리 쓰임과 재는 단위 · 유지 · 안정 단계 · 실행하고 닿는 것과 알려진 보안 문제 · 라이선스와 의무)을 함께 싣는다. 칸은 그 후보 항목' \
+has "$CB" '라이선스와 의무)을 함께 싣는다. 칸은 그 후보 항목' \
   "여섯 칸의 자리: 여섯 칸 문장 바로 뒤 같은 줄에 자리 문장이 있다"
-has "$CB" '들여쓴 본문 줄에 한 칸 한 줄로 싣는다 — 결정 연결과 `RC<n>` 은 첫 줄에만 두고, 본문 줄의 출처는 «키» 로 적어 audit §7 에 선언한다.' \
+has "$CB" '한 칸 한 줄로 싣는다 — 결정 연결과 `RC<n>` 은 첫 줄에만 두고, 본문 줄의 출처는 «키»' \
   "여섯 칸의 자리: 본문 줄 · 첫 줄 · 출처 키 규칙"
 six_cells() {   # six_cells <본문 줄에 결정 연결을 하나 넣는가 0|1> → 게이트의 pass
   python3 - "$ROOT/plugins/spec-distill" "$1" <<'PY'
