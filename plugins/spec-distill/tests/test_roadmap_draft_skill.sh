@@ -292,4 +292,13 @@ has "$SD/README.md" '9.0.0 에서 호출 이름이 바뀌었다'
 has "$SD/README.md" 'CHANGELOG.md'
 has "$SD/README.md" '/spec-distill:roadmap-draft'
 
+# AC10 — 나누지 않은 일의 끝 안내(5 걸음 블록)에 /compact · /new · 새 세션 안내가 없다. 블록만 잘라 잰다(파일 전체가 아니다).
+blk="$(awk '/^  5\. 나누지 않은 일의 다음 세션 줄을 낸다/{f=1} f&&/^- \*\*결과물에서 모자란 것을/{exit} f' "$SK")"
+if printf '%s' "$blk" | grep -qF '다음 세션 줄' && printf '%s' "$blk" | grep -qF '턴을 끝낸다'; then ok "AC10: 5 걸음 블록을 잘랐다(공허 방지 — 블록이 비지 않았다)"; else no "AC10: 5 걸음 블록을 자르지 못했다 — 부재 단언이 공허하다"; fi
+assert_contains "$blk" '그 줄을 입력하라고 알리고 턴을 끝낸다' "AC10(양성 짝): 끝 안내는 「그 줄을 입력하라고 알리고 턴을 끝낸다」"
+assert_contains "$blk" '같은 턴에서 brainstorming 을 부르지 않는다' "AC10(양성 짝): 같은 턴에 brainstorming 을 부르지 않는 규칙은 남는다"
+assert_not_contains "$blk" '/compact' "AC10: 끝 안내에 /compact 가 없다"
+assert_not_contains "$blk" '/new' "AC10: 끝 안내에 /new 가 없다"
+assert_not_contains "$blk" '새 세션' "AC10: 끝 안내에 「새 세션」 안내가 없다"
+
 finish

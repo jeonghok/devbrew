@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # AC4 — 「대화 컨텍스트 의존」 축이 design 자리에서 살아 있는가 — 리뷰어 쪽.
 #
-# 재는 것: 프로필 층 2 의 `handoff_incomplete` rubric 이 `/compact` 뒤 남은 암묵 컨텍스트를
+# 재는 것: 프로필 층 2 의 `handoff_incomplete` rubric 이 압축 뒤 남은 암묵 컨텍스트를
 # 발화 조건으로 이름 댄다.
 #
 # 재지 못하는 것: 저자 쪽 지시(「대화 컨텍스트를 가정하지 말라」). 그 앵커였던 템플릿이
@@ -25,9 +25,15 @@ else
   RUBRIC="$(printf '%s\n' "$BODY2" | grep -F 'handoff_incomplete' | head -1)"
   if [[ -z "$RUBRIC" ]]; then
     no "AC4: 층 2 본문에 handoff_incomplete rubric 줄이 없다"
-  elif printf '%s' "$RUBRIC" | grep -qF '/compact' \
+  elif printf '%s' "$RUBRIC" | grep -qF '압축 뒤' \
        && printf '%s' "$RUBRIC" | grep -qE '암묵 컨텍스트|implicit context'; then
-    ok "AC4: 프로필 rubric 이 '/compact 뒤 남은 암묵 컨텍스트'를 발화 조건으로 이름 댄다"
+    ok "AC4: 프로필 rubric 이 '압축 뒤 남은 암묵 컨텍스트'를 발화 조건으로 이름 댄다"
+    # 부재 확인 — 옛 「/compact」 낱말이 되살아나지 않는다(양성 짝: 위 「압축 뒤」 · 암묵 컨텍스트 단언)
+    if printf '%s' "$RUBRIC" | grep -qF '/compact'; then
+      no "AC4: handoff_incomplete rubric 에 /compact 가 남았다 — 권유 아닌 언급도 「압축」 으로 쓴다"
+    else
+      ok "AC4: handoff_incomplete rubric 에 /compact 가 없다 (양성 짝: 위 단언)"
+    fi
   else
     no "AC4: handoff_incomplete rubric 이 대화 컨텍스트 의존 축을 잃었다 ($RUBRIC)"
   fi
