@@ -17,8 +17,9 @@ g() { git -c user.email=t@t.t -c user.name=t -c commit.gpgsign=false "$@"; }
 mkrepo() {   # mkrepo <폴더> — 커밋 하나, .gitignore 없음
   g init -q "$1" && mkdir -p "$1/docs" && echo x > "$1/docs/x.md" && g -C "$1" add docs/x.md && g -C "$1" commit -qm init
 }
-mktracked() {   # mktracked <레포> — 상태 루트 아래 파일 하나를 git add -f 로 추적시킨다
-  mkdir -p "$1/.claude/spec-distill" && echo t > "$1/.claude/spec-distill/kept.md" && g -C "$1" add -f .claude/spec-distill/kept.md
+mktracked() {   # mktracked <레포> [commit] — 상태 루트 아래 파일 하나를 git add -f 로 추적시킨다(commit 이면 커밋까지)
+  mkdir -p "$1/.claude/spec-distill" && echo t > "$1/.claude/spec-distill/kept.md" && g -C "$1" add -f .claude/spec-distill/kept.md \
+    && { [ "${2:-}" != commit ] || g -C "$1" commit -qm kept; }
 }
 run() {   # run <cwd> <args...> → OUT ERR RC
   local d="$1"; shift
@@ -78,17 +79,20 @@ refused state-root --bogus
 [ ! -e "$R2/.claude" ] && ok "args_refused: 거부한 호출은 폴더를 만들지 않는다" || no "args_refused: 거부한 호출이 폴더를 만들었다"
 
 note "== tracked_stops"
-E="$T/E"; mkrepo "$E"; mktracked "$E"
-run "$E" state-root --ensure
-assert_eq "$RC|$OUT" "3|" "tracked_stops: 상태 루트 아래 추적 파일 → rc 3 · stdout 비움"
-assert_contains "$ERR" "$(TRACKED "$E")" "tracked_stops: 고치는 법을 담은 안내 문장"
-run "$C0" state-root-for "$E/docs/x.md" --ensure
-assert_eq "$RC|$OUT" "3|" "tracked_stops: state-root-for <문서> --ensure 도 rc 3"
-run "$E" state-root
-assert_eq "$RC|$OUT" "0|$E/.claude/spec-distill" "tracked_stops: --ensure 없는 읽기 길은 막지 않는다"
-g -C "$E" rm -q --cached -r .claude/spec-distill
-run "$E" state-root --ensure
-assert_eq "$RC|$OUT" "0|$E/.claude/spec-distill" "tracked_stops(양의 짝): 추적을 풀면 rc 0"
+for form in staged commit; do   # 스테이징 직후 · 커밋한 뒤 두 꼴 — 커밋 꼴은 라벨에 [커밋]
+  tf=""; E="$T/E"; [ "$form" = commit ] && { tf="[커밋]"; E="$T/Ec"; }
+  mkrepo "$E"; mktracked "$E" "$form"
+  run "$E" state-root --ensure
+  assert_eq "$RC|$OUT" "3|" "tracked_stops${tf}: 상태 루트 아래 추적 파일 → rc 3 · stdout 비움"
+  assert_contains "$ERR" "$(TRACKED "$E")" "tracked_stops${tf}: 고치는 법을 담은 안내 문장"
+  run "$C0" state-root-for "$E/docs/x.md" --ensure
+  assert_eq "$RC|$OUT" "3|" "tracked_stops${tf}: state-root-for <문서> --ensure 도 rc 3"
+  run "$E" state-root
+  assert_eq "$RC|$OUT" "0|$E/.claude/spec-distill" "tracked_stops${tf}: --ensure 없는 읽기 길은 막지 않는다"
+  g -C "$E" rm -q --cached -r .claude/spec-distill
+  run "$E" state-root --ensure
+  assert_eq "$RC|$OUT" "0|$E/.claude/spec-distill" "tracked_stops${tf}(양의 짝): 추적을 풀면 rc 0"
+done
 
 note "== bare_split"
 S="$T/seed"; mkrepo "$S"; mkdir -p "$T/bares"
@@ -173,11 +177,15 @@ assert_eq "$(cat "$RC2/.claude/spec-distill/.gitignore" 2>/dev/null)" "*" "rf_st
 
 note "== conductor_claim_stops"
 run_cl() { CL_OUT="$(python3 "$SD/scripts/conductor_ledger.py" "$@" 2>&1)"; CL_RC=$?; }
-H="$T/H"; mkrepo "$H"; mktracked "$H"
-run_cl --root "$H" claim --roadmap docs/rm/roadmap.md --session sess-root0001
-assert_eq "$CL_RC" "3" "conductor_claim_stops: 추적 파일 레포에서 표지 잡기가 rc 3"
-assert_contains "$CL_OUT" "상태 폴더 아래 파일이 이미 추적된다" "conductor_claim_stops: 같은 안내"
-[ ! -e "$H/.claude/spec-distill/conductor" ] && ok "conductor_claim_stops: 표지 폴더를 만들지 않았다" || no "conductor_claim_stops: 표지 폴더가 생겼다"
+H="$T/H"   # 스테이징 꼴 — 아래 git_dir_notice_on_stop 이 다시 쓴다
+for form in staged commit; do   # 스테이징 직후 · 커밋한 뒤 두 꼴 — 커밋 꼴은 라벨에 [커밋]
+  tf=""; HF="$H"; [ "$form" = commit ] && { tf="[커밋]"; HF="$T/Hc"; }
+  mkrepo "$HF"; mktracked "$HF" "$form"
+  run_cl --root "$HF" claim --roadmap docs/rm/roadmap.md --session sess-root0001
+  assert_eq "$CL_RC" "3" "conductor_claim_stops${tf}: 추적 파일 레포에서 표지 잡기가 rc 3"
+  assert_contains "$CL_OUT" "상태 폴더 아래 파일이 이미 추적된다" "conductor_claim_stops${tf}: 같은 안내"
+  [ ! -e "$HF/.claude/spec-distill/conductor" ] && ok "conductor_claim_stops${tf}: 표지 폴더를 만들지 않았다" || no "conductor_claim_stops${tf}: 표지 폴더가 생겼다"
+done
 K="$T/K"; mkrepo "$K"
 run_cl --root "$K" claim --roadmap docs/rm/roadmap.md --session sess-root0001
 assert_eq "$CL_RC" "0" "conductor_claim_stops(양의 짝): 깨끗한 레포에서는 rc 0"

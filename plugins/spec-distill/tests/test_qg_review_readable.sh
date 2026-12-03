@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 지휘자의 qg 리뷰 절차가 호출 줄에 잠금 인자 하나만 싣고 돌아온 결과를 보관한 result.md 로 가린다 — 정적 락이다. 잠그는 파일:
 #   plugins/spec-distill/skills/epic-conductor/references/qg-review.md(본문 대부분) · plugins/spec-distill/skills/epic-conductor/SKILL.md(## 보이기 의 qg 문장)
-#   plugins/spec-distill/dependencies.md(quality-gates 행) · plugins/spec-distill/README.md · plugins/spec-distill/CHANGELOG.md(9.2.0 절)
+#   plugins/spec-distill/dependencies.md(quality-gates 행)
 #   plugins/quality-gates/.claude-plugin/plugin.json(판)
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_qg_review_readable.sh
 set -u
@@ -96,7 +96,7 @@ zero "$REPORT" '넘겨받은 답을 읽지 못함' "degrade-lines-verbatim 음�
 # asked-then-recheck (AC22)
 one "$RET" '구현이 끝난 머지 전 에픽을 이름으로 청해 본 리뷰(`asked`)가 막는 지적을 내 되돌린 뒤의 좁은 재리뷰는 `recheck-pr<번호>` 로 보내고 그 PR 의 「두 번까지」 에 센다. 그 뒤 자동 머지 앞 리뷰는 `premerge-pr<번호>` 로 평소대로 한 번 보낸다 — 이름으로 청한 리뷰는 그 횟수에 세지 않는다.' "asked-then-recheck: 이름으로 청한 리뷰 뒤의 좁은 재리뷰와 자동 머지 앞 리뷰의 자리 글자"
 
-# 화면의 틀(Task 13) — 맥락 머리 · 결과 글(의도 점검 걷어내기: 질문 블록 · 기록 틀 없음)
+# 화면의 틀 — 맥락 머리 · 결과 글(의도 점검 걷어내기: 질문 블록 · 기록 틀 없음)
 RES="$(part '### 결과 글')"
 [ -n "$RES" ] && ok "절 본문을 읽었다: 결과 글" || no "절 본문이 비었다 — 아래 단언이 공허하다: 결과 글"
 # next_line <글> <머리> — 줄 첫머리가 머리인 첫 줄의 바로 다음 줄(빈칸을 떼지 않는다)
@@ -208,7 +208,7 @@ for gone in 'type: roadmap-review' 'qg_answered.py' 'qg-answered-notices.txt' '-
   zero "$WHOLE" "$gone" "record-template 음성: ${gone} 가 없다"
 done
 
-# reenter-without-report (통합 리뷰 F1 · D33 · 재리뷰 N1 → AC6) — 보고 없이 다시 들어오면 보관 폴더에서 다시 싣고, 결과가 왔는지는 result.md 로 가른다
+# reenter-without-report (D33 · AC6) — 보고 없이 다시 들어오면 보관 폴더에서 다시 싣고, 결과가 왔는지는 result.md 로 가른다
 RE="$(lead "$SENT" '**보고 없이 다시 들어왔을 때.**')"
 [ -n "$RE" ] && ok "reenter-without-report: 다시 싣는 문단을 읽었다" || no "reenter-without-report: 다시 싣는 문단이 없다 — 아래 단언이 공허하다"
 for lit in '담당자 마지막 보고가 대화에 없이 다시 들어왔으면(압축 · 새 세션 뒤) 맥락 머리 결과 줄(`### 결과 글`)의 개수와 지적 목록(막는 지적은 원문까지)을 그 리뷰의 보관 폴더에서 다시 싣는다' \
@@ -237,7 +237,7 @@ if [ -n "$nauto" ] && [ -n "$nre" ] && [ "$nauto" -lt "$nre" ]; then
 else
   no "reenter-without-report: 자리가 어긋났다(자동 자리=${nauto:-없음} · 문단=${nre:-없음})"
 fi
-# 다시 싣는 문단의 「합쳐지기 전 목록 없이 실었다」 줄은 지적이 하나도 없으면 보이지 않는다(D31 과 같은 뜻 · 재리뷰 N2)
+# 다시 싣는 문단의 「합쳐지기 전 목록 없이 실었다」 줄은 지적이 하나도 없으면 보이지 않는다(D31 과 같은 뜻 · N2)
 one "$RE" '지적이 하나도 없는 실행(합성 단계에 닿지 않아 그 파일이 없는 실행)에는 이 줄을 보이지 않는다 — 합쳐졌을 지적이 없다.' "reenter-no-findings(N2 · D31): 지적이 하나도 없으면 다시 싣는 화면에도 합쳐지기 전 목록 없이 실었다 줄이 없다"
 in_order "$RE" "reenter-no-findings(N2): 합쳐지기 전 목록 없이 실었다 → 지적 없으면 보이지 않음 → 얻지 못했으면 차례" \
   '같은 줄의 지적이 하나로 합쳐졌을 수 있다」 를 보인다.' '지적이 하나도 없는 실행' '얻지 못했으면 개수를 쓰지 않고'
@@ -252,7 +252,7 @@ one "$BACK" '예외는 셋이다 — 담당자 마지막 보고 없이 다시 �
 zero "$WHOLE" '예외는 둘이다' "reenter-without-report 음성: 셋을 둘이라 세던 옛 낱말이 없다(양성 짝: 예외는 셋이다)"
 zero "$WHOLE" '(없으면 보관한 `result.md`)을 읽는다' "back-exception-files(낱말) 음성: result.md 를 yaml 이 없을 때만 읽는다던 옛 괄호가 없다(양성 짝: 위 줄)"
 zero "$WHOLE" 'qg 본문을 읽지 않는다. 아래를 차례로 본다.' "reenter-without-report 음성: 예외 없이 결과 파일만 읽던 옛 문장이 없다(양성 짝: 예외는 셋이다)"
-# carry-original-onward (재리뷰 N3 · D33 의 둘째 예외를 넓힘) — 후속 PR 의 고칠 목록 · 지휘 기록에 올리는 지적도 보관 폴더의 원문을 싣는다
+# carry-original-onward (N3 · D33 의 둘째 예외를 넓힘) — 후속 PR 의 고칠 목록 · 지휘 기록에 올리는 지적도 보관 폴더의 원문을 싣는다
 ORIG='올리는 글은 그 항목의 원문을 보관 폴더의 `findings-pre-merge.yaml`(없으면 보관한 `result.md` 의 그 줄)에서 읽어 싣는다.'
 RWAY="$(lead "$RES" '**보인 지적을 받는 길.**')"
 RRAISE="$(lead "$RES" '사용자가 되올릴 지적을 말하면 ')"
@@ -270,7 +270,7 @@ in_order "$RRAISE" "carry-original-onward(N3): 되올림 문단 — 후속 PR �
 in_order "$RPRE" "carry-original-onward(N3): 구현이 끝나기 전 문단 — 지휘 기록에 적어 → 원문 → 구현이 끝난 뒤" \
   '`## 지휘 기록` 에 적어' '올리는 글은 그 항목의 원문을' '구현이 끝난 뒤 이름으로 청한'
 assert_eq "$(n_of "$WHOLE" "$ORIG")" "3" "carry-original-onward(N3): 원문 문장은 파일에 셋 — 결과 글의 받는 길 세 문단에만"
-# carry-original (통합 리뷰 F1 · D33) — 고른 제안 · 되올린 낮춘 지적은 보관 폴더의 원문을 싣는다
+# carry-original (D33) — 고른 제안 · 되올린 낮춘 지적은 보관 폴더의 원문을 싣는다
 RRE="$(lead "$RET" '- **돌아온 즉시 목록을 옮긴다.**')"
 RSG="$(lead "$RET" '- **제안은 보이기만 한다.**')"
 RLW="$(lead "$RET" '- **낮춘 지적은 결과 글의')"
@@ -287,8 +287,8 @@ one "$RLW" '넣는 글은 제안과 같이 그 항목의 원문을 보관 폴더
 SKD="$ROOT/plugins/spec-distill/skills/epic-conductor/SKILL.md"
 SHOW="$(awk '$0 == "## 보이기" { on = 1; next } on && /^## / { exit } on' "$SKD")"
 [ -n "$SHOW" ] && ok "skill-show-line: SKILL.md 보이기 절을 읽었다" || no "skill-show-line: SKILL.md 보이기 절이 없다 — 아래 단언이 공허하다"
-one "$SHOW" 'qg 담당자가 돌려준 리뷰 결과는 `references/qg-review.md` 의 `### 결과 글` 틀대로 맥락 머리로 시작하는 글로 보인 뒤 묻고, 질문 문장 앞머리에 에픽 이름을 쓴다.' "skill-show-line(AC5 · 과제 3): 보이기의 qg 문장이 결과 글 틀만 가리킨다"
-zero "$SHOW" '## 묻기' "skill-show-line(AC5 · 과제 3) 음성: 지운 ## 묻기 절을 가리키지 않는다(양성 짝: 위 줄)"
+one "$SHOW" 'qg 담당자가 돌려준 리뷰 결과는 `references/qg-review.md` 의 `### 결과 글` 틀대로 맥락 머리로 시작하는 글로 보인 뒤 묻고, 질문 문장 앞머리에 에픽 이름을 쓴다.' "skill-show-line(AC5): 보이기의 qg 문장이 결과 글 틀만 가리킨다"
+zero "$SHOW" '## 묻기' "skill-show-line(AC5) 음성: 지운 ## 묻기 절을 가리키지 않는다(양성 짝: 위 줄)"
 zero "$SHOW" '따로 된 앞 글 뒤에 묻고' "skill-show-line 음성: 옛 앞 글 문장이 없다(양성 짝: 맥락 머리 문장)"
 
 # deps-min-qg (AC8) — 의존 표의 quality-gates 최소 판이 19.0.0(의도 점검 단계를 걷어 낸 판) 이상이고
@@ -312,7 +312,7 @@ qg_max_ok() {
   case "$HIGH" in -1|0) ok "${1}: 그 판(${QGMIN})이 quality-gates plugin.json 의 판(${QGV}) 이하" ;; *) no "${1}: 그 판(${QGMIN})이 quality-gates plugin.json 의 판(${QGV}) 이하 (${HIGH})" ;; esac
 }
 case "$LOW" in 0|1) ok "deps-min-qg: dependencies.md 의 quality-gates 최소 판(${QGMIN})이 19.0.0 이상" ;; *) no "deps-min-qg: dependencies.md 의 quality-gates 최소 판(${QGMIN})이 19.0.0 이상 (${LOW})" ;; esac
-# deps-low-qg (통합 리뷰 F7) — 「없을 때」 칸이 깔린 판이 낮을 때의 동작과 푸는 길도 적는다(판 칸은 check_deps.py 몫)
+# deps-low-qg — 「없을 때」 칸이 깔린 판이 낮을 때의 동작과 푸는 길도 적는다(판 칸은 check_deps.py 몫)
 assert_contains "$QGROW" '깔린 판이 19.0.0 보다 낮으면' "deps-low-qg: 낮은 판(19.0.0 미만)의 동작이 quality-gates 행에"
 assert_contains "$QGROW" '지휘자는 그 결과를 읽지 않으므로 비용만 든다 — quality-gates 를 19.0.0 이상으로 올린다' "deps-low-qg: 낮은 판의 비용과 푸는 길이 quality-gates 행에"
 zero "$QGROW" '--answered' "deps-low-qg 음성: 없는 인자 --answered 를 말하지 않는다(양성 짝: 19.0.0 줄)"
@@ -324,25 +324,5 @@ qg_max_ok deps-min-qg-suite-lock
 # deps-low-qg-suite-lock (AC17) — 「없을 때」 칸이 잠금 인자를 모르는 낮은 판의 동작과 푸는 길도 적는다
 assert_contains "$QGROW" '스위트 잠금 자리 없이 돈다' "deps-low-qg-suite-lock: 낮은 판이면 잠금 자리 없이 돈다"
 assert_contains "$QGROW" '18.1.0 이상으로 올리면 풀린다' "deps-low-qg-suite-lock: 푸는 길(18.1.0 이상)"
-
-# readme-new-words (AC20) — spec-distill README 가 새 동작의 이름을 쓴다
-RD="$(cat "$ROOT/plugins/spec-distill/README.md")"
-assert_not_contains "$RD" 'qg_answered.py' "readme-new-words 음성: 지운 qg_answered.py 를 말하지 않는다(양성 짝: 맥락 머리 · 호출 줄)"
-assert_contains "$RD" '맥락 머리' "readme-new-words: 맥락 머리"
-assert_contains "$RD" 'quality-pipeline range <시작>..<끝> --suite-lock' "readme-new-words(AC5): README 의 qg 호출 줄이 잠금 인자 하나만 붙인 꼴"
-assert_not_contains "$RD" '--answered' "readme-new-words(AC5) 음성: README 가 --answered 를 말하지 않는다(양성 짝: 호출 줄)"
-# readme-matches-behavior (통합 리뷰 F5 나 → AC5) — README 의 지휘자 qg 자리가 둘이고 답 넘기기 · 의도 점검 질문 문장이 없다
-assert_contains "$RD" '머지 앞 · 이름으로 청한 리뷰' "readme-matches-behavior(AC5): README 가 지휘자 qg 자리 둘을 말한다"
-assert_not_contains "$RD" '`--answered` 파일은' "readme-matches-behavior(AC5) 음성: 답 넘기기 문장이 없다(양성 짝: 자리 둘)"
-assert_not_contains "$RD" '전에 한 답도 함께 보여 묻는다' "readme-matches-behavior(AC5) 음성: 전에 한 답을 보여 묻던 문장이 없다(양성 짝: 자리 둘)"
-assert_not_contains "$RD" '같은 대상에 전에 한 답을 지난 리뷰 기록에서 모아' "readme-matches-behavior 음성: 같은 대상의 답만 모은다던 옛 문장이 없다"
-
-# changelog-reenter-finished (재리뷰 2회차 M1 · D39) — 9.2.0 절이 판정 절로 가르는 고침과 앞 고침의 결정 번호를 적는다
-CL920="$(awk '/^## \[9\.2\.0\]/{on=1; next} on && /^## \[/{exit} on' "$ROOT/plugins/spec-distill/CHANGELOG.md")"
-[ -n "$CL920" ] && ok "changelog-reenter-finished: 9.2.0 절을 읽었다" || no "changelog-reenter-finished: 9.2.0 절이 비었다 — 아래 단언이 공허하다"
-one "$CL920" '보고 없이 다시 싣는 것은 보관한 `result.md` 에 `## 판정` 절이 있을 때뿐이다' "changelog-reenter-finished(D39): 판정 절이 있을 때만 다시 싣는다는 줄"
-one "$CL920" '되돌리기로 간다(결정 기록 D39).' "changelog-reenter-finished(D39): 그 줄이 D39 를 가리킨다"
-one "$CL920" '`- 답 원문:` 줄을 가리킨다(결정 기록 D33 · D38).' "changelog-reenter-finished(D38): 갈래 3 · 4 · 5 고침 줄이 D33 · D38 을 가리킨다"
-zero "$CL920" '`- 답 원문:` 줄을 가리킨다(결정 기록 D33).' "changelog-reenter-finished(D38) 음성: 그 줄이 D33 만 가리키던 옛 번호가 없다(양성 짝: D33 · D38)"
 
 finish

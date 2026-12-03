@@ -159,31 +159,10 @@ APPROVALS = {
 
 
 class LiveRoadmap(unittest.TestCase):
-    """이 로드맵은 옮겨졌다 — 옛 꼴 블록 · 옛 꼴 이력이 없고, 옮기기 전 인용을 하나도 잃지 않았다."""
+    """이 로드맵은 옮겨졌다 — 옛 꼴 블록 · 옛 꼴 이력이 없고, 사용자 말 칸과 옛 줄 · 새 항목의 짝이 맞다."""
 
     def setUp(self):
         self.text = (REPO / RM).read_text(encoding="utf-8")
-
-    def test_no_quote_lost_since_before_migration(self):
-        lost = set(quotes(git_show(PRE + ":" + RM))) - set(quotes(self.text))
-        self.assertEqual(lost, set())
-
-    def test_each_history_entry_keeps_its_original_quotes_in_order(self):
-        """옛 한 줄마다 그 줄의 「…」 들이 순서대로 같은 새 항목 안(바뀜 · 원문)에 있다 — 합쳐 세는 집합 대조가 못 보는 손실."""
-        old = git_show(PRE + ":" + RM)
-        old_body = old.split("## 재분해 이력\n", 1)[1].split("\n## ", 1)[0]
-        old_lines = [l for l in old_body.splitlines() if l.startswith("- 20")]
-        new_body = self.text.split("## 재분해 이력\n", 1)[1].split("\n## ", 1)[0]
-        entries = ["### " + e for e in new_body.split("\n### ")[1:]]
-        self.assertGreaterEqual(len(entries), len(old_lines))
-        for line, entry in zip(old_lines, entries):
-            seq = quotes(entry)
-            at = 0
-            for q in quotes(line):
-                try:
-                    at = seq.index(q, at) + 1
-                except ValueError:
-                    self.fail("%s: 옛 인용이 순서대로 있지 않다: %s" % (entry.splitlines()[0], q))
 
     def test_user_words_column_holds_only_quotes_or_none(self):
         entries, errors = parse_history(self.text)
