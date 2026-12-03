@@ -39,7 +39,7 @@ for lit in '`roadmap:` 줄이 있으면' '`/spec-distill:epic-conductor <roadmap
            '같은 턴에 지휘 세션이' '노출하지 않고 여기서 턴을 끝내지도'; do
   assert_contains "$RB" "$lit" "AC42 · 지휘자 수리 1: $lit"
 done
-# 지휘자 수리 1 — 지휘 세션이 돌린 리뷰의 승인: 미커밋 확인 → 승인 줄과 커밋 → 기계 상태 저장 → 같은 턴에 계획 agent
+# 지휘 세션이 돌린 리뷰의 승인: 미커밋 확인 → 승인 줄과 커밋 → 기계 상태 저장 → 같은 턴에 계획 agent
 gate_order() {  # gate_order <글> — 넷이 이 순서면 yes
   PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
 t = sys.argv[1]

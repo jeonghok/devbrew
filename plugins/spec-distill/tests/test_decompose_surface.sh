@@ -178,7 +178,7 @@ done
 EH_LINE="$(grep -m1 '^> `@<bundle-abs>' "$SD/references/epic-handoff.md")"
 has "$EH_LINE" 'roadmap 에 <roadmap-rel> 을 적는다' "에픽 넘김 줄: 설계문서 frontmatter roadmap(게이트 ③ 의 열쇠)"
 
-# ── R5 계획 2 AC32 — 재분해 신호는 열린 목록 · 이력 설명은 새 꼴 ──────────────────
+# ── AC32 — 재분해 신호는 열린 목록 · 이력 설명은 새 꼴 ──────────────────
 SIG="$(win "$RED" '## 1. 신호' '## ')"
 for lit in '목록은 닫혀 있지 않다' '에픽 설계 세션' '계획 · 구현 세션' '경계를 스스로 고치지 않고 보고한다' \
            '「이 에픽 다시 설계」 로 가고 이 절차로 오지 않는다'; do

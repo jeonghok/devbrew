@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R1(2026-10-12) — 조사 호출 상한 · 포화 판정 절차(SKILL 조사 상한 절 + references/saturation.md)의 존재 · 부재 락.
+# 조사 호출 상한 · 포화 판정 절차(SKILL 조사 상한 절 + references/saturation.md)의 존재 · 부재 락.
 set -u -o pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$REPO_ROOT/shared/tests/assert.sh"
@@ -104,7 +104,7 @@ for ln in '- 조사 호출 <n>/<limit> (장치별: 커버리지 <a> · 맹점 <b
 done
 # 이중 종료 — finishing.md 의 종료 driver
 grep -qF '마지막 포화 판정이 «포화»' "$FIN" && ok "B5: finishing 종료 driver 가 포화 판정을 요구" || no "B5: finishing 종료 driver 에 포화 판정 부재"
-# I1(최종 리뷰) — 인터뷰 중에는 audit 파일이 없다. 게이트를 정하는 줄은 사건 순간 state 본문 블록에 글자 그대로
+# 인터뷰 중에는 audit 파일이 없다. 게이트를 정하는 줄은 사건 순간 state 본문 블록에 글자 그대로
 # 쌓고, finishing Step A ④ 가 그 블록을 옮긴다. 압축 · 재개 뒤 기억으로 다시 짓는 길을 막는다.
 SKILL_FLAT="$(tr '\n' ' ' < "$SKILL" | tr -s ' ')"
 EXIT_FLAT="$(awk '/^### 나가는 문은 floor 뒤에만 있지 않다/{f=1;print;next} /^##/{f=0} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"

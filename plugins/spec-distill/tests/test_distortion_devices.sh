@@ -11,7 +11,7 @@ has()   { assert_contains "$(flat "$1")" "$2" "$3"; }
 hasnt() { assert_not_contains "$(flat "$1")" "$2" "$3"; }
 fm_line() { awk -v k="$2" 'NR==1&&/^---$/{f=1;next} f&&/^---$/{exit} f&&index($0,k)==1{print;exit}' "$1"; }
 
-# ── Task 2 — 압축 규약 · intent-sync · seed 템플릿 · seed 프로필 ──
+# ── 압축 규약 · intent-sync · seed 템플릿 · seed 프로필 ──
 C="$SD/references/compression.md"; RF="$SD/skills/intent-sync/SKILL.md"
 ST="$SD/templates/interview-seed-template.md"; SP="$SD/references/docreview-profiles/seed.md"
 # AC2 — 세 물음은 「빼면 표에 남긴다」, 고정점 문면은 그대로
@@ -49,7 +49,7 @@ assert_contains "$(fm_line "$SP" 'ground_truth:')" '사용자가 적은 말' "§
 has   "$SP" '- `omission` —' "§2-4: seed 프로필 본문에 omission 범주 정의 줄이 있다"
 has   "$SP" '덜어 낸 것 표' "§2-4: seed 층 1 머리 · 판정 관계가 덜어 낸 것 표를 대조 자리로 댄다"
 
-# ── Task 3 — trivia 우회 앞 질문 (N11 · AC16a) ──
+# ── trivia 우회 앞 질문 (N11 · AC16a) ──
 TE="$SD/references/trivia-escape.md"; SI="$SD/skills/context-build/SKILL.md"
 has   "$TE" '게이트를 건너뛴다 — 그대로 / 전체 과정으로' "AC16a: 우회 전에 「그대로 / 전체 과정으로」 질문이 있다"
 has   "$TE" '판정 근거: <판정 근거>' "AC16a: 질문에 판정 근거가 보인다"
@@ -65,7 +65,7 @@ hasnt "$SI" '「전체 과정으로」면 4 로 갑니다' "ledger3(부재): 3.5
 has   "$TE" 'intent-sync `### 4.` · context-build `### 3.5`' "ledger3: trivia-escape 의 「전체 과정으로」는 진입 skill 별 다음 단계를 댄다"
 hasnt "$TE" '(`### 4.`)로 간다' "ledger3(부재): trivia-escape 가 context-build 의 3.5 를 건너뛰는 단일 `### 4.` 를 말하지 않는다"
 
-# ── Task 4 — 리뷰 프로필 (AC5 · AC6 · AC7 · AC16b) ──
+# ── 리뷰 프로필 (AC5 · AC6 · AC7 · AC16b) ──
 BP="$SD/references/docreview-profiles/brief.md"; DP="$SD/references/docreview-profiles/design-doc.md"
 for P in "$BP" "$DP"; do
   N="$(basename "$P")"
@@ -98,7 +98,7 @@ assert_eq "$(fm_line "$DP" 'must_catch:')" 'must_catch: [goal_fit, problem_defin
 has   "$DP" '사용자 원문(frontmatter `source_intent`(옛 문서는 `source_interview`) 가 가리키는 파일(brief · 에픽 묶음)의 §6)에 있는지 인용으로 대조한다' "AC5 통합: 설계문서 원문 대조가 brief · 에픽 묶음 둘 다의 §6 을 가리킨다"
 hasnt "$DP" '`source_interview` 가 가리키는 brief 의 §6' "AC5 통합(부재): 원문 대조가 brief 의 §6 만 가리키는 옛 문면이 없다"
 
-# ── Task 5 — payload §6 전량 · 추가만 (AC11) ──
+# ── payload §6 전량 · 추가만 (AC11) ──
 RB="$SD/skills/reviewing-brief/SKILL.md"; BT="$SD/templates/interview-brief-template.md"; FN="$SD/skills/context-build/references/finishing.md"
 hasnt "$RB" '**불변** — 어떤 처분도 닿지 못한다' "AC11(부재): 수정 권한 표에 payload §6 「불변」이 없다"
 has   "$RB" '**추가만** — 이미 있는 원문 글자는 어떤 처분도 고치지 못한다' "AC11: 수정 권한 표에 payload §6 「추가만」이 있다"
@@ -110,7 +110,7 @@ hasnt "$FN" '§6 은 `S1` 만(N1b)' "N7(부재): finishing 머리 문단의 「�
 hasnt "$C"  '§6 은 `S1` 만(N1b)' "N7(부재): 압축 규약의 「§6 은 S1 만」이 없다"
 has   "$C"  'S1~Sn 전부(N1b)' "N7: 압축 규약이 §6 은 S1~Sn 전부라고 말한다"
 
-# ── Task 7 — 인터뷰 끝내기 (AC8 · AC10 · AC12 · AC16c · AC16d) ──
+# ── 인터뷰 끝내기 (AC8 · AC10 · AC12 · AC16c · AC16d) ──
 SIN="$SD/skills/context-build/references/seed-input.md"
 has   "$FN" '확정으로 올리지 않은 발화 <N>개' "AC10: B-0 에 안 올린 발화 줄이 있다"
 has   "$FN" '위험으로 보낸 참고 <N>개' "AC10: B-0 에 위험으로 보낸 참고 줄이 있다"
@@ -131,7 +131,7 @@ hasnt "$FN" '방향 · overdesign(참고 축)은 라운드 게이트에 오지 �
 hasnt "$FN" '리뷰가 payload를 수정할 수 있습니다(§0·§2' "§2-4(부재): Step A.5 의 §0·§2 문장이 없다"
 has   "$SIN" 'seed 문장 <N>개 — 붙여넣기라' "AC16c(N15): 붙여넣기 경로가 출처를 못 가른 문장 수를 공시한다"
 
-# ── Task 8 — 비용 문장 · 참고 전부 보기 (AC8 · AC13) ──
+# ── 비용 문장 · 참고 전부 보기 (AC8 · AC13) ──
 SR="$SD/skills/spec-review/SKILL.md"
 for f in "$FN" "$RB"; do
   hasnt "$f" '지출 통제는 엔진의 재리뷰 상한' "AC13(부재): $(basename "$f") 에 「지출 통제는 엔진의 재리뷰 상한」이 없다"
@@ -176,7 +176,7 @@ adv_out="$(ADV_OUTSIDE=1 adv_run)"
   && ok "ledger1: path-inside 관문이 거부하면 STATE_DIR 을 비우고 「목록 없음」으로 끝난다" || no "ledger1: 관문 거부 뒤에도 원장을 읽었다: $(printf '%s' "$adv_out" | head -c 200)"
 rm -rf "$AT"
 
-# ── Task 9 — 라운드 공시 (AC15 · AC16c) ──
+# ── 라운드 공시 (AC15 · AC16c) ──
 has "$SI" '사실로 보고 직접 답한 질문 <N>개' "AC15: 라운드 요약에 사실로 보고 직접 답한 질문 수가 있다"
 has "$SI" '밀린 질문 <N>개' "AC15: 우선순위에 밀린 질문 목록이 있다"
 has "$SI" '줄인 사실 <N>개' "AC16c(N16): «지금 이해»에 줄인 사실 수가 있다"

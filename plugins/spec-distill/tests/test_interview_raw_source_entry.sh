@@ -249,7 +249,7 @@ break_at "$B/skills/context-build/references/state-file.md" '`NEW-SEED` 또는 `
   && bites state_section "$B" "ASK 새로 시작 갈래 삭제" || no "변이 준비 실패: state_section(ASK)"
 B="$(bundle)"
 break_at "$B/skills/context-build/references/state-file.md" '판결 줄이 없다(종료 코드 <n>: ' '판결 줄이 없다(종료 코드 <n>)' \
-  && bites state_no_verdict "$B" "판결 없음 줄의 사유 삭제" || no "변이 준비 실패: state_no_verdict"
+  && bites state_no_verdict "$B" "판결 없음 줄의 사유 칸 여는 글자 삭제" || no "변이 준비 실패: state_no_verdict"
 B="$(bundle)"
 break_at "$B/skills/context-build/references/state-file.md" '「판결 줄이 없다」 갈래대로 간다' '위 판결 줄대로 간다(멈추지 않는다)' \
   && bites fence_crash:bash "$B" "0 · 3 밖의 종료 코드를 옛 「멈추지 않는다」 로" || no "변이 준비 실패: fence_crash"

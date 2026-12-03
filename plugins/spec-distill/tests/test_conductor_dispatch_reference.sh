@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R5 계획 3 — 하위에게 보내는 글(`references/conductor-dispatch.md`): AC21 의 항목 · 두 부분 반환(AC45) · 처분 줄 ·
+# 하위에게 보내는 글(`references/conductor-dispatch.md`): AC21 의 항목 · 두 부분 반환(AC45) · 처분 줄 ·
 # 미리 받은 답과 돌려보낼 자리의 구분(결정 H) · 단계마다 새 agent(결정 I). 정적 락이다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_conductor_dispatch_reference.sh
 set -u
@@ -58,7 +58,7 @@ for t in '### 계획 agent' '### 구현 agent' '### team 형식 — 계획 · �
   blk="$(printf '%s\n' "$TPL" | awk -v h="$t" '$0==h{f=1;next} f&&/^### /{exit} f')"
   assert_eq "$(printf '%s\n' "$blk" | grep -oF -- 'HEAD 뒤로 옮기기 · 기계 상태의 확인한 끝 절과 상태 브랜치 쓰기.' | wc -l | tr -d ' ')" "1" "${t} 틀: 금지 줄에 확인한 끝 절 · 상태 브랜치 쓰기가 한 번"
 done
-# 지휘자 수리 3 — 하위 agent 의 자리: 격리 agent 가 자기 worktree 에서 에픽 브랜치에 선다(기본) · 비격리는 다른 길
+# 하위 agent 의 자리: 격리 agent 가 자기 worktree 에서 에픽 브랜치에 선다(기본) · 비격리는 다른 길
 once '## 늘 싣는 것' '`isolation: "worktree"` 로 띄운 agent 가 자기 worktree 에서 `git switch --ignore-other-worktrees <에픽 브랜치>`'
 once '## 늘 싣는 것' '지휘 세션이 그 에픽 worktree 에 머문 채 격리 없이 보낼 때'
 once '## 늘 싣는 것' '임시 파일에 쓴 뒤 `cp` 로 옮긴다'
@@ -68,7 +68,7 @@ for t in '### 계획 agent' '### 구현 agent'; do
   assert_contains "$blk" 'origin/<브랜치> 가 앞서 있으면 git merge --ff-only origin/<브랜치> 로 맞춘 뒤 일한다(ff 가 안 되면 멈추고 보고한다)' "${t} 틀: origin 이 앞서면 ff-only 로 맞추고, 안 되면 멈춘다"
   assert_not_contains "$blk" '자리: <에픽 worktree 절대경로>(브랜치 <브랜치>). 이 worktree 밖' "${t} 틀: 다른 worktree 를 자리로만 주던 옛 문장이 없다(양성 짝: 위 단언)"
 done
-# 지휘자 수리 2(병렬 진실) — 전체 스위트는 지휘자 대조와 같은 공유 잠금 아래서만. 경로는 기계 상태에서 도출해 싣는다.
+# 병렬 진실 — 전체 스위트는 지휘자 대조와 같은 공유 잠금 아래서만. 경로는 기계 상태에서 도출해 싣는다.
 once '## 늘 싣는 것' 'suite-lock --roadmap <로드맵>'
 once '## 늘 싣는 것' '기다리는 것은 멈춤이 아니라 줄이다'
 once '## 늘 싣는 것' '이 잠금 줄과 경로를 그대로 싣는다'
@@ -79,15 +79,15 @@ for t in '### 계획 agent' '### 구현 agent'; do
 done
 assert_not_contains "$TXT" 'sdd-mirror' "공유 잠금 경로를 사용자 폴더로 박지 않는다(양성 짝: suite-lock 으로 얻어 싣는다)"
 IMPL0="$(printf '%s\n' "$TPL" | awk '$0=="### 구현 agent"{f=1;next} f&&/^### /{exit} f')"
-# 지휘자 수리 2 추가(2026-10-19 실측) — 격리 worktree 의 하위는 공유 체크아웃 쪽 폴더에 Write · Edit 도구로 쓸 수 없다(셸은 된다).
+# 격리 worktree 의 하위는 공유 체크아웃 쪽 폴더에 Write · Edit 도구로 쓸 수 없다(셸은 된다).
 # 임시 폴더는 resource-dir 경로 그대로(지휘자가 정리한다)이고, 셸로도 막히면 자기 worktree 안 git-ignored 자리를 쓰고 보고한다.
 once '## 늘 싣는 것' '격리 worktree 에서 일하는 하위는 이 폴더에 Write · Edit 도구로 쓸 수 없다 — 셸 명령 · 스크립트로 쓴다'
 once '## 늘 싣는 것' '셸로도 막히면 자기 worktree 안 `git check-ignore -q <자리>` 로 무시되는지 확인한 자리(예: `.claude/tmp/<agent 이름>`)를 쓰고 그 경로를 마지막 보고에 적는다'
 once '## 늘 싣는 것' '스위트 잠금은 옮기지 않는다'
 once '## 늘 싣는 것' '(셸)로 잡는다'
-# 구현 담당자가 이름 받은 테스트만 돌리면 공유 락의 회귀를 놓친다(R2a 계획 3 실측)
+# 구현 담당자가 이름 받은 테스트만 돌리면 공유 락의 회귀를 놓친다(실측)
 assert_contains "$IMPL0" '코퍼스로 읽는 락까지' "구현 틀: 과제 경계마다 바꾼 파일을 읽는 락까지 · 전체 스위트는 끝에 한 번 · 과제 구현 agent 에게도"
-# 지휘자 수리 5 — 구현 틀의 마지막 전체 리뷰가 과제 사이 이음매와 계획이 쓴 테스트 코드도 묻는다
+# 구현 틀의 마지막 전체 리뷰가 과제 사이 이음매와 계획이 쓴 테스트 코드도 묻는다
 IMPL="$(printf '%s\n' "$TPL" | awk '$0=="### 구현 agent"{f=1;next} f&&/^### /{exit} f')"
 assert_contains "$IMPL" '과제 사이 이음매' "구현 틀: 마지막 전체 리뷰에 이음매 · 계획이 쓴 테스트 코드"
 USED='설계문서 ## 있는 것 검토 절이 고른 것을 실제로 썼는지(같은 것을 다시 만들지 않았는지)도 묻게 한다.'
@@ -100,7 +100,7 @@ for lit in 'Push 후 PR 을 고른다' '계획 검토는 기다리지 않는다'
   [ -n "$(printf '%s\n' "$lit" | grep -nE 'Push 후 PR|푸시 후 PR|계획 검토는 기다리지 않|언제나 subagent|항상 subagent' || true)" ] \
     && ok "양성 대조: 「${lit}」 를 잡는다" || no "양성 대조: 「${lit}」 를 못 잡는다"
 done
-# 세션 담당자 에픽(2026-11-22 설계) — 무엇으로 돌리나 · 세션 담당자 · 사람 자리 · 단계 · 마지막 보고
+# 세션 담당자 — 무엇으로 돌리나 · 세션 담당자 · 사람 자리 · 단계 · 마지막 보고
 for h in '## 무엇으로 돌리나' '## 세션 담당자'; do
   assert_eq "$(grep -cxF -- "$h" "$F" || true)" "1" "절 머리 「${h}」 가 정확히 하나"
 done

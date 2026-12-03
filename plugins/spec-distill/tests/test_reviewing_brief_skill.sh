@@ -367,7 +367,7 @@ for s in 'kill switch' '진입 게이트' '번들'; do
 done
 # `## dispatch 블록 둘` 절은 bash 블록이 둘 이상이다(프로필 내용 펜스 · 탐지 선택 펜스). 첫 블록만 재면 뒤
 # 블록의 머리가 흘러가도 아무 락도 못 잰다 — 선택 펜스 락은 `## 입력` 블록을 앞에 붙여 돌려 그 drift 를
-# 가린다(PR 3 qg iter 1 NB-1). 그 절의 bash 블록을 전부 잰다.
+# 가린다. 그 절의 bash 블록을 전부 잰다.
 nth_block() {   # nth_block <절 이름 정규식> <k> → 그 절의 k 번째 ```bash 블록
   section "$1" | K="$2" awk '/^```bash$/ { n++; if (n == ENVIRON["K"] + 0) { b = 1; next } } b && /^```$/ { exit } b'
 }

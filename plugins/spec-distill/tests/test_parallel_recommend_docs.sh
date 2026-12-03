@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 병렬 권장 에픽(설계 2026-10-25-epic-parallel-recommend) — 문서 락 모음.
-# 과제별로 아래에 단언을 덧붙인다. 도우미: loop_of · cyc <걸음> · man <손 절차 번호> · count · once_in.
+# 도우미: loop_of · cyc <걸음> · man <손 절차 번호> · count · once_in.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_parallel_recommend_docs.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"

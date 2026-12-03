@@ -142,8 +142,8 @@ if nonempty "다음 세션 줄" "$ONE"; then
     case "$(printf '%s\n' "$GOT_BS" | sed -n "${k}p")" in *"$w"*) ;; *) bs_miss="${bs_miss} ${k}" ;; esac
   done < "$TMP/want_bs_words.txt"
   assert_eq "${k}:${bs_miss}" "15:" "F4 AC2: brainstorming 지시 절이 옛 줄의 지시 문장을 순서대로 모두 싣는다"
-  assert_not_contains "$(bh_sec "$BH" 'brainstorming 지시')" '사용자 선호:' "F4 AC2: 「사용자 선호:」 라벨이 없다(양성 짝: 라벨 뗀 그 문장은 위 등호가 본다)"
-  # F4 AC1 — 옛 지시 문장은 줄에 하나도 없다(양성 짝: 같은 문장이 지시 파일에 있다 — 위 등호)
+  assert_not_contains "$(bh_sec "$BH" 'brainstorming 지시')" '사용자 선호:' "F4 AC2: 「사용자 선호:」 라벨이 없다(양성 짝: 라벨 뗀 그 문장은 위 낱말 대조가 본다)"
+  # F4 AC1 — 옛 지시 문장은 줄에 하나도 없다(양성 짝: 같은 문장이 지시 파일에 있다 — 위 낱말 대조)
   k=0
   while IFS= read -r s; do
     k=$((k + 1))
@@ -157,7 +157,7 @@ if nonempty "다음 세션 줄" "$ONE"; then
   order "brainstorming 지시 절" "$INS" "이 brief 의 설계는 설계문서를 쓰는 크기다" "spec-distill:spec-review"
   assert_not_contains "$INS" "보다 이 순서가 우선한다" "AC1: 지시 절에 brainstorming 지시를 덮어쓰는 문장이 없다(D42)"
   assert_not_contains "$ONE" "보다 이 순서가 우선한다" "AC1: 다음 세션 줄에 brainstorming 지시를 덮어쓰는 문장이 없다(D42)"
-  # 두 절은 서로를 가리키지 않는다(양성 짝: 두 절을 읽었다 — 위 · 아래 등호)
+  # 두 절은 서로를 가리키지 않는다(양성 짝: 두 절을 읽었다 — 위 문장 수 열다섯 · 아래 공통 지시 등호)
   assert_not_contains "$(bh_sec "$BH" 'brainstorming 지시')" '공통 지시' "F4: brainstorming 지시 절이 공통 지시 절을 가리키지 않는다"
   assert_not_contains "$(bh_sec "$BH" '공통 지시')" 'brainstorming 지시' "F4: 공통 지시 절이 brainstorming 지시 절을 가리키지 않는다"
   # F4 AC3 — 「다른 다음 단계의 줄」 이 공통 지시를 지시 파일의 절로 가리킨다

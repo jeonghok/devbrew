@@ -21,7 +21,7 @@ TAIL_SENTENCES = ("시작 묶음 명령이 0 이 아닌 종료 코드로 끝나�
                   "설계의 글자 · 수용 기준 · 사용자에게 보이는 동작에 닿는 물음은 스스로 정하지 않고 멈춰 돌려보낸다")
 ALLOWED = {"<SD>", "<로드맵>", "<과제>", "<단계>", "<n>", "<역할>", "<작업 방식>", "<브랜치>", "<백업 경로 | 없음>",
            "<에픽 worktree 절대경로>", "<스위트 잠금 경로>", "<이 agent 이름>", "<초>", "<스위트 명령>", "<이 agent 폴더>", "<설계 파일>"}
-BASE = "3b4e582a"   # 계획 2 가 시작한 기본 브랜치 커밋 — 옛 틀의 견줌 기준
+BASE = "3b4e582a"   # 옛 틀의 견줌 기준이 되는 기본 브랜치 커밋
 
 
 def fence_under(text, heading):
@@ -195,7 +195,7 @@ class Philosophy(unittest.TestCase):   # R2 AC19 — §7 의 문장이 싣는 �
         self.assertNotIn(OLD_CLAUDE, text)
 
 
-class Docs(unittest.TestCase):   # R2 AC22 — 계획 2 몫
+class Docs(unittest.TestCase):   # R2 AC22
     def test_team_files_documents_the_walk_table(self):
         text = (REF / "team-files.md").read_text(encoding="utf-8")
         for word in ("### 걸음표", "references/walk-table.md", "walk_table", "walk_table.py next --roadmap <로드맵> --job <과제>",

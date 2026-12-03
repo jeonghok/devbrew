@@ -13,7 +13,7 @@ PLUGIN_ROOT="$REPO_ROOT/plugins/spec-distill"
 
 # 라이브 surface — 월클락 토큰이 0이어야 하는 파일 (CHANGELOG 제외).
 #
-# Task 32(무게 감축): 이 락은 **순수 부재 락**이다 — 코퍼스가 줄어도 RED 가 되지 않고
+# 이 락은 **순수 부재 락**이다 — 코퍼스가 줄어도 RED 가 되지 않고
 # 조용히 약해진다. `context-build` 의 `## 종료` 절차 전문이
 # `skills/context-build/references/finishing.md` 로 분리되면서, 이 열거형 배열이
 # 보는 범위는 그 스킬에서 614줄 중 396줄로 줄었는데도 GREEN 이었다(실측). 하필 종료
@@ -24,7 +24,7 @@ SURFACES=(
   "$PLUGIN_ROOT/README.md"
 )
 #
-# Task 33: 두 skill 이 공유하는 참조 파일은 어느 skill 밑도 아닌 **플러그인 레벨**
+# 두 skill 이 공유하는 참조 파일은 어느 skill 밑도 아닌 **플러그인 레벨**
 # `plugins/<p>/references/*.md` 에 산다(proceed-gate.md). `skills/*/references/` 글롭만
 # 두면 그 자리가 다시 스캔 밖이다 — 같은 실패의 한 칸 위 버전이다.
 SKILLS=()

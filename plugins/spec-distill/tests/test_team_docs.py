@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""team 형식의 사람이 읽는 형식 정본(references/team-files.md) · 판(R1 AC26 — 계획 1 몫).
+"""team 형식의 사람이 읽는 형식 정본(references/team-files.md) · 판(R1 AC26).
 
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_team_docs.py
 """
@@ -28,7 +28,7 @@ REF = PLUGIN / "references"
 REPO = PLUGIN.parents[1]
 
 
-class TeamFilesDoc(unittest.TestCase):   # R1 AC26 — 계획 1 몫
+class TeamFilesDoc(unittest.TestCase):   # R1 AC26
     def test_sections_of_this_plan(self):
         heads = [l for l in DOC.read_text(encoding="utf-8").splitlines() if l.startswith("## ")]
         self.assertEqual(heads, ["## §1 팀 폴더", "## §2 과제 폴더와 INTENT.md", "## §3 원자료", "## §4 sources.md", "## §5 결과 파일",
@@ -63,7 +63,7 @@ def section(text, head):
     return text.split(head + "\n", 1)[1].split("\n## ", 1)[0]
 
 
-class ReadSideDoc(unittest.TestCase):   # R1 AC26 — 계획 2 몫
+class ReadSideDoc(unittest.TestCase):   # R1 AC26
     def test_section5_names_come_from_the_code(self):
         s5 = section(DOC.read_text(encoding="utf-8"), "## §5 결과 파일")
         for name in L.STAGES + F.DECISION_KINDS + F.BLOCKED_HEADS + (L.BLOCKED_FILE, F.RESULT_TYPE, F.BLOCKED_TYPE, "bundle_at", "job_at", "job sync",
@@ -96,7 +96,7 @@ class ReadSideDoc(unittest.TestCase):   # R1 AC26 — 계획 2 몫
                       section(text, "## §3 원자료"))   # 대체 대조(B22)를 적었다
 
 
-class RulesAndBundleDoc(unittest.TestCase):   # R1 AC26 — 계획 3 몫
+class RulesAndBundleDoc(unittest.TestCase):   # R1 AC26
     def doc(self, head):
         return section(DOC.read_text(encoding="utf-8"), head)
 
@@ -146,7 +146,7 @@ class RulesAndBundleDoc(unittest.TestCase):   # R1 AC26 — 계획 3 몫
         self.assertIn("머리 roadmap 이 레포 상대 경로가 아니다", s5 + self.doc("## §10 단계 계산"))
 
 
-class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해진 것 — 문서에 남아야 하는 글(코드의 글자는 코드에서 읽는다)
+class CarriedRulings(unittest.TestCase):   # 정해진 것 — 문서에 남아야 하는 글(코드의 글자는 코드에서 읽는다)
     def doc(self, head):
         return section(DOC.read_text(encoding="utf-8"), head)
 
@@ -238,10 +238,10 @@ class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해�
         self.assertIn("\n  - 같은 브랜치에서 brief 를 고쳤다 되돌린 커밋도 이 검사를 지나간다 — 고친 커밋을 출처로 만든 사본은 지금 HEAD 의 조상인 출처 커밋을 받기 때문이다. "
                       "그 고침은 PR 의 바뀐 파일 목록에는 나오지 않고 커밋별 보기에서만 보인다. squash 머지면 머지 뒤 기준과 견줘 검사 불가로 드러나고, "
                       "머지 커밋으로 머지하면 계속 지나간다.\n", s3)
-        # 남는 것 첫째의 뒤 문장 — 커밋했다 지운 framing audit 꼴 파일(PR #330 품질 게이트 리뷰)
+        # 남는 것 첫째의 뒤 문장 — 커밋했다 지운 framing audit 꼴 파일
         self.assertIn("같은 브랜치에 framing audit 꼴을 갖춘 파일을 새로 커밋하면 이 검사를 지나간다 — 그 파일은 PR 에 새 파일로 보인다. "
                       "그 파일을 같은 브랜치에서 다시 지워도 지나간다", s3)
-        # 남는 것 셋째 — 견줄 기준의 사본이 없을 때 바꾼 source_brief(PR #330 품질 게이트 리뷰 · 좁은 재리뷰)
+        # 남는 것 셋째 — 견줄 기준의 사본이 없을 때 바꾼 source_brief
         self.assertIn("\n  - 덧붙이기 검사가 견줄 기준의 사본이 없으면 로드맵의 `source_brief` 를 다른 brief 로 바꾸고 사본을 그 brief 로 다시 만들어도 "
                       "이 검사를 지나간다 — 기준에 그 팀 폴더가 아직 없는 브랜치와, 기본 기준을 몰라 덧붙이기 검사를 건너뛴 때(그 알림 줄이 나온다)다. "
                       "PR 에는 로드맵 파일의 `source_brief` 값으로 보인다. 기준의 사본에 옛 brief 의 구간이 있으면 `source_brief` 를 바꿔도 "
@@ -268,7 +268,7 @@ class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해�
         self.assertEqual(TC.source_problem("docs/x/forged.audit.md", brief, b"---\ntype: interview-audit\n---\n"),
                          TC.SOURCE_NOT_ALLOWED % brief)
         self.assertEqual(TC.source_problem("docs/iv/other.md", brief, b"no head"), TC.SOURCE_NOT_ALLOWED % brief)
-        self.assertIsNone(TC.source_problem("docs/x/forged.audit.md", None, b"x"))     # Review Focus 3
+        self.assertIsNone(TC.source_problem("docs/x/forged.audit.md", None, b"x"))
         self.assertIsNone(TC.source_problem("docs/x/forged.audit.md", brief, None))    # 견줄 파일 없음 — 대조가 3 으로 끝낸다
 
     def test_one_source_rule(self):   # 규칙을 두 군데에 따로 적지 않는다 — framing 종류 글자는 대응표 모듈에서만 온다
@@ -350,7 +350,7 @@ class FinalReviewRulings(unittest.TestCase):   # 마지막 리뷰의 수정 — 
         self.assertEqual(L.PLAIN_FLOW_STAGES, ("진행 중", "결과 받음"))
 
 
-class HumanLines(unittest.TestCase):   # R2 AC22 — 계획 1 몫
+class HumanLines(unittest.TestCase):   # R2 AC22
     def test_team_files_documents_human_lines_and_gates(self):
         text = (REF / "team-files.md").read_text(encoding="utf-8")
         for kind in HL.KINDS:
@@ -365,7 +365,7 @@ class HumanLines(unittest.TestCase):   # R2 AC22 — 계획 1 몫
         self.assertNotIn("다시 시도 시도 <k>", text)
         self.assertIn("날짜는 인자로 받지 않는다", text)
 
-    def test_carried_rulings(self):   # 계획 1 을 도는 동안 정해진 것 — 글자는 코드(start_bundle · human_lines)에서 읽는다
+    def test_carried_rulings(self):   # 정해진 것 — 글자는 코드(start_bundle · human_lines)에서 읽는다
         text = (REF / "team-files.md").read_text(encoding="utf-8")
         for word in ("질문 하나는 관문 이름 하나만 담는다", "기록 절은 제목이 정확히", HL.RECORD_HEADS[0], HL.DEFERRED_HEAD,
                      "## 구현 대조 — <계획 파일 경로>", "작은따옴표로 감싼다",
