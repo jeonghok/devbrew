@@ -99,6 +99,13 @@ assert_contains "$STEP3" '「머지 뒤」 대로' "3 걸음: 판결을 「머�
 assert_not_contains "$STEP3" '지휘자 줄을 보이고 턴을 끝내며(머지 안내 없이)' "3 걸음(부재): 옛 끝 문장 — MERGED 면 언제나 줄을 보이고 끝낸다"
 assert_not_contains "$STEP3" '지휘자 줄을 보이고 턴을 끝내는 완료 동작은' "3 걸음(부재): 옛 완료 동작 문장"
 assert_not_contains "$STEP3" '판결 줄이 이미 있으면 그 판결대로 잇는다' "3 걸음(부재): 그만둔 턴이 「머지 뒤」 를 거치지 않고 잇는 옛 문장"
+# 지휘자 줄 블록 — 이어 가는 꼴은 줄을 보이지 않고 같은 인자로 부른다
+SKP="$(awk '$0=="`/spec-distill:epic-conductor <roadmap-path>`"{f=1;next} f&&NF{print;exit}' "$RDS")"
+assert_contains "$SKP" '경로에 공백이 있으면' "지휘자 줄 블록: 부르지 못하는 갈래 문장이 그대로다(아래 칸의 양성 짝)"
+assert_contains "$SKP" '이어 가는 꼴에서는 이 줄을 보이지 않고' "지휘자 줄 블록: 이어 가는 꼴은 줄 대신 지휘자를 부른다"
+# 로드맵 잡기 글에 정본 경로가 없다 — 있으면 채택자 도출이 로드맵 잡기를 채택자로 끌어들인다(양성 짝: 위 AFTER · SKP 단언)
+assert_not_contains "$(cat "$PR")" 'proceed-gate' "pr-merge.md: 정본 파일 경로가 없다"
+assert_not_contains "$(cat "$RDS")" 'proceed-gate' "roadmap-draft SKILL.md: 정본 파일 경로가 없다"
 assert_file_grep "$RDS" '/spec-distill:epic-conductor <roadmap-path>' "AC10: /spec-distill:epic-conductor <roadmap-path>(지휘자 줄은 SKILL.md 에 남는다)"
 # AC16 — PR 본문 펜스는 seed 경로를 상태 파일의 seed 값에서 읽고, framing 기록 경로에서 거꾸로 짓지 않는다.
 # (기록은 seed 이름에서 도출되므로 동작 픽스처로는 두 값을 가를 수 없다 — 펜스 글로 문다.)
