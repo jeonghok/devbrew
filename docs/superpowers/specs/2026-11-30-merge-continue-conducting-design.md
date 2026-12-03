@@ -186,7 +186,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 
 - spec-distill `plugin.json` 판을 머지 시점 기본 브랜치의 판에서 minor 로 올린다 — 머지 뒤 동작이 바뀌지만 호출 이름은 그대로다.
 - CHANGELOG `### Changed` 에 바뀐 동작과 `## 재결정 기록` 의 세 칸을 싣는다.
-- README 에 머지 뒤 흐름을 적은 줄이 있으면 맞춘다(2026-11-30 기준 없음).
+- README 줄 65 「다음 세션은 그 로드맵의 지휘 절차로 시작합니다」 를 맞춘다.
 
 ### 7. 알림
 
