@@ -858,7 +858,9 @@ jobnew_on() {  # jobnew_on <브랜치> <job new 인자…> — 그 브랜치를 
   local b="$1" back rc made=0; shift
   back="$(git -C "$W" rev-parse --abbrev-ref HEAD)"
   if ! git -C "$W" checkout -q "$b" > /dev/null 2>&1; then git -C "$W" checkout -qb "$b" > /dev/null 2>&1; made=1; fi
+  local tip0; tip0="$(git -C "$W" rev-parse HEAD)"
   rc="$(jobnew_raw "$@")"
+  [ "$(git -C "$W" rev-parse HEAD)" = "$tip0" ] || echo "$b: job new 뒤 브랜치 끝이 ${tip0:0:8} 에서 움직였다" >> "$T/jobnew-moved.txt"   # $(...) 안이라 no 는 집계에 닿지 않는다 — 파일로 내보내 P10 행이 읽는다
   git -C "$W" checkout -q "$back" > /dev/null 2>&1
   [ "$made" = 1 ] && git -C "$W" branch -qD "$b" > /dev/null 2>&1   # 만든 브랜치는 지운다 — job new 가 브랜치를 만들지 않는다는 행(P10)이 읽는다
   echo "$rc"
@@ -887,6 +889,7 @@ assert_eq "$(tree_of "$J")" "$(printf './INTENT.md\n./results/.gitkeep')" "AC7: 
 assert_contains "$(cat "$T/out.txt")" "${RD}t1/jobs/fix-typo" "job new 가 만든 과제 폴더 경로를 화면에 낸다"
 assert_eq "$(grep -c '^{{JOB}} 그대로' "$J/INTENT.md")" "1" "받은 말의 {{JOB}} 은 자리표로 다시 읽지 않는다(글자 그대로)"
 assert_eq "$(g rev-parse HEAD)" "$head0" "P10: job new 는 커밋하지 않는다"
+[ ! -s "$T/jobnew-moved.txt" ] && ok "P10: job new 는 커밋하지 않는다 — job new 를 돌린 브랜치의 끝도 그대로다" || no "P10: job new 는 커밋하지 않는다 — job new 를 돌린 브랜치의 끝이 움직였다: $(cat "$T/jobnew-moved.txt")"
 assert_eq "$(g branch --list --format='%(refname)')" "$branches0" "P10: job new 는 브랜치를 만들지 않는다"
 cp "$J/INTENT.md" "$T/fix-typo.intent"
 
@@ -985,6 +988,7 @@ cp "$T/i1.ok" "$W/${RD}t1/jobs/E1/INTENT.md"
 assert_eq "$(jobnew --name chk-job --branch fix/x --paths a.py --goal "목표" < "$T/said.bin")" "0" "E1 을 되돌린 뒤 같은 job new: rc 0(양의 짝)"
 assert_eq "$(check)" "0" "job new 를 마친 t1 이 구조 검사를 통과한다"
 assert_eq "$(g rev-parse HEAD)" "$head0" "P10: 실패 · 성공을 거친 뒤에도 커밋이 없다"
+[ ! -s "$T/jobnew-moved.txt" ] && ok "P10: 실패 · 성공을 거친 뒤에도 커밋이 없다 — job new 를 돌린 브랜치의 끝도 그대로다" || no "P10: 실패 · 성공을 거친 뒤에도 커밋이 없다 — job new 를 돌린 브랜치의 끝이 움직였다: $(cat "$T/jobnew-moved.txt")"
 
 # ── 출처 커밋이 사라진 팀 폴더 (최종 리뷰 Important 1) ────────────────────────────
 # 브랜치에서 framing audit 을 고쳐 커밋 → create --layout team → 그 브랜치를 squash 로 main 에 머지 → 새 clone.
