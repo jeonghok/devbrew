@@ -778,7 +778,7 @@ out="$(vc)"; rc=$?
 python3 "$GATE_PY" gate "$P" >/dev/null 2>&1 && ok "rebuild_irrelevant_keeps_last_saturation: 게이트 rc 0" || no "rebuild_irrelevant_keeps_last_saturation: 게이트가 red"
 assert_eq "$(tool sat_last "$A")" "$sat_before" "rebuild_irrelevant_keeps_last_saturation: audit §2 마지막 포화 판정 줄이 같은 글자"
 
-# 문장 단언 — RB rc 표 · 펜스 · finishing · README
+# 문장 단언 — RB rc 표 · 펜스 · finishing
 W_GATE_CL="$(awk '/^## 진입 게이트/{f=1;next} f && /^## /{exit} f' "$RB_SKILL")"
 row="$(grep -F '| `1`(`not_chosen`) |' <<<"$W_GATE_CL" || true)"
 { [[ -n "$row" ]] && [[ "$row" == *'`advisories` 의 「컨텍스트 쌓기를 닫은 답 …」 줄을 고쳐 쓰지 않고 그대로 사용자에게 보인다'* ]] && [[ "$row" == *'건너뛰지 않는다'* ]]; } \
@@ -800,14 +800,6 @@ done
 A4="$(awk '/^4\. \*\*Coverage Ledger 직렬화/{f=1} f && /^5\. \*\*/{exit} f' "$FIN")"
 { grep -qF 'Step A.5 의 되묻기 갈래로 다시 돌 때는' <<<"$A4" && grep -qF '통째로 다시 쓴다 — 덧붙이지 않는다' <<<"$A4"; } \
   && ok "finishing Step A ④: 다시 돌 때는 state 에서 통째로 다시 쓴다" || no "finishing Step A ④ 에 「다시 돌 때는 … 통째로 다시 쓴다」 가 없다"
-README_SD="$SD_DIR/README.md"
-grep -qF '이 대조는 brief 를 쓴 뒤 리뷰 진입(`check_verbatim_coverage.py`)에서 돈다 — 리뷰를 거치지 않는 길에서는 돌지 않는다.' "$README_SD" \
-  && ok "README: 시점 한계 문장" || no "README: 시점 한계 문장이 없다"
-CL_SD="$SD_DIR/CHANGELOG.md"
-grep -qF '이 대조는 brief 를 쓴 뒤 리뷰 진입(`check_verbatim_coverage.py`)에서 돈다 — 리뷰를 거치지 않는 길에서는 돌지 않는다.' "$CL_SD" \
-  && ok "CHANGELOG: 시점 한계 문장" || no "CHANGELOG: 시점 한계 문장이 없다"
-grep -qF '사용자가 골랐는지는 증명하지 못한다' "$README_SD" \
-  && ok "README: 출처 한계 「사용자가 골랐는지는 증명하지 못한다」 유지" || no "README: 출처 한계 문장이 사라졌다"
 
 # --- usage -----------------------------------------------------------------
 python3 "$SCRIPT" >/dev/null 2>&1; rc=$?

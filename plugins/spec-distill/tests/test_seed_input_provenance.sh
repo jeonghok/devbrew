@@ -1,25 +1,23 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/context-build/references/seed-input.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/scripts/seed_provenance.py plugins/spec-distill/scripts/seed_review_log.py
+# guards: plugins/spec-distill/skills/context-build/references/seed-input.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/scripts/seed_review_log.py
 #
 # Phase 1 의 seed 출처 규약 — 출처와 확인을 두 축으로 가르고(설계 2026-09-16-framing-intent-drift
 # §5.6 · AC7), 그 가름을 audit 원문 대조로 한다. audit 경로는 seed frontmatter 의 포인터(파일
 # 이름뿐)를 따라가지 않고 context-build `## 진입 단계` 2 가 seed 의 경로에서 도출해 낸다. `S1` 은 바뀌지 않는다.
-# 끝에 규약이 가리키는 분류기를 픽스처로 돌려 두 경우(사용자 원문 · 저자 문장)를 실제로 가르는지 본다.
+# 규약이 가리키는 분류기가 두 경우(사용자 원문 · 저자 문장)를 실제로 가르는지는 test_seed_provenance.sh 가 돌려 잰다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SI="$ROOT/plugins/spec-distill/skills/context-build/references/seed-input.md"
 CI="$ROOT/plugins/spec-distill/skills/context-build/SKILL.md"
 IV="$ROOT/plugins/spec-distill/skills/context-build/SKILL.md"
-P="$ROOT/plugins/spec-distill/scripts/seed_provenance.py"
 if [ "${1:-}" = "--emit-scanned" ]; then
   for f in plugins/spec-distill/skills/context-build/references/seed-input.md plugins/spec-distill/skills/context-build/SKILL.md \
-           plugins/spec-distill/scripts/seed_provenance.py plugins/spec-distill/scripts/seed_review_log.py; do
+           plugins/spec-distill/scripts/seed_review_log.py; do
     echo "$f"
   done
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
-export PYTHONDONTWRITEBYTECODE=1
 bash_lines() { printf '%s\n' "$1" | awk '/^```bash[[:space:]]*$/ {b=1; next} b && /^```/ {b=0; next} b && !/^[[:space:]]*#/ {print}'; }
 
 SIB="$(awk '/^## seed 를 입력으로 받았을 때/{f=1; next} /^## /{f=0} f' "$SI")"
@@ -39,15 +37,4 @@ assert_contains "$IVT" '`.audit.md`' "audit 경로는 seed 경로에서 도출�
 assert_contains "$IVT" "「풀린 입력」에 넣지 않는다" "그 줄은 풀린 입력 밖 — S1 이 바뀌지 않는다"
 assert_contains "$(cat "$CI")" 'Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/seed-input.md' "seed-input 을 여는 줄이 절대 형태다(펜스가 루트를 쓰므로)"
 
-# ── 실행 — 규약이 가리키는 분류기가 두 경우를 가른다 ─────────────────────────
-T="$(mktemp -d -t sd-seed-input-XXXXXX)" || exit 1
-trap 'rm -rf "$T"' EXIT
-printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n나는 경합을 의심하는데 확신은 없다.\n\n## 2. 질문 전체\n\n없음\n' > "$T/s.audit.md"
-printf -- '---\ntype: interview-seed\n---\n\n나는 경합을 의심하는데 확신은 없다. 로그인 화면으로 되돌아간다.\n' > "$T/s.md"
-python3 "$P" classify "$T/s.md" --audit "$T/s.audit.md" > "$T/c.json"
-pv() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); print([(s["provenance"], s["confirmed"]) for s in d["sentences"] if s["text"].startswith(sys.argv[2])][0])' "$T/c.json" "$1"; }
-assert_eq "$(pv '나는 경합')" "('user', False)" "§10-4: 확인 표시 없는 사용자 원문 → 사용자 출처(들어가야 통과)"
-assert_eq "$(pv '로그인 화면')" "('author', False)" "§10-4: 확인 표시 없는 저자 문장 → 저자 출처(들어가면 실패)"
-python3 "$P" classify "$T/s.md" > "$T/c2.json"
-assert_contains "$(cat "$T/c2.json")" '"audit": "unavailable' "§10-4: audit 을 못 받으면 그 사실을 낸다"
 finish
