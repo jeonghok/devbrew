@@ -220,6 +220,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - qg 지적 · 제안 · `:83` · The list of places that receive the link reason leaves out `state_path._check_state_root` (state_path.py:168-170). …(전문: qg-E3-spec-2026-12-01의 지적 목록)
 - 판단 · 2026-12-03 · 세 지적을 설계에 반영했다(B3 · B4 와 자리 목록 보충). 고친 설계에 품질 리뷰를 다시 보내지 않는다(기본값 그대로 — 「잘못 골랐다」 가 없었다). 고친 문장은 이어지는 설계 리뷰와 머지 앞 리뷰가 본다.
 - spec 승인 · 2026-12-03 · 「승인 — 계획 담당자에게 (권장)」
+- 병렬 답 · 2026-12-03 · 21:03 · 「병렬 (권장)」 · 준비 에픽 E7
 
 ## 결정 기록
 
