@@ -475,10 +475,11 @@ def seg_workers(machine, why, root, roadmap, layout):
         anomaly("세션 담당자", "기계 상태를 읽지 못했다", [why])
         return
     rows = machine[AGENTS]
-    me = NOTE.terminal_here()
-    if not (shutil.which("hc") and me):
+    if not shutil.which("hc"):
         segment("세션 담당자", "hc 없음 — 표의 줄 %d 은 하니스 agent 목록과 견줄 줄" % len(rows))
         return
+    # 주소가 비었으면(hc 터미널이 아니다) 내 자식은 없다 — 빈 값을 그대로 쓰면 부모가 빈 터미널이 내 것으로 맞는다
+    me = NOTE.terminal_here() or object()
     rc, out, err = run(["hc", "ls", "--json", "--all"])
     try:
         terms = json.loads("\n".join(out))["terminals"] if rc == 0 else None

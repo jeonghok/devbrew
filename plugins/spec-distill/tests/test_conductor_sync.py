@@ -909,6 +909,21 @@ class Workers(SyncRepo):
         self.assertEqual(rc, 0, out + err)
         self.assertIn("\n세션 담당자 — hc 없음 — 표의 줄 3 은 하니스 agent 목록과 견줄 줄\n", out)
 
+    def test_hc_without_terminal_address(self):   # 머지 앞 리뷰(PR #367) 막는 지적 — hc 는 있고 HC_TERMINAL_ID 만 빈 환경에서도 hc ls 와 견준다(AC19)
+        self.put_rows("sub-x · E1 · 구현 · /wt/x · t", "sub-a · E1 · 구현 · /wt/a · t")
+        self.put_terms([{"address": "t8z", "name": "sub-x", "parent": "t1a", "state": "live", "status": "working"},
+                        {"address": "t8y", "name": "parentless", "state": "live", "status": "idle"},
+                        {"address": "t8w", "name": "empty-parent", "parent": "", "state": "live", "status": "idle"}])
+        log = self.t / "hc.log"
+        rc, out, err = self.sync(env=dict(self.env, FAKE_HC_LOG=str(log)))   # self.env 에는 HC_TERMINAL_ID 가 없다
+        self.assertEqual(rc, 0, out + err)
+        self.assertNotIn("hc 없음", out)
+        self.assertEqual(log.read_text(encoding="utf-8").split("\n")[0], "ls --json --all")
+        self.assertIn("\n세션 담당자 — 이상: 표 2 · 내 자식 0 · 어긋남 2\n", out)
+        self.assertIn("\n    다른 터미널의 리더가 띄운 담당자 — 이 세션은 지시하거나 닫지 못한다: sub-x · E1 · 구현 · 부모 t1a\n", out)
+        self.assertIn("\n    견줄 줄: sub-a · E1 · 구현 · 결과: 에픽 보고 폴더 없음\n", out)
+        self.assertNotIn("표에 없는 내 자식", out)   # 주소가 없으면 부모가 빈 터미널도 내 자식이 아니다
+
     def test_finished_worker_shows_report_files(self):   # 설계 §3.7 — 결과 파일이 있는지 보인다
         self.put_rows("done-w · E1 · 구현 · /wt/d · t")
         self.put_terms([{"address": "t9d", "name": "done-w", "parent": ME, "state": "finished", "status": None}])
