@@ -68,8 +68,7 @@ REPORT_UNREAD = "결과: 로드맵 형식을 읽지 못했다 — 작업 목록�
 LAYOUT_OLD = "old"   # 작업 목록 보고에 layout 이 없는 로드맵(옛 형식) — 결과 자리는 에픽 보고 폴더
 LEFT_ROWS = ("작업", "자원", AGENTS)   # 머지 뒤 일이 남았는지 보는 기계 상태 절(에픽 칸이 그 에픽인 줄) — 걸음 6 이 치우는 줄만 센다
 LEFT_KIND = "worktree"   # 자원 가운데 걸음 6 이 치우는 종류 — 보관 · 임시 · 옮김 폴더 같은 자원 줄은 세지 않는다(설계 §2)
-AGENTS_PER_EPIC = 9   # 계획 1 · 구현 1 · 통합 리뷰 1 · qg 담당자 4 · spec 리뷰 한 라운드의 리뷰어 2
-AGENTS_ROADMAP_END = 1   # 로드맵 끝 qg 담당자
+AGENTS_PER_EPIC = 8   # 계획 1 · 구현 1 · 통합 리뷰 1 · qg 담당자 3(머지 앞 1 · 좁은 재리뷰 기본 2) · spec 리뷰 한 라운드의 리뷰어 2
 SCALE_TAIL = ("spec 리뷰는 라운드마다 리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지(사용자가 더 열 수 있다) · "
               "구현 안 agent 수는 task 수에 따라 — 상한 없음")
 NO_STEP = "걸음 없음 — 차례 표에 이 단계가 없다"
@@ -610,7 +609,7 @@ def scale_line(report):
     left = [b for b in report.get("blocks") or [] if b.get("stage") not in RS.DONE]
     ids = [b.get("id") for b in left]
     return "남은 에픽 %d(%s) · agent 약 %d · 순서 %s · %s" % (
-        len(ids), " · ".join(ids), AGENTS_PER_EPIC * len(ids) + AGENTS_ROADMAP_END,
+        len(ids), " · ".join(ids), AGENTS_PER_EPIC * len(ids),
         " → ".join(order_of(left)) or "없음", SCALE_TAIL)
 
 

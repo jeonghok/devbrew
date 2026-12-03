@@ -275,6 +275,16 @@ class Scrub(StatusRepo):
                          "리더/담당자/일꾼 · ./a/b · <경로> · <경로> · key=<경로> · <경로>")
         self.assertEqual(CS.scrub("x'/a/b'tail", self.w), "x'<경로>")   # 낱말 안 경계 뒤부터 낱말 끝까지 — 따옴표로 가르는 redact 만으로는 꼬리가 남는다
 
+    def test_two_private_roots_in_one_word_cover_from_the_first(self):   # 한 낱말에 가릴 자리가 둘이면 앞쪽부터 가린다
+        home, repo = str(Path.home()), str(self.w)
+        text = "가%s/a가%s/b" % (home, repo)
+        hits = {text.find(r) for r in CS.private_roots(self.w) if r in text}
+        self.assertGreaterEqual(len(hits), 2, "전제: 두 자리가 같아 max 로 자르는 꼴과 가르지 못한다 — %r" % sorted(hits))
+        out = CS.scrub(text, self.w)
+        self.assertEqual(out, "가<경로>")
+        self.assertNotIn(home, out)
+        self.assertNotIn(repo, out)
+
 
 class SessionNoticeAndTwoFiles(StatusRepo):
     def test_my_own_status_written_after_my_claim_is_not_told(self):

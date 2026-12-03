@@ -273,18 +273,17 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 | `conductor_ledger.py` `_has_kind` 의 「줄 없음」 갈래에서, 꼴을 못 읽은 계획 검토 줄을 재는 테스트 | 원래부터 없다 — 옛 테스트도 재지 않았다(잃은 것이 아니다) | 없음 — 다음에 `_has_kind` 의 「줄 없음」 확인을 고치는 일(§4 대상 밖) — 다음에 `_has_kind` 나 그 테스트를 고치는 세션이 받는다 |
 | `test_team_status.sh` 의 `trap 'rm -rf "$T"'` 이 끝날 때의 `$T` 만 지워, 묶음 안에서 멈추면 바깥 임시 폴더가 남는다(이번 PR 전부터) | PR 1 의 범위 밖이다 | 없음 — 다음에 `test_team_status.sh` 의 임시 폴더 정리를 고치는 일(§4 대상 밖) — 다음에 그 파일의 trap 을 고치는 세션이 받는다 |
 | `docs/removed-tests.md` 의 케이스 칸에 칸 구분자 ` · ` 가 섞인 줄(`15 · 16` 등) | 계획이 정한 글이고, 지금 그 파일을 읽는 스크립트가 없다 | 없음 — 그 파일을 기계로 읽는 일이 생길 때 |
-| PR 5a · PR 5 판정 표의 「#347 머지 뒤 다시 읽음」 16행과 K1 의 셋(`test_intent_critic.py` `TestFilteredListed` · `test_plain_readme.sh` 남김 행 · `test_governance_no_capability_caps.sh` 부분 핀) | #347(끄기 변수 은퇴)이 같은 파일을 고친다 · 사용자 「묶음 A를 먼저 PR로 (권장)」(2026-11-28) | E4 PR 5b(#347 뒤) |
-| PR 5a · `test_differential_procedure.sh` :73–77 지움 | 받는 쪽 `test_e2e_docs.sh` 가 `new_failures:` 부재를 재지 않아 옛 테스트만 잡는 변이가 있다 · `test_e2e_docs.sh` 는 #347 이 고치는 파일이다 | E4 PR 5b(#347 뒤) — `test_e2e_docs.sh` 부재 목록에 `new_failures:` 를 먼저 더하고 지운다 |
-| PR 5a · spec-distill 주석 둘(`plugins/spec-distill/tests/test_brief_review_meta.sh:21` · `test_readme_sync.sh:14`)이 지운 `test_artifact_metadata.sh` 를 가리킨다 | #347 이 그 두 파일을 고친다 | E4 PR 5b(#347 뒤) |
-| PR 5a · `test_intent_critic.py` `TestRender` 두 케이스 · `TestRecordSilentDrops` · `TestRecordUnreadAnswers` 의 판정(K9) | #347 이 짝(`test_intent_return.py`)을 고쳐 다시 읽어야 한다 | E4 PR 5b(#347 뒤) |
 | PR 5a · `test_agent_color.sh` 가 `awk '{print $2}'` 로 둘째 낱말만 봐 지운 `^color: (…)$` 보다 느슨하다(`color: blue extra` 통과) | 받는 쪽 고침은 판정 표 밖이다 | 없음 — 표 밖 강화 |
 | PR 5a · `test_findings_parser.sh` Fixture 4 가 `reason:` 만 재고 `codex_failed:` 깃발은 재지 않는다 | 옛 테스트부터 있던 틈이고 표 밖이다 | 없음 — 표 밖 강화 |
 | PR 5a · PR 5 판정 표 84행 「고치면 잃는 확인」 칸이 실제 손실(네 머리 밖 절의 지움 · 순서)보다 좁게 적혔다 · 125행 banner 의 「지금 지키는 것」(UNGATED 원장)은 SKILL 고지 문장을 재지 않아 기록 줄은 「없음 — 받아들임」 으로 적었다 | 승인된 표의 글을 고치지 않는다 | 없음 — 표 기록 보정 메모 |
 | PR 5a · `shared/tests/test_copy_of_contract.sh` 의 축 1a · 1c 도 지운 `copies_agree` 층④ 의 몫을 진다(기록 줄은 (b) 만 댄다) | PR 6 이 그 파일 구조를 고친다 | E4 PR 6 |
 | PR 5a · `test_entry_safety_e1_e6.sh` E6 은 구성원 하나라 형제 합치기 길에서 훅을 재지 않는다(지운 `topic_head` 훅 케이스도 같았다) | 잃은 것이 아니고 표 밖이다 | 없음 — 표 밖 강화 |
 | PR 5a · `shared/tests/test_adjudication_wiring.sh` `COMP_BASELINE`(:330–423)의 이력 · 낡은 줄 인용 | PR 6 의 폴더다 | E4 PR 6 |
-| E4 PR 2 보안 변이에서 가르지 못한 원래 있던 빈틈 — M6 shape(`conductor_status.scrub` 의 `tok[:min(hits)]`→`tok[:max(hits)]`: 한 낱말 안에 가릴 자리가 둘이면 앞쪽 개인 경로가 STATUS 에 실릴 수 있다) | 이 PR 이 잃은 확인이 아니다 — 옛 사본(cdc044fe)에서도 녹색이고 이 PR 은 이 빈틈을 메우는 확인을 더하지 않는다(범위 밖). 근거 기록은 PR 본문의 변이 표 | E4 PR 4 |
 | E4 PR 2 보안 변이에서 가르지 못한 원래 있던 빈틈 둘 — M3 shape(`conductor_branch.visible` 의 이스케이프 꼴 `\\x%02x`→`\\x%x`: 표시 모양만 바뀌고 날 제어 글자는 나가지 않는다) · M7 shape(`conductor_mail._check_about` 의 `w.startswith(("/", "~"))`→`w.startswith("/")`: `~bob` · `~` 같은 낱말이 about 을 통과한다) | 이 PR 이 잃은 확인이 아니다 — 옛 사본(cdc044fe)에서도 녹색이고 이 PR 은 이 빈틈을 메우는 확인을 더하지 않는다(범위 밖). 근거 기록은 PR 본문의 변이 표 | 없음 — 원래 있던 빈틈 · 영향 작음(사용자 2026-11-29 「M6만 PR 4로」) |
+| PR 5b · `review-diff.sh` `is_registered_wt` 의 경로 정규화(`pwd -P`)를 레포 안 경로 성분이 링크일 때 재는 시험이 없다 — 지운 등록 worktree 케이스와 남은 양성 짝 모두 형태 변이(`pwd -P` 지움)를 못 잡는다 | git 이 worktree 경로를 실제 경로로 내 이 PR 의 픽스처에서 동치다 · 잃은 확인이 아니고 표 밖 강화다 | 없음 — 다음에 review-diff 의 worktree 판정을 고치는 일 |
+| PR 5b · `plugins/quality-gates/tests/test_plain_qg_templates.sh:58` 주석이 「글자는 case_gate_rows_one_pass 가 잰다」 고 한다 — 이 PR 뒤로는 표 행을 선택지 낱말로 잰다 | 표에 없는 파일이다(받는 쪽 락으로 돌리기만) | 없음 — 다음에 그 파일을 고치는 일 |
+| PR 5b · `plugins/spec-distill/tests/test_readme_sync.sh:17` 「qg 락과 같은 관용구로」 가 지운 qg 판 바닥 락을 이름 없이 가리킨다 | 이 PR 은 괄호 구절만 덜었다(표 · 계획 범위) | 없음 — E4 PR 4b-1 이 판 하한 문단(머리말 :1–31 · :41–60)을 지울 때 함께 사라진다 |
+| PR 4a · `plugins/spec-distill/tests/test_control_plane.sh:480` 의 `out="$(show)"` 에 시간 상한이 없다 — `O_NONBLOCK` 회귀가 생기면 그 파일이 실패하지 않고 멈춘다(4a-3 보안 변이에서 찾음 · 고치는 길은 `timed 15` 로 감싸고 `body` 를 단언하는 것) | 승인된 4a-3 행(상한 숫자만)의 밖이고, 이 PR 전부터 있던 빈 곳이다 | 없음 — 승인된 4a-3 행 밖 · 이 PR 전부터 있던 빈 곳 · 다음에 `test_control_plane.sh` 를 고치는 일 |
 
 ## 번호 대조
 
@@ -413,7 +412,23 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 - 사용 한도 · 2026-11-28 · Opus 주간 한도(11-30 17:00 풀림)로 PR 5 · PR 2 구현 agent 와 PR 2 과제 2 리뷰가 멈춤 — 일은 저장됨 · 같은 agent 에 메시지로 잇는다
 - 낮춘 지적 · 2026-11-29 · #352 qg 1라운드 L1 · L2(실패 메시지 옛 과제 번호 · 사본 커밋 서명 끄기)와 2라운드 L1–L4(주석 속 결정 · 지적 번호)를 사용자가 모두 되올림 — 지휘자는 1라운드 L2 와 2라운드 넷은 「그대로」 를 권했다(relay-8 · relay-9). 2라운드는 막는 지적 0 · 멈출 조건대로 3라운드 없이 고침 + 좁은 재리뷰
 - #347 머지 · 2026-11-29 · #347(끄기 변수 은퇴)이 main 에 머지(6fa65b2a, 03:32) — #352 는 main 을 합치고(removed-tests 양쪽 줄 · 은퇴 변수 grep) 머지 전 대조를 다시 돈다 · PR 5b 표 다시 읽기(읽은 담당자 A) 시작
+- 판정 표 승인 · 2026-11-29 · PR 5b(#347 과 겹치던 qg 테스트 24행) 「승인 (권장)」 — 표는 지휘 상태 폴더 files/relay/E4/table-pr5b-final.md(다시 읽은 담당자 B 의 표 · 원문 table-pr5b-a.md · table-pr5b-b.md, 서로 다른 하위 agent). 판정이 바뀐 행 없음 · 갈린 아홉은 B 가 바로잡은 쪽. 함께 정함: ①16 :311 · :387 「보안 갈래로 둠 (권장)」 · 표 밖 test_retired_switches_do_not_skip 「지움 (권장)」 · critiquing :215 부재 락 「지움 (권장)」. run_evals 은퇴 이름 · TTL 변수 둘은 뺌(두 담당자 같은 권고 — 지휘자 결정)
 - 계획 검토 · 2026-11-29 · PR 5b 계획(docs/superpowers/plans/2026-11-29-test-prune-qg-b.md · 7415acaa · 과제 17)을 지휘자가 읽었다 — 설계에 없던 결정 후보 K1–K14(끝낸 5b 미룸 행 지움 · spec-distill 두 파일은 쓸기 밖 · 준비만 바꾸는 보안 범위는 이름 · 결과 대조 · 준비물마다 사본 격리 확인 · 진입점 둘 · 표 밖 1 지움도 기록 줄 · 실패 메시지까지 쓸기 · msgnorm 비교 · 5b 승인 줄 차례 · plain_readme 정리 · 시간은 11개만 · #352 전이면 멈춤)는 승인 표와 앞 PR 선례 · docs/testing.md 안의 구현 선택이라 사용자에게 묻지 않았다. 구현은 #352 머지 뒤 띄운다(과제 1 이 #352 관문)
+- 시간 승인 · 2026-11-29 · PR 2(#355) 시간 — 첫 측정 −112.0(뒤만 부하 높음 · status +9.7)을 지휘자가 번갈아 다시 재게 함 → 1088.44 → 826.53초(−261.91 · 약 −24% · 표 기대 −195.5 · 부하 5.8–14.6) · 사용자 「승인 (권장)」. 빈틈 셋은 「M6만 PR 4로 (권장)」. qg 1라운드 not-certified(silent-drop — 간접 상속 러너 한계 · 기준선도 같음) · 막는 지적 0
+- 표 시작 · 2026-11-29 · PR 4(spec-distill 정리) 판정 표 — 담당자 A(opus · 읽기만) 보냄. 설계 §4 「이유 문장 열넷」 목록은 앞단 지휘 세션이 닫혀(세션 목록에 없음) 물을 곳이 없어 PR #335 본문 「남긴 자리의 까닭」 1 과 그 표에서 옮김(files/relay/E4/pr4-337-list.md). 지휘 맥락 경제 지휘자에게 test_conductor_sync.py 겹침을 알림(정보). #352 머지 전 대조 3회차는 다른 세션 run-all 을 기다리는 중
+- 표 승인 · 2026-11-29 · PR 4 셋으로 나눔 · 4a 판정 표(23행 · 표는 지휘 상태 폴더 files/relay/E4/table-pr4a-final.md — 다시 읽은 담당자 B 의 「PR 4a」 절) 「승인 (권장)」 + team_write 둠 · dispatch B안 · 20초 미만 셋 글자만 넷째 줄로 — 브랜치 feature/test-prune-spec-distill(main 에서). 4a 는 #355 머지 뒤 · M6 행은 mail-retire 뒤. 담당자 B 가 찾은 겹침: #357 · feature/roadmap-mail-retire
+- 계획 검토 · 2026-11-29 · PR 4a 계획(docs/superpowers/plans/2026-11-29-test-prune-spec-distill.md · 3bd7d8d9f · 과제 17)을 지휘자가 읽었다 — 설계에 없던 결정 후보 K1–K19(4a-7 변이 넷 · B안 두 Z 절 · zsh 없는 기계 대체 · 새 복사 준비물마다 사본 격리 확인 · M6 글 차례 · NG9 셸 진입 둘만 옮김 · 케이스 라벨 둠 · 끝낸 M6 미룸 행 지움 · 링크 꼴 TMPDIR 한 바퀴 등)는 승인 표 · docs/testing.md · 앞 PR 선례 안의 구현 선택이라 사용자에게 묻지 않았다. 지휘자 지시 「removed-tests 쓰지 않음」 이 설계 §7 과 어긋나 고침 — 4a-1(공유 락 여덟 루프) · 4a-8(빼는 Z 칸)은 「지금 지키는 것」 을 적은 한 줄씩. 구현은 #355 머지 뒤(과제 1 관문) · 4a-17 은 mail-retire 뒤
+- 표 승인 · 2026-11-29 · PR 4b-1 판정 표 「승인 (권장)」 + probe_sweep 둠 · test_hooks · pm_interview B 범위 — 브랜치 feature/test-prune-spec-distill-b(main 에서). 4a 머지 뒤 연다 · 4b-4 는 #360(mail-retire) 뒤 · 4b-10 은 #357 뒤
+- 머지 전 대조 · 2026-11-29 · PR 5a(#352) 3회차 baa4baa8 · main 3d0d6c4d 합친 사본 「새 실패 없음」(9000초 기다림 뒤 다른 세션 스위트 하나와 겹쳐 돎). 본문 머지 전 대조 · 품질 게이트 · 통합 리뷰 인계 채움 → 사용자 머지 질문
+- 머지 · 2026-11-29 · PR 5a(#352) 사용자 「머지」 → 2a14c7e9(끝 baa4baa8 · main 3d0d6c4d 위). 다음: PR 5b 구현 담당자 · #355 대조(#352 전 main 기준 — 파일 겹침 없음, 설계문서만)
+- 구현 시작 · 2026-11-29 · PR 5b 구현 담당자(opus · 격리 worktree · SDD) 보냄 — 계획 7415acaa(과제 17) · #352 머지됨(2a14c7e9) → 과제 1 이 main 합침 · 계획 worktree 는 브랜치에서 뗌
+- 표 승인 · 2026-11-29 · PR 4b-2 판정 표 「승인 (권장)」 + distortion B 셋으로 나눔 · team_docs · walk_docs B 나눔 — 브랜치 feature/test-prune-spec-distill-c(main 에서). 4b-1 머지 뒤 연다 · 36 · 43 · 48 은 #357 뒤 · 20초 미만 셋 행은 #357 뒤 붙임
+- 계획 검토 · 2026-11-29 · PR 4b-1 계획(docs/superpowers/plans/2026-11-29-test-prune-spec-distill-b.md · 06512e097 · 과제 17 · 지운 것 기록 D1–D27)을 지휘자가 읽었다. K5 — 4b-15 에서 end_gates :83 을 지우면 brief 지시 파일과 에픽 넘김 줄을 묶는 확인이 사라져 승인 표의 「잃는 것 없음」 이 서지 않음 → 사용자 「남김 (권장)」(:83 · :87 남김). K6 — 4b-23 AC2 description 단언은 상대가 없어 남김(지휘자 — 확인을 더 남기는 쪽). 나머지 K 는 표 · testing.md · 선례 안이라 묻지 않음. 구현은 PR 4a 머지 뒤(과제 1 관문) · 4b-4 는 #360 뒤 · 4b-10 은 #357 뒤
+- 머지 전 대조 · 2026-11-29 · PR 2(#355) 1회차 6dfe6288 · main 3d0d6c4d 합친 사본 「새 실패 없음」(18:28–19:4x, 다른 세션 스위트 여럿과 겹침). 대조 뒤 main 에 #352 — 파일 겹침은 설계문서뿐. 통합 리뷰 묶음 review/E4-20261129195019 · integration-reviewer 보냄
+- 통합 리뷰 · 2026-11-29 · PR 2(#355) — 「이 PR 이 고침」 둘: §8 「#347 이 고친 것은 … 이다」 닫힌 목록이 #352 미룸 행 때문에 거짓(잰 범위를 문장에 밝힘) · 지휘 기록 「표 승인 · PR 5b」 줄이 PR 5b 브랜치 줄과 겹침(뺌 — 지휘자가 잘못 적음). 「뒤 에픽이 고침」: PR 4a 계획의 M6 미룸 행 고르기가 M3 · M7 행도 잡음(「E4 PR 4」 로 시작으로 좁힘 — 계획 담당자에게) · #360 의 test_conductor_mail.py 지움 대 고침(뒤에 머지하는 쪽). 코드 쪽 이음매 결함 없음. 고침 agent(opus)가 main 2a14c7e9 합침과 함께 고친다
+- 이음매 고침 · 2026-11-29 · PR 2(#355) main 2a14c7e9 다시 합침(a9d07192 · 설계문서 충돌 풀이) + §8 잰 범위 · 겹친 PR 5b 승인 줄 뺌(0033ed4b). 스위트 대조는 다시 돌지 않음(겹친 파일 설계문서뿐 · 글만 고침). 본문 머지 전 대조 · 통합 리뷰 인계 채움 → 사용자 머지 질문
+- 머지 · 2026-11-29 · PR 2(#355) 사용자 「머지」 → 35edc096(끝 0033ed4b · main 2a14c7e9 위). worktree 셋 지움. 다음: PR 4a 구현 담당자
+- 구현 시작 · 2026-11-29 · PR 4a 구현 담당자(opus · 격리 worktree · SDD) 보냄 — 계획 385a3982(과제 17) · #355 머지됨 → 과제 1 이 main 합침 · 4a-17 은 #360 대기면 보류 · 계획 worktree 는 브랜치에서 뗌
 
 ## 판정
 
@@ -568,6 +583,89 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 - Ruling: K5 조건 충족 — 가짜 전역 pre-push 훅: 맨 push 양성 대조 fired · `-k Marker`(견본 짓기) fired 없음 · `Marker.setUpClass()` 단독 fired 없음 · 견본 짓는 git 은 모두 env=ENV 하위 프로세스 → ledger 견본에 GIT_ENV 패치 걸지 않는다 — 틀리면 setUpClass 에 패치 한 줄.
 - Ruling: 과제 1 앞 시간(잠금 17:30:38–17:43:14, recheck.md)은 PR 5a 머지 전 대조(17:52–18:50)와 겹치지 않는다 — 다시 재지 않는다 — 틀리면 앞 시간 아홉 행 재측.
 
+### docs/superpowers/plans/2026-11-29-test-prune-qg-b.md
+
+- Ruling: files-B 는 파일 표의 qg 테스트 10개(계획 K13 · T1 Step5 의 「11개」 는 셈 오기 — 파일 표 행을 세면 10) — 표가 범위를 정하고 11번째 후보가 없다 — 틀리면 시간 표에 한 파일이 빠짐.
+- Ruling: Task 1 · Task 2 는 지휘(이 세션)가 스크립트로 직접 한다 — 합침 풀이는 지휘가 이미 읽은 merge-order-notes 를 그대로 쓰는 기계적 일, 기준값은 돌리기만. Task 1 은 과제 리뷰를 따로 둔다(Law 2) — 틀리면 리뷰가 잡고 고침 한 번.
+- Ruling: #346 이 머지돼 있다(79596e51 ∈ origin/main) — anchors.tsv 가 HEAD 번호. e2e_docs 의 #346 걸음 문장은 :332 가 아니라 :328(「(선택지가 하나면 알림만)」). differential 지울 줄 :73–78 · 표지 `QG_ARGS_D_<8 hex>`. review_diff 등록 worktree 케이스 :697–709 · 양성 짝 :845–853. intent_critic TestGate :1196–1233 · TestRender :2513 · SilentDrops :2716–2778 · UnreadAnswers :2779–2919 · FilteredListed :3242–3252 — 글이 달라진 자리는 #346 이 예고한 것뿐(review_diff :558 새 케이스 · e2e heredoc 표지 · :328 · intent_critic :3556 보안 범위 안 한 줄) — BLOCKED 없음.
+- Ruling: roadmap_status.py 는 origin/main 을 읽는다(작업 트리 아님) — format_errors [] · exit 1 은 경고 탓. 합친 설계문서는 판정 1 · 지휘기록 1 · 구현대조 3(=main 3) · 판정 아래 ### 3 으로 확인.
+- Ruling: spec-distill 주석 양성 대조는 `test_detect_codex.sh`(이미 지워져 0건) 대신 `test_readme_sync.sh` 로(2건) — 계획의 대조 이름이 낡음 — 틀릴 것 없음.
+- Ruling: 시간은 작업 트리가 아니라 `git archive <커밋>` 사본(tree-before = 7574b2fc · tree-after = 끝 HEAD)에서 공유 잠금 아래 잰다 — 잠금을 merge_check(18:28~)가 쥐어 기다리는 동안 과제가 작업 트리를 고치기 때문 · 대상 10개는 레포 자신의 .git 을 읽지 않음(grep 확인) — 틀리면 앞뒤 둘 다 같은 꼴이라 차이는 그대로.
+- Ruling: Task 2 는 과제 리뷰 없음 — 산출이 커밋이 아니라 기준값 파일이고 뒤 과제의 대조가 그것을 쓴다 — 틀리면 뒤 대조에서 어긋남으로 드러남.
+- Ruling: Minor 1(형태 변이 동치 — 옛·새 모두 통과)은 받아들이고 공시 — git 이 worktree 경로를 실제 경로로 내 이 픽스처에서 동치, 회귀 아님 · 새 후보(레포 안 경로 성분이 링크일 때 정규화를 지키는 시험 없음)로 보고 — 틀리면 정규화 회귀를 리뷰만 잡음.
+- Ruling: Minor 3(사본 A index stat)은 둔다 — A 에서 plumbing 비교하는 케이스 없음, 쓰지 않는 구현 대비 금지 규칙 — 틀리면 앞으로 그런 케이스가 거짓 변경을 봄.
+- Ruling: T4 Minor(_template 중간 실패 시 FileExistsError 가 원인을 가림)는 둔다 — builder 는 rc 를 보지 않는 git 호출뿐이라 파일시스템 오류에서만 생김, 쓰지 않는 길 대비 금지 — 틀리면 드문 실패에서 오류 글이 덜 친절함.
+- Ruling: T5 는 `tic._copy_template(_wide_repo, root)` 로 `_wide_repo_copy` 를 짓고, test_intent_wide 의 `tearDownModule` 은 `tic.tearDownModule()` 을 부른다(장부 하나 · 대조 · 지움 한 군데) — 리뷰 ⚠️: unittest 는 시험 클래스 모듈의 tearDownModule 만 부르므로 안 부르면 tic 견본(_git_repo · _wide_repo)이 TMPDIR 에 남고 대조도 안 됨 · 같은 코드를 옮겨 적으면 20줄 중복 락 위험 · 계획의 「과제 4 와 같은 꼴 · 이 파일의 tearDownModule 이 지문 대조」 를 지킨다 — 틀리면 두 모듈 상태가 엮임(같은 프로세스에서 tic 시험과 함께 돌 때 — 지금 없음).
+- Ruling: T5 Minor(지문이 ref · 브랜치 더함을 못 봄 — _other_branch)는 둔다 — 견본에 닿으려면 진입점 결함이 있어야 하고 그건 사본 확인이 잡음 · 쓰지 않는 구현 대비 금지 — 틀리면 견본 ref 오염이 조용히 남음(뒤 시험의 브랜치 목록에 영향).
+- Ruling: 리뷰 Minor 1(test_readme_sync.sh:17 「qg 락과 같은 관용구로」)은 둔다 — 표 · 계획이 정한 고침은 괄호 구절뿐이고 K2 가 spec-distill 두 파일을 쓸기에서 뺐다 — 틀리면 이력 문구 하나가 남음(PR 4 · 6 후보로 보고).
+- Ruling: removed-tests.md 의 #347 줄(지운 test_retired_switches_do_not_skip 을 「지금 지키는 것」 으로 댐)은 고치지 않는다 — 원장은 그날 기준 기록, 이 PR 의 TestGate.test_retired_switches_do_not_skip 줄이 같은 이름으로 사슬을 잇는다 — 틀리면 #347 줄만 읽은 사람이 지운 시험을 찾음(이름 검색으로 이 PR 의 줄이 함께 나옴).
+- Ruling: 리뷰 Minor 1(받는 쪽은 켠 환경 trivia 를 「둘 함께」 · 블록으로만 재 「엄격한 부분집합」 보다 조금 좁음 — 변수 하나만 켠 trivia 의 줄 글자)은 고치지 않고 지휘 · PR 본문에 공시 — 받는 쪽 :92–132 는 「둠」 보안 범위라 표 밖 편집 · cmd_gate 는 환경을 읽지 않아 빈틈을 무는 변이는 꾸민 꼴뿐 · 계획 변이 넷 모두 잡힘 — 틀리면 켠 환경 전용 회귀 하나를 리뷰만 잡음.
+- Ruling: T7 Minor(removed-tests 의 TestRecordSilentDrops.test_blank_input_has_no_drop_notice 줄 앞머리 꼴이 셋과 다름)는 둔다 — 머리 꼴(한 문장) 지킴, 꼴 고르기만 — 틀릴 것 없음.
+- Ruling: 계획 Step 2 기대(strip 변이에서 대표 둘도 ✗)는 틀린 기대 — garbage 는 strip 해도 낱말 아님 · BOM 은 strip 이 안 지움; 구현자가 배선 변이(return word or None)로 대표 둘 ✗2 를 보임 — 받아들임 — 틀릴 것 없음.
+- Ruling: brief 밖 양성 짝 1줄(session → "session")은 둔다 — 15개 assertIsNone 이 준비 오류로 공허해지는 것을 막는 같은 시험 안의 짝 — 틀리면 단언 1 늚.
+- Ruling: 파일이 겹치지 않는 다음 과제 구현을 앞 과제 리뷰와 겹쳐 띄운다(T9 리뷰 ∥ T10 구현) — 지금까지 리뷰가 모두 Critical/Important 0 이고 벽시계를 줄임; 고침이 생기면 그 과제 리뷰 패키지는 경로로 걸러 만든다 — 틀리면 리뷰 패키지에 남의 커밋이 섞임(경로 거르기로 막음).
+- Ruling: ②19 범위는 승인 표대로 넓힌다 — 첫 칸 「:131–142 · :151–270 의 assert_contains」 · 판정 「:133–135 · :140 등」 이 정본이고 계획 Step 2 가 「등」 을 떨궈 좁혔다; :151–270 밖(F6 :289–293 등)은 첫 칸 밖이라 둠 — 사용자 승인 표 안의 실행이라 묻지 않음 — 틀리면 표가 뜻한 것보다 단언을 더 줄임(같은 창 · 극성 구절 · 변이로 막음).
+- Ruling: SWITCH_LINE 몸통(끄기 변수마다 읽는 코드 · 통째 끄기 변수 없음 · 은퇴 절차)을 무는 단언이 없어지는 것은 표 ①11 「고치면 잃는 확인」 칸이 적은 손실 · 앞 둘은 행동 락(test_check_shape_completeness.py · test_switch_tables.sh)이 지킴 · 은퇴 절차는 리뷰 몫 — 표 판정 다시 열지 않음, PR 본문에 공시.
+- Ruling: 첫 커밋에서 표 조건 ① 대로 등호만 던 자리의 문장째 빠진 확인(P22 지출 승인 · worst-case 선언 · 「클래스보다 비싸게 도는 skill 은 버그」 · 상태/끄는 길 글머리의 보안 낱말 넷 밖 문장)은 더하지 않는다 — 표 ①11 이 조건 ① · 「고치면 잃는 확인」 칸으로 정한 판정, 사용자 승인 — 틀리면 그 문장 회귀를 리뷰만 잡음; PR 본문에 공시.
+- Ruling: e2e :328(#346 걸음 문장, assert_contains)도 줄인다 — 표 (나) ①16 줄과 계획 Step 1 이 그 줄을 줄임 대상으로 들었고 번호만 :332 로 틀림 — 틀리면 표 범위를 한 줄 넘음(같은 갈래라 비용 작음).
+- Ruling: test_plain_qg_templates.sh:58 주석(「글자는 … 가 잰다」 — 이제 낱말로 잼)은 고치지 않는다 — 표에 없는 파일(받는 쪽 락으로 돌리기만), Global Constraints — 새 후보로 보고 — 틀리면 주석 하나가 낡은 채 남음.
+- Ruling: 같은 날 줄 차례는 K11(「main 쪽을 앞에」) 대신 실제 차례로 — 승인 줄 커밋 d2a764ca 가 계획 커밋 7415acaa 보다 앞이고 계획 검토 줄이 그 계획을 가리킴 · K11 은 시각을 모를 때의 규칙 — 틀리면 줄 하나 차례가 다름.
+- Ruling: 꼬리표 남은 수 정규식은 계획 Step 4 의 열거(R|K|F|AC|T|M) 대신 넓힌 꼴 \b[A-Z]{1,2}-?[0-9]+[a-z]?\b 로 다시 훑음 — 열거가 J14 를 놓침 — 틀릴 것 없음(더 넓음).
+- Ruling: SDD 작업 폴더는 지우지 않는다 — 과제 17 Step 6(PR 번호 채움)이 남았고 지휘자가 과제 보고 · 리뷰 패키지를 읽을 수 있다 — 틀리면 git-ignored 폴더가 남음(지휘자가 PR 머지 뒤 지움).
+- Ruling: qg 2라운드(PR #362)에서 표 ①11 · ②19 가 받아들인 손실 가운데 넷을 다시 문다 — 끄는 길 글머리의 은퇴 조항(「은퇴는 한 판 동안 옛 이름을 그대로 듣고 알린 뒤에 하며 …」 — 보안 · AC7 변이 넷 옛 사각 → 새 ✗) · persona 기본값(「기본 해결책은 잡았어야 할 reviewer persona」 · 「코드만 패치하지 않는다」) · 가이드 기본 동작과 예외(같은 문단) · 의존성 글머리 「판을 잴 길이 없는 외부 플러그인 행만」 — 남은 손실은 P22 지출 승인 · worst-case 선언 · 「클래스보다 비싸게 도는 skill 은 버그다」 · CLAUDE.md cost 줄의 「어느 클래스의 skill 도」 범위 · Law 1 · P12 trivia escape 의 「한 문장으로 설명(묘사) 가능한 trivia diff」 한정 · 끄는 길 글머리의 「끄기 변수마다 읽는 코드」 · 「통째 끄기 변수 없음」(행동 락이 지킴) — 틀리면 규칙 문장 회귀를 리뷰만 잡음.
+
+### docs/superpowers/plans/2026-11-29-test-prune-spec-distill.md
+
+- Ruling: scan clean; no plan-internal conflict found — proceed.
+- Ruling: 4a-2 security anchor for Task 4 = test_finish_pr_merge.sh :388–399 · :604–618 (gh_repo.py 「다른 레포 주소」 scenes), keep :534–542 as conservative extra — table text unchanged, only line numbers mis-cited; mutations target gh_repo.py so the plan's mutation text stands — cost if wrong: reviewer looks at wrong lines.
+- Ruling: 4a-14 boundary assertions = test_merge_check.sh :656–658 (not :654–655) — anchors.tsv measured — cost if wrong: Task 13 edits unknown-scene.
+- Ruling: 4a-12 receiver qg codex_gate_observation.sh:32 comment already removed by PR 5a on main — nothing to do, mention in PR body overlap.
+- Ruling: 4a-6 scanner range extends to :352 — Task 7 covers all scanner uses.
+- Ruling: Task 15 skip (#360 OPEN, not on main) — recheck at Task 15 time.
+- Ruling: refine 4a-2 security anchor to :388–399 · :614–618 (reviewer Minor 1: :604–613 is placeholder scene); drop :534–542 (12b unrelated) — cost if wrong: none, mutations target gh_repo.py.
+- Ruling: accept mut.py "env" extension (needed by Task 8 FF_LOG) — plan-shaped superset — cost if wrong: none.
+- Ruling: keep the plan-verbatim removed-tests line (file+case joined by space; 판정 「겹침(둘째 줄 — …)」) — matches existing line 13 style, no lock parses it — cost if wrong: cosmetic.
+- Ruling: test-run TMPDIR = link-resolved system temp (`cd $(getconf DARWIN_USER_TEMP_DIR) && pwd -P`), not the conductor folder — conductor TMPDIR is inside the devbrew git tree and flips "not a git repo" premises (test_ledger_wiring.sh:470); artifacts stay in $W — cost if wrong: conductor may expect their folder; report it in final report.
+- Ruling: Task 4 told to hold mutation steps until mut.py fixed and to use the run TMPDIR.
+- Ruling: label normalization also replaces commit hashes (<H>) — four finish_pr_merge labels embed per-run hashes — cost if wrong: masks a hash-content regression (low; labels are not hash assertions).
+- Ruling: after-times (Task 17) run with the same TMPDIR as before-times (conductor folder, as time.sh ran) for comparability; correctness runs use the link-resolved system temp — cost if wrong: timing skew small.
+- Ruling: do not widen the edit to wrap :481/:482 in timed (table row = two cap numbers only; new candidate → report). Outer-cap wrapper counts the hang as a ✗ for old=new comparison — cost if wrong: hang remains in suite until a later PR.
+- Ruling: per-task timing not required (Task 17 times after under lock) — suite lock held by merge_check qg-b at 21:52.
+- Ruling: Task 6 commit 7e90d2ae5 is on a stale base → stop Task 6, `git revert 7e90d2ae5` (forward commit), then `git merge origin/main`, then re-baseline (B0' = new merge) for all remaining targets (labels via labels.sh from a B0' copy; re-time remaining targets under lock), and redo Task 6 on the merged file. Tasks 7–14 use B0' as "old" for mutations (B0 has stale SKILL/check_brief content) — cost if wrong: extra re-run time only.
+- Ruling: removed-tests.md merge keeps both sides' lines in date order.
+- Ruling: removed-tests 충돌은 main 줄의 글자 · 차례를 그대로 두고 4a 두 줄(4a-1 · 4a-8)을 끝에 둔다(지휘 notice 3a) — 위 「removed-tests.md merge keeps both sides' lines in date order」 줄을 대신한다. 날짜가 모두 2026-11-29 라 날짜 차례로는 정해지지 않는다 — 틀리면 줄 차례만 바뀐다(비용 작음).
+- Ruling: accept the −8.4 s estimate below the −10~20 s band — remaining cheap shapes add ~0.5 s; batching gate runs/security ranges is forbidden — cost if wrong: smaller saving reported honestly.
+- Ruling: accept −8.4 s (controller adjudication of a plan-text finding) — the band is the approved table's saving estimate, not an AC; reaching it needs re-shaping 66 v2mut mutation cells that sit right next to gate runs and assertions, more risk than a ~1.6 s gap is worth; report the measured saving in PR body — cost if wrong: ~2 s less saving.
+- Ruling: ac8 delete mutation uses re-indented old-text in the new copy (body moved into a function, +4 spaces) — same semantic edit, unavoidable — cost if wrong: none if reviewer confirms the same lines are removed.
+- Ruling: accept Step 4 method (reversed scanner input order inside probe_run + leak positive control) as equal-or-stronger than the brief's reversed-loop copy — it shakes the in-process file order directly — cost if wrong: none.
+- Ruling: accept z_shapes helper — one condition in one place instead of duplicated in two for-lines; loop bodies untouched — cost if wrong: trivial.
+- Ruling: inv mutation new ✗ = old ✗ + the new copy-isolation case is an expected superset (the case did not exist in old) — cost if wrong: none.
+- Task 11: minor (deferred, plan-written code): `"objects" not in p.parts` filter also skips .git/objects/info/alternates and any ancestor named objects. Ruling: leave as is — alternates only arises with a clone --shared implementation that does not exist (user 2026-11-28: no checks for unused implementations) — cost if wrong: a future switch to --shared would pass this case.
+- Ruling: that line is a historical record pinned to commit c7b4f580 (not a reference that blocks or runs the deleted file; the lock stays green) → AC9 holds; file is outside the table so not edited; disclose in report/PR body — cost if wrong: conductor may want the lock's list updated in a later PR.
+- Ruling: fix it (fold rc into the same two asserts, no label change) instead of recording a removal — the plan allows removals only at 4a-1/4a-8 — cost if wrong: none.
+- Ruling: version tails count as history (same family as 「날짜 + 고침」) — remove from heads/parentheses; in-sentence history narration → present-tense guarded sentence; keep version strings that are asserted text or product artifacts — cost if wrong: comment churn only.
+- Ruling: `I-1 형 회귀` kept (product check_brief.py uses it as the regression name); `R2(RC39)부터` → `(R2 · RC39)` (product tag form).
+- Ruling: merge main only when #362 is MERGED (check before Step 5 push and before final review); if not merged by then, leave it to the conductor's merge-time step and say so in the report.
+- Task 16: fix round 1/5 re-review Approved (59619a452). Ruling: keep `81b0c9b` in test_codex_findings_to_yaml.py docstring — it is the input of a working reproduction command (reviewer reproduced the asserted bytes), not a history tail. One leftover docstring history sentence (_wrap, ~:257) sent back to the same fixer.
+- Task 16: follow-up b08547e96 (docstring one sentence, ast-equal, 21 OK). Ruling: no separate re-review for a one-sentence docstring change already verified ast-equal; the final whole-branch review covers it — cost if wrong: caught at final review.
+- Ruling: no separate review for these two (comment-only line; one docs table row) — both match the final review's own fix instructions — cost if wrong: caught by conductor's qg.
+- Ruling: 테스트를 돌리는 TMPDIR 은 링크를 푼 시스템 temp, 시간 재기는 받은 TMPDIR — 받은 폴더가 git 작업 트리 안이라서.
+- Ruling: 옛 사본의 기준은 #359 뒤 B0'=6385ab0f3.
+- Ruling: 4a-2 · 4a-14 의 줄 번호를 합친 main 위에서 바로잡음.
+- Ruling: mut.py 의 env 확장과 해시 정규화를 받음.
+- Ruling: 4a-5 의 −8.4s 를 받음(−10~20 띠 미달) — v2mut 66칸을 다시 짜는 것은 위험이 큼.
+- Ruling: 4a-3 의 test_control_plane.sh:480 상한 없는 show 는 고치지 않고 미룸으로 올림(원래 있던 문제).
+- Ruling: 4a-6 걸음 4 를 대체 방법으로 · ac8 삭제 변이는 들여쓰기를 맞춘 글자로.
+- Ruling: 4a-7 단언 줄 다섯은 같은 조건 · 같은 메시지, 안의 추출만 변수로.
+- Ruling: 4a-8 의 z_shapes 도우미를 받음.
+- Ruling: 4a-10 의 inv 상위집합과 objects 걸러내기는 그대로(쓰지 않는 구현 대비 금지).
+- Ruling: 4a-21 의 rc 단언을 되살림(그러지 않으면 부분 확인이 사라짐).
+- Ruling: 4a-6 은 계획 K12(한 파일 함수는 얇은 감싸개로 남긴다)와 달리 감싸개 둘(`ac8_scan` · `ac12_prose_scan`)을 지움(a8e569baa) — 부르는 곳 0 · `shared/tests/fixtures/docreview/cases_ask.sh:326` 은 `^AC8_READ_ONLY=` 만 읽는다 — 틀리면 단일 파일 스캐너를 부르는 새 테스트가 `_many` 를 감싸 다시 쓴다(비용 작음).
+- Ruling: 4a-10 의 objects 걸러내기를 사본 뿌리 기준(`.git/objects/<16진 두 자리>/…` · `.git/objects/pack/…` 만 건너뜀)으로 바꾸고 링크를 따라가지 않게 함(ad1beb481) — 위 「Task 11: minor … leave as is」 줄과 「4a-10 의 inv 상위집합과 objects 걸러내기는 그대로」 줄의 「그대로」 를 대신한다. 조상 폴더 이름이 objects 면 검사가 통째로 비는 것은 지금 구현의 구멍이라 쓰지 않는 구현 대비가 아니다 · 단언 · 라벨은 늘지 않음 — 틀리면 검사 범위가 조금 넓을 뿐(비용 작음).
+- Ruling: AC9 의 test_review_hook_removed.py:97 은 c7b4f580 에 핀된 역사 기록 — 표 밖이라 고치지 않음.
+- Ruling: 판 꼬리는 이력으로 보고 덜어 냄 · 81b0c9b 는 재현 명령 입력이라 둠 · 「I-1 형 회귀」 는 제품 이름이라 둠.
+- Ruling: 마지막 고침 둘(주석 한 줄 · 미룸 한 행)은 따로 리뷰하지 않음 — 마지막 전체 리뷰가 덮음.
+
 ## 구현 대조 — docs/superpowers/plans/2026-11-27-test-prune-docreview.md
 
 - 구현 대조: 경고 10개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 0개 · 받는 곳 없는 미룸 10개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 7개) (이 PR 몫 AC 열로 쟀다(--acs) · 경고는 설계문서 미룸 표의 받는 곳이 「없음 — …」 · 「E4 PR 6」 · 「E4 §9」 꼴이라 규칙(에픽 · PR #숫자)에 안 맞는 줄들 · 지휘자가 사용자에게 보였다)
@@ -587,3 +685,13 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 
 - 구현 대조: 경고 20개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 4개 · 받는 곳 없는 미룸 16개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 7개) (「받는 곳 없는 미룸」 은 미룸 표의 받는 곳이 「없음 — …」 · 「E4 PR 6」 꼴인 줄들 · 「미룸 표에 없는 미룸」 넷(AC1 · AC2 · AC4 · AC13)은 PR 본문 · 시간 승인 · 지휘자 대조 몫)
 - 보고: AC 10개(이 PR 몫 AC1 · AC2 · AC4 · AC7 · AC9–AC14) 중 구현됨 6 · 미룸 4(AC1 · AC2 본문 재료 · AC4 시간 공시와 사용자 승인 · AC13 지휘자 대조) · 빠짐 0 — AC8 은 사라진 확인이 없어 해당 없음 · AC3 · AC5 · AC6 · AC15–AC17 은 다른 PR 몫
+
+## 구현 대조 — docs/superpowers/plans/2026-11-29-test-prune-qg-b.md
+
+- 구현 대조: 경고 30개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 5개 · 받는 곳 없는 미룸 25개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 4개) (「받는 곳 없는 미룸」 은 설계문서 미룸 표의 받는 곳이 「E4 PR 6」 · 「없음 — …」 꼴이라 규칙(에픽 · PR #숫자)에 안 맞는 줄들 · 「미룸 표에 없는 미룸」 다섯(AC1 · AC2 · AC8 · AC13 · AC15)은 PR 본문 · PR 번호 커밋 · 지휘자 대조 몫이라 미룸 표의 행이 아님)
+- 보고: AC 13개(이 PR 몫 AC1 · AC2 · AC6–AC16) 중 구현됨 8 · 미룸 5(AC1 · AC2 · AC15 본문 재료 · AC8 PR 번호 커밋 · AC13 지휘자 대조) · 빠짐 0 — AC3 · AC4 · AC5 · AC17 은 다른 PR 몫
+
+## 구현 대조 — docs/superpowers/plans/2026-11-29-test-prune-spec-distill.md
+
+- 구현 대조: 경고 26개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 1개 · 받는 곳 없는 미룸 25개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 4개) (「받는 곳 없는 미룸」 스물다섯은 설계문서 미룸 표 25행 전부다 — 표 전체가 받는 곳을 「없음 — …」 · 「없음」 · 「E4 PR 6 …」 · 「E4 §9 …」 꼴로 적어 규칙(에픽 · PR #숫자)에 안 맞는다 · 이 PR 이 더한 PR 4a 행도 표의 그 꼴을 따른다 · 「미룸 표에 없는 미룸」 AC13 은 계획대로 미룸인 지휘자 대조 몫이라 미룸 표의 행이 아님)
+- 보고: AC 13개(이 PR 몫 AC1 · AC2 · AC6–AC16) 중 구현됨 11 · 미룸 1(AC13 지휘자 대조) · 해당 없음 1(AC15 「없음」) · 빠짐 0 — AC3 · AC4 · AC5 · AC17 은 다른 PR 몫 · 4a-17(M6) 들어감 — 0521c407e 가 `Scrub.test_two_private_roots_in_one_word_cover_from_the_first` 를 더했고, `tok[:min(hits)]`→`tok[:max(hits)]` 변이는 옛 사본에서 녹색 · 새 사본에서 이 케이스 하나만 붉다(레포가 홈 아래인 꼴도 붉다)

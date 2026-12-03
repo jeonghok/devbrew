@@ -11,8 +11,7 @@
 # bump마다 stale-red. 정확한-minor pin(예: `0\.25\.[0-9]+`)도 같은 병이다 — "이 버전 이후
 # shipped" 의도를 "정확히 이 minor"로 좁혀 다음 minor bump마다 stale-red가 된다(Task 14 실증).
 # floor로 전환: v0.23.0 feature가 여전히 shipped임을 뜻하는 invariant는 이제 "0.26 이상"으로
-# 표현되고, 미래 minor bump마다 pin이 위로만 ratchet된다(qg 쪽 test_artifact_metadata.sh와
-# 동형 관용구).
+# 표현되고, 미래 minor bump마다 pin이 위로만 ratchet된다.
 # v1.0.0(문서 리뷰 엔진 첫 호출자 배선)에서 major가 0을 벗어났다 — "0.(26-99)"만 매치하는
 # 옛 정규식은 그 순간부터 항상 RED다(major bump는 이 invariant를 절대 되돌리지 않는데도).
 # qg 락과 같은 관용구로 "major ≥ 1(임의 minor·patch)"를 OR로 더해 위로만 ratchet되게

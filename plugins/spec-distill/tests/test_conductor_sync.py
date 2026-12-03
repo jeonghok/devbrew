@@ -468,6 +468,7 @@ class PrCache(SyncRepo):
         self.assertFalse([l for l in out.splitlines() if l.startswith("- E1 ")], out)   # 끝 묶음은 고친 캐시로 — E1 은 끝났다
         scale = next(l for l in out.splitlines() if l.startswith("규모 — "))
         self.assertTrue(scale.startswith("규모 — 남은 에픽 1(E2) · "), scale)
+        self.assertIn(" · agent 약 8 · ", scale)
         self.assertEqual([l for l in out.splitlines() if l.startswith("- E2 ")],
                          ["- E2 나 — 준비 → 걸음 3 다음 일 고르기와 보내기 · "
                           + str(PLUGIN / "references" / "conducting-step-3.md")], out)

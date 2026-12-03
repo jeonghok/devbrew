@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # test_differential_procedure.sh — 차등 테스트 절차 문서와 파이프라인 SKILL 의 판정 입력 배선.
-# 요구: R6 · R18 · R22 · R24 (docs/superpowers/specs/2026-10-08-qg-v10-rebuild-design.md §요구 목록 ·
-#       R24 의 새 뜻은 docs/superpowers/specs/2026-10-20-review-engine-leftovers-design.md §7)
-#       지원 파일의 공시 꼬리 — docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md §5 · AC19 · D60
+# 요구: R6 · R18 · R22 · R24 — 절차 reference(differential-test.md)의 지킬 것 목록. 지원 파일의 공시 꼬리 · 공유 스위트 잠금.
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
@@ -57,9 +55,9 @@ case_R24_differential_line_comes_from_the_machine() {
     "R24: SKILL 은 옛 집계 파일을 읽거나 범주 카운트를 다시 세지 않는다(K 는 new_failures: 에서)"
   grep -qF 'diff-test-results.py' "$REF" && ok "R24 양성 짝: 절차가 diff-test-results.py 를 부른다" || no "R24: 절차가 짝짓기를 부르지 않는다"
 }
-# R24 · K-3 — 실행 끝의 판정 줄은 차등 결과 줄을 받고 세션 폴더를 다시 읽지 않는다. 기록 펜스는 D5 가 세션 폴더에
-# 남긴 사본을 그대로 붙인다(기록이지 판정 입력이 아니다). SKILL 펜스에 메모 경로 자리표시가 없다.
-case_R24_final_verdict_takes_the_differential_line() {
+# 기록 펜스는 D5 가 세션 폴더에 남긴 사본을 그대로 붙인다(기록이지 판정 입력이 아니다 — 판정 펜스의 재읽기 부재는
+# test_e2e_docs.sh 가 잰다). SKILL 펜스에 메모 경로 자리표시가 없다.
+case_differential_copy_and_record_fence() {
   local d5; d5=$(section "$REF" '## D5 짝짓기')
   assert_contains "$d5" 'cp "<memo>/diff-i1.yaml" "$RD/differential.yaml"' "D5 가 이 실행의 출력을 세션 폴더 사본으로 덮어쓴다"
   assert_contains "$d5" $'else\n  rm -f "$RD/differential.yaml"\nfi' "D5: 출력이 없거나 실패면 사본을 지운다(남은 값이 없다)"
@@ -70,12 +68,6 @@ case_R24_final_verdict_takes_the_differential_line() {
   assert_contains "$(section "$REF" '## D2 후보와 배정')" '"<memo>/not-counted-i1.md"' \
     "D2: 커버리지로 세지 않는 목록을 메모 파일에 쓴다"
   local fv; fv=$(section "$SKILL" '## Final verdict')
-  local final; final=$(awk '$0 == "<!-- final-verdict:begin -->" {on=1; next} $0 == "<!-- final-verdict:end -->" {exit} on' "$SKILL")
-  [ -n "$final" ] && ok "Final verdict: 최종 판정 펜스를 표지로 찾았다" || no "Final verdict: 최종 판정 펜스 표지가 없다"
-  assert_contains "$final" "<<'QG_ARGS_D_<8 hex>'" "Final verdict: 차등 결과 줄을 따옴표 heredoc 자리로 받는다"
-  assert_contains "$final" '"${D_ARGS[@]}"' "Final verdict: 차등 결과 줄을 배열로 넘긴다"
-  assert_not_contains "$final" 'differential.yaml' "Final verdict: 판정 펜스가 차등 사본을 다시 읽지 않는다"
-  assert_not_contains "$final" 'new_failures:' "Final verdict: 판정 펜스가 new_failures: 를 다시 뽑지 않는다"
   assert_contains "$fv" 'cat "$RD/differential.yaml"' "기록 펜스: ## 차등 테스트 에 사본을 그대로 붙인다"
   assert_contains "$fv" 'cat "$RD/differential-not-counted.md"' "기록 펜스: 커버리지 제외 목록을 덧붙인다"
   local memo_in_fence
@@ -169,7 +161,7 @@ case_topic_axis_is_read_from_scope_file() {
   rm -rf "$T"
 }
 
-# AC28 — D3/D4 밖의 조사용 실행은 허용하되 표시하고 판정에 넣지 않는다. kill switch 는 그것도 막는다(R22).
+# D3/D4 밖의 조사용 실행은 허용하되 표시하고 판정에 넣지 않는다. kill switch 는 그것도 막는다(R22).
 case_AC28_investigation_runs_are_marked_and_never_feed_the_verdict() {
   local d2; d2=$(awk '/^## D2 /{f=1;next} f&&/^## /{exit} f' "$REF")
   assert_file_absent "$REF" 'D3/D4 밖에서 스위트를 돌리지 않는다' "조사용 실행 금지 문장이 없다"
@@ -190,7 +182,7 @@ case_AC28_investigation_runs_are_marked_and_never_feed_the_verdict() {
 }
 
 # 한 실행은 한 번 지난다 — 절차 reference 에 반복 · 다시 돌기 낱말이 없고(부재), 절 머리가 반복 표지 없이 선다(양의 짝).
-# 지원 파일(배정의 support 행)의 범위 공시 꼬리 · 영향 테스트 수 · 실행 제외(qg 설계 2026-11-24 §5 · AC19 · D60).
+# 지원 파일(배정의 support 행)의 범위 공시 꼬리 · 영향 테스트 수 · 실행 제외.
 case_disclosure_suffix() {
   local d2 d3 d4 d7 tail_line
   d2=$(section "$REF" '## D2 후보와 배정'); d3=$(section "$REF" '## D3 HEAD 축 실행')
@@ -200,7 +192,7 @@ case_disclosure_suffix() {
   assert_contains "$tail_line" '`support` 행' "disclosure_suffix: 꼬리의 <n> 은 support 행 수다(같은 줄)"
   assert_contains "$tail_line" '0 이면 붙이지 않는다' "disclosure_suffix: 0 이면 꼬리를 붙이지 않는다(같은 줄)"
   assert_contains "$d2" '`<N>` 은 배정 파일의 행 가운데 `support` 행을 뺀 수다' "disclosure_suffix: 영향 테스트 <N> 은 support 행을 뺀 수다"
-  assert_contains "$d2" '분모 `<M>` 은 그대로 `--total` 의 출력이다' "disclosure_suffix: 분모(--total)는 그대로다(D60)"
+  assert_contains "$d2" '분모 `<M>` 은 그대로 `--total` 의 출력이다' "disclosure_suffix: 분모(--total)는 그대로다"
   assert_contains "$d2" '`<unit>\t<runner|unclaimed|support>\t<granularity>`' "disclosure_suffix: 배정 행 꼴이 support 를 싣는다"
   assert_contains "$d3" '배정 파일의 러너마다(unclaimed · support 제외)' "disclosure_suffix: D3 은 support 를 러너로 돌리지 않는다"
   assert_not_contains "$d3" '(unclaimed 제외)' "disclosure_suffix: D3 의 옛 제외 괄호가 없다"
@@ -218,7 +210,7 @@ case_one_pass_vocabulary() {
   done
 }
 
-# ── 공유 스위트 잠금(R7 §4 · AC11 · AC13 · AC31 · AC32) ─────────────────────────────────────────────────
+# ── 공유 스위트 잠금 ─────────────────────────────────────────────────
 OVL_RESULT_HEAD='- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았다 — 결과가 경합일 수 있다('
 # 테스트를 돌리는 `run` 줄은 모두 감싸개를 거친다 — 도출: 절차 문서에서 `run-test-selection.sh" run` 이 든 줄 전부.
 case_run_lines_wrapped() {
@@ -236,12 +228,12 @@ case_run_lines_wrapped() {
   local fences; fences=$(awk '/^```bash$/{f=1;b="";next} f&&/^```$/{f=0; if (b ~ /with-suite-lock/) {n++; if (b !~ /\nRD="\$\{TOP\}\/\.claude\/quality-gates\/<session-id>"\n/) print "no-rd"}; next} f{b=b "\n" $0} END{print n " fences"}' "$REF")
   assert_eq "$fences" "3 fences" "run_lines_wrapped: 감싼 줄이 든 펜스 셋이 모두 RD 를 정한다"
 }
-case_sequential_sentence() {   # AC31
+case_sequential_sentence() {
   assert_contains "$(section "$REF" '## D3 HEAD 축 실행')" '`$RD/suite-lock-path.txt` 가
 있으면 테스트 명령을 나란히 돌리지 않고 하나씩 돌린다 — 러너가 둘이어도 같다.' "sequential_sentence: 잠금 자리가 있으면 하나씩 돌린다 — 러너가 둘이어도"
   assert_contains "$(section "$REF" '## D3 HEAD 축 실행')" '그대로 보인다' "sequential_sentence: 감싸개의 겹침 줄을 그대로 보인다"
 }
-# 러너 둘인 작은 리포에서 D3 펜스를 러너마다 문서 차례대로 돌린다 — 이 실행이 쥔 잠금을 겹침으로 세지 않는다(AC31).
+# 러너 둘인 작은 리포에서 D3 펜스를 러너마다 문서 차례대로 돌린다 — 이 실행이 쥔 잠금을 겹침으로 세지 않는다.
 d3_fence() { awk '$0 == "## D3 HEAD 축 실행" {on=1; next} on && /^## /{exit} on && /^```bash$/{f=1; b=""; next} on && f && /^```$/{f=0; if (b ~ /run-test-selection.sh" run/) {printf "%s", b; exit}; next} on && f {b=b $0 "\n"}' "$REF"; }
 case_two_runners_sequential_no_overlap() {
   local T; T=$(mktemp -d) && [ -d "$T" ] || { no "mktemp 실패"; return; }
@@ -269,7 +261,7 @@ case_two_runners_sequential_no_overlap() {
   assert_eq "$(python3 "$PLUGIN_ROOT/scripts/suite_lock.py" show --lock "$T/locks/lk")" "스위트 잠금: 비어 있음" "two_runners: 끝난 뒤 잠금이 비었다"
   rm -rf "$T"
 }
-# 기록 펜스를 뽑아 겹침 기록 있음 · 없음으로 돌린다 — `## 차등 테스트` 에 겹침 줄이 하나 · 없다(AC13).
+# 기록 펜스를 뽑아 겹침 기록 있음 · 없음으로 돌린다 — `## 차등 테스트` 에 겹침 줄이 하나 · 없다.
 record_fence() { section "$SKILL" '## Final verdict' | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{f=0; if (b ~ /## 판정/) {printf "%s", b; exit}; next} f{b=b $0 "\n"}'; }
 run_record() {   # run_record <디렉토리> <겹침 기록 내용 | -> [절 머리] → 그 디렉토리 result.md 의 그 절(기본 `## 차등 테스트`)을 낸다
   local d="$1" sid=sidrec0001 rd
@@ -307,7 +299,7 @@ case_overlap_line_in_state_file_format() {
   assert_contains "$blk" '괄호 안이 `잠금을 쓸 수 없었다`' "overlap_line_in_sff: 쓸 수 없었던 경우의 괄호 안"
   assert_contains "$blk" '`suite-overlap.txt`' "overlap_line_in_sff: 겹침 줄의 출처는 겹침 기록"
 }
-# 겹침은 알리되 판정을 바꾸지 않는다(AC13). verdict.py 는 겹침 기록을 입력으로 받지 않으므로 verdict.py 를 두 번 돌려
+# 겹침은 알리되 판정을 바꾸지 않는다. verdict.py 는 겹침 기록을 입력으로 받지 않으므로 verdict.py 를 두 번 돌려
 # 견주는 것은 실패할 수 없다 — 대신 겹침 기록이 판정에 닿을 수 있는 길 셋을 막는다:
 #   (1) 기록 펜스를 겹침 기록 있음 · 없음으로 돌려 `## 판정` 절이 같다(겹침 줄은 `## 차등 테스트` 에만 붙는다)
 #   (2) 판정 펜스(final-verdict 표지 사이)와 D5 펜스(차등 결과 줄을 내는 펜스)가 겹침 기록을 이름으로 들지 않는다
@@ -332,7 +324,7 @@ case_verdict_unchanged_with_overlap() {
   assert_eq "$readers" "scripts/review-diff.sh scripts/with-suite-lock.sh " "verdict_unchanged_with_overlap: scripts/ 아래 전부에서 겹침 기록을 아는 파일은 감싸개(쓴다)와 리뷰 diff 의 상태 파일 거르기뿐이다 — 판정 · 합성 스크립트는 읽지 않는다"
   rm -rf "$T"
 }
-# 앞 실행이 남긴 겹침 기록은 다음 실행의 P2 가 지운다 · 잠금 자리 파일은 setup 이 다시 쓴다(AC32 · AC11).
+# 앞 실행이 남긴 겹침 기록은 다음 실행의 P2 가 지운다 · 잠금 자리 파일은 setup 이 다시 쓴다.
 case_stale_overlap_cleared() {
   local T; T=$(mktemp -d) && [ -d "$T" ] || { no "mktemp 실패"; return; }
   local SID=sidstale001 P2F
@@ -359,7 +351,7 @@ case_stale_overlap_cleared() {
 
 for c in case_AC28_investigation_runs_are_marked_and_never_feed_the_verdict \
          case_R18_failed_pairing_routes_to_error_axis case_R22_orchestrator_honors_kill_switch \
-         case_R24_differential_line_comes_from_the_machine case_R24_final_verdict_takes_the_differential_line \
+         case_R24_differential_line_comes_from_the_machine case_differential_copy_and_record_fence \
          case_R6_memo_drop_after_record_before_publish case_skill_section_wires_the_reference \
          case_reference_steps_are_d0_to_d8 case_topic_path_wiring case_topic_axis_is_read_from_scope_file case_one_pass_vocabulary \
          case_run_lines_wrapped case_sequential_sentence case_two_runners_sequential_no_overlap \

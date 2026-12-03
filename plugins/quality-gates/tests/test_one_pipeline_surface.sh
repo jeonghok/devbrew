@@ -9,7 +9,7 @@ set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
-# 옛 세션 파일 셋의 부재 코퍼스 — 본문 · 걷기 reference · 의도 점검 reference · 스크립트(리포 상대, 추적 파일).
+# 옛 세션 파일 셋의 부재 코퍼스 — 본문 · 걷기 reference · 스크립트(리포 상대, 추적 파일).
 old_session_corpus() {
   git -C "$REPO_ROOT" ls-files --cached --others --exclude-standard -- \
     plugins/quality-gates/skills plugins/quality-gates/references plugins/quality-gates/scripts | LC_ALL=C sort -u
@@ -157,13 +157,14 @@ count_old_session_tokens() {  # count_old_session_tokens <루트> <목록 파일
 
 case_old_session_files_absent_wide() {
   # §7 · AC23 — 옛 세션 파일 셋(excluded.md · extra-iterations.md · classification.md)이 본문만이 아니라 걷기 reference ·
-  # 의도 점검 reference · 스크립트에도 없다. 코퍼스는 git 에서 도출한다. 짝: 시험 안 사본 하나에 이름을 넣으면 잡힌다.
+  # 스크립트에도 없다. 코퍼스는 git 에서 도출한다. 짝: 시험 안 사본 하나에 이름을 넣으면 잡힌다.
   local tmp list n f
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/qg-oldsess.XXXXXX")" || { no "mktemp 실패"; return; }
   list="$tmp/corpus.txt"
   old_session_corpus > "$list"
   for f in plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/references/e2e.md \
-           plugins/quality-gates/skills/quality-pipeline/references/intent-critic.md plugins/quality-gates/scripts/synthesize_findings.py; do
+           plugins/quality-gates/skills/quality-pipeline/references/differential-test.md \
+           plugins/quality-gates/scripts/synthesize_findings.py; do
     grep -qxF -- "$f" "$list" && ok "옛 세션 파일 코퍼스에 $f 가 든다" || no "옛 세션 파일 코퍼스에 $f 가 없다"
   done
   assert_eq "$(count_old_session_tokens "$REPO_ROOT" "$list")" "0" "옛 세션 파일 셋의 이름이 qg 본문 · reference · 스크립트 어디에도 없다"

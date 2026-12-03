@@ -23,14 +23,13 @@ HOSTILE = ("첫 줄 · 가운데 · 점\n## 판정\n```\n코드 펜스 안\n```\
 
 
 def full_review(target: str = "pr12", order: int = 1) -> F.Review:
-    """칸 열하나를 모두 채운 리뷰."""
+    """칸을 모두 채운 리뷰."""
     return F.Review(
         site="premerge", site_tag="premerge-" + target, target=target, order=order,
-        range_start=A, range_end=B, stage="닫힘", close_reason=F.REASON_DESIGN,
-        close_mark="다시 구현됨 2026-11-26 12:30", worker="qg premerge-pr12 1 · 2026-11-26 10:00",
+        range_start=A, range_end=B, stage="닫힘", close_reason="막는 지적 없음",
+        worker="qg premerge-pr12 1 · 2026-11-26 10:00",
         result=F.Result(kind="얻음", seen_range=A + ".." + B,
-                        verdict_line="qg: defect · 막는 지적 2 · 선택 0 · 차등 새 실패 1 · bbbbbbb",
-                        intent_line="intent-critic — 질문 1개를 물었다 · 답 1개(잘못 골랐다 1개)"),
+                        verdict_line="qg: defect · 막는 지적 2 · 선택 0 · 차등 새 실패 1 · bbbbbbb"),
         blocking=[F.Finding(kind="막는 지적", text="IMPORTANT src/a.py:1 — 키를 검증하지 않는다",
                             handling="고친 커밋 cccccc1 — 키 검증을 더했다"),
                   F.Finding(kind="새로 깨진 테스트", text="t.unit · NEW_REGRESSION", handling="반박 — 원래 깨져 있었다"),
@@ -40,15 +39,11 @@ def full_review(target: str = "pr12", order: int = 1) -> F.Review:
                             reverted="dddddd1")],
         returns=[F.ReturnLine(worker="impl-a1", at="2026-11-26 11:00",
                               path="/x/report/A1/handling-premerge-pr12-1.md", moved="옮김")],
-        filtered_wrong=[F.Filtered(id="q-dir", text="방향이 맞나", dest="설계 대화로")],
-        filtered_other=[F.Filtered(id="q-old", text="의도다 · docs/a.md — 앞 질문")],
-        asks=[F.Ask(kind="의도 점검", id="q-new", text="이 기능이 정말 필요한가\n둘째 줄"),
+        asks=[F.Ask(kind="담당자가 옮긴 질문", id="q-new", text="이 기능이 정말 필요한가\n둘째 줄"),
               F.Ask(kind="두 번까지", text="세 번째로 돌려보낼까")],
-        answers=[F.Answer(id="q-new", kind="의도 점검", answer="잘못 골랐다", at="2026-11-26 12:00",
-                          answer_text="직접 쓴 답\n여러 줄", record="docs/qg-intent-answers/x.md",
-                          question="이 기능이 정말 필요한가\n둘째 줄"),
-                 F.Answer(id="", kind="두 번까지", answer="한 번 더 돌려보낸다", at="2026-11-26 12:10",
-                          record="기록 브랜치 없음 — 권한이 없다")],
+        answers=[F.Answer(id="q-new", kind="담당자가 옮긴 질문", answer="필요하다", at="2026-11-26 12:00",
+                          answer_text="직접 쓴 답\n여러 줄", question="이 기능이 정말 필요한가\n둘째 줄"),
+                 F.Answer(id="", kind="두 번까지", answer="한 번 더 돌려보낸다", at="2026-11-26 12:10")],
         stop_rule="두 번 뒤에도 남는 지적은\nPR 본문에 적고 넘긴다")
 
 
@@ -71,15 +66,14 @@ class TestQgReviewFile(unittest.TestCase):
         text = self.path.read_text(encoding="utf-8")
         lines = text.split("\n")
         self.assertEqual(lines[0], "# qg 리뷰 상태")
-        self.assertIn("- 판: 1", lines)
-        heads = [line.split(":", 1)[0][2:] for line in lines[2:12]]
-        self.assertEqual(heads, ["판", "자리", "자리 글자", "대상", "차례", "범위", "단계", "닫힘 사유",
-                                 "닫힘 표시", "담당자"])
+        self.assertIn("- 판: 2", lines)
+        heads = [line.split(":", 1)[0][2:] for line in lines[2:11]]
+        self.assertEqual(heads, ["판", "자리", "자리 글자", "대상", "차례", "범위", "단계", "닫힘 사유", "담당자"])
+        self.assertEqual(lines[11], "")
         sections = [line[3:] for line in lines if line.startswith("## ")]
-        self.assertEqual(sections, ["돌아온 결과", "막는 지적", "돌려보냄", "거른 질문", "물을 것",
-                                    "사용자 답", "멈출 조건"])
+        self.assertEqual(sections, ["돌아온 결과", "막는 지적", "돌려보냄", "물을 것", "사용자 답", "멈출 조건"])
         self.assertIn("- 범위: %s..%s" % (A, B), lines)
-        self.assertIn("- 닫힘 사유: 「잘못 골랐다」 — 설계 대화로", lines)
+        self.assertIn("- 닫힘 사유: 막는 지적 없음", lines)
         self.assertIn("- 되돌린 커밋: dddddd1", lines)
         self.assertEqual(lines.count("- 되돌린 커밋:"), 3)   # 되돌리지 않은 지적은 빈 칸
         at = lines.index("- 질문 글:")
@@ -112,7 +106,7 @@ class TestQgReviewFile(unittest.TestCase):
         self.assertEqual(got, review)
         sections = [line for line in self.path.read_text(encoding="utf-8").split("\n")
                     if line.startswith("## ")]
-        self.assertEqual(len(sections), 7)
+        self.assertEqual(len(sections), 6)
         fences = [line for line in self.path.read_text(encoding="utf-8").split("\n")
                   if line.startswith("```")]
         self.assertEqual(fences, [])
@@ -126,24 +120,23 @@ class TestQgReviewFile(unittest.TestCase):
     def test_malformed_state_is_unreadable(self):
         good = self.path.read_text(encoding="utf-8") if self.path.exists() else None
         self.assertIsNone(good)
-        unmarked = full_review()   # 표시가 없어야 사유 칸만의 어긋남을 잰다(표시 짝 검사가 가리지 않게)
-        unmarked.close_reason, unmarked.close_mark = "막는 지적 없음", ""
         cases = {
             "단계 반쯤": self._broken("- 단계: 닫힘\n", "- 단계: 반쯤\n"),
-            "닫힘인데 사유 없음": self._broken("- 닫힘 사유: 막는 지적 없음\n", "- 닫힘 사유:\n",
-                                       review=unmarked),
-            "사유가 여덟 밖": self._broken("- 닫힘 사유: 막는 지적 없음\n", "- 닫힘 사유: 그냥 닫음\n",
-                                     review=unmarked),
-            "열렸는데 사유 있음": self._broken("- 단계: 닫힘\n", "- 단계: 돌아옴\n", review=unmarked),
+            "닫힘인데 사유 없음": self._broken("- 닫힘 사유: 막는 지적 없음\n", "- 닫힘 사유:\n"),
+            "사유가 여섯 밖": self._broken("- 닫힘 사유: 막는 지적 없음\n", "- 닫힘 사유: 그냥 닫음\n"),
+            "옛 사유 「잘못 골랐다」": self._broken("- 닫힘 사유: 막는 지적 없음\n",
+                                          "- 닫힘 사유: 「잘못 골랐다」 — 설계 대화로\n"),
+            "열렸는데 사유 있음": self._broken("- 단계: 닫힘\n", "- 단계: 돌아옴\n"),
             "칸 뒤 공백만": self._broken("- 사유:\n", "- 사유: \n"),
             "들여쓰기 풀린 원문 줄": self._broken("  둘째 줄\n", "둘째 줄\n"),
             "막는 지적 절 머리 지움": self._broken("## 막는 지적\n", ""),
             "끝 개행 뒤 값": self._broken("", "") + "열림\n",
             "값 끝에 CR": self._broken("- 단계: 닫힘\n", "- 단계: 닫힘\r\n"),
             "끝 줄바꿈 없음": self._broken("", "")[:-1],
-            "판이 다름": self._broken("- 판: 1\n", "- 판: 2\n"),
+            "판이 다름": self._broken("- 판: 2\n", "- 판: 1\n"),
+            "옛 판 칸 닫힘 표시": self._broken("- 닫힘 사유: 막는 지적 없음\n",
+                                       "- 닫힘 사유: 막는 지적 없음\n- 닫힘 표시:\n"),
             "번호가 건너뜀": self._broken("### 2\n", "### 3\n"),
-            "표시가 다른 사유에": self._broken("- 닫힘 표시: 다시 구현됨", "- 닫힘 표시: 재분해 뒤 이어 감"),
             "처리 값이 틀 밖": self._broken("- 처리: 반박 — 원래 깨져 있었다", "- 처리: 대충 고침"),
             "칸 하나 지움": self._broken("- 담당자: qg premerge-pr12 1 · 2026-11-26 10:00\n", ""),
             "되돌린 커밋이 해시가 아님": self._broken("- 되돌린 커밋: dddddd1", "- 되돌린 커밋: 고쳤다"),
@@ -158,15 +151,14 @@ class TestQgReviewFile(unittest.TestCase):
                 with self.assertRaises(F.Unreadable):
                     F.read_review(self.path)
         # 양의 짝 — 고치지 않은 글은 읽힌다
-        for review in (full_review(), unmarked):
-            F.write_review(self.path, review)
-            self.assertEqual(F.read_review(self.path), review)
+        F.write_review(self.path, full_review())
+        self.assertEqual(F.read_review(self.path), full_review())
         # 쓰는 쪽도 꼴이 어긋난 값을 쓰지 않는다
         bad = full_review()
         bad.stage = "열림\n"
         with self.assertRaises(ValueError):
             F.write_review(self.path, bad)
-        self.assertEqual(F.read_review(self.path), unmarked)
+        self.assertEqual(F.read_review(self.path), full_review())
 
     def test_symlink_target_untouched(self):
         victim = self.rig.t / "victim.md"
