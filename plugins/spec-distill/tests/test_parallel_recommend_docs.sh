@@ -60,8 +60,8 @@ once_in "man 1" "$(man 1)" '병렬 판단 신호다 — 작업 목록에 넣지 
 # --- AC6 병렬 질문 ---
 C3="$(cyc 3)"
 once_in "cyc 3" "$C3" '<B…> 의 구현을 <A> 구현과 겹칠까?'
-once_in "cyc 3" "$C3" '「병렬 (권장)」(얻음: <B…> 구현이 계획이 끝나는 대로'
-once_in "cyc 3" "$C3" '「차례로」(얻음: <B…> 의 설계 · 계획은 그대로 가고 <A> 가 머지된 뒤'
+once_in "cyc 3" "$C3" '「병렬 (권장)」(얻음: <B…> 구현이 계획이 끝나는 대로 <A> 구현과 함께 돈다'
+once_in "cyc 3" "$C3" '「차례로」(얻음: <B…> 의 설계 · 계획은 그대로 가고 <A> 가 머지된 뒤 구현을 시작해'
 once_in "cyc 3" "$C3" '짝 조건이 없어도'
 once_in "man 3" "$(man 3)" '(「병렬 (권장)」 · 「차례로」)이 둘째 질문으로'
 once_in "cyc 2" "$(cyc 2)" 'conducting-step-3.md` 의 병렬 질문은 소식이 아니다'
@@ -88,10 +88,10 @@ assert_not_contains "$C3SEQ" '병렬 질문을 다시 붙여 묻는다' "「차�
 assert_not_contains "$C3PAR" '그 줄들의 A 를 들어' "병렬 질문에 「차례로」 확인 쪽 뒤 절반이 섞이지 않는다"
 assert_eq "$(count "$C3" '가장 아래 줄')" "2" "가장 아래 줄은 동률 규칙 안에만 있다(옛 순서가 남지 않는다)"
 once_in "cyc 3" "$C3" '「지난 답: <선택지>(준비 에픽 <…>)」'
-once_in "cyc 3" "$C3" '하나라도 들어왔을 때만 다시 묻는다'
+once_in "cyc 3" "$C3" '지난 답에 없던 에픽이 하나라도 들어왔을 때만 다시 묻는다'
 once_in "cyc 3" "$C3" '승인을 골랐을 때만'
 once_in "cyc 3" "$C3" '「수정 필요」 · 「멈춤」 이면 병렬 답은 버리고'
-once_in "man 3" "$(man 3)" '승인을 골랐을 때만 적는다'
+once_in "man 3" "$(man 3)" '그 불릿대로 하고, 승인을 골랐을 때만 적는다'
 assert_eq "$(printf '%s\n' "$C3" | grep -F -- '- 병렬 질문:' | grep -cF '같은 세션')" "0" "병렬 질문 불릿에 같은 세션 제한 없음"
 assert_eq "$(printf '%s\n' "$C3" | grep -cF -- '- 병렬 질문:')" "1" "병렬 질문 불릿 하나"
 
@@ -121,9 +121,9 @@ once_in "cyc 3" "$(cyc 3)" '승인 질문 하나 — 같은 호출의 둘째 질
 # --- AC14 조사 자리 ---
 HAND_LINE="$(awk -v m='**에픽 넘김 줄**' '$0==m{f=1;next} f&&NF{print;exit}' "$EH")"
 once_in "넘김 줄" "$HAND_LINE" '꼼꼼히 조사해 ## 있는 것 검토 절에 적는다'
-once_in "넘김 줄" "$HAND_LINE" '예약한 파일을 고쳐야 한다고 보이면 재분해 신호'
+once_in "넘김 줄" "$HAND_LINE" '다른 에픽이 예약한 파일을 고쳐야 한다고 보이면 재분해 신호로 보고한다'
 PLAN_SEC="$(awk '$0=="### 계획 agent"{f=1;next} f&&/^### /{exit} f' "$(dirname "$CD")/conductor-dispatch.md")"
-once_in "계획 agent 틀" "$PLAN_SEC" '가벼운 다시 확인이다 — 설계문서가 근거로 든 자리가 지금 코드에서도 그런지 보고, 달라졌으면 멈춰'
+once_in "계획 agent 틀" "$PLAN_SEC" '계획의 첫 과제는 가벼운 다시 확인이다 — 설계문서가 근거로 든 자리가 지금 코드에서도 그런지 보고, 달라졌으면 멈춰'
 once_in "cyc 3" "$(cyc 3)" '설계 전 조사는 꼼꼼히('
 once_in "cyc 3" "$(cyc 3)" '계획의 첫 과제는 가벼운 다시 확인이다('
 
