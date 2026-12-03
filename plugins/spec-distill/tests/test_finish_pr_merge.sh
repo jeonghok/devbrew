@@ -90,6 +90,7 @@ after_has '꼴을 알 수 없으면 압축 꼴'
 after_has '그만두라고 한 턴과 다른 일을 시킨 턴에는 꼴과 무관하게 부르지 않는다'
 after_has '판결만 물은 턴은 다른 일이 아니다'
 after_has '부르지 못하면 사유 한 줄'
+after_has '위치(git 작업 트리 루트의 절대경로)'   # 로드맵 잡기 표면에서 「위치」 의 뜻(정본 위치 공시)
 lacks '언제나 지휘자를 부르는 명령 줄'      # 옛 「언제나 멈춘다」 로 돌아가지 않는다(양성 짝: 위 after_has)
 # 3 걸음 — 기다림 줄에 꼴을 남기고, 판결은 「머지 뒤」 대로 잇는다
 assert_contains "$STEP3" '머지 뒤 꼴:' "3 걸음: 기다림 줄에 정한 꼴을 덧붙인다"
@@ -101,6 +102,7 @@ assert_not_contains "$STEP3" '판결 줄이 이미 있으면 그 판결대로 �
 SKP="$(awk '$0=="`/spec-distill:epic-conductor <roadmap-path>`"{f=1;next} f&&NF{print;exit}' "$RDS")"
 assert_contains "$SKP" '경로에 공백이 있으면' "지휘자 줄 블록: 부르지 못하는 갈래 문장이 그대로다(아래 칸의 양성 짝)"
 assert_contains "$SKP" '이어 가는 꼴에서는 이 줄을 보이지 않고' "지휘자 줄 블록: 이어 가는 꼴은 줄 대신 지휘자를 부른다"
+assert_contains "$SKP" '머지가 확인되고 원격을 받은 턴에만이다' "지휘자 줄 블록: 부르는 것은 머지가 확인되고 원격을 받은 턴뿐이다"
 # 로드맵 잡기 글에 정본 경로가 없다 — 있으면 채택자 도출이 로드맵 잡기를 채택자로 끌어들인다(양성 짝: 위 AFTER · SKP 단언)
 assert_not_contains "$(cat "$PR")" 'proceed-gate' "pr-merge.md: 정본 파일 경로가 없다"
 assert_not_contains "$(cat "$RDS")" 'proceed-gate' "roadmap-draft SKILL.md: 정본 파일 경로가 없다"
