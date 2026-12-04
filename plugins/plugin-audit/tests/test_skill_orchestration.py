@@ -9,7 +9,7 @@ SKILL = PLUGIN / "skills" / "plugin-audit" / "SKILL.md"
 _BUGGY_ARTIFACTS_DIR_FORM = re.compile(r'--artifacts\s+"?\$RUN_DIR/?"?(\s|$)')
 # 각 불변식 = body-unique 문구 (헤더-satisfiable 금지)
 INVARIANTS = [
-    "AskUserQuestion",                                    # 축 고르기 질문(범위)
+    "AskUserQuestion",                                     # 축 고르기 질문(범위)
     "check-law2.py",                                        # pre-0 정적 게이트
     "check-no-verdict-injection.py",                       # B
     "check-plugin-structure.sh",                           # E
