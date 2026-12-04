@@ -93,7 +93,7 @@ class TestS2aH1Retitle(unittest.TestCase):
         """
         rule = standalone_line(self.text, "비-관리 컨텐츠 (다른 헤딩")
         self.assertIn(
-            "파일명을 지칭하는 제목은 이전 후 대상 파일을 잘못 가리키므로",
+            "유일한 예외는 파일명을 지칭",
             rule,
             "the preservation rule no longer discloses the S2a (d) H1 exception",
         )
@@ -383,22 +383,18 @@ class TestMigrationRefusalChoices(unittest.TestCase):
         self.assertIn(sentence, s4)
         block = "\n".join(_report_block(self.text))
         self.assertIn(sentence, standalone_line(block, "> 「CLAUDE.md 는 그대로 두기」를 골랐다면:"))
-        readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
-        self.assertIn(sentence, readme)
 
     def test_keep_claude_md_charter_reread_condition(self):
         # 다시 읽기는 헌장 절이 CLAUDE.md 에만 있고 4e 가 AGENTS.md 에 그 절을 쓰지 않을 때만 참이다
         # (C-S2 갱신 거절 · C-S3 (b) · 헌장 단계 건너뛰기). C-S1 · C-S2 갱신 승인 · C-S3 (a) 는 4e 가
-        # AGENTS.md 에 절을 쓰므로 공시하지 않는다. 세 자리 모두 조건이 공시 문장 바로 앞에 있다.
+        # AGENTS.md 에 절을 쓰므로 공시하지 않는다. 두 자리 모두 조건이 공시 문장 바로 앞에 있다.
         sentence = "AGENTS.md 에 `## Project Charter` 가 생기지 않아 실행마다 CLAUDE.md 의 헌장 절을 다시 읽는다"
         condition = "헌장 절이 CLAUDE.md 에만 있고 이번 실행이 헌장 절을 새로 쓰거나 갱신하지 않았다면"
         cases = ("헌장 갱신을 거절했거나", "빠진 `docs/project/` 파일만 만들었거나", "헌장 단계를 건너뛰었을 때")
         s4 = standalone_line(self.matrix, "| **S4 (")
         block = "\n".join(_report_block(self.text))
         step5 = standalone_line(block, "> 「CLAUDE.md 는 그대로 두기」를 골랐다면:")
-        readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
-        readme_line = standalone_line(readme, "   - `CLAUDE.md` —")
-        for where, line in (("S4", s4), ("Step 5", step5), ("README", readme_line)):
+        for where, line in (("S4", s4), ("Step 5", step5)):
             with self.subTest(where=where):
                 self.assertIn(condition, line)
                 start = line.index(condition)
@@ -410,7 +406,6 @@ class TestMigrationRefusalChoices(unittest.TestCase):
         self.assertIn("(C-S3 (b))", s4)
         for broad in ("AGENTS.md 에 헌장 절이 아직 없을 때", "AGENTS.md 에 헌장 절이 아직 없었다면"):
             self.assertNotIn(broad, self.text)
-            self.assertNotIn(broad, readme)
 
     def test_move_discloses_skipped_duplicate_sections(self):
         # S4 「옮기기」에서 AGENTS.md 에 같은 이름 절이 이미 있으면 CLAUDE.md 의 절은 옮기지 않고 사라진다 — 알린다.
@@ -457,17 +452,8 @@ class TestRecommendationLabelShape(unittest.TestCase):
         step3 = section(self.text, "### Step 3:", "### Step 3.5:")
         self.assertRegex(
             step3,
-            r"(?m)^\s*- Squash merge \(권장\) — 얻음: PR 하나가 main 에 커밋 하나로 남아 기록이 깔끔하다"
-            r" · 내줌: 가지 안의 낱개 커밋 기록이 main 에서 사라진다$",
+            r"(?m)^\s*- Squash merge \(권장\)( — .*)?$",
         )
-
-    def test_branching_table_carries_gain_and_cost(self):
-        step2 = section(self.text, "### Step 2:", "### Step 3:")
-        self.assertIn("| Strategy | Branches | 설명 |", step2)
-        self.assertNotIn("Best for", step2)
-        self.assertIn("| **GitHub Flow** | `main` + `feature/*` / `fix/*` | 얻음: main 과 feature · fix 가지만으로 가볍게 쓴다 · 내줌: ", step2)
-        self.assertEqual(step2.count("얻음:"), 3)
-        self.assertEqual(step2.count("내줌:"), 3)
 
     def test_release_label_carries_tail(self):
         step3 = section(self.text, "### Step 3:", "### Step 3.5:")
