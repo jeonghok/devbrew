@@ -201,7 +201,7 @@ next_phase: superpowers:writing-plans
 - **글자를 무는 확인을 정리한다.** 얻음 · 내줌 · 「(권장)」 글자를 가진 테스트 · 도구 파일은 66개다(2026-12-03 셈). 갈래마다 하는 일은 「지울 테스트」 절의 표다.
 - **남기는 확인.** 라벨을 글자로 읽는 동작(`test_human_lines.py` · `test_human_judge.py` · `test_human_record.sh` · `test_session_record.py` · `test_qg_review_state.py` · `fixtures/team_repo.sh`)과, 같은 글자를 다른 뜻으로 쓰는 파일(qg 리뷰 결과 종류 「얻음」 등 다섯)은 고치지 않는다.
 - **E1 이 넘긴 것.** `shared/tests/test_plain_language_block.sh` 에 남은 지침 문장 확인 가운데 §1 이 뺀 문장을 무는 것(추천 · 예외 · 예시)을 지운다. `shared/tests/test_window_phrases.sh` 의 얻음 · 내줌 문장 확인도 같다.
-- 새 문장을 무는 확인은 만들지 않는다 — 예외는 「테스트할 자리」 의 보안 갈래 둘이다.
+- 새 문장을 무는 확인은 만들지 않는다 — 예외는 「테스트할 자리」 의 보안 갈래 셋이다.
 
 ### §8 측정 도구
 
@@ -307,6 +307,7 @@ next_phase: superpowers:writing-plans
 | `measure_questions.py` 의 요약 | 남은 값(창 밖 문구 · 추천이 있는 것 · 리뷰 결정 · 「전문」 줄)이 지금과 같다 | 잡는 것: 항목을 지우며 다른 값이 깨짐 | `tools/plain-language/test_measure_questions.py` |
 | 진입 단계의 끄는 스위치 질문 9곳(보안 갈래) | 질문 문장 · 선택지 둘(계속한다 → 멈춘다) · 「추천을 달지 않는다」 구절이 글자 그대로 한 줄에 있다 | 잡는 것: 알림 문장이나 선택지가 바뀜 · 추천이 붙음 / 못 잡는 것: 모델이 쓰는 설명 | `shared/tests/test_switch_tables.sh` |
 | `relay-checker.md` 의 볼 것(보안 갈래 — 리뷰어 정의의 규칙) | 「역할 파일 문장」 표의 새 문장이 글자 그대로 있다 | 잡는 것: 대조 규칙이 빠지거나 풀림 | `plugins/spec-distill/tests/test_epic_conductor_skill.sh` |
+| e2e 실행 승인 질문(보안 갈래 — 이 컴퓨터에서 명령을 실행하는 승인) | `quality-gates/references/e2e.md` 의 「추천을 달지 않는다 — 고르는 것이 곧 이 컴퓨터에서 명령을 실행해도 된다는 승인이다」 가 글자 그대로 한 번 있고 그 질문 절에 「(권장)」 꼬리가 없다. 지울 질문 자리 목록에서 옮겨 온 확인이다 | 잡는 것: 그 문장이 빠지거나 바뀜 · 추천이 붙음 / 못 잡는 것: 모델이 쓰는 설명 | `plugins/quality-gates/tests/test_e2e_docs.sh` |
 
 - skill 글의 새 문장과 지운 문장을 무는 확인은 만들지 않는다.
 - 설치본에서 질문이 실제로 어떻게 뜨는지는 Verification Plan 의 손 확인이 본다.
@@ -317,7 +318,7 @@ next_phase: superpowers:writing-plans
 
 | 테스트 | 판정 | 지키던 것 | 겹침 상대를 열어 봤는가 | 보안 확인이 섞였는가 |
 |---|---|---|---|---|
-| `shared/tests/ask_recommendation.py` · `test_ask_recommendation.sh` · `fixtures/ask-sites.tsv` · `fixtures/ask_recommendation/`(셋) | 지우기 — 동작이 사라져 지킬 문장이 없다 | 질문 자리마다 추천 꼬리 · 지시 문장 · 떼기 문장 · 「추천을 달지 않는다」 의 꼴 · 얻음 내줌 개수 | 옮길 상대가 없다(선례 `docs/removed-tests.md` 의 PR #372 줄) | 섞이지 않았다 |
+| `shared/tests/ask_recommendation.py` · `test_ask_recommendation.sh` · `fixtures/ask-sites.tsv` · `fixtures/ask_recommendation/`(셋) | 지우기 — 동작이 사라져 지킬 문장이 없다 | 질문 자리마다 추천 꼬리 · 지시 문장 · 떼기 문장 · 「추천을 달지 않는다」 의 꼴 · 얻음 내줌 개수 | 옮길 상대가 없다(선례 `docs/removed-tests.md` 의 PR #372 줄) | 섞였다 — 질문 자리 목록에 보안 갈래 행이 있다. 끄는 스위치 질문 9곳의 행은 `shared/tests/test_switch_tables.sh` 가 같은 구절을 글자 그대로 물어 겹침으로 지운다. e2e 실행 승인 질문의 행은 다른 확인이 없어 `plugins/quality-gates/tests/test_e2e_docs.sh` 로 옮긴다(「테스트할 자리」) |
 | 위 장치를 부르는 줄 — `test_conducting_lock_targets.sh` · `test_framing_review_contract.sh` · `test_qg_review_reference.sh` · `test_request_framing_open.sh` | 지우기 — 부를 대상이 없다 | 위와 같다 | 위와 같다 | `test_framing_review_contract.sh` 의 다른 확인은 건드리지 않는다 — 계획이 줄 범위로 가른다 |
 | 규칙 문장을 무는 확인 — `test_plain_language_block.sh`(추천 · 예외 · 예시) · `test_window_phrases.sh` · `test_docreview_round_gate_split.sh` · `test_conducting_interview_stage.sh` · `test_plain_gate_templates.sh` · `test_request_framing_open.sh` · `test_end_gates.sh` · `test_review_handoff_order.sh` · `test_qg_review_reference.sh` · `project-init/tests/test_command_contract.py` | 지우기 — 문장이 사라진다 | 공통 지침과 skill 글에 추천 표시 · 얻음 내줌 규칙 문장이 있다 | 옮길 상대가 없다 | 계획이 파일마다 줄 범위로 가른다. 보안 갈래에 드는 줄은 지우지 않고 사용자에게 올린다 |
 | 질문 자리의 라벨 · 설명 글자를 무는 확인 — `plugin-audit/tests/test_skill_orchestration.py` · `quality-gates/tests/test_critiquing_artifacts_skill.sh` · `spec-distill/tests/` 의 15개 | 줄이기 — 선택지 이름과 순서를 무는 부분은 두고 「(권장)」 · 설명 글자를 무는 부분만 뺀다 | 그 질문에 그 이름의 선택지가 있고 그 설명 문장이 있다 | 이름 확인은 같은 파일에 남는다 | 섞이지 않았다 — 계획이 파일마다 확인한다. 보안 갈래에 드는 줄이 나오면 아래 행처럼 고친다 |
