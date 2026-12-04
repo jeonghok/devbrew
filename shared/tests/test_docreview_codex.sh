@@ -48,10 +48,10 @@ BRIEFPROF="$REPO_ROOT/plugins/spec-distill/references/docreview-profiles/brief.m
 HOST_PLUGIN_ROOT="$REPO_ROOT/plugins/spec-distill"
 
 TMPD="$(mktemp -d -t docreview-codex-lock-XXXXXX)" || exit 1
-mkdir -p "$FX/binstub"
-ln -sf "$FX/codex-stub.sh" "$FX/binstub/codex"
-trap 'rm -rf "$TMPD" "$FX/binstub"' EXIT
-export PATH="$FX/binstub:$PATH"
+mkdir -p "$TMPD/binstub"
+ln -sf "$FX/codex-stub.sh" "$TMPD/binstub/codex"
+trap 'rm -rf "$TMPD"' EXIT
+export PATH="$TMPD/binstub:$PATH"
 
 # ── 성공 경로 — design-doc 프로필(web: false) ────────────────────────────────
 DOCREVIEW_CODEX_ARGV_FILE="$TMPD/argv.txt" CLAUDE_PLUGIN_ROOT="$HOST_PLUGIN_ROOT" \
