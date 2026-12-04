@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# spec-distill — 인터뷰 월클락 제거 회귀 락 (v0.17.0).
+# spec-distill — 인터뷰 월클락 제거 회귀 락.
 # Run: bash plugins/spec-distill/tests/test_no_wall_clock.sh
 # 월클락 토큰이 라이브 surface(README + SKILL + 참조)로 되살아나지 않음을 보장.
 # CHANGELOG는 history 보존이라 스캔 제외(과거 Removed 엔트리가 정당하게 "wall-clock" 언급).
