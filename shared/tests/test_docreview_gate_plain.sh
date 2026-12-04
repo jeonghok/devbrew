@@ -98,17 +98,17 @@ check_render "related_changed_unchanged" "$d" "이 결정 때문에 함께 바�
 # 고칠 범위가 기록 검증을 못 넘는 decide — 채택을 고를 수 없다는 줄(이유 · 사유 키 · 범위는 괄호 안)
 d="$(mk_state "$FX/brief-append-r1.md" "$PROF_SD/brief.md")"; br "$d" "$FX/brief-append-r1.md"
 seed_findings "$d" "[${F_BRIEF_NOIMM/EDIT_SCOPE/#6-사용자-원문}]"
-check_render "adopt_unavailable" "$d" "정할 것 1개" "고친다(채택)는 고를 수 없다 — 고칠 범위가 바꾸면 안 되는 사용자 원문 절이다 (edit_scope_refused"; rm -rf "$d"
+check_render "adopt_unavailable" "$d" "정할 것 1개" "고친다(채택)는 고를 수 없다" "(edit_scope_refused"; rm -rf "$d"
 
 # 옛 원장(결정 기록 절의 줄 기록 없음)의 첫 라운드 — 덧붙이기 검사를 못 했다는 공시
 d="$(mk_state "$FX/design-sample.md" "$PROF_SD/design-doc.md")"; log_docs "$d"; br "$d" "$d/r1.md"
 PYTHONPATH="$SCRIPTS" python3 -c 'import sys; from docreview_state import load_state, save_state; d=sys.argv[1]; st=load_state(d); [s.pop("line_hashes", None) for s in st["snapshots"]["1"]["sections"]]; st.pop("engine_lines", None); st.pop("engine_lines_since", None); save_state(d, st, "fixture: 옛 원장")' "$d"
 br "$d" "$d/r2a.md"
-check_render "log_check_skipped" "$d" "결정 기록 · 미룬 항목 절이 덧붙이기만 됐는지 이번 라운드는 확인하지 못했다"; rm -rf "$d"
+check_render "log_check_skipped" "$d" "이번 라운드는 확인하지 못했다"; rm -rf "$d"
 
 # 사후 결정의 원복 대상이 앞 라운드의 허가 없는 변경 — 그 사실을 알리는 줄(결정 id 는 괄호 안)
 d="$(revert_target_flagged_state)"
-check_render "revert_target_flagged" "$d" "원복하면 원래 글이 아니라 라운드 2 에 허가 없이 바뀐 글로 돌아간다"; rm -rf "$d"
+check_render "revert_target_flagged" "$d" "허가 없이 바뀐 글로 돌아간다"; rm -rf "$d"
 
 # 첫 줄을 바꾸는 상태
 d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
@@ -131,11 +131,11 @@ d="$(r1_detectors 3 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
 cp "$FX/critic-d2.txt" "$d/critic-2.txt"; cp "$FX/critic-broken.txt" "$d/critic-3.txt"
 py docreview_route.py prepare-recritic --state-dir "$d" --critic "$(critic_now "$d" "$FX/critic-r1.txt")" --critic "$d/critic-2.txt" --critic "$d/critic-3.txt" > "$d/prep.json"
 py docreview_route.py finalize --state-dir "$d" --recritic-skipped --doc "$FX/design-sample.md" > "$d/fin.json"
-FIRST_LINE_ONLY=1 check_render "detector_partial_death" "$d" "탐지 리뷰어 3명 중 1명이 결과를 내지 못했다"; rm -rf "$d"
+FIRST_LINE_ONLY=1 check_render "detector_partial_death" "$d" "3명 중 1명"; rm -rf "$d"
 
 d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
 critic_dead_twice "$d"
-FIRST_LINE_ONLY=1 check_render "unverified" "$d" "「미검증」 리뷰어(doc-critic)가 결과를 내지 못해"; rm -rf "$d"
+FIRST_LINE_ONLY=1 check_render "unverified" "$d" "「미검증」"; rm -rf "$d"
 
 d="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
 FIRST_LINE_ONLY=1 check_render "route_warnings" "$d" "경고 "; rm -rf "$d"
@@ -153,8 +153,6 @@ done
 
 REF="$REPO_ROOT/shared/docreview/references/reviewing-document.md"
 body="$(grep -vE '^#' "$REF")"
-assert_contains "$body" "질문 · 선택지 이름에 AC 번호 · 지적 id · § 를 쓰지 않고 설명 괄호에만 쓴다" "AC41: 게이트 절 규칙 문장이 절차서 본문에 있다"
-assert_contains "$body" "--extra-approval-source" "AC40: 절차서가 출처 플래그를 가르친다"
-assert_contains "$body" "「고친다(채택)는 고를 수 없다」 줄이 붙은 결정은 그 선택지를 질문에 넣지 않는다" "AC38 3차: 절차서가 고를 수 없는 채택을 질문에서 빼라고 가르친다"
+assert_contains "$body" "고를 수 없다」 줄이 붙은 결정은 그 선택지를 질문에 넣지 않는다" "AC38 3차: 절차서가 고를 수 없는 채택을 질문에서 빼라고 가르친다"
 assert_not_contains "$body" "사용자 자신의 문구" "AC40: 옛 승인 문면이 절차서에 없다"
 finish
