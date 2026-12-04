@@ -367,7 +367,8 @@ $1
 }
 
 # 산문 도출 캐시 — 정본 basename 전부를 한 번 grep 한 줄을 둔다. 꼴은 `prose_consumers` 의 첫 grep 과
-# 같고 이름만 대안 묶음이다. 임시 파일을 못 만들거나 비면 `PROSE_BASES` 가 비어 모든 호출이 원래 길을 탄다.
+# 같고 이름만 대안 묶음이다. 임시 파일을 못 만들거나, grep 묶음이 하나라도 0 이 아닌 값으로 끝나거나
+# (쓰기 실패 · 중단 — 매치 없는 묶음도 여기에 든다), 비면 `PROSE_BASES` 가 비어 모든 호출이 원래 길을 탄다.
 PROSE_ROOT_P="$(cd "$ROOT" && pwd -P)"
 PROSE_BASES=""
 PROSE_HITS="$(mktemp -t copyof-prosehits-XXXXXX)" || PROSE_HITS=""
@@ -376,10 +377,12 @@ if [ -n "$PROSE_HITS" ] && [ -f "$PROSE_HITS" ]; then
   _pb_set="$(printf '%s\n' "$SYMLINK_CANONICALS" | sed -n 's#^.*/##p' | grep -v '^$' | sort -u || true)"
   if [ -n "$_pb_set" ]; then
     _pb_alt="$(printf '%s\n' "$_pb_set" | sed 's/\./\\./g' | paste -s -d '|' -)"
-    { git ls-files -- 'plugins/*' | grep -vE '/(fixtures|mocks|harness)/'; echo /dev/null; } \
-      | tr '\n' '\0' \
-      | xargs -0 grep -nE "(scripts|agents|references)/(${_pb_alt})" >"$PROSE_HITS" 2>/dev/null
-    [ -s "$PROSE_HITS" ] && PROSE_BASES="$_pb_set"
+    if { git ls-files -- 'plugins/*' | grep -vE '/(fixtures|mocks|harness)/'; echo /dev/null; } \
+         | tr '\n' '\0' \
+         | xargs -0 grep -nE "(scripts|agents|references)/(${_pb_alt})" >"$PROSE_HITS" 2>/dev/null \
+       && [ -s "$PROSE_HITS" ]; then
+      PROSE_BASES="$_pb_set"
+    fi
   fi
 fi
 
@@ -586,13 +589,15 @@ fi
 # 파일마다 프로세스를 띄우지 않는다: 읽을 수 있는 일반 파일만 awk 한 번에 넘기고, awk 는
 # 파일마다 머리 창 안의 **첫** 일치만 `파일<TAB>줄번호<TAB>줄` 로 낸다. 읽지 못하는 파일을
 # 미리 거르는 까닭 — BWK awk 는 열지 못한 파일에서 멈출 수 있다. 정규식은 ENVIRON 으로
-# 넘긴다(`-v` 는 역슬래시를 푼다).
+# 넘긴다(`-v` 는 역슬래시를 푼다). awk 는 바이트로 읽는다(`LC_ALL=C`) — UTF-8 로케일의 BWK awk 는
+# UTF-8 이 아닌 줄에서 묶음째 멈추고 뒤 파일을 훑지 않는다. 그래도 awk 가 멈추면 RED 다.
 COPY_HITS="$(printf '%s\n' "$CORPUS" | while IFS= read -r f; do
     [ -n "$f" ] || continue
     [ -f "$f" ] && [ -r "$f" ] && printf '%s\0' "$f"
-  done | MRE="$MARKER_RE" HW="$HEAD_WINDOW" xargs -0 awk '
+  done | LC_ALL=C MRE="$MARKER_RE" HW="$HEAD_WINDOW" xargs -0 awk '
     FNR > ENVIRON["HW"] + 0 { nextfile }
-    $0 ~ ENVIRON["MRE"] { printf "%s\t%s\t%s\n", FILENAME, FNR, $0; nextfile }' 2>/dev/null)" || true
+    $0 ~ ENVIRON["MRE"] { printf "%s\t%s\t%s\n", FILENAME, FNR, $0; nextfile }')" \
+  || no "copy-of: 1b 스캔 awk 가 실패했다 — 코퍼스 일부를 훑지 못했을 수 있다"
 TAB="$(printf '\t')"
 while IFS= read -r hit; do
   [ -n "$hit" ] || continue
