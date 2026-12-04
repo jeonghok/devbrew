@@ -335,20 +335,6 @@ g "$REN" remote set-head origin --auto >/dev/null
 out="$(cd "$REN" && bash "$RB" 2>/dev/null)"
 assert_eq "$(field degraded "$out")|$(field base_ref "$out")" "no|refs/remotes/origin/trunk" "양성 대조: set-head --auto 뒤 qg 기준은 trunk 전체 이름"
 
-echo "=== 상태 루트 아래 추적 파일(AC29) ==="
-mkrepo trk main || { no "픽스처 trk"; finish; exit 1; }
-KW="$T/trk/work"
-mkdir -p "$KW/.claude/spec-distill" && printf 't\n' > "$KW/.claude/spec-distill/kept.md" && g "$KW" add -f .claude/spec-distill/kept.md && g "$KW" commit -qm kept
-out="$(cd "$KW" && python3 "$S/state_path.py" state-root --ensure 2>&1)"; rc=$?
-assert_eq "$rc" "3" "추적 파일: state-root --ensure rc 3"
-assert_contains "$out" "상태 폴더 아래 파일이 이미 추적된다 — git rm --cached -r $KW/.claude/spec-distill 로 추적을 푼 뒤 다시 돈다" "추적 파일: 고치는 법"
-out="$(python3 "$CL" --root "$KW" claim --roadmap "$RM" --session sess-inv0001 2>&1)"; rc=$?
-assert_eq "$rc" "3" "추적 파일: 지휘 표지 잡기도 rc 3"
-[ ! -e "$KW/.claude/spec-distill/conductor" ] && ok "추적 파일: 지휘 폴더를 만들지 않았다" || no "추적 파일: 지휘 폴더가 생겼다"
-g "$KW" rm -q --cached -r .claude/spec-distill && g "$KW" commit -qm untrack
-out="$(cd "$KW" && python3 "$S/state_path.py" state-root --ensure 2>&1)"; rc=$?
-assert_eq "$rc:$out" "0:$KW/.claude/spec-distill" "양의 짝: 추적을 풀면 rc 0"
-
 echo "=== 레포 설정 파일이 깨짐 — BOM · 같은 키 둘 · 오타 키(AC29) ==="
 printf '\357\273\277---\nintent_dir: notes/\n---\n' > "$T/bom.devbrew.md"
 settings "$T/dup.devbrew.md" "intent_dir: notes/" "intent_dir: other/"

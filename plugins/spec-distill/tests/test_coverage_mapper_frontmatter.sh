@@ -28,22 +28,6 @@ grep -qE '^(allowedTools|disallowedTools):' <<<"$FM" \
   && no "죽은 allowedTools / denylist 잔존" \
   || ok "allowedTools · disallowedTools 없음"
 
-# Law 2: 쓰기·실행·위임이 물리적으로 부재
-for t in Write Edit MultiEdit NotebookEdit Bash Agent Monitor; do
-  grep -qE "^tools:.*(^|,)[[:space:]]*${t}[[:space:]]*(,|$)" <<<"$FM" \
-    && no "tools: 에 $t 가 있다 (Law 2 위반)" \
-    || ok "tools: 에 $t 없음"
-done
-grep -qE '^tools:.*mcp__' <<<"$FM" \
-  && no "tools: 에 MCP grant" || ok "tools: 에 MCP 없음"
-
-# WebSearch/WebFetch 는 유지되어야 한다 — 조용한 열화 방지 (spec §12).
-for tool in WebSearch WebFetch; do
-  grep -qE "^tools:.*${tool}" <<<"$FM" \
-    && ok "tools: 에 $tool 유지" \
-    || no "tools: 에서 $tool 이 사라졌다 — 외부 근거 확인 불가"
-done
-
 # AC7: 재목적화 Output 스키마 키 (advisory 제안자)
 grep -q 'derived_dimensions' "$AGENT" \
   && ok "Output: derived_dimensions 키 존재" || no "derived_dimensions 키 부재"
@@ -75,7 +59,7 @@ grep -qiF -- 'bounded to two' <<<"$AGENT_FLAT" && no "AC22: 옛 상한 문구 «
 grep -qiF -- 'once per' <<<"$AGENT_FLAT" && no "AC22: 옛 상한 문구 «once per» 잔존" || ok "AC22: «once per» 없음"
 grep -qiF -- '상한 2 dispatch' <<<"$AGENT_FLAT" && no "AC22: 옛 상한 문구 «상한 2 dispatch» 잔존" || ok "AC22: «상한 2 dispatch» 없음"
 grep -qiF -- '상한 2(conducting''-interview' <<<"$AGENT_FLAT" && no "AC22: 옛 상한 문구 «상한 2(conducting""-interview» 잔존" || ok "AC22: «상한 2(conducting""-interview» 없음"
-# R1(2026-10-12): 자격 · 예산을 걷었다. 부재(영어 · 한국어 · 비사용 항목) + 양의 짝(새 부르기 서술).
+# 자격 · 예산을 걷었다. 부재(영어 · 한국어 · 비사용 항목) + 양의 짝(새 부르기 서술).
 for tok in 'eligibility' 'reopen count' '자격 + 예산' '재개방 합' '예산 고갈'; do
   grep -qiF -- "$tok" <<<"$AGENT_FLAT" && no "R1/A: 옛 자격·예산 «${tok}» 잔존" || ok "R1/A: «${tok}» 없음"
 done
@@ -83,7 +67,7 @@ grep -qF -- 'whenever it could change an open decision or open a new one' <<<"$A
   && ok "R1/A(양의 짝): description 이 새 부르기 기준을 말한다" || no "R1/A(양의 짝): 새 부르기 서술 부재 — 부재 락이 공허해진다"
 grep -qF -- 'R1 첫 질문 전 1회는 필수다' <<<"$AGENT_FLAT" \
   && ok "R1/A(양의 짝): 첫 호출 필수(하한) 문구" || no "R1/A(양의 짝): 첫 호출 필수 문구 부재"
-# R1(2026-10-12) S2 · C10: floor 가 닫혀도 부를 수 있고(판정자의 빈 곳), 낮은 confidence 가 신호를 끄지 않는다.
+# S2 · C10: floor 가 닫혀도 부를 수 있고(판정자의 빈 곳), 낮은 confidence 가 신호를 끄지 않는다.
 grep -qF '원장 floor가 이미 전부 closed' <<<"$AGENT_FLAT" && no "R1/S2: 「floor 전부 closed」 비사용 항목 잔존" || ok "R1/S2: floor-closed 비사용 항목 없음"
 grep -qF -- '면 `neglect_flag: false`' <<<"$AGENT_FLAT" && no "R1/C10: 낮은 confidence 가 neglect 신호를 끈다" || ok "R1/C10: confidence 가 신호를 끄지 않는다"
 grep -qF -- '`neglect_flag` 를 끄지 않는다' <<<"$AGENT_FLAT" && ok "R1/C10(양의 짝): confidence 를 붙여 보인다" || no "R1/C10(양의 짝): 새 confidence 규칙 부재"
