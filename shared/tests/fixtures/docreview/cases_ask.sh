@@ -82,9 +82,12 @@ case_ask_material_decide_bundle() {
   assert_contains "$m" "선택지: 고친다(채택) / 그대로 둔다(기각) / 나중에 정한다(보류)" "질문 재료: 선택지는 엔진 라벨"
   assert_contains "$m" "고치면 (30자 · 그대로): §2 를 브리프 §1 의 goal 한 문장으로 되돌린다" "질문 재료: 고치면 칸 전문과 길이 표시"
   assert_contains "$m" "그대로 두면 (26자 · 그대로): 설계 전체가 다른 문제를 잘 푸는 쪽으로 굳는다" "질문 재료: 그대로 두면 칸 전문과 길이 표시"
-  assert_contains "$m" "고정 얻음: 그대로 둔다(기각) = 지금 글이 그대로 남는다" "질문 재료: 그대로 둔다의 얻음은 엔진 문구"
-  assert_contains "$m" "고정 설명: 나중에 정한다(보류) = 지금 정하지 않는다 — 이 지적은 승인을 더 막지 않고 리뷰가 다시 묻지 않는다 | 얻음: 지금 정하지 않고 넘어간다 · 내줌: 이 지적은 승인을 더 막지 않고 리뷰가 다시 묻지 않는다" \
-    "질문 재료: 보류의 고정 설명이 두 꼴이고 엔진이 실제로 하는 일을 적는다"
+  assert_not_contains "$m" "고정 얻음: " "질문 재료: 「고정 얻음」 줄이 없다"
+  assert_not_contains "$m" "얻음:" "질문 재료: 묶음에 「얻음:」 표지가 없다"
+  assert_not_contains "$m" "내줌:" "질문 재료: 묶음에 「내줌:」 표지가 없다"
+  assert_contains "$m" "고르면: 나중에 정한다(보류) = 지금 정하지 않는다 — 이 지적은 승인을 더 막지 않고 리뷰가 다시 묻지 않는다" \
+    "질문 재료: 보류의 「고르면」 줄이 엔진이 실제로 하는 일을 적는다"
+  assert_grep "$m" "^고르면: 나중에 정한다\\(보류\\) = .*묻지 않는다$" "질문 재료: 보류의 「고르면」 줄은 한 문장으로 끝난다"
   assert_eq "$(cksum < "$d/docreview-state.md")" "$before" "질문 재료: 원장을 쓰지 않는다(읽기 전용)"
   assert_eq "$(py docreview_state.py gate --state-dir "$d" --render | cksum)" "$rb" "질문 재료: 부른 뒤에도 게이트 글이 같다"
   assert_not_contains "$m" "질문으로 뜨는 행 없음" "질문 재료: 묶음이 있으면 묶음 0 의 머리 줄은 없다(양의 짝)"
@@ -125,15 +128,18 @@ case_ask_material_post_decision() {            # case_T35_frozen_change_auto_dec
   next_round "$d" "$FX/design-sample-r2.md" >/dev/null
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$(critic_now "$d" "$FX/critic-nolayer2.txt")" --codex "$(codex_now "$d" "$FX/codex-failed.yaml")" > "$d/prep2.json"
   py docreview_route.py finalize --state-dir "$d" --recritic "$FX/recritic-missing.txt" --doc "$FX/design-sample-r2.md" > "$d/fin.json"
-  # 이 준비에는 라운드 1 의 사전 결정도 열려 있다(그 묶음엔 「고정 얻음」이 있다) — 사후 결정 하나의 묶음만 본다.
+  # 이 준비에는 라운드 1 의 사전 결정도 열려 있다(그 묶음엔 선택지마다 「고르면」 줄이 있다) — 사후 결정 하나의 묶음만 본다.
   local fid; fid="$(jget "$d/fin.json" '[x["id"] for x in d["findings"] if x["category"]=="frozen_change"][0]')"
   m="$(mat "$d" | awk -v id="($fid)" 'BEGIN { RS = "" } index($0, id)')"
   assert_grep "$m" "^질문 [0-9]+/[0-9]+ \(${fid}\)$" "질문 재료 전제: 사후 결정의 묶음 하나를 골라냈다"
   assert_contains "$m" "선택지: 현재 변경 유지(채택) / 이전 상태로 원복(기각) / 나중에 정한다(보류)" "질문 재료: 사후 결정의 선택지"
   assert_contains "$m" "덧줄: 「채택」은 원복 의무를 관측 없이 종결한다" "질문 재료: 사후 채택이 뜻하는 것이 덧줄에 있다"
-  assert_contains "$m" "고정 설명: 현재 변경 유지(채택) = 바뀐 글을 받아들인다 — 되돌릴 의무가 끝나고 리뷰가 다시 확인하지 않는다 | 얻음: 바뀐 글이 그대로 남는다 · 내줌: 허가 없이 바뀐 글을 받아들여 되돌릴 의무가 끝난다" "질문 재료: 현재 변경 유지의 고정 설명"
-  assert_contains "$m" "고정 설명: 이전 상태로 원복(기각) = 바뀐 글을 이전 글로 되돌려야 한다 — 다음 라운드가 확인할 때까지 승인이 막힌다 | " "질문 재료: 원복의 고정 설명"
-  assert_not_contains "$m" "고정 얻음: " "질문 재료: 사후 결정에는 「고정 얻음」 줄이 없다"
+  assert_contains "$m" "고르면: 현재 변경 유지(채택) = 바뀐 글을 받아들인다 — 되돌릴 의무가 끝나고 리뷰가 다시 확인하지 않는다" "질문 재료: 현재 변경 유지의 고르면 줄"
+  assert_contains "$m" "고르면: 이전 상태로 원복(기각) = 바뀐 글을 이전 글로 되돌려야 한다 — 다음 라운드가 확인할 때까지 승인이 막힌다" "질문 재료: 원복의 고르면 줄"
+  assert_not_contains "$m" "고정 설명: " "질문 재료: 옛 줄 이름 「고정 설명」 이 없다"
+  assert_not_contains "$m" "고정 얻음: " "질문 재료: 옛 줄 이름 「고정 얻음」 이 없다"
+  assert_not_contains "$m" "얻음:" "질문 재료: 사후 결정 묶음에 「얻음:」 표지가 없다"
+  assert_not_contains "$m" "내줌:" "질문 재료: 사후 결정 묶음에 「내줌:」 표지가 없다"
   rm -rf "$d"
 }
 case_ask_material_adopt_unavailable() {        # case_AC38_r3_f5_gate_adopt_unavailable 와 같은 준비
@@ -150,7 +156,9 @@ case_ask_material_fix_rows_flag() {            # case_plain_render_fix_and_decid
   a="$(mat "$d")"; b="$(mat "$d" --fix-rows)"
   assert_not_contains "$a" "선택지: 적용 / 적용하지 않음" "질문 재료: 플래그가 없으면 수정 행은 묶음이 없다"
   assert_contains "$b" "선택지: 적용 / 적용하지 않음" "질문 재료: --fix-rows 면 수정 행도 전체 묶음"
-  assert_contains "$b" "고정 얻음: 적용하지 않음 = 지금 글이 그대로 남는다" "질문 재료: 적용하지 않음의 얻음은 엔진 문구"
+  assert_not_contains "$b" "고정 얻음: " "질문 재료: 수정 행에 「고정 얻음」 줄이 없다"
+  assert_not_contains "$b" "얻음:" "질문 재료: 수정 행에 「얻음:」 표지가 없다"
+  assert_not_contains "$b" "내줌:" "질문 재료: 수정 행에 「내줌:」 표지가 없다"
   assert_contains "$b" "고치면 (" "질문 재료: 수정 행에도 두 칸이 있다"
   rm -rf "$d"
 }
@@ -176,8 +184,10 @@ case_ask_material_extra_round() {              # case_cap_zero_open_two_stage �
   m="$(mat "$d")"
   assert_contains "$m" "(추가 라운드)" "질문 재료: 상한에 닿으면 추가 라운드 묶음"
   assert_contains "$m" "선택지: 추가 라운드 1회 열기 / 진행 옵션으로" "질문 재료: 열린 것이 0 이면 두 선택지"
-  assert_contains "$m" "고정 설명: 추가 라운드 1회 열기 = 상한 밖 리뷰를 한 번 더 돈다 | 얻음: 고친 글을 리뷰가 한 번 더 본다 · 내줌: 상한 밖 라운드를 한 번 더 돌아 다음 단계가 그만큼 늦어진다" "질문 재료: 추가 라운드 1회 열기의 고정 설명"
-  assert_contains "$m" "고정 설명: 진행 옵션으로 = 추가 라운드 없이 다음 단계 질문으로 간다 | 얻음: 리뷰를 닫고 다음 단계 질문으로 간다 · 내줌: 마지막으로 고친 글은 리뷰가 다시 보지 않는다" "질문 재료: 진행 옵션으로의 고정 설명"
+  assert_contains "$m" "고르면: 추가 라운드 1회 열기 = 상한 밖 리뷰를 한 번 더 돈다" "질문 재료: 추가 라운드 1회 열기의 고르면 줄"
+  assert_contains "$m" "고르면: 진행 옵션으로 = 추가 라운드 없이 다음 단계 질문으로 간다" "질문 재료: 진행 옵션으로의 고르면 줄"
+  assert_not_contains "$m" "얻음:" "질문 재료: 추가 라운드 묶음에 「얻음:」 표지가 없다"
+  assert_not_contains "$m" "내줌:" "질문 재료: 추가 라운드 묶음에 「내줌:」 표지가 없다"
   rm -rf "$d"
 }
 case_ask_material_approve_with_open_tail() {   # case_AC13_open_count_and_label 과 같은 준비(상한 · 열린 지적 있음)
@@ -187,8 +197,10 @@ case_ask_material_approve_with_open_tail() {   # case_AC13_open_count_and_label 
   put_snap "$d" "$s" && py docreview_state.py begin-round --state-dir "$d" >/dev/null; put_snap "$d" "$s" && py docreview_state.py begin-round --state-dir "$d" >/dev/null
   m="$(mat "$d")"; n="$(py docreview_state.py gate --state-dir "$d" | jgets 'd["open_total"]')"
   assert_contains "$m" "선택지: 열기 / 열지 않음" "질문 재료: 열린 것이 있으면 추가 라운드는 열기 · 열지 않음"
-  assert_contains "$m" "고정 설명: 열지 않음 = 추가 라운드를 열지 않는다 — 남은 항목은 이 게이트에서 정한다 | 얻음: 리뷰를 이 라운드에서 닫는다 · 내줌: 마지막으로 고친 글은 리뷰가 다시 보지 않는다" "질문 재료: 열지 않음의 고정 설명"
-  assert_contains "$m" "승인 선택지 고정 설명: 열린 지적 ${n}개를 두고 진행 = 열린 지적 ${n}개를 둔 채 다음 단계 질문으로 간다 | 얻음: 리뷰를 닫고 다음 단계로 간다 · 내줌: 열린 지적 ${n}개가 풀리지 않은 채 넘어간다" "질문 재료: 승인 선택지의 고정 설명이 꼬리에 있다"
+  assert_contains "$m" "고르면: 열지 않음 = 추가 라운드를 열지 않는다 — 남은 항목은 이 게이트에서 정한다" "질문 재료: 열지 않음의 고르면 줄"
+  assert_contains "$m" "승인 선택지 고르면: 열린 지적 ${n}개를 두고 진행 = 열린 지적 ${n}개를 둔 채 다음 단계 질문으로 간다" "질문 재료: 승인 선택지의 고르면 줄이 꼬리에 있고 수가 든다"
+  assert_not_contains "$m" "얻음:" "질문 재료: 승인 꼬리에 「얻음:」 표지가 없다"
+  assert_not_contains "$m" "내줌:" "질문 재료: 승인 꼬리에 「내줌:」 표지가 없다"
   rm -rf "$d"
 }
 case_ask_material_gate_file_failed() {         # case_ask_material_decide_bundle 과 같은 준비
