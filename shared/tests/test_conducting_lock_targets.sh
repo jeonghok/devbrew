@@ -46,7 +46,12 @@ if [ -z "${LOCK_TARGETS_ROOT:-}" ]; then
   MT="$(mktemp -d "${TMPDIR:-/tmp}/lock-targets.XXXXXX")" || { no "mktemp 실패"; finish; exit $?; }
   [ -n "$MT" ] && [ -d "$MT" ] || { no "임시 디렉토리가 없다"; finish; exit 1; }
   trap 'rm -rf "$MT"' EXIT
-  ( cd "$ROOT" && git ls-files -z | while IFS= read -r -d '' p; do [ -L "$p" ] || printf '%s\0' "$p"; done | tar --null -T - -cf - ) | tar -xf - -C "$MT"
+  # 링크가 아닌 일반 파일만 묶는다 — 디렉토리로 바뀐 인덱스 경로를 넘기면 tar 가 그 안의 미추적 파일까지 담는다
+  ( set -o pipefail
+    ( cd "$ROOT" && git ls-files -z | while IFS= read -r -d '' p; do
+        if [ -f "$p" ] && [ ! -L "$p" ]; then printf '%s\0' "$p"; fi
+      done | tar --null --no-recursion -T - -cf - ) | tar -xf - -C "$MT"
+  ) || { no "변이 대조의 사본을 짓지 못했다(tar)"; finish; exit 1; }
   (cd "$MT" && git init -q . >/dev/null 2>&1 && git add -A >/dev/null 2>&1)
   missing() { printf '%s\n' "$1" | grep -c '대상에 없다' || true; }
   BEFORE="$(LOCK_TARGETS_ROOT="$MT" bash "$ROOT/shared/tests/test_conducting_lock_targets.sh" 2>&1 || true)"
