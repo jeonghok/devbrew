@@ -721,9 +721,14 @@ test('axis 3 question asks for the per-feature switch, not the hook kill switch'
   assert.ok(a >= 0 && b > a, 'axis 3 window must exist')
   const win = src.slice(a, b)
   assert.ok(win.includes('kill switch'), 'positive pair — the switch item is still there')
+  assert.ok(win.includes('무엇을 막는가'), 'axis 3 keeps its original question')
+  assert.ok(win.includes('systemMessage'), 'axis 3 names the human channel by name')
+  assert.ok(win.includes('도착했는지 확인하는 자리'), 'axis 3 asks where a passed value is checked for arrival')
   assert.ok(win.includes('DEVBREW_<PLUGIN>_DISABLE_<기능>'), 'asks for the per-feature switch')
   assert.ok(!win.includes('DEVBREW_<PLUGIN>_DISABLE`'), 'no whole-plugin disable name')
   assert.ok(!win.includes('DEVBREW_SKIP_HOOKS'), 'no hook skip name')
+  const nAx = (src.match(/^[ \t]*n: \d+,/gm) || []).length
+  assert.equal(nAx, 6, 'AXES has six elements — adding or removing an axis is not this test')
 })
 
 // 심층검증의 «모르겠다» 한 표가 통과로 세지면 안 된다 — DEEP_SCHEMA 가 {refuted:false, uncertain:true}
