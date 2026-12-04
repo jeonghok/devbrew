@@ -286,6 +286,8 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 | PR 4b-1 · `plugins/spec-distill/tests/test_handover_repairs.sh` 의 `# guards:` · `FILES` 가 이제 읽지 않는 `build_brief_bundle.py` 를 댄다 | 승인 표 11행이 선언을 고치지 않게 했다(표 밖) | 없음 — 다음에 `test_handover_repairs.sh` 의 선언을 고치는 일 |
 | E4 PR 4b-2 덧붙임 · test_conducting_reference.sh N10–N16 · test_conducting_loop.sh N17–N25(넷째 줄 줄이기 · loop :86 지움) | 같은 파일을 고치는 #367 이 4b-2 구현 때 머지되지 않았다(설계 §8) | 없음 — #367 머지 뒤 두 파일을 고치는 일이 덧붙임 표 table-pr4b2x-final.md 의 N10–N25 로 한다(:192 는 #367 의 새 문장으로) |
 | PR 4b-2 · 승인 표 48행 `test_qg_review_readable.sh` 긴 문장 줄이기 | PR #372 가 그 행이 지키던 글(`--answered` · 판 3 · 기대는 곳 reference :189 · :213)을 qg-review.md 에서 지웠고, 남은 긴 문장(결과 글 · reenter · carry-original · pre-merge-file)은 표가 본 것과 다른 확인이다(사용자 2026-12-02 「건너뛰고 미룸에」) | 없음 — 다음에 `test_qg_review_readable.sh` 를 고치는 일이 남은 긴 문장을 새로 판정한다 |
+| PR 4b-2 · `plugins/spec-distill/tests/test_brief_line_readers.py` 50행 케이스의 거르기가 모양에 묶였다(`«` 로 시작하거나 RC7 · RC9) — 「§4 본문만」 항목만 밝혀 빼고 나머지를 `want` 와 견주는 꼴이 낫다(마지막 리뷰 Minor) | 나머지를 견주려면 §0 · §5 · 머리말 번호를 손으로 늘어놓아야 하고, 그 가운데 K1 · K2 는 §4 밖인 §5 위험 번호 규칙에서 와 §5 셈이 바뀌면 이 §4 케이스가 깨진다 — 간단하고 맞는 고침이 없다 | 없음 — 다음에 `test_brief_line_readers.py` 의 50행 케이스를 고치는 일 |
+| PR 4b-2 · `plugins/spec-distill/tests/test_end_gates.sh:256` 은 끝내기 커밋 문장 가운데 B-1 의 때와 커밋 전 위험 번호 검사만 문다 — ①/② · ④ 길과 주어 「끝내기 커밋」 은 물지 않는다(마지막 리뷰 Minor) | 라벨이 그 둘만 말해 잃은 확인이 아니다 — 굵은 문장 통째를 되살리지 않았다 | 없음 — 다음에 `test_end_gates.sh` 의 끝내기 커밋 확인을 고치는 일 |
 
 ## 번호 대조
 
