@@ -73,24 +73,29 @@ has() { assert_file_grep "$PR" "$1" "AC10: $1"; }
 lacks() { assert_file_absent "$PR" "$1" "AC10(부재): $1"; }
 has 'PR 을 열지 묻는 조건은 이 단계가 로드맵을 커밋했는가 하나다'
 lacks '분해된 일 ①/② 만'                    # 앞 단계의 끝 질문 답을 읽지 않는다
-# 머지 뒤 — 판결 × 꼴의 갈래(설계 2절의 표)
+# 머지 뒤 — 판결 × 사용자 선택의 갈래(설계 2절의 표)
 AFTER="$(awk 'index($0,"**머지 뒤.**")==1{f=1} f&&/^$/{exit} f' "$PR")"
 assert_contains "$AFTER" '**머지 뒤.**' "전제: 「머지 뒤」 블록을 뽑았다 — 아래 칸이 공허하지 않다"
 after_has() { assert_contains "$AFTER" "$1" "머지 뒤: ${1}"; }
 after_has '다시 확인 펜스의 `MERGED` 도 같다'
-after_has '이어 가는 꼴이면 같은 턴에 Skill 도구로 지휘자를'
+after_has '같은 턴에 Skill 도구로 지휘자를'                          # 5절 표 2행(AC3)
 after_has '진입 단계를 건너뛰지 않고'
-after_has '압축 꼴이면 같은 턴에 지휘자를 부르지 않는다'
-after_has '지휘자 줄을 보이는 갈래마다 그 앞에 `/compact`'
-after_has '받지 못했다」 줄이 있으면 꼴과 무관하게 부르지 않는다'
-after_has '꼴을 알 수 없으면 압축 꼴'
-after_has '그만두라고 한 턴과 다른 일을 시킨 턴에는 꼴과 무관하게 부르지 않는다'
+after_has '「`/new` 후」 면 같은 턴에 지휘자를 부르지 않는다'          # 5절 표 4행(AC4) — 아래 /compact 부재의 양성 짝
+after_has '받지 못했다」 줄이 있으면 부르지 않는다'                   # 5절 표 5행(AC5)
+after_has '골랐는지 알 수 없으면 부르지 않는다'                       # 5절 표 6행(AC7)
+after_has '그만두라고 한 턴과 다른 일을 시킨 턴에는 부르지 않는다'      # 5절 표 8행(AC14)
+after_has '시킨 일을 먼저 마친 뒤에 부른다'                           # 함께 말한 턴의 순서(AC14)
+after_has '마다 그 앞에 `/new` 한 줄'                                 # 「/new 후」 대화의 다른 갈래(AC5 · AC14)
+after_has '답의 맨 끝에 보이고 턴을 끝낸다'                           # 「/new 후」 대화의 다른 일 턴(AC14)
 after_has '판결만 물은 턴은 다른 일이 아니다'
 after_has '부르지 못하면 사유 한 줄'
 after_has '위치(git 작업 트리 루트의 절대경로)'   # 로드맵 잡기 표면에서 「위치」 의 뜻(정본 위치 공시)
 lacks '언제나 지휘자를 부르는 명령 줄'      # 옛 「언제나 멈춘다」 로 돌아가지 않는다(양성 짝: 위 after_has)
+lacks '/compact'                     # AC18 — 양성 짝: 위 「/new 후」 갈래
+lacks '압축 꼴'                      # AC1 — 걷힌 꼴 낱말(양성 짝: Task 2 의 ask_has)
+lacks '이어 가는 꼴'                 # AC1 — 같음
 # 3 걸음 — 기다림 줄에 꼴을 남기고, 판결은 「머지 뒤」 대로 잇는다
-assert_contains "$STEP3" '머지 뒤 꼴:' "3 걸음: 기다림 줄에 정한 꼴을 덧붙인다"
+assert_contains "$STEP3" '머지 뒤 할 일:' "3 걸음: 기다림 줄에 머지 뒤 할 일을 남긴다(5절 표 7행)"
 assert_contains "$STEP3" '「머지 뒤」 대로' "3 걸음: 판결을 「머지 뒤」 의 갈래대로 잇는다(아래 부재의 양성 짝)"
 assert_contains "$STEP3" '이미 처리한 판결은 늦게 온 알림에 다시 잇지 않는다' "3 걸음: 앞선 턴에 처리한 판결은 뒤에 온 알림 턴에 지휘자를 다시 부르지 않는다"
 assert_not_contains "$STEP3" '지휘자 줄을 보이고 턴을 끝내며(머지 안내 없이)' "3 걸음(부재): 옛 끝 문장 — MERGED 면 언제나 줄을 보이고 끝낸다"
