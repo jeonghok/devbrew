@@ -118,11 +118,14 @@ class TestRunOwnTests(unittest.TestCase):
 
     def test_default_helper_is_the_sibling_script_not_cwd(self):
         # 옵션 없이 부르면 이 플러그인의 audit-sandbox.sh 를 쓴다 — cwd 에 무엇이 있든.
-        # git 이 임시 폴더 위로 올라가지 않게 천장을 둬 비-git 폴더라 create-sandbox 는 실패하지만,
-        # 그 실패 사유가 「부재」가 아니라는 것이 도우미를 찾았다는 증거다.
+        # git 이 임시 폴더 위로 올라가지 않게 천장을 두고, 물려받은 GIT_DIR · GIT_WORK_TREE 가 천장을 넘어
+        # 바깥 레포를 고르지 않게 GIT_DIR 을 임시 폴더 안의 없는 경로로 고정한다. 그래서 create-sandbox 는
+        # 실패하지만, 그 실패 사유가 「부재」가 아니라는 것이 도우미를 찾았다는 증거다.
         with tempfile.TemporaryDirectory() as d:
             env = dict(os.environ)
             env["GIT_CEILING_DIRECTORIES"] = os.path.dirname(os.path.realpath(d))
+            env["GIT_DIR"] = os.path.join(d, "no-such-git-dir")
+            env.pop("GIT_WORK_TREE", None)
             r = subprocess.run(["bash", str(SCRIPT), "plugins/x", "sid12345678"],
                                capture_output=True, text=True, cwd=d, env=env, timeout=60)
             obj = json.loads(r.stdout.strip().splitlines()[-1])
