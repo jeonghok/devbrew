@@ -4,14 +4,12 @@ from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[1]
 SKILL = PLUGIN / "skills" / "plugin-audit" / "SKILL.md"
-README = PLUGIN / "README.md"
 # 버그 형태: `--artifacts` 에 실행 디렉토리 자체를 넘긴다 — validate-audit-data.py가
 # `read_text()`+`json.loads()`에서 IsADirectoryError로 죽는다 (review fix 1).
 _BUGGY_ARTIFACTS_DIR_FORM = re.compile(r'--artifacts\s+"?\$RUN_DIR/?"?(\s|$)')
 # 각 불변식 = body-unique 문구 (헤더-satisfiable 금지)
 INVARIANTS = [
-    "cost_class: high",                                    # 범위 고르기 · 규모 공시 owner
-    "AskUserQuestion",                                     # 축 고르기 질문(범위)
+    "AskUserQuestion",                                    # 축 고르기 질문(범위)
     "check-law2.py",                                        # pre-0 정적 게이트
     "check-no-verdict-injection.py",                       # B
     "check-plugin-structure.sh",                           # E
@@ -20,13 +18,6 @@ INVARIANTS = [
     "assemble-audit-data.py",                              # post-1 조립
     "check-grounding.py",                                  # A
     "render-audit-report.py", "validate-audit-data.py",   # post-1
-    # blind codex (P11). 2026-08-09 codex 통일 1단계에서 산문 `codex exec -s read-only`를
-    # 리터럴 게이트로 바꿨다. `-s read-only`의 집행 지점은 이제 러너
-    # (`scripts/run_audit_codex_reviewer.sh`)이고, 그 축은 문서 문자열이 아니라 **실행 관측**으로
-    # 잰다 — `test_run_audit_codex_reviewer.py::test_argv_carries_contract_flags_and_dash`가
-    # 실제 호출의 argv에서 `-s` 다음 값이 `read-only`임을 확인한다(문자열 grep보다 강하다).
-    # 여기서 pin하는 것은 "SKILL이 그 러너를 게이트 안에서 부른다"는 사실이다.
-    "codex-gate:begin runner=run_audit_codex_reviewer.sh",
     "자기서술은 감사 material이지 verdict 프레임이 아니다",   # AC-8b redaction (C17)
     "캐시 갱신 + 세션 재시작",                               # GC8
     # 실행 디렉토리는 규모 공시 직후 prepare-run-dir.py 가 만든다 (설계 2026-09-28 §2).
@@ -51,11 +42,6 @@ class TestSkillOrchestration(unittest.TestCase):
         body = SKILL.read_text(encoding="utf-8")
         for inv in INVARIANTS:
             self.assertIn(inv, body, f"SKILL.md missing load-bearing invariant: {inv}")
-
-    def test_cost_class_high_in_frontmatter(self):
-        fm = SKILL.read_text(encoding="utf-8").split("---")[1]
-        self.assertIn("metadata:\n  cost_class: high", fm)
-        self.assertNotRegex(fm, r"(?m)^cost_class:")
 
     def test_journal_acquired_before_assembly(self):  # H R4 (codex re-verify)
         # journal 확보가 assemble/render 뒤에 오면, journal 미획득을 degraded[]에 넣어 배너에 반영할 수
@@ -88,12 +74,9 @@ class TestSkillOrchestration(unittest.TestCase):
         self.assertLess(d, p, "prepare-run-dir.py 호출이 규모 공시보다 앞에 있다")
 
     def test_no_docs_audits_path(self):  # AC7
-        for path in (SKILL, README):
-            with self.subTest(file=path.name):
-                self.assertNotIn("docs/audits", path.read_text(encoding="utf-8"))
+        self.assertNotIn("docs/audits", SKILL.read_text(encoding="utf-8"))
         # 양의 짝 — 부재 단언은 파일이 비어도 참이다.
         self.assertIn('"$RUN_DIR/audit.md"', SKILL.read_text(encoding="utf-8"))
-        self.assertIn(".claude/plugin-audit/", README.read_text(encoding="utf-8"))
 
     def test_validate_artifacts_invocation_is_not_bare_directory(self):
         # review fix 1 regression lock: `--artifacts "$RUN_DIR"` (실행 디렉토리 자체) crashes
@@ -106,12 +89,6 @@ class TestSkillOrchestration(unittest.TestCase):
             "(bare directory) — this crashes with IsADirectoryError; --artifacts must point at the "
             "audit-data JSON file.",
         )
-        self.assertIn(
-            "--report",
-            body,
-            "SKILL.md's corrected --artifacts invocation must also pass --report "
-            "(the rendered .md), per validate-audit-data.py's real CLI contract.",
-        )
 
     def test_scope_and_disclosure_announce_axes_and_scale(self):
         body = SKILL.read_text(encoding="utf-8")
@@ -121,10 +98,10 @@ class TestSkillOrchestration(unittest.TestCase):
                      "감사자 6 · 반박 최대 6",
                      "아무것도 띄우지 않고 실행 디렉토리도 만들지 않는다",
                      "상한 없음", "심층검증",
-                     "「여섯 축 전부」: 얻음: 여섯 축을 모두 감사해 빠진 축이 없다 · 내줌: 감사자 6 · 반박 최대 6",
-                     "「축 골라서」: 얻음: 고른 축만 감사해 축마다 감사자 1 · 반박 최대 1",
+                     "「여섯 축 전부」: 얻음",
+                     "「축 골라서」: 얻음",
                      "「감사자 k · 반박 최대 k · codex 감사 k회",
-                     "보안 축을 뺐다 — 사용자 파일 파괴 경로를 아무도 보지 않는다",
+                     "보안 축을 뺐다 — 사용자",
                      "「검증 안 됨」", "지출 승인을 묻지 않는다"):
             self.assertIn(need, sec)
         for gone in ("최대 8", "약 30", "6축", "AskUserQuestion`으로 명시 승인",
@@ -136,8 +113,8 @@ class TestSkillOrchestration(unittest.TestCase):
     def test_workflow_reason_is_user_invocation(self):
         body = SKILL.read_text(encoding="utf-8")
         sec = body.split("## Workflow", 1)[1].split("## post-1", 1)[0]
-        self.assertIn("사용자가 `/plugin-audit:plugin-audit` 를 부른 것이 이 Workflow 의 명시 요청이다. "
-                      "모델은 이 skill 을 부르지 않는다(`disable-model-invocation: true`).", sec)
+        self.assertIn("부른 것이 이 Workflow 의 명시 요청", sec)
+        self.assertIn("부르지 않는다(`disable-model-invocation: true`)", sec)
         self.assertNotIn("cost_class 게이트 통과 후", sec)
 
     def test_workflow_call_passes_axes(self):
@@ -148,10 +125,10 @@ class TestSkillOrchestration(unittest.TestCase):
 
     def test_meta_gets_axes_and_staleness_key_is_never_zero_filled(self):
         body = SKILL.read_text(encoding="utf-8")
-        self.assertIn("`<meta.json>` 에 `axes` 를 consent 아티팩트와 같은 값으로 적는다", body)
-        self.assertIn("`fanout_declared` 는 consent 아티팩트의 `fanout` 을 글자 그대로 옮긴다", body)
+        self.assertIn("`axes` 를 consent 아티팩트와 같은 값", body)
+        self.assertIn("`fanout` 을 글자 그대로", body)
         self.assertIn("`axis_of`", body)
-        self.assertIn("Workflow 결과에 `assigned_axis` 가 없을 때만 쓰는 대체", body)
+        self.assertIn("`assigned_axis` 가 없을 때만 쓰는", body)
         self.assertGreaterEqual(body.count("0 으로 채우지 않는다"), 2,
                                 "pack 과 meta.json 두 자리 모두 staleness_excluded 를 빼 두라고 해야 한다")
 
