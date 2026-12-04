@@ -170,7 +170,7 @@
 | R10 | 8 | 6c-36 | `plugins/plugin-audit/tests/test_severity_mapping.py` · test_c_order_preserved | 둘째 | `plugins/plugin-audit/tests/test_render_audit_report.py` test_sort_severity_then_cost |
 | R11 | 10 | 6c-42 | `plugins/project-init/tests/test_command_contract.py` · TestMigrationRefusalChoices 의 README 단언 | 첫째 | 없음 — 받아들임 |
 | R12 | 10 | 6c-45 | 같은 파일 · TestRecommendationLabelShape.test_branching_table_carries_gain_and_cost | 둘째 | `shared/tests/test_ask_recommendation.sh` — `ask-sites.tsv` 의 「다음 3개 옵션을 사용자에게 제시:」 행(설명 수 3) · 표 머리 「설명」 · GitHub Flow 행 설명 글자 · 「Best for」 부재는 없음 — 받아들임 |
-| R13 | 12 | 6c-48 | `plugins/project-init/tests/test_plain_init_text.py` · test_last_line_is_one_next_action 의 할 일 줄 문장 등호 | K13 넷째 | 같은 파일 test_next_action_names_each_rule_state — 할 일 자체(「커밋해 원격 기본 브랜치에 머지하고 받아 와라(`git fetch`)」) · 「훅은 브랜치 이름 규칙을 `origin/HEAD` 판에서 읽는다」 · 「새로 만든」 상태의 결과 구절(「머지 전까지는 기본 브랜치에 있는 판으로 검사한다」 · 「그 판이 없으면 … 읽지 못했다고만 알리고」) · `git remote set-head origin --auto` 안내는 없음 — 받아들임 |
+| R13 | 12 | 6c-48 | `plugins/project-init/tests/test_plain_init_text.py` · test_last_line_is_one_next_action 의 할 일 줄 문장 등호 | K13 넷째 | 같은 파일 test_next_action_names_each_rule_state(세 상태의 조건 · 둘째 · 셋째 상태의 결과 · 「`origin` 원격이 없으면」 안내) · 할 일 자체(「커밋해 원격 기본 브랜치에 머지하고 받아 와라(`git fetch`)」)는 없음 — 받아들임 · 「훅은 브랜치 이름 규칙을 `origin/HEAD` 판에서 읽는다」는 없음 — 받아들임 · 「새로 만든」 상태의 결과 구절(「머지 전까지는 기본 브랜치에 있는 판으로 검사한다」 · 「그 판이 없으면 … 읽지 못했다고만 알리고」)은 없음 — 받아들임 · `git remote set-head origin --auto` 안내는 없음 — 받아들임 |
 | R14 | 12 | 6c-50 | 같은 파일 · ReadmeTest.test_lead_says_what_it_does | 첫째 | 없음 — 받아들임 |
 
 옮김인 6c-1 · 6c-7 과 줄임 행은 줄이 없다.
