@@ -20,7 +20,7 @@ INVARIANTS = [
     "render-audit-report.py", "validate-audit-data.py",   # post-1
     "자기서술은 감사 material이지 verdict 프레임이 아니다",   # AC-8b redaction (C17)
     "캐시 갱신 + 세션 재시작",                               # GC8
-    # 실행 디렉토리는 규모 공시 직후 prepare-run-dir.py 가 만든다 (설계 §2).
+    # 실행 디렉토리는 규모 공시 직후 prepare-run-dir.py 가 만든다 (설계 docs/superpowers/specs/2026-09-28-audit-folder-removal-design.md §2).
     "prepare-run-dir.py",
     # 빈 RUN_DIR 가드 — Bash 도구는 셸 변수를 다음 호출로 넘기지 않는다.
     '[ -d "$RUN_DIR" ] ||',
@@ -31,7 +31,7 @@ INVARIANTS = [
     '--artifacts "$RUN_DIR/audit-data.json" --report "$RUN_DIR/audit.md"',
     # H: Workflow journal을 실행 디렉토리의 원장 파일로 persist (render 의 "journal로 확인하라" 포인터의 실체).
     "audit-journal.jsonl",
-    # H R5: raw transcript journal 저술 전 P21 secret 스캔 필수 (자격증명 유출 방지).
+    # H R5 (codex re-verify): raw transcript journal 저술 전 P21 secret 스캔 필수 (자격증명 유출 방지).
     "P21 secret 스캔",
     "staleness_excluded",                                   # 수집에서 뺀 수 공시 (pack 필드 · meta.json 키)
 ]
