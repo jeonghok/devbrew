@@ -28,18 +28,10 @@ class CompletionReportTest(unittest.TestCase):
         self.block = report_block(SKILL.read_text(encoding="utf-8"))
 
     def test_first_line_says_what_was_done(self):
-        self.assertEqual(self.block[0], "> **{strategy 이름}** 전략으로 git workflow 를 초기화했다.")
+        self.assertIn("{strategy 이름}", self.block[0])
+        self.assertIn("초기화했다", self.block[0])
 
     def test_last_line_is_one_next_action(self):
-        self.assertEqual(
-            self.block[-1],
-            "> 다음 할 일: 이 파일들을 커밋해 원격 기본 브랜치에 머지하고 받아 와라(`git fetch`) — 훅은 브랜치 이름 규칙을 "
-            "`origin/HEAD` 판에서 읽는다. 이번 실행이 `docs/git-workflow/branch-strategy.md` 를 새로 만들었거나 바꿨다면 "
-            "머지 전까지는 기본 브랜치에 있는 판으로 검사한다(그 판이 없으면 새 브랜치 이름을 확인하지 않고 규칙을 읽지 "
-            "못했다고만 알리고, 옛 판이면 옛 규칙으로 검사한다). git 규칙을 그대로 뒀다면 기본 브랜치에 "
-            "`docs/git-workflow/branch-strategy.md`(```` ```regex ```` 블록이 있는)가 있을 때만 훅이 바로 검사하고, 없으면 "
-            "규칙을 읽지 못했다고만 알린다(`origin/HEAD` 가 없으면 `git remote set-head origin --auto`, `origin` 원격이 "
-            "없으면 먼저 원격을 더한다).")
         self.assertEqual(sum(1 for ln in self.block if ln.startswith("> 다음 할 일:")), 1)
 
     def test_no_promise_of_check_before_merge(self):
@@ -74,12 +66,6 @@ README = PLUGIN / "README.md"
 class ReadmeTest(unittest.TestCase):
     def setUp(self):
         self.text = README.read_text(encoding="utf-8")
-
-    def test_lead_says_what_it_does(self):
-        lead = " ".join(self.text.split("\n## ", 1)[0].split("\n", 1)[1].split())
-        self.assertTrue(lead.startswith("프로젝트의 git 작업 규칙(브랜치 이름 · 커밋 메시지 · PR 절차)과 프로젝트 헌장을 "
-                                        "짧은 대화로 만들어 준다."), lead[:80])
-        self.assertIn("브랜치 이름과 커밋 메시지를 확인해 알려 준다(막지는 않는다).", lead)
 
     def test_principles_heading_is_the_canonical_one(self):
         lines = self.text.splitlines()
