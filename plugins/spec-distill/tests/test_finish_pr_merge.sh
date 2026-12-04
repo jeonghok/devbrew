@@ -37,17 +37,14 @@ case "$pf" in *"BRIEF=\"$PH\""*'gh_repo.py" pr-open '*'gh_repo.py" pr-create '*)
 ASK="$(grep -F '2. **머지 묻기.**' "$PR")"
 assert_contains "$ASK" '「(권장)」 꼬리는 1 의 펜스가 `roadmap-pr-files: ONLY` 를 냈을 때만 단다' "본문: 권장 꼬리는 ONLY 일 때만"
 assert_contains "$ASK" '`MIXED` 나 `UNKNOWN` 이면 꼬리를 떼어 「머지」 로 내고' "본문: MIXED · UNKNOWN 이면 꼬리를 뗀다"
-# 머지 묻기 — 질문 앞에 머지 뒤 꼴을 정하고, 「머지」 설명이 그 꼴의 결과를 밝히고, 기타 칸이 꼴을 뒤집는다
+# 머지 묻기 — 꼴을 가르지 않는다. 질문 앞 한 줄과 「머지」 설명이 머지 뒤 결과를 밝히고, 기타 칸이 다른 길을 고른다
 ask_has() { assert_contains "$ASK" "$1" "머지 묻기: ${1}"; }
-ask_has '질문을 띄우기 전에 머지 뒤 꼴을 정한다'
-ask_has '들어 있으면 압축 꼴, 없으면 이어 가는 꼴'
-ask_has '다르게 정하고 이유를 밝힌다'
-ask_has '숫자 문턱은 두지 않는다'
-ask_has '정한 꼴 · 까닭 · 뒤집는 길'
-ask_has '이 세션이 바로 지휘를 시작한다'
-ask_has '`/compact` 와 지휘자 줄을 보인다'
-ask_has '「여기서 계속」 은 이어 가는 꼴로'
-ask_has '「`/compact` 후」 · 「`/new` 후」 는 압축 꼴로'
+ask_has '빈 맥락에서 시작하려면 기타 칸에 「`/new` 후」'      # 질문 앞 한 줄(AC1)
+ask_has '이 세션이 바로 지휘를 시작한다'                       # 「머지」 설명이 머지 뒤 결과를 밝힌다(5절 표 1행)
+ask_has '고른 것을 알 수 없게 되면'                            # 내줌이 자동 압축이 낀 대화의 멈춤을 밝힌다(AC2)
+ask_has '「머지」 로 읽는다'                                   # 「여기서 계속」(AC6)
+ask_has '바로 지휘를 시작하지 말라는 뜻의 다른 말'             # 기타 칸의 다른 말(AC6)
+assert_not_contains "$ASK" '꼴' "머지 묻기(부재): 꼴을 가르는 글이 없다(양성 짝: 위 ask_has)"   # AC1
 case "$mf" in *"URL=\"$UPH\""*"HEAD_SHA=\"$HPH\""*'gh_repo.py" pr-number '*'gh_repo.py" pr-merge '*) ok "전제: 머지 펜스에 URL · 끝 커밋 자리표와 gh_repo.py 호출" ;; *) no "전제: 머지 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
 case "$rf" in *"BRIEF=\"$PH\""*"URL=\"$UPH\""*'gh_repo.py" pr-number '*'gh_repo.py" pr-identity '*) ok "전제: 다시 확인 펜스에 BRIEF · URL 자리표와 gh_repo.py 호출" ;; *) no "전제: 다시 확인 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
 case "$rf" in *"$HPH"*|*'gh_repo.py" pr-merge '*|*'gh_repo.py" pr-checks '*|*'gh_repo.py" pr-create '*|*" push "*) no "다시 확인 펜스는 읽기만 한다 — 끝 커밋 자리표 · 머지 · 검사 · 만들기 · push 가운데 하나가 있다" ;; *) ok "다시 확인 펜스는 읽기만 한다(머지 · 검사 · 만들기 · push 를 부르지 않는다)" ;; esac
