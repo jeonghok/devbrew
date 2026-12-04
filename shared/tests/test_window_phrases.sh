@@ -61,7 +61,7 @@ has plugins/spec-distill/references/proceed-gate.md "$LEFT"
 has "$FIN" '"신호 셋 — 덩어리 <n> · 파일 영역 <n> · 원문 갈래 <n>. 이 일을 어떻게 진행할까?"'  # Ruling: 옛 문장 그대로 — 「덩어리 · 파일 영역 · 어떻게 진행할까」 를 다른 테스트가 물지 않는다
 has "$FIN" '`proceed-gate.md`)의 본문'
 has "$FIN" "$LEFT"
-has plugins/spec-distill/skills/context-build/references/saturation.md '권하는 이유는 그 선택지의 얻음에 담는다'  # Ruling: 옛 문장 그대로 — 「권하는」 를 다른 테스트가 물지 않는다
+has plugins/spec-distill/skills/context-build/references/saturation.md '권하는 이유는 그 선택지의 얻음에 담는다'  # Ruling: 옛 문장 그대로 — 「권하는」 을 다른 테스트가 물지 않는다
 has plugins/spec-distill/references/redecompose.md '"다시 나눌 표의 신호 셋 — 덩어리 <n> · 파일 영역 <n> · 원문 갈래 <n>. 어떻게 할까?"'  # Ruling: 옛 문장 그대로 — 「다시 나눌 표의 · 덩어리 · 파일 영역」 을 다른 테스트가 물지 않는다
 has plugins/spec-distill/skills/spec-review/SKILL.md '이유는 그 선택지의 얻음에 담는다'
 has plugins/spec-distill/skills/spec-review/SKILL.md "$BODY"
@@ -70,5 +70,5 @@ has plugins/spec-distill/skills/intent-sync/SKILL.md "$BODY"
 has plugins/spec-distill/skills/intent-sync/SKILL.md "$LEFT"
 has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전부 되올리려면 기타 칸에 「전부」'
 has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전문: <$RV/synth.out'
-has plugins/quality-gates/skills/artifact-critique/SKILL.md '권하는 이유는 「실행」의 얻음에 담는다.'  # Ruling: 옛 문장 그대로 — 「권하는 이유는」 를 다른 테스트가 물지 않는다
+has plugins/quality-gates/skills/artifact-critique/SKILL.md '권하는 이유는 「실행」의 얻음에 담는다.'  # Ruling: 옛 문장 그대로 — 「권하는 이유는」 을 다른 테스트가 물지 않는다
 finish
