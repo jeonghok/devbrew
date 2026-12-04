@@ -104,8 +104,8 @@ assert_not_contains "$STEP3" '판결 줄이 이미 있으면 그 판결대로 �
 # 지휘자 줄 블록 — 이어 가는 꼴은 줄을 보이지 않고 같은 인자로 부른다
 SKP="$(awk '$0=="`/spec-distill:epic-conductor <roadmap-path>`"{f=1;next} f&&NF{print;exit}' "$RDS")"
 assert_contains "$SKP" '경로에 공백이 있으면' "지휘자 줄 블록: 부르지 못하는 갈래 문장이 그대로다(아래 칸의 양성 짝)"
-assert_contains "$SKP" '이어 가는 꼴에서는 이 줄을 보이지 않고' "지휘자 줄 블록: 이어 가는 꼴은 줄 대신 지휘자를 부른다"
-assert_contains "$SKP" '머지가 확인되고 원격을 받은 턴에만이다' "지휘자 줄 블록: 부르는 것은 머지가 확인되고 원격을 받은 턴뿐이다"
+assert_contains "$SKP" '원격을 받은 턴에는 이 줄을 보이지 않고' "지휘자 줄 블록: 머지가 확인되고 원격을 받은 턴에는 줄 대신 지휘자를 부른다"
+assert_contains "$SKP" '그 턴에도 부르지 않는다' "지휘자 줄 블록: 경로를 치환하지 못하거나 공백이 있으면 그 턴에도 부르지 않는다"
 # 로드맵 잡기 글에 정본 경로가 없다 — 있으면 채택자 도출이 로드맵 잡기를 채택자로 끌어들인다(양성 짝: 위 AFTER · SKP 단언)
 assert_not_contains "$(cat "$PR")" 'proceed-gate' "pr-merge.md: 정본 파일 경로가 없다"
 assert_not_contains "$(cat "$RDS")" 'proceed-gate' "roadmap-draft SKILL.md: 정본 파일 경로가 없다"
