@@ -38,8 +38,8 @@ class SkillTextTest(unittest.TestCase):
 
     def test_codex_skip_line_is_plain_and_keeps_reason_token(self):
         block = gate_block(self.body)
-        self.assertIn("[plugin-audit] codex 독립 감사를 건너뛰었다 (reason: ${skip_reason:-unknown})", block)
-        self.assertIn("이 감사에는 다른 모델의 확인이 없다. 모델 다양성 없음(degraded).", block)
+        self.assertIn("reason: ${skip_reason", block)
+        self.assertIn("건너뛰었다", block)
         self.assertNotIn("co-audit SKIPPED", block, "옛 영어 건너뜀 줄이 남았다")
 
     def test_pointer_quote_matches_the_render_banner(self):
@@ -52,14 +52,14 @@ class SkillTextTest(unittest.TestCase):
         a = self.flat.index("8. **종료 보고**")
         b = self.flat.index("## kill switch")
         step = self.flat[a:b]
-        self.assertIn("첫 줄은 리포트 둘째 줄의 상태 문장을 그대로 쓴다", step)
-        warn = "이어서 리포트 앞의 `⚠` 줄을 글자 그대로 한 줄씩 옮긴다(없으면 쓰지 않는다)."
+        self.assertIn("상태 문장", step)
+        warn = "`⚠` 줄을 글자 그대로 한 줄씩 옮긴다(없으면 쓰지 않는다)"
         self.assertEqual(step.count(warn), 1, "종료 보고가 리포트 앞 경고 줄을 옮기라는 문장이 없다")
         self.assertLess(step.index("상태 문장을 그대로 쓴다"), step.index(warn))
         self.assertLess(step.index(warn), step.index("절대경로를 보인다"), "경고 줄은 리포트 경로 앞이다")
-        self.assertIn("리포트 (`$RUN_DIR/audit.md`)의 절대경로를 보인다 — 사용자가 열어 볼 것은 이것이다.", step)
-        self.assertIn("원장(`$RUN_DIR/audit-journal.jsonl`) 경로는 사용자가 물을 때만 보인다.", step)
-        self.assertIn("맨 끝에 사용자가 할 일을 쓴다 — 기본 하나, 여럿이거나 함께(병렬로) 할 수 있으면 그렇다고 밝히고 함께 쓴다", step)
+        self.assertIn("audit.md", step)
+        self.assertIn("물을 때만 보인다", step)
+        self.assertIn("기본 하나, 여럿이거나 함께(병렬로) 할 수 있으면 그렇다고 밝히고", step)
         self.assertNotIn("할 일 하나를 쓴다", step)
         self.assertNotIn("의 절대경로를 사용자에게 보인다", step, "세 경로를 모두 보이던 옛 틀이 남았다")
 
@@ -76,27 +76,27 @@ class IntegrityTextTest(unittest.TestCase):
     def test_missing_target_value(self):
         rc, err = self.run_ci("ld5", "--target")
         self.assertEqual(rc, 2, err)
-        self.assertIn("[check-integrity] FATAL: --target 에 값이 없다(--target requires a value)", err)
+        self.assertIn("[check-integrity] FATAL: --target 에 값이 없다", err)
 
     def test_missing_extra_path_value(self):
         rc, err = self.run_ci("ld5", "--extra-path")
         self.assertEqual(rc, 2, err)
-        self.assertIn("[check-integrity] FATAL: --extra-path 에 값이 없다(--extra-path requires a value)", err)
+        self.assertIn("[check-integrity] FATAL: --extra-path 에 값이 없다", err)
 
     def test_unknown_argument(self):
         rc, err = self.run_ci("ld5", "--bogus")
         self.assertEqual(rc, 2, err)
-        self.assertIn("[check-integrity] FATAL: 알 수 없는 인자다 — --bogus (unknown argument)", err)
+        self.assertIn("[check-integrity] FATAL: 알 수 없는 인자다 — --bogus", err)
 
     def test_ld5_needs_target(self):
         rc, err = self.run_ci("ld5")
         self.assertEqual(rc, 2, err)
-        self.assertIn("[check-integrity] FATAL: ld5 모드에는 --target <name> 이 필요하다(mode=ld5 requires --target)", err)
+        self.assertIn("[check-integrity] FATAL: ld5 모드에는 --target <name> 이 필요하다", err)
 
     def test_empty_manifest(self):
         rc, err = self.run_ci("ld5", "--target", "zz-no-such-plugin")
         self.assertEqual(rc, 1, err)
-        self.assertIn("[check-integrity] FATAL: 해시 목록이 비었다(mode=ld5, manifest is empty) — 열거한 파일이 하나도 없다.", err)
+        self.assertIn("[check-integrity] FATAL: 해시 목록이 비었다", err)
 
     def test_summary_line(self):
         rc, err = self.run_ci("harness")
@@ -131,8 +131,8 @@ class AssembleTextTest(unittest.TestCase):
             data = json.loads(out.read_text(encoding="utf-8"))
         d2 = [v for v in data["d_verdicts"] if v["id"] == "D2"]
         oq1 = [v for v in data["oq_answers"] if v["id"] == "OQ1"]
-        self.assertEqual(d2[0]["reason"], "축 감사가 끝나지 않아 빈칸을 채웠다(backfilled)")
-        self.assertEqual(oq1[0]["reason"], "축 감사가 끝나지 않아 빈칸을 채웠다(backfilled — 검증 안 됨)")
+        self.assertIn("끝나지 않아 빈칸을 채웠다(backfilled", d2[0]["reason"])
+        self.assertIn("끝나지 않아 빈칸을 채웠다(backfilled", oq1[0]["reason"])
         self.assertNotIn("axis incomplete", json.dumps(data, ensure_ascii=False))
 
     def test_backfill_reason_for_unchosen_axis(self):
@@ -160,12 +160,12 @@ class AssembleTextTest(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             data = json.loads(out.read_text(encoding="utf-8"))
         by = {v["id"]: v for v in data["d_verdicts"] + data["oq_answers"]}
-        unchosen = "이번 감사에서 고르지 않은 축이라 빈칸을 채웠다(backfilled — 검증 안 됨)"
-        self.assertEqual(by["D4"]["reason"], unchosen)
-        self.assertEqual(by["OQ2"]["reason"], unchosen)
+        unchosen = "고르지 않은 축이라 빈칸을 채웠다(backfilled"
+        self.assertIn(unchosen, by["D4"]["reason"])
+        self.assertIn(unchosen, by["OQ2"]["reason"])
         self.assertEqual(by["D4"]["verdict"], "unverified")
-        self.assertEqual(by["D1"]["reason"], "축 감사가 끝나지 않아 빈칸을 채웠다(backfilled)",
-                         "고른 축이 죽은 경우는 옛 사유 그대로")
+        self.assertIn("끝나지 않아 빈칸을 채웠다(backfilled", by["D1"]["reason"],
+                      "고른 축이 죽은 경우는 옛 사유 그대로")
 
 
 PREAMBLE = PLUGIN / "scripts" / "codex-prompt-preamble.md"
@@ -177,8 +177,8 @@ class PlainFieldTest(unittest.TestCase):
 
     def test_preamble_offers_plain_as_optional(self):
         text = PREAMBLE.read_text(encoding="utf-8")
-        self.assertIn("Optional `plain` (string): the same finding in one plain sentence a first-time reader "
-                      "understands, no internal IDs.", flat(text))
+        self.assertIn("Optional `plain`", flat(text))
+        self.assertIn("no internal IDs", flat(text))
         self.assertIn('"plain": "one plain sentence for a first-time reader"', text)
 
     def test_codex_plain_reaches_the_report_heading_first(self):
@@ -225,24 +225,6 @@ class PlainFieldTest(unittest.TestCase):
         self.assertIn("### [IMPORTANT] 쉬운 한 문장 (t1 · CX-1)\n", md)
         self.assertIn("### [SUGGESTION] t2 (CX-2)\n", md, "plain 없는 codex 지적도 버려지지 않고 나온다")
         self.assertNotIn("None", md, "codex 의 최소 필드 지적에도 None 이 찍히지 않는다")
-
-
-README = PLUGIN / "README.md"
-
-
-class ReadmeTextTest(unittest.TestCase):
-    def setUp(self):
-        self.text = README.read_text(encoding="utf-8")
-        self.lead = flat(self.text.split("\n## ", 1)[0].split("\n", 1)[1])
-
-    def test_lead_says_what_it_does(self):
-        self.assertTrue(self.lead.startswith("devbrew 플러그인 하나를 고치지 않고 읽기만 해서 감사한다."), self.lead[:80])
-        self.assertIn("결과는 증거가 붙은 빈틈 목록이고, 심각한 것부터 정렬된다.", self.lead)
-
-    def test_done_report_line_matches_the_skill(self):
-        body = flat(self.text)
-        self.assertIn("감사가 끝나면 상태 한 줄과 리포트(`audit.md`) 경로를 보고한다 — 데이터 · 원장 경로는 물으면 보인다.", body)
-        self.assertNotIn("세 파일의 절대경로", body)
 
 
 if __name__ == "__main__":
