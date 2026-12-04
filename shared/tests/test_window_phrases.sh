@@ -3,7 +3,7 @@
 #
 # 질문 창 밖의 글을 가리키는 옛 문구가 모델이 읽는 글에 돌아오지 않는다(present-tradeoffs AC3).
 #   부재    — 문구 목록(tools/plain-language/window_phrases.txt)의 문구마다 코퍼스의 어느 파일에도 없다.
-#   양의 짝 — 옛 문구가 있던 자리마다 새 문장이 정확히 있다. 부재만 보면 그 절을 통째로 지워도 통과한다.
+#   양의 짝 — 옛 문구가 있던 자리마다 새 문장이나 그 문장의 조건 · 규칙 절을 싣는 낱말이 있다. 부재만 보면 그 절을 통째로 지워도 통과한다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PHRASES="tools/plain-language/window_phrases.txt"
@@ -57,11 +57,11 @@ has shared/style/plain-language.md '추천이 있는 질문은 질문 창만 보
 has shared/docreview/references/reviewing-document.md 'ask-material'
 has plugins/spec-distill/references/proceed-gate.md '전문: <경로>'
 has plugins/spec-distill/references/proceed-gate.md "$LEFT"
-has "$FIN" '원문 갈래 <n>. 이 일을'
+has "$FIN" '"신호 셋 — 덩어리 <n> · 파일 영역 <n> · 원문 갈래 <n>. 이 일을 어떻게 진행할까?"'  # Ruling: 옛 문장 그대로 — 「덩어리 · 파일 영역」 목록 항목과 「어떻게 진행할까」 를 다른 테스트가 물지 않는다
 has "$FIN" '`proceed-gate.md`)의 본문'
 has "$FIN" "$LEFT"
-has plugins/spec-distill/skills/context-build/references/saturation.md '이유는 그 선택지의 얻음에 담는다'
-has plugins/spec-distill/references/redecompose.md '원문 갈래 <n>. 어떻게 할까'
+has plugins/spec-distill/skills/context-build/references/saturation.md '권하는 이유는 그 선택지의 얻음에 담는다'  # Ruling: 옛 문장 그대로 — 「권하는」 주어 한정 을 다른 테스트가 물지 않는다
+has plugins/spec-distill/references/redecompose.md '"다시 나눌 표의 신호 셋 — 덩어리 <n> · 파일 영역 <n> · 원문 갈래 <n>. 어떻게 할까?"'  # Ruling: 옛 문장 그대로 — 「다시 나눌 표의」 대상과 「덩어리 · 파일 영역」 목록 항목을 다른 테스트가 물지 않는다
 has plugins/spec-distill/skills/spec-review/SKILL.md '이유는 그 선택지의 얻음에 담는다'
 has plugins/spec-distill/skills/spec-review/SKILL.md "$BODY"
 has plugins/spec-distill/skills/reviewing-brief/SKILL.md "$BODY"
@@ -69,5 +69,5 @@ has plugins/spec-distill/skills/intent-sync/SKILL.md "$BODY"
 has plugins/spec-distill/skills/intent-sync/SKILL.md "$LEFT"
 has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전부 되올리려면 기타 칸에 「전부」'
 has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전문: <$RV/synth.out'
-has plugins/quality-gates/skills/artifact-critique/SKILL.md '「실행」의 얻음에'
+has plugins/quality-gates/skills/artifact-critique/SKILL.md '권하는 이유는 「실행」의 얻음에 담는다.'  # Ruling: 옛 문장 그대로 — 「권하는 이유는」 주어 를 다른 테스트가 물지 않는다
 finish
