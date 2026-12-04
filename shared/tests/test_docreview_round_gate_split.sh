@@ -2,10 +2,10 @@
 # guards: shared/docreview/references/reviewing-document.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/intent-sync/SKILL.md
 #
 # 라운드 게이트 항목(`decide` 묶음 + 차단 `ask`)이 한 `AskUserQuestion` 호출에 다 안
-# 들어가면 질문 최대 4개씩 연속 호출로 나눈다는 규칙(Task 2d · Park P4 · 사용자 결정)이
+# 들어가면 질문 최대 4개씩 연속 호출로 나눈다는 규칙이
 # 절차서(`shared/docreview/references/reviewing-document.md`)와 그 첫 사이트
 # (`plugins/spec-distill/skills/spec-review/SKILL.md` 의 `## 게이트`)에 실제로 적혀
-# 있는지 잰다. 엔진 코드는 이 태스크에서 바뀌지 않는다 — 이 락은 산문만 지킨다.
+# 있는지 잰다. 이 락은 엔진 코드가 아니라 산문만 지킨다.
 #
 # ── 네 축 ────────────────────────────────────────────────────────────────
 # 1. 존재 — 분할 규칙 문구가 **본문**(헤더 제외)에 있는지 본다.
@@ -18,14 +18,14 @@
 #    게이트 절 마커(절차서는 「8. **게이트**」, SKILL 은 「## 게이트」)가 실재하는지를
 #    함께 잰다.
 # 3. 존재 — 상한 도달 + 열린 것이 있는 경우에도 1단계가 「추가 라운드 1회 열기」를
-#    선택지로 낸다는 문구(controller 추가 요청 — `render_gate` else 분기가 이미 그렇게
-#    내는데 산문은 「상한 + 열린 것 0」의 1단계 선택지만 적고 있었다). body-unique.
-# 4. 존재 — Task 2d fix round 1(controller ruling R23): 그 「추가 라운드 1회 열기」가
+#    선택지로 낸다는 문구(`render_gate` else 분기가 그렇게
+#    낸다 — 산문도 「상한 + 열린 것 0」 때만이 아니라 이 경우까지 적어야 한다). body-unique.
+# 4. 존재 — 그 「추가 라운드 1회 열기」가
 #    열린 항목들과 **별개의 항목**으로 렌더 순서 맨 끝에 서고 같은 4개씩 분할에 함께
 #    세어지며, 그 자신의 질문(선택지 「열기 / 열지 않음」 둘뿐)이라는 문구 — 다른 항목의
 #    질문에 얹는 것도, 분할 밖의 부가물인 것도 아니라는 결정성 명문화. body-unique.
 #    (열린 finding 리뷰 발견: 이 배칭이 결정 (a)/(b) 둘 다로 읽혀 원문이 비결정적이었다.)
-# 5. 존재 — Task 13(AC17″): `AskUserQuestion` 각 선택지 `label` 이 상태별 라벨만이 아니라
+# 5. 존재 — AC17″: `AskUserQuestion` 각 선택지 `label` 이 상태별 라벨만이 아니라
 #    `replacement` 압축을 붙인다는 규약, 같은 라운드 두 항목이 같은 label 을 갖지 않는다는
 #    규약, 그 금지가 부재-겹침 경우에 공허해지지 않도록 부재 건수를 공시한다는 규약 —
 #    셋 다 body-unique. **이 축의 한계** — 이 락이 잴 수 있는 것은 이 규약이 절차서·
@@ -113,7 +113,7 @@ assert_contains "$REF_BODY" '질문 · 선택지 이름에 AC 번호 · 지적 i
 assert_contains "$SKILL_BODY" '질문 · 선택지 이름에 AC 번호 · 지적 id · § 를 쓰지 않고' \
   "spec-review ## 게이트 본문이 같은 내부 기호 금지를 적는다"
 
-# 쉬운 말 출력 PR 2 (계획 Q2) — 렌더 첫 줄은 첫 호출 앞 글에 한 번, 다른 결정의 답에 기대는 결정은 다음 호출로.
+# 렌더 첫 줄은 첫 호출 앞 글에 한 번, 다른 결정의 답에 기대는 결정은 다음 호출로.
 # Ruling: 판정 표의 「잃는 확인: 없음」 이 이 줄에서 서지 않는다 — 조건 절반 「렌더 첫 줄(상태와 경고)은」 을 무는 낱말이 없다
 NEWRULE='렌더 첫 줄(상태와 경고)은 첫 호출 **앞 글**에 한 번 쓴다'
 OLDRULE='매 호출 첫 질문의 첫 줄은 렌더'
