@@ -32,7 +32,7 @@ PROF="$REPO_ROOT/plugins/spec-distill/references/docreview-profiles/design-doc.m
 BRIEFPROF="$REPO_ROOT/plugins/spec-distill/references/docreview-profiles/brief.md"    # web: true
 
 # 기본값은 형제 락(state·anchor·route)과 같은 배포 경로(plugins/spec-distill/scripts) —
-# 그 호스트 디렉토리는 이미 `run_docreview_codex_reviewer.sh` 자신(Task 10 링크) ·
+# 그 호스트 디렉토리는 이미 `run_docreview_codex_reviewer.sh` 자신 ·
 # codex_findings_to_yaml.py·codex_jsonl.py·prompt-preamble.md(호스트 정본) ·
 # runner_common.sh(호스트 실 사본, 형제 러너들과 공유)를 전부 갖고 있어 이 기본
 # 호출은 shared/docreview/scripts/ 의 어떤 스캐폴딩도 참조하지 않는다.
@@ -335,7 +335,7 @@ assert_contains "$COV" "FLOOR=ok" "R38 a 도출 전제: _read 지점과 읽기 �
 assert_contains "$COV" "UNCOVERED=none" "R38 a: 러너가 읽는 frontmatter 필드 전부가 게이트 등식에 들어 있다(_read 를 거치지 않는 읽기는 RED)"
 assert_contains "$COV" "UNKNOWN=none" "R38 a: 러너의 _read 경로가 전부 게이트 필드다(대조할 수 없는 경로 없음)"
 
-# ── 형태 회귀 — 리뷰 F-5. (Task 3c R42 이후 러너는 허용 목록 줄 문법만 받는다 — 빌더의
+# ── 형태 회귀 — 리뷰 F-5. (R42 이후 러너는 허용 목록 줄 문법만 받는다 — 빌더의
 #    `_parse_frontmatter` 주석. 이 절의 모양 가운데 문법 밖인 것 — 4칸 block 목록 · 빈 줄·주석 줄이 낀
 #    목록 · 중복 키 · block scalar — 은 「끝까지 읽는다」 대신 `profile_parse_ambiguous` 로 멈추고
 #    codex 를 부르지 않는 것을 잰다. 옛 셀이 막으려던 것 — 조용히 비거나 잘리거나 다른 값을 읽는 것 —
@@ -403,7 +403,7 @@ stopped dup-layer1 "러너: 중복 layer1: 키(리뷰 F-5 항목 6)"
 mutate_case ground-truth-decoy
 stopped ground-truth-decoy "러너: ground_truth: | block scalar 안 decoy(리뷰 F-6)"
 
-# ── ground_truth 모양 — Task 3c. 빈 문자열·null·목록이면 게이트와 **같은 판정**
+# ── ground_truth 모양 — 빈 문자열·null·목록이면 게이트와 **같은 판정**
 #    (`ground_truth_empty`)으로 fail-closed(R36). 중복 키 · 공백·주석 든 평문은 줄 문법 밖이라
 #    멈춘다(R42). 읽는 필드가 없으면 `profile_field_missing`(R42 — 게이트도 fields_missing) ─────
 mutate_case gt-dup
@@ -461,7 +461,7 @@ python3 "$SCRIPTS/docreview_state.py" profile-check "$TMPD/shape-body-empty.md" 
 assert_file_grep "$TMPD/body-empty.err" 'profile_body_empty' \
   "게이트: 같은 프로필을 같은 이름(profile_body_empty)으로 거절한다(한 판정)"
 
-# ── 한 판정 — Task 3c 리뷰 I1·M1·M2·M3 (R38 b). 게이트가 받는 프로필이면 러너는 **같은 값을
+# ── 한 판정 — 리뷰 I1·M1·M2·M3 (R38 b). 게이트가 받는 프로필이면 러너는 **같은 값을
 #    읽거나 이름 붙은 사유(profile_parse_ambiguous)로 멈춘다** — 다른 값으로 codex 를 부르는 셋째
 #    결과는 없다. 모양마다 게이트 전제 · 러너 결과를 적고, 게이트가 받았는데 러너가 진행했으면
 #    러너가 읽은 필드 전부와 웹 인자를 게이트 값과 대조한다 ─────────────────────────────
@@ -555,7 +555,7 @@ variant g-blockscalar "$SD_PROF/seed.md" accept ambiguous "R42 규칙: block sca
 variant g-anchor "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 앵커"
 variant g-unclosed "$SD_PROF/seed.md" reject ambiguous "R42 규칙: 줄에서 안 닫힌 큰따옴표"
 variant g-tab "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 탭 문자"
-# 풀어도 이 절이 GREEN 이던 규칙 넷(Task 3c 재리뷰 2 Minor 3 — mutcov)의 단일 위반 셀.
+# 풀어도 이 절이 GREEN 이던 규칙 넷(재리뷰 2 Minor 3 — mutcov)의 단일 위반 셀.
 variant g-nel "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 큰따옴표 안 NEL(U+0085) — PyYAML 은 공백으로 접는다"
 variant g-seqtail "$SD_PROF/seed.md" reject ambiguous "R42 규칙: 시퀀스 항목 뒤 텍스트"
 variant g-boolkey "$SD_PROF/seed.md" accept ambiguous "R42 규칙: bool 낱말 키(on)"
