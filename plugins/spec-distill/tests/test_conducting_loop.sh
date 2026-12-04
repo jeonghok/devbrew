@@ -254,6 +254,11 @@ assert_eq "$(unknown_ledger_cmds 'ledger nosuchcmd')" "nosuchcmd" "양성 대조
 once 1 '돌고 있는 담당자의 원천은 둘이다 — 하니스 agent 목록과 hc 의 내 자식(`hc ls` 에서 `parent` 가 내 주소인 것)'
 once 1 '끝난 세션은 스스로 닫히지 않고 「살아 있음 · 끝남」 으로 남는다'
 once 1 '내 자식인데 표에 없는 터미널은 무엇인지 보고 닫거나 표에 올린다'
+SENT_NEXT='머지 앞 리뷰에 매인 줄(qg 담당자 · 돌려보낸 구현 담당자)은 다시 보내지 않고 `qg_review_state.py next` 의 할 일대로 한다.'
+SENT_OTHER='맞추기가 「다른 터미널의 리더가 띄운 담당자」 로 낸 줄의 담당자도 살아 있는 담당자로 넘긴다.'
+once 1 "$SENT_NEXT"
+once 1 "$SENT_OTHER"
+assert_eq "$(cd_resume_file | xargs cat | grep -oF -- "$SENT_NEXT" | wc -l | tr -d ' ')" "1" "끊고 잇기: 비운 뒤 견줄 줄 문장 끝에 「머지 앞 리뷰에 매인 줄은 next 의 할 일대로」 가 한 번"
 once 3 'hc 가 있으면 계획 · 구현 담당자는 따로 띄운 세션으로 보낸다 — `conductor-dispatch.md` 의 `## 세션 담당자`'
 once 4 '결과 파일을 읽는다 → 지금 걸음 4 의 처리(판정 · 수용 기준 보고 거두기)를 그 파일로 한다 → 사용자 말 파일을 읽고 아직 옮기지 않은 글을 결정 줄로 옮긴다 → 세션을 닫는다(`hc kill` → `hc rm`) → 표에서 그 줄을 뺀다 → 내가 띄운 살아 있는 터미널 가운데 표에 없는 것이 0 인지 본다'
 once 4 '띄운 직후의 기다리기(`hc wait`)는 첫 턴이 시작되기 전에 `idle` 로 돌아올 수 있으니 끝으로 읽지 않는다'
