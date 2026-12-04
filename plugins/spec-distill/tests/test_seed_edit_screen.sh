@@ -548,6 +548,10 @@ form_bad() {   # form_bad <이름> → 「얻음: 」 으로 시작하는 설명
   j "$1" 'sum(1 for q in d["questions"] for o in q["options"] if o["description"].startswith("얻음: "))'
 }
 assert_eq "$(form_bad q5) $(form_bad q9) $(form_bad q1)" "0 0 0" "설명: 권장이 있든 없든 어느 선택지 설명도 스스로 쓴 「얻음:」 표지로 시작하지 않는다(q5 · q9 · q1)"
+desc_empty() {   # desc_empty <이름> → 비었거나, 「그대로 둔다」 인데 요약으로 시작하지 않거나 이유가 빈 설명 수(양의 짝)
+  j "$1" 'sum(1 for q in d["questions"] for o in q["options"] if not o["description"].strip() or ("그대로 둔다" in o["label"] and (not o["description"].startswith("뺀 문장 ") and not o["description"].startswith("바뀐 문장 ") and not o["description"].startswith("문장으로 ") or not o["description"].split("고친 이유(저자가 댐): ", 1)[-1].strip())))'
+}
+assert_eq "$(desc_empty q5) $(desc_empty q9) $(desc_empty q1)" "0 0 0" "설명: 양의 짝 — 모든 선택지 설명이 비어 있지 않고 「그대로 둔다」 는 요약으로 시작해 고친 이유가 이어진다(q5 · q9 · q1)"
 cp -R "$TMP/q5" "$TMP/q5f"; scr q5f --final
 assert_eq "$(form_bad q5f) $(j q5f 'any(h["recommend"] for h in d["hunks"])')" "0 False" "설명: 확정 직전 화면(권장 없음)도 표지가 없다"
 python3 - "$S" > "$TMP/sizes.txt" <<'PY'
