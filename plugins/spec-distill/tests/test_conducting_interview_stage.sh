@@ -103,7 +103,7 @@ b1_block="$(awk '/^#### B-1/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
   && ok "AC13: superpowers 가 없으면 끝 질문으로 끝낸다 (B-1 블록 스코프)" \
   || no "AC13: B-1 블록 안에 graceful-degradation 지시가 없다"
 
-# --- v0.23.0: 확정 확인을 흡수한 단일 proceed 게이트 (AC2/AC3) ---
+# --- 확정 확인을 흡수한 단일 proceed 게이트 (AC2/AC3) ---
 # 이 게이트를 전-파일 grep으로 잠그면 이빨이 0이다. `finishing.md` 안에서만도
 # 'AskUserQuestion'이 B-0 프로즈 안내·B-2 헤더·게이트-아님 가드 안내·실제 호출까지
 # 다섯 곳에 등장한다(실측). 옵션 라벨 4종은 B-3의 bullet 제목이 verbatim 반복하므로 각각 2~3회
@@ -129,9 +129,11 @@ lab_n="$(grep -nF '{label: "확정하고 /new 후' <<<"$b2_block" | head -1 | cu
   && ok "AC2: /compact 라벨이 /new 라벨보다 앞이다 (B-2 스코프)" \
   || no "AC2: /compact 라벨이 /new 라벨보다 앞이 아니다 (compact=${lab_c:-없음} new=${lab_n:-없음})"
 b3_block="$(awk '/^#### B-3/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
-grep -qF -- '① 확정하고 /compact' <<<"$b3_block" \
+# Ruling: 옛 문장 그대로 — 「후 brainstorming」 을 다른 테스트가 물지 않는다
+grep -qF -- '- **① 확정하고 /compact 후 brainstorming**: ' <<<"$b3_block" \
   && ok "AC2: B-3 ① 불릿 = /compact" || no "AC2: B-3 ① 불릿이 /compact 가 아니다"
-grep -qF -- '/new 후 brainstorming**: ① 과 같은 절차로' <<<"$b3_block" \
+# Ruling: 옛 문장 그대로 — 「② 확정하고」 을 다른 테스트가 물지 않는다
+grep -qF -- '- **② 확정하고 /new 후 brainstorming**: ① 과 같은 절차로' <<<"$b3_block" \
   && ok "AC2: B-3 ② 불릿 = /new, ① 절차 참조" || no "AC2: B-3 ② 불릿이 /new 가 아니다"
 grep -F '{label:' <<<"$b2_block" | grep -qF '바로' \
   && no "AC4(next-session): B-2 옵션 라벨에 「바로」 진행이 남았다" \
@@ -264,7 +266,7 @@ grep -qF '`Write` · `Edit` 로 고친다' "$FIN_DIR/state-file.md" \
 
 grep -q 'drafting-spec' "${CI_ALL[@]}" && no "AC10: drafting-spec still referenced" || ok "AC10: no drafting-spec reference"
 
-# --- v0.22.0: 커버리지 상태 스키마 + 마이그레이션 (AC1/AC5) ---
+# --- 커버리지 상태 스키마 + 마이그레이션 (AC1/AC5) ---
 has 'coverage:' "AC1: coverage ledger in state schema"
 # `blind_spot_dispatched: bool` → `blind_spot_dispatches: int` 개명. 전-파일 `has` 로는
 # **state-migration.md 의 이월 규칙 문장이 옛 키 이름을 담아 헛만족된다** — 앵커를 SKILL.md 의 state
@@ -308,8 +310,8 @@ done
 { grep -qE '^ +open_decisions: \[\] ' <<<"$od_block" && ! grep -qE '^ +-[[:space:]]' <<<"$od_block"; } \
   && ok "AC13: open_decisions 의 초기값이 빈 목록이고 값으로서의 예시 항목이 없다 (유령 OQ 방지)" \
   || no "AC13: open_decisions 가 예시 항목을 값으로 싣는다 — 새 세션이 그대로 seed 하면 유령 OQ 가 생긴다"
-# v0.57.0: 정체 트리거(streak·에피소드) 전량 제거 — coverage-mapper dispatch 는 R1 필수 1회 +
-# 재개방 시 최대 1회로 바뀌어 «두 디스크 값 비교» 바운드 자체가 불필요해졌다. 부재로 반전한다.
+# 정체 트리거(streak·에피소드) 필드는 없다 — coverage-mapper dispatch 가 «두 디스크 값 비교»
+# 바운드를 쓰지 않으므로 세 토큰의 부재를 잰다.
 for tok in no_progress_streak stall_episode coverage_mapper_dispatched_episode; do
   grep -q "$tok" "${CI_ALL[@]}" && no "AC5/C4: $tok 잔존 (정체 트리거 제거)" || ok "AC5/C4: $tok 제거됨"
 done
@@ -331,7 +333,7 @@ has 'research_limit · saturation_limit · research_log · saturation_log added'
 has 'research_dispatches\.open_researcher added \(0\)' "R10/state: advisory 가 새 장치 칸을 이름으로 댄다"
 # 절 전문은 $MIG_REF 에 있다(조건부 로드) — 윈도우도 거기서 뜬다.
 mig_block="$(awk '/^## In-flight state migration/{f=1;print;next} /^## /{f=0} f' "$MIG_REF")"
-# v0.57.0: migration 절도 orchestration 열거를 담고 있다 — 필드 교체를 소유한 태스크가 그
+# migration 절도 orchestration 열거를 담고 있다 — 필드 교체를 소유한 태스크가 그
 # 필드의 모든 자리를 책임진다. 음의 grep 대신 **정확히 일치**하는 전체 열거 리터럴을 요구한다 —
 # `coverage_mapper_dispatches` 하나로 정확히 끝나는 열거만 통과하므로 정체 트리거 필드가
 # 끼어들거나 대체돼도 이 리터럴과 달라져 RED다. 부분 토큰 공존이 아니라 **열거 전체의 동일성**이 이빨이다.
@@ -339,27 +341,32 @@ mig_block="$(awk '/^## In-flight state migration/{f=1;print;next} /^## /{f=0} f'
   && ok "R1/state: migration 절의 orchestration 열거가 새 키와 정확히 일치" \
   || no "R1/state: migration 절의 orchestration 열거가 새 키와 다르다"
 mig_flat="$(tr '\n' ' ' <<<"$mig_block" | tr -s ' ')"
-grep -qF '`research_dispatches.open_researcher` · `research_limit` · `saturation_limit` · `research_log` · `research_log[].batch`' <<<"$mig_flat" \
+# Ruling: 옛 문장 그대로 — 「`orchestration.research_dispatches` · `saturation_log`」 을 다른 테스트가 물지 않는다
+grep -qF '이 릴리스가 바꾼 키(`orchestration.research_dispatches` · `research_dispatches.open_researcher` · `research_limit` · `saturation_limit` · `research_log` · `research_log[].batch` · `saturation_log`)만' <<<"$mig_flat" \
   && ok "R10/state: migration 절의 「이 릴리스가 바꾼 키」가 새 장치 칸 · 묶음 번호를 이름으로 댄다" \
   || no "R10/state: migration 절의 「이 릴리스가 바꾼 키」 열거가 open_researcher · batch 를 빠뜨렸다"
-grep -qF 'coverage_mapper_dispatches: <k>` 는 `research_dispatches.coverage_mapper: <k>' <<<"$mig_flat" \
+# Ruling: 옛 문장 그대로 — 「`<k>` 로 (이월 방향)」 을 다른 테스트가 물지 않는다
+grep -qF '`coverage_mapper_dispatches: <k>` 는 `research_dispatches.coverage_mapper: <k>` 로' <<<"$mig_flat" \
   && ok "R1/state: 이월 — coverage_mapper_dispatches 값 보존" || no "R1/state: coverage_mapper_dispatches 이월 규칙 부재 — 상한 계수가 0 으로 되돌아간다"
-grep -qF 'blind_spot_dispatches: <k>` 는 `research_dispatches.blind_spot_prober: <k>' <<<"$mig_flat" \
+# Ruling: 옛 문장 그대로 — 「`<k>` 로 (이월 방향)」 을 다른 테스트가 물지 않는다
+grep -qF '`blind_spot_dispatches: <k>` 는 `research_dispatches.blind_spot_prober: <k>` 로' <<<"$mig_flat" \
   && ok "R1/state: 이월 — blind_spot_dispatches 값 보존" || no "R1/state: blind_spot_dispatches 이월 규칙 부재"
-grep -qF 'true` 가 있으면 `research_dispatches.blind_spot_prober: 1' <<<"$mig_flat" \
+# Ruling: 옛 문장 그대로 — 「`blind_spot_dispatched` 키 · 숫자 뒤 닫는 백틱」 을 다른 테스트가 물지 않는다
+grep -qF '`blind_spot_dispatched: true` 가 있으면 `research_dispatches.blind_spot_prober: 1`' <<<"$mig_flat" \
   && ok "R1/state: 이월 — 더 옛 키 true → 1" || no "R1/state: blind_spot_dispatched 이월 규칙 부재"
 grep -qE '옛 키 [^.]*`non_user_streak`[^.]*`touched`[^.]*를 \*\*지운다\*\*' <<<"$mig_flat" \
   && ok "R1/state(양의 짝): 이월 뒤 옛 키 · non_user_streak · touched 를 지운다" || no "R1/state: 옛 키 삭제 규칙 부재 — 두 이름이 공존한다"
 grep -qF '`open_decisions` 는 부재 시 `[]`' <<<"$mig_flat" \
   && ok "AC13: open_decisions 기본값 []" || no "AC13: open_decisions 기본값 규칙 부재"
 # R10 — 직전 릴리스 세션(장치 칸 넷 · 기본 20 · 묶음 표지 없음)의 이월.
-grep -qF '칸만 없으면 그 칸만 `0` 으로 더한다' <<<"$mig_flat" \
+# Ruling: 옛 문장 그대로 — 「`open_researcher` 칸」 을 다른 테스트가 물지 않는다
+grep -qF '`open_researcher` 칸만 없으면 그 칸만 `0` 으로 더한다' <<<"$mig_flat" \
   && ok "R10/state: open_researcher 칸만 0 으로 더한다(다른 칸 값 보존)" || no "R10/state: open_researcher 칸 이월 규칙 부재"
 grep -qF '옛 기본값(20)이어도 그대로 쓴다' <<<"$mig_flat" \
   && ok "R10/state: 이미 있는 research_limit 은 그대로" || no "R10/state: 옛 research_limit 보존 규칙 부재"
 grep -qF '각자 한 묶음이다' <<<"$mig_flat" \
   && ok "R10/state: 묶음 표지 없는 옛 블록 · 항목은 각자 한 묶음" || no "R10/state: 옛 블록 묶음 규칙 부재"
-# v0.57.0 C2: 발동 조건이 «구조 통째 부재» 면 **실제 업그레이드 경로가 통째로 빠진다** —
+# C2: 발동 조건이 «구조 통째 부재» 면 **실제 업그레이드 경로가 통째로 빠진다** —
 # 직전 릴리스 세션은 `coverage`·`orchestration` 을 이미 갖고 이 릴리스가 더한 세 키
 # (`reopened`·`reopen_log`·`coverage_mapper_dispatches`)만 없어서 어느 조건에도 안 걸린 채
 # 그 키를 읽는 코드로 들어간다. spec §2.4 는 «부재 키는 기본값으로 추가» 다. 조건의 «단위»를
@@ -398,13 +405,12 @@ grep -q 'interview_round' <<<"$schema_block" \
   && no "V7b: interview_round still an active schema field" \
   || ok "V7b: interview_round removed from active state schema"
 
-# --- v0.22.0: 커버리지 종료 루프 (G1/AC2) ---
+# --- 커버리지 종료 루프 (G1/AC2) ---
 has 'floor.*(closed|전부.*closed|모두.*closed)' "G1/AC2: termination = floor all closed"
 has 'Coverage Ledger' "AC2/C9: brief Coverage Ledger serialization"
 has '8-section|8-섹션|8 섹션' "AC10: Step A가 8섹션 템플릿을 참조"
 
-# v0.38.0: probe cap 이 사라지면 그 escalation 의 3옵션도 함께 사라진다. 새 탈출구는
-# 발동 조건만 다르고(카운터 → 사용자 발화) 존재해야 하는 것은 같다.
+# floor 탈출구는 카운터가 아니라 사용자 발화로 발동한다(probe cap escalation 은 없다).
 #
 # **awk 윈도우로 스코프한다** — `박제` 어휘가 이 파일의 다른 절(Step B 게이트 안내 ·
 # kill switch)에도 선재하므로 전-파일 grep 은 이 경로가 통째로 사라져도 satisfied 되어
@@ -469,7 +475,7 @@ grep -q 'interview_round' <<<"$term_block" \
   && no "AC9/V7b: interview_round in termination block" \
   || ok "AC9/V7b: no interview_round in termination logic"
 
-# --- v0.22.0: teach-beat + blind-spot/coverage-mapper dispatch (AC6/AC7/AC8/AC9/C11/C12) ---
+# --- teach-beat + blind-spot/coverage-mapper dispatch (AC6/AC7/AC8/AC9/C11/C12) ---
 
 # --- 라운드 규약 (블록 스코프) — 지금 이해 · 다음 결정 · 질문 하나 -----------------------
 # 스코프 안의 예시 fenced block 이 `## R<n>` 헤딩 리터럴을 담고 있어 — 단순 "다음 `## `
@@ -500,16 +506,21 @@ tr '\n' ' ' < "$SKILL" | tr -s ' ' | grep -qF '새 결정이면 새 번호 — �
   || no "AC13: OQ<n> 발급 규칙이 없거나 뒤집혔다 — 이어가는 결정에 새 번호를 주면 같은 결정이 둘로 갈린다"
 grep -qF '1회다. 기본은 질문 1개' <<<"$round_flat" \
   && ok "AC3: 라운드마다 AskUserQuestion 1회 · 기본 질문 1개" || no "AC3: 질문 1개 규칙 부재"
-grep -qF '첫 선택지에 두고 그 라벨 끝에 `(권장)` 을 단다' <<<"$round_flat" \
+# Ruling: 옛 문장 그대로 — 「질문마다 추천이 있으면」 을 다른 테스트가 물지 않는다
+grep -qF '질문마다 추천이 있으면 첫 선택지에 두고 그 라벨 끝에 `(권장)` 을 단다' <<<"$round_flat" \
   && ok "AC3: 첫 선택지가 추천 (권장)" || no "AC3: 추천 첫 선택지 규칙 부재"
-grep -qF '모든 선택지 설명을 「얻음: … · 내줌: …」 한 줄로' <<<"$round_flat" \
+# Ruling: 옛 문장 그대로 — 「컨텍스트 쌓기 라운드의 질문은」 을 다른 테스트가 물지 않는다
+grep -qF '컨텍스트 쌓기 라운드의 질문은 추천이 있든 없든 모든 선택지 설명을 「얻음: … · 내줌: …」 한 줄로 쓴다' <<<"$round_flat" \
   && ok "AC3: description = 얻음 · 내줌 한 줄" || no "AC3: description 규칙 부재"
 case "$nd_line" in *트레이드오프*) no "AC12: «다음 결정» 줄에 트레이드오프 조각이 남아 있다" ;; *) ok "AC12: «다음 결정» 줄에 트레이드오프 조각이 없다" ;; esac
-grep -qF '추천이 있든 없든 모든 선택지 설명을' <<<"$round_flat" \
+# Ruling: 옛 문장 그대로 — 「컨텍스트 쌓기 라운드의 질문은」 을 다른 테스트가 물지 않는다
+grep -qF '컨텍스트 쌓기 라운드의 질문은 추천이 있든 없든 모든 선택지 설명을 「얻음: … · 내줌: …」 한 줄로 쓴다' <<<"$round_flat" \
   && ok "AC12: 추천이 없는 라운드에도 얻음 · 내줌 꼴" || no "AC12: 설명 규칙이 없다"
-grep -qF '「<라벨>」 — 얻음: … · 내줌: …' <<<"$round_block" \
+# Ruling: 옛 문장 그대로 — 「선택지마다 한 줄」 을 다른 테스트가 물지 않는다
+grep -qF '<선택지마다 한 줄 — 「<라벨>」 — 얻음: … · 내줌: …>' <<<"$round_block" \
   && ok "AC12: 상태 파일 기록에 선택지와 설명이 남는다" || no "AC12: 양식에 선택지 줄이 없다"
-grep -qF '보류(«모르겠다/둘 다/아무거나»)·한 단어·이유 없는 추천 수락·근거 없는 단정' <<<"$round_flat" \
+# Ruling: 옛 문장 그대로 — 「직전 답이」 을 다른 테스트가 물지 않는다
+grep -qF '직전 답이 보류(«모르겠다/둘 다/아무거나»)·한 단어·이유 없는 추천 수락·근거 없는 단정이면' <<<"$round_flat" \
   && ok "C1: 되묻기 발동 조건 넷(보류 · 한 단어 · 이유 없는 추천 수락 · 근거 없는 단정)" \
   || no "C1: 되묻기 발동 조건 부재 또는 조건이 빠졌다"
 grep -qF '이유·사례·실패 조건 중 하나를 되묻고 모델의 추측을 첫 선택지로' <<<"$round_flat" \
@@ -523,7 +534,8 @@ grep -qE '되묻기 → 외부 근거 처분[^→]{0,60}→ 새 결정' <<<"$rou
   && ok "AC3: 겹침 순서 — 되묻기 → 외부 근거 처분 → 새 결정" || no "AC3: 겹침 순서 부재 또는 뒤바뀜"
 grep -qF '«다음 결정»으로 넘어간다' <<<"$round_flat" \
   && ok "AC3: 겹침에서 밀린 것은 다음 라운드의 «다음 결정»으로 이월" || no "AC3: 겹침 이월 조항 부재"
-grep -qF '묻는 질문은 전부 그 파일의 규약' <<<"$round_flat" \
+# Ruling: 옛 문장 그대로 — 「`references/steelman.md` 가 사용자에게」 을 다른 테스트가 물지 않는다
+grep -qF '`references/steelman.md` 가 사용자에게 묻는 질문은 전부 그 파일의 규약' <<<"$round_flat" \
   && ok "AC3: steelman 절차 질문의 예외 (그 파일이 묻는 질문 — 도출 규칙)" || no "AC3: steelman 예외 도출 규칙 부재"
 grep -qE '인자 없이 `/spec-distill:context-build` 를 부른 경로의 R1\*\* 은[^.]{0,60}«아직 없음»' <<<"$round_flat" \
   && ok "AC3: 인자 없는 R1 — «지금 이해» 는 «아직 없음»" || no "AC3: 인자 없는 R1 모양 부재"
@@ -536,7 +548,8 @@ round_flat="$(tr '\n' ' ' <<<"$round_block" | tr -s ' ')"
 { [[ -n "$round_block" ]] && grep -qF 'V1' <<<"$round_block"; } \
   && ok "V1: 라운드 규약 절에 V1 검문소가 있다" || no "V1: 라운드 규약 절에 V1 검문소 부재"
 # AC6 — 순서가 요점이다. 극성 낱말(「전에」)을 리터럴에 넣어 「실은 뒤」 반전을 잡는다.
-grep -qF '«지금 이해»에 싣기 전에' <<<"$round_flat" \
+# Ruling: 옛 문장 그대로 — 「조사 주장을」 을 다른 테스트가 물지 않는다
+grep -qF 'V1 검문소 — 조사 주장을 «지금 이해»에 싣기 전에.**' <<<"$round_flat" \
   && ok "V1(AC6): «지금 이해»에 싣기 «전에» 돈다" || no "V1(AC6): 순서 문구 부재 또는 반전 — 반증이 방향에 닿을 라운드가 사라진다"
 for step in '경로 실재' '앵커 실재' '주장이 그 자리와 맞는가'; do
   grep -qF -- "$step" <<<"$round_flat" \
@@ -546,19 +559,22 @@ grep -qE '확인[^.]{0,6}반증[^.]{0,6}미확인' <<<"$round_flat" \
   && ok "V1: 결과 어휘 셋 {확인, 반증, 미확인}" || no "V1: 결과 어휘 셋 부재"
 # 기록 «절» 까지 문다 — `확인 RC` 만 재면 `## 5. 프로세스 로그` 를 `## 3. Steelman 원문` 으로
 # 바꿔도 통과한다. 게이트 ⑤ 는 audit §5 만 읽는다.
-grep -qF '«지금 이해» 아래에 한 줄로 적는다' <<<"$round_flat" \
+# Ruling: 옛 문장 그대로 — 「그 라운드의 state `## R<n>`」 을 다른 테스트가 물지 않는다
+grep -qF '그 라운드의 state `## R<n>` «지금 이해» 아래에 한 줄로 적는다' <<<"$round_flat" \
   && grep -qF '`- 확인 RC3 — 확인 — ' <<<"$round_flat" && grep -qF '`- 확인 RC4 — 반증 — ' <<<"$round_flat" && grep -qF '`- 확인 RC5 — 미확인 — ' <<<"$round_flat" \
   && ok "V1: 확인 줄 자리가 라운드 state «지금 이해» 아래이고 줄 꼴 셋이 있다" || no "V1: 확인 줄 자리(state 라운드 기록) 또는 줄 꼴 셋 부재"
 ! grep -qF 'audit `## 5. 프로세스 로그` 에 한 줄로 적는다' <<<"$round_flat" \
   && ok "V1(음): 인터뷰 중 audit §5 에 직접 적으라는 옛 문장이 없다" || no "V1(음): 옛 문장(audit §5 에 한 줄로 적는다)이 남아 있다"
-grep -qF '확인 줄 자리 양쪽에' <<<"$round_flat" \
+# Ruling: 옛 문장 그대로 — 「판정만 audit §3 `ST<N>` 과」 을 다른 테스트가 물지 않는다
+grep -qF '판정만 audit §3 `ST<N>` 과 확인 줄 자리 양쪽에 적는다' <<<"$round_flat" \
   && ! grep -qF '`ST<N>` 과 §5 양쪽에 적는다' <<<"$round_flat" \
   && ok "V1: steelman 경로의 판정은 audit §3 과 확인 줄 자리 양쪽에 적는다(옛 «§5 양쪽» 없음)" || no "V1: steelman 판정 기록 자리 문장 부재 또는 옛 «§5 양쪽» 이 남아 있다"
 # 비종속 — trigger 도 웹 스위치도 이 검문소를 끄지 않는다. 문구로 못 박는다(설계 AC6).
 grep -qF 'steelman trigger 와 DEVBREW_SPEC_DISTILL_DISABLE_WEB 어느 것에도 종속되지 않는다' <<<"$round_flat" \
   && ok "V1: trigger·웹 스위치 비종속 명시" || no "V1: 비종속 문구 부재 — 조건부로 읽힐 수 있다"
 # §3 은 순회 범위 밖이라는 것도 여기서 못 박는다(자기지시 방지 — 설계 §E).
-grep -qF '대상이고 출처가 아니다' <<<"$round_flat" \
+# Ruling: 옛 문장 그대로 — 「§3 은 연결의」 을 다른 테스트가 물지 않는다
+grep -qF '§3 은 연결의 대상이고 출처가 아니다' <<<"$round_flat" \
   && ok "V1: §3 이 대상이고 출처가 아님을 명시" || no "V1: §3 의 역할 구분 부재"
 # 계약 산출 규칙의 형식 넷 — 넷째가 빠지면 레포 주장이 `[→ 없음]` 으로 RC 를 잃는다.
 for form in '[RC3 → OQ1]' '[RC3 → 없음]' '[→ OQ1]' '[→ 없음]'; do
@@ -592,14 +608,15 @@ _own="$(skill_own_lines "$SKILL")"
   && ok "AC3/C9 양의 짝: 자기 줄 수가 양의 정수다 (${_own})" \
   || no "AC3/C9 양의 짝: 자기 줄 수(${_own})가 양의 정수가 아니다 — 함수가 깨졌다"
 
-# 있는 것 먼저 — 문단이 대상 · 기본 · 여섯 칸 문장의 끝 · 조사 규약 · 기준 글 Read 줄을 담는다(문단 창 안에서만 잰다)
+# 있는 것 먼저 — 문단이 대상 · 기본 · 여섯 칸 문장 · 조사 규약 · 기준 글 Read 줄을 담는다(문단 창 안에서만 잰다)
 EF_PARA="$(awk '/^\*\*있는 것 먼저\.\*\*/{f=1} /^`open-researcher` 를 띄우는 메시지마다/{f=0} f' "$SKILL")"
-for lit in '바깥의 있는 것' \
-           '그 위에서 만드는 쪽' \
-           '라이선스와 의무)을 함께 싣는다.' \
+# Ruling: 첫째 · 둘째 · 셋째 · 여섯째는 옛 문장 그대로 — 「바깥 후보 목록 · 웹으로 찾는다」 · 「맞는 것이 있으면」 · 「여섯 칸」 · 「조사를 띄우는 일은 … 을 그대로 따른다」 을 다른 테스트가 물지 않는다
+for lit in '바깥의 있는 것(플랫폼 기본 기능 · 남이 만들어 유지하는 플러그인과 skill · 널리 쓰이는 패키지와 도구)을 웹으로 찾는다.' \
+           '기본은 맞는 것이 있으면 그 위에서 만드는 쪽이다.' \
+           '후보마다 정보 여섯 칸(공식인가 · 널리 쓰임과 재는 단위 · 유지 · 안정 단계 · 실행하고 닿는 것과 알려진 보안 문제 · 라이선스와 의무)을 함께 싣는다.' \
            '사용자 검토 뒤에만 쓴다' \
            '건너뛰고 이유를 적는다' \
-           '이 skill 의 조사 규약' \
+           '조사를 띄우는 일은 이 skill 의 조사 규약(조사 agent · 띄우기 전 펜스 · 주장 계약 · 본체 확인 · 호출 상한)을 그대로 따른다.' \
            'Read ${CLAUDE_PLUGIN_ROOT}/references/existing-first.md'; do
   assert_contains "$EF_PARA" "$lit" "있는 것 먼저: 문단에 «${lit}»"
 done
@@ -635,14 +652,15 @@ covmap_block="$(awk '/^## coverage-mapper dispatch/{f=1;print;next} /^## /{f=0} 
 { [[ -n "$covmap_block" ]] && grep -q 'coverage-mapper' <<<"$covmap_block"; } \
   && ok "AC7: coverage-mapper dispatch section present" \
   || no "AC7: coverage-mapper dispatch section present"
-# v0.57.0: 정체 트리거(연속 3 probe · 에피소드 비교)를 R1 필수 1회 + 재개방 시 최대 1회로
-# 교체했다. 관계는 절 본문(줄바꿈 관용을 위해 flatten)에서 잡는다 — 헤더-satisfiable 회피는
+# coverage-mapper 첫 dispatch 는 R1 첫 질문 전 필수 1회다(정체 트리거 — 연속 3 probe · 에피소드 비교 — 는 없다).
+# 관계는 절 본문(줄바꿈 관용을 위해 flatten)에서 잡는다 — 헤더-satisfiable 회피는
 # 위 presence 체크가 이미 담당하므로 여기서는 각 규칙의 body-unique 문구를 요구한다.
 covmap_flat="$(tr '\n' ' ' <<<"$covmap_block" | tr -s ' ')"
 grep -qE 'R1[^.]{0,30}첫 질문 전[^.]{0,20}필수 1회' <<<"$covmap_flat" \
   && ok "C4: R1 첫 질문 전 필수 1회" || no "C4: R1 필수 dispatch 규칙 부재"
 # 인자 없는 경로의 첫 dispatch 시점은 이 절이 정본이다(라운드 규약 절은 여기를 가리키기만 한다).
-grep -qF 'R1 답을 받은 뒤 R2 전에' <<<"$covmap_flat" \
+# Ruling: 옛 문장 그대로 — 「인자 없이 부른 경로에서는」 을 다른 테스트가 물지 않는다
+grep -qF '인자 없이 부른 경로에서는 R1 답을 받은 뒤 R2 전에' <<<"$covmap_flat" \
   && ok "AC3: 인자 없는 경로의 coverage-mapper 첫 dispatch — R1 답 뒤 R2 전 (정본 자리)" \
   || no "AC3: coverage-mapper 절에서 인자 없는 경로의 첫 dispatch 시점이 사라졌다"
 # 자격 · 예산은 없다 — 부재 + 양의 짝(재호출 기준 · 새 카운터).
@@ -650,7 +668,8 @@ for tok in '닿는 열린 결정이 아직 있는가' '열린 결정이 0이면 
   grep -qF -- "$tok" <<<"$covmap_block" \
     && no "R1/A: coverage-mapper 절에 옛 자격·예산 «${tok}» 잔존" || ok "R1/A: coverage-mapper 절에 «${tok}» 없음"
 done
-grep -qF '결정에 닿을 수 있을 때마다' <<<"$covmap_flat" \
+# Ruling: 옛 문장 그대로 — 「그 뒤는」 을 다른 테스트가 물지 않는다
+grep -qF '그 뒤는 결정에 닿을 수 있을 때마다' <<<"$covmap_flat" \
   && ok "R1/A(양의 짝): 재호출 기준 = 결정에 닿을 수 있을 때마다" || no "R1/A(양의 짝): coverage-mapper 재호출 기준 문구 부재"
 grep -qF 'research_dispatches.coverage_mapper' <<<"$covmap_block" \
   && ok "R1/A(양의 짝): 카운터 research_dispatches.coverage_mapper" || no "R1/A(양의 짝): coverage-mapper 새 카운터 부재"
@@ -679,7 +698,8 @@ close_flat="$(tr '\n' ' ' <<<"$close_block" | tr -s ' ')"
 # 한정어 «그 차원에 관한» 을 문구째 잡는다 — 어느 S 로 닫혔는지 보는 게이트가 없어(설계
 # 2026-09-10-remove-depth-audit OQ2 = SKILL.md 가 «spec OQ6» 이라 부르는 한계) 이 산문이
 # 유일한 방어선이고, 한정어가 빠지면 아무 S 나 인용해 닫는 것이 규칙상 허용된다.
-{ [[ -n "$close_block" ]] && grep -qF '그 차원에 관한 질문에 사용자가 답한 S 를 근거로만 닫는다' <<<"$close_flat"; } \
+# Ruling: 옛 문장 그대로 — 「차원은」 을 다른 테스트가 물지 않는다
+{ [[ -n "$close_block" ]] && grep -qF '차원은 그 차원에 관한 질문에 사용자가 답한 S 를 근거로만 닫는다' <<<"$close_flat"; } \
   && ok "AC4/G2: «차원은 그 차원에 관한 질문에 사용자가 답한 S 를 근거로만 닫는다»" \
   || no "AC4/G2: 닫힘 규칙(한정어 «그 차원에 관한» 포함) 부재"
 grep -qE '횟수[^.]{0,30}닫힘 근거가 아니' <<<"$close_flat" \
@@ -700,7 +720,8 @@ done
 grep -qF 'landscape = 외부 근거 처분 S' <<<"$close_flat" \
   && ok "AC4: 닫힘 절의 landscape 닫힘 발화 = 외부 근거 처분 S" || no "AC4: 닫힘 절의 landscape 닫힘 발화 문구 부재"
 # 외부 근거의 표시 자리 — 빠지면 사용자는 본 적 없는 근거를 처분하게 된다.
-grep -qF '출력은 «지금 이해»에 실려' <<<"$close_flat" \
+# Ruling: 옛 문장 그대로 — 「landscape·premortem」 을 다른 테스트가 물지 않는다
+grep -qF 'landscape·premortem 출력은 «지금 이해»에 실려' <<<"$close_flat" \
   && ok "AC4: 닫힘 절 — landscape·premortem 출력은 «지금 이해»에 실린다" \
   || no "AC4: 닫힘 절에서 외부 근거의 표시 자리(«지금 이해»)가 사라졌다"
 
@@ -752,8 +773,7 @@ for _f in "${c_corpus[@]}"; do [[ "$_f" == */scripts/*.py ]] || t_corpus+=("$_f"
 grep -qw 'touched' "${t_corpus[@]}" && no "R1/C: touched 필드 잔존 (production, 이월 문서 제외)" || ok "R1/C: touched 필드 없음 (production)"
 
 # R3 트리거 용어 교체 + OQ 좌표 (scoped)
-# v0.23.0: payload가 9섹션 → 8섹션(§0–§7)이 되면서 OQ 좌표가 §8 → §3으로 이동했다.
-# 락도 새 좌표를 겨눈다 — 부정은 은퇴 좌표 §8(및 v0.22.0의 §6)을, 긍정은 §3을 잡는다.
+# OQ 좌표는 §3 이다 — 부정은 은퇴 좌표 §8 · §6 을, 긍정은 §3 을 잡는다.
 # R3 절차 분리: R3 절차 전문이 references/steelman.md 로 갔다(설계 §6.2). r3_block 은 그 파일에서
 # 뜬다. 파일 첫 헤딩이 `### R3 — Steelman` 이고 그 뒤로 `##`/`###` 헤딩이 없어야 블록이 파일
 # 끝까지 간다(AC23) — 중간 헤딩 하나가 아래 부재 락 셋을 공허하게 만든다.
@@ -765,7 +785,8 @@ STEELMAN="$FIN_DIR/steelman.md"
 #
 # 축을 셋으로 가른다. `확인 RC` 하나로 재면 «어느 절에 쓰는가»를 못 잰다 — 「§5」를 「§3」으로
 # 바꿔도 그 리터럴은 남아 통과한다. 절 · 형식 · 이중확인-방지를 각각 잰다.
-grep -qF '«지금 이해» 아래에도 함께 남긴다' "$STEELMAN" \
+# Ruling: 옛 문장 그대로 — 「state `## R<n>`」 을 다른 테스트가 물지 않는다
+grep -qF 'state `## R<n>` «지금 이해» 아래에도 함께 남긴다' "$STEELMAN" \
   && ok "AC12(산출자·절): steelman.md 가 기록 자리로 state 라운드 «지금 이해» 를 지목한다" \
   || no "AC12(산출자·절): state 라운드 기록 지목이 없다 — 게이트가 산출자 없는 것을 막는다"
 ! grep -qF 'audit §5 줄도 함께 남긴다' "$STEELMAN" \
@@ -813,13 +834,14 @@ grep -qF '유지 / 보완 / 전환 / 보류' <<<"$r3_block" \
 # `(Recommended)`·`(권장)` 두 리터럴만 본다. 어느 락도 모델이 실제로 라벨을 그렇게 붙이는지는 재지 않는다.
 steelman_q="$(grep -m1 '^- \*\*질문\*\*' <<<"$r3_block")"
 # Ruling: 「재검토 사유 없음」 줄은 옛 문장 그대로 — 조건 앞 절반 「builder 추천이 switched 이고」 를 다른 테스트가 물지 않는다
+# Ruling: 넷째 · 여섯째는 옛 문장 그대로 — 「두 추천이 다른 선택지면 각각 붙고」 · 「`(Recommended)`·`(권장)`」 을 다른 테스트가 물지 않는다
 for lit in \
   '추천을 첫 자리로 옮기지 않는다' \
   'builder 가 추천한 선택지 라벨 뒤에 `(builder 추천)`' \
   'orchestrator 판정 선택지 라벨 뒤에 `(orchestrator 추천)`' \
-  '같은 선택지면 `(builder·orchestrator 추천)` 하나만' \
+  '두 추천이 다른 선택지면 각각 붙고, 같은 선택지면 `(builder·orchestrator 추천)` 하나만 붙인다' \
   'builder 추천이 switched 이고 Step 2.5 가 `재검토 사유 없음` 이면 전환 라벨은 `(builder 추천 · 전제 충돌 없음)`' \
-  '접미사는 붙이지 않는다' \
+  '`(Recommended)`·`(권장)` 접미사는 붙이지 않는다' \
   'builder 의 kept / refined / switched 는 유지 / 보완 / 전환이다'; do
   grep -qF "$lit" <<<"$steelman_q" && ok "R3 추천 표시 질문 줄: $lit" \
     || no "R3 추천 표시 질문 줄에 없음 (질문 줄이 한 물리 줄인지도 보라): $lit"
@@ -832,7 +854,8 @@ grep -qE '\(Recommended\)|\(권장\)' <<<"$r3_minus_ban" \
   && no "R3 추천 표시: 금지 문장 밖에 기본 추천 접미사가 있다" || ok "R3 추천 표시: 기본 추천 접미사는 금지 문장에만 있다"
 # 표시가 가리킬 선택지가 정해지려면 orchestrator 줄이 판정 하나로 시작해야 하고, 보류는 그 판정에
 # 들지 않는다(C15).
-grep -qF '<판정> — <이유>」(판정은 유지 / 보완 / 전환 중 하나 — 보류는 사람만 고른다' <<<"$r3_block" \
+# Ruling: 옛 문장 그대로 — 「orchestrator:」 을 다른 테스트가 물지 않는다
+grep -qF '「orchestrator: <판정> — <이유>」(판정은 유지 / 보완 / 전환 중 하나 — 보류는 사람만 고른다)' <<<"$r3_block" \
   && ok "R3 추천 표시: orchestrator 줄 형식 (보류 제외)" || no "R3 추천 표시: orchestrator 줄 형식 「판정 — 이유」(보류 제외) 부재"
 # Step 2.5 충돌 0 항목의 두 규칙 — orchestrator 판정의 유지·보완 제한, builder 전환 옆 라벨 — 은 게이트 전환
 # 라벨의 봉쇄가 기대는 전제다. 코퍼스는 그 항목 하나를 한 줄로 이어 붙인 것이다. 항목으로 좁히면 문장을 충돌
@@ -841,9 +864,10 @@ grep -qF '<판정> — <이유>」(판정은 유지 / 보완 / 전환 중 하나
 c0_block="$(awk '/^- 충돌 0/{f=1;print;next} f&&/^- /{f=0} f' <<<"$r3_block")"
 c0_flat="$(tr '\n' ' ' <<<"$c0_block" | tr -s ' ')"
 [[ -n "$c0_block" ]] && ok "R3 추천 표시: Step 2.5 충돌 0 항목 실재" || no "R3 추천 표시: Step 2.5 의 '- 충돌 0' 항목을 못 찾았다"
+# Ruling: 첫째 · 둘째는 옛 문장 그대로 — 「「추천 답안」의」 · 「라벨을 붙인다」 을 다른 테스트가 물지 않는다
 for lit in \
-  'orchestrator 줄은 유지 또는 보완 중 하나' \
-  'builder 추천이 switched 면 그 옆에 `[전제 충돌 없음]`'; do
+  '단 「추천 답안」의 orchestrator 줄은 유지 또는 보완 중 하나이고' \
+  'builder 추천이 switched 면 그 옆에 `[전제 충돌 없음]` 라벨을 붙인다'; do
   grep -qF "$lit" <<<"$c0_flat" && ok "R3 추천 표시 충돌 0 항목: $lit" || no "R3 추천 표시 충돌 0 항목에 없음: $lit"
 done
 grep -qE 'defended|방어' <<<"$r3_block" && no "AC6: 옛 어휘 defended/방어 잔존" || ok "AC6: 옛 어휘 부재"
@@ -897,7 +921,7 @@ grep -qE '§[68] OQ' <<<"$r3_block" \
 # steelman-builder.md 페르소나에서 지운 것과 같은 억제가 R3 dispatch 지시문에도 있었다
 # (C5/AP9 인용 둘 다 근거 없음). 스코프가 전-파일이 아닌 이유는 코퍼스가
 # 바뀌어도 그대로다: 이 skill 표면에는 legitimate 한 횟수 제한 문구가 남아 있어 전-파일
-# grep 은 그것에 걸린다 — v0.57.0 이 teach-beat 절을 지웠지만 `재개방 시 최대 1회`(SKILL.md)·
+# grep 은 그것에 걸린다 — teach-beat 절은 없지만 `재개방 시 최대 1회`(SKILL.md)·
 # `2회까지`(finishing.md)가 그 자리를 잇는다(문구만 바뀌고 근거는 그대로다). 지금
 # "$r3_block" 은 SKILL.md 의 섹션 윈도우가 아니라 **references/steelman.md 전문**이다 —
 # 재는 대상은 같고(그 절차의 dispatch 지시), 사는 파일만 옮겨갔다.
@@ -910,7 +934,7 @@ grep -q 'interview_round >= 2\|interview_round>=2' "${CI_ALL[@]}" \
   && no "AC7: C45 interview_round>=2 trigger still present" \
   || ok "AC7: interview_round>=2 dispatch trigger replaced by C11"
 
-# v0.23.0: 은퇴한 payload 좌표(§8/§9) 잔존 0 — 새 payload는 §0–§7 8섹션뿐이다.
+# 은퇴한 payload 좌표(§8/§9) 잔존 0 — payload는 §0–§7 8섹션뿐이다.
 # §8/§9로 보내는 지시는 존재하지 않는 섹션을 만들어 게이트를 RED로 만든다(부분 sweep 방지 락).
 # `§8.2`처럼 뒤에 `.`나 숫자가 오는 것은 설계 문서 §-참조라 제외한다.
 # 〔주의〕 CI_ALL 에는 플러그인 레벨 공유 계약(proceed-gate.md)이 들어 있고, 그 파일은
@@ -1008,7 +1032,8 @@ done
 # 넷째 형식의 존재 이유 — 레포 주장이 `[→ 없음]` 으로만 쓰이면 RC 리터럴이 줄에서
 # 사라져 V2 대조 · 게이트 ④⑤ 가 그 주장을 못 본다. 리터럴에 극성(「항상 … 싣는다」)과 짝(「웹 주장만」)을
 # 함께 문다 — 「싣지 않는다」·「레포 주장만」 으로 뒤집으면 리터럴이 사라진다.
-grep -qF '항상 `RC<n>` 을 싣는다**(웹 주장만' <<<"$fin_stepA_flat" \
+# Ruling: 옛 문장 그대로 — 「레포 주장은 연결 안에」 을 다른 테스트가 물지 않는다
+grep -qF '**레포 주장은 연결 안에 항상 `RC<n>` 을 싣는다**(웹 주장만 `[→ …]`)' <<<"$fin_stepA_flat" \
   && ok "AC19: 레포 주장은 연결 안에 항상 RC 를 싣는다 (웹 주장만 [→ …])" \
   || no "AC19: 레포 주장의 RC 상시 탑재 규칙이 없거나 뒤집혔다 — RC 가 줄에서 사라져 ④⑤ 밖으로 빠진다"
 # 연결의 «위치»(M-5) — 게이트의 `LINK_RE` 는 `$` 앵커라 줄 끝만 받는다. 「줄 머리」 로 바뀌면 지시가
@@ -1017,7 +1042,8 @@ grep -qF '조사 항목 줄 **끝**에 넷 중 하나' <<<"$fin_stepA_flat" \
   && ok "AC19: 결정 연결의 위치 = 조사 항목 줄 끝 (게이트 LINK_RE 의 \$ 앵커와 같은 자리)" \
   || no "AC19: 결정 연결 위치가 «줄 끝» 이 아니거나 형식 수가 넷이 아니다 — 게이트는 줄 끝만 받는다"
 # R2(N22) — 해결로 닫은 결정도 §3 에 남는다. 옛 「§3 은 미해결의 목록」 은 부재로 문다(양성 짝은 아래 두 줄).
-grep -qF '해결로 닫은 결정도 §3 에 그대로 남고' <<<"$fin_stepA_flat" \
+# Ruling: 옛 문장 그대로 — 「해결 표시와 해결 내용 한 줄을 붙인다」 을 다른 테스트가 물지 않는다
+grep -qF '해결로 닫은 결정도 §3 에 그대로 남고, 그 항목에 해결 표시와 해결 내용 한 줄을 붙인다' <<<"$fin_stepA_flat" \
   && ok "AC19/N22: 해결한 결정도 §3 에 해결 표시와 함께 남는다" || no "AC19/N22: 해결 결정의 §3 잔류 문구 부재"
 grep -qF '§0 과 §3 모두 state `orchestration.open_decisions[]` **전량**' <<<"$fin_stepA_flat" \
   && ok "AC19/N22: §0 과 §3 은 같은 결정 전량" || no "AC19/N22: §0/§3 전량 문구 부재"
@@ -1028,7 +1054,8 @@ grep -qF '§2 는 대상이 아니다' <<<"$fin_stepA_flat" \
 # §4 여러 줄 항목의 연결 위치는 **지시**다(R2 · RC39 — 하위 불릿 금지를 대신한다). 그 지시가 사라지거나
 # 「본문 줄」 로 바뀌면 저자가 연결을 들여쓴 줄에 두고 게이트가 red 를 낸다 — 지시가 사용자를 red 로 이끈다.
 # 위치 낱말 「첫 줄 끝」 을 리터럴 안에 문다(반전·삭제 둘 다 잡는다).
-grep -qF '**연결은 첫 줄 끝에 둔다**' <<<"$fin_stepA_flat" \
+# Ruling: 옛 문장 그대로 — 「첫 줄에 없는 `RC<n>` 은 게이트가 red 로 낸다」 을 다른 테스트가 물지 않는다
+grep -qF '**연결은 첫 줄 끝에 둔다** — 본문 줄의 연결이나 첫 줄에 없는 `RC<n>` 은 게이트가 red 로 낸다' <<<"$fin_stepA_flat" \
   && ok "AC19/AC14: §4 여러 줄 항목의 연결은 첫 줄 끝 (지시 — 반전·삭제 둘 다 잡는다)" \
   || no "AC19/AC14: §4 연결 위치 지시가 없거나 뒤집혔다 — 게이트는 본문 줄의 연결을 red 로 낸다"
 grep -qF '하위 불릿으로 쓰지 않는다' <<<"$fin_stepA_flat" \
@@ -1040,7 +1067,7 @@ grep -qF '내부 조사 0건' <<<"$fin_stepB" \
 grep -qF '신 계약 미적용 brief' <<<"$fin_stepB" \
   && ok "AC23: Step B 가 «신 계약 미적용 brief» advisory 를 싣는다" || no "AC23: Step B 에 «신 계약 미적용 brief» 부재"
 
-# --- v0.23.0: 발화 기록 producer (AC1 positive, §8.2) ---
+# --- 발화 기록 producer (AC1 positive, §8.2) ---
 # 전-파일 grep은 헤더-satisfiable 함정에 걸린다(섹션 제목만 남겨도 통과) → awk 블록 스코프 +
 # body-unique 문구로 잠근다. mutation: 아래 yaml 블록을 지우면 RED여야 한다.
 stmt_block="$(awk '/^## 사용자 발화 기록/{f=1;print;next} /^## /{f=0} f' "$SKILL")"
@@ -1151,7 +1178,7 @@ grep -qF '`S1`이 아니라 `S2`부터 시작합니다' <<<"$stepa_flat" \
   && ok "R-M: 원문 있으면 user_statements id가 S1이 아니라 S2부터 시작한다는 명시 (한 문장 결속)" \
   || no "R-M: 원문 있음 케이스의 S2 시작 규칙이 finishing.md에 한 문장으로 명시되지 않았다"
 
-# --- v0.41.0: R1 재정의 (5 통과 의례 절 스코프 — 헤더-satisfiable 회피) ---
+# --- R1 재정의 (5 통과 의례 절 스코프 — 헤더-satisfiable 회피) ---
 rites_block="$(awk '/^## 5 통과 의례/{f=1;print;next} /^## /{f=0} f' "$SKILL")"
 
 # CHANGELOG 가 「명칭 변경이 아니라 R&R 이동이다」라고 말하는 실체(«seed 가 가리키는 작업
@@ -1175,7 +1202,7 @@ grep -qF 'root_problem = 사용자 원문 인용 S' <<<"$close_flat" \
 grep -qF '사용자 문제 서술은 다시 쓰지 않는다' <<<"$round_block" \
   && ok "R1/I(양의 짝): «지금 이해» 정의가 재구성을 요구하지 않는다" || no "R1/I(양의 짝): «지금 이해» 새 정의 부재"
 
-# --- v0.41.0: 탐색 경계 (### R2 절 스코프 — rites_block 보다 좁다: R1/R3 텍스트로부터
+# --- 탐색 경계 (### R2 절 스코프 — rites_block 보다 좁다: R1/R3 텍스트로부터
 # 오는 우연한 co-occurrence 를 배제) ---
 # 경계 — framing 의 탐색은 사용자에게 물어서 메우고, 바깥을 보는 것은 interview 의 R&R
 # 이다. 이 문장이 없으면 두 단계의 질문이 어느 쪽 것인지 실행 시점에 판정 불가다.
@@ -1199,11 +1226,13 @@ r2_flat="$(tr '\n' ' ' <<<"$r2_block" | tr -s ' ')"
 grep -qE 'intent-sync[^.]{0,60}웹[^.]{0,20}보지 않' <<<"$r2_flat" \
   && ok "R2(v0.41.0): 탐색 경계 명시 (intent-sync…웹…보지 않, 한 문장 결속, rewrap-tolerant)" \
   || no "R2(v0.41.0): 탐색 경계 명시 (intent-sync…웹…보지 않, 한 문장 결속, rewrap-tolerant)"
-grep -qF '이름만 짧게 조회해' <<<"$r2_flat" \
+# Ruling: 옛 문장 그대로 — 「레포로 설명이 안 되는」 을 다른 테스트가 물지 않는다
+grep -qF '레포로 설명이 안 되는 이름만 짧게 조회해' <<<"$r2_flat" \
   && ok "R2(양의 짝): intent-sync 의 이름 조회 예외가 소비자 쪽에도 있다" \
   || no "R2(양의 짝): R2 탐색 경계에 이름 조회 예외 문장 부재"
 grep -qF 'round 1–2' "$SKILL" && no "R1/D: landscape 시점 강제 «round 1–2» 잔존" || ok "R1/D: landscape 시점 강제 없음"
-grep -qF '결정에 닿을 때마다' <<<"$r2_flat" \
+# Ruling: 옛 문장 그대로 — 「토픽이 잡히면」 을 다른 테스트가 물지 않는다
+grep -qF '토픽이 잡히면, 그리고 결정에 닿을 때마다' <<<"$r2_flat" \
   && ok "R1/D(양의 짝): landscape 는 결정에 닿을 때마다" || no "R1/D(양의 짝): landscape 새 시점 문구 부재"
 grep -qF 'web sweep ≥1회' "$SKILL" && ok "R1/D: «≥1회» 하한은 남는다" || no "R1/D: landscape 하한 «≥1회» 가 사라졌다"
 STEEL_ALL="$(cat "$FIN_DIR/steelman.md" "$REPO_ROOT/plugins/spec-distill/agents/steelman-builder.md" | tr '\n' ' ' | tr -s ' ')"
@@ -1215,7 +1244,7 @@ grep -qF '새 근거 또는 바뀐 전제가 있으면 같은 방향도 다시 �
 grep -qF '새 근거 또는 바뀐 전제가 있으면 같은 방향도 다시 부르고, 입력이 같으면 부르지 않는다' "$REPO_ROOT/plugins/spec-distill/agents/steelman-builder.md" \
   && ok "R1/E(양의 짝): steelman 반복 감지 문구(builder)" || no "R1/E(양의 짝): steelman-builder 반복 감지 문구 부재"
 
-# --- v0.41.0: seed 입력 규약 (scoped — 헤더-satisfiable 회피 + rewrap 관용) ---
+# --- seed 입력 규약 (scoped — 헤더-satisfiable 회피 + rewrap 관용) ---
 # 절 전문은 $SEED_REF 에 있다 — 윈도우도 거기서 뜬다.
 seed_block="$(awk '/^## seed 를 입력으로 받았을 때/{f=1;print;next} /^## /{f=0} f' "$SEED_REF")"
 seed_flat="$(tr '\n' ' ' <<<"$seed_block" | tr -s ' ')"
@@ -1229,7 +1258,8 @@ grep -qF '다시 검증할 것' <<<"$seed_flat" \
   || no "AC11: seed 재검증 문단 소비 부재"
 # 위 단언은 낱말 하나만 봐서 그 문단을 «어디에» 쓰는지는 못 잰다. 한 문장 안에서 R1 의
 # «지금 이해» · coverage-mapper 첫 dispatch 둘 다와 결속됐는지 본다.
-grep -qF '검증할 것 —»** 은 R1 의 «지금 이해»·질문의 재료이자 coverage-mapper 첫 dispatch' <<<"$seed_flat" \
+# Ruling: 옛 문장 그대로 — 「dispatch 의 입력」 을 다른 테스트가 물지 않는다
+grep -qF '«다시 검증할 것 —»** 은 R1 의 «지금 이해»·질문의 재료이자 coverage-mapper 첫 dispatch 의 입력' <<<"$seed_flat" \
   && ok "AC4: seed 재검증 문단 = R1 «지금 이해»·질문의 재료 + coverage-mapper 첫 dispatch 입력" \
   || no "AC4: seed 재검증 문단의 소비 자리가 R1 «지금 이해»·coverage-mapper 로 결속되지 않았다"
 # 위 단언의 코퍼스는 seed 참조 «산문» 뿐이라 dispatch 를 못 본다 — 실제 호출이 seed 를
@@ -1270,7 +1300,7 @@ grep -qE '차단.{0,4}않는다|막지 않는다' <<<"$seed_flat" \
   && ok "v0.41.0: seed 아닌 입력도 받되 차단하지 않음 명시 (SKILL 쪽)" \
   || no "v0.41.0: seed 아닌 입력 비차단 명시가 없다 (SKILL 쪽)"
 
-# --- v0.41.0: context-build `## 진입 단계` — trivia 포인터 + 3.5 비차단 조언 ---
+# --- context-build `## 진입 단계` — trivia 포인터 + 3.5 비차단 조언 ---
 grep -qE 'references/trivia-escape\.md' "$CMD" \
   && ok "v0.41.0: context-build 진입 단계가 trivia-escape.md 정본을 가리킨다" \
   || no "v0.41.0: context-build 진입 단계에 trivia-escape.md 포인터가 없다"
@@ -1290,7 +1320,8 @@ grep -qF '# Trivia Escape — 한 문장 기준' "$TRIVIA_ESC" \
 grep -qF '첫 토큰이 정확히 `force` 면 그 토큰을 떼고 이 판정을 건너뛴다' "$TRIVIA_ESC" \
   && ok "force: trivia-escape.md 가 첫 토큰 force 를 떼고 판정을 건너뛰는 규칙을 담는다" \
   || no "force: trivia-escape.md 에 force 규칙이 없다 — 안내대로 다시 불러도 trivia 가 다시 막는다"
-grep -qF '`/<command> force <요청>`' "$TRIVIA_ESC" \
+# Ruling: 옛 문장 그대로 — 「으로 다시 부르거나」 을 다른 테스트가 물지 않는다
+grep -qF '`/<command> force <요청>` 으로 다시 부르거나' "$TRIVIA_ESC" \
   && ok "force: 안내 문면이 \`/<command> force <요청>\` 재호출을 가리킨다" \
   || no "force: 안내 문면에 \`/<command> force <요청>\` 재호출 안내가 없다"
 grep -qF '"force <command>"' "$TRIVIA_ESC" \
@@ -1348,7 +1379,8 @@ grep -qF 'user_statements' "$FIN" \
 # R2(설계 §3-2 · N7): 거처가 「S1 은 payload, 나머지는 audit」에서 「payload §6 이 S1~Sn 전량,
 # audit §6 은 S2 이상의 같은 글자 사본」으로 바뀌었다. 두 자리 지시를 각각 이 문장에서만 나는
 # 리터럴로 잰다.
-grep -qF '발화 전량(S1~Sn)을 두고' "$FIN" \
+# Ruling: 옛 문장 그대로 — 「`user_statements`」 을 다른 테스트가 물지 않는다
+grep -qF '`user_statements` 발화 전량(S1~Sn)을 두고' "$FIN" \
   && ok "U2-T6: 원문 전량의 거처가 payload §6 으로 지시된다 (R2)" \
   || no "U2-T6: finishing.md 가 발화 전량을 payload §6 에 두라고 지시하지 않는다"
 grep -qF '**audit §6** 에도 같은 글자로' "$FIN" \
@@ -1383,7 +1415,7 @@ grep -qE '^- .*coverage-mapper <k>' "$TPL" \
   || no "AC10: 템플릿 §2 mapper 계수가 «<k>» 가 아니다 — 통과값을 미리 채웠거나 줄이 사라졌다"
 grep -qE 'path \(a\|b\|c\|d\)' "$TPL" && no "AC10: 템플릿 §5 에 경로 (c) 잔존" || ok "AC10: 템플릿 §5 경로 (c) 제거"
 
-# --- v0.57.0 C43: 선언한 경로 수 == 실제 표 행 수 (블록 스코프) ------------------------
+# --- C43: 선언한 경로 수 == 실제 표 행 수 (블록 스코프) ------------------------
 # 왜 이 락이 있나: 경로 (c) 를 지우면서 표 행과 꼬리 문장은 고쳤지만 헤딩
 # `## C43 4-path routing` 과 산문 «다음 4 경로 중» 의 숫자를 남겼다. 표에는 셋뿐인데 모델이
 # 읽는 지시는 넷을 분류하라고 시키는 상태가 릴리스까지 살아남았다 — README(«3-path Socratic
@@ -1423,15 +1455,17 @@ i2_repo="$(awk '/^\*\*`repo-researcher` dispatch\*\*/{f=1} f&&/^$/{exit} f' "$SK
 i2_d6="$(awk '/^\*\*첫 dispatch 의 검증 의무\*\*/{f=1} f&&/^$/{exit} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
 for pair in "D6:$i2_d6" "prober:$i2_prober" "steelman(R3):$i2_r3" "repo:$i2_repo"; do
   lbl="${pair%%:*}"; body="${pair#*:}"
-  { [[ -n "$body" ]] && grep -qF 'internal_research admit' <<<"$body"; } \
+  # Ruling: 옛 문장 그대로 — 「3-path routing 절의」 을 다른 테스트가 물지 않는다
+  { [[ -n "$body" ]] && grep -qF '3-path routing 절의 internal_research admit' <<<"$body"; } \
     && ok "AC10(산출자·포인터): ${lbl} 절이 질문 경로 절의 admit 을 가리킨다" \
     || no "AC10(산출자·포인터): ${lbl} 절이 비었거나 admit 포인터가 없다"
 done
 # AC20 — D6 의무의 내용과 극성. 포인터만 물면 「repo_claims 를 산출하지 않는다」로 뒤집어도 통과한다.
 # Ruling: 앞 둘은 옛 문장 그대로 — 「레포로 확인 가능한 항목마다」 · 「사용자만 답할 수 있는 것」 을 다른 테스트가 물지 않는다
+# Ruling: 셋째는 옛 문장 그대로 — 「그 문단이 비어 있으면 이 의무는」 을 다른 테스트가 물지 않는다
 for lit in '**레포로 확인 가능한 항목마다** `repo_claims` 를 산출해 V1 을 태운다' \
            '「사용자만 답할 수 있는 것」과 「인과 추정」은 대상이 아니다' \
-           '미발동이고, 그 사실을 audit §5 에 한 줄로 공시한다'; do
+           '그 문단이 비어 있으면 이 의무는 미발동이고, 그 사실을 audit §5 에 한 줄로 공시한다.'; do
   grep -qF -- "$lit" <<<"$i2_d6" && ok "AC20(D6): «${lit}»" || no "AC20(D6): 의무 문구 «${lit}» 부재 또는 반전"
 done
 grep -qF '그 차원은 레포 주장의 처분 S 로 닫고' <<<"$c43_flat" \
@@ -1473,7 +1507,8 @@ c43_prose_n="$(sed -n 's/.*다음 \([0-9][0-9]*\) 경로 중.*/\1/p' <<<"$c43_bl
   && ok "C43: 산문이 선언한 경로 수 $c43_prose_n == 표 행 수 $c43_rows" \
   || no "C43: 산문 «다음 ${c43_prose_n:-∅} 경로 중» 이 표 행 수 ${c43_rows:-∅} 와 다르다"
 c43_flat="$(tr '\n' ' ' <<<"$c43_block" | tr -s ' ')"
-grep -qF '«지금 이해»·«질문» 에 어떤 path' <<<"$c43_flat" \
+# Ruling: 옛 문장 그대로 — 「매 라운드의」 을 다른 테스트가 물지 않는다
+grep -qF '매 라운드의 «지금 이해»·«질문» 에 어떤 path 인지' <<<"$c43_flat" \
   && ok "AC4: C43 경로 표시 자리 = 매 라운드의 «지금 이해»·«질문»" \
   || no "AC4: C43 경로 표시 자리가 «지금 이해»·«질문» 이 아니다"
 
@@ -1494,7 +1529,7 @@ path_claims="$(grep -ohE '[0-9]+-path' "$SKILL" "$README" | sort -u)"
 # C51 5-type 라벨 강제는 이 릴리스가 없앴다(SKILL 본문·README 정의 불릿 모두 제거). 그런데
 # 5 의례 요약표의 R1 행이 «(d) ontological 5-type» 으로 그 죽은 규칙을 계속 인용했다 —
 # 독자가 본문보다 먼저 믿는 자리다. 코퍼스 전수로 막되, **«제거됐다»고 적은 줄은 위반이
-# 아니다** — 그것은 죽은 규칙의 인용이 아니라 죽었다는 기록이다(README 의 v0.57.0 변경 설명).
+# 아니다** — 그것은 죽은 규칙의 인용이 아니라 죽었다는 기록이다(README 의 변경 설명).
 # 그래서 단순 부재 검사가 아니라 «5-type 을 적은 모든 줄은 제거 표시를 함께 갖는다» 로 쓴다:
 # 살아 있는 요구로 읽히는 인용만 RED 다. 부재 검사로 두면 정정 노트가 자기 락에 걸린다.
 c51_live="$(grep -rn '5-type' "$SKILL" "$README" "$FIN" 2>/dev/null \
@@ -1540,7 +1575,8 @@ grep -qE '^contract: v2$' "$TPL_B" \
 for form in '[RC3 → OQ1]' '[RC4 → 없음]' '[→ OQ1]' '[→ 없음]' '→ 근거 RC3' '`[RC<n> → 없음]`'; do
   grep -qF -- "$form" "$TPL_B" && ok "AC19: payload 템플릿 예시 «${form}»" || no "AC19: payload 템플릿 예시 «${form}» 부재"
 done
-grep -qF '항상 `RC<n>` 을 싣는다(웹 주장만' "$TPL_B" \
+# Ruling: 옛 문장 그대로 — 「레포 주장은 연결 안에」 을 다른 테스트가 물지 않는다
+grep -qF '레포 주장은 연결 안에 항상 `RC<n>` 을 싣는다(웹 주장만 `[→ …]`)' "$TPL_B" \
   && ok "AC19: payload 템플릿 — 레포 주장은 연결 안에 항상 RC 를 싣는다" \
   || no "AC19: payload 템플릿에서 RC 상시 탑재 규칙이 없거나 뒤집혔다"
 grep -qE '^- OQ1 \[열림\] ' "$TPL_B" \
