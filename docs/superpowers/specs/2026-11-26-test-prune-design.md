@@ -276,14 +276,17 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 | PR 5a · `test_agent_color.sh` 가 `awk '{print $2}'` 로 둘째 낱말만 봐 지운 `^color: (…)$` 보다 느슨하다(`color: blue extra` 통과) | 받는 쪽 고침은 판정 표 밖이다 | 없음 — 표 밖 강화 |
 | PR 5a · `test_findings_parser.sh` Fixture 4 가 `reason:` 만 재고 `codex_failed:` 깃발은 재지 않는다 | 옛 테스트부터 있던 틈이고 표 밖이다 | 없음 — 표 밖 강화 |
 | PR 5a · PR 5 판정 표 84행 「고치면 잃는 확인」 칸이 실제 손실(네 머리 밖 절의 지움 · 순서)보다 좁게 적혔다 · 125행 banner 의 「지금 지키는 것」(UNGATED 원장)은 SKILL 고지 문장을 재지 않아 기록 줄은 「없음 — 받아들임」 으로 적었다 | 승인된 표의 글을 고치지 않는다 | 없음 — 표 기록 보정 메모 |
-| PR 5a · `shared/tests/test_copy_of_contract.sh` 의 축 1a · 1c 도 지운 `copies_agree` 층④ 의 몫을 진다(기록 줄은 (b) 만 댄다) | PR 6 이 그 파일 구조를 고친다 | E4 PR 6 |
 | PR 5a · `test_entry_safety_e1_e6.sh` E6 은 구성원 하나라 형제 합치기 길에서 훅을 재지 않는다(지운 `topic_head` 훅 케이스도 같았다) | 잃은 것이 아니고 표 밖이다 | 없음 — 표 밖 강화 |
-| PR 5a · `shared/tests/test_adjudication_wiring.sh` `COMP_BASELINE`(:330–423)의 이력 · 낡은 줄 인용 | PR 6 의 폴더다 | E4 PR 6 |
 | E4 PR 2 보안 변이에서 가르지 못한 원래 있던 빈틈 하나 — M3 shape(`conductor_branch.visible` 의 이스케이프 꼴 `\\x%02x`→`\\x%x`: 표시 모양만 바뀌고 날 제어 글자는 나가지 않는다) | 이 PR 이 잃은 확인이 아니다 — 옛 사본(cdc044fe)에서도 녹색이고 이 PR 은 이 빈틈을 메우는 확인을 더하지 않는다(범위 밖). 근거 기록은 PR 본문의 변이 표 | 없음 — 원래 있던 빈틈 · 영향 작음(사용자 2026-11-29 「M6만 PR 4로」) |
 | PR 5b · `review-diff.sh` `is_registered_wt` 의 경로 정규화(`pwd -P`)를 레포 안 경로 성분이 링크일 때 재는 시험이 없다 — 지운 등록 worktree 케이스와 남은 양성 짝 모두 형태 변이(`pwd -P` 지움)를 못 잡는다 | git 이 worktree 경로를 실제 경로로 내 이 PR 의 픽스처에서 동치다 · 잃은 확인이 아니고 표 밖 강화다 | 없음 — 다음에 review-diff 의 worktree 판정을 고치는 일 |
 | PR 5b · `plugins/quality-gates/tests/test_plain_qg_templates.sh:58` 주석이 「글자는 case_gate_rows_one_pass 가 잰다」 고 한다 — 이 PR 뒤로는 표 행을 선택지 낱말로 잰다 | 표에 없는 파일이다(받는 쪽 락으로 돌리기만) | 없음 — 다음에 그 파일을 고치는 일 |
 | PR 4a · `plugins/spec-distill/tests/test_control_plane.sh:480` 의 `out="$(show)"` 에 시간 상한이 없다 — `O_NONBLOCK` 회귀가 생기면 그 파일이 실패하지 않고 멈춘다(4a-3 보안 변이에서 찾음 · 고치는 길은 `timed 15` 로 감싸고 `body` 를 단언하는 것) | 승인된 4a-3 행(상한 숫자만)의 밖이고, 이 PR 전부터 있던 빈 곳이다 | 없음 — 승인된 4a-3 행 밖 · 이 PR 전부터 있던 빈 곳 · 다음에 `test_control_plane.sh` 를 고치는 일 |
 | PR 4b-1 · `plugins/spec-distill/tests/test_handover_repairs.sh` 의 `# guards:` · `FILES` 가 이제 읽지 않는 `build_brief_bundle.py` 를 댄다 | 승인 표 11행이 선언을 고치지 않게 했다(표 밖) | 없음 — 다음에 `test_handover_repairs.sh` 의 선언을 고치는 일 |
+| PR 6a · `shared/tests/test_copy_of_contract.sh` 는 사본 이름이 사라지는 것(`plugins/project-init/scripts/devbrew-python.sh` 이름 바꾸기 — 후보 13 → 12)을 잡지 못한다. 옛 판도 같다 — 후보 수와 그 줄의 사라짐은 라벨로만 보인다 | 표 밖이고 이 PR 이 만든 틈이 아니다(1b 형태 변이를 고르다 찾음) | 없음 — 다음에 그 파일의 1b 를 고치는 일 |
+| PR 6a · `shared/tests/test_copy_of_contract.sh` 1b 의 awk 묶음은 `-r` 을 지난 파일이 묶음 가운데서 열리지 않으면 그 묶음의 남은 파일을 조용히 건너뛴다 | 검사와 열기 사이 경주에서만 생긴다 · 열린 파일 수를 세는 확인은 승인 표에 없는 새 확인이다 | 없음 — 표 밖 강화 |
+| PR 6a · `shared/tests/test_switch_tables.sh` 절 B 를 지운 뒤 두 표 사이 상태가 같은지는 B2 의 손으로 적은 `EXPECT` 에 기댄다 — 한 플러그인의 표 행과 `EXPECT` 의 그 행을 함께 고치면 두 표가 어긋나도 통과한다(옛 절 B 는 잡았다. 과제 리뷰가 짚음) | 승인 표 :144 행이 「잃는 확인: 없음 — 조건: B2 의 EXPECT 는 손으로 적은 값으로 남는다」 로 이 경우를 받았다 · 승인된 표의 글을 고치지 않는다 | 없음 — 표 기록 보정 메모(사용자 판단 몫) |
+| PR 6a · 승인 표 :143 행의 「나머지 17 은 다른 테스트에 없다」 는 틀렸다 — `window_phrases` 짝 가운데 9 개쯤이 `plugins/spec-distill/tests/` 의 `test_plain_gate_templates.sh` · `test_ask_material_wiring.sh` · `test_review_handoff_order.sh` 와 `plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh` 에 문장 전체로도 묶여 있고, 짝 2 · 3 · BODY · 17 은 줄인 낱말 대신 그 테스트들에 기댄다. 표의 「짝 18」 은 17 이다(빠진 짝 없음 — 셈 착오) | 승인된 표의 글을 고치지 않는다 · 지금은 잃는 확인이 없다 | 없음 — 그 네 테스트를 줄이는 일이 받는다(그때 짝 2 · 3 · BODY · 17 을 다시 본다) |
+| PR 6a · `shared/tests/test_dispatch_disposition.sh:218–220` 의 실측 이력 주석과 줄 번호 인용이 남았다(이 PR 은 :292 의 K1 만 고쳤다) · `shared/tests/test_copy_of_contract.sh` 의 바이트 그대로 둔 축 3 범위에 「〔H1(b)〕」 표지 하나가 남았다 | 계획이 dispatch_disposition 을 K1 로만 묶었다 · 축 3 범위는 남길 줄로 읽었다 | 없음 — 다음에 그 파일을 고치는 일 |
 
 ## 번호 대조
 
