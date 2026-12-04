@@ -362,4 +362,67 @@ grep -qF 'AskUserQuestion 1회다. 기본은 질문 1개이고' <<<"$v13_flat" \
 grep -qF '다음 질문의 선택지에 「이 주제를 더 파기」를 둔다' <<<"$v13_flat" \
   && ok "V13 양성 짝: 라운드 규약에 되묻기 뒤 선택지 문구" \
   || no "V13 양성 짝: 라운드 규약에 되묻기 뒤 선택지 문구가 없다 — 새 형식이 사라졌다"
+# --- V15: /compact 권유 · 압축 게이트 꼴 부재 락 (AC1 · AC9) ---
+# 스코프 = prod_files 그대로(README.md 포함, CHANGELOG.md · tests/ 제외) + 공용 파일
+# shared/docreview/references/reviewing-document.md. 이 공용 파일은 spec-distill 이
+# 심볼릭 링크(references/reviewing-document.md)로 싣는데 prod_files 의 find 는 `-type f` 라
+# 링크를 건너뛴다 — 그래서 실파일 경로를 명시로 더한다(링크는 같은 파일이라 이중 계수하지 않는다).
+SHARED_RD="$REPO_ROOT/shared/docreview/references/reviewing-document.md"
+if [[ -f "$SHARED_RD" && ! -L "$SHARED_RD" && "$SD/references/reviewing-document.md" -ef "$SHARED_RD" ]]; then
+  ok "V15: 공용 reviewing-document.md 는 실파일이고 spec-distill 링크가 그것을 가리킨다"
+else
+  no "V15: 공용 reviewing-document.md 가 실파일이 아니거나 링크가 다른 곳을 가리킨다 — 코퍼스 구성이 깨졌다"
+fi
+v15_files=("${prod_files[@]}" "$SHARED_RD")
+# 금지 글자는 전부 고정 문자열(-F), 대소문자 무시.
+compact_terms=(
+  '/compact'
+  '압축 게이트'
+  'cross-compact'
+  'conducting-resume'
+  '넷 대신'
+  '네 옵션'
+  '옵션 넷'
+  '선택지 넷'
+  '네 선택지'
+)
+for term in "${compact_terms[@]}"; do
+  scan -inIF -- "$term" "${v15_files[@]}"
+  if [[ $SCAN_RC -ge 2 ]]; then
+    no "V15: '${term}' 검사가 실행되지 않았다 — grep 자체 실패(exit=$SCAN_RC):"
+    printf '%s\n' "$SCAN_OUT"
+  elif [[ $SCAN_RC -eq 0 ]]; then
+    no "V15: '${term}' 가 production 에 잔존:"; printf '%s\n' "$SCAN_OUT"
+  else
+    ok "V15: '${term}' 잔존 0건 (README 포함 production + 공용 reviewing-document.md, ${#v15_files[@]}개 파일 점검)"
+  fi
+done
+# 양성 짝 — 부재 락은 정본을 통째로 지워도 통과한다. 이어 가는 게이트의 이름과 가드 2 새 이름이 정본에 실재.
+PG="$SD/references/proceed-gate.md"
+for lit in '이어서 다음 단계로 (권장)' '명령 노출 뒤 조기 진행 금지'; do
+  grep -qF -- "$lit" "$PG" \
+    && ok "V15 양성 짝: 정본에 「${lit}」" \
+    || no "V15 양성 짝: 정본 proceed-gate.md 에 「${lit}」 가 없다 — 위 부재 확인이 공허하다"
+done
+# AC9 — 이어서 의 내줌 문구에 「자동 압축」 이 없다: 정본과 세 채택자 표면. 양성 짝은 각 표면의 내줌 문구.
+ac9_files=(
+  "$SD/references/proceed-gate.md"
+  "$SD/skills/intent-sync/SKILL.md"
+  "$SD/skills/context-build/references/finishing.md"
+  "$SD/skills/spec-review/SKILL.md"
+)
+for f in "${ac9_files[@]}"; do
+  rel="${f#"$SD"/}"
+  scan -nIF -- '자동 압축이 끼어들' "$f"
+  if [[ $SCAN_RC -ge 2 ]]; then
+    no "V15/AC9: '${rel}' 검사가 실행되지 않았다 — grep 자체 실패(exit=$SCAN_RC):"; printf '%s\n' "$SCAN_OUT"
+  elif [[ $SCAN_RC -eq 0 ]]; then
+    no "V15/AC9: '${rel}' 에 '자동 압축이 끼어들' 잔존:"; printf '%s\n' "$SCAN_OUT"
+  else
+    ok "V15/AC9: '${rel}' 에 '자동 압축이 끼어들' 0건"
+  fi
+  grep -qF -- '문서보다 이 대화에 기대 돌 수 있다' "$f" \
+    && ok "V15/AC9 양성 짝: '${rel}' 에 「문서보다 이 대화에 기대 돌 수 있다」" \
+    || no "V15/AC9 양성 짝: '${rel}' 에 「문서보다 이 대화에 기대 돌 수 있다」 가 없다 — 내줌 문구가 사라졌다"
+done
 finish

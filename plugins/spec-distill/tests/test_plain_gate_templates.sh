@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/*/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/references/proceed-gate.md shared/docreview/references/reviewing-document.md plugins/spec-distill/references/conducting.md plugins/spec-distill/references/conducting-step-1.md plugins/spec-distill/references/conducting-step-2.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-step-4.md plugins/spec-distill/references/conducting-step-5.md plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-resume.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md
+# guards: plugins/spec-distill/skills/*/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/references/proceed-gate.md shared/docreview/references/reviewing-document.md plugins/spec-distill/references/conducting.md plugins/spec-distill/references/conducting-step-1.md plugins/spec-distill/references/conducting-step-2.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-step-4.md plugins/spec-distill/references/conducting-step-5.md plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md
 #
 # 쉬운 말 출력 설계 §4 · AC7 — 모든 게이트 질문은 결정 하나와 상태 한 줄만 담고, 경고 목록은 앞 글에 쓴다.
 # 「채널을 읽은 뒤에만 없음을 쓴다」 계약은 그대로 남는다.
@@ -10,7 +10,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
     plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/references/proceed-gate.md \
     shared/docreview/references/reviewing-document.md plugins/spec-distill/references/conducting.md \
     plugins/spec-distill/references/conducting-step-1.md plugins/spec-distill/references/conducting-step-2.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-step-4.md plugins/spec-distill/references/conducting-step-5.md \
-    plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-resume.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md
+    plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md
   exit 0
 fi
 . "$REPO_ROOT/shared/tests/assert.sh"
@@ -123,7 +123,8 @@ assert_eq "$(cnt "$F_RD" "첫 호출 **앞 글**에 한 번 쓴다. 질문은 �
 PGBODY='질문 본문에는 결정 하나, 경고 줄 하나, 「전문: <경로>」 한 줄을 둔다.'
 PGREF='정본(`proceed-gate.md`)의 본문 규칙대로'
 assert_eq "$(cnt "$F_PG" "$PGBODY")" "1" "I1: 정본(proceed-gate.md)에 승인 게이트의 질문 본문 규칙이 한 번 있다"
-assert_eq "$(cnt "$F_PG" "선택지 넷의 설명은 위 표의 얻음 · 내줌 꼴이다. 머리글은")" "1" "I1: 정본의 본문 규칙이 선택지 설명을 표로 가리키고 머리글 문장으로 이어진다"
+assert_eq "$(cnt "$F_PG" "선택지 셋의 설명은 얻음 · 내줌 꼴이다. 머리글은")" "1" "I1: 정본의 본문 규칙이 선택지 셋의 설명 꼴을 정하고 머리글 문장으로 이어진다"
+assert_eq "$(cnt "$F_PG" "선택지 넷의 설명은")" "0" "I1: 정본에 지운 선택지 넷 꼴의 설명 문장이 없다 (양성 짝: 위 단언)"
 assert_eq "$(cnt "$F_RS" "읽지 않은 채 쓰지 않는다. ${S1}")" "0" "I1: spec-review 승인 게이트 문단에 라운드 게이트 문장이 들어가지 않는다"
 assert_eq "$(cnt "$F_RS" "승인 게이트 질문의 본문은 ${PGREF} 싣는다.")" "1" "I1: spec-review 승인 게이트 문단이 정본의 본문 규칙을 가리킨다"
 assert_eq "$(cnt "$F_RB" "$PGREF")" "1" "I1: reviewing-brief Step B 문단이 정본의 본문 규칙을 가리킨다"

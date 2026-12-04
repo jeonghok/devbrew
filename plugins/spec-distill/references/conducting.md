@@ -33,7 +33,6 @@
 
 ### 걸음에 달리지 않은 지시서
 
-- 승인 뒤 계획 담당자를 보낸 직후 · 담당자를 보낸 뒤처럼 끊기 좋은 자리에서 맥락이 무거울 때 — `<SD>/references/conducting-resume.md`
 - 로드맵 머리말이 `layout: team` 일 때만 — `<SD>/references/conducting-team.md`
 
 ### 알림

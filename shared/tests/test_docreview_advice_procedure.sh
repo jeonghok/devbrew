@@ -68,9 +68,9 @@ in_order() {   # in_order <메시지> <줄번호…> — 전부 양수이고 순
   done
   ok "$msg"
 }
-in_order "spec-review: 「미검증」 문단 → advice 펜스 → 2단계 옵션 순서다" \
+in_order "spec-review: 「미검증」 문단 → advice 펜스 → 2단계 질문(이어 가는 게이트) 순서다" \
   "$(first_line "$RSP" '**「미검증」 라운드**' 0)" "$(first_line "$RSP" '<!-- advice-display:begin -->' 0)" \
-  "$(first_line "$RSP" '승인 게이트 **2단계**의 옵션 넷' 0)"
+  "$(first_line "$RSP" '**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 지휘자.**' 0)"
 BA_AT="$(first_line "$FINP" '#### B-A' 0)"
 in_order "finishing: B-A 가 B-1 앞이고, B-A 안에서 JSON → 표시 → 재게이트 순서다" \
   "$BA_AT" "$(first_line "$FINP" 'advice-list --state-dir "$STATE_DIR" 2>&1' "$BA_AT")" \
