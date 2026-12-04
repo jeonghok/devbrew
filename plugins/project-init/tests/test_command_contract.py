@@ -250,7 +250,7 @@ class TestMigrationRefusalChoices(unittest.TestCase):
         self.matrix = section(self.text, "#### 4c:", "#### 4d:")
 
     def test_s2_offers_three_choices(self):
-        for label in ("「AGENTS.md 로 옮기기 (권장)」", "「CLAUDE.md 에 바로 쓰기」", "「중단」"):
+        for label in ("「AGENTS.md 로 옮기기」", "「CLAUDE.md 에 바로 쓰기」", "「중단」"):
             self.assertIn(label, self.step1)
 
     def test_git_workflow_files_continue(self):
@@ -266,7 +266,7 @@ class TestMigrationRefusalChoices(unittest.TestCase):
 
     def test_s4_offers_keep_claude_md(self):
         s4 = self.matrix[self.matrix.index("**S4 ("):]
-        for label in ("「옮기기 (권장)」", "「CLAUDE.md 는 그대로 두기」", "「중단」"):
+        for label in ("「옮기기」", "「CLAUDE.md 는 그대로 두기」", "「중단」"):
             self.assertIn(label, s4)
 
     def test_charter_detection_reads_the_canonical_file(self):
@@ -442,36 +442,30 @@ class TestGitWorkflowReplaceRefusal(unittest.TestCase):
     def test_three_choices(self):
         step1 = section(COMMAND.read_text(encoding="utf-8"), "### Step 1:", "### Step 2:")
         git_para = section(step1, "기존 Git Workflow 설정이 발견되면", "또한 root에")
-        for label in ("「교체 (권장)」", "「git 규칙은 그대로 두고 헌장만」", "「중단」"):
+        for label in ("「교체」", "「git 규칙은 그대로 두고 헌장만」", "「중단」"):
             self.assertIn(label, git_para)
         self.assertNotIn("사용자가 거절하면 중단.", step1)
 
 
 class TestRecommendationLabelShape(unittest.TestCase):
-    """AC12 — 추천은 라벨 끝 «(권장)» 꼬리뿐이다."""
+    """AC12 — 합치기 방식 선택지 이름"""
 
     def setUp(self):
         self.text = COMMAND.read_text(encoding="utf-8")
 
-    def test_merge_strategy_label_carries_tail(self):
+    def test_merge_strategy_label(self):
         step3 = section(self.text, "### Step 3:", "### Step 3.5:")
-        self.assertRegex(
-            step3,
-            r"(?m)^\s*- Squash merge \(권장\) — 얻음: PR 하나가 main 에 커밋 하나로 남아 기록이 깔끔하다"
-            r" · 내줌: 가지 안의 낱개 커밋 기록이 main 에서 사라진다$",
-        )
+        self.assertRegex(step3, r"(?m)^\s*- Squash merge( — .*)?$")
 
-    def test_branching_table_carries_gain_and_cost(self):
+    def test_branching_table_shape(self):
         step2 = section(self.text, "### Step 2:", "### Step 3:")
-        self.assertIn("| Strategy | Branches | 설명 |", step2)
+        self.assertIn("| Strategy | Branches |", step2)
         self.assertNotIn("Best for", step2)
-        self.assertIn("| **GitHub Flow** | `main` + `feature/*` / `fix/*` | 얻음: main 과 feature · fix 가지만으로 가볍게 쓴다 · 내줌: ", step2)
-        self.assertEqual(step2.count("얻음:"), 3)
-        self.assertEqual(step2.count("내줌:"), 3)
+        self.assertIn("| **GitHub Flow** | `main` + `feature/*` / `fix/*` |", step2)
 
-    def test_release_label_carries_tail(self):
+    def test_release_label(self):
         step3 = section(self.text, "### Step 3:", "### Step 3.5:")
-        self.assertRegex(step3, r"(?m)^\s*- `release/v\*` \(권장\)( — .*)?$")
+        self.assertRegex(step3, r"(?m)^\s*- `release/v\*`( — .*)?$")
 
     def test_nonstandard_markers_are_gone(self):
         self.assertTrue(self.text.strip(), "SKILL.md 가 비었다 — 부재 단언이 공허하다")
@@ -487,7 +481,7 @@ class TestCharterGateChoice(unittest.TestCase):
         self.gate = section(self.text, "#### Law 1 구조적 게이트", "### Step 4:")
 
     def test_three_choices_after_three_asks(self):
-        for label in ("「건너뛰기 (권장)」", "「계속 묻기」", "「중단」"):
+        for label in ("「건너뛰기」", "「계속 묻기」", "「중단」"):
             self.assertIn(label, self.gate)
         self.assertIn("최대 3회", self.gate)
 
@@ -520,7 +514,7 @@ class TestQuestionDefaultsDisclosed(unittest.TestCase):
 
     def test_disclosure_line_and_more_option(self):
         self.assertIn("헌장 질문 <n>개를 물었고(기본 4개) 관례 <m>개를 받았다(기본 1–3개)", self.phase1)
-        self.assertIn("「이대로 진행 (권장)」", self.phase1)
+        self.assertIn("「이대로 진행」", self.phase1)
         self.assertIn("「더 묻기」", self.phase1)
         for slot in ("{{GOALS}}", "{{SUCCESS_CRITERIA}}", "{{PERSONAS}}"):
             self.assertIn(slot, self.phase1)

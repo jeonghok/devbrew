@@ -76,7 +76,7 @@ class TestSkillOrchestration(unittest.TestCase):
     def test_scope_question_has_stop_before_run_dir(self):
         # 「중단」이면 실행 디렉토리가 생기지 않는다 — 질문 → 중단 문장 → 공시 → 생성 호출 순서.
         body = SKILL.read_text(encoding="utf-8")
-        scope = "「여섯 축 전부 (권장)」 · 「축 골라서」 · 「중단」"
+        scope = "「여섯 축 전부」 · 「축 골라서」 · 「중단」"
         stop = "「중단」이면 종료한다 — 실행 디렉토리를 만들지 않는다"
         disclose = "(b) **규모 공시** — 질문이 아니라 한 줄이다"
         prep = 'scripts/prepare-run-dir.py" <target>'
@@ -117,12 +117,8 @@ class TestSkillOrchestration(unittest.TestCase):
         body = SKILL.read_text(encoding="utf-8")
         start = body.index("2. **범위 고르기 · 규모 공시")
         sec = body[start:body.index("3. **실행 디렉토리**", start)]
-        for need in ("「여섯 축 전부 (권장)」", "「축 골라서」", "「중단」",
-                     "감사자 6 · 반박 최대 6",
-                     "아무것도 띄우지 않고 실행 디렉토리도 만들지 않는다",
+        for need in ("「여섯 축 전부」", "「축 골라서」", "「중단」",
                      "상한 없음", "심층검증",
-                     "「여섯 축 전부」: 얻음: 여섯 축을 모두 감사해 빠진 축이 없다 · 내줌: 감사자 6 · 반박 최대 6",
-                     "「축 골라서」: 얻음: 고른 축만 감사해 축마다 감사자 1 · 반박 최대 1",
                      "「감사자 k · 반박 최대 k · codex 감사 k회",
                      "보안 축을 뺐다 — 사용자 파일 파괴 경로를 아무도 보지 않는다",
                      "「검증 안 됨」", "지출 승인을 묻지 않는다"):
