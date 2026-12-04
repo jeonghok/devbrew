@@ -127,8 +127,10 @@ class TestSkillOrchestration(unittest.TestCase):
 
     def test_meta_gets_axes_and_staleness_key_is_never_zero_filled(self):
         body = SKILL.read_text(encoding="utf-8")
-        self.assertIn("`axes` 를 consent 아티팩트와 같은 값", body)
-        self.assertIn("`fanout` 을 글자 그대로", body)
+        # Ruling: 「`<meta.json>` 에」 · 「적는다」 — 표 「잃는 확인 없음」 이 서지 않아 옛 글자를 둔다
+        self.assertIn("`<meta.json>` 에 `axes` 를 consent 아티팩트와 같은 값으로 적는다", body)
+        # Ruling: 「`fanout_declared` 는」 · 「옮긴다」 — 표 「잃는 확인 없음」 이 서지 않아 옛 글자를 둔다
+        self.assertIn("`fanout_declared` 는 consent 아티팩트의 `fanout` 을 글자 그대로 옮긴다", body)
         self.assertIn("`axis_of`", body)
         self.assertIn("Workflow 결과에 `assigned_axis` 가 없을 때만 쓰는", body)
         self.assertGreaterEqual(body.count("0 으로 채우지 않는다"), 2,

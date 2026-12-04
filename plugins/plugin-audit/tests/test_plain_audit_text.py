@@ -39,7 +39,7 @@ class SkillTextTest(unittest.TestCase):
     def test_codex_skip_line_is_plain_and_keeps_reason_token(self):
         block = gate_block(self.body)
         self.assertIn("reason: ${skip_reason", block)
-        self.assertIn("건너뛰었다", block)
+        self.assertIn("codex 독립 감사를 건너뛰었다", block)
         self.assertNotIn("co-audit SKIPPED", block, "옛 영어 건너뜀 줄이 남았다")
 
     def test_pointer_quote_matches_the_render_banner(self):
@@ -52,7 +52,7 @@ class SkillTextTest(unittest.TestCase):
         a = self.flat.index("8. **종료 보고**")
         b = self.flat.index("## kill switch")
         step = self.flat[a:b]
-        self.assertIn("상태 문장", step)
+        self.assertIn("첫 줄은 리포트 둘째 줄의 상태 문장", step)
         warn = "리포트 앞의 `⚠` 줄을 글자 그대로 한 줄씩 옮긴다(없으면 쓰지 않는다)"
         self.assertEqual(step.count(warn), 1, "종료 보고가 리포트 앞 경고 줄을 옮기라는 문장이 없다")
         self.assertLess(step.index("상태 문장을 그대로 쓴다"), step.index(warn))
@@ -178,7 +178,7 @@ class PlainFieldTest(unittest.TestCase):
 
     def test_preamble_offers_plain_as_optional(self):
         text = PREAMBLE.read_text(encoding="utf-8")
-        self.assertIn("Optional `plain`", flat(text))
+        self.assertIn("Optional `plain` (string): the same finding in one plain sentence", flat(text))
         self.assertIn("no internal IDs", flat(text))
         self.assertIn('"plain": "one plain sentence for a first-time reader"', text)
 
