@@ -357,12 +357,25 @@ dep_count() {   # dep_count <basename> → 도출 수(있으면), 없으면 rc�
 # `/dev/null` 을 목록 끝에 붙이는 이유: 목록이 비면 `xargs` 가 인자 없는 `grep` 을
 # 실행해 **stdin 을 기다리며 멈춘다**. 절대 매치하지 않는 파일 하나가 그것을 막는다.
 # cwd 의 git 인덱스를 읽는다 — 축 1a 끝의 프로브가 사본 레포에서 같은 함수를 돈다.
+# 캐시: cwd 의 `pwd -P` 가 `PROSE_ROOT_P` 이고 basename 이 `PROSE_BASES` 에 들 때만 첫 grep 대신 `PROSE_HITS` 를 거른다.
 prose_consumers() {   # prose_consumers <basename> → 소비 플러그인 이름(한 줄에 하나)
-  local esc_base refs
+  local esc_base refs cached=""
   esc_base="$(printf '%s' "$1" | sed 's/\./\\./g')"
-  refs="$( { git ls-files -- 'plugins/*' | grep -vE '/(fixtures|mocks|harness)/'; echo /dev/null; } \
-            | tr '\n' '\0' \
-            | xargs -0 grep -nE "(scripts|agents|references)/${esc_base}" 2>/dev/null \
+  if [ -n "${PROSE_BASES:-}" ] && [ "$(pwd -P)" = "${PROSE_ROOT_P:-}" ]; then
+    case "
+$PROSE_BASES
+" in *"
+$1
+"*) cached=1 ;; esac
+  fi
+  # 캐시 줄은 `파일:줄:글` 이다 — 원래 grep 처럼 글 쪽만 맞춘다(파일 이름 쪽 일치는 원래 길에 없다).
+  refs="$( { if [ -n "$cached" ]; then
+               grep -E "^[^:]*:[0-9]+:.*(scripts|agents|references)/${esc_base}" "$PROSE_HITS" 2>/dev/null
+             else
+               { git ls-files -- 'plugins/*' | grep -vE '/(fixtures|mocks|harness)/'; echo /dev/null; } \
+                 | tr '\n' '\0' \
+                 | xargs -0 grep -nE "(scripts|agents|references)/${esc_base}" 2>/dev/null
+             fi; } \
             | grep -vE "shared/[^[:space:]:]*/(scripts|agents|references)/${esc_base}" \
             | _PB="$esc_base" awk '{
                 own = $0; sub(/:[0-9]+:.*$/, "", own)
@@ -381,6 +394,23 @@ prose_consumers() {   # prose_consumers <basename> → 소비 플러그인 이�
             | sort -u || true)"
   printf '%s\n' "$refs" | sed -nE 's#^plugins/([^/]+)/.*#\1#p' | sort -u
 }
+
+# 산문 도출 캐시 — 정본 basename 전부를 한 번 grep 한 줄을 둔다. 꼴은 `prose_consumers` 의 첫 grep 과
+# 같고 이름만 대안 묶음이다. 임시 파일을 못 만들거나 비면 `PROSE_BASES` 가 비어 모든 호출이 원래 길을 탄다.
+PROSE_ROOT_P="$(cd "$ROOT" && pwd -P)"
+PROSE_BASES=""
+PROSE_HITS="$(mktemp -t copyof-prosehits-XXXXXX)" || PROSE_HITS=""
+if [ -n "$PROSE_HITS" ] && [ -f "$PROSE_HITS" ]; then
+  lock_tmp_add "$PROSE_HITS"
+  _pb_set="$(printf '%s\n' "$SYMLINK_CANONICALS" | sed -n 's#^.*/##p' | grep -v '^$' | sort -u || true)"
+  if [ -n "$_pb_set" ]; then
+    _pb_alt="$(printf '%s\n' "$_pb_set" | sed 's/\./\\./g' | paste -s -d '|' -)"
+    { git ls-files -- 'plugins/*' | grep -vE '/(fixtures|mocks|harness)/'; echo /dev/null; } \
+      | tr '\n' '\0' \
+      | xargs -0 grep -nE "(scripts|agents|references)/(${_pb_alt})" >"$PROSE_HITS" 2>/dev/null
+    [ -s "$PROSE_HITS" ] && PROSE_BASES="$_pb_set"
+  fi
+fi
 
 n_expected=0
 while IFS= read -r canonical; do
