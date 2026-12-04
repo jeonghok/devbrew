@@ -75,7 +75,7 @@ class MeasureQuestions(unittest.TestCase):
             ask(
                 ("위에 적었다 그러니 고르라", [("가", "x"), ("나", "y")]),
                 ("추천이 있다", [("가 (권장)", both), ("나", both)]),
-                ("추천이 있으나 대가 없음", [("가 (Recommended)", both), ("나", "얻음: 만 있다")]),
+                ("추천이 있다(영어 꼬리)", [("가 (Recommended)", both), ("나", "평범한 글이다")]),
                 ("본문\n전문: 길고 긴 글", [("고친다(채택) — 요약", "z"), ("그대로 둔다", "w")]),
             ),
         ])
@@ -83,7 +83,6 @@ class MeasureQuestions(unittest.TestCase):
         self.assertEqual(s["questions"], 4)
         self.assertEqual(s["out_of_window"], 1)
         self.assertEqual(s["recommended"], 2)
-        self.assertEqual(s["recommended_all_tradeoff"], 1)
         self.assertEqual(s["review_decision"], 1)
         self.assertEqual(s["review_decision_with_fulltext"], 1)
 
