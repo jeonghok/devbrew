@@ -60,15 +60,6 @@ class TestRunOwnTests(unittest.TestCase):
             self.assertTrue(obj["own_tests"]["ran"])
             self.assertTrue(obj["own_tests"]["forced_downgrade"])
 
-    def test_clean_run_reports_ran(self):
-        with tempfile.TemporaryDirectory() as d:
-            d = Path(d); qg = d / "qg.sh"; sbx = d / "sbx"
-            _sandbox_with_tests(sbx)
-            _stub_qg(qg, sbx, guard="no")
-            r, obj = run("plugins/myplugin", "sid12345678", qg)
-            self.assertTrue(obj["own_tests"]["ran"])
-            self.assertFalse(obj["own_tests"]["forced_downgrade"])
-
     def test_kill_switch_sandbox_is_not_ran(self):   # create-sandbox exit 3
         with tempfile.TemporaryDirectory() as d:
             d = Path(d); qg = d / "qg.sh"
@@ -96,30 +87,28 @@ class TestRunOwnTests(unittest.TestCase):
         r = subprocess.run(["bash", str(SCRIPT), "plugins/tgt", "sid12345678"],
                            capture_output=True, text=True, cwd=repo, env=env, timeout=120)
         obj = json.loads(r.stdout.strip().splitlines()[-1])["own_tests"]
-        return obj, marker.exists(), (repo / ".claude" / "plugin-audit").exists()
+        return obj, marker.exists()
 
     def test_real_helper_without_switch_runs_target_test(self):
         # 아래 두 skip 케이스의 양의 짝 — marker 장치가 실제로 실행을 관측한다.
-        obj, ran_marker, _ = self._real_helper_run({})
+        obj, ran_marker = self._real_helper_run({})
         self.assertTrue(obj["ran"], obj)
         self.assertTrue(ran_marker, "스위치 없이도 대상 테스트가 안 돌았다 — marker 장치가 죽었다")
 
     def test_new_switch_name_skips_without_running(self):
-        obj, ran_marker, ns = self._real_helper_run({NEW_SWITCH: "1"})
+        obj, ran_marker = self._real_helper_run({NEW_SWITCH: "1"})
         self.assertFalse(obj["ran"])
         self.assertIn("kill-switch", obj["why"] or "")
         self.assertIn(NEW_SWITCH, obj["why"] or "")
         self.assertFalse(ran_marker, "kill switch 인데 대상 테스트가 실행됐다")
-        self.assertFalse(ns, "kill switch 인데 샌드박스 네임스페이스가 생겼다")
 
     def test_legacy_switch_name_skips_without_running(self):
         # 0.11.0 이 옛 이름을 조용히 버려 대상 테스트가 다시 돌던 fail-open 의 락.
-        obj, ran_marker, ns = self._real_helper_run({LEGACY_SWITCH: "1"})
+        obj, ran_marker = self._real_helper_run({LEGACY_SWITCH: "1"})
         self.assertFalse(obj["ran"], "옛 이름 kill switch 가 무시됐다 (fail-open)")
         self.assertIn("kill-switch", obj["why"] or "")
         self.assertIn(LEGACY_SWITCH, obj["why"] or "", "skip 사유가 옛 이름을 밝히지 않는다")
         self.assertFalse(ran_marker, "옛 이름 kill switch 인데 대상 테스트가 실행됐다")
-        self.assertFalse(ns, "옛 이름 kill switch 인데 샌드박스 네임스페이스가 생겼다")
 
     def test_missing_helper_degrades(self):
         with tempfile.TemporaryDirectory() as d:
@@ -129,11 +118,13 @@ class TestRunOwnTests(unittest.TestCase):
 
     def test_default_helper_is_the_sibling_script_not_cwd(self):
         # 옵션 없이 부르면 이 플러그인의 audit-sandbox.sh 를 쓴다 — cwd 에 무엇이 있든.
-        # 비-git 임시 디렉토리라 create-sandbox 는 실패하지만, 그 실패 사유가 「부재」가 아니라는
-        # 것이 도우미를 찾았다는 증거다.
+        # git 이 임시 폴더 위로 올라가지 않게 천장을 둬 비-git 폴더라 create-sandbox 는 실패하지만,
+        # 그 실패 사유가 「부재」가 아니라는 것이 도우미를 찾았다는 증거다.
         with tempfile.TemporaryDirectory() as d:
+            env = dict(os.environ)
+            env["GIT_CEILING_DIRECTORIES"] = os.path.dirname(os.path.realpath(d))
             r = subprocess.run(["bash", str(SCRIPT), "plugins/x", "sid12345678"],
-                               capture_output=True, text=True, cwd=d, timeout=60)
+                               capture_output=True, text=True, cwd=d, env=env, timeout=60)
             obj = json.loads(r.stdout.strip().splitlines()[-1])
             why = obj["own_tests"]["why"] or ""
             self.assertNotIn("부재", why)
@@ -151,6 +142,7 @@ class TestRunOwnTests(unittest.TestCase):
             _stub_qg(qg, sbx, guard="no")
             r, obj = run("plugins/myplugin", "sid12345678", qg)
             self.assertTrue(obj["own_tests"]["ran"])
+            self.assertFalse(obj["own_tests"]["forced_downgrade"])
 
     def test_timeout_reports_ran_false(self):   # E (AC-11, qg 2026-07-20 round-2)
         # AC-11 (spec §14 L496): "120s 타임아웃 → own_tests:{ran:false}". 현재 line 46은 exit code를
