@@ -594,11 +594,22 @@ else
   no "copy-of: MARKER_RE 카나리아가 매치하지 않는다 — 정규식이 깨졌다. 아래 물리 사본 스캔 결과는 무의미하다"
 fi
 
-while IFS= read -r f; do
-  [ -n "$f" ] || continue
-  [ -f "$f" ] || continue
-  line="$(head -"$HEAD_WINDOW" -- "$f" 2>/dev/null | grep -nE "$MARKER_RE" | head -1)" || true
-  [ -n "$line" ] || continue
+# 파일마다 프로세스를 띄우지 않는다: 읽을 수 있는 일반 파일만 awk 한 번에 넘기고, awk 는
+# 파일마다 머리 창 안의 **첫** 일치만 `파일<TAB>줄번호<TAB>줄` 로 낸다. 읽지 못하는 파일을
+# 미리 거르는 까닭 — BWK awk 는 열지 못한 파일에서 멈출 수 있다. 정규식은 ENVIRON 으로
+# 넘긴다(`-v` 는 역슬래시를 푼다).
+COPY_HITS="$(printf '%s\n' "$CORPUS" | while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    [ -f "$f" ] && [ -r "$f" ] && printf '%s\0' "$f"
+  done | MRE="$MARKER_RE" HW="$HEAD_WINDOW" xargs -0 awk '
+    FNR > ENVIRON["HW"] + 0 { nextfile }
+    $0 ~ ENVIRON["MRE"] { printf "%s\t%s\t%s\n", FILENAME, FNR, $0; nextfile }' 2>/dev/null)" || true
+TAB="$(printf '\t')"
+while IFS= read -r hit; do
+  [ -n "$hit" ] || continue
+  f="${hit%%"$TAB"*}"
+  hit="${hit#*"$TAB"}"
+  line="${hit%%"$TAB"*}:${hit#*"$TAB"}"
   n_copies=$((n_copies+1))
   lineno="${line%%:*}"
   # 추출에 `$MARKER_RE` 를 재사용하지 **않는다.** 그 정규식 안의 `|`(주석 문법 세 가지의
@@ -640,7 +651,7 @@ while IFS= read -r f; do
     sed "${lineno}d" "$f" | diff - "$target" | head -10
   fi
 done <<EOF
-$CORPUS
+$COPY_HITS
 EOF
 
 if [ "$n_copies" -ge 1 ]; then
@@ -694,13 +705,15 @@ fi
 assert_eq "$(printf '%s\n' "$SHARED_BASENAMES" | grep -cx 'README.md' || true)" "0" "copy-of: 하위 폴더 README.md 는 정본 basename 에 들지 않는다"
 assert_eq "$(printf '%s\n' "$SHARED_BASENAMES" | grep -cx 'run-test-selection.sh' || true)" "1" "copy-of: 하위 폴더의 진짜 정본(run-test-selection.sh)은 계속 정본 basename 으로 도출된다"
 
+# 후보 목록은 awk 한 번이 CORPUS 차례대로 낸다 — `plugins/` 줄 가운데 basename 이
+# SHARED_BASENAMES 에 든 것. 집합은 ENVIRON 으로 넘긴다(`-v` 는 개행 · 역슬래시를 푼다).
+CAND_LIST="$(printf '%s\n' "$CORPUS" | SB="$SHARED_BASENAMES" awk '
+  BEGIN { n = split(ENVIRON["SB"], a, "\n"); for (i = 1; i <= n; i++) if (a[i] != "") want[a[i]] = 1 }
+  /^plugins\// { b = $0; sub(/.*\//, "", b); if (b in want) print }')"
 while IFS= read -r cand; do
   [ -n "$cand" ] || continue
-  case "$cand" in plugins/*) ;; *) continue ;; esac
   [ -L "$cand" ] && continue
   [ -f "$cand" ] || continue
-  cb="$(basename -- "$cand")"
-  printf '%s\n' "$SHARED_BASENAMES" | grep -qxF -- "$cb" || continue
   n_cand=$((n_cand+1))
   if head -"$HEAD_WINDOW" -- "$cand" 2>/dev/null | grep -qE "$MARKER_RE"; then
     ok "copy-of: 후보 $cand 가 머리 ${HEAD_WINDOW}줄 안에 마커를 갖는다 (스캔 대상에 남아 있다)"
@@ -708,7 +721,7 @@ while IFS= read -r cand; do
     no "copy-of: $cand 는 shared/ 정본과 같은 이름의 일반 파일인데 머리 ${HEAD_WINDOW}줄 안에 copy-of 마커가 없다 — 위 바이트 비교에서 조용히 빠진다"
   fi
 done <<EOF
-$CORPUS
+$CAND_LIST
 EOF
 if [ "$n_cand" -ge 1 ]; then
   ok "copy-of: 구조에서 도출된 사본 후보 ${n_cand}건 (마커와 무관하게 셌다)"
@@ -942,11 +955,11 @@ fi
 PLUGIN_PY="$(git ls-files -- 'plugins/*' | grep -E '\.py$' || true)"
 while IFS= read -r sp; do
   [ -n "$sp" ] || continue
-  sb="$(basename -- "$sp")"
+  sb="${sp##*/}"
   n_sib=0
   while IFS= read -r pp; do
     [ -n "$pp" ] || continue
-    [ "$(basename -- "$pp")" = "$sb" ] || continue
+    [ "${pp##*/}" = "$sb" ] || continue
     [ -L "$pp" ] && continue
     [ -f "$pp" ] || continue
     n_sib=$((n_sib+1))
