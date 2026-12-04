@@ -64,7 +64,7 @@ class TestDetectCodex(unittest.TestCase):
         self.assertIn("codex_available: true", out)
 
     def test_11_kill_switch_var_name(self):
-        # 재조준(F1/C1, 2026-08-17): PROBE 는 정본을 가리키는 심볼릭 링크라 본문에
+        # 재조준: PROBE 는 정본을 가리키는 심볼릭 링크라 본문에
         # 변수명 리터럴이 없다(형제 conf 로 이동). 형제 conf 로 재조준한다 — 부재는
         # assertTrue 로 fail-closed(테스트 실패)한다.
         self.assertTrue(CONF.is_file(), f"conf 없음: {CONF}")

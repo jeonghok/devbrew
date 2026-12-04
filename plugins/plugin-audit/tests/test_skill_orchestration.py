@@ -31,7 +31,7 @@ INVARIANTS = [
     '--artifacts "$RUN_DIR/audit-data.json" --report "$RUN_DIR/audit.md"',
     # H: Workflow journal을 실행 디렉토리의 원장 파일로 persist (render 의 "journal로 확인하라" 포인터의 실체).
     "audit-journal.jsonl",
-    # H R5 (codex re-verify): raw transcript journal 저술 전 P21 secret 스캔 필수 (자격증명 유출 방지).
+    # H R5: raw transcript journal 저술 전 P21 secret 스캔 필수 (자격증명 유출 방지).
     "P21 secret 스캔",
     "staleness_excluded",                                   # 수집에서 뺀 수 공시 (pack 필드 · meta.json 키)
 ]
