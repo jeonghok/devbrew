@@ -4,8 +4,8 @@
 # 호출 표면 정합 락의 집행과 이빨.
 #  1부 합성 리포 — 양성 대조 GREEN · 축 A~I 변이마다 RED + 그 축의 태그 · 음성 대조 GREEN
 #  2부 이 리포 — 무변이 GREEN
-#  3부 이 리포의 `git clone --no-local` 사본에 실제 변이 (Task 11)
-#  4부 `claude plugin validate --strict` manifest 단계 (Task 11)
+#  3부 이 리포의 `git clone --no-local` 사본에 실제 변이
+#  4부 `claude plugin validate --strict` manifest 단계
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOCK="$ROOT/shared/entry/check_invocation_surface.py"
@@ -297,7 +297,7 @@ assert_eq "$(git -C "$CL" status --porcelain)" "" "3부 끝: 사본이 HEAD 와 
 fi
 
 # ── 4부: manifest — claude plugin validate --strict ─────────────
-# 면제는 하나다: hooks 명령의 따옴표 없는 ${CLAUDE_PLUGIN_ROOT} 경고(선재, 2026-10-09 실측).
+# 면제는 하나다: hooks 명령의 따옴표 없는 ${CLAUDE_PLUGIN_ROOT} 경고(선재).
 # 그 면제는 qg 핸드오프 보고서 3부의 행이다.
 # manifest_bad [stderr-file] — stdin 의 validate JSON 을 판정한다. 출력 없음 = 통과, 한 줄이라도 있으면 RED 사유.
 # 실측 모양(CLI 2.1.294): 최상위 키는 {success, strict, target, manifest, contents} 정확히 다섯(뒤에 advice · directory 가 더해졌다),

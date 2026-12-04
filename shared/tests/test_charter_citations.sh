@@ -266,7 +266,7 @@ except (ValueError, AttributeError) as e:
     out("NO", f"공개 계약 JSON 을 해석할 수 없다: {e}")
 if isinstance(mk_desc, str) and isinstance(pj_desc, str):
     # 공개 계약은 문자열 전체로 잰다 — 부분 문자열(「differential test」)은 부정문
-    # (「no differential test」)도 통과시킨다(모의 실행 실측).
+    # (「no differential test」)도 통과시킨다.
     if pj_desc == QG_DESC:
         out("OK", "plugin.json 의 qg 설명이 한 파이프라인의 공개 계약 문자열과 같다(양의 짝)")
     else:
