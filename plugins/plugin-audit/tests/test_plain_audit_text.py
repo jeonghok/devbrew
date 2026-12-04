@@ -166,7 +166,7 @@ class AssembleTextTest(unittest.TestCase):
         self.assertIn(unchosen, by["OQ2"]["reason"])
         self.assertEqual(by["D4"]["verdict"], "unverified")
         self.assertIn("축 감사가 끝나지 않아 빈칸을 채웠다(backfilled", by["D1"]["reason"],
-                      "고른 축이 죽은 경우는 옛 사유 그대로")
+                      "고른 축이 죽은 경우는 「축 감사가 끝나지 않아」 사유다")
 
 
 PREAMBLE = PLUGIN / "scripts" / "codex-prompt-preamble.md"

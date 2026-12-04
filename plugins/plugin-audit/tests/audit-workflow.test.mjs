@@ -721,7 +721,7 @@ test('axis 3 question asks for the per-feature switch, not the hook kill switch'
   assert.ok(a >= 0 && b > a, 'axis 3 window must exist')
   const win = src.slice(a, b)
   assert.ok(win.includes('kill switch'), 'positive pair — the switch item is still there')
-  assert.ok(win.includes('무엇을 막는가'), 'axis 3 keeps its original question')
+  assert.ok(win.includes('무엇을 막는가'), 'axis 3 asks what it blocks (무엇을 막는가)')
   assert.ok(win.includes('systemMessage'), 'axis 3 names the human channel by name')
   assert.ok(win.includes('도착했는지 확인하는 자리'), 'axis 3 asks where a passed value is checked for arrival')
   assert.ok(win.includes('DEVBREW_<PLUGIN>_DISABLE_<기능>'), 'asks for the per-feature switch')

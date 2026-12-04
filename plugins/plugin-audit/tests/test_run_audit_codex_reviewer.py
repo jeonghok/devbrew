@@ -64,7 +64,7 @@ class TestRunAuditCodexReviewer(unittest.TestCase):
         # 이유로든 실패하면 해석이 뒤로 흘러 실제 과금 바이너리(/opt/homebrew/bin/codex)
         # 에 도달한다 — 리포 전체를 `-C` 대상으로, `web_search=live` 로. 그 상태에서도
         # 테스트는 초록이었다(실측: 실물 4회 도달).
-        # 형제 `test_detect_codex.py` 의 `run()` 은 이미 PATH 를 교체한다. 여기만 갈라져 있었다.
+        # 형제 `test_detect_codex.py` 의 `run()` 은 이미 PATH 를 교체한다.
         env["PATH"] = os.pathsep.join([str(self.tmp / "bin"), "/usr/bin", "/bin"])
         env["CODEX_CAPTURE_DIR"] = str(self.capture)
         env["CLAUDE_PLUGIN_ROOT"] = str(ROOT)
