@@ -284,6 +284,9 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 | PR 5b · `plugins/quality-gates/tests/test_plain_qg_templates.sh:58` 주석이 「글자는 case_gate_rows_one_pass 가 잰다」 고 한다 — 이 PR 뒤로는 표 행을 선택지 낱말로 잰다 | 표에 없는 파일이다(받는 쪽 락으로 돌리기만) | 없음 — 다음에 그 파일을 고치는 일 |
 | PR 4a · `plugins/spec-distill/tests/test_control_plane.sh:480` 의 `out="$(show)"` 에 시간 상한이 없다 — `O_NONBLOCK` 회귀가 생기면 그 파일이 실패하지 않고 멈춘다(4a-3 보안 변이에서 찾음 · 고치는 길은 `timed 15` 로 감싸고 `body` 를 단언하는 것) | 승인된 4a-3 행(상한 숫자만)의 밖이고, 이 PR 전부터 있던 빈 곳이다 | 없음 — 승인된 4a-3 행 밖 · 이 PR 전부터 있던 빈 곳 · 다음에 `test_control_plane.sh` 를 고치는 일 |
 | PR 4b-1 · `plugins/spec-distill/tests/test_handover_repairs.sh` 의 `# guards:` · `FILES` 가 이제 읽지 않는 `build_brief_bundle.py` 를 댄다 | 승인 표 11행이 선언을 고치지 않게 했다(표 밖) | 없음 — 다음에 `test_handover_repairs.sh` 의 선언을 고치는 일 |
+| PR 6c · `plugins/plugin-audit/tests/test_audit_sandbox_create.sh:125–126` kill_case 의 「샌드박스 네임스페이스를 만들지 않는다」 단언이 옛 자리 `.claude/plugin-audit` 를 봐 이빨이 없다 — 지금 샌드박스는 `.claude/worktrees/audit-rt-<sid8>` 에 생기고, 같은 kill_case 의 worktree 수 단언이 그 몫을 진다(6c-8 형태 변이에서 그 라벨만 붉다) | 승인 표 6c-8 이 「표 밖」 이라 한 받는 쪽 단언이고 이 PR 의 파일 표 밖이다 | 없음 — 다음에 `test_audit_sandbox_create.sh` 의 kill_case 를 고치는 일 |
+| PR 6c · `plugins/plugin-audit/tests/test_audit_sandbox_mutation_guard.sh` 의 C-A(iii-tilde)(:312–330) 가 `create-sandbox` 실패 때 손으로 만든 임시 레포 `$R` 을 남긴다 — `cleanup_sandbox` 가 빈 `SANDBOX` 에서 일찍 돌아가는데 R2-AC3(a)(:207) 의 `rm -rf "$R"` 같은 짝이 없다(이 PR 전부터) | 이 PR 이 만든 틈이 아니고 표 밖이다 — 이 PR 은 그 레포를 만든 폴더 목록에 적기만 했다 | 없음 — 다음에 그 파일의 C-A(iii-tilde) 정리를 고치는 일 |
+| PR 6c · `plugins/plugin-audit/tests/test_run_audit_codex_reviewer.py:62` · `:122` 주석의 날짜 · 리뷰 꼬리표(`I1 (qg 2026-08-13 whole-branch 리뷰)` · `A2 (2026-08-13 whole-branch 감사)`) | 계획 K5 가 이 파일은 형제 인용 주석 한 줄만 고치게 했다 | 없음 — 다음에 `test_run_audit_codex_reviewer.py` 를 고치는 일 |
 
 ## 번호 대조
 
