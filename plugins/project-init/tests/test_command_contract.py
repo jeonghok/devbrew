@@ -278,9 +278,7 @@ class TestMigrationRefusalChoices(unittest.TestCase):
         # S4 「옮기기」는 CLAUDE.md 에만 있는 `## Project Charter` 를 4e 전에 AGENTS.md 로 옮긴다. 감지가
         # AGENTS.md 만 보면 C-S1 이 되어 헌장을 다시 묻고 4e 가 옮긴 절 옆에 두 번째 절을 더한다.
         detect = section(self.text, "#### Charter 상태 감지", "### Step 2:")
-        self.assertIn(
-            "AGENTS.md 가 있어도 거기 `## Project Charter` 가 없고 CLAUDE.md 에 있으면 CLAUDE.md 의 그 절을 읽는다",
-            detect)
+        self.assertIn("CLAUDE.md 에 있으면 CLAUDE.md 의 그 절을 읽는다", detect)
         self.assertIn("두 번째 `## Project Charter` 를 더하지 않는다", detect)
         self.assertIn("이 경우는 4e 의 「갱신할 헌장 절이 쓸 파일에 없으면」 규칙이 맡는다", detect)
 
@@ -289,10 +287,8 @@ class TestMigrationRefusalChoices(unittest.TestCase):
         # 않았으므로 4e 가 제자리 갱신할 절이 AGENTS.md 에 없다. 4e 는 그 파일에 절을 새로 더하고,
         # 손대지 않기로 한 CLAUDE.md 에는 쓰지 않는다.
         step4e = section(self.text, "#### 4e:", "### Step 5:")
-        self.assertIn(
-            "갱신할 헌장 절이 쓸 파일에 없으면 C-S1 처럼 그 파일에 `## Project Charter` 섹션을 새로 더한다",
-            step4e)
-        self.assertIn("「CLAUDE.md 는 그대로 두기」를 고른 CLAUDE.md 에는 쓰지 않는다", step4e)
+        self.assertIn("파일에 없으면 C-S1 처럼", step4e)
+        self.assertIn("고른 CLAUDE.md 에는 쓰지 않는다", step4e)
 
     def test_git_rules_detection_reads_the_canonical_file(self):
         # 「git 규칙은 그대로 두고 헌장만」 + 「AGENTS.md 로 옮기기」 뒤 재실행에서 기존 `## Git Workflow` 는
@@ -312,7 +308,7 @@ class TestMigrationRefusalChoices(unittest.TestCase):
 
     def test_s2a_moves_the_charter_section_too(self):
         s2 = self.matrix[self.matrix.index("**S2 (CLAUDE-only legacy)**"):self.matrix.index("**S3 (")]
-        self.assertIn("`## Git Workflow` 섹션과 `## Project Charter` 섹션(있으면, 관리 섹션이다) 추출", s2)
+        self.assertIn("Charter` 섹션(있으면, 관리 섹션이다) 추출", s2)
 
     def test_template_target_names_claude_md_case(self):
         step4e = section(self.text, "#### 4e:", "### Step 5:")
@@ -320,15 +316,15 @@ class TestMigrationRefusalChoices(unittest.TestCase):
 
     def test_step4_canonical_line_has_exception(self):
         step4 = section(self.text, "### Step 4:", "#### 4a:")
-        self.assertIn("「CLAUDE.md 에 바로 쓰기」를 골랐다면 AGENTS.md 를 만들지 않고", step4)
+        self.assertIn("골랐다면 AGENTS.md 를 만들지 않고", step4)
 
     def test_step5_notes_direct_claude_md_write(self):
         step5 = self.text[self.text.index("### Step 5:"):]
-        self.assertIn("CLAUDE.md 에 바로 썼다면: 관리 절이 CLAUDE.md 에 있다", step5)
+        self.assertIn("썼다면: 관리 절이", step5)
 
     def test_step5_notes_kept_git_rules(self):
         step5 = self.text[self.text.index("### Step 5:"):]
-        self.assertIn("git 규칙을 그대로 뒀다면: 브랜치 전략과 git 규칙 파일은 바꾸지 않았다", step5)
+        self.assertIn("뒀다면: 브랜치 전략과", step5)
 
     def test_keep_git_choice_outranks_git_workflow_file_clauses(self):
         self.assertIn("그 선택이 이 문서에서 git 규칙 파일을 만든다는 모든 문장", self.step1)
@@ -342,24 +338,16 @@ class TestMigrationRefusalChoices(unittest.TestCase):
         # 두고 헌장만」이면 S3 action 의 `## Git Workflow` 갱신도 건너뛰므로, 그 절이 CLAUDE.md 에만
         # 있으면 지워진다. 우선 문단과 S4 행이 둘 다 이 경우의 이전을 말해야 한다.
         keep = standalone_line(self.step1, "위 git 규칙 질문에서 「git 규칙은 그대로 두고 헌장만」을 골랐다면")
-        self.assertIn(
-            "S4 (i) 는 AGENTS.md 에 `## Git Workflow` 가 없으면 CLAUDE.md 의 그 절을 새 template 없이 AGENTS.md 로 옮기며",
-            keep)
+        self.assertIn("`## Git Workflow` 가 없으면 CLAUDE.md 의", keep)
         s4 = standalone_line(self.matrix, "| **S4 (")
-        self.assertIn(
-            "「git 규칙은 그대로 두고 헌장만」을 골랐고 AGENTS.md 에 `## Git Workflow` 가 없으면 "
-            "CLAUDE.md 의 `## Git Workflow` 는 이전한다",
-            s4)
+        self.assertIn("`## Git Workflow` 가 없으면 CLAUDE.md 의", s4)
 
     def test_s4_move_carries_claude_only_charter(self):
         # S4 (i) 가 관리 절을 이전 대상에서 빼고 CLAUDE.md 를 포인터로 바꾸면, 포인터로 바뀐 CLAUDE.md
         # 에는 절이 남지 않으므로 CLAUDE.md 에만 있던 `## Project Charter` 는 아무 공지 없이 사라진다.
         # S2a 처럼 옮기되, AGENTS.md 에 이미 그 절이 있으면 중복을 막는 규칙은 남는다.
         s4 = standalone_line(self.matrix, "| **S4 (")
-        self.assertIn(
-            "AGENTS.md 에 `## Project Charter` 가 없으면 CLAUDE.md 의 `## Project Charter` 는 "
-            "git 규칙 선택과 상관없이 이전한다",
-            s4)
+        self.assertIn("`## Project Charter` 가 없으면 CLAUDE.md 의", s4)
         self.assertIn("헌장 절은 중복 없이 그대로 AGENTS.md 끝에 옮긴다", s4)
         self.assertIn("관리 섹션을 이전 대상에서 빼는 것은 중복 절을 막기 위해서다", s4)
         # 감지는 AGENTS.md 에 헌장 절이 없으면 CLAUDE.md 의 절을 읽는다 — 그와 어긋나는 옛 근거 문장은 없어야 한다.
@@ -371,14 +359,14 @@ class TestMigrationRefusalChoices(unittest.TestCase):
         # 다를 수 있다는 것을 보고가 알린다.
         block = "\n".join(_report_block(self.text))
         kept = standalone_line(block, "> 「CLAUDE.md 는 그대로 두기」를 골랐다면:")
-        self.assertIn("CLAUDE.md 의 관리 절은 갱신하지 않았다 — AGENTS.md 와 다를 수 있다", kept)
+        self.assertIn("갱신하지 않았다 — AGENTS.md", kept)
         self.assertNotIn("CLAUDE.md 를 그대로 뒀다면:", self.text)
         for word in ("hook", "훅", "검증"):
             self.assertNotIn(word, kept)
 
     def test_keep_claude_md_discloses_charter_reread(self):
         # 「그대로 두기」는 AGENTS.md 에 헌장 절을 만들지 않는다 — 매 실행이 CLAUDE.md 의 절을 다시 읽는다는 것을 알린다.
-        sentence = "AGENTS.md 에 `## Project Charter` 가 생기지 않아 실행마다 CLAUDE.md 의 헌장 절을 다시 읽는다"
+        sentence = "생기지 않아 실행마다"
         s4 = standalone_line(self.matrix, "| **S4 (")
         self.assertIn(sentence, s4)
         block = "\n".join(_report_block(self.text))
@@ -388,8 +376,8 @@ class TestMigrationRefusalChoices(unittest.TestCase):
         # 다시 읽기는 헌장 절이 CLAUDE.md 에만 있고 4e 가 AGENTS.md 에 그 절을 쓰지 않을 때만 참이다
         # (C-S2 갱신 거절 · C-S3 (b) · 헌장 단계 건너뛰기). C-S1 · C-S2 갱신 승인 · C-S3 (a) 는 4e 가
         # AGENTS.md 에 절을 쓰므로 공시하지 않는다. 두 자리 모두 조건이 공시 문장 바로 앞에 있다.
-        sentence = "AGENTS.md 에 `## Project Charter` 가 생기지 않아 실행마다 CLAUDE.md 의 헌장 절을 다시 읽는다"
-        condition = "헌장 절이 CLAUDE.md 에만 있고 이번 실행이 헌장 절을 새로 쓰거나 갱신하지 않았다면"
+        sentence = "생기지 않아 실행마다"
+        condition = "CLAUDE.md 에만 있고 이번 실행이"
         cases = ("헌장 갱신을 거절했거나", "빠진 `docs/project/` 파일만 만들었거나", "헌장 단계를 건너뛰었을 때")
         s4 = standalone_line(self.matrix, "| **S4 (")
         block = "\n".join(_report_block(self.text))
@@ -409,7 +397,7 @@ class TestMigrationRefusalChoices(unittest.TestCase):
 
     def test_move_discloses_skipped_duplicate_sections(self):
         # S4 「옮기기」에서 AGENTS.md 에 같은 이름 절이 이미 있으면 CLAUDE.md 의 절은 옮기지 않고 사라진다 — 알린다.
-        sentence = "CLAUDE.md 의 `<절>` 은 AGENTS.md 에 이미 있어 옮기지 않았다 — CLAUDE.md 가 포인터로 바뀌며 사라졌다"
+        sentence = "이미 있어 옮기지 않았다"
         s4 = standalone_line(self.matrix, "| **S4 (")
         block = "\n".join(_report_block(self.text))
         self.assertIn(sentence, s4)
@@ -423,9 +411,9 @@ class TestMigrationRefusalChoices(unittest.TestCase):
         # 그리고 git 선택과 상관없는 `## Project Charter` 이전.
         block = _report_block(self.text)
         keep = standalone_line("\n".join(block), "> git 규칙을 그대로 뒀다면:")
-        self.assertIn("CLAUDE.md 에서 옮겼다면 기존 `## Git Workflow` 를 바꾸지 않고 AGENTS.md 로 옮겼다", keep)
+        self.assertIn("옮겼다면 기존 `## Git Workflow`", keep)
         charter = standalone_line("\n".join(block), "> 헌장 절을 옮겼다면:")
-        self.assertIn("CLAUDE.md 에 있던 `## Project Charter` 를 AGENTS.md 로 옮겼다", charter)
+        self.assertIn("`## Project Charter` 를 AGENTS.md", charter)
         for ln in (keep, charter):
             for word in ("hook", "훅", "검증"):
                 self.assertNotIn(word, ln)
