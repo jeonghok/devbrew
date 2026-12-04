@@ -73,12 +73,14 @@ fence_fails() {
     tag="seed-$nm"; run_fence "$sf" "$sh" "$REC_SEED" "" "$tag"
     { [ "$(cat "$W/$tag.rc")" = 0 ] && [ "$(verdicts "$tag")" = 1 ] && grep -q '^raw-source: FOUND ' "$W/$tag.out"; } || echo "fence_seed_only:$nm"
     tag="noverdict-$nm"; run_fence "$sf" "$sh" "" "$BAD_STATE" "$tag"
+    # Ruling: 옛 문장 그대로 — 「판결 종료 코드 2 — 판결 줄이 없다」(코드 바로 뒤의 « — » 까지)를 다른 테스트가 물지 않는다
     { [ "$(cat "$W/$tag.rc")" = 0 ] && [ "$(verdicts "$tag")" = 0 ] \
-      && grep -F '「판결 줄이 없다」 갈래대로 간다' "$W/$tag.err" | grep -qF '판결 종료 코드 2'; } || echo "fence_no_verdict:$nm"
+      && grep -qF '[spec-distill] 판결 종료 코드 2 — 판결 줄이 없다. 아래 「판결 줄이 없다」 갈래대로 간다' "$W/$tag.err"; } || echo "fence_no_verdict:$nm"
     tag="crash-$nm"; FENCE_ROOT="$CRASH_ROOT" run_fence "$sf" "$sh" "$REC_SEED" "$REC_STATE" "$tag"
+    # Ruling: 옛 문장 그대로(두 줄) — 「판결 종료 코드 1 — 판결 줄이 없다」(코드 바로 뒤의 « — » 까지)를 다른 테스트가 물지 않는다
     { [ "$(cat "$W/$tag.rc")" = 0 ] && [ "$(verdicts "$tag")" = 0 ] && ! grep -qF '멈추지 않는다' "$W/$tag.err" \
-      && grep -F 'audit=없음(' "$W/$tag.err" | grep -qF '판결 종료 코드 1' \
-      && grep -F '갈래대로 간다' "$W/$tag.err" | grep -qF '판결 종료 코드 1'; } || echo "fence_crash:$nm"
+      && grep -qF '[spec-distill] 판결 종료 코드 1 — 판결 줄이 없다. 「seed 원문 대조」 줄은 audit=없음(' "$W/$tag.err" \
+      && grep -qF '[spec-distill] 판결 종료 코드 1 — 판결 줄이 없다. 아래 「판결 줄이 없다」 갈래대로 간다' "$W/$tag.err"; } || echo "fence_crash:$nm"
   done
 }
 
@@ -118,10 +120,10 @@ def want(name, cond):
 skill = flat("skills/context-build/SKILL.md")
 want("skill_module", "`scripts/raw_source.py` 가 낸 판결 줄에서 받는다" in skill
      and "읽은 파일의 절대경로에서 audit 경로를 도출한다" not in skill)
-want("skill_no_verdict", "판결이 찾음이 아니면" in skill and "audit=없음(<판결 줄의 사유>)" in skill)
-want("skill_two_s", "섞였으면 S 둘로" in skill)
-want("skill_first_input", "원자료의 경로" in skill
-     and "## 1. 원문" in skill and "## 2. 질문 전체" in skill)
+want("skill_no_verdict", "판결이 찾음이 아니면 `audit=없음(<판결 줄의 사유>)` 로 낸다" in skill)  # Ruling: 옛 문장 그대로 — 「판결이 찾음이 아니면」 과 「`audit=없음(…)` 로 낸다」 의 이음(조건이 거는 동작) 을 다른 테스트가 물지 않는다
+want("skill_two_s", "한 답에 고른 것과 적은 말이 섞였으면 S 둘로 적는다" in skill)  # Ruling: 옛 문장 그대로 — 주어 「한 답에 고른 것과 적은 말이」 · 동작 「적는다」 을 다른 테스트가 물지 않는다
+want("skill_first_input", "원자료의 경로(진입 단계의 원자료 판결이 찾음일 때" in skill  # Ruling: 옛 문장 그대로 — 조건 「진입 단계의 원자료 판결이 찾음일 때」 을 다른 테스트가 물지 않는다
+     and "그 파일의 `## 1. 원문` 절과 `## 2. 질문 전체` 절을 Read 로 읽는다" in skill)  # Ruling: 옛 문장 그대로 — 지시 「그 파일의 … 두 절을 Read 로 읽는다」 을 다른 테스트가 물지 않는다
 
 old_words = ("seed 전문(S1)", "S1 이 될 값", "seed S1", "사용자 원문(S1 과 문제를 서술한 발화)",
              "사용자 원문 — S1 과 문제를 서술한 발화")
@@ -153,12 +155,12 @@ want("state_section", placed
 resume_row = [r for r in rows if r.startswith("| `RESUME`(`LEGACY` 를 옮긴 뒤 포함) |")]
 want("state_resume", len(resume_row) == 1 and "`STATE` 를 채워 돌린다" in resume_row[0])
 want("state_resume_seed", len(resume_row) == 1
-     and "seed 경로였으면" in resume_row[0] and "`SEED_ABS` 도 채운다" in resume_row[0]
+     and "진입 인자가 seed 경로였으면(`ASK` 의 「이어 감」 등) `SEED_ABS` 도 채운다" in resume_row[0]  # Ruling: 옛 문장 그대로 — 주어 「진입 인자가」 을 다른 테스트가 물지 않는다
      and "「seed 원문 대조」 줄" in resume_row[0]
      and "`STATE` 만 채워" not in resume_row[0])
 want("state_no_verdict",
-     "판결 줄이 없다(종료 코드 <n>: " in sec and "없으면 오류 출력의 마지막 줄" in sec
-     and "첫 라운드에 함께 밝힌다" in sec)
+     "`[spec-distill] 원자료: 찾지 못함 — 판결 줄이 없다(종료 코드 <n>: <[raw_source] 줄 — 없으면 오류 출력의 마지막 줄>)`" in sec  # Ruling: 옛 문장 그대로 — 「원자료: 찾지 못함 — 」 · 「<[raw_source] 줄 — 」 을 다른 테스트가 물지 않는다
+     and "끝맺음은 같은 판결 없이는 멈추므로(`finishing.md` Step A 3) 그 사유를 첫 라운드에 함께 밝힌다" in sec)  # Ruling: 옛 문장 그대로 — 대상 「그 사유를」 을 다른 테스트가 물지 않는다
 stf = re.sub(r"\n[ \t]*", " ", st_raw)
 want("state_sentences",
      "원자료를 찾아 실은 컨텍스트 쌓기의 `S1` 에는 이 블록이 아니라 원자료가 실린다" in stf
@@ -168,7 +170,7 @@ want("state_sentences",
 si = flat("skills/context-build/references/seed-input.md")
 want("seed_input_s1", "「풀린 입력」 원문 그대로다" not in si
      and "원자료: 찾지 못함 — 붙여 넣은 seed" in si)
-want("seed_input_paths", "원자료의 경로도 함께 준다" in si
+want("seed_input_paths", "그 dispatch 에는 원자료의 경로도 함께 준다" in si  # Ruling: 옛 문장 그대로 — 받는 곳 「그 dispatch 에는」 을 다른 테스트가 물지 않는다
      and "audit 경로는 `raw_source.py` 의 판결 줄에서 받은 것이다" in si)
 
 rf = flat("skills/intent-sync/SKILL.md")
