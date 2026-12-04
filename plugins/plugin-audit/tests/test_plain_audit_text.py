@@ -53,13 +53,14 @@ class SkillTextTest(unittest.TestCase):
         b = self.flat.index("## kill switch")
         step = self.flat[a:b]
         self.assertIn("상태 문장", step)
-        warn = "`⚠` 줄을 글자 그대로 한 줄씩 옮긴다(없으면 쓰지 않는다)"
+        warn = "리포트 앞의 `⚠` 줄을 글자 그대로 한 줄씩 옮긴다(없으면 쓰지 않는다)"
         self.assertEqual(step.count(warn), 1, "종료 보고가 리포트 앞 경고 줄을 옮기라는 문장이 없다")
         self.assertLess(step.index("상태 문장을 그대로 쓴다"), step.index(warn))
         self.assertLess(step.index(warn), step.index("절대경로를 보인다"), "경고 줄은 리포트 경로 앞이다")
         self.assertIn("audit.md", step)
-        self.assertIn("물을 때만 보인다", step)
-        self.assertIn("할 일을 쓴다 — 기본 하나, 여럿이거나 함께(병렬로) 할 수 있으면 그렇다고 밝히고", step)
+        self.assertIn("audit-journal.jsonl`) 경로는 사용자가 물을 때만 보인다", step)
+        # Ruling: 「맨 끝에」 · 「사용자가」 · 「함께 쓴다」 — 표 「잃는 확인 없음」 이 서지 않아 옛 글자를 둔다
+        self.assertIn("맨 끝에 사용자가 할 일을 쓴다 — 기본 하나, 여럿이거나 함께(병렬로) 할 수 있으면 그렇다고 밝히고 함께 쓴다", step)
         self.assertNotIn("할 일 하나를 쓴다", step)
         self.assertNotIn("의 절대경로를 사용자에게 보인다", step, "세 경로를 모두 보이던 옛 틀이 남았다")
 
@@ -131,8 +132,8 @@ class AssembleTextTest(unittest.TestCase):
             data = json.loads(out.read_text(encoding="utf-8"))
         d2 = [v for v in data["d_verdicts"] if v["id"] == "D2"]
         oq1 = [v for v in data["oq_answers"] if v["id"] == "OQ1"]
-        self.assertIn("끝나지 않아 빈칸을 채웠다(backfilled", d2[0]["reason"])
-        self.assertIn("끝나지 않아 빈칸을 채웠다(backfilled", oq1[0]["reason"])
+        self.assertIn("축 감사가 끝나지 않아 빈칸을 채웠다(backfilled", d2[0]["reason"])
+        self.assertIn("축 감사가 끝나지 않아 빈칸을 채웠다(backfilled", oq1[0]["reason"])
         self.assertNotIn("axis incomplete", json.dumps(data, ensure_ascii=False))
 
     def test_backfill_reason_for_unchosen_axis(self):
@@ -164,7 +165,7 @@ class AssembleTextTest(unittest.TestCase):
         self.assertIn(unchosen, by["D4"]["reason"])
         self.assertIn(unchosen, by["OQ2"]["reason"])
         self.assertEqual(by["D4"]["verdict"], "unverified")
-        self.assertIn("끝나지 않아 빈칸을 채웠다(backfilled", by["D1"]["reason"],
+        self.assertIn("축 감사가 끝나지 않아 빈칸을 채웠다(backfilled", by["D1"]["reason"],
                       "고른 축이 죽은 경우는 옛 사유 그대로")
 
 

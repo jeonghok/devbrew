@@ -98,10 +98,12 @@ class TestSkillOrchestration(unittest.TestCase):
                      "감사자 6 · 반박 최대 6",
                      "아무것도 띄우지 않고 실행 디렉토리도 만들지 않는다",
                      "상한 없음", "심층검증",
-                     "「여섯 축 전부」: 얻음",
-                     "「축 골라서」: 얻음",
+                     "「여섯 축 전부」: 얻음: 여섯 축을 모두 감사해 빠진 축이 없다",
+                     # Ruling: 「고른 축만」 · 「감사자 1 · 반박 최대 1」 — 표 「잃는 확인 없음」 이 서지 않아 옛 글자를 둔다
+                     "「축 골라서」: 얻음: 고른 축만 감사해 축마다 감사자 1 · 반박 최대 1",
                      "「감사자 k · 반박 최대 k · codex 감사 k회",
-                     "보안 축을 뺐다 — 사용자",
+                     # Ruling: 「사용자 파일 파괴 경로」 · 「아무도 보지 않는다」 — 표 「잃는 확인 없음」 이 서지 않아 옛 글자를 둔다
+                     "보안 축을 뺐다 — 사용자 파일 파괴 경로를 아무도 보지 않는다",
                      "「검증 안 됨」", "지출 승인을 묻지 않는다"):
             self.assertIn(need, sec)
         for gone in ("최대 8", "약 30", "6축", "AskUserQuestion`으로 명시 승인",
@@ -113,8 +115,8 @@ class TestSkillOrchestration(unittest.TestCase):
     def test_workflow_reason_is_user_invocation(self):
         body = SKILL.read_text(encoding="utf-8")
         sec = body.split("## Workflow", 1)[1].split("## post-1", 1)[0]
-        self.assertIn("부른 것이 이 Workflow 의 명시 요청", sec)
-        self.assertIn("부르지 않는다(`disable-model-invocation: true`)", sec)
+        self.assertIn("사용자가 `/plugin-audit:plugin-audit` 를 부른 것이 이 Workflow 의 명시 요청이다", sec)
+        self.assertIn("모델은 이 skill 을 부르지 않는다(`disable-model-invocation: true`)", sec)
         self.assertNotIn("cost_class 게이트 통과 후", sec)
 
     def test_workflow_call_passes_axes(self):
@@ -128,7 +130,7 @@ class TestSkillOrchestration(unittest.TestCase):
         self.assertIn("`axes` 를 consent 아티팩트와 같은 값", body)
         self.assertIn("`fanout` 을 글자 그대로", body)
         self.assertIn("`axis_of`", body)
-        self.assertIn("`assigned_axis` 가 없을 때만 쓰는", body)
+        self.assertIn("Workflow 결과에 `assigned_axis` 가 없을 때만 쓰는", body)
         self.assertGreaterEqual(body.count("0 으로 채우지 않는다"), 2,
                                 "pack 과 meta.json 두 자리 모두 staleness_excluded 를 빼 두라고 해야 한다")
 
