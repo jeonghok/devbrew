@@ -60,7 +60,7 @@
 - **줄이는 행(넷째 줄)** 은 K5 · K6 · K7 을 따른다. 줄이기는 기록 줄을 남기지 않는다(`docs/testing.md` — 「확인을 옮긴 합치기와 줄이기는 남기지 않는다」). 「없어야 한다」 단언과 그 양성 짝은 짝째 남긴다. 표의 「잃는 확인: 없음」 이 틀린 줄을 만나면 확인을 잃는 쪽으로 가지 않는다 — 옛 글자 그대로 두고 `# Ruling:` 을 달아 `$W/rulings.md` 에 적는다(그 목록은 리더가 PR 때 사용자에게 보인다).
 - **남길 글자는 바이트 그대로.** 과제마다 `$W/keep-<과제>.txt` 에 글 조각을 적고 `keep.py <앞 커밋> HEAD <파일> <조각…>` 로 본다: `# guards:` 줄 · `--emit-scanned` 블록 · 다섯째(둠) 행의 단언 줄 · 다른 테스트가 읽는 줄.
 - **지운 것 기록(설계 §7).** R1–R4 만 `docs/removed-tests.md` `## 항목` 끝에 한 줄씩. 꼴은 그 파일 머리. 날은 지운 커밋의 날, PR 번호는 PR 을 연 뒤 같은 PR 의 다음 커밋에서 채운다(과제 14 Step 10).
-- 새 파일을 만들지 않는다(셸 테스트를 새로 만들게 되면 `git ls-files -s` 로 100755 를 확인한다 — AC16(과제 글 9)). 실행 비트를 바꾸지 않는다 — 고친 셸 테스트는 100755 그대로.
+- 새 파일을 만들지 않는다(셸 테스트를 새로 만들게 되면 `git ls-files -s` 로 100755 를 확인한다 — 과제 글 9). 실행 비트를 바꾸지 않는다 — 고친 셸 테스트는 100755 그대로.
 - 판을 올리지 않는다 — 바뀌는 파일이 `shared/tests/` · `docs/` 뿐이어야 한다. `plugin.json` · `CHANGELOG.md` · `README.md` · `plugins/spec-distill/tests/test_stage_prose_trim.sh` · `docs/testing.md` · `CLAUDE.md` · 제품 파일(`plugins/*/scripts|agents|skills|references/*` · `shared/` 의 `tests/` 밖) · `shared/tests/fixtures/ask-sites.tsv` 를 바꾸지 않는다 — 변이는 사본에서만.
 - bash 3.2: 연관 배열 · `${v,,}` · `mapfile` 이 없다. `$v` 바로 뒤에 한글 · 「」 가 오면 `${v}`. `$( )` 안에 here-doc 을 두지 않는다. Bash 도구의 셸은 zsh 다 — 파이프 종료 코드는 `bash -c` 안에서 잡는다. 복합 셸 명령은 `$W/` 의 스크립트 파일로 써서 `bash <파일>` 로 돈다. python 은 `encoding="utf-8"`. git 경로 꼴은 `'shared/tests/*'` 다.
 - **전체 스위트(`tools/suite/run-all.sh`)는 돌지 않는다.** 과제는 고친 파일과 받는 쪽(K9)만 돈다. AC13 은 「미룸 — 지휘자 대조」.
@@ -208,7 +208,7 @@
 
 - [ ] **Step 1: 지우기 전 — B2 가 B 의 것을 잡는다(변이 넷 + 양성 대조)** — 옛 = 지금 HEAD 의 이 파일(B 있음), 새 = B 를 지운 이 파일을 `mut.py` 편집으로 만든 사본(같은 커밋 · 테스트 파일 편집 + 표 편집). 표 편집은 `plugins/<p>/switches.md` 에: 삭제 — 「남음」 행 하나 · 추가 — 새 이름의 「남음」 행 하나 · 반전 — `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST` 의 spec-distill 표 쪽 상태만 「은퇴」(두 표가 어긋남 — B 만의 단언 「두 표에 실린 이름은 두 표의 상태가 같다」 몫) · 형태 — 행 하나의 별칭 꼴을 바꿈(옛 B 는 못 잡고 B2 만 잡는 것으로 기대). 기대: 옛에 `B: ` 로 시작하는 ✗ 가 있는 변이마다 새에 `B2: ` 로 시작하는 ✗ 가 있다(다른 절의 ✗ 는 세지 않는다). 양성 대조: 변이 없는 두 사본 rc 0. 하나라도 어긋나면 지우지 않고 멈춰 보고한다. 표를 구현 보고에.
 - [ ] **Step 2: 지운다** — `note "B. counts"` 와 그 `run_section B '…'` 블록을 지운다. 머리 :4 의 「B 수를 센다 · 」 를 지운다. 절 B2 의 `EXPECT` 는 손으로 적은 값 그대로(표의 조건).
-- [ ] **Step 3: 돈다** — 라벨 목록이 `before` 에서 `B: ` 라벨 여섯만 빠졌다. `keep.py "$B0" HEAD` — 절 A · B2 · C · D · E · E2 · F 의 단언 줄(보안 — 바이트 그대로). K9 받는 쪽(`plugins/spec-distill/tests/test_review_hook_removed.py` 가 든다 — 주석의 「은퇴 행은 test_switch_tables.sh 가 문다」 는 B2 · F 로 참) 실패 0.
+- [ ] **Step 3: 돈다** — 라벨 목록이 `before` 에서 `B: ` 라벨 다섯(수 넷 · 두 표 상태 하나)만 빠졌다. `keep.py "$B0" HEAD` — 절 A · B2 · C · D · E · E2 · F 의 단언 줄(보안 — 바이트 그대로). K9 받는 쪽(`plugins/spec-distill/tests/test_review_hook_removed.py` 가 든다 — 주석의 「은퇴 행은 test_switch_tables.sh 가 문다」 는 B2 · F 로 참) 실패 0.
 - [ ] **Step 4: 기록 · 커밋** — R1 줄을 `docs/removed-tests.md` 끝에(PR 번호 자리는 `PR #<번호>` 그대로). `test(shared): switch_tables 의 수 세기 절을 지운다 — 이름 지도 절이 같은 것을 문다`.
 
 ### Task 8: test_selection_bundle — 이동 전후 blob 대조를 지운다(B7)
