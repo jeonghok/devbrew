@@ -265,22 +265,35 @@ fi
 if [ "$CLONE_OK" = "1" ]; then
 if [ "$(git -C "$CL" rev-parse --is-shallow-repository)" != "false" ]; then no "사본이 얕다 — 변이 결과를 믿을 수 없다"; fi
 expect_green "$CL" "실제 사본 양성 대조: HEAD GREEN"
-real() {   # real <name> — 실제 사본의 변이용 복제
-  rm -rf "$TMP/r-$1"; cp -R "$CL" "$TMP/r-$1"
+# 변이는 한 사본 $CL 에 차례로 넣고 reset_cl 로 HEAD 에 되돌린다.
+# 가드: $CL 이 $TMP 아래 · 비지 않음 · $ROOT 아님 · 자기 .git 디렉토리를 가진 사본일 때만 git 을 부른다
+# (git -C "" 는 cwd 를 되돌리고 지운다).
+reset_cl() {
+  case "$CL" in
+    */../*|*/..) no "reset_cl: 사본 경로 '${CL}' 에 .. 가 있다 — 되돌리지 않는다"; return 1 ;;
+    "$TMP"/*) ;;
+    *) no "reset_cl: 사본 경로 '${CL}' 가 \$TMP 아래가 아니다 — 되돌리지 않는다"; return 1 ;;
+  esac
+  if ! { [ -n "$CL" ] && [ "$CL" != "$ROOT" ] && [ -d "$CL/.git" ]; }; then
+    no "reset_cl: 사본 경로 '${CL}' 가 비었거나 이 리포이거나 git 사본이 아니다 — 되돌리지 않는다"; return 1
+  fi
+  git -C "$CL" checkout -q -- . && git -C "$CL" clean -fdq
+  [ -z "$(git -C "$CL" status --porcelain)" ] || no "reset_cl: 되돌린 뒤에도 사본이 HEAD 와 다르다"
 }
 RSR="plugins/spec-distill/skills/spec-review/SKILL.md"
 RBANG="$(python3 "$LOCK" --print-head spec-distill spec-review | sed -n '5p')"
-real c; edit "$TMP/r-c/$RSR" "$RBANG" "";                                    expect_red "$TMP/r-c" C "실제 C 삭제: spec-review 사전 검사 줄" "정확히 하나"
-real d; edit "$TMP/r-d/$RSR" "spec-distill spec-review\`" "spec-distill spec-review \$ARGUMENTS\`"; expect_red "$TMP/r-d" D "실제 D 추가: 사전 검사 줄에 \$ARGUMENTS" "사용자 인자"
-real f; edit "$TMP/r-f/plugins/project-init/skills/project-init/SKILL.md" "disable-model-invocation: true
-" "";                                                                         expect_red "$TMP/r-f" F "실제 F 반전: project-init 사용자 전용 해제" "disable-model-invocation: true 가 없다"
-real g; put "$TMP/r-g/plugins/spec-distill/skills/intent-sync/SKILL.md" "다음은 /context-build 다"; expect_red "$TMP/r-g" G "실제 G 추가: bare 진입 이름" "bare /context-build"
-real h; put "$TMP/r-h/plugins/project-init/commands/project-init.md" "---";  expect_red "$TMP/r-h" H "실제 H 추가: 명령 층 부활" "commands/ 층"
-real i; put "$TMP/r-i/CLAUDE.md" "reviewing-spec";                           expect_red "$TMP/r-i" I "실제 I 추가: 옛 이름 재삽입" "옛 이름 'reviewing-spec'"
-real si; put "$TMP/r-si/plugins/spec-distill/README.md" "/spec-distill:spec-interview"; expect_red "$TMP/r-si" I "실제 I 추가: 옛 진입 이름 재삽입" "옛 이름 'spec-interview'"
-real pm; rm -rf "$TMP/r-pm/plugins/spec-distill/skills/context-build"; expect_red "$TMP/r-pm" I "실제 I 삭제: 새 이름 skill 디렉토리(양성 짝)" "'context-build'"
-real n; put "$TMP/r-n/plugins/spec-distill/scripts/n.py" "# docs/superpowers/interview/x.md · plugins/plugin-audit/README.md"
-expect_green "$TMP/r-n" "실제 음성 대조: 경로 조각은 GREEN"
+edit "$CL/$RSR" "$RBANG" "";                                    expect_red "$CL" C "실제 C 삭제: spec-review 사전 검사 줄" "정확히 하나"; reset_cl
+edit "$CL/$RSR" "spec-distill spec-review\`" "spec-distill spec-review \$ARGUMENTS\`"; expect_red "$CL" D "실제 D 추가: 사전 검사 줄에 \$ARGUMENTS" "사용자 인자"; reset_cl
+edit "$CL/plugins/project-init/skills/project-init/SKILL.md" "disable-model-invocation: true
+" "";                                                            expect_red "$CL" F "실제 F 반전: project-init 사용자 전용 해제" "disable-model-invocation: true 가 없다"; reset_cl
+put "$CL/plugins/spec-distill/skills/intent-sync/SKILL.md" "다음은 /context-build 다"; expect_red "$CL" G "실제 G 추가: bare 진입 이름" "bare /context-build"; reset_cl
+put "$CL/plugins/project-init/commands/project-init.md" "---";  expect_red "$CL" H "실제 H 추가: 명령 층 부활" "commands/ 층"; reset_cl
+put "$CL/CLAUDE.md" "reviewing-spec";                           expect_red "$CL" I "실제 I 추가: 옛 이름 재삽입" "옛 이름 'reviewing-spec'"; reset_cl
+put "$CL/plugins/spec-distill/README.md" "/spec-distill:spec-interview"; expect_red "$CL" I "실제 I 추가: 옛 진입 이름 재삽입" "옛 이름 'spec-interview'"; reset_cl
+rm -rf "$CL/plugins/spec-distill/skills/context-build"; expect_red "$CL" I "실제 I 삭제: 새 이름 skill 디렉토리(양성 짝)" "'context-build'"; reset_cl
+put "$CL/plugins/spec-distill/scripts/n.py" "# docs/superpowers/interview/x.md · plugins/plugin-audit/README.md"
+expect_green "$CL" "실제 음성 대조: 경로 조각은 GREEN"; reset_cl
+assert_eq "$(git -C "$CL" status --porcelain)" "" "3부 끝: 사본이 HEAD 와 같다 — 4부가 이 사본을 읽는다"
 fi
 
 # ── 4부: manifest — claude plugin validate --strict ─────────────
