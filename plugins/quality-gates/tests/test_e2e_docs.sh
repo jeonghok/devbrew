@@ -377,6 +377,14 @@ case_invalid_single_option_no_question() {
   assert_eq "$(grep -cF -- "$notice" "$SKILL")" "1" "SKILL 전체에 알림 줄이 한 번뿐이다(## e2e)"
 }
 
+case_walk_approval_question_has_no_recommendation() {
+  local s line='추천을 달지 않는다 — 고르는 것이 곧 이 컴퓨터에서 명령을 실행해도 된다는 승인이다.'
+  s=$(section "$REF" "## 2. 질문")
+  assert_eq "$(grep -cF -- "$line" "$REF")" "1" "e2e 실행 승인 질문: 추천을 달지 않는다는 문장이 e2e.md 에 글자 그대로 한 번 있다"
+  assert_eq "$(printf '%s\n' "$s" | grep -cF -- "$line")" "1" "e2e 실행 승인 질문: 그 문장이 ## 2. 질문 절 안에 있다"
+  assert_not_contains "$s" '(권장)' "e2e 실행 승인 질문: ## 2. 질문 절에 「(권장)」 꼬리가 없다"
+}
+
 for c in $(declare -F | awk '{print $3}' | grep '^case_'); do
   note "── $c"
   "$c"
