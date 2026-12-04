@@ -1,4 +1,4 @@
-"""쉬운 말 출력 PR 4 — plugin-audit 이 사람에게 내는 고정 문구.
+"""plugin-audit 이 사람에게 내는 고정 문구.
 
 SKILL 의 codex 건너뜀 줄 · 렌더 배너를 가리키는 인용 · 종료 보고 틀, check-integrity 의 오류 · 요약 줄,
 assemble 의 빈칸 채움 사유가 쉬운 말인지 잰다. 부재 단언마다 같은 자리의 양성 짝이 있다.

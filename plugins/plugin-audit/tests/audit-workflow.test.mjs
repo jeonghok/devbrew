@@ -191,7 +191,7 @@ test('row 5a — SUGGESTION survivor outside deepPool has deep_verified === null
   // deep_verified:null을 세움)를 타 버려 이 테스트가 겨냥해야 할 "plain else"(축 refuter가
   // 살아서 명시적으로 안 죽인 생존자) 분기를 exercise하지 못한다 — 커스텀 stub으로
   // 명시적 non-refuted verdict('survives')를 줘서 정확한 분기를 겨냥한다.
-  // (Task 28: 옛 MEDIUM → SUGGESTION — deepPool 밖이라는 의미는 그대로 보존)
+  // (severity SUGGESTION — deepPool 밖)
   const stub = async (prompt, o) => {
     if (o.phase === '감사') {
       return {
@@ -216,7 +216,7 @@ test('row 5a — SUGGESTION survivor outside deepPool has deep_verified === null
 test('row 5b — refuter-dead-axis IMPORTANT is not labeled deep_verified:true by lenses alone', async () => {
   // 축 refuter가 죽는다 (검증 phase에서 null 반환). IMPORTANT finding은 unverified가 되고,
   // 심층 2렌즈가 refute하지 않아도 true 라벨을 받으면 안 된다.
-  // (Task 28: 옛 HIGH → IMPORTANT — deepPool 안이라는 의미는 그대로 보존)
+  // (severity IMPORTANT — deepPool 안)
   const stub = async (prompt, o) => {
     if (o.phase === '감사') {
       return {

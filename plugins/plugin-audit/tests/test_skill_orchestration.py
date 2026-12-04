@@ -5,7 +5,7 @@ from pathlib import Path
 PLUGIN = Path(__file__).resolve().parents[1]
 SKILL = PLUGIN / "skills" / "plugin-audit" / "SKILL.md"
 # 버그 형태: `--artifacts` 에 실행 디렉토리 자체를 넘긴다 — validate-audit-data.py가
-# `read_text()`+`json.loads()`에서 IsADirectoryError로 죽는다 (review fix 1).
+# `read_text()`+`json.loads()`에서 IsADirectoryError로 죽는다.
 _BUGGY_ARTIFACTS_DIR_FORM = re.compile(r'--artifacts\s+"?\$RUN_DIR/?"?(\s|$)')
 # 각 불변식 = body-unique 문구 (헤더-satisfiable 금지)
 INVARIANTS = [
@@ -20,18 +20,18 @@ INVARIANTS = [
     "render-audit-report.py", "validate-audit-data.py",   # post-1
     "자기서술은 감사 material이지 verdict 프레임이 아니다",   # AC-8b redaction (C17)
     "캐시 갱신 + 세션 재시작",                               # GC8
-    # 실행 디렉토리는 규모 공시 직후 prepare-run-dir.py 가 만든다 (설계 2026-09-28 §2).
+    # 실행 디렉토리는 규모 공시 직후 prepare-run-dir.py 가 만든다 (설계 §2).
     "prepare-run-dir.py",
     # 빈 RUN_DIR 가드 — Bash 도구는 셸 변수를 다음 호출로 넘기지 않는다.
     '[ -d "$RUN_DIR" ] ||',
     # sandbox 이름은 실행 키가 아니라 그 해시다 — audit-sandbox.sh create-sandbox 는 id 앞 8글자만 쓴다 (D1.1).
     "run-own-tests.sh plugins/<target> <sandbox id>",
-    # H (qg 2026-07-20 round-2): step-2 --out은 step-7이 검증하는 경로에 pin돼야 한다.
+    # H: step-2 --out은 step-7이 검증하는 경로에 pin돼야 한다.
     '--out "$RUN_DIR/audit-data.json"',
     '--artifacts "$RUN_DIR/audit-data.json" --report "$RUN_DIR/audit.md"',
     # H: Workflow journal을 실행 디렉토리의 원장 파일로 persist (render 의 "journal로 확인하라" 포인터의 실체).
     "audit-journal.jsonl",
-    # H R5 (codex re-verify): raw transcript journal 저술 전 P21 secret 스캔 필수 (자격증명 유출 방지).
+    # H R5: raw transcript journal 저술 전 P21 secret 스캔 필수 (자격증명 유출 방지).
     "P21 secret 스캔",
     "staleness_excluded",                                   # 수집에서 뺀 수 공시 (pack 필드 · meta.json 키)
 ]
@@ -43,7 +43,7 @@ class TestSkillOrchestration(unittest.TestCase):
         for inv in INVARIANTS:
             self.assertIn(inv, body, f"SKILL.md missing load-bearing invariant: {inv}")
 
-    def test_journal_acquired_before_assembly(self):  # H R4 (codex re-verify)
+    def test_journal_acquired_before_assembly(self):  # H R4
         # journal 확보가 assemble/render 뒤에 오면, journal 미획득을 degraded[]에 넣어 배너에 반영할 수
         # 없다(이미 렌더됨). 원장(journal) 확보 스텝이 assemble --out(post-1 조립)보다 **앞서야** 한다.
         # 앵커는 body-unique 문구(헤더-satisfiable 금지) — 바로 그 저술 문장을 잡는다.
@@ -79,9 +79,9 @@ class TestSkillOrchestration(unittest.TestCase):
         self.assertIn('"$RUN_DIR/audit.md"', SKILL.read_text(encoding="utf-8"))
 
     def test_validate_artifacts_invocation_is_not_bare_directory(self):
-        # review fix 1 regression lock: `--artifacts "$RUN_DIR"` (실행 디렉토리 자체) crashes
+        # regression lock: `--artifacts "$RUN_DIR"` (실행 디렉토리 자체) crashes
         # validate-audit-data.py with IsADirectoryError — --artifacts must point at the audit-data
-        # JSON file + pass --report.
+        # JSON file.
         body = SKILL.read_text(encoding="utf-8")
         self.assertIsNone(
             _BUGGY_ARTIFACTS_DIR_FORM.search(body),

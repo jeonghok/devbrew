@@ -2,13 +2,14 @@
 
 무손실 rename 이 아니다. 매핑을 잘못 잡으면 **머지 차단 임계가 이동한다** —
 quality-gates/scripts/synthesize_findings.py 가 미지 severity 를 IMPORTANT 로 올리고
-강제로 세지만(v11.0.0 이전에는 SUGGESTION 으로 강등했다), 옛 어휘 HIGH 를 계속 내보내면
+강제로 세지만, 옛 어휘 HIGH 를 계속 내보내면
 어휘가 둘로 갈라진다.
 
-이 락이 재는 것 둘:
+이 락이 재는 것 셋:
   A) plugin-audit 의 어휘가 {CRITICAL, IMPORTANT, SUGGESTION} 안에 있다.
   B) 옛 어휘(HIGH/MEDIUM/LOW)가 **정렬 테이블에서 사라졌다** — 남아 있으면 두 어휘가
      공존하며 어느 쪽이 정본인지 확정되지 않는다.
+  D) codex 프리앰블이 정본 어휘를 광고하고 옛 어휘를 광고하지 않는다.
 """
 import pathlib
 import sys
