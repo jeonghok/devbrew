@@ -231,22 +231,30 @@ if nonempty "spec-review 게이트 절" "$GATE"; then
   assert_not_contains "$r2" '권장' "spec-review: 권장은 ① 하나"
   assert_not_contains "$rows" '바로' "spec-review 2단계 표에 「바로」 진행 행이 없다"
   r3="$(printf '%s\n' "$rows" | grep -E '^\| ③ \|' || true)"
-  assert_contains "$r3" '재진입' "spec-review ③ 행: 인터뷰 재진입 갈래는 그대로 있다"
-  assert_contains "$r3" '이 에픽 다시 설계도' "AC33: spec-review ③ 행이 로드맵 에픽의 넷째 갈래를 말한다"
+  assert_contains "$r3" '`context-build` 재진입' "spec-review ③ 행: 인터뷰 재진입 갈래는 그대로 있다"  # Ruling: 옛 문장 그대로 — 「`context-build`」 을 다른 테스트가 물지 않는다
+  assert_contains "$r3" '로드맵 에픽이면 이 에픽 다시 설계도' "AC33: spec-review ③ 행이 로드맵 에픽의 넷째 갈래를 말한다"  # Ruling: 옛 문장 그대로 — 「로드맵 에픽이면」 을 다른 테스트가 물지 않는다
   BR="$(printf '%s\n' "$GATE" | awk '/^\*\*③ 의 갈래와 로드맵 에픽\.\*\*/{f=1} f&&/^- \*\*①\/② 의 정지 요건\*\*/{exit} f')"
   if [ -n "$BR" ]; then ok "spec-review: ③ 로드맵 분기 문단 창"; else no "spec-review: ③ 로드맵 분기 문단이 없다"; fi
-  for n in '「지적대로 고치기」' '「컨텍스트 쌓기 다시 열기」' '「직접 편집」' '`roadmap:` 줄이 있으면' \
+  # Ruling: 옛 문장 그대로 — 「frontmatter 에」 을 다른 테스트가 물지 않는다
+  for n in '「지적대로 고치기」' '「컨텍스트 쌓기 다시 열기」' '「직접 편집」' 'frontmatter 에 `roadmap:` 줄이 있으면' \
            'redecompose.md' '지금 그대로다'; do
     assert_contains "$BR" "$n" "spec-review ③ 로드맵 분기: $n"
   done
-  for n in '「이 에픽 다시 설계」' '이 에픽의 묶음 안에서 끝날 때' '다시 시작한다' \
+  # Ruling: 옛 문장 그대로 — 「Skill superpowers:brainstorming 을」 을 다른 테스트가 물지 않는다
+  # Ruling: 옛 문장 그대로 — 「라벨에 「(권장)」을 달고 그 이유는」 을 다른 테스트가 물지 않는다
+  # Ruling: 옛 문장 그대로 — 「`roadmap:` 줄이 없는 · 지금 그대로다」 을 다른 테스트가 물지 않는다
+  for n in '「이 에픽 다시 설계」' '이 에픽의 묶음 안에서 끝날 때' 'Skill superpowers:brainstorming 을 다시 시작한다' \
            '같은 경로에 고쳐 쓰고 커밋한 뒤' '묶음 · 로드맵은 고치지 않는다' '지적이 다른 에픽의 경계에 닿을 때' '갈래의 라벨은 로드맵 에픽이면' \
-           '그 선택지의 얻음에 담는다' '고르는 것은 사용자다' '문서의 세 갈래는'; do
+           '라벨에 「(권장)」을 달고 그 이유는 그 선택지의 얻음에 담는다' '고르는 것은 사용자다' '`roadmap:` 줄이 없는 문서의 세 갈래는 지금 그대로다'; do
     assert_contains "$BR" "$n" "AC33: spec-review ③ 로드맵 갈래 — $n"
   done
-  for n in '기각 번호 되돌리기' '「반영」으로 되돌린다' '`## 번호 대조` 표의 그 행' \
-           '- B<n> · 결정 · <YYYY-MM-DD> · 기각 되돌림' '다음 B 번호' \
-           '먼저 원장 열기를 다시 돈다' '기각 목록에 없으면' '갈래를 권한다' '「지적대로 고치기」 와 같은 길' '로드맵 에픽이 아니어도 같다'; do
+  # Ruling: 옛 문장 그대로 — 「그 문서 `## 결정 기록` 의」 을 다른 테스트가 물지 않는다
+  # Ruling: 옛 문장 그대로 — 「그 사실을 보이고 다시 묻는다」 을 다른 테스트가 물지 않는다
+  # Ruling: 옛 문장 그대로 — 「「컨텍스트 쌓기 다시 열기」 · 「로드맵 다시 잡기」 갈래를 권한다」 을 다른 테스트가 물지 않는다
+  # Ruling: 옛 문장 그대로 — 「기타 칸 — 」(되돌리는 자리 · 굵은 문단 머리) 을 다른 테스트가 물지 않는다
+  for n in '**기타 칸 — 기각 번호 되돌리기.**' '「반영」으로 되돌린다' '`## 번호 대조` 표의 그 행' \
+           '- B<n> · 결정 · <YYYY-MM-DD> · 기각 되돌림' '그 문서 `## 결정 기록` 의 다음 B 번호' \
+           '먼저 원장 열기를 다시 돈다' '기각 목록에 없으면 그 사실을 보이고 다시 묻는다' '컨텍스트 쌓기 다시 열기」(재분해, 로드맵 에픽이면 「로드맵 다시 잡기」) 갈래를 권한다' '「지적대로 고치기」 와 같은 길' '로드맵 에픽이 아니어도 같다'; do
     assert_contains "$BR" "$n" "AC34: ③ 기타 칸의 기각 번호 되돌리기 — $n"
   done
   for n in '표 행을 고치기 전에' '`docreview_state.py declare-related --state-dir D --decision <D#> --anchors' '채택한 결정이 없으면' \
