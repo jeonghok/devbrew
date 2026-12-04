@@ -24,7 +24,7 @@
 - 「추천을 달지 않는다 — <이유>」 구절 22개는 글자 그대로 둔다(같은 줄의 다른 글은 바뀔 수 있다 — AC4).
 - 진입 단계의 끄는 스위치 질문 9곳은 질문 문장 · 선택지 이름(`계속한다` · `멈춘다`) · 「추천을 달지 않는다」 구절을 글자 그대로 두고 박힌 설명 괄호만 지운다(설계 Constraints).
 - 걷어낸 자리에 다른 틀 · 고정 문구 · 표 · 검사를 넣지 않는다 · 「얻음: · 내줌:」 표지만 떼고 문장을 남기지 않는다 · 새 예시 줄을 넣지 않는다(설계 Anti-goals · §1).
-- 새 문장을 무는 확인은 만들지 않는다 — 예외는 보안 갈래 둘(`shared/tests/test_switch_tables.sh` · `plugins/spec-distill/tests/test_epic_conductor_skill.sh` 의 역할 파일 확인)이다(설계 §7 · 테스트할 자리).
+- 새 문장을 무는 확인은 만들지 않는다 — 예외는 보안 갈래 셋(`shared/tests/test_switch_tables.sh` · `plugins/spec-distill/tests/test_epic_conductor_skill.sh` 의 역할 파일 확인 · `plugins/quality-gates/tests/test_e2e_docs.sh` 의 e2e 실행 승인 문장 확인)이다(설계 §7 · 테스트할 자리).
 - 역할 파일(`plugins/spec-distill/agents/relay-checker.md`)은 그 파일만 고치는 커밋 하나다(AC8).
 - 테스트를 지우는 커밋은 부록 T1 · T2 표의 사용자 승인 뒤에만 만든다(Task 0 이 확인한다 — AC10).
 - 플러그인 넷(spec-distill · quality-gates · plugin-audit · project-init)의 판은 minor 하나씩 오른다. 다음 판 번호는 이 계획에 적지 않는다 — PR 을 열 때 그때의 기본 브랜치 판 위에서 리더가 정한다(Task 13).
@@ -83,7 +83,7 @@
 - [ ] **Step 1: 물음이 닫혔는지 본다**
 
 Run: `grep -c '| 물음 |' docs/superpowers/plans/2026-12-03-choice-description-cleanup-tables.md` 와 그 파일 `## 사용자에게 묻는 자리` 표의 각 행에 「답:」 줄이 있는지.
-Expected: 판정 칸의 `물음` 이 0 이고 Q1–Q4 마다 답이 적혀 있다. 아니면 멈추고 리더에게 「막힘 — 부록에 물음이 남았다」 를 보낸다.
+Expected: 판정 칸의 `물음` 이 0 이고 Q1–Q4 마다 「답」 칸에 「답:」 이 적혀 있다(2026-12-05 에 닫았다). 아니면 멈추고 리더에게 「막힘 — 부록에 물음이 남았다」 를 보낸다.
 
 - [ ] **Step 2: 지울 테스트 표의 승인 줄을 본다**
 
@@ -108,10 +108,39 @@ Expected: 계획을 쓴 때(2026-12-03)는 PR #375 의 spec-distill 테스트 28
 
 **Files:**
 - Delete: `shared/tests/ask_recommendation.py` · `shared/tests/test_ask_recommendation.sh` · `shared/tests/fixtures/ask-sites.tsv` · `shared/tests/fixtures/ask_recommendation/`(파일 셋)
+- Modify: `plugins/quality-gates/tests/test_e2e_docs.sh`(케이스 하나 — 장치의 ask-sites.tsv 142 행에서 옮기는 보안 확인 · 부록 T1 그 행)
 - Modify: `shared/tests/test_conducting_lock_targets.sh`(2행 · 14행 토큰 — 부록 T1 「shared/tests/ — 장치를 부르는 줄」) · `plugins/spec-distill/tests/test_framing_review_contract.sh`(2행 끝 토큰 · 17행 목록 항목 · 634–651 AC11 변이 — 부록 T2) · `plugins/spec-distill/tests/test_qg_review_reference.sh`(555 · 665 의 장치 행 — 부록 T2) · `plugins/spec-distill/tests/test_request_framing_open.sh`(168 의 장치 행 — 부록 T2) · `plugins/quality-gates/tests/test_compute_test_scope_candidates.sh`(지어낸 경로 → `shared/tests/fixtures/adjudication/names_ok.md`, mkdir 줄에 `shared/tests/fixtures/adjudication` — 부록 T1 「ask-sites 후보」) · `docs/removed-tests.md`
 
 **Interfaces:**
 - Produces: 장치가 없는 트리. 뒤 과제는 `test_ask_recommendation.sh` 를 돌리지 않는다.
+
+- [ ] **Step 0a: e2e 실행 승인 문장의 확인을 qg 테스트로 옮긴다(보안 갈래 — 사용자 답 질문 5)** — 장치를 지우기 전에 한다. `plugins/quality-gates/tests/test_e2e_docs.sh` 에 이 케이스를 더한다(파일의 `section` · `assert_*` 를 쓴다):
+
+```bash
+case_walk_approval_question_has_no_recommendation() {
+  local s line='추천을 달지 않는다 — 고르는 것이 곧 이 컴퓨터에서 명령을 실행해도 된다는 승인이다.'
+  s=$(section "$REF" "## 2. 질문")
+  assert_eq "$(grep -cF -- "$line" "$REF")" "1" "e2e 실행 승인 질문: 추천을 달지 않는다는 문장이 e2e.md 에 글자 그대로 한 번 있다"
+  assert_eq "$(printf '%s\n' "$s" | grep -cF -- "$line")" "1" "e2e 실행 승인 질문: 그 문장이 ## 2. 질문 절 안에 있다"
+  assert_not_contains "$s" '(권장)' "e2e 실행 승인 질문: ## 2. 질문 절에 「(권장)」 꼬리가 없다"
+}
+```
+
+- [ ] **Step 0b: 돌린다** — Run: `bash plugins/quality-gates/tests/test_e2e_docs.sh`. Expected: 통과(지금 글에 그 문장이 있고 그 절에 꼬리가 없다). 실패를 먼저 보는 것은 Step 0d 의 「삭제」 변이다.
+
+- [ ] **Step 0c: 테스트만 커밋한다(변이 전에 커밋)**
+
+```bash
+git add plugins/quality-gates/tests/test_e2e_docs.sh
+git commit -m "test(qg): e2e 실행 승인 질문의 추천 없음 문장을 qg 테스트가 문다 — 지울 질문 자리 목록에서 옮긴다"
+```
+
+- [ ] **Step 0d: 변이 넷과 양성 대조(`docs/testing.md` 「망가뜨려 보기」 보안 갈래 줄)** — 변이마다 `plugins/quality-gates/references/e2e.md` 를 고쳐 `bash plugins/quality-gates/tests/test_e2e_docs.sh` 를 돌린 뒤 `git checkout HEAD -- plugins/quality-gates/references/e2e.md` 로 되돌린다. 끝나면 `git diff HEAD --stat` 이 비었는지 본다.
+  - 삭제: 「추천을 달지 않는다 — … 승인이다.」 문장을 지운다 → RED(첫 단언 — 실패를 먼저 본다).
+  - 추가: `## 2. 질문` 절의 선택지 줄 하나 끝에 ` (권장)` 을 붙인다 → RED(셋째 단언).
+  - 반전: 「추천을 달지 않는다」 를 「추천을 단다」 로 → RED.
+  - 형태(자리): 그 문장을 `## 3. 걷기 규칙` 절로 옮긴다 → RED(둘째 단언).
+  - 양성 대조: 같은 절의 다른 문장(「고른 시나리오 하나하나가 …」)을 한 낱말 바꾼다 → 이 케이스는 GREEN.
 
 - [ ] **Step 1: 장치 넷과 부르는 줄을 지운다** — 부록 T1 「지울 장치 넷」 · 「장치를 부르는 줄」 행과 T2 의 `test_framing_review_contract.sh` · `test_qg_review_reference.sh` · `test_request_framing_open.sh` 장치 행(판정 `지우기`)만. 같은 파일의 다른 확인은 줄 범위 밖이면 건드리지 않는다.
 
@@ -119,7 +148,7 @@ Expected: 계획을 쓴 때(2026-12-03)는 PR #375 의 spec-distill 테스트 28
 
 - [ ] **Step 3: 고친 테스트를 돌린다**
 
-Run(각각): `bash shared/tests/test_conducting_lock_targets.sh` · `bash plugins/spec-distill/tests/test_framing_review_contract.sh` · `bash plugins/spec-distill/tests/test_qg_review_reference.sh` · `bash plugins/spec-distill/tests/test_request_framing_open.sh` · `bash plugins/quality-gates/tests/test_compute_test_scope_candidates.sh` · `bash plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh`
+Run(각각): `bash plugins/quality-gates/tests/test_e2e_docs.sh` · `bash shared/tests/test_conducting_lock_targets.sh` · `bash plugins/spec-distill/tests/test_framing_review_contract.sh` · `bash plugins/spec-distill/tests/test_qg_review_reference.sh` · `bash plugins/spec-distill/tests/test_request_framing_open.sh` · `bash plugins/quality-gates/tests/test_compute_test_scope_candidates.sh` · `bash plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh`
 Expected: 모두 통과(실패 0). `test_compute_test_scope_candidates.sh` 의 기대 단언 넷은 그대로 통과한다.
 
 - [ ] **Step 4: 부르는 곳이 남지 않았는지 본다**
@@ -127,7 +156,7 @@ Expected: 모두 통과(실패 0). `test_compute_test_scope_candidates.sh` 의 �
 Run: `git grep -nE 'ask_recommendation|ask-sites' -- . ':!docs/superpowers' ':!docs/qg-intent-answers' ':!docs/removed-tests.md' ':!*CHANGELOG.md'`
 Expected: `plugins/spec-distill/README.md` 의 한계 공시 한 곳만 남는다(Task 13 이 고친다). 그 밖은 0. 뺀 경로는 기록이다 — `docs/qg-intent-answers/` 는 지난 qg 실행의 답 기록이라 AC9 의 「기록」 에 든다.
 
-- [ ] **Step 5: `docs/removed-tests.md` 에 줄을 더한다** — 장치 넷(선례: 그 파일의 PR #372 줄) · 부르는 줄 · ask-sites.tsv 179–187(「지금 지키는 것: shared/tests/test_switch_tables.sh 259 · 294–297」) · 142(사용자 답 Q4 대로).
+- [ ] **Step 5: `docs/removed-tests.md` 에 줄을 더한다** — 장치 넷(선례: 그 파일의 PR #372 줄) · 부르는 줄 · ask-sites.tsv 179–187(「지금 지키는 것: shared/tests/test_switch_tables.sh 259 · 294–297」) · 142(「옮김 — 지금 지키는 것: plugins/quality-gates/tests/test_e2e_docs.sh `case_walk_approval_question_has_no_recommendation`」 — 사용자 답 질문 5).
 
 - [ ] **Step 6: 커밋**
 
@@ -136,8 +165,6 @@ git rm -r shared/tests/ask_recommendation.py shared/tests/test_ask_recommendatio
 git add shared/tests/test_conducting_lock_targets.sh plugins/spec-distill/tests/test_framing_review_contract.sh plugins/spec-distill/tests/test_qg_review_reference.sh plugins/spec-distill/tests/test_request_framing_open.sh plugins/quality-gates/tests/test_compute_test_scope_candidates.sh docs/removed-tests.md
 git commit -m "test(shared): 추천 표시 검사 장치와 그 질문 자리 목록을 지운다"
 ```
-
-Q4 의 답이 「qg 테스트로 옮긴다」 면 Step 1 앞에 그 확인을 qg 테스트에 먼저 옮기고(보안 갈래 — 변이 넷과 양성 대조, Task 8 Step 5 와 같은 꼴), 옮긴 확인이 그 문장을 지운 사본에서 실패하는 것을 본다.
 
 ---
 
@@ -373,7 +400,7 @@ git commit -m "docs: 끄는 스위치 질문에서 박힌 설명만 걷는다"
 
 **Files:** PI · PA · E2E · AC · QP(부록 A). 테스트: `plugins/project-init/tests/test_command_contract.py` · `plugins/plugin-audit/tests/test_skill_orchestration.py` · `plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh`(43 · 187 부재 락은 둔다 · 44 는 「실행」 알림 문장으로 고친다 · 45 는 지운다).
 
-- 알림으로 남기는 자리: AC 「실행」(설계 §2 — 「「실행」의 설명에는 codex 를 쓸 수 있으면 대상 파일 내용이 바깥 프로그램에 넘어간다는 사실을 싣는다」) · E2E 실행 승인 문장 둘(그대로) · Q1 의 답으로 고른 PI 238 · PA 67–68.
+- 알림으로 남기는 자리: AC 「실행」(설계 §2 — 「「실행」의 설명에는 codex 를 쓸 수 있으면 대상 파일 내용이 바깥 프로그램에 넘어간다는 사실을 싣는다」) · E2E 실행 승인 문장 둘(그대로) · 사용자 답(질문 2)으로 고른 PI 238 「옮기기」 · PA 67–68 「여섯 축 전부」 · 「축 골라서」(부록 A 그 행의 문장).
 - 제품 기본값 행(PI 115 「Squash merge 를 권한다」 · PI 128 「`release/v*` 를 권한다」)은 라벨 밖 문장까지 걷는다(설계 §3 · 결정 B1).
 - Run: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s plugins/project-init/tests -p test_command_contract.py` · `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s plugins/plugin-audit/tests -p test_skill_orchestration.py` · `bash plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh` · `bash plugins/quality-gates/tests/test_lowered_gate_wiring.sh` · `bash shared/tests/test_invocation_surface.sh`.
 - 커밋: `docs(qg,audit,init): 선택지 설명과 추천 꼬리를 걷는다`.
@@ -388,6 +415,7 @@ git commit -m "docs: 끄는 스위치 질문에서 박힌 설명만 걷는다"
 - `existing-first.md` — 「맞는 후보가 있으면 그 위에서 짓는 안을 권한다」(설계 §3 · D3.3). 되묻기 — 「모델의 추측을 선택지 하나로 둔다」.
 - `proceed-gate.md` 압축 게이트(「순서가 고정이다」)에는 지시 문장을 지운 자리에 「추천을 첫 자리로 옮기지 않는다」 를 남긴다(설계 §3 · B2).
 - 상태 파일 «추천: …» 칸 값의 「첫 선택지」 → 「권한 선택지 이름」(설계 §3 「그대로 둔다」).
+- 사용자 답(2026-12-05)대로 — `/compact` · `/new` 뒤 넘어가는 맥락의 설명은 지우고 절차로 옮기지 않는다(질문 4) · 「기록부터 가린다」 에는 알림 문장을 두지 않는다(질문 2) · 둘째 질문의 「<모델의 제안>」 에는 권하는 문장을 두지 않는다(질문 3).
 - `test_first_cell_finishing.sh` 85–89 · 142–143 은 보안 갈래 — 「「기록부터 가린다」를 권한다」 를 문다. 고친 뒤 변이 넷과 양성 대조를 Task 8 Step 5 꼴로 본다.
 - Run: 위 테스트 파일마다 `bash plugins/spec-distill/tests/<파일>` · `bash plugins/spec-distill/tests/test_reviewing_brief_skill.sh`.
 - 커밋: `docs(spec-distill): 컨텍스트 쌓기와 게이트 글에서 선택지 설명과 추천 꼬리를 걷는다`.
@@ -399,7 +427,8 @@ git commit -m "docs: 끄는 스위치 질문에서 박힌 설명만 걷는다"
 **Files:** IS · SR · RB · DR · PM · ST · `R/docreview-profiles/brief.md` · `design-doc.md`(부록 C — RD 는 Task 3 이 했다). 테스트: 부록 T2 에서 이 파일들을 무는 행(`test_framing_raw_source.sh` — 겹침 핀 · 설명 단언 지우기, 절차 단언 둔다 · `test_ledger_wiring.sh` · `test_request_framing_open.sh` · `test_reviewing_brief_skill.sh` · `test_spec_review_bundle.sh` · `test_finish_pr_merge.sh` · `test_parallel_recommend_docs.sh` · `test_qg_review_readable.sh` 의 해당 행).
 
 - §4 가 남기는 떼기 문장: `intent-sync/SKILL.md` 의 seed 편집 화면 답 읽기 · `begin-round --extra-approval` 로 넘기는 `reviewing-brief/SKILL.md` · `spec-review/SKILL.md` 자리(부록 C 표 3 의 `남긴다` 행).
-- Q2 의 답이 RB 「멈춘다」 를 골랐으면 「「멈춘다」를 권한다.」 를 넣고, `test_reviewing_brief_skill.sh:150–152` 를 그 문장으로 고친 뒤 보안 갈래로 변이 넷과 양성 대조를 본다. 고르지 않았으면 그 행은 `줄이기`(꼬리 글자만 뺀다)다.
+- RB 「멈춘다」 는 권하는 문장을 남긴다(사용자 답 질문 3) — 「「멈춘다」를 권한다.」 를 RB:255 선택지 나열 바로 뒤에 넣고, `test_reviewing_brief_skill.sh:150–152` 를 이름 둘과 그 문장으로 고친 뒤 보안 갈래로 변이 넷과 양성 대조를 Task 8 Step 5 꼴로 본다(부록 「계획이 정한 판정」 T2 물음 4).
+- IS 1137 「<모델의 제안>」 은 꼬리만 떼고 권하는 문장을 남기지 않는다(사용자 답 질문 3). `test_request_framing_open.sh:102–103` 은 줄이기 — 차례 문장의 「`(권장)`」 만 뺀다.
 - Run: 위 테스트 파일마다 `bash plugins/spec-distill/tests/<파일>` · `bash shared/tests/test_docreview_round_gate_split.sh`.
 - 커밋: `docs(spec-distill): 인터뷰와 리뷰 · 로드맵 글에서 선택지 설명과 추천 꼬리를 걷는다`.
 
@@ -411,7 +440,7 @@ git commit -m "docs: 끄는 스위치 질문에서 박힌 설명만 걷는다"
 
 - `qg-review.md` 의 답 값 떼기 문장 두 곳은 「(권장)」 · 「(Recommended)」 꼬리를 둘 다 떼라는 부록 D 표 3 의 글자로(설계 §4). 질문 셋(「아래 셋을 이 차례로」)에는 「추천을 첫 자리로 옮기지 않는다」 를 남긴다(설계 §3 · B2).
 - `team-files.md` 의 승인 기록 줄 대조 두 곳의 떼기 문장은 남긴다(설계 §4).
-- `conductor-state-branch.md` — 「수가 모두 0 이면 「지운다」 를, 아니면 「남겨 둔다」 를 권한다」 조건 문장을 남긴다(설계 §3). Q1 의 답이 154 「지운다」 를 골랐으면 알림 문장을 더한다.
+- `conductor-state-branch.md` — 「수가 모두 0 이면 「지운다」 를, 아니면 「남겨 둔다」 를 권한다」 조건 문장을 남긴다(설계 §3). 154 「지운다」 에는 알림 문장 「「지운다」 의 설명에는 원격 상태 브랜치가 지워진다는 것을 싣는다.」 를 더한다(사용자 답 질문 2).
 - 「읽기만」 을 권하던 두 자리(step-1:5 · EC/SKILL:82)는 「「읽기만」 을 권한다.」 를 남긴다(안전).
 - Run: 위 테스트 파일마다 `bash plugins/spec-distill/tests/<파일>` · `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s plugins/spec-distill/tests -p 'test_qg_review_state*.py'` · `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s plugins/spec-distill/tests -p test_human_lines.py`.
 - 커밋: `docs(spec-distill): 지휘자 글에서 선택지 설명과 추천 꼬리를 걷는다`.
@@ -500,7 +529,7 @@ git grep -nE 'ask_recommendation|ask-sites' -- . ':!docs/superpowers' ':!docs/qg
 7. 박힌 꼬리 수가 표에서 59 로 설계의 52 와 다르다 — 줄마다 셌다(부록 「읽는 법과 수」).
 8. 손 확인에서 띄울 질문으로 plugin-audit 축 고르기 · spec-review 승인 게이트를 권한다(박힌 설명이 있던 자리 · 손으로 띄우기 쉬운 자리).
 
-- 케이스 단위 표 승인: (계획 검토 자리에서 리더가 받아 적는다)
+- 케이스 단위 표 승인: 2026-12-05 — 「표대로 승인」 (질문 창)
 
 ## AC 대응
 
