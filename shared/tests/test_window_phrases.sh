@@ -50,7 +50,7 @@ has() {   # has <파일> <글자>
   if [ ! -f "$ROOT/$1" ]; then no "양의 짝: $1 파일이 없다"; return; fi
   if grep -qF -- "$2" "$ROOT/$1"; then ok "양의 짝: $1 에 「${2}」"; else no "양의 짝: $1 에 「${2}」가 없다"; fi
 }
-LEFT='얻음: <제안 이유>'
+LEFT='제안 선택지의 설명은 「얻음: <제안 이유> · 내줌:'
 BODY='질문 재료가 낸'
 FIN=plugins/spec-distill/skills/context-build/references/finishing.md
 has shared/style/plain-language.md '추천이 있는 질문은 질문 창만 보고'
@@ -60,14 +60,14 @@ has plugins/spec-distill/references/proceed-gate.md "$LEFT"
 has "$FIN" '원문 갈래 <n>. 이 일을'
 has "$FIN" '`proceed-gate.md`)의 본문'
 has "$FIN" "$LEFT"
-has plugins/spec-distill/skills/context-build/references/saturation.md '얻음에 담는다'
+has plugins/spec-distill/skills/context-build/references/saturation.md '이유는 그 선택지의 얻음에 담는다'
 has plugins/spec-distill/references/redecompose.md '원문 갈래 <n>. 어떻게 할까'
-has plugins/spec-distill/skills/spec-review/SKILL.md '얻음에 담는다'
+has plugins/spec-distill/skills/spec-review/SKILL.md '이유는 그 선택지의 얻음에 담는다'
 has plugins/spec-distill/skills/spec-review/SKILL.md "$BODY"
 has plugins/spec-distill/skills/reviewing-brief/SKILL.md "$BODY"
 has plugins/spec-distill/skills/intent-sync/SKILL.md "$BODY"
 has plugins/spec-distill/skills/intent-sync/SKILL.md "$LEFT"
-has plugins/quality-gates/skills/quality-pipeline/SKILL.md '되올리려면 기타 칸에 「전부」'
+has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전부 되올리려면 기타 칸에 「전부」'
 has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전문: <$RV/synth.out'
 has plugins/quality-gates/skills/artifact-critique/SKILL.md '「실행」의 얻음에'
 finish
