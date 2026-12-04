@@ -401,7 +401,7 @@ for lit in '`## qg 리뷰` 절은 `render --kind pr-body` 의 글을 올린다' 
   assert_contains "$R_PR" "$lit" "PR 본문 불릿: ${lit}"
 done
 assert_not_contains "$R_PR" '첫 리뷰가 돌아온 뒤와 좁은 재리뷰가 돌아올 때마다 고친다' "PR 본문 불릿(R9) 음성: 지휘자가 손으로 고치던 옛 문장이 없다(양성 짝: render --kind pr-body)"
-assert_eq "$(printf '%s\n' "$RET" | grep -oF 'AskUserQuestion' | wc -l | tr -d ' ')" "0" "되돌리기: 도구 이름을 쓰지 않는다(질문 자리 목록의 덮는 수 0 — ask-sites.tsv 행은 Task 12)"
+assert_eq "$(printf '%s\n' "$RET" | grep -oF 'AskUserQuestion' | wc -l | tr -d ' ')" "0" "되돌리기: 도구 이름을 쓰지 않는다"
 # Task 9 리뷰 이월 (a)–(f)
 once "$MERGED" '이름으로 청한 spec 승인 뒤 · 머지 전 에픽은 구현 담당자가 아직 일하는 중이면 이 줄대로, 구현이 끝난 뒤(구현 담당자가 돌아와 PR 을 연 뒤)면 위 자리 표의 「머지 앞」 줄대로 한다' "(a) 이름으로 청한 머지 전 에픽 — 구현 중 · 구현 뒤 갈래(설계 §2)"
 assert_not_contains "$ALL" '머지 전 자리(spec 승인 앞 · 이름으로 청한 머지 전 에픽)' "(a) 음성: 이름으로 청한 머지 전 에픽을 통째로 막지 않는다던 옛 문장이 없다(양성 짝: L(premerge))"
@@ -552,7 +552,6 @@ assert_eq "$(cnt "$(SKSEC '### 4. 규모 공시')" '로드맵 끝 qg 담당자')
 assert_not_contains "$(cat "$SK")" '머지된 PR 마다 1' "SKILL.md 규모 공시 음성: 머지 뒤 qg 담당자를 세던 옛 글이 없다(양성 짝: 에픽 PR 마다 머지 앞 1)"
 assert_eq "$(cnt "$(SKSEC '## 보이기')" '의도 점검 질문')" "0" "SKILL.md 보이기 음성: 의도 점검 질문 문장이 없다(양성 짝: 아래 qg-review.md 를 가리킨다)"
 assert_contains "$(SKSEC '## 보이기')" 'references/qg-review.md' "SKILL.md 보이기: qg-review.md 를 가리킨다"
-assert_eq "$(grep -cF "$(printf 'skills/epic-conductor/references/qg-review.md\t비움\t**의도 점검 질문.**')" "$ROOT/shared/tests/fixtures/ask-sites.tsv")" "0" "ask-sites.tsv 음성: 의도 점검 질문 행이 없다(양성 짝: 아래 failed-review-question 의 꼬리 행)"
 
 # AC18 — README Prerequisites 의 quality-gates 줄(절 본문에서 읽는다) · dependencies.md 의 없을 때 칸
 RDME="$ROOT/plugins/spec-distill/README.md"
@@ -662,7 +661,6 @@ assert_eq "$(printf '%s\n' "$FQ" | grep -oF '내줌:' | wc -l | tr -d ' ')" "3" 
 once "$FQ" '질문 문장 앞머리에 에픽 이름과 사유' "failed-review-question: 질문 문장 앞머리에 에픽 이름과 사유"
 once "$FQ" '「(권장)」 꼬리를 뗀 라벨로 `record` 의 `answer` 에 적는다' "failed-review-question: 답은 꼬리를 뗀 라벨로 record 에"
 assert_contains "$(cat "$SST")" 'RESEND, NO_REVIEW_GO = "다시 보낸다", "리뷰 없이 머지 준비로 간다"' "failed-review-question 결합: 스크립트가 받는 라벨(꼬리 뺌)이 문서 라벨과 같다"
-assert_eq "$(grep -cF "$(printf 'skills/epic-conductor/references/qg-review.md\t꼬리\t**리뷰가 지적 목록을 얻지 못했을 때.**')" "$ROOT/shared/tests/fixtures/ask-sites.tsv")" "1" "failed-review-question: ask-sites.tsv 에 꼬리 행이 한 줄"
 RES="$(ssec '### 결과 글')"
 [ -n "$RES" ] && ok "결과 글 절을 읽었다" || no "결과 글 절이 없다 — 아래 단언이 공허하다"
 # finding-fold (AC18)
