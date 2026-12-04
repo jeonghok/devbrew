@@ -57,8 +57,8 @@ class SkillTextTest(unittest.TestCase):
         self.assertEqual(step.count(warn), 1, "종료 보고가 리포트 앞 경고 줄을 옮기라는 문장이 없다")
         self.assertLess(step.index("상태 문장을 그대로 쓴다"), step.index(warn))
         self.assertLess(step.index(warn), step.index("절대경로를 보인다"), "경고 줄은 리포트 경로 앞이다")
-        self.assertIn("audit.md", step)
-        self.assertIn("audit-journal.jsonl`) 경로는 사용자가 물을 때만 보인다", step)
+        self.assertIn("리포트 (`$RUN_DIR/audit.md`)의 절대경로를 보인다", step)
+        self.assertIn("`$RUN_DIR/audit-journal.jsonl`) 경로는 사용자가 물을 때만 보인다", step)
         # Ruling: 「맨 끝에」 · 「사용자가」 · 「함께 쓴다」 — 표 「잃는 확인 없음」 이 서지 않아 옛 글자를 둔다
         self.assertIn("맨 끝에 사용자가 할 일을 쓴다 — 기본 하나, 여럿이거나 함께(병렬로) 할 수 있으면 그렇다고 밝히고 함께 쓴다", step)
         self.assertNotIn("할 일 하나를 쓴다", step)
