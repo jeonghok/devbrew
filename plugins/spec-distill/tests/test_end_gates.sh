@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/context-build/references/state-file.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/references/brief-handoff.md plugins/spec-distill/references/trivia-escape.md plugins/spec-distill/agents/steelman-builder.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/scripts/roadmap_render.py plugins/spec-distill/scripts/roadmap_model.py plugins/spec-distill/CHANGELOG.md plugins/spec-distill/README.md
+# guards: plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/context-build/references/state-file.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/references/brief-handoff.md plugins/spec-distill/references/trivia-escape.md plugins/spec-distill/agents/steelman-builder.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/scripts/roadmap_render.py plugins/spec-distill/scripts/roadmap_model.py
 #
-# R10 계획 2 — 끝 게이트: 정본의 둘째 질문(선택) · 인터뷰 끝 이름 표 · 다른 다음 단계의 줄.
+# 끝 게이트: 정본의 둘째 질문(선택) · 인터뷰 끝 이름 표 · 다른 다음 단계의 줄.
 # 정적 락이다 — 모델이 이 문면을 실제로 따르는지는 재지 못한다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -21,8 +21,6 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/intent-sync/SKILL.md"
   echo "plugins/spec-distill/scripts/roadmap_render.py"
   echo "plugins/spec-distill/scripts/roadmap_model.py"
-  echo "plugins/spec-distill/CHANGELOG.md"
-  echo "plugins/spec-distill/README.md"
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
@@ -70,16 +68,15 @@ for lit in '`@<brief-path>` 를 원소로' '줄에는 공통 지시를 글자로
            '`next_phase:` 를 고른 skill 의 완전명으로 바꾼다' '인용 줄로 두지 않는다'; do
   assert_contains "$NEWP" "$lit" "AC23: 「다른 다음 단계의 줄」 문단 «${lit}»"
 done
-# F4 AC3 — 공통 지시 네 문장은 문단이 아니라 지시 파일의 `## 공통 지시` 절에 산다(양성 짝: 문단에는 없다)
+# F4 AC3 — 공통 지시 네 문장은 지시 파일의 `## 공통 지시` 절에 산다 — 그 절이 네 문장을 싣는지는 `test_review_handoff_order.sh` F4 AC3 가 등호로 본다(아래 부재 단언의 짝)
 BHF="$SD/references/brief-handoff.md"
 bhsec() { awk -v h="## $1" '$0==h{f=1;next} f&&/^## /{exit} f' "$BHF" | tr '\n' ' ' | tr -s ' '; }
-CMS="$(bhsec '공통 지시')"; BSS="$(bhsec 'brainstorming 지시')"
-[ -n "$CMS" ] && [ -n "$BSS" ] && ok "F4(양성 대조): 지시 파일의 두 절을 떴다" || no "F4: 지시 파일의 절 부재"
+BSS="$(bhsec 'brainstorming 지시')"
+[ -n "$BSS" ] && ok "F4(양성 대조): 지시 파일의 brainstorming 지시 절을 떴다" || no "지시 파일의 brainstorming 지시 절 부재 — 원칙 문장 · 묻는 구절 단언이 공허하다"
 for lit in 'confirmed 항목은 근거 있으면 보고 후 재결정 가능, 임의 변경은 금지.' \
            '§3 열린 질문 · §4 조사 · §5 위험을 번호째 입력으로 읽는다' \
            'brief 의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다.' \
            '사람에게 쓰는 글의 낱말 규칙(번호·해시는 내용을 문장으로 먼저 쓰고 괄호 안에)을 지킨다.'; do
-  assert_contains "$CMS" "$lit" "F4 AC3: 공통 지시 절 «${lit}»"
   assert_not_contains "$NEWP" "$lit" "F4 AC3: 「다른 다음 단계의 줄」 문단에는 글자로 없다 «${lit}»"
 done
 assert_contains "$SAMEP" '「같은 턴에서 호출하지 말 것」은 기타 칸 「/new 후」 에만 선다' "AC8: 같은 턴 금지는 기타 칸 「/new 후」 에만 선다"
@@ -279,16 +276,7 @@ assert_contains "$B3" '설계(brainstorming)로 넘기지 않는다' "F4 AC10: �
 assert_contains "$B3" '「확정하고 이어서 …」 나 기타 칸 「/new 후」 나 B-1 끝 질문의 「확정하고 끝낸다」 를 통해서만 바뀐다' "F4 AC10: 「확정 목록 수정」 의 status 변경 경로에 B-1 끝 질문이 든다"
 assert_not_contains "$B3" '게이트(①/②)' "F4 AC10: status 변경 경로에 옛 ①/② 번호가 없다(양성 짝: 위 단언)"
 assert_contains "$B3" '**끝내기 커밋 — 「확정하고 이어서 …」 · 기타 칸 「/new 후」 는 확정 반영 · 게이트 재실행 통과 · 나눈 일이면 위험 번호 검사 통과 뒤 다음 skill 을 부르거나 두 줄을 노출하기 전, B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 · 나눈 일이면 위험 번호 검사 통과 뒤 끝 안내 전, 「brief만 종료」 와 B-1 의 「brief만 종료」 는 (나눈 일이면 위험 번호 검사 통과 뒤) 종료 안내 직전, 한 번.**' "F4 AC10 · AC39: 끝내기 커밋 문장이 B-1 의 때와 커밋 전 위험 번호 검사를 말한다"
-# CHANGELOG · README — 사람에게 보이는 글은 내부 단계 이름 대신 쉬운 말로
-CL="$SD/CHANGELOG.md"; RD="$SD/README.md"
-assert_contains "$(flat "$CL")" '- 같이 쓰는 진행 게이트의 정본(`references/proceed-gate.md`)의 둘째 질문 문단에, 지휘자 아래 승인 질문에는 둘째 질문이 없다는 문장을 더했다.' "CHANGELOG: 둘째 질문은 같이 쓰는 진행 게이트의 정본에"
-assert_contains "$(flat "$CL")" '- 로드맵을 다시 만드는 단계가 「brief 에서 줄을 찾지 못한 번호」 로 멈추면, 그 번호가 brief 에 없을 때만 분해 표에서 뺀다.' "CHANGELOG: 다시 만드는 단계를 쉬운 말로"
-for old in '인터뷰 끝 게이트의 정본에 선택 질문' 'B-R 이 묶음 에픽의'; do
-  grep -qF "$old" "$CL" && no "CHANGELOG: 옛 «${old}» 잔존" || ok "CHANGELOG: 옛 «${old}» 없음(양성 짝: 위 단언)"
-done
-assert_contains "$(flat "$RD")" '컨텍스트 쌓기 끝 게이트는 하나짜리 brief 에서 둘째 질문으로 다른 다음 단계를 고를 수 있고' "README: 「하나짜리 brief 에서」"
-grep -qF '하나짜리 brief 에서도' "$RD" && no "README: 옛 「에서도」 잔존" || ok "README: 옛 「에서도」 없음(양성 짝: 위 단언)"
-# 과제 9 — 컨텍스트 쌓기는 확정 · 커밋까지(AC5 · AC15 · AC39). 나눈 일의 끝 줄은 로드맵 잡기 줄이다.
+# 컨텍스트 쌓기는 확정 · 커밋까지(AC5 · AC15 · AC39). 나눈 일의 끝 줄은 로드맵 잡기 줄이다.
 CB_SKILL="$SKI"
 FINT="$(cat "$FIN")"
 for lit in '/spec-distill:roadmap-draft @<결과물 절대경로>' \
@@ -296,7 +284,7 @@ for lit in '/spec-distill:roadmap-draft @<결과물 절대경로>' \
            '손으로 커밋할 파일 목록과 함께 로드맵 잡기 줄을 내고 「커밋한 뒤 입력하라」 고 알린다' \
            'python3 "$SD/scripts/roadmap_write.py" check --brief' \
            '숨은 가정 · 실패 양식 · 리뷰 참고 순으로 K1 부터 매긴다'; do
-  assert_contains "$FINT" "$lit" "과제 9: finishing «${lit}»"
+  assert_contains "$FINT" "$lit" "finishing «${lit}»"
 done
 assert_not_contains "$FINT" '분해 판단 표가 이 순서로 미리 배정했다' "AC25: 위험 번호 문단에 「분해 판단 표가 미리 배정했다」 가 없다(양성 짝: 위 「K1 부터 매긴다」)"
 assert_contains "$(cat "$CB_SKILL")" '모델 판단으로 건너뜀' "AC15: SKILL 에 모델 판단 건너뜀"

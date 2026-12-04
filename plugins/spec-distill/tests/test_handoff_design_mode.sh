@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# AC7 — design 자리의 층 2 체크리스트에 `handoff_incomplete` 가 일곱 번째로 실려 있다.
+# design 자리 문서 리뷰 프로필의 handoff 계약과 「있는 것 먼저」 항목을 잰다.
+# 대상은 `references/docreview-profiles/design-doc.md` 의 layer_rubric 과 층 2 본문이다.
 #
-# ── 앵커 재조준 (문서 리뷰 엔진 전환, T7) ────────────────────────────────────
-# 옛 대상은 삭제된 design-doc 리뷰어 agent 의 「Design Mode Branch」 블록이었다.
-# 그 agent 는 엔진 전환으로 사라졌고, 이 자리의 체크리스트를 오늘 소유하는 것은
-# `references/docreview-profiles/design-doc.md` 의 `layer_rubric.layer2` 다 — 탐지
-# 리뷰어(`doc-critic`)가 층 2 에서 그 목록을 그대로 검토 항목으로 쓴다.
-#
-# 재는 것은 그대로다: **일곱 카테고리가 한 목록 안에 함께 있는가.** 대상만 바뀐다.
+# 재는 것:
+#   · AC7: 층 2 체크리스트(`layer_rubric.layer2`)에 일곱 카테고리(placeholder · ambiguity · scope_creep ·
+#     approaches_comparison · isolation · testing · handoff_incomplete)가 함께 있다.
+#   · AC3: `defer_target` 이 `### Deferred to plan` 절을 댄다(값 전체를 글자로 문다).
+#   · AC2: `handoff_incomplete` 는 `layer_rubric.layer1` 에 없다.
+#   · AC3 · AC4: 층 2 rubric 의 `handoff_incomplete` 줄이 Handoff Context 부재와 압축 뒤 암묵
+#     컨텍스트를 발화 조건으로 댄다(줄 전체를 글자로 문다 — 층 2 창이나 그 줄이 비면 ✗).
+#   · 있는 것 먼저: `approaches_comparison` 항목이 「있는 것 검토」 절을 읽는 여섯 경우 · 처분 · 한계를 싣고,
+#     `references/existing-first.md` 의 우리 절이 바깥 후보 여섯 칸과 「승인 전」 문장을 싣는다.
+#   · 있는 것 먼저: `must_catch` 목록이 그대로다(approaches_comparison 을 올리지 않는다).
 set -u -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -40,6 +44,46 @@ for cat in "placeholder" "ambiguity" "scope_creep" "approaches_comparison" "isol
     && ok "AC7: 층 2 카테고리 '$cat' 실재" \
     || no "AC7: 층 2 카테고리 '$cat' 부재"
 done
+
+# handoff 자리의 나머지 계약 — defer 가 가리키는 절 이름 · 층 1 에 없음 · 층 2 본문 rubric 의 발화 조건
+LAYER1="$(sed -n 's/^[[:space:]]*layer1:[[:space:]]*//p' "$PROFILE" | head -1)"
+DEFER="$(sed -n 's/^[[:space:]]*defer_target:[[:space:]]*//p' "$PROFILE" | head -1)"
+BODY2="$(awk '/^## 층 2/{f=1; print; next} f && /^## /{f=0} f' "$PROFILE")"
+RUBRIC="$(printf '%s\n' "$BODY2" | grep -F 'handoff_incomplete' | head -1)"
+
+if [[ -z "$DEFER" ]]; then
+  no "AC3(받음): defer_target 이 'Deferred to plan' 을 이름으로 가리킨다 — defer_target 을 추출하지 못했다"
+elif [[ "$DEFER" == '{kind: doc_section, heading: "### Deferred to plan"}' ]]; then
+  ok "AC3(받음): defer_target 이 'Deferred to plan' 을 이름으로 가리킨다"
+else
+  no "AC3(받음): defer_target 이 'Deferred to plan' 을 이름으로 가리킨다 — 다른 절을 가리킨다 ($DEFER)"
+fi
+
+if [[ -z "$LAYER1" ]]; then
+  no "AC2(받음): handoff_incomplete 는 layer1 에 없다 — layer_rubric.layer1 을 추출하지 못했다"
+elif printf '%s' "$LAYER1" | grep -qF 'handoff_incomplete'; then
+  no "AC2(받음): handoff_incomplete 는 layer1 에 없다 — layer1 에도 실렸다 ($LAYER1)"
+else
+  ok "AC2(받음): handoff_incomplete 는 layer1 에 없다"
+fi
+
+if [[ -n "$BODY2" && -n "$RUBRIC" ]]; then
+  ok "AC3(받음): 층 2 창과 handoff_incomplete rubric 줄을 읽었다"
+else
+  no "AC3(받음): 층 2 창과 handoff_incomplete rubric 줄을 읽었다 — 창 또는 rubric 줄이 비었다"
+fi
+
+if [[ "$RUBRIC" == '- `handoff_incomplete` — Handoff Context 가 없거나, 압축 뒤 이 문서만 읽고 이어갈 수 없는 암묵 컨텍스트가 남아 있다.' ]]; then
+  ok "AC3 · AC4(받음): rubric 이 Handoff Context 부재와 압축 뒤 암묵 컨텍스트를 발화 조건으로 댄다"
+else
+  no "AC3 · AC4(받음): rubric 이 Handoff Context 부재와 압축 뒤 암묵 컨텍스트를 발화 조건으로 댄다 — 줄이 기대한 글자와 다르다 ($RUBRIC)"
+fi
+# 부재 확인 — 옛 「/compact」 낱말이 rubric 에 되살아나지 않는다(양성 짝: 위 글자 그대로 단언)
+if printf '%s' "$RUBRIC" | grep -qF '/compact'; then
+  no "AC4(받음): handoff_incomplete rubric 에 /compact 가 남았다 — 권유 아닌 언급도 「압축」 으로 쓴다"
+else
+  ok "AC4(받음): handoff_incomplete rubric 에 /compact 가 없다(양성 짝: 위 단언)"
+fi
 
 # approaches_comparison 항목이 「있는 것 검토」 절도 읽는다 — 낼 때 여섯 · 처분 · 한계(항목 창 안에서만 잰다)
 AC_ITEM="$(awk '/^- `approaches_comparison`/{f=1} /^- `isolation`/{f=0} f' "$PROFILE")"

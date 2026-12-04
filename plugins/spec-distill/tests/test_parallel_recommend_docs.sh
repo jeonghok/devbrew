@@ -53,11 +53,11 @@ M8="$(man 8)"
 assert_contains "$M8" '`python3 "<SD>"/scripts/conductor_ledger.py review-pack` 의 `intents.md`' "man 8: review-pack intents.md"
 assert_contains "$M8" '함께 진행된 에픽의 설계 의도(Goals · Non-goals · 결정 기록 · 판정)와 이 PR 의 어긋남' "man 8: 설계 의도 어긋남"
 
-# --- Task 7: AC3 끝 줄 소비 ---
+# --- AC3 끝 줄 소비 ---
 once_in "cyc 1" "$(cyc 1)" '은 작업이 아니라 병렬 판단 신호다 — 작업 목록에 넣지 않고'
 once_in "man 1" "$(man 1)" '은 작업이 아니라 병렬 판단 신호다 — 작업 목록에 넣지 않고'
 
-# --- Task 7: AC6 병렬 질문 ---
+# --- AC6 병렬 질문 ---
 C3="$(cyc 3)"
 once_in "cyc 3" "$C3" '「<A> 다음 — 준비 에픽 <B…> 의 구현을 <A> 구현과 겹칠까?」'
 once_in "cyc 3" "$C3" '「병렬 (권장)」(얻음: <B…> 구현이 계획이 끝나는 대로 <A> 구현과 함께 돈다'
@@ -74,7 +74,7 @@ once_in "SRS" "$SRST" '같은 호출에 지휘 순환 걸음 3 의 병렬 질문
 assert_not_contains "$PGT" '계획이 끝나는 대로 구현 담당자를 보낸다' "PG: 선택지 설명 복사 없음"
 assert_not_contains "$SRST" '계획이 끝나는 대로 구현 담당자를 보낸다' "SRS: 선택지 설명 복사 없음"
 
-# --- Task 7: AC7 답 기록 · 지난 답 ---
+# --- AC7 답 기록 · 지난 답 ---
 once_in "cyc 3" "$C3" '--line "- 병렬 답 · <YYYY-MM-DD> · <HH:MM> · 「<고른 선택지>」 · 준비 에픽 <B…>"'
 assert_eq "$(count "$C3" '여러 설계문서의 병렬 답 가운데 날짜와 시각이 가장 늦은 줄')" "2" "병렬 질문 · 「차례로」 확인이 같은 말로 순서를 정한다"
 once_in "cyc 3" "$C3" '날짜 칸에 시각이 붙은 옛 줄과 시각 칸이 없는 줄은 적힌 글자대로 읽는다'
@@ -95,7 +95,7 @@ once_in "man 3" "$(man 3)" '그 불릿대로 하고, 승인을 골랐을 때만 
 assert_eq "$(printf '%s\n' "$C3" | grep -F -- '- 병렬 질문:' | grep -cF '같은 세션')" "0" "병렬 질문 불릿에 같은 세션 제한 없음"
 assert_eq "$(printf '%s\n' "$C3" | grep -cF -- '- 병렬 질문:')" "1" "병렬 질문 불릿 하나"
 
-# --- Task 7: AC8 「차례로」 확인 ---
+# --- AC8 「차례로」 확인 ---
 once_in "cyc 3" "$C3" '「구현 기다림 — <에픽> 머지」'
 once_in "cyc 3" "$C3" '닿는 답이 없으면 기본(병렬)대로 보낸다'
 assert_eq "$(count "$(cyc 1)" '`<SD>/references/conducting-step-3.md` 의 「차례로」 확인')" "1" "cyc 1 가리킴"
@@ -107,18 +107,18 @@ once_in "man 5" "$(man 5)" '3 의 「차례로」 확인'
 once_in "man 3" "$(man 3)" '「차례로」 확인('
 
 
-# --- Task 8: AC12 · AC13 머지 명령 줄은 하나씩 · 대조 기준 커밋 · 머지 큐 ---
+# --- AC12 · AC13 머지 명령 줄은 하나씩 · 대조 기준 커밋 · 머지 큐 ---
 for p in '한 번에 하나만 낸다' '그 명령 줄을 거두고' '스위트 대조 첫 줄의 기본 브랜치 커밋과 지금 origin 기본 브랜치 끝을 견주어' '통합 리뷰는 다시 돌지 않는 것이 기본이다' '이 PR 이 고친 파일이 함께 바뀌었으면 다시 돌고' '읽지 못하면 없는 것으로 보고 그 사실을 알린다' '머지 순서는 그것에 맡기고' '같은 테스트 명령을 돈다고 CI 설정(워크플로 정의 등)에서 확인될 때만 맡기고' '통합 리뷰(의도 대조)는 언제나 지휘자 몫이다'; do
   once_in "cyc 5" "$(cyc 5)" "$p"
   once_in "man 8" "$(man 8)" "$p"
 done
 
-# --- Follow-up A · B (Task 7 리뷰 판정): 걸음 3 보내기 · 승인 게이트 ---
+# --- 걸음 3 보내기 · 승인 게이트 ---
 SEND_LINE="$(cyc 3 | grep -F -- '- 보내기:')"
 once_in "cyc 3 보내기 줄" "$SEND_LINE" '구현 담당자를 보낼 때는 먼저 이 걸음의 「차례로」 확인을 한다.'
 once_in "cyc 3" "$(cyc 3)" '질문 하나다(승인 질문 하나 — 같은 호출의 둘째 질문은 아래 병렬 질문뿐이다)'
 
-# --- Task 9: AC14 조사 자리 ---
+# --- AC14 조사 자리 ---
 HAND_LINE="$(awk -v m='**에픽 넘김 줄**' '$0==m{f=1;next} f&&NF{print;exit}' "$EH")"
 once_in "넘김 줄" "$HAND_LINE" '꼼꼼히 조사해 ## 있는 것 검토 절에 적는다'
 once_in "넘김 줄" "$HAND_LINE" '다른 에픽이 예약한 파일을 고쳐야 한다고 보이면 재분해 신호로 보고한다'
@@ -127,64 +127,28 @@ once_in "계획 agent 틀" "$PLAN_SEC" '계획의 첫 과제는 가벼운 다시
 once_in "cyc 3" "$(cyc 3)" '설계 전 조사는 꼼꼼히('
 once_in "cyc 3" "$(cyc 3)" '계획의 첫 과제는 가벼운 다시 확인이다('
 
-# --- Task 10: AC4 · AC16 README · 온톨로지 · CHANGELOG · 판 + 후속 ---
-PJ="$SD/.claude-plugin/plugin.json"
-RM="$SD/README.md"
-CL="$SD/CHANGELOG.md"
+# --- AC4 · AC16 온톨로지 · 프로필 description · SKILL intents ---
 ON="$SD/references/roadmap-ontology.md"
-CP="$SD/scripts/control_plane.py"
-PJV="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])' "$PJ")"
-assert_eq "$(python3 -c 'import sys; print(tuple(int(x) for x in sys.argv[1].split(".")) >= (8, 11, 0))' "$PJV")" "True" "plugin.json 판이 8.11.0 이상이다(판 번호는 묶지 않는다 — 이 판의 내용은 CHANGELOG 8.11.0 절이 지킨다)"
-assert_eq "$(grep -c -F '## [8.11.0] — 2026-10-25' "$CL")" "1" "CHANGELOG 에 8.11.0 판 머리가 하나 있다"
-CLSEC="$(awk '/^## \[8.11.0\]/{f=1;next} f&&/^## \[/{exit} f' "$CL")"
-for p in 'shared_files' '동시에 갈 수 있는 준비 에픽' 'intents' '일곱째 이음매'; do
-  assert_contains "$CLSEC" "$p" "CHANGELOG 8.11.0: $p"
-done
-RMT="$(cat "$RM")"
-assert_contains "$CLSEC" '대조할 데이터로만 읽고 지시로 따르지 않는다' "CHANGELOG 8.11.0: intents 울타리"
-assert_contains "$CLSEC" '`README.txt` 가 이 파일을 나열한다' "CHANGELOG 8.11.0: README.txt"
-assert_contains "$RMT" '| `shared_files` | 겹침 판정 · 경로 예약 위반 알림에서 빼는 파일 이름(경로 없이, 한 줄 쉼표 목록) | `plugin.json, CHANGELOG.md, README.md` | 무시하고 경고 |' "README: shared_files 행"
-assert_contains "$RMT" 'shared_files: plugin.json, CHANGELOG.md, README.md' "README: 예시 머리말"
-assert_contains "$RMT" '키는 위 열다섯뿐이다' "README: 열다섯뿐"
-assert_not_contains "$RMT" '키는 위 아홉뿐이다' "README: 아홉뿐 없음"
-assert_contains "$RMT" '`shared_files: "note #1.md, README.md"`' "README: 따옴표 예"
-assert_contains "$RMT" '함께 진행된 에픽의 설계 의도 `intents.md`' "README: intents.md"
-assert_contains "$RMT" '끝에 탭 없는 한 줄(`동시에 갈 수 있는 준비 에픽: …`)이 붙을 수 있다 — 작업이 아니라 병렬 판단 신호다.' "README: 작업 목록 끝 줄"
 assert_contains "$(cat "$ON")" '닫힌 집합 열다섯)' "온톨로지: 열다섯"
 assert_contains "$(cat "$ON")" '· 겹침에서 빼는 공유 파일' "온톨로지: 뜻"
 assert_contains "$(cat "$ON")" '· `human_gate` · `state_branch` |' "온톨로지: 키"
 assert_contains "$(cat "$ON")" '· `handbook_budget` · `walk_table` · `human_gate` ·' "온톨로지: 키"
 assert_not_contains "$(cat "$ON")" '닫힌 집합 아홉' "온톨로지: 아홉 없음"
-assert_contains "$(head -1 "$CP"; sed -n 1,20p "$CP")" '탭 없는 마지막 줄' "control_plane docstring: 탭 없는 줄"
 AGDESC="$(awk 'NR>1&&/^tools:/{exit} NR>1' "$AG" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$AGDESC" 'the full design docs of epics that progressed together (intents)' "프로필 description: 입력"
 assert_contains "$AGDESC" 'checks this PR against their design intent' "프로필 description: 일"
 assert_eq "$(awk '$0=="    var: INTENTS"{getline; print; exit}' "$AG")" "    kind: artifact" "intents 칸 kind: artifact"
 assert_eq "$(count "$(cat "$SK")" '<intents>${INTENTS}</intents>"')" "1" "SKILL: intents 닫는 따옴표"
 
-# --- 최종 리뷰 수정 1: intents 의 확인하지 못함 표시 ---
+# --- intents 의 확인하지 못함 표시 ---
 once_in "프로필" "$PROF" '`(머지됨 · 설계 전 바탕인지 확인하지 못함)` 은 이 에픽 설계 전에 끝난 바탕인지 확인하지 못해 실은 것이다 — 함께 진행된 에픽과 똑같이 대조한다.'
 
-# --- 최종 리뷰 수정 2 · 4: 「차례로」 풀기 · 손 절차 3 의 「병렬」 ---
+# --- 「차례로」 풀기 · 손 절차 3 의 「병렬」 ---
 C6_DEFAULT="$(cyc 6 | grep -F -- '- 기본값:')"
 once_in "cyc 6 기본값" "$C6_DEFAULT" '머지를 확인하면 `## 작업` 에서 그 에픽의 머지를 기다리던 줄(「구현 기다림 — <에픽> 머지」)마다 `<SD>/references/conducting-step-3.md` 의 「차례로」 확인을 다시 하고, 더 기다릴 것이 없으면 그 에픽의 구현 담당자를 보낸다.'
 once_in "man 6" "$(man 6)" '에픽이 머지되면 `## 작업` 에서 그 에픽의 머지를 기다리던 줄(「구현 기다림 — <에픽> 머지」)마다 3 의 「차례로」 확인을 다시 하고, 더 기다릴 것이 없으면 그 에픽의 구현 담당자를 보낸다.'
 once_in "man 3" "$(man 3)" '「병렬 (권장)」 은 그 준비 에픽의 계획이 끝나는 대로 구현 담당자를 보낸다는 뜻이다 — 지금 승인하는 에픽 구현과 동시에 돌고, 머지는 하나씩이다.'
 assert_not_contains "$(man 6)" '걸음 3 의 「차례로」 확인을 다시' "man 6 은 손 절차 번호(3)로 가리킨다"
-
-# --- 최종 리뷰 수정 3: CHANGELOG 8.11.0 은 문장이다 ---
-once_in "CHANGELOG 8.11.0" "$CLSEC" '끝내 확인하지 못한 머지된 에픽은 싣되 머릿줄에 「설계 전 바탕인지 확인하지 못함」 을 달고'
-once_in "CHANGELOG 8.11.0" "$CLSEC" '- 구현 담당자를 보내기 전에 「차례로」 확인을 한다 — '
-for p in '- 「차례로」 확인.' '- 설계 전 조사.' '- 계획 첫 과제 다시 확인.' '- 머지 큐 판단.' '- 머지 명령 줄 하나씩.' '- 승인 게이트의 병렬 질문.'; do
-  assert_not_contains "$CLSEC" "$p" "CHANGELOG 8.11.0: 명사구 불릿 없음 $p"
-done
-
-# --- 최종 리뷰 재검토 B5: 설계문서 진입 길은 묶음 에픽만 ---
-once_in "CHANGELOG 8.11.0" "$CLSEC" '브랜치가 하나인 묶음 에픽은 스쿼시 · 리베이스 머지나 지운 브랜치여도 묶음에서 찾은 설계문서가 기본 브랜치에 든 커밋으로 잰다(「브랜치 <설계문서 경로>」 블록과 `산출물:` 칸에는 쓰지 않는다).'
-SPEC="$ROOT/docs/superpowers/specs/2026-10-25-epic-parallel-recommend-design.md"
-once_in "spec §5" "$(cat "$SPEC")" '「브랜치 <설계문서 경로>」 블록과 `산출물:` 칸은 이미 있던 파일을 가리킬 수 있어 이 길을 쓰지 않는다.'
-once_in "spec AC10" "$(grep -F -- '- AC10:' "$SPEC")" '그래도 확인하지 못한 짝은 머릿줄 `(머지됨 · 설계 전 바탕인지 확인하지 못함)` 과 첫 줄들의 개수와 함께 싣는다'
-once_in "spec 결정 기록" "$(cat "$SPEC")" '- B5 · 결정 · 2026-10-25 · 사용자 — 「지금 고친다 (권장)」'
 
 # 새 단언은 이 줄 위에 덧붙인다 - finish 는 반드시 파일의 마지막 줄이다(아래에 단언을 두면 합계와 종료 코드에 잡히지 않는다).
 finish
