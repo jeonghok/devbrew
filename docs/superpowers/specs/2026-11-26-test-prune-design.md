@@ -284,6 +284,7 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 | PR 5b · `plugins/quality-gates/tests/test_plain_qg_templates.sh:58` 주석이 「글자는 case_gate_rows_one_pass 가 잰다」 고 한다 — 이 PR 뒤로는 표 행을 선택지 낱말로 잰다 | 표에 없는 파일이다(받는 쪽 락으로 돌리기만) | 없음 — 다음에 그 파일을 고치는 일 |
 | PR 4a · `plugins/spec-distill/tests/test_control_plane.sh:480` 의 `out="$(show)"` 에 시간 상한이 없다 — `O_NONBLOCK` 회귀가 생기면 그 파일이 실패하지 않고 멈춘다(4a-3 보안 변이에서 찾음 · 고치는 길은 `timed 15` 로 감싸고 `body` 를 단언하는 것) | 승인된 4a-3 행(상한 숫자만)의 밖이고, 이 PR 전부터 있던 빈 곳이다 | 없음 — 승인된 4a-3 행 밖 · 이 PR 전부터 있던 빈 곳 · 다음에 `test_control_plane.sh` 를 고치는 일 |
 | PR 4b-1 · `plugins/spec-distill/tests/test_handover_repairs.sh` 의 `# guards:` · `FILES` 가 이제 읽지 않는 `build_brief_bundle.py` 를 댄다 | 승인 표 11행이 선언을 고치지 않게 했다(표 밖) | 없음 — 다음에 `test_handover_repairs.sh` 의 선언을 고치는 일 |
+| plugins/spec-distill/tests/test_overdesign_rubric.sh:158 주석이 「test_docreview_profiles.sh:47-57」 을 줄 번호로 부른다 — PR 6b 가 profiles 의 :19–28 을 지워 그 범주 불릿 확인이 위로 옮겨 갔다 | PR 6 폴더 밖이고 갈림 B6 「둔다」 로 이 PR 은 그 파일을 고치지 않는다(사용자 2026-12-05) | 없음 — 다음에 test_overdesign_rubric.sh 를 고치는 일(그때 내용 인용으로) |
 
 ## 번호 대조
 
