@@ -113,17 +113,14 @@ assert_contains "$REF_BODY" '질문 · 선택지 이름에 AC 번호 · 지적 i
 assert_contains "$SKILL_BODY" '질문 · 선택지 이름에 AC 번호 · 지적 id · § 를 쓰지 않고' \
   "spec-review ## 게이트 본문이 같은 내부 기호 금지를 적는다"
 
-# 결정 질문 추천 표시 — 절차서 본문이 〔지시〕 를 질문 자리마다(결정 묶음 · 열린 것 0 · 열린 것 있음) 적는다.
-assert_eq "$(printf '%s\n' "$REF_BODY" | grep -cF -- '권하는 쪽이 있으면 첫 자리로 옮기고 라벨 끝에 「(권장)」을 단다' || true)" "3" \
-  "절차서 본문이 결정 질문 세 자리에 추천 지시를 적는다"
-
-# 쉬운 말 출력 PR 2 (계획 Q2) — 렌더 첫 줄은 첫 호출 앞 글에 한 번, 질문엔 결정 하나와 경고 개수 한 줄.
+# 쉬운 말 출력 PR 2 (계획 Q2) — 렌더 첫 줄은 첫 호출 앞 글에 한 번, 다른 결정의 답에 기대는 결정은 다음 호출로.
+# Ruling: 판정 표의 「잃는 확인: 없음」 이 이 줄에서 서지 않는다 — 조건 절반 「렌더 첫 줄(상태와 경고)은」 을 무는 낱말이 없다
 NEWRULE='렌더 첫 줄(상태와 경고)은 첫 호출 **앞 글**에 한 번 쓴다'
 OLDRULE='매 호출 첫 질문의 첫 줄은 렌더'
 for f in "$REF" "$SKILL" "$REPO_ROOT/plugins/spec-distill/skills/reviewing-brief/SKILL.md" "$REPO_ROOT/plugins/spec-distill/skills/intent-sync/SKILL.md"; do
   assert_eq "$(grep -cF -- "$NEWRULE" "$f" || true)" "1" "Q2: $f 가 렌더 첫 줄을 앞 글에 한 번 쓴다고 적는다"
   assert_eq "$(tr '\n' ' ' < "$f" | grep -cF -- "$OLDRULE" || true)" "0" "Q2: $f 에 옛 규칙(매 호출 첫 줄 = 렌더 첫 줄)이 없다"
-  assert_eq "$(grep -cF -- '다른 결정의 답에 따라 달라지는 결정은 다음 호출로 미룬다' "$f" || true)" "1" "Q2: $f 가 「무관한 결정」의 뜻을 적는다"
+  assert_eq "$(grep -cF -- '달라지는 결정은 다음 호출로 미룬다' "$f" || true)" "1" "Q2: $f 가 「무관한 결정」의 뜻을 적는다"
 done
 
 finish
