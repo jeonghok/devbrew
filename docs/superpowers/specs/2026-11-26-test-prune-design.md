@@ -285,6 +285,10 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 | PR 4a · `plugins/spec-distill/tests/test_control_plane.sh:480` 의 `out="$(show)"` 에 시간 상한이 없다 — `O_NONBLOCK` 회귀가 생기면 그 파일이 실패하지 않고 멈춘다(4a-3 보안 변이에서 찾음 · 고치는 길은 `timed 15` 로 감싸고 `body` 를 단언하는 것) | 승인된 4a-3 행(상한 숫자만)의 밖이고, 이 PR 전부터 있던 빈 곳이다 | 없음 — 승인된 4a-3 행 밖 · 이 PR 전부터 있던 빈 곳 · 다음에 `test_control_plane.sh` 를 고치는 일 |
 | PR 4b-1 · `plugins/spec-distill/tests/test_handover_repairs.sh` 의 `# guards:` · `FILES` 가 이제 읽지 않는 `build_brief_bundle.py` 를 댄다 | 승인 표 11행이 선언을 고치지 않게 했다(표 밖) | 없음 — 다음에 `test_handover_repairs.sh` 의 선언을 고치는 일 |
 | plugins/spec-distill/tests/test_overdesign_rubric.sh:158 주석이 「test_docreview_profiles.sh:47-57」 을 줄 번호로 부른다 — PR 6b 가 profiles 의 :19–28 을 지워 그 범주 불릿 확인이 위로 옮겨 갔다 | PR 6 폴더 밖이고 갈림 B6 「둔다」 로 이 PR 은 그 파일을 고치지 않는다(사용자 2026-12-05) | 없음 — 다음에 test_overdesign_rubric.sh 를 고치는 일(그때 내용 인용으로) |
+| PR 6b · `shared/tests/test_docreview_codex.sh:51–52` 의 가짜 codex 자리를 만드는 `mkdir` · `ln` 뒤에 실패하면 멈추는 `exit 1` 이 없다 — 만들기에 실패하면 실행이 PATH 에서 다음에 오는 codex 에 닿는다 | 승인 표의 「고침」 칸(가짜 codex 를 임시 폴더로 옮기기) 밖이고, 옛 코드도 같았다 | 없음 — 다음에 `test_docreview_codex.sh` 를 고치는 일(바깥 호출이 나는 자리라 그때 가장 먼저) |
+| PR 6b · `shared/tests/fixtures/docreview/cases_ask.sh` — 바깥에서 `DOCREVIEW_R1_TEMPLATES` 를 주면 `_R1_TEMPLATES_OWN` 이 비어 `case_ask_prep_copy_isolated` 가 붉어지는데, 그 알림이 템플릿 폴더가 남의 것이라고 말하지 않는다 | 지금 그렇게 부르는 러너가 없다 | 없음 — 다음에 `cases_ask.sh` 의 준비 한 번 짓기를 고치는 일 |
+| PR 6b · `shared/tests/fixtures/docreview/cases_ask.sh` 의 `_ASK_UNITS_PY` — 순수 함수 케이스 여섯이 인터프리터 하나를 나눠 모듈 상태가 케이스 사이로 넘어갈 수 있다 | 지금 여섯은 모두 상태를 쓰지 않는 순수 함수다 | 없음 — 다음에 그 여섯 가운데 하나가 상태를 쓰게 고치는 일 |
+| PR 6b · `shared/tests/test_docreview_codex.sh` 에 꼴 목록 밖 리뷰 회차 꼬리표가 남았다 — 주석 :290 · :391 · :464 · :525 · :528 · :558 · :563 · :567, 라벨 :369 · :531–540 | 과제 10 의 꼴 목록(Task N · PR N · 계획 Q · 쉬운 말 출력 PR) 밖이다 | 없음 — 다음에 `test_docreview_codex.sh` 를 고치는 일 |
 
 ## 번호 대조
 
