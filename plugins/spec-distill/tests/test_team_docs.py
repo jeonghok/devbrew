@@ -183,7 +183,7 @@ class CarriedRulings(unittest.TestCase):   # 정해진 것 — 문서에 남아�
         s5 = self.doc("## §5 결과 파일")
         sync = s5.split("**결과 파일 맞추기(`job sync`).**", 1)[1].split("**결과 대조", 1)[0]
         self.assertNotIn("git 을 부르지 않는다", sync)
-        self.assertIn("git 은 레포 뿌리와 레포 설정(`roadmaps_dir`)을 읽을 때만 부르고", sync)
+        self.assertIn("git 은 레포 뿌리와 레포 설정(`roadmaps_dir`)을 읽을 때만 부르고, 과제 브랜치의 커밋 · 이력은 읽지 않으며 커밋하지 않는다", sync)  # Ruling: 옛 문장 그대로 — 「과제 브랜치의 커밋 · 이력은 읽지 않으며 커밋하지 않는다」 을 다른 테스트가 물지 않는다
         for words in ("`%s` 아래 경로다" % TW.NOT_HERE, "레포 설정을 읽지 못했다", "git 작업 트리 밖이다"):
             self.assertIn(words, sync, words)
 
@@ -192,7 +192,7 @@ class CarriedRulings(unittest.TestCase):   # 정해진 것 — 문서에 남아�
         self.assertIn("흐름이 아니라 그 끝의 과제 폴더에 `design.md` 가 있는지로 가른다", s5)
         self.assertIn("명령은 막지 않는다 — `design` · `plan` 결과 파일도 대조하고 받음 줄을 내며 `record` 도 그 줄을 받는다. 단계 계산이 세지 않을 뿐이다", s5)
         self.assertIn("`%s — …` 한 줄이 끼고" % TS.UNPUSHED, s5)
-        self.assertIn("(`plan-<n>.md` 꼴이면 어느 n 이든)", s10)
+        self.assertIn("과제 폴더의 계획 파일(`plan-<n>.md` 꼴이면 어느 n 이든)", s10)  # Ruling: 옛 문장 그대로 — 「과제 폴더의 계획 파일」 을 다른 테스트가 물지 않는다
         self.assertIn("`<INTENT.md 경로> 를 읽지 못했다`", s10)
         self.assertIn("머리 · 기계 줄에 읽지 못한 것이 하나라도 있으면 대조를 통과하지 않는다", s5)
         self.assertIn("알림 자체는 종료 코드를 바꾸지 않는다 — 다만 원인이 git 이 읽지 못한 것이면 그 실패가 검사 불가 사유에 들어 종료 코드가 3 이다", s10)
@@ -233,14 +233,14 @@ class CarriedRulings(unittest.TestCase):   # 정해진 것 — 문서에 남아�
                       "고치거나 지워도 — 짝이 남아 있어 지나간다(고친 audit 를 찾으면 그 절을 끝에 통째로 다시 옮긴다). 그 밖에는 — "
                       "사본을 framing 없이 만든 뒤 ② 로 짝을 끝에 덧붙인 사본 · 구간 차례가 어긋난 사본 · 같은 팀 폴더의 다른 brief 가 "
                       "이미 옮긴 audit 를 ② 로 받아(링크로 같은 파일을 가리켜도) framing 구간이 건너뛰어진 사본처럼 이 brief 의 첫 구간 "
-                      "바로 앞에 짝이 없으면 — 다시 부를 때마다 같은 ② 를 준다", s3)
+                      "바로 앞에 짝이 없으면 — 다시 부를 때마다 같은 ② 를 준다. 이 판정은 틀려도 멈추는 쪽으로만 틀린다.", s3)  # Ruling: 옛 문장 그대로 — 「이 판정은 틀려도 멈추는 쪽으로만 틀린다」 을 다른 테스트가 물지 않는다
         # 남는 것 둘째 — 고쳤다 되돌린 결과물
         self.assertIn("\n  - 같은 브랜치에서 brief 를 고쳤다 되돌린 커밋도 이 검사를 지나간다 — 고친 커밋을 출처로 만든 사본은 지금 HEAD 의 조상인 출처 커밋을 받기 때문이다. "
                       "그 고침은 PR 의 바뀐 파일 목록에는 나오지 않고 커밋별 보기에서만 보인다. squash 머지면 머지 뒤 기준과 견줘 검사 불가로 드러나고, "
                       "머지 커밋으로 머지하면 계속 지나간다.\n", s3)
         # 남는 것 첫째의 뒤 문장 — 커밋했다 지운 framing audit 꼴 파일
         self.assertIn("같은 브랜치에 framing audit 꼴을 갖춘 파일을 새로 커밋하면 이 검사를 지나간다 — 그 파일은 PR 에 새 파일로 보인다. "
-                      "그 파일을 같은 브랜치에서 다시 지워도 지나간다", s3)
+                      "그 파일을 같은 브랜치에서 다시 지워도 지나간다 — 그때는 PR 의 바뀐 파일 목록에 나오지 않고 커밋별 보기에서만 보인다.\n", s3)  # Ruling: 옛 문장 그대로 — 「그때는 PR 의 바뀐 파일 목록에 나오지 않고 커밋별 보기에서만 보인다」 을 다른 테스트가 물지 않는다
         # 남는 것 셋째 — 견줄 기준의 사본이 없을 때 바꾼 source_brief
         self.assertIn("\n  - 덧붙이기 검사가 견줄 기준의 사본이 없으면 로드맵의 `source_brief` 를 다른 brief 로 바꾸고 사본을 그 brief 로 다시 만들어도 "
                       "이 검사를 지나간다 — 기준에 그 팀 폴더가 아직 없는 브랜치와, 기본 기준을 몰라 덧붙이기 검사를 건너뛴 때(그 알림 줄이 나온다)다. "
