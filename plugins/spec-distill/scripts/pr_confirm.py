@@ -57,21 +57,51 @@ def _kind_of(title: str) -> Optional[str]:
     return None
 
 
+def _fence_open(line: str) -> Optional[Tuple[str, int]]:
+    """CommonMark 여는 펜스 줄이면 (문자, 길이) — 들여쓰기 3칸까지, ` 나 ~ 이 셋 이상. 백틱 펜스의 안내 글에는 백틱이 없다."""
+    body = line.lstrip(" ")
+    if len(line) - len(body) > 3 or body[:1] not in ("`", "~"):
+        return None
+    char = body[0]
+    n = len(body) - len(body.lstrip(char))
+    if n < 3 or (char == "`" and "`" in body[n:]):
+        return None
+    return char, n
+
+
+def _fence_closes(line: str, fence: Tuple[str, int]) -> bool:
+    """같은 문자를 같거나 더 길게 늘어놓고 다른 글이 없는 줄(들여쓰기 3칸까지)이 닫는 펜스다."""
+    body = line.lstrip(" ")
+    if len(line) - len(body) > 3:
+        return False
+    run = len(body) - len(body.lstrip(fence[0]))
+    return run >= fence[1] and body[run:].strip() == ""
+
+
 def relay_sections(text: str) -> Tuple[List[str], set]:
     """(고른 줄 목록, 찾은 종류 집합) — 코드 펜스 밖의 머리 가운데 머리 글이 `실제로 띄운 질문` · `사용자 답` 으로 시작하는 절의
-    머리 줄과 몸. 몸은 같거나 높은 단계의 머리 앞(다른 종류의 절 머리 앞도 끝이다)까지이고 더 낮은 머리는 그 절에 든다."""
+    머리 줄과 몸. 몸은 같거나 높은 단계의 머리 앞까지다 — 더 낮은(깊은) 머리는 일치하는 것도 그 절에 들고 종류만 더한다.
+    펜스는 여는 줄의 문자와 길이를 기억해 같은 문자 · 같거나 긴 길이로만 닫는다(안 닫히면 끝까지 펜스다)."""
     picked: List[str] = []
     kinds: set = set()
     level = 0   # 0 이면 고른 절 안이 아니다
-    in_fence = False
+    fence: Optional[Tuple[str, int]] = None
     for line in text.split("\n"):
-        if line.lstrip().startswith("```"):
-            in_fence = not in_fence
-        head = None if in_fence or line.lstrip().startswith("```") else _heading(line)
-        if head is not None:
+        if fence is not None:
+            if _fence_closes(line, fence):
+                fence = None
+            if level:
+                picked.append(line)
+            continue
+        opened = _fence_open(line)
+        head = None if opened else _heading(line)
+        if opened:
+            fence = opened
+        elif head is not None:
             kind = _kind_of(head[1])
             if kind is not None:
                 kinds.add(kind)
+            if kind is not None and (not level or head[0] <= level):
                 level = head[0]
                 picked.append(line)
                 continue
@@ -207,7 +237,8 @@ def _branch_lines(root, roadmap: str) -> List[str]:
 
 # ── 모으기 ──
 
-def collect(root, roadmap: str, epic: str, spec, pr=None, job=None, plan=None) -> List[str]:
+def collect(root, roadmap: str, epic: str, spec, pr: Optional[str] = None, job: Optional[str] = None,
+            plan: Optional[str] = None) -> List[str]:
     root = Path(root)
     layout = L._known_layout(L.frontmatter(L._read(root / roadmap)), roadmap)
     team = layout == team_layout.LAYOUT_TEAM
@@ -224,7 +255,8 @@ def collect(root, roadmap: str, epic: str, spec, pr=None, job=None, plan=None) -
     spec_text = _read_text(Path(spec), "설계문서")
     record = _record_lines(spec_text, heading)
     where = "%s 의 「%s」 절(%s)" % (Path(spec).name, heading[3:], "절이 없다" if not record else "해당 줄이 없다")
-    heard = [x for x in record if HEARD_MARK in x]
+    heard_src = record if team else record + _record_lines(spec_text, TEAM_RECORD_HEADING)   # 들음 줄은 두 기록 절 어디든 든다
+    heard = [x for x in heard_src if HEARD_MARK in x]
     out = ["PR 전 확인 — %s · %s" % (epic, label), ""]
 
     def add(title: str, lines: List[str]) -> None:

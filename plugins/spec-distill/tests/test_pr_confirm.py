@@ -11,10 +11,12 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import conductor_ledger as L  # noqa: E402
+import pr_confirm as P  # noqa: E402
 import qg_review_file as F  # noqa: E402
 from conductor_branch_fixture import ALPHA, SID, block, rm, roadmap_text  # noqa: E402
 from qg_review_state_fixture import EPIC, GIT_ENV, ROADMAP, Rig  # noqa: E402
@@ -25,7 +27,7 @@ SPEC_REL = "docs/superpowers/specs/a1-design.md"
 LAST = "하신 적 없는 승인이나 말이 있으면 머지하지 말고 알려 달라."
 APPROVE = "- spec 승인 · 2026-12-01 · 「승인 (권장)」"
 PARALLEL = "- 병렬 답 · 2026-12-01 · 10:20 · 「병렬 (권장)」 · 준비 에픽 B1"
-HEARD = "- 사용자가 설계 방향을 정함 (담당자 세션에서 들음)"
+HEARD = "- 결정 · 2026-12-01 · 「설계 방향을 정함」 · 「담당자 세션에서 들음 · sess-1」"
 ASK = "## 실제로 띄운 질문"
 ANS = "## 사용자 답"
 NONE = "없음 — "
@@ -177,6 +179,70 @@ class OldRepo(unittest.TestCase):
         self.assertEqual(got, [hand])
         self.assertNotIn(no, got)
 
+    def test_heard_line_is_read_from_both_record_sections(self):   # 기록 규칙: 들음 줄은 `## 결정 기록` 에도 든다
+        heard2 = "- 결정 · 2026-12-02 · 「범위를 줄임」 · 「담당자 세션에서 들음 · sess-2」"
+        plain = "- 결정 · 2026-12-02 · spec 승인함 · 일반 줄"
+        self.write_design("# 설계\n\n## 지휘 기록\n\n" + HEARD + "\n\n## 결정 기록\n\n" + heard2 + "\n" + plain + "\n")
+        out = self.ok()
+        self.assertEqual(section(out, "## 담당자 세션에서 들은 말"), [HEARD, heard2])
+        self.assertNotIn(plain, section(out, "## 담당자 세션에서 들은 말"))      # 음성 — 들음 표시 없는 줄은 안 든다
+        self.assertTrue(section(out, "## spec 승인 줄")[0].startswith(NONE))   # 결정 기록의 일반 줄은 승인으로 읽지 않는다
+        self.assertEqual(section(out, "## 병렬 답")[0][:len(NONE)], NONE)
+
+    def test_relay_fences_follow_commonmark(self):
+        self.write_design(design(APPROVE))
+        tilde = "~~~~text\n## 사용자 답\n가짜 승인 (권장)\n~~~~\n\n"
+        nested = "````\n```\n## 사용자 답\n안쪽 가짜\n```\n## 사용자 답\n아직 펜스 안\n````\n\n"
+        self.relay("relay-1.md", relay_text(orig=tilde + nested))
+        joined = "\n".join(section(self.ok(), "## 옮김 기록"))
+        self.assertNotIn("가짜", joined)
+        self.assertNotIn("아직 펜스 안", joined)
+        self.assertIn("병렬", joined)
+        self.assertNotIn(WHOLE, joined)
+        with self.subTest(case="짝 — 펜스 밖에 같은 머리가 있으면 실린다"):
+            self.relay("relay-1.md", relay_text(orig="## 사용자 답\n펜스 밖 줄\n\n"))
+            self.assertIn("펜스 밖 줄", "\n".join(section(self.ok(), "## 옮김 기록")))
+        with self.subTest(case="안 닫힌 펜스는 끝까지 펜스라 통째로 싣는다"):
+            self.relay("relay-1.md", "# r\n\n" + ASK + "\n\n질문\n\n```\n" + ANS + "\n답\n")
+            relay = section(self.ok(), "## 옮김 기록")
+            self.assertIn(WHOLE + "relay-1.md(찾은 절: 실제로 띄운 질문)", relay)
+
+    def test_deeper_matching_head_keeps_the_outer_section(self):
+        self.write_design(design(APPROVE))
+        self.relay("relay-1.md", "# r\n\n## 실제로 띄운 질문\n\n질문 몸\n\n### 사용자 답\n\n답 몸\n\n### 보탬\n\n보탬 본문\n\n## 돌려보낸 글\n\n끝\n")
+        relay = section(self.ok(), "## 옮김 기록")
+        self.assertEqual(relay.count("답 몸"), 1)
+        self.assertEqual(relay.count("### 사용자 답"), 1)
+        self.assertIn("보탬 본문", relay)
+        self.assertNotIn("끝", relay)
+        self.assertFalse([x for x in relay if x.startswith(WHOLE)])
+
+    def test_relay_ask_only_is_whole(self):   # 짝 없는 쪽 — 질문 절만 있는 파일
+        self.write_design(design(APPROVE))
+        self.relay("relay-1.md", "# r\n\n## 받은 원문\n\n원문\n\n" + ASK + "\n\n질문뿐\n")
+        relay = section(self.ok(), "## 옮김 기록")
+        self.assertEqual(relay[0], WHOLE + "relay-1.md(찾은 절: 실제로 띄운 질문)")
+        self.assertIn("원문", relay)
+
+    def test_every_matching_section_is_shown(self):
+        self.write_design(design(APPROVE))
+        text = relay_text() + "\n## 사용자 답\n\n두 번째 답\n\n## 마무리\n\n빠질 글\n"
+        self.relay("relay-1.md", text)
+        relay = section(self.ok(), "## 옮김 기록")
+        self.assertEqual(relay.count(ANS), 2)
+        self.assertIn("두 번째 답", relay)
+        self.assertNotIn("빠질 글", relay)
+
+    def test_relay_symlink_is_refused(self):
+        self.write_design(design(APPROVE))
+        d = self.rig.resource_dir("relay", EPIC)
+        target = self.rig.t / "elsewhere.md"
+        target.write_text(relay_text(), encoding="utf-8")
+        (d / "relay-1.md").symlink_to(target)
+        r = self.run_cli()
+        self.assertEqual(r.returncode, 3)
+        self.assertIn("보통 파일이 아니다", r.stderr)    # 이유까지 — 다른 까닭의 3 이 통과시키지 않는다
+
     def test_usage_and_unreadable(self):
         self.write_design(design(APPROVE))
         self.assertEqual(self.run_cli(pr=None).returncode, 2)               # 옛 형식은 --pr 가 필요하다
@@ -246,6 +312,43 @@ class TeamCase(TeamRepo):
         self.assertNotIn("## 병렬 답", out)
         self.assertEqual(self.cli("--pr", "5").returncode, 2)           # team 은 --pr 를 받지 않는다
         self.assertEqual(self.cli("--job", self.JOB).returncode, 2)     # --plan 이 없다
+
+    def test_team_heard_line_is_listed(self):
+        heard = "- 결정 · 2026-12-01 · 「설계 방향을 정함」 · 「담당자 세션에서 들음 · sess-1」"
+        p = self.cli("--job", self.JOB, "--plan", "1", spec=self.intent(record=("- 결정 · 2026-12-01 · 일반 줄", heard)))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(section(p.stdout.rstrip("\n").split("\n"), "## 담당자 세션에서 들은 말"), [heard])
+
+    def test_team_without_marker_holder_says_none(self):
+        import conductor_state as cs
+        from state_path import state_root
+        (cs.machine_dir(state_root(str(self.w)), rm(ALPHA)) / cs.MARKER).unlink()
+        out = self.cli("--job", self.JOB, "--plan", "1").stdout.rstrip("\n").split("\n")
+        self.assertTrue(section(out, "## 상태 브랜치 고침")[0].startswith(NONE + "이 로드맵의 지휘 표지"))
+        with self.subTest(case="짝 — 표지가 있으면 confirm 이 낸 줄을 싣는다"):
+            self.claim()
+            out = self.cli("--job", self.JOB, "--plan", "1").stdout.rstrip("\n").split("\n")
+            self.assertFalse(section(out, "## 상태 브랜치 고침")[0].startswith(NONE))
+
+    def test_team_human_check_rc1_is_still_shown(self):   # human-check 의 1(지나지 못한 줄)은 보일 내용이다 — 경계(하위 프로세스)만 바꾼다
+        real = P._run
+        shown = ["판정 줄 하나", "    사유: 시험"]
+
+        def fake(script, *args):
+            if script == "conductor_ledger.py":
+                return subprocess.CompletedProcess([script], 1, "\n".join(shown) + "\n", "")
+            return real(script, *args)
+        with mock.patch.object(P, "_run", fake):
+            out = P.collect(self.w, rm(ALPHA), "A1", self.intent(), job=self.JOB, plan="1")
+        self.assertEqual(section(out, "## 사람 줄 대조"), shown)
+        with self.subTest(case="짝 — rc 3 은 읽지 못함으로 멈춘다"):
+            def broken(script, *args):
+                if script == "conductor_ledger.py":
+                    return subprocess.CompletedProcess([script], 3, "", "깨짐\n")
+                return real(script, *args)
+            with mock.patch.object(P, "_run", broken), self.assertRaises(L.Fail) as ctx:
+                P.collect(self.w, rm(ALPHA), "A1", self.intent(), job=self.JOB, plan="1")
+            self.assertEqual(ctx.exception.rc, 3)
 
     def test_team_confirm_is_read_only(self):   # confirm 은 --confirmed 없이만 부른다 — 확인한 끝을 쓰지 않는다
         self.foreign_edit()
