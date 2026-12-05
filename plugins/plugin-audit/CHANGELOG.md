@@ -7,7 +7,7 @@
 - 추천 표시(「(권장)」)를 라벨에 박지 않는다. 추천은 질문 도구의 기본 안내에 맡긴다.
 
 ### Removed
-- 추천 표시 검사 장치(`shared/tests/ask_recommendation.py` · `test_ask_recommendation.sh`)와 질문 자리 목록(`ask-sites.tsv`), 측정 도구(`tools/plain-language/measure_questions.py`)의 얻음 · 내줌 비율을 지운다. 사용자가 정한 재건이라 기다리는 기간 없이 지운다.
+- 공통 지침(`references/plain-language.md`, 공통 원본의 링크)의 「얻음: … · 내줌: …」 꼴 규칙과 추천한 선택지를 첫 자리에 두고 라벨 끝에 「(권장)」 을 달라는 규칙을 지운다. 사용자가 정한 재건이라 기다리는 기간 없이 지운다.
 
 ## [2.0.2] — 2026-12-01
 
