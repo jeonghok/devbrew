@@ -95,14 +95,14 @@ gate = t.find("`check_brief.py gate` 재실행(통과 확인)", b3)
 three = t.find("- **③ 확정 목록 수정**", b3); four = t.find("- **④ brief만 종료**", b3)
 nocommit = lambda s: "git commit" not in s and "context-commit" not in s and "커밋 펜스" not in s
 b1, b2 = t.find("#### B-1"), t.find("#### B-2")
-# Step A 의 비밀값 문단은 B-3 의 펜스를 가리키기만 한다(그 자리에서 커밋하지 않는다) — 그 두 문장만 뺀다.
-ptrs = ("가린 파일은 B-3 의 커밋 펜스가 결과물과 같은 커밋에 넣는다.",
-        "결과물과 그 사본에 실려 B-3 의 커밋 펜스로 git 이력에 남는다.")
+# Step A 의 비밀값 문단은 B-3 의 펜스를 가리키기만 한다(그 자리에서 커밋하지 않는다) — 가리키는 문장만 뺀다.
+# 옛 포인터는 한 번 있어야 한다. 「그대로 싣는다」 갈래의 문장은 있으면 빼고 볼 뿐 있기를 요구하지 않는다
+# (skill 글의 새 문장을 무는 확인은 두지 않는다 — 설계 §7).
+ptr = "가린 파일은 B-3 의 커밋 펜스가 결과물과 같은 커밋에 넣는다."
+asis = "결과물과 그 사본에 실려 B-3 의 커밋 펜스로 git 이력에 남는다."
 sa = t[a:b1]
-ok = (0 <= a < a5 < b1 < b2 < b3 < gate < c) and all(sa.count(p) == 1 for p in ptrs)
-for p in ptrs:
-    sa = sa.replace(p, "")
-ok = ok and nocommit(sa)
+ok = (0 <= a < a5 < b1 < b2 < b3 < gate < c) and sa.count(ptr) == 1
+ok = ok and nocommit(sa.replace(ptr, "").replace(asis, ""))
 ok = ok and nocommit(t[b2:b3]) and nocommit(t[three:four])
 # B-1 의 끝 질문은 커밋 펜스를 한 번 부른다(「확정하고 끝낸다」) — 펜스 자체는 B-3 에만 있다
 ok = ok and t[b1:b2].count("context-commit") == 1 and "git commit" not in t[b1:b2]
