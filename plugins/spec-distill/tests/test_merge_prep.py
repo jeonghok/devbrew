@@ -16,6 +16,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
+import merge_check  # noqa: E402
 import merge_prep as M  # noqa: E402
 
 SCRIPT = SCRIPTS / "merge_prep.py"
@@ -293,7 +294,7 @@ class Paths(FillRepo):
                          ("merge-prep-pr7.md", "merge-prep-pr7-suite.txt", "merge-prep-pr7-review-2.md"))
 
 
-SUITE_HEAD = "[spec-distill] 스위트 대조 — feature/a1(%s) 를 기본 브랜치 main(%s) 에 합친 사본(%s)"
+SUITE_HEAD = "[spec-distill] 스위트 대조 — feature/a1(%s) 를 기본 브랜치 main(%s) 에 합친 사본(%s)%s"   # 끝 %s 는 merge_check.HEAD_TAILS 의 꼬리
 GH_BODY = "## 요약\n\n본문\n\n## 통합 리뷰 인계\n\n- 없음\n\n## 리뷰 뒤 반영\n\n- 없음\n"
 RESULT = """## 머리
 - PR: #7
@@ -337,6 +338,10 @@ class CheckRepo(unittest.TestCase):
     """원격(진짜 bare)을 가진 임시 레포 — 기본 브랜치 main · 브랜치 feature/a1. 가짜는 PATH 앞의 `gh` 뿐이다.
     GITHUB 면 origin 주소를 GitHub 꼴로 바꾸고(gh 문이 주소를 읽는다) 원격 추적 ref 는 이미 받아 둔 것을 쓴다(`--no-fetch`)."""
     GITHUB = True
+    TAIL = "detected"
+
+    def suite_head(self, tip8=None, base8=None):
+        return SUITE_HEAD % (tip8 or self.tip[:8], base8 or self.base[:8], "abcdef12", merge_check.HEAD_TAILS[self.TAIL])
 
     def setUp(self):
         self.t = Path(tempfile.mkdtemp()).resolve()
@@ -384,7 +389,7 @@ class CheckRepo(unittest.TestCase):
         self.review = self.report / "merge-prep-pr7-review-1.md"
         self.review.write_text("리뷰어 원문\n", encoding="utf-8")
         self.suite = self.report / "merge-prep-pr7-suite.txt"
-        head = SUITE_HEAD % (self.tip[:8], self.base[:8], "abcdef12")
+        head = self.suite_head()
         self.verdict = "판정: 새 실패 없음"
         self.suite_text = "[spec-distill] fetch 알림\n%s\n- 이 브랜치에만 있는 실패 0개\n%s\n" % (head, self.verdict)
         self.suite.write_text(self.suite_text, encoding="utf-8")
@@ -415,8 +420,13 @@ class CheckTests(CheckRepo):
         self.assertNotIn("기준선에도 있는 실패", out)
         self.assertIn("pr view 7", self.gh_calls())
 
-    def suite_head(self, tip8=None, base8=None):
-        return SUITE_HEAD % (tip8 or self.tip[:8], base8 or self.base[:8], "abcdef12")
+    def test_head_line_tails_of_merge_check_are_accepted(self):
+        self.assertEqual(sorted(merge_check.HEAD_TAILS), ["detected", "full", "listed", "skipped"])
+        for key in merge_check.HEAD_TAILS:
+            self.TAIL = key
+            self.write_all()
+            rc, out, err = self.check()
+            self.assertEqual(rc, 0, (key, out + err))
 
     def test_suite_head_line_differs(self):
         head = self.suite_head()
@@ -553,6 +563,103 @@ class CheckTests(CheckRepo):
         before = tree()
         self.check()
         self.assertEqual(tree(), before)
+
+    def test_empty_written_sections_is_refused(self):
+        for blank in ("", "   "):
+            self.write_all(body=blank)
+            rc, out, err = self.check()
+            self.assertEqual(rc, 1, (blank, out + err))
+            self.assertTrue(any(ln.startswith("- PR 본문: ") and "쓴 절" in ln for ln in out.splitlines()), out)
+        self.assertEqual(self.gh_calls(), "")
+
+    def test_abbreviated_hash_is_refused(self):
+        self.write_all(tip=self.tip[:8])
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 브랜치 끝: ") for ln in out.splitlines()), out)
+        self.write_all(base=self.base[:8])
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 기본 브랜치: ") for ln in out.splitlines()), out)
+
+    def test_every_mismatch_is_collected(self):
+        self.write_all(tip="0" * 40, verdict="판정: 새 실패 1개 — 고치거나 이유를 적는다")
+        self.gh_body.write_text("## 요약\n", encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        lines = out.splitlines()
+        for want in ("- 브랜치 끝: ", "- 스위트 대조: ", "- PR 본문: "):
+            self.assertTrue(any(ln.startswith(want) for ln in lines), (want, out))
+        n = len(lines) - 1
+        self.assertEqual(lines[0], "머지 준비 결과 대조: 받지 않음 — 어긋남 %d개" % n, out)
+        self.assertGreaterEqual(n, 3)
+
+    def test_reviewer_evidence_must_be_the_expected_file(self):
+        other = self.report / "notes.md"
+        other.write_text("내용\n", encoding="utf-8")
+        outside = self.t / "merge-prep-pr7-review-2.md"
+        outside.write_text("밖의 파일\n", encoding="utf-8")
+        other_pr = self.report / "merge-prep-pr8-review-1.md"
+        other_pr.write_text("다른 PR\n", encoding="utf-8")
+        for label, path in (("임의 파일", "/etc/hosts"), ("다른 PR 의 원문", str(other_pr)), ("결과 파일 자신", str(self.result)), ("이름이 다른 파일", str(other)),
+                            ("보고 폴더 밖", str(outside))):
+            self.write_all(review="- 리뷰어 원문: %s\n" % path)
+            rc, out, err = self.check()
+            self.assertEqual(rc, 1, (label, out + err))
+            self.assertTrue(any(ln.startswith("- 통합 리뷰: ") and path in ln for ln in out.splitlines()), (label, out))
+
+    def test_reviewer_evidence_symlink_is_refused(self):
+        real = self.t / "real.md"
+        real.write_text("내용\n", encoding="utf-8")
+        self.review.unlink()
+        os.symlink(str(real), str(self.review))
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 통합 리뷰: ") and "링크" in ln for ln in out.splitlines()), out)
+
+    def test_second_numbered_reviewer_file_is_accepted(self):
+        second = self.report / "merge-prep-pr7-review-2.md"
+        second.write_text("두 번째\n", encoding="utf-8")
+        self.write_all(review="- 리뷰어 원문: %s\n- 리뷰어 원문: %s\n" % (self.report / "merge-prep-pr7-review-1.md", second))
+        second.write_text("두 번째\n", encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+
+    def test_reviewer_down_in_any_form_is_refused(self):
+        valid = "- 리뷰어 원문: %s\n" % self.review
+        for label, line in (("대시 꼴", "- %s — 사용 한도\n" % M.REVIEWER_DOWN), ("대시 없는 꼴", "%s: 사용 한도\n" % M.REVIEWER_DOWN),
+                            ("키 꼴 + 공백", "-  %s : 사용 한도\n" % M.REVIEWER_DOWN)):
+            self.write_all(review=valid + line)
+            rc, out, err = self.check()
+            self.assertEqual(rc, 1, (label, out + err))
+            self.assertTrue(any(ln.startswith("- 통합 리뷰: ") and "받지 않는다" in ln for ln in out.splitlines()), (label, out))
+        self.write_all(review=valid)   # 짝 — 글자가 없으면 받는다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+
+    def test_blocked_section_is_a_mismatch(self):
+        text = self.result.read_text(encoding="utf-8")
+        for body in ("- 막힌 곳: 테스트 명령을 모른다\n", "스위트가 멈췄다\n"):
+            self.result.write_text(text.replace("## 막힘\n- 없음\n", "## 막힘\n" + body, 1), encoding="utf-8")
+            rc, out, err = self.check()
+            self.assertEqual(rc, 1, (body, out + err))
+            self.assertTrue(any(ln.startswith("- 막힘: ") and body.strip("- \n") in ln for ln in out.splitlines()), (body, out))
+        for ok in ("", "- 없음\n", "없음\n"):   # 짝 — 비었거나 없음이면 받는다
+            self.result.write_text(text.replace("## 막힘\n- 없음\n", "## 막힘\n" + ok, 1), encoding="utf-8")
+            rc, out, err = self.check()
+            self.assertEqual(rc, 0, (ok, out + err))
+
+    def test_keys_inside_fences_are_skipped(self):
+        text = self.result.read_text(encoding="utf-8")
+        fenced = "## 리뷰 뒤 반영\n```text\n- 고친 것: 예시\n- 쓴 절: 예시\n```\n"
+        self.result.write_text(text.replace("## 리뷰 뒤 반영\n", fenced, 1), encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        # 짝 — 펜스 밖이면 겹친 키로 잡힌다
+        self.result.write_text(text.replace("## 리뷰 뒤 반영\n", "## 리뷰 뒤 반영\n- 고친 것: 예시\n", 1), encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 결과 파일: ") and "고친 것" in ln for ln in out.splitlines()), out)
 
 
 class CheckFetchTests(CheckRepo):

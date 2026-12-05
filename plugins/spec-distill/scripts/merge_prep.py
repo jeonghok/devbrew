@@ -319,10 +319,22 @@ def parse_result(text: str):
     return sections, bad
 
 
+def unfenced(lines: List[str]) -> List[str]:
+    """``` 펜스 밖의 줄 — 펜스 안의 `- 키:` 예시는 키가 아니다."""
+    out: List[str] = []
+    in_fence = False
+    for ln in lines:
+        if ln.strip().startswith("```"):
+            in_fence = not in_fence
+        elif not in_fence:
+            out.append(ln)
+    return out
+
+
 def section_keys(name: str, lines: List[str], keys, bad: List[str]) -> Dict[str, List[str]]:
     """절의 `- <키>: <값>` 줄을 키마다 모은다. 정해진 키가 없거나 겹치면 어긋남이다(`keys` 는 하나씩만 있어야 하는 키)."""
     out: Dict[str, List[str]] = {}
-    for ln in lines:
+    for ln in unfenced(lines):
         m = _KEY_RE.fullmatch(ln)
         if m:
             out.setdefault(m.group(1).strip(), []).append(m.group(2).strip())
@@ -385,7 +397,7 @@ def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str
     wrote = suite.get("첫 줄", [""])[0]
     if wrote != first:
         bad.append("- 스위트 대조: 결과 파일의 첫 줄이 출력 파일의 머리 줄과 다르다 — %s" % path)
-    m = _SUITE_HEAD_RE.fullmatch(first[len(SUITE_HEAD_START):])
+    m = _SUITE_HEAD_RE.match(first[len(SUITE_HEAD_START):])   # 뒤에 merge_check.HEAD_TAILS 의 꼬리가 붙는다
     if m is None:
         bad.append("- 스위트 대조: 출력 파일의 머리 줄을 읽지 못했다 — %s" % first)
         return []
@@ -416,25 +428,51 @@ def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str
     return names
 
 
+_REVIEW_NAME_RE = re.compile(r"merge-prep-pr([0-9]+)-review-([0-9]+)\.md")
+
+
 def check_review(root, roadmap: str, epic: str, pr, sections, bad: List[str]) -> None:
     """`## 통합 리뷰` — 리뷰어가 돌지 못했다고 적었거나 리뷰어 원문이 없거나 비면 받지 않는다."""
     lines = sections["통합 리뷰"]
     report_dir = result_read_path(root, roadmap, epic, pr).parent   # 링크 낀 보고 폴더는 여기서 Fail(3)
-    down = [m.group(2).strip() for m in map(_KEY_RE.fullmatch, lines) if m and m.group(1).strip() == REVIEWER_DOWN]
-    files = [m.group(2).strip() for m in map(_KEY_RE.fullmatch, lines) if m and m.group(1).strip() == REVIEW_KEYS[0]]
+    down = [ln.split(REVIEWER_DOWN, 1)[1].strip(" :—-") for ln in lines if REVIEWER_DOWN in ln]   # 어떤 꼴이든 글자가 있으면
+    files = [m.group(2).strip() for m in map(_KEY_RE.fullmatch, unfenced(lines)) if m and m.group(1).strip() == REVIEW_KEYS[0]]
     if down:
         bad.append("- 통합 리뷰: %s(%s) — 이 결과는 받지 않는다. 담당자를 다시 보낸다" % (REVIEWER_DOWN, down[0] or "사유 없음"))
         return
     if not files:
         bad.append("- 통합 리뷰: 「- %s:」 줄도 「- %s:」 줄도 없다 — 리뷰가 돌았다는 근거가 없다" % (REVIEW_KEYS[0], REVIEWER_DOWN))
     for f in files:
-        path = Path(f) if f.startswith("/") else report_dir / f
+        name = Path(f).name
+        m = _REVIEW_NAME_RE.fullmatch(name)
+        if m is None or m.group(1) != str(pr):
+            bad.append("- 통합 리뷰: 리뷰어 원문 파일 이름이 기대와 다르다(merge-prep-pr%s-review-<번호>.md) — %s" % (pr, f))
+            continue
+        path = review_read_path(root, roadmap, epic, pr, m.group(2))   # 읽기용 — 링크 낀 보고 폴더는 여기서 Fail(3)
+        given = Path(f) if f.startswith("/") else report_dir / f
         try:
-            size = path.stat().st_size
+            inside = given.parent.resolve() == report_dir.resolve()
         except OSError:
-            size = None
-        if not size:
-            bad.append("- 통합 리뷰: 리뷰어 원문 파일이 %s — %s" % ("없다" if size is None else "비었다", f))
+            inside = False
+        if not inside:
+            bad.append("- 통합 리뷰: 리뷰어 원문 파일이 보고 폴더 밖에 있다 — %s" % f)
+        elif path.is_symlink():
+            bad.append("- 통합 리뷰: 리뷰어 원문 파일이 링크다 — %s" % f)
+        else:
+            try:
+                size = path.stat().st_size
+            except OSError:
+                size = None
+            if not size:
+                bad.append("- 통합 리뷰: 리뷰어 원문 파일이 %s — %s" % ("없다" if size is None else "비었다", f))
+
+
+def check_blocked(sections, bad: List[str]) -> None:
+    """`## 막힘` 이 비었거나 「없음」 이 아니면 담당자가 막혔다고 적은 것이다 — 내용을 보이고 받지 않는다."""
+    said = [ln.strip() for ln in sections[BLOCKED_SECTION] if ln.strip()]
+    said = [ln for ln in said if ln not in ("없음", "- 없음")]
+    if said:
+        bad.append("- 막힘: 담당자가 막힘을 적었다 — %s" % " / ".join(ln[2:] if ln.startswith("- ") else ln for ln in said))
 
 
 def check(root, roadmap: str, epic: str, branch: str, pr, fetch: bool = True,
@@ -452,14 +490,18 @@ def check(root, roadmap: str, epic: str, branch: str, pr, fetch: bool = True,
         bad.append("- 브랜치 끝: 결과 파일 %s · 지금 %s — origin/%s 의 끝" % (_short(tip), _short(tip_now), branch))
     if base != base_now:
         bad.append("- 기본 브랜치: 결과 파일 %s · 지금 %s — 「다시 대조」 담당자를 보낸다" % (_short(base), _short(base_now)))
+    section_keys("리뷰 뒤 반영", sections["리뷰 뒤 반영"], AFTER_KEYS, bad)
     names = check_suite(root, roadmap, epic, pr, sections, head, bad)
     if baseline is not None:
         baseline.extend(names)
     check_review(root, roadmap, epic, pr, sections, bad)
+    check_blocked(sections, bad)
     body = section_keys("PR 본문", sections["PR 본문"], BODY_KEYS, bad)
     wrote = body.get("쓴 절", [""])[0]
-    if wrote and wrote != NO_PR_BODY:
-        names = [n.strip() for n in wrote.split(" · ") if n.strip()]
+    names = [n.strip() for n in wrote.split(" · ") if n.strip()]
+    if wrote != NO_PR_BODY and not names:
+        bad.append("- PR 본문: 「- 쓴 절:」 의 값이 비었다 — 절 이름 또는 「%s」 를 적는다" % NO_PR_BODY)
+    elif wrote != NO_PR_BODY:
         try:
             got, _slug = gh_repo.gh_out(str(root), ["pr", "view", str(pr), "--json", "body", "--jq", ".body"])
         except gh_repo.GhStop as exc:
