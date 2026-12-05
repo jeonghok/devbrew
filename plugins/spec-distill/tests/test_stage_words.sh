@@ -53,7 +53,8 @@ STAGE = re.compile(
 # 홀로 쓰인 영어 낱말 — 앞뒤에 식별자 글자가 붙은 꼴(--interview · interview_state.py · interview-seed …)은 걸리지 않는다.
 # 뒤의 `.` 은 확장자처럼 영숫자가 이어질 때만 식별자로 본다 — 문장 끝 마침표(「… interviews.」)는 걸린다.
 BARE = re.compile(r"(?<![-_/.$A-Za-z0-9])interview(?:s|er|ers|ing)?(?![-_/A-Za-z0-9]|\.[A-Za-z0-9])", re.I)
-# 옛 층 글자 — 스크립트 밖 글에서는 같은 줄에 「옛 」 이 있을 때만 받는다(옛 기록을 가리키는 말).
+# 옛 층 글자 — 스크립트 밖 글에서는 그 글자 바로 앞 열 글자 안에 「옛 」 이 있을 때만 받는다(옛 기록을 가리키는 말).
+# 줄 어딘가에 「옛 」 이 있다고 그 줄의 층 글자를 모두 받지는 않는다. 옛 기록을 가리키지만 이 꼴에 안 드는 줄은 면제 목록에 이유와 함께 둔다.
 LAYER = re.compile(
     r"interview_dir|source_interview|docs/superpowers/interview/"
     r"|interview-(?:seed-audit|seed|state|brief|audit)(?![-A-Za-z0-9_])"
@@ -88,8 +89,15 @@ def pieces(rel, text):
         yield no, line
 
 
+OLD_WINDOW = 10
+
+
+def layer_ok(line, m):
+    return "옛 " in line[max(0, m.start() - OLD_WINDOW):m.start()]
+
+
 def layer_hit(rel, line):
-    return not rel.endswith(".py") and bool(LAYER.search(line)) and "옛 " not in line
+    return not rel.endswith(".py") and any(not layer_ok(line, m) for m in LAYER.finditer(line))
 
 
 def gone_hit(rel, line):
@@ -104,6 +112,12 @@ EXEMPT = [
      "은퇴한 끄기 변수 행 — 이름을 남겨 공시한다"),
     ("plugins/quality-gates/README.md", "| `DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC` | 의도 점검 | 은퇴 |",
      "은퇴한 끄기 변수 행(README 「끄는 길」 표) — switches.md 와 같은 바이트다"),
+    ("plugins/spec-distill/references/research-claims.md", "`docs/archive/interview/2026-07-12-project-init-audit-interview.md`",
+     "옛 기록의 실제 파일 경로 — 「옛 기록」 이 경로 앞에 있지만 경로가 길어 층 글자까지 열 글자를 넘는다"),
+    ("plugins/spec-distill/references/roadmap-ontology.md", "`source_interview` → 옛 문서의 에픽 묶음",
+     "옛 머리 키가 가리키는 곳을 적은 표 칸 — 「옛 」 이 그 글자 뒤에 온다"),
+    ("plugins/spec-distill/skills/context-build/SKILL.md", "(옛 기록은 `interview-seed` · `interview-state`)",
+     "옛 종류 글자 둘을 한 괄호에 늘어놓았다 — 둘째 글자는 「옛 」 에서 열 글자를 넘는다"),
 ]
 hits = {}
 exempted = 0
@@ -135,7 +149,7 @@ def stage_hit(rel, line):
 for rel in Path(sys.argv[2]).read_text(encoding="utf-8").split():
     text = (root / rel).read_text(encoding="utf-8")
     for no, line in pieces(rel, text):
-        if not rel.endswith(".py") and LAYER.search(line) and "옛 " in line:
+        if not rel.endswith(".py") and LAYER.search(line) and not layer_hit(rel, line):
             accepted_old += 1
         check(rel, no, line, stage_hit)
     # 지운 의도 점검의 낱말은 날 줄 전부에서 본다 — py 의 이름(import · 호출)과 쉬운 말 규칙 블록도 건너뛰지 않는다
