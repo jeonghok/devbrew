@@ -318,14 +318,17 @@ class TestMigrationRefusalChoices(unittest.TestCase):
 
     def test_step4_canonical_line_has_exception(self):
         step4 = section(self.text, "### Step 4:", "#### 4a:")
-        self.assertIn("바로 쓰기」를 골랐다면 AGENTS.md 를 만들지 않고", step4)
+        # Ruling: 고른 선택지 이름의 「CLAUDE.md 에」 — 표 「잃는 확인 없음」 이 서지 않아 옛 글자를 둔다
+        self.assertIn("「CLAUDE.md 에 바로 쓰기」를 골랐다면 AGENTS.md 를 만들지 않고", step4)
 
     def test_step5_notes_direct_claude_md_write(self):
         step5 = self.text[self.text.index("### Step 5:"):]
-        self.assertIn("바로 썼다면: 관리 절이 CLAUDE.md 에 있다", step5)
+        # Ruling: 조건 파일 「CLAUDE.md 에」 — 표 「잃는 확인 없음」 이 서지 않아 옛 글자를 둔다
+        self.assertIn("CLAUDE.md 에 바로 썼다면: 관리 절이 CLAUDE.md 에 있다", step5)
 
     def test_step5_notes_kept_git_rules(self):
         step5 = self.text[self.text.index("### Step 5:"):]
+        # Ruling: 「git 규칙을 그대로」 를 바꾼 변이는 test_step5_report_names_moved_sections 가 문다 — 짧은 꼴을 둔다
         self.assertIn("뒀다면: 브랜치 전략과 git 규칙 파일은 바꾸지 않았다", step5)
 
     def test_keep_git_choice_outranks_git_workflow_file_clauses(self):
