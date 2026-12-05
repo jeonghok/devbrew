@@ -795,6 +795,8 @@ class ThisRepoBranchStrategyTest(_RepoTestCase):
         self.assertNotEqual(changed, text)
         p = self._rule(changed)
         self.assertFalse(p.match("docs/x"))
+        for ok in ("chore/x", "feature/x", "fix/x"):   # 양성 대조 — 남은 접두는 여전히 받는다
+            self.assertTrue(p.match(ok), ok)
 
     STATE_BRANCH = "conductor/2026-11-14-conductor-context-economy-brief"
 
