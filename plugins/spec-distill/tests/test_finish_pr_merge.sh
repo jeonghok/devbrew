@@ -79,6 +79,10 @@ assert_contains "$AFTER" '**머지 뒤.**' "전제: 「머지 뒤」 블록을 �
 after_has() { assert_contains "$AFTER" "$1" "머지 뒤: ${1}"; }
 after_has '다시 확인 펜스의 `MERGED` 도 같다'
 after_has '같은 턴에 Skill 도구로 지휘자를'                          # 5절 표 2행(AC3)
+after_has '로드맵 절대경로 인자로 부른다.'                            # 같음 — 동사까지 물어 「…부르지 않는다」 로 뒤집으면 깨진다
+after_has '아래 부르지 않는 갈래에 들면 그 갈래가 먼저다'              # 부르는 갈래가 앞서 읽혀도 부르지 않는 갈래가 이긴다(깨지면 겹칠 때 부르는 쪽으로 읽힌다)
+after_has '앞 단계가 들어 있는지는 보지 않는다'                       # AC1 — 머리의 금지 문장(양성 짝: 아래 「압축 꼴」 · 「이어 가는 꼴」 부재)
+after_has '바로 지휘를 시작하지 말라는 다른 말 — 부르지 않는다'        # AC6 셋째 문장 — 머지 묻기의 이름 구절과 따로 「머지 뒤」 갈래를 문다
 after_has '진입 단계를 건너뛰지 않고'
 after_has '「`/new` 후」 면 같은 턴에 지휘자를 부르지 않는다'          # 5절 표 4행(AC4) — 아래 /compact 부재의 양성 짝
 after_has '받지 못했다」 줄이 있으면 부르지 않는다'                   # 5절 표 5행(AC5)
@@ -105,6 +109,7 @@ assert_not_contains "$STEP3" '판결 줄이 이미 있으면 그 판결대로 �
 SKP="$(awk '$0=="`/spec-distill:epic-conductor <roadmap-path>`"{f=1;next} f&&NF{print;exit}' "$RDS")"
 assert_contains "$SKP" '경로에 공백이 있으면 줄을 노출하지 않고' "지휘자 줄 블록: 부르지 못하는 갈래 문장이 그대로다(아래 칸의 양성 짝)"
 assert_contains "$SKP" '원격을 받은 턴에는 이 줄을 보이지 않고' "지휘자 줄 블록: 머지가 확인되고 원격을 받은 턴에는 줄 대신 지휘자를 부른다"
+assert_contains "$SKP" '같은 인자로 지휘자를 부른다 —' "지휘자 줄 블록: 그 턴에는 같은 인자로 지휘자를 «부른다»(동사까지 문다)"
 assert_contains "$SKP" '그 턴에도 부르지 않는다' "지휘자 줄 블록: 경로를 치환하지 못하거나 공백이 있으면 그 턴에도 부르지 않는다"
 # 로드맵 잡기 글에 정본 경로가 없다 — 있으면 채택자 도출이 로드맵 잡기를 채택자로 끌어들인다(양성 짝: 위 AFTER · SKP 단언)
 assert_not_contains "$(cat "$PR")" 'proceed-gate' "pr-merge.md: 정본 파일 경로가 없다"
