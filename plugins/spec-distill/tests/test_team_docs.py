@@ -52,6 +52,7 @@ class TeamFilesDoc(unittest.TestCase):   # R1 AC26
     def test_notice_not_enforcement_lives_here(self):   # D2.19
         sentence = "역할 문서는 알림이고 지킬 파일 셋은 결과를 받을 때 스크립트가 거절한다"
         self.assertIn(sentence, DOC.read_text(encoding="utf-8"))
+        self.assertIn(sentence, (PLUGIN / "README.md").read_text(encoding="utf-8"))   # Ruling: README 절반은 남김 — 이 PR 의 설계 AC8 이 README 의 같은 문장을 고쳤고 README 쪽을 무는 다른 단언이 없다(합치기 담당자 판정 — 리더 확인 전)
 
     def test_one_plan_per_branch_and_exit_codes(self):
         text = DOC.read_text(encoding="utf-8")
