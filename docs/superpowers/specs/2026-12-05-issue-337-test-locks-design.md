@@ -82,7 +82,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 
 | 항목 | 자리 | 지금의 빈틈(재현) | 고치는 꼴 | 보안 |
 |---|---|---|---|---|
-| 266-6 | 같은 파일 `:223-225` | 세 파일을 통째로 이어 부분 문자열을 찾는다 — 문장을 다른 문단으로 옮겨도 통과 | `plugin-audit` SKILL 은 그 문장이 든 걸음 줄로 좁힌다. README 둘의 확인은 지운다(§3 승인 표) | — |
+| 266-6 | `plugins/quality-gates/tests/test_governance_no_capability_caps.sh:223-225` | 세 파일을 통째로 이어 부분 문자열을 찾는다 — 문장을 다른 문단으로 옮겨도 통과 | `plugin-audit` SKILL 은 그 문장이 든 걸음 줄로 좁힌다. README 둘의 확인은 지운다(§3 승인 표) | — |
 | 266-8 | `plugins/project-init/tests/test_post_tool_use.py:792-797` | `docs` 를 뺀 규칙이 아무 접두도 받지 않게 돼도 통과 | 같은 시험에 다른 접두(`chore/x` 등)가 여전히 받아진다는 양성 대조를 더한다 | — |
 | 266-16 | `plugins/spec-distill/tests/test_conductor_e2e.sh:57` | 종료 코드 2 만 본다 — 다른 까닭의 2 도 통과 | 지운다(§3 승인 표) — 사유까지 무는 확인이 따로 있다 | — |
 | 268-5b | `plugins/spec-distill/tests/test_resume_candidate_names.sh:36` | 루트 글자 검사(`_UNSAFE_ROOT_CHARS`)를 지워도 통과 — 루트에 위험 글자가 든 입력 · 이름에 줄바꿈이 든 후보가 없다 | 그 두 입력의 케이스를 더한다 | 든다 |
