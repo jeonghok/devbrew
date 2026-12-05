@@ -7,6 +7,7 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_m
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -275,6 +276,15 @@ class FillTargetArgs(FillRepo):
         rc, out, err = self.fill("--via", "session", target=("--job", "J1", "--plan", "3"))
         self.assertEqual(rc, 0, out + err)
         self.assertEqual(self.sent(out), self.relay / "merge-prep-J1-plan3-1.md")
+
+    def test_filled_text_tells_the_worker_the_head_value_check_compares(self):
+        """담당자가 결과 머리 `- PR:` 에 쓸 값으로 채운 글이 알리는 것이 `check` 가 견주는 값(`CheckRepo.HEAD` 의 글자)과 같다."""
+        for layout, target, want in ((OLD_LAYOUT, ("--pr", "7"), "#7"), (TEAM_LAYOUT, ("--job", "J1", "--plan", "2"), "J1 계획 2")):
+            self.roadmap.write_text(layout, encoding="utf-8")
+            rc, out, err = self.fill("--via", "session", target=target)
+            self.assertEqual(rc, 0, out + err)
+            told = re.findall(r"`- PR:` 값은 `([^`]*)` 이다", self.sent(out).read_text(encoding="utf-8"))
+            self.assertEqual(told, [want], (layout, told))
 
     def test_old_takes_pr(self):
         self.roadmap.write_text(OLD_LAYOUT, encoding="utf-8")
