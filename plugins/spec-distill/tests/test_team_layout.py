@@ -45,6 +45,11 @@ class Paths(unittest.TestCase):
         self.assertEqual(L.team_from_roadmap(D, D + "2026-a/roadmap.md"), L.Team(D, "2026-a"))
         for bad in (D + "2026-a/other.md", D + "a/b/roadmap.md", "elsewhere/2026-a/roadmap.md", D + "worker/roadmap.md"):
             self.assertRaises(ValueError, L.team_from_roadmap, D, bad)
+        for bad in ("..", "."):
+            with self.assertRaises(ValueError):
+                L.team_from_roadmap(D, D + bad + "/roadmap.md")
+        self.assertIsNotNone(L.team_name_problem(".."))
+        self.assertIsNone(L.team_name_problem("x"))
 
 
 class Names(unittest.TestCase):

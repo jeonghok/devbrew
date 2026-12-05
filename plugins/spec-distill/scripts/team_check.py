@@ -46,10 +46,24 @@ def show(top, commit: str, rel: str):
     return out if rc == 0 else None
 
 
+def show_filtered(top, commit: str, rel: str):
+    """그 커밋의 파일 바이트를 작업 트리로 내릴 때의 변환(줄바꿈 등)을 거쳐. 그 커밋이나 파일이 없으면 None."""
+    rc, out = git_bytes(top, "cat-file", "--filters", "%s:%s" % (commit, rel))
+    return out if rc == 0 else None
+
+
+COMMIT_RE = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")   # 커밋 번호 꼴(sha1 40자 · sha256 64자)
+
+
+def appended_only(old: bytes, new: bytes) -> bool:
+    """new 가 old 에 덧붙이기만 한 바이트인가 — old 가 new 의 앞머리다."""
+    return new.startswith(old)
+
+
 def _commit_of(top, ref: str):
     rc, out = git_bytes(top, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
     sha = out.decode("utf-8", "replace").strip()
-    return sha if rc == 0 and re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", sha) else None
+    return sha if rc == 0 and COMMIT_RE.fullmatch(sha) else None
 
 
 def is_ancestor(top, commit: str, of: Optional[str]) -> bool:
@@ -66,9 +80,36 @@ def _has_path(top, commit: str, rel: str) -> bool:
     return rc == 0
 
 
+def _has_file(top, commit: str, rel: str) -> bool:
+    """그 커밋의 그 경로가 파일(blob)이다 — 같은 이름의 폴더는 아니다."""
+    rc, out = git_bytes(top, "cat-file", "-t", "%s:%s" % (commit, rel))
+    return rc == 0 and out.strip() == b"blob"
+
+
+def _is_shallow(top) -> bool:
+    """얕은 복제다 — 이력이 잘려 있어 「이력에 없다」 를 믿을 수 없다."""
+    rc, out = git_bytes(top, "rev-parse", "--is-shallow-repository")
+    return rc == 0 and out.decode("utf-8", "replace").strip() == "true"
+
+
 def _span(data: bytes, s) -> bytes:
     """구간 s 의 출처 줄 범위(first–last)를 data 에서 잘라 이은 바이트 — 「같은 줄」 의 뜻."""
     return b"".join(F.byte_lines(data)[s.first - 1:s.last])
+
+
+def _history_match(top, commit: str, s, brief_rel) -> Optional[str]:
+    """기준 이력에서 s.source 의 판을 새것부터 읽어 같은 줄이 사본(s.body)과 바이트로 같고 출처 문제가 없는 첫 커밋. 없거나 git 이 실패하면 None.
+    git 출력은 믿지 않는다 — 서명 줄이 섞이지 않게 하고(--no-show-signature), 커밋 번호 꼴이고 기준의 조상인 줄만 읽는다."""
+    rc, out = git_bytes(top, "log", "--format=%H", "--no-show-signature", "--full-history", commit, "--", ":(literal)" + s.source)
+    if rc != 0:
+        return None
+    for line in out.decode("utf-8", "replace").split("\n"):
+        if not COMMIT_RE.fullmatch(line) or not is_ancestor(top, line, commit):
+            continue
+        blob = show(top, line, s.source)
+        if blob is not None and _span(blob, s) == s.body and source_problem(s.source, brief_rel, blob) is None:
+            return line
+    return None
 
 
 # 출처 커밋에서 파일을 읽지 못한 사정마다의 말 — [0] 기준과 같음(알림) · [1] 기준과 다름 · 기준에 없음 · 기준에서 못 읽음 · [2] 기준 모름
@@ -78,8 +119,16 @@ _SRC_BROKEN = ("에서 그 파일을 읽지 못해", "에서 그 파일을 읽�
 _SRC_FOREIGN = ("가 기준 · HEAD 의 조상이 아니어서", "가 기준 · HEAD 의 조상이 아니고", "가 기준 · HEAD 의 조상이 아니다")  # 읽히나 기준 · HEAD 밖
 
 # 원자료 사본 구간의 출처가 될 수 있는 파일 — 로드맵 source_brief · 그 audit · framing audit(머리 type 이 FRAMING_TYPE · 옛 기록은 옛 글자)
+DEFAULT_UNKNOWN = ("%s: 기본 브랜치(%s)를 몰라 덧붙이기 검사를 하지 못했다 — `--base <ref>` 로 기준을 주거나 "
+                   "`git remote set-head origin -a` 로 기본 브랜치를 정한다")
+BASE_UNREAD = "%s: 기준 %s 의 사본을 읽지 못했다"
+GIVEN_BASE = "알림: 기준 %s 는 사람이 준 것이다 — 원자료 출처 검사는 그 기준만큼만 믿을 수 있다"
 FRAMING_TYPE = legacy_names.INTENT_SEED_AUDIT
-SOURCE_NOT_ALLOWED = "출처가 로드맵 source_brief(%s) · 그 audit · framing audit 가운데 하나가 아니다"
+SOURCE_NOT_ALLOWED = ("출처가 로드맵 source_brief(%s) · 그 audit · framing audit 가운데 하나가 아니다"
+                      " — team 로드맵의 결과물(brief)은 옮기지 않는다(옮겼으면 그 경로로 되돌린다)")
+GONE_FRAMING = ("출처 %s 가 지금 HEAD 에 없고 출처 커밋 %s 가 기준 %s 의 조상이 아니다 — 같은 브랜치에서 넣었다 지운 기록은 출처로 받지 않는다. "
+                "기록을 되살리거나 기본 브랜치에 먼저 머지한다")
+HISTORY_SHALLOW = "얕은 복제라 기준 %s 의 이력을 읽을 수 없어 출처 커밋 %s 가 기준의 조상인지 보지 못했다"
 
 
 def audit_of(brief_rel: str) -> Optional[str]:
@@ -285,8 +334,20 @@ def check_tree(top: Path, team, base=None) -> tuple:
             problem = source_problem(s.source, brief_rel, blob)
             if problem:
                 errors.append("%s: %s" % (where, problem))
-            elif _span(blob, s) != s.body:
-                errors.append("%s: 출처의 그 줄들과 바이트가 다르다" % where)
+            else:
+                if s.source not in (brief_rel, audit_of(brief_rel) if brief_rel else None) and not _has_file(top, head, s.source):
+                    # framing 꼴로 받은 구간 — 지금 HEAD 에 없으면 출처 커밋이 기준의 조상이어야 한다
+                    if commit is None:
+                        unknown.append("%s: 기준(%s)을 몰라 출처 커밋 %s 가 기준의 조상인지 보지 못했다" % (where, ref, s.commit[:12]))
+                        continue
+                    if _is_shallow(top):
+                        unknown.append("%s: %s" % (where, HISTORY_SHALLOW % (ref, s.commit[:12])))
+                        continue
+                    if not is_ancestor(top, s.commit, commit):
+                        errors.append("%s: %s" % (where, GONE_FRAMING % (s.source, s.commit[:12], ref)))
+                        continue
+                if _span(blob, s) != s.body:
+                    errors.append("%s: 출처의 그 줄들과 바이트가 다르다" % where)
             continue
         lead = "%s: 출처 커밋 %s" % (where, s.commit[:12])
         if blob is not None:
@@ -312,17 +373,28 @@ def check_tree(top: Path, team, base=None) -> tuple:
         elif _span(at_base, s) == s.body:
             notes.append("%s %s 기준 %s 의 같은 줄과 견줬다 — 같다" % (lead, say[0], ref))
         else:
-            unknown.append("%s %s 기준 %s 의 같은 줄과도 다르다"
-                           " — 사본이 틀렸는지 출처가 그 뒤 고쳐졌는지 알 수 없다" % (lead, say[1], ref))
+            hit = _history_match(top, commit, s, brief_rel)
+            if hit:
+                notes.append("알림: %s %s 기준 %s 의 같은 줄과는 다르나 기준 이력의 커밋 %s 의 같은 줄과 같다" % (lead, say[0], ref, hit[:12]))
+            else:
+                unknown.append("%s %s 기준 %s 의 같은 줄과도 다르다"
+                               " — 사본이 틀렸는지 출처가 그 뒤 고쳐졌는지 알 수 없다"
+                               " — 그 줄이 사본 그대로인 커밋이 있으면 `--base <그 커밋>` 으로 다시 검사한다" % (lead, say[1], ref))
 
     # 9. 덧붙이기만 — 기준 커밋의 사본이 지금 사본의 앞머리다
     if commit is None and base:
         unknown.append("%s: 기준 %s 를 읽지 못했다" % (team.original, base))
     elif commit is None:
-        notes.append("%s: 기본 브랜치(%s)를 몰라 덧붙이기 검사를 건너뛰었다" % (team.original, ref))
+        unknown.append(DEFAULT_UNKNOWN % (team.original, ref))
     else:
         old = show(top, commit, team.original)
-        if old is not None and original is not None and not original.startswith(old):
+        if old is None and _has_path(top, commit, team.original):
+            unknown.append(BASE_UNREAD % (team.original, ref))
+        if base:
+            default = _commit_of(top, M.DEFAULT_REF)
+            if default is None or default != commit:
+                notes.append(GIVEN_BASE % base)
+        if old is not None and original is not None and not appended_only(old, original):
             errors.append("%s: 기준 %s 의 사본에서 앞 줄을 바꾸거나 지웠다 — 원자료 사본은 덧붙이기만 받는다" % (team.original, ref))
     return errors, unknown, notes
 
