@@ -13,7 +13,7 @@ allowed-tools:
 
 # epic-conductor — 로드맵 지휘
 
-지휘의 걸음은 차례(`${CLAUDE_PLUGIN_ROOT}/references/conducting.md`)와 그 걸음 지시서가 담는다 — 이 본문은 진입 · 규모 공시 · 차례 · 통합 리뷰어와 옮김 대조의 dispatch 자리만 둔다.
+지휘의 걸음은 차례(`${CLAUDE_PLUGIN_ROOT}/references/conducting.md`)와 그 걸음 지시서가 담는다 — 이 본문은 진입 · 규모 공시 · 차례 · 통합 리뷰어 자리를 가리키는 절 · 옮김 대조의 dispatch 자리만 둔다.
 
 !`python3 "${CLAUDE_SKILL_DIR}/../../scripts/entry_preflight.py" spec-distill epic-conductor`
 
