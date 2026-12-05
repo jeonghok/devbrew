@@ -133,6 +133,8 @@ class FillTests(FillRepo):
         rc, out, err = self.fill("--via", "session")
         self.assertEqual(rc, 0, err)
         self.assertIn("(값 없음 — 모델 칸을 빼 세션 모델로 간다)", self.sent(out).read_text(encoding="utf-8"))
+        self.assertIn("리뷰 모델 — ", out)
+        self.assertIn(M.MODEL_NOTICE_ABSENT, out.splitlines())   # 리더가 글을 읽지 않으니 표준 출력이 알린다
 
     def test_fill_review_model_unreadable(self):
         rc, out, err = self.fill("--via", "session")   # origin 이 없어 해결자가 기본 브랜치를 모른다(종료 코드 3)
@@ -141,6 +143,12 @@ class FillTests(FillRepo):
         self.assertIn("(설정을 읽지 못함 — ", text)
         self.assertIn(" — 모델 칸을 빼 세션 모델로 간다)", text)
         self.assertNotIn(M.MODEL_ABSENT, text)
+        self.assertIn("리뷰 모델 — ", out)
+        notice = [ln for ln in out.splitlines() if ln.startswith("리뷰 모델 — ")]
+        self.assertEqual(len(notice), 1, out)
+        self.assertTrue(notice[0].startswith("리뷰 모델 — 설정을 읽지 못함: "), out)
+        self.assertTrue(notice[0].endswith(" · 통합 리뷰어는 세션 모델로 간다"), out)
+        self.assertNotIn(M.MODEL_NOTICE_ABSENT, out)
 
     def test_fill_mode_picks_one_block(self):
         rc, out, err = self.fill("--via", "session", "--mode", "recheck")
@@ -235,7 +243,7 @@ class TeamLayout(FillRepo):
         self.assertNotIn("{{", text)
 
     def test_team_format_sentences_are_pinned(self):
-        for want in ("지적을 고치지 않는다", "리더가 쓴다", "`- 쓴 절:` 은 `%s`" % M.NO_PR_BODY):
+        for want in ("지적 · 새 실패를 고치지 않는다", "리더가 쓴다", "`- 쓴 절:` 은 `%s`" % M.NO_PR_BODY):
             self.assertIn(want, M.FORMAT_TEAM)
         rc, out, err = self.fill("--via", "session", "--mode", "recheck")
         self.assertEqual(rc, 0, out + err)
@@ -359,6 +367,8 @@ class ReviewModelPresent(FillRepo):
         text = self.sent(out).read_text(encoding="utf-8")
         self.assertIn("리뷰 모델(리더가 해결자에서 읽은 값): opus", text)
         self.assertNotIn(M.MODEL_ABSENT, text)
+        self.assertNotIn("리뷰 모델 — ", out)   # 짝 — 값을 읽었으면 알릴 줄이 없다
+        self.assertEqual(len(out.splitlines()), 3, out)
 
 
 class Paths(FillRepo):
@@ -531,8 +541,24 @@ class CheckTests(CheckRepo):
         rc, out, err = self.check()
         self.assertEqual(rc, 0, out + err)
         self.assertEqual(out.splitlines()[0], "머지 준비 결과 대조: 받음 — %s" % self.result)
+        self.assertEqual(out.splitlines()[1], M.WORKER_FILES)   # 받음 바로 다음 줄 — 담당자가 쓴 파일끼리 견줬다는 것
         self.assertNotIn("기준선에도 있는 실패", out)
         self.assertIn("pr view 7", self.gh_calls())
+
+    def test_accepted_output_says_the_sources_were_written_by_the_worker(self):
+        for want in ("스위트 출력 파일과 리뷰어 원문 파일은 담당자가 쓴 것이다", "스위트를 다시 돌리지 않았고",
+                     "리뷰어가 돌았는지도 확인하지 못한다", "담당자가 적은 것으로 보인다"):
+            self.assertIn(want, M.WORKER_FILES)
+        self.write_suite(["- 양쪽 다 있는 실패 1개: a"], "판정: 새 실패 없음", baseline="a")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        lines = out.splitlines()
+        self.assertEqual(lines[1], M.WORKER_FILES)   # 담당자 파일에서 온 줄(기준선 실패)보다 앞에 온다
+        self.assertLess(lines.index(M.WORKER_FILES), next(i for i, ln in enumerate(lines) if ln.startswith("기준선에도 있는 실패")))
+        self.review.unlink()   # 짝 — 받지 않을 때는 그 줄을 내지 않는다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertNotIn(M.WORKER_FILES, out)
 
     def test_head_line_tails_of_merge_check_are_accepted(self):
         self.assertEqual(sorted(merge_check.HEAD_TAILS), ["detected", "full", "listed", "skipped"])
@@ -777,6 +803,46 @@ class CheckTests(CheckRepo):
         self.write_all(review=valid)   # 짝 — 글자가 없으면 받는다
         rc, out, err = self.check()
         self.assertEqual(rc, 0, out + err)
+
+    def test_reviewer_down_quoted_in_findings_is_not_down(self):
+        """지적을 옮겨 적는 소절 안 · 펜스 안의 글자는 리뷰어가 돌지 못했다는 말이 아니다 — 받는다."""
+        valid = "- 리뷰어 원문: %s\n" % self.review
+        text = self.result.read_text(encoding="utf-8")
+        quotes = (("이 PR 이 고침 · 대시 꼴", "### 이 PR 이 고침\n", "- 「- %s:」 줄을 여러 원문으로 쓰게 한다\n"),
+                  ("이 PR 이 고침 · 키 꼴", "### 이 PR 이 고침\n", "- %s: 사용 한도 — 이 글자를 인용한 지적\n"),
+                  ("뒤 에픽이 고침 · 맨 글", "### 뒤 에픽이 고침\n", "%s 를 고친다\n"))
+        for label, head, body in quotes:
+            self.write_all(review=valid)
+            text = self.result.read_text(encoding="utf-8")
+            self.result.write_text(text.replace(head, head + body % M.REVIEWER_DOWN, 1), encoding="utf-8")
+            rc, out, err = self.check()
+            self.assertEqual(rc, 0, (label, out + err))
+        fenced = valid + "```text\n- %s: 사용 한도\n```\n" % M.REVIEWER_DOWN   # 소절 앞이어도 펜스 안은 예시다
+        self.write_all(review=fenced)
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+
+    def test_reviewer_down_before_subsections_is_still_refused(self):
+        """소절 앞 · 펜스 밖이면 어떤 꼴이든 거절 — 펜스 안의 `### ` 줄은 소절 머리가 아니다."""
+        valid = "- 리뷰어 원문: %s\n" % self.review
+        cases = (("키 꼴", valid + "- %s: 사용 한도\n"), ("대시 꼴", valid + "- %s — 사용 한도\n"),
+                 ("인용 꼴", valid + "리뷰는 「%s」 — 사용 한도\n"),
+                 ("펜스 안 소절 머리 뒤", valid + "```text\n### 이 PR 이 고침\n```\n- %s: 사용 한도\n"))
+        for label, review in cases:
+            self.write_all(review=review % M.REVIEWER_DOWN)
+            rc, out, err = self.check()
+            self.assertEqual(rc, 1, (label, out + err))
+            self.assertTrue(any(ln.startswith("- 통합 리뷰: ") and "받지 않는다" in ln for ln in out.splitlines()), (label, out))
+
+    def test_reviewer_down_in_subsection_without_evidence_is_refused(self):
+        """소절 안에 적은 돌지 못함은 거절 사유로 세지 않지만 — 원문 줄이 없으면 근거 없음으로 받지 않는다."""
+        self.write_all(review="")
+        text = self.result.read_text(encoding="utf-8")
+        self.result.write_text(text.replace("### 이 PR 이 고침\n", "### 이 PR 이 고침\n- %s: 사용 한도\n" % M.REVIEWER_DOWN, 1),
+                               encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any("리뷰가 돌았다는 근거가 없다" in ln for ln in out.splitlines()), out)
 
     def test_reviewer_down_with_value_none_is_not_down(self):
         valid = "- 리뷰어 원문: %s\n" % self.review
@@ -1056,6 +1122,21 @@ def step5_escape_problems(text: str):
     return bad
 
 
+TEAM_NO_FIX = "형식이 team 이면 고치지 않고 원인만 `- 원인과 고친 커밋:` 에 적은 뒤"
+
+
+def team_no_fix_problems(text: str):
+    """틀의 「맡는 일 — 처음」 1 과 「다시 대조」 2 의 새 실패 문장이 team 형식 예외를 같은 줄에 싣는지 — 없으면 team 담당자가
+    새 실패를 고쳐 올려 반려와 다음 구현 걸음을 건너뛴다(설계 §4.1 team 문단)."""
+    sections = M.parse_template(text).sections
+    bad = []
+    for block in (M.S_FIRST, M.S_RECHECK):
+        lines = [ln for ln in sections.get(block, "").split("\n") if "종료 코드 1(새 실패)" in ln]
+        if len(lines) != 1 or TEAM_NO_FIX not in lines[0]:
+            bad.append(block)
+    return bad
+
+
 TEAM_FORM = "team 형식은 `--pr <번호>` 대신 `--job <과제> --plan <n>`"
 
 
@@ -1124,6 +1205,31 @@ class DocLocks(unittest.TestCase):
         failed = text.replace("뿐이면 돌려보내지 않고 반려로 다룬다", "뿐이면 돌려보낸다")   # 양성 짝 — 새 실패 문장이 사라진 문서를 잡는다
         self.assertNotEqual(failed, text)
         self.assertEqual(step5_escape_problems(failed), ["새 실패 반려 길 없음"])
+
+    def test_new_failure_steps_say_team_does_not_fix(self):
+        tpl = doc("skills/epic-conductor/references/merge-prep.md")
+        self.assertEqual(team_no_fix_problems(tpl), [])
+        for block, old in ((M.S_FIRST, "고치거나 이유를 적는다 — 원인과 고친 커밋은 `- 원인과 고친 커밋:` 에. "),
+                           (M.S_RECHECK, "고쳤으면 올린 뒤 다시 대조한다")):
+            body = M.parse_template(tpl).sections[block]
+            line = next(ln for ln in body.split("\n") if "종료 코드 1(새 실패)" in ln)
+            gone = tpl.replace(line, line.replace(TEAM_NO_FIX, ""), 1)   # 양성 짝 — 그 자리에서만 지운 틀을 잡는다
+            self.assertNotEqual(gone, tpl, block)
+            self.assertEqual(team_no_fix_problems(gone), [block])
+            self.assertIn(old, line, block)
+        moved = tpl.replace(TEAM_NO_FIX, "", 1) + "\n" + TEAM_NO_FIX + "\n"   # 양성 짝 — 틀 밖 자리로 옮긴 글은 세지 않는다
+        self.assertEqual(team_no_fix_problems(moved), [M.S_FIRST])
+
+    def test_step5_shows_review_model_notice(self):
+        text = doc("references/conducting-step-5.md")
+        line = next(ln for ln in text.split("\n") if "merge_prep.py fill" in ln)
+        self.assertIn("`리뷰 모델 — ` 으로 시작하는 줄을 내면 그 줄을 그대로 사용자에게 보인다", line)
+
+    def test_step5_says_worker_files_are_worker_written(self):
+        text = doc("references/conducting-step-5.md")
+        line = next(ln for ln in text.split("\n") if "merge_prep.py check" in ln)
+        self.assertIn("스위트 출력 파일과 리뷰어 원문 파일도 담당자가 쓴 것이라", line)
+        self.assertIn("판정 · 실패 이름 · 리뷰 지적은 담당자가 적은 것으로 보인다", line)
 
     def test_step5_leader_opened_pr_not_sent_by_default(self):
         self.assertTrue("기본으로 보내지 않는다" in doc("references/conducting-step-5.md"))
