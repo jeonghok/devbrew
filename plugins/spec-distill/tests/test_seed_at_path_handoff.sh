@@ -232,7 +232,7 @@ assert_contains "$g2" '명령 노출 뒤 조기 진행 금지 (AC19)' "§2: 가�
 assert_not_contains "$g2" 'cross-compact' "§2: 가드 2 의 옛 이름이 없다 (양성 짝: 위 단언)"
 assert_contains "$g2" '**명령을 노출하면 그 턴은 거기서 종료(STOP)한다.**' "AC4: 가드 2 — 명령 노출 → 턴 종료"
 assert_contains "$g2" '기타 칸 「`/new` 후」 를 고르면' "AC1(next-session): 가드 2 — 대상은 기타 칸 「/new 후」"
-assert_contains "$g2" '「`/new` 후」 하나에만 선다' "AC8: 가드 2 는 기타 칸 「/new 후」 하나에만 선다"
+assert_contains "$g2" '이 가드는 이어 가는 게이트의 기타 칸 「`/new` 후」 와 로드맵 잡기가 머지 뒤 기타 칸 「`/new` 후」 로 보이는 두 줄에 선다.' "AC8: 가드 2 는 기타 칸 「/new 후」 두 자리(이어 가는 게이트 · 로드맵 잡기 머지 뒤)에만 선다"
 assert_not_contains "$g2" '/compact' "AC1(next-session): 가드 2 에 /compact 가 없다 (양성 짝: 위 단언)"
 assert_not_contains "$g2" '바로 진행' "AC1(next-session): 가드 2 에 「바로 진행」이 없다"
 assert_not_contains "$g2" '명시적 예외' "AC1(next-session): 가드 2 의 정지 요건에 예외가 없다"

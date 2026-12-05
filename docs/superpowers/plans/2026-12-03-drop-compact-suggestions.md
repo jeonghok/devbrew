@@ -18,7 +18,7 @@
 - 기타 칸: 「`/new` 후」 는 남는다(고유 단계 → `/new` 와 다음 세션 줄 두 줄 · 따로 입력 안내 · 위치 → 턴 종료, 가드 2). 「여기서 계속」 은 「이어서」 로 읽는다. 맥락 압축을 뜻하는 말은 불분명한 말로 보고 다시 묻는다 — 이 규칙 문장에 슬래시 명령 글자를 쓰지 않는다.
 - 가드 2 새 이름: 「명령 노출 뒤 조기 진행 금지」. 앵커 번호 AC19 는 그대로.
 - 남기는 회복 규칙: 「압축이나 비우기 뒤에는 읽은 것으로 치지 않는다」 · 「압축 뒤 다시 부른 경우」 · 「끊김 · 압축 뒤」. intent-sync 의 seed 「압축」(`references/compression.md`)은 손대지 않는다.
-- 판: spec-distill minor 올림(머지 시점 기본 브랜치 판 기준 — 계획을 쓸 때 12.1.1 → 12.2.0, 머지 직전 기본 브랜치 12.3.0 → 12.4.0). `shared/docreview/references/reviewing-document.md` 를 싣는 플러그인은 spec-distill 하나뿐이다(2026-12-03 `git ls-files -s` 실측) — 다른 플러그인 판은 올리지 않는다.
+- 판: spec-distill minor 올림(머지 시점 기본 브랜치 판 기준 — 계획을 쓸 때 12.1.1 → 12.2.0, 머지 직전 기본 브랜치 12.4.0 → 12.5.0). `shared/docreview/references/reviewing-document.md` 를 싣는 플러그인은 spec-distill 하나뿐이다(2026-12-03 `git ls-files -s` 실측) — 다른 플러그인 판은 올리지 않는다.
 - 사람에게 쓰는 글: 추천은 첫 자리 + 「(권장)」, 설명은 「얻음 · 내줌」(`shared/style/plain-language.md`).
 - 테스트: `docs/testing.md`. 사라지는 동작을 무는 확인은 지우지 않고 부재 확인으로 뒤집고 양성 짝을 둔다. 확인을 지워야 하면 멈추고 「지우기 · 합치기 · 줄이기」 표로 사용자 승인을 받는다.
 - 커밋: Conventional Commits, 설명은 한국어(`fix(spec-distill): …`), 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
