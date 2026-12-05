@@ -40,6 +40,7 @@ class SkillTextTest(unittest.TestCase):
         block = gate_block(self.body)
         self.assertIn("reason: ${skip_reason", block)
         self.assertIn("codex 독립 감사를 건너뛰었다", block)
+        self.assertIn("모델 다양성 없음", block)
         self.assertNotIn("co-audit SKIPPED", block, "옛 영어 건너뜀 줄이 남았다")
 
     def test_pointer_quote_matches_the_render_banner(self):
