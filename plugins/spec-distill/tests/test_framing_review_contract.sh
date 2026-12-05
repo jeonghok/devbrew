@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/references/docreview-profiles/seed.md plugins/spec-distill/scripts/seed_review_log.py shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py plugins/spec-distill/scripts/seed_edit_screen.py shared/tests/fixtures/ask-sites.tsv
+# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/references/docreview-profiles/seed.md plugins/spec-distill/scripts/seed_review_log.py shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py plugins/spec-distill/scripts/seed_edit_screen.py shared/tests/fixtures/ask-sites.tsv plugins/spec-distill/README.md
 #
 # intent-sync SKILL 의 **계약** 락 — 설계 2026-09-16-framing-intent-drift 의 AC 중 SKILL 문면과
 # 배선으로 재는 것(AC1 · AC3b · AC3d · AC4 · AC6 · AC12 · AC13 배선).
@@ -14,7 +14,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   for f in plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md \
            plugins/spec-distill/references/docreview-profiles/seed.md plugins/spec-distill/scripts/seed_review_log.py \
            shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py \
-           plugins/spec-distill/scripts/seed_edit_screen.py shared/tests/fixtures/ask-sites.tsv; do
+           plugins/spec-distill/scripts/seed_edit_screen.py shared/tests/fixtures/ask-sites.tsv plugins/spec-distill/README.md; do
     echo "$f"
   done
   exit 0
@@ -620,21 +620,34 @@ out_i1="$(coldx "$T/marks_final.sh" STATE_DIR="$T/gc/gone1" SEED_ABS="$T/gc/seed
 assert_contains "$out_i1" "marks_rc=0" "I2 검사 1: 엔진 자리가 사라져도 표시 검사는 실제 결과(근거 있는 표시 → 0)를 낸다"
 assert_not_contains "$(cat "$T/marks_final.sh.err")" "근거 없는" "I2 검사 1: 빈 목록으로 «근거 없는 표시» 를 내지 않는다"
 [ -d "$T/gc/gone1" ] && ok "I2 검사 1: 사라진 엔진 자리를 다시 만든다" || no "I2 검사 1: 사라진 엔진 자리를 다시 만들지 않았다"
-# (ii) 엔진 원장 없음 + audit ## 6 에 drop 줄 없음 — 라운드가 시작되지 않은 세션
+# (ii) 엔진 원장 없음 + audit ## 6 에 drop 줄 없음 — 라운드가 시작되지 않은 세션(seed 직후 펜스가 기준 사본은 떴다)
 mkdir -p "$T/nl/state"
 cp "$ROOT/plugins/spec-distill/templates/interview-seed-audit-template.md" "$T/nl/a.audit.md"
-out_ii="$(coldx "$T/final_drops.sh" STATE_DIR="$T/nl/state" AUDIT_ABS="$T/nl/a.audit.md")"
+cp "$T/gc/seed.md" "$T/nl/state/seed-baseline.md"
+out_ii="$(coldx "$T/final_drops.sh" STATE_DIR="$T/nl/state" SEED_BASE="$T/nl/state/seed-baseline.md" AUDIT_ABS="$T/nl/a.audit.md")"
 assert_contains "$out_ii" "final_drops_rc=0" "I1 검사 2: 라운드가 시작되지 않은 세션도 확정 게이트에 닿는다"
 assert_contains "$(cat "$T/final_drops.sh.err")" "엔진 원장 없음" "I1 검사 2: 엔진 원장 없이 audit ## 6 으로 대조했다고 밝힌다"
-# (iii) 엔진 원장 없음(세션 정리로 자리째 걷힘) + 문구가 빈 엔진 drop 줄
-mkdir -p "$T/gcd"
+# (iii) 엔진 원장 없음(원장 파일이 걷힘 · 기준 사본은 남음) + 문구가 빈 엔진 drop 줄
+mkdir -p "$T/gcd/state"
+cp "$T/gc/seed.md" "$T/gcd/state/seed-baseline.md"
 cp "$ROOT/plugins/spec-distill/templates/interview-seed-audit-template.md" "$T/gcd/a.audit.md"
 printf -- '- D1.1 · r1 · drop · ffff0001#r1.1 · "" — GC_DROP 요약\n' >> "$T/gcd/a.audit.md"
-out_iii="$(coldx "$T/final_drops.sh" STATE_DIR="$T/gcd/gone" AUDIT_ABS="$T/gcd/a.audit.md")"
+out_iii="$(coldx "$T/final_drops.sh" STATE_DIR="$T/gcd/state" SEED_BASE="$T/gcd/state/seed-baseline.md" AUDIT_ABS="$T/gcd/a.audit.md")"
 assert_contains "$out_iii" "final_drops_rc=1" "I1 검사 2: 엔진 원장이 걷혀도 audit 에 기록된 문구 없는 drop 은 막는다"
 printf 'GC_USER_REFUSE\n' > "$T/gcd/said-refuse.txt"
 python3 "$S/seed_review_log.py" log "$T/gcd/a.audit.md" --kind 거부 --round 1 --target "ffff0001#r1.1" --quote-file "$T/gcd/said-refuse.txt" --note "다시 물어 받은 문구" >/dev/null
-assert_contains "$(coldx "$T/final_drops.sh" STATE_DIR="$T/gcd/gone" AUDIT_ABS="$T/gcd/a.audit.md")" "final_drops_rc=0" "I1 검사 2 양성 대조: 같은 항목에 거부 줄을 채우면 통과한다"
+assert_contains "$(coldx "$T/final_drops.sh" STATE_DIR="$T/gcd/state" SEED_BASE="$T/gcd/state/seed-baseline.md" AUDIT_ABS="$T/gcd/a.audit.md")" "final_drops_rc=0" "I1 검사 2 양성 대조: 같은 항목에 거부 줄을 채우면 통과한다"
+# (v) 엔진 원장도 기준 사본도 없다 — seed 리뷰를 거치지 않은 seed(원장 자리를 거부했다가 링크를 걷고 「## 상태」 만 다시 돈 세션 · 자리째 걷힌 세션).
+#     audit 대조만으로 열지 않는다 — «검사 불가»(rc 2)로 막고 seed 직후 펜스와 리뷰 라운드로 돌려보낸다.
+mkdir -p "$T/nb/state"
+cp "$ROOT/plugins/spec-distill/templates/interview-seed-audit-template.md" "$T/nb/a.audit.md"
+out_v="$(coldx "$T/final_drops.sh" STATE_DIR="$T/nb/state" SEED_BASE="$T/nb/state/seed-baseline.md" AUDIT_ABS="$T/nb/a.audit.md")"
+assert_contains "$out_v" "final_drops_rc=2" "검사 2: 엔진 원장도 기준 사본도 없으면 audit 대조로 열지 않고 «검사 불가»(rc 2)"
+assert_contains "$(cat "$T/final_drops.sh.err")" "기준 사본" "검사 2: 기준 사본이 없어 막았다고 밝힌다"
+assert_contains "$(cat "$T/final_drops.sh.err")" "리뷰 라운드" "검사 2: 푸는 길(seed 직후 펜스 · 리뷰 라운드)을 댄다"
+assert_not_contains "$(cat "$T/final_drops.sh.err")" "엔진 원장 없음 — audit" "검사 2: 기준 사본이 없으면 audit 대조를 돌지 않는다"
+assert_contains "$(coldx "$T/final_drops.sh" STATE_DIR="$T/nb/state" AUDIT_ABS="$T/nb/a.audit.md")" "final_drops_rc=2" "검사 2: 기준 사본 변수가 비어도 «검사 불가»(rc 2)"
+assert_contains "$(coldx "$T/final_drops.sh" STATE_DIR="$T/gcd/gone2" AUDIT_ABS="$T/gcd/a.audit.md")" "final_drops_rc=2" "검사 2: 자리째 걷힌 세션(기준 사본도 사라짐)도 «검사 불가»(rc 2)"
 # (iv) UTF-8 이 아닌 audit — 엔진 원장은 있다. drop 검사는 «검사 불가»(rc 2)지 «거부 줄을 적어라» 가 아니다
 printf '## 6. 리뷰 결정\n\n- \377\376 깨진 줄\n' > "$T/bad.audit.md"
 out_iv="$(coldx "$T/final_drops.sh" STATE_DIR="$D" AUDIT_ABS="$T/bad.audit.md")"
@@ -674,5 +687,11 @@ RM="$(grep -F '**Law 2 (seed 자리)' "$ROOT/plugins/spec-distill/README.md")"
 assert_contains "$RM" "라운드 게이트 앞에서 덩어리마다 처분받고" "README: 저자 편집은 라운드 게이트 앞에서 처분받는다(양의 짝)"
 assert_not_contains "$RM" "확정 게이트 앞에서" "README: 확정 게이트 앞 공시를 주장하지 않는다"
 assert_not_contains "$RM" "다음 공시에서 반드시 보이고" "README: 마지막 라운드 뒤 편집도 반드시 보인다고 주장하지 않는다"
+
+# ── 라운드 게이트 규칙 1 — 마지막 라운드 처분 뒤의 편집은 따로 보이지 않는다고 밝힌다 ─────────
+R1="$(awk '/^1\. \*\*사용자가 처분하기 전에는 seed 파일을 편집하지 않는다/{on=1} /^2\. \*\*라운드 게이트는 엔진보다 넓다/{on=0} on' "$SK")"
+assert_contains "$R1" "다음 라운드 게이트의 공시에서 덩어리째" "규칙 1: 처분 뒤 편집은 다음 라운드 게이트에서 보인다(양의 짝)"
+assert_contains "$R1" "마지막 라운드의 처분 뒤에 반영한 편집은 따로 보이지 않는다" "규칙 1: 마지막 라운드 뒤 편집은 따로 보이지 않는다고 밝힌다"
+assert_contains "$R1" "확정 게이트에서 「수정 필요」" "규칙 1: 다시 보는 길(확정 게이트의 「수정 필요」)을 댄다"
 
 finish

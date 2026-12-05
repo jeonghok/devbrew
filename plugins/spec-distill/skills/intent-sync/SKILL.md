@@ -404,7 +404,7 @@ SEED_ABS=""; AUDIT_ABS=""; STATE_DIR=""; LEDGER_REFUSED=""
 if [ -n "$SEED" ]; then
   SEED_ABS="$(pwd)/$SEED"; AUDIT_ABS="$(pwd)/$AUDIT"
   STATE_DIR="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "$SEED_ABS" || true)"
-  [ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || { STATE_DIR=""; LEDGER_REFUSED=1; echo "[spec-distill] 원장 자리가 레포 밖으로 풀리거나 링크를 지난다(위 사유) — 리뷰 산출물(원장 · 번들 · 기준 사본)을 건너뛴다. seed 리뷰를 돌 수 없으므로 확정 직전 검사 2 는 «검사 불가»로 막힌다 — 그 링크를 걷어 내고 이 블록부터 다시 돈다." >&2; }
+  [ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || { STATE_DIR=""; LEDGER_REFUSED=1; echo "[spec-distill] 원장 자리가 레포 밖으로 풀리거나 링크를 지난다(위 사유) — 리뷰 산출물(원장 · 번들 · 기준 사본)을 건너뛴다. seed 리뷰를 돌 수 없으므로 확정 직전 검사 2 는 «검사 불가»로 막힌다 — 그 링크를 걷어 내고 이 블록 → 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드부터 다시 돈다." >&2; }
 fi
 PROFILE="${CLAUDE_PLUGIN_ROOT}/references/docreview-profiles/seed.md"
 BUNDLE="${STATE_DIR:+$STATE_DIR/seed-bundle.md}"                 # 탐지 · codex 가 읽는 번들
@@ -796,6 +796,7 @@ python3 "$SD/scripts/docreview_state.py" ask-material --state-dir "$STATE_DIR" -
    공시`)이 편집만 재므로 규칙도 편집이다. 라운드 1단계(스냅숏)부터 그 라운드 게이트의 처분이 끝날
    때까지 seed 를 고치지 않는다. 처분이 끝난 뒤에만 채택된 결정과 사용자가 적용을 고른 `fix` 를
    반영하고, 그 편집은 다음 라운드 게이트의 공시에서 덩어리째 사용자 앞에 온다.
+   마지막 라운드의 처분 뒤에 반영한 편집은 따로 보이지 않는다 — 다시 보려면 사용자가 확정 게이트에서 「수정 필요」 를 고른다.
 2. **라운드 게이트는 엔진보다 넓다.** 아래 요약 펜스가 내는 넷(`open_decide` · `blocking_ask_open` ·
    `unapplied_fix` · `ask_open`)과 저자 편집 덩어리 중 하나라도 0 이 아니면 라운드 게이트를 띄운다 —
    엔진의 `round_gate_needed` 가 거짓이어도. **`fix` 도 적용 전에 묻는다** — 엔진은 `fix` 로 라운드
@@ -1084,6 +1085,7 @@ Phase 0 은 degrade 원장에 쓰지 않고 게이트 앞 글만 남습니다. �
 동안 쓰기가 없는 원장만 걷습니다. 원장이 사라지면 엔진 호출이 `state_missing` 으로 죽고, 저자 편집
 공시는 기준 사본 부재(`### 저자 편집 공시` 의 rc 3 경로)로 떨어집니다. 사용자 결정은 audit `## 6. 리뷰 결정`
 에 남아 있어 잃지 않고, 확정 직전 drop 검사는 엔진 원장 없이 그 기록으로 대조합니다(`### 게이트 직전` 검사 2).
+기준 사본까지 사라졌으면 그 대조로 열지 않고 «검사 불가»로 막습니다 — seed 직후 펜스와 리뷰 라운드부터 다시 돕니다.
 
 ## 확정 — proceed 게이트
 
@@ -1246,7 +1248,7 @@ audit 을 판단할 수 없어 표시 자체를 매길 수 없으면
 ```bash
 # 검사 2 가 엔진 자리에 파일을 쓴다 — 원장 정리로 디렉토리가 사라졌으면 다시 만든다. 원장 자리를 거부했으면(LEDGER_REFUSED)
 # seed 리뷰 라운드가 돌지 않았으므로 검사 2 는 열리지 않는다.
-if [ -n "${STATE_DIR:-}" ]; then mkdir -p "$STATE_DIR"; elif [ -n "${LEDGER_REFUSED:-}" ]; then echo "[spec-distill] 원장 자리를 거부했다(링크 · 레포 밖) — 검사 2 는 «검사 불가»로 막힌다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다." >&2; else echo "[spec-distill] 리뷰 엔진 자리 없음(STATE_DIR 빈 값) — 「## 상태」 블록을 이 펜스 앞에 이어 붙여라. 검사 2 는 «검사 불가»로 막힌다." >&2; fi
+if [ -n "${STATE_DIR:-}" ]; then mkdir -p "$STATE_DIR"; elif [ -n "${LEDGER_REFUSED:-}" ]; then echo "[spec-distill] 원장 자리를 거부했다(링크 · 레포 밖) — 검사 2 는 «검사 불가»로 막힌다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다(그다음 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드)." >&2; else echo "[spec-distill] 리뷰 엔진 자리 없음(STATE_DIR 빈 값) — 「## 상태」 블록을 이 펜스 앞에 이어 붙여라. 검사 2 는 «검사 불가»로 막힌다." >&2; fi
 marks_rc=0
 python3 "$SD/scripts/seed_provenance.py" marks "$SEED_ABS" "$AUDIT_ABS" || marks_rc=$?
 case "$marks_rc" in
@@ -1260,14 +1262,16 @@ echo "marks_rc=$marks_rc"
 **검사 2 — 문구 없는 drop** — `### 게이트` 의 검사와 같습니다. 엔진 원장(`$STATE_DIR/docreview-state.md`)이
 없으면 — 라운드가 시작되지 않았거나 원장 정리로 걷혔다 — `gate` 를 부르지 않고 audit `## 6. 리뷰 결정` 의 엔진
 drop 줄로 대조하며, 펜스가 내는 «엔진 원장 없음» 줄을 게이트 앞 글에 싣습니다. 원장 자리를 거부한 세션은 엔진
-리뷰가 돌지 않았으므로 audit 대조로 열지 않고 «검사 불가»(rc 2)로 막습니다.
+리뷰가 돌지 않았으므로 audit 대조로 열지 않고 «검사 불가»(rc 2)로 막습니다. 엔진 원장도 기준 사본(`$SEED_BASE`)도
+없는 세션도 같습니다 — 거부 뒤 링크를 걷고 `## 상태` 블록만 다시 돌면 거부 표시가 지워지므로, seed 직후 펜스를
+거쳤다는 흔적인 기준 사본으로 가립니다. 이때는 `### seed 를 쓴 직후` 펜스와 리뷰 라운드부터 다시 돕니다.
 
 ```bash
 final_drops_rc=0
 gf=""
 if [ -z "${STATE_DIR:-}" ] && [ -n "${LEDGER_REFUSED:-}" ]; then
   # 원장 자리를 거부했다 — 엔진 리뷰가 돌지 않았다. audit 대조만으로 열지 않고 막는다.
-  echo "[spec-distill] 원장 자리를 거부했다(링크 · 레포 밖) — 엔진 리뷰 없이 drop 검사를 통과시키지 않는다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다." >&2
+  echo "[spec-distill] 원장 자리를 거부했다(링크 · 레포 밖) — 엔진 리뷰 없이 drop 검사를 통과시키지 않는다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다(그다음 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드)." >&2
   final_drops_rc=2
 elif [ -z "${STATE_DIR:-}" ] || ! mkdir -p "$STATE_DIR" 2>/dev/null; then
   final_drops_rc=2
@@ -1279,6 +1283,10 @@ if [ "$final_drops_rc" -ne 0 ]; then
 elif [ -n "${STATE_DIR:-}" ] && [ -f "$STATE_DIR/docreview-state.md" ]; then
   gate_final="$(python3 "$SD/scripts/docreview_state.py" gate --state-dir "$STATE_DIR")" || final_drops_rc=2
   [ "$final_drops_rc" -ne 0 ] || python3 "$SD/scripts/nofollow_write.py" run --out "$gf" -- printf '%s' "$gate_final" || final_drops_rc=2
+elif [ -z "${SEED_BASE:-}" ] || [ ! -f "$SEED_BASE" ]; then
+  # 엔진 원장도 기준 사본도 없다 — seed 직후 펜스를 거치지 않은 seed 다. audit 대조만으로 열지 않고 막는다.
+  echo "[spec-distill] 엔진 원장도 기준 사본도 없다(SEED_BASE='${SEED_BASE:-}') — seed 리뷰를 거치지 않은 seed 라 audit 대조로 열지 않는다. 「## 상태」 블록 → 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드부터 다시 돈다." >&2
+  final_drops_rc=2
 else
   # 엔진 원장이 없다 — dropped 를 audit ## 6 의 엔진 drop 줄에서 만든다. 기록된 drop 마다 문구가 있는지는 그대로 잰다.
   python3 "$SD/scripts/nofollow_write.py" run --out "$gf" -- python3 -I -X utf8 -c '

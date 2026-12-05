@@ -996,10 +996,12 @@ assert_eq "$(crashy "$o")" "" "T8 관문(c): reviewing-brief codex 펜스가 링
 assert_eq "$(ls -A "$lko")" "" "T8 관문(c): reviewing-brief 펜스 뒤 링크 너머 폴더가 비어 있다"
 # 양성 대조 — 링크가 없으면 같은 펜스가 원장 자리에 산출물을 만든다
 lpr="$T/lkp"; lk_setup "$lpr" "$T/lkp-outside"
-o="$(cd "$lpr" && lk_env sess-lk000001 "$blkT
-$C2")"
 LP_RF="$(cd "$lpr" && lk_env sess-lk000001 "$blkT
 echo \"SD_IS=\$STATE_DIR\"" | sed -n 's/^SD_IS=//p')"
+# seed 직후 펜스가 뜬 기준 사본 — 엔진 원장이 없는 갈래는 이것이 있어야 audit 대조로 연다
+[ -z "$LP_RF" ] || { mkdir -p "$LP_RF" && printf 'LP_BASE\n' > "$LP_RF/seed-baseline.md"; }
+o="$(cd "$lpr" && lk_env sess-lk000001 "$blkT
+$C2")"
 { [ -n "$LP_RF" ] && [ -f "$LP_RF/gate-final.json" ]; } && ok "T8 관문 양성 대조(a): 링크가 없으면 검사 2 가 원장 자리에 gate-final.json 을 쓴다" || no "T8 관문 양성 대조(a): 원장 자리 산출물이 없다('$LP_RF'): $o"
 assert_not_contains "$o" "원장 자리가 레포 밖으로" "T8 관문 양성 대조(a): 링크가 없으면 건너뜀 줄이 없다"
 o="$(cd "$lpr" && lk_env sess-lk000001 "spec_path='$lpr/docs/d-design.md'
