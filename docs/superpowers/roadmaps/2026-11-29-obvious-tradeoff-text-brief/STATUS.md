@@ -1,7 +1,7 @@
 # STATUS — 사람에게 쓰는 글의 낡은 틀 걷어내기 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md
-- 계산: 2026-12-06 01:34 +0900 · 기준 커밋 eaf96cb5 · 지휘 세션 73c1a825
+- 계산: 2026-12-06 03:28 +0900 · 기준 커밋 37c2a244 · 지휘 세션 73c1a825
 
 ## 에픽
 - E2 선택지 설명과 추천 표시 · 구현 끝 · 구현 대조 절 있음: docs/superpowers/plans/2026-12-03-choice-description-cleanup.md
@@ -12,15 +12,14 @@
 - E7 나아졌는지 확인하는 수단 · 대기 · 의존 미완료: E2 · E3 · E4 · E5 · E6
 
 ## 열린 PR
-- E2 · #391 · feature/choice-description-cleanup
 - E5 · #397 · feature/structured-text-guideline
+- E2 · #391 · feature/choice-description-cleanup
 
 ## 기다리는 질문
-- 없음
+- E5 · 그 밖 · 2026-12-06 03:28 +0900
 
 ## 작업
 - 계획 대기 · 원문 그대로 보이기와 화면 글 줄이기 · 담당자 1 · -
-- qg 리뷰 · premerge-pr397 차례 1 · 담당자 1 · 2026-12-06 00:28 +0900
 - 머지 전 확인 · 정리된 글 · 담당자 1 · -
 - 머지 전 확인 · 선택지 설명과 추천 표시 · 담당자 1 · -
 
