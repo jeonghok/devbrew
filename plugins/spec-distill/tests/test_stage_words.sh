@@ -136,7 +136,7 @@ def check(rel, no, line, hit):
         used.update(ex)
         rest = line
         for i in ex:
-            rest = rest.replace(EXEMPT[i][1], "")
+            rest = rest.replace(EXEMPT[i][1], "\0" * len(EXEMPT[i][1]))
         if not hit(rel, rest):
             return
     hits.setdefault(f"{rel}:{no}", line.strip())
