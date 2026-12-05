@@ -401,13 +401,6 @@ def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str
     if wrote != first:
         bad.append("- 스위트 대조: 결과 파일의 첫 줄이 출력 파일의 머리 줄과 다르다 — %s" % path)
     code = suite.get("종료 코드", [""])[0]
-    if first[len(SUITE_HEAD_START):].startswith(NO_SUITE):   # 종료 코드 7 — 머리 줄은 이 한 줄뿐이고 커밋도 판정도 없다
-        if code != "7":
-            bad.append("- 종료 코드: 결과 파일은 %s · 출력 파일은 「%s」 로 끝난 출력(종료 코드 7)이다" % (code or "(없음)", NO_SUITE))
-        if not suite.get("판정 줄", [""])[0].startswith(NO_SUITE):
-            bad.append("- 판정 줄: 출력 파일이 「%s」 인데 결과 파일의 판정 줄이 그것이 아니다 — 「%s」 를 적는다" % (NO_SUITE, NO_SUITE))
-        notes.append("%s(종료 코드 7) — %s" % (NO_SUITE, NOTE_NOT_REJECT))
-        return
     m = _SUITE_HEAD_RE.match(first[len(SUITE_HEAD_START):])   # 뒤에 merge_check.HEAD_TAILS 의 꼬리가 붙는다
     if m is None:
         bad.append("- 스위트 대조: 출력 파일의 머리 줄을 읽지 못했다 — %s" % first)
@@ -416,24 +409,33 @@ def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str
     if not tip.startswith(m.group(1)) or not base.startswith(m.group(2)):
         bad.append("- 스위트 대조: 머리 줄의 커밋(브랜치 끝 %s · 기본 브랜치 %s)이 결과 파일 머리의 것(%s · %s)과 다르다 — %s"
                    % (m.group(1), m.group(2), _short(tip), _short(base), path))
-    verdicts = [ln.rstrip() for ln in lines if ln.startswith("판정:")]
-    verdict = verdicts[-1] if verdicts else ""
-    if suite.get("판정 줄", [""])[0] != verdict:
-        bad.append("- 판정 줄: 결과 파일의 판정 줄이 출력 파일의 판정 줄(%s)과 다르다 — %s" % (verdict or "없음", path))
-    if verdict == VERDICT_OK:
-        want_code = "0"
-    elif verdict.startswith(VERDICT_UNSETTLED):   # 종료 코드 4 — 새 실패는 없고 이름으로 가르지 못한 단위가 있다
-        want_code = "4"
-        units = [ln.rstrip() for ln in lines if ln.startswith("- 이름 대조 불가")]
-        notes.append("이름으로 가르지 못한 단위(종료 코드 4) — %s: %s" % (NOTE_NOT_REJECT, " / ".join(units) or "출력 파일 참고"))
-    elif verdict.startswith(VERDICT_NEW):
-        want_code = "1"
-        bad.append("- 스위트 대조: 새 실패가 남았다 — 반려 사유")
+    judged = suite.get("판정 줄", [""])[0]
+    if any(ln.startswith(SUITE_HEAD_START + NO_SUITE) for ln in lines):   # 종료 코드 7 — 머리 줄 다음 줄에 정지 줄이 온다
+        want_code = "7"
+        if judged != NO_SUITE:
+            bad.append("- 판정 줄: 출력 파일이 「%s」 로 끝났는데 결과 파일의 판정 줄이 「%s」 가 아니다 — %s" % (NO_SUITE, NO_SUITE, judged or "(없음)"))
+        notes.append("%s(종료 코드 7) — %s" % (NO_SUITE, NOTE_NOT_REJECT))
     else:
-        want_code = None
-        bad.append("- 스위트 대조: 판정이 「새 실패 없음」이 아니다(%s) — 받을 수 없다" % (verdict or "판정 줄 없음"))
+        verdicts = [ln.rstrip() for ln in lines if ln.startswith("판정:")]
+        verdict = verdicts[-1] if verdicts else ""
+        if judged != verdict:
+            bad.append("- 판정 줄: 결과 파일의 판정 줄이 출력 파일의 판정 줄(%s)과 다르다 — %s" % (verdict or "없음", path))
+        if verdict == VERDICT_OK:
+            want_code = "0"
+        elif verdict.startswith(VERDICT_UNSETTLED):   # 종료 코드 4 — 새 실패는 없고 이름으로 가르지 못한 단위가 있다
+            want_code = "4"
+            units = [ln.rstrip() for ln in lines if ln.startswith("- 이름 대조 불가")]
+            notes.append("이름으로 가르지 못한 단위(종료 코드 4) — %s: %s" % (NOTE_NOT_REJECT, " / ".join(units) or "출력 파일 참고"))
+        elif verdict.startswith(VERDICT_NEW):
+            want_code = "1"
+            bad.append("- 스위트 대조: 새 실패가 남았다 — 반려 사유")
+        else:
+            want_code = None
+            bad.append("- 스위트 대조: 판정이 「새 실패 없음」이 아니다(%s) — 받을 수 없다" % (verdict or "판정 줄 없음"))
     if want_code is not None and code != want_code:
-        bad.append("- 종료 코드: 결과 파일은 %s · 출력 파일의 판정이 말하는 종료 코드는 %s" % (code or "(없음)", want_code))
+        bad.append("- 종료 코드: 결과 파일은 %s · 출력 파일이 말하는 종료 코드는 %s" % (code or "(없음)", want_code))
+    if want_code in ("0", "4", "7") and suite.get("새 실패", [""])[0] != "없음":
+        bad.append("- 스위트 대조: 새 실패가 없는 출력인데 결과 파일의 「- 새 실패:」 가 「없음」 이 아니다 — %s" % (suite.get("새 실패", ["(없음)"])[0]))
     names: List[str] = []
     for ln in lines:
         m = _BASELINE_RE.fullmatch(ln.rstrip())
@@ -472,7 +474,7 @@ def check_review(root, roadmap: str, epic: str, pr, sections, bad: List[str]) ->
         given = Path(f) if f.startswith("/") else report_dir / f
         try:
             inside = given.parent.resolve() == report_dir.resolve()
-        except OSError:
+        except (OSError, ValueError):
             inside = False
         if not inside:
             bad.append("- 통합 리뷰: 리뷰어 원문 파일이 보고 폴더 밖에 있다 — %s" % f)
@@ -481,7 +483,7 @@ def check_review(root, roadmap: str, epic: str, pr, sections, bad: List[str]) ->
         else:
             try:
                 size = path.stat().st_size
-            except OSError:
+            except (OSError, ValueError):
                 size = None
             if not size:
                 bad.append("- 통합 리뷰: 리뷰어 원문 파일이 %s — %s" % ("없다" if size is None else "비었다", f))

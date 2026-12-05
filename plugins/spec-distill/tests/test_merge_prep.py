@@ -307,7 +307,7 @@ RESULT = """## 머리
 - 종료 코드: {code}
 - 출력 파일: {suite}
 - 판정 줄: {verdict}
-- 새 실패: 없음
+- 새 실패: {newfail}
 - 기준선에도 있는 실패: {baseline}
 - 원인과 고친 커밋: 없음
 
@@ -398,7 +398,7 @@ class CheckRepo(unittest.TestCase):
         self.suite_text = "[spec-distill] fetch 알림\n%s\n- 이 브랜치에만 있는 실패 0개\n%s\n" % (head, self.verdict)
         self.suite.write_text(self.suite_text, encoding="utf-8")
         vals = dict(tip=self.tip, base=self.base, first=head, suite=str(self.suite), verdict=self.verdict,
-                    baseline="없음", code="0", review="- 리뷰어 원문: %s\n" % self.review, body="통합 리뷰 인계 · 리뷰 뒤 반영")
+                    baseline="없음", code="0", newfail="없음", review="- 리뷰어 원문: %s\n" % self.review, body="통합 리뷰 인계 · 리뷰 뒤 반영")
         vals.update(over)
         self.result = self.report / "merge-prep-pr7.md"
         self.result.write_text(RESULT.format(**vals), encoding="utf-8")
@@ -695,12 +695,13 @@ class CheckTests(CheckRepo):
     STOP7 = "[spec-distill] 스위트 대조 — 스위트 대조 없음 — 이 레포에서 테스트를 찾지 못했다. 통합 리뷰만 한다"
     NOTE = "반려 사유 아님 — 사용자에게 따로 보인다"
 
-    def write_stop7(self, **over):
-        """rc 7 꼴의 출력(머리 줄 하나뿐 — 커밋도 판정도 없다)과 그것을 그대로 적은 결과 파일."""
-        vals = dict(first=self.STOP7, verdict="스위트 대조 없음", code="7")
+    def write_stop7(self, out_head=None, **over):
+        """rc 7 의 실제 출력 순서 — 전체 머리 줄 다음 줄에 정지 줄 — 와 그것을 그대로 적은 결과 파일."""
+        head = out_head or self.suite_head()
+        vals = dict(first=head, verdict="스위트 대조 없음", code="7")
         vals.update(over)
         self.write_all(**vals)
-        self.suite.write_text("[spec-distill] fetch 알림\n%s\n" % self.STOP7, encoding="utf-8")
+        self.suite.write_text("[spec-distill] fetch 알림\n%s\n%s\n" % (head, self.STOP7), encoding="utf-8")
 
     def test_no_tests_rc7_is_accepted_with_a_note(self):
         self.write_stop7()
@@ -712,11 +713,34 @@ class CheckTests(CheckRepo):
 
     def test_no_tests_rc7_must_match_the_output(self):
         for label, over in (("종료 코드", {"code": "0"}), ("판정 줄", {"verdict": "판정: 새 실패 없음"}),
-                            ("첫 줄", {"first": self.STOP7.replace("찾지", "찾았")})):
+                            ("판정 줄 뒤에 말을 덧붙임", {"verdict": "스위트 대조 없음 — 아무 말이나"}),
+                            ("첫 줄", {"first": self.suite_head().replace("feature", "feature ")}),
+                            ("기준선", {"baseline": "x · y"}), ("새 실패", {"newfail": "x"})):
             self.write_stop7(**over)
             rc, out, err = self.check()
             self.assertEqual(rc, 1, (label, out + err))
             self.assertNotIn(self.NOTE, out)
+
+    def test_no_tests_rc7_head_commits_are_still_compared(self):
+        self.write_stop7(out_head=self.suite_head(tip8="deadbeef"), first=self.suite_head(tip8="deadbeef"))
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 스위트 대조: ") and "deadbeef" in ln for ln in out.splitlines()), out)
+
+    def test_stop_line_alone_without_head_line_is_refused(self):
+        # 양성 대조 — 실제 출력에는 정지 줄 앞에 전체 머리 줄이 있다. 정지 줄 하나뿐인 지어낸 모양은 받지 않는다.
+        self.write_all(first=self.STOP7, verdict="스위트 대조 없음", code="7")
+        self.suite.write_text(self.STOP7 + "\n", encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertNotIn(self.NOTE, out)
+
+    def test_nul_in_reviewer_path_is_a_mismatch(self):
+        bad = "%s/\x00/merge-prep-pr7-review-1.md" % self.report
+        self.write_all(review="- 리뷰어 원문: %s\n" % bad)
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 통합 리뷰: ") for ln in out.splitlines()), out)
 
     def test_settled_runs_must_write_their_exit_code(self):
         self.write_all(code="1")   # 출력은 「새 실패 없음」 — 종료 코드 0 이어야 한다
@@ -755,6 +779,7 @@ class CheckTests(CheckRepo):
 class CheckFetchTests(CheckRepo):
     """원격이 진짜 bare 로 남아 `check` 가 받아 온다 — team 형식(`gh` 를 부르지 않는다)."""
     GITHUB = False
+    NOTE = "반려 사유 아님 — 사용자에게 따로 보인다"
 
     def setUp(self):
         super().setUp()
@@ -799,6 +824,18 @@ class CheckFetchTests(CheckRepo):
         rc, out, err = self.check()
         self.assertEqual(rc, 3, out + err)
         self.assertNotIn("받지 않음", out)
+
+    def test_real_merge_check_rc7_output_is_accepted(self):
+        """시스템 경계 가짜가 아니라 실제 `merge_check.py run` — 테스트 없는 레포라 종료 코드 7 이고 출력 순서도 실제다."""
+        p = subprocess.run([sys.executable, str(SCRIPTS / "merge_check.py"), "run", "--roadmap", RM, "--branch", "feature/a1",
+                            "--root", str(self.w)], env=env(), capture_output=True, encoding="utf-8")
+        self.assertEqual(p.returncode, 7, p.stdout + p.stderr)
+        head = next(ln for ln in p.stdout.splitlines() if ln.startswith(M.SUITE_HEAD_START))
+        self.write_all(first=head, verdict="스위트 대조 없음", code="7", body=M.NO_PR_BODY)
+        self.suite.write_text(p.stdout, encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        self.assertTrue(any("스위트 대조 없음" in ln and self.NOTE in ln for ln in out.splitlines()[1:]), out)
 
 
 if __name__ == "__main__":
