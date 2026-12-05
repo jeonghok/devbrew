@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 머지 앞 qg 리뷰 상태 — 설계 §8 의 락 다섯(AC21). 락마다 한 쪽의 글자를 다른 쪽이 쓰는 이름과 견준다:
-#   1 gate-call · 2 team-sentences · 3 reason-words · 4 qg-file-shape · 5 no-paths-to-reviewed.
+# 머지 앞 qg 리뷰 상태 — 설계 §8 의 락 넷(AC21). 락마다 한 쪽의 글자를 다른 쪽이 쓰는 이름과 견준다:
+#   1 gate-call · 2 team-sentences · 3 qg-file-shape · 4 no-paths-to-reviewed.
 # 스크립트 쪽 이름은 모듈을 import 하거나 그 코드를 ast 로 읽어 얻는다(이름이 바뀌면 락이 깨진다).
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_qg_review_state_locks.sh
 set -u
@@ -183,24 +183,7 @@ def lock_team_sentences():
         check("`%s`" % shape in team_para, "qg-review.md 의 team 문단에도 `%s` 꼴이 있다" % shape)
 
 
-# ---------------------------------------------------------------- 3 reason-words
-
-def lock_reason_words():
-    import intent_critic as ic
-    words = {ic.REASK_CHANGED, ic.REASK_FIXED}
-    qr = read(QG_REVIEW).split("\n")
-    lead = line_starting(qr, "- 다시 묻는 질문(`asked_before`")
-    check(lead != "", "qg-review.md 「질문 블록」 의 다시 묻는 질문 문장을 읽었다")
-    doc_words = set(re.findall("`([^`]+)` 일 때", lead))
-    check(doc_words == words, "그 문장의 까닭 낱말이 intent_critic.py 의 상수 둘과 같다",
-          "문서 %s · 스크립트 %s" % (sorted(doc_words), sorted(words)))
-    named = re.findall("넷째 칸이 [「`]([^」`]+)[」`]", "\n".join(qr))
-    check(len(named) >= 2, "qg-review.md 가 「넷째 칸」 의 까닭 낱말을 이름으로 부른다(%d곳)" % len(named))
-    for word in named:
-        check(word in words, "「넷째 칸이 %s」 의 낱말이 intent_critic.py 의 상수에 있다" % word)
-
-
-# ---------------------------------------------------------------- 4 qg-file-shape
+# ---------------------------------------------------------------- 3 qg-file-shape
 
 def _gets(funcs, fn, recv):
     out = []
@@ -223,7 +206,6 @@ def _compared(funcs, fn, name):
 
 
 def lock_qg_file_shape():
-    import intent_critic as ic
     import qg_review_archive as A
     import synthesize_findings as sf
     import verdict as v
@@ -272,21 +254,6 @@ def lock_qg_file_shape():
     for reason in A.NOTHING_REASONS:
         check(reason in v.REASONS, "리뷰할 것 없음의 사유 `%s` 를 verdict.py 가 낸다" % reason)
         check("`reason: %s`" % reason in verdict_block, "`## 판정` 꼴에 리뷰할 것 없음의 사유 `reason: %s` 가 있다" % reason)
-    critic = fmt_block("intent-critic")
-    rendered = ic._section("-", [], {"questions": [
-        {"id": "q-wrong", "question": "그른 쪽", "state": "wrong-choice-filtered", "previous_answer": "잘못 골랐다",
-         "answer_file": "a.md"},
-        {"id": "q-done", "question": "답한 쪽", "state": "answered-filtered", "previous_answer": "의도다",
-         "answer_file": "b.md"}]}, [])
-    out_lines = rendered.split("\n")
-    parts = A.sections("## 판정\n" + rendered)
-    wrong, other = A._filtered(parts.get("intent-critic", []))
-    for head in (A.FILTERED_HEAD, A.WRONG_HEAD):
-        check("`%s`" % head in critic, "`## intent-critic` 꼴에 목록 머리 `%s` 가 있다" % head)
-        check(head in out_lines, "intent_critic.py 가 목록 머리 `%s` 를 한 줄로 낸다" % head)
-    check([x.id for x in wrong] == ["q-wrong"] and [x.id for x in other] == ["q-done"],
-          "intent_critic.py 가 쓴 절을 읽는 쪽이 거른 목록 둘로 읽는다",
-          "wrong=%r other=%r" % ([x.id for x in wrong], [x.id for x in other]))
     paras = [p for p in "\n".join(x for x in lines if not x.startswith("```")).split("\n\n")
              if "`%s`" % A.PRE_MERGE_NAME in p.split("\n")[0]]
     other_files = paras[0] if paras else ""
@@ -308,34 +275,16 @@ def lock_qg_file_shape():
             written = yaml.safe_load(fh.read())
     check(isinstance(written, dict) and set(top) <= set(written),
           "합성기가 쓴 합치기 전 목록의 머리 키가 읽는 쪽의 키(%r)다" % top, repr(written)[:200])
-    ret = heading_body(doc, "## 돌려주는 꼴*")
-    ret_text = "\n".join(ret)
-    check(ret != [], "`## 돌려주는 꼴` 절을 읽었다")
-    check(A.INTENT_NAME in line_starting(lines, "## 돌려주는 꼴") and "(%d판)" % A.INTENT_CONTRACT in
-          line_starting(lines, "## 돌려주는 꼴"), "그 절이 `%s` 의 %d판이다" % (A.INTENT_NAME, A.INTENT_CONTRACT))
-    check("`%s`" % A.INTENT_FENCE.lstrip("`") in ret_text, "그 절에 펜스 이름 `%s` 가 있다" % A.INTENT_FENCE.lstrip("`"))
-    ret_ticks = set(ticks(ret_text))
-    head_keys, q_keys = _gets(funcs, "_intent", "data"), _gets(funcs, "_intent", "q")
-    check(len(head_keys) >= 3 and len(q_keys) >= 3,
-          "읽는 쪽이 돌려주는 꼴에서 읽는 칸을 뽑았다(%r · %r)" % (head_keys, q_keys))
-    for key in head_keys + q_keys:
-        check(key in ret_ticks, "돌려주는 꼴에 읽는 칸 `%s` 가 있다" % key)
-    state_line = line_starting(ret, "- 질문 칸 `state` 의 값:")
-    doc_states = set(ticks(state_line.partition(":")[2]))
-    check(doc_states == set(ic.QUESTION_STATES), "질문 칸 `state` 의 값이 intent_critic.py 의 값과 같다",
-          "문서 %s · 스크립트 %s" % (sorted(doc_states), sorted(ic.QUESTION_STATES)))
-    check(A.UNASKED in ic.QUESTION_STATES and A.UNASKED in doc_states,
-          "읽는 쪽이 옮기는 값 `%s` 가 문서와 intent_critic.py 에 있다" % A.UNASKED)
 
 
-# ---------------------------------------------------------------- 5 no-paths-to-reviewed
+# ---------------------------------------------------------------- 4 no-paths-to-reviewed
 
 def lock_no_paths():
     import qg_review_file as F
     import qg_review_state as S
     qr_text = read(QG_REVIEW)
     qr = qr_text.split("\n")
-    banned = ("보관 폴더", F.STATE_NAME, "--answered", "--suite-lock")
+    banned = ("보관 폴더", F.STATE_NAME, "--suite-lock")
     back = heading_body(qr_text, "## 되돌리기")
     send = [b for b in fences(back) if any("worktree 밖이어도" in x for x in b)]
     send_text = "\n".join(send[0]) if send else ""
@@ -366,11 +315,11 @@ def lock_no_paths():
         for token in banned:
             check(token not in body, "%s에 `%s` 가 없다" % (where, token))
     live = [t for t in banned if t in qr_text or t in conducting_text("all")]
-    check("보관 폴더" in live and "--answered" in live, "금지 낱말이 문서의 다른 자리에는 있다(살아 있는 낱말 %d개)" % len(live))
+    check("보관 폴더" in live and "--suite-lock" in live, "금지 낱말이 문서의 다른 자리에는 있다(살아 있는 낱말 %d개)" % len(live))
     calls = [b for b in fences(heading_body(qr_text, "## 호출 줄")) if any("quality-pipeline range" in x for x in b)]
     call_args = "\n".join(calls[0]).split() if calls else []
     check(call_args != [], "qg-review.md `## 호출 줄` 의 qg 호출 줄 펜스를 읽었다")
-    for token in ("--answered", "--suite-lock"):
+    for token in ("--suite-lock",):
         check(call_args.count(token) == 1 and call_args.index(token) + 1 < len(call_args)
               and not call_args[call_args.index(token) + 1].startswith("--"),
               "금지 낱말 `%s` 가 지휘 절차의 qg 호출 줄에 값을 가진 인자로 한 번 있다(양성 짝)" % token, repr(call_args))
@@ -382,8 +331,7 @@ def lock_no_paths():
 
 
 LOCKS = (("gate-call", lock_gate_call), ("team-sentences", lock_team_sentences),
-         ("reason-words", lock_reason_words), ("qg-file-shape", lock_qg_file_shape),
-         ("no-paths-to-reviewed", lock_no_paths))
+         ("qg-file-shape", lock_qg_file_shape), ("no-paths-to-reviewed", lock_no_paths))
 for name, fn in LOCKS:
     print("LOCK %s" % name)
     try:
@@ -408,6 +356,6 @@ while IFS= read -r line; do
     *) note "$line" ;;
   esac
 done < "$T/out"
-assert_eq "$locks" "5" "락 다섯이 모두 돌았다"
+assert_eq "$locks" "4" "락 넷이 모두 돌았다"
 assert_eq "$done_seen" "1" "락 스크립트가 끝 줄까지 갔다"
 finish

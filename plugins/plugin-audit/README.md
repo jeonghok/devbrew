@@ -68,6 +68,7 @@ devbrew 플러그인 하나를 고치지 않고 읽기만 해서 감사한다. �
 
 의존마다의 최소 판 · 잰 날짜 · 없을 때 동작은 [`dependencies.md`](dependencies.md) 에 있다. 최소 판은 이 판을 개발 · 검증할 때 깔려 있던 판이고, 진입마다 쓰는 의존의 판을 그 표와 대조해(`scripts/check_deps.py entry`) 없거나 낮으면 멈춘다. 이 플러그인은 gh 를 쓰지 않는다.
 
+- **skill 의 셸 실행** — 「사람에게 쓰는 글」 공통 지침은 진입 skill 의 사전 검사 줄이 싣는다. skill 의 셸 실행을 꺼 둔 환경(`disableSkillShellExecution`)에서는 지침이 실리지 않고, 진입 skill 은 사전 검사를 하지 못해 멈춘다.
 - **plugin-dev (official, optional)** — 구조 hard-check tier(E)가 `validate-agent.sh`·
   `validate-hook-schema.sh`·`hook-linter.sh`를 감싼다. 공식 캐시에 있으면 심층 구조 사실을
   얹고, **없으면 loud degrade**(core 구조 검사는 F가 self-contained로 커버). E는 bonus-degradable.
@@ -103,7 +104,7 @@ devbrew 플러그인 하나를 고치지 않고 읽기만 해서 감사한다. �
 - **P21 (untrusted-input)** — 감사 대상 파일 내용은 데이터지 지시가 아니다(C). Secret 기록 금지.
 - **P22 (cost 인지)** — `cost_class: high` + 규모 공시 한 줄(fan-out 선언). 범위 고르기 질문은 남는다.
 - **끄는 길 (감사 기준)** — 훅에 kill switch 를 요구하지 않는다. 훅을 끄는 길은 Claude Code 의 플러그인 끄기다(CLAUDE.md 「끄는 길은 공식 장치 먼저」).
-- **끄기 변수마다 읽는 코드 (감사 기준)** — 플러그인의 skill 과 README 가 이름 댄 끄기 변수마다 읽는 코드가 있다(`CLAUDE.md §런타임 상태 & 훅`).
+- **끄기 변수마다 읽는 코드 (감사 기준)** — 플러그인의 skill 과 README 가 이름 댄 끄기 변수마다 읽는 코드가 있다(`docs/plugin-authoring.md` 의 `switches.md` 주석).
 - **정직성 (degraded 배너)** — optional 의존성 부재/검증기 크래시/grounding 미검증은 crash가 아니라
   loud degrade + 리포트 상단 배너(품질 게이트 아님, 정직성 컨트롤).
 

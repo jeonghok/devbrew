@@ -79,16 +79,6 @@ source_brief: docs/superpowers/interview/2026-11-14-qg-epic-roadmap-intent-revie
 - 묶음: R7.md
 - 경로 예약: plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/skills/quality-pipeline/references/, plugins/quality-gates/references/e2e.md, plugins/quality-gates/scripts/build_codex_prompt.py, plugins/quality-gates/scripts/build_artifact_codex_prompt.py, plugins/quality-gates/skills/artifact-critique/, plugins/quality-gates/scripts/run-test-selection.sh, plugins/quality-gates/scripts/synthesize_findings.py, plugins/quality-gates/scripts/intent_origin.py, plugins/quality-gates/agents/, plugins/quality-gates/tests/, plugins/quality-gates/README.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, shared/test-selection/, shared/tests/, tools/adjudication/check_slots.py, plugins/spec-distill/scripts/suite_lock.py, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/scripts/setup-qg.sh, plugins/quality-gates/scripts/intent_critic.py, plugins/quality-gates/scripts/synthesize_artifact_findings.py, plugins/quality-gates/scripts/publish-comment.sh, plugins/quality-gates/scripts/with-suite-lock.sh, plugins/quality-gates/scripts/suite_lock.py, plugins/quality-gates/scripts/qg_nonce.py, plugins/quality-gates/dependencies.md, shared/suite-lock/, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/scripts/merge_check.py, plugins/spec-distill/tests/, plugins/spec-distill/README.md, plugins/spec-distill/dependencies.md, plugins/spec-distill/references/roadmap-ontology.md
 
-### R8 — qg 답 기록 · 다른 팀 읽기 뒤처리와 리뷰가 낸 막는 지적
-- 의도: 앞 에픽들이 미룬 qg 안쪽 가장자리 가운데 intent-critic 의 답 기록과 다른 팀 읽기에 닿는 것과 R1 · R2 리뷰가 낸 막는 지적을 닫는다
-- 범위:
-  - 한다: 정체가 틀린 머리 아래 직접 쓴 답 · 답 커밋 뒤 질문 기록 실패의 표시 · 올리지 않은 로컬 브랜치의 인용 · 시간 한도와 브랜치 목록 실패의 사유 문구 · R1 과 R2 리뷰가 낸 막는 지적(답 파일 라벨 칸 무력화 · 답 파일 읽기 상한 · 직접 쓴 답의 라벨 읽기 · 표지 없는 옛 원문 공시 · 머리를 못 읽은 문서 세기 · 다른 팀 문서 거부 사유 공시) · 테스트 품질 리뷰가 낸 테스트 틈 · R6 머지 뒤 리뷰(PR #331)의 제안 열다섯(번호 3–14 · 18–20 — 목록은 R8 설계문서 §6) · 돌려주는 꼴에서 이미 「잘못 골랐다」 로 걸러진 질문만 있던 실행 가르기 · 넘겨받는 답 파일 경로의 빈칸 · 범위로 부른 리뷰의 의도 출처에서 리뷰 기록 파일 빼기 · 넘겨받은 답 열쇠의 제어 글자 · 스크립트가 내는 낱말 다듬기
-  - 안 한다: 리뷰 글의 꼴과 답 이어지기(R6) · 심은 글에 속지 않기와 공유 스위트 잠금(R7) · 지휘 절차(R9) · 옆 로드맵의 과제 폴더 구조에 맞추기(답 자리 · INTENT.md 읽기 — 그 구조를 쓰는 로드맵이 생긴 뒤) · 쓴소리 리뷰어 본체
-- 의존: R6
-- 브랜치: feature/qg-answer-record-edges
-- 묶음: R8.md
-- 경로 예약: plugins/quality-gates/scripts/intent_critic.py, plugins/quality-gates/scripts/intent_answers.py, plugins/quality-gates/scripts/intent_origin.py, plugins/quality-gates/scripts/other_teams.py, plugins/quality-gates/scripts/setup-qg.sh, plugins/quality-gates/skills/quality-pipeline/references/intent-critic.md, plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md, plugins/quality-gates/tests/, plugins/quality-gates/README.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json
-
 ### R9 — 지휘 절차의 qg 리뷰 뒤처리 — 믿는 자리 · 다시 들어오기 · 답 넘기기
 - 의도: 지휘자가 qg 리뷰를 보내고 돌려받는 절차에서 앞 에픽들과 R4 머지 뒤 리뷰가 남긴 가장자리를 닫는다 — 검사받는 쪽이 고칠 수 있는 자리를 믿지 않고, 끊긴 뒤 다시 들어와도 리뷰 없이 머지 준비로 가지 않게 한다
 - 범위:
@@ -98,16 +88,6 @@ source_brief: docs/superpowers/interview/2026-11-14-qg-epic-roadmap-intent-revie
 - 브랜치: feature/conductor-qg-review-edges
 - 묶음: R9.md
 - 경로 예약: plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/references/conducting.md, plugins/spec-distill/scripts/qg_answered.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/tests/, plugins/spec-distill/README.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md, plugins/spec-distill/scripts/qg_review_state.py, plugins/spec-distill/references/team-files.md, plugins/spec-distill/dependencies.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, shared/deps/check_deps.py, shared/tests/, plugins/plugin-audit/CHANGELOG.md, plugins/plugin-audit/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
-
-### R10 — qg 와 지휘 절차의 남은 가장자리 — R7 이 미룬 여덟
-- 의도: R7 이 미룬 가장자리 여덟을 닫는다 — 모두 지금은 안전한 쪽으로 실패하지만 조용히 빠지거나 사람이 손으로 풀어야 하는 자리다
-- 범위:
-  - 한다: 겹침 기록을 쓰지 못했을 때 결과 파일에서 겹침 줄이 조용히 빠지는 것 · 옛 합쳐지기 전 목록 지우기가 실패해도 알리지 않는 것 · unittest 맡기 탐침의 한계(시간 한도 · 폴더마다 프로세스 하나 · 위조한 결과 줄 · 맡기는 중 준비 · 같은 경로 두 번) · R7 락의 빈틈(here-doc 끝 줄 견줌 · 바꿔 쓴 말 · 세션 폴더 표기 · root 로 도는 시험) · 게시 확인이 댓글 쪽 크기 기본값에 기대는 것과 가짜 gh 의 쪽 나누기 · 의도 출처 무해화의 가장자리 · 잠금 자리에 잠금 꼴이 아닌 것이 있을 때 잠금 스크립트가 따로 알리고 지휘자의 보내기 전 확인이 빈 잠금으로 읽지 않게 하기 · 지휘자 호출 줄의 따옴표와 넘겨받는 답 경로의 빈칸 인용(다시 부르기 포함 — R8 의 멈춤 문구와 맞춘다)
-  - 안 한다: R7 · R8 · R9 가 이미 하는 것 · 탐침과 잠금을 다시 짜기 · 지휘 절차를 다시 짜기(옆 로드맵) · 쓴소리 리뷰어 본체 · 실행 격리
-- 의존: R7, R8, R9
-- 브랜치: feature/qg-conductor-leftover-edges
-- 묶음: R10.md
-- 경로 예약: plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/skills/quality-pipeline/references/, plugins/quality-gates/scripts/with-suite-lock.sh, plugins/quality-gates/scripts/synthesize_findings.py, plugins/quality-gates/scripts/publish-comment.sh, plugins/quality-gates/scripts/intent_origin.py, plugins/quality-gates/scripts/setup-qg.sh, plugins/quality-gates/tests/, plugins/quality-gates/README.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, shared/test-selection/, shared/suite-lock/, shared/tests/, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/tests/, plugins/spec-distill/README.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/spec-distill/dependencies.md
 
 ## 지휘 절차
 
@@ -226,6 +206,13 @@ source_brief: docs/superpowers/interview/2026-11-14-qg-epic-roadmap-intent-revie
 - 원문:
   - 「새 에픽 하나에 모은다」
   - 「이대로 다시 나눈다」
+
+### 2026-12-03 · R8 과 R10 을 로드맵에서 뺀다 — 의도 점검 걷어내기(PR #372)가 먼저 머지돼 R8 은 PR #365 를 머지 없이 닫았고, R10 은 범위 여덟 가운데 여섯만 main 에 남아 설계 전에 접는다. 남은 가장자리는 이슈 #377 에 남긴다
+- 바뀜: 사라진 에픽 R8 · R10 「머지 없이 닫는다 (권장)」 · 「접는다 (권장)」 · 「이대로 다시 나눈다 (권장)」
+- 원문:
+  - 「머지 없이 닫는다 (권장)」
+  - 「접는다 (권장)」
+  - 「이대로 다시 나눈다 (권장)」
 
 ## 위험 번호표
 

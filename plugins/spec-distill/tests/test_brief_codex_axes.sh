@@ -6,9 +6,9 @@
 # 채운다.
 #
 # 부재 판정만으로는 `plugins/spec-distill/scripts/` 를 통째로 비워도 GREEN 이다. 그래서 같은
-# 디렉토리의 엔진 배포 링크 둘(codex 러너 · 라우터)과 skill 의 배선(codex 게이트 마커 · 러너
-# 호출 · 처분 앵커)을 양의 짝으로 함께 잰다 — 디렉토리가 비거나 skill 이 옛 파이프라인으로
-# 돌아가면 이쪽이 RED 다.
+# 디렉토리의 엔진 배포 링크 둘(codex 러너 · 라우터)과 skill 의 처분 앵커(HTML 주석 꼴 마커 · 러너 호출은
+# `test_brief_review_meta.sh` C4(사실) · `test_reviewing_brief_skill.sh` 가 본다)를 양의 짝으로
+# 함께 잰다 — 디렉토리가 비거나 skill 이 옛 파이프라인으로 돌아가면 이쪽이 RED 다.
 #
 # 다섯 이름은 «삭제»다(소유자 이동이 아니다): codex 프롬프트는 엔진 러너의 인라인 빌더가
 # 프로필(`references/docreview-profiles/brief.md`) 본문을 실어 조립하고 — 옛 체크리스트의
@@ -70,12 +70,6 @@ done
 
 SKILL="$REPO_ROOT/$SKILL_REL"
 if [ -f "$SKILL" ]; then
-  grep -qE '<!--[[:space:]]*codex-gate:begin[[:space:]]+runner=run_docreview_codex_reviewer\.sh' "$SKILL" \
-    && ok "reviewing-brief: codex 게이트 마커가 엔진 러너를 댄다" \
-    || no "reviewing-brief: codex 게이트 마커가 엔진 러너를 대지 않는다"
-  grep -qF 'bash "$SD/scripts/run_docreview_codex_reviewer.sh"' "$SKILL" \
-    && ok "reviewing-brief: 엔진 러너를 배포 경로로 부른다" \
-    || no "reviewing-brief: 엔진 러너 호출이 없다"
   grep -qF 'consumer=plugins/spec-distill/scripts/docreview_route.py' "$SKILL" \
     && ok "reviewing-brief: 발견의 처분 소비자가 엔진 라우터다" \
     || no "reviewing-brief: 처분 앵커가 엔진 라우터를 대지 않는다"

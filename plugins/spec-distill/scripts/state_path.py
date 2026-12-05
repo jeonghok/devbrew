@@ -269,10 +269,11 @@ def inside_root(path, root) -> str | None:
     if rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
         return "작업 트리 밖이다"
     cur = os.path.abspath(str(root))
-    for part in [] if rel == "." else rel.split(os.sep):
+    parts = [] if rel == "." else rel.split(os.sep)
+    for i, part in enumerate(parts):
         cur = os.path.join(cur, part)
         if os.path.islink(cur):
-            return "링크를 거친다 ({0})".format(cur)
+            return "링크를 거친다 ({0})".format(os.sep.join(parts[:i + 1]))
     probe = cur
     while not os.path.lexists(probe) and probe != os.path.dirname(probe):
         probe = os.path.dirname(probe)

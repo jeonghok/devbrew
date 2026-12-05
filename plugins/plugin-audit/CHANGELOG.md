@@ -1,9 +1,19 @@
 # Changelog
 
-## [2.0.2] — 2026-12-01
+## [2.0.4] — 2026-12-01
 
 ### Changed
 - 의존 측정(`check_deps.py measure`)이 herdr-core 판(`hc --version`)을 잰다 — 공유 파일 변경.
+
+## [2.0.3] — 2026-12-05
+
+### Changed
+- 감사 검사(`check-shape-completeness.py`)가 요건의 출처로 `docs/plugin-authoring.md` 를 싣는다 — 전에는 `CLAUDE.md` 의 절 이름을 실었고, 그 절들은 CLAUDE.md 에서 지워졌다. 재는 요건과 판정은 전과 같다.
+
+## [2.0.2] — 2026-12-01
+
+### Changed
+- 「사람에게 쓰는 글」 공통 지침을 SKILL.md 마다 복사해 두지 않는다. 진입 skill 의 사전 검사 줄이 `references/plain-language.md`(공통 원본의 링크)를 읽어 감시줄 앞에 싣는다 — 실리는 글은 전과 같다. 지침 파일을 읽지 못하면 그 자리에 알림 한 줄을 내고 skill 은 계속 돈다.
 
 ## [2.0.1] — 2026-11-29
 

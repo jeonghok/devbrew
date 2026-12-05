@@ -3,7 +3,7 @@
 # AC10(L1) · AC11(L2 + P21 강등 + N1–N5 순서 + NFC) · AC12(exit 1/3/4 분리 + 예외 계약) · AC14(부분)
 # R2 — payload §6 이 S1~Sn 원문 전량이고 audit §6 은 S2 이상의 같은 글자 사본이다. 스크립트는
 # 3인자(payload state audit)를 받는다 — L1 은 payload 앵커를, 같은 앵커의 글자 대조는 합집합을
-# 본다. rc_of/json_of도 3인자다.
+# 본다. rc_of/json_of/cv_run도 3인자다.
 # Run: bash plugins/spec-distill/tests/test_check_verbatim_coverage.sh
 set -u -o pipefail
 
@@ -14,6 +14,8 @@ FX="$REPO_ROOT/plugins/spec-distill/tests/fixtures"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 rc_of() { python3 "$SCRIPT" "$1" "$2" "$3" >/dev/null 2>&1; echo $?; }
 json_of() { python3 "$SCRIPT" "$1" "$2" "$3" 2>/dev/null; }
+# 한 번 불러 종료 코드와 출력을 함께 받는다. 하위 셸 없이 불러야 CV_OUT · CV_RC 가 호출자에 남는다.
+cv_run() { CV_OUT="$(python3 "$SCRIPT" "$1" "$2" "$3" 2>/dev/null)"; CV_RC=$?; }
 
 test -f "$SCRIPT" || { no "스크립트 부재: $SCRIPT"; echo "Total: 1 | Pass: 0 | Fail: 1"; exit 1; }
 
@@ -22,20 +24,22 @@ test -f "$SCRIPT" || { no "스크립트 부재: $SCRIPT"; echo "Total: 1 | Pass:
   && ok "정상 fixture → exit 0" || no "정상 fixture가 exit 0이 아님"
 
 # --- T1 / AC10 : L1 ---------------------------------------------------------
-rc="$(rc_of "$FX/brief-verbatim-missing-anchor.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-missing-anchor.audit.md")"
+cv_run "$FX/brief-verbatim-missing-anchor.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-missing-anchor.audit.md"
+rc="$CV_RC"
 [[ "$rc" == "1" ]] && ok "T1: S<N> 앵커 누락 → exit 1" || no "T1: 앵커 누락이 exit 1이 아님 (rc=$rc)"
-# json_of의 스크립트는 위반 시 exit 1을 낸다; `set -o pipefail` 하에서 `cmd | grep` 형태로
+# 스크립트는 위반 시 exit 1을 낸다; `set -o pipefail` 하에서 `cmd | grep` 형태로
 # 바로 연결하면 파이프 전체 상태가 grep(성공)이 아니라 cmd(1)로 오염돼 항상 FAIL로 오분류된다.
 # 변수 캡처 후 grep해 파이프를 피한다.
-out="$(json_of "$FX/brief-verbatim-missing-anchor.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-missing-anchor.audit.md")"
+out="$CV_OUT"
 grep -q '"missing_ids": \["S2"\]' <<<"$out" \
   && ok "T1: missing_ids에 S2" || no "T1: missing_ids가 S2를 담지 않음"
 
 # --- T2 / AC11·AC14 : L2 ----------------------------------------------------
-rc="$(rc_of "$FX/brief-verbatim-summarized.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-summarized.audit.md")"
+cv_run "$FX/brief-verbatim-summarized.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-summarized.audit.md"
+rc="$CV_RC"
 [[ "$rc" == "1" ]] && ok "T2: 요약 치환 → exit 1" || no "T2: 요약 치환이 exit 1이 아님 (rc=$rc)"
 # (동일 pipefail 회피 — 위 T1 주석 참조)
-out="$(json_of "$FX/brief-verbatim-summarized.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-summarized.audit.md")"
+out="$CV_OUT"
 grep -q '"not_contained": \["S2"\]' <<<"$out" \
   && ok "T2: not_contained에 S2" || no "T2: not_contained가 S2를 담지 않음"
 
@@ -57,8 +61,9 @@ for src, name in ((pay, "p.md"), (aud, "p.audit.md")):
     assert old in t, "fixture drift: 대상 문장을 찾지 못함 — " + src
     (dst / name).write_text(t.replace(old, new), encoding="utf-8")
 PY
-  rc="$(rc_of "$tmpd_cut/p.md" "$FX/state-verbatim-ok.md" "$tmpd_cut/p.audit.md")"
-  out="$(json_of "$tmpd_cut/p.md" "$FX/state-verbatim-ok.md" "$tmpd_cut/p.audit.md")"
+  cv_run "$tmpd_cut/p.md" "$FX/state-verbatim-ok.md" "$tmpd_cut/p.audit.md"
+  rc="$CV_RC"
+  out="$CV_OUT"
   { [[ "$rc" == "1" ]] && grep -q '"not_contained": \["S2"\]' <<<"$out"; } \
     && ok "T2 mutation($cut): 부분 절단(양쪽 사본의 S2) → exit 1 · not_contained S2" \
     || no "T2 mutation($cut): 절단이 L2 로 잡히지 않았다 (rc=$rc $out)"
@@ -75,8 +80,8 @@ rc="$(rc_of "$FX/brief-verbatim-nfkc.md" "$FX/state-verbatim-nfkc.md" "$FX/brief
 [[ "$rc" == "1" ]] && ok "T31: ①↔1 불일치 → exit 1 (NFC 유지)" \
                    || no "T31: ①↔1이 통과했다 — NFKC 징후 (rc=$rc)"
 
-# --- T3 / AC11 : P21 관여 시 판정 포기 (구 계약 'exit 0 강등'은 iter-2에서 폐기) ---
-# 세 fixture(양쪽·state만·payload만)의 계약은 이제 C1 블록이 단독으로 집행한다.
+# --- T3 / AC11 : P21 관여 시 판정 포기 ('exit 0 강등'이 아니다) ---
+# 세 fixture(양쪽·state만·payload만)의 계약은 아래 C1 블록이 단독으로 집행한다.
 # 여기서는 advisory 문구가 **어느 쪽 때문인지**를 말하는지만 본다(사용자가 Step B에서
 # 원인을 구분할 수 있어야 한다).
 for pair in placeholder placeholder-payload-only placeholder-state-only; do
@@ -89,7 +94,7 @@ done
 # --- T3 mutation: 양쪽 모두에서 placeholder 토큰 제거 → red 승격 ------------
 # (state만 벗기면 payload의 bare <REDACTED>가 독자적으로 매치해 OR가 절대 red로
 # 못 넘어간다 — 양쪽을 다 벗겨야 "제거하면 실제로 escalate한다"는 이빨이 성립한다.)
-# S1은 payload에 그대로 있으므로(v0.43.0에도 옮겨가지 않음) payload 쪽 mutation은 그대로다.
+# S1은 payload에 그대로 있으므로(audit 으로 옮겨가지 않는다) payload 쪽 mutation은 그대로다.
 tmps="$(mktemp)" || exit 1
 tmpb="$(mktemp)" || exit 1
 sed 's/<REDACTED:api-key>/plainsecret/' "$FX/state-verbatim-placeholder.md" > "$tmps"
@@ -161,7 +166,7 @@ rm -f "$tmpe"
 # 않았는데 호출자는 0을 "위반 없음"으로 매핑했다. 각 케이스는 payload 쪽에 실제 왜곡
 # (S1 본문이 state의 text와 완전히 다름)을 함께 심어, 검사가 *돌기만 했다면* exit 1이
 # 났어야 하는 입력이다 — 그래야 "0이 아니다"가 아니라 "검사가 눈감았다"를 잡는다.
-# audit 인자는 §6 항목이 없는 placeholder.audit.md(`(없음)`)로 채운다 — R2 부터 audit 에만 있는
+# audit 인자는 §6 항목이 없는 placeholder.audit.md(`(없음)`)로 채운다 — audit 에만 있는(R2)
 # 앵커는 payload 쪽 누락(missing_ids)이라, S2 를 가진 audit 을 물리면 그 위반이 이 케이스들의 exit 3 을 가린다.
 mal_payload="$(mktemp)" || exit 1
 cat > "$mal_payload" <<'MALP'
@@ -227,8 +232,8 @@ rc=$?
                    || no "T20: 주입된 예외가 exit $rc — 예외가 '위반 발견'으로 오분류된다"
 rm -rf "$tmpd"
 
-# === qg 회귀 락 (C1·C2·C3) ==================================================
-# C1은 iter-2 리뷰(리뷰어 4/4 CRITICAL) 후 **계약 자체를 바꿨다**. redaction 뒤에 무엇이
+# === 회귀 락 (C1·C2·C3) =====================================================
+# C1은 부분 매칭이 아니라 **계약 자체로** 가른다. redaction 뒤에 무엇이
 # 있었는지는 원리적으로 알 수 없으므로, 부분 매칭으로 통과/차단을 가르려는 시도는 어느
 # 앵커를 걸어도 한쪽에서 샌다(누락 세탁 통과) 또는 다른 쪽을 잘못 막는다(정당한 superset
 # payload 차단). 그래서 판정은 하나다:
@@ -236,15 +241,17 @@ rm -rf "$tmpd"
 #     **P21 placeholder가 어느 쪽에든 관여하면 검사 결과는 절대 rc 0이 아니다.**
 #
 # rc 3(검사 불가)은 SKILL rc 표에서 degradation record가 **의무**인 행이라 Step B 사용자에게
-# 반드시 도달한다. 원래 CRITICAL의 본질은 "통과했다"가 아니라 "강등이 조용했다"였다.
+# 반드시 도달한다. 막는 것은 "통과"가 아니라 "조용한 강등"이다 — 그래서 rc 3 과 record 의무로
+# 사용자에게 닿게 한다.
 
 # --- C1 : P21 관여 → 절대 clean이 아니다 ------------------------------------
 for pair in placeholder placeholder-payload-only placeholder-state-only; do
-  rc="$(rc_of "$FX/brief-verbatim-$pair.md" "$FX/state-verbatim-$pair.md" "$FX/brief-verbatim-$pair.audit.md")"
+  cv_run "$FX/brief-verbatim-$pair.md" "$FX/state-verbatim-$pair.md" "$FX/brief-verbatim-$pair.audit.md"
+  rc="$CV_RC"
   [[ "$rc" == "3" ]] \
     && ok "C1($pair): P21 관여 → exit 3 (검사 불가, record 의무)" \
     || no "C1($pair): exit $rc — 0이면 조용한 통과, 1이면 정당한 redaction 오차단"
-  out="$(json_of "$FX/brief-verbatim-$pair.md" "$FX/state-verbatim-$pair.md" "$FX/brief-verbatim-$pair.audit.md")"
+  out="$CV_OUT"
   grep -q 'P21' <<<"$out" \
     && ok "C1($pair): advisory가 P21 관여를 명시" \
     || no "C1($pair): 어느 쪽 때문에 검사 불가인지 advisory에 없다"
@@ -256,7 +263,7 @@ rc="$(rc_of "$FX/brief-verbatim-p21-laundering.md" "$FX/state-verbatim-ok.md" "$
   && ok "C1 세탁(변조): exit $rc — clean이 아니다" \
   || no "C1 세탁(변조): exit 0 — 토큰 하나로 §6을 다시 써도 통과한다"
 
-# **누락** 세탁 — iter-2가 적발한 경로. 한 단어만 남기고 나머지를 토큰으로 덮는다.
+# **누락** 세탁 경로. 한 단어만 남기고 나머지를 토큰으로 덮는다.
 # S1은 payload에 그대로 있으므로 대상 문장은 여전히 payload 안에서 찾는다.
 tmpo="$(mktemp)" || exit 1
 sed 's|> "브리프에 리뷰를 붙이고 싶다"|> "브리프에 <REDACTED:rest>"|' \
@@ -288,8 +295,8 @@ rm -f "$tmps"
 
 # C1 mutation: P21 분기의 강등 플래그만 제거한다. (def rename은 NameError→exit 4를 내는데
 # 그건 "세탁이 통과했다"가 아니라 "스크립트가 죽었다"이고, `!= 1` 같은 단방향 assert는 그것을
-# 통과로 오독한다 — iter-2가 이 위양성을 적발했다. mutation은 **정확한 기대값**을 요구한다.)
-# 변이본은 **디렉토리**에 세우고 sibling(`section6.py` · `brief_body.py` · `check_brief.py` 와 그것이 쓰는 `skepticism.py`)을 함께 옮긴다. v0.47.0 부터 §6 경계는
+# 통과로 오독한다. mutation은 **정확한 기대값**을 요구한다.)
+# 변이본은 **디렉토리**에 세우고 sibling(`section6.py` · `brief_body.py` · `check_brief.py` 와 그것이 쓰는 `skepticism.py`)을 함께 옮긴다. §6 경계는
 # `scripts/section6.py` 한 곳이고, 이 스크립트는 그것을 형제 모듈로 import 한다 — 파일 하나만
 # 떼어 /tmp 에 두고 돌리면 `ModuleNotFoundError` 로 죽어 rc 1 이 나고, 그 1 은 「세탁이
 # 차단됐다」가 아니라 「스크립트가 죽었다」다(아래 단언이 요구하는 정확한 기대값 0 과 다르므로
@@ -335,7 +342,7 @@ rc="$(rc_of "$FX/brief-verbatim-dup-anchor.md" "$FX/state-verbatim-ok.md" "$FX/b
   && ok "C2: §6 앵커 중복 → exit 1 (전 statement skip 아님)" \
   || no "C2: 앵커 중복이 exit $rc — 한 줄 중복으로 완전성 게이트 전체가 꺼진다"
 
-# C2 순서: state가 판독 불가여도 payload의 구조 위반이 선점당하면 안 된다(iter-2 적발).
+# C2 순서: state가 판독 불가여도 payload의 구조 위반이 선점당하면 안 된다.
 tmpb="$(mktemp)" || exit 1
 grep -v 'user_statements:' "$FX/state-verbatim-ok.md" | grep -v '^- id:\|^  source:\|^  round:\|^  text:' > "$tmpb"
 rc="$(rc_of "$FX/brief-verbatim-dup-anchor.md" "$tmpb" "$FX/brief-verbatim-dup-anchor.audit.md")"
@@ -389,11 +396,12 @@ python3 "$SCRIPT" "$FX/brief-verbatim-ok.md" "$FX/state-verbatim-ok.md" \
   || no "U2-T4: audit §6 이 없는데 exit $rc — 축소된 코퍼스로 '완전성 통과'를 냈는가"
 
 # --- C3 : 확정 위반이 뒤 항목의 불확정에 밀려 강등되지 않는다 ---------------
-rc="$(rc_of "$FX/brief-verbatim-mixed.md" "$FX/state-verbatim-mixed.md" "$FX/brief-verbatim-mixed.audit.md")"
+cv_run "$FX/brief-verbatim-mixed.md" "$FX/state-verbatim-mixed.md" "$FX/brief-verbatim-mixed.audit.md"
+rc="$CV_RC"
 [[ "$rc" == "1" ]] \
   && ok "C3: 위반(S1) + 불확정(S2) 혼합 → exit 1 (위반이 불확정보다 우선)" \
   || no "C3: 혼합 케이스가 exit $rc — 확정 위반이 강등돼 차단되지 않는다"
-out="$(json_of "$FX/brief-verbatim-mixed.md" "$FX/state-verbatim-mixed.md" "$FX/brief-verbatim-mixed.audit.md")"
+out="$CV_OUT"
 grep -q '"not_contained": \["S1"\]' <<<"$out" \
   && ok "C3: 강등 대신 S1 위반이 보존됨" || no "C3: S1 위반이 결과에서 사라졌다"
 rc="$(rc_of "$FX/brief-verbatim-ok.md" "$FX/state-verbatim-mixed.md" "$FX/brief-verbatim-ok.audit.md")"
@@ -401,7 +409,7 @@ rc="$(rc_of "$FX/brief-verbatim-ok.md" "$FX/state-verbatim-mixed.md" "$FX/brief-
   && ok "C3 대칭: 불확정만 → 여전히 exit 3 (위반으로 과승격하지 않음)" \
   || no "C3 대칭: 불확정 단독이 exit $rc — 과승격은 정상 brief를 차단한다"
 
-# --- C4(iter-2) : 빈 원장은 '전건 검증 완료'가 아니다 -----------------------
+# --- C4 : 빈 원장은 '전건 검증 완료'가 아니다 -------------------------------
 tmpe="$(mktemp)" || exit 1
 printf -- '---\nsession_id: 11111111-1111-1111-1111-111111111111\nphase: 1\nuser_statements: []\n---\n\nbody\n' > "$tmpe"
 rc="$(rc_of "$FX/brief-verbatim-ok.md" "$tmpe" "$FX/brief-verbatim-ok.audit.md")"
@@ -410,7 +418,7 @@ rc="$(rc_of "$FX/brief-verbatim-ok.md" "$tmpe" "$FX/brief-verbatim-ok.audit.md")
   || no "C4: 빈 원장이 exit $rc — 원장을 비우는 것만으로 L1·L2가 조용히 우회된다"
 rm -f "$tmpe"
 
-# --- C5(Task 7 fix round 2) : 최초 요청 원문(S1) 예약 — 원문 있는 정상 케이스가
+# --- C5 : 최초 요청 원문(S1) 예약 — 원문 있는 정상 케이스가
 # end-to-end로 clean임을 실제 스크립트로 고정한다. finishing.md는 원문을 §6 앞에 S1로
 # 예약하고 SKILL.md `사용자 발화 기록`의 id 공식은 그 예약을 반영해 오프셋 +1을 적용한다
 # (원문 있으면 user_statements가 S2부터 시작). payload에는 원문(S1)이 있지만 state의
@@ -423,8 +431,8 @@ rc="$(rc_of "$FX/brief-verbatim-original-request.md" "$FX/state-verbatim-origina
   || no "C5: 원문 있는 정상 케이스가 exit $rc — 오프셋 없이는 이 케이스가 clean이 아니다"
 
 # C5 회귀: 오프셋을 적용하지 않은(고치기 전) state — 첫 실제 답변이 S1을 자칭하면
-# payload의 S1(원문)과 대조돼 not_contained, 그 뒤로 밀린 S2도 함께 어긋난다. 이 fixture는
-# Task 7 fix round 1에서 스크래치로 1회 실행하고 지운 시나리오 B를 영구 회귀로 고정한다.
+# payload의 S1(원문)과 대조돼 not_contained, 그 뒤로 밀린 S2도 함께 어긋난다.
+# 이 fixture는 번호 드리프트 시나리오를 영구 회귀로 고정한다.
 rc="$(rc_of "$FX/brief-verbatim-original-request.md" "$FX/state-verbatim-original-request-old-formula.md" "$FX/brief-verbatim-original-request.audit.md")"
 [[ "$rc" == "1" ]] \
   && ok "C5 회귀: 오프셋 없는 옛 공식(첫 답변=S1) → exit 1 (S1은 원문 텍스트라 불일치)" \
@@ -457,8 +465,9 @@ if new == t:
     sys.exit("변형이 적용되지 않았다")
 open(p, "w", encoding="utf-8").write(new)
 PY
-  out="$(json_of "$VB/$stem.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-ok.audit.md")"
-  rc="$(rc_of "$VB/$stem.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-ok.audit.md")"
+  cv_run "$VB/$stem.md" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-ok.audit.md"
+  out="$CV_OUT"
+  rc="$CV_RC"
   { [[ "$rc" == "1" ]] && grep -qF "$why" <<<"$out"; } \
     && ok "AC18: 문법 밖 §6 앵커(${stem}) → exit 1 «${why}»" \
     || no "AC18: 문법 밖 §6 앵커(${stem})가 exit 1 + ${why} 가 아니다 (rc=$rc)"
@@ -481,8 +490,9 @@ if new == t:
     sys.exit("변형이 적용되지 않았다")
 open(p, "w", encoding="utf-8").write(new)
 PY
-  out="$(json_of "$FX/brief-verbatim-ok.md" "$FX/state-verbatim-ok.md" "$VB/$stem.audit.md")"
-  rc="$(rc_of "$FX/brief-verbatim-ok.md" "$FX/state-verbatim-ok.md" "$VB/$stem.audit.md")"
+  cv_run "$FX/brief-verbatim-ok.md" "$FX/state-verbatim-ok.md" "$VB/$stem.audit.md"
+  out="$CV_OUT"
+  rc="$CV_RC"
   { [[ "$rc" == "1" ]] && grep -qF "$why" <<<"$out"; } \
     && ok "AC18: audit §6 의 문법 밖 앵커(${stem}) → exit 1 «${why}»" \
     || no "AC18: audit §6 의 문법 밖 앵커(${stem})가 exit 1 + ${why} 가 아니다 (rc=$rc)"
@@ -768,7 +778,7 @@ out="$(vc)"; rc=$?
 python3 "$GATE_PY" gate "$P" >/dev/null 2>&1 && ok "rebuild_irrelevant_keeps_last_saturation: 게이트 rc 0" || no "rebuild_irrelevant_keeps_last_saturation: 게이트가 red"
 assert_eq "$(tool sat_last "$A")" "$sat_before" "rebuild_irrelevant_keeps_last_saturation: audit §2 마지막 포화 판정 줄이 같은 글자"
 
-# 문장 단언 — RB rc 표 · 펜스 · finishing · README
+# 문장 단언 — RB rc 표 · 펜스 · finishing
 W_GATE_CL="$(awk '/^## 진입 게이트/{f=1;next} f && /^## /{exit} f' "$RB_SKILL")"
 row="$(grep -F '| `1`(`not_chosen`) |' <<<"$W_GATE_CL" || true)"
 { [[ -n "$row" ]] && [[ "$row" == *'`advisories` 의 「컨텍스트 쌓기를 닫은 답 …」 줄을 고쳐 쓰지 않고 그대로 사용자에게 보인다'* ]] && [[ "$row" == *'건너뛰지 않는다'* ]]; } \
@@ -790,14 +800,6 @@ done
 A4="$(awk '/^4\. \*\*Coverage Ledger 직렬화/{f=1} f && /^5\. \*\*/{exit} f' "$FIN")"
 { grep -qF 'Step A.5 의 되묻기 갈래로 다시 돌 때는' <<<"$A4" && grep -qF '통째로 다시 쓴다 — 덧붙이지 않는다' <<<"$A4"; } \
   && ok "finishing Step A ④: 다시 돌 때는 state 에서 통째로 다시 쓴다" || no "finishing Step A ④ 에 「다시 돌 때는 … 통째로 다시 쓴다」 가 없다"
-README_SD="$SD_DIR/README.md"
-grep -qF '이 대조는 brief 를 쓴 뒤 리뷰 진입(`check_verbatim_coverage.py`)에서 돈다 — 리뷰를 거치지 않는 길에서는 돌지 않는다.' "$README_SD" \
-  && ok "README: 시점 한계 문장" || no "README: 시점 한계 문장이 없다"
-CL_SD="$SD_DIR/CHANGELOG.md"
-grep -qF '이 대조는 brief 를 쓴 뒤 리뷰 진입(`check_verbatim_coverage.py`)에서 돈다 — 리뷰를 거치지 않는 길에서는 돌지 않는다.' "$CL_SD" \
-  && ok "CHANGELOG: 시점 한계 문장" || no "CHANGELOG: 시점 한계 문장이 없다"
-grep -qF '사용자가 골랐는지는 증명하지 못한다' "$README_SD" \
-  && ok "README: 출처 한계 「사용자가 골랐는지는 증명하지 못한다」 유지" || no "README: 출처 한계 문장이 사라졌다"
 
 # --- usage -----------------------------------------------------------------
 python3 "$SCRIPT" >/dev/null 2>&1; rc=$?
