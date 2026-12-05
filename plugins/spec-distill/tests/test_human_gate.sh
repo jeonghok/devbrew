@@ -333,13 +333,10 @@ g commit -qm "E1 계획 1 셋째 판" && push_br feature/tm-e1
 edit_intent "plan-1.md@${OLD_REV}" "plan-1.md@$(g rev-parse HEAD | cut -c1-8)"
 assert_eq "$(rcheck --job E1 --result implement-plan-1-1.md)" "1" "46: 옛 답에 판만 새것인 줄은 받지 않는다(AC11)"
 assert_contains "$(reasons)" "어긋남" "46: 어긋남"
-python3 - "$W/$E1/INTENT.md" <<'PY'
-import sys
-p = sys.argv[1]
-out = [l for l in open(p, encoding="utf-8", newline="").read().split("\n") if not l.startswith("- 계획 검토 · ")]
-open(p, "w", encoding="utf-8", newline="").write("\n".join(out))
-PY
-g add -- "$E1/INTENT.md" && g commit -qm "계획 검토 줄 지움" && push_br feature/tm-e1
+# 결정 기록은 끝에 덧붙이기만 받는다 — 「계획 검토 줄이 없는 상태」 는 줄을 지워 만들지 않고, 그 줄을 적은 적 없는 견본 T2 에서 새로 뜬다
+repo_copy "$T0/h2" "$T0/t2" && ok "47: 준비 — 계획 검토 줄을 적은 적 없는 사본(T2)을 떴다" || { no "47: 준비 — T2 사본을 뜨지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; finish; exit 1; }
+assert_eq "$(grep -c '^- 계획 검토 · ' "$W/$E1/INTENT.md")" "0" "47: 준비 — 이 사본에는 계획 검토 줄이 없다"
+assert_eq "$(rcheck --job E1 --result implement-plan-1-1.md)" "1" "47: 건너뜀 줄 전에는 받지 않는다(양성 대조)"
 approved "걸음 건너뜀" E1 - "계획 검토 plan 1" 2026-11-22 && push_br feature/tm-e1
 assert_eq "$(rcheck --job E1 --result implement-plan-1-1.md)" "0" "47: 건너뜀 줄이 계획 검토 관문을 푼다(AC12)"
 g checkout -q -b feature/tm-e2 main
