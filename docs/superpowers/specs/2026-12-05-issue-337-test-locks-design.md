@@ -125,7 +125,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 ### §2 고치는 법
 
 - **하나씩, 실패를 먼저 본다.** 항목 하나를 고치고, 표의 「재현」 변이를 넣어 고친 확인이 실패하는지 보고, 되돌려 통과를 본다. 변이 전에 커밋하고 되돌린 뒤 작업 트리가 깨끗한지 본다. 변이는 지우기만 하지 않는다 — 표가 적은 재현(뒤집기 · 옮기기 · 덧붙이기)을 쓴다.
-- **보안 갈래는 변이 넷과 양성 대조.** 삭제 · 추가 · 반전 · 형태 바꾸기로 실패를 보이고, 고치기 전 확인으로는 같은 변이가 통과한다는 것으로 계측기가 살아 있음을 보인다.
+- **보안 갈래는 변이 넷과 양성 대조.** 삭제 · 추가 · 반전 · 형태 바꾸기로 실패를 보이고, 그 변이 넷 가운데 고치기 전 확인이 통과시키는 것이 하나 이상 있음을 보여 계측기가 살아 있음을 보인다.
 - **새 리터럴은 그 자리에 하나뿐인 글자로.** 머리나 다른 문단이 같은 글자를 대신 만족시키지 않는지 본다.
 - **RC25 — 「옛 」 규칙 좁히기.** 2026-12-05 에 재 봤다: 지금 받는 줄은 스물이고, 「옛 」 이 층 글자 앞 열 글자 안에 있을 때만 받게 좁히면 열일곱은 그대로 받고 셋이 새로 걸린다 — `references/research-claims.md:38` · `references/roadmap-ontology.md:21` · `skills/context-build/SKILL.md:74`. 셋 다 옛 기록을 가리키는 글이다. 그 글은 고치지 않는다 — 시험의 면제 목록에 이유와 함께 올리거나 「같은 구절」 로 읽는 다른 좁히기를 계획이 고른다. 받은 줄 수를 숫자 하나로 고정하지는 않는다(자리가 바뀌어도 합이 같으면 통과한다).
 - **RC114 — 맨이름 확인.** 그 이름이 나오는 파일 셋 가운데 값을 읽어 끄는 자리가 둘이고 하나는 이름만 싣는다는 것을 지금 확인은 주석으로만 말한다. 파일마다 그 이름이 나오는 줄의 꼴(읽는 자리인지 · 이름만 싣는 자리인지)을 문다 — 정확한 꼴은 #387 머지 뒤의 파일에서 계획이 정한다.
@@ -152,10 +152,11 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 
 | 테스트(파일과 케이스) | 판정 | 지키던 것 | 겹침 상대를 열어 봤는가 | 보안 확인이 섞였는가 |
 |---|---|---|---|---|
-| `plugins/spec-distill/tests/test_handover_repairs.sh:205` · `:208`(범위 조사 agent 의 데이터 문장 · `tools:` 양의 짝) | 둘째 줄 — 같은 것을 다른 테스트가 지킨다 | 범위 조사 agent 의 `tools:` allowlist 가 그대로다 · 데이터 문장이 남아 있다 | 열어 봤다 — `test_coverage_mapper_frontmatter.sh:23`(frontmatter 줄 전체) · `:81`(데이터 문장 불릿 전체 같음 — PR #380 이 더함) | 섞였다 — `205` · `208` 둘 다(Law 2 allowlist · agent 정의의 규칙) |
+| `plugins/spec-distill/tests/test_handover_repairs.sh:205` · `:208`(범위 조사 agent 의 데이터 문장 · `tools:` 양의 짝) | 둘째 줄 — 같은 것을 다른 테스트가 지킨다 | 범위 조사 agent 의 `tools:` allowlist 가 그대로다 · 데이터 문장이 남아 있다 · 같은 파일 `:206` · `:207` 의 부재 확인(옛 설계 번호가 없다)의 양의 짝 | 열어 봤다 — `test_coverage_mapper_frontmatter.sh:23`(frontmatter 줄 전체) · `:81`(데이터 문장 불릿 전체 같음 — PR #380 이 더함) | 섞였다 — `205` · `208` 둘 다(Law 2 allowlist · agent 정의의 규칙) |
 
 - 첫 PR 의 둘째 행은 겹침이 아니라 「사람만 읽는 글」 이 이유다 — 설계 대화에서 설계자가 「겹치는 셋」 으로 뭉뚱그려 말했고 이 표가 바로잡는다.
 - 둘째 PR 의 행은 PR #380 이 머지된 뒤에만 성립한다(§4).
+- 둘째 PR 의 두 줄을 지우면 같은 파일 `:206` · `:207` 의 부재 확인이 그 파일 안에서 짝을 잃는다(그 파일이 범위 조사 agent 정의를 무는 줄은 이 넷뿐이다). 둘째 PR 의 다시 확인에서 그 짝이 어디에 남는지 — 다른 파일의 확인을 짝으로 본다 · 같은 파일에 좁힌 짝을 남긴다 — 를 정해 그때의 승인 표에 적는다.
 
 ### §4 둘째 PR 의 문
 
@@ -164,7 +165,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - RC101 의 지우기는 PR #380 이 머지된 뒤에만 한다 — 겹침 상대의 한쪽(`test_coverage_mapper_frontmatter.sh:81`)이 그 PR 에 있다. `:81` 은 그 PR 의 파일에서 센 줄 번호다(이 문서의 다른 줄 번호와 기준이 다르다). #380 이 머지되지 않고 닫히면 겹침 상대가 없으니 지우지 않고, 아래 다시 확인에서 처분으로 넘긴다.
 - 시작할 때 항목 열을 그때의 파일에서 다시 확인한다. 이미 고쳐졌거나 대상이 사라진 항목은 고치지 않고 `## 미룸` 표에 처분을 적는다. 막던 PR 이 그 확인을 다른 꼴로 바꿨으면(예: #384 가 줄인 조각) 바뀐 꼴에서 빈틈이 남았는지를 본다.
 - 일곱이 끝난 때 다른 열린 PR 이 둘째 PR 의 파일을 건드리고 있으면 문을 스스로 다시 닫지 않는다 — 지휘자가 그 항목만 놓고 사용자에게 한 번 묻는다(그 PR 을 더 기다린다 · 지금 고치고 그 PR 에 알린다 · 처분으로 넘긴다). 나머지 항목은 그대로 둘째 PR 로 간다.
-- 기다리는 동안 둘째 PR 의 열 항목은 E8 에 「기다림 — 막는 PR 번호」 로 넘어간다. 이슈를 닫는 때는 묶음의 사용자 결정대로다 — 이 일이 맡은 항목이 모두 끝난 뒤다.
+- E8(이슈 닫기 회계)은 둘째 PR 이 머지된 뒤에 시작하므로 기다림 항목을 받지 않는다. 이슈를 닫는 때는 묶음의 사용자 결정대로다 — 이 일이 맡은 항목이 모두 끝난 뒤다.
 
 ### §5 판 · 기록
 
@@ -207,7 +208,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 
 ## Acceptance Criteria
 
-- AC1 — 두 PR 이 바꾸는 파일은 §1 항목 표의 테스트 파일 · `docs/removed-tests.md` · 이 설계문서 · 계획 · 로드맵(E7 블록의 `브랜치:` 줄과 결정 기록 한 줄 — 첫 PR)뿐이다. 플러그인 코드 · skill 글 · agent 정의 · reference · 프로필은 바뀌지 않는다.
+- AC1 — 두 PR 이 바꾸는 파일은 §1 항목 표의 테스트 파일 · `docs/removed-tests.md` · 이 설계문서 · 계획 · 로드맵(E7 블록의 `브랜치:` 줄 — 첫 PR)뿐이다. 플러그인 코드 · skill 글 · agent 정의 · reference · 프로필은 바뀌지 않는다.
 - AC2 — 두 PR 의 고침 스물여섯 가운데 확인을 조이거나 더한 항목마다, 표의 「재현」 변이를 넣으면 고친 확인이 실패하고 되돌리면 통과한다는 결과가 그 항목을 실은 PR 의 본문에 있다.
 - AC3 — 보안 갈래로 판정한 확인마다 변이 넷(삭제 · 추가 · 반전 · 형태 바꾸기)의 실패와 양성 대조 결과가 PR 본문에 있다.
 - AC4 — 지운 확인은 §3 승인 표의 것뿐이다. 지우기 전에 겹침 상대를 다시 열어 봤고, `docs/removed-tests.md` 에 그 문서의 규칙대로 줄이 있다.
@@ -224,7 +225,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 
 ## Files to Modify
 
-- 첫 PR — `plugins/quality-gates/tests/test_governance_no_capability_caps.sh` · `plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh` · `plugins/quality-gates/tests/test_review_diff.sh` · `plugins/project-init/tests/test_post_tool_use.py` · `plugins/spec-distill/tests/` 의 `test_conductor_e2e.sh` · `test_resume_candidate_names.sh` · `test_bundle_coverage.sh` · `test_stage_words.sh` · `test_legacy_literals.sh` · `test_stage_prose_trim.sh` · `test_first_cell_check.py` · `test_reviewing_brief_residue.sh` · `test_check_brief.sh` · `docs/removed-tests.md` · `docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.md`(E7 블록의 `브랜치:` 줄 · 결정 기록 한 줄 — 설계 단계에서 이 브랜치에 커밋했다).
+- 첫 PR — `plugins/quality-gates/tests/test_governance_no_capability_caps.sh` · `plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh` · `plugins/quality-gates/tests/test_review_diff.sh` · `plugins/project-init/tests/test_post_tool_use.py` · `plugins/spec-distill/tests/` 의 `test_conductor_e2e.sh` · `test_resume_candidate_names.sh` · `test_bundle_coverage.sh` · `test_stage_words.sh` · `test_legacy_literals.sh` · `test_stage_prose_trim.sh` · `test_first_cell_check.py` · `test_reviewing_brief_residue.sh` · `test_check_brief.sh` · `docs/removed-tests.md` · `docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.md`(E7 블록의 `브랜치:` 줄 — 설계 단계에서 이 브랜치에 커밋했다. 로드맵의 `## 결정 기록` 에는 줄을 더하지 않는다 — 묶음 에픽의 블록은 「결정」 줄을 받지 않아 상태 계산이 형식 오류를 낸다. 이 결정의 기록은 이 문서의 `## 결정 기록` B1 이다).
 - 둘째 PR(브랜치 `feature/issue-337-test-locks-2`) — `plugins/spec-distill/tests/` 의 `test_roadmap_status.sh` · `test_epic_conductor_skill.sh` · `test_conductor_ledger.py` · `test_interview_raw_source_entry.sh` · `test_handover_repairs.sh` · `test_roadmap_draft_skill.sh` · `shared/tests/` 의 `test_docreview_profiles.sh` · `test_check_deps.sh` · `test_switch_tables.sh` · `docs/removed-tests.md`.
 - 건드리지 않는 예약 파일 — `test_brief_bundle.sh` · `test_raw_source_text.py` · `test_seed_trust_boundary.sh`(RC93–97 은 둔다) · `test_legacy_names.py`(RC36 은 E6).
 
@@ -321,3 +322,9 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - B2 · 결정 · 2026-12-05 · 리뷰 1라운드 참고(RC101 의 지우기가 기대는 PR #380): 기다리는 대상에 #380 을 더해 일곱으로 한다(§4 · AC9) — 「기다리는 대상에 #380 을 더한다 (권장)」
 - B3 · 결정 · 2026-12-05 · 리뷰 1라운드 참고(변이 결과를 요구하는 기준의 범위): 두 PR 의 고침 스물여섯 전부로 넓힌다(AC2) — 「두 PR 전부로 넓힌다 (권장)」
 - B4 · 결정 · 2026-12-05 · 리뷰 1라운드 참고(보안 확인을 지우기 전의 변이 수): RC101 은 변이 넷과 양성 대조를 본 뒤에 지운다(AC10) — 「변이 넷과 양성 대조로 (권장)」
+- D2.1 · r2 · adopt · 25194812#r2.1 · "현재 변경 유지 — 둘째 PR 의 문" — finding 없이 바뀜: §4 둘째 PR 의 문 (modified)
+- D2.2 · r2 · adopt · 93a5c0ad#r2.1 · "현재 변경 유지 — 수용 기준" — finding 없이 바뀜: Acceptance Criteria (modified)
+- D2.3 · r2 · adopt · 6c8b9494#r2.1 · "현재 변경 유지 — 고칠 파일 목록" — finding 없이 바뀜: Files to Modify (modified)
+- D2.4 · r2 · adopt · 0b7af0b4#r2.1 · "현재 변경 유지 — 브랜치 줄" — finding 없이 바뀜: Metadata (modified)
+- D2.5 · r2 · adopt · 9cb89df0#r2.1 · "현재 변경 유지 — 목차 링크" — finding 없이 바뀜: 목차 (modified)
+- D2.6 · r2 · adopt · ce639828#r2.1 · "현재 변경 유지 — 기록 한 줄" — finding 없이 바뀜: 지휘 기록 (modified)
