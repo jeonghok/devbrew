@@ -1,5 +1,16 @@
 # Changelog
 
+## [12.3.0] — 2026-12-05
+
+### Changed
+- 선택지 설명을 skill 글에 박아 두지 않는다. 질문을 띄울 때 모델이 그때 상황에 맞춰 쓴다. 선택지의 이름 · 수 · 순서 · 질문 문장은 그대로다.
+- 추천 표시(「(권장)」)를 라벨에 박지 않는다. 추천은 질문 도구의 기본 안내에 맡긴다.
+- 지휘자가 하위 질문을 사용자에게 옮길 때 라벨에 표시를 더하지 않는다. 옮김 대조 agent(`agents/relay-checker.md`)는 라벨을 표시까지 글자 그대로 견준다(전에는 「(권장)」 꼬리를 떼고 견주었다).
+- 문서 리뷰 엔진의 질문 글(`docreview_ask.py` · `docreview_state.py`)과 seed 편집 화면 글에서 박힌 설명과 추천 꼬리를 걷는다.
+
+### Removed
+- 추천 표시 검사 장치(`shared/tests/ask_recommendation.py` · `test_ask_recommendation.sh`)와 질문 자리 목록(`ask-sites.tsv`), 측정 도구(`tools/plain-language/measure_questions.py`)의 얻음 · 내줌 비율을 지운다. 사용자가 정한 재건이라 기다리는 기간 없이 지운다.
+
 ## [12.1.1] — 2026-12-03
 
 ### Changed

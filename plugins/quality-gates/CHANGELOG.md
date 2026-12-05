@@ -3,6 +3,16 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.1.0] — 2026-12-05
+
+### Changed
+- 선택지 설명을 skill 글에 박아 두지 않는다. 질문을 띄울 때 모델이 그때 상황에 맞춰 쓴다. 선택지의 이름 · 수 · 순서 · 질문 문장은 그대로다.
+- 추천 표시(「(권장)」)를 라벨에 박지 않는다. 추천은 질문 도구의 기본 안내에 맡긴다.
+- 문서 리뷰 엔진의 질문 글(`docreview_ask.py` · `docreview_state.py`)에서 박힌 설명과 추천 꼬리를 걷는다. e2e 실행 승인 질문의 선택지 이름은 그대로다.
+
+### Removed
+- 추천 표시 검사 장치(`shared/tests/ask_recommendation.py` · `test_ask_recommendation.sh`)와 질문 자리 목록(`ask-sites.tsv`), 측정 도구(`tools/plain-language/measure_questions.py`)의 얻음 · 내줌 비율을 지운다. 사용자가 정한 재건이라 기다리는 기간 없이 지운다.
+
 ## [19.0.1] — 2026-12-03
 
 ### Changed

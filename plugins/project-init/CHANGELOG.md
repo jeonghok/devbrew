@@ -5,6 +5,15 @@
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)를 기준으로 하고,
 이 프로젝트는 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)을 따릅니다.
 
+## [6.1.0] — 2026-12-05
+
+### Changed
+- 선택지 설명을 skill 글에 박아 두지 않는다. 질문을 띄울 때 모델이 그때 상황에 맞춰 쓴다. 선택지의 이름 · 수 · 순서 · 질문 문장은 그대로다.
+- 추천 표시(「(권장)」)를 라벨에 박지 않는다. 추천은 질문 도구의 기본 안내에 맡긴다.
+
+### Removed
+- 추천 표시 검사 장치(`shared/tests/ask_recommendation.py` · `test_ask_recommendation.sh`)와 질문 자리 목록(`ask-sites.tsv`), 측정 도구(`tools/plain-language/measure_questions.py`)의 얻음 · 내줌 비율을 지운다. 사용자가 정한 재건이라 기다리는 기간 없이 지운다.
+
 ## [6.0.2] — 2026-12-01
 
 ### Changed
