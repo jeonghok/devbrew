@@ -377,30 +377,41 @@ _SUITE_HEAD_RE = re.compile(r".+\(([0-9a-f]{8})\) 를 기본 브랜치 .+\(([0-9
 
 VERDICT_OK = "판정: 새 실패 없음"
 VERDICT_NEW = "판정: 새 실패 "
+VERDICT_UNSETTLED = "판정: 새 실패는 찾지 못했으나 이름으로 가르지 못한 단위가 있다"
+NO_SUITE = "스위트 대조 없음"
+NOTE_NOT_REJECT = "반려 사유 아님 — 사용자에게 따로 보인다"
 _BASELINE_RE = re.compile(r"- 양쪽 다 있는 실패 [0-9]+개(?:: (.*))?")
 
 
-def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str]) -> List[str]:
-    """결과 파일의 `## 스위트 대조` 를 스위트 출력 파일(원천)과 견준다. 어긋남은 bad 에 모으고, 출력 파일의 「양쪽 다 있는 실패」
-    이름을 낸다."""
+def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str], notes: List[str]) -> None:
+    """결과 파일의 `## 스위트 대조` 를 스위트 출력 파일(원천)과 견준다. 어긋남은 bad 에, 받을 때 사용자에게 따로 보일 줄
+    (기준선에도 있는 실패 · 스위트 대조 없음 · 이름 대조 불가 단위)은 notes 에 모은다."""
     suite = section_keys("스위트 대조", sections["스위트 대조"], SUITE_KEYS, bad)
     path = suite_read_path(root, roadmap, epic, pr)
     try:
         lines = path.read_text(encoding="utf-8").split("\n")
     except (OSError, UnicodeDecodeError) as exc:
         bad.append("- 스위트 대조: 스위트 출력 파일을 읽지 못했다(%s) — %s" % (type(exc).__name__, path))
-        return []
+        return
     first = next((ln.rstrip() for ln in lines if ln.startswith(SUITE_HEAD_START)), None)
     if first is None:
         bad.append("- 스위트 대조: 출력 파일에 「스위트 대조 —」 머리 줄이 없다 — 대조가 멈춘 출력이다(%s)" % path)
-        return []
+        return
     wrote = suite.get("첫 줄", [""])[0]
     if wrote != first:
         bad.append("- 스위트 대조: 결과 파일의 첫 줄이 출력 파일의 머리 줄과 다르다 — %s" % path)
+    code = suite.get("종료 코드", [""])[0]
+    if first[len(SUITE_HEAD_START):].startswith(NO_SUITE):   # 종료 코드 7 — 머리 줄은 이 한 줄뿐이고 커밋도 판정도 없다
+        if code != "7":
+            bad.append("- 종료 코드: 결과 파일은 %s · 출력 파일은 「%s」 로 끝난 출력(종료 코드 7)이다" % (code or "(없음)", NO_SUITE))
+        if not suite.get("판정 줄", [""])[0].startswith(NO_SUITE):
+            bad.append("- 판정 줄: 출력 파일이 「%s」 인데 결과 파일의 판정 줄이 그것이 아니다 — 「%s」 를 적는다" % (NO_SUITE, NO_SUITE))
+        notes.append("%s(종료 코드 7) — %s" % (NO_SUITE, NOTE_NOT_REJECT))
+        return
     m = _SUITE_HEAD_RE.match(first[len(SUITE_HEAD_START):])   # 뒤에 merge_check.HEAD_TAILS 의 꼬리가 붙는다
     if m is None:
         bad.append("- 스위트 대조: 출력 파일의 머리 줄을 읽지 못했다 — %s" % first)
-        return []
+        return
     tip, base = head.get("브랜치 끝", [""])[0], head.get("기본 브랜치", [""])[0]
     if not tip.startswith(m.group(1)) or not base.startswith(m.group(2)):
         bad.append("- 스위트 대조: 머리 줄의 커밋(브랜치 끝 %s · 기본 브랜치 %s)이 결과 파일 머리의 것(%s · %s)과 다르다 — %s"
@@ -410,11 +421,19 @@ def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str
     if suite.get("판정 줄", [""])[0] != verdict:
         bad.append("- 판정 줄: 결과 파일의 판정 줄이 출력 파일의 판정 줄(%s)과 다르다 — %s" % (verdict or "없음", path))
     if verdict == VERDICT_OK:
-        pass
+        want_code = "0"
+    elif verdict.startswith(VERDICT_UNSETTLED):   # 종료 코드 4 — 새 실패는 없고 이름으로 가르지 못한 단위가 있다
+        want_code = "4"
+        units = [ln.rstrip() for ln in lines if ln.startswith("- 이름 대조 불가")]
+        notes.append("이름으로 가르지 못한 단위(종료 코드 4) — %s: %s" % (NOTE_NOT_REJECT, " / ".join(units) or "출력 파일 참고"))
     elif verdict.startswith(VERDICT_NEW):
+        want_code = "1"
         bad.append("- 스위트 대조: 새 실패가 남았다 — 반려 사유")
     else:
+        want_code = None
         bad.append("- 스위트 대조: 판정이 「새 실패 없음」이 아니다(%s) — 받을 수 없다" % (verdict or "판정 줄 없음"))
+    if want_code is not None and code != want_code:
+        bad.append("- 종료 코드: 결과 파일은 %s · 출력 파일의 판정이 말하는 종료 코드는 %s" % (code or "(없음)", want_code))
     names: List[str] = []
     for ln in lines:
         m = _BASELINE_RE.fullmatch(ln.rstrip())
@@ -425,7 +444,8 @@ def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str
     if sorted(names) != sorted(written_names):
         bad.append("- 스위트 대조: 출력 파일의 양쪽 다 있는 실패(%s)와 결과 파일의 기준선에도 있는 실패(%s)가 다르다"
                    % (" · ".join(names) or "없음", " · ".join(written_names) or "없음"))
-    return names
+    if names:
+        notes.append("기준선에도 있는 실패 %d개 — 반려 사유가 아니다(사용자에게 따로 보인다): %s" % (len(names), " · ".join(names)))
 
 
 _REVIEW_NAME_RE = re.compile(r"merge-prep-pr([0-9]+)-review-([0-9]+)\.md")
@@ -476,9 +496,9 @@ def check_blocked(sections, bad: List[str]) -> None:
 
 
 def check(root, roadmap: str, epic: str, branch: str, pr, fetch: bool = True,
-          baseline: Optional[List[str]] = None) -> List[str]:
+          notes: Optional[List[str]] = None) -> List[str]:
     """결과 파일을 원천(지금의 원격 · 스위트 출력 파일 · 리뷰어 원문 · PR 본문)과 견준다. 어긋남 줄 목록(없으면 받는다).
-    `baseline` 목록을 주면 출력 파일의 「양쪽 다 있는 실패」 이름을 거기에 담는다."""
+    `notes` 목록을 주면 받을 때 사용자에게 따로 보일 줄을 거기에 담는다."""
     text = _read_file(result_read_path(root, roadmap, epic, pr))
     sections, bad = parse_result(text)
     head = section_keys("머리", sections["머리"], HEAD_KEYS, bad)
@@ -491,16 +511,19 @@ def check(root, roadmap: str, epic: str, branch: str, pr, fetch: bool = True,
     if base != base_now:
         bad.append("- 기본 브랜치: 결과 파일 %s · 지금 %s — 「다시 대조」 담당자를 보낸다" % (_short(base), _short(base_now)))
     section_keys("리뷰 뒤 반영", sections["리뷰 뒤 반영"], AFTER_KEYS, bad)
-    names = check_suite(root, roadmap, epic, pr, sections, head, bad)
-    if baseline is not None:
-        baseline.extend(names)
+    check_suite(root, roadmap, epic, pr, sections, head, bad, notes if notes is not None else [])
     check_review(root, roadmap, epic, pr, sections, bad)
     check_blocked(sections, bad)
     body = section_keys("PR 본문", sections["PR 본문"], BODY_KEYS, bad)
     wrote = body.get("쓴 절", [""])[0]
     names = [n.strip() for n in wrote.split(" · ") if n.strip()]
+    team = L._known_layout(L.frontmatter(L._read(Path(root) / roadmap)), roadmap) == team_layout.LAYOUT_TEAM   # 모르는 값은 Fail(3)
     if wrote != NO_PR_BODY and not names:
         bad.append("- PR 본문: 「- 쓴 절:」 의 값이 비었다 — 절 이름 또는 「%s」 를 적는다" % NO_PR_BODY)
+    elif wrote == NO_PR_BODY and not team:
+        bad.append("- PR 본문: 로드맵이 옛 형식인데 「%s」 를 적었다 — 옛 형식은 PR 본문에 절을 쓴다" % NO_PR_BODY)
+    elif wrote != NO_PR_BODY and team:
+        bad.append("- PR 본문: 로드맵이 team 형식인데 절 목록(%s)을 적었다 — team 형식은 「%s」 를 적는다" % (" · ".join(names), NO_PR_BODY))
     elif wrote != NO_PR_BODY:
         try:
             got, _slug = gh_repo.gh_out(str(root), ["pr", "view", str(pr), "--json", "body", "--jq", ".body"])
@@ -536,13 +559,12 @@ def main(argv=None) -> int:
         check_args(a)
         root = Path(a.root) if a.root else L.top()
         if a.cmd == "check":
-            names: List[str] = []
-            bad = check(root, a.roadmap, a.epic, a.branch, a.pr, not a.no_fetch, names)
+            notes: List[str] = []
+            bad = check(root, a.roadmap, a.epic, a.branch, a.pr, not a.no_fetch, notes)
             if not bad:
                 print("머지 준비 결과 대조: 받음 — %s" % result_read_path(root, a.roadmap, a.epic, a.pr))
-                if names:
-                    print("기준선에도 있는 실패 %d개 — 반려 사유가 아니다(사용자에게 따로 보인다): %s"
-                          % (len(names), " · ".join(names)))
+                for line in notes:
+                    print(line)
                 return 0
             print("머지 준비 결과 대조: 받지 않음 — 어긋남 %d개" % len(bad))
             for line in bad:

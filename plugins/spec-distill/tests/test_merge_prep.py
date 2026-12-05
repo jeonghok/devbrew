@@ -304,7 +304,7 @@ RESULT = """## 머리
 
 ## 스위트 대조
 - 첫 줄: {first}
-- 종료 코드: 0
+- 종료 코드: {code}
 - 출력 파일: {suite}
 - 판정 줄: {verdict}
 - 새 실패: 없음
@@ -384,6 +384,10 @@ class CheckRepo(unittest.TestCase):
         return subprocess.run(["git", "rev-parse", ref], cwd=str(self.w), env=env(), check=True,
                               capture_output=True, encoding="utf-8").stdout.strip()
 
+    def set_layout(self, layout):
+        """로드맵 머리말의 형식 — 빈 값이면 옛 형식."""
+        self.roadmap.write_text("---\ntype: roadmap\n%s---\n# r\n" % ("layout: %s\n" % layout if layout else ""), encoding="utf-8")
+
     def write_all(self, **over):
         """맞는 결과 파일 · 스위트 출력 파일 · 리뷰어 원문을 쓴다. over 로 결과 파일의 자리 값을 바꾼다."""
         self.review = self.report / "merge-prep-pr7-review-1.md"
@@ -394,7 +398,7 @@ class CheckRepo(unittest.TestCase):
         self.suite_text = "[spec-distill] fetch 알림\n%s\n- 이 브랜치에만 있는 실패 0개\n%s\n" % (head, self.verdict)
         self.suite.write_text(self.suite_text, encoding="utf-8")
         vals = dict(tip=self.tip, base=self.base, first=head, suite=str(self.suite), verdict=self.verdict,
-                    baseline="없음", review="- 리뷰어 원문: %s\n" % self.review, body="통합 리뷰 인계 · 리뷰 뒤 반영")
+                    baseline="없음", code="0", review="- 리뷰어 원문: %s\n" % self.review, body="통합 리뷰 인계 · 리뷰 뒤 반영")
         vals.update(over)
         self.result = self.report / "merge-prep-pr7.md"
         self.result.write_text(RESULT.format(**vals), encoding="utf-8")
@@ -476,10 +480,12 @@ class CheckTests(CheckRepo):
         self.assertEqual(rc, 1, out + err)
         self.assertTrue(any(ln.startswith("- 통합 리뷰: ") for ln in out.splitlines()), out)
 
-    def write_suite(self, extra_lines, verdict, baseline="없음"):
+    def write_suite(self, extra_lines, verdict, baseline="없음", code="0", **over):
         """출력 파일을 `extra_lines` 와 판정 줄로 다시 쓰고 결과 파일이 그 원천을 그대로 적게 한다."""
         head = self.suite_head()
-        self.write_all(first=head, verdict=verdict, baseline=baseline)
+        kw = dict(first=head, verdict=verdict, baseline=baseline, code=code)
+        kw.update(over)   # 결과 파일만 출력 파일과 다르게 적을 때
+        self.write_all(**kw)
         self.suite.write_text("%s\n%s\n%s\n" % (head, "\n".join(extra_lines), verdict), encoding="utf-8")
 
     def test_baseline_failures_are_not_a_mismatch(self):
@@ -503,9 +509,33 @@ class CheckTests(CheckRepo):
         self.assertEqual(rc, 1, out + err)
         self.assertTrue(any(ln.startswith("- 스위트 대조: ") and "기준선에도 있는 실패" in ln for ln in out.splitlines()), out)
 
-    def test_unsettled_verdict_is_not_accepted(self):
-        verdict = "판정: 새 실패는 찾지 못했으나 이름으로 가르지 못한 단위가 있다 — 위 줄을 사용자에게 보인다"
-        self.write_suite(["- 이름 대조 불가 — 단위 수준만 1개: u"], verdict)
+    UNSETTLED = "판정: 새 실패는 찾지 못했으나 이름으로 가르지 못한 단위가 있다 — 위 줄을 사용자에게 보인다"
+
+    def test_unsettled_rc4_is_accepted_with_a_note(self):
+        self.write_suite(["- 이름 대조 불가 — 단위 수준만 1개: u"], self.UNSETTLED, code="4")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        lines = out.splitlines()
+        self.assertEqual(lines[0], "머지 준비 결과 대조: 받음 — %s" % self.result)
+        self.assertTrue(any("이름으로 가르지 못한 단위" in ln and "반려 사유 아님 — 사용자에게 따로 보인다" in ln and "u" in ln
+                            for ln in lines[1:]), out)
+
+    def test_unsettled_rc4_must_match_the_output(self):
+        self.write_suite(["- 이름 대조 불가 — 단위 수준만 1개: u"], self.UNSETTLED, code="0")   # 종료 코드가 4 가 아니다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 종료 코드: ") for ln in out.splitlines()), out)
+        self.assertNotIn("반려 사유 아님", out)
+        self.write_suite(["- 이름 대조 불가 — 단위 수준만 1개: u"], self.UNSETTLED, code="4")   # 판정 줄이 출력 파일과 다르다
+        self.result.write_text(self.result.read_text(encoding="utf-8").replace(self.UNSETTLED, "판정: 새 실패 없음", 1), encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 판정 줄: ") for ln in out.splitlines()), out)
+        self.assertNotIn("반려 사유 아님", out)
+
+    def test_unknown_verdict_is_not_accepted(self):
+        verdict = "판정: 알 수 없는 말"
+        self.write_suite([], verdict)
         rc, out, err = self.check()
         self.assertEqual(rc, 1, out + err)
         self.assertTrue(any(ln.startswith("- 스위트 대조: ") and "판정" in ln for ln in out.splitlines()), out)
@@ -662,6 +692,65 @@ class CheckTests(CheckRepo):
         self.assertEqual(rc, 1, out + err)
         self.assertTrue(any(ln.startswith("- 결과 파일: ") and "고친 것" in ln for ln in out.splitlines()), out)
 
+    STOP7 = "[spec-distill] 스위트 대조 — 스위트 대조 없음 — 이 레포에서 테스트를 찾지 못했다. 통합 리뷰만 한다"
+    NOTE = "반려 사유 아님 — 사용자에게 따로 보인다"
+
+    def write_stop7(self, **over):
+        """rc 7 꼴의 출력(머리 줄 하나뿐 — 커밋도 판정도 없다)과 그것을 그대로 적은 결과 파일."""
+        vals = dict(first=self.STOP7, verdict="스위트 대조 없음", code="7")
+        vals.update(over)
+        self.write_all(**vals)
+        self.suite.write_text("[spec-distill] fetch 알림\n%s\n" % self.STOP7, encoding="utf-8")
+
+    def test_no_tests_rc7_is_accepted_with_a_note(self):
+        self.write_stop7()
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        lines = out.splitlines()
+        self.assertEqual(lines[0], "머지 준비 결과 대조: 받음 — %s" % self.result)
+        self.assertTrue(any("스위트 대조 없음" in ln and self.NOTE in ln for ln in lines[1:]), out)
+
+    def test_no_tests_rc7_must_match_the_output(self):
+        for label, over in (("종료 코드", {"code": "0"}), ("판정 줄", {"verdict": "판정: 새 실패 없음"}),
+                            ("첫 줄", {"first": self.STOP7.replace("찾지", "찾았")})):
+            self.write_stop7(**over)
+            rc, out, err = self.check()
+            self.assertEqual(rc, 1, (label, out + err))
+            self.assertNotIn(self.NOTE, out)
+
+    def test_settled_runs_must_write_their_exit_code(self):
+        self.write_all(code="1")   # 출력은 「새 실패 없음」 — 종료 코드 0 이어야 한다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 종료 코드: ") for ln in out.splitlines()), out)
+
+    def test_team_marker_on_old_layout_roadmap_is_refused(self):
+        self.write_all(body=M.NO_PR_BODY)   # 로드맵은 옛 형식이다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- PR 본문: ") and "옛 형식" in ln and M.NO_PR_BODY in ln for ln in out.splitlines()), out)
+        self.assertEqual(self.gh_calls(), "")
+
+    def test_section_list_on_team_layout_roadmap_is_refused(self):
+        self.set_layout("team")   # 결과 파일은 절 목록을 적었다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- PR 본문: ") and "team" in ln for ln in out.splitlines()), out)
+        self.assertEqual(self.gh_calls(), "")
+
+    def test_layout_and_marker_agree_are_accepted(self):
+        rc, out, err = self.check()   # 옛 형식 + 절 목록
+        self.assertEqual(rc, 0, out + err)
+        self.set_layout("team")
+        self.write_all(body=M.NO_PR_BODY)   # team + 표지
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+
+    def test_unknown_layout_is_3(self):
+        self.set_layout("weird")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 3, out + err)
+
 
 class CheckFetchTests(CheckRepo):
     """원격이 진짜 bare 로 남아 `check` 가 받아 온다 — team 형식(`gh` 를 부르지 않는다)."""
@@ -669,6 +758,7 @@ class CheckFetchTests(CheckRepo):
 
     def setUp(self):
         super().setUp()
+        self.set_layout("team")
         self.write_all(body=M.NO_PR_BODY)
 
     def push_from_clone(self, branch):
