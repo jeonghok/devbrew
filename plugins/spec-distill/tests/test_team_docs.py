@@ -51,7 +51,7 @@ class TeamFilesDoc(unittest.TestCase):   # R1 AC26 — 계획 1 몫
             self.assertIn("\n" + line + "\n", text)
 
     def test_notice_not_enforcement_lives_here_and_in_readme_only(self):   # D2.19
-        sentence = "역할 문서는 알림이고 막는 것은 도구 권한이다"
+        sentence = "역할 문서는 알림이고 지킬 파일 셋은 결과를 받을 때 스크립트가 거절한다"
         self.assertIn(sentence, DOC.read_text(encoding="utf-8"))
         self.assertIn(sentence, README.read_text(encoding="utf-8"))
 
@@ -224,14 +224,17 @@ class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해�
 
     def test_received_line_limits(self):   # 받은 뒤 바뀜이 보지 못하는 것 · 세는 것
         s10 = self.doc("## §10 단계 계산")
-        self.assertIn("merge 커밋 안에서 손으로 고친 것은 보지 못한다", s10)
+        self.assertIn("merge 커밋 안에서 손으로 고친 것(자동 merge 결과와 다른 것 — 충돌 풀이도 든다)은 센다", s10)
         self.assertIn("기본 브랜치에 닿지 않은 다른 에픽 브랜치를 합치면", s10)
 
     def test_result_check_edges(self):   # 빈 범위는 검사 불가 · 거절과 검사 불가가 함께면 3 · 다 읽지 못한 결과 파일 · 펜스
+        s3 = self.doc("## §3 원자료")
+        self.assertIn("기준 이력에서 그 파일의 판을 거슬러", s3)
         s5 = self.doc("## §5 결과 파일")
         for words in ("계획 파일이 있는데 그 task 절에 설계문서의 AC 가 하나도 없으면 범위가 빈 것이라 통과가 아니라 검사 불가다",
                       "거절 사유와 검사 불가가 함께면 종료 코드는 3", TS.RESULT_UNREAD, "CommonMark"):
             self.assertIn(words, s5, words)
+        self.assertIn("재분해(`update`)와 공통 규칙 파일 틀 고침은 과제 브랜치에서 하지 않는다", DOC.read_text(encoding="utf-8"))
 
     def test_redecompose_reads_this_branch(self):   # 재분해가 읽는 INTENT.md — 화면 글은 코드의 상수
         import team_write
@@ -249,6 +252,10 @@ class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해�
         self.assertNotIn("사본에 framing 구간이 이미 있어도 ② 없이 부르면 같은 사유로 멈춘다", s3)
         for words in ("틀려도 멈추는 쪽으로만 틀린다", "덧붙인 뒤에도 brief 쪽 출처 줄 끝의 표지는 남는다", "트리 밖이라"):
             self.assertIn(words, s3, words)
+        for words in ("`<표지>` 는 셋이다 — `framing audit 없음` · `앞머리가 달라 통째로 다시 옮김` · `framing <경로>`",
+                      "brief 구간에 `framing <경로>` 표지가 있고 사본에 그 경로의 원문 · 질문 전체 구간이 있으면 차례와 상관없이 짝으로 읽는다 — ② 를 주지 않아도 된다. "
+                      "표지가 없는 옛 사본은 아래 차례 규칙으로 읽는다."):
+            self.assertIn(words, s3, words)
         # 「그 밖에는」 의 경우는 진짜 명령으로 잰 것만 — audit 를 나중에 고친 사본 · 링크로 준 audit 의 사본은 짝이 남아 지나간다
         self.assertNotIn("그 audit 를 고쳐 사본과 달라진 경우", s3)
         self.assertNotIn("심볼릭 링크로 준 audit 로 만든 사본 —", s3)
@@ -263,14 +270,28 @@ class CarriedRulings(unittest.TestCase):   # 계획 2 를 도는 동안 정해�
         self.assertIn("\n  - 같은 브랜치에서 brief 를 고쳤다 되돌린 커밋도 이 검사를 지나간다 — 고친 커밋을 출처로 만든 사본은 지금 HEAD 의 조상인 출처 커밋을 받기 때문이다. "
                       "그 고침은 PR 의 바뀐 파일 목록에는 나오지 않고 커밋별 보기에서만 보인다. squash 머지면 머지 뒤 기준과 견줘 검사 불가로 드러나고, "
                       "머지 커밋으로 머지하면 계속 지나간다.\n", s3)
-        # 남는 것 첫째의 뒤 문장 — 커밋했다 지운 framing audit 꼴 파일(PR #330 품질 게이트 리뷰)
-        self.assertIn("같은 브랜치에 framing audit 꼴을 갖춘 파일을 새로 커밋하면 이 검사를 지나간다 — 그 파일은 PR 에 새 파일로 보인다. "
-                      "그 파일을 같은 브랜치에서 다시 지워도 지나간다 — 그때는 PR 의 바뀐 파일 목록에 나오지 않고 커밋별 보기에서만 보인다.\n", s3)
+        # 남는 것 첫째의 뒤 문장 — 넣었다 지운 framing audit 꼴 기록은 출처 커밋이 기준의 조상일 때만
+        self.assertIn("같은 브랜치에 framing audit 꼴을 갖춘 파일을 새로 커밋하면 이 검사를 지나간다 — 새로 커밋한 파일은 PR 에 새 파일로 보인다. "
+                      "그 꼴의 출처는 그 경로가 지금 HEAD 에 파일로 있거나 출처 커밋이 기준의 조상일 때만 받는다 — 둘 다 아니면 어긋남이다. "
+                      "같은 브랜치에서 넣었다 지운 기록도, 기준 이력에 있던 경로에 같은 브랜치에서 다른 내용을 커밋하고 옮긴 뒤 지운 기록도 거절된다. "
+                      "기준을 읽을 수 없어 출처 커밋이 기준의 조상인지 알 수 없으면(얕은 복제 등) 검사 불가다. "
+                      "같은 브랜치에서 기록을 커밋하고 사본을 만든 뒤 그 기록을 지운 바른 흐름도 거절된다 — 기록을 되살리거나 기본 브랜치에 먼저 머지한다. "
+                      "머지 커밋으로 머지된 뒤에는 그 기록의 커밋이 기준에 들어가 다시 지나간다 — 이 검사는 머지 전에 막는다.", s3)
+        # 공시 — 성질을 말한다(지금 HEAD 에 파일이 있기만 하면 받고 내용은 견주지 않는다)
+        self.assertIn("지금 HEAD 에 그 경로의 파일이 있기만 하면 받고, 출처 커밋의 내용과 지금 내용이 같은지는 보지 않는다 — "
+                      "그래서 같은 브랜치에서 그 꼴의 파일을 고쳤다 되돌리거나 다른 내용으로 덮어쓴 커밋도 이 검사를 지나간다. "
+                      "옮겨진 줄은 PR 의 바뀐 파일 목록에서는 보이지 않고 커밋별 보기에서만 보인다.", s3)
+        # 종료 코드 3 의 사유 열거
+        self.assertIn("얕은 복제라 출처 커밋이 기준의 조상인지 모름)", s3)
+        self.assertIn("team 로드맵의 결과물(brief)과 그 audit 는 옮기지 않는다", s3)
         # 남는 것 셋째 — 견줄 기준의 사본이 없을 때 바꾼 source_brief(PR #330 품질 게이트 리뷰 · 좁은 재리뷰)
-        self.assertIn("\n  - 덧붙이기 검사가 견줄 기준의 사본이 없으면 로드맵의 `source_brief` 를 다른 brief 로 바꾸고 사본을 그 brief 로 다시 만들어도 "
-                      "이 검사를 지나간다 — 기준에 그 팀 폴더가 아직 없는 브랜치와, 기본 기준을 몰라 덧붙이기 검사를 건너뛴 때(그 알림 줄이 나온다)다. "
+        self.assertIn("\n  - 덧붙이기 검사가 견줄 기준의 사본이 없으면 — 기준에 그 팀 폴더가 아직 없는 브랜치(로드맵을 처음 만드는 PR)다 — "
+                      "로드맵의 `source_brief` 를 다른 brief 로 바꾸고 사본을 그 brief 로 다시 만들어도 이 검사를 지나간다. "
+                      "로드맵 전체가 새 파일이고 그 PR 을 사용자가 통째로 승인하므로 코드로 보지 않는다. "
                       "PR 에는 로드맵 파일의 `source_brief` 값으로 보인다. 기준의 사본에 옛 brief 의 구간이 있으면 `source_brief` 를 바꿔도 "
                       "그 구간이 어긋남으로 남고, 사본을 다시 만들면 덧붙이기 검사가 거절한다.\n", s3)
+        self.assertIn("기본 기준을 모르면(`origin/HEAD` 가 없다) 검사 불가다", s3)
+        self.assertIn("기준 <ref> 는 사람이 준 것이다", s3)
         # 대체 대조의 사유 글 — 출처 쪽 말머리는 코드의 상수, 기준 쪽 글은 코드에 있는 글과 같은지 함께 본다
         for say in (TC._SRC_UNREAD, TC._SRC_ABSENT, TC._SRC_BROKEN, TC._SRC_FOREIGN):
             self.assertIn("`%s`" % say[0], s3, say)
