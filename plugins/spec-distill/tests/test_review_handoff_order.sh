@@ -226,9 +226,8 @@ if nonempty "spec-review 게이트 절" "$GATE"; then
   assert_eq "$(printf '%s\n' "$rows" | grep -c . || true)" "4" "spec-review 2단계 표(양성): 행 4개를 읽었다"
   r1="$(printf '%s\n' "$rows" | grep -E '^\| ① \|' || true)"
   r2="$(printf '%s\n' "$rows" | grep -E '^\| ② \|' || true)"
-  for n in '`/compact` 후 다음 세션 줄' '(권장)' '턴 종료'; do assert_contains "$r1" "$n" "spec-review ① 행에 $n"; done
+  for n in '`/compact` 후 다음 세션 줄' '턴 종료'; do assert_contains "$r1" "$n" "spec-review ① 행에 $n"; done
   for n in '`/new` 후 같은 다음 세션 줄' '턴 종료'; do assert_contains "$r2" "$n" "spec-review ② 행에 $n"; done
-  assert_not_contains "$r2" '권장' "spec-review: 권장은 ① 하나"
   assert_not_contains "$rows" '바로' "spec-review 2단계 표에 「바로」 진행 행이 없다"
   r3="$(printf '%s\n' "$rows" | grep -E '^\| ③ \|' || true)"
   assert_contains "$r3" '`context-build` 재진입' "spec-review ③ 행: 인터뷰 재진입 갈래는 그대로 있다"  # Ruling: 옛 문장 그대로 — 「`context-build`」 을 다른 테스트가 물지 않는다
@@ -241,11 +240,10 @@ if nonempty "spec-review 게이트 절" "$GATE"; then
     assert_contains "$BR" "$n" "spec-review ③ 로드맵 분기: $n"
   done
   # Ruling: 옛 문장 그대로 — 「Skill superpowers:brainstorming 을」 을 다른 테스트가 물지 않는다
-  # Ruling: 옛 문장 그대로 — 「라벨에 「(권장)」을 달고 그 이유는」 을 다른 테스트가 물지 않는다
   # Ruling: 옛 문장 그대로 — 「`roadmap:` 줄이 없는 · 지금 그대로다」 을 다른 테스트가 물지 않는다
   for n in '「이 에픽 다시 설계」' '이 에픽의 묶음 안에서 끝날 때' 'Skill superpowers:brainstorming 을 다시 시작한다' \
            '같은 경로에 고쳐 쓰고 커밋한 뒤' '묶음 · 로드맵은 고치지 않는다' '지적이 다른 에픽의 경계에 닿을 때' '갈래의 라벨은 로드맵 에픽이면' \
-           '라벨에 「(권장)」을 달고 그 이유는 그 선택지의 얻음에 담는다' '고르는 것은 사용자다' '`roadmap:` 줄이 없는 문서의 세 갈래는 지금 그대로다'; do
+           '고르는 것은 사용자다' '`roadmap:` 줄이 없는 문서의 세 갈래는 지금 그대로다'; do
     assert_contains "$BR" "$n" "AC33: spec-review ③ 로드맵 갈래 — $n"
   done
   # Ruling: 옛 문장 그대로 — 「그 문서 `## 결정 기록` 의」 을 다른 테스트가 물지 않는다
