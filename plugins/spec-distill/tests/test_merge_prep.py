@@ -202,6 +202,13 @@ class TeamLayout(FillRepo):
         self.assertNotIn("<멈춤 문장>", text)
         self.assertNotIn("{{", text)
 
+    def test_team_format_sentences_are_pinned(self):
+        for want in ("지적을 고치지 않는다", "리더가 쓴다", "`- 쓴 절:` 은 `%s`" % M.NO_PR_BODY):
+            self.assertIn(want, M.FORMAT_TEAM)
+        rc, out, err = self.fill("--via", "session", "--mode", "recheck")
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("`- 쓴 절:` 은 `%s`" % M.NO_PR_BODY, self.sent(out).read_text(encoding="utf-8"))
+
     def test_old_layout_has_old_paragraph(self):
         self.roadmap.write_text("---\ntype: roadmap\n---\n", encoding="utf-8")
         rc, out, err = self.fill("--via", "session")
@@ -268,12 +275,332 @@ class Paths(FillRepo):
             M.result_read_path(self.w, RM, "A1", 7)
         self.assertEqual(cm.exception.rc, 3)
 
+    def test_bad_epic_name_is_2_on_read_paths(self):
+        for fn in (M.result_read_path, M.suite_read_path):
+            for bad in ("../x", "", ".."):
+                with self.assertRaises(M.L.Fail) as cm:
+                    fn(self.w, RM, bad, 7)
+                self.assertEqual(cm.exception.rc, 2, (fn.__name__, bad))
+        with self.assertRaises(M.L.Fail) as cm:
+            M.review_read_path(self.w, RM, "a/b", 7, 1)
+        self.assertEqual(cm.exception.rc, 2)
+
     def test_path_helpers_share_report_dir(self):
         r = M.result_path(self.w, RM, "A1", 7)
         self.assertEqual(M.suite_path(self.w, RM, "A1", 7).parent, r.parent)
         self.assertEqual(M.review_path(self.w, RM, "A1", 7, 2).parent, r.parent)
         self.assertEqual((r.name, M.suite_path(self.w, RM, "A1", 7).name, M.review_path(self.w, RM, "A1", 7, 2).name),
                          ("merge-prep-pr7.md", "merge-prep-pr7-suite.txt", "merge-prep-pr7-review-2.md"))
+
+
+SUITE_HEAD = "[spec-distill] 스위트 대조 — feature/a1(%s) 를 기본 브랜치 main(%s) 에 합친 사본(%s)"
+GH_BODY = "## 요약\n\n본문\n\n## 통합 리뷰 인계\n\n- 없음\n\n## 리뷰 뒤 반영\n\n- 없음\n"
+RESULT = """## 머리
+- PR: #7
+- 브랜치 끝: {tip}
+- 기본 브랜치: {base}
+- 끝난 때: 2026-12-05 10:00
+
+## 스위트 대조
+- 첫 줄: {first}
+- 종료 코드: 0
+- 출력 파일: {suite}
+- 판정 줄: {verdict}
+- 새 실패: 없음
+- 기준선에도 있는 실패: {baseline}
+- 원인과 고친 커밋: 없음
+
+## 통합 리뷰
+{review}
+### 이 PR 이 고침
+- 없음
+### 뒤 에픽이 고침
+- 없음
+
+## 리뷰 뒤 반영
+- 고친 것: 없음
+- 좁은 재리뷰: 0번
+- 멈춘 조건: 없음
+
+## PR 본문
+- 쓴 절: {body}
+
+## 리더가 할 것
+- 없음
+
+## 막힘
+- 없음
+"""
+
+
+class CheckRepo(unittest.TestCase):
+    """원격(진짜 bare)을 가진 임시 레포 — 기본 브랜치 main · 브랜치 feature/a1. 가짜는 PATH 앞의 `gh` 뿐이다.
+    GITHUB 면 origin 주소를 GitHub 꼴로 바꾸고(gh 문이 주소를 읽는다) 원격 추적 ref 는 이미 받아 둔 것을 쓴다(`--no-fetch`)."""
+    GITHUB = True
+
+    def setUp(self):
+        self.t = Path(tempfile.mkdtemp()).resolve()
+        self.w = self.t / "w"
+        self.bare = self.t / "origin.git"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(self.w)], env=env(), check=True)
+        self.roadmap = self.w / RM
+        self.roadmap.parent.mkdir(parents=True)
+        self.roadmap.write_text("---\ntype: roadmap\n---\n# r\n", encoding="utf-8")
+        git(self.w, "add", "-A")
+        git(self.w, "commit", "-qm", "init")
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.bare)], env=env(), check=True)
+        git(self.w, "remote", "add", "origin", str(self.bare))
+        git(self.w, "push", "-q", "origin", "main")
+        git(self.w, "remote", "set-head", "origin", "main")
+        git(self.w, "checkout", "-q", "-b", "feature/a1")
+        (self.w / "a1.txt").write_text("a1\n", encoding="utf-8")
+        git(self.w, "add", "a1.txt")
+        git(self.w, "commit", "-qm", "a1")
+        git(self.w, "push", "-q", "origin", "feature/a1")
+        self.report = self.w / ".claude" / "spec-distill" / "conductor" / "rm" / "files" / "report" / "A1"
+        self.report.mkdir(parents=True)
+        self.bin = self.t / "bin"
+        self.bin.mkdir()
+        self.gh_log = self.t / "gh.log"
+        self.gh_body = self.t / "gh-body.txt"
+        self.gh_body.write_text(GH_BODY, encoding="utf-8")
+        fake = self.bin / "gh"
+        fake.write_text('#!/bin/sh\necho "$@" >> "%s"\ncat "%s"\n' % (self.gh_log, self.gh_body), encoding="utf-8")
+        fake.chmod(0o755)
+        self.tip, self.base = self.rev("origin/feature/a1"), self.rev("origin/main")
+        if self.GITHUB:
+            git(self.w, "remote", "set-url", "origin", "https://github.com/me/r.git")
+        self.write_all()
+
+    def tearDown(self):
+        shutil.rmtree(str(self.t), ignore_errors=True)
+
+    def rev(self, ref):
+        return subprocess.run(["git", "rev-parse", ref], cwd=str(self.w), env=env(), check=True,
+                              capture_output=True, encoding="utf-8").stdout.strip()
+
+    def write_all(self, **over):
+        """맞는 결과 파일 · 스위트 출력 파일 · 리뷰어 원문을 쓴다. over 로 결과 파일의 자리 값을 바꾼다."""
+        self.review = self.report / "merge-prep-pr7-review-1.md"
+        self.review.write_text("리뷰어 원문\n", encoding="utf-8")
+        self.suite = self.report / "merge-prep-pr7-suite.txt"
+        head = SUITE_HEAD % (self.tip[:8], self.base[:8], "abcdef12")
+        self.verdict = "판정: 새 실패 없음"
+        self.suite_text = "[spec-distill] fetch 알림\n%s\n- 이 브랜치에만 있는 실패 0개\n%s\n" % (head, self.verdict)
+        self.suite.write_text(self.suite_text, encoding="utf-8")
+        vals = dict(tip=self.tip, base=self.base, first=head, suite=str(self.suite), verdict=self.verdict,
+                    baseline="없음", review="- 리뷰어 원문: %s\n" % self.review, body="통합 리뷰 인계 · 리뷰 뒤 반영")
+        vals.update(over)
+        self.result = self.report / "merge-prep-pr7.md"
+        self.result.write_text(RESULT.format(**vals), encoding="utf-8")
+
+    def check(self, *extra, fetch=None, path=None):
+        fetch = (not self.GITHUB) if fetch is None else fetch
+        args = ["--root", str(self.w), "check", "--roadmap", RM, "--epic", "A1", "--branch", "feature/a1", "--pr", "7"]
+        if not fetch:
+            args.append("--no-fetch")
+        e = env(PATH="%s%s%s" % (self.bin, os.pathsep, os.environ["PATH"]))
+        p = subprocess.run([sys.executable, str(SCRIPT), *args, *extra], env=e, capture_output=True, encoding="utf-8")
+        return p.returncode, p.stdout, p.stderr
+
+    def gh_calls(self):
+        return self.gh_log.read_text(encoding="utf-8") if self.gh_log.exists() else ""
+
+
+class CheckTests(CheckRepo):
+    def test_all_five_match(self):
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(out.splitlines()[0], "머지 준비 결과 대조: 받음 — %s" % self.result)
+        self.assertNotIn("기준선에도 있는 실패", out)
+        self.assertIn("pr view 7", self.gh_calls())
+
+    def suite_head(self, tip8=None, base8=None):
+        return SUITE_HEAD % (tip8 or self.tip[:8], base8 or self.base[:8], "abcdef12")
+
+    def test_suite_head_line_differs(self):
+        head = self.suite_head()
+        self.write_all(first=head.replace("스위트 대조", "스위트 대조 ", 1))   # 한 글자 다르다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 스위트 대조: ") and "첫 줄" in ln for ln in out.splitlines()), out)
+
+    def test_suite_head_commits_must_match_head(self):
+        for kw in ({"tip8": "deadbeef"}, {"base8": "deadbeef"}):
+            head = self.suite_head(**kw)
+            self.write_all(first=head)
+            self.suite.write_text("%s\n%s\n" % (head, self.verdict), encoding="utf-8")   # 줄은 같고 커밋만 어긋난다
+            rc, out, err = self.check()
+            self.assertEqual(rc, 1, (kw, out + err))
+            self.assertTrue(any(ln.startswith("- 스위트 대조: ") and "deadbeef" in ln for ln in out.splitlines()), out)
+
+    def test_missing_pr_body_section(self):
+        self.gh_body.write_text(GH_BODY.replace("## 리뷰 뒤 반영", "### 리뷰 뒤 반영"), encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        lines = [ln for ln in out.splitlines() if ln.startswith("- PR 본문:")]
+        self.assertEqual(len(lines), 1, out)
+        self.assertIn("리뷰 뒤 반영", lines[0])
+        self.assertNotIn("통합 리뷰 인계」", lines[0])
+
+    def test_reviewer_file_missing_or_empty(self):
+        self.review.write_bytes(b"")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 통합 리뷰: ") and "리뷰어 원문" in ln for ln in out.splitlines()), out)
+        self.review.unlink()
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 통합 리뷰: ") and str(self.review) in ln for ln in out.splitlines()), out)
+
+    def test_reviewer_down_is_refused(self):
+        self.write_all(review="- %s: 사용 한도\n" % M.REVIEWER_DOWN)
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 통합 리뷰: ") and "받지 않는다" in ln and "사용 한도" in ln
+                            for ln in out.splitlines()), out)
+
+    def test_review_section_without_reviewer_or_reason_is_refused(self):
+        self.write_all(review="")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 통합 리뷰: ") for ln in out.splitlines()), out)
+
+    def write_suite(self, extra_lines, verdict, baseline="없음"):
+        """출력 파일을 `extra_lines` 와 판정 줄로 다시 쓰고 결과 파일이 그 원천을 그대로 적게 한다."""
+        head = self.suite_head()
+        self.write_all(first=head, verdict=verdict, baseline=baseline)
+        self.suite.write_text("%s\n%s\n%s\n" % (head, "\n".join(extra_lines), verdict), encoding="utf-8")
+
+    def test_baseline_failures_are_not_a_mismatch(self):
+        self.write_suite(["- 양쪽 다 있는 실패 2개: a · b"], "판정: 새 실패 없음", baseline="a · b")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(out.splitlines()[0], "머지 준비 결과 대조: 받음 — %s" % self.result)
+        self.assertIn("기준선에도 있는 실패 2개 — 반려 사유가 아니다(사용자에게 따로 보인다): a · b", out.splitlines())
+
+    def test_new_failure_in_verdict_is_refused(self):
+        verdict = "판정: 새 실패 1개 — 고치거나 이유를 적는다"
+        self.write_suite(["- 이 브랜치에만 있는 실패 1개: c"], verdict)
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertIn("- 스위트 대조: 새 실패가 남았다 — 반려 사유", out.splitlines())
+        self.assertNotIn("기준선에도 있는 실패", out)
+
+    def test_baseline_failures_listed_in_output_must_be_written(self):
+        self.write_suite(["- 양쪽 다 있는 실패 2개: a · b"], "판정: 새 실패 없음", baseline="없음")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 스위트 대조: ") and "기준선에도 있는 실패" in ln for ln in out.splitlines()), out)
+
+    def test_unsettled_verdict_is_not_accepted(self):
+        verdict = "판정: 새 실패는 찾지 못했으나 이름으로 가르지 못한 단위가 있다 — 위 줄을 사용자에게 보인다"
+        self.write_suite(["- 이름 대조 불가 — 단위 수준만 1개: u"], verdict)
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 스위트 대조: ") and "판정" in ln for ln in out.splitlines()), out)
+
+    def test_verdict_line_in_result_must_match_output(self):
+        self.write_all(verdict="판정: 새 실패 없음 ")   # 결과 파일이 끝에 공백을 더했다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)   # 끝 공백은 줄 끝을 다듬어 같다
+        self.write_all(verdict="판정: 새 실패 0개")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 판정 줄: ") for ln in out.splitlines()), out)
+
+    def test_suite_output_without_head_line(self):
+        self.suite.write_text("[spec-distill] 설정 출처 알림\n판정: 새 실패 없음\n", encoding="utf-8")   # 머리 줄 없이 끝난 출력
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertNotIn("Traceback", err)
+        self.assertTrue(any(ln.startswith("- 스위트 대조: ") and "머리 줄이 없다" in ln for ln in out.splitlines()), out)
+        self.suite.unlink()
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertNotIn("Traceback", err)
+
+    def test_result_for_another_pr_is_refused(self):
+        self.result.write_text(self.result.read_text(encoding="utf-8").replace("- PR: #7", "- PR: #8", 1), encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- PR: ") and "#8" in ln and "#7" in ln for ln in out.splitlines()), out)
+
+    def test_broken_result_file(self):
+        text = self.result.read_text(encoding="utf-8")
+        gone = text.replace("## 통합 리뷰\n", "## 통합 리뷰 (고침)\n", 1)
+        twice = text + "\n## 통합 리뷰\n- 리뷰어 원문: %s\n" % self.review
+        for label, broken, want in (("없다", gone, "「## 통합 리뷰」 절이 없다"), ("두 번", twice, "「## 통합 리뷰」 절이 두 번 있다")):
+            self.result.write_text(broken, encoding="utf-8")
+            rc, out, err = self.check()
+            self.assertEqual(rc, 1, (label, out + err))
+            self.assertTrue(any(ln.startswith("- 결과 파일: ") and want in ln for ln in out.splitlines()), (label, out))
+            self.assertNotIn("Traceback", err)
+        self.result.write_text(text.replace("- 쓴 절: ", "- 쓴 것: ", 1), encoding="utf-8")   # 키가 빠진 절도 빈 값으로 읽지 않는다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 결과 파일: ") and "쓴 절" in ln for ln in out.splitlines()), out)
+
+    def test_missing_result_file_is_3(self):
+        self.result.unlink()
+        rc, out, err = self.check()
+        self.assertEqual(rc, 3, out + err)
+        self.assertNotIn("받지 않음", out)
+
+    def test_check_creates_nothing(self):
+        def tree():
+            return sorted((str(p), p.stat().st_mtime_ns) for p in self.w.rglob("*") if ".git" not in p.relative_to(self.w).parts)
+        before = tree()
+        self.check()
+        self.assertEqual(tree(), before)
+
+
+class CheckFetchTests(CheckRepo):
+    """원격이 진짜 bare 로 남아 `check` 가 받아 온다 — team 형식(`gh` 를 부르지 않는다)."""
+    GITHUB = False
+
+    def setUp(self):
+        super().setUp()
+        self.write_all(body=M.NO_PR_BODY)
+
+    def push_from_clone(self, branch):
+        """원격의 branch 를 다른 복제본에서 한 커밋 앞으로 옮긴다."""
+        c = self.t / ("c-" + branch.replace("/", "-"))
+        subprocess.run(["git", "clone", "-q", "-b", branch, str(self.bare), str(c)], env=env(), check=True)
+        (c / "more.txt").write_text(branch, encoding="utf-8")
+        git(c, "add", "more.txt")
+        git(c, "commit", "-qm", "more")
+        git(c, "push", "-q", "origin", branch)
+
+    def test_all_five_match_with_fetch(self):
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(self.gh_calls(), "")
+
+    def test_stale_branch_tip_is_refused(self):
+        self.push_from_clone("feature/a1")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        lines = out.splitlines()
+        self.assertEqual(lines[0], "머지 준비 결과 대조: 받지 않음 — 어긋남 1개", out)
+        self.assertTrue(lines[1].startswith("- 브랜치 끝: "), out)
+        self.assertIn(self.tip[:8], lines[1])
+
+    def test_moved_default_branch_is_refused(self):
+        self.push_from_clone("main")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        lines = out.splitlines()
+        self.assertEqual(lines[0], "머지 준비 결과 대조: 받지 않음 — 어긋남 1개", out)
+        self.assertTrue(lines[1].startswith("- 기본 브랜치: "), out)
+        self.assertIn("「다시 대조」 담당자를 보낸다", lines[1])
+        self.assertIn(self.base[:8], lines[1])
+
+    def test_git_failure_is_3_not_a_verdict(self):
+        git(self.w, "remote", "set-url", "origin", str(self.t / "nowhere.git"))
+        rc, out, err = self.check()
+        self.assertEqual(rc, 3, out + err)
+        self.assertNotIn("받지 않음", out)
 
 
 if __name__ == "__main__":
