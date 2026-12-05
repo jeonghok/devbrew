@@ -295,6 +295,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 | RC91 약한 락 ④ 「몇 부분 문자열 락이 뒤집기에 약하다」 | 어느 확인인지 정본에 없다 — 하지 않는다 | 없음 — 처분으로 닫는다 |
 | RC93 · RC94 · RC95 · RC96 · RC97 사유 낱말 `heading_order` 를 글자로 무는 시험 다섯 | 보안 갈래라 글자 그대로 물어도 된다 — 그대로 둔다 | 없음 — 처분으로 닫는다 |
 | RC36 `test_legacy_names.py` 의 따옴표 친 빈 값 사례 | 기대값이 머리 키 읽기 결정(RC34)에 달려 있다 | E6 |
+| AC9 · AC10 — 둘째 PR 의 수용 기준 | 둘째 PR(브랜치 feature/issue-337-test-locks-2)이 채운다 — 첫 PR 의 범위 밖이다 | E7 |
 
 ## Metadata
 
