@@ -113,6 +113,7 @@ plugins/spec-distill/references/conducting-step-3.md	꼬리	- 판단: 조사 · 
 plugins/spec-distill/references/conducting-step-3.md	꼬리	- 승인 게이트: 지휘 세션이 돌린 리뷰라 spec-review 의 승인 게이트는 질문 하나다	승인이면 이 세션은 writing-plans 를 따르지 않고		3
 plugins/spec-distill/references/conducting-step-3.md	꼬리	- 병렬 질문: 승인 게이트 직전	둘째 질문으로 흐름을 묻지 않는다.	1	2
 plugins/spec-distill/references/conducting-step-3.md	떼기	- 「차례로」 확인: 구현 담당자를 보내기 전에	닿는 답이 없으면 기본(병렬)대로 보낸다.
+plugins/spec-distill/references/conductor-dispatch.md	지시	**hc 가 있는데 세션으로 보내지 못할 때.**		1	0
 plugins/spec-distill/references/conducting-step-4.md	지시	있으면 그 결정들을 배경과 함께 사용자에게 묻고(걸음 2)	구현 중에는 맞추기마다
 plugins/spec-distill/references/conducting-step-4.md	지시	구현이 막히면(SDD 의 BLOCKED 포함)	설계 안의 판정은 멈추지 않고
 plugins/spec-distill/references/conducting-step-4.md	지시	같은 자리(한 메커니즘의 보안 리뷰 등)가 라운드마다	계획 중간에 돌아온 구현 agent 를

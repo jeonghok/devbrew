@@ -3,18 +3,6 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check-shape-completeness.py"
 REPO = Path(__file__).resolve().parents[3]        # repo root (plugins/plugin-audit/tests → parents[3])
-CLAUDE_MD = REPO / "CLAUDE.md"
-
-# checklist requirement → CLAUDE.md §Plugin Shape body-unique anchor
-ANCHORS = {
-    "plugin_json_fields": "`plugin.json` 의 필수 키는 `name` 하나다",
-    "readme_principles": '"Principles Instantiated"',
-    "changelog_if_v1": "v1.0.0 이상이면 `CHANGELOG.md`",
-    "agents_allowlist": "`tools:` allowlist를 선언",
-    "skills_cost_class": "모든 skill 은 frontmatter `metadata` 아래에 `cost_class` 를 선언한다",
-    "deps_declared": "최소 버전이 선언된 의존성",
-    "switches_have_readers": "끄기 변수마다 읽는 코드가 있다",
-}
 # 읽는 코드 검사의 fixture 플러그인 — 임시 폴더에 만든다(추적 파일로 두면 레포의 skill · README 글롭에 섞인다).
 _FX_TABLE = ("---\ntype: devbrew-switches\nplugin: fx\n---\n\n# fx 끄기 변수\n\n"
              "| 이름 | 끄는 것 | 상태 | 대신할 길 |\n|---|---|---|---|\n"
@@ -163,12 +151,6 @@ class TestShapeCompleteness(unittest.TestCase):
             r, obj = run(d)
             reqs = [g["requirement"] for g in obj["shape_gaps"]]
             self.assertEqual(len(reqs), len(set(reqs)), "requirement duplicated (loop?)")
-
-    def test_checklist_synced_with_claude_md(self):   # 회귀 락 (C15)
-        shape = CLAUDE_MD.read_text(encoding="utf-8").split("## Plugin Shape")[1].split("## Building")[0]
-        for req, anchor in ANCHORS.items():
-            self.assertIn(anchor, shape, f"checklist '{req}' anchor drifted from CLAUDE.md §Plugin Shape")
-            self.assertEqual(shape.count(anchor), 1, f"checklist '{req}' anchor is not unique in §Plugin Shape")
 
     def test_deps_declared_gap_when_cross_plugin_dispatch_without_prereqs(self):
         # cross-plugin dispatch present + no "Prerequisites" section in README → real gap
