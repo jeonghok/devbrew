@@ -535,7 +535,7 @@ class TestEntry(Base):
         rc, out, _ = self.run_entry()
         self.assertEqual(rc, 1, out)
         rdir = os.path.dirname(os.path.join(str(self.repo), ROADMAP_REL))
-        self.assertIn(self.FORM + self.INSIDE + rdir + ": 링크를 거친다 (" + str(sp / "roadmaps") + ")\n", out)
+        self.assertIn(self.FORM + self.INSIDE + rdir + ": 링크를 거친다 (docs/superpowers/roadmaps)\n", out)
 
     def test_split_value_absolute_through_link_stops(self):
         # 절대값의 성분이 링크다 — 진입이 realpath 로 풀어 지나가던 값(커밋 펜스에서야 막혔다)
@@ -544,7 +544,7 @@ class TestEntry(Base):
         rc, out, _ = self.run_entry()
         self.assertEqual(rc, 1, out)
         rdir = os.path.dirname(os.path.join(str(self.repo), "alias", ROADMAP_REL))
-        self.assertIn(self.FORM + self.INSIDE + rdir + ": 링크를 거친다 (" + str(self.repo / "alias") + ")\n", out)
+        self.assertIn(self.FORM + self.INSIDE + rdir + ": 링크를 거친다 (alias)\n", out)
 
     def test_split_value_trailing_space_class_ok(self):
         # 백틱 없이 쓴 §7 줄 끝의 공백 글자(폼 피드 + CRLF)를 커밋 펜스 sed 의 `[[:space:]]*$` 처럼 떼고 읽는다
