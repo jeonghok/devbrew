@@ -1,6 +1,6 @@
 # 플러그인 저술 가이드
 
-devbrew의 새 플러그인 스캐폴딩 워크스루 — `CLAUDE.md`의 `## Building a New Plugin`에서 참조.
+devbrew의 새 플러그인 스캐폴딩 워크스루.
 
 **Starter 디렉토리 트리** — `.claude-plugin/`과 `README.md`는 필수. 나머지 서브디렉토리는 모두 optional이며, 플러그인이 해당 surface를 shipping할 때만 추가:
 
@@ -49,7 +49,7 @@ frontmatter 의 키 부재는 `shared/tests/test_docreview_agents.sh` 가, spec-
 - **구현** — shipping하는 surface별로 `plugin-dev:skill-development` / `agent-development` / `hook-development` / `mcp-integration`.
 - **검증** — `/plugin-audit:plugin-audit` (읽기전용 고른 축(기본 여섯) 감사 → 적대적 반박 → codex 병렬 co-audit).
 
-`plugin-dev`가 주는 것은 **문법**이다. devbrew **정책**(위 트리의 주석 + [Plugin Shape](../CLAUDE.md#plugin-shape))은 이 문서가 유일한 소스이며 충돌 시 우선한다. `plugin-dev:create-plugin` 은 자체 Discovery/Design phase를 갖는 end-to-end 워크플로우 — devbrew에서는 설계를 brainstorming과 spec-distill이 담당하므로 skill을 지식으로만 쓴다.
+`plugin-dev`가 주는 것은 **문법**이다. devbrew **정책**(위 트리의 주석)은 이 문서가 유일한 소스이며 충돌 시 우선한다. `plugin-dev:create-plugin` 은 자체 Discovery/Design phase를 갖는 end-to-end 워크플로우 — devbrew에서는 설계를 brainstorming과 spec-distill이 담당하므로 skill을 지식으로만 쓴다.
 
 **devbrew 를 고칠 때의 규칙:**
 
@@ -60,4 +60,4 @@ frontmatter 의 키 부재는 `shared/tests/test_docreview_agents.sh` 가, spec-
 - 새 셸 테스트는 실행 비트를 붙여(`100755`) 커밋한다.
 - 플러그인 파일을 subagent 에 넘길 때는 경로가 아니라 내용으로 싣는다 — 설치본 캐시는 작업 폴더 밖이라 subagent 가 못 읽을 수 있다.
 
-**Merge 전:** [Plugin Shape](../CLAUDE.md#plugin-shape)의 모든 bullet 만족. `version` 을 적는 새 플러그인은 `0.1.0` 에서 시작한다.
+`version` 을 적는 새 플러그인은 `0.1.0` 에서 시작한다.
