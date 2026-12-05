@@ -838,5 +838,61 @@ class CheckFetchTests(CheckRepo):
         self.assertTrue(any("스위트 대조 없음" in ln and self.NOTE in ln for ln in out.splitlines()[1:]), out)
 
 
+PLUGIN = SCRIPTS.parent
+
+
+def doc(rel: str) -> str:
+    return (PLUGIN / rel).read_text(encoding="utf-8")
+
+
+def todo_lines(text: str):
+    """`## 할 일` 절의 줄(다음 `## ` 머리 앞까지)."""
+    lines, on = [], False
+    for ln in text.split("\n"):
+        if ln.startswith("## "):
+            on = ln == "## 할 일"
+        elif on:
+            lines.append(ln)
+    return lines
+
+
+def step6_recheck_problems(text: str):
+    """걸음 6 의 재대조가 갈렸는지 — 「다시 대조」 가 있고, 리더가 열린 브랜치마다 합치고 대조하던 옛 문장이 없다."""
+    bad = []
+    if "다시 대조" not in text:
+        bad.append("다시 대조 없음")
+    if "기본 브랜치를 merge 하고 스위트 대조를 다시 돈다" in text:
+        bad.append("옛 재대조 문장")
+    return bad
+
+
+class DocLocks(unittest.TestCase):
+    """리더 지시서 · 역할 문서에서 지우면 리더가 하는 일이 달라지는 문장(설계 §4 · AC21 · AC23 · AC26 · AC29)."""
+
+    def test_step5_rejects_only_new_failures(self):
+        for rel in ("references/conducting-step-5.md", "skills/epic-conductor/references/merge-prep.md"):
+            self.assertIn("반려는 새 실패가 있을 때다", doc(rel), rel)
+
+    def test_step5_sends_merge_prep_worker(self):
+        text = doc("references/conducting-step-5.md")
+        for word in ("merge_prep.py fill", "merge_prep.py check", "pr_confirm.py"):
+            self.assertTrue(word in text, word)
+
+    def test_step5_later_epic_findings_read_by_leader(self):
+        self.assertTrue("리뷰어 원문에서" in doc("references/conducting-step-5.md"))
+
+    def test_step6_recheck_is_split(self):
+        text = doc("references/conducting-step-6.md")
+        self.assertEqual(step6_recheck_problems(text), [])
+        old = "머지를 확인하면(상태 계산의 「머지됨」) 열린 에픽 브랜치마다 기본 브랜치를 merge 하고 스위트 대조를 다시 돈다."
+        self.assertEqual(step6_recheck_problems(text + "\n" + old), ["옛 재대조 문장"])   # 양성 짝 — 옛 문장을 잡는다
+
+    def test_role_docs_have_merge_prep_line(self):
+        line = "- 머지 준비는 담당자에게 맡기고 결과 파일을 산출물과 대조한 뒤 보인다."
+        for path in (PLUGIN / "templates" / "team" / "role-leader.md",
+                     PLUGIN.parent.parent / "docs" / "superpowers" / "roadmaps" / "leader" / "CLAUDE.md"):
+            self.assertIn(line, todo_lines(path.read_text(encoding="utf-8")), str(path))
+
+
 if __name__ == "__main__":
     unittest.main()
