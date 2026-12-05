@@ -1084,8 +1084,8 @@ Phase 0 은 degrade 원장에 쓰지 않고 게이트 앞 글만 남습니다. �
 세션이 끝나도 남습니다. 원장 열기 펜스가 부르는 정리(`ledger_sweep.py`)는 seed 가 더는 없고 TTL(기본 24시간)
 동안 쓰기가 없는 원장만 걷습니다. 원장이 사라지면 엔진 호출이 `state_missing` 으로 죽고, 저자 편집
 공시는 기준 사본 부재(`### 저자 편집 공시` 의 rc 3 경로)로 떨어집니다. 사용자 결정은 audit `## 6. 리뷰 결정`
-에 남아 있어 잃지 않고, 확정 직전 drop 검사는 엔진 원장 없이 그 기록으로 대조합니다(`### 게이트 직전` 검사 2).
-기준 사본까지 사라졌으면 그 대조로 열지 않고 «검사 불가»로 막습니다 — seed 직후 펜스와 리뷰 라운드부터 다시 돕니다.
+에 남아 있어 잃지 않습니다. 정리는 원장 자리를 통째로 걷어 기준 사본도 함께 사라지므로, 확정 직전 drop
+검사(`### 게이트 직전` 검사 2)는 그 기록으로 열지 않고 «검사 불가»로 막습니다 — seed 직후 펜스와 리뷰 라운드부터 다시 돕니다.
 
 ## 확정 — proceed 게이트
 
@@ -1260,8 +1260,9 @@ echo "marks_rc=$marks_rc"
 ```
 
 **검사 2 — 문구 없는 drop** — `### 게이트` 의 검사와 같습니다. 엔진 원장(`$STATE_DIR/docreview-state.md`)이
-없으면 — 라운드가 시작되지 않았거나 원장 정리로 걷혔다 — `gate` 를 부르지 않고 audit `## 6. 리뷰 결정` 의 엔진
-drop 줄로 대조하며, 펜스가 내는 «엔진 원장 없음» 줄을 게이트 앞 글에 싣습니다. 원장 자리를 거부한 세션은 엔진
+없고 기준 사본이 있으면 — seed 직후 펜스는 거쳤고 라운드는 아직 시작하지 않았다 — `gate` 를 부르지 않고 audit
+`## 6. 리뷰 결정` 의 엔진 drop 줄로 대조하며, 펜스가 내는 «엔진 원장 없음» 줄을 게이트 앞 글에 싣습니다. 원장
+정리는 원장 자리를 통째로 걷어 기준 사본도 함께 사라지므로, 걷힌 세션도 막힙니다. 원장 자리를 거부한 세션은 엔진
 리뷰가 돌지 않았으므로 audit 대조로 열지 않고 «검사 불가»(rc 2)로 막습니다. 엔진 원장도 기준 사본(`$SEED_BASE`)도
 없는 세션도 같습니다 — 거부 뒤 링크를 걷고 `## 상태` 블록만 다시 돌면 거부 표시가 지워지므로, seed 직후 펜스를
 거쳤다는 흔적인 기준 사본으로 가립니다. 이때는 `### seed 를 쓴 직후` 펜스와 리뷰 라운드부터 다시 돕니다.
@@ -1269,10 +1270,11 @@ drop 줄로 대조하며, 펜스가 내는 «엔진 원장 없음» 줄을 게�
 ```bash
 final_drops_rc=0
 gf=""
+drop_why="엔진 자리 · 엔진 요약 · audit 중 하나를 읽지 못했다(위 stderr)"
 if [ -z "${STATE_DIR:-}" ] && [ -n "${LEDGER_REFUSED:-}" ]; then
   # 원장 자리를 거부했다 — 엔진 리뷰가 돌지 않았다. audit 대조만으로 열지 않고 막는다.
   echo "[spec-distill] 원장 자리를 거부했다(링크 · 레포 밖) — 엔진 리뷰 없이 drop 검사를 통과시키지 않는다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다(그다음 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드)." >&2
-  final_drops_rc=2
+  final_drops_rc=2; drop_why="원장 자리를 거부했다(위 줄)"
 elif [ -z "${STATE_DIR:-}" ] || ! mkdir -p "$STATE_DIR" 2>/dev/null; then
   final_drops_rc=2
 else
@@ -1286,7 +1288,7 @@ elif [ -n "${STATE_DIR:-}" ] && [ -f "$STATE_DIR/docreview-state.md" ]; then
 elif [ -z "${SEED_BASE:-}" ] || [ ! -f "$SEED_BASE" ]; then
   # 엔진 원장도 기준 사본도 없다 — seed 직후 펜스를 거치지 않은 seed 다. audit 대조만으로 열지 않고 막는다.
   echo "[spec-distill] 엔진 원장도 기준 사본도 없다(SEED_BASE='${SEED_BASE:-}') — seed 리뷰를 거치지 않은 seed 라 audit 대조로 열지 않는다. 「## 상태」 블록 → 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드부터 다시 돈다." >&2
-  final_drops_rc=2
+  final_drops_rc=2; drop_why="엔진 원장도 기준 사본도 없다(위 줄)"
 else
   # 엔진 원장이 없다 — dropped 를 audit ## 6 의 엔진 drop 줄에서 만든다. 기록된 drop 마다 문구가 있는지는 그대로 잰다.
   python3 "$SD/scripts/nofollow_write.py" run --out "$gf" -- python3 -I -X utf8 -c '
@@ -1304,7 +1306,7 @@ fi
 case "$final_drops_rc" in
   0) : ;;
   1) echo "[spec-distill] 문구 없는 drop(final_drops_rc=1) — 사용자에게 다시 묻고 거부 줄을 적은 뒤 이 절을 다시 탄다." >&2 ;;
-  *) echo "[spec-distill] drop 검사 불가(final_drops_rc=$final_drops_rc) — 엔진 자리 · 엔진 요약 · audit 중 하나를 읽지 못했다(위 stderr). 게이트를 띄우지 않는다 — 거부 줄로 풀 수 있는 상태가 아니다." >&2 ;;
+  *) echo "[spec-distill] drop 검사 불가(final_drops_rc=$final_drops_rc) — ${drop_why}. 게이트를 띄우지 않는다 — 거부 줄로 풀 수 있는 상태가 아니다." >&2 ;;
 esac
 echo "final_drops_rc=$final_drops_rc"
 ```
