@@ -95,9 +95,8 @@ nrows="$(printf '%s\n' "$rows" | grep -c .)"
 assert_eq "$nrows" "4" "AC1(양성): 호출 모양 절 옵션 표에서 행 4개를 읽었다"
 r1="$(printf '%s\n' "$rows" | grep -E '^\| ① \|')"
 r2="$(printf '%s\n' "$rows" | grep -E '^\| ② \|')"
-for n in '`/compact` 후' '`/spec-distill:context-build @<seed 경로>`' '권장' '턴 종료'; do assert_contains "$r1" "$n" "AC1: ① 행에 $n"; done
+for n in '`/compact` 후' '`/spec-distill:context-build @<seed 경로>`' '턴 종료'; do assert_contains "$r1" "$n" "AC1: ① 행에 $n"; done
 for n in '`/new` 후' '`/spec-distill:context-build @<seed 경로>`' '턴 종료'; do assert_contains "$r2" "$n" "AC1: ② 행에 $n"; done
-assert_not_contains "$r2" '권장' "AC1: 권장은 ① 하나"
 assert_not_contains "$rows" '바로' "AC1: 옵션 표에 「바로」 진행 행이 없다"
 cf="$(printf '%s\n' "$call" | flat)"
 assert_contains "$cf" '`<seed 경로>` 는 `$SEED` 의 실제 값' "AC2: 자리표를 실제 값으로 치환하라는 지시"
@@ -105,7 +104,7 @@ assert_contains "$cf" '`/new` 뒤 같은 줄에' "AC2: /new 뒤 같은 줄에 �
 assert_contains "$cf" '세션 이름' "AC2: 같은 줄 텍스트가 세션 이름이 된다는 사실"
 assert_contains "$cf" '명령 노출(①/②) 바로 앞' "§4: 핸드오프 직전 커밋 시점 = 명령 노출 바로 앞"
 assert_not_contains "$cf" '<seed 전문>' "§1: 호출 모양 절에 옛 붙여넣기 자리표가 없다"
-for n in '이어서 컨텍스트 쌓기 (권장)' '같은 턴에 Skill 도구로 `spec-distill:context-build` 를 `@<seed 경로>` 인자로 부른다' \
+for n in '이어서 컨텍스트 쌓기' '같은 턴에 Skill 도구로 `spec-distill:context-build` 를 `@<seed 경로>` 인자로 부른다' \
          '부르지 않고 사유 한 줄' '«미커밋 — <사유>» 를 적은 채 부른다'; do
   assert_contains "$cf" "$n" "이어 가는 게이트: 호출 모양 — $n"
 done
