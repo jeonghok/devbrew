@@ -52,7 +52,7 @@
 - 뒤집히는 테스트의 이름 · 첫 단언은 그대로다(`test_flow_lines_skip_gate_named_questions` — 「계획 검토 plan 1 건너뛸까요」 + 「멈춤」 → 지남). 다른 로드맵의 테스트 이름 바꾸기(#384 · #395)는 이 계획이 고칠 테스트 파일에 닿지 않았다.
 - 세션 기록의 지금 판(Claude Code 2.1.337)에 있고 시험 자료에 없는 칸: `dataFlowOn`(모든 항목 · 참거짓) · `toolUseResult.annotations`. 그 밖에 결과 항목의 `toolResultScreened` 도 새로 보였다 — 설계는 칸 둘을 말하므로 이 계획은 둘만 더한다(결과 파일에 적는다).
 - 열린 PR 과 겹치는 파일: #396(E2 계획 3) — `conductor_ledger.py` 의 `c_audit` 근처(이 계획의 함수와 다른 자리) · `tests/test_conductor_ledger.py` · 판 파일. 그 PR 의 `pr_confirm.py` 는 `human-check` 를 하위 프로세스로 불러 종료 코드 0 · 1 이면 표준 출력 전체를 싣고 2 는 사용법, 그 밖(3)은 실패로 멈춘다 — 이 계획이 `human-check` 에 더하는 `알림:` 줄은 PR 전 확인에 그대로 실린다. 이 계획은 `human-check` 에 새 3 을 만들지 않는다 — 이력이나 다른 세션 기록을 읽지 못한 줄은 그 줄의 「확인 못 함」(1 쪽)이고, 3 은 지금처럼 git 실패뿐이다. #391 · #385 — `skills/spec-review/SKILL.md` 의 다른 문단(24 · 273 · 525 · 579 · 592 · 631 · 684 – 706 · 761 · 766 · 786행)과 `test_human_lines.py` · `test_spec_review_bundle.sh` · 판 파일. #374 — `test_conductor_ledger.py` 885행 근처 · 판 파일. #398 · #397 — 판 파일과 CHANGELOG 뿐. #387 – #389 — 겹침 없음.
-- E2 계획 2(비우고 잇기)가 표지를 풀고 다시 잡는 길을 바꾸면 이 계획의 이력 쓰기 자리와 닿는다(설계 §6) — 그 PR 은 아직 없다. Task 1 이 그때 다시 본다.
+- E2 계획 2(PR #367 — 비우고 잇기)는 2026-12-05 에 머지돼(merge 커밋 `f5da0c6ff`) 이 브랜치의 바탕에 들어 있다. 그 PR 이 지은 끊고 잇기 길(`references/conducting-resume.md` 의 `ledger release` → `ledger claim` → `ledger release`, `conductor_sync.py` 의 `seg_marker` · 실패 때 release)은 위 목록에 들어 있고 이력 쓰기 자리 둘(`c_claim` · `c_takeover`)로 모두 닿는다 — 그 PR 범위(`f5da0c6ff^1..f5da0c6ff^2`, 커밋 46)의 diff 에서 `conductor_state.py` 는 바뀌지 않았고 `conductor_ledger.py` 는 `session_or_fail` 만 바뀌었으며, 표지 쓰기(`cs.acquire` · `takeover` · `release`)를 부르는 곳은 그 뒤에도 ledger 의 세 명령뿐이다.
 
 ## 「Deferred to plan」 표에서 이 계획이 정한 줄
 
@@ -80,7 +80,7 @@ Expected: 뒤처짐이 없다. 뒤처졌으면 `git -C <worktree> merge --ff-onl
 
 Run (worktree 의 `plugins/spec-distill/scripts` 에서):
 `grep -n 'return clean_label(ans.label) not in PASS_LABELS\[KIND_SKIP\]' human_lines.py; grep -n 'cs.acquire(\|cs.takeover(\|cs.release(' *.py; grep -n 'def _gate_on' conductor_ledger.py; grep -n 'lines, _notes = human_lines.collect' team_status.py`
-Expected: 첫째 한 줄 · 둘째는 `conductor_ledger.py` 의 세 줄뿐 · 셋째 · 넷째 한 줄씩. 둘째에 다른 파일이 나오면(E2 계획 2 가 표지 잡기 길을 옮겼다) 그 자리를 이력 쓰기 자리 목록에 더할지 리더에게 묻고 멈춘다.
+Expected: 첫째 한 줄 · 둘째는 `conductor_ledger.py` 의 세 줄뿐 · 셋째 · 넷째 한 줄씩. 구현을 시작할 때 기본 브랜치가 그 뒤 표지 잡는 길을 또 바꿨는지 이것으로 다시 본다 — 둘째에 다른 파일이 나오면 그 자리를 이력 쓰기 자리 목록에 더할지 리더에게 묻고 멈춘다.
 
 - [ ] **Step 3: 기준 커밋을 적는다**
 
@@ -367,7 +367,8 @@ git commit -m "fix(spec-distill): 다른 관문의 건너뛰기 질문은 승인
 **Files:**
 - Modify: `scripts/conductor_state.py` — 새 절 `표지 세션`(칸 `세션` · `잡은 때`) · `note_holder` · 줄 검사
 - Modify: `scripts/conductor_ledger.py` — `c_claim` · `c_takeover` 가 이력을 쓴다
-- Test: `tests/test_conductor_state.py` · `tests/test_conductor_ledger.py`
+- Modify: `references/roadmap-ontology.md` — 「기계 상태」 행의 절 목록 칸
+- Test: `tests/test_conductor_state.py` · `tests/test_conductor_ledger.py` · `tests/test_roadmap_ontology.py`
 
 **Interfaces:**
 - Produces: `conductor_state.HOLDERS = "표지 세션"` — `SECTIONS` 끝에 `(HOLDERS, ("세션", "잡은 때"))`, `OPTIONAL_SECTIONS` 에 더한다(비면 머리를 쓰지 않는다). 줄 검사: `세션` 은 세션 꼴, `잡은 때` 는 `STAMP_RE` 꼴이거나 `-`.
@@ -421,6 +422,14 @@ Expected: 새 행이 `HOLDERS` · `note_holder` 없음으로 실패.
 
 위 인터페이스대로. `update` 가 기계 상태를 읽지 못하면 지금의 `_check_state` 와 같은 길(같은 종료 코드)로 끝난다.
 
+`references/roadmap-ontology.md` 의 「기계 상태」 행 넷째 칸(담는 것)을 고친다 — 그 행의 다른 칸은 그대로다.
+
+이전: 「PR 캐시 · 실행 원장 위치 · 자원 · agent · 작업 · 기다리는 질문 · 지금 묻는 질문 · 쌓인 기록 · 확인한 끝」
+
+이후: 「PR 캐시 · 실행 원장 위치 · 자원 · agent · 작업 · 기다리는 질문 · 지금 묻는 질문 · 쌓인 기록 · 확인한 끝 · 표지 세션(지휘 표지를 잡은 세션과 잡은 때 — 사람 줄 대조 판정이 읽는다)」
+
+`tests/test_roadmap_ontology.py` 는 이 칸을 코드의 `SECTIONS` 와 견주지 않는다(백틱 링크 토큰만 `COLUMNS` 와 견준다) — 그래도 문서를 고쳤으니 Step 4 에서 돌린다.
+
 - [ ] **Step 4: 돌린다**
 
 Run: Step 2 의 명령 + `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins/spec-distill/tests/test_conductor_sync.py plugins/spec-distill/tests/test_control_plane.py plugins/spec-distill/tests/test_leader_seat.py plugins/spec-distill/tests/test_roadmap_ontology.py` 그리고 `bash plugins/spec-distill/tests/test_control_plane.sh`
@@ -429,7 +438,7 @@ Expected: 모두 통과. 표지를 잡은 뒤 기계 상태 전문을 견주는 
 - [ ] **Step 5: 커밋한다**
 
 ```bash
-git add plugins/spec-distill/scripts/conductor_state.py plugins/spec-distill/scripts/conductor_ledger.py plugins/spec-distill/tests/test_conductor_state.py plugins/spec-distill/tests/test_conductor_ledger.py
+git add plugins/spec-distill/scripts/conductor_state.py plugins/spec-distill/scripts/conductor_ledger.py plugins/spec-distill/references/roadmap-ontology.md plugins/spec-distill/tests/test_conductor_state.py plugins/spec-distill/tests/test_conductor_ledger.py
 git commit -m "feat(spec-distill): 지휘 표지를 잡을 때마다 표지 세션 이력을 쌓는다"
 ```
 
