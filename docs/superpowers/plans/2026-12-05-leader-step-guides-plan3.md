@@ -153,7 +153,7 @@
 - [ ] **Step 5: 통과를 본다** — 같은 명령으로 PASS. 파서를 읽는 락도 돈다: `bash plugins/spec-distill/tests/test_conducting_loop.sh` · `bash shared/tests/test_conducting_lock_targets.sh` · `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins/spec-distill/tests/test_conductor_sync.py`(파서 꼴이 바뀌어도 지금 차례로는 결과가 같아야 한다).
 - [ ] **Step 6: 커밋** — `git commit -m "feat(spec-distill): 차례 파서가 skills 아래 지시서 경로를 받는다" -- plugins/spec-distill/scripts/conductor_toc.py plugins/spec-distill/tests/test_conductor_toc.py`
 
-### Task 3: 머지 준비 담당자 틀과 통합 리뷰어 자리 옮기기
+### Task 3: 머지 준비 담당자 틀과 통합 리뷰어 자리 옮기기 (AC22 · AC25 · AC7)
 
 **Files:**
 - Create: `skills/epic-conductor/references/merge-prep.md`
@@ -173,10 +173,10 @@
   - `## 통합 리뷰어` — `SKILL.md` `### 6.` 의 설명 문단과 `Agent(...)` 펜스를 옮긴다. 처분 줄은 `**처분** — consumer=orchestrator · fail-closed · disclosure=통합 리뷰 지적 전부를 「이 PR 이 고침」 · 「뒤 에픽이 고침」으로 나눠 결과 파일의 통합 리뷰 절과 PR 본문 인계 절에 적는다`. 리뷰어가 돌지 못했거나 죽었으면 결과 파일에 위 글자로 적는다는 문장을 더한다. 리뷰어 원문은 이음매마다 `{{리뷰어 원문 파일}}`(꼴 `merge-prep-pr<N>-review-<m>.md`)에 응답 그대로 쓴다.
 - [ ] **Step 3: `SKILL.md` `### 6. 통합 리뷰어` 를 가리키는 글로 바꾼다** — 「걸음 5 의 통합 리뷰어는 머지 준비 담당자가 부른다 — dispatch 자리와 처분 줄은 `<SD>/skills/epic-conductor/references/merge-prep.md` 의 `## 통합 리뷰어` 절에 있다. 리더가 스스로 연 PR 에서는 리더가 그 절의 글대로 부른다.」 절 제목 · 번호는 그대로다.
 - [ ] **Step 4: 차례에 틀 줄을 더하고 락 대상을 넓힌다** — `conducting.md` 의 줄은 위 `## 계획이 정한 것` 의 글 그대로. `test_plain_gate_templates.sh` 의 `# guards:` 와 `test_repo_literals.sh` 의 `TARGETS` 에 `plugins/spec-distill/skills/epic-conductor/references/merge-prep.md`(그 파일의 경로 꼴대로)를 더한다.
-- [ ] **Step 5: 통과를 본다** — `bash plugins/spec-distill/tests/test_epic_conductor_skill.sh` · `bash shared/tests/test_dispatch_disposition.sh` · `bash shared/tests/test_conducting_lock_targets.sh` · `bash shared/tests/test_skill_reference_pointers.sh` · `bash shared/tests/test_ask_recommendation.sh` · `bash plugins/spec-distill/tests/test_repo_literals.sh` · `bash plugins/spec-distill/tests/test_plain_gate_templates.sh` · `bash plugins/spec-distill/tests/test_conducting_loop.sh` · `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins/spec-distill/tests/test_conductor_toc.py`. `cd_all` 을 읽는 락이 틀 글 때문에 붉으면 그 이름과 까닭을 보고에 적고 `## 뒤집히는 테스트` 밖이면 멈춘다.
+- [ ] **Step 5: 통과를 본다** — AC25: `git diff --quiet origin/HEAD -- plugins/spec-distill/agents/integration-reviewer.md` 가 0 이고 `test_epic_conductor_skill.sh` 125행(통합 리뷰어 `tools: Read, Grep, Glob`)이 그대로 통과한다. 그리고 `bash plugins/spec-distill/tests/test_epic_conductor_skill.sh` · `bash shared/tests/test_dispatch_disposition.sh` · `bash shared/tests/test_conducting_lock_targets.sh` · `bash shared/tests/test_skill_reference_pointers.sh` · `bash shared/tests/test_ask_recommendation.sh` · `bash plugins/spec-distill/tests/test_repo_literals.sh` · `bash plugins/spec-distill/tests/test_plain_gate_templates.sh` · `bash plugins/spec-distill/tests/test_conducting_loop.sh` · `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins/spec-distill/tests/test_conductor_toc.py`. `cd_all` 을 읽는 락이 틀 글 때문에 붉으면 그 이름과 까닭을 보고에 적고 `## 뒤집히는 테스트` 밖이면 멈춘다.
 - [ ] **Step 6: 커밋** — 커밋은 둘이다. 옮기는 커밋 `git commit -m "refactor(spec-distill): 걸음 5 의 손 일 글과 통합 리뷰어 자리를 머지 준비 틀로 옮긴다" -- <위 Files · conducting-step-5.md · 대상을 바꾼 락>`(글자 그대로 옮김 · 락 대상만 바꿈) 뒤에 고치는 커밋 `git commit -m "feat(spec-distill): 머지 준비 담당자 틀을 담당자의 말로 쓴다" -- <같은 경로>`. 옮기는 커밋에서 `git show --stat` 과 옮긴 락의 단언 수(옮기기 전 · 뒤)를 보고에 적는다.
 
-### Task 4: 보내는 글 채우기 — `merge_prep.py fill`
+### Task 4: 보내는 글 채우기 — `merge_prep.py fill` (AC22)
 
 **Files:**
 - Create: `scripts/merge_prep.py`
@@ -201,7 +201,7 @@
 - [ ] **Step 4: 통과를 본다** — 같은 명령으로 PASS. 새 스크립트가 걸리는 레포 락도 돈다: `git grep -l 'scripts/\*\.py\|"python3"\|encoding=' -- 'plugins/*/tests/*' 'shared/tests/*'` 로 고른 것(새 파이썬의 글자 · 인코딩 · `re.compile` 락).
 - [ ] **Step 5: 커밋** — `git commit -m "feat(spec-distill): 머지 준비 보내는 글을 명령이 채워 옮김 폴더에 쓴다" -- plugins/spec-distill/scripts/merge_prep.py plugins/spec-distill/tests/test_merge_prep.py`
 
-### Task 5: 결과 대조 — `merge_prep.py check`
+### Task 5: 결과 대조 — `merge_prep.py check` (AC24 · AC29)
 
 **Files:**
 - Modify: `scripts/merge_prep.py`
@@ -226,7 +226,7 @@
 - [ ] **Step 4: 통과를 본다** — 같은 파일의 테스트 전부 PASS.
 - [ ] **Step 5: 커밋** — `git commit -m "feat(spec-distill): 머지 준비 결과를 원천과 견주는 대조 명령" -- plugins/spec-distill/scripts/merge_prep.py plugins/spec-distill/tests/test_merge_prep.py`
 
-### Task 6: PR 전 확인 모으기 — `pr_confirm.py`
+### Task 6: PR 전 확인 모으기 — `pr_confirm.py` (AC26)
 
 **Files:**
 - Create: `scripts/pr_confirm.py`
@@ -247,7 +247,7 @@
 - [ ] **Step 4: 통과를 본다** — 같은 파일 PASS.
 - [ ] **Step 5: 커밋** — `git commit -m "feat(spec-distill): PR 전 확인이 승인 기록을 모아 내는 명령" -- plugins/spec-distill/scripts/pr_confirm.py plugins/spec-distill/tests/test_pr_confirm.py`
 
-### Task 7: team 형식의 `audit` · `review-pack` 이 결과 파일의 판정을 싣는다
+### Task 7: team 형식의 `audit` · `review-pack` 이 결과 파일의 판정을 싣는다 (AC28)
 
 **Files:**
 - Modify: `scripts/conductor_ledger.py` (`c_audit` · `c_review_pack`) · `scripts/review_intents.py` (`_section` 이 판정 줄을 싣는 자리)
@@ -263,7 +263,7 @@
 - [ ] **Step 4: 통과를 본다** — 같은 명령 PASS, 그리고 `test_conductor_ledger.py` 전체 · `bash plugins/spec-distill/tests/test_conductor_e2e.sh`.
 - [ ] **Step 5: 커밋** — `git commit -m "feat(spec-distill): team 형식의 감사와 통합 리뷰 묶음이 결과 파일의 판정을 싣는다" -- plugins/spec-distill/scripts/conductor_ledger.py plugins/spec-distill/scripts/review_intents.py plugins/spec-distill/tests/test_conductor_ledger.py`
 
-### Task 8: 같은 판 번호를 올린 합침을 잡는 테스트
+### Task 8: 같은 판 번호를 올린 합침을 잡는 테스트 (AC27)
 
 **Files:**
 - Create: `shared/tests/test_version_bump_merge.sh` (100755)
@@ -282,7 +282,7 @@
 - [ ] **Step 4: 통과를 본다** — 같은 명령 PASS(이 브랜치는 spec-distill 판을 아직 올리지 않았으면 이 레포 몫이 붉다 — Task 11 이 판을 올린 뒤에 이 레포 몫을 본다. 그 전에는 준비물 짝의 결과만 보고에 적는다). `chmod +x` → `git add` → `git ls-files -s shared/tests/test_version_bump_merge.sh` 가 100755. `bash shared/tests/test_guards_coverage_bidirectional.sh` 도 돈다.
 - [ ] **Step 5: 커밋** — `git commit -m "test(shared): 같은 판 번호로 합쳐진 플러그인 변경을 잡는다" -- shared/tests/test_version_bump_merge.sh`
 
-### Task 9: AC7 확인을 단단히 — 락 넷 변이 · 개수 하한 · 밖의 변수
+### Task 9: AC7 확인을 단단히 — 락 넷 변이 · 개수 하한 · 밖의 변수 (AC7)
 
 **Files:**
 - Modify: `shared/tests/test_conducting_lock_targets.sh`
@@ -297,7 +297,7 @@
 - [ ] **Step 4: 통과를 본다** — 같은 명령 PASS · `bash shared/tests/test_guards_coverage_bidirectional.sh`.
 - [ ] **Step 5: 커밋** — `git commit -m "test(shared): 차례 락 대상 확인이 락 넷을 모두 변이로 보고 개수 하한을 둔다" -- shared/tests/test_conducting_lock_targets.sh`
 
-### Task 10: 지시서 — 걸음 5 · 6 · team · 보내는 글 틀 · 리더 역할 문서
+### Task 10: 지시서 — 걸음 5 · 6 · team · 보내는 글 틀 · 리더 역할 문서 (AC21 · AC23 · AC26 · AC29)
 
 **Files:**
 - Modify: `references/conducting-step-5.md` · `references/conducting-step-6.md` · `references/conducting-team.md` · `references/conductor-dispatch.md`(`## 세션 담당자` 첫 문단) · `templates/team/role-leader.md` · `../../docs/superpowers/roadmaps/leader/CLAUDE.md`
@@ -325,7 +325,7 @@
 - [ ] **Step 6: 통과를 본다** — Step 1 의 테스트 · 고른 락 · `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins/spec-distill/tests/test_team_files.py`. 붉은 락은 이름 · 까닭을 보고에 적고 `## 뒤집히는 테스트` 의 넷째 줄에 드는 것만 기대 글을 이 과제의 새 글로 바꾼다.
 - [ ] **Step 7: 커밋** — `git commit -m "docs(spec-distill): 걸음 5 · 6 · team 지시서와 역할 문서가 머지 준비 담당자를 적는다" -- <위 Files 와 바꾼 테스트>`
 
-### Task 11: 판 · CHANGELOG · README · 미룸 표
+### Task 11: 판 · CHANGELOG · README · 미룸 표 (AC34)
 
 **Files:**
 - Modify: `.claude-plugin/plugin.json` · `CHANGELOG.md` · `README.md` · `docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md`(`## 미룸` 표 줄만)
