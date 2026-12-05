@@ -141,6 +141,20 @@ ln -s "$OUTD" "$PI/docs/lnk"
 out=$(python3 "$HELPER" path-inside --root "$PI" "$PI/docs/lnk/f.md" 2>&1 >/dev/null); rc=$?
 assert_eq "$rc" "2" "path-inside: 링크 성분은 rc 2"
 assert_contains "$out" "링크를 거친다" "path-inside: 사유가 stderr 에 나온다"
+# 링크 사유의 괄호 안은 기준 폴더에서 본 경로다 — 절대경로(작업 폴더 이름)를 싣지 않는다
+why="${out##*: }"
+case "$why" in *"$WORK"*) no "path-inside: 링크 사유에 절대경로가 실렸다 — $why" ;; *) ok "path-inside: 링크 사유에 절대경로가 없다" ;; esac
+assert_eq "$why" "링크를 거친다 (docs/lnk)" "path-inside: 깊은 성분이 링크면 사유가 기준 폴더에서 본 경로다"
+ln -s "$OUTD" "$PI/toplnk"
+out=$(python3 "$HELPER" path-inside --root "$PI" "$PI/toplnk/f.md" 2>&1 >/dev/null)
+why="${out##*: }"
+case "$why" in *"$WORK"*) no "path-inside: 첫 성분 링크 사유에 절대경로가 실렸다 — $why" ;; *) ok "path-inside: 첫 성분 링크 사유에 절대경로가 없다" ;; esac
+assert_eq "$why" "링크를 거친다 (toplnk)" "path-inside: 첫 성분이 링크면 사유가 그 이름이다"
+out=$(python3 "$HELPER" path-inside --root "$PI/" "$PI/docs/lnk/f.md" 2>&1 >/dev/null)
+assert_eq "${out##*: }" "링크를 거친다 (docs/lnk)" "path-inside: 기준 폴더 끝의 / 는 사유를 바꾸지 않는다"
+mkdir -p "$PI/한글 폴더"; ln -s "$OUTD" "$PI/한글 폴더/새 링크"
+out=$(python3 "$HELPER" path-inside --root "$PI" "$PI/한글 폴더/새 링크/f.md" 2>&1 >/dev/null)
+assert_eq "${out##*: }" "링크를 거친다 (한글 폴더/새 링크)" "path-inside: 한글 · 빈칸 이름이 사유에 그대로 실린다"
 python3 "$HELPER" path-inside --root "$PI" "$PI/docs/../../x" >/dev/null 2>&1; rc=$?
 assert_eq "$rc" "2" "path-inside: .. 탈출은 rc 2"
 python3 "$HELPER" path-inside --root "$PI" "$PI/docs/lnk/../x" >/dev/null 2>&1; rc=$?
@@ -158,6 +172,8 @@ rc=0; ( cd "$LC" && PWD="$LC" python3 "$HELPER" path-inside --root "$LC" "$PI/do
 assert_eq "$rc" "0" "path-inside: 논리 cwd 표기의 루트도 물리로 읽힌다(양성 대조)"
 rc=0; ( cd "$LC" && PWD="$LC" python3 "$HELPER" path-inside --root "$PI" "$LC/docs/lnk/f.md" >/dev/null 2>&1 ) || rc=$?
 assert_eq "$rc" "2" "path-inside: 논리 cwd 접두라도 그 아래 링크 성분은 rc 2"
+out=$( cd "$LC" && PWD="$LC" python3 "$HELPER" path-inside --root "$PI" "$LC/docs/lnk/f.md" 2>&1 >/dev/null )
+assert_eq "${out##*: }" "링크를 거친다 (docs/lnk)" "path-inside: 논리 cwd 에서도 사유는 물리 기준 폴더에서 본 경로다"
 rc=0; python3 "$HELPER" path-inside --root "$PI" "$LC/docs/real/f.md" >/dev/null 2>&1 || rc=$?
 assert_eq "$rc" "2" "path-inside: cwd 가 아닌 링크 접두는 물리로 읽지 않는다(rc 2)"
 # 다른 저장소의 루트를 가리키는 링크 — 그 링크로 도출한 루트에 대어도 안으로 읽지 않는다

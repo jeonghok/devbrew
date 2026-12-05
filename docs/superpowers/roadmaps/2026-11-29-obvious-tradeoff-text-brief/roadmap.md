@@ -31,7 +31,7 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 의존: E2
 - 브랜치: feature/choice-basis-shape
 - 묶음: E3.md
-- 경로 예약: shared/style/plain-language.md, shared/docreview/scripts/docreview_ask.py, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/agents/relay-checker.md, plugins/spec-distill/skills/, plugins/quality-gates/skills/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json
+- 경로 예약: shared/style/plain-language.md, shared/docreview/scripts/docreview_ask.py, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/agents/relay-checker.md, plugins/spec-distill/skills/, plugins/quality-gates/skills/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/plugin-audit/CHANGELOG.md, plugins/plugin-audit/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
 
 ### E4 — 원문 그대로 보이기와 화면 글 줄이기
 - 의도: 화면에는 결정에 필요한 것만 정리해 보이고 원문과 기록은 파일에 두게 한다
@@ -47,7 +47,7 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 의존: E1
 - 브랜치: feature/structured-text-guideline
 - 묶음: E5.md
-- 경로 예약: shared/style/plain-language.md, plugins/spec-distill/scripts/check_seed.py, plugins/spec-distill/scripts/seed_body.py, plugins/spec-distill/scripts/seed_provenance.py, plugins/spec-distill/scripts/seed_edit_screen.py, plugins/spec-distill/scripts/build_seed_inline_blob.py, plugins/spec-distill/templates/, plugins/spec-distill/skills/intent-sync/, plugins/spec-distill/skills/context-build/, plugins/spec-distill/references/compression.md, plugins/spec-distill/tests/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json
+- 경로 예약: shared/style/plain-language.md, plugins/spec-distill/scripts/check_seed.py, plugins/spec-distill/scripts/seed_body.py, plugins/spec-distill/scripts/seed_provenance.py, plugins/spec-distill/scripts/seed_edit_screen.py, plugins/spec-distill/scripts/build_seed_inline_blob.py, plugins/spec-distill/templates/, plugins/spec-distill/skills/intent-sync/, plugins/spec-distill/skills/context-build/, plugins/spec-distill/references/compression.md, plugins/spec-distill/tests/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/plugin-audit/CHANGELOG.md, plugins/plugin-audit/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
 
 ### E6 — 표준 용어
 - 의도: 규칙 문서와 화면 글이 지어낸 말 대신 공식 이름이나 업계에서 통하는 이름을 쓰게 한다
@@ -84,6 +84,11 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
   - 「승인 (권장)」
   - 「우려되는 부분은 미리 표로 만들거나 장치를 통해 간다는건 아니지? 표준 용어 같은 부분 설명이 그런거 같아서 다른곳도 그렇」
   - 「1, 내말은 낫말집이나 그런거로 모델 동작을 잡는거냐 이말이야」
+
+### 2026-12-03 · E3 · E5 경로 예약에 판 올림 파일을 더한다 — 공통 지침 원본 파일을 플러그인 넷이 링크로 싣는다(#368)
+- 바뀜: 바뀐 에픽 E3 · E5 「이대로 다시 나눈다 (권장)」
+- 원문:
+  - 「이대로 다시 나눈다 (권장)」
 
 ## 위험 번호표
 
