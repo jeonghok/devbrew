@@ -6,6 +6,7 @@ STATUS 는 이 스크립트가 계산해 상태 브랜치에 쓴다. 손으로 �
 기계 상태이고, 글에 싣는 칸은 모두 `scrub` 를 거친다(질문 본문 · 기계 이름 · 절대경로는 나가지 않는다).
 
 종료 코드: 0 · 1(없음/아님) · 2 사용법 · 3 읽기 불가 · 5 다른 세션의 표지.
+`waiting lower-others` 는 다른 세션이 건 질문 창 줄을 내리고 지운 줄을 한 줄씩 낸다(맞추기 명령이 부른다).
 
 가져오는 모듈은 `conductor_branch` · `conductor_ledger` · `conductor_state` · `repo_defaults` · `roadmap_model` ·
 `roadmap_status` · `suite_lock` · `state_path` · `team_status`(남의 고침을 세는 읽기 함수) 다.
@@ -391,6 +392,19 @@ def waiting_clear(root, roadmap_rel: str, session: str, epic: str, kind: Optiona
         d[cs.ASKING] = [r for r in d[cs.ASKING] if not hit(r)]
     L.update(root, roadmap_rel, session, change)
     return len(gone), sync(root, roadmap_rel, session, now=now, lower_window=False)
+
+
+def lower_others(root, roadmap_rel: str, session: str) -> list:
+    """건 길이 질문 창이고 세션이 `session` 이 아닌 줄을 지우고 지운 줄을 기계 상태의 차례로 돌려준다 — 없으면 쓰지 않는다.
+    표지를 쥔 세션만 돈다(아니면 `L.Fail(5)`). 턴 끝 줄 · STATUS 는 건드리지 않는다."""
+    L.need_holder(root, roadmap_rel, session)
+
+    def other(row):
+        return row["건 길"] == cs.ASK_WINDOW and row["세션"] != session
+    gone = [r for r in L.load(root, roadmap_rel)[cs.ASKING] if other(r)]
+    if gone:
+        L.update(root, roadmap_rel, session, lambda d: d.__setitem__(cs.ASKING, [r for r in d[cs.ASKING] if not other(r)]))
+    return gone
 
 
 # ── 로드맵 사이 ──────────────────────────────────────────────────────────────
@@ -830,9 +844,11 @@ def main(argv=None) -> int:
     wsub = wa.add_subparsers(dest="wcmd", required=True)
     wadd = wsub.add_parser("add")
     wclr = wsub.add_parser("clear")
-    for p in (wadd, wclr):
+    wlow = wsub.add_parser("lower-others", help="다른 세션이 건 질문 창 줄을 내리고 그 목록을 낸다")
+    for p in (wadd, wclr, wlow):
         p.add_argument("--roadmap", required=True)
         p.add_argument("--session", required=True)
+    for p in (wadd, wclr):
         p.add_argument("--epic", required=True)
     wadd.add_argument("--kind", required=True)
     wadd.add_argument("--via", required=True)
@@ -852,6 +868,12 @@ def main(argv=None) -> int:
         extra = []
         if args.cmd == "waiting" and args.wcmd == "add":
             out = waiting_add(args.root, args.roadmap, args.session, args.epic, args.kind, args.via)
+        elif args.cmd == "waiting" and args.wcmd == "lower-others":
+            gone = lower_others(args.root, args.roadmap, args.session)
+            for r in gone:
+                print(SEP.join(("- " + r["에픽"], r["종류"], r["언제부터"], "세션 " + r["세션"][:8])))
+            print("[spec-distill] 내린 줄 %d" % len(gone))
+            return 0
         elif args.cmd == "waiting":
             n, out = waiting_clear(args.root, args.roadmap, args.session, args.epic, args.kind)
             extra.append("내린 줄 %d" % n)
