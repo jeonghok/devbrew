@@ -42,8 +42,8 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 경로 예약: shared/style/plain-language.md, shared/docreview/references/, plugins/spec-distill/skills/, plugins/quality-gates/skills/, plugins/plugin-audit/skills/, plugins/project-init/skills/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/templates/, plugins/quality-gates/agents/, plugins/quality-gates/references/, plugins/plugin-audit/agents/, shared/tests/, plugins/spec-distill/tests/, plugins/quality-gates/tests/, plugins/plugin-audit/tests/, plugins/project-init/tests/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/plugin-audit/CHANGELOG.md, plugins/plugin-audit/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json, plugins/spec-distill/README.md, docs/removed-tests.md, plugins/spec-distill/scripts/
 
 ### E5 — 정리된 글
-- 의도: 사람에게 보이는 글과 사람이 검토하는 파일(seed · brief)이 산문보다 정리된 글로 쓰이게 한다
-- 범위: 한다: 공통 지침에 정리된 글 문장 넣기(이유를 설명하는 자리는 문장으로 잇는다 포함), seed 가 제목과 목록을 받게 문법 열기(seed 검사 · 출처 판정 · 편집 화면 · 본문 읽기와 그 테스트), seed · brief 를 쓰는 지침과 템플릿 고치기 / 안 한다: 어떤 칸이 있어야 한다는 검사 두기, seed 밖에서 스크립트가 글자로 읽는 것 바꾸기
+- 의도: 사람에게 보이는 글이 산문보다 정리된 글로 쓰이게 한다
+- 범위: 한다: 공통 지침에 정리된 글 문장 넣기(이유를 설명하는 자리는 문장으로 잇는다 포함), seed 의 「다시 검증할 것」 문단을 한 줄에 한 항목으로 쓰게 지침과 템플릿 고치기 / 안 한다: 어떤 칸이 있어야 한다는 검사 두기, seed 문법 열기와 seed 스크립트 고치기, brief 를 쓰는 지침과 템플릿 고치기, 스크립트가 글자로 읽는 것 바꾸기
 - 의존: E1
 - 브랜치: feature/structured-text-guideline
 - 묶음: E5.md
@@ -94,6 +94,15 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 바뀜: 바뀐 에픽 E4 · E6 「이대로 다시 나눈다 (권장)」
 - 원문:
   - 「이대로 다시 나눈다 (권장)」
+
+### 2026-12-05 · E5 의 의도 · 범위 · 넘기는 것을 화면 글 지침으로 좁히고 공통 목표 줄을 사람에게 보이는 글로 좁힌다 — seed 문법 열기 · brief 지침과 E4 가 넘긴 일(스크립트가 짓는 화면 글의 길이와 꼴)은 하지 않는다(E5 설계 승인 뒤)
+- 바뀜: 바뀐 에픽 E5 「이대로 다시 나눈다 (권장)」 · 「내가 읽기 보다는 에이전트 입장에서 어떨지 봐줘」 · 「그래 그러자」 · 「고친다 — 로드맵 목표와 기록도 고친다 (권장)」 · 「고친다 — 하지 않는 일로 적는다 (권장)」
+- 원문:
+  - 「이대로 다시 나눈다 (권장)」
+  - 「내가 읽기 보다는 에이전트 입장에서 어떨지 봐줘」
+  - 「그래 그러자」
+  - 「고친다 — 로드맵 목표와 기록도 고친다 (권장)」
+  - 「고친다 — 하지 않는 일로 적는다 (권장)」
 
 ## 위험 번호표
 
