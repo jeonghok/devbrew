@@ -1,7 +1,7 @@
 # STATUS — 이슈 #337 후속 수리 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.md
-- 계산: 2026-12-05 03:54 +0900 · 기준 커밋 24e1b9b4 · 지휘 세션 08ee7444
+- 계산: 2026-12-05 11:52 +0900 · 기준 커밋 24e1b9b4 · 지휘 세션 08ee7444
 
 ## 에픽
 - E2 머지 뒤 지휘로 이어 가기 · 구현 끝 · 구현 대조 절 있음: docs/superpowers/plans/2026-12-01-merge-continue-conducting.md · docs/superpowers/plans/2026-12-05-merge-continue-conducting-redo.md
@@ -18,7 +18,6 @@
 ## 기다리는 질문
 - E7 · 설계 대화 · 2026-12-05 01:23 +0900
 - E3 · 머지 · 2026-12-05 02:55 +0900
-- E2 · 그 밖 · 2026-12-05 03:54 +0900
 
 ## 작업
 - 수리 · Law 1 낱말 한 낱말 PR · 담당자 1 · -
