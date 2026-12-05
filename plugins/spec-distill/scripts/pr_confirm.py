@@ -242,14 +242,13 @@ def collect(root, roadmap: str, epic: str, spec, pr: Optional[str] = None, job: 
     root = Path(root)
     layout = L._known_layout(L.frontmatter(L._read(root / roadmap)), roadmap)
     team = layout == team_layout.LAYOUT_TEAM
+    problem = team_layout.target_args_problem(team, pr, job, plan)
+    if problem:
+        raise L.Fail(2, problem)
     if team:
-        if pr is not None or job is None or plan is None:
-            raise L.Fail(2, "team 형식은 --job 과 --plan 을 받고 --pr 은 받지 않는다")
         target, label = "%s-plan%s" % (job, plan), "%s 계획 %s" % (job, plan)
         heading = TEAM_RECORD_HEADING
     else:
-        if pr is None or job is not None or plan is not None:
-            raise L.Fail(2, "옛 형식은 --pr 을 받고 --job · --plan 은 받지 않는다")
         target, label = "pr%s" % pr, "PR #%s" % pr
         heading = roadmap_model.RECORD_HEADING
     spec_text = _read_text(Path(spec), "설계문서")
@@ -290,8 +289,9 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     try:
         for name, value in (("pr", a.pr), ("plan", a.plan)):
-            if value is not None and not (value.isascii() and value.isdigit() and int(value) > 0):
-                raise L.Fail(2, "--%s 는 1 이상의 숫자여야 한다: %r" % (name, value))
+            problem = team_layout.count_arg_problem(name, value)
+            if problem:
+                raise L.Fail(2, problem)
         root = Path(a.root) if a.root else L.top()
         for line in collect(root, a.roadmap, a.epic, a.spec, a.pr, a.job, a.plan):
             print(line)

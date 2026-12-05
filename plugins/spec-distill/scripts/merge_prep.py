@@ -163,16 +163,32 @@ def result_block_problems(text: str) -> List[str]:
 
 # ── 파일 이름 ──
 
+class Team(NamedTuple):
+    """team 형식의 대상 — 과제와 계획 번호. 옛 형식의 대상은 PR 번호(글자 또는 수) 그대로다."""
+    job: str
+    plan: str
+
+
+def stem(who) -> str:
+    """파일 이름의 대상 부분 — 옛 형식 `pr<N>`, team 형식 `<과제>-plan<n>`(`pr_confirm.py` 가 qg 대상으로 쓰는 이름과 같다)."""
+    return "%s-plan%s" % who if isinstance(who, Team) else "pr%s" % who
+
+
+def head_value(who) -> str:
+    """결과 파일 `- PR:` 의 값과 보내는 글의 `{{머리 값}}`."""
+    return "%s 계획 %s" % who if isinstance(who, Team) else "#%s" % who
+
+
 def result_path(root, roadmap: str, epic: str, pr) -> Path:
-    return L.resource_dir(root, roadmap, "report", epic) / ("merge-prep-pr%s.md" % pr)
+    return L.resource_dir(root, roadmap, "report", epic) / ("merge-prep-%s.md" % stem(pr))
 
 
 def suite_path(root, roadmap: str, epic: str, pr) -> Path:
-    return L.resource_dir(root, roadmap, "report", epic) / ("merge-prep-pr%s-suite.txt" % pr)
+    return L.resource_dir(root, roadmap, "report", epic) / ("merge-prep-%s-suite.txt" % stem(pr))
 
 
 def review_path(root, roadmap: str, epic: str, pr, m) -> Path:
-    return L.resource_dir(root, roadmap, "report", epic) / ("merge-prep-pr%s-review-%s.md" % (pr, m))
+    return L.resource_dir(root, roadmap, "report", epic) / ("merge-prep-%s-review-%s.md" % (stem(pr), m))
 
 
 def _report_dir_readonly(root, roadmap: str, epic: str) -> Path:
@@ -189,22 +205,22 @@ def _report_dir_readonly(root, roadmap: str, epic: str) -> Path:
 
 def result_read_path(root, roadmap: str, epic: str, pr) -> Path:
     """결과 파일 경로(읽기용 — 폴더를 만들지 않는다). `check` 가 쓴다."""
-    return _report_dir_readonly(root, roadmap, epic) / ("merge-prep-pr%s.md" % pr)
+    return _report_dir_readonly(root, roadmap, epic) / ("merge-prep-%s.md" % stem(pr))
 
 
 def suite_read_path(root, roadmap: str, epic: str, pr) -> Path:
-    return _report_dir_readonly(root, roadmap, epic) / ("merge-prep-pr%s-suite.txt" % pr)
+    return _report_dir_readonly(root, roadmap, epic) / ("merge-prep-%s-suite.txt" % stem(pr))
 
 
 def review_read_path(root, roadmap: str, epic: str, pr, m) -> Path:
-    return _report_dir_readonly(root, roadmap, epic) / ("merge-prep-pr%s-review-%s.md" % (pr, m))
+    return _report_dir_readonly(root, roadmap, epic) / ("merge-prep-%s-review-%s.md" % (stem(pr), m))
 
 
 def _next_send(relay: Path, pr) -> Path:
     k = 1
-    while (relay / ("merge-prep-pr%s-%d.md" % (pr, k))).exists() or (relay / ("merge-prep-pr%s-%d.md" % (pr, k))).is_symlink():
+    while (relay / ("merge-prep-%s-%d.md" % (stem(pr), k))).exists() or (relay / ("merge-prep-%s-%d.md" % (stem(pr), k))).is_symlink():
         k += 1
-    return relay / ("merge-prep-pr%s-%d.md" % (pr, k))
+    return relay / ("merge-prep-%s-%d.md" % (stem(pr), k))
 
 
 # ── 채우기 ──
@@ -248,8 +264,25 @@ def check_args(a) -> None:
         val = getattr(a, name)
         if not val or "\n" in val or "\r" in val:
             raise L.Fail(2, "--%s 는 비지 않은 한 줄이어야 한다" % name)
-    if not (a.pr.isascii() and a.pr.isdigit()):
-        raise L.Fail(2, "--pr 은 숫자여야 한다: %r" % a.pr)
+    for name in ("pr", "plan"):
+        problem = team_layout.count_arg_problem(name, getattr(a, name))
+        if problem:
+            raise L.Fail(2, problem)
+
+
+def target_of(root, a):
+    """부른 대상 인자를 로드맵 형식에 맞춰 읽는다 — 옛 형식은 PR 번호 글자, team 형식은 Team(과제, 계획). 맞지 않는 인자는 Fail(2)."""
+    layout = L._known_layout(L.frontmatter(L._read(Path(root) / a.roadmap)), a.roadmap)   # 모르는 값은 Fail(3)
+    team = layout == team_layout.LAYOUT_TEAM
+    problem = team_layout.target_args_problem(team, a.pr, a.job, a.plan)
+    if problem:
+        raise L.Fail(2, problem)
+    if not team:
+        return a.pr
+    problem = team_layout.job_name_problem(a.job)
+    if problem:
+        raise L.Fail(2, "--job: " + problem)
+    return Team(a.job, a.plan)
 
 
 def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: str = "first",
@@ -267,7 +300,8 @@ def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: st
     ask = send.with_name(send.stem + "-ask-1.md")
     says = send.with_name(send.stem + "-user-says.md")
     values: Dict[str, Optional[str]] = {
-        "로드맵": roadmap, "에픽": epic, "브랜치": branch, "PR": "#%s" % pr, "worktree": worktree,
+        "로드맵": roadmap, "에픽": epic, "브랜치": branch, "대상": ("%s 계획 %s" % pr) if isinstance(pr, Team) else "PR #%s" % pr,
+        "머리 값": head_value(pr), "worktree": worktree,
         "결과 파일": str(result), "스위트 출력 파일": str(suite_path(root, roadmap, epic, pr)),
         "리뷰어 원문 파일": str(review_path(root, roadmap, epic, pr, 1)),
         LEADER_SLOT: leader, "리뷰 모델": _review_model(root, roadmap),
@@ -457,7 +491,7 @@ def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str
         notes.append("기준선에도 있는 실패 %d개 — 반려 사유가 아니다(사용자에게 따로 보인다): %s" % (len(names), " · ".join(names)))
 
 
-_REVIEW_NAME_RE = re.compile(r"merge-prep-pr([0-9]+)-review-([0-9]+)\.md")
+_REVIEW_NUM_RE = re.compile(r"-review-([0-9]+)\.md")
 
 
 def check_review(root, roadmap: str, epic: str, pr, sections, bad: List[str]) -> None:
@@ -474,11 +508,12 @@ def check_review(root, roadmap: str, epic: str, pr, sections, bad: List[str]) ->
         bad.append("- 통합 리뷰: 「- %s:」 줄도 「- %s:」 줄도 없다 — 리뷰가 돌았다는 근거가 없다" % (REVIEW_KEYS[0], REVIEWER_DOWN))
     for f in files:
         name = Path(f).name
-        m = _REVIEW_NAME_RE.fullmatch(name)
-        if m is None or m.group(1) != str(pr):
-            bad.append("- 통합 리뷰: 리뷰어 원문 파일 이름이 기대와 다르다(merge-prep-pr%s-review-<번호>.md) — %s" % (pr, f))
+        lead = "merge-prep-%s" % stem(pr)
+        m = _REVIEW_NUM_RE.fullmatch(name[len(lead):]) if name.startswith(lead) else None
+        if m is None:
+            bad.append("- 통합 리뷰: 리뷰어 원문 파일 이름이 기대와 다르다(%s-review-<번호>.md) — %s" % (lead, f))
             continue
-        path = review_read_path(root, roadmap, epic, pr, m.group(2))   # 읽기용 — 링크 낀 보고 폴더는 여기서 Fail(3)
+        path = review_read_path(root, roadmap, epic, pr, m.group(1))   # 읽기용 — 링크 낀 보고 폴더는 여기서 Fail(3)
         given = Path(f) if f.startswith("/") else report_dir / f
         try:
             inside = given.parent.resolve() == report_dir.resolve()
@@ -512,8 +547,8 @@ def check(root, roadmap: str, epic: str, branch: str, pr, fetch: bool = True,
     text = _read_file(result_read_path(root, roadmap, epic, pr))
     sections, bad = parse_result(text)
     head = section_keys("머리", sections["머리"], HEAD_KEYS, bad)
-    if head.get("PR", [""])[0] != "#%s" % pr:
-        bad.append("- PR: 결과 파일은 %s 의 것이다 · 지금 보는 PR 은 #%s — 다른 PR 의 결과다" % (head.get("PR", ["(없음)"])[0], pr))
+    if head.get("PR", [""])[0] != head_value(pr):
+        bad.append("- PR: 결과 파일은 %s 의 것이다 · 지금 보는 것은 %s — 다른 대상의 결과다" % (head.get("PR", ["(없음)"])[0], head_value(pr)))
     tip_now, base_now = current_ends(root, branch, fetch)
     tip, base = head.get("브랜치 끝", [""])[0], head.get("기본 브랜치", [""])[0]
     if tip != tip_now:
@@ -556,23 +591,27 @@ def main(argv=None) -> int:
     f.add_argument("--roadmap", required=True)
     f.add_argument("--epic", required=True)
     f.add_argument("--branch", required=True)
-    f.add_argument("--pr", required=True)
+    for name in ("pr", "job", "plan"):
+        f.add_argument("--" + name)
     f.add_argument("--worktree", required=True)
     f.add_argument("--mode", choices=sorted(MODES), default="first")
     f.add_argument("--via", choices=("session", "agent"), default="session")
     c = sub.add_parser("check", help="결과 파일을 원천과 견준다")
-    for name in ("roadmap", "epic", "branch", "pr"):
+    for name in ("roadmap", "epic", "branch"):
         c.add_argument("--" + name, required=True)
+    for name in ("pr", "job", "plan"):
+        c.add_argument("--" + name)
     c.add_argument("--no-fetch", action="store_true")
     a = ap.parse_args(argv)
     try:
         check_args(a)
         root = Path(a.root) if a.root else L.top()
+        who = target_of(root, a)
         if a.cmd == "check":
             notes: List[str] = []
-            bad = check(root, a.roadmap, a.epic, a.branch, a.pr, not a.no_fetch, notes)
+            bad = check(root, a.roadmap, a.epic, a.branch, who, not a.no_fetch, notes)
             if not bad:
-                print("머지 준비 결과 대조: 받음 — %s" % result_read_path(root, a.roadmap, a.epic, a.pr))
+                print("머지 준비 결과 대조: 받음 — %s" % result_read_path(root, a.roadmap, a.epic, who))
                 for line in notes:
                     print(line)
                 return 0
@@ -580,7 +619,7 @@ def main(argv=None) -> int:
             for line in bad:
                 print(line)
             return 1
-        send, result, ask = fill(root, a.roadmap, a.epic, a.branch, a.pr, a.worktree, a.mode, a.via)
+        send, result, ask = fill(root, a.roadmap, a.epic, a.branch, who, a.worktree, a.mode, a.via)
         print("머지 준비 보내는 글 — %s" % send)
         print("결과 파일 — %s" % result)
         print("물음 파일 — %s" % ask)
