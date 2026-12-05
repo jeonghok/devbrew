@@ -185,8 +185,8 @@ cap_fence="$(awk '/^```javascript/{buf="";inf=1;next} /^```/{if(inf&&buf ~ /head
   && ok "AC12: 재제시 상한이 2회 뒤 ③ 에서 AskUserQuestion 펜스로 세 선택을 묻는다" \
   || no "AC12: 재제시 상한 방아쇠 문구 또는 AskUserQuestion 펜스가 없다"
 { ! grep -qF 'brainstorming' <<<"$cap_prose"; } \
-  && ok "AC12: 「지금 목록으로 확정」은 왔던 끝 질문을 다시 띄우고 상한 경로에 brainstorming handoff 가 없다" \
-  || no "AC12: 「지금 목록으로 확정」이 게이트를 다시 띄우지 않거나 상한 경로가 brainstorming 을 언급한다"
+  && ok "AC12: 재제시 상한 경로 문단에 brainstorming handoff 가 없다" \
+  || no "AC12: 재제시 상한 경로 문단이 brainstorming 을 언급한다"
 b3_block="$(awk '/^#### B-3/{f=1;print;next} /^#### /{f=0} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
 { grep -qF '「지금 목록으로 확정」은 확정 반영 절차를 적용한 뒤 왔던 끝 질문(B-2 게이트 — superpowers 가 없어 B-1 의 끝 질문에서 왔으면 그 끝 질문)을 다시 띄우며 스스로 멈추거나 넘기지 않는다' <<<"$b3_block" \
   && grep -qF '`confirm_repost_count = 0` 을 쓰고 B-0 으로 돌아간다' <<<"$b3_block" \
@@ -504,8 +504,8 @@ grep -qF '<선택지마다 한 줄 — 「<라벨>」 — ' <<<"$round_block" \
 grep -qF '직전 답이 보류(«모르겠다/둘 다/아무거나»)·한 단어·이유 없는 추천 수락·근거 없는 단정이면' <<<"$round_flat" \
   && ok "C1: 되묻기 발동 조건 넷(보류 · 한 단어 · 이유 없는 추천 수락 · 근거 없는 단정)" \
   || no "C1: 되묻기 발동 조건 부재 또는 조건이 빠졌다"
-grep -qF '이유·사례·실패 조건 중 하나를 되묻고 모델의 추측을 선택지 하나로 둔다' <<<"$round_flat" \
-  && ok "C1: 되묻기 세 축(이유·사례·실패 조건) + 추측이 선택지 하나" || no "C1: 되묻기 규칙 부재"
+grep -qF '이유·사례·실패 조건 중 하나를 되묻고' <<<"$round_flat" \
+  && ok "C1: 되묻기 세 축(이유·사례·실패 조건)" || no "C1: 되묻기 규칙 부재"
 grep -qF '최대 2회' <<<"$round_flat" && no "R1/G: 되묻기 «최대 2회» 상한 잔존" || ok "R1/G: 되묻기 상한 문구 없음"
 grep -qF '다음 질문의 선택지에 「이 주제를 더 파기」를 둔다' <<<"$round_flat" \
   && ok "R1/G(양의 짝): 두 번 되물은 뒤 「이 주제를 더 파기」 선택지 — 사용자가 연다" || no "R1/G(양의 짝): 「이 주제를 더 파기」 선택지 부재"

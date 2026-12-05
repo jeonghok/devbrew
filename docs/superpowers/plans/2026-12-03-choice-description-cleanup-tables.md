@@ -1140,7 +1140,7 @@ ask-sites.tsv 의 맡은 행(13–15 · 32 · 52–80 · 87–105 · 184–187)�
 | `test_conducting_interview_stage.sh:507–508` | AC12 추천 없는 라운드에도 얻음 · 내줌 | 위와 같은 문장(같은 리터럴) | 지우기 | 위와 같다. 504–505 와 같은 문장을 두 번 문던 확인 | 아니오 |
 | `test_conducting_interview_stage.sh:509–510` | AC12 상태 파일 기록 양식 | 라운드 상태 파일 양식 `<선택지마다 한 줄 — 「<라벨>」 — 얻음: … · 내줌: …>` | 줄이기 | 「선택지마다 한 줄 — 「<라벨>」 — …」 의 양식 줄이 있다는 것만(얻음 · 내줌 글자 뺌). 양식 줄의 새 꼴은 계획이 정한다 — 상태 파일은 기록이라 줄 자체는 둔다(설계 §3 그대로 둔다) | 아니오 |
 | `test_conducting_interview_stage.sh:833–851` | R3 추천 표시 질문 줄(steelman) | `steelman.md` 질문 문단 — 고정 순서 · 「추천을 첫 자리로 옮기지 않는다」 · `(builder 추천)` 라벨 · `(Recommended)`·`(권장)` 접미사는 붙이지 않는다 · 부재 락(848–851) | 두다 | 설계 §3 「그대로 둔다」(steelman 출처 표시와 순서) — 이 줄들은 고치지 않는다. 설명 넷의 고정 문장을 지우는 쪽(설계 §2 steelman)은 이 파일에 그 문장을 무는 줄이 없어 건드릴 것이 없다 | 아니오 |
-| `test_conducting_interview_stage.sh:514–515` | C1 되묻기 세 축 + 추측이 첫 선택지 | `context-build/SKILL.md` 「모델의 추측을 첫 선택지로 두고 「(권장)」을 단다」 | 줄이기 | 「이유·사례·실패 조건 중 하나를 되묻고 모델의 추측을 선택지 하나로 둔다」 로 줄인다(꼬리 · 첫 자리 글자 뺌). 승인: 2026-12-05 — 구현 물음 1 의 답 「같은 원칙으로 줄이고 기록한다」 | 아니오 |
+| `test_conducting_interview_stage.sh:514–515` | C1 되묻기 세 축 + 추측이 첫 선택지 | `context-build/SKILL.md` 「모델의 추측을 첫 선택지로 두고 「(권장)」을 단다」 | 줄이기 | 「이유·사례·실패 조건 중 하나를 되묻고」 까지만 문다(꼬리 · 첫 자리 · 추측 글자 뺌 — 새 문장의 글자는 물지 않는다). 승인: 2026-12-05 — 구현 물음 1 의 답 「같은 원칙으로 줄이고 기록한다」 | 아니오 |
 
 ### test_conducting_loop.sh · test_conducting_reference.sh · test_conductor_dispatch_reference.sh
 
@@ -1254,7 +1254,7 @@ ask-sites.tsv 의 맡은 행(13–15 · 32 · 52–80 · 87–105 · 184–187)�
 | `test_qg_review_reference.sh:654–661` | failed-review-question 선택지 셋 | `qg-review.md` 「다시 보낸다 (권장)」 · 「리뷰 없이 머지 준비로 간다」 · 「이 에픽을 멈춘다」 와 그 설명 줄 · 얻음 · 내줌 개수(660–661) | 줄이기(654–659) · 지우기(660–661) | 654 는 `order3 … '다시 보낸다'`(꼬리 뺌 — 문서 라벨 664 이 스크립트 상수와 같아진다), 655–659 는 줄 머리(`  - 「<이름>」`)만, 660–661 의 개수 단언은 지운다 | 아니오 |
 | `test_qg_review_reference.sh:663` | failed-review-question 답은 꼬리를 뗀 라벨로 record 에 | `qg-review.md` 「「(권장)」 꼬리를 뗀 라벨로 `record` 의 `answer` 에 적는다」 | 고친다 | 설계 §4 대로 두 문장이 「(권장)」 · 「(Recommended)」 꼬리를 둘 다 떼라고 바뀐다 — 새 문장의 글자로. 영어 꼬리를 스크립트가 거절하지 않으므로(Non-goals) 이 문장이 막는다. 664(스크립트 상수)는 그대로 | 아니오 |
 | `test_qg_review_reference.sh:665` | failed-review-question: ask-sites.tsv 에 꼬리 행이 한 줄 | `shared/tests/fixtures/ask-sites.tsv` 의 qg-review.md 꼬리 행 | 지우기 | 지울 파일을 읽는 줄. 재료: 「ask-sites.tsv 의 qg-review.md 꼬리 행 한 줄 — 지움 — 파일이 사라진다」 | 아니오 |
-| `test_qg_review_reference.sh:359` | unfixed-blocking-ask: 남긴 지적은 통합 리뷰 인계에 | `qg-review.md` 「고치지 않은 막는 지적」 문단의 선택지 설명(「반박을 받아들이고 남긴 지적으로 적는다」 의 내줌 「… `## 통합 리뷰 인계` 에 남는다」)에 든 `## 통합 리뷰 인계` | 지우기 | 설명이 사라진다. 그 사실(남긴 지적은 `## 통합 리뷰 인계` 에도 적는다)은 같은 파일 391 의 PR 본문 불릿 확인(「`## 통합 리뷰 인계` 절에도 받는 에픽과 함께」)이 계속 문다. 승인: 2026-12-05 — 구현 물음 1 의 답 「같은 원칙으로 줄이고 기록한다」 | 아니오 |
+| `test_qg_review_reference.sh:362` | unfixed-blocking-ask: 남긴 지적은 통합 리뷰 인계에 | `qg-review.md` 「고치지 않은 막는 지적」 문단의 선택지 설명(「반박을 받아들이고 남긴 지적으로 적는다」 의 내줌 「… `## 통합 리뷰 인계` 에 남는다」)에 든 `## 통합 리뷰 인계` | 지우기 | 설명이 사라진다. 그 사실(남긴 지적은 `## 통합 리뷰 인계` 에도 적는다)은 같은 파일 400 의 PR 본문 불릿 확인(「`## 통합 리뷰 인계` 절에도 받는 에픽과 함께」)이 계속 문다(이 행의 줄 번호는 기준 09d0d201e 의 줄이다 — 지운 362 는 지금 없고 400 은 지금 브랜치의 390 이다). 승인: 2026-12-05 — 구현 물음 1 의 답 「같은 원칙으로 줄이고 기록한다」 | 아니오 |
 
 ### test_raw_source_*.py|sh · test_roadmap_* · test_team_* · test_spec_review_bundle.sh · test_seed_review_log.sh
 

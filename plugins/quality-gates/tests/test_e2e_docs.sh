@@ -383,6 +383,7 @@ case_walk_approval_question_has_no_recommendation() {
   assert_eq "$(grep -cF -- "$line" "$REF")" "1" "e2e 실행 승인 질문: 추천을 달지 않는다는 문장이 e2e.md 에 글자 그대로 한 번 있다"
   assert_eq "$(printf '%s\n' "$s" | grep -cF -- "$line")" "1" "e2e 실행 승인 질문: 그 문장이 ## 2. 질문 절 안에 있다"
   assert_not_contains "$s" '(권장)' "e2e 실행 승인 질문: ## 2. 질문 절에 「(권장)」 꼬리가 없다"
+  assert_not_contains "$s" '(Recommended)' "e2e 실행 승인 질문: ## 2. 질문 절에 「(Recommended)」 꼬리가 없다"
 }
 
 for c in $(declare -F | awk '{print $3}' | grep '^case_'); do
