@@ -978,6 +978,11 @@ assert_contains "$LKA2" "엔진 리뷰 없이 drop 검사를 통과시키지 않
 assert_contains "$LKA2" "final_drops_rc=2" "T8 관문(a): 검사 2 는 «검사 불가»(rc 2)로 막는다"
 assert_not_contains "$LKA2" "final_drops_rc=0" "T8 관문(a): 검사 2 가 audit 대조만으로 통과 판정을 내지 않는다"
 assert_contains "$LKA2" "그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다" "T8 관문(a): 막을 때 푸는 길(링크를 걷어 내고 다시 돈다)을 댄다"
+# 링크를 걷은 뒤 어디부터 다시 도는지 — 상태 블록 · 검사 1 · 검사 2 가 저마다 seed 직후 펜스와 리뷰 라운드를 댄다
+assert_contains "$LKA1" "이 블록 → 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드부터 다시 돈다" "T8 관문(a): 상태 블록이 링크를 걷은 뒤 seed 직후 펜스 → 리뷰 라운드를 댄다"
+assert_eq "$(printf '%s\n' "$LKA1" | grep -cF '검사 2 는 «검사 불가»로 막힌다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다(그다음 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드)')" "1" "T8 관문(a): 검사 1 이 상태 블록 다음 seed 직후 펜스 → 리뷰 라운드를 댄다"
+assert_eq "$(printf '%s\n' "$LKA2" | grep -cF 'drop 검사를 통과시키지 않는다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다(그다음 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드)')" "1" "T8 관문(a): 검사 2 가 상태 블록 다음 seed 직후 펜스 → 리뷰 라운드를 댄다"
+assert_contains "$LKA2" "drop 검사 불가(final_drops_rc=2) — 원장 자리를 거부했다(위 줄)" "T8 관문(a): 검사 2 의 마지막 줄이 원장 자리 거부를 사유로 댄다"
 assert_eq "$(ls -A "$lko")" "" "T8 관문(a): 링크 너머 폴더가 비어 있다"
 # (b) spec-review — ## 입력 + codex 펜스
 o="$(cd "$lkr" && lk_env sess-lk000001 "spec_path='$lkr/docs/d-design.md'
@@ -998,6 +1003,13 @@ assert_eq "$(ls -A "$lko")" "" "T8 관문(c): reviewing-brief 펜스 뒤 링크 
 lpr="$T/lkp"; lk_setup "$lpr" "$T/lkp-outside"
 LP_RF="$(cd "$lpr" && lk_env sess-lk000001 "$blkT
 echo \"SD_IS=\$STATE_DIR\"" | sed -n 's/^SD_IS=//p')"
+# 음성 짝 — 링크를 걷고 상태 블록만 다시 돈 세션: 원장 자리는 레포 안으로 풀리지만 seed 직후 펜스를 거치지 않아 기준 사본이 없다.
+# 진짜 상태 블록 + 검사 2 로 잰다 — 검사 2 는 audit 대조로 열지 않고 «검사 불가» 로 막는다.
+o="$(cd "$lpr" && lk_env sess-lk000001 "$blkT
+$C2")"
+assert_contains "$o" "final_drops_rc=2" "T8 우회 음성: 링크를 걷고 상태 블록만 다시 돈 세션은 검사 2 가 «검사 불가»(rc 2)로 막는다"
+assert_contains "$o" "엔진 원장도 기준 사본도 없다(SEED_BASE='$LP_RF/seed-baseline.md')" "T8 우회 음성: 기준 사본 부재(상태 블록이 푼 경로)를 사유로 댄다"
+assert_not_contains "$o" "엔진 원장 없음 — audit" "T8 우회 음성: audit 대조를 돌지 않는다"
 # seed 직후 펜스가 뜬 기준 사본 — 엔진 원장이 없는 갈래는 이것이 있어야 audit 대조로 연다
 [ -z "$LP_RF" ] || { mkdir -p "$LP_RF" && printf 'LP_BASE\n' > "$LP_RF/seed-baseline.md"; }
 o="$(cd "$lpr" && lk_env sess-lk000001 "$blkT
