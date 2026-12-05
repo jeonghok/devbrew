@@ -261,7 +261,8 @@ fi
 has 'polite[- ]?stop|narrate.*금지|silent 종료 금지' "AC22: AP2 polite-stop ban codified"
 
 # R7 §1-3: 상태 파일은 작업 트리 안이라 Write · Edit 로 고친다 — 작업 트리 밖 경로 때문이던 Bash 전용 쓰기 계약은 걷혔다.
-grep -qF '`Write` · `Edit` 로 고친다' "$FIN_DIR/state-file.md" \
+# Ruling: 옛 문장 그대로 — 「작업 트리 안이라」 을 다른 테스트가 물지 않는다
+grep -qF '작업 트리 안이라 `Write` · `Edit` 로 고친다' "$FIN_DIR/state-file.md" \
   && ok "R7 §1-3: 상태 파일은 Write · Edit 로 고친다" || no "R7 §1-3: 상태 파일 쓰기 계약 문면이 없다"
 
 grep -q 'drafting-spec' "${CI_ALL[@]}" && no "AC10: drafting-spec still referenced" || ok "AC10: no drafting-spec reference"
@@ -610,12 +611,12 @@ _own="$(skill_own_lines "$SKILL")"
 
 # 있는 것 먼저 — 문단이 대상 · 기본 · 여섯 칸 문장 · 조사 규약 · 기준 글 Read 줄을 담는다(문단 창 안에서만 잰다)
 EF_PARA="$(awk '/^\*\*있는 것 먼저\.\*\*/{f=1} /^`open-researcher` 를 띄우는 메시지마다/{f=0} f' "$SKILL")"
-# Ruling: 첫째 · 둘째 · 여섯째는 옛 문장 그대로 — 「바깥 후보 목록 · 웹으로 찾는다」 · 「맞는 것이 있으면」 · 「조사를 띄우는 일은 … 을 그대로 따른다」 을 다른 테스트가 물지 않는다
+# Ruling: 첫째 · 둘째 · 넷째 · 여섯째는 옛 문장 그대로 — 「바깥 후보 목록 · 웹으로 찾는다」 · 「맞는 것이 있으면」 · 「— 후보와 차이를 보이고 묻는다」 · 「조사를 띄우는 일은 … 을 그대로 따른다」 을 다른 테스트가 물지 않는다
 # Ruling: 셋째(여섯 칸)는 옛 문장 그대로 — test_handover_repairs.sh:155 도 같은 문장을 문다 — 둘 다 둔 까닭: 계획 K12(같은 SKILL 줄을 무는 두 테스트는 같은 글자로 둔다 — 한쪽만 바뀌면 같은 문장을 두 길이로 읽는다). 이 쪽은 「있는 것 먼저」 문단 창 안에서 문다
 for lit in '바깥의 있는 것(플랫폼 기본 기능 · 남이 만들어 유지하는 플러그인과 skill · 널리 쓰이는 패키지와 도구)을 웹으로 찾는다.' \
            '기본은 맞는 것이 있으면 그 위에서 만드는 쪽이다.' \
            '후보마다 정보 여섯 칸(공식인가 · 널리 쓰임과 재는 단위 · 유지 · 안정 단계 · 실행하고 닿는 것과 알려진 보안 문제 · 라이선스와 의무)을 함께 싣는다.' \
-           '사용자 검토 뒤에만 쓴다' \
+           '바깥 것은 사용자 검토 뒤에만 쓴다 — 후보와 차이를 보이고 묻는다.' \
            '건너뛰고 이유를 적는다' \
            '조사를 띄우는 일은 이 skill 의 조사 규약(조사 agent · 띄우기 전 펜스 · 주장 계약 · 본체 확인 · 호출 상한)을 그대로 따른다.' \
            'Read ${CLAUDE_PLUGIN_ROOT}/references/existing-first.md'; do

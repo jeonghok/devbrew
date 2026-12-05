@@ -241,7 +241,7 @@ assert_eq "$(printf '%s\n' "$MAPFENCE" | grep -c .)" "1" "3절: 읽기 전용 �
 assert_not_contains "$MAPFENCE" 'conductor_ledger.py' "3절: 지도 펜스는 기계 상태를 쓰지 않는다(읽기 전용)"
 assert_contains "$(sec '### 5. 지휘 순환')" '걸음 1 의 맞추기 명령은 진입 3 에서 돌았다' "5절: 진입의 맞추기가 걸음 1 의 맞추기다(다시 돌리지 않는다)"
 assert_not_contains "$(cd_all)" '옛 시작 승인이 지워진다' "conducting: 옛 시작 승인 괄호가 없다"
-assert_contains "$(cd_all)" '다시 채운 뒤 `ledger release` → `ledger claim`' "conducting 걸음 1: 다시 채운 뒤 표지를 풀었다 다시 잡는다"
+assert_contains "$(cd_all)" '다시 채운 뒤 `ledger release` → `ledger claim` 으로 표지를 다시 잡는다' "conducting 걸음 1: 다시 채운 뒤 표지를 풀었다 다시 잡는다"  # Ruling: 옛 문장 그대로 — 「으로 표지를 다시 잡는다」 을 다른 테스트가 물지 않는다
 assert_contains "$(cat "$AG")" '내는 형식은 아래 `## 내는 것`' "agent: 출력 형식은 내는 것 절"
 CM="$ROOT/CLAUDE.md"
 COST="$(grep -F '**모든 skill 은 frontmatter `metadata` 아래에 `cost_class` 를 선언한다**' "$CM")"
@@ -251,9 +251,9 @@ others="$(grep -l '이름 붙인 예외' "$ROOT"/plugins/*/skills/*/SKILL.md || 
 assert_eq "$others" "" "예외를 주장하는 skill 이 없다(epic-conductor 포함)"
 # 보이기: 지휘자 질문과 brainstorming 대화의 모양을 나눈다 · 에픽 이름은 질문 문장 앞머리
 SHOW="$(awk '$0=="## 보이기"{f=1;next} f&&/^## /{exit} f' "$SK")"
-# Ruling: 옛 문장 그대로 — 「을 따른다」 · 「첫 줄 상태」 을 다른 테스트가 물지 않는다
+# Ruling: 옛 문장 그대로 — 「을 따른다」 · 「첫 줄 상태」 · 「따로 된 메시지로 보인다」 을 다른 테스트가 물지 않는다
 for lit in '질문 문장 앞머리에 에픽 이름을 쓴다' 'brainstorming 대화는 brainstorming 이 정한 메시지 모양(첫 메시지 · 열린 문장 질문 하나 · 되비춤)을 따른다' \
-           '위 규칙의 순서(첫 줄 상태 · 끝 할 일)를 붙이지 않고 낱말 규칙만 지키며' '메시지에 얹지 않고 따로 된 메시지로' '「계획 담당자」 · 「구현 담당자」'; do
+           '위 규칙의 순서(첫 줄 상태 · 끝 할 일)를 붙이지 않고 낱말 규칙만 지키며' '그 메시지에 얹지 않고 따로 된 메시지로 보인다' '「계획 담당자」 · 「구현 담당자」'; do
   assert_contains "$SHOW" "$lit" "보이기: $lit"
 done
 assert_contains "$SHOW" '같은 턴에 원천(하니스 agent 목록 · 상태 계산 · 실행 원장)을 다시 조회하고 「HH:MM 기준」 을 붙인다' "보이기: 진행 상황은 원천에서 다시 세고 기준 시각을 붙인다"  # Ruling: 옛 문장 그대로 — 「같은 턴에 원천(하니스 agent 목록」 을 다른 테스트가 물지 않는다
