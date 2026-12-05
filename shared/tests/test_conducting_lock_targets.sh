@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/references/*.md shared/tests/test_skill_reference_pointers.sh shared/tests/test_ask_recommendation.sh plugins/spec-distill/tests/test_repo_literals.sh plugins/spec-distill/tests/test_plain_gate_templates.sh
+# guards: plugins/spec-distill/references/*.md plugins/spec-distill/skills/*/references/*.md shared/tests/test_skill_reference_pointers.sh shared/tests/test_ask_recommendation.sh plugins/spec-distill/tests/test_repo_literals.sh plugins/spec-distill/tests/test_plain_gate_templates.sh
 #
 # 지휘 차례가 이름 붙이는 파일(차례 · 걸음 지시서 · 끝 절의 손 절차)마다 네 락의 대상 목록에 들어 있다 — 새 지시서가
 # 질문 자리 · 쉬운 말 · 레포 전용 값 · 가리킴 락 어디서도 조용히 빠지지 않게 한다(AC7).
