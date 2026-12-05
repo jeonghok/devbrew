@@ -693,15 +693,19 @@ assert_eq "$(printf '%s\n' "$SHARED_BASENAMES" | grep -cx 'run-test-selection.sh
 CAND_LIST="$(printf '%s\n' "$CORPUS" | SB="$SHARED_BASENAMES" awk '
   BEGIN { n = split(ENVIRON["SB"], a, "\n"); for (i = 1; i <= n; i++) if (a[i] != "") want[a[i]] = 1 }
   /^plugins\// { b = $0; sub(/.*\//, "", b); if (b in want) print }')"
+# 마커를 다시 판별하지 않는다 — 위 1b 스캔이 잡은 파일 집합에 드는지만 본다. 따로 grep 하면
+# 로케일이 갈린다: C 로케일 awk 의 `[[:space:]]` 는 ASCII 빈칸만 맞고, UTF-8 로케일 grep 은
+# NBSP 같은 빈칸도 맞아, `#<NBSP>copy-of:` 사본이 스캔에서 빠진 채 여기서 ✓ 를 받는다.
+COPY_FILES="$(printf '%s\n' "$COPY_HITS" | cut -f1)"
 while IFS= read -r cand; do
   [ -n "$cand" ] || continue
   [ -L "$cand" ] && continue
   [ -f "$cand" ] || continue
   n_cand=$((n_cand+1))
-  if head -"$HEAD_WINDOW" -- "$cand" 2>/dev/null | grep -qE "$MARKER_RE"; then
+  if printf '%s\n' "$COPY_FILES" | grep -qxF -- "$cand"; then
     ok "copy-of: 후보 $cand 가 머리 ${HEAD_WINDOW}줄 안에 마커를 갖는다 (스캔 대상에 남아 있다)"
   else
-    no "copy-of: $cand 는 shared/ 정본과 같은 이름의 일반 파일인데 머리 ${HEAD_WINDOW}줄 안에 copy-of 마커가 없다 — 위 바이트 비교에서 조용히 빠진다"
+    no "copy-of: $cand 는 shared/ 정본과 같은 이름의 일반 파일인데 1b 스캔이 머리 ${HEAD_WINDOW}줄 안에서 copy-of 마커를 찾지 못했다(마커가 없거나 그 빈칸이 ASCII 가 아니다) — 위 바이트 비교에서 조용히 빠진다"
   fi
 done <<EOF
 $CAND_LIST
