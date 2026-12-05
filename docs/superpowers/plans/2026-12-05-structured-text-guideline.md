@@ -46,6 +46,7 @@
 | `plugins/spec-distill/templates/interview-seed-template.md` | seed 예시의 마지막 문단 | 2 |
 | `shared/style/plain-language.md` | 공통 지침의 제목 · 목록 줄 | 3 |
 | 공통 지침을 싣는 플러그인의 `.claude-plugin/plugin.json` · `CHANGELOG.md` | 판 올림 | 4 (리더, PR 직전) |
+| 설계문서 `## 미룸` 표(미룸이 생길 때만) | 마지막 전체 리뷰의 미룸 · 빠짐 | 5 (PR 직전) |
 
 ---
 
@@ -320,7 +321,16 @@ git commit -m "chore(release): 공통 지침을 싣는 플러그인의 판을 �
 
 ---
 
-## 실행 끝 — 마지막 전체 리뷰와 PR 전 확인
+### Task 5: 고치지 않을 파일 확인과 마지막 전체 리뷰 (AC4) — PR 직전
+
+Task 4 뒤, PR 을 만들기 전에 돈다. 고치는 파일은 없다(리뷰가 미룸을 낳으면 설계문서 `## 미룸` 표만).
+
+**Files:**
+- Modify: (미룸이 생길 때만) `docs/superpowers/specs/2026-12-05-structured-text-guideline-design.md` 의 `## 미룸` 표
+
+**Interfaces:**
+- Consumes: Task 1–4 의 커밋
+- Produces: `$TMPDIR/e5-final-review.md`(git 이 추적하지 않는 리뷰 보고)
 
 - [ ] **AC4 를 본다** — 기본 브랜치와의 diff 에 고치지 않을 파일이 없는지.
 
