@@ -8,8 +8,9 @@
 #  (2) 기준과 HEAD 의 `version` 이 같고
 #  (3) 기준과 HEAD 사이 `plugins/<X>/` 의 바뀐 파일이 있다
 #      (바로 아래 `tests/` · `CHANGELOG.md` · `README.md` 는 뺀다)
-# 기준은 `git merge-base HEAD <기본 브랜치>` 다. (1) 은 `--full-history` 로 센다 — 없으면
-# 합친 쪽과 글자가 같은 plugin.json 을 올린 feature 커밋이 합침 커밋의 이력 단순화로 사라진다.
+# 기준은 `git merge-base HEAD <기본 브랜치>` 다. (1) 은 `--full-history --no-merges` 로 센다 —
+# `--full-history` 가 없으면 합친 쪽과 글자가 같은 plugin.json 을 올린 feature 커밋이 합침 커밋의
+# 이력 단순화로 사라지고, `--no-merges` 가 없으면 트렁크를 합쳐 들인 병합 커밋 자체가 센다.
 # `version` 키가 없거나 기준에 없는 플러그인은 보지 않는다.
 #
 # 판정은 함수 `check_repo <레포> <기준 커밋>` 하나다. 이 레포 HEAD 와, 이 파일이
@@ -43,7 +44,7 @@ check_repo() {  # check_repo <레포> <기준 커밋> — 걸린 플러그인마
     hv="$(_ver "$repo" HEAD "$pj")"
     [ -n "$bv" ] && [ -n "$hv" ] || continue
     [ "$bv" = "$hv" ] || continue
-    log="$(git -C "$repo" log --full-history --format=%H "$base"..HEAD -- "$pj")"
+    log="$(git -C "$repo" log --full-history --no-merges --format=%H "$base"..HEAD -- "$pj")"
     [ -n "$log" ] || continue
     files="$(git -C "$repo" diff --name-only "$base" HEAD -- "plugins/$p/" \
       ":!plugins/$p/tests/" ":!plugins/$p/CHANGELOG.md" ":!plugins/$p/README.md" | paste -sd, - | sed 's/,/, /g')"
@@ -104,6 +105,17 @@ assert_eq "$(check_repo "$R" "$(g rev-parse trunk)")" "$WANT" "라: trunk 끝에
 g checkout -q feature; g merge -q --no-ff -m "trunk 합침" trunk
 assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" "$WANT" "라': feature 에 trunk 를 합친 기능 브랜치에서 낸다"
 
+# 케이스 T: feature 는 a.md 만 고치고 트렁크만 판을 올렸다 — 합쳐 들여도(병합 커밋이 plugin.json 을 바꾼 것으로 보여도) 내지 않는다
+note "준비물 레포 — 트렁크만 판을 올린 합침"
+newrepo ta
+g checkout -q trunk; setver 1.1.0; commit "trunk 올림"
+g checkout -q feature; edit plugins/p/a.md x; commit "a.md 만"
+g merge -q --no-ff -m "trunk 합침" trunk
+assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" "" "T: 트렁크만 판을 올려 합쳐 들인 feature 는 내지 않는다"
+g checkout -q trunk; edit plugins/p/b.md b; commit "trunk 더 나아감"
+g checkout -q feature
+assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" "" "T': 트렁크가 그 뒤 더 나아가도 내지 않는다"
+
 # ── 이 레포 HEAD ─────────────────────────────────────────────────────────────
 note "이 레포 HEAD"
 DEF="$(git -C "$ROOT" symbolic-ref -q --short refs/remotes/origin/HEAD)"
@@ -112,7 +124,7 @@ if [ -z "$DEF" ]; then
 else
   BASE="$(git -C "$ROOT" merge-base HEAD "$DEF")"
   if [ -z "$BASE" ]; then
-    no "기준 커밋을 못 구했다(merge-base HEAD $DEF)"
+    no "기준 커밋을 못 구했다(merge-base HEAD $DEF) (얕은 복제?)"
   else
     OUT="$(check_repo "$ROOT" "$BASE")"
     if [ -z "$OUT" ]; then ok "이 레포 HEAD: 같은 판으로 합쳐진 플러그인 변경이 없다"
