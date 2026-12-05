@@ -175,6 +175,20 @@ class FillTests(FillRepo):
         # 꼬리 줄 자체를 본다 — 틀 쪽 자리(`{{브랜치}}`)가 낸 같은 글자와 섞이지 않게
         self.assertIn("worktree 이고 feature/<결과 파일> 에 서 있다.", self.sent(out).read_text(encoding="utf-8"))
 
+    def test_fill_replaces_plugin_root_marker(self):
+        plugin = str(M.PLUGIN)
+        command = 'python3 "%s"/scripts/merge_check.py run --roadmap docs/r/rm/roadmap.md --branch feature/a1 --keep-merged' % plugin
+        for via in ("session", "agent"):
+            rc, out, err = self.fill("--via", via)
+            self.assertEqual(rc, 0, out + err)
+            text = self.sent(out).read_text(encoding="utf-8")
+            self.assertNotIn("<SD>", text, via)
+            self.assertIn(command, text, via)
+        # 사용자가 넣은 값 안의 글자는 건드리지 않는다 — 한 번 넣고 다시 보지 않는다
+        rc, out, err = self.fill("--via", "session", branch="feature/<SD>")
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("feature/<SD>", self.sent(out).read_text(encoding="utf-8"))
+
     def test_fill_refuses_linked_relay_dir(self):
         elsewhere = self.t / "elsewhere"
         elsewhere.mkdir()
@@ -668,6 +682,21 @@ class CheckTests(CheckRepo):
         rc, out, err = self.check()
         self.assertEqual(rc, 0, out + err)
 
+    def test_reviewer_down_with_value_none_is_not_down(self):
+        valid = "- 리뷰어 원문: %s\n" % self.review
+        for value in ("없음", ""):   # 틀의 「값이 없으면 없음」 을 따른 정직한 담당자 — 리뷰어는 돌았다
+            self.write_all(review=valid + "- %s: %s\n" % (M.REVIEWER_DOWN, value))
+            rc, out, err = self.check()
+            self.assertEqual(rc, 0, (value, out + err))
+        self.write_all(review="- %s: 없음\n" % M.REVIEWER_DOWN)   # 짝 — 원문 줄이 없으면 그래도 받지 않는다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any("리뷰가 돌았다는 근거가 없다" in ln for ln in out.splitlines()), out)
+        self.write_all(review=valid + "- %s: 사용 한도\n" % M.REVIEWER_DOWN)   # 짝 — 진짜 사유는 그대로 거절
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any("받지 않는다" in ln and "사용 한도" in ln for ln in out.splitlines()), out)
+
     def test_blocked_section_is_a_mismatch(self):
         text = self.result.read_text(encoding="utf-8")
         for body in ("- 막힌 곳: 테스트 명령을 모른다\n", "스위트가 멈췄다\n"):
@@ -866,6 +895,16 @@ def step6_recheck_problems(text: str):
     return bad
 
 
+def step5_escape_problems(text: str):
+    """걸음 5 결과 대조에 담당자의 막힘 · 새 실패가 남은 결과의 길이 있는지 — 없으면 고리가 돌거나 막힌다."""
+    bad = []
+    if not ("`- 막힘:` 이 있으면 돌려보내지 않고" in text and "충돌" in text.split("`- 막힘:` 이 있으면", 1)[-1][:120]):
+        bad.append("막힘 길 없음")
+    if "「새 실패가 남았다」 뿐이면 돌려보내지 않고 반려로 다룬다" not in text:
+        bad.append("새 실패 반려 길 없음")
+    return bad
+
+
 class DocLocks(unittest.TestCase):
     """리더 지시서 · 역할 문서에서 지우면 리더가 하는 일이 달라지는 문장(설계 §4 · AC21 · AC23 · AC26 · AC29)."""
 
@@ -891,6 +930,16 @@ class DocLocks(unittest.TestCase):
 
     def test_step5_mismatch_goes_back_to_worker(self):
         self.assertTrue("첫 어긋남 줄" in doc("references/conducting-step-5.md"))
+
+    def test_step5_has_a_way_out_for_blocked_and_new_failures(self):
+        text = doc("references/conducting-step-5.md")
+        self.assertEqual(step5_escape_problems(text), [])
+        blocked = text.replace("어긋남 줄에 `- 막힘:` 이 있으면 돌려보내지 않고", "어긋남 줄에 막힘이 있으면 돌려보내고")   # 양성 짝 — 막힘 문장이 사라진 문서를 잡는다
+        self.assertNotEqual(blocked, text)
+        self.assertEqual(step5_escape_problems(blocked), ["막힘 길 없음"])
+        failed = text.replace("뿐이면 돌려보내지 않고 반려로 다룬다", "뿐이면 돌려보낸다")   # 양성 짝 — 새 실패 문장이 사라진 문서를 잡는다
+        self.assertNotEqual(failed, text)
+        self.assertEqual(step5_escape_problems(failed), ["새 실패 반려 길 없음"])
 
     def test_step5_leader_opened_pr_not_sent_by_default(self):
         self.assertTrue("기본으로 보내지 않는다" in doc("references/conducting-step-5.md"))

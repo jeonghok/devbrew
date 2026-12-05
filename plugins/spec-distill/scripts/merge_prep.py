@@ -9,6 +9,9 @@
   fill --roadmap R --epic E --branch B --pr N --worktree W [--mode first|recheck] [--via session|agent]
       보내는 글을 `<옮김 폴더>/merge-prep-pr<N>-<k>.md` 에 쓴다. 첫 줄 `머지 준비 보내는 글 — <경로>`, 다음 줄에 결과 파일 · 물음 파일.
       종료 코드 0 씀 · 1 채우지 못한 자리(파일을 쓰지 않는다) · 2 사용법 · 3 읽지 못함(틀 · 꼬리 · 로드맵 · 링크 자리)
+  check --roadmap R --epic E --branch B --pr N [--no-fetch]
+      담당자가 쓴 결과 파일을 원천(스위트 출력 · 리뷰어 원문 · 브랜치 끝 · PR 본문)과 견준다. 어긋남은 한 줄씩 낸다.
+      종료 코드 0 받음 · 1 받지 않음(어긋남 줄을 낸다) · 2 사용법 · 3 읽지 못함(결과 파일 · 원천 · git · 링크 자리)
 """
 from __future__ import annotations
 
@@ -62,6 +65,8 @@ LEADER_SLOT = "리더 주소"
 
 _SLOT_RE = re.compile(r"\{\{([^{}]+)\}\}")
 _ANGLE_RE = re.compile(r"<([^<>]+)>")
+SD_MARK = "<SD>"
+_SLOT_OR_SD_RE = re.compile(r"\{\{([^{}]+)\}\}|" + re.escape(SD_MARK))
 _NAME_FIELDS = ("roadmap", "epic", "branch", "worktree")
 
 
@@ -217,8 +222,10 @@ def _review_model(root, roadmap: str) -> str:
 
 
 def _fill(text: str, values: Dict[str, Optional[str]], missing: List[str]) -> str:
-    """`{{이름}}` 을 한 번의 치환으로 채운다 — 값 안의 `{{` 는 다시 보지 않는다. 값이 없는 자리는 missing 에 모은다."""
+    """`{{이름}}` 과 `<SD>`(플러그인 폴더 절대경로)를 한 번의 치환으로 채운다 — 값 안의 글자는 다시 보지 않는다. 값이 없는 자리는 missing 에 모은다."""
     def one(m):
+        if m.group(0) == SD_MARK:
+            return str(PLUGIN)
         name = m.group(1)
         val = values.get(name)
         if val is None:
@@ -226,7 +233,7 @@ def _fill(text: str, values: Dict[str, Optional[str]], missing: List[str]) -> st
                 missing.append(name)
             return m.group(0)
         return val
-    return _SLOT_RE.sub(one, text)
+    return _SLOT_OR_SD_RE.sub(one, text)
 
 
 def _fill_tail(tail: str, values: Dict[str, str]) -> str:
@@ -272,7 +279,7 @@ def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: st
     missing: List[str] = []
     parts = [_fill(main, values, missing)]
     if tail is not None:
-        tail_values = {"리더 터미널 주소": leader, "리더 주소": leader, "브랜치": branch, "결과 파일": str(result),
+        tail_values = {"SD": str(PLUGIN), "리더 터미널 주소": leader, "리더 주소": leader, "브랜치": branch, "결과 파일": str(result),
                        "막힘을 적을 파일": "결과 파일의 `## %s` 절" % BLOCKED_SECTION,
                        "물음 파일 절대경로": str(ask), "사용자 말 파일 절대경로": str(says)}
         parts.append(_fill_tail(tail, tail_values))
@@ -458,6 +465,7 @@ def check_review(root, roadmap: str, epic: str, pr, sections, bad: List[str]) ->
     lines = sections["통합 리뷰"]
     report_dir = result_read_path(root, roadmap, epic, pr).parent   # 링크 낀 보고 폴더는 여기서 Fail(3)
     down = [ln.split(REVIEWER_DOWN, 1)[1].strip(" :—-") for ln in lines if REVIEWER_DOWN in ln]   # 어떤 꼴이든 글자가 있으면
+    down = [why for why in down if why not in ("", "없음")]   # 값이 없음 · 빈 값은 돌았다는 뜻이다 — 틀의 「값이 없으면 없음」
     files = [m.group(2).strip() for m in map(_KEY_RE.fullmatch, unfenced(lines)) if m and m.group(1).strip() == REVIEW_KEYS[0]]
     if down:
         bad.append("- 통합 리뷰: %s(%s) — 이 결과는 받지 않는다. 담당자를 다시 보낸다" % (REVIEWER_DOWN, down[0] or "사유 없음"))
