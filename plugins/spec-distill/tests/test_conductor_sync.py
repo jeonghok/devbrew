@@ -765,7 +765,8 @@ class RemoteRows(SyncRepo):   # E3 계획 2 AC10 — 경로 칸이 `<서버>:<�
             self.assertEqual(self.ledger("add", "--roadmap", RM, "--session", SID, "--section", sec, "--cells", cells)[0], 0)
             self.addCleanup(self.ledger, "drop", "--roadmap", RM, "--session", SID, "--section", sec, "--where", where)
         self.ledger("release", "--roadmap", RM, "--session", SID)   # 다음 맞추기가 표지를 새로 잡아 주인 모를 worktree 구간을 돈다
-        rc, out, err = self.sync()
+        # hc 가 없는 PATH — hc 가 있으면 세션 담당자 구간이 hc ls 와 견줘 이 줄을 「견줄 줄」 이상으로 낸다(Workers 가 잰다)
+        rc, out, err = self.sync(env=dict(self.env, PATH="%s:/usr/bin:/bin" % self.bin_nohc))
         self.assertEqual(rc, 0, out + err)
         self.assertIn("주인 모를 worktree — 없음", out.splitlines())
         self.assertNotIn("Traceback", out + err)
