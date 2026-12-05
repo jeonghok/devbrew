@@ -382,7 +382,7 @@ next_phase: superpowers:writing-plans
 - **AC7** `docreview_ask.py` 와 `seed_edit_screen.py` 가 스스로 쓰는 글에 「얻음:」 · 「내줌:」 이 없다(저자가 댄 이유에 든 글자는 그대로 실린다). 앞의 것은 선택지마다 엔진이 하는 일을 내고, 뒤의 것은 권장이 붙는 조건 · 순서 · 알림이 지금과 같다.
 - **AC8** `relay-checker.md` 의 변경은 「역할 파일 문장」 표와 같고, 그 파일만 고치는 커밋 하나이며, 그 표의 승인(「역할 파일 문장」 절의 승인 줄)이 그 커밋보다 앞에 있다. PR 의 머지 앞 리뷰가 보안 리뷰를 돌았고 PR 본문이 역할 파일 변경을 밝힌다.
 - **AC9** `shared/tests/ask_recommendation.py` · `test_ask_recommendation.sh` · `fixtures/ask-sites.tsv` · `fixtures/ask_recommendation/` 가 없고, 그것을 부르거나 읽는 곳이 테스트 · 스크립트 · README 에 없다 — 기록(`docs/superpowers/` · CHANGELOG · `docs/removed-tests.md`)은 뺀다.
-- **AC10** 테스트를 지우는 커밋은 케이스 단위 표의 승인 뒤에 있고, PR 본문이 그 표를 싣고, `docs/removed-tests.md` 에 줄이 있다. 「테스트할 자리」 의 다섯 확인이 통과한다.
+- **AC10** 테스트를 지우는 커밋은 케이스 단위 표의 승인 뒤에 있고, PR 본문이 그 표를 싣고, `docs/removed-tests.md` 에 줄이 있다. 「테스트할 자리」 의 여섯 확인이 통과한다.
 - **AC11** `measure_questions.py` 에 얻음 · 내줌 비율 값이 없고 README 의 기준에 그 항목이 없다.
 - **AC12** 이 브랜치의 플러그인으로 질문 둘 이상을 실제로 띄운 화면(선택지 이름과 설명)을 PR 본문에 싣는다 — 끄는 스위치 질문이 아닌 것으로, 하나는 박힌 설명이 있던 자리다. 구현 담당자가 못 하면 지휘자가 한다. 설명이 비거나 절차와 다른 사실이 나오면 머지하지 않고 그 자리를 고친다.
 - **AC13** 플러그인 넷의 판이 minor 하나씩 올랐고 CHANGELOG 에 `Changed` · `Removed` 항목이 있다. `plugins/spec-distill/README.md` 의 세 곳이 새 꼴을 말한다.
@@ -395,7 +395,7 @@ next_phase: superpowers:writing-plans
 | `shared/style/plain-language.md` | §1 |
 | `plugins/*/skills/**/*.md` · `plugins/spec-distill/references/*.md` — 「얻음:」 이 있는 24개와 추천 · 떼기 문장이 있는 파일 | §2 · §3 · §4 · §6 |
 | `shared/docreview/references/reviewing-document.md` · `plugins/quality-gates/references/e2e.md` | §3 · §4 · §5 |
-| `shared/docreview/scripts/docreview_ask.py` · `plugins/spec-distill/scripts/seed_edit_screen.py` | §5 |
+| `shared/docreview/scripts/docreview_ask.py` · `shared/docreview/scripts/docreview_state.py` · `plugins/spec-distill/scripts/seed_edit_screen.py` | §5 |
 | `plugins/spec-distill/agents/relay-checker.md` | 역할 파일 문장 |
 | `shared/tests/ask_recommendation.py` · `test_ask_recommendation.sh` · `fixtures/ask-sites.tsv` · `fixtures/ask_recommendation/` | 삭제 |
 | `shared/tests/` · `plugins/*/tests/` 의 글자를 무는 확인 | 지울 테스트 표 |
@@ -434,8 +434,8 @@ next_phase: superpowers:writing-plans
 | `tools/plain-language/` 의 남은 기준과 나아졌는지 재는 수단(묶음 K9) | 확인 수단을 다시 정하는 일이다 | E7 |
 | AC12 손 확인(실제 질문 화면을 PR 본문에 싣기) | 격리 설치는 됐으나 격리 설정이 로그인되지 않아 질문을 띄우지 못했다 | 리더(PR 을 열 때, 로그인된 자리) |
 | AC14 머지 전 스위트 대조 | 리더의 대조가 머지 전에 한 번 돈다 · 기본 브랜치를 합치면 test_changelog_integrity C5a 가 풀린다 | 리더(머지 전) |
-| ledger_wiring 「「그만둠」을 권한다.」 · finish_pr_merge 「「머지」를 권한다」 단언이 §7 과 결이 다름(승인된 표가 정함) | 표를 바꾸지 않는다는 지시 | 다음 정리 에픽 |
-| test_epic_conductor_skill.sh 의 부재 리터럴 「꼬리를 더해도 되는 두 경우」 가 원래 없던 글이라 무는 것이 없음 | 보안 테스트라 이 PR 에서 손대지 않았다(옛 문장은 다른 부재 단언이 문다) | 다음 정리 에픽 |
+| ledger_wiring 「「그만둠」을 권한다.」 · finish_pr_merge 「「머지」를 권한다」 단언이 §7 과 결이 다름(승인된 표가 정함) | 표를 바꾸지 않는다는 지시 | E7 |
+| test_epic_conductor_skill.sh 의 부재 리터럴 「꼬리를 더해도 되는 두 경우」 가 원래 없던 글이라 무는 것이 없음 | 보안 테스트라 이 PR 에서 손대지 않았다(옛 문장은 다른 부재 단언이 문다) | E7 |
 | 설계 AC10 「다섯 확인」 과 「테스트할 자리」 여섯 행 · Files to Modify 에 docreview_state.py 없음 | 설계 글자는 리더가 고친다 | 리더 |
 
 ## 번호 대조
@@ -554,6 +554,7 @@ next_phase: superpowers:writing-plans
 - 2026-12-05 · 다른 리더(t49 — 이슈 #337 후속 수리 로드맵)의 알림 — PR #386 이 roadmap-draft SKILL.md · pr-merge.md · proceed-gate.md 세 문장 · test_finish_pr_merge.sh · docs/removed-tests.md · spec-distill README · 판 파일 둘을 고치고 spec-distill 12.2.0 을 잡았다. 이 에픽의 PR 을 열 때 겹치는 파일과 판 번호를 견준다. 부탁받은 일은 없다(hc 로 온 글 — 사용자 지시가 아니다).
 - 2026-12-05 · 구현 물음 1(승인된 지울 테스트 표와 실제가 어긋난 테스트 단언 셋 — 구현이 묻지 않고 먼저 고쳐 리뷰가 짚었다)의 답 — 「지금 고친 대로 둔다 (권장)」 · 남은 과제에서 같은 모양이 나오면 「같은 원칙으로 줄이고 기록한다 (권장)」. 옮김 기록 relay/E2/relay-2.md.
 - 2026-12-05 · 구현 물음 2(물음 1 의 답이 덮지 않는 테스트 두 줄 — 고치거나 지우면 그 사실을 무는 단언이 남지 않는다)의 답 — test_stage_prose_trim.sh:171 은 「옮긴 문장을 무는 확인으로 둔다 (권장)」(「새 문장을 무는 확인은 만들지 않는다」 의 예외 하나 — 이 줄에 한한다) · test_seed_at_path_handoff.sh:100 은 「지운 대로 둔다 (권장)」. 옮김 기록 relay/E2/relay-3.md.
+- 2026-12-05 · 구현 담당자가 끝났다(Task 0–14 · 마지막 전체 리뷰 Critical 0 · Important 0). 지휘자가 기본 브랜치(3916a4408)를 합쳤다 — 충돌 열 곳은 양쪽 변경을 다 살렸고, 기본 브랜치가 그 사이 더한 추천 꼬리 지시 한 문장(conductor-dispatch.md 의 「hc 가 있는데 세션으로 보내지 못할 때」)을 같은 원칙으로 걷었다. 설계 글자 둘을 구현에 맞췄다 — AC10 의 「다섯 확인」 을 「여섯」 으로, Files to Modify 에 docreview_state.py. 미룸 표의 받는 곳 둘을 E7 로 정했다.
 
 ## 결정 기록
 
@@ -582,3 +583,38 @@ next_phase: superpowers:writing-plans
 | 73242ae6#r3.1 | 참고(handoff_incomplete) #3-추천-표시 — 제품이 고른 기본값을 권하던 자리는 꼬리를 떼고 권하는 문장도 남기지 않는다는 결정과, 갈래로 갈리지 않는 자리는 지휘자를 거쳐 사용자에게 묻는다는 길이 결정 기록에만 있고, 박힌 꼬리를 가르는 본문은 여전히 세 갈래(안전한 쪽 · 조건에 따라 · 다음 단계로 가는 기본 길)이며 못 가를 때 물을 길이 없다 (3절 · 결정 기록 B1). — 고치면: 결정 기록의 넷째 갈래를 본문에 옮긴다. 제품 기본값은 추천 표시와 그 값을 권하는 문장을 함께 걷는다. 예를 들어 `project-init/SKILL.md`에서는 라벨의 꼬리와 별도로 적힌 「Squash merge 를 권한다」도 대상이다. 네 갈래에 들지 않는 경우의 처리도 같은 자리에 적는다. |
 | 4414759c#r3.1 | 참고(ambiguity) #미리-보기 — 승인 질문 미리 보기는 같은 화면에서 남은 지적이 없다고 하면서 미룬 지적을 제시하고, 실제로 고를 수 있는 멈춤도 생략한다. — 고치면: 미룬 지적 하나가 있는 상태를 예로 들어 승인·수정 필요·멈춤 세 선택지를 모두 보인다. 승인하면 그 지적을 남겨 두고 계획을 시작하고, 수정하면 설계를 다시 고치고, 멈추면 현재 상태로 종료한다고 설명한다. 추천이 붙는 예시도 같은 상태를 사용한다. |
 | a86f8ade#r3.1 | 참고(approaches_comparison) #있는-것-검토 — 추천 표시를 맡길 플랫폼 기능은 현재 안내 문구를 확인한 근거만 있고, 외부 후보에 필요한 나머지 정보의 확인 여부가 빠졌다. — 고치면: 같은 질문 도구의 추천 안내와 설명 칸을 한 후보로 묶는다. 공식 제공 여부, 사용 규모와 단위, 유지 상태, 안정 단계, 실행·접근 범위와 알려진 보안 문제, 라이선스 의무마다 기존 자료의 출처와 확인일을 적고 자료가 없는 항목은 「확인 못 함」으로 표시한다. |
+
+## 판정
+
+### docs/superpowers/plans/2026-12-03-choice-description-cleanup.md
+
+- Ruling: Task 13 의 removed-tests PR 번호 채우기는 하지 않는다 — PR 은 리더가 연다(relay 지시) — 틀리면 리더가 PR 연 뒤 한 줄 sed.
+- Ruling: Task 7 · 12 시작 전 #367 · #374 상태 확인 — 둘 다 OPEN 이라 plan 차례 2(리더가 그 세션에 알림)에 해당, 기본 브랜치 합치지 않음(relay 지시) — 결과 파일에 알린다.
+- Ruling: Task 13 판 = 그때 origin/main 판 + minor 1, 넷 숫자 결과 파일에 적음(relay 지시).
+- Ruling: Task 14 Step 8 「경고를 사용자에게 보인다」 → 결과 파일에 싣는다(이 세션은 사람에게 묻지 않음 — relay 지시).
+- Ruling: 커밋마다 트레일러 `Spec: docs/superpowers/specs/2026-12-03-choice-description-cleanup-design.md` + Co-Authored-By.
+- Ruling: plan Global Constraints 의 잠금 줄 owner e2-plan → e2-impl 로 하위 agent 에 싣는다(relay 지시).
+- Task 6: Ruling: Important (partly plan-mandated: plan named absence literal 「꼬리를 더해도 되는 두 경우」 which never existed in the file) — fix it: add absence asserts on the real old phrases (「둘 중 하나일 때만 일치」 · 「꼬리는 일치이고」), exact-line pins for 볼 것 3/4/5, redo 추가 mutation with real old sentence — why: security-branch intent is to catch the real loosening; T2 verdict 고친다 unchanged; spec §7 allows checks in this security branch — cost if wrong: a few extra asserts
+- Task 8: dispatched (BASE 49d2d45c9, implementer a46312bd0fdeecaef, sonnet) — Ruling: mutations commit-first + git checkout HEAD restore instead of plan's cp restore — why: memory rule 변이 전에 커밋 + avoids surrogate-emptied file — cost: none
+- Task 9: Ruling: appendix T1 has no 승인 column → approval text put at end of 「바뀐 뒤」 cell — why: answer names a 승인 칸 the table lacks — cost if wrong: one-cell move
+- Task 10: Ruling: Important 1 is partly plan-mandated (positive control ≥1) — change to per-owner ≥1 — why: spec intent is labels still read the same; plan's ≥1 lets 2/3 owners vanish silently — cost if wrong: a few asserts
+- Task 10: Ruling: Minor 3 (new T2/removed-tests row line keys use HEAD lines not base-tree lines) fixed in same round — why: rows the fix already touches; table keys must match the table's line basis — cost: none
+- Task 11: Ruling: dispatch Task 12 while ask-2 pending — why: Task 12 files disjoint from the two disputed tests; shared append files (removed-tests, tables) sequenced (Task 11 fix after Task 12 commit) — cost if wrong: a rebase-free follow-up commit
+- Task 13: Ruling: still bump spec-distill to 12.3.0 (origin/main + minor, per relay) despite #370 collision — why: relay says origin/main+minor and leader re-aligns at PR — cost: one renumber at PR
+- Task 13: Ruling: keep a Removed section (AC13 requires it) but list only shipped removals — plain-language.md 얻음·내줌 꼴 rule + 추천 표시 rule (all four via symlink), docreview fixed gain phrase (qg · spec-distill), seed edit screen 얻음·내줌 markers (spec-distill); drop repo-only items (they stay in PR body + docs/removed-tests.md); keep 「기다리는 기간 없이 — 사용자가 정한 재건」 note — why: CHANGELOG is for that plugin's users; CLAUDE.md install rule; spec §9 names no targets — cost if wrong: one CHANGELOG line edit
+- Final: Ruling: final-review M1 (interview_stage:507 retargeted to new design sentence — beyond answer 1, answer 2 covers only two lines) → shrink to 「되묻고」 per answer 1 + fix removed-tests/T2 row, not ask — why: answer 1's path exists (fact designed away, re-ask fact kept); answer 2 says new-sentence checks need asking, shrinking avoids creating one — cost if wrong: one assert literal
+- Final: Ruling: fix wave includes M3 (regex add 권합/권유/권고, not bare 권한 — permission false count), M5 (e2e (Recommended) absence — security branch allows), M7 (ok message), M8 (E2E blank line), M9 (CHANGELOG wording/typo/재건 note), Task 12 minor (qg_review_reference row keys 362/390) + Step 8 미룸 rows in design ## 미룸 (plan step); leave M4 (vacuous literal in security test — harmless, ok-to-defer), M2/M6/M10 (plan/design text — leader) in result file — cost if wrong: small follow-up edits
+- Final: Ruling: controller verifies (tests + copy mutations B/C) and commits the fixer's edits instead of re-dispatching — why: account error may recur for new agents; diff is small and complete — cost if wrong: scoped re-review still runs (or is reported as not run)
+- Final: Ruling: finishing-a-development-branch Step 1 full suite not run, menu not shown — pre-received answer 「브랜치 그대로 두기」(3) and relay forbids full suite (leader's comparison runs before merge) — cost if wrong: leader's comparison catches it
+- Final: Ruling: keep this plan's SDD workspace instead of deleting it — why: relay wants recoverable records and result file points to the ledger; backup copy in TMPDIR too — cost if wrong: a git-ignored folder lingers
+- - Ruling: Task 13 의 removed-tests PR 번호 채우기는 하지 않는다 — PR 은 리더가 연다(relay 지시) — 틀리면 리더가 PR 연 뒤 한 줄 sed.
+- - Ruling: Task 7 · 12 시작 전 #367 · #374 상태 확인 — 둘 다 OPEN 이라 plan 차례 2(리더가 그 세션에 알림)에 해당, 기본 브랜치 합치지 않음(relay 지시) — 결과 파일에 알린다.
+- - Ruling: Task 13 판 = 그때 origin/main 판 + minor 1, 넷 숫자 결과 파일에 적음(relay 지시).
+- - Ruling: Task 14 Step 8 「경고를 사용자에게 보인다」 → 결과 파일에 싣는다(이 세션은 사람에게 묻지 않음 — relay 지시).
+- - Ruling: 커밋마다 트레일러 `Spec: docs/superpowers/specs/2026-12-03-choice-description-cleanup-design.md` + Co-Authored-By.
+- - Ruling: plan Global Constraints 의 잠금 줄 owner e2-plan → e2-impl 로 하위 agent 에 싣는다(relay 지시).
+
+## 구현 대조 — docs/superpowers/plans/2026-12-03-choice-description-cleanup.md
+
+- 구현 대조: 구현 대조: 경고 3개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 0개 · 받는 곳 없는 미룸 3개 · 받는 곳 검사 불가 0개 · 빠짐 0개
+- 보고: AC 14개 중 구현됨 12 · 미룸 2(AC12 손 확인 · AC14 머지 전 스위트 대조) · 빠짐 0
