@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: shared/entry/entry_preflight.py plugins/**
 # 끄기 변수 표(switches.md) 넷과 README 「끄는 길」 의 대조.
-#   A 표를 읽는다 · B2 이름 → 상태 · 별칭 지도를 글자로 묶는다 · C README 표가 switches.md 와 바이트로 같다 · D 남음 이름에 읽는 곳이 있다
+#   A 표를 읽는다 · B 두 표에 실린 이름은 상태가 같다 · B2 이름 → 상태 · 별칭 지도를 글자로 묶는다 · C README 표가 switches.md 와 바이트로 같다 · D 남음 이름에 읽는 곳이 있다
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -P)"
 . "$ROOT/shared/tests/assert.sh"
@@ -77,6 +77,21 @@ for p in plugins:
         else: no(p + " 표에 행이 없다")
     except m.TableError as e:
         no(p + " 표를 못 읽는다: " + e.reason)
+'
+
+note "B. states_agree"
+run_section B '
+state = {}
+bad = False
+for p in plugins:
+    try: rows = rd(p)
+    except m.TableError: continue
+    for r in rows:
+        n = r["names"][0]
+        if n in state and state[n] != r["state"]:
+            no("한 이름이 두 표에 다른 상태로 실렸다: " + n); bad = True
+        state[n] = r["state"]
+if not bad: ok("두 표에 실린 이름은 두 표의 상태가 같다")
 '
 
 note "B2. names_pinned"
