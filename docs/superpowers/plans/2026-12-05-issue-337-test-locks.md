@@ -110,7 +110,7 @@ python3 "$KIT/mutate.py" <대상 파일> "$KIT/mut/<이름>.txt" <테스트 명�
   plugins/spec-distill/tests/test_check_brief.sh
   ```
 
-  - 계획 단계에서 본 것(2026-12-05 16:10, 열린 PR 열하나): 선택지 설명을 걷는 PR(#391)이 `test_critiquing_artifacts_skill.sh` 와 `test_stage_prose_trim.sh` 를 건드린다. 나머지 열은 열세 파일을 건드리지 않는다.
+  - 계획 단계에서 본 것(2026-12-05 15:55 무렵, 열린 PR 열하나): 선택지 설명을 걷는 PR(#391)이 `test_critiquing_artifacts_skill.sh` 와 `test_stage_prose_trim.sh` 를 건드린다. 나머지 열은 열세 파일을 건드리지 않는다.
   - **규칙:** 열린 PR 이 건드리는 파일의 항목은 이 PR 에서 하지 않는다 — 그 항목의 걸음을 건너뛰고 `$DRAFT` 의 「다시 확인에서 본 것」 에 「둘째 PR 로 옮김 — 열린 PR <번호> 가 그 파일을 건드린다」 로 적는다. 그 PR 이 이미 머지돼 이 브랜치에 들어와 있으면 그 항목을 한다(자리는 Step 3 의 글로 다시 찾는다).
   - 승인 표의 행이 걸린 파일(`test_governance_no_capability_caps.sh` · `test_conductor_e2e.sh`)을 열린 PR 이 건드리면 지우지 않고 물음 파일로 지휘자에게 돌려보낸 뒤, 나머지 과제를 계속한다.
   - `docs/removed-tests.md` 는 이 판정에서 뺀다 — 확인을 지우는 PR 마다 끝에 줄을 덧붙이는 기록 파일이라 열린 PR 일곱이 함께 건드린다. 끝 줄 충돌은 뒤에 머지되는 쪽이 줄을 다시 맞춘다.
