@@ -137,9 +137,11 @@ assert_contains "$(grep -F '**Law 1 (Clarity Before Code)**' plugins/spec-distil
 assert_not_contains "$(cat plugins/spec-distill/README.md)" '필수 섹션 게이트 구현은 0' "README 옛 구 없음"
 
 # --- 리뷰를 탈출한 버그는 더 맞는 자리(락 · 스크립트 · skill)를 고친다 ---
-for f in plugins/quality-gates/README.md plugins/plugin-audit/README.md plugins/plugin-audit/skills/plugin-audit/SKILL.md; do
-  assert_contains "$(tr '\n' ' ' < "$f" | tr -s ' ')" '락 · 스크립트 · skill 이면 그것을 고친다' "$f 가 같은 뜻"
-done
+# plugin-audit SKILL 의 종료 보고 걸음에서 「이 감사의 compounding 은 …」 을 말하는 그 줄 안에서 문다 — 문장이 다른 문단으로
+# 옮겨 가면 실패한다. README 둘의 같은 확인은 지웠다(사람만 읽는 글 — docs/removed-tests.md).
+PA_SKILL=plugins/plugin-audit/skills/plugin-audit/SKILL.md
+assert_contains "$(grep -F '이 감사의 compounding 은' "$PA_SKILL")" '락 · 스크립트 · skill 이면 그것을 고친다' \
+  "plugin-audit SKILL 의 종료 보고 걸음 줄이 같은 뜻"
 
 # --- skill 로드는 기본 경로, 가이드의 qg 폴더와 감사 완전명 ---
 assert_not_contains "$(cat "$CLAUDE_MD")" 'skill을 먼저 로드' "CLAUDE.md 강제 구 없음"
