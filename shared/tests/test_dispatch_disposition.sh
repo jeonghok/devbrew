@@ -289,7 +289,7 @@ zero="$(printf '%s\n' "$OUT" | sed -n 's/^ZERO_AGENTS //p')"
 
 # ── vacuity 하한 — 도출이 깨진 것을 「위반 없음」으로 읽지 않는다.
 #    누산기를 «루프 밖에서» 0 으로 두고 최소치를 단언하므로, 루프를 통째로
-#    지워도 0 이 남아 RED 가 된다 (test_copy_of_contract.sh:916-919 의 형태).
+#    지워도 0 이 남아 RED 가 된다 (test_copy_of_contract.sh 의 「형제-∀ 도출: import-only 정본이 0건」 하한과 같은 꼴).
 if [ "${n_plugin_agents:-0}" -lt 1 ]; then
   no "에이전트 도출이 0 — 도출이 깨졌다 (vacuity 하한 — 내장 agent 이름을 뺀 수)"
 else

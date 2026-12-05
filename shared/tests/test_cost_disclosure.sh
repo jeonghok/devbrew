@@ -3,7 +3,7 @@
 # 지출 승인 대신 규모 공시(CLAUDE.md cost_class 줄 · 철학 P22).
 #  (가) 모든 SKILL.md 와 규칙 문서에 지출 승인 문구가 없다 — 대상은 도출한다.
 #  (나) 게이트가 있던 세 skill 의 공시 절에 「지출 승인을 묻지 않는다」 가 있다.
-#  RC14 — 세 skill 의 루프 상한 · kill switch 는 남는다.
+#  RC14 — 세 skill 의 루프 상한은 남는다.
 # Run (리포 루트에서): bash shared/tests/test_cost_disclosure.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -91,33 +91,34 @@ assert_eq "$(grep -c . "$TMP/c1.lst")" "$((n_find + 1))" "대조 (2): 새 skill 
 assert_eq "$(scan "$C" "$TMP/c1.lst")" "$(printf '%s\t%s' "$ZZ" '이름 붙인 예외')" "대조 (2): 새 skill 의 지출 승인 문구가 걸린다"
 
 # ── (나) 세 skill 의 공시 절 ────────────────────────────────────────────────
-# win <파일> <시작 줄 머리> <끝 줄 머리> — 시작 줄부터 끝 줄 앞까지(머리는 줄 맨 앞 글자 그대로). 끝을 못 찾으면 rc 3.
+# win <파일> <시작 줄 머리> <끝 줄 머리> — 시작 줄부터 끝 줄 앞까지(머리는 줄 맨 앞 ERE). 끝을 못 찾으면 rc 3.
+# 머리는 ENVIRON 으로 넘긴다 — awk -v 는 `\.` 같은 이스케이프를 풀어 버린다.
 win() {
-  awk -v s="$2" -v e="$3" 'f && index($0, e)==1 {done=1; exit} index($0, s)==1 {f=1} f {print} END {exit (done ? 0 : 3)}' "$1"
+  WS="$2" WE="$3" awk 'BEGIN {s=ENVIRON["WS"]; e=ENVIRON["WE"]} f && $0 ~ e {done=1; exit} $0 ~ s {f=1} f {print} END {exit (done ? 0 : 3)}' "$1"
 }
 EC="$ROOT/plugins/spec-distill/skills/epic-conductor/SKILL.md"
 PA="$ROOT/plugins/plugin-audit/skills/plugin-audit/SKILL.md"
 AC="$ROOT/plugins/quality-gates/skills/artifact-critique/SKILL.md"
-W_EC="$(win "$EC" '### 4. 규모 공시' '##')"; rc_ec=$?
-W_PA="$(win "$PA" '2. **범위 고르기 · 규모 공시' '3. **실행 디렉토리**')"; rc_pa=$?
-W_AC="$(win "$AC" '### E3 — 범위 고르기 · 규모 공시' '##')"; rc_ac=$?
-assert_eq "$rc_ec" "0" "(나) epic-conductor: 「### 4. 규모 공시」 절의 시작과 끝을 찾았다"
-assert_eq "$rc_pa" "0" "(나) plugin-audit: step 2 「범위 고르기 · 규모 공시」 부터 step 3 앞까지 찾았다"
-assert_eq "$rc_ac" "0" "(나) artifact-critique: 「### E3 — 범위 고르기 · 규모 공시」 절의 시작과 끝을 찾았다"
+W_EC="$(win "$EC" '^### [0-9]+\. 규모 공시' '^##')"; rc_ec=$?
+W_PA="$(win "$PA" '^[0-9]+\. \*\*범위 고르기 · 규모 공시' '^[0-9]+\. \*\*실행 디렉토리\*\*')"; rc_pa=$?
+W_AC="$(win "$AC" '^### E[0-9]+ — 범위 고르기 · 규모 공시' '^##')"; rc_ac=$?
+assert_eq "$rc_ec" "0" "(나) epic-conductor: 「규모 공시」 절의 시작과 끝을 찾았다"
+assert_eq "$rc_pa" "0" "(나) plugin-audit: 「범위 고르기 · 규모 공시」 부터 「실행 디렉토리」 앞까지 찾았다"
+assert_eq "$rc_ac" "0" "(나) artifact-critique: 「범위 고르기 · 규모 공시」 절의 시작과 끝을 찾았다"
 assert_contains "$W_EC" '지출 승인을 묻지 않는다' "(나) epic-conductor 규모 공시 절: 지출 승인을 묻지 않는다"
-assert_contains "$W_PA" '지출 승인을 묻지 않는다' "(나) plugin-audit step 2: 지출 승인을 묻지 않는다"
-assert_contains "$W_AC" '지출 승인을 묻지 않는다' "(나) artifact-critique E3: 지출 승인을 묻지 않는다"
-assert_contains "$W_PA" '「감사자 k · 반박 최대 k · codex 감사 k회' "(나) plugin-audit step 2 (b): 규모 공시 줄 본문(감사자 k · 반박 최대 k · codex 감사 k회)"
+assert_contains "$W_PA" '지출 승인을 묻지 않는다' "(나) plugin-audit: 지출 승인을 묻지 않는다"
+assert_contains "$W_AC" '지출 승인을 묻지 않는다' "(나) artifact-critique: 지출 승인을 묻지 않는다"
+assert_contains "$W_PA" '「감사자 k · 반박 최대 k · codex 감사 k회' "(나) plugin-audit (b): 규모 공시 줄 본문(감사자 k · 반박 최대 k · codex 감사 k회)"
 
 # 규칙 문서도 같은 문장을 갖는다(음성 scan 의 양의 짝).
-COST="$(grep -F '**모든 skill 은 frontmatter `metadata` 아래에 `cost_class` 를 선언한다**' "$ROOT/CLAUDE.md")"
+COST="$(grep -E '^- \*\*[^*]*`cost_class`[^*]*\*\*' "$ROOT/CLAUDE.md")"
 P22="$(awk '/^### P22/{f=1;next} /^(## |### )/{f=0} f' "$ROOT/docs/philosophy/devbrew-harness-philosophy.md")"
 assert_contains "$COST" '어느 클래스의 skill 도 지출 승인을 묻지 않는다' "규칙: CLAUDE.md cost_class 줄에 지출 승인을 묻지 않는다"
 assert_contains "$P22" '어느 클래스의 스킬도 지출 승인을 묻지 않는다' "규칙: 철학 P22 에 지출 승인을 묻지 않는다"
 
-# ── RC14 — 루프 상한 · kill switch 는 남는다 ──────────────────────────────────
+# ── RC14 — 루프 상한은 남는다 ──────────────────────────────────
 assert_contains "$W_EC" '엔진의 재리뷰 상한까지' "RC14 epic-conductor: 규모 줄이 리뷰 라운드 상한을 밝힌다"
-assert_contains "$W_PA" '상한 없음' "RC14 plugin-audit: step 2 이 상한 없는 부분을 밝힌다"
+assert_contains "$W_PA" '상한 없음' "RC14 plugin-audit: 상한 없는 부분을 밝힌다"
 for lit in 'effective_max_rounds' 'artifact_stagnation.py'; do
   assert_contains "$(cat "$AC")" "$lit" "RC14 artifact-critique: $lit"
 done
