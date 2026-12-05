@@ -238,10 +238,13 @@ assert_contains "$(cyc 1)" '`ledger claim` · `ledger takeover` · `ledger pr-re
 assert_contains "$(cyc 4)" "${REFRESH} --epic <에픽>\` 으로 PR 캐시를 채운다" "지휘 걸음 4: PR 을 연 뒤 pr-refresh"
 assert_contains "$(cyc 4)" '`gh pr create -R "$(python3 "<SD>"/scripts/gh_repo.py slug)"`' "지휘 걸음 4: gh pr create 에 -R origin"
 assert_contains "$(cyc 5)" "${REFRESH} --epic <에픽>\` 으로 PR 캐시를 새로 채운 뒤 머지 앞 qg 리뷰와 되돌리기 → 관문(\`gate\`) → 스위트 대조" "지휘 걸음 5(머지 전 확인): 머지 앞 qg 리뷰 · 관문(R9) · 스위트 대조 직전에 pr-refresh(R4)"
-assert_contains "$(cyc 5)" '그 답을 인자로 붙여 이 대조를 다시 돌리고(`… --keep-merged --test-command "<명령>"`' "지휘 걸음 5(rc 6): 사용자 답은 merge_check 의 --test-command 인자로 그 호출에만 넘긴다"
-assert_contains "$(cyc 5)" "답은 기계 상태에 적지 않는다" "지휘 걸음 5(rc 6): 답을 기계 상태에 적지 않는다"
-assert_contains "$(cyc 5)" "압축 · 새 세션 뒤에는 그 답을 기억하지 못하니 다시 묻는다" "지휘 걸음 5(rc 6): 압축 · 새 세션 뒤에는 답을 다시 묻는다"
-assert_not_contains "$(cyc 5)" '--section "레포 설정"' "지휘 걸음 5(rc 6): 기계 상태 레포 설정 절에 쓰라는 명령이 없다"
+# 걸음 5 의 스위트 대조 글은 머지 준비 담당자 틀의 「맡는 일 — 처음」 에 산다(설계 §4)
+MP="$SD/skills/epic-conductor/references/merge-prep.md"
+MP_FIRST="$([ -f "$MP" ] && awk '$0=="## 맡는 일 — 처음"{f=1;next} f&&/^## /{exit} f' "$MP")"
+assert_contains "$MP_FIRST" '그 답을 인자로 붙여 이 대조를 다시 돌리고(`… --keep-merged --test-command "<명령>"`' "머지 준비 틀(rc 6): 사용자 답은 merge_check 의 --test-command 인자로 그 호출에만 넘긴다"
+assert_contains "$MP_FIRST" "답은 기계 상태에 적지 않는다" "머지 준비 틀(rc 6): 답을 기계 상태에 적지 않는다"
+assert_contains "$MP_FIRST" "압축 · 새 세션 뒤에는 그 답을 기억하지 못하니 다시 묻는다" "머지 준비 틀(rc 6): 압축 · 새 세션 뒤에는 답을 다시 묻는다"
+assert_not_contains "$(cyc 5)$MP_FIRST" '--section "레포 설정"' "지휘 걸음 5 · 머지 준비 틀(rc 6): 기계 상태 레포 설정 절에 쓰라는 명령이 없다"
 before() {  # before <글> <앞> <뒤> — 앞이 뒤보다 먼저 나오면 yes
   PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
 t, a, b = sys.argv[1:4]
@@ -417,12 +420,39 @@ assert_eq "$(banned "$T/mut.md")" "" "음성 대조: <SD>/ 아래 references 경
 [ -n "$(banned "$T/mut.md")" ] && ok "양성 대조: <SD>/ 경로 옆의 맨몸 references/ 는 잡는다" || no "양성 대조: <SD>/ 경로 옆의 맨몸 references/ 를 못 잡는다"
 
 # 가리키는 skill 은 실재한다(아직 없는 skill 을 가리키는 릴리스 금지 — 설계 §11).
+# dispatch 자리의 `subagent_type: "spec-distill:<이름>"` 은 skill 이 아니라 agent 를 가리킨다 — 그 이름은 agents/<이름>.md 로 따로 본다.
+REF_FILES="$CDALL $SD/references/epic-handoff.md $RED $SD/references/proceed-gate.md"
+skill_refs() { grep -hv 'subagent_type:' "$@" | grep -oE 'spec-distill:[a-z][a-z-]*' | sed 's/^spec-distill://' | LC_ALL=C sort -u; }
+agent_refs() { grep -h 'subagent_type:' "$@" | grep -oE 'spec-distill:[a-z][a-z-]*' | sed 's/^spec-distill://' | LC_ALL=C sort -u; }
+missing_refs() {  # missing_refs <파일...> — 없는 것을 `skill <이름>` · `agent <이름>` 줄로
+  local x
+  for x in $(skill_refs "$@"); do [ -f "$SD/skills/$x/SKILL.md" ] || echo "skill $x"; done
+  for x in $(agent_refs "$@"); do [ -f "$SD/agents/$x.md" ] || echo "agent $x"; done
+}
 n=0
-for s in $(grep -ohE 'spec-distill:[a-z][a-z-]*' "$CDALL" "$SD/references/epic-handoff.md" "$RED" "$SD/references/proceed-gate.md" | sed 's/^spec-distill://' | LC_ALL=C sort -u); do
+# shellcheck disable=SC2086
+for s in $(skill_refs $REF_FILES); do
   n=$((n+1))
   [ -f "$SD/skills/$s/SKILL.md" ] && ok "가리키는 skill 이 있다: $s" || no "없는 skill 을 가리킨다: $s"
 done
 [ "$n" -ge 1 ] && ok "skill 이름을 ${n}개 읽었다" || no "skill 이름을 하나도 못 읽었다 — 위 검사가 공허하다"
+m=0
+# shellcheck disable=SC2086
+for a in $(agent_refs $REF_FILES); do
+  m=$((m+1))
+  [ -f "$SD/agents/$a.md" ] && ok "dispatch 자리가 부르는 agent 가 있다: $a" || no "없는 agent 를 부른다: $a"
+done
+[ "$m" -ge 1 ] && ok "dispatch 자리 agent 이름을 ${m}개 읽었다" || no "dispatch 자리 agent 이름을 하나도 못 읽었다 — 위 검사가 공허하다"
+# 변이 대조 — 변이 전 사본은 없음이 0 이고, 없는 skill · 없는 agent · skill 이름으로 부른 agent 를 넣으면 그 줄 하나가 나온다
+# shellcheck disable=SC2086
+cat $REF_FILES > "$T/refs.md"
+assert_eq "$(missing_refs "$T/refs.md")" "" "변이 대조의 짝: 변이 전 사본은 없는 skill · agent 가 없다"
+{ cat "$T/refs.md"; printf '%s\n' '`/spec-distill:no-such-skill` 을 부른다'; } > "$T/refs-mut.md"
+assert_eq "$(missing_refs "$T/refs-mut.md")" "skill no-such-skill" "변이 대조: 없는 skill 이름을 넣으면 잡는다"
+{ cat "$T/refs.md"; printf '%s\n' '  subagent_type: "spec-distill:no-such-agent",'; } > "$T/refs-mut.md"
+assert_eq "$(missing_refs "$T/refs-mut.md")" "agent no-such-agent" "변이 대조: 없는 agent 이름을 넣으면 잡는다"
+{ cat "$T/refs.md"; printf '%s\n' '  subagent_type: "spec-distill:spec-review",'; } > "$T/refs-mut.md"
+assert_eq "$(missing_refs "$T/refs-mut.md")" "agent spec-review" "변이 대조: skill 이름으로 agent 를 부르면 잡는다(skill 실재가 agent 검사를 채우지 않는다)"
 
 # 환경 때문에 기본값을 지키지 못할 때 — 지휘 순환 첫 문단이 풀 길 찾기와 알림을 시킨다
 FIRSTP="$(awk '$0=="## 지휘 순환"{f=1;next} f&&NF{p=1} f&&p&&!NF{exit} f&&p' "$TOC")"

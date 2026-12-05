@@ -87,12 +87,18 @@ t = sys.stdin.read()
 print(t.replace("### 4. ", "`" * 3 + "bash\npython3 \"$SD/scripts/state_path.py\" session-id\n" + "`" * 3 + "\n\n### 4. ", 1))' < "$SK")"
 assert_eq "$(printf '%s\n' "$mutated" | python3 -I -c "$ENTRY_FENCES")" "7 1 1 0 1 0 2" "양성 대조: 진입에 세션 id 펜스가 생기면 AC13 락이 잡는다"
 assert_contains "$BODY" '손 절차 파일은 지휘자를 부르지 않고 진행할 때의 것이다' "손 절차 파일은 이 skill 안에서 따르지 않는다고 적는다"
-assert_contains "$BODY" 'subagent_type: "spec-distill:integration-reviewer"' "통합 리뷰어 dispatch 자리"
+# 통합 리뷰어 dispatch 자리는 머지 준비 담당자 틀의 `## 통합 리뷰어` 절에 있다(설계 §4.4)
+MP="$ROOT/plugins/spec-distill/skills/epic-conductor/references/merge-prep.md"
+mpsec() { [ -f "$MP" ] && awk -v h="$1" '$0==h{f=1;next} f&&/^## /{exit} f' "$MP"; }
+assert_contains "$(mpsec '## 통합 리뷰어')" 'subagent_type: "spec-distill:integration-reviewer"' "통합 리뷰어 dispatch 자리(머지 준비 틀의 ## 통합 리뷰어)"
 assert_contains "$(sec '### 7. 옮김 대조')" 'subagent_type: "spec-distill:relay-checker"' "옮김 대조 dispatch 자리"
-for s in '### 6. 통합 리뷰어' '### 7. 옮김 대조'; do
-  assert_contains "$(sec "$s")" '`repo_defaults.py get review_model --roadmap <로드맵>`' "$s: 모델 칸은 해결자 get review_model 의 값"
-  assert_contains "$(sec "$s")" '3(설정을 읽지 못함)이면 그 사유 줄을 보이고' "$s: 해결자 rc 3 이면 사유 줄을 보인다"
+for s in 'merge-prep.md ## 통합 리뷰어' '### 7. 옮김 대조'; do
+  case "$s" in merge-prep.md*) t="$(mpsec '## 통합 리뷰어')" ;; *) t="$(sec "$s")" ;; esac
+  assert_contains "$t" '`repo_defaults.py get review_model --roadmap <로드맵>`' "$s: 모델 칸은 해결자 get review_model 의 값"
+  assert_contains "$t" '3(설정을 읽지 못함)이면 그 사유 줄을 보이고' "$s: 해결자 rc 3 이면 사유 줄을 보인다"
 done
+assert_not_contains "$(sec '### 6. 통합 리뷰어')" 'subagent_type: "spec-distill:integration-reviewer"' "### 6. 통합 리뷰어: dispatch 자리가 SKILL 본문에 없다(머지 준비 틀로 옮겼다)"
+assert_contains "$(sec '### 6. 통합 리뷰어')" '`<SD>/skills/epic-conductor/references/merge-prep.md` 의 `## 통합 리뷰어` 절' "### 6. 통합 리뷰어: 머지 준비 틀의 절을 가리킨다(위 없음 단언의 양의 짝 — 절을 읽었다)"
 assert_not_contains "$BODY$(cd_all)" '로드맵 frontmatter `review_model`' "리뷰 모델을 로드맵 머리말에서만 읽는 옛 문구가 없다"
 RC="$ROOT/plugins/spec-distill/agents/relay-checker.md"
 assert_eq "$(fm "$RC" | grep -E '^tools:' )" "tools: Read, Grep, Glob" "relay-checker tools 는 Read, Grep, Glob 뿐"
