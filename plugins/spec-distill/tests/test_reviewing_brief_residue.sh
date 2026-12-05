@@ -646,16 +646,15 @@ rs_last="$(tail -n 1 "$SCRATCH/rb46rsnv.alone.err" 2>/dev/null)"
   || no "RS(판결 없음): rc=$rc · 번들 $(state_of "$bnd") · 마지막 줄: $rs_last"
 # RS 문면 — vc_rc 표의 두 행과 「원자료 블록」 문단. 표시 위반 행의 두 갈래는 그 한 줄 안에서 문다 —
 # 비슷한 문장이 first_cell 행에도 있어 파일 전체에서 찾으면 한 행이 갈래를 잃어도 통과한다.
-fc_row_ok() {   # fc_row_ok <SKILL 사본> — first_cell 행이 하나뿐이고 그 한 줄 안에 차단과 따로 부른 리뷰의 갈래가 다 있는가(갈래 문장이 행의 끝이다)
-  local row
+fc_row_ok() {   # fc_row_ok <SKILL 사본> — first_cell 행이 하나뿐이고 행 전체가 FC_ROW 와 글자 그대로 같은가. 보안 갈래의 확인이라 행 전체를 글자 그대로 문다(행을 고쳐 쓰면 FC_ROW 도 함께 고친다)
+  local row FC_ROW
+  FC_ROW='| `1`(`first_cell`) | 첫 칸(`S1`)이 원자료 판결과 맞지 않는다 — 글자가 framing 기록과 다르거나 라벨이 판결과 어긋난다 | **차단 — 건너뛰지 않는다.** 검사 출력 `advisories` 의 「첫 칸 위반 — …」 줄을 고쳐 쓰지 않고 그대로 사용자에게 보인다. finishing Step A.5 는 이 사유로 멈추면 같은 세션에서 판결대로 Step A 3 의 갈래를 다시 탄다(찾음이면 `place`, 아니면 그 갈래의 앵커 줄로 고쳐 쓴다). 이 리뷰를 다른 세션에서 따로 불렀다면 끝난 결과물이라 고치지 않는다 |'
   [ "$(grep -cF '| `1`(`first_cell`) |' "$1")" = "1" ] || return 1
   row="$(grep -F '| `1`(`first_cell`) |' "$1")"
-  printf '%s\n' "$row" | grep -qF '| **차단 — 건너뛰지 않는다.** ' || return 1
-  case "$row" in *' 이 리뷰를 다른 세션에서 따로 불렀다면 끝난 결과물이라 고치지 않는다 |') return 0 ;; esac
-  return 1
+  [ "$row" = "$FC_ROW" ]
 }
-fc_row_ok "$SKILL" && ok "RS 문면: first_cell 행이 하나이고 차단 · 따로 부른 리뷰는 고치지 않음 두 갈래를 한 줄에 싣는다" \
-  || no "RS 문면: first_cell 행이 하나가 아니거나 그 행에 차단이나 따로 부른 리뷰의 갈래가 없다"
+fc_row_ok "$SKILL" && ok "RS 문면: first_cell 행이 하나이고 행 전체가 기대한 글자 그대로다(차단 · 따로 부른 리뷰는 고치지 않음 두 갈래를 한 줄에 싣는다)" \
+  || no "RS 문면: first_cell 행이 하나가 아니거나 행 글자가 기대와 다르다(차단이나 따로 부른 리뷰의 갈래가 없거나 가운데에 다른 문장이 끼었다)"
 grep -qF '| `1`(`source_mismatch`) |' "$SKILL" && ok "RS 문면: vc_rc 표에 source_mismatch 행이 있다" || no "RS 문면: vc_rc 표에 source_mismatch 행이 없다"
 grep -qF '실을 것이 없으면 블록이 없다 — degrade 가 아니다' "$SKILL" \
   && ok "RS 문면: 「원자료 블록」 문단이 빈 블록은 degrade 가 아니라고 말한다" || no "RS 문면: 「원자료 블록」 문단에 빈 블록의 뜻이 없다"
