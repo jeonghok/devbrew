@@ -39,7 +39,7 @@ class LineShape(unittest.TestCase):
         text = "".join(p.read_text(encoding="utf-8") for p in [ref / TOC.TOC_REL] + named)   # 차례 + 이름 붙은 지시서
         team_file = next(TOC.resolve(ref, e.guide) for e in toc.extras if e.guide.endswith("/conducting-team.md"))
         team = ("\n" + team_file.read_text(encoding="utf-8")).split("\n## team 형식 로드맵\n", 1)[1].split("\n## ", 1)[0]
-        spec = "「%s %s」" % (H.PASS_LABELS[H.KIND_SPEC][0], H.RECOMMENDED)
+        spec = "「%s" % H.PASS_LABELS[H.KIND_SPEC][0]   # 이름까지만 — 꼬리가 붙은 글도 안 붙은 글도 같은 이름을 낸다
         for path in ("references/conducting.md", "references/proceed-gate.md", "skills/spec-review/SKILL.md"):
             body = text if path == "references/conducting.md" else (ref / path).read_text(encoding="utf-8")
             self.assertIn(spec, body, path)
