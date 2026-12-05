@@ -225,4 +225,22 @@ for lit in '명령이 실패하면 그 걸음에서 띄우지 않고 사용자�
            '(`hc exec --on <서버> rm <그 경로>`)'; do
   assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- "$lit" || true)" "1" "AC11: 다른 서버 지시서에 「${lit}」 가 한 번"
 done
+# 2026-12-05 결정 — 맥락을 비운 걸음 1 이 그 서버에 결과가 있는 담당자를 다시 보내지 않게, 결과 파일을 보는 갈래마다(머지 앞 리뷰에 매인 줄이 아니라) 먼저 가져온다
+S1SRC="$(grep -F -- '  - 세션 담당자의 원천: ' "$ROOT/plugins/spec-distill/references/conducting-step-1.md" || true)"
+remote_fetch() {  # remote_fetch <불릿> — 먼저 가져오는 문장이 결과 파일을 보는 갈래 셋에 걸리고 지울 줄 · 머지 앞 리뷰 문장보다 앞이면 yes
+  PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
+t = sys.argv[1]
+r = t.find("그 서버의 파일과 브랜치를 먼저 가져온다")
+s = t.rfind(". ", 0, r) + 2 if r >= 0 else -1
+sent = t[s:r]
+hits = [w for w in ("볼 때마다", "원천에 없는 줄", "표에 없는 끝난 내 자식", "지울 줄", "`<서버>:<경로>`") if w not in sent]
+d, q = t.find("「지울 줄(터미널 끝남)」"), t.find("머지 앞 리뷰에 매인 줄")
+if r < 0: print("없음")
+elif hits: print("빠짐:" + ",".join(hits))
+elif not (0 <= r < d and r < q): print("자리")
+else: print("yes")' "$1"
+}
+assert_eq "$(remote_fetch "$S1SRC")" "yes" "걸음 1: 다른 서버 담당자의 파일을 먼저 가져오는 문장이 결과 파일을 보는 갈래 셋에 걸리고 지울 줄 · 머지 앞 리뷰 문장 앞에 있다"
+assert_eq "$(remote_fetch '머지 앞 리뷰에 매인 줄은 다시 보내지 않는다. 그 줄의 담당자가 다른 서버에서 돌았으면 보기 전에 그 서버의 파일과 브랜치를 먼저 가져온다.')" "빠짐:볼 때마다,원천에 없는 줄,표에 없는 끝난 내 자식,지울 줄,\`<서버>:<경로>\`" "양성 대조: 「그 줄」 로 되돌린 문장을 잡는다"
+assert_eq "$(remote_fetch '결과 파일을 본다. 「지울 줄(터미널 끝남)」 은 다시 보낸다. 머지 앞 리뷰에 매인 줄은 그대로. 결과 파일이 있는지 볼 때마다(원천에 없는 줄 · 표에 없는 끝난 내 자식 · 지울 줄) 다른 서버(`<서버>:<경로>`)면 그 서버의 파일과 브랜치를 먼저 가져온다.')" "자리" "양성 대조: 머지 앞 리뷰 문장 뒤로 옮긴 문장을 잡는다"
 finish
