@@ -50,8 +50,8 @@ S_AGENT, S_RESULT, S_REVIEWER = "하위 agent 로 갈 때", "결과 파일", "�
 MODES = {"first": S_FIRST, "recheck": S_RECHECK}
 BLOCK_SLOTS = {"결과 파일 꼴": S_RESULT, "통합 리뷰어": S_REVIEWER}   # `맡는 일` 은 모드가 고른다
 
-FORMAT_TEAM = ("team 형식이다 — 「리뷰 뒤 반영」(3)과 「PR 본문」(4)은 하지 않는다. 지적을 고치는 일은 담당자가 하지 않고 "
-               "다음 시도의 구현 걸음이 한다. 결과 파일 `## PR 본문` 의 `- 쓴 절:` 에는 `%s` 를 쓴다." % NO_PR_BODY)
+FORMAT_TEAM = ("team 형식이다 — 반려 여부와 검수 결과 파일은 리더가 쓴다. 너는 스위트 대조 · 통합 리뷰 묶음 · "
+               "통합 리뷰어 부르기만 하며 지적을 고치지 않는다. 지적을 고치는 일은 다음 시도의 구현 걸음이 한다.")
 FORMAT_OLD = "옛 형식이다 — 맡는 일의 걸음을 모두 한다."
 MODEL_ABSENT = "(값 없음 — 모델 칸을 빼 세션 모델로 간다)"
 MODEL_UNREAD = "(설정을 읽지 못함 — %s — 모델 칸을 빼 세션 모델로 간다)"
@@ -168,6 +168,31 @@ def review_path(root, roadmap: str, epic: str, pr, m) -> Path:
     return L.resource_dir(root, roadmap, "report", epic) / ("merge-prep-pr%s-review-%s.md" % (pr, m))
 
 
+def _report_dir_readonly(root, roadmap: str, epic: str) -> Path:
+    """보고 폴더의 경로만 계산한다 — 만들지 않는다. 폴더 경로에 링크가 있으면 Fail(3)."""
+    if not epic or not set(epic) <= L.NAME_CHARS or epic in (".", ".."):
+        raise L.Fail(2, "자원 이름은 영숫자 · . · _ · - 만 쓴다: %r" % epic)
+    mdir = L.mpath(root, roadmap).parent
+    out = mdir / L.FILES_DIR / "report" / epic
+    for p in (mdir, mdir / L.FILES_DIR, out.parent, out):
+        if p.is_symlink():
+            raise L.Fail(3, "자원 폴더 경로에 심볼릭 링크가 있다: %s" % p)
+    return out
+
+
+def result_read_path(root, roadmap: str, epic: str, pr) -> Path:
+    """결과 파일 경로(읽기용 — 폴더를 만들지 않는다). `check` 가 쓴다."""
+    return _report_dir_readonly(root, roadmap, epic) / ("merge-prep-pr%s.md" % pr)
+
+
+def suite_read_path(root, roadmap: str, epic: str, pr) -> Path:
+    return _report_dir_readonly(root, roadmap, epic) / ("merge-prep-pr%s-suite.txt" % pr)
+
+
+def review_read_path(root, roadmap: str, epic: str, pr, m) -> Path:
+    return _report_dir_readonly(root, roadmap, epic) / ("merge-prep-pr%s-review-%s.md" % (pr, m))
+
+
 def _next_send(relay: Path, pr) -> Path:
     k = 1
     while (relay / ("merge-prep-pr%s-%d.md" % (pr, k))).exists() or (relay / ("merge-prep-pr%s-%d.md" % (pr, k))).is_symlink():
@@ -222,17 +247,19 @@ def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: st
     tpl = read_template()
     tail = read_tail() if via == "session" else None
     layout = L._known_layout(L.frontmatter(L._read(Path(root) / roadmap)), roadmap)
+    leader = conductor_note.terminal_here() if via == "session" else NO_LEADER
+    if not leader:   # 폴더를 만들기 전에 거절한다 — 거절이 부작용을 남기지 않게
+        raise L.Fail(1, "채우지 못한 자리: " + LEADER_SLOT)
     relay = L.resource_dir(root, roadmap, "relay", epic)
     result = result_path(root, roadmap, epic, pr)
     send = _next_send(relay, pr)
     ask = send.with_name(send.stem + "-ask-1.md")
     says = send.with_name(send.stem + "-user-says.md")
-    leader = conductor_note.terminal_here() if via == "session" else NO_LEADER
     values: Dict[str, Optional[str]] = {
         "로드맵": roadmap, "에픽": epic, "브랜치": branch, "PR": "#%s" % pr, "worktree": worktree,
         "결과 파일": str(result), "스위트 출력 파일": str(suite_path(root, roadmap, epic, pr)),
         "리뷰어 원문 파일": str(review_path(root, roadmap, epic, pr, 1)),
-        LEADER_SLOT: leader or None, "리뷰 모델": _review_model(root, roadmap),
+        LEADER_SLOT: leader, "리뷰 모델": _review_model(root, roadmap),
         "형식": FORMAT_TEAM if layout == team_layout.LAYOUT_TEAM else FORMAT_OLD,
     }
     blocks = dict(BLOCK_SLOTS, **{"맡는 일": MODES[mode]})

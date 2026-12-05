@@ -95,6 +95,8 @@ class FillTests(FillRepo):
         result = str(report / "merge-prep-pr7.md")
         for want in ("t9", "feature/a1", "#7", result, TAIL_FIRST):
             self.assertIn(want, text)
+        for kept in ("<hc from=…>", "<경로>"):   # 꼬리에서 틀의 자리가 아닌 꺾쇠 글은 그대로 남는다
+            self.assertIn(kept, text)
         self.assertIn("결과 파일 — " + result, out.splitlines())
         self.assertIn("물음 파일 — " + str(self.relay / "merge-prep-pr7-1-ask-1.md"), out.splitlines())
 
@@ -112,6 +114,7 @@ class FillTests(FillRepo):
         self.assertEqual(rc, 1, out + err)
         self.assertIn("채우지 못한 자리: 리더 주소", out + err)
         self.assertEqual(list(self.relay.glob("merge-prep-pr7-*.md")) if self.relay.exists() else [], [])
+        self.assertFalse((self.w / ".claude").exists(), "거절이 상태 폴더를 만들었다")
 
     def test_fill_agent_has_no_tail_but_agent_fence(self):
         rc, out, err = self.fill("--via", "agent", terminal="")
@@ -220,9 +223,14 @@ class TemplateMatchesConstants(unittest.TestCase):
     def test_template_result_block_matches_constants(self):
         self.assertEqual(M.result_block_problems(self.fence()), [])
 
-    def test_missing_section_is_named(self):
-        gone = self.fence().replace("## 막힘", "")
-        self.assertEqual(M.result_block_problems(gone), ["## 막힘"])
+    def test_each_missing_name_is_reported(self):
+        names = ["## " + n for n in M.RESULT_SECTIONS] + ["### " + n for n in M.REVIEW_SUBSECTIONS]
+        for keys in (M.HEAD_KEYS, M.SUITE_KEYS, M.REVIEW_KEYS, M.AFTER_KEYS, M.BODY_KEYS):
+            names += ["- %s:" % k for k in keys]
+        base = self.fence().split("\n")
+        for name in names:
+            kept = [ln for ln in base if not ln.startswith(name)]
+            self.assertEqual(M.result_block_problems("\n".join(kept)), [name], name)
 
     def test_missing_key_and_reviewer_down_are_named(self):
         text = self.fence().replace("- 기준선에도 있는 실패:", "- x:").replace(M.REVIEWER_DOWN, "y")
@@ -245,6 +253,21 @@ class ReviewModelPresent(FillRepo):
 
 
 class Paths(FillRepo):
+    def test_read_paths_do_not_create_and_refuse_links(self):
+        fresh = self.t / "fresh"
+        subprocess.run(["git", "init", "-q", str(fresh)], env=env(), check=True)
+        r = M.result_read_path(fresh, RM, "A1", 7)
+        self.assertEqual(r.name, "merge-prep-pr7.md")
+        self.assertFalse((fresh / ".claude").exists())
+        self.assertEqual(M.suite_read_path(fresh, RM, "A1", 7).name, "merge-prep-pr7-suite.txt")
+        self.assertEqual(M.review_read_path(fresh, RM, "A1", 7, 3).name, "merge-prep-pr7-review-3.md")
+        link = self.w / ".claude" / "spec-distill" / "conductor" / "rm" / "files" / "report" / "A1"
+        link.parent.mkdir(parents=True, exist_ok=True)
+        os.symlink(str(self.t), str(link))
+        with self.assertRaises(M.L.Fail) as cm:
+            M.result_read_path(self.w, RM, "A1", 7)
+        self.assertEqual(cm.exception.rc, 3)
+
     def test_path_helpers_share_report_dir(self):
         r = M.result_path(self.w, RM, "A1", 7)
         self.assertEqual(M.suite_path(self.w, RM, "A1", 7).parent, r.parent)
