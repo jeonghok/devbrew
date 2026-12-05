@@ -221,7 +221,7 @@ ask-sites 행을 열어 보고 박힌 설명이 없던 자리(행을 더하지 �
 | context-build/references/finishing.md:45 | 분해 판단 · 나눈다 — 확정 뒤 로드맵 잡기로 | 지운다 | finishing.md:54 「표는 다음 단계(로드맵 잡기)가 짠다」 · SKILL.md:555 「나누면 결과물을 확정 · 커밋한 뒤 같은 턴에 로드맵 잡기를 부른다」. 내줌은 조건문(「작은 일이면 …」). 코드 줄 → `{label: "나눈다 — 확정 뒤 로드맵 잡기로"}` |
 | context-build/references/finishing.md:51 | 분해 판단 | 형식 문장 — 지운다 | 「권하는 쪽의 이유는 그 선택지의 얻음에 담는다 — 권고 줄에 대가를 따로 붙이지 않는다.」 줄 통째로 지운다 — 남을 글 없음 |
 | context-build/references/finishing.md:106 | 비밀값 확인 · 기록부터 가린다 | 지운다 | 사용자 답(2026-12-05 질문 2) — 알림 문장을 두지 않고 설명만 지운다. 사실은 절차에 이미 있다 — finishing.md:107 「framing 기록 파일의 그 값을 먼저 `<REDACTED>` 나 `<REDACTED:라벨>` 로 바꾸고 … 같은 표시로 함께 가린 뒤」 · 「이 값은 git 이력의 옛 커밋에 남아 있다」 |
-| context-build/references/finishing.md:106 | 비밀값 확인 · 비밀값이 아니다 — 그대로 싣는다 | 지운다 | finishing.md:99 「아래 「비밀값 확인」 을 먼저 하고, 그 뒤 … `place` 를 같은 꼴의 펜스로 돌린다」. 내줌은 조건문(「정말 비밀값이면 …」) |
+| context-build/references/finishing.md:106 | 비밀값 확인 · 비밀값이 아니다 — 그대로 싣는다 | 절차로 옮긴다 | 옮길 문장: 「「비밀값이 아니다 — 그대로 싣는다」면 그 값을 원문 글자 그대로 첫 칸에 싣는다 — 결과물과 그 사본에 실려 B-3 의 커밋 펜스로 git 이력에 남는다.」 자리: finishing.md:105 끝(「멈춘다」 절차 문장 뒤). 「커밋된다」 는 조건이 아니다 — 값이 무엇이든 일어난다(머지 앞 리뷰 막는 지적 2). |
 | context-build/references/finishing.md:106 | 비밀값 확인 · 멈춘다 | 절차로 옮긴다 | 옮길 문장: 「「멈춘다」면 아무것도 싣지 않고 끝맺음을 멈춘다.」 자리: finishing.md:107 끝(「기록부터 가린다」 절차 문단 뒤). 내줌(「값을 처리한 뒤 다시 끝맺어야 한다」)은 뒤집은 말이라 옮기지 않는다 |
 | context-build/references/finishing.md:309 | 재제시 상한 · 계속 고친다(2번 더) | 지운다 | finishing.md:661–662 「「계속 고친다(2번 더)」는 state 에 `confirm_repost_count = 0` 을 쓰고 B-0 으로 돌아간다」 · finishing.md:319 「「계속 고친다(2번 더)」는 0 으로 되돌림」. 코드 줄 → `{label: "계속 고친다(2번 더)"},` |
 | context-build/references/finishing.md:310 | 재제시 상한 · 지금 목록으로 확정 | 지운다 | finishing.md:660 「「지금 목록으로 확정」은 확정 반영 절차를 적용한 뒤 왔던 끝 질문 … 을 다시 띄우며」. 내줌은 조건문. 코드 줄 → `{label: "지금 목록으로 확정"},` |
