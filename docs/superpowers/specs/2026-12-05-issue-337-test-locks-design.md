@@ -88,9 +88,9 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 | 268-5b | `plugins/spec-distill/tests/test_resume_candidate_names.sh:36` | 루트 글자 검사(`_UNSAFE_ROOT_CHARS`)를 지워도 통과 — 루트에 위험 글자가 든 입력 · 이름에 줄바꿈이 든 후보가 없다 | 그 두 입력의 케이스를 더한다 | 든다 |
 | 268-10 | `plugins/spec-distill/tests/test_bundle_coverage.sh:212` · `:218` · `:224` · `:243` | root 로 돌리면 `chmod 000` 이 읽기를 막지 못해 그 칸이 실패한다 | 레포의 선례 꼴로 root 일 때 그 칸을 건너뛰고 알린다 | — |
 | RC25 | `plugins/spec-distill/tests/test_stage_words.sh:92` · `:155` | 줄 어디든 「옛 」 이 있으면 그 줄의 옛 층 글자가 모두 통과 | 「옛 」 이 층 글자 앞 가까이에 있을 때만 받는다(§2) | — |
-| RC28 | `plugins/spec-distill/tests/test_legacy_literals.sh:33-34` | 3.12 전 파이썬에서 f-string 가운데 조각 · 이어 붙인 문자열 조각을 못 본다(3.9.6 에서 재현함) | f-string 몸통을 `{…}` 경계로 나눠 보고 이웃 문자열 토큰을 이어 본다 | — |
-| RC60 | `plugins/spec-distill/tests/test_stage_prose_trim.sh:155` | `4옵션` 줄에 앞뒤 공백이 있으면 놓친다 | 앞뒤 공백을 받는 꼴로 센다 | — |
-| RC61 | 같은 파일 `:166` | 경고 표 문장에서 `handoff` 를 빼도 통과 | 그 문장이 든 줄에서 `handoff` · `raw-source` 를 함께 본다 | — |
+| RC28 | `plugins/spec-distill/tests/test_legacy_literals.sh:33-34` | 3.12 전 파이썬에서 f-string 가운데 조각 · 이어 붙인 문자열 조각을 못 본다(3.9.6 에서 재현함) | 문자열은 표준 `ast` 로 읽는다 — f-string 의 글자 조각과 이어 붙인 문자열이 합친 값으로 나온다. 주석은 지금처럼 `tokenize` 로 읽는다(`## 있는 것 검토`) | — |
+| RC60 | `plugins/spec-distill/tests/test_stage_prose_trim.sh:148` | `4옵션` 줄에 앞뒤 공백이 있으면 놓친다 | 앞뒤 공백을 받는 꼴로 센다 | — |
+| RC61 | 같은 파일 `:158` | 경고 표 문장에서 `handoff` 를 빼도 통과 | 그 문장이 든 줄에서 `handoff` · `raw-source` 를 함께 본다 | — |
 | RC88 | `plugins/spec-distill/tests/test_first_cell_check.py:101` | 구조 게이트를 실제로 지나는 픽스처가 풀리는 글 일곱 가운데 둘뿐 | 일곱 전부로 돌린다(레포 밖 클론에서 일곱 모두 통과함을 확인 — 약 2초) | 계획이 판정 |
 | RC89 | `plugins/spec-distill/tests/test_reviewing_brief_residue.sh:635` | `vc_rc` 표의 `first_cell` 행을 머리만 문다 — 행에서 「차단」 을 지워도 통과 | 같은 파일의 `sm_row_ok` 꼴로 그 행 한 줄 안의 차단 · 다른 세션 갈래를 문다 | 계획이 판정 |
 | RC92 | 같은 파일 `:605-630` | 판결 줄 없이 끝나는 갈래(`*)`)의 실행 칸이 없다 — 그 갈래의 `exit 1` 을 지워도 통과 | 스크립트가 판결 줄 없이 끝나는 실제 입력(예: 읽지 못하는 상태 파일 — 계획이 그 입력을 확인한다)으로 펜스를 돌려 종료 코드 · 알림 줄 · 번들 없음을 본다. 레포의 스크립트를 가짜로 바꾸지 않는다 | 계획이 판정 |
@@ -110,7 +110,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 | RC90 | `plugins/spec-distill/tests/test_interview_raw_source_entry.sh:132` | 「원자료」 한 낱말로 양의 짝이 서서 「모델이 줄인 글」 을 지워도 통과 | 지금 「모델이 줄인 글」 이 있는 파일은 그 낱말을 요구한다. 지금 없는 파일(`steelman.md`)은 지금처럼 「원자료」 로 둔다 — 그 글은 고치지 않는다 | — |
 | RC101 | `plugins/spec-distill/tests/test_handover_repairs.sh:205` · `:208` | 파일 단위 부분 문자열이라 `tools:` 를 넓히고 본문에 옛 줄을 두면 통과 | 지운다(§3 승인 표) — frontmatter 줄과 데이터 문장 전체를 무는 확인이 따로 있다 | 든다 |
 | RC102 | `plugins/spec-distill/tests/test_roadmap_draft_skill.sh:232` | 리다이렉트 차례 때문에 「No such file」 소음이 난다 | 리다이렉트 차례를 고친다(확인 변화 없음) | — |
-| RC114 | `shared/tests/test_switch_tables.sh:372-375` | 맨이름이 나오는 파일 집합만 본다 — 그 파일이 뒤에 그 값을 읽어 무엇을 끄게 바뀌어도 통과 | 파일마다 그 이름이 나오는 자리의 수와 꼴을 함께 문다(§2) | 든다 |
+| RC114 | `shared/tests/test_switch_tables.sh:373-378` | 맨이름이 나오는 파일 집합만 본다 — 그 파일이 뒤에 그 값을 읽어 무엇을 끄게 바뀌어도 통과 | 파일마다 그 이름이 나오는 자리의 수와 꼴을 함께 문다(§2) | 든다 |
 
 **처분만 — 아홉**
 
@@ -172,13 +172,14 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 
 ## 있는 것 검토
 
-찾은 곳은 이 레포 안(같은 테스트 파일의 다른 확인 · 다른 테스트 파일의 선례 · `docs/testing.md`)이다. 레포 밖은 찾지 않았다 — 있는 확인을 조이는 일이라 들여올 것이 없다.
+찾은 곳은 이 레포 안(같은 테스트 파일의 다른 확인 · 다른 테스트 파일의 선례 · `docs/testing.md`)과 파이썬 표준 라이브러리다. 그 밖의 레포 밖은 찾지 않았다 — 있는 확인을 조이는 일이라 들여올 것이 없다.
 
 - **같은 파일의 더 센 꼴**(레포 안) — `test_governance_no_capability_caps.sh` 의 `cline`(굵은 머리로 줄을 고른다) · `test_reviewing_brief_residue.sh` 의 `sm_row_ok`(표의 행 한 줄 안을 문다). 맞는 곳: 266-3 · RC89. 쓰는 꼴: 그대로 쓴다.
 - **root 가드 선례**(레포 안) — `plugins/quality-gates/tests/test_publish_comment_sink.sh:496` · `plugins/spec-distill/tests/test_seed_provenance.sh:484`. 맞는 곳: 268-10. 쓰는 꼴: 같은 꼴을 쓴다.
 - **이미 같은 것을 지키는 확인**(레포 안) — `test_conductor_ledger.py` 의 `RetiredApproval` · `test_coverage_mapper_frontmatter.sh`. 맞는 곳: 266-16 · RC101. 쓰는 꼴: 그쪽에 맡기고 겹치는 약한 확인을 지운다.
 - **픽스처 목록 `LOADABLE`**(레포 안 — `test_raw_source_text.py:26-34`) — 맞는 곳: RC88. 쓰는 꼴: 그대로 가져다 쓴다.
 - **시험의 면제 목록**(`test_stage_words.sh` 의 `EXEMPT` — 파일 · 글자 · 이유) — 맞는 곳: RC25 에서 새로 걸리는 세 줄. 쓰는 꼴: 계획이 이 목록과 다른 좁히기 가운데 고른다.
+- **표준 라이브러리 `ast`**(플랫폼 기본 기능 — 같은 테스트 폴더의 15개 파일이 이미 `ast.parse` 를 쓴다) — 맞는 곳: RC28. 3.12 전 파이썬에서도 f-string 의 글자 조각과 이어 붙인 문자열을 합친 값으로 준다(3.9.6 에서 확인했다). 쓰는 꼴: 문자열은 `ast` 로 읽고, `ast` 가 버리는 주석은 지금처럼 `tokenize` 로 읽는다. f-string 몸통을 손으로 `{…}` 경계에서 가르는 길은 쓰지 않는다 — 중괄호 겹침 · `{{` · 서식 지정자를 흉내 내는 파서가 새 맹점이 된다.
 - 직접 새로 만드는 장치는 없다.
 
 ## 상류 · 하류 연계
@@ -304,7 +305,8 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - **설계자가 정한 것**(사용자가 정하지 않았다 — 리뷰에서 고칠 수 있다): 「보안」 칸의 판정(특히 266-5 를 든다로 본 것) · 268-10 의 root 가드를 줄이기로 보지 않은 것 · 266-8 의 읽기 · RC25 의 좁히는 폭과 새로 걸리는 세 줄의 처리 방향 · RC90 에서 `steelman.md` 를 지금처럼 두는 것 · RC114 의 고치는 꼴 · README 두 확인의 판정을 「첫째 줄」 로 적은 것 · 둘째 PR 을 막는 PR 이 다 끝날 때까지 기다리는 것 · 기다리는 대상을 여섯으로 고정하고 그 뒤 겹침은 사용자에게 묻는 것 · 승인 표를 묻는 때(첫 PR 은 설계 승인과 함께 · 둘째 PR 은 그때 다시) · 알림을 지휘자가 맡는 것 · RC92 를 실제 입력으로 돌리는 것 · 판을 올리지 않는 것.
 - **계획은 둘이다.** 첫 계획(첫 PR)은 지금 쓴다. 둘째 계획은 §4의 문이 열린 뒤에 쓴다.
 - **첫 계획의 첫 과제가 볼 것:** 기본 브랜치를 합친 뒤 첫 PR 의 열여섯 자리가 그대로인가(줄 번호가 아니라 글로 찾는다) · 그사이 새 PR 이 첫 PR 의 파일을 건드리는가(건드리면 그 항목은 둘째 PR 로 옮긴다) · 266-16 의 겹침 상대(`RetiredApproval`)가 그대로인가.
-- **조사 기록.** 항목마다의 원문 · 확인 방법 · 확인하지 못한 것은 지휘 파일의 설계 전 조사에 있다(git 이 추적하지 않는다) — 변이를 실제로 돌려 본 것은 RC28 · RC102 · RC88 · RC25 뿐이고 나머지 「재현」 은 읽어서 판단한 것이다. 계획이 항목마다 실패를 실제로 본다.
+- **조사 기록.** 계획은 §1 항목 표(자리 · 빈틈과 재현 · 고치는 꼴)와 묶음(E7.md)의 확인 줄만으로 짤 수 있다. 설계 전 조사 기록은 git 이 추적하지 않는 지휘 파일이라 지휘자가 계획 담당자의 과제 글에 경로로 넘긴다 — 그 기록이 없어도 계획은 선다.
+- **확인하지 못한 것**(조사 기록에서 옮김). 변이를 실제로 돌려 본 것은 RC28 · RC102 · RC88 · RC25 뿐이고 나머지 「재현」 은 읽어서 판단한 것이다 — 계획이 항목마다 실패를 실제로 본다. 265-13 의 흔들림 자체는 재현하지 않았다. 266-19 의 자리가 그사이 머지된 PR 의 변경과 실제로 겹치는지는 합쳐 보지 않았다. RC90 · RC91 의 정본(앞선 계획의 마지막 리뷰 원문)은 찾지 못했다.
 
 ## 지휘 기록
 
