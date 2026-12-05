@@ -83,8 +83,15 @@ assert_contains "$SAMEP" '「같은 턴에서 호출하지 말 것」은 기타 
 assert_not_contains "$SAMEP" '압축 게이트' "AC8: 같은 턴 금지 문단에 옛 「압축 게이트」 가 없다(양성 짝: 위 단언)"
 # AC5 — 「이어서」 는 커밋 펜스 뒤 같은 턴에 부르고, 미커밋이어도 부른다(Review Focus 3)
 assert_contains "$B3" '→ 아래 커밋 펜스(`context-commit` — 세 파일) → 같은 턴에' "AC5: 「이어서」 는 커밋 펜스 뒤 같은 턴에 간다"
-assert_contains "$B3" '커밋 펜스가 커밋하지 않았어도' "AC5: 커밋하지 못해도 멈추지 않는다는 문장이 있다"
-assert_contains "$B3" '«미커밋 — <사유>' "AC5: 미커밋이면 «미커밋 — <사유>» 를 적고 부른다"
+assert_contains "$B3" '커밋 펜스가 커밋하지 않았어도(「커밋하지 않았다」 · 「커밋이 실패했다」 줄) 멈추지 않는다 — brainstorming 은 작업 트리의 brief 파일만 있으면 시작한다.' "AC5: 커밋하지 못해도 멈추지 않는다는 문장이 근거까지 그대로 있다"
+assert_contains "$B3" '게이트 뒤 글에 «미커밋 — <사유>» 와 손으로 커밋할 파일 목록을 적은 채 부른다.' "AC5: 미커밋이면 «미커밋 — <사유>» 와 손 커밋 목록을 적은 채 부른다"
+# 뒤집기 짝 — 위 두 문장은 부분 문자열이라 뒤에 다른 절을 붙여 뜻을 뒤집을 수 있다. brainstorming 선택지 불릿 안에서
+# 「멈춘다」 는 없고, 「턴을 끝낸다」 는 skill 을 찾지 못하거나 거부한 갈래 한 번뿐이다.
+B3_OPT1="$(awk 'index($0,"- **확정하고 이어서 brainstorming**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
+assert_contains "$B3_OPT1" '부르지 않은 채 설명만 하고 끝내면 polite stop 이다.' "AC5(양성 대조): brainstorming 선택지 불릿을 끝까지 떴다"
+assert_eq "$(printf '%s' "$B3_OPT1" | grep -oF '멈춘다' | wc -l | tr -d ' ')" "0" "AC5: brainstorming 선택지 불릿에 「멈춘다」 가 없다(미커밋이어도 멈추지 않는다)"
+assert_eq "$(printf '%s' "$B3_OPT1" | grep -oF '턴을 끝낸다' | wc -l | tr -d ' ')" "1" "AC5: brainstorming 선택지 불릿의 「턴을 끝낸다」 는 찾지 못함 · 거부 갈래 한 번뿐이다"
+assert_contains "$B3_OPT1" 'Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 세션 줄 · 위치를 보이고 턴을 끝낸다.' "AC5: 턴을 끝내는 갈래는 찾지 못함 · 거부뿐이다(위 횟수의 짝)"
 assert_contains "$B3" '**하나짜리 일 — 기타 칸 「/new 후」**' "AC8: 기타 칸 「/new 후」 가 B-3 에 남는다"
 assert_contains "$B3" '같은 턴에서 `brainstorming`을 호출하지 말 것' "AC8: 「/new 후」 는 같은 턴에 부르지 않고 턴을 끝낸다"
 EH="$SD/references/epic-handoff.md"; TPL="$SD/templates/interview-brief-template.md"; SKI="$SD/skills/context-build/SKILL.md"
