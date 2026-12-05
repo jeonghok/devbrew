@@ -6,7 +6,7 @@
 
 ### Added
 - 머지 준비 담당자 틀(`skills/epic-conductor/references/merge-prep.md`) — 에픽 PR 의 머지 준비(스위트 대조 · 통합 리뷰 · 리뷰 뒤 반영 · PR 본문)를 담당자 하나에게 맡기는 보내는 글과 결과 파일 꼴이다. 담당자는 통합 리뷰어를 부르기만 하고 파일은 쓰지 못하는 리뷰어가 본다.
-- `scripts/merge_prep.py fill` — 보내는 글을 틀로 채워 옮김 폴더에 쓴다. 채우지 못한 자리가 있으면 파일을 쓰지 않고 멈춘다.
+- `scripts/merge_prep.py fill` — 보내는 글을 틀로 채워 옮김 폴더에 쓴다. 채우지 못한 자리가 있으면 파일을 쓰지 않고 멈춘다. team 형식 로드맵은 `--pr` 대신 `--job` · `--plan` 으로 부르고 파일 이름을 `merge-prep-<과제>-plan<n>…` 으로 짓는다(`check` 도 같다) — 로드맵 형식과 맞지 않는 인자는 `pr_confirm.py` 처럼 종료 코드 2 로 받지 않는다.
 - `scripts/merge_prep.py check` — 담당자의 결과 파일을 원천(스위트 출력 · 브랜치 끝 · 기본 브랜치 · 리뷰어 원문)과 견준 뒤에만 받는다. 스위트 종료 코드 4 · 7 은 한 줄을 덧붙여 받고, 기본 브랜치가 옮겨졌거나 리뷰어 증거가 비면 받지 않는다.
 - `scripts/pr_confirm.py` — PR 전 확인이 쓰는 승인 기록(설계 승인 · 계획 검토 · 결정 기록의 들음 줄)을 한 곳에 모아 보인다. 읽기만 한다.
 - `shared/tests/test_version_bump_merge.sh` — 같은 판 번호로 올린 플러그인 변경이 합쳐지면서 조용히 겹치는 것을 잡는다.

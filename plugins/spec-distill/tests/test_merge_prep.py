@@ -1046,6 +1046,24 @@ def step5_escape_problems(text: str):
     return bad
 
 
+TEAM_FORM = "team 형식은 `--pr <번호>` 대신 `--job <과제> --plan <n>`"
+
+
+def step5_team_form_problems(text: str):
+    """걸음 5 의 보내기 · 결과 대조 줄이 team 형식의 부르는 꼴(`--job` · `--plan`)을 각각 싣는지 — 없으면 리더가 PR 번호 없는 검수에서 `--pr` 로 불러 2 를 받는다."""
+    bad = []
+    for cmd in ("merge_prep.py fill", "merge_prep.py check"):
+        lines = [ln for ln in text.split("\n") if cmd in ln]
+        if len(lines) != 1 or TEAM_FORM not in lines[0]:
+            bad.append(cmd)
+    return bad
+
+
+def team_doc_form_problems(text: str):
+    lines = [ln for ln in text.split("\n") if "merge_prep.py fill" in ln]
+    return [] if len(lines) == 1 and "`--job <과제> --plan <n>`" in lines[0] else ["team 지시서"]
+
+
 class DocLocks(unittest.TestCase):
     """리더 지시서 · 역할 문서에서 지우면 리더가 하는 일이 달라지는 문장(설계 §4 · AC21 · AC23 · AC26 · AC29)."""
 
@@ -1057,6 +1075,21 @@ class DocLocks(unittest.TestCase):
         text = doc("references/conducting-step-5.md")
         for word in ("merge_prep.py fill", "merge_prep.py check", "pr_confirm.py"):
             self.assertTrue(word in text, word)
+
+    def test_step5_and_team_guide_send_team_form_by_job_and_plan(self):
+        text = doc("references/conducting-step-5.md")
+        self.assertEqual(step5_team_form_problems(text), [])
+        fill = text.replace("`--pr <번호>` 대신 `--job <과제> --plan <n>` — PR 번호가 없고", "`--pr <번호>` 대신 PR 번호가 없고", 1)   # 양성 짝 — 보내기 줄의 team 꼴이 사라진 문서를 잡는다
+        self.assertNotEqual(fill, text)
+        self.assertEqual(step5_team_form_problems(fill), ["merge_prep.py fill"])
+        check = text.replace("(team 형식은 `--pr <번호>` 대신 `--job <과제> --plan <n>`)를 돌린다", "를 돌린다", 1)   # 양성 짝 — 결과 대조 줄
+        self.assertNotEqual(check, text)
+        self.assertEqual(step5_team_form_problems(check), ["merge_prep.py check"])
+        team = doc("references/conducting-team.md")
+        self.assertEqual(team_doc_form_problems(team), [])
+        gone = team.replace("PR 번호 대신 `--job <과제> --plan <n>` 으로 부른다", "부른다", 1)   # 양성 짝 — team 지시서
+        self.assertNotEqual(gone, team)
+        self.assertEqual(team_doc_form_problems(gone), ["team 지시서"])
 
     def test_step5_later_epic_findings_read_by_leader(self):
         self.assertTrue("리뷰어 원문에서" in doc("references/conducting-step-5.md"))
