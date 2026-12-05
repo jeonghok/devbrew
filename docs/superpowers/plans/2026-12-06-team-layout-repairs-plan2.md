@@ -89,7 +89,7 @@ Expected: 파일에 40자 커밋 하나. 커밋할 것 없음.
 
 ---
 
-### Task 2: 관문 켬 읽기와 관문 이름 읽기를 한 곳으로 (a4a · a4b)
+### Task 2: 관문 켬 읽기와 관문 이름 읽기를 한 곳으로 (a4a · a4b — AC15)
 
 **Files:**
 - Modify: `scripts/repo_defaults.py` — 새 함수 `human_gate_on`
@@ -701,7 +701,7 @@ git commit -m "fix(spec-distill): 로드맵 위치를 못 보인 리뷰는 승�
 
 ---
 
-### Task 9: human-check 의 브랜치 차례와 계획 1 잔여 테스트 (a12.5 · a12.7)
+### Task 9: human-check 의 브랜치 차례와 계획 1 잔여 테스트 (a12.5 · a12.7 — AC18)
 
 **Files:**
 - Test: `tests/test_human_record.sh` · `tests/test_conductor_ledger.py`
