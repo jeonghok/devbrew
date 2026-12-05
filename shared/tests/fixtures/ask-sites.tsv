@@ -96,7 +96,7 @@ plugins/spec-distill/skills/intent-sync/SKILL.md	지시	그 묶음은 **`AskUser
 plugins/spec-distill/skills/intent-sync/SKILL.md	지시	3. **`fix` 는 사용자가 고른 대로만 닫는다.**	- 적용 — `docreview_anchor.py check-intent
 plugins/spec-distill/skills/intent-sync/SKILL.md	떼기	질문은 「적용 / 적용하지 않음」 둘이다.	꼬리를 뗀 이름으로 읽는다
 # 처분 묶음 질문의 선택지 설명은 seed_edit_screen.py 가 짓는다 — 꼴은 plugins/spec-distill/tests/test_seed_edit_screen.sh 가 잰다(설명 수 0).
-plugins/spec-distill/skills/intent-sync/SKILL.md	꼬리	- 덩어리가 있으면 **처분을 한 묶음으로 묻는다**	확정 게이트 직전 화면에는 권장이 없다.		0
+plugins/spec-distill/skills/intent-sync/SKILL.md	꼬리	- 덩어리가 있으면 **처분을 한 묶음으로 묻는다**	질문 기준 길이에 맞춰 끝을 줄인 것을 싣는다.		0
 plugins/spec-distill/skills/intent-sync/SKILL.md	떼기	고른 덩어리는 「그대로 둔다」 로,	
 plugins/spec-distill/skills/intent-sync/SKILL.md	비움	- 기준 사본이 없으면(rc 3 — 원장이 정리됐다)	처분을 받은 뒤 순서가 계약입니다
 plugins/spec-distill/skills/intent-sync/SKILL.md	꼬리	게이트의 네 옵션은 이 모양을 그대로 씁니다	컨텍스트 쌓기가 시작되지 않아 다시 불러야 이어진다 |		4
