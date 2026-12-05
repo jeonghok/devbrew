@@ -153,6 +153,42 @@ def tree_entries(out: bytes, roadmaps_dir: str) -> dict:
     return entries
 
 
+def role_folder_entries(out: bytes, roadmaps_dir: str) -> dict:
+    """`git ls-tree -r -z` 출력 → 역할 이름 폴더 안 `.md` 의 {경로: (mode, 종류, blob)} — tree_entries 가 버리는 것 가운데."""
+    entries = {}
+    for entry in (e for e in out.split(b"\0") if e):
+        meta, _tab, path = entry.decode("utf-8", "replace").partition("\t")
+        if _role_folder_md(path, roadmaps_dir):
+            entries[path] = tuple(meta.split())
+    return entries
+
+
+def _role_folder_md(path: str, roadmaps_dir: str):
+    """역할 이름 폴더 바로 아래의 `.md` 이면 그 역할 이름, 아니면 None."""
+    if not path.startswith(roadmaps_dir):
+        return None
+    parts = path[len(roadmaps_dir):].split("/")
+    if len(parts) != 2 or parts[0] not in team_layout.ROLES:
+        return None
+    return parts[0] if parts[1].endswith(".md") and parts[1] != ".md" else None
+
+
+def role_folder_notes(paths, read, roadmaps_dir: str) -> list:
+    """역할 이름 폴더 안 `.md` 가운데 머리말 `type` 이 roadmap 인 것마다 알림 한 줄(경로 순). 읽지 못하면 건너뛴다."""
+    out = []
+    for path in sorted(paths):
+        role = _role_folder_md(path, roadmaps_dir)
+        if role is None:
+            continue
+        try:
+            text = read(path)
+        except Unreadable:
+            continue
+        if text is not None and unquote(frontmatter(text).get("type", "")) == "roadmap":
+            out.append("역할 이름 폴더(%s)의 로드맵은 목록에 싣지 않는다 — 폴더 이름을 바꾼다: %s" % (role, path))
+    return out
+
+
 def blob_reader(entries: dict, cat, failed: set):
     """read(경로) — tree_entries 의 항목을 cat(blob) → (rc, 바이트 | None) 으로 읽는다. 일반 파일(100644 · 100755)만
     읽고, rc 가 0 이 아니거나 바이트가 None(rc 0 인데 한 번에 읽기 출력에 없음)이면 경로를 failed 에 넣고 ReadFailed."""

@@ -138,6 +138,7 @@ g push -q origin --delete feature/tm-e3 && g branch -q -D feature/tm-e3 && g fet
 
 # ── 단순 작업 — 번호 파일이 없는 과제 ───────────────────────────────────────
 printf '오타 하나를 고친다\n' > "$T/said.txt"
+g checkout -q -b fix/entry   # job new 는 --branch 의 브랜치에서 돈다
 (cd "$W" && python3 "$RW" job new --roadmap "$RM" --name fix-entry --branch fix/entry --paths a.py --goal "오타를 고친다" < "$T/said.txt") > "$T/out.txt" 2>&1 \
   && ok "픽스처: 단순 작업 과제 fix-entry" || no "픽스처: job new 실패 — $(cat "$T/out.txt")"
 IT="$TM/jobs/fix-entry/INTENT.md"
