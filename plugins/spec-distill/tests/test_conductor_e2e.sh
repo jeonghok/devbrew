@@ -49,12 +49,10 @@ assert_eq "$rc" "0" "작업 목록 rc 0(기본 브랜치 trunk)"
 assert_contains "$tasks" "E1" "작업 목록에 E1"
 assert_eq "$(stage_of E1)" "준비" "E1 준비"
 
-# 2 — 표지 · 규모 공시(원장에 승인 하위 명령이 없다)
+# 2 — 표지(원장에 approval 하위 명령이 없다는 것은 test_conductor_ledger.py 의 RetiredApproval 이 종료 코드와 사유로 문다)
 L claim --roadmap "$RM" --session "$SID" >/dev/null; assert_eq "$?" "0" "claim rc 0"
-SCALE="남은 에픽 2(E1 · E2) · agent 약 6 · 순서 E1 → E2"
 SP0="$(cd "$W" && python3 "$S/conductor_state.py" path --roadmap "$RM")"
 [ -f "$SP0" ] && ok "표지를 잡으면 기계 상태 파일이 생긴다" || no "기계 상태 파일이 없다: $SP0"
-L approval --roadmap "$RM" --session "$SID" --scale "$SCALE" >/dev/null 2>&1; assert_eq "$?" "2" "원장에 approval 하위 명령이 없다(argparse rc 2)"
 
 # 2b — AC2: 병렬 판단 줄이 나오는 상태(E1 · E2 준비)에서 기계 상태를 지워도 작업 목록이 같다
 before2="$(tasks_of)"

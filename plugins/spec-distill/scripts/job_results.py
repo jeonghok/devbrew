@@ -24,6 +24,7 @@ from typing import NamedTuple, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import human_lines  # noqa: E402
+import job_guard  # noqa: E402
 import team_files  # noqa: E402
 import team_layout  # noqa: E402
 from check_bundle_coverage import AC_TOKEN_RE, acceptance_ids, check_impl  # noqa: E402
@@ -291,6 +292,9 @@ def receipt(git, main: str, tip: str, team, job: str, intent_text: str, stage: s
     changed = git.touched(tip, [head, main], list(reserved) + list(outputs) + [design, job_dir])
     if changed is None:
         return NOT_COUNTED, notes + [file_note(NOT_COUNTED_HEAD, last.name, "받은 뒤의 변경을 읽지 못했다")], latest
+    g = job_guard.guard(git, main, tip, team, job)   # 결과 대조(§5)의 지킬 파일 셋 — 받은 뒤 고친 지킬 파일도 여기서 막는다
+    if g.unknown or g.problems:   # 대조(`check`)처럼 검사 불가 사유가 앞이다
+        return NOT_COUNTED, notes + [file_note(NOT_COUNTED_HEAD, last.name, (g.unknown + g.problems)[0])], latest
     left = [p for p in changed if _kept(p, job_dir, design, outputs) and not _same_since(git, head, tip, p, job_dir, design)]
     if left:
         shown = " · ".join(left[:SHOWN_FILES])
@@ -455,10 +459,15 @@ def _check(a) -> int:
     reader = team_status.Reader(git, main, team, lambda path: git.blob(main, path), lambda path: git.absent(main, path))
     plain = block is None or reader.flow(block) == team_status.PLAIN_FLOW   # 흐름은 로드맵에서만 정한다(J32) — --branch 는 읽을 브랜치만 정한다
     scope = reader.scope(tip, a.job, (block.get("branches") or []) if block is not None else [branch])
-    c = check_result(git, tip, team, a.job, a.result, extra=_gate_reasons(scope, a.result, plain))
+    g = job_guard.guard(git, main, tip, team, a.job)
+    if g.unknown:
+        raise Unchecked(g.unknown[0])
+    c = check_result(git, tip, team, a.job, a.result, extra=_gate_reasons(scope, a.result, plain) + g.problems)
     print(c.first)
     if not scope.gate_on:
         print("알림: %s" % human_lines.GATE_OFF)
+    for n in g.notes:
+        print("알림: %s" % n)
     if tip_note:
         print(tip_note)
     print("브랜치: %s · 끝 %s" % (branch, tip[:8]))

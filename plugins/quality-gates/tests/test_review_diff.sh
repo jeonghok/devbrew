@@ -886,6 +886,26 @@ case_branch_holding_same_name_worktree() {
   assert_file_absent "$ROOT/err" 'worktree' "양성 짝: 알리는 줄 없음"
 }
 
+# 다른 세션 접미의 같은 이름 꼴(qg-base-<다른 세션 8자>)이 브랜치를 쥐고 있어도 사용자 것이다: 이전 실행이 남긴
+# 트리로 알려 worktree remove 를 권하지 않고, 사용자 worktree 처럼 중첩 레포로 알린다.
+# 짝(같은 이름의 detached 등록 사본은 이전 실행의 트리로 알린다)은 case_other_session_worktree_degraded 가 잰다.
+case_branch_holding_other_session_name_worktree() {
+  echo "[브랜치를 쥔 다른 세션 접미 worktree — 이전 실행의 트리로 알리지 않고 중첩 레포로 알린다]"
+  mkfix
+  local S="$R/.claude/quality-gates/sessAAAA0000"; mkdir -p "$S"
+  git -C "$R" worktree add -q -b userbr-rc103 "$R/.claude/worktrees/qg-base-sessBBBB" "$C0" \
+    && ok "브랜치를 쥔 다른 세션 접미 worktree 를 등록했다" || no "브랜치를 쥔 worktree 를 만들지 못했다"
+  rdd "$S" --mode session
+  assert_eq "$RC" 0 "rc 0"
+  assert_file_absent "$ROOT/err" 'worktree remove' "git worktree remove 를 권하지 않는다"
+  assert_file_absent "$ROOT/err" '이전 qg 실행이 남긴' "이전 실행이 남긴 트리로 알리지 않는다"
+  assert_file_grep "$S/review-i1.names" '^\.claude/worktrees/qg-base-sessBBBB/$' "names 에는 있다(사용자 worktree 처럼 다룬다)"
+  assert_file_grep "$ROOT/err" "중첩 레포 \.claude/worktrees/qg-base-sessBBBB/ ${NESTED_TAIL}\$" "사용자 worktree 처럼 중첩 레포로 알린다"
+  assert_file_absent "$S/review-i1.self-state" 'qg-base-sessBBBB' "self_state 에 없다"
+  assert_eq "$(field self_state "$OUT")" 0 "self_state: 0"
+  assert_eq "$(field degraded "$OUT")" yes "degraded: yes"
+}
+
 # 걸러진 diff 는 남길 경로를 묶음으로 나눠 부른다(인자 길이 상한). 묶음을 이어도 빠지거나 겹치는 경로가 없다.
 # 경로 수 묶음: m(지운 파일) · m-000…m-509 · m/x.py — 정렬 순서로 m 과 m/x.py 가 다른 묶음에 든다.
 # :(literal)m 은 m/x.py 도 잡으므로 m/x.py 를 따로 넘기면 두 번 나온다.
@@ -1468,6 +1488,7 @@ case_all_excluded_no_pathspec
 case_other_session_worktree_degraded
 case_user_worktree_still_disclosed
 case_branch_holding_same_name_worktree
+case_branch_holding_other_session_name_worktree
 case_keep_batches
 case_mdx_reviewed_as_code
 case_nested_repo_disclosed
