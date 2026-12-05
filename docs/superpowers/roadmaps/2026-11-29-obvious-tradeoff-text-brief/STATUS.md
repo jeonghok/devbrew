@@ -1,7 +1,7 @@
 # STATUS — 사람에게 쓰는 글의 낡은 틀 걷어내기 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md
-- 계산: 2026-12-05 13:06 +0900 · 기준 커밋 8fd2c324 · 지휘 세션 73c1a825
+- 계산: 2026-12-05 13:09 +0900 · 기준 커밋 8fd2c324 · 지휘 세션 73c1a825
 
 ## 에픽
 - E2 선택지 설명과 추천 표시 · 구현 중 · Spec: 트레일러 커밋 있음: docs/superpowers/plans/2026-12-03-choice-description-cleanup.md
@@ -15,7 +15,7 @@
 - 없음
 
 ## 기다리는 질문
-- E2 · 옮긴 질문 · 2026-12-05 13:06 +0900
+- 없음
 
 ## 작업
 - 구현 · 선택지 설명과 추천 표시 · 담당자 1 · -
