@@ -18,7 +18,7 @@ next_phase: superpowers:writing-plans
 ## Goals
 
 - `plugins/plugin-audit/` 와 marketplace 항목이 사라진다.
-- 지금 살아 있는 파일(아래 「남기는 것」 밖) 가운데 plugin-audit 를 가리키는 줄이 남지 않는다. 별칭으로 가리키는 줄도 포함한다 — `PA=` · `plugin-auditor` · `audit-refuter` · `smoke-probe` · `audit-sandbox` · `run_audit_codex_reviewer` 따위.
+- 지금 살아 있는 파일(아래 Non-goals 의 옛 기록 목록 밖) 가운데 plugin-audit 를 가리키는 줄이 남지 않는다. 별칭으로 가리키는 줄도 포함한다 — `PA=` · `plugin-auditor` · `audit-refuter` · `smoke-probe` · `audit-sandbox` · `run_audit_codex_reviewer` 따위.
 - plugin-audit 를 빼서 대상이 줄어든 락은 남은 대상에서 여전히 잡는다. 「사본 셋 → 둘」 이 되어도 공허해지지 않는다.
 - 전체 스위트가 머지 전 대조에서 이 PR 때문에 새로 깨지지 않는다.
 
@@ -51,7 +51,9 @@ next_phase: superpowers:writing-plans
   - 판 번호는 박지 않는다. 구현 때 `plugin.json` 에서 읽는다.
 - **사본 일치.** `codex_jsonl.py` · `runner_common.sh` 는 `shared/codex/` 정본과 qg · spec-distill 실물 사본이 글자까지 같아야 한다(`test_codex_copies_agree.sh`). 주석은 세 곳을 똑같이 고친다.
 - **테스트 지우기 승인**(`docs/testing.md` 「지우기 · 합치기 · 줄이기의 승인과 기록」). 지우거나 줄이는 확인을 다섯 칸 표 하나로 만들어 사용자 승인을 받은 뒤 지우는 커밋을 만든다. 승인받은 표는 PR 본문에 그대로 싣는다.
-- **기록.** 확인이 사라지는 것은 `docs/removed-tests.md` 에 남긴다. plugin-audit 테스트 폴더 40개는 「동작이 사라져 지킬 문장이 없음」 으로 한 줄에 묶는다. 바깥 락에서 빠지는 단언은 파일마다 한 줄이다.
+- **기록.** 확인이 사라지는 것은 `docs/removed-tests.md` 에 남긴다. 바깥 락에서 빠지는 단언은 파일마다 한 줄이다.
+  - plugin-audit 테스트 폴더는 「동작이 사라져 지킬 문장이 없음」 으로 한 줄에 묶는다. 기록 파일의 규칙(지운 테스트마다 한 줄)과 다른 예외다. 이유는 플러그인째 사라져 테스트별로 찾을 일이 없어서다(**설계자 판단**, 사용자 확인 2026-12-05).
+  - 묶음 줄의 테스트 칸에는 폴더 경로(`plugins/plugin-audit/tests/`)와 구현 때 센 파일 개수를 쓴다.
 
 ## Approaches
 
@@ -105,7 +107,14 @@ next_phase: superpowers:writing-plans
 - `tools/plain-language/measure_output.py` — `DEVBREW_PLUGINS` 에서 뺀다.
 - `shared/README.md` 의 `python/` 행 — 「심볼릭 링크는 plugin-audit 의 containment 검사를 깬다」 는 이유가 사라진다. 물리 사본 배포는 그대로 두고, 그 이유 구절만 지운다. 물리 사본을 링크로 바꾸는 일은 이 PR 밖이다.
 - `docs/testing.md` 77행 — 예시 경로 `plugins/plugin-audit/tests/test_preamble_schema_parity.py` 를 지운다. 남는 예시 `shared/tests/test_charter_citations.sh` 하나로 둔다.
-- `docs/plugin-authoring.md` 50행 — 「검증 — `/plugin-audit:plugin-audit` …」 줄을 지운다.
+- `docs/plugin-authoring.md`
+  - 50행 — 「검증 — `/plugin-audit:plugin-audit` …」 줄을 지운다.
+  - 26행 — `reference: plugins/plugin-audit/agents/*.md` 는 본보기를 잃는다. `model` 키가 없는 남는 agent 경로로 바꾸거나, 그 구절을 지운다.
+  - 27행 — 「재량은 … agent(예: `smoke-probe`)에 한한다」 의 예가 사라진다. 남는 agent 가운데 사람이 읽는 출력만 내는 것이 있으면 그것으로 바꾸고, 없으면 예 괄호를 지운다.
+- `plugins/quality-gates/tests/test_agent_model_mutation.sh` — 스윕 변이 (1)의 유일한 대상이 `plugins/plugin-audit/agents/smoke-probe.md` 다. 원소 빼기로는 다룰 수 없다. 변이 대상을 남는 agent 하나로 옮긴다. per-agent 락 목록(`pairs`)에 없는 agent 를 고르면, 스윕만이 그 변이를 잡는다는 지금의 뜻이 그대로 남는다. 옮긴 뒤 「변이 전 스윕 GREEN · 변이 뒤 RED」 가 그대로인지 본다.
+- `plugins/quality-gates/tests/test_plain_readme.sh` 16행 — 「옛 제목이 없다」 부재 단언의 유일한 이유가 「plugin-audit 이 영어 제목만 읽는다」 였다. 그 이유가 사라진다.
+  - 15행의 양성 단언(`## Principles Instantiated` 가 있다)은 레포 규칙 이름이라 그대로 둔다.
+  - 16행은 지우고 다섯 칸 표에 올린다(판정: 지키던 이유가 사라짐). 남기려면 이유 글을 지금 꼴로 고친다. 어느 쪽인지는 구현자가 정하고 표에 적는다.
 
 ### 4. 참조 목록(구현 시작 때 다시 뽑는다)
 
@@ -134,14 +143,14 @@ next_phase: superpowers:writing-plans
 
 | 자리 | 확인할 동작 | 잡는 것 · 못 잡는 것 | 테스트 파일 |
 |---|---|---|---|
-| 남은 참조 grep | 「남기는 것」 밖 살아 있는 파일에 plugin-audit 와 그 별칭이 0건이다 | 별칭 목록에 없는 새 이름은 못 잡는다 · 일회성 검증이라 락으로 남기지 않는다 | 해당 없음 — 검증 계획의 명령 |
+| 남은 참조 grep | Non-goals 의 옛 기록 목록 밖 살아 있는 파일에 plugin-audit 와 그 별칭이 0건이다 | 별칭 목록에 없는 새 이름은 못 잡는다 · 일회성 검증이라 락으로 남기지 않는다 | 해당 없음 — 검증 계획의 명령 |
 | 대상이 줄어든 락 | 「사본 셋 → 둘」 · 「USER_ONLY 둘 → 하나」 따위 락이 남은 대상에서 여전히 RED 를 낸다 | 남은 대상 하나를 깨는 변이로 확인한다 · 변이를 안 건 락은 못 본다 | 3절에 든 파일들 |
 | 전체 스위트 | 머지 전 대조에서 이 PR 때문에 새로 깨진 것이 없다 | 기존 실패와 새 실패를 가른다 · 공허해진 락은 못 본다(위 행의 몫) | `bash tools/suite/run-all.sh` |
 
 ## Acceptance Criteria
 
 1. `plugins/plugin-audit/` 가 없고, `marketplace.json` 에 `plugin-audit` 항목이 없다.
-2. 「남기는 것」 밖의 추적 파일에서 `plugin-audit|plugin_audit|PLUGIN_AUDIT|plugin-auditor|audit-refuter|smoke-probe|audit-sandbox|audit-rt-|run_audit_codex|codex_audit_to_json|assemble-audit` 이 0건이다. 이 설계문서 · 계획 · `CHANGELOG.md` 지난 항목 · `docs/removed-tests.md` 와 2절 (다) 의 이력 주석은 예외다.
+2. 추적 파일에서 `plugin-audit|plugin_audit|PLUGIN_AUDIT|plugin-auditor|audit-refuter|smoke-probe|audit-sandbox|audit-rt-|run_audit_codex|codex_audit_to_json|assemble-audit` 이 0건이다. 예외는 Non-goals 의 옛 기록 목록과 이 PR 이 새로 쓰는 기록뿐이다 — `docs/archive/**` · `docs/superpowers/**`(이 설계문서와 계획 포함) · `docs/qg-intent-answers/**` · 각 플러그인 `CHANGELOG.md`(이 PR 이 quality-gates · spec-distill · project-init 에 새로 쓰는 항목 포함) · `docs/removed-tests.md` · 2절 (다) 의 이력 주석.
 3. 3절의 「뜻이 바뀌는 자리」 마다 남은 대상 하나를 깨는 변이가 해당 락을 RED 로 만든다(변이 기록을 PR 본문에 싣는다).
 4. quality-gates · spec-distill 의 판이 patch 로 하나씩 오르고 `CHANGELOG.md` 에 이 변경이 적혀 있다. project-init 은 설치본이 바뀌지 않으면 그대로다.
 5. 지우거나 줄인 확인의 다섯 칸 표가 사용자 승인을 받았고 PR 본문에 있다. `docs/removed-tests.md` 에 그 줄들이 있다.
@@ -158,5 +167,27 @@ next_phase: superpowers:writing-plans
 ## 구현자에게 남기는 것
 
 - 3절 각 자리의 정확한 고침 꼴(지울지, 남은 대상으로 옮길지). 원칙은 「확인이 지키던 동작이 남은 대상에도 있으면 옮기고, plugin-audit 만의 동작이면 지운다」 이다.
-- `docs/removed-tests.md` 줄의 묶음 단위(파일마다 한 줄이 기본).
+- 바깥 락에서 빠지는 단언의 `docs/removed-tests.md` 줄 묶음 단위(파일마다 한 줄이 기본). plugin-audit 테스트 폴더는 제약 절대로 한 줄이다.
 - 커밋 나누기. 다만 지우는 커밋은 표 승인 뒤에 만든다.
+
+## 결정 기록
+
+- D2.1 · r2 · adopt · 681ee3d5#r2.1 · "고친다 — 묶음 한 줄 + 이유 (권장)" — plugin-audit 테스트 40개를 지운 테스트 기록에 한 줄로 묶겠다고 했는데, 기록 파일의 규칙은 테스트마다 한 줄이다. 문서에는 이 결정의 근거도 「설계자 판단」 표시도 없다.
+- D3.2 · r3 · adopt · 89a93115#r3.1 · "고친다 — 예외를 비목표 목록으로 (권장)" — 검사에서 빼 주는 파일 목록이 세 곳에서 서로 달라서, 0건이어야 하는 수용 기준이 옛 기록 문서들 때문에 그대로는 통과할 수 없다.
+- docreview 계수 — spec-distill-59ec298a/2026-12-05-remove-plugin-audit-design-e81ee76d41222d52 r1: advice_new=1 · advice_repeat=0 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-12-05-remove-plugin-audit-design-e81ee76d41222d52 r2: advice_new=4 · advice_repeat=3 · mc_preexisting_new=1
+- docreview 계수 — spec-distill-59ec298a/2026-12-05-remove-plugin-audit-design-e81ee76d41222d52 r3: advice_new=4 · advice_repeat=1 · mc_preexisting_new=1
+
+### Deferred to plan
+
+| # | 항목 |
+|---|---|
+| fccf272b#r1.1 | 참고(ambiguity) #acceptance-criteria — 목표와 AC2 가 문서에 없는 「남기는 것」 절을 기준으로 삼고 있고, AC2 의 예외 목록이 비목표와 맞지 않아서, 글자 그대로 따르면 옛 기록을 고치거나 이번 변경의 CHANGELOG 항목을 지워야 합니다. — 고치면: 「남기는 것」 을 실제 절(비목표 첫 줄의 옛 기록 목록)을 가리키는 말로 바꿉니다. AC2 예외에 `docs/archive/**` · `docs/superpowers/**` · `docs/qg-intent-answers/**` 와 이번 변경의 CHANGELOG 새 항목을 더해 비목표·AC4 와 맞춥니다. Goals 의 같은 구절도 함께 고칩니다. |
+| 004e3d18#r2.1 | 참고(handoff_incomplete) #3-뜻이-바뀌는-자리 — 호출 표면 검사 스크립트에서 3절은 사용자 전용 목록만 다룬다. 진입 skill 목록의 plugin-audit 행과, 옛 이름을 잡는 정규식 속 plugin-audit 갈래를 어떻게 할지가 빠져 있다. |
+| 27a1e713#r2.1 | 참고(approaches_comparison) #approaches — 「있는 것 검토」 절이 없고, 「해당 없음 — 이유」 도 적혀 있지 않다. |
+| f7e40deb#r2.1 | 참고(ambiguity) #goals — 목표, 수용 기준, 테스트 표가 「남기는 것」 이라는 절을 가리키는데, 문서에 그런 절이 없다. 무엇이 예외인지 한 곳으로 정해지지 않는다. |
+| 2e6610eb#r2.1 | 참고(testing) #verification-plan — 남은 참조를 찾는 검사 패턴이 목표에 적은 별칭 `PA=` 와 plugin-audit 의 파일 이름들을 잡지 못한다. 이 패턴만 돌리면 그런 줄이 남아도 통과한다. |
+| 06c90b50#r3.1 | 참고(feasibility) #3-뜻이-바뀌는-자리 — quality-gates 의 규칙 검사 테스트에서 함께 지워야 하는 부재 단언 하나를 설계가 빠뜨렸다. 이 파일에서 바꿀 것을 셋으로 적었는데 실제로는 넷이다. |
+| 27622b4b#r3.1 | 참고(feasibility) #verification-plan — 남은 참조를 별칭 이름으로만 찾아서, 「넷」 「네 플러그인」 「세 사본」 「셋」 같은 개수 말로 남은 참조는 확인 단계에서 보이지 않는다. |
+| c698679d#r3.1 | 참고(feasibility) #구현자에게-남기는-것 — plugin-audit 테스트 폴더 40개를 「지킬 문장이 없다」 로 한 줄에 묶었는데, 그 안에 남는 플러그인들을 검사하던 확인이 하나 있다. |
+| 6db86db5#r3.1 | 참고(ambiguity) #구현자에게-남기는-것 — 이번에 고친 「구현자에게 남기는 것」 절의 기록 단위 줄이 두 가지로 읽히고, 제약 절과도 어긋난다. |
