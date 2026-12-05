@@ -1,5 +1,23 @@
 # Changelog
 
+## [12.5.0] — 2026-12-05
+
+호출 이름(`/spec-distill:epic-conductor` 등 slash 명령 · skill 이름)은 그대로다.
+
+### Added
+- 머지 준비 담당자 틀(`skills/epic-conductor/references/merge-prep.md`) — 에픽 PR 의 머지 준비(스위트 대조 · 통합 리뷰 · 리뷰 뒤 반영 · PR 본문)를 담당자 하나에게 맡기는 보내는 글과 결과 파일 꼴이다. 담당자는 통합 리뷰어를 부르기만 하고 파일은 쓰지 못하는 리뷰어가 본다.
+- `scripts/merge_prep.py fill` — 보내는 글을 틀로 채워 옮김 폴더에 쓴다. 채우지 못한 자리가 있으면 파일을 쓰지 않고 멈춘다.
+- `scripts/merge_prep.py check` — 담당자의 결과 파일을 원천(스위트 출력 · 브랜치 끝 · 기본 브랜치 · 리뷰어 원문)과 견준 뒤에만 받는다. 스위트 종료 코드 4 · 7 은 한 줄을 덧붙여 받고, 기본 브랜치가 옮겨졌거나 리뷰어 증거가 비면 받지 않는다.
+- `scripts/pr_confirm.py` — PR 전 확인이 쓰는 승인 기록(설계 승인 · 계획 검토 · 결정 기록의 들음 줄)을 한 곳에 모아 보인다. 읽기만 한다.
+- `shared/tests/test_version_bump_merge.sh` — 같은 판 번호로 올린 플러그인 변경이 합쳐지면서 조용히 겹치는 것을 잡는다.
+
+### Changed
+- 통합 리뷰어를 부르는 자리(걸음 5)가 머지 준비 틀을 거친다. 리더가 스스로 연 PR 은 틀의 「맡는 일 — 처음」 · 「통합 리뷰어」 절을 읽는다.
+- 걸음 5 · 6 지시서와 team 지시서가 머지 준비를 담당자에게 맡기고 결과 파일을 대조한 뒤 보이도록 바뀌었다.
+- `conductor_ledger.py audit` · `review-pack` 이 team 형식 로드맵에서 결과 파일의 판정을 싣는다.
+- 지휘 차례 파서(`conductor_toc.py`)가 `<SD>/skills/<skill>/references/*.md` 경로도 받는다.
+- 리더 역할 문서(`templates/team/role-leader.md`)에 「머지 준비는 담당자에게 맡기고 결과 파일을 산출물과 대조한 뒤 보인다.」 줄이 늘었다. 이미 깐 레포는 `docs/superpowers/roadmaps/leader/CLAUDE.md` 에 이 줄을 손으로 더한다.
+
 ## [12.2.0] — 2026-12-03
 
 호출 이름(`/spec-distill:epic-conductor` 등 slash 명령 · skill 이름)은 그대로다.
