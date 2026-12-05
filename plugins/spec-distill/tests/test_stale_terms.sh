@@ -413,16 +413,22 @@ ac9_files=(
 )
 for f in "${ac9_files[@]}"; do
   rel="${f#"$SD"/}"
-  scan -nIF -- '자동 압축이 끼어들' "$f"
+  scan -nIF -- '자동 압축' "$f"
   if [[ $SCAN_RC -ge 2 ]]; then
     no "V15/AC9: '${rel}' 검사가 실행되지 않았다 — grep 자체 실패(exit=$SCAN_RC):"; printf '%s\n' "$SCAN_OUT"
   elif [[ $SCAN_RC -eq 0 ]]; then
-    no "V15/AC9: '${rel}' 에 '자동 압축이 끼어들' 잔존:"; printf '%s\n' "$SCAN_OUT"
+    no "V15/AC9: '${rel}' 에 '자동 압축' 잔존:"; printf '%s\n' "$SCAN_OUT"
   else
-    ok "V15/AC9: '${rel}' 에 '자동 압축이 끼어들' 0건"
+    ok "V15/AC9: '${rel}' 에 '자동 압축' 0건"
   fi
   grep -qF -- '문서보다 이 대화에 기대 돌 수 있다' "$f" \
     && ok "V15/AC9 양성 짝: '${rel}' 에 「문서보다 이 대화에 기대 돌 수 있다」" \
     || no "V15/AC9 양성 짝: '${rel}' 에 「문서보다 이 대화에 기대 돌 수 있다」 가 없다 — 내줌 문구가 사라졌다"
 done
+# 하나짜리 brief 의 brainstorming 선택지는 「brief 보다」 로 쓴다 — 같은 파일의 로드맵 선택지가 위 양성 짝을 대신 채우지 않게 그 선택지 줄에서 따로 잰다.
+bs_opt="$(grep -F 'label: "확정하고 이어서 brainstorming (권장)"' "$SD/skills/context-build/references/finishing.md")"
+[[ -n "$bs_opt" ]] && ok "V15/AC9(양성 대조): 하나짜리 brief 의 brainstorming 선택지 줄을 떴다" || no "V15/AC9: 하나짜리 brief 의 brainstorming 선택지 줄이 없다"
+grep -qF -- '내줌: brainstorming 이 brief 보다 이 대화에 기대 돌 수 있다' <<<"$bs_opt" \
+  && ok "V15/AC9 양성 짝: brainstorming 선택지의 내줌이 「brief 보다 이 대화에 기대 돌 수 있다」" \
+  || no "V15/AC9 양성 짝: brainstorming 선택지의 내줌 문구가 바뀌었다 — 압축 문구로 돌아갔는지 본다"
 finish

@@ -119,9 +119,10 @@ for lit in 'seed(<seed 절대경로>)는 모델이 줄인 글이다 — 사용�
            '원자료(framing 기록 파일)를 찾지 못했다(<사유>) — seed 만 넘긴다' \
            '`원자료(framing 기록 파일)를 찾지 못했다 — <사유>. 다음 단계에는 seed 만 넘긴다`' \
            '판결 줄이 없다(종료 코드 <n>)' 'raw_source.py" locate --seed "$SEED_ABS" ||' \
-           '한 줄을 보인 뒤 같은 턴에 부른다'; do
+           '한 줄을 보인다 — 부르는 때는 FOUND 와 같다(「이어서」 면 handoff 직전 커밋 뒤 같은 턴에 부르고, 기타 칸 「/new 후」 면 두 줄을 노출하고 턴을 끝낸다 · 「수정 필요」 · 「멈춤」 이면 부르지 않는다)'; do
   assert_contains "$CALL" "$lit" "AC22: «${lit}»"
 done
+assert_not_contains "$CALL" '한 줄을 보인 뒤 같은 턴에 부른다' "AC22: 원자료를 못 찾은 갈래가 고른 선택지와 무관하게 부르지 않는다(양성 짝: 위 「부르는 때는 FOUND 와 같다」 단언)"
 assert_not_contains "$CALL" 'seed 전문을 그 skill 의 사용자 원문(첫 요청 — 인터뷰의 S1 과 같은 자리)으로 삼아 원문 그대로 입력으로 삼는다' "AC22: 옛 운반 문장이 없다"
 assert_not_contains "$CALL" '다음 세션 줄을 노출하지 않는다' "AC22: 찾지 못해도 멈추지 않는다"
 # 펜스를 언제 도는가 — 게이트를 보이기 전에 한 번, 그 판결 줄이 게이트 앞 글의 줄 · 질문의 경고 줄을 함께 정한다.

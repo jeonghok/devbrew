@@ -299,4 +299,10 @@ else no "AC39: 위험 번호 검사의 자리가 틀렸다(게이트 ${GATE_N:-�
 assert_contains "$SA" '8. **위험 번호 검사 — 「나눈다」 를 고른 결과물만, 커밋 전에.**' "AC39: 위험 번호 검사는 Step A 의 걸음 8"
 assert_contains "$(flat "$FIN")" '그다음 Step A 의 3 · 4 · 7 · 8 을 다시 돈 뒤 Step A.5 로 돌아간다(8 은 「나눈다」 를 고른 결과물만)' "AC39: 되묻기 갈래가 위험 번호 검사도 다시 돈다"
 assert_not_contains "$FINT" '8 은 로드맵이 있을 때만' "AC39: 옛 「8 은 로드맵이 있을 때만」 이 없다(양성 짝: 위 단언)"
+# 넘김 지시 파일 읽기 조건 — 같은 턴에 이어 가는 권장 갈래(「확정하고 이어서 …」)도 이 세션이 읽는다
+BHREAD="$(grep -F '둘째 줄(`brief-handoff.md`)은' "$SKI")"
+[ -n "$BHREAD" ] && ok "넘김 읽기(양성 대조): SKILL 의 읽기 조건 줄을 떴다" || no "넘김 읽기: SKILL 의 읽기 조건 줄이 없다"
+assert_contains "$BHREAD" '끝 질문에서 「확정하고 이어서 …」 를 골랐거나' "넘김 읽기: 권장 갈래에서도 이 세션이 brief-handoff.md 를 읽는다"
+assert_contains "$BHREAD" '기타 칸 「/new 후」 · 「brief만 종료」 면 다음 세션이 읽는다' "넘김 읽기: 다음 세션이 읽는 갈래를 이름으로 든다"
+assert_not_contains "$BHREAD" '지시를 따를 때만 읽는다' "넘김 읽기: 「여기서 계속」 만 덮던 옛 조건이 없다(양성 짝: 위 두 단언)"
 finish
