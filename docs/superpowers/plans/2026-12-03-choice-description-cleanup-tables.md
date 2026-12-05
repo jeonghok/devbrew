@@ -998,6 +998,7 @@ ask-sites.tsv 의 맡은 행(13–15 · 32 · 52–80 · 87–105 · 184–187)�
 | plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh:186 | 「멈출 때의 선택: 「멈추기」 설명이 얻음 · 내줌이다」 | 「「멈추기」: 얻음: …다시 부를 수 있다 · 내줌: …비평되지 않는다.」 | 줄이기 | 설명 글자 대신 이름만 문다 — `assert_contains "$(cat "$S")" '**멈추기**' "멈출 때의 선택: 「멈추기」 선택지"`(skill 118행 이름). 이 파일에서 「멈추기」 이름을 잡는 다른 단언이 없어 이름 확인을 남긴다. 직후 187(안내 줄을 가리키지 않는다)는 설명 글자 유무와 무관한 부재 락이라 두되, 양의 짝(186)은 이름 확인으로 바뀐다(「계획이 정한 판정」) | 아니오 |
 | plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh:207 | 「E3 비평자 수 선택지(기본 1명 권장)」 | `「1명 (권장)」 · 「2명」 · 「3명」` | 줄이기 | `'「1명」 · 「2명」 · 「3명」'` · 메시지 「E3 비평자 수 선택지(차례 1 · 2 · 3명)」 — 이름과 차례는 그대로 | 아니오 |
 | plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh:74 · 89 | 「ORDERING LOCK」 주석의 「첫 자리」 | 스크립트 이름이 본문에 처음 나오는 줄을 뜻한다(질문 선택지 자리가 아니다) | 두다 | 같은 글자를 다른 뜻으로 쓴다. 그대로 | 아니오 |
+| plugins/quality-gates/tests/test_lowered_gate_wiring.sh:64 | 「게이트: 그대로 둔다」 | qg SKILL 4.5(QP:798) 의 `{label: "그대로 둔다", description: "이 묶음의 지적을 낮춘 대로 둔다."}` | 줄이기 | `{label: "그대로 둔다"}` — 선택지 이름만 문다(설명은 이 표가 지운다). 승인: 2026-12-05 — 구현 물음 1 의 답 「지금 고친 대로 둔다」 | 아니오 |
 | plugins/quality-gates/tests/test_lowered_gate_wiring.sh:73 | 「게이트: 다시 묻는 질문의 선택지 셋 · 추천 없음」 | qg SKILL 4.5 의 「셋이고 추천을 달지 않는다」 | 두다 | 「추천을 달지 않는다 — <이유>」 22줄은 그대로다(D20). 이 파일은 grep 패턴에 안 걸려 처음 나온 곳이지만 같은 글자를 그대로 두는 확인이다 | 아니오 |
 | plugins/quality-gates/tests/test_agent_frontmatter_keys.sh:143 | 주석 「sys.path 첫 자리」 | 파이썬 경로 첫 자리 | 두다 | 다른 뜻(검색 경로). 그대로 | 아니오 |
 | plugins/quality-gates/tests/test_agent_tools_lock_mutation.sh:312 | 주석 「sys.path 첫 자리」 | 같다 | 두다 | 그대로 | 아니오 |
@@ -1010,6 +1011,8 @@ ask-sites.tsv 의 맡은 행(13–15 · 32 · 52–80 · 87–105 · 184–187)�
 | plugins/plugin-audit/tests/test_skill_orchestration.py:120 | `test_scope_and_disclosure_announce_axes_and_scale` — 필요 글자 첫 항목 | 「여섯 축 전부 (권장)」 | 줄이기 | `"「여섯 축 전부」"`. 같은 튜플의 「축 골라서」 · 「중단」 · 「감사자 6 · 반박 최대 6」 · 「상한 없음」 · 「심층검증」 · 「지출 승인을 묻지 않는다」 등은 그대로다 | 아니오 |
 | plugins/plugin-audit/tests/test_skill_orchestration.py:124 | 같은 튜플 — 「「여섯 축 전부」: 얻음: 여섯 축을 모두 감사해 빠진 축이 없다 · 내줌: 감사자 6 · 반박 최대 6」 | 선택지 설명 문장 | 줄이기 | 이 항목을 튜플에서 뺀다. 규모 사실 「감사자 6 · 반박 최대 6」 은 121 항목이 이미 문다(겹침 상대를 열어 봤다) | 아니오 |
 | plugins/plugin-audit/tests/test_skill_orchestration.py:125 | 같은 튜플 — 「「축 골라서」: 얻음: 고른 축만 감사해 축마다 감사자 1 · 반박 최대 1」 | 선택지 설명 문장 | 줄이기 | 이 항목을 튜플에서 뺀다. 「감사자 k · 반박 최대 k · codex 감사 k회」(126)가 규모를 계속 문다 | 아니오 |
+| plugins/plugin-audit/tests/test_skill_orchestration.py:121 | 같은 튜플 — 「감사자 6 · 반박 최대 6」 | PA:68 「여섯 축 전부」 설명에만 있던 글자(120 행의 「그대로」 · 124 행의 「121 항목이 문다」 는 같은 글자라 맞지 않았다) | 지우기 | 이 항목을 튜플에서 뺀다. 규모는 「감사자 k · 반박 최대 k · codex 감사 k회」 · 「상한 없음」 항목이 계속 문다. 승인: 2026-12-05 — 구현 물음 1 의 답 「지금 고친 대로 둔다」 | 아니오 |
+| plugins/plugin-audit/tests/test_skill_orchestration.py:122 | 같은 튜플 — 「아무것도 띄우지 않고 실행 디렉토리도 만들지 않는다」 | PA:68 「중단」 설명에만 있던 글자 | 지우기 | 이 항목을 튜플에서 뺀다. 같은 사실은 79 행 케이스의 「「중단」이면 종료한다 — 실행 디렉토리를 만들지 않는다」 가 계속 문다. 승인: 2026-12-05 — 구현 물음 1 의 답 「지금 고친 대로 둔다」 | 아니오 |
 
 ### plugins/project-init/tests/test_command_contract.py
 
