@@ -9,9 +9,10 @@
 - 문서 리뷰 엔진의 질문 글(`docreview_ask.py` · `docreview_state.py`)과 seed 편집 화면 글에서 박힌 설명과 추천 꼬리를 걷는다.
 
 ### Removed
+- 사용자가 정한 재건이라 이 절은 기다리는 기간 없이 지운다.
 - 공통 지침(`references/plain-language.md`, 공통 원본의 링크)의 「얻음: … · 내줌: …」 꼴 규칙과 추천한 선택지를 첫 자리에 두고 라벨 끝에 「(권장)」 을 달라는 규칙을 지운다.
 - 문서 리뷰 질문 재료의 고정 설명 · 「적용하지 않음」 고정 얻음 문구 · 승인 선택지 고정 설명 줄(`docreview_ask.py` · `docreview_state.py`)과 리뷰 지침(`reviewing-document.md`)의 「(권장)」 라벨 지시를 지운다.
-- seed 편집 화면 선택지 설명의 얻음 · 내줌 표지(`scripts/seed_edit_screen.py`)을 지운다. 사용자가 정한 재건이라 기다리는 기간 없이 지운다.
+- seed 편집 화면 선택지 설명의 얻음 · 내줌 표지(`scripts/seed_edit_screen.py`)를 지운다.
 
 ## [12.1.1] — 2026-12-03
 
