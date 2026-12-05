@@ -36,7 +36,7 @@
 ### 걸음에 달리지 않은 지시서
 
 - 끊기 좋은 자리(설계가 승인되어 계획 담당자를 보낸 직후 · 계획 확인이 끝나 구현 담당자를 보낸 직후 · 머지 준비 담당자를 보낸 직후 · 에픽 PR 이 머지되어 걸음 6 을 마친 직후 · 오래 쉬었다 돌아온 첫 턴)에서 — `<SD>/references/conducting-resume.md`
-- 머지 준비 담당자에게 보내는 글의 틀 — 리더는 읽지 않고 `merge_prep.py fill` 이 이 틀로 보내는 글을 쓴다. 리더가 스스로 연 PR 에서 통합 리뷰어를 직접 부를 때만 그 `## 통합 리뷰어` 절을 읽는다 — `<SD>/skills/epic-conductor/references/merge-prep.md`
+- 머지 준비 담당자에게 보내는 글의 틀 — 에픽 PR 에서는 리더가 읽지 않고 `merge_prep.py fill` 이 이 틀로 보내는 글을 쓴다. 리더가 스스로 연 PR 에서는 그 `## 맡는 일 — 처음` 과 `## 통합 리뷰어` 절을 읽는다 — `<SD>/skills/epic-conductor/references/merge-prep.md`
 - 로드맵 머리말이 `layout: team` 일 때만 — `<SD>/references/conducting-team.md`
 
 ### 알림

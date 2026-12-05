@@ -861,7 +861,7 @@ def step6_recheck_problems(text: str):
     bad = []
     if "다시 대조" not in text:
         bad.append("다시 대조 없음")
-    if "기본 브랜치를 merge 하고 스위트 대조를 다시 돈다" in text:
+    if any("기본 브랜치를 %s 스위트 대조를 다시 돈다" % verb in text for verb in ("merge 하고", "합치고")):
         bad.append("옛 재대조 문장")
     return bad
 
@@ -886,6 +886,21 @@ class DocLocks(unittest.TestCase):
         self.assertEqual(step6_recheck_problems(text), [])
         old = "머지를 확인하면(상태 계산의 「머지됨」) 열린 에픽 브랜치마다 기본 브랜치를 merge 하고 스위트 대조를 다시 돈다."
         self.assertEqual(step6_recheck_problems(text + "\n" + old), ["옛 재대조 문장"])   # 양성 짝 — 옛 문장을 잡는다
+        variant = "머지를 확인하면 열린 에픽 브랜치마다 기본 브랜치를 합치고 스위트 대조를 다시 돈다."
+        self.assertEqual(step6_recheck_problems(text + "\n" + variant), ["옛 재대조 문장"])   # 양성 짝 — 「합치고」 꼴도 잡는다
+
+    def test_step5_mismatch_goes_back_to_worker(self):
+        self.assertTrue("첫 어긋남 줄" in doc("references/conducting-step-5.md"))
+
+    def test_step5_leader_opened_pr_not_sent_by_default(self):
+        self.assertTrue("기본으로 보내지 않는다" in doc("references/conducting-step-5.md"))
+
+    def test_leader_opened_pr_reads_first_block(self):
+        head = doc("skills/epic-conductor/references/merge-prep.md").split("\n## ")[0]
+        toc = [ln for ln in doc("references/conducting.md").split("\n") if "merge-prep.md" in ln]
+        self.assertEqual(len(toc), 1, toc)
+        for where, text in (("틀 머리", head), ("차례 줄", toc[0])):
+            self.assertTrue("맡는 일 — 처음" in text, where)
 
     def test_role_docs_have_merge_prep_line(self):
         line = "- 머지 준비는 담당자에게 맡기고 결과 파일을 산출물과 대조한 뒤 보인다."
