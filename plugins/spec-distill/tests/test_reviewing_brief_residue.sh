@@ -630,6 +630,20 @@ bnd="$(python3 "$RPR/scripts/docreview_state.py" state-dir-for --root "$rs_root"
   && ok "RS(recorded): framing 기록을 찾으면 펜스가 조립기에 넘겨 번들에 <<<RAW-SOURCE>>> 블록이 실린다" \
   || no "RS(recorded): rc=$rc · 번들 $(state_of "$bnd") — $(head -c 300 "$SCRATCH/rb45rsrc.alone.err" 2>/dev/null)"
 
+# RS(판결 없음) — 상태 파일을 UTF-8 로 읽지 못하면 raw_source.py 가 판결 줄 없이 rc 2 로 끝난다. 펜스는 직전 라운드
+# 번들을 치우고 그 사실을 알린 뒤 rc 1 로 멈춘다 — 번들을 조립하지 않는다. 스크립트는 레포의 것 그대로다.
+m="$(rs_repo "$SCRATCH/rs-nov" recorded)"; rsb="$(rs_kv brief "$m")"; rsa="$(rs_kv audit "$m")"; rss="$(rs_kv state "$m")"
+printf '\377\376' > "$rss"
+mkdir -p "$SCRATCH/rb46rsnv"
+rs_root="$(cd "$SCRATCH/rb46rsnv" && python3 "$RPR/scripts/state_path.py" state-root-for "$rsb")"
+bnd="$(python3 "$RPR/scripts/docreview_state.py" state-dir-for --root "$rs_root" --doc "$rsb")/brief-bundle.md"
+mkdir -p "$(dirname "$bnd")"; printf 'bundle from the previous round\n' > "$bnd"
+rc=0; alone rb46rsnv "$BUNDLE_BLK" "$RPR" PAYLOAD="$rsb" AUDIT="$rsa" || rc=$?
+rs_last="$(tail -n 1 "$SCRATCH/rb46rsnv.alone.err" 2>/dev/null)"
+{ [ "$rc" = "1" ] && [ ! -e "$bnd" ] \
+    && [ "$rs_last" = "[spec-distill] 원자료 판결을 받지 못했다(rc 2) — 이 라운드를 시작하지 않는다(record 후 Step B)." ]; } \
+  && ok "RS(판결 없음): 판결 줄을 받지 못하면 직전 번들을 치우고 알린 뒤 rc 1 로 멈춘다 — 그 알림이 마지막 줄이다" \
+  || no "RS(판결 없음): rc=$rc · 번들 $(state_of "$bnd") · 마지막 줄: $rs_last"
 # RS 문면 — vc_rc 표의 두 행과 「원자료 블록」 문단. 표시 위반 행의 두 갈래는 그 한 줄 안에서 문다 —
 # 비슷한 문장이 first_cell 행에도 있어 파일 전체에서 찾으면 한 행이 갈래를 잃어도 통과한다.
 fc_row_ok() {   # fc_row_ok <SKILL 사본> — first_cell 행이 하나뿐이고 그 한 줄 안에 차단과 따로 부른 리뷰의 갈래가 다 있는가(갈래 문장이 행의 끝이다)
