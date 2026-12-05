@@ -599,6 +599,7 @@ class CheckTests(CheckRepo):
         other.write_text("내용\n", encoding="utf-8")
         outside = self.t / "merge-prep-pr7-review-2.md"
         outside.write_text("밖의 파일\n", encoding="utf-8")
+        (self.report / outside.name).write_text("보고 폴더 안의 같은 이름\n", encoding="utf-8")   # 같은 이름이 안에도 있어도 밖의 경로는 받지 않는다
         other_pr = self.report / "merge-prep-pr8-review-1.md"
         other_pr.write_text("다른 PR\n", encoding="utf-8")
         for label, path in (("임의 파일", "/etc/hosts"), ("다른 PR 의 원문", str(other_pr)), ("결과 파일 자신", str(self.result)), ("이름이 다른 파일", str(other)),
