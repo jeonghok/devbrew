@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/** shared/** CLAUDE.md README.md docs/philosophy/** docs/plugin-authoring.md docs/git-workflow/** .claude-plugin/marketplace.json
+# guards: plugins/** shared/** CLAUDE.md README.md docs/plugin-authoring.md docs/git-workflow/** .claude-plugin/marketplace.json
 #
 # 호출 표면 정합 락의 집행과 이빨.
 #  1부 합성 리포 — 양성 대조 GREEN · 축 A~I 변이마다 RED + 그 축의 태그 · 음성 대조 GREEN
