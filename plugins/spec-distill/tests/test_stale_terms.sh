@@ -379,7 +379,6 @@ compact_terms=(
   '/compact'
   '압축 게이트'
   'cross-compact'
-  'conducting-resume'
   '넷 대신'
   '네 옵션'
   '옵션 넷'

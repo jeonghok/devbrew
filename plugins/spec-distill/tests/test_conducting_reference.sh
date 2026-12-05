@@ -424,6 +424,12 @@ for s in $(grep -ohE 'spec-distill:[a-z][a-z-]*' "$CDALL" "$SD/references/epic-h
 done
 [ "$n" -ge 1 ] && ok "skill 이름을 ${n}개 읽었다" || no "skill 이름을 하나도 못 읽었다 — 위 검사가 공허하다"
 
+# 환경 때문에 기본값을 지키지 못할 때 — 지휘 순환 첫 문단이 풀 길 찾기와 알림을 시킨다
+FIRSTP="$(awk '$0=="## 지휘 순환"{f=1;next} f&&NF{p=1} f&&p&&!NF{exit} f&&p' "$TOC")"
+for lit in '스스로 풀 길을 먼저 찾고' '그 응답에서 무엇이 막혔는지 사용자에게 알린다'; do
+  assert_contains "$FIRSTP" "$lit" "지휘 순환 첫 문단: $lit"
+done
+
 # 고아 방지 — 재분해 6 이 손 절차를 가리킨다.
 assert_file_grep "$RED" '\$\{CLAUDE_PLUGIN_ROOT\}/references/conducting-manual\.md' "재분해 6 이 손 절차 파일을 가리킨다"
 finish

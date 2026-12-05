@@ -38,6 +38,7 @@ for lit in '한 번에 한 에픽씩' '다른 세션을 열라는 줄을 주지 
            '`git -C <에픽 worktree> switch --detach` 로 그 브랜치를 놓는다' '깨끗하지 않으면 보내지 않고 보인다' \
            'agent 가 쓴 worktree 를 `## 자원` 의 그 에픽 worktree 로 바꿔 적고' '그 브랜치를 체크아웃한 worktree 가 둘 이상이면 쓰지 않고 멈춰 보인다' \
            '놓은 옛 worktree 에서는 커밋하지 않는다' '`ledger add --section "쌓인 기록"` 으로 쌓았다가 돌아온 뒤 `ledger flush` 로 옮기고'; do once 3 "$lit"; done
+once 3 '세션이 격리된 worktree 안이어서 그 경로에 만드는 것이 거절되면 자기 worktree 안쪽에 만든다 — 위 명령이 낸 경로에서 메인 체크아웃 꼭대기를 자기 worktree 꼭대기로 바꾼 경로다'
 for old in '절별 승인' '이 턴에는 계획 agent 를 띄우지 않는다' '턴을 끝낸다' '「여기서 계속」'; do
   assert_not_contains "$(step 3)" "$old" "걸음 3: 옛 문장 「${old}」 이 없다(양성 짝: 승인 질문 하나 · 같은 턴 계획 agent)"
 done
@@ -138,6 +139,31 @@ done
 assert_not_contains "$LOOP" '### /compact 시점' "지휘 순환: 「/compact 시점」 절이 없다"
 assert_not_contains "$LOOP" '/compact' "지휘 순환: 압축을 권하는 말이 없다(양성 짝: 아래 회복 규칙)"
 assert_contains "$(cat "$(cd_files all | head -1)")" '압축이나 비우기 뒤에는 읽은 것으로 치지 않는다' "지휘 차례: 압축 · 비우기 뒤 회복 규칙은 남는다(AC7)"
+COMPACT="$(printf '%s\n' "$LOOP" | awk '$0=="### 끊고 잇기"{f=1;next} f&&/^### /{exit} f')"
+assert_not_contains "$COMPACT" '/compact' "끊고 잇기: \`/compact\` 를 권하지 않는다(양성 짝: 아래 \`/clear\` 두 줄)"
+assert_contains "$COMPACT" '`/clear` 와 `/spec-distill:epic-conductor <로드맵>`' "끊고 잇기: 두 줄은 \`/clear\` 와 지휘자 한 줄"
+assert_not_contains "$COMPACT" '#### 이어서 해야 할 때 — 압축' "끊고 잇기: 압축 길 절이 없다"
+# 끊고 잇기(설계 §3.1 · §3.3 · §3.4) — 비우기는 사용자만 · 다섯 자리 밖에서는 두 줄 없음 · 기다리는 것을 말함 · 지난 시간 보기가 먼저
+for lit in '비우기 · 압축은 사용자만 한다' '이 다섯 자리 밖에서는 두 줄을 주지 않는다.' '담당자나 돌고 있는 일을 기다리는 중이면 무엇을 기다리는지를 말한다.' '표지 다시 잡기보다 먼저'; do
+  assert_contains "$COMPACT" "$lit" "끊고 잇기: 「${lit}」"
+done
+assert_contains "$(cat "$CD")" '표지 다시 잡기보다 먼저' "차례: 돌아온 첫 턴은 지난 시간 보기가 표지 다시 잡기보다 먼저"
+cut_order() {  # cut_order <글> — 자리 글 쓰기 → 표지 풀기 → `/clear` 의 첫 자리가 이 차례면 yes
+  PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
+t = sys.argv[1]
+ix = [t.find(k) for k in ("conductor_note.py write", "ledger release", "/clear")]
+print("yes" if min(ix) >= 0 and ix == sorted(ix) else "no")' "$1"
+}
+assert_eq "$(cut_order "$COMPACT")" "yes" "끊고 잇기: 자리 글 쓰기 → 표지 풀기 → 두 줄(\`/clear\`) 차례"
+assert_eq "$(cut_order '`/clear` 를 준다. ledger release 로 푼다. conductor_note.py write 로 쓴다.')" "no" "양성 대조: 두 줄을 먼저 주면 no"
+assert_eq "$(cut_order 'conductor_note.py write 로 쓴다. ledger release 로 푼다. `/clear` 를 준다.')" "yes" "양성 짝: 쓰기 → 풀기 → 두 줄이면 yes"
+RESUME_LINE="$(awk '$0=="### 걸음에 달리지 않은 지시서"{f=1;next} f&&/^#/{exit} f' "$CD" | grep -F 'conducting-resume.md' || true)"
+assert_eq "$(printf '%s' "$RESUME_LINE" | grep -c . || true)" "1" "차례: 끊고 잇기 지시서 줄이 하나"
+for lit in '계획 담당자를 보낸 직후' '구현 담당자를 보낸 직후' '머지 준비 담당자를 보낸 직후' '걸음 6 을 마친 직후' '돌아온 첫 턴'; do
+  assert_contains "$RESUME_LINE" "$lit" "차례: 끊고 잇기 줄이 끊기 좋은 자리 「${lit}」 를 든다"
+done
+assert_eq "${RESUME_LINE##* — }" '`<SD>/references/conducting-resume.md`' "차례: 끊고 잇기 줄의 마지막 ' — ' 뒤가 지시서 경로다"
+assert_eq "$(cd_resume_file | sed 's#.*/plugins/spec-distill/##')" "references/conducting-resume.md" "차례 파서(files --kind extra)가 끊고 잇기 지시서 경로를 낸다"
 ALERT="$(printf '%s\n' "$LOOP" | awk '$0=="### 알림"{f=1;next} f&&/^### /{exit} f')"
 assert_contains "$ALERT" '멈췄을 때와 모두 끝났거나 더 갈 일이 없을 때만' "알림: 두 경우만"
 # 순서: 옮겨 간 뒤 root= 확인이 spec-review 부르기보다 먼저(같은 문장 안)
@@ -190,7 +216,10 @@ assert_contains "$HAND" '--section "살아 있는 agent"' "손 절차 3: 보낸 
 assert_contains "$(step 3)" '--section "살아 있는 agent"' "걸음 3: 보낸 뒤 살아 있는 agent 에 적는다"
 assert_contains "$(step 1)" '「spec 승인됨(…) · 계획 없음」' "걸음 1: 승인됐고 계획이 없는 에픽에 계획 agent 를 보낸다"
 assert_not_contains "$(step 3)" '압축을 권하고' "걸음 3: 보낸 뒤 압축을 권하지 않는다"
-assert_contains "$(step 3)" '보낸 뒤 같은 턴에 다음 에픽의 설계로 간다' "걸음 3: 보낸 뒤 같은 턴에 다음 에픽의 설계로 간다(양성 짝)"
+assert_not_contains "$(step 3)" '압축 길' "걸음 3: 지시서의 압축 길을 가리키지 않는다(양성 짝: 아래 비우기 문장)"
+assert_contains "$(step 3)" '보낸 뒤는 끊기 좋은 자리다 — 준비된 다음 에픽이 없으면 `<SD>/references/conducting-resume.md` 대로 비우기를 권하고, 아니면 같은 턴에 다음 에픽의 설계로 간다' "걸음 3: 보낸 뒤 준비된 다음 에픽이 없으면 비우기를 권하고 있으면 같은 턴에 다음 설계로(설계 §3.3 · 사용자 2026-11-29)"
+assert_contains "$(step 3)" '끊기 좋은 자리에서는 이 터미널의 `/clear` 와 지휘자를 부르는 한 줄을' "걸음 3: 끊기 좋은 자리에서 주는 줄은 이 터미널의 \`/clear\` 와 지휘자 한 줄(설계 §3.3)"
+assert_not_contains "$(step 3)" '`/compact` 뒤 이어 갈 줄만 준다' "걸음 3: \`/compact\` 만 주던 옛 구절이 없다(양성 짝: 바로 위 \`/clear\` 줄)"
 once 5 '바탕 브랜치를 지우면 위 PR 이 닫히고 다시 열 수 없다'
 assert_contains "$(step 5)" '`<SD>/references/conducting-step-6.md` 의 충돌 처리' "걸음 5: 충돌 처리는 걸음 6 지시서를 가리킨다"
 assert_contains "$(step 6)" '--section "쌓인 기록" --where' "걸음 6: PR 본문에 실은 쌓인 기록을 뺀다"
@@ -231,6 +260,11 @@ assert_eq "$(unknown_ledger_cmds 'ledger nosuchcmd')" "nosuchcmd" "양성 대조
 once 1 '돌고 있는 담당자의 원천은 둘이다 — 하니스 agent 목록과 hc 의 내 자식(`hc ls` 에서 `parent` 가 내 주소인 것)'
 once 1 '끝난 세션은 스스로 닫히지 않고 「살아 있음 · 끝남」 으로 남는다'
 once 1 '내 자식인데 표에 없는 터미널은 무엇인지 보고 닫거나 표에 올린다'
+SENT_NEXT='머지 앞 리뷰에 매인 줄(qg 담당자 · 돌려보낸 구현 담당자)은 다시 보내지 않고 `qg_review_state.py next` 의 할 일대로 한다.'
+SENT_OTHER='맞추기가 「다른 터미널의 리더가 띄운 담당자」 로 낸 줄의 담당자도 살아 있는 담당자로 넘긴다.'
+once 1 "$SENT_NEXT"
+once 1 "$SENT_OTHER"
+assert_eq "$(cd_resume_file | xargs cat | grep -oF -- "$SENT_NEXT" | wc -l | tr -d ' ')" "1" "끊고 잇기: 비운 뒤 견줄 줄 문장 끝에 「머지 앞 리뷰에 매인 줄은 next 의 할 일대로」 가 한 번"
 once 3 'hc 가 있으면 계획 · 구현 담당자는 따로 띄운 세션으로 보낸다 — `conductor-dispatch.md` 의 `## 세션 담당자`'
 once 4 '결과 파일을 읽는다 → 지금 걸음 4 의 처리(판정 · 수용 기준 보고 거두기)를 그 파일로 한다 → 사용자 말 파일을 읽고 아직 옮기지 않은 글을 결정 줄로 옮긴다 → 세션을 닫는다(`hc kill` → `hc rm`) → 표에서 그 줄을 뺀다 → 내가 띄운 살아 있는 터미널 가운데 표에 없는 것이 0 인지 본다'
 once 4 '띄운 직후의 기다리기(`hc wait`)는 첫 턴이 시작되기 전에 `idle` 로 돌아올 수 있으니 끝으로 읽지 않는다'

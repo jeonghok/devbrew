@@ -120,17 +120,15 @@ spec-distill 이 사용자에게 `/compact` 를 치라고 권하는 자리를 �
 - **「①/② 의 정지 요건」 불릿** — 기타 칸 「`/new` 후」 로 두 줄을 노출한 자리에만 선다고 적는다. 「`### 미커밋 확인`」 의 「압축 게이트에서는 진행을 막지 않는다」 를 지운다.
 - **지우는 표의 ③ · ④ 행과 번호 가리킴** — ③ 행의 동작(수정 · `check-intent` · 다음 라운드 전에 원장 열기(`ledger-open`)를 다시 돈다 — 끝맺음 펜스가 표지를 풀었다)과 로드맵 에픽의 후속 질문(「지적대로 고치기」 · 「이 에픽 다시 설계」 · 「로드맵 다시 잡기」 · 「직접 편집」)을 「수정 필요」 서술로 옮긴다. 「③ 의 갈래와 로드맵 에픽」 머리, 「「수정 필요」 는 아래 ③ 의 후속 갈래 그대로, 「멈춤」 은 ④ 다」, 「③ 이면 수정 · …」 처럼 번호를 가리키는 자리를 「수정 필요」 · 「멈춤」 이름으로 바꾼다. 같은 번호를 가리키는 바깥 자리도 함께 바꾼다: `references/redecompose.md`(「spec-review 게이트 ③」) · `references/epic-handoff.md`(「게이트 ③ 에서」) · `README.md`(「게이트 ③」) · `scripts/spec_review_bundle.py` 가 사용자에게 내는 글(「③ 수정 필요를 고르고」 → 「「수정 필요」를 고르고」). 이 글자를 무는 테스트(예: `test_decompose_surface.sh` · `test_entry_guidance.sh`)는 계획이 `③` 으로 찾아 함께 고친다.
 
-### 5. 지휘자 (`references/conducting-manual.md` · `references/conducting-resume.md` · 이 둘을 가리키는 차례)
+### 5. 지휘자 (`references/conducting-manual.md` · `references/conducting-resume.md` · `references/conducting-step-3.md`)
 
 - `conducting-manual.md` 의 「**/compact.**」 문단을 지운다. 같은 파일 걸음 3 의 두 구절도 함께 고친다:
   - 「그리고 같은 턴에 계획 agent 를 보낸다 — 압축은 아래 **/compact.** 의 판단이고, 끊김 · 압축 뒤에는 …」 → 「그리고 같은 턴에 계획 agent 를 보낸다 — 끊김 · 압축 뒤에는 …」 (사라진 문단을 가리키는 구절만 뺀다. 압축 뒤 회복 문장은 남긴다).
   - 「… 다음 에픽의 설계로 간다 — 맥락이 무거우면 그 전에 압축을 권한다.」 → 「… 다음 에픽의 설계로 간다.」
-- `conducting-resume.md` 는 「### /compact 시점」 절 하나뿐이라 파일째 지운다. 그 파일을 가리키는 자리를 함께 고친다(2026-12-03 `git grep conducting-resume` 실측):
-  - `conducting.md` 「걸음에 달리지 않은 지시서」 의 첫 줄(맥락이 무거울 때 — `conducting-resume.md`)을 지운다.
-  - `conducting-step-3.md` 의 「압축은 `<SD>/references/conducting-resume.md` 의 판단이다.」 문장을 지운다.
-  - `conducting-step-3.md` 의 「보낸 뒤는 끊기 좋은 자리다 — 맥락이 무거우면 `<SD>/references/conducting-resume.md` 대로 압축을 권하고, 아니면 같은 턴에 다음 에픽의 설계로 간다.」 를 「보낸 뒤 같은 턴에 다음 에픽의 설계로 간다.」 로 바꾼다.
-  - `README.md` 의 지시서 목록에서 「끊고 잇기(`conducting-resume.md`)」 를 지운다. CHANGELOG 의 옛 항목은 이력이라 그대로 둔다.
-  - 테스트: `tests/conducting_corpus.sh` 의 `cd_resume_file` · `tests/test_conducting_loop.sh` 의 「/compact 시점」 확인 · `tests/test_conductor_toc.py` 가 실제 차례를 읽는 확인(합성 픽스처의 문자열은 파서 시험이라 그대로 둘 수 있다 — 계획이 가른다) · `tests/test_plain_gate_templates.sh` 와 `tests/test_repo_literals.sh` 의 대상 파일 목록. 파일을 지우는 과제에서 이 다섯과 `# guards:` 글롭 커버리지 락을 함께 돌린다 — 지운 파일을 목록에 쥔 락이 조용히 RED 가 되거나 공허해지는 것을 그 과제 안에서 본다.
+- `conducting-resume.md` 는 남긴다(B4). 기본 브랜치가 이 파일을 「비우고 잇기」(자리 글 → 표지 풀기 → `/clear` → 지휘자 한 줄) 지시서로 고쳐 썼고(spec-distill 12.2.0, 사용자 결정 2026-11-29), 그 흐름은 `/compact` 권유가 아니다. 이 파일에서는 「#### 이어서 해야 할 때 — 압축」 절(`/compact` 와 지휘자 줄을 주는 길)만 지운다. 그 절을 가리키는 자리도 함께 고친다:
+  - `conducting-step-3.md` 기본값의 「끊기 좋은 자리에서는 이 터미널의 `/clear` 와 지휘자를 부르는 한 줄을, 이어서 해야 할 때는 `/compact` 와 그 한 줄을 준다」 → 「끊기 좋은 자리에서는 이 터미널의 `/clear` 와 지휘자를 부르는 한 줄을 준다」.
+  - `conducting-step-3.md` 보내기의 「비우기를 권하고(이어서 해야 할 때는 그 지시서의 압축 길), 아니면」 → 「비우기를 권하고, 아니면」. 승인 게이트의 「비우기 · 압축을 권할지는」 → 「비우기를 권할지는」.
+  - `conducting.md` 「걸음에 달리지 않은 지시서」 의 끊고 잇기 줄 · 테스트의 `cd_resume_file` · 대상 파일 목록(`test_plain_gate_templates.sh` · `test_repo_literals.sh`)은 기본 브랜치 그대로 둔다.
 - `conducting-step-3.md` 의 「사용자에게 다른 세션을 열라는 줄을 주지 않는다 — 같은 세션의 `/compact` 뒤 이어 갈 줄만 준다.」 를 「사용자에게 다른 세션을 열라는 줄을 주지 않는다.」 로 줄인다.
 - `conducting-step-3.md` · `conducting-manual.md` 의 「「수정 필요」 는 spec-review 의 ③ 갈래로 가고」 를 「「수정 필요」 는 spec-review 의 「수정 필요」 갈래로 가고」 로 바꾼다.
 - 「압축이나 비우기 뒤에는 읽은 것으로 치지 않는다」(`conducting.md`) · 「압축 뒤 다시 부른 경우」 · 「끊김 · 압축 뒤」(`conducting-step-3.md`)는 그대로다.
@@ -146,7 +144,7 @@ spec-distill 이 사용자에게 `/compact` 를 치라고 권하는 자리를 �
 
 ### 8. 판 · 기록
 
-- spec-distill `plugin.json` 판을 머지 시점 기본 브랜치의 판에서 minor 로 올린다(설계를 쓸 때 12.1.1 → 12.2.0).
+- spec-distill `plugin.json` 판을 머지 시점 기본 브랜치의 판에서 minor 로 올린다(설계를 쓸 때 12.1.1 → 12.2.0, 머지 직전 기본 브랜치가 12.3.0 이라 12.4.0).
 - CHANGELOG:
   - `Changed` — 넘김 게이트가 모두 이어 가는 게이트다. 재결정 기록 세 칸 — 원래: 맥락이 바뀌는 넘김에만 `/compact`(2026-11-30, B1) · 재결정: 어느 넘김도 `/compact` 를 권하지 않는다 · 근거: 위 사용자 원문.
   - `Removed` — 압축 게이트(선택지 넷)의 `/compact` · `/new` 선택지 · 기타 칸 「`/compact` 후」 · 지휘자의 `/compact` 권유. 사용자가 명시 결정한 재건이라 deprecation 창을 두지 않는다(CLAUDE.md 메타데이터 절) — 승인 기록을 함께 적는다. 빈 맥락 길은 기타 칸 「`/new` 후」 로 남는다.
@@ -198,7 +196,7 @@ spec-distill 이 사용자에게 `/compact` 를 치라고 권하는 자리를 �
 | `plugins/spec-distill/templates/interview-brief-template.md` | 설계 3 의 「①/②」 이름 |
 | `plugins/spec-distill/skills/spec-review/SKILL.md` | 설계 4 |
 | `plugins/spec-distill/references/conducting-manual.md` | 설계 5 |
-| `plugins/spec-distill/references/conducting-resume.md` | 설계 5 — 파일 삭제 |
+| `plugins/spec-distill/references/conducting-resume.md` | 설계 5 — 압축 길 절만 지움(파일과 비우고 잇기 흐름은 남김, B4) |
 | `plugins/spec-distill/references/conducting.md` · `references/conducting-step-3.md` | 설계 5 — 가리킴 · 권유 문장 |
 | `plugins/spec-distill/references/redecompose.md` · `scripts/spec_review_bundle.py` | 설계 4 — 「게이트 ③」 · 「③ 수정 필요」 를 이름으로 |
 | `plugins/spec-distill/skills/roadmap-draft/SKILL.md` | 설계 6 |
@@ -252,6 +250,7 @@ spec-distill 이 사용자에게 `/compact` 를 치라고 권하는 자리를 �
 - B1 · 결정 · 2026-12-03 · `/compact` 권유를 모두 뺀다 — 「compact를 하자는 제안은 다빼자 오토 컴팩트 기능이 향상되었고 더 빠르게 잘 오토컴팩트 진행해줌」
 - B2 · 결정 · 2026-12-03 · spec 리뷰 → 지휘자는 같은 턴에 지휘자를 부른다 — 「a」
 - B3 · 결정 · 2026-12-03 · 압축 게이트 꼴을 정본에서 지우고 모든 넘김을 이어 가는 게이트로 — 「1」
+- B4 · 결정 · 2026-12-05 · 기본 브랜치가 「비우고 잇기」(`/clear`) 지시서로 고쳐 쓴 `conducting-resume.md` 는 지우지 않고 남기며 그 안의 `/compact` 길만 지운다 — 「남긴다 (권장)」(qg 재실행 뒤 질문의 답)
 - D2.1 · r2 · adopt · 310879e7#r2.1 · "/new 안내도 지움" — 로드맵 잡기에서 나누지 않기로 한 일의 끝 안내가 /compact 권유만이 아니라 「새 세션」과 /new 안내까지 함께 지운다. 사용자 원문에 근거가 없고 「설계자 판단」 표시도 없다. 수용 기준도 /new 가 없어야 한다고 못 박는다.
 - D3.2 · r3 · adopt · 298b3d80#r3.1 · "현재 변경 유지" — finding 없이 바뀜: 4. spec 리뷰 승인 (`skills/spec-review/SKILL.md`) (modified)
 - D3.3 · r3 · adopt · 2c1f72f2#r3.1 · "현재 변경 유지" — finding 없이 바뀜: 6. 로드맵 잡기 (`skills/roadmap-draft/SKILL.md`) (modified)

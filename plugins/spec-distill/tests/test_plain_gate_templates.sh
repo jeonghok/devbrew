@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/*/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/references/proceed-gate.md shared/docreview/references/reviewing-document.md plugins/spec-distill/references/conducting.md plugins/spec-distill/references/conducting-step-1.md plugins/spec-distill/references/conducting-step-2.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-step-4.md plugins/spec-distill/references/conducting-step-5.md plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md
+# guards: plugins/spec-distill/skills/*/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/references/proceed-gate.md shared/docreview/references/reviewing-document.md plugins/spec-distill/references/conducting.md plugins/spec-distill/references/conducting-step-1.md plugins/spec-distill/references/conducting-step-2.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-step-4.md plugins/spec-distill/references/conducting-step-5.md plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-resume.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md
 #
 # 쉬운 말 출력 설계 §4 · AC7 — 모든 게이트 질문은 결정 하나와 상태 한 줄만 담고, 경고 목록은 앞 글에 쓴다.
 # 「채널을 읽은 뒤에만 없음을 쓴다」 계약은 그대로 남는다.
@@ -10,7 +10,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
     plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/references/proceed-gate.md \
     shared/docreview/references/reviewing-document.md plugins/spec-distill/references/conducting.md \
     plugins/spec-distill/references/conducting-step-1.md plugins/spec-distill/references/conducting-step-2.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-step-4.md plugins/spec-distill/references/conducting-step-5.md \
-    plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md
+    plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-resume.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md
   exit 0
 fi
 . "$REPO_ROOT/shared/tests/assert.sh"
