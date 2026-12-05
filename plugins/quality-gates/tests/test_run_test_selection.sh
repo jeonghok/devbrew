@@ -564,7 +564,7 @@ case_six_repo_files_claimed() {
   git clone -q --shared --no-checkout "$ROOT" "$C/clone" 2>/dev/null \
     && git -C "$C/clone" worktree add -q --detach "$C/wt" "$(git -C "$ROOT" rev-parse HEAD)" 2>/dev/null \
     || { no "six_repo_files_claimed: 일회용 트리를 만들지 못했다"; rm -rf "$C"; return; }
-  six="plugins/quality-gates/tests/test_other_teams.py plugins/spec-distill/tests/test_brief_review_state.py
+  six="plugins/quality-gates/tests/test_doc_paths.py plugins/spec-distill/tests/test_brief_review_state.py
 plugins/spec-distill/tests/test_conductor_cross.py plugins/spec-distill/tests/test_conductor_status.py
 plugins/spec-distill/tests/test_leader_seat.py plugins/spec-distill/tests/test_roadmap_draft_entry.py"
   err=$(printf '%s\n' $six | bash "$RTS" assign "$C/wt" "$C/assign.tsv" 2>&1 >/dev/null)

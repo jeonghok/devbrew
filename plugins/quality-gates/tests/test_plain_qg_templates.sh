@@ -41,8 +41,9 @@ assert_contains "$SF" 'with one Korean sentence' "§4: 완료 보고 첫 줄은 
 assert_contains "$SF" 'do not restate them' "규칙 블록: 개수를 다시 풀어 쓰지 않는다"
 assert_contains "$SF" 'one by default; if there are several' "AC2: 완료 보고 끝 할 일 — 기본 하나 · 여럿이면 밝힘"
 assert_not_contains "$SF" 'exactly one next action' "AC2: exactly one 없음"
-assert_contains "$SF" "the intent-critic result line (or its skip notice) is the run's last script output, followed by the return block." "intent-critic 결과 줄(또는 건너뜀 줄)이 스크립트 출력의 마지막이다(할 일 줄과 충돌하지 않는다)"
-assert_not_contains "$SF" "the publish result line is the run's last" "게시 결과 줄이 마지막 출력이라는 옛 문장이 없다(intent-critic 단계가 게시 뒤에 돈다)"
+assert_contains "$SF" "the publish result line (or its skip notice) is the run's last script output." "게시 결과 줄(또는 건너뜀 공시)이 스크립트 출력의 마지막이다(할 일 줄과 충돌하지 않는다)"
+assert_not_contains "$SF" "return block" "끝 흐름에 돌려주는 꼴(return block)이 없다(위 양성 짝)"
+assert_not_contains "$SF" "intent-critic" "SKILL 에 게시 뒤 단계 이름이 없다(위 양성 짝)"
 
 # ⑤ 모델이 그대로 내는 문구 — trivia 줄 · 범위 줄 · 범위 경고. 문구마다 옛 영어 부재와 한국어 낱말 하나를 짝으로 잰다.
 assert_contains "$SF" '작은 수정이라 파이프라인을 건너뛰었다(trivia diff)' "AC6: trivia 줄이 한국어다"

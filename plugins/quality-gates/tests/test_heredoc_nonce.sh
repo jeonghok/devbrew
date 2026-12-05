@@ -116,8 +116,8 @@ case_corpus_derived() {
   n="$(printf '%s\n' "$CORPUS" | grep -c .)"
   [ "$n" -gt 0 ] && ok "코퍼스를 git ls-files 로 도출했다(${n}개 파일)" || no "코퍼스가 비었다 — 공허하게 통과하지 않는다"
   assert_contains "$CORPUS" "plugins/quality-gates/skills/quality-pipeline/SKILL.md" "코퍼스에 quality-pipeline 본문이 있다"
-  assert_contains "$CORPUS" "plugins/quality-gates/skills/quality-pipeline/references/intent-critic.md" \
-    "코퍼스에 intent-critic reference 가 있다"
+  assert_contains "$CORPUS" "plugins/quality-gates/skills/quality-pipeline/references/differential-test.md" \
+    "코퍼스에 차등 테스트 reference 가 있다"
 }
 
 OUT_REAL="$(check "$REPO")"
@@ -163,7 +163,6 @@ copy_corpus() {   # copy_corpus <대상 루트>
 }
 SK="plugins/quality-gates/skills/quality-pipeline/SKILL.md"
 DT="plugins/quality-gates/skills/quality-pipeline/references/differential-test.md"
-IC="plugins/quality-gates/skills/quality-pipeline/references/intent-critic.md"
 
 cat > "$T/mutate.py" <<'PY'
 """사용: mutate.py <파일> <변이 이름>. 글이 바뀌지 않으면 exit 3."""
@@ -231,7 +230,7 @@ case_mutations() {
   expect_red "$(mutate delete "$DT")" noval "변이(삭제) — 값 받는 줄을 지운다"
   expect_red "$(mutate delete_one "$SK")" noval "변이(삭제) — 본문의 마지막 값 받는 줄 하나만 지운다"
   # 추가 — 모델이 고른다는 문장 더하기
-  expect_red "$(mutate add "$IC")" phrase "변이(추가) — 「새로 고른 16진수」 문장을 더한다"
+  expect_red "$(mutate add "$DT")" phrase "변이(추가) — 「새로 고른 16진수」 문장을 더한다"
   # 형태 — 큰따옴표 꼴(고정 이름) · 큰따옴표 꼴(값 자리는 그대로) · 따옴표 없음
   expect_red "$(mutate reshape "$SK")" fixed "변이(형태) — <<\"QG_FIX_LIST\" 큰따옴표 꼴"
   expect_red "$(mutate reshape2 "$SK")" form "변이(형태) — 값 자리를 둔 큰따옴표 꼴"

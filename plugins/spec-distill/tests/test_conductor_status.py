@@ -275,6 +275,16 @@ class Scrub(StatusRepo):
                          "리더/담당자/일꾼 · ./a/b · <경로> · <경로> · key=<경로> · <경로>")
         self.assertEqual(CS.scrub("x'/a/b'tail", self.w), "x'<경로>")   # 낱말 안 경계 뒤부터 낱말 끝까지 — 따옴표로 가르는 redact 만으로는 꼬리가 남는다
 
+    def test_two_private_roots_in_one_word_cover_from_the_first(self):   # 한 낱말에 가릴 자리가 둘이면 앞쪽부터 가린다
+        home, repo = str(Path.home()), str(self.w)
+        text = "가%s/a가%s/b" % (home, repo)
+        hits = {text.find(r) for r in CS.private_roots(self.w) if r in text}
+        self.assertGreaterEqual(len(hits), 2, "전제: 두 자리가 같아 max 로 자르는 꼴과 가르지 못한다 — %r" % sorted(hits))
+        out = CS.scrub(text, self.w)
+        self.assertEqual(out, "가<경로>")
+        self.assertNotIn(home, out)
+        self.assertNotIn(repo, out)
+
 
 class SessionNoticeAndTwoFiles(StatusRepo):
     def test_my_own_status_written_after_my_claim_is_not_told(self):
@@ -371,6 +381,38 @@ class Waiting(StatusRepo):
         self.assertEqual([r[4] for r in self.rows()], [OTHER])
         self.assertEqual(CS.waiting_clear(self.w, rm(ALPHA), SID, "A1", kind="머지", now=at(1))[0], 0)   # 종류가 다르면 내리지 않는다
         self.assertEqual(CS.waiting_clear(self.w, rm(ALPHA), SID, "A1", kind="spec 승인", now=at(2))[0], 1)
+
+    def _lower_others_setup(self):
+        row = {"에픽": "A1", "종류": "spec 승인", "건 길": "질문 창", "언제부터": "2026-11-19 01:00 +0900", "세션": OTHER}
+        self.machine(lambda d: d[cs.ASKING].extend([
+            row, dict(row, **{"에픽": "A2", "종류": "머지", "건 길": "턴 끝"}), dict(row, **{"에픽": "A3", "세션": SID})]))
+        return row
+
+    def test_lower_others_takes_only_window_rows_of_other_sessions(self):
+        row = self._lower_others_setup()
+        gone = CS.lower_others(self.w, rm(ALPHA), SID)
+        self.assertEqual(gone, [row])
+        self.assertEqual([(r[0], r[2], r[4]) for r in self.rows()], [("A2", "턴 끝", OTHER), ("A3", "질문 창", SID)])
+        self.assertEqual(CS.lower_others(self.w, rm(ALPHA), SID), [])   # 다시 부르면 없다
+
+    def test_lower_others_cli_lists_and_counts(self):
+        self._lower_others_setup()
+        args = ("waiting", "lower-others", "--roadmap", rm(ALPHA), "--session", SID)
+        rc, out = cli(self.w, *args)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out, "- A1 · spec 승인 · 2026-11-19 01:00 +0900 · 세션 %s\n[spec-distill] 내린 줄 1\n" % OTHER[:8])
+        rc, out = cli(self.w, *args)
+        self.assertEqual((rc, out), (0, "[spec-distill] 내린 줄 0\n"))
+
+    def test_lower_others_needs_the_marker(self):
+        self._lower_others_setup()
+        self.assertEqual(cs.takeover(self.mdir, OTHER), SID)
+        rows = self.rows()
+        rc, out = cli(self.w, "waiting", "lower-others", "--roadmap", rm(ALPHA), "--session", SID)
+        self.assertEqual((rc, self.rows()), (5, rows), out)
+        with self.assertRaises(L.Fail) as c:
+            CS.lower_others(self.w, rm(ALPHA), SID)
+        self.assertEqual(c.exception.rc, 5)
 
     def test_window_question_is_lowered_even_when_nothing_can_be_written(self):   # J57 · AC6
         """뒤집으면 붉다 — 줄 내리기를 쓸 수 있는지 · 브랜치가 있는지 뒤에 두면 꺼진 레포와 브랜치 없는 로드맵에서 줄이 쌓이기만 한다."""
