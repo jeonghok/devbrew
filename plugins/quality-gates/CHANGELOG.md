@@ -3,6 +3,11 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.0.2] — 2026-12-01
+
+### Changed
+- 의존 측정(`check_deps.py measure`)이 herdr-core 판(`hc --version`)을 잰다 — 공유 파일 변경.
+
 ## [19.0.1] — 2026-12-03
 
 ### Changed

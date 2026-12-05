@@ -27,7 +27,7 @@ done
 # ── 2. 플러그인마다 의존 목록이 있고, 행이 정해진 이름이고, 판 칸이 재어져 있다 ──
 expected_names() {
   case "$1" in
-    spec-distill)  echo "python PyYAML git gh superpowers quality-gates claude-code" ;;
+    spec-distill)  echo "python PyYAML git gh superpowers quality-gates claude-code herdr-core" ;;
     quality-gates) echo "python git gh claude-code pr-review-toolkit" ;;
     project-init)  echo "python python-hook claude-code" ;;
     *)             echo "python claude-code" ;;
@@ -136,6 +136,33 @@ write_demo
 out="$(PATH="$TMP/bin:/usr/bin:/bin" "$PY" "$S" measure --plugin-root "$TMP/plugins/demo" --today 2026-10-21)"
 assert_eq "$(row git)" "| git |  |  | 멈춤 | 깃 멈춘다 |" "measure: git 판을 못 뽑으면 행은 그대로"
 assert_contains "$out" "판을 뽑지 못했다" "measure: 못 뽑았다고 알린다"
+
+# herdr-core — hc --version 으로 잰다(E3 계획 2 AC15). 강도 기록 · 진입 확인은 이 행을 부르지 않는다.
+printf '#!/bin/sh\necho "hc 0.1.22"\n' > "$TMP/bin/hc"; chmod +x "$TMP/bin/hc"
+write_demo '| herdr-core |  |  | 기록 | 하위 agent 길로 돈다 |'
+out="$(PATH="$TMP/bin:/usr/bin:/bin" "$PY" "$S" measure --plugin-root "$TMP/plugins/demo" --today 2026-10-22)"
+assert_eq "$(row herdr-core)" "| herdr-core | 0.1.22 | 2026-10-22 | 기록 | 하위 agent 길로 돈다 |" "measure: herdr-core 는 hc --version 의 판"
+printf '#!/bin/sh\necho "hc dev"\n' > "$TMP/bin/hc"
+write_demo '| herdr-core |  |  | 기록 | 하위 agent 길로 돈다 |'
+out="$(PATH="$TMP/bin:/usr/bin:/bin" "$PY" "$S" measure --plugin-root "$TMP/plugins/demo" --today 2026-10-22)"
+assert_eq "$(row herdr-core)" "| herdr-core |  |  | 기록 | 하위 agent 길로 돈다 |" "measure: herdr-core 판을 못 뽑으면 행은 그대로"
+assert_contains "$out" "herdr-core 못 쟀다" "measure: herdr-core 를 못 쟀다고 알린다"
+rm -f "$TMP/bin/hc"
+[ ! -e "$TMP/bin/hc" ] && ! PATH="$TMP/bin" command -v hc >/dev/null 2>&1 \
+  && ok "전제: 가짜 바이너리 PATH 에 hc 가 없다" || no "전제: 가짜 바이너리 PATH 에 hc 가 있다"
+write_demo '| herdr-core | 0.1.20 | 2000-01-01 | 기록 | 하위 agent 길로 돈다 |'
+out="$(PATH="$TMP/bin" "$PY" "$S" measure --plugin-root "$TMP/plugins/demo" --today 2026-10-23)"; rc=$?
+assert_eq "$rc" "0" "measure(hc 없음): rc 0"
+assert_eq "$(row herdr-core)" "| herdr-core | 0.1.20 | 2000-01-01 | 기록 | 하위 agent 길로 돈다 |" "measure: hc 가 없으면 herdr-core 행은 그대로"
+assert_contains "$out" "herdr-core 못 쟀다 — hc 가 없다" "measure: hc 없음을 알린다"
+assert_eq "$(row python | cut -d'|' -f4 | tr -d ' ')" "2026-10-23" "measure(hc 없음): 다른 행은 같은 실행에서 잰다"
+needs="$(cd "$ROOT" && git grep -h -- '--need ' -- 'plugins/*/skills/*/SKILL.md' || true)"
+[ -n "$needs" ] && ok "전제: 진입 확인 줄을 읽었다" || no "전제: 진입 확인 줄이 0 — 아래 단언이 공허하다"
+assert_eq "$(printf '%s\n' "$needs" | grep -c 'herdr-core' || true)" "0" "entry 는 herdr-core 를 부르지 않는다"
+real="$(grep '^| herdr-core |' "$ROOT/plugins/spec-distill/dependencies.md" || true)"
+assert_eq "$(printf '%s' "$real" | grep -c . || true)" "1" "spec-distill: dependencies.md 에 herdr-core 행이 하나"
+assert_eq "$(printf '%s' "$real" | cut -d'|' -f5 | sed 's/^ *//; s/ *$//')" "기록" "spec-distill: herdr-core 행의 강도 칸은 기록"
+assert_eq "$(printf '%s' "$real" | cut -d'|' -f6 | sed 's/^ *//; s/ *$//')" "하위 agent 길로 돈다" "spec-distill: herdr-core 행의 없을 때 칸"
 
 # 깨진 표 — rc 3 · 파일은 바뀌지 않는다
 write_demo '| broken | 1.0.0 | 멈춤 |'
