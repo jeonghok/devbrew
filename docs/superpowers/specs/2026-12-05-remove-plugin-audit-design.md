@@ -149,12 +149,12 @@ next_phase: superpowers:writing-plans
 
 ## Acceptance Criteria
 
-1. `plugins/plugin-audit/` 가 없고, `marketplace.json` 에 `plugin-audit` 항목이 없다.
-2. 추적 파일에서 `plugin-audit|plugin_audit|PLUGIN_AUDIT|plugin-auditor|audit-refuter|smoke-probe|audit-sandbox|audit-rt-|run_audit_codex|codex_audit_to_json|assemble-audit` 이 0건이다. 예외는 Non-goals 의 옛 기록 목록과 이 PR 이 새로 쓰는 기록뿐이다 — `docs/archive/**` · `docs/superpowers/**`(이 설계문서와 계획 포함) · `docs/qg-intent-answers/**` · 각 플러그인 `CHANGELOG.md`(이 PR 이 quality-gates · spec-distill · project-init 에 새로 쓰는 항목 포함) · `docs/removed-tests.md` · 2절 (다) 의 이력 주석.
-3. 3절의 「뜻이 바뀌는 자리」 마다 남은 대상 하나를 깨는 변이가 해당 락을 RED 로 만든다(변이 기록을 PR 본문에 싣는다).
-4. quality-gates · spec-distill 의 판이 patch 로 하나씩 오르고 `CHANGELOG.md` 에 이 변경이 적혀 있다. project-init 은 설치본이 바뀌지 않으면 그대로다.
-5. 지우거나 줄인 확인의 다섯 칸 표가 사용자 승인을 받았고 PR 본문에 있다. `docs/removed-tests.md` 에 그 줄들이 있다.
-6. 전체 스위트 머지 전 대조에서 새 실패가 없다.
+- AC1 — `plugins/plugin-audit/` 가 없고, `marketplace.json` 에 `plugin-audit` 항목이 없다.
+- AC2 — 추적 파일에서 `plugin-audit|plugin_audit|PLUGIN_AUDIT|plugin-auditor|audit-refuter|smoke-probe|audit-sandbox|audit-rt-|run_audit_codex|codex_audit_to_json|assemble-audit` 이 0건이다. 예외는 Non-goals 의 옛 기록 목록과 이 PR 이 새로 쓰는 기록뿐이다 — `docs/archive/**` · `docs/superpowers/**`(이 설계문서와 계획 포함) · `docs/qg-intent-answers/**` · 각 플러그인 `CHANGELOG.md`(이 PR 이 quality-gates · spec-distill · project-init 에 새로 쓰는 항목 포함) · `docs/removed-tests.md` · 2절 (다) 의 이력 주석.
+- AC3 — 3절의 「뜻이 바뀌는 자리」 마다 남은 대상 하나를 깨는 변이가 해당 락을 RED 로 만든다(변이 기록을 PR 본문에 싣는다).
+- AC4 — quality-gates · spec-distill 의 판이 patch 로 하나씩 오르고 `CHANGELOG.md` 에 이 변경이 적혀 있다. project-init 은 설치본이 바뀌지 않으면 그대로다.
+- AC5 — 지우거나 줄인 확인의 다섯 칸 표가 사용자 승인을 받았고 PR 본문에 있다. `docs/removed-tests.md` 에 그 줄들이 있다.
+- AC6 — 전체 스위트 머지 전 대조에서 새 실패가 없다.
 
 ## Verification Plan
 

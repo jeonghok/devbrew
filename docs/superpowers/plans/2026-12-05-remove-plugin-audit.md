@@ -42,7 +42,7 @@
 
 ---
 
-### Task 1: #387 확인 · 기준 스위트 · 참조 목록 다시 뽑기
+### Task 1: #387 확인 · 기준 스위트 · 참조 목록 다시 뽑기 (AC6 기준)
 
 **Files:**
 - Create(git 밖): `~/.claude/sdd-mirror/remove-plugin-audit/refs.txt` · `counts.txt` · `baseline-failed.txt`
@@ -81,7 +81,7 @@ Expected: 각 줄을 열어 plugin-audit 를 센 것인지 가린다. 2026-12-05
 
 ---
 
-### Task 2: 다섯 칸 표 만들기와 사용자 승인
+### Task 2: 다섯 칸 표 만들기와 사용자 승인 (AC5)
 
 **Files:**
 - Create(git 밖): `~/.claude/sdd-mirror/remove-plugin-audit/removal-table.md`
@@ -122,7 +122,7 @@ Expected: 승인. 고칠 행이 있으면 고쳐 다시 묻는다.
 
 ---
 
-### Task 3: 폴더 · marketplace · codex 계열 정리
+### Task 3: 폴더 · marketplace · codex 계열 정리 (AC1 · AC3)
 
 **Files:**
 - Delete: `plugins/plugin-audit/` · `shared/codex/read_preamble.sh`(Step 2 확인 뒤)
@@ -184,7 +184,7 @@ git commit -m "chore(plugin-audit): 폴더 · marketplace 항목과 codex 계열
 
 ---
 
-### Task 4: shared 락 · 호출 표면 · README
+### Task 4: shared 락 · 호출 표면 · README (AC3)
 
 **Files:**
 - Modify: `shared/entry/check_invocation_surface.py` · `shared/README.md`
@@ -241,7 +241,7 @@ Task 3 Step 8 과 같은 꼴로 건다.
 
 ---
 
-### Task 5: quality-gates · project-init 락, tools, 레포 문서
+### Task 5: quality-gates · project-init 락, tools, 레포 문서 (AC3)
 
 **Files:**
 - Modify: `plugins/quality-gates/README.md` · `tools/adjudication/check_slots.py` · `tools/plain-language/measure_output.py` · `docs/testing.md` · `docs/plugin-authoring.md`
@@ -300,7 +300,7 @@ git commit -m "chore(qg): plugin-audit 를 가리키던 락 · 슬롯 면제 · 
 
 ---
 
-### Task 6: 기록 · guards · 남은 참조 0건
+### Task 6: 기록 · guards · 남은 참조 0건 (AC2 · AC5)
 
 **Files:**
 - Modify: `docs/removed-tests.md`
@@ -339,7 +339,7 @@ Step 2–4 에서 고친 파일이 있으면 그 파일도 이 커밋에 싣는�
 
 ---
 
-### Task 7: 판 올림과 CHANGELOG
+### Task 7: 판 올림과 CHANGELOG (AC4)
 
 **Files:**
 - Modify: `plugins/quality-gates/.claude-plugin/plugin.json` · `plugins/quality-gates/CHANGELOG.md` · `plugins/spec-distill/.claude-plugin/plugin.json` · `plugins/spec-distill/CHANGELOG.md`
@@ -375,7 +375,7 @@ git commit -m "chore(release): quality-gates · spec-distill patch 판 올림"
 
 ---
 
-### Task 8: 브랜치 전체 확인 · PR
+### Task 8: 브랜치 전체 확인 · PR (AC6 · AC3 · AC5 기록)
 
 **Files:**
 - Create(git 밖): `~/.claude/sdd-mirror/remove-plugin-audit/branch-failed.txt` · `ac-report.md`
