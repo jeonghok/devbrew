@@ -90,7 +90,7 @@
 | `test_invocation_surface.sh` | 3부 한 사본 · 되돌림 — 셋째 | 4 |
 | `test_copy_of_contract.sh` | 1c 앵커 · 1b 후보 · 1b 스캔 — 셋째(보안처럼) | 5 |
 | `test_copy_of_contract.sh` | 1a 산문 도출 캐시 — 셋째(보안처럼) | 6 |
-| `test_switch_tables.sh` | 절 B 지움 · 머리 :4 — 둘째 | 7 |
+| `test_switch_tables.sh` | 절 B 의 수 세기 넷 지움(두 표 상태 대조는 남김 — 사용자 답) · 머리 :4 — 둘째 | 7 |
 | `test_test_selection_bundle.sh` | :27–38 지움 · 머리 :3 — 첫째(B7) | 8 |
 | `test_charter_citations.sh` | :274–277 지움 — 둘째 · `# guards:` · `--emit-scanned` 에 `docs/testing.md`(②) | 9 |
 | `test_plain_language_block.sh` | EXA 지움 — 첫째 · 정본 문장 핀 — 넷째 | 10 |
@@ -106,7 +106,7 @@
 
 | # | 과제 | 테스트 · 케이스 | 지키던 것 | 판정 | 지금 지키는 것 |
 |---|---|---|---|---|---|
-| R1 | 7 | `shared/tests/test_switch_tables.sh` · 절 B 수 세기(:82–102) | 끄기 변수 표 넷의 행 첫 이름 합계 27 · 남음 7 · 은퇴 예정 0 · 은퇴 20 이고, 두 표에 실린 이름은 두 표의 상태가 같다 | 둘째 줄(같은 것을 다른 테스트가 지킨다) | `shared/tests/test_switch_tables.sh`(절 B2) |
+| R1 | 7 | `shared/tests/test_switch_tables.sh` · 절 B 의 수 세기 넷(합계 · 남음 · 은퇴 예정 · 은퇴) | 끄기 변수 표 넷의 행 첫 이름 합계 27 · 남음 7 · 은퇴 예정 0 · 은퇴 20 | 둘째 줄(같은 것을 다른 테스트가 지킨다) | `shared/tests/test_switch_tables.sh`(절 B2 — 플러그인 · 행 첫 이름 → 상태의 기대값 등호라 수가 따라 나온다. 두 표에 실린 이름의 상태가 같은지는 절 B 가 그대로 문다) |
 | R2 | 10 | `shared/tests/test_plain_language_block.sh` · 예시 줄 EXA(:19 · :22) | 쉬운 말 정본에 「얻음 · 내줌」 예시 줄이 글자 그대로 있다 | 첫째 줄(지키는 것을 댈 수 없다) | 없음 — 받아들임 |
 | R3 | 9 | `shared/tests/test_charter_citations.sh` · marketplace · plugin.json qg 설명 등호(:274–277) | marketplace.json 과 qg plugin.json 의 소개 문구가 같다 | 둘째 줄(같은 것을 다른 테스트가 지킨다) | `shared/tests/test_plugin_description_parity.sh`(앞뒤 빈칸을 잘라 견준다) · 앞뒤 빈칸만 다른 경우는 없음 — 받아들임(승인 표가 적은 차이) |
 | R4 | 8 | `shared/tests/test_test_selection_bundle.sh` · 이동 전후 blob 대조(:27–38) | 공유본을 처음 더한 커밋에서 테스트 실행 넷이 이동 전 qg 스크립트와 바이트가 같았다 | 첫째 줄(지키는 것을 댈 수 없다) | 없음 — 받아들임 |

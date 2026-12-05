@@ -283,7 +283,6 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 | PR 4a · `plugins/spec-distill/tests/test_control_plane.sh:480` 의 `out="$(show)"` 에 시간 상한이 없다 — `O_NONBLOCK` 회귀가 생기면 그 파일이 실패하지 않고 멈춘다(4a-3 보안 변이에서 찾음 · 고치는 길은 `timed 15` 로 감싸고 `body` 를 단언하는 것) | 승인된 4a-3 행(상한 숫자만)의 밖이고, 이 PR 전부터 있던 빈 곳이다 | 없음 — 승인된 4a-3 행 밖 · 이 PR 전부터 있던 빈 곳 · 다음에 `test_control_plane.sh` 를 고치는 일 |
 | PR 4b-1 · `plugins/spec-distill/tests/test_handover_repairs.sh` 의 `# guards:` · `FILES` 가 이제 읽지 않는 `build_brief_bundle.py` 를 댄다 | 승인 표 11행이 선언을 고치지 않게 했다(표 밖) | 없음 — 다음에 `test_handover_repairs.sh` 의 선언을 고치는 일 |
 | PR 6a · `shared/tests/test_copy_of_contract.sh` 는 사본 이름이 사라지는 것(`plugins/project-init/scripts/devbrew-python.sh` 이름 바꾸기 — 후보 13 → 12)을 잡지 못한다. 옛 판도 같다 — 후보 수와 그 줄의 사라짐은 라벨로만 보인다 | 표 밖이고 이 PR 이 만든 틈이 아니다(1b 형태 변이를 고르다 찾음) | 없음 — 다음에 그 파일의 1b 를 고치는 일 |
-| PR 6a · `shared/tests/test_switch_tables.sh` 절 B 를 지운 뒤 두 표 사이 상태가 같은지는 B2 의 손으로 적은 `EXPECT` 에 기댄다 — 한 플러그인의 표 행과 `EXPECT` 의 그 행을 함께 고치면 두 표가 어긋나도 통과한다(옛 절 B 는 잡았다. 과제 리뷰가 짚음) | 승인 표 :144 행이 「잃는 확인: 없음 — 조건: B2 의 EXPECT 는 손으로 적은 값으로 남는다」 로 이 경우를 받았다 · 승인된 표의 글을 고치지 않는다 | 없음 — 표 기록 보정 메모(사용자 판단 몫) |
 | PR 6a · 승인 표 :143 행의 「나머지 17 은 다른 테스트에 없다」 는 틀렸다 — `window_phrases` 짝 가운데 9 개쯤이 `plugins/spec-distill/tests/` 의 `test_plain_gate_templates.sh` · `test_ask_material_wiring.sh` · `test_review_handoff_order.sh` 와 `plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh` 에 문장 전체로도 묶여 있고, 짝 2 · 3 · BODY · 17 은 줄인 낱말 대신 그 테스트들에 기댄다. 표의 「짝 18」 은 17 이다(빠진 짝 없음 — 셈 착오) | 승인된 표의 글을 고치지 않는다 · 지금은 잃는 확인이 없다 | 없음 — 그 네 테스트를 줄이는 일이 받는다(그때 짝 2 · 3 · BODY · 17 을 다시 본다) |
 | PR 6a · `shared/tests/test_dispatch_disposition.sh:218–220` 의 실측 이력 주석과 줄 번호 인용이 남았다(이 PR 은 :292 의 K1 만 고쳤다) · `shared/tests/test_copy_of_contract.sh` 의 바이트 그대로 둔 축 3 범위에 「〔H1(b)〕」 표지와 「〔F5〕 … 실측 N7」 이력 주석이 남았다 | 계획이 dispatch_disposition 을 K1 로만 묶었다 · 축 3 범위는 남길 줄로 읽었다 | 없음 — 다음에 그 파일을 고치는 일 |
 
@@ -701,6 +700,7 @@ PR 을 나누는 길 셋을 견줬고 사용자가 A 를 골랐다(2026-11-26 �
 - Ruling: 과제 9 관문을 mut.py 사본 대신 전체 이력 clone 에서 돌렸다 — 단일 커밋 사본에서는 이력 라벨 셋이 늘 ✗ 라 양성 대조가 설 수 없었다 — 비용 없음(clone 은 지움).
 - Ruling: 과제 10 리뷰 Minor 「절 안의 주어 · 한정어가 안 묶임」(EXC 주어 · 「질문 없이」 등)을 K6 (3) 의 조건 절로 읽어 고쳤다(ddbd0e9bc — 같은 꼴 11 자리 더). 과제 11 에도 같은 눈으로 리뷰해 셋을 고쳤다(90dda0730) — 비용: 고침 두 번.
 - Ruling: 마지막 리뷰의 고침 물결을 띄우지 않았다 — Critical · Important 0, Minor 는 범위 밖이거나 PR 본문 공시 — 비용: 이력 표지 하나 · 이력 몇 줄 남음(미룸 (e)).
+- Ruling: 사용자 답으로 절 B 지움 → 수 세기만 지움 — 「두 표 대조만 되살린다」(2026-12-05) · switch_tables 절 B 는 두 표 상태 대조만 남기고(1ed119b34) 합계 · 남음 · 은퇴 예정 · 은퇴 넷은 지운 채 둔다.
 
 ## 구현 대조 — docs/superpowers/plans/2026-11-27-test-prune-docreview.md
 
