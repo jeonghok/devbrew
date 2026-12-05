@@ -404,7 +404,7 @@ SEED_ABS=""; AUDIT_ABS=""; STATE_DIR=""; LEDGER_REFUSED=""
 if [ -n "$SEED" ]; then
   SEED_ABS="$(pwd)/$SEED"; AUDIT_ABS="$(pwd)/$AUDIT"
   STATE_DIR="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "$SEED_ABS" || true)"
-  [ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || { STATE_DIR=""; LEDGER_REFUSED=1; echo "[spec-distill] 원장 자리가 레포 밖으로 풀리거나 링크를 지난다(위 사유) — 리뷰 산출물(원장 · 번들 · 기준 사본)을 건너뛴다. seed 리뷰를 돌 수 없으므로 확정 직전 검사 2 · 3 은 «검사 불가»로 막힌다 — 그 링크를 걷어 내고 이 블록부터 다시 돈다." >&2; }
+  [ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || { STATE_DIR=""; LEDGER_REFUSED=1; echo "[spec-distill] 원장 자리가 레포 밖으로 풀리거나 링크를 지난다(위 사유) — 리뷰 산출물(원장 · 번들 · 기준 사본)을 건너뛴다. seed 리뷰를 돌 수 없으므로 확정 직전 검사 2 는 «검사 불가»로 막힌다 — 그 링크를 걷어 내고 이 블록 → 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드부터 다시 돈다." >&2; }
 fi
 PROFILE="${CLAUDE_PLUGIN_ROOT}/references/docreview-profiles/seed.md"
 BUNDLE="${STATE_DIR:+$STATE_DIR/seed-bundle.md}"                 # 탐지 · codex 가 읽는 번들
@@ -795,7 +795,8 @@ python3 "$SD/scripts/docreview_state.py" ask-material --state-dir "$STATE_DIR" -
 1. **사용자가 처분하기 전에는 seed 파일을 편집하지 않는다.** 읽기는 막지 않는다 — 관측 수단(`### 저자 편집
    공시`)이 편집만 재므로 규칙도 편집이다. 라운드 1단계(스냅숏)부터 그 라운드 게이트의 처분이 끝날
    때까지 seed 를 고치지 않는다. 처분이 끝난 뒤에만 채택된 결정과 사용자가 적용을 고른 `fix` 를
-   반영하고, 그 편집은 다음 공시에서 덩어리째 사용자 앞에 다시 온다.
+   반영하고, 그 편집은 다음 라운드 게이트의 공시에서 덩어리째 사용자 앞에 온다.
+   마지막 라운드의 처분 뒤에 반영한 편집은 따로 보이지 않는다 — 다시 보려면 사용자가 확정 게이트에서 「수정 필요」 를 고른다.
 2. **라운드 게이트는 엔진보다 넓다.** 아래 요약 펜스가 내는 넷(`open_decide` · `blocking_ask_open` ·
    `unapplied_fix` · `ask_open`)과 저자 편집 덩어리 중 하나라도 0 이 아니면 라운드 게이트를 띄운다 —
    엔진의 `round_gate_needed` 가 거짓이어도. **`fix` 도 적용 전에 묻는다** — 엔진은 `fix` 로 라운드
@@ -908,7 +909,7 @@ esac
 echo "drops_rc=$drops_rc"
 ```
 
-### 저자 편집 공시 — 라운드 게이트 앞 · 확정 게이트 앞
+### 저자 편집 공시 — 라운드 게이트 앞
 
 seed 는 헤딩이 없어 엔진의 얼림 검사가 모든 변경을 면제합니다. 저자 편집은 기준 사본과의 diff 로 **전부**
 사용자 앞에 놓습니다 — 승인된 수정과 그 틈에 끼어든 수정을 가를 기계가 없으므로 가르지 않습니다.
@@ -971,7 +972,7 @@ esac
 - 덩어리가 있으면 **처분을 한 묶음으로 묻는다** — 펜스가 낸 「질문 묶음」 의 질문 · 선택지 라벨 · 설명 · 순서를 그대로 쓴다(한 호출에 질문 넷까지, 넘치면 다음 호출).
   덩어리가 둘 이상이면 여러 개 고르기 질문 「그대로 둘 곳을 고르세요. 고르지 않은 곳은 되돌립니다. 전부 되돌리려면 기타 칸에 적어 주세요.」 이고 선택지는 덩어리마다 「<k>번 그대로 둔다」 다. 질문이 여럿으로 나뉘면 질문마다 맡은 범위가 앞에 붙어(「편집 <처음>–<끝> 가운데 그대로 둘 곳을 고르세요. …」) 한 호출 안의 질문 글이 서로 다르다. 하나면 하나 고르기 「그대로 둔다 / 되돌린다」 다. 나뉜 질문 전부에 답해야 처분이 끝난다.
 - 권장은 화면 조립이 정한다 — 저자가 댄 지적 전부에 사용자의 고치는 쪽 처분이 원장에 있고 앞 화면에서 대지 않은 지적일 때만, 그 선택지가 질문의 첫 자리에 오고 라벨이 「<k>번 그대로 둔다 (권장)」 이 된다.
-  저자는 꼬리를 더하거나 떼지 않고 선택지 설명에 자기 평가를 더하지 않는다 — 근거는 이유 줄이다 — 화면 조립이 화면 글에는 전문을, 「그대로 둔다」 설명의 얻음에는 질문 기준 길이에 맞춰 끝을 줄인 것을 싣는다. 확정 게이트 직전 화면에는 권장이 없다.
+  저자는 꼬리를 더하거나 떼지 않고 선택지 설명에 자기 평가를 더하지 않는다 — 근거는 이유 줄이다 — 화면 조립이 화면 글에는 전문을, 「그대로 둔다」 설명의 얻음에는 질문 기준 길이에 맞춰 끝을 줄인 것을 싣는다.
 - 답은 라벨 끝의 「(권장)」 · 「(Recommended)」 꼬리를 뗀 이름으로 읽는다. 고른 덩어리는 「그대로 둔다」 로, 같은 질문의 고르지 않은 덩어리는 「되돌린다」 로 옮긴다 — 처분 펜스의 `PAIRS` 에 그 화면의 덩어리 번호를 하나도 빼지 않고 적는다.
   「기타」 로 전부 되돌리라고 적었으면 그 질문의 덩어리 전부가 「되돌린다」 다. 답이 비었거나 기타 칸의 말이 어느 덩어리를 어떻게 하라는 것인지 분명하지 않으면 처분하지 않고 그 질문을 다시 묻는다 — 아무것도 고르지 않은 답으로는 되돌리지도 통과시키지도 않는다.
 - 덩어리 k 의 사용자 문구 파일(`said-hunk-<k>.txt`)에는 그 덩어리가 든 질문의 답 전체를 글자 그대로 적는다 — 고른 라벨들을 고른 순서대로 쉼표로 이은 것, 「기타」 면 적은 말이다. 고르지 않아 되돌리는 덩어리도 같다. 답에 없는 표지를 지어 적지 않는다.
@@ -986,7 +987,7 @@ esac
 
 ```bash
 # PAIRS 는 게이트의 답이다 — 그 화면의 덩어리마다 한 줄 「번호:처분」(처분은 「그대로 둔다」 또는 「되돌린다」). 번호는 그 화면의 덩어리
-# 전부와 같아야 한다 — 빠진 번호나 없는 번호가 있으면 아무것도 바꾸지 않는다. HUNKS_JSON 은 그 화면을 조립한 덩어리 JSON 이다. 덩어리 k 의
+# 전부와 같아야 한다 — 빠진 번호나 없는 번호가 있으면 아무것도 바꾸지 않는다. 덩어리 k 의
 # 사용자 문구는 먼저 Write 도구로 "$STATE_DIR/said-hunk-<k>.txt" 에 쓴다(공시 펜스가 공시마다 지난 파일을 지운다).
 # 문구 파일이 하나라도 없으면 아무것도 바꾸지 않는다. 기록이 전부 성공했을 때만 기준 사본을 교체한다.
 # 부분 실패 뒤에는 원인을 고치고 이 펜스를 통째로 다시 돈다 — 되돌리기는 표지(`<기준 사본>.reverted`)가 막아 같은 판본에서 한 번만
@@ -994,7 +995,7 @@ esac
 # 같은 줄을 건너뛰면 기록이 사라진다 — 겹치는 쪽을 고른다). **겹친 줄을 지우지 마라**: 어느 것이 재실행으로 겹친 줄이고 어느 것이
 # 다른 공시의 다른 처분인지 글자로는 가를 수 없고, 겹침은 아무것도 상하게 하지 않는다 — `user-quotes` 는 문구로 묶고 `check-drops` 는
 # `거부` 와 엔진 drop 줄만 읽는다.
-HUNKS_JSON="$STATE_DIR/<덩어리 JSON 파일 이름>"
+HUNKS_JSON="$STATE_DIR/hunks.json"
 PAIRS='<덩어리마다 한 줄 — 번호:처분>'
 pre_rc=0; used_rc=0; rev_rc=0; log_rc=0; n_pairs=0; REVERT_IDS=""; ALL_IDS=""
 while IFS=: read -r k choice; do
@@ -1028,17 +1029,16 @@ if [ "$pre_rc" -eq 0 ] && [ "$used_rc" -eq 0 ] && [ "$rev_rc" -eq 0 ] && [ "$log
   echo "accept_rc=$accept_rc"
   [ "$accept_rc" -ne 0 ] || find "$STATE_DIR" -maxdepth 1 -name 'said-hunk-*.txt' -exec rm -f {} + 2>/dev/null || true
 elif [ "$rev_rc" -ne 0 ]; then
-  echo "[spec-distill] revert 실패(rev_rc=$rev_rc) — 기준 사본을 교체하지 않는다. 그 화면의 미리 보기 펜스와 공시 펜스(확정 직전 검사 2 면 그 검사의 두 펜스)를 다시 돌려 이 처분을 다시 받아라." >&2
+  echo "[spec-distill] revert 실패(rev_rc=$rev_rc) — 기준 사본을 교체하지 않는다. 그 화면의 미리 보기 펜스와 공시 펜스를 다시 돌려 이 처분을 다시 받아라." >&2
 elif [ "$log_rc" -ne 0 ]; then
   echo "[spec-distill] 편집 처분 기록 실패(log_rc=$log_rc) — 기준 사본을 교체하지 않는다. 위 stderr 가 댄 문구 파일을 고친 뒤 이 펜스를 그대로 다시 돌려라(되돌리기는 표지가 막아 한 번만 일어난다 · 먼저 성공한 편집 기록 줄은 겹쳐 적히지만 그대로 둔다)." >&2
 fi
 echo "pre_rc=$pre_rc rev_rc=$rev_rc log_rc=$log_rc used_rc=$used_rc"
 ```
 
-처분 펜스의 덩어리 JSON 자리에는 그 화면의 공시 펜스가 쓴 파일 이름을 넣습니다 — 라운드 게이트 앞이면 `hunks.json`, 확정 게이트 직전 검사 2 면 그 검사의 사본입니다.
 `revert` · `accept` 가 rc 4 를 내면 공시(`hunks`) 뒤에 seed 가 또 바뀌었거나, 이 공시에서 이미 다른 번호를
 되돌린 것입니다(되돌린 뒤에는 덩어리 번호가 다시 매겨진다) — 기준 사본을 그대로 두고
-그 화면의 미리 보기 펜스와 공시 펜스를 다시 돌려 다시 처분받습니다(확정 직전 검사 2 면 그 검사의 두 펜스). `revert` 는 처분 하나에 한 번만 부릅니다 — 펜스가 `PAIRS` 의
+그 화면의 미리 보기 펜스와 공시 펜스를 다시 돌려 다시 처분받습니다. `revert` 는 처분 하나에 한 번만 부릅니다 — 펜스가 `PAIRS` 의
 「되돌린다」 번호를 전부 쉼표로 모아 `--ids` 에 한 번에 넘깁니다. `hunks` 는 그 출력을 사용자에게 보이는 자리에서만
 부릅니다 — 부르면 매번 «공시됨»으로 기록되기 때문입니다. 미리 보기는 `hunks` 를 부르지 않습니다.
 
@@ -1084,7 +1084,8 @@ Phase 0 은 degrade 원장에 쓰지 않고 게이트 앞 글만 남습니다. �
 세션이 끝나도 남습니다. 원장 열기 펜스가 부르는 정리(`ledger_sweep.py`)는 seed 가 더는 없고 TTL(기본 24시간)
 동안 쓰기가 없는 원장만 걷습니다. 원장이 사라지면 엔진 호출이 `state_missing` 으로 죽고, 저자 편집
 공시는 기준 사본 부재(`### 저자 편집 공시` 의 rc 3 경로)로 떨어집니다. 사용자 결정은 audit `## 6. 리뷰 결정`
-에 남아 있어 잃지 않고, 확정 직전 drop 검사는 엔진 원장 없이 그 기록으로 대조합니다(`### 게이트 직전` 검사 3).
+에 남아 있어 잃지 않고, 확정 직전 drop 검사는 엔진 원장 없이 그 기록으로 대조합니다(`### 게이트 직전` 검사 2).
+기준 사본까지 사라졌으면 그 대조로 열지 않고 «검사 불가»로 막습니다 — seed 직후 펜스와 리뷰 라운드부터 다시 돕니다.
 
 ## 확정 — proceed 게이트
 
@@ -1170,7 +1171,7 @@ git commit -q --only -m 'docs(intent): <topic> intent seed + audit' -- "$AUDIT" 
 
 ### 게이트 앞 공시 — 덜어 낸 것 · 확인받지 못한 풀이
 
-게이트 직전 검사 넷을 돌기 **전에** 두 줄류를 사용자에게 보이고, 같은 줄을 게이트 앞 글에도 다시 싣습니다.
+게이트 직전 검사 셋을 돌기 **전에** 두 줄류를 사용자에게 보이고, 같은 줄을 게이트 앞 글에도 다시 싣습니다.
 
 - `seed 에서 덜어 낸 것 <N>개 — <번호 · 한 줄 이유>` — `$AUDIT` 의 `## seed 에서 덜어 낸 것` 표의 행마다
   한 줄(번호는 표의 행 순서, 이유는 「기준」 칸과 항목 한 줄). 표가 `없음` 이면 `seed 에서 덜어 낸 것 0개`.
@@ -1182,7 +1183,7 @@ git commit -q --only -m 'docs(intent): <topic> intent seed + audit' -- "$AUDIT" 
 덜어 낸 것이 1개 이상이면 `AskUserQuestion` 한 번으로 묻습니다 — 「되살리기」(고르면 이어서 되살릴 항목을
 번호로 고르게 한다. 항목이 넷을 넘으면 `### 확인 질문` 처럼 넷씩 나눈다) · 「그대로 둔다」. 추천을 달지 않는다 — 덜어 낸 것은 저자의 압축 편집이라, 권하면 저자가 자기 편집을 남길지 스스로 정한다. 되살린 항목은 seed 에
 돌아가고 표의 「되살림」 칸에 `되살림` 을 적습니다. 되살린 seed 는 바로 넘어가지 않습니다 — seed 를 고친 다른
-경우와 같이 아래 검사 넷(표시 · 저자 편집 공시 · 문구 없는 drop · `check_seed.py`)을 1번부터 다시 거쳐 이
+경우와 같이 아래 검사 셋(표시 · 문구 없는 drop · `check_seed.py`)을 1번부터 다시 거쳐 이
 게이트로 돌아옵니다. seed 리뷰를 다시 돌릴지는 seed 수정의 기존 규칙(③ 「수정 필요」)을 따릅니다.
 되살린 항목이 출처 링크이거나 seed 문법이 받지 않는 글자를 가지면 말로 옮겨 seed 에 넣습니다 — 링크는 seed 에
 넣지 않고 무엇을 가리키는 자료인지를 적으며(링크는 표에 남는다), `<` 는 「미만」, `[긴급]` 은 「긴급:」, 목록은
@@ -1190,9 +1191,9 @@ git commit -q --only -m 'docs(intent): <topic> intent seed + audit' -- "$AUDIT" 
 (링크가 아니면 `되살림 — 말로 옮김`)을 적고, 다시 띄우는 `seed 에서 덜어 낸 것` 줄이 그 행의 이유 자리에
 `말로 옮겨 되살림 — 원문 아님` 을 싣습니다.
 
-### 게이트 직전 — 넷, 이 순서로
+### 게이트 직전 — 셋, 이 순서로
 
-마지막 라운드의 게이트가 닫힌 뒤, 그리고 ③ 「수정 필요」 로 돌아올 때마다 게이트를 띄우기 **직전에** 넷을
+마지막 라운드의 게이트가 닫힌 뒤, 그리고 ③ 「수정 필요」 로 돌아올 때마다 게이트를 띄우기 **직전에** 셋을
 돕니다. 하나라도 막히면 게이트를 띄우지 않습니다 — 막힌 것을 풀고 1번부터 다시 돕니다. 「되살리기」로 seed 를
 고쳤을 때도 1번부터 다시 돕니다.
 
@@ -1229,12 +1230,12 @@ echo "cnt_rc=$cnt_rc"
 <!-- framing-count:end -->
 
 **검사 1 — 표시** — 떼지 않고 검사만 합니다. 근거 없는 «(사용자 확인)» 이 있으면(`marks_rc` 1) 막힙니다 —
-펜스의 stdout(`invalid` 목록)이 그 문장을 그대로 대므로 그 목록을 게이트 앞 글에 옮겨 싣습니다. 떼는
-것도 편집이라 검사 2 에서 사용자 앞에 옵니다. audit 을 판단할 수 없어 표시 자체를 매길 수 없으면
+펜스의 stdout(`invalid` 목록)이 그 문장을 그대로 대므로 그 목록을 게이트 앞 글에 옮겨 싣습니다.
+audit 을 판단할 수 없어 표시 자체를 매길 수 없으면
 (`marks_rc` 2, 위반이 아니다) **떼지 않고** 표시 검사 불가로 막히고, stderr 사유를 게이트 앞 글에
 싣습니다. 그 사유가 `duplicate_heading` 이면 `### 번들` 뒤의 템플릿 절 제목 중복 절차로 풉니다. `no_reading_lines`
 면 audit `## 2` 에 풀이 줄이 하나도 없다는 뜻입니다 — `### 확인 질문` 이 정한 줄 모양으로 적혔는지 보고, 확인
-질문이 한 번도 없었다면 표시를 뗍니다(떼는 것도 편집이라 검사 2 로 옵니다). `malformed_reading_lines` 면
+질문이 한 번도 없었다면 표시를 뗍니다. `malformed_reading_lines` 면
 `- 내가 읽은 것:` 으로 시작하는데 줄 모양이 어긋난 줄이 있다는 뜻입니다 — stderr 가 `## 2` 안 몇 번째
 줄인지를 번호로 댑니다(줄 내용은 싣지 않습니다. 그 글자는 요청문에서 온 것이고, 게이트 앞 글을 거쳐
 셸 인자에 실리면 그 안의 `$( )` 가 실행됩니다). 번호는 **`## 2. 질문 전체` 제목 다음 줄부터 빈 줄을 포함해**
@@ -1245,9 +1246,9 @@ echo "cnt_rc=$cnt_rc"
 <고름 | 고르지 않음>`)은 이 사유로 막지 않습니다.
 
 ```bash
-# 검사 2 · 3 이 엔진 자리에 파일을 쓴다 — 원장 정리로 디렉토리가 사라졌으면 다시 만든다. 원장 자리를 거부했으면(LEDGER_REFUSED)
-# seed 리뷰 라운드가 돌지 않았으므로 검사 2 · 3 은 열리지 않는다.
-if [ -n "${STATE_DIR:-}" ]; then mkdir -p "$STATE_DIR"; elif [ -n "${LEDGER_REFUSED:-}" ]; then echo "[spec-distill] 원장 자리를 거부했다(링크 · 레포 밖) — 검사 2 · 3 은 «검사 불가»로 막힌다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다." >&2; else echo "[spec-distill] 리뷰 엔진 자리 없음(STATE_DIR 빈 값) — 「## 상태」 블록을 이 펜스 앞에 이어 붙여라. 검사 2 · 3 은 «검사 불가»로 막힌다." >&2; fi
+# 검사 2 가 엔진 자리에 파일을 쓴다 — 원장 정리로 디렉토리가 사라졌으면 다시 만든다. 원장 자리를 거부했으면(LEDGER_REFUSED)
+# seed 리뷰 라운드가 돌지 않았으므로 검사 2 는 열리지 않는다.
+if [ -n "${STATE_DIR:-}" ]; then mkdir -p "$STATE_DIR"; elif [ -n "${LEDGER_REFUSED:-}" ]; then echo "[spec-distill] 원장 자리를 거부했다(링크 · 레포 밖) — 검사 2 는 «검사 불가»로 막힌다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다(그다음 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드)." >&2; else echo "[spec-distill] 리뷰 엔진 자리 없음(STATE_DIR 빈 값) — 「## 상태」 블록을 이 펜스 앞에 이어 붙여라. 검사 2 는 «검사 불가»로 막힌다." >&2; fi
 marks_rc=0
 python3 "$SD/scripts/seed_provenance.py" marks "$SEED_ABS" "$AUDIT_ABS" || marks_rc=$?
 case "$marks_rc" in
@@ -1258,79 +1259,19 @@ esac
 echo "marks_rc=$marks_rc"
 ```
 
-**검사 2 — 저자 편집 공시** — `### 저자 편집 공시` 의 두 걸음(미리 보기 → 이유 파일 → 공시)과 처분 절차 그대로입니다. 이 화면에는 권장이 붙지 않고 고친 이유 줄만
-보입니다 — 이 화면 뒤에는 리뷰 라운드가 없습니다. 처분 펜스의 덩어리 JSON 자리에는 이 검사의 사본 `hunks-final.json` 을 넣습니다. `revert` · `accept` 가 rc 4 를 내면 이 검사의 미리 보기 펜스와 공시 펜스를 다시 돌립니다. 덩어리 하나라도 「되돌린다」를 받으면 검사 1 부터
-다시 돕니다 — 되돌리기가 검사 1 뒤에 뗀 표시를 되살릴 수 있습니다. 원장 자리를 거부한 세션(`## 상태` 블록이 그 한
-줄을 냈다)은 seed 리뷰 라운드도 기준 사본도 없으므로 이 검사는 «검사 불가»로 막습니다 — 링크를 걷어 내고 `## 상태` 블록부터 다시 돕니다.
-
-```bash
-# 확정 직전 미리 보기 — 공시 기록을 남기지 않는다. 지난 이유 파일을 지우고 덩어리와 판본(seed_sha256)을 낸다.
-final_pv_rc=0
-if [ -z "${STATE_DIR:-}" ] || [ -z "${SEED_BASE:-}" ]; then
-  final_pv_rc=2
-else
-  rm -f "$STATE_DIR/hunk-reasons.txt"
-  python3 "$SD/scripts/seed_edit_screen.py" preview "$SEED_BASE" "$SEED_ABS" || final_pv_rc=$?
-  echo "이유 파일 경로(Write 도구로 쓴다): $STATE_DIR/hunk-reasons.txt"
-fi
-echo "final_pv_rc=$final_pv_rc"
-```
-
-```bash
-final_hunks_rc=0
-if [ -z "${STATE_DIR:-}" ] && [ -n "${LEDGER_REFUSED:-}" ]; then
-  # 원장 자리를 거부했다 — seed 리뷰가 돌지 않았고 기준 사본도 없다. 열지 않고 막는다.
-  echo "[spec-distill] 원장 자리를 거부했다(링크 · 레포 밖) — 리뷰 없이 확정하지 않는다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다." >&2
-  final_hunks_rc=2
-elif [ -z "${STATE_DIR:-}" ] || [ -z "${SEED_BASE:-}" ] || ! mkdir -p "$STATE_DIR" 2>/dev/null; then
-  final_hunks_rc=2
-else
-  find "$STATE_DIR" -maxdepth 1 -name 'said-hunk-*.txt' -exec rm -f {} + 2>/dev/null || true
-  find "$STATE_DIR" -maxdepth 1 -name 'hunks*.json' -exec rm -f {} + 2>/dev/null || true
-  python3 "$SD/scripts/nofollow_write.py" run --out "$STATE_DIR/hunks-final.json" -- python3 "$SD/scripts/seed_edit_diff.py" hunks "$SEED_BASE" "$SEED_ABS" || final_hunks_rc=$?
-fi
-case "$final_hunks_rc" in
-  0) scr_rc=0
-     scr="$(python3 "$SD/scripts/seed_edit_screen.py" screen --hunks "$STATE_DIR/hunks-final.json" --reasons "$STATE_DIR/hunk-reasons.txt" --state-dir "$STATE_DIR" --final)" || scr_rc=$?
-     if [ "$scr_rc" -eq 0 ]; then
-       printf '%s' "$scr" | python3 -I -X utf8 -c '
-import json, sys
-d = json.load(sys.stdin)
-print(d["text"])
-if d["questions"]:
-    print()
-    print("질문 묶음: " + json.dumps(d["questions"], ensure_ascii=False))
-' || scr_rc=$?
-     fi
-     if [ "$scr_rc" -ne 0 ]; then
-       echo "[spec-distill] 화면 조립 실패 — 줄 전체를 보인다(scr_rc=${scr_rc}). 질문은 권장 없이 낸다."
-       python3 -I -X utf8 -c '
-import json, sys
-d = json.load(open(sys.argv[1], encoding="utf-8"))
-if not d["hunks"]:
-    print("저자 편집 없음")
-for h in d["hunks"]:
-    print(h["render"])
-    print()
-' "$STATE_DIR/hunks-final.json"
-     fi ;;
-  3) echo "[spec-distill] 기준 사본이 없다(${SEED_BASE:-}) — 저자가 seed 를 고쳤는지 대조할 수 없다. seed 전문을 보이고 「이대로 둔다 / 멈춘다」를 물어라. 게이트를 띄우지 않는다." >&2 ;;
-  *) echo "[spec-distill] 확정 직전 공시 검사 불가(rc $final_hunks_rc) — 엔진 자리가 없거나(STATE_DIR='${STATE_DIR:-}') 입력을 읽지 못했다. 게이트를 띄우지 않는다." >&2 ;;
-esac
-echo "final_hunks_rc=$final_hunks_rc"
-```
-
-**검사 3 — 문구 없는 drop** — `### 게이트` 의 검사와 같습니다. 엔진 원장(`$STATE_DIR/docreview-state.md`)이
+**검사 2 — 문구 없는 drop** — `### 게이트` 의 검사와 같습니다. 엔진 원장(`$STATE_DIR/docreview-state.md`)이
 없으면 — 라운드가 시작되지 않았거나 원장 정리로 걷혔다 — `gate` 를 부르지 않고 audit `## 6. 리뷰 결정` 의 엔진
 drop 줄로 대조하며, 펜스가 내는 «엔진 원장 없음» 줄을 게이트 앞 글에 싣습니다. 원장 자리를 거부한 세션은 엔진
-리뷰가 돌지 않았으므로 audit 대조로 열지 않고 «검사 불가»(rc 2)로 막습니다.
+리뷰가 돌지 않았으므로 audit 대조로 열지 않고 «검사 불가»(rc 2)로 막습니다. 엔진 원장도 기준 사본(`$SEED_BASE`)도
+없는 세션도 같습니다 — 거부 뒤 링크를 걷고 `## 상태` 블록만 다시 돌면 거부 표시가 지워지므로, seed 직후 펜스를
+거쳤다는 흔적인 기준 사본으로 가립니다. 이때는 `### seed 를 쓴 직후` 펜스와 리뷰 라운드부터 다시 돕니다.
 
 ```bash
 final_drops_rc=0
 gf=""
 if [ -z "${STATE_DIR:-}" ] && [ -n "${LEDGER_REFUSED:-}" ]; then
   # 원장 자리를 거부했다 — 엔진 리뷰가 돌지 않았다. audit 대조만으로 열지 않고 막는다.
-  echo "[spec-distill] 원장 자리를 거부했다(링크 · 레포 밖) — 엔진 리뷰 없이 drop 검사를 통과시키지 않는다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다." >&2
+  echo "[spec-distill] 원장 자리를 거부했다(링크 · 레포 밖) — 엔진 리뷰 없이 drop 검사를 통과시키지 않는다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다(그다음 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드)." >&2
   final_drops_rc=2
 elif [ -z "${STATE_DIR:-}" ] || ! mkdir -p "$STATE_DIR" 2>/dev/null; then
   final_drops_rc=2
@@ -1342,6 +1283,10 @@ if [ "$final_drops_rc" -ne 0 ]; then
 elif [ -n "${STATE_DIR:-}" ] && [ -f "$STATE_DIR/docreview-state.md" ]; then
   gate_final="$(python3 "$SD/scripts/docreview_state.py" gate --state-dir "$STATE_DIR")" || final_drops_rc=2
   [ "$final_drops_rc" -ne 0 ] || python3 "$SD/scripts/nofollow_write.py" run --out "$gf" -- printf '%s' "$gate_final" || final_drops_rc=2
+elif [ -z "${SEED_BASE:-}" ] || [ ! -f "$SEED_BASE" ]; then
+  # 엔진 원장도 기준 사본도 없다 — seed 직후 펜스를 거치지 않은 seed 다. audit 대조만으로 열지 않고 막는다.
+  echo "[spec-distill] 엔진 원장도 기준 사본도 없다(SEED_BASE='${SEED_BASE:-}') — seed 리뷰를 거치지 않은 seed 라 audit 대조로 열지 않는다. 「## 상태」 블록 → 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드부터 다시 돈다." >&2
+  final_drops_rc=2
 else
   # 엔진 원장이 없다 — dropped 를 audit ## 6 의 엔진 drop 줄에서 만든다. 기록된 drop 마다 문구가 있는지는 그대로 잰다.
   python3 "$SD/scripts/nofollow_write.py" run --out "$gf" -- python3 -I -X utf8 -c '
@@ -1364,7 +1309,7 @@ esac
 echo "final_drops_rc=$final_drops_rc"
 ```
 
-**검사 4 — 구조** — 아래 `check_seed.py`.
+**검사 3 — 구조** — 아래 `check_seed.py`.
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
