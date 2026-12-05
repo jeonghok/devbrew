@@ -6,6 +6,7 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_h
 """
 from __future__ import annotations
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -39,12 +40,13 @@ class LineShape(unittest.TestCase):
         text = "".join(p.read_text(encoding="utf-8") for p in [ref / TOC.TOC_REL] + named)   # 차례 + 이름 붙은 지시서
         team_file = next(TOC.resolve(ref, e.guide) for e in toc.extras if e.guide.endswith("/conducting-team.md"))
         team = ("\n" + team_file.read_text(encoding="utf-8")).split("\n## team 형식 로드맵\n", 1)[1].split("\n## ", 1)[0]
-        spec = "「%s" % H.PASS_LABELS[H.KIND_SPEC][0]   # 이름까지만 — 꼬리가 붙은 글도 안 붙은 글도 같은 이름을 낸다
+        def offered(label, text):   # 「이름」 과 「이름 (권장)」 두 꼴을 닫는 괄호까지 받는다
+            return re.search("「%s(?: %s)?」" % (re.escape(label), re.escape(H.RECOMMENDED)), text) is not None
         for path in ("references/conducting.md", "references/proceed-gate.md", "skills/spec-review/SKILL.md"):
             body = text if path == "references/conducting.md" else (ref / path).read_text(encoding="utf-8")
-            self.assertIn(spec, body, path)
-        self.assertIn("「%s %s」" % (H.PASS_LABELS[H.KIND_PLAN][0], H.RECOMMENDED), team)
-        self.assertIn("「%s %s」" % (H.PASS_LABELS[H.KIND_FLOW][0], H.RECOMMENDED), team)
+            self.assertTrue(offered(H.PASS_LABELS[H.KIND_SPEC][0], body), path)
+        self.assertTrue(offered(H.PASS_LABELS[H.KIND_PLAN][0], team))
+        self.assertTrue(offered(H.PASS_LABELS[H.KIND_FLOW][0], team))
         for label in H.PASS_LABELS[H.KIND_SKIP]:
             self.assertIn("「%s」" % label, team)
 

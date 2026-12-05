@@ -278,13 +278,14 @@ $rows
 EOF_ROWS
   # 역방향(라벨) — 주인 표면의 「이어서 <이름>」 라벨마다 그 주인 · 그 다음 단계의 이어 가는 행이 표에 있어야 한다.
   # 표에서 한 행의 꼴만 압축 게이트로 바꾸고 skill 은 그대로 둔 넘김이 여기서 RED 가 된다.
-  nlabs=0
+  lab_owners=""
   for o in $(printf '%s' "$owners" | sort -u); do
     odir="$SD/skills/${o}"; [ -d "$odir" ] || continue
-    labs="$(cat "$odir/SKILL.md" "$odir"/references/*.md 2>/dev/null | grep -oE '「이어서 [^」]*」' | sed -e 's/^「이어서 //' -e 's/」$//' | sort -u)"
+    labs="$(cat "$odir/SKILL.md" "$odir"/references/*.md 2>/dev/null | grep -oE '「[^」]*이어서 [^」]*」' | sed -e 's/^「[^」]*이어서 //' -e 's/」$//' | sort -u)"
     while IFS= read -r lab; do
       [ -n "$lab" ] || continue
-      nlabs=$((nlabs + 1))
+      lab_owners="${lab_owners}${o}
+"
       hit=""
       while IFS='	' read -r po pn; do
         [ "$po" = "$o" ] || continue
@@ -299,8 +300,12 @@ EOF_PAIRS
 $labs
 EOF_LABS
   done
-  [ "$nlabs" -ge 1 ] && ok "양성 대조: 주인 표면에서 「이어서 <이름>」 라벨을 ${nlabs}개 뽑았다" \
-    || no "양성 대조: 주인 표면에서 「이어서 <이름>」 라벨을 하나도 못 뽑았다 — 위 반복이 공허하다"
+  while IFS= read -r co; do
+    [ -n "$co" ] || continue
+    printf '%b' "$lab_owners" | grep -qxF -- "$co" \
+      && ok "양성 대조: ${co} 표면에서 「이어서 <이름>」 라벨을 하나 이상 뽑았다" \
+      || no "양성 대조: ${co} 표면에서 「이어서 <이름>」 라벨을 하나도 못 뽑았다 — 이 주인의 역방향 대조가 공허하다"
+  done < <(printf '%s' "$cont_pairs" | cut -f1 | sort -u)
   # 역방향 — 정본을 채택한 skill 은 넘김 표에 자기 행이 있어야 한다.
   while IFS= read -r a; do
     [ -n "$a" ] || continue

@@ -1140,7 +1140,7 @@ ask-sites.tsv 의 맡은 행(13–15 · 32 · 52–80 · 87–105 · 184–187)�
 | `test_conducting_interview_stage.sh:507–508` | AC12 추천 없는 라운드에도 얻음 · 내줌 | 위와 같은 문장(같은 리터럴) | 지우기 | 위와 같다. 504–505 와 같은 문장을 두 번 문던 확인 | 아니오 |
 | `test_conducting_interview_stage.sh:509–510` | AC12 상태 파일 기록 양식 | 라운드 상태 파일 양식 `<선택지마다 한 줄 — 「<라벨>」 — 얻음: … · 내줌: …>` | 줄이기 | 「선택지마다 한 줄 — 「<라벨>」 — …」 의 양식 줄이 있다는 것만(얻음 · 내줌 글자 뺌). 양식 줄의 새 꼴은 계획이 정한다 — 상태 파일은 기록이라 줄 자체는 둔다(설계 §3 그대로 둔다) | 아니오 |
 | `test_conducting_interview_stage.sh:833–851` | R3 추천 표시 질문 줄(steelman) | `steelman.md` 질문 문단 — 고정 순서 · 「추천을 첫 자리로 옮기지 않는다」 · `(builder 추천)` 라벨 · `(Recommended)`·`(권장)` 접미사는 붙이지 않는다 · 부재 락(848–851) | 두다 | 설계 §3 「그대로 둔다」(steelman 출처 표시와 순서) — 이 줄들은 고치지 않는다. 설명 넷의 고정 문장을 지우는 쪽(설계 §2 steelman)은 이 파일에 그 문장을 무는 줄이 없어 건드릴 것이 없다 | 아니오 |
-| `test_conducting_interview_stage.sh:507–508` | C1 되묻기 세 축 + 추측이 첫 선택지 | `context-build/SKILL.md` 「모델의 추측을 첫 선택지로 두고 「(권장)」을 단다」 | 줄이기 | 「이유·사례·실패 조건 중 하나를 되묻고 모델의 추측을 선택지 하나로 둔다」 로 줄인다(꼬리 · 첫 자리 글자 뺌). 승인: 2026-12-05 — 구현 물음 1 의 답 「같은 원칙으로 줄이고 기록한다」 | 아니오 |
+| `test_conducting_interview_stage.sh:514–515` | C1 되묻기 세 축 + 추측이 첫 선택지 | `context-build/SKILL.md` 「모델의 추측을 첫 선택지로 두고 「(권장)」을 단다」 | 줄이기 | 「이유·사례·실패 조건 중 하나를 되묻고 모델의 추측을 선택지 하나로 둔다」 로 줄인다(꼬리 · 첫 자리 글자 뺌). 승인: 2026-12-05 — 구현 물음 1 의 답 「같은 원칙으로 줄이고 기록한다」 | 아니오 |
 
 ### test_conducting_loop.sh · test_conducting_reference.sh · test_conductor_dispatch_reference.sh
 
@@ -1217,7 +1217,7 @@ ask-sites.tsv 의 맡은 행(13–15 · 32 · 52–80 · 87–105 · 184–187)�
 | `test_session_record.py:85–87` | 답 기록 `승인 — 계획 담당자에게 (권장)` | 세션 기록이 라벨을 글자 그대로 보관 | 두다 | 같다 | 아니오 |
 | `test_qg_review_state.py:743–755` | 「선택지 밖 답 · 「(권장)」 꼬리」 | `qg_review_state.py` 가 한국어 「(권장)」 꼬리를 거절 | 두다 | 스크립트는 고치지 않는다(Non-goals). 설계 §4 가 영어 꼬리는 `qg-review.md` 문장이 막는다고 적는다 | 아니오 |
 | `test_qg_review_state.py:51 · 405 · 548–554 · 597 · 675 · 1551` · `test_qg_review_file.py:31` · `test_qg_review_state_sweep.py:246` · `test_qg_review_state_walk.py:308 · 311` | 결과 종류 `kind="얻음"` | qg 리뷰 결과 종류 「얻음」 | 두다 | 같은 글자를 다른 뜻으로 쓴다(설계 §7 다섯 파일) | 아니오 |
-| `test_human_lines.py:45–46` | `test_pass_labels_are_the_ones_the_questions_offer` 의 spec 승인 라벨 | `proceed-gate.md` · `conducting.md` · `spec-review/SKILL.md` 의 「승인 — 계획 담당자에게 (권장)」 | 줄이기 | `「승인 — 계획 담당자에게` 이름까지만 문다(꼬리가 붙은 글도 안 붙은 글도 같다). 같은 메서드의 team 쪽 「계획대로 구현한다 (권장)」 · 「설계 없이 진행 (권장)」 은 이 과제의 파일이 아니라 건드리지 않는다. 승인: 2026-12-05 — 구현 물음 1 의 답 「같은 원칙으로 줄이고 기록한다」 | 아니오 |
+| `test_human_lines.py:42` | `test_pass_labels_are_the_ones_the_questions_offer` 의 spec 승인 라벨 | `proceed-gate.md` · `conducting.md` · `spec-review/SKILL.md` 의 「승인 — 계획 담당자에게 (권장)」 | 줄이기 | `「승인 — 계획 담당자에게` 이름까지만 문다(꼬리가 붙은 글도 안 붙은 글도 같다). 같은 메서드의 team 쪽 「계획대로 구현한다 (권장)」 · 「설계 없이 진행 (권장)」 은 이 과제의 파일이 아니라 건드리지 않는다. 승인: 2026-12-05 — 구현 물음 1 의 답 「같은 원칙으로 줄이고 기록한다」 | 아니오 |
 
 ### test_interview_state_flow.sh · test_ledger_wiring.sh
 
@@ -1279,7 +1279,6 @@ ask-sites.tsv 의 맡은 행(13–15 · 32 · 52–80 · 87–105 · 184–187)�
 | `test_review_handoff_order.sh:219` | AC33 로드맵 갈래 리터럴 `라벨에 「(권장)」을 달고 그 이유는 그 선택지의 얻음에 담는다` | `spec-review/SKILL.md` ③ 문단 | 지우기 | 문장이 사라진다(설계 §2 「권하는 쪽의 이유는 그 선택지의 얻음에 담는다」). 같은 for 의 다른 리터럴(「고르는 것은 사용자다」 등)은 그대로 | 아니오 |
 | `test_reviewing_brief_skill.sh:150–152` | 진입 게이트: 확인 불가 때 「멈춘다 (권장)」 · 「검사 없이 계속」 안내 | `reviewing-brief/SKILL.md` 확인 불가 게이트 문장 | 고친다 | 안전한 쪽(멈춘다)을 권하던 자리라 「멈춘다」 · 「검사 없이 계속」 이름과 「멈춘다를 권한다」 한 문장. 「멈춘다」 권함은 사용자 답(2026-12-05 질문 3) 로 남는다. 「계획이 정한 판정」 — 보안 갈래로 보고 고친 뒤 변이 넷과 양성 대조를 본다(계획 Task 11) | 예 — 원문 완전성 검사를 건너뛰는 선택 |
 | `test_saturation_reference.sh:60–62` | G4 선택지 셋 | `saturation.md` 「같은 크기만큼 연장 (권장)」 · 「지금 포화 판정으로」 · 「컨텍스트 쌓기 종료」 | 줄이기 | 「같은 크기만큼 연장」 · 「지금 포화 판정으로」 · 「컨텍스트 쌓기 종료」(이름과 라벨 괄호 꼴 `「${o}」` 그대로) | 아니오 |
-| `test_request_framing_open.sh:102` | AC17(정본) 둘째 질문 순서 | `proceed-gate.md` 「선택지는 모델의 제안 `(권장)` 이 첫 자리, …」 | 줄이기 | 「선택지는 모델의 제안이 첫 자리, 그 skill 의 기본 다음 단계가 둘째다.」 — 꼬리 뺌. 승인: 2026-12-05 — 구현 물음 1 의 답 「같은 원칙으로 줄이고 기록한다」 | 아니오 |
 
 ### test_seed_at_path_handoff.sh · test_superpowers_presence.sh
 
