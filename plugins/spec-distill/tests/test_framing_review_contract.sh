@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/references/docreview-profiles/seed.md plugins/spec-distill/scripts/seed_review_log.py shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py plugins/spec-distill/scripts/seed_edit_screen.py
+# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/references/docreview-profiles/seed.md plugins/spec-distill/scripts/seed_review_log.py shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py plugins/spec-distill/scripts/seed_edit_screen.py plugins/spec-distill/README.md
 #
 # intent-sync SKILL 의 **계약** 락 — 설계 2026-09-16-framing-intent-drift 의 AC 중 SKILL 문면과
 # 배선으로 재는 것(AC1 · AC3b · AC3d · AC4 · AC6 · AC12 · AC13 배선).
@@ -14,7 +14,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   for f in plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md \
            plugins/spec-distill/references/docreview-profiles/seed.md plugins/spec-distill/scripts/seed_review_log.py \
            shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py \
-           plugins/spec-distill/scripts/seed_edit_screen.py; do
+           plugins/spec-distill/scripts/seed_edit_screen.py plugins/spec-distill/README.md; do
     echo "$f"
   done
   exit 0
@@ -179,22 +179,19 @@ else
   no "AC10: mark-used($ln_used) 가 revert($ln_rev) 앞이 아니다 — 목록보다 기준 사본이 먼저 바뀔 수 있다"
 fi
 # ── T10-b — revert · accept 의 rc 4(공시 뒤 seed 재변경) 처리 규약 ────────────
-assert_contains "$DISC" "그 화면의 미리 보기 펜스와 공시 펜스를 다시 돌려 다시 처분받습니다(확정 직전 검사 2 면 그 검사의 두 펜스)" "T10-b: rc 4 는 기준 사본을 바꾸지 않고 그 화면의 두 펜스를 다시 돈다"
-assert_contains "$DB" '그 화면의 미리 보기 펜스와 공시 펜스(확정 직전 검사 2 면 그 검사의 두 펜스)를 다시 돌려 이 처분을 다시 받아라' "T10-b: revert 실패 알림도 그 화면의 두 펜스를 가리킨다(실행 줄)"
-assert_not_contains "$SKT" "위 공시 펜스" "T10-b: rc 4 뒤 «위 공시 펜스» 로 돌아가라는 글이 SKILL 어디에도 없다 — 검사 2 에서 라운드 펜스를 가리킨다"
-assert_contains "$(section "$SK" '^## 확정 — proceed 게이트$')" '`revert` · `accept` 가 rc 4 를 내면 이 검사의 미리 보기 펜스와 공시 펜스를 다시 돌립니다' "T10-b: 검사 2 에서 rc 4 면 그 검사의 두 펜스를 다시 돈다"
-assert_contains "$DISC" '처분 펜스의 덩어리 JSON 자리에는 그 화면의 공시 펜스가 쓴 파일 이름을 넣습니다 — 라운드 게이트 앞이면 `hunks.json`' "AC10: 라운드 게이트 앞 처분은 hunks.json 을 넣는다고 적는다"
-assert_contains "$(section "$SK" '^## 확정 — proceed 게이트$')" '처분 펜스의 덩어리 JSON 자리에는 이 검사의 사본 `hunks-final.json` 을 넣습니다' "AC10: 검사 2 처분은 hunks-final.json 을 넣는다고 적는다"
+assert_contains "$DISC" "그 화면의 미리 보기 펜스와 공시 펜스를 다시 돌려 다시 처분받습니다." "T10-b: rc 4 는 기준 사본을 바꾸지 않고 그 화면의 두 펜스를 다시 돈다"
+assert_contains "$DB" '그 화면의 미리 보기 펜스와 공시 펜스를 다시 돌려 이 처분을 다시 받아라' "T10-b: revert 실패 알림도 그 화면의 두 펜스를 가리킨다(실행 줄)"
+assert_not_contains "$SKT" "위 공시 펜스" "T10-b: rc 4 뒤 «위 공시 펜스» 로 돌아가라는 글이 SKILL 어디에도 없다"
+assert_contains "$DB" 'HUNKS_JSON="$STATE_DIR/hunks.json"' "AC10: 처분 펜스는 라운드 공시의 hunks.json 을 쓴다"
 assert_contains "$DISC" "처분 하나에 한 번만" "T10-b: revert 는 처분마다 한 번만 — --ids 를 쉼표로 모아 한 번에"
 assert_contains "$DISC" "부르면 매번 «공시됨»으로 기록" "T10-b: hunks 는 사용자에게 보일 자리에서만 부른다"
 assert_contains "$DISC" "rc 4" "fix1 고정: 리터럴 rc 4 가 문구에 있다(rc 3 으로 바뀌면 RED)"
 FIN="$(section "$SK" '^## 확정 — proceed 게이트$')"
 [ -n "$FIN" ] && ok "절 추출: ## 확정" || no "절 추출: ## 확정 이 비었다"
 FB="$(bash_lines "$FIN")"
-assert_contains "$FB" 'seed_edit_diff.py" hunks "$SEED_BASE" "$SEED_ABS"' "AC6: 확정 게이트 직전에도 공시 펜스(실행 줄)"
+assert_not_contains "$FB" 'seed_edit_diff.py" hunks' "확정 직전에는 저자 편집 공시를 하지 않는다(실행 줄)"
+assert_not_contains "$FB" 'seed_edit_screen.py" preview' "확정 직전에는 미리 보기 펜스도 없다(실행 줄)"
 assert_contains "$FB" 'seed_review_log.py" check-drops' "AC12: 확정 게이트 직전 문구 없는 drop 검사(실행 줄)"
-assert_contains "$FB" 'seed_edit_screen.py" preview "$SEED_BASE" "$SEED_ABS"' "AC9: 확정 게이트 직전 검사 2 도 미리 보기부터 한다(실행 줄)"
-assert_contains "$FB" 'screen --hunks "$STATE_DIR/hunks-final.json" --reasons "$STATE_DIR/hunk-reasons.txt" --state-dir "$STATE_DIR" --final)' "AC9: 확정 직전 화면은 권장 없이 조립한다(실행 줄)"
 
 # ── AC13 — 표시 검사 배선 ─────────────────────────────────────────────────────
 AFTER="$(subsection "$SK" '^### seed 를 쓴 직후')"
@@ -326,15 +323,6 @@ assert_contains "$(cold2 "$T/decide.sh")" "q_rc=0" "처분 펜스(decide): 문�
 assert_contains "$(grep -F "$DEC2" "$T/s2.audit.md")" '· adopt ·' "처분 펜스(decide): audit ## 6 에 채택 줄이 섰다"
 assert_contains "$(grep -F "$DEC2" "$T/s2.audit.md")" '"채택 (권장)"' "처분 펜스(decide): 사용자 문구가 줄에 실렸다"
 
-# ── T10-d — 확정 직전 공시가 기준 사본 부재를 «저자 편집 없음»으로 내지 않는다 ─
-mkdir -p "$T/final2"
-printf -- '---\ntype: interview-seed\n---\n\nFINAL_SEED_LINE.\n' > "$T/final2/seed.md"
-nth_bash_with "$FIN" 'hunks-final.json' > "$T/final_disc.sh"
-cold3() { env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 SD="$ROOT/plugins/spec-distill" STATE_DIR="$T/final2" SEED_BASE="$T/final2/missing-baseline.md" SEED_ABS="$T/final2/seed.md" bash "$1" 2>"$1.err"; }
-fd_out="$(cold3 "$T/final_disc.sh")"
-assert_not_contains "$fd_out" "저자 편집 없음" "T10-d: 확정 직전 공시가 기준 사본 부재를 «저자 편집 없음»으로 내지 않는다"
-assert_contains "$(cat "$T/final_disc.sh.err")" "기준 사본이 없다" "T10-d: 확정 직전 공시가 기준 사본 부재를 알린다"
-
 # ── 확정 직전 표시 검사가 rc1 목록을 삼키지 않는다 ───────────────────────────
 nth_bash_with "$FIN" 'seed_provenance.py' > "$T/marks_final.sh"
 mkdir -p "$T/marksA/state"
@@ -420,10 +408,16 @@ assert_eq "$(cmp -s "$T/revert1/base.md" "$T/revert1/base.before" && echo same)"
 assert_eq "$n6_after" "$n6_before" "fix2: revert 실패면 log 도 돌지 않는다 — audit ## 6 에 편집 줄이 늘지 않는다"
 
 # ── 공시 펜스 둘 — 기준 사본이 있을 때(AC6 의 양의 짝) ──────────────────────────
-# T10-d 는 기준 사본 부재만 잰다. 여기서는 같은 두 펜스(라운드 게이트 앞 · 확정 직전)를 기준 사본이
+# 위 T10-d 는 기준 사본 부재만 잰다. 여기서는 라운드 게이트 앞 공시 펜스를 기준 사본이
 # 있는 채로 돌려, 편집이 없으면 «저자 편집 없음» 을, 있으면 덩어리를 내는지 본다.
 nth_bash_with "$DISC" 'hunks.json' > "$T/round_disc.sh"
 [ -s "$T/round_disc.sh" ] && ok "추출: 라운드 게이트 앞 공시 펜스" || no "추출: 라운드 게이트 앞 공시 펜스가 비었다"
+# ── T10-d — 라운드 공시가 기준 사본 부재를 «저자 편집 없음»으로 내지 않는다 ─
+mkdir -p "$T/nobase"
+printf -- '---\ntype: interview-seed\n---\n\nNOBASE_SEED_LINE.\n' > "$T/nobase/seed.md"
+nb_out="$(coldx "$T/round_disc.sh" STATE_DIR="$T/nobase" SEED_BASE="$T/nobase/missing-baseline.md" SEED_ABS="$T/nobase/seed.md")"
+assert_not_contains "$nb_out" "저자 편집 없음" "T10-d: 라운드 공시가 기준 사본 부재를 «저자 편집 없음»으로 내지 않는다"
+assert_contains "$(cat "$T/round_disc.sh.err")" "기준 사본이 없다" "T10-d: 라운드 공시가 기준 사본 부재를 알린다"
 # 화면 조립이 실패하는 플러그인 사본 — 스크립트를 링크째 풀어 베끼고 화면 조립만 실패하는 대역으로 바꾼다
 mkdir -p "$T/sdbad"; cp -RL "$ROOT/plugins/spec-distill/scripts" "$T/sdbad/scripts"
 # 대역은 권장이 든 화면 JSON 을 내고 실패한다 — 실패한 화면의 출력을 펜스가 흘리면 아래 「(권장)」 부재가 잡는다
@@ -432,18 +426,15 @@ import sys
 print('{"text": "LEAK 1번 그대로 둔다 (권장)", "hunks": [], "questions": [{"options": [{"label": "1번 그대로 둔다 (권장)"}]}], "notices": []}')
 sys.exit(1)
 EOF
-for fence in round_disc final_disc; do
+for fence in round_disc; do
   mkdir -p "$T/d-$fence"
   printf 'SAME 줄 하나\nSAME 줄 둘\n' > "$T/d-$fence/seed.md"; cp "$T/d-$fence/seed.md" "$T/d-$fence/base.md"
   printf 'OLD_DISCLOSURE_QUOTE\n' > "$T/d-$fence/said-hunk-1.txt"
-  printf 'STALE\n' > "$T/d-$fence/hunks.json"; printf 'STALE\n' > "$T/d-$fence/hunks-final.json"
-  if [ "$fence" = final_disc ]; then own=hunks-final.json; other=hunks.json; else own=hunks.json; other=hunks-final.json; fi
+  printf 'STALE\n' > "$T/d-$fence/hunks.json"
   outE="$(coldx "$T/$fence.sh" STATE_DIR="$T/d-$fence" SEED_BASE="$T/d-$fence/base.md" SEED_ABS="$T/d-$fence/seed.md")"
   [ ! -e "$T/d-$fence/said-hunk-1.txt" ] && ok "$fence: 공시할 때 지난 공시의 덩어리 문구 파일을 지운다" \
     || no "$fence: 지난 공시의 덩어리 문구 파일이 남았다 — 번호가 다시 매겨진 덩어리에 그 문구가 쓰인다"
-  [ ! -e "$T/d-$fence/$other" ] && ok "$fence: 공시할 때 다른 화면의 덩어리 JSON($other)을 지운다" \
-    || no "$fence: 다른 화면의 덩어리 JSON($other)이 남았다 — 처분 펜스가 그 이름을 받으면 번호 대조가 엉뚱한 화면과 맞는다"
-  assert_contains "$(cat "$T/d-$fence/$own" 2>/dev/null)" '"hunks"' "$fence: 자기 덩어리 JSON($own)은 새로 쓴다(양의 짝)"
+  assert_contains "$(cat "$T/d-$fence/hunks.json" 2>/dev/null)" '"hunks"' "$fence: 덩어리 JSON(hunks.json)을 새로 쓴다"
   assert_contains "$outE" "저자 편집 없음" "$fence: 기준 사본 = seed 면 «저자 편집 없음» 을 낸다"
   [ -s "$T/d-$fence/base.md.shown" ] && ok "$fence: 공시가 보인 판본을 못박았다(.shown)" || no "$fence: .shown 이 없다 — 이 공시 뒤의 revert · accept 가 rc 4 로 막힌다"
   printf 'SAME 줄 하나\nEDITED_BY_AUTHOR 줄 둘\n' > "$T/d-$fence/seed.md"
@@ -466,8 +457,7 @@ for fence in round_disc final_disc; do
   [ -s "$T/d-$fence/base.md.shown" ] && ok "$fence: 화면 조립이 실패해도 공시 기록(.shown)은 남는다" || no "$fence: 화면 조립 실패 뒤 .shown 이 없다"
 done
 nth_bash_with "$DISC" 'seed_edit_screen.py" preview' > "$T/round_pv.sh"
-nth_bash_with "$FIN" 'seed_edit_screen.py" preview' > "$T/final_pv.sh"
-for fence in round_pv final_pv; do
+for fence in round_pv; do
   [ -s "$T/$fence.sh" ] && ok "추출: 미리 보기 펜스($fence)" || no "추출: 미리 보기 펜스($fence)가 비었다 — 아래 판정은 무의미하다"
   mkdir -p "$T/p-$fence"
   printf 'SAME 줄\n' > "$T/p-$fence/base.md"; printf 'EDIT 줄\n' > "$T/p-$fence/seed.md"; printf 'STALE_REASONS\n' > "$T/p-$fence/hunk-reasons.txt"
@@ -482,14 +472,11 @@ done
 # ── 처분 펜스 — 성공 경로(되돌리기 → 기록 → 교체) · 기록 실패 · 부분 실패 뒤 재실행 ──────────
 DISP="$(nth_bash_with "$DISC" 'seed_edit_diff.py" revert')"
 [ -n "$DISP" ] && ok "추출: 처분 펜스(자리표 검사)" || no "추출: 처분 펜스가 비었다 — 아래 자리표 검사는 무의미하다"
-assert_contains "$DISP" 'HUNKS_JSON="$STATE_DIR/<덩어리 JSON 파일 이름>"' "AC10: 처분 펜스의 덩어리 JSON 은 자리표로 남는다(라운드 · 검사 2 가 다른 파일을 쓴다)"
-assert_not_contains "$DISP" 'HUNKS_JSON="$STATE_DIR/hunks' "AC10: 처분 펜스가 덩어리 JSON 이름을 박지 않는다"
-disp_fence() {   # disp_fence <PAIRS(줄바꿈은 \n 으로)> [덩어리 JSON 파일 이름] → 자리표를 채운 처분 펜스를 stdout 으로
-  nth_bash_with "$DISC" 'seed_edit_diff.py" revert' | PAIRS_IN="$1" JSON_IN="${2:-hunks.json}" python3 -c '
+disp_fence() {   # disp_fence <PAIRS(줄바꿈은 \n 으로)> → 자리표를 채운 처분 펜스를 stdout 으로
+  nth_bash_with "$DISC" 'seed_edit_diff.py" revert' | PAIRS_IN="$1" python3 -c '
 import os, sys
 t = sys.stdin.read()
 t = t.replace("<덩어리마다 한 줄 — 번호:처분>", os.environ["PAIRS_IN"].replace("\\n", "\n"), 1)
-t = t.replace("<덩어리 JSON 파일 이름>", os.environ["JSON_IN"], 1)
 sys.stdout.write(t.replace("<n>", "1"))
 '
 }
@@ -604,32 +591,6 @@ assert_not_contains "$outI" "accept_rc=" "AC10: 번호가 빠진 처분 목록�
 assert_eq "$(cmp -s "$T/dispI/seed.md" "$T/dispI/seed.before" && cmp -s "$T/dispI/base.md" "$T/dispI/base.before" && echo same)" "same" "AC10: 번호가 빠진 처분 목록으로는 seed 도 기준 사본도 바뀌지 않는다"
 assert_eq "$(n_edit "$T/dispI")" "0" "AC10: 번호가 빠진 처분 목록으로는 편집 줄을 남기지 않는다"
 [ ! -e "$T/dispI/hunk-used-findings.txt" ] && ok "AC10: 번호가 빠진 처분 목록으로는 쓴 지적 목록도 바뀌지 않는다" || no "AC10: 번호가 빠졌는데 쓴 지적 목록이 생겼다"
-# (j) 묵은 덩어리 JSON — 라운드 공시 뒤 검사 2 공시를 하고, 처분 펜스에 라운드의 이름(hunks.json)을 넣고 번호 하나를 빠뜨렸다
-DS="$T/dispS"; mkdir -p "$DS"
-printf 'L1\nBASE_2\nL3\nL4\nL5\nL6\nBASE_7\nL8\n' > "$DS/base.md"
-printf 'L1\nEDIT_2\nL3\nL4\nL5\nL6\nBASE_7\nL8\n' > "$DS/seed.md"
-cp "$ROOT/plugins/spec-distill/templates/interview-seed-audit-template.md" "$DS/a.audit.md"
-coldx "$T/round_disc.sh" STATE_DIR="$DS" SEED_BASE="$DS/base.md" SEED_ABS="$DS/seed.md" >/dev/null
-assert_eq "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1], encoding="utf-8"))["hunks"]))' "$DS/hunks.json" 2>/dev/null)" "1" "처분 (j) 전제: 라운드 공시가 덩어리 하나를 hunks.json 에 썼다"
-printf 'L1\nEDIT_2\nL3\nL4\nL5\nL6\nEDIT_7\nL8\n' > "$DS/seed.md"
-coldx "$T/final_disc.sh" STATE_DIR="$DS" SEED_BASE="$DS/base.md" SEED_ABS="$DS/seed.md" >/dev/null
-assert_eq "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1], encoding="utf-8"))["hunks"]))' "$DS/hunks-final.json" 2>/dev/null)" "2" "처분 (j) 전제: 검사 2 공시가 덩어리 둘을 hunks-final.json 에 썼다"
-why_disp_final() { printf 'seed_sha256 %s\n1\tFID_S\n' "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["seed_sha256"])' "$1/hunks-final.json")" > "$1/hunk-reasons.txt"; }
-why_disp_final "$DS"; printf 'QUOTE_S1\n' > "$DS/said-hunk-1.txt"
-cp "$DS/base.md" "$DS/base.before"; cp "$DS/seed.md" "$DS/seed.before"
-disp_fence '1:그대로 둔다' hunks.json > "$T/dispS.sh"
-outS="$(coldd "$T/dispS.sh" "$DS")"
-assert_contains "$outS" "pre_rc=0" "처분 (j) 전제: 문구 파일 · 처분 글은 갖춰졌다"
-assert_not_contains "$outS" "used_rc=0" "처분 (j): 묵은 덩어리 JSON 이름을 넣으면 번호 대조가 멈춘다(used_rc ≠ 0)"
-assert_not_contains "$outS" "accept_rc=" "처분 (j): 묵은 덩어리 JSON 이름으로는 기준 사본을 교체하지 않는다"
-assert_eq "$(cmp -s "$DS/seed.md" "$DS/seed.before" && cmp -s "$DS/base.md" "$DS/base.before" && echo same)" "same" "처분 (j): seed 도 기준 사본도 그대로다 — 처분받지 않은 덩어리 2 가 기준이 되지 않는다"
-[ ! -e "$DS/hunk-used-findings.txt" ] && ok "처분 (j): 쓴 지적 목록도 바뀌지 않는다" || no "처분 (j): 묵은 JSON 으로 쓴 지적 목록이 생겼다"
-assert_eq "$(n_edit "$DS")" "0" "처분 (j): 편집 줄을 남기지 않는다"
-printf 'QUOTE_S2\n' > "$DS/said-hunk-2.txt"
-disp_fence '1:그대로 둔다\n2:그대로 둔다' hunks-final.json > "$T/dispS2.sh"
-outS2="$(coldd "$T/dispS2.sh" "$DS")"
-assert_contains "$outS2" "accept_rc=0" "처분 (j) 양의 짝: 그 화면의 JSON 과 덩어리 전부의 처분이면 끝까지 간다"
-assert_contains "$outS2" '{"added": ["FID_S"], "skipped": null}' "처분 (j) 양의 짝: 그 화면의 이유 파일이 댄 지적을 목록에 더하고 보인다"
 
 # ── 확정 직전 검사 셋 — 엔진 자리가 사라졌거나(세션 정리) 라운드가 시작되지 않았을 때 ──
 nth_bash_with "$FIN" 'gate-final.json' > "$T/final_drops.sh"
@@ -637,53 +598,60 @@ nth_bash_with "$FIN" 'gate-final.json' > "$T/final_drops.sh"
 mkdir -p "$T/gc"
 cp "$T/marksA/a.audit.md" "$T/gc/a.audit.md"
 printf -- '---\ntype: interview-seed\n---\n\n세션 스토어 개편은 이번에 하지 않는다 — 다음 분기에 따로 한다. (사용자 확인)\n' > "$T/gc/seed.md"
-# (i) 검사 1 · 2 — 없는 엔진 자리 디렉토리를 리다이렉트 실패로 오진하지 않는다
+# (i) 검사 1 — 없는 엔진 자리 디렉토리를 리다이렉트 실패로 오진하지 않는다
 out_i1="$(coldx "$T/marks_final.sh" STATE_DIR="$T/gc/gone1" SEED_ABS="$T/gc/seed.md" AUDIT_ABS="$T/gc/a.audit.md")"
 assert_contains "$out_i1" "marks_rc=0" "I2 검사 1: 엔진 자리가 사라져도 표시 검사는 실제 결과(근거 있는 표시 → 0)를 낸다"
 assert_not_contains "$(cat "$T/marks_final.sh.err")" "근거 없는" "I2 검사 1: 빈 목록으로 «근거 없는 표시» 를 내지 않는다"
 [ -d "$T/gc/gone1" ] && ok "I2 검사 1: 사라진 엔진 자리를 다시 만든다" || no "I2 검사 1: 사라진 엔진 자리를 다시 만들지 않았다"
-coldx "$T/final_disc.sh" STATE_DIR="$T/gc/gone2" SEED_BASE="$T/gc/gone2/seed-baseline.md" SEED_ABS="$T/gc/seed.md" >/dev/null
-assert_contains "$(cat "$T/final_disc.sh.err")" "기준 사본이 없다" "I2 검사 2: 엔진 자리가 사라지면 기준 사본 부재(rc 3) 경로로 간다"
-assert_not_contains "$(cat "$T/final_disc.sh.err")" "(rc 1)" "I2 검사 2: 리다이렉트 실패(rc 1)로 오진하지 않는다"
-# (ii) 엔진 원장 없음 + audit ## 6 에 drop 줄 없음 — 라운드가 시작되지 않은 세션
+# (ii) 엔진 원장 없음 + audit ## 6 에 drop 줄 없음 — 라운드가 시작되지 않은 세션(seed 직후 펜스가 기준 사본은 떴다)
 mkdir -p "$T/nl/state"
 cp "$ROOT/plugins/spec-distill/templates/interview-seed-audit-template.md" "$T/nl/a.audit.md"
-out_ii="$(coldx "$T/final_drops.sh" STATE_DIR="$T/nl/state" AUDIT_ABS="$T/nl/a.audit.md")"
-assert_contains "$out_ii" "final_drops_rc=0" "I1 검사 3: 라운드가 시작되지 않은 세션도 확정 게이트에 닿는다"
-assert_contains "$(cat "$T/final_drops.sh.err")" "엔진 원장 없음" "I1 검사 3: 엔진 원장 없이 audit ## 6 으로 대조했다고 밝힌다"
-# (iii) 엔진 원장 없음(세션 정리로 자리째 걷힘) + 문구가 빈 엔진 drop 줄
-mkdir -p "$T/gcd"
+cp "$T/gc/seed.md" "$T/nl/state/seed-baseline.md"
+out_ii="$(coldx "$T/final_drops.sh" STATE_DIR="$T/nl/state" SEED_BASE="$T/nl/state/seed-baseline.md" AUDIT_ABS="$T/nl/a.audit.md")"
+assert_contains "$out_ii" "final_drops_rc=0" "I1 검사 2: 라운드가 시작되지 않은 세션도 확정 게이트에 닿는다"
+assert_contains "$(cat "$T/final_drops.sh.err")" "엔진 원장 없음" "I1 검사 2: 엔진 원장 없이 audit ## 6 으로 대조했다고 밝힌다"
+# (iii) 엔진 원장 없음(원장 파일이 걷힘 · 기준 사본은 남음) + 문구가 빈 엔진 drop 줄
+mkdir -p "$T/gcd/state"
+cp "$T/gc/seed.md" "$T/gcd/state/seed-baseline.md"
 cp "$ROOT/plugins/spec-distill/templates/interview-seed-audit-template.md" "$T/gcd/a.audit.md"
 printf -- '- D1.1 · r1 · drop · ffff0001#r1.1 · "" — GC_DROP 요약\n' >> "$T/gcd/a.audit.md"
-out_iii="$(coldx "$T/final_drops.sh" STATE_DIR="$T/gcd/gone" AUDIT_ABS="$T/gcd/a.audit.md")"
-assert_contains "$out_iii" "final_drops_rc=1" "I1 검사 3: 엔진 원장이 걷혀도 audit 에 기록된 문구 없는 drop 은 막는다"
+out_iii="$(coldx "$T/final_drops.sh" STATE_DIR="$T/gcd/state" SEED_BASE="$T/gcd/state/seed-baseline.md" AUDIT_ABS="$T/gcd/a.audit.md")"
+assert_contains "$out_iii" "final_drops_rc=1" "I1 검사 2: 엔진 원장이 걷혀도 audit 에 기록된 문구 없는 drop 은 막는다"
 printf 'GC_USER_REFUSE\n' > "$T/gcd/said-refuse.txt"
 python3 "$S/seed_review_log.py" log "$T/gcd/a.audit.md" --kind 거부 --round 1 --target "ffff0001#r1.1" --quote-file "$T/gcd/said-refuse.txt" --note "다시 물어 받은 문구" >/dev/null
-assert_contains "$(coldx "$T/final_drops.sh" STATE_DIR="$T/gcd/gone" AUDIT_ABS="$T/gcd/a.audit.md")" "final_drops_rc=0" "I1 검사 3 양성 대조: 같은 항목에 거부 줄을 채우면 통과한다"
+assert_contains "$(coldx "$T/final_drops.sh" STATE_DIR="$T/gcd/state" SEED_BASE="$T/gcd/state/seed-baseline.md" AUDIT_ABS="$T/gcd/a.audit.md")" "final_drops_rc=0" "I1 검사 2 양성 대조: 같은 항목에 거부 줄을 채우면 통과한다"
+# (v) 엔진 원장도 기준 사본도 없다 — seed 리뷰를 거치지 않은 seed(원장 자리를 거부했다가 링크를 걷고 「## 상태」 만 다시 돈 세션 · 자리째 걷힌 세션).
+#     audit 대조만으로 열지 않는다 — «검사 불가»(rc 2)로 막고 seed 직후 펜스와 리뷰 라운드로 돌려보낸다.
+mkdir -p "$T/nb/state"
+cp "$ROOT/plugins/spec-distill/templates/interview-seed-audit-template.md" "$T/nb/a.audit.md"
+out_v="$(coldx "$T/final_drops.sh" STATE_DIR="$T/nb/state" SEED_BASE="$T/nb/state/seed-baseline.md" AUDIT_ABS="$T/nb/a.audit.md")"
+assert_contains "$out_v" "final_drops_rc=2" "검사 2: 엔진 원장도 기준 사본도 없으면 audit 대조로 열지 않고 «검사 불가»(rc 2)"
+assert_contains "$(cat "$T/final_drops.sh.err")" "기준 사본" "검사 2: 기준 사본이 없어 막았다고 밝힌다"
+assert_contains "$(cat "$T/final_drops.sh.err")" "리뷰 라운드" "검사 2: 푸는 길(seed 직후 펜스 · 리뷰 라운드)을 댄다"
+assert_not_contains "$(cat "$T/final_drops.sh.err")" "엔진 원장 없음 — audit" "검사 2: 기준 사본이 없으면 audit 대조를 돌지 않는다"
+assert_contains "$(coldx "$T/final_drops.sh" STATE_DIR="$T/nb/state" AUDIT_ABS="$T/nb/a.audit.md")" "final_drops_rc=2" "검사 2: 기준 사본 변수가 비어도 «검사 불가»(rc 2)"
+assert_contains "$(coldx "$T/final_drops.sh" STATE_DIR="$T/gcd/gone2" AUDIT_ABS="$T/gcd/a.audit.md")" "final_drops_rc=2" "검사 2: 자리째 걷힌 세션(기준 사본도 사라짐)도 «검사 불가»(rc 2)"
 # (iv) UTF-8 이 아닌 audit — 엔진 원장은 있다. drop 검사는 «검사 불가»(rc 2)지 «거부 줄을 적어라» 가 아니다
 printf '## 6. 리뷰 결정\n\n- \377\376 깨진 줄\n' > "$T/bad.audit.md"
 out_iv="$(coldx "$T/final_drops.sh" STATE_DIR="$D" AUDIT_ABS="$T/bad.audit.md")"
-assert_contains "$out_iv" "final_drops_rc=2" "I3 검사 3: audit 을 못 읽으면 rc 2 가 그대로 온다(1 로 눌리지 않는다)"
-assert_contains "$(cat "$T/final_drops.sh.err")" "drop 검사 불가" "I3 검사 3: «검사 불가» 로 알린다"
-assert_not_contains "$(cat "$T/final_drops.sh.err")" "거부 줄을 적은" "I3 검사 3: 거부 줄로 풀라는 지시를 내지 않는다"
+assert_contains "$out_iv" "final_drops_rc=2" "I3 검사 2: audit 을 못 읽으면 rc 2 가 그대로 온다(1 로 눌리지 않는다)"
+assert_contains "$(cat "$T/final_drops.sh.err")" "drop 검사 불가" "I3 검사 2: «검사 불가» 로 알린다"
+assert_not_contains "$(cat "$T/final_drops.sh.err")" "거부 줄을 적은" "I3 검사 2: 거부 줄로 풀라는 지시를 내지 않는다"
 assert_not_contains "$(cat "$T/final_drops.sh.err")" "Traceback" "check-drops 가 UTF-8 이 아닌 audit 에 트레이스백을 내지 않는다"
 assert_contains "$(coldx "$T/drops.sh" STATE_DIR="$D" AUDIT_ABS="$T/bad.audit.md")" "drops_rc=2" "I3 라운드 게이트: audit 을 못 읽으면 drops_rc 2(1 로 눌리지 않는다)"
 assert_not_contains "$(cat "$T/drops.sh.err")" "거부 줄을 적은" "I3 라운드 게이트: 거부 줄로 풀라는 지시를 내지 않는다"
-# 엔진 자리 변수가 비었다 — 검사 1 은 한 줄로 알리고 실제 결과를, 검사 2 · 3 은 «검사 불가»
+# 엔진 자리 변수가 비었다 — 검사 1 은 한 줄로 알리고 실제 결과를, 검사 2 는 «검사 불가»
 out_e1="$(coldx "$T/marks_final.sh" STATE_DIR= SEED_ABS="$T/gc/seed.md" AUDIT_ABS="$T/gc/a.audit.md")"
 assert_contains "$out_e1" "marks_rc=0" "빈 STATE_DIR: 검사 1 은 실제 표시 결과를 낸다"
 assert_contains "$(cat "$T/marks_final.sh.err")" "리뷰 엔진 자리 없음" "빈 STATE_DIR: 검사 1 이 한 줄로 알린다"
-coldx "$T/final_disc.sh" STATE_DIR= SEED_BASE= SEED_ABS="$T/gc/seed.md" >/dev/null
-assert_contains "$(cat "$T/final_disc.sh.err")" "검사 불가" "빈 STATE_DIR: 검사 2 는 «검사 불가»"
-assert_contains "$(coldx "$T/final_drops.sh" STATE_DIR= AUDIT_ABS="$T/nl/a.audit.md")" "final_drops_rc=2" "빈 STATE_DIR: 검사 3 은 «검사 불가»(rc 2)"
+assert_contains "$(coldx "$T/final_drops.sh" STATE_DIR= AUDIT_ABS="$T/nl/a.audit.md")" "final_drops_rc=2" "빈 STATE_DIR: 검사 2 는 «검사 불가»(rc 2)"
 
-# ── 템플릿 절 제목 중복의 출구 · 검사 2 뒤 되돌림 · 풀이 한 문장 ────────────────
+# ── 템플릿 절 제목 중복의 출구 · 풀이 한 문장 ────────────────
 BUN="$(subsection "$SK" '^### 번들')"
 assert_contains "$BUN" "그 줄만 인용 표시로 감싼다" "I4: 중복 제목으로 막힌 번들의 출구 — 「멈춘다 / 감싼다」 를 묻는다"
 assert_contains "$BUN" "append-only 의 유일한 예외" "I4: 감싸기는 ## 1 append-only 의 유일한 예외다"
 assert_contains "$BUN" '`### codex` 펜스가 낸 `[spec-distill]` 줄도 같습니다' "codex 를 건너뛴 사유(엔진은 모른다)를 게이트 텍스트에 싣는다"
 assert_contains "$FIN" "템플릿 절 제목 중복 절차" "I4: 확정 검사 1 의 rc 2 가 그 출구를 가리킨다"
-assert_contains "$FIN" "「되돌린다」를 받으면 검사 1 부터" "검사 2 에서 되돌리면 검사 1 부터 다시 돈다"
 assert_contains "$CQ" "풀이는 한 문장으로 쓴다" "여러 문장 풀이는 문장마다 표시한다(대조는 문장 단위)"
 
 # ── degrade 채널 이름 (설계 2026-09-28-audit-folder-removal §4-6) ─────────────
@@ -696,5 +664,17 @@ DGC="$(section "$SK" '^## degrade 채널$')"
 for ch in 'advisory[]' 'blocks' 'gate --render' 'framing_degradations' '게이트 앞 글'; do
   assert_contains "$DGC" "$ch" "degrade 채널 '$ch' 를 이름으로 댄다"
 done
+
+# ── README 의 Law 2 (seed 자리) 줄 — 확정 직전 공시가 없다 ─────────────────────
+RM="$(grep -F '**Law 2 (seed 자리)' "$ROOT/plugins/spec-distill/README.md")"
+assert_contains "$RM" "라운드 게이트 앞에서 덩어리마다 처분받고" "README: 저자 편집은 라운드 게이트 앞에서 처분받는다(양의 짝)"
+assert_not_contains "$RM" "확정 게이트 앞에서" "README: 확정 게이트 앞 공시를 주장하지 않는다"
+assert_not_contains "$RM" "다음 공시에서 반드시 보이고" "README: 마지막 라운드 뒤 편집도 반드시 보인다고 주장하지 않는다"
+
+# ── 라운드 게이트 규칙 1 — 마지막 라운드 처분 뒤의 편집은 따로 보이지 않는다고 밝힌다 ─────────
+R1="$(awk '/^1\. \*\*사용자가 처분하기 전에는 seed 파일을 편집하지 않는다/{on=1} /^2\. \*\*라운드 게이트는 엔진보다 넓다/{on=0} on' "$SK")"
+assert_contains "$R1" "다음 라운드 게이트의 공시에서 덩어리째" "규칙 1: 처분 뒤 편집은 다음 라운드 게이트에서 보인다(양의 짝)"
+assert_contains "$R1" "마지막 라운드의 처분 뒤에 반영한 편집은 따로 보이지 않는다" "규칙 1: 마지막 라운드 뒤 편집은 따로 보이지 않는다고 밝힌다"
+assert_contains "$R1" "확정 게이트에서 「수정 필요」" "규칙 1: 다시 보는 길(확정 게이트의 「수정 필요」)을 댄다"
 
 finish

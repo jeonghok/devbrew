@@ -100,12 +100,16 @@ framing_fails() {
   } || echo tpl_separator
   has "$s1" '구분 줄과 받은 글 사이에는 빈 줄 하나를 둔다' || echo tpl_separator_blank
   [ "$sep_rc" -eq 0 ] || echo tpl_separator_regex
+  # Ruling: 옛 문장 그대로 — 「  - 」(질문 아래 들여쓴 항목 자리) 와 닫는 「>」 를 다른 테스트가 물지 않는다
   {
     has "$s2" '  - 당신이 답한 것 (<라벨 | 적음 | 라벨 · 적음>): <고른 라벨 또는 적은 말 — one-line 을 거친 그대로, 답이 없으면 표시 없이 «(답 없음)»>' &&
     has "$s2" '`(라벨)`' && has "$s2" '`(적음)`' && has "$s2" '`(라벨 · 적음)`' &&
     has "$s2" '  - 내가 읽은 것: 「<풀이 문장>」 — <고름 | 고르지 않음>'
   } || echo tpl_answer_mark
   if [ "$si" = "$SI" ]; then sij="$R_sij"; else extract_si "$si"; fi
+  # 아래 si1 변이는 seed_role 이 seed 입력 규약 쪽 문장을 무는지 보는 양성 대조다
+  # Ruling: 옛 문장 그대로 — 「다음 세션의 첫 턴에 넘기는」(seed 입력 규약 쪽 넘기는 곳) 을 다른 테스트가 물지 않는다
+  # Ruling: 옛 문장 그대로 — seed 템플릿 쪽 주어 「seed 는」 을 다른 테스트가 물지 않는다
   {
     has "$(cat "$st")" 'seed 는 다음 세션의 첫 턴에 넘기는, 모델이 줄인 글이다. 사용자의 말은 기록 파일(audit)의 원자료다.' &&
     has "$(cat "$si")" '다음 세션의 첫 턴에 넘기는, 모델이 줄인 글**이다. 사용자의 말은 seed 옆 기록 파일(audit)의 원자료다.' &&

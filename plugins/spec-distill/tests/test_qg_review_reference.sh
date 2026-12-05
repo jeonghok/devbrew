@@ -29,12 +29,12 @@ fence_with() { printf '%s\n' "$1" | awk -v m="$2" '/^```/{ if (f) { if (index(b,
 starts() { printf '%s\n' "$1" | awk -v p="$2" 'index($0, p)==1' | wc -l | tr -d ' '; }
 
 # L(x) — 글자가 정해진 문장
-L_nodirect='지휘 세션은 qg skill 을 직접 부르지 않는다 — 자리마다 담당자 하나를 백그라운드로 보내 이 줄을 부르게 한다.'
-L_norange='rc 가 3 이면 보내지 않고 「범위를 확인하지 못해 리뷰하지 못했다」 와 스크립트가 낸 사유를 보인다 — 범위를 추측해 맞추지 않는다. rc 가 4 면 보내지 않고 머지 커밋이 PR 캐시에 없다는 사실을 알린다.'
-L_failed='범위를 확인하지 못했거나 머지 커밋이 없어 보내지 못한 리뷰와, 결과를 얻지 못해 「셀 수 없음」 으로 끝난 리뷰(결과 파일을 옮기지 못함 · 판정 없음 · 범위 어긋남 — `## 돌아왔을 때`)는 사용자에게 사유와 함께 보이고 `ledger add --section "쌓인 기록"` 으로 한 줄을 남긴다. 지휘자가 스스로 다시 보내지 않는다 — 사용자가 이름으로 청하면 그때 다시 시도한다.'
+L_nodirect='지휘 세션은 qg skill 을 직접 부르지 않는다 — 자리마다 담당자 하나를 백그라운드로 보내 이 줄을 부르게 한다.'  # Ruling: 옛 문장 그대로 — 「보내 이 줄을 부르게 한다」(담당자가 호출 줄을 부른다) 을 다른 테스트가 물지 않는다
+L_norange='rc 가 3 이면 보내지 않고 「범위를 확인하지 못해 리뷰하지 못했다」 와 스크립트가 낸 사유를 보인다 — 범위를 추측해 맞추지 않는다. rc 가 4 면 보내지 않고 머지 커밋이 PR 캐시에 없다는 사실을 알린다.'  # Ruling: 옛 문장 그대로 — 「머지 커밋이 PR 캐시에 없다는 사실을 알린다」 을 다른 테스트가 물지 않는다
+L_failed='범위를 확인하지 못했거나 머지 커밋이 없어 보내지 못한 리뷰와, 결과를 얻지 못해 「셀 수 없음」 으로 끝난 리뷰(결과 파일을 옮기지 못함 · 판정 없음 · 범위 어긋남 — `## 돌아왔을 때`)는 사용자에게 사유와 함께 보이고 `ledger add --section "쌓인 기록"` 으로 한 줄을 남긴다. 지휘자가 스스로 다시 보내지 않는다 — 사용자가 이름으로 청하면 그때 다시 시도한다.'   # Ruling: 옛 문장 그대로 — 「사용자가 이름으로 청하면 그때 다시 시도한다」 를 다른 테스트가 물지 않는다(:131 은 양성이라 겹쳐도 짝이 선다)
 L_suitewait='스위트 잠금이 잡혀 있으면 qg 담당자를 보내지 않고 풀릴 때까지 기다린다. qg 담당자가 도는 동안 스위트 대조를 시작하지 않는다.'
-L_raise='사용자가 되올릴 지적을 말하면 qg 를 다시 돌리지 않는다 — 그 지적을 「사용자가 되올림」 표시와 원래 심각도로 지휘 기록에 올리고, 머지 앞 자리면 다음 되돌리기에 원래 심각도로 넣는다(`## 되돌리기`).'
-L_premerge='구현이 끝나기 전의 자리(구현 담당자가 아직 일하는 중에 이름으로 청한 머지 전 에픽)의 판정 줄과 코드 리뷰 지적은 보이기만 하고 구현을 막지 않으며, 그 에픽 설계문서의 `## 지휘 기록` 에 적어 설계 수정이나 구현의 입력으로 둔다. 올리는 글은 그 항목의 원문을 보관 폴더의 `findings-pre-merge.yaml`(없으면 보관한 `result.md` 의 그 줄)에서 읽어 싣는다. 구현이 끝난 뒤 이름으로 청한 머지 전 에픽의 막는 지적은 머지 앞과 같이 `## 되돌리기` 로 간다.'
+L_raise='사용자가 되올릴 지적을 말하면 qg 를 다시 돌리지 않는다 — 그 지적을 「사용자가 되올림」 표시와 원래 심각도로 지휘 기록에 올리고, 머지 앞 자리면 다음 되돌리기에 원래 심각도로 넣는다(`## 되돌리기`).'  # Ruling: 옛 문장 그대로 — 「(`## 되돌리기`)」 을 다른 테스트가 물지 않는다
+L_premerge='구현이 끝나기 전의 자리(구현 담당자가 아직 일하는 중에 이름으로 청한 머지 전 에픽)의 판정 줄과 코드 리뷰 지적은 보이기만 하고 구현을 막지 않으며, 그 에픽 설계문서의 `## 지휘 기록` 에 적어 설계 수정이나 구현의 입력으로 둔다. 올리는 글은 그 항목의 원문을 보관 폴더의 `findings-pre-merge.yaml`(없으면 보관한 `result.md` 의 그 줄)에서 읽어 싣는다. 구현이 끝난 뒤 이름으로 청한 머지 전 에픽의 막는 지적은 머지 앞과 같이 `## 되돌리기` 로 간다.'  # Ruling: 옛 문장 그대로 — 「구현이 끝난 뒤 … 머지 앞과 같이 `## 되돌리기` 로 간다」 을 다른 테스트가 물지 않는다
 
 # AC1 · AC5 호출 줄 · 자리 표 — 호출 줄은 잠금 인자 하나만 싣는다(--origin · --answered 없음)
 CALL_LINE="/quality-gates:quality-pipeline range <시작 커밋>..<끝 커밋> --suite-lock '<스위트 잠금 경로>'"
@@ -136,7 +136,7 @@ assert_not_contains "$ALL" 'merged-pr<번호>' "AC8(R4) 음성: 없어진 자동
 # AC24
 once "$DISP" "$L_premerge" "AC24: L(premerge) 한 번"
 
-# Review Focus 3 · 5 → 리뷰할 것이 없던 실행(trivia · scope-empty)은 판정 줄을 그대로 보이고 끝낸다
+# 리뷰할 것이 없던 실행(trivia · scope-empty)은 판정 줄을 그대로 보이고 끝낸다
 assert_grep "$BACK" '리뷰할 것 없음[^.]*판정 줄을 그대로 보이고 끝낸다' "doc-path-skip: 「리뷰할 것 없음」 과 「판정 줄을 그대로 보이고 끝낸다」 가 한 문장에"
 
 # AC6 보관
@@ -149,12 +149,12 @@ for gone in 'qg_answered' 'type: roadmap-review' '기록 브랜치' '이미 답�
   assert_not_contains "$ALL" "$gone" "AC5 음성: ${gone} 가 없다"
 done
 
-# 최종 리뷰 수정 — 돌아왔을 때 차례(M2) · rc 2 · rc 4(M3) · 쌓인 기록 칸(M5) · 보내는 글(측정)
-L_rc2='rc 가 2 면 지휘자가 부른 꼴이 틀린 것이다 — 그 결과로는 보내지 않고 스크립트가 낸 stderr 줄을 보인 뒤, 부른 꼴을 고쳐 다시 부른다(`--pr` 은 `#` 없이 숫자만 쓴다).'
-L_rc4='rc 가 4 면 먼저 `ledger pr-refresh --roadmap <로드맵> --session <세션> --epic <에픽>` 을 돌린 뒤 스크립트를 한 번 더 부른다 — 그래도 4 면 아래 줄대로 보내지 않고 스크립트가 낸 줄을 보인다.'
-L_cells='`ledger add --roadmap <로드맵> --session <세션> --section "쌓인 기록" --cells "<에픽 번호> · qg 리뷰 · <자리 글자> · <범위> · <판정 줄> · <보관 폴더 이름>"` 로 쓴다 — 에픽 칸에는 에픽 번호, 절 칸에는 `qg 리뷰`, 글 칸에는 자리 글자를 맨 앞에 두고 범위 · 판정 줄 · 보관 폴더 이름(마지막 경로 성분)을 잇는다.'
+# 돌아왔을 때 차례 · rc 2 · rc 4 · 쌓인 기록 칸 · 보내는 글(측정)
+L_rc2='rc 가 2 면 지휘자가 부른 꼴이 틀린 것이다 — 그 결과로는 보내지 않고 스크립트가 낸 stderr 줄을 보인 뒤, 부른 꼴을 고쳐 다시 부른다(`--pr` 은 `#` 없이 숫자만 쓴다).'   # Ruling: 옛 문장 그대로 — 「`--pr` 은 `#` 없이 숫자만 쓴다」 를 다른 테스트가 물지 않는다
+L_rc4='rc 가 4 면 먼저 `ledger pr-refresh --roadmap <로드맵> --session <세션> --epic <에픽>` 을 돌린 뒤 스크립트를 한 번 더 부른다 — 그래도 4 면 아래 줄대로 보내지 않고 스크립트가 낸 줄을 보인다.'   # Ruling: 옛 문장 그대로 — 「그래도 4 면 … 스크립트가 낸 줄을 보인다」(rc 4 를 사용자에게 보이는 일)를 다른 테스트가 물지 않는다
+L_cells='`ledger add --roadmap <로드맵> --session <세션> --section "쌓인 기록" --cells "<에픽 번호> · qg 리뷰 · <자리 글자> · <범위> · <판정 줄> · <보관 폴더 이름>"` 로 쓴다 — 에픽 칸에는 에픽 번호, 절 칸에는 `qg 리뷰`, 글 칸에는 자리 글자를 맨 앞에 두고 범위 · 판정 줄 · 보관 폴더 이름(마지막 경로 성분)을 잇는다.'  # Ruling: 옛 문장 그대로 — 「보관 폴더 이름(마지막 경로 성분)」 을 다른 테스트가 물지 않는다(:238–239 음성의 양성 짝)
 L_cellsnq='보내지 못한 리뷰는 보관 폴더도 범위도 없으니 글 칸을 `<자리 글자> · <대상> · <사유>` 로 쓴다.'
-L_skilltool='부르는 길은 Skill 도구다 — skill 은 `quality-gates:quality-pipeline`, args 는 위 호출 줄에서 skill 이름 뒤의 글 전부(`range` 부터 끝까지)다.'
+L_skilltool='부르는 길은 Skill 도구다 — skill 은 `quality-gates:quality-pipeline`, args 는 위 호출 줄에서 skill 이름 뒤의 글 전부(`range` 부터 끝까지)다.'  # Ruling: 옛 문장 그대로 — 「(`range` 부터 끝까지)」 을 다른 테스트가 물지 않는다
 b_fail="$(printf '%s\n' "$BACK" | grep -nF '1. **얻지 못함** — ' | head -1 | cut -d: -f1)"
 b_none="$(printf '%s\n' "$BACK" | grep -nF '2. **리뷰할 것 없음** — ' | head -1 | cut -d: -f1)"
 b_ok="$(printf '%s\n' "$BACK" | grep -nF '3. **얻음** — ' | head -1 | cut -d: -f1)"
@@ -190,31 +190,31 @@ done
 L_stepmap='이 파일의 「걸음 N」 은 `conducting.md` 차례의 걸음이다 — 손 절차(`conducting-manual.md`)로 들어왔으면 걸음 4 는 손 절차 5(계획 · 구현), 걸음 5 는 손 절차 8(머지 전 확인), 걸음 7 은 손 절차 9(끝)로 읽고, 걸음 1 · 2 · 3 · 6 은 번호가 같다.'
 L_order='머지 앞 자리가 아닌 리뷰(이름으로 청한 머지된 에픽 · 구현 담당자가 아직 일하는 중인 머지 전 에픽)의 보내는 차례는 규모 줄 → `### 스위트 잠금` 의 확인 → 보관 폴더 만들기와 `## 자원` 에 적기(`## 보관`) → 보내기 → 살아 있는 agent 줄 적기다.'
 L_liverow='`ledger add --roadmap <로드맵> --session <세션> --section "살아 있는 agent" --cells "<하니스가 준 agent 이름> · <에픽 번호> · qg 리뷰 · <worktree> · <때>"`'
-L_livename='이름 칸 · 담당 칸은 다른 담당자처럼 하니스가 준 agent 이름이고, 그 담당자가 어느 자리의 것인지는 작업 표 줄의 근거 칸(보관 폴더 경로)으로 가린다.'
+L_livename='이름 칸 · 담당 칸은 다른 담당자처럼 하니스가 준 agent 이름이고, 그 담당자가 어느 자리의 것인지는 작업 표 줄의 근거 칸(보관 폴더 경로)으로 가린다.'  # Ruling: 옛 문장 그대로 — 「작업 표 줄의 근거 칸(보관 폴더 경로)으로 가린다」 을 다른 테스트가 물지 않는다(:282 음성의 양성 짝)
 L_sentauto='자동 자리는 머지 앞과 그 좁은 재리뷰 둘이다.'
-L_sentpre='둘 다 보내도 되는지 · 범위 · 횟수는 `open` 이, 다시 들어왔을 때 할 일은 `next` 가 상태 파일로 정한다(`## 머지 앞 리뷰 상태`) — 지휘자가 보관 폴더나 쌓인 기록 줄로 세지 않는다.'
+L_sentpre='`next` 가 상태 파일로 정한다(`## 머지 앞 리뷰 상태`) — 지휘자가 보관 폴더나 쌓인 기록 줄로 세지 않는다'
 L_sentasks='이미 보낸 리뷰가 있어도 보낸다 — 사용자가 청했다. 구현이 끝난 머지 전 에픽은 `open --site asked` 가 받는지 정한다'
 L_beat1='에픽 PR 마다 한 번(머지 앞)'
 L_beat2='지휘자가 스스로 여는 PR(로드맵 수정 PR · 지휘자 수리 PR)에는 자동으로 걸지 않는다'
 L_beat3='통합 리뷰 뒤 반영의 고침은 qg 를 다시 거치지 않는다'
 L_sddef='`<SD>` 는 spec-distill 플러그인 폴더의 절대경로다.'
-L_verdictfix='머지 앞의 막는 지적은 `## 되돌리기` 로, 이름으로 청한 머지된 에픽의 지적은 후속 PR 하나의 고칠 목록에 올린다.'
-L_fetchrange='범위 스크립트를 부르기 전에 `git fetch origin` 을 돌린다 — 걸음 1 의 받아오기 뒤에 머지된 PR 이면 머지 커밋이 아직 이 레포에 없다.'
+L_verdictfix='머지 앞의 막는 지적은 `## 되돌리기` 로'
+L_fetchrange='범위 스크립트를 부르기 전에 `git fetch origin` 을 돌린다 — 걸음 1 의 받아오기 뒤에 머지된 PR 이면 머지 커밋이 아직 이 레포에 없다.'  # Ruling: 옛 문장 그대로 — 「— 걸음 1 의 받아오기 뒤에 머지된 PR 이면 머지 커밋이 아직 이 레포에 없다」 을 다른 테스트가 물지 않는다
 L_specline='셀 수 없이 끝난 리뷰는 판정 줄 자리에 결과 줄(「셀 수 없음 — <사유>」)을 쓴다.'
-L_qgdrop='절이 `qg 리뷰` 인 쌓인 기록 줄은 걸음 7 의 로드맵 수정 PR 만 본문에 싣고 뺀다 — 걸음 6 의 로드맵 수정 PR 은 이 줄을 싣지도 빼지도 않는다.'
+L_qgdrop='절이 `qg 리뷰` 인 쌓인 기록 줄은 걸음 7 의 로드맵 수정 PR 만 본문에 싣고 뺀다 — 걸음 6 의 로드맵 수정 PR 은 이 줄을 싣지도 빼지도 않는다.'  # Ruling: 옛 문장 그대로 — 「걸음 6 의 로드맵 수정 PR 은 이 줄을 싣지도 빼지도 않는다」 을 다른 테스트가 물지 않는다
 L_qgpending='`ledger pending` 은 절 칸을 보이지 않으니 글 칸 첫머리의 자리 글자로 가린다.'
 L_lockfree='그 줄이 `스위트 잠금: 비어 있음` 이거나, `스위트 잠금:` 뒤의 까닭이 `주인 프로세스가 끝났다(남은 잠금)` · `주인 기록 없는 잠금` 이면 잡혀 있지 않은 것으로 보고 보낸다 — 남은 잠금은 다음에 잠금을 잡는 쪽이 치운다.'
-L_lockorder='다른 PR 의 스위트 대조와 qg 담당자 보내기가 겹치면 기본은 스위트 대조를 먼저 하고 그 대조가 끝난 뒤 보내는 것이다 — 스위트 대조까지 간 PR 이 머지에 더 가깝다. 일의 모양이 다르면 판단하고 그 이유를 지휘 기록에 적는다.'
+L_lockorder='다른 PR 의 스위트 대조와 qg 담당자 보내기가 겹치면 기본은 스위트 대조를 먼저 하고 그 대조가 끝난 뒤 보내는 것이다 — 스위트 대조까지 간 PR 이 머지에 더 가깝다. 일의 모양이 다르면 판단하고 그 이유를 지휘 기록에 적는다.'  # Ruling: 옛 문장 그대로 — 「— 스위트 대조까지 간 PR 이 머지에 더 가깝다」 을 다른 테스트가 물지 않는다
 L_innertests='전체 스위트를 따로 돌리지 않는다 — qg 안의 테스트 실행은 그대로 둔다.'
-L_shownotice='빠진 채 돌았다는 알림 줄은 파일로 돌리지 않고 화면에 남긴다 — 담당자 보고 첫머리의 줄(「잠금 없이 돌았다 — …」 · 「합쳐지기 전 목록 없이 실었다 — …」), qg 가 무엇이 빠지거나 줄어든 채 돌았다고 알린 줄, qg 가 낸 겹침 줄(「차등 테스트가 다른 전체 테스트와 겹쳐 돈다 — …」)을 맥락 머리 바로 아래에 글자 그대로 보인다.'
+L_shownotice='빠진 채 돌았다는 알림 줄은 파일로 돌리지 않고 화면에 남긴다 — 담당자 보고 첫머리의 줄(「잠금 없이 돌았다 — …」 · 「합쳐지기 전 목록 없이 실었다 — …」), qg 가 무엇이 빠지거나 줄어든 채 돌았다고 알린 줄, qg 가 낸 겹침 줄(「차등 테스트가 다른 전체 테스트와 겹쳐 돈다 — …」)을 맥락 머리 바로 아래에 글자 그대로 보인다.'   # Ruling: 옛 문장 그대로 — qg 가 빠진 채 돌았다고 알린 줄 · 「맥락 머리 바로 아래」 를 다른 테스트가 물지 않고, :266 음성의 양성 짝이다
 L_relay='담당자가 미리 받은 답 밖의 질문에서 멈춰 (a) 쉬운 요약 (b) 질문 원문을 돌려보냈으면 아래 차례를 보지 않는다 — 먼저 그 담당자의 worktree 가 아직 있는지 본다 — 지워졌으면 이어 부를 수 없으니 사용자에게 옮기지 않고 아래 세 갈래로 가린다.'
 L_relayname='있으면 `<SD>/references/conductor-dispatch.md` 의 `## 사람 자리` 대로 사용자에게 옮기고, 답을 같은 담당자에게 이어 불러(`SendMessage`) 돌려준다. 「셀 수 없음」 으로 닫지 않는다. 그 relay 파일의 폴더는 `ledger resource-dir --roadmap <로드맵> --kind relay --name <에픽>` 이다.'
 L_nofile='- 옮겨진 `result.md` 가 없으면 머지 앞 자리의 사유는 `back` 이 낸 `qg 가 끝까지 돌지 못했다 — 보관한 결과에 판정이 없다` 이고(결과 줄과 `next` 의 질문이 같은 사유를 보인다), 상태 파일이 없는 자리(이름으로 청한 머지된 에픽 · 구현 중인 에픽)의 사유는 「결과를 가져오지 못했다 — <담당자가 적은 이유>」 다.'
 L_noverdict='- `result.md` 에 `## 판정` 절이 없거나 그 안에 `verdict:` 값이 없으면 사유는 `qg 가 끝까지 돌지 못했다 — 보관한 결과에 판정이 없다` 다'
 L_samerange='- `result.md` 의 `## 범위` 의 `start` · `end` 가 호출 줄에 쓴 시작 · 끝 커밋과 다르면(앞 8자로 견준다) 사유는 `결과가 보낸 범위의 것이 아니다(<결과 start 앞 8자>..<결과 end 앞 8자>)` 다'
-L_storewhen='폴더는 스위트 잠금을 확인한 뒤에 만들고, 만들면 바로 `ledger add --roadmap <로드맵> --session <세션> --section "자원"` 으로 `## 자원` 에 적는다'
+L_storewhen='폴더는 스위트 잠금을 확인한 뒤에 만들고, 만들면 바로 `ledger add --roadmap <로드맵> --session <세션> --section "자원"` 으로 `## 자원` 에 적는다'  # Ruling: 옛 문장 그대로 — 「으로 `## 자원` 에 적는다」 을 다른 테스트가 물지 않는다
 L_range8='범위는 `<시작 8자>..<끝 8자>` 로 적는다.'
-L_workrow='`## 작업` 표에 `ledger add --roadmap <로드맵> --session <세션> --section "작업" --cells "qg 리뷰 · <자리 글자> · <에픽 번호> · 리뷰 중 · <같은 agent 이름> · <보관 폴더 경로>"` 로 한 줄을 적는다.'
+L_workrow='`## 작업` 표에 `ledger add --roadmap <로드맵> --session <세션> --section "작업" --cells "qg 리뷰 · <자리 글자> · <에픽 번호> · 리뷰 중 · <같은 agent 이름> · <보관 폴더 경로>"` 로 한 줄을 적는다.'  # Ruling: 옛 문장 그대로 — 「`## 작업` 표에 … 로 한 줄을 적는다」 을 다른 테스트가 물지 않는다
 once "$HEAD_" "$L_stepmap" "나 G: 걸음 번호는 지휘 순환의 것 — 파일 머리에 한 번"
 once "$BEAT" "$L_order" "AC5: 머지 앞 밖의 보내는 차례(규모 → 잠금 → 폴더와 자원 → 보내기 → agent 줄)가 한 박자에 한 번"
 assert_not_contains "$BEAT" '「이미 답한 것」 파일 만들기' "AC5 음성: 보내는 차례에 「이미 답한 것」 파일 만들기가 없다(양성 짝: L(order))"
@@ -299,7 +299,7 @@ for h in '## 판정' '## 범위'; do
   assert_contains "$BACK" "\`${h}\`" "qg 결합: 돌아왔을 때가 result.md 의 ${h} 절을 읽는다"
 done
 
-# R4 Task 10 — 되돌리기 · 좁은 재리뷰 · 머지 앞 「잘못 골랐다」 · 줄인 묻기 틀(AC10 · AC11 · AC12 · AC19 · AC20 · AC16 행 28)
+# R4 — 되돌리기 · 좁은 재리뷰 · 머지 앞 「잘못 골랐다」 · 줄인 묻기 틀(AC10 · AC11 · AC12 · AC19 · AC20 · AC16 행 28)
 RET="$(ssec '## 되돌리기')"
 [ -n "$RET" ] && ok "되돌리기: 절 본문을 읽었다(${#RET}자)" || no "되돌리기: 절 본문이 비었다 — 아래 단언이 공허하다"
 hb="$(grep -nxF '## 돌아왔을 때' "$QR" | head -1 | cut -d: -f1)"; hr="$(grep -nxF '## 되돌리기' "$QR" | head -1 | cut -d: -f1)"; hk="$(grep -nxF '## 보관' "$QR" | head -1 | cut -d: -f1)"
@@ -360,7 +360,7 @@ once "$UB" '좁은 재리뷰가 통과해도 풀린 것으로 세지 않는다' 
 once "$UB" '질문 문장 앞머리에 에픽 이름' "unfixed-blocking-ask: 질문 문장 앞머리에 에픽 이름"
 assert_contains "$UB" '답은 `record` 로 적는다 — 사유와 답은 상태 파일이 쥔다' "unfixed-blocking-ask(R9): 답은 record 로 — 상태 파일이 쥔다(잇는 테스트: test_return_line_and_empty_return_count)"
 assert_not_contains "$UB" 'PR 본문' "unfixed-blocking-ask(R9) 음성: 사유와 답을 PR 본문에 적던 옛 문장이 없다(양성 짝: record)"
-# 좁은 재리뷰 — 범위 · 여는 조건은 open 이 정한다. 옛 recheck-start-from-pr-body · recheck-merge-commit-full · fix I1 은 지웠다
+# 좁은 재리뷰 — 범위 · 여는 조건은 open 이 정한다.
 # (잇는 테스트: test_recheck_start_is_last_obtained_end · test_display_has_no_paths(호출 줄 꼴) · test_qg_review_state 의 merge 커밋 케이스)
 RC="$(para "$RET" '- **좁은 재리뷰.**')"
 [ -n "$RC" ] && ok "좁은 재리뷰 문단을 읽었다" || no "좁은 재리뷰 문단이 없다 — 아래 단언이 공허하다"
@@ -385,14 +385,14 @@ assert_contains "$CAP" '`next` 가 이 질문을 낸다' "recheck-cap-two(R9): �
 assert_not_contains "$CAP" 'PR 본문' "recheck-cap-two(R9) 음성: 멈출 조건 · 답을 PR 본문에 적던 옛 문장이 없다(양성 짝: stop_rule · record)"
 # recheck-intent-not-filtered (AC11) → 의도 점검 걷어내기: 좁은 재리뷰에 의도 점검 단계가 없다
 assert_not_contains "$RET" '좁은 재리뷰의 의도 점검' "AC5 음성: 좁은 재리뷰의 의도 점검 불릿이 없다(양성 짝: 좁은 재리뷰 문단)"
-# PR 본문 (AC19 → R9) — 절은 render --kind pr-body 의 글을 올린다 · 호출 줄 꼴(잇는 테스트: Task 12 의 no-paths-to-reviewed · test_display_has_no_paths)
+# PR 본문 (AC19 → R9) — 절은 render --kind pr-body 의 글을 올린다 · 호출 줄 꼴(잇는 테스트: no-paths-to-reviewed · test_display_has_no_paths)
 R_PR="$(line_of "$RET" '- **PR 본문.**')"
 for lit in '`## qg 리뷰` 절은 `render --kind pr-body` 의 글을 올린다' '호출 줄은 `- 호출 · <자리 글자> · <범위>` 꼴까지다' '판정 줄' '사용자 답' '남긴 지적' '멈출 조건' '`## 통합 리뷰 인계` 절에도 받는 에픽과 함께' '지휘자는 그 절을 판단에 쓰지 않는다'; do
   assert_contains "$R_PR" "$lit" "PR 본문 불릿: ${lit}"
 done
 assert_not_contains "$R_PR" '첫 리뷰가 돌아온 뒤와 좁은 재리뷰가 돌아올 때마다 고친다' "PR 본문 불릿(R9) 음성: 지휘자가 손으로 고치던 옛 문장이 없다(양성 짝: render --kind pr-body)"
 assert_eq "$(printf '%s\n' "$RET" | grep -oF 'AskUserQuestion' | wc -l | tr -d ' ')" "0" "되돌리기: 도구 이름을 쓰지 않는다"
-# Task 9 리뷰 이월 (a)–(f)
+# 항목 (a)–(f)
 once "$MERGED" '이름으로 청한 spec 승인 뒤 · 머지 전 에픽은 구현 담당자가 아직 일하는 중이면 이 줄대로, 구현이 끝난 뒤(구현 담당자가 돌아와 PR 을 연 뒤)면 위 자리 표의 「머지 앞」 줄대로 한다' "(a) 이름으로 청한 머지 전 에픽 — 구현 중 · 구현 뒤 갈래(설계 §2)"
 assert_not_contains "$ALL" '머지 전 자리(spec 승인 앞 · 이름으로 청한 머지 전 에픽)' "(a) 음성: 이름으로 청한 머지 전 에픽을 통째로 막지 않는다던 옛 문장이 없다(양성 짝: L(premerge))"
 assert_not_contains "$SITE" '구현이 끝난 머지 전 에픽은 에픽 브랜치' "(a)(R9) 음성: 이름으로 청함 행이 구현이 끝난 머지 전 에픽의 기록을 에픽 브랜치에 두던 옛 칸이 없다"
@@ -405,7 +405,7 @@ done
 once "$FAILED" '옛 자동 자리의 `merged-pr` 에 PR 번호가 붙은 글자도 든다' "(d) 걸음 7 의 qg 리뷰 줄 거르기가 옛 merged-pr 자리 글자도 가린다"
 assert_not_contains "$SENT" '- 머지 앞의 좁은 재리뷰 — 자리 글자는 `recheck-pr<번호>` 다.' "(e)(R9) 음성: 이미 보낸 것이 좁은 재리뷰를 세지 않는다 — 상태 파일이 센다(양성 짝: L(sentpre))"
 assert_not_contains "$FAILED" '보낸 횟수에 세어 다시 보내지 않는다' "(e) · AC5 음성: 보내지 못한 리뷰 줄을 보낸 횟수에 세던 옛 문장이 없다(양성 짝: 머지 앞의 횟수는 상태 파일)"
-# 이월 (c) → R9 — 머지 앞 보내기 차례는 open → … → send --phase start → 보내기 → send --phase done(잇는 테스트: test_walk_doc_fences_run)
+# (c) → R9 — 머지 앞 보내기 차례는 open → … → send --phase start → 보내기 → send --phase done(잇는 테스트: test_walk_doc_fences_run)
 L_ordermf='그 차례 대신 `open` → 규모 줄 → `### 스위트 잠금` 의 확인 → `send --phase start` → 보내기 → `send --phase done` → 살아 있는 agent 줄 적기의 차례로 보낸다'
 once "$BEAT" "$L_ordermf" "이월 (c)(R9): 머지 앞 보내기 차례가 한 박자에 한 번"
 once "$BEAT" '보관 폴더를 따로 만들지 않는다' "이월 (c)(R9): 머지 앞은 보관 폴더를 따로 만들지 않는다(open 이 한다)"
@@ -416,12 +416,12 @@ o_open="$(printf '%s\n' "$L_ordermf" | awk '{print index($0, "`open`")}')"; o_st
 [ "$o_open" -gt 0 ] && [ "$o_open" -lt "$o_start" ] && [ "$o_start" -lt "$o_done" ] && ok "이월 (c)(R9): open → send start → send done 차례" || no "이월 (c)(R9): open · send start · send done 의 차례가 다르다"
 TEAMQ="$(line_of "$RET" '**team 형식 로드맵.**')"
 [ -n "$TEAMQ" ] && ok "team 형식: 되돌리기 절에 team 형식 단락이 있다" || no "team 형식: 되돌리기 절에 team 형식 단락이 없다 — 아래 단언이 공허하다"
-# team 단락(R9) — 같은 스크립트 · 대상 <과제>-plan<n> · --job-dir · 펜스는 render --kind team-fence 의 표시(잇는 테스트: Task 12 team-sentences · Task 11 team-review-qg)
+# team 단락(R9) — 같은 스크립트 · 대상 <과제>-plan<n> · --job-dir · 펜스는 render --kind team-fence 의 표시(잇는 테스트: team-sentences · team-review-qg)
 for lit in '`conducting-team.md` 의 「검수 걸음의 qg」' '같은 스크립트와 상태 파일을 쓴다' '`--job-dir <과제 폴더>`' '`render --kind team-fence` 가 지은 글(바깥 펜스까지)을 싣는다' '그 펜스는 표시이고 지휘자는 거기서 판단하지 않는다' '`premerge-<과제>-plan<n>` · `recheck-<과제>-plan<n>` 이고' 'PR 이 열린 뒤에도 그 과제 · 계획의 자리 글자는 바꾸지 않는다'; do
   once "$TEAMQ" "$lit" "team 형식 단락: ${lit}"
 done
 assert_not_contains "$TEAMQ" '거기서 세며' "team 형식 단락(R9) 음성: 펜스에 적고 거기서 세던 옛 문장이 없다(양성 짝: team-fence 표시)"
-# fix 1 — 계획마다 PR 이 따로라 team 자리 글자에 계획 번호가 든다(둘째 계획의 리뷰가 첫 계획 폴더에 막히지 않게)
+# 계획마다 PR 이 따로라 team 자리 글자에 계획 번호가 든다(둘째 계획의 리뷰가 첫 계획 폴더에 막히지 않게)
 once "$TEAMQ" '계획마다 브랜치와 PR 이 따로라' "fix 1: team 자리 글자에 계획 번호를 넣는 까닭"
 assert_eq "$(printf '%s\n' "$TEAMQ" | grep -oE '`(premerge|recheck|premerge-resend)-<과제>`' | wc -l | tr -d ' ')" "0" "fix 1 음성: 계획 번호 없는 team 자리 글자가 없다(양성 짝: -plan<n> 자리 글자 셋)"
 
@@ -469,7 +469,7 @@ assert_eq "$(cnt "$(lstep 1)" '아직 묻지 못한 질문')" "0" "지휘 순환
 assert_eq "$(cnt "$(mstep 1)" '아직 묻지 못한 질문')" "0" "손 절차 1 음성: 아직 묻지 못한 질문 자리가 없다(양성 짝: 아래 같은 절차의 머지 앞 리뷰 문장)"
 assert_contains "$(lstep 1)" '머지 앞 리뷰: 머지 앞 리뷰가 있는 PR' "지휘 순환 걸음 1 양성 짝: 머지 앞 리뷰 줄이 남아 있다"
 assert_contains "$(mstep 1)" '머지 앞 리뷰가 있는 PR(team 형식은 과제 · 계획)마다' "손 절차 1 양성 짝: 머지 앞 리뷰 문장이 남아 있다"
-# R4 Task 11 — 걸음 5 의 머지 앞 · 걸음 6 의 머지 뒤 qg 빼기 · 합치기 미루기(AC9 · AC11)
+# R4 — 걸음 5 의 머지 앞 · 걸음 6 의 머지 뒤 qg 빼기 · 합치기 미루기(AC9 · AC11)
 for n in 6; do
   assert_eq "$(cnt "$(lstep "$n")" 'qg-review.md')" "0" "AC9 음성: 지휘 순환 걸음 ${n} 에 qg 담당자를 보내는 문장이 없다(양성 짝: 걸음 5 의 머지 앞)"
   assert_eq "$(cnt "$(mstep "$n")" 'qg-review.md')" "0" "AC9 음성: 손 절차 ${n} 에 qg 담당자를 보내는 문장이 없다(양성 짝: 손 절차 8 의 머지 앞)"
@@ -527,7 +527,7 @@ for lit in 'intent-return.md' '의도 점검 <n>' 'reviews/<YYYY-MM-DD>'; do
 done
 assert_not_contains "$(lstep 7)" 'skill 목록에 `quality-gates:quality-pipeline` 이 없으면' "행 21 음성: 걸음 7 이 설치 안 됨 규칙을 따로 두지 않는다(양성 짝: 호출 줄을 가리키는 문장)"
 # conducting.md 걸음 6 · 7 — 한 구절씩
-L_cd6='아직 설계문서로 옮길(`ledger flush`) 줄은 두고, 절이 `qg 리뷰` 인 줄은 싣지 않고 둔다(걸음 7 의 로드맵 수정 PR 이 싣고 뺀다).'
+L_cd6='아직 설계문서로 옮길(`ledger flush`) 줄은 두고, 절이 `qg 리뷰` 인 줄은 싣지 않고 둔다(걸음 7 의 로드맵 수정 PR 이 싣고 뺀다).'  # Ruling: 옛 문장 그대로 — 「아직 설계문서로 옮길」 을 다른 테스트가 물지 않는다(:544 음성의 양성 짝)
 L_cd7='기록만 담은 로드맵 수정 PR 로 싣고'
 assert_eq "$(cnt "$(lstep 6)" "$L_cd6")" "1" "재리뷰 지적 6: conducting.md 걸음 6 기록 칸 — qg 리뷰 줄은 싣지 않고 둔다"
 assert_eq "$(cnt "$(lstep 7)" "$L_cd7")" "1" "재리뷰 지적 5: conducting.md 걸음 7 — 기록만 담은 로드맵 수정 PR 로 싣는다"
@@ -555,7 +555,7 @@ done
 assert_not_contains "$QGL" '걸음 7 이 범위 입력을 받으면' "AC18 음성 짝: quality-gates 줄에 걸음 7 범위 입력 문구가 없다"
 assert_contains "$(awk 'index($0, "| quality-gates |")==1' "$DEPS")" '자리 둘' "AC18 dependencies.md: quality-gates 행 「없을 때」 칸에 자리 둘"
 
-# 통합 리뷰 지적 넷 — 세션 담당자 되돌리기 · 걸음 4 대응 · P18 실례 (승인 기록의 qg 답은 test_conducting_loop.sh)
+# 세션 담당자 되돌리기 · 걸음 4 대응 · P18 실례 (승인 기록의 qg 답은 test_conducting_loop.sh)
 RETX="$(sec '## 되돌리기')"
 once "$RETX" '구현 담당자가 세션 담당자였으면 그 세션은 돌아왔을 때 이미 거둬 닫혔으니 이어 부를 수 없다' "IR1: 되돌리기에 세션 담당자였던 구현 담당자는 이어 부를 수 없다"
 once "$RETX" '`<SD>/references/conductor-dispatch.md` 의 `## 세션 담당자` 대로 새 세션을 같은 브랜치로 보내고, 지적마다의 처리는 그 세션의 결과 파일에서 읽는다' "IR1: 새 세션을 보내고 처리는 결과 파일에서 읽는다"
@@ -565,7 +565,7 @@ assert_eq "$(printf '%s\n' "$CDOC" | awk '/^### 4\. 돌아오기/{f=1;next} f&&/
 assert_contains "$(printf '%s\n' "$CDOC" | grep -E '^5\. \*\*계획 · 구현')" '돌아오면 AC 보고' "IR4 짝: 손 절차 5 는 계획 · 구현이고 돌아옴을 다룬다"
 once "$RETX" '- **두 번까지.**' "IR3: 되돌리기에 「두 번까지」 상한이 실재한다"
 
-# ── R9 Task 10 — 머지 앞 자리는 상태 스크립트를 부르고 그 답대로 한다 · 기록은 기록 브랜치에(설계 §1–§4 · §6–§9)
+# ── R9 — 머지 앞 자리는 상태 스크립트를 부르고 그 답대로 한다 · 기록은 기록 브랜치에(설계 §1–§4 · §6–§9)
 SST="$ROOT/plugins/spec-distill/scripts/qg_review_state.py"
 SSF="$ROOT/plugins/spec-distill/scripts/qg_review_file.py"
 MF="$(sec '## 머지 앞 리뷰 상태')"
@@ -582,7 +582,7 @@ for lit in '보내기 직전에 `send --phase start` 를 부른다' '보낸 뒤�
   once "$MF" "$lit" "mf-calls-script: 명령마다 부르는 때 — ${lit}"
 done
 once "$MF" '`record` 가 내는 첫 줄은 살아 있는 담당자를 모르고 지은 줄이라 그 줄만 보고 다음 명령을 부르지 않는다' "mf-calls-script: record 뒤에는 next --alive 로 다시 본다"
-# worker-ask-before-back (AC8 · 머지 앞 리뷰 지적 7) — 담당자가 옮긴 질문은 back · next 보다 먼저 worker_ask 로 적는다.
+# worker-ask-before-back (AC8) — 담당자가 옮긴 질문은 back · next 보다 먼저 worker_ask 로 적는다.
 # worker_ask 는 단계 「보냄」 에서만 받아, back 을 먼저 부르면 그 질문을 적지 못하고 「지적 목록을 얻지 못함」 으로 떨어진다.
 # 네 진입점(next 문단 · 명령마다 부르는 때 · 돌아왔을 때의 머지 앞 문단 · 되돌리기 첫머리)마다 worker_ask 가 back 앞에 온다.
 L_wab='받는 즉시 `back` 보다 먼저 `record` 의 `worker_ask` 로 적고 `next` 를 부른다'
@@ -592,7 +592,7 @@ w_at="$(printf '%s\n' "$MF" | grep -nF -- "$L_wab" | head -1 | cut -d: -f1)"
 b_at="$(printf '%s\n' "$MF" | grep -nF -- '담당자가 돌아오면 `back` 을 부른다' | head -1 | cut -d: -f1)"
 [ -n "$w_at" ] && [ -n "$b_at" ] && [ "$w_at" -lt "$b_at" ] && ok "worker-ask-before-back: worker_ask 불릿이 back 불릿 앞에" || no "worker-ask-before-back: worker_ask 불릿이 back 불릿 앞에 없다(worker_ask=${w_at:-없음} · back=${b_at:-없음})"
 once "$MF" 'qg 담당자가 미리 받은 답 밖의 질문에서 멈춰 돌아왔으면 `next` 보다 먼저 `record` 의 `worker_ask` 로 그 질문을 적는다' "worker-ask-before-back: next 를 부르는 때의 문단이 worker_ask 를 먼저 적게 한다"
-# 돌아왔을 때의 머지 앞 문단 — 이어 부를 수 있는 담당자가 질문을 돌려주면 back 없이 worker_ask → next, 답 뒤에는 기다린다(좁은 재리뷰 지적 5)
+# 돌아왔을 때의 머지 앞 문단 — 이어 부를 수 있는 담당자가 질문을 돌려주면 back 없이 worker_ask → next, 답 뒤에는 기다린다
 L_bwa='미리 받은 답 밖의 질문에서 멈춰 돌아왔고 그 담당자의 worktree 가 아직 있으면 `back` 을 부르지 않는다 — 위 문단대로 `record` 의 `worker_ask` 를 적고 `next` 를 부른다'
 once "$BACK" "$L_bwa" "worker-ask-before-back: 돌아왔을 때의 머지 앞 문단 — 질문을 돌려준 담당자는 worker_ask → next"
 once "$BACK" '같은 담당자를 이어 부른 뒤에는 그 담당자가 끝나기를 기다린다' "worker-ask-before-back: 돌아왔을 때의 머지 앞 문단 — 답을 적고 이어 부른 뒤에는 기다린다"
@@ -754,7 +754,7 @@ MROW="$(awk 'index($0, "| 기계 상태 |")==1' "$ONT")"
 [ -n "$MROW" ] && ok "ontology_names_qg: 기계 상태 행을 읽었다" || no "ontology_names_qg: 기계 상태 행이 없다 — 아래 단언이 공허하다"
 assert_contains "$MROW" '지휘자 스위트 대조 · 하위 agent 전체 스위트 · quality-gates 의 차등 테스트가 같이 쓴다' "ontology_names_qg: 잠금을 쓰는 쪽에 quality-gates 의 차등 테스트"
 assert_contains "$MROW" '하위에게 싣고 qg 호출 줄에도 싣는다' "ontology_names_qg: 잠금 경로를 qg 호출 줄에도 싣는다"
-# readme_names_qg — README 스크립트 목록의 잠금 줄도 잠금을 쓰는 쪽 셋을 든다(통합 리뷰 지적 4)
+# readme_names_qg — README 스크립트 목록의 잠금 줄도 잠금을 쓰는 쪽 셋을 든다
 SLROW="$(awk 'index($0, "- `scripts/suite_lock.py` — ")==1' "$ROOT/plugins/spec-distill/README.md")"
 [ -n "$SLROW" ] && ok "readme_names_qg: README 의 suite_lock.py 줄을 읽었다" || no "readme_names_qg: README 의 suite_lock.py 줄이 없다 — 아래 단언이 공허하다"
 assert_contains "$SLROW" '지휘자의 스위트 대조 · 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트' "readme_names_qg: 잠금을 쓰는 쪽 셋"

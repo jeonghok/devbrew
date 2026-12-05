@@ -37,6 +37,13 @@ case "$pf" in *"BRIEF=\"$PH\""*'gh_repo.py" pr-open '*'gh_repo.py" pr-create '*)
 ASK="$(grep -F '2. **머지 묻기.**' "$PR")"
 assert_contains "$ASK" '1 의 펜스가 `roadmap-pr-files: ONLY` 를 냈으면 「머지」를 권한다' "본문: 「머지」 권함은 ONLY 일 때만"
 assert_contains "$ASK" '`MIXED` 나 `UNKNOWN` 이면 권하지 않고' "본문: MIXED · UNKNOWN 이면 권하지 않는다"
+# 머지 묻기 — 꼴을 가르지 않는다. 질문 앞 한 줄과 「머지」 설명이 머지 뒤 결과를 밝히고, 기타 칸이 다른 길을 고른다
+ask_has() { assert_contains "$ASK" "$1" "머지 묻기: ${1}"; }
+ask_has '빈 맥락에서 시작하려면 기타 칸에 「`/new` 후」'      # 질문 앞 한 줄(AC1)
+ask_has '질문 앞 글에 한 줄을 보인다 — 머지가 확인되면 이 세션이 바로 지휘를 시작한다'    # 질문 앞 한 줄이 머지 뒤 결과를 밝힌다(AC1 · 5절 표 1행 — 「머지」 설명은 #391 규칙대로 모델이 쓴다). 자동 압축이 낀 대화의 멈춤은 아래 「머지 뒤」 의 '골랐는지 알 수 없으면 부르지 않는다' 가 문다
+ask_has '「머지」 로 읽는다'                                   # 「여기서 계속」(AC6)
+ask_has '바로 지휘를 시작하지 말라는 뜻의 다른 말'             # 기타 칸의 다른 말(AC6)
+assert_not_contains "$ASK" '꼴' "머지 묻기(부재): 꼴을 가르는 글이 없다(양성 짝: 위 ask_has)"   # AC1
 case "$mf" in *"URL=\"$UPH\""*"HEAD_SHA=\"$HPH\""*'gh_repo.py" pr-number '*'gh_repo.py" pr-merge '*) ok "전제: 머지 펜스에 URL · 끝 커밋 자리표와 gh_repo.py 호출" ;; *) no "전제: 머지 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
 case "$rf" in *"BRIEF=\"$PH\""*"URL=\"$UPH\""*'gh_repo.py" pr-number '*'gh_repo.py" pr-identity '*) ok "전제: 다시 확인 펜스에 BRIEF · URL 자리표와 gh_repo.py 호출" ;; *) no "전제: 다시 확인 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
 case "$rf" in *"$HPH"*|*'gh_repo.py" pr-merge '*|*'gh_repo.py" pr-checks '*|*'gh_repo.py" pr-create '*|*" push "*) no "다시 확인 펜스는 읽기만 한다 — 끝 커밋 자리표 · 머지 · 검사 · 만들기 · push 가운데 하나가 있다" ;; *) ok "다시 확인 펜스는 읽기만 한다(머지 · 검사 · 만들기 · push 를 부르지 않는다)" ;; esac
@@ -60,13 +67,52 @@ RECP="$(grep -F '**다시 확인 — ' "$PR")"
 assert_contains "$RECP" '**다시 확인 — 판결 줄 없이 끝난 머지 펜스의 출력에 `roadmap-merge-requested:` 표시 줄이 있을 때만.**' "본문(다시 확인): 도는 조건"
 assert_contains "$RECP" '(5초 간격 네 번까지)' "본문(다시 확인): 읽는 간격 · 횟수"
 
-# AC10 — PR 을 묻는 조건은 로드맵을 커밋했는가 하나, 머지가 확인되면 언제나 지휘자 줄을 보이고 턴을 끝낸다
+# AC10 — PR 을 묻는 조건은 로드맵을 커밋했는가 하나, 머지가 확인되면 「머지 뒤」 대로 잇는다
 has() { assert_file_grep "$PR" "$1" "AC10: $1"; }
 lacks() { assert_file_absent "$PR" "$1" "AC10(부재): $1"; }
 has 'PR 을 열지 묻는 조건은 이 단계가 로드맵을 커밋했는가 하나다'
 lacks '분해된 일 ①/② 만'                    # 앞 단계의 끝 질문 답을 읽지 않는다
-lacks '여기서 계속'                          # 같은 턴에 지휘자를 부르는 갈래가 없다
-has '머지가 확인되면 언제나 지휘자를 부르는 명령 줄을 보이고 턴을 끝낸다'
+# 머지 뒤 — 판결 × 사용자 선택의 갈래(설계 2절의 표)
+AFTER="$(awk 'index($0,"**머지 뒤.**")==1{f=1} f&&/^$/{exit} f' "$PR")"
+assert_contains "$AFTER" '**머지 뒤.**' "전제: 「머지 뒤」 블록을 뽑았다 — 아래 칸이 공허하지 않다"
+after_has() { assert_contains "$AFTER" "$1" "머지 뒤: ${1}"; }
+after_has '다시 확인 펜스의 `MERGED` 도 같다'
+after_has '같은 턴에 Skill 도구로 지휘자를'                          # 5절 표 2행(AC3)
+after_has '로드맵 절대경로 인자로 부른다.'                            # 같음 — 동사까지 물어 「…부르지 않는다」 로 뒤집으면 깨진다
+after_has '아래 부르지 않는 갈래에 들면 그 갈래가 먼저다'              # 부르는 갈래가 앞서 읽혀도 부르지 않는 갈래가 이긴다(깨지면 겹칠 때 부르는 쪽으로 읽힌다)
+after_has '앞 단계가 들어 있는지는 보지 않는다'                       # AC1 — 머리의 금지 문장(양성 짝: 아래 「압축 꼴」 · 「이어 가는 꼴」 부재)
+after_has '바로 지휘를 시작하지 말라는 다른 말 — 부르지 않는다'        # AC6 셋째 문장 — 머지 묻기의 이름 구절과 따로 「머지 뒤」 갈래를 문다
+after_has '진입 단계를 건너뛰지 않고'
+after_has '「`/new` 후」 면 같은 턴에 지휘자를 부르지 않는다'          # 5절 표 4행(AC4) — 아래 /compact 부재의 양성 짝
+after_has '받지 못했다」 줄이 있으면 부르지 않는다'                   # 5절 표 5행(AC5)
+after_has '골랐는지 알 수 없으면 부르지 않는다'                       # 5절 표 6행(AC7)
+after_has '그만두라고 한 턴과 다른 일을 시킨 턴에는 부르지 않는다'      # 5절 표 8행(AC14)
+after_has '시킨 일을 먼저 마친 뒤에 부른다'                           # 함께 말한 턴의 순서(AC14)
+after_has '마다 그 앞에 `/new` 한 줄'                                 # 「/new 후」 대화의 다른 갈래(AC5 · AC14)
+after_has '답의 맨 끝에 보이고 턴을 끝낸다'                           # 「/new 후」 대화의 다른 일 턴(AC14)
+after_has '판결만 물은 턴은 다른 일이 아니다'
+after_has '부르지 못하면 사유 한 줄'
+after_has '위치(git 작업 트리 루트의 절대경로)'   # 로드맵 잡기 표면에서 「위치」 의 뜻(정본 위치 공시)
+lacks '언제나 지휘자를 부르는 명령 줄'      # 옛 「언제나 멈춘다」 로 돌아가지 않는다(양성 짝: 위 after_has)
+lacks '/compact'                     # AC18 — 양성 짝: 위 「/new 후」 갈래
+lacks '압축 꼴'                      # AC1 — 걷힌 꼴 낱말(양성 짝: 위 머지 묻기의 ask_has)
+lacks '이어 가는 꼴'                 # AC1 — 같음
+# 3 걸음 — 기다림 줄에 머지 뒤 할 일을 남기고, 판결은 「머지 뒤」 대로 잇는다
+assert_contains "$STEP3" '머지 뒤 할 일:' "3 걸음: 기다림 줄에 머지 뒤 할 일을 남긴다(5절 표 7행)"
+assert_contains "$STEP3" '「머지 뒤」 대로' "3 걸음: 판결을 「머지 뒤」 의 갈래대로 잇는다(아래 부재의 양성 짝)"
+assert_contains "$STEP3" '이미 처리한 판결은 늦게 온 알림에 다시 잇지 않는다' "3 걸음: 앞선 턴에 처리한 판결은 뒤에 온 알림 턴에 지휘자를 다시 부르지 않는다"
+assert_not_contains "$STEP3" '지휘자 줄을 보이고 턴을 끝내며(머지 안내 없이)' "3 걸음(부재): 옛 끝 문장 — MERGED 면 언제나 줄을 보이고 끝낸다"
+assert_not_contains "$STEP3" '지휘자 줄을 보이고 턴을 끝내는 완료 동작은' "3 걸음(부재): 옛 완료 동작 문장"
+assert_not_contains "$STEP3" '판결 줄이 이미 있으면 그 판결대로 잇는다' "3 걸음(부재): 그만둔 턴이 「머지 뒤」 를 거치지 않고 잇는 옛 문장"
+# 지휘자 줄 블록 — 같은 턴에 부를 때는 줄을 보이지 않고 같은 인자로 부른다
+SKP="$(awk '$0=="`/spec-distill:epic-conductor <roadmap-path>`"{f=1;next} f&&NF{print;exit}' "$RDS")"
+assert_contains "$SKP" '경로에 공백이 있으면 줄을 노출하지 않고' "지휘자 줄 블록: 부르지 못하는 갈래 문장이 그대로다(아래 칸의 양성 짝)"
+assert_contains "$SKP" '원격을 받은 턴에는 이 줄을 보이지 않고' "지휘자 줄 블록: 머지가 확인되고 원격을 받은 턴에는 줄 대신 지휘자를 부른다"
+assert_contains "$SKP" '같은 인자로 지휘자를 부른다 —' "지휘자 줄 블록: 그 턴에는 같은 인자로 지휘자를 «부른다»(동사까지 문다)"
+assert_contains "$SKP" '그 턴에도 부르지 않는다' "지휘자 줄 블록: 경로를 치환하지 못하거나 공백이 있으면 그 턴에도 부르지 않는다"
+# 로드맵 잡기 글에 정본 경로가 없다 — 있으면 채택자 도출이 로드맵 잡기를 채택자로 끌어들인다(양성 짝: 위 AFTER · SKP 단언)
+assert_not_contains "$(cat "$PR")" 'proceed-gate' "pr-merge.md: 정본 파일 경로가 없다"
+assert_not_contains "$(cat "$RDS")" 'proceed-gate' "roadmap-draft SKILL.md: 정본 파일 경로가 없다"
 assert_file_grep "$RDS" '/spec-distill:epic-conductor <roadmap-path>' "AC10: /spec-distill:epic-conductor <roadmap-path>(지휘자 줄은 SKILL.md 에 남는다)"
 # AC16 — PR 본문 펜스는 seed 경로를 상태 파일의 seed 값에서 읽고, framing 기록 경로에서 거꾸로 짓지 않는다.
 # (기록은 seed 이름에서 도출되므로 동작 픽스처로는 두 값을 가를 수 없다 — 펜스 글로 문다.)

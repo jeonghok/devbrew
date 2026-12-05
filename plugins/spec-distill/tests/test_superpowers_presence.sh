@@ -66,6 +66,9 @@ assert_contains "$absent" "**선택지 셋의 따로 된 끝 질문**을 띄운�
 assert_contains "$absent" "공통 계약(\`proceed-gate.md\` Step B)의 질문이 아니다" "F4 AC10: 그 질문은 공통 계약의 질문이 아니다"
 assert_contains "$absent" "crash·spec-mode fallback **금지**" "finishing.md B-1: crash · spec-mode fallback 금지는 그대로다"
 assert_eq "$(printf '%s\n' "$B1" | grep -c '^        {label: ')" "3" "F4 AC10: 끝 질문의 선택지는 셋이다"
+# Ruling: 「상태 줄」 · 「B-S」 둘은 옛 문장 그대로 — 「경고 줄과 「전문」 줄은 B-2 의 본문 규칙대로」 · 조건 「건너뛴 것을 하라는 말이면」 을 다른 테스트가 물지 않는다
+# Ruling: 옛 문장 그대로 — 「「확정 목록 수정」 은 (두 번 고친 뒤의 주어)」 · 「채널마다의 짧은 줄 | 경고 없음」 · 「하나짜리 일은 끝에」 · 「아래 줄로 잇는다」 · 「고친 뒤에는」 · 「기타 칸에 「여기서 계속」 이 적히면 하나짜리 일은」 · 「나눈 일의 기타 칸은」 을 다른 테스트가 물지 않는다
+# Ruling: 「나눈 일은 이 선택지 대신」 뒤의 「「확정하고 이어서 로드맵 잡기」 를 띄운다」 는 test_decompose_surface.sh:107 이 문다
 for lit in '{label: "확정하고 끝낸다"' \
            '{label: "확정 목록 수정"' \
            '{label: "brief만 종료"' \
@@ -75,7 +78,7 @@ for lit in '{label: "확정하고 끝낸다"' \
            '<경고 줄 — 채널마다의 짧은 줄을 「 · 」로 이은 것 | 경고 없음 | 이상 없음>. 전문: <경로>. superpowers 가 없어 다음 단계로 넘기지 않는다.' \
            '커밋 펜스(`context-commit`) → 여기서 멈춘다. 하나짜리 일은 끝에' \
            '`[spec-distill] superpowers 가 없어 다음 단계를 열지 못했다 — 설치한 뒤 새 세션에서 아래 줄로 잇는다.`' \
-           '나눈 일은 이 선택지 대신 「확정하고 이어서 로드맵 잡기」 를 띄운다' \
+           '나눈 일은 이 선택지 대신' \
            '고친 뒤에는 B-2 가 아니라 이 끝 질문을 다시 띄운다' \
            '기타 칸에 「여기서 계속」 이 적히면 하나짜리 일은 `[spec-distill] superpowers 가 없어 이어 갈 다음 단계가 없다.` 한 줄을 보이고 같은 질문을 다시 띄운다.' \
            '나눈 일의 기타 칸은 B-3 「나눈 일 — 기타 칸」 을 따른다' \

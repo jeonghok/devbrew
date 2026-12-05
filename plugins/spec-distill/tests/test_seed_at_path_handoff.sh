@@ -144,8 +144,8 @@ c2="$(printf '%s\n' "$stepb" | grep -E '^\| ② \|')"
 { [ -n "$c1" ] && [ -n "$c2" ]; } && ok "AC4(양성): 정본 Step B 표 ①·② 행을 읽었다" || no "AC4(양성): 정본 Step B 표 ①·② 행이 없다 — 아래 단언이 공허하다"
 assert_not_contains "$c1" '/new' "AC4: Step B ① 행이 /new 를 못박지 않는다"
 assert_not_contains "$c2" '권장' "AC4: 정본의 권장은 ① 하나"
-assert_contains "$c1" '권장 핸드오프 — 맨 `/compact` 와 다음 세션 줄을 노출하고 **턴 종료**' "AC1(next-session): ① = /compact + 다음 세션 줄"
-assert_contains "$c2" '차선 핸드오프 — `/new` 와 같은 다음 세션 줄을 노출하고 **턴 종료**' "AC1(next-session): ② = /new + 같은 다음 세션 줄"
+assert_contains "$c1" '권장 핸드오프 — 맨 `/compact` 와 다음 세션 줄을 노출하고 **턴 종료**' "AC1(next-session): ① = /compact + 다음 세션 줄"  # Ruling: 옛 문장 그대로 — 「**턴 종료**」 을 다른 테스트가 물지 않는다
+assert_contains "$c2" '차선 핸드오프 — `/new` 와 같은 다음 세션 줄을 노출하고 **턴 종료**' "AC1(next-session): ② = /new + 같은 다음 세션 줄"  # Ruling: 옛 문장 그대로 — 「**턴 종료**」 을 다른 테스트가 물지 않는다
 assert_contains "$(block '^## 다음 세션 명령' '^## ' "$CANON" | flat)" '첫 줄은 맨 `/compact`(①) 또는 `/new`(②)다.' "AC1(next-session): 규칙 1 — ① 맨 /compact · ② /new"
 assert_not_contains "$stepb" '바로 진행' "AC1(next-session): Step B 에 「바로 진행」이 없다 (양성 짝: 위 ①·② 행)"
 assert_eq "$(printf '%s\n' "$stepb" | grep -E '^\| ' | grep -vE '^\| # \||^\|---' | grep -c .)" "4" "AC35: 진행 게이트 선택지는 넷 그대로(표 본문 행 전부)"
@@ -155,7 +155,7 @@ for n in '**기타 칸 — 「여기서 계속」.**' '①/② 고유 단계(예
          '가드 2 가 다루는 자리도 아니다' '불분명하면 다시 묻는다'; do
   assert_contains "$STEPB_F" "$n" "AC35: 정본 Step B — $n"
 done
-# 지휘자 수리 1 — 정본의 지휘자 아래 경로(지휘 세션이 돌린 로드맵 에픽): 질문 하나 · 같은 턴 계획 agent · 가드 1 그대로
+# 정본의 지휘자 아래 경로(지휘 세션이 돌린 로드맵 에픽): 질문 하나 · 같은 턴 계획 agent · 가드 1 그대로
 for n in '**지휘자 아래 — 승인 질문 하나.**' \
          '「수정 필요」는 ③ 과 같은 후속 갈래로, 「멈춤」은 ④ 와 같게 간다' '「승인 — 계획 담당자에게」 · 「수정 필요」 · 「멈춤」' \
          '같은 턴에 지휘 세션이 계획 agent 를 보낸다' '가드 2 가 다루는 자리가 아니다' '가드 1 은 그대로다' \
@@ -184,7 +184,7 @@ assert_not_contains "$g1" '바로 진행' "AC1(next-session): 가드 1 에 「�
 g2="$(block '^### 가드 2' '^##' "$CANON" | flat)"
 [ -n "$g2" ] && ok "AC1(next-session)(양성): 가드 2 블록을 읽었다" || no "AC1(next-session)(양성): 가드 2 블록이 없다 — 아래 단언이 공허하다"
 assert_contains "$g2" 'cross-compact 조기 진행 금지 (AC19)' "§2: 가드 2 제목 유지 (기존 인용이 가리키는 이름)"
-assert_contains "$g2" '**명령을 노출하면 그 턴은 거기서 종료(STOP)한다.**' "AC4: 가드 2 — 명령 노출 → 턴 종료"
+assert_contains "$g2" '명령을 노출하면 그 턴은 거기서 종료(STOP)한다' "AC4: 가드 2 — 명령 노출 → 턴 종료"
 assert_contains "$g2" '①/②(`/compact` · `/new`)를 고르면' "AC1(next-session): 가드 2 — 대상은 ①/②"
 assert_not_contains "$g2" '바로 진행' "AC1(next-session): 가드 2 에 「바로 진행」이 없다"
 assert_not_contains "$g2" '명시적 예외' "AC1(next-session): 가드 2 의 정지 요건에 예외가 없다"

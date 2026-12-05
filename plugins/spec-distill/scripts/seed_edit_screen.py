@@ -3,7 +3,7 @@
 
   preview <base> <seed>                     기준 사본 → seed 의 덩어리 JSON(`hunks` 와 같은 꼴 ·
                                             seed_sha256 포함). 공시 기록(.shown)을 남기지 않는다.
-  screen --hunks <덩어리 JSON> --reasons <이유 파일> --state-dir <원장 폴더> [--final]
+  screen --hunks <덩어리 JSON> --reasons <이유 파일> --state-dir <원장 폴더>
                                             화면 JSON({"text", "hunks", "questions", "notices"}).
                                             선택지 설명은 질문 기준 길이(DEVBREW_DOCREVIEW_ASK_WIDTH ·
                                             기본 110) 안에 든다 — 값이 잘못되면 rc 2.
@@ -341,7 +341,7 @@ def build_questions(views: list[dict], width: int = docreview_config.ASK_WIDTH_D
     return out
 
 
-def build_screen(hunks_doc: dict, reasons_path: str, state_dir: str, final: bool = False,
+def build_screen(hunks_doc: dict, reasons_path: str, state_dir: str,
                  width: int = docreview_config.ASK_WIDTH_DEFAULT) -> dict:
     hunks = hunks_doc["hunks"]
     views = [hunk_view(h) for h in hunks]
@@ -366,7 +366,7 @@ def build_screen(hunks_doc: dict, reasons_path: str, state_dir: str, final: bool
         shown.append(pieces)
         v["reason"] = " · ".join(pieces)
         v["recommend"] = bool(ent["ids"]) and not ent["self"] and all(k == "confirmed" for k in kinds) \
-            and used is not None and not final
+            and used is not None
     notices = []
     if rs["unreadable"]:
         notices.append("이유 파일을 읽지 못했다 — 고친 이유를 쓰지 않았다")
@@ -459,7 +459,6 @@ def main(argv=None) -> int:
     sc.add_argument("--hunks", required=True)
     sc.add_argument("--reasons", required=True)
     sc.add_argument("--state-dir", required=True)
-    sc.add_argument("--final", action="store_true")
     mk = sp.add_parser("mark-used")
     mk.add_argument("--hunks", required=True)
     mk.add_argument("--reasons", required=True)
@@ -501,7 +500,7 @@ def main(argv=None) -> int:
         print("[spec-distill] 질문 설명 기준 길이 %s=%r 이 허용 범위(%s)의 정수가 아니다"
               % (docreview_config.ASK_WIDTH_ENV, e.raw, docreview_config.ask_width_range()), file=sys.stderr)
         return 2
-    print(json.dumps(build_screen(doc, a.reasons, a.state_dir, a.final, width), ensure_ascii=False))
+    print(json.dumps(build_screen(doc, a.reasons, a.state_dir, width), ensure_ascii=False))
     return 0
 
 

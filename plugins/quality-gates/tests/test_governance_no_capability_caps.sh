@@ -137,9 +137,15 @@ assert_contains "$(grep -F '**Law 1 (Clarity Before Code)**' plugins/spec-distil
 assert_not_contains "$(cat plugins/spec-distill/README.md)" '필수 섹션 게이트 구현은 0' "README 옛 구 없음"
 
 # --- 리뷰를 탈출한 버그는 더 맞는 자리(락 · 스크립트 · skill)를 고친다 ---
-for f in plugins/quality-gates/README.md plugins/plugin-audit/README.md plugins/plugin-audit/skills/plugin-audit/SKILL.md; do
-  assert_contains "$(tr '\n' ' ' < "$f" | tr -s ' ')" '락 · 스크립트 · skill 이면 그것을 고친다' "$f 가 같은 뜻"
-done
+# plugin-audit SKILL 의 종료 보고 걸음 블록(머리 줄부터 다음 걸음 · 다음 절 앞까지)을 뽑아 줄을 이은 뒤, 그 안의 한 문장
+# (사이에 마침표 없음)이 「이 감사의 compounding 은 …」 에서 「락 · 스크립트 · skill 이면 그것을 고친다」 까지 가는지 문다 —
+# 문장을 걸음 밖으로 옮기거나 둘로 가르면 실패하고, 줄 바꿈 자리만 바꾸면 통과한다. 블록이 비면 양성 짝이 실패한다.
+# README 둘의 같은 확인은 지웠다(사람만 읽는 글 — docs/removed-tests.md).
+PA_SKILL=plugins/plugin-audit/skills/plugin-audit/SKILL.md
+PA_STEP="$(awk '/^[0-9]+\. \*\*종료 보고\*\*/{f=1; print; next} f&&/^(## |[0-9]+\. \*\*)/{f=0} f' "$PA_SKILL" | tr '\n' ' ' | tr -s ' ')"
+assert_contains "$PA_STEP" '. **종료 보고** —' "plugin-audit SKILL 에서 종료 보고 걸음 블록을 뽑았다(양 — 비면 아래 확인이 뜻이 없다)"
+assert_grep "$PA_STEP" '이 감사의 compounding 은[^.]*락 · 스크립트 · skill 이면 그것을 고친다' \
+  "plugin-audit SKILL 의 종료 보고 걸음 안 한 문장이 같은 뜻"
 
 # --- skill 로드는 기본 경로, 가이드의 qg 폴더와 감사 완전명 ---
 assert_not_contains "$(cat "$CLAUDE_MD")" 'skill을 먼저 로드' "CLAUDE.md 강제 구 없음"
