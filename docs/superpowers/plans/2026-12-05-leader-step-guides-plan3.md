@@ -25,7 +25,7 @@
 - 새 파이썬은 `#!/usr/bin/env python3` · `# -*- coding: utf-8 -*-` · 파일 읽기 · 쓰기에 `encoding="utf-8"` · 3.9 문법 · 플러그인 `.py` 에 `"python3"` 글자 금지(하위 명령은 `sys.executable` 로 부른다) · `re.compile` 리터럴이 `## 6. 사용자 원문` 머리와 맞지 않게(헤딩은 문자열 메서드로) · 긴 한글 문자열은 인접 문자열로 줄을 나눈다 · 팀 폴더 글자(`results/` 등)를 스크립트에 쓰지 않는다(`team_layout` 상수로) · 상태 폴더 쓰기는 `nofollow_write.replace_bytes` 를 거친다.
 - **과제 구현 agent 에게 전체 스위트를 맡기지 않는다.** 과제 경계에서는 그 과제의 테스트와, 바꾼 파일을 읽는 락만 돈다 — 고르는 법: `git grep -l -e '<바꾼 파일 이름>' -- 'plugins/*/tests/*' 'shared/tests/*' tools ':!*fixtures*'`. 전체 스위트는 구현이 끝난 뒤 리더의 머지 전 대조에서 한 번 돈다. 그래도 누가 전체 스위트를 돌려야 하면 이 줄로만 돈다(리더 대조와 같은 공유 잠금 — 기다림은 줄이고, 못 잡으면 주인 · 잡은 시각을 보고): `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner e2-plan3 --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`. 실행 방식이 띄우는 하위 agent(과제 구현 · 리뷰)에게 보내는 글에도 이 문단을 그대로 싣는다.
 - **깨지는 기존 테스트는 「뒤집히는 것」(기대 글을 이 계획의 새 동작으로 고침)과 「없어지는 것」 으로 갈라 과제 결과에 적는다.** 이 계획이 이름 붙인 뒤집힘(아래 `## 뒤집히는 테스트`) 밖의 붉음 — 설계가 말하지 않은 붉음 — 은 고치지 않고 멈춰 「무엇이 · 어디서 · 어느 설계 줄과 다른가」 를 돌려보낸다. 이 계획에는 테스트를 지우는 과제가 없다(옮기는 단언은 옮긴 자리에서 같은 수로 남는다). 테스트 단언을 지우거나 줄여야(기대 글이 짧아져 덜 무는 것 포함) 하는 자리가 생기면 구현은 멈추고 `docs/testing.md` 「지우기 · 합치기 · 줄이기의 승인과 기록」 의 다섯 칸 표(테스트 · 판정 · 지키던 것 · 겹침 상대를 열어 봤는가 · 보안 확인이 섞였는가)를 만들어 돌려보낸다.
-- 작성자 제안(설계 `## 결정 기록` 의 「작성자 제안」 목록)과 설계문서의 글자 · 수용 기준 · 사용자에게 보이는 동작을 바꿔야 하면 고치지 않고 물음으로 돌려보낸다. 설계문서는 Task 11 의 `## 미룸` 표 줄 말고는 고치지 않고, 리더가 고친 것을 되돌리지 않는다.
+- 작성자 제안(설계 `## 결정 기록` 의 「작성자 제안」 목록)과 설계문서의 글자 · 수용 기준 · 사용자에게 보이는 동작을 바꿔야 하면 고치지 않고 물음으로 돌려보낸다. 설계문서는 Task 11 의 `## 미룸` 표 줄 말고는 고치지 않고, 리더가 고친 것을 되돌리지 않는다(계획 검토의 답(2026-12-05)이 고친 §4.7 · AC27 · 테스트할 자리 · 미룸 · 결정 기록 줄은 이 계획의 커밋에 이미 들었다).
 - 커밋: pathspec 커밋(`git commit -- <경로…>`) · Conventional Commits · 설명은 한국어 · type/scope 는 영어 · 트레일러 `Spec: docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md`. `git stash` · 공유 임시 폴더 glob 삭제 · 다른 worktree 의 git · HEAD 를 뒤로 옮기기 · 기계 상태의 `## 확인한 끝` 절과 상태 브랜치 쓰기는 하지 않는다. 임시 파일은 보내는 글이 준 `TMPDIR` 아래에만 둔다. 프로세스를 이름 패턴으로 죽이지 않는다.
 - 판: spec-distill 은 **그때의 기본 브랜치 판에서 minor** 를 올린다(AC34 — 새 명령 · 새 surface). 번호를 이 계획에 못 박지 않는다(같은 플러그인의 판을 올리는 열린 일이 여럿이다).
 
@@ -55,9 +55,9 @@
 | 리더 주소 · 리뷰 모델 값 | 리더 주소는 `conductor_note.terminal_here()`. `--via session` 인데 빈 값이면 채우지 못한 자리로 멈춘다. 리뷰 모델은 `repo_defaults.py get review_model --roadmap <로드맵>` 의 값 — 1 이면 `(값 없음 — 모델 칸을 빼 세션 모델로 간다)`, 3 이면 `(설정을 읽지 못함 — <사유 줄> — 모델 칸을 빼 세션 모델로 간다)`. 「받는 이름일 때만 모델 칸에 준다」 는 틀의 `## 통합 리뷰어` 글이 담당자에게 시킨다 |
 | `check` 의 「지금의 PR 끝」 | `git fetch origin <브랜치> <기본 브랜치>`(`--no-fetch` 면 건너뜀) 뒤 `git rev-parse origin/<브랜치>` · 기본 브랜치는 `origin/HEAD` |
 | 「PR 본문에 적힌 절이 있는지」 | `gh pr view <N> --json body --jq .body` 에 `## <절 이름>` 줄이 있는지. 결과 파일이 `없음(team 형식)` 이면 보지 않는다 |
-| PR 전 확인이 고르는 줄(옛 형식) | 설계문서(team 은 INTENT.md) 기록 절(`## 지휘 기록` · team `## 결정 기록`)의 줄 가운데 — spec 승인 줄: `roadmap_model.approval_in([줄])` 이 날짜를 내는 줄 · 병렬 답: `- 병렬 답 · ` 로 시작하는 줄 · 담당자 세션에서 들은 말: `담당자 세션에서 들음` 이 든 줄. 옮김 기록: 그 에픽 옮김 폴더 바로 아래 `relay-*.md` 를 이름 차례로 통째로 싣는다(꼴을 읽는 모듈이 없고 원문을 보이는 일이라서다) |
+| PR 전 확인이 고르는 줄(옛 형식) | 설계문서(team 은 INTENT.md) 기록 절(`## 지휘 기록` · team `## 결정 기록`)의 줄 가운데 — spec 승인 줄: `roadmap_model.approval_in([줄])` 이 날짜를 내는 줄 · 병렬 답: `- 병렬 답 · ` 로 시작하는 줄 · 담당자 세션에서 들은 말: `담당자 세션에서 들음` 이 든 줄. 옮김 기록(**사용자 2026-12-05 「띄운 질문과 답만 싣는다」**): 그 에픽 옮김 폴더 바로 아래 `relay-*.md` 를 이름 차례로, 파일마다 「실제로 띄운 질문」 절과 「사용자 답」 절만 파일 이름과 함께 싣는다. 절은 코드 펜스 밖의 `##` 이하 머리 줄 가운데 머리 글이 `실제로 띄운 질문` · `사용자 답` 으로 **시작하는** 것이다 — 지금 있는 옮김 기록 97개의 머리에 `## 실제로 띄운 질문 — 둘 다 지휘자가 만든 질문` · `### 사용자 답` 처럼 단계와 꼬리가 다른 꼴이 있어서다(특정 파일의 제목을 박지 않는다). 절의 몸은 다음에 오는 같거나 높은 단계의 머리 앞까지이고, 맞는 절이 여럿이면 파일 차례대로 다 싣는다. 두 종류 가운데 하나라도 찾지 못한 파일은 통째로 싣고 그 앞에 `- 띄운 질문 · 사용자 답 절을 다 찾지 못해 통째로 싣는다 — <파일 이름>(찾은 절: <이름 · …>\|없음)` 한 줄을 낸다 — 조용히 빠지는 파일이 없다 |
 | team 형식의 「판정을 과제 폴더의 결과 파일에서 읽는다」(AC28 · §4.7 「계획이 먼저 읽는다」) | 다시 확인에서 읽은 것: `audit` 은 설계문서 `## 판정` 만 읽고 `review-pack` 의 `intents.md` 는 설계문서 전문만 싣는다 — 둘 다 결과 파일의 `Ruling:` 줄을 읽지 않는다. 상태 계산(`roadmap_status` → `team_status.rulings`)은 team 블록의 `rulings_archived` 를 결과 파일에서 이미 채운다. 그래서 두 명령은 team 로드맵이면 그 블록의 `rulings_archived` 를 `판정(결과 파일)` 라벨로 싣는다 — 결과 파일을 다시 읽는 코드를 새로 짓지 않는다 |
-| 판 번호 테스트의 기준(§4.7 · AC27) | 기준은 `git merge-base HEAD <기본 브랜치>` — 기본 브랜치는 `git symbolic-ref -q --short refs/remotes/origin/HEAD`. 합친 사본(합친 커밋)에서는 그 값이 기본 브랜치 끝이고, 기능 브랜치에서는 갈라진 자리라 같은 식이 두 자리에서 맞다. 「그 플러그인의 다른 파일」 은 `plugins/<X>/` 아래 가운데 그 폴더 바로 아래의 `tests/` · `CHANGELOG.md` · `README.md` 를 뺀 것(CLAUDE.md 판 올림 규칙 ①). `version` 키가 없는 플러그인 · 기준에 없던 플러그인은 보지 않는다. 기본 브랜치를 모르면 `건너뜀 — 기본 브랜치를 모른다(origin/HEAD 없음)` 를 크게 내고 통과한다 |
+| 판 번호 테스트의 판정식(§4.7 · AC27 — **사용자 2026-12-05 「좁힌다 — 같은 판으로 합쳐진 것만」**) | 기준은 `git merge-base HEAD <기본 브랜치>` — 기본 브랜치는 `git symbolic-ref -q --short refs/remotes/origin/HEAD`. 플러그인 X 마다 셋이 다 맞을 때만 실패다 — (1) 「그 브랜치가 판 번호 파일을 고친 커밋」 이 있다: `git log --format=%H <기준>..HEAD -- plugins/<X>/.claude-plugin/plugin.json` 이 비어 있지 않다 (2) 기준과 HEAD 의 `version` 이 같다 (3) `git diff --name-only <기준> HEAD -- plugins/<X>/` 에서 그 폴더 바로 아래의 `tests/` · `CHANGELOG.md` · `README.md` 를 뺀 파일이 있다(CLAUDE.md 판 올림 규칙 ①). 합친 사본(합친 커밋)에서는 기준이 기본 브랜치 끝이라 (1) 이 그 브랜치의 판 올림 커밋을 세고, 기본 브랜치를 합친 기능 브랜치에서도 같은 식이 맞다. 기본 브랜치를 합치지 않은 기능 브랜치에서는 기준이 갈라진 자리라 (2) 가 맞지 않아 붉지 않다 — 스위트 대조의 합친 사본이 잡는다. 판 번호 파일을 고친 커밋이 없는 브랜치는 붉지 않다 — 판 올림을 잊은 PR 은 잡지 못한다(리뷰가 본다). `version` 키가 없는 플러그인 · 기준에 없던 플러그인은 보지 않는다. 기본 브랜치를 모르면 `건너뜀 — 기본 브랜치를 모른다(origin/HEAD 없음)` 를 크게 내고 통과한다 |
 
 ## 다시 확인(계획을 쓰며 본 것 — 2026-12-05, HEAD f5da0c6ff · origin/main 8fd2c324e)
 
@@ -76,21 +76,23 @@
 | `conducting-resume.md` 끊기 좋은 자리 셋째 「머지 준비 담당자를 보낸 직후」(PR #367 인계) | 가리키는 담당자 지시서가 없다 | Task 3 이 틀을, Task 10 이 걸음 5 의 보내기와 「보낸 뒤는 끊기 좋은 자리다」 줄을 짓는다 |
 | 차례 「걸음에 달리지 않은 지시서」 | 끊고 잇기 · team 두 줄 | Task 3 이 틀 줄을 더한다 |
 
-설계의 글자 · 수용 기준을 바꿔야 맞춰지는 어긋남은 둘이다 — 계획이 고르지 않고 물음으로 돌려보낸다(아래 `## 물음으로 돌려보낸 것`).
+설계의 글자 · 수용 기준을 바꿔야 맞춰지는 어긋남은 둘이었다 — 물음으로 돌려보냈고 사용자가 답했다(아래 `## 물음의 답`).
 
 **고칠 파일 목록에 더한 것**(설계 Files to Modify 밖): `scripts/conductor_toc.py` · `tests/test_conductor_toc.py`(파서 경로 꼴) · `shared/tests/test_conducting_lock_targets.sh`(AC7 확인 — 미룸 표가 계획 3 에 준 것) · `tests/test_plain_gate_templates.sh` · `tests/test_repo_literals.sh`(락 대상) · `tests/test_epic_conductor_skill.sh`(옮기는 단언) · `references/conducting-step-6.md` · `references/conducting-team.md` · `references/conducting-step-5.md`.
 
-## 물음으로 돌려보낸 것
+## 물음의 답(사용자 2026-12-05 — 리더 세션의 질문 창 · `relay/E2/plan3-fix-1.md`)
 
-1. **PR #360 통합 리뷰 (5) — 편지 글자.** 설계 §1.5 표(134행) 「온 글이 있을 때 · 글을 보낼 때」 · `## 상류 · 하류 연계`(379행) 「그 로드맵에 … 편지로 알린다」 · `## 미룸`(529행) 「편지로 알린다」 가 남아 있는데, 편지 장치는 걷혔고 차례의 걸음 표에도 그 때가 없다. 닫으려면 설계 글자를 고쳐야 한다. 이 계획은 그 자리(§1.5 · 계획 1 의 몫)를 고치지 않는다.
-2. **판 번호 테스트(AC27)와 CLAUDE.md 의 판 올림 예외.** AC27 · §4.7 은 「판 번호 파일이 기본 브랜치와 같은데 그 플러그인의 다른 파일이 달라졌으면 실패」 다. CLAUDE.md 는 「동작에 닿지 않는 변경(주석 · 오탈자)만 있는 PR 은 이유를 PR 본문에 적고 올리지 않을 수 있다」 를 허용한다 — 그런 PR 은 이 테스트가 합친 사본에서만 붉어 스위트 대조가 「새 실패」 로 내고, AC29 대로면 머지 준비가 반려한다. 이 계획은 AC27 글자대로 Task 8 을 쓰고, 답에 따라 Task 8 의 판정식만 바꾼다.
+1. **PR #360 통합 리뷰 (5) — 편지 글자.** 「계획 4 로 다시 미룬다」. 설계 `## 미룸` 표에 행을 더했다(받는 곳 E2 · 계획 4 가 받는다) — 이 답을 반영한 커밋에서.
+2. **판 번호 테스트(AC27).** 「좁힌다 — 같은 판으로 합쳐진 것만」. 설계 §4.7 · AC27 · `## 테스트할 자리` 의 판 번호 행을 리더가 준 글자대로 고쳤다. Task 8 과 위 `## 계획이 정한 것` 의 판정식이 그 글을 따른다.
+3. **옮김 기록을 싣는 꼴(리더가 만든 질문).** 「띄운 질문과 답만 싣는다」 — 두 절을 찾지 못한 파일은 통째로 싣는다. Task 6 과 위 `## 계획이 정한 것` 의 「PR 전 확인이 고르는 줄」 이 그 글을 따른다.
+4. **계획 검토 · 실행 방식.** 계획을 받는다(위 셋을 넣는 조건). 실행 방식은 Subagent-driven.
 
 ## 받은 인계 · 미룸 표 · Deferred to plan 의 처분
 
 | 출처 | 항목 | 처분 |
 |---|---|---|
 | PR #367 통합 리뷰 | 끊기 좋은 자리 셋째가 가리키는 담당자 지시서가 없다 | 받음 — Task 3(틀) · Task 10(걸음 5 의 보내기 · 끊기 좋은 자리 줄) |
-| PR #360 통합 리뷰 (5) | 설계문서의 「온 글이 있을 때 · 글을 보낼 때」 · 「편지로 알린다」 | 물음 1 — 설계 글자를 고쳐야 닫힌다 |
+| PR #360 통합 리뷰 (5) | 설계문서의 「온 글이 있을 때 · 글을 보낼 때」 · 「편지로 알린다」 | 계획 4 로 다시 미룸 — 사용자 2026-12-05 「계획 4 로 다시 미룬다」 · 설계 `## 미룸` 표에 행을 더했다 |
 | PR #341 통합 리뷰 | 「차례가 이름 붙이는 파일은 지금 있는 것 전부다」 인데 E3 의 새 지시서(`conductor-remote.md`)가 차례에 없다 | 건드리지 않음 — E3 계획 2(PR #374)가 받는다. AC7 과 만나는 자리: AC7 확인은 차례에서 이름을 읽으므로, E3 계획 2 가 차례에 그 줄을 더하는 순간 `conductor-remote.md` 가 네 락의 대상인지 보기 시작한다 — PR #374 는 `test_repo_literals.sh` 에만 그 파일을 더했고 `test_plain_gate_templates.sh` 의 guards 에는 없다. 차례에 줄을 더하면 그 PR 에서 붉는다 |
 | 미룸 530 | 차례 파서가 `<SD>/references/*.md` 만 받는다 | 받음 — Task 2 |
 | 미룸 531 | 차례 파서의 엄한 자리 · 테스트 빈칸(조용한 brief · `--kind extra` · 빈 extras) | 테스트 빈칸은 받음 — Task 2 의 `test_files_kind_extra` · `test_empty_extras_section`. 엄한 자리(표 앞 글 거절 · 머리 줄 꼭 맞음 · 펜스 안 머리 · `- ` 아닌 줄 건너뜀)는 그대로 둔다 — 엄한 쪽으로 실패해 틀리면 드러난다(미룸 표의 이유 그대로). 「조용한 brief」 는 파서에 그 갈래가 없어 해당 없음 |
@@ -237,13 +239,15 @@
 - Produces: 명령줄 `pr_confirm.py [--root <레포>] --roadmap R --epic E --spec <설계문서|INTENT.md 절대경로> (--pr N | --job J --plan n)` — 출력 첫 줄 `PR 전 확인 — <에픽> · <PR #N|<과제> 계획 n>`, 그 아래 절 `## spec 승인 줄` · `## 병렬 답` · `## 담당자 세션에서 들은 말` · `## 옮김 기록`(옛 형식) 또는 `## 사람 줄 대조` · `## 상태 브랜치 고침` · `## 담당자 세션에서 들은 말`(team), 그리고 두 형식 모두 `## 머지 앞 품질 게이트`. 절마다 고른 줄 그대로이거나 `없음 — <어디에 없었나>`. 끝 줄 `하신 적 없는 승인이나 말이 있으면 머지하지 말고 알려 달라.` 종료 코드 0 냄 · 2 사용법(형식과 인자가 맞지 않음) · 3 읽지 못함(설계문서 · 하위 명령 rc 3).
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다** (qg 상태는 `tests/qg_review_state_fixture.py` 의 `Rig` 로 세우거나, 하위 명령의 경계를 `--qg-cmd` 같은 인자로 바꾸지 않고 실제 스크립트를 부른다):
-  - `test_old_layout_collects_four` (AC26): `## 지휘 기록` 에 `- spec 승인 · 2026-12-01 · 「승인 (권장)」` · `- 병렬 답 · 2026-12-01 · 10:20 · 「병렬 (권장)」 · 준비 에픽 B1` · `- … (담당자 세션에서 들음)` 줄, 옮김 폴더에 `relay-1.md`, qg 상태 파일(사용자 답 하나)이 있으면 rc 0 이고 네 절에 각 줄이 원문 그대로 · `relay-1.md` 의 글 그대로 · `render --kind approval` 의 출력 그대로가 있다.
+  - `test_old_layout_collects_four` (AC26): `## 지휘 기록` 에 `- spec 승인 · 2026-12-01 · 「승인 (권장)」` · `- 병렬 답 · 2026-12-01 · 10:20 · 「병렬 (권장)」 · 준비 에픽 B1` · `- … (담당자 세션에서 들음)` 줄, 옮김 폴더에 `relay-1.md`, qg 상태 파일(사용자 답 하나)이 있으면 rc 0 이고 네 절에 각 줄이 원문 그대로 · `relay-1.md` 의 띄운 질문 · 사용자 답 절 그대로 · `render --kind approval` 의 출력 그대로가 있다.
+  - `test_relay_question_and_answer_only` (사용자 2026-12-05): `relay-1.md` 에 `## 받은 원문` · `## 실제로 띄운 질문` · `## 사용자 답` · `## 돌려보낸 글` 이 있으면 `## 옮김 기록` 절에 `relay-1.md` 이름 줄과 그 두 절(머리 줄과 몸)만 있고 `## 받은 원문` · `## 돌려보낸 글` 의 몸은 없다. 머리의 꼬리 · 단계가 다른 꼴(`## 실제로 띄운 질문 — 둘 다 지휘자가 만든 질문` · `### 사용자 답`)도 절로 읽는다. 몸 안의 더 낮은 머리(`## 사용자 답` 아래 `### 질문 2`)는 그 절에 든다. 코드 펜스 안의 `## 사용자 답` 줄은 머리로 읽지 않는다.
+  - `test_relay_partial_or_none_is_whole`: 「사용자 답」 절만 있는 `relay-2.md` 와 둘 다 없는 `relay-3.md` 는 통째로 실리고, 각 앞에 `- 띄운 질문 · 사용자 답 절을 다 찾지 못해 통째로 싣는다 — relay-2.md(찾은 절: 사용자 답)` · `… — relay-3.md(찾은 절: 없음)` 줄이 있다. 짝: 두 절이 다 있는 `relay-1.md` 앞에는 그 줄이 없다.
   - `test_missing_parts_say_none`: 넷이 다 없으면 rc 0 이고 절마다 `없음 — ` 줄이다(qg 는 `render` 의 「상태 파일이 없다」 까닭을 `없음 — ` 뒤에 싣는다). 짝: 하나만 있으면 그 절만 `없음` 이 아니다.
   - `test_handwritten_approval_line`: 손으로 쓴 `- 2026-12-01 사용자 spec 승인함` 꼴(`approval_in` 이 받는 줄)도 spec 승인 절에 든다. `- spec 승인 안 함` 꼴은 들지 않는다.
   - `test_team_layout_bundles_human_check_and_confirm`: team 로드맵(기존 team 준비물 — `tests/test_conductor_ledger.py` 의 `TLS.TeamRepo` 계열)에서 `--job J --plan 1` 이면 `## 사람 줄 대조` 에 `human-check` 출력, `## 상태 브랜치 고침` 에 `confirm` 출력, qg 대상은 `J-plan1` 이다. `--pr` 를 주면 rc 2.
   - `test_does_not_write`: 부른 뒤 기계 상태 폴더 · 설계문서의 수정 시각과 `git status --porcelain` 이 그대로다.
 - [ ] **Step 2: 실패를 본다** — Expected: 스크립트가 없어 FAIL.
-- [ ] **Step 3: 구현한다** — `collect(root, roadmap, epic, spec, pr=None, job=None, plan=None) -> list`(출력 줄). 하위 명령은 `sys.executable` 로 부르고 표준 출력을 고치지 않고 싣는다. 먼저 `leader_seat.confirm` 을 읽어 `--confirmed` 없이 부를 때 쓰지 않는지 확인하고, 쓴다면 부르지 않고 `## 상태 브랜치 고침` 에 그 명령 줄만 낸 뒤 그 사실을 과제 보고에 적는다.
+- [ ] **Step 3: 구현한다** — `collect(root, roadmap, epic, spec, pr=None, job=None, plan=None) -> list`(출력 줄). 옮김 기록의 절 고르기는 `relay_sections(text) -> tuple`(고른 줄 목록 · 찾은 종류 집합) 하나다 — 줄을 차례로 읽으며 ` ``` ` 펜스 안팎을 세고, 펜스 밖의 `##` 이하 머리만 절 경계로 본다(헤딩은 문자열 메서드로 가른다). 하위 명령은 `sys.executable` 로 부르고 표준 출력을 고치지 않고 싣는다. 먼저 `leader_seat.confirm` 을 읽어 `--confirmed` 없이 부를 때 쓰지 않는지 확인하고, 쓴다면 부르지 않고 `## 상태 브랜치 고침` 에 그 명령 줄만 낸 뒤 그 사실을 과제 보고에 적는다.
 - [ ] **Step 4: 통과를 본다** — 같은 파일 PASS.
 - [ ] **Step 5: 커밋** — `git commit -m "feat(spec-distill): PR 전 확인이 승인 기록을 모아 내는 명령" -- plugins/spec-distill/scripts/pr_confirm.py plugins/spec-distill/tests/test_pr_confirm.py`
 
@@ -269,17 +273,19 @@
 - Create: `shared/tests/test_version_bump_merge.sh` (100755)
 
 **Interfaces:**
-- Produces: `bash shared/tests/test_version_bump_merge.sh` — 이 레포 HEAD 를 보고, 자기 안의 준비물 레포 셋으로 양성 · 음성 짝을 본다. 판정식은 함수 `check_repo <레포> <기준 커밋>` 하나(물음 2 의 답이 바꾸는 곳).
+- Produces: `bash shared/tests/test_version_bump_merge.sh` — 이 레포 HEAD 를 보고, 자기 안의 준비물 레포로 양성 · 음성 짝을 본다. 판정식은 함수 `check_repo <레포> <기준 커밋>` 하나 — 위 `## 계획이 정한 것` 의 「판 번호 테스트의 판정식」 셋(사용자 2026-12-05 「좁힌다」).
 
-- [ ] **Step 1: 준비물 짝을 먼저 쓴다** — `mktemp -d "${TMPDIR:-/tmp}/version-bump.XXXXXX"` 아래(빈 값 · 폴더 아님이면 멈춤 — `cd ""` 함정) 레포를 세운다: 기준 커밋(`plugins/p/.claude-plugin/plugin.json` `"version": "1.0.0"` · `plugins/p/a.md` · `plugins/p/tests/t.sh` · `plugins/p/README.md`).
-  - 가: `a.md` 를 고치고 판을 그대로 → `check_repo` 가 `p` 를 「판이 기본 브랜치와 같은데 바뀐 파일이 있다: p (plugins/p/a.md)」 로 낸다.
-  - 나: `a.md` 를 고치고 `1.1.0` 으로 → 내지 않는다.
-  - 다: `tests/t.sh` · `README.md` 만 고침 → 내지 않는다.
-  - 라(조용한 합침): 기준 쪽에서 `1.1.0` 으로 올린 커밋 위에, 갈라진 브랜치도 `1.1.0` 으로 올리고 `a.md` 를 고쳐 합친 커밋 → 합친 커밋에서 `check_repo` 가 `p` 를 낸다.
+- [ ] **Step 1: 준비물 짝을 먼저 쓴다** — `mktemp -d "${TMPDIR:-/tmp}/version-bump.XXXXXX"` 아래(빈 값 · 폴더 아님이면 멈춤 — `cd ""` 함정) 레포를 세운다: 기준 커밋(`plugins/p/.claude-plugin/plugin.json` `"version": "1.0.0"` · `plugins/p/a.md` · `plugins/p/tests/t.sh` · `plugins/p/README.md`). 기준 쪽 브랜치를 `trunk`, 갈라진 브랜치를 `feature` 로 둔다.
+  - 가(판을 안 올린 변경): `feature` 에서 `a.md` 만 고침 → `check_repo` 가 내지 않는다(판 번호 파일을 고친 커밋이 없다 — 주석 · 오탈자 PR 이 붉지 않다).
+  - 나(판을 올린 변경): `feature` 에서 `a.md` 를 고치고 `1.1.0` 으로 → 내지 않는다.
+  - 다(빼는 파일): `feature` 에서 `1.1.0` 으로 올렸다 `1.0.0` 으로 되돌린 커밋 둘과 `tests/t.sh` · `README.md` 고침만 → 내지 않는다(판정식 (1) · (2) 는 맞고 (3) 에서 빠진다 — 아래 바 와 짝).
+  - 라(조용한 합침 — 합친 사본): `trunk` 에서 `1.1.0` 으로 올린 커밋, `feature` 에서도 `1.1.0` 으로 올리고 `a.md` 를 고친 커밋을 두고, `trunk` 끝에 `feature` 를 합친 커밋을 HEAD 로 · 기준을 `trunk` 끝으로 → `check_repo` 가 `p` 를 「같은 판으로 합쳐졌다: p (판 1.1.0 · 바뀐 파일 plugins/p/a.md)」 로 낸다.
+  - 라'(같은 식이 기능 브랜치에서): 라 의 `feature` 에 `trunk` 를 합친 커밋을 HEAD 로 · 기준을 `git merge-base HEAD trunk` 로 → 낸다. 합치기 전의 `feature` 끝(기준 = 갈라진 자리 · 판 1.0.0 → 1.1.0)에서는 내지 않는다.
+  - 바(올렸다 되돌림): `feature` 에서 `1.1.0` 으로 올린 커밋 뒤 `1.0.0` 으로 되돌린 커밋과 `a.md` 고침 → 낸다(고친 커밋이 있고 판이 같다 — 판정식 그대로).
   - 마: `version` 키가 없는 `plugin.json` → 보지 않는다.
 - [ ] **Step 2: 실패를 본다** — `bash shared/tests/test_version_bump_merge.sh`. Expected: `check_repo` 가 없어 FAIL.
-- [ ] **Step 3: 구현한다** — 기본 브랜치는 `git symbolic-ref -q --short refs/remotes/origin/HEAD`(없으면 `ok "건너뜀 — 기본 브랜치를 모른다(origin/HEAD 없음)"` 를 내고 이 레포 몫만 건너뛴다 — 준비물 짝은 돈다), 기준은 `git merge-base HEAD <그 값>`. `check_repo` 는 기준과 HEAD 의 `plugins/*/.claude-plugin/plugin.json` 판을 `python3 -I -c 'import json,sys; …'` 로 읽어 견주고, 같으면 `git diff --name-only <기준> HEAD -- plugins/<X>/ ':!plugins/<X>/tests/' ':!plugins/<X>/CHANGELOG.md' ':!plugins/<X>/README.md'` 를 본다. 이 레포 HEAD 에서 낸 줄은 `no`, 없으면 `ok`. `# guards:` 머리는 `plugins/*/.claude-plugin/plugin.json`.
-- [ ] **Step 4: 통과를 본다** — 같은 명령 PASS(이 브랜치는 spec-distill 판을 아직 올리지 않았으면 이 레포 몫이 붉다 — Task 11 이 판을 올린 뒤에 이 레포 몫을 본다. 그 전에는 준비물 짝의 결과만 보고에 적는다). `chmod +x` → `git add` → `git ls-files -s shared/tests/test_version_bump_merge.sh` 가 100755. `bash shared/tests/test_guards_coverage_bidirectional.sh` 도 돈다.
+- [ ] **Step 3: 구현한다** — 기본 브랜치는 `git symbolic-ref -q --short refs/remotes/origin/HEAD`(없으면 `ok "건너뜀 — 기본 브랜치를 모른다(origin/HEAD 없음)"` 를 내고 이 레포 몫만 건너뛴다 — 준비물 짝은 돈다), 기준은 `git merge-base HEAD <그 값>`. `check_repo` 는 HEAD 의 `plugins/*/.claude-plugin/plugin.json` 마다 (1) `git log --format=%H <기준>..HEAD -- <그 파일>` 이 비어 있지 않고 (2) 기준과 HEAD 의 판(`python3 -I -c 'import json,sys; …'` 로 읽음)이 같고 (3) `git diff --name-only <기준> HEAD -- plugins/<X>/ ':!plugins/<X>/tests/' ':!plugins/<X>/CHANGELOG.md' ':!plugins/<X>/README.md'` 가 비어 있지 않을 때만 낸다. 이 레포 HEAD 에서 낸 줄은 `no`, 없으면 `ok`. `# guards:` 머리는 `plugins/*/.claude-plugin/plugin.json`.
+- [ ] **Step 4: 통과를 본다** — 같은 명령 PASS(Task 11 전에는 이 브랜치에 판 번호 파일을 고친 커밋이 없어 이 레포 몫도 붉지 않다). `chmod +x` → `git add` → `git ls-files -s shared/tests/test_version_bump_merge.sh` 가 100755. `bash shared/tests/test_guards_coverage_bidirectional.sh` 도 돈다.
 - [ ] **Step 5: 커밋** — `git commit -m "test(shared): 같은 판 번호로 합쳐진 플러그인 변경을 잡는다" -- shared/tests/test_version_bump_merge.sh`
 
 ### Task 9: AC7 확인을 단단히 — 락 넷 변이 · 개수 하한 · 밖의 변수 (AC7)
@@ -333,7 +339,7 @@
 - [ ] **Step 1: 판을 올린다** — `git fetch origin && git show origin/HEAD:plugins/spec-distill/.claude-plugin/plugin.json` 의 판에서 minor 를 올린다(합치기 전 기본 브랜치 쪽 판을 `git diff` 로 직접 견준다 — 같은 판으로 올린 열린 PR 이 조용히 합쳐지지 않게). `python3 plugins/spec-distill/scripts/check_deps.py measure` 가 판 칸을 바꾸면 그대로 둔다.
 - [ ] **Step 2: CHANGELOG · README** — CHANGELOG 새 판 항목: Added(머지 준비 담당자 틀 · `merge_prep.py fill` · `check` · `pr_confirm.py` · 판 번호 합침 테스트) · Changed(통합 리뷰어 dispatch 자리가 틀로 · 걸음 5 · 6 · team 지시서 · `audit` · `review-pack` 의 team 판정 · 차례 파서 경로 꼴 · 「이미 깐 레포의 `role-leader.md` 에는 「머지 준비는 담당자에게 맡기고 …」 줄을 손으로 더한다」). README: 스크립트 목록 · Principles Instantiated 에 「Law 2 — 머지 준비 담당자는 통합 리뷰어를 부르기만 하고 리뷰어는 쓰지 못한다」 · 「Anti-goal — 리더가 직접 보지 않은 결과를 본 것처럼 보이지 않는다(결과 대조)」 한 줄씩.
 - [ ] **Step 3: 미룸 표** — 이 계획이 받은 미룸 530 · 531(빈칸) · 532 · 560 의 이유 칸 끝에 「· 2026-12-?? 계획 3 — 받았다(Task <n>)」 를, 531 의 엄한 자리는 「그대로 둔다 — 엄한 쪽으로 실패한다」 를 덧붙인다. 마지막 리뷰가 미룸 · 빠짐으로 낸 것은 행으로 더한다(항목 · 이유 · 받는 곳).
-- [ ] **Step 4: 통과를 본다** — `bash shared/tests/test_version_bump_merge.sh`(이제 이 레포 몫도 GREEN) · CHANGELOG 연속성 락(`git grep -l CHANGELOG -- 'shared/tests/*' 'plugins/spec-distill/tests/*'` 로 고른 것).
+- [ ] **Step 4: 통과를 본다** — `bash shared/tests/test_version_bump_merge.sh`(판을 올린 커밋이 생겨 판정식 (1) 이 맞지만 판이 기본 브랜치와 달라 (2) 에서 갈린다 — GREEN) · CHANGELOG 연속성 락(`git grep -l CHANGELOG -- 'shared/tests/*' 'plugins/spec-distill/tests/*'` 로 고른 것).
 - [ ] **Step 5: 커밋** — `git commit -m "chore(spec-distill): 머지 준비 담당자 판 올림과 기록" -- plugins/spec-distill/.claude-plugin/plugin.json plugins/spec-distill/CHANGELOG.md plugins/spec-distill/README.md docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md`
 
 ## 마지막 전체 리뷰에 싣는 것
