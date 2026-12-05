@@ -84,9 +84,10 @@ checks.append(("unloadable_notice", has("원자료를 그대로 싣지 못했다
 checks.append(("secret_stop", has("**싣지 않고 멈춘다**", "값 자체는 보이지 않고",
                                   "그대로 싣지 못하는 갈래로 갈 글이어도 이 확인이 먼저다")))
 anchor = A.find("**비밀값 확인 — 싣기 전에, 갈래를 가르기 전에.**")
-opts = ("「기록부터 가린다 (권장)」(얻음:", "「비밀값이 아니다 — 그대로 싣는다」(얻음:", "「멈춘다」(얻음:")
+opts = ("「기록부터 가린다」", "「비밀값이 아니다 — 그대로 싣는다」", "「멈춘다」")
 checks.append(("secret_options", anchor >= 0 and in_order(A, anchor, *opts)
-               and "「비밀값이 아니다 — 그대로 싣는다 (권장)」" not in A and "「멈춘다 (권장)」" not in A))
+               and "「기록부터 가린다」 · 「비밀값이 아니다 — 그대로 싣는다」 · 「멈춘다」. 「기록부터 가린다」를 권한다." in A
+               and "「비밀값이 아니다 — 그대로 싣는다」를 권한다" not in A and "「멈춘다」를 권한다" not in A))
 checks.append(("secret_order", in_order(A, 0, "framing 기록 파일의 그 값을 먼저",
                                         "같은 값이 seed 파일이나 상태 파일의 `## 풀린 입력` 블록에 있으면 같은 표시로 함께 가린 뒤",
                                         "그 뒤에 `place` 를 돌린다")))
@@ -139,8 +140,10 @@ open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))' "$target" "$3" "$4
   if grep -qx -- "$want" <<<"$out"; then ok "변이가 ${want} 를 깬다"; else no "변이가 ${want} 를 깨지 못했다 (실패: $(tr '\n' ' ' <<<"$out"))"; fi
 }
 breaks secret_stop fin '**싣지 않고 멈춘다**' '**싣고 알린다**'
-breaks secret_options fin ' · 「멈춘다」(얻음: 아무것도 싣지 않고 끝맺음을 멈춘다 · 내줌: 결과물이 완성되지 않아 값을 처리한 뒤 다시 끝맺어야 한다)' ''
-breaks secret_options fin '「비밀값이 아니다 — 그대로 싣는다」(얻음:' '「비밀값이 아니다 — 그대로 싣는다 (권장)」(얻음:'
+breaks secret_options fin ' · 「멈춘다」. 「기록부터 가린다」를 권한다.' '. 「기록부터 가린다」를 권한다.'
+breaks secret_options fin '「기록부터 가린다」를 권한다.' '「기록부터 가린다」를 권한다. 「멈춘다」를 권한다.'
+breaks secret_options fin '「기록부터 가린다」를 권한다.' '「비밀값이 아니다 — 그대로 싣는다」를 권한다.'
+breaks secret_options fin ' · 「비밀값이 아니다 — 그대로 싣는다」 · 「멈춘다」. ' ' · 「멈춘다」 · 「비밀값이 아니다 — 그대로 싣는다」. '
 breaks secret_order fin '그 값을 먼저' '그 값을'
 breaks secret_same_commit fin '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"}' '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F"'
 breaks secret_same_commit fin 'add -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"}' 'add -- "$BRIEF" "$AUDIT_F" "$STATE_F"'

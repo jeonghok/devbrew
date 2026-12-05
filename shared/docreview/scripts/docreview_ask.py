@@ -35,28 +35,18 @@ def short_warn_line(entries) -> str:
 
 
 # ── 질문 재료(`ask-material`) ─────────────────────────────────────────────
-# 「그대로 둔다」(수정 행이면 「적용하지 않음」)의 얻음 — 원문이 없는 칸이라 엔진이 고정 문구로 낸다.
-KEEP_GAIN = "지금 글이 그대로 남는다"
 # 리뷰어가 칸을 비웠을 때의 부재 표기 — 게이트 렌더(`_rg_decide`) · 라우터(`_decision_view`)와 같은 글자다.
 ABSENT = {"replacement": "(대체안 미작성)", "if_unfixed": "(리뷰어가 안 적음)"}
-# 고정 설명 — 결과가 정해진 선택지마다 (평문, 얻음 · 내줌). 문구는 엔진이 그 선택으로 실제로 하는 일이다
+# 고정 설명 — 결과가 정해진 선택지마다 엔진이 그 선택으로 하는 일 한 문장이다
 # (`cmd_decide` 의 hold · post 갈래와 `_rg_held_decide`). `approve_with_open` 은 열린 지적 수(%d)를 받는다.
 FIXED_DESC = {
-    "hold": ("지금 정하지 않는다 — 이 지적은 승인을 더 막지 않고 리뷰가 다시 묻지 않는다",
-             "얻음: 지금 정하지 않고 넘어간다 · 내줌: 이 지적은 승인을 더 막지 않고 리뷰가 다시 묻지 않는다"),
-    "post_adopt": ("바뀐 글을 받아들인다 — 되돌릴 의무가 끝나고 리뷰가 다시 확인하지 않는다",
-                   "얻음: 바뀐 글이 그대로 남는다 · 내줌: 허가 없이 바뀐 글을 받아들여 되돌릴 의무가 끝난다"),
-    "post_reject": ("바뀐 글을 이전 글로 되돌려야 한다 — 다음 라운드가 확인할 때까지 승인이 막힌다",
-                    "얻음: 허가 없이 바뀐 글이 이전 글로 돌아간다 · "
-                    "내줌: 손으로 되돌려야 하고 다음 라운드가 확인할 때까지 승인이 막힌다"),
-    "extra_open": ("상한 밖 리뷰를 한 번 더 돈다",
-                   "얻음: 고친 글을 리뷰가 한 번 더 본다 · 내줌: 상한 밖 라운드를 한 번 더 돌아 다음 단계가 그만큼 늦어진다"),
-    "extra_skip": ("추가 라운드를 열지 않는다 — 남은 항목은 이 게이트에서 정한다",
-                   "얻음: 리뷰를 이 라운드에서 닫는다 · 내줌: 마지막으로 고친 글은 리뷰가 다시 보지 않는다"),
-    "to_options": ("추가 라운드 없이 다음 단계 질문으로 간다",
-                   "얻음: 리뷰를 닫고 다음 단계 질문으로 간다 · 내줌: 마지막으로 고친 글은 리뷰가 다시 보지 않는다"),
-    "approve_with_open": ("열린 지적 %d개를 둔 채 다음 단계 질문으로 간다",
-                          "얻음: 리뷰를 닫고 다음 단계로 간다 · 내줌: 열린 지적 %d개가 풀리지 않은 채 넘어간다"),
+    "hold": "지금 정하지 않는다 — 이 지적은 승인을 더 막지 않고 리뷰가 다시 묻지 않는다",
+    "post_adopt": "바뀐 글을 받아들인다 — 되돌릴 의무가 끝나고 리뷰가 다시 확인하지 않는다",
+    "post_reject": "바뀐 글을 이전 글로 되돌려야 한다 — 다음 라운드가 확인할 때까지 승인이 막힌다",
+    "extra_open": "상한 밖 리뷰를 한 번 더 돈다",
+    "extra_skip": "추가 라운드를 열지 않는다 — 남은 항목은 이 게이트에서 정한다",
+    "to_options": "추가 라운드 없이 다음 단계 질문으로 간다",
+    "approve_with_open": "열린 지적 %d개를 둔 채 다음 단계 질문으로 간다",
 }
 # 진입 skill 이 적용 여부를 묻는 수정 행의 선택지 — 둘째가 「그대로 둔다」 자리다.
 FIX_CHOICES = ("적용", "적용하지 않음")
@@ -64,7 +54,7 @@ FIX_CHOICES = ("적용", "적용하지 않음")
 EXTRA_SUMMARY = "재리뷰 상한에 닿았다 — 리뷰를 한 번 더 열지 정한다"
 EXTRA_CHOICES_READY = (("추가 라운드 1회 열기", "extra_open"), ("진행 옵션으로", "to_options"))
 EXTRA_CHOICES_OPEN = (("열기", "extra_open"), ("열지 않음", "extra_skip"))
-APPROVE_TAIL_HEAD = "승인 선택지 고정 설명: "
+APPROVE_TAIL_HEAD = "승인 선택지 고르면: "
 FULL_TEXT_HEAD = "전문: "
 FULL_TEXT_FAILED = "전문: 전문 파일을 쓰지 못했다 — "
 # 묶음이 0 일 때의 머리 줄 — 질문이 아니라는 것과 아래 두 줄(「상태」 · 「전문」)을 받는 곳을 밝힌다.
@@ -172,11 +162,11 @@ def display_path(path: str, cwd: str, home: str) -> str:
 
 
 def fixed_desc_line(label: str, key: str, n=None) -> str:
-    """「<라벨> = <평문> | <얻음 · 내줌>」 — 고정 설명 한 줄. `n` 은 열린 지적 수를 받는 키에만 준다."""
-    plain, trade = FIXED_DESC[key]
+    """「<라벨> = <평문>」 — 고르면 줄 한 줄. `n` 은 열린 지적 수를 받는 키에만 준다."""
+    plain = FIXED_DESC[key]
     if n is not None:
-        plain, trade = plain % n, trade % n
-    return "%s = %s | %s" % (label, plain, trade)
+        plain = plain % n
+    return "%s = %s" % (label, plain)
 
 
 def render_material(bundles: list, status: str, full_text: str, width: int, tail: list) -> str:
@@ -184,7 +174,7 @@ def render_material(bundles: list, status: str, full_text: str, width: int, tail
 
     묶음 dict 의 키: `kind`(`full` · `short` · `extra`) · `id` · `summary` · `choices`(라벨 목록) ·
     `replacement` · `if_unfixed`(없으면 None) · `notes`(덧줄) · `fixed`((라벨, 고정 설명 키) 목록) ·
-    `keep_label`(고정 얻음 라벨 또는 None) · `render`(짧은 묶음의 렌더 한 줄).
+    `render`(짧은 묶음의 렌더 한 줄).
 
     묶음이 0 이면 머리 줄(`NO_BUNDLE_HEAD`)과 「상태」 · 「전문」 두 줄을 낸다 — 다음 단계 질문이 싣는 줄이다."""
     out = [] if bundles else ["\n".join([NO_BUNDLE_HEAD, "상태: " + status, full_text])]
@@ -201,9 +191,7 @@ def render_material(bundles: list, status: str, full_text: str, width: int, tail
                 text = ABSENT[key] if v is None else _fold(v)
                 lines.append("%s (%s): %s" % (name, length_mark(v, width), text))
             lines.extend("덧줄: " + _fold(n) for n in b["notes"])
-            if b["keep_label"]:
-                lines.append("고정 얻음: %s = %s" % (b["keep_label"], KEEP_GAIN))
-        lines.extend("고정 설명: " + fixed_desc_line(label, key) for label, key in b["fixed"])
+        lines.extend("고르면: " + fixed_desc_line(label, key) for label, key in b["fixed"])
         out.append("\n".join(lines))
     if tail:
         out.append("\n".join(tail))

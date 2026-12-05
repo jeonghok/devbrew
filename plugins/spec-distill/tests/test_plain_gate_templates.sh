@@ -123,7 +123,6 @@ assert_eq "$(cnt "$F_RD" "첫 호출 **앞 글**에 한 번 쓴다. 질문은 �
 PGBODY='질문 본문에는 결정 하나, 경고 줄 하나, 「전문: <경로>」 한 줄을 둔다.'
 PGREF='정본(`proceed-gate.md`)의 본문 규칙대로'
 assert_eq "$(cnt "$F_PG" "$PGBODY")" "1" "I1: 정본(proceed-gate.md)에 승인 게이트의 질문 본문 규칙이 한 번 있다"
-assert_eq "$(cnt "$F_PG" "선택지 넷의 설명은 위 표의 얻음 · 내줌 꼴이다. 머리글은")" "1" "I1: 정본의 본문 규칙이 선택지 설명을 표로 가리키고 머리글 문장으로 이어진다"
 assert_eq "$(cnt "$F_RS" "읽지 않은 채 쓰지 않는다. ${S1}")" "0" "I1: spec-review 승인 게이트 문단에 라운드 게이트 문장이 들어가지 않는다"
 assert_eq "$(cnt "$F_RS" "승인 게이트 질문의 본문은 ${PGREF} 싣는다.")" "1" "I1: spec-review 승인 게이트 문단이 정본의 본문 규칙을 가리킨다"
 assert_eq "$(cnt "$F_RB" "$PGREF")" "1" "I1: reviewing-brief Step B 문단이 정본의 본문 규칙을 가리킨다"
@@ -168,7 +167,7 @@ done
 # ⑭ finishing — degrade record 는 앞 글에 한 줄씩, 질문 본문은 정본의 규칙대로(M11).
 assert_eq "$(cnt "$F_FIN" '모든 degrade record 는 **게이트 앞 글**(위 목록 3)에 한 줄씩 씁니다. 질문 본문에는')" "1" \
   "finishing: degrade record 는 앞 글에 쓰고 질문 본문은 정본의 규칙을 따른다"
-assert_eq "$(cnt "$F_FIN" '옵션 description 에 싣지 않습니다')" "0" "finishing: 옵션 description 에 경고를 싣지 않는다는 옛 문장이 없다(설명은 얻음 · 내줌 꼴)"
+assert_eq "$(cnt "$F_FIN" '옵션 description 에 싣지 않습니다')" "0" "finishing: 옵션 description 에 경고를 싣지 않는다는 옛 문장이 없다"
 
 # ⑭b finishing — 인터뷰 끝 게이트의 짧은 줄 출처(brief 원장 · 구조 검사 참고).
 for ph in '`brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"`' '「구조 검사 참고 N개」'; do
