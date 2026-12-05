@@ -43,12 +43,15 @@ assert_contains "$PROF" '4. 합계 제약 — 줄 상한 · 버전 · 개수처�
 assert_contains "$PROF" '5. 테스트가 못 잡는 되살아난 옛 문구, 리뷰어 프로필의 규칙 제거 · 기준 완화(사용자 결정이 앞선 인계에 있는가).' "이음매 5 유지"
 assert_contains "$PROF" '6. 앞선 인계의 「뒤 에픽이 고침」 항목이 이 PR 에서 실제로 고쳐졌는가.' "이음매 6 유지"
 SKT="$(cat "$SK")"
-assert_contains "$SKT" '<intents>${INTENTS}</intents>' "SKILL: intents dispatch 칸"
-assert_contains "$SKT" '나머지 넷은' "SKILL: 나머지 넷은"
-assert_not_contains "$SKT" '나머지 셋은' "SKILL: 옛 나머지 셋은 없음"
-C5="$(cyc 5)"
-once_in "cyc 5" "$C5" '함께 진행된 에픽의 설계문서 전문(`intents.md`)'
-once_in "cyc 5" "$C5" '일곱째 이음매로'
+# 통합 리뷰어 dispatch 자리와 걸음 5 의 통합 리뷰 글은 머지 준비 담당자 틀에 산다(설계 §4.4)
+MP="$SD/skills/epic-conductor/references/merge-prep.md"
+MPT="$([ -f "$MP" ] && awk '$0=="## 통합 리뷰어"{f=1;next} f&&/^## /{exit} f' "$MP")"
+assert_contains "$MPT" '<intents>${INTENTS}</intents>' "머지 준비 틀 ## 통합 리뷰어: intents dispatch 칸"
+assert_contains "$MPT" '나머지 넷은' "머지 준비 틀 ## 통합 리뷰어: 나머지 넷은"
+assert_not_contains "$SKT$MPT" '나머지 셋은' "SKILL · 머지 준비 틀: 옛 나머지 셋은 없음"
+C5="$([ -f "$MP" ] && awk '$0=="## 맡는 일 — 처음"{f=1;next} f&&/^## /{exit} f' "$MP")"
+once_in "머지 준비 틀 「맡는 일 — 처음」" "$C5" '함께 진행된 에픽의 설계문서 전문(`intents.md`)'
+once_in "머지 준비 틀 「맡는 일 — 처음」" "$C5" '일곱째 이음매로'
 M8="$(man 8)"
 assert_contains "$M8" '`python3 "<SD>"/scripts/conductor_ledger.py review-pack` 의 `intents.md`' "man 8: review-pack intents.md"
 assert_contains "$M8" '함께 진행된 에픽의 설계 의도(Goals · Non-goals · 결정 기록 · 판정)와 이 PR 의 어긋남' "man 8: 설계 의도 어긋남"
@@ -138,7 +141,7 @@ AGDESC="$(awk 'NR>1&&/^tools:/{exit} NR>1' "$AG" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$AGDESC" 'the full design docs of epics that progressed together (intents)' "프로필 description: 입력"
 assert_contains "$AGDESC" 'checks this PR against their design intent' "프로필 description: 일"
 assert_eq "$(awk '$0=="    var: INTENTS"{getline; print; exit}' "$AG")" "    kind: artifact" "intents 칸 kind: artifact"
-assert_eq "$(count "$(cat "$SK")" '<intents>${INTENTS}</intents>"')" "1" "SKILL: intents 닫는 따옴표"
+assert_eq "$(count "$MPT" '<intents>${INTENTS}</intents>"')" "1" "머지 준비 틀 ## 통합 리뷰어: intents 닫는 따옴표"
 
 # --- intents 의 확인하지 못함 표시 ---
 once_in "프로필" "$PROF" '`(머지됨 · 설계 전 바탕인지 확인하지 못함)` 은 이 에픽 설계 전에 끝난 바탕인지 확인하지 못해 실은 것이다 — 함께 진행된 에픽과 똑같이 대조한다.'

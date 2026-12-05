@@ -216,7 +216,7 @@ case "$FIN7" in *'세 갈래)'*) no "AC33: 재분해 7 에 옛 「세 갈래」�
 assert_file_has "$SD/references/epic-handoff.md" '게이트 ③ 에서 「이 에픽 다시 설계」 와 재분해 갈래를 연다' "AC33: 넘김 줄 자리표 설명이 게이트 ③ 의 두 갈래를 말한다"  # Ruling: 옛 문장 그대로 — 「게이트 ③ 에서」 을 다른 테스트가 물지 않는다
 UP="$(win "$RED" '## 6. 올리기' '## ')"
 has "$UP" 'conducting-manual.md` 의 6' "재분해 6: 손 절차 파일의 6 을 가리킨다"
-has "$UP" '`${CLAUDE_PLUGIN_ROOT}/references/conducting-step-5.md` 의 스위트 대조' "재분해 6: 스위트 대조는 지휘 순환 걸음 5 지시서를 가리킨다"  # Ruling: 옛 문장 그대로 — 「`${CLAUDE_PLUGIN_ROOT}/references/」 을 다른 테스트가 물지 않는다
+has "$UP" '`${CLAUDE_PLUGIN_ROOT}/skills/epic-conductor/references/merge-prep.md` 의 「맡는 일 — 처음」 대로 스위트 대조' "재분해 6: 스위트 대조는 머지 준비 틀의 「맡는 일 — 처음」 을 가리킨다"  # Ruling: 옛 문장 그대로 — 「`${CLAUDE_PLUGIN_ROOT}/skills/epic-conductor/references/」 을 다른 테스트가 물지 않는다
 case "$UP" in *'(지휘 절차 6)'*) no "재분해 6: 로드맵의 지휘 절차를 가리키는 옛 꼬리가 남았다" ;; *) ok "재분해 6: 옛 꼬리가 없다" ;; esac
 
 # ── AC11 — 재결정 규약 한 줄 ────────────────────────────────────────────────
