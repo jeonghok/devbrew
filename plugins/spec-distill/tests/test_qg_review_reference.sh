@@ -333,7 +333,6 @@ once "$RET" '`<SD>/references/conductor-dispatch.md` 의 `## 사람 자리` 대�
 once "$RET" '`고친 커밋 <해시>` · `반박 — <사유>` · `손대지 않음 — <사유>`' "return-per-finding-report: 지적마다 처리 하나"
 assert_contains "$R_BLK" '`고친 커밋 <해시>` · `반박 — <사유>` · `손대지 않음 — <사유>`' "return-per-finding-report: 처리 셋이 돌려보내는 불릿에"
 # 질문 자리 앵커 둘 — 파일에서 한 번 · 되돌리기 줄 첫머리 · 두 문단이 갈린다
-P4_DIR='권하는 쪽이 있으면 첫 자리로 옮기고 라벨 끝에 「(권장)」을 단다'
 for a in '**고치지 않은 막는 지적.**' '**두 번까지.**'; do
   assert_eq "$(printf '%s\n' "$ALL" | grep -oF -- "$a" | wc -l | tr -d ' ')" "1" "질문 자리 앵커가 파일에서 한 번: ${a}"
   assert_eq "$(starts "$RET" "- ${a}")" "1" "질문 자리 앵커가 되돌리기 줄 첫머리: ${a}"
@@ -344,26 +343,21 @@ assert_not_contains "$UB" '**두 번까지.**' "질문 자리: 고치지 않은 
 assert_not_contains "$CAP" '**고치지 않은 막는 지적.**' "질문 자리: 두 번까지 문단에 고치지 않은 막는 지적 앵커가 없다"
 # order3 <문단> <라벨1> <라벨2> <라벨3> <이름>
 order3() {
-  o1="$(printf '%s\n' "$1" | grep -nF -- "  - 「$2」:" | head -1 | cut -d: -f1)"
-  o2="$(printf '%s\n' "$1" | grep -nF -- "  - 「$3」:" | head -1 | cut -d: -f1)"
-  o3="$(printf '%s\n' "$1" | grep -nF -- "  - 「$4」:" | head -1 | cut -d: -f1)"
+  o1="$(printf '%s\n' "$1" | grep -nF -- "  - 「$2」" | head -1 | cut -d: -f1)"
+  o2="$(printf '%s\n' "$1" | grep -nF -- "  - 「$3」" | head -1 | cut -d: -f1)"
+  o3="$(printf '%s\n' "$1" | grep -nF -- "  - 「$4」" | head -1 | cut -d: -f1)"
   if [ -n "$o1" ] && [ -n "$o2" ] && [ -n "$o3" ] && [ "$o1" -lt "$o2" ] && [ "$o2" -lt "$o3" ]; then ok "$5: 라벨 셋이 그 차례"; else no "$5: 라벨 셋의 차례가 다르다(${o1:-없음} · ${o2:-없음} · ${o3:-없음})"; fi
 }
 # unfixed-blocking-ask (AC19)
 order3 "$UB" '다시 돌려보낸다' '반박을 받아들이고 남긴 지적으로 적는다' '이 에픽을 멈춘다' "unfixed-blocking-ask"
-for l in '  - 「다시 돌려보낸다」: 얻음: 그 지적을 고칠 기회를 한 번 더 준다 · 내줌: 좁은 재리뷰 한 번을 쓴다' \
-         '  - 「반박을 받아들이고 남긴 지적으로 적는다」: 얻음: 머지 준비로 간다 · 내줌: 그 지적이 고쳐지지 않은 채 머지되고 `## 통합 리뷰 인계` 에 남는다' \
-         '  - 「이 에픽을 멈춘다」: 얻음: 고치지 않은 채 머지되는 일이 없다 · 내줌: 이 에픽이 서고 다시 불러야 이어진다'; do
+for l in '  - 「다시 돌려보낸다」' \
+         '  - 「반박을 받아들이고 남긴 지적으로 적는다」' \
+         '  - 「이 에픽을 멈춘다」'; do
   assert_eq "$(starts "$UB" "$l")" "1" "unfixed-blocking-ask: 선택지 줄 ${l%%」*}」"
 done
-assert_eq "$(printf '%s\n' "$UB" | grep -oF '얻음:' | wc -l | tr -d ' ')" "3" "unfixed-blocking-ask: 얻음 셋"
-assert_eq "$(printf '%s\n' "$UB" | grep -oF '내줌:' | wc -l | tr -d ' ')" "3" "unfixed-blocking-ask: 내줌 셋"
 once "$UB" '고친 커밋이 하나도 없이 돌아온 때도 같다' "unfixed-blocking-ask: 고친 커밋이 하나도 없이 돌아온 때도 같다"
-assert_contains "$UB" '`## 통합 리뷰 인계`' "unfixed-blocking-ask: 남긴 지적은 통합 리뷰 인계에"
 once "$UB" '좁은 재리뷰가 통과해도 풀린 것으로 세지 않는다' "unfixed-blocking-ask: 좁은 재리뷰 판정과 무관하게 묻는다"
 once "$UB" '질문 문장 앞머리에 에픽 이름' "unfixed-blocking-ask: 질문 문장 앞머리에 에픽 이름"
-once "$UB" "$P4_DIR" "unfixed-blocking-ask(P4): 권하는 쪽이 있으면 첫 자리 · 「(권장)」"
-assert_not_contains "$UB" '추천을 달지 않는다' "unfixed-blocking-ask(P4) 음성: 비움 문구가 없다(양성 짝: 권하는 쪽 문장)"
 assert_contains "$UB" '답은 `record` 로 적는다 — 사유와 답은 상태 파일이 쥔다' "unfixed-blocking-ask(R9): 답은 record 로 — 상태 파일이 쥔다(잇는 테스트: test_return_line_and_empty_return_count)"
 assert_not_contains "$UB" 'PR 본문' "unfixed-blocking-ask(R9) 음성: 사유와 답을 PR 본문에 적던 옛 문장이 없다(양성 짝: record)"
 # 좁은 재리뷰 — 범위 · 여는 조건은 open 이 정한다. 옛 recheck-start-from-pr-body · recheck-merge-commit-full · fix I1 은 지웠다
@@ -381,15 +375,11 @@ once "$CAP" 'PR 하나에 두 번까지' "recheck-cap-two: PR 하나에 두 번"
 once "$CAP" '따로 센다' "recheck-cap-two: 통합 리뷰의 재리뷰 횟수와 따로 센다"
 assert_contains "$CAP" '첫 재리뷰를 보내기 전에 멈출 조건' "recheck-cap-two: 첫 재리뷰 전에 멈출 조건"
 order3 "$CAP" '한 번 더 돌려보낸다' '남은 지적을 적고 머지 준비로 간다' '이 에픽을 멈춘다' "recheck-cap-two"
-for l in '  - 「한 번 더 돌려보낸다」: 얻음: 남은 지적을 고칠 기회를 한 번 더 준다 · 내줌: 상한을 넘어 리뷰 한 번이 더 든다' \
-         '  - 「남은 지적을 적고 머지 준비로 간다」: 얻음: 머지 준비로 간다 · 내줌: 남은 지적이 고쳐지지 않은 채 머지되고 `## 통합 리뷰 인계` 에 남는다' \
-         '  - 「이 에픽을 멈춘다」: 얻음: 고치지 않은 채 머지되는 일이 없다 · 내줌: 이 에픽이 서고 다시 불러야 이어진다'; do
+for l in '  - 「한 번 더 돌려보낸다」' \
+         '  - 「남은 지적을 적고 머지 준비로 간다」' \
+         '  - 「이 에픽을 멈춘다」'; do
   assert_eq "$(starts "$CAP" "$l")" "1" "recheck-cap-two: 선택지 줄 ${l%%」*}」"
 done
-assert_eq "$(printf '%s\n' "$CAP" | grep -oF '얻음:' | wc -l | tr -d ' ')" "3" "recheck-cap-two: 얻음 셋"
-assert_eq "$(printf '%s\n' "$CAP" | grep -oF '내줌:' | wc -l | tr -d ' ')" "3" "recheck-cap-two: 내줌 셋"
-once "$CAP" "$P4_DIR" "recheck-cap-two(P4): 권하는 쪽이 있으면 첫 자리 · 「(권장)」"
-assert_not_contains "$CAP" '추천을 달지 않는다' "recheck-cap-two(P4) 음성: 비움 문구가 없다(양성 짝: 권하는 쪽 문장)"
 assert_contains "$CAP" '멈출 조건(그 뒤에도 남는 지적을 어디에 적고 넘길지)을 `record` 의 `stop_rule` 로 적는다' "recheck-cap-two(R9): 멈출 조건은 record 의 stop_rule"
 assert_contains "$CAP" '`next` 가 이 질문을 낸다' "recheck-cap-two(R9): 묻는 때는 next 가 낸다(잇는 테스트: test_cap_counts_only_obtained_rechecks · 훑기 test_cap_cases)"
 assert_not_contains "$CAP" 'PR 본문' "recheck-cap-two(R9) 음성: 멈출 조건 · 답을 PR 본문에 적던 옛 문장이 없다(양성 짝: stop_rule · record)"
@@ -650,16 +640,14 @@ assert_contains "$MF" '승인 기록 다시 보이기의 qg 몫은 `render --kin
 FQ="$(para "$MF" '- **리뷰가 지적 목록을 얻지 못했을 때.**')"
 [ -n "$FQ" ] && ok "failed-review-question: 질문 문단을 읽었다" || no "failed-review-question: 질문 문단이 없다 — 아래 단언이 공허하다"
 assert_eq "$(printf '%s\n' "$ALL" | grep -oF -- '**리뷰가 지적 목록을 얻지 못했을 때.**' | wc -l | tr -d ' ')" "1" "failed-review-question: 질문 자리 앵커가 파일에서 한 번"
-order3 "$FQ" '다시 보낸다 (권장)' '리뷰 없이 머지 준비로 간다' '이 에픽을 멈춘다' "failed-review-question"
-for l in '  - 「다시 보낸다 (권장)」: 얻음: 리뷰를 받고 머지한다 · 내줌: 리뷰 한 번이 더 든다' \
-         '  - 「리뷰 없이 머지 준비로 간다」: 얻음: 지금 머지 준비로 간다 · 내줌: 이 PR 의 코드가 qg 리뷰 없이 머지된다' \
-         '  - 「이 에픽을 멈춘다」: 얻음: 리뷰 없이 머지되는 일이 없다 · 내줌: 이 에픽이 서고 다시 불러야 이어진다'; do
+order3 "$FQ" '다시 보낸다' '리뷰 없이 머지 준비로 간다' '이 에픽을 멈춘다' "failed-review-question"
+for l in '  - 「다시 보낸다」' \
+         '  - 「리뷰 없이 머지 준비로 간다」' \
+         '  - 「이 에픽을 멈춘다」'; do
   assert_eq "$(starts "$FQ" "$l")" "1" "failed-review-question: 선택지 줄 ${l%%」*}」"
 done
-assert_eq "$(printf '%s\n' "$FQ" | grep -oF '얻음:' | wc -l | tr -d ' ')" "3" "failed-review-question: 얻음 셋"
-assert_eq "$(printf '%s\n' "$FQ" | grep -oF '내줌:' | wc -l | tr -d ' ')" "3" "failed-review-question: 내줌 셋"
 once "$FQ" '질문 문장 앞머리에 에픽 이름과 사유' "failed-review-question: 질문 문장 앞머리에 에픽 이름과 사유"
-once "$FQ" '「(권장)」 꼬리를 뗀 라벨로 `record` 의 `answer` 에 적는다' "failed-review-question: 답은 꼬리를 뗀 라벨로 record 에"
+once "$FQ" '「(권장)」 · 「(Recommended)」 꼬리를 뗀 라벨로 `record` 의 `answer` 에 적는다' "failed-review-question: 답은 꼬리를 뗀 라벨로 record 에"
 assert_contains "$(cat "$SST")" 'RESEND, NO_REVIEW_GO = "다시 보낸다", "리뷰 없이 머지 준비로 간다"' "failed-review-question 결합: 스크립트가 받는 라벨(꼬리 뺌)이 문서 라벨과 같다"
 RES="$(ssec '### 결과 글')"
 [ -n "$RES" ] && ok "결과 글 절을 읽었다" || no "결과 글 절이 없다 — 아래 단언이 공허하다"

@@ -1254,6 +1254,7 @@ ask-sites.tsv 의 맡은 행(13–15 · 32 · 52–80 · 87–105 · 184–187)�
 | `test_qg_review_reference.sh:654–661` | failed-review-question 선택지 셋 | `qg-review.md` 「다시 보낸다 (권장)」 · 「리뷰 없이 머지 준비로 간다」 · 「이 에픽을 멈춘다」 와 그 설명 줄 · 얻음 · 내줌 개수(660–661) | 줄이기(654–659) · 지우기(660–661) | 654 는 `order3 … '다시 보낸다'`(꼬리 뺌 — 문서 라벨 664 이 스크립트 상수와 같아진다), 655–659 는 줄 머리(`  - 「<이름>」`)만, 660–661 의 개수 단언은 지운다 | 아니오 |
 | `test_qg_review_reference.sh:663` | failed-review-question 답은 꼬리를 뗀 라벨로 record 에 | `qg-review.md` 「「(권장)」 꼬리를 뗀 라벨로 `record` 의 `answer` 에 적는다」 | 고친다 | 설계 §4 대로 두 문장이 「(권장)」 · 「(Recommended)」 꼬리를 둘 다 떼라고 바뀐다 — 새 문장의 글자로. 영어 꼬리를 스크립트가 거절하지 않으므로(Non-goals) 이 문장이 막는다. 664(스크립트 상수)는 그대로 | 아니오 |
 | `test_qg_review_reference.sh:665` | failed-review-question: ask-sites.tsv 에 꼬리 행이 한 줄 | `shared/tests/fixtures/ask-sites.tsv` 의 qg-review.md 꼬리 행 | 지우기 | 지울 파일을 읽는 줄. 재료: 「ask-sites.tsv 의 qg-review.md 꼬리 행 한 줄 — 지움 — 파일이 사라진다」 | 아니오 |
+| `test_qg_review_reference.sh:359` | unfixed-blocking-ask: 남긴 지적은 통합 리뷰 인계에 | `qg-review.md` 「고치지 않은 막는 지적」 문단의 선택지 설명(「반박을 받아들이고 남긴 지적으로 적는다」 의 내줌 「… `## 통합 리뷰 인계` 에 남는다」)에 든 `## 통합 리뷰 인계` | 지우기 | 설명이 사라진다. 그 사실(남긴 지적은 `## 통합 리뷰 인계` 에도 적는다)은 같은 파일 391 의 PR 본문 불릿 확인(「`## 통합 리뷰 인계` 절에도 받는 에픽과 함께」)이 계속 문다. 승인: 2026-12-05 — 구현 물음 1 의 답 「같은 원칙으로 줄이고 기록한다」 | 아니오 |
 
 ### test_raw_source_*.py|sh · test_roadmap_* · test_team_* · test_spec_review_bundle.sh · test_seed_review_log.sh
 
