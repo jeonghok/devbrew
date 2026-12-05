@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.0.3] — 2026-12-05
+
+### Changed
+- 감사 검사(`check-shape-completeness.py`)가 요건의 출처로 `docs/plugin-authoring.md` 를 싣는다 — 전에는 `CLAUDE.md` 의 절 이름을 실었고, 그 절들은 CLAUDE.md 에서 지워졌다. 재는 요건과 판정은 전과 같다.
+
 ## [2.0.2] — 2026-12-01
 
 ### Changed

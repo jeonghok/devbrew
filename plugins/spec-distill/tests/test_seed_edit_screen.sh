@@ -24,7 +24,7 @@ mk() {   # mk <이름> <기준 글> <지금 글> — 글은 printf %b 로 푼다
   printf '%b' "$2" > "$TMP/$1/base.md"; printf '%b' "$3" > "$TMP/$1/seed.md"
   python3 "$S/seed_edit_diff.py" hunks "$TMP/$1/base.md" "$TMP/$1/seed.md" > "$TMP/$1/hunks.json"
 }
-scr() {  # scr <이름> [--final] → 화면 JSON 을 $TMP/<이름>/screen.json 에, rc 는 화면 조립의 rc
+scr() {  # scr <이름> → 화면 JSON 을 $TMP/<이름>/screen.json 에, rc 는 화면 조립의 rc
   local n="$1"; shift
   python3 "$X" screen --hunks "$TMP/$n/hunks.json" --reasons "$TMP/$n/state/hunk-reasons.txt" --state-dir "$TMP/$n/state" "$@" > "$TMP/$n/screen.json"
 }
@@ -312,10 +312,9 @@ assert_eq "$(rec decok)" "[False, True]" "AC4: 사용자가 채택한 decide 를
 assert_contains "$(j decok 'd["text"]')" "   고친 이유(저자가 댐): 지적 「SCR_DEC_ADOPT」(${DA}) — 사용자가 채택" "AC4: 채택한 decide 의 이유 줄"
 force "$TMP/decok/state" "$DA" state expired; scr decok
 assert_eq "$(rec decok)" "[False, True]" "AC4: 결정 항목은 상태 칸이 아니라 고른 쪽으로 가른다(채택 뒤 상태가 expired 여도 권장)"
-scr fixok --final
-assert_eq "$(rec fixok)" "[False, False]" "AC4: 확정 직전 화면으로 조립하면 같은 입력에서도 권장이 없다"
-assert_contains "$(j fixok 'd["text"]')" "지적 「SCR_FIX_APPLY」(${FA}) — 사용자가 「적용」 으로 처분" "AC4: 확정 직전 화면에도 고친 이유 줄은 그대로 보인다"
-assert_not_contains "$(j fixok 'd["text"]')" "(권장)" "AC4: 확정 직전 화면 글에는 권장의 뜻 줄도 없다"
+python3 "$X" screen --hunks "$TMP/fixok/hunks.json" --reasons "$TMP/fixok/state/hunk-reasons.txt" --state-dir "$TMP/fixok/state" --final >/dev/null 2>"$TMP/fixok/final.err"; rc=$?
+assert_eq "$rc" "2" "screen 은 --final 을 받지 않는다(알 수 없는 인자)"
+assert_contains "$(cat "$TMP/fixok/final.err")" "unrecognized arguments: --final" "--final 을 알 수 없는 인자로 알린다"
 
 # ── AC5 — 권장이 붙지 않는 경우 ─────────────────────────────────────────────────
 norec() {   # norec <이름> <라벨> <이유 줄…> — 그 이유로 조립하면 어느 덩어리에도 권장이 없다
@@ -549,8 +548,6 @@ form_bad() {   # form_bad <이름> → 「얻음:」 으로 시작하고 「 · 
   j "$1" 'sum(1 for q in d["questions"] for o in q["options"] if not (o["description"].startswith("얻음: ") and o["description"].count(" · 내줌: ") == 1))'
 }
 assert_eq "$(form_bad q5) $(form_bad q9) $(form_bad q1)" "0 0 0" "설명: 권장이 있든 없든 모든 선택지 설명이 「얻음: … · 내줌: …」 꼴이다(q5 · q9 · q1)"
-cp -R "$TMP/q5" "$TMP/q5f"; scr q5f --final
-assert_eq "$(form_bad q5f) $(j q5f 'any(h["recommend"] for h in d["hunks"])')" "0 False" "설명: 확정 직전 화면(권장 없음)도 같은 꼴이다"
 python3 - "$S" > "$TMP/sizes.txt" <<'PY'
 import sys
 sys.path.insert(0, sys.argv[1])
@@ -589,8 +586,8 @@ done
 assert_contains "$(cat "$TMP/mu4/mu.err")" "처분 목록의 번호가 이 화면의 덩어리와 다르다" "AC10: 번호가 다른 사유를 알린다"
 mk2 mu5; why mu5 "1\t$FA"
 printf '가 고침.\n\n나.\n\n다 또 고침.\n' > "$TMP/mu5/seed2.md"
-python3 "$S/seed_edit_diff.py" hunks "$TMP/mu5/base.md" "$TMP/mu5/seed2.md" > "$TMP/mu5/hunks-final.json"
-mu mu5 "1,2" hunks-final.json; rc=$?
+python3 "$S/seed_edit_diff.py" hunks "$TMP/mu5/base.md" "$TMP/mu5/seed2.md" > "$TMP/mu5/hunks-other.json"
+mu mu5 "1,2" hunks-other.json; rc=$?
 [ "$rc" = 0 ] && [ ! -e "$TMP/mu5/state/$U" ] && ok "AC10: 넘겨받은 덩어리 JSON 의 판본과 견준다(다른 화면의 JSON 이면 더하지 않는다)" || no "AC10: 다른 판본의 JSON 인데 rc ${rc} 이거나 목록이 생겼다"
 mu mu5 "1,2"
 assert_eq "$(cat "$TMP/mu5/state/$U" 2>/dev/null)" "$FA" "AC10 양의 짝: 그 화면의 JSON 이면 더한다"

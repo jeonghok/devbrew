@@ -3,15 +3,15 @@
 import argparse, json, os, re, sys
 from pathlib import Path
 
-# 하드코딩 checklist — CLAUDE.md §Plugin Shape의 진리원천 반영 (회귀 락이 drift 감시)
+# 하드코딩 checklist — 요건마다 그 규칙을 적은 문서를 출처로 싣는다
 CHECKLIST = [
-    ("plugin_json_fields", "CLAUDE.md §메타데이터"),
-    ("readme_principles", "CLAUDE.md §메타데이터"),
-    ("changelog_if_v1", "CLAUDE.md §메타데이터"),
-    ("agents_allowlist", "CLAUDE.md §컴포넌트 격리"),
-    ("skills_cost_class", "CLAUDE.md §컴포넌트 격리"),
-    ("deps_declared", "CLAUDE.md §컴포넌트 격리"),
-    ("switches_have_readers", "CLAUDE.md §런타임 상태 & 훅"),
+    ("plugin_json_fields", "docs/plugin-authoring.md"),
+    ("readme_principles", "docs/plugin-authoring.md"),
+    ("changelog_if_v1", "docs/plugin-authoring.md"),
+    ("agents_allowlist", "docs/plugin-authoring.md"),
+    ("skills_cost_class", "docs/plugin-authoring.md"),
+    ("deps_declared", "docs/plugin-authoring.md"),
+    ("switches_have_readers", "docs/plugin-authoring.md"),
 ]
 
 
@@ -44,7 +44,7 @@ def check(plugin_dir):
         # 문법상 유효하나 top-level이 object가 아닌 경우([], null, 문자열, 숫자) —
         # 뒤의 pj.get()/`k in pj`가 크래시하지 않게 dict로 강등(present=False로 기록).
         pj = {}
-    # 필수는 name 하나(CLAUDE.md §메타데이터) — 빈 문자열 · 비문자열 name 은 없는 것과 같다.
+    # 필수는 name 하나 — 빈 문자열 · 비문자열 name 은 없는 것과 같다.
     # version은 있으면 문자열이어야 한다 — non-string(null 등)이면 gap (codex)
     add("plugin_json_fields", bool(pj_text)
         and isinstance(pj.get("name"), str) and pj.get("name") != ""
@@ -151,7 +151,7 @@ _NS_REF_RE = re.compile(r"\b([a-z][a-z0-9-]+):([a-z][a-z0-9-]+)\b")
 
 
 def _has_cross_plugin_dispatch(pd, own_name):
-    """CLAUDE.md §컴포넌트 격리: cross-plugin(다른 plugin의) namespaced agent dispatch가
+    """cross-plugin(다른 plugin의) namespaced agent dispatch가
     있는지 단일 bounded pass로 스캔. self-reference(자기 자신 namespace)는 제외."""
     files = []
     if (pd / "agents").exists():
