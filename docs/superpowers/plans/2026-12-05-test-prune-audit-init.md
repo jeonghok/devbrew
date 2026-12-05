@@ -161,7 +161,7 @@
 | R1 | 4 | 6c-2 | `plugins/plugin-audit/tests/test_detect_codex.py` · test_1 · 2 · 4a · 4b · 5 · 6 · 9 · 10 · 13 | 둘째 | `plugins/quality-gates/tests/test_detect_codex.sh` Case 1–8 · AC7 |
 | R2 | 4 | 6c-6 | 같은 파일 · test_15 · test_16 · `_with_conf_bytes` | 둘째 | `plugins/quality-gates/tests/test_detect_codex.sh` Case 13–15 |
 | R3 | 5 | 6c-8 | `plugins/plugin-audit/tests/test_run_own_tests.py` · 새 이름 · 옛 이름 kill switch 케이스의 샌드박스 네임스페이스 부재 단언(`ns`) | 둘째 | `plugins/plugin-audit/tests/test_audit_sandbox_create.sh` kill_case 의 worktree 수 단언 |
-| R4 | 6 | 6c-15 | `plugins/plugin-audit/tests/test_plain_audit_text.py` · test_codex_skip_line… 의 「다른 모델의 확인이 없다 · 모델 다양성 없음(degraded)」 단언 | 둘째 | `plugins/plugin-audit/tests/test_skill_codex_gate.py` test_degrade_advisory_is_loud |
+| R4 | 6 | 6c-15 | `plugins/plugin-audit/tests/test_plain_audit_text.py` · test_codex_skip_line… 의 「다른 모델의 확인이 없다 · 모델 다양성 없음(degraded)」 단언 | 넷째(줄임 — 사용자 답 2026-12-05 으로 6c-15 「지움」→「줄임」) | 「모델 다양성」 낱말은 `plugins/plugin-audit/tests/test_skill_codex_gate.py` test_degrade_advisory_is_loud · 「없음」 방향은 같은 케이스에 되살린 단언 「모델 다양성 없음」 · 「(degraded)」 · 「다른 모델의 확인이 없다」 글자는 없음 — 받아들임(승인 표 6c-15 가 적은 몫) |
 | R5 | 6 | 6c-22 | 같은 파일 · ReadmeTextTest | 첫째 | 없음 — 받아들임(README 는 사람만 읽는 글) |
 | R6 | 7 | 6c-23 | `plugins/plugin-audit/tests/test_skill_orchestration.py` · INVARIANTS `cost_class: high` · test_cost_class_high_in_frontmatter | 둘째 | `shared/tests/test_skill_cost_class_place.sh` |
 | R7 | 7 | 6c-24 | 같은 파일 · INVARIANTS `codex-gate:begin runner=run_audit_codex_reviewer.sh` | 둘째 | `plugins/plugin-audit/tests/test_skill_codex_gate.py` test_marker_names_the_runner_it_gates |
