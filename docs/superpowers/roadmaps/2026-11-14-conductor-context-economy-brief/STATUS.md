@@ -1,7 +1,7 @@
 # STATUS — 지휘 맥락 경제 — my-team 구조로 지휘 재설계 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md
-- 계산: 2026-12-05 12:25 +0900 · 기준 커밋 8fd2c324 · 지휘 세션 be483029
+- 계산: 2026-12-05 14:02 +0900 · 기준 커밋 8fd2c324 · 지휘 세션 301cb411
 
 ## 에픽
 - E2 리더 덜기와 다시 띄우기 · 일부 머지 2/4 · feature/merge-prep-worker — 구현 중 · Spec: 트레일러 커밋 있음: docs/superpowers/plans/2026-12-05-leader-step-guides-plan3.md
@@ -11,8 +11,8 @@
 - R5 이전 · 재측정 · 대기 · 의존 미완료: E2 · E3 · E4 · E5
 
 ## 열린 PR
-- E4 · #370 · feature/team-layout-repairs
 - E3 · #374 · feature/remote-session-spawn
+- E4 · #370 · feature/team-layout-repairs
 
 ## 기다리는 질문
 - 없음
@@ -22,9 +22,9 @@
 - 설계 · E3 편지 걷기와 다른 서버에서 띄우기 · 담당자 1 · -
 - qg 리뷰 · premerge-pr374 · 담당자 1 · 2026-12-05 11:53 +0900
 - 머지 전 확인 · E3 계획 2 · 담당자 1 · -
-- 머지 전 확인 · E4 계획 1 · 담당자 1 · -
 - 머지 뒤 · E2 계획 2 · 담당자 1 · -
-- 계획 · E2 계획 3 머지 준비 담당자 · 담당자 1 · -
+- 머지 전 확인 · E4 계획 1 · 담당자 1 · -
+- 구현 · E2 계획 3 머지 준비 담당자 · 담당자 1 · -
 
 ## 안 올린 규칙 고침
 - 0줄
