@@ -10,6 +10,11 @@
 - 사용자가 정한 재건이라 이 절은 기다리는 기간 없이 지운다.
 - 공통 지침(`references/plain-language.md`, 공통 원본의 링크)의 「얻음: … · 내줌: …」 꼴 규칙과 추천한 선택지를 첫 자리에 두고 라벨 끝에 「(권장)」 을 달라는 규칙을 지운다.
 
+## [2.0.3] — 2026-12-05
+
+### Changed
+- 감사 검사(`check-shape-completeness.py`)가 요건의 출처로 `docs/plugin-authoring.md` 를 싣는다 — 전에는 `CLAUDE.md` 의 절 이름을 실었고, 그 절들은 CLAUDE.md 에서 지워졌다. 재는 요건과 판정은 전과 같다.
+
 ## [2.0.2] — 2026-12-01
 
 ### Changed

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R5 계획 3 — 지휘자를 가리키는 진입 안내: 나눈 일의 다음 세션 줄(AC36) · 템플릿과 이 로드맵의 지휘 절차(AC37) ·
+# 지휘자를 가리키는 진입 안내: 나눈 일의 다음 세션 줄(AC36) · 템플릿의 지휘 절차(AC37) ·
 # 에픽 넘김 줄은 지휘자를 끈 경우에만(AC31) · spec-review 승인 게이트의 로드맵 갈래(AC42 · 결정 K) · 재분해 이력 문면.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_entry_guidance.sh
 set -u
@@ -8,7 +8,6 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT/plugins/spec-distill"
 FIN="$SD/skills/context-build/references/finishing.md"
 TPL="$SD/templates/roadmap-template.md"
-RMAP="$ROOT/docs/superpowers/roadmaps/2026-10-11-persistent-explore-pm-decompose/roadmap.md"
 EH="$SD/references/epic-handoff.md"
 SR="$SD/skills/spec-review/SKILL.md"
 RED="$SD/references/redecompose.md"
@@ -19,7 +18,7 @@ DLINE="$(awk -v m="$MARK" '$0==m{f=1;next} f&&NF{print;exit}' "$SD/skills/roadma
 assert_eq "$DLINE" '`/spec-distill:epic-conductor <roadmap-path>`' "AC36: 나눈 일의 다음 세션 줄이 지휘자 호출 한 줄"
 assert_eq "$(grep -cF '이 로드맵의 지휘 절차대로 진행하라' "$FIN" || true)" "0" "AC36: 옛 지휘 절차 줄이 없다"
 cond() { awk '$0=="## 지휘 절차"{f=1;next} f&&/^## /{exit} f' "$1"; }
-for f in "$TPL" "$RMAP"; do
+for f in "$TPL"; do
   C="$(cond "$f")"
   assert_contains "$C" '/spec-distill:epic-conductor' "AC37: ${f##*/} 지휘 절차가 지휘자 호출을 안내한다"
   assert_contains "$C" "$SHARED" "AC37: ${f##*/} 지휘 절차 4 의 뜻이 공유 문장과 같다"
@@ -28,19 +27,6 @@ for f in "$TPL" "$RMAP"; do
   assert_contains "$C" '지휘자를 부르지 않은 채' "Ruling R35: ${f##*/} 손 절차는 지휘자를 부르지 않고 따른다"
   assert_not_contains "$C" '지휘자를 껐으면' "Ruling R35: ${f##*/} 「지휘자를 끄면 손 절차」 옛 문장이 없다"
 done
-TPL_LINE="$(cond "$TPL" | grep -F '이 로드맵은 지휘자가 이끈다')"
-RM_LINE="$(cond "$RMAP" | grep -F '이 로드맵은 지휘자가 이끈다')"
-RM_REL="${RMAP#"$ROOT"/}"
-TOK='{{ROADMAP}}'
-[ -n "$TPL_LINE" ] && [ "$RM_REL" != "$RMAP" ] && ok "안내 줄과 로드맵 상대경로를 읽었다" || no "안내 줄이나 로드맵 상대경로를 못 읽었다 — 아래 비교가 공허하다"
-# 옛 로드맵의 줄에는 은퇴한 끄기 구절 둘이 남아 있다 — 걷어 낸 뒤 템플릿 줄과 견준다(옛 로드맵 문서는 고치지 않는다).
-RETIRED_A=' `DEVBREW_SPEC_DISTILL_DISABLE=1` 로 꺼 두면 spec-distill 전체(리뷰 · 상태 계산 포함)가 꺼진다 —'
-RETIRED_B='끄지 말고 '
-assert_contains "$RM_LINE" "$RETIRED_A" "옛 로드맵 줄에 은퇴한 끄기 구절(통째 끄기 문장)이 있다(양성 짝 — 걷어 낼 것이 실제로 있다)"
-assert_contains "$RM_LINE" "$RETIRED_B" "옛 로드맵 줄에 은퇴한 끄기 구절(끄지 말고)이 있다(양성 짝)"
-RM_LINE_TRIM="${RM_LINE//"$RETIRED_A"/}"
-RM_LINE_TRIM="${RM_LINE_TRIM//"$RETIRED_B"/}"
-assert_eq "${RM_LINE_TRIM//"$RM_REL"/$TOK}" "$TPL_LINE" "템플릿과 이 로드맵의 지휘자 안내 줄은 은퇴한 끄기 구절과 경로만 다르다"
 assert_eq "$(cd_all | grep -cF -- "$SHARED")" "1" "AC37: conducting.md 에 같은 문장이 한 번"
 assert_contains "$(sed -n '1,5p' "$EH")" '지휘자를 껐거나' "AC31: 넘김 줄은 지휘자를 끈 경우(또는 사용자가 따로 진행할 때)에만"
 assert_contains "$(sed -n '1,5p' "$EH")" '자기 brainstorming 입력으로 쓴다' "AC31: 지휘자는 넘김 줄을 사용자에게 주지 않는다"

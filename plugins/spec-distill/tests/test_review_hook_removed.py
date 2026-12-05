@@ -25,7 +25,7 @@ S2·S4·S5 에서는 **살아 있는 어휘**를 뺀다: base 에서 삭제도 �
   (c) 이 파일 자신.
   (d) 도출에서 뺀 이름 `TABLE_OWNED` — 설계 모드 끄기 변수. 읽던 코드(`review_entry.py`)가 사라져 삭제
       코드의 환경변수로 도출되지만, 이 이름은 끄기 변수 표의 은퇴 행 · README 은퇴 표 · CHANGELOG 에
-      남는 것이 설계이고 그 잔존은 과제 15 의 절 F 가 잰다.
+      남는 것이 설계다(그 은퇴 행은 `shared/tests/test_switch_tables.sh` 가 문다).
 면제를 넓힐 때는 이 docstring 에 이유를 함께 적는다.
 
 개념 별칭(`ALIASES`)은 일반어라 리포 전체에 걸면 무관한 파일이 걸린다 — spec-distill 배포 파일
@@ -127,7 +127,7 @@ LITERAL_EXEMPT_FILES = (
     f"{SD}/tests/test_reviewing_spec_entry_fence.sh",
 )
 #: 끄기 변수 표의 `은퇴` 행이 이름을 갖는 변수 — 읽던 코드가 없어져 「삭제된 코드의 환경변수」 로 도출되지만
-#: 그 이름이 어디에 남는지는 과제 15 의 절 F 가 문다.
+#: 끄기 변수 표의 은퇴 행에 남는 것이 설계라 도출에서 뺀다 — 그 행은 `shared/tests/test_switch_tables.sh` 가 문다.
 TABLE_OWNED = frozenset({"DEVBREW_SPEC_DISTILL_DESIGN_MODE_DISABLE"})
 README = f"{SD}/README.md"
 README_RETIRED_HEADING = re.compile(r"^### 은퇴한 스위치")
@@ -310,8 +310,8 @@ def read_head(path: str):
 
 class TestHooksJson(unittest.TestCase):
     """AC1 — `Stop` 이 없다. 6.0.0 부터 `hooks.json` 자체가 없다(존재 짝이던 SessionEnd 도 걷혔다 —
-    그 부재는 `test_hooks.sh` 의 AC10 이, 후계 `ledger_sweep.py` 의 존재는 `test_successors_present`
-    가 잰다). 파일이 다시 생기면 `Stop` 부재를 그 파일에서 잰다."""
+    그 부재(`hooks/` 가 없다)는 `test_brief_review_meta.sh` 의 T18 이, 후계 `ledger_sweep.py` 의
+    존재는 `test_successors_present` 가 잰다). 파일이 다시 생기면 `Stop` 부재를 그 파일에서 잰다."""
 
     def test_no_stop(self):
         hj = REPO / SD / "hooks" / "hooks.json"
@@ -332,6 +332,19 @@ class TestDeletedFiles(unittest.TestCase):
                   HOOK_COMMON):
             with self.subTest(p=p):
                 self.assertTrue((REPO / p).is_file())
+
+    def test_gc_script_absent(self):
+        gc = REPO / SD / "scripts" / "spec-distill-gc.py"
+        self.assertFalse(gc.exists() or gc.is_symlink(), "설치되는 GC 스크립트가 되살아났다")
+        self.assertTrue((REPO / SD / "scripts" / "ledger_sweep.py").is_file())
+
+    def test_gc_launcher_absent(self):
+        # 지운 이름은 조각으로 잇는다 — 그 리터럴은 TestResidue 의 도출 토큰이다.
+        hc = REPO / HOOK_COMMON
+        text = hc.read_text(encoding="utf-8") if hc.is_file() else ""
+        self.assertTrue(text.strip(), "hook_common.py 를 읽지 못했다")
+        self.assertIsNone(re.search(r"^def fire_and_forget_g[c]", text, re.MULTILINE),
+                          "hook_common 에 GC 기동이 되살아났다")
 
 
 class TestDerivationInstrument(unittest.TestCase):

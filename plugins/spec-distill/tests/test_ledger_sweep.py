@@ -244,7 +244,8 @@ class SafetyTest(Base):
         envs = [{"DEVBREW_SPEC_DISTILL_DISABLE": "1"},
                 {"DEVBREW_SKIP_HOOKS": "spec-distill:SessionEnd"},
                 {"DEVBREW_SKIP_HOOKS": "spec-distill:session-end-cleanup"},
-                {"DEVBREW_SKIP_HOOKS": "spec-distill:spec-distill-gc"}]
+                {"DEVBREW_SKIP_HOOKS": "spec-distill:spec-distill-gc"},
+                {"DEVBREW_SKIP_HOOKS": "spec-distill:SessionEnd,quality-gates:Stop"}]
         for env in envs:
             s = self.old_session("oldsess%02d" % envs.index(env))
             d = key_for(self.root, str(self.docs / "gone.md")); write_ledger(d, str(self.docs / "gone.md")); age(d)
@@ -252,6 +253,22 @@ class SafetyTest(Base):
             self.sweep(env)
             self.assertFalse(s.exists(), env)
             self.assertFalse(d.exists(), env)
+
+    def test_other_plugin_token_does_not_spare(self):
+        s = self.old_session("oldsess91")
+        d = key_for(self.root, str(self.docs / "gone.md")); write_ledger(d, str(self.docs / "gone.md")); age(d)
+        self.assertTrue(s.exists() and d.exists())                # 돌리기 전에 있었다
+        self.sweep({"DEVBREW_SKIP_HOOKS": "quality-gates:SessionEnd"})
+        self.assertFalse(s.exists())
+        self.assertFalse(d.exists())
+
+    def test_ttl_hours_override(self):
+        s = self.root / "newsess92"; s.mkdir(); (s / "f").write_text("x", encoding="utf-8")
+        age(s, time.time() - 2 * 3600)
+        self.sweep()
+        self.assertTrue(s.exists())                               # 기본 TTL(24h) 에서는 남는다
+        self.sweep({"DEVBREW_SPEC_DISTILL_TTL_HOURS": "1"})
+        self.assertFalse(s.exists())
 
     def test_root_escape_refused(self):
         real = self.tmp / "elsewhere"; real.mkdir()

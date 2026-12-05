@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/skills/context-build/* plugins/spec-distill/skills/roadmap-draft/* plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/README.md plugins/spec-distill/dependencies.md docs/philosophy/devbrew-harness-philosophy.md
+# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/skills/context-build/* plugins/spec-distill/skills/roadmap-draft/* plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/README.md plugins/spec-distill/dependencies.md
 # 글 줄이기 — 앞단 글에 풀 수 없는 옛 설계 번호 · 옛 판 번호 · 날짜 실측 표기가 없고(AC30), 낡은 서술이 고쳐졌고(AC29),
 # 이유 문장 안에만 있던 지시가 지시 문장으로 남았다(AC31). 철학 번호(P · AP · Law)와 결과물의 살아 있는 번호
 # (S · K · OQ · RC · ST · 라운드 R)는 남는다 — 아래 자기 시험이 그것을 잰다(양의 짝).
@@ -27,8 +27,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일: 번호 코퍼스 + �
     plugins/spec-distill/templates/interview-brief-template.md \
     plugins/spec-distill/skills/reviewing-brief/SKILL.md \
     plugins/spec-distill/references/proceed-gate.md \
-    plugins/spec-distill/README.md plugins/spec-distill/dependencies.md \
-    docs/philosophy/devbrew-harness-philosophy.md; } | sort -u
+    plugins/spec-distill/README.md plugins/spec-distill/dependencies.md; } | sort -u
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
@@ -175,12 +174,5 @@ has   plugins/spec-distill/README.md '「brief만 종료」 는 확정하지 않
 lacks plugins/spec-distill/dependencies.md '지휘자 · 로드맵 흐름은 진입에서 멈춘다' "글 일곱 ①: 로드맵 잡기도 멈추는 것처럼 읽히지 않는다"
 has   plugins/spec-distill/dependencies.md '로드맵 잡기는 superpowers 없이도 돈다' "글 일곱 ①(양의 짝): 의존 표"
 has   plugins/spec-distill/dependencies.md '「brief만 종료」 는 확정하지 않고 커밋' "「확정 · 커밋한 뒤 끝」(양의 짝): 의존 표"
-
-# ── 철학 문서 (과제 7) ───────────────────────────────────────────────────────────────
-PH=docs/philosophy/devbrew-harness-philosophy.md
-lacks "$PH" '인터뷰 brief' "AC34: 철학 문서가 옛 단계 이름으로 결과물을 부르지 않는다"
-has   "$PH" 'context brief 는 `check_brief.py` 가 구조로 막는다' "AC34(양의 짝): Law 1 의 막는 자리"
-has   "$PH" '문서 리뷰 자리 셋(design doc · context brief · intent seed)' "AC34: 리뷰 자리 셋이 새 이름이다"
-has   "$PH" 'skills/context-build/SKILL.md' "AC34(양의 짝): P2 코드 앵커가 새 skill 경로다(계획 1 — 지킨다)"
 
 finish

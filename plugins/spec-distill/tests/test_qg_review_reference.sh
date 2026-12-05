@@ -563,10 +563,7 @@ assert_contains "$(sed -n 7p "$QR")" '걸음 4 는 손 절차 5(계획 · 구현
 CDOC="$(cd_all)"
 assert_eq "$(printf '%s\n' "$CDOC" | awk '/^### 4\. 돌아오기/{f=1;next} f&&/^### /{exit} f' | grep -c '세션 담당자 거두기' | tr -d ' ')" "1" "IR4 짝: 걸음 4 는 돌아오기(세션 담당자 거두기가 든 걸음)"
 assert_contains "$(printf '%s\n' "$CDOC" | grep -E '^5\. \*\*계획 · 구현')" '돌아오면 AC 보고' "IR4 짝: 손 절차 5 는 계획 · 구현이고 돌아옴을 다룬다"
-PH="$(grep -F '코드: `shared/docreview/references/reviewing-document.md`' "$ROOT/docs/philosophy/devbrew-harness-philosophy.md")"
-assert_contains "$PH" '「두 번까지」 상한(`plugins/spec-distill/skills/epic-conductor/references/qg-review.md` 의 `## 되돌리기`)' "IR3: P18 코드 지도가 살아 있는 상한(되돌리기 「두 번까지」)을 인용한다"
-assert_not_contains "$PH" 'qg fix-loop 의 반복 상한' "IR3 음성 짝: 사라진 qg fix-loop 상한을 인용하지 않는다"
-once "$RETX" '- **두 번까지.**' "IR3 짝: 인용하는 「두 번까지」 가 되돌리기에 실재한다"
+once "$RETX" '- **두 번까지.**' "IR3: 되돌리기에 「두 번까지」 상한이 실재한다"
 
 # ── R9 Task 10 — 머지 앞 자리는 상태 스크립트를 부르고 그 답대로 한다 · 기록은 기록 브랜치에(설계 §1–§4 · §6–§9)
 SST="$ROOT/plugins/spec-distill/scripts/qg_review_state.py"
