@@ -1875,6 +1875,7 @@ def c_audit(root, a) -> int:
     report = _status(root, a.roadmap)
     b = _block(report, a.epic)
     groups = []  # (머리, 항목 줄들, 셀 수 있는 후보 수, 셀 수 없는가)
+    team = report.get("layout") == team_layout.LAYOUT_TEAM
 
     def add(label, items, count=None, bad=False):
         groups.append((label, items, len(items) if count is None else count, bad))
@@ -1890,7 +1891,7 @@ def c_audit(root, a) -> int:
         text = _doc(root, b, spec)
         texts[spec] = text
         if text is None:
-            for label in ("기각한 번호", "미룸", "판정"):
+            for label in ("기각한 번호", "미룸") + (() if team else ("판정",)):
                 add("%s(%s)" % (label, spec), [_unread(spec, b)], 0, True)
             continue
         label = "기각한 번호(%s)" % spec
@@ -1907,10 +1908,17 @@ def c_audit(root, a) -> int:
             add("미룸(%s)" % spec, ["%s → %s" % (it, recv) for it, _w, recv in cbc.deferred_rows(text)])
         except FormatError as exc:
             add("미룸(%s)" % spec, ["셀 수 없음 — %s" % exc], 0, True)
+        if team:
+            continue   # team 형식의 판정은 설계문서 절이 아니라 결과 파일에서 온다(아래)
         try:
             add("판정(%s)" % spec, rulings_archived(text) or [])
         except FormatError as exc:
             add("판정(%s)" % spec, ["셀 수 없음 — %s" % exc], 0, True)
+    if team:
+        import review_intents   # 판정 줄을 읽는 한 자리 — 통합 리뷰 묶음의 intents.md 와 같은 줄
+        got, bad = review_intents.team_rulings(b)
+        if got is not None:
+            add(review_intents.RULINGS_HEAD, got, 0 if bad else len(got), bad)
     try:
         lines, notes = [], []
         for br, items, hit in _prs(root, b, _epic_rows(root, a.roadmap)):
