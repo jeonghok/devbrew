@@ -61,7 +61,7 @@ done
 o="$(cd "$R" && CLAUDE_PLUGIN_ROOT="$SD" python3 "$SD/scripts/interview_state.py" entry --arg "$BAD" --session sess-candname1 2>&1)"
 assert_contains "$(printf '%s\n' "$o" | tail -n 1)" "context-state: REJECT" "3: 허용 글자 밖 상태 파일 경로를 직접 넘기면 REJECT"
 
-# 5: 작업 트리 루트 경로에 받지 않는 글자(작은따옴표 · 제어 글자 · DEL)가 들면 이름이 멀쩡한 후보도 내지 않는다 — 루트의 글자는
+# 5: 작업 트리 루트 경로에 받지 않는 글자(작은따옴표 · 줄바꿈 · 탭 같은 제어 글자 · DEL)가 들면 이름이 멀쩡한 후보도 내지 않는다 — 루트의 글자는
 # 상대 경로 검사에 보이지 않는다. 펜스(셸 리터럴)를 거치지 않고 스크립트를 직접 부른다: 이 경로는 리터럴에 붙이는 순간 리터럴을 깬다.
 entry_at() {   # entry_at <저장소> <--arg 값>
   ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" python3 "$SD/scripts/interview_state.py" entry --arg "$2" --session sess-candname1 2>&1 )
@@ -83,6 +83,7 @@ bad_root() {   # bad_root <라벨> <루트 경로> — 이름이 멀쩡한 seed 
 bad_root "작은따옴표" "$T/ro'ot"
 bad_root "탭" "$T/ro"$'\t'"ot"
 bad_root "DEL" "$T/ro"$'\177'"ot"
+bad_root "줄바꿈" "$T/ro"$'\n'"ot"
 # 양성 짝 — 같은 꼴의 저장소라도 루트 경로가 멀쩡하면 그 후보를 낸다(위 칸들이 다른 까닭으로 비지 않았다)
 o="$(entry_at "$R" "$SEED")"
 assert_eq "$(printf '%s\n' "$o" | sed -n 's/^candidate: //p')" "$GOOD" "5(양성 짝): 루트 경로가 멀쩡하면 직접 불러도 후보를 낸다"
