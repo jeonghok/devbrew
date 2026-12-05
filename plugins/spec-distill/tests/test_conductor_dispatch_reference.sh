@@ -113,6 +113,9 @@ for lit in '쓰기 권한 없는 리뷰어(통합 리뷰어 · 옮김 대조)' '
            '`review_model`' '걸음표에는 칸을 더하지 않는다'; do
   once '## 무엇으로 돌리나' "$lit"
 done
+for lit in '**hc 가 있는데 세션으로 보내지 못할 때.**' '거절된 명령을 다른 세션이나 하위 agent 에게 대신 시키지 않는다' '「환경을 고친 뒤 세션으로」 · 「이번은 하위 agent 로」' '그 까닭이 풀렸는지 다시 확인한다'; do
+  once '## 무엇으로 돌리나' "$lit"
+done
 assert_eq "$(printf '%s\n' "$RUN" | grep -ciE 'opus|sonnet|haiku|fable|claude-[a-z]+-[0-9]' || true)" "0" "AC1: 모델 이름이 없다"
 SES="$(sec '## 세션 담당자')"
 for lit in '보낸 글 파일 — team 형식의 과제 파일과 다른 파일이다' 'resource-dir --roadmap <로드맵> --kind relay --name <에픽>' 'hc run --bg --json --name <이름>' \
