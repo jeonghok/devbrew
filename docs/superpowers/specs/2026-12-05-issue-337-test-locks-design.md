@@ -16,7 +16,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - [Context / Why](#context--why) · [Goals](#goals) · [Non-goals](#non-goals) · [Anti-goals](#anti-goals) · [Constraints](#constraints) · [Approaches](#approaches)
 - [설계](#설계) — [1. 항목 표](#1-항목-표) · [2. 고치는 법](#2-고치는-법) · [3. 지우는 확인의 승인 표](#3-지우는-확인의-승인-표) · [4. 둘째 PR 의 문](#4-둘째-pr-의-문) · [5. 판 · 기록](#5-판--기록)
 - [있는 것 검토](#있는-것-검토) · [상류 · 하류 연계](#상류--하류-연계) · [테스트할 자리](#테스트할-자리) · [Acceptance Criteria](#acceptance-criteria)
-- [Files to Modify](#files-to-modify) · [Verification Plan](#verification-plan) · [Rejected Alternatives](#rejected-alternatives) · [번호 대조](#번호-대조) · [미룸](#미룸) · [Metadata](#metadata) · [Handoff Context](#handoff-context)
+- [Files to Modify](#files-to-modify) · [Verification Plan](#verification-plan) · [Rejected Alternatives](#rejected-alternatives) · [번호 대조](#번호-대조) · [미룸](#미룸) · [Metadata](#metadata) · [Handoff Context](#handoff-context) · [지휘 기록](#지휘-기록)
 
 ## Context / Why
 
@@ -305,3 +305,8 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - **계획은 둘이다.** 첫 계획(첫 PR)은 지금 쓴다. 둘째 계획은 4절의 문이 열린 뒤에 쓴다.
 - **첫 계획의 첫 과제가 볼 것:** 기본 브랜치를 합친 뒤 첫 PR 의 열여섯 자리가 그대로인가(줄 번호가 아니라 글로 찾는다) · 그사이 새 PR 이 첫 PR 의 파일을 건드리는가(건드리면 그 항목은 둘째 PR 로 옮긴다) · 266-16 의 겹침 상대(`RetiredApproval`)가 그대로인가.
 - **조사 기록.** 항목마다의 원문 · 확인 방법 · 확인하지 못한 것은 지휘 파일의 설계 전 조사에 있다(git 이 추적하지 않는다) — 변이를 실제로 돌려 본 것은 RC28 · RC102 · RC88 · RC25 뿐이고 나머지 「재현」 은 읽어서 판단한 것이다. 계획이 항목마다 실패를 실제로 본다.
+
+## 지휘 기록
+
+- 2026-12-05 · 설계 대화 — 사용자가 목적과 갈림 방향을 받았다(「그래」 — 설계자 제안: 목적은 「이 목록의 확인은 믿어도 된다」 · 겹치거나 값이 없는 약한 확인은 지운다 · 보안 갈래 다섯은 둔다 · skill 글에 닿는 둘은 테스트 파일로 되는 데까지 · 대상 미정 하나는 하지 않는다 · 묶음 밖 둘을 넣고 하나는 E6 뒤). 만드는 길은 「가」(두 번에 나눈다).
+- 2026-12-05 · 설계문서 점검 — 계획을 짤 사람의 눈으로 읽은 agent(opus)가 질문 셋을 냈다: 승인 표를 언제 누가 묻는가 · 다른 로드맵에 누가 어떤 길로 알리는가 · 둘째 PR 의 기다림에 끝이 있는가. 셋 다 설계자(지휘자)가 정해 문서에 적고 「설계자가 정한 것」 에 올렸다 — 사용자에게 따로 묻지 않았다. RC92 는 실제 입력으로 돌린다는 지적을 받아 고쳤다.
