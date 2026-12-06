@@ -113,8 +113,8 @@ codex_profile: <이름>      # 적었을 때만 codex 에 -p 로 넘긴다
 - 새 책임은 작은 별도 모듈 하나가 맡는다(`shared/settings/model_tier.py` — 두 플러그인의 `scripts/` 에 심볼릭 링크로 싣는다). 기존 파일에는 진입 한 줄만 둔다.
 - 하는 일: 등급 이름 하나를 받아 그 등급의 모델과 추론 강도를 출처와 함께 낸다. `codex_profile` 도 낸다. 층 합치기는 `repo_defaults.resolve` 를 부른다.
 - 종료 코드는 해결자의 `get` 과 같은 뜻으로 맞춘다 — 0 값 있음 · 1 값 없음 · 3 설정을 읽지 못함(사유 줄).
-- 오류는 사용자 층 오류만 키에 묶어 가르고, 레포 · 로드맵 층 오류는 어느 키든 3 이다. 사용자 설정 파일의 오류는 등급 키 · `codex_profile` 이 틀렸거나 파일을 열지 못했을 때만 3 이고, 등급과 무관한 키(예: `walk_table` 오타)의 오류는 등급 값을 막지 않는다 — 값을 내고 그 오류 줄을 함께 보인다. 레포 설정과 로드맵 머리말의 오류는 어느 키의 것이든 3 이다. 지금 해결자의 `get` 은 어느 키든 오류가 있으면 3 이라(689–692행), 그대로 물려받으면 오타 하나로 모든 자리가 세션 모델(대개 Fable)로 돌아간다.
-- quality-gates 도 같은 값을 읽어야 한다. 두 플러그인이 같은 코드를 싣는 길(`shared/` 의 링크 또는 모듈 경로)은 계획이 레포의 있는 꼴(`shared/` 링크 규약)을 보고 정한다.
+- 오류는 층으로 가른다(§3 과 같다). 사용자 층 오류는 등급 키 · `codex_profile` 조회만 막는다 — 오류가 어떤 키에 있든(예: `walk_table` 오타도) 그 조회는 종료 코드 3 이다. 다른 키를 물으면 값을 내고 사용자 층 오류를 경고 줄로 보인다. 레포 · 로드맵 층 오류는 어느 키를 물어도 종료 코드 3 이다.
+- quality-gates 도 같은 값을 읽는다. 모듈은 `shared/settings/model_tier.py` 에 있고 두 플러그인의 `scripts/` 에 상대 심볼릭 링크로 싣는다.
 
 ### §5 자리마다 모델이 정해지는 길
 
@@ -265,7 +265,7 @@ superpowers 「Model Selection」 은 모델 이름을 적지 않는다 — 어�
 | 파일 | 하는 일 |
 |---|---|
 | `plugins/spec-distill/scripts/repo_defaults.py` | 사용자 설정 폴더 층 · 등급 키 · `codex_profile` · 값 검사 · 레포 밖 분기 · `review_model` 삭제 |
-| 등급 모듈(새 파일 — 자리는 계획이 정함) | 등급 → 모델 · 추론 강도 · 출처 |
+| `shared/settings/model_tier.py`(두 플러그인 `scripts/` 에 상대 심볼릭 링크) | 등급 → 모델 · 추론 강도 · 출처 |
 | `plugins/spec-distill/references/conductor-dispatch.md` | 모델 고르기 문장 · 세션 띄우는 줄 · 담당자 틀의 등급 읽기와 superpowers 낱말 읽기 |
 | `plugins/spec-distill/skills/epic-conductor/SKILL.md` · `references/qg-review.md` | 통합 리뷰 · 옮김 대조 · qg 담당자의 모델 칸 |
 | `plugins/spec-distill/skills/context-build/SKILL.md` · `references/steelman.md` · `references/saturation.md` | 조사 agent 여섯의 모델 · 추론 강도 칸 |

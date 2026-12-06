@@ -9,6 +9,7 @@
 - **모델 등급 넷** — 최상 · 센 · 표준 · 가벼운(`model_top`/`effort_top` · `model_strong`/`effort_strong` · `model_standard`/`effort_standard` · `model_light`/`effort_light`, codex 프로필 `codex_profile`). 사용자 설정 파일은 `$CLAUDE_CONFIG_DIR/devbrew.md`, 없으면 `~/.claude/devbrew.md` 다.
 - 리뷰 agent 와 외부 리뷰어를 띄울 때마다 등급에 맞는 모델과 추론 강도를 싣는다. 판정에 들어가는 리뷰어는 센보다 낮게 고르지 않고, 가벼운 등급은 사람이 이름으로 고른 일에만 쓴다.
 - 리뷰 시작에 리뷰어 모델 줄을 낸다.
+- 설정을 읽지 못하면 모델 · 추론 강도 두 칸을 빼고 그 사유 줄을 보이며, 리뷰어 모델 줄도 읽지 못했다고 밝힌다.
 - codex 리뷰는 `codex_profile` 을 적었을 때만 `-p <프로필>` 을 넘긴다.
 
 ### Removed
