@@ -433,7 +433,8 @@ fi
 
 # production 전역 — 스크립트와 카운터가 실제로 사라졌다(AC7a).
 # tests/·CHANGELOG는 제외: 전자는 부재를 assert하는 층이고 후자는 이력이다(C2).
-leftover="$(grep -rln 'web_budget\|web_sweep_count\|web_search_count' "$SD" \
+# shared/settings — scripts/ 에 심볼릭 링크로 실리는 해결자 묶음의 정본 자리(grep -r 은 링크를 따라가지 않는다).
+leftover="$(grep -rln 'web_budget\|web_sweep_count\|web_search_count' "$SD" "$REPO_ROOT/shared/settings" \
   --exclude-dir=tests --exclude=CHANGELOG.md 2>/dev/null || true)"
 if [[ -z "$leftover" ]]; then
   ok "AC7a: production에 web_budget/카운터 잔존 0"

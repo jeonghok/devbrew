@@ -1273,7 +1273,7 @@ done <<< "$ast_report"
 # ② 계측기 대조 — 같은 탐지기를 stray 를 심은 **합성 소스**에 돌려 실제로 잡는지 본다.
 #    없으면 「밖에 없다」와 「탐지기가 아무것도 안 봤다」가 구별되지 않는다.
 S6_ERR="$(mktemp -t sdS6err)"
-s6_report="$(python3 - "$REPO_ROOT/plugins/spec-distill/scripts" 2>"$S6_ERR" <<'PY'
+s6_report="$(python3 - "$REPO_ROOT/plugins/spec-distill/scripts" "$REPO_ROOT/shared/settings" 2>"$S6_ERR" <<'PY'
 import ast, pathlib, re, sys
 
 PROBE = "## 6. 사용자 원문"
@@ -1307,9 +1307,9 @@ CONTROL_SRC = (
 ctrl = heading_patterns(CONTROL_SRC, "control")
 print("CTRL\t" + ("YES" if len(ctrl) == 1 else "NO(%d)" % len(ctrl)))
 
-scripts = pathlib.Path(sys.argv[1])
+# 둘째 인자는 scripts/ 에 링크로 실리는 해결자 묶음(section6 · brief_body 포함)의 정본 자리다 — 링크는 건너뛰고 정본을 읽는다.
 hits = []
-for f in sorted(scripts.glob("*.py")):
+for f in sorted(p for d in sys.argv[1:] for p in pathlib.Path(d).glob("*.py")):
     if f.is_symlink():
         continue
     try:

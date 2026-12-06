@@ -50,6 +50,8 @@ while IFS= read -r f; do prod_files+=("$f"); done < <(
     -not -path '*/tests/*' -not -name 'CHANGELOG.md' \
     -not -path "$SD/.claude/*" \
     -not -path '*/.pytest_cache/*' -not -path '*/__pycache__/*' -not -path '*/.git/*'
+  # 해결자 묶음의 정본 자리 — scripts/ 에는 심볼릭 링크로 있어 위 `-type f` 가 건너뛴다.
+  find "$REPO_ROOT/shared/settings" -type f -not -path '*/__pycache__/*'
 )
 # macOS bash 3.2: 빈 배열에 "${arr[@]}" 확장은 set -u 하에서 crash — 명시 guard(빈 집합=find 깨짐=FAIL).
 if [[ ${#prod_files[@]} -eq 0 ]]; then
