@@ -15,6 +15,11 @@
 ### Removed
 - 압축 게이트(선택지 넷)의 `/compact` · `/new` 선택지, 기타 칸의 「`/compact` 후」, 지휘자의 `/compact` 권유(끊고 잇기 지시서 `references/conducting-resume.md` 의 압축 문장 포함 — 지시서와 「비우고 잇기」 흐름은 남는다). 사용자가 명시 결정한 재건이라 deprecation 창 없이 뺀다 — 승인 기록: 2026-12-03 사용자 답 「1」 · 「a」. 빈 맥락 길은 기타 칸 「/new 후」 로 남는다.
 
+## [12.5.2] — 2026-12-06
+
+### Changed
+- plugin-audit 플러그인을 지우며 codex 사본 · 러너 주석(`codex_jsonl.py` · `runner_common.sh`)과 락에서 그 갈래를 뺐다. 링크로 싣는 `detect_codex.sh` · `codex_findings_to_yaml.py` 의 원본도 같이 고쳤다. 동작은 그대로다.
+
 ## [12.5.1] — 2026-12-06
 
 ### Fixed

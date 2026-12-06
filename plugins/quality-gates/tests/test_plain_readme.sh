@@ -13,7 +13,6 @@ fi
 . "$REPO_ROOT/shared/tests/assert.sh"
 RM="$PLUGIN_ROOT/README.md"
 assert_file_grep "$RM" '^## Principles Instantiated$' "CLAUDE.md: 원칙 절은 레포 규칙 이름(Principles Instantiated)이다"
-assert_file_absent "$RM" '^## 인스턴스화한 원칙$' "원칙 절의 옛 제목이 없다(plugin-audit 이 영어 제목만 읽는다)"
 # 의도 점검 단계의 절을 지웠다 — 음의 단언은 양의 짝(의도 출처 절은 남는다)과 함께 선다.
 assert_eq "$(grep -c '^### intent-critic' "$RM")" "0" "README 에 intent-critic 으로 시작하는 머리가 없다"
 assert_eq "$(grep -c '^## 의도 출처 (`discover-spec.sh`)$' "$RM")" "1" "README 에 의도 출처 머리가 한 번 있다(양의 짝)"
