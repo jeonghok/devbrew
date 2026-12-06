@@ -21,7 +21,7 @@ shape을 또 바꾸면 그때마다 고칠 자리가 여러 곳이었다. 이 �
 이 모듈은 import-only다 (`if __name__ == "__main__"` 없음, 실행 지점 아님) — 그래서
 shebang이 없다. copy-of 물리 사본은 **소비자가 있는 모든 배포 디렉토리**에 있다 —
 `plugins/<plugin>/scripts/` 중 `from codex_jsonl import` 하는 스크립트를 가진 곳
-전부다(2026-08-17 fix round 1 CRIT-1 이 한 곳에서 그 전부로 넓혔다: qg·sd 는
+전부다(2026-08-17 fix round 1 CRIT-1 이 옛 plugin-audit 사본 한 곳에서 그 전부로 넓혔다: qg·sd 는
 설치본에서 심볼릭 링크가 실파일로 역참조된 뒤 자기 옆에서 찾기 때문이다). **이름을 세지 말고 도출하라:**
 
     git ls-files -- 'plugins/*/scripts/*' | grep -v '/codex_jsonl\.py$' \
