@@ -285,6 +285,7 @@ EOF_ROWS
   # 표에서 한 행을 지우거나 다음 단계를 바꾸고 skill 은 그대로 둔 넘김이 여기서 RED 가 된다.
   # 둘째 질문이 뜰 때의 일반 이름 「이어서 다음 단계로 (권장)」 은 단계를 가리키지 않으므로 이 대조에서 뺀다 —
   # 대신 아래 짝 확인이 그 이름이 둘째 질문 문단 안에서만 쓰이는지 본다.
+  pair_seen=" "
   for o in $(printf '%s' "$owners" | sort -u); do
     odir="$SD/skills/${o}"; [ -d "$odir" ] || continue
     labs="$(cat "$odir/SKILL.md" "$odir"/references/*.md 2>/dev/null | grep -oE '이어서 [^」"|(<]* \(권장\)' | sed -e 's/^이어서 //' -e 's/ (권장)$//' | sort -u)"
@@ -299,12 +300,14 @@ EOF_ROWS
       read -r pi po_ <<<"$pair_out"
       gin=$((gin + pi)); gout=$((gout + po_))
     done
-    # 양성 짝 — 둘째 질문이 실제로 뜨는 두 skill 은 그 이름을 둘째 질문 문단에 적어야 한다(0 이면 위 「밖에 없다」 가 공허하다).
+    # 양성 짝 — 둘째 질문이 실제로 뜨는 두 skill 은 그 이름을 둘째 질문 문단에 적어야 한다(0 이면 아래 「밖에 없다」 가 공허하다).
+    # 두 skill 이 이 루프에 들었는지는 루프 뒤에서 따로 센다 — 표에서 행이 빠지거나 폴더가 없으면 이 갈래가 돌지 않는다.
     case "$o" in
       intent-sync|context-build)
+        pair_seen="${pair_seen}${o} "
         [ "$gin" -ge 1 ] \
           && ok "${o}: 「이어서 다음 단계로 (권장)」 이 둘째 질문 문단에 있다 (양성 짝: ${gin}문단)" \
-          || no "${o}: 둘째 질문 문단에 「이어서 다음 단계로 (권장)」 이 없다 — 위 「밖에 없다」 확인이 공허하다" ;;
+          || no "${o}: 둘째 질문 문단에 「이어서 다음 단계로 (권장)」 이 없다 — 아래 「밖에 없다」 확인이 공허하다" ;;
     esac
     [ "$gout" -eq 0 ] \
       && ok "${o}: 「이어서 다음 단계로 (권장)」 이 둘째 질문 문단 밖에 없다 (안: ${gin}문단)" \
@@ -325,6 +328,12 @@ EOF_PAIRS
     done <<EOF_LABS
 $labs
 EOF_LABS
+  done
+  for o in intent-sync context-build; do
+    case "$pair_seen" in
+      *" ${o} "*) ok "${o}: 둘째 질문 양성 짝을 확인했다(넘김 표의 주인 루프에 들었다)" ;;
+      *) no "${o}: 둘째 질문 양성 짝이 돌지 않았다 — 넘김 표에 행이 없거나 skill 폴더가 없다" ;;
+    esac
   done
   # 역방향 — 정본을 채택한 skill 은 넘김 표에 자기 행이 있어야 한다.
   while IFS= read -r a; do
