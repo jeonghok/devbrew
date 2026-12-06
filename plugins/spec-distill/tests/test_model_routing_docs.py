@@ -29,7 +29,7 @@ OLD_ROADMAP = "docs/superpowers/roadmaps/2026-10-11-persistent-explore-pm-decomp
 OLD_KEY = "review" + "_model"  # 이 파일만 코퍼스에서 빠지지만, 글자를 한 곳에 모아 둔다
 
 sys.path.insert(0, str(SCRIPTS))
-import repo_defaults as rd  # noqa: E402
+import repo_defaults as rd  # noqa: E402  # type: ignore[import-not-found]
 
 
 def ls_files(*specs: str) -> list[str]:
@@ -47,7 +47,7 @@ def frontmatter(text: str) -> str:
     return m.group(1) if m else ""
 
 
-def corpus() -> dict[str, str]:
+def corpus() -> dict[str, list[str]]:
     """자리 이름 → 파일 목록. 테스트 폴더는 바이트로 읽는다(글이 아닌 준비물이 섞여 있다)."""
     return {
         "해결자": ls_files("shared/settings/repo_defaults.py", "plugins/*/scripts/repo_defaults.py"),
