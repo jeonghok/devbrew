@@ -4,7 +4,7 @@
 # 질문 창 밖의 글을 가리키는 옛 문구가 모델이 읽는 글에 돌아오지 않는다(present-tradeoffs AC3).
 #   부재    — 문구 목록(tools/plain-language/window_phrases.txt)의 문구마다 코퍼스의 어느 파일에도 없다.
 #   양의 짝 — 옛 문구가 있던 자리마다 새 문장이나 그 자리를 가리키는 낱말이 있다. 부재만 보면 그 절을 통째로 지워도 통과한다.
-#            낱말만 남긴 짝의 조건 · 규칙 절은 그 문장 전체를 무는 다른 테스트(ask_material_wiring · plain_gate_templates · review_handoff_order · lowered_gate_wiring · plain_language_block)가 문다.
+#            낱말만 남긴 짝의 조건 · 규칙 절은 그 문장 전체를 무는 다른 테스트(plain_gate_templates · review_handoff_order · lowered_gate_wiring · plain_language_block)가 문다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PHRASES="tools/plain-language/window_phrases.txt"
