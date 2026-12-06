@@ -256,6 +256,10 @@ done
 { has "$G_BODY" '2단계' && has "$G_BODY" '이 skill 이 띄우지 않는다' && has "$G_BODY" 'Step B'; } \
   && ok "게이트: 승인 게이트 2단계(진행 옵션)는 이 skill 이 아니라 context-build Step B 가 띄운다" \
   || no "게이트: 2단계 진행 결정의 소유자가 적혀 있지 않다 — 진행 옵션이 두 번 뜨거나 한 번도 안 뜬다"
+has "$G_BODY" '승인 게이트 2단계(진행 옵션)는 이 skill 이 띄우지 않는다' \
+  && ok "게이트: 2단계를 지운 꼴의 선택지 수 없이 「진행 옵션」 으로 부른다" || no "게이트: 「승인 게이트 2단계(진행 옵션)는 이 skill 이 띄우지 않는다」 가 없다"
+has "$G_BODY" '진행 옵션 넷' \
+  && no "게이트: 지운 압축 게이트의 「진행 옵션 넷」 이 남았다" || ok "게이트: 「진행 옵션 넷」 이 없다 (양성 짝: 위 단언)"
 grep -qF 'references/proceed-gate.md' "$SKILL" \
   && no "게이트: proceed-gate 계약의 채택자 포인터가 있다 — 이 skill 은 진행 게이트를 띄우지 않는다" \
   || ok "게이트: proceed-gate 채택자 포인터 없음 (2단계는 Step B 가 채택자다)"

@@ -116,10 +116,11 @@ assert_eq "$(approval_order '그다음 메인 체크아웃으로 돌아온다. `
 assert_eq "$(approval_order '그리고 같은 턴에 계획 agent 를 보낸다. `## 지휘 기록` 에 한 줄로 커밋한다. 그다음 메인 체크아웃으로 돌아온다.')" "no" "양성 대조: 기록 전에 계획 agent 를 보내면 no"
 assert_eq "$(approval_order '`## 지휘 기록` 에 한 줄로 커밋한다. 그다음 메인 체크아웃으로 돌아온다. 그리고 같은 턴에 계획 agent 를 보낸다.')" "yes" "양성 짝: 커밋 → 메인 → 계획 agent 면 yes"
 assert_not_contains "$(step 3)" '끝나면 메인 체크아웃으로 돌아온다' "걸음 3: 승인 줄 커밋 전에 메인으로 돌아오는 옛 문장이 없다(양성 짝: 위 순서)"
-COMPACT="$(grep '^\*\*/compact\.\*\*' "$CD" || true)"
-for lit in '이 절차 파일(conducting.md)을 다시 읽고' '지휘를 걸음 1 부터 잇는다' '압축 뒤 이 세션에 칠'; do
-  assert_contains "$COMPACT" "$lit" "/compact 줄: 이어 갈 줄 — $lit"
-done
+assert_eq "$(grep -c '^\*\*/compact\.\*\*' "$CD" || true)" "0" "손 절차: 「/compact.」 문단이 없다"
+assert_not_contains "$(cat "$CDALL")" '/compact' "conducting*.md: /compact 가 없다"
+assert_not_contains "$(cat "$CDALL")" '압축을 권' "conducting*.md: 「압축을 권」 이 없다"
+assert_not_contains "$(cat "$CDALL")" 'spec 리뷰가 끝나 계획 agent 를 보낸 직후처럼 끊기 좋은 자리' "conducting*.md: 「끊기 좋은 자리는 spec 리뷰가 끝나 계획 agent 를 보낸 직후」 문장이 없다"
+assert_contains "$(cat "$CDALL")" '압축이나 비우기 뒤에는 읽은 것으로 치지 않는다' "conducting*.md: 압축 · 비우기 뒤 회복 규칙은 남는다(양성 짝)"
 for lit in '(a) 사람에게 보일 쉬운 요약' '내부 기호는 괄호에만' 'writing-plans 가 끝에 묻는 계획 검토' '선택지의 수 · 순서 · 라벨 글자와 원문이 라벨에 붙인 「(권장)」 꼬리는 그대로' '「고르면 무엇이 달라지나」(그대로 두면 · 고치면)' '「지휘자 의견:」 한 줄' '한 줄로만 쓰고 그 줄 끝에 그 의견을 따르면 내주는 것을 한 구절 붙이며' '원문은 늘 붙인다' '사용자 답은 지휘자가 더한 꼬리를 뗀 원문 라벨 글자로 같은 agent 에 돌려보내 이어 가게 한다' '꼬리를 더하는 길은 `conductor-dispatch.md` 의 둘' '어느 꼬리가 지휘자의 것인지와 이유' '이유를 설계문서 `## 지휘 기록` 에 적는다'; do
   once 4 "$lit"
 done
@@ -130,7 +131,6 @@ for lit in '그 리뷰 게이트 질문에 섞지 않고' '질문 문장 앞머�
   once 2 "$lit"
 done
 assert_contains "$(step 2)" '메인 체크아웃' "걸음 2: 메인 체크아웃에 머문다"
-assert_file_grep "$CD" '^\*\*/compact\.\*\* 에픽 하나의 spec 리뷰가 끝나 계획 agent 를 보낸 직후처럼' "/compact 줄: 끊기 좋은 자리는 spec 리뷰가 끝나 계획 agent 를 보낸 직후"
 assert_contains "$(step 5)" '다른 에픽은 계속' "걸음 5: 한 에픽이 멈춰도 다른 에픽은 계속"
 
 # 부재 락 — 부정된 개념으로 잰다. 판정은 함수라 변이 대조가 같은 함수를 부른다.
