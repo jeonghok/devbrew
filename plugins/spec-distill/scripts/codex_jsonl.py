@@ -2,8 +2,8 @@
 """codex_jsonl.py — codex JSONL 이벤트 스트림에서 마지막 agent_message 텍스트를 뽑는다.
 
 정본화 이전 이력: 같은 알고리즘이 세 곳에 따로 있었다 — quality-gates·spec-distill의
-`codex_findings_to_yaml.py`, 지금은 없는 감사 쪽 JSON 변환기. codex가 이벤트
-shape을 또 바꾸면 그때마다 고칠 자리가 여러 곳이었다. 이 파일은 그 알고리즘의 정본이다.
+`codex_findings_to_yaml.py`, 지금은 없는 plugin-audit 의 `codex_audit_to_json.py`.
+codex가 이벤트 shape을 또 바꾸면 그때마다 고칠 자리가 여러 곳이었다. 이 파일은 그 알고리즘의 정본이다.
 
 **알려진 예외 — 통합 안 함(2026-08-17 fix round 1, F6):**
 `plugins/quality-gates/scripts/extract_codex_artifact_yaml.py`의 `extract_text`가

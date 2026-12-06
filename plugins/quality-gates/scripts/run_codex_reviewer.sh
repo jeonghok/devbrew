@@ -112,8 +112,8 @@ fi
 # 즉사시켰고(컨트롤러 재현: 읽기전용 기존 산출물 → 트랩 설치 전 rc=1로 사망), 트랩이
 # 아예 못 뜨니 이전 라운드의 stale YAML이 그대로 남는다 — 형제 `run_artifact_codex_reviewer.sh`
 # 에서 리뷰 R2로 적발된 것과 동일한 결함이 여기도 있었다(controller ask: "run_codex_reviewer.sh
-# needs the same treatment"). 그래서 truncate조차
-# 못 하면 degrade도 쓸 수 없다는 뜻이므로 loud stderr + exit 3으로 죽는다.
+# needs the same treatment"). 그래서 truncate조차 못 하면 degrade도 쓸 수 없다는
+# 뜻이므로 loud stderr + exit 3으로 죽는다.
 : > "$OUTPUT_PATH" 2>/dev/null || {
   echo "[quality-gates] 산출물 경로에 쓸 수 없다: $OUTPUT_PATH" >&2
   exit 3

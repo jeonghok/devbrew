@@ -48,7 +48,7 @@ assert_not_contains() {  # assert_not_contains <haystack> <needle> <msg>
 # 호출 테스트가 `set -o pipefail` 이고 텍스트가 파이프 버퍼보다 크면, grep 이 맞는 줄에서
 # 일찍 끝날 때 printf 가 SIGPIPE(141)로 죽어 파이프라인이 실패로 읽힌다 — assert_grep 은
 # 거짓 실패, assert_not_grep 은 거짓 통과(부재 락 fail-open)다. `test_assert_behavior.sh` 가 잡는다.
-# field · field_line 의 awk 도 같은 이유로 here-string 이다(첫 매치에서 exit — pipefail 이면 rc 141).
+# field 의 awk 도 같은 이유로 here-string 이다(첫 매치에서 exit — pipefail 이면 rc 141).
 # 한계: bash 3.2 의 here-string 은 임시 파일을 쓴다 — TMPDIR 에 쓸 수 없으면 리다이렉트가 rc 1 로
 # 실패해 assert_not_grep 이 통과로 읽힌다. 그 환경에서는 mktemp 를 쓰는 테스트 대부분이 먼저 죽는다.
 assert_grep() {      # assert_grep <text> <ERE> <msg>
@@ -105,13 +105,6 @@ field() {
     i > 0 && substr($0, 1, i-1) == k {
       v = substr($0, i+1); sub(/^[[:space:]]+/, "", v); print v; exit
     }' <<< "$2"
-}
-
-# field_line <key> <text> → 그 키의 **줄 전체**. 값만 내는 field 와 이름을 나눠 두 뜻이 한 이름에 겹치지 않게 한다.
-field_line() {
-  awk -v k="$1" '
-    { i = index($0, ":") }
-    i > 0 && substr($0, 1, i-1) == k { print; exit }' <<< "$2"
 }
 
 finish() {

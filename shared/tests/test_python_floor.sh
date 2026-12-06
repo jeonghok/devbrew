@@ -469,6 +469,9 @@ REQ_COPIES="$(for hj in $HOOKS_JSONS; do
 assert_eq "$COPY_FILES" "$REQ_COPIES" "B/AC11: 있는 사본 집합 = hooks.json 이 해석기를 부르는 플러그인 집합 (남는 사본도 빠진 사본도 없다)"
 [ "$COPY_FILES" = "$REQ_COPIES" ] || { printf '      있는데 불필요(왼쪽) · 필요한데 없음(오른쪽):\n'
   comm -3 <(printf '%s\n' "$COPY_FILES") <(printf '%s\n' "$REQ_COPIES") | sed 's/^/        /'; }
+# 물리 사본을 요구한 이유는 설계(2026-09-21-python-floor-and-uv-design.md) C9 — 감사기
+# containment 가 링크를 shared/ 로 풀어 거짓 gap 을 냈다 — 였다. 그 감사기는 PR #403 에서
+# plugin-audit 과 함께 사라졌고, 지금은 AC11 의 계약(copy-of 물리 사본)으로만 남는다.
 n_copy=0
 for c in $(printf '%s\n%s\n' "$COPY_FILES" "$REQ_COPIES" | sort -u); do
   n_copy=$((n_copy+1))
