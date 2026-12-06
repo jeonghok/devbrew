@@ -2,7 +2,7 @@
 # guards: plugins/spec-distill/**
 #
 # seed `@경로` 핸드오프 — framing 게이트(이어 가는 게이트 · 기타 칸 `/new` 후 → `/spec-distill:context-build @<seed 경로>`) ·
-# 공유 계약의 권장/차선 핸드오프 · context-build `## 진입 단계` 2 · 옛 호출 모양 부재 · 이름 가드 공백 거부.
+# 공유 계약의 이어 가는 게이트 · 기타 칸 「/new 후」 · context-build `## 진입 단계` 2 · 옛 호출 모양 부재 · 이름 가드 공백 거부.
 #
 # 정본 `references/proceed-gate.md` 에 대한 단언은 **정본 자체**를 대상으로 한다 — 채택자
 # presence 코퍼스에 정본을 넣는 것이 아니다(그 코퍼스 규칙은 test_proceed_gate_adopters.sh 에 있다).
@@ -88,7 +88,7 @@ for _f in "${PI_MUST[@]}"; do
   assert_file_grep "$_f" '「풀린 입력」' "§3(양성 짝): ${_f#"$ROOT"/} 가 「풀린 입력」을 말한다"
 done
 
-# ── framing 게이트: 옵션 표 · 호출 모양 · 두 가드 ──────────────────────────
+# ── framing 게이트: 이어 가는 게이트 · 호출 모양 · 두 가드(옛 옵션 표 부재) ──────────────────────────
 call="$(block '^### 호출 모양' '^##' "$SK")"
 cf="$(printf '%s\n' "$call" | flat)"
 # 호출 모양 절의 꼴은 이어 가는 게이트 하나다 — 압축 꼴의 선택지 넷 표(①–④ 행)와 「/compact 후」 행은 없다.
@@ -100,7 +100,7 @@ assert_not_contains "$cf" '압축 게이트' "AC4: 호출 모양 절에 지운 �
 assert_not_contains "$cf" '/compact' "AC1: 호출 모양 절에 /compact 가 없다 (양성 짝: 위 이어서 단언)"
 assert_not_contains "$cf" '바로 진행' "AC1: 호출 모양 절에 「바로 진행」 행이 없다 (양성 짝: 위 이어서 단언)"
 assert_contains "$cf" '기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면' "AC8(양성): 기타 칸 「/new 후」 갈래가 남는다"
-assert_contains "$cf" '맥락 압축을 뜻하는 말을 적으면 불분명한 말로 보고 다시 묻는다.' "AC9: 의도 맞추기 기타 칸도 맥락 압축을 뜻하는 말은 다시 묻는다"
+assert_contains "$cf" '맥락 압축을 뜻하는 말을 적으면 불분명한 말로 보고 다시 묻는다.' "Review Focus 1: 의도 맞추기 기타 칸도 맥락 압축을 뜻하는 말은 다시 묻는다"
 assert_contains "$cf" '`/spec-distill:context-build @<seed 경로>`' "AC1(양성): 다음 세션 줄이 남는다"
 assert_contains "$cf" '`<seed 경로>` 는 `$SEED` 의 실제 값' "AC2: 자리표를 실제 값으로 치환하라는 지시"
 assert_contains "$cf" '`/new` 뒤 같은 줄에' "AC2: /new 뒤 같은 줄에 붙이지 말라는 안내"
@@ -119,23 +119,23 @@ CONT_SK="$(awk 'BEGIN{RS=""} index($0,"**제안이 없으면 — 이어 가는 �
 for n in '「이어서 컨텍스트 쌓기 (권장)」(얻음:' ' · 「수정 필요」(얻음:' ' · 「멈춤」(얻음:' '「수정 필요」 를 고르면 압축을 다시 깎고 이 게이트로 돌아온다' \
          '리뷰 라운드를 다시 열면 그 전에 원장 열기(`ledger-open`)를 먼저 다시 돈다' '「멈춤」 을 고르면 seed 와 audit 을 남기고 종료한다' \
          '컨텍스트 쌓기가 문서보다 이 대화에 기대 돌 수 있다'; do
-  assert_contains "$CONT_SK" "$n" "AC3: 이어 가는 게이트 문단 — $n"
+  assert_contains "$CONT_SK" "$n" "AC4: 이어 가는 게이트 문단 — $n"
 done
 assert_eq "$(printf '%s' "$CONT_SK" | grep -oF '(권장)' | wc -l | tr -d ' ')" "1" "AC4: 이어 가는 게이트 문단의 권장은 「이어서」 하나"
 for n in '표 ③' '표 ④' '자동 압축'; do
-  assert_not_contains "$CONT_SK" "$n" "AC3: 이어 가는 게이트 문단에 옛 말이 없다 — $n (양성 짝: 위 단언)"
+  assert_not_contains "$CONT_SK" "$n" "AC4: 이어 가는 게이트 문단에 옛 말이 없다 — $n (양성 짝: 위 단언)"
 done
 # 둘째 질문이 떠도 이어 가는 게이트다 — 첫 이름은 「이어서 다음 단계로 (권장)」 이고 이어서를 고르면 같은 턴에 고른 단계를 부른다.
 SEC_SK="$(awk 'BEGIN{RS=""} index($0,"**다른 다음 단계(둘째 질문).**")==1{print; exit}' "$SK" | flat)"
-[ -n "$SEC_SK" ] && ok "AC3(양성): intent-sync 둘째 질문 문단을 읽었다" || no "AC3(양성): intent-sync 둘째 질문 문단이 없다 — 아래 단언이 공허하다"
+[ -n "$SEC_SK" ] && ok "AC4(양성): intent-sync 둘째 질문 문단을 읽었다" || no "AC4(양성): intent-sync 둘째 질문 문단이 없다 — 아래 단언이 공허하다"
 for n in '둘째 질문이 떠도 선택지는 셋이고 첫 이름은 「이어서 다음 단계로 (권장)」 이다' '「이어서」 를 고르면 handoff 직전 커밋 뒤 같은 턴에 고른 단계를 부른다' \
          '다음 단계가 문서보다 이 대화에 기대 돌 수 있다'; do
-  assert_contains "$SEC_SK" "$n" "AC3: 둘째 질문 — $n"
+  assert_contains "$SEC_SK" "$n" "AC4: 둘째 질문 — $n"
 done
 SKF="$(cat "$SK")"
-assert_not_contains "$SKF" '압축 게이트' "AC3: intent-sync 에 지운 「압축 게이트」 가 없다 (양성 짝: 위 둘째 질문 단언)"
+assert_not_contains "$SKF" '압축 게이트' "AC2 · AC4: intent-sync 에 지운 「압축 게이트」 가 없다 (양성 짝: 위 둘째 질문 단언)"
 assert_not_contains "$SKF" '/compact' "AC1: intent-sync 에 /compact 가 없다 (양성 짝: 위 이어서 · 둘째 질문 단언)"
-assert_not_contains "$SKF" '네 옵션' "AC3: intent-sync 에 지운 「네 옵션」 이 없다 (양성 짝: 위 선택지 셋 단언)"
+assert_not_contains "$SKF" '네 옵션' "AC2 · AC4: intent-sync 에 지운 「네 옵션」 이 없다 (양성 짝: 위 선택지 셋 단언)"
 
 assert_contains "$(cat "$SK")" '4. 진행 게이트에서 「이어서 컨텍스트 쌓기」(둘째 질문이 뜨면 「이어서 다음 단계로」) 나 기타 칸 「/new 후」 를 고르면 **handoff 직전** 커밋 1회' "워크트리 절차: 이어 가는 게이트의 선택도 handoff 직전 커밋"
 assert_not_contains "$(cat "$SK")" '「이어서 컨텍스트 쌓기」 나 ①/② 를 고르면' "워크트리 절차: 옛 ①/② 문장이 없다 (양성 짝: 위 단언)"
@@ -149,9 +149,9 @@ done
 [ -n "$pol" ] && ok "§1(양성): polite stop 불릿을 읽었다" || no "§1(양성): polite stop 불릿이 없다 — 아래 단언이 공허하다"
 assert_contains "$pol" '두 줄 명령을 노출하지 않고 설명만 하고 끝내는 것' "§1: 핸드오프 옵션의 polite stop 정의"
 assert_contains "$pol" '컨텍스트 쌓기를 부르지 않고 설명만 하고 끝내는 것' "이어 가는 게이트: polite stop = 컨텍스트 쌓기를 부르지 않고 설명만"
-assert_not_contains "$gb" 'cross-compact' "AC3: 가드 2 의 옛 이름이 없다 (양성 짝: 위 정지 가드 단언)"
-assert_not_contains "$gb" '①/②' "AC3: 두 가드에 지운 ①/② 가 없다 (양성 짝: 위 정지 가드 · polite stop 단언)"
-assert_not_contains "$gb" '압축 게이트' "AC3: 두 가드에 지운 압축 게이트가 없다 (양성 짝: 위 정지 가드 단언)"
+assert_not_contains "$gb" 'cross-compact' "AC8: 가드 2 의 옛 이름이 없다 (양성 짝: 위 정지 가드 단언)"
+assert_not_contains "$gb" '①/②' "AC8: 두 가드에 지운 ①/② 가 없다 (양성 짝: 위 정지 가드 · polite stop 단언)"
+assert_not_contains "$gb" '압축 게이트' "AC8: 두 가드에 지운 압축 게이트가 없다 (양성 짝: 위 정지 가드 단언)"
 assert_not_contains "$gb" '다음 단계로 가지 않는 것은' "§1: 옛 polite stop 문면이 남지 않았다"
 
 # ── 이름 가드: 공백 거부 — 문구가 아니라 case 패턴을 실제로 돌려 잰다 ──────
@@ -208,7 +208,7 @@ for n in '「수정 필요」는 ③ 과 같은 후속 갈래로' '압축 게이
          '압축 게이트의 옵션은 넷이고 순서가 고정이다(' '지휘 세션이 끊기 좋은 자리에서 따로 권한다'; do
   assert_not_contains "$STEPB_F" "$n" "지휘자 수리 1: 정본 Step B 에 지운 압축 꼴 문장이 없다 — $n"
 done
-# 이어 가는 게이트 — 정본 Step B 의 선택지 셋 문단 · 실패 갈래 · 기타 칸 「여기서 계속」 읽기
+# 이어 가는 게이트 — 정본 Step B 의 선택지 셋 문단 · 실패 갈래
 for n in '**이어 가는 게이트 — 선택지 셋.**' '부르지 않고 사유 한 줄'; do
   assert_contains "$STEPB_F" "$n" "이어 가는 게이트: 정본 Step B — $n"
 done

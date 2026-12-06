@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Spec B AC1 지원 (V1 보완) — context-build → reviewing-brief 진입 + Step B 실기.
-# 기존 종료 조건·Step A 게이트·B-2 4옵션 구조가 **불변**임을 함께 잠근다(회귀 방지).
+# 기존 종료 조건·Step A 게이트·B-2 3옵션 구조(이어 가는 게이트)가 **불변**임을 함께 잠근다(회귀 방지).
 # Fix round 2: fence-aware scoping — Task 7(test_reviewing_brief_skill.sh)의 scoped_window()/
 # fence() 관용구를 재사용한다. 느슨한(anywhere-in-window) substring 체크만으로는 "펜스 밖 프로즈
 # mention"·"주석 처리된 데코이 펜스"·"펜스 안이지만 무관한 첫 줄"로 satisfiable하다는 것이
@@ -217,7 +217,6 @@ WB2="$(window '^#### B-2')"
 grep -qF 'AskUserQuestion' <<<"$WB2" && ok "B-2 게이트 보존" || no "B-2 게이트 손실"
 n_opt="$(grep -cE '^\s*\{label:' <<<"$WB2" || true)"
 [[ "$n_opt" == "3" ]] && ok "B-2 3옵션 구조 (이어 가는 게이트, ${n_opt})" || no "B-2 옵션이 ${n_opt} 개 (구조 변경 — 선택지는 확정하고 이어서 · 확정 목록 수정 · brief만 종료 셋)"
-[[ "$n_opt" == "4" ]] && no "B-2 에 옛 4옵션 꼴(압축 게이트)이 남았다" || ok "B-2 에 옛 4옵션 꼴이 없다 (양성 짝: 위 3옵션 단언)"
 for tok in 'degrade'; do
   grep -qF "$tok" <<<"$WB2" && ok "B-2 절에 '$tok' 이 있다 (느슨한 substring, defense-in-depth)" || no "B-2에 '$tok' 부재"
 done

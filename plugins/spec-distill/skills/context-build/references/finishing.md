@@ -550,7 +550,7 @@ AskUserQuestion({
 **규약의 거처.** `superpowers:brainstorming`은 spec-distill을 모르고 brief frontmatter를
 읽지 않습니다 — 전달은 순수 프로즈 경로입니다. 그래서 재결정 규약은 brief 파일이
 아니라 **다음 세션 줄**(brainstorming 을 부르는 호출 프롬프트)이 가리키는 지시 파일(`${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md`)에 싣습니다. brief는 순수 데이터(`source`/`status`/
-`evidence`)만 나릅니다. 「확정하고 이어서 …」 와 기타 칸 「/new 후」 는 같은 줄을 씁니다.
+`evidence`)만 나릅니다. 하나짜리 brief 의 「확정하고 이어서 …」 와 기타 칸 「/new 후」 는 같은 줄을 씁니다.
 
 **확정 반영 절차 (「확정하고 이어서 …」 · 「/new 후」 공통).** `provisional` → `confirmed` 전이와 함께, Step A가 confirmed
 0건일 때 넣었던 sentinel 한 줄(`# confirmed 0건 — 사용자가 전부 잠정으로 판단`)이 남아 있으면
@@ -677,6 +677,6 @@ fi
   모든 경로는 (a) 위 proceed 게이트(선택지 셋)를 거치거나, (b) superpowers 가 없을 때의 B-1 끝 질문
   (선택지 셋)을 거친다 — 질문 없는 **silent 종료 금지**.
 - **명령 노출 뒤 조기 진행 금지**: 기타 칸 「/new 후」 의 정지 요건과 다음 턴 진입 조건은 B-3 의 「하나짜리 일 — 기타 칸」 불릿에 인라인으로
-  있습니다. 이 가드는 하나짜리 brief 와 「나눈 일 — 기타 칸」 의 「/new 후」 에 선다 — 「이어서」 는 명령을 노출하지 않는다. 예외는 없습니다.
+  있습니다. 이 가드는 기타 칸 「/new 후」 두 자리(하나짜리 일 · 나눈 일)에 선다 — 「이어서」 는 명령을 노출하지 않는다. 예외는 없습니다.
 
 이 stage는 brief까지로 종료됩니다. handoff를 *강제하지 않습니다*.
