@@ -31,27 +31,27 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 의존: E2
 - 브랜치: feature/choice-basis-shape
 - 묶음: E3.md
-- 경로 예약: shared/style/plain-language.md, shared/docreview/scripts/docreview_ask.py, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/agents/relay-checker.md, plugins/spec-distill/skills/, plugins/quality-gates/skills/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json
+- 경로 예약: shared/style/plain-language.md, shared/docreview/scripts/docreview_ask.py, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/agents/relay-checker.md, plugins/spec-distill/skills/, plugins/quality-gates/skills/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/plugin-audit/CHANGELOG.md, plugins/plugin-audit/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
 
 ### E4 — 원문 그대로 보이기와 화면 글 줄이기
 - 의도: 화면에는 결정에 필요한 것만 정리해 보이고 원문과 기록은 파일에 두게 한다
 - 범위: 한다: 옛 모델용 지침을 짚는 네이티브 점검을 skill 폴더에 먼저 돌려 보기, 「그대로 보인다 · 요약 금지 · 하나도 빼지 않는다」 류 지시 307곳에서 남길 것의 기준(사용자의 말을 기록 파일에 남기는 것 · 스크립트가 글자로 읽는 줄 · 꼭 드러내야 하는 짧은 알림)을 설계에 적고 그 기준대로 걷기, 같은 글을 두 번 내라는 지시 · 분량에 상한이 없다는 문장 · 화면과 상태 파일이 같은 꼴인 자리 · 화면을 agent 사이의 통로로 쓰는 자리 고치기, 네이티브 Claude Code 와 겹치는 규칙 대조하기, 리뷰어 역할 파일의 문장은 따로 갈라 승인받고 보안 리뷰 거치기 / 안 한다: 사용자의 말을 기록 파일에 남기는 것 · 스크립트가 글자로 읽는 줄 · 레포 규칙이 꼭 드러내라고 정한 짧은 알림 걷기, 걷어낸 자리에 새 장치나 표를 넣어 모델의 말을 잡기
-- 의존: E1
+- 의존: E1, E2
 - 브랜치: feature/screen-text-reduce
 - 묶음: E4.md
-- 경로 예약: shared/style/plain-language.md, shared/docreview/references/, plugins/spec-distill/skills/, plugins/quality-gates/skills/, plugins/plugin-audit/skills/, plugins/project-init/skills/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/templates/, plugins/quality-gates/agents/, plugins/quality-gates/references/, plugins/plugin-audit/agents/, shared/tests/, plugins/spec-distill/tests/, plugins/quality-gates/tests/, plugins/plugin-audit/tests/, plugins/project-init/tests/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/plugin-audit/CHANGELOG.md, plugins/plugin-audit/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
+- 경로 예약: shared/style/plain-language.md, shared/docreview/references/, plugins/spec-distill/skills/, plugins/quality-gates/skills/, plugins/plugin-audit/skills/, plugins/project-init/skills/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/templates/, plugins/quality-gates/agents/, plugins/quality-gates/references/, plugins/plugin-audit/agents/, shared/tests/, plugins/spec-distill/tests/, plugins/quality-gates/tests/, plugins/plugin-audit/tests/, plugins/project-init/tests/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/plugin-audit/CHANGELOG.md, plugins/plugin-audit/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json, plugins/spec-distill/README.md, docs/removed-tests.md, plugins/spec-distill/scripts/
 
 ### E5 — 정리된 글
-- 의도: 사람에게 보이는 글과 사람이 검토하는 파일(seed · brief)이 산문보다 정리된 글로 쓰이게 한다
-- 범위: 한다: 공통 지침에 정리된 글 문장 넣기(이유를 설명하는 자리는 문장으로 잇는다 포함), seed 가 제목과 목록을 받게 문법 열기(seed 검사 · 출처 판정 · 편집 화면 · 본문 읽기와 그 테스트), seed · brief 를 쓰는 지침과 템플릿 고치기 / 안 한다: 어떤 칸이 있어야 한다는 검사 두기, seed 밖에서 스크립트가 글자로 읽는 것 바꾸기
+- 의도: 사람에게 보이는 글이 산문보다 정리된 글로 쓰이게 한다
+- 범위: 한다: 공통 지침에 정리된 글 문장 넣기(이유를 설명하는 자리는 문장으로 잇는다 포함), seed 의 「다시 검증할 것」 문단을 한 줄에 한 항목으로 쓰게 지침과 템플릿 고치기 / 안 한다: 어떤 칸이 있어야 한다는 검사 두기, seed 문법 열기와 seed 스크립트 고치기, brief 를 쓰는 지침과 템플릿 고치기, 스크립트가 글자로 읽는 것 바꾸기
 - 의존: E1
 - 브랜치: feature/structured-text-guideline
 - 묶음: E5.md
-- 경로 예약: shared/style/plain-language.md, plugins/spec-distill/scripts/check_seed.py, plugins/spec-distill/scripts/seed_body.py, plugins/spec-distill/scripts/seed_provenance.py, plugins/spec-distill/scripts/seed_edit_screen.py, plugins/spec-distill/scripts/build_seed_inline_blob.py, plugins/spec-distill/templates/, plugins/spec-distill/skills/intent-sync/, plugins/spec-distill/skills/context-build/, plugins/spec-distill/references/compression.md, plugins/spec-distill/tests/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json
+- 경로 예약: shared/style/plain-language.md, plugins/spec-distill/scripts/check_seed.py, plugins/spec-distill/scripts/seed_body.py, plugins/spec-distill/scripts/seed_provenance.py, plugins/spec-distill/scripts/seed_edit_screen.py, plugins/spec-distill/scripts/build_seed_inline_blob.py, plugins/spec-distill/templates/, plugins/spec-distill/skills/intent-sync/, plugins/spec-distill/skills/context-build/, plugins/spec-distill/references/compression.md, plugins/spec-distill/tests/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/plugin-audit/CHANGELOG.md, plugins/plugin-audit/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
 
 ### E6 — 표준 용어
 - 의도: 규칙 문서와 화면 글이 지어낸 말 대신 공식 이름이나 업계에서 통하는 이름을 쓰게 한다
-- 범위: 한다: 공통 지침에 표준 용어 기준을 지침 문장으로 적기, 지금 레포 글과 플러그인이 다른 레포에서 사용자에게 내는 글(스크립트가 화면에 내는 줄 포함)의 지어낸 낱말을 그 기준대로 한 번 바꾸기 — 표준 이름이 없는 낱말(원장 · 공시 · 기계 상태 · 냉독 등)은 설계에서 바꿀 말을 보이고 사용자가 확인한다, 장단점을 장단점(또는 트레이드오프)으로 부르기 / 안 한다: 낱말집 · 용어집 · 낱말 표를 플러그인에 두어 모델의 말을 잡기, 용어를 강제하는 검사 만들기, 스크립트가 글자로 읽는 선택지 이름과 기록 줄 바꾸기
+- 범위: 한다: 공통 지침에 표준 용어 기준을 지침 문장으로 적기, 지금 레포 글과 플러그인이 다른 레포에서 사용자에게 내는 글(스크립트가 화면에 내는 줄 포함)의 지어낸 낱말을 그 기준대로 한 번 바꾸기 — 표준 이름이 없는 낱말(원장 · 공시 · 기계 상태 · 냉독 등)은 설계에서 바꿀 말을 보이고 사용자가 확인한다, 장단점을 장단점(또는 트레이드오프)으로 부르기, 있는 레포 규칙 가운데 네이티브 Claude Code 와 겹치는 것 찾기(E4 가 넘긴 일) / 안 한다: 낱말집 · 용어집 · 낱말 표를 플러그인에 두어 모델의 말을 잡기, 용어를 강제하는 검사 만들기, 스크립트가 글자로 읽는 선택지 이름과 기록 줄 바꾸기
 - 의존: E2, E3, E4, E5
 - 브랜치: feature/standard-terms
 - 묶음: E6.md
@@ -84,6 +84,25 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
   - 「승인 (권장)」
   - 「우려되는 부분은 미리 표로 만들거나 장치를 통해 간다는건 아니지? 표준 용어 같은 부분 설명이 그런거 같아서 다른곳도 그렇」
   - 「1, 내말은 낫말집이나 그런거로 모델 동작을 잡는거냐 이말이야」
+
+### 2026-12-03 · E3 · E5 경로 예약에 판 올림 파일을 더한다 — 공통 지침 원본 파일을 플러그인 넷이 링크로 싣는다(#368)
+- 바뀜: 바뀐 에픽 E3 · E5 「이대로 다시 나눈다 (권장)」
+- 원문:
+  - 「이대로 다시 나눈다 (권장)」
+
+### 2026-12-05 · E4 경로 예약에 파일 셋 · 의존에 E2 를 더하고, E4 가 넘긴 일(네이티브와 겹치는 규칙 찾기)을 E6 범위에 더한다 — E4 설계 승인 뒤
+- 바뀜: 바뀐 에픽 E4 · E6 「이대로 다시 나눈다 (권장)」
+- 원문:
+  - 「이대로 다시 나눈다 (권장)」
+
+### 2026-12-05 · E5 의 의도 · 범위 · 넘기는 것을 화면 글 지침으로 좁히고 공통 목표 줄을 사람에게 보이는 글로 좁힌다 — seed 문법 열기 · brief 지침과 E4 가 넘긴 일(스크립트가 짓는 화면 글의 길이와 꼴)은 하지 않는다(E5 설계 승인 뒤)
+- 바뀜: 바뀐 에픽 E5 「이대로 다시 나눈다 (권장)」 · 「내가 읽기 보다는 에이전트 입장에서 어떨지 봐줘」 · 「그래 그러자」 · 「고친다 — 로드맵 목표와 기록도 고친다 (권장)」 · 「고친다 — 하지 않는 일로 적는다 (권장)」
+- 원문:
+  - 「이대로 다시 나눈다 (권장)」
+  - 「내가 읽기 보다는 에이전트 입장에서 어떨지 봐줘」
+  - 「그래 그러자」
+  - 「고친다 — 로드맵 목표와 기록도 고친다 (권장)」
+  - 「고친다 — 하지 않는 일로 적는다 (권장)」
 
 ## 위험 번호표
 

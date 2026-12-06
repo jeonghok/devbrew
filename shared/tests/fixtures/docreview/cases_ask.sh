@@ -5,11 +5,82 @@
 status_of() { PYTHONPATH="$SCRIPTS" python3 -c 'import sys, docreview_state as S
 st = S.load_state(sys.argv[1]); print(S.status_line(S.gate_summary(st)))' "$1"; }
 
+# 순수 함수 케이스 여섯의 python — 케이스 이름이 함수 이름이다. 인자: <출력 폴더> → 여섯을 이름마다 파일 하나로,
+# - <이름> → 그 케이스만 표준 출력으로. 한 케이스의 예외는 그 케이스 출력에만 traceback 으로 적고 다음으로 간다.
+_ASK_UNITS_PY='
+import contextlib, io, os, sys, traceback
+
+
+def case_ask_short_warn_line_unit():
+    from docreview_ask import short_warn_line
+    print(short_warn_line([("codex 리뷰 없음", "a"), (None, "b"), ("보류한 지적", "c"), ("보류한 지적", "d"), (None, "e")]))
+    print(repr(short_warn_line([])))
+
+
+def case_ask_unknown_warn_counted():
+    import docreview_state as S, docreview_ask as A
+    e = S._warn_entries(["표에 없는 경고 하나", "codex 없음 — 모델 다양성 0 (exit_nonzero)"])
+    print(e[0]); print(A.short_warn_line(e))
+
+
+def case_ask_warn_gloss_short_names_total():
+    import docreview_state as S
+    print(all(len(r) == 4 and isinstance(r[3], str) and 0 < len(r[3]) <= 14 for r in S.WARN_GLOSS))
+
+
+def case_ask_plain_warns_unchanged():
+    import docreview_state as S
+    w = ["codex 없음 — 모델 다양성 0 (exit_nonzero)", "셀 수 없음: layer2 — block missing", "표에 없는 경고", "보류: a", "보류: a"]
+    print(S._plain_warns(w) == [l for _, l in S._warn_entries(w)], len(S._plain_warns(w)))
+
+
+def case_ask_display_path():
+    from docreview_ask import display_path as p
+    print(p("/w/repo/.claude/x.md", "/w/repo", "/h")); print(p("/h/a/x.md", "/w/repo", "/h")); print(p("/o/x.md", "/w/repo", "/h"))
+    print(p("/w/repository/x.md", "/w/repo", "/h"))
+
+
+def case_ask_originals_block_unit():
+    import docreview_ask as A
+    print(A.originals_block([{"id": "a#r1.1", "summary": "요약 하나", "if_unfixed": None, "replacement": "줄 하나\n줄 둘",
+                              "evidence": None, "anchor": "#2-goals"}]))
+    print(A.originals_block([]))
+    t = A.gate_file_text(2, "게이트", "원문")
+    print(repr(t))
+    print(repr(A.keep_originals(t)), repr(A.keep_originals(t + "\n## 다른 채널의 경고\nx\n")), repr(A.keep_originals("# 다른 글\n")))
+
+
+UNITS = {n: f for n, f in list(globals().items()) if n.startswith("case_")}
+for name in (sys.argv[2:] if sys.argv[1] == "-" else sorted(UNITS)):
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            UNITS[name]()
+    except BaseException:
+        buf.write(traceback.format_exc())
+    if sys.argv[1] == "-":
+        sys.stdout.write(buf.getvalue())
+    else:
+        with open(os.path.join(sys.argv[1], name), "w", encoding="utf-8") as fh:
+            fh.write(buf.getvalue())
+'
+_ASK_UNITS=""; _ASK_UNITS_TRIED=""   # ask_units_ready 가 정한다 — 여섯 출력 폴더(비면 케이스마다 python 을 부른다)
+ask_units_ready() {   # 부모 셸에서(케이스 첫 줄) — 처음 한 번만 python 하나로 여섯 출력을 $_R1_TEMPLATES_OWN/askunits 에 쓴다(finish 가 지운다). 종료 코드는 늘 0
+  if [ -n "$_ASK_UNITS_TRIED" ]; then return 0; fi
+  _ASK_UNITS_TRIED=1
+  if [ -z "$_R1_TEMPLATES_OWN" ]; then return 0; fi
+  if mkdir "$_R1_TEMPLATES_OWN/askunits" && PYTHONPATH="$SCRIPTS" python3 -c "$_ASK_UNITS_PY" "$_R1_TEMPLATES_OWN/askunits"; then
+    _ASK_UNITS="$_R1_TEMPLATES_OWN/askunits"
+  else echo "[cases_ask.sh] 순수 함수 케이스 출력을 한 번에 짓지 못했다 — 케이스마다 python 을 부른다" >&2; fi
+  return 0
+}
+ask_unit() {   # ask_unit <케이스 이름> → 그 케이스의 표준 출력. 끝 개행은 부르는 쪽의 $( ) 가 뗀다
+  if [ -n "$_ASK_UNITS" ]; then cat "$_ASK_UNITS/$1"; else PYTHONPATH="$SCRIPTS" python3 -c "$_ASK_UNITS_PY" - "$1"; fi
+}
+
 case_ask_short_warn_line_unit() {
-  local got; got="$(PYTHONPATH="$SCRIPTS" python3 -c '
-from docreview_ask import short_warn_line
-print(short_warn_line([("codex 리뷰 없음", "a"), (None, "b"), ("보류한 지적", "c"), ("보류한 지적", "d"), (None, "e")]))
-print(repr(short_warn_line([])))')"
+  ask_units_ready
+  local got; got="$(ask_unit case_ask_short_warn_line_unit)"
   assert_eq "$got" "리뷰 경고 5개: codex 리뷰 없음 · 보류한 지적 ×2 · 그 밖 2개
 ''" "짧은 경고 줄: 처음 나온 순서 · 같은 이름은 ×k · 표에 없는 것은 그 밖 N개 · 없으면 빈 글"
 }
@@ -42,32 +113,49 @@ case_ask_status_unverified() {     # case_T46_critic_dead_twice_unverified 와 �
   rm -rf "$d"
 }
 case_ask_unknown_warn_counted() {
-  local got; got="$(PYTHONPATH="$SCRIPTS" python3 -c '
-import docreview_state as S, docreview_ask as A
-e = S._warn_entries(["표에 없는 경고 하나", "codex 없음 — 모델 다양성 0 (exit_nonzero)"])
-print(e[0]); print(A.short_warn_line(e))')"
+  ask_units_ready
+  local got; got="$(ask_unit case_ask_unknown_warn_counted)"
   assert_eq "$got" "(None, '표에 없는 경고 하나')
 리뷰 경고 2개: codex 리뷰 없음 · 그 밖 1개" "짧은 경고 줄: 표에 없는 원문도 센다(버리지 않는다)"
 }
 case_ask_warn_gloss_short_names_total() {
-  local got; got="$(PYTHONPATH="$SCRIPTS" python3 -c '
-import docreview_state as S
-print(all(len(r) == 4 and isinstance(r[3], str) and 0 < len(r[3]) <= 14 for r in S.WARN_GLOSS))')"
+  ask_units_ready
+  local got; got="$(ask_unit case_ask_warn_gloss_short_names_total)"
   assert_eq "$got" "True" "경고 표: 모든 행에 열네 글자 안의 짧은 이름이 있다(∀)"
 }
 case_ask_plain_warns_unchanged() {
-  local got; got="$(PYTHONPATH="$SCRIPTS" python3 -c '
-import docreview_state as S
-w = ["codex 없음 — 모델 다양성 0 (exit_nonzero)", "셀 수 없음: layer2 — block missing", "표에 없는 경고", "보류: a", "보류: a"]
-print(S._plain_warns(w) == [l for _, l in S._warn_entries(w)], len(S._plain_warns(w)))')"
+  ask_units_ready
+  local got; got="$(ask_unit case_ask_plain_warns_unchanged)"
   assert_eq "$got" "True 5" "경고 표: 쉬운 줄 목록은 그대로이고 같은 글자의 사건은 따로 센다"
 }
 
 # ── 질문 재료(`ask-material`) — 질문으로 뜨는 행마다 묶음 하나(설계 §3-1 · AC4) ─────────────────
 unset DEVBREW_DOCREVIEW_ASK_WIDTH   # 개발자 환경의 기준 길이가 케이스에 새지 않게 한다
 mat() { py docreview_state.py ask-material --state-dir "$1" "${@:2}"; }   # mat <state-dir> [플래그…]
-ask_prep_fields() {   # 정할 것 하나 + 고칠 곳 하나(critic-fields) · codex 실패 · 재비판 건너뜀 → state dir
+_ask_prep_build() {   # 정할 것 하나 + 고칠 곳 하나(critic-fields) · codex 실패 · 재비판 건너뜀 → state dir
   route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md" "$FX/critic-fields.txt" "$FX/codex-failed.yaml" --skip
+}
+_ASK_PREP_TPL=""; _ASK_PREP_ORIG=""   # ask_prep_template_on 이 정한다 — 템플릿 폴더 · 지었던 원래 폴더(원장 doc 이 가리키는 쪽)
+ask_prep_template_on() {   # 부모 셸에서 — 준비를 한 번 지어 $_R1_TEMPLATES_OWN/askprep 에 둔다(finish 가 지운다). 종료 코드는 늘 0
+  local o="" t=""
+  if [ -n "$_ASK_PREP_TPL" ]; then return 0; fi
+  if [ -n "$_R1_TEMPLATES_OWN" ] && t="$_R1_TEMPLATES_OWN/askprep" && o="$(_ask_prep_build)" \
+    && [ -n "$o" ] && [ -d "$o" ] && mkdir "$t" && cp -R "$o/." "$t/"; then
+    _ASK_PREP_TPL="$t"; _ASK_PREP_ORIG="$o"
+  else
+    if [ -n "$t" ]; then rm -rf "$t"; fi
+    echo "[cases_ask.sh] 질문 재료 준비 템플릿을 만들지 못했다 — 케이스마다 새로 짓는다" >&2
+  fi
+  if [ -n "$o" ]; then rm -rf "$o"; fi
+  return 0
+}
+ask_prep_fields() {   # → state dir(실패면 1). 템플릿이 있으면 케이스마다 새 사본 — 원장의 문서를 사본 안으로 다시 적는다
+  local n
+  if [ -z "$_ASK_PREP_TPL" ]; then _ask_prep_build; return; fi
+  n="$(mktemp -d -t docreview-XXXXXX)" || return 1
+  cp -R "$_ASK_PREP_TPL/." "$n/" || { rm -rf "$n"; return 1; }
+  python3 -c "$_R1_REWRITE" "$SCRIPTS" "$n" "$_ASK_PREP_ORIG" >/dev/null 2>&1 || { rm -rf "$n"; return 1; }
+  echo "$n"
 }
 
 case_ask_material_decide_bundle() {
@@ -326,24 +414,16 @@ print("gate-file" in sub.choices, "ask-material" in sub.choices)')"
   assert_not_contains "$(grep -n '^AC8_READ_ONLY=' "$REPO_ROOT/plugins/spec-distill/tests/test_ledger_wiring.sh")" "gate-file" "하위 명령: gate-file 은 읽기 전용 목록에 없다"
 }
 case_ask_display_path() {
-  local got; got="$(PYTHONPATH="$SCRIPTS" python3 -c '
-from docreview_ask import display_path as p
-print(p("/w/repo/.claude/x.md", "/w/repo", "/h")); print(p("/h/a/x.md", "/w/repo", "/h")); print(p("/o/x.md", "/w/repo", "/h"))
-print(p("/w/repository/x.md", "/w/repo", "/h"))')"
+  ask_units_ready
+  local got; got="$(ask_unit case_ask_display_path)"
   assert_eq "$got" ".claude/x.md
 ~/a/x.md
 /o/x.md
 /w/repository/x.md" "보이는 경로: 작업 폴더 아래면 상대, 홈 아래면 ~, 아니면 그대로(이름의 앞만 같은 폴더는 아래가 아니다)"
 }
 case_ask_originals_block_unit() {
-  local got; got="$(PYTHONPATH="$SCRIPTS" python3 -c '
-import docreview_ask as A
-print(A.originals_block([{"id": "a#r1.1", "summary": "요약 하나", "if_unfixed": None, "replacement": "줄 하나\n줄 둘",
-                          "evidence": None, "anchor": "#2-goals"}]))
-print(A.originals_block([]))
-t = A.gate_file_text(2, "게이트", "원문")
-print(repr(t))
-print(repr(A.keep_originals(t)), repr(A.keep_originals(t + "\n## 다른 채널의 경고\nx\n")), repr(A.keep_originals("# 다른 글\n")))')"
+  ask_units_ready
+  local got; got="$(ask_unit case_ask_originals_block_unit)"
   assert_eq "$got" "- 요약 하나 (a#r1.1)
   그대로 두면: (리뷰어가 안 적음)
   고치면: 줄 하나
@@ -353,4 +433,22 @@ print(repr(A.keep_originals(t)), repr(A.keep_originals(t + "\n## 다른 채널�
 없음 — 이 라운드에 판정을 지난 지적이 없다
 '# 리뷰 2라운드 — 게이트 전문\n\n## 지금 게이트 글\n게이트\n\n## 이 라운드의 지적 원문\n원문\n'
 '원문' '원문' None" "원문 구역: 칸마다 한 줄 · 없는 칸은 부재 표기 · 여러 줄은 들여 잇는다 · 파일 꼴 · 옛 구역을 그대로 읽어 낸다"
+}
+case_ask_prep_copy_isolated() {   # 질문 재료 준비 템플릿(case_r1_template_isolated 꼴): 사본 둘이 서로 · 템플릿과 갈리고 원장이 저마다 안을 가리킨다
+  local t="${_ASK_PREP_TPL:-}" o="${_ASK_PREP_ORIG:-}" a b n l
+  local L1="질문 재료 준비: 템플릿 길을 탔다" L2="질문 재료 준비: 한 사본에 쓴 것이 다른 사본 · 템플릿에 없다" \
+    L3="질문 재료 준비: 사본의 원장 문서는 그 사본 안이다" L4="질문 재료 준비: 사본의 어느 파일에도 템플릿 · 원본 폴더 경로가 없다"
+  if [ -z "$t" ] || [ -z "$o" ]; then   # 빈 값이면 아래 grep -rlF "" 가 공허하게 통과한다 — 먼저 가른다
+    no "$L1"; for l in "$L2" "$L3" "$L4"; do no "$l — 템플릿 길 없음"; done; return
+  fi
+  a="$(ask_prep_fields)"; b="$(ask_prep_fields)"
+  if [ -d "$a" ] && [ -d "$b" ] && ! [ "$a" -ef "$b" ] && ! [ "$a" -ef "$t" ] && ! [ "$b" -ef "$t" ]; then ok "$L1"; else no "$L1"; fi
+  gfile "$a" >/dev/null
+  assert_eq "$([ -f "$a/gate-r1.md" ] && echo a)$([ -e "$b/gate-r1.md" ] && echo b)$([ -e "$t/gate-r1.md" ] && echo t)" "a" "$L2"
+  n=""; case "$(ledger_doc "$a")" in "$a"/?*) n=a ;; esac; case "$(ledger_doc "$b")" in "$b"/?*) n="${n}b" ;; esac
+  assert_eq "$n" "ab" "$L3"
+  if [ -d "$a" ] && [ -d "$b" ]; then
+    assert_eq "$(grep -rlF "$t" "$a" "$b" | wc -l | tr -d ' ') $(grep -rlF "$o" "$a" "$b" | wc -l | tr -d ' ')" "0 0" "$L4"
+  else no "$L4 — 사본이 없다"; fi
+  for n in "$a" "$b"; do if [ -n "$n" ] && ! [ "$n" -ef "$t" ]; then rm -rf "$n"; fi; done
 }

@@ -198,11 +198,72 @@ class SessionDefault(Repo):
             self.assertIn("세션 번호를 얻지 못했다", out)
         self.assertEqual((self.marker().read_bytes(), L.mpath(self.w, RM).read_bytes()), before)
 
+    def test_empty_session_is_like_missing(self):
+        self.env()
+        rc, out = self.cli("claim", "--roadmap", RM, "--session", "")
+        self.assertEqual(rc, 3)
+        self.assertIn("세션 번호를 얻지 못했다", out)
+        self.assertFalse(self.marker().exists())
+        self.assertFalse(L.mpath(self.w, RM).exists())
+
+    def writer_calls(self):
+        return (
+            ("add", "--section", "자원", "--cells", "worktree · /x · A1 · 설계 · t"),
+            ("drop", "--section", "자원", "--where", "경로=/x"),
+            ("cleanup", "--path", str(self.w / "nothing")),
+            ("flush", "--epic", "A1", "--spec", str(self.w / "nothing.md")),
+            ("pr-refresh",),
+            ("pr-record", "--epic", "A1", "--pr", "1"),
+        )
+
+    def test_missing_session_covers_every_writer(self):
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        before = (self.marker().read_bytes(), L.mpath(self.w, RM).read_bytes())
+        self.env()
+        for cmd, *rest in self.writer_calls():
+            rc, out = self.cli(cmd, "--roadmap", RM, *rest)
+            self.assertEqual(rc, 3, cmd)
+            self.assertIn("세션 번호를 얻지 못했다", out, cmd)
+        self.assertEqual((self.marker().read_bytes(), L.mpath(self.w, RM).read_bytes()), before)
+
+    def test_resolver_english_line_is_not_shown(self):
+        self.env()
+        script = str(Path(L.__file__).resolve())
+        clean = {k: v for k, v in os.environ.items() if k not in self.ENV_KEYS}
+        for given in (None, ""):
+            args = [sys.executable, script, "--root", str(self.w), "claim", "--roadmap", RM]
+            if given is not None:
+                args += ["--session", given]
+            p = subprocess.run(args, capture_output=True, encoding="utf-8", env=clean)
+            self.assertEqual(p.returncode, 3, p.stderr)
+            self.assertIn("세션 번호를 얻지 못했다", p.stdout)
+            self.assertNotIn("session_id unresolved", p.stdout + p.stderr, repr(given))
+
     def test_explicit_session_wins(self):
         self.env(DEVBREW_SPEC_DISTILL_SESSION_ID="session-plan1-a")
         rc, _out = self.cli("claim", "--roadmap", RM, "--session", OTHER)
         self.assertEqual(rc, 0)
         self.assertEqual(self.marker().read_text(encoding="utf-8"), OTHER + "\n")
+
+
+class ReleaseThenClaim(Repo):
+    def marker(self):
+        return L.mpath(self.w, RM).parent / cs.MARKER
+
+    def test_released_marker_is_taken_without_question(self):
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        self.assertEqual(self.cli("release", "--roadmap", RM, "--session", SID)[0], 0)
+        rc, out = self.cli("claim", "--roadmap", RM, "--session", OTHER)
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.strip().splitlines()[-1], "acquired")
+        self.assertEqual(self.marker().read_bytes(), (OTHER + "\n").encode("utf-8"))
+
+    def test_unreleased_marker_is_five(self):
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        rc, out = self.cli("claim", "--roadmap", RM, "--session", OTHER)
+        self.assertEqual(rc, 5)
+        self.assertIn("다른 세션(session-aaaa1111)이 이 로드맵을 지휘하고 있다", out)
+        self.assertEqual(self.marker().read_bytes(), (SID + "\n").encode("utf-8"))
 
 
 class RetiredApproval(Repo):
@@ -264,6 +325,20 @@ class Roadmaps(Repo):
         rc, out = self.cli("roadmaps")
         self.assertEqual(rc, 0, out)
         return dict(l.split("\t") for l in out.strip().splitlines())
+
+    def cli_err(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = L.main(["--root", str(self.w), *args])
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_role_folder_roadmap_is_noted_on_stderr_only(self):   # b14 · Review Focus 4
+        rc0, out0, err0 = self.cli_err("roadmaps")
+        self.assertNotIn("역할 이름 폴더", err0)
+        self.put({"plan/roadmaps/leader/roadmap.md": roadmap(BLOCK)})
+        rc1, out1, err1 = self.cli_err("roadmaps")
+        self.assertEqual((rc1, out1), (rc0, out0))   # 표준 출력 · 종료 코드는 그 파일이 없을 때와 같다
+        self.assertIn("알림: 역할 이름 폴더(leader)의 로드맵은 목록에 싣지 않는다", err1)
 
     def assertUnchecked(self, row, why=None):
         """검사 불가 줄의 둘째 칸 = 「검사 불가 — <사유>」, 사유는 비지 않는다(why 를 주면 그 사유 그대로)."""
@@ -1118,6 +1193,34 @@ class PrRefresh(Repo):
 
     def rows(self):
         return cs.load(L.mpath(self.w, RM), RM)["PR"]
+
+    def test_pr_commands_carry_exit_3_reason(self):   # b1 1g — 상태 보고 3 의 사유를 pr-* 출력에 싣는다
+        from unittest import mock
+        notice = "[spec-distill] 알림: 상태 보고가 검사 불가(3)로 끝났다 — 번호 대조 검사 불가 — x · 형식 오류 y"
+        block = {"id": "A1", "kind": "bundle", "stage": "준비", "branch": "feature/a1", "branches": ["feature/a1"],
+                 "branch_states": []}
+        three = {"exit": 3, "blocks": [block], "unknown_reasons": ["번호 대조 검사 불가 — x"], "format_errors": ["형식 오류 y"]}
+        self.assertEqual(L.status_notice(three), [notice.split("알림: ", 1)[1]])
+        self.assertEqual(L.status_notice(dict(three, exit=0)), [])
+        self.assertEqual(L.status_notice({"exit": 3, "blocks": [block]}), ["상태 보고가 검사 불가(3)로 끝났다 — 이유 없음"])
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        self.answers["feature/a1"] = []
+        self.views[7] = gh_pr(7, "OPEN", OID1, False)
+        with mock.patch.object(L, "_status", return_value=three):
+            rc, out = self.refresh("--epic", "A1")
+            self.assertIn(notice, out)
+        with mock.patch.object(L, "_status", return_value=three), mock.patch.object(L, "_gh"), \
+                mock.patch.object(L, "_prs", return_value=[]):
+            rc, out = self.cli("pr-handoffs", "--roadmap", RM, "--epic", "A1")
+            self.assertIn(notice, out)
+        self.gh_origin()
+        with mock.patch.object(L, "_status", return_value=three), mock.patch.object(L.gh_repo, "pr_view", lambda c, n: gh_pr(n, "OPEN", OID1, False)):
+            rc, out = self.cli("pr-record", "--roadmap", RM, "--session", SID, "--epic", "A1", "--pr", "7")
+            self.assertIn(notice, out)
+        with mock.patch.object(L, "_status", return_value=dict(three, exit=0)):   # 종료 코드 0 인 보고에서는 그 줄이 없다
+            rc, out = self.refresh("--epic", "A1")
+            self.assertEqual(rc, 0, out)
+            self.assertNotIn("상태 보고가 검사 불가(3)", out)
 
     def test_all_prs_with_same_head_name_become_rows(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
@@ -2393,14 +2496,17 @@ class TeamRecords(Repo):   # R1 AC16
         self.assertEqual(notes.read_text(encoding="utf-8"), "---\ntype: note\n---\n\n## 지휘 기록\n\n- 메모 한 줄\n")
         self.assertTrue(out.startswith("적었다(커밋은 지휘자가) — %s: - 메모 한 줄" % notes), out)
 
-    def test_job_shaped_path_without_a_roadmap_file_is_old_format(self):   # 로드맵 파일이 없으면 team 인지 모른다
+    def test_team_job_path_without_roadmap_stops(self):   # 로드맵 파일이 없으면 team 인지 모르지만 설계문서에 쓰지도 않는다 — 옛 형식 로드맵(RM)만 있는 레포에서도 같다
         intent, design = team_tree(self)
         (self.w / str(intent.parent.parent.parent / TL.ROADMAP_FILE)).unlink()
-        before = intent.read_bytes()
+        self.assertTrue((self.w / RM).is_file())   # 양성 대조 — 옛 형식 로드맵은 있다
+        design.write_text("# 설계\n", encoding="utf-8")
+        before, before_intent = design.read_bytes(), intent.read_bytes()
         rc, out = self.cli("record", "--spec", str(design), "--line", "- 메모 한 줄")
-        self.assertEqual(rc, 0, out)
-        self.assertTrue(out.startswith("적었다(커밋은 지휘자가) — "), out)
-        self.assertEqual(intent.read_bytes(), before)
+        self.assertEqual(rc, 3, out)
+        self.assertIn("team 과제 폴더 꼴의 경로인데 그 팀의 로드맵", out)
+        self.assertEqual(design.read_bytes(), before)
+        self.assertEqual(intent.read_bytes(), before_intent)
 
     def test_intent_without_decision_section_is_uncheckable(self):
         intent, design = team_tree(self)
@@ -2510,6 +2616,18 @@ class UncountedBlock(Repo):   # Q18 — 「브랜치 없음」 과 「브랜치�
         self.assertIn("A2 의 단계를 세지 못해 브랜치를 읽지 못했다", out)
         self.assertEqual(self.calls, [])
         self.assertEqual(cs.load(L.mpath(self.w, RM), RM)["PR"], [])   # PR 캐시에 줄이 생기지 않았다
+
+    def test_reset_with_uncounted_blocks_keeps_cache(self):   # 비우지 않음이 정답인 관문 — gh 도 update 도 부르기 전에 멈춘다
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        L.update(self.w, RM, SID, lambda d: d["PR"].append(cs.no_pr_row("feature/a1", "2026-10-01 10:00", SID)))
+        before = L.mpath(self.w, RM).read_bytes()
+        rc, out = self.gh("pr-refresh", "--roadmap", RM, "--session", SID, "--reset")
+        self.assertEqual(rc, 3, out)
+        self.assertIn("세지 못한 블록이 있어 PR 캐시를 비우지 않았다", out)
+        self.assertIn(self.STOP_A1, out)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(L.mpath(self.w, RM).read_bytes(), before)   # 캐시 줄이 그대로
+        self.assertEqual([r["브랜치"] for r in cs.load(L.mpath(self.w, RM), RM)["PR"]], ["feature/a1"])
 
     def test_refresh_epic_stops_before_gh(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)

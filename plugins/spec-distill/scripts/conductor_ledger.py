@@ -34,7 +34,9 @@ from __future__ import annotations
 
 import argparse
 import collections
+import contextlib
 import datetime
+import io
 import json
 import os
 import re
@@ -60,7 +62,8 @@ import team_files  # noqa: E402
 import team_layout  # noqa: E402
 from roadmap_model import (APPROVAL_PREFIX, DEFAULT_REF, IMPL_PREFIX, RECORD_HEADING,  # noqa: E402
                            RULINGS_HEADING, FormatError, approval_date, blob_reader, field_list, find_roadmaps,
-                           frontmatter, parse_roadmap, section_lines, tree_entries)
+                           frontmatter, parse_roadmap, role_folder_entries, role_folder_notes, section_lines,
+                           tree_entries)
 from state_path import StateRootError, ensure_state_root, resolve_session_id, state_root  # noqa: E402
 
 DONE = ("머지됨", "끝남")
@@ -75,11 +78,12 @@ class Fail(Exception):
         self.rc = rc
 
 
-def session_or_fail(given):
-    """--session 을 받았으면 그대로, 아니면 이 세션의 번호. 얻지 못하면 기계 상태를 쓰기 전에 Fail(3)."""
-    if given is not None:
+def session_or_fail(given: Optional[str]) -> str:
+    """--session 을 비지 않은 글로 받았으면 그대로, 없거나 비면 이 세션의 번호. 얻지 못하면 기계 상태를 쓰기 전에 Fail(3)."""
+    if given:
         return given
-    sid = resolve_session_id(None)
+    with contextlib.redirect_stderr(io.StringIO()):   # 해결자의 영어 줄은 사람에게 내지 않는다
+        sid = resolve_session_id(None)
     if not sid:
         raise Fail(3, "세션 번호를 얻지 못했다 — --session 을 주거나 Claude Code 세션 안에서 부른다. 기계 상태를 쓰지 않았다")
     return sid
@@ -617,6 +621,23 @@ def _with_copy_branches(root, roadmap: str, blocks: list, warns: list) -> list:
     return blocks
 
 
+RESET_UNCOUNTED = "세지 못한 블록이 있어 PR 캐시를 비우지 않았다 — %s"
+STATUS_3 = "상태 보고가 검사 불가(3)로 끝났다 — %s"
+
+
+def status_notice(rep: dict) -> list:
+    """상태 보고의 종료 코드가 3 이면 그 사유를 한 줄로(없으면 「이유 없음」). 아니면 []."""
+    if rep.get("exit") != 3:
+        return []
+    why = [str(w) for w in list(rep.get("unknown_reasons") or []) + list(rep.get("format_errors") or [])]
+    return [STATUS_3 % (" · ".join(why) or "이유 없음")]
+
+
+def _print_status_notice(rep: dict) -> None:
+    for n in status_notice(rep):
+        print("[spec-distill] 알림: %s" % n)
+
+
 def _status_with_copies(root, roadmap: str) -> dict:
     """상태 계산 + 로드맵 사본이 더한 브랜치. 사본 경고는 여기서 보인다 — pr-refresh · pr-record 가 같은 해석을 쓴다."""
     report = _status(root, roadmap)
@@ -624,6 +645,7 @@ def _status_with_copies(root, roadmap: str) -> dict:
     report["blocks"] = _with_copy_branches(root, roadmap, report.get("blocks") or [], warns)
     for w in warns:
         print("[spec-distill] " + w)
+    _print_status_notice(report)
     return report
 
 
@@ -664,6 +686,9 @@ def _known_layout(meta: dict, roadmap: str) -> Optional[str]:
         raise Fail(3, UNKNOWN_LAYOUT % (roadmap, team_layout.LAYOUT_KEY, exc.value, " · ".join(team_layout.LAYOUTS)))
 
 
+NO_TEAM_ROADMAP = "%s 는 team 과제 폴더 꼴의 경로인데 그 팀의 로드맵 %s 가 없다 — 설계문서 본문에 쓰지 않았다"
+
+
 def team_intent(root, spec) -> Optional[Path]:
     """`spec` 경로가 `layout: team` 로드맵의 과제 폴더 안이면 그 과제 INTENT.md 의 경로, 아니면 None(Q17).
     과제 폴더 꼴이 아닌 경로는 해결자를 부르지 않는다(옛 형식의 기록은 전과 같다). 모르는 layout 값이면 Fail(3)."""
@@ -677,7 +702,7 @@ def team_intent(root, spec) -> Optional[Path]:
     team, job, _rest = hit
     roadmap = Path(root) / team.roadmap
     if not roadmap.is_file():
-        return None
+        raise Fail(3, NO_TEAM_ROADMAP % (rel, team.roadmap))
     if _known_layout(frontmatter(_read(roadmap)), team.roadmap) != team_layout.LAYOUT_TEAM:
         return None
     return Path(root) / team.intent(job)
@@ -755,7 +780,8 @@ def _key(row: dict) -> tuple:
 
 
 def _default_roadmaps(root, main: str) -> tuple:
-    """(로드맵 경로들, [(검사 불가 경로, 사유)]) — 기본 브랜치의 로드맵 폴더 목록과 blob 읽기로 find_roadmaps 를 부른다."""
+    """(로드맵 경로들, [(검사 불가 경로, 사유)], [알림]) — 기본 브랜치의 로드맵 폴더 목록과 blob 읽기로 find_roadmaps 를 부른다.
+    알림은 역할 이름 폴더에 둔 로드맵(목록에서 빠진다)."""
     folder = _roadmaps_dir(root)
     p = subprocess.run([GIT, "ls-tree", "-r", "-z", main, "--", folder], cwd=str(root), capture_output=True)
     if p.returncode:
@@ -765,11 +791,15 @@ def _default_roadmaps(root, main: str) -> tuple:
     def cat(sha):
         c = subprocess.run([GIT, "cat-file", "blob", sha], cwd=str(root), capture_output=True)
         return c.returncode, c.stdout
-    return find_roadmaps(list(entries), blob_reader(entries, cat, set()), folder)
+    roles = role_folder_entries(p.stdout, folder)
+    notes = role_folder_notes(list(roles), blob_reader(roles, cat, set()), folder)
+    return (*find_roadmaps(list(entries), blob_reader(entries, cat, set()), folder), notes)
 
 
 def c_roadmaps(root, a) -> int:
-    found_paths, unchecked = _default_roadmaps(root, _default_sha(root))
+    found_paths, unchecked, role_notes = _default_roadmaps(root, _default_sha(root))
+    for n in role_notes:
+        print("[spec-distill] 알림: %s" % n, file=sys.stderr)
     unchecked = dict(unchecked)
     found = 0
 
@@ -1657,7 +1687,9 @@ def c_live_agent(root, a) -> int:
 
 def c_pr_handoffs(root, a) -> int:
     _gh()  # gh 가 없으면 상태 계산보다 먼저 멈춘다
-    b = _counted_block(_status(root, a.roadmap), a.epic)
+    rep = _status(root, a.roadmap)
+    _print_status_notice(rep)
+    b = _counted_block(rep, a.epic)
     got = _prs(root, b, _epic_rows(root, a.roadmap))
     if not got:
         print("%s 브랜치 없음" % a.epic)
@@ -1734,6 +1766,8 @@ def c_pr_refresh(root, a) -> int:
     else:
         blocks = [b for b in report["blocks"] if b.get("stage") not in DONE]
     uncounted = [w for w in (uncounted_reason(b) for b in blocks) if w]   # 브랜치 목록이 비어 아래 고리가 건너뛴다 — 채운 뒤 3
+    if a.reset and uncounted:   # 세지 못한 블록의 브랜치 줄까지 비우게 된다 — gh 를 부르기 전 · update 전에 멈춘다
+        raise Fail(3, RESET_UNCOUNTED % " · ".join(uncounted))
     branches, epic_of = [], {}
     for b in blocks:
         for br in _branches_of(b):
