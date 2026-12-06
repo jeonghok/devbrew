@@ -301,7 +301,7 @@ S3W="$(awk '/^### Step 3 — reviewers$/{f=1;next} f&&/^### /{exit} f' "$SKILLF"
 P_RV='<Step 3 의 RV 절대 경로>'
 
 note "── skill_dispatch_paths"
-SEC_F="$(printf '%s\n' "$S3W" | awk '/^```$/{if(f){if(b ~ /quality-gates:security-reviewer/){printf "%s", b; exit}; f=0; b=""; next} f=1; next} f{b=b $0 "\n"}')"
+SEC_F="$(printf '%s\n' "$S3W" | awk '/^```[A-Za-z]/{if(!f){f=1; b=""; next}} /^```$/{if(f){if(b ~ /quality-gates:security-reviewer/){printf "%s", b; exit}; f=0; b=""; next} f=1; next} f{b=b $0 "\n"}')"
 [ -n "$SEC_F" ] && ok "보안 dispatch 펜스를 뽑았다" || no "보안 dispatch 펜스가 없다 — 아래가 공허하다"
 assert_contains "$SEC_F" '<intent_file>${INTENT_FILE}</intent_file>' "보안 dispatch: 의도 칸은 경로(intent_file)"
 assert_contains "$SEC_F" '<filtered_diff_file>${FILTERED_DIFF_FILE}</filtered_diff_file>' "보안 dispatch: diff 칸은 경로(filtered_diff_file)"
@@ -439,7 +439,7 @@ assert_contains "$out" "b1: ok" "맞은 묶음은 ok 로 보인다"
 
 note "── recritic_dispatch_paths"
 S35="$(awk '/^### Step 3\.5 /{f=1;next} f&&/^### /{exit} f' "$SKILLF")"
-REC_F="$(printf '%s\n' "$S35" | awk '/^```$/{if(f){if(b ~ /quality-gates:code-recritic/){printf "%s", b; exit}; f=0; b=""; next} f=1; next} f{b=b $0 "\n"}')"
+REC_F="$(printf '%s\n' "$S35" | awk '/^```[A-Za-z]/{if(!f){f=1; b=""; next}} /^```$/{if(f){if(b ~ /quality-gates:code-recritic/){printf "%s", b; exit}; f=0; b=""; next} f=1; next} f{b=b $0 "\n"}')"
 [ -n "$REC_F" ] && ok "재비판 dispatch 펜스를 뽑았다" || no "재비판 dispatch 펜스가 없다 — 아래가 공허하다"
 for s in scope findings diff intent; do
   U="$(printf '%s' "$s" | tr '[:lower:]' '[:upper:]')"

@@ -964,6 +964,10 @@ sys.path[0:1] = [os.path.dirname(os.path.abspath(target))]
 def run():
     spec = importlib.util.spec_from_file_location("dep_probe", target)
     m = importlib.util.module_from_spec(spec)
+    # `python3 <소비자>` 는 소비자를 `sys.modules["__main__"]` 에 올린 채 돈다. 안 올리면
+    # 소비자 본문의 `@dataclass` 가 `sys.modules[cls.__module__]` 을 None 으로 읽어 죽는다 —
+    # 형제 사본과 무관한 거짓 RED 다.
+    sys.modules["dep_probe"] = m
     spec.loader.exec_module(m)      # 여기서 `from <mod> import ...` 가 실제로 돈다
 
 def rel_to(root, path):
@@ -1078,6 +1082,13 @@ EOF
     # 소비자 자신의 디렉토리 **와** 그 소비자가 sys.path 에 얹는 디렉토리를 함께 편다.
     # 소비자 디렉토리만 펴면 형제 디렉토리를 얹는 소비자에게는 그 디렉토리가
     # 트리에 아예 없어 **정상 배포가 통째로 ImportError** 다.
+    # 소비자의 플러그인 서브트리(`plugins/<p>`)도 통째로 편다 — 설치본은 그 서브트리 전체라,
+    # import 때 `templates/` 같은 이웃 폴더를 읽는 소비자가 대역에서만 죽는 거짓 RED 를 막는다.
+    # sys.path 는 넓히지 않으므로 형제가 빠진 자리는 여전히 ImportError 다.
+    # 표지 파일로 가린다 — 앞 소비자의 `mkdir -p` 가 만든 빈 부모 폴더를 「폈다」로 읽지 않게.
+    proot="$(printf '%s' "$c" | cut -d/ -f1-2)"
+    [ -e "$SIM/$proot/.copyof-root" ] \
+      || { mkdir -p "$SIM/$proot"; cp -RL "$proot/." "$SIM/$proot/" 2>/dev/null; : > "$SIM/$proot/.copyof-root"; }
     while IFS= read -r sd; do
       [ -n "$sd" ] || continue
       d="$SIM/$sd"

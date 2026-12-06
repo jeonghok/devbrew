@@ -93,10 +93,20 @@ assert_contains "$BODY" '손 절차 파일은 지휘자를 부르지 않고 진�
 assert_contains "$BODY" 'subagent_type: "spec-distill:integration-reviewer"' "통합 리뷰어 dispatch 자리"
 assert_contains "$(sec '### 7. 옮김 대조')" 'subagent_type: "spec-distill:relay-checker"' "옮김 대조 dispatch 자리"
 for s in '### 6. 통합 리뷰어' '### 7. 옮김 대조'; do
-  assert_contains "$(sec "$s")" '`repo_defaults.py get review_model --roadmap <로드맵>`' "$s: 모델 칸은 해결자 get review_model 의 값"
-  assert_contains "$(sec "$s")" '3(설정을 읽지 못함)이면 그 사유 줄을 보이고' "$s: 해결자 rc 3 이면 사유 줄을 보인다"
+  # 모델 칸은 아래 펜스가 등급 모듈로 정한다 — 해결자 값을 쓰던 옛 산문(get 명령 · 「세션 모델로 가며」)이 남지 않는다.
+  # 양성 짝: 펜스의 두 칸 자리표와 설정을 읽지 못했을 때의 줄(펜스 꼴 전체는 shared/tests/test_model_tier_sites.sh 가 잰다).
+  assert_not_contains "$(sec "$s")" 'repo_defaults.py get' "$s: 해결자 get 으로 모델 칸을 주는 옛 산문이 없다"
+  assert_not_contains "$(sec "$s")" '세션 모델로 가며' "$s: 칸을 빼 세션 모델로 간다는 옛 산문이 없다"
+  assert_contains "$(sec "$s")" 'model: "<tier_line 의 첫 낱말>",' "$s: model 칸은 등급 모듈의 첫 낱말"
+  assert_contains "$(sec "$s")" '설정을 읽지 못했으면 두 칸을 뺀다' "$s: 설정을 읽지 못하면 두 칸을 뺀다"
 done
-assert_not_contains "$BODY$(cd_all)" '로드맵 frontmatter `review_model`' "리뷰 모델을 로드맵 머리말에서만 읽는 옛 문구가 없다"
+# 옛 96행(로드맵 머리말의 옛 키 문구 부재)을 지금 사실로: 6 · 7 절 펜스는 등급 모듈의 센 등급을 묻고, 지휘 skill · 지휘 문서에
+# 옛 키 이름이 없다. 옛 키 이름은 글자를 나눠 쓴다 — 테스트 폴더 부재 락(test_model_routing_docs.py)에 걸리지 않게.
+OLD_KEY='review''_model'
+for s in '### 6. 통합 리뷰어' '### 7. 옮김 대조'; do
+  assert_contains "$(sec "$s")" 'tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)"' "$s: 펜스가 등급 모듈의 센 등급을 묻는다"
+done
+assert_not_contains "$BODY$(cd_all)" "$OLD_KEY" "지휘 skill · 지휘 문서에 옛 키 이름이 없다"
 RC="$ROOT/plugins/spec-distill/agents/relay-checker.md"
 assert_eq "$(fm "$RC" | grep -E '^tools:' )" "tools: Read, Grep, Glob" "relay-checker tools 는 Read, Grep, Glob 뿐"
 assert_eq "$(fm "$RC" | grep -cE '^(disallowedTools|allowed-tools|allowedTools):' || true)" "0" "relay-checker 에 거부 목록 · 오기 필드가 없다"

@@ -625,7 +625,7 @@ for tok in 'provisional_on' '블록 없이' '직전 답에서'; do
     && no "AC3: 라운드 규약 절에 «${tok}» 잔존" || ok "AC3: 라운드 규약 절에 «${tok}» 없음"
 done
 # SKILL.md 자기 줄 수 상한 = 실측 + 8. 로드 표면이 순증하는 편집은 그 편집에서 실측 + 8 로 올리고, 순감이면 올리지 않는다.
-SKILL_LINE_CAP=604
+SKILL_LINE_CAP=645
 [[ "$(skill_own_lines "$SKILL")" -lt "$SKILL_LINE_CAP" ]] \
   && ok "AC3/C9: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") < $SKILL_LINE_CAP (조사 특화 순증 + 진입 단계 흡수)" \
   || no "AC3/C9: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") ≥ $SKILL_LINE_CAP"

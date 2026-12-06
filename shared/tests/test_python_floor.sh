@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: shared/python/** plugins/*/scripts/devbrew-python.sh plugins/*/hooks/hooks.json plugins/**/*.py pyproject.toml .python-version uv.lock README.md plugins/*/README.md plugins/*/dependencies.md
+# guards: shared/python/** plugins/*/scripts/devbrew-python.sh plugins/*/hooks/hooks.json plugins/**/*.py shared/settings/*.py pyproject.toml .python-version uv.lock README.md plugins/*/README.md plugins/*/dependencies.md
 #
 # 출하 Python 바닥의 «집행» 이 살아 있는가. 선언은 여기서 재지 않는다 — 선언만 한 바닥은
 # 훅이 읽지 않는다는 것이 이 설계의 출발점이다(설계 Context/Why 3).
@@ -39,7 +39,8 @@ plugins/quality-gates/README.md
 plugins/spec-distill/README.md
 plugins/project-init/dependencies.md
 plugins/quality-gates/dependencies.md
-plugins/spec-distill/dependencies.md"
+plugins/spec-distill/dependencies.md
+$(git ls-files -- 'shared/settings/*.py')"
 if [ "${1:-}" = "--emit-scanned" ]; then
   printf '%s\n' "$SCANNED"
   exit 0
@@ -683,7 +684,14 @@ spawn_hits() {   # spawn_hits <디렉토리> — 그 아래 tests/ 밖 .py 의 "
   { grep -rn '"python3"' "$1" --include='*.py'
     grep -rn "'python3'" "$1" --include='*.py'; } 2>/dev/null | grep -v '/tests/' || true
 }
-child_spawns="$(spawn_hits plugins)"
+# 해결자 묶음의 정본은 shared/settings/ 에 있고 plugins/*/scripts/ 에는 링크로 있다 — grep -r 은 링크를
+# 따라가지 않으므로 정본 자리를 따로 훑는다. 그 자리가 비면 조용히 0 건이 되므로 먼저 센다.
+settings_files="$(grep -rln '' shared/settings --include='*.py' 2>/dev/null | wc -l | tr -d ' ')"
+case "$settings_files" in
+  0|*[!0-9]*) no "증인: shared/settings 아래 .py 를 못 읽었다 — 정본 자리의 대조는 무의미하다" ;;
+  *) ok "증인: shared/settings 아래 .py 파일 ${settings_files}개를 세었다" ;;
+esac
+child_spawns="$(spawn_hits plugins; spawn_hits shared/settings)"
 if [ -z "$child_spawns" ]; then
   ok "E/AC10: 훅·스크립트가 spawn 하는 python3 가 0 건이다"
 else

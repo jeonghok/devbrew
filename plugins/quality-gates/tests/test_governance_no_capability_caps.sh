@@ -130,6 +130,14 @@ else
   else
     ok "model: inherit 코드 예시 없음"
   fi
+  # 판정 agent 규칙(등급 · 바닥) — 옛 «인자를 넘기지 않는다» 는 없고 새 규칙은 있다.
+  # 문단 본문에만 있는 문장으로 잰다(머리말이 만족시키지 못하게).
+  AUTH_FLAT="$(tr '\n' ' ' < "$AUTHORING" | tr -s ' ')"
+  assert_not_contains "$AUTH_FLAT" '게이트 판정(verdict·findings)에 들어가면 인자를 넘기지 않는다' "authoring: 옛 «판정이면 인자 없음» 문장 없음"
+  assert_not_contains "$AUTH_FLAT" 'dispatch 펜스에도 `model:` 인자가 없다' "authoring: 옛 doc-recritic «dispatch 인자 부재» 문장 없음"
+  assert_contains "$AUTH_FLAT" '판정에 들어가는 agent 도 모델이 diff 크기 · 위험에 맞춰 등급을 고르되 센 등급 아래로는 고르지 않는다' "authoring: 판정 agent 는 센 등급 아래로 고르지 않는다"
+  assert_contains "$AUTH_FLAT" '사용자 설정 파일을 agent 가 고쳐 바닥을 낮출 수 있다는 위험은 받아들인다' "authoring: 설정 파일 위험을 받아들인다고 적는다"
+  assert_contains "$AUTH_FLAT" '리뷰어 모델 알림 줄' "authoring: 옮긴 등급을 알림 줄에 보인다"
 fi
 # --- spec-distill README 가 설계문서 쪽 사실(기계 게이트가 아니다)을 쓴다 ---
 FACT='승인을 막는 지적으로 낸다 — 기계 게이트는 아니다'

@@ -6,8 +6,8 @@
 # fail-open 인 이유: 산출물(`codex.yaml`)은 artifact-critique/SKILL.md 가
 # `synthesize_artifact_findings.py --findings critic.yaml [--findings codex.yaml]`로
 # 직접 넘긴다(같은 플러그인 .py). codex가 죽으면(`codex_failed: true`) codex.yaml은
-# 병합에서 **제외**되고 tier-unpinned critic 단독으로 계속된다 — "degraded,
-# tier-unpinned 단독" 배너로 공시할 뿐 이 축의 주 판정자(critic)를 막지 않는다.
+# 병합에서 **제외**되고 등급 모듈로 모델을 고르는(센 바닥) critic 단독으로 계속된다 — "degraded,
+# codex 없이 비평자만으로 비평" 배너로 공시할 뿐 이 축의 주 판정자(critic)를 막지 않는다.
 #
 # Mirrors run_codex_reviewer.sh: build prompt (file-path only) -> codex exec -
 # -s read-only --json < "$PROMPT" (stdin) -> extract fenced findings YAML. Any failure
@@ -118,6 +118,15 @@ if ! python3 "${PLUGIN_ROOT}/scripts/build_artifact_codex_prompt.py" "$ARTIFACT"
   exit 0
 fi
 
+# codex_profile — 사람이 설정에 적었을 때만 `-p <이름>` 으로 넘긴다(정본: runner_common.sh 의 codex_profile_name).
+# 이 러너는 자기 `_degrade_if_empty` 가 있어 runner_common.sh 를 서브셸에서만 싣는다 — 이름 충돌 없음.
+# 못 싣거나 못 읽으면 -p 없이 돈다(codex 실행을 막지 않는다).
+profile_args=()
+_PROFILE_NAME="$( . "$PLUGIN_ROOT/scripts/runner_common.sh" 2>/dev/null && codex_profile_name "quality-gates artifact" "$PLUGIN_ROOT" "$PROJECT_DIR" )" || _PROFILE_NAME=""
+if [ -n "$_PROFILE_NAME" ]; then
+  profile_args=(-p "$_PROFILE_NAME")
+fi
+
 # 추론 강도는 핀하지 않는다 — 사용자 codex 설정이 지배한다. 하니스가 medium을 박으면
 # high/xhigh 사용자가 조용히 하향되고, 그 하향이 별-모델 적발력을 정확히 깎는다.
 # 샌드박스(-s read-only)·작업디렉토리 핀(-C)·파싱 계약(--json)은 load-bearing이라 유지.
@@ -130,6 +139,7 @@ EXIT_CODE=0
 codex exec - \
     -C "$PROJECT_DIR" \
     -s read-only \
+    ${profile_args[@]+"${profile_args[@]}"} \
     -c 'project_doc_max_bytes=0' \
     -c 'tools.web_search=false' \
     -c 'web_search="disabled"' \

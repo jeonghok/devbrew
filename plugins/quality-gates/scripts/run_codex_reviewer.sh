@@ -215,6 +215,13 @@ if ! python3 "${PLUGIN_ROOT}/scripts/build_codex_prompt.py" \
   exit 0
 fi
 
+# codex_profile — 사람이 설정에 적었을 때만 `-p <이름>` 으로 넘긴다(정본: runner_common.sh 의 codex_profile_name).
+profile_args=()
+_PROFILE_NAME="$(codex_profile_name "quality-gates" "$PLUGIN_ROOT" "$PROJECT_DIR")" || _PROFILE_NAME=""
+if [ -n "$_PROFILE_NAME" ]; then
+  profile_args=(-p "$_PROFILE_NAME")
+fi
+
 # Canonical codex invocation (spec §4.3 — load-bearing flags preserved):
 #   -s read-only     : Layer 3 sandbox (file-system writes blocked)
 #   -C "$PROJECT_DIR": working directory pin (single pipeline coordinate)
@@ -242,6 +249,7 @@ EXIT_CODE=0
 codex exec - \
     -C "$PROJECT_DIR" \
     -s read-only \
+    ${profile_args[@]+"${profile_args[@]}"} \
     -c 'project_doc_max_bytes=0' \
     -c 'tools.web_search=false' \
     -c 'web_search="disabled"' \
