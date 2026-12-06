@@ -215,6 +215,13 @@ if ! python3 "${PLUGIN_ROOT}/scripts/build_codex_prompt.py" \
   exit 0
 fi
 
+# codex_profile — 사람이 설정에 적었을 때만 `-p <이름>` 으로 넘긴다(정본: runner_common.sh 의 codex_profile_name).
+profile_args=()
+_PROFILE_NAME="$(codex_profile_name "quality-gates" "$PLUGIN_ROOT" "$PROJECT_DIR")" || _PROFILE_NAME=""
+if [ -n "$_PROFILE_NAME" ]; then
+  profile_args=(-p "$_PROFILE_NAME")
+fi
+
 # Canonical codex invocation (spec §4.3 — load-bearing flags preserved):
 #   -s read-only     : Layer 3 sandbox (file-system writes blocked)
 #   -C "$PROJECT_DIR": working directory pin (single pipeline coordinate)
@@ -238,23 +245,6 @@ fi
 # 것이라 "이 호출부는 웹을 쓰지 않는다"가 어디에도 적혀 있지 않게 된다. 코드 diff
 # 리뷰는 외부 근거가 필요 없고, 외부 조회가 결과를 비결정적으로 만든다. kill switch가
 # 없는 이유: 이미 OFF라 끌 것이 없다(죽은 스위치를 만들지 않는다, AC21).
-# [quality-gates 러너] codex_profile — 사람이 사용자 · 레포 설정에 적었을 때만 `-p <이름>` 으로 넘긴다. 모델 · 추론 강도는
-# 여기서 정하지 않는다(codex 가 그 프로필에서 읽는다). 못 읽거나 model_tier.py 가 없어도(정본 자리에서
-# 직접 돌 때) 사유 한 줄만 내고 -p 없이 돈다 — codex 실행을 막지 않는다.
-profile_args=()
-_PROFILE_NAME=""
-_PROFILE_RC=0
-if [ -f "$PLUGIN_ROOT/scripts/model_tier.py" ]; then
-  _PROFILE_NAME="$(PYTHONDONTWRITEBYTECODE=1 python3 "$PLUGIN_ROOT/scripts/model_tier.py" codex-profile --root "$PROJECT_DIR")" || _PROFILE_RC=$?
-else
-  _PROFILE_RC=absent
-fi
-if [ "$_PROFILE_RC" = 0 ] && [ -n "$_PROFILE_NAME" ]; then
-  profile_args=(-p "$_PROFILE_NAME")
-elif [ "$_PROFILE_RC" != 0 ] && [ "$_PROFILE_RC" != 1 ]; then
-  echo "[quality-gates] codex_profile 을 읽지 못해 -p 없이 돈다 (${_PROFILE_RC})" >&2
-fi
-
 EXIT_CODE=0
 codex exec - \
     -C "$PROJECT_DIR" \

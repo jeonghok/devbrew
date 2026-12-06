@@ -119,6 +119,15 @@ if ! python3 "${PLUGIN_ROOT}/scripts/build_artifact_codex_prompt.py" "$ARTIFACT"
   exit 0
 fi
 
+# codex_profile — 사람이 설정에 적었을 때만 `-p <이름>` 으로 넘긴다(정본: runner_common.sh 의 codex_profile_name).
+# 이 러너는 자기 `_degrade_if_empty` 가 있어 runner_common.sh 를 서브셸에서만 싣는다 — 이름 충돌 없음.
+# 못 싣거나 못 읽으면 -p 없이 돈다(codex 실행을 막지 않는다).
+profile_args=()
+_PROFILE_NAME="$( . "$PLUGIN_ROOT/scripts/runner_common.sh" 2>/dev/null && codex_profile_name "quality-gates artifact" "$PLUGIN_ROOT" "$PROJECT_DIR" )" || _PROFILE_NAME=""
+if [ -n "$_PROFILE_NAME" ]; then
+  profile_args=(-p "$_PROFILE_NAME")
+fi
+
 # 추론 강도는 핀하지 않는다 — 사용자 codex 설정이 지배한다. 하니스가 medium을 박으면
 # high/xhigh 사용자가 조용히 하향되고, 그 하향이 별-모델 적발력을 정확히 깎는다.
 # 샌드박스(-s read-only)·작업디렉토리 핀(-C)·파싱 계약(--json)은 load-bearing이라 유지.
@@ -127,23 +136,6 @@ fi
 # 것이라 "이 호출부는 웹을 쓰지 않는다"가 어디에도 적혀 있지 않게 된다. 산출물 비평은
 # 외부 근거가 필요 없고, 외부 조회가 결과를 비결정적으로 만든다. kill switch가 없는
 # 이유: 이미 OFF라 끌 것이 없다(죽은 스위치를 만들지 않는다, AC21).
-# [quality-gates artifact 러너] codex_profile — 사람이 사용자 · 레포 설정에 적었을 때만 `-p <이름>` 으로 넘긴다. 모델 · 추론 강도는
-# 여기서 정하지 않는다(codex 가 그 프로필에서 읽는다). 못 읽거나 model_tier.py 가 없어도(정본 자리에서
-# 직접 돌 때) 사유 한 줄만 내고 -p 없이 돈다 — codex 실행을 막지 않는다.
-profile_args=()
-_PROFILE_NAME=""
-_PROFILE_RC=0
-if [ -f "$PLUGIN_ROOT/scripts/model_tier.py" ]; then
-  _PROFILE_NAME="$(PYTHONDONTWRITEBYTECODE=1 python3 "$PLUGIN_ROOT/scripts/model_tier.py" codex-profile --root "$PROJECT_DIR")" || _PROFILE_RC=$?
-else
-  _PROFILE_RC=absent
-fi
-if [ "$_PROFILE_RC" = 0 ] && [ -n "$_PROFILE_NAME" ]; then
-  profile_args=(-p "$_PROFILE_NAME")
-elif [ "$_PROFILE_RC" != 0 ] && [ "$_PROFILE_RC" != 1 ]; then
-  echo "[quality-gates artifact] codex_profile 을 읽지 못해 -p 없이 돈다 (${_PROFILE_RC})" >&2
-fi
-
 EXIT_CODE=0
 codex exec - \
     -C "$PROJECT_DIR" \

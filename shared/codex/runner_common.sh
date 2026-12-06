@@ -105,6 +105,30 @@ write_failclosed() {
   }
 }
 
+# codex_profile_name <tag> <plugin_root> <project_dir>
+# 사람이 사용자 · 레포 설정에 `codex_profile` 을 적었으면 그 이름을 stdout 에 내고 rc 0, 안 적었으면
+# 아무것도 내지 않고 rc 1 이다. 모델 · 추론 강도는 여기서 정하지 않는다 — 러너가 이름을 `-p` 로 넘기고
+# codex 가 그 프로필에서 읽는다. 설정을 못 읽거나(rc 3 · argparse 2 · 그 밖) `<plugin_root>/scripts/model_tier.py`
+# 가 없으면(shared 정본 자리에서 직접 돌 때) `[<tag>] codex_profile 을 읽지 못해 …` 한 줄을 stderr 에
+# 내고 rc 1 — 어느 경우도 codex 실행을 막지 않는다. 호출 쪽은 `name="$(codex_profile_name …)" || true`.
+# **`codex exec` 호출은 여기 넣지 않는다**(아래 codex_extract_or_fallback 앞 주석과 같은 이유).
+codex_profile_name() {
+  local tag="${1:-codex}" plugin_root="${2:-}" project_dir="${3:-}" name="" rc=0
+  if [ -f "${plugin_root}/scripts/model_tier.py" ]; then
+    name="$(PYTHONDONTWRITEBYTECODE=1 python3 "${plugin_root}/scripts/model_tier.py" codex-profile --root "$project_dir")" || rc=$?
+  else
+    rc=absent
+  fi
+  if [ "$rc" = 0 ] && [ -n "$name" ]; then
+    printf '%s\n' "$name"
+    return 0
+  fi
+  if [ "$rc" != 0 ] && [ "$rc" != 1 ]; then
+    echo "[${tag}] codex_profile 을 읽지 못해 -p 없이 돈다 (${rc})" >&2
+  fi
+  return 1
+}
+
 # codex_extract_or_fallback <stdout_file> <stderr_file> <exit_code> <output_path> <emit_keys> <plugin_root>
 # **지금 이 함수를 부르는 러너는 없다.** 위 두 러너는 codex_findings_to_yaml.py 를 인라인으로
 # 부르고, 이 함수를 부르던 유일한 러너(run_seed_codex_reviewer.sh)는 지워졌다. 지우는 것은

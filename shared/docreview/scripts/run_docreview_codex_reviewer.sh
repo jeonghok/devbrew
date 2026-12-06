@@ -478,21 +478,11 @@ elif [[ "$WEB_META_VAL" == "web: true" ]]; then
   echo "[docreview] web 비활성(kill switch) — codex 리포 근거만" >&2
 fi
 
-# [docreview 러너] codex_profile — 사람이 사용자 · 레포 설정에 적었을 때만 `-p <이름>` 으로 넘긴다. 모델 · 추론 강도는
-# 여기서 정하지 않는다(codex 가 그 프로필에서 읽는다). 못 읽거나 model_tier.py 가 없어도(정본 자리에서
-# 직접 돌 때) 사유 한 줄만 내고 -p 없이 돈다 — codex 실행을 막지 않는다.
+# codex_profile — 사람이 설정에 적었을 때만 `-p <이름>` 으로 넘긴다(정본: runner_common.sh 의 codex_profile_name).
 profile_args=()
-_PROFILE_NAME=""
-_PROFILE_RC=0
-if [ -f "$PLUGIN_ROOT/scripts/model_tier.py" ]; then
-  _PROFILE_NAME="$(PYTHONDONTWRITEBYTECODE=1 python3 "$PLUGIN_ROOT/scripts/model_tier.py" codex-profile --root "$PROJECT_DIR")" || _PROFILE_RC=$?
-else
-  _PROFILE_RC=absent
-fi
-if [ "$_PROFILE_RC" = 0 ] && [ -n "$_PROFILE_NAME" ]; then
+_PROFILE_NAME="$(codex_profile_name "docreview" "$PLUGIN_ROOT" "$PROJECT_DIR")" || _PROFILE_NAME=""
+if [ -n "$_PROFILE_NAME" ]; then
   profile_args=(-p "$_PROFILE_NAME")
-elif [ "$_PROFILE_RC" != 0 ] && [ "$_PROFILE_RC" != 1 ]; then
-  echo "[docreview] codex_profile 을 읽지 못해 -p 없이 돈다 (${_PROFILE_RC})" >&2
 fi
 
 EXIT_CODE=0

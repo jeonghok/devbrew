@@ -65,6 +65,8 @@ for name in code artifact docreview; do
   [ -f "$T/args.$name" ] || continue
   assert_eq "$(count_p "$T/args.$name")" "0" "$name: 설정 없음 — -p 가 없다"
   assert_file_absent "$T/args.$name" "model_reasoning_effort" "$name: 설정 없음 — 강도 인자가 없다"
+  # model_tier.py 자신의 출처 안내(git 레포 밖 등)는 따로 나올 수 있다 — 러너의 사유 줄만 본다.
+  assert_file_absent "$T/err.$name" "-p 없이 돈다" "$name: 설정 없음(rc 1) — 러너가 사유 줄을 내지 않는다(조용하다)"
   cp "$T/args.$name" "$T/base.$name"
 
   run_runner "$name" "$T/cfg-deep"
