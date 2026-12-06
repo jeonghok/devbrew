@@ -10,7 +10,7 @@
 # 으로 읽힌다 — 리뷰어 하나가 조용히 사라진다(2026-08-04 qg 라운드 1 적발).
 #
 # ★ 러너 목록은 **도출**한다(태스크 20, AC23) — 아래 "0 — 러너 도출" 참고.
-#   하드코딩된 run_codex_reviewer.sh 하나로는 형제 러너(run_artifact_/run_brief_/
+#   하드코딩된 run_codex_reviewer.sh 하나로는 형제 러너(run_artifact_/
 #   run_docreview_codex_reviewer.sh)에 같은 degrade 계약이 있는지 아무것도
 #   재지 못했다 — 실제로 이 계약은 러너마다 따로 백포트됐고, 백포트를 잊은
 #   러너가 조용히 남을 수 있다.

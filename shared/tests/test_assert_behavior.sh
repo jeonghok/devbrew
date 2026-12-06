@@ -134,7 +134,8 @@ skip_reason: none')"
   || t_no "field: 인자 순서/반환이 계약과 다르다 (got='$got')"
 
 # field_line 은 field 와 짝이지만 **줄 전체**를 낸다 — 이름을 나눈 목적(assert.sh 상단
-# 주석)이 "줄 전체" 형태를 보존하기 위함이다. 이 검사가 없으면 field_line 이 field 처럼 값만 내도 아무도 못 잡는다
+# 주석)이 "줄 전체" 형태를 보존하기 위함이다. 줄 전체 형태를 요구하던 소비자(옛 plugin-audit
+# mutation-guard 테스트)는 PR #403 에서 사라졌고, 지금은 이 검사 밖에 부르는 곳이 없다. 이 검사가 없으면 field_line 이 field 처럼 값만 내도 아무도 못 잡는다
 # (IMPORTANT I3, 2026-08-17 리뷰 라운드 1).
 got_line="$(field_line 'codex_available' 'codex_available: not available here
 skip_reason: none')"
