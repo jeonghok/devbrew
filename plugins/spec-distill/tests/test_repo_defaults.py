@@ -834,13 +834,6 @@ class UserLayerErrorScope(unittest.TestCase):   # D3.4 · Review Focus 1
         self.assertEqual(out["values"]["model_top"], "fable")
 
 
-class ReviewModelGone(unittest.TestCase):       # AC5 일부
-    def test_review_model_removed(self):
-        self.assertNotIn("review_model", rd.KEYS + rd.ROADMAP_LAYER_KEYS + rd.TEXT_KEYS + tuple(rd._DEFAULTS))
-        with self.assertRaises(rd.SettingsError) as c:
-            rd.check_layer({"review_model": "opus"}, "repo")
-        self.assertEqual(c.exception.kind, "unknown_key")
-
 
 if __name__ == "__main__":
     unittest.main()

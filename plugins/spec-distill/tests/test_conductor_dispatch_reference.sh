@@ -109,8 +109,8 @@ assert_not_contains "$(head -3 "$F")" '하위 agent 에게 보내는 글' "제�
 RUN="$(sec '## 무엇으로 돌리나')"
 for lit in '쓰기 권한 없는 리뷰어(통합 리뷰어 · 옮김 대조)' '품질 게이트 담당자' '다른 모델(codex)' '있는 codex 러너로만' '스크립트 걸음' \
            '`$HC_TERMINAL_ID`' '둘 중 하나라도 없으면 하위 agent 길로 간다' '「herdr 가 없어 하위 agent 로 보낸다」' \
-           '등급은 넷이다' '`subagent-driven-development` skill 「Model Selection」' '모델 이름은 문서에 박지 않는다' \
-           '`review_model`' '걸음표에는 칸을 더하지 않는다'; do
+           '문서에는 등급 이름만 쓰고 모델 이름은 설정에 둔다' '`python3 "<SD>"/scripts/model_tier.py tier <등급 키>`' \
+           '크기 · 위험에 따라 옮겨도 센 아래로 고르지 않는다(센 바닥 — `docs/plugin-authoring.md`)' '걸음표에는 칸을 더하지 않는다'; do
   once '## 무엇으로 돌리나' "$lit"
 done
 for lit in '**hc 가 있는데 세션으로 보내지 못할 때.**' '거절된 명령을 다른 세션이나 하위 agent 에게 대신 시키지 않는다' '「환경을 고친 뒤 세션으로」 · 「이번은 하위 agent 로」' '그 까닭이 풀렸는지 다시 확인한다'; do
