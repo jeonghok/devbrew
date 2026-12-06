@@ -1,5 +1,10 @@
 # Changelog
 
+## [12.5.3] — 2026-12-06
+
+### Changed
+- plugin-audit 을 지운 뒤 남은 낡은 주석을 고쳤다 — codex 사본(`runner_common.sh` · `codex_jsonl.py`)과 링크로 싣는 `detect_codex.sh` 원본. 동작은 그대로다.
+
 ## [12.5.2] — 2026-12-06
 
 ### Changed

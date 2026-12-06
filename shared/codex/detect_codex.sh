@@ -9,8 +9,8 @@
 # 파일의 주석과 설계 §6.4 에 있다(기존 행동 등가 락이 두 배포 지점을 **인자 없이** 태운다).
 #
 # 이 정본은 spec-distill 사본 헤더의 provenance 를 흡수한다:
-# "Vendored from quality-gates (spec-distill design §6 #1)" — 두 사본의 출발점이
-# quality-gates 판이었다는 사실.
+# "Vendored from quality-gates (spec-distill design §6 #1)" — spec-distill 사본의
+# 출발점이 quality-gates 판이었다는 사실.
 #
 # 행동 등가는 `quality-gates/tests/test_codex_copies_agree.sh` 가 재고,
 # 배포 지점이 이 정본을 가리키는지는 `shared/tests/test_copy_of_contract.sh` 가
