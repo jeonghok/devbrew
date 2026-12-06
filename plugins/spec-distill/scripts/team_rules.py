@@ -338,6 +338,10 @@ def _check(a) -> int:
 def _candidates(a) -> int:
     op = open_team(a.roadmap, a.ref)
     rules = read_loaded(op, op.team.rules)
+    if rules is None:   # 파일이 없는 것을 「후보 없음」(0)으로 내지 않는다 — check 와 같은 줄과 1
+        print(FIRST_HEAD + "어긋남 1개")
+        print("%s: %s" % (op.team.rules, NO_FILE))
+        return 1
     found = candidates(parse_rules(rules.text)) if rules else []
     for r in found:
         print(r.raw)

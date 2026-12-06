@@ -8,6 +8,21 @@ PLUGIN_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 WT="$PLUGIN_DIR/scripts/audit-sandbox.sh"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
+# 이 테스트가 만든 임시 레포의 물리 경로 목록(한 줄 하나). mk_sandbox 는 $(...) 안에서 돌아
+# 부모 셸 변수를 못 바꾸므로 파일에 적는다. cleanup_sandbox 는 이 목록에 있는 레포만 지운다.
+MADE_LIST="$(mktemp)" || exit 2
+trap 'rm -f "$MADE_LIST"' EXIT
+
+# 방금 mktemp -d 로 만든 빈 폴더의 물리 경로를 목록에 한 줄로 적는다. 줄바꿈이 든 경로는 목록에서
+# 여러 줄(서로 다른 경로)로 읽히므로 거부한다. 거부하거나 적지 못하면 그 빈 폴더를 rmdir 하고 1 을 낸다.
+register_made() {   # <물리 경로>
+  case "$1" in
+    *$'\n'*) echo "임시 폴더 경로에 줄바꿈이 있다 — 거부: '$1'" >&2; rmdir "$1" 2>/dev/null; return 1 ;;
+  esac
+  printf '%s\n' "$1" >> "$MADE_LIST" \
+    || { echo "MADE_LIST 에 적지 못했다: '$1'" >&2; rmdir "$1" 2>/dev/null; return 1; }
+}
+
 # mk_sandbox 결과(첫 줄 = 샌드박스 경로)를 부모 셸에서 검사한다 — 빈 값이면 뒤의 `git -C "$SANDBOX"` 가
 # 부른 곳의 cwd 에서 돈다. $(...) 안의 exit 는 스크립트를 멈추지 못하므로 호출 바로 뒤에 부른다.
 sandbox_ok() {   # <mk_sandbox 출력>
@@ -21,6 +36,8 @@ mk_sandbox() {
   local r; r=$(mktemp -d)
   # 빈 값이면 `cd ""` 는 아무것도 하지 않아 아래 git 명령이 부른 곳의 cwd 에서 돈다 — 첫 git 전에 멈춘다.
   [ -n "$r" ] && [ -d "$r" ] || return 1
+  r="$(cd "$r" && pwd -P)" || return 1
+  register_made "$r" || return 1
   (cd "$r" && git init -q -b main && git config user.email t@t && git config user.name t)
   printf 'orig\n' > "$r/tracked.txt"
   printf 'node_modules/\n.env\n' > "$r/.gitignore"
@@ -32,6 +49,8 @@ mk_sandbox() {
 # Safely remove the throwaway repo a sandbox lives in. Guards against an
 # ascending `rm -rf` when $SANDBOX is empty/malformed (which would otherwise
 # resolve far outside the temp dir). This test-suite is security-sensitive.
+# Only a repo this test made is removed: its physical path must be a whole
+# line of $MADE_LIST.
 cleanup_sandbox() {
   local sb="$1"
   case "$sb" in
@@ -41,10 +60,14 @@ cleanup_sandbox() {
   local repo="${sb%/.claude/worktrees/audit-rt-*}"
   [[ -n "$repo" && "$repo" != "$sb" && -d "$repo" ]] \
     || { echo "  ⚠ cleanup_sandbox: bad repo root for '$sb'" >&2; return 0; }
-  case "$repo" in
-    /tmp/*|/private/tmp/*|/var/folders/*|/private/var/folders/*) rm -rf "$repo" ;;
-    *) echo "  ⚠ cleanup_sandbox: repo '$repo' not under a temp dir; skipping rm" >&2 ;;
-  esac
+  local repo_p
+  repo_p="$(cd "$repo" && pwd -P)" || repo_p=""
+  case "$repo_p" in *$'\n'*) repo_p="" ;; esac
+  if [ -n "$repo_p" ] && grep -qxF -- "$repo_p" "$MADE_LIST"; then
+    rm -rf "$repo_p"
+  else
+    echo "  ⚠ cleanup_sandbox: repo '$repo' was not made by this test; skipping rm" >&2
+  fi
 }
 
 echo "[create-sandbox: snapshot captured with all 7 keys]"
@@ -180,6 +203,8 @@ cleanup_sandbox "$SANDBOX"
 
 echo "[R2-AC3(a): force-tracked ignored file, no mutation -> forced_downgrade: no (I-NEW-2)]"
 R=$(mktemp -d); [ -n "$R" ] && [ -d "$R" ] || exit 2
+R="$(cd "$R" && pwd -P)" || exit 2
+register_made "$R" || exit 2
 (cd "$R" && git init -q -b main && git config user.email t@t && git config user.name t)
 printf 'orig\n' > "$R/tracked.txt"
 printf '*.log\n.env\n' > "$R/.gitignore"
@@ -297,6 +322,8 @@ rm -f "$EXC"; cleanup_sandbox "$SANDBOX"
 
 echo "[C-A(iii-tilde): ~/-relative core.excludesFile smuggle -> ignore_channel_tampered]"
 THOME=$(mktemp -d); R=$(mktemp -d); [ -n "$THOME" ] && [ -d "$THOME" ] && [ -n "$R" ] && [ -d "$R" ] || exit 2
+R="$(cd "$R" && pwd -P)" || exit 2
+register_made "$R" || { rmdir "$THOME"; exit 2; }
 (cd "$R" && git init -q -b main && git config user.email t@t && git config user.name t)
 printf 'orig\n' > "$R/tracked.txt"
 printf 'node_modules/\n.env\n' > "$R/.gitignore"

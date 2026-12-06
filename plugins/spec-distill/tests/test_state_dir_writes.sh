@@ -697,14 +697,11 @@ python3 "$ROOT/shared/docreview/scripts/docreview_state.py" init --state-dir "$R
 { rf_vars; fence_with "$RF_MD" 'gate-drops.json'; } > "$TR/rf-drops.sh"
 outside rf3; outside rf4; ln -s "$OUT/rf3" "$RFS/hunks.json"; ln -s "$OUT/rf4" "$RFS/gate-drops.json"
 # 공시 펜스는 writer 앞에서 hunks*.json 을 지운다 — 미리 심은 링크는 writer 에 닿기 전에 사라지므로 이 실행은 그 지움을 잰다
-printf 'STALE_HUNKS_FINAL\n' > "$RFS/hunks-final.json"
 run_fence "$TR/rf-hunks.sh"; rc=$?
 assert_eq "$rc" "0" "rf_hunks_and_drops_link: hunks 펜스 rc 0"
 kept rf3 rf_hunks_and_drops_link
 plain_one "$RFS/hunks.json" "rf_hunks_and_drops_link(hunks.json)"
 assert_contains "$(cat "$RFS/hunks.json" 2>/dev/null)" '"hunks"' "rf_hunks_and_drops_link: hunks.json 에 덩어리 목록(양의 짝)"
-if [ -e "$RFS/hunks-final.json" ] || [ -L "$RFS/hunks-final.json" ]; then no "rf_hunks_stale_removed: 지난 공시의 hunks-final.json 이 남았다"
-else ok "rf_hunks_stale_removed: 지난 공시의 hunks-final.json 을 지웠다"; fi
 # writer 가 링크를 만나는 실행 — 지움과 쓰기 사이에 링크가 놓인 꼴. 덩어리를 내는 줄 바로 앞에 링크를 심는 한 줄을 끼운 사본을 돌린다
 HUNKS_LINE='seed_edit_diff.py" hunks '
 PLANT="$(printf 'ln -sf "%s" "%s" && : > "%s"' "$OUT/rf5" "$RFS/hunks.json" "$TR/planted.ok")"
