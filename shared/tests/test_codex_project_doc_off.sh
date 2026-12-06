@@ -146,8 +146,7 @@ if [ "$n_run" -eq 0 ]; then
 fi
 ok "도출: 호출 파일 ${n_run}개"
 
-for want in plugins/plugin-audit/scripts/run_audit_codex_reviewer.sh \
-            plugins/quality-gates/scripts/run_artifact_codex_reviewer.sh \
+for want in plugins/quality-gates/scripts/run_artifact_codex_reviewer.sh \
             plugins/quality-gates/scripts/run_codex_reviewer.sh \
             shared/docreview/scripts/run_docreview_codex_reviewer.sh; do
   if printf '%s\n' "$OUT" | grep -qxF -- "DERIVED	$want"; then

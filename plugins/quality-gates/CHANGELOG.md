@@ -3,6 +3,11 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.0.2] — 2026-12-06
+
+### Changed
+- plugin-audit 플러그인을 지우며 codex 사본 · 러너 주석(`codex_jsonl.py` · `runner_common.sh` · `run_codex_reviewer.sh` · `run_artifact_codex_reviewer.sh` · `qg-worktree.sh`)과 락에서 그 갈래를 뺐다. 링크로 싣는 `detect_codex.sh` · `codex_findings_to_yaml.py` 의 원본도 같이 고쳤다. README 의 변경 이력 줄도 맞췄다. 동작은 그대로다.
+
 ## [19.0.1] — 2026-12-03
 
 ### Changed

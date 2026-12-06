@@ -2,8 +2,7 @@
 # guards: plugins/*/.claude-plugin/plugin.json .claude-plugin/marketplace.json
 #
 # 쉬운 말 출력 설계 AC10 — 플러그인마다 plugin.json 과 마켓플레이스의 소개 문구가 글자까지 같다.
-# 술어는 plugins/plugin-audit/scripts/check-staleness.py 의 scan_description_drift 와 같다
-# (같은 name 의 description.strip() 등식). 대상은 열거하지 않고 디스크의 plugin.json 에서 도출한다.
+# 술어는 같은 name 의 description.strip() 등식이다. 대상은 열거하지 않고 디스크의 plugin.json 에서 도출한다.
 # 읽을 수 없는 plugin.json · 중복 name · 검사기 자신의 실패는 통과가 아니라 RED 다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

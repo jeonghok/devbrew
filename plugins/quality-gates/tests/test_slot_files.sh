@@ -10,7 +10,7 @@
 #                             한계: 다른 절에 더한 「X 는 예외다」 문장은 이 락이 잡지 못한다 — 그 자리는
 #                             persona 편집의 보안 리뷰가 맡는다.
 #   kind_unchanged          — 정의마다 `input_slots` 의 (태그, 변수, kind) 가 아래 기대 표와 같다.
-#   exempt_count_4          — check_slots.py 의 면제 등록이 넷이고 반박자의 열쇠가 `merged_findings_file` 이다.
+#   exempt_count_3          — check_slots.py 의 면제 등록이 셋이고 반박자의 열쇠가 `merged_findings_file` 이다.
 #   external_prompt_sentences — 외부 리뷰어 프롬프트에 정의와 같은 문장 넷이 줄 전체로 한 번씩 있다(AC3).
 #   transfer_sentence_teeth — 탐지 리뷰어 응답의 지적을 옮기는 문장이 Step 3 에 줄 전체로 한 번 있다(AC35).
 #                             응답(산문)을 지적 목록(YAML)으로 옮기는 일은 모델 몫이라 이 글자 락이 지킨다.
@@ -188,10 +188,10 @@ def exempt():
     except (KeyError, ValueError):
         bad(SLOTS, "EXEMPT_SLOTS · EXEMPT_SLOTS_BASELINE 를 읽지 못했다")
         return
-    if len(table) != 4:
-        bad(SLOTS, "면제 등록이 넷이 아니다(%d)" % len(table))
-    if base != 4:
-        bad(SLOTS, "EXEMPT_SLOTS_BASELINE 이 4 가 아니다(%r)" % (base,))
+    if len(table) != 3:
+        bad(SLOTS, "면제 등록이 셋이 아니다(%d)" % len(table))
+    if base != 3:
+        bad(SLOTS, "EXEMPT_SLOTS_BASELINE 이 3 이 아니다(%r)" % (base,))
     if EXEMPT_KEY not in table:
         bad(SLOTS, "반박자 면제 열쇠 %r 가 없다" % (EXEMPT_KEY,))
     if OLD_KEY in table:
@@ -279,10 +279,10 @@ out="$(run "$REPO" kinds)"
 if [ -z "$out" ]; then ok "kind_unchanged — input_slots 가 기대 표와 같다"
 else no "kind_unchanged"; printf '%s\n' "$out" | sed 's/^/      /'; fi
 
-note "── exempt_count_4"
+note "── exempt_count_3"
 out="$(run "$REPO" exempt)"
-if [ -z "$out" ]; then ok "exempt_count_4 — 면제 넷 · 반박자 열쇠 merged_findings_file"
-else no "exempt_count_4"; printf '%s\n' "$out" | sed 's/^/      /'; fi
+if [ -z "$out" ]; then ok "exempt_count_3 — 면제 셋 · 반박자 열쇠 merged_findings_file"
+else no "exempt_count_3"; printf '%s\n' "$out" | sed 's/^/      /'; fi
 
 note "── external_prompt_sentences"
 out="$(run "$REPO" ext)"

@@ -1,5 +1,10 @@
 # Changelog
 
+## [12.5.2] — 2026-12-06
+
+### Changed
+- plugin-audit 플러그인을 지우며 codex 사본 · 러너 주석(`codex_jsonl.py` · `runner_common.sh`)과 락에서 그 갈래를 뺐다. 링크로 싣는 `detect_codex.sh` · `codex_findings_to_yaml.py` 의 원본도 같이 고쳤다. 동작은 그대로다.
+
 ## [12.5.1] — 2026-12-06
 
 ### Fixed
