@@ -8,7 +8,7 @@ next_phase: superpowers:writing-plans
 
 # 모델 고르기 한 곳 · Design
 
-> devbrew 가 모델 · 추론 강도를 싣는 모든 자리(담당자 세션 · 하위 agent · 판정 agent · codex)가 사람이 고치는 설정 한 곳의 등급 표를 읽는다. 등급은 넷(최상 Fable · 센 Opus · 표준 Sonnet · 가벼운 Haiku)이고 종형으로 쓴다 — 주력은 Opus · Sonnet, Fable 은 지시(계획)와 마지막 전체 리뷰에 좁게, Haiku 는 명시한 일에만. 어느 등급을 쓸지는 띄울 때마다 모델이 고르고, 값이 없으면 지금 동작 그대로 둔다.
+> devbrew 가 모델 · 추론 강도를 싣는 모든 자리(담당자 세션 · 하위 agent · 판정 agent · codex)가 사람이 고치는 설정 한 곳의 등급 표를 읽는다. 등급은 넷(최상 Fable · 센 Opus · 표준 Sonnet · 가벼운 Haiku)이고 종형으로 쓴다 — 주력은 Opus · Sonnet, Fable 은 지시(계획)와 마지막 전체 리뷰에 좁게, Haiku 는 명시한 일에만. 어느 등급을 쓸지는 띄울 때마다 모델이 고른다. 설정 파일이 없으면 내장 기본값(§2 의 값)을 싣고, 설정을 읽지 못하면(해결자가 사유를 내고 멈추면) 지금 동작 그대로 둔다.
 
 ## 목차
 
@@ -27,9 +27,9 @@ next_phase: superpowers:writing-plans
 
 ## Goals
 
-- **G1** 모델 · 추론 강도를 싣는 모든 devbrew 자리가 같은 설정의 등급 표를 읽는다 — 하위 agent 만이 아니라 담당자 세션 · 판정 agent · codex 까지(S1).
+- **G1** 모델 · 추론 강도를 싣는 모든 devbrew 자리가 같은 설정을 읽는다 — 하위 agent 만이 아니라 담당자 세션 · 판정 agent 는 등급 표를, codex 는 등급 표가 아니라 설정의 `codex_profile` 이 가리키는 codex 자체 프로필을 따른다. 그 프로필의 모델 · 추론 강도는 사람이 codex 쪽 파일에 적는다(S1 · B7 · D1.2).
 - **G2** 등급은 넷이고 종형으로 쓴다 — 주력은 센(Opus) · 표준(Sonnet), 최상(Fable)은 지시(계획)와 마지막 전체 리뷰 · 막힘에, 가벼운(Haiku)은 명시한 일에만.
-- **G3** 등급마다 모델과 추론 강도를 사람이 함께 정하고, 추론 강도의 기본은 high 다(S1 · S17).
+- **G3** 등급마다 모델과 추론 강도를 사람이 함께 정하고, 추론 강도의 기본은 high 다(S1 · S17). codex 는 이 기본에서 빠진다 — codex 쪽 설정을 따른다(D1.2).
 - **G4** 설정은 모든 레포를 다스리고 레포가 덮어쓴다(S6 · S10).
 - **G5** 대시보드가 설정값과 실제로 돈 값을 함께 보일 수 있게 설정 파일의 자리와 키를 정해 대시보드 세션에 넘긴다(S13).
 
@@ -45,7 +45,7 @@ next_phase: superpowers:writing-plans
 
 ## Anti-goals
 
-- 목적을 세게 이루려고 기본을 망치는 것 — 값이 없는데 무언가를 싣거나, 다른 층을 누르는 수단(`CLAUDE_CODE_EFFORT_LEVEL` · `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` · 강제 settings)을 쓰는 것(사용자 2026-12-06 「목적을 너무 강하게 달성하기 위해 기본을 망치지 말란거지」).
+- 목적을 세게 이루려고 기본을 망치는 것 — 설정을 읽지 못했는데 무언가를 싣거나, 다른 층을 누르는 수단(`CLAUDE_CODE_EFFORT_LEVEL` · `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` · 강제 settings)을 쓰는 것(사용자 2026-12-06 「목적을 너무 강하게 달성하기 위해 기본을 망치지 말란거지」).
 - 지휘 세션의 추론 강도를 사용자 몰래 바꾸는 것 — Claude Code 의 모델별 settings(`modelSettings`)에 값을 써 넣으면 지휘 세션에도 걸린다(Approaches B).
 - 필요 없는 곳에 장치 · 지침 · 알림을 더하는 것(사용자 2026-12-06 「뭔가 장치나 지침같은거 필요한 곳에만 가해」).
 
@@ -58,7 +58,7 @@ next_phase: superpowers:writing-plans
 - codex 러너는 추론 강도를 실행 인자로 박지 않는다 — 레포 전역 락이 지킨다(위험 K11 · K12 · RC10 · RC27).
 - 해결자는 레포 설정 파일(`.devbrew.md`)을 기본 브랜치에 머지된 판에서만 읽는다(`repo_defaults.py`). git 레포 밖에서는 상수만 쓴다(위험 K18 · K19 · RC40 · RC43).
 - 해결자는 모르는 키 · 층이 받지 않는 키를 만나면 사유를 보이고 멈춘다(spec-distill CHANGELOG 922행).
-- 레포 전용 값(경로 · 테스트 명령 · 기본 브랜치 · 브랜치 이름 · 모델)은 박지 않고 도출하거나 설정에서 읽는다.
+- 레포 전용 값(경로 · 테스트 명령 · 기본 브랜치 · 브랜치 이름 · 모델)은 박지 않고 도출하거나 설정에서 읽는다. 예외는 하나 — 모델 계열 이름은 해결자의 내장 기본값(§3)에 둔다. 지침 · 문서에는 등급 이름만 쓴다(D1.1).
 - devbrew 는 지금 사용자 한 사람이 쓴다 — 옛 키를 읽는 이행 기간을 두지 않는다(사용자 2026-12-06 「devbrew는 나혼자 쓰고있러」).
 
 ## Approaches
@@ -73,7 +73,7 @@ next_phase: superpowers:writing-plans
 
 ### §1 원칙
 
-- **값이 없으면 지금 그대로.** 설정을 읽지 못하면(해결자가 사유를 내고 멈춤) 모델 · 추론 강도 칸을 싣지 않고 지금처럼 띄우며 그 사유 줄을 보인다.
+- **설정을 읽지 못하면 지금 그대로.** 해결자가 사유를 내고 멈추면 모델 · 추론 강도 칸을 싣지 않고 지금처럼 띄우며 그 사유 줄을 보인다. 설정 파일이 없는 것은 읽지 못한 것이 아니다 — 그때는 내장 기본값(§3)을 싣는다(D1.1).
 - **하니스 · codex 의 기본 동작을 덮지 않는다.** 띄우는 자리가 원래 받는 칸(Agent 호출의 `model` · `effort`, 세션의 `--model` · `--effort`, codex 의 `-p`)에만 싣는다. 모든 층을 누르는 수단은 쓰지 않는다.
 - **장치 · 지침은 필요한 곳에만.** 새 훅 · mod · 알림을 두지 않는다. 스킬 · 지침의 dispatch 자리에 설정 읽기 한 줄과 등급 고르기 규칙을 둔다.
 - **규칙의 꼴.** 기본은 표의 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기고 이유를 한 줄 적는다.
@@ -103,9 +103,9 @@ model_light: haiku        effort_light: high
 codex_profile: <이름>      # 적었을 때만 codex 에 -p 로 넘긴다
 ```
 
-- **값 검사.** 모델 값은 계열 이름 넷 가운데 하나, 추론 강도 값은 `low` · `medium` · `high` · `xhigh` · `max` 가운데 하나다. 아니면 해결자가 지금의 잘못된 값과 같은 꼴로 사유를 보이고 멈춘다 — 모델 칸이 계열 이름만 받으므로 띄우는 순간 실패하기 전에 잡는다. Fable 을 어느 칸에 적든 막지 않는다(사람이 정한다 — config driven).
+- **값 검사.** 모델 값은 계열 이름 넷 가운데 하나, 추론 강도 값은 `low` · `medium` · `high` · `xhigh` · `max` 가운데 하나다. 아니면 해결자가 지금의 잘못된 값과 같은 꼴로 사유를 보이고 멈춘다 — 모델 칸이 계열 이름만 받으므로 띄우는 순간 실패하기 전에 잡는다. Fable 을 어느 칸에 적든 막지 않는다(사람이 정한다 — config driven). `codex_profile` 값은 영문 글자 · 숫자 · `-` · `_` 로만 64자까지다 — 경로 구분자(`/`)와 `.` 은 받지 않는다. 그 이름이 codex 설정 폴더 아래 파일 이름(`<이름>.config.toml`)이 되므로, 레포 설정이 경로 조각으로 그 폴더 밖의 파일을 얹지 못하게 막는다(신뢰 경계 — 레포 `.devbrew.md` 는 남의 레포일 수 있다).
 - **층.** 로드맵 머리말 > 레포 `.devbrew.md` > 사용자 설정 폴더 `devbrew.md` > 내장 기본값. 등급 키 · `codex_profile` 은 로드맵 층이 받지 않는다(내 판단 — 모델은 레포 · 사용자 단위로 충분하다). 사용자 설정 폴더 파일은 등급 키 여덟과 `codex_profile` 만 받는다 — 다른 키(`test_command` · `specs_dir` 등 레포마다 다른 값)는 지금 로드맵 층처럼 「층이 받지 않는 키」 로 멈춘다(내 판단 — 레포 상대 값이 모든 레포에 걸리지 않게). 사용자 설정 폴더 파일은 작업 트리의 그 파일을 바로 읽는다. git 레포 밖에서도 사용자 층과 내장 기본값을 읽는다(위험 K19).
-- **내장 기본값.** §2 의 값(fable · opus · sonnet · haiku · 모두 high)을 코드의 기본값으로 둔다 — 설치만으로 하위 agent 가 Fable 을 물려받는 일이 멈춘다(내 판단). `codex_profile` 은 기본값이 없다.
+- **내장 기본값.** §2 의 값(fable · opus · sonnet · haiku · 모두 high)을 코드의 기본값으로 둔다 — 설치만으로 하위 agent 가 Fable 을 물려받는 일이 멈춘다(사용자 확정 D1.1 — 처음엔 내 판단). `codex_profile` 은 기본값이 없다.
 - **출처 표시.** 값마다 어느 층에서 왔는지 지금 해결자처럼 함께 낸다 — 대시보드와 사람이 같은 출처를 본다.
 
 ### §4 등급 모듈
@@ -138,6 +138,17 @@ codex_profile: <이름>      # 적었을 때만 codex 에 -p 로 넘긴다
 
 - 컨텍스트 쌓기 조사 agent 를 센으로 두는 근거: Claude Code 의 기본 Explore 는 부모가 Fable 이면 Opus 로 돈다(«cc-sub-agents») — 조사 일을 Fable 아래로 두되 Sonnet 까지 내리지 않는다. devbrew 조사 agent 다수가 반론 · 판단을 내고 그 출력이 brief 의 결정에 들어간다.
 - 알림은 기본 등급에서 옮겼을 때만 한 줄 낸다 — 판정 agent 도 같다(사용자 2026-12-06 「기본에서 옮겼을 때만 (권장)」). 기본 등급으로 돈 자리는 창에 따로 보이지 않고, 실제 값은 대시보드가 늘 보인다(§9).
+- **dispatch 자리 스물한 곳** — Agent 호출 펜스 스물과 지휘의 담당자 대체 틀 하나다(2026-12-06 `subagent_type` 전수). 같은 agent 를 여러 skill 이 띄우면 자리마다 센다.
+  - quality-gates `artifact-critique/SKILL.md` — artifact-critic · artifact-adversarial (2)
+  - quality-gates `quality-pipeline/SKILL.md` — security-reviewer · code-recritic (2)
+  - spec-distill `context-build/SKILL.md` — repo-researcher · open-researcher · coverage-mapper · blind-spot-prober (4)
+  - spec-distill `context-build/references/saturation.md` — saturation-judge (1) · `references/steelman.md` — steelman-builder (1)
+  - spec-distill `epic-conductor/SKILL.md` — integration-reviewer · relay-checker (2) · `references/qg-review.md` — qg 담당자 `general-purpose` (1)
+  - spec-distill `intent-sync/SKILL.md` — doc-critic · doc-recritic (2)
+  - spec-distill `reviewing-brief/SKILL.md` — doc-critic-web · doc-critic · doc-recritic (3)
+  - spec-distill `spec-review/SKILL.md` — doc-critic · doc-recritic (2)
+  - spec-distill `references/conductor-dispatch.md` — hc 가 없을 때 계획 · 구현 담당자를 하위 agent 로 띄우는 틀 (1)
+  - qg 외부 리뷰어(pr-review-toolkit)는 이 스물한 곳 밖에서 따로 센다(AC7).
 
 ### §6 superpowers 등급 낱말을 읽는 법
 
@@ -166,7 +177,7 @@ superpowers 「Model Selection」 은 모델 이름을 적지 않는다 — 어�
 - 기본은 지금 그대로다 — codex 는 사용자 codex 설정의 모델 · 추론 강도를 쓴다(«codex-config»).
 - 사람이 설정에 `codex_profile: <이름>` 을 적으면 그때만 러너가 `-p <이름>` 을 넘긴다. codex 0.172 의 `-p` 는 `$CODEX_HOME/<이름>.config.toml` 을 사용자 기본 설정 위에 얹는 codex 자체 프로필 기능이다. 모델 · 추론 강도는 그 프로필 파일에 사람이 적는다.
 - 실행 인자로 모델 · 추론 강도를 박지 않으므로 「핀하지 않는다」 계약과 레포 락이 그대로다(위험 K11 · K12).
-- 대상 러너: quality-gates 의 `run_codex_reviewer.sh` · `run_artifact_codex_reviewer.sh` · `run_docreview_codex_reviewer.sh`, spec-distill 의 `run_docreview_codex_reviewer.sh`.
+- 대상 러너: quality-gates 의 `run_codex_reviewer.sh` · `run_artifact_codex_reviewer.sh` · `run_docreview_codex_reviewer.sh`, spec-distill 의 `run_docreview_codex_reviewer.sh` — 플러그인 경로로는 넷이지만 고칠 파일은 셋이다. 두 `run_docreview_codex_reviewer.sh` 는 `shared/docreview/scripts/` 의 정본 하나를 가리키는 링크다. 그래서 그 정본은 두 플러그인 어느 쪽에 실려도 등급 모듈(§4)과 `codex_profile` 을 찾아야 한다.
 
 ### §9 대시보드에 넘길 것
 
@@ -287,6 +298,8 @@ superpowers 「Model Selection」 은 모델 이름을 적지 않는다 — 어�
 - `review_model` 옛 이름 이행 기간 — 사용자 한 사람이 쓴다(B8).
 
 ## 미룸
+
+해당 없음 — 이 설계가 다음 단계로 미루는 결정은 없다. 계획이 정할 세부(모듈 자리 · 문구 꼴 · 알림 꼴 · 실측 절차)는 Handoff Context 에 있다.
 
 | 항목 | 이유 | 받는 곳 |
 |---|---|---|
@@ -427,7 +440,12 @@ superpowers 「Model Selection」 은 모델 이름을 적지 않는다 — 어�
 - 등급 모듈의 이름 · 자리와 quality-gates 가 그것을 싣는 길(`shared/` 링크 규약을 보고).
 - dispatch 자리 스물한 곳의 문구 — 한 꼴(설정 읽기 한 줄 + 등급 고르기 규칙 + 두 칸)을 정해 같은 글을 쓰고, 리뷰 엔진처럼 copy-of 사본 계약이 있는 자리는 정본을 고친다.
 - 기본 등급에서 옮겼을 때 판정 줄 · 알림 줄에 고른 등급과 이유를 싣는 정확한 꼴.
-- 격리 설치 실측(AC13)의 절차 — 메모리의 격리 설치 기록을 따른다(빈 설정 폴더로 격리 증명 먼저).
+- 격리 설치 실측(AC13)의 세부 절차. 지켜야 할 것은 다섯이다.
+  1. 임시 폴더를 `CLAUDE_CONFIG_DIR` 로 두고 Claude Code 를 띄운다 — 실제 사용자 설정 폴더를 건드리지 않는다.
+  2. 쓰기 전에 격리를 증명한다 — 빈 폴더에서 띄운 세션이 사용자 설정(설치된 플러그인 · settings)을 보지 않는 것을 먼저 확인한다. 증명 없이 쓰면 실제 설정을 고친다.
+  3. 그 폴더에서 로그인은 `claude auth login` 으로 따로 한다.
+  4. 플러그인은 그 폴더에 마켓플레이스로 설치한다 — 폴더를 소스로 걸면 갱신되지 않아 고친 판이 실리지 않는다.
+  5. 잴 것 둘(AC13 의 (1) · (2))은 세션 · 하위 agent 가 실제로 돈 모델 · 추론 강도를 출력으로 확인한다 — 설정값이 아니라 실제 값이다.
 
 ## 결정 기록
 
@@ -443,3 +461,5 @@ superpowers 「Model Selection」 은 모델 이름을 적지 않는다 — 어�
 - B10 · 결정 · 2026-12-06 · 방식 A, 전체 되비춤 승인. 「a」 · 「좋아」
 - B11 · 결정 · 2026-12-06 · 등급 알림은 기본 등급에서 옮겼을 때만(판정 agent 도). 검토자 질문을 여쭸다 — 「기본에서 옮겼을 때만 (권장)」
 - B12 · 결정 · 2026-12-06 · qg 외부 리뷰어(pr-review-toolkit)에도 모델 · 추론 강도를 싣는다 — 정의의 `model: opus` · `inherit` 를 덮는다. 검토자 질문을 여쭸다(추천은 「손대지 않음」 이었다) — 「모델·추론 강도 다 싣기」
+- D1.1 · r1 · adopt · 453ce56b#r1.1 · "고친다(채택) — 기본값 두고 문장 고침 (권장)" — 설정이 하나도 없을 때도 코드에 박은 기본 모델·추론 강도를 모든 자리에 싣기로 했는데, 이것이 「값이 없으면 지금 그대로」와 「값이 없는데 무언가를 싣지 않는다」는 문장과 정면으로 부딪친다.
+- D1.2 · r1 · adopt · 53459216#r1.1 · "고친다(채택) — codex 는 프로필 따름 (권장)" — 목표는 codex 도 같은 등급 표를 읽는다고 적었지만, 설계에서 codex 는 등급 표를 전혀 읽지 않고 사람이 적은 codex 프로필 이름만 넘겨받는다.
