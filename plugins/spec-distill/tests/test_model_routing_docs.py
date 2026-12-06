@@ -243,8 +243,11 @@ EH = "plugins/spec-distill/references/epic-handoff.md"
 # 둘째 문장의 플러그인 루트만 자리마다 다르다 — 넘김 줄 · 지시 파일은 `${CLAUDE_PLUGIN_ROOT}`, 지휘 틀은 `"<SD>"`.
 # 한 줄 인라인 코드(다음 세션 줄 · 에픽 넘김 줄)에 실리므로 역따옴표가 없고, 꺾쇠 자리표도 없다
 # (다음 세션 줄 · 에픽 넘김 줄 · 지휘 틀은 꺾쇠를 치환할 자리표로 읽는다 — 등급 키는 괄호에 풀어 둔다).
-READ_WORDS = ("superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, "
+READ_WORDS = ("superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센"
+              "(superpowers 의 standard 는 등급 키 standard 가 아니라 strong 이다), "
               "most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다.")
+# 첫 문장 안의 구절 — superpowers 의 「standard model」 을 등급 키 standard(표준)로 읽어 SDD 리뷰어를 센 아래로 내리지 않게 한다
+STD_NOT_KEY = "(superpowers 의 standard 는 등급 키 standard 가 아니라 strong 이다)"
 LOAD_TIER = ("하위 agent 를 띄울 때마다 python3 {root}/scripts/model_tier.py tier 뒤에 "
              "등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)를 붙여 읽어 "
              "그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다).")
@@ -362,7 +365,7 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
             self.assertIsNone(re.search(r"(?i)opus|sonnet|haiku|fable|claude-[a-z]+-\d", s), s)
 
     def test_mutations_are_caught(self):
-        """삭제 · 값 · 차례 · 위치 · 중복 · 루트 토큰 축으로 바꾼 사본이 RED — 넷째 문장(등급 옮기기)과 사유 줄 꼬리 포함."""
+        """삭제 · 값 · 차례 · 위치 · 중복 · 루트 토큰 축으로 바꾼 사본이 RED — 넷째 문장(등급 옮기기) · 사유 줄 꼬리 · 첫 문장의 standard 구절 포함."""
         sr, bh, eh, cd = read(SKILL_SR), read(BH), read(EH), read(CD)
         s1, s2r, s4, s3 = four(ROOT_TOKEN)
         s2d = LOAD_TIER.format(root=SD_TOKEN)
@@ -387,6 +390,11 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
             "위치(spec-review 줄의 등급 옮기기를 줄 밖 파일 끝으로)": ({SKILL_SR: sr.replace(" " + s4, "", 1) + "\n" + s4 + "\n"},
                                                          "spec-review 다음 세션 줄"),
             "값(등급 옮기기: 옮겼을 때만 → 늘)": ({EH: eh.replace("옮겼을 때만 고른 등급과", "늘 고른 등급과", 1)}, "에픽 넘김 줄"),
+            # 첫 문장의 standard 구절(superpowers 의 standard ≠ 등급 키 standard)
+            "삭제(spec-review: standard 구절)": ({SKILL_SR: sr.replace(STD_NOT_KEY, "", 1)}, "spec-review 다음 세션 줄"),
+            "삭제(team 줄: standard 구절)": ({EH: replace_nth(eh, STD_NOT_KEY, "", 2)}, "team 형식 넘김 줄"),
+            "값(구현 틀: 구절의 strong → standard)": ({CD: replace_nth(cd, "아니라 strong 이다", "아니라 standard 다", 2)},
+                                               "지휘 틀 — 구현 agent"),
             # 사유 줄 꼬리(설정을 읽지 못하면 두 칸을 빼고 사유 줄을 보인다)
             "값(에픽: 사유 줄 빠짐)": ({EH: eh.replace(reason, "(읽지 못하면 두 칸을 뺀다)", 1)}, "에픽 넘김 줄"),
             "값(team 틀: 사유 줄 → 기본 모델로 띄움)": ({CD: replace_nth(cd, reason, "(읽지 못하면 세션 모델로 띄운다)", 3)},
