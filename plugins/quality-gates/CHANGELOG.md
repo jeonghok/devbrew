@@ -3,6 +3,17 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.1.0] — 2026-12-07
+
+### Added
+- **모델 등급 넷** — 최상 · 센 · 표준 · 가벼운(`model_top`/`effort_top` · `model_strong`/`effort_strong` · `model_standard`/`effort_standard` · `model_light`/`effort_light`, codex 프로필 `codex_profile`). 사용자 설정 파일은 `$CLAUDE_CONFIG_DIR/devbrew.md`, 없으면 `~/.claude/devbrew.md` 다.
+- 리뷰 agent 와 외부 리뷰어를 띄울 때마다 등급에 맞는 모델과 추론 강도를 싣는다. 판정에 들어가는 리뷰어는 센보다 낮게 고르지 않고, 가벼운 등급은 사람이 이름으로 고른 일에만 쓴다.
+- 리뷰 시작에 리뷰어 모델 줄을 낸다.
+- codex 리뷰는 `codex_profile` 을 적었을 때만 `-p <프로필>` 을 넘긴다.
+
+### Removed
+- `review_model` — 옮겨 갈 길 없이 지운다. 이 키를 적어 둔 로드맵은 그 줄을 지워야 한다.
+
 ## [19.0.3] — 2026-12-06
 
 ### Changed

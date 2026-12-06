@@ -1,5 +1,18 @@
 # Changelog
 
+## [12.7.0] — 2026-12-07
+
+호출 이름(slash 명령 · skill 이름)은 그대로다.
+
+### Added
+- **모델 등급 넷** — 최상 · 센 · 표준 · 가벼운. 설정 키는 `model_top`/`effort_top` · `model_strong`/`effort_strong` · `model_standard`/`effort_standard` · `model_light`/`effort_light` 이고, codex 프로필은 `codex_profile` 이다. 사용자 설정 파일은 `$CLAUDE_CONFIG_DIR/devbrew.md`, 없으면 `~/.claude/devbrew.md` 다.
+- 하위 agent 를 띄울 때와 담당자 세션을 띄울 때마다 등급에 맞는 모델과 추론 강도를 싣는다. 판정에 들어가는 agent 는 센보다 낮게 고르지 않고, 가벼운 등급은 사람이 이름으로 고른 일에만 쓴다. 설정을 읽지 못하면 두 칸을 빼고 그 사유를 보인다.
+- 넘김 글이 superpowers 의 등급 낱말을 이 등급으로 읽는다.
+- codex 문서 리뷰는 `codex_profile` 을 적었을 때만 `-p <프로필>` 을 넘긴다.
+
+### Removed
+- 로드맵 머리말의 `review_model` — 옮겨 갈 길 없이 지운다. 이 키를 적어 둔 로드맵은 그 줄을 지워야 한다.
+
 ## [12.6.0] — 2026-12-06
 
 호출 이름(slash 명령 · skill 이름)은 그대로다.

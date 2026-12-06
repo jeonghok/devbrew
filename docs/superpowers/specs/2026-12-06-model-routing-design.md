@@ -8,7 +8,7 @@ next_phase: superpowers:writing-plans
 
 # 모델 고르기 한 곳 · Design
 
-> devbrew 가 모델 · 추론 강도를 싣는 모든 자리(담당자 세션 · 하위 agent · 판정 agent · codex)가 사람이 고치는 설정 한 곳의 등급 표를 읽는다. 등급은 넷(최상 Fable · 센 Opus · 표준 Sonnet · 가벼운 Haiku)이고 종형으로 쓴다 — 주력은 Opus · Sonnet, Fable 은 지시(계획)와 마지막 전체 리뷰에 좁게, Haiku 는 명시한 일에만. 어느 등급을 쓸지는 띄울 때마다 모델이 고른다. 설정 파일이 없으면 내장 기본값(§2 의 값)을 싣고, 설정을 읽지 못하면(해결자가 사유를 내고 멈추면) 지금 동작 그대로 둔다.
+> devbrew 가 모델 · 추론 강도를 싣는 모든 자리(담당자 세션 · 하위 agent · 판정 agent · codex)가 사람이 고치는 설정 한 곳의 등급 표를 읽는다. 등급은 넷(최상 Fable · 센 Opus · 표준 Sonnet · 가벼운 Haiku)이고 종형으로 쓴다 — 주력은 Opus · Sonnet, Fable 은 지시(계획)와 마지막 전체 리뷰에 좁게, Haiku 는 명시한 일에만. 어느 등급을 쓸지는 띄울 때마다 모델이 고른다. 설정 파일이 없으면 내장 기본값(§2 의 값)을 싣고, 설정을 읽지 못하면(등급 모듈이 종료 코드 3 을 내면) 지금 동작 그대로 둔다.
 
 ## 목차
 
@@ -110,10 +110,10 @@ codex_profile: <이름>      # 적었을 때만 codex 에 -p 로 넘긴다
 
 ### §4 등급 모듈
 
-- 새 책임은 작은 별도 모듈 하나가 맡는다(이름은 계획이 정한다 — 예: `plugins/spec-distill/scripts/model_tier.py`). 기존 파일에는 진입 한 줄만 둔다.
+- 새 책임은 작은 별도 모듈 하나가 맡는다(`shared/settings/model_tier.py` — 두 플러그인의 `scripts/` 에 심볼릭 링크로 싣는다). 기존 파일에는 진입 한 줄만 둔다.
 - 하는 일: 등급 이름 하나를 받아 그 등급의 모델과 추론 강도를 출처와 함께 낸다. `codex_profile` 도 낸다. 층 합치기는 `repo_defaults.resolve` 를 부른다.
 - 종료 코드는 해결자의 `get` 과 같은 뜻으로 맞춘다 — 0 값 있음 · 1 값 없음 · 3 설정을 읽지 못함(사유 줄).
-- 오류는 키에 묶어 가른다(내 판단). 파일을 열지 못하거나 머리말이 깨졌거나 등급 키 · `codex_profile` 자체가 잘못이면 3 이다. 등급과 무관한 키(예: `walk_table` 오타)의 오류는 등급 값을 막지 않는다 — 값을 내고 그 오류 줄을 함께 보인다. 지금 해결자의 `get` 은 어느 키든 오류가 있으면 3 이라(689–692행), 그대로 물려받으면 오타 하나로 모든 자리가 세션 모델(대개 Fable)로 돌아간다.
+- 오류는 사용자 층 오류만 키에 묶어 가르고, 레포 · 로드맵 층 오류는 어느 키든 3 이다. 사용자 설정 파일의 오류는 등급 키 · `codex_profile` 이 틀렸거나 파일을 열지 못했을 때만 3 이고, 등급과 무관한 키(예: `walk_table` 오타)의 오류는 등급 값을 막지 않는다 — 값을 내고 그 오류 줄을 함께 보인다. 레포 설정과 로드맵 머리말의 오류는 어느 키의 것이든 3 이다. 지금 해결자의 `get` 은 어느 키든 오류가 있으면 3 이라(689–692행), 그대로 물려받으면 오타 하나로 모든 자리가 세션 모델(대개 Fable)로 돌아간다.
 - quality-gates 도 같은 값을 읽어야 한다. 두 플러그인이 같은 코드를 싣는 길(`shared/` 의 링크 또는 모듈 경로)은 계획이 레포의 있는 꼴(`shared/` 링크 규약)을 보고 정한다.
 
 ### §5 자리마다 모델이 정해지는 길
@@ -273,7 +273,7 @@ superpowers 「Model Selection」 은 모델 이름을 적지 않는다 — 어�
 | `plugins/spec-distill/references/brief-handoff.md` | superpowers 낱말 읽기 |
 | `plugins/spec-distill/references/conducting.md` · `conducting-manual.md` · `conducting-step-5.md` · `roadmap-ontology.md` · `README.md` | `review_model` 삭제 · 설정 안내 |
 | `plugins/quality-gates/skills/quality-pipeline/SKILL.md` · `artifact-critique/SKILL.md` · `README.md` | 리뷰어 dispatch 칸 · 알림 줄 · 402행 · 환경변수 권고 |
-| codex 러너 넷 | `codex_profile` 이 있을 때만 `-p` |
+| `shared/codex/runner_common.sh`(조회 `codex_profile_name`) · `plugins/quality-gates/scripts/run_codex_reviewer.sh` · `plugins/quality-gates/scripts/run_artifact_codex_reviewer.sh` · `shared/docreview/scripts/run_docreview_codex_reviewer.sh` | `codex_profile` 이 있을 때만 `-p` |
 | `docs/plugin-authoring.md` | 27행 판정 agent 규칙 |
 | `docs/superpowers/roadmaps/2026-10-11-persistent-explore-pm-decompose/roadmap.md` | 머리말 `review_model:` 줄 삭제 |
 | 해당 테스트 · `plugin.json` 둘 · CHANGELOG 둘 | 락 갱신 · 판 올림 |

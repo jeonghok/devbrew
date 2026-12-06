@@ -77,7 +77,7 @@ bh_sec() { awk -v h="## $2" '$0==h{f=1;next} f&&/^## /{exit} f' "$1"; }   # bh_s
 bh_items() { bh_sec "$1" "$2" | sed -n 's/^- //p'; }                        # 그 절의 불릿 문장(불릿을 뗀 글)
 POINT_BS='시작하기 전에 ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md 의 ## brainstorming 지시 절을 읽고 그 지시를 따른다 — 그 파일의 플러그인 루트 변수는 ${CLAUDE_PLUGIN_ROOT} 로 읽는다. 읽지 못하면 추측하지 말고 멈춰 보고한다.'
 POINT_CM='시작하기 전에 ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md 의 ## 공통 지시 절을 읽고 그 지시를 따른다 — 그 파일의 플러그인 루트 변수는 ${CLAUDE_PLUGIN_ROOT} 로 읽는다. 읽지 못하면 추측하지 말고 멈춰 보고한다.'
-# 지시 문장 열아홉 — 옛 다음 세션 줄의 열다섯(그 순서 그 글자, 「사용자 선호:」 라벨만 뗐다)과, --plan 문장 뒤에 끼운 superpowers 낱말 읽기 · 등급 두 칸 · 등급 옮기기 · 가벼운 등급 문장 넷(모델 등급 설계 §6 — 같은 글자: test_model_routing_docs.py · test_end_gates.sh). 있는 것 검토 괄호와 마지막 전체 리뷰의 묻는 구절은 에픽 넘김 줄과 같은 글자다(test_end_gates.sh).
+# 지시 문장 열아홉 — 옛 다음 세션 줄의 열다섯(그 순서, 「사용자 선호:」 라벨만 뗐다 — 아래 낱말 대조는 문장마다 뜻 낱말 하나 또는 그 문장 전체를 본다)과, --plan 문장 뒤에 끼운 superpowers 낱말 읽기 · 등급 두 칸 · 등급 옮기기 · 가벼운 등급 문장 넷(모델 등급 설계 §6 — 같은 글자: test_model_routing_docs.py · test_end_gates.sh). 있는 것 검토 괄호와 마지막 전체 리뷰의 묻는 구절은 에픽 넘김 줄과 같은 글자다(test_end_gates.sh).
 cat > "$TMP/want_bs.txt" <<'WANT'
 confirmed 항목은 근거 있으면 보고 후 재결정 가능, 임의 변경은 금지.
 brief 의 §2 확정 항목뿐 아니라 §3 열린 질문 · §4 조사 · §5 위험을 번호째 설계의 입력으로 읽는다 — 압축 요약에 기대지 말고 첨부한 brief 를 다시 읽는다.
@@ -106,7 +106,7 @@ brief 의 §2 확정 항목뿐 아니라 §3 열린 질문 · §4 조사 · §5 
 brief 의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다.
 사람에게 쓰는 글의 낱말 규칙(번호·해시는 내용을 문장으로 먼저 쓰고 괄호 안에)을 지킨다.
 WANT
-# want_bs 의 k 번째 문장마다 그 뜻 낱말 하나(그 차례). 6 · 13–17 번째는 에픽 넘김 줄과 같은 글자라 want_bs 의 그 문장 전체로 본다(test_end_gates.sh — 13–16 번째 모델 등급 문장 넷은 test_model_routing_docs.py 도).
+# want_bs 의 k 번째 문장마다 그 뜻 낱말 하나(그 차례). 6 · 13–17 번째는 want_bs 의 그 문장 전체로 본다 — 6 · 13–16 번째는 에픽 넘김 줄 · 문서와 같은 글자다(test_end_gates.sh — 13–16 번째 모델 등급 문장 넷은 test_model_routing_docs.py 도). 17 번째(마지막 전체 리뷰)는 에픽 넘김 줄과 글자가 다르다 — 에픽 줄에는 「(조사 에픽은 산출물의 AC 대조)」 가 더 있다.
 cat > "$TMP/want_bs_words.txt" <<'WANT'
 재결정 가능
 번호째 설계의 입력으로
