@@ -114,7 +114,7 @@ web: false
   처분은 빠진 사실을 채우는 것이면 `fix`, 저자에게 그 사실이 없으면 그 `fix` 를 막는 `ask`, 쓰기와 만들기의 결론을 바꾸자는 것이면 `decide` 다. 이 리뷰는 웹을 보지 않는다 — 절을 읽을 뿐 바깥을 새로 찾지 않으며, 빠진 후보는 문서나 레포에 근거가 있을 때만 지적한다.
 - `isolation` — 단위 테스트·변경 격리가 불가능할 만큼 흐린 컴포넌트 경계.
 - `testing` — **검증 전략의 부재**다. 「무엇이 관측되면 통과인가」가 없을 때만 낸다. 자동 검증 **절차**(명령·픽스처·순서)의 부재는 plan 의 일이므로 `defer` 로 낸다.
-- `handoff_incomplete` — Handoff Context 가 없거나, `/compact` 뒤 이 문서만 읽고 이어갈 수 없는 암묵 컨텍스트가 남아 있다.
+- `handoff_incomplete` — Handoff Context 가 없거나, 압축 뒤 이 문서만 읽고 이어갈 수 없는 암묵 컨텍스트가 남아 있다.
 - `required_sections` — 필수 섹션 누락. Context/Why · Goals · Non-goals · Constraints · Acceptance Criteria · Files to Modify · Verification Plan · Rejected Alternatives · Metadata 가운데 없는 절이 있거나, 있는데 비어 있고 「해당 없음 — 이유」도 없을 때만 낸다. 제목이 달라도 같은 것을 다루면 있는 것으로 본다(예: 한국어 제목). 처분은 빠진 절을 채우는 `fix` 다 — 그 절을 쓸 사실이 저자에게 없으면 `ask`.
 
 ## 처분 안내

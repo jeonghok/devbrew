@@ -256,6 +256,10 @@ done
 { has "$G_BODY" '2단계' && has "$G_BODY" '이 skill 이 띄우지 않는다' && has "$G_BODY" 'Step B'; } \
   && ok "게이트: 승인 게이트 2단계(진행 옵션)는 이 skill 이 아니라 context-build Step B 가 띄운다" \
   || no "게이트: 2단계 진행 결정의 소유자가 적혀 있지 않다 — 진행 옵션이 두 번 뜨거나 한 번도 안 뜬다"
+has "$G_BODY" '승인 게이트 2단계(진행 옵션)는 이 skill 이 띄우지 않는다' \
+  && ok "게이트: 2단계를 지운 꼴의 선택지 수 없이 「진행 옵션」 으로 부른다" || no "게이트: 「승인 게이트 2단계(진행 옵션)는 이 skill 이 띄우지 않는다」 가 없다"
+has "$G_BODY" '진행 옵션 넷' \
+  && no "게이트: 지운 압축 게이트의 「진행 옵션 넷」 이 남았다" || ok "게이트: 「진행 옵션 넷」 이 없다 (양성 짝: 위 단언)"
 grep -qF 'references/proceed-gate.md' "$SKILL" \
   && no "게이트: proceed-gate 계약의 채택자 포인터가 있다 — 이 skill 은 진행 게이트를 띄우지 않는다" \
   || ok "게이트: proceed-gate 채택자 포인터 없음 (2단계는 Step B 가 채택자다)"
@@ -367,7 +371,7 @@ for s in 'kill switch' '진입 게이트' '번들'; do
 done
 # `## dispatch 블록 둘` 절은 bash 블록이 둘 이상이다(프로필 내용 펜스 · 탐지 선택 펜스). 첫 블록만 재면 뒤
 # 블록의 머리가 흘러가도 아무 락도 못 잰다 — 선택 펜스 락은 `## 입력` 블록을 앞에 붙여 돌려 그 drift 를
-# 가린다(PR 3 qg iter 1 NB-1). 그 절의 bash 블록을 전부 잰다.
+# 가린다. 그 절의 bash 블록을 전부 잰다.
 nth_block() {   # nth_block <절 이름 정규식> <k> → 그 절의 k 번째 ```bash 블록
   section "$1" | K="$2" awk '/^```bash$/ { n++; if (n == ENVIRON["K"] + 0) { b = 1; next } } b && /^```$/ { exit } b'
 }
@@ -457,6 +461,9 @@ RUNNER="$ROOT/shared/docreview/scripts/run_docreview_codex_reviewer.sh"
 # F4 AC9 · AC14 — 건너뜀 규칙(리뷰 부품 둘): 탐지는 건너뛰지 않는다 · 줄은 대기 줄 블록에 · 끄기 스위치와 다른 사실
 W_SKIP="$(section '건너뜀 — 모델 판단' | tr '\n' ' ' | tr -s ' ')"
 [ -n "$W_SKIP" ] && ok "F4: 「## 건너뜀 — 모델 판단」 절을 떴다" || no "F4: 「## 건너뜀 — 모델 판단」 절 부재 — 아래가 공허하다"
+# Ruling: 옛 문장 그대로 — 범위 「이 자리의 부품 둘」 을 다른 테스트가 물지 않는다
+# Ruling: 옛 문장 그대로 — 동작 「그대로 돌린다」 을 다른 테스트가 물지 않는다
+# Ruling: 옛 문장 그대로 — 대상 「건너뛴 것을」 · 「가 정한다」 을 다른 테스트가 물지 않는다
 for lit in '이 자리의 부품 둘 — 재비판 · codex — 을 이유를 적고 건너뛸 수 있다.' \
            '탐지(첫 검토)는 건너뛰지 않는다' \
            'brief §7 에 `분해됨 — ` 줄이 있으면(나눈 일) 아무것도 건너뛰지 않는다' \

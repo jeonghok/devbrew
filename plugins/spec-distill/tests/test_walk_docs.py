@@ -9,11 +9,9 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE.parent / "scripts"))
-sys.path.insert(0, str(_HERE))
 import human_lines as H
 import walk_table as W
 import conductor_toc as TOC
-from test_team_docs import changelog_entries
 
 PLUGIN = _HERE.parent
 REF = PLUGIN / "references"
@@ -23,7 +21,7 @@ TAIL_SENTENCES = ("시작 묶음 명령이 0 이 아닌 종료 코드로 끝나�
                   "설계의 글자 · 수용 기준 · 사용자에게 보이는 동작에 닿는 물음은 스스로 정하지 않고 멈춰 돌려보낸다")
 ALLOWED = {"<SD>", "<로드맵>", "<과제>", "<단계>", "<n>", "<역할>", "<작업 방식>", "<브랜치>", "<백업 경로 | 없음>",
            "<에픽 worktree 절대경로>", "<스위트 잠금 경로>", "<이 agent 이름>", "<초>", "<스위트 명령>", "<이 agent 폴더>", "<설계 파일>"}
-BASE = "3b4e582a"   # 계획 2 가 시작한 기본 브랜치 커밋 — 옛 틀의 견줌 기준
+BASE = "3b4e582a"   # 옛 틀의 견줌 기준이 되는 기본 브랜치 커밋
 # 모델 등급(설계 §6 · AC12) — 옛 두 틀의 금지 줄 바로 앞에 끼운 superpowers 낱말 읽기 줄(같은 글자: test_model_routing_docs.py)
 MODEL_LINE = ("superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, "
               "most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다. "
@@ -185,23 +183,13 @@ class ReviewProfile(unittest.TestCase):   # R2 AC18 · K19
             self.assertIn(word, scope, word)
 
 
-class Docs(unittest.TestCase):   # R2 AC22 — 계획 2 몫
+class Docs(unittest.TestCase):   # R2 AC22
     def test_team_files_documents_the_walk_table(self):
         text = (REF / "team-files.md").read_text(encoding="utf-8")
         for word in ("### 걸음표", "references/walk-table.md", "walk_table", "walk_table.py next --roadmap <로드맵> --job <과제>",
                      "walk_table.py check", "관문은 이 표로 바뀌지 않는다", "기본 표로 넘어가지 않는다", "계획 n/m",
                      H.LATER_ANSWER, H.NOT_TOUCHED, "(끝남)", "다음 걸음의 칸으로") + W.COLUMNS:
             self.assertIn(word, text, word)
-
-    def test_readme_and_changelog(self):
-        readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
-        for word in ("walk_table", "walk_table.py next", "걸음표"):
-            self.assertIn(word, readme, word)
-        sections = [body for ver, body in changelog_entries((PLUGIN / "CHANGELOG.md").read_text(encoding="utf-8"))
-                    if ver == (8, 27, 0)]
-        self.assertEqual(len(sections), 1)   # 걸음표가 들어온 판의 절 — 지금 판으로 고르면 다음 판 올림에 다른 절을 본다
-        for word in ("walk_table", "walk_table.py", "걸음표", "conductor-dispatch.md", "P8"):
-            self.assertIn(word, sections[0], word)
 
 
 if __name__ == "__main__":

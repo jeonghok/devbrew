@@ -37,11 +37,9 @@ README.md
 plugins/project-init/README.md
 plugins/quality-gates/README.md
 plugins/spec-distill/README.md
-plugins/plugin-audit/README.md
 plugins/project-init/dependencies.md
 plugins/quality-gates/dependencies.md
 plugins/spec-distill/dependencies.md
-plugins/plugin-audit/dependencies.md
 $(git ls-files -- 'shared/settings/*.py')"
 if [ "${1:-}" = "--emit-scanned" ]; then
   printf '%s\n' "$SCANNED"
@@ -472,11 +470,14 @@ REQ_COPIES="$(for hj in $HOOKS_JSONS; do
 assert_eq "$COPY_FILES" "$REQ_COPIES" "B/AC11: 있는 사본 집합 = hooks.json 이 해석기를 부르는 플러그인 집합 (남는 사본도 빠진 사본도 없다)"
 [ "$COPY_FILES" = "$REQ_COPIES" ] || { printf '      있는데 불필요(왼쪽) · 필요한데 없음(오른쪽):\n'
   comm -3 <(printf '%s\n' "$COPY_FILES") <(printf '%s\n' "$REQ_COPIES") | sed 's/^/        /'; }
+# 물리 사본을 요구한 이유는 설계(2026-09-21-python-floor-and-uv-design.md) C9 — 감사기
+# containment 가 링크를 shared/ 로 풀어 거짓 gap 을 냈다 — 였다. 그 감사기는 PR #403 에서
+# plugin-audit 과 함께 사라졌고, 지금은 AC11 의 계약(copy-of 물리 사본)으로만 남는다.
 n_copy=0
 for c in $(printf '%s\n%s\n' "$COPY_FILES" "$REQ_COPIES" | sort -u); do
   n_copy=$((n_copy+1))
   if [ -L "$c" ]; then
-    no "B/AC11: $c 가 심볼릭 링크다 — 감사기 containment 가 shared/ 로 풀려 거짓 gap 을 낸다"
+    no "B/AC11: $c 가 심볼릭 링크다 — 이 사본은 물리 파일이어야 한다"
   elif [ -f "$c" ]; then
     ok "B/AC11: $c 가 물리 파일이다"
   else
@@ -789,7 +790,7 @@ done
 # 음의 짝 — 훅이 없는 플러그인에는 **쓰지 않는다**. 그 바닥을 집행하는 주체가 없다(D27 — R8 이
 # 기각한 「집행 없는 선언」이 그대로 돌아온다). quality-gates 는 v10.0.0 에서, spec-distill 은
 # 6.0.0 에서 훅을 모두 지웠다(spec-distill 은 훅 전용 해석기 사본도 함께).
-for p in plugin-audit quality-gates spec-distill; do
+for p in quality-gates spec-distill; do
   assert_file_absent "plugins/$p/README.md" "$PREREQ_RE" \
     "G/AC14: $p README 에는 그 prerequisite 를 쓰지 않는다 (집행 주체가 없다)"
 done

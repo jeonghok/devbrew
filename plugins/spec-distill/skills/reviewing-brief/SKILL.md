@@ -704,7 +704,7 @@ python3 "$PR/scripts/docreview_state.py" ask-material --state-dir "$STATE_DIR" -
 
 **라운드 게이트의 경고 줄.** 라운드 게이트 질문에도 brief 경고 원장의 짧은 줄(`brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"` 이 낸 줄)을 「상태」 줄 뒤에 「 · 」로 잇는다. 그 줄이 있으면(경고가 있으면) 「상태」 줄의 「이상 없음」·「경고 없음」은 쓰지 않는다.
 
-**승인 게이트 2단계(진행 옵션 넷)는 이 skill 이 띄우지 않는다.** 진행 결정은 호출자
+**승인 게이트 2단계(진행 옵션)는 이 skill 이 띄우지 않는다.** 진행 결정은 호출자
 `context-build` 종료 Step B 의 몫이다 — 같은 공통 계약(`proceed-gate.md`)을 쓰는 그 게이트가
 확정 후보와 함께 한 번에 묻는다. 1단계가 닫히면(두 단계가 아니면 승인 게이트에 도달한 그 시점에)
 `## Step B 로 돌아간다` — 1단계의 「진행 옵션으로」가 그 전환이다.

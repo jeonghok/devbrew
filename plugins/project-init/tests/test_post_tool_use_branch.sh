@@ -281,7 +281,7 @@ echo "일회용 사본(detached) — 브랜치가 없어 알림도 없다"
 # 양성 짝: .claude/worktrees/ 아래라도 브랜치를 쥔 작업 트리는 같은 자리에서 알림이 난다.
 fresh; git -C "$W" worktree add -q -b BadHold "$W/.claude/worktrees/qg-hold"
 hook Bash "$W" "git worktree add -b BadHold $W/.claude/worktrees/qg-hold"; elsewhere BadHold "$W/.claude/worktrees/qg-hold" "양성 짝 · .claude/worktrees/ 아래 브랜치를 쥔 작업 트리 → 알림"
-for pair in "qg-base-sess1234|bash /x/scripts/qg-worktree.sh create-baseline abc sess1234" "audit-rt-sess1234|bash /x/scripts/audit-sandbox.sh create-sandbox sess1234"; do
+for pair in "qg-base-sess1234|bash /x/scripts/qg-worktree.sh create-baseline abc sess1234"; do
   name=${pair%%|*}; cmd=${pair#*|}
   fresh; git -C "$W" worktree add -q --detach "$W/.claude/worktrees/$name" HEAD
   hook Bash "$W" "$cmd"

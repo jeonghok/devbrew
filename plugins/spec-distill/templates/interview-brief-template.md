@@ -12,7 +12,7 @@ audit_file: <YYYY-MM-DD>-<kebab-topic>-context.audit.md   # basename만 (같은 
 # 모델 추론은 본문 프로즈에 ✎ 표기로만 산다.
 # status는 컨텍스트 쌓기 종료 직전 사용자 일괄 확인으로만 confirmed가 된다 — 라운드 중에는 전부 provisional.
 # 그래서 brief를 처음 쓰는 시점(Step A)에는 confirmed가 0건이고, 아래 블록 첫 줄의 sentinel이
-# 반드시 있어야 게이트를 통과한다. 확정 반영(proceed 게이트 ①/②) 시 그 줄을 같은 write에서 지운다.
+# 반드시 있어야 게이트를 통과한다. 확정 반영(「확정하고 이어서 …」 · 기타 칸 「/new 후」 선택) 시 그 줄을 같은 write에서 지운다.
 # 각 항목의 값 뒤 `# ...`는 YAML 인라인 주석이며 게이트가 값에서 떼어낸다(값의 일부가 아니다).
 user_sourced_items:
 # confirmed 0건 — 사용자가 전부 잠정으로 판단

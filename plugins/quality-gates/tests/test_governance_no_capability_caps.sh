@@ -144,12 +144,7 @@ FACT='승인을 막는 지적으로 낸다 — 기계 게이트는 아니다'
 assert_contains "$(grep -F '**Law 1 (Clarity Before Code)**' plugins/spec-distill/README.md)" "$FACT" "spec-distill README Law 1 이 같은 사실"
 assert_not_contains "$(cat plugins/spec-distill/README.md)" '필수 섹션 게이트 구현은 0' "README 옛 구 없음"
 
-# --- 리뷰를 탈출한 버그는 더 맞는 자리(락 · 스크립트 · skill)를 고친다 ---
-for f in plugins/quality-gates/README.md plugins/plugin-audit/README.md plugins/plugin-audit/skills/plugin-audit/SKILL.md; do
-  assert_contains "$(tr '\n' ' ' < "$f" | tr -s ' ')" '락 · 스크립트 · skill 이면 그것을 고친다' "$f 가 같은 뜻"
-done
-
-# --- skill 로드는 기본 경로, 가이드의 qg 폴더와 감사 완전명 ---
+# --- skill 로드는 기본 경로, 가이드의 qg 폴더 ---
 assert_not_contains "$(cat "$CLAUDE_MD")" 'skill을 먼저 로드' "CLAUDE.md 강제 구 없음"
 if [ ! -f "$AUTHORING" ]; then
   no "docs/plugin-authoring.md 부재 — 가이드 문장 검사를 판정할 수 없다 (fail-closed)"
@@ -158,10 +153,9 @@ AUTH="$(cat "$AUTHORING")"
 AUTH_STEP="$(grep -F '**단계별 문법 레퍼런스**' "$AUTHORING")"
 assert_contains "$AUTH_STEP" '기본은 해당 단계에 들어갈 때 그 단계의 skill 을 로드' "가이드 기본 경로: 단계에 들어갈 때 그 단계의 skill 을 로드"
 assert_contains "$AUTH_STEP" '다른 순서가 맞으면 이유를 적는다' "가이드 기본 경로: 다른 순서는 이유를 적는다(같은 문단)"
-for gone in '해당 단계에 진입할 때만 로드' '선행 일괄 로드는 progressive disclosure 위반' '이 단계에서 필요한 유일한 것' '`/plugin-audit` ('; do
+for gone in '해당 단계에 진입할 때만 로드' '선행 일괄 로드는 progressive disclosure 위반' '이 단계에서 필요한 유일한 것'; do
   assert_not_contains "$AUTH" "$gone" "가이드에 「${gone}」 없음"
 done
-assert_contains "$AUTH" '`/plugin-audit:plugin-audit`' "가이드에 /plugin-audit:plugin-audit 완전명(양)"
 assert_contains "$AUTH" '`agents/`, `references/`, `scripts/`, `skills/`를 shipping' "가이드의 qg 폴더 목록이 지금 폴더다"
 assert_not_contains "$AUTH" 'writer + reviewer + hook 파이프라인' "qg 에 없는 hook 을 말하던 구가 없다"
 fi
@@ -188,9 +182,8 @@ assert_contains "$AUTH6" '`spec-distill:doc-recritic`(문서 리뷰 엔진의 �
 assert_contains "$AUTH6" '`plugin-dev:create-plugin` 은' "create-plugin 완전명(양)"
 assert_contains "$AUTH6" '`version` 을 적는 새 플러그인은 `0.1.0` 에서 시작한다.' "가이드 끝 줄: 새 플러그인은 0.1.0 에서 시작(양)"
 # 가이드가 예시로 드는 이 리포의 agent · skill 이름은 실재한다
-for p in plugins/spec-distill/agents/doc-recritic.md plugins/plugin-audit/agents/smoke-probe.md \
-         plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md \
-         plugins/plugin-audit/skills/plugin-audit/SKILL.md; do
+for p in plugins/spec-distill/agents/doc-recritic.md \
+         plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md; do
   [ -f "$p" ] && ok "예시 이름 실재 — $p" || no "예시 이름이 없다 — $p"
 done
 RF="plugins/spec-distill/skills/intent-sync/SKILL.md"

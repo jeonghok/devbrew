@@ -759,4 +759,28 @@ mutant rec_merged 'PR_MISSING_DONE % b.get("id"), first="머지됨", epic=b.get(
 cmp -s "$S/control_plane.py" "$T/m-rec_merged/control_plane.py" && no "변이가 심기지 않았다: rec_merged" || ok "변이 심김: rec_merged(cmp 다름)"
 assert_eq "$(recorded "$T/m-rec_merged")" "#7 #11" "변이 잡힘: merged_prs 가 적은 번호를 넘기지 않으면 #7 단언이 RED"
 
+echo "=== 역할 이름 폴더의 로드맵 알림(b14) ==="
+ROLE_NOTE="알림: 역할 이름 폴더(leader)의 로드맵은 목록에 싣지 않는다"
+norm() { sed 's/받은 지 [0-9]*분/받은 지 N분/g; s/[0-9]\{4\}-[0-9][0-9]-[0-9][0-9] [0-9:]*/시각/g'; }
+# 로드맵이 둘이면 --tasks 는 오류(rc 2)만 낸다 — 성공 갈래를 재려고 둘째 로드맵을 지워 하나만 남긴다
+u rm -q -- docs/superpowers/roadmaps/rn/roadmap.md && u commit -qm "rn 지움" && u push -q origin main && g fetch -q origin
+SL0="$(sl | norm)"; TASKS0="$(show --tasks 2>&1 | norm)"; case "$TASKS0" in *"로드맵이 여럿"*) no "기준 --tasks 가 오류다";; esac; SHOW0="$(show)"
+assert_not_contains "$SHOW0" "알림: 역할 이름 폴더" "역할 폴더에 로드맵이 없으면 현황에 그 알림이 없다(양의 짝)"
+push_file "docs/superpowers/roadmaps/leader/roadmap.md" "$(rmtext 역할이름폴더)"
+SHOW1="$(show)"
+assert_eq "$(printf '%s\n' "$SHOW1" | grep -c -F -- "$ROLE_NOTE")" "1" "현황: 역할 이름 폴더의 로드맵 알림이 한 줄 있다"
+assert_contains "$SHOW1" "폴더 이름을 바꾼다: docs/superpowers/roadmaps/leader/roadmap.md" "현황: 알림이 그 파일 경로를 보인다"
+assert_eq "$(printf '%s\n' "$(show)" | grep -c -F -- "$ROLE_NOTE")" "1" "현황: 캐시를 맞힌 둘째 호출에도 알림이 있다"
+printf 'not json' > "$CACHE"
+SHOW2="$(show)"
+assert_eq "$(printf '%s\n' "$SHOW2" | awk -v a="$ROLE_NOTE" -v b="캐시를 쓰지 못했다" 'index($0,a){x=NR} index($0,b){y=NR} END{print (x && y && x<y) ? "앞" : "아님 " x " " y}')" "앞" \
+  "현황: 알림은 「캐시를 쓰지 못했다」 줄 앞에 있다"
+assert_eq "$(sl | norm)" "$SL0" "상태줄은 역할 폴더 로드맵이 있어도 바이트로 같다"
+assert_eq "$(show --tasks 2>&1 | norm)" "$TASKS0" "show --tasks 는 역할 폴더 로드맵이 있어도 바이트로 같다"
+TASKS1="$(show --tasks 2>/dev/null)"; TASKS_RC=$?
+assert_eq "$TASKS_RC" "0" "양성 대조: --tasks 는 성공 갈래(rc 0)를 돈다"
+assert_contains "$TASKS1" "R1 하나 — 설계 중" "양성 대조: --tasks 출력이 비어 있지 않다(작업 줄이 있다)"
+assert_not_contains "$TASKS1" "역할 이름 폴더" "show --tasks 성공 갈래의 출력에 역할 폴더 알림이 없다"
+assert_not_contains "$(show "$RM")" "알림: 역할 이름 폴더" "경로 인자로 연 한 로드맵 보기에는 싣지 않는다"
+
 finish

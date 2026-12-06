@@ -64,8 +64,8 @@ emit_fail() { # <reason> — 리다이렉트 실패를 삼키지 않는다 (형�
 # OUT을 열고, EXIT 트랩의 `-s` 검사는 (트랩이 cd 이후에 발동하면) 같은 상대경로를
 # cd *이후* cwd로 다시 해석해 **서로 다른 파일**을 본다 — 가드가 호출자가 보는
 # 파일이 아닌 엉뚱한 곳을 지키는 셈이라 사실상 아무것도 지키지 못했다(리뷰 R1).
-# 형제 러너 2곳(run_audit_/run_docreview_codex_reviewer.sh) 전부 cd 전에
-# 이 절대화를 한다 — 이 러너에만 없었다.
+# 형제 러너 run_docreview_codex_reviewer.sh 는 cd 전에 이 절대화를
+# 한다 — 이 러너에는 없었다.
 case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
 case "$ARTIFACT" in /*) ;; *) ARTIFACT="$PWD/$ARTIFACT" ;; esac
 
@@ -86,9 +86,8 @@ case "$ARTIFACT" in /*) ;; *) ARTIFACT="$PWD/$ARTIFACT" ;; esac
 # truncate가 조용히 실패하면 이후 모든 쓰기 시도(emit_fail·추출기 리다이렉트)도
 # 같은 이유로 실패해, 결국 이전 라운드의 stale YAML — 양성 `codex_failed: false`
 # 포함 — 이 그대로 남는다(컨트롤러 재현: 읽기전용 기존 산출물 → stderr에 Permission
-# denied, 파일 불변). 형제 `run_audit_codex_reviewer.sh`의 형태를 그대로 쓴다:
-# truncate조차 못 하면 degrade도 쓸 수 없다는 뜻이므로, loud stderr + exit 3으로
-# 죽는다(exit 0으로 조용히 "성공"한 척하지 않는다).
+# denied, 파일 불변). 그래서 truncate조차 못 하면 degrade도 쓸 수 없다는 뜻이므로,
+# loud stderr + exit 3으로 죽는다(exit 0으로 조용히 "성공"한 척하지 않는다).
 : > "$OUT" 2>/dev/null || {
   echo "[quality-gates] 산출물 경로에 쓸 수 없다: $OUT" >&2
   exit 3

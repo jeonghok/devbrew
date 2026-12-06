@@ -7,7 +7,7 @@
 # 스위치가 사라져도 GREEN이 난다 — 스위치가 거짓말을 하는 상태다.
 #
 # 왜 플러그인 횡단 + 값 인식인가 (AC21, Task 18): 코퍼스가 spec-distill 한 플러그인
-# 이었을 때는 quality-gates·plugin-audit에 새 codex 호출부가 생겨도 이 락이 보지
+# 이었을 때는 quality-gates에 새 codex 호출부가 생겨도 이 락이 보지
 # 못했다. 그리고 술어가 존재만 봤을 때는 `tools.web_search=true`를 `false`로 값만
 # 바꿔도(웹을 꺼도) 도출 집합에서 조용히 빠져나가 통과했다 — 그래서 아래 (a)는
 # 플러그인 횡단으로 도출하고, (a-값)은 AC21 표 대비 실제 값을 양방향으로 대조한다.
@@ -62,7 +62,6 @@ fi
 # (`tools.web_search`·`web_search` 모드)을 양방향 대조하고, 웹 ON 인 곳은
 # **kill switch를 세팅한 채 두 번째로 실행**해 분기가 실제로 두 값을 OFF로
 # 뒤집는지 관측한다 — 헤더가 아니라 effect를 잰다(Critical 1을 직접 겨냥).
-# 감사 러너는 그 예외다 — 웹 끄기가 은퇴해, 은퇴한 이름을 켜도 웹이 켜진 채인지를 본다.
 #
 # OBS_REPO는 **소싱 전에** 명시적으로 세팅한다. codex_observation.sh 자신의
 # fallback(`${OBS_REPO:-$(dirname BASH_SOURCE[0])/../../..}`)은 이 파일 위치
@@ -86,7 +85,6 @@ else
     case "$1" in
       run_codex_reviewer.sh) echo off ;;
       run_artifact_codex_reviewer.sh) echo off ;;
-      run_audit_codex_reviewer.sh) echo on ;;
       test_codex_json_extraction.sh) echo off ;;
       # docreview 러너 하나가 프로필 넷(generic·design-doc·seed·brief)을 흡수한다
       # (설계 §5.2) — web on/off는 러너가 아니라 **프로필**의 frontmatter가 정한다.
@@ -244,23 +242,6 @@ EOF_KNOWN
 
       if [[ "$exp" == on ]]; then
         sw="$(kill_switch_for "$f")"
-        if [[ "$bn" == run_audit_codex_reviewer.sh ]]; then
-          # 감사 웹 끄기는 은퇴했다 — 은퇴한 이름을 켜도 웹은 프로필대로 켜진 채다.
-          cap_retired="$SCRATCH/ac21-retired-$slug"
-          mkdir -p "$cap_retired"
-          export DEVBREW_PLUGIN_AUDIT_DISABLE_WEB=1
-          obs_invoke "$f" "$cap_retired" || true
-          unset DEVBREW_PLUGIN_AUDIT_DISABLE_WEB
-          if [[ "$(obs_call_count "$cap_retired")" -lt 1 ]]; then
-            no "$bn: 은퇴한 감사 웹 끄기를 켜고 실행했으나 codex 호출이 관측되지 않았다"
-          else
-            for d in "$cap_retired"/call-*; do
-              [ -d "$d" ] || continue
-              check_posture "$d" "$bn (은퇴한 웹 끄기를 켜도, $(basename "$d"))" "on"
-            done
-          fi
-          continue
-        fi
         if [[ -z "$sw" ]]; then
           no "$bn: ON인데 kill switch 변수를 특정할 수 없다(kill_switch_for에 등록하라)"
           continue

@@ -80,6 +80,8 @@ def team_name_problem(name: str) -> Optional[str]:
     """팀 폴더 이름으로 못 쓰는 사유 한 줄, 쓸 수 있으면 None."""
     if name in ROLES:
         return "역할 이름(%s)은 팀 이름으로 쓰지 않는다" % name
+    if name in (".", ".."):
+        return "팀 이름으로 . · .. 을 쓰지 않는다(%r)" % name
     return None
 
 

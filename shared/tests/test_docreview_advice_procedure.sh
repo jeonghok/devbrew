@@ -68,9 +68,9 @@ in_order() {   # in_order <메시지> <줄번호…> — 전부 양수이고 순
   done
   ok "$msg"
 }
-in_order "spec-review: 「미검증」 문단 → advice 펜스 → 2단계 옵션 순서다" \
+in_order "spec-review: 「미검증」 문단 → advice 펜스 → 2단계 질문(이어 가는 게이트) 순서다" \
   "$(first_line "$RSP" '**「미검증」 라운드**' 0)" "$(first_line "$RSP" '<!-- advice-display:begin -->' 0)" \
-  "$(first_line "$RSP" '승인 게이트 **2단계**의 옵션 넷' 0)"
+  "$(first_line "$RSP" '**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 지휘자.**' 0)"
 BA_AT="$(first_line "$FINP" '#### B-A' 0)"
 in_order "finishing: B-A 가 B-1 앞이고, B-A 안에서 JSON → 표시 → 재게이트 순서다" \
   "$BA_AT" "$(first_line "$FINP" 'advice-list --state-dir "$STATE_DIR" 2>&1' "$BA_AT")" \
@@ -78,6 +78,7 @@ in_order "finishing: B-A 가 B-1 앞이고, B-A 안에서 JSON → 표시 → �
   "$(first_line "$FINP" '#### B-1' 0)"
 RD="$(cat "$REPO_ROOT/shared/docreview/references/reviewing-document.md")"
 assert_contains "$RD" "끝에서 한 번" "절차서: 참고 목록은 끝에서 한 번이다"
+# Ruling: 판정 표의 「잃는 확인: 없음」 이 이 줄에서 서지 않는다 — 첫 문장의 규칙 절반 「「허가 없이 바뀜」 결정으로 돌아온다」 와 둘째 문장의 조건 절반 「리뷰가 닫힌 뒤(끝맺음이 계수 줄을 쓴 뒤) … 손으로 쓴 줄은」 을 무는 낱말이 없다
 assert_contains "$RD" '열린 리뷰에서 손으로 쓴 줄은 「허가 없이 바뀜」 결정으로 돌아온다. 리뷰가 닫힌 뒤(끝맺음이 계수 줄을 쓴 뒤) 결정 기록 절 끝 — 마지막 계수 줄 아래 — 에 손으로 쓴 줄은 다음 재리뷰가 기록으로 읽는다' "절차서: 손 줄이 돌아오는 것은 열린 리뷰다 — 닫힌 리뷰의 끝 손 줄은 기록이다(AC11)"
 assert_not_contains "$RD" '얼림 검사를 지난다. 손으로 쓴 줄은' "절차서: 범위 없는 「손으로 쓴 줄은 돌아온다」 문장이 없다(양성 짝: 위 줄)"
 finish

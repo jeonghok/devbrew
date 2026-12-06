@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# check_brief.py gate (2파일 계약) — payload 8섹션 + audit 5섹션.
-# T1/T2  — 각 섹션 제거 시 red (payload 8 / audit 5), 런타임 생성 픽스처.
+# check_brief.py gate (2파일 계약) — payload 8섹션 + audit 7섹션.
+# T1/T2  — 각 섹션 제거 시 red (payload 8 / audit 앞 다섯 — §6 은 U2-T2), 런타임 생성 픽스처.
 # T7     — audit_file 부재 / traversal / 파일 부재 → red ×3 (fail-closed, AC9).
 # T13    — Coverage Ledger가 audit에 없으면 red (AC10).
 # T15    — 정상 쌍은 green (happy-path 스모크).
