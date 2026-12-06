@@ -264,7 +264,7 @@ superpowers 「Model Selection」 은 모델 이름을 적지 않는다 — 어�
 
 | 파일 | 하는 일 |
 |---|---|
-| `plugins/spec-distill/scripts/repo_defaults.py` | 사용자 설정 폴더 층 · 등급 키 · `codex_profile` · 값 검사 · 레포 밖 분기 · `review_model` 삭제 |
+| `shared/settings/repo_defaults.py`(정본 — 두 플러그인 `scripts/` 에 상대 링크로 싣는다) | 사용자 설정 폴더 층 · 등급 키 · `codex_profile` · 값 검사 · 레포 밖 분기 · `review_model` 삭제 |
 | `shared/settings/model_tier.py`(두 플러그인 `scripts/` 에 상대 심볼릭 링크) | 등급 → 모델 · 추론 강도 · 출처 |
 | `plugins/spec-distill/references/conductor-dispatch.md` | 모델 고르기 문장 · 세션 띄우는 줄 · 담당자 틀의 등급 읽기와 superpowers 낱말 읽기 |
 | `plugins/spec-distill/skills/epic-conductor/SKILL.md` · `references/qg-review.md` | 통합 리뷰 · 옮김 대조 · qg 담당자의 모델 칸 |
@@ -307,10 +307,15 @@ superpowers 「Model Selection」 은 모델 이름을 적지 않는다 — 어�
 | 사용자 설정 파일에 머리말(`---`)이 없으면 오류 없이 기본값으로 돈다 | 레포 설정 파일은 같은 경우 오류인데, 사용자 설정은 적은 값이 소리 없이 안 먹는다(출처가 「기본값」 으로만 보인다) | 후속 이슈(머지 뒤 사용자 확인 후 만든다) |
 | 레포 밖에서 기본값의 출처 라벨이 「설정 파일 못 읽음」 이라고 보인다 | 사용자 설정 파일은 읽었는데 라벨이 못 읽었다고 말한다 | 후속 이슈(머지 뒤 사용자 확인 후 만든다) |
 | 등급 모듈의 레포 밖 갈래와 두 진입점(`main` · `tier_values`)의 계약 중복, 테스트만 쓰는 `tier_values` 의 고정된 예외 꼴 | 중복 7줄 정도 — 동작은 같다 | 후속 이슈(머지 뒤 사용자 확인 후 만든다) |
-| 락의 틈 — 줄 중간 `model:` 키 · 변수로 준 `subagent_type` · 거리 락(25 · 30) · 구성상 늘 참인 양성 대조 하나 · 옛 키 부재 검사의 범위 · 링크를 건너뛰는 단일 정의 락 · 옛 낱말 이중 계수 | 지금 글에는 이 틈으로 빠져나간 자리가 없다 | 후속 테스트 정리(docs/testing.md 절차) |
+| 락의 틈 — 줄 중간 `model:` 키 · 변수로 준 `subagent_type` · 거리 락(25 · 30) · 구성상 늘 참인 양성 대조(`test_model_routing_docs.py` 의 ConductorModelSection 둘 포함) · 옛 키 부재 검사의 범위 · 링크를 건너뛰는 단일 정의 락 · 옛 낱말 이중 계수 | 지금 글에는 이 틈으로 빠져나간 자리가 없다 | 후속 테스트 정리(docs/testing.md 절차) |
 | 옛 키 `review_model` 이 없다는 확인이 옛 두 자리(`test_repo_defaults.py` · `test_epic_conductor_skill.sh`)와 새 부재 락에 겹쳐 있다 | 합치기는 사용자에게 표를 보이고 승인받은 뒤에만 한다 | 사용자 결정 |
 | `HOME` 도 사용자 계정 정보도 없을 때 해결자 · 상태줄이 홈 폴더를 찾다 예외로 멈춘다 | 컨테이너에서만 생기고, 등급 모듈은 rc 3 으로 받아 넘긴다 | 후속 이슈(머지 뒤 사용자 확인 후 만든다) |
 | qg 에 링크로 실린 `team_layout.py check` 가 `team_check` 를 찾지 못한다 | 지금 부르는 곳이 없어 드러나지 않는다 | 후속 이슈(머지 뒤 사용자 확인 후 만든다) |
+| 문서 비평 codex 러너(`run_artifact_codex_reviewer.sh`)는 공유 러너 함수 파일을 싣지 못해도 알림 없이 `-p` 를 뺀다 | 다른 두 러너는 같은 실패를 사유와 함께 알린다 — 설치본이 깨졌을 때만 생긴다 | 후속 이슈(머지 뒤 사용자 확인 후 만든다) |
+| qg · 문서 리뷰 skill 에 「`codex_profile 을 읽지 못해` 줄을 사용자에게 그대로 보인다」 는 규칙이 없다 | 그 줄은 Bash 출력에만 남는다 — 보이는 동작을 더하는 일이라 논의가 먼저다 | 후속 이슈(머지 뒤 사용자 확인 후 만든다) |
+| codex 쪽에 없는 프로필 이름을 적으면 codex 가 알림 없이 기본 설정으로 돈다(`codex -p` 실측 rc 0) | codex 의 동작이다 — 러너에서 프로필 파일을 확인하려면 codex 설정 자리 규칙을 더 알아야 한다 | 후속 이슈(머지 뒤 사용자 확인 후 만든다) |
+| `codex_profile` 값이 `-` 로 시작해도 받는다(`-c` 가 `codex exec -p -c …` 로 넘어간다) | 값은 사용자 자신이 적고, 막은 `/` · `.` 경계는 뚫지 않는다 — 검사식을 바꾸는 일이라 설계 값 검사 절과 함께 고친다 | 후속 이슈(머지 뒤 사용자 확인 후 만든다) |
+| 사용자 설정 파일을 열 수 없을 때(자리에 폴더 · 권한 없음)의 갈래와 단독 실행 셸 테스트의 `CLAUDE_CONFIG_DIR` 고정이 테스트에 없다 | 지금 동작은 맞다 — 뒤에 갈래를 좁히거나 테스트를 따로 돌릴 때 드러난다 | 후속 테스트 정리(docs/testing.md 절차) |
 
 ## 번호 대조
 
