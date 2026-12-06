@@ -245,8 +245,8 @@ Agent({
     `run_docreview_codex_reviewer.sh`(spec-distill 의 문서 리뷰 러너)와 동일한 exit-3
     계약이고, 그 호출자(`spec-distill`의 `spec-review`·`reviewing-brief` SKILL)가 같은
     `rc==3 → rm -f` 패턴을 구현하고 있다.
-  - 출력이 `codex_failed: true`면 **가용 판정 후 런타임 실패**: `> [quality-gates] codex 가용 판정 후 런타임 실패(<reason>) — degraded, 등급 모듈로 모델을 고르는(센 바닥) 비평자 단독.` (crash 아님, C7) codex.yaml은 병합에서 제외.
-- `codex_available: false` → **미가용**: `> [quality-gates] codex 미가용(<skip_reason>) — 등급 모듈로 모델을 고르는(센 바닥) 비평자 단독 비평.` (위 런타임-실패 문구와 **구분**된 별도 라인.) `<skip_reason>` 자리에는
+  - 출력이 `codex_failed: true`면 **가용 판정 후 런타임 실패**: `> [quality-gates] codex 가용 판정 후 런타임 실패(<reason>) — degraded, codex 없이 비평자만으로 비평.` (crash 아님, C7) codex.yaml은 병합에서 제외.
+- `codex_available: false` → **미가용**: `> [quality-gates] codex 미가용(<skip_reason>) — codex 없이 비평자만으로 비평.` (위 런타임-실패 문구와 **구분**된 별도 라인.) `<skip_reason>` 자리에는
   `not_installed`·`auth_missing`·`timeout_binary_missing`·`known_bad_version`·
   `version_below_floor`·`version_unreadable`·`kill_switch`·`inside_codex_sandbox`
   외에 형제 설정 `codex-killswitch.conf` 문제를 가리키는 `killswitch_config_missing`·
@@ -264,7 +264,7 @@ Agent({
   (`plugins/quality-gates/scripts/detect_codex.sh`는 `shared/codex/detect_codex.sh`를
   가리키는 상대 심볼릭 링크다). `<skip_reason>` 자리를 `unknown`으로 채우지 말고
   **`detector_not_runnable`**로 구별해 낸다:
-  `> [quality-gates] codex 감지기 실행 실패(detector_not_runnable) — 등급 모듈로 모델을 고르는(센 바닥) 비평자 단독 비평.`
+  `> [quality-gates] codex 감지기 실행 실패(detector_not_runnable) — codex 없이 비평자만으로 비평.`
   (위 두 문구와 **구분**된 별도 라인 — "codex가 없다"와 "감지기를 못 돌렸다"는 다른 사실이다.)
 
 **2.5 merge + key** — 비평자 `<k>` 명(+가용·성공 시 codex)의 findings를 dedup하고 dedup_key를 주입해 몫 폴더의

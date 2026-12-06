@@ -7,7 +7,7 @@
 # `synthesize_artifact_findings.py --findings critic.yaml [--findings codex.yaml]`로
 # 직접 넘긴다(같은 플러그인 .py). codex가 죽으면(`codex_failed: true`) codex.yaml은
 # 병합에서 **제외**되고 등급 모듈로 모델을 고르는(센 바닥) critic 단독으로 계속된다 — "degraded,
-# 등급 모듈로 모델을 고르는(센 바닥) 비평자 단독" 배너로 공시할 뿐 이 축의 주 판정자(critic)를 막지 않는다.
+# codex 없이 비평자만으로 비평" 배너로 공시할 뿐 이 축의 주 판정자(critic)를 막지 않는다.
 #
 # Mirrors run_codex_reviewer.sh: build prompt (file-path only) -> codex exec -
 # -s read-only --json < "$PROMPT" (stdin) -> extract fenced findings YAML. Any failure
