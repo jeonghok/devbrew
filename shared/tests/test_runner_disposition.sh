@@ -18,7 +18,7 @@
 # 수정 라운드 1 실측: 한 러너의 `consumer=orchestrator` 가
 # 거짓이었는데(실제 소비자는 같은 플러그인의 `.py`) 이 락은 그것을 잡지 못했다 —
 # 세 `assert_grep` 이 문자열 존재만 쟀지 값의 참·거짓을 재지 않았기 때문이다.
-# 형제 `test_dispatch_disposition.sh` 의 축 A④/A⑤(인라인 python, `.md`/`.js` 코퍼스)가
+# 형제 `test_dispatch_disposition.sh` 의 축 A④/A⑤(인라인 python, `.md` 코퍼스)가
 # 같은 규칙을 이미 구현한다 — **로직을 복사하지 않고 같은 판정을 이 락의 언어(순수
 # bash, `.sh` 코퍼스)로 독립 구현한다.** 두 구현이 코드를 공유하지 않는 이유:
 # 형제 쪽은 이 검사가 단일 인라인 python 스크립트 안에 있고 이 락은 순수 bash라
