@@ -137,7 +137,7 @@ for lit in "$PAR" '권장 수는 기본 3 이고 상한이 아니다 — 사용�
   assert_eq "$(cap_hits "$lit")" "" "양성 짝: 권장(기본값) · 사용자가 늘림 문장은 허용 — 「${lit:0:40}…」"
 done
 assert_not_contains "$LOOP" '### /compact 시점' "지휘 순환: 「/compact 시점」 절이 없다"
-assert_not_contains "$LOOP" '/compact' "지휘 순환: 압축을 권하는 말이 없다(양성 짝: 아래 회복 규칙)"
+assert_not_contains "$LOOP" '/compact' "지휘 순환: 압축을 권하는 말이 없다(같은 \$LOOP 의 양성 짝: 아래 끊고 잇기의 \`/clear\` 두 줄 단언)"
 assert_contains "$(cat "$(cd_files all | head -1)")" '압축이나 비우기 뒤에는 읽은 것으로 치지 않는다' "지휘 차례: 압축 · 비우기 뒤 회복 규칙은 남는다(AC7)"
 RESUME="$(printf '%s\n' "$LOOP" | awk '$0=="### 끊고 잇기"{f=1;next} f&&/^### /{exit} f')"
 assert_not_contains "$RESUME" '/compact' "끊고 잇기: \`/compact\` 를 권하지 않는다(양성 짝: 아래 \`/clear\` 두 줄)"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Spec B AC1 지원 (V1 보완) — context-build → reviewing-brief 진입 + Step B 실기.
-# 기존 종료 조건·Step A 게이트·B-2 3옵션 구조(이어 가는 게이트)가 **불변**임을 함께 잠근다(회귀 방지).
+# 종료 조건·Step A 게이트·B-2 선택지 셋(이어 가는 게이트)을 함께 잠근다(회귀 방지).
 # Fix round 2: fence-aware scoping — Task 7(test_reviewing_brief_skill.sh)의 scoped_window()/
 # fence() 관용구를 재사용한다. 느슨한(anywhere-in-window) substring 체크만으로는 "펜스 밖 프로즈
 # mention"·"주석 처리된 데코이 펜스"·"펜스 안이지만 무관한 첫 줄"로 satisfiable하다는 것이

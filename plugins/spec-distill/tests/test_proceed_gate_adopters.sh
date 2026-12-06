@@ -292,9 +292,20 @@ EOF_ROWS
     gin=0; gout=0
     for f in "$odir/SKILL.md" "$odir"/references/*.md; do
       [ -f "$f" ] || continue
-      read -r pi po_ <<<"$(awk 'BEGIN{RS=""} index($0,"이어서 다음 단계로 (권장)"){ if (index($0,"다음 단계 갈래") || index($0,"둘째 질문")) i++; else o++ } END{printf "%d %d", i+0, o+0}' "$f")"
-      gin=$((gin + ${pi:-0})); gout=$((gout + ${po_:-0}))
+      pair_out="$(awk 'BEGIN{RS=""} index($0,"이어서 다음 단계로 (권장)"){ if (index($0,"다음 단계 갈래") || index($0,"둘째 질문")) i++; else o++ } END{printf "%d %d", i+0, o+0}' "$f")"; pair_rc=$?
+      if [ "$pair_rc" -ne 0 ] || ! printf '%s' "$pair_out" | grep -Eqx '[0-9]+ [0-9]+'; then
+        no "${o}: 짝 확인 awk 가 실패했다(rc ${pair_rc}, 출력 「${pair_out}」) — ${f}"; gout=$((gout + 1)); continue
+      fi
+      read -r pi po_ <<<"$pair_out"
+      gin=$((gin + pi)); gout=$((gout + po_))
     done
+    # 양성 짝 — 둘째 질문이 실제로 뜨는 두 skill 은 그 이름을 둘째 질문 문단에 적어야 한다(0 이면 위 「밖에 없다」 가 공허하다).
+    case "$o" in
+      intent-sync|context-build)
+        [ "$gin" -ge 1 ] \
+          && ok "${o}: 「이어서 다음 단계로 (권장)」 이 둘째 질문 문단에 있다 (양성 짝: ${gin}문단)" \
+          || no "${o}: 둘째 질문 문단에 「이어서 다음 단계로 (권장)」 이 없다 — 위 「밖에 없다」 확인이 공허하다" ;;
+    esac
     [ "$gout" -eq 0 ] \
       && ok "${o}: 「이어서 다음 단계로 (권장)」 이 둘째 질문 문단 밖에 없다 (안: ${gin}문단)" \
       || no "${o}: 「이어서 다음 단계로 (권장)」 이 둘째 질문 문단 밖 ${gout}문단에 있다 — 단계를 가리키지 않는 이름은 둘째 질문이 뜰 때만 쓴다"
@@ -341,8 +352,8 @@ assert_contains "$CONT" '후속 질문' "정본: 이어 가는 게이트 문단�
 assert_contains "$CONT" '상태를 보존' "정본: 이어 가는 게이트 문단이 「멈춤」 을 정의한다 — 상태를 보존하고 끝낸다"
 assert_contains "$CF" '부르지 않고 사유 한 줄' "정본(Review Focus 5): 부르지 못하면 부르지 않고 사유 한 줄을 보인다"
 # Review Focus 1 — 기타 칸에 맥락 압축을 뜻하는 말을 적으면 「/new 후」 처럼 두 줄을 내지 않고 다시 묻는다.
-# 문단은 「`/new` 후」 갈래와 같은 기타 칸 문단이고, 「불분명」 · 「다시 묻는다」 는 「맥락 압축」 과 «같은 문장»에서 잰다 —
-# 같은 문단의 「그 밖에 불분명하면 다시 묻는다」 가 대신 만족시키지 못하게.
+# 정본에서 「`/new` 후」 를 담은 문단들(기타 칸 문단 포함, 여럿이다) 가운데 한 문장 안에서 잰다 — 「불분명」 · 「다시 묻는다」 는
+# 「맥락 압축」 과 «같은 문장»에 있어야 한다. 같은 문단의 「그 밖에 불분명하면 다시 묻는다」 가 대신 만족시키지 못하게.
 OTHER="$(awk 'BEGIN{RS=""} index($0,"`/new` 후"){ gsub(/\n/," "); n=split($0,s,/\. /); for(i=1;i<=n;i++) if (index(s[i],"맥락 압축") && index(s[i],"불분명") && index(s[i],"다시 묻는다")) c++ } END{print c+0}' "$CANON")"
 [ "$OTHER" -ge 1 ] \
   && ok "정본(Review Focus 1): 기타 칸 문단이 「\`/new\` 후」 와 함께 맥락 압축을 뜻하는 말은 불분명한 말로 보고 다시 묻는다고 적는다" \
