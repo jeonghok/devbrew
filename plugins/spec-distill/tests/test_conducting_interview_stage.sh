@@ -599,7 +599,8 @@ done
 # open-researcher dispatch)과 라운드 질문 묶기 · V1 웹 주장 문장을 더한다. 삭제 0 의 순증이라 래칫을 올린다 — 실측 564 + 8.
 # 2026-10-22 R8 계획 2: 진입 단계 `### 1.5 의존 확인`(펜스 · 결과 표)을 더한다. 삭제 0 의 순증이라 래칫을 올린다 — 실측 586 + 8.
 # 2026-11-15 있는 것 먼저: 「있는 것 먼저」 문단에 대상 · 기본 · 정보 여섯 칸 · 조사 규약 · 기준 글 Read 줄을 더한다. 순증이라 래칫을 올린다 — 실측 596 + 8.
-SKILL_LINE_CAP=604
+# 2026-12-06 모델 등급: dispatch 넷 앞에 등급 펜스와 Agent 칸(model · effort · 등급 주석), steelman reference 의 절대 Read 줄 · 안내 문장을 더한다. 삭제 0 의 순증이라 래칫을 올린다 — 실측 637 + 8.
+SKILL_LINE_CAP=645
 [[ "$(skill_own_lines "$SKILL")" -lt "$SKILL_LINE_CAP" ]] \
   && ok "AC3/C9: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") < $SKILL_LINE_CAP (조사 특화 순증 + 진입 단계 흡수)" \
   || no "AC3/C9: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") ≥ $SKILL_LINE_CAP"

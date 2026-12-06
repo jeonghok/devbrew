@@ -563,11 +563,21 @@ echo "CRITIC_AGENT=$CRITIC_AGENT"
 
 `CRITIC_AGENT=spec-distill:doc-critic-web` 이면:
 
+```bash
+PR="${CLAUDE_PLUGIN_ROOT}"; [ -n "$PR" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$PR/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
 ```
 Agent({
   description: "Document review detection with web evidence (layer 1 then layer 2)",
   subagent_type: "spec-distill:doc-critic-web",
   // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-closed
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] doc-critic-web: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  model: "<tier_line 의 첫 낱말>",
+  effort: "<tier_line 의 둘째 낱말>",
   prompt: "<document>${DOCUMENT}</document>
     <profile>${PROFILE}</profile>
     <prior_finding_ids>${PRIOR_FINDING_IDS}</prior_finding_ids>
@@ -577,11 +587,21 @@ Agent({
 
 `CRITIC_AGENT=spec-distill:doc-critic` 이면:
 
+```bash
+PR="${CLAUDE_PLUGIN_ROOT}"; [ -n "$PR" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$PR/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
 ```
 Agent({
   description: "Document review detection (layer 1 then layer 2)",
   subagent_type: "spec-distill:doc-critic",
   // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-closed
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] doc-critic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  model: "<tier_line 의 첫 낱말>",
+  effort: "<tier_line 의 둘째 낱말>",
   prompt: "<document>${DOCUMENT}</document>
     <profile>${PROFILE}</profile>
     <prior_finding_ids>${PRIOR_FINDING_IDS}</prior_finding_ids>
@@ -595,11 +615,21 @@ Agent({
 않는다. dispatch 사유도, 이전 대화도, 어느 리뷰어가 냈는지도 넣지 않는다 — 알면 판단이 그
 프레이밍을 흡수한다. 출력은 verbatim 파일(`recritic.txt`)로.
 
+```bash
+PR="${CLAUDE_PLUGIN_ROOT}"; [ -n "$PR" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$PR/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
 ```
 Agent({
   description: "Framing-blind re-critique of the finding list",
   subagent_type: "spec-distill:doc-recritic",
   // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-open
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] doc-recritic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  model: "<tier_line 의 첫 낱말>",
+  effort: "<tier_line 의 둘째 낱말>",
   prompt: "<document>${DOCUMENT}</document>
     <findings>${FINDINGS}</findings>
     <profile>${PROFILE}</profile>
