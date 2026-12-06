@@ -140,7 +140,7 @@ qg 의 리뷰 agent(`security-reviewer` · `code-recritic` · `artifact-critic` 
 run. 파이프라인은 리뷰어를 부르기 전에 실행마다 알림 줄 하나로 어느 모델이 도는지 알린다 —
 `리뷰어 모델: <모델> · 추론 강도 <강도>(등급 센(strong) · <값의 출처>)`, 설정을 읽지 못하면 `리뷰어 모델: agent 정의에 적힌 모델, 없으면 세션 모델(설정을 읽지 못함 — <사유>)` 이고 그때는 모델 · 추론 강도 칸을 빼고 띄운다 — 호출 인자가 없으면 agent 정의의 `model:`(외부 리뷰어는 그 플러그인이 적은 값), 그것도 없으면 Claude Code 의 하위 agent 기본 모델 설정이나 세션 모델이 정한다.
 
-등급의 모델 · 추론 강도는 설정 파일 두 자리에 적는다(둘 다 없어도 된다 — 없으면 기본값):
+등급의 모델 · 추론 강도와 codex 프로필은 설정 파일 두 자리에 적는다(둘 다 없어도 된다 — 없으면 기본값):
 
 - 모든 레포에 걸리는 사용자 설정 파일 — Claude Code 설정 폴더의 `devbrew.md`(`CLAUDE_CONFIG_DIR` 이 있으면 그 폴더, 없으면 홈의 `.claude` 폴더). 작업 트리의 그 파일을 바로 읽는다.
 - 그 레포에만 걸리는 레포 설정 파일 — 레포 루트의 `.devbrew.md`(기본 브랜치에 머지된 판). 같은 키를 적으면 사용자 설정 파일을 덮는다.
@@ -151,8 +151,9 @@ run. 파이프라인은 리뷰어를 부르기 전에 실행마다 알림 줄 �
 | `model_strong` · `effort_strong` | 센 등급 — qg 리뷰어의 기본 | `opus` · `high` |
 | `model_standard` · `effort_standard` | 표준 등급 | `sonnet` · `high` |
 | `model_light` · `effort_light` | 가벼운 등급 | `haiku` · `high` |
+| `codex_profile` | codex 리뷰를 돌릴 codex 프로필 이름 — 적었을 때만 codex 에 `-p <이름>` 을 넘긴다. 이름은 영문 글자 · 숫자 · `-` · `_` 로 64자까지 | 없음(`-p` 없이 codex 자기 설정으로 돈다) |
 
-머리말 꼴과 값 검사(모델은 계열 이름 `fable` · `opus` · `sonnet` · `haiku`, 추론 강도는 `low` · `medium` · `high` · `xhigh` · `max`)는 spec-distill README 의 「레포 설정 파일(`.devbrew.md`)」 절과 같다. 값이 틀리면 qg 는 칸을 빼고 띄우며(모델은 위 대체 줄대로 정해진다) 위 알림 줄에 사유를 싣는다.
+머리말 꼴과 값 검사(모델은 계열 이름 `fable` · `opus` · `sonnet` · `haiku`, 추론 강도는 `low` · `medium` · `high` · `xhigh` · `max`)는 spec-distill README 의 「레포 설정 파일(`.devbrew.md`)」 절과 같다. 값이 틀리면 qg 는 칸을 빼고 띄우며(모델은 위 대체 줄대로 정해진다) 위 알림 줄에 사유를 싣는다. `codex_profile` 이 틀렸거나 읽지 못하면 codex 리뷰는 `-p` 없이 돌고 그 사유를 보인다.
 
 사용자 설정 파일은 agent 도 고칠 수 있다 — 실제 리뷰어 모델은 위 알림 줄과 대시보드로 본다.
 

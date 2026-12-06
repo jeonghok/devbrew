@@ -13,7 +13,7 @@
 - codex 리뷰는 `codex_profile` 을 적었을 때만 `-p <프로필>` 을 넘긴다.
 
 ### Removed
-- `review_model` — 옮겨 갈 길 없이 지운다. 이 키를 적어 둔 로드맵은 그 줄을 지워야 한다.
+- 리뷰어 모델을 `CLAUDE_CODE_SUBAGENT_MODEL`(없으면 세션 모델)에 맡기던 방식과, 그 값을 Claude Code 설정의 `env` 에 적으라던 안내 · 외부 리뷰어에 `model:` 을 싣지 않던 규칙. qg 리뷰어의 모델은 이제 등급 키(기본 `model_strong` · `effort_strong`)로 고른다 — 그 환경변수로 리뷰어 모델을 정해 두었다면 같은 값을 `model_strong` 에 옮겨 적는다.
 
 ## [19.0.3] — 2026-12-06
 
