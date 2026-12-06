@@ -6,12 +6,14 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_m
 """
 from __future__ import annotations
 
+import io
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
@@ -148,6 +150,38 @@ class ErrorPolicy(Base):   # 0b618227 · b354e737
         with self.assertRaises(rd.SettingsError) as cm:
             mt.tier_values(self.outside, "strong")
         self.assertIn("test_command", str(cm.exception))
+
+
+class BrokenInstall(Base):
+    """깨짐은 rc 3 이다 — rc 1 은 「codex_profile 을 적지 않음」 이라 러너가 사유 없이 -p 를 뺀다(qg PR #411 리뷰)."""
+
+    def test_resolver_missing_is_rc3_not_rc1(self):
+        lone = os.path.join(self.tmp, "lone")   # 형제(repo_defaults · roadmap_model …)가 없는 설치본 모양
+        os.makedirs(lone)
+        shutil.copy(str(SCRIPTS / "model_tier.py"), lone)
+        for args in (("codex-profile", "--root", self.outside), ("tier", "strong", "--root", self.outside)):
+            p = subprocess.run([sys.executable, os.path.join(lone, "model_tier.py"), *args], env=self.env,
+                               capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual((p.returncode, p.stdout), (3, ""), args)
+            self.assertIn("설정 해결자를 싣지 못했다", p.stderr, args)
+
+    def test_resolver_missing_positive_pair(self):
+        rc, out, err = self.cli("codex-profile", "--root", self.outside)   # 형제가 있으면 같은 호출이 rc 1(값 없음)이다
+        self.assertEqual((rc, out), (1, ""))
+        self.assertNotIn("싣지 못했다", err)
+
+    def test_internal_error_is_rc3_not_rc1(self):
+        def boom(_cwd):
+            raise RuntimeError("probe")
+        old = rd._outside_repo
+        rd._outside_repo = boom
+        self.addCleanup(setattr, rd, "_outside_repo", old)
+        for args in (["codex-profile", "--root", self.outside], ["tier", "strong", "--root", self.outside]):
+            with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as out, \
+                 unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+                rc = mt.main(args)
+            self.assertEqual((rc, out.getvalue()), (3, ""), args)
+            self.assertIn("내부 오류", err.getvalue(), args)
 
 
 if __name__ == "__main__":

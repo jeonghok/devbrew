@@ -27,7 +27,7 @@
 # 알림 줄의 다른 agent 이름 · qg 자리의 effort 줄 삭제).
 #
 # qg 쪽 단언 셋(설계 §5 · AC9): quality-pipeline Step 3 첫 펜스를 실제로 돌려 리뷰어 모델 알림 줄이 등급 모듈의
-# 출력을 보이는지(읽지 못하면 agent 정의에 적힌 모델 · 없으면 세션 모델 + 사유) · 외부 리뷰어 문장 · README 의 설정 안내.
+# 출력을 보이는지(읽지 못하면 agent 정의에 적힌 모델 · 없으면 하위 agent 기본 모델 설정이나 세션 모델 + 사유) · 외부 리뷰어 문장 · README 의 설정 안내.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/assert.sh"
@@ -342,7 +342,7 @@ ok_line="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-ok" CLAUDE_PLUGIN_ROOT="$ROOT
 assert_eq "$(printf '%s\n' "$ok_line" | grep -c .)" "1" "알림 줄은 한 줄이다"
 assert_contains "$ok_line" "> [quality-gates] 리뷰어 모델: ${want%% *} · 추론 강도 ${want#* }(등급 센(strong) · 값의 출처: " "알림 줄이 등급 모듈의 모델 · 추론 강도와 출처를 보인다"
 bad_line="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-bad" CLAUDE_PLUGIN_ROOT="$ROOT/plugins/quality-gates" PYTHONDONTWRITEBYTECODE=1 bash "$S3F" 2>/dev/null | grep '리뷰어 모델:')"
-assert_contains "$bad_line" "> [quality-gates] 리뷰어 모델: agent 정의에 적힌 모델, 없으면 세션 모델(설정을 읽지 못함 — " "설정을 읽지 못하면 agent 정의에 적힌 모델, 없으면 세션 모델이라고 알린다"
+assert_contains "$bad_line" "> [quality-gates] 리뷰어 모델: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — " "설정을 읽지 못하면 agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델이라고 알린다"
 assert_contains "$bad_line" "zz-not-a-model" "그 알림 줄이 등급 모듈의 사유를 싣는다"
 
 note "── qg: 외부 리뷰어 문장 · README"

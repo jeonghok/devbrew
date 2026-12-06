@@ -82,7 +82,8 @@ for name in code artifact docreview; do
   run_runner "$name" "$T/cfg-bad"
   [ -f "$T/args.$name" ] && ok "$name: 설정 읽기 실패 — codex 를 막지 않는다" || no "$name: 설정 읽기 실패가 codex 실행을 막았다"
   [ -f "$T/args.$name" ] && assert_eq "$(count_p "$T/args.$name")" "0" "$name: 설정 읽기 실패 — -p 없이 돈다"
-  assert_file_grep "$T/err.$name" 'codex_profile' "$name: 설정 읽기 실패 — 사유 줄이 stderr 에 있다"
+  # 바늘은 러너만 내는 글자다 — model_tier.py 의 오류 줄도 `codex_profile` 을 담아, 글자 하나로는 러너 줄이 없어도 통과한다.
+  assert_file_grep "$T/err.$name" 'codex_profile 을 읽지 못해 -p 없이 돈다 \(3\)' "$name: 설정 읽기 실패 — 러너의 사유 줄(rc 3)이 stderr 에 있다"
 done
 
 # 정본 자리(shared/docreview/scripts/)에서 CLAUDE_PLUGIN_ROOT 없이 직접 돌면 model_tier.py 가 없다 —
@@ -112,7 +113,27 @@ for name in code artifact docreview; do
     /bin/bash "$@" >/dev/null 2>"$T/err.nomod" || true
   [ -f "$T/args.nomod" ] && ok "$name: model_tier.py 없음 — codex 까지 닿았다(양성 짝)" || no "$name: model_tier.py 없음이 codex 를 막았다"
   [ -f "$T/args.nomod" ] && assert_eq "$(count_p "$T/args.nomod")" "0" "$name: model_tier.py 없음 — -p 없이 돈다"
-  assert_file_grep "$T/err.nomod" 'codex_profile' "$name: model_tier.py 없음 — 사유 줄이 stderr 에 있다"
+  assert_file_grep "$T/err.nomod" 'codex_profile 을 읽지 못해 -p 없이 돈다 \(absent\)' "$name: model_tier.py 없음 — 러너의 사유 줄(absent)이 stderr 에 있다"
+done
+
+# model_tier.py 는 있는데 그 형제(해결자)가 빠진 사본 — 깨짐은 rc 3 이라 러너가 사유를 낸다.
+# rc 1(값 없음)로 떨어지면 러너는 말없이 -p 를 뺀다(qg PR #411 리뷰).
+mkdir -p "$T/sroot"
+cp -RL "$QG/scripts" "$T/sroot/" && cp -RL "$QG/references" "$T/sroot/" || exit 1
+rm -f "$T/sroot/scripts/repo_defaults.py"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$T/sroot/scripts/discover-spec.sh"
+for name in code artifact docreview; do
+  rm -f "$T/args.nosib"
+  case "$name" in
+    code) set -- "$T/sroot/scripts/run_codex_reviewer.sh" "$T/tiny.diff" "$T/proj" "$T/out.nosib" ;;
+    artifact) set -- "$T/sroot/scripts/run_artifact_codex_reviewer.sh" "$T/artifact.md" "$T/proj" "$T/out.nosib" ;;
+    docreview) set -- "$T/sroot/scripts/run_docreview_codex_reviewer.sh" "$T/sroot/references/docreview-profiles/generic.md" "$T/artifact.md" "$T/proj" "$T/out.nosib" ;;
+  esac
+  PATH="$T/bin:$PATH" CODEX_ARGS_FILE="$T/args.nosib" CLAUDE_CONFIG_DIR="$T/cfg-deep" CLAUDE_PLUGIN_ROOT="$T/sroot" \
+    /bin/bash "$@" >/dev/null 2>"$T/err.nosib" || true
+  [ -f "$T/args.nosib" ] && ok "$name: 해결자 없음 — codex 까지 닿았다(양성 짝)" || no "$name: 해결자 없음이 codex 를 막았다"
+  [ -f "$T/args.nosib" ] && assert_eq "$(count_p "$T/args.nosib")" "0" "$name: 해결자 없음 — -p 없이 돈다"
+  assert_file_grep "$T/err.nosib" 'codex_profile 을 읽지 못해 -p 없이 돈다 \(3\)' "$name: 해결자 없음 — 러너의 사유 줄(rc 3)이 stderr 에 있다"
 done
 
 finish

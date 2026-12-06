@@ -14,7 +14,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))  # bare .parent — 풀지 않는다: 링크로 배포된 자리(플러그인 scripts/)의 형제를 읽는다
-import repo_defaults as rd  # noqa: E402
+try:
+    import repo_defaults as rd  # noqa: E402
+except Exception as _exc:  # 해결자를 싣지 못함도 깨짐(rc 3)이다 — 잡지 않으면 rc 1(값 없음)로 읽힌다
+    if __name__ != "__main__":
+        raise
+    print("[devbrew] 등급 모듈이 설정 해결자를 싣지 못했다(%s: %s) — 플러그인을 다시 설치한다"
+          % (type(_exc).__name__, _exc), file=sys.stderr)
+    sys.exit(3)
 
 
 def _result(cwd: str) -> dict:
