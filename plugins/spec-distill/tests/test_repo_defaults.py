@@ -682,6 +682,8 @@ class TierValueCheck(unittest.TestCase):        # Review Focus 3
             out = rd.merge_layers(None, {"codex_profile": bad}, "r", [])
             self.assertTrue(out["errors"], bad)
             self.assertIsNone(out["values"]["codex_profile"], bad)
+        # 값은 합치기 앞에서 양끝을 벗기므로 합치기 통과로는 끝 개행이 보이지 않는다 — 검사 함수에 날것으로 준다(`$` 는 끝 개행 앞에서도 맞는다)
+        self.assertIsNotNone(rd._user_layer_value("codex_profile", "deep\n"))
         for good in ("deep_1", "a-B-9", "x" * 64):
             self.assertEqual(rd.merge_layers(None, {"codex_profile": good}, "r", [])["values"]["codex_profile"], good)
 
