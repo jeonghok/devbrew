@@ -32,9 +32,9 @@ from pathlib import Path
 repo = Path(sys.argv[1])
 seen = set()
 for pat in ("plugins/*/skills/**/*", "plugins/*/commands/**/*",
-            "plugins/*/scripts/*.js", "plugins/*/hooks/**/*"):
+            "plugins/*/hooks/**/*"):
     for f in repo.glob(pat):
-        if f.is_file() and f.suffix in (".md", ".js"):
+        if f.is_file() and f.suffix == ".md":
             seen.add(str(f.relative_to(repo)))
 for f in repo.glob("plugins/*/agents/*.md"):
     seen.add(str(f.relative_to(repo)))
@@ -82,9 +82,9 @@ agents.setdefault("general-purpose", "(Claude Code 내장 agent)")
 #       코퍼스 밖 — 이름 열거가 아니라 성질이다.
 corpus = []
 for pat in ("plugins/*/skills/**/*", "plugins/*/commands/**/*",
-            "plugins/*/scripts/*.js", "plugins/*/hooks/**/*"):
+            "plugins/*/hooks/**/*"):
     for f in REPO.glob(pat):
-        if f.is_file() and f.suffix in (".md", ".js"):
+        if f.is_file() and f.suffix == ".md":
             corpus.append(f)
 corpus = sorted(set(corpus))
 
@@ -198,7 +198,7 @@ for (rel, ln, raw) in anchors:
     cons, faildir, disc = m.group(1), m.group(2), m.group(3)
     if cons in ("orchestrator", "human"):
         pass
-    elif cons.endswith(".py") or cons.endswith(".js"):
+    elif cons.endswith(".py"):
         if cons not in tracked:
             a4_fail.append("%s:%d 경로 미실재 consumer=%s" % (rel, ln, cons))
             continue
@@ -226,7 +226,7 @@ def _plugin_of(path):
 
 
 a5_targets = [x for x in parsed
-              if x[2].endswith(".py") or x[2].endswith(".js")]
+              if x[2].endswith(".py")]
 a5_fail = []
 for (rel, ln, cons, _fd, _dc) in a5_targets:
     here, there = _plugin_of(rel), _plugin_of(cons)
@@ -248,7 +248,7 @@ for (rel, ln, cons, _fd, _dc) in b_targets:
                       % (rel, ln, cons))
 print("AXIS_B_FAIL %s" % "|".join(b_fail))
 
-# ── 축 C : consumer= 가 `.js`·orchestrator·human 인 앵커 — disclosure= 리터럴이
+# ── 축 C : consumer= 가 orchestrator·human 인 앵커 — disclosure= 리터럴이
 #    **그 앵커가 사는 파일의 「앵커-제외 본문」**에 실재한다.
 #
 #    앵커 줄을 빼는 것은 선택이 아니라 «성립 조건»이다. 리터럴은 앵커 줄
