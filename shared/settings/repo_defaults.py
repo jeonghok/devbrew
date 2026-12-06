@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""repo_defaults.py — 레포 설정 해결자: 로드맵 · 레포 설정 파일(기본 브랜치 판) · 기본값을 합친다.
+"""repo_defaults.py — 설정 해결자: 로드맵 · 레포 설정 파일(기본 브랜치 판) · 사용자 설정 파일 · 기본값을 합친다.
 
 외부 도구가 정한 기본 경로(superpowers 의 설계문서 · 계획 폴더, SDD 의 작업 폴더, 하니스의 worktree 폴더)와 이 플러그인의 지휘자 상태
 폴더 이름은 이 모듈에만 글자로 둔다. 다른 스크립트는 `resolve` 로 값과 출처를 얻는다. 읽기만 한다.
@@ -30,7 +30,7 @@ PARALLEL_DEFAULT = 3                   # 지휘자가 동시에 돌리는 큰 �
 VERSION_FILE = "plugin.json"             # 플러그인 판 파일의 이름
 SHARED_FILES = (VERSION_FILE, "CHANGELOG.md", "README.md")   # 에픽이 함께 건드려 겹치기 쉬운 공유 파일 이름 — 기본값이지 상한이 아니다
 DIR_KEYS = ("specs_dir", "plans_dir")
-TEXT_KEYS = ("test_command", "review_model")
+TEXT_KEYS = ("test_command",)
 COUNT_KEYS = ("parallel_default",)
 RULES_BUDGET = 8192                    # 팀 규칙 파일의 바이트 예산(UTF-8) — 기본값이지 상한이 아니다
 HANDBOOK_BUDGET = 16384                # 팀 간 공유 규칙 파일의 바이트 예산(UTF-8)
@@ -38,22 +38,33 @@ BUDGET_KEYS = ("rules_budget", "handbook_budget")
 ROADMAPS_DIR = "docs/superpowers/roadmaps/"
 BRANCH_PREFIX = "feature/"
 SETTINGS_FILE = ".devbrew.md"
+USER_SETTINGS_FILE = "devbrew.md"      # Claude Code 설정 폴더 안의 사용자 설정 파일 — 모든 레포의 바닥 층
+TIER_NAMES = ("top", "strong", "standard", "light")
+TIER_KEYS = tuple("%s_%s" % (kind, tier) for tier in TIER_NAMES for kind in ("model", "effort"))
+MODEL_NAMES = ("fable", "opus", "sonnet", "haiku")            # 모델 칸이 받는 계열 이름
+EFFORT_NAMES = ("low", "medium", "high", "xhigh", "max")
+CODEX_PROFILE_KEY = "codex_profile"
+USER_LAYER_KEYS = TIER_KEYS + (CODEX_PROFILE_KEY,)            # 사용자 층이 받는 키 — 레포마다 다른 값은 받지 않는다
+USER_WARNING = "사용자 설정 경고: "
+_TIER_MODELS = {"top": "fable", "strong": "opus", "standard": "sonnet", "light": "haiku"}   # 내장 기본 — 추론 강도는 모두 high
 BRANCH_RULE_FILE = "docs/git-workflow/branch-strategy.md"   # 브랜치 규칙 문서의 자리
 STATE_BRANCH_ON = "켬"
 STATE_BRANCH_OFF = "끔"
 HUMAN_GATE_ON = "켬"
 HUMAN_GATE_OFF = "끔"
 KEYS = ("specs_dir", "plans_dir", "roadmaps_dir", legacy_names.SETTING_KEY, "test_command", "test_failure_pattern",
-        "review_model", "parallel_default", "branch_prefix", "shared_files") + BUDGET_KEYS + ("walk_table", "human_gate", "state_branch")
+        "parallel_default", "branch_prefix", "shared_files") + BUDGET_KEYS + ("walk_table", "human_gate", "state_branch") + USER_LAYER_KEYS
 ROADMAP_META_KEYS = ("type", "source_brief", team_layout.LAYOUT_KEY)
-ROADMAP_LAYER_KEYS = ("specs_dir", "plans_dir", "test_command", "test_failure_pattern", "review_model", "parallel_default")
+ROADMAP_LAYER_KEYS = ("specs_dir", "plans_dir", "test_command", "test_failure_pattern", "parallel_default")
 _FOLDER_KEYS = ("specs_dir", "plans_dir", "roadmaps_dir", legacy_names.SETTING_KEY)
 _DEFAULTS = {"specs_dir": SPECS_DIR, "plans_dir": PLANS_DIR, "roadmaps_dir": ROADMAPS_DIR,
              legacy_names.SETTING_KEY: legacy_names.DEFAULT_DIR,
-             "test_command": None, "test_failure_pattern": None, "review_model": None,
+             "test_command": None, "test_failure_pattern": None,
              "parallel_default": PARALLEL_DEFAULT, "branch_prefix": BRANCH_PREFIX,
              "shared_files": SHARED_FILES, "rules_budget": RULES_BUDGET, "handbook_budget": HANDBOOK_BUDGET,
-             "walk_table": None, "human_gate": HUMAN_GATE_ON, "state_branch": STATE_BRANCH_ON}
+             "walk_table": None, "human_gate": HUMAN_GATE_ON, "state_branch": STATE_BRANCH_ON, CODEX_PROFILE_KEY: None}
+for _t in TIER_NAMES:
+    _DEFAULTS["model_" + _t], _DEFAULTS["effort_" + _t] = _TIER_MODELS[_t], "high"
 
 
 def gate_on(values: dict) -> bool:
@@ -133,13 +144,16 @@ class SettingsError(ValueError):
         self.where = where
 
 
-_places = {"repo": "레포 설정 파일(%s, 기본 브랜치 판)" % SETTINGS_FILE}
+_places = {"repo": "레포 설정 파일(%s, 기본 브랜치 판)" % SETTINGS_FILE,
+           "user": "사용자 설정 파일(%s)" % USER_SETTINGS_FILE}
 
 
 def _place(where: str, path: str | None = None) -> str:
-    """층 이름(repo · roadmap) → 사람이 읽는 자리 이름."""
+    """층 이름(repo · roadmap · user) → 사람이 읽는 자리 이름."""
     if where == "roadmap":
         return "로드맵(%s)" % path if path else "로드맵"
+    if where == "user" and path:
+        return "사용자 설정(%s)" % path
     return _places.get(where, where)
 
 
@@ -189,29 +203,40 @@ def strict_frontmatter(text: str, where: str, path: str | None = None) -> dict:
     raise SettingsError("unreadable", where, "%s 의 머리말이 닫히지 않았다 — 머리말 끝에 `---` 줄을 둔다" % at)
 
 
-def check_layer(meta: dict, layer: str, path: str | None = None) -> None:
+def check_layer(meta: dict, layer: str, path: str | None = None, at: str | None = None) -> None:
     """층이 받는 키 밖이면 SettingsError — 설정 키지만 그 층 몫이 아니면 layer_key, 아무 층에도 없으면 unknown_key.
-    층은 로드맵 · 레포 설정 파일 둘뿐이다 — 기계 상태 파일은 검사받는 하위 agent 도 쓸 수 있어 설정 층이 아니다."""
+    층은 로드맵 · 레포 설정 파일 · 사용자 설정 파일 셋이다 — 기계 상태 파일은 검사받는 하위 agent 도 쓸 수 있어 설정 층이 아니다."""
     if layer == "roadmap":
         allowed = ROADMAP_META_KEYS + ROADMAP_LAYER_KEYS
     elif layer == "repo":
         allowed = KEYS + (legacy_names.OLD_SETTING_KEY,)   # 옛 키는 레포 층에서만 읽는다
+    elif layer == "user":
+        allowed = USER_LAYER_KEYS
     else:
         raise ValueError("알 수 없는 층: %r" % layer)
-    at = _place(layer, path)
+    at = at or _place(layer, path)
     for key in meta:
         if key in allowed:
             continue
         if key in KEYS or key == legacy_names.OLD_SETTING_KEY:
-            raise SettingsError("layer_key", layer, "%s 은 이 설정을 받지 않는다(%s) — 레포 설정 파일(%s)로 옮긴다"
-                                % (at, key, SETTINGS_FILE))
+            dest = "레포 설정 파일(%s)" % SETTINGS_FILE
+            if key in USER_LAYER_KEYS:
+                dest += "이나 사용자 설정 파일(%s)" % USER_SETTINGS_FILE
+            raise SettingsError("layer_key", layer, "%s 은 이 설정을 받지 않는다(%s) — %s로 옮긴다" % (at, key, dest))
         raise SettingsError("unknown_key", layer, "%s 에 모르는 키가 있다(%s) — 키 이름을 고친다" % (at, key))
 
 
+def _user_error(out: dict, line: str) -> None:
+    """사용자 층의 오류 — user_errors 에 적고 warnings 에도 한 번 「사용자 설정 경고: 」 를 붙여 적는다. 등급 키를 물을 때만 멈춘다."""
+    out["user_errors"].append(line)
+    out["warnings"].append(USER_WARNING + line)
+
+
 def merge_layers(roadmap, repo, repo_label, notices: list, default_label: str = "기본값",
-                 roadmap_path: str | None = None) -> dict:
-    """로드맵 > 레포 설정 > 상수 순으로 합친다. 잘못된 값은 errors 에 적고 그 키는 None — 기본값으로 조용히
-    바꾸지 않는다. 권장 수(parallel_default)만은 깨지면 기본값 + warnings."""
+                 roadmap_path: str | None = None, user=None, user_label: str | None = None) -> dict:
+    """로드맵 > 레포 설정 > 사용자 설정 > 상수 순으로 합친다. 잘못된 값은 errors 에 적고 그 키는 None — 기본값으로 조용히
+    바꾸지 않는다. 권장 수(parallel_default)만은 깨지면 기본값 + warnings. 사용자 층의 층 오류 · 값 오류는 errors 가 아니라
+    user_errors 로 간다 — 그 파일 하나가 모든 레포에 걸리므로 등급 키를 물을 때만 멈춘다(부르는 쪽이 가른다)."""
     warned = []
     if roadmap is not None:
         for key in ("shared_files",) + BUDGET_KEYS:
@@ -221,8 +246,9 @@ def merge_layers(roadmap, repo, repo_label, notices: list, default_label: str = 
             what = "기본 셋" if key == "shared_files" else "기본값"
             warned.append("%s: %s 는 레포 설정 파일(%s)에서만 읽는다 — 이 값은 무시하고 레포 설정 값(없으면 %s)을 쓴다"
                           % (_place("roadmap", roadmap_path), key, SETTINGS_FILE, what))
-    layers = (("로드맵", "roadmap", roadmap), (repo_label or "레포 설정", "repo", repo))
-    out = {"values": {}, "sources": {}, "errors": [], "warnings": [], "notices": list(notices)}
+    layers = (("로드맵", "roadmap", roadmap), (repo_label or "레포 설정", "repo", repo),
+              (user_label or "사용자 설정", "user", user))
+    out = {"values": {}, "sources": {}, "errors": [], "warnings": [], "notices": list(notices), "user_errors": []}
     out["warnings"].extend(warned)
     usable = []
     repo_meta = None
@@ -230,18 +256,22 @@ def merge_layers(roadmap, repo, repo_label, notices: list, default_label: str = 
         if meta is None:
             continue
         path = roadmap_path if layer == "roadmap" else None
+        at = label if layer == "user" else _place(layer, path)   # 사용자 층의 라벨은 파일 경로를 담는다
         try:
-            check_layer(meta, layer, path)
+            check_layer(meta, layer, path, at)
         except SettingsError as exc:
-            out["errors"].append(str(exc))
+            if layer == "user":
+                _user_error(out, str(exc))
+            else:
+                out["errors"].append(str(exc))
             continue
-        usable.append((label, _place(layer, path), meta))
+        usable.append((label, at, meta, layer))
         if layer == "repo":
             repo_meta = meta
     for key in KEYS:
         out["values"][key] = _DEFAULTS[key]
         out["sources"][key] = default_label
-        for label, at, meta in usable:
+        for label, at, meta, layer in usable:
             read_key = key
             if key not in meta:
                 if key == legacy_names.SETTING_KEY and legacy_names.OLD_SETTING_KEY in meta:
@@ -293,6 +323,16 @@ def merge_layers(roadmap, repo, repo_label, notices: list, default_label: str = 
                 else:
                     out["values"][key] = None
                     out["errors"].append("%s: state_branch 는 켬 · 끔 가운데 하나다(%r) — 값을 고치거나 키를 지운다" % (at, value))
+            elif key in USER_LAYER_KEYS:
+                value = _unquote(raw)
+                why = _user_layer_value(key, value)
+                out["values"][key] = None if why else value
+                if why:
+                    line = "%s: %s" % (at, why)
+                    if layer == "user":
+                        _user_error(out, line)
+                    else:
+                        out["errors"].append(line)
             elif key == "parallel_default":
                 value = _unquote(raw)
                 if value.isascii() and value.isdigit() and int(value) >= 1:
@@ -312,6 +352,19 @@ def merge_layers(roadmap, repo, repo_label, notices: list, default_label: str = 
             break
     _old_intent_dir(out, repo_meta)
     return out
+
+
+def _user_layer_value(key: str, value: str):
+    """등급 키 · codex_profile 값의 거절 사유, 받으면 None. 대소문자 · 판 이름은 받지 않는다 — 모델 칸이 계열 이름만 받는다."""
+    if key in TIER_KEYS:
+        names = MODEL_NAMES if key.startswith("model_") else EFFORT_NAMES
+        if value in names:
+            return None
+        return "%s 는 %s 가운데 하나다(%r) — 값을 고치거나 키를 지운다" % (key, " · ".join(names), value)
+    if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value):
+        return None
+    return ("%s 는 영문 글자 · 숫자 · `-` · `_` 로만 64자까지다(%r) — codex 설정 폴더 밖의 파일을 가리키지 못하게 `/` · `.` 은 "
+            "받지 않는다" % (key, value))
 
 
 def _old_intent_dir(out: dict, repo_meta) -> None:
@@ -503,9 +556,55 @@ def _repo_file(top: str, commit, run=None) -> tuple:
     return strict_frontmatter(text, "repo"), label, []
 
 
+def user_settings_path() -> str:
+    """사용자 설정 파일의 자리 — CLAUDE_CONFIG_DIR 이 있으면 그 폴더, 비었거나 없으면 사용자 홈의 `.claude`.
+    session_record.config_dir 와 같은 규칙이다(shared 정본은 spec-distill 모듈을 가져올 수 없어 따로 둔다)."""
+    value = os.environ.get("CLAUDE_CONFIG_DIR", "")
+    base = Path(value) if value else Path.home() / ".claude"
+    return str(base / USER_SETTINGS_FILE)
+
+
+def read_user_file() -> tuple:
+    """(사용자 층, 라벨 「사용자 설정(<경로>)」). 파일이나 머리말이 없으면 층은 None. 작업 트리의 그 파일을 바로 읽는다(링크도 따른다).
+    못 읽거나 머리말이 깨졌으면 SettingsError(where="user")."""
+    path = user_settings_path()
+    label = _place("user", path)
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except FileNotFoundError:
+        return None, label
+    except OSError as exc:
+        raise SettingsError("unreadable", "user", "%s 을 읽지 못했다(%s) — 파일 권한과 종류를 확인한다" % (label, type(exc).__name__))
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise SettingsError("unreadable", "user", "%s 이 UTF-8 글이 아니다 — UTF-8 로 저장한다" % label)
+    return strict_frontmatter(text, "user", path) or None, label
+
+
+def _user_layer() -> tuple:
+    """(사용자 층, 라벨, 읽기 오류 줄 | None) — 읽기 오류는 멈추지 않고 user_errors 로 간다."""
+    try:
+        meta, label = read_user_file()
+    except SettingsError as exc:
+        return None, None, str(exc)
+    return meta, label, None
+
+
+def _with_user_layer(roadmap_meta, repo, label, notices, default_label, roadmap_path=None) -> dict:
+    user, user_label, why = _user_layer()
+    out = merge_layers(roadmap_meta, repo, label, notices, default_label=default_label, roadmap_path=roadmap_path,
+                       user=user, user_label=user_label)
+    if why:
+        _user_error(out, why)
+    return out
+
+
 def resolve(cwd: str, roadmap: str | None = None, roadmap_text: str | None = None, run=None) -> dict:
-    """세 층을 합친 결과(merge_layers 의 반환). roadmap 은 레포 상대 경로다. run(*git 인자) → (rc, 바이트) 를 주면
-    git 을 그것으로 부르고 cwd 를 레포 최상위로 읽는다(상태줄이 시간 예산 안의 git 을 넘긴다)."""
+    """네 층을 합친 결과(merge_layers 의 반환). roadmap 은 레포 상대 경로다. run(*git 인자) → (rc, 바이트) 를 주면
+    git 을 그것으로 부르고 cwd 를 레포 최상위로 읽는다(상태줄이 시간 예산 안의 git 을 넘긴다). 사용자 설정 파일을
+    읽지 못하면 멈추지 않고 그 사유를 user_errors 에 담는다."""
     top = cwd if run else _toplevel(cwd)
     commit = _default_commit(top, run)   # 설정 파일과 로드맵을 같은 커밋에서 읽는다
     repo, label, notices = _repo_file(top, commit, run)
@@ -518,8 +617,7 @@ def resolve(cwd: str, roadmap: str | None = None, roadmap_text: str | None = Non
             if roadmap_text is None:
                 raise SettingsError("unreadable", "roadmap", "로드맵이 기본 브랜치에 없다(%s) — 로드맵을 머지한 뒤 다시 부른다" % roadmap)
         roadmap_meta = strict_frontmatter(roadmap_text, "roadmap", roadmap)
-    return merge_layers(roadmap_meta, repo, label, notices,
-                        default_label=_no_ref_label if label is None else "기본값", roadmap_path=roadmap)
+    return _with_user_layer(roadmap_meta, repo, label, notices, _no_ref_label if label is None else "기본값", roadmap)
 
 
 def _repo_relative(top: str, base: str, path: str):
@@ -582,6 +680,22 @@ def _old_folder_verdict(result: dict, key: str, path: str, base: str, why: str) 
 
 def _say(line: str) -> None:
     print("[spec-distill] " + line, file=sys.stderr)
+
+
+def _say_or_stop(result: dict, key: str) -> bool:
+    """알림 · 경고 줄을 보이고, 멈춰야 하면 오류 줄을 보이고 True. 레포 · 로드맵 층 오류(errors)는 어느 키든 멈추고,
+    사용자 층 오류(user_errors)는 등급 키 · codex_profile 을 물을 때만 멈춘다 — 그때는 같은 줄을 경고로 거듭 보이지 않는다."""
+    stop = list(result["errors"])
+    warnings = result["warnings"]
+    if key in USER_LAYER_KEYS and result["user_errors"]:
+        stop += result["user_errors"]
+        mirrored = [USER_WARNING + line for line in result["user_errors"]]
+        warnings = [w for w in warnings if w not in mirrored]
+    for line in result["notices"] + warnings:
+        _say(line)
+    for line in stop:
+        _say(line)
+    return bool(stop)
 
 
 def _cmd_default_branch(base: str, check_remote: bool) -> int:
@@ -666,10 +780,10 @@ def main(argv=None) -> int:
         if args.cmd == "roadmap-check":
             return _cmd_roadmap_check(base, args.path)
         if args.cmd == "get" and args.roadmap is None and _outside_repo(base):
-            result = merge_layers(None, None, None, [
-                "git 레포 밖이라 레포 설정 파일을 읽지 못하고 기본값을 쓴다(%s)" % base], default_label=_no_ref_label)
-            for line in result["notices"]:
-                _say(line)
+            result = _with_user_layer(None, None, None, [
+                "git 레포 밖이라 레포 설정 파일을 읽지 못하고 기본값을 쓴다(%s)" % base], _no_ref_label)
+            if _say_or_stop(result, args.key):
+                return 3
             _say("값의 출처: %s(%s)" % (result["sources"][args.key], args.key))
             value = result["values"][args.key]
             if value is None:
@@ -683,11 +797,7 @@ def main(argv=None) -> int:
                 _say("레포 밖 경로라 로드맵으로 받지 않았다: %s — 레포 안의 로드맵을 준다" % args.roadmap)
                 return 3
         result = resolve(base, roadmap=roadmap)
-        for line in result["notices"] + result["warnings"]:
-            _say(line)
-        if result["errors"]:
-            for line in result["errors"]:
-                _say(line)
+        if _say_or_stop(result, args.key):
             return 3
         _say("값의 출처: %s(%s)" % (result["sources"][args.key], args.key))
         value = result["values"][args.key]

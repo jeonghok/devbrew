@@ -834,7 +834,7 @@ def pr_cache_prints(targets, machine_lookup) -> str:
 
 def cache_key(repo: Repo, main, main_full, mode, targets, pr_prints=""):
     """기본 브랜치 커밋 · 브랜치 머리 목록(기본 브랜치 · symref 줄 뺌) · 대상 로드맵의 기본 브랜치 사본 · 대상의 PR 캐시
-    지문. 컨텍스트 쌓기 상태 · PR 캐시와 확인한 끝 밖의 기계 상태는 키에 없다(매번 읽는다). git 을 못 읽으면 None — 캐시를 쓰지 않는다."""
+    지문 · 사용자 설정 파일의 크기와 수정 시각. 컨텍스트 쌓기 상태 · PR 캐시와 확인한 끝 밖의 기계 상태는 키에 없다(매번 읽는다). git 을 못 읽으면 None — 캐시를 쓰지 않는다."""
     rc, out = repo.git("for-each-ref", "--format=%(refname) %(objectname) %(symref)", "refs/heads", "refs/remotes")
     if rc != 0:
         return None
@@ -845,7 +845,7 @@ def cache_key(repo: Repo, main, main_full, mode, targets, pr_prints=""):
             kept.append(row)
     refs = "\n".join(kept)
     refs_hash = hashlib.sha256(refs.encode("utf-8")).hexdigest()
-    parts = [code_stamp(), mode, main or "-", refs_hash, "\n".join("%s=%s" % t for t in targets), pr_prints]
+    parts = [code_stamp(), user_settings_stamp(), mode, main or "-", refs_hash, "\n".join("%s=%s" % t for t in targets), pr_prints]
     return hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()
 
 
@@ -864,6 +864,16 @@ def code_stamp() -> str:
         except OSError:
             out.append(name + ":-")
     return ";".join(out)
+
+
+def user_settings_stamp() -> str:
+    """사용자 설정 파일(devbrew.md)의 크기와 수정 시각 — 해결자가 그 층을 읽으므로 바뀌면 옛 결과를 쓰지 않는다. stat 하나."""
+    path = repo_defaults.user_settings_path()
+    try:
+        st = os.stat(path)
+    except OSError:
+        return path + ":-"
+    return "%s:%d:%d" % (path, st.st_size, st.st_mtime_ns)
 
 
 def cache_file(repo: Repo):

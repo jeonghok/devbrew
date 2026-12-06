@@ -17,6 +17,25 @@ sys.path.insert(0, str(SCRIPTS))
 import legacy_names  # noqa: E402
 import repo_defaults as rd  # noqa: E402
 
+_CONFIG = {}
+
+
+def setUpModule():
+    """개발자 홈의 진짜 사용자 설정(devbrew.md)이 새지 않게 — 이 파일의 모든 테스트는 빈 임시 설정 폴더에서 돈다."""
+    import os, tempfile
+    _CONFIG["old"] = os.environ.get("CLAUDE_CONFIG_DIR")
+    _CONFIG["dir"] = tempfile.mkdtemp()
+    os.environ["CLAUDE_CONFIG_DIR"] = _CONFIG["dir"]
+
+
+def tearDownModule():
+    import os, shutil
+    if _CONFIG["old"] is None:
+        os.environ.pop("CLAUDE_CONFIG_DIR", None)
+    else:
+        os.environ["CLAUDE_CONFIG_DIR"] = _CONFIG["old"]
+    shutil.rmtree(_CONFIG["dir"], True)
+
 
 class NoHardcodedFolders(unittest.TestCase):
     """AC14 — 설계문서 · 계획 · SDD 폴더 기본값은 repo_defaults.py 에만 글자로 있다(이어 붙인 꼴 포함)."""
@@ -166,10 +185,10 @@ class Layers(unittest.TestCase):
 
     def test_roadmap_layer_accepts_meta_and_its_settings(self):
         rd.check_layer({"type": "roadmap", "source_brief": "b.md", "specs_dir": "s/", "plans_dir": "p/", "test_command": "t",
-                        "test_failure_pattern": "f", "review_model": "m", "parallel_default": "2"}, "roadmap")
+                        "test_failure_pattern": "f", "parallel_default": "2"}, "roadmap")
 
     def test_repo_layer_accepts_all_keys_and_not_meta(self):
-        self.assertEqual(len(rd.KEYS), 15)
+        self.assertEqual(len(rd.KEYS), 23)
         rd.check_layer({k: "x" for k in rd.KEYS}, "repo")
         with self.assertRaises(rd.SettingsError):
             rd.check_layer({"type": "roadmap"}, "repo")
@@ -208,13 +227,13 @@ class Merge(unittest.TestCase):
             self.assertEqual(len(m["errors"]), 1, bad)
 
     def test_old_repo_settings_meaning_is_kept(self):
-        m = rd.merge_layers({"specs_dir": "design", "plans_dir": '"work/plans/"', "review_model": "opus", "test_command": "'make test'"},
+        m = rd.merge_layers({"specs_dir": "design", "plans_dir": '"work/plans/"', "test_failure_pattern": "^F", "test_command": "'make test'"},
                             None, None, [])
         self.assertEqual((m["values"]["specs_dir"], m["values"]["plans_dir"]), ("design/", "work/plans/"))
-        self.assertEqual((m["values"]["review_model"], m["values"]["test_command"]), ("opus", "make test"))
-        m = rd.merge_layers({"review_model": ""}, None, None, [])
-        self.assertIsNone(m["values"]["review_model"])
-        self.assertTrue(any("review_model" in e for e in m["errors"]))
+        self.assertEqual((m["values"]["test_failure_pattern"], m["values"]["test_command"]), ("^F", "make test"))
+        m = rd.merge_layers({"test_failure_pattern": ""}, None, None, [])
+        self.assertIsNone(m["values"]["test_failure_pattern"])
+        self.assertTrue(any("test_failure_pattern" in e for e in m["errors"]))
         for bad in ("0", "-1", "abc", "", "3.5", "３"):
             m = rd.merge_layers({"parallel_default": bad}, None, None, [])
             self.assertEqual(m["values"]["parallel_default"], 3, bad)
@@ -322,7 +341,7 @@ class IntentDirKey(unittest.TestCase):
         self.assertEqual(rd.intent_dirs(m), ("docs/b/", None))
 
     def test_keys_count_unchanged(self):
-        self.assertEqual(len(rd.KEYS), 15)
+        self.assertEqual(len(rd.KEYS), 23)
         self.assertIn("intent_dir", rd.KEYS)
         self.assertNotIn("interview_dir", rd.KEYS)
         self.assertEqual(rd.KEYS.index("intent_dir"), 3)
@@ -523,7 +542,7 @@ class StateBranchKey(unittest.TestCase):   # R3 AC14
     def test_constants(self):
         self.assertEqual(rd.BRANCH_RULE_FILE, "docs/git-workflow/branch-strategy.md")
         self.assertEqual((rd.VERSION_FILE, rd.SHARED_FILES), ("plugin.json", ("plugin.json", "CHANGELOG.md", "README.md")))
-        self.assertEqual(rd.KEYS[-1], "state_branch")
+        self.assertEqual(rd.KEYS[rd.KEYS.index("state_branch"):], ("state_branch",) + rd.USER_LAYER_KEYS)
 
 
 class HumanGate(unittest.TestCase):
@@ -564,6 +583,261 @@ class HumanGate(unittest.TestCase):
         self.assertFalse(reads_environment(SCRIPTS / "repo_defaults.py", "gate_on"))
         self.assertFalse(reads_environment(SCRIPTS / "repo_defaults.py", "merge_layers"))
         self.assertTrue(reads_environment(SCRIPTS / "state_path.py", "resolve_session_id"))   # 양성 대조 — 탐침이 환경 읽기를 본다
+
+
+class TierDefaults(unittest.TestCase):          # AC3
+    def test_no_settings_gives_builtin_tiers(self):
+        out = rd.merge_layers(None, None, None, [])
+        self.assertEqual([out["values"][k] for k in rd.TIER_KEYS],
+                         ["fable", "high", "opus", "high", "sonnet", "high", "haiku", "high"])
+        self.assertIsNone(out["values"]["codex_profile"])
+        self.assertTrue(all(out["sources"][k] == "기본값" for k in rd.TIER_KEYS))
+        self.assertEqual(out["user_errors"], [])
+
+    def test_constants(self):
+        self.assertEqual(rd.TIER_NAMES, ("top", "strong", "standard", "light"))
+        self.assertEqual(rd.TIER_KEYS, ("model_top", "effort_top", "model_strong", "effort_strong",
+                                        "model_standard", "effort_standard", "model_light", "effort_light"))
+        self.assertEqual(rd.USER_LAYER_KEYS, rd.TIER_KEYS + ("codex_profile",))
+        self.assertEqual((rd.CODEX_PROFILE_KEY, rd.USER_SETTINGS_FILE), ("codex_profile", "devbrew.md"))
+        self.assertEqual(set(rd.MODEL_NAMES), {"fable", "opus", "sonnet", "haiku"})
+        self.assertEqual(set(rd.EFFORT_NAMES), {"low", "medium", "high", "xhigh", "max"})
+
+
+class TierLayers(unittest.TestCase):            # AC1 · AC2
+    def test_repo_over_user_over_default(self):
+        out = rd.merge_layers(None, {"model_strong": "sonnet"}, "레포 설정@x", [],
+                              user={"model_strong": "fable", "effort_top": "max"}, user_label="사용자 설정")
+        self.assertEqual(out["values"]["model_strong"], "sonnet")
+        self.assertEqual(out["sources"]["model_strong"], "레포 설정@x")
+        self.assertEqual(out["values"]["effort_top"], "max")
+        self.assertEqual(out["sources"]["effort_top"], "사용자 설정")
+        self.assertEqual(out["values"]["model_top"], "fable")
+        self.assertEqual(out["sources"]["model_top"], "기본값")
+        self.assertEqual((out["errors"], out["user_errors"]), ([], []))
+
+    def test_user_codex_profile(self):
+        out = rd.merge_layers(None, None, None, [], user={"codex_profile": '"deep"'}, user_label="사용자 설정(x)")
+        self.assertEqual((out["values"]["codex_profile"], out["sources"]["codex_profile"]), ("deep", "사용자 설정(x)"))
+
+    def test_roadmap_layer_rejects_tier_key(self):
+        for key in rd.USER_LAYER_KEYS:
+            out = rd.merge_layers({key: "opus"}, None, None, [])
+            self.assertTrue(any("받지 않는다" in e and key in e for e in out["errors"]), key)
+            self.assertEqual(out["user_errors"], [], key)
+            self.assertIn("사용자 설정 파일(devbrew.md)로 옮긴다", out["errors"][0], key)
+        out = rd.merge_layers({"branch_prefix": "x/"}, None, None, [])
+        self.assertIn("레포 설정 파일(.devbrew.md)로 옮긴다", out["errors"][0])   # 레포 몫 키는 옮길 곳이 하나다
+
+    def test_user_layer_rejects_repo_only_key(self):
+        out = rd.merge_layers(None, None, None, [], user={"specs_dir": "x/"})
+        self.assertEqual(out["errors"], [])
+        self.assertTrue(out["user_errors"])
+        self.assertIn("specs_dir", out["user_errors"][0])
+        self.assertIn("받지 않는다", out["user_errors"][0])
+        self.assertTrue(out["user_errors"][0].startswith("사용자 설정 은"), out["user_errors"][0])   # 기본 라벨
+        self.assertEqual(out["values"]["specs_dir"], rd.SPECS_DIR)   # 사용자 층 없이 값을 낸다
+
+    def test_user_layer_unknown_key_and_bad_value_are_user_errors(self):
+        out = rd.merge_layers(None, None, None, [], user={"modle_top": "opus"})
+        self.assertEqual(out["errors"], [])
+        self.assertTrue(any("modle_top" in e for e in out["user_errors"]))
+        out = rd.merge_layers(None, None, None, [], user={"model_top": "Opus"})
+        self.assertEqual(out["errors"], [])
+        self.assertIsNone(out["values"]["model_top"])
+        self.assertTrue(any("model_top" in e for e in out["user_errors"]))
+
+    def test_user_errors_also_go_to_warnings_once(self):
+        out = rd.merge_layers(None, None, None, [], user={"specs_dir": "x/"})
+        self.assertEqual(out["warnings"], ["사용자 설정 경고: " + out["user_errors"][0]])
+
+    def test_user_layer_with_errors_does_not_shadow_repo_layer(self):
+        out = rd.merge_layers(None, {"model_top": "opus"}, "r", [], user={"model_top": "Opus"})
+        self.assertEqual((out["values"]["model_top"], out["user_errors"]), ("opus", []))   # 위 층이 이기면 아래 층 값은 보지 않는다
+
+    def test_fable_accepted_anywhere(self):
+        out = rd.merge_layers(None, {"model_light": "fable"}, "r", [])
+        self.assertEqual((out["values"]["model_light"], out["errors"]), ("fable", []))
+        out = rd.merge_layers(None, None, None, [], user={k: "fable" for k in rd.TIER_KEYS if k.startswith("model_")})
+        self.assertEqual((out["errors"], out["user_errors"]), ([], []))
+
+
+class TierValueCheck(unittest.TestCase):        # Review Focus 3
+    def test_bad_values_are_errors_not_defaults(self):
+        for meta in ({"model_strong": "Opus"}, {"model_strong": "opus-5.5"}, {"effort_top": "HIGH"},
+                     {"effort_light": "ultra"}, {"model_top": ""}, {"model_top": "claude-opus-5-5"}):
+            out = rd.merge_layers(None, meta, "r", [])
+            self.assertTrue(out["errors"], meta)
+            self.assertIn(next(iter(meta)), out["errors"][0], meta)
+            self.assertIsNone(out["values"][next(iter(meta))], meta)
+
+    def test_every_listed_value_passes(self):
+        for name in rd.MODEL_NAMES:
+            self.assertEqual(rd.merge_layers(None, {"model_standard": name}, "r", [])["values"]["model_standard"], name)
+        for name in rd.EFFORT_NAMES:
+            self.assertEqual(rd.merge_layers(None, {"effort_standard": "'%s'" % name}, "r", [])["values"]["effort_standard"], name)
+
+    def test_codex_profile_shape(self):
+        for bad in ("../x", "a/b", "a.b", "", "x" * 65, "a b", "한글", "deep\nx", "~x"):
+            out = rd.merge_layers(None, {"codex_profile": bad}, "r", [])
+            self.assertTrue(out["errors"], bad)
+            self.assertIsNone(out["values"]["codex_profile"], bad)
+        for good in ("deep_1", "a-B-9", "x" * 64):
+            self.assertEqual(rd.merge_layers(None, {"codex_profile": good}, "r", [])["values"]["codex_profile"], good)
+
+
+class UserLayerPath(unittest.TestCase):         # Review Focus 2
+    def env(self, value):
+        from unittest import mock
+        p = mock.patch.dict("os.environ", {"CLAUDE_CONFIG_DIR": value})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_empty_or_missing_dir_means_no_file(self):
+        import os, tempfile
+        self.env("")
+        self.assertEqual(rd.user_settings_path(), str(Path.home() / ".claude" / "devbrew.md"))
+        missing = os.path.join(tempfile.mkdtemp(), "no-such-dir")
+        self.addCleanup(__import__("shutil").rmtree, os.path.dirname(missing), True)
+        self.env(missing)
+        path = os.path.join(missing, "devbrew.md")
+        self.assertEqual(rd.user_settings_path(), path)
+        self.assertEqual(rd.read_user_file(), (None, "사용자 설정(%s)" % path))
+
+    def test_file_is_read_and_broken_file_is_user_error(self):
+        import os, tempfile
+        d = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        self.env(d)
+        path = os.path.join(d, "devbrew.md")
+        Path(path).write_text("---\nmodel_top: opus\n---\n본문\n", encoding="utf-8")
+        self.assertEqual(rd.read_user_file(), ({"model_top": "opus"}, "사용자 설정(%s)" % path))
+        Path(path).write_text("본문만\n", encoding="utf-8")
+        self.assertEqual(rd.read_user_file(), (None, "사용자 설정(%s)" % path))   # 머리말이 없으면 층이 없다
+        Path(path).write_text("---\nmodel_top: opus\n", encoding="utf-8")
+        with self.assertRaises(rd.SettingsError) as c:
+            rd.read_user_file()
+        self.assertEqual(c.exception.where, "user")
+        self.assertIn(path, str(c.exception))
+        Path(path).write_bytes(b"---\nmodel_top: \xff\n---\n")
+        with self.assertRaises(rd.SettingsError) as c:
+            rd.read_user_file()
+        self.assertEqual(c.exception.where, "user")
+
+
+def _git_fixture(test):
+    """임시 레포(기본 브랜치 trunk · 원격은 로컬 bare · origin/HEAD 있음)와 빈 사용자 설정 폴더 — (work, 설정 폴더)."""
+    import os, subprocess, tempfile
+    from unittest import mock
+    tmp = os.path.realpath(tempfile.mkdtemp())
+    test.addCleanup(__import__("shutil").rmtree, tmp, True)
+    env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    work, remote, conf = os.path.join(tmp, "work"), os.path.join(tmp, "remote.git"), os.path.join(tmp, "conf")
+    os.mkdir(conf)
+
+    def g(*args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                        *args], check=True, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    g("init", "-q", "--bare", "-b", "trunk", remote)
+    g("init", "-q", "-b", "trunk", work)
+    g("-C", work, "commit", "-q", "--allow-empty", "-m", "init")
+    g("-C", work, "remote", "add", "origin", remote)
+    g("-C", work, "push", "-q", "origin", "trunk")
+    g("-C", work, "remote", "set-head", "origin", "--auto")
+    p = mock.patch.dict("os.environ", {"CLAUDE_CONFIG_DIR": conf})
+    p.start()
+    test.addCleanup(p.stop)
+    return work, conf
+
+
+def _main(*argv):
+    import contextlib, io
+    err, out = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+        rc = rd.main(list(argv))
+    return rc, out.getvalue(), err.getvalue()
+
+
+class UserLayerErrorScope(unittest.TestCase):   # D3.4 · Review Focus 1
+    def write_user(self, conf, text):
+        import os
+        Path(os.path.join(conf, "devbrew.md")).write_text(text, encoding="utf-8")
+
+    def check_scope(self, root, conf, text, needle):
+        self.write_user(conf, text)
+        for key in ("specs_dir", "branch_prefix"):
+            rc, out, err = _main("get", key, "--root", root)
+            self.assertEqual(rc, 0, (text, key, err))
+            self.assertTrue(out.strip(), (text, key))
+            self.assertEqual(err.count(needle), 1, (text, key, err))   # 경고로 한 번
+            self.assertIn("사용자 설정 경고: ", err)
+        for key in ("model_top", "effort_light", "codex_profile"):
+            rc, out, err = _main("get", key, "--root", root)
+            self.assertEqual((rc, out), (3, ""), (text, key, err))
+            self.assertEqual(err.count(needle), 1, (text, key, err))   # 멈출 때도 한 번만
+            self.assertNotIn("사용자 설정 경고: ", err)
+
+    def test_typo_in_user_file_blocks_only_tier_keys(self):
+        work, conf = _git_fixture(self)
+        self.check_scope(work, conf, "---\nspecs_dir: x/\n---\n", "받지 않는다(specs_dir)")
+        self.check_scope(work, conf, "---\nmodel_top: Opus\n---\n", "'Opus'")
+        self.check_scope(work, conf, "---\nmodel_top: opus\n", "닫히지 않았다")
+
+    def test_outside_repo_reads_user_layer(self):
+        import os, tempfile
+        _work, conf = _git_fixture(self)
+        outside = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, outside, True)
+        self.assertTrue(rd._outside_repo(outside))
+        self.write_user(conf, "---\nmodel_strong: sonnet\neffort_strong: max\n---\n")
+        rc, out, err = _main("get", "model_strong", "--root", outside)
+        self.assertEqual((rc, out), (0, "sonnet\n"), err)
+        self.assertIn("값의 출처: 사용자 설정(%s)(model_strong)" % os.path.join(conf, "devbrew.md"), err)
+        rc, out, _err = _main("get", "model_top", "--root", outside)
+        self.assertEqual((rc, out), (0, "fable\n"))
+        self.check_scope(outside, conf, "---\ntest_command: x\n---\n", "받지 않는다(test_command)")
+
+    def test_user_layer_in_repo_and_repo_wins(self):
+        import os, subprocess
+        work, conf = _git_fixture(self)
+        self.write_user(conf, "---\nmodel_strong: sonnet\neffort_top: max\n---\n")
+        rc, out, err = _main("get", "model_strong", "--root", work)
+        self.assertEqual((rc, out), (0, "sonnet\n"), err)
+        Path(work, ".devbrew.md").write_text("---\nmodel_strong: haiku\n---\n", encoding="utf-8")
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        for args in (("add", ".devbrew.md"), ("commit", "-qm", "s"), ("push", "-q", "origin", "trunk")):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                            "-C", work, *args], check=True, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        rc, out, err = _main("get", "model_strong", "--root", work)
+        self.assertEqual((rc, out), (0, "haiku\n"), err)
+        self.assertEqual(_main("get", "effort_top", "--root", work)[:2], (0, "max\n"))
+        self.assertEqual(rd.resolve(work)["sources"]["effort_top"], "사용자 설정(%s)" % os.path.join(conf, "devbrew.md"))
+
+    def test_repo_layer_error_still_blocks_every_key(self):   # 레포 층 오류는 지금처럼 어느 키든 멈춘다
+        real = rd.resolve
+        rd.resolve = lambda *_a, **_k: rd.merge_layers(None, {"walk_table": "/abs"}, LABEL, [])
+        self.addCleanup(setattr, rd, "resolve", real)
+        work, _conf = _git_fixture(self)
+        for key in ("specs_dir", "model_top"):
+            self.assertEqual(_main("get", key, "--root", work)[0], 3, key)
+
+    def test_resolve_keeps_unreadable_user_file_as_user_error(self):
+        work, conf = _git_fixture(self)
+        self.write_user(conf, "---\nmodel_top: opus\nmodel_top: sonnet\n---\n")
+        out = rd.resolve(work)
+        self.assertEqual(out["errors"], [])
+        self.assertEqual(len(out["user_errors"]), 1)
+        self.assertIn("같은 키가 둘", out["user_errors"][0])
+        self.assertIn("사용자 설정 경고: " + out["user_errors"][0], out["warnings"])
+        self.assertEqual(out["values"]["model_top"], "fable")
+
+
+class ReviewModelGone(unittest.TestCase):       # AC5 일부
+    def test_review_model_removed(self):
+        self.assertNotIn("review_model", rd.KEYS + rd.ROADMAP_LAYER_KEYS + rd.TEXT_KEYS + tuple(rd._DEFAULTS))
+        with self.assertRaises(rd.SettingsError) as c:
+            rd.check_layer({"review_model": "opus"}, "repo")
+        self.assertEqual(c.exception.kind, "unknown_key")
 
 
 if __name__ == "__main__":
