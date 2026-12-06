@@ -68,7 +68,7 @@ assert_contains "$absent" "crash·spec-mode fallback **금지**" "finishing.md B
 assert_eq "$(printf '%s\n' "$B1" | grep -c '^        {label: ')" "3" "F4 AC10: 끝 질문의 선택지는 셋이다"
 # Ruling: 「상태 줄」 · 「B-S」 둘은 옛 문장 그대로 — 「경고 줄과 「전문」 줄은 B-2 의 본문 규칙대로」 · 조건 「건너뛴 것을 하라는 말이면」 을 다른 테스트가 물지 않는다
 # Ruling: 옛 문장 그대로 — 「「확정 목록 수정」 은 (두 번 고친 뒤의 주어)」 · 「채널마다의 짧은 줄 | 경고 없음」 · 「하나짜리 일은 끝에」 · 「아래 줄로 잇는다」 · 「고친 뒤에는」 · 「기타 칸에 「여기서 계속」 이 적히면 하나짜리 일은」 · 「나눈 일의 기타 칸은」 을 다른 테스트가 물지 않는다
-# Ruling: 「나눈 일은 이 선택지 대신」 뒤의 「「확정하고 이어서 로드맵 잡기 (권장)」 를 띄운다」 는 test_decompose_surface.sh:107 이 문다
+# Ruling: 「나눈 일은 이 선택지 대신」 뒤의 「「확정하고 이어서 로드맵 잡기 (권장)」 를 띄운다」 는 test_decompose_surface.sh 의 「B-1(AC5)」 단언이 문다
 for lit in '{label: "확정하고 끝낸다 (권장)"' \
            '{label: "확정 목록 수정"' \
            '{label: "brief만 종료"' \
