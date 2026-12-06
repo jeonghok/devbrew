@@ -33,7 +33,6 @@ def head(plugin, skill):
                           capture_output=True, text=True, check=True).stdout
 ENTRY = [("spec-distill", "intent-sync", False), ("spec-distill", "context-build", False), ("spec-distill", "roadmap-draft", False),
          ("spec-distill", "spec-review", False), ("spec-distill", "roadmap-status", False), ("spec-distill", "epic-conductor", False),
-         ("plugin-audit", "plugin-audit", True),
          ("project-init", "project-init", True),
          ("quality-gates", "quality-pipeline", False), ("quality-gates", "artifact-critique", False)]
 for p, s, user_only in ENTRY:
@@ -81,7 +80,7 @@ put() { mkdir -p "$(dirname "$1")"; printf '%s\n' "$2" >> "$1"; }
 # ── 1부: 합성 리포 ──────────────────────────────────────────────
 mk_repo "$TMP/good"
 SR="plugins/spec-distill/skills/spec-review/SKILL.md"
-PA="plugins/plugin-audit/skills/plugin-audit/SKILL.md"
+PI="plugins/project-init/skills/project-init/SKILL.md"
 out="$(run_lock "$TMP/good")"; rc=$?
 if [ "$rc" != "0" ]; then
   no "양성 대조: 좋은 리포가 GREEN 이 아니다 (rc=$rc) — 아래 변이 RED 는 증거가 아니다"
@@ -125,9 +124,9 @@ expect_red "$TMP/v-d3" D "D 표기: 공백 뒤 사전 검사 줄의 \$1" "사용
 variant e1; edit "$TMP/v-e1/$SR" "cost_class: low" "cost_class: low
 bogus_key: 1"; expect_red "$TMP/v-e1" E "E 추가: 미지 키" "공식 키"
 variant f1; edit "$TMP/v-f1/$SR" "cost_class: low" "cost_class: low
-disable-model-invocation: true"; expect_red "$TMP/v-f1" F "F 추가: spec-review 를 사용자 전용으로" "둘에만"
-variant f2; edit "$TMP/v-f2/$PA" "disable-model-invocation: true
-" ""; expect_red "$TMP/v-f2" F "F 반전: plugin-audit 에서 제거" "disable-model-invocation: true 가 없다"
+disable-model-invocation: true"; expect_red "$TMP/v-f1" F "F 추가: spec-review 를 사용자 전용으로" "project-init 에만 둔다"
+variant f2; edit "$TMP/v-f2/$PI" "disable-model-invocation: true
+" ""; expect_red "$TMP/v-f2" F "F 반전: project-init 에서 제거" "disable-model-invocation: true 가 없다"
 variant g1; put "$TMP/v-g1/plugins/spec-distill/scripts/hint.py" "print('run /spec-review now')"; expect_red "$TMP/v-g1" G "G 추가: bare 진입 이름" "bare /"
 variant g2; put "$TMP/v-g2/plugins/spec-distill/skills/spec-review/references/h.md" '`/spec-distill:nonexistent` 로'; expect_red "$TMP/v-g2" G "G 표기: 풀리지 않는 완전명" "풀리지 않는다"
 variant g3; put "$TMP/v-g3/plugins/project-init/templates/t.md" '`/project-init` step'; expect_red "$TMP/v-g3" G "G 추가: 템플릿의 bare 이름" "bare /"
@@ -221,7 +220,7 @@ edit "$TMP/v-c8/$SR" "## 진입 단계" "## 진입 단계
 
 $BANG_SR"
 expect_red "$TMP/v-c8" C "C 순서: 사전 검사 줄이 진입 단계 아래" "위에 있지 않다"
-variant c9; rm -f "$TMP/v-c9/plugins/plugin-audit/scripts/entry_preflight.py"; expect_red "$TMP/v-c9" C "C 삭제: 사전 검사 스크립트" "스크립트"
+variant c9; rm -f "$TMP/v-c9/plugins/project-init/scripts/entry_preflight.py"; expect_red "$TMP/v-c9" C "C 삭제: 사전 검사 스크립트" "스크립트"
 variant c10; edit "$TMP/v-c10/$SR" "$BANG_SR" "foo $BANG_SR"; expect_red "$TMP/v-c10" C "C 표기: 사전 검사 줄 앞 접두" "기대 모양"
 variant c11; edit "$TMP/v-c11/$SR" "## 진입 단계" "산문 한 줄
 
@@ -243,7 +242,7 @@ expect_red "$TMP/v-q3" I "qg 진입 skill 이 빠지면 RED(양성 짝)" "qualit
 
 # 음성 대조 — 경로 조각 · fixture · CHANGELOG · 락 자신 · README 의 짧은 이름은 GREEN
 variant n1
-put "$TMP/v-n1/plugins/spec-distill/scripts/n.py" "# docs/superpowers/interview/x.md · plugins/plugin-audit/README.md · skills/spec-review/SKILL.md"
+put "$TMP/v-n1/plugins/spec-distill/scripts/n.py" "# docs/superpowers/interview/x.md · plugins/spec-distill/README.md · skills/spec-review/SKILL.md"
 put "$TMP/v-n1/plugins/spec-distill/tests/fixtures/f.md" "source: spec-distill conducting-interview v0.23.0"
 put "$TMP/v-n1/plugins/spec-distill/CHANGELOG.md" '`/interview` 제거'
 put "$TMP/v-n1/shared/entry/check_invocation_surface.py" "reviewing-spec"
@@ -300,7 +299,7 @@ put "$CL/plugins/project-init/commands/project-init.md" "---";  expect_red "$CL"
 put "$CL/CLAUDE.md" "reviewing-spec";                           expect_red "$CL" I "실제 I 추가: 옛 이름 재삽입" "옛 이름 'reviewing-spec'"; reset_cl || return 1
 put "$CL/plugins/spec-distill/README.md" "/spec-distill:spec-interview"; expect_red "$CL" I "실제 I 추가: 옛 진입 이름 재삽입" "옛 이름 'spec-interview'"; reset_cl || return 1
 rm -rf "$CL/plugins/spec-distill/skills/context-build"; expect_red "$CL" I "실제 I 삭제: 새 이름 skill 디렉토리(양성 짝)" "'context-build'"; reset_cl || return 1
-put "$CL/plugins/spec-distill/scripts/n.py" "# docs/superpowers/interview/x.md · plugins/plugin-audit/README.md"
+put "$CL/plugins/spec-distill/scripts/n.py" "# docs/superpowers/interview/x.md · plugins/spec-distill/README.md"
 expect_green "$CL" "실제 음성 대조: 경로 조각은 GREEN"; reset_cl || return 1
 }
 if cl_guard; then
@@ -499,7 +498,7 @@ elif [ "$CLONE_OK" != "1" ]; then
   MANIFEST_SKIP="⚠ SKIPPED manifest 실측 — 커밋 상태의 사본이 없다(clone 실패)."
 fi
 if [ -z "$MANIFEST_SKIP" ]; then
-  for p in spec-distill plugin-audit project-init; do
+  for p in spec-distill project-init; do
     v="$(claude plugin validate --strict --json "$CL/plugins/$p" 2>"$TMP/validate-$p.err")"
     bad="$(printf '%s' "$v" | manifest_bad "$TMP/validate-$p.err")"
     assert_eq "$bad" "" "manifest: $p (커밋 상태) 가 validate --strict 를 통과한다(hooks 따옴표 경고 면제)"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # guards: shared/entry/entry_preflight.py plugins/**
-# 끄기 변수 표(switches.md) 넷과 README 「끄는 길」 의 대조.
+# 끄기 변수 표(switches.md) 셋과 README 「끄는 길」 의 대조.
 #   A 표를 읽는다 · B 두 표에 실린 이름은 상태가 같다 · B2 이름 → 상태 · 별칭 지도를 글자로 묶는다 · C README 표가 switches.md 와 바이트로 같다 · D 남음 이름에 읽는 곳이 있다
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -P)"
@@ -68,7 +68,7 @@ print(chr(10).join(out))" "$ROOT" > "$f" 2>"$TMP/$1.err" || { no "$1: 파이썬�
 
 note "A. tables_readable"
 run_section A '
-if len(plugins) == 4: ok("entry_preflight.py 가 있는 플러그인이 넷이다 " + " ".join(plugins))
+if len(plugins) == 3: ok("entry_preflight.py 가 있는 플러그인이 셋이다 " + " ".join(plugins))
 else: no("entry_preflight.py 가 있는 플러그인이 %d 개다: %s" % (len(plugins), " ".join(plugins)))
 for p in plugins:
     try:
@@ -95,13 +95,9 @@ if not bad: ok("두 표에 실린 이름은 두 표의 상태가 같다")
 '
 
 note "B2. names_pinned"
-# 플러그인 · 행 첫 이름 → 상태 · 별칭. 설계 1 「끄는 길」 의 표에서 옮긴 기대값이다 — 은퇴 20 행은 상태가 「은퇴」 다.
+# 플러그인 · 행 첫 이름 → 상태 · 별칭. 설계 1 「끄는 길」 의 표에서 옮긴 기대값이다 — 은퇴 18 행은 상태가 「은퇴」 다.
 run_section B2 '
 EXPECT = {
-    ("plugin-audit", "DEVBREW_PLUGIN_AUDIT_DISABLE_CODEX"): ("남음", ()),
-    ("plugin-audit", "DEVBREW_PLUGIN_AUDIT_DISABLE_RUNTIME_SANDBOX"): ("남음", ("DEVBREW_QUALITY_GATES_DISABLE_RUNTIME_SANDBOX",)),
-    ("plugin-audit", "DEVBREW_PLUGIN_AUDIT_DISABLE"): ("은퇴", ()),
-    ("plugin-audit", "DEVBREW_PLUGIN_AUDIT_DISABLE_WEB"): ("은퇴", ()),
     ("project-init", "DEVBREW_PROJECT_INIT_DISABLE"): ("은퇴", ()),
     ("project-init", "DEVBREW_SKIP_HOOKS=project-init:post-tool-use"): ("은퇴", ("DEVBREW_SKIP_HOOKS=project-init:PostToolUse",)),
     ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_CODEX"): ("남음", ()),
@@ -139,8 +135,8 @@ for k in sorted(set(EXPECT) | set(got)):
     elif k not in EXPECT: no("기대값에 없는 행이다: %s %s" % k); bad = True
     elif got[k] != EXPECT[k]: no("%s %s: 기대 %r, 실제 %r" % (k + (EXPECT[k], got[k]))); bad = True
 if not bad: ok("표 %d 행의 이름 · 상태 · 별칭이 기대값과 같다" % len(got))
-# 통째 끄기 세 행의 「끄는 것」 은 정확히 「<플러그인> 전체」 다 — 진입 skill 이 줄 머리로 알아보는 글자의 원천이다
-for p in ("spec-distill", "quality-gates", "plugin-audit"):
+# 통째 끄기 두 행의 「끄는 것」 은 정확히 「<플러그인> 전체」 다 — 진입 skill 이 줄 머리로 알아보는 글자의 원천이다
+for p in ("spec-distill", "quality-gates"):
     n = "DEVBREW_" + p.upper().replace("-", "_") + "_DISABLE"
     try: rows = rd(p)
     except m.TableError: no(p + " 표를 못 읽어 통째 끄기 행을 보지 못한다"); continue
@@ -222,8 +218,8 @@ entries = []
 for f in sorted(glob.glob(os.path.join(root, "plugins", "*", "skills", "*", "SKILL.md"))):
     with open(f, "rb") as fh: txt = fh.read().decode("utf-8")
     if any(ln.startswith(PRE_LINE) for ln in txt.split("\n")): entries.append((f, txt))
-if len(entries) == 10: ok("사전 검사 줄이 있는 진입 skill 이 열이다")
-else: no("사전 검사 줄이 있는 진입 skill 이 %d 개다(기대 10)" % len(entries))
+if len(entries) == 9: ok("사전 검사 줄이 있는 진입 skill 이 아홉이다")
+else: no("사전 검사 줄이 있는 진입 skill 이 %d 개다(기대 9)" % len(entries))
 for f, txt in entries:
     name = os.path.relpath(f, root)
     lines = txt.split("\n")
@@ -254,8 +250,8 @@ entries = []
 for f in sorted(glob.glob(os.path.join(root, "plugins", "*", "skills", "*", "SKILL.md"))):
     with open(f, "rb") as fh: txt = fh.read().decode("utf-8")
     if any(ln.startswith(PRE_LINE) for ln in txt.split("\n")): entries.append((f, txt))
-if len(entries) == 10: ok("사전 검사 줄이 있는 진입 skill 이 열이다")
-else: no("사전 검사 줄이 있는 진입 skill 이 %d 개다(기대 10)" % len(entries))
+if len(entries) == 9: ok("사전 검사 줄이 있는 진입 skill 이 아홉이다")
+else: no("사전 검사 줄이 있는 진입 skill 이 %d 개다(기대 9)" % len(entries))
 nine = 0
 for f, txt in entries:
     name = os.path.relpath(f, root)
@@ -294,8 +290,8 @@ for f, txt in entries:
     hit = [r for r in rows if r["names"][0] == n]
     if len(hit) == 1 and hit[0]["what"] == plug + " 전체": ok(plug + " G1 의 이름이 표의 통째 끄기 행 「끄는 것」 과 같다")
     else: no(plug + " G1 의 이름과 표의 통째 끄기 행 「끄는 것」 이 다르다")
-if nine == 9: ok("G1 을 달아야 하는 진입 skill 이 아홉이다")
-else: no("G1 을 달아야 하는 진입 skill 이 %d 개다(기대 9)" % nine)
+if nine == 8: ok("G1 을 달아야 하는 진입 skill 이 여덟이다")
+else: no("G1 을 달아야 하는 진입 skill 이 %d 개다(기대 8)" % nine)
 '
 
 note "F. retired_names_absent"
@@ -373,8 +369,8 @@ alltext = "\n".join(t for f_, t in corpus if not re.match(r"^plugins/[^/]+/READM
 for n in sorted(kept_names):
     if bound(n).search(alltext): ok("남는 이름 " + n + " 가 코퍼스에 있다(양성 짝)")
     else: no("남는 이름 " + n + " 가 코퍼스에 없다")
-if len(kept_names) == 7 + 1: ok("남는 이름이 일곱에 별칭 하나를 더한 여덟이다")
-else: no("남는 이름이 %d 개다(기대 8: 일곱 + 별칭 하나)" % len(kept_names))
+if len(kept_names) == 5: ok("남는 이름이 다섯이다")
+else: no("남는 이름이 %d 개다(기대 5)" % len(kept_names))
 # 계측기 양성 대조 — 은퇴 이름 하나를 넣은 사본 코퍼스를 같은 검사가 잡는다(정확 경계도: 이름 뒤에 글자를 붙이면 안 잡힌다)
 probe = sorted(ret)[0]
 if hits_in("x " + probe + " y", pats) == [probe]: ok("계측기 양성 대조: 은퇴 이름을 넣으면 검사가 잡는다")

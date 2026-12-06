@@ -15,7 +15,7 @@
 # `consumer=` 가 경로 모양(`/` 포함 또는 `.py`/`.js` 로 끝남)이면 그 값의 «성질»을
 # 잰다 — 추적된 파일로 실재하는가, 앵커가 사는 플러그인과 같은가(설치본에서 다른
 # 플러그인의 스크립트는 도달 불가라는 것이 이 규칙의 근거, CLAUDE.md). Task 13
-# 수정 라운드 1 실측: `run_audit_codex_reviewer.sh` 의 `consumer=orchestrator` 가
+# 수정 라운드 1 실측: 한 러너의 `consumer=orchestrator` 가
 # 거짓이었는데(실제 소비자는 같은 플러그인의 `.py`) 이 락은 그것을 잡지 못했다 —
 # 세 `assert_grep` 이 문자열 존재만 쟀지 값의 참·거짓을 재지 않았기 때문이다.
 # 형제 `test_dispatch_disposition.sh` 의 축 A④/A⑤(인라인 python, `.md`/`.js` 코퍼스)가
