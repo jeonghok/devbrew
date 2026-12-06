@@ -256,6 +256,12 @@ if nonempty "spec-review 게이트 절" "$GATE"; then
            '승인을 고르고 지휘자를 부르지 않은 채 설명만 하고 끝내면 polite stop 이다'; do
     assert_contains "$RM" "$n" "Review Focus 5: 부르기 실패 갈래 — $n"
   done
+  # Review Focus 2 · 5 전문 — 위 부분 문자열 확인은 뒤에 뒤집는 문장(「다만 REFUSED 여도 같은 턴에 지휘자를 부른다」)이 붙어도 통과한다.
+  # REFUSED 문장부터 문단 끝까지를 기대 글자와 등호로 맞춘다. 이 문단을 고치면 여기 기대 글자도 함께 고친다.
+  RM_TAIL="판결이 \`spec-commit: REFUSED\`${RM#*판결이 \`spec-commit: REFUSED\`}"
+  RM_TAIL="${RM_TAIL% }"
+  RM_TAIL_WANT='판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 지휘자를 부르지 않는다 — 지휘자는 git 에서 상태를 다시 계산하므로 커밋되지 않은 설계문서를 보지 못한다. 그때는 사유 한 줄 · 지휘자 줄(`/spec-distill:epic-conductor <roadmap 절대경로>`) · 손으로 커밋할 설계문서 경로 · 위치를 보이고 턴을 끝낸다. 부르기 실패 — Skill 도구가 `spec-distill:epic-conductor` 를 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 세션 줄(지휘자 줄) · 위치를 보이고 턴을 끝낸다. 승인을 고르고 지휘자를 부르지 않은 채 설명만 하고 끝내면 polite stop 이다. 기타 칸은 위 문단과 같다 — 「`/new` 후」 면 둘째 줄이 지휘자 줄이다.'
+  assert_eq "$RM_TAIL" "$RM_TAIL_WANT" "Review Focus 2 · 5: REFUSED 문장부터 문단 끝까지가 기대 글자와 같다(뒤집는 문장이 끼면 실패)"
   # 기타 칸 「/new 후」 는 남는다 — 두 줄 노출과 턴 종료(옛 ② 행의 동작).
   assert_contains "$GF" '기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면 미커밋 확인 · 커밋 펜스를 돈 뒤 `/new` 와 다음 세션 줄 두 줄을' "AC8: 기타 칸 「/new 후」 가 두 줄을 노출한다"
   assert_contains "$GF" '턴을 끝낸다(아래 정지 요건이 선다)' "AC8: 기타 칸 「/new 후」 가 턴을 끝내고 정지 요건이 선다"
