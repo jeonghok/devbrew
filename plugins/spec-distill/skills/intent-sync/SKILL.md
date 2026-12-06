@@ -167,7 +167,7 @@ AskUserQuestion({ questions: [{
 1. `EnterWorktree(name=<kebab-topic>)` — native 도구 우선. 요청한 이름 그대로가 아니라 `worktree-` 접두가 붙은 브랜치가 된다 — 그래서 2단계의 rename 이 항상 필요하다.
 2. `git branch -m <접두><kebab-topic>` — `<접두>` 는 질문 앞 펜스가 낸 값.
 3. audit·seed 를 그 워크트리 안의 의도 폴더(`intent_dir`)에 쓴다(`## 상태` 의 경로 그대로).
-4. 진행 게이트에서 「이어서 컨텍스트 쌓기」 나 기타 칸 「/new 후」 를 고르면 **handoff 직전** 커밋 1회(`## 확정 — proceed 게이트` 의 절차).
+4. 진행 게이트에서 「이어서 컨텍스트 쌓기」(둘째 질문이 뜨면 「이어서 다음 단계로」) 나 기타 칸 「/new 후」 를 고르면 **handoff 직전** 커밋 1회(`## 확정 — proceed 게이트` 의 절차).
 5. 게이트 앞 글의 «다음 세션 첫 턴» 안내에 워크트리 **절대경로**를 함께 낸다 — 다른 터미널에서 새 세션을
    열 때 그 디렉토리에서 열어야 `/spec-distill:context-build @<seed 경로>` 가 그 파일을 찾는다.
 

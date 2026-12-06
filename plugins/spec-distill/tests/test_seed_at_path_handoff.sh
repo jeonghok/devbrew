@@ -100,6 +100,7 @@ assert_not_contains "$cf" '압축 게이트' "AC4: 호출 모양 절에 지운 �
 assert_not_contains "$cf" '/compact' "AC1: 호출 모양 절에 /compact 가 없다 (양성 짝: 위 이어서 단언)"
 assert_not_contains "$cf" '바로 진행' "AC1: 호출 모양 절에 「바로 진행」 행이 없다 (양성 짝: 위 이어서 단언)"
 assert_contains "$cf" '기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면' "AC8(양성): 기타 칸 「/new 후」 갈래가 남는다"
+assert_contains "$cf" '맥락 압축을 뜻하는 말을 적으면 불분명한 말로 보고 다시 묻는다.' "AC9: 의도 맞추기 기타 칸도 맥락 압축을 뜻하는 말은 다시 묻는다"
 assert_contains "$cf" '`/spec-distill:context-build @<seed 경로>`' "AC1(양성): 다음 세션 줄이 남는다"
 assert_contains "$cf" '`<seed 경로>` 는 `$SEED` 의 실제 값' "AC2: 자리표를 실제 값으로 치환하라는 지시"
 assert_contains "$cf" '`/new` 뒤 같은 줄에' "AC2: /new 뒤 같은 줄에 붙이지 말라는 안내"
@@ -136,7 +137,7 @@ assert_not_contains "$SKF" '압축 게이트' "AC3: intent-sync 에 지운 「�
 assert_not_contains "$SKF" '/compact' "AC1: intent-sync 에 /compact 가 없다 (양성 짝: 위 이어서 · 둘째 질문 단언)"
 assert_not_contains "$SKF" '네 옵션' "AC3: intent-sync 에 지운 「네 옵션」 이 없다 (양성 짝: 위 선택지 셋 단언)"
 
-assert_contains "$(cat "$SK")" '4. 진행 게이트에서 「이어서 컨텍스트 쌓기」 나 기타 칸 「/new 후」 를 고르면 **handoff 직전** 커밋 1회' "워크트리 절차: 이어 가는 게이트의 선택도 handoff 직전 커밋"
+assert_contains "$(cat "$SK")" '4. 진행 게이트에서 「이어서 컨텍스트 쌓기」(둘째 질문이 뜨면 「이어서 다음 단계로」) 나 기타 칸 「/new 후」 를 고르면 **handoff 직전** 커밋 1회' "워크트리 절차: 이어 가는 게이트의 선택도 handoff 직전 커밋"
 assert_not_contains "$(cat "$SK")" '「이어서 컨텍스트 쌓기」 나 ①/② 를 고르면' "워크트리 절차: 옛 ①/② 문장이 없다 (양성 짝: 위 단언)"
 gb="$(block '^### 두 가드' '^##' "$SK")"
 stop="$(printf '%s\n' "$gb" | awk '/^- \*\*명령 노출 뒤 조기 진행 금지\*\*/{f=1; print; next} f && /^- /{f=0} f' | flat)"

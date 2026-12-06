@@ -114,21 +114,23 @@
 - [ ] **Step 4: 통과를 본다** — Step 1 의 테스트 전부 + `python3 plugins/spec-distill/tests/test_roadmap_approval.py`(승인 줄 예시가 옛 라벨이면 동작을 무는지 보고, 무는 것만 고친다).
 - [ ] **Step 5: 커밋** — `fix(spec-distill): spec 리뷰 로드맵 에픽 승인은 같은 턴에 지휘자를 부른다`
 
-### Task 5: 지휘자 — 압축 권유 지우기 · `conducting-resume.md` 삭제
+### Task 5: 지휘자 — 압축 권유 지우기 · `conducting-resume.md` 의 압축 절 지우기
+
+> B4 로 뒤집힘: 처음 계획은 `conducting-resume.md` 를 지우는 것이었다. 기본 브랜치가 이 파일을 「비우고 잇기」 지시서로 고쳐 써서 파일과 README 목록 줄은 남기고 「이어서 해야 할 때 — 압축」 절만 지웠다. 아래 단계도 그 꼴로 읽는다.
 
 **Files:**
-- Modify: `plugins/spec-distill/references/conducting-manual.md` · `references/conducting.md` · `references/conducting-step-3.md` · `plugins/spec-distill/README.md`(지시서 목록 한 줄만)
-- Delete: `plugins/spec-distill/references/conducting-resume.md` — 머지 직전 뒤집힘(설계 B4): 기본 브랜치가 이 파일을 「비우고 잇기」 지시서로 고쳐 써서 파일은 남기고 「이어서 해야 할 때 — 압축」 절만 지웠다.
+- Modify: `plugins/spec-distill/references/conducting-manual.md` · `references/conducting.md` · `references/conducting-step-3.md`
+- Modify: `plugins/spec-distill/references/conducting-resume.md` — 「이어서 해야 할 때 — 압축」 절만 지움(설계 B4)
 - Test: `plugins/spec-distill/tests/conducting_corpus.sh` · `tests/test_conducting_loop.sh` · `tests/test_conducting_reference.sh` · `tests/test_conductor_toc.py` · `tests/test_plain_gate_templates.sh` · `tests/test_repo_literals.sh` · `tests/test_conductor_ledger.py`
 
 **Interfaces:**
 - Consumes: Task 4 의 「수정 필요」 갈래 이름.
 
-- [ ] **Step 1: 테스트를 고친다** — `test_conducting_loop.sh` 의 「/compact 시점」 확인을 부재로 뒤집고 양성 짝 「압축이나 비우기 뒤에는 읽은 것으로 치지 않는다」 가 `conducting.md` 에 있다(AC7). `test_conducting_reference.sh` 에 「conducting*.md 에 `/compact` 도 「압축을 권」 도 없다」 부재 확인. `conducting_corpus.sh` 의 `cd_resume_file` · `test_plain_gate_templates.sh` · `test_repo_literals.sh` 의 대상 목록에서 `conducting-resume.md` 를 뺀다. `test_conductor_toc.py` 는 실제 차례를 읽는 확인만 고치고 합성 픽스처 문자열은 둔다. `test_conductor_ledger.py` 는 `/compact` 를 무는 자리가 동작을 무는지 보고 무는 것만 고친다.
+- [ ] **Step 1: 테스트를 고친다** — `test_conducting_loop.sh` 의 「/compact 시점」 확인을 부재로 뒤집고 양성 짝 「압축이나 비우기 뒤에는 읽은 것으로 치지 않는다」 가 `conducting.md` 에 있다(AC7). `test_conducting_reference.sh` 에 「conducting*.md 에 `/compact` 도 「압축을 권」 도 없다」 부재 확인. `conducting_corpus.sh` 의 `cd_resume_file` · `test_plain_gate_templates.sh` · `test_repo_literals.sh` 는 `conducting-resume.md` 를 대상에 그대로 둔다(B4 — 파일이 남는다). `test_conductor_toc.py` 는 실제 차례를 읽는 확인만 고치고 합성 픽스처 문자열은 둔다. `test_conductor_ledger.py` 는 `/compact` 를 무는 자리가 동작을 무는지 보고 무는 것만 고친다.
 - [ ] **Step 2: 실패를 본다** — 위 파일 실행 → 새 부재 확인 ✗.
-- [ ] **Step 3: 고친다** — 설계 5 그대로(manual 의 「**/compact.**」 문단과 걸음 3 두 구절 · resume 파일 삭제 · conducting.md 첫 줄 · step-3 세 곳과 「다른 세션을 열라는 줄」 · 「③ 갈래」 → 「「수정 필요」 갈래」 · 「네 선택지 대신 승인 질문 하나」 · README 목록 한 줄).
-- [ ] **Step 4: 통과를 본다** — Step 1 의 파일 전부 + `# guards:` 글롭 커버리지 락(`git grep -l '# guards:' -- plugins/spec-distill/tests` 로 찾은 락 파일을 돌린다) — 지운 파일을 유일 대상으로 쥔 선언이 공허해지지 않았는지 본다.
-- [ ] **Step 5: 커밋** — `fix(spec-distill): 지휘자의 압축 권유를 지우고 conducting-resume 지시서를 걷어낸다`
+- [ ] **Step 3: 고친다** — 설계 5 그대로(manual 의 「**/compact.**」 문단과 걸음 3 두 구절 · resume 파일의 「이어서 해야 할 때 — 압축」 절 삭제(B4) · conducting.md 첫 줄 · step-3 세 곳과 「다른 세션을 열라는 줄」 · 「③ 갈래」 → 「「수정 필요」 갈래」 · 「네 선택지 대신 승인 질문 하나」 — README 목록 줄은 그대로, B4).
+- [ ] **Step 4: 통과를 본다** — Step 1 의 파일 전부 + `# guards:` 글롭 커버리지 락(`git grep -l '# guards:' -- plugins/spec-distill/tests` 로 찾은 락 파일을 돌린다) — 고친 파일을 쥔 선언이 공허해지지 않았는지 본다.
+- [ ] **Step 5: 커밋** — `fix(spec-distill): 지휘자의 압축 권유를 지우고 conducting-resume 의 압축 절을 걷어낸다`
 
 ### Task 6: 로드맵 잡기 끝 · 권유 아닌 언급 · 공용 절차서
 
@@ -151,7 +153,7 @@
 - Modify: `plugins/spec-distill/tests/test_stale_terms.sh`
 - Test: `tests/test_stale_terms.sh` · `tests/test_proceed_gate_adopters.sh`
 
-- [ ] **Step 1: 부재 락을 쓴다** — `test_stale_terms.sh` 에 새 부재 그룹을 더한다: 코퍼스는 지금 그 파일의 production 범위(CHANGELOG · tests 제외, README 포함)에 `shared/docreview/references/reviewing-document.md` 를 더한 것. 금지 글자: `/compact` · `압축 게이트` · `cross-compact` · `conducting-resume` · `넷 대신` · `네 옵션` · `옵션 넷` · `선택지 넷` · `네 선택지`(AC1 · 참고 0b618227#r1.1). 양성 짝: 정본에 「이어서 다음 단계로 (권장)」 · 「명령 노출 뒤 조기 진행 금지」 가 있다. AC9 부재 확인도 같은 그룹에 둔다 — 정본과 세 채택자 표면(intent-sync SKILL.md · finishing.md · spec-review SKILL.md)에 「자동 압축이 끼어들」 이 없고, 양성 짝으로 「문서보다 이 대화에 기대 돌 수 있다」 가 각 표면에 있다(Deferred to plan d1e88bad#r2.1 의 AC9 몫). 부재 그룹의 각 글자가 「0건」 일 때 통과 문구에 그 글자를 찍어 공허한 통과와 구분한다.
+- [ ] **Step 1: 부재 락을 쓴다** — `test_stale_terms.sh` 에 새 부재 그룹을 더한다: 코퍼스는 지금 그 파일의 production 범위(CHANGELOG · tests 제외, README 포함)에 `shared/docreview/references/reviewing-document.md` 를 더한 것. 금지 글자: `/compact` · `압축 게이트` · `cross-compact` · `넷 대신` · `네 옵션` · `옵션 넷` · `선택지 넷` · `네 선택지`(AC1 · 참고 0b618227#r1.1 — `conducting-resume` 은 B4 로 파일이 남아 금지 글자에서 뺐다). 양성 짝: 정본에 「이어서 다음 단계로 (권장)」 · 「명령 노출 뒤 조기 진행 금지」 가 있다. AC9 부재 확인도 같은 그룹에 둔다 — 정본과 세 채택자 표면(intent-sync SKILL.md · finishing.md · spec-review SKILL.md)에 「자동 압축이 끼어들」 이 없고, 양성 짝으로 「문서보다 이 대화에 기대 돌 수 있다」 가 각 표면에 있다(Deferred to plan d1e88bad#r2.1 의 AC9 몫). 부재 그룹의 각 글자가 「0건」 일 때 통과 문구에 그 글자를 찍어 공허한 통과와 구분한다.
 - [ ] **Step 2: 돌린다** — `bash plugins/spec-distill/tests/test_stale_terms.sh`. 걸린 자리가 있으면 그 문장이 지운 꼴을 가리키는지 보고 이어 가는 게이트 이름으로 바꾸거나 지운다(다른 뜻의 번호는 금지 글자에 안 걸린다 — `①`–`④` 자체는 금지 목록에 넣지 않고, `git grep -n -E '[①②③④]' -- plugins/spec-distill ':!plugins/spec-distill/CHANGELOG.md' ':!plugins/spec-distill/tests'` 출력을 눈으로 훑어 게이트 번호만 고친다).
 - [ ] **Step 3: 커밋** — `test(spec-distill): /compact 권유와 압축 게이트 꼴의 부재를 잠근다` (변이 전에 커밋한다 — 복원은 `git checkout HEAD -- <파일>` 후 `git diff HEAD` 로 확인).
 - [ ] **Step 4: 변이로 이빨을 본다** — 작업 트리에서 정본에 「`/compact` 후」 한 줄과 finishing.md 에 「자동 압축이 끼어들」 한 구절을 각각 따로 되살려 락이 ✗ 인지, 되돌린 뒤 ✓ 인지 본다(양성 대조). `PYTHONDONTWRITEBYTECODE=1`. 끝에 `git diff HEAD` 가 비었는지 확인한다.
@@ -162,7 +164,7 @@
 - Modify: `plugins/spec-distill/.claude-plugin/plugin.json` · `CHANGELOG.md` · `README.md`(흐름 그림 42 · 56 · 61행 근처의 게이트 줄 셋 · AP2 요약 148행 · 「게이트 ③」 171 · 187행)
 
 - [ ] **Step 1:** `git fetch origin main` 후 기본 브랜치의 spec-distill 판을 확인하고 그 위 minor 로 올린다.
-- [ ] **Step 2:** CHANGELOG 새 판 항목 — `Changed`(넘김 게이트가 모두 이어 가는 게이트 · 재결정 세 칸: 원래 = 맥락이 바뀌는 넘김에만 `/compact`(2026-11-30, B1) / 재결정 = 어느 넘김도 `/compact` 를 권하지 않는다 / 근거 = 사용자 원문 「compact를 하자는 제안은 다빼자 오토 컴팩트 기능이 향상되었고 더 빠르게 잘 오토컴팩트 진행해줌」) · `Removed`(압축 게이트(선택지 넷)의 `/compact` · `/new` 선택지 · 기타 칸 「`/compact` 후」 · 지휘자의 `/compact` 권유 · `references/conducting-resume.md` — 사용자가 명시 결정한 재건이라 deprecation 창 없음, 승인 기록: 2026-12-03 사용자 답 「1」 · 「a」).
+- [ ] **Step 2:** CHANGELOG 새 판 항목 — `Changed`(넘김 게이트가 모두 이어 가는 게이트 · 재결정 세 칸: 원래 = 맥락이 바뀌는 넘김에만 `/compact`(2026-11-30, B1) / 재결정 = 어느 넘김도 `/compact` 를 권하지 않는다 / 근거 = 사용자 원문 「compact를 하자는 제안은 다빼자 오토 컴팩트 기능이 향상되었고 더 빠르게 잘 오토컴팩트 진행해줌」) · `Removed`(압축 게이트(선택지 넷)의 `/compact` · `/new` 선택지 · 기타 칸 「`/compact` 후」 · 지휘자의 `/compact` 권유(`references/conducting-resume.md` 의 압축 절 — 파일은 B4 로 남는다) — 사용자가 명시 결정한 재건이라 deprecation 창 없음, 승인 기록: 2026-12-03 사용자 답 「1」 · 「a」).
 - [ ] **Step 3:** README 흐름 그림과 AP2 요약을 새 꼴로.
 - [ ] **Step 4:** AC11 확인 — 판이 minor 로 올랐고 CHANGELOG 에 Changed(재결정 세 칸) · Removed(승인 기록 포함)가 있고 README 흐름 그림에 `/compact` 가 없다. 레포 락(판 올림 · CHANGELOG 연속)을 돈다 — `git grep -l -E 'CHANGELOG|plugin.json' -- shared/tests tools | grep -E 'test_.*\.(sh|py)$'` 로 찾은 락 + `bash plugins/spec-distill/tests/test_stale_terms.sh`(README 가 코퍼스 안).
 - [ ] **Step 5: 커밋** — `chore(spec-distill): 12.2.0 — 넘김 게이트를 이어 가는 게이트 하나로`

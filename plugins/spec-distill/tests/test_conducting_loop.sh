@@ -139,14 +139,14 @@ done
 assert_not_contains "$LOOP" '### /compact 시점' "지휘 순환: 「/compact 시점」 절이 없다"
 assert_not_contains "$LOOP" '/compact' "지휘 순환: 압축을 권하는 말이 없다(양성 짝: 아래 회복 규칙)"
 assert_contains "$(cat "$(cd_files all | head -1)")" '압축이나 비우기 뒤에는 읽은 것으로 치지 않는다' "지휘 차례: 압축 · 비우기 뒤 회복 규칙은 남는다(AC7)"
-COMPACT="$(printf '%s\n' "$LOOP" | awk '$0=="### 끊고 잇기"{f=1;next} f&&/^### /{exit} f')"
-assert_not_contains "$COMPACT" '/compact' "끊고 잇기: \`/compact\` 를 권하지 않는다(양성 짝: 아래 \`/clear\` 두 줄)"
-assert_contains "$COMPACT" '`/clear` 와 `/spec-distill:epic-conductor <로드맵>`' "끊고 잇기: 두 줄은 \`/clear\` 와 지휘자 한 줄"
-assert_not_contains "$COMPACT" '#### 이어서 해야 할 때 — 압축' "끊고 잇기: 압축 길 절이 없다"
+RESUME="$(printf '%s\n' "$LOOP" | awk '$0=="### 끊고 잇기"{f=1;next} f&&/^### /{exit} f')"
+assert_not_contains "$RESUME" '/compact' "끊고 잇기: \`/compact\` 를 권하지 않는다(양성 짝: 아래 \`/clear\` 두 줄)"
+assert_contains "$RESUME" '`/clear` 와 `/spec-distill:epic-conductor <로드맵>`' "끊고 잇기: 두 줄은 \`/clear\` 와 지휘자 한 줄"
+assert_not_contains "$RESUME" '#### 이어서 해야 할 때 — 압축' "끊고 잇기: 압축 길 절이 없다"
 # 끊고 잇기(설계 §3.1 · §3.3 · §3.4) — 비우기는 사용자만 · 다섯 자리 밖에서는 두 줄 없음 · 기다리는 것을 말함 · 지난 시간 보기가 먼저
-assert_not_contains "$COMPACT" '압축은 사용자만 한다' "끊고 잇기: 리더가 압축을 권할 수 있다고 읽히는 「· 압축은 사용자만」 이 없다(양성 짝: 아래 「비우기는 사용자만 한다」)"
+assert_not_contains "$RESUME" '압축은 사용자만 한다' "끊고 잇기: 리더가 압축을 권할 수 있다고 읽히는 「· 압축은 사용자만」 이 없다(양성 짝: 아래 「비우기는 사용자만 한다」)"
 for lit in '비우기는 사용자만 한다 — 리더는 자리를 알리고 권할 뿐이다.' '이 다섯 자리 밖에서는 두 줄을 주지 않는다.' '담당자나 돌고 있는 일을 기다리는 중이면 무엇을 기다리는지를 말한다.' '표지 다시 잡기보다 먼저'; do
-  assert_contains "$COMPACT" "$lit" "끊고 잇기: 「${lit}」"
+  assert_contains "$RESUME" "$lit" "끊고 잇기: 「${lit}」"
 done
 assert_contains "$(cat "$CD")" '표지 다시 잡기보다 먼저' "차례: 돌아온 첫 턴은 지난 시간 보기가 표지 다시 잡기보다 먼저"
 cut_order() {  # cut_order <글> — 자리 글 쓰기 → 표지 풀기 → `/clear` 의 첫 자리가 이 차례면 yes
@@ -155,7 +155,7 @@ t = sys.argv[1]
 ix = [t.find(k) for k in ("conductor_note.py write", "ledger release", "/clear")]
 print("yes" if min(ix) >= 0 and ix == sorted(ix) else "no")' "$1"
 }
-assert_eq "$(cut_order "$COMPACT")" "yes" "끊고 잇기: 자리 글 쓰기 → 표지 풀기 → 두 줄(\`/clear\`) 차례"
+assert_eq "$(cut_order "$RESUME")" "yes" "끊고 잇기: 자리 글 쓰기 → 표지 풀기 → 두 줄(\`/clear\`) 차례"
 assert_eq "$(cut_order '`/clear` 를 준다. ledger release 로 푼다. conductor_note.py write 로 쓴다.')" "no" "양성 대조: 두 줄을 먼저 주면 no"
 assert_eq "$(cut_order 'conductor_note.py write 로 쓴다. ledger release 로 푼다. `/clear` 를 준다.')" "yes" "양성 짝: 쓰기 → 풀기 → 두 줄이면 yes"
 RESUME_LINE="$(awk '$0=="### 걸음에 달리지 않은 지시서"{f=1;next} f&&/^#/{exit} f' "$CD" | grep -F 'conducting-resume.md' || true)"

@@ -275,7 +275,7 @@ spec-distill 이 사용자에게 `/compact` 를 치라고 권하는 자리를 �
 ## Metadata
 
 - 플러그인: spec-distill (설계를 쓸 때 12.1.1)
-- 크기: 프로젝트 — 정본 하나 · skill 셋 · 지휘자 reference 셋(하나는 삭제) · 테스트 18개 파일 이상
+- 크기: 프로젝트 — 정본 하나 · skill 셋 · 지휘자 reference 셋(하나는 절만 지움 — B4) · 테스트 18개 파일 이상
 - 위험: 낮음 — 보안 · 정확성 게이트를 바꾸지 않는다. 리뷰어 persona 의 `handoff_incomplete` 한 줄은 낱말만 바꾸고 기준을 약하게 하지 않는다
 
 ### Deferred to plan
