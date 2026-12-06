@@ -379,13 +379,25 @@ v15_links=()
 while IFS= read -r f; do
   if [[ -f "$f" ]]; then v15_links+=("$f"); else no "V15: 링크 '${f#"$SD"/}' 가 파일을 가리키지 않는다 — 코퍼스에서 빠진다"; fi
 done < <(find "$SD" -type l -not -path '*/tests/*' -not -path "$SD/.claude/*")
-v15_has_rd=0
-for f in ${v15_links[@]+"${v15_links[@]}"}; do [[ "$f" -ef "$SHARED_RD" ]] && v15_has_rd=1; done
-if [[ ${#v15_links[@]} -gt 1 && $v15_has_rd -eq 1 ]]; then
-  ok "V15: 링크로 싣는 공용 파일 ${#v15_links[@]}개를 코퍼스에 더했다(reviewing-document.md 포함)"
+# 링크 수는 find 와 따로 선 출처(git 이 추적하는 mode 120000 항목, 같은 제외)와 등호로 맞춘다 — process substitution 은
+# find 의 실패를 삼키므로, 일부만 모여도 하한으로는 통과한다. git 이 실패하면 0 이 되어 아래가 RED 다.
+v15_git_n="$(git -C "$REPO_ROOT" -c core.quotePath=false ls-files -s -- plugins/spec-distill \
+  | awk '$1=="120000"{p=$4; if (p !~ /\/tests\// && p !~ /^plugins\/spec-distill\/\.claude\//) n++} END{print n+0}')"
+if [[ "$v15_git_n" =~ ^[1-9][0-9]*$ && ${#v15_links[@]} -eq $v15_git_n ]]; then
+  ok "V15: 링크로 싣는 공용 파일 ${#v15_links[@]}개를 코퍼스에 더했다(git 이 추적하는 링크 수와 같다)"
 else
-  no "V15: 링크 코퍼스가 비었거나(${#v15_links[@]}개) reviewing-document.md 가 빠졌다 — 링크 모으기가 깨졌다"
+  no "V15: 모은 링크 ${#v15_links[@]}개가 git 이 추적하는 링크 수(${v15_git_n})와 다르다 — 링크 모으기가 깨졌거나 커밋 안 된 링크가 있다"
 fi
+# 이름을 든 공용 파일 — 사람에게 보이는 글 규칙 · 질문 글 · 리뷰 절차가 코퍼스에 실제로 들었는지 본다.
+for v15_named in "$SHARED_RD" "$REPO_ROOT/shared/style/plain-language.md" "$REPO_ROOT/shared/docreview/scripts/docreview_ask.py"; do
+  v15_hit=0
+  for f in ${v15_links[@]+"${v15_links[@]}"}; do [[ "$f" -ef "$v15_named" ]] && v15_hit=1; done
+  if [[ $v15_hit -eq 1 ]]; then
+    ok "V15: 공용 '${v15_named#"$REPO_ROOT"/}' 가 링크 코퍼스에 들었다"
+  else
+    no "V15: 공용 '${v15_named#"$REPO_ROOT"/}' 가 링크 코퍼스에 없다 — 링크가 사라졌거나 모으기가 깨졌다"
+  fi
+done
 v15_files=("${prod_files[@]}" ${v15_links[@]+"${v15_links[@]}"})
 # 금지 글자는 전부 고정 문자열(-F), 대소문자 무시.
 compact_terms=(
@@ -406,7 +418,7 @@ for term in "${compact_terms[@]}"; do
   elif [[ $SCAN_RC -eq 0 ]]; then
     no "V15: '${term}' 가 production 에 잔존:"; printf '%s\n' "$SCAN_OUT"
   else
-    ok "V15: '${term}' 잔존 0건 (README 포함 production + 공용 reviewing-document.md, ${#v15_files[@]}개 파일 점검)"
+    ok "V15: '${term}' 잔존 0건 (README 포함 production + 링크로 싣는 공용 파일 ${#v15_links[@]}개, ${#v15_files[@]}개 파일 점검)"
   fi
 done
 # 양성 짝 — 부재 락은 정본을 통째로 지워도 통과한다. 이어 가는 게이트의 이름과 가드 2 새 이름이 정본에 실재.
@@ -451,7 +463,8 @@ ac9_opts=(
 ac9_row_ok() {
   local want rest rel opt
   want="${2%%|*}"; rest="${2#*|}"; rel="${rest%%|*}"; opt="${rest#*|}"
-  AC9_GOT="$(grep -oF -- "$opt" "$1/$rel" 2>/dev/null | wc -l | tr -d ' ')"
+  [[ -f "$1/$rel" ]] || { AC9_GOT="(파일 없음)"; return 1; }
+  AC9_GOT="$(grep -oF -- "$opt" "$1/$rel" | wc -l | tr -d ' ')"
   [[ "$AC9_GOT" == "$want" ]]
 }
 for row in "${ac9_opts[@]}"; do
@@ -459,7 +472,11 @@ for row in "${ac9_opts[@]}"; do
   if ac9_row_ok "$SD" "$row"; then
     ok "V15/AC9 양성 짝: '${rel}' 의 「${opt:1:24}…」 내줌이 그대로 (${AC9_GOT}번)"
   else
-    no "V15/AC9 양성 짝: '${rel}' 의 「${opt:1:24}…」 이 ${want}번이 아니라 ${AC9_GOT}번 — 내줌 문구가 바뀌었는지(압축 문구로 돌아갔는지) 본다"
+    if [[ "$AC9_GOT" == "(파일 없음)" ]]; then
+      no "V15/AC9 양성 짝: '${rel}' 파일이 없다 — 파일이 옮겨졌거나 지워졌는지 본다(행의 경로를 함께 고친다)"
+    else
+      no "V15/AC9 양성 짝: '${rel}' 의 「${opt:1:24}…」 이 ${want}번이 아니라 ${AC9_GOT}번 — 내줌 문구가 바뀌었는지(압축 문구로 돌아갔는지) 본다"
+    fi
   fi
 done
 # 양성 대조 — 같은 파일의 다른 선택지가 남아도 한 선택지의 내줌만 바꾼 사본은 위 확인(같은 함수)에 걸린다.
