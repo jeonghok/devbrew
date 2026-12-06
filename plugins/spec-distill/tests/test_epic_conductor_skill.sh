@@ -100,13 +100,11 @@ for s in '### 6. 통합 리뷰어' '### 7. 옮김 대조'; do
   assert_contains "$(sec "$s")" 'model: "<tier_line 의 첫 낱말>",' "$s: model 칸은 등급 모듈의 첫 낱말"
   assert_contains "$(sec "$s")" '설정을 읽지 못했으면 두 칸을 뺀다' "$s: 설정을 읽지 못하면 두 칸을 뺀다"
 done
-# 옛 96행(로드맵 머리말의 옛 키 문구 부재)을 지금 사실로: 6 · 7 절 펜스는 등급 모듈의 센 등급을 묻고, 지휘 skill · 지휘 문서에
-# 옛 키 이름이 없다. 옛 키 이름은 글자를 나눠 쓴다 — 테스트 폴더 부재 락(test_model_routing_docs.py)에 걸리지 않게.
-OLD_KEY='review''_model'
+# 6 · 7 절 펜스는 등급 모듈의 센 등급을 묻는다. 지휘 skill · 지휘 문서에 옛 키 이름이 없다는 확인은
+# test_model_routing_docs.py 의 ReviewModelGone.test_absent_everywhere 가 한다.
 for s in '### 6. 통합 리뷰어' '### 7. 옮김 대조'; do
   assert_contains "$(sec "$s")" 'tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)"' "$s: 펜스가 등급 모듈의 센 등급을 묻는다"
 done
-assert_not_contains "$BODY$(cd_all)" "$OLD_KEY" "지휘 skill · 지휘 문서에 옛 키 이름이 없다"
 RC="$ROOT/plugins/spec-distill/agents/relay-checker.md"
 assert_eq "$(fm "$RC" | grep -E '^tools:' )" "tools: Read, Grep, Glob" "relay-checker tools 는 Read, Grep, Glob 뿐"
 assert_eq "$(fm "$RC" | grep -cE '^(disallowedTools|allowed-tools|allowedTools):' || true)" "0" "relay-checker 에 거부 목록 · 오기 필드가 없다"

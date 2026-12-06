@@ -834,15 +834,7 @@ class UserLayerErrorScope(unittest.TestCase):   # D3.4 · Review Focus 1
         self.assertEqual(out["values"]["model_top"], "fable")
 
 
-class ReviewModelGone(unittest.TestCase):       # AC5 일부
-    # 옛 키 이름은 글자를 나눠 쓴다 — 테스트 폴더에 그 이름이 없다는 부재 락(test_model_routing_docs.py)에 걸리지 않게.
-    OLD_KEY = "review" + "_model"
-
-    def test_old_key_removed(self):
-        self.assertNotIn(self.OLD_KEY, rd.KEYS + rd.ROADMAP_LAYER_KEYS + rd.TEXT_KEYS + tuple(rd._DEFAULTS))
-        with self.assertRaises(rd.SettingsError) as c:
-            rd.check_layer({self.OLD_KEY: "opus"}, "repo")
-        self.assertEqual(c.exception.kind, "unknown_key")
+# 옛 키가 해결자에서 빠졌다는 확인은 test_model_routing_docs.py 의 ReviewModelGone.test_resolver_rejects_old_key 가 한다.
 
 
 if __name__ == "__main__":
