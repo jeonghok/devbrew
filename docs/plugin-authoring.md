@@ -34,7 +34,7 @@ frontmatter 의 키 부재는 `shared/tests/test_docreview_agents.sh` 가, spec-
 - [`plugins/project-init/`](../plugins/project-init/) — **git-workflow enforcement**. Compounding hook과 branching-strategy 템플릿으로 Law 3를 embody. 사용자 전용 진입 skill 하나(`skills/project-init/`)와 `hooks/`, `templates/`를 shipping. `agents/` 없음 — skill 하나 + hooks-and-templates 도 유효한 형태.
 
 > **새 agent 를 dispatch 하는 자리를 만들면 처분 앵커 한 줄이 함께 온다** —
-> `**처분** — consumer=<같은 플러그인의 .py|.js 경로|orchestrator|human> · fail-<open|closed> · disclosure=<리터럴>`.
+> `**처분** — consumer=<같은 플러그인의 .py 경로|orchestrator|human> · fail-<open|closed> · disclosure=<리터럴>`.
 > 그 subagent 가 낸 발견을 누가 어떻게 처분하는지, 그리고 버린 것이 어디에 드러나는지를
 > 밝힌다. `consumer=` 가 경로면 그 경로는 추적되는 파일로 실재해야 하고 앵커가 사는 파일과
 > 같은 플러그인이어야 한다. `disclosure=` 는 `consumer=` 가 `.py` 경로일 때만 생략한다 —

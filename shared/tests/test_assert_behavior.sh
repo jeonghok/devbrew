@@ -133,16 +133,6 @@ skip_reason: none')"
   && t_ok "field: 인자 순서 <key> <text>, 값만·공백 보존해 반환" \
   || t_no "field: 인자 순서/반환이 계약과 다르다 (got='$got')"
 
-# field_line 은 field 와 짝이지만 **줄 전체**를 낸다 — 이름을 나눈 목적(assert.sh 상단
-# 주석)이 "줄 전체" 형태를 보존하기 위함이다. 줄 전체 형태를 요구하던 소비자(옛 plugin-audit
-# mutation-guard 테스트)는 PR #403 에서 사라졌고, 지금은 이 검사 밖에 부르는 곳이 없다. 이 검사가 없으면 field_line 이 field 처럼 값만 내도 아무도 못 잡는다
-# (IMPORTANT I3, 2026-08-17 리뷰 라운드 1).
-got_line="$(field_line 'codex_available' 'codex_available: not available here
-skip_reason: none')"
-[ "$got_line" = "codex_available: not available here" ] \
-  && t_ok "field_line: 줄 전체를 반환한다 (field 와 이름이 다른 이유)" \
-  || t_no "field_line: 줄 전체가 아니라 다른 것을 반환한다 (got='$got_line') — field 와 구분이 사라졌다"
-
 # `--` 보존을 잰다(IMPORTANT I5, 2026-08-17 리뷰 라운드 1) — 위 probe 목록의 ERE 는
 # 전부 `-`로 시작하지 않으므로 `grep -qE --`의 `--`를 지워도 우연히 통과한다. `-`로
 # 시작하는 패턴으로 4개 헬퍼(텍스트 대상 둘 + 파일 대상 둘) 전부를 rc 로 잰다 —
@@ -194,8 +184,8 @@ out="$(probe_pf 'assert_not_grep "$BIG" "NOT_THERE" "큰 텍스트 금지 패턴
 [ "$rc" -eq 0 ] \
   && t_ok "pipefail: assert_not_grep 이 금지 패턴 없는 큰 텍스트를 통과로 센다" \
   || t_no "pipefail: assert_not_grep 이 금지 패턴 없는 큰 텍스트를 실패로 센다 (rc=$rc)"
-# field · field_line 도 첫 매치에서 끝난다 — pipefail 이면 값은 맞아도 rc 141 이 `set -e` · `$?` 호출부를 깬다.
-for fn in field field_line; do
+# field 도 첫 매치에서 끝난다 — pipefail 이면 값은 맞아도 rc 141 이 `set -e` · `$?` 호출부를 깬다.
+for fn in field; do
   out="$(probe_pf 'got="$('"$fn"' MATCH_HERE "MATCH_HERE: v
 $BIG")"; r=$?; [ "$r" -eq 0 ] && ok "rc 0" || no "rc $r"')"; rc=$?
   [ "$rc" -eq 0 ] \
