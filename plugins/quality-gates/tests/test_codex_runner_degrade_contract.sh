@@ -11,19 +11,19 @@
 #
 # ★ 러너 목록은 **도출**한다(태스크 20, AC23) — 아래 "0 — 러너 도출" 참고.
 #   하드코딩된 run_codex_reviewer.sh 하나로는 형제 러너(run_artifact_/run_brief_/
-#   run_audit_/run_docreview_codex_reviewer.sh)에 같은 degrade 계약이 있는지 아무것도
+#   run_docreview_codex_reviewer.sh)에 같은 degrade 계약이 있는지 아무것도
 #   재지 못했다 — 실제로 이 계약은 러너마다 따로 백포트됐고, 백포트를 잊은
 #   러너가 조용히 남을 수 있다.
 #
 # ★ 범위 판단 — 아래 1~7번 행동 검사는 **run_codex_reviewer.sh 전용으로 남긴다.**
 #   조용히 좁힌 것이 아니라 의도적 결정이다 — 이 검사들은 이 러너의 프롬프트
 #   빌드 실패·추출 실패·완료 전 중단·usage 인자 검증 등 세부 분기까지 깊게 잰다.
-#   나머지 4개 러너에 같은 깊이의 1~7번을 그대로 복제하면 각 러너의 서로 다른
-#   소비자 스키마(YAML 중첩 vs 최상위 vs JSON)·의존 스크립트를 억지로 맞추게 돼
+#   나머지 러너에 같은 깊이의 1~7번을 그대로 복제하면 각 러너의 서로 다른
+#   소비자 스키마(YAML 중첩 vs 최상위)·의존 스크립트를 억지로 맞추게 돼
 #   유지비만 크고, 태스크 20b가 실제로 필요로 한 것은 그게 아니었다.
 #
-#   대신 아래 "계약 핵심 3개 — 러너 넷" 섹션이 다음 핵심 성질 3개만 **러너
-#   넷**에 반복한다(나머지 4개 검사는 이 러너 전용으로 계속 남는다):
+#   대신 아래 "계약 핵심 3개 — 러너 셋" 섹션이 다음 핵심 성질 3개만 **러너
+#   셋**에 반복한다(나머지 4개 검사는 이 러너 전용으로 계속 남는다):
 #     - 산출물이 0바이트가 아니다 (실패해도 무언가 쓴다)
 #     - 실패 시 codex_failed: true 양성 표식이 있다
 #     - stale 미재사용 — 실행 전에 있던 내용이 실패 후 살아남지 않는다
@@ -224,49 +224,44 @@ done
 
 # ── 0: 러너 목록을 도출한다 (태스크 20, AC23) ────────────────────────────────
 # 위 1~7번은 run_codex_reviewer.sh 하드코딩 1개만 잰다. 이 검사는 그것으로
-# "다른 4개 러너에도 같은 계약이 있는가"를 재지 못한다는 사실 자체를 vacuity로
-# 봉쇄한다 — 후보 수집기(codex_observation.sh)가 실제로 5개 이상을 찾아내는지
-# 만 확인한다(파일 상단 범위 판단 참고 — 5개 각각에 1~7을 반복하지는 않는다).
+# "다른 러너에도 같은 계약이 있는가"를 재지 못한다는 사실 자체를 vacuity로
+# 봉쇄한다 — 후보 수집기(codex_observation.sh)가 실제로 4개 이상을 찾아내는지
+# 만 확인한다(파일 상단 범위 판단 참고 — 4개 각각에 1~7을 반복하지는 않는다).
 OBS_REPO="$ROOT"
 . "$ROOT/plugins/quality-gates/tests/lib/codex_observation.sh"
 runners="$(codex_candidates | grep '/scripts/run_.*codex.*\.sh$' || true)"
 runner_n="$(printf '%s\n' "$runners" | grep -c . || true)"
-if [ "$runner_n" -ge 5 ]; then
+if [ "$runner_n" -ge 4 ]; then
   ok "0 — 러너 도출 ${runner_n}개 (vacuous 아님)"
 else
   no "0 — 러너가 ${runner_n}개뿐 — 도출 기준이 깨졌다"
   printf '%s\n' "$runners" | sed 's/^/      /'
 fi
 
-# ══ 계약 핵심 3개 — 러너 넷 (태스크 20b) ═════════════════════════════════
+# ══ 계약 핵심 3개 — 러너 셋 (태스크 20b) ═════════════════════════════════
 # 위 1~7번은 run_codex_reviewer.sh 하나만 깊게 잰다. 여기서는 같은 3개 핵심
-# 성질(0바이트 아님 · codex_failed:true · stale 미재사용)을 러너 **넷**에
+# 성질(0바이트 아님 · codex_failed:true · stale 미재사용)을 러너 **셋**에
 # 반복한다.
 #
 # **「전부」가 아니다** — 위 「0 — 러너 도출」이 세는 도출 목록은 오늘 이보다 크다
 # (형제 러너가 늘었고 docreview 러너는 두 플러그인에 배포돼 두 경로로 잡힌다).
-# 이 넷이 스키마 계열을 전부 덮는다는 것이 이 절의 주장이고, 개수가 도출
-# 목록과 같다는 주장은 아니다 — 그 주장을 라벨에 박아 두면 러너가 늘 때마다
+# 이 셋이 남은 스키마 계열(중첩 YAML · 평면 YAML)을 전부 덮는다는 것이 이 절의
+# 주장이고, 개수가 도출 목록과 같다는 주장은 아니다 — 그 주장을 라벨에 박아 두면 러너가 늘 때마다
 # 조용히 거짓이 된다(실측: 「5 러너 전부」가 도출 8 앞에서 이미 거짓이었다).
 # 러너마다 두 시나리오로 잰다:
 #   - "빈-시작": OUTPUT_PATH를 빈 파일로 시작 → 0바이트·양성표식 검사에 이빨.
-#   - "stale-시작": OUTPUT_PATH에 이전 라운드의 "성공" YAML/JSON을 미리 심고
+#   - "stale-시작": OUTPUT_PATH에 이전 라운드의 "성공" YAML을 미리 심고
 #     시작 → stale-미재사용 검사에 이빨(양성표식 검사도 겸함).
 # 트리거는 러너마다 다르다 — 형제마다 CLAUDE_PLUGIN_ROOT 처리가 다르기
 # 때문이다 (그대로 흉내내면 안 되는 이유는 이 파일 헤더 및 task-20b-brief.md
 # 참고): run_codex_reviewer.sh/run_artifact_codex_reviewer.sh는
 # `${CLAUDE_PLUGIN_ROOT}`를 가드 없이 참조하므로
 # 환경에서 지우면 `set -u`가 스크립트를 완료 전에 죽인다(실제로 컨트롤러가 밟은
-# 조건). run_audit_codex_reviewer.sh/
-# run_docreview_codex_reviewer.sh는 fallback
+# 조건). run_docreview_codex_reviewer.sh는 fallback
 # (`${CLAUDE_PLUGIN_ROOT:-...}`)이 있어 env-unset이 통하지 않는다 — 대신 그
 # 러너의 **종단 추출기**를 exit 0 + 빈 stdout 스텁으로 바꿔치기한 fake
 # CLAUDE_PLUGIN_ROOT에서 실행해 같은 실패 형태(추출이 "성공"했다고 exit하면서
 # 아무것도 쓰지 않음)를 재현한다. codex 자체는 항상 스텁(과금·네트워크 없음).
-mkdir -p "$tmp/bin5"
-printf '#!/bin/sh\nprintf "%%s\\n" "{\\"type\\":\\"agent_message\\",\\"text\\":\\"none\\"}"\nexit 0\n' > "$tmp/bin5/codex"
-chmod +x "$tmp/bin5/codex"
-
 POS_MARKER_RE='"?codex_failed"?[[:space:]]*:[[:space:]]*true'
 # $1=라벨 $2=산출물 경로 $3=stale marker 문자열(빈 문자열이면 그 검사는 skip —
 # "빈-시작" 시나리오에는 재사용될 stale이 애초에 없어 검사 자체가 무의미하다)
@@ -292,7 +287,6 @@ assert_degrade3() {
 }
 
 SD="$ROOT/plugins/spec-distill"
-PA="$ROOT/plugins/plugin-audit"
 
 # --- A) run_codex_reviewer.sh — 위 5/6이 이미 만든 $stale를 그대로 재사용
 #     (같은 시나리오를 두 번 돌리지 않는다) ---
@@ -320,7 +314,7 @@ grep -q 'reason: *aborted_before_completion' "$b_stale" 2>/dev/null \
 # --- C) run_docreview_codex_reviewer.sh ---
 # 옛 C 는 spec-distill 의 옛 design-doc 러너였다. 문서 리뷰 엔진 전환(T7)이 그것을
 # 지웠고, design doc 자리가 실제로 부르는 러너가 이것이다 — **도출 목록에 들어 있는
-# 러너를 하나 잃으면 이 절의 커버리지가 조용히 4개로 줄어들므로** 자리를 승계한다.
+# 러너를 하나 잃으면 이 절의 커버리지가 조용히 줄어들므로** 자리를 승계한다.
 #
 # 인자 형태가 형제들과 다르다: `<profile> <doc> <project_dir> <out_yaml>` 넷이고
 # 프로필이 앞에 하나 더 붙는다(러너 자신의 파싱 그대로). 그리고 그 프로필은 최소
@@ -360,25 +354,6 @@ grep -q 'reason: *aborted_before_completion' "$c_stale" 2>/dev/null \
 # --- D) (없음) spec-distill 의 brief 전용 러너였다 — 문서 리뷰 엔진 전환으로 지워졌고,
 #     brief 자리는 이제 위 C 의 러너를 부른다(C 와 같은 runner_common.sh 계열이라 이 절의
 #     계열 커버리지는 줄지 않는다). ---
-
-# --- E) run_audit_codex_reviewer.sh (이미 준수 — 회귀 방지, JSON 소비자) ---
-mkdir -p "$tmp/rootE/scripts"
-cp "$PA/scripts/codex-prompt-preamble.md" "$tmp/rootE/scripts/"
-cp "$PA/scripts/prompt-preamble.md" "$tmp/rootE/scripts/"
-printf '#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n' > "$tmp/rootE/scripts/codex_audit_to_json.py"
-chmod +x "$tmp/rootE/scripts/codex_audit_to_json.py"
-printf '# axis question fixture\n' > "$tmp/axis-fix.md"
-
-e_empty="$tmp/degrade3-e-empty.json"; : > "$e_empty"
-PATH="$tmp/bin5:$PATH" CLAUDE_PLUGIN_ROOT="$tmp/rootE" \
-  bash "$PA/scripts/run_audit_codex_reviewer.sh" "$tmp/axis-fix.md" "$ROOT" "$e_empty" >/dev/null 2>&1
-assert_degrade3 "핵심3 E(run_audit_codex_reviewer.sh, 빈-시작)" "$e_empty" ""
-
-e_stale="$tmp/degrade3-e-stale.json"
-printf '{"findings": [{"summary": "STALE_MARKER_E"}], "d_verdicts": [], "oq_answers": [], "new_open_questions": [], "meta": {"codex_failed": false}}\n' > "$e_stale"
-PATH="$tmp/bin5:$PATH" CLAUDE_PLUGIN_ROOT="$tmp/rootE" \
-  bash "$PA/scripts/run_audit_codex_reviewer.sh" "$tmp/axis-fix.md" "$ROOT" "$e_stale" >/dev/null 2>&1
-assert_degrade3 "핵심3 E(run_audit_codex_reviewer.sh, stale-시작)" "$e_stale" "STALE_MARKER_E"
 
 # ── FALLBACK: CLAUDE_PLUGIN_ROOT 부재에도 codex 에 도달한다 ───────────────────
 # 이 러너는 스킬의 bash 블록에서 호출된다. 그 환경에 CLAUDE_PLUGIN_ROOT 는 없다
