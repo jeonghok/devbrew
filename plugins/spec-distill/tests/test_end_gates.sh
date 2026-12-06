@@ -39,7 +39,7 @@ assert_not_contains "$STEPB" '첫 질문의 네 선택지' "AC17(정본): 지운
 assert_not_contains "$STEPB" '①/② 의 이름과 설명은' "AC17(정본): 지운 ①/② 이름 문장이 없다 (양성 짝: 위 「첫 선택지의 이름과 설명이」 단언)"
 B2="$(win "$FIN" '^#### B-2' '^#### ')"; B3="$(win "$FIN" '^#### B-3' '^#### ')"
 [ -n "$B2" ] && [ -n "$B3" ] && ok "양성 대조: B-2 · B-3 를 떴다" || no "B-2 · B-3 부재"
-# AC21 — 분해된 일의 이름 · 하나짜리 이름: 첫 이름이 「확정하고 이어서 …(권장)」 하나다(AC5)
+# AC5 — 분해된 일의 이름 · 하나짜리 이름: 첫 이름이 「확정하고 이어서 …(권장)」 하나다
 assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 없음 | 확정하고 이어서 brainstorming (권장) | brainstorming |' "AC5: 하나짜리 brief · 둘째 질문 없음 행의 이름"
 assert_not_contains "$B2" '확정하고 /compact 후 brainstorming' "AC5: 옛 「확정하고 /compact 후 brainstorming」 이름이 없다(양성 짝: 위 단언)"
 assert_not_contains "$B2" '확정하고 /new 후 brainstorming' "AC5: 옛 「확정하고 /new 후 brainstorming」 이름이 없다 — 「/new 후」 는 기타 칸이다(양성 짝: 위 단언)"
@@ -85,15 +85,15 @@ assert_not_contains "$SAMEP" '압축 게이트' "AC8: 같은 턴 금지 문단�
 assert_contains "$B3" '→ 아래 커밋 펜스(`context-commit` — 세 파일) → 같은 턴에' "AC5: 「이어서」 는 커밋 펜스 뒤 같은 턴에 간다"
 assert_contains "$B3" '커밋 펜스가 커밋하지 않았어도(「커밋하지 않았다」 · 「커밋이 실패했다」 줄) 멈추지 않는다 — brainstorming 은 작업 트리의 brief 파일만 있으면 시작한다.' "AC5: 커밋하지 못해도 멈추지 않는다는 문장이 근거까지 그대로 있다"
 assert_contains "$B3" '게이트 뒤 글에 «미커밋 — <사유>» 와 손으로 커밋할 파일 목록을 적은 채 부른다.' "AC5: 미커밋이면 «미커밋 — <사유>» 와 손 커밋 목록을 적은 채 부른다"
-# 뒤집기 짝 — 위 두 문장은 부분 문자열이라 뒤에 다른 절을 붙여 뜻을 뒤집을 수 있다. brainstorming 선택지 불릿 안에서
-# 「멈춘다」 는 없고, 「턴을 끝낸다」 는 skill 을 찾지 못하거나 거부한 갈래 한 번뿐이다.
+# 진단용 — 잠금은 아래 불릿 전문 핀(B3_OPT1_WANT)이다. 위 부분 문자열과 아래 낱말 개수는 핀이 어긋날 때 어느 자리가
+# 바뀌었는지 짚는다: brainstorming 선택지 불릿 안에 「멈춘다」 는 없고, 「턴을 끝낸다」 는 찾지 못함 · 거부 갈래 한 번뿐이다.
 B3_OPT1="$(awk 'index($0,"- **확정하고 이어서 brainstorming**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$B3_OPT1" '부르지 않은 채 설명만 하고 끝내면 polite stop 이다.' "AC5(양성 대조): brainstorming 선택지 불릿을 끝까지 떴다"
 assert_eq "$(printf '%s' "$B3_OPT1" | grep -oF '멈춘다' | wc -l | tr -d ' ')" "0" "AC5: brainstorming 선택지 불릿에 「멈춘다」 가 없다(미커밋이어도 멈추지 않는다)"
 assert_eq "$(printf '%s' "$B3_OPT1" | grep -oF '턴을 끝낸다' | wc -l | tr -d ' ')" "1" "AC5: brainstorming 선택지 불릿의 「턴을 끝낸다」 는 찾지 못함 · 거부 갈래 한 번뿐이다"
 assert_contains "$B3_OPT1" 'Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 세션 줄 · 위치를 보이고 턴을 끝낸다.' "AC5: 턴을 끝내는 갈래는 찾지 못함 · 거부뿐이다(위 횟수의 짝)"
-# AC5 — 불릿 전문 핀: 낱말 개수는 「멈춘다」 를 피한 뒤집기(예: 「커밋하지 못했으면 부르지 않고 기다린다」 를 덧붙임)를 못 잡는다.
-# 불릿 전체를 기대 글자와 등호로 대조한다 — 이 불릿을 고치면 여기 기대 글자도 함께 고친다.
+# AC5 — 불릿 전문 핀(잠금): 불릿 전체를 기대 글자와 등호로 대조한다. 낱말 개수만으로는 「멈춘다」 를 피한 뒤집기
+# (예: 「커밋하지 못했으면 부르지 않고 기다린다」 를 덧붙임)를 못 잡는다 — 이 불릿을 고치면 여기 기대 글자도 함께 고친다.
 B3_OPT1_WANT="$(printf '%s\n' '- **확정하고 이어서 brainstorming**: 확정 후보를 `status: confirmed`로 반영 → brief 재저장 →' '  `check_brief.py gate` 재실행(통과 확인) → 아래 커밋 펜스(`context-commit` — 세 파일) → 같은 턴에 위 다음 세션 줄(둘째 질문에서 제안을 골랐으면 「다른 다음 단계의 줄」)을' '  따른다 — 이 세션에서 brief 를 읽고 Skill 도구로 `superpowers:brainstorming`(또는 고른 skill)을 부른 뒤 운반 문장의 지시(`brief-handoff.md` 의 절을 읽고 따른다)를 따른다.' '  커밋 펜스가 커밋하지 않았어도(「커밋하지 않았다」 · 「커밋이 실패했다」 줄) 멈추지 않는다 — brainstorming 은 작업 트리의 brief 파일만 있으면 시작한다.' '  게이트 뒤 글에 «미커밋 — <사유>» 와 손으로 커밋할 파일 목록을 적은 채 부른다.' '  Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 세션 줄 · 위치를 보이고 턴을 끝낸다.' '  부르지 않은 채 설명만 하고 끝내면 polite stop 이다.' | tr '\n' ' ' | tr -s ' ')"
 assert_eq "$B3_OPT1" "$B3_OPT1_WANT" "AC5: brainstorming 선택지 불릿이 기대 글자와 같다(미커밋이어도 멈추지 않고 부른다 — 뒤집는 문장이 끼면 실패)"
 B3_SPLIT_OTHER="$(awk 'index($0,"- **나눈 일 — 기타 칸**")==1{f=1;print;next} f&&/^- \*\*|^\*\*|^$/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
@@ -116,7 +116,7 @@ USED='설계문서 ## 있는 것 검토 절이 고른 것을 실제로 썼는지
 assert_contains "$BSS" "$USED" "있는 것 먼저: brief 지시 파일의 마지막 전체 리뷰가 고른 것을 썼는지 묻는다"
 assert_not_contains "$BL" "$USED" "있는 것 먼저: 그 묻는 구절은 brief 줄에 글자로 없다(양성 짝: 위 단언)"
 assert_contains "$EL" "$USED" "있는 것 먼저: 에픽 넘김 줄의 마지막 전체 리뷰가 고른 것을 썼는지 묻는다"
-# 설계 3 — 상태 파일 reference · 템플릿의 「①/②」 이름이 확정이 일어나는 선택지 이름으로 바뀌었다
+# 설계 3 — 상태 파일 reference · 템플릿은 확정이 일어나는 자리를 선택지 이름으로 적는다(번호 ①/② 없음)
 SF="$SD/skills/context-build/references/state-file.md"
 assert_contains "$(flat "$SF")" '(「확정하고 이어서 …」 · 기타 칸 「/new 후」 · 「나눈 일 ①」 와 B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 뒤, 「brief만 종료」 와 B-1 의 「brief만 종료」 는 종료 안내 직전)' "설계 3: 상태 파일 reference 의 끝낼 때가 선택지 이름으로 적힌다"
 assert_not_contains "$(flat "$SF")" '(①/②' "설계 3: 상태 파일 reference 에 옛 ①/② 번호가 없다(양성 짝: 위 단언)"
