@@ -235,5 +235,180 @@ class ConductorModelSection(unittest.TestCase):
             self.assertTrue(caught, "양성 대조: %s" % bad)
 
 
+SKILL_SR = "plugins/spec-distill/skills/spec-review/SKILL.md"
+BH = "plugins/spec-distill/references/brief-handoff.md"
+EH = "plugins/spec-distill/references/epic-handoff.md"
+# 넘김 글의 superpowers 낱말 읽기(설계 §6 · AC11 · AC12 · 610572c4#r1.1). 네 자리가 같은 문장 셋을 싣는다.
+# 둘째 문장의 플러그인 루트만 자리마다 다르다 — 넘김 줄 · 지시 파일은 `${CLAUDE_PLUGIN_ROOT}`, 지휘 틀은 `"<SD>"`.
+# 한 줄 인라인 코드(다음 세션 줄 · 에픽 넘김 줄)에 실리므로 역따옴표가 없고, 꺾쇠 자리표도 없다
+# (다음 세션 줄 · 에픽 넘김 줄 · 지휘 틀은 꺾쇠를 치환할 자리표로 읽는다 — 등급 키는 괄호에 풀어 둔다).
+READ_WORDS = ("superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, "
+              "most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다.")
+LOAD_TIER = ("하위 agent 를 띄울 때마다 python3 {root}/scripts/model_tier.py tier 뒤에 "
+             "등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)를 붙여 읽어 "
+             "그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 뺀다).")
+LIGHT_ONLY = "가벼운 등급은 사람이 명시한 일에만 쓴다."
+ROOT_TOKEN = "${CLAUDE_PLUGIN_ROOT}"
+SD_TOKEN = '"<SD>"'
+# superpowers 의 skill 이름 — 레포에 그 SKILL.md 사본이 있으면 안 된다(설치본은 이 레포가 고치지 않는다)
+SP_SKILLS = ("brainstorming", "writing-plans", "executing-plans", "subagent-driven-development",
+             "dispatching-parallel-agents", "requesting-code-review", "receiving-code-review",
+             "finishing-a-development-branch", "systematic-debugging", "test-driven-development",
+             "using-git-worktrees", "using-superpowers", "verification-before-completion", "writing-skills",
+             "diagnosing-superpowers")
+
+
+def three(root: str) -> tuple:
+    return (READ_WORDS, LOAD_TIER.format(root=root), LIGHT_ONLY)
+
+
+def marked_line(text: str, mark: str) -> str:
+    """단독 표지 줄 아래 첫 비지 않은 줄의 인라인 코드 본문(`> `…``). 못 찾으면 빈 글."""
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        if line == mark:
+            for nxt in lines[i + 1:]:
+                if nxt.strip():
+                    m = re.fullmatch(r"> `(.+)`", nxt)
+                    return m.group(1) if m else ""
+    return ""
+
+
+def h2_section(text: str, head: str) -> str:
+    m = re.search(r"^%s\n(.*?)(?=^## |\Z)" % re.escape(head), text, re.S | re.M)
+    return m.group(1) if m else ""
+
+
+def team_line(text: str) -> str:
+    m = re.search(r"^> `(@<intent-abs> .+)`$", text, re.M)
+    return m.group(1) if m else ""
+
+
+def fence_after(text: str, heading: str) -> str:
+    """머리 줄 뒤 첫 text 펜스의 본문 — 다음 머리를 넘지 않는다."""
+    m = re.search(r"^%s\n(.*?)(?=^#{2,3} |\Z)" % re.escape(heading), text, re.S | re.M)
+    if not m:
+        return ""
+    f = re.search(r"^```text\n(.*?)^```", m.group(1), re.S | re.M)
+    return f.group(1) if f else ""
+
+
+def places(over: dict | None = None) -> dict:
+    """자리 이름 → (그 자리의 글, 플러그인 루트 토큰). over 는 파일 → 바꾼 글(양성 대조용)."""
+    def t(rel):
+        return (over or {}).get(rel, read(rel))
+    return {
+        "spec-review 다음 세션 줄": (marked_line(t(SKILL_SR), "**다음 세션 줄 — ①/② 공통**"), ROOT_TOKEN),
+        "brief-handoff brainstorming 지시": (h2_section(t(BH), "## brainstorming 지시"), ROOT_TOKEN),
+        "에픽 넘김 줄": (marked_line(t(EH), "**에픽 넘김 줄**"), ROOT_TOKEN),
+        "team 형식 넘김 줄": (team_line(t(EH)), ROOT_TOKEN),
+        "지휘 틀 — 계획 agent": (fence_after(t(CD), "### 계획 agent"), SD_TOKEN),
+        "지휘 틀 — 구현 agent": (fence_after(t(CD), "### 구현 agent"), SD_TOKEN),
+        "지휘 틀 — team 형식": (fence_after(t(CD), "### team 형식 — 계획 · 구현 담당자"), SD_TOKEN),
+    }
+
+
+def missing(over: dict | None = None) -> list:
+    """세 문장이 정확히 한 번씩, 그 차례로 있지 않은 자리 목록."""
+    bad = []
+    for name, (body, root) in places(over).items():
+        sents = three(root)
+        if not body or any(body.count(s) != 1 for s in sents):
+            bad.append(name)
+            continue
+        pos = [body.index(s) for s in sents]
+        if pos != sorted(pos):
+            bad.append(name)
+    return bad
+
+
+def replace_nth(text: str, old: str, new: str, n: int) -> str:
+    """n 째(1부터) old 만 바꾼다. 없으면 그대로 — 호출한 쪽의 assertNotEqual 이 잡는다."""
+    i = -1
+    for _ in range(n):
+        i = text.find(old, i + 1)
+        if i < 0:
+            return text
+    return text[:i] + new + text[i + len(old):]
+
+
+class SuperpowersWordsInHandoffs(unittest.TestCase):
+    """AC11 · AC12 — 넘김 글 네 자리(일곱 글)가 superpowers 낱말을 등급으로 읽고 두 칸을 싣는다."""
+
+    def test_places_found(self):
+        for name, (body, _root) in places().items():
+            self.assertGreater(len(body), 200, "%s 를 찾지 못했다 — 아래 단언이 공허하다" % name)
+
+    def test_three_sentences_everywhere(self):
+        self.assertEqual(missing(), [], "세 문장이 정확히 한 번씩 차례로 있어야 하는 자리")
+
+    def test_inline_lines_have_no_backtick_or_new_slot(self):
+        """한 줄 인라인 코드에 역따옴표가 들면 코드 칸이 거기서 끊기고, 꺾쇠는 치환 자리표로 읽힌다."""
+        p = places()
+        for name in ("spec-review 다음 세션 줄", "에픽 넘김 줄", "team 형식 넘김 줄"):
+            body = p[name][0]
+            self.assertNotIn("`", body, name)
+        for s in three(ROOT_TOKEN) + three(SD_TOKEN):
+            self.assertNotIn("`", s)
+            self.assertIsNone(re.search(r"<(?!SD>)[^<>]+>", s), s)
+
+    def test_no_model_names(self):
+        for s in three(ROOT_TOKEN):
+            self.assertIsNone(re.search(r"(?i)opus|sonnet|haiku|fable|claude-[a-z]+-\d", s), s)
+
+    def test_mutations_are_caught(self):
+        """삭제 · 값 · 차례 · 위치 · 중복 · 루트 토큰 축으로 바꾼 사본이 RED."""
+        sr, bh, eh, cd = read(SKILL_SR), read(BH), read(EH), read(CD)
+        s1, s2r, s3 = three(ROOT_TOKEN)
+        s2d = LOAD_TIER.format(root=SD_TOKEN)
+        line_d = " ".join((s1, s2d, s3)) + "\n"
+        cases = {
+            "삭제(spec-review)": ({SKILL_SR: sr.replace(s3, "", 1)}, "spec-review 다음 세션 줄"),
+            "값(brief: 표준 → 가벼운)": ({BH: bh.replace("cheap model 은 표준", "cheap model 은 가벼운", 1)},
+                                    "brief-handoff brainstorming 지시"),
+            "값(에픽: 두 칸 → 한 칸)": ({EH: eh.replace("model · effort 칸에 함께", "model 칸에", 1)}, "에픽 넘김 줄"),
+            "차례(team 줄의 첫째 · 둘째 뒤집기)": ({EH: replace_nth(eh, s1 + " " + s2r, s2r + " " + s1, 2)},
+                                          "team 형식 넘김 줄"),
+            "위치(구현 틀 펜스 밖 파일 끝으로)": ({CD: replace_nth(cd, line_d, "", 2) + "\n" + line_d}, "지휘 틀 — 구현 agent"),
+            "중복(계획 틀에 둘째 사본)": ({CD: cd.replace("\n금지: ", "\n" + s3 + "\n금지: ", 1)}, "지휘 틀 — 계획 agent"),
+            "루트 토큰(지휘 틀에 넘김 줄 루트)": ({CD: replace_nth(cd, s2d, s2r, 3)}, "지휘 틀 — team 형식"),
+        }
+        for label, (over, place) in cases.items():
+            (rel, new), = over.items()
+            self.assertTrue(new != read(rel), "변이가 글을 바꾸지 못했다 — %s" % label)
+            self.assertEqual(missing(over), [place], "양성 대조: %s — 그 자리 하나만 RED" % label)
+
+    def test_no_superpowers_copy_in_repo(self):
+        """superpowers 설치본은 이 레포가 고치지 않는다 — 레포에 그 skill 파일 사본이 없다(경로 · 머리말 이름 둘 다)."""
+        files = ls_files()
+        self.assertGreater(len(files), 500, "git ls-files 가 비었다 — 부재 단언이 공허하다")
+        path_re = re.compile(r"(^|/)(%s)/SKILL\.md$" % "|".join(map(re.escape, SP_SKILLS)))
+        name_re = re.compile(rb"^name:\s*(superpowers:)?(%s)\s*$" % "|".join(
+            re.escape(n) for n in SP_SKILLS).encode("utf-8"), re.M)
+
+        def copies(paths, over=None):
+            out = [p for p in paths if path_re.search(p)]
+            for p in paths:
+                if not p.endswith(".md") or p == SELF:
+                    continue
+                data = (over or {}).get(p)
+                if data is None:
+                    path = ROOT / p
+                    if not path.is_file():
+                        continue
+                    data = path.read_bytes()
+                if name_re.search(frontmatter(data.decode("utf-8", "replace")).encode("utf-8")):
+                    out.append(p)
+            return out
+
+        self.assertEqual(copies(files), [], "레포에 superpowers skill 파일 사본이 있다")
+        # 양성 대조 — 같은 판정기가 경로 사본 · 머리말 사본을 잡는다
+        self.assertEqual(copies(["vendor/superpowers/skills/writing-plans/SKILL.md"]),
+                         ["vendor/superpowers/skills/writing-plans/SKILL.md"])
+        fake = CD
+        data = ("---\nname: subagent-driven-development\ndescription: x\n---\n" + read(fake)).encode("utf-8")
+        self.assertEqual(copies([fake], {fake: data}), [fake])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -77,7 +77,7 @@ bh_sec() { awk -v h="## $2" '$0==h{f=1;next} f&&/^## /{exit} f' "$1"; }   # bh_s
 bh_items() { bh_sec "$1" "$2" | sed -n 's/^- //p'; }                        # 그 절의 불릿 문장(불릿을 뗀 글)
 POINT_BS='시작하기 전에 ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md 의 ## brainstorming 지시 절을 읽고 그 지시를 따른다 — 그 파일의 플러그인 루트 변수는 ${CLAUDE_PLUGIN_ROOT} 로 읽는다. 읽지 못하면 추측하지 말고 멈춰 보고한다.'
 POINT_CM='시작하기 전에 ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md 의 ## 공통 지시 절을 읽고 그 지시를 따른다 — 그 파일의 플러그인 루트 변수는 ${CLAUDE_PLUGIN_ROOT} 로 읽는다. 읽지 못하면 추측하지 말고 멈춰 보고한다.'
-# 옛 다음 세션 줄의 지시 문장 열다섯 — 그 순서 그 글자(「사용자 선호:」 라벨만 뗐다). 있는 것 검토 괄호와 마지막 전체 리뷰의 묻는 구절은 에픽 넘김 줄과 같은 글자다(test_end_gates.sh).
+# 지시 문장 열여덟 — 옛 다음 세션 줄의 열다섯(그 순서 그 글자, 「사용자 선호:」 라벨만 뗐다)과, --plan 문장 뒤에 끼운 superpowers 낱말 읽기 · 등급 두 칸 · 가벼운 등급 문장 셋(모델 등급 설계 §6 — 같은 글자: test_model_routing_docs.py · test_end_gates.sh). 있는 것 검토 괄호와 마지막 전체 리뷰의 묻는 구절은 에픽 넘김 줄과 같은 글자다(test_end_gates.sh).
 cat > "$TMP/want_bs.txt" <<'WANT'
 confirmed 항목은 근거 있으면 보고 후 재결정 가능, 임의 변경은 금지.
 brief 의 §2 확정 항목뿐 아니라 §3 열린 질문 · §4 조사 · §5 위험을 번호째 설계의 입력으로 읽는다 — /compact 요약에 기대지 말고 첨부한 brief 를 다시 읽는다.
@@ -91,6 +91,9 @@ brief 의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다.
 superpowers:writing-plans 는 spec-review 의 승인 게이트에서 진행이 선택된 뒤에만 부른다.
 spec-review 가 게이트 없이 끝나면 brainstorming 의 문서 승인 자리로 돌아간다.
 writing-plans 가 계획을 쓴 뒤 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_bundle_coverage.py --plan 에 설계문서와 계획 경로를 넘겨 돌리고, 계획에 없는 AC 는 계획에 더한다.
+superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다.
+하위 agent 를 띄울 때마다 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/model_tier.py tier 뒤에 등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)를 붙여 읽어 그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 뺀다).
+가벼운 등급은 사람이 명시한 일에만 쓴다.
 고른 실행 방식의 마지막 전체 리뷰에 설계문서 ## Acceptance Criteria 의 AC 목록을 싣고, 리뷰가 AC 마다 한 줄씩 AC1: 구현됨 — 근거 꼴(판정은 구현됨 · 미룸 · 빠짐 중 하나)로 보고하게 해 그 보고를 git 이 추적하지 않는 파일에 적는다. 그 리뷰가 설계문서 ## 있는 것 검토 절이 고른 것을 실제로 썼는지(같은 것을 다시 만들지 않았는지)도 묻게 한다.
 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 ## 미룸 표(항목 · 이유 · 받는 곳)에 올리고, PR 을 만들기 전에 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_bundle_coverage.py --impl 에 설계문서와 보고 파일 경로를 넘겨 돌려 경고를 사용자에게 보인다.
 사람에게 쓰는 글의 낱말 규칙(번호·해시는 내용을 문장으로 먼저 쓰고 괄호 안에)을 지키고, 메시지 모양(첫 메시지 · 질문 하나 · 되비춤)은 brainstorming 을 따른다.
@@ -115,16 +118,16 @@ if nonempty "다음 세션 줄" "$ONE"; then
   # F4 AC2 — 지시 파일의 brainstorming 절이 옛 줄의 지시 문장을 그 순서 그 글자로 싣는다(등호 — 빠짐 · 순서 바뀜 · 더해짐 모두 실패)
   [ -f "$BH" ] && ok "지시 파일이 있다: references/brief-handoff.md" || no "지시 파일이 없다: references/brief-handoff.md"
   GOT_BS="$(bh_items "$BH" 'brainstorming 지시')"
-  assert_eq "$(printf '%s\n' "$GOT_BS" | grep -c .)" "15" "F4 AC2(양성 대조): brainstorming 지시 절에서 문장 열다섯을 읽었다"
+  assert_eq "$(printf '%s\n' "$GOT_BS" | grep -c .)" "18" "F4 AC2(양성 대조): brainstorming 지시 절에서 문장 열여덟을 읽었다"
   assert_eq "$GOT_BS" "$(cat "$TMP/want_bs.txt")" "F4 AC2: brainstorming 지시 절이 옛 줄의 지시 문장을 순서대로 모두 싣는다"
   assert_not_contains "$(bh_sec "$BH" 'brainstorming 지시')" '사용자 선호:' "F4 AC2: 「사용자 선호:」 라벨이 없다(양성 짝: 라벨 뗀 그 문장은 위 등호가 본다)"
   # F4 AC1 — 옛 지시 문장은 줄에 하나도 없다(양성 짝: 같은 문장이 지시 파일에 있다 — 위 등호)
   k=0
   while IFS= read -r s; do
     k=$((k + 1))
-    assert_not_contains "$ONE" "$s" "F4 AC1: 옛 지시 문장 ${k} 이 다음 세션 줄에 없다"
+    assert_not_contains "$ONE" "$s" "F4 AC1: 지시 문장 ${k} 이 다음 세션 줄에 없다"
   done < "$TMP/want_bs.txt"
-  assert_eq "$k" "15" "F4 AC1(양성 대조): 옛 지시 문장 열다섯을 줄과 대조했다"
+  assert_eq "$k" "18" "F4 AC1(양성 대조): 지시 문장 열여덟을 줄과 대조했다"
   # AC8 · AC16 — 순서는 지시 절 안에서 잰다
   INS="$(printf '%s\n' "$GOT_BS" | tr '\n' ' ')"
   order "brainstorming 지시 절" "$INS" "spec-distill:spec-review" "writing-plans"

@@ -154,6 +154,7 @@ superpowers:writing-plans 를 단일 세션과 똑같이, 단계를 빼거나 �
 python3 "<SD>"/scripts/check_bundle_coverage.py --plan <설계문서> <계획>[ --acs "<이 계획 몫 AC>"] 를 돌려 빠진 AC 를 계획에 더하고 그 첫 줄을 보고한다.
 writing-plans 가 끝에 묻는 질문(계획 검토 · 실행 방식)에서 멈추고 (a) 사람에게 보일 쉬운 요약 (b) 질문 원문을 함께 돌려보낸다.
 skill 안의 테스트 실행도 그대로 둔다. 전체 스위트는 python3 "<SD>"/scripts/suite_lock.py run --lock <스위트 잠금 경로> --owner <이 agent 이름> --wait <초> -- bash -c '<스위트 명령>' 으로만 돌린다(지휘자 대조와 같은 공유 잠금 — 기다림은 줄이고, 못 잡으면 주인 · 잡은 시각을 보고). 네가 띄우는 하위 agent(과제 구현 · 리뷰)에게 보내는 글에도 이 잠금 줄과 경로를 그대로 싣는다. 지휘 세션과 같은 worktree 에서 일하면 지휘 세션이 그 설계문서를 고칠 수 있으니 그 파일을 되돌리지 않는다.
+superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다. 하위 agent 를 띄울 때마다 python3 "<SD>"/scripts/model_tier.py tier 뒤에 등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)를 붙여 읽어 그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 뺀다). 가벼운 등급은 사람이 명시한 일에만 쓴다.
 금지: 공유 임시 폴더 glob 삭제 · git stash · 다른 worktree 의 git · HEAD 뒤로 옮기기 · 기계 상태의 확인한 끝 절과 상태 브랜치 쓰기. 커밋은 pathspec. TMPDIR=<이 agent 폴더>.
 ```
 
@@ -169,6 +170,7 @@ skill 안의 테스트 실행도 그대로 둔다. 전체 스위트는 python3 "
 네 맥락은 가볍게 둔다 — 과제 구현 · 리뷰 agent 는 보고를 파일에 쓰고 짧은 상태만 돌려주게 하고, 지난 이력을 붙여 넣지 않으며, 맥락이 길어지면 밀려나기 전에 브랜치를 백업으로 push 하고(PR 은 열지 않는다 — PR 은 지휘자가 연다) 원장을 갱신한 뒤 다음 걸음을 적은 중간 보고(CHECKPOINT)로 돌려보낸다.
 skill 안의 테스트 실행도 그대로 둔다. 전체 스위트는 python3 "<SD>"/scripts/suite_lock.py run --lock <스위트 잠금 경로> --owner <이 agent 이름> --wait <초> -- bash -c '<스위트 명령>' 으로만 돌린다(지휘자 대조와 같은 공유 잠금 — 기다림은 줄이고, 못 잡으면 주인 · 잡은 시각을 보고). 네가 띄우는 하위 agent(과제 구현 · 리뷰)에게 보내는 글에도 이 잠금 줄과 경로를 그대로 싣는다. 지휘 세션과 같은 worktree 에서 일하면 지휘 세션이 그 설계문서를 고칠 수 있으니 그 파일을 되돌리지 않는다.
 구현 커밋마다 Spec: <설계문서 레포 상대경로> 트레일러. 마지막 보고에 판정 전체 · AC 보고 내용 전체 · 커밋 목록 · 본 테스트 실패 이름을 싣는다.
+superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다. 하위 agent 를 띄울 때마다 python3 "<SD>"/scripts/model_tier.py tier 뒤에 등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)를 붙여 읽어 그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 뺀다). 가벼운 등급은 사람이 명시한 일에만 쓴다.
 금지: 공유 임시 폴더 glob 삭제 · git stash · 다른 worktree 의 git · HEAD 뒤로 옮기기 · 기계 상태의 확인한 끝 절과 상태 브랜치 쓰기. 커밋은 pathspec. TMPDIR=<이 agent 폴더>.
 ```
 
@@ -193,5 +195,6 @@ python3 "<SD>"/scripts/start_bundle.py --roadmap <로드맵> --job <과제> --st
 구현 걸음이면: 마지막 전체 리뷰는 설계 파일 ## Acceptance Criteria 가운데 이 계획 몫 AC(계획의 AC 가르기)를 AC 마다 한 줄 AC<번호>: 구현됨 | 미룸 | 빠짐 — 근거 로 보고하게 하고, 과제 사이 이음매와 계획이 쓴 테스트 코드, 설계의 있는 것 검토가 고른 것을 실제로 썼는지도 묻게 한다. 구현 커밋마다 Spec: <설계 파일> 트레일러.
 과제 경계마다 바꾼 파일을 코퍼스로 읽는 락까지 넓게 돈다(테스트 안에서 그 파일 이름으로 찾는다) — 전체 스위트는 잠금 아래 끝에 한 번. 네가 띄우는 과제 구현 agent 에게 보내는 글에도 이 줄을 싣는다. 전체 스위트는 python3 "<SD>"/scripts/suite_lock.py run --lock <스위트 잠금 경로> --owner <이 agent 이름> --wait <초> -- bash -c '<스위트 명령>' 으로만 돌린다(지휘자 대조와 같은 공유 잠금 — 기다림은 줄이고, 못 잡으면 주인 · 잡은 시각을 보고). 네가 띄우는 하위 agent(과제 구현 · 리뷰)에게 보내는 글에도 이 잠금 줄과 경로를 그대로 싣는다. 지휘 세션과 같은 worktree 에서 일하면 지휘 세션이 그 설계문서를 고칠 수 있으니 그 파일을 되돌리지 않는다.
 네 맥락은 가볍게 둔다 — 과제 구현 · 리뷰 agent 는 보고를 파일에 쓰고 짧은 상태만 돌려주게 하고, 지난 이력을 붙여 넣지 않으며, 맥락이 길어지면 밀려나기 전에 브랜치를 백업으로 push 하고(PR 은 열지 않는다 — PR 은 지휘자가 연다) 원장을 갱신한 뒤 다음 걸음을 적은 중간 보고(CHECKPOINT)로 돌려보낸다.
+superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다. 하위 agent 를 띄울 때마다 python3 "<SD>"/scripts/model_tier.py tier 뒤에 등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)를 붙여 읽어 그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 뺀다). 가벼운 등급은 사람이 명시한 일에만 쓴다.
 금지: 공유 임시 폴더 glob 삭제 · git stash · 다른 worktree 의 git · HEAD 뒤로 옮기기 · 기계 상태의 확인한 끝 절과 상태 브랜치 쓰기. 커밋은 pathspec. TMPDIR=<이 agent 폴더>.
 ```
