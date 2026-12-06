@@ -23,14 +23,16 @@ TAIL_SENTENCES = ("시작 묶음 명령이 0 이 아닌 종료 코드로 끝나�
                   "설계의 글자 · 수용 기준 · 사용자에게 보이는 동작에 닿는 물음은 스스로 정하지 않고 멈춰 돌려보낸다")
 ALLOWED = {"<SD>", "<로드맵>", "<과제>", "<단계>", "<n>", "<역할>", "<작업 방식>", "<브랜치>", "<백업 경로 | 없음>",
            "<에픽 worktree 절대경로>", "<스위트 잠금 경로>", "<이 agent 이름>", "<초>", "<스위트 명령>", "<이 agent 폴더>", "<설계 파일>"}
-BASE = "3b4e582a"
+BASE = "3b4e582a"   # 계획 2 가 시작한 기본 브랜치 커밋 — 옛 틀의 견줌 기준
 # 모델 등급(설계 §6 · AC12) — 옛 두 틀의 금지 줄 바로 앞에 끼운 superpowers 낱말 읽기 줄(같은 글자: test_model_routing_docs.py)
 MODEL_LINE = ("superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, "
               "most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다. "
               "하위 agent 를 띄울 때마다 python3 \"<SD>\"/scripts/model_tier.py tier 뒤에 "
               "등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)를 붙여 읽어 "
-              "그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 뺀다). "
-              "가벼운 등급은 사람이 명시한 일에만 쓴다.")   # 계획 2 가 시작한 기본 브랜치 커밋 — 옛 틀의 견줌 기준
+              "그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다). "
+              "기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 "
+              "옮겼을 때만 고른 등급과 이유를 한 줄 알린다. "
+              "가벼운 등급은 사람이 명시한 일에만 쓴다.")
 
 
 def fence_under(text, heading):

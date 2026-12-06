@@ -238,7 +238,8 @@ class ConductorModelSection(unittest.TestCase):
 SKILL_SR = "plugins/spec-distill/skills/spec-review/SKILL.md"
 BH = "plugins/spec-distill/references/brief-handoff.md"
 EH = "plugins/spec-distill/references/epic-handoff.md"
-# 넘김 글의 superpowers 낱말 읽기(설계 §6 · AC11 · AC12 · 610572c4#r1.1). 네 자리가 같은 문장 셋을 싣는다.
+# 넘김 글의 superpowers 낱말 읽기(설계 §6 · AC11 · AC12 · 610572c4#r1.1). 네 자리가 같은 문장 넷을 이 차례로 싣는다 —
+# 낱말 읽기 → 등급 모듈 두 칸(못 읽으면 사유 줄) → 등급 옮기기 규칙 → 가벼운 등급.
 # 둘째 문장의 플러그인 루트만 자리마다 다르다 — 넘김 줄 · 지시 파일은 `${CLAUDE_PLUGIN_ROOT}`, 지휘 틀은 `"<SD>"`.
 # 한 줄 인라인 코드(다음 세션 줄 · 에픽 넘김 줄)에 실리므로 역따옴표가 없고, 꺾쇠 자리표도 없다
 # (다음 세션 줄 · 에픽 넘김 줄 · 지휘 틀은 꺾쇠를 치환할 자리표로 읽는다 — 등급 키는 괄호에 풀어 둔다).
@@ -246,7 +247,11 @@ READ_WORDS = ("superpowers 의 cheapest · fast, cheap model 은 표준, standar
               "most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다.")
 LOAD_TIER = ("하위 agent 를 띄울 때마다 python3 {root}/scripts/model_tier.py tier 뒤에 "
              "등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)를 붙여 읽어 "
-             "그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 뺀다).")
+             "그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다).")
+# AC11 — 등급 고르기 규칙(기본 등급 · 모델이 옮기고 이유 한 줄). 지휘 「모델 고르기」 절의 비슷한 문장과 글자가 다르고,
+# 그 절의 count == 1 락(PRESENT)은 절 범위 안에서만 센다 — 틀 펜스의 이 문장과 겹치지 않는다.
+TIER_MOVE = ("기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 "
+             "옮겼을 때만 고른 등급과 이유를 한 줄 알린다.")
 LIGHT_ONLY = "가벼운 등급은 사람이 명시한 일에만 쓴다."
 ROOT_TOKEN = "${CLAUDE_PLUGIN_ROOT}"
 SD_TOKEN = '"<SD>"'
@@ -258,8 +263,8 @@ SP_SKILLS = ("brainstorming", "writing-plans", "executing-plans", "subagent-driv
              "diagnosing-superpowers")
 
 
-def three(root: str) -> tuple:
-    return (READ_WORDS, LOAD_TIER.format(root=root), LIGHT_ONLY)
+def four(root: str) -> tuple:
+    return (READ_WORDS, LOAD_TIER.format(root=root), TIER_MOVE, LIGHT_ONLY)
 
 
 def marked_line(text: str, mark: str) -> str:
@@ -309,10 +314,10 @@ def places(over: dict | None = None) -> dict:
 
 
 def missing(over: dict | None = None) -> list:
-    """세 문장이 정확히 한 번씩, 그 차례로 있지 않은 자리 목록."""
+    """네 문장이 정확히 한 번씩, 그 차례로 있지 않은 자리 목록."""
     bad = []
     for name, (body, root) in places(over).items():
-        sents = three(root)
+        sents = four(root)
         if not body or any(body.count(s) != 1 for s in sents):
             bad.append(name)
             continue
@@ -333,14 +338,14 @@ def replace_nth(text: str, old: str, new: str, n: int) -> str:
 
 
 class SuperpowersWordsInHandoffs(unittest.TestCase):
-    """AC11 · AC12 — 넘김 글 네 자리(일곱 글)가 superpowers 낱말을 등급으로 읽고 두 칸을 싣는다."""
+    """AC11 · AC12 — 넘김 글 네 자리(일곱 글)가 superpowers 낱말을 등급으로 읽고 두 칸을 싣고(못 읽으면 사유 줄) 등급 옮기기 규칙을 싣는다."""
 
     def test_places_found(self):
         for name, (body, _root) in places().items():
             self.assertGreater(len(body), 200, "%s 를 찾지 못했다 — 아래 단언이 공허하다" % name)
 
-    def test_three_sentences_everywhere(self):
-        self.assertEqual(missing(), [], "세 문장이 정확히 한 번씩 차례로 있어야 하는 자리")
+    def test_four_sentences_everywhere(self):
+        self.assertEqual(missing(), [], "네 문장이 정확히 한 번씩 차례로 있어야 하는 자리")
 
     def test_inline_lines_have_no_backtick_or_new_slot(self):
         """한 줄 인라인 코드에 역따옴표가 들면 코드 칸이 거기서 끊기고, 꺾쇠는 치환 자리표로 읽힌다."""
@@ -348,22 +353,23 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
         for name in ("spec-review 다음 세션 줄", "에픽 넘김 줄", "team 형식 넘김 줄"):
             body = p[name][0]
             self.assertNotIn("`", body, name)
-        for s in three(ROOT_TOKEN) + three(SD_TOKEN):
+        for s in four(ROOT_TOKEN) + four(SD_TOKEN):
             self.assertNotIn("`", s)
             self.assertIsNone(re.search(r"<(?!SD>)[^<>]+>", s), s)
 
     def test_no_model_names(self):
-        for s in three(ROOT_TOKEN):
+        for s in four(ROOT_TOKEN):
             self.assertIsNone(re.search(r"(?i)opus|sonnet|haiku|fable|claude-[a-z]+-\d", s), s)
 
     def test_mutations_are_caught(self):
-        """삭제 · 값 · 차례 · 위치 · 중복 · 루트 토큰 축으로 바꾼 사본이 RED."""
+        """삭제 · 값 · 차례 · 위치 · 중복 · 루트 토큰 축으로 바꾼 사본이 RED — 넷째 문장(등급 옮기기)과 사유 줄 꼬리 포함."""
         sr, bh, eh, cd = read(SKILL_SR), read(BH), read(EH), read(CD)
-        s1, s2r, s3 = three(ROOT_TOKEN)
+        s1, s2r, s4, s3 = four(ROOT_TOKEN)
         s2d = LOAD_TIER.format(root=SD_TOKEN)
-        line_d = " ".join((s1, s2d, s3)) + "\n"
+        line_d = " ".join(four(SD_TOKEN)) + "\n"
+        reason = "(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다)"
         cases = {
-            "삭제(spec-review)": ({SKILL_SR: sr.replace(s3, "", 1)}, "spec-review 다음 세션 줄"),
+            "삭제(spec-review 가벼운 등급)": ({SKILL_SR: sr.replace(s3, "", 1)}, "spec-review 다음 세션 줄"),
             "값(brief: 표준 → 가벼운)": ({BH: bh.replace("cheap model 은 표준", "cheap model 은 가벼운", 1)},
                                     "brief-handoff brainstorming 지시"),
             "값(에픽: 두 칸 → 한 칸)": ({EH: eh.replace("model · effort 칸에 함께", "model 칸에", 1)}, "에픽 넘김 줄"),
@@ -372,6 +378,19 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
             "위치(구현 틀 펜스 밖 파일 끝으로)": ({CD: replace_nth(cd, line_d, "", 2) + "\n" + line_d}, "지휘 틀 — 구현 agent"),
             "중복(계획 틀에 둘째 사본)": ({CD: cd.replace("\n금지: ", "\n" + s3 + "\n금지: ", 1)}, "지휘 틀 — 계획 agent"),
             "루트 토큰(지휘 틀에 넘김 줄 루트)": ({CD: replace_nth(cd, s2d, s2r, 3)}, "지휘 틀 — team 형식"),
+            # 넷째 문장(AC11 — 등급 옮기기)
+            "삭제(구현 틀의 등급 옮기기)": ({CD: replace_nth(cd, s4 + " ", "", 2)}, "지휘 틀 — 구현 agent"),
+            "차례(brief: 등급 옮기기 ↔ 가벼운 등급)": ({BH: bh.replace("- %s\n- %s" % (s4, s3), "- %s\n- %s" % (s3, s4), 1)},
+                                                "brief-handoff brainstorming 지시"),
+            "차례(team 줄: 등급 옮기기를 두 칸 문장 앞으로)": ({EH: replace_nth(eh, s2r + " " + s4, s4 + " " + s2r, 2)},
+                                                     "team 형식 넘김 줄"),
+            "위치(spec-review 줄의 등급 옮기기를 줄 밖 파일 끝으로)": ({SKILL_SR: sr.replace(" " + s4, "", 1) + "\n" + s4 + "\n"},
+                                                         "spec-review 다음 세션 줄"),
+            "값(등급 옮기기: 옮겼을 때만 → 늘)": ({EH: eh.replace("옮겼을 때만 고른 등급과", "늘 고른 등급과", 1)}, "에픽 넘김 줄"),
+            # 사유 줄 꼬리(설정을 읽지 못하면 두 칸을 빼고 사유 줄을 보인다)
+            "값(에픽: 사유 줄 빠짐)": ({EH: eh.replace(reason, "(읽지 못하면 두 칸을 뺀다)", 1)}, "에픽 넘김 줄"),
+            "값(team 틀: 사유 줄 → 기본 모델로 띄움)": ({CD: replace_nth(cd, reason, "(읽지 못하면 세션 모델로 띄운다)", 3)},
+                                                "지휘 틀 — team 형식"),
         }
         for label, (over, place) in cases.items():
             (rel, new), = over.items()
