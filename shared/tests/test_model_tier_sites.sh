@@ -4,8 +4,11 @@
 #
 # 기대값은 같은 폴더의 model-tier-sites.tsv 다 — 줄마다 파일 · subagent_type · 기본 등급 키 · 판정 여부.
 # 자리 하나(= `subagent_type` 을 담은 펜스 하나)에 대해:
-#  - 펜스 안 `Agent(` 뒤에 `model:` · `effort:` 두 칸이 정확히 한 줄씩, 값은 tier_line 의 첫째 · 둘째 낱말.
+#  - 펜스 안 `Agent(` 뒤에 `model:` 로 시작하는 줄 · `effort:` 로 시작하는 줄이 정확히 하나씩이고(값이 무엇이든 센다 —
+#    둘째 `model:` 줄도 RED), 그 값은 tier_line 의 첫째 · 둘째 낱말 자리표다.
 #  - 펜스 안에 그 자리의 기본 등급 주석(한국어 이름 + 키)과 옮겼을 때의 알림 줄 · 두 칸을 빼는 경우.
+#    알림 줄은 `[모델 등급] <agent>: <기본> → <고른 등급> — <이유>` 이고 <agent> 는 행의 subagent_type 에서
+#    만든다(마지막 `:` 뒤 · `general-purpose` 는 「qg 담당자」). `[모델 등급] ` 은 펜스에 한 번만 있다.
 #  - 판정 행이면 바닥 문장이 있고, 판정이 아닌 행이면 없다(뒤집힌 표지도 RED).
 #  - 바로 앞 펜스가 bash 펜스이고, 첫 줄이 루트 가드, 그 가드 변수로 같은 등급 키를 묻는 tier_line 줄과
 #    알림 · 대체 줄이 있다. 예외 하나: 루트를 `<SD>` 자리표로 정의한 지휘 reference(qg-review.md)는 그
@@ -14,12 +17,17 @@
 # 그리고 훑는 범위의 `subagent_type` 펜스 수와 tsv 행 수가 같다 — tsv 에 없는 펜스 · 펜스가 없는 행 모두 RED.
 #
 # 훑는 범위(SCAN)는 `git ls-files` 로 모은다 — Grep · Glob 은 심볼릭 링크를 건너뛴다.
-# 지금은 spec-distill 만 본다. quality-gates 자리는 같은 계획의 다음 과제(6b)가 tsv 행과 범위를 함께 더한다.
+# spec-distill · quality-gates 의 skills · references 를 본다. `subagent_type` 값은 따옴표가 없어도 센다.
+# qg 외부 리뷰어(pr-review-toolkit)는 구성표의 리뷰어마다 같은 펜스 하나(`pr-review-toolkit:<리뷰어>`)로 띄워 한 행이다.
 # 지휘의 담당자 대체 틀(conductor-dispatch.md)은 `subagent_type` 펜스가 아니라 이 락이 세지 않는다 —
 # 그 자리는 과제 8 이 따로 잰다.
 #
 # 양성 대조는 같은 판정기를 바꾼 사본에 돌려 RED 가 나는지 본다(effort 줄 삭제 · tsv 밖 펜스 ·
-# 틀린 등급 · 뒤집힌 판정 표지 · 앞 bash 펜스의 등급 불일치).
+# 틀린 등급 · 뒤집힌 판정 표지 · 앞 bash 펜스의 등급 불일치 · 둘째 model 줄 · 따옴표 없는 tsv 밖 펜스 ·
+# 알림 줄의 다른 agent 이름 · qg 자리의 effort 줄 삭제).
+#
+# qg 쪽 단언 셋(설계 §5 · AC9): quality-pipeline Step 3 첫 펜스를 실제로 돌려 리뷰어 모델 알림 줄이 등급 모듈의
+# 출력을 보이는지(읽지 못하면 세션 모델 + 사유) · 외부 리뷰어 문장 · README 의 설정 안내.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/assert.sh"
@@ -31,8 +39,12 @@ TMPD="$(mktemp -d -t model-tier-sites-XXXXXX)" || exit 1
 [ -n "$TMPD" ] && [ -d "$TMPD" ] || exit 1
 trap 'rm -rf "$TMPD"' EXIT
 
-git ls-files -- 'plugins/spec-distill/skills/*.md' 'plugins/spec-distill/references/*.md' > "$TMPD/scan.txt"
+git ls-files -- 'plugins/spec-distill/skills/*.md' 'plugins/spec-distill/references/*.md' \
+  'plugins/quality-gates/skills/*.md' 'plugins/quality-gates/references/*.md' > "$TMPD/scan.txt"
 n_scan="$(grep -c . "$TMPD/scan.txt" || true)"
+n_qg="$(grep -c '^plugins/quality-gates/' "$TMPD/scan.txt" || true)"
+if [ "${n_qg:-0}" -ge 5 ]; then ok "훑는 범위: quality-gates 파일 ${n_qg}개"
+else no "훑는 범위: quality-gates 파일 ${n_qg:-0}개 — qg 경로 꼴이 맞지 않는다"; fi
 if [ "${n_scan:-0}" -ge 30 ]; then ok "훑는 범위: git ls-files 로 ${n_scan}개 파일"
 else no "훑는 범위: git ls-files 로 ${n_scan:-0}개 — 경로 꼴이 0 에 가깝게 맞는다(판정이 공허하다)"; fi
 
@@ -47,7 +59,9 @@ EFFORT_LINE = 'effort: "<tier_line 의 둘째 낱말>",'
 FALLBACK = ('echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 '
             '띄운다(위 사유)."')
 OPEN = re.compile(r"^\s*(`{3,})([A-Za-z0-9_-]*)\s*$")
-SUBAGENT = re.compile(r"""subagent_type["']?\s*[:=]\s*["']([^"']+)["']""")
+# 값의 따옴표는 없어도 된다(`subagent_type: spec-distill:foo`). `<…>` 자리표가 든 이름도 센다.
+SUBAGENT = re.compile(r"""subagent_type["']?\s*[:=]\s*["']?([\w:.<>-]+)["']?""")
+KEY_LINE = re.compile(r"""^["']?(model|effort)["']?\s*:""")
 GUARD = re.compile(r'^\s*([A-Z_]+)="\$\{CLAUDE_PLUGIN_ROOT\}"; '
                    r'\[ -n "\$([A-Z_]+)" \] \|\| \{ echo ')
 # 지휘 reference 는 루트를 `<SD>` 자리표로 쓴다(파일 머리에서 그 뜻을 정의한다). 그 정의가 있는
@@ -82,9 +96,11 @@ def check_site(path, sub, tier, judge, fl, idx, text, bad):
         return
     after = [l.strip() for l in body[agent_at:]]
     for want, name in ((MODEL_LINE, "model"), (EFFORT_LINE, "effort")):
-        n = after.count(want)
-        if n != 1:
-            bad.append("%s — Agent( 뒤 `%s` 칸 줄이 %d개(정확히 1)" % (where, name, n))
+        keyed = [l for l in after if KEY_LINE.match(l) and KEY_LINE.match(l).group(1) == name]
+        if len(keyed) != 1:
+            bad.append("%s — Agent( 뒤 `%s` 칸 줄이 %d개(정확히 1)" % (where, name, len(keyed)))
+        elif keyed[0] != want:
+            bad.append("%s — `%s` 칸의 값이 tier_line 자리표가 아니다: %s" % (where, name, keyed[0]))
     joined = "\n".join(body)
     label = "등급: %s(%s)." % (KO[tier], tier)
     if label not in joined:
@@ -92,6 +108,13 @@ def check_site(path, sub, tier, judge, fl, idx, text, bad):
     others = [t for t in KO if t != tier and "등급: %s(%s)." % (KO[t], t) in joined]
     if others:
         bad.append("%s — 다른 기본 등급 주석이 함께 있다: %s" % (where, others))
+    short = "qg 담당자" if sub == "general-purpose" else sub.rsplit(":", 1)[-1]
+    notice = "`[모델 등급] %s: %s → <고른 등급> — <이유>`" % (short, KO[tier])
+    if notice not in joined:
+        bad.append("%s — 알림 줄의 agent 이름 · 기본 등급이 행과 다르다: 「%s」 가 없다" % (where, notice))
+    n_notice = joined.count("[모델 등급] ")
+    if n_notice != 1:
+        bad.append("%s — 펜스에 `[모델 등급] ` 이 %d번(정확히 1)" % (where, n_notice))
     for need in ("[모델 등급] ", "→ <고른 등급> — <이유>", "설정을 읽지 못했으면 두 칸을 뺀다"):
         if need not in joined:
             bad.append("%s — 「%s」 가 없다" % (where, need))
@@ -249,5 +272,86 @@ awk '/^#/ {print; next} !d {d = 1; next} {print}' "$TSV" > "$TMPD/short.tsv"
 run_check "$TMPD/short.tsv"
 assert_eq "$chk_rc" "4" "대조: 행이 하나 빠지면 RED"
 assert_contains "$(cat "$TMPD/out.txt")" "tsv 에 없는 subagent_type 펜스" "대조: 그 RED 의 사유가 tsv 밖 펜스다"
+
+# mutate <원본> <subagent_type> <모드> <출력> — 그 자리 펜스 하나만 바꾼 사본을 쓴다.
+cat > "$TMPD/mutate.py" <<'PY'
+import sys
+path, sub, mode, out = sys.argv[1:5]
+with open(path, encoding="utf-8") as fh:
+    lines = fh.read().split("\n")
+at = next(i for i, l in enumerate(lines) if '"%s"' % sub in l)
+end = next(i for i in range(at, len(lines)) if lines[i].strip().startswith("```"))
+model_at = next(i for i in range(at, end) if lines[i].strip().startswith("model:"))
+ind = lines[model_at][:len(lines[model_at]) - len(lines[model_at].lstrip())]
+if mode == "extra-model":      # 자리표 줄은 그대로 두고 model 줄을 하나 더
+    lines.insert(model_at + 1, ind + 'model: "<다른 값>",')
+elif mode == "literal-model":  # 자리표 대신 글자 값
+    lines[model_at] = ind + 'model: "<글자 값>",'
+elif mode == "no-effort":
+    del lines[next(i for i in range(at, end) if lines[i].strip().startswith("effort:"))]
+elif mode == "other-name":     # 알림 줄의 agent 이름만 다른 이름으로
+    short = sub.rsplit(":", 1)[-1]
+    k = next(i for i in range(at, end) if "[모델 등급] %s: " % short in lines[i])
+    lines[k] = lines[k].replace("[모델 등급] %s: " % short, "[모델 등급] zz-other: ")
+with open(out, "w", encoding="utf-8") as fh:
+    fh.write("\n".join(lines))
+PY
+mutate() { PYTHONDONTWRITEBYTECODE=1 python3 "$TMPD/mutate.py" "$@"; }
+
+# 6) 틈 1 — 자리표 줄은 그대로 두고 model 줄을 하나 더 둔 사본 · model 값을 글자로 바꾼 사본
+mutate "$first_file" "$first_sub" extra-model "$TMPD/extra-model.md"
+run_check "$TSV" "$first_file" "$TMPD/extra-model.md"
+assert_eq "$chk_rc" "4" "대조: model 줄이 둘이면 RED"
+assert_contains "$(cat "$TMPD/out.txt")" '`model` 칸 줄이 2개' "대조: 그 RED 의 사유가 model 칸 줄 수다"
+mutate "$first_file" "$first_sub" literal-model "$TMPD/literal-model.md"
+run_check "$TSV" "$first_file" "$TMPD/literal-model.md"
+assert_eq "$chk_rc" "4" "대조: model 값이 tier_line 자리표가 아니면 RED"
+assert_contains "$(cat "$TMPD/out.txt")" '`model` 칸의 값이 tier_line 자리표가 아니다' "대조: 그 RED 의 사유가 model 칸 값이다"
+
+# 7) 틈 2 — 따옴표 없는 subagent_type 펜스를 더한 사본
+{ cat "$first_file"; printf '\n```\nAgent({\n  subagent_type: spec-distill:zz-bare,\n})\n```\n'; } > "$TMPD/bare.md"
+run_check "$TSV" "$first_file" "$TMPD/bare.md"
+assert_eq "$chk_rc" "4" "대조: 따옴표 없는 tsv 밖 subagent_type 펜스도 RED"
+assert_contains "$(cat "$TMPD/out.txt")" "spec-distill:zz-bare — tsv 에 없는" "대조: 그 RED 의 사유가 따옴표 없는 그 펜스다"
+
+# 8) 틈 3 — 알림 줄의 agent 이름만 다른 이름으로 바꾼 사본
+mutate "$first_file" "$first_sub" other-name "$TMPD/other-name.md"
+run_check "$TSV" "$first_file" "$TMPD/other-name.md"
+assert_eq "$chk_rc" "4" "대조: 알림 줄의 agent 이름이 행과 다르면 RED"
+assert_contains "$(cat "$TMPD/out.txt")" "알림 줄의 agent 이름 · 기본 등급이 행과 다르다" "대조: 그 RED 의 사유가 알림 줄의 이름이다"
+
+# 9) qg 자리 — 보안 리뷰어 펜스의 effort 줄을 지운 사본
+qg_file="plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+mutate "$qg_file" "quality-gates:security-reviewer" no-effort "$TMPD/qg-no-effort.md"
+run_check "$TSV" "$qg_file" "$TMPD/qg-no-effort.md"
+assert_eq "$chk_rc" "4" "대조(qg): 보안 리뷰어 펜스의 effort 줄을 지운 사본은 RED"
+assert_grep "$(cat "$TMPD/out.txt")" 'security-reviewer — Agent\( 뒤 `effort` 칸 줄이 0개' "대조(qg): 그 RED 의 사유가 보안 리뷰어 자리의 effort 칸이다"
+
+# ── qg 단언 — 리뷰어 모델 알림 줄 · 외부 리뷰어 문장 · README ─────────────────────
+note "── qg: 리뷰어 모델 알림 줄 (Step 3 첫 펜스를 실제로 돌린다)"
+S3F="$TMPD/s3-fence.sh"
+awk '/^### Step 3 — reviewers$/{s=1;next} s&&/^```bash$/{f=1;next} f&&/^```$/{exit} f' "$qg_file" > "$S3F"
+assert_grep "$(cat "$S3F")" 'tier_line="\$\(python3 "\$QG/scripts/model_tier\.py" tier strong 2>/dev/null\)"' "Step 3 첫 펜스가 등급 모듈로 센 등급을 묻는다"
+assert_not_grep "$(cat "$qg_file")" 'CLAUDE_CODE_SUBAGENT_MODEL' "quality-pipeline 이 CLAUDE_CODE_SUBAGENT_MODEL 을 읽지 않는다"
+G="$TMPD/repo"; mkdir -p "$G" "$TMPD/cfg-ok" "$TMPD/cfg-bad"
+git init -q "$G"
+printf -- '---\nmodel_strong: zz-not-a-model\n---\n' > "$TMPD/cfg-bad/devbrew.md"
+want="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-ok" PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/plugins/quality-gates/scripts/model_tier.py" tier strong 2>/dev/null)"
+[ -n "$want" ] && ok "등급 모듈이 센 등급 값을 냈다($want)" || no "등급 모듈이 센 등급 값을 내지 않았다 — 아래 알림 줄 단언이 공허하다"
+ok_line="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-ok" CLAUDE_PLUGIN_ROOT="$ROOT/plugins/quality-gates" PYTHONDONTWRITEBYTECODE=1 bash "$S3F" 2>/dev/null | grep '리뷰어 모델:')"
+assert_eq "$(printf '%s\n' "$ok_line" | grep -c .)" "1" "알림 줄은 한 줄이다"
+assert_contains "$ok_line" "> [quality-gates] 리뷰어 모델: ${want%% *} · 추론 강도 ${want#* }(등급 센(strong) · 값의 출처: " "알림 줄이 등급 모듈의 모델 · 추론 강도와 출처를 보인다"
+bad_line="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-bad" CLAUDE_PLUGIN_ROOT="$ROOT/plugins/quality-gates" PYTHONDONTWRITEBYTECODE=1 bash "$S3F" 2>/dev/null | grep '리뷰어 모델:')"
+assert_contains "$bad_line" "> [quality-gates] 리뷰어 모델: 세션 모델(설정을 읽지 못함 — " "설정을 읽지 못하면 세션 모델이라고 알린다"
+assert_contains "$bad_line" "zz-not-a-model" "그 알림 줄이 등급 모듈의 사유를 싣는다"
+
+note "── qg: 외부 리뷰어 문장 · README"
+assert_not_contains "$(cat "$qg_file")" 'Do not thread a' "외부 dispatch 에 모델을 싣지 말라는 옛 문장이 없다"
+assert_contains "$(cat "$qg_file")" '외부 리뷰어에도 등급 모듈의 모델 · 추론 강도를 싣는다 — 그 플러그인 정의의 `model:` 을 호출 인자가 덮는다' "외부 리뷰어에도 등급 모듈의 값을 싣는다"
+QGR="$(cat plugins/quality-gates/README.md)"
+assert_not_contains "$QGR" 'CLAUDE_CODE_SUBAGENT_MODEL' "README 가 CLAUDE_CODE_SUBAGENT_MODEL 을 권하지 않는다"
+assert_contains "$QGR" 'Claude Code 설정 폴더의 `devbrew.md`' "README 가 사용자 설정 파일 자리를 안내한다"
+assert_contains "$QGR" '레포 루트의 `.devbrew.md`' "README 가 레포 설정 파일 자리를 안내한다"
+assert_contains "$QGR" '사용자 설정 파일은 agent 도 고칠 수 있다 — 실제 리뷰어 모델은 위 알림 줄과 대시보드로 본다' "README 가 받아들인 위험을 한 줄로 밝힌다"
 
 finish

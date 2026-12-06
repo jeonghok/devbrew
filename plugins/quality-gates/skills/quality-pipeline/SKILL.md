@@ -343,8 +343,13 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 cat "${CLAUDE_PLUGIN_ROOT}/references/review-criteria.md"
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
 cat "${TOP}/.claude/quality-gates/<session-id>/intent.md"
-echo "> [quality-gates] 리뷰어 모델: ${CLAUDE_CODE_SUBAGENT_MODEL:-세션 모델}(CLAUDE_CODE_SUBAGENT_MODEL 이 있으면 그 값, 없으면 세션 모델)"
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong 2>/dev/null)" || tier_line=""
+tier_note="$(python3 "$QG/scripts/model_tier.py" tier strong 2>&1 >/dev/null | sed 's/^\[[a-z-]*\] //')"
+tier_src="$(printf '%s\n' "$tier_note" | grep '^값의 출처: ' | head -1)"; tier_why="$(printf '%s\n' "$tier_note" | paste -sd ' ' -)"
+if [ -n "$tier_line" ]; then echo "> [quality-gates] 리뷰어 모델: ${tier_line%% *} · 추론 강도 ${tier_line#* }(등급 센(strong) · ${tier_src})"; else echo "> [quality-gates] 리뷰어 모델: 세션 모델(설정을 읽지 못함 — ${tier_why:-사유를 받지 못했다})"; fi
 ```
+
+- 리뷰어 모델 알림 줄은 늘 찍는다 — 사람이 리뷰어가 실제로 도는 모델 · 추론 강도를 이 줄로 본다. 아래 자리에서 등급을 옮기면 그 자리의 `[모델 등급]` 줄이 따로 알린다.
 
 - `CRITERIA` = the criteria block's **content** (reviewers cannot read the plugin cache path).
 - `INTENT` = the `intent:` line from P3, then the intent file's content.
@@ -398,8 +403,8 @@ echo "RV: $RV"
 리뷰어가 실패하거나 읽을 수 있는 출력이 없으면 한 번 다시 부른다(일시 실패 재시도) — 보안 리뷰어도 같다. 두 번째도 실패하면 아래 규칙대로다(보안은 fail-closed, 외부는 「실패」). diff 가 한 리뷰어에게 너무 크면 파일 묶음으로 나눠 같은 리뷰어를 나란히 부를 수 있다(나눠 돌림) — 묶음마다 같은 프롬프트, diff 만 그 묶음이다. 다시 부른 리뷰어는 끝 줄에 센다. 나눠 돌릴 때 묶음 칸 사본은 아래 「칸 사본 — 나눠 돌림」 펜스가 리뷰 diff 원본에서 그 묶음 파일들의 조각만 골라 쓴다 — 모델은 묶음의 파일 목록만 넘기고 diff 를 손으로 쓰지 않는다. 묶음 호출 하나라도(한 번 다시 부른 뒤에도) 실패면 그 리뷰어 전체가 실패다 — 모든 묶음 응답의 지적은 그래도 옮긴다.
 
 If `pr-review-toolkit` is not installed, continue and print
-`> [quality-gates] specialist <X> unavailable (<plugin> 미설치) — degraded coverage`. Do not thread a
-`model:` override into any external dispatch.
+`> [quality-gates] specialist <X> unavailable (<plugin> 미설치) — degraded coverage`.
+외부 리뷰어에도 등급 모듈의 모델 · 추론 강도를 싣는다 — 그 플러그인 정의의 `model:` 을 호출 인자가 덮는다(아래 「External reviewers」 의 등급 펜스).
 
 **칸 사본** — 보안 · 외부 리뷰어를 부르는 호출마다(한 번 다시 부르는 호출도) 그 호출 앞에 돌린다. `<리뷰어 이름>` 은 보안이면 `security`, 외부 리뷰어면 `ext-<짧은 이름>` 이다 — 짧은 이름은 agent 이름의 마지막 `:` 뒤를 소문자로 바꾸고 `[a-z0-9-]` 밖의 글자를 모두 `-` 로 바꾼 것이다(예: `pr-review-toolkit:code-reviewer` → `ext-code-reviewer`). 한 실행의 외부 리뷰어 둘이 같은 이름이 되면 부른 차례대로 둘째부터 `-2` · `-3` 을 붙인다 — 리뷰어마다 칸 사본 · 응답 사본이 따로다. `<시도 번호>` 는 처음 `1`, 한 번 다시 부르면 `2` 다. 펜스가 낸 두 줄이 그 호출의 `INTENT_FILE`(첫 줄) · `FILTERED_DIFF_FILE`(둘째 줄)이다 — 칸마다 · 호출마다 새 끝 값이 붙은 사본이다.
 
@@ -442,10 +447,20 @@ sys.exit(subprocess.call([sys.executable, sys.argv[1], "split", sys.argv[2], sys
 
 **보안 각도 — `quality-gates:security-reviewer`, 늘 부른다.** 스코프 판단으로 빼지 않는다.
 
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
 ```
 Agent({
   subagent_type: "quality-gates:security-reviewer",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_findings.py · fail-closed
+  // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] security-reviewer: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  model: "<tier_line 의 첫 낱말>",
+  effort: "<tier_line 의 둘째 낱말>",
   description: "Security review (qg)",
   prompt: "Run code-level security review on the current diff.
     project_dir: <project_dir>${PROJECT_DIR}</project_dir>
@@ -478,6 +493,26 @@ Report findings this change caused — the location may be outside the diff when
 SUGGESTION — by the criteria block), summary, plain (optional — the same finding in one plain sentence a
 first-time reader understands, no internal IDs), proposed_fix.
 <diff_file>${FILTERED_DIFF_FILE}</diff_file>
+```
+
+외부 리뷰어마다(한 번 다시 부르는 호출 · 나눠 돌린 묶음 호출도) 아래 두 펜스로 띄운다. `<리뷰어>` 는 구성표의 agent 이름에서 `pr-review-toolkit:` 뒤다. 근거를 적어 더한 리뷰어도 같은 두 펜스(센 바닥)로 띄운다 — `subagent_type` 만 그 agent 의 이름이다.
+
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
+```
+Agent({
+  subagent_type: "pr-review-toolkit:<리뷰어>",
+  // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] <리뷰어>: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 센 아래로 고르지 않는다. 그 플러그인 정의의 `model:` 을 이 두 칸이 덮는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  model: "<tier_line 의 첫 낱말>",
+  effort: "<tier_line 의 둘째 낱말>",
+  description: "External review <리뷰어> (qg)",
+  prompt: "<위 Prompt shape — 칸을 채운 글>"
+})
 ```
 
 Disposition of these dispatches: **처분** — consumer=orchestrator · fail-open · disclosure=실패
@@ -654,10 +689,20 @@ Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다
    `$RD/review-i1-slot-recritic-b1-t1-diff.txt` · `<intent_file>` = `$RD/review-i1-slot-recritic-b1-t1-intent.txt`
    (모두 절대경로) · `<profile>` = what the `cat` above printed (content, not a path — qg 가 쓴 글이다).
 
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
 ```
 Agent({
   subagent_type: "quality-gates:code-recritic",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_findings.py · fail-closed
+  // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] code-recritic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  model: "<tier_line 의 첫 낱말>",
+  effort: "<tier_line 의 둘째 낱말>",
   description: "Framing-blind re-critique of the finding list (qg)",
   prompt: "<project_dir>${PROJECT_DIR}</project_dir>
     <scope_file>${SCOPE_FILE}</scope_file>
