@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""model_tier.py — 등급 이름(top · strong · standard · light)을 모델 · 추론 강도로 바꾼다. 읽기만 한다.
+
+값은 repo_defaults 의 해결자가 낸다(로드맵 · 레포 설정 · 사용자 설정 · 기본값). 이 모듈은 층을 다시 읽지 않는다.
+  python3 model_tier.py tier <등급> [--root DIR]     → stdout `<모델> <강도>` · stderr 값의 출처 · rc 0 | 3(못 읽음) | 2(등급 이름 틀림)
+  python3 model_tier.py codex-profile [--root DIR]   → 있으면 stdout 이름 · rc 0 | 없으면 rc 1 | 못 읽으면 rc 3
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))  # bare .parent — 풀지 않는다: 링크로 배포된 자리(플러그인 scripts/)의 형제를 읽는다
+import repo_defaults as rd  # noqa: E402
+
+
+def _result(cwd: str) -> dict:
+    """레포 안이면 네 층, 레포 밖이면 사용자 층 + 기본값."""
+    if rd._outside_repo(cwd):
+        return rd._with_user_layer(None, None, None, ["git 레포 밖이라 레포 설정 파일을 읽지 못하고 기본값을 쓴다(%s)" % cwd],
+                                   rd._no_ref_label)
+    return rd.resolve(cwd)
+
+
+def _stop_lines(result: dict) -> list:
+    """등급 · codex_profile 을 물을 때 멈추는 사유 — 레포 · 로드맵 층 오류와 사용자 층 오류의 원문."""
+    return list(result["errors"]) + list(result["user_errors"])
+
+
+def tier_values(cwd: str, tier: str) -> tuple:
+    """(모델, 강도, 출처 줄). 설정을 읽지 못하면 SettingsError."""
+    if tier not in rd.TIER_NAMES:
+        raise ValueError("등급 이름이 틀렸다: %r" % (tier,))
+    result = _result(cwd)
+    stop = _stop_lines(result)
+    if stop:
+        raise rd.SettingsError("bad_value", "repo", "\n".join(stop))
+    mk, ek = "model_" + tier, "effort_" + tier
+    source = "값의 출처: %s(%s) · %s(%s)" % (result["sources"][mk], mk, result["sources"][ek], ek)
+    return result["values"][mk], result["values"][ek], source
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="model_tier.py")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p_tier = sub.add_parser("tier")
+    p_tier.add_argument("name", choices=rd.TIER_NAMES)
+    p_tier.add_argument("--root")
+    p_cx = sub.add_parser("codex-profile")
+    p_cx.add_argument("--root")
+    args = ap.parse_args(sys.argv[1:] if argv is None else list(argv))
+    try:
+        result = _result(args.root or os.getcwd())
+        key = "model_" + args.name if args.cmd == "tier" else rd.CODEX_PROFILE_KEY
+        if rd._say_or_stop(result, key):
+            return 3
+        if args.cmd == "codex-profile":
+            rd._say("값의 출처: %s(%s)" % (result["sources"][key], key))
+            value = result["values"][key]
+            if value is None:
+                return 1
+            print(value)
+            return 0
+        ek = "effort_" + args.name
+        rd._say("값의 출처: %s(%s) · %s(%s)" % (result["sources"][key], key, result["sources"][ek], ek))
+        print("%s %s" % (result["values"][key], result["values"][ek]))
+        return 0
+    except rd.SettingsError as exc:
+        rd._say(str(exc))
+        return 3
+    except Exception as exc:   # 어떤 내부 오류도 깨짐(rc 3)이다 — 값 없음으로 읽히지 않게
+        rd._say("내부 오류로 판정하지 못했다(%s: %s) — 이 줄을 그대로 알린다" % (type(exc).__name__, exc))
+        return 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())
