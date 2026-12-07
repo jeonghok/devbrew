@@ -3,11 +3,16 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [19.1.1] — 2026-12-07
+## [19.1.2] — 2026-12-08
 
 ### Fixed
 - **차등 테스트 배정** — 테스트 파일을 하나씩 불러 볼 때 앞 파일의 보조 파일이 넣은 경로를 지우지 않아, 보조 파일을 함께 쓰는 파일도 배정된다. 모듈을 다시 불러오지 않으므로 불러올 때 한 번만 등록되는 모듈도 문제없다. 같은 폴더의 앞 테스트 파일과 fixture 를 함께 쓰던 파일이 배정되지 않은 채(unclaimed) 남던 문제를 고쳤다.
 - **team_layout check 사유** — qg 사본의 `team_layout.py check` 가 traceback 대신 사유 한 줄을 보인다. 출력 머리의 플러그인 이름은 공유 파일 `plugin_tag.py` 가 정한다.
+
+## [19.1.1] — 2026-12-07
+
+### Changed
+- 의존 측정(`check_deps.py measure`)이 herdr-core 판(`hc --version`)을 잰다 — 공유 파일 변경.
 
 ## [19.1.0] — 2026-12-07
 
