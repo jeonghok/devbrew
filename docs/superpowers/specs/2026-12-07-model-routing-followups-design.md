@@ -142,10 +142,12 @@ A 를 골랐다(사용자 승인 D3).
 
 - **문서 비평 러너** (#417-1): `run_artifact_codex_reviewer.sh` 가 `runner_common.sh` 를 싣지 못하면 「`[quality-gates artifact] codex_profile 을 읽지 못해 -p 없이 돈다 — runner_common 없음`」 을 낸다. 꼴은 §1 의 사유 줄과 같다.
 - **프로필 자리 확인** (#417-3, 사용자 결정 D8 — 새 자리만 인정): `codex_profile_name` 이 이름을 읽은 뒤 codex 설정 폴더(`CODEX_HOME`, 없으면 홈의 `.codex`)를 본다. 차례대로 첫째로 맞는 갈래 하나만 탄다.
-  1. **옛 칸이 있다** — `<폴더>/config.toml` 에 `[profiles.<이름>]` 칸이나 맨 위 `profile = "<이름>"` 이 있다. 지금 codex(0.174 재현)는 이때 `-p <이름>` 을 거부하고 실행 자체가 실패한다. 그래서 **`-p` 를 빼고**(codex 는 돈다) 알린다: 「`[<tag>] codex_profile <이름> 이 config.toml 의 옛 칸에 있어 -p 없이 돈다 — codex 를 <이름>.config.toml 을 읽는 판(0.172 이상)으로 올리고, 설정을 <폴더>/<이름>.config.toml 로 옮긴 뒤 옛 칸을 지운다`」. 판 조건을 함께 적는 것은 옛 판 codex 사용자가 옮기기만 하면 프로필이 아예 안 먹기 때문이다.
+  1. **같은 이름의 옛 표가 있다** — `<폴더>/config.toml` 에 `[profiles.<이름>]` 표가 있다. 지금 codex(0.174 재현)는 이때 `-p <이름>` 을 거부하고 실행 자체가 실패한다. `-p` 를 빼면 돈다. 그래서 **`-p` 를 빼고**(codex 는 돈다) 알린다: 「`[<tag>] codex_profile <이름> 이 config.toml 의 옛 칸에 있어 -p 없이 돈다 — codex 를 <이름>.config.toml 을 읽는 판(0.172 이상)으로 올리고, 설정을 <폴더>/<이름>.config.toml 로 옮긴 뒤 옛 칸을 지운다`」. 판 조건을 함께 적는 것은 옛 판 codex 사용자가 옮기기만 하면 프로필이 아예 안 먹기 때문이다.
   2. **새 자리 파일이 없다** — `<폴더>/<이름>.config.toml` 이 없다. codex 는 알림 없이 기본 설정으로 돈다(실측 rc 0). **`-p` 는 넘기고** 알린다: 「`[<tag>] codex_profile <이름> 이 codex 설정에 없어 codex 기본 설정으로 돈다 — <폴더>/<이름>.config.toml 을 만든다`」.
   3. 그 밖 — 알림 없이 `-p` 를 넘긴다.
   - 옛 codex 판(새 자리를 모르는 판)을 쓰는 사용자는 1 에서 프로필이 빠지지만 알림을 본다 — 받아들인 비용이다(D8).
+  - 맨 위 `profile = "<아무 이름>"` 줄은 갈래 1 로 보지 않는다(사용자 결정 D12). codex 0.174 는 `-p` 가 있든 없든 그 줄을 거부하고, 고칠 방법을 자기 오류에 적는다 — `-p` 를 빼도 살릴 수 없으므로 「-p 없이 돈다」 알림은 거짓이 된다. 러너는 이 줄을 보지 않고 2 · 3 의 규칙대로 간다.
+  - 다른 이름의 옛 표(`[profiles.<다른 이름>]`)는 영향이 없다 — codex 0.174 는 `-p <이름>` 을 받아 돈다(2026-12-07 실측).
   - 폴더를 정하지 못하면(홈도 `CODEX_HOME` 도 없음) 확인을 건너뛰고 `-p` 를 넘긴다.
   - 옛 칸을 찾는 정밀도(TOML 을 파싱할지 줄 맞춤으로 볼지)는 빌더 몫이다. 이름은 값 검사로 영문 · 숫자 · `-` · `_` 만이라 정규식에 그대로 넣어도 안전하다.
 - **값 검사** (#417-4): `codex_profile` 의 첫 글자는 영문 글자 · 숫자다(`[A-Za-z0-9][A-Za-z0-9_-]{0,63}`). 거절 사유 글에 「첫 글자는 영문 글자 · 숫자」 를 더한다. 모델 라우팅 설계 §3 의 값 검사 문장과 두 README 의 `codex_profile` 행을 함께 고친다.
@@ -175,9 +177,9 @@ A 를 골랐다(사용자 승인 D3).
 | 레포 밖 출처 라벨 | `기본값(git 레포 밖)` | 거짓 라벨을 잡는다 | `test_repo_defaults.py` |
 | 등급 모듈 싣기 실패 (#416-6 · 7 · 10 · 11) | 복사한 설치본 셋 — 해결자 없음 → 「다시 설치」 rc 3 · 이름 빠진 옛 판 해결자 → rc 3 · 해결자가 내부 오류 → 「내부 오류」 rc 3 · 양성 짝: 형제를 다 갖춘 같은 복사본은 rc 1 | 비공개 이름에 묶이지 않는다(복사본의 형제 파일을 바꾼다) | `test_model_tier.py` |
 | 모듈로 불러 쓸 때 (#416-8) | 해결자 실패가 그대로 올라간다 | | `test_model_tier.py` |
-| qg 리뷰어 모델 알림 줄 (#416-12) | 설치가 깨진 복사본에서 알림 줄에 「다시 설치」 사유가 실린다 | | `shared/tests/test_model_tier_sites.sh` |
+| qg 리뷰어 모델 알림 줄 (#416-12) | 설치가 깨진 복사본에서 알림 줄에 「다시 설치」 사유가 실린다 · 양성 짝: 형제를 다 갖춘 같은 복사본의 알림 줄에는 모델 이름이 있고 「다시 설치」 가 없다 | 깨진 설치가 알림 줄에서 사라지는 것을 잡는다 | `shared/tests/test_model_tier_sites.sh` |
 | 러너 셋 (#416-13 · #417-1) | 해결자만 뺀 사본 — 양성 짝(같은 사본에 해결자가 있으면 `-p` 가 실린다)과 「다시 설치」 안내가 러너 stderr 까지 온다 · 문서 비평 러너는 runner_common 없음 사유를 낸다 | | `test_codex_profile_arg.sh` |
-| 프로필 자리 | 옛 칸(`[profiles.<이름>]` · `profile = "<이름>"`) 있음 → 알림 + `-p` 없음(새 자리 파일이 함께 있어도) · 새 자리 파일 없음 → 알림 + `-p` 유지 · 새 자리 파일만 → 알림 없음 + `-p` · 다른 이름의 옛 칸 → 영향 없음 | 실행 실패를 부르는 `-p` 를 잡는다 · codex 의 실제 거부는 못 잡는다(가짜 codex) | `test_codex_profile_arg.sh` |
+| 프로필 자리 | 같은 이름의 옛 표(`[profiles.<이름>]`) 있음 → 알림 + `-p` 없음(새 자리 파일이 함께 있어도) · 새 자리 파일 없음 → 알림 + `-p` 유지 · 새 자리 파일만 → 알림 없음 + `-p` · 다른 이름의 옛 표 → 영향 없음 · 맨 위 `profile = "<이름>"` 줄 + 새 자리 파일 → 알림 없음 + `-p`(갈래 1 이 아니다) | 실행 실패를 부르는 `-p` 를 잡는다 · codex 의 실제 거부는 못 잡는다(가짜 codex) | `test_codex_profile_arg.sh` |
 | 홈 없음 — 상태줄 | `user_settings_stamp` 가 예외 없이 표지를 돌려준다 | | `control_plane` 테스트(빌더가 고른다) |
 | 값 검사 | `-c` · `_x` 거절, `a-b_1` 받음 | | `test_repo_defaults.py` |
 | 지침 문장 (#417-2) | 세 자리에 「`codex_profile` 이 든 줄을 그대로 보인다」 의 뜻 낱말 | 글이 지워지면 잡는다 · 모델이 따르는지는 못 잡는다 | 빌더가 있는 문서 락 파일에 더한다 |
@@ -197,13 +199,13 @@ A 를 골랐다(사용자 승인 D3).
 - **AC11** — 테스트 보강 넷(#416-10 · 11 · 12 · 13)이 §테스트할 자리 대로 있고 각각 양성 대조를 가진다.
 - **AC12** — 문서 비평 러너가 runner_common 을 싣지 못하면 사유 줄을 낸다 (#417-1).
 - **AC13** — 세 자리 지침에 러너의 `codex_profile` 줄을 그대로 보인다는 문장이 있다 (#417-2).
-- **AC14** — `config.toml` 에 그 이름의 옛 칸이 있으면 알림과 함께 `-p` 를 빼고, 새 자리 파일이 없으면 알림과 함께 `-p` 를 넘기고, 새 자리 파일만 있으면 알림 없이 `-p` 를 넘긴다 (#417-3 · D8).
+- **AC14** — `config.toml` 에 그 이름의 옛 표(`[profiles.<이름>]`)가 있으면 알림과 함께 `-p` 를 빼고, 새 자리 파일이 없으면 알림과 함께 `-p` 를 넘기고, 새 자리 파일만 있으면 알림 없이 `-p` 를 넘긴다 (#417-3 · D8 · D12).
 - **AC15** — `-` 로 시작하는 `codex_profile` 은 거절된다. 설계 §3 · 두 README 의 값 설명이 첫 글자 규칙을 싣는다 (#417-4).
 - **AC16** — 두 PR 모두 qg · spec-distill 판을 올리고 `CHANGELOG.md` 에 적는다.
 
 ## Files to Modify
 
-- PR 1: `shared/test-selection/run-test-selection.sh` · `shared/settings/team_layout.py` · `plugins/quality-gates/tests/test_run_test_selection.sh` · team_layout 테스트 · 두 `plugin.json` · 두 `CHANGELOG.md`
+- PR 1: `shared/test-selection/run-test-selection.sh` · `shared/settings/team_layout.py` · 새 `shared/settings/plugin_tag.py` 와 두 플러그인 `scripts/plugin_tag.py` 링크 · `plugins/spec-distill/scripts/control_plane.py` 의 `CODE_STAMP_FILES`(상태 계산이 싣는 모듈 목록 — `team_layout` 이 `plugin_tag` 를 싣는다) · `plugins/quality-gates/tests/test_run_test_selection.sh` · team_layout 테스트 · 두 `plugin.json` · 두 `CHANGELOG.md`
 - PR 2:
   - `shared/settings/repo_defaults.py` · `shared/settings/model_tier.py`
   - `shared/codex/runner_common.sh` + 두 플러그인 사본
@@ -217,7 +219,6 @@ A 를 골랐다(사용자 승인 D3).
 ## 빌더에게 남긴 것
 
 - 레포 안팎 해결 함수의 이름과 `tier_values` 를 남길지 · 지울지(테스트만 쓴다).
-- 플러그인 이름을 구하는 함수의 자리(해결자 모듈 안이 기본).
 - 기존 테스트 가운데 `[spec-distill] ` 머리를 qg 실행에서 기대하던 단언의 갱신.
 - 지침 문장을 무는 락의 자리.
 
@@ -236,6 +237,7 @@ A 를 골랐다(사용자 승인 D3).
 | D9 | 등급 모듈은 해결자의 이름을 불러올 때 가져온다 — 옛 판은 「다시 설치」, 오타는 「내부 오류」 | 내 판단 |
 | D10 | 러너는 문제가 있을 때만 사유를 실은 한 줄을 내고, 정상일 때는 출처 줄도 내지 않는다 | 사용자 (2026-12-07) |
 | D11 | 홈 없음은 상태줄(`control_plane.py`)까지 범위에 넣는다 — 이슈 원문이 「해결자 · 상태줄」 | 내 판단 |
+| D12 | §5 갈래 1 은 같은 이름의 옛 표만 — 맨 위 `profile =` 줄은 codex 가 `-p` 와 상관없이 거부하므로 codex 오류에 맡긴다(계획 작성 중 codex 0.174 실측) | 사용자 (2026-12-07) |
 - D1.1 · r1 · adopt · 24eed274#r1.1 · "고친다(채택) — 설정 못 읽음 알림은 살림" — codex 러너가 '설정 없음' 결과(종료 코드 1)일 때 해결자의 줄을 모두 버리기로 해서, 사용자가 codex_profile 을 적었는데도 레포 설정 파일을 못 읽은 경우가 알림 없이 묻힌다.
 - D1.2 · r1 · adopt · ac0d7bfd#r1.1 · "고친다(채택) — 지휘자 상태도 뺌" — 홈 폴더를 못 찾는 경우를 고칠 범위가 고르지 않다. 이슈에도 결정 기록에도 없는 지휘자 상태(conductor_status)는 넣고, 같은 홈 폴더 처리를 하는 session_record 는 '이슈 범위 밖'이라며 뺐다.
 - docreview 계수 — spec-distill-59ec298a/2026-12-07-model-routing-followups-desig-4bbeb70ac81abc10 r1: advice_new=0 · advice_repeat=0 · mc_preexisting_new=0
