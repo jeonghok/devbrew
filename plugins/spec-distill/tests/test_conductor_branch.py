@@ -990,6 +990,29 @@ class PublishBoundary(unittest.TestCase):
         self.assertEqual(CB.NET_TIMEOUT, 60)
 
 
+def refused_forms(tip):
+    forms = [tip[:7], tip[:9], tip[:39], tip + "0"]
+    if tip[:8].upper() != tip[:8]:          # 숫자뿐인 앞 여덟 글자는 대문자로 바꿔도 그대로라 빼고 본다
+        forms.append(tip[:8].upper())
+    return forms + ["g" * 8, "", tip[:8] + " ", "0" * 8, "0" * 40, tip.upper()]
+
+
+class RefusedForms(unittest.TestCase):   # #399 — 해시 앞 여덟 글자가 숫자뿐이면 대문자로 바꿔도 같은 값이다
+    DIGITS = "12345678" + "9abcdef0" * 4    # 앞 여덟 글자가 숫자뿐
+    LETTERS = "abcdef12" + "3456789a" * 4
+
+    def test_no_refused_form_is_the_counted_tip_or_its_first_eight(self):
+        for tip in (self.DIGITS, self.LETTERS):
+            forms = refused_forms(tip)
+            self.assertNotIn(tip[:8], forms, tip)
+            self.assertNotIn(tip, forms, tip)
+
+    def test_case_is_always_measured_on_the_whole_tip(self):
+        for tip in (self.DIGITS, self.LETTERS):
+            self.assertIn(tip.upper(), refused_forms(tip), tip)
+        self.assertIn(self.LETTERS[:8].upper(), refused_forms(self.LETTERS))   # 글자가 있으면 여덟 글자 대문자도 잰다
+
+
 class Delete(StateRepoCopy):
     def build(self):
         super().build()
@@ -1194,7 +1217,7 @@ class Delete(StateRepoCopy):
 
     def test_the_counted_tip_may_be_given_whole_or_as_its_first_eight_and_nothing_else(self):
         tip = CB.local_tip(self.w, ALPHA)
-        for bad in (tip[:7], tip[:9], tip[:39], tip + "0", tip[:8].upper(), "g" * 8, "", tip[:8] + " ", "0" * 8, "0" * 40):
+        for bad in refused_forms(tip):
             rc, out = cli(self.w, "delete", "--roadmap", rm(ALPHA), "--session", SID, "--confirmed", bad)
             self.assertEqual((rc, CB.local_tip(self.w, ALPHA)), (2 if bad != "0" * 8 and bad != "0" * 40 else 1, tip), (bad, out))
         flip = "0" if tip[7] != "0" else "1"
