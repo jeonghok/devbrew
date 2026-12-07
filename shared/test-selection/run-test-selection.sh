@@ -192,9 +192,12 @@ def _probe():
     def put(f, *cells):
         out.write("\t".join((f,) + cells) + "\n")
         out.flush()
+    root = os.path.realpath(top) + os.sep
     def _drop_new_modules(before):
         for k in [k for k in sys.modules if k not in before]:
-            del sys.modules[k]
+            path = getattr(sys.modules[k], "__file__", None)
+            if isinstance(path, str) and (os.path.realpath(path) + os.sep).startswith(root):
+                del sys.modules[k]
     for f in files:
         before = set(sys.modules)
         try:

@@ -651,6 +651,28 @@ case_probe_restores_modules() {
   rmrepo
 }
 
+# #418-2 — 트리 밖 모듈(서드파티 등)은 되돌리지 않는다. 지우면 같은 폴더의 다음 파일이 그것을 다시 실행한다.
+case_probe_keeps_out_of_tree_modules() {
+  mkrepo
+  mkdir -p "$REPO/main/scripts" "$REPO/ext"
+  printf 'A = 1\n' > "$REPO/main/scripts/mod_a.py"
+  printf 'B = 1\n' > "$REPO/main/scripts/mod_b.py"
+  printf 'with open("%s/counter", "a", encoding="utf-8") as fh:\n    fh.write("x\\n")\n' "$REPO" > "$REPO/ext/ext_counter.py"
+  printf 'import os, sys\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))\nsys.path.insert(0, "%s/ext")\n' "$REPO" \
+    > "$REPO/main/tests/_shared_fixture.py"
+  local m
+  for m in a b; do
+    printf 'import unittest\nimport _shared_fixture\nimport ext_counter\nimport mod_%s\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n' "$m" \
+      > "$REPO/main/tests/test_uses_$m.py"
+  done
+  mktree || { rmrepo; return; }
+  assign tests/test_uses_a.py tests/test_uses_b.py
+  assert_eq "$(arow tests/test_uses_a.py)" "unittest	file" "probe_keeps_out_of_tree: 첫 파일은 unittest 가 맡는다"
+  assert_eq "$(arow tests/test_uses_b.py)" "unittest	file" "probe_keeps_out_of_tree: 둘째 파일도 맡는다"
+  assert_eq "$(wc -l < "$REPO/counter" | tr -d ' ')" "1" "probe_keeps_out_of_tree: 트리 밖 모듈은 한 번만 실행된다"
+  rmrepo
+}
+
 for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_R17_failed_assign_removes_stale_file case_R17_output_path_is_directory_fails \
          case_R20_assign_refuses_units_outside_tree case_R20_shell_scope \
@@ -670,7 +692,7 @@ for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_setup_failure_no_probe case_env_dir_not_ignored_no_probe case_attached_tree_no_probe \
          case_zero_tests_is_error_both_axes case_zero_tests_low_python case_support_after_probe \
          case_six_repo_files_claimed case_run_chdir_lazy_import case_probe_refuses_forged_line case_probe_relative_assign_path \
-         case_probe_restores_modules; do
+         case_probe_restores_modules case_probe_keeps_out_of_tree_modules; do
   echo "== $c"; $c
 done
 finish
