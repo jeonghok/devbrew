@@ -102,7 +102,8 @@ def _common_dir(cwd: str) -> Path | None:
 
 
 def state_root(cwd: str | None = None) -> Path:
-    """Return <main_repo>/.claude/spec-distill. cwd fallback on git failure."""
+    """Return <main_repo>/.claude/spec-distill. cwd fallback on git failure.
+    `holder_history.state_root` 는 이 함수의 사본이라 같이 맞춰야 한다 — `test_human_lines.py` 의 `HolderHistory.test_state_root_is_the_state_path_one` 이 둘을 묶는다."""
     if cwd is None:
         cwd = os.getcwd()
     common = _common_dir(cwd)
