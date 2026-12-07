@@ -1465,7 +1465,7 @@ QG_COMMENT_HEAD_<8 hex>
 sink 의 그 한 줄(`> [quality-gates] 이미 단 댓글을 확인하지 못했다(<사유>) — 게시한다(같은 판정이 두 번 달릴 수 있다).`)을
 결과 줄 앞에 보인다 — 그대로 보인다.
 결과 파일에 실행 블록(`## 판정` · 빈 줄 · `verdict: ` 줄)이 둘 이상이면 펜스가 게시하지 않고 그렇다는 줄을 낸다 — 세션 id 가 바뀌어
-앞 실행의 판정이 같은 파일에 쌓인 경우다. 그 줄도 그대로 보인다.
+앞 실행의 판정이 같은 파일에 쌓였거나, 같은 실행에서 판정 기록 펜스를 두 번 돈 경우다. 그 줄도 그대로 보인다.
 
 <!-- publish-fence:begin -->
 ```bash
@@ -1525,10 +1525,10 @@ case "$OUTCOME" in
     ;;
 esac
 vline="$(awk '/^## 판정$/{if(seen)exit; seen=1; f=1; next} f&&/^## /{exit} f' "$RESULT" | grep '^qg: ' | tail -n 1)"
-# 실행 블록(`## 판정` · 빈 줄 · `verdict: `)의 수 — 둘 이상이면 앞 실행의 판정이 쌓였다. e2e 기록 속 `## 판정` 줄만으로는 세지 않는다.
+# 실행 블록(`## 판정` · 빈 줄 · `verdict: `)의 수 — 둘 이상이면 판정이 쌓였다(앞 실행 · 같은 실행의 두 번째 기록). e2e 기록 속 `## 판정` 줄만으로는 세지 않는다.
 runs="$(awk '{ if (b && /^verdict: /) n++; b = (h && /^$/); h = /^## 판정$/ } END { print n+0 }' "$RESULT" 2>/dev/null)"
 if [ "${runs:-0}" -gt 1 ]; then
-  line="게시 안 함 — 결과 파일에 판정이 ${runs}번 쌓였다(세션 id 가 바뀌어 앞 실행의 판정이 남았을 수 있다) — /quality-gates:quality-pipeline 을 다시 돌린다"
+  line="게시 안 함 — 결과 파일에 판정이 ${runs}번 쌓였다(세션 id 가 바뀌어 앞 실행의 판정이 남았거나, 같은 실행에서 판정을 두 번 적었을 수 있다) — /quality-gates:quality-pipeline 을 다시 돌린다"
 elif ! st="$(git status --porcelain --untracked-files=no -- . ':!.claude/quality-gates' 2>/dev/null)"; then
   line="게시 안 함 — 작업 트리 상태를 읽지 못했다(git status 실패)"
 elif [ -n "$st" ]; then

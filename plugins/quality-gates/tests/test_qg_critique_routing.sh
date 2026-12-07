@@ -25,6 +25,11 @@ assert_contains "$(cat "$SK")" 'setup-qg.sh" --ensure --session-id "<session-id>
 assert_contains "$(cat "$SK")" 'then "$QG/scripts/setup-qg.sh" --session-id "<session-id>" $ARGUMENTS || exit; fi' "P2 의 다시 만드는 setup 도 세션 id 를 넘긴다"
 P2S="$(awk '/^\*\*P2 — /{f=1} /^\*\*P2b — /{f=0} f' "$SK")"
 assert_contains "$P2S" '이 세션의 id: <id>' "P2: setup 거부 글의 id 를 이 실행의 세션 id 로 삼는 규칙이 있다"
+# 위 문구는 규칙 앞의 설명 문장에도 있다 — 규칙 문장만의 글을 따로 핀한다(줄바꿈은 공백으로 이어 본다).
+P2J="$(printf '%s\n' "$P2S" | tr '\n' ' ')"
+assert_contains "$P2J" 'Do not stop: take that `<id>` as this run' "P2: 거부되면 멈추지 않고 알려 준 id 를 쓴다"
+assert_contains "$P2J" 'run P2 once more with it' "P2: P2 를 한 번 더 돈다"
+assert_contains "$P2J" 'If that second P2 is refused again, show its output verbatim and stop.' "P2: 두 번째 거부면 멈춘다(한 번뿐)"
 # 자연어 문서 비평 요청은 setup 이 아니라 P2 앞의 본문 지시(P1b)가 새 이름으로 안내한다.
 SKB="$(cat "$SK")"
 P1B="$(printf '%s\n' "$SKB" | awk '/^\*\*P1b — /{f=1} /^\*\*P2 — /{f=0} f')"

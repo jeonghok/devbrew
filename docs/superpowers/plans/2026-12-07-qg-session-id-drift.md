@@ -15,7 +15,7 @@
 - 거부 시 종료 코드는 1 그대로다. 거부 글은 stderr **한 줄**이고, 그 줄 끝이 `이 세션의 id: <환경 변수 값>` 이다.
 - P2 는 거부 뒤 **한 번만** 다시 돈다. 두 번째도 거부되면 지금처럼 출력을 그대로 보이고 멈춘다.
 - 실행 블록 = `## 판정` 줄 → 빈 줄 → `verdict: ` 로 시작하는 줄, 이 셋이 잇달아 놓인 묶음. `## 판정` 줄 수만 세지 않는다(M2 를 지킨다).
-- 게시 안 함 줄의 글자: `게시 안 함 — 결과 파일에 판정이 <N>번 쌓였다(세션 id 가 바뀌어 앞 실행의 판정이 남았을 수 있다) — /quality-gates:quality-pipeline 을 다시 돌린다`
+- 게시 안 함 줄의 글자: `게시 안 함 — 결과 파일에 판정이 <N>번 쌓였다(세션 id 가 바뀌어 앞 실행의 판정이 남았거나, 같은 실행에서 판정을 두 번 적었을 수 있다) — /quality-gates:quality-pipeline 을 다시 돌린다`
 - 펜스 · 스크립트에서 변수 바로 뒤에 한글이 오면 중괄호로 감싼다(`${runs}번`). bash 3.2 는 `$var` 뒤 비ASCII 글자의 바이트를 먹는다.
 - 테스트 명령에 `LC_ALL=en_US.UTF-8` 을 붙이지 않는다(한글 awk 확인이 깨진다).
 - 판 올림: quality-gates `19.1.0` → `19.1.1`, `CHANGELOG.md` 에 `### Fixed` 로 적는다. PR 에서 한 번만.
@@ -133,7 +133,7 @@ git commit -m "fix(qg): P2 가 세션 id 를 넘기고 낡았으면 알려 준 i
 **Interfaces:**
 - Consumes: 없음(Task 1 · 2 와 독립).
 
-- [ ] **Step 1: 실패하는 케이스를 쓴다** — `DIRTY=` 등 상수 옆에 `STACKED="게시 안 함 — 결과 파일에 판정이 2번 쌓였다(세션 id 가 바뀌어 앞 실행의 판정이 남았을 수 있다) — /quality-gates:quality-pipeline 을 다시 돌린다"` 를 두고, M2 케이스 뒤에:
+- [ ] **Step 1: 실패하는 케이스를 쓴다** — `DIRTY=` 등 상수 옆에 `STACKED="게시 안 함 — 결과 파일에 판정이 2번 쌓였다(세션 id 가 바뀌어 앞 실행의 판정이 남았거나, 같은 실행에서 판정을 두 번 적었을 수 있다) — /quality-gates:quality-pipeline 을 다시 돌린다"` 를 두고, M2 케이스 뒤에:
 
 ```bash
   # ── #409 — 실행 블록이 둘이면(세션 id 가 바뀌어 앞 실행의 판정이 쌓였다) 게시하지 않는다. 위 M2(제목만 더 있음)는 게시하는 짝이다 ──
@@ -153,14 +153,14 @@ Expected: 새 단언이 셸마다 FAIL(지금은 첫 절로 게시해 `posted: x
 - [ ] **Step 3: 구현한다** — `vline=` 줄 다음에 실행 블록 수를 센다:
 
 ```bash
-runs="$(awk '{ if (b && /^verdict: /) n++; b = (h && $0 == ""); h = ($0 == "## 판정") } END { print n+0 }' "$RESULT" 2>/dev/null)"
+runs="$(awk '{ if (b && /^verdict: /) n++; b = (h && /^$/); h = /^## 판정$/ } END { print n+0 }' "$RESULT" 2>/dev/null)"
 ```
 
 그리고 사슬 맨 앞에 갈래를 둔다(`if ! st=…` 는 `elif` 가 된다):
 
 ```bash
 if [ "${runs:-0}" -gt 1 ]; then
-  line="게시 안 함 — 결과 파일에 판정이 ${runs}번 쌓였다(세션 id 가 바뀌어 앞 실행의 판정이 남았을 수 있다) — /quality-gates:quality-pipeline 을 다시 돌린다"
+  line="게시 안 함 — 결과 파일에 판정이 ${runs}번 쌓였다(세션 id 가 바뀌어 앞 실행의 판정이 남았거나, 같은 실행에서 판정을 두 번 적었을 수 있다) — /quality-gates:quality-pipeline 을 다시 돌린다"
 elif ! st="$(git status …)"; then
 ```
 
