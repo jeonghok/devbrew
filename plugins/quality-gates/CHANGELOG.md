@@ -3,7 +3,7 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [19.1.0] — 2026-12-05
+## [19.2.0] — 2026-12-08
 
 ### Changed
 - 선택지 설명을 skill 글에 박아 두지 않는다. 질문을 띄울 때 모델이 그때 상황에 맞춰 쓴다. 선택지의 이름 · 수 · 순서 · 질문 문장은 그대로다. e2e 실행 승인 질문의 선택지 이름도 그대로다.
