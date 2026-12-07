@@ -624,6 +624,19 @@ class OtherSessions(SeededRepo):   # 설계 §2.2 · AC14 — 표지 세션 이�
         self.assertEqual((got.verdict, box.notes()), (H.UNCHECKED, []))
         self.assertIn("timestamp", got.why)
 
+    def test_other_answers_go_in_time_order(self):   # 파일 사이의 앞뒤는 답의 시각 · 시각을 읽지 못한 답은 맨 뒤
+        real = self.approve(self.tip)
+        hs = [H.Holder(S, self.at(-3600)), H.Holder(S2, self.at(1800)), H.Holder(S3, self.at(2400))]
+        self.back(S2, real, 7200, who="unknown")                           # 이력에서 앞 세션 · 시각이 뒤인 모르는 답
+        self.back(S3, real, 3600)                                          # 이력에서 뒤 세션 · 시각이 앞인 「수정 필요」
+        got, box = self.scoped(real, hs)
+        self.assertEqual((got.verdict, H.LATER_ANSWER in got.why, box.notes()), (H.MISMATCH, True, []))
+        self.fresh_conf()
+        real = self.approve(self.tip)
+        self.back(S2, real, 3600, drop=("timestamp",))                     # 시각을 읽지 못한 답은 「수정 필요」 뒤로
+        self.back(S3, real, 7200)
+        self.assertEqual(self.scoped(real, hs)[0].verdict, H.MISMATCH)
+
     def test_copied_entries_count_once(self):
         real = self.approve(self.tip)
         line = H.parse(real)
