@@ -381,15 +381,28 @@ def _touched(scope: Scope, line: Line, raw: str) -> Optional[Verdict]:
     return None
 
 
+def is_skip_question(ans) -> bool:
+    """건너뛰기 · 다시 시도 질문인가 — 꼬리를 뗀 선택지에 통과 라벨(건너뛴다 · 다시 시도한다)이 있는 질문. 선택지를 읽지 못했으면 아니다."""
+    options = getattr(ans, "options", None)
+    if options is None:
+        return False
+    return any(clean_label(o) in (SKIP_LABEL, RETRY_LABEL) for o in options)
+
+
 def _same_question(ans, job: str, line: Line, plan: Optional[int]) -> bool:
-    """줄이 가리키는 답과 같은 물음의 답인가(K9). spec 승인 · 계획 검토 줄은 관문 이름으로 거르지 않고 건너뜀 라벨인 답만 뺀다."""
+    """줄이 가리키는 답과 같은 물음의 답인가(K9). spec 승인 · 계획 검토 줄은 건너뜀 · 다시 시도 라벨을 고른 답과, 그 줄의 관문이 아닌
+    관문 이름만 든 건너뛰기 · 다시 시도 질문의 답을 뺀다. 흐름 승인 줄은 든 관문 이름이 다시 시도 구현 시도 뿐인 질문만 뺀다."""
     if not starts_with_head(ans.question, job, line.rev, plan):
         return False
     if line.kind == KIND_SKIP:
         return names_gate(ans.question, line.gate)
+    names = gate_names_in(ans.question)
     if line.kind == KIND_FLOW:
-        return gate_names_in(ans.question) == []
-    return clean_label(ans.label) not in PASS_LABELS[KIND_SKIP]
+        parsed = [parse_gate(n) for n in names]
+        return not (names and all(g is not None and g.kind == GATE_RETRY and g.plan is None for g in parsed))
+    if clean_label(ans.label) in PASS_LABELS[KIND_SKIP]:
+        return False
+    return not (names and gate_name(line.kind, plan) not in names and is_skip_question(ans))
 
 
 def _later(scope: Scope, line: Line, raw: str, after: list, plan: Optional[int]) -> Optional[Verdict]:

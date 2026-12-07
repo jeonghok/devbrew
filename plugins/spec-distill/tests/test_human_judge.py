@@ -374,9 +374,90 @@ class Match(SeededRepo):
         real = self.approve(self.tip, H.KIND_FLOW)
         rev = H.parse(real).rev
         SF.add_answer(self.conf, S, [(H.head(JOB, rev) + " — 계획 검토 plan 1 건너뛸까요", "멈춤")])
-        self.assertEqual(self.v(real), H.PASS)
+        self.assertEqual(self.v(real), H.MISMATCH)   # a7 — 관문 이름을 쓴 질문도 센다(다시 시도 구현 시도 <k> 만 뺀다)
         SF.add_answer(self.conf, S, [(H.head(JOB, rev) + " — 설계 없이 가도 될까요", "설계하고 간다")])
         self.assertEqual(self.v(real), H.MISMATCH)
+
+    SKIP_OPTS = ["건너뛴다 (권장)", "멈춤"]
+
+    def test_other_gate_skip_question_does_not_stop_an_approval(self):   # AC12 — 설계 §2.1 첫 행
+        tip = self.commit_many({TEAM.design(JOB): DESIGN.replace("본문 하나", "본문 함께"),
+                                TEAM.intent(JOB): INTENT.replace("목표 글", "목표 함께")}, "함께")
+        real = self.approve(tip)
+        rev = H.parse(real).rev
+        self.assertEqual(rev, H.version(self.git, tip, TEAM.intent(JOB)))            # 두 머리가 같다(준비 확인)
+        v = lambda: H.match(self.scope(tip, (real,)), real).verdict
+        SF.add_answer(self.conf, S, [(H.head(JOB, rev) + " — 계획 검토 plan 1 건너뛸까요", "멈춤")], options=self.SKIP_OPTS)
+        self.assertEqual(v(), H.PASS)                                                 # 다른 관문의 건너뛰기 질문 + 「멈춤」
+        SF.add_answer(self.conf, S, [(H.head(JOB, rev) + " — 계획 검토 plan 1 건너뛸까요", "직접 쓴 답")], options=self.SKIP_OPTS)
+        self.assertEqual(v(), H.PASS)                                                 # 직접 쓴 답도
+        SF.add_answer(self.conf, S, [(H.head(JOB, rev) + " — 다시 시도 plan 1 시도 2 할까요", "멈춤")],
+                      options=["다시 시도한다 (Recommended)", "멈춤"])
+        self.assertEqual(v(), H.PASS)                                                 # 다시 시도 질문 · 꼬리 붙은 선택지(Review Focus 1)
+
+    def fresh_conf(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.conf = os.path.realpath(d.name)
+        patcher = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": self.conf})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_requestions_that_still_stop_an_approval(self):   # AC12 — 남는 것들
+        cases = {
+            "같은 관문 이름의 건너뛰기 질문": ("spec 승인 건너뛸까요", "멈춤", self.SKIP_OPTS),
+            "다른 관문 이름이 든 승인 질문 · 수정 필요": ("계획 검토 plan 1 앞서 설계를 다시 볼까요", "수정 필요", ["승인", "수정 필요"]),
+            "다른 관문 이름이 든 승인 질문 · 멈춤": ("계획 검토 plan 1 앞서 설계를 다시 볼까요", "멈춤", ["승인", "멈춤"]),
+            "그 줄의 관문과 다른 관문이 함께 든 건너뛰기 질문": ("spec 승인 · 계획 검토 plan 1 건너뛸까요", "멈춤", self.SKIP_OPTS),
+            "선택지를 읽지 못한 질문": ("계획 검토 plan 1 건너뛸까요", "멈춤", None),
+        }
+        for name, (tail, picked, opts) in cases.items():
+            with self.subTest(name):
+                self.fresh_conf()
+                real = self.approve(self.tip)
+                self.assertEqual(self.v(real), H.PASS)                                # 양성 대조
+                kw = {"drop": ("options",)} if opts is None else {"options": opts}
+                SF.add_answer(self.conf, S, [(H.head(JOB, H.parse(real).rev) + " — " + tail, picked)], **kw)
+                self.assertEqual(self.v(real), H.MISMATCH)
+
+    def test_flow_lines_count_gate_named_requestions(self):   # AC13 — 설계 §2.1 둘째 행
+        real = self.approve(self.tip, H.KIND_FLOW)
+        rev = H.parse(real).rev
+        SF.add_answer(self.conf, S, [(H.head(JOB, rev) + " — 다시 시도 구현 시도 2 할까요", "멈춤")], options=["다시 시도한다", "멈춤"])
+        self.assertEqual(self.v(real), H.PASS)                                        # 다시 시도 구현 시도 이름만 — 세지 않는다
+        for tail in ("spec 승인 없이 진행할까요", "계획 검토 plan 1 건너뛸까요"):
+            with self.subTest(tail):
+                self.fresh_conf()
+                real = self.approve(self.tip, H.KIND_FLOW)
+                self.assertEqual(self.v(real), H.PASS)
+                SF.add_answer(self.conf, S, [(H.head(JOB, H.parse(real).rev) + " — " + tail, "멈춤")], options=["설계하고 간다", "멈춤"])
+                self.assertEqual(self.v(real), H.MISMATCH)
+
+    def test_answers_before_the_evidence_do_not_count(self):   # a12.4a — 「근거 뒤」 경계
+        l = H.parse(self.approve(self.tip))
+        SF.add_answer(self.conf, S, [(H.head(JOB, l.rev) + " — 앞선 질문", "수정 필요")], when="2026-11-18T11:00:00.000Z")
+        real = self.approve(self.tip, when="2026-11-18T12:00:00.000Z")   # 근거는 그 뒤의 답이다
+        self.assertEqual(self.v(real), H.PASS)
+
+    def test_a_touched_check_git_failure_is_unchecked_with_the_reapprove_tail(self):   # a12.4b — 지금 동작을 못 박는다
+        real = self.approve(self.tip)
+        real_run = self.git.run_err
+
+        def only_log_fails(*args, **kw):
+            return (128, "", "fatal") if args and args[0] == "log" else real_run(*args, **kw)
+        with mock.patch.object(self.git, "run_err", side_effect=only_log_fails):
+            got = H.match(self.scope(self.tip, (real,)), real)
+        self.assertEqual(got.verdict, H.UNCHECKED)
+        self.assertIn("git 이 읽지 못했다", got.why)
+        self.assertTrue(got.why.endswith("질문 창으로 다시 승인받는다"), got.why)
+
+    def test_tailed_skip_labels_are_other_questions(self):   # a12.4c — 관문 이름 없는 질문이라 라벨 규칙만 돈다
+        for label in ("건너뛴다 (Recommended)", "다시 시도한다 (권장)"):
+            with self.subTest(label):
+                self.fresh_conf()
+                real = self.approve(self.tip)
+                SF.add_answer(self.conf, S, [(H.head(JOB, H.parse(real).rev) + " — 자리표시 다시", label)], options=[label, "멈춤"])
+                self.assertEqual(self.v(real), H.PASS)
 
     def test_a_later_unknown_answer_is_unchecked(self):
         real = self.approve(self.tip)
