@@ -391,9 +391,10 @@ repo_copy "$T0/m" new && ok "m: 새 팀 레포를 세웠다" || { no "m: 새 팀
 g checkout -q -b feature/tm-e1 main
 hdesign "본문 하나" "미룬 것 하나" && g commit -qm "E1 설계" && push_br feature/tm-e1
 approved "spec 승인" E1 && push_br feature/tm-e1 || no "a12.5b: 준비 — spec 승인 줄을 적지 못했다"
-g checkout -q -b feature/tm-e1b feature/tm-e1 && push_br feature/tm-e1b
+g checkout -q -b feature/tm-e1b feature/tm-e1 && hdesign "본문 고침" "미룬 것 하나" && g commit -qm "E1 설계 본문 고침(둘째 브랜치)" && push_br feature/tm-e1b
 g checkout -q main && g merge -q --no-ff --no-edit feature/tm-e1 && g merge -q --no-ff --no-edit feature/tm-e1b && push_main || no "a12.5b: 준비 — 두 브랜치를 머지하지 못했다"
-printf 'x\n' > "$W/after-merge.txt" && g add -- after-merge.txt && g commit -qm "머지 뒤 기본 브랜치" && push_main
+# 머지된 끝(둘째 브랜치)과 머지 커밋은 낡았고 기본 브랜치의 끝만 본문을 되돌려 지난다 — 판정이 다른 끝을 쓰면 붉다
+hdesign "본문 하나" "미룬 것 하나" && g commit -qm "머지 뒤 기본 브랜치에서 본문을 되돌림" && push_main
 assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "a12.5b: 과제 브랜치가 모두 머지됐으면 기본 브랜치에서 판정해 0"
 assert_contains "$(out)" "지남 — - spec 승인" "a12.5b: 지남"
 case "$(out)" in *"끝에서:"*) no "a12.5b: 머지된 뒤에는 사유 앞에 브랜치 끝 이름이 없다 — $(out)" ;; *) ok "a12.5b: 사유 앞에 브랜치 이름이 없다" ;; esac
