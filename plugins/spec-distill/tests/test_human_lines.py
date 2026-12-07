@@ -200,16 +200,22 @@ EXPECTED_HUMAN_ARGS_PLAN = {"spec 승인": None, "계획 검토 plan 1": 1, "계
                             "다시 시도 plan 2 시도 3": 2, "다시 시도 구현 시도 1": None}
 
 
-_DIGIT_GROUPS = ("[0-9", "[1-9", "\\d", "%s")   # 계획 번호 · 시도 수 자리를 정규식으로 짓는 꼴 — 글자 · 정규식 숫자 묶음 · 보간
-_TABLE_OK = ("%d", "{plan}", "{attempt}")           # 허용: 이름을 짓는 %d 서식과 관문 표 조각의 자리표시자
+_DIGIT_GROUPS = ("[0-9", "[1-9", "\\d", "plan %s")   # 계획 번호 · 시도 수 자리를 정규식 · 보간으로 짓는 꼴
+_TABLE_OK = ("%d", "{plan}", "{attempt}")                # 허용 토큰 — 이름을 짓는 %d 서식과 관문 표 조각의 자리표시자
 
 
 def _gate_strings(path: Path) -> list:
-    """파일의 문자열 상수 가운데 「plan 」 과 숫자 묶음 꼴이 함께 든 것(관문 표 조각 · %d 서식은 뺀다)."""
+    """파일의 문자열 상수 가운데 「plan 」 과 숫자 묶음 꼴이 함께 든 것. 허용 토큰을 지운 뒤에도 묶음 꼴이 남으면 센다."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    return [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
-            and "plan " in n.value.replace("--plan", "") and any(d in n.value for d in _DIGIT_GROUPS)
-            and not any(ok in n.value for ok in _TABLE_OK)]
+    out = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and "plan " in n.value.replace("--plan", ""):
+            rest = n.value
+            for ok in _TABLE_OK:
+                rest = rest.replace(ok, "")
+            if any(d in rest for d in _DIGIT_GROUPS):
+                out.append(n.value)
+    return out
 
 
 def _temp_repo(root: Path, settings) -> str:
@@ -282,7 +288,8 @@ class GateReadersAgree(unittest.TestCase):
     def test_gate_name_regex_lives_in_one_place(self):   # 관문 이름의 「plan 」 과 숫자 묶음은 관문 표 한 곳에만 산다
         with tempfile.TemporaryDirectory() as tmp:
             for i, probe_src in enumerate(('X = re.compile(r" plan ([1-9][0-9]*)")', 'X = re.compile(r"계획 검토 plan ([0-9]+)")',
-                                           'X = re.compile(r" plan (\\d+)")', 'X = re.compile(r"계획 검토 plan %s" % N)')):
+                                           'X = re.compile(r" plan (\\d+)")', 'X = re.compile(r"계획 검토 plan ([0-9]+) %d")',
+                                           'X = re.compile(r"계획 검토 plan %s" % N)')):
                 probe = Path(tmp) / ("probe%d.py" % i)
                 probe.write_text(probe_src + "\n", encoding="utf-8")
                 self.assertEqual(len(_gate_strings(probe)), 1, probe_src)   # 양성 대조 — 심은 글은 잡힌다
