@@ -3,7 +3,8 @@
 ## [12.7.1] — 2026-12-07
 
 ### Fixed
-- **공유 파일 `team_layout` · `plugin_tag`** — quality-gates 사본에서 `check` 를 부를 때 사유 한 줄을 보이도록 공유 파일이 바뀌었다. spec-distill 의 동작은 그대로다.
+- **공유 파일 `team_layout` · `plugin_tag`** — quality-gates 사본에서 `check` 를 부를 때 사유 한 줄을 보이도록 공유 파일이 바뀌었다. spec-distill 사본의 `check` 동작은 그대로다.
+- **스위트 대조의 맡음 판정** — 공유 `run-test-selection.sh` 의 불러 보기가 테스트 파일마다 트리 안에서 새로 불러온 모듈을 되돌린다. 그래서 스위트 대조(`merge_check.py` 의 `assign`)가 같은 폴더의 앞선 파일과 픽스처를 나눠 쓰는 테스트 파일도 맡게 된다. 환경 폴더(`.venv` 등)의 모듈은 되돌리지 않는다.
 
 ## [12.7.0] — 2026-12-07
 

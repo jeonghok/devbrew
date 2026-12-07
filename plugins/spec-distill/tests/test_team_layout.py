@@ -163,6 +163,7 @@ class CheckFromEachPlugin(unittest.TestCase):   # #418-1 — qg 사본에는 tea
 
     def test_spec_distill_copy_still_checks(self):
         r = self._run("spec-distill")
+        self.assertEqual(r.returncode, 2)
         self.assertNotIn("check 명령이 없다", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
     def _run_stub(self, stub_body):
