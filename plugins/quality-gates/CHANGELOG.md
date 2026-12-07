@@ -15,6 +15,11 @@
 - 공통 지침(`references/plain-language.md`, 공통 원본의 링크)의 「얻음: … · 내줌: …」 꼴 규칙과 추천한 선택지를 첫 자리에 두고 라벨 끝에 「(권장)」 을 달라는 규칙을 지운다.
 - 문서 리뷰 질문 재료의 고정 설명 · 「적용하지 않음」 고정 얻음 문구 · 승인 선택지 고정 설명 줄(`docreview_ask.py` · `docreview_state.py`)을 지운다.
 
+## [19.1.1] — 2026-12-07
+
+### Changed
+- 의존 측정(`check_deps.py measure`)이 herdr-core 판(`hc --version`)을 잰다 — 공유 파일 변경.
+
 ## [19.1.0] — 2026-12-07
 
 ### Added
