@@ -200,10 +200,16 @@ EXPECTED_HUMAN_ARGS_PLAN = {"spec 승인": None, "계획 검토 plan 1": 1, "계
                             "다시 시도 plan 2 시도 3": 2, "다시 시도 구현 시도 1": None}
 
 
-def _gate_strings(path: Path, needles: tuple) -> list:
+_DIGIT_GROUPS = ("[0-9", "[1-9", "\\d", "%s")   # 계획 번호 · 시도 수 자리를 정규식으로 짓는 꼴 — 글자 · 정규식 숫자 묶음 · 보간
+_TABLE_OK = ("%d", "{plan}", "{attempt}")           # 허용: 이름을 짓는 %d 서식과 관문 표 조각의 자리표시자
+
+
+def _gate_strings(path: Path) -> list:
+    """파일의 문자열 상수 가운데 「plan 」 과 숫자 묶음 꼴이 함께 든 것(관문 표 조각 · %d 서식은 뺀다)."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     return [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
-            and all(w in n.value for w in needles)]
+            and "plan " in n.value.replace("--plan", "") and any(d in n.value for d in _DIGIT_GROUPS)
+            and not any(ok in n.value for ok in _TABLE_OK)]
 
 
 def _temp_repo(root: Path, settings) -> str:
@@ -274,13 +280,17 @@ class GateReadersAgree(unittest.TestCase):
             self.assertIsNone(H.parse_gate(bad), bad)
 
     def test_gate_name_regex_lives_in_one_place(self):   # 관문 이름의 「plan 」 과 숫자 묶음은 관문 표 한 곳에만 산다
-        needles = ("plan ", "[1-9")
         with tempfile.TemporaryDirectory() as tmp:
-            probe = Path(tmp) / "probe.py"
-            probe.write_text('X = re.compile(r" plan ([1-9][0-9]*)")\n', encoding="utf-8")
-            self.assertEqual(len(_gate_strings(probe, needles)), 1)   # 양성 대조 — 심은 글은 잡힌다
-        self.assertEqual(_gate_strings(SCRIPTS / "conductor_ledger.py", needles), [])
-        self.assertEqual(_gate_strings(SCRIPTS / "human_lines.py", ("plan ", "[0-9")), [])   # 표 밖의 숫자 묶음 문자열은 없다
+            for i, probe_src in enumerate(('X = re.compile(r" plan ([1-9][0-9]*)")', 'X = re.compile(r"계획 검토 plan ([0-9]+)")',
+                                           'X = re.compile(r" plan (\\d+)")', 'X = re.compile(r"계획 검토 plan %s" % N)')):
+                probe = Path(tmp) / ("probe%d.py" % i)
+                probe.write_text(probe_src + "\n", encoding="utf-8")
+                self.assertEqual(len(_gate_strings(probe)), 1, probe_src)   # 양성 대조 — 심은 글은 잡힌다
+            ok = Path(tmp) / "ok.py"
+            ok.write_text('A = "계획 검토 plan {plan}"\nB = "%s plan %d @%s"\n', encoding="utf-8")
+            self.assertEqual(_gate_strings(ok), [])   # 허용 꼴은 잡지 않는다
+        for name in ("conductor_ledger.py", "human_lines.py"):
+            self.assertEqual(_gate_strings(SCRIPTS / name), [], name)
 
 
 if __name__ == "__main__":
