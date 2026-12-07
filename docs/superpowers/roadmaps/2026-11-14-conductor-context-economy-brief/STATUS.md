@@ -1,7 +1,7 @@
 # STATUS — 지휘 맥락 경제 — my-team 구조로 지휘 재설계 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md
-- 계산: 2026-12-07 19:29 +0900 · 기준 커밋 7d0162da · 지휘 세션 7c5864cb
+- 계산: 2026-12-07 19:59 +0900 · 기준 커밋 7d0162da · 지휘 세션 7c5864cb
 
 ## 에픽
 - E2 리더 덜기와 다시 띄우기 · 일부 머지 2/4 · feature/merge-prep-worker — 구현 끝 · 구현 대조 절 있음: docs/superpowers/plans/2026-12-05-leader-step-guides-plan3.md
@@ -17,7 +17,6 @@
 ## 기다리는 질문
 - E3 · 그 밖 · 2026-12-06 01:31 +0900
 - E4 · 옮긴 질문 · 2026-12-06 01:50 +0900
-- E2 · 옮긴 질문 · 2026-12-07 19:29 +0900
 
 ## 작업
 - 설계 · E3 편지 걷기와 다른 서버에서 띄우기 · 담당자 1 · -
