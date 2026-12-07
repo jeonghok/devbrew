@@ -101,7 +101,8 @@ class Shape(unittest.TestCase):
         out = res["message"]["content"][0]
         self.assertEqual((res["type"], out["type"], out["tool_use_id"], res["isSidechain"]), ("user", "tool_result", block["id"], False))
         self.assertEqual(res["sourceToolAssistantUUID"], use["uuid"])
-        self.assertEqual(sorted(res["toolUseResult"]), ["answers", "questions"])
+        self.assertEqual(sorted(res["toolUseResult"]), ["annotations", "answers", "questions"])
+        self.assertEqual((use["dataFlowOn"], res["dataFlowOn"]), (True, True))
         self.assertEqual(res["permissionDecision"]["decision"], "accept")
         self.assertEqual(res["permissionDecision"]["source"], "user_temporary")
         self.assertEqual(list(res["toolUseResult"]["answers"]), [block["input"]["questions"][0]["question"]])
@@ -147,6 +148,8 @@ class Builder(unittest.TestCase):
             base_use, base_res = entries("answer")
             self.assertEqual(sorted(use), sorted(base_use))
             self.assertEqual(sorted(res), sorted(base_res))
+            self.assertEqual(sorted(res["toolUseResult"]), sorted(base_res["toolUseResult"]))
+            self.assertEqual((use["dataFlowOn"], res["dataFlowOn"]), (True, True))
             self.assertEqual(res["uuid"], uid)
             self.assertEqual(res["sourceToolAssistantUUID"], use["uuid"])
             self.assertEqual(res["toolUseResult"]["answers"], {"R2 @0123abcd — 자리표시 질문": "자리표시 라벨"})
