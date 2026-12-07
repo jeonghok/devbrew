@@ -1526,7 +1526,7 @@ case "$OUTCOME" in
 esac
 vline="$(awk '/^## 판정$/{if(seen)exit; seen=1; f=1; next} f&&/^## /{exit} f' "$RESULT" | grep '^qg: ' | tail -n 1)"
 # 실행 블록(`## 판정` · 빈 줄 · `verdict: `)의 수 — 둘 이상이면 앞 실행의 판정이 쌓였다. e2e 기록 속 `## 판정` 줄만으로는 세지 않는다.
-runs="$(awk '{ if (b && /^verdict: /) n++; b = (h && $0 == ""); h = ($0 == "## 판정") } END { print n+0 }' "$RESULT" 2>/dev/null)"
+runs="$(awk '{ if (b && /^verdict: /) n++; b = (h && /^$/); h = /^## 판정$/ } END { print n+0 }' "$RESULT" 2>/dev/null)"
 if [ "${runs:-0}" -gt 1 ]; then
   line="게시 안 함 — 결과 파일에 판정이 ${runs}번 쌓였다(세션 id 가 바뀌어 앞 실행의 판정이 남았을 수 있다) — /quality-gates:quality-pipeline 을 다시 돌린다"
 elif ! st="$(git status --porcelain --untracked-files=no -- . ':!.claude/quality-gates' 2>/dev/null)"; then
