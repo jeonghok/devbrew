@@ -558,7 +558,7 @@ NODE_TEST = 'import test from "node:test";\ntest("ok", () => {});\n'
 BASH = "/bin/bash" if os.path.exists("/bin/bash") else shutil.which("bash")
 SUITE_FILES = ("run-all.sh", "run_unittest_dir.py", "suite_peers.py")
 NODE = 1 if shutil.which("node") else 0
-FAIL_OUT = "FAILED plugins/p/tests/test_fail.sh: broke\n"
+FAIL_OUT = "FAILED plugins/p/tests/test_fail.sh: broke\n    |   ✗ broke\n"
 
 
 class RepoMixin(object):
@@ -614,6 +614,25 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="suite-runall-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.count = 0
+
+    def test_failed_python_target_carries_its_traceback(self):
+        body = "import unittest\n\nclass T(unittest.TestCase):\n    def test_1(self): self.fail(\"boom\")\n"
+        rc, out, err = self.run_all(self.make_repo({"tools/x/test_t.py": body}))
+        self.assertEqual(rc, 1)
+        lines = out.split("\n")
+        self.assertIn("FAILED tools/x: FAIL: test_1 (test_t.T)", lines)
+        self.assertIn("    | Traceback (most recent call last):", lines)
+        self.assertIn("    | AssertionError: boom", lines)
+        self.assertFalse([l for l in lines if l.startswith("FAILED (")])
+
+    def test_passing_target_output_stays_out(self):
+        rc, out, err = self.run_all(self.make_repo(BASE))
+        self.assertIn("✗ broke", out)
+        self.assertNotIn("✓ ok", out)
+
+    def test_silent_failure_has_no_empty_prefix_line(self):
+        rc, out, err = self.run_all(self.make_repo({"plugins/p/tests/test_quiet.sh": "exit 3\n"}))
+        self.assertEqual(out, "FAILED plugins/p/tests/test_quiet.sh: rc 3(실패 표시 줄 없음)\n")
 
     def test_ac1_without_var_fail_and_pass(self):
         rc, out, err = self.run_all(self.make_repo(BASE))
