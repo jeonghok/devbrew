@@ -45,7 +45,7 @@ import repo_defaults  # noqa: E402
 import suite_lock  # noqa: E402
 import team_layout  # noqa: E402
 from roadmap_model import (BLOCK_ID_RE, DEFAULT_REF, NO_DEFAULT, FormatError, blob_reader,  # noqa: E402
-                           find_roadmaps, tree_entries)
+                           find_roadmaps, role_folder_entries, role_folder_notes, tree_entries)
 from state_path import state_root_for_common  # noqa: E402
 
 DONE = ("머지됨", "끝남")
@@ -385,7 +385,7 @@ def no_ruling(report: dict, ledger_failed: bool) -> str:
     return "실행 원장을 읽지 못했고 설계문서 `## 판정` 도 없다" if ledger_failed else "실행 원장도 설계문서 `## 판정` 도 없다"
 
 
-def show_text(items, interview, notes, first_line_fn, select_error=None) -> str:
+def show_text(items, interview, notes, first_line_fn, select_error=None, role_notes=()) -> str:
     lines = []
     if select_error:
         lines.append(clean("검사 불가: %s" % select_error))
@@ -446,6 +446,7 @@ def show_text(items, interview, notes, first_line_fn, select_error=None) -> str:
             lines += rows or ["    없음"]
         lines += works_lines(report)
     lines += interview_lines(interview)
+    lines += [clean("알림: %s" % n) for n in role_notes]
     lines += [clean("캐시를 쓰지 못했다 — %s" % n) for n in notes]
     return "\n".join(lines)
 
@@ -668,18 +669,32 @@ def intent_dirs(repo):
     return new, old, None
 
 
-def listing(repo: Repo, main):
-    """(로드맵 자리의 {경로: (mode, 종류, blob)}, 로드맵 폴더, 사유) — ls-tree 하나, 글은 읽지 않는다(캐시 키 재료).
-    기본 브랜치가 없으면 고를 것이 없다(로드맵 없음과 같다)."""
+def listing_full(repo: Repo, main):
+    """(로드맵 자리의 {경로: (mode, 종류, blob)}, 로드맵 폴더, 사유, 역할 이름 폴더의 {경로: (mode, 종류, blob)}) —
+    ls-tree 하나, 글은 읽지 않는다(캐시 키 재료). 기본 브랜치가 없으면 고를 것이 없다(로드맵 없음과 같다)."""
     if not main:
-        return {}, None, None
+        return {}, None, None, {}
     folder, why = roadmaps_dir(repo)
     if folder is None:
-        return {}, None, why
+        return {}, None, why, {}
     rc, out = repo.raw("ls-tree", "-r", "-z", main, "--", folder)
     if rc != 0:
-        return {}, None, "기본 브랜치의 로드맵 목록을 읽지 못했다(git ls-tree rc %d)" % rc
-    return tree_entries(out, folder), folder, None
+        return {}, None, "기본 브랜치의 로드맵 목록을 읽지 못했다(git ls-tree rc %d)" % rc, {}
+    return tree_entries(out, folder), folder, None, role_folder_entries(out, folder)
+
+
+def listing(repo: Repo, main):
+    """(로드맵 자리의 {경로: (mode, 종류, blob)}, 로드맵 폴더, 사유) — listing_full 의 앞 셋."""
+    return listing_full(repo, main)[:3]
+
+
+def role_folder_alerts(repo: Repo, roles: dict, folder) -> list:
+    """역할 이름 폴더에 둔 로드맵의 알림 줄들 — 그런 `.md` 가 없으면 git 을 더 부르지 않는다. 캐시 밖에서 매번 계산한다."""
+    if not roles or folder is None:
+        return []
+    blobs, rc = cat_batch(repo, sorted(set(sha for _mode, kind, sha in roles.values() if kind == "blob")))
+    read = blob_reader(roles, lambda sha: (0, blobs[sha]) if sha in blobs else (rc, None), set())
+    return role_folder_notes(list(roles), read, folder)
 
 
 def cat_batch(repo: Repo, shas) -> tuple:
@@ -834,7 +849,7 @@ def pr_cache_prints(targets, machine_lookup) -> str:
 
 def cache_key(repo: Repo, main, main_full, mode, targets, pr_prints=""):
     """기본 브랜치 커밋 · 브랜치 머리 목록(기본 브랜치 · symref 줄 뺌) · 대상 로드맵의 기본 브랜치 사본 · 대상의 PR 캐시
-    지문. 컨텍스트 쌓기 상태 · PR 캐시와 확인한 끝 밖의 기계 상태는 키에 없다(매번 읽는다). git 을 못 읽으면 None — 캐시를 쓰지 않는다."""
+    지문 · 사용자 설정 파일의 크기와 수정 시각. 컨텍스트 쌓기 상태 · PR 캐시와 확인한 끝 밖의 기계 상태는 키에 없다(매번 읽는다). git 을 못 읽으면 None — 캐시를 쓰지 않는다."""
     rc, out = repo.git("for-each-ref", "--format=%(refname) %(objectname) %(symref)", "refs/heads", "refs/remotes")
     if rc != 0:
         return None
@@ -845,13 +860,14 @@ def cache_key(repo: Repo, main, main_full, mode, targets, pr_prints=""):
             kept.append(row)
     refs = "\n".join(kept)
     refs_hash = hashlib.sha256(refs.encode("utf-8")).hexdigest()
-    parts = [code_stamp(), mode, main or "-", refs_hash, "\n".join("%s=%s" % t for t in targets), pr_prints]
+    parts = [code_stamp(), user_settings_stamp(), mode, main or "-", refs_hash, "\n".join("%s=%s" % t for t in targets), pr_prints]
     return hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()
 
 
 CODE_STAMP_FILES = ("roadmap_status.py", "roadmap_model.py", "team_layout.py", "section6.py", "brief_body.py", "check_bundle_coverage.py", "control_plane.py",
                     "repo_defaults.py", "conductor_state.py", "team_files.py", "team_check.py", "team_status.py", "job_results.py",
-                    "workflow_superpowers.py", "branch_tip.py", "gh_repo.py", "human_lines.py", "session_record.py", "legacy_names.py")
+                    "workflow_superpowers.py", "branch_tip.py", "gh_repo.py", "human_lines.py", "session_record.py", "legacy_names.py",
+                    "job_guard.py")
 
 
 def code_stamp() -> str:
@@ -864,6 +880,16 @@ def code_stamp() -> str:
         except OSError:
             out.append(name + ":-")
     return ";".join(out)
+
+
+def user_settings_stamp() -> str:
+    """사용자 설정 파일(devbrew.md)의 크기와 수정 시각 — 해결자가 그 층을 읽으므로 바뀌면 옛 결과를 쓰지 않는다. stat 하나."""
+    path = repo_defaults.user_settings_path()
+    try:
+        st = os.stat(path)
+    except OSError:
+        return path + ":-"
+    return "%s:%d:%d" % (path, st.st_size, st.st_mtime_ns)
 
 
 def cache_file(repo: Repo):
@@ -1187,7 +1213,7 @@ def overlay(items, machine_lookup, detail: bool, read=read_capped, deadline=None
 
 def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, focus=None):
     """화면에 필요한 것 전부. 받은 시각은 캐시 밖에서 매번 읽는다. ctx 에 레포 최상위 · 캐시 상태를 남긴다."""
-    view = {"items": [], "interview": None, "notes": [], "minutes": None, "select_error": None}
+    view = {"items": [], "interview": None, "notes": [], "role_notes": [], "minutes": None, "select_error": None}
     repo = open_repo(cwd, deadline)
     supported, files, folder_error = interview_files(repo.cwd if repo else cwd, *intent_dirs(repo))
     if repo is None:
@@ -1212,7 +1238,8 @@ def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, fo
         tree, folder, select_error = {}, None, None
         targets = [(arg, blob or "-")]
     else:
-        tree, folder, select_error = listing(repo, main)
+        tree, folder, select_error, roles = listing_full(repo, main)
+        view["role_notes"] = role_folder_alerts(repo, roles, folder)
         targets = sorted((p, e[2]) for p, e in tree.items())   # 키는 로드맵 자리의 blob — 글은 캐시를 못 쓸 때만 읽는다
     mode = arg or "*"
     machines = machine_reader(repo)
@@ -1443,7 +1470,7 @@ def cmd_show(tasks: bool, arg, epic=None) -> int:
                 print("에픽 보기를 내지 못했다 — 로드맵이 아직 기본 브랜치에 없다, 전체 지도를 보인다")
             else:
                 print("에픽 보기를 내지 못했다 — 로드맵 검사 불가, 전체 지도를 보인다")
-            print(show_text(v["items"], v["interview"], v["notes"], first_line, shown_error))
+            print(show_text(v["items"], v["interview"], v["notes"], first_line, shown_error, v.get("role_notes", [])))
             return 0
         lines, rc = epic_view(_path, report, epic)
         print("\n".join(lines))
@@ -1455,7 +1482,7 @@ def cmd_show(tasks: bool, arg, epic=None) -> int:
         if err:
             sys.stderr.write(err + "\n")
         return rc
-    print(show_text(v["items"], v["interview"], v["notes"], first_line, shown_error))
+    print(show_text(v["items"], v["interview"], v["notes"], first_line, shown_error, v.get("role_notes", [])))
     return 0
 
 

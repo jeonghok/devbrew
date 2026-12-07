@@ -38,6 +38,8 @@ cp "$T/handbook.keep" "$W/$HB"
 rm "$W/$TM/RULES.md"
 assert_eq "$(run check --roadmap "$RM")" "1" "규칙: 팀 규칙 파일이 없으면 어긋남(1)"
 assert_eq "$(grep -c -F "$TM/RULES.md" "$T/out.txt")" "1" "규칙: 출력에 그 경로가 있다"
+assert_eq "$(run candidates --roadmap "$RM")" "1" "후보: 팀 규칙 파일이 없으면 1 — 후보 없음(0)으로 내지 않는다"
+assert_contains "$(cat "$T/out.txt")" "$TM/RULES.md: 파일이 없다" "후보: 파일이 없다 줄"
 g checkout -q HEAD -- "$TM/RULES.md"
 
 # ③ 레포 설정의 예산

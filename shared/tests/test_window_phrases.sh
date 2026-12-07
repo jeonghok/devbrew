@@ -3,7 +3,8 @@
 #
 # 질문 창 밖의 글을 가리키는 옛 문구가 모델이 읽는 글에 돌아오지 않는다(present-tradeoffs AC3).
 #   부재    — 문구 목록(tools/plain-language/window_phrases.txt)의 문구마다 코퍼스의 어느 파일에도 없다.
-#   양의 짝 — 옛 문구가 있던 자리마다 새 문장이 정확히 있다. 부재만 보면 그 절을 통째로 지워도 통과한다.
+#   양의 짝 — 옛 문구가 있던 자리마다 새 문장이나 그 자리를 가리키는 낱말이 있다. 부재만 보면 그 절을 통째로 지워도 통과한다.
+#            낱말만 남긴 짝의 조건 · 규칙 절은 그 문장 전체를 무는 다른 테스트(plain_gate_templates · review_handoff_order · lowered_gate_wiring · plain_language_block)가 문다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PHRASES="tools/plain-language/window_phrases.txt"
@@ -51,23 +52,23 @@ has() {   # has <파일> <글자>
   if grep -qF -- "$2" "$ROOT/$1"; then ok "양의 짝: $1 에 「${2}」"; else no "양의 짝: $1 에 「${2}」가 없다"; fi
 }
 LEFT='제안 선택지의 설명은 「얻음: <제안 이유> · 내줌:'
-BODY='질문 본문은 엔진의 질문 재료가 낸 「본문」 · 「상태」 · 「덧줄」 · 「전문」 줄을 그대로 싣고'
+BODY='질문 재료가 낸'
 FIN=plugins/spec-distill/skills/context-build/references/finishing.md
-has shared/style/plain-language.md '추천이 있는 질문은 질문 창만 보고 고를 수 있게 쓴다 — 질문 위 글은 안 보일 수 있다.'
-has shared/docreview/references/reviewing-document.md '질문마다 엔진의 질문 재료(`docreview_state.py ask-material`) 한 묶음을 쓴다.'
-has plugins/spec-distill/references/proceed-gate.md '질문 본문에는 결정 하나, 경고 줄 하나, 「전문: <경로>」 한 줄을 둔다.'
+has shared/style/plain-language.md '추천이 있는 질문은 질문 창만 보고'
+has shared/docreview/references/reviewing-document.md '질문마다 엔진의 질문 재료(`docreview_state.py ask-material`) 한 묶음을 쓴다.'  # Ruling: 옛 문장 그대로 — 「한 묶음을 쓴다」 를 다른 테스트가 물지 않는다
+has plugins/spec-distill/references/proceed-gate.md '질문 본문에는 결정 하나, 경고 줄 하나, 「전문: <경로>」 한 줄을 둔다.'  # Ruling: 옛 문장 그대로 — 「질문 본문에는 · 한 줄을 둔다」 를 다른 테스트가 물지 않는다
 has plugins/spec-distill/references/proceed-gate.md "$LEFT"
-has "$FIN" '"신호 셋 — 덩어리 <n> · 파일 영역 <n> · 원문 갈래 <n>. 이 일을 어떻게 진행할까?"'
-has "$FIN" '정본(`proceed-gate.md`)의 본문 규칙대로'
+has "$FIN" '"신호 셋 — 덩어리 <n> · 파일 영역 <n> · 원문 갈래 <n>. 이 일을 어떻게 진행할까?"'  # Ruling: 옛 문장 그대로 — 「덩어리 · 파일 영역 · 어떻게 진행할까」 를 다른 테스트가 물지 않는다
+has "$FIN" '`proceed-gate.md`)의 본문'
 has "$FIN" "$LEFT"
-has plugins/spec-distill/skills/context-build/references/saturation.md '권하는 이유는 그 선택지의 얻음에 담는다'
-has plugins/spec-distill/references/redecompose.md '"다시 나눌 표의 신호 셋 — 덩어리 <n> · 파일 영역 <n> · 원문 갈래 <n>. 어떻게 할까?"'
-has plugins/spec-distill/skills/spec-review/SKILL.md '그 이유는 그 선택지의 얻음에 담는다'
+has plugins/spec-distill/skills/context-build/references/saturation.md '권하는 이유는 그 선택지의 얻음에 담는다'  # Ruling: 옛 문장 그대로 — 「권하는」 을 다른 테스트가 물지 않는다
+has plugins/spec-distill/references/redecompose.md '"다시 나눌 표의 신호 셋 — 덩어리 <n> · 파일 영역 <n> · 원문 갈래 <n>. 어떻게 할까?"'  # Ruling: 옛 문장 그대로 — 「다시 나눌 표의 · 덩어리 · 파일 영역」 을 다른 테스트가 물지 않는다
+has plugins/spec-distill/skills/spec-review/SKILL.md '이유는 그 선택지의 얻음에 담는다'
 has plugins/spec-distill/skills/spec-review/SKILL.md "$BODY"
 has plugins/spec-distill/skills/reviewing-brief/SKILL.md "$BODY"
 has plugins/spec-distill/skills/intent-sync/SKILL.md "$BODY"
 has plugins/spec-distill/skills/intent-sync/SKILL.md "$LEFT"
 has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전부 되올리려면 기타 칸에 「전부」'
-has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전문: <$RV/synth.out 의 경로>'
-has plugins/quality-gates/skills/artifact-critique/SKILL.md '권하는 이유는 「실행」의 얻음에 담는다.'
+has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전문: <$RV/synth.out'
+has plugins/quality-gates/skills/artifact-critique/SKILL.md '권하는 이유는 「실행」의 얻음에 담는다.'  # Ruling: 옛 문장 그대로 — 「권하는 이유는」 을 다른 테스트가 물지 않는다
 finish
