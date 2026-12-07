@@ -805,18 +805,18 @@ class CheckTests(CheckRepo):
         self.assertEqual(rc, 0, out + err)
 
     def test_reviewer_down_quoted_in_findings_is_not_down(self):
-        """지적을 옮겨 적는 소절 안 · 펜스 안의 글자는 리뷰어가 돌지 못했다는 말이 아니다 — 받는다."""
+        """지적을 옮겨 적는 소절 안의 키 꼴 아닌 언급 · 펜스 안의 글자는 리뷰어가 돌지 못했다는 말이 아니다 — 받는다.
+        소절 안이어도 키 꼴 줄은 진짜 보고와 가를 수 없어 받지 않는다(좁은 재리뷰 1 — 옛 기대값은 받음)."""
         valid = "- 리뷰어 원문: %s\n" % self.review
-        text = self.result.read_text(encoding="utf-8")
-        quotes = (("이 PR 이 고침 · 대시 꼴", "### 이 PR 이 고침\n", "- 「- %s:」 줄을 여러 원문으로 쓰게 한다\n"),
-                  ("이 PR 이 고침 · 키 꼴", "### 이 PR 이 고침\n", "- %s: 사용 한도 — 이 글자를 인용한 지적\n"),
-                  ("뒤 에픽이 고침 · 맨 글", "### 뒤 에픽이 고침\n", "%s 를 고친다\n"))
-        for label, head, body in quotes:
+        quotes = (("이 PR 이 고침 · 대시 꼴", "### 이 PR 이 고침\n", "- 「- %s:」 줄을 여러 원문으로 쓰게 한다\n", 0),
+                  ("이 PR 이 고침 · 키 꼴", "### 이 PR 이 고침\n", "- %s: 사용 한도 — 이 글자를 인용한 지적\n", 1),
+                  ("뒤 에픽이 고침 · 맨 글", "### 뒤 에픽이 고침\n", "%s 를 고친다\n", 0))
+        for label, head, body, want in quotes:
             self.write_all(review=valid)
             text = self.result.read_text(encoding="utf-8")
             self.result.write_text(text.replace(head, head + body % M.REVIEWER_DOWN, 1), encoding="utf-8")
             rc, out, err = self.check()
-            self.assertEqual(rc, 0, (label, out + err))
+            self.assertEqual(rc, want, (label, out + err))
         fenced = valid + "```text\n- %s: 사용 한도\n```\n" % M.REVIEWER_DOWN   # 소절 앞이어도 펜스 안은 예시다
         self.write_all(review=fenced)
         rc, out, err = self.check()
@@ -835,10 +835,10 @@ class CheckTests(CheckRepo):
             self.assertTrue(any(ln.startswith("- 통합 리뷰: ") and "받지 않는다" in ln for ln in out.splitlines()), (label, out))
 
     def test_reviewer_down_in_subsection_without_evidence_is_refused(self):
-        """소절 안에 적은 돌지 못함은 거절 사유로 세지 않지만 — 원문 줄이 없으면 근거 없음으로 받지 않는다."""
+        """소절 안의 키 꼴 아닌 언급은 거절 사유로 세지 않지만 — 원문 줄이 없으면 근거 없음으로 받지 않는다."""
         self.write_all(review="")
         text = self.result.read_text(encoding="utf-8")
-        self.result.write_text(text.replace("### 이 PR 이 고침\n", "### 이 PR 이 고침\n- %s: 사용 한도\n" % M.REVIEWER_DOWN, 1),
+        self.result.write_text(text.replace("### 이 PR 이 고침\n", "### 이 PR 이 고침\n- 「%s」 를 고친다\n" % M.REVIEWER_DOWN, 1),
                                encoding="utf-8")
         rc, out, err = self.check()
         self.assertEqual(rc, 1, out + err)
@@ -858,6 +858,85 @@ class CheckTests(CheckRepo):
         rc, out, err = self.check()
         self.assertEqual(rc, 1, out + err)
         self.assertTrue(any("받지 않는다" in ln and "사용 한도" in ln for ln in out.splitlines()), out)
+
+    # 「통합 리뷰어가 돌지 못했다」 판정의 경우 표 — 자리 × 꼴. 리뷰어 원문 줄(파일 있음)은 늘 함께 있다.
+    DOWN_FORMS = (("키 꼴 값 있음", "- {X}: 사용 한도\n"), ("키 꼴 + 공백", "-  {X} : 사용 한도\n"),
+                  ("키 꼴 값 없음", "- {X}: 없음\n"), ("키 꼴 빈 값", "- {X}:\n"),
+                  ("대시 꼴", "- {X} — 사용 한도\n"), ("맨 글", "{X} 를 고친다\n"), ("맨 글 콜론", "{X}: 사용 한도\n"),
+                  ("인용 「」", "- 「- {X}:」 줄을 여러 원문으로 쓰게 한다\n"), ("인용 백틱", "- `{X}` 를 인용한 지적\n"),
+                  ("줄 가운데", "- 리뷰어 하나는 {X}: 사용 한도 라고 적었다\n"))
+    DOWN_KEY_FORMS = ("키 꼴 값 있음", "키 꼴 + 공백")
+    DOWN_NONE_FORMS = ("키 꼴 값 없음", "키 꼴 빈 값")
+
+    def place_in_review(self, where, line):
+        """맞는 결과 파일을 쓰고 `## 통합 리뷰` 절의 `where` 자리에 `line` 을 넣는다."""
+        valid = "- 리뷰어 원문: %s\n" % self.review
+        tail = "### 뒤 에픽이 고침\n- 없음\n"
+        if where == "소절 앞":
+            return self.write_all(review=valid + line)
+        if where == "펜스 안 · 소절 앞":
+            return self.write_all(review=valid + "```text\n" + line + "```\n")
+        if where == "닫히지 않은 펜스 뒤 · 소절 앞":   # 들여 쓴 펜스 — 절 가르기는 펜스로 보지 않아 뒤 절이 살아 있다
+            return self.write_all(review=valid + "  ```text\n" + line)
+        self.write_all(review=valid)
+        text = self.result.read_text(encoding="utf-8")
+        old, new = {"이 PR 이 고침": ("### 이 PR 이 고침\n", "### 이 PR 이 고침\n" + line),
+                    "뒤 에픽이 고침": ("### 뒤 에픽이 고침\n", "### 뒤 에픽이 고침\n" + line),
+                    "절 끝": (tail, tail + line),
+                    "펜스 안 · 소절 안": ("### 이 PR 이 고침\n", "### 이 PR 이 고침\n```text\n" + line + "```\n"),
+                    "닫히지 않은 펜스 뒤 · 절 끝": (tail, tail + "  ```text\n" + line),
+                    "이름 밖 소절": (tail, tail + "### 기타\n" + line)}[where]
+        self.assertEqual(text.count(old), 1)
+        self.result.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+    def assert_down_case(self, where, label, want, mark):
+        line = dict(self.DOWN_FORMS)[label].format(X=M.REVIEWER_DOWN)
+        self.place_in_review(where, line)
+        rc, out, err = self.check()
+        self.assertEqual(rc, want, (where, label, out + err))
+        if want:
+            hits = [ln for ln in out.splitlines() if ln.startswith("- 통합 리뷰: ") and "받지 않는다" in ln and mark in ln]
+            self.assertTrue(hits, (where, label, mark, out))
+        return out
+
+    def test_reviewer_down_key_form_is_refused_anywhere_in_section(self):
+        """키 꼴(`- 통합 리뷰어가 돌지 못했다: <사유>`)은 소절 안 · 절 끝에서도 받지 않고 찾은 자리를 사유 줄에 싣는다."""
+        marks = {"소절 앞": "첫 소절 앞", "이 PR 이 고침": "「### 이 PR 이 고침」", "뒤 에픽이 고침": "「### 뒤 에픽이 고침」",
+                 "절 끝": "「### 뒤 에픽이 고침」", "이름 밖 소절": "「### 기타」"}
+        for where, mark in marks.items():
+            for label in self.DOWN_KEY_FORMS:
+                with self.subTest(where=where, form=label):
+                    out = self.assert_down_case(where, label, 1, mark)
+                    self.assertTrue(any(mark in ln and "사용 한도" in ln for ln in out.splitlines()), out)
+
+    def test_reviewer_down_case_table_by_place_and_form(self):
+        """자리 × 꼴의 칸마다 — 소절 앞은 그 글자면 받지 않고(값 없음 · 빈 값은 받음), 소절 안은 키 꼴 값 있음만 받지 않고,
+        닫힌 펜스 안은 받고, 닫히지 않은 펜스 뒤는 꼴과 상관없이 받지 않는다."""
+        for where in ("소절 앞", "이 PR 이 고침", "뒤 에픽이 고침", "절 끝", "펜스 안 · 소절 앞", "펜스 안 · 소절 안",
+                      "닫히지 않은 펜스 뒤 · 소절 앞", "닫히지 않은 펜스 뒤 · 절 끝"):
+            for label, _ in self.DOWN_FORMS:
+                if where.startswith("닫히지 않은"):
+                    want, mark = 1, "펜스가 닫히지 않았다"
+                elif where.startswith("펜스 안"):
+                    want, mark = 0, ""
+                elif where == "소절 앞":
+                    want, mark = (0 if label in self.DOWN_NONE_FORMS else 1), "첫 소절 앞"
+                else:
+                    want, mark = (1 if label in self.DOWN_KEY_FORMS else 0), "「### "
+                with self.subTest(where=where, form=label):
+                    self.assert_down_case(where, label, want, mark)
+
+    def test_unclosed_fence_in_review_section_is_refused(self):
+        """닫히지 않은 펜스는 그 뒤 줄을 건너뛰는 허가가 아니다 — 그 글자가 없어도 받지 않는다. 닫힌 펜스는 받는다(짝)."""
+        valid = "- 리뷰어 원문: %s\n" % self.review
+        self.write_all(review=valid + "  ```text\n- 다른 말\n")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 통합 리뷰: ") and "펜스가 닫히지 않았다" in ln for ln in out.splitlines()), out)
+        self.write_all(review=valid + "  ```text\n- 다른 말\n  ```\n")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        self.assertNotIn("펜스가 닫히지 않았다", out)
 
     def test_blocked_section_is_a_mismatch(self):
         text = self.result.read_text(encoding="utf-8")

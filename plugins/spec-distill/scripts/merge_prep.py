@@ -22,7 +22,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional
+from typing import Dict, List, NamedTuple, Optional, Tuple
 
 HERE = Path(__file__).resolve().parent
 PLUGIN = HERE.parent
@@ -504,30 +504,53 @@ def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str
 _REVIEW_NUM_RE = re.compile(r"-review-([0-9]+)\.md")
 
 
-def _before_subsections(lines: List[str]) -> List[str]:
-    """절의 첫 `### ` 소절 머리 앞, ``` 펜스 밖 줄 — 소절은 담당자가 리뷰 지적을 옮겨 적는 자리다."""
-    out: List[str] = []
+def _review_places(lines: List[str]):
+    """(자리, 줄) 목록과 펜스가 닫히지 않았는지. ``` 펜스 안 줄은 빼고, 자리는 「첫 소절 앞」 이나 그 줄이 든 `### ` 소절 머리다
+    (펜스 안의 `### ` 줄은 소절 머리가 아니다). 펜스가 열린 채 절이 끝나면 둘째 값이 참이다 — 뒤 줄을 건너뛴 허가가 아니다."""
+    out: List[Tuple[str, str]] = []
+    place = "첫 소절 앞"
     in_fence = False
     for ln in lines:
         if ln.strip().startswith("```"):
             in_fence = not in_fence
         elif not in_fence:
             if ln.startswith("### "):
-                break
-            out.append(ln)
-    return out
+                place = "「%s」" % ln.strip()
+                continue
+            out.append((place, ln))
+    return out, in_fence
+
+
+def _down_reason(place: str, ln: str) -> Optional[str]:
+    """줄이 「리뷰어가 돌지 못했다」 는 보고면 그 사유, 아니면 None.
+    첫 소절 앞은 그 글자가 든 줄이면 어떤 꼴이든 보고다. 소절 안은 키 꼴(`- 통합 리뷰어가 돌지 못했다: <사유>`)만 보고다 —
+    지적을 옮겨 적는 자리라 문장 속 언급 · 인용은 세지 않지만, 키 꼴은 진짜 보고와 가를 수 없어 받지 않는 쪽이다.
+    값이 없음 · 빈 값이면 돌았다는 뜻이다(틀의 「값이 없으면 없음」)."""
+    if REVIEWER_DOWN not in ln:
+        return None
+    if place != "첫 소절 앞":
+        m = _KEY_RE.fullmatch(ln)
+        if not m or m.group(1).strip() != REVIEWER_DOWN:
+            return None
+    why = ln.split(REVIEWER_DOWN, 1)[1].strip(" :—-")
+    return None if why in ("", "없음") else why
 
 
 def check_review(root, roadmap: str, epic: str, pr, sections, bad: List[str]) -> None:
-    """`## 통합 리뷰` — 리뷰어가 돌지 못했다고 적었거나 리뷰어 원문이 없거나 비면 받지 않는다."""
+    """`## 통합 리뷰` — 리뷰어가 돌지 못했다고 적었거나 펜스가 닫히지 않았거나 리뷰어 원문이 없거나 비면 받지 않는다."""
     lines = sections["통합 리뷰"]
     report_dir = result_read_path(root, roadmap, epic, pr).parent   # 링크 낀 보고 폴더는 여기서 Fail(3)
-    down = [ln.split(REVIEWER_DOWN, 1)[1].strip(" :—-") for ln in _before_subsections(lines)
-            if REVIEWER_DOWN in ln]   # 소절 앞 · 펜스 밖이면 어떤 꼴이든 — 소절 안 지적이 인용한 글자는 세지 않는다
-    down = [why for why in down if why not in ("", "없음")]   # 값이 없음 · 빈 값은 돌았다는 뜻이다 — 틀의 「값이 없으면 없음」
+    places, open_fence = _review_places(lines)
+    down = [(place, why) for place, why in ((p, _down_reason(p, ln)) for p, ln in places) if why is not None]
     files = [m.group(2).strip() for m in map(_KEY_RE.fullmatch, unfenced(lines)) if m and m.group(1).strip() == REVIEW_KEYS[0]]
     if down:
-        bad.append("- 통합 리뷰: %s(%s) — 이 결과는 받지 않는다. 담당자를 다시 보낸다" % (REVIEWER_DOWN, down[0] or "사유 없음"))
+        place, why = down[0]
+        where, hint = (place, "") if place == "첫 소절 앞" else (
+            place + " 소절 안", " — 옮겨 적은 지적이면 그 줄을 「- 키: 값」 꼴이 아니게 고쳐 쓴다")
+        bad.append("- 통합 리뷰: %s(%s) — %s에 있다. 이 결과는 받지 않는다. 담당자를 다시 보낸다%s" % (REVIEWER_DOWN, why, where, hint))
+    if open_fence:
+        bad.append("- 통합 리뷰: ``` 펜스가 닫히지 않았다 — 그 뒤 줄을 읽지 않았다. 이 결과는 받지 않는다. 담당자를 다시 보낸다")
+    if down or open_fence:
         return
     if not files:
         bad.append("- 통합 리뷰: 「- %s:」 줄도 「- %s:」 줄도 없다 — 리뷰가 돌았다는 근거가 없다" % (REVIEW_KEYS[0], REVIEWER_DOWN))
