@@ -94,16 +94,19 @@ A 를 골랐다(사용자 승인 D3).
 
 - `repo_defaults._say` 의 머리는 `[<플러그인 이름>]` 이다. 이름은 §설계 Approaches A 대로 한 번 구해 둔다.
 - 등급 모듈은 같은 `_say` 를 쓰므로 함께 맞는다.
-- `codex_profile_name`(runner_common.sh 세 벌)은 등급 모듈의 stderr 를 받아 둔다:
-  - rc 0 → 받아 둔 줄을 그대로 내보낸다(출처를 보인다).
-  - rc 1(적지 않음) → 버린다.
-  - 그 밖 → 받아 둔 줄과 「`codex_profile` 을 읽지 못해 -p 없이 돈다 (<rc>)」 를 낸다.
+- `codex_profile_name`(runner_common.sh 세 벌)은 등급 모듈의 stderr 를 받아 두고, **문제가 있을 때만 한 줄**을 낸다(사용자 결정 D10):
+  - rc 0(적었고 읽음) · rc 1(적지 않음) → 아무것도 내지 않는다. 출처 줄도 버린다.
+  - 그 밖 → 「`[<tag>] codex_profile 을 읽지 못해 -p 없이 돈다 — <사유>`」 한 줄. 사유는 받아 둔 줄에서 머리(`[…] `)를 떼고 이은 것이다(여러 줄이면 ` · ` 로). 받아 둔 줄이 없으면 사유 자리에 rc 를 적는다.
+  - 그래서 사람에게 보일 줄은 모두 `codex_profile` 낱말을 싣는다(§6).
 
 ### §2 사용자 설정 파일 (#416-2 · #416-5)
 
 - **머리말 없음** (#416-2): 사용자 층도 레포 층처럼 `머리말이 없다` 오류를 낸다. 단, **빈 파일**은 「파일 없음」 과 같이 본다(내 판단 — 만들어만 둔 파일에 오류를 내지 않는다). 그 오류는 사용자 층의 다른 오류와 같은 규칙을 탄다 — 등급 키 · `codex_profile` 을 물으면 멈추고, 다른 키를 물으면 경고 줄.
-- **홈 없음** (#416-5): `user_settings_path` 가 홈을 찾지 못하면(`Path.home()` 의 `RuntimeError` · `KeyError`) 「홈 폴더를 찾지 못해 사용자 설정 파일을 읽지 못했다 — `CLAUDE_CONFIG_DIR` 을 정한다」 를 사용자 층 오류로 낸다. 같은 규칙을 탄다.
-- 지휘자 상태(`conductor_status.private_roots`)는 홈을 못 찾으면 홈 항목만 건너뛴다.
+- **홈 없음** (#416-5): `user_settings_path` 가 홈을 찾지 못하면(`Path.home()` 의 `RuntimeError` · `KeyError`) `SettingsError(where="user")` 를 던진다 — 글: 「홈 폴더를 찾지 못해 사용자 설정 파일을 읽지 못했다 — `CLAUDE_CONFIG_DIR` 을 정한다」. `read_user_file` 은 이를 그대로 올리고 `_user_layer` 가 사용자 층 오류로 받는다. 같은 규칙을 탄다.
+- `user_settings_path` 를 부르는 다른 자리도 이 예외를 받는다(이슈 원문 「해결자 · 상태줄」 — 내 판단으로 범위에 넣음 D11):
+  - 상태줄(`plugins/spec-distill/scripts/control_plane.py` 의 `user_settings_stamp`): `SettingsError` 를 잡아 「파일 없음」 과 같은 표지를 돌려준다. 상태줄의 나머지는 정상으로 그린다.
+  - 지휘자 상태(`conductor_status.private_roots`): 홈을 못 찾으면 홈 항목만 건너뛴다.
+  - 빌더는 `git grep user_settings_path` 와 `Path.home` 로 다른 호출자가 없는지 확인한다.
 
 ### §3 출처 라벨 (#416-3)
 
@@ -114,6 +117,7 @@ A 를 골랐다(사용자 승인 D3).
 
 - **중복 제거** (#416-4): 레포 안팎을 가르는 해결 함수를 `repo_defaults` 에 공개 이름으로 하나 두고, `repo_defaults.main` 의 `get` 과 `model_tier` 가 함께 쓴다. `tier_values` 가 내는 `SettingsError` 의 `where` 는 실제 층을 따른다(레포 · 로드맵 오류가 있으면 `repo`, 사용자 층 오류뿐이면 `user`). 동작(값 · rc · 줄)은 바꾸지 않는다.
 - **파서도 rc 3 안으로** (#416-6): 파서 만들기를 rc 3 갈래 안에 넣는다. argparse 의 사용법 오류(`SystemExit(2)`)는 그대로 2 다.
+- **이름을 바로 가져온다** (#416-6 · 7, 내 판단 D9): 등급 모듈이 쓰는 해결자의 이름(`TIER_NAMES` · `CODEX_PROFILE_KEY` · 레포 안팎 해결 함수 · `_say` 등)을 `from repo_defaults import …` 로 불러올 때 가져온다. 이름이 빠진 옛 판 해결자는 `AttributeError` 가 아니라 `ImportError` 가 되어 「다시 설치」 갈래로 간다. 해결자 코드의 오타(`SyntaxError` · `NameError` 등)는 「내부 오류」 갈래다.
 - **싣기 실패의 글** (#416-7 · 9):
   - 해결자 파일이 없거나 이름을 못 가져올 때(`ModuleNotFoundError` · `ImportError`): 「모델 설정을 읽는 파일이 설치본에 없다(<예외>) — 플러그인을 다시 설치하면 고쳐진다」.
   - 그 밖: 「내부 오류로 판정하지 못했다(<예외>) — 이 줄을 그대로 알린다」.
@@ -123,16 +127,18 @@ A 를 골랐다(사용자 승인 D3).
 ### §5 codex 러너 (#417-1 · 3 · 4)
 
 - **문서 비평 러너** (#417-1): `run_artifact_codex_reviewer.sh` 가 `runner_common.sh` 를 싣지 못하면 「`[quality-gates artifact] codex_profile 을 읽지 못해 -p 없이 돈다 (runner_common 없음)`」 을 낸다. 꼴은 다른 러너의 사유 줄과 같다.
-- **없는 프로필** (#417-3): `codex_profile_name` 이 이름을 낸 뒤, codex 설정 폴더(`CODEX_HOME`, 없으면 홈의 `.codex`)에서 아래 **둘 다** 없을 때만 알린다. `-p` 는 그대로 넘긴다.
-  - `<폴더>/<이름>.config.toml` (지금 codex 판의 프로필 자리 — 0.174 실측 `--help`)
-  - `<폴더>/config.toml` 의 `[profiles.<이름>]` 칸 (옛 판)
-  - 알림: 「`[<tag>] codex_profile <이름> 이 codex 설정에 없어 codex 기본 설정으로 돈다 — <폴더>/<이름>.config.toml 을 만든다`」.
-  - 폴더를 정하지 못하면(홈도 `CODEX_HOME` 도 없음) 확인을 건너뛴다.
+- **프로필 자리 확인** (#417-3, 사용자 결정 D8 — 새 자리만 인정): `codex_profile_name` 이 이름을 읽은 뒤 codex 설정 폴더(`CODEX_HOME`, 없으면 홈의 `.codex`)를 본다. 차례대로 첫째로 맞는 갈래 하나만 탄다.
+  1. **옛 칸이 있다** — `<폴더>/config.toml` 에 `[profiles.<이름>]` 칸이나 맨 위 `profile = "<이름>"` 이 있다. 지금 codex(0.174 재현)는 이때 `-p <이름>` 을 거부하고 실행 자체가 실패한다. 그래서 **`-p` 를 빼고**(codex 는 돈다) 알린다: 「`[<tag>] codex_profile <이름> 이 config.toml 의 옛 칸에 있어 -p 없이 돈다 — <폴더>/<이름>.config.toml 로 옮기고 옛 칸을 지운다`」.
+  2. **새 자리 파일이 없다** — `<폴더>/<이름>.config.toml` 이 없다. codex 는 알림 없이 기본 설정으로 돈다(실측 rc 0). **`-p` 는 넘기고** 알린다: 「`[<tag>] codex_profile <이름> 이 codex 설정에 없어 codex 기본 설정으로 돈다 — <폴더>/<이름>.config.toml 을 만든다`」.
+  3. 그 밖 — 알림 없이 `-p` 를 넘긴다.
+  - 옛 codex 판(새 자리를 모르는 판)을 쓰는 사용자는 1 에서 프로필이 빠지지만 알림을 본다 — 받아들인 비용이다(D8).
+  - 폴더를 정하지 못하면(홈도 `CODEX_HOME` 도 없음) 확인을 건너뛰고 `-p` 를 넘긴다.
+  - 옛 칸을 찾는 정밀도(TOML 을 파싱할지 줄 맞춤으로 볼지)는 빌더 몫이다. 이름은 값 검사로 영문 · 숫자 · `-` · `_` 만이라 정규식에 그대로 넣어도 안전하다.
 - **값 검사** (#417-4): `codex_profile` 의 첫 글자는 영문 글자 · 숫자다(`[A-Za-z0-9][A-Za-z0-9_-]{0,63}`). 거절 사유 글에 「첫 글자는 영문 글자 · 숫자」 를 더한다. 모델 라우팅 설계 §3 의 값 검사 문장과 두 README 의 `codex_profile` 행을 함께 고친다.
 
 ### §6 경고를 보이는 지침 (#417-2)
 
-- 러너 stderr 의 `codex_profile` 이 든 줄(§1 · §5 의 세 줄이 모두 이 낱말을 싣는다)을 그대로 사용자에게 보인다는 문장을 둔다:
+- 러너 stderr 의 `codex_profile` 이 든 줄(§1 · §5 의 줄이 모두 이 낱말을 싣고, 정상일 때는 그런 줄이 없다)을 그대로 사용자에게 보인다는 문장을 둔다:
   - `plugins/quality-gates/skills/quality-pipeline/SKILL.md` 의 codex 걸음
   - `plugins/quality-gates/skills/artifact-critique/SKILL.md` 의 codex 걸음
   - `shared/docreview/references/reviewing-document.md` 의 4단계(문서 리뷰 세 자리가 이 정본을 따른다 — 세 SKILL 의 펜스가 이 정본을 가리키는지 빌더가 확인한다)
@@ -149,14 +155,15 @@ A 를 골랐다(사용자 승인 D3).
 | `run-test-selection.sh` 배정 | 공유 준비물을 쓰는 두 파일을 한 폴더에서 함께 배정하면 둘 다 unittest 가 맡는다 · 양성 대조: 되돌리기를 빼면 둘째가 맡지 않음 | 캐시 부수효과 소실을 잡는다 · 준비물 아닌 다른 전역 상태 누수는 못 잡는다 | `plugins/quality-gates/tests/test_run_test_selection.sh` |
 | qg 사본 `team_layout.py check` | rc 3 · 사유 줄 · traceback 없음 · spec-distill 사본은 지금처럼 검사로 간다 | 사본 차이로 인한 죽음을 잡는다 | `plugins/spec-distill/tests/test_team_layout.py` 또는 qg 셸 테스트(빌더 판단) |
 | `repo_defaults.py get` · `model_tier.py` 출력 머리 | qg 링크로 돌리면 `[quality-gates]`, spec-distill 링크면 `[spec-distill]`, 정본 자리면 `[devbrew]` | 박아 둔 이름을 잡는다 | `test_repo_defaults.py` · `test_model_tier.py` |
-| `codex_profile_name` | 적지 않음(rc 1)이면 stderr 가 비었다 · 적었으면 출처 줄 · 깨졌으면 사유 줄 | 새는 줄을 잡는다 | `test_codex_profile_arg.sh` |
+| `codex_profile_name` | 적지 않음 · 적었고 정상이면 stderr 가 비었다 · 깨졌으면 `codex_profile` 과 사유(예: 「머리말이 없다」)가 **한 줄**에 있다 | 새는 줄 · 빠지는 사유를 잡는다 | `test_codex_profile_arg.sh` |
 | 사용자 설정 머리말 없음 · 빈 파일 · 홈 없음 | 등급 키 rc 3 + 사유 · 다른 키는 값 + 경고 · 빈 파일은 오류 없음 | 소리 없는 기본값을 잡는다 | `test_repo_defaults.py` · `test_model_tier.py` |
 | 레포 밖 출처 라벨 | `기본값(git 레포 밖)` | 거짓 라벨을 잡는다 | `test_repo_defaults.py` |
 | 등급 모듈 싣기 실패 (#416-6 · 7 · 10 · 11) | 복사한 설치본 셋 — 해결자 없음 → 「다시 설치」 rc 3 · 이름 빠진 옛 판 해결자 → rc 3 · 해결자가 내부 오류 → 「내부 오류」 rc 3 · 양성 짝: 형제를 다 갖춘 같은 복사본은 rc 1 | 비공개 이름에 묶이지 않는다(복사본의 형제 파일을 바꾼다) | `test_model_tier.py` |
 | 모듈로 불러 쓸 때 (#416-8) | 해결자 실패가 그대로 올라간다 | | `test_model_tier.py` |
 | qg 리뷰어 모델 알림 줄 (#416-12) | 설치가 깨진 복사본에서 알림 줄에 「다시 설치」 사유가 실린다 | | `shared/tests/test_model_tier_sites.sh` |
 | 러너 셋 (#416-13 · #417-1) | 해결자만 뺀 사본 — 양성 짝(같은 사본에 해결자가 있으면 `-p` 가 실린다)과 「다시 설치」 안내가 러너 stderr 까지 온다 · 문서 비평 러너는 runner_common 없음 사유를 낸다 | | `test_codex_profile_arg.sh` |
-| 없는 프로필 | 둘 다 없으면 알림 + `-p` 유지 · 새 자리 파일만 있으면 · 옛 칸만 있으면 알림 없음 | 옛 판 거짓 경고를 잡는다 | `test_codex_profile_arg.sh` |
+| 프로필 자리 | 옛 칸(`[profiles.<이름>]` · `profile = "<이름>"`) 있음 → 알림 + `-p` 없음(새 자리 파일이 함께 있어도) · 새 자리 파일 없음 → 알림 + `-p` 유지 · 새 자리 파일만 → 알림 없음 + `-p` · 다른 이름의 옛 칸 → 영향 없음 | 실행 실패를 부르는 `-p` 를 잡는다 · codex 의 실제 거부는 못 잡는다(가짜 codex) | `test_codex_profile_arg.sh` |
+| 홈 없음 — 상태줄 | `user_settings_stamp` 가 예외 없이 표지를 돌려준다 | | `control_plane` 테스트(빌더가 고른다) |
 | 값 검사 | `-c` · `_x` 거절, `a-b_1` 받음 | | `test_repo_defaults.py` |
 | 지침 문장 (#417-2) | 세 자리에 「`codex_profile` 이 든 줄을 그대로 보인다」 의 뜻 낱말 | 글이 지워지면 잡는다 · 모델이 따르는지는 못 잡는다 | 빌더가 있는 문서 락 파일에 더한다 |
 
@@ -164,18 +171,18 @@ A 를 골랐다(사용자 승인 D3).
 
 - **AC1** — 같은 폴더의 공유 준비물 사용 테스트 둘을 한 번에 배정하면 둘 다 unittest 가 맡는다 (#418-2).
 - **AC2** — qg 사본의 `team_layout.py check` 는 traceback 없이 사유 한 줄과 rc 3 으로 끝난다 (#418-1).
-- **AC3** — 해결자 · 등급 모듈의 출력 머리는 실행한 플러그인 이름이고, `codex_profile` 을 적지 않으면 러너 stderr 에 출처 줄이 없다 (#416-1).
+- **AC3** — 해결자 · 등급 모듈의 출력 머리는 실행한 플러그인 이름이다. `codex_profile_name` 은 정상(적지 않음 · 적었고 읽음)이면 stderr 에 아무것도 내지 않고, 못 읽으면 사유를 실은 한 줄을 낸다 (#416-1 · D10).
 - **AC4** — 머리말 없는 사용자 설정 파일은 등급 키 · `codex_profile` 을 물으면 rc 3 과 사유, 다른 키는 값과 경고. 빈 파일은 오류가 아니다 (#416-2).
 - **AC5** — 레포 밖 기본값의 출처 라벨은 `기본값(git 레포 밖)` 이다 (#416-3).
 - **AC6** — 등급 모듈의 레포 밖 갈래가 해결자의 공개 함수 하나를 쓰고, `tier_values` 예외의 `where` 가 실제 층을 따른다. 기존 테스트의 값 · rc · 줄은 그대로다 (#416-4).
-- **AC7** — 홈도 `CLAUDE_CONFIG_DIR` 도 없으면 해결자는 사용자 층 오류로 알리고 예외로 죽지 않는다. 지휘자 상태의 가리기는 홈 항목만 건너뛴다 (#416-5).
-- **AC8** — 이름이 빠진 옛 판 해결자 옆의 등급 모듈은 rc 3 이다 (#416-6).
+- **AC7** — 홈도 `CLAUDE_CONFIG_DIR` 도 없으면 해결자는 사용자 층 오류로 알리고 예외로 죽지 않는다. 상태줄은 정상 줄을 그리고, 지휘자 상태의 가리기는 홈 항목만 건너뛴다 (#416-5).
+- **AC8** — 이름이 빠진 옛 판 해결자 옆의 등급 모듈은 rc 3 과 「다시 설치」 글을 낸다 (#416-6 · D9).
 - **AC9** — 해결자를 싣지 못할 때의 글은 §4 대로 두 갈래다 (#416-7 · 9).
 - **AC10** — 모듈로 불러 쓸 때 해결자 실패가 올라간다는 테스트가 있다 (#416-8).
 - **AC11** — 테스트 보강 넷(#416-10 · 11 · 12 · 13)이 §테스트할 자리 대로 있고 각각 양성 대조를 가진다.
 - **AC12** — 문서 비평 러너가 runner_common 을 싣지 못하면 사유 줄을 낸다 (#417-1).
 - **AC13** — 세 자리 지침에 러너의 `codex_profile` 줄을 그대로 보인다는 문장이 있다 (#417-2).
-- **AC14** — codex 설정에 프로필이 새 자리 · 옛 칸 어디에도 없으면 알림 한 줄을 내고 `-p` 는 넘긴다. 하나라도 있으면 알림이 없다 (#417-3).
+- **AC14** — `config.toml` 에 그 이름의 옛 칸이 있으면 알림과 함께 `-p` 를 빼고, 새 자리 파일이 없으면 알림과 함께 `-p` 를 넘기고, 새 자리 파일만 있으면 알림 없이 `-p` 를 넘긴다 (#417-3 · D8).
 - **AC15** — `-` 로 시작하는 `codex_profile` 은 거절된다. 설계 §3 · 두 README 의 값 설명이 첫 글자 규칙을 싣는다 (#417-4).
 - **AC16** — 두 PR 모두 qg · spec-distill 판을 올리고 `CHANGELOG.md` 에 적는다.
 
@@ -186,7 +193,7 @@ A 를 골랐다(사용자 승인 D3).
   - `shared/settings/repo_defaults.py` · `shared/settings/model_tier.py`
   - `shared/codex/runner_common.sh` + 두 플러그인 사본
   - `plugins/quality-gates/scripts/run_artifact_codex_reviewer.sh`
-  - `plugins/spec-distill/scripts/conductor_status.py`
+  - `plugins/spec-distill/scripts/conductor_status.py` · `plugins/spec-distill/scripts/control_plane.py`
   - 지침 세 자리(§6)
   - `docs/superpowers/specs/2026-12-06-model-routing-design.md` §3 · 두 README
   - 테스트(§테스트할 자리) · 두 `plugin.json` · 두 `CHANGELOG.md`
@@ -210,4 +217,7 @@ A 를 골랐다(사용자 승인 D3).
 | D5 | §2 의 빈 사용자 설정 파일은 오류가 아니다 | 내 판단 |
 | D6 | #418-1 은 사유 줄 + rc 3 | 내 판단 |
 | D7 | #418-2 는 어댑터의 `sys.modules` 되돌리기 | 내 판단(재현으로 원인 확정) |
-| D8 | #417-3 은 새 자리 · 옛 칸 둘 다 볼 때만 알림, `-p` 유지 | 사용자 승인(D1 의 적용으로 제시) |
+| D8 | #417-3 은 새 자리만 인정 — 옛 칸이 있으면 알리고 `-p` 를 뺀다, 새 자리 파일이 없으면 알리고 `-p` 를 넘긴다. (처음 제시한 「둘 다 없을 때만 알림」 은 빌더 점검이 codex 0.174 의 옛 칸 거부를 찾아 다시 물었다) | 사용자 (2026-12-07) |
+| D9 | 등급 모듈은 해결자의 이름을 불러올 때 가져온다 — 옛 판은 「다시 설치」, 오타는 「내부 오류」 | 내 판단 |
+| D10 | 러너는 문제가 있을 때만 사유를 실은 한 줄을 내고, 정상일 때는 출처 줄도 내지 않는다 | 사용자 (2026-12-07) |
+| D11 | 홈 없음은 상태줄(`control_plane.py`)까지 범위에 넣는다 — 이슈 원문이 「해결자 · 상태줄」 | 내 판단 |
