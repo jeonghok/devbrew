@@ -598,6 +598,37 @@ class OtherSessions(SeededRepo):   # 설계 §2.2 · AC14 — 표지 세션 이�
                                        "(bbbbbbbb · cccccccc / %s, %s)" % (self.shown(spec), self.shown(plan))])
         self.assertEqual(self.shown(plan), "계획 검토 E1@%s" % self.c2[:8])
 
+    def test_note_counts_sessions_and_lines_apart(self):   # n = 기록이 없는 세션 수 · m = 닿는 승인 줄 수
+        spec, plan = self.approve(self.tip), self.approve(self.tip, H.KIND_PLAN, 1)
+        box = H.Sessions(lambda: [H.Holder(S2, None), H.Holder(S, self.at(1800))])
+        for raw in (spec, plan):
+            self.assertEqual(H.match(H.Scope(self.git, TEAM, JOB, self.tip, (spec, plan), True, box), raw).verdict, H.PASS)
+        self.assertEqual(box.notes(), [MISSING_HEAD + "세션 1개 · 닿는 승인 줄 2개 — 그 줄을 다시 승인받으면 그친다"
+                                       "(bbbbbbbb / %s, %s)" % (self.shown(spec), self.shown(plan))])
+        got, box = self.scoped(spec, [H.Holder(S2, None), H.Holder(S3, None), H.Holder(S, self.at(1800))])
+        self.assertEqual((got.verdict, box.notes()), (H.PASS, [MISSING_HEAD + "세션 2개 · 닿는 승인 줄 1개 — 그 줄을 다시 승인받으면 그친다"
+                                                               "(bbbbbbbb · cccccccc / %s)" % self.shown(spec)]))
+
+    def test_ended_session_with_a_record_is_still_read(self):   # 끝난 세션 규칙은 알림에만 — 기록이 있으면 모두 읽는다
+        real = self.approve(self.tip)
+        self.back(S2, real, 600)                                           # 표지를 넘긴 뒤에도 살아 있던 S2 가 물렸다
+        got, box = self.scoped(real, [H.Holder(S2, self.at(-7200)), H.Holder(S, self.at(-3600))])
+        self.assertEqual((got.verdict, H.LATER_ANSWER in got.why, box.notes()), (H.MISMATCH, True, []))
+
+    def test_time_reference_is_the_line_answer_not_the_last_in_its_file(self):
+        real = self.approve(self.tip)
+        self.unrelated(S, 3600)                                            # 승인 뒤에도 줄의 세션이 다른 질문을 이어 띄웠다
+        self.back(S2, real, 600)                                           # 그 사이 S2 의 「수정 필요」
+        got, box = self.scoped(real, [H.Holder(S, self.at(-3600)), H.Holder(S2, self.at(300))])
+        self.assertEqual((got.verdict, H.LATER_ANSWER in got.why), (H.MISMATCH, True))
+
+    def test_every_later_answer_of_another_session_counts(self):
+        real = self.approve(self.tip)
+        self.back(S2, real, 600, "승인 — 계획 담당자에게 (권장)")          # 같은 라벨로 한 번 답한 뒤
+        self.back(S2, real, 1200)                                          # 같은 세션에서 「수정 필요」
+        got, box = self.scoped(real, [H.Holder(S, self.at(-3600)), H.Holder(S2, self.at(300))])
+        self.assertEqual((got.verdict, H.LATER_ANSWER in got.why), (H.MISMATCH, True))
+
     def test_ended_sessions_leave_the_note(self):
         real = self.approve(self.tip)                                      # 줄의 답 = at(0)
         notes = lambda hs: self.scoped(real, hs)[1].notes()
