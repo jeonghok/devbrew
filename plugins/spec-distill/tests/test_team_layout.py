@@ -165,6 +165,29 @@ class CheckFromEachPlugin(unittest.TestCase):   # #418-1 — qg 사본에는 tea
         r = self._run("spec-distill")
         self.assertNotIn("check 명령이 없다", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
+    def _run_stub(self, stub_body):
+        import shutil
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            scripts = Path(tmp) / "scripts"
+            scripts.mkdir()
+            shutil.copy(REPO / "shared" / "settings" / "team_layout.py", scripts / "team_layout.py")
+            (scripts / "team_check.py").write_text(stub_body, encoding="utf-8")
+            return subprocess.run([sys.executable, str(scripts / "team_layout.py"), "check", "--roadmap", "x.md"],
+                                  cwd=tmp, capture_output=True, text=True, encoding="utf-8")
+
+    def test_other_import_errors_propagate(self):
+        r = self._run_stub("import nonexistent_dep_xyz\n")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ModuleNotFoundError", r.stderr)
+        self.assertIn("nonexistent_dep_xyz", r.stderr)
+        self.assertNotIn("check 명령이 없다", r.stderr)
+
+    def test_present_team_check_runs(self):   # 양성 대조
+        r = self._run_stub("def run(argv):\n    return 0\n")
+        self.assertEqual(r.returncode, 0)
+        self.assertNotIn("check 명령이 없다", r.stderr)
 
 
 if __name__ == "__main__":
