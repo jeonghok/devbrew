@@ -2441,6 +2441,41 @@ class TeamRecords(Repo):   # R1 AC16
         self.assertEqual(rc, 0, out)
         self.assertNotEqual(intent.read_bytes(), before)
 
+    def test_record_human_self_check_gets_the_whole_scope(self):   # a12.7b — 쓰기 전 자가 검사가 받는 Scope: 과제 · 끝 · 이미 있는 줄 · 이력 · 쓰려던 줄
+        from unittest import mock
+        intent, args = self._human_state()
+        seen = []
+
+        def spy(scope, raw):
+            seen.append((scope, raw))
+            return L.HL.Verdict(L.HL.PASS, "x", None, "")
+        existing = "- 결정 · 2026-11-19 · 앞에 있던 줄"
+        with mock.patch.object(L.HL, "match", side_effect=spy), \
+                mock.patch.object(L, "_job_lines", return_value=([existing], [])):
+            rc, out = self.cli(*args)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(len(seen), 1, seen)
+        scope, raw = seen[0]
+        self.assertEqual(scope.job, "E1")
+        self.assertEqual(scope.tip, "t" * 40)
+        self.assertEqual(scope.lines, (existing,))
+        self.assertIsNotNone(scope.sessions)
+        self.assertTrue(raw.startswith("- spec 승인 · 2026-11-20 · 「승인 — 계획 담당자에게」"), raw)
+        self.assertIn(raw, intent.read_text(encoding="utf-8"))   # 판정에 건 줄이 곧 쓴 줄이다
+
+    def test_human_commands_refuse_a_roadmap_the_team_layout_rejects(self):   # a12.7c — team 형식 머리말이지만 team_from_roadmap 이 거절하는 자리
+        rd = repo_defaults.resolve(str(self.w))["values"]["roadmaps_dir"]
+        try:
+            TL.team_from_roadmap(rd, RM)
+            self.fail("이 자리는 team_from_roadmap 이 거절해야 한다: %s" % RM)
+        except ValueError as exc:
+            reason = str(exc)
+        (self.w / RM).write_text("---\ntype: roadmap\nsource_brief: b.md\nlayout: team\n---\n\n# tq\n", encoding="utf-8")
+        rc, out = self.cli("ask-head", "--human", "spec 승인", "--roadmap", RM, "--job", "E1")
+        self.assertEqual(rc, 2, out)
+        self.assertIn(reason, out)
+        self.assertNotIn("team 형식 로드맵이 아니다", out)   # 옛 형식 거절과 다른 길이다
+
     def test_plan_and_retry_names_round_trip(self):   # 걸음 건너뜀의 관문 이름 ↔ 묶음 차례
         self.assertEqual(L._retry_of(L.HL.retry_name(2, 3)), (2, 3))
         self.assertEqual(L._retry_of(L.HL.retry_name(None, 3)), (None, 3))

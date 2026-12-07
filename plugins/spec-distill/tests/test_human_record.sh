@@ -316,10 +316,15 @@ assert_contains "$(out)" "확인 못 함" "AC6: 표지 없음 — 확인 못 함
 assert_contains "$(out)" "지휘 표지가 없다(먼저 claim)" "AC6: 표지 없음 — 사유는 표지가 없다는 것"
 claim || no "표지를 다시 쥐지 못했다"
 mkdir -p "$T/none"
-assert_eq "$(export CLAUDE_CONFIG_DIR="$T/none"; led record --human "계획 검토" --roadmap "$RM" --job E1 --plan 1)" "3" "AC6: 세션 기록 파일을 찾지 못하면 3"
+assert_eq "$(export CLAUDE_CONFIG_DIR="$T/none"; led record --human "계획 검토" --roadmap "$RM" --job E1 --plan 1)" "3" "AC6: 세션 기록 폴더가 없다 — 3"
 assert_contains "$(out)" "확인 못 함" "AC6: 기록 없음 — 확인 못 함"
 assert_contains "$(out)" "human_gate: 끔" "AC6: 기록 없음 — 끄는 길"
 case "$(out)" in "[spec-distill] 확인 못 함 — "*"human_gate: 끔 으로 연다") ok "AC6: 기록 없음 — 글이 확인 못 함으로 시작해 끄는 길로 끝난다(K22)" ;; *) no "AC6: 기록 없음 — 글의 처음과 끝이 어긋난다 — $(out)" ;; esac
+assert_contains "$(out)" "세션 기록 폴더가 없다" "a12.7a: 폴더가 없으면 사유가 폴더가 없다는 것"
+mkdir -p "$T/emptyproj/projects/fixture"
+assert_eq "$(export CLAUDE_CONFIG_DIR="$T/emptyproj"; led record --human "계획 검토" --roadmap "$RM" --job E1 --plan 1)" "3" "a12.7a: 폴더는 있고 세션 기록 파일이 없으면 3"
+assert_contains "$(out)" "세션 기록 파일을 찾지 못했다" "a12.7a: 폴더는 있고 파일이 없다 — 사유가 파일을 찾지 못했다는 것"
+assert_contains "$(out)" "확인 못 함" "a12.7a: 파일 없음 — 확인 못 함"
 
 # 34 — human_gate: 끔 이면 글로 적는다(AC20). 되돌리면 다시 막는다(양성 대조)
 g add -- "$E1/INTENT.md" && g commit -qm "결정 줄"
@@ -372,6 +377,26 @@ case "$(stale_why)" in "    사유: feature/tm-e1b 끝에서: "*) ok "K12: 사�
 g revert --no-edit HEAD > /dev/null && push_br feature/tm-e1b
 hdesign "본문 하나" "미룬 것 둘" && g commit -qm "E1 설계 미룸 고침(둘째 브랜치)" && push_br feature/tm-e1b
 assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "K12: 둘째 브랜치 끝에서 미룸 절만 고치면 human-check 0"
+# a12.5a — 두 브랜치 끝 모두 설계 본문을 고쳐 낡았다 → 사유 앞에 블록 `브랜치:` 의 첫 브랜치 끝(차례를 뒤집으면 둘째가 앞선다)
+g checkout -q feature/tm-e1 && hdesign "본문 첫째 고침" "미룬 것 하나" && g commit -qm "E1 설계 본문 고침(첫째 브랜치)" && push_br feature/tm-e1
+g checkout -q feature/tm-e1b && hdesign "본문 둘째 고침" "미룬 것 둘" && g commit -qm "E1 설계 본문 고침(둘째 브랜치)" && push_br feature/tm-e1b
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "1" "a12.5a: 두 브랜치 끝 모두 낡으면 human-check 1"
+assert_contains "$(out)" "낡음 — - spec 승인" "a12.5a: 낡음"
+case "$(stale_why)" in "    사유: feature/tm-e1 끝에서: "*) ok "a12.5a: 사유가 첫 브랜치 끝(feature/tm-e1)을 앞에 단다" ;; *) no "a12.5a: 사유가 첫 브랜치 끝을 앞에 달지 않았다 — $(stale_why)" ;; esac
+case "$(stale_why)" in *"feature/tm-e1b 끝에서"*) no "a12.5a: 둘째 브랜치 끝은 사유에 오르지 않는다 — $(stale_why)" ;; *) ok "a12.5a: 둘째 브랜치 끝은 사유에 오르지 않는다" ;; esac
+use_repo "$T0"
+
+# a12.5b — 과제 브랜치가 모두 머지된 뒤 → 기본 브랜치에서 판정해 지난다(사유 앞에 브랜치 이름이 없다). 새 레포에서
+repo_copy "$T0/m" new && ok "m: 새 팀 레포를 세웠다" || { no "m: 새 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; use_repo "$T0"; finish; exit 1; }
+g checkout -q -b feature/tm-e1 main
+hdesign "본문 하나" "미룬 것 하나" && g commit -qm "E1 설계" && push_br feature/tm-e1
+approved "spec 승인" E1 && push_br feature/tm-e1 || no "a12.5b: 준비 — spec 승인 줄을 적지 못했다"
+g checkout -q -b feature/tm-e1b feature/tm-e1 && push_br feature/tm-e1b
+g checkout -q main && g merge -q --no-ff --no-edit feature/tm-e1 && g merge -q --no-ff --no-edit feature/tm-e1b && push_main || no "a12.5b: 준비 — 두 브랜치를 머지하지 못했다"
+printf 'x\n' > "$W/after-merge.txt" && g add -- after-merge.txt && g commit -qm "머지 뒤 기본 브랜치" && push_main
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "a12.5b: 과제 브랜치가 모두 머지됐으면 기본 브랜치에서 판정해 0"
+assert_contains "$(out)" "지남 — - spec 승인" "a12.5b: 지남"
+case "$(out)" in *"끝에서:"*) no "a12.5b: 머지된 뒤에는 사유 앞에 브랜치 끝 이름이 없다 — $(out)" ;; *) ok "a12.5b: 사유 앞에 브랜치 이름이 없다" ;; esac
 use_repo "$T0"
 
 # d1 · d2 — 새 레포에서(14b 의 「수정 필요」 답이 이 레포의 E1 머리에 닿지 않게). 지역 날짜 · 갈라진 형제 브랜치(K9 · K12 미룸)
