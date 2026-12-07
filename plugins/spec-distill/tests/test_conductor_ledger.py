@@ -286,6 +286,31 @@ class RetiredApproval(Repo):
 
 
 class MarkerWrites(Repo):
+    def holders(self):
+        return [(r["세션"], r["잡은 때"]) for r in L.load(self.w, RM)[cs.HOLDERS]]
+
+    def test_claim_and_takeover_note_holders(self):
+        stamp = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} [+-][0-9]{4}")
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        self.assertEqual(self.cli("release", "--roadmap", RM, "--session", SID)[0], 0)
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", OTHER)[0], 0)
+        self.assertEqual(self.cli("takeover", "--roadmap", RM, "--session", SID)[0], 0)
+        rows = self.holders()
+        self.assertEqual([s for s, _w in rows], [OTHER, SID])
+        for _s, when in rows:
+            self.assertTrue(stamp.fullmatch(when), when)
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID), (0, "held\n"))   # 쥔 채로 — 이력은 그대로
+        self.assertEqual(self.holders(), rows)
+
+    def test_held_claim_adds_a_missing_holder(self):   # 이 고침 전에 표지를 잡은 세션
+        cs.acquire(L.mdir_for_write(self.w, RM), SID)   # 표지 파일만 — 기계 상태에는 이력이 없다
+        os.utime(str(L.mpath(self.w, RM).parent / cs.MARKER), (1_700_000_000, 1_700_000_000))
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID), (0, "held\n"))
+        (who, when), = self.holders()
+        self.assertEqual(who, SID)
+        import datetime
+        self.assertEqual(datetime.datetime.strptime(when, "%Y-%m-%d %H:%M %z").timestamp(), 1_700_000_000 // 60 * 60)
+
     def test_other_cannot_add(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
         rc, out = self.cli("add", "--roadmap", RM, "--session", OTHER, "--section", "자원",

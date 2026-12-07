@@ -829,17 +829,23 @@ def c_roadmaps(root, a) -> int:
     return 0
 
 
-def _check_state(root, a):
-    """표지를 새로 쥐거나 넘겨받은 뒤 기계 상태를 읽어 검사하고 같은 내용을 다시 쓴다 — 깨졌거나 옛 판 줄이면 쓰지 않고 rc 3."""
-    update(root, a.roadmap, a.session, lambda d: None)
+def _note_holder(root, a, when) -> None:
+    update(root, a.roadmap, a.session, lambda d: cs.note_holder(d, a.session, when))
+
+
+def _now_stamp() -> str:
+    return datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %z")
 
 
 def c_claim(root, a) -> int:
     a.session = session_or_fail(a.session)
-    got = cs.acquire(mdir_for_write(root, a.roadmap), a.session)
+    mdir = mdir_for_write(root, a.roadmap)
+    got = cs.acquire(mdir, a.session)
     if got in ("acquired", "held"):
         if got == "acquired":
-            _check_state(root, a)
+            _note_holder(root, a, _now_stamp())
+        elif not any(r["세션"] == a.session for r in load(root, a.roadmap).get(cs.HOLDERS, [])):
+            _note_holder(root, a, cs.marker_stamp(mdir))   # 이력을 쌓기 전에 표지를 잡은 세션
         print(got)
         return 0
     print("다른 세션(%s)이 이 로드맵을 지휘하고 있다 — 이 세션은 읽기 전용으로 보인다. 넘겨받을지는 사용자가 정한다(takeover)" % got)
@@ -849,7 +855,7 @@ def c_claim(root, a) -> int:
 def c_takeover(root, a) -> int:
     a.session = session_or_fail(a.session)
     prev = cs.takeover(mdir_for_write(root, a.roadmap), a.session)
-    _check_state(root, a)
+    _note_holder(root, a, _now_stamp())
     print("표지를 넘겨받았다 — 이전 주인: %s" % (prev or "없음"))
     return 0
 
