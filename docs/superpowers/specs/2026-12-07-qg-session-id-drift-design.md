@@ -69,11 +69,15 @@
 - 판 올림: quality-gates `19.1.0` → `19.1.1`. `CHANGELOG.md` 에 적는다.
 - `tests/test_qg_critique_routing.sh` 의 P2 호출 모양 단언(`setup-qg.sh" --ensure $ARGUMENTS`)을 새 모양으로 바꾼다. critique 가 첫 인자가 아니라는 단언의 뜻은 그대로다.
 
-### 확인
+## 테스트할 자리
 
-- setup: 환경 변수와 다른 `--session-id` 를 주면 exit 1, 폴더를 쓰지 않으며, 출력 끝에 `이 세션의 id: <환경 변수 값>` 이 있다(`tests/test_setup_qg.sh`).
-- 게시 펜스: 실행 블록이 둘인 `result.md` 에서는 sink 가 불리지 않고, 게시 절에 위 줄이 남는다. 하나일 때와 e2e 기록에 `## 판정` 줄만 더 있을 때(M2)는 지금처럼 게시한다(`tests/test_publish_pipeline_wiring.sh`).
-- 새 확인은 `docs/testing.md` 「망가뜨려 보기」 대로 실패를 한 번 본다.
+| 자리 | 확인할 동작 | 잡는 것 · 못 잡는 것 | 테스트 파일 |
+|---|---|---|---|
+| `setup-qg.sh` 명령줄 · 종료 코드 · stderr | 환경 변수와 다른 `--session-id` 면 exit 1 · 아무것도 쓰지 않음 · stderr 한 줄 끝이 `이 세션의 id: <환경 변수 값>` | 거부 글에서 id 가 빠지거나 틀린 값을 알리는 것을 잡는다 · 모델이 그 값을 읽고 다시 도는지는 못 잡는다 | `tests/test_entry_safety_e1_e6.sh` |
+| SKILL P2 펜스 글 | setup 호출 둘 다 `--session-id "<session-id>"` 를 넘기고, critique 인자는 여전히 exit 2 로 안내된다 | P2 가 id 를 넘기지 않게 되돌린 것을 잡는다 · 다시 도는 규칙을 모델이 따르는지는 못 잡는다(리뷰 몫) | `tests/test_qg_critique_routing.sh` |
+| 게시 펜스(잘라서 bash · zsh 로 실행) | 실행 블록이 둘이면 sink 를 부르지 않고 게시 절에 막은 줄을 남긴다 · 하나일 때와 M2(e2e 기록 속 `## 판정`)는 게시한다 | 쌓인 판정으로 게시하는 것과, 정상 실행을 막는 과잉 방어를 함께 잡는다 · 실행 블록 꼴을 흉내 낸 e2e 기록은 막히는 쪽으로 둔다 | `tests/test_publish_pipeline_wiring.sh` |
+
+새 확인은 `docs/testing.md` 「망가뜨려 보기」 대로 실패를 한 번 본다.
 
 ## 구현자 몫
 
