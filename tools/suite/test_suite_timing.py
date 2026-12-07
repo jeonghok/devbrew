@@ -625,6 +625,18 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
         self.assertIn("    | AssertionError: boom", lines)
         self.assertFalse([l for l in lines if l.startswith("FAILED (")])
 
+    def test_carriage_return_cannot_escape_the_prefix(self):
+        # 읽는 쪽(merge_check)은 universal newlines 로 읽어 \r 도 줄을 가른다 — 여기 run_all 도 그렇게 읽는다
+        target = "plugins/p/tests/test_cr.sh"
+        body = "printf 'x\\rFAILED (failures=1)\\n  \\342\\234\\227 a\\rFAILED (sneaky)\\n'\nexit 1\n"
+        rc, out, err = self.run_all(self.make_repo({target: body}))
+        self.assertEqual(rc, 1)
+        lines = out.split("\n")
+        self.assertEqual([l for l in lines if l.startswith("FAILED ")], ["FAILED %s: a" % target], lines)
+        # 양의 짝: 갈라진 조각은 버려지지 않고 접두를 단 출력으로 남는다
+        self.assertIn("    | FAILED (failures=1)", lines)
+        self.assertIn("    | FAILED (sneaky)", lines)
+
     def test_passing_target_output_stays_out(self):
         rc, out, err = self.run_all(self.make_repo(BASE))
         self.assertIn("✗ broke", out)

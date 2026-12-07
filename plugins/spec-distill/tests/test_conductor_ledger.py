@@ -30,7 +30,7 @@ import suite_lock  # noqa: E402
 import team_files as TF  # noqa: E402
 import team_layout as TL  # noqa: E402
 import test_leader_seat as TLS  # noqa: E402
-from conductor_branch_fixture import BETA, copy_repo  # noqa: E402
+from conductor_branch_fixture import BETA, copy_repo, init_bare  # noqa: E402
 import leader_seat as LS  # noqa: E402
 
 SID, OTHER = "session-aaaa1111", "session-bbbb2222"
@@ -72,7 +72,7 @@ class Repo(unittest.TestCase):
         cls._tpl = Path(tempfile.mkdtemp())
         cls.addClassCleanup(shutil.rmtree, str(cls._tpl), True)
         o, w = cls._tpl / "o.git", cls._tpl / "w"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "trunk", str(o)], env=ENV, check=True)
+        init_bare(o)
         subprocess.run(["git", "clone", "-q", str(o), str(w)], env=ENV, capture_output=True, check=True)
         sh(w, "checkout", "-q", "-B", "trunk")
         (w / "plan/rm").mkdir(parents=True)

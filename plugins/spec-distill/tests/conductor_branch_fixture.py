@@ -30,6 +30,14 @@ ENV = dict(os.environ, **GIT_ENV)
 STATE_DIR = ".claude/"   # 상태 루트(표지 · 기계 상태)가 사는 폴더 — 임시 레포가 커밋하지 않게 무시 목록에 넣는다
 
 
+def init_bare(path: Path) -> None:
+    """원격 흉내(bare, 기본 브랜치 trunk)를 만든다. 배경 정리는 그 레포 자신의 설정으로도 끈다 — file:// 원격에 push 하면
+    git 이 GIT_CONFIG_COUNT 를 지운 채 받는 쪽(receive-pack)을 띄워 GIT_ENV 가 닿지 않는다(#413). 사본(copy_repo)도 설정을 싣는다."""
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "trunk", str(path)], env=ENV, check=True)
+    for key, value in (("maintenance.auto", "false"), ("gc.auto", "0")):
+        subprocess.run(["git", "config", key, value], cwd=str(path), env=ENV, check=True)
+
+
 def rm(name: str) -> str:
     return ROADMAPS + name + "/roadmap.md"
 
@@ -56,7 +64,7 @@ class StateRepo(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.t = Path(tempfile.mkdtemp())
         self.o, self.w = self.t / "o.git", self.t / "w"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "trunk", str(self.o)], env=ENV, check=True)
+        init_bare(self.o)
         self.w = self.clone("w")
         self.g("checkout", "-q", "-B", "trunk")
         self.put({rm(ALPHA): roadmap_text("알파 — 로드맵", self.ALPHA_BLOCKS),

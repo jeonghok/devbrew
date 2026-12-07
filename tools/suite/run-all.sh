@@ -74,6 +74,9 @@ py_notes() {
 # emit <대상> <rc> <출력> <이름을 뽑는 sed -E 식>  — 이름 줄을 FAILED 로 내고, 없는데 rc≠0 이면 rc 줄을 낸다.
 emit() {
   local target="$1" rc="$2" out="$3" expr="$4" names
+  # 읽는 쪽(merge_check)은 universal newlines 로 읽어 \r 도 줄을 가른다 — 같은 자리에서 미리 갈라야
+  # 접두가 갈라진 조각마다 붙는다(\r\n 은 한 줄바꿈). 이름 뽑기도 갈라진 줄로 한다.
+  out="$(printf '%s\n' "$out" | LC_ALL=C awk '{ sub(/\r$/, ""); gsub(/\r/, "\n"); print }')"
   names="$(printf '%s\n' "$out" | sed -nE "$expr")"
   if [ -n "$names" ]; then
     printf '%s\n' "$names" | LC_ALL=C sort | sed "s|^|FAILED $target: |"

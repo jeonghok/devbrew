@@ -18,7 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, StateRepoCopy, copy_repo, rm  # noqa: E402
+from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, StateRepoCopy, copy_repo, init_bare, rm  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_state as cs  # noqa: E402
 from state_path import state_root  # noqa: E402
@@ -78,7 +78,7 @@ class Fixture(StateRepoCopy):
         for other in (b / "o.git", tpl / "o.git", self._tpl / "o.git"):
             self.assertEqual(self.g("rev-parse", "--verify", "-q", "refs/heads/only-a", repo=other, check=False), "", other)
         p, q = self.t / "p", self.t / "q"                                       # 경로 꼴 원격
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "trunk", str(p / "o.git")], env=ENV, check=True)
+        init_bare(p / "o.git")
         subprocess.run(["git", "clone", "-q", str(p / "o.git"), str(p / "w")], env=ENV, capture_output=True, check=True)
         copy_repo(p, q)
         self.assertEqual(self.g("remote", "get-url", "origin", repo=q / "w"), str(q / "o.git"))
@@ -1517,8 +1517,29 @@ class NoBackgroundMaintenance(StateRepo):   # #413 — fetch · push 뒤 git 이
                        check=True, capture_output=True)
         return '"maintenance"' in trace.read_text(encoding="utf-8")
 
+    def push_traced(self, remote):
+        """self.w 에서 커밋 하나를 remote 로 push 하고, 받는 쪽(receive-pack)까지 담긴 trace 에 정리가 떴는지."""
+        n = len(list(self.t.iterdir()))
+        (self.w / ("p%d.txt" % n)).write_text(str(n), encoding="utf-8")
+        self.g("add", "p%d.txt" % n)
+        self.g("commit", "-qm", "p%d" % n)
+        trace = self.t / ("trace-push-%d" % n)
+        # file:// 원격은 git 이 GIT_CONFIG_COUNT 를 지운 채 receive-pack 을 띄운다 — 받는 쪽은 그 레포 자신의 설정만 본다
+        subprocess.run(["git", "push", "-q", "file://%s" % remote, "HEAD:refs/heads/p%d" % n], cwd=str(self.w),
+                       env=dict(ENV, GIT_TRACE2_EVENT=str(trace)), check=True, capture_output=True)
+        return '"maintenance"' in trace.read_text(encoding="utf-8")
+
     def test_fixture_env_runs_no_maintenance_after_fetch(self):
         self.assertFalse(self.fetch_traced(ENV))
+
+    def test_fixture_remote_runs_no_maintenance_after_push(self):
+        self.assertFalse(self.push_traced(self.o))
+
+    def test_plain_remote_runs_maintenance_after_push(self):   # 양성 짝 — 받는 쪽 정리도 trace 에 잡힌다
+        plain = self.t / "plain.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(plain)], env=ENV, check=True)
+        self.g("config", "maintenance.autoDetach", "false", repo=plain)   # 앞에서 돌려 테스트 레포 지움과 겹치지 않게
+        self.assertTrue(self.push_traced(plain))
 
     def test_without_the_fixture_keys_maintenance_runs(self):   # 양성 짝 — 계측기가 산다
         bare = {k: v for k, v in ENV.items() if not k.startswith("GIT_CONFIG_") or k in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")}

@@ -100,6 +100,40 @@ out="$(mc --branch feature/ut)"; rc=$?
 assert_eq "$rc" "1" "unittest: 새 실패 → rc 1"
 assert_contains "$out" "test_a" "unittest: 새 실패 이름"
 assert_eq "$(headline "$out" feature/ut "과 기본 브랜치 사본을 돌렸다")" "1" "탐지 경로: 머리 줄 꼬리는 두 사본을 돌렸다 그대로다"
+assert_eq "$(fo_lines "$out" "합친 사본")" "1" "unittest: 합친 사본만 빨가면 합친 사본의 실패 출력 줄이 하나다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "0" "unittest: 합친 사본만 빨가면 기본 브랜치 사본의 실패 출력 줄은 없다"
+assert_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "AssertionError" "unittest: 합친 사본 파일에 그 단위의 traceback 이 있다"
+
+# 2b — unittest: 빨갛던 테스트가 초록이 된다(고쳐짐만) — 기본 브랜치 사본의 출력만 남는다
+mkrepo uf; put tests/__init__.py ''
+put tests/test_y.py $'import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1, 2)'
+push_base
+put tests/test_y.py $'import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1, 1)'
+branch_with feature/uf
+out="$(mc --branch feature/uf)"; rc=$?
+assert_eq "$rc" "0" "고쳐짐만: rc 0"
+assert_eq "$(fo_lines "$out" "합친 사본")" "0" "고쳐짐만: 합친 사본의 실패 출력 줄은 없다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "1" "고쳐짐만: 기본 브랜치 사본의 실패 출력 줄이 하나다"
+assert_contains "$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)" "AssertionError" "고쳐짐만: 기본 브랜치 사본 파일에 그 단위의 traceback 이 있다"
+
+# 2c — 돌지 못한 단위(rc 127 → unrun): 합친 사본에서 못 돈 단위(SILENT_DROP)는 합친 사본 쪽, 기본 브랜치에서
+#      못 돈 단위(BASELINE_UNRUNNABLE)는 기본 브랜치 쪽에 그 출력을 남긴다 — 이름으로 가르지 못해도 왜 못 돌았는지 보인다
+mkrepo un
+put tests/test_drop.sh $'#!/usr/bin/env bash\nexit 0'; chmod +x "$W/tests/test_drop.sh"
+put tests/test_base.sh $'#!/usr/bin/env bash\necho "기준-도구-없음" >&2\nexit 127'; chmod +x "$W/tests/test_base.sh"
+push_base
+put tests/test_drop.sh $'#!/usr/bin/env bash\necho "합친-도구-없음" >&2\nexit 127'; chmod +x "$W/tests/test_drop.sh"
+put tests/test_base.sh $'#!/usr/bin/env bash\nexit 0'; chmod +x "$W/tests/test_base.sh"
+branch_with feature/un
+out="$(mc --branch feature/un)"; rc=$?
+assert_eq "$rc" "4" "돌지 못한 단위: 이름으로 가르지 못해 rc 4"
+assert_contains "$out" "tests/test_drop.sh — SILENT_DROP" "돌지 못한 단위: 합친 사본에서 못 돈 단위는 SILENT_DROP"
+assert_contains "$out" "tests/test_base.sh — BASELINE_UNRUNNABLE" "돌지 못한 단위: 기본 브랜치에서 못 돈 단위는 BASELINE_UNRUNNABLE"
+assert_eq "$(fo_lines "$out" "합친 사본")" "1" "돌지 못한 단위: 합친 사본의 실패 출력 줄이 하나다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "1" "돌지 못한 단위: 기본 브랜치 사본의 실패 출력 줄이 하나다"
+assert_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "합친-도구-없음" "돌지 못한 단위: 합친 사본 파일에 못 돈 단위의 출력이 있다"
+assert_not_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "기준-도구-없음" "돌지 못한 단위: 합친 사본 파일에 기본 브랜치 쪽 출력은 없다"
+assert_contains "$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)" "기준-도구-없음" "돌지 못한 단위: 기본 브랜치 사본 파일에 못 돈 단위의 출력이 있다"
 
 # 3 — 실행 비트 셸: 양쪽 빨강 · ✗ 줄로 이름 대조 · 탐지 경로는 고쳐짐도 이름으로 보인다
 mkrepo sh
@@ -473,6 +507,8 @@ put run.sh $'echo "FAILED (failures=1)"\nexit 1'; branch_with feature/rd
 out="$(mc --branch feature/rd)"; rc=$?
 assert_eq "$rc" "1" "접두 없는 출력(양의 짝): rc 1"
 assert_contains "$out" "(failures=1)" "접두 없는 출력(양의 짝): 접두 없는 FAILED 줄은 새 실패 이름으로 나온다"
+assert_eq "$(fo_lines "$out" "합친 사본")" "1" "테스트 명령: 합친 사본만 실패하면 합친 사본의 실패 출력 줄이 하나다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "0" "테스트 명령: 기본 브랜치 사본이 깨끗하면(rc 0 · 이름 없음) 그 쪽 실패 출력 줄은 없다"
 
 # 13c — 정리: 실행 이름으로 묶어 최근 5번 몫만 둔다 · 다른 파일은 건드리지 않는다
 mkrepo re 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
