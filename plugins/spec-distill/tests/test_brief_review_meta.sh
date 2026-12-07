@@ -71,7 +71,8 @@ grep -qF 'unicodedata.normalize("NFC"' "$SD/scripts/check_verbatim_coverage.py" 
 # `2>/dev/null` 로 삼켜지고, 부재 단언은 좁아진 코퍼스 위에서 태연히 통과한다. 배열 원소가
 # **전부 실재**하는지 먼저 확인해 그 경로를 막는다. 배열의 다른 원소(`scripts`·`skills`)에도
 # 같은 보호가 붙는다 — 이 검사는 특정 디렉터리가 아니라 **열거의 정직성**을 잰다.
-E10_ROOTS=("$SD/scripts" "$SD/skills" "$SD/references")
+# shared/settings — scripts/ 에 심볼릭 링크로 실리는 해결자 묶음의 정본 자리(grep -r 은 링크를 따라가지 않는다).
+E10_ROOTS=("$SD/scripts" "$SD/skills" "$SD/references" "$REPO_ROOT/shared/settings")
 for _r in "${E10_ROOTS[@]}"; do
   [[ -d "$_r" ]] \
     && ok "AC22c: 스캔 루트 실재 — ${_r#"$REPO_ROOT/"}" \

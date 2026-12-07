@@ -3,6 +3,28 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.1.0] — 2026-12-07
+
+### Added
+- **모델 등급 넷** — 최상 · 센 · 표준 · 가벼운(`model_top`/`effort_top` · `model_strong`/`effort_strong` · `model_standard`/`effort_standard` · `model_light`/`effort_light`, codex 프로필 `codex_profile`). 사용자 설정 파일은 `$CLAUDE_CONFIG_DIR/devbrew.md`, 없으면 `~/.claude/devbrew.md` 다.
+- 리뷰 agent 와 외부 리뷰어를 띄울 때마다 등급에 맞는 모델과 추론 강도를 싣는다. 판정에 들어가는 리뷰어는 센보다 낮게 고르지 않고, 가벼운 등급은 사람이 이름으로 고른 일에만 쓴다.
+- 리뷰 시작에 리뷰어 모델 줄을 낸다.
+- 설정을 읽지 못하면 모델 · 추론 강도 두 칸을 빼고 그 사유 줄을 보이며, 리뷰어 모델 줄도 읽지 못했다고 밝힌다.
+- codex 리뷰는 `codex_profile` 을 적었을 때만 `-p <프로필>` 을 넘긴다.
+
+### Removed
+- 리뷰어 모델을 `CLAUDE_CODE_SUBAGENT_MODEL`(없으면 세션 모델)에 맡기던 방식과, 그 값을 Claude Code 설정의 `env` 에 적으라던 안내 · 외부 리뷰어에 `model:` 을 싣지 않던 규칙. qg 리뷰어의 모델은 이제 등급 키(기본 `model_strong` · `effort_strong`)로 고른다 — 그 환경변수로 리뷰어 모델을 정해 두었다면 같은 값을 `model_strong` 에 옮겨 적는다.
+
+## [19.0.3] — 2026-12-06
+
+### Changed
+- plugin-audit 을 지운 뒤 남은 낡은 주석을 고쳤다 — codex 러너 · 사본(`run_artifact_codex_reviewer.sh` · `run_codex_reviewer.sh` · `runner_common.sh` · `codex_jsonl.py`)과 링크로 싣는 `detect_codex.sh` 원본. 동작은 그대로다.
+
+## [19.0.2] — 2026-12-06
+
+### Changed
+- plugin-audit 플러그인을 지우며 codex 사본 · 러너 주석(`codex_jsonl.py` · `runner_common.sh` · `run_codex_reviewer.sh` · `run_artifact_codex_reviewer.sh` · `qg-worktree.sh`)과 락에서 그 갈래를 뺐다. 링크로 싣는 `detect_codex.sh` · `codex_findings_to_yaml.py` 의 원본도 같이 고쳤다. README 의 변경 이력 줄도 맞췄다. 동작은 그대로다.
+
 ## [19.0.1] — 2026-12-03
 
 ### Changed

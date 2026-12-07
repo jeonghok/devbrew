@@ -39,8 +39,8 @@ from typing import Any
 # plugins/<p>/scripts/codex_findings_to_yaml.py 는 심볼릭 링크가 아니라 **일반
 # 파일**이고, `.resolve()`는 자기 자신을 가리켜 아무것도 바뀌지 않는다 — 즉
 # `sys.path[0]`은 그 파일 자신의 디렉토리(plugins/<p>/scripts/)가 된다. 그래서
-# sibling `codex_jsonl.py`의 **copy-of 물리 사본**을 세 배포 디렉토리
-# (plugin-audit·quality-gates·spec-distill의 scripts/) 전부에 둔다.
+# sibling `codex_jsonl.py`의 **copy-of 물리 사본**을 두 배포 디렉토리
+# (quality-gates·spec-distill의 scripts/) 전부에 둔다.
 #
 # 리포 안에서 실측(macOS python 3.9.6): `python3 <경로>`로 실행하면 `__file__`은
 # 심볼릭 링크를 따라가지 않은 **그대로의 경로**다 — bare `.parent`는 배포

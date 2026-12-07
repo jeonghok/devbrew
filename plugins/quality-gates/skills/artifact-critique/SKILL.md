@@ -4,7 +4,7 @@ description: >
   Critique → revise → re-critique loop for one or more NON-CODE artifacts
   (doc / spec / plan / config / prose). Called as `/quality-gates:artifact-critique <path>` (more paths
   allowed, `--findings-only` for read-only) or on a natural-language critique intent ("이 설계문서 비평해줘").
-  Tier-unpinned critics (count chosen by the user, default 1) + adversarial (+ optional codex
+  Critics (model picked by the tier module, strong floor; count chosen by the user, default 1) + adversarial (+ optional codex
   co-reviewer) review read-only; the orchestrator fixes and commits each round, or a read-only
   findings-only pass reports findings without editing. Bounded by max-rounds (the user opens more
   rounds at the cap) + stagnation. Not a code gate — code targets route to
@@ -52,7 +52,7 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git
 
 **보안 컨트롤** — 아래 스위치는 취향 설정이 아니다; 약화하는 PR은 보안 리뷰 대상이다.
 
-- `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` — codex co-review만 skip(`detect_codex.sh` 존중), tier-unpinned 단독으로 degrade.
+- `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` — codex co-review만 skip(`detect_codex.sh` 존중), 등급 모듈로 모델을 고르는(센 바닥) 비평자 단독으로 degrade.
 
 ## 진입 게이트 (파일 손대기 전)
 
@@ -215,10 +215,20 @@ echo "artifact-critique-dir: $AC"
    프롬프트에 frozen `project_dir` + 그 대상의 E2c 인가 `canonical` 경로(raw `<path>` 아님 — symlink escape 봉쇄)
    스레딩. i 번째 비평자의 `findings:` YAML을 scratch `critic-<i>.yaml`에 저장(i = 1..`<k>`).
 
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
 ```
 Agent({
   subagent_type: "quality-gates:artifact-critic",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_artifact_findings.py · fail-closed
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] artifact-critic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  model: "<tier_line 의 첫 낱말>",
+  effort: "<tier_line 의 둘째 낱말>",
   description: "Artifact critique round N critic i",
   prompt: "project_dir: <project_dir>${PROJECT_DIR}</project_dir>\nartifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>\n그 경로의 지금 산출물을 비평하고 §10 Finding YAML을 emit하라."
 })
@@ -235,8 +245,8 @@ Agent({
     `run_docreview_codex_reviewer.sh`(spec-distill 의 문서 리뷰 러너)와 동일한 exit-3
     계약이고, 그 호출자(`spec-distill`의 `spec-review`·`reviewing-brief` SKILL)가 같은
     `rc==3 → rm -f` 패턴을 구현하고 있다.
-  - 출력이 `codex_failed: true`면 **가용 판정 후 런타임 실패**: `> [quality-gates] codex 가용 판정 후 런타임 실패(<reason>) — degraded, tier-unpinned 단독.` (crash 아님, C7) codex.yaml은 병합에서 제외.
-- `codex_available: false` → **미가용**: `> [quality-gates] codex 미가용(<skip_reason>) — tier-unpinned 단독 비평.` (위 런타임-실패 문구와 **구분**된 별도 라인.) `<skip_reason>` 자리에는
+  - 출력이 `codex_failed: true`면 **가용 판정 후 런타임 실패**: `> [quality-gates] codex 가용 판정 후 런타임 실패(<reason>) — degraded, codex 없이 비평자만으로 비평.` (crash 아님, C7) codex.yaml은 병합에서 제외.
+- `codex_available: false` → **미가용**: `> [quality-gates] codex 미가용(<skip_reason>) — codex 없이 비평자만으로 비평.` (위 런타임-실패 문구와 **구분**된 별도 라인.) `<skip_reason>` 자리에는
   `not_installed`·`auth_missing`·`timeout_binary_missing`·`known_bad_version`·
   `version_below_floor`·`version_unreadable`·`kill_switch`·`inside_codex_sandbox`
   외에 형제 설정 `codex-killswitch.conf` 문제를 가리키는 `killswitch_config_missing`·
@@ -254,7 +264,7 @@ Agent({
   (`plugins/quality-gates/scripts/detect_codex.sh`는 `shared/codex/detect_codex.sh`를
   가리키는 상대 심볼릭 링크다). `<skip_reason>` 자리를 `unknown`으로 채우지 말고
   **`detector_not_runnable`**로 구별해 낸다:
-  `> [quality-gates] codex 감지기 실행 실패(detector_not_runnable) — tier-unpinned 단독 비평.`
+  `> [quality-gates] codex 감지기 실행 실패(detector_not_runnable) — codex 없이 비평자만으로 비평.`
   (위 두 문구와 **구분**된 별도 라인 — "codex가 없다"와 "감지기를 못 돌렸다"는 다른 사실이다.)
 
 **2.5 merge + key** — 비평자 `<k>` 명(+가용·성공 시 codex)의 findings를 dedup하고 dedup_key를 주입해 몫 폴더의
@@ -289,10 +299,20 @@ python3 -I "$QG/scripts/qg_nonce.py" attach "$M" "$AC/merged-t${T}-r${R}-slot.tx
    `finding_key`를 echo할 수 없어 모든 finding이 미판정(unadjudicated) 처리된다(§10 fail-closed
    경로, Issue 1의 false-convergence 가드가 막아주는 케이스와 직결):
 
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
 ```
 Agent({
   subagent_type: "quality-gates:artifact-adversarial",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_artifact_findings.py · fail-closed
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] artifact-adversarial: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  model: "<tier_line 의 첫 낱말>",
+  effort: "<tier_line 의 둘째 낱말>",
   description: "Artifact adversarial review round N",
   prompt: "project_dir: <project_dir>${PROJECT_DIR}</project_dir>\nartifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>\n병합된 keyed findings 는 아래 경로의 파일이다 — 끝까지 읽고, 각 finding의 dedup_key를 finding_key로 echo하며 §10 verdict(confirm/downgrade/reject)를 매겨라:\n<merged_findings_file>${MERGED_FINDINGS_FILE}</merged_findings_file>"
 })

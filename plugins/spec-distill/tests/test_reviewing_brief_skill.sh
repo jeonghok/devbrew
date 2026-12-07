@@ -256,6 +256,10 @@ done
 { has "$G_BODY" '2단계' && has "$G_BODY" '이 skill 이 띄우지 않는다' && has "$G_BODY" 'Step B'; } \
   && ok "게이트: 승인 게이트 2단계(진행 옵션)는 이 skill 이 아니라 context-build Step B 가 띄운다" \
   || no "게이트: 2단계 진행 결정의 소유자가 적혀 있지 않다 — 진행 옵션이 두 번 뜨거나 한 번도 안 뜬다"
+has "$G_BODY" '승인 게이트 2단계(진행 옵션)는 이 skill 이 띄우지 않는다' \
+  && ok "게이트: 2단계를 지운 꼴의 선택지 수 없이 「진행 옵션」 으로 부른다" || no "게이트: 「승인 게이트 2단계(진행 옵션)는 이 skill 이 띄우지 않는다」 가 없다"
+has "$G_BODY" '진행 옵션 넷' \
+  && no "게이트: 지운 압축 게이트의 「진행 옵션 넷」 이 남았다" || ok "게이트: 「진행 옵션 넷」 이 없다 (양성 짝: 위 단언)"
 grep -qF 'references/proceed-gate.md' "$SKILL" \
   && no "게이트: proceed-gate 계약의 채택자 포인터가 있다 — 이 skill 은 진행 게이트를 띄우지 않는다" \
   || ok "게이트: proceed-gate 채택자 포인터 없음 (2단계는 Step B 가 채택자다)"
@@ -372,13 +376,38 @@ nth_block() {   # nth_block <절 이름 정규식> <k> → 그 절의 k 번째 `
   section "$1" | K="$2" awk '/^```bash$/ { n++; if (n == ENVIRON["K"] + 0) { b = 1; next } } b && /^```$/ { exit } b'
 }
 n_disp="$(section 'dispatch 블록' | grep -c '^```bash$' || true)"
-if [ "${n_disp:-0}" -ge 2 ]; then
-  ok "머리: \`## dispatch 블록\` 절의 bash 블록 ${n_disp}개 — 아래 전수 대조가 두 펜스를 다 본다"
+# 예외는 Agent 펜스 바로 앞의 등급 펜스 하나뿐이다(test_model_tier_sites.sh 가 그 자리를 잰다) — 상태를 읽지도
+# 쓰지도 않아 머리가 필요 없다. 꼴을 통째로 본다: 비지 않은 줄이 정확히 셋이고, 첫 줄은 `## 입력` 머리의 첫 줄(루트
+# 가드), 둘째는 등급 모듈 한 줄, 셋째는 알림 · 대체 줄. 다른 줄이 하나라도 붙으면 예외가 아니다 — 머리 대조로 간다.
+TIER_L2_RE='^tier_line="\$\(python3 "\$PR/scripts/model_tier\.py" tier [a-z]+\)" \|\| tier_line=""$'
+is_tier_block() {   # is_tier_block <블록 글> → 0 이면 등급 펜스
+  local body n l1 l2 l3
+  body="$(printf '%s\n' "$1" | grep -v '^[[:space:]]*$')"
+  n="$(printf '%s\n' "$body" | grep -c . || true)"
+  [ "${n:-0}" -eq 3 ] || return 1
+  l1="$(printf '%s\n' "$body" | sed -n 1p)"; l2="$(printf '%s\n' "$body" | sed -n 2p)"; l3="$(printf '%s\n' "$body" | sed -n 3p)"
+  [ -n "$HEAD_TXT" ] && [ "$l1" = "$(printf '%s\n' "$HEAD_TXT" | sed -n 1p)" ] || return 1
+  grep -qE -- "$TIER_L2_RE" <<<"$l2" || return 1
+  case "$l3" in '[ -n "$tier_line" ] && echo "등급 '*) return 0 ;; *) return 1 ;; esac
+}
+n_tier=0
+k=1
+while [ "$k" -le "${n_disp:-0}" ]; do
+  is_tier_block "$(nth_block 'dispatch 블록' "$k")" && n_tier=$((n_tier+1))
+  k=$((k+1))
+done
+n_state=$(( ${n_disp:-0} - n_tier ))
+if [ "$n_state" -ge 2 ]; then
+  ok "머리: \`## dispatch 블록\` 절의 bash 블록 ${n_disp}개(등급 펜스 ${n_tier}개 제외 ${n_state}개) — 아래 전수 대조가 두 펜스를 다 본다"
 else
-  no "머리: \`## dispatch 블록\` 절의 bash 블록이 ${n_disp:-0}개다 — 프로필 내용 펜스 · 탐지 선택 펜스 둘이 있어야 한다"
+  no "머리: \`## dispatch 블록\` 절의 상태 bash 블록이 ${n_state}개다(등급 펜스 ${n_tier}개 제외) — 프로필 내용 펜스 · 탐지 선택 펜스 둘이 있어야 한다"
 fi
 k=1
 while [ "$k" -le "${n_disp:-0}" ]; do
+  if is_tier_block "$(nth_block 'dispatch 블록' "$k")"; then
+    ok "머리: \`## dispatch 블록\` 의 bash 블록 ${k}/${n_disp} 는 등급 펜스다(상태를 쓰지 않는다 — 머리 대조 제외)"
+    k=$((k+1)); continue
+  fi
   blk_head="$(nth_block 'dispatch 블록' "$k" | head -n "${n_head:-0}")"
   { [ -n "$HEAD_TXT" ] && [ "$blk_head" = "$HEAD_TXT" ]; } \
     && ok "머리: \`## dispatch 블록\` 의 bash 블록 $k/$n_disp 가 같은 머리로 시작한다 (따로 돌아도 같은 변수를 다시 도출한다)" \
