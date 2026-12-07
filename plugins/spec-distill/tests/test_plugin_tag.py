@@ -47,6 +47,12 @@ class PluginName(unittest.TestCase):
             self.assertEqual(plugin_tag.plugin_name(str(script)), "devbrew")
             manifest.unlink()
             self.assertEqual(plugin_tag.plugin_name(str(script)), "devbrew")
+            # 폴더 이름이 scripts 가 아니면 유효한 plugin.json 이 옆에 있어도 devbrew
+            manifest.write_text(json.dumps({"name": "x-y"}), encoding="utf-8")
+            (p / "bin").mkdir()
+            other = p / "bin" / "x.py"
+            other.write_text("", encoding="utf-8")
+            self.assertEqual(plugin_tag.plugin_name(str(other)), "devbrew")
 
     def test_default_reads_argv0(self):
         with mock.patch.object(sys, "argv", [str(ROOT / "plugins/quality-gates/scripts/plugin_tag.py")]):
