@@ -933,5 +933,36 @@ class Gates(SeededRepo):
             self.assertEqual(len(self.miss(lines, "implement", 1, gate_on=True)), 2)   # 양성 대조 — 켜면 같은 줄이 지나지 못한다
 
 
+class ScopeSites(unittest.TestCase):   # 설계 §2.2 · AC14 — 대조 판정이 도는 자리마다 표지 세션 이력을 싣는다
+    SITES = {"conductor_ledger.py": 3, "team_status.py": 1}   # 자리마다의 `Scope(` 호출 수 — 더하거나 옮기면 이 원장도 고친다
+
+    @staticmethod
+    def bare(src: str) -> list:
+        """`<무엇>.Scope(` 호출 가운데 위치 인자가 7개가 아니고 `sessions=` 키워드도 없는 것의 줄 번호."""
+        return [n.lineno for n in ast.walk(ast.parse(src))
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "Scope"
+                and len(n.args) != 7 and not any(k.arg == "sessions" for k in n.keywords)]
+
+    @staticmethod
+    def calls(src: str) -> int:
+        return sum(1 for n in ast.walk(ast.parse(src))
+                   if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "Scope")
+
+    def test_every_production_scope_carries_sessions(self):   # 한 자리만 옛 판정(줄의 세션만)으로 남지 않게
+        self.assertEqual(self.bare("HL.Scope(a, b, c, d, e, f)\n"), [1])   # 양성 대조 — 이력 없는 꼴은 걸린다
+        self.assertEqual(self.bare("x = 1\nhuman_lines.Scope(a, b, c, d, e, f, sessions=None if 0 else s)\n"), [])
+        self.assertEqual(self.bare("HL.Scope(a, b, c, d, e, f, g)\nHL.Scope(a, b, c, d, sessions=s)\n"), [])
+        found, bad = {}, {}
+        for path in sorted(SCRIPTS.glob("*.py")):
+            src = path.read_text(encoding="utf-8")
+            n = self.calls(src)
+            if n:
+                found[path.name] = n
+            if self.bare(src):
+                bad[path.name] = self.bare(src)
+        self.assertEqual(found, self.SITES)
+        self.assertEqual(bad, {})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -391,4 +391,39 @@ assert_eq "$(export TZ=Asia/Seoul; rec)" "0" "K12: 형제 브랜치가 갈라져
 assert_contains "$(out)" "알림: feature/tm-e1b 의 줄을 읽지 않았다" "K12: 갈라진 형제 브랜치의 줄을 읽지 않았다고 알린다"
 use_repo "$T0"
 
+# s1–s5 — 다른 표지 세션이 뒤에 고른 「수정 필요」(AC14 · 설계 §2.2) · 기록 없는 세션의 알림 · 꺼진 대조(Review Focus 5). 새 레포에서
+repo_copy "$T0/s" new && ok "s: 새 팀 레포를 세웠다" || { no "s: 새 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; use_repo "$T0"; finish; exit 1; }
+g checkout -q -b feature/tm-e1 main
+put "$E1/design.md" "$(printf '# 설계\n\n본문 하나\n\n## 지휘 기록\n')" && g commit -qm "E1 설계" && push_br feature/tm-e1
+SH="E1 @$(short "$(g rev-parse HEAD)")"
+answer "$SH — 질문" "$PASSL" --when 2026-11-20T12:00:00.000Z; US="$(cat "$T/entry.txt")"
+take_back "$SH" || no "s: 준비 — SID3 의 「수정 필요」"
+# s1 — 줄을 쓸 때
+S1="$(snap)"
+assert_eq "$(rec)" "1" "AC14 · 줄을 쓸 때: 다른 표지 세션의 뒤 「수정 필요」 로 쓰지 않는다"
+assert_contains "$(cat "$T/led.txt")" "그 머리로 더 뒤에 고른 답이 있다" "AC14 · 줄을 쓸 때: 사유"
+assert_eq "$(snap)" "$S1" "AC14 · 줄을 쓸 때: INTENT.md 그대로"
+# s2 — 같은 준비에서 줄을 먼저 적어 둔 경우(줄은 쓸 때의 꼴 그대로 손으로 적는다)
+SLINE="- spec 승인 · 2026-11-20 · 「${PASSL}」 · design.md@${SH#E1 @} · 근거 ${SID}:${US}#1"
+decide E1 "$SLINE" && g add -- "$E1/INTENT.md" && g commit -qm "spec 승인 줄" && push_br feature/tm-e1
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "1" "AC14 · human-check: 어긋남"
+assert_contains "$(cat "$T/led.txt")" "어긋남 — - spec 승인" "AC14 · human-check: 그 줄"
+assert_contains "$(cat "$T/led.txt")" "그 머리로 더 뒤에 고른 답이 있다" "AC14 · human-check: 사유"
+# s3 — 기록이 없는 세션: SID3 의 기록 파일을 치운다(양성 대조도 — 그 밖에는 지나는 줄이다)
+REC3="$CLAUDE_CONFIG_DIR/projects/fixture/${SID3}.jsonl"
+mv "$REC3" "$T/sid3.away"
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "AC14 · human-check: 기록 없는 세션은 멈추지 않는다"
+assert_contains "$(cat "$T/led.txt")" "알림: 이 세션의 기록이 없어 보지 못했다 — 세션 1개" "AC14 · human-check: 알림 한 줄"
+assert_eq "$(grep -c '^알림: 이 세션의 기록이 없어' "$T/led.txt")" "1" "AC14 · human-check: 기록 없음 알림은 출력에 한 줄"
+assert_eq "$(rec)" "0" "AC14 · 줄을 쓸 때: 기록 없는 세션은 멈추지 않는다(이미 있는 줄)"
+assert_contains "$(cat "$T/led.txt")" "[spec-distill] 알림: 이 세션의 기록이 없어 보지 못했다 — 세션 1개" "AC14 · 줄을 쓸 때: 기록 없음 알림"
+# s4 — 꺼진 대조는 세션 기록 · 이력을 읽지 않는다(Review Focus 5 — 출력은 지금과 같다)
+g checkout -q main && printf '%s\n' '---' 'human_gate: 끔' '---' > "$W/.devbrew.md" && g add -- .devbrew.md && g commit -qm "관문 끔" && push_main && g checkout -q feature/tm-e1
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "Review Focus 5: 꺼진 대조의 human-check 0"
+assert_eq "$(cat "$T/led.txt")" "$(printf '사람 줄 대조가 꺼져 있다\n지남 — %s' "$SLINE")" "Review Focus 5: 꺼진 대조의 출력은 지금과 같다"
+assert_not_contains "$(cat "$T/led.txt")" "표지 세션" "Review Focus 5: 꺼진 대조에 이력 알림이 없다"
+assert_not_contains "$(cat "$T/led.txt")" "기록이 없어" "Review Focus 5: 꺼진 대조에 기록 없음 알림이 없다"
+mv "$T/sid3.away" "$REC3"
+use_repo "$T0"
+
 finish

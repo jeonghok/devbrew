@@ -468,6 +468,8 @@ def _check(a) -> int:
         print("알림: %s" % human_lines.GATE_OFF)
     for n in g.notes:
         print("알림: %s" % n)
+    for n in reader.take_notes():
+        print("알림: %s" % n)
     if tip_note:
         print(tip_note)
     print("브랜치: %s · 끝 %s" % (branch, tip[:8]))

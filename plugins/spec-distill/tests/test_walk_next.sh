@@ -240,4 +240,22 @@ assert_eq "$(line '막는 것')" "없음" "c1: 막는 것 없음"
 assert_eq "$(wn --job E2)" "0" "c2: 0"
 assert_eq "$(line '지금 걸음') · $(line '다음 걸음')" "결과 확인 · 없음" "c2: 설계 없는 흐름의 모두 머지 — 결과 확인 → 없음"
 
+
+# ── 줄 묶음 S — 걸음 보기는 세션 기록을 읽지 않는다(AC14 아래 문장) · 갈라진 둘째 브랜치 알림(AC16) ──
+repo_copy "$T0/s" new && ok "S: 팀 레포를 세웠다" || { no "S: 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; finish; exit 1; }
+E1="$TM/jobs/E1"
+g checkout -q -b feature/tm-e1 main && put "$E1/design.md" "$DESIGN" && g commit -qm "E1 설계" && push_br feature/tm-e1
+approved "spec 승인" E1 - - 2026-11-20 && push_br feature/tm-e1 && g checkout -q main || no "s1: 준비 — spec 승인 줄"
+assert_eq "$(wn --job E1)" "0" "s1: 0"
+cp "$T/w.txt" "$T/w.before"
+take_back "$(spec_head E1 feature/tm-e1)" || no "s1: 준비 — SID3 의 「수정 필요」"
+assert_eq "$(wn --job E1)" "0" "s1: 다른 표지 세션의 뒤 「수정 필요」 가 있어도 0"
+cmp -s "$T/w.txt" "$T/w.before" && ok "s1: 물러선 답이 있어도 걸음 보기의 출력이 같다(AC14 아래 문장 — 세션 기록을 읽지 않는다)" \
+  || no "s1: 물러선 답을 더한 뒤 걸음 보기의 출력이 달라졌다 — $(diff "$T/w.before" "$T/w.txt" | tr '\n' ' ')"
+g checkout -q -b feature/tm-e1b feature/tm-e1 && put "$E1/side.md" "둘째 브랜치 글" && g commit -qm "둘째 브랜치" && push_br feature/tm-e1b
+g commit --amend -qm "갈라짐" && g checkout -q main
+assert_eq "$(wn --job E1)" "0" "s2: 둘째 브랜치가 갈라져도 첫째 계획을 걷는다"
+assert_contains "$(cat "$T/w.txt")" "알림: feature/tm-e1b 의 줄을 읽지 않았다 — 갈라짐" "AC16 · 걸음 보기"
+assert_eq "$(sed -n '/^표: /=' "$T/w.txt")" "2" "AC16 · 걸음 보기: 알림 줄은 표: 줄 앞이다"
+
 finish

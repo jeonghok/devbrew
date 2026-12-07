@@ -1322,7 +1322,11 @@ def _record_human(root, a) -> int:
     if date is None:
         raise Fail(3, "답한 시각을 읽지 못해 적을 날짜가 없다")
     line = render(pick, date)
-    check = HL.match(HL.Scope(t.git, t.team, t.job, t.tip, tuple(lines)), line)   # 쓰기 전에 대조 판정을 한 번 더(설계 §2)
+    import holder_history
+    sessions = holder_history.sessions(root, t.team.roadmap)
+    check = HL.match(HL.Scope(t.git, t.team, t.job, t.tip, tuple(lines), sessions=sessions), line)   # 쓰기 전에 대조 판정을 한 번 더(설계 §2)
+    for note in sessions.notes():   # 그 판정이 멈추게 해도 먼저 낸다
+        print("[spec-distill] 알림: %s" % note)
     if check.verdict == HL.UNCHECKED:
         raise Fail(3, "쓰려던 줄이 대조 판정을 지나지 못했다 — %s" % check.why)
     if check.verdict != HL.PASS:
@@ -1442,7 +1446,7 @@ NOT_COUNTED = "줄로 세지 않는다"
 def _counts_off(scope, raw: str) -> bool:
     """관문이 꺼졌을 때(J9) 이 줄 하나가 관문을 지나는 줄로 세어지는가 — 결과 대조가 쓰는 `passed` 에 그 줄만 넣어 묻는다."""
     kind = HL.is_human(raw)
-    one = HL.Scope(scope.git, scope.team, scope.job, scope.tip, (raw,), False)
+    one = HL.Scope(scope.git, scope.team, scope.job, scope.tip, (raw,), False, scope.sessions)   # 꺼진 길이라 이력을 읽지 않는다
     if kind != HL.KIND_SKIP:
         return HL.passed(one, kind, None, deep=True)[0] is not None
     names = HL.gate_names_in(raw)
@@ -1481,14 +1485,16 @@ def c_human_check(root, a) -> int:
     every = reader.job_tips(branches)
     lines, more = HL.collect(rs, team, a.job, every)
     gate_on = reader.gate_on()
+    sessions = reader.sessions()
 
     def scope_at(tip):
-        return HL.Scope(rs, team, a.job, tip, lines, gate_on)
+        return HL.Scope(rs, team, a.job, tip, lines, gate_on, sessions)
     out, ok = [], True
     if not gate_on:
         out.append(HL.GATE_OFF)
     for note in notes + list(more):
         out.append("알림: %s" % note)
+    told = len(out)   # 이력 알림은 판정이 끝난 뒤 지금의 알림 줄들 바로 뒤에 넣는다
     shown = 0
     for raw in lines:
         if HL.is_human(raw) is None:
@@ -1520,6 +1526,7 @@ def c_human_check(root, a) -> int:
         out.append("    사유: %s" % trace)
         shown += 1
         ok = False
+    out[told:told] = ["알림: %s" % note for note in sessions.notes()]
     if rs.failures:
         raise Fail(3, "git 을 읽지 못했다 — %s" % rs.failures[-1])
     if not shown:
