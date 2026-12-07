@@ -192,38 +192,45 @@ def _probe():
     def put(f, *cells):
         out.write("\t".join((f,) + cells) + "\n")
         out.flush()
+    def _drop_new_modules(before):
+        for k in [k for k in sys.modules if k not in before]:
+            del sys.modules[k]
     for f in files:
-        d, b = os.path.split(f)
-        d = d or "."
-        stem = b[:-3] if b.endswith(".py") else b
-        if d == "." or os.path.isfile(os.path.join(d, "__init__.py")):
-            name, entry = (stem if d == "." else d.replace("/", ".") + "." + stem), top
-        else:
-            name, entry = stem, os.path.join(top, d)
-        saved = list(sys.path)
-        sys.path.insert(0, entry)
+        before = set(sys.modules)
         try:
-            mod = importlib.import_module(name)
-        except BaseException as exc:
-            put(f, "no", "import " + type(exc).__name__)
-            continue
+            d, b = os.path.split(f)
+            d = d or "."
+            stem = b[:-3] if b.endswith(".py") else b
+            if d == "." or os.path.isfile(os.path.join(d, "__init__.py")):
+                name, entry = (stem if d == "." else d.replace("/", ".") + "." + stem), top
+            else:
+                name, entry = stem, os.path.join(top, d)
+            saved = list(sys.path)
+            sys.path.insert(0, entry)
+            try:
+                mod = importlib.import_module(name)
+            except BaseException as exc:
+                put(f, "no", "import " + type(exc).__name__)
+                continue
+            finally:
+                sys.path[:] = saved
+            bad = []
+            try:
+                for key, val in list(vars(mod).items()):
+                    if not isinstance(val, type) or getattr(val, "__module__", None) != mod.__name__:
+                        continue
+                    if key.startswith("Test") or any(n.startswith("test") for n in dir(val)):
+                        if not issubclass(val, unittest.TestCase):
+                            bad.append(key)
+            except BaseException as exc:
+                put(f, "no", "inspect " + type(exc).__name__)
+                continue
+            if bad:
+                put(f, "no", "TestCase 자손이 아닌 테스트 클래스 " + ",".join(bad))
+            else:
+                put(f, "claim")
         finally:
-            sys.path[:] = saved
-        bad = []
-        try:
-            for key, val in list(vars(mod).items()):
-                if not isinstance(val, type) or getattr(val, "__module__", None) != mod.__name__:
-                    continue
-                if key.startswith("Test") or any(n.startswith("test") for n in dir(val)):
-                    if not issubclass(val, unittest.TestCase):
-                        bad.append(key)
-        except BaseException as exc:
-            put(f, "no", "inspect " + type(exc).__name__)
-            continue
-        if bad:
-            put(f, "no", "TestCase 자손이 아닌 테스트 클래스 " + ",".join(bad))
-        else:
-            put(f, "claim")
+            _drop_new_modules(before)
     out.close()
 _probe()
 '

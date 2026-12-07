@@ -622,6 +622,35 @@ case_probe_relative_assign_path() {
   rmrepo
 }
 
+# #418-2 — 불러 보기는 파일마다 sys.modules 도 되돌린다. 안 그러면 공용 픽스처의 sys.path 부작용은 첫 파일에서만 일어나고
+# 둘째 파일은 캐시된 픽스처만 만나 모듈을 못 찾는다.
+case_probe_restores_modules() {
+  mkrepo
+  mkdir -p "$REPO/main/scripts"
+  printf 'A = 1\n' > "$REPO/main/scripts/mod_a.py"
+  printf 'B = 1\n' > "$REPO/main/scripts/mod_b.py"
+  printf 'import os, sys\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))\n' \
+    > "$REPO/main/tests/_shared_fixture.py"
+  local m
+  for m in a b; do
+    printf 'import unittest\nimport _shared_fixture\nimport mod_%s\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n' "$m" \
+      > "$REPO/main/tests/test_uses_$m.py"
+  done
+  mktree || { rmrepo; return; }
+  assign tests/test_uses_a.py tests/test_uses_b.py
+  assert_eq "$(arow tests/test_uses_a.py)" "unittest	file" "probe_restores_modules: 첫 파일은 unittest 가 맡는다"
+  assert_eq "$(arow tests/test_uses_b.py)" "unittest	file" "probe_restores_modules: 같은 픽스처를 쓰는 둘째 파일도 맡는다"
+  # 변이(양성 대조) — 되돌리는 호출 줄을 지운 사본에서는 둘째 파일이 못 맡힌다.
+  local canon="$SCRIPT_DIR/../../../shared/test-selection/run-test-selection.sh"
+  sed 's/^\( *\)_drop_new_modules(before)$/\1pass/' "$canon" > "$REPO/mut.sh"
+  local changed=no
+  cmp -s "$canon" "$REPO/mut.sh" || changed=yes
+  assert_eq "$changed" "yes" "probe_restores_modules: 변이가 사본에 적용됐다"
+  printf '%s\n' tests/test_uses_a.py tests/test_uses_b.py | bash "$REPO/mut.sh" assign "$TREE" "$REPO/assign.tsv" 2>/dev/null
+  assert_eq "$(arow tests/test_uses_b.py)" "unclaimed	file" "probe_restores_modules: 변이 사본에서는 둘째 파일이 못 맡힌다"
+  rmrepo
+}
+
 for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_R17_failed_assign_removes_stale_file case_R17_output_path_is_directory_fails \
          case_R20_assign_refuses_units_outside_tree case_R20_shell_scope \
@@ -640,7 +669,8 @@ for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_imported_testclient_ignored case_probe_ignores_module_stdout_and_exit case_kill_switch_no_probe \
          case_setup_failure_no_probe case_env_dir_not_ignored_no_probe case_attached_tree_no_probe \
          case_zero_tests_is_error_both_axes case_zero_tests_low_python case_support_after_probe \
-         case_six_repo_files_claimed case_run_chdir_lazy_import case_probe_refuses_forged_line case_probe_relative_assign_path; do
+         case_six_repo_files_claimed case_run_chdir_lazy_import case_probe_refuses_forged_line case_probe_relative_assign_path \
+         case_probe_restores_modules; do
   echo "== $c"; $c
 done
 finish
