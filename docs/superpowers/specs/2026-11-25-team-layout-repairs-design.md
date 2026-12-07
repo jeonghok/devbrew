@@ -680,6 +680,10 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 - 2026-12-06 00:59 계획 1 머지 뒤 사용자 답 둘(지휘자가 만든 질문): 머지된 worktree 의 git 밖 작업 기록 폴더는 「지운다」 — worktree 를 정리했다(브랜치는 그대로). 계획 1 이 넘긴 지적 셋(머지 앞 리뷰가 남긴 막는 지적 둘 job_guard.py:257, :434 와 통합 리뷰가 넘긴 결정 기록 충돌 풀이)은 「계획 3 에 싣는다」 — 계획 3 을 쓰기 전에 설계 대화로 미룸 표의 결과 대조의 설계 결정 셋과 함께 정한다. 계획 2 는 그대로 보낸다
 - 2026-12-06 01:48 계획 2 계획 담당자(e4-plan2, hc 세션, opus)가 계획을 쓰고 돌아왔다 — docs/superpowers/plans/2026-12-06-team-layout-repairs-plan2.md, 과제 11개, 이 계획 몫 AC 아홉이 모두 과제에 있다. 리더가 계획과 담당자 판정 스물하나를 읽고 설계에 없던 결정을 갈랐다: 설계 글자를 바꾸는 하나(다른 세션 기록을 읽지 못한 승인 줄 — 설계 2.2절과 AC14 는 검사 불가(3), 계획은 확인 못 함과 명령마다 지금 종료 코드)를 사용자에게 물었고(relay-4), 넷(쥔 세션의 다시 잡기가 이력에 한 줄을 더함, 이력에 없다 알림을 한 줄로 모음, 읽지 못하는 나머지 두 경우도 막는 쪽, 새 모듈 holder_history.py)은 받아들여 알렸다. 리더 고침 1 을 보내 반영됐다(1f9b7ae67 — E2 계획 2 가 머지됐다는 사실 바로잡기, 기계 상태 절 목록 문서에 새 절 이름 더하기). 실행 방식은 계획이 권한 Subagent-driven. 답 전에는 구현을 보내지 않는다
 - 2026-12-07 20:10 계획 2 검토의 사용자 답(리더 세션의 질문 창): 계획대로 — 판정은 확인 못 함, 종료 코드는 명령마다 지금 길대로. 계획 담당자가 설계 2.2절과 AC14 의 글자, 결정 기록 한 줄을 반영했고(2a3f09d24) 계획의 두 줄을 맞췄다(1ad54f29e), 수용 기준 대조는 계획에 없는 AC 없음. 담당자 세션을 닫았다. 실행 방식은 계획이 권한 Subagent-driven 이다. 로드맵 E4 경로 예약에 scripts/holder_history.py 와 references/roadmap-ontology.md 를 더하는 재분해를 사용자가 승인했다(이대로 다시 나눈다) — 로드맵 수정 PR 로 올린다. 다음: 계획 2 구현 담당자(hc 세션)
+- 2026-12-07 20:08 계획 2 구현 담당자(e4-impl2, hc 세션, opus)를 보냈다 — 실행 방식 Subagent-driven, 병렬 답(2026-11-25 병렬)대로 다른 에픽과 함께 돈다. 보내기 전에 리더가 기본 브랜치 7d0162da0(spec-distill 12.7.0)을 이 브랜치에 합쳤다(058238c2a, 충돌 없음) — 계획이 쓰인 바탕 뒤로 계획의 파일 둘(spec-review SKILL.md, roadmap-ontology.md)이 기본 브랜치에서 바뀌어, 계획 첫 과제의 멈춤 조건을 지금 글자에서 같은 자리를 다시 찾는 것으로 바꿔 읽게 했다
+- 2026-12-07 22:11 로드맵 수정 PR 420(E4 경로 예약에 scripts/holder_history.py 와 references/roadmap-ontology.md 를 더함)이 머지됐다 — merge 커밋 e2b446a89, 사용자 「머지」(리더가 gh pr merge 로 실행). 머지 전 스위트 대조는 새 실패 없음(기본 브랜치 7d0162da 와 합친 사본), 통합 리뷰와 머지 앞 qg 는 건너뛰었다(로드맵 칸과 그 사본만 고침). 기본 브랜치가 문서 두 파일만 움직여, 열린 에픽 브랜치에는 따로 합치지 않는다 — 스위트 대조가 지금 기본 브랜치와 합친 사본으로 돈다
+- 2026-12-07 23:36 계획 2 구현 담당자의 물음 1(상태 보기에서 읽지 못한 끝 · 갈라진 브랜치 알림의 머리)을 사용자에게 옮겼다 — 답: 계획대로 정보: 로 둔다. 설계 글 네 곳(2.3절 · AC16 · 테스트할 자리 표 · 결정 기록 한 줄)을 담당자가 반영한다(relay-5 · impl2-answer-1).
+- 2026-12-08 02:35 계획 2 구현을 거뒀다(058238c2a..7d991822c, 커밋 21, 구현 담당자 e4-impl2 는 hc 세션 opus, 마지막 전체 리뷰 opus). 담당자 세션에서 들은 사용자 말은 없다(사용자 말 파일이 없다). 받은 고침(상태 보기는 정보: 줄)의 설계 네 곳은 리더가 보낸 글과 글자 그대로임을 견줬다(ea5a0f2c6). 세션을 닫았다. 리더가 기본 브랜치 5032dc90d 를 합쳤다(a168e9a37, 충돌 없음 — 다른 로드맵의 문서와 이 로드맵 수정 PR 420 뿐). 구현 대조는 AC 줄 아홉만 담은 사본으로 쟀다 — 전체 보고는 나머지 AC 를 이 계획 몫 아님 으로 적어 검사기가 꼴을 받지 않는다(rc 3). 전체 스위트는 담당자가 돌리지 않았다(지시) — 머지 전 대조가 잰다. 담당자 판정 가운데 사용자에게 보일 것: 세션 기록 폴더가 아예 없을 때의 사유 글이 폴더를 읽지 못했다 에서 폴더가 없다 로 바뀜(계획 과제 3 은 글 그대로였다 — 설계 2.2절의 기록 파일이 없으면 길을 근거로 듦), 쥔 세션의 다시 잡기가 깨진 기계 상태에서 3 으로 끝남(전에는 0), shared/settings/repo_defaults.py 를 고쳐 quality-gates 도 19.1.1 로 올림. 판 12.8.0 과 19.1.1 은 PR 374 와 같은 번호라 머지 차례에 다시 잡는다
 
 ## 판정
 
@@ -715,7 +719,36 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 - Fix wave: parked — residual merge-L order dependence (fail-closed, rare shapes) + N-1 unbitten `after` branch — Ruling: real, deferred to the 미룸 table (E4 later plan); no second fix wave per final-review rule; refuse-side only, no false-accept class found — cost if wrong: rare valid multi-parent merges refused until the later plan
 - Ruling: keep this plan's SDD workspace instead of deleting it after the final review — the leader's result contract lists the workspace mirror as a file left for the pre-merge check, and parked items point into it — cost if wrong: a git-ignored folder lingers until the leader removes it
 
+### docs/superpowers/plans/2026-12-06-team-layout-repairs-plan2.md
+
+- Ruling: `human_gate_on` 은 계획 · 설계(§2.3 「repo_defaults.py 의 함수 하나로」)대로 shared/settings/repo_defaults.py 에 둔다. CLAUDE.md 판 올림 규칙에 따라 그 파일을 링크로 싣는 quality-gates 도 Task 10 에서 patch 판을 올린다(+CHANGELOG) — 설계가 파일을 지명했고 판 규칙은 레포 규칙 — 틀리면 quality-gates 판 한 칸 되돌림(리더 머지 때 판 맞춤).
+- Ruling: test_outside_repo_reads_user_layer 의 붉음은 지시된 TMPDIR(레포 안) 탓 — 기본 TMPDIR 로 통과 확인됨, 코드 변경 없음, common.md 에 공지 — 틀리면 진짜 회귀를 놓침(리더 잠긴 스위트 대조가 최종 판정)
+- Ruling: Task 3 Step 1 측정은 실제 세션 기록 한 개를 한 번 읽되 열쇠 이름 · 형만 출력(글자 복사 없음, 테스트 아님) — 지시서 금지는 「테스트가」 읽는 것 — 틀리면 측정 한 번의 읽기(쓰기 없음)
+- Ruling: test_session_record test_one_answer 의 기대 Answer 에 options 가 더해진 뒤집기는 c4c(Answer 에 칸이 는다)로 설명되고 같음 단언 그대로(느슨하게 안 함) — 받아들이고 뒤집기 표 · 결과 파일에 적는다 — 틀리면 리더가 그 한 줄을 되돌림
+- Ruling: projects 폴더 자체가 없을 때도 Missing(알림 길) — 설계 §2.2 「파일이 없으면(다른 기계 등)」 과 맞음, 폴더가 파일 · 둘 이상은 Unreadable — 틀리면 다른 기계의 세션이 막지 않고 알림으로 지나감
+- Ruling: 계획 Task 4 Step 2 의 변이 found[at+1:]→found[at:] 는 등가 변이(근거 답 자신은 줄 라벨과 같아 어긋남 못 냄) — found[at+1:]→found 로 바꿔 a12.4a 이빨 확인을 받아들인다(계획 글은 고치지 않음, 결과 파일에 적음) — 틀리면 「근거 뒤」 경계의 이빨을 다른 변이로 다시 봐야 함
+- Ruling: 자동 보안 리뷰(security-guidance) 지적 「다른 관문 건너뛰기 질문의 답을 라벨과 상관없이 뺀다 = 승인 철회 우회」 는 설계 §2.1 · 사용자 2026-11-27 결정(「고른 라벨과 상관없이」 · 직접 쓴 답도 지남)대로라 고치지 않는다 — 설계를 바꾸는 일은 이 세션 몫이 아님, 결과 파일에 알림 — 틀리면 리더가 설계 논의로 다시 연다
+- Ruling: held claim 이 이력 확인을 위해 기계 상태를 읽어 깨진 상태면 3(전엔 0) — 계획 「held 면 이력에 없을 때만 쓴다」 는 읽기를 요구하고 막는 쪽으로 틀린다(설계 §2), acquired 길과 같은 코드 — 틀리면 깨진 상태의 재개가 claim 에서 일찍 멈춤(리뷰어 판단 받음)
+- Ruling: Task 5 Minor1 · Minor3 를 고침 라운드에 올린다 — 계획 글(「줄 수 · 값 그대로」)과 Review Focus 3 가 지명한 동작에 이빨이 없음 — 틀리면 테스트 두 행 과잉
+- Task 5: parked — Minor2 held 세션이 이력에 있지만 마지막 아님 → 차례 안 고침 — Ruling: 계획 글 「없을 때만」 과 리더가 받아들인 판정대로 둔다, 문서 길(release→claim)은 피함, 알림 쪽 틈만 — 마지막 리뷰에 넘김
+- Ruling: Task 6 Minor2(n≠m) 를 올린다 — 사용자가 고른 알림 글의 수 뜻을 무는 행이 없음 — 틀리면 테스트 한 행 과잉
+- Task 6: parked — Minor1 알림 <줄> 꼴(<종류> <과제>@<판>)이 판이 같은 계획 줄 둘을 합쳐 m 을 적게 셈 — Ruling: 사용자가 고른 보이는 글이라 이 세션이 바꾸지 않음, 알림에만 닿음, 결과 파일로 리더에게 알림
+- Ruling: 락 충돌은 (가) — holder_history.py 를 잠긴 파일 목록(18→19, CHECKED 19)에 더하고 READERS 허용을 conductor_state 읽기 이름에 한해 넓히며 변이 사본 cp 목록 · control_plane.CODE_STAMP_FILES 에 더한다 — 읽기 전용 모듈이라 락의 뜻(쓰기 · 네트워크 없음)에 맞고 검사 대상이 늘어난다(느슨하게 아님), 카운트 단언 18→19 는 뒤집기 표에 — 틀리면 (나) 부르는 쪽이 넘기는 길로 다시 짬
+- Task 7: Ruling: Minor1(state_root 두 사본이 linked worktree · 하위 폴더 · bare · git 실패 물러섬에서 같은 자리를 내는지 행) · Minor2(record --human 이 1/3 으로 멈출 때도 알림을 먼저 내는지 — print↔raise 변이 생존) · Minor3(human-check 이력 알림 자리 out[told:told] 를 무는 행)를 고침 라운드로 올린다 — 셋 다 테스트 행만이고 싸며, 2 는 살아남은 변이라 리더의 이빨 규칙에 걸린다 — 틀리면 라운드 하나 값
+- Task 9: Ruling: a12.7d 는 바꿀 것 없음 — 지금 끝에서 두 날짜 행이 이미 각자 `(export TZ=Asia/Seoul; rec)` — 계획 전제가 낡음(결과 파일 「달라진 자리」 에 적는다) — 틀리면 TZ 의존이 남지만 행이 각자 정하므로 없음
+- Task 9: Ruling: a12.7b 의 「lines(쓰려던 줄을 담는다)」 는 계획 글이 코드와 다름 — 코드에서 쓰려던 줄은 raw, lines 는 과제의 있는 줄 — 둘 다 단언했으니 받아들인다 — 틀리면 리뷰가 짚는다
+- Task 10 사전: origin/main spec-distill 12.7.0 · qg 19.1.0. 열린 PR 판 — spec-distill 12.8.0: #423 #397 #391 #374 · qg 19.1.1: #425 #374. Ruling: 리더가 12.8.0 으로 정했으니 그대로 쓰고 겹침은 결과 파일에 적는다(hc 한 줄 규칙 밖) — 머지 순서에 따라 리더가 다시 매긴다 — 틀리면 머지 때 번호를 고친다
+- Task 11: Ruling: 고침 한 번에 Minor1(CHANGELOG:15 두 거짓 — 꺼진 관문도 갈라짐 알림은 낸다 · 「이력을 읽다」 가 아니라 결정 기록 줄을 모으다 버리던 끝) · Minor2(폴더 없음 사유 「세션 기록 폴더가 없다」 는 그대로 두고 CHANGELOG 한 줄 — 앞 Ruling(폴더 없음=Missing)은 설계 §2.2 근거 유지 · 새 글이 더 정확) · Minor8(state_path.state_root docstring 에 사본 한 줄)을 싣는다 — 셋 다 문서 · 주석뿐 — 틀리면 Minor2 는 글 하나 되돌리면 된다(리더가 결과 파일 「담당자 판정」 에서 본다)
+- Task 11: Ruling: Minor3(읽지 못한 끝이 브랜치 이름 대신 커밋 앞 8자) 는 보이는 글을 바꾸는 일이라 설계 ## 미룸 표로 — 막는 일 없음 — 틀리면 쓰는 사람이 커밋에서 브랜치를 다시 찾는다
+- Task 11: Ruling: Minor4 · 5 는 parked 그대로 미룸 표로 · Minor6 · 7(plan-mandated)은 docs/testing.md:63 의 문장 락 한계와 자리별 동작 행이 덮어 그대로 둔다 — 틀리면 문장 뒤집기 · None 7번째 인자가 락을 지난다
+- Ruling: SDD 작업 폴더를 지우지 않는다 — 리더가 원장 · 리뷰를 볼 수 있게(거울에도 사본) — 틀리면 추적 안 되는 폴더 하나 남음
+
 ## 구현 대조 — docs/superpowers/plans/2026-11-29-team-layout-repairs-plan1.md
 
 - 구현 대조: 경고 없음 (AC 13개 · 구현됨 12개 · 미룸 1개 · --acs 로 고른 것 · 뺀 AC 24개) (받는 곳 규칙: 로드맵의 에픽 또는 PR 번호(#숫자) — 작업 트리의 로드맵으로 쟀다) — 미룸 표의 한 행(다른 기계에서 고른 물러선 답을 보기)의 받는 곳 칸을 검사기가 받는 꼴(R5)로 맞춘 뒤의 결과다. 맞추기 전에는 그 행 때문에 경고가 하나였다
 - 보고: 이 계획의 AC 13개 중 구현됨 12(AC1 ~ AC11 · AC36) · 미룸 1(AC37 — 리더의 머지 전 대조가 잰다) · 빠짐 0
+
+## 구현 대조 — docs/superpowers/plans/2026-12-06-team-layout-repairs-plan2.md
+
+- 구현 대조: 구현 대조: 경고 없음 (AC 9개 · 구현됨 8개 · 미룸 1개 · --acs 로 고른 것 · 뺀 AC 28개) (받는 곳 규칙: 로드맵의 에픽 또는 PR 번호(#숫자) — 작업 트리의 로드맵으로 쟀다)
+- 보고: AC 9개 중 구현됨 8개 · 미룸 1개(AC37 — 리더의 머지 전 전체 스위트 대조)
