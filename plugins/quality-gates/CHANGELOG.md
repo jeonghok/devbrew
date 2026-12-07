@@ -3,6 +3,12 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.1.1] — 2026-12-07
+
+### Fixed
+- **차등 테스트 배정** — 가져오기 확인이 파일마다 `sys.modules` 도 되돌린다. 되돌리는 것은 검사 트리 안에서 온 모듈뿐이다. 같은 폴더의 앞 테스트 파일과 fixture 를 함께 쓰는 파일이 배정되지 않은 채(unclaimed) 남던 문제를 고쳤다.
+- **team_layout check 사유** — qg 사본의 `team_layout.py check` 가 traceback 대신 사유 한 줄을 보인다. 출력 머리의 플러그인 이름은 공유 파일 `plugin_tag.py` 가 정한다.
+
 ## [19.1.0] — 2026-12-07
 
 ### Added
