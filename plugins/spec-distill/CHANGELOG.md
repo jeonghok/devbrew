@@ -3,7 +3,7 @@
 ## [12.7.1] — 2026-12-07
 
 ### Fixed
-- **공유 파일 `team_layout` · `plugin_tag`** — `team_layout.py` 의 check 가 traceback 대신 사유 한 줄을 보이고, 출력 머리의 플러그인 이름은 새 공유 파일 `plugin_tag.py` 가 정한다. 동작의 다른 부분은 그대로다.
+- **공유 파일 `team_layout` · `plugin_tag`** — quality-gates 사본에서 `check` 를 부를 때 사유 한 줄을 보이도록 공유 파일이 바뀌었다. spec-distill 의 동작은 그대로다.
 
 ## [12.7.0] — 2026-12-07
 
