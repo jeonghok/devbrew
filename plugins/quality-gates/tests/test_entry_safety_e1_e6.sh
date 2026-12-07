@@ -285,6 +285,8 @@ before="$(snap "$WX")"
 e="$(cd "$WX" && CLAUDE_CODE_SESSION_ID="$OWN" "$SETUP" --session-id othersession01 2>&1 >/dev/null)"; rc=$?
 assert_eq "$rc" "1" "E1: CLAUDE_CODE_SESSION_ID 와 다른 --session-id 는 exit 1"
 assert_eq "$(printf '%s\n' "$e" | grep -c .)" "1" "E1: 다른 세션 거부는 stderr 가 정확히 한 줄이다"
+assert_eq "$(printf '%s\n' "$e" | sed -n 's/.* 이 세션의 id: \(.*\)$/\1/p')" "$OWN" \
+  "E1: 다른 세션 거부 글의 끝이 이 세션의 id(환경 변수 값)를 알린다 — 받은 --session-id 가 아니다"
 assert_eq "$(snap "$WX")" "$before" "E1: 다른 세션 거부는 아무것도 지우거나 쓰지 않는다 (그 세션 폴더가 그대로다)"
 (cd "$WX" && CLAUDE_CODE_SESSION_ID="$OWN" "$SETUP" --ensure --session-id othersession01 >/dev/null 2>&1); rc=$?
 assert_eq "$rc" "1" "E1: --ensure 여도 다른 세션의 --session-id 는 거부한다"
