@@ -410,6 +410,7 @@ class Match(SeededRepo):
             "다른 관문 이름이 든 승인 질문 · 멈춤": ("계획 검토 plan 1 앞서 설계를 다시 볼까요", "멈춤", ["승인", "멈춤"]),
             "그 줄의 관문과 다른 관문이 함께 든 건너뛰기 질문": ("spec 승인 · 계획 검토 plan 1 건너뛸까요", "멈춤", self.SKIP_OPTS),
             "선택지를 읽지 못한 질문": ("계획 검토 plan 1 건너뛸까요", "멈춤", None),
+            "관문 이름이 없는 건너뛰기 질문": ("자리표시 다시", "멈춤", self.SKIP_OPTS),
         }
         for name, (tail, picked, opts) in cases.items():
             with self.subTest(name):
@@ -425,7 +426,8 @@ class Match(SeededRepo):
         rev = H.parse(real).rev
         SF.add_answer(self.conf, S, [(H.head(JOB, rev) + " — 다시 시도 구현 시도 2 할까요", "멈춤")], options=["다시 시도한다", "멈춤"])
         self.assertEqual(self.v(real), H.PASS)                                        # 다시 시도 구현 시도 이름만 — 세지 않는다
-        for tail in ("spec 승인 없이 진행할까요", "계획 검토 plan 1 건너뛸까요"):
+        for tail in ("spec 승인 없이 진행할까요", "계획 검토 plan 1 건너뛸까요", "설계 없이 가도 될까요",
+                     "다시 시도 plan 1 시도 2 할까요", "다시 시도 구현 시도 2 · spec 승인 할까요"):
             with self.subTest(tail):
                 self.fresh_conf()
                 real = self.approve(self.tip, H.KIND_FLOW)
