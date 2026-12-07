@@ -24,7 +24,7 @@
 - **#391 을 기다리는 여섯.** 과제 7–10 은 PR #391 이 기본 브랜치에 들어와 이 브랜치에 합쳐진 뒤에만 한다(사용자 답 2026-12-08 「#391 머지를 기다린다」). 판정은 과제 1 Step 2.
 - **겹치는 열린 PR 은 알리고 고친다.** PR #427 · #396 이 건드리는 파일(265-13 의 `test_roadmap_status.sh` · 266-15 · 266-5 의 `test_epic_conductor_skill.sh`)은 기다리지 않는다(사용자 답 2026-12-08 「지금 고치고 그 PR 에 알린다」). 과제 1 Step 3 이 그 밖의 새 겹침을 다시 본다.
 - **닿는 시험만 돌린다.** 과제마다 고친 테스트 파일과 그 파일을 코퍼스로 읽는 확인(과제 11 Step 1)만 돌린다. 전체 스위트는 구현 과제에 넣지 않는다 — 머지 전에 지휘자가 한 번 대조한다. 그래도 전체 스위트가 꼭 필요하면 이 줄로만 돌린다(주인 이름은 지휘자가 구현 과제 글에서 준 것으로 바꾼다 — 잠금을 못 잡으면 주인 · 잡은 시각을 보고한다). 하위 agent(과제 구현 · 리뷰)에게 보내는 글에도 이 줄과 경로를 그대로 싣는다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner i337-e7-impl2 --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner i337-e7-pr2-impl --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'`
 - **테스트 명령에 `LC_ALL` 을 붙이지 않는다.** 붙이면 한글 awk 락이 무더기로 실패해 새 실패를 가린다.
 - **새 셸 테스트 파일을 만들지 않는다.** 있는 파일만 고친다.
 - **커밋.** pathspec 으로 한다(`git add -A` 금지). Conventional Commits — `type` · `scope` 는 영어, 설명은 한국어. 메시지 끝에 `Spec: docs/superpowers/specs/2026-12-05-issue-337-test-locks-design.md` 와 세션이 정한 `Co-Authored-By:` 줄.
@@ -41,7 +41,7 @@
 | 변이 도구 묶음 `KIT` | `$F/report/E7/plan2-kit` — `mutate.py`(첫 계획의 것에 `--watch` 를 더했다) · `apply.py` · `mut/<이름>.txt`(변이) · `new/<이름>.txt`(이 문서의 고침 블록과 같은 글 — 「옛 글 =====> 새 글」) · `rc101.sh`(과제 2 의 변이 여덟) |
 | PR 본문 초안 `DRAFT` | `$F/report/E7/pr2-body.md`(git 이 추적하지 않는다) |
 | AC 보고 `ACREPORT` | `$F/report/E7/ac-review-2.md`(git 이 추적하지 않는다) |
-| 물음 파일 | 지휘자가 구현 과제 글에서 준 경로(없으면 `$F/relay/E7/impl2-question-<번호>.md` — 물음마다 새 번호) |
+| 물음 파일 | 지휘자가 구현 과제 글에서 준 경로(없으면 `$F/relay/E7/pr2-impl-question-<번호>.md` — 물음마다 새 번호) |
 
 아래 명령의 `$KIT` · `$DRAFT` · `$ACREPORT` 는 이 표의 값이다 — 셸 변수로 쓰려면 명령 앞에서 값을 넣는다(명령 사이에 셸 상태가 이어지지 않으면 명령마다 넣는다).
 
