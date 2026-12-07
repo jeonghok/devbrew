@@ -76,8 +76,8 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
 RD="${TOP}/.claude/quality-gates/<session-id>"
-"$QG/scripts/setup-qg.sh" --ensure $ARGUMENTS || exit
-if grep -q '^## 판정$' "$RD/result.md" 2>/dev/null; then "$QG/scripts/setup-qg.sh" $ARGUMENTS || exit; fi
+"$QG/scripts/setup-qg.sh" --ensure --session-id "<session-id>" $ARGUMENTS || exit
+if grep -q '^## 판정$' "$RD/result.md" 2>/dev/null; then "$QG/scripts/setup-qg.sh" --session-id "<session-id>" $ARGUMENTS || exit; fi
 bash "$QG/scripts/e2e-state.sh" stop --dir "$RD"; echo "preflight-stop rc=$?"
 rm -f "$RD/differential.yaml" "$RD/differential-not-counted.md" "$RD/verdict.out" "$RD/intent.md" "$RD/topic-scope.txt" "$RD/range-scope.txt" "$RD/review-tree.txt" "$RD/comment-head.md" "$RD/comment.md" "$RD/publish.out" "$RD/publish.err" "$RD/publish-at.txt" "$RD/e2e-record.md" "$RD/e2e-flip.md" "$RD/e2e-evidence.tsv" "$RD/e2e-cmd.txt" "$RD/e2e-gate.txt" "$RD/e2e-before.txt" "$RD/e2e-after.txt" "$RD/findings-pre-merge.yaml" "$RD/suite-overlap.txt"
 ( cd "$RD" && find . ! -name . -prune -type f -name 'review-i*' -exec rm -f {} + )
@@ -95,7 +95,11 @@ the differential test's overlap record (`suite-overlap.txt`),
 and the review diff files of Review Step 1c (`review-i1.*` — the `find` line, which also works when there are none).
 `e2e-app.pgid` is kept, and so is `suite-lock-path.txt` — setup itself removes it at every start and writes it again when `--suite-lock` is given. The `stop` line brings down an app a cut-off earlier walk left running; show its output, and a non-zero `preflight-stop rc` does not stop the run — `## e2e` E0 tries again with the same record. Setup refuses an empty or malformed session id (E1). A gone
 argument (`branch <name>` · `--reset` · `--gc` · `--pr-url` · `--plan` · `critique`) prints one line on stdout and exits 2 —
-the run does not start. Non-zero exit → show its output (stdout and stderr) verbatim and stop.
+the run does not start. When setup refuses because `--session-id` differs from this session's id, its stderr line ends
+with `이 세션의 id: <id>` — the id you filled in is stale (a resumed session gets a new id). Do not stop: take that `<id>`
+as this run's `<session-id>`, show one line `> [quality-gates] 세션 id 가 바뀌어 <id> 로 고쳐 넣고 다시 시작한다.`, and run
+P2 once more with it — every later fence uses it too. If that second P2 is refused again, show its output verbatim and stop.
+Any other non-zero exit → show its output (stdout and stderr) verbatim and stop.
 Below, `RD` is that folder under the **repo root** — setup moves to the git top level itself, so a
 session started in a subdirectory uses the same folder. Every fence that needs it assigns it the
 way P2 does (`TOP` from `git rev-parse --show-toplevel`, stop when that fails, then
