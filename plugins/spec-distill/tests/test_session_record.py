@@ -127,6 +127,7 @@ class Answers(Base):
 
     def test_epoch(self):
         self.assertEqual(R.epoch("2026-01-01T00:00:01.999Z") - R.epoch("2026-01-01T00:00:00.000Z"), 1)
+        self.assertEqual(R.epoch("1970-01-02T00:00:00Z"), 86400)   # UTC 로 읽는다(지역 시각이 아니다)
         self.assertIsNone(R.epoch("어제"))
         self.assertIsNone(R.epoch(None))
 
