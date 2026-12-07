@@ -96,6 +96,7 @@ HEAD_VLINE="게시 안 함 — 이해글에 판정 줄 모양이 있다"
 NOTICE_CHECK="> [quality-gates] 이미 단 댓글을 확인하지 못했다(댓글 목록을 읽지 못했다) — 게시한다(같은 판정이 두 번 달릴 수 있다)."
 NOTICE_AT="> [quality-gates] 게시 절 자리 기록이 결과 파일과 맞지 않는다 — 게시 단계는 그대로 했고(위 줄), 결과 파일의 게시 절은 고쳐 쓰지 않았다."
 RANGE_LINE="게시 안 함 — 범위 모드라 PR 코멘트를 달지 않는다(범위에는 열린 PR 이 없다)"
+STACKED="게시 안 함 — 결과 파일에 판정이 2번 쌓였다(세션 id 가 바뀌어 앞 실행의 판정이 남았을 수 있다) — /quality-gates:quality-pipeline 을 다시 돌린다"
 # git status 만 실패시키는 shim — 나머지 git 호출은 진짜 git 으로 넘긴다.
 mkdir -p "$T/gshim"
 printf '#!/usr/bin/env bash\n[ "${1:-}" = "status" ] && { echo "fatal: shim" >&2; exit 128; }\nexec "%s" "$@"\n' "$(type -P git)" > "$T/gshim/git"
@@ -385,6 +386,14 @@ for sh in $SHELLS; do
   SINK_LAST="posted: x" run_fence "$sh" "finished"
   assert_eq "$(tail -n 1 "$SINK_BODY_COPY" 2>/dev/null)" "qg: clean · 막는 지적 0 · 선택 1 · 차등 새 실패 0 · e2e pass · bbbbbbb" \
     "M2($sh): e2e 기록 안의 ## 판정 · qg: 줄이 게시 판정 줄을 대신하지 않는다"
+
+  # ── #409 — 실행 블록이 둘이면(세션 id 가 바뀌어 앞 실행의 판정이 쌓였다) 게시하지 않는다. 위 M2(제목만 더 있음)는 게시하는 짝이다 ──
+  fresh_proj
+  printf '\n## 판정\n\nverdict: clean\nqg: clean · 막는 지적 0 · 선택 0 · 차등 새 실패 0 · e2e 안 함 · ccccccc\n' >> "$R"
+  SINK_LAST="posted: x" run_fence "$sh" "finished"
+  assert_eq "$LAST" "$STACKED" "#409($sh): 실행 블록이 둘이면 게시 안 함 줄"
+  assert_eq "$(cat "$SINK_LOG")" "" "#409($sh): sink 를 부르지 않는다"
+  assert_eq "$(tail -n 1 "$R")" "$STACKED" "#409($sh): 게시 절에 그 줄이 남는다"
 
   # ── M1 — 이해글에 판정 줄 모양이 있으면 게시하지 않는다 ──
   fresh_proj
