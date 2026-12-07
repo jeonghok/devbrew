@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import calendar
 import os
 import subprocess
 import sys
@@ -23,6 +24,7 @@ import human_lines as H  # noqa: E402
 import team_files as F  # noqa: E402
 import conductor_toc as TOC  # noqa: E402
 import conductor_ledger as CL  # noqa: E402
+import conductor_state as CS  # noqa: E402
 import repo_defaults as RD  # noqa: E402
 import team_status as TS  # noqa: E402
 
@@ -298,6 +300,52 @@ class GateReadersAgree(unittest.TestCase):
             self.assertEqual(_gate_strings(ok), [])   # 허용 꼴은 잡지 않는다
         for name in ("conductor_ledger.py", "human_lines.py"):
             self.assertEqual(_gate_strings(SCRIPTS / name), [], name)
+
+
+class HolderHistory(unittest.TestCase):   # 설계 §2.2 — 기계 상태의 표지 세션 이력을 판정이 받는 꼴로
+    RM = "docs/r/roadmap.md"
+    A, B = "session-aaaa1111", "session-bbbb2222"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = os.path.realpath(tmp.name)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=self.root, check=True, capture_output=True)
+        self.path = CS.machine_path(Path(self.root) / ".claude" / "spec-distill", self.RM)
+        self.assertEqual(self.path, Path(self.root) / ".claude/spec-distill/conductor/r/machine.md")   # 임시 상태 루트(.git 옆)
+
+    def write(self, body, roadmap=None, writer="spec-distill 1.0.0"):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        head = "---\ntype: conductor-machine\nroadmap: %s\nwriter: %s\n---\n\n" % (roadmap or self.RM, writer)
+        self.path.write_text(head + body, encoding="utf-8")
+
+    def read(self):
+        import holder_history as HH
+        return HH.sessions(self.root, self.RM).holders()
+
+    def test_reads_holders_from_machine_state(self):
+        self.write("## 표지 세션\n\n- %s · 2026-12-01 10:00 +0900\n- %s · -\n" % (self.A, self.B))
+        self.assertEqual(self.read(), [H.Holder(self.A, calendar.timegm((2026, 12, 1, 1, 0, 0))), H.Holder(self.B, None)])
+
+    def test_absent_file_is_empty_and_broken_file_is_unreadable(self):
+        self.assertEqual(self.read(), [])
+        holders = "## 표지 세션\n\n- %s · 2026-12-01 10:00 +0900\n" % self.A
+        for name, kw in (("다른 로드맵", {"roadmap": "docs/other/r/roadmap.md"}), ("더 새 판", {"writer": "spec-distill 999.0.0"})):
+            self.write(holders, **kw)
+            with self.assertRaises(H.HistoryUnreadable, msg=name):
+                self.read()
+        self.write("## 모르는 절\n\n" + holders)
+        with self.assertRaises(H.HistoryUnreadable):
+            self.read()
+        self.write("## PR\n\n- feature/a · #12\n\n" + holders)                 # 다른 절이 깨졌다(PR 줄의 칸 수)
+        with self.assertRaises(CS.MachineError):
+            CS.load(self.path, self.RM)                                       # 양성 대조 — 거르지 않으면 깨진다
+        self.assertEqual([h.session for h in self.read()], [self.A])
+
+    def test_old_machine_state_without_the_section_is_empty(self):   # Review Focus 3
+        self.write("## PR\n\n\n## 실행 원장\n\n\n## 시작 승인\n\n- %s · 2026-10-18 10:00 · 남은 에픽 2 · agent 약 6\n" % self.A,
+                   writer="spec-distill 8.9.1")
+        self.assertEqual(self.read(), [])
 
 
 if __name__ == "__main__":
