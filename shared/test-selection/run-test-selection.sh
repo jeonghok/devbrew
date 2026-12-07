@@ -180,7 +180,8 @@ unittest_has_bare_test() {
 # 작업 폴더 절대경로로 바꾼다. 쓰기 함수는 함수 안에 두어 `__main__` 의 이름이 아니다. 그 폴더에 `__init__.py` 가 있거나 폴더가 `.` 이면
 # 트리 최상위를 sys.path 앞에 두고 점 이름으로, 아니면 그 폴더를 앞에 두고 바탕 이름으로 부른다(실행 줄과 같은 꼴).
 # 그 모듈에서 정의된 모듈 수준 클래스 가운데 이름이 Test 로 시작하거나 test 로 시작하는 이름(물려받은 것 포함)을
-# 가진 것이 모두 unittest.TestCase 의 자손이면 claim. 판정은 결과 파일의 줄로만 낸다 — 표준 출력 · 종료 코드는 보지 않는다.
+# 가진 것이 모두 unittest.TestCase 의 자손이면 claim. 불러 본 모듈은 `unittest discover` 처럼 캐시에 남기고(다시 불러오지
+# 않는다), 불러 보려고 probe 가 넣은 sys.path 항목만 뺀다 — 불러온 모듈(보조 파일)이 넣은 경로는 남는다. 판정은 결과 파일의 줄로만 낸다 — 표준 출력 · 종료 코드는 보지 않는다.
 UT_PROBE='import importlib, os, sys, unittest
 if sys.path and sys.path[0] == "":
     sys.path[0] = os.getcwd()
@@ -192,51 +193,38 @@ def _probe():
     def put(f, *cells):
         out.write("\t".join((f,) + cells) + "\n")
         out.flush()
-    root = os.path.realpath(top) + os.sep
-    keep = tuple(os.path.realpath(p) + os.sep for p in (sys.prefix, sys.base_prefix, sys.exec_prefix))
-    def _drop_new_modules(before):
-        for k in [k for k in sys.modules if k not in before]:
-            path = getattr(sys.modules[k], "__file__", None)
-            if isinstance(path, str):
-                real = os.path.realpath(path) + os.sep
-                if real.startswith(root) and not real.startswith(keep):
-                    del sys.modules[k]
     for f in files:
-        before = set(sys.modules)
+        d, b = os.path.split(f)
+        d = d or "."
+        stem = b[:-3] if b.endswith(".py") else b
+        if d == "." or os.path.isfile(os.path.join(d, "__init__.py")):
+            name, entry = (stem if d == "." else d.replace("/", ".") + "." + stem), top
+        else:
+            name, entry = stem, os.path.join(top, d)
+        sys.path.insert(0, entry)
         try:
-            d, b = os.path.split(f)
-            d = d or "."
-            stem = b[:-3] if b.endswith(".py") else b
-            if d == "." or os.path.isfile(os.path.join(d, "__init__.py")):
-                name, entry = (stem if d == "." else d.replace("/", ".") + "." + stem), top
-            else:
-                name, entry = stem, os.path.join(top, d)
-            saved = list(sys.path)
-            sys.path.insert(0, entry)
-            try:
-                mod = importlib.import_module(name)
-            except BaseException as exc:
-                put(f, "no", "import " + type(exc).__name__)
-                continue
-            finally:
-                sys.path[:] = saved
-            bad = []
-            try:
-                for key, val in list(vars(mod).items()):
-                    if not isinstance(val, type) or getattr(val, "__module__", None) != mod.__name__:
-                        continue
-                    if key.startswith("Test") or any(n.startswith("test") for n in dir(val)):
-                        if not issubclass(val, unittest.TestCase):
-                            bad.append(key)
-            except BaseException as exc:
-                put(f, "no", "inspect " + type(exc).__name__)
-                continue
-            if bad:
-                put(f, "no", "TestCase 자손이 아닌 테스트 클래스 " + ",".join(bad))
-            else:
-                put(f, "claim")
+            mod = importlib.import_module(name)
+        except BaseException as exc:
+            put(f, "no", "import " + type(exc).__name__)
+            continue
         finally:
-            _drop_new_modules(before)
+            if entry in sys.path:
+                sys.path.remove(entry)
+        bad = []
+        try:
+            for key, val in list(vars(mod).items()):
+                if not isinstance(val, type) or getattr(val, "__module__", None) != mod.__name__:
+                    continue
+                if key.startswith("Test") or any(n.startswith("test") for n in dir(val)):
+                    if not issubclass(val, unittest.TestCase):
+                        bad.append(key)
+        except BaseException as exc:
+            put(f, "no", "inspect " + type(exc).__name__)
+            continue
+        if bad:
+            put(f, "no", "TestCase 자손이 아닌 테스트 클래스 " + ",".join(bad))
+        else:
+            put(f, "claim")
     out.close()
 _probe()
 '
