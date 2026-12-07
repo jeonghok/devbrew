@@ -164,7 +164,7 @@ A 를 골랐다(사용자 승인 D3).
 
 - **불러 보기** (#418-2): `UT_PROBE` 가 파일을 불러 본 뒤 `sys.path` 를 통째로 되돌리지 않고, 스스로 앞에 넣은 경로 한 줄만 뺀다. 불러온 모듈이 넣은 경로와 모듈 캐시는 그대로 둔다.
 - **`team_layout.py check`** (#418-1): `team_check` 를 가져오다 `ModuleNotFoundError`(이름이 `team_check`)면 「`[<플러그인 이름>] 이 플러그인에는 check 명령이 없다 — spec-distill 의 scripts/team_layout.py check 로 부른다`」 와 rc 3. 다른 import 오류는 지금처럼 올라간다.
-  - 플러그인 이름은 §4 의 `plugin_tag.py` 에서 얻는다. 그 모듈은 **PR 1 이 만든다**(두 플러그인 링크 포함) — PR 2 의 §1 · §4 는 그것을 쓴다. `team_layout` 은 표준 라이브러리만 맨 위에서 가져오는 모듈이라, `plugin_tag` 는 `main` 안에서 가져온다(`team_check` 와 같은 자리). `plugin_tag` 는 레포의 다른 모듈을 가져오지 않으므로 import 가 돌지 않는다.
+  - 플러그인 이름은 §4 의 `plugin_tag.py` 에서 얻는다. 그 모듈은 **PR 1 이 만든다**(두 플러그인 링크 포함) — PR 2 의 §1 · §4 는 그것을 쓴다. `team_layout` 은 `plugin_tag` 를 맨 위에서 가져오되 없으면 `None` 으로 두고(`try` · `except ImportError`), 그때 사유 줄의 이름 자리는 `devbrew` 다 — 레포의 설치본 대역 검사(`test_copy_of_contract.sh`)는 모듈을 불러 보기만 하고 `main` 을 돌리지 않으므로, `main` 안의 import 는 그 검사에 보이지 않는다(PR #425 qg 고침). `plugin_tag` 는 레포의 다른 모듈을 가져오지 않으므로 import 가 돌지 않는다.
 
 ## 테스트할 자리
 
