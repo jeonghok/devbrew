@@ -378,7 +378,8 @@ assert_eq "$(cat "$T/job.err")" "[spec-distill] 멈춤 — P1 는 로드맵의 �
 # 로드맵 밖 과제의 브랜치를 세우고 올린다 — task_branch <브랜치> <이름> <머리 branch>
 task_branch() {
   g checkout -q -b "$1" main
-  printf '로드맵 밖 일\n' | (cd "$W" && python3 "$RW" job new --roadmap "$RM" --name "$2" --branch "$3" --paths docs/tv/ --goal "로드맵 밖 일") > "$T/out.txt" 2>&1
+  printf '로드맵 밖 일\n' | (cd "$W" && python3 "$RW" job new --roadmap "$RM" --name "$2" --branch "$1" --paths docs/tv/ --goal "로드맵 밖 일") > "$T/out.txt" 2>&1; local nrc=$?   # job new 는 --branch 의 브랜치에서 돈다
+  [ "$nrc" = 0 ] && { [ "$1" = "$3" ] || python3 -c 'import sys; p, a, b = sys.argv[1:4]; t = open(p, encoding="utf-8").read(); assert "\nbranch: %s\n" % a in t; open(p, "w", encoding="utf-8").write(t.replace("\nbranch: %s\n" % a, "\nbranch: %s\n" % b, 1))' "$W/$TM/jobs/$2/INTENT.md" "$1" "$3"; }   # 머리 branch 를 일부러 다르게 한 과제는 만든 뒤 머리를 고친다
   assert_eq "$?" "0" "준비: 로드맵 밖 과제 $2 ($1)"
   g add -- "$TM/jobs/$2" && g commit -qm "과제 $2" && g push -q origin "$1" && g fetch -q origin
   g checkout -q main
@@ -423,16 +424,16 @@ W="$T/repo"; CLAUDE_CONFIG_DIR="$T/claude"; export CLAUDE_CONFIG_DIR
 team_repo && ok "끝에서 끝: 새 팀 레포를 세웠다(${TM})" || { no "끝에서 끝: 새 팀 레포를 세우지 못했다 — $(cat "$T/out.txt")"; finish; }
 g add -- "${RD}leader" "${RD}designer" "${RD}writer" "${RD}worker" "${RD}HANDBOOK.md" && g commit -qm "공통 문서" && publish && claim
 assert_eq "$?" "0" "끝에서 끝: 공통 문서를 기본 브랜치에 올리고 지휘 표지를 쥐었다"
-EJ="$TM/jobs/e2e"
+EJ="$TM/jobs/e2e-job"
 g checkout -q -b chore/e2e main
 NEW_RC=0; printf '문서 하나를 고친다\n' > "$T/said.txt"
-(cd "$W" && python3 "$RW" job new --roadmap "$RM" --name e2e --branch chore/e2e --paths docs/tv/ --goal "문서 하나 고치기" < "$T/said.txt") > "$T/out.txt" 2>&1 || NEW_RC=$?
+(cd "$W" && python3 "$RW" job new --roadmap "$RM" --name e2e-job --branch chore/e2e --paths docs/tv/ --goal "문서 하나 고치기" < "$T/said.txt") > "$T/out.txt" 2>&1 || NEW_RC=$?
 assert_eq "$NEW_RC" "0" "끝에서 끝: job new 0"
-g add -- "$EJ" && g commit -qm "과제 폴더 e2e"
-approved "흐름 승인" e2e - - 2026-11-30 && g push -q origin chore/e2e && g fetch -q origin
+g add -- "$EJ" && g commit -qm "과제 폴더 e2e-job"
+approved "흐름 승인" e2e-job - - 2026-11-30 && g push -q origin chore/e2e && g fetch -q origin
 assert_eq "$?" "0" "끝에서 끝: 과제 폴더를 커밋해 올렸다"
 EJT="$(g rev-parse chore/e2e)"
-E_RC=0; (cd "$W" && python3 "$SBP" --roadmap "$RM" --job e2e --stage implement) > "$T/e2e.txt" 2> "$T/e2e.err" || E_RC=$?
+E_RC=0; (cd "$W" && python3 "$SBP" --roadmap "$RM" --job e2e-job --stage implement) > "$T/e2e.txt" 2> "$T/e2e.err" || E_RC=$?
 assert_eq "$E_RC" "0" "끝에서 끝: 시작 묶음 0"
 assert_eq "$(sed -n 1p "$T/e2e.txt")" "기준 커밋: ${B} · 과제 브랜치 ${EJT}" "끝에서 끝: 묶음 첫 줄은 기준 커밋과 과제 브랜치 끝"
 CMD="$(grep '^맞추는 명령: ' "$T/e2e.txt")"
@@ -443,17 +444,17 @@ ER="$W/$EJ/results/implement-1.md"
 assert_eq "$(grep '^bundle_at: ' "$ER") · $(grep '^job_at: ' "$ER")" "bundle_at: ${B} · job_at: ${EJT}" "끝에서 끝: 결과 파일 머리의 bundle_at · job_at 이 묶음 첫 줄의 두 커밋"
 put docs/tv/fixed.md "끝에서 끝으로 고친 문서" && g commit -qm "고친 문서" && ECODE="$(g rev-parse HEAD)"
 printf '산출물: docs/tv/fixed.md\n' >> "$ER"
-assert_eq "$(sync e2e implement-1.md --end "$ECODE")" "0" "끝에서 끝: job sync --end 0"
+assert_eq "$(sync e2e-job implement-1.md --end "$ECODE")" "0" "끝에서 끝: job sync --end 0"
 g add -- "$EJ" && g commit -qm "결과 파일" && g push -q origin chore/e2e && g fetch -q origin
 assert_eq "$?" "0" "끝에서 끝: 결과 파일을 커밋해 올렸다"
-echeck() { local rc=0; (cd "$W" && python3 "$S/job_results.py" check --roadmap "$RM" --job e2e --result implement-1.md --branch chore/e2e --date 2026-11-30) > "$T/check.txt" 2>&1 || rc=$?; echo "$rc"; }
+echeck() { local rc=0; (cd "$W" && python3 "$S/job_results.py" check --roadmap "$RM" --job e2e-job --result implement-1.md --branch chore/e2e --date 2026-11-30) > "$T/check.txt" 2>&1 || rc=$?; echo "$rc"; }
 assert_eq "$(echeck)" "0" "끝에서 끝: 결과 대조 0"
 ELINE="$(grep '^- 결과 받음 · ' "$T/check.txt")"
 assert_eq "$ELINE" "- 결과 받음 · 2026-11-30 · 「implement-1.md · ${ECODE} · $(head -n 1 "$T/check.txt")」" "끝에서 끝: 결과 대조가 받음 줄을 낸다"
-decide e2e "$ELINE" && g add -- "$EJ" && g commit -qm "받음 줄" && g push -q origin chore/e2e && g fetch -q origin
+decide e2e-job "$ELINE" && g add -- "$EJ" && g commit -qm "받음 줄" && g push -q origin chore/e2e && g fetch -q origin
 assert_eq "$?" "0" "끝에서 끝: 받음 줄을 INTENT.md 에 적어 올렸다"
 assert_eq "$(status "$T/s.json")" "0" "끝에서 끝: 단계 계산 0"
-assert_eq "$(js "$T/s.json" "[j['stage'] for j in r['jobs'] if j['id']=='e2e']")" "['결과 받음']" "끝에서 끝: 그 과제가 결과 받음"
+assert_eq "$(js "$T/s.json" "[j['stage'] for j in r['jobs'] if j['id']=='e2e-job']")" "['결과 받음']" "끝에서 끝: 그 과제가 결과 받음"
 # AC24 — bundle_at 을 이 레포에 없는 커밋으로 바꿔 올리면 결과 대조가 거절(1)하고 사유에 bundle_at
 python3 -c 'import sys; p, old, new = sys.argv[1:4]; s=open(p, encoding="utf-8", newline="").read(); assert s.count(old) == 1; open(p, "w", encoding="utf-8", newline="").write(s.replace(old, new))' \
   "$ER" "bundle_at: ${B}" "bundle_at: 0123456789abcdef0123456789abcdef01234567"

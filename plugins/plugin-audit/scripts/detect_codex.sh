@@ -1,1 +1,0 @@
-../../../shared/codex/detect_codex.sh

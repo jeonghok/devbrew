@@ -58,7 +58,7 @@ bash "$SWEEP" >/dev/null && ok "양성 — 스윕 GREEN (변이 전)" || no "양
 
 for v in "${variants[@]}"; do
   # (1) 스윕: agent 하나에 넣으면 RED
-  f="plugins/plugin-audit/agents/smoke-probe.md"
+  f="plugins/spec-distill/agents/relay-checker.md"
   inject "$f" "$v"
   bash "$SWEEP" >/dev/null && no "스윕: «${v}» 를 넣어도 GREEN — 이빨 없음" || ok "스윕: «${v}» → RED"
   revert "$f"

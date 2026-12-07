@@ -25,6 +25,7 @@ import check_seed  # noqa: E402
 import seed_body  # noqa: E402
 import seed_provenance  # noqa: E402
 import seed_review_log  # noqa: E402
+import roadmap_model  # noqa: E402 — 맨 위에서 가져온다(설치본 대역 프로브가 모듈 본문만 돌려 지연 import 를 못 본다)
 
 REPO = HERE.parents[2]
 SPEC = REPO / "docs" / "superpowers" / "specs" / "2026-10-17-shared-review-engine-devices-design.md"
@@ -526,7 +527,6 @@ class AuditWholeBodySubsetRules(Tmp):
                 self.assertIn("audit 에 읽는 쪽마다 다르게 읽히는 글이 있다", out)
 
     def test_the_roadmap_readers_raise_format_error(self):
-        import roadmap_model
         import roadmap_render
         for name, extra in self.CASES:
             with self.subTest(name):
@@ -549,7 +549,6 @@ class AuditWholeBodySubsetRules(Tmp):
     def test_positive_control_the_untouched_pair_passes(self):
         rc, out, err = run("check_brief.py", "gate", self.write_pair(""))
         self.assertEqual(rc, 0, out)
-        import roadmap_model
         brief, audit = self.pair("")
         roadmap_model.brief_universe(brief, audit)
 

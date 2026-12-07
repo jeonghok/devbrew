@@ -469,7 +469,8 @@ class TestReviewingSpecContract(unittest.TestCase):
         """정적 배치만 잰다 — 모델이 이 순서를 따르는지는 재지 못한다(AC14 수동 e2e 몫).
 
         진입 펜스가 후보 펜스와 `## 절차` 보다 앞이고, 미커밋 펜스가 `## 게이트` 절 안
-        (`## degrade 채널` 앞)이며, 승인 게이트 표 ①·② 행이 `미커밋 확인` 을 부른다.
+        (`## degrade 채널` 앞)이며, 승인 게이트의 이어 가는 게이트 두 문단(로드맵 에픽 아님 · 로드맵 에픽)이
+        `## 게이트` 절 안에서 `미커밋 확인` 을 부른다. 지운 압축 게이트 표(①·② 행)는 없다.
         진입 펜스와 `## 입력` 의 선후는 재지 않는다.
         """
         t = self.SKILL.read_text(encoding="utf-8")
@@ -489,8 +490,14 @@ class TestReviewingSpecContract(unittest.TestCase):
         for row in ("①", "②"):
             with self.subTest(row=row):
                 lines = [ln for ln in t.splitlines() if ln.startswith(f"| {row} |")]
+                self.assertEqual(lines, [], "지운 압축 게이트 표 행이 남았다(양성 짝: 아래 이어 가는 게이트 문단)")
+        for head in ("**로드맵 에픽이 아니면 — 이어 가는 게이트(선택지 셋).**",
+                     "**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 지휘자.**"):
+            with self.subTest(head=head):
+                lines = [ln for ln in t.splitlines() if ln.startswith(head)]
                 self.assertEqual(len(lines), 1, lines)
-                self.assertIn("미커밋 확인", lines[0])
+                self.assertIn("승인이면 `### 미커밋 확인` 을 돈 뒤", lines[0])
+                self.assertTrue(gate < at(head) < degrade, head)
         self.assertIn("마지막 줄이 정확히 `review-entry: PROCEED` 일 때만 `## 입력` 을 거쳐 "
                       "`## 절차` 로 간다", t)
 

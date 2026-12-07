@@ -130,24 +130,21 @@ else
   else
     ok "model: inherit 코드 예시 없음"
   fi
+  # 판정 agent 규칙(등급 · 바닥) — 옛 «인자를 넘기지 않는다» 는 없고 새 규칙은 있다.
+  # 문단 본문에만 있는 문장으로 잰다(머리말이 만족시키지 못하게).
+  AUTH_FLAT="$(tr '\n' ' ' < "$AUTHORING" | tr -s ' ')"
+  assert_not_contains "$AUTH_FLAT" '게이트 판정(verdict·findings)에 들어가면 인자를 넘기지 않는다' "authoring: 옛 «판정이면 인자 없음» 문장 없음"
+  assert_not_contains "$AUTH_FLAT" 'dispatch 펜스에도 `model:` 인자가 없다' "authoring: 옛 doc-recritic «dispatch 인자 부재» 문장 없음"
+  assert_contains "$AUTH_FLAT" '판정에 들어가는 agent 도 모델이 diff 크기 · 위험에 맞춰 등급을 고르되 센 등급 아래로는 고르지 않는다' "authoring: 판정 agent 는 센 등급 아래로 고르지 않는다"
+  assert_contains "$AUTH_FLAT" '사용자 설정 파일을 agent 가 고쳐 바닥을 낮출 수 있다는 위험은 받아들인다' "authoring: 설정 파일 위험을 받아들인다고 적는다"
+  assert_contains "$AUTH_FLAT" '리뷰어 모델 알림 줄' "authoring: 옮긴 등급을 알림 줄에 보인다"
 fi
 # --- spec-distill README 가 설계문서 쪽 사실(기계 게이트가 아니다)을 쓴다 ---
 FACT='승인을 막는 지적으로 낸다 — 기계 게이트는 아니다'
 assert_contains "$(grep -F '**Law 1 (Clarity Before Code)**' plugins/spec-distill/README.md)" "$FACT" "spec-distill README Law 1 이 같은 사실"
 assert_not_contains "$(cat plugins/spec-distill/README.md)" '필수 섹션 게이트 구현은 0' "README 옛 구 없음"
 
-# --- 리뷰를 탈출한 버그는 더 맞는 자리(락 · 스크립트 · skill)를 고친다 ---
-# plugin-audit SKILL 의 종료 보고 걸음 블록(머리 줄부터 다음 걸음 · 다음 절 앞까지)을 뽑아 줄을 이은 뒤, 그 안의 한 문장
-# (사이에 마침표 없음)이 「이 감사의 compounding 은 …」 에서 「락 · 스크립트 · skill 이면 그것을 고친다」 까지 가는지 문다 —
-# 문장을 걸음 밖으로 옮기거나 둘로 가르면 실패하고, 줄 바꿈 자리만 바꾸면 통과한다. 블록이 비면 양성 짝이 실패한다.
-# README 둘의 같은 확인은 지웠다(사람만 읽는 글 — docs/removed-tests.md).
-PA_SKILL=plugins/plugin-audit/skills/plugin-audit/SKILL.md
-PA_STEP="$(awk '/^[0-9]+\. \*\*종료 보고\*\*/{f=1; print; next} f&&/^(## |[0-9]+\. \*\*)/{f=0} f' "$PA_SKILL" | tr '\n' ' ' | tr -s ' ')"
-assert_contains "$PA_STEP" '. **종료 보고** —' "plugin-audit SKILL 에서 종료 보고 걸음 블록을 뽑았다(양 — 비면 아래 확인이 뜻이 없다)"
-assert_grep "$PA_STEP" '이 감사의 compounding 은[^.]*락 · 스크립트 · skill 이면 그것을 고친다' \
-  "plugin-audit SKILL 의 종료 보고 걸음 안 한 문장이 같은 뜻"
-
-# --- skill 로드는 기본 경로, 가이드의 qg 폴더와 감사 완전명 ---
+# --- skill 로드는 기본 경로, 가이드의 qg 폴더 ---
 assert_not_contains "$(cat "$CLAUDE_MD")" 'skill을 먼저 로드' "CLAUDE.md 강제 구 없음"
 if [ ! -f "$AUTHORING" ]; then
   no "docs/plugin-authoring.md 부재 — 가이드 문장 검사를 판정할 수 없다 (fail-closed)"
@@ -156,10 +153,9 @@ AUTH="$(cat "$AUTHORING")"
 AUTH_STEP="$(grep -F '**단계별 문법 레퍼런스**' "$AUTHORING")"
 assert_contains "$AUTH_STEP" '기본은 해당 단계에 들어갈 때 그 단계의 skill 을 로드' "가이드 기본 경로: 단계에 들어갈 때 그 단계의 skill 을 로드"
 assert_contains "$AUTH_STEP" '다른 순서가 맞으면 이유를 적는다' "가이드 기본 경로: 다른 순서는 이유를 적는다(같은 문단)"
-for gone in '해당 단계에 진입할 때만 로드' '선행 일괄 로드는 progressive disclosure 위반' '이 단계에서 필요한 유일한 것' '`/plugin-audit` ('; do
+for gone in '해당 단계에 진입할 때만 로드' '선행 일괄 로드는 progressive disclosure 위반' '이 단계에서 필요한 유일한 것'; do
   assert_not_contains "$AUTH" "$gone" "가이드에 「${gone}」 없음"
 done
-assert_contains "$AUTH" '`/plugin-audit:plugin-audit`' "가이드에 /plugin-audit:plugin-audit 완전명(양)"
 assert_contains "$AUTH" '`agents/`, `references/`, `scripts/`, `skills/`를 shipping' "가이드의 qg 폴더 목록이 지금 폴더다"
 assert_not_contains "$AUTH" 'writer + reviewer + hook 파이프라인' "qg 에 없는 hook 을 말하던 구가 없다"
 fi
@@ -186,9 +182,8 @@ assert_contains "$AUTH6" '`spec-distill:doc-recritic`(문서 리뷰 엔진의 �
 assert_contains "$AUTH6" '`plugin-dev:create-plugin` 은' "create-plugin 완전명(양)"
 assert_contains "$AUTH6" '`version` 을 적는 새 플러그인은 `0.1.0` 에서 시작한다.' "가이드 끝 줄: 새 플러그인은 0.1.0 에서 시작(양)"
 # 가이드가 예시로 드는 이 리포의 agent · skill 이름은 실재한다
-for p in plugins/spec-distill/agents/doc-recritic.md plugins/plugin-audit/agents/smoke-probe.md \
-         plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md \
-         plugins/plugin-audit/skills/plugin-audit/SKILL.md; do
+for p in plugins/spec-distill/agents/doc-recritic.md \
+         plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md; do
   [ -f "$p" ] && ok "예시 이름 실재 — $p" || no "예시 이름이 없다 — $p"
 done
 RF="plugins/spec-distill/skills/intent-sync/SKILL.md"

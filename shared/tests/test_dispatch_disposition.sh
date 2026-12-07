@@ -32,9 +32,9 @@ from pathlib import Path
 repo = Path(sys.argv[1])
 seen = set()
 for pat in ("plugins/*/skills/**/*", "plugins/*/commands/**/*",
-            "plugins/*/scripts/*.js", "plugins/*/hooks/**/*"):
+            "plugins/*/hooks/**/*"):
     for f in repo.glob(pat):
-        if f.is_file() and f.suffix in (".md", ".js"):
+        if f.is_file() and f.suffix == ".md":
             seen.add(str(f.relative_to(repo)))
 for f in repo.glob("plugins/*/agents/*.md"):
     seen.add(str(f.relative_to(repo)))
@@ -82,9 +82,9 @@ agents.setdefault("general-purpose", "(Claude Code 내장 agent)")
 #       코퍼스 밖 — 이름 열거가 아니라 성질이다.
 corpus = []
 for pat in ("plugins/*/skills/**/*", "plugins/*/commands/**/*",
-            "plugins/*/scripts/*.js", "plugins/*/hooks/**/*"):
+            "plugins/*/hooks/**/*"):
     for f in REPO.glob(pat):
-        if f.is_file() and f.suffix in (".md", ".js"):
+        if f.is_file() and f.suffix == ".md":
             corpus.append(f)
 corpus = sorted(set(corpus))
 
@@ -92,7 +92,7 @@ corpus = sorted(set(corpus))
 #       영어 단어가 dispatch 로 잡힌다 (실측: artifact-critique/SKILL.md 에서
 #       맨 `adversarial` 이 5줄에 등장하고 전부 산문이다).
 #       **콜론까지 포함**해야 한다. `agentType`(콜론 없음)으로 쓰면
-#       smoke-workflow.js:8 의 주석이 19번째 dispatch 로 잡힌다.
+#       주석 속 `agentType` 이 dispatch 로 잡힌다.
 NOTATION = re.compile(r'subagent_type:|agentType:|Agent\(|^\s*agent:\s')
 
 # 경계 규칙: 이름 앞은 줄머리·공백·따옴표·`:` 중 하나, 뒤는 따옴표·공백·
@@ -198,7 +198,7 @@ for (rel, ln, raw) in anchors:
     cons, faildir, disc = m.group(1), m.group(2), m.group(3)
     if cons in ("orchestrator", "human"):
         pass
-    elif cons.endswith(".py") or cons.endswith(".js"):
+    elif cons.endswith(".py"):
         if cons not in tracked:
             a4_fail.append("%s:%d 경로 미실재 consumer=%s" % (rel, ln, cons))
             continue
@@ -215,8 +215,8 @@ print("AXIS_A4_FAIL %s" % "|".join(a4_fail))
 #    A④ 는 «어딘가에 실재하는 추적 경로»까지만 요구한다. 그래서 무관한 플러그인의
 #    `.py` 를 가리켜도 A④(실재)와 축 B(그 파일이 adjudication 을 import)를 그대로
 #    통과하고, `.py` 라는 이유로 A④ 의 `disclosure=` 의무까지 면제된다 — 소비자가
-#    거짓인데 세 축이 전부 GREEN 이다 〔실측(PR 3 Task 6): plugin-audit 의
-#    smoke-workflow.js:11 의 consumer 를 `plugins/quality-gates/scripts/synthesize_findings.py ·
+#    거짓인데 세 축이 전부 GREEN 이다 〔실측(PR 3 Task 6): 한 `.js` 의
+#    consumer 를 `plugins/quality-gates/scripts/synthesize_findings.py ·
 #    fail-closed` 로 바꾸면 19 칸 중 A⑤ 하나만 RED — A④·B 는 GREEN〕.
 #    설치본에서 다른 플러그인의 스크립트는 도달조차 불가능하다 — 플러그인 경계가
 #    소비자 주장의 하한이다.
@@ -226,7 +226,7 @@ def _plugin_of(path):
 
 
 a5_targets = [x for x in parsed
-              if x[2].endswith(".py") or x[2].endswith(".js")]
+              if x[2].endswith(".py")]
 a5_fail = []
 for (rel, ln, cons, _fd, _dc) in a5_targets:
     here, there = _plugin_of(rel), _plugin_of(cons)
@@ -248,7 +248,7 @@ for (rel, ln, cons, _fd, _dc) in b_targets:
                       % (rel, ln, cons))
 print("AXIS_B_FAIL %s" % "|".join(b_fail))
 
-# ── 축 C : consumer= 가 `.js`·orchestrator·human 인 앵커 — disclosure= 리터럴이
+# ── 축 C : consumer= 가 orchestrator·human 인 앵커 — disclosure= 리터럴이
 #    **그 앵커가 사는 파일의 「앵커-제외 본문」**에 실재한다.
 #
 #    앵커 줄을 빼는 것은 선택이 아니라 «성립 조건»이다. 리터럴은 앵커 줄
@@ -289,7 +289,7 @@ zero="$(printf '%s\n' "$OUT" | sed -n 's/^ZERO_AGENTS //p')"
 
 # ── vacuity 하한 — 도출이 깨진 것을 「위반 없음」으로 읽지 않는다.
 #    누산기를 «루프 밖에서» 0 으로 두고 최소치를 단언하므로, 루프를 통째로
-#    지워도 0 이 남아 RED 가 된다 (test_copy_of_contract.sh:916-919 의 형태).
+#    지워도 0 이 남아 RED 가 된다 (test_copy_of_contract.sh 의 「형제-∀ 도출: import-only 정본이 0건」 하한과 같은 꼴).
 if [ "${n_plugin_agents:-0}" -lt 1 ]; then
   no "에이전트 도출이 0 — 도출이 깨졌다 (vacuity 하한 — 내장 agent 이름을 뺀 수)"
 else
