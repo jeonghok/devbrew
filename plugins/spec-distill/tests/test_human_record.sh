@@ -417,6 +417,26 @@ assert_contains "$(cat "$T/led.txt")" "알림: 이 세션의 기록이 없어 �
 assert_eq "$(grep -c '^알림: 이 세션의 기록이 없어' "$T/led.txt")" "1" "AC14 · human-check: 기록 없음 알림은 출력에 한 줄"
 assert_eq "$(rec)" "0" "AC14 · 줄을 쓸 때: 기록 없는 세션은 멈추지 않는다(이미 있는 줄)"
 assert_contains "$(cat "$T/led.txt")" "[spec-distill] 알림: 이 세션의 기록이 없어 보지 못했다 — 세션 1개" "AC14 · 줄을 쓸 때: 기록 없음 알림"
+# s3b — 이력 알림의 자리: 지금의 알림 줄들 바로 뒤 · 첫 판정 줄 앞(둘째 브랜치를 갈라 앞선 알림 줄 하나를 둔다)
+g checkout -q -b feature/tm-e1b feature/tm-e1 && put "$E1/side.md" "둘째 브랜치 글" && g commit -qm "둘째 브랜치" && push_br feature/tm-e1b
+g commit --amend -qm "갈라짐" && g checkout -q feature/tm-e1
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "AC16 · human-check: 갈라진 둘째 브랜치가 있어도 0"
+case "$(sed -n 1p "$T/led.txt")" in "알림: feature/tm-e1b 의 줄을 읽지 않았다 — 갈라짐"*) ok "AC16 · human-check: 갈라짐 알림이 첫 줄(양성 대조 — 앞선 알림 줄)" ;;
+  *) no "AC16 · human-check: 첫 줄이 갈라짐 알림이 아니다 — $(sed -n 1p "$T/led.txt")" ;; esac
+case "$(sed -n 2p "$T/led.txt")" in "알림: 이 세션의 기록이 없어 보지 못했다 — "*) ok "AC14 · human-check: 이력 알림은 지금의 알림 줄 바로 뒤" ;;
+  *) no "AC14 · human-check: 둘째 줄이 이력 알림이 아니다 — $(sed -n 2p "$T/led.txt")" ;; esac
+case "$(sed -n 3p "$T/led.txt")" in "지남 — "*) ok "AC14 · human-check: 이력 알림 다음이 첫 판정 줄" ;;
+  *) no "AC14 · human-check: 셋째 줄이 첫 판정 줄이 아니다 — $(sed -n 3p "$T/led.txt")" ;; esac
+g branch -q -D feature/tm-e1b && g push -q origin --delete feature/tm-e1b && g fetch -q -p origin || no "s3b: 둘째 브랜치를 걷지 못했다"
+# s3c — 줄을 쓸 때 멈춰도 이력 알림을 먼저 낸다: 기록 없는 SID3 와 뒤에 「수정 필요」 를 고른 SID2 를 함께 둔다
+REC2="$CLAUDE_CONFIG_DIR/projects/fixture/${SID2}.jsonl"
+if [ -e "$REC2" ]; then cp "$REC2" "$T/sid2.bak"; else rm -f "$T/sid2.bak"; fi
+hand_over "$SID2" && python3 "$SFX" answer --config "$CLAUDE_CONFIG_DIR" --session "$SID2" --question "$SH — 또 묻는 질문" \
+  --label "수정 필요" --when 2026-11-20T13:30:00.000Z > /dev/null && hand_over "$SID" || no "s3c: 준비 — SID2 의 「수정 필요」"
+assert_eq "$(rec)" "1" "AC14 · 줄을 쓸 때: 기록 없는 세션이 있어도 다른 세션의 뒤 「수정 필요」 로 멈춘다"
+assert_contains "$(cat "$T/led.txt")" "그 머리로 더 뒤에 고른 답이 있다" "AC14 · 줄을 쓸 때: 멈춘 사유(양성 대조)"
+assert_contains "$(cat "$T/led.txt")" "[spec-distill] 알림: 이 세션의 기록이 없어 보지 못했다 — 세션 1개" "AC14 · 줄을 쓸 때: 멈출 때도 이력 알림을 낸다"
+if [ -e "$T/sid2.bak" ]; then cp "$T/sid2.bak" "$REC2"; else rm -f "$REC2"; fi
 # s4 — 꺼진 대조는 세션 기록 · 이력을 읽지 않는다(Review Focus 5 — 출력은 지금과 같다)
 g checkout -q main && printf '%s\n' '---' 'human_gate: 끔' '---' > "$W/.devbrew.md" && g add -- .devbrew.md && g commit -qm "관문 끔" && push_main && g checkout -q feature/tm-e1
 assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "Review Focus 5: 꺼진 대조의 human-check 0"

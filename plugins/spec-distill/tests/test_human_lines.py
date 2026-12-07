@@ -347,6 +347,40 @@ class HolderHistory(unittest.TestCase):   # 설계 §2.2 — 기계 상태의 �
                    writer="spec-distill 8.9.1")
         self.assertEqual(self.read(), [])
 
+    def test_state_root_is_the_state_path_one(self):   # 사본(상태 계산 잠금)이 쓰는 쪽(state_path)과 같은 자리를 낸다
+        import contextlib
+        import io
+        import shutil
+        import holder_history as HH
+        import state_path as SP
+
+        def git(*a, cwd=None):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                            *a], cwd=cwd or self.root, check=True, capture_output=True)
+        git("commit", "-q", "--allow-empty", "-m", "처음")
+        sub = Path(self.root, "docs", "sub")
+        sub.mkdir(parents=True)
+        wt = Path(self.root + "-wt")
+        git("worktree", "add", "-q", str(wt))
+        self.addCleanup(shutil.rmtree, str(wt), True)
+        bare = Path(self.root, "bare.git")
+        git("init", "-q", "--bare", str(bare))
+        main = Path(self.root, ".claude", "spec-distill")
+        cases = (("일반 레포", self.root, {}, main), ("하위 폴더", str(sub), {}, main), ("linked worktree", str(wt), {}, main),
+                 ("bare 레포", str(bare), {}, bare / ".claude" / "spec-distill"),
+                 ("git 실패 물러섬", str(sub), {"GIT_DIR": str(Path(self.root, "no-such-git-dir"))}, sub / ".claude" / "spec-distill"))
+        for name, cwd, env, want in cases:
+            with self.subTest(name), mock.patch.dict(os.environ, env):
+                errs = []
+                for fn in (HH.state_root, SP.state_root):
+                    err = io.StringIO()
+                    with contextlib.redirect_stderr(err):
+                        got = fn(cwd)
+                    self.assertEqual(Path(got), want, fn.__module__)   # 양쪽 다 기대 자리 — 같은 틀린 값으로 함께 어긋나지 않는다
+                    errs.append(err.getvalue())
+                self.assertEqual(errs[0], errs[1])                    # 물러섬의 stderr 한 줄도 같다
+                self.assertEqual(bool(errs[0]), name == "git 실패 물러섬")
+
 
 if __name__ == "__main__":
     unittest.main()
