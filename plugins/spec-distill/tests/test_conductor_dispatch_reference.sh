@@ -227,19 +227,19 @@ for lit in '명령이 실패하면 그 걸음에서 띄우지 않고 사용자�
 done
 # 2026-12-05 결정 — 맥락을 비운 걸음 1 이 그 서버에 결과가 있는 담당자를 다시 보내지 않게, 다른 서버 담당자의 결과 파일 · 처리 파일을 보기 전에는 언제나(머지 앞 리뷰 줄의 `next` 앞 포함 — 갈래를 나열하지 않는다) 먼저 가져온다. 자리는 묻지 않는다
 S1SRC="$(grep -F -- '  - 세션 담당자의 원천: ' "$ROOT/plugins/spec-distill/references/conducting-step-1.md" || true)"
-remote_fetch() {  # remote_fetch <불릿> — 먼저 가져오는 문장에 뜻의 조각 다섯이 모두 있으면 yes(불릿 안 자리는 보지 않는다)
+remote_fetch() {  # remote_fetch <불릿> — 먼저 가져오는 문장에 뜻의 조각 여섯이 모두 있으면 yes(불릿 안 자리는 보지 않는다)
   PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
 t = sys.argv[1]
 r = t.find("그 서버의 파일과 브랜치를 먼저 가져온다")
 i = t.rfind(". ", 0, r) if r >= 0 else -1
 sent = t[i + 2 if i >= 0 else 0:r]
-hits = [w for w in ("다른 서버에서 돈 담당자", "결과 파일", "처리 파일", "보기 전에는 언제나", "`qg_review_state.py next` 를 부르기 전") if w not in sent]
+hits = [w for w in ("다른 서버에서 돈 담당자", "`<서버>:<경로>`", "결과 파일","처리 파일", "보기 전에는 언제나", "`qg_review_state.py next` 를 부르기 전") if w not in sent]
 if r < 0: print("없음")
 elif hits: print("빠짐:" + ",".join(hits))
 else: print("yes")' "$1"
 }
 assert_eq "$(remote_fetch "$S1SRC")" "yes" "걸음 1: 다른 서버 담당자의 결과 · 처리 파일을 보기 전에는 언제나(next 앞 포함) 그 서버의 파일과 브랜치를 먼저 가져온다"
-assert_eq "$(remote_fetch '머지 앞 리뷰에 매인 줄은 다시 보내지 않는다. 그 줄의 담당자가 다른 서버에서 돌았으면 보기 전에 그 서버의 파일과 브랜치를 먼저 가져온다.')" "빠짐:다른 서버에서 돈 담당자,결과 파일,처리 파일,보기 전에는 언제나,\`qg_review_state.py next\` 를 부르기 전" "양성 대조(가): 「그 줄」 로 되돌린 문장을 잡는다"
+assert_eq "$(remote_fetch '머지 앞 리뷰에 매인 줄은 다시 보내지 않는다. 그 줄의 담당자가 다른 서버에서 돌았으면 보기 전에 그 서버의 파일과 브랜치를 먼저 가져온다.')" "빠짐:다른 서버에서 돈 담당자,\`<서버>:<경로>\`,결과 파일,처리 파일,보기 전에는 언제나,\`qg_review_state.py next\` 를 부르기 전" "양성 대조(가): 「그 줄」 로 되돌린 문장을 잡는다"
 assert_eq "$(remote_fetch '이 불릿에서 결과 파일이 있는지 볼 때마다(원천에 없는 줄 · 표에 없는 끝난 내 자식 · 지울 줄) 그 담당자가 다른 서버에서 돌았으면(표의 줄은 worktree 칸이 `<서버>:<경로>` 다) 보기 전에 그 서버의 파일과 브랜치를 먼저 가져온다.')" "빠짐:다른 서버에서 돈 담당자,처리 파일,보기 전에는 언제나,\`qg_review_state.py next\` 를 부르기 전" "양성 대조(나): 갈래 셋만 나열하고 머지 앞 리뷰 갈래를 뺀 문장을 잡는다"
-assert_eq "$(remote_fetch '다른 서버에서 돈 담당자의 결과 파일을 이 기계에서 보기 전에는 언제나 그 서버의 파일과 브랜치를 먼저 가져온다.')" "빠짐:처리 파일,\`qg_review_state.py next\` 를 부르기 전" "양성 대조(다): 처리 파일 · next 조각이 빠진 문장을 잡는다"
+assert_eq "$(remote_fetch '다른 서버에서 돈 담당자의 결과 파일을 이 기계에서 보기 전에는 언제나 그 서버의 파일과 브랜치를 먼저 가져온다.')" "빠짐:\`<서버>:<경로>\`,처리 파일,\`qg_review_state.py next\` 를 부르기 전" "양성 대조(다): 처리 파일 · next 조각이 빠진 문장을 잡는다"
 finish
