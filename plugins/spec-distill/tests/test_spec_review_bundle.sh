@@ -155,6 +155,11 @@ assert_file_grep "$SKILL" '^argument-hint: .*--bundle' "argument-hint 에 --bund
 DEG_SEC="$(awk '/^## degrade 채널$/{f=1;next} f&&/^## /{exit} f' "$SKILL")"
 assert_contains "$DEG_SEC" "진입 펜스의 \`질문 줄:\` 뒤의 글을 질문의 경고 줄에 그대로 잇고" "AC12: degrade 채널이 번호 대조의 짧은 줄을 질문의 경고 줄에 잇는다"
 assert_contains "$DEG_SEC" "번호 대조 경고가 있으면 셋이 비었어도 「이상 없음」·「경고 없음」은 쓰지 않는다" "AC12: degrade 채널의 「이상 없음」 조건이 번호 대조 경고 0 을 요구한다"
+POS_PARA="$(awk 'index($0,"**로드맵 속 위치와 이웃 결정 — 2단계 질문 바로 앞.**"){print; exit}' "$SKILL")"
+assert_contains "$POS_PARA" "로드맵 속 위치를 보일 수 없다" "AC17: 위치 문단이 그 줄을 다룬다"
+assert_contains "$POS_PARA" "질문의 경고 줄" "AC17: 그 줄을 질문의 경고 줄에 싣는다"
+assert_contains "$POS_PARA" "channel_lines" "AC17: 그 줄을 channel_lines 에 넣는다"
+assert_contains "$DEG_SEC" "「로드맵 속 위치를 보일 수 없다」 줄이 있어도 같다" "AC17: degrade 채널의 「이상 없음」 조건"
 # ── R5 AC6 — 이웃 읽기가 산출물을 읽는다 ─────────────────────────────────────
 g checkout -q main
 nb_bundle R7 "C1"
