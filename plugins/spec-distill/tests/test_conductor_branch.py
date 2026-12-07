@@ -18,7 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepoCopy, copy_repo, rm  # noqa: E402
+from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, StateRepoCopy, copy_repo, rm  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_state as cs  # noqa: E402
 from state_path import state_root  # noqa: E402
@@ -1503,3 +1503,23 @@ class CommandLineIdentity(StateRepoCopy):   # B2 — 함수 안에서 가져온 
         self.assertEqual(p.returncode, 5)   # 표지 없음 — 지금도 5(양성 대조: 같은 모듈 안의 오류)
         src = (SCRIPTS / "conductor_branch.py").read_text(encoding="utf-8")
         self.assertIn('if __name__ == "__main__":\n    import conductor_branch as _self\n    sys.exit(_self.main())', src)
+
+
+class NoBackgroundMaintenance(StateRepo):   # #413 — fetch · push 뒤 git 이 띄우는 배경 정리가 테스트 레포의 낱개 객체를 팩으로 묶는다
+    def fetch_traced(self, env):
+        other = self.clone("m%d" % len(list(self.t.iterdir())))
+        (other / "m.txt").write_text(str(other), encoding="utf-8")
+        self.g("add", "m.txt", repo=other)
+        self.g("commit", "-qm", "m", repo=other)
+        self.g("push", "-q", "origin", "HEAD:refs/heads/m-" + other.name, repo=other)
+        trace = self.t / ("trace-" + other.name)
+        subprocess.run(["git", "fetch", "-q", "origin"], cwd=str(self.w), env=dict(env, GIT_TRACE2_EVENT=str(trace)),
+                       check=True, capture_output=True)
+        return '"maintenance"' in trace.read_text(encoding="utf-8")
+
+    def test_fixture_env_runs_no_maintenance_after_fetch(self):
+        self.assertFalse(self.fetch_traced(ENV))
+
+    def test_without_the_fixture_keys_maintenance_runs(self):   # 양성 짝 — 계측기가 산다
+        bare = {k: v for k, v in ENV.items() if not k.startswith("GIT_CONFIG_") or k in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")}
+        self.assertTrue(self.fetch_traced(bare))

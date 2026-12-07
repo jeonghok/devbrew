@@ -22,7 +22,10 @@ from state_path import state_root  # noqa: E402
 SID, OTHER = "aaaa1111-session", "bbbb2222-session"   # 앞 여덟 자가 서로 다르다 — STATUS 는 앞 여덟 자만 싣는다
 ALPHA, BETA = "2026-01-01-alpha", "2026-01-02-beta"
 ROADMAPS = "docs/superpowers/roadmaps/"
-GIT_ENV = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}   # 사용자 전역 git 설정 · 훅을 타지 않는다
+# 사용자 전역 git 설정 · 훅을 타지 않는다. git 이 fetch · push 뒤 배경에서 띄우는 정리(maintenance · gc)를 끈다 — 테스트 레포의 객체 상태가 테스트 밖에서 바뀌지 않게(#413)
+GIT_ENV = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0",
+           "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "maintenance.auto", "GIT_CONFIG_VALUE_0": "false",
+           "GIT_CONFIG_KEY_1": "gc.auto", "GIT_CONFIG_VALUE_1": "0"}
 ENV = dict(os.environ, **GIT_ENV)
 STATE_DIR = ".claude/"   # 상태 루트(표지 · 기계 상태)가 사는 폴더 — 임시 레포가 커밋하지 않게 무시 목록에 넣는다
 
