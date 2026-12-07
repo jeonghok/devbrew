@@ -23,7 +23,7 @@
 
 | 걸음 | 들어서는 때 | 지시서 | 함께 읽는 것 |
 |---|---|---|---|
-| 1 맞추기 | 부를 때마다 | `<SD>/references/conducting-step-1.md` | `<SD>/references/conductor-state-branch.md`(맞추기 명령이 상태 브랜치 구간에 이상을 냈을 때) |
+| 1 맞추기 | 부를 때마다 | `<SD>/references/conducting-step-1.md` | `<SD>/references/conductor-state-branch.md`(맞추기 명령이 상태 브랜치 구간에 이상을 냈을 때) · `<SD>/references/conductor-remote.md`(다른 서버에서 돈 담당자의 결과 파일이나 처리 파일을 볼 때) |
 | 2 사람 몫 모으기 | 사용자를 기다리는 질문이 있을 때 | `<SD>/references/conducting-step-2.md` | `<SD>/references/conductor-state-branch.md`(기다리는 질문을 걸 때) |
 | 3 다음 일 고르기와 보내기 | 단계: 준비 · 설계 중 · 일부 머지 | `<SD>/references/conducting-step-3.md` | `<SD>/references/conductor-dispatch.md`(이 대화에서 담당자를 처음 보낼 때) · `<SD>/references/conductor-remote.md`(담당자를 다른 서버에서 띄울 때) |
 | 4 돌아오기 | 단계: 계획 · 구현 중 · 구현 끝 · 진행 중 | `<SD>/references/conducting-step-4.md` | `<SD>/references/conductor-dispatch.md`(돌아온 사람 자리를 옮길 때) · `<SD>/references/conductor-remote.md`(담당자가 다른 서버에서 돌 때) |
