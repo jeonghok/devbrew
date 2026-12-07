@@ -673,6 +673,25 @@ case_probe_keeps_out_of_tree_modules() {
   rmrepo
 }
 
+# #418-2 — 트리 안의 환경 폴더(.venv)에 깔린 모듈도 되돌리지 않는다. 지우면 같은 폴더의 다음 파일이 그것을 다시 실행한다.
+case_probe_keeps_env_prefix_modules() {
+  mkrepo
+  printf '# 빈 요구 파일 — 준비는 .venv 만 만든다\n' > "$REPO/main/requirements.txt"; printf '.venv/\n' > "$REPO/main/.gitignore"
+  local m
+  for m in a b; do
+    printf 'import unittest\nimport env_counter\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n' > "$REPO/main/tests/test_env_$m.py"
+  done
+  mktree || { rmrepo; return; }
+  python3 -m venv "$TREE/.venv" >/dev/null 2>&1 || { no "probe_keeps_env_prefix: 픽스처 venv 실패"; rmrepo; return; }
+  local sp; sp=$("$TREE/.venv/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
+  printf 'with open("%s/counter", "a", encoding="utf-8") as fh:\n    fh.write("x\\n")\n' "$REPO" > "$sp/env_counter.py"
+  assign tests/test_env_a.py tests/test_env_b.py
+  assert_eq "$(arow tests/test_env_a.py)" "unittest	file" "probe_keeps_env_prefix: 첫 파일은 unittest 가 맡는다"
+  assert_eq "$(arow tests/test_env_b.py)" "unittest	file" "probe_keeps_env_prefix: 둘째 파일도 맡는다"
+  assert_eq "$(wc -l < "$REPO/counter" 2>/dev/null | tr -d ' ')" "1" "probe_keeps_env_prefix: .venv 안 모듈은 한 번만 실행된다"
+  rmrepo
+}
+
 for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_R17_failed_assign_removes_stale_file case_R17_output_path_is_directory_fails \
          case_R20_assign_refuses_units_outside_tree case_R20_shell_scope \
@@ -692,7 +711,7 @@ for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_setup_failure_no_probe case_env_dir_not_ignored_no_probe case_attached_tree_no_probe \
          case_zero_tests_is_error_both_axes case_zero_tests_low_python case_support_after_probe \
          case_six_repo_files_claimed case_run_chdir_lazy_import case_probe_refuses_forged_line case_probe_relative_assign_path \
-         case_probe_restores_modules case_probe_keeps_out_of_tree_modules; do
+         case_probe_restores_modules case_probe_keeps_out_of_tree_modules case_probe_keeps_env_prefix_modules; do
   echo "== $c"; $c
 done
 finish
