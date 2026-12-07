@@ -649,7 +649,7 @@ Expected: AC14 · AC16 · 자리 락 행이 실패하고, 출력이 같다는 �
 
 - [ ] **Step 3: 고친다**
 
-위 자리대로. `Reader.job_tips` 는 갈라진 브랜치를 지금처럼 빼되 알림을 모은다. `_counts_off` 의 `Scope` 는 `scope.sessions` 를 그대로 넘긴다(꺼진 길이라 읽지 않는다). `_record_human` 은 `holder_history.sessions(root, t.team.roadmap)` 를 지어 `Scope` 에 싣는다. 형식 정본에는 「읽지 못한 끝과 갈라진 브랜치는 시작 묶음의 관문 · 결과 대조 · 걸음 보기 · 상태 보기가 `알림:` 줄로 낸다」 를 사람 줄 판정 절에 한 문장으로 더한다.
+위 자리대로. `Reader.job_tips` 는 갈라진 브랜치를 지금처럼 빼되 알림을 모은다. `_counts_off` 의 `Scope` 는 `scope.sessions` 를 그대로 넘긴다(꺼진 길이라 읽지 않는다). `_record_human` 은 `holder_history.sessions(root, t.team.roadmap)` 를 지어 `Scope` 에 싣는다. 형식 정본에는 「읽지 못한 끝과 갈라진 브랜치는 시작 묶음의 관문 · 결과 대조 · 걸음 보기가 `알림:` 줄로, 상태 보기가 그 블록의 `정보:` 줄로 낸다」 를 사람 줄 판정 절에 한 문장으로 더한다.
 
 - [ ] **Step 4: 돌린다**
 
