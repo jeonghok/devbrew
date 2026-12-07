@@ -224,11 +224,7 @@ class Reader:
     def gate_on(self) -> bool:
         """사람 줄 관문이 켜져 있는가 — 처음 불릴 때 레포 설정을 읽어 둔다. 설정을 읽지 못하면 켜진 것이다(J19)."""
         if not self._gate:
-            try:
-                resolved = repo_defaults.resolve(self.git.cwd)
-                self._gate.append(bool(resolved["errors"]) or repo_defaults.gate_on(resolved["values"]))
-            except repo_defaults.SettingsError:
-                self._gate.append(True)
+            self._gate.append(repo_defaults.human_gate_on(self.git.cwd))
         return self._gate[0]
 
     def job_tips(self, branches: list) -> list:

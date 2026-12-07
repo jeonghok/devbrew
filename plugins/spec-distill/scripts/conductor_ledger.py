@@ -713,11 +713,7 @@ HUMAN_BY_ARGS = "사람 줄(%s)은 record --human 으로만 적는다 — 고른
 
 def _gate_on(root) -> bool:
     """레포 설정의 human_gate. 설정을 읽지 못하면 켜진 것으로 본다(J19 와 같다)."""
-    try:
-        resolved = repo_defaults.resolve(str(root))
-    except repo_defaults.SettingsError:
-        return True
-    return bool(resolved["errors"]) or repo_defaults.gate_on(resolved["values"])
+    return repo_defaults.human_gate_on(str(root))
 
 
 def _append_decisions(root, intent: Path, lines: list, human_ok: bool = False) -> tuple:
@@ -1088,7 +1084,6 @@ HUMAN_TAIL = " — 세션 기록의 꼴이 바뀐 것이면 레포 설정 human_
 NO_ANSWER = "쓰지 않았다 — 머리 %s 로 시작하는 질문 창 답이 지휘 세션 기록에 없다"
 DUP_QUESTION = " — 같은 글의 질문이 둘인 호출이 있어 쓰지 않았다"
 _PLAN_ARG = re.compile(r"[1-9][0-9]*")
-_GATE_PLAN = re.compile(r" plan ([1-9][0-9]*)(?= |$)")
 
 
 class Target(NamedTuple):
@@ -1135,8 +1130,7 @@ def _human_args(a, record: bool) -> tuple:
         if HL.gate_names_in(gate) != [gate]:
             raise Fail(2, "--gate 는 관문 이름 하나다(spec 승인 · 계획 검토 plan <n> · 다시 시도 plan <n> 시도 <k> · "
                           "다시 시도 구현 시도 <k>): %r" % gate)
-        m = _GATE_PLAN.search(gate)
-        named = int(m.group(1)) if m else None
+        named = HL.parse_gate(gate).plan
         if plan is not None and plan != named:
             raise Fail(2, "--plan %d 이 관문 이름 %r 의 계획 번호와 다르다" % (plan, gate))
         plan = named
@@ -1445,22 +1439,18 @@ def _counts_off(scope, raw: str) -> bool:
     one = HL.Scope(scope.git, scope.team, scope.job, scope.tip, (raw,), False)
     if kind != HL.KIND_SKIP:
         return HL.passed(one, kind, None, deep=True)[0] is not None
-    named = HL.gate_names_in(raw)
-    if len(named) != 1:
+    names = HL.gate_names_in(raw)
+    if len(names) != 1:
         return False
-    if named[0].startswith("다시 시도"):
-        return HL.retry_open(one, *_retry_of(named[0]), deep=True)
-    m = re.fullmatch(r"계획 검토 plan ([0-9]+)", named[0])
-    if m:
-        return HL.passed(one, HL.KIND_PLAN, int(m.group(1)), deep=True)[0] is not None
-    return HL.passed(one, HL.KIND_SPEC, None, deep=True)[0] is not None
+    g = HL.parse_gate(names[0])
+    if g.kind == HL.GATE_RETRY:
+        return HL.retry_open(one, g.plan, g.attempt, deep=True)
+    return HL.passed(one, g.kind, g.plan, deep=True)[0] is not None
 
 
 def _retry_of(gate: str) -> tuple:
-    m = re.fullmatch(r"다시 시도 plan ([0-9]+) 시도 ([0-9]+)", gate)
-    if m:
-        return int(m.group(1)), int(m.group(2))
-    return None, int(gate.rsplit(" ", 1)[1])
+    g = HL.parse_gate(gate)
+    return g.plan, g.attempt
 
 
 def _has_kind(scope, kind: str, plan: Optional[int]) -> bool:

@@ -50,10 +50,33 @@ _LINE_RE = re.compile(
     r" · (?P<file>[^ ·@]+)@(?P<rev>[0-9a-f]{8})"
     r" · 근거 (?P<session>[A-Za-z0-9_-]{8,}):(?P<entry>[0-9a-f-]{36})#(?P<index>%s)"
     % ("|".join(re.escape(k) for k in KINDS), _NUM))
-_SKIP_GATES = (re.compile(r"spec 승인"), re.compile(r"계획 검토 plan %s" % _NUM))
-_RETRY_GATES = (re.compile(r"다시 시도 plan %s 시도 %s" % (_NUM, _NUM)), re.compile(r"다시 시도 구현 시도 %s" % _NUM))
-_GATE_PLAN_RE = re.compile(r".* plan ([1-9][0-9]*)(?: .*)?")
-_GATE_NAME_RE = re.compile(r"spec 승인|계획 검토 plan %s|다시 시도 plan %s 시도 %s|다시 시도 구현 시도 %s" % (_NUM, _NUM, _NUM, _NUM))
+# 관문 이름 표 — (종류, 정규식 조각). `{plan}` · `{attempt}` 자리는 이름이 담은 수다. 찾기 · 이름 전체 맞추기 · 수 읽기가 모두 이 표에서 선다.
+GATE_RETRY = "다시 시도"
+_GATE_TABLE = ((KIND_SPEC, re.escape(KIND_SPEC)),
+               (KIND_PLAN, re.escape(KIND_PLAN) + " plan {plan}"),
+               (GATE_RETRY, re.escape(GATE_RETRY) + " plan {plan} 시도 {attempt}"),
+               (GATE_RETRY, re.escape(GATE_RETRY) + " 구현 시도 {attempt}"))
+_GATE_FULL = tuple((kind, re.compile(frag.format(plan="(?P<plan>%s)" % _NUM, attempt="(?P<attempt>%s)" % _NUM)))
+                   for kind, frag in _GATE_TABLE)
+_GATE_NAME_RE = re.compile("|".join(frag.format(plan=_NUM, attempt=_NUM) for _, frag in _GATE_TABLE))
+
+
+class Gate(NamedTuple):
+    kind: str                 # KIND_SPEC · KIND_PLAN · GATE_RETRY
+    plan: Optional[int]
+    attempt: Optional[int]
+
+
+def parse_gate(name) -> Optional[Gate]:
+    """이름 전체가 관문 이름 넷 가운데 하나일 때만 Gate, 아니면 None."""
+    if not isinstance(name, str):
+        return None
+    for kind, rx in _GATE_FULL:
+        m = rx.fullmatch(name)
+        if m:
+            g = m.groupdict()
+            return Gate(kind, int(g["plan"]) if g.get("plan") else None, int(g["attempt"]) if g.get("attempt") else None)
+    return None
 
 
 class Line(NamedTuple):
@@ -77,8 +100,8 @@ class Line(NamedTuple):
         n = team_layout.plan_number(self.file)
         if n is not None:
             return n
-        m = _GATE_PLAN_RE.fullmatch(self.gate) if self.gate else None
-        return int(m.group(1)) if m else None
+        g = parse_gate(self.gate)
+        return g.plan if g else None
 
 
 class Verdict(NamedTuple):
@@ -119,8 +142,10 @@ def _gate_ok(kind: str, label: str, gate: Optional[str]) -> bool:
         return gate is None
     if gate is None:
         return False
-    pool = _SKIP_GATES if label == SKIP_LABEL else _RETRY_GATES
-    return any(p.fullmatch(gate) for p in pool)
+    g = parse_gate(gate)
+    if g is None:
+        return False
+    return g.kind != GATE_RETRY if label == SKIP_LABEL else g.kind == GATE_RETRY
 
 
 def parse(raw: str) -> Optional[Line]:
