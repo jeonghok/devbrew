@@ -290,17 +290,38 @@ class MarkerWrites(Repo):
         return [(r["세션"], r["잡은 때"]) for r in L.load(self.w, RM)[cs.HOLDERS]]
 
     def test_claim_and_takeover_note_holders(self):
+        import datetime
         stamp = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} [+-][0-9]{4}")
+
+        def epoch(when):
+            return datetime.datetime.strptime(when, "%Y-%m-%d %H:%M %z").timestamp()
+
+        before = datetime.datetime.now().timestamp() // 60 * 60
         self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID)[0], 0)
         self.assertEqual(self.cli("release", "--roadmap", RM, "--session", SID)[0], 0)
         self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", OTHER)[0], 0)
         self.assertEqual(self.cli("takeover", "--roadmap", RM, "--session", SID)[0], 0)
+        after = datetime.datetime.now().timestamp()
         rows = self.holders()
         self.assertEqual([s for s, _w in rows], [OTHER, SID])
         for _s, when in rows:
             self.assertTrue(stamp.fullmatch(when), when)
+            self.assertTrue(before <= epoch(when) <= after, (when, before, after))   # 절대 시각 — 시간대가 틀리면 어긋난다
         self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID), (0, "held\n"))   # 쥔 채로 — 이력은 그대로
         self.assertEqual(self.holders(), rows)
+
+    def test_held_claim_leaves_a_recorded_holder_untouched(self):
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        path = L.mpath(self.w, RM)
+        text = path.read_text(encoding="utf-8")
+        old = "2020-01-02 03:04 +0900"                                   # 표지 파일의 바뀐 때와 다른 값
+        row = [r for r in L.load(self.w, RM)[cs.HOLDERS] if r["세션"] == SID][0]["잡은 때"]
+        self.assertNotEqual(row, old)
+        path.write_text(text.replace(row, old), encoding="utf-8")
+        before = path.read_bytes()
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID), (0, "held\n"))
+        self.assertEqual(self.holders(), [(SID, old)])
+        self.assertEqual(path.read_bytes(), before)
 
     def test_held_claim_adds_a_missing_holder(self):   # 이 고침 전에 표지를 잡은 세션
         cs.acquire(L.mdir_for_write(self.w, RM), SID)   # 표지 파일만 — 기계 상태에는 이력이 없다
@@ -310,6 +331,18 @@ class MarkerWrites(Repo):
         self.assertEqual(who, SID)
         import datetime
         self.assertEqual(datetime.datetime.strptime(when, "%Y-%m-%d %H:%M %z").timestamp(), 1_700_000_000 // 60 * 60)
+
+    def test_held_claim_adds_a_holder_to_an_old_machine_state(self):   # 표지 세션 절이 없는 옛 기계 상태 — Review Focus 3
+        cs.acquire(L.mdir_for_write(self.w, RM), SID)
+        data = cs.empty()
+        data["자원"].append({"종류": "worktree", "경로": "/w", "에픽": "A1", "용도": "구현", "만든 때": "2026-10-17"})
+        path = L.mpath(self.w, RM)
+        path.write_text(cs.render_machine(RM, data), encoding="utf-8")
+        self.assertNotIn("## " + cs.HOLDERS, path.read_text(encoding="utf-8"))
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID), (0, "held\n"))
+        after = L.load(self.w, RM)
+        self.assertEqual([r["세션"] for r in after[cs.HOLDERS]], [SID])
+        self.assertEqual(after["자원"], data["자원"])
 
     def test_other_cannot_add(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
