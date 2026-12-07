@@ -10,7 +10,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS CLAUDE_CONFIG_DIR
+unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS
 SD="$ROOT/plugins/spec-distill/scripts"
 RS="${RS_SCRIPT:-$SD/roadmap_status.py}"
 CP="$SD/control_plane.py"
@@ -18,6 +18,7 @@ FX="$ROOT/plugins/spec-distill/tests/fixtures"   # 결과물이 가리키는 bri
 T="$(mktemp -d)" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/claude-config" && export CLAUDE_CONFIG_DIR="$T/claude-config"   # 개발자 홈의 사용자 설정(devbrew.md)을 읽지 않는다
 W="$T/work"
 MISSING="docs/superpowers/roadmaps/nope/roadmap.md"   # 결과물 §7 이 가리키는, 없는 로드맵
 g() { git -C "$W" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false "$@"; }

@@ -214,29 +214,41 @@ done < <(printf '%s' "$adopters")
 
 # ── 넘김 표 ↔ 채택자 게이트 꼴 ──────────────────────────────────────────────
 # 정본 `## 넘김 표` 의 행마다 «게이트 주인» 칸의 skill 표면에 «게이트 꼴» 칸이 말하는 꼴의
-# 앵커가 있는가. 꼴은 둘이다 — 이어 가는 게이트(승인하면 같은 턴에 다음 skill 을 부른다)와
-# 압축 게이트(맨 `/compact` 와 다음 세션 줄을 노출하고 턴을 끝낸다). 표만 고치고 skill 을
-# 안 고치거나, skill 만 고치고 표를 안 고친 넘김이 여기서 RED 가 된다. 모델이 실제로 같은
-# 턴에 부르는지는 재지 못한다 — 글자 앵커뿐이다.
+# 앵커가 있는가. 꼴은 하나다 — 이어 가는 게이트(승인하면 같은 턴에 다음 skill 을 부른다).
+# 게이트가 아닌 넘김(로드맵 잡기 → 지휘자)은 주인이 없다. 표만 고치고 skill 을 안 고치거나,
+# skill 만 고치고 표를 안 고친 넘김이 여기서 RED 가 된다. 모델이 실제로 같은 턴에 부르는지는
+# 재지 못한다 — 글자 앵커뿐이다.
 # 주인 표면은 위 채택자 표면과 같은 규칙이다(정본은 코퍼스가 아니다).
 HT="$(awk '/^## 넘김 표/{f=1; next} f && /^## /{exit} f' "$CANON")"
 if [ -z "$HT" ]; then
   no "정본에 ## 넘김 표 가 없다 — 넘김마다의 게이트 꼴을 잴 표가 없다"
 else
+  # 칸은 셋 — 넘김 · 게이트 주인 · 게이트 꼴. 압축 꼴의 `/compact` 칸은 없다(AC2).
+  hdr="$(printf '%s\n' "$HT" | grep -E '^\| *넘김 *\|' | head -n 1 | tr -d ' ')"
+  [ "$hdr" = "|넘김|게이트주인|게이트꼴|" ] \
+    && ok "넘김 표: 칸이 셋 — 넘김 · 게이트 주인 · 게이트 꼴" \
+    || no "넘김 표: 머리가 「| 넘김 | 게이트 주인 | 게이트 꼴 |」 가 아니다 — 지금: ${hdr}"
+  printf '%s' "$HT" | grep -qF '/compact' \
+    && no "넘김 표: \`/compact\` 가 남았다 — 압축 꼴의 칸이나 값이 되살아났다(AC2)" \
+    || ok "넘김 표: \`/compact\` 칸 · 값이 없다 (양성 짝: 위 머리 단언)"
   rows="$(printf '%s\n' "$HT" | grep -E '^\| ' | grep -vE '^\| *넘김 *\||^\|[- |]+\|$')"
-  forms_all="$(printf '%s\n' "$rows" | awk -F'|' '{print $5}')"
-  printf '%s' "$forms_all" | grep -qF '이어 가는 게이트' \
-    && ok "넘김 표: 이어 가는 게이트 행이 있다" \
-    || no "넘김 표: 게이트 꼴 칸에 「이어 가는 게이트」 가 한 번도 없다 — 표가 비었거나 꼴 이름이 바뀌었다"
-  printf '%s' "$forms_all" | grep -qF '압축 게이트' \
-    && ok "넘김 표: 압축 게이트 행이 있다" \
-    || no "넘김 표: 게이트 꼴 칸에 「압축 게이트」 가 한 번도 없다 — 표가 비었거나 꼴 이름이 바뀌었다"
+  forms_all="$(printf '%s\n' "$rows" | awk -F'|' '{print $4}')"
+  n_rows="$(printf '%s\n' "$rows" | grep -c .)"
+  n_cont="$(printf '%s\n' "$forms_all" | grep -cF '이어 가는 게이트')"
+  n_none="$(printf '%s\n' "$forms_all" | grep -cF '게이트 아님')"
+  assert_eq "$n_cont" "5" "넘김 표: 꼴 값이 「이어 가는 게이트」 인 행이 다섯"
+  assert_eq "$n_none" "1" "넘김 표: 꼴 값이 「게이트 아님」 인 행이 하나"
+  assert_eq "$n_rows" "$((n_cont + n_none))" "넘김 표: 꼴 값은 「이어 가는 게이트」 · 「게이트 아님」 뿐이다(행 ${n_rows}개)"
+  # 칸 번호에 기대지 않게 절 전체에서 찾는다 — 칸이 밀려도 지운 꼴 이름이 남으면 잡힌다.
+  printf '%s' "$HT" | grep -qF '압축 게이트' \
+    && no "넘김 표: 「압축 게이트」 가 남았다 — 지운 꼴이다(AC2)" \
+    || ok "넘김 표: 게이트 꼴 값과 절 글에 「압축 게이트」 가 없다 (양성 짝: 위 이어 가는 게이트 행 다섯)"
   owners=""
   cont_pairs=""   # 이어 가는 행의 「주인<TAB>다음 단계」 — 역방향 라벨 대조가 읽는다
   while IFS= read -r row; do
     [ -n "$row" ] || continue
     owner="$(printf '%s' "$row" | awk -F'|' '{print $3}' | tr -d '` ')"
-    form="$(printf '%s' "$row" | awk -F'|' '{print $5}')"
+    form="$(printf '%s' "$row" | awk -F'|' '{print $4}')"
     # 다음 단계 이름 — 넘김 칸의 「→ 」 뒤에서 괄호 풀이를 뗀 것(행 단위로 라벨을 도출한다)
     next="$(printf '%s' "$row" | awk -F'|' '{print $2}' | sed -e 's/^.*→ *//' -e 's/ *(.*$//' -e 's/ *$//')"
     [ -n "$owner" ] && [ "$owner" != "—" ] || continue
@@ -265,25 +277,45 @@ else
         && ok "${owner}: 넘김 표의 이어 가는 게이트 앵커가 표면에 있다" \
         || no "${owner}: 넘김 표가 이어 가는 게이트라는데 표면에 없다 —${miss}"
     fi
-    if printf '%s' "$form" | grep -qF '압축 게이트'; then
-      miss=""
-      printf '%s' "$surf" | grep -qF '/compact' || miss="${miss} 「/compact」"
-      printf '%s' "$surf" | grep -qF '턴 종료(STOP)' || miss="${miss} 「턴 종료(STOP)」"
-      [ -z "$miss" ] \
-        && ok "${owner}: 넘김 표의 압축 게이트 앵커가 표면에 있다" \
-        || no "${owner}: 넘김 표가 압축 게이트라는데 표면에 없다 —${miss}"
-    fi
   done <<EOF_ROWS
 $rows
 EOF_ROWS
   # 역방향(라벨) — 주인 표면의 「이어서 <이름>」 라벨마다 그 주인 · 그 다음 단계의 이어 가는 행이 표에 있어야 한다.
-  # 표에서 한 행의 꼴만 압축 게이트로 바꾸고 skill 은 그대로 둔 넘김이 여기서 RED 가 된다.
+  # 표에서 한 행을 지우거나 다음 단계를 바꾸고 skill 은 그대로 둔 넘김이 여기서 RED 가 된다.
+  # 둘째 질문이 뜰 때의 일반 이름 「이어서 다음 단계로」 는 단계를 가리키지 않으므로 이 대조에서 뺀다 —
+  # 대신 아래 짝 확인이 그 이름이 둘째 질문 문단 안에서만 쓰이는지 본다.
   lab_owners=""
+  pair_seen=" "
   for o in $(printf '%s' "$owners" | sort -u); do
     odir="$SD/skills/${o}"; [ -d "$odir" ] || continue
     labs="$(cat "$odir/SKILL.md" "$odir"/references/*.md 2>/dev/null | grep -oE '「[^」]*이어서 [^」]*」' | sed -e 's/^「[^」]*이어서 //' -e 's/」$//' | sort -u)"
+    # 짝 확인 — 「이어서 다음 단계로」 가 나오는 문단은 둘째 질문 문단(「다음 단계 갈래」 또는 「둘째 질문」 을 담은 문단)이다.
+    gin=0; gout=0
+    for f in "$odir/SKILL.md" "$odir"/references/*.md; do
+      [ -f "$f" ] || continue
+      pair_out="$(awk 'BEGIN{RS=""} index($0,"이어서 다음 단계로"){ if (index($0,"다음 단계 갈래") || index($0,"둘째 질문")) i++; else o++ } END{printf "%d %d", i+0, o+0}' "$f")"; pair_rc=$?
+      if [ "$pair_rc" -ne 0 ] || ! printf '%s' "$pair_out" | grep -Eqx '[0-9]+ [0-9]+'; then
+        no "${o}: 짝 확인 awk 가 실패했다(rc ${pair_rc}, 출력 「${pair_out}」) — ${f}"; gout=$((gout + 1)); continue
+      fi
+      read -r pi po_ <<<"$pair_out"
+      gin=$((gin + pi)); gout=$((gout + po_))
+    done
+    # 양성 짝 — 둘째 질문이 실제로 뜨는 두 skill 은 그 이름을 둘째 질문 문단에 적어야 한다(0 이면 아래 「밖에 없다」 가 공허하다).
+    # 두 skill 이 이 루프에 들었는지는 루프 뒤에서 따로 센다 — 표에서 행이 빠지거나 폴더가 없으면 이 갈래가 돌지 않는다.
+    case "$o" in
+      intent-sync|context-build)
+        pair_seen="${pair_seen}${o} "
+        [ "$gin" -ge 1 ] \
+          && ok "${o}: 「이어서 다음 단계로」 가 둘째 질문 문단에 있다 (양성 짝: ${gin}문단)" \
+          || no "${o}: 둘째 질문 문단에 「이어서 다음 단계로」 가 없다 — 아래 「밖에 없다」 확인이 공허하다" ;;
+    esac
+    [ "$gout" -eq 0 ] \
+      && ok "${o}: 「이어서 다음 단계로」 가 둘째 질문 문단 밖에 없다 (안: ${gin}문단)" \
+      || no "${o}: 「이어서 다음 단계로」 가 둘째 질문 문단 밖 ${gout}문단에 있다 — 단계를 가리키지 않는 이름은 둘째 질문이 뜰 때만 쓴다"
     while IFS= read -r lab; do
       [ -n "$lab" ] || continue
+      [ "$lab" = "다음 단계로" ] && continue
+      [ "$lab" = "…" ] && continue   # 「확정하고 이어서 …」 는 이름들을 줄여 부르는 자리표다(finishing.md 전이 문장) — 다음 단계를 가리키지 않는다
       lab_owners="${lab_owners}${o}
 "
       hit=""
@@ -306,6 +338,12 @@ EOF_LABS
       && ok "양성 대조: ${co} 표면에서 「이어서 <이름>」 라벨을 하나 이상 뽑았다" \
       || no "양성 대조: ${co} 표면에서 「이어서 <이름>」 라벨을 하나도 못 뽑았다 — 이 주인의 역방향 대조가 공허하다"
   done < <(printf '%s' "$cont_pairs" | cut -f1 | sort -u)
+  for o in intent-sync context-build; do
+    case "$pair_seen" in
+      *" ${o} "*) ok "${o}: 둘째 질문 양성 짝을 확인했다(넘김 표의 주인 루프에 들었다)" ;;
+      *) no "${o}: 둘째 질문 양성 짝이 돌지 않았다 — 넘김 표에 행이 없거나 skill 폴더가 없다" ;;
+    esac
+  done
   # 역방향 — 정본을 채택한 skill 은 넘김 표에 자기 행이 있어야 한다.
   while IFS= read -r a; do
     [ -n "$a" ] || continue
@@ -315,5 +353,29 @@ EOF_LABS
       || no "${an}: 정본을 채택했는데 넘김 표에 행이 없다 — 이 skill 의 넘김이 어느 꼴인지 표가 말하지 않는다"
   done < <(printf '%s' "$adopters")
 fi
+
+# ── 정본 자체 — 이어 가는 게이트가 Step B 의 유일한 꼴이다 ───────────────────
+# 위 채택자 단언과 달리 대상이 정본 파일 하나다(채택자 코퍼스에 넣는 것이 아니다).
+CF="$(tr '\n' ' ' < "$CANON" | tr -s ' ')"
+para_of() { awk -v m="$1" 'BEGIN{RS=""} index($0,m)==1{print; exit}' "$CANON" | tr '\n' ' ' | tr -s ' '; }
+assert_contains "$CF" '「이어서 다음 단계로」' "정본(AC3): 둘째 질문이 뜰 때 첫 선택지 이름이 「이어서 다음 단계로」"
+assert_not_contains "$CF" '이 꼴에는 둘째 질문이 없다' "정본(AC3): 이어 가는 게이트가 둘째 질문을 막지 않는다 (양성 짝: 위 단언)"
+assert_not_contains "$CF" '압축 게이트' "정본(AC2): 압축 게이트 꼴이 없다 (양성 짝: 아래 이어 가는 게이트 문단)"
+assert_not_contains "$CF" '선택지 넷' "정본(AC2): 선택지 넷 꼴이 없다 (양성 짝: 아래 이어 가는 게이트 문단)"
+assert_eq "$(grep -cxF '### 가드 2 — 명령 노출 뒤 조기 진행 금지 (AC19)' "$CANON")" "1" "정본: 가드 2 제목이 「명령 노출 뒤 조기 진행 금지 (AC19)」"
+assert_not_contains "$CF" 'cross-compact' "정본: 가드 2 의 옛 이름 「cross-compact」 가 없다 (양성 짝: 위 제목 단언)"
+CONT="$(para_of '**이어 가는 게이트 — 선택지 셋.**')"
+[ -n "$CONT" ] && ok "정본(양성): 이어 가는 게이트 문단을 읽었다" || no "정본: 「**이어 가는 게이트 — 선택지 셋.**」 문단이 없다 — 아래 단언이 공허하다"
+assert_contains "$CONT" '후속 질문' "정본: 이어 가는 게이트 문단이 「수정 필요」 를 정의한다 — 후속 질문으로 갈라진다"
+assert_contains "$CONT" '상태를 보존' "정본: 이어 가는 게이트 문단이 「멈춤」 을 정의한다 — 상태를 보존하고 끝낸다"
+assert_contains "$CF" '부르지 않고 사유 한 줄' "정본(Review Focus 5): 부르지 못하면 부르지 않고 사유 한 줄을 보인다"
+# Review Focus 1 — 기타 칸에 맥락 압축을 뜻하는 말을 적으면 「/new 후」 처럼 두 줄을 내지 않고 다시 묻는다.
+# 정본에서 「`/new` 후」 를 담은 문단들(기타 칸 문단 포함, 여럿이다) 가운데 한 문장 안에서 잰다 — 「불분명」 · 「다시 묻는다」 는
+# 「맥락 압축」 과 «같은 문장»에 있어야 한다. 같은 문단의 「그 밖에 불분명하면 다시 묻는다」 가 대신 만족시키지 못하게.
+OTHER="$(awk 'BEGIN{RS=""} index($0,"`/new` 후"){ gsub(/\n/," "); n=split($0,s,/\. /); for(i=1;i<=n;i++) if (index(s[i],"맥락 압축") && index(s[i],"불분명") && index(s[i],"다시 묻는다")) c++ } END{print c+0}' "$CANON")"
+[ "$OTHER" -ge 1 ] \
+  && ok "정본(Review Focus 1): 기타 칸 문단이 「\`/new\` 후」 와 함께 맥락 압축을 뜻하는 말은 불분명한 말로 보고 다시 묻는다고 적는다" \
+  || no "정본(Review Focus 1): 「\`/new\` 후」 기타 칸 문단에 「맥락 압축」 · 「불분명」 · 「다시 묻는다」 를 함께 담은 문장이 없다"
+assert_not_contains "$CF" '`/compact` 후' "정본: 기타 칸 「\`/compact\` 후」 갈래가 없다 (양성 짝: 위 기타 칸 단언)"
 
 finish

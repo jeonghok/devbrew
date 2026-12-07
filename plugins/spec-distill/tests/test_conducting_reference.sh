@@ -52,7 +52,7 @@ for lit in 'check_bundle_coverage.py --plan' '--acs' '그 에픽만 멈추고' '
 done
 assert_contains "$(step 6)" '`redecompose.md`' "걸음 6(머지 뒤): 재분해 절차를 가리킨다"
 assert_contains "$(step 7)" 'Spec: <에픽 설계문서 레포 상대경로>' "걸음 7: Spec 트레일러"
-for lit in '실패 «이름»' '`test_command`' '`repo_defaults.py get review_model --roadmap <로드맵>`' '같은 시각에 돌리지 않는다' '`## 통합 리뷰 인계`' '**리뷰 뒤 반영.**' '머지 직전' '스위트 대조 없음'; do
+for lit in '실패 «이름»' '`test_command`' '등급 모듈이 센 등급으로 낸 모델 · 추론 강도로' '`python3 "<SD>"/scripts/model_tier.py tier strong`' '값을 내지 못하면 두 칸을 빼고 사유 줄을 보인다' '같은 시각에 돌리지 않는다' '`## 통합 리뷰 인계`' '**리뷰 뒤 반영.**' '머지 직전' '스위트 대조 없음'; do
   assert_contains "$(step 8)" "$lit" "걸음 8(머지 전 확인): $lit"
 done
 for lit in '끝에서 끝' '브랜치는 지우지 않는다'; do
@@ -116,10 +116,11 @@ assert_eq "$(approval_order '그다음 메인 체크아웃으로 돌아온다. `
 assert_eq "$(approval_order '그리고 같은 턴에 계획 agent 를 보낸다. `## 지휘 기록` 에 한 줄로 커밋한다. 그다음 메인 체크아웃으로 돌아온다.')" "no" "양성 대조: 기록 전에 계획 agent 를 보내면 no"
 assert_eq "$(approval_order '`## 지휘 기록` 에 한 줄로 커밋한다. 그다음 메인 체크아웃으로 돌아온다. 그리고 같은 턴에 계획 agent 를 보낸다.')" "yes" "양성 짝: 커밋 → 메인 → 계획 agent 면 yes"
 assert_not_contains "$(step 3)" '끝나면 메인 체크아웃으로 돌아온다' "걸음 3: 승인 줄 커밋 전에 메인으로 돌아오는 옛 문장이 없다(양성 짝: 위 순서)"
-COMPACT="$(grep '^\*\*/compact\.\*\*' "$CD" || true)"
-for lit in '이 절차 파일(conducting.md)을 다시 읽고' '지휘를 걸음 1 부터 잇는다' '압축 뒤 이 세션에 칠'; do
-  assert_contains "$COMPACT" "$lit" "/compact 줄: 이어 갈 줄 — $lit"
-done
+assert_eq "$(grep -c '^\*\*/compact\.\*\*' "$CD" || true)" "0" "손 절차: 「/compact.」 문단이 없다"
+assert_not_contains "$(cat "$CDALL")" '/compact' "conducting*.md: /compact 가 없다"
+assert_not_contains "$(cat "$CDALL")" '압축을 권' "conducting*.md: 「압축을 권」 이 없다"
+assert_not_contains "$(cat "$CDALL")" 'spec 리뷰가 끝나 계획 agent 를 보낸 직후처럼 끊기 좋은 자리' "conducting*.md: 「끊기 좋은 자리는 spec 리뷰가 끝나 계획 agent 를 보낸 직후」 문장이 없다"
+assert_contains "$(cat "$CDALL")" '압축이나 비우기 뒤에는 읽은 것으로 치지 않는다' "conducting*.md: 압축 · 비우기 뒤 회복 규칙은 남는다(양성 짝)"
 for lit in '(a) 사람에게 보일 쉬운 요약' '내부 기호는 괄호에만' 'writing-plans 가 끝에 묻는 계획 검토' '선택지의 수 · 순서 · 라벨 글자는 그대로 두고(원문이 라벨에 붙인 표시도 라벨의 일부다 — 지휘 세션은 라벨에 표시를 더하지 않는다)' '「고르면 무엇이 달라지나」(그대로 두면 · 고치면)' '「지휘자 의견:」 한 줄' '한 줄로만 쓰고, 원문은 늘 붙인다' '원문은 늘 붙인다' '사용자 답은 원문 라벨 글자 그대로 같은 agent 에 돌려보내 이어 가게 한다' '이유를 설계문서 `## 지휘 기록` 에 적는다'; do
   once 4 "$lit"
 done
@@ -130,7 +131,6 @@ for lit in '그 리뷰 게이트 질문에 섞지 않고' '질문 문장 앞머�
   once 2 "$lit"
 done
 assert_contains "$(step 2)" '메인 체크아웃' "걸음 2: 메인 체크아웃에 머문다"
-assert_file_grep "$CD" '^\*\*/compact\.\*\* 에픽 하나의 spec 리뷰가 끝나 계획 agent 를 보낸 직후처럼' "/compact 줄: 끊기 좋은 자리는 spec 리뷰가 끝나 계획 agent 를 보낸 직후"
 assert_contains "$(step 5)" '다른 에픽은 계속' "걸음 5: 한 에픽이 멈춰도 다른 에픽은 계속"
 
 # 부재 락 — 부정된 개념으로 잰다. 판정은 함수라 변이 대조가 같은 함수를 부른다.
@@ -402,9 +402,9 @@ for i, line in enumerate(text.splitlines(), 1):
 PY
 }
 assert_eq "$(banned "$CDALL")" "" "레포 전용 값 · 루트 토큰 · references/ 꼴 가리킴이 없다"
-for lit in 'origin/main' 'review_model: opus' 'python3 plugins/spec-distill/scripts/x.py' '${CLAUDE_PLUGIN_ROOT}/scripts' \
+for lit in 'origin/main' 'model_strong: opus' 'python3 plugins/spec-distill/scripts/x.py' '${CLAUDE_PLUGIN_ROOT}/scripts' \
            'references/epic-handoff.md' 'feature/roadmap-x' 'main 에서 만든다' '.superpowers/sdd/x' \
-           'origin/master' 'review_model: sonnet' 'haiku 로 부른다' 'plugins/other/x.py' 'shared/tests/x.sh' \
+           'origin/master' 'model_standard: sonnet' 'haiku 로 부른다' 'plugins/other/x.py' 'shared/tests/x.sh' \
            '줄 안의 플러그인 루트 변수는 그 에픽 worktree 의 spec-distill 플러그인 폴더로' \
            '`<SD>/main.md`' '`<SD>/feature/x.md`' '`<SD>/../../docs/superpowers/specs/x.md`' '`<SD>/.superpowers/sdd/x.md`' \
            '`<SD>/../x/references/y.md`'; do

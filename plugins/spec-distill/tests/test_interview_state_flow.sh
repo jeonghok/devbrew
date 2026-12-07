@@ -85,14 +85,14 @@ grep -qF 'state_path.py" context-state --topic' "$SF" && grep -qF '그 출력 �
 grep -qF '「이어 감」' "$SF" && grep -qF '「새로 시작」' "$SF" && grep -qF '기존 파일은 지우지 않는다' "$SF" \
   && ok "AC4: 질문 문면과 보존 문장" || no "AC4: 질문 문면"
 
-# AC5 — 커밋은 B-3 확정 뒤 한 번(문면 순서) · Step A/A.5 · ③ 에 커밋 없음
+# AC5 — 커밋은 B-3 확정 뒤 한 번(문면 순서) · Step A/A.5 · 「확정 목록 수정」 에 커밋 없음
 python3 -I - "$FIN" <<'PY' && ok "AC5: 커밋 펜스 자리(문면 순서)" || no "AC5: 커밋 펜스 자리"
 import sys
 t = open(sys.argv[1], encoding="utf-8").read()
 a, a5, b3 = t.find("### Step A —"), t.find("### Step A.5"), t.find("#### B-3")
 c = t.find("<!-- context-commit:begin -->")
 gate = t.find("`check_brief.py gate` 재실행(통과 확인)", b3)
-three = t.find("- **③ 확정 목록 수정**", b3); four = t.find("- **④ brief만 종료**", b3)
+three = t.find("- **확정 목록 수정**", b3); four = t.find("- **brief만 종료**", b3)
 nocommit = lambda s: "git commit" not in s and "context-commit" not in s and "커밋 펜스" not in s
 b1, b2 = t.find("#### B-1"), t.find("#### B-2")
 # Step A 의 비밀값 문단은 B-3 의 펜스를 가리키기만 한다(그 자리에서 커밋하지 않는다) — 가리키는 문장만 뺀다.

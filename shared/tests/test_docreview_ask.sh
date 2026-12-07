@@ -20,6 +20,7 @@ SCRIPTS="${SCRIPTS:-$REPO_ROOT/plugins/spec-distill/scripts}"
 . "$HERE/fixtures/docreview/cases_advice.sh"
 . "$HERE/fixtures/docreview/cases_ask.sh"
 r1_templates_on
+ask_prep_template_on
 case_ask_short_warn_line_unit
 case_ask_status_count_equals_first_line
 case_ask_status_no_warns
@@ -53,4 +54,5 @@ case_gate_file_module_missing
 case_gate_file_is_write_command
 case_ask_display_path
 case_ask_originals_block_unit
+case_ask_prep_copy_isolated
 finish

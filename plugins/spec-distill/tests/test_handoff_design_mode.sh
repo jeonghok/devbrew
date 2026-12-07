@@ -7,7 +7,7 @@
 #     approaches_comparison · isolation · testing · handoff_incomplete)가 함께 있다.
 #   · AC3: `defer_target` 이 `### Deferred to plan` 절을 댄다(값 전체를 글자로 문다).
 #   · AC2: `handoff_incomplete` 는 `layer_rubric.layer1` 에 없다.
-#   · AC3 · AC4: 층 2 rubric 의 `handoff_incomplete` 줄이 Handoff Context 부재와 `/compact` 뒤 암묵
+#   · AC3 · AC4: 층 2 rubric 의 `handoff_incomplete` 줄이 Handoff Context 부재와 압축 뒤 암묵
 #     컨텍스트를 발화 조건으로 댄다(줄 전체를 글자로 문다 — 층 2 창이나 그 줄이 비면 ✗).
 #   · 있는 것 먼저: `approaches_comparison` 항목이 「있는 것 검토」 절을 읽는 여섯 경우 · 처분 · 한계를 싣고,
 #     `references/existing-first.md` 의 우리 절이 바깥 후보 여섯 칸과 「승인 전」 문장을 싣는다.
@@ -73,10 +73,16 @@ else
   no "AC3(받음): 층 2 창과 handoff_incomplete rubric 줄을 읽었다 — 창 또는 rubric 줄이 비었다"
 fi
 
-if [[ "$RUBRIC" == '- `handoff_incomplete` — Handoff Context 가 없거나, `/compact` 뒤 이 문서만 읽고 이어갈 수 없는 암묵 컨텍스트가 남아 있다.' ]]; then
-  ok "AC3 · AC4(받음): rubric 이 Handoff Context 부재와 /compact 뒤 암묵 컨텍스트를 발화 조건으로 댄다"
+if [[ "$RUBRIC" == '- `handoff_incomplete` — Handoff Context 가 없거나, 압축 뒤 이 문서만 읽고 이어갈 수 없는 암묵 컨텍스트가 남아 있다.' ]]; then
+  ok "AC3 · AC4(받음): rubric 이 Handoff Context 부재와 압축 뒤 암묵 컨텍스트를 발화 조건으로 댄다"
 else
-  no "AC3 · AC4(받음): rubric 이 Handoff Context 부재와 /compact 뒤 암묵 컨텍스트를 발화 조건으로 댄다 — 줄이 기대한 글자와 다르다 ($RUBRIC)"
+  no "AC3 · AC4(받음): rubric 이 Handoff Context 부재와 압축 뒤 암묵 컨텍스트를 발화 조건으로 댄다 — 줄이 기대한 글자와 다르다 ($RUBRIC)"
+fi
+# 부재 확인 — 옛 「/compact」 낱말이 rubric 에 되살아나지 않는다(양성 짝: 위 글자 그대로 단언)
+if printf '%s' "$RUBRIC" | grep -qF '/compact'; then
+  no "AC4(받음): handoff_incomplete rubric 에 /compact 가 남았다 — 권유 아닌 언급도 「압축」 으로 쓴다"
+else
+  ok "AC4(받음): handoff_incomplete rubric 에 /compact 가 없다(양성 짝: 위 단언)"
 fi
 
 # approaches_comparison 항목이 「있는 것 검토」 절도 읽는다 — 낼 때 여섯 · 처분 · 한계(항목 창 안에서만 잰다)

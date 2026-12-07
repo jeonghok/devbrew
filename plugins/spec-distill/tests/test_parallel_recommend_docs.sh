@@ -114,8 +114,8 @@ done
 
 # --- 걸음 3 보내기 · 승인 게이트 ---
 SEND_LINE="$(cyc 3 | grep -F -- '- 보내기:')"
-once_in "cyc 3 보내기 줄" "$SEND_LINE" '구현 담당자를 보낼 때는 먼저 이 걸음의 「차례로」 확인을 한다.'  # Ruling: 옛 문장 그대로 — 「확인을 한다」 을 다른 테스트가 물지 않는다
-once_in "cyc 3" "$(cyc 3)" '질문 하나다(네 선택지 대신 승인 질문 하나 — 같은 호출의 둘째 질문은 아래 병렬 질문뿐이다)'  # Ruling: 옛 문장 그대로 — 「네 선택지 대신」 을 다른 테스트가 물지 않는다
+once_in "cyc 3 보내기 줄" "$SEND_LINE" '구현 담당자를 보낼 때는 먼저 이 걸음의 「차례로」 확인을 한다.'
+once_in "cyc 3" "$(cyc 3)" '질문 하나다(승인 질문 하나 — 같은 호출의 둘째 질문은 아래 병렬 질문뿐이다)'
 
 # --- AC14 조사 자리 ---
 HAND_LINE="$(awk -v m='**에픽 넘김 줄**' '$0==m{f=1;next} f&&NF{print;exit}' "$EH")"
@@ -128,11 +128,12 @@ once_in "cyc 3" "$(cyc 3)" '계획의 첫 과제는 가벼운 다시 확인이�
 
 # --- AC4 · AC16 온톨로지 · 프로필 description · SKILL intents ---
 ON="$SD/references/roadmap-ontology.md"
-assert_contains "$(cat "$ON")" '닫힌 집합 열다섯)' "온톨로지: 열다섯"
+assert_contains "$(cat "$ON")" '닫힌 집합 스물셋)' "온톨로지: 스물셋"
 assert_contains "$(cat "$ON")" '· 겹침에서 빼는 공유 파일' "온톨로지: 뜻"
-assert_contains "$(cat "$ON")" '· `human_gate` · `state_branch` |' "온톨로지: 키"
+assert_contains "$(cat "$ON")" '· `human_gate` · `state_branch` · `model_top` ·' "온톨로지: 키"
 assert_contains "$(cat "$ON")" '· `handbook_budget` · `walk_table` · `human_gate` ·' "온톨로지: 키"
 assert_not_contains "$(cat "$ON")" '닫힌 집합 아홉' "온톨로지: 아홉 없음"
+assert_not_contains "$(cat "$ON")" '닫힌 집합 열다섯' "온톨로지: 열다섯 없음"
 AGDESC="$(awk 'NR>1&&/^tools:/{exit} NR>1' "$AG" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$AGDESC" 'the full design docs of epics that progressed together (intents)' "프로필 description: 입력"
 assert_contains "$AGDESC" 'checks this PR against their design intent' "프로필 description: 일"

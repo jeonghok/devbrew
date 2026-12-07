@@ -124,6 +124,7 @@ assert_eq "$(cnt "$F_RD" "첫 호출 **앞 글**에 한 번 쓴다. 질문은 �
 PGBODY='결정 하나, 경고 줄 하나'
 PGREF='정본(`proceed-gate.md`)의 본문 규칙대로'
 assert_eq "$(cnt "$F_PG" "$PGBODY")" "1" "I1: 정본(proceed-gate.md)에 승인 게이트의 질문 본문 규칙이 한 번 있다"
+assert_eq "$(cnt "$F_PG" "선택지 넷의 설명은")" "0" "I1: 정본에 지운 선택지 넷 꼴의 설명 문장이 없다 (양성 짝: 위 PGBODY 단언)"
 assert_eq "$(cnt "$F_RS" "읽지 않은 채 쓰지 않는다. ${S1}")" "0" "I1: spec-review 승인 게이트 문단에 라운드 게이트 문장이 들어가지 않는다"
 assert_eq "$(cnt "$F_RS" "승인 게이트 질문의 본문은 ${PGREF} 싣는다.")" "1" "I1: spec-review 승인 게이트 문단이 정본의 본문 규칙을 가리킨다"
 assert_eq "$(cnt "$F_RB" "$PGREF")" "1" "I1: reviewing-brief Step B 문단이 정본의 본문 규칙을 가리킨다"

@@ -23,8 +23,9 @@ plugins/<your-plugin>/
 └── tests/                    # optional — 테스트는 여기 하나로. hooks/tests·scripts/tests 신설 금지
 ```
 
-- **agent frontmatter 에 `model` 키를 두지 않는다.** 리터럴 티어(`opus`/`sonnet`/`haiku`)는 세션의 모델 선택을 덮어쓰고, `inherit` 는 사용자의 subagent 기본 티어 설정(`CLAUDE_CODE_SUBAGENT_MODEL`)을 덮어쓴다 — CLI 2.1.261 실측(2026-09-06, `docs/superpowers/specs/2026-09-06-agent-model-unpin-design.md` §A). 키가 없으면 하니스는 「사용자 설정 → 세션 모델」 순으로 위임한다. 어느 값이든 하니스가 티어를 정하는 것이라 P8(Determinism Economy) 위반이다. reference: `plugins/plugin-audit/agents/*.md`.
-  - **dispatch 시점의 `model` 인자는 오케스트레이터의 재량이다.** 세션 모델이 어떤 것이든 상황에 맞는 티어를 고를 수 있다 — 단, 그 agent 의 출력이 **게이트 판정(verdict·findings)에 들어가면 인자를 넘기지 않는다.** writer 인 오케스트레이터가 자기 리뷰어의 티어를 고르는 구조는 Law 2 의 취지와 충돌한다. 재량은 프로브·생성기처럼 사람이 읽는 출력만 내는 agent(예: `smoke-probe`)에 한한다. **재량이 없는 쪽의 예** — 게이트 판정에 들어가서 인자를 넘기지 않는 쪽 — 로 `spec-distill:doc-recritic`(문서 리뷰 엔진의 재비판, 공유 정본의 copy-of 사본)이 있다: frontmatter 에 `model` 키가 없고 dispatch 펜스에도 `model:` 인자가 없다. 정본
+- **agent frontmatter 에 `model` 키를 두지 않는다.** 리터럴 티어(`opus`/`sonnet`/`haiku`)는 세션의 모델 선택을 덮어쓰고, `inherit` 는 사용자의 subagent 기본 티어 설정(`CLAUDE_CODE_SUBAGENT_MODEL`)을 덮어쓴다 — CLI 2.1.261 실측(2026-09-06, `docs/superpowers/specs/2026-09-06-agent-model-unpin-design.md` §A). 키가 없으면 하니스는 (dispatch 인자가 없을 때) 「사용자 설정 → 세션 모델」 순으로 위임한다. 어느 값이든 하니스가 티어를 정하는 것이라 P8(Determinism Economy) 위반이다. reference: `plugins/spec-distill/agents/*.md`.
+  - **dispatch 시점의 모델은 오케스트레이터가 등급으로 고른다.** frontmatter 에 키가 없는 대신, 띄우는 자리가 등급 모듈(Claude Code 설정 폴더 — `CLAUDE_CONFIG_DIR` 이 있으면 그 폴더, 없으면 홈의 `.claude` — 의 `devbrew.md` 나 레포 `.devbrew.md` 의 `model_strong` 같은 키, 같은 키면 레포 쪽이 덮는다)이 낸 모델 · 추론 강도를 Agent 호출에 싣는다. `CLAUDE_CODE_SUBAGENT_MODEL` 로 리뷰어 모델을 정하지 않는다. 일의 모양이 다르면 모델이 등급(최상 · 센 · 표준 · 가벼운)을 옮길 수 있다.
+  - **판정에 들어가는 agent 도 모델이 diff 크기 · 위험에 맞춰 등급을 고르되 센 등급 아래로는 고르지 않는다.** 출력이 게이트 판정(verdict·findings)에 들어가는 agent 는 기본이 센이고 바닥도 센이다. 기본(센)에서 옮겼으면 고른 등급과 이유를 판정 줄이나 리뷰어 모델 알림 줄(qg 의 `리뷰어 모델: …` 줄, dispatch 자리의 `[모델 등급] <agent>: <기본> → <고른 등급> — <이유>` 줄)에 보인다. 이유: 결과를 만든 쪽(writer)인 오케스트레이터가 자기 리뷰어를 약하게 고르지 못하게 하는 것이 옛 규칙의 목적이었고, 바닥이 그 목적을 지키면서 등급은 모델이 고르게 한다. 사용자 설정 파일을 agent 가 고쳐 바닥을 낮출 수 있다는 위험은 받아들인다 — 실제 모델은 알림 줄과 대시보드로 보인다. 재량이 센 아래까지 내려가는 쪽은 프로브·생성기처럼 사람이 읽는 출력만 내는 agent 에 한한다. **바닥이 걸리는 쪽의 예**로 `spec-distill:doc-recritic`(문서 리뷰 엔진의 재비판, 공유 정본의 copy-of 사본)이 있다: 출력이 문서 리뷰의 판정에 들어가므로 dispatch 자리(spec-review · reviewing-brief · intent-sync)가 센 등급 값을 싣고 센 바닥 문장을 둔다. frontmatter 에는 `model` 키가 없다. 정본
 frontmatter 의 키 부재는 `shared/tests/test_docreview_agents.sh` 가, spec-distill 의
 사본이 그 정본과 바이트 동일함은 `shared/tests/test_copy_of_contract.sh` 가 잰다.
 
@@ -34,7 +35,7 @@ frontmatter 의 키 부재는 `shared/tests/test_docreview_agents.sh` 가, spec-
 - [`plugins/project-init/`](../plugins/project-init/) — **git-workflow enforcement**. Compounding hook과 branching-strategy 템플릿으로 Law 3를 embody. 사용자 전용 진입 skill 하나(`skills/project-init/`)와 `hooks/`, `templates/`를 shipping. `agents/` 없음 — skill 하나 + hooks-and-templates 도 유효한 형태.
 
 > **새 agent 를 dispatch 하는 자리를 만들면 처분 앵커 한 줄이 함께 온다** —
-> `**처분** — consumer=<같은 플러그인의 .py|.js 경로|orchestrator|human> · fail-<open|closed> · disclosure=<리터럴>`.
+> `**처분** — consumer=<같은 플러그인의 .py 경로|orchestrator|human> · fail-<open|closed> · disclosure=<리터럴>`.
 > 그 subagent 가 낸 발견을 누가 어떻게 처분하는지, 그리고 버린 것이 어디에 드러나는지를
 > 밝힌다. `consumer=` 가 경로면 그 경로는 추적되는 파일로 실재해야 하고 앵커가 사는 파일과
 > 같은 플러그인이어야 한다. `disclosure=` 는 `consumer=` 가 `.py` 경로일 때만 생략한다 —
@@ -47,7 +48,6 @@ frontmatter 의 키 부재는 `shared/tests/test_docreview_agents.sh` 가, spec-
 
 - **설계 (brainstorming)** — `plugin-dev:plugin-structure`. 컴포넌트 타입, `plugin.json` 스키마, 디렉토리 레이아웃. 이 단계의 기본 skill 이다.
 - **구현** — shipping하는 surface별로 `plugin-dev:skill-development` / `agent-development` / `hook-development` / `mcp-integration`.
-- **검증** — `/plugin-audit:plugin-audit` (읽기전용 고른 축(기본 여섯) 감사 → 적대적 반박 → codex 병렬 co-audit).
 
 `plugin-dev`가 주는 것은 **문법**이다. devbrew **정책**(위 트리의 주석)은 이 문서가 유일한 소스이며 충돌 시 우선한다. `plugin-dev:create-plugin` 은 자체 Discovery/Design phase를 갖는 end-to-end 워크플로우 — devbrew에서는 설계를 brainstorming과 spec-distill이 담당하므로 skill을 지식으로만 쓴다.
 

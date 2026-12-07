@@ -57,8 +57,18 @@ floor 다섯이 사용자 답으로 모두 `closed` 가 되면 brief 작성(`fin
   이월 전에 한 조사는 번호가 없어 대상이 아니다 — 판정자는 이월 뒤 조사만 받는다.
 - `${LEDGER_STATE}` — floor + derived 원장 행 그대로.
 
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
 ```
 Agent({ description: "Judge research saturation", subagent_type: "spec-distill:saturation-judge",
+        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] saturation-judge: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+        // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+        model: "<tier_line 의 첫 낱말>",
+        effort: "<tier_line 의 둘째 낱말>",
         prompt: "열린 결정과 해결된 결정 전량: <decisions>${DECISIONS}</decisions>. 조사 산출 원문(시간 순 번호 · verbatim): <research_outputs>${RESEARCH_OUTPUTS}</research_outputs>. 원장 상태(floor + derived 행 그대로): <ledger_state>${LEDGER_STATE}</ledger_state>. 판정 기준대로 verdict · novelty · basis · gaps 를." })
 // **처분** — consumer=orchestrator · fail-closed · disclosure=포화 판정 불가 공시 + 사용자 선택
 ```
