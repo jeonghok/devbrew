@@ -145,5 +145,27 @@ class RolesAndRefs(unittest.TestCase):   # 계획 3 — 기본 역할(§9) · �
         self.assertEqual(L.leader_ref("refs/remotes/origin/HEAD", "b" * 40), "b" * 40)
 
 
+class CheckFromEachPlugin(unittest.TestCase):   # #418-1 — qg 사본에는 team_check 가 없다
+    def _run(self, plugin):
+        import subprocess
+        import tempfile
+        script = REPO / "plugins" / plugin / "scripts" / "team_layout.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            return subprocess.run([sys.executable, str(script), "check", "--roadmap", "x.md"],
+                                  cwd=tmp, capture_output=True, text=True, encoding="utf-8")
+
+    def test_qg_copy_says_why(self):
+        r = self._run("quality-gates")
+        self.assertEqual(r.returncode, 3)
+        self.assertEqual(r.stderr, "[quality-gates] 이 플러그인에는 check 명령이 없다 — "
+                                   "spec-distill 의 scripts/team_layout.py check 로 부른다\n")
+        self.assertNotIn("Traceback", r.stderr)
+
+    def test_spec_distill_copy_still_checks(self):
+        r = self._run("spec-distill")
+        self.assertNotIn("check 명령이 없다", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

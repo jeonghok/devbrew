@@ -267,7 +267,19 @@ def main(argv=None) -> int:
     # sys.path[0] 은 링크 대상의 폴더(shared/settings)라 플러그인에 남은 team_check 를 못 찾는다 —
     # 실행한 링크의 폴더(풀지 않는다)를 앞에 넣는다.
     sys.path.insert(0, str(Path(sys.argv[0]).absolute().parent))
-    import team_check  # noqa: E402 — 함수 안에서 가져온다(team_check 가 이 모듈을 가져오므로 맨 위에서 하면 import 가 돈다)
+    try:
+        import team_check  # noqa: E402 — 함수 안에서 가져온다(team_check 가 이 모듈을 가져오므로 맨 위에서 하면 import 가 돈다)
+    except ModuleNotFoundError as exc:
+        if exc.name != "team_check":
+            raise
+        # qg 사본에는 team_check 가 없다 — traceback 대신 사유 한 줄.
+        try:
+            import plugin_tag
+            tag = plugin_tag.plugin_name()
+        except ImportError:
+            tag = "devbrew"
+        sys.stderr.write("[%s] 이 플러그인에는 check 명령이 없다 — spec-distill 의 scripts/team_layout.py check 로 부른다\n" % tag)
+        return 3
     return team_check.run(argv)
 
 
