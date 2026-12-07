@@ -1,7 +1,7 @@
 # STATUS — 사람에게 쓰는 글의 낡은 틀 걷어내기 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md
-- 계산: 2026-12-06 03:28 +0900 · 기준 커밋 37c2a244 · 지휘 세션 73c1a825
+- 계산: 2026-12-07 19:26 +0900 · 기준 커밋 7d0162da · 지휘 세션 1f9b7dce
 
 ## 에픽
 - E2 선택지 설명과 추천 표시 · 구현 끝 · 구현 대조 절 있음: docs/superpowers/plans/2026-12-03-choice-description-cleanup.md
@@ -12,8 +12,8 @@
 - E7 나아졌는지 확인하는 수단 · 대기 · 의존 미완료: E2 · E3 · E4 · E5 · E6
 
 ## 열린 PR
-- E5 · #397 · feature/structured-text-guideline
 - E2 · #391 · feature/choice-description-cleanup
+- E5 · #397 · feature/structured-text-guideline
 
 ## 기다리는 질문
 - E5 · 그 밖 · 2026-12-06 03:28 +0900
