@@ -1522,4 +1522,5 @@ class NoBackgroundMaintenance(StateRepo):   # #413 — fetch · push 뒤 git 이
 
     def test_without_the_fixture_keys_maintenance_runs(self):   # 양성 짝 — 계측기가 산다
         bare = {k: v for k, v in ENV.items() if not k.startswith("GIT_CONFIG_") or k in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")}
+        bare.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="maintenance.autoDetach", GIT_CONFIG_VALUE_0="false")   # 앞에서 돌려 테스트 레포 지움과 겹치지 않게
         self.assertTrue(self.fetch_traced(bare))

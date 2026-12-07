@@ -323,8 +323,9 @@ def keep_output(work: Path, side: str, text: str):
     return path
 
 
-def prune_outputs(mdir: Path, keep: int = OUTPUT_KEEP_RUNS) -> None:
-    """failed-output 안에서 `run-*-merged.txt` · `run-*-base.txt` 꼴만 실행 이름으로 묶어 이름 순 최근 keep 개 실행의 것만 둔다."""
+def prune_outputs(mdir: Path, current: str = "", keep: int = OUTPUT_KEEP_RUNS) -> None:
+    """failed-output 안에서 `run-*-merged.txt` · `run-*-base.txt` 꼴만 실행 이름으로 묶어 이름 순 최근 keep 개 실행의 것만 둔다.
+    current(이번 실행 이름)의 묶음은 시계가 뒤로 가 이름이 앞서도 지우지 않는다 — 남기는 keep 개 중 하나로 센다."""
     d = mdir / FAILED_OUTPUT_DIR
     try:
         runs = {}
@@ -332,7 +333,10 @@ def prune_outputs(mdir: Path, keep: int = OUTPUT_KEEP_RUNS) -> None:
             m = OUTPUT_FILE_RE.match(f.name)
             if m and f.is_file():
                 runs.setdefault(m.group(1), []).append(f)
-        for name in sorted(runs)[:-keep] if keep > 0 else sorted(runs):
+        names = sorted(n for n in runs if n != current)
+        if current in runs:
+            keep -= 1
+        for name in names[:-keep] if keep > 0 else names:
             for f in runs[name]:
                 f.unlink()
     except OSError:
@@ -691,7 +695,7 @@ def run(root: Path, a) -> int:
         if a.keep_merged:
             keep = merged
         rc = report(res)
-        prune_outputs(mdir)
+        prune_outputs(mdir, work.name)
         if keep is not None:
             print("남긴 사본: %s" % keep)
         return rc

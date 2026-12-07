@@ -490,6 +490,10 @@ assert_eq "$(ls "$(fodir)" | grep '^run-' | sed -E 's/-(merged|base)\.txt$//' | 
 assert_eq "$(ls "$(fodir)" | grep -c '^run-2000010100000[3-6]-1-merged\.txt$')" "4" "정리: 최근의 옛 실행 넷은 남았다"
 [ -f "$(fo_path "$out" "합친 사본")" ] && ok "정리: 이번 실행의 파일이 있다" || no "정리: 이번 실행의 파일이 없다"
 assert_eq "$(cat "$(fodir)/note.md")" "keep" "정리: run-* 꼴이 아닌 파일(note.md)은 건드리지 않았다"
+# 13c-2 — 시계가 뒤로 가 이번 실행 이름이 옛 실행 다섯보다 앞서도 이번 실행의 파일은 지우지 않는다
+for i in 1 2 3 4 5; do echo future > "$(fodir)/run-9999010100000${i}-1-merged.txt"; done
+out="$(mc --branch feature/re)"; rc=$?
+[ -f "$(fo_path "$out" "합친 사본")" ] && ok "정리: 이름이 더 뒤인 실행이 다섯이어도 이번 실행의 파일은 남는다" || no "정리: 이번 실행의 파일이 지워졌다"
 
 # 13d — 출력 폴더 자리에 일반 파일이 있어 쓰지 못해도 판정은 그대로다
 mkrepo rf 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'

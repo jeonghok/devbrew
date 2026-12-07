@@ -620,7 +620,7 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
         rc, out, err = self.run_all(self.make_repo({"tools/x/test_t.py": body}))
         self.assertEqual(rc, 1)
         lines = out.split("\n")
-        self.assertIn("FAILED tools/x: FAIL: test_1 (test_t.T)", lines)
+        self.assertTrue(any(l.startswith("FAILED tools/x: FAIL: test_1 (test_t.T") for l in lines), lines)   # 3.11 부터는 (test_t.T.test_1)
         self.assertIn("    | Traceback (most recent call last):", lines)
         self.assertIn("    | AssertionError: boom", lines)
         self.assertFalse([l for l in lines if l.startswith("FAILED (")])
