@@ -194,7 +194,8 @@ fi
 OWN_SESSION="false"
 if [[ -n "$ENV_SESSION_ID" ]]; then
   if [[ "$SESSION_ID" != "$ENV_SESSION_ID" ]]; then
-    echo "[quality-gates] --session-id '$SESSION_ID' 가 이 세션의 ID(CLAUDE_CODE_SESSION_ID)와 다르다 — 다른 세션의 폴더는 지우지 않는다. 아무것도 쓰지 않는다." >&2
+    # 줄 끝의 `이 세션의 id: <값>` 은 SKILL P2 가 읽어 이 실행의 세션 id 로 삼는다 — 꼴을 바꾸지 않는다(한 줄 · 끝).
+    echo "[quality-gates] --session-id '${SESSION_ID}' 가 이 세션의 id 와 다르다 — 다른 세션의 폴더는 지우지 않는다. 아무것도 쓰지 않았다. 이 세션의 id: ${ENV_SESSION_ID}" >&2
     exit 1
   fi
   OWN_SESSION="true"

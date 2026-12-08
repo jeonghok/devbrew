@@ -48,7 +48,18 @@ assert_eq "$(printf '%s\n' "$S3" | grep -cxF -- '**fail-closed 의 뜻** — 한
 assert_not_grep "$(cat "$QG/README.md")" '최대 8|≤ 8|max fan-out' "README 에 리뷰어 상한 8 · 선언된 max fan-out 이 없다(AC24)"
 assert_contains "$(cat "$QG/README.md")" '위 표는 시작 구성이다' "README 구성표는 시작 구성(양성 짝)"
 assert_contains "$S3" 'unavailable (<plugin> 미설치) — degraded coverage' "미설치 degrade 는 loud"
-assert_not_grep "$S3" '^[[:space:]]*model:' "외부 dispatch 에 model: override 가 없다"
+# Step 3 의 model: · effort: 줄은 등급 모듈 출력(tier_line)의 자리표뿐이다 — 글자 모델 이름이나 다른 값을 박지 않는다.
+# dispatch 펜스는 보안 · 외부 리뷰어 둘이라 자리표 줄도 둘씩이다(펜스마다의 꼴은 shared/tests/test_model_tier_sites.sh).
+n_model_all="$(printf '%s\n' "$S3" | grep -c '^[[:space:]]*model:' || true)"
+n_model_tier="$(printf '%s\n' "$S3" | grep -cxF '  model: "<tier_line 의 첫 낱말>",' || true)"
+n_effort_all="$(printf '%s\n' "$S3" | grep -c '^[[:space:]]*effort:' || true)"
+n_effort_tier="$(printf '%s\n' "$S3" | grep -cxF '  effort: "<tier_line 의 둘째 낱말>",' || true)"
+assert_eq "$n_model_all" "2" "Step 3 의 model: 줄은 보안 · 외부 리뷰어 dispatch 에 하나씩 둘이다"
+assert_eq "$n_model_tier" "$n_model_all" "Step 3 의 model: 줄은 모두 model_tier.py 출력(tier_line 첫 낱말)에서 온다"
+assert_eq "$n_effort_all" "2" "Step 3 의 effort: 줄은 보안 · 외부 리뷰어 dispatch 에 하나씩 둘이다"
+assert_eq "$n_effort_tier" "$n_effort_all" "Step 3 의 effort: 줄은 모두 model_tier.py 출력(tier_line 둘째 낱말)에서 온다"
+assert_eq "$(printf '%s\n' "$S3" | grep -cF 'tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""')" "2" \
+  "Step 3 의 두 dispatch 앞 bash 펜스가 등급 모듈로 tier_line 을 얻는다"
 
 # AC23 — 리뷰 diff 는 Step 1 의 review-diff.sh 한 펜스가 만들고, 모든 리뷰어가 같은 파일을 받는다.
 S1="$(awk '/^### Step 1 — scope$/{f=1;next} f&&/^### Step 1b/{exit} f' "$SKILL")"

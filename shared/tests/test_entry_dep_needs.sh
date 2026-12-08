@@ -27,7 +27,6 @@ expected_need() {   # expected_need <플러그인/skill> → --need 값 (빈 값
     quality-gates/quality-pipeline) echo "python,git,gh" ;;
     quality-gates/artifact-critique) echo "python,git" ;;
     project-init/project-init)      echo "python" ;;
-    plugin-audit/plugin-audit)      echo "python" ;;
     *)                              echo "" ;;
   esac
 }
@@ -41,7 +40,7 @@ shape() {   # shape <플러그인/skill> → numbered | table | gate
 
 SKILLS="$(cd "$ROOT" && git ls-files -- 'plugins/*/skills/*/SKILL.md')"
 n_skill="$(printf '%s\n' "$SKILLS" | grep -c .)"
-assert_eq "$n_skill" "11" "대상: 추적된 SKILL.md 가 열한 개다(도출)"
+assert_eq "$n_skill" "10" "대상: 추적된 SKILL.md 가 열 개다(도출)"
 
 # fence_info <SKILL.md> → 의존 확인 펜스마다 한 줄: `<여는 줄> <루트 변수> <루트 변수 대입 줄 수> <--plugin-root 값> <--need 값>`
 fence_info() {
@@ -147,7 +146,7 @@ done
 # 표의 모든 skill 이 실제로 있었다(표가 사라진 skill 을 가리키지 않는다)
 for key in spec-distill/epic-conductor spec-distill/intent-sync spec-distill/reviewing-brief spec-distill/roadmap-status \
            spec-distill/context-build spec-distill/roadmap-draft spec-distill/spec-review quality-gates/quality-pipeline quality-gates/artifact-critique \
-           project-init/project-init plugin-audit/plugin-audit; do
+           project-init/project-init; do
   case " $seen " in *" $key "*) ok "표의 $key 가 추적된 skill 이다" ;; *) no "표의 $key 가 추적된 skill 이 아니다" ;; esac
 done
 

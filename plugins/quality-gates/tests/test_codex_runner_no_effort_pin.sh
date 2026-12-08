@@ -41,12 +41,11 @@ INVOKE='(^|[[:space:]])codex[[:space:]]+exec[[:space:]]'
 # `skills/`·`hooks/`·`agents/`에 심은 핀은 통과했고(mutation m13·m14 생존), 그런데도
 # 아래 PASS 문구는 "리포 전역"이라고 주장했다 — 스캔 범위보다 넓은 주장은 거짓이다.
 #
-# 범위를 넓힌 뒤에도 plugin-audit 커버리지는 **0이었다**: 그 호출부가 산문이었고
-# 마크다운 인라인 코드는 `codex` 앞에 백틱이 오므로 아래 INVOKE 정규식이 못 봤다.
+# 범위를 넓혀도 산문(마크다운) 속 호출부는 잡히지 않는다: 인라인 코드는 `codex` 앞에
+# 백틱이 오므로 아래 INVOKE 정규식이 못 본다.
 # 정규식을 백틱까지 넓히는 것은 해법이 아니다(:37이 의도적으로 배제한 문자열 리터럴이
-# 오탐으로 들어온다). 근본 해법은 **산문을 스크립트로 바꾸는 것**이었고, 그것을
-# `plugin-audit/scripts/run_audit_codex_reviewer.sh`가 했다 — 이 주석이 참이 된
-# 근거가 그 파일이다. 스캔이 여전히 못 보는 형태(마크다운 인라인 · 바이너리 간접)는
+# 오탐으로 들어온다). 근본 해법은 **산문을 스크립트로 바꾸는 것**이다.
+# 스캔이 여전히 못 보는 형태(마크다운 인라인 · 바이너리 간접)는
 # 열린 갭이며 판정은 `test_codex_invocation_contract.sh`의 실행 관측이 한다.
 #
 # **심볼릭 링크를 따라간다(`grep -S`, macOS BSD grep).** 문서 리뷰 엔진 러너
@@ -66,7 +65,7 @@ callsites=0
 if [[ "${#scan_roots[@]}" -gt 0 ]]; then
   callsites="$(grep -rlSE "$INVOKE" "${scan_roots[@]}" 2>/dev/null | wc -l | tr -d ' ')"
 fi
-if [[ "${#scan_roots[@]}" -ge 4 && "$callsites" -ge 3 ]]; then
+if [[ "${#scan_roots[@]}" -ge 3 && "$callsites" -ge 3 ]]; then
   ok "스캔 코퍼스 실재: 디렉토리 ${#scan_roots[@]}개 · codex 호출부 ${callsites}개 파일"
 else
   no "스캔 코퍼스가 비었거나 너무 작다 (dirs=${#scan_roots[@]} callsites=$callsites) — 아래 결과는 무의미하다"

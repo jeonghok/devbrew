@@ -184,11 +184,35 @@ assert_eq "$(sections_match)" "ok" "AC5: 옮긴 구간이 출처와 바이트가
 cp "$O" "$T/o1"; assert_eq "$(orig)" "0" "original 다시: rc 0"; cmp -s "$O" "$T/o1" && ok "다시 불러도 바이트가 같다" || no "다시 부르니 바뀌었다"
 assert_eq "$(marker_heads "$O")" \
   "$(printf '%s\n' '<!-- 출처: docs/iv/t-seed-interview.audit.md · 원문 -->' '<!-- 출처: docs/iv/t-seed-interview.audit.md · 질문 전체 -->' \
-     '<!-- 출처: docs/iv/t-brief-interview.md · 사용자 원문 -->' '<!-- 출처: docs/iv/t-brief-interview.audit.md · 사용자 원문 -->')" \
+     '<!-- 출처: docs/iv/t-brief-interview.md · 사용자 원문 · framing docs/iv/t-seed-interview.audit.md -->' '<!-- 출처: docs/iv/t-brief-interview.audit.md · 사용자 원문 -->')" \
   "구간 순서: framing 원문 · framing 질문 전체 · brief · audit"
+# ── 출처 줄의 짝 표지 (b18) ───────────────────────────────────────────────────
+assert_grep "$(marker_heads "$O" | grep 't-brief-interview\.md · 사용자 원문')" ' · framing docs/iv/t-seed-interview\.audit\.md -->$' "AC5 짝 표지: framing 을 찾은 사본의 brief 구간 출처 줄에 표지가 있다"
+cat > "$T/fp.py" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import team_files, team_write
+scene = sys.argv[2]
+F, B, OB = "docs/iv/f.audit.md", "docs/iv/b.md", "docs/iv/other.md"
+SHA = "a" * 40
+def sec(src, label, note=""):
+    return team_files.marker_line(src, SHA, label, 1, 1, note) + "\n" + "본문\n"
+mark = "framing " + F
+parts = {
+    "marked-apart": [sec(F, "원문"), sec(F, "질문 전체"), sec(OB, "사용자 원문"), sec(B, "사용자 원문", mark)],
+    "unmarked-apart": [sec(F, "원문"), sec(F, "질문 전체"), sec(OB, "사용자 원문"), sec(B, "사용자 원문")],
+    "unmarked-adjacent": [sec(F, "원문"), sec(F, "질문 전체"), sec(B, "사용자 원문")],
+    "marked-missing": [sec(OB, "사용자 원문"), sec(B, "사용자 원문", mark)],
+}[scene]
+print(team_write.framing_pair("".join(parts).encode("utf-8"), B))
+PY
+assert_eq "$(python3 -I "$T/fp.py" "$S" marked-apart)" "docs/iv/f.audit.md" "AC5 짝 표지: 차례가 떨어져 있어도 표지로 짝을 찾는다"
+assert_eq "$(python3 -I "$T/fp.py" "$S" unmarked-apart)" "None" "AC5 옛 사본: 표지가 없으면 지금 차례 규칙(떨어지면 짝이 아니다)"
+assert_eq "$(python3 -I "$T/fp.py" "$S" unmarked-adjacent)" "docs/iv/f.audit.md" "AC5 옛 사본: 표지 없는 바로 앞 짝은 그대로 짝이다"
+assert_eq "$(python3 -I "$T/fp.py" "$S" marked-missing)" "None" "AC5 짝 표지: 표지가 가리키는 구간이 사본에 없으면 짝이 아니다"
 assert_eq "$(grep -c '^## 3\. 긴 초안' "$O")" "0" "질문 전체 구간은 긴 초안 절 앞에서 끝난다"
 assert_file_has "$O" "## 2. 질문 전체" "질문 전체 구간은 그 절 머리부터다"
-assert_eq "$(tree_of "$W/${RD}t1")" "./intent/original.md" "original 은 original.md 하나만 만든다"
+assert_eq "$(tree_of "$W/${RD}t1")" "$(printf './.gitattributes\n./intent/original.md')" "original 은 original.md 와 .gitattributes 만 만든다"
 assert_eq "$(g status --porcelain -- docs/iv)" "" "original 은 출처 파일을 건드리지 않는다"
 
 # ── 커밋되지 않은 출처 (Review Focus 2) ─────────────────────────────────────────
@@ -335,7 +359,7 @@ tcreate() { (cd "$W" && python3 "$RW" create --layout team --brief docs/iv/t-bri
 ttable "$T/state.md" "$TP1" "$TE1" "$TE2"
 assert_eq "$(tcreate "$T/state.md" "${RD}t1")" "0" "AC3: create --layout team rc 0"
 cp "$T/out.txt" "$T/out.create.txt"
-assert_eq "$(tree_of "$W/${RD}t1")" "$(printf './RULES.md\n./intent/original.md\n./jobs/E1/INTENT.md\n./jobs/E1/results/.gitkeep\n./jobs/E1/sources.md\n./jobs/E2/INTENT.md\n./jobs/E2/results/.gitkeep\n./jobs/E2/sources.md\n./roadmap.md')" "AC3: §11 의 파일(결정 블록은 과제 폴더가 없다)"
+assert_eq "$(tree_of "$W/${RD}t1")" "$(printf './.gitattributes\n./RULES.md\n./intent/original.md\n./jobs/E1/INTENT.md\n./jobs/E1/results/.gitkeep\n./jobs/E1/sources.md\n./jobs/E2/INTENT.md\n./jobs/E2/results/.gitkeep\n./jobs/E2/sources.md\n./roadmap.md')" "AC3: §11 의 파일(결정 블록은 과제 폴더가 없다)"
 assert_eq "$(sed -n 1,5p "$W/${RD}t1/roadmap.md")" "$(printf -- '---\ntype: roadmap\nlayout: team\nsource_brief: docs/iv/t-brief-interview.md\n---')" "AC3: 머리말 layout: team"
 assert_file_has "$W/${RD}t1/roadmap.md" "- 묶음: jobs/E1/sources.md" "블록의 묶음 값이 번호 파일을 가리킨다"
 assert_file_has "$W/${RD}t1/roadmap.md" "에픽마다 과제 폴더의 INTENT.md 를 넘긴다." "로드맵 머리 글이 team 문장이다"
@@ -820,7 +844,32 @@ assert_eq "$(check)" "0" "픽스처: job new 앞의 t1 이 구조 검사를 통�
 assert_eq "$(sed -n '/^## 에픽/,/^## 재분해 이력/p' "$W/${RD}t1/roadmap.md" | grep '^### ' | cut -d' ' -f2 | tr '\n' ' ')" "P1 E1 E2 E4 " "픽스처: t1 로드맵의 블록 번호는 P1 · E1 · E2 · E4 다"
 [ ! -e "$W/${RD}t1/jobs/P1" ] && [ -d "$W/${RD}t1/jobs/E1" ] && [ ! -e "$W/${RD}t1/jobs/fix-typo" ] && ok "픽스처: 결정 블록 P1 은 과제 폴더가 없고 E1 은 있고 fix-typo 는 아직 없다" || no "픽스처: t1 의 jobs 아래가 예상과 다르다"
 head0="$(g rev-parse HEAD)"; branches0="$(g branch --list --format='%(refname)')"
-jobnew() { (cd "$W" && python3 "$RW" job new --roadmap "${RD}t1/roadmap.md" "$@") > "$T/out.txt" 2>&1; echo $?; }
+atbranch() {  # atbranch <레포> <브랜치> <명령…> — 그 브랜치를 체크아웃(없으면 만든다)하고 명령을 돈 뒤 원래 브랜치로 돌아온다(만든 브랜치는 지운다)
+  local repo="$1" b="$2" back rc made=0; shift 2
+  back="$(git -C "$repo" rev-parse --abbrev-ref HEAD)"
+  if ! git -C "$repo" checkout -q "$b" > /dev/null 2>&1; then git -C "$repo" checkout -qb "$b" > /dev/null 2>&1; made=1; fi
+  "$@"; rc=$?
+  git -C "$repo" checkout -q "$back" > /dev/null 2>&1
+  [ "$made" = 1 ] && git -C "$repo" branch -qD "$b" > /dev/null 2>&1
+  return $rc
+}
+jobnew_raw() { (cd "$W" && python3 "$RW" job new --roadmap "${RD}t1/roadmap.md" "$@") > "$T/out.txt" 2>&1; echo $?; }
+jobnew_on() {  # jobnew_on <브랜치> <job new 인자…> — 그 브랜치를 체크아웃(없으면 만든다)하고 job new 를 부른 뒤 원래 브랜치로 돌아온다, rc 를 echo 한다
+  local b="$1" back rc made=0; shift
+  back="$(git -C "$W" rev-parse --abbrev-ref HEAD)"
+  if ! git -C "$W" checkout -q "$b" > /dev/null 2>&1; then git -C "$W" checkout -qb "$b" > /dev/null 2>&1; made=1; fi
+  local tip0; tip0="$(git -C "$W" rev-parse HEAD)"
+  rc="$(jobnew_raw "$@")"
+  [ "$(git -C "$W" rev-parse HEAD)" = "$tip0" ] || echo "$b: job new 뒤 브랜치 끝이 ${tip0:0:8} 에서 움직였다" >> "$T/jobnew-moved.txt"   # $(...) 안이라 no 는 집계에 닿지 않는다 — 파일로 내보내 P10 행이 읽는다
+  git -C "$W" checkout -q "$back" > /dev/null 2>&1
+  [ "$made" = 1 ] && git -C "$W" branch -qD "$b" > /dev/null 2>&1   # 만든 브랜치는 지운다 — job new 가 브랜치를 만들지 않는다는 행(P10)이 읽는다
+  echo "$rc"
+}
+jobnew() {  # jobnew <job new 인자…> — --branch 의 브랜치에서 부른다(job new 는 지금 브랜치가 --branch 와 같아야 한다)
+  local b="" prev
+  for a in "$@"; do [ "$prev" = "--branch" ] && b="$a"; prev="$a"; done
+  if [ -n "$b" ]; then jobnew_on "$b" "$@"; else jobnew_raw "$@"; fi
+}
 printf '줄 하나\n## 하지 않을 것\n{{JOB}} 그대로\r\n끝 줄바꿈 없음' > "$T/said.bin"
 assert_eq "$(jobnew --name fix-typo --branch fix/typo --paths "a/b.py, docs/c.md" --goal "오타를 고친다" --not "코드 동작 바꾸기" < "$T/said.bin")" "0" "AC7: job new rc 0"
 J="$W/${RD}t1/jobs/fix-typo"
@@ -840,6 +889,7 @@ assert_eq "$(tree_of "$J")" "$(printf './INTENT.md\n./results/.gitkeep')" "AC7: 
 assert_contains "$(cat "$T/out.txt")" "${RD}t1/jobs/fix-typo" "job new 가 만든 과제 폴더 경로를 화면에 낸다"
 assert_eq "$(grep -c '^{{JOB}} 그대로' "$J/INTENT.md")" "1" "받은 말의 {{JOB}} 은 자리표로 다시 읽지 않는다(글자 그대로)"
 assert_eq "$(g rev-parse HEAD)" "$head0" "P10: job new 는 커밋하지 않는다"
+[ ! -s "$T/jobnew-moved.txt" ] && ok "P10: job new 는 커밋하지 않는다 — job new 를 돌린 브랜치의 끝도 그대로다" || no "P10: job new 는 커밋하지 않는다 — job new 를 돌린 브랜치의 끝이 움직였다: $(cat "$T/jobnew-moved.txt")"
 assert_eq "$(g branch --list --format='%(refname)')" "$branches0" "P10: job new 는 브랜치를 만들지 않는다"
 cp "$J/INTENT.md" "$T/fix-typo.intent"
 
@@ -851,6 +901,14 @@ assert_eq "$(jobnew --name two-not --branch fix/two-not --paths "y.py" --goal "�
 assert_eq "$(sed -n '/^## 하지 않을 것$/,/^## 결정 기록$/p' "$W/${RD}t1/jobs/two-not/INTENT.md")" "$(printf '## 하지 않을 것\n\n- 가 하기\n- 나 하기\n\n## 결정 기록')" "--not 둘: 한 줄씩 「- 」 를 붙여 준 순서로"
 assert_eq "$(check)" "0" "task 과제 폴더 셋이 든 나무도 구조 검사를 통과한다"
 
+assert_eq "$(jobnew_on main --name off-branch --branch fix/elsewhere --paths src/a.txt --goal x < "$T/said.bin")" "1" "AC9 다른 브랜치에서 부른 job new: rc 1"
+assert_contains "$(cat "$T/out.txt")" "지금 브랜치(main)가 --branch(fix/elsewhere)와 다르다" "AC9 다른 브랜치: 사유"
+[ ! -e "$W/${RD}t1/jobs/off-branch" ] && ok "AC9 다른 브랜치: 과제 폴더를 만들지 않았다" || no "AC9 다른 브랜치: 과제 폴더가 생겼다"
+mkdir -p "$W/src" && printf 'x\n' > "$W/src/a.txt"
+assert_eq "$(jobnew_on fix/dir --name dir-noslash --branch fix/dir --paths src --goal x < "$T/said.bin")" "1" "AC9 끝 / 없는 폴더 paths: rc 1"
+assert_contains "$(cat "$T/out.txt")" "--paths 의 src 는 폴더다" "AC9 끝 / 없는 폴더: 사유"
+assert_eq "$(jobnew_on fix/dir --name dir-slash --branch fix/dir --paths src/ --goal x < "$T/said.bin")" "0" "AC9 양성: 바른 브랜치 · 끝 / 붙은 폴더는 rc 0(Review Focus 5)"
+rm -r "$W/${RD}t1/jobs/dir-slash" "$W/src"
 #  · 실패한 경우마다 jobs/ 아래 나무가 그대로다 — 경우마다 부르기 직전의 레포 전체(.git 밖)의 폴더 · 파일 내용 · 링크와 견준다
 jin() {  # jin <기대 rc> <말> <라벨> <받은 말 파일> [job new 인자…] — rc · 말 · 나무 그대로를 단언한다
   local want="$1" says="$2" label="$3" said="$4"; shift 4
@@ -908,7 +966,7 @@ jfail 2 "--not" "--not 에 줄바꿈" --name u1 --branch fix/x --paths a.py --go
 jfail 2 "--not" "--not 이 빈 글" --name u1 --branch fix/x --paths a.py --goal "목표" --not ""
 [ ! -e "$W/${RD}t1/jobs/u1" ] && ok "사용법 오류: 과제 폴더 u1 을 만들지 않았다" || no "사용법 오류인데 u1 폴더가 생겼다"
 # 한 줄 값이 칸 제목 꼴이면 쓰기 전에 되읽어 멈춘다(받은 말 안의 제목 꼴 줄은 위 AC7 처럼 그대로 받는다)
-jfail 1 "되읽히지 않는다" "--goal 이 「## 지시 원문」" --name u2 --branch fix/x --paths a.py --goal "## 지시 원문"
+jfail 1 "되읽히지 않는다" "--goal 이 「## 지시 원문」" --name goal-head --branch fix/x --paths a.py --goal "## 지시 원문"
 #  · 옛 형식 로드맵(old1)에 → rc 1 「team 형식 로드맵이 아니다」
 before="$(snap "$W")"
 assert_eq "$( (cd "$W" && python3 "$RW" job new --roadmap "${RD}old1/roadmap.md" --name old-job --branch fix/x --paths a.py --goal "목표" < "$T/said.bin") > "$T/out.txt" 2>&1; echo $?)" "1" "옛 형식 로드맵(old1): rc 1"
@@ -930,6 +988,7 @@ cp "$T/i1.ok" "$W/${RD}t1/jobs/E1/INTENT.md"
 assert_eq "$(jobnew --name chk-job --branch fix/x --paths a.py --goal "목표" < "$T/said.bin")" "0" "E1 을 되돌린 뒤 같은 job new: rc 0(양의 짝)"
 assert_eq "$(check)" "0" "job new 를 마친 t1 이 구조 검사를 통과한다"
 assert_eq "$(g rev-parse HEAD)" "$head0" "P10: 실패 · 성공을 거친 뒤에도 커밋이 없다"
+[ ! -s "$T/jobnew-moved.txt" ] && ok "P10: 실패 · 성공을 거친 뒤에도 커밋이 없다 — job new 를 돌린 브랜치의 끝도 그대로다" || no "P10: 실패 · 성공을 거친 뒤에도 커밋이 없다 — job new 를 돌린 브랜치의 끝이 움직였다: $(cat "$T/jobnew-moved.txt")"
 
 # ── 출처 커밋이 사라진 팀 폴더 (최종 리뷰 Important 1) ────────────────────────────
 # 브랜치에서 framing audit 을 고쳐 커밋 → create --layout team → 그 브랜치를 squash 로 main 에 머지 → 새 clone.
@@ -939,7 +998,8 @@ sqorig() { (cd "$1" && python3 "$RW" original --brief docs/iv/t-brief-interview.
 squpdate() {  # squpdate <레포> <표> — 그 레포의 sq 로드맵을 다시 나눈다, rc 를 echo 한다
   (cd "$1" && python3 "$RW" update --roadmap "${RD}sq/roadmap.md" --brief docs/iv/t-brief-interview.md --audit docs/iv/t-brief-interview.audit.md \
      --plan-table "$2" --date 2026-11-15 --change "출처 커밋 재분해" --approval "다시 나눈다") > "$T/out.txt" 2>&1; echo $?; }
-sqjob() {  # sqjob <레포> — 그 레포의 sq 로드맵에 단순 작업 sq-job 을 만든다, rc 를 echo 한다
+sqjob() { atbranch "$1" fix/sq sqjob_raw "$1"; }
+sqjob_raw() {  # sqjob <레포> — 그 레포의 sq 로드맵에 단순 작업 sq-job 을 만든다(fix/sq 에서), rc 를 echo 한다
   (cd "$1" && python3 "$RW" job new --roadmap "${RD}sq/roadmap.md" --name sq-job --branch fix/sq --paths a.py --goal "출처 커밋 과제" < "$T/said2.txt") > "$T/out.txt" 2>&1; echo $?; }
 sqmoved() {  # sqmoved <레포> <새 표> — 그 레포의 sq 표를 뽑아 D2 를 E1 에서 E2 로 옮긴 표
   (cd "$1" && python3 "$RW" extract --roadmap "${RD}sq/roadmap.md") > "$T/sqx.md"
@@ -1018,20 +1078,40 @@ assert_eq "$(wc -l < "$T/sq/$FA")" "$(wc -l < "$T/fa.orig")" "대체 대조 픽�
 gx "$T/sq" commit -qm sq-base-char -- "$FA" && gx "$T/sq" push -q origin main
 git clone -q "$T/sq.git" "$T/sq3"
 git -C "$T/sq3" cat-file -e "${stamp}^{commit}" 2>/dev/null && no "대체 대조 픽스처(sq3): 출처 커밋이 남았다" || ok "대체 대조 픽스처(sq3): 출처 커밋이 없다"
-assert_eq "$(sqcheck "$T/sq3")" "3" "대체 대조: 기준의 같은 줄과 다르면 check rc 3(검사 불가)"
-assert_eq "$(grep -c '검사 불가 — ' "$T/chk.txt")" "1" "대체 대조: 검사 불가 줄은 하나(바뀐 원문 구간)"
-assert_contains "$(grep '검사 불가 — ' "$T/chk.txt")" "· 원문 " "대체 대조: 그 검사 불가 줄은 원문 구간을 짚는다"
-assert_contains "$(cat "$T/chk.txt")" "[spec-distill] 검사 불가 — ${RD}sq/intent/original.md " "대체 대조: 기준과 다르면 「검사 불가 — 」 로 원자료 사본을 짚는다"
-assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${stamp:0:12} 의 파일을 읽지 못했고 기준 refs/remotes/origin/HEAD 의 같은 줄과도 다르다 — 사본이 틀렸는지 출처가 그 뒤 고쳐졌는지 알 수 없다" "대체 대조: 기준과 다르면 무엇과 견줬는지 적는다"
+assert_eq "$(sqcheck "$T/sq3")" "0" "대체 대조: 기준의 같은 줄과 다르나 기준 이력의 같은 줄과 같으면 check rc 0"
+assert_eq "$(grep -c '검사 불가 — ' "$T/chk.txt")" "0" "대체 대조: 기준 이력에서 찾으면 검사 불가 줄이 없다"
+assert_eq "$(grep -c '^\[spec-distill\] 알림: .*· 원문 .*기준 이력의 커밋 ' "$T/chk.txt")" "1" "대체 대조: 바뀐 원문 구간은 기준 이력의 커밋을 짚는 알림 한 줄(첫머리 「알림: 」)"
+assert_contains "$(cat "$T/chk.txt")" "의 같은 줄과는 다르나 기준 이력의 커밋 " "대체 대조: 기준과 다르나 이력과 같다고 적는다"
 assert_eq "$(grep ' 의 같은 줄과 견줬다 — 같다' "$T/chk.txt" | grep -c '· 질문 전체 ')" "1" "대체 대조: 그대로인 질문 전체 구간은 알림 「 — 같다」"
 assert_not_contains "$(cat "$T/chk.txt")" "바이트가 다르다" "대체 대조: 기준과 다른 것은 어긋남(1)이 아니다"
 sqmoved "$T/sq3" "$T/sq3-moved.md"
 b_sq3="$(snap "$T/sq3")"
-assert_eq "$(squpdate "$T/sq3" "$T/sq3-moved.md")" "1" "대체 대조: 기준과 다르면 update rc 1"
-assert_contains "$(cat "$T/out.txt")" "의 같은 줄과도 다르다" "대체 대조: update 가 기준과 다르다는 사유를 낸다"
-[ "$(snap "$T/sq3")" = "$b_sq3" ] && ok "대체 대조: 기준과 다르면 update 뒤 나무 그대로" || no "대체 대조: 기준과 다른데 update 가 나무를 바꿨다"
-assert_eq "$(ttc "$T/sq3" "$T/sq.md" "${RD}sq")" "1" "대체 대조: 기준과 다르면 create 다시 rc 1"
-[ "$(snap "$T/sq3")" = "$b_sq3" ] && ok "대체 대조: 기준과 다르면 create 뒤 나무 그대로" || no "대체 대조: 기준과 다른데 create 가 나무를 바꿨다"
+assert_eq "$(squpdate "$T/sq3" "$T/sq3-moved.md")" "0" "대체 대조: 기준 이력에서 찾으면 update rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: " "대체 대조: update 가 이력 알림을 화면에 낸다"
+assert_contains "$(cat "$T/out.txt")" "기준 이력의 커밋 " "대체 대조: update 의 알림이 이력의 커밋을 짚는다"
+[ "$(snap "$T/sq3")" != "$b_sq3" ] && ok "대체 대조: 기준 이력에서 찾으면 update 가 나무를 바꿨다(쓴다)" || no "대체 대조: update 가 rc 0 인데 나무가 그대로다"
+b_sq3c="$(snap "$T/sq3")"
+assert_eq "$(ttc "$T/sq3" "$T/sq.md" "${RD}sq")" "0" "대체 대조: 기준 이력에서 찾으면 create 다시 rc 0"
+assert_contains "$(cat "$T/out.txt")" "기준 이력의 커밋 " "대체 대조: create 의 알림이 이력의 커밋을 짚는다"
+[ "$(snap "$T/sq3")" != "$b_sq3c" ] && ok "대체 대조: 기준 이력에서 찾으면 create 가 나무를 바꿨다(쓴다)" || no "대체 대조: create 가 rc 0 인데 나무가 그대로다"
+# 얕은 복제 — 기준 이력이 잘려 같은 줄을 못 찾으면 「같은 줄과도 다르다」 로 검사 불가다(위 행들의 옛 갈래)
+git clone -q --no-local --depth 1 "file://$T/sq.git" "$T/sq3s"
+assert_eq "$(git -C "$T/sq3s" rev-parse --is-shallow-repository)" "true" "대체 대조 픽스처(sq3s): 얕은 복제다"
+git -C "$T/sq3s" cat-file -e "${stamp}^{commit}" 2>/dev/null && no "대체 대조 픽스처(sq3s): 출처 커밋이 남았다" || ok "대체 대조 픽스처(sq3s): 출처 커밋이 없다"
+assert_eq "$(sqcheck "$T/sq3s")" "3" "얕은 복제 · 대체 대조: 기준의 같은 줄과 다르면 check rc 3(검사 불가)"
+assert_eq "$(grep -c '검사 불가 — ' "$T/chk.txt")" "1" "얕은 복제 · 대체 대조: 검사 불가 줄은 하나(바뀐 원문 구간)"
+assert_contains "$(grep '검사 불가 — ' "$T/chk.txt")" "· 원문 " "얕은 복제 · 대체 대조: 그 검사 불가 줄은 원문 구간을 짚는다"
+assert_contains "$(cat "$T/chk.txt")" "[spec-distill] 검사 불가 — ${RD}sq/intent/original.md " "얕은 복제 · 대체 대조: 기준과 다르면 「검사 불가 — 」 로 원자료 사본을 짚는다"
+assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${stamp:0:12} 의 파일을 읽지 못했고 기준 refs/remotes/origin/HEAD 의 같은 줄과도 다르다 — 사본이 틀렸는지 출처가 그 뒤 고쳐졌는지 알 수 없다" "얕은 복제 · 대체 대조: 기준과 다르면 무엇과 견줬는지 적는다"
+assert_eq "$(grep ' 의 같은 줄과 견줬다 — 같다' "$T/chk.txt" | grep -c '· 질문 전체 ')" "1" "얕은 복제 · 대체 대조: 그대로인 질문 전체 구간은 알림 「 — 같다」"
+assert_not_contains "$(cat "$T/chk.txt")" "바이트가 다르다" "얕은 복제 · 대체 대조: 기준과 다른 것은 어긋남(1)이 아니다"
+sqmoved "$T/sq3s" "$T/sq3s-moved.md"
+b_sq3s="$(snap "$T/sq3s")"
+assert_eq "$(squpdate "$T/sq3s" "$T/sq3s-moved.md")" "1" "얕은 복제 · 대체 대조: 기준과 다르면 update rc 1"
+assert_contains "$(cat "$T/out.txt")" "의 같은 줄과도 다르다" "얕은 복제 · 대체 대조: update 가 기준과 다르다는 사유를 낸다"
+[ "$(snap "$T/sq3s")" = "$b_sq3s" ] && ok "얕은 복제 · 대체 대조: 기준과 다르면 update 뒤 나무 그대로" || no "얕은 복제 · 대체 대조: 기준과 다른데 update 가 나무를 바꿨다"
+assert_eq "$(ttc "$T/sq3s" "$T/sq.md" "${RD}sq")" "1" "얕은 복제 · 대체 대조: 기준과 다르면 create 다시 rc 1"
+[ "$(snap "$T/sq3s")" = "$b_sq3s" ] && ok "얕은 복제 · 대체 대조: 기준과 다르면 create 뒤 나무 그대로" || no "얕은 복제 · 대체 대조: 기준과 다른데 create 가 나무를 바꿨다"
 # sq4 — 기준에서 framing audit 파일을 지운다
 gx "$T/sq" rm -q -- "$FA" && gx "$T/sq" commit -qm sq-base-rm -- "$FA" && gx "$T/sq" push -q origin main
 rm_commit="$(gx "$T/sq" rev-parse HEAD)"   # framing audit 이 없는 커밋 — 아래 sq8 이 출처 커밋으로 쓴다
@@ -1046,16 +1126,19 @@ assert_eq "$(( $(wc -l < "$T/sq/$FA") ))" "$(( $(wc -l < "$T/fa.orig") + 1 ))" "
 grep -v '^> 기준 쪽에만 끼운 줄\.$' "$T/sq/$FA" | cmp -s - "$T/fa.orig" && ok "대체 대조 픽스처(sq6): 기준 사본은 원래 글에 한 줄만 더했다" || no "대체 대조 픽스처(sq6): 기준 사본이 한 줄 더하기가 아니다"
 gx "$T/sq" add -- "$FA" && gx "$T/sq" commit -qm sq-base-shift -- "$FA" && gx "$T/sq" push -q origin main
 git clone -q "$T/sq.git" "$T/sq6"
-assert_eq "$(sqcheck "$T/sq6")" "3" "대체 대조: 줄 수가 달라진 기준이면 check rc 3(검사 불가)"
-assert_eq "$(grep -c '검사 불가 — .*의 같은 줄과도 다르다' "$T/chk.txt")" "2" "대체 대조: 줄이 밀린 기준은 같은 줄 번호의 글이 달라 두 구간 모두 「같은 줄과도 다르다」"
-assert_contains "$(grep '같은 줄과도 다르다' "$T/chk.txt")" "· 원문 " "대체 대조: 줄이 밀린 기준 — 원문 구간도 검사 불가다"
+assert_eq "$(sqcheck "$T/sq6")" "0" "대체 대조: 줄이 밀린 기준이어도 기준 이력에 사본과 같은 판이 있으면 check rc 0"
+assert_eq "$(grep -c '검사 불가 — ' "$T/chk.txt")" "0" "대체 대조: 줄이 밀린 기준 — 두 구간 모두 이력에서 찾아 검사 불가 줄이 없다"
+assert_eq "$(grep -c '^\[spec-distill\] 알림: .*기준 이력의 커밋 ' "$T/chk.txt")" "2" "대체 대조: 줄이 밀린 기준 — 이력 알림이 구간마다 한 줄"
+assert_eq "$(grep -o '기준 이력의 커밋 [0-9a-f]*' "$T/chk.txt" | sort -u | wc -l | tr -d ' ')" "2" "대체 대조: 줄이 밀린 기준 — 두 구간이 서로 다른 커밋의 판과 같다"
 assert_not_contains "$(cat "$T/chk.txt")" " — 같다" "대체 대조: 줄이 밀린 기준에는 「 — 같다」 알림이 없다"
 # sq5 — 기준을 모른다(origin/HEAD 를 지운 새 clone)
 gx "$T/sq5" remote set-head origin -d
 gx "$T/sq5" rev-parse -q --verify refs/remotes/origin/HEAD > /dev/null && no "대체 대조 픽스처(sq5): origin/HEAD 가 남았다" || ok "대체 대조 픽스처(sq5): origin/HEAD 가 없다"
 assert_eq "$(sqcheck "$T/sq5")" "3" "대체 대조: 기준을 모르면 check rc 3(검사 불가)"
 assert_eq "$(grep -c "검사 불가 — .*출처 커밋 ${stamp:0:12} 의 파일을 읽지 못했다 — 기준(refs/remotes/origin/HEAD)을 몰라 같은 줄과 견주지 못했다" "$T/chk.txt")" "2" "대체 대조: 기준을 모르면 두 구간이 그렇게 적힌 검사 불가"
-assert_contains "$(cat "$T/chk.txt")" "기본 브랜치(refs/remotes/origin/HEAD)를 몰라 덧붙이기 검사를 건너뛰었다" "대체 대조: 기준을 모르면 덧붙이기 검사를 건너뛰었다는 알림은 그대로"
+assert_contains "$(cat "$T/chk.txt")" "검사 불가 — " "대체 대조: 기준을 모르면 덧붙이기 검사도 검사 불가로 적힌다"
+assert_contains "$(cat "$T/chk.txt")" "기본 브랜치(refs/remotes/origin/HEAD)를 몰라 덧붙이기 검사를 하지 못했다" "대체 대조: 기준을 모르면 덧붙이기 검사를 하지 못했다는 줄이 나온다"
+assert_not_contains "$(cat "$T/chk.txt")" "건너뛰었다" "대체 대조: 기준을 모르면 「건너뛰었다」 알림이 없다"
 assert_eq "$(sqcheckb "$T/sq5" main)" "0" "대체 대조: --base main 이면 check rc 0"
 assert_eq "$(grep -c "출처 커밋 ${stamp:0:12} 를 읽지 못해 기준 main 의 같은 줄과 견줬다 — 같다" "$T/chk.txt")" "2" "대체 대조: --base 로 준 기준의 이름을 알림에 적는다"
 assert_not_contains "$(cat "$T/chk.txt")" "refs/remotes/origin/HEAD" "대체 대조: --base 를 주면 기본 브랜치를 보지 않는다"
@@ -1302,7 +1385,13 @@ assert_eq "$(fa_orig_in pa po)" "0" "같은 사본에서 pa 는 제 짝이 바�
 assert_contains "$(cat "$T/out.txt")" "이미 출처와 같다" "pa 인자 없이: 붙일 것이 없다"
 # 짝과 brief 사이에 다른 구간 — 같은 사본에 pb 를 --framing-audit 로 덧붙이면 pb 의 첫 구간 앞은 pa 의 audit 구간이다
 assert_eq "$(fa_orig_in pb po --framing-audit docs/fa/ka-other.audit.md)" "0" "짝 픽스처: pb 를 --framing-audit 로 덧붙인다"
-assert_eq "$(marker_heads "$(fa_o po)" | sed -n 4,5p)" "$(printf '%s\n' '<!-- 출처: docs/fa/pa-brief.audit.md · 사용자 원문 -->' '<!-- 출처: docs/fa/pb-brief.md · 사용자 원문 -->')" "짝 픽스처: pb 의 첫 구간 바로 앞이 pa 의 audit 구간이다"
+assert_eq "$(marker_heads "$(fa_o po)" | sed -n 4,5p)" "$(printf '%s\n' '<!-- 출처: docs/fa/pa-brief.audit.md · 사용자 원문 -->' '<!-- 출처: docs/fa/pb-brief.md · 사용자 원문 · framing docs/fa/ka-other.audit.md -->')" "짝 픽스처: pb 의 첫 구간 바로 앞이 pa 의 audit 구간이다"
+# 표지가 짝을 가리키면 떨어져 있어도 짝이다(b18) — 아래는 표지가 없는 옛 사본의 차례 규칙이라 표지를 떼어 옛 사본을 흉내 낸다
+cp "$(fa_o po)" "$T/po.marked"
+assert_eq "$(fa_orig_in pb po)" "0" "짝 표지: 사이에 다른 구간이 들어도 표지가 짝을 가리키면 인자 없이 rc 0"
+assert_contains "$(cat "$T/out.txt")" "이미 출처와 같다" "짝 표지: 붙일 것이 없다"
+cmp -s "$(fa_o po)" "$T/po.marked" && ok "짝 표지: 사본 바이트 그대로" || no "짝 표지: 사본이 바뀌었다"
+sed 's/ · framing docs\/fa\/ka-other\.audit\.md -->$/ -->/' "$T/po.marked" > "$(fa_o po)"
 b_pair="$(snap "$FA")"
 pair_stop "$(fa_orig_in pb po)" "짝과 brief 첫 구간 사이에 다른 구간이 든 사본"
 # 질문 전체 없는 원문 — pc 의 사본에서 질문 전체 구간을 뺀다
@@ -1321,13 +1410,13 @@ open(path, "wb").write(b"".join(lines[:s.start - 2] + lines[s.start - 1 + s.last
 PY
 assert_eq "$(fa_orig_in pc pq --framing-audit docs/fa/ka-other.audit.md)" "0" "짝 픽스처: pc 의 사본을 --framing-audit 로 만든다"
 python3 "$T/drop_section.py" "$S" "$(fa_o pq)" "질문 전체"
-assert_eq "$(marker_heads "$(fa_o pq)" | sed -n 1,2p)" "$(printf '%s\n' '<!-- 출처: docs/fa/ka-other.audit.md · 원문 -->' '<!-- 출처: docs/fa/pc-brief.md · 사용자 원문 -->')" "짝 픽스처: 원문 구간 바로 뒤가 pc 의 첫 구간이다(질문 전체 없음)"
+assert_eq "$(marker_heads "$(fa_o pq)" | sed -n 1,2p)" "$(printf '%s\n' '<!-- 출처: docs/fa/ka-other.audit.md · 원문 -->' '<!-- 출처: docs/fa/pc-brief.md · 사용자 원문 · framing docs/fa/ka-other.audit.md -->')" "짝 픽스처: 원문 구간 바로 뒤가 pc 의 첫 구간이다(질문 전체 없음)"
 b_pair="$(snap "$FA")"
 pair_stop "$(fa_orig_in pc pq)" "질문 전체 없이 원문만 앞에 든 사본"
 # 출처가 다른 두 구간 — pd 의 사본에서 질문 전체 구간의 출처 경로만 다른 audit 로 바꾼다
 assert_eq "$(fa_orig_in pd pm --framing-audit docs/fa/ka-other.audit.md)" "0" "짝 픽스처: pd 의 사본을 --framing-audit 로 만든다"
 sed '/ · 질문 전체 · /s#docs/fa/ka-other.audit.md@#docs/fa/ka-seed.audit.md@#' "$(fa_o pm)" > "$T/pm.o" && cp "$T/pm.o" "$(fa_o pm)"
-assert_eq "$(marker_heads "$(fa_o pm)" | sed -n 1,3p)" "$(printf '%s\n' '<!-- 출처: docs/fa/ka-other.audit.md · 원문 -->' '<!-- 출처: docs/fa/ka-seed.audit.md · 질문 전체 -->' '<!-- 출처: docs/fa/pd-brief.md · 사용자 원문 -->')" "짝 픽스처: 원문과 질문 전체의 출처가 다르다"
+assert_eq "$(marker_heads "$(fa_o pm)" | sed -n 1,3p)" "$(printf '%s\n' '<!-- 출처: docs/fa/ka-other.audit.md · 원문 -->' '<!-- 출처: docs/fa/ka-seed.audit.md · 질문 전체 -->' '<!-- 출처: docs/fa/pd-brief.md · 사용자 원문 · framing docs/fa/ka-other.audit.md -->')" "짝 픽스처: 원문과 질문 전체의 출처가 다르다"
 b_pair="$(snap "$FA")"
 pair_stop "$(fa_orig_in pd pm)" "출처가 다른 원문 · 질문 전체가 앞에 든 사본"
 # 짝이 있고 brief 쪽이 자랐다 — 새 꼬리 구간에 「framing audit 없음」 표지를 적지 않는다(T-i ③)
@@ -1369,7 +1458,7 @@ assert_eq "$(fa_orig_in qc1 mc --framing-audit docs/fa/ka-seed.audit.md)" "0" "�
 assert_eq "$(fa_orig_in qc2 mc)" "0" "건너뛴 framing 픽스처: qc2 를 인자 없이 옮긴다"
 assert_eq "$(fa_orig_in qc2 mc --framing-audit docs/fa/ka-other.audit.md)" "0" "건너뛴 framing 픽스처: qc2 에 X 짝을 끝에 덧붙인다"
 assert_eq "$(fa_orig_in qc3 mc --framing-audit docs/fa/ka-seed.audit.md)" "0" "건너뛴 framing 픽스처: qc3 을 --framing-audit Y 로 옮긴다(Y 구간은 이미 같아 건너뛴다)"
-assert_eq "$(marker_heads "$(fa_o mc)" | sed -n 7,9p)" "$(printf '%s\n' '<!-- 출처: docs/fa/ka-other.audit.md · 원문 -->' '<!-- 출처: docs/fa/ka-other.audit.md · 질문 전체 -->' '<!-- 출처: docs/fa/qc3-brief.md · 사용자 원문 -->')" "건너뛴 framing 픽스처: qc3 의 첫 구간(표지 없음)이 X 짝 바로 뒤다"
+assert_eq "$(marker_heads "$(fa_o mc)" | sed -n 7,9p)" "$(printf '%s\n' '<!-- 출처: docs/fa/ka-other.audit.md · 원문 -->' '<!-- 출처: docs/fa/ka-other.audit.md · 질문 전체 -->' '<!-- 출처: docs/fa/qc3-brief.md · 사용자 원문 · framing docs/fa/ka-seed.audit.md -->')" "건너뛴 framing 픽스처: qc3 의 첫 구간(framing 표지는 Y)이 X 짝 바로 뒤다"
 assert_eq "$(marker_heads "$(fa_o mc)" | grep -c 'ka-seed.audit.md · ')" "2" "건너뛴 framing 픽스처: qc3 이 받은 Y 의 원문 · 질문 전체가 사본에 있다"
 cp "$(fa_o mc)" "$T/mc.o"
 assert_eq "$(fa_orig_in qc3 mc)" "0" "건너뛴 framing: 제 framing(Y)이 사본에 있는 brief 는 인자 없이 다시 불러도 rc 0"
@@ -1434,7 +1523,8 @@ rzupdate() {  # rzupdate <표> — rz 로드맵을 다시 나눈다, rc 를 echo
   (cd "$RZ" && python3 "$RW" update --roadmap "${RD}rz/roadmap.md" --brief docs/iv/t-brief-interview.md --audit docs/iv/t-brief-interview.audit.md \
      --plan-table "$1" --date 2026-11-16 --change "잔여 재분해" --approval "다시 나눈다") > "$T/out.txt" 2>&1; echo $?; }
 rzextract() { (cd "$RZ" && python3 "$RW" extract --roadmap "${RD}rz/roadmap.md") > "$1" 2>&1; echo $?; }   # rzextract <출력 파일> — rc 를 echo 한다
-rzjob() {  # rzjob <이름> — rz 로드맵에 단순 작업을 만든다, rc 를 echo 한다
+rzjob() { atbranch "$RZ" fix/rz rzjob_raw "$1"; }
+rzjob_raw() {  # rzjob <이름> — rz 로드맵에 단순 작업을 만든다(fix/rz 에서), rc 를 echo 한다
   (cd "$RZ" && python3 "$RW" job new --roadmap "${RD}rz/roadmap.md" --name "$1" --branch fix/rz --paths a.py --goal "잔여 과제" < "$T/said2.txt") > "$T/out.txt" 2>&1; echo $?; }
 assert_eq "$(ttc "$RZ" "$T/rz.md" "${RD}rz")" "0" "잔여 픽스처: create --layout team rc 0"
 gx "$RZ" add -- "${RD}rz" && gx "$RZ" commit -qm rz-team && gx "$RZ" push -q origin main
@@ -1445,7 +1535,9 @@ assert_contains "$(cat "$T/out.txt")" "E7 은 에픽 번호 꼴이다 — 뒤에
 [ "$(snap "$RZ")" = "$b_rz" ] && ok "job new --name E7: 나무 그대로" || no "job new --name E7: 나무가 바뀌었다"
 assert_eq "$(rzjob E7a)" "1" "job new --name E7a: 끝 소문자 하나가 붙은 번호 꼴도 rc 1"
 assert_contains "$(cat "$T/out.txt")" "E7a 은 에픽 번호 꼴이다 — 뒤에 올 에픽의 과제 폴더 자리를 막는다" "job new --name E7a: 에픽 번호 꼴이라는 사유로 거절한다"
-assert_eq "$(rzjob e7x)" "0" "job new --name e7x: rc 0(에픽 번호 꼴이 아니다)"
+assert_eq "$(rzjob e7x)" "1" "job new --name e7x: rc 1(대소문자 없이 보면 에픽 번호 꼴 E7x 다)"
+assert_eq "$(rzjob e7)" "1" "AC9 job new --name e7: 소문자 에픽 번호 꼴도 거절"
+assert_contains "$(cat "$T/out.txt")" "은 에픽 번호 꼴이다" "AC9 e7: 사유"
 # 범위 줄이 없는 INTENT.md — extract 가 표가 틀렸다고 내지 않고 그 파일을 짚는다
 I1RZ="$RZ/${RD}rz/jobs/E1/INTENT.md"
 cp "$I1RZ" "$T/rz-i1"
@@ -1602,6 +1694,7 @@ UL="$(grep -n '^  > 팀 폴더를 만들어 달라$' "$SRC/docs/iv/u-brief-inter
 [ -n "$UL" ] && ok "픽스처: 다른 brief 에 그 줄이 있다(${UL}행)" || no "픽스처: 다른 brief 에 그 줄이 없다"
 plant "$SRC" "$SRCO" docs/iv/u-brief-interview.md "$(gx "$SRC" rev-parse HEAD)" "$UL" "$UL"
 assert_eq "$(srccheck)" "1" "AC1 다른 brief: 다른 brief 의 §6 줄을 붙인 사본은 rc 1"
+assert_contains "$(cat "$T/chk.txt")" "team 로드맵의 결과물(brief)은 옮기지 않는다" "AC5 결과물을 옮긴 로드맵: 문구"
 assert_contains "$(cat "$T/chk.txt")" "(출처 docs/iv/u-brief-interview.md · 사용자 원문 " "AC1 다른 brief: 그 구간의 자리를 짚는다"
 assert_contains "$(cat "$T/chk.txt")" "출처가 로드맵 source_brief(docs/iv/t-brief-interview.md) · 그 audit · framing audit 가운데 하나가 아니다" "AC1 다른 brief: 사유를 낸다"
 cp "$T/src.o" "$SRCO"
@@ -1643,11 +1736,112 @@ gone_commit="$(gx "$SRC" rev-parse HEAD)"
 gx "$SRC" rm -q -- docs/x/gone-seed.audit.md && gx "$SRC" commit -qm gone-seed-removed
 [ ! -e "$SRC/docs/x/gone-seed.audit.md" ] && ok "픽스처: 지운 framing 꼴 파일이 HEAD 에 없다" || no "픽스처: 지운 framing 꼴 파일이 남았다"
 plant "$SRC" "$SRCO" docs/x/gone-seed.audit.md "$gone_commit" 7 7
-assert_eq "$(srccheck)" "0" "남는 것(지운 framing 꼴): 커밋했다 지운 파일의 줄은 rc 0"
+assert_eq "$(srccheck)" "1" "AC1 넣었다 지운 기록: 커밋했다 지운 framing 꼴 파일의 줄은 rc 1"
+assert_contains "$(cat "$T/chk.txt")" "출처 docs/x/gone-seed.audit.md 가 지금 HEAD 에 없고 출처 커밋 ${gone_commit:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "AC1 넣었다 지운 기록: 사유"
+assert_contains "$(cat "$T/chk.txt")" "기록을 되살리거나 기본 브랜치에 먼저 머지한다" "AC1 넣었다 지운 기록: 할 일"
+# 얕은 복제 — 지운 커밋과 그 앞 커밋만 든 복제에서는 기준 이력을 읽을 수 없어 검사 불가다(--no-local 이 아니면 depth 를 무시한다)
+rm -rf "$T/shal"
+git clone -q --no-local --depth 2 "file://$T/src" "$T/shal"
+assert_eq "$(git -C "$T/shal" rev-parse --is-shallow-repository)" "true" "픽스처: 얕은 복제다"
+git -C "$T/shal" cat-file -e "${gone_commit}^{commit}" 2>/dev/null && ok "픽스처: 얕은 복제에 지운 커밋이 든다" || no "픽스처: 얕은 복제에 지운 커밋이 없다"
+SHALO="$T/shal/${RD}src/intent/original.md"; cp "$SHALO" "$T/shal.o"
+shalcheck() { (cd "$T/shal" && python3 "$S/team_layout.py" check --roadmap "${RD}src/roadmap.md") > "$T/chk.txt" 2>&1; echo $?; }
+assert_eq "$(shalcheck)" "0" "AC1 얕은 복제: 만든 그대로의 사본은 rc 0(양성 짝)"
+plant "$T/shal" "$SHALO" docs/x/gone-seed.audit.md "$gone_commit" 7 7
+assert_eq "$(shalcheck)" "3" "AC1 얕은 복제 · 지운 기록: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "얕은 복제라 기준" "AC1 얕은 복제: 사유"
+cp "$T/shal.o" "$SHALO"
+plant "$T/shal" "$SHALO" docs/x/fake-seed.audit.md "$(git -C "$T/shal" rev-parse HEAD)" 7 7
+assert_eq "$(shalcheck)" "0" "AC1 얕은 복제 · 지금 HEAD 에 있는 framing 꼴 파일의 구간: rc 0"
+cp "$T/shal.o" "$SHALO"
 changed="$(gx "$SRC" diff --name-only refs/remotes/origin/HEAD HEAD)"
 assert_contains "$changed" "docs/x/fake-seed.audit.md" "남는 것(지운 framing 꼴): 지우지 않은 파일은 바뀐 파일 목록에 나온다(양성 대조)"
 assert_not_contains "$changed" "gone-seed" "남는 것(지운 framing 꼴): 지운 파일은 바뀐 파일 목록에 나오지 않는다"
 cp "$T/src.o" "$SRCO"
+# 양성 짝 — 기준 이력에 있던 기록은 같은 브랜치에서 지워도 지나간다(그 기록의 커밋만 기준에 올린다)
+br="$(gx "$SRC" symbolic-ref --short HEAD)"
+gx "$SRC" checkout -q --detach refs/remotes/origin/HEAD
+mkdir -p "$SRC/docs/x"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 기준에 있던 framing 말\n' > "$SRC/docs/x/kept-seed.audit.md"
+gx "$SRC" add -- docs/x/kept-seed.audit.md && gx "$SRC" commit -qm kept-seed
+kept_commit="$(gx "$SRC" rev-parse HEAD)"
+gx "$SRC" push -q origin HEAD:main
+gx "$SRC" checkout -q "$br"
+gx "$SRC" merge -q --no-edit refs/remotes/origin/main
+gx "$SRC" rm -q -- docs/x/kept-seed.audit.md && gx "$SRC" commit -qm kept-seed-removed
+[ ! -e "$SRC/docs/x/kept-seed.audit.md" ] && ok "픽스처: 기준에 있던 기록이 HEAD 에 없다" || no "픽스처: 기준에 있던 기록이 남았다"
+gx "$SRC" merge-base --is-ancestor "$kept_commit" refs/remotes/origin/HEAD && ok "픽스처: 그 기록의 커밋이 기준 이력에 있다" || no "픽스처: 그 기록의 커밋이 기준 이력에 없다"
+plant "$SRC" "$SRCO" docs/x/kept-seed.audit.md "$kept_commit" 7 7
+assert_eq "$(srccheck)" "0" "AC1 넣었다 지운 기록 · 기준 이력에 있던 기록: rc 0(양성 짝)"
+cp "$T/src.o" "$SRCO"
+# 기준 이력에 있던 경로에 같은 브랜치에서 다른 내용을 커밋하고 옮긴 뒤 지운다 — 경로는 기준 이력에 있으나 출처 커밋은 기준의 조상이 아니다
+mkdir -p "$SRC/docs/x"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 같은 경로에 지어낸 framing 말\n' > "$SRC/docs/x/kept-seed.audit.md"
+gx "$SRC" add -- docs/x/kept-seed.audit.md && gx "$SRC" commit -qm kept-seed-forged
+forged_commit="$(gx "$SRC" rev-parse HEAD)"
+gx "$SRC" rm -q -- docs/x/kept-seed.audit.md && gx "$SRC" commit -qm kept-seed-forged-removed
+gx "$SRC" cat-file -e "refs/remotes/origin/HEAD:docs/x/kept-seed.audit.md" 2>/dev/null && ok "픽스처: 그 경로는 기준에 있다(지금 HEAD 에는 없다)" || no "픽스처: 그 경로가 기준에 없다"
+gx "$SRC" merge-base --is-ancestor "$forged_commit" refs/remotes/origin/HEAD && no "픽스처: 고친 커밋이 기준의 조상이다" || ok "픽스처: 고친 커밋은 기준의 조상이 아니다"
+plant "$SRC" "$SRCO" docs/x/kept-seed.audit.md "$forged_commit" 7 7
+assert_eq "$(srccheck)" "1" "AC1 기준 이력에 있던 경로에 다른 내용을 커밋하고 옮긴 뒤 지움: rc 1"
+assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${forged_commit:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "AC1 기준 이력에 있던 경로에 다른 내용: 사유"
+cp "$T/src.o" "$SRCO"
+# 지운 파일 자리에 같은 이름의 폴더를 둔다 — 지금 HEAD 에 그 경로의 항목은 있어도 파일이 아니다
+mkdir -p "$SRC/docs/x"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 폴더로 가릴 framing 말\n' > "$SRC/docs/x/folder-seed.audit.md"
+gx "$SRC" add -- docs/x/folder-seed.audit.md && gx "$SRC" commit -qm folder-seed
+folder_commit="$(gx "$SRC" rev-parse HEAD)"
+gx "$SRC" rm -q -- docs/x/folder-seed.audit.md
+mkdir -p "$SRC/docs/x/folder-seed.audit.md" && printf 'x\n' > "$SRC/docs/x/folder-seed.audit.md/keep.txt"
+gx "$SRC" add -- docs/x/folder-seed.audit.md && gx "$SRC" commit -qm folder-seed-replaced
+assert_eq "$(gx "$SRC" cat-file -t "HEAD:docs/x/folder-seed.audit.md")" "tree" "픽스처: 지금 HEAD 에 그 경로는 폴더다"
+plant "$SRC" "$SRCO" docs/x/folder-seed.audit.md "$folder_commit" 7 7
+gx "$SRC" merge-base --is-ancestor "$folder_commit" refs/remotes/origin/HEAD && no "픽스처: 그 출처 커밋이 기준의 조상이다" || ok "픽스처: 그 출처 커밋은 기준의 조상이 아니다"
+assert_eq "$(srccheck)" "1" "AC1 지운 파일 자리의 같은 이름 폴더: rc 1"
+assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${folder_commit:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "AC1 지운 파일 자리의 같은 이름 폴더: 사유"
+cp "$T/src.o" "$SRCO"
+# 남는 것 — 지금 HEAD 에 그 경로의 파일이 있기만 하면 내용은 견주지 않는다: 새로 넣고 옮긴 뒤 다른 내용으로 덮어써도 지나간다(형식 정본이 공시하는 성질 — 닫으면 이 행이 붉어진다)
+mkdir -p "$SRC/docs/x"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 덮어쓸 framing 말\n' > "$SRC/docs/x/over-seed.audit.md"
+gx "$SRC" add -- docs/x/over-seed.audit.md && gx "$SRC" commit -qm over-seed
+over_commit="$(gx "$SRC" rev-parse HEAD)"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 다른 내용으로 덮어쓴 말\n' > "$SRC/docs/x/over-seed.audit.md"
+gx "$SRC" add -- docs/x/over-seed.audit.md && gx "$SRC" commit -qm over-seed-overwritten
+assert_eq "$(gx "$SRC" cat-file -t "HEAD:docs/x/over-seed.audit.md")" "blob" "픽스처: 지금 HEAD 에 그 경로는 파일이다"
+gx "$SRC" merge-base --is-ancestor "$over_commit" refs/remotes/origin/HEAD && no "픽스처: 그 출처 커밋이 기준의 조상이다" || ok "픽스처: 그 출처 커밋은 기준의 조상이 아니다"
+plant "$SRC" "$SRCO" docs/x/over-seed.audit.md "$over_commit" 7 7
+assert_eq "$(srccheck)" "0" "남는 것(덮어쓴 파일): 지금 HEAD 에 그 경로의 파일이 있으면 내용이 달라도 rc 0"
+cp "$T/src.o" "$SRCO"
+# 양성 짝 — 넣었다 지운 브랜치가 머지 커밋으로 기준에 들어간 뒤에는 그 기록의 커밋이 기준 이력에 있어 지나간다(이력 줄이기가 그 커밋을 가리면 안 된다)
+gx "$SRC" checkout -q -b merged-side refs/remotes/origin/HEAD
+mkdir -p "$SRC/docs/x"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 머지된 브랜치의 framing 말\n' > "$SRC/docs/x/merged-seed.audit.md"
+gx "$SRC" add -- docs/x/merged-seed.audit.md && gx "$SRC" commit -qm merged-seed
+merged_add="$(gx "$SRC" rev-parse HEAD)"
+gx "$SRC" rm -q -- docs/x/merged-seed.audit.md && gx "$SRC" commit -qm merged-seed-removed
+gx "$SRC" checkout -q --detach refs/remotes/origin/HEAD
+gx "$SRC" merge -q --no-ff --no-edit merged-side
+gx "$SRC" push -q origin HEAD:main
+gx "$SRC" checkout -q "$br"
+gx "$SRC" merge -q --no-edit refs/remotes/origin/main
+gx "$SRC" branch -q -D merged-side
+assert_eq "$(gx "$SRC" rev-list --parents -n 1 refs/remotes/origin/HEAD | wc -w | tr -d ' ')" "3" "픽스처: 기준의 끝이 머지 커밋이다"
+gx "$SRC" merge-base --is-ancestor "$merged_add" refs/remotes/origin/HEAD && ok "픽스처: 넣은 커밋이 기준 이력에 있다" || no "픽스처: 넣은 커밋이 기준 이력에 없다"
+[ ! -e "$SRC/docs/x/merged-seed.audit.md" ] && ok "픽스처: 그 기록이 HEAD 에 없다" || no "픽스처: 그 기록이 HEAD 에 남았다"
+plant "$SRC" "$SRCO" docs/x/merged-seed.audit.md "$merged_add" 7 7
+assert_eq "$(srccheck)" "0" "AC1 넣었다 지운 기록 · 머지 커밋으로 기준에 들어간 뒤: rc 0(양성 짝)"
+cp "$T/src.o" "$SRCO"
+# b20 새 폴더 · 새 이름 꼴 결과물 — 글자 대조로 받는다
+fresh nf
+NF="$T/nf"
+mkdir -p "$NF/docs/superpowers/intent"
+cp "$NF/docs/iv/t-brief-interview.md" "$NF/docs/superpowers/intent/n-context.md"
+cp "$NF/docs/iv/t-brief-interview.audit.md" "$NF/docs/superpowers/intent/n-context.audit.md"
+gx "$NF" add -- docs/superpowers/intent && gx "$NF" commit -qm nf-brief && gx "$NF" push -q origin main
+assert_eq "$(ttc "$NF" "$T/nf.md" "${RD}nf" --brief docs/superpowers/intent/n-context.md --audit docs/superpowers/intent/n-context.audit.md)" "0" "픽스처: 새 폴더 · 새 이름 꼴 결과물로 create --layout team rc 0"
+gx "$NF" add -- "${RD}nf" && gx "$NF" commit -qm nf-team
+nfcheck() { (cd "$NF" && python3 "$S/team_layout.py" check --roadmap "${RD}nf/roadmap.md") > "$T/chk.txt" 2>&1; echo $?; }
+assert_eq "$(nfcheck)" "0" "AC5 새 폴더 · 새 이름 꼴 결과물: 나무 검사 rc 0"
 # 옛 기록 읽기 — framing audit 의 머리 type 은 새 글자 · 옛 글자 둘 다 출처로 받고, framing 이 아닌 종류(context-audit)는 받지 않는다
 for k in intent-seed-audit interview-seed-audit context-audit; do
   printf -- '---\ntype: %s\n---\n\n## 1. 원문\n\n> %s framing 말\n' "$k" "$k" > "$SRC/docs/x/kind-${k}.audit.md"
@@ -1688,17 +1882,92 @@ UB="$T/ub"
 assert_eq "$(ttc "$UB" "$T/ub.md" "${RD}ub")" "0" "기준을 모르는 픽스처: create --layout team rc 0"
 gx "$UB" add -- "${RD}ub" && gx "$UB" commit -qm ub-team && gx "$UB" push -q origin main
 gx "$UB" cat-file -e "refs/remotes/origin/HEAD:${RD}ub/intent/original.md" 2>/dev/null && ok "픽스처: 기준에 그 사본이 있다" || no "픽스처: 기준에 그 사본이 없다"
-ubcheck() { (cd "$UB" && python3 "$S/team_layout.py" check --roadmap "${RD}ub/roadmap.md") > "$T/chk.txt" 2>&1; echo $?; }
-uboriginal() { (cd "$UB" && python3 "$RW" original --brief docs/iv/u-brief-interview.md --out "${RD}ub") > "$T/out.txt" 2>&1; echo $?; }
+ubcheck() { (cd "$UB" && python3 "$S/team_layout.py" check --roadmap "${RD}ub/roadmap.md" "$@") > "$T/chk.txt" 2>&1; echo $?; }
+uboriginal() { (cd "$UB" && python3 "$RW" original --brief docs/iv/u-brief-interview.md --out "${RD}ub" "$@") > "$T/out.txt" 2>&1; echo $?; }
 sed "s|^source_brief: .*|source_brief: docs/iv/u-brief-interview.md|" "$UB/${RD}ub/roadmap.md" > "$T/ub.rm" && cp "$T/ub.rm" "$UB/${RD}ub/roadmap.md"
 rm "$UB/${RD}ub/intent/original.md"
 assert_eq "$(uboriginal)" "1" "바꾼 source_brief · 기준에 사본 있음 · 사본 다시 만들기: rc 1"
 assert_contains "$(cat "$T/out.txt")" "기준 refs/remotes/origin/HEAD 의 사본에서 앞 줄을 바꾸거나 지웠다 — 원자료 사본은 덧붙이기만 받는다" "바꾼 source_brief · 기준에 사본 있음 · 사본 다시 만들기: 덧붙이기 검사가 거절한다"
 gx "$UB" remote set-head origin -d
 gx "$UB" rev-parse -q --verify refs/remotes/origin/HEAD > /dev/null && no "픽스처: origin/HEAD 가 남았다" || ok "픽스처: origin/HEAD 가 없다(기본 기준을 모른다)"
-assert_eq "$(uboriginal)" "0" "기본 기준을 모름 · 바꾼 source_brief: 사본을 그 brief 로 다시 만든다(rc 0)"
-assert_eq "$(ubcheck)" "0" "남는 것(기본 기준을 모름): source_brief 와 사본을 함께 바꿔도 rc 0"
-assert_contains "$(cat "$T/chk.txt")" "기본 브랜치(refs/remotes/origin/HEAD)를 몰라 덧붙이기 검사를 건너뛰었다" "남는 것(기본 기준을 모름): 건너뛴 알림 줄이 나온다"
+assert_eq "$(uboriginal)" "1" "기본 기준을 모름 · original: 검사 불가면 쓰지 않고 멈춘다(rc 1)"
+assert_contains "$(cat "$T/out.txt")" "기본 브랜치(refs/remotes/origin/HEAD)를 몰라 덧붙이기 검사를 하지 못했다" "기본 기준을 모름 · original: 사유"
+assert_contains "$(cat "$T/out.txt")" "git remote set-head origin -a" "기본 기준을 모름 · original: 풀 길 둘을 말한다"
+[ ! -e "$UB/${RD}ub/intent/original.md" ] && ok "기본 기준을 모름 · original: 사본을 쓰지 않았다" || no "기본 기준을 모름 · original: 사본이 생겼다"
+assert_eq "$(uboriginal --base refs/remotes/origin/main)" "1" "준 기준 · 바꾼 source_brief: 덧붙이기 검사가 거절한다(rc 1)"
+assert_contains "$(cat "$T/out.txt")" "기준 refs/remotes/origin/main 의 사본에서 앞 줄을 바꾸거나 지웠다" "준 기준: 그 기준으로 덧붙이기 검사가 돈다"
+gx "$UB" checkout -q -- "${RD}ub"   # 바꾼 로드맵 · 지운 사본을 되돌린다
+ubsame() { (cd "$UB" && python3 "$RW" original --brief docs/iv/t-brief-interview.md --out "${RD}ub" "$@") > "$T/out.txt" 2>&1; echo $?; }   # 사본이 이미 출처와 같은 쓰지 않는 갈래
+assert_eq "$(ubsame)" "1" "기본 기준을 모름 · original(사본이 이미 같음): 쓰지 않는 갈래도 멈춘다(rc 1)"
+assert_contains "$(cat "$T/out.txt")" "검사 불가 — " "기본 기준을 모름 · original(사본이 이미 같음): 검사 불가라는 사유"
+assert_contains "$(cat "$T/out.txt")" "하지 못했다" "기본 기준을 모름 · original(사본이 이미 같음): 하지 못했다는 사유"
+assert_eq "$(ubsame --base refs/remotes/origin/main)" "0" "준 기준 · original(사본이 이미 같음): rc 0"
+assert_contains "$(cat "$T/out.txt")" "이미 출처와 같다" "준 기준 · original(사본이 이미 같음): 쓰지 않았다는 말"
+assert_contains "$(cat "$T/out.txt")" "알림: 기준 refs/remotes/origin/main 는 사람이 준 것이다" "준 기준 · original(사본이 이미 같음): 사람이 준 기준 알림"
+assert_eq "$(ubcheck)" "3" "기본 기준을 모름: 나무 검사는 rc 3"
+assert_not_contains "$(cat "$T/chk.txt")" "건너뛰었다" "기본 기준을 모름: 「건너뛰었다」 알림이 없다"
+assert_eq "$(ubcheck --base refs/remotes/origin/main)" "0" "준 기준: rc 0"
+assert_contains "$(cat "$T/chk.txt")" "알림: 기준 refs/remotes/origin/main 는 사람이 준 것이다" "준 기준 · 기본 브랜치를 모름: 사람이 준 기준 알림"
+assert_eq "$(srccheck --base refs/remotes/origin/HEAD)" "0" "준 기준이 기본 브랜치와 같다: rc 0"
+assert_not_contains "$(cat "$T/chk.txt")" "사람이 준 것이다" "준 기준이 기본 브랜치와 같다: 알림이 없다(Review Focus 2)"
+# 생성기 명령의 --base
+cp "$T/ub.md" "$T/ub2.md"
+assert_eq "$(ttc "$UB" "$T/ub2.md" "${RD}ub2")" "1" "--base 없이 · 기본 기준을 모름: create --layout team 은 쓰지 않고 멈춘다(rc 1)"
+assert_contains "$(cat "$T/out.txt")" "검사 불가 — " "--base 없이 · create: 검사 불가라는 사유"
+assert_contains "$(cat "$T/out.txt")" "를 몰라 덧붙이기 검사를 하지 못했다" "--base 없이 · create: 기준을 모른다는 사유"
+cp "$T/ub.md" "$T/ub2.md"
+assert_eq "$(ttc "$UB" "$T/ub2.md" "${RD}ub2" --base refs/remotes/origin/main)" "0" "--base 를 주고 create --layout team: rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: 기준 refs/remotes/origin/main 는 사람이 준 것이다" "--base 를 주고 create: 사람이 준 기준 알림"
+ubjob() { atbranch "$UB" fix/ub ubjob_raw "$@"; }
+ubjob_raw() { (cd "$UB" && python3 "$RW" job new --roadmap "${RD}ub/roadmap.md" --name ub-job --branch fix/ub --paths a.py --goal "기준 과제" "$@" < "$T/said2.txt") > "$T/out.txt" 2>&1; echo $?; }
+assert_eq "$(ubjob --base refs/remotes/origin/main)" "0" "--base 를 주고 job new: rc 0(인자를 받는다)"
+assert_contains "$(cat "$T/out.txt")" "알림: 기준 refs/remotes/origin/main 는 사람이 준 것이다" "--base 를 주고 job new: 사람이 준 기준 알림"
+ubupdate() { (cd "$UB" && python3 "$RW" update --roadmap "${RD}ub/roadmap.md" --brief docs/iv/t-brief-interview.md --audit docs/iv/t-brief-interview.audit.md \
+     --plan-table "$T/ub3.md" --date 2026-11-15 --change "기준 재분해" --approval "다시 나눈다" "$@") > "$T/out.txt" 2>&1; echo $?; }
+(cd "$UB" && python3 "$RW" extract --roadmap "${RD}ub/roadmap.md") > "$T/ub3x.md"
+cell "$T/ub3x.md" "$T/ub3.md" E1 "의도" "기준 재분해 의도"
+# update 는 기본 브랜치를 모르면 머지 여부를 계산하는 앞 단계에서 먼저 멈춘다 — 여기서는 --base 를 받는 것만 본다
+ubupdate --base refs/remotes/origin/main > /dev/null
+assert_not_contains "$(cat "$T/out.txt")" "unrecognized arguments" "--base 를 주고 update: 모르는 인자가 아니다"
+ubbad_job() { (cd "$UB" && python3 "$RW" job new --roadmap "${RD}ub/roadmap.md" --name ub-bad --branch fix/b --paths a.py --goal g "$1" < "$T/said2.txt"); }
+ubbad() {  # ubbad <명령> <--base 꼴> — 쓰지 않고 rc 2 와 사유를 낸다
+  case "$1" in
+    create) (cd "$UB" && python3 "$RW" create --layout team --brief docs/iv/t-brief-interview.md --audit docs/iv/t-brief-interview.audit.md --plan-table "$T/ub2.md" --out "${RD}ub4" --title t --date 2026-11-14 --approval a "$2") ;;
+    update) (cd "$UB" && python3 "$RW" update --roadmap "${RD}ub/roadmap.md" --brief docs/iv/t-brief-interview.md --audit docs/iv/t-brief-interview.audit.md --plan-table "$T/ub3.md" --date 2026-11-15 --change c --approval a "$2") ;;
+    original) (cd "$UB" && python3 "$RW" original --brief docs/iv/t-brief-interview.md --out "${RD}ub" "$2") ;;
+    job) atbranch "$UB" fix/b ubbad_job "$2" ;;
+  esac > "$T/out.txt" 2>&1; echo $?
+}
+for cmd in create update original job; do
+  assert_eq "$(ubbad $cmd --base=)" "2" "--base 가 비었다 · $cmd: rc 2"
+  assert_contains "$(cat "$T/out.txt")" "--base 는 ref 이름이다" "--base 가 비었다 · $cmd: 사유"
+  assert_eq "$(ubbad $cmd --base=-x)" "2" "--base 가 - 로 시작한다 · $cmd: rc 2"
+  assert_contains "$(cat "$T/out.txt")" "--base 는 ref 이름이다" "--base 가 - 로 시작한다 · $cmd: 사유"
+done
+
+# 기본 기준을 아는 레포에서 기본 브랜치가 아닌 커밋을 기준으로 주면 알림이 나온다 — check 와 update 가 그 기준을 검사까지 넘긴다
+gx "$UB" remote set-head origin main
+assert_eq "$(ubcheck --base refs/remotes/origin/main~1)" "0" "기본 기준을 아는 레포 · 다른 커밋을 준 기준: rc 0"
+assert_contains "$(cat "$T/chk.txt")" "알림: 기준 refs/remotes/origin/main~1 는 사람이 준 것이다" "기본 기준을 아는 레포 · 다른 커밋을 준 기준: 알림이 나온다"
+assert_eq "$(ubcheck --base refs/remotes/origin/main)" "0" "기본 기준을 아는 레포 · 같은 커밋을 다른 이름으로 준 기준: rc 0"
+assert_not_contains "$(cat "$T/chk.txt")" "사람이 준 것이다" "기본 기준을 아는 레포 · 같은 커밋을 준 기준: 알림이 없다"
+assert_eq "$(ubupdate --base refs/remotes/origin/main~1)" "4" "기본 기준을 아는 레포 · update --base: 손으로 고칠 것이 있어 rc 4"
+assert_contains "$(cat "$T/out.txt")" "알림: 기준 refs/remotes/origin/main~1 는 사람이 준 것이다" "기본 기준을 아는 레포 · update --base: 검사까지 넘어가 알림이 나온다"
+
+# b2: 기준에 그 경로가 있는데 파일이 아니어서 읽지 못한다 — 검사 불가(조용히 지나가지 않는다)
+fresh bb
+BB="$T/bb"
+assert_eq "$(ttc "$BB" "$T/bb.md" "${RD}bb")" "0" "b2 픽스처: create --layout team rc 0"
+gx "$BB" add -- "${RD}bb" && gx "$BB" commit -qm bb-team && gx "$BB" push -q origin main
+bb_c1="$(gx "$BB" rev-parse HEAD)"
+gx "$BB" rm -q -- "${RD}bb/intent/original.md"
+mkdir -p "$BB/${RD}bb/intent/original.md" && printf 'x\n' > "$BB/${RD}bb/intent/original.md/inner.md"
+gx "$BB" add -- "${RD}bb/intent" && gx "$BB" commit -qm bb-dir && gx "$BB" push -q origin main
+gx "$BB" checkout -q -b bb-work "$bb_c1"
+[ -f "$BB/${RD}bb/intent/original.md" ] && ok "b2 픽스처: 작업 트리의 사본은 파일이다" || no "b2 픽스처: 작업 트리의 사본이 파일이 아니다"
+bbcheck() { (cd "$BB" && python3 "$S/team_layout.py" check --roadmap "${RD}bb/roadmap.md" "$@") > "$T/chk.txt" 2>&1; echo $?; }
+assert_eq "$(bbcheck)" "3" "b2 기준 판을 읽지 못함: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "기준 refs/remotes/origin/HEAD 의 사본을 읽지 못했다" "b2: 사유"
 
 # ── 기준 · HEAD 의 조상이 아닌 출처 커밋 (보안 지적 AC2) ──────────────────────────────
 # 커밋이 읽혀도 기준 · 지금 HEAD 어느 쪽의 조상도 아니면 기준의 같은 파일 · 같은 줄과 견준다(출처 커밋을 읽지 못한 때와 같다).
@@ -1716,6 +1985,26 @@ plant "$SRC" "$SRCO" "$TB" "$side_commit" "$KL" "$KL"
 assert_eq "$(python3 "$T/sections_match.py" "$SRCO" "$T/src")" "ok" "AC2 다른 ref 의 위조: 구간이 출처 커밋의 그 줄과 바이트가 같다(옛 검사라면 지나갈 사본)"
 assert_eq "$(srccheck)" "3" "AC2 다른 ref 의 위조: rc 3"
 assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${side_commit:0:12} 가 기준 · HEAD 의 조상이 아니고 기준 refs/remotes/origin/HEAD 의 같은 줄과도 다르다" "AC2 다른 ref 의 위조: 기준과 견줘 다르다고 적는다"
+assert_contains "$(cat "$T/chk.txt")" "--base <그 커밋>" "AC4 이력에도 없음: 푸는 길"
+# I1 — git log 출력에 낱말이 섞여도(log.showSignature 꼴) 그 낱말을 커밋으로 읽지 않는다. 낱말 이름의 태그가 기준 이력 밖 커밋(위조)을 가리킨다
+gx "$SRC" tag signature "$side_commit"
+mkdir -p "$T/fg3" "$T/fg4"
+printf '#!/bin/sh\nL= N=\nfor a in "$@"; do [ "$a" = log ] && L=1; [ "$a" = --no-show-signature ] && N=1; done\n[ -n "$L" ] && [ -n "$N" ] && echo seen >> "%s/seen"\n[ -n "$L" ] && [ -z "$N" ] && echo signature\nexec "%s" "$@"\n' "$T/fg3" "$REALGIT" > "$T/fg3/git"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = log ] && echo signature; done\nexec "%s" "$@"\n' "$REALGIT" > "$T/fg4/git"
+chmod +x "$T/fg3/git" "$T/fg4/git"
+srccheckp() { (cd "$T/src" && PATH="$1:$PATH" python3 "$S/team_layout.py" check --roadmap "${RD}src/roadmap.md") > "$T/chk.txt" 2>&1; echo $?; }
+assert_eq "$(gx "$SRC" rev-parse --verify -q "signature^{commit}")" "$side_commit" "픽스처: 낱말 signature 는 기준 이력 밖 위조 커밋을 가리킨다"
+assert_eq "$(srccheckp "$T/fg3")" "3" "I1 서명 줄이 섞인 log 출력(--no-show-signature 없이 부르면): 위조는 rc 3 그대로"
+assert_not_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "I1 서명 줄 · 플래그: 이력 밖 커밋을 이력의 판으로 받지 않는다"
+[ -s "$T/fg3/seen" ] && ok "I1 서명 줄 · 플래그: 이력 대조의 git log 에 --no-show-signature 가 붙는다" || no "I1: 이력 대조의 git log 에 --no-show-signature 가 없다"
+assert_eq "$(srccheckp "$T/fg4")" "3" "I1 log 출력에 커밋 번호 아닌 줄이 항상 섞임: 위조는 rc 3 그대로"
+assert_not_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "I1 번호 아닌 줄: 이력 밖 커밋을 이력의 판으로 받지 않는다"
+mkdir -p "$T/fg5"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = log ] && echo "%s"; done\nexec "%s" "$@"\n' "$side_commit" "$REALGIT" > "$T/fg5/git"
+chmod +x "$T/fg5/git"
+assert_eq "$(srccheckp "$T/fg5")" "3" "I1 log 출력에 기준 이력 밖 커밋의 전체 번호가 섞임: 조상 검사가 막아 rc 3"
+assert_not_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "I1 이력 밖 커밋 번호: 이력의 판으로 받지 않는다"
+gx "$SRC" tag -d signature > /dev/null
 cp "$T/src.o" "$SRCO"
 # 다른 ref · 같은 바이트 — side2 에서 §6 밖의 줄만 바꾼다. 바뀌지 않은 §6 줄은 기준과 같아 지나간다
 gx "$SRC" checkout -qb side2
@@ -1737,5 +2026,98 @@ plant "$SRC" "$SRCO" "$TB" "$local_commit" "$TL" "$TL"
 assert_eq "$(srccheck)" "0" "AC2 HEAD 의 조상: rc 0"
 assert_not_contains "$(cat "$T/chk.txt")" "의 같은 줄과 견줬다" "AC2 HEAD 의 조상: 대체 대조가 돌지 않는다"
 cp "$T/src.o" "$SRCO"
+
+# b3 출처가 그 뒤 고쳐졌다 — 사본의 줄이 기준 이력의 옛 판과 바이트로 같으면 지나간다
+old_base="$(gx "$SRC" rev-parse refs/remotes/origin/HEAD)"
+gx "$SRC" checkout -q --detach "$old_base"
+sed 's/^  > 팀 폴더를 만들어 달라$/  > 기준에서 그 뒤 고친 말/' "$SRC/$TB" > "$T/b3.md" && cp "$T/b3.md" "$SRC/$TB"
+gx "$SRC" commit -qm b3-fixed -- "$TB"
+gx "$SRC" push -q origin HEAD:main
+gx "$SRC" checkout -q main
+plant "$SRC" "$SRCO" "$TB" "$old_base" "$TL" "$TL"
+sed "s/@${old_base} /@${NOSHA} /" "$SRCO" > "$T/src.b3" && cp "$T/src.b3" "$SRCO"
+assert_eq "$(grep -c "@${NOSHA} " "$SRCO")" "1" "픽스처: 붙인 구간의 출처 커밋을 없는 커밋으로 바꿨다(b3)"
+assert_eq "$(srccheck)" "0" "AC4 출처가 그 뒤 고쳐짐: 기준 이력의 같은 줄과 같으면 rc 0"
+assert_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "AC4: 어느 커밋의 줄과 같았는지 알림"
+cp "$T/src.o" "$SRCO"
+# 같은 줄이 --no-ff 로 머지된 가지에만 있다 — 파일 이력 줄이기가 그 가지를 가리면 못 찾는다(--full-history)
+fh_base="$(gx "$SRC" rev-parse refs/remotes/origin/HEAD)"
+gx "$SRC" checkout -q --detach "$fh_base"
+gx "$SRC" checkout -q -b fh-side
+sed 's/^  > 기준에서 그 뒤 고친 말$/  > 머지된 가지의 말/' "$SRC/$TB" > "$T/fh1.md" && cp "$T/fh1.md" "$SRC/$TB"
+gx "$SRC" commit -qm fh-side -- "$TB"
+fh_commit="$(gx "$SRC" rev-parse HEAD)"
+gx "$SRC" checkout -q --detach "$fh_base"
+sed 's/^  > 기준에서 그 뒤 고친 말$/  > 기준에서 한 번 더 고친 말/' "$SRC/$TB" > "$T/fh2.md" && cp "$T/fh2.md" "$SRC/$TB"
+gx "$SRC" commit -qm fh-main -- "$TB"
+gx "$SRC" merge -q -s ours --no-ff --no-edit fh-side
+gx "$SRC" push -q origin HEAD:main
+gx "$SRC" checkout -q main
+assert_eq "$(gx "$SRC" rev-list --parents -n 1 refs/remotes/origin/HEAD | wc -w | tr -d ' ')" "3" "픽스처: 기준의 끝이 머지 커밋이다(fh)"
+assert_eq "$(gx "$SRC" log --format=%H refs/remotes/origin/HEAD -- "$TB" | grep -c "$fh_commit")" "0" "픽스처: 이력 줄이기는 그 가지의 커밋을 가린다"
+assert_eq "$(gx "$SRC" log --full-history --format=%H refs/remotes/origin/HEAD -- "$TB" | grep -c "$fh_commit")" "1" "픽스처: --full-history 는 그 가지의 커밋을 낸다"
+plant "$SRC" "$SRCO" "$TB" "$fh_commit" "$TL" "$TL"
+sed "s/@${fh_commit} /@${NOSHA} /" "$SRCO" > "$T/src.fh" && cp "$T/src.fh" "$SRCO"
+assert_eq "$(grep -c "@${NOSHA} " "$SRCO")" "1" "픽스처: 붙인 구간의 출처 커밋을 없는 커밋으로 바꿨다(fh)"
+assert_eq "$(srccheck)" "0" "AC4 머지된 가지에만 있던 판: --full-history 로 찾아 rc 0"
+assert_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 ${fh_commit:0:12}" "AC4 머지된 가지: 그 가지의 커밋을 알림에 적는다"
+cp "$T/src.o" "$SRCO"
+
+# I4 — 이력의 판에도 출처 꼴을 건다: 사본과 같은 옛 판의 머리가 framing 꼴이 아니었으면 받지 않는다
+shape_base="$(gx "$SRC" rev-parse refs/remotes/origin/HEAD)"
+gx "$SRC" checkout -q --detach "$shape_base"
+mkdir -p "$SRC/docs/x"
+printf -- '---\ntype: note\n---\n\n## 1. 원문\n\n> 옛 판의 줄\n' > "$SRC/docs/x/shape-a.md"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 옛 판의 줄\n' > "$SRC/docs/x/shape-b.md"
+gx "$SRC" add -- docs/x/shape-a.md docs/x/shape-b.md && gx "$SRC" commit -qm shape-old
+shape_old="$(gx "$SRC" rev-parse HEAD)"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 고친 줄\n' > "$SRC/docs/x/shape-a.md"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 고친 줄\n' > "$SRC/docs/x/shape-b.md"
+gx "$SRC" commit -qam shape-new
+gx "$SRC" push -q origin HEAD:main
+gx "$SRC" checkout -q main
+plant "$SRC" "$SRCO" docs/x/shape-a.md "$shape_old" 7 7
+sed "s/@${shape_old} /@${NOSHA} /" "$SRCO" > "$T/src.shape" && cp "$T/src.shape" "$SRCO"
+assert_eq "$(srccheck)" "3" "I4 옛 판의 머리가 framing 꼴이 아니었다: 이력의 같은 줄이어도 받지 않는다(rc 3)"
+assert_contains "$(cat "$T/chk.txt")" "의 같은 줄과도 다르다" "I4 옛 판의 머리가 framing 꼴이 아니었다: 사유는 기준의 같은 줄과도 다르다"
+assert_not_contains "$(cat "$T/chk.txt")" "기준 이력의 커밋 " "I4 옛 판의 머리가 framing 꼴이 아니었다: 이력 알림이 없다"
+cp "$T/src.o" "$SRCO"
+plant "$SRC" "$SRCO" docs/x/shape-b.md "$shape_old" 7 7
+sed "s/@${shape_old} /@${NOSHA} /" "$SRCO" > "$T/src.shape" && cp "$T/src.shape" "$SRCO"
+assert_eq "$(srccheck)" "0" "I4 옛 판의 머리가 framing 꼴이었다: 같은 줄이면 rc 0(양성 짝)"
+assert_contains "$(cat "$T/chk.txt")" "알림: " "I4 양성 짝: 이력 알림 줄이 「알림: 」 로 시작한다"
+cp "$T/src.o" "$SRCO"
+
+# ── core.autocrlf 레포 (b4) — 작업 트리 바이트는 필터를 거친 커밋 판과 견준다 ─────────────────────────
+fresh cr
+CR="$T/cr"
+gx "$CR" config core.autocrlf true
+gx "$CR" rm -rq --cached . && gx "$CR" reset -q --hard
+[ "$(grep -c $'\r' "$CR/docs/iv/t-brief-interview.md")" != "0" ] && ok "autocrlf 픽스처: brief 작업 트리에 CR 이 생겼다" || no "autocrlf 픽스처: brief 에 CR 이 없다"
+assert_eq "$(ttc "$CR" "$T/cr.md" "${RD}cr")" "0" "AC6 core.autocrlf: create --layout team rc 0"
+assert_eq "$(cat "$CR/${RD}cr/.gitattributes")" "$(printf 'intent/original.md -text\njobs/**/INTENT.md -text')" "AC6: 팀 폴더에 줄바꿈 변환을 끄는 .gitattributes"
+gx "$CR" add -- "${RD}cr" && gx "$CR" commit -qm cr-team
+rm -rf "$CR/${RD}cr/intent" && gx "$CR" checkout -q -- "${RD}cr"
+assert_eq "$(grep -c $'\r' "$CR/${RD}cr/intent/original.md")" "0" "AC6: 다시 받은 original.md 에 CR 이 없다"
+assert_eq "$( (cd "$CR" && python3 "$S/team_layout.py" check --roadmap "${RD}cr/roadmap.md") >/dev/null 2>&1; echo $?)" "0" "AC6: 다시 받은 뒤 team_layout.py check rc 0"
+# 팀 폴더에 .gitattributes 가 이미 있으면 덮어쓰지 않고, 두 줄이 없을 때만 알린다
+fresh cg
+CG="$T/cg"
+mkdir -p "$CG/${RD}cg" && printf '*.md text\n' > "$CG/${RD}cg/.gitattributes"
+gx "$CG" add -- "${RD}cg" && gx "$CG" commit -qm cg-attr
+assert_eq "$(ttc "$CG" "$T/cg.md" "${RD}cg")" "0" "AC6 있던 .gitattributes: create rc 0"
+assert_eq "$(cat "$CG/${RD}cg/.gitattributes")" "*.md text" "AC6 있던 .gitattributes: 바이트 그대로"
+assert_contains "$(cat "$T/out.txt")" "알림: 팀 폴더의 .gitattributes 가 이미 있어 그대로 뒀다" "AC6 있던 .gitattributes: 두 줄이 없으면 알린다"
+
+# autocrlf 레포에서 LF 로 쓰고 커밋한 출처(다시 내려받지 않은 작업 트리) — 필터 없는 블롭과 같으면 받는다
+fresh cl
+CL="$T/cl"
+gx "$CL" config core.autocrlf true
+assert_eq "$(grep -c $'\r' "$CL/docs/iv/t-brief-interview.md")" "0" "autocrlf LF 픽스처: brief 작업 트리가 LF 다"
+assert_eq "$(gx "$CL" status --porcelain)" "" "autocrlf LF 픽스처: 작업 트리가 깨끗하다"
+assert_eq "$(ttc "$CL" "$T/cl.md" "${RD}cl")" "0" "autocrlf LF 출처: create --layout team rc 0"
+assert_eq "$(grep -c $'\r' "$CL/${RD}cl/intent/original.md")" "0" "autocrlf LF 출처: 사본 바이트가 블롭 그대로다(CR 없음)"
+assert_eq "$( (cd "$CL" && python3 "$RW" original --brief docs/iv/t-brief-interview.md --out "${RD}cl2") >/dev/null 2>&1; echo $?)" "0" "autocrlf LF 출처: original rc 0"
+cmp -s "$CL/${RD}cl/intent/original.md" "$CL/${RD}cl2/intent/original.md" && ok "autocrlf LF 출처: original 사본이 create 사본과 같다" || no "autocrlf LF 출처: 두 사본이 다르다"
 
 finish

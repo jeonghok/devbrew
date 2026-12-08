@@ -33,6 +33,7 @@ OLD_EN='the brief gets no separated review'
 # 선택)의 정당한 어휘와 충돌하고, 'design doc만' 단독은 design 자리 리뷰어가 자기
 # 스코프를 옳게 서술한 문장까지 잡는다(둘 다 실측 FP). 잡아야 하는 것은 '**brief에는 분리
 # 리뷰어가 없다**'는 주장 하나다.
+# shared/settings — scripts/ 에 심볼릭 링크로 실리는 해결자 묶음의 정본 자리(`-type f` 는 링크를 건너뛴다).
 CONCEPT_ALIASES=('brief까지 단독 완결' 'design doc만 Law 2' 'brief는 검토 대상이 아' 'brief만 단독으로 완결')
 sweep_hits=""
 while IFS= read -r prod; do
@@ -42,9 +43,9 @@ while IFS= read -r prod; do
   - ${prod#$REPO_ROOT/} :: '$alias'"
     fi
   done
-done < <(find "$SD/skills" "$SD/agents" "$SD/scripts" "$SD/templates" -type f \( -name '*.md' -o -name '*.py' -o -name '*.sh' \) 2>/dev/null)
+done < <(find "$SD/skills" "$SD/agents" "$SD/scripts" "$SD/templates" "$REPO_ROOT/shared/settings" -type f \( -name '*.md' -o -name '*.py' -o -name '*.sh' \) 2>/dev/null)
 
-n_prod="$(find "$SD/skills" "$SD/agents" "$SD/scripts" "$SD/templates" -type f \( -name '*.md' -o -name '*.py' -o -name '*.sh' \) 2>/dev/null | grep -c . || true)"
+n_prod="$(find "$SD/skills" "$SD/agents" "$SD/scripts" "$SD/templates" "$REPO_ROOT/shared/settings" -type f \( -name '*.md' -o -name '*.py' -o -name '*.sh' \) 2>/dev/null | grep -c . || true)"
 [[ "$n_prod" -ge 10 ]] \
   && ok "NG3-sweep: production 파일 ${n_prod}개를 스캔 (코퍼스 비어 있지 않음)" \
   || no "NG3-sweep: 스캔 대상이 ${n_prod}개뿐 — 이 스윕이 vacuous하다"

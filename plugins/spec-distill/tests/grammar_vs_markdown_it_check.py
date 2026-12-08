@@ -18,14 +18,23 @@ sys.path.insert(0, str(HERE.parent / "scripts"))
 try:
     from markdown_it import MarkdownIt
 except ImportError:
-    print("확인 못 함(markdown-it-py 없음) — uv sync 로 개발 의존을 받은 뒤 다시 돌린다")
-    sys.exit(3)
+    MarkdownIt = None
 import brief_body as B  # noqa: E402
 import section6  # noqa: E402
 import seed_body as S  # noqa: E402
 
-MD = MarkdownIt("commonmark")
-REPO = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], cwd=str(HERE), text=True).strip())
+
+def load_tests(loader, tests, pattern):
+    # 파서가 없으면 「확인 못 함」 rc 3 으로 멈춘다. 모듈 본문이 아니라 테스트를 모을 때 멈춘다 —
+    # 본문만 돌려 형제 모듈 import 를 재는 copy-of 계약의 설치본 대역 프로브가 이 파일을 잴 수 있게.
+    if MarkdownIt is None:
+        print("확인 못 함(markdown-it-py 없음) — uv sync 로 개발 의존을 받은 뒤 다시 돌린다")
+        sys.exit(3)
+    return tests
+
+
+MD = MarkdownIt("commonmark") if MarkdownIt is not None else None
+REPO = HERE.parents[2]   # git 을 부르지 않는다 — 설치본 대역(git 밖 임시 폴더)에서도 본문이 돈다
 DASH = ("-",)
 ANY_BULLET = ("-", "*", "+")
 NBSP, IDEO, CYR_ZE, CYR_O = chr(0xA0), chr(0x3000), chr(0x417), chr(0x41E)

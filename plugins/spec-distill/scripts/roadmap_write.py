@@ -279,9 +279,9 @@ def roadmap_layout(text: str):
                       % (team_layout.LAYOUT_KEY, exc.value, " · ".join(team_layout.LAYOUTS)))
 
 
-def _check_team_tree(top: Path, team) -> list:
+def _check_team_tree(top: Path, team, base=None) -> list:
     """거래 안에서 — team 나무 검사의 오류 · 검사 불가가 있으면 Refused(되돌린다). 통과하면 알림 줄을 화면에 낼 꼴로 돌려준다."""
-    errors, unknown, notes = team_check.check_tree(top, team)
+    errors, unknown, notes = team_check.check_tree(top, team, base)
     if errors or unknown:
         raise Refused("team 나무 검사 실패 — %s" % " / ".join(errors + ["검사 불가 — " + u for u in unknown]))
     return team_write.check_screen([], notes)
@@ -295,6 +295,7 @@ def cmd_create(a) -> int:
     top = git_top(out_dir)
     W = sys.modules[__name__]
     team = team_write.team_for(top, out_dir, W) if a.layout else None
+    base = team_write.base_arg(a.base, W)
     roadmap = out_dir / "roadmap.md"
     brief_rel, audit_rel, roadmap_rel = rel(top, a.brief), rel(top, a.audit), rel(top, roadmap)
     _audit_path_check(a.brief, a.audit)
@@ -337,7 +338,7 @@ def cmd_create(a) -> int:
         if reasons:
             raise Refused("검증 실패 — %s" % " / ".join(reasons))
         if team:
-            checked.extend(_check_team_tree(top, team))
+            checked.extend(_check_team_tree(top, team, base))
             screen.extend(team_write.range_screen(top, team, rows))
         txn.write(table_path, with_record(table_text, targets))
 
@@ -434,6 +435,7 @@ def cmd_update(a) -> int:
     layout = roadmap_layout(old_text)
     W = sys.modules[__name__]
     team = team_write.team_for(top, rdir, W) if layout else None
+    base = team_write.base_arg(a.base, W)
     old_rows = R.extract_rows(old_text, lambda n: read(rdir / n) if (rdir / n).is_file() else None)
     new_rows = R.parse_table(read(a.plan_table), layout)
     idx = R.index_brief(read(a.brief), read(a.audit))
@@ -508,7 +510,7 @@ def cmd_update(a) -> int:
         if reasons:
             raise Refused("검증 실패 — %s" % " / ".join(reasons))
         if team:
-            checked.extend(_check_team_tree(top, team))
+            checked.extend(_check_team_tree(top, team, base))
 
     run_txn(txn, body)   # 이 뒤로는 미리 계산한 줄을 내기만 한다
     if team:
@@ -667,6 +669,7 @@ def build_parser() -> argparse.ArgumentParser:
         c.add_argument(flag, required=True)
     c.add_argument("--approval", action="append", required=True)
     c.add_argument("--layout", choices=team_layout.LAYOUTS)
+    c.add_argument("--base")
     k = sub.add_parser("check")
     for flag in ("--brief", "--audit"):
         k.add_argument(flag, required=True)
@@ -679,16 +682,19 @@ def build_parser() -> argparse.ArgumentParser:
     for flag in ("--roadmap", "--brief", "--audit", "--plan-table", "--date", "--change"):
         u.add_argument(flag, required=True)
     u.add_argument("--approval", action="append", required=True)
+    u.add_argument("--base")
     o = sub.add_parser("original")
     for flag in ("--brief", "--out"):
         o.add_argument(flag, required=True)
     o.add_argument("--framing-audit")
+    o.add_argument("--base")
     j = sub.add_parser("job").add_subparsers(dest="job_cmd")
     j.required = True
     n = j.add_parser("new")
     for flag in ("--roadmap", "--name", "--branch", "--paths", "--goal"):
         n.add_argument(flag, required=True)
     n.add_argument("--not", dest="nots", action="append")
+    n.add_argument("--base")
     y = j.add_parser("sync")
     y.add_argument("--result", required=True)
     for flag in ("--role", "--bundle-at", "--job-at", "--rules-at", "--ledger", "--plan-file", "--end"):

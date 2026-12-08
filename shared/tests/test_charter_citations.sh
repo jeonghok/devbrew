@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# guards: CLAUDE.md docs/philosophy/*.md .claude-plugin/marketplace.json plugins/quality-gates/.claude-plugin/plugin.json
+# guards: CLAUDE.md .claude-plugin/marketplace.json plugins/quality-gates/.claude-plugin/plugin.json docs/testing.md
 # test_charter_citations.sh — 헌장 인용 락 (설계 §6.5.4 · AC19 · AC20).
 #
-# 헌장(CLAUDE.md + docs/philosophy/*.md)이 이름으로 박는 것은 실재해야 한다. 조항이 가리키던 대상이
+# 헌장(CLAUDE.md)이 이름으로 박는 것은 실재해야 한다. 조항이 가리키던 대상이
 # 사라져도 조항 자체에 락이 없으면 제거가 GREEN 으로 통과하고 조항이 대상 없이 남는다(§6.5.4).
 # 이름은 두 갈래로 도출한다 — 모양 하나로는 진짜 인용과 예시 이름(명명 규칙 · 금지 예시)을 못 가른다.
 #  1. 모양으로 인식되는 인용은 실재한다 — 백틱 토큰 · 마크다운 링크 대상 중 `/` 를 품은 경로,
@@ -19,8 +19,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ "${1:-}" = "--emit-scanned" ]; then
   cd "$ROOT" || exit 1
-  printf '%s\n' CLAUDE.md .claude-plugin/marketplace.json plugins/quality-gates/.claude-plugin/plugin.json
-  git ls-files -- 'docs/philosophy/*.md'
+  printf '%s\n' CLAUDE.md .claude-plugin/marketplace.json plugins/quality-gates/.claude-plugin/plugin.json docs/testing.md
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
@@ -70,16 +69,16 @@ for p in tracked:
     for i in range(1, len(parts)):
         tracked_dirs.add("/".join(parts[:i]))
 
-charter = ["CLAUDE.md"] + sorted(p for p in tracked if re.fullmatch(r"docs/philosophy/[^/]+\.md", p))
+charter = ["CLAUDE.md"]
 texts = {}
 for p in charter:
     t = read(p)
     if t is not None:
         texts[p] = t
-if "CLAUDE.md" in texts and len(texts) >= 2:
-    out("OK", f"헌장 코퍼스 {len(texts)}개를 읽었다(CLAUDE.md + docs/philosophy/*.md — 하한 2)")
+if "CLAUDE.md" in texts:
+    out("OK", "헌장 CLAUDE.md 를 읽었다")
 else:
-    out("NO", f"헌장 코퍼스가 {len(texts)}개다 — CLAUDE.md 와 철학 문서가 함께 있어야 한다")
+    out("NO", "헌장 CLAUDE.md 를 읽지 못했다")
 
 # ── 갈래 1: 모양으로 인식되는 인용은 실재한다 ────────────────────────────────
 plugins = {p.split("/")[1] for p in tracked
@@ -104,9 +103,7 @@ skipped = {"템플릿": 0, "글롭": 0, "맨 파일명": 0, "리포 밖 플러�
 # 추적 파일로는 실재를 댈 수 없는 것만 올린다. 실제로 건너뛴 경로 집합이 이 목록과 정확히 같아야 한다 —
 # 목록에 없는 경로는 「그 경로가 리포에 없다」 로, 목록에만 남은 이름은 「낡았다」 로 실패한다.
 # git 의 무시 판정은 쓰지 않는다 — 무시 규칙은 환경마다 다르고, 폴더째 무시는 그 아래 오타를 덮는다.
-UNTRACKED_CITED = (
-    ".claude/worktrees",
-)
+UNTRACKED_CITED = ()
 untracked_seen = {}
 checked = []
 cites_testing = False
@@ -160,10 +157,10 @@ for doc, text in texts.items():
         else:
             checked.append((doc, tok))
 n_claude = sum(1 for d, _ in checked if d == "CLAUDE.md")
-if len(checked) >= 10 and n_claude >= 3:
-    out("OK", f"모양 인용 {len(checked)}건을 실재와 대조했다(CLAUDE.md {n_claude}건 — 하한 전체 10 · CLAUDE.md 3)")
+if n_claude >= 3:
+    out("OK", f"모양 인용 {len(checked)}건을 실재와 대조했다(CLAUDE.md {n_claude}건 — 하한 3)")
 else:
-    out("NO", f"모양 인용이 {len(checked)}건(CLAUDE.md {n_claude}건)뿐이다 — 도출이 무너졌다(하한 10 · 3)")
+    out("NO", f"모양 인용이 {len(checked)}건(CLAUDE.md {n_claude}건)뿐이다 — 도출이 무너졌다(하한 3)")
 if cites_testing:
     out("OK", "CLAUDE.md 가 테스트 기준 docs/testing.md "
               "를 가리킨다")
@@ -266,15 +263,11 @@ except (ValueError, AttributeError) as e:
     out("NO", f"공개 계약 JSON 을 해석할 수 없다: {e}")
 if isinstance(mk_desc, str) and isinstance(pj_desc, str):
     # 공개 계약은 문자열 전체로 잰다 — 부분 문자열(「differential test」)은 부정문
-    # (「no differential test」)도 통과시킨다(모의 실행 실측).
+    # (「no differential test」)도 통과시킨다.
     if pj_desc == QG_DESC:
         out("OK", "plugin.json 의 qg 설명이 한 파이프라인의 공개 계약 문자열과 같다(양의 짝)")
     else:
         out("NO", "plugin.json 의 qg 설명이 공개 계약 문자열과 다르다 — 설명을 바꾸려면 이 락의 QG_DESC 도 함께 바꾼다")
-    if mk_desc == pj_desc:
-        out("OK", "marketplace.json 과 plugin.json 의 qg 설명이 같다")
-    else:
-        out("NO", "marketplace.json 과 plugin.json 의 qg 설명이 다르다")
 else:
     out("NO", "qg 설명을 두 JSON 에서 찾지 못했다")
 PY

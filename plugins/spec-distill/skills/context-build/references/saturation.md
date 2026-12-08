@@ -32,16 +32,13 @@ coverage-mapper · blind-spot-prober 의 첫 호출도 예외가 아니다. 한 
 
 합이 아직 상한 밑인데 묶음 때문에 멈췄으면 `<n>/<limit>` 뒤에 `, 띄우려는 <k>개가 남은 <r>번보다 많다` 를 붙인다.
 
-그리고 `AskUserQuestion` 1회로 셋 중 하나를 받는다. 연장이 첫 자리이고 라벨 끝에 「(권장)」을 단다 — 권하는 이유는 그 선택지의 얻음에 담는다(라벨 끝의 「(권장)」 · 「(Recommended)」 꼬리를 뗀 이름으로 읽는다):
+그리고 `AskUserQuestion` 1회로 셋 중 하나를 받는다:
 
-- 「같은 크기만큼 연장 (권장)」 — `research_limit` 에 시작값을 더하고 멈췄던 dispatch(묶음이면 묶음 전부)를 한다.
+- 「같은 크기만큼 연장」 — `research_limit` 에 시작값을 더하고 멈췄던 dispatch(묶음이면 묶음 전부)를 한다.
   연장해도 묶음이 남은 호출 수보다 크면 띄우지 않고 위 한 줄을 다시 내고 다시 묻는다.
-  설명은 이렇게 쓴다 — 얻음: 멈췄던 조사를 이어 모자란 근거를 더 모은다 · 내줌: 호출을 시작값만큼 더 쓰는데 새 근거가 안 나올 수도 있다.
 - 「지금 포화 판정으로」 — floor 가 다 닫혔으면 아래 `### 포화 판정` 으로 간다. 아직 열린 floor 는 사용자 질문으로 닫는다
   — blind_spot 첫 호출이 남았으면 web 비활성 때와 같은 inline premortem 강등으로 닫는다.
-  설명은 이렇게 쓴다 — 얻음: 닫힌 차원을 바탕으로 포화 판정을 바로 받는다 · 내줌: 아직 열린 차원은 사용자 질문이나 간이 점검으로 닫아 근거가 얕아진다.
 - 「컨텍스트 쌓기 종료」 — SKILL 의 「나가는 문」(사용자-승인 박제)으로 간다.
-  설명은 이렇게 쓴다 — 얻음: 조사를 여기서 끝내고 나가는 문으로 간다 · 내줌: 포화 판정 없이 끝나 모자란 조사가 brief 에 그대로 남는다.
 
 답은 사용자 발화 `S<m>` 으로 기록하고 `- 상한 도달 <n>/<limit> — 사용자 선택 S<m>: …` 을 state 본문 `## audit §2 대기 줄` 에 덧붙인다(종료 때 audit §2 로 옮긴다).
 
@@ -60,8 +57,18 @@ floor 다섯이 사용자 답으로 모두 `closed` 가 되면 brief 작성(`fin
   이월 전에 한 조사는 번호가 없어 대상이 아니다 — 판정자는 이월 뒤 조사만 받는다.
 - `${LEDGER_STATE}` — floor + derived 원장 행 그대로.
 
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
 ```
 Agent({ description: "Judge research saturation", subagent_type: "spec-distill:saturation-judge",
+        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] saturation-judge: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+        // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+        model: "<tier_line 의 첫 낱말>",
+        effort: "<tier_line 의 둘째 낱말>",
         prompt: "열린 결정과 해결된 결정 전량: <decisions>${DECISIONS}</decisions>. 조사 산출 원문(시간 순 번호 · verbatim): <research_outputs>${RESEARCH_OUTPUTS}</research_outputs>. 원장 상태(floor + derived 행 그대로): <ledger_state>${LEDGER_STATE}</ledger_state>. 판정 기준대로 verdict · novelty · basis · gaps 를." })
 // **처분** — consumer=orchestrator · fail-closed · disclosure=포화 판정 불가 공시 + 사용자 선택
 ```
@@ -97,7 +104,7 @@ Agent({ description: "Judge research saturation", subagent_type: "spec-distill:s
 않는다 — 판정자는 같은 빈 곳을 매번 다른 문장으로 쓸 수 있다). `may_change` 가 빈 빈 곳은 `opens` 문장의 공백 정규화
 일치를 함께 본다. 같은 빈 곳이 하나라도 있으면 혼자 다시 돌리지 않고 그 빈 곳을 사용자에게 보인 뒤 `AskUserQuestion` 1회로
 「한 번 더 조사」 · 「포화로 보고 종료」 · 「컨텍스트 쌓기 종료」 중 하나를 받는다. 같은 입력의 steelman 재호출도 하지 않는다.
-권하는 쪽이 있으면 첫 자리로 옮기고 라벨 끝에 「(권장)」을 단다. 라벨 끝의 「(권장)」 · 「(Recommended)」 꼬리를 뗀 이름으로 읽는다. 고른 줄은 대기 줄 블록에 덧붙인다.
+고른 줄은 대기 줄 블록에 덧붙인다.
 
 - 「한 번 더 조사」 → `- 포화 판정 <k>: 아직 — 반복 빈 곳 재조사(@S<m>)`
 - 「포화로 보고 종료」 → `- 포화 판정 <k>: 사용자 판단 포화(@S<m>) — 반복 빈 곳` 뒤 `finishing.md`
@@ -110,7 +117,7 @@ Agent 도구가 없거나, dispatch 가 실패하거나, 출력이 깨졌거나(
 
 > `[spec-distill] 포화 판정 불가 — <사유>`
 
-그리고 `AskUserQuestion` 1회로 「포화로 보고 종료」 · 「조사 계속」 중 하나를 받는다. 권하는 쪽이 있으면 첫 자리로 옮기고 라벨 끝에 「(권장)」을 단다. 공시는 포화 판정 불가 공시 + 사용자 선택 이다. 라벨 끝의 「(권장)」 · 「(Recommended)」 꼬리를 뗀 이름으로 읽는다.
+그리고 `AskUserQuestion` 1회로 「포화로 보고 종료」 · 「조사 계속」 중 하나를 받는다. 공시는 포화 판정 불가 공시 + 사용자 선택 이다.
 판정 불가도 판정 한 번이다 — `saturation_log` 에 `{k, round, verdict: unavailable, reason, user_choice}` 를 더하고 `saturation_limit` 에 센다.
 고른 줄은 대기 줄 블록에 덧붙인다.
 
@@ -125,7 +132,7 @@ floor 다섯이 닫힌 뒤에는 「판정자 → 빈 곳 조사 → 판정자�
 
 > `[spec-distill] 포화 판정 상한 도달 — <k>/<limit>. 연장 · 포화로 보고 종료 · 컨텍스트 쌓기 종료 중 고르세요.`
 
-`AskUserQuestion` 1회로 「같은 크기만큼 연장」 · 「포화로 보고 종료」 · 「컨텍스트 쌓기 종료」 중 하나를 받고(권하는 쪽이 있으면 첫 자리로 옮기고 라벨 끝에 「(권장)」을 단다 — 라벨 끝의 「(권장)」 · 「(Recommended)」 꼬리를 뗀 이름으로 읽는다)
+`AskUserQuestion` 1회로 「같은 크기만큼 연장」 · 「포화로 보고 종료」 · 「컨텍스트 쌓기 종료」 중 하나를 받고
 `- 판정 상한 도달 <k>/<limit> — 사용자 선택 S<m>: …` 을 대기 줄 블록에 덧붙인다. 「포화로 보고 종료」는
 `- 포화 판정 <k>: 사용자 판단 포화(@S<m>) — 판정 상한`, 「컨텍스트 쌓기 종료」는 `- 사용자 종료(@S<m>) — 마지막 판정 아직` 으로 잇는다.
 

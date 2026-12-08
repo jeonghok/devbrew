@@ -491,6 +491,38 @@ class CodeStamp(unittest.TestCase):
                 cp.SCRIPTS = old
 
 
+class UserSettingsStamp(unittest.TestCase):
+    """사용자 설정 파일(devbrew.md)이 바뀌면 상태줄 캐시를 다시 계산한다 — 해결자가 그 파일을 읽는다."""
+
+    def setUp(self):
+        from unittest import mock
+        self.conf = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.conf, True)
+        p = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": self.conf})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def key(self):
+        class FakeRepo:
+            def git(self, *args):
+                return 0, "refs/heads/main abc \n"
+        return cp.cache_key(FakeRepo(), "c0ffee", "refs/remotes/origin/main", "map", [(RM, "blob")])
+
+    def test_stamp_follows_the_file(self):
+        f = Path(self.conf, "devbrew.md")
+        absent = cp.user_settings_stamp()
+        k0 = self.key()
+        f.write_text("---\nmodel_top: opus\n---\n", encoding="utf-8")
+        present = cp.user_settings_stamp()
+        self.assertNotEqual(absent, present)
+        k1 = self.key()
+        self.assertNotEqual(k0, k1)
+        f.write_text("---\nmodel_top: sonnet-longer\n---\n", encoding="utf-8")
+        self.assertNotEqual(present, cp.user_settings_stamp())
+        self.assertNotEqual(k1, self.key())
+        self.assertEqual(cp.user_settings_stamp(), cp.user_settings_stamp())   # 같은 파일이면 같은 도장
+
+
 class BrokenSettingsRecommended(unittest.TestCase):
     """해결자가 레포 설정을 읽지 못하면(SettingsError) 권장 수를 기본값으로 단정하지 않는다."""
 

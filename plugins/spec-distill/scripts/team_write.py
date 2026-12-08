@@ -50,6 +50,8 @@ HAND_FIX = ("손으로 고칠 것 — %s 의 INTENT.md(%s)는 다시 쓰지 않�
             "없으면 이 브랜치의 것을 고친다.")
 RANGE_READ = ("지시 원문 범위는 이 브랜치의 INTENT.md 에서 읽는다 — 과제 브랜치의 INTENT.md 를 고쳤으면 그 브랜치가 "
               "이 브랜치에 합쳐진 뒤에 같은 표로 다시 돌아야 0 이다(그 전에는 같은 고칠 글을 다시 내고 종료 코드 4 다)")
+JOB_BRANCH = "지금 브랜치(%s)가 --branch(%s)와 다르다 — %s 를 체크아웃한 worktree 에서 돌린다"
+FOLDER_PATH = "--paths 의 %s 는 폴더다 — 폴더는 `/` 로 끝낸다(%s/)"
 EPIC_SHAPED = "%s 은 에픽 번호 꼴이다 — 뒤에 올 에픽의 과제 폴더 자리를 막는다"
 FOREIGN = "이 생성기가 만들지 않은 파일은 덮어쓰지 않는다 — %s"
 LEFT_FILE = ("%s 가 이미 있다 — 묶음이 아니던 과제 %s 의 자리에 남은 파일이다(앞서 묶음이었다가 그대로 둔 과제 폴더일 수 있다). "
@@ -62,6 +64,15 @@ UNCHECKABLE = "검사 불가 — "
 def check_screen(unknown: list, notes: list) -> list:
     """team 나무 검사의 검사 불가 줄 · 알림 줄을 화면에 낼 꼴로(머리 PREFIX, 검사 불가는 UNCHECKABLE 을 붙인다)."""
     return [PREFIX + UNCHECKABLE + u for u in unknown] + [PREFIX + n for n in notes]
+
+
+def base_arg(value, W):
+    """`--base` 값 — 없으면 None, 비었거나 `-` 로 시작하면 Usage, 아니면 그 값."""
+    if value is None:
+        return None
+    if not value or value.startswith("-"):
+        raise W.Usage("--base 는 ref 이름이다: %r" % value)
+    return value
 
 
 # ── 자리 ─────────────────────────────────────────────────────────────────────
@@ -103,9 +114,12 @@ def _committed(top: Path, rel: str, W) -> tuple:
         raise W.Refused(UNCOMMITTED % rel)
     if rc != 0 or not _SHA_RE.fullmatch(commit):
         raise W.Refused(NO_COMMIT % (rel, rc, commit[:80]))
-    if team_check.show(top, commit, rel) != work:
+    blob = team_check.show(top, commit, rel)   # 사본에 옮기는 바이트는 필터 없는 블롭이다
+    if blob is None:
+        raise W.Refused(NO_COMMIT % (rel, rc, commit[:80]))
+    if work != blob and work != team_check.show_filtered(top, commit, rel):   # 블롭이나 필터를 거친 판 하나와 같으면 커밋된 것 — core.autocrlf 레포에서도 같다
         raise W.Refused(UNCOMMITTED % rel)
-    return commit, work
+    return commit, blob
 
 
 def _decoded(rel: str, data: bytes, W) -> str:
@@ -179,7 +193,13 @@ def framing_pair(existing: bytes, brief_rel: str):
     except team_files.FormatError:
         return None
     first = next((i for i, s in enumerate(sections) if s.source == brief_rel and s.label == team_files.LABELS[2]), None)
-    if first is None or first < 2 or NO_FRAMING in sections[first].note.split(" · "):
+    if first is None:
+        return None
+    marked = team_files.framing_of(sections[first].note)
+    if marked is not None:   # 표지가 짝을 가리킨다 — 차례와 상관없이 그 출처의 두 구간이 사본에 모두 있어야 한다
+        have = {s.label for s in sections if s.source == marked}
+        return marked if set(team_files.LABELS[:2]) <= have else None
+    if first < 2 or NO_FRAMING in sections[first].note.split(" · "):
         return None
     head, questions = sections[first - 2], sections[first - 1]
     if (head.label, questions.label) != team_files.LABELS[:2] or head.source != questions.source:
@@ -208,8 +228,9 @@ def wanted_sections(top: Path, brief: Path, framing_audit, W, existing: bytes = 
     if lost and not given and not paired:   # framing 을 거친 컨텍스트 쌓기다 — 그 원문 없이 조용히 가지 않는다
         raise W.Refused(lost)
     framing = found or given
-    out, note = [], ""
+    out, note, brief_note = [], "", ""
     if framing:
+        brief_note = team_files.framing_note(framing)
         commit, data = _committed(top, framing, W)
         _decoded(framing, data, W)   # UTF-8 로 읽지 못하면 그 사유로 거절한다
         kind = team_check.head_type(data)
@@ -217,12 +238,12 @@ def wanted_sections(top: Path, brief: Path, framing_audit, W, existing: bytes = 
             raise W.Refused("%s 는 framing audit 이 아니다 — 머리 type 이 %s 가 아니다(%s)" % (framing, team_check.FRAMING_TYPE, kind or "없음"))
         out += [(framing, commit, label, first, lines, "") for label, first, lines in _framing_parts(framing, data, W)]
     elif not paired:
-        note = NO_FRAMING
+        note = brief_note = NO_FRAMING
     b_commit, b_data = _committed(top, brief_rel, W)
     a_commit, a_data = _committed(top, audit_rel, W)
     b_first, b_lines, b_sids = _user_words(brief_rel, b_data, W)
     a_first, a_lines, a_sids = _user_words(audit_rel, a_data, W)
-    out.append((brief_rel, b_commit, team_files.LABELS[2], b_first, b_lines, note))
+    out.append((brief_rel, b_commit, team_files.LABELS[2], b_first, b_lines, brief_note))
     # audit 에 발화 번호가 있고 그것이 모두 brief §6 에 있을 때만 audit 구간은 같은 말을 두 번 싣는 것이다 —
     # 번호가 하나도 없는 audit §6 의 글은 빈 집합이 「모두 있다」 로 읽혀 빠지면 안 된다
     if not (a_sids and a_sids <= b_sids):
@@ -271,6 +292,42 @@ def seed_common(top: Path, roadmaps_dir: str, W) -> dict:
     return out
 
 
+GITATTRIBUTES = "%s -text\n%s/**/%s -text\n" % (team_layout.original_rel(), team_layout.JOBS_DIR, team_layout.INTENT_FILE)
+GITATTRIBUTES_FILE = ".gitattributes"
+GITATTRIBUTES_KEPT = ("팀 폴더의 .gitattributes 가 이미 있어 그대로 뒀다 — 줄바꿈 변환을 끄는 두 줄(%s)이 없으면 손으로 더한다"
+                      % " · ".join(GITATTRIBUTES.split("\n")[:2]))
+
+
+def seed_gitattributes(txn, top: Path, team) -> list:
+    """팀 폴더에 `.gitattributes`(줄바꿈 변환을 끄는 두 줄)가 없으면 거래로 쓰고 [] 를 낸다. 있으면 쓰지 않고, 그 파일에 두 줄이
+    다 없을 때만 알림 한 줄을 낸다. 폴더 성분이 링크면 쓰지 않는다(Refused 는 부르는 쪽 검사가 낸다)."""
+    rel = team.path(GITATTRIBUTES_FILE)
+    path = top / rel
+    if not os.path.lexists(str(path)):
+        txn.ensure_dir(path.parent)
+        txn.write(path, GITATTRIBUTES)
+        return []
+    try:
+        have = path.read_text(encoding="utf-8").split("\n") if path.is_file() else []
+    except (OSError, UnicodeDecodeError):
+        have = []
+    if all(line in have for line in GITATTRIBUTES.split("\n")[:2]):
+        return []
+    return [PREFIX + "알림: " + GITATTRIBUTES_KEPT]
+
+
+class _Collect:
+    """거래 대신 쓸 글을 모으는 자리 — create_files 는 거래 밖에서 파일 묶음을 만든다."""
+    def __init__(self, once: dict):
+        self.once = once
+
+    def ensure_dir(self, _path):
+        pass
+
+    def write(self, path, text):
+        self.once[path] = text
+
+
 def _intent_text(template: str, r, roadmap_rel: str) -> str:
     """묶음 행 하나의 INTENT.md 글 — 목표 · 지시 원문(줄 범위) · 하지 않을 것을 행에서 채운다."""
     return team_files.render_intent(template, r.id, team_files.KIND_EPIC, roadmap_rel, team_files.goal_text(r.intent, r.scope),
@@ -306,6 +363,8 @@ def create_files(top: Path, team, rows, idx, title, brief_rel, roadmap_rel, hist
     for path in rewrite:
         _refuse_links(top, path.relative_to(top).as_posix(), W)
     once.update(seed_common(top, team.roadmaps_dir, W))
+    _refuse_links(top, team.path(GITATTRIBUTES_FILE), W)
+    said += seed_gitattributes(_Collect(once), top, team)
     return rewrite, once, said
 
 
@@ -431,6 +490,7 @@ def range_screen(top: Path, team, rows) -> list:
 # ── 명령 ─────────────────────────────────────────────────────────────────────
 
 def cmd_original(a, W) -> int:
+    base = base_arg(a.base, W)
     out_dir = Path(os.path.realpath(a.out))
     top = W.git_top(out_dir)
     team = team_for(top, out_dir, W)
@@ -448,7 +508,9 @@ def cmd_original(a, W) -> int:
     if new == existing:
         shown = []
         if roadmap.exists():
-            _errors, unknown, check_notes = team_check.check_tree(top, team)
+            _errors, unknown, check_notes = team_check.check_tree(top, team, base)
+            if unknown:
+                raise W.Refused(UNCHECKABLE + " / ".join(unknown))
             shown = check_screen(unknown, check_notes)
         print(PREFIX + "원자료 사본이 이미 출처와 같다 — 쓰지 않았다: %s" % team.original)
         for line in shown:
@@ -457,15 +519,19 @@ def cmd_original(a, W) -> int:
     added = len(team_files.parse_original(new)) - (len(team_files.parse_original(existing)) if existing else 0)
     said = framing_notice(existing, new)
     shown = []   # 화면 줄은 거래 안에서 계산한다 — 커밋 뒤에는 예외가 날 일을 하지 않는다
+    _refuse_links(top, team.path(GITATTRIBUTES_FILE), W)
     txn = W.Txn()
 
     def body():
         txn.ensure_dir(target.parent)
         txn.write(target, new.decode("utf-8"))
+        said.extend(seed_gitattributes(txn, top, team))
         if roadmap.exists():
-            errors, unknown, check_notes = team_check.check_tree(top, team)
+            errors, unknown, check_notes = team_check.check_tree(top, team, base)
             if errors:
                 raise W.Refused("검사 실패 — %s" % " / ".join(errors))
+            if unknown:
+                raise W.Refused(UNCHECKABLE + " / ".join(unknown))
             shown.extend(check_screen(unknown, check_notes))
 
     W.run_txn(txn, body)
@@ -527,7 +593,7 @@ def job_name_refusal(top: Path, team, name: str, roadmap_text: str):
     if hit:
         return "%s 는 로드맵 %s 의 블록 번호(%s)와 겹친다 — 에픽 · 결정 블록 번호는 과제 이름으로 쓰지 않는다" % (
             name, team.roadmap, hit[0])
-    if BLOCK_ID_RE.fullmatch(name):
+    if re.fullmatch(BLOCK_ID_RE.pattern, name, re.IGNORECASE):
         return EPIC_SHAPED % name
     folder = top / team.job(name)
     parent = folder.parent
@@ -556,6 +622,13 @@ def cmd_job_new(a, W) -> int:
     refusal = job_name_refusal(top, team, a.name, text)
     if refusal:
         raise W.Refused(refusal)
+    for p in paths:
+        if not p.endswith("/") and (top / p).is_dir():
+            raise W.Refused(FOLDER_PATH % (p, p))
+    rc, head = team_check.git_bytes(top, "rev-parse", "--abbrev-ref", "HEAD")
+    now = head.decode("utf-8", "replace").strip() if rc == 0 else ""
+    if rc != 0 or now != branch:
+        raise W.Refused(JOB_BRANCH % (now or "알 수 없음", branch, branch))
     said = received_text(sys.stdin.buffer.read(), W)
     not_do = "\n".join("- %s" % n for n in nots) if nots else team_files.not_text("")
     intent = team_files.render_intent(W.read(team_files.TEMPLATES / team_layout.INTENT_FILE), a.name, team_files.KIND_TASK,
@@ -577,7 +650,7 @@ def cmd_job_new(a, W) -> int:
         for rel_path, content in zip(targets, (intent, "")):
             txn.ensure_dir((top / rel_path).parent)
             txn.write(top / rel_path, content)
-        errors, unknown, check_notes = team_check.check_tree(top, team)
+        errors, unknown, check_notes = team_check.check_tree(top, team, base_arg(a.base, W))
         if errors:
             raise W.Refused("team 나무 검사 실패 — %s" % " / ".join(errors))
         shown.extend(check_screen(unknown, check_notes))

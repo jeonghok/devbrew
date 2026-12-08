@@ -190,8 +190,9 @@ grep -qE '(거절|부재|스위치)[^.]{0,60}seed[^.]{0,20}막지 않' <<<"$wt_f
 gate_block="$(awk '/^## 확정 — proceed 게이트/{f=1;print;next} /^## /{f=0} f' "$SK")"
 gate_flat="$(tr '\n' ' ' <<<"$gate_block" | tr -s ' ')"
 grep -qF 'docs(intent): <topic> intent seed + audit' <<<"$gate_block" && ok "AC12: 커밋 메시지 리터럴 (C10 과 동일)" || no "AC12: 커밋 메시지 리터럴 부재/불일치"
-grep -qE '(①|②)[^.]{0,80}handoff 직전[^.]{0,40}커밋' <<<"$gate_flat" && ok "AC12: ①/② 에서 handoff 직전 커밋" || no "AC12: 커밋 시점 규칙 부재"
-grep -qE '(③|④)[^.]{0,40}커밋하지 않' <<<"$gate_flat" && ok "AC12: ③/④ 는 커밋 없음" || no "AC12: ③/④ 비커밋 규칙 부재"
+grep -qE '「이어서」 나 「/new 후」 를 고른 직후 handoff 직전[^.]{0,40}커밋' <<<"$gate_flat" && ok "AC12: 「이어서」 에서 handoff 직전 커밋" || no "AC12: 커밋 시점 규칙 부재"
+grep -qE '수정 필요 · 멈춤에서는 커밋하지 않' <<<"$gate_flat" && ok "AC12: 「수정 필요」 · 「멈춤」 은 커밋 없음" || no "AC12: 「수정 필요」 · 「멈춤」 비커밋 규칙 부재"
+grep -qE '\(③ · ④\)|①/② 에서만' <<<"$gate_flat" && no "AC12: 옛 ③/④ · ①/② 표기가 게이트 절에 남음" || ok "AC12: 옛 ③/④ · ①/② 표기 부재"
 grep -qE '워크트리 절대경로|절대경로' <<<"$gate_flat" && ok "AC12: 게이트 텍스트에 워크트리 경로" || no "AC12: 게이트 경로 안내 부재"
 grep -qF "git commit -q --only -m 'docs(intent): <topic> intent seed + audit' -- \"\$AUDIT\" \"\$SEED\"" <<<"$gate_block" && ok "AC12: 커밋은 메시지 리터럴을 단 한 줄 명령(경로 지정)" || no "AC12: 커밋 명령 모양 부재"
 # 경로 지정 커밋 — 이미 stage 된 다른 작업을 쓸어 담지 않는다. 펜스 두 줄을 실제 저장소에서 돈다.

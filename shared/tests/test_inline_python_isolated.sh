@@ -193,13 +193,9 @@ EXEMPT_PATHS=(
   "shared/test-selection/run-test-selection.sh"
   "plugins/quality-gates/scripts/run-test-selection.sh"
   "plugins/spec-distill/scripts/run-test-selection.sh"
-  "plugins/plugin-audit/scripts/run-own-tests.sh"
-  "plugins/plugin-audit/scripts/run-own-tests.sh"
   "plugins/spec-distill/dependencies.md"
   "plugins/quality-gates/dependencies.md"
   "plugins/project-init/dependencies.md"
-  "plugins/plugin-audit/dependencies.md"
-  "plugins/plugin-audit/skills/plugin-audit/SKILL.md"
   "plugins/project-init/skills/project-init/SKILL.md"
   "plugins/spec-distill/references/team-files.md"
 )
@@ -207,13 +203,9 @@ EXEMPT_NEEDLES=(
   "python3 -m venv .venv"
   "python3 -m venv .venv"
   "python3 -m venv .venv"
-  "python3 -m unittest discover"
-  'add_why "$cand(python): 러너 비정상 종료'
   $'\t| python | '
   $'\t| python | '
   $'\t| python | '
-  $'\t| python | '
-  'entry --plugin-root "$PA" --need python'
   'entry --plugin-root "$PI" --need python'
   '맞추는 명령: python3 <roadmap_write.py'
 )
@@ -221,14 +213,10 @@ EXEMPT_REASONS=(
   "차등 테스트의 venv setup 명령 — 리뷰 대상 리포의 setup 을 일부러 돌린다(R22 kill switch 가 막는다)"
   "같은 공유본을 qg 링크 경로로 읽은 줄이다(위 항목과 같은 사유)"
   "같은 공유본을 spec-distill 링크 경로로 읽은 줄이다(위 항목과 같은 사유)"
-  "감사 대상 플러그인의 자체 테스트를 샌드박스에서 일부러 돌린다(README 의 알려진 한계)"
-  "호출이 아니라 실패 사유 문자열 안의 글자다"
   "호출이 아니라 의존 표의 행 이름이다(check_deps.py 가 읽는 「python」 행). 바늘은 행 머리(탭 뒤 줄 시작)까지만 — 사이의 판 · 날짜 칸이 measure 마다 바뀌어 고정 문자열 바늘에 강도 칸을 넣지 못한다"
   "같은 사유(의존 표의 「python」 행)"
   "같은 사유(의존 표의 「python」 행)"
-  "같은 사유(의존 표의 「python」 행)"
-  "호출이 아니라 진입 의존 확인 펜스의 --need 값(의존 이름 python)이다 — 열 진입 펜스가 모두 --plugin-root 뒤에 --need 를 둔다"
-  "같은 사유(진입 의존 확인 펜스의 --need python)"
+  "호출이 아니라 진입 의존 확인 펜스의 --need 값(의존 이름 python)이다 — 진입 펜스가 모두 --plugin-root 뒤에 --need 를 둔다"
   "호출이 아니라 start_bundle.py 가 내는 줄의 꼴을 보이는 출력 꼴 블록이다 — <…> 는 자리표시이고 실제 줄은 채워진 절대 경로로 나간다(스캐너는 python3 뒤의 < 를 stdin 리다이렉트로 읽는다)"
 )
 
@@ -346,8 +334,6 @@ for f in \
   plugins/quality-gates/scripts/e2e-state.sh \
   plugins/quality-gates/scripts/publish-comment.sh \
   shared/test-selection/run-test-selection.sh \
-  plugins/plugin-audit/scripts/check-plugin-structure.sh \
-  plugins/plugin-audit/scripts/run-own-tests.sh \
   plugins/spec-distill/skills/intent-sync/SKILL.md \
   plugins/spec-distill/skills/reviewing-brief/SKILL.md \
   plugins/spec-distill/skills/spec-review/SKILL.md \
@@ -402,22 +388,12 @@ assert_contains "$out" "proposal: " "e2e-state.sh propose 가 판정안을 냈�
 assert_eq "$(planted)" "(없음)" "e2e-state.sh fingerprint · compare — 심은 모듈이 실행되지 않았다"
 rm -f "$MARK"
 
-PA="$ROOT/plugins/plugin-audit/scripts"
-mkdir -p "$TMP/no-plugin-dev"
-out="$(cd "$REPO" && bash "$PA/check-plugin-structure.sh" plug --plugin-dev-root "$TMP/no-plugin-dev" 2>&1)"
-assert_contains "$out" '"degraded"' "check-plugin-structure.sh 가 결과 JSON 을 냈다"
-out="$(cd "$REPO" && bash "$PA/run-own-tests.sh" plug canary-0001 --sandbox-helper "$TMP/absent.sh" 2>&1)"
-assert_contains "$out" '"own_tests"' "run-own-tests.sh 가 결과 JSON 을 냈다"
-assert_eq "$(planted)" "(없음)" "plugin-audit 두 스크립트 — 심은 모듈이 실행되지 않았다"
-
 note "[행동 — UTF-8 아닌 로케일: -I 가 PYTHONIOENCODING 을 무시하므로 -X utf8 이 있어야 한국어를 찍는다]"
 NONUTF8=""
 for l in en_US.ISO8859-15 en_US.ISO8859-1 en_US.iso885915 en_US.iso88591 de_DE.ISO8859-15; do
   locale -a 2>/dev/null | grep -qx "$l" && { NONUTF8="$l"; break; }
 done
 if [ -n "$NONUTF8" ]; then
-  out="$(cd "$REPO" && LC_ALL="$NONUTF8" LANG="$NONUTF8" PYTHONIOENCODING=utf-8 bash "$PA/check-plugin-structure.sh" plug --plugin-dev-root "$TMP/no-plugin-dev" 2>/dev/null)"
-  assert_contains "$out" '"degraded"' "$NONUTF8 — check-plugin-structure.sh 가 한국어 결과 JSON 을 낸다"
   # discover-spec 이 한국어를 찍는 길은 거부 사유다 — 리포 밖을 가리키는 Spec 트레일러로 그 길을 탄다
   REJ="$TMP/reject-repo"; mkdir -p "$REJ"; git -C "$REJ" init -q
   git -C "$REJ" config user.email t@example.com; git -C "$REJ" config user.name t

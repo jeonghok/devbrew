@@ -573,6 +573,23 @@ def line_count(data: bytes) -> int:
     return len(byte_lines(data))
 
 
+FRAMING_NOTE = "framing"
+
+
+def framing_note(path: str) -> str:
+    """brief 의 사용자 원문 구간 표지 — 그 brief 와 짝인 framing audit 의 경로."""
+    return "%s %s" % (FRAMING_NOTE, path)
+
+
+def framing_of(note: str) -> Optional[str]:
+    """출처 줄 표지에서 framing audit 의 경로, 없으면 None."""
+    prefix = FRAMING_NOTE + " "
+    for token in note.split(" · "):
+        if token.startswith(prefix):
+            return token[len(prefix):]
+    return None
+
+
 def marker_line(source: str, commit: str, label: str, first: int, last: int, note: str = "") -> str:
     if label not in LABELS:
         raise FormatError("구간 절 이름이 아니다: %r" % label)

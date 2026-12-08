@@ -10,15 +10,10 @@
 #     plugins/{quality-gates,spec-distill}/scripts/ 에 파일 단위 심볼릭 링크로
 #     배포된다. 위 도출 grep 은 그 링크를 따라가 두 경로로 잡는다(같은 파일 하나).
 #
-# ── source 하지 않는 러너 둘 — 스키마가 drift 가 아니라 **다른 소비자 계약**이다 ──
+# ── source 하지 않는 러너 하나 — 스키마가 drift 가 아니라 **다른 소비자 계약**이다 ──
 # 설계 §6.2 는 네 스키마(JSON · 평면 YAML · `agent:` 포함 중첩 · `agent:` 없는 중첩)를
-# 하나로 통일하라고 적었다. 그 중 둘은 통일하면 소비자가 깨진다 — 2026-08-19 실측:
-#
-#   · plugins/plugin-audit/scripts/run_audit_codex_reviewer.sh → **JSON**.
-#     소비자 `plugins/plugin-audit/scripts/assemble-audit-data.py:8` 이
-#     `json.loads(...)` 로 읽고 `:95-103` 에서 `d_verdicts`·`oq_answers`·
-#     `new_open_questions` 를 꺼낸다. 중첩 YAML 을 쓰면 `JSONDecodeError` 로 죽고,
-#     이 정본의 스키마에는 그 세 키가 아예 없다. 조용한 degrade 가 아니라 hard crash 다.
+# 하나로 통일하라고 적었다. 그 중 둘은 통일하면 소비자가 깨진다 — 2026-08-19 실측. 하나는
+# JSON 을 내던 plugin-audit 의 감사 러너였고 2026-12 에 플러그인째 사라졌다(PR #403). 남은 하나:
 #
 #   · plugins/quality-gates/scripts/run_artifact_codex_reviewer.sh → **평면 YAML**
 #     (`codex_failed: true` / `reason:`). 소비자
@@ -32,8 +27,8 @@
 #     평면 형태를 내므로, 러너만 중첩으로 바꾸면 한 파이프라인 안에서 스키마가
 #     오히려 **둘로 갈라진다**.
 #
-# 그래서 이 정본이 통일하는 범위는 **중첩 YAML 계열 둘**이고, 나머지 둘은 위 근거로
-# 남긴다. §6.2 의 "4종 → 1종"은 소비자 계약을 세지 않은 서술이다.
+# 그래서 이 정본이 통일하는 범위는 **중첩 YAML 계열 둘**이고, 평면 YAML 하나는 위 근거로
+# 남긴다(JSON 하나는 소비자째 사라졌다). §6.2 의 "4종 → 1종"은 소비자 계약을 세지 않은 서술이다.
 #
 # ── 출력 스키마 (설계 §6.2) ──────────────────────────────────────────────
 # 통합 전 셋의 출력이 갈라져 있었다(`agent:` 포함 중첩 vs 없는 중첩). 행동 등가 락이
@@ -103,6 +98,30 @@ write_failclosed() {
     echo "[spec-distill] fail-closed YAML 기록 실패: $out ($reason)" >&2
     return 1
   }
+}
+
+# codex_profile_name <tag> <plugin_root> <project_dir>
+# 사람이 사용자 · 레포 설정에 `codex_profile` 을 적었으면 그 이름을 stdout 에 내고 rc 0, 안 적었으면
+# 아무것도 내지 않고 rc 1 이다. 모델 · 추론 강도는 여기서 정하지 않는다 — 러너가 이름을 `-p` 로 넘기고
+# codex 가 그 프로필에서 읽는다. 설정을 못 읽거나(rc 3 · argparse 2 · 그 밖) `<plugin_root>/scripts/model_tier.py`
+# 가 없으면(shared 정본 자리에서 직접 돌 때) `[<tag>] codex_profile 을 읽지 못해 …` 한 줄을 stderr 에
+# 내고 rc 1 — 어느 경우도 codex 실행을 막지 않는다. 호출 쪽은 `name="$(codex_profile_name …)" || true`.
+# **`codex exec` 호출은 여기 넣지 않는다**(아래 codex_extract_or_fallback 앞 주석과 같은 이유).
+codex_profile_name() {
+  local tag="${1:-codex}" plugin_root="${2:-}" project_dir="${3:-}" name="" rc=0
+  if [ -f "${plugin_root}/scripts/model_tier.py" ]; then
+    name="$(PYTHONDONTWRITEBYTECODE=1 python3 "${plugin_root}/scripts/model_tier.py" codex-profile --root "$project_dir")" || rc=$?
+  else
+    rc=absent
+  fi
+  if [ "$rc" = 0 ] && [ -n "$name" ]; then
+    printf '%s\n' "$name"
+    return 0
+  fi
+  if [ "$rc" != 0 ] && [ "$rc" != 1 ]; then
+    echo "[${tag}] codex_profile 을 읽지 못해 -p 없이 돈다 (${rc})" >&2
+  fi
+  return 1
 }
 
 # codex_extract_or_fallback <stdout_file> <stderr_file> <exit_code> <output_path> <emit_keys> <plugin_root>

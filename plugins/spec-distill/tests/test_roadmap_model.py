@@ -374,6 +374,13 @@ class RoadmapVerdict(unittest.TestCase):
         entries = M.tree_entries(b"".join(("100644 blob 0\t%s\0" % p).encode("utf-8") for p in paths), self.DIR)
         self.assertEqual(sorted(entries), [self.DIR + "x/roadmap.md"])   # 역할 폴더의 글은 읽지도 않는다
 
+    def test_role_folder_roadmap_is_noted(self):   # b14 · AC9
+        text = "---\ntype: roadmap\n---\n# r\n"
+        paths = [self.DIR + "leader/roadmap.md", self.DIR + "x/roadmap.md", self.DIR + "worker/notes.md"]
+        read = lambda p: text if p.endswith("roadmap.md") else "---\ntype: note\n---\n"
+        self.assertEqual(M.role_folder_notes(paths, read, self.DIR),
+                         ["역할 이름 폴더(leader)의 로드맵은 목록에 싣지 않는다 — 폴더 이름을 바꾼다: %sleader/roadmap.md" % self.DIR])
+
 
 class TeamRoadmap(unittest.TestCase):   # R1 AC3 · P7
     def roadmap(self, bundle_value, layout="layout: team\n"):

@@ -16,7 +16,7 @@ export PYTHONDONTWRITEBYTECODE=1
 fm="$(awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$A")"
 MODEL_KEY="^[\"']?model[\"']?[[:space:]]*:"
 assert_grep "$fm" '^name: code-recritic$' "name"
-assert_eq "$(printf '%s\n' "$fm" | grep -cE "$MODEL_KEY")" "0" "model 키가 없다 (세션 모델을 따른다 — R2a 사용자 결정)"
+assert_eq "$(printf '%s\n' "$fm" | grep -cE "$MODEL_KEY")" "0" "model 키가 없다 (모델은 띄울 때 등급 모듈의 값을 싣는다 — 정의에 박지 않는다)"
 assert_grep "$fm" '^tools: Read, Grep, Glob$' "tools: Read, Grep, Glob (Law 2 — 쓰기·실행·웹 없음)"
 assert_not_grep "$fm" '^(allowedTools|disallowedTools):' "allowlist 하나로만 막는다"
 

@@ -4,7 +4,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -P)"
 S="$ROOT/shared/entry/entry_preflight.py"
 # 사전 검사 링크와 끄기 변수 표를 싣는 플러그인 — 아래 「깨끗한 환경」 과 절 1 이 이 목록으로 읽고, --emit-scanned 도 이 목록으로 낸다
-PLUGINS="spec-distill quality-gates plugin-audit project-init"
+PLUGINS="spec-distill quality-gates project-init"
 if [ "${1:-}" = "--emit-scanned" ]; then
   printf '%s\n' shared/entry/entry_preflight.py shared/style/plain-language.md
   for p in $PLUGINS; do
@@ -36,7 +36,7 @@ cut_guide() {
   out="$cut"
 }
 
-# 깨끗한 환경 — 네 표의 환경변수 이름 전부와 DEVBREW_SKIP_HOOKS 를 걷는다(개발자 셸에 남은 끄기 변수가 거짓 RED 를 내지 않게)
+# 깨끗한 환경 — 세 표의 환경변수 이름 전부와 DEVBREW_SKIP_HOOKS 를 걷는다(개발자 셸에 남은 끄기 변수가 거짓 RED 를 내지 않게)
 NAMES="$("$PY" -c 'import sys,importlib.util
 s=importlib.util.spec_from_file_location("e",sys.argv[1])
 m=importlib.util.module_from_spec(s)
@@ -51,10 +51,10 @@ set -- $NAMES
 NNAMES=$#
 CLEAN="env -u DEVBREW_SKIP_HOOKS"
 for n in $NAMES; do CLEAN="$CLEAN -u $n"; done
-if [ "$NNAMES" -gt 0 ]; then ok "깨끗한 환경: 네 표에서 끄기 변수 $NNAMES 개를 도출했다"
+if [ "$NNAMES" -gt 0 ]; then ok "깨끗한 환경: 세 표에서 끄기 변수 $NNAMES 개를 도출했다"
 else no "깨끗한 환경: 도출 수가 0 이다 — CLEAN 이 비었다"; fi
 
-# 1. 리포 안 — 네 배포 지점이 정본 링크이고 ok 줄의 root 가 리포 루트다
+# 1. 리포 안 — 세 배포 지점이 정본 링크이고 ok 줄의 root 가 리포 루트다
 for p in $PLUGINS; do
   link="$ROOT/plugins/$p/scripts/entry_preflight.py"
   tgt=""
@@ -74,7 +74,7 @@ cut_guide
 assert_eq "$rc" "0" "비-git: rc 0"
 assert_eq "$out" "[devbrew-entry] ok plugin=project-init skill=project-init root=$PLAIN root_source=cwd" "비-git: root_source=cwd"
 
-# test_repo_guide_matches_canonical — 레포의 배포 지점 넷이 낸 지침 부분이 원본과 바이트가 같고 바로 다음이 감시줄이다
+# test_repo_guide_matches_canonical — 레포의 배포 지점 셋이 낸 지침 부분이 원본과 바이트가 같고 바로 다음이 감시줄이다
 GUIDE="$ROOT/shared/style/plain-language.md"
 GN="$(wc -l < "$GUIDE" | tr -d ' ')"
 for p in $PLUGINS; do
@@ -112,7 +112,7 @@ assert_eq "$rc" "0" "인자 없음: rc 0"
 assert_contains "$out" "[devbrew-entry] error plugin=? skill=? reason=usage" "인자 없음: error 줄"
 
 # 7. 통째 끄기 변수 — 은퇴했다. 켜도 감시줄은 ok 이고 「더 듣지 않는다」 줄이 둘째 줄에 붙는다(값이 정확히 "1" 일 때만)
-for p in spec-distill quality-gates plugin-audit project-init; do
+for p in spec-distill quality-gates project-init; do
   var="DEVBREW_$(printf '%s' "$p" | tr 'a-z-' 'A-Z_')_DISABLE"
   out="$(cd "$PLAIN" && $CLEAN "$var=1" "$PY" "$(L "$p")" "$p" s)"
   cut_guide

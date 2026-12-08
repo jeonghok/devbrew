@@ -2665,8 +2665,7 @@ def _ask_bundles(st, g, fix_rows, ask_rows) -> list:
     `fix_rows` 일 때만 전체 묶음, 수정의 전제가 되는 질문은 짧은 묶음, 답을 기다리는 질문은 `ask_rows` 일 때만 짧은
     묶음. 그 밖의 행은 내지 않는다. 상한에 닿은 두 단계 게이트면 맨 끝에 추가 라운드 묶음."""
     out = []
-    blank = {"replacement": None, "if_unfixed": None, "notes": [], "fixed": [],
-             "keep_label": None, "render": None}
+    blank = {"replacement": None, "if_unfixed": None, "notes": [], "fixed": [], "render": None}
     for row in GATE_ROWS:
         for fid in g[row.name]:
             f = st["findings"][fid]
@@ -2675,14 +2674,11 @@ def _ask_bundles(st, g, fix_rows, ask_rows) -> list:
                 kind = (st["decides"].get(fid) or {}).get("kind")
                 keys = _ASK_FIXED_KEY["post" if kind == "post" else "pre"]
                 ch = decide_choices(st, fid)
-                keep = kind != "post" and "reject" in ch   # 사후 결정의 「원복」은 지금 글을 남기지 않는다
                 b.update(_ask_fields(f), kind="full", choices=[choice_label(c, kind) for c in ch],
                          notes=_ask_notes(st, fid),
-                         fixed=[(choice_label(c, kind), keys[c]) for c in ch if c in keys],
-                         keep_label=choice_label("reject", kind) if keep else None)
+                         fixed=[(choice_label(c, kind), keys[c]) for c in ch if c in keys])
             elif row.name == "unapplied_fix" and fix_rows:
-                b.update(_ask_fields(f), kind="full", choices=list(_ask.FIX_CHOICES),
-                         keep_label=_ask.FIX_CHOICES[1])
+                b.update(_ask_fields(f), kind="full", choices=list(_ask.FIX_CHOICES))
             elif row.name == "blocking_ask_open" or (row.name == "ask_open" and ask_rows):
                 ln = GATE_RENDERERS[row.render](st, g, fid)[0]
                 b.update(kind="short", render=ln[2:] if ln.startswith("- ") else ln)

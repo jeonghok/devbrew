@@ -105,7 +105,6 @@ obs_invoke() {
   printf 'devbrew observation input\n%s\n필요 없는 본문 한 줄.\n' "$OBS_SENTINEL" > "$input"
 
   local qg="$OBS_REPO/plugins/quality-gates" sd="$OBS_REPO/plugins/spec-distill"
-  local pa="$OBS_REPO/plugins/plugin-audit"
   local rc=0
   case "$base" in
     run_codex_reviewer.sh)
@@ -116,10 +115,6 @@ obs_invoke() {
     run_artifact_codex_reviewer.sh)
       PATH="$OBS_MOCKBIN:$PATH" CODEX_CAPTURE_DIR="$capture" CLAUDE_PLUGIN_ROOT="$qg" \
         bash "$cand" "$input" "$OBS_REPO" "$out" >/dev/null 2>&1 || rc=$?
-      ;;
-    run_audit_codex_reviewer.sh)
-      PATH="$OBS_MOCKBIN:$PATH" CODEX_CAPTURE_DIR="$capture" CLAUDE_PLUGIN_ROOT="$pa" \
-        bash "$cand" "$input" "$OBS_REPO" "$work/out.json" >/dev/null 2>&1 || rc=$?
       ;;
     run_docreview_codex_reviewer.sh)
       # 인자 넷 — <profile> <doc-or-bundle> <project_dir> <out_yaml>. 러너 자신의

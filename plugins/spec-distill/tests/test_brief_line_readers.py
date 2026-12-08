@@ -155,12 +155,11 @@ class Invariant(unittest.TestCase):
         idx = self.check(swap_s5(["- 기각 — 줄 나눔 글자\u2028RC23 이 줄 안에 남는다"]))
         self.assertEqual(idx.s5["RC23"], ["- 기각 — 줄 나눔 글자\u2028RC23 이 줄 안에 남는다"])
 
-    def test_section4_counted_equals_indexed(self):
-        s4 = M.section4_items(M.brief_section(BRIEF, "4"))
-        counted = {k for head, body in s4 for k in M.KEY_RE.findall("\n".join([head] + body))}
-        counted |= {rc for head, _b in s4 for rc in M.RC_RE.findall(head)}
-        indexed = set(R._section4_index(BRIEF))
-        self.assertEqual(counted, indexed)
+    def test_section4_counted_equals_indexed(self):   # §4 키 — 세는 쪽(brief_universe)과 찾는 쪽(_section4_index)을 손으로 적은 값에 견준다
+        want = {"«ext-a»", "«ext-b»", "«ext-c»", "«ext-d»", "RC9"}   # 픽스처 §4 — 본문 줄의 RC7 은 세지 않는다
+        self.assertEqual(set(R._section4_index(BRIEF)), want)
+        non_s = M.brief_universe(BRIEF, AUDIT)[0]
+        self.assertEqual({n for n in non_s if n.startswith("«") or n in {"RC7", "RC9"}}, want)
 
     def test_bundle_parts_lists_each_cited_line_once_by_number_then_brief_order(self):
         more = ["- 기각 — 첫째 RC1 도 (z.py) [RC1 → OQ1]"]

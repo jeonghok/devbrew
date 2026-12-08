@@ -98,7 +98,7 @@ class FirstCell(_Base):
         self.assertNotIn(OLD, out["advisories"])
 
     def test_gate_and_coverage_together(self):
-        for name in ("제목과 코드", "긴 펜스"):
+        for name in LOADABLE:   # 풀리는 글 전부 — 꼴마다 구조 게이트와 첫 칸 검사를 함께 지난다
             with self.subTest(name=name):
                 fx = self.repo(raw1=LOADABLE[name])
                 self.place(fx)

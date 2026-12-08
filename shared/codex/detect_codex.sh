@@ -2,16 +2,15 @@
 # detect_codex.sh — emit YAML manifest describing Codex CLI availability.
 # Spec AC1. Read-only, exit 0 always (graceful degradation).
 #
-# 이 파일이 정본이다. 세 플러그인(quality-gates · spec-distill · plugin-audit)의
+# 이 파일이 정본이다. 두 플러그인(quality-gates · spec-distill)의
 # scripts/detect_codex.sh 는 이 파일을 가리키는 **상대 심볼릭 링크**다(물리 사본이
 # 아니다 — 2026-08-17 실측, 설계 §16.1). 유일하게 달라야 하는 값(kill switch 변수명)은
 # 형제 파일 `codex-killswitch.conf` 로 나가 있다 — 인자가 아니라 파일인 이유는 그 conf
-# 파일의 주석과 설계 §6.4 에 있다(기존 행동 등가 락이 세 배포 지점을 **인자 없이** 태운다).
+# 파일의 주석과 설계 §6.4 에 있다(기존 행동 등가 락이 두 배포 지점을 **인자 없이** 태운다).
 #
 # 이 정본은 spec-distill 사본 헤더의 provenance 를 흡수한다:
-# "Vendored from quality-gates (spec-distill design §6 #1)" — 세 사본의 출발점이
-# quality-gates 판이었다는 사실. plugin-audit 판이 달던 "(Task 10)" 귀속은 옮기지
-# 않았다 — 그 락의 이름(test_codex_copies_agree.sh)이 아래에 그대로 나온다.
+# "Vendored from quality-gates (spec-distill design §6 #1)" — spec-distill 사본의
+# 출발점이 quality-gates 판이었다는 사실.
 #
 # 행동 등가는 `quality-gates/tests/test_codex_copies_agree.sh` 가 재고,
 # 배포 지점이 이 정본을 가리키는지는 `shared/tests/test_copy_of_contract.sh` 가

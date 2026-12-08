@@ -478,10 +478,18 @@ elif [[ "$WEB_META_VAL" == "web: true" ]]; then
   echo "[docreview] web 비활성(kill switch) — codex 리포 근거만" >&2
 fi
 
+# codex_profile — 사람이 설정에 적었을 때만 `-p <이름>` 으로 넘긴다(정본: runner_common.sh 의 codex_profile_name).
+profile_args=()
+_PROFILE_NAME="$(codex_profile_name "docreview" "$PLUGIN_ROOT" "$PROJECT_DIR")" || _PROFILE_NAME=""
+if [ -n "$_PROFILE_NAME" ]; then
+  profile_args=(-p "$_PROFILE_NAME")
+fi
+
 EXIT_CODE=0
 codex exec - \
     -C "$PROJECT_DIR" \
     -s read-only \
+    ${profile_args[@]+"${profile_args[@]}"} \
     -c 'project_doc_max_bytes=0' \
     "${WEB_ARGS[@]}" \
     --json \

@@ -211,6 +211,11 @@ class InterviewMode(RepoCase):
     UNSAFE_SEED = "raw-source: LOST 상태 파일의 seed 경로가 작업 트리 밖이거나 링크를 거친다 — "
     UNSAFE_AUDIT = "raw-source: LOST framing 기록 파일이 작업 트리 밖이거나 링크를 거친다 — "
 
+    def assert_relative_reason(self, line, want):
+        # 커밋되는 기록으로 나가는 줄이다 — 임시 레포의 절대경로(홈 경로 자리)가 실리지 않는다
+        self.assertNotIn(self.repo, line)
+        self.assertEqual(line, want)
+
     def test_recorded_seed_link_lost(self):
         self.seed_pair()
         os.symlink("s.md", str(Path(self.repo) / "docs/l.md"))
@@ -219,6 +224,7 @@ class InterviewMode(RepoCase):
         rc, line = self.run_("--interview", "docs/b.state.md")
         self.assertEqual(rc, 3)
         self.assertTrue(line.startswith(self.UNSAFE_SEED + "docs/l.md: 링크를 거친다"), line)
+        self.assert_relative_reason(line, self.UNSAFE_SEED + "docs/l.md: 링크를 거친다 (docs/l.md)")
 
     def test_recorded_seed_in_linked_dir_lost(self):
         self.seed_pair()
@@ -227,6 +233,7 @@ class InterviewMode(RepoCase):
         rc, line = self.run_("--interview", "docs/b.state.md")
         self.assertEqual(rc, 3)
         self.assertTrue(line.startswith(self.UNSAFE_SEED + "lnk/s.md: 링크를 거친다"), line)
+        self.assert_relative_reason(line, self.UNSAFE_SEED + "lnk/s.md: 링크를 거친다 (lnk)")
 
     def test_recorded_seed_outside_tree_lost(self):
         with tempfile.TemporaryDirectory() as outside:
@@ -252,6 +259,7 @@ class InterviewMode(RepoCase):
         rc, line = self.run_("--interview", "docs/b.state.md")
         self.assertEqual(rc, 3)
         self.assertTrue(line.startswith(self.UNSAFE_AUDIT + "docs/s.audit.md: 링크를 거친다"), line)
+        self.assert_relative_reason(line, self.UNSAFE_AUDIT + "docs/s.audit.md: 링크를 거친다 (docs/s.audit.md)")
 
     def test_recorded_audit_dangling_link_lost(self):
         put(self.repo, "docs/s.md", SEED)
@@ -260,6 +268,7 @@ class InterviewMode(RepoCase):
         rc, line = self.run_("--interview", "docs/b.state.md")
         self.assertEqual(rc, 3)
         self.assertTrue(line.startswith(self.UNSAFE_AUDIT + "docs/s.audit.md: 링크를 거친다"), line)
+        self.assert_relative_reason(line, self.UNSAFE_AUDIT + "docs/s.audit.md: 링크를 거친다 (docs/s.audit.md)")
 
     def test_state_through_linked_cwd_found(self):
         self.seed_pair()

@@ -28,7 +28,11 @@ if [ -n "$TIMING" ]; then
 fi
 RUNNER="tools/suite/run_unittest_dir.py"
 LIST="$(mktemp "${TMPDIR:-/tmp}/run-all.XXXXXX")" || exit 2
-trap 'rm -f -- "$LIST" "$LIST.warned" "$LIST.peers-warned" "$LIST.stamp-err" "$LIST.only"' EXIT
+trap 'rm -f -- "$LIST" "$LIST.warned" "$LIST.peers-warned" "$LIST.stamp-err" "$LIST.only"; rm -rf -- "$LIST.config"' EXIT
+# 개발자 홈의 Claude Code 설정 폴더(사용자 설정 devbrew.md · 세션 기록)가 테스트 결과에 새지 않게 빈 폴더를 준다.
+# 따로 도는 테스트는 각자 고정한다 — 이것은 바퀴 전체의 바닥이다.
+mkdir -- "$LIST.config" || exit 2
+export CLAUDE_CONFIG_DIR="$LIST.config"
 
 # write_note — 기록 파일 쓰기 실패 알림. 바퀴마다 한 번(하위 셸을 넘도록 파일로 기억한다).
 write_note() {

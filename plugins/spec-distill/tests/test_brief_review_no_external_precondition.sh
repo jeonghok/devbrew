@@ -45,7 +45,7 @@ grep -qF 'docs/audits/' "$SKILL" \
   || ok "reviewing-brief SKILL 에 배포 단위 밖 경로 참조 없음"
 
 # (5) 감사 폴더는 리포에 없다 — 작업 트리의 존재를 잰다(추적 여부와 무관). 폴더가 되살아나면
-#     (다른 브랜치 병합 · 옛 plugin-audit 캐시의 재기록) 여기서 RED 다.
+#     (다른 브랜치 병합 · 옛 캐시의 재기록) 여기서 RED 다.
 { [ ! -e "$REPO_ROOT/docs/audits" ] && [ ! -e "$REPO_ROOT/docs/archive/audits" ]; } \
   && ok "감사 폴더 docs/audits · docs/archive/audits 가 작업 트리에 없다" \
   || no "감사 폴더가 되살아났다 — docs/audits 또는 docs/archive/audits 가 작업 트리에 있다"

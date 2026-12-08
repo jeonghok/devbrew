@@ -46,7 +46,7 @@ import statistics
 import sys
 import time
 
-DEVBREW_PLUGINS = ("spec-distill", "quality-gates", "plugin-audit", "project-init")
+DEVBREW_PLUGINS = ("spec-distill", "quality-gates", "project-init")
 
 MACHINE_PREFIXES = (
     "<local-command-stdout>", "<local-command-stderr>", "<local-command-caveat>",

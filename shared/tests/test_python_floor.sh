@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: shared/python/** plugins/*/scripts/devbrew-python.sh plugins/*/hooks/hooks.json plugins/**/*.py pyproject.toml .python-version uv.lock README.md plugins/*/README.md plugins/*/dependencies.md
+# guards: shared/python/** plugins/*/scripts/devbrew-python.sh plugins/*/hooks/hooks.json plugins/**/*.py shared/settings/*.py pyproject.toml .python-version uv.lock README.md plugins/*/README.md plugins/*/dependencies.md
 #
 # 출하 Python 바닥의 «집행» 이 살아 있는가. 선언은 여기서 재지 않는다 — 선언만 한 바닥은
 # 훅이 읽지 않는다는 것이 이 설계의 출발점이다(설계 Context/Why 3).
@@ -37,11 +37,10 @@ README.md
 plugins/project-init/README.md
 plugins/quality-gates/README.md
 plugins/spec-distill/README.md
-plugins/plugin-audit/README.md
 plugins/project-init/dependencies.md
 plugins/quality-gates/dependencies.md
 plugins/spec-distill/dependencies.md
-plugins/plugin-audit/dependencies.md"
+$(git ls-files -- 'shared/settings/*.py')"
 if [ "${1:-}" = "--emit-scanned" ]; then
   printf '%s\n' "$SCANNED"
   exit 0
@@ -471,11 +470,14 @@ REQ_COPIES="$(for hj in $HOOKS_JSONS; do
 assert_eq "$COPY_FILES" "$REQ_COPIES" "B/AC11: 있는 사본 집합 = hooks.json 이 해석기를 부르는 플러그인 집합 (남는 사본도 빠진 사본도 없다)"
 [ "$COPY_FILES" = "$REQ_COPIES" ] || { printf '      있는데 불필요(왼쪽) · 필요한데 없음(오른쪽):\n'
   comm -3 <(printf '%s\n' "$COPY_FILES") <(printf '%s\n' "$REQ_COPIES") | sed 's/^/        /'; }
+# 물리 사본을 요구한 이유는 설계(2026-09-21-python-floor-and-uv-design.md) C9 — 감사기
+# containment 가 링크를 shared/ 로 풀어 거짓 gap 을 냈다 — 였다. 그 감사기는 PR #403 에서
+# plugin-audit 과 함께 사라졌고, 지금은 AC11 의 계약(copy-of 물리 사본)으로만 남는다.
 n_copy=0
 for c in $(printf '%s\n%s\n' "$COPY_FILES" "$REQ_COPIES" | sort -u); do
   n_copy=$((n_copy+1))
   if [ -L "$c" ]; then
-    no "B/AC11: $c 가 심볼릭 링크다 — 감사기 containment 가 shared/ 로 풀려 거짓 gap 을 낸다"
+    no "B/AC11: $c 가 심볼릭 링크다 — 이 사본은 물리 파일이어야 한다"
   elif [ -f "$c" ]; then
     ok "B/AC11: $c 가 물리 파일이다"
   else
@@ -682,7 +684,14 @@ spawn_hits() {   # spawn_hits <디렉토리> — 그 아래 tests/ 밖 .py 의 "
   { grep -rn '"python3"' "$1" --include='*.py'
     grep -rn "'python3'" "$1" --include='*.py'; } 2>/dev/null | grep -v '/tests/' || true
 }
-child_spawns="$(spawn_hits plugins)"
+# 해결자 묶음의 정본은 shared/settings/ 에 있고 plugins/*/scripts/ 에는 링크로 있다 — grep -r 은 링크를
+# 따라가지 않으므로 정본 자리를 따로 훑는다. 그 자리가 비면 조용히 0 건이 되므로 먼저 센다.
+settings_files="$(grep -rln '' shared/settings --include='*.py' 2>/dev/null | wc -l | tr -d ' ')"
+case "$settings_files" in
+  0|*[!0-9]*) no "증인: shared/settings 아래 .py 를 못 읽었다 — 정본 자리의 대조는 무의미하다" ;;
+  *) ok "증인: shared/settings 아래 .py 파일 ${settings_files}개를 세었다" ;;
+esac
+child_spawns="$(spawn_hits plugins; spawn_hits shared/settings)"
 if [ -z "$child_spawns" ]; then
   ok "E/AC10: 훅·스크립트가 spawn 하는 python3 가 0 건이다"
 else
@@ -781,7 +790,7 @@ done
 # 음의 짝 — 훅이 없는 플러그인에는 **쓰지 않는다**. 그 바닥을 집행하는 주체가 없다(D27 — R8 이
 # 기각한 「집행 없는 선언」이 그대로 돌아온다). quality-gates 는 v10.0.0 에서, spec-distill 은
 # 6.0.0 에서 훅을 모두 지웠다(spec-distill 은 훅 전용 해석기 사본도 함께).
-for p in plugin-audit quality-gates spec-distill; do
+for p in quality-gates spec-distill; do
   assert_file_absent "plugins/$p/README.md" "$PREREQ_RE" \
     "G/AC14: $p README 에는 그 prerequisite 를 쓰지 않는다 (집행 주체가 없다)"
 done

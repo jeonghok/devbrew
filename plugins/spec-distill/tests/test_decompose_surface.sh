@@ -31,6 +31,7 @@ done
 # 분해안 표 · 고치기 · 승인 · 기록은 roadmap-draft 의 `## 3.` · `## 4.` 절에 있다.
 RDT="$(win "$RD" '## 3. 분해안 표' '## 5.')"
 if [ -n "$RDT" ]; then ok "roadmap-draft: 분해안 표 · 고치기 · 승인 절을 떴다"; else no "roadmap-draft: 분해안 표 절 창이 비었다 — 앵커 파손"; fi
+# Ruling: 옛 문장 그대로 — 「`roadmap-table:` 줄과 그 아래」 을 다른 테스트가 물지 않는다
 for lit in '| 번호 | 이름 | 종류 | 의도 | 범위 | 의존 | 브랜치 | 경로 예약 | 배정 번호 | 받는 것 | 넘기는 것 |' \
            '「묶음」' '「브랜치 <설계문서 경로>」' '「결정」' '걷는 뼈대' \
            '`roadmap-table:` 줄과 그 아래 목록을 고치지 않고 표 아래에 보인다' '「승인」' '「고치기」' '「spec 하나로」' '계속 고칠까요' \
@@ -46,10 +47,11 @@ assert_file_absent "$FIN" '이상이면 나눈다' "finishing: 「이상이면 �
 STEPA="$(win "$RD" '## 5. 생성' '## ')"
 has "$STEPA" 'roadmap_write.py" create' "Step A: 생성기 create 를 부른다"
 has "$STEPA" '--plan-table' "Step A: 분해안 표를 넘긴다"
-has "$STEPA" '`## 3.` · `## 4.`(표 고치기 · 승인)로 그 번호를 배정한 뒤' "생성: 실패하면 분해안 표로 돌아간다"
+has "$STEPA" '`## 3.` · `## 4.`(표 고치기 · 승인)로 그 번호를 배정한 뒤' "생성: 실패하면 분해안 표로 돌아간다"  # Ruling: 옛 문장 그대로 — 「`## 3.` · … 그 번호를 배정한 뒤」 을 다른 테스트가 물지 않는다
 REGEN="$(win "$RD" '## 5. 생성' '## ')"
 if [ -n "$REGEN" ]; then ok "roadmap-draft: 생성 절이 있다"; else no "roadmap-draft: 생성 절 창이 비었다"; fi
 # AC9 — 다시 생성 걸음은 없다. 실패 뒤 다시 도는 것과 이어 가며 도는 것은 같은 생성 기록 위에서 기록의 파일만 덮어쓴다.
+# Ruling: 둘째는 옛 문장 그대로 — 조건 「실패해 표를 고친 뒤」 를 다른 테스트가 물지 않는다(test_roadmap_draft_skill.sh 와 같은 글자)
 for lit in '## 생성 기록' '실패해 표를 고친 뒤 다시 도는 것과 끊긴 뒤 이어 가며 도는 것은 같은 생성 기록 위에서 그 기록의 파일만 덮어쓴다'; do
   has "$REGEN" "$lit" "생성: $lit"
 done
@@ -96,13 +98,13 @@ has "$RDCF" 'path-inside --root "$top" "$BRIEF" "$STATE_F" "$RDIR" || {' "로드
 assert_not_contains "$RDCF" 'roadmap.md)' "로드맵 잡기 커밋 펜스: §7 파일 이름 roadmap.md 를 요구하지 않는다(양의 짝: 위 roadmap-check)"
 assert_file_absent "$FIN" '함께 커밋하라 —' "finishing: 손 커밋 안내 줄(「…함께 커밋하라 — <경로들>」)이 없다"
 assert_file_absent "$FIN" 'git 이 무시하는 자리' "finishing: 상태 파일이 git 무시 자리일 수 있다는 줄이 없다"
-has "$RDALL" '커밋 펜스가 결과물 §7 의 `분해됨 — <로드맵 경로>` 줄에서 로드맵 폴더를 도출해' "roadmap-draft 커밋: 펜스가 §7 에서 로드맵 폴더를 도출한다고 가리킨다"
-has "$REGEN" '승인된 표는 상태 파일 `## 분해안` 절에 남아, 사유를 고친 뒤 다시 부르면 그 표에서 이어 갈 수 있다(커밋 펜스는 돌리지 않는다)' "생성: 고칠 수 없는 사유의 멈춤은 커밋하지 않고 다시 부를 길을 남긴다"
+has "$RDALL" '커밋 펜스가 결과물 §7 의 `분해됨 — <로드맵 경로>` 줄에서 로드맵 폴더를 도출해' "roadmap-draft 커밋: 펜스가 §7 에서 로드맵 폴더를 도출한다고 가리킨다"  # Ruling: 옛 문장 그대로 — 「커밋 펜스가 결과물 §7 의 `분해됨` 줄에서」 을 다른 테스트가 물지 않는다
+has "$REGEN" '승인된 표는 상태 파일 `## 분해안` 절에 남아, 사유를 고친 뒤 다시 부르면 그 표에서 이어 갈 수 있다(커밋 펜스는 돌리지 않는다)' "생성: 고칠 수 없는 사유의 멈춤은 커밋하지 않고 다시 부를 길을 남긴다"  # Ruling: 옛 문장 그대로 — 「승인된 표는 상태 파일 `## 분해안` 절에 남아, 사유를 고친 뒤 다시 부르면」 을 다른 테스트가 물지 않는다
 has "$REGEN" 'rc 2 는 사용법 오류다' "생성: rc 2 의 처리"
 assert_file_absent "$FIN" '빼고 커밋한다' "finishing: 무엇을 빼고 커밋한다는 옛 문장이 없다"
 B1="$(win "$FIN" '#### B-1 — superpowers 가용성 분기' '#### ')"
-has "$B1" '커밋 펜스(`context-commit`) → 여기서 멈춘다.' "B-1: 끝 질문의 확정은 커밋하고 멈춘다(PR 을 열지 않는다)"
-has "$B1" '나눈 일은 이 선택지 대신 「확정하고 이어서 로드맵 잡기 (권장)」 를 띄운다' "B-1(AC5): 나눈 일은 확정하고 이어서 로드맵 잡기를 띄운다"
+has "$B1" '`context-commit`) → 여기서 멈춘다' "B-1: 끝 질문의 확정은 커밋하고 멈춘다(PR 을 열지 않는다)"
+has "$B1" '나눈 일은 이 선택지 대신 「확정하고 이어서 로드맵 잡기」 를 띄운다' "B-1(AC5): 나눈 일은 확정하고 이어서 로드맵 잡기를 띄운다"  # Ruling: 옛 문장 그대로 — 라벨 「확정하고 이어서 로드맵 잡기」 와 동작 「띄운다」 를 다른 테스트가 물지 않는다
 # 나눈 일 ① — 같은 턴 호출 · 커밋하지 못하면 부르지 않음 · 손 커밋 목록(시작 불릿부터 다음 불릿 앞까지)
 SPLIT1="$(awk 'index($0,"- **나눈 일 ① ")==1{f=1; print; next} f&&index($0,"- **")==1{exit} f' "$FIN")"
 [ -n "$SPLIT1" ] && ok "B-3(양성): 「나눈 일 ①」 불릿을 읽었다" || no "B-3(양성): 「나눈 일 ①」 불릿이 없다 — 아래 단언이 공허하다"
@@ -112,6 +114,7 @@ done
 assert_not_contains "$B1" '지휘 세션' "B-1: 나눈 일의 끝 안내가 지휘 세션을 말하지 않는다(양성 짝: 위 단언)"
 assert_not_contains "$B1" 'PR 과 머지' "B-1: 「PR 과 머지」 를 가리키지 않는다(그 절은 로드맵 잡기에 있다)"
 # AC11 — 「spec 하나로」 의 되돌아가는 길: 생성 기록의 파일 지우기 · §7 분해됨 줄 지우기. 표로 고칠 수 없는 사유는 멈춘다.
+# Ruling: 옛 문장 그대로 — 「결과물 §7 의」 을 다른 테스트가 물지 않는다
 for lit in '`## 생성 기록` 에 적힌 파일을 지운다' '결과물 §7 의 `분해됨 — <로드맵 경로>` 줄을 지운다' '표로 고칠 수 없는 사유'; do
   has "$RDALL" "$lit" "roadmap-draft 되돌아가기: $lit"
 done
@@ -135,20 +138,21 @@ assert_file_has "$TPL" "분해됨 — <로드맵 경로>" "brief 템플릿 §7: 
 RED="$SD/references/redecompose.md"
 if [ -f "$RED" ]; then ok "redecompose.md 실재"; else no "redecompose.md 없음"; fi
 RTXT="$(cat "$RED" 2>/dev/null)"
-for lit in '빠짐 · 축소 · 여러 spec' '게이트 ③' '「로드맵 다시 잡기」' '지휘 세션' \
+for lit in '빠짐 · 축소 · 여러 spec' 'spec-review 게이트의 「수정 필요」' '「로드맵 다시 잡기」' '지휘 세션' \
            'roadmap_write.py" extract' '`## 분해안`' \
            '| 에픽 | 바뀌는 것 | 옮겨 가는 번호 | 새 의존 | 진행 중인 브랜치 · 설계문서 |' \
-           '"이대로 다시 나눈다 (권장)"' '"고치기"' '"그만둔다"' \
+           '"이대로 다시 나눈다"' '"고치기"' '"그만둔다"' \
            'R<max+1>' '사라지는 번호는 재사용하지 않는다' '머지되거나 끝난 에픽은 건드리지 않는다' '## 미룸' \
            'roadmap_write.py" update' '재분해 이력' '원래 바이트'; do
   has "$RTXT" "$lit" "redecompose: $lit"
 done
 
 # 리뷰 보강(I2 · I3 · I4) — 재분해 끝내기 · 전용 브랜치 · 상태 파일 표 갱신
+# Ruling: 옛 문장 그대로 — 「에픽의 feature 브랜치(진행 중인」 · 「`## 분해안` 표를」 · 「재분해가 그 리뷰의」 을 다른 테스트가 물지 않는다
 for lit in 'roadmap-<요지>` 브랜치를 전용 worktree' \
            '에픽의 feature 브랜치(진행 중인 설계문서가 있는 브랜치)는 고치지 않는다' \
            '## 7. 끝내기' '`check_bundle_coverage.py <묶음> <설계문서>` 를 먼저 돌려' 'spec-review 를 다시 돌린다' \
-           'spec-review 게이트 ③ 의 후속 질문' '`## 분해안` 표를 `roadmap_write.py extract` 출력으로 바꿔 둔다' \
+           'spec-review 게이트 「수정 필요」 의 후속 질문' '`## 분해안` 표를 `roadmap_write.py extract` 출력으로 바꿔 둔다' \
            '머지되거나 끝난 에픽' '재분해가 그 리뷰의 「로드맵 다시 잡기」 갈래에서 왔다'; do
   has "$RTXT" "$lit" "redecompose(리뷰): $lit"
 done
@@ -167,18 +171,20 @@ done
 # ── R3 넘김 — 분해된 일의 설계는 에픽 넘김 줄 · --bundle 로 ──────────────────
 RTPL="$SD/templates/roadmap-template.md"
 CONDUCT="$(win "$RTPL" '## 지휘 절차' '## ')"
+# Ruling: 옛 문장 그대로 — 「실행 방식은」 을 다른 테스트가 물지 않는다
 for lit in '/spec-distill:epic-conductor {{ROADMAP}}' '손으로 따르는 절차' '실행 방식은 writing-plans 가 권하는 방식이고, 계획 검토는 계획에 설계에 없던 결정이 있을 때만 기다린다.'; do
   has "$CONDUCT" "$lit" "로드맵 템플릿 지휘 절차: $lit"
 done
-for lit in '`--bundle <묶음의 레포 상대경로>` 를 붙여 spec-review 를 다시 돌린다' \
+# Ruling: 옛 문장 그대로 — 「`${CLAUDE_PLUGIN_ROOT}/references/」 을 다른 테스트가 물지 않는다
+for lit in '`--bundle <묶음의 레포 상대경로>` 를 붙여 spec-review' \
            '`${CLAUDE_PLUGIN_ROOT}/references/epic-handoff.md` 의 에픽 넘김 줄로 연다' \
            '`## 미룸` 표(칸: 항목 · 이유 · 받는 곳'; do
   has "$RTXT" "$lit" "redecompose(R3 넘김): $lit"
 done
 EH_LINE="$(grep -m1 '^> `@<bundle-abs>' "$SD/references/epic-handoff.md")"
-has "$EH_LINE" 'roadmap 에 <roadmap-rel> 을 적는다' "에픽 넘김 줄: 설계문서 frontmatter roadmap(게이트 ③ 의 열쇠)"
+has "$EH_LINE" 'roadmap 에 <roadmap-rel> 을 적는다' "에픽 넘김 줄: 설계문서 frontmatter roadmap(「수정 필요」 후속 갈래의 열쇠)"
 
-# ── R5 계획 2 AC32 — 재분해 신호는 열린 목록 · 이력 설명은 새 꼴 ──────────────────
+# ── AC32 — 재분해 신호는 열린 목록 · 이력 설명은 새 꼴 ──────────────────
 SIG="$(win "$RED" '## 1. 신호' '## ')"
 for lit in '목록은 닫혀 있지 않다' '에픽 설계 세션' '계획 · 구현 세션' '경계를 스스로 고치지 않고 보고한다' \
            '「이 에픽 다시 설계」 로 가고 이 절차로 오지 않는다'; do
@@ -189,7 +195,6 @@ for lit in '- 에픽 설계 세션 —' '- 계획 · 구현 세션 —'; do
 done
 RED_ALL="$(cat "$RED")"
 case "$RED_ALL" in *'이력에 한 줄'*) no "재분해 이력: 파일 어디에도 옛 「이력에 한 줄」 이 남았다" ;; *) ok "재분해 이력: 옛 「이력에 한 줄」 이 파일 어디에도 없다" ;; esac
-has "$RED_ALL" '새 표로 로드맵과 묶음을 다시 쓰고 이력에 남긴다' "재분해 이력: 선택지 설명도 새 꼴(양성 짝)"
 case "$SIG" in *'신호는 셋이다'*) no "AC32: 닫힌 「셋」 목록 문장이 남았다" ;; *) ok "AC32: 닫힌 「셋」 목록 문장이 없다(양성 짝: 열린 목록)" ;; esac
 APPLY="$(win "$RED" '## 5. 적용' '## ')"
 for lit in '`### <날짜> · <사유>`' '`- 바뀜:`' '`- 원문:`' '원문 칸에는 사용자 말만 둔다' \
@@ -198,19 +203,21 @@ for lit in '`### <날짜> · <사유>`' '`- 바뀜:`' '`- 원문:`' '원문 칸�
 done
 case "$APPLY" in *'재분해 이력에 한 줄('*) no "재분해 이력: 옛 한 줄 꼴 설명이 남았다" ;; *) ok "재분해 이력: 옛 한 줄 꼴 설명이 없다(양성 짝: 새 꼴)" ;; esac
 FIN7="$(win "$RED" '## 7. 끝내기' '## ')"
-has "$FIN7" '(「지적대로 고치기」 · 「이 에픽 다시 설계」 · 「로드맵 다시 잡기」 · 「직접 편집」 네 갈래)' "AC33: 재분해 7 이 게이트 ③ 의 네 갈래로 돌아간다"
+has "$FIN7" '(「지적대로 고치기」 · 「이 에픽 다시 설계」 · 「로드맵 다시 잡기」 · 「직접 편집」 네 갈래)' "AC33: 재분해 7 이 「수정 필요」 후속 질문의 네 갈래로 돌아간다"
 SRV="$SD/skills/spec-review/SKILL.md"
 SRTXT="$(cat "$SRV" 2>/dev/null)"
-has "$SRTXT" '「컨텍스트 쌓기 다시 열기」 갈래의 라벨은 로드맵 에픽이면 「로드맵 다시 잡기」 다' "로드맵 다시 잡기: spec-review 불릿이 로드맵 에픽의 라벨을 정한다"
-has "$SRTXT" '「로드맵 다시 잡기」: 얻음: ' "로드맵 다시 잡기: 갈래 설명이 새 라벨로 시작한다"
-has "$SRTXT" '「컨텍스트 쌓기 다시 열기」(`context-build` 재진입)' "로드맵 다시 잡기: 로드맵 밖 설계문서의 라벨은 그대로(양성 짝)"
+has "$SRTXT" '「컨텍스트 쌓기 다시 열기」 갈래의 라벨은 로드맵 에픽이면 「로드맵 다시 잡기」 다' "로드맵 다시 잡기: spec-review 불릿이 로드맵 에픽의 라벨을 정한다"  # Ruling: 옛 문장 그대로 — 「「컨텍스트 쌓기 다시 열기」 갈래의」 을 다른 테스트가 물지 않는다
+has "$SRTXT" '「컨텍스트 쌓기 다시 열기」(`context-build` 재진입)' "로드맵 다시 잡기: 로드맵 밖 설계문서의 라벨은 그대로(양성 짝)"  # Ruling: 옛 문장 그대로 — 「「컨텍스트 쌓기」 을 다른 테스트가 물지 않는다
 has "$RTXT" '「로드맵 다시 잡기」 갈래를 골랐을 때' "로드맵 다시 잡기: 재분해 1 이 새 라벨을 문다"
 has "$(cat "$SD/README.md" 2>/dev/null)" '재분해(「로드맵 다시 잡기」)' "로드맵 다시 잡기: README 가 새 라벨을 쓴다"
 case "$FIN7" in *'세 갈래)'*) no "AC33: 재분해 7 에 옛 「세 갈래」가 남았다" ;; *) ok "AC33: 재분해 7 에 옛 「세 갈래」가 없다(양성 짝: 네 갈래)" ;; esac
-assert_file_has "$SD/references/epic-handoff.md" '게이트 ③ 에서 「이 에픽 다시 설계」 와 재분해 갈래를 연다' "AC33: 넘김 줄 자리표 설명이 게이트 ③ 의 두 갈래를 말한다"
+assert_file_has "$SD/references/epic-handoff.md" '게이트의 「수정 필요」 후속 질문에서 「이 에픽 다시 설계」 와 재분해 갈래를 연다' "AC33: 넘김 줄 자리표 설명이 「수정 필요」 후속 질문의 두 갈래를 말한다"
+# 지운 압축 게이트의 번호(③)로 가리키지 않는다 — 양성 짝: 위 이름으로 가리키는 단언들.
+assert_file_absent "$SD/references/epic-handoff.md" '게이트 ③' "AC33: 넘김 줄 자리표 설명에 옛 「게이트 ③」 이 없다"
+assert_file_absent "$RED" '게이트 ③' "redecompose: 옛 「게이트 ③」 이 없다"
 UP="$(win "$RED" '## 6. 올리기' '## ')"
-has "$UP" '`${CLAUDE_PLUGIN_ROOT}/references/conducting-manual.md` 의 6' "재분해 6: 손 절차 파일의 6 을 가리킨다"
-has "$UP" '`${CLAUDE_PLUGIN_ROOT}/references/conducting-step-5.md` 의 스위트 대조' "재분해 6: 스위트 대조는 지휘 순환 걸음 5 지시서를 가리킨다"
+has "$UP" 'conducting-manual.md` 의 6' "재분해 6: 손 절차 파일의 6 을 가리킨다"
+has "$UP" '`${CLAUDE_PLUGIN_ROOT}/references/conducting-step-5.md` 의 스위트 대조' "재분해 6: 스위트 대조는 지휘 순환 걸음 5 지시서를 가리킨다"  # Ruling: 옛 문장 그대로 — 「`${CLAUDE_PLUGIN_ROOT}/references/」 을 다른 테스트가 물지 않는다
 case "$UP" in *'(지휘 절차 6)'*) no "재분해 6: 로드맵의 지휘 절차를 가리키는 옛 꼬리가 남았다" ;; *) ok "재분해 6: 옛 꼬리가 없다" ;; esac
 
 # ── AC11 — 재결정 규약 한 줄 ────────────────────────────────────────────────

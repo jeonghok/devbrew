@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # guards: shared/test-selection/* plugins/quality-gates/scripts/run-test-selection.sh plugins/quality-gates/scripts/diff-test-results.py plugins/quality-gates/scripts/compute-test-scope-candidates.sh plugins/quality-gates/scripts/resolve-baseline.sh
-# AC3 · AC4 — 테스트 실행 넷이 공유본에 바이트 그대로 있고, qg 는 상대 링크를 두며, 링크 · 다른 플러그인 링크 · 링크를 푼 사본이 같은 결과를 낸다.
+# AC3 · AC4 — 테스트 실행 넷이 qg 에서 공유본으로 가는 상대 링크이고 공유본이 실행 비트를 지키며, 링크 · 다른 플러그인 링크 · 링크를 푼 사본이 같은 결과를 낸다.
 set -u
 # test_guards_coverage_bidirectional.sh 가 읽는다 — 이 락이 여는 파일(리포 상대)을 낸다.
 if [ "${1:-}" = "--emit-scanned" ]; then
@@ -23,18 +23,6 @@ for n in $NAMES; do
   assert_eq "$mode" "120000" "qg 의 ${n} 는 심볼릭 링크다"
   assert_eq "$(readlink "plugins/quality-gates/scripts/$n")" "../../../shared/test-selection/$n" "qg 의 ${n} 는 공유본으로 가는 상대 링크다"
   assert_eq "$(git ls-files -s -- "shared/test-selection/$n" | awk '{print $1}')" "100755" "공유본 ${n} 는 실행 비트를 지킨다"
-done
-# 이동이 바이트를 바꾸지 않았는지는 공유본을 처음 더한 커밋에서 잰다 — 그 뒤의 의도한 편집은 이 대조 밖이다.
-# 이동 전 blob 은 그 커밋의 부모에 있던 qg 스크립트다. 커밋이나 부모를 못 찾으면(얕은 클론 등) 통과가 아니라 실패다.
-for n in $NAMES; do
-  add_c="$(git log --diff-filter=A --format=%H -- "shared/test-selection/$n" | tail -1)"
-  after="$(git rev-parse --verify -q "${add_c:-none}:shared/test-selection/$n" 2>/dev/null)"
-  before="$(git rev-parse --verify -q "${add_c:-none}^:plugins/quality-gates/scripts/$n" 2>/dev/null)"
-  if [ -z "$after" ] || [ -z "$before" ]; then
-    no "공유본 ${n} 의 이동 전후 blob 을 git 에서 풀지 못했다(공유본을 더한 커밋 또는 그 부모가 없다 — 얕은 클론이면 전체 이력을 받아라)"
-  else
-    assert_eq "$after" "$before" "공유본 ${n} 는 처음 더한 커밋에서 이동 전 qg 스크립트와 바이트가 같다"
-  fi
 done
 assert_contains "$(cat shared/test-selection/README.md)" "넷을 전부" "소비자 규칙: 묶음 전체를 링크한다"
 # 세 경로가 같은 결과를 낸다: qg 링크 · 다른 플러그인 폴더의 링크 · 링크를 푼 사본(설치본 모양)

@@ -238,6 +238,8 @@ def _measure_row(name, plugin_root, superpowers_base, plugin=""):
         return _run_version(["gh", "--version"])
     if name == "claude-code":
         return _run_version(["claude", "--version"])
+    if name == "herdr-core":
+        return _run_version(["hc", "--version"])
     if name == "PyYAML":
         try:
             import yaml

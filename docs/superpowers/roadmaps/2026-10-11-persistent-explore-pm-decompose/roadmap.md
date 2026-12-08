@@ -1,7 +1,6 @@
 ---
 type: roadmap
 source_brief: docs/superpowers/interview/2026-10-11-persistent-explore-pm-decompose-interview.md
-review_model: opus
 test_command: bash tools/suite/run-all.sh
 test_failure_pattern: "^FAILED (.+)$"
 ---

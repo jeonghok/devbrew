@@ -24,12 +24,11 @@ ENTRY_SKILLS = (
     ("spec-distill", "spec-review"),
     ("spec-distill", "roadmap-status"),
     ("spec-distill", "epic-conductor"),
-    ("plugin-audit", "plugin-audit"),
     ("project-init", "project-init"),
     ("quality-gates", "quality-pipeline"),
     ("quality-gates", "artifact-critique"),
 )
-USER_ONLY = frozenset({("plugin-audit", "plugin-audit"), ("project-init", "project-init")})
+USER_ONLY = frozenset({("project-init", "project-init")})
 
 # 축 E — 공식 skill frontmatter 키 20개. devbrew 의 cost_class 는 공식 키 `metadata` 아래에 둔다(CLAUDE.md 컴포넌트 격리).
 # 출처: https://code.claude.com/docs/en/skills frontmatter reference (확인 2026-10-09).
@@ -67,8 +66,8 @@ _LEAD = r"(?:^|(?<=[\s`'\"(「*\[|>]))"
 _TRAIL = r"(?=$|[\s`'\"@)」])"
 FULL_CALL_RE = re.compile(_LEAD + r"/([a-z0-9][a-z0-9-]*):([a-z0-9][a-z0-9-]*)" + _TRAIL)
 OLD_NAME_RE = re.compile(
-    r"conducting-interview|framing-requests|reviewing-spec|auditing-plugins|critiquing-artifacts"
-    r"|commands/(?:interview|request-framing|plugin-audit|project-init|qg)\.md"
+    r"conducting-interview|framing-requests|reviewing-spec|critiquing-artifacts"
+    r"|commands/(?:interview|request-framing|project-init|qg)\.md"
     r"|spec-interview|spec-distill:interview(?![-A-Za-z0-9_])"
     r"|(?<![-A-Za-z0-9_])(?:request-framing|pm-interview)(?![-A-Za-z0-9_])")
 # 옛 호출은 뒤에 이름 글자 · 경로 글자 · 확장자(`/qg.md`)가 이어지지 않으면 잡는다(조사 · 구두점 · 문장 끝 마침표가 붙은 꼴 포함) — _TRAIL 은 G 축과 함께 쓰므로 넓히지 않는다
@@ -195,7 +194,7 @@ class Scan:
                   if fm and not is_internal(fm) and first(fm, "disable-model-invocation").lower() == "true")
         for p, d in sorted(dmi - USER_ONLY):
             L.add("F", "plugins/%s/skills/%s/SKILL.md" % (p, d), 1,
-                  "disable-model-invocation: true 는 {plugin-audit, project-init} 둘에만 둔다")
+                  "disable-model-invocation: true 는 project-init 에만 둔다")
         for p, d in sorted(USER_ONLY - dmi):
             L.add("F", "plugins/%s/skills/%s/SKILL.md" % (p, d), 1,
                   "사용자 전용 진입 skill 에 disable-model-invocation: true 가 없다")

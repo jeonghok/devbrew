@@ -58,7 +58,7 @@ EOF_CAND
 
 n_run=0
 [ -n "$RUNNERS" ] && n_run="$(printf '%s\n' "$RUNNERS" | grep -c .)"
-if [ "$n_run" -ge 4 ]; then
+if [ "$n_run" -ge 3 ]; then
   ok "도출: 서로 다른 러너 ${n_run}개 (배포 링크 접은 뒤 — vacuous 아님)"
   printf '%s\n' "$RUNNERS" | sed 's/^/      /'
 else

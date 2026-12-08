@@ -22,8 +22,6 @@
 #                                   given commit == its end (no re-derivation from refs).
 #                                   Every way the sha is not a declared free variable
 #                                   (§6.4.1). No sandbox required.
-#
-# 샌드박스(create-sandbox · mutation-guard)는 plugins/plugin-audit/scripts/audit-sandbox.sh 로 옮겨 갔다.
 
 set -u
 
@@ -208,7 +206,6 @@ case "${1:-}" in
     make_detached_worktree "$ch_sha" "$3" head
     ;;
   remove)
-    # 같은 의미의 다른 사본: plugins/plugin-audit/scripts/audit-sandbox.sh 의 `remove` — 의미가 같다(가드 바꾸면 둘 다).
     [[ $# -eq 2 ]] || die "usage: remove <abs-path>"
     target="$2"
     # 받는 것: <repo>/.claude/worktrees/qg-(base|head)-<1~8자> 뿐.

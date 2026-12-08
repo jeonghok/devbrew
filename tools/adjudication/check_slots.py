@@ -42,9 +42,6 @@ FORBIDDEN_KINDS = ("prior_verdict", "score", "orchestrator_framing")
 #     `premises` 는 orchestrator 가 R1 에서 도출한 전제 목록 → **ⓔ, 위에서 이미
 #     센 두 번째 항목**(면제 등재는 EXEMPT_SLOTS 참고, 이 bullet 은 새로 세지 않는다).
 #   · `coverage-mapper.ledger_state` — 원장 «상태»의 요약이지 판단이 아니다 → ⓐ.
-#   · `plugin-auditor.axis_task`/`candidate_clues` — `audit-workflow.js` 의
-#     CONTRACT 가 *"나는 이 단서들이 참인지 거짓인지 말하지 않는다"* 로
-#     판단 배제를 명시한다 → ⓐ/ⓒ.
 #   · brief/seed 계열 넷(`brief`/`document`/`draft`/`seed`) — 원문 인라인 → ⓑ.
 # 남은 슬롯은 전부 경로·반복자·enum 이다.
 EXEMPT_SLOTS = {
@@ -58,15 +55,6 @@ EXEMPT_SLOTS = {
     ("quality-gates:artifact-adversarial", "merged_findings_file"):
         "C6(1) artifact-critic(+codex) 의 merged findings 를 verdict 하는 것이 이 agent 의 "
         "과업이다 — 대응물이 없다",
-    # 최종 리뷰 A/m1 — 조인 인용 검사가 이 사유를 「너무 얇다」로 잡았다.
-    # 이전 문구("감사 findings 를 반박하는 것이 과업이다")는 «어느 조건인가»만
-    # 있고 «왜 그 조건에 해당하는가»가 없었다. 형제 둘과 같은 수준으로 적는다.
-    ("plugin-audit:audit-refuter", "findings"):
-        "C6(1) plugin-auditor 가 낸 감사 findings 를 반박(refute)해 살아남는 "
-        "것만 남기는 것이 이 agent 의 유일한 과업이다 — 앞 판정을 안 받으면 "
-        "반박할 대상 자체가 없어 대응물이 원리적으로 없다. 오염 위험은 "
-        "audit-workflow.js 의 CONTRACT 가 「나는 이 단서들이 참인지 거짓인지 "
-        "말하지 않는다」로 사전 판정을 빼서 낮춘다.",
     ("spec-distill:blind-spot-prober", "framing"):
         "C6(1) 이 agent 의 과업은 «지금의 framing 에 대한» 적대적 premortem "
         "이다 — 프로브의 대상이 정의상 오케스트레이터가 모은 그 framing(사용자 원문과 확인한 사실) "
@@ -93,7 +81,8 @@ EXEMPT_SLOTS = {
 # 2026-09-06 4→5: steelman-builder.premises (위 항목의 사유). 전제 목록은 정의상 orchestrator 종합이다.
 # PR4a 5→4: quality-gates:adversarial 항목 삭제(agent 자체가 사라짐; 대체 agent
 # doc-recritic 의 findings 는 kind: artifact 라 면제 대상이 아니다 — 위 주석).
-EXEMPT_SLOTS_BASELINE = 4
+# →3(2026-12-05 plugin-audit 제거): audit-refuter 항목이 agent 와 함께 사라짐.
+EXEMPT_SLOTS_BASELINE = 3
 
 # 변수명이 판정·점수를 시사하면 kind 가 금지 셋 중 하나여야 한다.
 # 그러면 면제 등재가 강제되고, 등재는 C6 인용을 요구한다.

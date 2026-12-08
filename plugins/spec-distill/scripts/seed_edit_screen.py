@@ -3,7 +3,7 @@
 
   preview <base> <seed>                     기준 사본 → seed 의 덩어리 JSON(`hunks` 와 같은 꼴 ·
                                             seed_sha256 포함). 공시 기록(.shown)을 남기지 않는다.
-  screen --hunks <덩어리 JSON> --reasons <이유 파일> --state-dir <원장 폴더> [--final]
+  screen --hunks <덩어리 JSON> --reasons <이유 파일> --state-dir <원장 폴더>
                                             화면 JSON({"text", "hunks", "questions", "notices"}).
                                             선택지 설명은 질문 기준 길이(DEVBREW_DOCREVIEW_ASK_WIDTH ·
                                             기본 110) 안에 든다 — 값이 잘못되면 rc 2.
@@ -297,24 +297,17 @@ def split_sizes(n: int) -> list[int]:
 
 
 MULTI_QUESTION = "그대로 둘 곳을 고르세요. 고르지 않은 곳은 되돌립니다. 전부 되돌리려면 기타 칸에 적어 주세요."
-KEEP_HEAD = "얻음: 편집이 남는다(%s · 고친 이유(저자가 댐): "
-KEEP_TAIL = ") · 내줌: 틀린 편집도 남는다"
-REVERT_DESC = ("얻음: 기준 사본의 글로 돌아간다 · "
-               "내줌: 편집이 고친 것도 사라진다 — 지적을 고친 편집이면 그 지적은 안 고친 채 남는다")
+KEEP_HEAD = "%s · 고친 이유(저자가 댐): "
+REVERT_DESC = "기준 사본의 글로 돌아가고, 지적을 고친 편집이면 그 지적은 안 고친 채 남는다"
 REASON_MIN = 12   # 요약이 길어 자리가 모자라도 이유 줄은 이만큼(「…」 포함) 싣는다
 
 
-def _unmark(s: str) -> str:
-    """설명 표지(얻음: · 내줌:)를 흉내 낸 글자가 설명의 꼴을 흐리지 않게 콜론 앞에 공백을 넣는다."""
-    return s.replace("얻음:", "얻음 :").replace("내줌:", "내줌 :")
-
-
 def keep_desc(v: dict, width: int) -> str:
-    """「그대로 둔다」 의 설명 — 얻음에 덩어리 요약(그대로)과 고친 이유(권장의 근거 — 넘치면 끝을 「…」 로)를 싣는다.
+    """「그대로 둔다」 의 설명 — 덩어리 요약(그대로)과 고친 이유(권장의 근거 — 넘치면 끝을 「…」 로)를 싣는다.
     전체가 질문 기준 길이(`width`) 안에 들게 이유 줄만 엔진의 줄임(`docreview_advice.clip`)으로 줄인다."""
     head = KEEP_HEAD % v["summary"]
-    room = max(width - len(head) - len(KEEP_TAIL), REASON_MIN)
-    return head + docreview_advice.clip(_unmark(v["reason"]), room) + KEEP_TAIL
+    room = max(width - len(head), REASON_MIN)
+    return head + docreview_advice.clip(v["reason"], room)
 
 
 def build_questions(views: list[dict], width: int = docreview_config.ASK_WIDTH_DEFAULT) -> list[dict]:
@@ -348,7 +341,7 @@ def build_questions(views: list[dict], width: int = docreview_config.ASK_WIDTH_D
     return out
 
 
-def build_screen(hunks_doc: dict, reasons_path: str, state_dir: str, final: bool = False,
+def build_screen(hunks_doc: dict, reasons_path: str, state_dir: str,
                  width: int = docreview_config.ASK_WIDTH_DEFAULT) -> dict:
     hunks = hunks_doc["hunks"]
     views = [hunk_view(h) for h in hunks]
@@ -373,7 +366,7 @@ def build_screen(hunks_doc: dict, reasons_path: str, state_dir: str, final: bool
         shown.append(pieces)
         v["reason"] = " · ".join(pieces)
         v["recommend"] = bool(ent["ids"]) and not ent["self"] and all(k == "confirmed" for k in kinds) \
-            and used is not None and not final
+            and used is not None
     notices = []
     if rs["unreadable"]:
         notices.append("이유 파일을 읽지 못했다 — 고친 이유를 쓰지 않았다")
@@ -466,7 +459,6 @@ def main(argv=None) -> int:
     sc.add_argument("--hunks", required=True)
     sc.add_argument("--reasons", required=True)
     sc.add_argument("--state-dir", required=True)
-    sc.add_argument("--final", action="store_true")
     mk = sp.add_parser("mark-used")
     mk.add_argument("--hunks", required=True)
     mk.add_argument("--reasons", required=True)
@@ -508,7 +500,7 @@ def main(argv=None) -> int:
         print("[spec-distill] 질문 설명 기준 길이 %s=%r 이 허용 범위(%s)의 정수가 아니다"
               % (docreview_config.ASK_WIDTH_ENV, e.raw, docreview_config.ask_width_range()), file=sys.stderr)
         return 2
-    print(json.dumps(build_screen(doc, a.reasons, a.state_dir, a.final, width), ensure_ascii=False))
+    print(json.dumps(build_screen(doc, a.reasons, a.state_dir, width), ensure_ascii=False))
     return 0
 
 

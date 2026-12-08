@@ -753,6 +753,40 @@ class OldLetters(SyncRepo):   # 옛 편지 파일이 상태 브랜치에 남는�
         self.assertFalse([l for l in out.splitlines() if " — 이상:" in l], out)
 
 
+class RemoteRows(SyncRepo):   # E3 계획 2 AC10 — 경로 칸이 `<서버>:<경로>` 인 줄이 있는 기계 상태
+    FAR = "srv1:/home/u/r/wt/e1"
+
+    def test_views_and_sync_read_remote_rows(self):
+        cp0 = self.run_py(SCRIPTS / "control_plane.py", "show", RM, "E1")
+        rs0 = self.run_py(SCRIPTS / "roadmap_status.py", RM)
+        self.assertEqual(self.ledger("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        for sec, cells, where in (("자원", "worktree · %s · E1 · 계획 · t" % self.FAR, "경로=" + self.FAR),
+                                  ("살아 있는 agent", "plan-e1 · E1 · 계획 · %s · t" % self.FAR, "이름=plan-e1")):
+            self.assertEqual(self.ledger("add", "--roadmap", RM, "--session", SID, "--section", sec, "--cells", cells)[0], 0)
+            self.addCleanup(self.ledger, "drop", "--roadmap", RM, "--session", SID, "--section", sec, "--where", where)
+        self.ledger("release", "--roadmap", RM, "--session", SID)   # 다음 맞추기가 표지를 새로 잡아 주인 모를 worktree 구간을 돈다
+        # hc 가 없는 PATH — hc 가 있으면 세션 담당자 구간이 hc ls 와 견줘 이 줄을 「견줄 줄」 이상으로 낸다(Workers 가 잰다)
+        rc, out, err = self.sync(env=dict(self.env, PATH="%s:/usr/bin:/bin" % self.bin_nohc))
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("주인 모를 worktree — 없음", out.splitlines())
+        self.assertNotIn("Traceback", out + err)
+        self.assertIn("세션 담당자 — hc 없음 — 표의 줄 1 은 하니스 agent 목록과 견줄 줄", out.splitlines())   # 맞추기 자신이 원격 줄을 읽었다
+        self.assertFalse([l for l in out.splitlines() if " — 이상:" in l], out)
+        m = self.machine()   # 맞추기를 지난 뒤에도 두 줄이 그대로 읽힌다 — roadmap_status 의 read_machine 과 같은 파서
+        self.assertEqual([r["경로"] for r in m["자원"]], [self.FAR])
+        self.assertEqual([r["worktree"] for r in m["살아 있는 agent"]], [self.FAR])
+        rc, out, err = self.run_py(SCRIPTS / "control_plane.py", "show", RM, "E1")
+        self.assertEqual(rc, cp0[0], out + err)
+        self.assertIn(self.FAR, out)
+        self.assertNotIn("Traceback", out + err)
+        rc, out, err = self.run_py(SCRIPTS / "roadmap_status.py", RM)
+        self.assertEqual(rc, rs0[0], out + err)
+        self.assertNotIn("Traceback", out + err)
+        for why in ("기계 상태를 읽지 못했다", "PR 캐시를 읽지 못했다"):   # 원격 줄이 든 기계 상태를 읽었다
+            self.assertNotIn(why, out + err)
+            self.assertNotIn(why, rs0[1] + rs0[2])
+
+
 class Steps(SyncRepo):
     def test_unmapped_stage_line(self):   # Review Focus 4
         rc, out, err = self.sync()

@@ -795,7 +795,7 @@ class DecisionHeadIsLinear(unittest.TestCase):
         import subprocess
         code = ("import sys; sys.path.insert(0, %r); import check_brief as C; "
                 "print(bool(C.PROVENANCE_MARK_RE.search('⟨S1⟩ ⟨S2⟩' * 2000 + 'x')))"
-                % str(Path(B.__file__).resolve().parent))
+                % str(Path(B.__file__).absolute().parent))  # 풀지 않는다 — brief_body 는 shared/settings 를 가리키는 링크이고 check_brief 는 그 링크 옆에 있다
         try:
             r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=5)
         except subprocess.TimeoutExpired:
@@ -808,7 +808,7 @@ class DecisionHeadIsLinear(unittest.TestCase):
         import subprocess
         code = ("import sys; sys.path.insert(0, %r); import check_brief as C; "
                 "print(bool(C.PROVENANCE_MARK_RE.search('x' + '⟨S1⟩ ' * 30000 + 'x')))"
-                % str(Path(B.__file__).resolve().parent))
+                % str(Path(B.__file__).absolute().parent))  # 풀지 않는다 — brief_body 는 shared/settings 를 가리키는 링크이고 check_brief 는 그 링크 옆에 있다
         try:
             r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=5)
         except subprocess.TimeoutExpired:

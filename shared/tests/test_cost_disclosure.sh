@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# guards: plugins/*/skills/*/SKILL.md CLAUDE.md docs/philosophy/*.md
-# 지출 승인 대신 규모 공시(CLAUDE.md cost_class 줄 · 철학 P22).
-#  (가) 모든 SKILL.md 와 규칙 문서에 지출 승인 문구가 없다 — 대상은 도출한다.
-#  (나) 게이트가 있던 세 skill 의 공시 절에 「지출 승인을 묻지 않는다」 가 있다.
-#  RC14 — 세 skill 의 루프 상한 · kill switch 는 남는다.
+# guards: plugins/*/skills/*/SKILL.md CLAUDE.md
+# 지출 승인 대신 규모 공시.
+#  (가) 모든 SKILL.md 와 CLAUDE.md 에 지출 승인 문구가 없다 — 대상은 도출한다.
+#  (나) 게이트가 있던 두 skill 의 공시 절에 「지출 승인을 묻지 않는다」 가 있다.
+#  RC14 — 두 skill 의 루프 상한은 남는다.
 # Run (리포 루트에서): bash shared/tests/test_cost_disclosure.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -12,7 +12,7 @@ BANNED=('지출 동의' '지출 전 명시' '지출-전 명시' '지출 승인 �
 
 derive_git() { git -C "$1" ls-files -- 'plugins/*/skills/*/SKILL.md' | sort; }
 derive_find() { ( cd "$1" && find plugins -path '*/skills/*/SKILL.md' | sort ); }
-derive_rules() { ( cd "$1" && ls CLAUDE.md docs/philosophy/*.md 2>/dev/null ); }
+derive_rules() { ( cd "$1" && ls CLAUDE.md 2>/dev/null ); }
 
 # scan <root> <목록 파일> — 걸린 파일마다 <파일>\t<문구>. 읽지 못한 파일도 낸다(조용한 통과 금지).
 scan() {
@@ -51,13 +51,11 @@ else
   diff "$TMP/git.lst" "$TMP/find.lst" | sed 's/^/      /'
 fi
 assert_eq "$(grep -cxF 'CLAUDE.md' "$TMP/rules.lst")" "1" "도출: 규칙 문서에 CLAUDE.md 가 든다"
-n_phil="$(grep -c '^docs/philosophy/' "$TMP/rules.lst")"
-[ "$n_phil" -gt 0 ] && ok "도출: 규칙 문서에 docs/philosophy/*.md ${n_phil}개가 든다" || no "도출: docs/philosophy/*.md 를 하나도 찾지 못했다"
 
 # ── (가) 실제 레포 — 지출 승인 문구 0 ───────────────────────────────────────
 cat "$TMP/find.lst" "$TMP/rules.lst" > "$TMP/all.lst"
 hits="$(scan "$ROOT" "$TMP/all.lst")"
-assert_eq "$hits" "" "(가) SKILL.md · CLAUDE.md · 철학 문서에 지출 승인 문구가 없다"
+assert_eq "$hits" "" "(가) SKILL.md · CLAUDE.md 에 지출 승인 문구가 없다"
 
 # 양성 — 상한을 여는 질문은 걸리지 않는다(훑은 목록에 들었고 문구가 있고 scan 이 내지 않는다).
 for pair in 'plugins/spec-distill/skills/context-build/SKILL.md|닿으면 연장을 묻는다' \
@@ -90,34 +88,23 @@ derive_find "$C" > "$TMP/c1.lst"
 assert_eq "$(grep -c . "$TMP/c1.lst")" "$((n_find + 1))" "대조 (2): 새 skill 을 더하면 find 도출이 하나 는다"
 assert_eq "$(scan "$C" "$TMP/c1.lst")" "$(printf '%s\t%s' "$ZZ" '이름 붙인 예외')" "대조 (2): 새 skill 의 지출 승인 문구가 걸린다"
 
-# ── (나) 세 skill 의 공시 절 ────────────────────────────────────────────────
-# win <파일> <시작 줄 머리> <끝 줄 머리> — 시작 줄부터 끝 줄 앞까지(머리는 줄 맨 앞 글자 그대로). 끝을 못 찾으면 rc 3.
+# ── (나) 두 skill 의 공시 절 ────────────────────────────────────────────────
+# win <파일> <시작 줄 머리> <끝 줄 머리> — 시작 줄부터 끝 줄 앞까지(머리는 줄 맨 앞 ERE). 끝을 못 찾으면 rc 3.
+# 머리는 ENVIRON 으로 넘긴다 — awk -v 는 `\.` 같은 이스케이프를 풀어 버린다.
 win() {
-  awk -v s="$2" -v e="$3" 'f && index($0, e)==1 {done=1; exit} index($0, s)==1 {f=1} f {print} END {exit (done ? 0 : 3)}' "$1"
+  WS="$2" WE="$3" awk 'BEGIN {s=ENVIRON["WS"]; e=ENVIRON["WE"]} f && $0 ~ e {done=1; exit} $0 ~ s {f=1} f {print} END {exit (done ? 0 : 3)}' "$1"
 }
 EC="$ROOT/plugins/spec-distill/skills/epic-conductor/SKILL.md"
-PA="$ROOT/plugins/plugin-audit/skills/plugin-audit/SKILL.md"
 AC="$ROOT/plugins/quality-gates/skills/artifact-critique/SKILL.md"
-W_EC="$(win "$EC" '### 4. 규모 공시' '##')"; rc_ec=$?
-W_PA="$(win "$PA" '2. **범위 고르기 · 규모 공시' '3. **실행 디렉토리**')"; rc_pa=$?
-W_AC="$(win "$AC" '### E3 — 범위 고르기 · 규모 공시' '##')"; rc_ac=$?
-assert_eq "$rc_ec" "0" "(나) epic-conductor: 「### 4. 규모 공시」 절의 시작과 끝을 찾았다"
-assert_eq "$rc_pa" "0" "(나) plugin-audit: step 2 「범위 고르기 · 규모 공시」 부터 step 3 앞까지 찾았다"
-assert_eq "$rc_ac" "0" "(나) artifact-critique: 「### E3 — 범위 고르기 · 규모 공시」 절의 시작과 끝을 찾았다"
+W_EC="$(win "$EC" '^### [0-9]+\. 규모 공시' '^##')"; rc_ec=$?
+W_AC="$(win "$AC" '^### E[0-9]+ — 범위 고르기 · 규모 공시' '^##')"; rc_ac=$?
+assert_eq "$rc_ec" "0" "(나) epic-conductor: 「규모 공시」 절의 시작과 끝을 찾았다"
+assert_eq "$rc_ac" "0" "(나) artifact-critique: 「범위 고르기 · 규모 공시」 절의 시작과 끝을 찾았다"
 assert_contains "$W_EC" '지출 승인을 묻지 않는다' "(나) epic-conductor 규모 공시 절: 지출 승인을 묻지 않는다"
-assert_contains "$W_PA" '지출 승인을 묻지 않는다' "(나) plugin-audit step 2: 지출 승인을 묻지 않는다"
-assert_contains "$W_AC" '지출 승인을 묻지 않는다' "(나) artifact-critique E3: 지출 승인을 묻지 않는다"
-assert_contains "$W_PA" '「감사자 k · 반박 최대 k · codex 감사 k회' "(나) plugin-audit step 2 (b): 규모 공시 줄 본문(감사자 k · 반박 최대 k · codex 감사 k회)"
+assert_contains "$W_AC" '지출 승인을 묻지 않는다' "(나) artifact-critique: 지출 승인을 묻지 않는다"
 
-# 규칙 문서도 같은 문장을 갖는다(음성 scan 의 양의 짝).
-COST="$(grep -F '**모든 skill 은 frontmatter `metadata` 아래에 `cost_class` 를 선언한다**' "$ROOT/CLAUDE.md")"
-P22="$(awk '/^### P22/{f=1;next} /^(## |### )/{f=0} f' "$ROOT/docs/philosophy/devbrew-harness-philosophy.md")"
-assert_contains "$COST" '어느 클래스의 skill 도 지출 승인을 묻지 않는다' "규칙: CLAUDE.md cost_class 줄에 지출 승인을 묻지 않는다"
-assert_contains "$P22" '어느 클래스의 스킬도 지출 승인을 묻지 않는다' "규칙: 철학 P22 에 지출 승인을 묻지 않는다"
-
-# ── RC14 — 루프 상한 · kill switch 는 남는다 ──────────────────────────────────
+# ── RC14 — 루프 상한은 남는다 ──────────────────────────────────
 assert_contains "$W_EC" '엔진의 재리뷰 상한까지' "RC14 epic-conductor: 규모 줄이 리뷰 라운드 상한을 밝힌다"
-assert_contains "$W_PA" '상한 없음' "RC14 plugin-audit: step 2 이 상한 없는 부분을 밝힌다"
 for lit in 'effective_max_rounds' 'artifact_stagnation.py'; do
   assert_contains "$(cat "$AC")" "$lit" "RC14 artifact-critique: $lit"
 done

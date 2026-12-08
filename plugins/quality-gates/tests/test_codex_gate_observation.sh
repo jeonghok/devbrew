@@ -151,7 +151,7 @@ run_gate() {   # $1=SKILL, $2=runner basename, $3=capture, $4=gate_path(전제 �
   mkdir -p "$cap"
   ( cd "$ROOT"
     env "$@" PATH="$gate_path" CODEX_CAPTURE_DIR="$cap" \
-        CLAUDE_PLUGIN_ROOT="$plugin_root" PR="$plugin_root" PA="$plugin_root" SD="$plugin_root" \
+        CLAUDE_PLUGIN_ROOT="$plugin_root" PR="$plugin_root" SD="$plugin_root" \
         AXIS_FILE="$w/input.md" PAYLOAD="$w/input.md" spec_path="$w/input.md" \
         CODEX_JSON="$w/out.json" CODEX_YAML="$w/out.yaml" BUNDLE="$w/input.md" \
         HOME="$SCRATCH/home" CODEX_API_KEY=t \
@@ -186,7 +186,6 @@ for i in "${!GATED_RUNNER[@]}"; do
   case "$plugin" in
     quality-gates) sw=DEVBREW_QUALITY_GATES_DISABLE_CODEX ;;
     spec-distill)  sw=DEVBREW_SPEC_DISTILL_DISABLE_CODEX ;;
-    plugin-audit)  sw=DEVBREW_PLUGIN_AUDIT_DISABLE_CODEX ;;
     *) no "$label: 알 수 없는 플러그인 $plugin — kill switch 변수를 특정할 수 없다"; continue ;;
   esac
 
@@ -285,7 +284,7 @@ for i in "${!GATED_RUNNER[@]}"; do
       # UNGATED 원장)가 리터럴 게이트가 되면 이 목록은 자란다.
       case "$label" in
         # 라벨 = skill 디렉토리 이름(위 label= 도출).
-        plugin-audit|spec-review|reviewing-brief|intent-sync)
+        spec-review|reviewing-brief|intent-sync)
           if grep -q 'detector_not_runnable' "$NODETECT_CAP.stderr" 2>/dev/null; then
             ok "$label: 감지기 부재 → codex 0회 + stderr에 detector_not_runnable (loud-failure 확인)"
           else

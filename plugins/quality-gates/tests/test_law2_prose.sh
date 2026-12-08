@@ -89,12 +89,8 @@ else
   ok "AC1: CLAUDE.md 에 kebab agent-격리 서술 없음"
 fi
 
-# --- AC2: CLAUDE.md 가 allowlist 규범을 명시한다 (body-unique 문구) ---
-# 헤더-satisfiable 함정 회피: 헤더가 아니라 본문에만 있는 문구를 요구한다.
-grep -qF 'denylist는 시간에 대해 fail-open' CLAUDE.md \
-  && ok "AC2: denylist 시간-fail-open 근거 명시" \
-  || no "AC2: CLAUDE.md 에 'denylist는 시간에 대해 fail-open' 근거가 없다"
-grep -qE '`tools:`[^`]*allowlist' CLAUDE.md \
-  && ok "AC2: tools: allowlist 규범 명시" \
-  || no "AC2: CLAUDE.md 가 tools: allowlist 를 요구하지 않는다"
+# --- AC2: 저술 가이드가 agent 격리를 `tools:` allowlist 로 말한다 ---
+grep -qE '`tools:`[^`]*allowlist' docs/plugin-authoring.md \
+  && ok "AC2: 저술 가이드에 tools: allowlist 격리 명시" \
+  || no "AC2: 저술 가이드가 tools: allowlist 격리를 말하지 않는다"
 finish

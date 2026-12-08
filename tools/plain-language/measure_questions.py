@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""질문 도구 호출을 직전에 부른 skill 로 나눠, 질문 창 밖을 가리키는 문구 · 추천의 대가 · 리뷰 결정 질문의 전문 줄을 잰다.
+"""질문 도구 호출을 직전에 부른 skill 로 나눠, 질문 창 밖을 가리키는 문구 · 리뷰 결정 질문의 전문 줄을 잰다.
 
 정의:
 - 폴더 아래 *.jsonl 을 재귀로 읽는다(하위 agent 기록 포함). 경로 정렬 순서로 읽고, 같은 uuid 는 처음 것만 센다.
@@ -8,7 +8,6 @@
   요약에 세는 질문은 직전 skill 이 devbrew 플러그인의 것(measure_output.devbrew_plugin)인 질문이다.
 - out_of_window: 질문 본문이나 어느 선택지 설명에 문구 목록의 문구가 하나라도 있다.
 - recommended: 어느 라벨이 (권장) 또는 (Recommended) 를 가진다.
-  recommended_all_tradeoff: 그 가운데 모든 선택지 설명에 「얻음:」과 「내줌:」이 있다.
 - review_decision: 어느 라벨이 엔진의 상태어(고친다 · 그대로 둔다 · 나중에 정한다 · 채택 · 기각 · 보류 ·
   현재 변경 유지 · 이전 상태로 원복)로 시작한다.
   review_decision_with_fulltext: 그 가운데 본문에 「전문:」으로 시작하는 줄이 있다.
@@ -156,7 +155,7 @@ def _has_fulltext_line(text):
 
 
 def summarize(questions, phrases):
-    s = dict.fromkeys(("questions", "out_of_window", "recommended", "recommended_all_tradeoff",
+    s = dict.fromkeys(("questions", "out_of_window", "recommended",
                        "review_decision", "review_decision_with_fulltext"), 0)
     for q in questions:
         if not devbrew_plugin(q.skill):
@@ -167,8 +166,6 @@ def summarize(questions, phrases):
             s["out_of_window"] += 1
         if any(m in lb for lb, _ in q.options for m in RECOMMEND_MARKS):
             s["recommended"] += 1
-            if all("얻음:" in ds and "내줌:" in ds for _, ds in q.options):
-                s["recommended_all_tradeoff"] += 1
         if any(lb.startswith(STATE_WORDS) for lb, _ in q.options):
             s["review_decision"] += 1
             if _has_fulltext_line(q.text):
@@ -219,9 +216,9 @@ def main(argv=None):
     for name in sorted({q.skill for q in qs if devbrew_plugin(q.skill)}):
         by_skill[name] = summarize([q for q in qs if q.skill == name], phrases)
     t = total
-    print("질문 %d개 가운데 창 밖을 가리키는 문구가 든 것 %d · 추천이 있는 것 %d(모든 설명에 얻음 · 내줌이 있는 것 %d)"
+    print("질문 %d개 가운데 창 밖을 가리키는 문구가 든 것 %d · 추천이 있는 것 %d"
           " · 리뷰 결정 질문 %d(전문 줄이 있는 것 %d)"
-          % (t["questions"], t["out_of_window"], t["recommended"], t["recommended_all_tradeoff"],
+          % (t["questions"], t["out_of_window"], t["recommended"],
              t["review_decision"], t["review_decision_with_fulltext"]))
     print(json.dumps({"all": total, "by_skill": by_skill}, ensure_ascii=False, sort_keys=True, indent=1))
     if args.pairs > 0:

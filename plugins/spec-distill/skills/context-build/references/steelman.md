@@ -20,6 +20,12 @@
 - 어느 S<N> 을 goal 로 골랐는지, 전제 목록, 제약 S-id 범위를 audit §3 `#### ST<N>` 블록의 「dispatch 입력」
   소절에 적는다.
 
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
 Web kill switch 는 dispatch 직전에 확인한다. 스위치가 켜져 있으면 **dispatch 하지 않는다** —
 `steelman-builder` 는 WebSearch/WebFetch 를 갖고 자기 스위치를 읽지 않으므로 차단은 이 자리에서만
 일어난다. 그래서 dispatch 는 조건문 밖이 아니라 `else` 가지 **안**에 있다:
@@ -30,6 +36,10 @@ if [[ "${DEVBREW_SPEC_DISTILL_DISABLE_WEB:-0}" == "1" ]]; then
   # dispatch 없이 아래 「Web 부재 시 graceful degradation」 절로 간다.
 else
   Agent({ description: "Steelman both cases", subagent_type: "spec-distill:steelman-builder",
+          // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] steelman-builder: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+          // 설정을 읽지 못했으면 두 칸을 뺀다.
+          model: "<tier_line 의 첫 낱말>",
+          effort: "<tier_line 의 둘째 낱말>",
           prompt: "의심 방향: <direction>${SUSPECT_DIRECTION}</direction>. trigger: <trigger>${TRIGGER}</trigger>. 사용자 goal(원문): <goal>${GOAL}</goal>. 핵심 전제: <premises>${PREMISES}</premises>. 사용자가 지금까지 말한 제약(원문 전량): <constraints>${CONSTRAINTS}</constraints>. 조사 주장 계약(내용 전문): <claims_contract>${CLAIMS_CONTRACT}</claims_contract>. 지금 열린 결정: <open_decisions>${OPEN_DECISIONS}</open_decisions>. 양쪽 최강 케이스를 같은 기준으로, 전제 반증 판정과 추천을." })
   # **처분** — consumer=orchestrator · fail-closed · disclosure=loud advisory + 수동 의심 게이트 전환
 fi
@@ -89,7 +99,7 @@ dispatch» 이고 컨텍스트 쌓기가 아니다. 그때 공시는 loud adviso
   아래에 `case_for_alternative` 와 `case_for_current` 를 verbatim 으로. evidence 는 항목마다 `[부착 P<n>]` 또는 `[비부착]`
   라벨, 반증된 것은 `[반증됨]` 추가. `repo_claims` 도 항목마다 `[확인]` / `[반증됨]` / `[미확인]` 라벨과 함께 보인다.
   마지막 줄 「근거 N 중 부착 M · 리포 주장 K 중 확인 J」.
-- **질문**: `AskUserQuestion` 선택지 **고정 순서** 유지 / 보완 / 전환 / 보류 — 추천을 첫 자리로 옮기지 않는다. 추천 표시는 출처 라벨뿐이다: builder 가 추천한 선택지 라벨 뒤에 `(builder 추천)`, orchestrator 판정 선택지 라벨 뒤에 `(orchestrator 추천)` — 두 추천이 다른 선택지면 각각 붙고, 같은 선택지면 `(builder·orchestrator 추천)` 하나만 붙인다. builder 추천이 switched 이고 Step 2.5 가 `재검토 사유 없음` 이면 전환 라벨은 `(builder 추천 · 전제 충돌 없음)` 이다. 도구·라운드 규약의 `(Recommended)`·`(권장)` 접미사는 붙이지 않는다. 설명은 이렇게 쓴다 — 「유지」: 얻음: 의심한 방향을 그대로 두고 컨텍스트 쌓기를 잇는다 · 내줌: 대안이 더 맞았다면 대안을 기각한 채 원안이 굳는다 / 「보완」: 얻음: 방향은 두고 반박된 전제만 버려 고친다 · 내줌: 뿌리가 틀렸다면 덧댄 방향이 그대로 남는다 / 「전환」: 얻음: 대안 쪽으로 방향을 바꿔 컨텍스트 쌓기를 잇는다 · 내줌: 원안을 기각하게 돼, 원안이 맞았다면 그쪽 근거가 버려진다 / 「보류」: 얻음: 아무것도 버리지 않고 대안을 열린 질문으로 남긴다 · 내줌: 방향이 정해지지 않아 뒤 라운드에서 다시 물어야 한다. 보완을 고른 뒤 버릴 것을 되묻는 질문은 내줌에 담지 않는다. builder 의 kept / refined / switched 는 유지 / 보완 / 전환이다.
+- **질문**: `AskUserQuestion` 선택지 **고정 순서** 유지 / 보완 / 전환 / 보류 — 추천을 첫 자리로 옮기지 않는다. 추천 표시는 출처 라벨뿐이다: builder 가 추천한 선택지 라벨 뒤에 `(builder 추천)`, orchestrator 판정 선택지 라벨 뒤에 `(orchestrator 추천)` — 두 추천이 다른 선택지면 각각 붙고, 같은 선택지면 `(builder·orchestrator 추천)` 하나만 붙인다. builder 추천이 switched 이고 Step 2.5 가 `재검토 사유 없음` 이면 전환 라벨은 `(builder 추천 · 전제 충돌 없음)` 이다. 도구·라운드 규약의 `(Recommended)`·`(권장)` 접미사는 붙이지 않는다. 설명은 그때 나온 대안과 그 선택으로 버려질 전제를 담아 쓴다. 담는 것은 builder 출력에 있는 것이다 — 보완할 내용이나 버릴 전제가 그 출력에 없으면 지어내지 않고, 고른 뒤에 묻는다고 쓴다. builder 의 kept / refined / switched 는 유지 / 보완 / 전환이다.
 
 context-build 는 builder 출력을 **약화·편집하지 않는다** — verbatim 계약이다.
 

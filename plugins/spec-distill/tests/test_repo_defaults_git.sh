@@ -13,6 +13,7 @@ trap 'rm -rf "$T"' EXIT
 T="$(cd "$T" && pwd -P)" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+mkdir -p "$T/claude-config" && export CLAUDE_CONFIG_DIR="$T/claude-config"   # 개발자 홈의 사용자 설정(devbrew.md)을 읽지 않는다 — 아래 빈 stderr 단언이 그것에 기댄다
 DEF_IV="docs/superpowers/intent/"
 NO_REF_LABEL="기본값(기본 브랜치 없음 — 설정 파일 못 읽음)"
 
