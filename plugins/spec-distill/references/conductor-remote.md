@@ -57,6 +57,6 @@
 - 세션을 닫을 때는 세션과 표의 줄만 내린다. 계획 세션과 구현 세션이 그 서버의 같은 worktree 를 이어 쓴다.
 - 머지 뒤(걸음 6) 그 서버의 worktree 와 그 서버에 쓴 파일을 거둔다.
   1. 지우기 전에 `hc exec --on <서버> --cwd <그 서버의 worktree> git status --porcelain --untracked-files=all --ignored` 로 남은 것(바뀐 파일 · 추적 안 된 파일 전부 · git 이 무시하는 파일 — 실행 방식 작업 폴더가 여기 든다)을 본다.
-  2. 강제로 지우지 않는다 — 남은 것이 있으면 보이고 묻는다(권하는 쪽이 있으면 첫 자리로 옮기고 라벨 끝에 「(권장)」을 단다).
+  2. 강제로 지우지 않는다 — 남은 것이 있으면 보이고 묻는다.
   3. 지우는 것은 리더가 쓴 그 경로들뿐이다 — 그 서버의 worktree(`hc exec --on <서버> --cwd <레포 자리> git worktree remove <그 서버의 worktree>`)와 리더가 `hc file write` 로 그 서버에 쓴 파일(`hc exec --on <서버> rm <그 경로>`).
   4. 지운 뒤 그 줄은 `ledger drop --roadmap <로드맵> --section "자원" --where "경로=<서버>:<경로>"` 로 뺀다 — `ledger cleanup` · `cleanup-check` 는 그 꼴 경로를 없는 폴더로 판정해 줄을 둔 채 끝나고 이 기계의 파일을 지우지 않는다.
