@@ -637,6 +637,20 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
         self.assertIn("    | FAILED (failures=1)", lines)
         self.assertIn("    | FAILED (sneaky)", lines)
 
+    def test_non_utf8_bytes_do_not_cut_the_kept_output(self):
+        # UTF-8 로캘의 BSD sed 는 UTF-8 이 아닌 바이트에서 멈춰 뒤 출력을 버린다 — 이 실행만 UTF-8 로캘로 고정한다
+        target = "plugins/p/tests/test_bytes.sh"
+        body = "printf 'a\\n\\377\\376b\\n  \\342\\234\\227 \\377x\\n  \\342\\234\\227 tail\\n'\nexit 1\n"
+        repo = self.make_repo({target: body})
+        proc = subprocess.run([BASH, "tools/suite/run-all.sh"], cwd=repo,
+                              env=clean_env(TMPDIR=self.tmp, LC_ALL="en_US.UTF-8"),
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180)
+        lines = proc.stdout.decode("utf-8", errors="replace").split("\n")
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual([l for l in lines if l.startswith("FAILED ")], ["FAILED %s: tail" % target, "FAILED %s: \ufffdx" % target], lines)
+        self.assertIn("    | a", lines)
+        self.assertIn("    |   ✗ tail", lines)
+
     def test_passing_target_output_stays_out(self):
         rc, out, err = self.run_all(self.make_repo(BASE))
         self.assertIn("✗ broke", out)

@@ -76,15 +76,16 @@ emit() {
   local target="$1" rc="$2" out="$3" expr="$4" names
   # 읽는 쪽(merge_check)은 universal newlines 로 읽어 \r 도 줄을 가른다 — 같은 자리에서 미리 갈라야
   # 접두가 갈라진 조각마다 붙는다(\r\n 은 한 줄바꿈). 이름 뽑기도 갈라진 줄로 한다.
+  # sed 도 모두 LC_ALL=C — UTF-8 로캘의 BSD sed 는 UTF-8 이 아닌 바이트에서 멈춰 그 뒤 출력을 버린다.
   out="$(printf '%s\n' "$out" | LC_ALL=C awk '{ sub(/\r$/, ""); gsub(/\r/, "\n"); print }')"
-  names="$(printf '%s\n' "$out" | sed -nE "$expr")"
+  names="$(printf '%s\n' "$out" | LC_ALL=C sed -nE "$expr")"
   if [ -n "$names" ]; then
-    printf '%s\n' "$names" | LC_ALL=C sort | sed "s|^|FAILED $target: |"
+    printf '%s\n' "$names" | LC_ALL=C sort | LC_ALL=C sed "s|^|FAILED $target: |"
   elif [ "$rc" -ne 0 ]; then
     echo "FAILED $target: rc $rc(실패 표시 줄 없음)"
   fi
   if { [ -n "$names" ] || [ "$rc" -ne 0 ]; } && [ -n "$out" ]; then
-    printf '%s\n' "$out" | sed 's/^/    | /'
+    printf '%s\n' "$out" | LC_ALL=C sed 's/^/    | /'
   fi
 }
 
