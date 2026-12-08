@@ -181,7 +181,7 @@ assert_file_grep "$T/err.norc" '^\[quality-gates artifact\] codex_profile 을 �
 assert_eq "$(grep -c codex_profile "$T/err.norc")" "1" "artifact: runner_common 없음 — codex_profile 줄이 정확히 한 줄"
 
 # 프로필 자리(code 러너 하나, codex_profile: deep) — 폴더마다 -p 와 stderr 의 codex_profile 줄이 달라진다.
-# run_home <폴더 이름> — CODEX_HOME 을 $T/<이름> 으로 바꿔 code 러너를 돈다.
+# run_ch <표시 이름> <env 인자...> — env 인자(CODEX_HOME · HOME 등)를 얹어 code 러너를 돈다.
 mk_ch() { mkdir -p "$T/$1"; }
 mk_ch ch-legacy; printf '[profiles.deep]\nmodel = "x"\n' > "$T/ch-legacy/config.toml"; : > "$T/ch-legacy/deep.config.toml"
 mk_ch ch-quoted; printf '  [profiles."deep"]  # c\n' > "$T/ch-quoted/config.toml"
@@ -219,6 +219,10 @@ assert_file_absent "$T/err.code" "codex_profile" "ch-top: 조용하다"
 run_ch ch-env1 CODEX_HOME="" HOME="$T/home"
 assert_eq "$(count_p "$T/args.code")" "1" "ch-env ①: CODEX_HOME 이 비면 \$HOME/.codex — -p 한 번"
 assert_file_absent "$T/err.code" "codex_profile" "ch-env ①: 조용하다"
+mkdir -p "$T/home2/.codex"
+run_ch ch-env1b CODEX_HOME="" HOME="$T/home2"
+assert_eq "$(count_p "$T/args.code")" "1" "ch-env ①짝: CODEX_HOME 이 비고 \$HOME/.codex 에 파일이 없어도 -p 한 번"
+assert_file_grep "$T/err.code" "^\[quality-gates\] codex_profile deep 이 codex 설정에 없어 codex 기본 설정으로 돈다 — $T/home2/.codex/deep.config.toml 을 만든다\$" "ch-env ①짝: \$HOME/.codex 를 확인한다 — 새 자리 없음 글"
 run_ch ch-env2 -u CODEX_HOME -u HOME
 assert_eq "$(count_p "$T/args.code")" "1" "ch-env ②: 폴더를 못 정하면 확인 없이 -p 한 번"
 assert_file_absent "$T/err.code" "codex_profile" "ch-env ②: 조용하다"
