@@ -107,10 +107,13 @@ write_failclosed() {
 # 넘기고 codex 가 그 프로필에서 읽는다. stderr 에는 많아야 한 줄(`[<tag>] codex_profile …`)을 낸다 — 프로필이 안 먹거나
 # 빠진 까닭이다. 등급 모듈(`<plugin_root>/scripts/model_tier.py`)의 stderr 는 따로 받아 머리 `[…] ` 를 떼고 ` · ` 로
 # 이어 쓰며, 그대로 흘리지 않는다. 갈래: 모듈 없음 · 그 밖의 실패 → `읽지 못해 … — <사유>`(rc 1) / 값 없음(rc 1)
-# 이고 출처 줄 밖에 남은 말이 있으면 `레포 설정에서 읽지 못했을 수 있어 …`(rc 1), 없으면 조용히 rc 1 / 이름이 나오면
+# 이고 출처 줄 밖에 남은 말(등급 모듈은 레포 설정 파일을 못 읽었다는 알림만 남긴다)이 있으면 `레포 설정에서 읽지
+# 못했을 수 있어 …`(rc 1), 없으면 조용히 rc 1 / 이름이 나오면
 # codex 설정 폴더(`${CODEX_HOME}` 또는 `$HOME/.codex`)를 본다 — `config.toml` 에 같은 이름의 옛 `[profiles.<이름>]`
 # 표가 있으면 옛 표 글(rc 1), `<이름>.config.toml` 이 없으면 새 자리 없음 글을 내고 이름은 그대로 낸다. 맨 위
-# `profile = …` 줄은 보지 않는다. 폴더를 못 정하면 확인 없이 이름을 낸다. 어느 경우도 codex 실행을 막지 않는다 —
+# `profile = …` 줄은 보지 않는다. 폴더를 못 정하면 확인 없이 이름을 낸다. 이름에 영문 · 숫자 · `-` · `_` 밖의 글자가
+# 있어도(`case … *[!A-Za-z0-9_-]*` — 해결자의 값 검사가 이미 막지만 정규식 · 경로에 넣기 전에 한 번 더 거른다) 폴더
+# 확인을 건너뛰고 이름을 낸다. 어느 경우도 codex 실행을 막지 않는다 —
 # 호출 쪽은 `name="$(codex_profile_name …)" || true`.
 # **`codex exec` 호출은 여기 넣지 않는다**(아래 codex_extract_or_fallback 앞 주석과 같은 이유).
 codex_profile_name() {
@@ -133,6 +136,8 @@ codex_profile_name() {
       *[!A-Za-z0-9_-]*) dir="" ;;
     esac
     if [ -n "$dir" ]; then
+      # 줄 맞춤으로 `[profiles.<이름>]` · `[profiles."<이름>"]` 만 본다 — `[profiles.'<이름>']`(리터럴 키) · 하위 표
+      # `[profiles.<이름>.x]` · `[profiles]` 아래 점 키(`<이름>.model = …`)는 맞추지 않는다.
       if grep -E "^[[:space:]]*\[profiles\.(\"?)${name}\1\][[:space:]]*(#.*)?\$" "${dir}/config.toml" >/dev/null 2>&1; then
         echo "[${tag}] codex_profile ${name} 이 config.toml 의 옛 칸에 있어 -p 없이 돈다 — codex 를 ${name}.config.toml 을 읽는 판(0.172 이상)으로 올리고, 설정을 ${dir}/${name}.config.toml 로 옮긴 뒤 옛 칸을 지운다" >&2
         return 1
