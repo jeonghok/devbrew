@@ -834,6 +834,50 @@ class UserLayerErrorScope(unittest.TestCase):   # D3.4 · Review Focus 1
         self.assertEqual(out["values"]["model_top"], "fable")
 
 
+class OutputHeaderAndOutsideLabel(unittest.TestCase):   # #416-1 · 3 · 4
+    ROOT = Path(__file__).resolve().parents[3]
+
+    def run_get(self, script, root):
+        import os, subprocess, tempfile
+        conf = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, conf, True)
+        env = dict(os.environ, CLAUDE_CONFIG_DIR=conf, GIT_CEILING_DIRECTORIES=os.path.dirname(root))
+        return subprocess.run([sys.executable, str(self.ROOT / script), "get", "specs_dir", "--root", root],
+                              env=env, capture_output=True, text=True, encoding="utf-8")
+
+    def make_outside(self):
+        import os, tempfile
+        outside = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, outside, True)
+        return outside
+
+    def test_header_follows_the_plugin(self):
+        outside = self.make_outside()
+        for script, head in (("plugins/spec-distill/scripts/repo_defaults.py", "[spec-distill] "),
+                             ("plugins/quality-gates/scripts/repo_defaults.py", "[quality-gates] "),
+                             ("shared/settings/repo_defaults.py", "[devbrew] ")):
+            r = self.run_get(script, outside)
+            self.assertTrue(r.stderr.startswith(head), (script, r.stderr))
+
+    def test_outside_label(self):
+        r = self.run_get("plugins/spec-distill/scripts/repo_defaults.py", self.make_outside())
+        self.assertIn("값의 출처: 기본값(git 레포 밖)(specs_dir)", r.stderr)
+        self.assertNotIn("기본 브랜치 없음", r.stderr)
+
+    def test_no_default_branch_label_unchanged(self):
+        import os, subprocess, tempfile
+        repo = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, repo, True)
+        subprocess.run(["git", "init", "-q", repo], check=True)
+        r = self.run_get("plugins/spec-distill/scripts/repo_defaults.py", repo)
+        self.assertIn("값의 출처: 기본값(기본 브랜치 없음 — 설정 파일 못 읽음)(specs_dir)", r.stderr)
+
+    def test_resolve_anywhere_both_sides(self):
+        work, _conf = _git_fixture(self)
+        self.assertEqual(rd.resolve_anywhere(self.make_outside())["sources"]["model_top"], "기본값(git 레포 밖)")
+        self.assertEqual(rd.resolve_anywhere(work)["values"], rd.resolve(work)["values"])
+
+
 # 옛 키가 해결자에서 빠졌다는 확인은 test_model_routing_docs.py 의 ReviewModelGone.test_resolver_rejects_old_key 가 한다.
 
 

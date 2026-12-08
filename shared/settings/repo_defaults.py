@@ -391,6 +391,7 @@ def intent_dirs(result: dict) -> tuple:
 
 
 _no_ref_label = "기본값(기본 브랜치 없음 — 설정 파일 못 읽음)"
+OUTSIDE_LABEL = "기본값(git 레포 밖)"
 _GIT_ENV = {"GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1"}
 GIT_ALLOWED = frozenset({"rev-parse", "ls-tree", "cat-file", "config"})   # config 는 --get 꼴만
 NET_GIT_ALLOWED = frozenset({"ls-remote"})   # 네트워크 — check_remote_head 만 쓴다
@@ -620,6 +621,14 @@ def resolve(cwd: str, roadmap: str | None = None, roadmap_text: str | None = Non
     return _with_user_layer(roadmap_meta, repo, label, notices, _no_ref_label if label is None else "기본값", roadmap)
 
 
+def resolve_anywhere(cwd: str) -> dict:
+    """레포 안이면 resolve(cwd), 레포 밖이면 레포 층 없이 사용자 층과 기본값만 합친 결과(출처 라벨은 OUTSIDE_LABEL)."""
+    if _outside_repo(cwd):
+        return _with_user_layer(None, None, None, [
+            "git 레포 밖이라 레포 설정 파일을 읽지 못하고 기본값을 쓴다(%s)" % cwd], OUTSIDE_LABEL)
+    return resolve(cwd)
+
+
 def _repo_relative(top: str, base: str, path: str):
     """경로 인자 → 레포 상대 경로, 레포 밖이면 None. 상대 경로는 base 기준, 절대 경로는 레포 루트(pwd -P) 기준."""
     top_real = os.path.realpath(top)
@@ -679,7 +688,12 @@ def _old_folder_verdict(result: dict, key: str, path: str, base: str, why: str) 
 
 
 def _say(line: str) -> None:
-    print("[spec-distill] " + line, file=sys.stderr)
+    try:   # 형제를 골라 복사한 곳엔 plugin_tag 가 없을 수 있다 — 그때는 devbrew
+        import plugin_tag
+        name = plugin_tag.plugin_name()
+    except ImportError:
+        name = "devbrew"
+    print("[%s] %s" % (name, line), file=sys.stderr)
 
 
 def _say_or_stop(result: dict, key: str) -> bool:
@@ -780,8 +794,7 @@ def main(argv=None) -> int:
         if args.cmd == "roadmap-check":
             return _cmd_roadmap_check(base, args.path)
         if args.cmd == "get" and args.roadmap is None and _outside_repo(base):
-            result = _with_user_layer(None, None, None, [
-                "git 레포 밖이라 레포 설정 파일을 읽지 못하고 기본값을 쓴다(%s)" % base], _no_ref_label)
+            result = resolve_anywhere(base)
             if _say_or_stop(result, args.key):
                 return 3
             _say("값의 출처: %s(%s)" % (result["sources"][args.key], args.key))
