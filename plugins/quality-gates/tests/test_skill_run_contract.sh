@@ -20,8 +20,8 @@ P2="$(awk '/^\*\*P2 — setup\.\*\*/{f=1} /^\*\*P3 /{f=0} f' "$SKILL")"
 FENCE="$(printf '%s\n' "$P2" | awk '/^```bash$/{f=1;next} f&&/^```$/{exit} f')"
 [ -n "$FENCE" ] && ok "P2 펜스를 뽑았다" || { no "P2 펜스가 없다"; finish; exit; }
 
-assert_grep "$FENCE" '^"\$QG/scripts/setup-qg\.sh" --ensure \$ARGUMENTS' "P2 는 setup 을 --ensure 로 부른다 (D-6)"
-assert_grep "$FENCE" "grep -q '\^## 판정\\$' \"\\\$RD/result\.md\".*then \"\\\$QG/scripts/setup-qg\.sh\" \\\$ARGUMENTS" \
+assert_grep "$FENCE" '^"\$QG/scripts/setup-qg\.sh" --ensure --session-id "<session-id>" \$ARGUMENTS' "P2 는 setup 을 --ensure 로 부른다 (D-6)"
+assert_grep "$FENCE" "grep -q '\^## 판정\\$' \"\\\$RD/result\.md\".*then \"\\\$QG/scripts/setup-qg\.sh\" --session-id \"<session-id>\" \\\$ARGUMENTS" \
   "끝난 앞 실행(## 판정)이면 setup 을 --ensure 없이 다시 부른다"
 for f in differential.yaml differential-not-counted.md verdict.out intent.md topic-scope.txt findings-pre-merge.yaml; do
   assert_grep "$FENCE" "^rm -f .*\"\\\$RD/$f\"" "P2 가 실행 단위 파일 $f 를 지운다"

@@ -423,12 +423,12 @@ for term in "${compact_terms[@]}"; do
 done
 # 양성 짝 — 부재 락은 정본을 통째로 지워도 통과한다. 이어 가는 게이트의 이름과 가드 2 새 이름이 정본에 실재.
 PG="$SD/references/proceed-gate.md"
-for lit in '이어서 다음 단계로 (권장)' '명령 노출 뒤 조기 진행 금지'; do
+for lit in '이어서 다음 단계로' '명령 노출 뒤 조기 진행 금지'; do
   grep -qF -- "$lit" "$PG" \
     && ok "V15 양성 짝: 정본에 「${lit}」" \
     || no "V15 양성 짝: 정본 proceed-gate.md 에 「${lit}」 가 없다 — 위 부재 확인이 공허하다"
 done
-# AC9 — 이어서 의 내줌 문구에 「자동 압축」 이 없다: 정본과 세 채택자 표면. 양성 짝은 각 표면의 내줌 문구.
+# AC9 — 이어서 의 글에 「자동 압축」 이 없다: 정본과 세 채택자 표면. 양성 짝은 각 표면의 이어 가는 게이트 선택지 목록(선택지 설명은 PR #391 이 지웠다).
 ac9_files=(
   "$SD/references/proceed-gate.md"
   "$SD/skills/intent-sync/SKILL.md"
@@ -446,17 +446,18 @@ for f in "${ac9_files[@]}"; do
     ok "V15/AC9: '${rel}' 에 '자동 압축' 0건"
   fi
 done
-# 양성 짝은 선택지마다 잰다 — 파일 단위로 한 번만 맞으면 같은 파일의 다른 「이어서」 선택지가 대신 채워,
-# 한 선택지의 내줌이 압축 문구로 돌아가도 통과한다. 이름부터 내줌 끝까지를 글자 그대로, 나오는 횟수까지 잰다.
-# 줄 꼴: <기대 횟수>|<SD 상대 경로>|<선택지 이름 · 설명 그대로>
+# 양성 짝은 게이트마다 잰다 — 파일 단위로 한 번만 맞으면 같은 파일의 다른 「이어서」 게이트가 대신 채운다.
+# 선택지 목록(첫 이름과 그 뒤 이름)을 글자 그대로, 나오는 횟수까지 잰다.
+# 줄 꼴: <기대 횟수>|<SD 상대 경로>|<선택지 목록 글자 그대로>
 ac9_opts=(
-  '1|references/proceed-gate.md|「이어서 <다음 단계> (권장)」(얻음: 이 대화의 맥락을 안고 <다음 단계> 를 같은 턴에 시작한다 · 내줌: 다음 단계가 문서보다 이 대화에 기대 돌 수 있다)'
-  '1|references/proceed-gate.md|「이어서 다음 단계로 (권장)」(얻음: 이 대화의 맥락을 안고 고른 다음 단계를 같은 턴에 시작한다 · 내줌: 다음 단계가 문서보다 이 대화에 기대 돌 수 있다)'
-  '1|skills/intent-sync/SKILL.md|「이어서 컨텍스트 쌓기 (권장)」(얻음: 이 대화의 맥락을 안고 컨텍스트 쌓기를 같은 턴에 시작한다 · 내줌: 컨텍스트 쌓기가 문서보다 이 대화에 기대 돌 수 있다)'
-  '1|skills/intent-sync/SKILL.md|「이어서 다음 단계로 (권장)」 이다 — 정본 예시처럼 단계를 가리키지 않는 이름이다(얻음: 이 대화의 맥락을 안고 고른 다음 단계를 같은 턴에 시작한다 · 내줌: 다음 단계가 문서보다 이 대화에 기대 돌 수 있다)'
-  '2|skills/context-build/references/finishing.md|「확정하고 이어서 로드맵 잡기 (권장)」(얻음: 확정을 커밋하고 이 대화의 맥락을 안고 로드맵 잡기를 같은 턴에 시작한다 · 내줌: 로드맵 잡기가 문서보다 이 대화에 기대 돌 수 있다)'
-  '1|skills/spec-review/SKILL.md|「승인 — 이어서 계획 작성 (권장)」(얻음: 이 대화의 맥락을 안고 계획 작성을 같은 턴에 시작한다 · 내줌: 계획 작성이 문서보다 이 대화에 기대 돌 수 있다)'
-  '1|skills/spec-review/SKILL.md|「승인 — 이어서 지휘자 (권장)」(얻음: 이 대화의 맥락을 안고 지휘자를 같은 턴에 시작한다 · 내줌: 지휘자가 문서보다 이 대화에 기대 돌 수 있다)'
+  '1|references/proceed-gate.md|「이어서 <다음 단계>」 · 「수정 필요」'
+  '1|references/proceed-gate.md|「이어서 다음 단계로」'
+  '1|skills/intent-sync/SKILL.md|「이어서 컨텍스트 쌓기」 · 「수정 필요」'
+  '1|skills/intent-sync/SKILL.md|「이어서 다음 단계로」 이다 — 정본 예시처럼 단계를 가리키지 않는 이름이다'
+  '1|skills/context-build/references/finishing.md|첫 선택지를 「확정하고 이어서 로드맵 잡기」로 바꿔 띄운다'
+  '1|skills/context-build/references/finishing.md|「확정하고 이어서 로드맵 잡기」 · 「확정 목록 수정」'
+  '1|skills/spec-review/SKILL.md|「승인 — 이어서 계획 작성」 · 「수정 필요」'
+  '1|skills/spec-review/SKILL.md|「승인 — 이어서 지휘자」 · 「수정 필요」'
 )
 # ac9_row_ok <루트> <행> — 행의 기대 횟수와 그 루트 아래 파일의 실제 횟수가 같으면 참. 실제 횟수는 AC9_GOT 에 둔다.
 # 아래 실제 확인과 양성 대조가 같은 함수를 쓴다 — 대조가 비교 논리까지 함께 증명한다.
@@ -470,41 +471,38 @@ ac9_row_ok() {
 for row in "${ac9_opts[@]}"; do
   want="${row%%|*}"; rest="${row#*|}"; rel="${rest%%|*}"; opt="${rest#*|}"
   if ac9_row_ok "$SD" "$row"; then
-    ok "V15/AC9 양성 짝: '${rel}' 의 「${opt:1:24}…」 내줌이 그대로 (${AC9_GOT}번)"
+    ok "V15/AC9 양성 짝: '${rel}' 의 「${opt:1:24}…」 선택지 목록이 그대로 (${AC9_GOT}번)"
   else
     if [[ "$AC9_GOT" == "(파일 없음)" ]]; then
       no "V15/AC9 양성 짝: '${rel}' 파일이 없다 — 파일이 옮겨졌거나 지워졌는지 본다(행의 경로를 함께 고친다)"
     else
-      no "V15/AC9 양성 짝: '${rel}' 의 「${opt:1:24}…」 이 ${want}번이 아니라 ${AC9_GOT}번 — 내줌 문구가 바뀌었는지(압축 문구로 돌아갔는지) 본다"
+      no "V15/AC9 양성 짝: '${rel}' 의 「${opt:1:24}…」 이 ${want}번이 아니라 ${AC9_GOT}번 — 선택지 목록이 바뀌었는지(압축 꼴로 돌아갔는지) 본다"
     fi
   fi
 done
-# 양성 대조 — 같은 파일의 다른 선택지가 남아도 한 선택지의 내줌만 바꾼 사본은 위 확인(같은 함수)에 걸린다.
+# 양성 대조 — 같은 파일의 다른 게이트가 남아도 한 게이트의 첫 이름만 바꾼 사본은 위 확인(같은 함수)에 걸린다.
 AC9_PROBE="$(mktemp -d "${TMPDIR:-/tmp}/ac9-probe.XXXXXX")" || AC9_PROBE=""
 if [[ -n "$AC9_PROBE" && -d "$AC9_PROBE" ]]; then
   for row in "${ac9_opts[@]}"; do
     rest="${row#*|}"; rel="${rest%%|*}"
     mkdir -p "$AC9_PROBE/$(dirname "$rel")" && cp -L "$SD/$rel" "$AC9_PROBE/$rel"
   done
-  sed 's/· 내줌: 계획 작성이 문서보다 이 대화에 기대 돌 수 있다/· 내줌: 맥락이 무거우면 계획 작성 중간에 압축이 끼어들 수 있다/' \
+  sed 's/「승인 — 이어서 계획 작성」 · 「수정 필요」/「승인 — 이어서 계획」 · 「수정 필요」/' \
     "$SD/skills/spec-review/SKILL.md" > "$AC9_PROBE/skills/spec-review/SKILL.md"
   probe_bad=""; probe_ok=0
   for row in "${ac9_opts[@]}"; do
     if ac9_row_ok "$AC9_PROBE" "$row"; then probe_ok=$((probe_ok + 1)); else probe_bad="${probe_bad}${row#*|}"$'\n'; fi
   done
   if [[ "$(printf '%s' "$probe_bad" | grep -c .)" == "1" && "$probe_bad" == *'승인 — 이어서 계획 작성'* && $probe_ok -eq $(( ${#ac9_opts[@]} - 1 )) ]]; then
-    ok "V15/AC9 양성 대조: 계획 작성 선택지의 내줌만 바꾼 사본은 그 행 하나만 걸린다(지휘자 선택지가 남아도)"
+    ok "V15/AC9 양성 대조: 계획 작성 게이트의 첫 이름만 바꾼 사본은 그 행 하나만 걸린다(지휘자 게이트가 남아도)"
   else
-    no "V15/AC9 양성 대조: 내줌만 바꾼 사본에서 걸린 행이 기대(계획 작성 하나)와 다르다 — 걸린 행: ${probe_bad:-없음}"
+    no "V15/AC9 양성 대조: 첫 이름만 바꾼 사본에서 걸린 행이 기대(계획 작성 하나)와 다르다 — 걸린 행: ${probe_bad:-없음}"
   fi
   rm -rf -- "$AC9_PROBE"
 else
   no "V15/AC9 양성 대조: 임시 폴더를 만들지 못해 대조를 돌리지 못했다"
 fi
-# 하나짜리 brief 의 brainstorming 선택지는 「brief 보다」 로 쓴다 — 같은 파일의 로드맵 선택지가 위 양성 짝을 대신 채우지 않게 그 선택지 줄에서 따로 잰다.
-bs_opt="$(grep -F 'label: "확정하고 이어서 brainstorming (권장)"' "$SD/skills/context-build/references/finishing.md")"
+# 하나짜리 brief 의 brainstorming 선택지 줄 — 위 목록 핀이 로드맵 게이트만 재므로 B-2 호출의 첫 선택지 줄을 따로 뜬다.
+bs_opt="$(grep -F 'label: "확정하고 이어서 brainstorming"' "$SD/skills/context-build/references/finishing.md")"
 [[ -n "$bs_opt" ]] && ok "V15/AC9(양성 대조): 하나짜리 brief 의 brainstorming 선택지 줄을 떴다" || no "V15/AC9: 하나짜리 brief 의 brainstorming 선택지 줄이 없다"
-grep -qF -- '내줌: brainstorming 이 brief 보다 이 대화에 기대 돌 수 있다' <<<"$bs_opt" \
-  && ok "V15/AC9 양성 짝: brainstorming 선택지의 내줌이 「brief 보다 이 대화에 기대 돌 수 있다」" \
-  || no "V15/AC9 양성 짝: brainstorming 선택지의 내줌 문구가 바뀌었다 — 압축 문구로 돌아갔는지 본다"
 finish
