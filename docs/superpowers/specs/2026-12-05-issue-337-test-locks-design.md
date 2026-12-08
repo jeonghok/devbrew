@@ -390,7 +390,22 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - Ruling 8: finishing skill Step 1 (full suite) not run — relay: leader's locked pre-merge comparison is the only full run — cost if wrong: a cross-file failure surfaces at the leader's comparison instead of here.
 - Ruling 9: finishing menu answered with the conductor's predetermined 「브랜치 그대로 두기」(3) — not a user choice; branch/worktree kept, no push/PR.
 
+### docs/superpowers/plans/2026-12-08-issue-337-test-locks-2.md
+
+- Ruling: 프리플라이트에서 막는 충돌 없음 — 계획 그대로 — 틀리면 리뷰 루프가 잡는다.
+- Ruling: 266-19 처분 행은 그대로 — 이 PR 은 test_conductor_ledger.py 를 고치지 않아 겹침이 내용상 없다 — 틀리면 처분 행 한 줄을 빼면 된다.
+- Ruling: 커밋 트레일러의 Co-Authored-By 는 실제로 일한 하위 agent 모델 이름을 쓴다(Task 3 은 Haiku 5.5) — 세션 attribution 지시가 각 agent 에 그 모델을 주고, 고쳐 쓰려면 HEAD 를 뒤로 옮겨야 해 금지에 걸린다 — 틀리면 리더가 머지 전 바꿀 수 있다.
+- Ruling: 마지막 고침 물결 = DRAFT 승인 표를 다섯 칸으로 + test_handover_repairs.sh:3 머리 주석 + Task 12 Step 4(판정 · 구현 대조) — 리뷰어가 머지 전 고치기를 권한 것 가운데 테스트 · 초안 몫 — 틀리면 작은 커밋 하나를 되돌리면 된다.
+- Ruling: 설계 ## 미룸 의 「AC9 · AC10 → E7」 행 · 설계 머리/Metadata/AC2 의 「고침 스물다섯 · 처분 열」 은 고치지 않고 리더에게 넘긴다 — 설계 글자를 바꾸는 일은 스스로 정하지 않는다(지휘 과제 글 31 줄) — 틀리면 리더가 머지 전 한 줄씩 고친다.
+- Ruling: 끝내기 skill 의 전체 스위트는 돌리지 않는다 — 리더의 잠긴 머지 전 대조가 유일한 전체 실행이다(지휘 과제 글 5 · 8 줄) — 틀리면 파일 사이 실패가 리더 대조에서 드러난다.
+- Ruling: 끝내기 메뉴는 지휘 절차가 미리 정한 「브랜치 그대로 두기」(3) — 사용자 답 아님 · push · PR 없음 — 틀리면 리더가 다른 걸음을 고른다.
+
 ## 구현 대조 — docs/superpowers/plans/2026-12-05-issue-337-test-locks.md
 
 - 구현 대조: 구현 대조: 경고 5개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 0개 · 받는 곳 없는 미룸 5개 · 받는 곳 검사 불가 0개 · 빠짐 0개
 - 보고: AC 14개 중 구현됨 12 · 미룸 2(AC9 · AC10 — 둘째 PR) · 빠짐 0
+
+## 구현 대조 — docs/superpowers/plans/2026-12-08-issue-337-test-locks-2.md
+
+- 구현 대조: 구현 대조: 경고 6개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 0개 · 받는 곳 없는 미룸 6개 · 받는 곳 검사 불가 0개 · 빠짐 0개
+- 보고: AC 14개 중 구현됨 14 · 미룸 0 · 빠짐 0
