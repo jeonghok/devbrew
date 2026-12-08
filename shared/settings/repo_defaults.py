@@ -361,10 +361,10 @@ def _user_layer_value(key: str, value: str):
         if value in names:
             return None
         return "%s 는 %s 가운데 하나다(%r) — 값을 고치거나 키를 지운다" % (key, " · ".join(names), value)
-    if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value):
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", value):
         return None
-    return ("%s 는 영문 글자 · 숫자 · `-` · `_` 로만 64자까지다(%r) — codex 설정 폴더 밖의 파일을 가리키지 못하게 `/` · `.` 은 "
-            "받지 않는다" % (key, value))
+    return ("%s 는 영문 글자 · 숫자 · `-` · `_` 로만 64자까지이고 첫 글자는 영문 글자 · 숫자다(%r) — codex 설정 폴더 밖의 파일을 가리키지 못하게 `/` · `.` 은 "
+            "받지 않고, codex 옵션으로 읽히지 않게 `-` 로 시작하지 않는다" % (key, value))
 
 
 def _old_intent_dir(out: dict, repo_meta) -> None:
@@ -569,7 +569,7 @@ def user_settings_path() -> str:
 
 
 def read_user_file() -> tuple:
-    """(사용자 층, 라벨 「사용자 설정(<경로>)」). 파일이나 머리말이 없으면 층은 None. 작업 트리의 그 파일을 바로 읽는다(링크도 따른다).
+    """(사용자 층, 라벨 「사용자 설정(<경로>)」). 파일이 없거나 비어 있으면(공백뿐이어도) 층은 None. 머리말이 없는 파일은 SettingsError. 작업 트리의 그 파일을 바로 읽는다(링크도 따른다).
     못 읽거나 머리말이 깨졌으면 SettingsError(where="user")."""
     path = user_settings_path()
     label = _place("user", path)
