@@ -547,7 +547,8 @@ stale sibling 폴더(mtime이 `DEVBREW_QUALITY_GATES_TTL_HOURS`(기본 24h)보�
 `/quality-gates:quality-pipeline` 실행 시 garbage-collect됩니다. 자기 세션 폴더는 `/quality-gates:quality-pipeline` 시작마다 `setup-qg.sh` 가 지우고
 다시 만든다(SID 패턴을 통과한 값으로만 지운다 — E1). 같은 세션에서 게시 펜스가 그 폴더에 쓴
 파일(`comment.md` 등)도 함께 지워진다. `CLAUDE_CODE_SESSION_ID` 가 있으면 그와 다른
-`--session-id` 는 거부한다 — 다른 세션의 폴더를 지우지 않는다.
+`--session-id` 는 거부한다 — 다른 세션의 폴더를 지우지 않는다. 거부 글 끝에 이 세션의 id 를
+적는다 — 파이프라인 진입(P2)은 그 값으로 한 번 다시 돈다.
 
 **`.claude` 나 `.claude/quality-gates` 가 심볼릭 링크면 `/quality-gates:quality-pipeline` 은 돌지 않는다** — 링크가 리포 안을
 가리켜도 setup 이 거부 줄 하나를 내고 exit 1 로 멈춘다(링크 너머를 지울 수 있어서다). 해법은 그 자리를
