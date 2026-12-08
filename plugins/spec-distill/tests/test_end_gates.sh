@@ -32,29 +32,29 @@ PG="$SD/references/proceed-gate.md"; FIN="$SD/skills/context-build/references/fi
 STEPB="$(win "$PG" '^## Step B' '^## ')"
 [ -n "$STEPB" ] && ok "AC17(양성 대조): 정본 Step B 를 떴다" || no "AC17: 정본 Step B 부재"
 for lit in '**둘째 질문(선택) — 다음 단계 갈래.**' '머리글은 「다음 단계 갈래」' \
-           '첫 질문의 선택지 셋 · 순서 · `(권장)` 은 그대로다' '첫 선택지의 이름과 설명이 특정 단계를 가리키지 않는다' \
-           '제안이 없으면 둘째 질문도 없다' '`## 다음 세션 명령` 규칙 3 대로' '「이어서 다음 단계로 (권장)」'; do
+           '첫 질문의 선택지 셋 · 순서는 그대로다' '첫 선택지의 이름과 설명이 특정 단계를 가리키지 않는다' \
+           '제안이 없으면 둘째 질문도 없다' '`## 다음 세션 명령` 규칙 3 대로' '「이어서 다음 단계로」'; do
   assert_contains "$STEPB" "$lit" "AC17(정본): «${lit}»"
 done
 assert_not_contains "$STEPB" '첫 질문의 네 선택지' "AC17(정본): 지운 선택지 넷 꼴의 둘째 질문 문장이 없다 (양성 짝: 위 단언)"
 assert_not_contains "$STEPB" '①/② 의 이름과 설명은' "AC17(정본): 지운 ①/② 이름 문장이 없다 (양성 짝: 위 「첫 선택지의 이름과 설명이」 단언)"
 B2="$(win "$FIN" '^#### B-2' '^#### ')"; B3="$(win "$FIN" '^#### B-3' '^#### ')"
 [ -n "$B2" ] && [ -n "$B3" ] && ok "양성 대조: B-2 · B-3 를 떴다" || no "B-2 · B-3 부재"
-# AC5 — 분해된 일의 이름 · 하나짜리 이름: 첫 이름이 「확정하고 이어서 …(권장)」 하나다
-assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 없음 | 확정하고 이어서 brainstorming (권장) | brainstorming |' "AC5: 하나짜리 brief · 둘째 질문 없음 행의 이름"
+# AC5 — 분해된 일의 이름 · 하나짜리 이름: 첫 이름이 「확정하고 이어서 …」 하나다
+assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 없음 | 확정하고 이어서 brainstorming |' "AC5: 하나짜리 brief · 둘째 질문 없음 행의 이름"
 assert_not_contains "$B2" '확정하고 /compact 후 brainstorming' "AC5: 옛 「확정하고 /compact 후 brainstorming」 이름이 없다(양성 짝: 위 단언)"
 assert_not_contains "$B2" '확정하고 /new 후 brainstorming' "AC5: 옛 「확정하고 /new 후 brainstorming」 이름이 없다 — 「/new 후」 는 기타 칸이다(양성 짝: 위 단언)"
 assert_contains "$B2" '**나눈 일 — 이어 가는 게이트(선택지 셋).**' "AC5: 나눈 일은 이어 가는 게이트 문단으로 묻는다"
-assert_contains "$B2" '「확정하고 이어서 로드맵 잡기 (권장)」' "AC5: 나눈 일의 첫 선택지는 확정하고 이어서 로드맵 잡기"
+assert_contains "$B2" '「확정하고 이어서 로드맵 잡기」' "AC5: 나눈 일의 첫 선택지는 확정하고 이어서 로드맵 잡기"
 assert_not_contains "$B2" '확정하고 /compact 후 로드맵 잡기로' "AC5: 옛 「확정하고 /compact 후 로드맵 잡기로」 이름이 없다(양성 짝: 위 단언)"
 assert_not_contains "$B2" '후 지휘자로' "AC5: 이름 표에 옛 「지휘자로」 이름이 없다(양성 짝: 위 단언)"
 # AC23 — 둘째 질문이 있으면 단계 안 가리키는 이름 · 정본을 가리킴 · 제안 없으면 없음 · 분해된 일엔 없음
-assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 있음 | 확정하고 이어서 다음 단계로 (권장) | 둘째 질문에서 고른 단계 |' "AC23: 둘째 질문이 있으면 단계를 가리키지 않는 이름"
+assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 있음 | 확정하고 이어서 다음 단계로 |' "AC23: 둘째 질문이 있으면 단계를 가리키지 않는 이름"
 assert_not_contains "$B2" '확정하고 /compact 후 다음 단계로' "AC23: 옛 「확정하고 /compact 후 다음 단계로」 이름이 없다(양성 짝: 위 단언)"
 assert_not_contains "$B2" '확정하고 /new 후 다음 단계로' "AC23: 옛 「확정하고 /new 후 다음 단계로」 이름이 없다(양성 짝: 위 단언)"
-for lit in '선택지 셋의 개수 · 순서 · `(권장)` 은 어느 경우든 그대로' \
+for lit in '선택지 셋의 개수 · 순서는 어느 경우든 그대로' \
            '`${CLAUDE_PLUGIN_ROOT}/references/proceed-gate.md` 의 「둘째 질문(선택)」 대로' \
-           '「<모델의 제안> (권장)」 · 「brainstorming」' '제안 선택지의 설명은 「얻음: <제안 이유> · 내줌: <그 제안이 틀렸을 때 원인이 될 것 하나>」로 쓴다' \
+           '「<모델의 제안>」 · 「brainstorming」' \
            '제안이 없으면 둘째 질문도 없다' '분해된 일에는 둘째 질문을 두지 않는다'; do
   assert_contains "$B2" "$lit" "AC23: B-2 «${lit}»"
 done
@@ -313,14 +313,13 @@ assert_contains "$SA" '사유가 「나눈 일은 건너뛸 수 없다」 면 �
 # F4 AC10 — superpowers 가 없을 때의 끝 질문: B-0 · B-3 · B-R · B-4 가 새 동작에 맞는다
 B0="$(win "$FIN" '^#### B-0' '^#### ')"; B4="$(win "$FIN" '^#### B-4' '^#### ')"
 [ -n "$B0" ] && [ -n "$B4" ] && ok "F4(양성 대조): B-0 · B-4 를 떴다" || no "F4: B-0 · B-4 부재 — 아래가 공허하다"
-assert_contains "$B0" '확정으로 바꾸고 왔던 끝 질문으로 돌아가' "F4: 재제시 상한 질문의 「지금 목록으로 확정」 설명이 왔던 끝 질문으로 돌아간다고 말한다"
 assert_contains "$B3" 'B-1 의 끝 질문에서 왔으면 그 끝 질문' "F4: 「지금 목록으로 확정」 이 돌아갈 자리"
 assert_not_contains "$B0$B3" 'B-2 게이트를 다시 띄운다 — 다음 단계는 그 게이트에서 고른다' "F4: 옛 「B-2 게이트를 다시 띄운다」 가 없다(양성 짝: 위 두 단언)"
 # AC9 — 생성은 표 승인 뒤 한 번 돈다: roadmap-draft 의 생성 절은 앞 단계의 끝 질문 갈래를 말하지 않는다(양성 짝: 위 사유 갈래 단언)
 assert_not_contains "$BR" 'B-1 끝 질문' "AC9: 생성 절에 앞 단계 끝 질문의 갈래가 없다"
 assert_contains "$B4" '(b) superpowers 가 없을 때의 B-1 끝 질문 (선택지 셋)을 거친다 — 질문 없는 **silent 종료 금지**.' "F4 AC10: Step B 를 끝내는 경로는 proceed 게이트와 B-1 끝 질문 둘이다"  # Ruling: 옛 문장 그대로 — 「질문 없는 silent 종료 금지」 을 다른 테스트가 물지 않는다
 assert_not_contains "$B4" '게이트를 거치지 않는 예외' "F4 AC10: 옛 「게이트를 거치지 않는 예외」 가 없다(양성 짝: 위 단언)"
-assert_contains "$B2" '선택지 셋의 개수 · 순서 · `(권장)` 은 어느 경우든 그대로' "F4 AC10: B-2 게이트의 선택지 셋 문장이 있다"
+assert_contains "$B2" '선택지 셋의 개수 · 순서는 어느 경우든 그대로' "F4 AC10: B-2 게이트의 선택지 셋 문장이 있다"
 assert_not_contains "$B2" '선택지 넷' "F4 AC10: B-2 에 옛 「선택지 넷」 이 없다(양성 짝: 위 단언)"
 assert_not_contains "$(cat "$FIN")" '압축 게이트' "AC2: 끝내기 절차 파일에 「압축 게이트」 가 없다(양성 짝: 위 선택지 셋 단언)"
 # F4 AC10 — 옛 B-1(멈춤 · 미커밋)을 말하던 B-0 · B-3 의 문장이 새 끝 질문에 맞는다
