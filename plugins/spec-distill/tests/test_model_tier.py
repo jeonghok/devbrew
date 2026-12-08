@@ -122,6 +122,25 @@ class CodexProfileCli(Base):
         rc, out, _ = self.cli("codex-profile", "--root", self.outside)
         self.assertEqual((rc, out), (3, ""))
 
+    def test_unset_hides_unrelated_warning(self):
+        # 레포 설정 파일은 읽었다 — 다른 키의 경고를 내면 러너가 「레포 설정에서 읽지 못했을 수 있어」 로 싣는다
+        repo = self.repo_with("---\nparallel_default: x\n---\n")
+        rc, out, err = self.cli("codex-profile", "--root", repo)
+        self.assertEqual((rc, out), (1, ""))
+        self.assertNotIn("parallel_default", err)
+        self.assertEqual([ln for ln in err.splitlines() if "값의 출처:" not in ln], [], err)
+        rc, _out, err = self.cli("tier", "strong", "--root", repo)   # 양성 짝: 같은 레포의 등급 질문엔 그 경고가 보인다
+        self.assertEqual(rc, 0)
+        self.assertIn("parallel_default", err)
+
+    def test_unset_keeps_no_default_branch_notice(self):
+        repo = os.path.join(self.tmp, "nohead")
+        self.git("init", "-q", repo)
+        self.git("-C", repo, "commit", "-q", "--allow-empty", "-m", "init")
+        rc, out, err = self.cli("codex-profile", "--root", repo)
+        self.assertEqual((rc, out), (1, ""))
+        self.assertIn("기본 브랜치를 알 수 없어", err)
+
 
 class ErrorPolicy(Base):   # 0b618227 · b354e737
     def test_repo_unknown_key_rc3(self):

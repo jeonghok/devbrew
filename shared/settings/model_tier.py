@@ -4,7 +4,7 @@
 
 값은 repo_defaults 의 해결자가 낸다(로드맵 · 레포 설정 · 사용자 설정 · 기본값). 이 모듈은 층을 다시 읽지 않는다.
   python3 model_tier.py tier <등급> [--root DIR]     → stdout `<모델> <강도>` · stderr 값의 출처 · rc 0 | 3(못 읽음) | 2(등급 이름 틀림)
-  python3 model_tier.py codex-profile [--root DIR]   → 있으면 stdout 이름 · rc 0 | 없으면 rc 1 | 못 읽으면 rc 3
+  python3 model_tier.py codex-profile [--root DIR]   → 있으면 stdout 이름 · rc 0 | 없으면 rc 1(stderr 는 레포 설정 파일을 못 읽은 알림 · 출처 줄만) | 못 읽으면 rc 3
 """
 from __future__ import annotations
 
@@ -62,15 +62,22 @@ def main(argv=None) -> int:
         args = ap.parse_args(sys.argv[1:] if argv is None else list(argv))
         result = resolve_anywhere(args.root or os.getcwd())
         key = "model_" + args.name if args.cmd == "tier" else CODEX_PROFILE_KEY
-        if _say_or_stop(result, key):
-            return 3
         if args.cmd == "codex-profile":
-            _say("값의 출처: %s(%s)" % (result["sources"][key], key))
             value = result["values"][key]
-            if value is None:
+            if value is None and not _stop_lines(result):
+                # 적지 않음(rc 1) — 레포 설정 파일을 읽지 못했다는 알림만 낸다. 러너가 남은 줄을 「레포 설정에서 읽지
+                # 못했을 수 있어」 줄에 싣는다 — 파일을 읽었는데 다른 키가 낸 경고 · 알림을 실으면 그 줄이 거짓이 된다
+                for line in result["repo_unread"]:
+                    _say(line)
+                _say("값의 출처: %s(%s)" % (result["sources"][key], key))
                 return 1
+            if _say_or_stop(result, key):
+                return 3
+            _say("값의 출처: %s(%s)" % (result["sources"][key], key))
             print(value)
             return 0
+        if _say_or_stop(result, key):
+            return 3
         ek = "effort_" + args.name
         _say("값의 출처: %s(%s) · %s(%s)" % (result["sources"][key], key, result["sources"][ek], ek))
         print("%s %s" % (result["values"][key], result["values"][ek]))

@@ -249,6 +249,7 @@ def merge_layers(roadmap, repo, repo_label, notices: list, default_label: str = 
     layers = (("로드맵", "roadmap", roadmap), (repo_label or "레포 설정", "repo", repo),
               (user_label or "사용자 설정", "user", user))
     out = {"values": {}, "sources": {}, "errors": [], "warnings": [], "notices": list(notices), "user_errors": []}
+    out["repo_unread"] = list(notices)   # 받은 알림은 레포 설정 파일을 읽지 못했다는 알림뿐이다(_repo_file · 레포 밖) — notices 엔 뒤에 다른 알림이 붙는다
     out["warnings"].extend(warned)
     usable = []
     repo_meta = None
