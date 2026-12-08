@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/scripts/workflow_superpowers.py plugins/spec-distill/skills/roadmap-draft/* plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/scripts/build_brief_bundle.py plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/references/docreview-profiles/brief.md plugins/spec-distill/agents/coverage-mapper.md plugins/spec-distill/scripts/check_brief.py plugins/spec-distill/tests/fixtures/interview-brief-v2-valid.md plugins/spec-distill/tests/fixtures/interview-brief-v2-valid.audit.md
 # 넘겨받은 수리의 글 — 에픽 넘김 줄 라벨과 낡은 문장 · 로드맵 잡기의 멈춤 갈래와 이미 커밋된 로드맵 · 구조 멈춤의 고칠 자리 ·
-# 종료 2 목록 · 정보 여섯 칸의 자리 · 결과물 리뷰 기준 다섯 문장 · 범위 조사 agent 의 데이터 문장.
+# 종료 2 목록 · 정보 여섯 칸의 자리 · 결과물 리뷰 기준 다섯 문장 · 범위 조사 agent 의 옛 번호 부재(데이터 문장 · tools: 줄은 test_coverage_mapper_frontmatter.sh 가 줄 전체로 문다).
 # 정적 락이다 — 모델이 이 글을 실제로 따르는지는 재지 못한다. 여섯 칸 절만 구조 게이트를 실제로 돌린다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_handover_repairs.sh
 set -u
