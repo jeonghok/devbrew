@@ -366,4 +366,13 @@ assert_contains "$QGR" 'Claude Code 설정 폴더의 `devbrew.md`' "README 가 �
 assert_contains "$QGR" '레포 루트의 `.devbrew.md`' "README 가 레포 설정 파일 자리를 안내한다"
 assert_contains "$QGR" '사용자 설정 파일은 agent 도 고칠 수 있다 — 실제 리뷰어 모델은 위 알림 줄과 대시보드로 본다' "README 가 받아들인 위험을 한 줄로 밝힌다"
 
+note "── codex_profile 경고를 보이라는 지침 세 자리"
+GUIDE='러너 stderr 에 `codex_profile` 이 든 줄이 있으면 그 줄을 그대로 사용자에게 보인다 — 프로필이 안 먹거나 빠진 까닭이다.'
+for gf in plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/artifact-critique/SKILL.md shared/docreview/references/reviewing-document.md; do
+  assert_contains "$(cat "$gf")" "$GUIDE" "$gf 에 codex_profile 줄을 보이라는 지침이 있다"
+done
+# 양성 대조 — 그 문장만 뺀 사본에는 바늘이 없다(바늘이 그 문장에만 있다)
+grep -vF "$GUIDE" plugins/quality-gates/skills/quality-pipeline/SKILL.md > "$TMPD/no-guide.md"
+assert_not_contains "$(cat "$TMPD/no-guide.md")" '러너 stderr 에 `codex_profile` 이 든 줄' "대조: 문장을 뺀 사본에는 지침이 없다"
+
 finish
