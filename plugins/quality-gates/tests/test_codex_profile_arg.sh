@@ -167,6 +167,19 @@ PATH="$T/bin:$PATH" CODEX_ARGS_FILE="$T/args.nosib" CLAUDE_CONFIG_DIR="$T/cfg-de
 assert_eq "$(count_p "$T/args.nosib")" "1" "해결자 되돌림 — -p 가 한 번(양성 짝)"
 assert_eq "$(grep -x -A1 -e '-p' "$T/args.nosib" | sed -n 2p)" "deep" "해결자 되돌림 — -p 다음 인자가 deep"
 
+# runner_common.sh 가 빠진 사본 — 문서 비평 러너가 사유 한 줄을 내고 -p 없이 돈다.
+mkdir -p "$T/aroot"
+cp -RL "$QG/scripts" "$T/aroot/" && cp -RL "$QG/references" "$T/aroot/" || exit 1
+rm -f "$T/aroot/scripts/runner_common.sh"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$T/aroot/scripts/discover-spec.sh"
+rm -f "$T/args.norc"
+PATH="$T/bin:$PATH" CODEX_ARGS_FILE="$T/args.norc" CLAUDE_CONFIG_DIR="$T/cfg-deep" CLAUDE_PLUGIN_ROOT="$T/aroot" \
+  /bin/bash "$T/aroot/scripts/run_artifact_codex_reviewer.sh" "$T/artifact.md" "$T/proj" "$T/out.norc" >/dev/null 2>"$T/err.norc" || true
+[ -f "$T/args.norc" ] && ok "artifact: runner_common 없음 — codex 까지 닿았다(양성 짝)" || no "artifact: runner_common 없음이 codex 를 막았다"
+[ -f "$T/args.norc" ] && assert_eq "$(count_p "$T/args.norc")" "0" "artifact: runner_common 없음 — -p 없이 돈다"
+assert_file_grep "$T/err.norc" '^\[quality-gates artifact\] codex_profile 을 읽지 못해 -p 없이 돈다 — runner_common 없음$' "artifact: runner_common 없음 — 사유 줄이 stderr 에 한 줄로 있다"
+assert_eq "$(grep -c codex_profile "$T/err.norc")" "1" "artifact: runner_common 없음 — codex_profile 줄이 정확히 한 줄"
+
 # 프로필 자리(code 러너 하나, codex_profile: deep) — 폴더마다 -p 와 stderr 의 codex_profile 줄이 달라진다.
 # run_home <폴더 이름> — CODEX_HOME 을 $T/<이름> 으로 바꿔 code 러너를 돈다.
 mk_ch() { mkdir -p "$T/$1"; }
