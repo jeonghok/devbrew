@@ -298,6 +298,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 | RC91 약한 락 ④ 「몇 부분 문자열 락이 뒤집기에 약하다」 | 어느 확인인지 정본에 없다 — 하지 않는다 | 없음 — 처분으로 닫는다 |
 | RC93 · RC94 · RC95 · RC96 · RC97 사유 낱말 `heading_order` 를 글자로 무는 시험 다섯 | 보안 갈래라 글자 그대로 물어도 된다 — 그대로 둔다 | 없음 — 처분으로 닫는다 |
 | RC36 `test_legacy_names.py` 의 따옴표 친 빈 값 사례 | 기대값이 머리 키 읽기 결정(RC34)에 달려 있다 | E6 |
+| 266-19 표지 풀기 시험이 표지가 실제로 풀렸는지 보지 않는다 | 이미 고쳐졌다 — 같은 파일의 ReleaseThenClaim(커밋 99d7bb051 · 2026-11-29)이 release 뒤 다른 세션이 표지를 바로 얻는지로 문다. 둘째 PR 의 다시 확인에서 「표지를 지우지 않는」 변이를 그 시험이 잡았다 | 없음 — 처분으로 닫는다 |
 | AC9 · AC10 — 둘째 PR 의 수용 기준 | 둘째 PR(브랜치 feature/issue-337-test-locks-2)이 채운다 — 첫 PR 의 범위 밖이다 | E7 |
 
 ## Metadata
