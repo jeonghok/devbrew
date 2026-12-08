@@ -20,7 +20,7 @@ allowed-tools:
 
 ## 진입 단계
 
-이 절이 다른 모든 절보다 먼저 돈다. 이 제목 바로 위, 사전 검사 줄이 남긴 자리를 읽는다. 감시줄 아래에 `[devbrew-switch]` 로 시작하는 줄이 있으면 감시줄이 무엇이든 그 줄들을 고치지 않고 사용자에게 보인다. 감시줄 아래에 `[devbrew-switch] 더 듣지 않는다 — quality-gates 전체(` 로 시작하는 줄이나 `[devbrew-switch] 끄기 변수 표를 읽지 못했다` 로 시작하는 줄이 있으면 그 줄을 보인 뒤 `AskUserQuestion` 으로 계속할지 한 번 묻고, 「계속한다」 를 고를 때만 간다 — 물을 수 없거나 답이 없으면 멈춘다. 질문 `끄던 변수가 켜져 있지만 더 듣지 않는다 — 계속하면 이 skill 이 그대로 돈다(codex · 웹 조사로 내용을 보내거나, 남의 코드를 돌리거나, PR 에 글을 올릴 수 있다). 계속할까?` · 선택지 `계속한다`(얻음: 이 skill 을 지금 쓴다 · 내줌: 꺼 두었다고 믿던 일이 돈다) · `멈춘다`(얻음: 아무것도 돌지 않는다 · 내줌: 변수를 풀거나 플러그인 끄기를 쓴 뒤 다시 불러야 한다). (추천을 달지 않는다 — 꺼 두었다고 믿던 일을 다시 돌릴지는 사용자가 고른다)
+이 절이 다른 모든 절보다 먼저 돈다. 이 제목 바로 위, 사전 검사 줄이 남긴 자리를 읽는다. 감시줄 아래에 `[devbrew-switch]` 로 시작하는 줄이 있으면 감시줄이 무엇이든 그 줄들을 고치지 않고 사용자에게 보인다. 감시줄 아래에 `[devbrew-switch] 더 듣지 않는다 — quality-gates 전체(` 로 시작하는 줄이나 `[devbrew-switch] 끄기 변수 표를 읽지 못했다` 로 시작하는 줄이 있으면 그 줄을 보인 뒤 `AskUserQuestion` 으로 계속할지 한 번 묻고, 「계속한다」 를 고를 때만 간다 — 물을 수 없거나 답이 없으면 멈춘다. 질문 `끄던 변수가 켜져 있지만 더 듣지 않는다 — 계속하면 이 skill 이 그대로 돈다(codex · 웹 조사로 내용을 보내거나, 남의 코드를 돌리거나, PR 에 글을 올릴 수 있다). 계속할까?` · 선택지 `계속한다` · `멈춘다`. (추천을 달지 않는다 — 꺼 두었다고 믿던 일을 다시 돌릴지는 사용자가 고른다)
 
 | 그 자리의 내용 | 동작 |
 |---|---|
@@ -76,8 +76,8 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
 RD="${TOP}/.claude/quality-gates/<session-id>"
-"$QG/scripts/setup-qg.sh" --ensure $ARGUMENTS || exit
-if grep -q '^## 판정$' "$RD/result.md" 2>/dev/null; then "$QG/scripts/setup-qg.sh" $ARGUMENTS || exit; fi
+"$QG/scripts/setup-qg.sh" --ensure --session-id "<session-id>" $ARGUMENTS || exit
+if grep -q '^## 판정$' "$RD/result.md" 2>/dev/null; then "$QG/scripts/setup-qg.sh" --session-id "<session-id>" $ARGUMENTS || exit; fi
 bash "$QG/scripts/e2e-state.sh" stop --dir "$RD"; echo "preflight-stop rc=$?"
 rm -f "$RD/differential.yaml" "$RD/differential-not-counted.md" "$RD/verdict.out" "$RD/intent.md" "$RD/topic-scope.txt" "$RD/range-scope.txt" "$RD/review-tree.txt" "$RD/comment-head.md" "$RD/comment.md" "$RD/publish.out" "$RD/publish.err" "$RD/publish-at.txt" "$RD/e2e-record.md" "$RD/e2e-flip.md" "$RD/e2e-evidence.tsv" "$RD/e2e-cmd.txt" "$RD/e2e-gate.txt" "$RD/e2e-before.txt" "$RD/e2e-after.txt" "$RD/findings-pre-merge.yaml" "$RD/suite-overlap.txt"
 ( cd "$RD" && find . ! -name . -prune -type f -name 'review-i*' -exec rm -f {} + )
@@ -95,7 +95,11 @@ the differential test's overlap record (`suite-overlap.txt`),
 and the review diff files of Review Step 1c (`review-i1.*` — the `find` line, which also works when there are none).
 `e2e-app.pgid` is kept, and so is `suite-lock-path.txt` — setup itself removes it at every start and writes it again when `--suite-lock` is given. The `stop` line brings down an app a cut-off earlier walk left running; show its output, and a non-zero `preflight-stop rc` does not stop the run — `## e2e` E0 tries again with the same record. Setup refuses an empty or malformed session id (E1). A gone
 argument (`branch <name>` · `--reset` · `--gc` · `--pr-url` · `--plan` · `critique`) prints one line on stdout and exits 2 —
-the run does not start. Non-zero exit → show its output (stdout and stderr) verbatim and stop.
+the run does not start. When setup refuses because `--session-id` differs from this session's id, its stderr line ends
+with `이 세션의 id: <id>` — the id you filled in is stale (a resumed session gets a new id). Do not stop: take that `<id>`
+as this run's `<session-id>`, show one line `> [quality-gates] 세션 id 가 바뀌어 <id> 로 고쳐 넣고 다시 시작한다.`, and run
+P2 once more with it — every later fence uses it too. If that second P2 is refused again, show its output verbatim and stop.
+Any other non-zero exit → show its output (stdout and stderr) verbatim and stop.
 Below, `RD` is that folder under the **repo root** — setup moves to the git top level itself, so a
 session started in a subdirectory uses the same folder. Every fence that needs it assigns it the
 way P2 does (`TOP` from `git rev-parse --show-toplevel`, stop when that fails, then
@@ -343,8 +347,13 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 cat "${CLAUDE_PLUGIN_ROOT}/references/review-criteria.md"
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
 cat "${TOP}/.claude/quality-gates/<session-id>/intent.md"
-echo "> [quality-gates] 리뷰어 모델: ${CLAUDE_CODE_SUBAGENT_MODEL:-세션 모델}(CLAUDE_CODE_SUBAGENT_MODEL 이 있으면 그 값, 없으면 세션 모델)"
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong 2>/dev/null)" || tier_line=""
+tier_note="$(python3 "$QG/scripts/model_tier.py" tier strong 2>&1 >/dev/null | sed 's/^\[[a-z-]*\] //')"
+tier_src="$(printf '%s\n' "$tier_note" | grep '^값의 출처: ' | head -1)"; tier_why="$(printf '%s\n' "$tier_note" | paste -sd ' ' -)"
+if [ -n "$tier_line" ]; then echo "> [quality-gates] 리뷰어 모델: ${tier_line%% *} · 추론 강도 ${tier_line#* }(등급 센(strong) · ${tier_src})"; else echo "> [quality-gates] 리뷰어 모델: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — ${tier_why:-사유를 받지 못했다})"; fi
 ```
+
+- 리뷰어 모델 알림 줄은 늘 찍는다 — 사람이 리뷰어가 실제로 도는 모델 · 추론 강도를 이 줄로 본다. 아래 자리에서 등급을 옮기면 그 자리의 `[모델 등급]` 줄이 따로 알린다.
 
 - `CRITERIA` = the criteria block's **content** (reviewers cannot read the plugin cache path).
 - `INTENT` = the `intent:` line from P3, then the intent file's content.
@@ -398,8 +407,8 @@ echo "RV: $RV"
 리뷰어가 실패하거나 읽을 수 있는 출력이 없으면 한 번 다시 부른다(일시 실패 재시도) — 보안 리뷰어도 같다. 두 번째도 실패하면 아래 규칙대로다(보안은 fail-closed, 외부는 「실패」). diff 가 한 리뷰어에게 너무 크면 파일 묶음으로 나눠 같은 리뷰어를 나란히 부를 수 있다(나눠 돌림) — 묶음마다 같은 프롬프트, diff 만 그 묶음이다. 다시 부른 리뷰어는 끝 줄에 센다. 나눠 돌릴 때 묶음 칸 사본은 아래 「칸 사본 — 나눠 돌림」 펜스가 리뷰 diff 원본에서 그 묶음 파일들의 조각만 골라 쓴다 — 모델은 묶음의 파일 목록만 넘기고 diff 를 손으로 쓰지 않는다. 묶음 호출 하나라도(한 번 다시 부른 뒤에도) 실패면 그 리뷰어 전체가 실패다 — 모든 묶음 응답의 지적은 그래도 옮긴다.
 
 If `pr-review-toolkit` is not installed, continue and print
-`> [quality-gates] specialist <X> unavailable (<plugin> 미설치) — degraded coverage`. Do not thread a
-`model:` override into any external dispatch.
+`> [quality-gates] specialist <X> unavailable (<plugin> 미설치) — degraded coverage`.
+외부 리뷰어에도 등급 모듈의 모델 · 추론 강도를 싣는다 — 그 플러그인 정의의 `model:` 을 호출 인자가 덮는다(아래 「External reviewers」 의 등급 펜스).
 
 **칸 사본** — 보안 · 외부 리뷰어를 부르는 호출마다(한 번 다시 부르는 호출도) 그 호출 앞에 돌린다. `<리뷰어 이름>` 은 보안이면 `security`, 외부 리뷰어면 `ext-<짧은 이름>` 이다 — 짧은 이름은 agent 이름의 마지막 `:` 뒤를 소문자로 바꾸고 `[a-z0-9-]` 밖의 글자를 모두 `-` 로 바꾼 것이다(예: `pr-review-toolkit:code-reviewer` → `ext-code-reviewer`). 한 실행의 외부 리뷰어 둘이 같은 이름이 되면 부른 차례대로 둘째부터 `-2` · `-3` 을 붙인다 — 리뷰어마다 칸 사본 · 응답 사본이 따로다. `<시도 번호>` 는 처음 `1`, 한 번 다시 부르면 `2` 다. 펜스가 낸 두 줄이 그 호출의 `INTENT_FILE`(첫 줄) · `FILTERED_DIFF_FILE`(둘째 줄)이다 — 칸마다 · 호출마다 새 끝 값이 붙은 사본이다.
 
@@ -442,10 +451,20 @@ sys.exit(subprocess.call([sys.executable, sys.argv[1], "split", sys.argv[2], sys
 
 **보안 각도 — `quality-gates:security-reviewer`, 늘 부른다.** 스코프 판단으로 빼지 않는다.
 
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
 ```
 Agent({
   subagent_type: "quality-gates:security-reviewer",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_findings.py · fail-closed
+  // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] security-reviewer: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  model: "<tier_line 의 첫 낱말>",
+  effort: "<tier_line 의 둘째 낱말>",
   description: "Security review (qg)",
   prompt: "Run code-level security review on the current diff.
     project_dir: <project_dir>${PROJECT_DIR}</project_dir>
@@ -478,6 +497,26 @@ Report findings this change caused — the location may be outside the diff when
 SUGGESTION — by the criteria block), summary, plain (optional — the same finding in one plain sentence a
 first-time reader understands, no internal IDs), proposed_fix.
 <diff_file>${FILTERED_DIFF_FILE}</diff_file>
+```
+
+외부 리뷰어마다(한 번 다시 부르는 호출 · 나눠 돌린 묶음 호출도) 아래 두 펜스로 띄운다. `<리뷰어>` 는 구성표의 agent 이름에서 `pr-review-toolkit:` 뒤다. 근거를 적어 더한 리뷰어도 같은 두 펜스(센 바닥)로 띄운다 — `subagent_type` 만 그 agent 의 이름이다.
+
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
+```
+Agent({
+  subagent_type: "pr-review-toolkit:<리뷰어>",
+  // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] <리뷰어>: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 센 아래로 고르지 않는다. 그 플러그인 정의의 `model:` 을 이 두 칸이 덮는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  model: "<tier_line 의 첫 낱말>",
+  effort: "<tier_line 의 둘째 낱말>",
+  description: "External review <리뷰어> (qg)",
+  prompt: "<위 Prompt shape — 칸을 채운 글>"
+})
 ```
 
 Disposition of these dispatches: **처분** — consumer=orchestrator · fail-open · disclosure=실패
@@ -654,10 +693,20 @@ Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다
    `$RD/review-i1-slot-recritic-b1-t1-diff.txt` · `<intent_file>` = `$RD/review-i1-slot-recritic-b1-t1-intent.txt`
    (모두 절대경로) · `<profile>` = what the `cat` above printed (content, not a path — qg 가 쓴 글이다).
 
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
 ```
 Agent({
   subagent_type: "quality-gates:code-recritic",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_findings.py · fail-closed
+  // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] code-recritic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  model: "<tier_line 의 첫 낱말>",
+  effort: "<tier_line 의 둘째 낱말>",
   description: "Framing-blind re-critique of the finding list (qg)",
   prompt: "<project_dir>${PROJECT_DIR}</project_dir>
     <scope_file>${SCOPE_FILE}</scope_file>
@@ -795,7 +844,7 @@ The verdict is the **one** `verdict:` line at the tail of `$RV/synth.out` (with 
 AskUserQuestion({ questions: [<낮춘 지적을 표의 순서로 셋씩 묶어 묶음마다 질문 하나 — 한 호출에 넷까지, 넘으면 다음 호출> {
   question: "재비판이 심각도를 낮춘 지적 <n>개 가운데 <이 묶음의 번호들 — 예: L1 · L2 · L3>. 되올릴 것을 고르세요 — 되올리면 원래 심각도로 판정에 들어간다.\n전문: <$RV/synth.out 의 경로><n ≥ 4 일 때만: \n전부 되올리려면 기타 칸에 「전부」>",
   header: "낮춘 지적",
-  options: <이 묶음의 지적마다 {label: "<파일 이름>:<줄> (L<k>)", description: "문제: <그 지적의 내용을 쉬운 말 한 구절로> · 낮춘 이유: <쉬운 말 한 구절로>"}> + {label: "그대로 둔다", description: "이 묶음의 지적을 낮춘 대로 둔다."},
+  options: <이 묶음의 지적마다 {label: "<파일 이름>:<줄> (L<k>)", description: "문제: <그 지적의 내용을 쉬운 말 한 구절로> · 낮춘 이유: <쉬운 말 한 구절로>"}> + {label: "그대로 둔다"},
   multiSelect: true }] })
 ```
 
@@ -1015,7 +1064,6 @@ e2e 칸과 「사람이 뒤집음」을 정한다. 어느 결과든 E5 로 기�
 - **여러 시나리오** — 게이트 결과마다 레퍼런스 5 절 첫머리의 규칙으로 다음 시나리오 · 끝을 정한다: 「fail 로 둔다」 · 「무효로 남긴다」면
   남은 시나리오를 걷지 않고 끝낸다. 「다시 걷기」면 같은 시나리오를 다시 걷는다. 그 밖이면 다음 시나리오의 E1 펜스로 간다. e2e 칸과 「사람이 뒤집음」은 레퍼런스 6 절 끝(가장 나쁜 결과)이 정한다.
   E1 · E3 의 kill switch 갈래(exit 3)도 이때는 칸을 바로 `꺼짐(kill switch)` 로 두지 않는다 — 이 차례에 이미 걸은 걷기가 `fail` · `무효` · `미확인` 이면 칸은 그것이다(6 절 끝).
-  게이트에서 고른 선택지는 라벨 끝의 「(권장)」 · 「(Recommended)」 꼬리를 뗀 이름으로 읽는다.
 
 **E5 — 기록.** 레퍼런스 7 절대로 걷기마다 세션 폴더의 `e2e-record.md` 에 덧붙인다. 걷는 동안 `result.md` 에는 쓰지
 않는다 — `## Final verdict` 의 기록 펜스가 옮긴다.
@@ -1415,6 +1463,8 @@ QG_COMMENT_HEAD_<8 hex>
 펜스가 `result.md` 의 `## 게시` 절에 같은 줄을 남긴다(K-2). sink 가 이미 단 댓글을 확인하지 못하고 게시했으면 펜스가
 sink 의 그 한 줄(`> [quality-gates] 이미 단 댓글을 확인하지 못했다(<사유>) — 게시한다(같은 판정이 두 번 달릴 수 있다).`)을
 결과 줄 앞에 보인다 — 그대로 보인다.
+결과 파일에 실행 블록(`## 판정` · 빈 줄 · `verdict: ` 줄)이 둘 이상이면 펜스가 게시하지 않고 그렇다는 줄을 낸다 — 세션 id 가 바뀌어
+앞 실행의 판정이 같은 파일에 쌓였거나, 같은 실행에서 판정 기록 펜스를 두 번 돈 경우다. 그 줄도 그대로 보인다.
 
 <!-- publish-fence:begin -->
 ```bash
@@ -1474,7 +1524,11 @@ case "$OUTCOME" in
     ;;
 esac
 vline="$(awk '/^## 판정$/{if(seen)exit; seen=1; f=1; next} f&&/^## /{exit} f' "$RESULT" | grep '^qg: ' | tail -n 1)"
-if ! st="$(git status --porcelain --untracked-files=no -- . ':!.claude/quality-gates' 2>/dev/null)"; then
+# 실행 블록(`## 판정` · 빈 줄 · `verdict: `)의 수 — 둘 이상이면 판정이 쌓였다(앞 실행 · 같은 실행의 두 번째 기록). e2e 기록 속 `## 판정` 줄만으로는 세지 않는다.
+runs="$(awk '{ if (b && /^verdict: /) n++; b = (h && /^$/); h = /^## 판정$/ } END { print n+0 }' "$RESULT" 2>/dev/null)"
+if [ "${runs:-0}" -gt 1 ]; then
+  line="게시 안 함 — 결과 파일에 판정이 ${runs}번 쌓였다(세션 id 가 바뀌어 앞 실행의 판정이 남았거나, 같은 실행에서 판정을 두 번 적었을 수 있다) — /quality-gates:quality-pipeline 을 다시 돌린다"
+elif ! st="$(git status --porcelain --untracked-files=no -- . ':!.claude/quality-gates' 2>/dev/null)"; then
   line="게시 안 함 — 작업 트리 상태를 읽지 못했다(git status 실패)"
 elif [ -n "$st" ]; then
   line="게시 안 함 — 커밋 안 된 변경이 있다(판정이 PR 의 커밋과 다르다 — 커밋·푸시 뒤 다시 /quality-gates:quality-pipeline)"

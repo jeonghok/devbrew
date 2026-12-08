@@ -63,10 +63,9 @@ once_in "man 1" "$(man 1)" '은 작업이 아니라 병렬 판단 신호다 — 
 # --- AC6 병렬 질문 ---
 C3="$(cyc 3)"
 once_in "cyc 3" "$C3" '「<A> 다음 — 준비 에픽 <B…> 의 구현을 <A> 구현과 겹칠까?」'   # Ruling: 옛 글자 그대로 — 질문 틀의 머리 「<A> 다음 — 준비 에픽」 을 다른 테스트가 물지 않는다
-once_in "cyc 3" "$C3" '「병렬 (권장)」(얻음: <B…> 구현이 계획이 끝나는 대로 <A> 구현과 함께 돈다'
-once_in "cyc 3" "$C3" '「차례로」(얻음: <B…> 의 설계 · 계획은 그대로 가고 <A> 가 머지된 뒤 구현을 시작해 부딪힐 일이 없다'  # Ruling: 옛 문장 그대로 — 「부딪힐 일이 없다」 을 다른 테스트가 물지 않는다
+once_in "cyc 3" "$C3" '「병렬」과 「차례로」다.'
 once_in "cyc 3" "$C3" '짝 조건이 없어도'
-once_in "man 3" "$(man 3)" '병렬 질문(「병렬 (권장)」 · 「차례로」)이 둘째 질문으로 붙을 수 있다'  # Ruling: 옛 문장 그대로 — 「병렬 질문 … 붙을 수 있다」 을 다른 테스트가 물지 않는다
+once_in "man 3" "$(man 3)" '병렬 질문(「병렬」 · 「차례로」)이 둘째 질문으로 붙을 수 있다'  # Ruling: 옛 문장 그대로 — 「병렬 질문 … 붙을 수 있다」 을 다른 테스트가 물지 않는다
 once_in "cyc 2" "$(cyc 2)" '— `<SD>/references/conducting-step-3.md` 의 병렬 질문은 소식이 아니다'  # Ruling: 옛 문장 그대로 — 「`<SD>/references/`」 을 다른 테스트가 물지 않는다
 once_in "man 2" "$(man 2)" '걸음 3 의 병렬 질문은 소식이 아니다'
 PGT="$(cat "$PG")"
@@ -118,8 +117,8 @@ done
 
 # --- 걸음 3 보내기 · 승인 게이트 ---
 SEND_LINE="$(cyc 3 | grep -F -- '- 보내기:')"
-once_in "cyc 3 보내기 줄" "$SEND_LINE" '구현 담당자를 보낼 때는 먼저 이 걸음의 「차례로」 확인을 한다.'  # Ruling: 옛 문장 그대로 — 「확인을 한다」 을 다른 테스트가 물지 않는다
-once_in "cyc 3" "$(cyc 3)" '질문 하나다(네 선택지 대신 승인 질문 하나 — 같은 호출의 둘째 질문은 아래 병렬 질문뿐이다)'  # Ruling: 옛 문장 그대로 — 「네 선택지 대신」 을 다른 테스트가 물지 않는다
+once_in "cyc 3 보내기 줄" "$SEND_LINE" '구현 담당자를 보낼 때는 먼저 이 걸음의 「차례로」 확인을 한다.'
+once_in "cyc 3" "$(cyc 3)" '질문 하나다(승인 질문 하나 — 같은 호출의 둘째 질문은 아래 병렬 질문뿐이다)'
 
 # --- AC14 조사 자리 ---
 HAND_LINE="$(awk -v m='**에픽 넘김 줄**' '$0==m{f=1;next} f&&NF{print;exit}' "$EH")"
@@ -132,11 +131,12 @@ once_in "cyc 3" "$(cyc 3)" '계획의 첫 과제는 가벼운 다시 확인이�
 
 # --- AC4 · AC16 온톨로지 · 프로필 description · SKILL intents ---
 ON="$SD/references/roadmap-ontology.md"
-assert_contains "$(cat "$ON")" '닫힌 집합 열다섯)' "온톨로지: 열다섯"
+assert_contains "$(cat "$ON")" '닫힌 집합 스물셋)' "온톨로지: 스물셋"
 assert_contains "$(cat "$ON")" '· 겹침에서 빼는 공유 파일' "온톨로지: 뜻"
-assert_contains "$(cat "$ON")" '· `human_gate` · `state_branch` |' "온톨로지: 키"
+assert_contains "$(cat "$ON")" '· `human_gate` · `state_branch` · `model_top` ·' "온톨로지: 키"
 assert_contains "$(cat "$ON")" '· `handbook_budget` · `walk_table` · `human_gate` ·' "온톨로지: 키"
 assert_not_contains "$(cat "$ON")" '닫힌 집합 아홉' "온톨로지: 아홉 없음"
+assert_not_contains "$(cat "$ON")" '닫힌 집합 열다섯' "온톨로지: 열다섯 없음"
 AGDESC="$(awk 'NR>1&&/^tools:/{exit} NR>1' "$AG" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$AGDESC" 'the full design docs of epics that progressed together (intents)' "프로필 description: 입력"
 assert_contains "$AGDESC" 'checks this PR against their design intent' "프로필 description: 일"
@@ -150,7 +150,7 @@ once_in "프로필" "$PROF" '`(머지됨 · 설계 전 바탕인지 확인하지
 C6_DEFAULT="$(cyc 6 | grep -F -- '- 기본값:')"
 once_in "cyc 6 기본값" "$C6_DEFAULT" '머지를 확인하면 `## 작업` 에서 그 에픽의 머지를 기다리던 줄(「구현 기다림 — <에픽> 머지」)마다 `<SD>/references/conducting-step-3.md` 의 「차례로」 확인을 다시 하고, 더 기다릴 것이 없으면 그 에픽의 구현 담당자를 보낸다.'  # Ruling: 옛 문장 그대로 — 「머지를 확인하면 … 머지를 기다리던」 을 다른 테스트가 물지 않는다
 once_in "man 6" "$(man 6)" '에픽이 머지되면 `## 작업` 에서 그 에픽의 머지를 기다리던 줄(「구현 기다림 — <에픽> 머지」)마다 3 의 「차례로」 확인을 다시 하고, 더 기다릴 것이 없으면 그 에픽의 구현 담당자를 보낸다.'  # Ruling: 옛 문장 그대로 — 「에픽이 머지되면 … 머지를 기다리던」 을 다른 테스트가 물지 않는다
-once_in "man 3" "$(man 3)" '「병렬 (권장)」 은 그 준비 에픽의 계획이 끝나는 대로 구현 담당자를 보낸다는 뜻이다 — 지금 승인하는 에픽 구현과 동시에 돌고, 머지는 하나씩이다.'  # Ruling: 옛 문장 그대로 — 「「병렬 (권장)」 은 그 준비 에픽의」 을 다른 테스트가 물지 않는다
+once_in "man 3" "$(man 3)" '「병렬」 은 그 준비 에픽의 계획이 끝나는 대로 구현 담당자를 보낸다는 뜻이다 — 지금 승인하는 에픽 구현과 동시에 돌고, 머지는 하나씩이다.'  # Ruling: 옛 문장 그대로 — 「「병렬」 은 그 준비 에픽의」 을 다른 테스트가 물지 않는다
 assert_not_contains "$(man 6)" '걸음 3 의 「차례로」 확인을 다시' "man 6 은 손 절차 번호(3)로 가리킨다"
 
 # 새 단언은 이 줄 위에 덧붙인다 - finish 는 반드시 파일의 마지막 줄이다(아래에 단언을 두면 합계와 종료 코드에 잡히지 않는다).

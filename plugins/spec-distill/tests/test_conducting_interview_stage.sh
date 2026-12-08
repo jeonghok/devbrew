@@ -116,37 +116,41 @@ b2_block="$(awk '/^#### B-2/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
 { [[ -n "$b2_block" ]] && grep -qF 'AskUserQuestion(' <<<"$b2_block"; } \
   && ok "AC20: Step B proceed 게이트가 AskUserQuestion 호출 (B-2 스코프)" \
   || no "AC20: B-2 블록에 AskUserQuestion( 호출이 없다"
-grep -qF '/compact 후 brainstorming (권장)"' <<<"$b2_block" \
-  && ok "AC2: 옵션 ① 라벨 (확정 + /compact, 권장, B-2 스코프)" \
-  || no "AC2: 옵션 ① 라벨이 B-2 게이트에 없다"
-grep -qF '/new 후 brainstorming"' <<<"$b2_block" \
-  && ok "AC2: 옵션 ② 라벨 (확정 + /new, B-2 스코프)" \
-  || no "AC2: 옵션 ② 라벨이 B-2 게이트에 없다"
-# 순서: 첫 선택지가 추천이다 — 두 라벨 객체의 순서만 바꿔도 위 두 grep 은 통과한다.
-lab_c="$(grep -nF '{label: "확정하고 /compact 후' <<<"$b2_block" | head -1 | cut -d: -f1)"
-lab_n="$(grep -nF '{label: "확정하고 /new 후' <<<"$b2_block" | head -1 | cut -d: -f1)"
-{ [[ -n "$lab_c" && -n "$lab_n" ]] && (( lab_c < lab_n )); } \
-  && ok "AC2: /compact 라벨이 /new 라벨보다 앞이다 (B-2 스코프)" \
-  || no "AC2: /compact 라벨이 /new 라벨보다 앞이 아니다 (compact=${lab_c:-없음} new=${lab_n:-없음})"
+grep -qF '{label: "확정하고 이어서 brainstorming"' <<<"$b2_block" \
+  && ok "AC5: 첫 선택지 라벨 (확정하고 이어서 brainstorming, B-2 스코프)" \
+  || no "AC5: 「확정하고 이어서 brainstorming」 라벨이 B-2 게이트에 없다"
+# 순서와 개수: 첫 선택지가 「확정하고 이어서 brainstorming」 이고 선택지는 셋이다 — 이어서 라벨이 둘째 자리로 밀려도 위 grep 은 통과한다.
+lab_first="$(grep -F '{label:' <<<"$b2_block" | head -1)"
+grep -qF '확정하고 이어서 brainstorming"' <<<"$lab_first" \
+  && ok "AC5: 「확정하고 이어서 brainstorming」 이 첫 선택지다 (B-2 스코프)" \
+  || no "AC5: 첫 선택지가 「확정하고 이어서 brainstorming」 이 아니다 (${lab_first:-없음})"
+assert_eq "$(grep -cF '{label:' <<<"$b2_block")" "3" "AC5: B-2 게이트의 선택지가 셋이다 (확정하고 이어서 · 확정 목록 수정 · brief만 종료)"
+grep -qF '{label: "확정하고 /compact 후' <<<"$b2_block" \
+  && no "AC5: 옛 「확정하고 /compact 후 …」 라벨이 B-2 게이트에 남았다" \
+  || ok "AC5: 옛 압축 라벨이 B-2 게이트에 없다 (양성 짝: 위 이어서 라벨)"
+grep -qF '{label: "확정하고 /new 후' <<<"$b2_block" \
+  && no "AC5: 옛 「확정하고 /new 후 …」 라벨이 B-2 게이트에 남았다 — 「/new 후」 는 기타 칸이다" \
+  || ok "AC5: 옛 /new 라벨이 B-2 게이트에 없다 (양성 짝: 위 이어서 라벨)"
 b3_block="$(awk '/^#### B-3/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
-# Ruling: 옛 문장 그대로 — 「후 brainstorming」 을 다른 테스트가 물지 않는다
-grep -qF -- '- **① 확정하고 /compact 후 brainstorming**: ' <<<"$b3_block" \
-  && ok "AC2: B-3 ① 불릿 = /compact" || no "AC2: B-3 ① 불릿이 /compact 가 아니다"
-# Ruling: 옛 문장 그대로 — 「② 확정하고」 을 다른 테스트가 물지 않는다
-grep -qF -- '- **② 확정하고 /new 후 brainstorming**: ① 과 같은 절차로' <<<"$b3_block" \
-  && ok "AC2: B-3 ② 불릿 = /new, ① 절차 참조" || no "AC2: B-3 ② 불릿이 /new 가 아니다"
+grep -qF -- '- **확정하고 이어서 brainstorming**: ' <<<"$b3_block" \
+  && ok "AC5: B-3 에 「확정하고 이어서 brainstorming」 불릿이 있다" || no "AC5: B-3 에 「확정하고 이어서 brainstorming」 불릿이 없다"
+grep -qF -- '- **하나짜리 일 — 기타 칸 「/new 후」**: ' <<<"$b3_block" \
+  && ok "AC8: B-3 에 하나짜리 일의 기타 칸 「/new 후」 불릿이 있다" || no "AC8: B-3 에 하나짜리 일의 기타 칸 「/new 후」 불릿이 없다"
+grep -qE -- '^- \*\*[①②]' <<<"$b3_block" \
+  && no "AC5: B-3 에 옛 ①/② 번호 불릿이 남았다" \
+  || ok "AC5: B-3 에 옛 ①/② 번호 불릿이 없다 (양성 짝: 위 두 불릿)"
 grep -F '{label:' <<<"$b2_block" | grep -qF '바로' \
   && no "AC4(next-session): B-2 옵션 라벨에 「바로」 진행이 남았다" \
-  || ok "AC4(next-session): B-2 옵션 라벨에 「바로」 진행이 없다 (양성 짝: 위 라벨 둘)"
+  || ok "AC4(next-session): B-2 옵션 라벨에 「바로」 진행이 없다 (양성 짝: 위 라벨 단언)"
 grep -qF '두 줄 명령을 노출하지 *않고*' <<<"$b2_block" \
   && ok "Review Focus 4: brief 부재면 두 줄 명령을 노출하지 않는다 (B-2 스코프)" \
   || no "Review Focus 4: B-2 의 brief 부재 경로가 두 줄 명령 비노출을 말하지 않는다"
-grep -qF '확정 목록 수정' <<<"$b2_block" \
-  && ok "AC2: 옵션 ③ 라벨 (재제시, B-2 스코프)" \
-  || no "AC2: 옵션 ③ 라벨이 B-2 게이트에 없다"
-grep -qF 'brief만 종료' <<<"$b2_block" \
-  && ok "AC20: 옵션 ④ 라벨 (terminal, B-2 스코프)" \
-  || no "AC20: 옵션 ④ 라벨이 B-2 게이트에 없다"
+grep -qF '{label: "확정 목록 수정"' <<<"$b2_block" \
+  && ok "AC2: 「확정 목록 수정」 라벨 (재제시, B-2 스코프)" \
+  || no "AC2: 「확정 목록 수정」 라벨이 B-2 게이트에 없다"
+grep -qF '{label: "brief만 종료"' <<<"$b2_block" \
+  && ok "AC20: 「brief만 종료」 라벨 (terminal, B-2 스코프)" \
+  || no "AC20: 「brief만 종료」 라벨이 B-2 게이트에 없다"
 # 다음 세션 줄 — B-3 표지 블록의 한 줄. 줄의 개수 · 모양은 test_next_session_command.sh 가 잰다.
 nsl_iv="$(awk -v m='**다음 세션 줄 — ①/② 공통**' '$0==m{f=1;next} f&&NF{print;exit}' "$FIN")"
 [[ -n "$nsl_iv" ]] && ok "AC20: B-3 의 다음 세션 줄을 읽었다" || no "AC20: B-3 의 다음 세션 줄 표지 블록이 없다"
@@ -178,35 +182,37 @@ b0_block="$(awk '/^#### B-0/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
 # teeth: 펜스 삭제 / 방아쇠 문구 삭제 / 「지금 목록으로 확정」 설명을 handoff 로 바꾸면 각각 RED.
 cap_prose="$(awk '/^\*\*재제시 상한\*\*/{f=1} /^카운터는 프로즈/{f=0} f' <<<"$b0_block")"
 cap_fence="$(awk '/^```javascript/{buf="";inf=1;next} /^```/{if(inf&&buf ~ /header: "확정 목록"/){print buf};inf=0;next} inf{buf=buf $0 "\n"}' <<<"$cap_prose")"
-{ grep -qF '2회에 닿은 뒤 다시 ③ 을 고르면' <<<"$cap_prose" \
+{ grep -qF '2회에 닿은 뒤 다시 「확정 목록 수정」 을 고르면' <<<"$cap_prose" \
   && grep -qF 'AskUserQuestion({ questions' <<<"$cap_fence" \
   && grep -qF '{label: "계속 고친다(2번 더)"' <<<"$cap_fence" \
   && grep -qF '{label: "지금 목록으로 확정"' <<<"$cap_fence" \
   && grep -qF '{label: "brief 만 종료"' <<<"$cap_fence"; } \
-  && ok "AC12: 재제시 상한이 2회 뒤 ③ 에서 AskUserQuestion 펜스로 세 선택을 묻는다" \
+  && ok "AC12: 재제시 상한이 2회 뒤 「확정 목록 수정」 에서 AskUserQuestion 펜스로 세 선택을 묻는다" \
   || no "AC12: 재제시 상한 방아쇠 문구 또는 AskUserQuestion 펜스가 없다"
-{ grep -qF '얻음: 지금 확정 후보를 확정으로 바꾸고 왔던 끝 질문으로 돌아가 끝낼 길을 고른다' <<<"$cap_fence" \
-  && ! grep -qF 'brainstorming' <<<"$cap_prose"; } \
-  && ok "AC12: 「지금 목록으로 확정」은 왔던 끝 질문을 다시 띄우고 상한 경로에 brainstorming handoff 가 없다" \
-  || no "AC12: 「지금 목록으로 확정」이 게이트를 다시 띄우지 않거나 상한 경로가 brainstorming 을 언급한다"
+{ ! grep -qF 'brainstorming' <<<"$cap_prose"; } \
+  && ok "AC12: 재제시 상한 경로 문단에 brainstorming handoff 가 없다" \
+  || no "AC12: 재제시 상한 경로 문단이 brainstorming 을 언급한다"
 b3_block="$(awk '/^#### B-3/{f=1;print;next} /^#### /{f=0} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
 { grep -qF '「지금 목록으로 확정」은 확정 반영 절차를 적용한 뒤 왔던 끝 질문(B-2 게이트 — superpowers 가 없어 B-1 의 끝 질문에서 왔으면 그 끝 질문)을 다시 띄우며 스스로 멈추거나 넘기지 않는다' <<<"$b3_block" \
   && grep -qF '`confirm_repost_count = 0` 을 쓰고 B-0 으로 돌아간다' <<<"$b3_block" \
-  && grep -qF '「brief 만 종료」는 ④ 를 따른다' <<<"$b3_block" \
-  && grep -qF '`status` 는 이 편집으로 바뀌지 않고 게이트(①/②)나 B-1 끝 질문의 「확정하고 끝낸다」 를 통해서만 바뀐다' <<<"$b3_block"; } \
-  && ok "AC12: B-3 이 재제시 상한 질문의 세 답과 확정된 목록 ③ 을 명시한다" \
-  || no "AC12: B-3 에 재제시 상한 답 처리 또는 확정 목록 ③ 문장이 없다"
+  && grep -qF '「brief 만 종료」는 B-3 의 「brief만 종료」 를 따른다' <<<"$b3_block" \
+  && grep -qF '`status` 는 이 편집으로 바뀌지 않고 「확정하고 이어서 …」 나 기타 칸 「/new 후」 나 B-1 끝 질문의 「확정하고 끝낸다」 를 통해서만 바뀐다' <<<"$b3_block"; } \
+  && ok "AC12: B-3 이 재제시 상한 질문의 세 답과 확정된 목록의 「확정 목록 수정」 을 명시한다" \
+  || no "AC12: B-3 에 재제시 상한 답 처리 또는 확정된 목록의 「확정 목록 수정」 문장이 없다"
+grep -qF '「brief 만 종료」는 ④ 를 따른다' <<<"$b3_block" \
+  && no "AC12: 옛 「④ 를 따른다」 번호 가리킴이 남았다" \
+  || ok "AC12: 번호로 가리키는 「④ 를 따른다」 가 없다 (양성 짝: 위 이름으로 가리키는 단언)"
 grep -qE '제외한 것도|제외 항목' <<<"$b0_block" \
   && ok "AC2: 확정 후보에서 제외한 항목도 함께 제시 (누락 검출 가능)" \
   || no "AC2: 제외 항목 제시 요구가 없다"
 
 # AC3: C4 재결정 프로토콜이 **양쪽 경로**의 호출 프롬프트에 실린다
 b3_block="$(awk '/^#### B-3/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
-# B-3 전체에서 count>=2를 세면 "①에 두 문장, ②에 0"도 통과한다 — AC3의 계약은 개수가 아니라
-# **경로별 존재**다. 각 옵션 bullet을 자기 윈도우로 잘라 양쪽에 각각 >=1을 요구한다.
-# ①·② 는 한 줄을 공유한다 — C4 는 그 줄에 실리고, ①·② 창은 그 줄을 가리키며 정지 요건 셋을 갖는다.
-b3_opt1="$(awk '/^- \*\*① /{f=1} /^- \*\*② /{f=0} f' <<<"$b3_block")"
-b3_opt2="$(awk '/^- \*\*② /{f=1} /^- \*\*③ /{f=0} f' <<<"$b3_block")"
+# C4 는 두 경로가 공유하는 다음 세션 줄이 가리키는 지시 파일 한 곳에 산다 — 창마다 세지 않고 그 파일에서 잰다.
+# 「이어서」 와 기타 칸 「/new 후」 는 한 줄을 공유한다 — C4 는 그 줄에 실리고, 두 창은 그 줄을 가리킨다.
+# 「이어서」 창은 같은 턴 호출을 갖고, 「/new 후」 창은 정지 요건을 갖는다.
+b3_opt1="$(awk '/^- \*\*확정하고 이어서 brainstorming\*\*/{f=1} /^- \*\*하나짜리 일 — 기타 칸/{f=0} f' <<<"$b3_block")"
+b3_opt2="$(awk '/^- \*\*하나짜리 일 — 기타 칸/{f=1} /^- \*\*확정 목록 수정\*\*/{f=0} f' <<<"$b3_block")"
 nsl_b3="$(awk -v m='**다음 세션 줄 — ①/② 공통**' '$0==m{f=1;next} f&&NF{print;exit}' <<<"$b3_block")"
 # F4 — C4 는 다음 세션 줄이 가리키는 지시 파일의 brainstorming 절에 산다(줄은 그 절을 가리킨다)
 bh_bs="$(awk '$0=="## brainstorming 지시"{f=1;next} f&&/^## /{exit} f' "$REPO_ROOT/plugins/spec-distill/references/brief-handoff.md")"
@@ -221,12 +227,24 @@ grep -qE '임의 변경.*금지' <<<"$bh_bs" \
 for w in 1 2; do
   wv="b3_opt${w}"; win="${!wv}"
   if [[ -z "$win" ]]; then no "AC4(next-session): B-3 옵션 ${w} 창이 비었다 — 아래 단언이 공허하다"; continue; fi
-  # Ruling: 셋째는 옛 글자 그대로 — 「같은 턴에서」 를 다른 테스트가 물지 않는다
-  for n in '다음 세션 줄' '턴 종료(STOP)' '같은 턴에서 `brainstorming`을 호출하지 말 것' '다음 턴' '사용자 트리거'; do
-    grep -qF "$n" <<<"$win" && ok "AC4(next-session): B-3 옵션 ${w} 창에 ${n}" || no "AC4(next-session): B-3 옵션 ${w} 창에 ${n} 이 없다"
+  case "$w" in
+    1) wl='「확정하고 이어서 brainstorming」'
+       lits=('다음 세션 줄' 'context-commit' '같은 턴에' '부른다' 'Skill 도구' '`superpowers:brainstorming`' '«미커밋 — <사유>' '손으로 커밋할 파일 목록' '부르지 않고 사유 한 줄' 'polite stop') ;;
+    2) wl='기타 칸 「/new 후」'
+       lits=('다음 세션 줄' '턴 종료(STOP)' '같은 턴에서 `brainstorming`을 호출하지 말 것' '다음 턴' '사용자 트리거' '두 줄') ;;
+  esac
+  for n in "${lits[@]}"; do
+    grep -qF "$n" <<<"$win" && ok "AC4(next-session): B-3 ${wl} 창에 ${n}" || no "AC4(next-session): B-3 ${wl} 창에 ${n} 이 없다"
   done
-  grep -qF '바로' <<<"$win" && no "AC4(next-session): B-3 옵션 ${w} 창에 「바로」 진행이 남았다" || ok "AC4(next-session): B-3 옵션 ${w} 창에 「바로」 진행이 없다"
+  grep -qF '바로' <<<"$win" && no "AC4(next-session): B-3 ${wl} 창에 「바로」 진행이 남았다" || ok "AC4(next-session): B-3 ${wl} 창에 「바로」 진행이 없다"
 done
+# 부정 짝 — 「이어서」 는 두 줄 명령을 노출하고 턴을 끝내지 않는다(같은 턴에 부른다).
+grep -qF '턴 종료(STOP)' <<<"$b3_opt1" \
+  && no "AC5: 「확정하고 이어서 brainstorming」 창에 턴 종료(STOP) 가 있다 — 이어서는 같은 턴에 부른다" \
+  || ok "AC5: 「확정하고 이어서 brainstorming」 창에 턴 종료(STOP) 가 없다 (양성 짝: 위 같은 턴 호출 단언)"
+grep -qF '맨 `/compact`' <<<"$b3_block" \
+  && no "AC5: B-3 에 맨 /compact 줄이 남았다" \
+  || ok "AC5: B-3 에 맨 /compact 줄이 없다 (양성 짝: 위 /new 창 단언)"
 
 # C5: 규약은 brief가 아니라 호출 프롬프트(= 다음 세션 줄)에 산다
 c5_par="$(awk '/^\*\*규약의 거처\.\*\*/{f=1} f&&/^$/{exit} f' <<<"$b3_block")"
@@ -240,8 +258,8 @@ grep -qF '다음 세션 줄' <<<"$c5_par" \
 # AC21(i) mechanical only — review layer (ii) 공존 판단은 design 자리 리뷰어(doc-critic
 # + design-doc 프로필)의 몫이고 이 기계적 축의 대상이 아니다
 cc=$(ci_cat | grep -cE "턴 종료|다음 턴"); [[ "$cc" -ge 1 ]] \
-  && ok "AC21(i): cross-compact stop wording present (lines=$cc)" \
-  || no "AC21(i): cross-compact stop wording absent"
+  && ok "AC21(i): 명령 노출 뒤 정지 문구가 있다 (lines=$cc)" \
+  || no "AC21(i): 명령 노출 뒤 정지 문구가 없다"
 
 # B-4 — 옛 「② 즉시 진행 예외」 문장이 가드 문단에 돌아오지 않는다(B-3 창만 재면 B-4 되돌리기가 통과한다).
 b4_block="$(awk '/^#### B-4/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
@@ -251,10 +269,16 @@ else
   grep -qF '예외는 없습니다' <<<"$b4_block" \
     && ok "AC4(next-session): B-4 가 정지 요건에 예외가 없다고 적는다" \
     || no "AC4(next-session): B-4 에 「예외는 없습니다」가 없다"
-  for n in '명시적 예외' '즉시 brainstorming' '바로'; do
+  for n in '명시적 예외' '즉시 brainstorming' '바로' 'cross-compact' '/compact'; do
     grep -qF "$n" <<<"$b4_block" \
       && no "AC4(next-session): B-4 에 「${n}」 이 남았다" \
       || ok "AC4(next-session): B-4 에 「${n}」 이 없다"
+  done
+  # 양성 짝 — B-4 에 가드 2 새 이름 · 「/new 후」 · 「이어서」 의 같은 턴 완료 문구가 있다.
+  for n in '**명령 노출 뒤 조기 진행 금지**' '「/new 후」' '「이어서」 는 명령을 노출하지 않는다' '같은 턴에' 'polite stop'; do
+    grep -qF "$n" <<<"$b4_block" \
+      && ok "AC8: B-4 에 「${n}」 이 있다" \
+      || no "AC8: B-4 에 「${n}」 이 없다"
   done
 fi
 
@@ -507,25 +531,16 @@ tr '\n' ' ' < "$SKILL" | tr -s ' ' | grep -qF '새 결정이면 새 번호 — �
   || no "AC13: OQ<n> 발급 규칙이 없거나 뒤집혔다 — 이어가는 결정에 새 번호를 주면 같은 결정이 둘로 갈린다"
 grep -qF '1회다. 기본은 질문 1개' <<<"$round_flat" \
   && ok "AC3: 라운드마다 AskUserQuestion 1회 · 기본 질문 1개" || no "AC3: 질문 1개 규칙 부재"
-# Ruling: 옛 문장 그대로 — 「질문마다 추천이 있으면」 을 다른 테스트가 물지 않는다
-grep -qF '질문마다 추천이 있으면 첫 선택지에 두고 그 라벨 끝에 `(권장)` 을 단다' <<<"$round_flat" \
-  && ok "AC3: 첫 선택지가 추천 (권장)" || no "AC3: 추천 첫 선택지 규칙 부재"
-# Ruling: 옛 문장 그대로 — 「컨텍스트 쌓기 라운드의 질문은」 을 다른 테스트가 물지 않는다
-grep -qF '컨텍스트 쌓기 라운드의 질문은 추천이 있든 없든 모든 선택지 설명을 「얻음: … · 내줌: …」 한 줄로 쓴다' <<<"$round_flat" \
-  && ok "AC3: description = 얻음 · 내줌 한 줄" || no "AC3: description 규칙 부재"
 case "$nd_line" in *트레이드오프*) no "AC12: «다음 결정» 줄에 트레이드오프 조각이 남아 있다" ;; *) ok "AC12: «다음 결정» 줄에 트레이드오프 조각이 없다" ;; esac
-# Ruling: 옛 문장 그대로 — 「컨텍스트 쌓기 라운드의 질문은」 을 다른 테스트가 물지 않는다
-grep -qF '컨텍스트 쌓기 라운드의 질문은 추천이 있든 없든 모든 선택지 설명을 「얻음: … · 내줌: …」 한 줄로 쓴다' <<<"$round_flat" \
-  && ok "AC12: 추천이 없는 라운드에도 얻음 · 내줌 꼴" || no "AC12: 설명 규칙이 없다"
 # Ruling: 옛 문장 그대로 — 「선택지마다 한 줄」 을 다른 테스트가 물지 않는다
-grep -qF '<선택지마다 한 줄 — 「<라벨>」 — 얻음: … · 내줌: …>' <<<"$round_block" \
+grep -qF '<선택지마다 한 줄 — 「<라벨>」 — ' <<<"$round_block" \
   && ok "AC12: 상태 파일 기록에 선택지와 설명이 남는다" || no "AC12: 양식에 선택지 줄이 없다"
 # Ruling: 옛 문장 그대로 — 「직전 답이」 을 다른 테스트가 물지 않는다
 grep -qF '직전 답이 보류(«모르겠다/둘 다/아무거나»)·한 단어·이유 없는 추천 수락·근거 없는 단정이면' <<<"$round_flat" \
   && ok "C1: 되묻기 발동 조건 넷(보류 · 한 단어 · 이유 없는 추천 수락 · 근거 없는 단정)" \
   || no "C1: 되묻기 발동 조건 부재 또는 조건이 빠졌다"
-grep -qF '이유·사례·실패 조건 중 하나를 되묻고 모델의 추측을 첫 선택지로' <<<"$round_flat" \
-  && ok "C1: 되묻기 세 축(이유·사례·실패 조건) + 추측이 첫 선택지" || no "C1: 되묻기 규칙 부재"
+grep -qF '이유·사례·실패 조건 중 하나를 되묻고' <<<"$round_flat" \
+  && ok "C1: 되묻기 세 축(이유·사례·실패 조건)" || no "C1: 되묻기 규칙 부재"
 grep -qF '최대 2회' <<<"$round_flat" && no "R1/G: 되묻기 «최대 2회» 상한 잔존" || ok "R1/G: 되묻기 상한 문구 없음"
 grep -qF '「이 주제를 더 파기」' <<<"$round_flat" \
   && ok "R1/G(양의 짝): 두 번 되물은 뒤 「이 주제를 더 파기」 선택지 — 사용자가 연다" || no "R1/G(양의 짝): 「이 주제를 더 파기」 선택지 부재"
@@ -600,7 +615,7 @@ for tok in 'provisional_on' '블록 없이' '직전 답에서'; do
     && no "AC3: 라운드 규약 절에 «${tok}» 잔존" || ok "AC3: 라운드 규약 절에 «${tok}» 없음"
 done
 # SKILL.md 자기 줄 수 상한 = 실측 + 8. 로드 표면이 순증하는 편집은 그 편집에서 실측 + 8 로 올리고, 순감이면 올리지 않는다.
-SKILL_LINE_CAP=604
+SKILL_LINE_CAP=645
 [[ "$(skill_own_lines "$SKILL")" -lt "$SKILL_LINE_CAP" ]] \
   && ok "AC3/C9: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") < $SKILL_LINE_CAP (조사 특화 순증 + 진입 단계 흡수)" \
   || no "AC3/C9: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") ≥ $SKILL_LINE_CAP"
@@ -612,7 +627,7 @@ _own="$(skill_own_lines "$SKILL")"
 # 있는 것 먼저 — 문단이 대상 · 기본 · 여섯 칸 문장 · 조사 규약 · 기준 글 Read 줄을 담는다(문단 창 안에서만 잰다)
 EF_PARA="$(awk '/^\*\*있는 것 먼저\.\*\*/{f=1} /^`open-researcher` 를 띄우는 메시지마다/{f=0} f' "$SKILL")"
 # Ruling: 첫째 · 둘째 · 넷째 · 여섯째는 옛 문장 그대로 — 「바깥 후보 목록 · 웹으로 찾는다」 · 「맞는 것이 있으면」 · 「— 후보와 차이를 보이고 묻는다」 · 「조사를 띄우는 일은 … 을 그대로 따른다」 을 다른 테스트가 물지 않는다
-# Ruling: 셋째(여섯 칸)는 옛 문장 그대로 — test_handover_repairs.sh:155 도 같은 문장을 문다 — 둘 다 둔 까닭: 계획 K12(같은 SKILL 줄을 무는 두 테스트는 같은 글자로 둔다 — 한쪽만 바뀌면 같은 문장을 두 길이로 읽는다). 이 쪽은 「있는 것 먼저」 문단 창 안에서 문다
+# Ruling: 셋째(여섯 칸)는 옛 문장 그대로 — test_handover_repairs.sh 의 「여섯 칸의 자리」 단언도 같은 문장을 문다 — 둘 다 둔 까닭: 계획 K12(같은 SKILL 줄을 무는 두 테스트는 같은 글자로 둔다 — 한쪽만 바뀌면 같은 문장을 두 길이로 읽는다). 이 쪽은 「있는 것 먼저」 문단 창 안에서 문다
 for lit in '바깥의 있는 것(플랫폼 기본 기능 · 남이 만들어 유지하는 플러그인과 skill · 널리 쓰이는 패키지와 도구)을 웹으로 찾는다.' \
            '기본은 맞는 것이 있으면 그 위에서 만드는 쪽이다.' \
            '후보마다 정보 여섯 칸(공식인가 · 널리 쓰임과 재는 단위 · 유지 · 안정 단계 · 실행하고 닿는 것과 알려진 보안 문제 · 라이선스와 의무)을 함께 싣는다.' \
@@ -837,8 +852,9 @@ grep -qF '유지 / 보완 / 전환 / 보류' <<<"$r3_block" \
 steelman_q="$(grep -m1 '^- \*\*질문\*\*' <<<"$r3_block")"
 # Ruling: 「재검토 사유 없음」 줄은 옛 문장 그대로 — 조건 앞 절반 「builder 추천이 switched 이고」 를 다른 테스트가 물지 않는다
 # Ruling: 넷째 · 여섯째는 옛 문장 그대로 — 「두 추천이 다른 선택지면 각각 붙고」 · 「`(Recommended)`·`(권장)`」 을 다른 테스트가 물지 않는다
+# Ruling: 첫째는 옛 문장 그대로 — 「**고정 순서**」 를 다른 테스트가 물지 않는다(질문 자리 앵커로 물던 shared/tests/test_ask_recommendation.sh 는 #391 이 지웠다)
 for lit in \
-  '추천을 첫 자리로 옮기지 않는다' \
+  '**고정 순서** 유지 / 보완 / 전환 / 보류 — 추천을 첫 자리로 옮기지 않는다' \
   'builder 가 추천한 선택지 라벨 뒤에 `(builder 추천)`' \
   'orchestrator 판정 선택지 라벨 뒤에 `(orchestrator 추천)`' \
   '두 추천이 다른 선택지면 각각 붙고, 같은 선택지면 `(builder·orchestrator 추천)` 하나만 붙인다' \

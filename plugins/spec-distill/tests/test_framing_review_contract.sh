@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/references/docreview-profiles/seed.md plugins/spec-distill/scripts/seed_review_log.py shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py plugins/spec-distill/scripts/seed_edit_screen.py shared/tests/fixtures/ask-sites.tsv plugins/spec-distill/README.md
+# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/references/docreview-profiles/seed.md plugins/spec-distill/scripts/seed_review_log.py shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py plugins/spec-distill/scripts/seed_edit_screen.py plugins/spec-distill/README.md
 #
 # intent-sync SKILL 의 **계약** 락 — 설계 2026-09-16-framing-intent-drift 의 AC 중 SKILL 문면과
 # 배선으로 재는 것(AC1 · AC3b · AC3d · AC4 · AC6 · AC12 · AC13 배선).
@@ -14,7 +14,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   for f in plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md \
            plugins/spec-distill/references/docreview-profiles/seed.md plugins/spec-distill/scripts/seed_review_log.py \
            shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py \
-           plugins/spec-distill/scripts/seed_edit_screen.py shared/tests/fixtures/ask-sites.tsv plugins/spec-distill/README.md; do
+           plugins/spec-distill/scripts/seed_edit_screen.py plugins/spec-distill/README.md; do
     echo "$f"
   done
   exit 0
@@ -408,7 +408,7 @@ assert_eq "$(cmp -s "$T/revert1/base.md" "$T/revert1/base.before" && echo same)"
 assert_eq "$n6_after" "$n6_before" "fix2: revert 실패면 log 도 돌지 않는다 — audit ## 6 에 편집 줄이 늘지 않는다"
 
 # ── 공시 펜스 둘 — 기준 사본이 있을 때(AC6 의 양의 짝) ──────────────────────────
-# 위 T10-d 는 기준 사본 부재만 잰다. 여기서는 라운드 게이트 앞 공시 펜스를 기준 사본이
+# 아래 T10-d 는 기준 사본 부재만 잰다. 여기서는 라운드 게이트 앞 공시 펜스를 기준 사본이
 # 있는 채로 돌려, 편집이 없으면 «저자 편집 없음» 을, 있으면 덩어리를 내는지 본다.
 nth_bash_with "$DISC" 'hunks.json' > "$T/round_disc.sh"
 [ -s "$T/round_disc.sh" ] && ok "추출: 라운드 게이트 앞 공시 펜스" || no "추출: 라운드 게이트 앞 공시 펜스가 비었다"
@@ -592,23 +592,6 @@ assert_eq "$(cmp -s "$T/dispI/seed.md" "$T/dispI/seed.before" && cmp -s "$T/disp
 assert_eq "$(n_edit "$T/dispI")" "0" "AC10: 번호가 빠진 처분 목록으로는 편집 줄을 남기지 않는다"
 [ ! -e "$T/dispI/hunk-used-findings.txt" ] && ok "AC10: 번호가 빠진 처분 목록으로는 쓴 지적 목록도 바뀌지 않는다" || no "AC10: 번호가 빠졌는데 쓴 지적 목록이 생겼다"
 
-# ── AC11 — 추천 전수 검사가 이 자리의 새 규칙을 잰다(지우면 실패) ────────────────────
-RFREL="plugins/spec-distill/skills/intent-sync/SKILL.md"
-mkdir -p "$T/ar/plugins/spec-distill/skills/intent-sync"
-grep -F "$RFREL" "$ROOT/shared/tests/fixtures/ask-sites.tsv" > "$T/ar/sites.tsv"
-printf '%s\n' "$RFREL" > "$T/ar/list.txt"
-ar_no() { python3 "$ROOT/shared/tests/ask_recommendation.py" "$T/ar" "$T/ar/list.txt" "$T/ar/sites.tsv" | grep '^no ' || true; }
-cp "$SK" "$T/ar/$RFREL"
-assert_eq "$(ar_no)" "" "AC11 양성 대조: intent-sync 의 질문 자리 행이 전부 통과한다"
-assert_eq "$(grep -c '처분을 한 묶음으로 묻는다' "$T/ar/sites.tsv" || true)" "1" "AC11 전제: 목록에 덩어리 질문 행이 있다"
-OLD='번 그대로 둔다 (권장)」 이 된다' NEW='번 그대로 둔다」 이 된다' python3 -c '
-import os, sys
-t = open(sys.argv[1], encoding="utf-8").read()
-open(sys.argv[1], "w", encoding="utf-8").write(t.replace(os.environ["OLD"], os.environ["NEW"], 1))
-sys.exit(0 if os.environ["OLD"] in t else 3)
-' "$T/ar/$RFREL" || no "AC11 변이: 치환 대상을 못 찾았다 — 이 변이는 아무것도 재지 않았다"
-assert_contains "$(ar_no)" "꼬리 「- 덩어리가 있으면 **처분을 한 묶음으로 묻는다**」" "AC11 변이: 권장 라벨 문장을 지우면 추천 전수 검사가 그 행에서 실패한다"
-
 # ── 확정 직전 검사 셋 — 엔진 자리가 사라졌거나(세션 정리) 라운드가 시작되지 않았을 때 ──
 nth_bash_with "$FIN" 'gate-final.json' > "$T/final_drops.sh"
 [ -s "$T/final_drops.sh" ] && ok "추출: 확정 직전 drop 검사 펜스" || no "추출: 확정 직전 drop 검사 펜스가 비었다 — 아래 판정은 무의미하다"
@@ -627,13 +610,13 @@ cp "$T/gc/seed.md" "$T/nl/state/seed-baseline.md"
 out_ii="$(coldx "$T/final_drops.sh" STATE_DIR="$T/nl/state" SEED_BASE="$T/nl/state/seed-baseline.md" AUDIT_ABS="$T/nl/a.audit.md")"
 assert_contains "$out_ii" "final_drops_rc=0" "I1 검사 2: 라운드가 시작되지 않은 세션도 확정 게이트에 닿는다"
 assert_contains "$(cat "$T/final_drops.sh.err")" "엔진 원장 없음" "I1 검사 2: 엔진 원장 없이 audit ## 6 으로 대조했다고 밝힌다"
-# (iii) 엔진 원장 없음(원장 파일이 걷힘 · 기준 사본은 남음) + 문구가 빈 엔진 drop 줄
+# (iii) 엔진 원장 파일만 없음(기준 사본은 남음) + 문구가 빈 엔진 drop 줄
 mkdir -p "$T/gcd/state"
 cp "$T/gc/seed.md" "$T/gcd/state/seed-baseline.md"
 cp "$ROOT/plugins/spec-distill/templates/interview-seed-audit-template.md" "$T/gcd/a.audit.md"
 printf -- '- D1.1 · r1 · drop · ffff0001#r1.1 · "" — GC_DROP 요약\n' >> "$T/gcd/a.audit.md"
 out_iii="$(coldx "$T/final_drops.sh" STATE_DIR="$T/gcd/state" SEED_BASE="$T/gcd/state/seed-baseline.md" AUDIT_ABS="$T/gcd/a.audit.md")"
-assert_contains "$out_iii" "final_drops_rc=1" "I1 검사 2: 엔진 원장이 걷혀도 audit 에 기록된 문구 없는 drop 은 막는다"
+assert_contains "$out_iii" "final_drops_rc=1" "I1 검사 2: 엔진 원장이 없어도 audit 에 기록된 문구 없는 drop 은 막는다"
 printf 'GC_USER_REFUSE\n' > "$T/gcd/said-refuse.txt"
 python3 "$S/seed_review_log.py" log "$T/gcd/a.audit.md" --kind 거부 --round 1 --target "ffff0001#r1.1" --quote-file "$T/gcd/said-refuse.txt" --note "다시 물어 받은 문구" >/dev/null
 assert_contains "$(coldx "$T/final_drops.sh" STATE_DIR="$T/gcd/state" SEED_BASE="$T/gcd/state/seed-baseline.md" AUDIT_ABS="$T/gcd/a.audit.md")" "final_drops_rc=0" "I1 검사 2 양성 대조: 같은 항목에 거부 줄을 채우면 통과한다"
@@ -646,13 +629,24 @@ assert_contains "$out_v" "final_drops_rc=2" "검사 2: 엔진 원장도 기준 �
 assert_contains "$(cat "$T/final_drops.sh.err")" "기준 사본" "검사 2: 기준 사본이 없어 막았다고 밝힌다"
 assert_contains "$(cat "$T/final_drops.sh.err")" "리뷰 라운드" "검사 2: 푸는 길(seed 직후 펜스 · 리뷰 라운드)을 댄다"
 assert_not_contains "$(cat "$T/final_drops.sh.err")" "엔진 원장 없음 — audit" "검사 2: 기준 사본이 없으면 audit 대조를 돌지 않는다"
+# 막는 마지막 줄은 이 갈래의 사유를 댄다 — 「읽지 못했다」 로 다른 원인을 대지 않는다
+assert_contains "$(cat "$T/final_drops.sh.err")" "drop 검사 불가(final_drops_rc=2) — 엔진 원장도 기준 사본도 없다(위 줄)" "검사 2: 막는 마지막 줄이 기준 사본 부재를 사유로 댄다"
+assert_not_contains "$(cat "$T/final_drops.sh.err")" "중 하나를 읽지 못했다" "검사 2: 기준 사본 부재를 «읽지 못했다» 로 오진하지 않는다"
 assert_contains "$(coldx "$T/final_drops.sh" STATE_DIR="$T/nb/state" AUDIT_ABS="$T/nb/a.audit.md")" "final_drops_rc=2" "검사 2: 기준 사본 변수가 비어도 «검사 불가»(rc 2)"
-assert_contains "$(coldx "$T/final_drops.sh" STATE_DIR="$T/gcd/gone2" AUDIT_ABS="$T/gcd/a.audit.md")" "final_drops_rc=2" "검사 2: 자리째 걷힌 세션(기준 사본도 사라짐)도 «검사 불가»(rc 2)"
+# 원장 정리(ledger_sweep)는 자리를 통째로 걷는다 — 상태 블록은 SEED_BASE 를 그 자리 안으로 풀어 변수는 비지 않고 파일만 없다
+out_gone="$(coldx "$T/final_drops.sh" STATE_DIR="$T/gcd/gone2" SEED_BASE="$T/gcd/gone2/seed-baseline.md" AUDIT_ABS="$T/gcd/a.audit.md")"
+assert_contains "$out_gone" "final_drops_rc=2" "검사 2: 자리째 걷힌 세션(기준 사본도 사라짐)도 «검사 불가»(rc 2)"
+assert_contains "$(cat "$T/final_drops.sh.err")" "SEED_BASE='$T/gcd/gone2/seed-baseline.md'" "검사 2: 걷힌 세션은 빈 변수가 아니라 없는 경로로 막힌다"
+# 원장 자리를 거부한 세션 — 막는 마지막 줄이 거부를 사유로 댄다
+coldx "$T/final_drops.sh" STATE_DIR="" LEDGER_REFUSED=1 AUDIT_ABS="$T/gcd/a.audit.md" >/dev/null
+assert_contains "$(cat "$T/final_drops.sh.err")" "drop 검사 불가(final_drops_rc=2) — 원장 자리를 거부했다(위 줄)" "검사 2: 원장 자리 거부의 마지막 줄이 거부를 사유로 댄다"
+assert_not_contains "$(cat "$T/final_drops.sh.err")" "중 하나를 읽지 못했다" "검사 2: 원장 자리 거부를 «읽지 못했다» 로 오진하지 않는다"
 # (iv) UTF-8 이 아닌 audit — 엔진 원장은 있다. drop 검사는 «검사 불가»(rc 2)지 «거부 줄을 적어라» 가 아니다
 printf '## 6. 리뷰 결정\n\n- \377\376 깨진 줄\n' > "$T/bad.audit.md"
 out_iv="$(coldx "$T/final_drops.sh" STATE_DIR="$D" AUDIT_ABS="$T/bad.audit.md")"
 assert_contains "$out_iv" "final_drops_rc=2" "I3 검사 2: audit 을 못 읽으면 rc 2 가 그대로 온다(1 로 눌리지 않는다)"
 assert_contains "$(cat "$T/final_drops.sh.err")" "drop 검사 불가" "I3 검사 2: «검사 불가» 로 알린다"
+assert_contains "$(cat "$T/final_drops.sh.err")" "엔진 자리 · 엔진 요약 · audit 중 하나를 읽지 못했다" "I3 검사 2: 읽기 실패는 읽지 못했다는 사유를 그대로 댄다"
 assert_not_contains "$(cat "$T/final_drops.sh.err")" "거부 줄을 적은" "I3 검사 2: 거부 줄로 풀라는 지시를 내지 않는다"
 assert_not_contains "$(cat "$T/final_drops.sh.err")" "Traceback" "check-drops 가 UTF-8 이 아닌 audit 에 트레이스백을 내지 않는다"
 assert_contains "$(coldx "$T/drops.sh" STATE_DIR="$D" AUDIT_ABS="$T/bad.audit.md")" "drops_rc=2" "I3 라운드 게이트: audit 을 못 읽으면 drops_rc 2(1 로 눌리지 않는다)"

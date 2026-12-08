@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/references/brief-handoff.md plugins/spec-distill/references/trivia-escape.md plugins/spec-distill/agents/steelman-builder.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/scripts/roadmap_render.py plugins/spec-distill/scripts/roadmap_model.py
+# guards: plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/context-build/references/state-file.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/references/brief-handoff.md plugins/spec-distill/references/trivia-escape.md plugins/spec-distill/agents/steelman-builder.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/scripts/roadmap_render.py plugins/spec-distill/scripts/roadmap_model.py shared/settings/roadmap_model.py
 #
-# 끝 게이트: 정본의 둘째 질문(선택) · 인터뷰 끝 ①② 이름 표 · 다른 다음 단계의 줄.
+# 끝 게이트: 정본의 둘째 질문(선택) · 인터뷰 끝 이름 표 · 다른 다음 단계의 줄.
 # 정적 락이다 — 모델이 이 문면을 실제로 따르는지는 재지 못한다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -9,6 +9,7 @@ SD="$ROOT/plugins/spec-distill"
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/references/proceed-gate.md"
   echo "plugins/spec-distill/skills/context-build/references/finishing.md"
+  echo "plugins/spec-distill/skills/context-build/references/state-file.md"
   echo "plugins/spec-distill/skills/roadmap-draft/SKILL.md"
   echo "plugins/spec-distill/templates/interview-brief-template.md"
   echo "plugins/spec-distill/skills/context-build/SKILL.md"
@@ -20,6 +21,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/intent-sync/SKILL.md"
   echo "plugins/spec-distill/scripts/roadmap_render.py"
   echo "plugins/spec-distill/scripts/roadmap_model.py"
+  echo "shared/settings/roadmap_model.py"   # 위 링크의 정본 — 링크를 읽으면 이 파일을 읽는다
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
@@ -30,25 +32,29 @@ PG="$SD/references/proceed-gate.md"; FIN="$SD/skills/context-build/references/fi
 STEPB="$(win "$PG" '^## Step B' '^## ')"
 [ -n "$STEPB" ] && ok "AC17(양성 대조): 정본 Step B 를 떴다" || no "AC17: 정본 Step B 부재"
 for lit in '**둘째 질문(선택) — 다음 단계 갈래.**' '머리글은 「다음 단계 갈래」' \
-           '순서 · `(권장)` 은 그대로다' '설명은 특정 단계를 가리키지 않는다' \
-           '제안이 없으면 둘째 질문도 없다' '`## 다음 세션 명령` 규칙 3 대로'; do
+           '첫 질문의 선택지 셋 · 순서는 그대로다' '첫 선택지의 이름과 설명이 특정 단계를 가리키지 않는다' \
+           '제안이 없으면 둘째 질문도 없다' '`## 다음 세션 명령` 규칙 3 대로' '「이어서 다음 단계로」'; do
   assert_contains "$STEPB" "$lit" "AC17(정본): «${lit}»"
 done
+assert_not_contains "$STEPB" '첫 질문의 네 선택지' "AC17(정본): 지운 선택지 넷 꼴의 둘째 질문 문장이 없다 (양성 짝: 위 단언)"
+assert_not_contains "$STEPB" '①/② 의 이름과 설명은' "AC17(정본): 지운 ①/② 이름 문장이 없다 (양성 짝: 위 「첫 선택지의 이름과 설명이」 단언)"
 B2="$(win "$FIN" '^#### B-2' '^#### ')"; B3="$(win "$FIN" '^#### B-3' '^#### ')"
 [ -n "$B2" ] && [ -n "$B3" ] && ok "양성 대조: B-2 · B-3 를 떴다" || no "B-2 · B-3 부재"
-# AC21 — 분해된 일의 이름 · 하나짜리 이름 그대로 · /compact 가 ①(권장)
-assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 없음 | 확정하고 /compact 후 brainstorming (권장) | 확정하고 /new 후 brainstorming |' "AC21: 하나짜리 brief 이름 그대로"  # Ruling: 옛 문장 그대로 — 「하나짜리 brief」 을 다른 테스트가 물지 않는다
+# AC5 — 분해된 일의 이름 · 하나짜리 이름: 첫 이름이 「확정하고 이어서 …」 하나다
+assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 없음 | 확정하고 이어서 brainstorming |' "AC5: 하나짜리 brief · 둘째 질문 없음 행의 이름"
+assert_not_contains "$B2" '확정하고 /compact 후 brainstorming' "AC5: 옛 「확정하고 /compact 후 brainstorming」 이름이 없다(양성 짝: 위 단언)"
+assert_not_contains "$B2" '확정하고 /new 후 brainstorming' "AC5: 옛 「확정하고 /new 후 brainstorming」 이름이 없다 — 「/new 후」 는 기타 칸이다(양성 짝: 위 단언)"
 assert_contains "$B2" '**나눈 일 — 이어 가는 게이트(선택지 셋).**' "AC5: 나눈 일은 이어 가는 게이트 문단으로 묻는다"
-assert_contains "$B2" '「확정하고 이어서 로드맵 잡기 (권장)」' "AC5: 나눈 일의 첫 선택지는 확정하고 이어서 로드맵 잡기"
+assert_contains "$B2" '「확정하고 이어서 로드맵 잡기」' "AC5: 나눈 일의 첫 선택지는 확정하고 이어서 로드맵 잡기"
 assert_not_contains "$B2" '확정하고 /compact 후 로드맵 잡기로' "AC5: 옛 「확정하고 /compact 후 로드맵 잡기로」 이름이 없다(양성 짝: 위 단언)"
 assert_not_contains "$B2" '후 지휘자로' "AC5: 이름 표에 옛 「지휘자로」 이름이 없다(양성 짝: 위 단언)"
 # AC23 — 둘째 질문이 있으면 단계 안 가리키는 이름 · 정본을 가리킴 · 제안 없으면 없음 · 분해된 일엔 없음
-assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 있음 | 확정하고 /compact 후 다음 단계로 (권장) | 확정하고 /new 후 다음 단계로 |' "AC23: 둘째 질문이 있으면 단계를 가리키지 않는 이름"  # Ruling: 옛 문장 그대로 — 「하나짜리 brief」 을 다른 테스트가 물지 않는다
-# Ruling: 옛 문장 그대로 — 「그대로」 을 다른 테스트가 물지 않는다
-# Ruling: 옛 문장 그대로 — 「「brainstorming」 선택지」 을 다른 테스트가 물지 않는다
-for lit in '선택지 넷의 개수 · 순서 · `(권장)` 은 어느 경우든 그대로' \
-           'proceed-gate.md` 의 「둘째 질문(선택)」 대로' \
-           '「<모델의 제안> (권장)」 · 「brainstorming」' '내줌: <그 제안이 틀렸을 때 원인이 될 것 하나>' \
+assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 있음 | 확정하고 이어서 다음 단계로 |' "AC23: 둘째 질문이 있으면 단계를 가리키지 않는 이름"
+assert_not_contains "$B2" '확정하고 /compact 후 다음 단계로' "AC23: 옛 「확정하고 /compact 후 다음 단계로」 이름이 없다(양성 짝: 위 단언)"
+assert_not_contains "$B2" '확정하고 /new 후 다음 단계로' "AC23: 옛 「확정하고 /new 후 다음 단계로」 이름이 없다(양성 짝: 위 단언)"
+for lit in '선택지 셋의 개수 · 순서는 어느 경우든 그대로' \
+           '`${CLAUDE_PLUGIN_ROOT}/references/proceed-gate.md` 의 「둘째 질문(선택)」 대로' \
+           '「<모델의 제안>」 · 「brainstorming」' \
            '제안이 없으면 둘째 질문도 없다' '분해된 일에는 둘째 질문을 두지 않는다'; do
   assert_contains "$B2" "$lit" "AC23: B-2 «${lit}»"
 done
@@ -74,7 +80,31 @@ for lit in 'confirmed 항목은 근거 있으면 보고 후 재결정 가능, �
            '사람에게 쓰는 글의 낱말 규칙(번호·해시는 내용을 문장으로 먼저 쓰고 괄호 안에)을 지킨다.'; do
   assert_not_contains "$NEWP" "$lit" "F4 AC3: 「다른 다음 단계의 줄」 문단에는 글자로 없다 «${lit}»"
 done
-assert_contains "$SAMEP" '「같은 턴에서 호출하지 말 것」은 압축 게이트(하나짜리 brief)에만 선다' "AC23: 같은 턴 금지는 압축 게이트(하나짜리 brief)에만 선다"
+assert_contains "$SAMEP" '「같은 턴에서 호출하지 말 것」은 기타 칸 「/new 후」 에만 선다' "AC8: 같은 턴 금지는 기타 칸 「/new 후」 에만 선다"
+assert_not_contains "$SAMEP" '압축 게이트' "AC8: 같은 턴 금지 문단에 옛 「압축 게이트」 가 없다(양성 짝: 위 단언)"
+# AC5 — 「이어서」 는 커밋 펜스 뒤 같은 턴에 부르고, 미커밋이어도 부른다(Review Focus 3)
+assert_contains "$B3" '→ 아래 커밋 펜스(`context-commit` — 세 파일) → 같은 턴에' "AC5: 「이어서」 는 커밋 펜스 뒤 같은 턴에 간다"
+assert_contains "$B3" '커밋 펜스가 커밋하지 않았어도(「커밋하지 않았다」 · 「커밋이 실패했다」 줄) 멈추지 않는다 — brainstorming 은 작업 트리의 brief 파일만 있으면 시작한다.' "AC5: 커밋하지 못해도 멈추지 않는다는 문장이 근거까지 그대로 있다"
+assert_contains "$B3" '게이트 뒤 글에 «미커밋 — <사유>» 와 손으로 커밋할 파일 목록을 적은 채 부른다.' "AC5: 미커밋이면 «미커밋 — <사유>» 와 손 커밋 목록을 적은 채 부른다"
+# 진단용 — 잠금은 아래 불릿 전문 핀(B3_OPT1_WANT)이다. 위 부분 문자열과 아래 낱말 개수는 핀이 어긋날 때 어느 자리가
+# 바뀌었는지 짚는다: brainstorming 선택지 불릿 안에 「멈춘다」 는 없고, 「턴을 끝낸다」 는 찾지 못함 · 거부 갈래 한 번뿐이다.
+B3_OPT1="$(awk 'index($0,"- **확정하고 이어서 brainstorming**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
+assert_contains "$B3_OPT1" '부르지 않은 채 설명만 하고 끝내면 polite stop 이다.' "AC5(양성 대조): brainstorming 선택지 불릿을 끝까지 떴다"
+assert_eq "$(printf '%s' "$B3_OPT1" | grep -oF '멈춘다' | wc -l | tr -d ' ')" "0" "AC5: brainstorming 선택지 불릿에 「멈춘다」 가 없다(미커밋이어도 멈추지 않는다)"
+assert_eq "$(printf '%s' "$B3_OPT1" | grep -oF '턴을 끝낸다' | wc -l | tr -d ' ')" "1" "AC5: brainstorming 선택지 불릿의 「턴을 끝낸다」 는 찾지 못함 · 거부 갈래 한 번뿐이다"
+assert_contains "$B3_OPT1" 'Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 세션 줄 · 위치를 보이고 턴을 끝낸다.' "AC5: 턴을 끝내는 갈래는 찾지 못함 · 거부뿐이다(위 횟수의 짝)"
+# AC5 — 불릿 전문 핀(잠금): 불릿 전체를 기대 글자와 등호로 대조한다. 낱말 개수만으로는 「멈춘다」 를 피한 뒤집기
+# (예: 「커밋하지 못했으면 부르지 않고 기다린다」 를 덧붙임)를 못 잡는다 — 이 불릿을 고치면 여기 기대 글자도 함께 고친다.
+B3_OPT1_WANT="$(printf '%s\n' '- **확정하고 이어서 brainstorming**: 확정 후보를 `status: confirmed`로 반영 → brief 재저장 →' '  `check_brief.py gate` 재실행(통과 확인) → 아래 커밋 펜스(`context-commit` — 세 파일) → 같은 턴에 위 다음 세션 줄(둘째 질문에서 제안을 골랐으면 「다른 다음 단계의 줄」)을' '  따른다 — 이 세션에서 brief 를 읽고 Skill 도구로 `superpowers:brainstorming`(또는 고른 skill)을 부른 뒤 운반 문장의 지시(`brief-handoff.md` 의 절을 읽고 따른다)를 따른다.' '  커밋 펜스가 커밋하지 않았어도(「커밋하지 않았다」 · 「커밋이 실패했다」 줄) 멈추지 않는다 — brainstorming 은 작업 트리의 brief 파일만 있으면 시작한다.' '  게이트 뒤 글에 «미커밋 — <사유>» 와 손으로 커밋할 파일 목록을 적은 채 부른다.' '  Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 세션 줄 · 위치를 보이고 턴을 끝낸다.' '  부르지 않은 채 설명만 하고 끝내면 polite stop 이다.' | tr '\n' ' ' | tr -s ' ')"
+assert_eq "$B3_OPT1" "$B3_OPT1_WANT" "AC5: brainstorming 선택지 불릿이 기대 글자와 같다(미커밋이어도 멈추지 않고 부른다 — 뒤집는 문장이 끼면 실패)"
+B3_SPLIT_OTHER="$(awk 'index($0,"- **나눈 일 — 기타 칸**")==1{f=1;print;next} f&&/^- \*\*|^\*\*|^$/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
+assert_contains "$B3_SPLIT_OTHER" '「여기서 계속」 은 「나눈 일 ①」 로 읽는다.' "Review Focus 1(양성 대조): 「나눈 일 — 기타 칸」 불릿을 떴다"
+assert_contains "$B3_SPLIT_OTHER" '맥락 압축을 뜻하는 말은 불분명한 말로 보고 다시 묻는다.' "Review Focus 1: 「나눈 일 — 기타 칸」 도 맥락 압축을 뜻하는 말은 다시 묻는다(하나짜리 일의 기타 칸과 같다)"
+assert_contains "$B3" '**하나짜리 일 — 기타 칸 「/new 후」**' "AC8: 기타 칸 「/new 후」 가 B-3 에 남는다"
+B3_SINGLE_OTHER="$(awk 'index($0,"- **하나짜리 일 — 기타 칸 「/new 후」**")==1{f=1;print;next} f&&/^- \*\*|^\*\*|^$/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
+assert_contains "$B3_SINGLE_OTHER" '「여기서 계속」 은 「확정하고 이어서 …」 로 읽고,' "Review Focus 1(양성 대조): 「하나짜리 일 — 기타 칸」 불릿을 끝까지 떴다"
+assert_contains "$B3_SINGLE_OTHER" '맥락 압축을 뜻하는 말은 불분명한 말로 보고 다시 묻는다.' "Review Focus 1: 「하나짜리 일 — 기타 칸」 은 맥락 압축을 뜻하는 말을 다시 묻는다"
+assert_contains "$B3" '같은 턴에서 `brainstorming`을 호출하지 말 것' "AC8: 「/new 후」 는 같은 턴에 부르지 않고 턴을 끝낸다"
 EH="$SD/references/epic-handoff.md"; TPL="$SD/templates/interview-brief-template.md"; SKI="$SD/skills/context-build/SKILL.md"
 nsl() { awk -v m="$2" '$0==m{f=1;next} f&&NF{print;exit}' "$1"; }
 BL="$(nsl "$FIN" '**다음 세션 줄 — ①/② 공통**')"; EL="$(nsl "$EH" '**에픽 넘김 줄**')"
@@ -87,6 +117,24 @@ USED='설계문서 ## 있는 것 검토 절이 고른 것을 실제로 썼는지
 assert_contains "$BSS" "$USED" "있는 것 먼저: brief 지시 파일의 마지막 전체 리뷰가 고른 것을 썼는지 묻는다"
 assert_not_contains "$BL" "$USED" "있는 것 먼저: 그 묻는 구절은 brief 줄에 글자로 없다(양성 짝: 위 단언)"
 assert_contains "$EL" "$USED" "있는 것 먼저: 에픽 넘김 줄의 마지막 전체 리뷰가 고른 것을 썼는지 묻는다"
+# 모델 등급(설계 §6 · AC12) — superpowers 낱말 읽기 · 등급 두 칸 · 등급 옮기기 · 가벼운 등급 문장 넷은 brief 지시 파일과 에픽 넘김 줄이 같은 글자로 싣는다(네 자리 전부 · 차례 · 개수: test_model_routing_docs.py)
+n_mt=0
+for lit in 'superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센(superpowers 의 standard 는 등급 키 standard 가 아니라 strong 이다), most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다.' \
+           '하위 agent 를 띄울 때마다 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/model_tier.py tier 뒤에 등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)를 붙여 읽어 그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다).' \
+           '기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 고른 등급과 이유를 한 줄 알린다.' \
+           '가벼운 등급은 사람이 명시한 일에만 쓴다.'; do
+  n_mt=$((n_mt + 1))
+  assert_contains "$BSS" "$lit" "모델 등급: brief 지시 파일의 문장 ${n_mt}"
+  assert_contains "$EL" "$lit" "모델 등급: 에픽 넘김 줄이 brief 지시 파일과 같은 글자 — 문장 ${n_mt}"
+  assert_not_contains "$BL" "$lit" "모델 등급: brief 줄은 지시 파일을 가리킬 뿐 문장 ${n_mt} 을 글자로 싣지 않는다(양성 짝: 위 단언)"
+done
+assert_eq "$n_mt" "4" "모델 등급(양성 대조): 문장 넷을 대조했다"
+# 설계 3 — 상태 파일 reference · 템플릿은 확정이 일어나는 자리를 선택지 이름으로 적는다(번호 ①/② 없음)
+SF="$SD/skills/context-build/references/state-file.md"
+assert_contains "$(flat "$SF")" '(「확정하고 이어서 …」 · 기타 칸 「/new 후」 · 「나눈 일 ①」 와 B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 뒤, 「brief만 종료」 와 B-1 의 「brief만 종료」 는 종료 안내 직전)' "설계 3: 상태 파일 reference 의 끝낼 때가 선택지 이름으로 적힌다"
+assert_not_contains "$(flat "$SF")" '(①/②' "설계 3: 상태 파일 reference 에 옛 ①/② 번호가 없다(양성 짝: 위 단언)"
+assert_contains "$(flat "$TPL")" '확정 반영(「확정하고 이어서 …」 · 기타 칸 「/new 후」 선택) 시 그 줄을 같은 write에서 지운다.' "설계 3: 템플릿의 확정 반영 자리가 선택지 이름으로 적힌다"
+assert_not_contains "$(flat "$TPL")" 'proceed 게이트 ①/②' "설계 3: 템플릿에 옛 ①/② 번호가 없다(양성 짝: 위 단언)"
 # AC18
 grep -qxF 'next_phase: superpowers:brainstorming   # 기본 다음 단계 — 끝 게이트의 둘째 질문에서 다른 단계를 고르면 그 skill 의 완전명' "$TPL" \
   && ok "AC18: 템플릿 next_phase 가 기본 다음 단계라고 말한다" || no "AC18: 템플릿 next_phase 주석 부재"
@@ -124,7 +172,7 @@ assert_contains "$(flat "$SM")" '**trigger** — 기본은 셋이다: landscape 
 # 정본 둘째 질문 문단 — 지휘자 아래 승인 질문에는 둘째 질문이 없다(문단 한정: 「기타 칸」 문단의 비슷한 문장과 가른다)
 PG2="$(awk 'index($0,"**둘째 질문(선택) — 다음 단계 갈래.**")==1{f=1} f&&!NF{exit} f{print}' "$PG" | tr '\n' ' ')"
 [ -n "$PG2" ] && ok "AC17(양성 대조): 정본 둘째 질문 문단을 떴다" || no "AC17: 정본 둘째 질문 문단 부재"
-assert_contains "$PG2" '지휘자 아래 승인 질문에는 다음 단계 갈래 질문이 없다' "AC17: 둘째 질문 문단이 지휘자 아래엔 없다고 말한다"  # Ruling: 뒤 「(에픽의 흐름은 …) — 둘째 질문으로는 … 병렬 질문만 붙을 수 있다(`conducting.md`).」 는 test_parallel_recommend_docs.sh:71 이 문다
+assert_contains "$PG2" '지휘자 아래 승인 질문에는 다음 단계 갈래 질문이 없다' "AC17: 둘째 질문 문단이 지휘자 아래엔 없다고 말한다"  # Ruling: 뒤 「(에픽의 흐름은 …) — 둘째 질문으로는 … 병렬 질문만 붙을 수 있다(`conducting.md`).」 는 test_parallel_recommend_docs.sh 의 「PG: 56행 새 문장」 단언이 문다
 assert_not_contains "$PG2" '지휘자 아래 승인 질문에는 둘째 질문이 없다(' "AC17: 옛 둘째 질문 문장은 사라졌다"
 # AC25 — 위험 번호를 brief §5 줄에 박는다
 DJ="$(win "$FIN" '^### 분해 판단' '^### ')"; SA="$(win "$FIN" '^### Step A ' '^### ')"
@@ -265,22 +313,26 @@ assert_contains "$SA" '사유가 「나눈 일은 건너뛸 수 없다」 면 �
 # F4 AC10 — superpowers 가 없을 때의 끝 질문: B-0 · B-3 · B-R · B-4 가 새 동작에 맞는다
 B0="$(win "$FIN" '^#### B-0' '^#### ')"; B4="$(win "$FIN" '^#### B-4' '^#### ')"
 [ -n "$B0" ] && [ -n "$B4" ] && ok "F4(양성 대조): B-0 · B-4 를 떴다" || no "F4: B-0 · B-4 부재 — 아래가 공허하다"
-assert_contains "$B0" '확정으로 바꾸고 왔던 끝 질문으로 돌아가' "F4: 재제시 상한 질문의 「지금 목록으로 확정」 설명이 왔던 끝 질문으로 돌아간다고 말한다"
 assert_contains "$B3" 'B-1 의 끝 질문에서 왔으면 그 끝 질문' "F4: 「지금 목록으로 확정」 이 돌아갈 자리"
 assert_not_contains "$B0$B3" 'B-2 게이트를 다시 띄운다 — 다음 단계는 그 게이트에서 고른다' "F4: 옛 「B-2 게이트를 다시 띄운다」 가 없다(양성 짝: 위 두 단언)"
 # AC9 — 생성은 표 승인 뒤 한 번 돈다: roadmap-draft 의 생성 절은 앞 단계의 끝 질문 갈래를 말하지 않는다(양성 짝: 위 사유 갈래 단언)
 assert_not_contains "$BR" 'B-1 끝 질문' "AC9: 생성 절에 앞 단계 끝 질문의 갈래가 없다"
 assert_contains "$B4" '(b) superpowers 가 없을 때의 B-1 끝 질문 (선택지 셋)을 거친다 — 질문 없는 **silent 종료 금지**.' "F4 AC10: Step B 를 끝내는 경로는 proceed 게이트와 B-1 끝 질문 둘이다"  # Ruling: 옛 문장 그대로 — 「질문 없는 silent 종료 금지」 을 다른 테스트가 물지 않는다
 assert_not_contains "$B4" '게이트를 거치지 않는 예외' "F4 AC10: 옛 「게이트를 거치지 않는 예외」 가 없다(양성 짝: 위 단언)"
-assert_contains "$B2" '선택지 넷의 개수 · 순서 · `(권장)` 은 어느 경우든 그대로' "F4 AC10: B-2 게이트의 선택지 넷 문장은 그대로다"  # Ruling: 옛 문장 그대로 — 「그대로」 을 다른 테스트가 물지 않는다
+assert_contains "$B2" '선택지 셋의 개수 · 순서는 어느 경우든 그대로' "F4 AC10: B-2 게이트의 선택지 셋 문장이 있다"
+assert_not_contains "$B2" '선택지 넷' "F4 AC10: B-2 에 옛 「선택지 넷」 이 없다(양성 짝: 위 단언)"
+assert_not_contains "$(cat "$FIN")" '압축 게이트' "AC2: 끝내기 절차 파일에 「압축 게이트」 가 없다(양성 짝: 위 선택지 셋 단언)"
 # F4 AC10 — 옛 B-1(멈춤 · 미커밋)을 말하던 B-0 · B-3 의 문장이 새 끝 질문에 맞는다
 [ -n "$B0" ] && [ -n "$B3" ] && ok "F4(양성 대조): B-0 · B-3 창이 비어 있지 않다" || no "F4: B-0 · B-3 창이 비었다 — 아래가 공허하다"
-assert_contains "$B0" '또는 superpowers 가 없을 때 B-1 끝 질문의 「확정하고 끝낸다」 를 고를 때만 일어납니다.' "F4 AC10: B-0 의 확정 전이는 B-2 의 ①/② 와 B-1 끝 질문의 「확정하고 끝낸다」 둘로만 일어난다"  # Ruling: 옛 문장 그대로 — 「superpowers 가 없을 때」 을 다른 테스트가 물지 않는다
+assert_contains "$B0" '또는 superpowers 가 없을 때 B-1 끝 질문의 「확정하고 끝낸다」 를 고를 때만 일어납니다.' "F4 AC10: B-0 의 확정 전이는 B-2 의 「확정하고 이어서 …」 · 기타 칸 「/new 후」 와 B-1 끝 질문의 「확정하고 끝낸다」 로만 일어난다"
+assert_contains "$B0" '「확정하고 이어서 …」 나 기타 칸 「/new 후」 를 고를 때' "F4 AC10: B-0 의 확정 전이가 새 선택지 이름으로 적힌다"
 assert_not_contains "$B0" '확정-후-진행 옵션(①/②)을 고를 때만 일어납니다' "F4 AC10: B-0 에 B-1 구절 없는 옛 확정 전이 문장이 없다(양성 짝: 위 단언)"
-assert_not_contains "$(cat "$FIN")" 'B-1 부재 advisory와 같은 톤' "F4 AC10: ④ 에 끊긴 「B-1 부재 advisory」 가리킴이 없다"
-assert_contains "$B3" '설계(brainstorming)로 넘기지 않는다' "F4 AC10: ④ 의 남은 글은 그대로다(양성 짝: 위 부재 단언)"
-assert_contains "$B3" 'B-1 끝 질문의 「확정하고 끝낸다」 를 통해서만 바뀐다' "F4 AC10: ③ 의 status 변경 경로에 B-1 끝 질문이 든다"
-assert_contains "$B3" '**끝내기 커밋 — ①/② 는 게이트 재실행 통과 · 나눈 일이면 위험 번호 검사 통과 뒤 두 줄 노출 전, B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 · 나눈 일이면 위험 번호 검사 통과 뒤 끝 안내 전, ④ 와 B-1 의 「brief만 종료」 는 (나눈 일이면 위험 번호 검사 통과 뒤) 종료 안내 직전, 한 번.**' "F4 AC10 · AC39: 끝내기 커밋 문장이 B-1 의 때와 커밋 전 위험 번호 검사를 말한다"  # Ruling: 옛 문장 그대로 — 「①/② · ④ 의 커밋 때」 을 다른 테스트가 물지 않는다
+assert_not_contains "$B0" '(①/②)' "F4 AC10: B-0 에 옛 ①/② 번호가 없다(양성 짝: 위 새 이름 단언)"
+assert_not_contains "$(cat "$FIN")" 'B-1 부재 advisory와 같은 톤' "F4 AC10: 「brief만 종료」 에 끊긴 「B-1 부재 advisory」 가리킴이 없다"
+assert_contains "$B3" '설계(brainstorming)로 넘기지 않는다' "F4 AC10: 「brief만 종료」 의 남은 글은 그대로다(양성 짝: 위 부재 단언)"
+assert_contains "$B3" '「확정하고 이어서 …」 나 기타 칸 「/new 후」 나 B-1 끝 질문의 「확정하고 끝낸다」 를 통해서만 바뀐다' "F4 AC10: 「확정 목록 수정」 의 status 변경 경로에 B-1 끝 질문이 든다"
+assert_not_contains "$B3" '게이트(①/②)' "F4 AC10: status 변경 경로에 옛 ①/② 번호가 없다(양성 짝: 위 단언)"
+assert_contains "$B3" '**끝내기 커밋 — 「확정하고 이어서 …」 · 기타 칸 「/new 후」 는 확정 반영 · 게이트 재실행 통과 · 나눈 일이면 위험 번호 검사 통과 뒤 다음 skill 을 부르거나 두 줄을 노출하기 전, B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 · 나눈 일이면 위험 번호 검사 통과 뒤 끝 안내 전, 「brief만 종료」 와 B-1 의 「brief만 종료」 는 (나눈 일이면 위험 번호 검사 통과 뒤) 종료 안내 직전, 한 번.**' "F4 AC10 · AC39: 끝내기 커밋 문장이 B-1 의 때와 커밋 전 위험 번호 검사를 말한다"
 # 컨텍스트 쌓기는 확정 · 커밋까지(AC5 · AC15 · AC39). 나눈 일의 끝 줄은 로드맵 잡기 줄이다.
 CB_SKILL="$SKI"
 FINT="$(cat "$FIN")"
@@ -306,4 +358,12 @@ else no "AC39: 위험 번호 검사의 자리가 틀렸다(게이트 ${GATE_N:-�
 assert_contains "$SA" '8. **위험 번호 검사 — 「나눈다」 를 고른 결과물만, 커밋 전에.**' "AC39: 위험 번호 검사는 Step A 의 걸음 8"  # Ruling: 옛 문장 그대로 — 「「나눈다」 를 고른 결과물만, 커밋 전에」 을 다른 테스트가 물지 않는다
 assert_contains "$(flat "$FIN")" '그다음 Step A 의 3 · 4 · 7 · 8 을 다시 돈 뒤 Step A.5 로 돌아간다(8 은 「나눈다」 를 고른 결과물만)' "AC39: 되묻기 갈래가 위험 번호 검사도 다시 돈다"  # Ruling: 옛 문장 그대로 — 「그다음 Step A 의」 을 다른 테스트가 물지 않는다
 assert_not_contains "$FINT" '8 은 로드맵이 있을 때만' "AC39: 옛 「8 은 로드맵이 있을 때만」 이 없다(양성 짝: 위 단언)"
+# 넘김 지시 파일 읽기 조건 — 같은 턴에 이어 가는 권장 갈래(「확정하고 이어서 …」)도 이 세션이 읽는다
+BHREAD="$(grep -F '둘째 줄(`brief-handoff.md`)은' "$SKI")"
+[ -n "$BHREAD" ] && ok "넘김 읽기(양성 대조): SKILL 의 읽기 조건 줄을 떴다" || no "넘김 읽기: SKILL 의 읽기 조건 줄이 없다"
+assert_contains "$BHREAD" '끝 질문에서 「확정하고 이어서 …」 를 골랐거나' "넘김 읽기: 권장 갈래에서도 이 세션이 brief-handoff.md 를 읽는다"
+assert_contains "$BHREAD" '기타 칸 「/new 후」 면 다음 세션이 읽는다.' "넘김 읽기: 다음 세션이 읽는 갈래를 이름으로 든다"
+assert_contains "$BHREAD" '「brief만 종료」 는 다음 단계로 넘기지 않으므로 아무도 읽지 않는다.' "넘김 읽기: 「brief만 종료」 는 넘기지 않아 아무도 읽지 않는다(다음 세션 갈래와 묶지 않는다)"
+assert_not_contains "$BHREAD" '「brief만 종료」 면 다음 세션이 읽는다' "넘김 읽기: 「brief만 종료」 를 다음 세션이 읽는 갈래로 묶지 않는다(양성 짝: 위 단언)"
+assert_not_contains "$BHREAD" '지시를 따를 때만 읽는다' "넘김 읽기: 「여기서 계속」 만 덮던 옛 조건이 없다(양성 짝: 위 두 단언)"
 finish

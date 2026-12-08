@@ -82,22 +82,27 @@ grep -qF 'state_path.py" context-state --topic' "$SF" && grep -qF '그 출력 �
   && ok "AC3: 상태 파일은 스크립트가 낸 경로에만 만든다(문면)" || no "AC3: 상태 파일 자리를 스크립트 출력으로 묶지 않았다"
 
 # AC4 — 이어 감/새로 시작 질문 문면 · 새로 시작은 지우지 않는다
-grep -qF '「이어 감 (권장)」' "$SF" && grep -qF '「새로 시작」' "$SF" && grep -qF '기존 파일은 지우지 않는다' "$SF" \
+grep -qF '「이어 감」' "$SF" && grep -qF '「새로 시작」' "$SF" && grep -qF '기존 파일은 지우지 않는다' "$SF" \
   && ok "AC4: 질문 문면과 보존 문장" || no "AC4: 질문 문면"
 
-# AC5 — 커밋은 B-3 확정 뒤 한 번(문면 순서) · Step A/A.5 · ③ 에 커밋 없음
+# AC5 — 커밋은 B-3 확정 뒤 한 번(문면 순서) · Step A/A.5 · 「확정 목록 수정」 에 커밋 없음
 python3 -I - "$FIN" <<'PY' && ok "AC5: 커밋 펜스 자리(문면 순서)" || no "AC5: 커밋 펜스 자리"
 import sys
 t = open(sys.argv[1], encoding="utf-8").read()
 a, a5, b3 = t.find("### Step A —"), t.find("### Step A.5"), t.find("#### B-3")
 c = t.find("<!-- context-commit:begin -->")
 gate = t.find("`check_brief.py gate` 재실행(통과 확인)", b3)
-three = t.find("- **③ 확정 목록 수정**", b3); four = t.find("- **④ brief만 종료**", b3)
+three = t.find("- **확정 목록 수정**", b3); four = t.find("- **brief만 종료**", b3)
 nocommit = lambda s: "git commit" not in s and "context-commit" not in s and "커밋 펜스" not in s
 b1, b2 = t.find("#### B-1"), t.find("#### B-2")
-# Step A 의 비밀값 가림 문단은 B-3 의 펜스를 가리키기만 한다(그 자리에서 커밋하지 않는다) — 그 한 문장만 뺀다.
+# Step A 의 비밀값 문단은 B-3 의 펜스를 가리키기만 한다(그 자리에서 커밋하지 않는다) — 가리키는 문장만 뺀다.
+# 옛 포인터는 한 번 있어야 한다. 「그대로 싣는다」 갈래의 문장은 있으면 빼고 볼 뿐 있기를 요구하지 않는다
+# (skill 글의 새 문장을 무는 확인은 두지 않는다 — 설계 §7).
 ptr = "가린 파일은 B-3 의 커밋 펜스가 결과물과 같은 커밋에 넣는다."
-ok = (0 <= a < a5 < b1 < b2 < b3 < gate < c) and t[a:b1].count(ptr) == 1 and nocommit(t[a:b1].replace(ptr, ""))
+asis = "결과물과 그 사본에 실려 B-3 의 커밋 펜스로 git 이력에 남는다."
+sa = t[a:b1]
+ok = (0 <= a < a5 < b1 < b2 < b3 < gate < c) and sa.count(ptr) == 1
+ok = ok and nocommit(sa.replace(ptr, "").replace(asis, ""))
 ok = ok and nocommit(t[b2:b3]) and nocommit(t[three:four])
 # B-1 의 끝 질문은 커밋 펜스를 한 번 부른다(「확정하고 끝낸다」) — 펜스 자체는 B-3 에만 있다
 ok = ok and t[b1:b2].count("context-commit") == 1 and "git commit" not in t[b1:b2]
@@ -244,7 +249,7 @@ printf -- '---\ntype: interview-seed-audit\n---\n## 1. 원문\n\n원문 한 줄 
 o="$(runc "$r7")"
 grep -qxF "[spec-distill] 커밋하지 않았다 — 지금 기본 브랜치(main)에 있다. 브랜치에서 커밋하라: $r7/$IVR/2026-10-15-t-interview.md · $r7/$IVR/2026-10-15-t-interview.audit.md · $r7/$IVR/2026-10-15-t-interview.state.md · $r7/$IVR/2026-10-15-s-interview.audit.md" <<<"$o" \
   && ok "B9 ⑦: 바뀐 기록 파일만 거절 줄 목록 끝에 든다" || nob "B9 ⑦: 거절 줄" "$o"
-grep -qF '{label: "확정하고 끝낸다 (권장)", description: "얻음: 확정을 저장하고 커밋해 brief 를 다음 작업의 입력으로 남긴다 · ' "$FIN" && grep -qF '「확정하고 끝낸다」 는 PR 을 열지 않는다.' "$FIN" && ok "B-1: superpowers 가 없는 끝 질문의 「확정하고 끝낸다」 가 커밋한다고 말한다" || no "B-1: 끝 질문의 커밋 설명이 없다"
+grep -qF '{label: "확정하고 끝낸다"' "$FIN" && grep -qF '「확정하고 끝낸다」 는 PR 을 열지 않는다.' "$FIN" && ok "B-1: superpowers 가 없는 끝 질문의 「확정하고 끝낸다」 가 커밋한다고 말한다" || no "B-1: 끝 질문의 커밋 설명이 없다"
 grep -qF '브랜치에서 직접 커밋하라' "$FIN" && no "B-1: 옛 미커밋 안내가 남았다" || ok "B-1: 옛 미커밋 안내가 없다(양성 짝: 위 단언)"
 # 이어 갈 때의 「풀린 입력」 — 상태 파일 전문이 아니라 그 안의 블록
 python3 -I - "$SK" <<'PY' && ok "fix1: SKILL 3 · 3.5 가 context-state 도 건너뛴다" || no "fix1: SKILL 3 · 3.5 가 context-state 를 모른다"

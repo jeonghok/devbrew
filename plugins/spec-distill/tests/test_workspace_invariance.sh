@@ -2,7 +2,7 @@
 # 작업공간 불변 락(R8 AC27 · §9)과 devbrew 밖 레포 회귀 픽스처(R8 AC29 — upstream 원격이 있는 fork · `-suffix` 판 문자열 포함).
 #
 # 불변 락: 한 레포의 서로 다른 브랜치 worktree 둘(한쪽은 로드맵 · 레포 설정 파일을 고쳐 자기 브랜치에만 커밋)에서
-# 해결자 `get`(열다섯 키 · 로드맵 층 포함) · 로드맵 찾기 · 상태 계산 JSON 의 stdout · stderr · rc 가 바이트까지 같다.
+# 해결자 `get`(스물셋 키 · 로드맵 층 포함) · 로드맵 찾기 · 상태 계산 JSON 의 stdout · stderr · rc 가 바이트까지 같다.
 # 비교에서 빼는 것은 `read_tree` 가 「이 작업공간」인 칸 하나다. 양성 대조: 설정이 다른 두 레포는 다른 답을 낸다.
 #
 # 한계: 기본 브랜치를 개명한 뒤 `git fetch` 만 하고 `--prune` 하지 않으면 옛 원격 브랜치가 남아 origin/HEAD 가
@@ -26,8 +26,9 @@ T="$(mktemp -d)" || exit 1
 T="$(cd "$T" && pwd -P)" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/claude-config" && export CLAUDE_CONFIG_DIR="$T/claude-config"   # 개발자 홈의 사용자 설정(devbrew.md)을 읽지 않는다
 
-KEYS="specs_dir plans_dir roadmaps_dir intent_dir test_command test_failure_pattern review_model parallel_default branch_prefix shared_files rules_budget handbook_budget walk_table human_gate state_branch"
+KEYS="specs_dir plans_dir roadmaps_dir intent_dir test_command test_failure_pattern parallel_default branch_prefix shared_files rules_budget handbook_budget walk_table human_gate state_branch model_top effort_top model_strong effort_strong model_standard effort_standard model_light effort_light codex_profile"
 RMD=docs/superpowers/roadmaps/rm
 RM="$RMD/roadmap.md"
 
@@ -166,19 +167,21 @@ cmp_dirs() {  # cmp_dirs <A> <B> → DIFF(다른 이름들) · NCMP(비교한 �
 js() {  # js <json 파일> <파이썬 식 — r 이 보고서>. 식은 이 테스트가 쓴 고정 문자열뿐이다.
   python3 -I -c 'import json,sys; r=json.load(open(sys.argv[1],encoding="utf-8")); print(eval(sys.argv[2]))' "$1" "$2"
 }
-NFILES=$(( (15 * 2 + 3) * 3 ))
+NFILES=$(( (23 * 2 + 3) * 3 ))
+assert_eq "$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import repo_defaults as r; print(" ".join(r.KEYS))' "$S")" "$KEYS" \
+  "전제: 비교하는 키 목록이 해결자의 키 전부다(새 키가 비교에서 빠지지 않는다)"
 
 echo "=== 작업공간 불변 락(AC27) ==="
 settings "$T/inv.devbrew.md" "intent_dir: notes/interview/" 'test_command: "true"' "human_gate: 끔"
 mkrepo inv main "$T/inv.devbrew.md" || { no "픽스처 inv"; finish; exit 1; }
 IW="$T/inv/work"
-docs "$IW" "$RMD" "" $'review_model: base-model\nparallel_default: 2\n'
+docs "$IW" "$RMD" "" $'test_failure_pattern: base-pattern\nparallel_default: 2\n'
 g "$IW" add -A && g "$IW" commit -qm docs && g "$IW" push -q origin main
 g "$IW" worktree add -q -b feature/r1 "$T/inv/A" main && g "$IW" worktree add -q -b feature/b "$T/inv/B" main \
   || { no "픽스처 inv: worktree 둘"; finish; exit 1; }
 printf 'a\n' > "$T/inv/A/src-a.txt"; g "$T/inv/A" add -A; g "$T/inv/A" commit -qm r1
 settings "$T/inv/B/.devbrew.md" "intent_dir: other/" "roadmaps_dir: plan/"
-docs "$T/inv/B" "$RMD" " 고침" $'review_model: branch-model\nparallel_default: 7\n'
+docs "$T/inv/B" "$RMD" " 고침" $'test_failure_pattern: branch-pattern\nparallel_default: 7\n'
 g "$T/inv/B" add -A; g "$T/inv/B" commit -qm "로드맵 · 설정을 자기 브랜치에서만 고침"
 [ "$(g "$T/inv/A" rev-parse --abbrev-ref HEAD) $(g "$T/inv/B" rev-parse --abbrev-ref HEAD)" = "feature/r1 feature/b" ] \
   && ok "전제: 서로 다른 브랜치의 worktree 둘" || no "전제: worktree 둘의 브랜치가 다르지 않다"
@@ -186,7 +189,7 @@ g "$T/inv/B" add -A; g "$T/inv/B" commit -qm "로드맵 · 설정을 자기 브�
   && ok "전제: 한쪽 브랜치만 레포 설정 파일과 로드맵을 고쳤다" || no "전제: 고친 브랜치가 기본 브랜치와 같다 — 락이 공허하다"
 battery "$T/inv/A" "$T/out-A"; battery "$T/inv/B" "$T/out-B"
 cmp_dirs "$T/out-A" "$T/out-B"
-assert_eq "$NCMP" "$NFILES" "불변: 비교한 파일 수(열다섯 키 × 두 꼴 + 로드맵 찾기 + 상태 계산 둘, 각 stdout · stderr · rc)"
+assert_eq "$NCMP" "$NFILES" "불변: 비교한 파일 수(스물셋 키 × 두 꼴 + 로드맵 찾기 + 상태 계산 둘, 각 stdout · stderr · rc)"
 assert_eq "$CRC:$DIFF" "0:" "불변: 두 worktree 의 출력이 바이트까지 같다(읽은 트리가 이 작업공간인 칸만 뺀다)"
 assert_eq "$(js "$T/out-A/status.out" "r['read_tree']")|$(js "$T/out-B/status.out" "r['read_tree']")" "기본 브랜치|기본 브랜치" \
   "불변: 경로로 준 로드맵의 상태 계산은 두 자리 다 기본 브랜치를 읽었다고 밝힌다"
@@ -196,9 +199,9 @@ assert_eq "$(js "$T/out-A/status.out" "r['exit']")" "0" "전제: 상태 계산�
 assert_contains "$(cat "$T/out-A/roadmaps.out")" "$RM" "전제: 로드맵 찾기가 로드맵을 찾았다"
 assert_eq "$(cat "$T/out-A/get-intent_dir.out")" "notes/interview/" "전제: 해결자는 기본 브랜치 판의 설정 값을 낸다"
 assert_eq "$(cat "$T/out-A/get-human_gate.out")|$(cat "$T/out-B/get-human_gate.out")" "끔|끔" "전제: human_gate 도 기본 브랜치 판의 값(끔)을 두 자리 다 낸다"
-assert_eq "$(cat "$T/out-B/getr-review_model.out")|$(cat "$T/out-B/getr-parallel_default.out")" "base-model|2" \
+assert_eq "$(cat "$T/out-B/getr-test_failure_pattern.out")|$(cat "$T/out-B/getr-parallel_default.out")" "base-pattern|2" \
   "로드맵 층: 로드맵 머리말을 고친 자리(B)에서도 해결자는 기본 브랜치 판의 로드맵 값을 낸다"
-[ "$(sed -n 's/^review_model: //p' "$T/inv/B/$RM")" = "branch-model" ] \
+[ "$(sed -n 's/^test_failure_pattern: //p' "$T/inv/B/$RM")" = "branch-pattern" ] \
   && ok "전제: B 의 작업 트리 로드맵 머리말은 다른 층 키 값을 갖는다(로드맵 층을 어디서 읽는지 가른다)" \
   || no "전제: B 의 로드맵 머리말에 다른 층 키 값이 없다 — getr-* 비교가 공허하다"
 assert_eq "$(js "$T/out-A/status-file.out" "r['read_tree']")" "이 작업공간" "읽은 트리: --roadmap-file 은 이 작업공간"
