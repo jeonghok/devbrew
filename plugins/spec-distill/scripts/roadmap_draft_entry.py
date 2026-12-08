@@ -193,7 +193,7 @@ def run(brief: str) -> int:
     crc, _, cerr = _run_err([sys.executable, str(HERE / "repo_defaults.py"), "check-path", legacy_names.SETTING_KEY,
                              given, "--root", top])
     if crc == 3:
-        stops.append("결과물이 의도 폴더 바로 아래가 아니다: %s"
+        stops.append("결과물 자리를 확인하지 못했거나 의도 폴더 바로 아래가 아니다: %s"
                      % (_last_said(cerr) or "repo_defaults.py check-path 가 사유 없이 거절했다"))
     elif crc != 0:
         raise InternalError("repo_defaults.py check-path 가 판정하지 못했다 (rc %d): %s" % (crc, cerr.strip()))
@@ -262,7 +262,7 @@ def run(brief: str) -> int:
                     if not form:
                         raise InternalError("state_path.py path-inside 가 판정하지 못했다 (rc %d): %s" % (irc, ierr.strip()))
             if form:
-                stops.append("결과물 §7 의 로드맵 자리가 꼴에 맞지 않다: " + form)
+                stops.append("결과물 §7 의 로드맵 자리를 확인하지 못했거나 꼴에 맞지 않다: " + form)
             drc, dout, derr = _run_err([sys.executable, str(HERE / "repo_defaults.py"), "default-branch", "--root", top])
             default = dout.strip().split("\n")[0] if drc == 0 else ""
             if not default:
