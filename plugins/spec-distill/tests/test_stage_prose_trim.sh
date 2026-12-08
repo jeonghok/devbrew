@@ -144,7 +144,7 @@ SAT=plugins/spec-distill/templates/interview-seed-audit-template.md
 lacks "$IS" '구조적으로 부재' "AC29 ⑤: 원장 「구조적 부재」 서술이 없다"
 has   "$IS" 'Phase 0 은 degrade 원장에 쓰지 않는다' "AC29 ⑤(양의 짝): 본문이 원장을 쓰지 않는다고 말한다"
 has   "$SAT" 'Phase 0 은 degrade 원장에 쓰지 않는다' "AC29 ⑤(양의 짝): 기록 템플릿이 본문과 같은 말을 한다"
-assert_eq "$(grep -cx '4옵션' "$ROOT/$IS" || true)" "0" "AC29 ⑥: 끊긴 「4옵션」 줄이 없다"
+assert_eq "$(grep -cE '^[[:space:]]*4옵션[[:space:]]*$' "$ROOT/$IS" || true)" "0" "AC29 ⑥: 끊긴 「4옵션」 줄이 없다(앞뒤 공백이 있어도)"
 has   "$IS" '게이트 앞 글에 degrade 를 **하나도 빠뜨리지 않고**' "AC29 ⑥(양의 짝): 그 뒤 지시는 남아 있다"
 has   "$IS" '덜어 낸 것 표가 든 audit 은 `.claude/spec-distill/` 에 두지 않는다' "AC31 ①"
 lacks "$IS" '에 두지 않는 이유는' "AC31 ①: 이유 문장 안에만 있지 않다"
