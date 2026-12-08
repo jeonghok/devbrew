@@ -159,7 +159,7 @@ def _place(where: str, path: str | None = None) -> str:
 
 def strict_frontmatter(text: str, where: str, path: str | None = None) -> dict:
     """맨 앞 `---` 블록의 최상위 `키: 값` → {키: 따옴표 벗긴 값}. 줄 규칙은 roadmap_model.frontmatter 와 같고(들여쓴 줄 · 목록 줄 ·
-    `#` 줄은 건너뜀) 오류만 더한다. 머리말이 없으면 설정 파일(where == "repo")은 unreadable, 다른 층은 {}."""
+    `#` 줄은 건너뜀) 오류만 더한다. 머리말이 없으면 설정 파일(where == "repo" · "user")은 unreadable, 로드맵 층은 {}."""
     at = _place(where, path)
     lines = text.split("\n")
     first = lines[0].rstrip("\r")
@@ -168,7 +168,7 @@ def strict_frontmatter(text: str, where: str, path: str | None = None) -> dict:
     if first != "---":
         if first.startswith("---"):
             raise SettingsError("unreadable", where, "%s 의 머리말 여는 줄이 `---` 하나가 아니다(뒤 공백 포함) — `---` 만 남긴다" % at)
-        if where == "repo":
+        if where in ("repo", "user"):
             raise SettingsError("unreadable", where, "%s 에 머리말이 없다 — 맨 앞에 `---` 로 감싼 머리말을 둔다" % at)
         return {}
     out: dict = {}
@@ -561,7 +561,10 @@ def user_settings_path() -> str:
     """사용자 설정 파일의 자리 — CLAUDE_CONFIG_DIR 이 있으면 그 폴더, 비었거나 없으면 사용자 홈의 `.claude`.
     session_record.config_dir 와 같은 규칙이다(shared 정본은 spec-distill 모듈을 가져올 수 없어 따로 둔다)."""
     value = os.environ.get("CLAUDE_CONFIG_DIR", "")
-    base = Path(value) if value else Path.home() / ".claude"
+    try:
+        base = Path(value) if value else Path.home() / ".claude"
+    except (RuntimeError, KeyError):
+        raise SettingsError("unreadable", "user", "홈 폴더를 찾지 못해 사용자 설정 파일을 읽지 못했다 — `CLAUDE_CONFIG_DIR` 을 정한다")
     return str(base / USER_SETTINGS_FILE)
 
 
@@ -581,6 +584,8 @@ def read_user_file() -> tuple:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         raise SettingsError("unreadable", "user", "%s 이 UTF-8 글이 아니다 — UTF-8 로 저장한다" % label)
+    if text.strip(" \t\r\n") == "":
+        return None, label   # 빈 파일 · 공백뿐인 파일은 없는 것과 같다
     return strict_frontmatter(text, "user", path) or None, label
 
 

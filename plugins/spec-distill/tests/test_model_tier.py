@@ -6,6 +6,7 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_m
 """
 from __future__ import annotations
 
+import contextlib
 import io
 import os
 import shutil
@@ -144,6 +145,29 @@ class ErrorPolicy(Base):   # 0b618227 · b354e737
     def test_user_file_absent_is_not_error(self):
         rc, out, _ = self.cli("tier", "top", "--root", self.outside)
         self.assertEqual((rc, out), (0, "fable high\n"))
+
+    def test_user_file_without_frontmatter_stops_tiers(self):
+        self.user_file("model_top: opus\n")
+        rc, out, err = self.cli("tier", "top", "--root", self.outside)
+        self.assertEqual((rc, out), (3, ""))
+        self.assertIn("머리말이 없다", err)
+
+    def test_blank_variants_are_absent(self):
+        for text in ("", "\n", "\r\n", " \t\n\n"):
+            with self.subTest(text=text):
+                Path(self.config, "devbrew.md").write_bytes(text.encode("utf-8"))
+                rc, out, err = self.cli("tier", "top", "--root", self.outside)
+                self.assertEqual((rc, out), (0, "fable high\n"), err)
+                self.assertNotIn("경고", err)
+
+    def test_home_missing_stops_tiers(self):
+        os.environ["CLAUDE_CONFIG_DIR"] = ""   # Base 가 되돌린다
+        err = io.StringIO()
+        with unittest.mock.patch.object(rd.Path, "home", side_effect=RuntimeError("no home")), \
+                contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            rc = mt.main(["tier", "top", "--root", self.outside])
+        self.assertEqual(rc, 3)
+        self.assertIn("홈 폴더를 찾지 못해", err.getvalue())
 
     def test_tier_values_raises_settings_error(self):
         self.user_file("---\ntest_command: x\n---\n")

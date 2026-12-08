@@ -714,8 +714,12 @@ class UserLayerPath(unittest.TestCase):         # Review Focus 2
         path = os.path.join(d, "devbrew.md")
         Path(path).write_text("---\nmodel_top: opus\n---\n본문\n", encoding="utf-8")
         self.assertEqual(rd.read_user_file(), ({"model_top": "opus"}, "사용자 설정(%s)" % path))
+        Path(path).write_text("   \n", encoding="utf-8")
+        self.assertEqual(rd.read_user_file(), (None, "사용자 설정(%s)" % path))   # 공백뿐이면 층이 없다
         Path(path).write_text("본문만\n", encoding="utf-8")
-        self.assertEqual(rd.read_user_file(), (None, "사용자 설정(%s)" % path))   # 머리말이 없으면 층이 없다
+        with self.assertRaises(rd.SettingsError) as c0:   # 머리말이 없는 글은 오류(#416-2)
+            rd.read_user_file()
+        self.assertIn("머리말이 없다", str(c0.exception))
         Path(path).write_text("---\nmodel_top: opus\n", encoding="utf-8")
         with self.assertRaises(rd.SettingsError) as c:
             rd.read_user_file()
@@ -876,6 +880,41 @@ class OutputHeaderAndOutsideLabel(unittest.TestCase):   # #416-1 · 3 · 4
         work, _conf = _git_fixture(self)
         self.assertEqual(rd.resolve_anywhere(self.make_outside())["sources"]["model_top"], "기본값(git 레포 밖)")
         self.assertEqual(rd.resolve_anywhere(work)["values"], rd.resolve(work)["values"])
+
+
+class UserFileShape(unittest.TestCase):   # #416-2 · 5
+    HOME_MISSING = "홈 폴더를 찾지 못해 사용자 설정 파일을 읽지 못했다 — `CLAUDE_CONFIG_DIR` 을 정한다"
+
+    def outside(self):
+        import os, tempfile
+        d = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        return d
+
+    def test_other_key_warns_not_stops(self):
+        import os
+        _work, conf = _git_fixture(self)
+        Path(os.path.join(conf, "devbrew.md")).write_text("model_top: opus\n", encoding="utf-8")
+        rc, out, err = _main("get", "specs_dir", "--root", self.outside())
+        self.assertEqual((rc, out), (0, "docs/superpowers/specs/\n"), err)
+        self.assertIn("사용자 설정 경고: ", err)
+        self.assertIn("머리말이 없다", err)
+
+    def test_roadmap_layer_without_frontmatter_stays_empty(self):
+        self.assertEqual(rd.strict_frontmatter("본문만\n", "roadmap", "r.md"), {})
+
+    def test_home_missing(self):
+        from unittest import mock
+        outside = self.outside()
+        for exc in (RuntimeError("no home"), KeyError("HOME")):
+            with mock.patch.dict("os.environ", {"CLAUDE_CONFIG_DIR": ""}), \
+                    mock.patch.object(rd.Path, "home", side_effect=exc):
+                with self.assertRaises(rd.SettingsError) as ctx:
+                    rd.user_settings_path()
+                self.assertEqual(ctx.exception.where, "user")
+                self.assertEqual(str(ctx.exception), self.HOME_MISSING)
+                self.assertIn(self.HOME_MISSING, rd.resolve_anywhere(outside)["user_errors"])
+                self.assertEqual(rd.main(["get", "specs_dir", "--root", outside]), 0)
 
 
 # 옛 키가 해결자에서 빠졌다는 확인은 test_model_routing_docs.py 의 ReviewModelGone.test_resolver_rejects_old_key 가 한다.
