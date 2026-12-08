@@ -256,7 +256,14 @@ assert_contains "$(cd_all)" '다시 채운 뒤 `ledger release` → `ledger clai
 assert_contains "$(cat "$AG")" '내는 형식은 아래 `## 내는 것`' "agent: 출력 형식은 내는 것 절"
 CM="$ROOT/CLAUDE.md"
 assert_eq "$(grep -c '이름 붙인 예외' "$CM")" "0" "CLAUDE.md: 이름 붙인 예외가 없다 — 물을 게이트가 없어 예외가 할 일이 없다"
-others="$(grep -l '이름 붙인 예외' "$ROOT"/plugins/*/skills/*/SKILL.md || true)"
+# 검색의 양의 짝 — 글롭이 epic-conductor 를 포함한 skill 파일을 집었고, grep 이 「찾지 못함」(rc 1)으로 끝났다(오류 rc 2 는 「없음」 이 아니다).
+SKILL_FILES=("$ROOT"/plugins/*/skills/*/SKILL.md)
+n_sk=0; in_sk=0
+for f in "${SKILL_FILES[@]}"; do [ -f "$f" ] && n_sk=$((n_sk+1)); [ "$f" = "$SK" ] && in_sk=1; done
+[ "$in_sk" = 1 ] && [ "$n_sk" -ge 2 ] && ok "예외 검색(양의 짝): 글롭이 epic-conductor 를 포함한 skill 파일 ${n_sk}개를 집었다" \
+  || no "예외 검색(양의 짝): 글롭이 집은 skill 파일 ${n_sk}개 · epic-conductor 포함 ${in_sk}"
+grc=0; others="$(grep -l '이름 붙인 예외' "${SKILL_FILES[@]}")" || grc=$?
+assert_eq "$grc" "1" "예외 검색: grep 이 찾지 못함(rc 1)으로 끝났다 — 오류(rc 2)가 아니다"
 assert_eq "$others" "" "예외를 주장하는 skill 이 없다(epic-conductor 포함)"
 # 보이기: 지휘자 질문과 brainstorming 대화의 모양을 나눈다 · 에픽 이름은 질문 문장 앞머리
 SHOW="$(awk '$0=="## 보이기"{f=1;next} f&&/^## /{exit} f' "$SK")"
