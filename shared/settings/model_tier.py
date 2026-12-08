@@ -15,21 +15,21 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))  # bare .parent — 풀지 않는다: 링크로 배포된 자리(플러그인 scripts/)의 형제를 읽는다
 try:
-    import repo_defaults as rd  # noqa: E402
-except Exception as _exc:  # 해결자를 싣지 못함도 깨짐(rc 3)이다 — 잡지 않으면 rc 1(값 없음)로 읽힌다
+    from repo_defaults import CODEX_PROFILE_KEY, TIER_NAMES, SettingsError, _say, _say_or_stop, resolve_anywhere  # noqa: E402
+except Exception as _exc:  # 해결자를 싣지 못함도 깨짐(rc 3)이다 — 잡지 않으면 rc 1(값 없음)로 읽힌다. 모듈로 불러 쓸 때는 그대로 올린다
     if __name__ != "__main__":
         raise
-    print("[devbrew] 등급 모듈이 설정 해결자를 싣지 못했다(%s: %s) — 플러그인을 다시 설치한다"
-          % (type(_exc).__name__, _exc), file=sys.stderr)
+    try:   # 해결자(_say)를 못 가져온 자리라 머리를 직접 만든다 — 형제를 골라 복사한 곳엔 plugin_tag 도 없을 수 있다
+        import plugin_tag
+        _tag = plugin_tag.plugin_name()
+    except ImportError:
+        _tag = "devbrew"
+    if isinstance(_exc, ImportError):
+        _why = "모델 설정을 읽는 파일이 설치본에 없다(%s: %s) — 플러그인을 다시 설치하면 고쳐진다"
+    else:
+        _why = "내부 오류로 판정하지 못했다(%s: %s) — 이 줄을 그대로 알린다"
+    print("[%s] %s" % (_tag, _why % (type(_exc).__name__, _exc)), file=sys.stderr)
     sys.exit(3)
-
-
-def _result(cwd: str) -> dict:
-    """레포 안이면 네 층, 레포 밖이면 사용자 층 + 기본값."""
-    if rd._outside_repo(cwd):
-        return rd._with_user_layer(None, None, None, ["git 레포 밖이라 레포 설정 파일을 읽지 못하고 기본값을 쓴다(%s)" % cwd],
-                                   rd._no_ref_label)
-    return rd.resolve(cwd)
 
 
 def _stop_lines(result: dict) -> list:
@@ -39,47 +39,47 @@ def _stop_lines(result: dict) -> list:
 
 def tier_values(cwd: str, tier: str) -> tuple:
     """(모델, 강도, 출처 줄). 설정을 읽지 못하면 SettingsError."""
-    if tier not in rd.TIER_NAMES:
+    if tier not in TIER_NAMES:
         raise ValueError("등급 이름이 틀렸다: %r" % (tier,))
-    result = _result(cwd)
+    result = resolve_anywhere(cwd)
     stop = _stop_lines(result)
-    if stop:
-        raise rd.SettingsError("bad_value", "repo", "\n".join(stop))
+    if stop:   # 레포 · 로드맵 층 오류가 있으면 repo, 사용자 층 오류뿐이면 user
+        raise SettingsError("bad_value", "repo" if result["errors"] else "user", "\n".join(stop))
     mk, ek = "model_" + tier, "effort_" + tier
     source = "값의 출처: %s(%s) · %s(%s)" % (result["sources"][mk], mk, result["sources"][ek], ek)
     return result["values"][mk], result["values"][ek], source
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="model_tier.py")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    p_tier = sub.add_parser("tier")
-    p_tier.add_argument("name", choices=rd.TIER_NAMES)
-    p_tier.add_argument("--root")
-    p_cx = sub.add_parser("codex-profile")
-    p_cx.add_argument("--root")
-    args = ap.parse_args(sys.argv[1:] if argv is None else list(argv))
     try:
-        result = _result(args.root or os.getcwd())
-        key = "model_" + args.name if args.cmd == "tier" else rd.CODEX_PROFILE_KEY
-        if rd._say_or_stop(result, key):
+        ap = argparse.ArgumentParser(prog="model_tier.py")
+        sub = ap.add_subparsers(dest="cmd", required=True)
+        p_tier = sub.add_parser("tier")
+        p_tier.add_argument("name", choices=TIER_NAMES)
+        p_tier.add_argument("--root")
+        p_cx = sub.add_parser("codex-profile")
+        p_cx.add_argument("--root")
+        args = ap.parse_args(sys.argv[1:] if argv is None else list(argv))
+        result = resolve_anywhere(args.root or os.getcwd())
+        key = "model_" + args.name if args.cmd == "tier" else CODEX_PROFILE_KEY
+        if _say_or_stop(result, key):
             return 3
         if args.cmd == "codex-profile":
-            rd._say("값의 출처: %s(%s)" % (result["sources"][key], key))
+            _say("값의 출처: %s(%s)" % (result["sources"][key], key))
             value = result["values"][key]
             if value is None:
                 return 1
             print(value)
             return 0
         ek = "effort_" + args.name
-        rd._say("값의 출처: %s(%s) · %s(%s)" % (result["sources"][key], key, result["sources"][ek], ek))
+        _say("값의 출처: %s(%s) · %s(%s)" % (result["sources"][key], key, result["sources"][ek], ek))
         print("%s %s" % (result["values"][key], result["values"][ek]))
         return 0
-    except rd.SettingsError as exc:
-        rd._say(str(exc))
+    except SettingsError as exc:
+        _say(str(exc))
         return 3
     except Exception as exc:   # 어떤 내부 오류도 깨짐(rc 3)이다 — 값 없음으로 읽히지 않게
-        rd._say("내부 오류로 판정하지 못했다(%s: %s) — 이 줄을 그대로 알린다" % (type(exc).__name__, exc))
+        _say("내부 오류로 판정하지 못했다(%s: %s) — 이 줄을 그대로 알린다" % (type(exc).__name__, exc))
         return 3
 
 
