@@ -111,6 +111,7 @@ done
 assert_contains "$(sec '### 7. 옮김 대조')" 'tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)"' "### 7. 옮김 대조: 펜스가 등급 모듈의 센 등급을 묻는다"
 assert_contains "$(mpsec '## 통합 리뷰어')" 'tier_line="$(python3 "<SD>"/scripts/model_tier.py tier strong)"' "merge-prep.md ## 통합 리뷰어: 펜스가 등급 모듈의 센 등급을 묻는다"
 assert_contains "$(mpsec '## 통합 리뷰어')" '그 줄을 결과 파일의 `## 리더가 할 것` 에 글자 그대로 옮겨 적는다' "merge-prep.md ## 통합 리뷰어: [모델 등급] 줄은 담당자가 결과 파일로 옮긴다(리더는 보내는 글을 읽지 않는다)"
+assert_contains "$(mpsec '## 통합 리뷰어')" '사유 줄을 같은 줄 끝에' "merge-prep.md ## 통합 리뷰어: 읽지 못한 사유를 [모델 등급] 줄에 붙여 옮긴다"
 RC="$ROOT/plugins/spec-distill/agents/relay-checker.md"
 assert_eq "$(fm "$RC" | grep -E '^tools:' )" "tools: Read, Grep, Glob" "relay-checker tools 는 Read, Grep, Glob 뿐"
 assert_eq "$(fm "$RC" | grep -cE '^(disallowedTools|allowed-tools|allowedTools):' || true)" "0" "relay-checker 에 거부 목록 · 오기 필드가 없다"

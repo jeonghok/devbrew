@@ -142,6 +142,8 @@ class FillTests(FillRepo):
         self.assertIn('model: "<tier_line 의 첫 낱말>",', text)
         # 읽지 못함 · 등급을 옮김 줄은 담당자가 결과 파일로 옮겨 적는다(리더는 보내는 글을 읽지 않는다)
         self.assertIn("`[모델 등급]` 으로 시작하는 줄(읽지 못함 · 등급을 옮김)이 나왔으면 그 줄을 결과 파일의 `## 리더가 할 것` 에 글자 그대로 옮겨 적는다", text)
+        # 읽지 못함 줄은 「위 사유」만 가리킨다 — 사유를 붙이지 않으면 사용자가 왜 못 읽었는지 못 본다
+        self.assertIn("사유 줄을 같은 줄 끝에", text)
 
     def test_fill_does_not_read_settings(self):
         rc, out, err = self.fill("--via", "session")   # origin 이 없어 해결자라면 기본 브랜치를 모른다 — fill 은 해결자를 부르지 않는다
