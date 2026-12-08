@@ -191,6 +191,15 @@ PATH="$T/bin:$PATH" CODEX_ARGS_FILE="$T/args.norc" CLAUDE_CONFIG_DIR="$T/cfg-dee
 [ -f "$T/args.norc" ] && assert_eq "$(count_p "$T/args.norc")" "0" "artifact: runner_common 없음 — -p 없이 돈다"
 assert_file_grep "$T/err.norc" '^\[quality-gates artifact\] codex_profile 을 읽지 못해 -p 없이 돈다 — runner_common 없음$' "artifact: runner_common 없음 — 사유 줄이 stderr 에 한 줄로 있다"
 assert_eq "$(grep -c codex_profile "$T/err.norc")" "1" "artifact: runner_common 없음 — codex_profile 줄이 정확히 한 줄"
+# runner_common.sh 가 있어도 싣지 못하면(문법 오류) 같은 사유 한 줄을 내고 -p 없이 돈다.
+printf 'codex_profile_name() { echo deep; }\nif then fi\n' > "$T/aroot/scripts/runner_common.sh"
+rm -f "$T/args.norc"
+PATH="$T/bin:$PATH" CODEX_ARGS_FILE="$T/args.norc" CLAUDE_CONFIG_DIR="$T/cfg-deep" CLAUDE_PLUGIN_ROOT="$T/aroot" \
+  /bin/bash "$T/aroot/scripts/run_artifact_codex_reviewer.sh" "$T/artifact.md" "$T/proj" "$T/out.norc" >/dev/null 2>"$T/err.norc" || true
+[ -f "$T/args.norc" ] && ok "artifact: runner_common 문법 오류 — codex 까지 닿았다(양성 짝)" || no "artifact: runner_common 문법 오류가 codex 를 막았다"
+[ -f "$T/args.norc" ] && assert_eq "$(count_p "$T/args.norc")" "0" "artifact: runner_common 문법 오류 — -p 없이 돈다"
+assert_eq "$(grep -c -x -e '\[quality-gates artifact\] codex_profile 을 읽지 못해 -p 없이 돈다 — runner_common 없음' "$T/err.norc")" "1" "artifact: runner_common 문법 오류 — 같은 사유 줄이 한 번"
+assert_eq "$(grep -c codex_profile "$T/err.norc")" "1" "artifact: runner_common 문법 오류 — codex_profile 줄이 정확히 한 줄"
 
 # 프로필 자리(code 러너 하나, codex_profile: deep) — 폴더마다 -p 와 stderr 의 codex_profile 줄이 달라진다.
 # run_ch <표시 이름> <env 인자...> — env 인자(CODEX_HOME · HOME 등)를 얹어 code 러너를 돈다.
