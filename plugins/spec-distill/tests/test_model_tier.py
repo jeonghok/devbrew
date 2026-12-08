@@ -278,12 +278,12 @@ class BrokenInstall(Base):
         self.assertEqual(rc, 2)
 
     def test_header_follows_the_plugin(self):
-        rc, _out, err = self.cli("tier", "top", "--root", self.outside)
+        _rc, _out, err = self.cli("tier", "top", "--root", self.outside)
         # 첫 줄은 「레포 밖이라 기본값」 알림이다 — 출처 줄이 그 다음 줄이다
         self.assertTrue(err.splitlines()[0].startswith("[spec-distill] "), err)
         self.assertTrue(err.splitlines()[1].startswith("[spec-distill] 값의 출처: 기본값(git 레포 밖)(model_top)"), err)
         qg = SCRIPTS.parent.parent / "quality-gates" / "scripts" / "model_tier.py"
-        rc, _out, err = self.run_copy(str(qg), "tier", "top", "--root", self.outside)
+        _rc, _out, err = self.run_copy(str(qg), "tier", "top", "--root", self.outside)
         self.assertTrue(err.startswith("[quality-gates] "), err)
 
     def test_internal_error_is_rc3_not_rc1(self):
