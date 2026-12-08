@@ -3,6 +3,11 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.2.1] — 2026-12-08
+
+### Changed
+- 같이 싣는 설정 읽기 파일(`scripts/team_layout.py` — 공유 정본 `shared/settings/team_layout.py` 의 링크)에 spec-distill 이 쓰는 인자 검사 함수 둘(`count_arg_problem` · `target_args_problem`)이 늘었다. quality-gates 의 동작은 그대로다.
+
 ## [19.2.0] — 2026-12-08
 
 ### Changed
