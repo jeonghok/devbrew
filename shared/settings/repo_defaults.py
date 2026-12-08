@@ -693,13 +693,18 @@ def _old_folder_verdict(result: dict, key: str, path: str, base: str, why: str) 
     return "%s — 옛 의도 폴더(%s)는 옛 꼴 이름(…%s.md · .state.md · .audit.md)만 받는다" % (why, old, legacy_names.OLD_TAIL)
 
 
+_plugin = None   # 출력 머리의 플러그인 이름 — 처음 쓸 때 한 번 구해 둔다
+
+
 def _say(line: str) -> None:
-    try:   # 형제를 골라 복사한 곳엔 plugin_tag 가 없을 수 있다 — 그때는 devbrew
-        import plugin_tag
-        name = plugin_tag.plugin_name()
-    except ImportError:
-        name = "devbrew"
-    print("[%s] %s" % (name, line), file=sys.stderr)
+    global _plugin
+    if _plugin is None:
+        try:   # 형제를 골라 복사한 곳엔 plugin_tag 가 없을 수 있다 — 그때는 devbrew
+            import plugin_tag
+            _plugin = plugin_tag.plugin_name()
+        except ImportError:
+            _plugin = "devbrew"
+    print("[%s] %s" % (_plugin, line), file=sys.stderr)
 
 
 def _say_or_stop(result: dict, key: str) -> bool:
