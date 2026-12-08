@@ -154,7 +154,10 @@ has   "$IS" 'seed 의 frontmatter 를 떼지 않는다' "AC31 ③"
 lacks "$IS" '**frontmatter 를 떼지 않는 이유**' "AC31 ③: 이유 머리가 없다"
 has   "$IS" '풀이를 고르는 질문에는 추천을 달지 않는다 — 풀이는 저자가 쓴 것이다. 「맞다 / 아니다」 꼴도 같다.' "AC31 ④: 풀이 질문 · 「맞다 / 아니다」 질문 둘 다 추천을 달지 않는다"
 has   "$IS" '코드 블록마다 `## 상태` 블록을 앞에 이어 붙여 같은 `Bash` 호출로 돌린다' "AC31 ⑥"
-has   "$IS" '경고 원장에 남지 않는다' "경고 표 행 이름 둘: handoff · raw-source 행이 원장 밖이라고 적는다"
+# 그 문장이 든 줄에서 두 행 이름을 함께 본다 — 하나를 빼면 실패한다.
+grep -F '경고 원장에 남지 않는다' "$ROOT/$IS" | grep -F '`handoff`' | grep -qF '`raw-source`' \
+  && ok "경고 표 행 이름 둘: handoff · raw-source 행이 원장 밖이라고 적는다" \
+  || no "경고 표 행 이름 둘: 「경고 원장에 남지 않는다」 줄에 handoff · raw-source 가 함께 있지 않다 ($IS)"
 
 # ── 로드맵 잡기 (과제 5) ─────────────────────────────────────────────────────────────
 RD=plugins/spec-distill/skills/roadmap-draft/SKILL.md
