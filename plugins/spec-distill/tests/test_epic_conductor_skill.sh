@@ -95,26 +95,22 @@ MP="$ROOT/plugins/spec-distill/skills/epic-conductor/references/merge-prep.md"
 mpsec() { [ -f "$MP" ] && awk -v h="$1" '$0==h{f=1;next} f&&/^## /{exit} f' "$MP"; }
 assert_contains "$(mpsec '## 통합 리뷰어')" 'subagent_type: "spec-distill:integration-reviewer"' "통합 리뷰어 dispatch 자리(머지 준비 틀의 ## 통합 리뷰어)"
 assert_contains "$(sec '### 7. 옮김 대조')" 'subagent_type: "spec-distill:relay-checker"' "옮김 대조 dispatch 자리"
-for s in 'merge-prep.md ## 통합 리뷰어'; do
-  case "$s" in merge-prep.md*) t="$(mpsec '## 통합 리뷰어')" ;; *) t="$(sec "$s")" ;; esac
-  assert_contains "$t" '`repo_defaults.py get review_model --roadmap <로드맵>`' "$s: 모델 칸은 해결자 get review_model 의 값"
-  assert_contains "$t" '3(설정을 읽지 못함)이면 그 사유 줄을 보이고' "$s: 해결자 rc 3 이면 사유 줄을 보인다"
-done
 assert_not_contains "$(sec '### 6. 통합 리뷰어')" 'subagent_type: "spec-distill:integration-reviewer"' "### 6. 통합 리뷰어: dispatch 자리가 SKILL 본문에 없다(머지 준비 틀로 옮겼다)"
 assert_contains "$(sec '### 6. 통합 리뷰어')" '`<SD>/skills/epic-conductor/references/merge-prep.md` 의 `## 통합 리뷰어` 절' "### 6. 통합 리뷰어: 머지 준비 틀의 절을 가리킨다(위 없음 단언의 양의 짝 — 절을 읽었다)"
-for s in '### 7. 옮김 대조'; do
+for s in 'merge-prep.md ## 통합 리뷰어' '### 7. 옮김 대조'; do
+  case "$s" in merge-prep.md*) t="$(mpsec '## 통합 리뷰어')" ;; *) t="$(sec "$s")" ;; esac
   # 모델 칸은 아래 펜스가 등급 모듈로 정한다 — 해결자 값을 쓰던 옛 산문(get 명령 · 「세션 모델로 가며」)이 남지 않는다.
   # 양성 짝: 펜스의 두 칸 자리표와 설정을 읽지 못했을 때의 줄(펜스 꼴 전체는 shared/tests/test_model_tier_sites.sh 가 잰다).
-  assert_not_contains "$(sec "$s")" 'repo_defaults.py get' "$s: 해결자 get 으로 모델 칸을 주는 옛 산문이 없다"
-  assert_not_contains "$(sec "$s")" '세션 모델로 가며' "$s: 칸을 빼 세션 모델로 간다는 옛 산문이 없다"
-  assert_contains "$(sec "$s")" 'model: "<tier_line 의 첫 낱말>",' "$s: model 칸은 등급 모듈의 첫 낱말"
-  assert_contains "$(sec "$s")" '설정을 읽지 못했으면 두 칸을 뺀다' "$s: 설정을 읽지 못하면 두 칸을 뺀다"
+  assert_not_contains "$t" 'repo_defaults.py get' "$s: 해결자 get 으로 모델 칸을 주는 옛 산문이 없다"
+  assert_not_contains "$t" '세션 모델로 가며' "$s: 칸을 빼 세션 모델로 간다는 옛 산문이 없다"
+  assert_contains "$t" 'model: "<tier_line 의 첫 낱말>",' "$s: model 칸은 등급 모듈의 첫 낱말"
+  assert_contains "$t" '설정을 읽지 못했으면 두 칸을 뺀다' "$s: 설정을 읽지 못하면 두 칸을 뺀다"
 done
-# 7 절 펜스는 등급 모듈의 센 등급을 묻는다. 지휘 skill · 지휘 문서에 옛 키 이름이 없다는 확인은
-# test_model_routing_docs.py 의 ReviewModelGone.test_absent_everywhere 가 한다.
-for s in '### 7. 옮김 대조'; do
-  assert_contains "$(sec "$s")" 'tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)"' "$s: 펜스가 등급 모듈의 센 등급을 묻는다"
-done
+# 두 펜스는 등급 모듈의 센 등급을 묻는다 — 머지 준비 틀은 지휘 reference 라 루트를 `<SD>` 자리표로 쓴다(fill 이 절대경로로 바꾼다).
+# 지휘 skill · 지휘 문서에 옛 키 이름이 없다는 확인은 test_model_routing_docs.py 의 ReviewModelGone.test_absent_everywhere 가 한다.
+assert_contains "$(sec '### 7. 옮김 대조')" 'tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)"' "### 7. 옮김 대조: 펜스가 등급 모듈의 센 등급을 묻는다"
+assert_contains "$(mpsec '## 통합 리뷰어')" 'tier_line="$(python3 "<SD>"/scripts/model_tier.py tier strong)"' "merge-prep.md ## 통합 리뷰어: 펜스가 등급 모듈의 센 등급을 묻는다"
+assert_contains "$(mpsec '## 통합 리뷰어')" '그 줄을 결과 파일의 `## 리더가 할 것` 에 글자 그대로 옮겨 적는다' "merge-prep.md ## 통합 리뷰어: [모델 등급] 줄은 담당자가 결과 파일로 옮긴다(리더는 보내는 글을 읽지 않는다)"
 RC="$ROOT/plugins/spec-distill/agents/relay-checker.md"
 assert_eq "$(fm "$RC" | grep -E '^tools:' )" "tools: Read, Grep, Glob" "relay-checker tools 는 Read, Grep, Glob 뿐"
 assert_eq "$(fm "$RC" | grep -cE '^(disallowedTools|allowed-tools|allowedTools):' || true)" "0" "relay-checker 에 거부 목록 · 오기 필드가 없다"

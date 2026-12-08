@@ -8,7 +8,6 @@
 명령줄(`--root <레포>` 선택):
   fill --roadmap R --epic E --branch B --pr N --worktree W [--mode first|recheck] [--via session|agent]
       보내는 글을 `<옮김 폴더>/merge-prep-pr<N>-<k>.md` 에 쓴다. 첫 줄 `머지 준비 보내는 글 — <경로>`, 다음 줄에 결과 파일 · 물음 파일.
-      리뷰 모델 해결자가 값을 내지 못했으면 넷째 줄 `리뷰 모델 — …` 이 그 사실을 알린다(리더가 사용자에게 보인다).
       종료 코드 0 씀 · 1 채우지 못한 자리(파일을 쓰지 않는다) · 2 사용법 · 3 읽지 못함(틀 · 꼬리 · 로드맵 · 링크 자리)
   check --roadmap R --epic E --branch B --pr N [--no-fetch]
       담당자가 쓴 결과 파일을 원천(스위트 출력 · 리뷰어 원문 · 브랜치 끝 · PR 본문)과 견준다. 어긋남은 한 줄씩 낸다.
@@ -62,10 +61,6 @@ FORMAT_TEAM = ("team 형식이다 — 반려 여부와 검수 결과 파일은 �
                "통합 리뷰어 부르기만 하며 지적 · 새 실패를 고치지 않는다. 지적 · 새 실패를 고치는 일은 다음 시도의 구현 걸음이 한다. "
                "결과 파일의 `- 쓴 절:` 은 `%s` 이다." % NO_PR_BODY)
 FORMAT_OLD = "옛 형식이다 — 맡는 일의 걸음을 모두 한다."
-MODEL_ABSENT = "(값 없음 — 모델 칸을 빼 세션 모델로 간다)"
-MODEL_UNREAD = "(설정을 읽지 못함 — %s — 모델 칸을 빼 세션 모델로 간다)"
-MODEL_NOTICE_ABSENT = "리뷰 모델 — 값 없음 · 통합 리뷰어는 세션 모델로 간다"   # fill 표준 출력 — 리더는 보내는 글을 읽지 않는다
-MODEL_NOTICE_UNREAD = "리뷰 모델 — 설정을 읽지 못함: %s · 통합 리뷰어는 세션 모델로 간다"
 NO_LEADER = "없음(하위 agent 로 띄운다)"
 LEADER_SLOT = "리더 주소"
 
@@ -231,20 +226,6 @@ def _next_send(relay: Path, pr) -> Path:
 
 # ── 채우기 ──
 
-def _review_model(root, roadmap: str):
-    """(글에 넣을 값, 리더에게 알릴 줄 또는 None) — 해결자의 review_model 값. 1 값 없음 · 그 밖의 실패는 사유 줄과 함께
-    알릴 줄을 낸다(옛 규칙 「사유 줄을 보이고 세션 모델로 가며 그 사실을 알린다」 — 담당자는 사용자에게 묻지 못한다)."""
-    p = subprocess.run([sys.executable, str(HERE / "repo_defaults.py"), "get", "review_model", "--roadmap", roadmap,
-                        "--root", str(root)], capture_output=True, encoding="utf-8", errors="replace")
-    if p.returncode == 0 and p.stdout.strip():
-        return p.stdout.strip().splitlines()[0], None
-    if p.returncode == 1:
-        return MODEL_ABSENT, MODEL_NOTICE_ABSENT
-    why = [ln.strip() for ln in p.stderr.splitlines() if ln.strip()]
-    why = why[-1] if why else "해결자 종료 코드 %d" % p.returncode
-    return MODEL_UNREAD % why, MODEL_NOTICE_UNREAD % why
-
-
 def _fill(text: str, values: Dict[str, Optional[str]], missing: List[str]) -> str:
     """`{{이름}}` 과 `<SD>`(플러그인 폴더 절대경로)를 한 번의 치환으로 채운다 — 값 안의 글자는 다시 보지 않는다. 값이 없는 자리는 missing 에 모은다."""
     def one(m):
@@ -295,7 +276,7 @@ def target_of(root, a):
 
 def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: str = "first",
          via: str = "session"):
-    """보내는 글을 채워 옮김 폴더에 쓴다. (보내는 글 경로, 결과 파일 경로, 물음 파일 경로, 리뷰 모델 알릴 줄 또는 None)을 낸다.
+    """보내는 글을 채워 옮김 폴더에 쓴다. (보내는 글 경로, 결과 파일 경로, 물음 파일 경로)를 낸다.
     못 채우면 L.Fail(1)."""
     tpl = read_template()
     tail = read_tail() if via == "session" else None
@@ -308,13 +289,12 @@ def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: st
     send = _next_send(relay, pr)
     ask = send.with_name(send.stem + "-ask-1.md")
     says = send.with_name(send.stem + "-user-says.md")
-    model, model_notice = _review_model(root, roadmap)
     values: Dict[str, Optional[str]] = {
         "로드맵": roadmap, "에픽": epic, "브랜치": branch, "대상": ("%s 계획 %s" % pr) if isinstance(pr, Team) else "PR #%s" % pr,
         "머리 값": head_value(pr), "worktree": worktree,
         "결과 파일": str(result), "스위트 출력 파일": str(suite_path(root, roadmap, epic, pr)),
         "리뷰어 원문 파일": str(review_path(root, roadmap, epic, pr, 1)),
-        LEADER_SLOT: leader, "리뷰 모델": model,
+        LEADER_SLOT: leader,
         "형식": FORMAT_TEAM if layout == team_layout.LAYOUT_TEAM else FORMAT_OLD,
     }
     blocks = dict(BLOCK_SLOTS, **{"맡는 일": MODES[mode]})
@@ -336,7 +316,7 @@ def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: st
         nofollow_write.replace_bytes(str(send), text.encode("utf-8"))
     except OSError as exc:
         raise L.Fail(3, "보내는 글을 쓰지 못했다: %s (%s)" % (send, type(exc).__name__))
-    return send, result, ask, model_notice
+    return send, result, ask
 
 
 # ── 결과 대조 ──
@@ -668,12 +648,10 @@ def main(argv=None) -> int:
             for line in bad:
                 print(line)
             return 1
-        send, result, ask, model_notice = fill(root, a.roadmap, a.epic, a.branch, who, a.worktree, a.mode, a.via)
+        send, result, ask = fill(root, a.roadmap, a.epic, a.branch, who, a.worktree, a.mode, a.via)
         print("머지 준비 보내는 글 — %s" % send)
         print("결과 파일 — %s" % result)
         print("물음 파일 — %s" % ask)
-        if model_notice:
-            print(model_notice)
         return 0
     except L.Fail as exc:
         print(PREFIX + str(exc), file=sys.stderr)

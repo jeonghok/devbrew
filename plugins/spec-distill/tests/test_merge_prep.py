@@ -128,27 +128,26 @@ class FillTests(FillRepo):
         self.assertIn("너는 하위 agent 로 일한다.", text)
         self.assertNotIn("{{", text)
 
-    def test_fill_review_model_absent(self):
+    def test_fill_has_no_model_slot(self):
+        """리뷰 모델 자리는 걷혔다(PR #411 — 모델 등급). 통합 리뷰어 자리는 담당자가 등급 모듈로 읽고, fill 은 세 줄만 낸다."""
         self.with_origin()
         rc, out, err = self.fill("--via", "session")
         self.assertEqual(rc, 0, err)
-        self.assertIn("(값 없음 — 모델 칸을 빼 세션 모델로 간다)", self.sent(out).read_text(encoding="utf-8"))
-        self.assertIn("리뷰 모델 — ", out)
-        self.assertIn(M.MODEL_NOTICE_ABSENT, out.splitlines())   # 리더가 글을 읽지 않으니 표준 출력이 알린다
-
-    def test_fill_review_model_unreadable(self):
-        rc, out, err = self.fill("--via", "session")   # origin 이 없어 해결자가 기본 브랜치를 모른다(종료 코드 3)
-        self.assertEqual(rc, 0, err)
         text = self.sent(out).read_text(encoding="utf-8")
-        self.assertIn("(설정을 읽지 못함 — ", text)
-        self.assertIn(" — 모델 칸을 빼 세션 모델로 간다)", text)
-        self.assertNotIn(M.MODEL_ABSENT, text)
-        self.assertIn("리뷰 모델 — ", out)
-        notice = [ln for ln in out.splitlines() if ln.startswith("리뷰 모델 — ")]
-        self.assertEqual(len(notice), 1, out)
-        self.assertTrue(notice[0].startswith("리뷰 모델 — 설정을 읽지 못함: "), out)
-        self.assertTrue(notice[0].endswith(" · 통합 리뷰어는 세션 모델로 간다"), out)
-        self.assertNotIn(M.MODEL_NOTICE_ABSENT, out)
+        self.assertNotIn("리뷰 모델", text)
+        self.assertEqual(len(out.splitlines()), 3, out)
+        self.assertNotIn("리뷰 모델 — ", out)
+        # 통합 리뷰어 자리의 등급 줄 — `<SD>` 가 플러그인 절대경로로 바뀌어 담당자 셸에서 돈다
+        self.assertIn('tier_line="$(python3 "%s"/scripts/model_tier.py tier strong)"' % M.PLUGIN, text)
+        self.assertIn('model: "<tier_line 의 첫 낱말>",', text)
+        # 읽지 못함 · 등급을 옮김 줄은 담당자가 결과 파일로 옮겨 적는다(리더는 보내는 글을 읽지 않는다)
+        self.assertIn("`[모델 등급]` 으로 시작하는 줄(읽지 못함 · 등급을 옮김)이 나왔으면 그 줄을 결과 파일의 `## 리더가 할 것` 에 글자 그대로 옮겨 적는다", text)
+
+    def test_fill_does_not_read_settings(self):
+        rc, out, err = self.fill("--via", "session")   # origin 이 없어 해결자라면 기본 브랜치를 모른다 — fill 은 해결자를 부르지 않는다
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(len(out.splitlines()), 3, out)
+        self.assertEqual(err, "", err)
 
     def test_fill_mode_picks_one_block(self):
         rc, out, err = self.fill("--via", "session", "--mode", "recheck")
@@ -357,18 +356,6 @@ class TemplateMatchesConstants(unittest.TestCase):
         tpl = M.parse_template("# t\n\n## 가\n\n```text\n## 안\n```\n\n## 나\n\n본문\n")
         self.assertEqual(sorted(tpl.sections), ["가", "나"])
         self.assertEqual(tpl.sections["가"], "## 안")
-
-
-class ReviewModelPresent(FillRepo):
-    def test_fill_review_model_from_settings(self):
-        self.with_origin("---\nreview_model: opus\n---\n")
-        rc, out, err = self.fill("--via", "session")
-        self.assertEqual(rc, 0, out + err)
-        text = self.sent(out).read_text(encoding="utf-8")
-        self.assertIn("리뷰 모델(리더가 해결자에서 읽은 값): opus", text)
-        self.assertNotIn(M.MODEL_ABSENT, text)
-        self.assertNotIn("리뷰 모델 — ", out)   # 짝 — 값을 읽었으면 알릴 줄이 없다
-        self.assertEqual(len(out.splitlines()), 3, out)
 
 
 class Paths(FillRepo):
@@ -1299,10 +1286,18 @@ class DocLocks(unittest.TestCase):
         moved = tpl.replace(TEAM_NO_FIX, "", 1) + "\n" + TEAM_NO_FIX + "\n"   # 양성 짝 — 틀 밖 자리로 옮긴 글은 세지 않는다
         self.assertEqual(team_no_fix_problems(moved), [M.S_FIRST])
 
-    def test_step5_shows_review_model_notice(self):
+    def test_step5_shows_model_tier_line_from_result(self):
         text = doc("references/conducting-step-5.md")
         line = next(ln for ln in text.split("\n") if "merge_prep.py fill" in ln)
-        self.assertIn("`리뷰 모델 — ` 으로 시작하는 줄을 내면 그 줄을 그대로 사용자에게 보인다", line)
+        self.assertIn("`[모델 등급]` 으로 시작하는 줄이 있으면 그 줄을 그대로 사용자에게 보인다", line)
+        self.assertNotIn("리뷰 모델", text)
+
+    def test_step5_merge_prep_worker_stays_on_this_machine(self):
+        """PR #374 통합 리뷰 인계 — 머지 준비가 기대는 잠금 · 캐시 · 합친 사본은 이 기계의 파일이다(사용자 2026-12-08)."""
+        text = doc("references/conducting-step-5.md")
+        line = next(ln for ln in text.split("\n") if "merge_prep.py fill" in ln)
+        self.assertIn("이 기계의 에픽 worktree 에서만 띄운다 — 다른 서버에서 띄우지 않는다", line)
+        self.assertIn("맞추지 못하면 보내지 않고 사용자에게 알린다", line)
 
     def test_step5_says_worker_files_are_worker_written(self):
         text = doc("references/conducting-step-5.md")
