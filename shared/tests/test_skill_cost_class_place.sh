@@ -86,7 +86,6 @@ done < <(git -C "$ROOT" ls-files -- 'plugins/*/skills/*/SKILL.md')
 while read -r f v; do
   assert_eq "$(place "$ROOT/$f")" "top=0 meta=$v dis=0" "(가) 값 그대로: $f = $v"
 done <<'EOF'
-plugins/plugin-audit/skills/plugin-audit/SKILL.md high
 plugins/project-init/skills/project-init/SKILL.md low
 plugins/quality-gates/skills/artifact-critique/SKILL.md variable
 plugins/quality-gates/skills/quality-pipeline/SKILL.md variable

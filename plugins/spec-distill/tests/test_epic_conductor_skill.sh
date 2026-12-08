@@ -20,6 +20,7 @@ assert_eq "$(fm "$SK" | grep -c '^cost_class:')" "0" "맨 위 cost_class 줄이 
 assert_eq "$(fm "$SK" | grep -c '^name: epic-conductor$')" "1" "name 이 디렉토리 이름과 같다"
 BODY="$(cat "$SK")"
 sec() { awk -v h="$1" '$0==h{f=1;next} f&&/^##/{exit} f' "$SK"; }
+# Ruling: 옛 문장 그대로 — 「로드맵의 레포」 을 다른 테스트가 물지 않는다
 for lit in 'conductor_ledger.py" roadmaps' '여럿이면 `AskUserQuestion`' '앞의 `@` 하나는 뗀다' \
            'cd "<root>" && git worktree list --porcelain' '그 경로를 품는 worktree(가장 깊은 것)' \
            '로드맵의 레포 상대경로는 어느 worktree 에서나 같다' '어느 worktree 안에도 없다'; do
@@ -29,7 +30,7 @@ assert_not_contains "$(sec '### 2. 로드맵 정하기')" '절대경로면 `root
 assert_contains "$(sec '### 2. 로드맵 정하기')" '둘째 칸이 `검사 불가 — <사유>` 인 줄은 셀 수 없었던 로드맵이니 그 사유를 함께 보인다' "로드맵 정하기: ledger roadmaps 줄의 검사 불가 칸을 읽는 법"
 assert_not_contains "$(sec '### 2. 로드맵 정하기')" '줄마다 `<경로><탭><끝나지 않은 에픽 수>` 다. 하나면' "로드맵 정하기: 검사 불가 칸 없이 하나면으로 잇던 옛 문장이 없다"
 S3="$(sec '### 3. 맞추기 명령')"
-for lit in 'conductor_sync.py" --roadmap "<로드맵>"' '세션 번호는 스스로 읽는다' '읽기 전용' '`--takeover`' '읽기만 (권장)' '넘겨받기 — 그 세션은 쓰기를 멈춘다' \
+for lit in 'conductor_sync.py" --roadmap "<로드맵>"' '세션 번호는 스스로 읽는다' '읽기 전용' '`--takeover`' '「읽기만」 을 권한다' '넘겨받기 — 그 세션은 쓰기를 멈춘다' \
            '`AskUserQuestion`' '옛 판이 쓴 PR 캐시 줄' '「옛 PR 캐시 다시 채우기」' '그 밖 모두' '기본 브랜치 확인 실패' '표지를 풀고'; do
   assert_contains "$S3" "$lit" "맞추기 명령 절: $lit"
 done
@@ -37,13 +38,15 @@ for lit in 'conductor_ledger.py" claim' 'conductor_ledger.py" takeover' 'state_p
   assert_not_contains "$S3" "$lit" "맞추기 명령 절: 옛 펜스 흔적이 없다 — $lit"
 done
 APP="$(sec '### 4. 규모 공시')"
+# Ruling: 옛 문장 그대로 — 「spec 리뷰는 라운드마다」 · 「구현 안」 을 다른 테스트가 물지 않는다
 for lit in '`규모 —` 줄' '남은 에픽' 'agent 약' '라운드마다 부르는 리뷰어 agent' 'qg 담당자' \
            'spec 리뷰는 라운드마다 리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지(사용자가 더 열 수 있다)' \
            '구현 안 agent 수는 task 수에 따라 — 상한 없음' \
-           '규모 줄을 보이고 5 로 간다 — 지출 승인을 묻지 않는다.'; do
+           '지출 승인을 묻지 않는다'; do
   assert_contains "$APP" "$lit" "규모 공시: $lit"
 done
 # 규모 줄의 꼴 낱말은 명령(conductor_sync.py)이 짓는다 — SKILL 이 적은 꼴이 명령의 것과 같다
+# Ruling: 옛 문장 그대로 — 「spec 리뷰는 라운드마다」 · 「구현 안」 을 다른 테스트가 물지 않는다
 for lit in '남은 에픽' 'agent 약' \
            'spec 리뷰는 라운드마다 리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지(사용자가 더 열 수 있다)' \
            '구현 안 agent 수는 task 수에 따라 — 상한 없음'; do
@@ -67,9 +70,9 @@ assert_eq "$(printf '%s\n' "$S5" | grep -c '^Read ')" "1" "AC1: 지휘 순환 �
 assert_eq "$(printf '%s\n' "$S5" | grep '^Read ')" 'Read ${CLAUDE_PLUGIN_ROOT}/references/conducting.md' "AC1: 그 Read 줄이 차례(conducting.md)다"
 assert_not_contains "$BODY" 'Read ${CLAUDE_PLUGIN_ROOT}/references/conductor-dispatch.md' "AC1: SKILL 에 conductor-dispatch.md 를 읽으라는 줄이 없다"
 assert_not_contains "$BODY" 'Read ${CLAUDE_PLUGIN_ROOT}/references/conductor-state-branch.md' "AC1: SKILL 에 conductor-state-branch.md 를 읽으라는 줄이 없다"
-assert_contains "$S5" '차례의 걸음 표대로 돈다 — 걸음에 들어설 때 그 걸음의 지시서를 읽는다' "AC1: 걸음에 들어설 때 지시서를 읽는다"
+assert_contains "$S5" '차례의 걸음 표대로 돈다 — 걸음에 들어설 때 그 걸음의 지시서를 읽는다' "AC1: 걸음에 들어설 때 지시서를 읽는다"  # Ruling: 옛 문장 그대로 — 「차례의 걸음 표대로 돈다 — 걸음에」 을 다른 테스트가 물지 않는다
 assert_contains "$S5" '차례와 지시서의 `<SD>`' "AC1: <SD> 는 차례와 지시서의 것"
-assert_contains "$BODY" '지휘의 걸음은 차례(`${CLAUDE_PLUGIN_ROOT}/references/conducting.md`)와 그 걸음 지시서가 담는다' "AC1: 31행이 차례와 걸음 지시서를 가리킨다"
+assert_contains "$BODY" '지휘의 걸음은 차례(`${CLAUDE_PLUGIN_ROOT}/references/conducting.md`)와 그 걸음 지시서가 담는다' "AC1: 31행이 차례와 걸음 지시서를 가리킨다"  # Ruling: 옛 문장 그대로 — 「지휘의 걸음은」 을 다른 테스트가 물지 않는다
 assert_not_contains "$BODY" '지휘의 걸음은 두 reference 가 담는다' "AC1: 옛 두 reference 문장이 없다"
 # [plan-mandated] AC13 — 진입 단계의 정상 길 셸 호출: 1.5 하나 · 2 의 하나(둘 중 하나) · 맞추기 명령 하나
 ENTRY_FENCES='import sys
@@ -90,10 +93,18 @@ assert_contains "$BODY" '손 절차 파일은 지휘자를 부르지 않고 진�
 assert_contains "$BODY" 'subagent_type: "spec-distill:integration-reviewer"' "통합 리뷰어 dispatch 자리"
 assert_contains "$(sec '### 7. 옮김 대조')" 'subagent_type: "spec-distill:relay-checker"' "옮김 대조 dispatch 자리"
 for s in '### 6. 통합 리뷰어' '### 7. 옮김 대조'; do
-  assert_contains "$(sec "$s")" '`repo_defaults.py get review_model --roadmap <로드맵>`' "$s: 모델 칸은 해결자 get review_model 의 값"
-  assert_contains "$(sec "$s")" '3(설정을 읽지 못함)이면 그 사유 줄을 보이고' "$s: 해결자 rc 3 이면 사유 줄을 보인다"
+  # 모델 칸은 아래 펜스가 등급 모듈로 정한다 — 해결자 값을 쓰던 옛 산문(get 명령 · 「세션 모델로 가며」)이 남지 않는다.
+  # 양성 짝: 펜스의 두 칸 자리표와 설정을 읽지 못했을 때의 줄(펜스 꼴 전체는 shared/tests/test_model_tier_sites.sh 가 잰다).
+  assert_not_contains "$(sec "$s")" 'repo_defaults.py get' "$s: 해결자 get 으로 모델 칸을 주는 옛 산문이 없다"
+  assert_not_contains "$(sec "$s")" '세션 모델로 가며' "$s: 칸을 빼 세션 모델로 간다는 옛 산문이 없다"
+  assert_contains "$(sec "$s")" 'model: "<tier_line 의 첫 낱말>",' "$s: model 칸은 등급 모듈의 첫 낱말"
+  assert_contains "$(sec "$s")" '설정을 읽지 못했으면 두 칸을 뺀다' "$s: 설정을 읽지 못하면 두 칸을 뺀다"
 done
-assert_not_contains "$BODY$(cd_all)" '로드맵 frontmatter `review_model`' "리뷰 모델을 로드맵 머리말에서만 읽는 옛 문구가 없다"
+# 6 · 7 절 펜스는 등급 모듈의 센 등급을 묻는다. 지휘 skill · 지휘 문서에 옛 키 이름이 없다는 확인은
+# test_model_routing_docs.py 의 ReviewModelGone.test_absent_everywhere 가 한다.
+for s in '### 6. 통합 리뷰어' '### 7. 옮김 대조'; do
+  assert_contains "$(sec "$s")" 'tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)"' "$s: 펜스가 등급 모듈의 센 등급을 묻는다"
+done
 RC="$ROOT/plugins/spec-distill/agents/relay-checker.md"
 assert_eq "$(fm "$RC" | grep -E '^tools:' )" "tools: Read, Grep, Glob" "relay-checker tools 는 Read, Grep, Glob 뿐"
 assert_eq "$(fm "$RC" | grep -cE '^(disallowedTools|allowed-tools|allowedTools):' || true)" "0" "relay-checker 에 거부 목록 · 오기 필드가 없다"
@@ -103,21 +114,24 @@ done
 assert_eq "$(fm "$RC" | grep -c 'tag: relay_files$')" "1" "relay-checker 입력 칸 relay_files"
 for lit in '「문장 권장이 라벨 꼬리로 옮겨짐」' '「지휘자가 만든 질문의 라벨에 (권장)」' '라벨이 아니라 문장으로 냈는데 띄운 질문의 라벨에 「(권장)」 꼬리가 붙었으면 어긋남이다' \
            '선택지(라벨이든 설명이든)에 「(권장)」 이 있으면 어긋남이다' 'skill 이 붙인 자리에만, 그 자리에 그대로 있는가' '지휘자 권장은 선택지 밖 의견 줄에만 쓴다' \
-           '돌려줄 값이 글자 그대로 같은가' '하위에게 돌려보낸 글에 글자 그대로 있는가'; do
+           '돌려줄 값이 글자 그대로 같은가' '하위에게 돌려보낸 글에 글자 그대로 있는가' \
+           '꼬리를 뗀 라벨' '출처 없는 꼬리' '꼬리를 더해도 되는 두 경우' '둘 중 하나일 때만 일치' '꼬리는 일치이고'; do
   assert_not_contains "$(cat "$RC")" "$lit" "옮김 대조: 옛 문장 없음 — $lit"
 done
-for lit in '3. 라벨 — 끝의 「(권장)」 · 「(Recommended)」 꼬리를 뗀 라벨(돌려줄 값)이 글자 그대로 같은가.' \
-           '원문이 붙인 꼬리가 띄운 질문에 그대로 있는가 — 빠졌으면 어긋남이다(「원문 꼬리 빠짐」)' \
-           '원문에 없던 꼬리는 둘 중 하나일 때만 일치다: 원문이 문장으로 낸 권장이 가리킨 선택지이거나, 「지휘자 의견:」 줄이 그 선택지를 지휘자 권장으로 밝히고 이유를 단 경우.' \
-           '그 밖의 꼬리는 어긋남이다 — 「출처 없는 꼬리」 라고 적는다.' \
-           '지휘자 의견이 선택지 설명 안으로 들어갔으면 어긋남이다(「지휘자 의견:」 은 선택지 밖 한 줄이다).' \
-           '5. 사용자 답 — 하위에게 돌려보낸 글에 꼬리를 뗀 원문 라벨 글자 그대로 있는가.' \
-           '그 질문은 정본 규칙을 따르므로 라벨의 「(권장)」 꼬리는 일치이고, 지휘자 의견이 선택지 설명 안에 들어간 것만 어긋남이다.' \
-           '표시 없이 원문에 없는 선택지가 띄운 질문에 있어도 어긋남이다(원문에 없는 꼬리는 4 대로 본다)' \
-           'compares choices (count · order · labels with the 「(권장)」 tail stripped · where each 「(권장)」 tail came from)' \
+for lit in '3. 라벨 — 라벨이 글자 그대로 같은가 — 원문이 라벨에 붙인 추천 표시도 라벨의 일부다. 빠졌거나 원문에 없던 표시가 붙었으면 어긋남이다.' \
+           '4. 지휘자 의견이 선택지 설명 안으로 들어갔으면 어긋남이다(「지휘자 의견:」 은 선택지 밖 한 줄이다).' \
+           '5. 사용자 답 — 하위에게 돌려보낸 글에 원문 라벨 글자 그대로 있는가.' \
+           '지휘자 의견이 선택지 설명 안에 들어간 것만 어긋남이다.' \
+           '표시 없이 원문에 없는 선택지가 띄운 질문에 있어도 어긋남이다(원문에 없는 표시가 라벨에 붙은 것은 3 대로 본다)' \
+           'compares choices (count · order · labels verbatim, recommendation marks included)' \
            '2. 순서 — 같은 차례인가.' '1. 선택지 수 — skill 원문과 띄운 질문의 선택지 수가 같은가.' \
            '근거 없는 「지휘자가 만든 질문」 표시'; do
   assert_contains "$(cat "$RC")" "$lit" "옮김 대조(양): $lit"
+done
+for line in '3. 라벨 — 라벨이 글자 그대로 같은가 — 원문이 라벨에 붙인 추천 표시도 라벨의 일부다. 빠졌거나 원문에 없던 표시가 붙었으면 어긋남이다.' \
+            '4. 지휘자 의견이 선택지 설명 안으로 들어갔으면 어긋남이다(「지휘자 의견:」 은 선택지 밖 한 줄이다).' \
+            '5. 사용자 답 — 하위에게 돌려보낸 글에 원문 라벨 글자 그대로 있는가.'; do
+  grep -qxF -- "$line" "$RC" && ok "옮김 대조(줄 전체): $line" || no "옮김 대조 줄이 그대로가 아니다: $line"
 done
 assert_not_contains "$(cat "$RC")" '지휘자 것이라고 밝혀 두었는지' "AC9: 옛 문장 없음"
 assert_not_contains "$BODY" '다른 세션을 열어' "다른 세션을 열라는 말이 없다"
@@ -229,7 +243,7 @@ print(t.replace(sys.argv[1], sys.argv[2], 1))' "$from" "$to" < "$SK" | python3 -
   [ "$applied" = "1" ] && [ -n "$got" ] && [ "$got" != "ok" ] && ok "양성 대조: 「${from}」 를 바꾸면 갈래 락이 잡는다" || no "양성 대조: 「${from}」 를 바꿔도 갈래 락이 통과한다"
 done
 assert_not_contains "$S3" '옛 시작 승인' "3절: 옛 시작 승인 언급이 없다"
-# [fix 1] 5 는 두 뜻이다 — 멈춤 줄의 구간으로 가른다 · 읽기 전용 길은 지도 펜스를 돈다 · 새 세션을 열라고 하지 않는다
+# 5 는 두 뜻이다 — 멈춤 줄의 구간으로 가른다 · 읽기 전용 길은 지도 펜스를 돈다 · 새 세션을 열라고 하지 않는다
 for lit in '`멈춤 — 표지:`' '`멈춤 — 기본 브랜치:`' 'control_plane.py" show --tasks "<로드맵>"' '새 세션을 열라고 하지 않는다' '`8 × 남은 에픽 수`'; do
   assert_contains "$(sec '### 3. 맞추기 명령')$(sec '### 4. 규모 공시')" "$lit" "맞추기 명령 절: $lit"
 done
@@ -238,22 +252,23 @@ assert_eq "$(printf '%s\n' "$MAPFENCE" | grep -c .)" "1" "3절: 읽기 전용 �
 assert_not_contains "$MAPFENCE" 'conductor_ledger.py' "3절: 지도 펜스는 기계 상태를 쓰지 않는다(읽기 전용)"
 assert_contains "$(sec '### 5. 지휘 순환')" '걸음 1 의 맞추기 명령은 진입 3 에서 돌았다' "5절: 진입의 맞추기가 걸음 1 의 맞추기다(다시 돌리지 않는다)"
 assert_not_contains "$(cd_all)" '옛 시작 승인이 지워진다' "conducting: 옛 시작 승인 괄호가 없다"
-assert_contains "$(cd_all)" '다시 채운 뒤 `ledger release` → `ledger claim` 으로 표지를 다시 잡는다' "conducting 걸음 1: 다시 채운 뒤 표지를 풀었다 다시 잡는다"
+assert_contains "$(cd_all)" '다시 채운 뒤 `ledger release` → `ledger claim` 으로 표지를 다시 잡는다' "conducting 걸음 1: 다시 채운 뒤 표지를 풀었다 다시 잡는다"  # Ruling: 옛 문장 그대로 — 「으로 표지를 다시 잡는다」 을 다른 테스트가 물지 않는다
 assert_contains "$(cat "$AG")" '내는 형식은 아래 `## 내는 것`' "agent: 출력 형식은 내는 것 절"
 CM="$ROOT/CLAUDE.md"
 assert_eq "$(grep -c '이름 붙인 예외' "$CM")" "0" "CLAUDE.md: 이름 붙인 예외가 없다 — 물을 게이트가 없어 예외가 할 일이 없다"
 others="$(grep -l '이름 붙인 예외' "$ROOT"/plugins/*/skills/*/SKILL.md || true)"
 assert_eq "$others" "" "예외를 주장하는 skill 이 없다(epic-conductor 포함)"
-# 지휘자 수리 2 — 보이기: 지휘자 질문과 brainstorming 대화의 모양을 나눈다 · 에픽 이름은 질문 문장 앞머리
+# 보이기: 지휘자 질문과 brainstorming 대화의 모양을 나눈다 · 에픽 이름은 질문 문장 앞머리
 SHOW="$(awk '$0=="## 보이기"{f=1;next} f&&/^## /{exit} f' "$SK")"
+# Ruling: 옛 문장 그대로 — 「을 따른다」 · 「첫 줄 상태」 · 「따로 된 메시지로 보인다」 을 다른 테스트가 물지 않는다
 for lit in '질문 문장 앞머리에 에픽 이름을 쓴다' 'brainstorming 대화는 brainstorming 이 정한 메시지 모양(첫 메시지 · 열린 문장 질문 하나 · 되비춤)을 따른다' \
            '위 규칙의 순서(첫 줄 상태 · 끝 할 일)를 붙이지 않고 낱말 규칙만 지키며' '그 메시지에 얹지 않고 따로 된 메시지로 보인다' '「계획 담당자」 · 「구현 담당자」'; do
   assert_contains "$SHOW" "$lit" "보이기: $lit"
 done
-assert_contains "$SHOW" '같은 턴에 원천(하니스 agent 목록 · 상태 계산 · 실행 원장)을 다시 조회하고 「HH:MM 기준」 을 붙인다' "보이기: 진행 상황은 원천에서 다시 세고 기준 시각을 붙인다(지휘자 수리 2)"
+assert_contains "$SHOW" '같은 턴에 원천(하니스 agent 목록 · 상태 계산 · 실행 원장)을 다시 조회하고 「HH:MM 기준」 을 붙인다' "보이기: 진행 상황은 원천에서 다시 세고 기준 시각을 붙인다"  # Ruling: 옛 문장 그대로 — 「같은 턴에 원천(하니스 agent 목록」 을 다른 테스트가 물지 않는다
 assert_not_contains "$SHOW" '질문마다 첫 줄에 에픽 이름' "보이기: 에픽 이름을 따로 된 첫 줄로 쓰던 옛 문장이 없다(양성 짝: 질문 문장 앞머리)"
 SKILL="$ROOT/plugins/spec-distill/skills/epic-conductor/SKILL.md"
-assert_contains "$(sed -n '1,8p' "$SKILL")" '따로 띄운 담당자 세션(herdr-core 가 없으면 하위 agent)' "설명: 계획 · 구현은 담당자 세션으로"
+assert_contains "$(sed -n '1,8p' "$SKILL")" '따로 띄운 담당자 세션(herdr-core 가 없으면 하위 agent)' "설명: 계획 · 구현은 담당자 세션으로"  # Ruling: 옛 문장 그대로 — 「따로 띄운」 을 다른 테스트가 물지 않는다
 assert_not_contains "$(sed -n '1,8p' "$SKILL")" '계획 · 구현 · 머지 전 확인은 하위 agent 와 스크립트로' "설명: 옛 줄 없음"
 assert_contains "$SHOW" 'hc 로 띄운 담당자 세션이 있으면 `hc ls` 의 내 자식도 원천으로 함께 센다' "보이기: 세션 담당자의 원천"
 finish

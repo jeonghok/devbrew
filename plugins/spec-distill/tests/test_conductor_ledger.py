@@ -326,6 +326,20 @@ class Roadmaps(Repo):
         self.assertEqual(rc, 0, out)
         return dict(l.split("\t") for l in out.strip().splitlines())
 
+    def cli_err(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = L.main(["--root", str(self.w), *args])
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_role_folder_roadmap_is_noted_on_stderr_only(self):   # b14 · Review Focus 4
+        rc0, out0, err0 = self.cli_err("roadmaps")
+        self.assertNotIn("역할 이름 폴더", err0)
+        self.put({"plan/roadmaps/leader/roadmap.md": roadmap(BLOCK)})
+        rc1, out1, err1 = self.cli_err("roadmaps")
+        self.assertEqual((rc1, out1), (rc0, out0))   # 표준 출력 · 종료 코드는 그 파일이 없을 때와 같다
+        self.assertIn("알림: 역할 이름 폴더(leader)의 로드맵은 목록에 싣지 않는다", err1)
+
     def assertUnchecked(self, row, why=None):
         """검사 불가 줄의 둘째 칸 = 「검사 불가 — <사유>」, 사유는 비지 않는다(why 를 주면 그 사유 그대로)."""
         self.assertIsNotNone(row)
@@ -885,6 +899,55 @@ class LiveAgent(Repo):
         self.assertNotIn("agent 없음", p.stdout)
 
 
+class RemoteRows(Repo):   # E3 계획 2 AC10 · AC14 — 경로 칸이 `<서버>:<경로>` 인 줄(설계 §2.4)
+    FAR = "srv1:/home/u/r/wt/a1"
+    add_wt = Resources.add_wt
+
+    def test_remote_rows_are_added_and_dropped(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        rc, out = self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원",
+                           "--cells", "worktree · %s · A1 · 계획 · t" % self.FAR)
+        self.assertEqual(rc, 0, out)
+        rc, out = self.cli("add", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
+                           "--cells", "plan-a1 · A1 · 계획 · %s · t" % self.FAR)
+        self.assertEqual(rc, 0, out)
+        m = L.load(self.w, RM)
+        self.assertEqual([r["경로"] for r in m["자원"]], [self.FAR])
+        self.assertEqual([r["worktree"] for r in m["살아 있는 agent"]], [self.FAR])
+        self.assertIn(self.FAR, self.cli("resources", "--roadmap", RM)[1])
+        self.assertEqual(self.cli("live-agent", "--roadmap", RM, "--epic", "A1", "--work", "계획")[0], 0)
+        self.assertEqual(self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "자원",
+                                  "--where", "경로=" + self.FAR)[0], 0)
+        self.assertEqual(self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
+                                  "--where", "이름=plan-a1")[0], 0)
+        m = L.load(self.w, RM)
+        self.assertEqual((m["자원"], m["살아 있는 agent"]), ([], []))
+
+    def test_cleanup_never_touches_this_machine_for_a_remote_row(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        p = self.add_wt("wt-far", "feature/a1")   # 이 기계의 진짜 worktree — 원격 줄의 경로 부분과 같은 글자
+        far = "srv1:%s" % p
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원",
+                 "--cells", "worktree · %s · A1 · 계획 · t" % far)
+        for extra in ((), ("--roadmap", RM)):
+            rc, out = self.cli("cleanup-check", *extra, "--path", far)
+            self.assertEqual(rc, 2, out)
+            self.assertIn("worktree 가 아니다", out)
+            self.assertNotIn("지워도 된다", out)
+        rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", far)
+        self.assertEqual(rc, 2, out)
+        self.assertTrue(p.is_dir())
+        self.assertIn(str(p.resolve()), sh(self.w, "worktree", "list", "--porcelain"))
+        self.assertEqual([r["경로"] for r in L.load(self.w, RM)["자원"]], [far])   # 줄은 drop 이 뺀다
+        # 양성 대조 — 같은 worktree 를 이 기계의 경로로 주면 지운다(위 단언이 「아무것도 안 지우는 명령」 을 잰 것이 아니다)
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원",
+                 "--cells", "worktree · %s · A1 · 계획 · t" % p)
+        rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(p.exists())
+        self.assertEqual([r["경로"] for r in L.load(self.w, RM)["자원"]], [far])   # 원격 줄은 이 기계의 같은 경로 worktree 를 거둬도 남는다
+
+
 class Audit(unittest.TestCase):
     def test_handoff_section_and_after_review(self):
         body = ("## 요약\n\n가\n\n## 통합 리뷰 인계\n\n- 이 PR 이 고침: x\n- R3 이 고침: y\n\n## 기타\n\n"
@@ -1179,6 +1242,34 @@ class PrRefresh(Repo):
 
     def rows(self):
         return cs.load(L.mpath(self.w, RM), RM)["PR"]
+
+    def test_pr_commands_carry_exit_3_reason(self):   # b1 1g — 상태 보고 3 의 사유를 pr-* 출력에 싣는다
+        from unittest import mock
+        notice = "[spec-distill] 알림: 상태 보고가 검사 불가(3)로 끝났다 — 번호 대조 검사 불가 — x · 형식 오류 y"
+        block = {"id": "A1", "kind": "bundle", "stage": "준비", "branch": "feature/a1", "branches": ["feature/a1"],
+                 "branch_states": []}
+        three = {"exit": 3, "blocks": [block], "unknown_reasons": ["번호 대조 검사 불가 — x"], "format_errors": ["형식 오류 y"]}
+        self.assertEqual(L.status_notice(three), [notice.split("알림: ", 1)[1]])
+        self.assertEqual(L.status_notice(dict(three, exit=0)), [])
+        self.assertEqual(L.status_notice({"exit": 3, "blocks": [block]}), ["상태 보고가 검사 불가(3)로 끝났다 — 이유 없음"])
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        self.answers["feature/a1"] = []
+        self.views[7] = gh_pr(7, "OPEN", OID1, False)
+        with mock.patch.object(L, "_status", return_value=three):
+            rc, out = self.refresh("--epic", "A1")
+            self.assertIn(notice, out)
+        with mock.patch.object(L, "_status", return_value=three), mock.patch.object(L, "_gh"), \
+                mock.patch.object(L, "_prs", return_value=[]):
+            rc, out = self.cli("pr-handoffs", "--roadmap", RM, "--epic", "A1")
+            self.assertIn(notice, out)
+        self.gh_origin()
+        with mock.patch.object(L, "_status", return_value=three), mock.patch.object(L.gh_repo, "pr_view", lambda c, n: gh_pr(n, "OPEN", OID1, False)):
+            rc, out = self.cli("pr-record", "--roadmap", RM, "--session", SID, "--epic", "A1", "--pr", "7")
+            self.assertIn(notice, out)
+        with mock.patch.object(L, "_status", return_value=dict(three, exit=0)):   # 종료 코드 0 인 보고에서는 그 줄이 없다
+            rc, out = self.refresh("--epic", "A1")
+            self.assertEqual(rc, 0, out)
+            self.assertNotIn("상태 보고가 검사 불가(3)", out)
 
     def test_all_prs_with_same_head_name_become_rows(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
@@ -2454,14 +2545,17 @@ class TeamRecords(Repo):   # R1 AC16
         self.assertEqual(notes.read_text(encoding="utf-8"), "---\ntype: note\n---\n\n## 지휘 기록\n\n- 메모 한 줄\n")
         self.assertTrue(out.startswith("적었다(커밋은 지휘자가) — %s: - 메모 한 줄" % notes), out)
 
-    def test_job_shaped_path_without_a_roadmap_file_is_old_format(self):   # 로드맵 파일이 없으면 team 인지 모른다
+    def test_team_job_path_without_roadmap_stops(self):   # 로드맵 파일이 없으면 team 인지 모르지만 설계문서에 쓰지도 않는다 — 옛 형식 로드맵(RM)만 있는 레포에서도 같다
         intent, design = team_tree(self)
         (self.w / str(intent.parent.parent.parent / TL.ROADMAP_FILE)).unlink()
-        before = intent.read_bytes()
+        self.assertTrue((self.w / RM).is_file())   # 양성 대조 — 옛 형식 로드맵은 있다
+        design.write_text("# 설계\n", encoding="utf-8")
+        before, before_intent = design.read_bytes(), intent.read_bytes()
         rc, out = self.cli("record", "--spec", str(design), "--line", "- 메모 한 줄")
-        self.assertEqual(rc, 0, out)
-        self.assertTrue(out.startswith("적었다(커밋은 지휘자가) — "), out)
-        self.assertEqual(intent.read_bytes(), before)
+        self.assertEqual(rc, 3, out)
+        self.assertIn("team 과제 폴더 꼴의 경로인데 그 팀의 로드맵", out)
+        self.assertEqual(design.read_bytes(), before)
+        self.assertEqual(intent.read_bytes(), before_intent)
 
     def test_intent_without_decision_section_is_uncheckable(self):
         intent, design = team_tree(self)
@@ -2571,6 +2665,18 @@ class UncountedBlock(Repo):   # Q18 — 「브랜치 없음」 과 「브랜치�
         self.assertIn("A2 의 단계를 세지 못해 브랜치를 읽지 못했다", out)
         self.assertEqual(self.calls, [])
         self.assertEqual(cs.load(L.mpath(self.w, RM), RM)["PR"], [])   # PR 캐시에 줄이 생기지 않았다
+
+    def test_reset_with_uncounted_blocks_keeps_cache(self):   # 비우지 않음이 정답인 관문 — gh 도 update 도 부르기 전에 멈춘다
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        L.update(self.w, RM, SID, lambda d: d["PR"].append(cs.no_pr_row("feature/a1", "2026-10-01 10:00", SID)))
+        before = L.mpath(self.w, RM).read_bytes()
+        rc, out = self.gh("pr-refresh", "--roadmap", RM, "--session", SID, "--reset")
+        self.assertEqual(rc, 3, out)
+        self.assertIn("세지 못한 블록이 있어 PR 캐시를 비우지 않았다", out)
+        self.assertIn(self.STOP_A1, out)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(L.mpath(self.w, RM).read_bytes(), before)   # 캐시 줄이 그대로
+        self.assertEqual([r["브랜치"] for r in cs.load(L.mpath(self.w, RM), RM)["PR"]], ["feature/a1"])
 
     def test_refresh_epic_stops_before_gh(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)

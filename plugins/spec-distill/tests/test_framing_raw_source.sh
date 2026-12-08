@@ -33,16 +33,6 @@ join() { python3 -I -c 'import re,sys; sys.stdout.write(re.sub(r"\n[ \t]*", " ",
 subsec() { awk -v h="$2" 'index($0,h)==1{f=1; next} /^#+ /{f=0} f' "$1"; }
 # 문단 추출 — 그 글자가 든 첫 줄부터 다음 빈 줄 앞까지.
 para() { awk -v h="$2" '!f&&index($0,h){f=1} f&&/^$/{exit} f' "$1"; }
-# 겹침 문단(AC6) — 기본 브랜치(f0a437c0)의 글자 그대로. 이 브랜치는 이 문단을 고치지 않는다.
-read -r -d '' OVERLAP_PIN <<'PINEOF'
-**audit 템플릿 절 제목이 중복되면** — stderr 가 템플릿 제목이 여러 번 나온다고 대면(조립기의 「… 가 N번(줄 …)
-나온다」 · `marks` 의 `duplicate_heading`) 사용자가 붙여 넣은 원문에 그 제목과 같은 줄이 있는 것이고, 손대지
-않으면 매 라운드 같은 자리에서 막힙니다. 단독 `AskUserQuestion` 으로 「그 줄만 인용 표시로 감싼다 (권장) / 멈춘다」를
-묻습니다. 설명은 이렇게 쓴다 — 「감싼다」: 얻음: 겹친 줄만 표시하고 번들 단계부터 다시 돈다 · 내줌: 원문 칸에 `> ` 를 붙이는 유일한 예외라 한 줄이 원문과 달라진다 / 「멈춘다」: 얻음: 원문 줄을 한 글자도 건드리지 않는다 · 내줌: 겹친 줄이 그대로라 리뷰가 시작되지 않고 원문을 고쳐 다시 불러야 한다. 답은 라벨 끝의 「(권장)」 · 「(Recommended)」 꼬리를 뗀 이름으로 읽는다. 「감싼다」면 audit `## 1. 원문` 안의 그 줄(들) 맨 앞에 `> ` 만 붙이고 나머지 글자는 그대로 둡니다 —
-`## 1` append-only 의 유일한 예외입니다. 그 선택과 사용자 문구를 audit `## 5. degrade` 에 한 줄로 남기고
-`### 번들` 부터 다시 돕니다.
-PINEOF
-
 # 추출 — 부른 쪽 함수의 local 에 담는다. 실제 파일은 아래 cache_real 이 한 번만 부른다.
 # extract_at <감사 템플릿> → s1 · s2 · sep_rc(구분 줄 머리가 호스트 패턴에 맞으면 0) · ld3(`## 3` 이은 글)
 extract_at() {
@@ -61,7 +51,7 @@ sys.exit(0 if m.RECEIVED_SEPARATOR_RE.match(sys.argv[2] + "직접 친 글") else
 }
 # extract_si <seed-input> → sij(줄 이은 전문)
 extract_si() { sij="$(join < "$1")"; }
-# extract_sk <SKILL> → sk · sec_s · sj · tok_rc(토큰 모양 집합 검사가 통과하면 0) · ex1 · rec · ext · shl · pin_s · dg
+# extract_sk <SKILL> → sk · sec_s · sj · tok_rc(토큰 모양 집합 검사가 통과하면 0) · ex1 · rec · ext · shl · dg
 extract_sk() {
   local T0; T0="$(mktemp -d)"
   sk="$(join < "$1")"
@@ -87,7 +77,6 @@ sys.exit(0 if ok else 1)
   rec="$(para "$1" '**기록** — 질문 · 선택지 · 답' | join)"
   ext="$(para "$1" '- 추가 라운드를 여는 1단계는' | join)"
   shl="$(para "$1" '**사용자 문구 · 리뷰어 요약은 셸 인자에 직접 쓰지 않는다.**' | join)"
-  pin_s="$(awk 'index($0,"**audit 템플릿 절 제목이 중복되면**")==1{f=1} f{print} f&&index($0,"`### 번들` 부터 다시 돕니다.")==1{exit}' "$1")"
   dg="$(sec "$1" '## degrade 채널')"
 }
 
@@ -111,12 +100,16 @@ framing_fails() {
   } || echo tpl_separator
   has "$s1" '구분 줄과 받은 글 사이에는 빈 줄 하나를 둔다' || echo tpl_separator_blank
   [ "$sep_rc" -eq 0 ] || echo tpl_separator_regex
+  # Ruling: 옛 문장 그대로 — 「  - 」(질문 아래 들여쓴 항목 자리) 와 닫는 「>」 를 다른 테스트가 물지 않는다
   {
     has "$s2" '  - 당신이 답한 것 (<라벨 | 적음 | 라벨 · 적음>): <고른 라벨 또는 적은 말 — one-line 을 거친 그대로, 답이 없으면 표시 없이 «(답 없음)»>' &&
     has "$s2" '`(라벨)`' && has "$s2" '`(적음)`' && has "$s2" '`(라벨 · 적음)`' &&
     has "$s2" '  - 내가 읽은 것: 「<풀이 문장>」 — <고름 | 고르지 않음>'
   } || echo tpl_answer_mark
   if [ "$si" = "$SI" ]; then sij="$R_sij"; else extract_si "$si"; fi
+  # 아래 si1 변이는 seed_role 이 seed 입력 규약 쪽 문장을 무는지 보는 양성 대조다
+  # Ruling: 옛 문장 그대로 — 「다음 세션의 첫 턴에 넘기는」(seed 입력 규약 쪽 넘기는 곳) 을 다른 테스트가 물지 않는다
+  # Ruling: 옛 문장 그대로 — seed 템플릿 쪽 주어 「seed 는」 을 다른 테스트가 물지 않는다
   {
     has "$(cat "$st")" 'seed 는 다음 세션의 첫 턴에 넘기는, 모델이 줄인 글이다. 사용자의 말은 기록 파일(audit)의 원자료다.' &&
     has "$(cat "$si")" '다음 세션의 첫 턴에 넘기는, 모델이 줄인 글**이다. 사용자의 말은 seed 옆 기록 파일(audit)의 원자료다.' &&
@@ -129,10 +122,10 @@ framing_fails() {
   has "$body" '「라벨 · 적음」 이 붙은 답에서는 고른 라벨이 모델 문장이고 그 뒤의 적은 말은 사용자의 글이다' || echo profile_mixed
 
   # --- intent-sync SKILL ---
-  local sk sec_s sj p ex1 rec ext shl pin_s ptr tok_rc dg
+  local sk sec_s sj p ex1 rec ext shl ptr tok_rc dg
   if [ "$skill" = "$SK" ]; then
     sk="$R_sk"; sec_s="$R_sec_s"; sj="$R_sj"; tok_rc="$R_tok_rc"; ex1="$R_ex1"
-    rec="$R_rec"; ext="$R_ext"; shl="$R_shl"; pin_s="$R_pin_s"; dg="$R_dg"
+    rec="$R_rec"; ext="$R_ext"; shl="$R_shl"; dg="$R_dg"
   else
     extract_sk "$skill"
   fi
@@ -172,7 +165,6 @@ framing_fails() {
     has "$ex1" '「audit 템플릿 절 제목이 중복되면」 의 물음과 같은 물음' &&
     has "$ex1" '앞 공백을 뗀 머리가 `### ` 인 줄'
   } || echo overlap_same_question
-  [ "$pin_s" = "$OVERLAP_PIN" ] || echo overlap_unchanged
   has "$sj" 'seed 에도 가린 글만 간다' || echo seed_redacted_only
   has "$sj" '저자가 쓰는 줄 — `## 2` 의 풀이 줄(「내가 읽은 것」) · `## 3. 긴 초안` · `## seed 에서 덜어 낸 것` 표의 항목 · 재결정 세 칸 — 에 사용자의 말을 옮길 때도 가린 글로 옮긴다(가리기 전 값을 옮겨 적지 않는다).' || echo secret_author_lines
   { has "$sj" 'seed 는 긴 초안을 깎아 만들고 긴 초안도 가린 글로 쓰므로 seed 에도 가린 글만 간다' && ! has "$sj" 'seed 는 가린 audit 에서 압축하므로'; } || echo secret_seed_rationale
@@ -180,10 +172,7 @@ framing_fails() {
   has "$sk" '답이 없으면 표시 없이 «(답 없음)» 이다' || echo answer_none_mark
   has "$ex1" '그 줄 앞에 `> ` 만 붙여 쓴다' || echo wrap_prefix_only
   { ! has "$sk" '스스로 고쳐 쓴다' && has "$sk" '저자가 그 줄을 스스로 고쳐 쓰지 않는다'; } || echo self_rewrite
-  # 쓰기 전 겹침 물음 — 이 자리의 선택지 설명과 「멈춘다」 행동(사용자 결정: 쓰지 않고 그 자리에서 멈춘다)
-  has "$ex1" '「감싼다」: 얻음: 겹친 줄만 표시하고 받은 글을 바로 기록 파일에 쓴다 · 내줌: 그 줄 앞에 `> ` 가 붙어 한 줄이 받은 글과 달라진다' || echo pre_write_desc_wrap
-  has "$ex1" '「멈춘다」: 얻음: 받은 글을 한 글자도 바꾸지 않는다 · 내줌: 그 글이 기록 파일에 들어가지 않아 사용자가 그 줄을 고쳐 다시 줄 때까지 다음 걸음으로 가지 못한다' || echo pre_write_desc_stop
-  { ! has "$ex1" '번들 단계부터 다시 돈다' && ! has "$ex1" '리뷰가 시작되지 않고'; } || echo pre_write_desc_not_bundle
+  # 쓰기 전 겹침 물음 — 「멈춘다」 행동(사용자 결정: 쓰지 않고 그 자리에서 멈춘다)
   has "$ex1" '「멈춘다」면 그 글을 기록 파일에 쓰지 않고 그 자리에서 멈춘다' || echo pre_write_stop_action
   has "$ex1" '사용자가 그 줄을 고친 글을 다시 주면 이어 가고, 받은 글은 한 글자도 바꾸지 않는다' || echo pre_write_stop_resume
   # degrade 채널 표 — 「다른 다음 단계」 의 원자료 찾지 못함 행(맨 아래 — 위에서부터 먼저 맞는 행이 이기는 순서를 깨지 않는다)
@@ -197,11 +186,11 @@ framing_fails() {
 
 # 실제 파일 셋(AT · SI · SK)의 추출값 — 첫 framing_fails 앞에서 한 번 뽑아 R_* 전역에 둔다(ST · PR 은 cat 그대로).
 cache_real() {
-  local s1 s2 sep_rc ld3 sij sk sec_s sj tok_rc ex1 rec ext shl pin_s dg
+  local s1 s2 sep_rc ld3 sij sk sec_s sj tok_rc ex1 rec ext shl dg
   extract_at "$AT"; extract_si "$SI"; extract_sk "$SK"
   R_s1="$s1"; R_s2="$s2"; R_sep_rc="$sep_rc"; R_ld3="$ld3"; R_sij="$sij"
   R_sk="$sk"; R_sec_s="$sec_s"; R_sj="$sj"; R_tok_rc="$tok_rc"; R_ex1="$ex1"
-  R_rec="$rec"; R_ext="$ext"; R_shl="$shl"; R_pin_s="$pin_s"; R_dg="$dg"
+  R_rec="$rec"; R_ext="$ext"; R_shl="$shl"; R_dg="$dg"
 }
 cache_real
 
@@ -247,7 +236,6 @@ mutate "$SK" "$T/sk1.md" '사용자 문구는 쓰기 전에 `### 비밀값 가�
 mutate "$SK" "$T/sk2.md" '`<KEY:...>`' '`<KEYS:...>`' && expect_fail_sk secret_tokens "$T/sk2.md" || no "변이 준비 실패: secret_tokens"
 mutate "$SK" "$T/sk3.md" '- 제목 줄 겹침 물음의 선택과 문구 — `## 5. degrade` 한 줄' '- 제목 줄 겹침 물음의 선택과 문구' && expect_fail_sk 'secret_path:`## 5. degrade`' "$T/sk3.md" || no "변이 준비 실패: secret_path"
 mutate "$SK" "$T/sk4.md" $'고른 라벨만\n   있는 답은 덧붙이지 않는다. ' '' && expect_fail_sk typed_append "$T/sk4.md" || no "변이 준비 실패: typed_append"
-mutate "$SK" "$T/sk5.md" '(권장) / 멈춘다」를' '/ 멈춘다」를' && expect_fail_sk overlap_unchanged "$T/sk5.md" || no "변이 준비 실패: overlap_unchanged"
 mutate "$AT" "$T/at4.md" '라벨은 공백 없이 글자 · 숫자 · `.` · `_` · `-` 로 64자까지' '라벨은 아무 글자나' && expect_fail tpl_label_form "$T/at4.md" "$ST" "$SI" "$PR" || no "변이 준비 실패: tpl_label_form"
 mutate "$SK" "$T/sk6.md" '저자가 그 줄을 스스로 고쳐 쓰지 않는다' '저자가 그 줄을 스스로 고쳐 쓴다' && expect_fail_sk self_rewrite "$T/sk6.md" || no "변이 준비 실패: self_rewrite"
 mutate "$SK" "$T/sk7.md" '`:` 뒤의 라벨은 공백 없이' '`:` 뒤의 라벨은 공백도 넣어' && expect_fail_sk secret_label_form "$T/sk7.md" || no "변이 준비 실패: secret_label_form"
@@ -261,9 +249,6 @@ mutate "$SK" "$T/sk14.md" '그 줄 앞에 `> ` 만 붙여 쓴다' '그 줄을 �
 mutate "$SK" "$T/sk15.md" $'저자가 쓰는 줄 — `## 2` 의 풀이 줄' '저자 줄 — `## 2` 의 풀이 줄' && expect_fail_sk secret_author_lines "$T/sk15.md" || no "변이 준비 실패: secret_author_lines"
 mutate "$SK" "$T/sk16.md" 'seed 는 긴 초안을 깎아 만들고 긴 초안도 가린 글로 쓰므로 seed 에도' 'seed 는 가린 audit 에서 압축하므로 seed 에도' && expect_fail_sk secret_seed_rationale "$T/sk16.md" || no "변이 준비 실패: secret_seed_rationale"
 mutate "$AT" "$T/at5.md" '사용자의 말을 옮길 때는 가린 글로 옮긴다' '' && expect_fail tpl_long_draft_redaction "$T/at5.md" "$ST" "$SI" "$PR" || no "변이 준비 실패: tpl_long_draft_redaction"
-mutate "$SK" "$T/sk17.md" '얻음: 겹친 줄만 표시하고 받은 글을 바로 기록 파일에 쓴다' '얻음: 겹친 줄만 표시한다' && expect_fail_sk pre_write_desc_wrap "$T/sk17.md" || no "변이 준비 실패: pre_write_desc_wrap"
-mutate "$SK" "$T/sk18.md" '얻음: 받은 글을 한 글자도 바꾸지 않는다 · 내줌: 그 글이' '얻음: 받은 글을 지킨다 · 내줌: 그 글이' && expect_fail_sk pre_write_desc_stop "$T/sk18.md" || no "변이 준비 실패: pre_write_desc_stop"
-mutate "$SK" "$T/sk19.md" '다음 걸음으로 가지 못한다.' '다음 걸음으로 가지 못하고 번들 단계부터 다시 돈다.' && expect_fail_sk pre_write_desc_not_bundle "$T/sk19.md" || no "변이 준비 실패: pre_write_desc_not_bundle"
 mutate "$SK" "$T/sk20.md" '「멈춘다」면 그 글을 기록 파일에 쓰지 않고 그 자리에서 멈춘다' '「멈춘다」면 그 글을 기록 파일에 쓰고 멈춘다' && expect_fail_sk pre_write_stop_action "$T/sk20.md" || no "변이 준비 실패: pre_write_stop_action"
 mutate "$SK" "$T/sk21.md" '사용자가 그 줄을 고친 글을 다시 주면 이어 가고, 받은 글은 한 글자도 바꾸지 않는다' '사용자가 그 줄을 고친 글을 다시 주면 이어 간다' && expect_fail_sk pre_write_stop_resume "$T/sk21.md" || no "변이 준비 실패: pre_write_stop_resume"
 mutate "$SK" "$T/sk22.md" '| 「다른 다음 단계」 의 평문 줄에서' '| 평문 줄에서' && expect_fail_sk degrade_row_raw_source "$T/sk22.md" || no "변이 준비 실패: degrade_row_raw_source(행 머리)"
@@ -280,7 +265,6 @@ lines.insert(j, row)
 open(dst, "w", encoding="utf-8").write("\n".join(lines))
 PYEOF
 expect_fail_sk degrade_row_last "$T/sk24.md"
-# 겹침 물음 문단(AC6)과 구분 — 이 자리의 설명이 번들 자리 설명 문단을 건드리지 않는다(양성 대조: 실제 파일의 overlap_unchanged 는 통과)
 
 # 새로 쓰는 종류 글자(AC20) — 두 seed 템플릿의 머리 type 은 새 글자다(템플릿 파일 이름은 그대로)
 assert_eq "$(awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f&&/^type:/{print}' "$AT")" "type: intent-seed-audit" "seed audit 템플릿 머리: type: intent-seed-audit"

@@ -36,7 +36,7 @@ SDIR="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$repo/.cl
 assert_eq "$(cat "$SDIR/reviewing-by")" "sess-aaaa1111" "AC8: 표지가 원장 폴더에 세션 id 한 줄로 선다"
 o2="$(run_open sess-bbbb2222)"
 assert_eq "$(printf '%s\n' "$o2" | tail -n 1)" "ledger-open: OTHER:sess-aaaa1111" "AC8: 다른 세션의 표지가 있으면 멈추고 그 세션을 댄다"
-grep -qF '「그만둠 (권장)」' "$SR" && grep -qF '「이어 씀 — 표지를 내 것으로 바꾼다」' "$SR" \
+grep -qF '「그만둠」/「이어 씀 — 표지를 내 것으로 바꾼다」' "$SR" && grep -qF '「그만둠」을 권한다.' "$SR" \
   && ok "AC8: OTHER 판결이 그만둠/이어 씀 질문으로 간다(문면)" || no "AC8: 표지 질문 문면이 없다"
 o3="$(cd "$repo" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "unset CLAUDE_CODE_SESSION_ID DEVBREW_SPEC_DISTILL_SESSION_ID; spec_path='$doc'
 $(fence "$SR" ledger-open)" 2>&1)"
@@ -826,7 +826,7 @@ assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: HELD" "T8: intent-sy
 assert_eq "$(cat "$RS1/reviewing-by" 2>/dev/null)" "sess-rfaa0001" "T8: 표지가 seed 의 원장 폴더에 선다"
 o="$(rf_run "$rf1" sess-rfbb0002 "$RFO")"
 assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: OTHER:sess-rfaa0001" "T8: 다른 세션 — OTHER 로 멈춘다"
-grep -qF '「그만둠 (권장)」' "$RF" && grep -qF '「이어 씀 — 표지를 내 것으로 바꾼다」' "$RF" \
+grep -qF '「그만둠」/「이어 씀 — 표지를 내 것으로 바꾼다」' "$RF" && grep -qF '「그만둠」을 권한다.' "$RF" \
   && ok "T8: OTHER 판결이 그만둠/이어 씀 질문으로 간다(문면)" || no "T8: intent-sync 표지 질문 문면이 없다"
 grep -qF '`OTHER:(알 수 없는 표지)`' "$RF" && ok "T8: 판결 표에 OTHER:(알 수 없는 표지) 가 있다" || no "T8: 판결 표에 알 수 없는 표지 칸이 없다"
 o="$(cd "$rf1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "unset CLAUDE_CODE_SESSION_ID DEVBREW_SPEC_DISTILL_SESSION_ID
@@ -978,6 +978,11 @@ assert_contains "$LKA2" "엔진 리뷰 없이 drop 검사를 통과시키지 않
 assert_contains "$LKA2" "final_drops_rc=2" "T8 관문(a): 검사 2 는 «검사 불가»(rc 2)로 막는다"
 assert_not_contains "$LKA2" "final_drops_rc=0" "T8 관문(a): 검사 2 가 audit 대조만으로 통과 판정을 내지 않는다"
 assert_contains "$LKA2" "그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다" "T8 관문(a): 막을 때 푸는 길(링크를 걷어 내고 다시 돈다)을 댄다"
+# 링크를 걷은 뒤 어디부터 다시 도는지 — 상태 블록 · 검사 1 · 검사 2 가 저마다 seed 직후 펜스와 리뷰 라운드를 댄다
+assert_contains "$LKA1" "이 블록 → 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드부터 다시 돈다" "T8 관문(a): 상태 블록이 링크를 걷은 뒤 seed 직후 펜스 → 리뷰 라운드를 댄다"
+assert_eq "$(printf '%s\n' "$LKA1" | grep -cF '검사 2 는 «검사 불가»로 막힌다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다(그다음 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드)')" "1" "T8 관문(a): 검사 1 이 상태 블록 다음 seed 직후 펜스 → 리뷰 라운드를 댄다"
+assert_eq "$(printf '%s\n' "$LKA2" | grep -cF 'drop 검사를 통과시키지 않는다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다(그다음 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드)')" "1" "T8 관문(a): 검사 2 가 상태 블록 다음 seed 직후 펜스 → 리뷰 라운드를 댄다"
+assert_contains "$LKA2" "drop 검사 불가(final_drops_rc=2) — 원장 자리를 거부했다(위 줄)" "T8 관문(a): 검사 2 의 마지막 줄이 원장 자리 거부를 사유로 댄다"
 assert_eq "$(ls -A "$lko")" "" "T8 관문(a): 링크 너머 폴더가 비어 있다"
 # (b) spec-review — ## 입력 + codex 펜스
 o="$(cd "$lkr" && lk_env sess-lk000001 "spec_path='$lkr/docs/d-design.md'
@@ -998,6 +1003,13 @@ assert_eq "$(ls -A "$lko")" "" "T8 관문(c): reviewing-brief 펜스 뒤 링크 
 lpr="$T/lkp"; lk_setup "$lpr" "$T/lkp-outside"
 LP_RF="$(cd "$lpr" && lk_env sess-lk000001 "$blkT
 echo \"SD_IS=\$STATE_DIR\"" | sed -n 's/^SD_IS=//p')"
+# 음성 짝 — 링크를 걷고 상태 블록만 다시 돈 세션: 원장 자리는 레포 안으로 풀리지만 seed 직후 펜스를 거치지 않아 기준 사본이 없다.
+# 진짜 상태 블록 + 검사 2 로 잰다 — 검사 2 는 audit 대조로 열지 않고 «검사 불가» 로 막는다.
+o="$(cd "$lpr" && lk_env sess-lk000001 "$blkT
+$C2")"
+assert_contains "$o" "final_drops_rc=2" "T8 우회 음성: 링크를 걷고 상태 블록만 다시 돈 세션은 검사 2 가 «검사 불가»(rc 2)로 막는다"
+assert_contains "$o" "엔진 원장도 기준 사본도 없다(SEED_BASE='$LP_RF/seed-baseline.md')" "T8 우회 음성: 기준 사본 부재(상태 블록이 푼 경로)를 사유로 댄다"
+assert_not_contains "$o" "엔진 원장 없음 — audit" "T8 우회 음성: audit 대조를 돌지 않는다"
 # seed 직후 펜스가 뜬 기준 사본 — 엔진 원장이 없는 갈래는 이것이 있어야 audit 대조로 연다
 [ -z "$LP_RF" ] || { mkdir -p "$LP_RF" && printf 'LP_BASE\n' > "$LP_RF/seed-baseline.md"; }
 o="$(cd "$lpr" && lk_env sess-lk000001 "$blkT

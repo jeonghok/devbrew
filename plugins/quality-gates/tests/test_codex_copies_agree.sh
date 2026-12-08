@@ -8,12 +8,12 @@
 # 봉쇄하는 실패: 두 사본이 갈라지면 한쪽이 `{"findings": {}}`에 `codex_failed: false`를
 # 낸다 — 실행되지 못한 검사가 통과한 검사로 기록된다.
 #
-# **층①(detect_codex.sh)** — 세 배포 지점은 shared/codex/detect_codex.sh 를 가리키는
+# **층①(detect_codex.sh)** — 두 배포 지점은 shared/codex/detect_codex.sh 를 가리키는
 # 상대 심볼릭 링크다(설계 §16.1). **바이트 동일성**은 파일이 하나뿐이라는 구조로
 # 보장되고, 링크가 링크인지 · 존재하는 정본을 가리키는지는
 # `shared/tests/test_copy_of_contract.sh` 가 잰다. 사본 사이의 의도된 차이(kill switch
-# 변수명)는 형제 설정 파일 `codex-killswitch.conf` 에 있다 — 세 링크가 **서로 다른 conf
-# 세 개**를 읽으므로 이 파일의 kill switch 축은 conf 드리프트 · 교차배선 · 스위치
+# 변수명)는 형제 설정 파일 `codex-killswitch.conf` 에 있다 — 두 링크가 **서로 다른 conf
+# 둘**을 읽으므로 이 파일의 kill switch 축은 conf 드리프트 · 교차배선 · 스위치
 # 영구정지에 이빨이 있다.
 #
 # **층④(codex_findings_to_yaml.py)** — 배포 지점도 정본
@@ -30,7 +30,6 @@ set -u -o pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 QG="$ROOT/plugins/quality-gates"
 SD="$ROOT/plugins/spec-distill"
-PA="$ROOT/plugins/plugin-audit"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
 TMP="$(mktemp -d -t qg-copies-XXXXXX)" || exit 1
@@ -205,12 +204,12 @@ EOF
   && ok "층⑤ 도출: 열거 ${cj_listed}건 = 실행 ${cj_seen}건 (누락 없음)" \
   || no "층⑤ 도출: 열거 ${cj_listed}건인데 ${cj_seen}건만 태웠다 — 루프가 조용히 건너뛰었다"
 
-# ── 층①: detect_codex.sh 세 사본 ────────────────────────────────────────────
+# ── 층①: detect_codex.sh 두 사본 ────────────────────────────────────────────
 # kill switch 변수명은 **의도된 차이**이므로 그 축만 파라미터로 뺀다. 순진하게 걸면
 # 첫 실행부터 RED다. §4.2의 버전 바닥은 **공통 축**이므로 빼지 않는다.
 MOCKS="$QG/tests/mocks"
-declare -a PROBES=("$QG/scripts/detect_codex.sh" "$SD/scripts/detect_codex.sh" "$PA/scripts/detect_codex.sh")
-declare -a SWITCHES=(DEVBREW_QUALITY_GATES_DISABLE_CODEX DEVBREW_SPEC_DISTILL_DISABLE_CODEX DEVBREW_PLUGIN_AUDIT_DISABLE_CODEX)
+declare -a PROBES=("$QG/scripts/detect_codex.sh" "$SD/scripts/detect_codex.sh")
+declare -a SWITCHES=(DEVBREW_QUALITY_GATES_DISABLE_CODEX DEVBREW_SPEC_DISTILL_DISABLE_CODEX)
 
 probe_out() {   # $1 = probe, $2 = mock dir 이름, $3 = 추가 env(KEY=VAL 또는 빈 문자열)
   local extra="$3"
@@ -222,21 +221,21 @@ mkdir -p "$TMP/nohome"
 for scenario in safe-v1 bad-version below-floor unreadable-version; do
   outs=()
   for p in "${PROBES[@]}"; do outs+=("$(probe_out "$p" "$scenario" "")"); done
-  if [ "${outs[0]}" = "${outs[1]}" ] && [ "${outs[1]}" = "${outs[2]}" ]; then
-    ok "층① $scenario: 세 사본이 같은 판정 (공통 축)"
+  if [ "${outs[0]}" = "${outs[1]}" ]; then
+    ok "층① $scenario: 두 사본이 같은 판정 (공통 축)"
   else
     no "층① $scenario: 판정이 갈라졌다"
-    for i in 0 1 2; do echo "      ${PROBES[$i]}: $(printf '%s' "${outs[$i]}" | tr '\n' ' ')"; done
+    for i in 0 1; do echo "      ${PROBES[$i]}: $(printf '%s' "${outs[$i]}" | tr '\n' ' ')"; done
   fi
 done
 
 # kill switch는 **각자의 변수에만** 반응해야 한다 (의도된 차이 — 파라미터 축).
-for i in 0 1 2; do
+for i in 0 1; do
   own="$(probe_out "${PROBES[$i]}" safe-v1 "${SWITCHES[$i]}=1")"
   printf '%s' "$own" | grep -q 'skip_reason: kill_switch' \
     && ok "층① $(basename "$(dirname "$(dirname "${PROBES[$i]}")")"): 자기 변수에 반응" \
     || no "층① $(basename "$(dirname "$(dirname "${PROBES[$i]}")")"): 자기 변수에 무반응"
-  for j in 0 1 2; do
+  for j in 0 1; do
     [ "$i" = "$j" ] && continue
     other="$(probe_out "${PROBES[$i]}" safe-v1 "${SWITCHES[$j]}=1")"
     printf '%s' "$other" | grep -q 'codex_available: true' \

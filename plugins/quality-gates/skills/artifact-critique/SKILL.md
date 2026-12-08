@@ -4,7 +4,7 @@ description: >
   Critique → revise → re-critique loop for one or more NON-CODE artifacts
   (doc / spec / plan / config / prose). Called as `/quality-gates:artifact-critique <path>` (more paths
   allowed, `--findings-only` for read-only) or on a natural-language critique intent ("이 설계문서 비평해줘").
-  Tier-unpinned critics (count chosen by the user, default 1) + adversarial (+ optional codex
+  Critics (model picked by the tier module, strong floor; count chosen by the user, default 1) + adversarial (+ optional codex
   co-reviewer) review read-only; the orchestrator fixes and commits each round, or a read-only
   findings-only pass reports findings without editing. Bounded by max-rounds (the user opens more
   rounds at the cap) + stagnation. Not a code gate — code targets route to
@@ -19,7 +19,7 @@ allowed-tools:
 
 ## 진입 단계
 
-이 절이 다른 모든 절보다 먼저 돈다. 이 제목 바로 위, 사전 검사 줄이 남긴 자리를 읽는다. 감시줄 아래에 `[devbrew-switch]` 로 시작하는 줄이 있으면 감시줄이 무엇이든 그 줄들을 고치지 않고 사용자에게 보인다. 감시줄 아래에 `[devbrew-switch] 더 듣지 않는다 — quality-gates 전체(` 로 시작하는 줄이나 `[devbrew-switch] 끄기 변수 표를 읽지 못했다` 로 시작하는 줄이 있으면 그 줄을 보인 뒤 `AskUserQuestion` 으로 계속할지 한 번 묻고, 「계속한다」 를 고를 때만 간다 — 물을 수 없거나 답이 없으면 멈춘다. 질문 `끄던 변수가 켜져 있지만 더 듣지 않는다 — 계속하면 이 skill 이 그대로 돈다(codex · 웹 조사로 내용을 보내거나, 남의 코드를 돌리거나, PR 에 글을 올릴 수 있다). 계속할까?` · 선택지 `계속한다`(얻음: 이 skill 을 지금 쓴다 · 내줌: 꺼 두었다고 믿던 일이 돈다) · `멈춘다`(얻음: 아무것도 돌지 않는다 · 내줌: 변수를 풀거나 플러그인 끄기를 쓴 뒤 다시 불러야 한다). (추천을 달지 않는다 — 꺼 두었다고 믿던 일을 다시 돌릴지는 사용자가 고른다)
+이 절이 다른 모든 절보다 먼저 돈다. 이 제목 바로 위, 사전 검사 줄이 남긴 자리를 읽는다. 감시줄 아래에 `[devbrew-switch]` 로 시작하는 줄이 있으면 감시줄이 무엇이든 그 줄들을 고치지 않고 사용자에게 보인다. 감시줄 아래에 `[devbrew-switch] 더 듣지 않는다 — quality-gates 전체(` 로 시작하는 줄이나 `[devbrew-switch] 끄기 변수 표를 읽지 못했다` 로 시작하는 줄이 있으면 그 줄을 보인 뒤 `AskUserQuestion` 으로 계속할지 한 번 묻고, 「계속한다」 를 고를 때만 간다 — 물을 수 없거나 답이 없으면 멈춘다. 질문 `끄던 변수가 켜져 있지만 더 듣지 않는다 — 계속하면 이 skill 이 그대로 돈다(codex · 웹 조사로 내용을 보내거나, 남의 코드를 돌리거나, PR 에 글을 올릴 수 있다). 계속할까?` · 선택지 `계속한다` · `멈춘다`. (추천을 달지 않는다 — 꺼 두었다고 믿던 일을 다시 돌릴지는 사용자가 고른다)
 
 | 그 자리의 내용 | 동작 |
 |---|---|
@@ -52,7 +52,7 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git
 
 **보안 컨트롤** — 아래 스위치는 취향 설정이 아니다; 약화하는 PR은 보안 리뷰 대상이다.
 
-- `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` — codex co-review만 skip(`detect_codex.sh` 존중), tier-unpinned 단독으로 degrade.
+- `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` — codex co-review만 skip(`detect_codex.sh` 존중), 등급 모듈로 모델을 고르는(센 바닥) 비평자 단독으로 degrade.
 
 ## 진입 게이트 (파일 손대기 전)
 
@@ -72,7 +72,7 @@ classify_artifact_target.py <path>
 - `classification: code` → 그 대상만 빼고 알린다(남은 대상이 0 이면 **종료**). 비-코드 전용 skill 이라 코드는 자율 커밋 루프에 넣지 않는다:
   `> [quality-gates] '<path>'는 코드 파일로 보여 대상에서 뺐다 — 코드 리뷰는 /quality-gates:quality-pipeline 으로 실행하세요.`
 - `classification: non_code` → 진행.
-- `classification: ambiguous` → E3 *이전에* `AskUserQuestion`으로 확인: *"이 파일(`<path>`)을 산출물로 비평할까요? (코드라면 /quality-gates:quality-pipeline 을 쓰세요.)"* — **예** 확인 없이 자율 루프 진입 금지. "아니오"면 그 대상을 뺀다(남은 대상이 0 이면 종료). 권하는 쪽이 있으면 첫 자리로 옮기고 라벨 끝에 「(권장)」을 단다 — 「예」 · 「아니오」는 라벨 끝의 「(권장)」 · 「(Recommended)」 꼬리를 뗀 이름으로 읽는다.
+- `classification: ambiguous` → E3 *이전에* `AskUserQuestion`으로 확인: *"이 파일(`<path>`)을 산출물로 비평할까요? (코드라면 /quality-gates:quality-pipeline 을 쓰세요.)"* — **예** 확인 없이 자율 루프 진입 금지. "아니오"면 그 대상을 뺀다(남은 대상이 0 이면 종료).
 
 모드를 정한다 — 모드는 실행 전체에 하나다. 인자에 `--findings-only` 가 있거나 요청이 고치지 말고 지적만 원하면
 「지적만 받기」(대상마다 한 라운드 비평만 받아 보고하고 편집 · 커밋을 하지 않는다), 아니면 「고치며 돌기」(라운드마다
@@ -115,8 +115,7 @@ artifact_change_signal.sh <path>
 지적만 받는다. 모드를 바꾸고 E2c 로 간다) /
 **그 대상만 빼고 진행**(E2b 에서 멈춘 대상만 빼고 나머지는 「고치며 돌기」로 E2c 로 간다 — E2 에서 멈췄거나 빼면 남는
 대상이 0 이면 이 선택지를 내지 않는다) /
-**멈추기**(여기서 끝낸다). 권하는 쪽이 있으면 첫 자리로 옮기고 라벨 끝에 「(권장)」을 단다.
-설명은 이렇게 쓴다 — 「지적만 받기로 진행」: 얻음: 모든 대상이 편집 없이 한 라운드 지적을 받는다 · 내줌: 어느 대상도 고쳐지지 않고 커밋도 남지 않는다 / 「그 대상만 빼고 진행」: 얻음: 멈춘 대상만 빼고 나머지는 그대로 고치며 돈다 · 내줌: 뺀 대상은 이번 실행에서 비평도 수정도 받지 않는다 / 「멈추기」: 얻음: 멈춘 이유를 직접 고친 뒤 처음부터 다시 부를 수 있다 · 내줌: 이번 실행에서는 어느 대상도 비평되지 않는다.
+**멈추기**(여기서 끝낸다).
 
 ### E2c — 대상 경로 인가 (canonical freeze; 리뷰어 read 前)
 
@@ -157,20 +156,19 @@ artifact_max_rounds.sh
 사용**한다(고지 범위 = 실행 범위; disclosure-integrity). 상한을 넘는 라운드는 상한에서 사용자가 연 것만 돈다(9).
 `AskUserQuestion` 한 번에 두 질문을 싣는다:
 
-(1) 대상 목록 · 모드 · 상한 — 「실행」을 첫 자리에 두고 「(권장)」을 단다. 권하는 이유는 「실행」의 얻음에 담는다.
+(1) 대상 목록 · 모드 · 상한:
 > *"대상 `<대상 목록>` 을 「<모드>」로 돌릴까요? (고치며 돌기: 대상마다 최대 `<effective_max_rounds>`라운드 · 브랜치 `<branch>` 에
 > 라운드마다 커밋 / 지적만 받기: 대상마다 한 라운드 · 편집 · 커밋 없음). codex 를 쓸 수 있으면 대상 파일의 내용이 codex(바깥
-> 프로그램)에 넘어간다 — 지적만 받기는 커밋하지 않은 파일도 그대로 넘긴다."* — 옵션: **실행 (권장)** / **대상 변경**(→ E1 재진입) /
+> 프로그램)에 넘어간다 — 지적만 받기는 커밋하지 않은 파일도 그대로 넘긴다."* — 옵션: **실행** / **대상 변경**(→ E1 재진입) /
 > **지적만 받기로 바꾸기**(지금 고치며 돌기일 때 — 편집 · 커밋 없이 한 라운드 지적만) 또는 **고치며 돌기로 바꾸기**(지금 지적만
-> 받기일 때 — 고르면 E2 의 `branch_ok` 검사와 E2b 를 다시 돈다 — `project_dir` 는 E2 에서 얼린 값 그대로) / **취소**.
+> 받기일 때 — 고르면 E2 의 `branch_ok` 검사와 E2b 를 다시 돈다 — `project_dir` 는 E2 에서 얼린 값 그대로) / **취소**. 「취소」면 아무것도 하지 않고 끝낸다.
 >
-> 설명은 이렇게 쓴다 — 「실행」: 얻음: 부른 대상과 모드 그대로 바로 돈다 · 내줌: codex 를 쓸 수 있으면 대상 파일 내용이 바깥 프로그램에 넘어간다 / 「대상 변경」: 얻음: 대상 목록을 다시 고른다 · 내줌: 대상 고르는 단계로 돌아가 이 질문을 다시 거친다 / 「지적만 받기로 바꾸기」: 얻음: 편집 · 커밋 없이 한 라운드 지적만 받는다 · 내줌: 지적이 파일에 고쳐지지 않는다 / 「고치며 돌기로 바꾸기」: 얻음: 라운드마다 고치고 커밋하며 돈다 · 내줌: 브랜치 검사와 커밋 안 된 변경 검사를 다시 거쳐 거기서 멈출 수 있다 / 「취소」: 얻음: 아무것도 하지 않고 끝낸다 · 내줌: 비평이 시작되지 않아 지적을 하나도 얻지 못한다.
+> 「실행」의 설명에는 codex 를 쓸 수 있으면 대상 파일 내용이 바깥 프로그램에 넘어간다는 사실을 싣는다.
 
 (2) 비평자 수:
 > *"라운드마다 비평자를 몇 명 부를까요? (기본 1명 — 늘리면 지적을 더 넓게 찾지만 라운드마다 그만큼 더 부른다. 라운드마다
 > 부르는 수는 비평자 수 + 2(반박자 1 · codex 1), codex 를 못 쓰면 + 1 — 1명이면 3)"* —
-> 옵션: 「1명 (권장)」 · 「2명」 · 「3명」, 기타 칸에 다른 수. 기타 칸의 글이 1 이상의 정수가 아니면 다시 묻는다.
-> 설명은 이렇게 쓴다 — 「1명」: 얻음: 라운드마다 3명(codex 를 못 쓰면 2명)만 불러 가볍게 돈다 · 내줌: 비평자가 한 명이라 한 시각에서 안 보이는 지적은 이번에 안 나올 수 있다 / 「2명」: 얻음: 지적을 더 넓게 찾는다(라운드마다 4명, codex 못 쓰면 3명) · 내줌: 라운드마다 부르는 수가 하나 늘어 그만큼 더 부른다 / 「3명」: 얻음: 지적을 가장 넓게 찾는다(라운드마다 5명, codex 못 쓰면 4명) · 내줌: 라운드마다 부르는 수가 둘 늘어 그만큼 더 부른다.
+> 옵션: 「1명」 · 「2명」 · 「3명」, 기타 칸에 다른 수. 기타 칸의 글이 1 이상의 정수가 아니면 다시 묻는다.
 > 고른 수를 `<k>` 로 기록해 루프의 모든 라운드에 쓴다.
 
 이 게이트는 N을 되묻지 않는다(값은 고지). 이 질문은 범위를 고르는 질문이다 — 라운드마다 띄울 수와 상한은 본문에 공시한다. 지출 승인을 묻지 않는다.
@@ -215,10 +213,20 @@ echo "artifact-critique-dir: $AC"
    프롬프트에 frozen `project_dir` + 그 대상의 E2c 인가 `canonical` 경로(raw `<path>` 아님 — symlink escape 봉쇄)
    스레딩. i 번째 비평자의 `findings:` YAML을 scratch `critic-<i>.yaml`에 저장(i = 1..`<k>`).
 
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
 ```
 Agent({
   subagent_type: "quality-gates:artifact-critic",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_artifact_findings.py · fail-closed
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] artifact-critic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  model: "<tier_line 의 첫 낱말>",
+  effort: "<tier_line 의 둘째 낱말>",
   description: "Artifact critique round N critic i",
   prompt: "project_dir: <project_dir>${PROJECT_DIR}</project_dir>\nartifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>\n그 경로의 지금 산출물을 비평하고 §10 Finding YAML을 emit하라."
 })
@@ -235,8 +243,8 @@ Agent({
     `run_docreview_codex_reviewer.sh`(spec-distill 의 문서 리뷰 러너)와 동일한 exit-3
     계약이고, 그 호출자(`spec-distill`의 `spec-review`·`reviewing-brief` SKILL)가 같은
     `rc==3 → rm -f` 패턴을 구현하고 있다.
-  - 출력이 `codex_failed: true`면 **가용 판정 후 런타임 실패**: `> [quality-gates] codex 가용 판정 후 런타임 실패(<reason>) — degraded, tier-unpinned 단독.` (crash 아님, C7) codex.yaml은 병합에서 제외.
-- `codex_available: false` → **미가용**: `> [quality-gates] codex 미가용(<skip_reason>) — tier-unpinned 단독 비평.` (위 런타임-실패 문구와 **구분**된 별도 라인.) `<skip_reason>` 자리에는
+  - 출력이 `codex_failed: true`면 **가용 판정 후 런타임 실패**: `> [quality-gates] codex 가용 판정 후 런타임 실패(<reason>) — degraded, codex 없이 비평자만으로 비평.` (crash 아님, C7) codex.yaml은 병합에서 제외.
+- `codex_available: false` → **미가용**: `> [quality-gates] codex 미가용(<skip_reason>) — codex 없이 비평자만으로 비평.` (위 런타임-실패 문구와 **구분**된 별도 라인.) `<skip_reason>` 자리에는
   `not_installed`·`auth_missing`·`timeout_binary_missing`·`known_bad_version`·
   `version_below_floor`·`version_unreadable`·`kill_switch`·`inside_codex_sandbox`
   외에 형제 설정 `codex-killswitch.conf` 문제를 가리키는 `killswitch_config_missing`·
@@ -254,7 +262,7 @@ Agent({
   (`plugins/quality-gates/scripts/detect_codex.sh`는 `shared/codex/detect_codex.sh`를
   가리키는 상대 심볼릭 링크다). `<skip_reason>` 자리를 `unknown`으로 채우지 말고
   **`detector_not_runnable`**로 구별해 낸다:
-  `> [quality-gates] codex 감지기 실행 실패(detector_not_runnable) — tier-unpinned 단독 비평.`
+  `> [quality-gates] codex 감지기 실행 실패(detector_not_runnable) — codex 없이 비평자만으로 비평.`
   (위 두 문구와 **구분**된 별도 라인 — "codex가 없다"와 "감지기를 못 돌렸다"는 다른 사실이다.)
 
 **2.5 merge + key** — 비평자 `<k>` 명(+가용·성공 시 codex)의 findings를 dedup하고 dedup_key를 주입해 몫 폴더의
@@ -289,10 +297,20 @@ python3 -I "$QG/scripts/qg_nonce.py" attach "$M" "$AC/merged-t${T}-r${R}-slot.tx
    `finding_key`를 echo할 수 없어 모든 finding이 미판정(unadjudicated) 처리된다(§10 fail-closed
    경로, Issue 1의 false-convergence 가드가 막아주는 케이스와 직결):
 
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""
+[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
+```
+
 ```
 Agent({
   subagent_type: "quality-gates:artifact-adversarial",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_artifact_findings.py · fail-closed
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] artifact-adversarial: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  model: "<tier_line 의 첫 낱말>",
+  effort: "<tier_line 의 둘째 낱말>",
   description: "Artifact adversarial review round N",
   prompt: "project_dir: <project_dir>${PROJECT_DIR}</project_dir>\nartifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>\n병합된 keyed findings 는 아래 경로의 파일이다 — 끝까지 읽고, 각 finding의 dedup_key를 finding_key로 echo하며 §10 verdict(confirm/downgrade/reject)를 매겨라:\n<merged_findings_file>${MERGED_FINDINGS_FILE}</merged_findings_file>"
 })
@@ -347,7 +365,7 @@ python3 "$QG/scripts/synthesize_artifact_findings.py" --phase synth --findings "
   (false-convergence fail-open 봉쇄). `degraded_reason`을 사용자에게 노출해 원인(adversarial
   실패인지 findings 로드 실패인지 소스 유실인지)을 알린다. `<사유 괄호>` 는 `adversarial_slot` 이 `끝 값 없음` ·
   `읽지 못함` 일 때만 `(<그 값>)` 이다 — 예: 「이번 라운드 adversarial 판정 실패(사유: `adversarial`(끝 값 없음)) — 재시도 / 중단?」.
-  재시도는 2.5 펜스부터 다시 돈다 — 반박자를 다시 부르는 호출도 새 끝 값의 사본을 받는다. 권하는 쪽이 있으면 첫 자리로 옮기고 라벨 끝에 「(권장)」을 단다.
+  재시도는 2.5 펜스부터 다시 돈다 — 반박자를 다시 부르는 호출도 새 끝 값의 사본을 받는다.
 
 **4b. 지적만 받기면 여기서 끝** — 「지적만 받기」 모드면 남은 `kept` 를(SUGGESTION 포함) 보고하고 그 대상을 끝낸다 —
    5~9 와 편집 · 커밋을 하지 않는다(종료 사유 `findings_only`). `degraded: true` 면 위 NEEDS_RESOLUTION 게이트가 먼저다.
@@ -405,10 +423,6 @@ artifact_stagnation.py --this "<이번 stagnation_keys>" --prev "<직전 stagnat
 수렴하지 않았으면 바로 끝내지 않고 `AskUserQuestion`:
 > *"<대상> 비평을 `<N>`라운드 돌았다(상한 `<effective_max_rounds>`) — 남은 지적 `<kept 수>`개. 한 라운드 더 돌까요?"* — 옵션:
 > **한 번 더 돌기**(라운드 하나를 더 연다 — 그 끝에 다시 묻는다) / **여기서 끝내기**(종료 사유 max_rounds).
->
-> 설명은 이렇게 쓴다 — 「한 번 더 돌기」: 얻음: 상한을 넘어 라운드 하나를 더 열어 남은 지적을 더 줄인다 · 내줌: 비평자 수 + 2(codex 를 못 쓰면 + 1)를 또 부르는데 남은 지적이 안 줄 수 있다 / 「여기서 끝내기」: 얻음: 지금 상태로 끝내고 남은 지적을 보고한다 · 내줌: 남은 지적이 고쳐지지 않은 채 상한에서 끝난다.
-
-권하는 쪽이 있으면 첫 자리로 옮기고 라벨 끝에 「(권장)」을 단다.
 
 기타 칸의 글이 더 여는 뜻이면 「한 번 더 돌기」와 같은 길이고, 뜻이 분명하지 않으면 다시 묻는다. 연 승인은 라운드
 히스토리에 이 줄로 남긴다 — 선택지를 골랐으면 `label` 과 선택지 이름, 기타 칸에 썼으면 `typed` 와 그 글 그대로:

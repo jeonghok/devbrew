@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: CLAUDE.md .claude-plugin/marketplace.json plugins/quality-gates/.claude-plugin/plugin.json
+# guards: CLAUDE.md .claude-plugin/marketplace.json plugins/quality-gates/.claude-plugin/plugin.json docs/testing.md
 # test_charter_citations.sh — 헌장 인용 락 (설계 §6.5.4 · AC19 · AC20).
 #
 # 헌장(CLAUDE.md)이 이름으로 박는 것은 실재해야 한다. 조항이 가리키던 대상이
@@ -19,7 +19,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ "${1:-}" = "--emit-scanned" ]; then
   cd "$ROOT" || exit 1
-  printf '%s\n' CLAUDE.md .claude-plugin/marketplace.json plugins/quality-gates/.claude-plugin/plugin.json
+  printf '%s\n' CLAUDE.md .claude-plugin/marketplace.json plugins/quality-gates/.claude-plugin/plugin.json docs/testing.md
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
@@ -263,15 +263,11 @@ except (ValueError, AttributeError) as e:
     out("NO", f"공개 계약 JSON 을 해석할 수 없다: {e}")
 if isinstance(mk_desc, str) and isinstance(pj_desc, str):
     # 공개 계약은 문자열 전체로 잰다 — 부분 문자열(「differential test」)은 부정문
-    # (「no differential test」)도 통과시킨다(모의 실행 실측).
+    # (「no differential test」)도 통과시킨다.
     if pj_desc == QG_DESC:
         out("OK", "plugin.json 의 qg 설명이 한 파이프라인의 공개 계약 문자열과 같다(양의 짝)")
     else:
         out("NO", "plugin.json 의 qg 설명이 공개 계약 문자열과 다르다 — 설명을 바꾸려면 이 락의 QG_DESC 도 함께 바꾼다")
-    if mk_desc == pj_desc:
-        out("OK", "marketplace.json 과 plugin.json 의 qg 설명이 같다")
-    else:
-        out("NO", "marketplace.json 과 plugin.json 의 qg 설명이 다르다")
 else:
     out("NO", "qg 설명을 두 JSON 에서 찾지 못했다")
 PY

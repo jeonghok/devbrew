@@ -47,7 +47,7 @@ assert_count_ge "grep -c '^name: security-reviewer$' '$PERSONA'" 1 "frontmatter 
 assert_count_ge "grep -c '^cost_class: medium$' '$PERSONA'" 1 "frontmatter cost_class medium"
 MODEL_KEY="^[\"']?model[\"']?[[:space:]]*:"
 fm="$(awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$PERSONA")"
-assert_eq "$(printf '%s\n' "$fm" | grep -cE "$MODEL_KEY")" "0" "AC27: frontmatter 에 model 키가 없다 (세션 모델을 따른다 — R2a 사용자 결정, 옛 R3 의 opus 고정 해제)"
+assert_eq "$(printf '%s\n' "$fm" | grep -cE "$MODEL_KEY")" "0" "AC27: frontmatter 에 model 키가 없다 (모델은 띄울 때 등급 모듈의 값을 싣는다 — 옛 R3 의 고정 해제)"
 assert_count_ge "grep -c '^tools: Read, Grep, Glob$' '$PERSONA'" 1 "frontmatter tools: allowlist (fail-closed)"
 assert_file_absent "$PERSONA" '^allowedTools:' "죽은 allowedTools 없음"
 assert_file_absent "$PERSONA" '^disallowedTools:' "disallowedTools 없음 (allowlist 가 컨트롤)"
