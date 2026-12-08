@@ -13,6 +13,8 @@ import os
 import sys
 from pathlib import Path
 
+INTERNAL_ERROR = "내부 오류로 판정하지 못했다(%s: %s) — 이 줄을 그대로 알린다"   # 싣기 실패 갈래와 main 이 함께 쓴다
+
 sys.path.insert(0, str(Path(__file__).parent))  # bare .parent — 풀지 않는다: 링크로 배포된 자리(플러그인 scripts/)의 형제를 읽는다
 try:
     from repo_defaults import CODEX_PROFILE_KEY, TIER_NAMES, SettingsError, _say, _say_or_stop, resolve_anywhere  # noqa: E402
@@ -27,7 +29,7 @@ except Exception as _exc:  # 해결자를 싣지 못함도 깨짐(rc 3)이다 �
     if isinstance(_exc, ImportError):
         _why = "모델 설정을 읽는 파일이 설치본에 없다(%s: %s) — 플러그인을 다시 설치하면 고쳐진다"
     else:
-        _why = "내부 오류로 판정하지 못했다(%s: %s) — 이 줄을 그대로 알린다"
+        _why = INTERNAL_ERROR
     print("[%s] %s" % (_tag, _why % (type(_exc).__name__, _exc)), file=sys.stderr)
     sys.exit(3)
 
@@ -86,7 +88,7 @@ def main(argv=None) -> int:
         _say(str(exc))
         return 3
     except Exception as exc:   # 어떤 내부 오류도 깨짐(rc 3)이다 — 값 없음으로 읽히지 않게
-        _say("내부 오류로 판정하지 못했다(%s: %s) — 이 줄을 그대로 알린다" % (type(exc).__name__, exc))
+        _say(INTERNAL_ERROR % (type(exc).__name__, exc))
         return 3
 
 
