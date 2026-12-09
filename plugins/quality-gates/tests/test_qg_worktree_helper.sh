@@ -9,7 +9,7 @@ WT="$PLUGIN_DIR/scripts/qg-worktree.sh"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
 new_repo() {   # 커밋 하나짜리 일회용 리포 — 경로를 낸다
-  local r; r=$(mktemp -d)
+  local r; r=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   [ -n "$r" ] && [ -d "$r" ] || { echo "mktemp 실패" >&2; exit 1; }
   (cd "$r" && git init -q -b main && git config user.email t@t && \
     git config user.name t && git commit -q --allow-empty -m init && \
@@ -110,7 +110,7 @@ rm -rf "$REPO"
 
 # 목록을 읽지 못하는 git — `worktree list` 만 실패하고 나머지는 진짜 git 으로 넘긴다.
 mk_list_fail_git() {   # → 그 git 이 든 폴더 경로
-  local d real; d=$(mktemp -d); real=$(command -v git)
+  local d real; d=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); real=$(command -v git)
   [ -n "$d" ] && [ -d "$d" ] && [ -n "$real" ] || { echo "가짜 git 을 만들지 못했다" >&2; exit 1; }
   printf '#!/bin/sh\nif [ "$1" = worktree ] && [ "$2" = list ]; then echo "fatal: 가짜 — 목록을 읽지 못함" >&2; exit 128; fi\nexec "%s" "$@"\n' "$real" > "$d/git"
   chmod +x "$d/git"
@@ -133,7 +133,7 @@ rm -rf "$REPO" "$SHIM_DIR"
 
 echo "[recover_same_name]"
 mk_repo; TOP=$(cd "$REPO" && pwd -P); sha=$(cd "$REPO" && git rev-parse HEAD)
-OUT=$(mktemp -d); [ -n "$OUT" ] && [ -d "$OUT" ] || exit 1
+OUT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$OUT" ] && [ -d "$OUT" ] || exit 1
 echo precious > "$OUT/p.txt"
 mkdir -p "$REPO/.claude/worktrees"
 ln -s "$OUT" "$REPO/.claude/worktrees/qg-base-recov123"
@@ -181,7 +181,7 @@ done
 
 echo "[escape_refused]"
 mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
-OUT=$(mktemp -d); [ -n "$OUT" ] && [ -d "$OUT" ] || exit 1
+OUT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$OUT" ] && [ -d "$OUT" ] || exit 1
 mkdir -p "$REPO/.claude"; ln -s "$OUT" "$REPO/.claude/worktrees"
 (cd "$REPO" && "$WT" create-baseline "$sha" "escape12" >/dev/null 2>&1); assert_eq "$?" "2" ".claude/worktrees 가 밖을 가리키면 rc 2"
 [ -z "$(ls -A "$OUT")" ] && ok "밖에 아무것도 만들지 않았다" || no "밖에 만들었다"
@@ -264,7 +264,7 @@ fi
 rm -rf "$REPO"
 # 별칭 경로(링크 낀 경로)로 등록한 정확한 이름의 사본은 자기 것으로 센다
 mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
-ALIAS_DIR=$(mktemp -d); [ -n "$ALIAS_DIR" ] && [ -d "$ALIAS_DIR" ] || exit 1
+ALIAS_DIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$ALIAS_DIR" ] && [ -d "$ALIAS_DIR" ] || exit 1
 ln -s "$REPO" "$ALIAS_DIR/alias"
 mkdir -p "$REPO/.claude/worktrees"
 (cd "$REPO" && git worktree add -q --detach "$ALIAS_DIR/alias/.claude/worktrees/qg-head-alias123" "$sha")

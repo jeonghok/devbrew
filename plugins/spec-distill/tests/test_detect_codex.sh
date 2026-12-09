@@ -6,7 +6,7 @@ PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PROBE="$PLUGIN_ROOT/scripts/detect_codex.sh"
 CONF="$PLUGIN_ROOT/scripts/codex-killswitch.conf"
 MOCKS="$SCRIPT_DIR/mocks"
-TMP="$(mktemp -d -t sd-detect-codex-test-XXXXXX)"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/sd-detect-codex-test.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 chmod +x "$MOCKS"/bin-stubs/* "$MOCKS"/safe-v1/* "$MOCKS"/bad-version/* \
          "$MOCKS"/below-floor/* "$MOCKS"/unreadable-version/* 2>/dev/null || true

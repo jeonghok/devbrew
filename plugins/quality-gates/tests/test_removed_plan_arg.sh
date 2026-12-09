@@ -6,7 +6,7 @@ PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 SETUP="$PLUGIN_ROOT/scripts/setup-qg.sh"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
 
-R=$(mktemp -d) && [ -d "$R" ] || { echo "mktemp 실패" >&2; exit 1; }
+R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$R" ] || { echo "mktemp 실패" >&2; exit 1; }
 trap 'cd / && rm -rf "$R"' EXIT
 git init -q -b main "$R" && git -C "$R" config user.email t@t && git -C "$R" config user.name t
 ( cd "$R" && echo x > a && git add a && git -c commit.gpgsign=false commit -qm a ) || exit 1

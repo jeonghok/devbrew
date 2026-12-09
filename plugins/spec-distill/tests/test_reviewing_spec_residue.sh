@@ -54,7 +54,7 @@ fi
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
-SCRATCH="$(mktemp -d -t sd-rs-residue-XXXXXX)" || { echo "scratch 생성 실패" >&2; exit 1; }
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/sd-rs-residue.XXXXXX")" || { echo "scratch 생성 실패" >&2; exit 1; }
 cleanup() { chmod -R u+w "$SCRATCH" 2>/dev/null; rm -rf "$SCRATCH"; }
 trap cleanup EXIT
 # 펜스에 넘기는 문서는 스크래치(git 밖)의 사본이다 — 상태 루트는 문서가 사는 레포에서 오므로 레포 안 파일을

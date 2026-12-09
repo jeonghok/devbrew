@@ -51,7 +51,7 @@ $REVIEW_DIFF"
 [ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "$FILES"; exit 0; }
 . "$REPO/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 
 cat > "$T/check.py" <<'PY'
 """칸 계약 검사기. 사용: check.py <루트> <케이스>

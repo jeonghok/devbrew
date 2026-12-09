@@ -20,7 +20,7 @@ assert() {
 }
 
 # --- Case 1: fresh state creation ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"
+TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); cd "$TMPDIR"
 SID="test-fresh-$$"
 unset CLAUDE_CODE_SESSION_ID
 "$SCRIPT" --session-id "$SID" >/dev/null 2>&1
@@ -40,7 +40,7 @@ assert "K-1: setup 이 pipeline.md 를 쓰지 않는다" "! test -e '.claude/qua
 cd / && rm -rf "$TMPDIR"
 
 # --- Case 2: --ensure idempotency (second call is no-op; same mtime) ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"
+TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); cd "$TMPDIR"
 SID="test-ensure-$$"
 unset CLAUDE_CODE_SESSION_ID
 CLAUDE_CODE_SESSION_ID="$SID" "$SCRIPT" --ensure >/dev/null 2>&1
@@ -53,7 +53,7 @@ assert "--ensure idempotent (no rewrite)" "test '$mtime1' = '$mtime2'"
 cd / && rm -rf "$TMPDIR"
 
 # --- Case 3: DEVBREW_QUALITY_GATES_RUNTIME_MAX_RESOLUTIONS 는 더 읽히지 않는다 (대상 소멸) ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"
+TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); cd "$TMPDIR"
 SID="test-maxres-$$"
 unset CLAUDE_CODE_SESSION_ID
 DEVBREW_QUALITY_GATES_RUNTIME_MAX_RESOLUTIONS=99 "$SCRIPT" --session-id "$SID" >/dev/null 2>err
@@ -63,7 +63,7 @@ assert "옛 해소 루프 스위치에 경고도 없다(읽는 자리가 없다)
 cd / && rm -rf "$TMPDIR"
 
 # --- Case 4: per-session folder isolation ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"
+TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); cd "$TMPDIR"
 SID="test-isolation-$$"
 unset CLAUDE_CODE_SESSION_ID
 CLAUDE_CODE_SESSION_ID="$SID" "$SCRIPT" >/dev/null 2>&1
@@ -72,7 +72,7 @@ assert "no flat-layout state files" "! ls .claude/quality-gates*.md 2>/dev/null 
 cd / && rm -rf "$TMPDIR"
 
 # --- Case 5: missing both env and arg → hard fail ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"
+TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); cd "$TMPDIR"
 unset CLAUDE_CODE_SESSION_ID
 "$SCRIPT" >/dev/null 2>err
 RC=$?
@@ -81,7 +81,7 @@ assert "error message mentions session" "grep -qi 'session' err"
 cd / && rm -rf "$TMPDIR"
 
 # --- Case 6: 제거된 인자 넷 — 한 줄 공지 후 정상 진행 (AC1 · 설계 §6.5.2) ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"
+TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); cd "$TMPDIR"
 unset CLAUDE_CODE_SESSION_ID
 for a in review runtime both --skip-runtime; do
   "$SCRIPT" "$a" --session-id "test-rm-${a#--}-$$" >out 2>err
@@ -97,7 +97,7 @@ assert "제거 인자가 없으면 공지가 없다" "! grep -q '인자는 제�
 cd / && rm -rf "$TMPDIR"
 
 # --- Case 7: 제거 인자 + 존치 인자 (Review Focus 2) · --paths · --gc (R-AE, 선재 결함) ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"
+TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); cd "$TMPDIR"
 unset CLAUDE_CODE_SESSION_ID
 "$SCRIPT" review --paths 'src/*' 'lib/*' --session-id "test-rp-$$" >out 2>err
 RC=$?
@@ -124,7 +124,7 @@ assert "'branch review' 는 review 를 브랜치 이름으로 삼키지 않고 �
 cd / && rm -rf "$TMPDIR"
 
 # --- Case 8: v10 에서 없앤 인자 넷 — 안내 한 줄을 내고 실행하지 않는다 (AC25) ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"
+TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); cd "$TMPDIR"
 unset CLAUDE_CODE_SESSION_ID
 i=0
 for args in "branch feat-x" "--reset" "--gc" "--pr-url https://example.invalid/pull/1" "--paths src/* --gc"; do
@@ -150,7 +150,7 @@ assert "AC25: 'branch --paths glob' 는 exit 0 (--paths 를 브랜치 이름으�
 cd / && rm -rf "$TMPDIR"
 
 # --- Case X4: setup 이 같은 세션에 남은 e2e 앱을 내린다(걷기 도중 끊긴 앞 실행) ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"
+TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); cd "$TMPDIR"
 SID="test-e2eleft-$$"
 mkdir -p ".claude/quality-gates/$SID"
 : > ".claude/quality-gates/$SID/result.md"
@@ -169,7 +169,7 @@ pkill -f "sleep 301.$$" 2>/dev/null
 cd / && rm -rf "$TMPDIR"
 
 # --- Case X4b: 내리지 못하면 사유가 stderr 에 실린다 ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"
+TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); cd "$TMPDIR"
 SID="test-e2ebad-$$"
 mkdir -p ".claude/quality-gates/$SID"
 : > ".claude/quality-gates/$SID/result.md"
@@ -181,7 +181,7 @@ assert "X4b: stderr 에 내리지 못한 사유가 실린다" "grep -q 'pgid 파
 cd / && rm -rf "$TMPDIR"
 
 # --- AC21: range 인자 ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"; git init -q -b trunk; unset CLAUDE_CODE_SESSION_ID
+TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); cd "$TMPDIR"; git init -q -b trunk; unset CLAUDE_CODE_SESSION_ID
 out="$("$SCRIPT" --session-id "test-range-$$" range abc123 2>&1)"; rc=$?
 assert "range <값>: rc 0" "[ $rc = 0 ]"
 assert "range <값>: 모르는 인자로 읽지 않는다" "! printf '%s' \"\$out\" | grep -q '모르는 인자'"
@@ -205,7 +205,7 @@ assert "range a..b: 모르는 인자로 읽지 않는다" "! printf '%s' \"\$out
 cd / && rm -rf "$TMPDIR"
 
 # --- 없어진 인자 --origin · --answered: 다른 모르는 인자와 같은 rc · 같은 사유 꼴로 멈춘다 ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"; git init -q -b trunk; unset CLAUDE_CODE_SESSION_ID
+TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); cd "$TMPDIR"; git init -q -b trunk; unset CLAUDE_CODE_SESSION_ID
 for arg in --origin --answered; do
   for combo in "${arg} docs/a.md" "range x ${arg} docs/a.md"; do
     sid="test-gone-arg-$$-${arg#--}"
@@ -225,7 +225,7 @@ assert "--help 에 --suite-lock 이 있다(양성 짝)" "printf '%s' \"\$h\" | g
 cd / && rm -rf "$TMPDIR"
 
 # --- --suite-lock (R7 §4 · AC11 · AC15): 값 검사 넷 · 잠금 자리 파일을 시작마다 지우고 인자가 있으면 다시 쓴다 ---
-TMPDIR=$(mktemp -d); cd "$TMPDIR"
+TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); cd "$TMPDIR"
 unset CLAUDE_CODE_SESSION_ID
 lpf() { printf '.claude/quality-gates/%s/suite-lock-path.txt' "$1"; }
 folder_sig() { ( cd ".claude/quality-gates/$1" && ls -A && cksum result.md && stat -f %m result.md 2>/dev/null || stat -c %Y result.md ) 2>&1; }

@@ -14,7 +14,7 @@ fi
 export PYTHONDONTWRITEBYTECODE=1
 unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS
 SK="$SD/skills/roadmap-draft/SKILL.md"
-T="$(mktemp -d)"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 T="$(cd "$T" && pwd -P)"; trap 'rm -rf "$T"' EXIT
 
 has() {    # has <파일> <리터럴>

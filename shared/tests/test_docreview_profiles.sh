@@ -14,7 +14,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 SCRIPTS="${SCRIPTS:-$REPO_ROOT/plugins/spec-distill/scripts}"
 export PYTHONDONTWRITEBYTECODE=1
-TMPD="$(mktemp -d -t docreview-prof-XXXXXX)" || exit 1
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/docreview-prof.XXXXXX")" || exit 1
 trap 'rm -rf "$TMPD"' EXIT
 # 정본 값 몇 개
 DD="$REPO_ROOT/plugins/spec-distill/references/docreview-profiles/design-doc.md"

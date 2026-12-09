@@ -38,7 +38,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 SRC="$REPO_ROOT/shared/docreview/scripts"
 export PYTHONDONTWRITEBYTECODE=1
-BASE_MUT="$(mktemp -d -t docreview-mut-XXXXXX)" || exit 1
+BASE_MUT="$(mktemp -d "${TMPDIR:-/tmp}/docreview-mut.XXXXXX")" || exit 1
 trap 'rm -rf "$BASE_MUT"' EXIT
 # 필드 없는 프로필 사본은 여기서 한 번 재고 넘긴다 — run_case 마다 cases.sh 가 다시 재지 않는다.
 # 못 만들면 run_case 가 셀마다 빈 줄을 내던 그 실패를 여기서 한 번에 낸다.
@@ -68,7 +68,7 @@ run_case() {   # run_case <scripts-dir> <case-fn> → "<fail> <pass> <traceback:
   ( set +u
     REPO_ROOT="$REPO_ROOT"; SCRIPTS="$1"
     . "$REPO_ROOT/shared/tests/assert.sh"; . "$REPO_ROOT/shared/tests/fixtures/docreview/cases.sh"; . "$REPO_ROOT/shared/tests/fixtures/docreview/cases_advice.sh"
-    _out="$(mktemp -t docreview-runcase-XXXXXX)"
+    _out="$(mktemp "${TMPDIR:-/tmp}/docreview-runcase.XXXXXX")"
     "$2" >"$_out" 2>&1
     carry_fold >>"$_out" 2>&1; rm -f "$_CASES_CARRY"   # 케이스의 $(…) 안 거절 — finish 를 부르지 않으니 여기서 센다
     _tb=0

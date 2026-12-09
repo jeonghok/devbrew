@@ -31,7 +31,7 @@ SKILL="$QGP/skills/quality-pipeline/SKILL.md"
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 FENCE="$QGP/tests/lib/skill_fence.py"
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 P_RV='<Step 3 의 RV 절대 경로>'
 SID="detfail01"
 

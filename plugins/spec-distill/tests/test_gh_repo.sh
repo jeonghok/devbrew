@@ -11,7 +11,7 @@ SCRIPTS="$ROOT/plugins/spec-distill/scripts"
 GR="$SCRIPTS/gh_repo.py"
 PY="$(python3 -I -c 'import sys; print(sys.executable)')" || exit 1
 [ -n "$PY" ] && [ -x "$PY" ] || exit 1
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
 T="$(cd "$T" && pwd -P)" || exit 1

@@ -48,7 +48,7 @@ fi
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
-SCRATCH="$(mktemp -d -t sd-rb-residue-XXXXXX)" || { echo "scratch 생성 실패" >&2; exit 1; }
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/sd-rb-residue.XXXXXX")" || { echo "scratch 생성 실패" >&2; exit 1; }
 cleanup() { chmod -R u+w "$SCRATCH" 2>/dev/null; rm -rf "$SCRATCH"; }
 trap cleanup EXIT
 

@@ -71,7 +71,7 @@ fi
 OBS_REPO="$REPO_ROOT"
 . "$REPO_ROOT/plugins/quality-gates/tests/lib/codex_observation.sh"
 
-SCRATCH="$(mktemp -d -t sd-web-obs-XXXXXX)" || SCRATCH=""
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/sd-web-obs.XXXXXX")" || SCRATCH=""
 if [[ -z "$SCRATCH" || ! -d "$SCRATCH" ]]; then
   no "관측 scratch 디렉토리 생성 실패 — 아래 AC21 실행-관측 판정은 전부 건너뛴다"
 else

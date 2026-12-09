@@ -18,7 +18,7 @@ PLUGIN_ROOT="$QG"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 . "$(dirname "$0")/lib/recritic_fixture.sh"
 
-tmp="$(mktemp -d -t qg-dropnotice-XXXXXX)" || exit 1
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/qg-dropnotice.XXXXXX")" || exit 1
 trap 'rc=$?; rm -rf "$tmp"; exit $rc' EXIT
 
 # ── (a) 생산자 — 두 출처 모두에서 공지가 stdout에 나온다 ──────────────────────
