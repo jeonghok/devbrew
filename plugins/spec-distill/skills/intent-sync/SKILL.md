@@ -181,7 +181,7 @@ AskUserQuestion({ questions: [{
 
 ## 확산
 
-1. **원문 보존** — 사용자가 준 원문(요청·생각·대화 로그·자료)을 **`$AUDIT` 파일의
+1. **원문 보존** — 사용자가 준 원문(요청·생각·대화 로그·자료)을 **`$AUDIT_ABS` 파일(레포 꼭대기 기준 절대경로)의
    `## 1. 원문` 절**에 그대로 옮겨 적습니다(append-only — 이후 라운드의 원문도 요약하지
    않고 계속 덧붙입니다). 쓰기 전에 `### 비밀값 가리기` 대로 가린다. 처음 쓸 때 템플릿 frontmatter 의 `session_id: <uuid>` 를 `## 상태` 블록의
    `$sid` 실값으로 적습니다. `$AUDIT` 경로와 이 skill 이 **무엇을 만들고 무엇을 만들지
@@ -343,9 +343,9 @@ fi
 
 | 만드는 것 | 어디에 | 언제 |
 |---|---|---|
-| audit (`$AUDIT`) | 의도 폴더(`intent_dir` — `## 상태` 블록의 `$IDIR`) | `## 확산` 1번부터 — 덧붙이기(예외 둘: `## 1` 의 인용 감싸기 · `## 2` 의 어긋난 풀이 줄 제자리 수정). 첫 write 때 frontmatter `session_id: <sid>` 를 적는다 — 이후 라운드의 이름 되찾기가 그 값을 본다 |
+| audit (`$AUDIT_ABS`) | 레포 꼭대기의 의도 폴더(`intent_dir` — `## 상태` 블록의 `$IDIR`) — 쓸 때는 `## 상태` 블록이 낸 절대경로 `$AUDIT_ABS` 를 쓴다 | `## 확산` 1번부터 — 덧붙이기(예외 둘: `## 1` 의 인용 감싸기 · `## 2` 의 어긋난 풀이 줄 제자리 수정). 첫 write 때 frontmatter `session_id: <sid>` 를 적는다 — 이후 라운드의 이름 되찾기가 그 값을 본다 |
 | 긴 초안 | `$AUDIT` 의 `## 3. 긴 초안` 절 | 압축 **직전** — 깎기 전에 여기 먼저 쓴다 |
-| intent-seed (`$SEED`) | 〃 | 압축 직후 — **게이트 직전 구조 검사보다 먼저** |
+| intent-seed (`$SEED_ABS`) | 〃 — 쓸 때는 절대경로 `$SEED_ABS` 를 쓴다 | 압축 직후 — **게이트 직전 구조 검사보다 먼저** |
 | 덜어 낸 것 표 | `$AUDIT` 의 `## seed 에서 덜어 낸 것` 절 | 압축 직후 — seed 와 함께 쓴다 |
 | 리뷰 엔진 자리 `$STATE_DIR` — 엔진 원장 · 번들 둘(`$BUNDLE` · `$BUNDLE_RC`) · 리뷰어 산출물(`critic-<i>.txt` · `recritic.txt` · `$CODEX_YAML`) · 저자 편집 기준 사본(`$SEED_BASE`) · 저자 편집 이유 파일(`hunk-reasons.txt`) · 쓴 지적 목록(`hunk-used-findings.txt`) · 동시 리뷰 표지(`reviewing-by` · `last-session`) · `## 2` 답 문구 파일(`said-r<n>.txt` — 질문 라운드마다, 한 줄로 이은 뒤 지운다) | `<state-root>/.docreview/<seed 이름>-<해시>/` | 리뷰 라운드마다 — 경로는 seed 의 절대경로의 순수 함수다 |
 
@@ -365,6 +365,8 @@ ROOT="$(python3 "$SD/scripts/state_path.py" state-root --ensure)" || ROOT=""
 [ -n "$ROOT" ] || { echo "[spec-distill] 상태 폴더를 쓸 수 없다(위 사유) — 고친 뒤 이 블록을 다시 돌린다" >&2; exit 1; }
 IDIR="$(python3 "$SD/scripts/repo_defaults.py" get intent_dir)" || IDIR=""
 [ -n "$IDIR" ] || { echo "[spec-distill] 의도 폴더를 정하지 못했다 — 위 줄의 사유를 고친 뒤 다시 돌린다" >&2; exit 1; }
+# 레포 꼭대기에서 돈다 — 하위 폴더에서 연 세션도 seed · 기록 파일의 자리와 커밋 · 구조 검사가 레포 꼭대기 기준이다
+TOP="$(git rev-parse --show-toplevel)" && cd "$TOP"
 # 두 산출 문서의 이름. 첫 라운드는 TOPIC 으로 정하고, audit 을 처음 쓸 때 frontmatter `session_id` 에 이 세션 id 를
 # 적는다. 그 뒤로는 그 audit 에서 되찾는다 — 이 블록을 다시 돌리면 같은 두 경로가 나온다. TOPIC 이 실값이면 그 주제의
 # audit 만 되찾는다 — 같은 세션에서 다른 주제로 다시 열면 옛 주제의 audit · seed 를 다시 쓰지 않고 새 이름으로 간다.
