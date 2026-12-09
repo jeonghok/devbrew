@@ -22,7 +22,7 @@
 - 과제 구현 · 리뷰는 고친 파일과 그 파일을 덮는 테스트만 돌린다. 전체 스위트는 Task 5 에서 컨트롤러가 공유 스위트 잠금 아래 한 번 돈다.
 - 사용자가 `PYTHONPYCACHEPREFIX` 를 비어 있지 않은 값으로 정했으면 덮지 않는다(설계 §1.3).
 - 커밋 설명은 한국어, `type(scope)` 은 영어. 구현 커밋마다 트레일러 `Spec: docs/superpowers/specs/2026-12-09-tmp-cleanup-leaks-design.md`.
-- 판: 머지 직전 `origin/main` 의 판을 `git diff` 로 견주고 그 위의 다음 patch 번호를 쓴다(이번 머지에서는 quality-gates 19.3.4 · spec-distill 12.11.4).
+- 판: 머지 직전 `origin/main` 의 판을 `git diff` 로 견주고 그 위의 다음 patch 번호를 쓴다(이번 머지에서는 quality-gates 19.4.1 · spec-distill 12.13.1).
 
 ## Review Focus
 

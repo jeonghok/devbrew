@@ -121,7 +121,9 @@ class CodexProfileCli(Base):
 
     def test_unset_outside_repo_tier_still_says_outside(self):
         # 음의 짝 — 등급(tier)은 레포 밖 알림을 그대로 낸다. 줄이는 것은 codex-profile 의 rc 1 갈래뿐이다
-        _rc, _out, err = self.cli("tier", "top", "--root", self.outside)
+        rc, out, err = self.cli("tier", "top", "--root", self.outside)
+        self.assertEqual(rc, 0, err)
+        self.assertTrue(out.strip(), err)
         self.assertIn("레포 밖이라", err)
 
     def test_set_rc0(self):

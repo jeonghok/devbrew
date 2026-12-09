@@ -3,12 +3,17 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [19.3.4] — 2026-12-09
+## [19.4.1] — 2026-12-10
 
 ### Fixed
 - **차등 테스트의 바이트코드 캐시** — 공유 `run-test-selection.sh` 가 준비 명령(venv · pip)과 러너가 만드는 `.pyc` 를 일회용 트리의 git 폴더 아래로 보낸다. 트리를 지우면 함께 사라지고, 시스템 Python 의 기본 캐시(`~/Library/Caches/com.apple.python`)에 쌓이지 않는다. 직접 정한 `PYTHONPYCACHEPREFIX` 는 그대로 둔다.
 - **차등 테스트의 venv 준비** — 준비 명령의 임시 폴더도 일회용 트리의 git 폴더 아래로 보낸다. venv 를 만들 때 pip 가 `TMPDIR` 에 풀어 두고 지우지 않던 `cacert.pem` 이 실행마다 하나씩 쌓이지 않는다(#392).
 - **artifact codex 러너의 프롬프트 생성 오류** — 생성기 오류가 작업 폴더 안 파일이 아니라 stderr 로 바로 나온다. 끝에 작업 폴더를 지워도 실패 원인이 남는다.
+
+## [19.4.0] — 2026-12-09
+
+### Changed
+- 「사람에게 쓰는 글」 공통 지침의 제목 · 목록 줄이 긴 산문 대신 제목 · 목록 · 계층으로 나눠 쓰고, 이유와 결과를 잇는 설명은 문장으로 쓴다고 말한다. 적용 범위는 그대로다(사용자에게 보이는 글).
 
 ## [19.3.3] — 2026-12-09
 
