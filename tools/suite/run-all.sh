@@ -29,7 +29,9 @@ if [ -n "$TIMING" ]; then
   esac
 fi
 RUNNER="tools/suite/run_unittest_dir.py"
-LIST="$(mktemp "${TMPDIR:-/tmp}/run-all.XXXXXX")" || exit 2
+# 바깥 임시 폴더 끝의 / 는 뗀다(macOS 기본값은 / 로 끝난다) — 대상 폴더 경로에 // 가 끼지 않게.
+OUTER_TMP="${TMPDIR:-/tmp}"; OUTER_TMP="${OUTER_TMP%/}"; [ -n "$OUTER_TMP" ] || OUTER_TMP=/
+LIST="$(mktemp "${OUTER_TMP%/}/run-all.XXXXXX")" || exit 2
 trap 'rm -f -- "$LIST" "$LIST.warned" "$LIST.peers-warned" "$LIST.stamp-err" "$LIST.only"; rm -rf -- "$LIST.config"; chmod -R u+rwx -- "$LIST".t.* 2>/dev/null; rm -rf -- "$LIST".t.*' EXIT
 export PYTHONDONTWRITEBYTECODE=1
 # 개발자 홈의 Claude Code 설정 폴더(사용자 설정 devbrew.md · 세션 기록)가 테스트 결과에 새지 않게 빈 폴더를 준다.
@@ -38,8 +40,11 @@ mkdir -- "$LIST.config" || exit 2
 export CLAUDE_CONFIG_DIR="$LIST.config"
 
 # tmp_open — 대상 하나에 줄 빈 폴더를 TD 에 둔다. 만들지 못하면 TD 는 빈 값이다.
+# 대상에게는 끝에 / 를 붙여 준다(TMPDIR="$TD/") — macOS 기본 TMPDIR 처럼 `"${TMPDIR:-/tmp}/x"` 가 // 를
+# 만드는 조건이라, 직접 돌릴 때만 깨지는 경로 비교를 스위트도 본다.
 tmp_open() {
   TD="$(mktemp -d "$LIST.t.XXXXXX")" || TD=""
+  if [ -n "$TD" ]; then TT="$TD/"; else TT="${TMPDIR:-/tmp}"; fi
 }
 
 # tmp_close <대상> — TD 에 남은 것을 한 줄로 알리고 지운다. 이름은 앞 3개, 이스케이프 불가 글자는 ? 다.
@@ -221,7 +226,7 @@ fi
   while IFS= read -r f; do
     [ -z "$ONLY_ON" ] || grep -qxF -- "$f" "$LIST.only" || continue
     tmp_open
-    out="$(TMPDIR="${TD:-${TMPDIR:-/tmp}}" bash "$f" 2>&1 < /dev/null)"; rc=$?
+    out="$(TMPDIR="$TT" bash "$f" 2>&1 < /dev/null)"; rc=$?
     emit "$f" "$rc" "$out" 's/^ *(✗|FAIL:) //p'
     tmp_close "$f"
     timing_mark sh "$f"
@@ -230,7 +235,7 @@ fi
     [ -z "$ONLY_ON" ] || grep -qxF -- "$d" "$LIST.only" || continue
     [ -d "$d" ] || continue
     tmp_open
-    out="$(TMPDIR="${TD:-${TMPDIR:-/tmp}}" SUITE_TIMING_FILE="$TIMING" python3 "$RUNNER" "$d" 2>&1)"; rc=$?
+    out="$(TMPDIR="$TT" SUITE_TIMING_FILE="$TIMING" python3 "$RUNNER" "$d" 2>&1)"; rc=$?
     py_notes "$out"
     emit "$d" "$rc" "$out" '/^(FAIL|ERROR): /p'
     tmp_close "$d"
@@ -241,7 +246,7 @@ fi
     [ -z "$ONLY_ON" ] || grep -qxF -- "$d" "$LIST.only" || continue
     ls "$d"/test_*.py >/dev/null 2>&1 || continue
     tmp_open
-    out="$(TMPDIR="${TD:-${TMPDIR:-/tmp}}" SUITE_TIMING_FILE="$TIMING" python3 "$RUNNER" "$d" 2>&1)"; rc=$?
+    out="$(TMPDIR="$TT" SUITE_TIMING_FILE="$TIMING" python3 "$RUNNER" "$d" 2>&1)"; rc=$?
     py_notes "$out"
     emit "$d" "$rc" "$out" '/^(FAIL|ERROR): /p'
     tmp_close "$d"
@@ -250,7 +255,7 @@ fi
   for f in $(git ls-files 'plugins/*/tests/*.test.mjs'); do
     [ -z "$ONLY_ON" ] || grep -qxF -- "$f" "$LIST.only" || continue
     tmp_open
-    out="$(TMPDIR="${TD:-${TMPDIR:-/tmp}}" node --test --test-reporter=tap "$f" 2>&1)"; rc=$?
+    out="$(TMPDIR="$TT" node --test --test-reporter=tap "$f" 2>&1)"; rc=$?
     emit "$f" "$rc" "$out" 's/^[[:space:]]*not ok( [0-9]+)?( - )?//p'
     tmp_close "$f"
     timing_mark node "$f"

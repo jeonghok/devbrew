@@ -4,6 +4,8 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
+# macOS 기본 TMPDIR 는 / 로 끝난다 — `"${TMPDIR:-/tmp}/x"` 가 // 를 만들면 정규화된 경로와 글자로 견주는 단언이 어긋난다.
+case "${TMPDIR:-}" in ?*/) TMPDIR="${TMPDIR%/}" ;; esac
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT

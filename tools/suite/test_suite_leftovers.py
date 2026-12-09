@@ -97,6 +97,14 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
         self.assertEqual((rc, out), (1, "FAILED shared/tests/test_z.sh: broke\n"
                                      + LEFT % ("shared/tests/test_z.sh", "1개: z")))
 
+    def test_target_tmpdir_ends_with_slash(self):
+        """macOS 기본 TMPDIR 처럼 끝이 / 다 — `"${TMPDIR:-/tmp}/x"` 가 // 를 만드는 조건을 스위트에서도 본다."""
+        repo = self.make_repo({"shared/tests/test_s.sh":
+                               'case "$TMPDIR" in */) ;; *) echo "  ✗ noslash"; exit 1 ;; esac\n'
+                               'case "$TMPDIR" in *//*) echo "  ✗ double"; exit 1 ;; esac\n'})
+        rc, out, _ = self.run_all(repo, {"TMPDIR": self.tmp + "/"})
+        self.assertEqual((rc, out), (0, ""))
+
     def test_pythondontwritebytecode_exported(self):
         repo = self.make_repo({"shared/tests/test_pyc.sh":
                                '[ "${PYTHONDONTWRITEBYTECODE:-}" = 1 ] || { echo "  ✗ pyc"; exit 1; }\n'})

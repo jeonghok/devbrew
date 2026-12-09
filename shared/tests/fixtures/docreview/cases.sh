@@ -1,10 +1,20 @@
 # docreview 행동 케이스 — 행동 락(test_docreview_*.sh)과 mutation 락(test_docreview_mutations.sh)이 공유한다.
 # 계약: 이 파일을 source 하기 전에 REPO_ROOT · SCRIPTS 가 정의돼 있어야 하고 assert.sh 가 로드돼 있어야 한다.
 #       각 case_* 는 자기 임시 디렉토리를 만들고 끝에 지운다. 관측은 assert_* 로만 낸다.
+# macOS 기본 TMPDIR 는 / 로 끝난다 — `"${TMPDIR:-/tmp}/x"` 가 // 를 만들면 정규화된 경로와 글자로 견주는 단언이 어긋난다.
+case "${TMPDIR:-}" in ?*/) TMPDIR="${TMPDIR%/}" ;; esac
 FX="$REPO_ROOT/shared/tests/fixtures/docreview"
 # 필드 없는 사본 — 이 파일의 케이스는 must_catch 를 지목하지 않은 프로필의 동작(라우팅 현행)을 잰다.
 # must_catch 를 지목한 동작은 cases_advice.sh 가 실제 프로필($PROF_MC)로 잰다.
-PROF_SD="${DOCREVIEW_PROF_SD:-$(bash "$FX/nofield_profiles.sh")}"
+# 직접 만들 때는 이 셸만의 폴더 아래에 만들고 finish 가 지운다(#392 — 만든 쪽이 치운다). 공유 캐시로 두면
+# 테스트가 끝난 뒤 임시 폴더에 남고, 다른 실행과 함께 쓰면 누가 지울지 정할 수 없다.
+_CASES_NOFIELD_OWN=""
+if [ -n "${DOCREVIEW_PROF_SD:-}" ]; then
+  PROF_SD="$DOCREVIEW_PROF_SD"
+else
+  _CASES_NOFIELD_OWN="$(mktemp -d "${TMPDIR:-/tmp}/docreview-nofield-own.XXXXXX")" || { echo "[cases.sh] 사본 프로필 폴더를 만들지 못했다" >&2; exit 1; }
+  PROF_SD="$(TMPDIR="$_CASES_NOFIELD_OWN" bash "$FX/nofield_profiles.sh")"
+fi
 # 위 서브셸의 실패(빈 PROF_SD)를 그냥 넘기면 "$PROF_SD/design-doc.md" 가 "/design-doc.md" 로
 # 풀려 아래 모든 케이스가 무관한 방식으로 조용히 깨진다 — 여기서 바로 죽는다. `exit` 를 쓰는
 # 이유: 이 파일을 source 하는 모든 자리(anchor·gate_visibility·intent·route·state·
@@ -52,6 +62,7 @@ _R1_TEMPLATES_OWN=""   # r1_templates_on 이 이 셸에서 만든 템플릿 폴�
 finish() {   # 운반 파일은 이 파일을 source 한 셸에서만 접고 지운다 — 서브셸의 finish 가 부모 몫을 지우지 않게
   if [ "$BASH_SUBSHELL" -eq "$_CASES_SUB0" ]; then carry_fold; rm -f "$_CASES_CARRY"
     if [ -n "$_R1_TEMPLATES_OWN" ]; then rm -rf "$_R1_TEMPLATES_OWN"; fi
+    if [ -n "$_CASES_NOFIELD_OWN" ]; then rm -rf -- "$_CASES_NOFIELD_OWN"; fi
   fi
   _cases_finish_orig
 }
@@ -694,7 +705,7 @@ case_AC38_audit_row10_11_entry_flags() {
   put_snap "$d" "$d/s3.json" && py docreview_state.py begin-round --state-dir "$d" >/dev/null
   local err; err=""; put_snap "$d" "$d/s4.json" && err="$(py docreview_state.py begin-round --state-dir "$d" --extra-approval '   ' --extra-approval-source typed 2>&1 >/dev/null)"; rc=$?
   assert_contains "$err" '"reason": "extra_approval_blank"' "AC38 감사11: 공백뿐인 추가 승인은 거부"
-  rm -rf "$d"
+  rm -rf "$d" "$dmc"
 }
 # ── AC38 — 쓰는 때의 울타리 하나(불변 절 ∪ 결정 기록 · 미룸 절)가 면제를 정한다 ─────────────
 br() {   # br <state-dir> <doc> — 그 문서로 다음 라운드를 연다(스냅숏 s<n>.json)

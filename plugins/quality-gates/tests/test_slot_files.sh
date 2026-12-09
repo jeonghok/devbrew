@@ -51,6 +51,8 @@ $REVIEW_DIFF"
 [ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "$FILES"; exit 0; }
 . "$REPO/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
+# macOS 기본 TMPDIR 는 / 로 끝난다 — `"${TMPDIR:-/tmp}/x"` 가 // 를 만들면 정규화된 경로와 글자로 견주는 단언이 어긋난다.
+case "${TMPDIR:-}" in ?*/) TMPDIR="${TMPDIR%/}" ;; esac
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 
 cat > "$T/check.py" <<'PY'

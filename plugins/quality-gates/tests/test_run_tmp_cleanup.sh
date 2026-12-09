@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md
 # qg 실행 임시 폴더(RV)는 실행이 어떻게 끝나든 지운다 (#392).
 #
 # 막는 실패: Step 3 이 실행마다 RV 를 만들고 지우지 않아, 시스템 임시 폴더에 `angles.txt · findings.yaml ·
