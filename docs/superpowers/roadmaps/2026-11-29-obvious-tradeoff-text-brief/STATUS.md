@@ -1,7 +1,7 @@
 # STATUS — 사람에게 쓰는 글의 낡은 틀 걷어내기 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md
-- 계산: 2026-12-08 23:30 +0900 · 기준 커밋 681fdafa · 지휘 세션 1f9b7dce
+- 계산: 2026-12-09 20:17 +0900 · 기준 커밋 4916abd5 · 지휘 세션 0db8c799
 
 ## 에픽
 - E3 고를 근거를 싣는 질문의 꼴 · 설계 중 · 브랜치 있음 · spec 없음
