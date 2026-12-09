@@ -20,30 +20,33 @@
 # 쓰는 파일(<dir> 안 임시 폴더에 쓴 뒤 mv):
 #   review-i<N>.names      거르기 전 경로 전부(한 줄에 하나)
 #   review-i<N>.full.diff  거르기 전 diff
-#   review-i<N>.diff       문서 경로를 뺀 diff — 리뷰어가 받는 것(남길 경로를 하나씩 적어 만든다)
+#   review-i<N>.diff       문서 경로를 뺀 diff — 리뷰어가 받는 것(남길 경로를 하나씩 적어 만든다). 너무 큰 파일의
+#                          조각은 머리 줄과 「본문을 싣지 않았다」 한 줄로 줄인다
 #   review-i<N>.doc-paths  doc_paths.py select 출력(어느 경로를 왜 뺐고 남겼는지) — 폴더 이름이라 빼지 않은 경로는
 #                          reviewed<TAB><경로> 줄, excluded: 는 뺀 뒤 수
 #   review-i<N>.self-state 건너뛴 untracked qg 상태 경로(한 줄에 하나, 없으면 빈 파일)
-#   review-i<N>.gen-files  생성 파일 판정(gen_files.py) — 첫 세 줄은 stdout 의 generated_* 세 줄과 같고, 그 뒤에
-#                          exclude<TAB><경로><TAB><name|base-attr><TAB><더한 줄><TAB><뺀 줄> ·
+#   review-i<N>.gen-files  생성 파일 판정(gen_files.py) — 첫 여섯 줄은 stdout 의 generated_* 세 줄 · large_files ·
+#                          too_large · batches 와 같고, 그 뒤에 exclude<TAB><경로><TAB><name|base-attr><TAB><더한 줄><TAB><뺀 줄> ·
 #                          flag<TAB><경로><TAB><new-file|local-attr|change-attr> ·
-#                          kept<TAB><경로><TAB><repo-attr|change-attr|only-generated> 줄(판정 차례, 경로는 esc_name)
+#                          kept<TAB><경로><TAB><repo-attr|change-attr|only-generated> 줄(판정 차례), 그 뒤에
+#                          large<TAB><경로><TAB><바이트> · too-large<TAB><경로><TAB><바이트> 줄(경로는 esc_name)
 #   review-i<N>.gen.diff   생성 파일로 뺀 경로의 diff 조각만(뺀 것이 없으면 빈 파일)
+#   review-i<N>.batches    묶음 계획(review_batches.py plan --plan 출력 그대로)
 #
-# stdout 14줄: mode · base · head · degraded · degraded_reason · files · filtered_files · excluded ·
-# kept_model · doc_paths_source · self_state · generated_excluded · generated_flagged · generated_kept.
-# session · branch · paths 의 기준선이 degraded 면 일곱 파일을
+# stdout 17줄: mode · base · head · degraded · degraded_reason · files · filtered_files · excluded ·
+# kept_model · doc_paths_source · self_state · generated_excluded · generated_flagged · generated_kept ·
+# large_files · too_large · batches. session · branch · paths 의 기준선이 degraded 면 여덟 파일을
 # 비워 두고 degraded: yes · degraded_reason: <resolve-baseline.sh 의 사유> · files: - · self_state: - ·
-# generated_* 셋 - 로 rc 0
+# 새 여섯 줄 - 로 rc 0
 # (사유가 no-default-branch 면 stderr 에 고치는 법 한 줄). 그 밖에는 degraded_reason: - 다. 리뷰하지 못한 항목(중첩 레포 · 선언되지 않은
 # gitlink · 이전 qg 실행이 남긴 worktree · 이름 대조에서 제외도 리뷰도 되지 않은 바뀐 경로 · git 이 바이너리로 보아
-# 「Binary files … differ」 한 줄로만 diff 에 든 경로)이 있으면 일곱
+# 「Binary files … differ」 한 줄로만 diff 에 든 경로 · 너무 커서 본문을 싣지 못한 경로)이 있으면 여덟
 # 파일은 그대로 쓰고 degraded: yes(files 등은 수 그대로)로 rc 0 — 기준선 degraded 와는
 # files 가 수인지로 갈린다. git 실패 rc 4, 사용 오류 rc 2.
 # 다른 바뀐 경로의 폴더 이름(x 와 x/…)인 문서 경로는 빼지 않고 리뷰한다(stderr 한 줄 · excluded 에 세지 않는다).
 # 생성 파일(gen_files.py 가 판정)로 뺀 경로는 문서 경로와 따로 센다 — excluded: 는 문서 경로 수 그대로이고
 # filtered_files: 는 두 제외를 모두 뺀 뒤의 수다. 생성 파일로 뺄 경로가 다른 바뀐 경로의 폴더 이름이면 빼지 않고
-# 리뷰한다(stderr 한 줄). 속성 읽기 · 판정이 실패하면 rc 4.
+# 리뷰한다(stderr 한 줄). 속성 읽기 · 판정 · 크기 재기가 실패하면 rc 4.
 #
 # qg 자기 산출물(이 실행의 --dir 바로 아래에서 아래 「qg 산출물 문법」 하나에 맞는 경로와 이 리포에
 # 등록된 이 세션의 qg 일회용 worktree)은 session · paths 의 untracked 목록에서만 건너뛰고(이 실행의 앞 단계 산출물이
@@ -129,8 +132,9 @@ OUT_DOC="$DIR/review-i$ITER.doc-paths"
 OUT_SELF="$DIR/review-i$ITER.self-state"
 OUT_GEN="$DIR/review-i$ITER.gen-files"
 OUT_GDIFF="$DIR/review-i$ITER.gen.diff"
+OUT_BATCH="$DIR/review-i$ITER.batches"
 # 앞 실행의 결과가 이번 실패 뒤에 남아 읽히지 않게 먼저 지운다.
-rm -f -- "$OUT_NAMES" "$OUT_FULL" "$OUT_DIFF" "$OUT_DOC" "$OUT_SELF" "$OUT_GEN" "$OUT_GDIFF" \
+rm -f -- "$OUT_NAMES" "$OUT_FULL" "$OUT_DIFF" "$OUT_DOC" "$OUT_SELF" "$OUT_GEN" "$OUT_GDIFF" "$OUT_BATCH" \
   || die "앞 실행의 출력 파일을 지우지 못했다: $DIR"
 T="$(mktemp -d "$DIR/.review-diff.XXXXXX")" || die "임시 폴더를 만들지 못했다: $DIR"
 
@@ -150,21 +154,22 @@ GITD=(git -c core.quotePath=false diff --no-color --no-ext-diff --no-textconv --
 GITD_NOINDEX=(git -c core.quotePath=false diff --no-index --no-color --no-ext-diff --no-textconv
               --src-prefix=a/ --dst-prefix=b/)
 
-publish() {   # 임시 파일 일곱을 제자리로
+publish() {   # 임시 파일 여덟을 제자리로
   mv -f -- "$T/names" "$OUT_NAMES" \
     && mv -f -- "$T/full.diff" "$OUT_FULL" \
     && mv -f -- "$T/doc-paths" "$OUT_DOC" \
     && mv -f -- "$T/self-state" "$OUT_SELF" \
     && mv -f -- "$T/gen-files" "$OUT_GEN" \
     && mv -f -- "$T/gen.diff" "$OUT_GDIFF" \
+    && mv -f -- "$T/batches" "$OUT_BATCH" \
     && mv -f -- "$T/diff" "$OUT_DIFF" \
     || gitfail "결과 파일을 옮기지 못했다: $DIR"
 }
 
 emit() {   # <base> <head> <degraded> <degraded_reason> <files> <filtered> <excluded> <kept> <source> <self_state>
-          # <generated_excluded> <generated_flagged> <generated_kept>
-  printf 'mode: %s\nbase: %s\nhead: %s\ndegraded: %s\ndegraded_reason: %s\nfiles: %s\nfiltered_files: %s\nexcluded: %s\nkept_model: %s\ndoc_paths_source: %s\nself_state: %s\ngenerated_excluded: %s\ngenerated_flagged: %s\ngenerated_kept: %s\n' \
-    "$MODE" "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" "${10}" "${11}" "${12}" "${13}"
+          # <generated_excluded> <generated_flagged> <generated_kept> <large_files> <too_large> <batches>
+  printf 'mode: %s\nbase: %s\nhead: %s\ndegraded: %s\ndegraded_reason: %s\nfiles: %s\nfiltered_files: %s\nexcluded: %s\nkept_model: %s\ndoc_paths_source: %s\nself_state: %s\ngenerated_excluded: %s\ngenerated_flagged: %s\ngenerated_kept: %s\nlarge_files: %s\ntoo_large: %s\nbatches: %s\n' \
+    "$MODE" "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" "${10}" "${11}" "${12}" "${13}" "${14}" "${15}" "${16}"
 }
 
 scope_val() {   # <key> — 범위 파일에서 그 키의 첫 값
@@ -191,7 +196,7 @@ case "$MODE" in
       [ "$why" = no-default-branch ] \
         && echo "review-diff: 기본 브랜치를 찾지 못해 리뷰 범위를 정하지 못했다 — git remote set-head origin --auto 로 고친다" >&2
       : > "$T/names"; : > "$T/full.diff"; : > "$T/doc-paths"; : > "$T/self-state"; : > "$T/diff"
-      : > "$T/gen-files"; : > "$T/gen.diff"
+      : > "$T/gen-files"; : > "$T/gen.diff"; : > "$T/batches"
       publish
       if [ "$MODE" = branch ]; then
         h="$(git rev-parse --verify --quiet HEAD 2>/dev/null)" || h="-"
@@ -199,7 +204,7 @@ case "$MODE" in
       else
         h=worktree
       fi
-      emit - "$h" yes "$why" - - - - - - - - -
+      emit - "$h" yes "$why" - - - - - - - - - - - -
       exit 0
     fi
     BASE="$mb"
@@ -251,12 +256,12 @@ QG_NAMES="$QG_NAMES"'|findings-pre-merge\.yaml'
 QG_NAMES="$QG_NAMES"'|suite-lock-path\.txt|suite-overlap\.txt'
 QG_NAMES="$QG_NAMES"'|e2e-record\.md|e2e-flip\.md|e2e-evidence\.tsv|e2e-cmd\.txt|e2e-gate\.txt'
 QG_NAMES="$QG_NAMES"'|e2e-before\.txt|e2e-after\.txt|e2e-app\.pgid|e2e-app\.log'
-QG_NAMES="$QG_NAMES"'|review-i[1-9][0-9]*\.(names|full\.diff|diff|doc-paths|self-state|gen-files|gen\.diff)'
+QG_NAMES="$QG_NAMES"'|review-i[1-9][0-9]*\.(names|full\.diff|diff|doc-paths|self-state|gen-files|gen\.diff|batches)'
 QG_NAMES="$QG_NAMES"'|review-i[1-9][0-9]*-slot-(security|recritic|ext-[a-z0-9-]+)-b[1-9][0-9]*-t[1-9]-(intent|diff|findings|scope)\.txt'
 QG_NAMES="$QG_NAMES"'|artifact-critique/(merged-t[0-9]+-r[0-9]+(\.yaml|-slot\.txt)|adversarial-t[0-9]+-r[0-9]+\.txt)'
 QG_NAMES="$QG_NAMES"'|result\.md\.tmp\.[0-9]+|e2e-(before|after)\.txt\.tmp|\.resolve-range\.[A-Za-z0-9]{6}'
-QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/(tracked|untracked|filtered|raw|gitmodules|all|excl|excl2|prefix|keep|roots|seen|files|missing|untr|ukeep|numstat|bin|nbin|reviewed|mother|mbin|cand|battr|hattr|gdec|gexcl|gjoin|gtrk|guntr|gnum)\.z'
-QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/(names|full\.diff|diff|doc-paths|doc-paths\.new|self-state|gen-files|gen\.diff)'
+QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/(tracked|untracked|filtered|raw|gitmodules|all|excl|excl2|prefix|keep|roots|seen|files|missing|untr|ukeep|numstat|bin|nbin|reviewed|mother|mbin|cand|battr|hattr|gdec|gexcl|gjoin|gtrk|guntr|gnum|marks)\.z'
+QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/(names|full\.diff|diff|doc-paths|doc-paths\.new|self-state|gen-files|gen\.diff|batches|diff\.sized)'
 QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/link\.(tmp|patch|out)'
 QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/settings(-local)?-(base|head)'
 QG_NAMES_RE="^($QG_NAMES)\$"
@@ -668,7 +673,7 @@ gf_rc=$?
 [ "$gf_rc" -eq 0 ] || gitfail "gen_files.py join 이 실패했다(rc $gf_rc)"
 
 # 판정 기록을 줄로 — 경로는 esc_name 으로만 이스케이프한다(줄바꿈 · 탭이 줄을 위조하지 못하게). 남긴 경로와 사유는
-# KEPT_P · KEPT_R 에도 담는다.
+# KEPT_P · KEPT_R 에도 담는다. 줄은 GEN_LINES 에 들고 있다가 크기와 묶음 절이 gen-files 에 한 번에 쓴다.
 GEN_EX=0; GEN_FL=0; GEN_KE=0; GEN_LINES=(); KEPT_P=(); KEPT_R=()
 while IFS= read -r -d '' gk && IFS= read -r -d '' gp && IFS= read -r -d '' gw \
       && IFS= read -r -d '' na && IFS= read -r -d '' nd; do
@@ -682,10 +687,6 @@ while IFS= read -r -d '' gk && IFS= read -r -d '' gp && IFS= read -r -d '' gw \
     *) gitfail "gen_files.py join 의 기록 꼴이 예상과 다르다" ;;
   esac
 done < "$T/gjoin.z"
-{
-  printf 'generated_excluded: %s\ngenerated_flagged: %s\ngenerated_kept: %s\n' "$GEN_EX" "$GEN_FL" "$GEN_KE"
-  for x in ${GEN_LINES[@]+"${GEN_LINES[@]}"}; do printf '%s\n' "$x"; done
-} > "$T/gen-files" || gitfail "생성 파일 판정을 쓰지 못했다"
 
 nul_list minus "$T/tracked.z" "$T/excl.z" "$T/gexcl.z" > "$T/keep.z" || gitfail "남길 경로를 가리지 못했다"
 nul_list roots "$T/keep.z" "$T/all.z" > "$T/roots.z" || gitfail "남길 경로의 폴더 이름 대조가 실패했다"
@@ -729,6 +730,58 @@ while IFS= read -r -d '' x; do
 Binary files "*|"Binary files "*) printf '%s\0' "$x" >> "$T/bin.z" || gitfail "바이너리 경로 목록을 쓰지 못했다" ;; esac
 done < "$T/nbin.z"
 
+# ── 크기와 묶음 ────────────────────────────────────────────────────────────
+# 걸러진 diff 의 조각 크기로 review_batches.py 가 묶음 계획을 짠다 — 크기 숫자는 그 파일 한 곳에만 있다. 너무 큰 파일이
+# 있으면(too_large 가 0 보다 크면) 그 조각을 머리 줄과 알림 한 줄로 줄인 diff.sized 로 리뷰 diff 를 바꾸고, 그 경로마다
+# 리뷰하지 않은 것으로 센다(UNREVIEWED). filtered_files 는 그대로 센다 — 뺀 것이 아니라 싣지 못한 것이다. 큰 파일 ·
+# 너무 큰 파일 가운데 남긴(kept) 경로가 아닌 것에는 기준 브랜치 속성 파일 안내를, 생성 파일뿐이라 남긴 너무 큰 파일에는
+# 변경을 나누라는 안내를 낸다. 계획 · 표시를 읽지 못하면 rc 4.
+bp_out="$(python3 -X utf8 "$HERE/review_batches.py" plan --diff "$T/diff" --plan "$T/batches" --marks "$T/marks.z" \
+  --out-diff "$T/diff.sized")"
+bp_rc=$?
+[ "$bp_rc" -eq 0 ] || gitfail "review_batches.py plan 이 실패했다(rc $bp_rc)"
+LARGE_N="$(printf '%s\n' "$bp_out" | sed -n 's/^large_files: //p')"
+TOO_N="$(printf '%s\n' "$bp_out" | sed -n 's/^too_large: //p')"
+BATCH_N="$(printf '%s\n' "$bp_out" | sed -n 's/^batches: //p')"
+for x in "$LARGE_N" "$TOO_N" "$BATCH_N"; do
+  case "$x" in ''|*[!0-9]*) gitfail "review_batches.py plan 의 출력 꼴이 예상과 다르다" ;; esac
+done
+if [ "$TOO_N" -gt 0 ]; then
+  mv -f -- "$T/diff.sized" "$T/diff" || gitfail "너무 큰 파일을 줄인 리뷰 diff 로 바꾸지 못했다"
+fi
+SIZE_LINES=(); n_large=0; n_too=0
+while IFS= read -r -d '' mk && IFS= read -r -d '' mp && IFS= read -r -d '' mb; do
+  case "$mb" in ''|*[!0-9]*) gitfail "review_batches.py plan 의 표시 꼴이 예상과 다르다" ;; esac
+  q="$(esc_name "$mp")"
+  case "$mk" in
+    large) n_large=$((n_large + 1)) ;;
+    too-large)
+      n_too=$((n_too + 1)); UNREVIEWED=$((UNREVIEWED + 1))
+      printf 'review-diff: 바뀐 경로 %s 는 너무 커서(%d 바이트) 리뷰 diff 에 본문을 싣지 않아 리뷰하지 않았다\n' "$q" "$mb" >&2 ;;
+    *) gitfail "review_batches.py plan 의 표시 꼴이 예상과 다르다" ;;
+  esac
+  SIZE_LINES+=("${mk}${TAB}${q}${TAB}${mb}")
+  kr=""; i=0
+  while [ "$i" -lt "${#KEPT_P[@]}" ]; do
+    [ "${KEPT_P[$i]}" = "$mp" ] && kr="${KEPT_R[$i]}"
+    i=$((i + 1))
+  done
+  if [ -z "$kr" ]; then
+    printf "review-diff: %s 는 큰 파일이다(%d 바이트) — 생성 파일이면 기준 브랜치의 .gitattributes 에 '%s linguist-generated' 를 적어 두면 다음부터 리뷰 입력에서 뺀다\n" \
+      "$q" "$mb" "$q" >&2
+  elif [ "$mk" = too-large ] && [ "$kr" = only-generated ]; then
+    printf 'review-diff: %s 는 생성 파일만 바뀐 변경이라 빼지 않았다 — 다른 변경과 함께 커밋하거나 변경을 나눠야 인증된다\n' \
+      "$q" >&2
+  fi
+done < "$T/marks.z"
+[ "$n_large" -eq "$LARGE_N" ] && [ "$n_too" -eq "$TOO_N" ] \
+  || gitfail "review_batches.py plan 의 표시 수가 출력과 다르다"
+{
+  printf 'generated_excluded: %s\ngenerated_flagged: %s\ngenerated_kept: %s\nlarge_files: %s\ntoo_large: %s\nbatches: %s\n' \
+    "$GEN_EX" "$GEN_FL" "$GEN_KE" "$LARGE_N" "$TOO_N" "$BATCH_N"
+  for x in ${GEN_LINES[@]+"${GEN_LINES[@]}"} ${SIZE_LINES[@]+"${SIZE_LINES[@]}"}; do printf '%s\n' "$x"; done
+} > "$T/gen-files" || gitfail "생성 파일 판정을 쓰지 못했다"
+
 # 이름 대조 — (tracked + untracked 파일) − 제외(문서 경로 · 생성 파일) − 리뷰한 경로(걸러진 이름 + 리뷰한 untracked − 바이너리로 본
 # 경로) 가 비어야 한다. 남는 경로마다 크게 알리고 degraded: yes — 바이너리로 본 경로는 say_binary, 그 밖은
 # say_missing. 중첩 레포 · 등록된 qg 트리는 아래에서 따로 알린다.
@@ -765,5 +818,5 @@ done < "$T/raw.z"
 publish
 deg_out=no; [ "$UNREVIEWED" -gt 0 ] && deg_out=yes
 emit "$BASE" "$HEAD_LABEL" "$deg_out" - "$FILES" "$FILTERED" "${excluded:--}" "${kept:--}" "${dp_source:--}" "${#SELF[@]}" \
-  "$GEN_EX" "$GEN_FL" "$GEN_KE"
+  "$GEN_EX" "$GEN_FL" "$GEN_KE" "$LARGE_N" "$TOO_N" "$BATCH_N"
 exit 0

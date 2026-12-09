@@ -15,8 +15,9 @@ ROOT=$(mktemp -d) && [ -n "$ROOT" ] && [ -d "$ROOT" ] \
   || { echo "test_review_diff: 임시 폴더를 만들지 못했다" >&2; exit 1; }
 trap 'rm -rf "$ROOT"' EXIT
 TAB=$(printf '\t')
-# review-diff.sh 의 stdout 줄 수(있는 열한 줄 + generated_excluded · generated_flagged · generated_kept).
-STDOUT_LINES=14
+# review-diff.sh 의 stdout 줄 수(있는 열한 줄 + generated_excluded · generated_flagged · generated_kept ·
+# large_files · too_large · batches).
+STDOUT_LINES=17
 # 이 머신 사용자의 git 설정(전역 · 시스템 · XDG)을 읽지 않는다 — 그 설정이 바꾸는 결과는 케이스마다 픽스처로 준다.
 : > "$ROOT/gitconfig-empty"; mkdir -p "$ROOT/xdg-empty"
 export GIT_CONFIG_GLOBAL="$ROOT/gitconfig-empty" XDG_CONFIG_HOME="$ROOT/xdg-empty" GIT_CONFIG_NOSYSTEM=1
@@ -134,7 +135,7 @@ case_session_includes_untracked() {
   assert_eq "$(field filtered_files "$OUT")" 2 "filtered_files: 2"
   assert_eq "$(printf '%s\n' "$OUT" | wc -l | tr -d ' ')" "$STDOUT_LINES" "stdout ${STDOUT_LINES}줄"
   assert_eq "$(sed 's/:.*//' <<< "$OUT" | tr '\n' ' ')" \
-    "mode base head degraded degraded_reason files filtered_files excluded kept_model doc_paths_source self_state generated_excluded generated_flagged generated_kept " "키 순서"
+    "mode base head degraded degraded_reason files filtered_files excluded kept_model doc_paths_source self_state generated_excluded generated_flagged generated_kept large_files too_large batches " "키 순서"
   assert_eq "$(field degraded_reason "$OUT")" - "degraded_reason: -"
   assert_eq "$(field self_state "$OUT")" 0 "self_state: 0"
   [ -f "$D/review-i1.self-state" ] && [ ! -s "$D/review-i1.self-state" ] \
@@ -1726,8 +1727,8 @@ exclude${TAB}x${TAB}name${TAB}1${TAB}1.lock"
   assert_eq "$(gen_row exclude 'sp\ ace.lock')" "exclude${TAB}sp\\ ace.lock${TAB}name${TAB}1${TAB}1" "공백 든 경로는 이스케이프해 적는다"
   assert_eq "$(grep -c "^flag${TAB}" "$D/review-i1.gen-files")" 1 "flag 줄 하나"
   assert_eq "$(gen_row kept 'k\ ey.lock')" "kept${TAB}k\\ ey.lock${TAB}repo-attr" "kept 줄의 공백 든 경로도 이스케이프해 적는다"
-  assert_eq "$(wc -l < "$D/review-i1.gen-files" | tr -d ' ')" 7 "gen-files 는 수 세 줄 + 판정 네 줄"
-  assert_eq "$(awk -F '\t' 'NR > 3 && !(($1 == "exclude" && NF == 5) || (($1 == "flag" || $1 == "kept") && NF == 3)) { n++ } END { print n + 0 }' "$D/review-i1.gen-files")" \
+  assert_eq "$(wc -l < "$D/review-i1.gen-files" | tr -d ' ')" 10 "gen-files 는 수 여섯 줄 + 판정 네 줄"
+  assert_eq "$(awk -F '\t' 'NR > 6 && !(($1 == "exclude" && NF == 5) || (($1 == "flag" || $1 == "kept") && NF == 3)) { n++ } END { print n + 0 }' "$D/review-i1.gen-files")" \
     0 "줄마다 탭 수가 정해진 수다"
   assert_eq "$(field generated_excluded "$OUT") $(field generated_flagged "$OUT") $(field generated_kept "$OUT")" "2 1 1" \
     "generated_excluded 2 · generated_flagged 1 · generated_kept 1"
@@ -1824,6 +1825,197 @@ case_gen_degraded_baseline() {
     && ok "gen-files 는 있고 비었다" || no "gen-files 가 없거나 비지 않았다"
   [ -f "$D/review-i1.gen.diff" ] && [ ! -s "$D/review-i1.gen.diff" ] \
     && ok "gen.diff 는 있고 비었다" || no "gen.diff 가 없거나 비지 않았다"
+}
+
+# ── 크기와 묶음 ───────────────────────────────────────────────────────────
+# 크기 숫자는 review_batches.py 에만 있다 — 큰 파일은 70000 바이트(줄마다 + 가 붙어 조각은 더 크다), 너무 큰 파일은
+# 1100000 바이트로 줄을 채워 만든다.
+
+chunk_bytes() {   # chunk_bytes <diff> <diff --git 머리 줄> — 그 머리부터 다음 머리 앞까지의 바이트 수
+  H="$2" awk 'BEGIN { RS = "\n"; ORS = "\n" } /^diff --git / { on = ($0 == ENVIRON["H"]) } on { print }' "$1" | wc -c | tr -d ' '
+}
+
+# 아무 규칙에도 걸리지 않고 묶음이 하나인 변경 — 있는 열한 줄 값과 리뷰 diff 가 그대로다(AC9).
+case_size_single_batch_unchanged() {
+  echo "[크기 — 묶음 하나인 변경은 그대로]"
+  local mode files head k six
+  for mode in session branch; do
+    mkfix
+    echo 'x = 2' > "$R/src/a.py"
+    if [ "$mode" = branch ]; then
+      g "$R" commit -q -am one; files=1; head="$(git -C "$R" rev-parse HEAD)"
+    else
+      echo 'n = 1' > "$R/new.py"; files=2; head=worktree
+    fi
+    rd --mode "$mode"
+    assert_eq "$RC" 0 "$mode: rc 0"
+    assert_eq "$(head -n 11 <<< "$OUT")" "mode: $mode
+base: $C0
+head: $head
+degraded: no
+degraded_reason: -
+files: $files
+filtered_files: $files
+excluded: 0
+kept_model: 0
+doc_paths_source: default
+self_state: 0" "$mode: 있는 열한 줄이 기대값과 같다"
+    six=""
+    for k in generated_excluded generated_flagged generated_kept large_files too_large batches; do six="$six$(field "$k" "$OUT") "; done
+    assert_eq "$six" "0 0 0 0 0 1 " "$mode: 새 여섯 줄이 0 0 0 0 0 1"
+    cmp -s "$D/review-i1.diff" "$D/review-i1.full.diff" && ok "$mode: review-i1.diff 와 full.diff 가 같다" \
+      || no "$mode: review-i1.diff 와 full.diff 가 다르다"
+    assert_eq "$(wc -l 2>/dev/null < "$D/review-i1.batches" | tr -d ' ')" "$files" "$mode: review-i1.batches 의 줄 수 = filtered_files"
+  done
+}
+
+mk_large_alone() {   # src/a.py 고침 + 새 big.html(70000 바이트)
+  mkfix
+  echo 'x = 2' > "$R/src/a.py"
+  yes 'x = 1' | head -c 70000 > "$R/big.html"
+}
+
+# 큰 파일은 혼자 한 묶음이고 기준 브랜치 속성 파일 안내가 나온다 — 리뷰는 하므로 degraded 가 아니다(AC8 · AC14).
+case_size_large_alone() {
+  echo "[크기 — 큰 파일은 혼자 한 묶음]"
+  mk_large_alone
+  rd --mode session
+  assert_eq "$RC" 0 "rc 0"
+  assert_eq "$(field large_files "$OUT")" 1 "large_files: 1"
+  assert_eq "$(field batches "$OUT")" 2 "batches: 2"
+  assert_eq "$(field degraded "$OUT")" no "degraded: no"
+  assert_eq "$(gen_row large big.html)" "large${TAB}big.html${TAB}$(chunk_bytes "$D/review-i1.diff" 'diff --git a/big.html b/big.html')" \
+    "large 줄(경로 · 리뷰 diff 의 조각 바이트)"
+  assert_eq "$(grep -F 'big.html' "$ROOT/err" | grep -cF 'linguist-generated')" 1 "stderr 에 big.html 과 linguist-generated 가 든 줄 하나"
+  assert_line "$D/review-i1.diff" "+++ b/big.html" "리뷰 diff 에 big.html 이 있다"
+}
+
+# 표시 파일도 크기 규칙만 따른다 — 작은 표시 파일은 묶음을 늘리지 않는다(AC8 셋째).
+case_size_flag_small_no_extra_batch() {
+  echo "[크기 — 작은 표시 파일은 묶음을 늘리지 않는다]"
+  mkgen
+  echo 'var b;' > "$R/x.min.js"
+  echo 'x = 2' > "$R/src/a.py"
+  rd --mode session
+  assert_eq "$RC" 0 "rc 0"
+  assert_eq "$(field generated_flagged "$OUT")" 1 "generated_flagged: 1"
+  assert_eq "$(field batches "$OUT")" 1 "batches: 1"
+}
+
+# 너무 큰 파일은 본문을 싣지 않고 리뷰하지 않았다고 알린다 — filtered_files 에는 센다(AC13 · AC14).
+case_size_too_large() {
+  echo "[크기 — 너무 큰 파일은 본문을 싣지 않는다]"
+  local mode
+  for mode in session branch; do
+    mkfix
+    echo 'x = 2' > "$R/src/a.py"
+    yes 'x = 1' | head -c 1100000 > "$R/huge.json"
+    if [ "$mode" = branch ]; then g "$R" add -A; g "$R" commit -q -m huge; fi
+    rd --mode "$mode"
+    assert_eq "$RC" 0 "$mode: rc 0"
+    assert_eq "$(field too_large "$OUT")" 1 "$mode: too_large: 1"
+    assert_eq "$(field degraded "$OUT")" yes "$mode: degraded: yes"
+    assert_eq "$(field files "$OUT")" 2 "$mode: files 는 수(2)"
+    assert_eq "$(field filtered_files "$OUT")" 2 "$mode: filtered_files: 2"
+    assert_eq "$(H='diff --git a/huge.json b/huge.json' awk '/^diff --git / { on = ($0 == ENVIRON["H"]) } on && /^qg: 본문을 싣지 않았다/ { n++ } END { print n + 0 }' "$D/review-i1.diff")" \
+      1 "$mode: huge.json 조각에 「qg: 본문을 싣지 않았다」 한 줄"
+    local cl; cl="$(H='diff --git a/huge.json b/huge.json' awk '/^diff --git / { on = ($0 == ENVIRON["H"]) } on { n++ } END { print n + 0 }' "$D/review-i1.diff")"
+    [ "$cl" -ge 2 ] && [ "$cl" -le 6 ] && ok "$mode: huge.json 조각은 머리 줄과 알림뿐($cl 줄)" \
+      || no "$mode: huge.json 조각의 줄 수가 $cl 이다"
+    assert_line "$D/review-i1.diff" "+++ b/src/a.py" "$mode: 리뷰 diff 에 src/a.py 는 그대로 있다"
+    assert_eq "$(grep -F 'huge.json' "$ROOT/err" | grep -cF '리뷰하지 않았다')" 1 "$mode: stderr 에 huge.json 과 「리뷰하지 않았다」 가 든 줄"
+    assert_eq "$(grep -F 'huge.json' "$ROOT/err" | grep -cF 'linguist-generated')" 1 "$mode: stderr 에 huge.json 과 linguist-generated 가 든 줄"
+    assert_eq "$(gen_row too-large huge.json | cut -f 1-2)" "too-large${TAB}huge.json" "$mode: too-large 줄"
+    case "$(gen_row too-large huge.json | cut -f 3)" in
+      ''|*[!0-9]*) no "$mode: too-large 줄의 바이트가 수가 아니다" ;;
+      *) [ "$(gen_row too-large huge.json | cut -f 3)" -ge 1100000 ] && ok "$mode: too-large 줄의 바이트는 줄이기 전 크기" \
+           || no "$mode: too-large 줄의 바이트가 줄이기 전 크기보다 작다" ;;
+    esac
+  done
+}
+
+# 문서 경로를 뺀 바뀐 파일이 너무 큰 파일뿐이어도 filtered_files 는 0 이 아니다(AC13 뒤).
+case_size_too_large_only() {
+  echo "[크기 — 너무 큰 파일뿐인 변경]"
+  mkfix
+  yes 'x = 1' | head -c 1100000 > "$R/huge.json"
+  rd --mode session
+  assert_eq "$RC" 0 "rc 0"
+  assert_eq "$(field filtered_files "$OUT")" 1 "filtered_files: 1(0 이 아니다)"
+  assert_eq "$(field degraded "$OUT")" yes "degraded: yes"
+}
+
+# 속성 파일이 되돌려 남긴 큰 파일에는 속성 파일 안내를 내지 않는다(AC14).
+case_size_kept_no_hint() {
+  echo "[크기 — 남긴 큰 파일에는 속성 파일 안내가 없다]"
+  mkgen
+  yes 'k@1' | head -c 70000 > "$R/keep.lock"
+  echo 'x = 2' > "$R/src/a.py"
+  rd --mode session
+  assert_eq "$RC" 0 "rc 0"
+  assert_eq "$(field large_files "$OUT")" 1 "large_files: 1"
+  assert_eq "$(gen_row kept keep.lock)" "kept${TAB}keep.lock${TAB}repo-attr" "keep.lock 은 kept · repo-attr(양성 짝)"
+  assert_eq "$(gen_row large keep.lock | cut -f 1-2)" "large${TAB}keep.lock" "keep.lock 의 large 줄(양성 짝)"
+  assert_eq "$(grep -F 'keep.lock' "$ROOT/err" | grep -cF 'linguist-generated')" 0 "stderr 에 keep.lock 과 linguist-generated 가 함께 든 줄이 없다"
+}
+
+# 생성 파일뿐이라 남긴 너무 큰 파일 — 속성 파일 안내 대신 변경을 나누라고 알린다(AC14 · 결정 기록 B10).
+case_size_only_generated_too_large() {
+  echo "[크기 — 생성 파일뿐이라 남긴 너무 큰 파일]"
+  mkgen
+  yes 'dep@1' | head -c 1100000 > "$R/yarn.lock"
+  rd --mode session
+  assert_eq "$RC" 0 "rc 0"
+  assert_eq "$(gen_row kept yarn.lock)" "kept${TAB}yarn.lock${TAB}only-generated" "kept 줄(only-generated)"
+  assert_eq "$(field too_large "$OUT")" 1 "too_large: 1"
+  assert_eq "$(grep -F 'yarn.lock' "$ROOT/err" | grep -cF '나눠야 인증된다')" 1 "stderr 에 yarn.lock 과 「나눠야 인증된다」 가 든 줄"
+  assert_eq "$(grep -F 'yarn.lock' "$ROOT/err" | grep -cF 'linguist-generated')" 0 "stderr 에 yarn.lock 과 linguist-generated 가 함께 든 줄이 없다"
+}
+
+# 묶음 계획이 실패하면 멈춘다 — rc 4, 리뷰 diff 를 내지 않는다(AC16). 감싸개는 계획을 다 쓴 뒤 1 로 끝난다 — 쓰지 않고
+# 끝나면 계획 파일이 없어 뒤 걸음(결과 파일 옮기기)이 대신 멈춰 rc 를 보지 않아도 통과한다.
+case_size_planner_failure_stops() {
+  echo "[크기 — 묶음 계획이 실패하면 멈춘다]"
+  local shim real
+  mkfix
+  echo 'x = 2' > "$R/src/a.py"
+  : > "$D/review-i1.diff"; : > "$D/review-i1.batches"
+  shim="$ROOT/shim-batches"; mkdir -p "$shim"
+  real="$(command -v python3)"
+  { printf '#!/bin/bash\nreal=%q\n' "$real"
+    printf '%s\n' 'for a in "$@"; do case "$a" in */review_batches.py) "$real" "$@"; exit 1 ;; esac; done' 'exec "$real" "$@"'; } > "$shim/python3"
+  chmod +x "$shim/python3"
+  OUT=$(cd "$R" && PATH="$shim:$PATH" bash "$RDIFF" --dir "$D" --iter 1 --mode session 2>"$ROOT/err"); RC=$?
+  assert_eq "$RC" 4 "rc 4"
+  [ ! -e "$D/review-i1.diff" ] && ok "review-i1.diff 가 없다" || no "review-i1.diff 가 남았다"
+  [ ! -e "$D/review-i1.batches" ] && ok "review-i1.batches 가 없다" || no "review-i1.batches 가 남았다"
+}
+
+# 기준선을 풀지 못한 갈래 — 새 여섯 줄이 모두 - 이고 묶음 계획 파일은 있고 비었다.
+case_size_degraded_baseline() {
+  echo "[크기 — 기준선을 풀지 못하면]"
+  mkfix
+  g "$R" checkout -q --detach
+  echo 'x = 2' > "$R/src/a.py"
+  rd --mode session
+  assert_eq "$RC" 0 "rc 0"
+  local k six=""
+  for k in generated_excluded generated_flagged generated_kept large_files too_large batches; do six="$six$(field "$k" "$OUT") "; done
+  assert_eq "$six" "- - - - - - " "새 여섯 줄이 모두 -"
+  [ -f "$D/review-i1.batches" ] && [ ! -s "$D/review-i1.batches" ] \
+    && ok "review-i1.batches 는 있고 0바이트" || no "review-i1.batches 가 없거나 비지 않았다"
+}
+
+# gen-files 의 첫 여섯 줄은 stdout 의 새 여섯 줄과 같은 차례 · 값이다(AC12 앞).
+case_gen_files_head_shape() {
+  echo "[gen-files — 수 여섯 줄이 맨 위에]"
+  mk_large_alone
+  rd --mode session
+  assert_eq "$RC" 0 "rc 0"
+  assert_eq "$(head -n 6 "$D/review-i1.gen-files" 2>/dev/null | sed 's/:.*//' | tr '\n' ' ')" \
+    "generated_excluded generated_flagged generated_kept large_files too_large batches " "첫 여섯 줄의 키 차례"
+  assert_eq "$(head -n 6 "$D/review-i1.gen-files" 2>/dev/null)" "$(tail -n 6 <<< "$OUT")" "첫 여섯 줄의 값이 stdout 과 같다"
+  assert_eq "$(field batches "$OUT")" 2 "이 출력은 큰 파일이 있는 출력이다(batches: 2)"
 }
 
 copy_is_own() {   # copy_is_own <사본 A> <사본 R> <이름> — A · R 이 리포이고, R 의 origin 이 그 사본의 A 이고, .git 에 견본 경로가 없고, index stat 이 낡지 않았다
@@ -1946,5 +2138,15 @@ case_gen_paths_mode_only_generated
 case_gen_many_excluded
 case_gen_failure_stops
 case_gen_degraded_baseline
+case_size_single_batch_unchanged
+case_size_large_alone
+case_size_flag_small_no_extra_batch
+case_size_too_large
+case_size_too_large_only
+case_size_kept_no_hint
+case_size_only_generated_too_large
+case_size_planner_failure_stops
+case_size_degraded_baseline
+case_gen_files_head_shape
 case_mkfix_copies_are_isolated
 finish
