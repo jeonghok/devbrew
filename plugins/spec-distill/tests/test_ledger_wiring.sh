@@ -36,7 +36,7 @@ SDIR="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$repo/.cl
 assert_eq "$(cat "$SDIR/reviewing-by")" "sess-aaaa1111" "AC8: 표지가 원장 폴더에 세션 id 한 줄로 선다"
 o2="$(run_open sess-bbbb2222)"
 assert_eq "$(printf '%s\n' "$o2" | tail -n 1)" "ledger-open: OTHER:sess-aaaa1111" "AC8: 다른 세션의 표지가 있으면 멈추고 그 세션을 댄다"
-grep -qF '「그만둠 (권장)」' "$SR" && grep -qF '「이어 씀 — 표지를 내 것으로 바꾼다」' "$SR" \
+grep -qF '「그만둠」/「이어 씀 — 표지를 내 것으로 바꾼다」' "$SR" && grep -qF '「그만둠」을 권한다.' "$SR" \
   && ok "AC8: OTHER 판결이 그만둠/이어 씀 질문으로 간다(문면)" || no "AC8: 표지 질문 문면이 없다"
 o3="$(cd "$repo" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "unset CLAUDE_CODE_SESSION_ID DEVBREW_SPEC_DISTILL_SESSION_ID; spec_path='$doc'
 $(fence "$SR" ledger-open)" 2>&1)"
@@ -826,7 +826,7 @@ assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: HELD" "T8: intent-sy
 assert_eq "$(cat "$RS1/reviewing-by" 2>/dev/null)" "sess-rfaa0001" "T8: 표지가 seed 의 원장 폴더에 선다"
 o="$(rf_run "$rf1" sess-rfbb0002 "$RFO")"
 assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: OTHER:sess-rfaa0001" "T8: 다른 세션 — OTHER 로 멈춘다"
-grep -qF '「그만둠 (권장)」' "$RF" && grep -qF '「이어 씀 — 표지를 내 것으로 바꾼다」' "$RF" \
+grep -qF '「그만둠」/「이어 씀 — 표지를 내 것으로 바꾼다」' "$RF" && grep -qF '「그만둠」을 권한다.' "$RF" \
   && ok "T8: OTHER 판결이 그만둠/이어 씀 질문으로 간다(문면)" || no "T8: intent-sync 표지 질문 문면이 없다"
 grep -qF '`OTHER:(알 수 없는 표지)`' "$RF" && ok "T8: 판결 표에 OTHER:(알 수 없는 표지) 가 있다" || no "T8: 판결 표에 알 수 없는 표지 칸이 없다"
 o="$(cd "$rf1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "unset CLAUDE_CODE_SESSION_ID DEVBREW_SPEC_DISTILL_SESSION_ID

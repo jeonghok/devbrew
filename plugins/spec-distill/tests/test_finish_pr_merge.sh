@@ -33,15 +33,14 @@ rf="$(fence "$PR" roadmap-merge-recheck)"
 # 두 키(intent_dir · roadmaps_dir)를 판정하는 커밋 펜스는 로드맵 잡기의 것이다 — 끝내기 커밋 펜스는 로드맵 폴더를 넣지 않는다(AC5).
 cf="$(fence "$RDS" roadmap-commit)"; cf="${cf//<결과물 절대경로>/$PH}"
 case "$pf" in *"BRIEF=\"$PH\""*'gh_repo.py" pr-open '*'gh_repo.py" pr-create '*) ok "전제: PR 펜스에 BRIEF 자리표와 gh_repo.py 호출 둘" ;; *) no "전제: PR 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
-# 권장 꼬리의 조건은 본문이 정한다 — ONLY 일 때만 달고 MIXED · UNKNOWN 이면 뗀다
+# 권하는 조건은 본문이 정한다 — ONLY 일 때만 「머지」를 권하고 MIXED · UNKNOWN 이면 권하지 않는다
 ASK="$(grep -F '2. **머지 묻기.**' "$PR")"
-assert_contains "$ASK" '「(권장)」 꼬리는 1 의 펜스가 `roadmap-pr-files: ONLY` 를 냈을 때만 단다' "본문: 권장 꼬리는 ONLY 일 때만"
-assert_contains "$ASK" '`MIXED` 나 `UNKNOWN` 이면 꼬리를 떼어 「머지」 로 내고' "본문: MIXED · UNKNOWN 이면 꼬리를 뗀다"
+assert_contains "$ASK" '1 의 펜스가 `roadmap-pr-files: ONLY` 를 냈으면 「머지」를 권한다' "본문: 「머지」 권함은 ONLY 일 때만"
+assert_contains "$ASK" '`MIXED` 나 `UNKNOWN` 이면 권하지 않고' "본문: MIXED · UNKNOWN 이면 권하지 않는다"
 # 머지 묻기 — 꼴을 가르지 않는다. 질문 앞 한 줄과 「머지」 설명이 머지 뒤 결과를 밝히고, 기타 칸이 다른 길을 고른다
 ask_has() { assert_contains "$ASK" "$1" "머지 묻기: ${1}"; }
 ask_has '빈 맥락에서 시작하려면 기타 칸에 「`/new` 후」'      # 질문 앞 한 줄(AC1)
-ask_has '합치고, 머지가 확인되면 이 세션이 바로 지휘를 시작한다'    # 「머지」 설명(얻음)이 머지 뒤 결과를 밝힌다 — 질문 앞 한 줄의 같은 구절로 대신 만족되지 않는 글자(5절 표 1행)
-ask_has '고른 것을 알 수 없게 되면'                            # 내줌이 자동 압축이 낀 대화의 멈춤을 밝힌다(AC2)
+ask_has '질문 앞 글에 한 줄을 보인다 — 머지가 확인되면 이 세션이 바로 지휘를 시작한다'    # 질문 앞 한 줄이 머지 뒤 결과를 밝힌다(AC1 · 5절 표 1행 — 「머지」 설명은 #391 규칙대로 모델이 쓴다). 자동 압축이 낀 대화의 멈춤은 아래 「머지 뒤」 의 '골랐는지 알 수 없으면 부르지 않는다' 가 문다
 ask_has '「머지」 로 읽는다'                                   # 「여기서 계속」(AC6)
 ask_has '바로 지휘를 시작하지 말라는 뜻의 다른 말'             # 기타 칸의 다른 말(AC6)
 assert_not_contains "$ASK" '꼴' "머지 묻기(부재): 꼴을 가르는 글이 없다(양성 짝: 위 ask_has)"   # AC1
@@ -389,7 +388,7 @@ $pf")"; e="$(cat "$T/gh-$n/stderr")"
   assert_contains "$o" "brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유)" "임시 파일 실패(거부되는 판정): 판정의 거부가 그대로 읽힌다 — 빼지 않은 사실을 보인다"
   assert_contains "$o" "[spec-distill] 부모 폴더가 다르다: notes/b.md 의 부모는 notes/ 인데" "임시 파일 실패(거부되는 판정): 사유 줄이 보인다"
   assert_eq "$(printf '%s\n' "$o" | grep -c "^\[spec-distill\] ${SRC}: ")" "2" "임시 파일 실패(거부되는 판정): 거르지 않아 「값의 출처」 줄이 판정마다 보인다"
-  # 3d. 파일을 세지 못하면 UNKNOWN — ONLY 를 내지 않아 권장 꼬리가 붙지 않는 쪽으로 간다
+  # 3d. 파일을 세지 못하면 UNKNOWN — ONLY 를 내지 않아 「머지」를 권하지 않는 쪽으로 간다
   n="${P}unknown"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
   git -C "$c" checkout -q --orphan feature/y; git -C "$c" commit -q -m "기본 브랜치와 조상이 없는 브랜치"
   o="$(run "$n" "$pf")"

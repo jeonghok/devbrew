@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# devbrew 전체 스위트 — 실패마다 `FAILED <파일>: <이름>` 한 줄, 하나라도 있으면 rc 1.
+# devbrew 전체 스위트 — 실패마다 `FAILED <파일>: <이름>` 한 줄, 그 뒤에 그 대상의 출력을 `    | ` 를 붙여 싣는다(대조의 실패 이름 정규식에 걸리지 않게). 하나라도 있으면 rc 1.
 # 셸 테스트(실행 비트와 무관)의 「  ✗ 」 · 「  FAIL: 」 줄 · python unittest 의 FAIL: · ERROR: 줄 · node --test 의 not ok 줄.
 # 실패 표시 줄 없이 rc≠0 인 파일 · 디렉토리는 `FAILED <대상>: rc <n>(실패 표시 줄 없음)`.
 # 로드맵 frontmatter test_command 가 이것을 부른다(spec-distill merge_check). 스위트 둘을 같은 시각에 돌리지 않는다.
@@ -74,11 +74,18 @@ py_notes() {
 # emit <대상> <rc> <출력> <이름을 뽑는 sed -E 식>  — 이름 줄을 FAILED 로 내고, 없는데 rc≠0 이면 rc 줄을 낸다.
 emit() {
   local target="$1" rc="$2" out="$3" expr="$4" names
-  names="$(printf '%s\n' "$out" | sed -nE "$expr")"
+  # 읽는 쪽(merge_check)은 universal newlines 로 읽어 \r 도 줄을 가른다 — 같은 자리에서 미리 갈라야
+  # 접두가 갈라진 조각마다 붙는다(\r\n 은 한 줄바꿈). 이름 뽑기도 갈라진 줄로 한다.
+  # sed 도 모두 LC_ALL=C — UTF-8 로캘의 BSD sed 는 UTF-8 이 아닌 바이트에서 멈춰 그 뒤 출력을 버린다.
+  out="$(printf '%s\n' "$out" | LC_ALL=C awk '{ sub(/\r$/, ""); gsub(/\r/, "\n"); print }')"
+  names="$(printf '%s\n' "$out" | LC_ALL=C sed -nE "$expr")"
   if [ -n "$names" ]; then
-    printf '%s\n' "$names" | sed "s|^|FAILED $target: |"
+    printf '%s\n' "$names" | LC_ALL=C sort | LC_ALL=C sed "s|^|FAILED $target: |"
   elif [ "$rc" -ne 0 ]; then
     echo "FAILED $target: rc $rc(실패 표시 줄 없음)"
+  fi
+  if { [ -n "$names" ] || [ "$rc" -ne 0 ]; } && [ -n "$out" ]; then
+    printf '%s\n' "$out" | LC_ALL=C sed 's/^/    | /'
   fi
 }
 
@@ -222,7 +229,7 @@ fi
     emit "$f" "$rc" "$out" 's/^[[:space:]]*not ok( [0-9]+)?( - )?//p'
     timing_mark node "$f"
   done
-} | LC_ALL=C sort > "$LIST"
+} > "$LIST"
 if [ -n "$TIMING" ]; then
   stamp_read
   case "$s" in *" "*) now="${s%% *}"; n="${s#* }" ;; *) now="?"; n="?" ;; esac

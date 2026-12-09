@@ -128,14 +128,14 @@ case_emit_guards_only_lists_guards() {
 support_layout() {
   local q=plugins/quality-gates/tests f
   mkdir -p "$q/fixtures/e2e-app/base/tests" "$q/spike/fixtures" "$q/mocks" "$q/data/sub" "$q/spikes" "$q/my-fixtures" \
-           shared/tests/fixtures shared/tests/sub
+           shared/tests/fixtures shared/tests/fixtures/adjudication shared/tests/sub
   for f in "$q/fixtures/x.tsv" "$q/fixtures/test_a.sh" "$q/data/x.tsv" "$q/data/test_a.sh" "$q/data/q_test.go" \
            "$q/data/w.spec.js" "$q/data/testing.sh" "$q/data/latest_test" "$q/data/sub/test_d.sh" \
            "$q/test_b.py" "$q/helper.sh" "$q/e2e-scenarios.md" \
            "$q/spike/test_codex_json_extraction.sh" "$q/spike/spike_prompt.md" "$q/spike/fixtures/codex_jsonl_sample.json" \
            "$q/fixtures/e2e-app/base/tests/test_store.sh" "$q/fixtures/e2e-app/base/tests/store.json" "$q/mocks/mock-x.sh" \
            "$q/spikes/test_s1.sh" "$q/spikes/notes.md" "$q/my-fixtures/test_m.sh" "$q/my-fixtures/data.tsv" \
-           shared/tests/fixtures/ask-sites.tsv shared/tests/fixtures/test_f.sh shared/tests/test_s.sh \
+           shared/tests/fixtures/adjudication/names_ok.md shared/tests/fixtures/test_f.sh shared/tests/test_s.sh \
            shared/tests/sub/test_z.sh; do
     echo x > "$f"
   done
@@ -225,7 +225,7 @@ case_support_in_tests_root() {
 case_shared_tests_fixture() {
   mkrepo support_layout
   local out
-  ( cd "$R" && echo y > shared/tests/fixtures/ask-sites.tsv )
+  ( cd "$R" && echo y > shared/tests/fixtures/adjudication/names_ok.md )
   out=$(cands)
   lack "$out" "shared/tests/fixtures/test_f.sh" "shared_tests_fixture: shared/tests/fixtures/ 는 넓히지 않는다"
   want "$out" "shared/tests/test_s.sh" "shared_tests_fixture: shared/tests/ 바로 든 테스트"

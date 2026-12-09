@@ -30,7 +30,7 @@ assert_not_contains "$(step 2)" '첫 줄에 에픽 이름' "걸음 2: 에픽 이
 for lit in '한 번에 한 에픽씩' '다른 세션을 열라는 줄을 주지 않는다' '`AskUserQuestion` 으로 승인받는다' '같은 폴더 `epic-handoff.md` 의 에픽 넘김 줄' \
            'worktree-path --name <이름>' '하니스의 새 worktree 만들기를 쓸 수 없어서' '옮기기 전에 지금 자리의 쓰기(커밋 포함)를 끝낸다' \
            '진입 사전 검사 줄의 `root=` 가 그 worktree 인지 확인한 뒤 리뷰한다' '리뷰 원장이 라운드 · 상한을 잇는다' \
-           'ledger record --spec <설계문서> --approval' '규모(몇 agent · 무엇)를 알린다' '「승인 — 계획 담당자에게 (권장)」' \
+           'ledger record --spec <설계문서> --approval' '규모(몇 agent · 무엇)를 알린다' '「승인 — 계획 담당자에게」' \
            '같은 턴에 아래 보내기대로 계획 agent 를 보낸다' '지휘 소식(상태 · 목록 · 다른 에픽 소식)은 그 메시지에 얹지 않는다' \
            '묶음의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다' '설계를 시작하는 에픽마다 `superpowers:brainstorming` 을 다시 부른다 — 같은 세션에서 앞 에픽 때 부른 것으로 갈음하지 않는다' '설계문서는 사용자가 접근을 고른 뒤에 쓴다 — 묶음의 확정 항목에 대한 되비춤만으로, 조사 결과에 대한 한마디 수락만으로 쓰지 않는다' \
            '답이 추천 수락으로만 이어지면 사용자만 답할 수 있는 물음(무엇을 왜)을 물었는지 다시 본다' '`isolation: "worktree"`' 'git switch --ignore-other-worktrees <에픽 브랜치>' \
@@ -46,7 +46,7 @@ for lit in '실행 방식은 writing-plans 가 권하는 방식이고, 계획 �
            '계획을 쓴 agent 가 스스로 가르지 않는다' '답 전에는 그 에픽의 구현을 보내지 않는다' '그 에픽만 멈추고' '다른 에픽은 계속한다' \
            'ledger rulings' '판정 줄 — 셀 수 없음' 'check_bundle_coverage.py --impl' 'ledger write-sections' 'ledger flush' '같은 worktree 에 두 writer 를 두지 않는다'; do once 4 "$lit"; done
 for lit in 'merge_check.py run --roadmap <로드맵> --branch <브랜치> --keep-merged' 'ledger review-pack' \
-           '그 자리의 등급(센 — 크기 · 위험에 따라 옮겨도 센 아래로 고르지 않는다)' '「이 PR 이 고침」 · 「뒤 에픽이 고침」' '`## 통합 리뷰 인계`' 'PR 하나에 두 번까지' '머지는 사용자가 한다' '3(검사 불가)이면 사유를 그대로 보이고 그 PR 의 머지 준비를 멈춘다'; do once 5 "$lit"; done
+           '그 자리의 등급(센 — 크기 · 위험에 따라 옮겨도 센 아래로 고르지 않는다)' '「이 PR 이 고침」 · 「뒤 에픽이 고침」' '`## 통합 리뷰 인계`' 'PR 하나에 두 번까지' '머지는 사용자가 한다' '3(검사 불가)이면 사유를 그대로 보이고 그 PR 의 머지 준비를 멈춘다' '`실패 출력`'; do once 5 "$lit"; done
 for lit in 'superpowers:systematic-debugging' 'superpowers:verification-before-completion' 'superpowers:receiving-code-review'; do
   assert_contains "$(step 5)" "$lit" "걸음 5: $lit"
 done

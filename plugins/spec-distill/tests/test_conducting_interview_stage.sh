@@ -116,14 +116,14 @@ b2_block="$(awk '/^#### B-2/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
 { [[ -n "$b2_block" ]] && grep -qF 'AskUserQuestion(' <<<"$b2_block"; } \
   && ok "AC20: Step B proceed 게이트가 AskUserQuestion 호출 (B-2 스코프)" \
   || no "AC20: B-2 블록에 AskUserQuestion( 호출이 없다"
-grep -qF '{label: "확정하고 이어서 brainstorming (권장)"' <<<"$b2_block" \
-  && ok "AC5: 첫 선택지 라벨 (확정하고 이어서 brainstorming, 권장, B-2 스코프)" \
-  || no "AC5: 「확정하고 이어서 brainstorming (권장)」 라벨이 B-2 게이트에 없다"
-# 순서와 개수: 첫 선택지가 추천이고 선택지는 셋이다 — 이어서 라벨이 둘째 자리로 밀려도 위 grep 은 통과한다.
+grep -qF '{label: "확정하고 이어서 brainstorming"' <<<"$b2_block" \
+  && ok "AC5: 첫 선택지 라벨 (확정하고 이어서 brainstorming, B-2 스코프)" \
+  || no "AC5: 「확정하고 이어서 brainstorming」 라벨이 B-2 게이트에 없다"
+# 순서와 개수: 첫 선택지가 「확정하고 이어서 brainstorming」 이고 선택지는 셋이다 — 이어서 라벨이 둘째 자리로 밀려도 위 grep 은 통과한다.
 lab_first="$(grep -F '{label:' <<<"$b2_block" | head -1)"
-grep -qF '확정하고 이어서 brainstorming (권장)' <<<"$lab_first" \
-  && ok "AC5: 「확정하고 이어서 brainstorming (권장)」 이 첫 선택지다 (B-2 스코프)" \
-  || no "AC5: 첫 선택지가 「확정하고 이어서 brainstorming (권장)」 이 아니다 (${lab_first:-없음})"
+grep -qF '확정하고 이어서 brainstorming"' <<<"$lab_first" \
+  && ok "AC5: 「확정하고 이어서 brainstorming」 이 첫 선택지다 (B-2 스코프)" \
+  || no "AC5: 첫 선택지가 「확정하고 이어서 brainstorming」 이 아니다 (${lab_first:-없음})"
 assert_eq "$(grep -cF '{label:' <<<"$b2_block")" "3" "AC5: B-2 게이트의 선택지가 셋이다 (확정하고 이어서 · 확정 목록 수정 · brief만 종료)"
 grep -qF '{label: "확정하고 /compact 후' <<<"$b2_block" \
   && no "AC5: 옛 「확정하고 /compact 후 …」 라벨이 B-2 게이트에 남았다" \
@@ -189,10 +189,9 @@ cap_fence="$(awk '/^```javascript/{buf="";inf=1;next} /^```/{if(inf&&buf ~ /head
   && grep -qF '{label: "brief 만 종료"' <<<"$cap_fence"; } \
   && ok "AC12: 재제시 상한이 2회 뒤 「확정 목록 수정」 에서 AskUserQuestion 펜스로 세 선택을 묻는다" \
   || no "AC12: 재제시 상한 방아쇠 문구 또는 AskUserQuestion 펜스가 없다"
-{ grep -qF '얻음: 지금 확정 후보를 확정으로 바꾸고 왔던 끝 질문으로 돌아가 끝낼 길을 고른다' <<<"$cap_fence" \
-  && ! grep -qF 'brainstorming' <<<"$cap_prose"; } \
-  && ok "AC12: 「지금 목록으로 확정」은 왔던 끝 질문을 다시 띄우고 상한 경로에 brainstorming handoff 가 없다" \
-  || no "AC12: 「지금 목록으로 확정」이 게이트를 다시 띄우지 않거나 상한 경로가 brainstorming 을 언급한다"
+{ ! grep -qF 'brainstorming' <<<"$cap_prose"; } \
+  && ok "AC12: 재제시 상한 경로 문단에 brainstorming handoff 가 없다" \
+  || no "AC12: 재제시 상한 경로 문단이 brainstorming 을 언급한다"
 b3_block="$(awk '/^#### B-3/{f=1;print;next} /^#### /{f=0} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
 { grep -qF '「지금 목록으로 확정」은 확정 반영 절차를 적용한 뒤 왔던 끝 질문(B-2 게이트 — superpowers 가 없어 B-1 의 끝 질문에서 왔으면 그 끝 질문)을 다시 띄우며 스스로 멈추거나 넘기지 않는다' <<<"$b3_block" \
   && grep -qF '`confirm_repost_count = 0` 을 쓰고 B-0 으로 돌아간다' <<<"$b3_block" \
@@ -532,25 +531,16 @@ tr '\n' ' ' < "$SKILL" | tr -s ' ' | grep -qF '새 결정이면 새 번호 — �
   || no "AC13: OQ<n> 발급 규칙이 없거나 뒤집혔다 — 이어가는 결정에 새 번호를 주면 같은 결정이 둘로 갈린다"
 grep -qF '1회다. 기본은 질문 1개' <<<"$round_flat" \
   && ok "AC3: 라운드마다 AskUserQuestion 1회 · 기본 질문 1개" || no "AC3: 질문 1개 규칙 부재"
-# Ruling: 옛 문장 그대로 — 「질문마다 추천이 있으면」 을 다른 테스트가 물지 않는다
-grep -qF '질문마다 추천이 있으면 첫 선택지에 두고 그 라벨 끝에 `(권장)` 을 단다' <<<"$round_flat" \
-  && ok "AC3: 첫 선택지가 추천 (권장)" || no "AC3: 추천 첫 선택지 규칙 부재"
-# Ruling: 옛 문장 그대로 — 「컨텍스트 쌓기 라운드의 질문은」 을 다른 테스트가 물지 않는다
-grep -qF '컨텍스트 쌓기 라운드의 질문은 추천이 있든 없든 모든 선택지 설명을 「얻음: … · 내줌: …」 한 줄로 쓴다' <<<"$round_flat" \
-  && ok "AC3: description = 얻음 · 내줌 한 줄" || no "AC3: description 규칙 부재"
 case "$nd_line" in *트레이드오프*) no "AC12: «다음 결정» 줄에 트레이드오프 조각이 남아 있다" ;; *) ok "AC12: «다음 결정» 줄에 트레이드오프 조각이 없다" ;; esac
-# Ruling: 옛 문장 그대로 — 「컨텍스트 쌓기 라운드의 질문은」 을 다른 테스트가 물지 않는다
-grep -qF '컨텍스트 쌓기 라운드의 질문은 추천이 있든 없든 모든 선택지 설명을 「얻음: … · 내줌: …」 한 줄로 쓴다' <<<"$round_flat" \
-  && ok "AC12: 추천이 없는 라운드에도 얻음 · 내줌 꼴" || no "AC12: 설명 규칙이 없다"
 # Ruling: 옛 문장 그대로 — 「선택지마다 한 줄」 을 다른 테스트가 물지 않는다
-grep -qF '<선택지마다 한 줄 — 「<라벨>」 — 얻음: … · 내줌: …>' <<<"$round_block" \
+grep -qF '<선택지마다 한 줄 — 「<라벨>」 — ' <<<"$round_block" \
   && ok "AC12: 상태 파일 기록에 선택지와 설명이 남는다" || no "AC12: 양식에 선택지 줄이 없다"
 # Ruling: 옛 문장 그대로 — 「직전 답이」 을 다른 테스트가 물지 않는다
 grep -qF '직전 답이 보류(«모르겠다/둘 다/아무거나»)·한 단어·이유 없는 추천 수락·근거 없는 단정이면' <<<"$round_flat" \
   && ok "C1: 되묻기 발동 조건 넷(보류 · 한 단어 · 이유 없는 추천 수락 · 근거 없는 단정)" \
   || no "C1: 되묻기 발동 조건 부재 또는 조건이 빠졌다"
-grep -qF '이유·사례·실패 조건 중 하나를 되묻고 모델의 추측을 첫 선택지로' <<<"$round_flat" \
-  && ok "C1: 되묻기 세 축(이유·사례·실패 조건) + 추측이 첫 선택지" || no "C1: 되묻기 규칙 부재"
+grep -qF '이유·사례·실패 조건 중 하나를 되묻고' <<<"$round_flat" \
+  && ok "C1: 되묻기 세 축(이유·사례·실패 조건)" || no "C1: 되묻기 규칙 부재"
 grep -qF '최대 2회' <<<"$round_flat" && no "R1/G: 되묻기 «최대 2회» 상한 잔존" || ok "R1/G: 되묻기 상한 문구 없음"
 grep -qF '「이 주제를 더 파기」' <<<"$round_flat" \
   && ok "R1/G(양의 짝): 두 번 되물은 뒤 「이 주제를 더 파기」 선택지 — 사용자가 연다" || no "R1/G(양의 짝): 「이 주제를 더 파기」 선택지 부재"
@@ -862,8 +852,9 @@ grep -qF '유지 / 보완 / 전환 / 보류' <<<"$r3_block" \
 steelman_q="$(grep -m1 '^- \*\*질문\*\*' <<<"$r3_block")"
 # Ruling: 「재검토 사유 없음」 줄은 옛 문장 그대로 — 조건 앞 절반 「builder 추천이 switched 이고」 를 다른 테스트가 물지 않는다
 # Ruling: 넷째 · 여섯째는 옛 문장 그대로 — 「두 추천이 다른 선택지면 각각 붙고」 · 「`(Recommended)`·`(권장)`」 을 다른 테스트가 물지 않는다
+# Ruling: 첫째는 옛 문장 그대로 — 「**고정 순서**」 를 다른 테스트가 물지 않는다(질문 자리 앵커로 물던 shared/tests/test_ask_recommendation.sh 는 #391 이 지웠다)
 for lit in \
-  '추천을 첫 자리로 옮기지 않는다' \
+  '**고정 순서** 유지 / 보완 / 전환 / 보류 — 추천을 첫 자리로 옮기지 않는다' \
   'builder 가 추천한 선택지 라벨 뒤에 `(builder 추천)`' \
   'orchestrator 판정 선택지 라벨 뒤에 `(orchestrator 추천)`' \
   '두 추천이 다른 선택지면 각각 붙고, 같은 선택지면 `(builder·orchestrator 추천)` 하나만 붙인다' \

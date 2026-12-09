@@ -34,6 +34,13 @@ branch_with() {  # branch_with <브랜치> — 지금 작업 트리 변경을 �
   g checkout -q -b "$1" && g add -A && g commit -qm "$1" && g checkout -q trunk
 }
 mc() { (cd "$W" && python3 "$MC" run --roadmap "$RM" --no-fetch "$@" 2>&1); }
+fodir() { printf '%s' "$W/.claude/spec-distill/conductor/rm/merge-check/failed-output"; }   # 실패 출력 폴더 — 로드맵 폴더 이름이 rm
+fo_lines() {  # fo_lines <출력> <쪽 이름 글자> — 「- 실패 출력 — <쪽>: 」 로 시작하는 줄 수
+  printf '%s\n' "$1" | grep -c "^- 실패 출력 — $2: "
+}
+fo_path() {  # fo_path <출력> <쪽 이름 글자> — 그 줄이 가리키는 경로
+  printf '%s\n' "$1" | sed -n "s/^- 실패 출력 — $2: //p" | head -1
+}
 headline() {  # headline <출력> <브랜치> <꼬리 정규식> — 세 칸(브랜치 · 기본 브랜치 · 합친 사본 커밋)이 그대로이고 꼬리가 그것인 머리 줄 수
   printf '%s\n' "$1" | grep -cE "^\[spec-distill\] 스위트 대조 — $2\([0-9a-f]{8}\) 를 기본 브랜치 trunk\([0-9a-f]{8}\) 에 합친 사본\([0-9a-f]{8}\)$3\$"
 }
@@ -93,6 +100,61 @@ out="$(mc --branch feature/ut)"; rc=$?
 assert_eq "$rc" "1" "unittest: 새 실패 → rc 1"
 assert_contains "$out" "test_a" "unittest: 새 실패 이름"
 assert_eq "$(headline "$out" feature/ut "과 기본 브랜치 사본을 돌렸다")" "1" "탐지 경로: 머리 줄 꼬리는 두 사본을 돌렸다 그대로다"
+assert_eq "$(fo_lines "$out" "합친 사본")" "1" "unittest: 합친 사본만 빨가면 합친 사본의 실패 출력 줄이 하나다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "0" "unittest: 합친 사본만 빨가면 기본 브랜치 사본의 실패 출력 줄은 없다"
+assert_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "AssertionError" "unittest: 합친 사본 파일에 그 단위의 traceback 이 있다"
+
+# 2b — unittest: 빨갛던 테스트가 초록이 된다(고쳐짐만) — 기본 브랜치 사본의 출력만 남는다
+mkrepo uf; put tests/__init__.py ''
+put tests/test_y.py $'import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1, 2)'
+push_base
+put tests/test_y.py $'import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1, 1)'
+branch_with feature/uf
+out="$(mc --branch feature/uf)"; rc=$?
+assert_eq "$rc" "0" "고쳐짐만: rc 0"
+assert_eq "$(fo_lines "$out" "합친 사본")" "0" "고쳐짐만: 합친 사본의 실패 출력 줄은 없다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "1" "고쳐짐만: 기본 브랜치 사본의 실패 출력 줄이 하나다"
+assert_contains "$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)" "AssertionError" "고쳐짐만: 기본 브랜치 사본 파일에 그 단위의 traceback 이 있다"
+
+# 2c — 돌지 못한 단위(rc 127 → unrun): 합친 사본에서 못 돈 단위(SILENT_DROP)는 합친 사본 쪽, 기본 브랜치에서
+#      못 돈 단위(BASELINE_UNRUNNABLE)는 기본 브랜치 쪽에 그 출력을 남긴다 — 이름으로 가르지 못해도 왜 못 돌았는지 보인다
+mkrepo un
+put tests/test_drop.sh $'#!/usr/bin/env bash\nexit 0'; chmod +x "$W/tests/test_drop.sh"
+put tests/test_base.sh $'#!/usr/bin/env bash\necho "기준-도구-없음" >&2\nexit 127'; chmod +x "$W/tests/test_base.sh"
+push_base
+put tests/test_drop.sh $'#!/usr/bin/env bash\necho "합친-도구-없음" >&2\nexit 127'; chmod +x "$W/tests/test_drop.sh"
+put tests/test_base.sh $'#!/usr/bin/env bash\nexit 0'; chmod +x "$W/tests/test_base.sh"
+branch_with feature/un
+out="$(mc --branch feature/un)"; rc=$?
+assert_eq "$rc" "4" "돌지 못한 단위: 이름으로 가르지 못해 rc 4"
+assert_contains "$out" "tests/test_drop.sh — SILENT_DROP" "돌지 못한 단위: 합친 사본에서 못 돈 단위는 SILENT_DROP"
+assert_contains "$out" "tests/test_base.sh — BASELINE_UNRUNNABLE" "돌지 못한 단위: 기본 브랜치에서 못 돈 단위는 BASELINE_UNRUNNABLE"
+assert_eq "$(fo_lines "$out" "합친 사본")" "1" "돌지 못한 단위: 합친 사본의 실패 출력 줄이 하나다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "1" "돌지 못한 단위: 기본 브랜치 사본의 실패 출력 줄이 하나다"
+assert_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "합친-도구-없음" "돌지 못한 단위: 합친 사본 파일에 못 돈 단위의 출력이 있다"
+assert_not_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "기준-도구-없음" "돌지 못한 단위: 합친 사본 파일에 기본 브랜치 쪽 출력은 없다"
+assert_contains "$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)" "기준-도구-없음" "돌지 못한 단위: 기본 브랜치 사본 파일에 못 돈 단위의 출력이 있다"
+
+# 2d — 한쪽은 못 돌고 다른 쪽은 돌아 실패했다: (못 돎, 실패) 는 BASELINE_UNRUNNABLE, (실패, 못 돎) 은 SILENT_DROP 이다.
+#      판정 이름이 아니라 출력이 있는 쪽을 모두 남긴다 — 실제로 실패한 쪽의 출력이 버려지지 않는다
+mkrepo uf2
+put tests/test_bu.sh $'#!/usr/bin/env bash\necho "기준-못-돎" >&2\nexit 127'; chmod +x "$W/tests/test_bu.sh"
+put tests/test_sd.sh $'#!/usr/bin/env bash\necho "  ✗ 기준-실패"\nexit 1'; chmod +x "$W/tests/test_sd.sh"
+push_base
+put tests/test_bu.sh $'#!/usr/bin/env bash\necho "  ✗ 합친-실패"\nexit 1'; chmod +x "$W/tests/test_bu.sh"
+put tests/test_sd.sh $'#!/usr/bin/env bash\necho "합친-못-돎" >&2\nexit 127'; chmod +x "$W/tests/test_sd.sh"
+branch_with feature/uf2
+out="$(mc --branch feature/uf2)"; rc=$?
+assert_eq "$rc" "4" "한쪽만 실패: 이름으로 가르지 못해 rc 4"
+assert_contains "$out" "tests/test_bu.sh — BASELINE_UNRUNNABLE" "한쪽만 실패: (못 돎, 실패) 는 BASELINE_UNRUNNABLE"
+assert_contains "$out" "tests/test_sd.sh — SILENT_DROP" "한쪽만 실패: (실패, 못 돎) 은 SILENT_DROP"
+m_file="$(cat "$(fo_path "$out" "합친 사본")" 2>&1)"; b_file="$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)"
+assert_contains "$m_file" "합친-실패" "한쪽만 실패: 합친 사본 파일에 BASELINE_UNRUNNABLE 단위의 실패 출력이 있다"
+assert_contains "$m_file" "합친-못-돎" "한쪽만 실패: 합친 사본 파일에 SILENT_DROP 단위의 못 돈 출력이 있다"
+assert_contains "$b_file" "기준-실패" "한쪽만 실패: 기본 브랜치 사본 파일에 SILENT_DROP 단위의 실패 출력이 있다"
+assert_contains "$b_file" "기준-못-돎" "한쪽만 실패: 기본 브랜치 사본 파일에 BASELINE_UNRUNNABLE 단위의 못 돈 출력이 있다"
+assert_not_contains "$m_file" "기준-" "한쪽만 실패: 합친 사본 파일에 기본 브랜치 쪽 출력은 없다"
+assert_not_contains "$b_file" "합친-" "한쪽만 실패: 기본 브랜치 사본 파일에 합친 사본 쪽 출력은 없다"
 
 # 3 — 실행 비트 셸: 양쪽 빨강 · ✗ 줄로 이름 대조 · 탐지 경로는 고쳐짐도 이름으로 보인다
 mkrepo sh
@@ -105,6 +167,11 @@ assert_eq "$rc" "1" "셸: 양쪽 빨간 단위 안의 새 실패 → rc 1"
 assert_contains "$out" "둘" "셸: 새 실패 이름(✗ 줄)"
 assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) 1개: tests/t.sh: 셋" "셸: 탐지 경로는 기본 브랜치에만 있는 실패(고쳐짐)를 이름으로 보인다"
 assert_contains "$out" "양쪽 다 있는 실패 1개: tests/t.sh: 하나" "셸: 원래 있던 실패는 양쪽 다 있는 실패다"
+assert_eq "$(fo_lines "$out" "합친 사본")" "1" "셸: 탐지 경로 — 합친 사본의 실패 출력 줄이 하나다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "1" "셸: 탐지 경로 — 기본 브랜치 사본의 실패 출력 줄이 하나다(양쪽 빨강)"
+assert_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "✗ 둘" "셸: 탐지 경로 — 합친 사본 파일에 그 셸 단위의 ✗ 줄이 있다"
+assert_contains "$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)" "✗ 셋" "셸: 탐지 경로 — 기본 브랜치 사본 파일에 그 셸 단위의 ✗ 줄이 있다"
+assert_eq "$(printf '%s\n' "$out" | awk '/^- 실패 출력 — /{f=NR} /^판정:/{j=NR} END{print (f && f<j) ? "ok" : "bad"}')" "ok" "셸: 실패 출력 줄은 판정 줄 위에 있다"
 assert_eq "$(cat "$W/.claude/spec-distill/.gitignore" 2>/dev/null)" "*" "상태 루트: 스위트 대조가 상태 루트를 보장한다(.gitignore)"
 assert_eq "$(git -C "$W" status --porcelain)" "" "상태 루트: 스위트 대조 뒤 git status 가 비었다"
 mkrepo trk; put README.md r; push_base; put x.txt x; branch_with feature/trk
@@ -421,6 +488,8 @@ assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) — 재�
 assert_eq "$(logn "$T/cl.log" base)" "0" "깨끗한 합친 사본: 기준 사본에서 테스트 명령을 돌리지 않았다"
 assert_eq "$(logn "$T/cl.log" merged)" "1" "깨끗한 합친 사본: 합친 사본에서 한 번 돌았다"
 assert_eq "$(headline "$out" feature/cl "을 돌렸다 — 기본 브랜치 사본은 돌리지 않았다")" "1" "깨끗한 합친 사본: 머리 줄이 기본 브랜치 사본을 돌리지 않았다고 말한다"
+assert_not_contains "$out" "실패 출력" "깨끗한 합친 사본: 실패 출력 줄이 없다"
+[ ! -e "$(fodir)" ] && ok "깨끗한 합친 사본: 실패 출력 폴더를 만들지 않았다" || no "깨끗한 합친 사본: 실패 출력 폴더가 생겼다"
 
 # 13 — AC15 · AC19 · AC24(없는 대상) · AC30: 실제 러너 · 원래 실패 하나 + 새 실패 하나 · 호출한 쪽에 살아 있는 목록
 mkrepo ra 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
@@ -437,6 +506,65 @@ assert_contains "$out" "목록(SUITE_ONLY_FAILED_FILE)으로 건네 돌렸다" "
 assert_eq "$(logn "$T/ra.log" merged)" "1" "실제 러너: 합친 사본은 호출한 쪽 목록을 무시하고 전부 돌았다"
 assert_eq "$(logn "$T/ra.log" base)" "0" "실제 러너: 기준 사본은 목록의 대상(test_old.sh)만 돌았다"
 assert_eq "$(headline "$out" feature/ra "을 돌렸고 기본 브랜치 사본은 합친 사본의 실패 목록\(SUITE_ONLY_FAILED_FILE\)을 건네 돌렸다")" "1" "실제 러너: 머리 줄이 기본 브랜치 사본에 실패 목록을 건넸다고 말한다"
+assert_eq "$(fo_lines "$out" "합친 사본")" "1" "실제 러너: 합친 사본의 실패 출력 줄이 하나다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "1" "실제 러너: 기본 브랜치 사본의 실패 출력 줄이 하나다"
+assert_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "    |   ✗ new" "실제 러너: 합친 사본 파일에 실패한 대상의 출력이 접두를 붙여 있다"
+assert_contains "$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)" "    |   ✗ old" "실제 러너: 기본 브랜치 사본 파일에 원래 실패의 출력이 있다"
+assert_eq "$(cd "$(dirname "$(fo_path "$out" "합친 사본")")" && pwd -P)" "$(cd "$(fodir)" && pwd -P)" "실제 러너: 파일은 작업 폴더 밖 failed-output 에 있다"
+
+# 13b — 접두가 붙은 출력의 `FAILED (failures=1)` 은 실패 이름이 아니다(양의 짝: 접두 없이 그 줄만 내는 명령은 이름으로 센다)
+mkrepo rc 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+with_runner
+put shared/tests/test_old.sh $'echo "  ✗ old"\nexit 1'
+push_base
+put shared/tests/test_new.sh $'echo "  ✗ new"\necho "FAILED (failures=1)"\nexit 1'; branch_with feature/rc
+out="$(mc --branch feature/rc)"; rc=$?
+assert_eq "$rc" "1" "접두 출력: 새 실패 → rc 1"
+assert_contains "$out" "이 브랜치에만 있는 실패 1개: shared/tests/test_new.sh: new" "접두 출력: 새 실패는 그 대상의 이름 하나뿐이다"
+assert_not_contains "$out" "(failures=1)" "접두 출력: 출력 안의 FAILED (failures=1) 줄이 실패 이름으로 나오지 않는다"
+mkrepo rd 'test_command: bash run.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+put run.sh $'echo "ok"'; push_base
+put run.sh $'echo "FAILED (failures=1)"\nexit 1'; branch_with feature/rd
+out="$(mc --branch feature/rd)"; rc=$?
+assert_eq "$rc" "1" "접두 없는 출력(양의 짝): rc 1"
+assert_contains "$out" "(failures=1)" "접두 없는 출력(양의 짝): 접두 없는 FAILED 줄은 새 실패 이름으로 나온다"
+assert_eq "$(fo_lines "$out" "합친 사본")" "1" "테스트 명령: 합친 사본만 실패하면 합친 사본의 실패 출력 줄이 하나다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "0" "테스트 명령: 기본 브랜치 사본이 깨끗하면(rc 0 · 이름 없음) 그 쪽 실패 출력 줄은 없다"
+
+# 13c — 정리: 실행 이름으로 묶어 최근 5번 몫만 둔다 · 다른 파일은 건드리지 않는다
+mkrepo re 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+with_runner
+put shared/tests/test_old.sh $'echo "  ✗ old"\nexit 1'
+push_base
+put shared/tests/test_new.sh $'echo "  ✗ new"\nexit 1'; branch_with feature/re
+mkdir -p "$(fodir)"
+for i in 1 2 3 4 5 6; do echo old > "$(fodir)/run-2000010100000${i}-1-merged.txt"; done
+echo keep > "$(fodir)/note.md"
+out="$(mc --branch feature/re)"; rc=$?
+assert_eq "$rc" "1" "정리: 새 실패 → rc 1"
+assert_eq "$(ls "$(fodir)" | grep '^run-' | sed -E 's/-(merged|base)\.txt$//' | sort -u | wc -l | tr -d ' ')" "5" "정리: run-* 파일의 실행 이름이 다섯이다"
+[ ! -e "$(fodir)/run-20000101000001-1-merged.txt" ] && [ ! -e "$(fodir)/run-20000101000002-1-merged.txt" ] && ok "정리: 가장 오래된 두 실행의 파일이 없다" || no "정리: 오래된 실행의 파일이 남았다"
+assert_eq "$(ls "$(fodir)" | grep -c '^run-2000010100000[3-6]-1-merged\.txt$')" "4" "정리: 최근의 옛 실행 넷은 남았다"
+[ -f "$(fo_path "$out" "합친 사본")" ] && ok "정리: 이번 실행의 파일이 있다" || no "정리: 이번 실행의 파일이 없다"
+assert_eq "$(cat "$(fodir)/note.md")" "keep" "정리: run-* 꼴이 아닌 파일(note.md)은 건드리지 않았다"
+# 13c-2 — 시계가 뒤로 가 이번 실행 이름이 옛 실행 다섯보다 앞서도 이번 실행의 파일은 지우지 않는다
+for i in 1 2 3 4 5; do echo future > "$(fodir)/run-9999010100000${i}-1-merged.txt"; done
+out="$(mc --branch feature/re)"; rc=$?
+[ -f "$(fo_path "$out" "합친 사본")" ] && ok "정리: 이름이 더 뒤인 실행이 다섯이어도 이번 실행의 파일은 남는다" || no "정리: 이번 실행의 파일이 지워졌다"
+
+# 13d — 출력 폴더 자리에 일반 파일이 있어 쓰지 못해도 판정은 그대로다
+mkrepo rf 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+with_runner
+put shared/tests/test_old.sh $'echo "  ✗ old"\nexit 1'
+push_base
+put shared/tests/test_new.sh $'echo "  ✗ new"\nexit 1'; branch_with feature/rf
+ref_out="$(mc --branch feature/rf)"; ref_rc=$?
+mkdir -p "$(dirname "$(fodir)")"; rm -rf "$(fodir)"; echo blocker > "$(fodir)"
+out="$(mc --branch feature/rf)"; rc=$?
+assert_eq "$rc" "$ref_rc" "쓰기 실패: 종료 코드가 정상 실행과 같다"
+assert_eq "$(printf '%s\n' "$out" | grep '^판정:')" "$(printf '%s\n' "$ref_out" | grep '^판정:')" "쓰기 실패: 판정 줄이 정상 실행과 같다"
+assert_contains "$out" "실패 출력을 남기지 못했다" "쓰기 실패: 남기지 못했다고 알린다"
+assert_eq "$(printf '%s\n' "$out" | grep -c '^- 실패 출력 — ')" "0" "쓰기 실패: 경로 줄은 없다"
 
 # 14 — AC16: 목록을 모르는 명령 — 기준 사본은 목록을 받고도 전부 돈다
 mkrepo nl 'test_command: bash run.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'

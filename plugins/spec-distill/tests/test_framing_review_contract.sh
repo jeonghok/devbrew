@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/references/docreview-profiles/seed.md plugins/spec-distill/scripts/seed_review_log.py shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py plugins/spec-distill/scripts/seed_edit_screen.py shared/tests/fixtures/ask-sites.tsv plugins/spec-distill/README.md
+# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/references/docreview-profiles/seed.md plugins/spec-distill/scripts/seed_review_log.py shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py plugins/spec-distill/scripts/seed_edit_screen.py plugins/spec-distill/README.md
 #
 # intent-sync SKILL 의 **계약** 락 — 설계 2026-09-16-framing-intent-drift 의 AC 중 SKILL 문면과
 # 배선으로 재는 것(AC1 · AC3b · AC3d · AC4 · AC6 · AC12 · AC13 배선).
@@ -14,7 +14,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   for f in plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md \
            plugins/spec-distill/references/docreview-profiles/seed.md plugins/spec-distill/scripts/seed_review_log.py \
            shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py \
-           plugins/spec-distill/scripts/seed_edit_screen.py shared/tests/fixtures/ask-sites.tsv plugins/spec-distill/README.md; do
+           plugins/spec-distill/scripts/seed_edit_screen.py plugins/spec-distill/README.md; do
     echo "$f"
   done
   exit 0
@@ -591,23 +591,6 @@ assert_not_contains "$outI" "accept_rc=" "AC10: 번호가 빠진 처분 목록�
 assert_eq "$(cmp -s "$T/dispI/seed.md" "$T/dispI/seed.before" && cmp -s "$T/dispI/base.md" "$T/dispI/base.before" && echo same)" "same" "AC10: 번호가 빠진 처분 목록으로는 seed 도 기준 사본도 바뀌지 않는다"
 assert_eq "$(n_edit "$T/dispI")" "0" "AC10: 번호가 빠진 처분 목록으로는 편집 줄을 남기지 않는다"
 [ ! -e "$T/dispI/hunk-used-findings.txt" ] && ok "AC10: 번호가 빠진 처분 목록으로는 쓴 지적 목록도 바뀌지 않는다" || no "AC10: 번호가 빠졌는데 쓴 지적 목록이 생겼다"
-
-# ── AC11 — 추천 전수 검사가 이 자리의 새 규칙을 잰다(지우면 실패) ────────────────────
-RFREL="plugins/spec-distill/skills/intent-sync/SKILL.md"
-mkdir -p "$T/ar/plugins/spec-distill/skills/intent-sync"
-grep -F "$RFREL" "$ROOT/shared/tests/fixtures/ask-sites.tsv" > "$T/ar/sites.tsv"
-printf '%s\n' "$RFREL" > "$T/ar/list.txt"
-ar_no() { python3 "$ROOT/shared/tests/ask_recommendation.py" "$T/ar" "$T/ar/list.txt" "$T/ar/sites.tsv" | grep '^no ' || true; }
-cp "$SK" "$T/ar/$RFREL"
-assert_eq "$(ar_no)" "" "AC11 양성 대조: intent-sync 의 질문 자리 행이 전부 통과한다"
-assert_eq "$(grep -c '처분을 한 묶음으로 묻는다' "$T/ar/sites.tsv" || true)" "1" "AC11 전제: 목록에 덩어리 질문 행이 있다"
-OLD='번 그대로 둔다 (권장)」 이 된다' NEW='번 그대로 둔다」 이 된다' python3 -c '
-import os, sys
-t = open(sys.argv[1], encoding="utf-8").read()
-open(sys.argv[1], "w", encoding="utf-8").write(t.replace(os.environ["OLD"], os.environ["NEW"], 1))
-sys.exit(0 if os.environ["OLD"] in t else 3)
-' "$T/ar/$RFREL" || no "AC11 변이: 치환 대상을 못 찾았다 — 이 변이는 아무것도 재지 않았다"
-assert_contains "$(ar_no)" "꼬리 「- 덩어리가 있으면 **처분을 한 묶음으로 묻는다**」" "AC11 변이: 권장 라벨 문장을 지우면 추천 전수 검사가 그 행에서 실패한다"
 
 # ── 확정 직전 검사 셋 — 엔진 자리가 사라졌거나(세션 정리) 라운드가 시작되지 않았을 때 ──
 nth_bash_with "$FIN" 'gate-final.json' > "$T/final_drops.sh"

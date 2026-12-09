@@ -867,7 +867,7 @@ def cache_key(repo: Repo, main, main_full, mode, targets, pr_prints=""):
 CODE_STAMP_FILES = ("roadmap_status.py", "roadmap_model.py", "team_layout.py", "section6.py", "brief_body.py", "check_bundle_coverage.py", "control_plane.py",
                     "repo_defaults.py", "conductor_state.py", "team_files.py", "team_check.py", "team_status.py", "job_results.py",
                     "workflow_superpowers.py", "branch_tip.py", "gh_repo.py", "human_lines.py", "session_record.py", "legacy_names.py",
-                    "job_guard.py")
+                    "job_guard.py", "plugin_tag.py")
 
 
 def code_stamp() -> str:
@@ -884,7 +884,10 @@ def code_stamp() -> str:
 
 def user_settings_stamp() -> str:
     """사용자 설정 파일(devbrew.md)의 크기와 수정 시각 — 해결자가 그 층을 읽으므로 바뀌면 옛 결과를 쓰지 않는다. stat 하나."""
-    path = repo_defaults.user_settings_path()
+    try:
+        path = repo_defaults.user_settings_path()
+    except repo_defaults.SettingsError:
+        return "%s:-" % repo_defaults.USER_SETTINGS_FILE   # 홈이 없으면 읽을 파일도 없다
     try:
         st = os.stat(path)
     except OSError:
