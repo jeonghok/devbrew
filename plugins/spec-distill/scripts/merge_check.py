@@ -539,7 +539,7 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
     for line in p.stdout.splitlines():
         if line.startswith("degrade_causes: ") and line != "degrade_causes: []":
             res["notes"].append("귀속 강등: %s" % line[len("degrade_causes: "):])
-    red = {"merged": [], "base": []}   # 쪽마다 빨간 단위 — 귀속 판정이 가린다(NEW · 합친 사본에서 못 돈 단위는 합친 사본, FIXED · 기준 사본에서 못 돈 단위는 기준 사본, 둘 다 있던 건 양쪽)
+    red = {"merged": [], "base": []}   # 쪽마다 빨간 단위 — 귀속 판정이 가린다(NEW 는 합친 사본, FIXED 는 기준 사본, 둘 다 있던 건 양쪽, 못 돈 단위는 출력이 있는 쪽 모두)
     for runner, unit, verdict in parse_attributions(p.stdout):
         if verdict in NEW:
             red["merged"].append((runner, unit))
@@ -548,10 +548,13 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
         elif verdict == "PRE_EXISTING":
             red["merged"].append((runner, unit))
             red["base"].append((runner, unit))
-        elif verdict == "SILENT_DROP" and m_logs.get((runner, unit), "").strip():   # 합친 사본에서 못 돌았다 — 왜인지 남긴다
-            red["merged"].append((runner, unit))
-        elif verdict == "BASELINE_UNRUNNABLE" and b_logs.get((runner, unit), "").strip():   # 기준 사본에서 못 돌았다
-            red["base"].append((runner, unit))
+        elif verdict in ("SILENT_DROP", "BASELINE_UNRUNNABLE"):
+            # 한쪽에서 못 돌았다 — 다른 쪽은 통과했을 수도 실패했을 수도 있다((U,F) · (F,U)). 판정 이름으로 한쪽을
+            # 고르면 실제로 실패한 쪽의 출력이 버려지므로, 출력이 있는 쪽을 모두 남긴다
+            if m_logs.get((runner, unit), "").strip():
+                red["merged"].append((runner, unit))
+            if b_logs.get((runner, unit), "").strip():
+                red["base"].append((runner, unit))
         shapes = RUNNER_SHAPES.get(runner, ())
         b_names, _s = side_names(b_logs.get((runner, unit), ""), base, tmps["base"], shapes=shapes)
         m_names, _s = side_names(m_logs.get((runner, unit), ""), merged, tmps["merged"], shapes=shapes)

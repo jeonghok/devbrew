@@ -135,6 +135,27 @@ assert_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "합친-도구
 assert_not_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "기준-도구-없음" "돌지 못한 단위: 합친 사본 파일에 기본 브랜치 쪽 출력은 없다"
 assert_contains "$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)" "기준-도구-없음" "돌지 못한 단위: 기본 브랜치 사본 파일에 못 돈 단위의 출력이 있다"
 
+# 2d — 한쪽은 못 돌고 다른 쪽은 돌아 실패했다: (못 돎, 실패) 는 BASELINE_UNRUNNABLE, (실패, 못 돎) 은 SILENT_DROP 이다.
+#      판정 이름이 아니라 출력이 있는 쪽을 모두 남긴다 — 실제로 실패한 쪽의 출력이 버려지지 않는다
+mkrepo uf2
+put tests/test_bu.sh $'#!/usr/bin/env bash\necho "기준-못-돎" >&2\nexit 127'; chmod +x "$W/tests/test_bu.sh"
+put tests/test_sd.sh $'#!/usr/bin/env bash\necho "  ✗ 기준-실패"\nexit 1'; chmod +x "$W/tests/test_sd.sh"
+push_base
+put tests/test_bu.sh $'#!/usr/bin/env bash\necho "  ✗ 합친-실패"\nexit 1'; chmod +x "$W/tests/test_bu.sh"
+put tests/test_sd.sh $'#!/usr/bin/env bash\necho "합친-못-돎" >&2\nexit 127'; chmod +x "$W/tests/test_sd.sh"
+branch_with feature/uf2
+out="$(mc --branch feature/uf2)"; rc=$?
+assert_eq "$rc" "4" "한쪽만 실패: 이름으로 가르지 못해 rc 4"
+assert_contains "$out" "tests/test_bu.sh — BASELINE_UNRUNNABLE" "한쪽만 실패: (못 돎, 실패) 는 BASELINE_UNRUNNABLE"
+assert_contains "$out" "tests/test_sd.sh — SILENT_DROP" "한쪽만 실패: (실패, 못 돎) 은 SILENT_DROP"
+m_file="$(cat "$(fo_path "$out" "합친 사본")" 2>&1)"; b_file="$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)"
+assert_contains "$m_file" "합친-실패" "한쪽만 실패: 합친 사본 파일에 BASELINE_UNRUNNABLE 단위의 실패 출력이 있다"
+assert_contains "$m_file" "합친-못-돎" "한쪽만 실패: 합친 사본 파일에 SILENT_DROP 단위의 못 돈 출력이 있다"
+assert_contains "$b_file" "기준-실패" "한쪽만 실패: 기본 브랜치 사본 파일에 SILENT_DROP 단위의 실패 출력이 있다"
+assert_contains "$b_file" "기준-못-돎" "한쪽만 실패: 기본 브랜치 사본 파일에 BASELINE_UNRUNNABLE 단위의 못 돈 출력이 있다"
+assert_not_contains "$m_file" "기준-" "한쪽만 실패: 합친 사본 파일에 기본 브랜치 쪽 출력은 없다"
+assert_not_contains "$b_file" "합친-" "한쪽만 실패: 기본 브랜치 사본 파일에 합친 사본 쪽 출력은 없다"
+
 # 3 — 실행 비트 셸: 양쪽 빨강 · ✗ 줄로 이름 대조 · 탐지 경로는 고쳐짐도 이름으로 보인다
 mkrepo sh
 put tests/t.sh $'#!/usr/bin/env bash\necho "  ✗ 하나"\necho "  ✗ 셋"\nexit 1'; chmod +x "$W/tests/t.sh"
