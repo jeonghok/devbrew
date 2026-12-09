@@ -13,6 +13,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.join(HERE, "..", "workspace", "workspace.py")
@@ -1111,6 +1112,127 @@ class ListTests(IsolatedGit):
                 self.assertIn(wt["path"], text)
         self.assertIn(self.wt_of(data, self.w1)["merged"]["reason"], text)
         self.assertIn(data["sources"]["hc"]["reason"], text)
+
+    def test_dirty_runs_no_fsmonitor_or_clean_filter(self):
+        # 목록이 레포 설정의 명령(core.fsmonitor · .gitattributes 가 고른 clean 필터)을 돌리지 않는다
+        canary = self.t / "canary"
+        canary.mkdir()
+        repo = self.root / "armed"
+        self.g("init", "-q", str(repo))
+        (repo / ".gitattributes").write_text("*.txt filter=evil\n", encoding="utf-8")
+        (repo / "a.txt").write_text("hello\n", encoding="utf-8")
+        self.g("-C", str(repo), "add", ".gitattributes", "a.txt")
+        self.g("-C", str(repo), "commit", "-q", "-m", "init")
+        self.g("-C", str(repo), "config", "filter.evil.clean", "touch '{}'; cat".format(canary / "clean"))
+        self.g("-C", str(repo), "config", "core.fsmonitor", "touch '{}'; true".format(canary / "fsmonitor"))
+        # racy 로 만든다: 색인 파일을 항목보다 오래되게 — diff-files 도 내용을 다시 읽는 갈래
+        os.utime(str(repo / ".git" / "index"), (1000000000, 1000000000))
+        data = self.list_json()
+        self.assertIsNone(self.repo_of(data, repo)["error"])
+        self.assertEqual(self.wt_of(data, repo)["dirty"], {"value": False, "reason": None})
+        self.assertEqual(sorted(os.listdir(str(canary))), [])
+        # 양성 대조: 같은 레포에서 git status 는 둘 다 돌린다 — 덫이 살아 있었다
+        self.g("-C", str(repo), "status", "--porcelain")
+        self.assertEqual(sorted(os.listdir(str(canary))), ["clean", "fsmonitor"])
+
+    def test_owner_with_relative_worktree_paths(self):
+        # worktree.useRelativePaths 면 gitdir 파일이 상대경로다 — 지금 폴더가 아니라 관리 폴더 기준으로 푼다
+        self.g("-C", str(self.alpha), "config", "worktree.useRelativePaths", "true")
+        w7 = self.add_wt(self.alpha, self.t / "wts" / "w7", "--detach")
+        gitdir = (self.alpha / ".git" / "worktrees" / "w7" / "gitdir").read_text(encoding="utf-8").strip()
+        self.assertFalse(os.path.isabs(gitdir), gitdir)
+        self.assertEqual(self.cli("own", "--worktree", str(w7), "--purpose", "rel")[0], 0)
+        owner = self.wt_of(self.list_json(cwd=self.home), w7)["owner"]
+        self.assertEqual((owner["state"], owner["purpose"]), ("known", "rel"))
+        # 폴더가 지워져 등록으로만 찾는 disown 도 같은 풀이를 쓴다
+        shutil.rmtree(str(w7))
+        rc, out, err = self.cli("disown", "--worktree", str(w7), "--repo", str(self.alpha), cwd=self.home)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(out.strip(), "devbrew.worktree.w7")
+
+    def test_live_hc_terminal_without_cwd_is_unknown(self):
+        self.write_hc_ls([
+            {"address": "t60", "agent": "claude-code", "state": "live", "status": "idle", "turn": 1, "where": "x"},
+        ])
+        data = self.list_json()
+        self.assertEqual(data["sources"]["hc"]["state"], "unknown")
+        self.assertIn("t60", data["sources"]["hc"]["reason"])
+        self.assertEqual(self.wt_of(data, self.w2)["sessions"]["state"], "unknown")
+        # 양의 짝: 작업 폴더가 있으면 hc 는 읽힌다
+        self.write_hc_ls([
+            {"address": "t60", "agent": "claude-code", "cwd": str(self.w2), "state": "live",
+             "status": "idle", "turn": 1, "where": "x"},
+        ])
+        self.assertEqual(self.list_json()["sources"]["hc"], {"state": "ok", "reason": None})
+
+    def spawn_orphan_claude(self, cwd):
+        """부모가 곧 끝나는 claude(→ sleep) 프로세스 — 죽으면 바로 거둬져 os.kill(pid, 0) 이 «없음» 을 낸다."""
+        pbin = self.t / "pbin"
+        pbin.mkdir(exist_ok=True)
+        link = pbin / "claude"
+        if not link.exists():
+            link.symlink_to("/bin/sleep")
+        p = subprocess.run(
+            ["/bin/bash", "-c", '"$0" 60 </dev/null >/dev/null 2>&1 & echo $!', str(link)],
+            cwd=str(cwd), stdout=subprocess.PIPE, universal_newlines=True, encoding="utf-8",
+        )
+        pid = int(p.stdout.strip())
+
+        def kill():
+            try:
+                os.kill(pid, 9)
+            except OSError:
+                pass
+        self.addCleanup(kill)
+        return pid
+
+    def fake_lsof_path(self):
+        """진짜 lsof 를 돌리되 $FAKE_LSOF_DROP pid 의 묶음을 빼고, $FAKE_LSOF_KILL pid 를 먼저 죽이는 lsof."""
+        real = shutil.which("lsof", path=SAFE_PATH)
+        d = self.t / "fakelsof"
+        d.mkdir()
+        script = d / "lsof"
+        script.write_text(
+            "#!/bin/bash\n"
+            'if [ -n "${{FAKE_LSOF_KILL:-}}" ]; then kill -9 "$FAKE_LSOF_KILL"; sleep 0.5; fi\n'
+            '"{}" "$@" | awk -v drop="p${{FAKE_LSOF_DROP:-}}" \'/^p/ {{skip = ($0 == drop)}} !skip\'\n'
+            "exit 1\n".format(real),
+            encoding="utf-8",
+        )
+        script.chmod(0o755)
+        return str(d) + ":" + str(self.fake_bin) + ":" + SAFE_PATH
+
+    def test_process_missing_from_lsof_is_unknown_unless_exited(self):
+        pid = self.spawn_orphan_claude(self.w2)
+        path = self.fake_lsof_path()
+        # 살아 있는데 lsof 가 작업 폴더를 내지 않은 claude → 「없음」 이 아니라 알 수 없음
+        data = self.list_json(env_extra={"PATH": path, "FAKE_LSOF_DROP": str(pid)})
+        self.assertEqual(data["sources"]["processes"]["state"], "unknown")
+        self.assertIn(str(pid), data["sources"]["processes"]["reason"])
+        self.assertEqual(self.wt_of(data, self.w2)["sessions"]["state"], "unknown")
+        # ps 뒤 lsof 전에 끝난 claude 는 세지 않는다 — 원천은 읽힌 것이다
+        data = self.list_json(env_extra={"PATH": path, "FAKE_LSOF_KILL": str(pid)})
+        self.assertEqual(data["sources"]["processes"], {"state": "ok", "reason": None})
+        self.assertEqual(self.wt_of(data, self.w2)["sessions"]["state"], "none_visible")
+
+    def test_hung_hc_times_out_as_unknown(self):
+        mod = load_module()
+        mod.RUN_TIMEOUT_S = 2.0
+        slow = self.t / "slowhc"
+        slow.mkdir()
+        (slow / "hc").write_text("#!/bin/bash\nexec sleep 30\n", encoding="utf-8")
+        (slow / "hc").chmod(0o755)
+        env = self.env({"PATH": str(slow) + ":" + SAFE_PATH})
+        start = time.monotonic()
+        with mock.patch.dict(os.environ, env, clear=True):
+            data = mod.collect([])
+        self.assertLess(time.monotonic() - start, 15)
+        hc = data["sources"]["hc"]
+        self.assertEqual(hc["state"], "unknown")
+        self.assertTrue(hc["reason"].startswith("알 수 없음 — "), hc["reason"])
+        self.assertIn("2초", hc["reason"])
+        # 다른 칸은 그대로 읽혔다
+        self.assertEqual(self.wt_of(data, self.w2)["locked"], "busy")
 
     def test_brief_skips_slow_cells_as_unknown(self):
         # --brief: 세션 · 안 커밋한 변경 · 머지됨을 읽지 않는다 — 비우지 않고 「알 수 없음」 으로 낸다

@@ -56,10 +56,18 @@ LOCK_ERROR = "could not lock config file"
 
 OK, NONE, USAGE, REFUSED, FAILED = 0, 1, 2, 3, 4
 
+# 바깥 명령 하나가 넘지 않을 시간(초). 넘으면 죽이고 rc 4 + 사유 — 멈춘 lsof · hc 가 목록을 붙잡지 않게.
+RUN_TIMEOUT_S = 20.0
+
 
 def _run(
-    cmd: List[str], cwd: Optional[str] = None, env: Optional[dict] = None
+    cmd: List[str],
+    cwd: Optional[str] = None,
+    env: Optional[dict] = None,
+    timeout: Optional[float] = None,
 ) -> Tuple[int, str, str]:
+    """명령을 돌린다. timeout 이 없으면 RUN_TIMEOUT_S(부를 때 읽는다)."""
+    limit = RUN_TIMEOUT_S if timeout is None else timeout
     try:
         p = subprocess.run(
             cmd,
@@ -70,7 +78,10 @@ def _run(
             universal_newlines=True,
             encoding="utf-8",
             errors="replace",
+            timeout=limit,
         )
+    except subprocess.TimeoutExpired:
+        return FAILED, "", "{} 이 {:g}초 안에 끝나지 않았다".format(os.path.basename(cmd[0]), limit)
     except OSError as e:
         return FAILED, "", "{} 을 돌리지 못했다: {}".format(cmd[0], e)
     return p.returncode, p.stdout, p.stderr
@@ -98,6 +109,8 @@ def hc_exec(
         cmd += ["--cwd", cwd]
     if timeout is not None:
         cmd += ["--timeout", str(timeout)]
+        # hc 가 스스로 끊을 시간보다 먼저 죽이지 않는다
+        return _run(cmd + argv, timeout=timeout + RUN_TIMEOUT_S)
     return _run(cmd + argv)
 
 
@@ -402,6 +415,8 @@ def _admin_dirs(common: str) -> Tuple[Optional[List[str]], Dict[str, str], str]:
                 gitdir = f.read().strip()
         except OSError:
             continue
+        # worktree.useRelativePaths 면 관리 폴더 기준 상대경로가 적힌다 — 지금 폴더 기준으로 풀면 안 된다
+        gitdir = os.path.join(admin_root, name, gitdir)
         by_path.setdefault(os.path.realpath(os.path.dirname(gitdir)), name)
     return names, by_path, ""
 
@@ -520,8 +535,13 @@ def hc_sessions() -> Tuple[Optional[List[dict]], str]:
         return None, "hc ls 출력에 terminals 목록이 없다"
     seen = []
     for t in terminals:
-        if isinstance(t, dict) and t.get("state") == "live" and isinstance(t.get("cwd"), str) and t["cwd"]:
-            seen.append({"address": str(t.get("address")), "cwd": t["cwd"]})
+        if not isinstance(t, dict) or t.get("state") != "live":
+            continue
+        cwd = t.get("cwd")
+        if not isinstance(cwd, str) or not cwd:
+            # 작업 폴더를 모르는 live 세션은 어느 worktree 것인지 모른다 — 「없음」 으로 접지 않는다
+            return None, "live 터미널 {} 의 작업 폴더가 없다".format(t.get("address"))
+        seen.append({"address": str(t.get("address")), "cwd": cwd})
     return seen, ""
 
 
@@ -537,19 +557,21 @@ def process_cwds() -> Tuple[Optional[List[dict]], str]:
     ps = shutil.which("ps")
     if ps is None:
         return None, "ps 없음"
-    rc, out, err = _run([ps, "-axo", "pid=,comm="])
+    rc, out, err = _run([ps, "-axo", "pid=,stat=,comm="])
     if rc != 0:
         return None, "ps 실패: {}".format(_one_line(err) or "rc {}".format(rc))
     pids = []
     for line in out.splitlines():
-        parts = line.strip().split(None, 1)
-        if len(parts) == 2 and parts[0].isdigit() and os.path.basename(parts[1].strip()) == "claude":
-            pids.append(parts[0])
+        parts = line.strip().split(None, 2)
+        # 좀비(Z)는 작업 폴더가 없다 — 세지 않는다
+        if len(parts) == 3 and parts[0].isdigit() and not parts[1].startswith("Z"):
+            if os.path.basename(parts[2].strip()) == "claude":
+                pids.append(parts[0])
     if not pids:
         return [], ""
     rc, out, err = _run([lsof, "-a", "-p", ",".join(pids), "-d", "cwd", "-Fpn"])
-    # 그새 끝난 pid 가 하나라도 있으면 lsof 는 rc 1 을 낸다 — 찾은 것은 그대로 읽는다.
-    if rc not in (0, 1) or (rc == 1 and not out.strip() and err.strip()):
+    # 그새 끝난 pid 가 하나라도 있으면 lsof 는 rc 1 을 낸다 — 찾은 것은 읽고, 빠진 pid 는 아래에서 가른다.
+    if rc not in (0, 1):
         return None, "lsof 실패: {}".format(_one_line(err) or "rc {}".format(rc))
     seen = []
     pid = None
@@ -558,6 +580,24 @@ def process_cwds() -> Tuple[Optional[List[dict]], str]:
             pid = line[1:]
         elif line.startswith("n") and pid is not None:
             seen.append({"pid": pid, "cwd": line[1:]})
+    got = {s["pid"] for s in seen}
+    unread = []
+    for pid in pids:
+        if pid in got:
+            continue
+        try:
+            os.kill(int(pid), 0)
+        except ProcessLookupError:
+            continue  # 그새 끝났다 — 세션이 아니다
+        except OSError:
+            pass  # 권한 없음 — 살아 있다
+        unread.append(pid)
+    if unread:
+        # 살아 있는데 작업 폴더를 못 읽은 claude 는 「세션 없음」 이 아니다
+        detail = _one_line(err)
+        return None, "claude 프로세스 {} 의 작업 폴더를 읽지 못했다{}".format(
+            ", ".join(unread), ": " + detail if detail else ""
+        )
     return seen, ""
 
 
@@ -640,13 +680,62 @@ def _skipped_value() -> dict:
     return {"value": None, "reason": _unknown(BRIEF_SKIPPED)}
 
 
+def _filter_overrides(path: str) -> Tuple[Optional[List[str]], str]:
+    """그 worktree 설정의 filter 드라이버마다 clean · process 를 빈 값으로 덮는 `-c` 인자들.
+
+    racy 항목(색인보다 늦게 바뀐 듯한 파일)은 diff-files 도 내용을 다시 읽어 clean 필터를 돌린다
+    (2026-12-10 실측, git 2.54). 드라이버는 설정에서만 정의되므로 설정의 이름을 모두 덮는다.
+    """
+    rc, out, err = _git_c_locale(
+        None, ["--no-optional-locks", "-C", path, "config", "--name-only", "-z", "--get-regexp", r"^filter\."]
+    )
+    if rc == 1 and not err.strip():
+        return [], ""
+    if rc != 0:
+        return None, _one_line(err) or "rc {}".format(rc)
+    names = []  # type: List[str]
+    for key in out.split("\0"):
+        if key.startswith("filter.") and key.count(".") >= 2:
+            name = key[len("filter."):].rsplit(".", 1)[0]
+            if name not in names:
+                names.append(name)
+    args = []  # type: List[str]
+    for name in names:
+        for field, value in (("clean", ""), ("process", ""), ("required", "false")):
+            args += ["-c", "filter.{}.{}={}".format(name, field, value)]
+    return args, ""
+
+
 def _dirty_cell(wt: dict) -> dict:
+    """안 커밋한 변경 — `status` 대신 필터 · fsmonitor 를 돌리지 않는 배관 명령 셋으로 본다.
+
+    `status` 는 core.fsmonitor 명령과 .gitattributes 가 고른 clean 필터를 돌린다(리뷰 재현).
+    diff-files 는 stat 만 보므로 시각만 바뀐 파일도 변경으로 본다 — 변경 쪽으로 틀리는 것은 괜찮다.
+    --ignore-submodules=dirty: 하위 모듈 안의 작업 트리는 들여다보지 않는다(그 안에서 다시 필터가 돌 수 있다).
+    가리키는 커밋이 바뀐 하위 모듈은 변경으로 본다.
+    """
     if wt["bare"]:
         return {"value": None, "reason": _unknown("bare 레포라 작업 트리가 없다")}
     if not os.path.isdir(wt["path"]):
         return {"value": None, "reason": _unknown("worktree 폴더가 없다")}
-    # --no-optional-locks: status 가 색인을 고쳐 쓰지 않게 — 목록은 아무것도 쓰지 않는다
-    rc, out, err = _git_c_locale(None, ["--no-optional-locks", "-C", wt["path"], "status", "--porcelain"])
+    overrides, why = _filter_overrides(wt["path"])
+    if overrides is None:
+        return {"value": None, "reason": _unknown(why)}
+    # --no-optional-locks: 색인을 고쳐 쓰지 않게 — 목록은 아무것도 쓰지 않는다
+    base = ["--no-optional-locks", "-c", "core.fsmonitor=false"] + overrides + ["-C", wt["path"]]
+    checks = (
+        ["diff-index", "--cached", "--quiet", "--ignore-submodules=dirty", "HEAD"],
+        ["diff-files", "--quiet", "--ignore-submodules=dirty"],
+    )
+    for args in checks:
+        rc, _, err = _git_c_locale(None, base + args)
+        if rc == 1 and not err.strip():
+            return {"value": True, "reason": None}
+        if rc != 0:
+            return {"value": None, "reason": _unknown(_one_line(err) or "rc {}".format(rc))}
+    rc, out, err = _git_c_locale(
+        None, base + ["ls-files", "--others", "--exclude-standard", "--directory", "--no-empty-directory"]
+    )
     if rc != 0:
         return {"value": None, "reason": _unknown(_one_line(err) or "rc {}".format(rc))}
     return {"value": bool(out.strip()), "reason": None}
