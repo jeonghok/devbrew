@@ -31,14 +31,11 @@ assert_eq "$(grep -cxF -- '**처분** — consumer=orchestrator · fail-closed �
 # Ruling: 옛 문장 그대로 — 「설계문서의 글자 · 수용 기준 · 사용자에게 보이는 동작을 더하거나 바꾸면 · 사용자에게 옮긴다」 을 다른 테스트가 물지 않는다
 for lit in '「브랜치 그대로 두기」(3번)' 'Push 와 PR 은 지휘자가 구현 대조 뒤에 한다' '구현 agent 를 보낼 때만' \
            '계획 agent 에게는 싣지 않는다' '(a) 사람에게 보일 쉬운 요약' '(b) skill 이 낸 문면 원문' '내부 기호는 괄호에만' \
-           '수 · 순서 · 라벨 글자' '「지휘자 의견:」 한 줄로만 쓴다' '원문은 늘 붙인다' '사용자 답은 지휘자가 더한 꼬리를 뗀 원문 라벨 글자로 같은 agent 에 돌려준다' \
-           '원문이 라벨에 붙인 「(권장)」 꼬리는 그대로 둔다.' '꼬리를 더하는 길은 둘이다' '원문 권장과 다른 선택지면 둘 다 단다' \
-           '정본 규칙대로 추천이 있으면 첫 자리에 두고 라벨 끝에 「(권장)」을 단다' \
+           '수 · 순서 · 라벨 글자' '「지휘자 의견:」 한 줄로만 쓴다' '원문은 늘 붙인다' '사용자 답은 원문 라벨 글자 그대로 같은 agent 에 돌려준다' \
+           '원문이 라벨에 붙인 표시도 라벨의 일부다. 지휘자는 라벨에 표시를 더하지 않는다.' \
            '쓰기 권한 없는 agent 가 둘의 선택지 수 · 라벨 · 순서를 대조한다' '그 자리만 지휘자가 직접 돌리는 길로 되돌리고' \
            '선택지 설명을 옮길 때 원문의 문장을 하나도 빼지 않는다 — 번역해도 문장 수를 지킨다.' \
            '미리 받은 답을 뒤 하위 agent 에 실을 때 그 dispatch 에 실제로 넣은 문장을 그 relay 파일의 「돌려보낸 글」 에 덧붙인다.' \
-           '지휘자가 꼬리를 달면 선택지 밖 「지휘자 의견:」 한 줄에 어느 꼬리가 지휘자의 것인지와 이유를 쓴다.' \
-           '그 줄 끝에 그 의견을 따르면 내주는 것을 한 구절 붙인다.' \
            '구현 중 하위의 물음이 설계문서의 글자 · 수용 기준 · 사용자에게 보이는 동작을 더하거나 바꾸면 지휘자가 답하지 않고 사용자에게 옮긴다'; do
   once '## 사람 자리' "$lit"
 done
@@ -166,4 +163,97 @@ once '## 사람 자리' 'skill 이 낸 질문이 아닌 물음(담당자가 스�
 once '## 단계마다 새 agent' '세션 길은 `## 세션 담당자` 의 「단계마다 새 세션」 을 따른다'  # Ruling: 옛 문장 그대로 — 「세션 길은 `## 세션 담당자` 의」 을 다른 테스트가 물지 않는다
 once '## 마지막 보고' '세션 담당자는 이 칸 전부를 마지막 메시지가 아니라 결과 파일에 싣는다'  # Ruling: 옛 문장 그대로 — 「세션 담당자는 이 칸 전부를」 을 다른 테스트가 물지 않는다
 once '## 마지막 보고' '`resource-dir --roadmap <로드맵> --kind report --name <에픽>`'
+# E3 계획 2 — 다른 서버에서 띄울 때(AC11 · AC12 · AC13). 절차는 따로 둔 지시서 하나에 있고 세션 담당자 절은 가리키기만 한다.
+RF="$ROOT/plugins/spec-distill/references/conductor-remote.md"
+[ -f "$RF" ] && ok "conductor-remote.md 가 있다" || no "conductor-remote.md 가 없다"
+RTXT="$(cat "$RF" 2>/dev/null || true)"
+assert_eq "$(sed -n 3p "$RF" 2>/dev/null)" '이 파일은 서버가 붙은 환경에서 돌려 보지 않았다 — 처음 쓸 때는 명령마다 결과를 보고, 아래와 다르게 돌면 멈춰 사용자에게 알린다.' "AC11: 셋째 줄(제목 다음 첫 글)이 「돌려 보지 않았다」"
+for h in '## 자리' '## 띄우기 전 확인과 멈춤' '## 파일이 닿는 길' '## 적기와 거두기'; do
+  assert_eq "$(printf '%s\n' "$RTXT" | grep -cxF -- "$h" || true)" "1" "AC11: 절 머리 「${h}」 가 하나"
+done
+for lit in '레포 자리만 그 서버의 것으로 바꾼 경로' '그 서버의 홈 기준으로 같은 경로' '다시 묻지 않고 같은 경로로 간다' \
+           '리더가 경로를 따로 정하지 않는다' '그 서버에 깔린 spec-distill 플러그인 폴더의 절대경로' \
+           'hc exec --on <서버> --cwd <레포 자리> git rev-parse --show-toplevel' \
+           '없거나 명령이 실패하면 띄우지 않고 사용자에게 알린다' '레포를 받아 오지 않고, 이 기계에서 대신 띄우지도 않는다' \
+           '`hc exec --on <서버> --cwd <레포 자리> --timeout <초> git fetch origin`' '기본 브랜치도 함께 받아 온다' \
+           '끝 커밋이 리더가 올린 브랜치 끝과 같은지' '다르거나 확인하지 못하면 띄우지 않고 사용자에게 알린다' \
+           'claude plugin list --json' '리더가 돌고 있는 플러그인 폴더(`<SD>`)의 `.claude-plugin/plugin.json`' \
+           '찾지 못하거나 판이 다르면 띄우지 않고 사용자에게 알린다' 'state-root <레포 자리> --ensure' \
+           '그때까지 그 서버에 남긴 것(받아 온 브랜치 · 만든 상태 루트 · 만든 worktree 의 경로)' \
+           '그 서버의 자원 줄은 worktree 를 만든 직후에 적는다' '이 기계에도 그 브랜치의 worktree 를 둔다' \
+           'hc file write --on <서버> <경로> < <이 기계의 파일>' 'hc run --on <서버> --cwd <그 서버의 worktree>' '띄운 명령이 낸 주소' \
+           '다른 서버의 담당자는 시작 묶음 명령을 돌리지 않고' '시작 묶음이 0 이 아닌 종료 코드로 끝나면 띄우지 않는다' \
+           '「맞추는 명령」 줄의 스크립트 경로는 그 서버의 플러그인 폴더로 바꿔 싣는다' \
+           'hc file read --on <서버> <경로> > <임시 파일>' '종료 코드가 0 이고 임시 파일이 비어 있지 않을 때만' \
+           '리더에게 알리기 전에 커밋하지 않은 결과 · 막힘 파일을 커밋하고 브랜치를 origin 에 올린다' \
+           '`## 실행 원장` 에 적지 않는다' '이어 가지 않고 사용자에게 알린다' '그 서버에서 닿는 꼴' 'git 브랜치로 나르지 않는다' \
+           '자원 줄은 둘이다' '세션을 닫을 때는 세션과 표의 줄만 내린다' \
+           'git status --porcelain --untracked-files=all --ignored' \
+           'ledger drop --roadmap <로드맵> --section "자원" --where "경로=<서버>:<경로>"' \
+           '강제로 지우지 않는다' '리더가 쓴 그 경로들뿐'; do
+  assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- "$lit" || true)" "1" "AC11: 다른 서버 지시서에 「${lit}」 가 한 번"
+done
+for lit in '올리지 못하면' '`<서버>:<경로>`' 'worktree 를 만들기 전에' '--timeout <초>' '알림에 기대지 않고' '머지 뒤(걸음 6)'; do
+  [ "$(printf '%s\n' "$RTXT" | grep -cF -- "$lit" || true)" -ge 1 ] && ok "AC11: 「${lit}」 가 있다" || no "AC11: 「${lit}」 가 없다"
+done
+# AC11: 사용자 말 파일을 읽어 오는 때 — 한 항목(한 줄) 안에 파일 · 때 · 명령이 함께 있다
+both="$(printf '%s\n' "$RTXT" | grep -F '사용자 말 파일' | grep -F '돌아올 때마다' | grep -cF 'hc file read' || true)"
+[ "$both" -ge 1 ] && ok "AC11: 사용자 말 파일 · 돌아올 때마다 · hc file read 가 한 줄에" || no "AC11: 사용자 말 파일을 읽어 오는 때가 한 줄에 없다"
+# 담당자 주소의 꼴은 모르는 것이다 — 꼴을 적지 않는다(양의 짝은 위 「띄운 명령이 낸 주소」)
+for w in '<서버>/<번호>' '<기계>/<번호>'; do
+  assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- "$w" || true)" "0" "다른 서버 지시서에 주소 꼴 「${w}」 가 없다"
+done
+# AC12 · 설계 §3 — 권한과 git 밖 파일 문장 · 「풀어 둔다」 문장이 없다. 양의 짝은 위 첫 줄 단언과 「리더가 경로를 따로 정하지 않는다」.
+for w in '권한' 'secret' '데이터' '환경 변수' '환경변수' '풀어 두' '풀어둔' 'git 밖' 'git 에 없는'; do
+  assert_eq "$(printf '%s\n' "$RTXT" | grep -ciF -- "$w" || true)" "0" "AC12: 다른 서버 지시서에 「${w}」 가 없다"
+done
+assert_eq "$(printf '%s\n' "$RTXT" | grep -ciwE -- '\.?env' || true)" "0" "AC12: 다른 서버 지시서에 낱말 env 가 없다(다른 낱말 속 env 는 세지 않는다)"
+SES="$(sec '## 세션 담당자')"
+assert_eq "$(printf '%s\n' "$SES" | grep -cxF '### 다른 서버에서 띄울 때' || true)" "1" "AC11: 세션 담당자 절에 「### 다른 서버에서 띄울 때」 가 하나"
+once '## 세션 담당자' '다른 서버에서 띄울 때만 `<SD>/references/conductor-remote.md` 를 읽고 따른다.'
+assert_eq "$(grep -cF '다른 서버에서 띄우는 자리는 이 절이 다루지 않는다' "$F" || true)" "0" "AC11: 옛 문장 「이 절이 다루지 않는다」 가 없다"
+once '## 세션 담당자' '**어디서 일할지는 띄울 때 정한다.**'   # 양의 짝 — 그 문단은 남는다
+for n in 4 6; do
+  g="$ROOT/plugins/spec-distill/references/conducting-step-$n.md"
+  line="$(grep -F -- '  - 다른 서버의 담당자: ' "$g" || true)"
+  assert_eq "$(printf '%s' "$line" | grep -c . || true)" "1" "AC13: 걸음 ${n} 에 다른 서버의 담당자 줄이 하나"
+  assert_contains "$line" '`<SD>/references/conductor-remote.md`' "AC13: 걸음 ${n} 의 그 줄이 다른 서버 지시서를 가리킨다"
+  assert_contains "$line" '`## 적기와 거두기`' "AC13: 걸음 ${n} 의 그 줄이 세션을 닫거나 거둘 때의 절에 닿는다"
+done
+assert_contains "$(grep -F -- '  - 다른 서버의 담당자: ' "$ROOT/plugins/spec-distill/references/conducting-step-4.md" || true)" \
+  '`## 파일이 닿는 길`' "AC13: 걸음 4 의 그 줄이 돌아올 때 가져오는 절에 닿는다"
+# 고침 1 — 차례(읽기만 하는 확인 뒤에 worktree 를 만든다) · 강제로 지우지 않는다 · team 틀 대체 줄 · 실패 멈춤
+wa="$(grep -nF -- 'git worktree add' "$RF" 2>/dev/null | head -1 | cut -d: -f1)"
+tip="$(grep -nF -- '끝 커밋이 리더가 올린' "$RF" 2>/dev/null | tail -1 | cut -d: -f1)"
+pl="$(grep -nF -- 'claude plugin list --json' "$RF" 2>/dev/null | tail -1 | cut -d: -f1)"
+if [ -n "$wa" ] && [ -n "$tip" ] && [ -n "$pl" ] && [ "$wa" -gt "$tip" ] && [ "$wa" -gt "$pl" ]; then
+  ok "AC11: git worktree add(${wa}행)가 끝 커밋 확인(${tip}행) · 판 확인(${pl}행) 뒤에 온다"
+else
+  no "AC11: git worktree add 가 끝 커밋 확인 · 판 확인 뒤에 오지 않는다(add=${wa:-없음} · 끝 커밋=${tip:-없음} · 판=${pl:-없음})"
+fi
+assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- '--force' || true)" "0" "AC11: 다른 서버 지시서에 「--force」 가 없다"
+assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- 'git worktree remove <그 서버의 worktree>' || true)" "1" "AC11: 지우는 명령 「git worktree remove <그 서버의 worktree>」 가 한 번(양의 짝)"
+assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- '「<그 서버의 묶음 파일> 을 시작 묶음의 출력으로 읽는다 — 시작 묶음 명령을 돌리지 않는다.」' || true)" "1" "AC11: team 틀 대체 줄이 한 번"
+for lit in '명령이 실패하면 그 걸음에서 띄우지 않고 사용자에게 알린다' '새로 만들지 않고 그 worktree 를 쓴다' \
+           '그 서버에 이 브랜치 worktree 의 자원 줄' 'origin 을 받아 ff 로 맞춘다' '세션을 닫기 전 · 머지 전에 다시 보이기 앞에' \
+           '(`hc exec --on <서버> rm <그 경로>`)'; do
+  assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- "$lit" || true)" "1" "AC11: 다른 서버 지시서에 「${lit}」 가 한 번"
+done
+# 2026-12-05 결정 — 맥락을 비운 걸음 1 이 그 서버에 결과가 있는 담당자를 다시 보내지 않게, 다른 서버 담당자의 결과 파일 · 처리 파일을 보기 전에는 언제나(머지 앞 리뷰 줄의 `next` 앞 포함 — 갈래를 나열하지 않는다) 먼저 가져온다. 자리는 묻지 않는다
+S1SRC="$(grep -F -- '  - 세션 담당자의 원천: ' "$ROOT/plugins/spec-distill/references/conducting-step-1.md" || true)"
+remote_fetch() {  # remote_fetch <불릿> — 먼저 가져오는 문장에 뜻의 조각 여섯이 모두 있으면 yes(불릿 안 자리는 보지 않는다)
+  PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
+t = sys.argv[1]
+r = t.find("그 서버의 파일과 브랜치를 먼저 가져온다")
+i = t.rfind(". ", 0, r) if r >= 0 else -1
+sent = t[i + 2 if i >= 0 else 0:r]
+hits = [w for w in ("다른 서버에서 돈 담당자", "`<서버>:<경로>`", "결과 파일","처리 파일", "보기 전에는 언제나", "`qg_review_state.py next` 를 부르기 전") if w not in sent]
+if r < 0: print("없음")
+elif hits: print("빠짐:" + ",".join(hits))
+else: print("yes")' "$1"
+}
+assert_eq "$(remote_fetch "$S1SRC")" "yes" "걸음 1: 다른 서버 담당자의 결과 · 처리 파일을 보기 전에는 언제나(next 앞 포함) 그 서버의 파일과 브랜치를 먼저 가져온다"
+assert_eq "$(remote_fetch '머지 앞 리뷰에 매인 줄은 다시 보내지 않는다. 그 줄의 담당자가 다른 서버에서 돌았으면 보기 전에 그 서버의 파일과 브랜치를 먼저 가져온다.')" "빠짐:다른 서버에서 돈 담당자,\`<서버>:<경로>\`,결과 파일,처리 파일,보기 전에는 언제나,\`qg_review_state.py next\` 를 부르기 전" "양성 대조(가): 「그 줄」 로 되돌린 문장을 잡는다"
+assert_eq "$(remote_fetch '이 불릿에서 결과 파일이 있는지 볼 때마다(원천에 없는 줄 · 표에 없는 끝난 내 자식 · 지울 줄) 그 담당자가 다른 서버에서 돌았으면(표의 줄은 worktree 칸이 `<서버>:<경로>` 다) 보기 전에 그 서버의 파일과 브랜치를 먼저 가져온다.')" "빠짐:다른 서버에서 돈 담당자,처리 파일,보기 전에는 언제나,\`qg_review_state.py next\` 를 부르기 전" "양성 대조(나): 갈래 셋만 나열하고 머지 앞 리뷰 갈래를 뺀 문장을 잡는다"
+assert_eq "$(remote_fetch '다른 서버에서 돈 담당자의 결과 파일을 이 기계에서 보기 전에는 언제나 그 서버의 파일과 브랜치를 먼저 가져온다.')" "빠짐:\`<서버>:<경로>\`,처리 파일,\`qg_review_state.py next\` 를 부르기 전" "양성 대조(다): 처리 파일 · next 조각이 빠진 문장을 잡는다"
 finish

@@ -144,7 +144,7 @@ SAT=plugins/spec-distill/templates/interview-seed-audit-template.md
 lacks "$IS" '구조적으로 부재' "AC29 ⑤: 원장 「구조적 부재」 서술이 없다"
 has   "$IS" 'Phase 0 은 degrade 원장에 쓰지 않는다' "AC29 ⑤(양의 짝): 본문이 원장을 쓰지 않는다고 말한다"
 has   "$SAT" 'Phase 0 은 degrade 원장에 쓰지 않는다' "AC29 ⑤(양의 짝): 기록 템플릿이 본문과 같은 말을 한다"
-assert_eq "$(grep -cx '4옵션' "$ROOT/$IS" || true)" "0" "AC29 ⑥: 끊긴 「4옵션」 줄이 없다"
+assert_eq "$(grep -cE '^[[:space:]]*4옵션[[:space:]]*$' "$ROOT/$IS" || true)" "0" "AC29 ⑥: 끊긴 「4옵션」 줄이 없다(앞뒤 공백이 있어도)"
 has   "$IS" '게이트 앞 글에 degrade 를 **하나도 빠뜨리지 않고**' "AC29 ⑥(양의 짝): 그 뒤 지시는 남아 있다"
 has   "$IS" '덜어 낸 것 표가 든 audit 은 `.claude/spec-distill/` 에 두지 않는다' "AC31 ①"
 lacks "$IS" '에 두지 않는 이유는' "AC31 ①: 이유 문장 안에만 있지 않다"
@@ -154,7 +154,10 @@ has   "$IS" 'seed 의 frontmatter 를 떼지 않는다' "AC31 ③"
 lacks "$IS" '**frontmatter 를 떼지 않는 이유**' "AC31 ③: 이유 머리가 없다"
 has   "$IS" '풀이를 고르는 질문에는 추천을 달지 않는다 — 풀이는 저자가 쓴 것이다. 「맞다 / 아니다」 꼴도 같다.' "AC31 ④: 풀이 질문 · 「맞다 / 아니다」 질문 둘 다 추천을 달지 않는다"
 has   "$IS" '코드 블록마다 `## 상태` 블록을 앞에 이어 붙여 같은 `Bash` 호출로 돌린다' "AC31 ⑥"
-has   "$IS" '경고 원장에 남지 않는다' "경고 표 행 이름 둘: handoff · raw-source 행이 원장 밖이라고 적는다"
+# 그 문장이 든 줄에서 두 행 이름을 함께 본다 — 하나를 빼면 실패한다.
+grep -F '경고 원장에 남지 않는다' "$ROOT/$IS" | grep -F '`handoff`' | grep -qF '`raw-source`' \
+  && ok "경고 표 행 이름 둘: handoff · raw-source 행이 원장 밖이라고 적는다" \
+  || no "경고 표 행 이름 둘: 「경고 원장에 남지 않는다」 줄에 handoff · raw-source 가 함께 있지 않다 ($IS)"
 
 # ── 로드맵 잡기 (과제 5) ─────────────────────────────────────────────────────────────
 RD=plugins/spec-distill/skills/roadmap-draft/SKILL.md
@@ -167,7 +170,7 @@ PG=plugins/spec-distill/references/proceed-gate.md
 lacks "$PG" '각 skill 의 정의 블록이 그 갈래를 적는다' "글 일곱 ⑥: 정본 끝 문단이 정의 블록만 가리키지 않는다"
 has   "$PG" '그 갈래만 다루는 문단' "글 일곱 ⑥(양의 짝): 갈래를 적는 자리에 문단을 든다"
 lacks "$PG" 'roadmap-draft' "정본에 로드맵 잡기 skill 폴더 이름 글자가 없다(채택자 락)"
-has   plugins/spec-distill/skills/reviewing-brief/SKILL.md '첫 칸 대조 · 답 표시 대조도 건너뛴다' "「검사 없이 계속」: 함께 건너뛰는 것을 말한다"
+has   plugins/spec-distill/skills/reviewing-brief/SKILL.md '첫 칸 대조 · 답 표시 대조도 함께 건너뛴다' "「검사 없이 계속」: 함께 건너뛰는 것을 말한다"
 has   plugins/spec-distill/templates/interview-brief-template.md '🗣 사용자 발화 · ☑ 사용자 선택 · ✎ 모델 추론' "§6 범례: 결과물 템플릿에 표시 규칙 범례가 있다"
 lacks plugins/spec-distill/README.md '확정 · 커밋까지 간 뒤' "「확정 · 커밋한 뒤 끝」: README 가 기본 선택지에만 맞는 말을 하지 않는다"
 has   plugins/spec-distill/README.md '「brief만 종료」 는 확정하지 않고 커밋' "「확정 · 커밋한 뒤 끝」(양의 짝): README"

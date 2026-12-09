@@ -243,8 +243,8 @@ def g1(p):
     return ("감시줄 아래에 `[devbrew-switch] 더 듣지 않는다 — " + p + " 전체(` 로 시작하는 줄이나 `[devbrew-switch] 끄기 변수 표를 읽지 못했다` 로 시작하는 줄이 있으면 "
             "그 줄을 보인 뒤 `AskUserQuestion` 으로 계속할지 한 번 묻고, 「계속한다」 를 고를 때만 간다 — 물을 수 없거나 답이 없으면 멈춘다.")
 Q = "끄던 변수가 켜져 있지만 더 듣지 않는다 — 계속하면 이 skill 이 그대로 돈다(codex · 웹 조사로 내용을 보내거나, 남의 코드를 돌리거나, PR 에 글을 올릴 수 있다). 계속할까?"
-OPT1 = "`계속한다`(얻음: 이 skill 을 지금 쓴다 · 내줌: 꺼 두었다고 믿던 일이 돈다)"
-OPT2 = "`멈춘다`(얻음: 아무것도 돌지 않는다 · 내줌: 변수를 풀거나 플러그인 끄기를 쓴 뒤 다시 불러야 한다)"
+OPT1 = "`계속한다`"
+OPT2 = "`멈춘다`"
 G8 = "(추천을 달지 않는다 — 꺼 두었다고 믿던 일을 다시 돌릴지는 사용자가 고른다)"
 entries = []
 for f in sorted(glob.glob(os.path.join(root, "plugins", "*", "skills", "*", "SKILL.md"))):
@@ -365,6 +365,24 @@ got = sorted(f for f, t in corpus if bare.search(t) and not re.match(r"^plugins/
 want = ["plugins/spec-distill/scripts/review_entry.py", "shared/entry/entry_preflight.py", "tools/plugin-evals/run_evals.py"]
 if got == want: ok("맨이름 " + SKIPNAME + " 가 나오는 파일이 정확히 셋이다")
 else: no("맨이름 " + SKIPNAME + " 가 나오는 파일 집합이 다르다: " + repr(got))
+# 파일마다 그 이름이 나오는 줄의 수와 꼴 — 값을 읽는 자리는 review_entry 의 environ 읽기와 entry_preflight 의 상수(그 파일의 environ.get 이 읽는다)뿐이고,
+# run_evals 는 넘길 이름 목록에 이름만 싣는다. 집합만 보면 그 파일이 값을 읽어 무엇을 끄게 바뀌어도 통과한다. (이 블록은 셸 작은따옴표 안이라 작은따옴표를 쓰지 않는다.)
+FORMS = (("읽기", re.compile(r"^raw = os\.environ\.get\(\"DEVBREW_SKIP_HOOKS\", \"\"\)$")),
+         ("상수", re.compile(r"^SKIP_HOOKS = \"DEVBREW_SKIP_HOOKS\"$")),
+         ("알림 글", re.compile(r"^f\"\[spec-distill\] DEVBREW_SKIP_HOOKS 의 \{")),
+         ("이름 목록", re.compile(r"^\"DEVBREW_SKIP_HOOKS\",$")))
+def form_of(line):
+    for name, rx in FORMS:
+        if rx.search(line): return name
+    return "그 밖: " + line
+want_forms = {"plugins/spec-distill/scripts/review_entry.py": ["알림 글", "알림 글", "읽기"],
+              "shared/entry/entry_preflight.py": ["상수"],
+              "tools/plugin-evals/run_evals.py": ["이름 목록"]}
+texts = dict(corpus)
+for f_ in want:
+    forms = sorted(form_of(ln.strip()) for ln in texts.get(f_, "").splitlines() if bare.search(ln))
+    if forms == want_forms[f_]: ok("맨이름 자리의 꼴: %s — %s" % (f_, " · ".join(forms)))
+    else: no("맨이름 자리의 꼴이 다르다: %s — %r" % (f_, forms))
 alltext = "\n".join(t for f_, t in corpus if not re.match(r"^plugins/[^/]+/README\.md$", f_))   # 남는 이름의 양성 짝은 코드 코퍼스에서 — README 산문은 은퇴 이름 검사에만 든다
 for n in sorted(kept_names):
     if bound(n).search(alltext): ok("남는 이름 " + n + " 가 코퍼스에 있다(양성 짝)")
