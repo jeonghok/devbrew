@@ -55,6 +55,7 @@ import branch_tip  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import gh_repo  # noqa: E402
 import human_lines as HL  # noqa: E402
+import owner_record  # noqa: E402
 import repo_defaults  # noqa: E402
 import session_record  # noqa: E402
 import suite_lock  # noqa: E402
@@ -986,6 +987,7 @@ def c_cleanup(root, a) -> int:
             rc, _o, err = git(root, "worktree", "remove", "--force", str(path))
             if rc:
                 raise Fail(3, "스위트 대조 사본을 지우지 못했다: %s" % err)
+            owner_record.record("disown", path, repo=root)
         run = path.resolve().parent   # 실행 폴더(run-<ts>) — 남은 사본이 없으면 임시 폴더 · 결과와 함께 지운다
         if run.is_dir() and not any((run / n).exists() for n in ("base", "merged")):
             try:
@@ -1021,6 +1023,7 @@ def c_cleanup(root, a) -> int:
         rc, _o, err = git(root, "worktree", "remove", str(path))
         if rc:
             raise Fail(3, "worktree 를 지우지 못했다: %s" % err)
+        owner_record.record("disown", path, repo=root)
     if path.exists():
         raise Fail(3, "지웠는데 아직 남아 있다 — 자원 줄을 그대로 둔다: %s" % path)
     update(root, a.roadmap, a.session,

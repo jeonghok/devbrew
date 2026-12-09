@@ -450,6 +450,55 @@ class Resources(Repo):
         self.assertIn("feature/a1", sh(self.w, "branch", "--list", "feature/a1"))
         self.assertEqual(cs.load(L.mpath(self.w, RM), RM)["자원"], [])
 
+    def _owner_keys(self):
+        """레포 설정에 남은 worktree 주인 기록 키(devbrew.worktree.*) — 없으면 빈 글."""
+        r = subprocess.run(["git", "-C", str(self.w), "config", "--local", "--name-only", "--get-regexp", r"^devbrew\.worktree\."],
+                           env=ENV, capture_output=True, encoding="utf-8")
+        return r.stdout.strip()
+
+    def test_cleanup_disowns_removed_epic_worktree(self):   # AC4a
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        p = self.add_wt("wt-own", "feature/a1")
+        self._row(p)
+        with mock.patch.dict(os.environ, ENV):
+            self.assertEqual(workspace.own(str(p), SID, "A1", None)[0], 0)
+            self.assertIn("wt-own", self._owner_keys())
+            rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(p.exists())
+        self.assertEqual(self._owner_keys(), "", "지운 worktree 의 주인 기록 키도 없다")
+
+    def test_cleanup_disown_failure_only_warns(self):   # AC5
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        p = self.add_wt("wt-own2", "feature/a2")
+        self._row(p)
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, ENV), mock.patch.object(workspace, "disown", side_effect=RuntimeError("boom")), \
+                redirect_stderr(err):
+            rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(p.exists())
+        self.assertEqual(self._rows(), [], "자원 줄은 그대로 빠진다")
+        self.assertIn("[spec-distill] 주인 기록을 지우지 못했다 — 계속한다: ", err.getvalue())
+        self.assertIn("boom", err.getvalue())
+        self.assertEqual(err.getvalue().count("주인 기록을"), 1)
+
+    def test_cleanup_disowns_removed_merge_copy(self):
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        copy = self._mdir() / "merge-check" / "run-z" / "merged"
+        copy.parent.mkdir(parents=True)
+        sh(self.w, "worktree", "add", "-q", "--detach", str(copy), "trunk")
+        self._row(copy)
+        with mock.patch.dict(os.environ, ENV):
+            self.assertEqual(workspace.own(str(copy), SID, None, "merge-check")[0], 0)
+            self.assertIn("merged", self._owner_keys())
+            rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(copy))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self._owner_keys(), "")
+
     def _mdir(self):
         return L.mpath(self.w, RM).parent
 

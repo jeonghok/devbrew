@@ -386,6 +386,14 @@ kept="$(printf '%s\n' "$out" | sed -n 's/^남긴 사본: //p')"
 [ -n "$kept" ] && [ -d "$kept" ] && ok "사본 남기기: 경로가 있다" || no "사본 남기기: 남긴 사본이 없다"
 assert_eq "$(git -C "$W" worktree list | wc -l | tr -d ' ')" "2" "사본 남기기: 합친 사본 하나만 남는다"
 assert_eq "$(ls -A "$(dirname "$kept")" | tr '\n' ' ')" "merged " "사본 남기기: 실행 폴더에는 합친 사본만 남는다(임시 폴더 · 결과 파일은 지운다)"
+# 9b — 주인 기록: 일회용 사본을 만들 때 적고 지울 때 지운다(AC4a). 남긴 사본은 기록이 남고 base 쪽은 없다.
+owner_keys() { git -C "$W" config --local --name-only --get-regexp '^devbrew\.worktree\.' 2>/dev/null; }
+assert_contains "$(owner_keys)" "merged.purpose" "주인 기록: 남긴 합친 사본의 키가 있다"
+assert_eq "$(git -C "$W" config --local --get devbrew.worktree.merged.purpose)" "merge-check" "주인 기록: 목적이 merge-check 다"
+assert_eq "$(owner_keys | grep -c '^devbrew\.worktree\.base\.')" "0" "주인 기록: 지운 base 사본의 키는 없다"
+python3 -c 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import merge_check as m
+k = pathlib.Path(sys.argv[3]); m.drop_copy(pathlib.Path(sys.argv[2]), k, k.parent)' "$ROOT/plugins/spec-distill/scripts" "$W" "$kept" >/dev/null 2>&1
+assert_eq "$(owner_keys)" "" "주인 기록: drop_copy 로 지운 쪽은 키가 없다"
 g remote set-head origin -d
 out="$(mc --branch feature/ut)"; rc=$?
 assert_eq "$rc" "3" "origin/HEAD 없음 → rc 3"
