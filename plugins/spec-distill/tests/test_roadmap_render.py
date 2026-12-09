@@ -385,6 +385,22 @@ class BlockedScope(unittest.TestCase):
     def test_team_scope_regex_accepts_blocked_scope(self):
         self.assertIsNotNone(R.team_files.SCOPE_RE.fullmatch(self.SCOPE))
 
+    def _scope_row(self, scope):
+        return R.parse_table(self.TABLE.replace(self.SCOPE, scope))[0]
+
+    def test_blocked_only_scope_renders_as_dont_sub_item(self):
+        """막힘 줄이 「안 한다」 갈래의 유일한 항목이어도 하위 항목 둘로 쓰인다."""
+        scope = "한다 결과 반영 / 안 한다 막힘 — E4 조사 결과가 나올 때까지 시작하지 않는다"
+        self.assertIn("  - 한다: 결과 반영\n"
+                      "  - 안 한다: 막힘 — E4 조사 결과가 나올 때까지 시작하지 않는다\n",
+                      R.render_block(self._scope_row(scope)))
+
+    def test_cleared_scope_keeps_none_not_empty(self):
+        """막힘 줄만 지우면 「안 한다」 가 비어 범위 꼴이 깨진다 — 지침이 「없음」 으로 두라는 까닭."""
+        self.assertIsNone(R.SCOPE_RE.fullmatch("한다 결과 반영 / 안 한다"))
+        self.assertIn("  - 한다: 결과 반영\n  - 안 한다: 없음\n",
+                      R.render_block(self._scope_row("한다 결과 반영 / 안 한다 없음")))
+
 
 class GoldenSample(unittest.TestCase):
     """AC6 — 이번 로드맵에서 뽑은 표로 만든 묶음 · 블록이 손으로 만든 것과 바이트가 같다."""
