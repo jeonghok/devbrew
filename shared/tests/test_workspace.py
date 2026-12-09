@@ -663,6 +663,17 @@ class OwnTests(IsolatedGit):
         self.assertEqual(out.strip(), "devbrew.worktree.w1")
         self.assertEqual(self.owner_keys(), {})
 
+    def test_disown_git_file_gone_but_still_registered(self):
+        # 폴더는 남았는데 .git 파일만 사라진 자리 — 메인 체크아웃의 안쪽 폴더로 읽히지만 등록된 관리 이름으로 지운다
+        x = self.add_wt(self.repo / ".claude" / "worktrees" / "x")
+        self.assertEqual(self.cli("own", "--worktree", str(x), "--purpose", "p")[0], 0)
+        (x / ".git").unlink()
+        self.assertTrue(x.is_dir())
+        rc, out, err = self.cli("disown", "--worktree", str(x))
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(out.strip(), "devbrew.worktree.x")
+        self.assertEqual(self.owner_keys(), {})
+
     def test_disown_keeps_keys_of_live_admin_dirs(self):
         # 관리 폴더가 살아 있는 키(w1 — 다른 자리의 같은 이름)는 후보가 아니다
         live = self.add_wt(self.t / "a" / "w1")
@@ -1014,6 +1025,20 @@ class ListTests(IsolatedGit):
         detached = self.wt_of(data, self.w2)["merged"]
         self.assertIsNone(detached["value"])
         self.assertTrue(detached["reason"])
+
+    def test_dirty_sees_untracked_only_and_staged_only(self):
+        # 추적 안 된 파일만 있는 worktree — 그 파일을 무시하게 하면(양의 짝) 변경이 없다
+        untracked = self.add_wt(self.alpha, self.t / "wts" / "w8", "--detach")
+        (untracked / "u.txt").write_text("u", encoding="utf-8")
+        # git add 만 하고 커밋하지 않은 변경 — 색인과 작업 트리는 같고 HEAD 와만 다르다
+        staged = self.add_wt(self.alpha, self.t / "wts" / "w9", "--detach")
+        (staged / "keep.txt").write_text("staged", encoding="utf-8")
+        self.g("-C", str(staged), "add", "keep.txt")
+        data = self.list_json()
+        self.assertEqual(self.wt_of(data, untracked)["dirty"], {"value": True, "reason": None})
+        self.assertEqual(self.wt_of(data, staged)["dirty"], {"value": True, "reason": None})
+        (untracked / ".gitignore").write_text(".gitignore\nu.txt\n", encoding="utf-8")
+        self.assertEqual(self.wt_of(self.list_json(), untracked)["dirty"], {"value": False, "reason": None})
 
     def test_merged_unknown_without_origin_head(self):
         merged = self.wt_of(self.list_json(), self.w1)["merged"]
