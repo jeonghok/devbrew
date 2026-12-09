@@ -626,6 +626,118 @@ case_probe_relative_assign_path() {
   rmrepo
 }
 
+# #418-2 — 불러 보기는 `unittest discover` 처럼 앞 파일의 보조 파일이 sys.path 에 넣은 경로를 지우지 않는다. 안 그러면
+# 공용 픽스처의 sys.path 부작용은 첫 파일에서만 일어나고 둘째 파일은 캐시된 픽스처만 만나 모듈을 못 찾는다.
+case_probe_keeps_fixture_paths() {
+  mkrepo
+  mkdir -p "$REPO/main/scripts"
+  printf 'A = 1\n' > "$REPO/main/scripts/mod_a.py"
+  printf 'B = 1\n' > "$REPO/main/scripts/mod_b.py"
+  printf 'import os, sys\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))\n' \
+    > "$REPO/main/tests/_shared_fixture.py"
+  local m
+  for m in a b; do
+    printf 'import unittest\nimport _shared_fixture\nimport mod_%s\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n' "$m" \
+      > "$REPO/main/tests/test_uses_$m.py"
+  done
+  mktree || { rmrepo; return; }
+  assign tests/test_uses_a.py tests/test_uses_b.py
+  assert_eq "$(arow tests/test_uses_a.py)" "unittest	file" "probe_keeps_fixture_paths: 첫 파일은 unittest 가 맡는다"
+  assert_eq "$(arow tests/test_uses_b.py)" "unittest	file" "probe_keeps_fixture_paths: 같은 픽스처를 쓰는 둘째 파일도 맡는다"
+  # 변이(양성 대조) — 옛 동작(sys.path 전체를 되돌림)을 되살린 사본에서는 둘째 파일이 못 맡힌다.
+  local canon="$SCRIPT_DIR/../../../shared/test-selection/run-test-selection.sh"
+  sed -e 's/^\( *\)sys\.path\.insert(0, entry)$/\1saved = list(sys.path); sys.path.insert(0, entry)/' \
+      -e 's/^\( *\)sys\.path\.remove(entry)$/\1sys.path[:] = saved/' "$canon" > "$REPO/mut.sh"
+  local changed=no
+  cmp -s "$canon" "$REPO/mut.sh" || changed=yes
+  assert_eq "$changed" "yes" "probe_keeps_fixture_paths: 변이가 사본에 적용됐다"
+  printf '%s\n' tests/test_uses_a.py tests/test_uses_b.py | bash "$REPO/mut.sh" assign "$TREE" "$REPO/assign.tsv" 2>/dev/null
+  assert_eq "$(arow tests/test_uses_a.py)" "unittest	file" "probe_keeps_fixture_paths: 변이 사본에서도 첫 파일은 맡는다"
+  assert_eq "$(arow tests/test_uses_b.py)" "unclaimed	file" "probe_keeps_fixture_paths: 변이 사본에서는 둘째 파일이 못 맡힌다"
+  rmrepo
+}
+
+# #418-2 — 트리 안 모듈이 import 때 트리 밖 등록부에 한 번만 등록할 수 있는 경우(prometheus Counter 꼴). 모듈을 지우고 다시
+# 불러오면 둘째 파일에서 "Duplicated" 로 죽어 못 맡힌다.
+case_probe_one_time_registration() {
+  mkrepo
+  mkdir -p "$REPO/main/scripts" "$REPO/ext"
+  printf '_names = set()\n\n\ndef register(name):\n    if name in _names:\n        raise RuntimeError("Duplicated " + name)\n    _names.add(name)\n' > "$REPO/ext/registry.py"
+  printf 'import registry\nregistry.register("c")\n' > "$REPO/main/scripts/metrics.py"
+  printf 'import os, sys\nsys.path.insert(0, "%s/ext")\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))\n' "$REPO" \
+    > "$REPO/main/tests/_shared_fixture.py"
+  local m
+  for m in a b; do
+    printf 'import unittest\nimport _shared_fixture\nimport metrics\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n' > "$REPO/main/tests/test_reg_$m.py"
+  done
+  mktree || { rmrepo; return; }
+  assign tests/test_reg_a.py tests/test_reg_b.py
+  assert_eq "$(arow tests/test_reg_a.py)" "unittest	file" "probe_one_time_registration: 첫 파일은 unittest 가 맡는다"
+  assert_eq "$(arow tests/test_reg_b.py)" "unittest	file" "probe_one_time_registration: 한 번만 등록되는 모듈을 쓰는 둘째 파일도 맡는다"
+  # 변이(양성 대조) — 불러 본 뒤 트리 안 새 모듈을 지우던 옛 동작을 되살린 사본에서는 둘째 파일이 못 맡힌다.
+  local canon="$SCRIPT_DIR/../../../shared/test-selection/run-test-selection.sh"
+  sed 's/^\( *\)sys\.path\.remove(entry)$/\1sys.path.remove(entry); [sys.modules.pop(k) for k in list(sys.modules) if str(getattr(sys.modules[k], "__file__", "")).startswith(top)]/' "$canon" > "$REPO/mut.sh"
+  local changed=no
+  cmp -s "$canon" "$REPO/mut.sh" || changed=yes
+  assert_eq "$changed" "yes" "probe_one_time_registration: 변이가 사본에 적용됐다"
+  printf '%s\n' tests/test_reg_a.py tests/test_reg_b.py | bash "$REPO/mut.sh" assign "$TREE" "$REPO/assign.tsv" 2>/dev/null
+  assert_eq "$(arow tests/test_reg_b.py)" "unclaimed	file" "probe_one_time_registration: 변이 사본에서는 둘째 파일이 못 맡힌다"
+  rmrepo
+}
+
+# 앞 파일의 불러 보기가 실패해도 같은 폴더의 다음 파일 판정은 그대로다.
+case_probe_failed_import_does_not_block_next() {
+  mkrepo
+  printf 'raise RuntimeError("boom")\n' > "$REPO/main/tests/test_a_bad.py"
+  printf 'import unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n' > "$REPO/main/tests/test_b_ok.py"
+  mktree || { rmrepo; return; }
+  assign tests/test_a_bad.py tests/test_b_ok.py
+  assert_eq "$(arow tests/test_a_bad.py)" "unclaimed	file" "probe_failed_import: 불러 보기에 실패한 파일은 못 맡힌다"
+  assert_eq "$(arow tests/test_b_ok.py)" "unittest	file" "probe_failed_import: 같은 폴더의 다음 파일은 그대로 맡는다"
+  rmrepo
+}
+
+# #418-2 — 트리 밖 모듈(서드파티 등)은 다시 불러오지 않는다. 다시 불러오면 같은 폴더의 다음 파일이 그것을 다시 실행한다.
+case_probe_keeps_out_of_tree_modules() {
+  mkrepo
+  mkdir -p "$REPO/main/scripts" "$REPO/ext"
+  printf 'A = 1\n' > "$REPO/main/scripts/mod_a.py"
+  printf 'B = 1\n' > "$REPO/main/scripts/mod_b.py"
+  printf 'with open("%s/counter", "a", encoding="utf-8") as fh:\n    fh.write("x\\n")\n' "$REPO" > "$REPO/ext/ext_counter.py"
+  printf 'import os, sys\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))\nsys.path.insert(0, "%s/ext")\n' "$REPO" \
+    > "$REPO/main/tests/_shared_fixture.py"
+  local m
+  for m in a b; do
+    printf 'import unittest\nimport _shared_fixture\nimport ext_counter\nimport mod_%s\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n' "$m" \
+      > "$REPO/main/tests/test_uses_$m.py"
+  done
+  mktree || { rmrepo; return; }
+  assign tests/test_uses_a.py tests/test_uses_b.py
+  assert_eq "$(arow tests/test_uses_a.py)" "unittest	file" "probe_keeps_out_of_tree: 첫 파일은 unittest 가 맡는다"
+  assert_eq "$(arow tests/test_uses_b.py)" "unittest	file" "probe_keeps_out_of_tree: 둘째 파일도 맡는다"
+  assert_eq "$(wc -l < "$REPO/counter" | tr -d ' ')" "1" "probe_keeps_out_of_tree: 트리 밖 모듈은 한 번만 실행된다"
+  rmrepo
+}
+
+# #418-2 — 트리 안의 환경 폴더(.venv)에 깔린 모듈도 다시 불러오지 않는다. 다시 불러오면 같은 폴더의 다음 파일이 그것을 다시 실행한다.
+case_probe_keeps_env_prefix_modules() {
+  mkrepo
+  printf '# 빈 요구 파일 — 준비는 .venv 만 만든다\n' > "$REPO/main/requirements.txt"; printf '.venv/\n' > "$REPO/main/.gitignore"
+  local m
+  for m in a b; do
+    printf 'import unittest\nimport env_counter\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n' > "$REPO/main/tests/test_env_$m.py"
+  done
+  mktree || { rmrepo; return; }
+  python3 -m venv "$TREE/.venv" >/dev/null 2>&1 || { no "probe_keeps_env_prefix: 픽스처 venv 실패"; rmrepo; return; }
+  local sp; sp=$("$TREE/.venv/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
+  printf 'with open("%s/counter", "a", encoding="utf-8") as fh:\n    fh.write("x\\n")\n' "$REPO" > "$sp/env_counter.py"
+  assign tests/test_env_a.py tests/test_env_b.py
+  assert_eq "$(arow tests/test_env_a.py)" "unittest	file" "probe_keeps_env_prefix: 첫 파일은 unittest 가 맡는다"
+  assert_eq "$(arow tests/test_env_b.py)" "unittest	file" "probe_keeps_env_prefix: 둘째 파일도 맡는다"
+  assert_eq "$(wc -l < "$REPO/counter" 2>/dev/null | tr -d ' ')" "1" "probe_keeps_env_prefix: .venv 안 모듈은 한 번만 실행된다"
+  rmrepo
+}
+
 for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_R17_failed_assign_removes_stale_file case_R17_output_path_is_directory_fails \
          case_R20_assign_refuses_units_outside_tree case_R20_shell_scope \
@@ -644,7 +756,9 @@ for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_imported_testclient_ignored case_probe_ignores_module_stdout_and_exit case_kill_switch_no_probe \
          case_setup_failure_no_probe case_env_dir_not_ignored_no_probe case_attached_tree_no_probe \
          case_zero_tests_is_error_both_axes case_zero_tests_low_python case_support_after_probe \
-         case_six_repo_files_claimed case_run_chdir_lazy_import case_probe_refuses_forged_line case_probe_relative_assign_path; do
+         case_six_repo_files_claimed case_run_chdir_lazy_import case_probe_refuses_forged_line case_probe_relative_assign_path \
+         case_probe_keeps_fixture_paths case_probe_one_time_registration case_probe_failed_import_does_not_block_next \
+         case_probe_keeps_out_of_tree_modules case_probe_keeps_env_prefix_modules; do
   echo "== $c"; $c
 done
 finish
