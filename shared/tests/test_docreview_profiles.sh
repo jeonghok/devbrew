@@ -105,6 +105,11 @@ for s in 'Context/Why' 'Goals' 'Non-goals' 'Constraints' 'Acceptance Criteria' '
 done
 assert_contains "$RS_LINE" '「해당 없음 — 이유」' "profile_required_sections_exits: 해당 없음 출구"
 assert_contains "$RS_LINE" '제목이 달라도 같은 것을 다루면 있는 것으로 본다' "profile_required_sections_exits: 다른 제목 출구"
+# 보안 갈래(리뷰어 정의의 규칙과 문턱) — 내는 조건 「…도 없을 때만 낸다」 를 문고, 줄 전체를 승인된 글자로 본다.
+# 부분 문자열만 보면 「때도 낸다」 로 뒤집거나 끝 뒤에 예외를 덧붙이거나 한정어를 다음 줄로 옮겨도 통과한다.
+assert_contains "$RS_LINE" '「해당 없음 — 이유」도 없을 때만 낸다.' "profile_required_sections_only_when: 비어 있고 해당 없음도 없을 때만 낸다"
+WANT_RS='- `required_sections` — 필수 섹션 누락. Context/Why · Goals · Non-goals · Constraints · Acceptance Criteria · Files to Modify · Verification Plan · Rejected Alternatives · Metadata 가운데 없는 절이 있거나, 있는데 비어 있고 「해당 없음 — 이유」도 없을 때만 낸다. 제목이 달라도 같은 것을 다루면 있는 것으로 본다(예: 한국어 제목). 처분은 빠진 절을 채우는 `fix` 다 — 그 절을 쓸 사실이 저자에게 없으면 `ask`.'
+assert_eq "$RS_LINE" "$WANT_RS" "profile_required_sections_line: required_sections 줄 전체가 승인된 글자다"
 assert_eq "$(chk "$GE" 'd["layer_rubric"]["layer2"]')" \
   "['completeness', 'evidence', 'ambiguity', 'actionability', 'structure']" "generic 층 2 불변"
 assert_eq "$(chk "$SE" 'd["layer_rubric"]["layer2"]')" "[]" "seed 는 층 2 를 비운다"
