@@ -345,6 +345,18 @@ bad_line="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-bad" CLAUDE_PLUGIN_ROOT="$RO
 assert_contains "$bad_line" "> [quality-gates] 리뷰어 모델: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — " "설정을 읽지 못하면 agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델이라고 알린다"
 assert_contains "$bad_line" "zz-not-a-model" "그 알림 줄이 등급 모듈의 사유를 싣는다"
 
+# #416-12 — 해결자가 없는 설치본(등급 모듈만 있는 폴더)은 알림 줄에 「다시 설치」 를 싣고, 형제가 갖춰진 폴더는 싣지 않는다.
+mkdir -p "$TMPD/qg-broken/scripts" "$TMPD/qg-full/scripts"
+cp -L "$ROOT/plugins/quality-gates/scripts/model_tier.py" "$TMPD/qg-broken/scripts/"
+for f in model_tier.py repo_defaults.py legacy_names.py roadmap_model.py section6.py brief_body.py team_layout.py plugin_tag.py; do
+  cp -L "$ROOT/plugins/quality-gates/scripts/$f" "$TMPD/qg-full/scripts/"
+done
+broken_line="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-ok" CLAUDE_PLUGIN_ROOT="$TMPD/qg-broken" PYTHONDONTWRITEBYTECODE=1 bash "$S3F" 2>/dev/null | grep '리뷰어 모델:')"
+assert_contains "$broken_line" "플러그인을 다시 설치하면 고쳐진다" "해결자가 없는 설치본의 알림 줄이 다시 설치를 알린다"
+full_line="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-ok" CLAUDE_PLUGIN_ROOT="$TMPD/qg-full" PYTHONDONTWRITEBYTECODE=1 bash "$S3F" 2>/dev/null | grep '리뷰어 모델:')"
+assert_contains "$full_line" "리뷰어 모델: ${want%% *}" "대조: 형제가 갖춰진 설치본의 알림 줄은 등급 모듈의 모델을 보인다"
+assert_not_contains "$full_line" "다시 설치" "대조: 그 줄에 다시 설치가 없다"
+
 note "── qg: 외부 리뷰어 문장 · README"
 assert_not_contains "$(cat "$qg_file")" 'Do not thread a' "외부 dispatch 에 모델을 싣지 말라는 옛 문장이 없다"
 assert_contains "$(cat "$qg_file")" '외부 리뷰어에도 등급 모듈의 모델 · 추론 강도를 싣는다 — 그 플러그인 정의의 `model:` 을 호출 인자가 덮는다' "외부 리뷰어에도 등급 모듈의 값을 싣는다"
@@ -353,5 +365,14 @@ assert_not_contains "$QGR" 'CLAUDE_CODE_SUBAGENT_MODEL' "README 가 CLAUDE_CODE_
 assert_contains "$QGR" 'Claude Code 설정 폴더의 `devbrew.md`' "README 가 사용자 설정 파일 자리를 안내한다"
 assert_contains "$QGR" '레포 루트의 `.devbrew.md`' "README 가 레포 설정 파일 자리를 안내한다"
 assert_contains "$QGR" '사용자 설정 파일은 agent 도 고칠 수 있다 — 실제 리뷰어 모델은 위 알림 줄과 대시보드로 본다' "README 가 받아들인 위험을 한 줄로 밝힌다"
+
+note "── codex_profile 경고를 보이라는 지침 세 자리"
+GUIDE='러너 stderr 에 `codex_profile` 이 든 줄이 있으면 그 줄을 그대로 사용자에게 보인다 — 프로필이 안 먹거나 빠진 까닭이다.'
+for gf in plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/artifact-critique/SKILL.md shared/docreview/references/reviewing-document.md; do
+  assert_contains "$(cat "$gf")" "$GUIDE" "$gf 에 codex_profile 줄을 보이라는 지침이 있다"
+done
+# 양성 대조 — 그 문장만 뺀 사본에는 바늘이 없다(바늘이 그 문장에만 있다)
+grep -vF "$GUIDE" plugins/quality-gates/skills/quality-pipeline/SKILL.md > "$TMPD/no-guide.md"
+assert_not_contains "$(cat "$TMPD/no-guide.md")" '러너 stderr 에 `codex_profile` 이 든 줄' "대조: 문장을 뺀 사본에는 지침이 없다"
 
 finish
