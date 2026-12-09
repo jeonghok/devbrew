@@ -18,7 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepoCopy, copy_repo, rm  # noqa: E402
+from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, StateRepoCopy, copy_repo, init_bare, rm  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_state as cs  # noqa: E402
 from state_path import state_root  # noqa: E402
@@ -78,7 +78,7 @@ class Fixture(StateRepoCopy):
         for other in (b / "o.git", tpl / "o.git", self._tpl / "o.git"):
             self.assertEqual(self.g("rev-parse", "--verify", "-q", "refs/heads/only-a", repo=other, check=False), "", other)
         p, q = self.t / "p", self.t / "q"                                       # 경로 꼴 원격
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "trunk", str(p / "o.git")], env=ENV, check=True)
+        init_bare(p / "o.git")
         subprocess.run(["git", "clone", "-q", str(p / "o.git"), str(p / "w")], env=ENV, capture_output=True, check=True)
         copy_repo(p, q)
         self.assertEqual(self.g("remote", "get-url", "origin", repo=q / "w"), str(q / "o.git"))
@@ -990,6 +990,29 @@ class PublishBoundary(unittest.TestCase):
         self.assertEqual(CB.NET_TIMEOUT, 60)
 
 
+def refused_forms(tip):
+    forms = [tip[:7], tip[:9], tip[:39], tip + "0"]
+    if tip[:8].upper() != tip[:8]:          # 숫자뿐인 앞 여덟 글자는 대문자로 바꿔도 그대로라 빼고 본다
+        forms.append(tip[:8].upper())
+    return forms + ["g" * 8, "", tip[:8] + " ", "0" * 8, "0" * 40, tip.upper()]
+
+
+class RefusedForms(unittest.TestCase):   # #399 — 해시 앞 여덟 글자가 숫자뿐이면 대문자로 바꿔도 같은 값이다
+    DIGITS = "12345678" + "9abcdef0" * 4    # 앞 여덟 글자가 숫자뿐
+    LETTERS = "abcdef12" + "3456789a" * 4
+
+    def test_no_refused_form_is_the_counted_tip_or_its_first_eight(self):
+        for tip in (self.DIGITS, self.LETTERS):
+            forms = refused_forms(tip)
+            self.assertNotIn(tip[:8], forms, tip)
+            self.assertNotIn(tip, forms, tip)
+
+    def test_case_is_always_measured_on_the_whole_tip(self):
+        for tip in (self.DIGITS, self.LETTERS):
+            self.assertIn(tip.upper(), refused_forms(tip), tip)
+        self.assertIn(self.LETTERS[:8].upper(), refused_forms(self.LETTERS))   # 글자가 있으면 여덟 글자 대문자도 잰다
+
+
 class Delete(StateRepoCopy):
     def build(self):
         super().build()
@@ -1194,7 +1217,7 @@ class Delete(StateRepoCopy):
 
     def test_the_counted_tip_may_be_given_whole_or_as_its_first_eight_and_nothing_else(self):
         tip = CB.local_tip(self.w, ALPHA)
-        for bad in (tip[:7], tip[:9], tip[:39], tip + "0", tip[:8].upper(), "g" * 8, "", tip[:8] + " ", "0" * 8, "0" * 40):
+        for bad in refused_forms(tip):
             rc, out = cli(self.w, "delete", "--roadmap", rm(ALPHA), "--session", SID, "--confirmed", bad)
             self.assertEqual((rc, CB.local_tip(self.w, ALPHA)), (2 if bad != "0" * 8 and bad != "0" * 40 else 1, tip), (bad, out))
         flip = "0" if tip[7] != "0" else "1"
@@ -1480,3 +1503,45 @@ class CommandLineIdentity(StateRepoCopy):   # B2 — 함수 안에서 가져온 
         self.assertEqual(p.returncode, 5)   # 표지 없음 — 지금도 5(양성 대조: 같은 모듈 안의 오류)
         src = (SCRIPTS / "conductor_branch.py").read_text(encoding="utf-8")
         self.assertIn('if __name__ == "__main__":\n    import conductor_branch as _self\n    sys.exit(_self.main())', src)
+
+
+class NoBackgroundMaintenance(StateRepo):   # #413 — fetch · push 뒤 git 이 띄우는 배경 정리가 테스트 레포의 낱개 객체를 팩으로 묶는다
+    def fetch_traced(self, env):
+        other = self.clone("m%d" % len(list(self.t.iterdir())))
+        (other / "m.txt").write_text(str(other), encoding="utf-8")
+        self.g("add", "m.txt", repo=other)
+        self.g("commit", "-qm", "m", repo=other)
+        self.g("push", "-q", "origin", "HEAD:refs/heads/m-" + other.name, repo=other)
+        trace = self.t / ("trace-" + other.name)
+        subprocess.run(["git", "fetch", "-q", "origin"], cwd=str(self.w), env=dict(env, GIT_TRACE2_EVENT=str(trace)),
+                       check=True, capture_output=True)
+        return '"maintenance"' in trace.read_text(encoding="utf-8")
+
+    def push_traced(self, remote):
+        """self.w 에서 커밋 하나를 remote 로 push 하고, 받는 쪽(receive-pack)까지 담긴 trace 에 정리가 떴는지."""
+        n = len(list(self.t.iterdir()))
+        (self.w / ("p%d.txt" % n)).write_text(str(n), encoding="utf-8")
+        self.g("add", "p%d.txt" % n)
+        self.g("commit", "-qm", "p%d" % n)
+        trace = self.t / ("trace-push-%d" % n)
+        # file:// 원격은 git 이 GIT_CONFIG_COUNT 를 지운 채 receive-pack 을 띄운다 — 받는 쪽은 그 레포 자신의 설정만 본다
+        subprocess.run(["git", "push", "-q", "file://%s" % remote, "HEAD:refs/heads/p%d" % n], cwd=str(self.w),
+                       env=dict(ENV, GIT_TRACE2_EVENT=str(trace)), check=True, capture_output=True)
+        return '"maintenance"' in trace.read_text(encoding="utf-8")
+
+    def test_fixture_env_runs_no_maintenance_after_fetch(self):
+        self.assertFalse(self.fetch_traced(ENV))
+
+    def test_fixture_remote_runs_no_maintenance_after_push(self):
+        self.assertFalse(self.push_traced(self.o))
+
+    def test_plain_remote_runs_maintenance_after_push(self):   # 양성 짝 — 받는 쪽 정리도 trace 에 잡힌다
+        plain = self.t / "plain.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(plain)], env=ENV, check=True)
+        self.g("config", "maintenance.autoDetach", "false", repo=plain)   # 앞에서 돌려 테스트 레포 지움과 겹치지 않게
+        self.assertTrue(self.push_traced(plain))
+
+    def test_without_the_fixture_keys_maintenance_runs(self):   # 양성 짝 — 계측기가 산다
+        bare = {k: v for k, v in ENV.items() if not k.startswith("GIT_CONFIG_") or k in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")}
+        bare.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="maintenance.autoDetach", GIT_CONFIG_VALUE_0="false")   # 앞에서 돌려 테스트 레포 지움과 겹치지 않게
+        self.assertTrue(self.fetch_traced(bare))
