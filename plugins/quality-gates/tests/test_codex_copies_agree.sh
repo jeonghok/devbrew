@@ -32,7 +32,7 @@ QG="$ROOT/plugins/quality-gates"
 SD="$ROOT/plugins/spec-distill"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
-TMP="$(mktemp -d -t qg-copies-XXXXXX)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/qg-copies.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 
 # ── 층④: codex_findings_to_yaml.py — quality-gates 호출 경로가 정본

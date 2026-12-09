@@ -21,7 +21,7 @@ SD="$ROOT/plugins/spec-distill"
 S="$SD/scripts"
 RD="$S/repo_defaults.py"; RS="$S/roadmap_status.py"; CL="$S/conductor_ledger.py"
 RB="$ROOT/plugins/quality-gates/scripts/resolve-baseline.sh"
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 T="$(cd "$T" && pwd -P)" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1

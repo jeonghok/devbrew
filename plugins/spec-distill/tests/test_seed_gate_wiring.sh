@@ -31,7 +31,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
 fi
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-W="$(mktemp -d -t sd-framing-gate-XXXXXX)" || exit 1
+W="$(mktemp -d "${TMPDIR:-/tmp}/sd-framing-gate.XXXXXX")" || exit 1
 trap 'chmod -R u+w "$W" 2>/dev/null; rm -rf "$W"' EXIT
 
 # ── 블록 셋을 잘라낸다 ────────────────────────────────────────────────────────

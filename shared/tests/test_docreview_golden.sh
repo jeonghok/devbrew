@@ -42,7 +42,7 @@ CAPTURE="$FX/capture_finalize_golden.sh"
 CASES="case_T11_permit_keeps_disposition case_T22_reraise_appears_in_next_round case_T05_T06_reject case_plain_render_nothing_left case_plain_render_fix_and_decide"
 export PYTHONDONTWRITEBYTECODE=1
 
-OUT="$(mktemp -d -t docreview-golden-XXXXXX)" || exit 1
+OUT="$(mktemp -d "${TMPDIR:-/tmp}/docreview-golden.XXXXXX")" || exit 1
 trap 'rm -rf "$OUT"' EXIT
 
 # ── 코퍼스 하한 — 「지우면 조용히 통과」를 막는다 ──────────────────────────

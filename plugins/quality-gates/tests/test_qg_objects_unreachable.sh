@@ -18,7 +18,7 @@ REPO=""
 cleanup() { cd / && rm -rf "$REPO"; }
 
 new_topic_repo() {   # 형제 둘 + 미커밋 변경. CWD = 리포, 현재 = topicB
-  REPO=$(mktemp -d) || exit 1; cd "$REPO" || exit 1
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$REPO" || exit 1
   git init -q .; git config user.email t@t.test; git config user.name tester
   git checkout -q -b main
   echo r0 > f.txt; mkdir -p docs; echo d > docs/x-design.md; git add -A; git commit -qm r0

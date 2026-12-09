@@ -42,7 +42,7 @@ done
 
 # ── P2 행동: 임시 리포에서 펜스를 실제로 돌린다
 SID="runcontract01"
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 git -C "$T" init -q && git -C "$T" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
 RUN="$T/p2.sh"
 { printf '%s\n' "$FENCE" | sed "s/<session-id>/$SID/g; s/\$ARGUMENTS//g"; } > "$RUN"
@@ -119,7 +119,7 @@ assert_contains "$out3" 'intent rc=0' "(d) 하위 디렉토리의 P3 가 rc 0 �
 [ -f "$RDIR/intent.md" ] && ok "(d) 의도 파일이 최상위 RD 에 있다" || no "(d) 의도 파일이 최상위 RD 에 없다"
 
 # (e) git 밖 — P2 는 멈추고 아무것도 쓰지 않는다(M4: RD 가 파일시스템 루트를 가리키지 않는다).
-NG="$(mktemp -d)"
+NG="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 if git -C "$NG" rev-parse --show-toplevel >/dev/null 2>&1; then
   no "(e) mktemp 가 git 리포 안이다 — 잴 수 없다"
 else

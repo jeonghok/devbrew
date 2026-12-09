@@ -20,7 +20,7 @@ FENCE="$PLUGIN_ROOT/tests/lib/skill_fence.py"
 STOP_LINE="[quality-gates] 문서 비평의 세션 폴더를 얻지 못했다 — 이 대상의 비평을 멈춘다"
 SID=artslots0001
 
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 [ -n "${TMP}" ] && [ -d "${TMP}" ] || { echo "mktemp -d 실패"; exit 1; }
 trap 'rm -rf "${TMP}"' EXIT
 

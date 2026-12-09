@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 export PYTHONDONTWRITEBYTECODE=1
 S="$ROOT/plugins/spec-distill/scripts"
 RS="$S/roadmap_status.py"
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'chmod -R u+w "$T" 2>/dev/null; rm -rf "$T"' EXIT   # 읽기 전용 행동 검사가 픽스처를 a-w 로 둔다
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -25,7 +25,7 @@ chmod +x "$T/fakebin-origin/git"
 export PATH="$T/fakebin-origin:$PATH" FAKE_ORIGIN_URL="https://github.com/o/r.git"
 W="$T/work"
 g() { git -C "$W" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \
-        -c init.defaultBranch=main "$@"; }
+        -c init.defaultBranch=main -c gc.auto=0 -c maintenance.auto=false "$@"; }   # 자동 gc · 유지 보수가 픽스처의 pack 을 바꾸지 않게 끈다
 commit_file() {  # commit_file <경로> <내용> <메시지>
   mkdir -p "$(dirname "$W/$1")" && printf '%s\n' "$2" > "$W/$1" && g add -- "$1" && g commit -qm "$3"
 }

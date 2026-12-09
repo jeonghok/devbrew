@@ -5,7 +5,7 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
-T0="$(mktemp -d)" || exit 1
+T0="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T0" ] && [ -d "$T0" ] || exit 1
 trap 'chmod -R u+rwX "$T0" 2>/dev/null; rm -rf "$T0"' EXIT
 T="$T0"

@@ -1,9 +1,15 @@
 # Changelog
 
-## [12.11.1] — 2026-12-09
+## [12.11.2] — 2026-12-09
 
 ### Fixed
 - **레포 밖 codex 러너 알림** — git 레포 밖에서 `codex_profile` 을 적지 않았으면 codex 러너가 「레포 설정에서 읽지 못했을 수 있어」 줄을 내지 않는다. 레포 밖에는 놓칠 레포 설정이 없다. 사용자 설정에 적은 `codex_profile` 은 레포 밖에서도 그대로 먹는다.
+
+## [12.11.1] — 2026-12-09
+
+### Fixed
+- **임시 폴더 위치** — 공유 `run_docreview_codex_reviewer.sh` · `runner_common.sh` 와 `roadmap-draft` 의 `pr-merge.md` · `spec-review` skill 의 `mktemp` 가 `"${TMPDIR:-/tmp}/<이름>.XXXXXX"` 꼴이다. macOS 에서 `-t` · 이름 없는 꼴은 TMPDIR 를 무시하고 사용자 임시 폴더에 만들었다.
+- **docreview codex 러너의 끝 정리** — 작업 폴더를 지우지 못해도 「codex 실패」 기록을 먼저 남기고 경고 한 줄만 낸다. 전에는 지우기 실패가 끝 트랩을 멈춰, 중단된 실행의 빈 결과가 「지적 0건」으로 읽힐 수 있었다.
 
 ## [12.11.0] — 2026-12-09
 

@@ -19,7 +19,7 @@ SF="${SF:-$PLUGIN_ROOT/skills/quality-pipeline/references/state-file-format.md}"
 RC="${RC:-$PLUGIN_ROOT/agents/code-recritic.md}"
 export PYTHONDONTWRITEBYTECODE=1
 
-ROOT=$(mktemp -d)
+ROOT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
 trap 'rm -rf "$ROOT"' EXIT
 
 # 창 — 시작 제목 줄부터 끝 제목 줄 앞까지(둘 다 줄 전체 일치).
