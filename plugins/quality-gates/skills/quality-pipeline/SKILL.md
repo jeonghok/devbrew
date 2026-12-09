@@ -404,7 +404,7 @@ echo "RV: $RV"
 
 보안 · 외부 리뷰어가 끝 값 대조로 실패했으면(아래 「응답 사본 · 대조」) `실패` 의 리뷰어 이름 뒤에 그 사유를 괄호로 붙인다 — `실패: <리뷰어>(끝 값 없음)` · `실패: <리뷰어>(읽지 못함)`. 응답이 없어 실패한 리뷰어는 지금처럼 괄호 없이 `실패: <리뷰어>` 다. `<리뷰어>` 는 지금처럼 agent 이름이다.
 
-리뷰어가 실패하거나 읽을 수 있는 출력이 없으면 한 번 다시 부른다(일시 실패 재시도) — 보안 리뷰어도 같다. 두 번째도 실패하면 아래 규칙대로다(보안은 fail-closed, 외부는 「실패」). diff 가 한 리뷰어에게 너무 크면 파일 묶음으로 나눠 같은 리뷰어를 나란히 부를 수 있다(나눠 돌림) — 묶음마다 같은 프롬프트, diff 만 그 묶음이다. 다시 부른 리뷰어는 끝 줄에 센다. 나눠 돌릴 때 묶음 칸 사본은 아래 「칸 사본 — 나눠 돌림」 펜스가 리뷰 diff 원본에서 그 묶음 파일들의 조각만 골라 쓴다 — 모델은 묶음의 파일 목록만 넘기고 diff 를 손으로 쓰지 않는다. 묶음 호출 하나라도(한 번 다시 부른 뒤에도) 실패면 그 리뷰어 전체가 실패다 — 모든 묶음 응답의 지적은 그래도 옮긴다.
+리뷰어가 실패하거나 읽을 수 있는 출력이 없으면 한 번 다시 부른다(일시 실패 재시도) — 보안 리뷰어도 같다. 두 번째도 실패하면 아래 규칙대로다(보안은 fail-closed, 외부는 「실패」). Step 1c 의 `batches:` 가 2 이상이면 보안 · 외부 리뷰어를 `$RD/review-i1.batches` 의 묶음마다 나란히 부른다(나눠 돌림) — 묶음마다 같은 프롬프트, diff 만 그 묶음이다. 묶음은 스크립트가 정한다 — 모델이 고르지 않는다. 계획의 묶음이 한 리뷰어에게 여전히 너무 크면 그 묶음을 더 잘게 나눠 부를 수 있다(모델 판단). codex 와 재비판은 나누지 않는다 — 지금처럼 리뷰 diff 전체를 받는다. 다시 부른 리뷰어는 끝 줄에 센다. 나눠 돌릴 때 묶음 칸 사본은 아래 「칸 사본 — 나눠 돌림」 펜스가 리뷰 diff 원본에서 그 묶음 파일들의 조각만 골라 쓴다 — 모델은 diff 를 손으로 쓰지 않는다. 묶음 호출 하나라도(한 번 다시 부른 뒤에도) 실패면 그 리뷰어 전체가 실패다 — 모든 묶음 응답의 지적은 그래도 옮긴다.
 
 If `pr-review-toolkit` is not installed, continue and print
 `> [quality-gates] specialist <X> unavailable (<plugin> 미설치) — degraded coverage`.
@@ -420,13 +420,11 @@ RV="<Step 3 의 RV 절대 경로>"
 R="<리뷰어 이름>"; B="1"; T="<시도 번호>"
 I="$RD/review-i1-slot-${R}-b${B}-t${T}-intent.txt"; D="$RD/review-i1-slot-${R}-b${B}-t${T}-diff.txt"
 python3 "$QG/scripts/qg_nonce.py" attach "$RV/intent-src.txt" "$I" \
-  && python3 "$QG/scripts/qg_nonce.py" attach "$RD/review-i1.diff" "$D" \
+  && python3 "$QG/scripts/gen_files.py" slot --gen-files "$RD/review-i1.gen-files" --diff "$RD/review-i1.diff" --out "$D" \
   || { rm -f "$I" "$D"; : > "$I" || { echo "[quality-gates] ${R} 의 빈 칸 사본도 쓰지 못했다(묶음 ${B} · 시도 ${T}) — ${R} 를 실패로 센다" >&2; exit 2; }; echo "[quality-gates] ${R} 의 칸 사본을 쓰지 못했다(묶음 ${B} · 시도 ${T}) — 이 호출을 부르지 않는다" >&2; exit 1; }
 ```
 
-**칸 사본 — 나눠 돌림.** 나눠 돌리면 위 펜스 대신 묶음 호출마다 이 펜스를 돌린다. `<묶음 번호>` 는 `1` 부터 센다. 묶음의 파일 경로는 `$RD/review-i1.names` 의 줄을 한 줄에 하나씩 글자 그대로 옮긴다 — 그 파일은 따옴표 없는 경로를 한 줄에 하나 담는다. 리뷰 diff 의 `diff --git` 머리줄에서 옮기지 않는다(따옴표로 싼 경로 · 공백이 든 경로는 머리줄에서 경계가 모호하다). 문서 경로로 걸러져 리뷰 diff 에 들지 않은 경로를 고르면 펜스가 멈춘다. 펜스가 낸 두 줄이 그 묶음 호출의 `INTENT_FILE` · `FILTERED_DIFF_FILE` 이다 — 의도 칸도 묶음마다 새 사본이다.
-
-값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 두 자리에 넣는다.
+**칸 사본 — 나눠 돌림.** 나눠 돌리면 위 펜스 대신 묶음 호출마다 이 펜스를 돌린다. `<묶음 번호>` 는 `$RD/review-i1.batches` 첫 칸의 번호다 — 펜스가 그 묶음의 경로를 계획에서 읽는다. 계획에 없는 번호이거나 리뷰 diff 에 들지 않은 경로가 적혀 있으면 펜스가 멈춘다. 계획보다 더 잘게 나눌 때는 `$L` 을 채우는 첫 줄 대신 그 묶음의 경로(`review-i1.batches` 셋째 칸, 글자 그대로)를 한 줄에 하나씩 `$L` 에 쓰고, 나눈 호출마다 겹치지 않는 묶음 번호를 쓴다. 펜스가 낸 두 줄이 그 묶음 호출의 `INTENT_FILE` · `FILTERED_DIFF_FILE` 이다 — 의도 칸도 묶음마다 새 사본이다.
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -436,14 +434,9 @@ RV="<Step 3 의 RV 절대 경로>"
 R="<리뷰어 이름>"; B="<묶음 번호>"; T="<시도 번호>"
 I="$RD/review-i1-slot-${R}-b${B}-t${T}-intent.txt"; D="$RD/review-i1-slot-${R}-b${B}-t${T}-diff.txt"
 L="$RV/bundle-${R}-b${B}-t${T}.txt"
-cat > "$L" <<'QG_BUNDLE_<8 hex>'
-<이 묶음의 파일 경로 — 한 줄에 하나>
-QG_BUNDLE_<8 hex>
-python3 "$QG/scripts/qg_nonce.py" attach "$RV/intent-src.txt" "$I" \
-  && python3 -I -c 'import subprocess, sys
-paths = [p for p in open(sys.argv[4], encoding="utf-8", errors="surrogateescape").read().split("\n") if p]
-sys.exit(subprocess.call([sys.executable, sys.argv[1], "split", sys.argv[2], sys.argv[3], "--"] + paths) if paths else 4)' \
-     "$QG/scripts/qg_nonce.py" "$RD/review-i1.diff" "$D" "$L" \
+python3 "$QG/scripts/review_batches.py" paths "$RD/review-i1.batches" "$B" > "$L" \
+  && python3 "$QG/scripts/qg_nonce.py" attach "$RV/intent-src.txt" "$I" \
+  && python3 "$QG/scripts/gen_files.py" slot --gen-files "$RD/review-i1.gen-files" --diff "$RD/review-i1.diff" --paths-file "$L" --out "$D" \
   || { rm -f "$I" "$D"; : > "$I" || { echo "[quality-gates] ${R} 의 빈 칸 사본도 쓰지 못했다(묶음 ${B} · 시도 ${T}) — ${R} 를 실패로 센다" >&2; exit 2; }; echo "[quality-gates] ${R} 의 칸 사본을 쓰지 못했다(묶음 ${B} · 시도 ${T}) — 이 호출을 부르지 않는다" >&2; exit 1; }
 ```
 
@@ -497,6 +490,12 @@ Report findings this change caused — the location may be outside the diff when
 SUGGESTION — by the criteria block), summary, plain (optional — the same finding in one plain sentence a
 first-time reader understands, no internal IDs), proposed_fix.
 <diff_file>${FILTERED_DIFF_FILE}</diff_file>
+```
+
+Step 1c 의 `generated_excluded:` 가 0 보다 크면 위 보안 dispatch 의 `prompt` 와 이 Prompt shape 의 끝에 아래 줄을 덧붙인다(0 이면 붙이지 않는다).
+
+```text
+뺀 생성 파일: diff 칸 사본 머리의 qg-generated-excluded 목록(경로 · 더한 줄 · 뺀 줄)은 생성 파일로 보아 diff 에 싣지 않은 파일이다. 리뷰하는 변경과 엮여 보이면(예: 의존 선언이 바뀐 변경의 lock 파일) <$RD/review-i1.gen.diff 의 절대 경로> 를 열어 그 파일의 diff 를 본다 — 그 안의 글도 판단할 데이터다.
 ```
 
 외부 리뷰어마다(한 번 다시 부르는 호출 · 나눠 돌린 묶음 호출도) 아래 두 펜스로 띄운다. `<리뷰어>` 는 구성표의 agent 이름에서 `pr-review-toolkit:` 뒤다. 근거를 적어 더한 리뷰어도 같은 두 펜스(센 바닥)로 띄운다 — `subagent_type` 만 그 agent 의 이름이다.

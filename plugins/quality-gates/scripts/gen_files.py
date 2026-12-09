@@ -18,13 +18,27 @@ git 을 부르지 않는다. `review-diff.sh` 가 git 출력을 파일로 넘기
     decide 의 stdout 과 `git diff --numstat -z` 를 이어
     `<kind>\\0<경로>\\0<사유>\\0<더한 줄>\\0<뺀 줄>\\0` 를 낸다. exclude 가 아니면 두 칸은 `-`.
 
-  rc 0 · 사용 오류 2 · 입력을 못 읽거나 꼴이 틀림 4(뺄 경로의 numstat 기록이 없을 때도).
+  gen_files.py slot --gen-files <f> --diff <리뷰 diff> --out <칸 사본> [--paths-file <경로 목록>]
+
+    리뷰어 칸 사본을 쓰고 그 경로를 한 줄로 낸다(`qg_nonce.py attach` 와 같다). 몸은 리뷰 diff 전체,
+    --paths-file 이 있으면 그 경로들의 조각이다. 뺀 파일(gen-files 의 exclude 줄)이 있을 때만 머리
+    `qg-generated-excluded: <수>` · 줄마다 `<경로>\\t<더한 줄>\\t<뺀 줄>` · 빈 줄을 몸 앞에 싣는다.
+    rc 0 · 사용 오류 2 · 읽기/쓰기 실패 · 리뷰 diff 에 없는 경로 · 빈 경로 목록 4(stderr 는 `[qg_nonce] …`).
+
+  decide · join: rc 0 · 사용 오류 2 · 입력을 못 읽거나 꼴이 틀림 4(뺄 경로의 numstat 기록이 없을 때도).
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import qg_nonce  # noqa: E402
 
 # 설계 §2 의 닫힌 목록. 파일 이름(마지막 마디)에만, 대소문자를 가려 맞춘다.
 NAMES = (b"package-lock.json", b"npm-shrinkwrap.json", b"pnpm-lock.yaml", b"bun.lockb",
@@ -160,18 +174,22 @@ def _record(fields: List[bytes]) -> bytes:
 _DECIDE_ARGS = ("--paths", "--all", "--raw", "--base-attr", "--head-attr",
                 "--local-attr", "--out-excluded")
 _JOIN_ARGS = ("--decisions", "--numstat")
+_SLOT_ARGS = ("--gen-files", "--diff", "--out")
+_SLOT_OPTIONAL = ("--paths-file",)
 
 
 def _usage(msg: str) -> int:
     sys.stderr.write(
         "gen_files: %s\nusage: gen_files.py decide --paths <f> --all <f> --raw <f> "
         "--base-attr <f> --head-attr <f> --local-attr <f> --out-excluded <f>\n"
-        "       gen_files.py join --decisions <f> --numstat <f>\n" % msg)
+        "       gen_files.py join --decisions <f> --numstat <f>\n"
+        "       gen_files.py slot --gen-files <f> --diff <f> --out <f> [--paths-file <f>]\n" % msg)
     return 2
 
 
-def _parse_opts(rest: List[str], names: Tuple[str, ...]) -> Optional[Dict[str, str]]:
-    opts = dict.fromkeys(names)  # type: Dict[str, Optional[str]]
+def _parse_opts(rest: List[str], names: Tuple[str, ...],
+                optional: Tuple[str, ...] = ()) -> Optional[Dict[str, Optional[str]]]:
+    opts = dict.fromkeys(names + optional)  # type: Dict[str, Optional[str]]
     i = 0
     while i < len(rest):
         k = rest[i]
@@ -179,9 +197,9 @@ def _parse_opts(rest: List[str], names: Tuple[str, ...]) -> Optional[Dict[str, s
             return None
         opts[k] = rest[i + 1]
         i += 2
-    if any(not v for v in opts.values()):
+    if any(not opts[k] for k in names) or any(opts[k] == "" for k in optional):
         return None
-    return opts  # type: ignore[return-value]
+    return opts
 
 
 def _run_decide(o: Dict[str, str]) -> int:
@@ -250,9 +268,78 @@ def _run_join(o: Dict[str, str]) -> int:
     return 0
 
 
+def excluded_rows(path: str) -> List[Tuple[str, str, str]]:
+    """gen-files 의 `exclude` 줄마다 (이스케이프된 경로, 더한 줄, 뺀 줄). 파일이 없거나 비었으면 빈 목록.
+    읽지 못하거나 exclude 줄의 칸 수가 틀리면 qg_nonce.IoFail."""
+    try:
+        data = Path(path).read_bytes()
+    except FileNotFoundError:
+        return []
+    except OSError:
+        raise qg_nonce.IoFail("읽지 못했다", path)
+    rows = []  # type: List[Tuple[str, str, str]]
+    for line in data.decode("utf-8", "surrogateescape").split("\n"):
+        fields = line.split("\t")
+        if fields[0] != "exclude":
+            continue
+        if len(fields) != 5 or not fields[1]:
+            raise qg_nonce.IoFail("exclude 줄의 꼴이 틀리다", path)
+        rows.append((fields[1], fields[3], fields[4]))
+    return rows
+
+
+def _slot_head(rows: List[Tuple[str, str, str]]) -> bytes:
+    if not rows:
+        return b""
+    text = "qg-generated-excluded: %d\n" % len(rows) + "".join("%s\t%s\t%s\n" % r for r in rows) + "\n"
+    return text.encode("utf-8", "surrogateescape")
+
+
+def _slot_paths(path: str) -> List[str]:
+    """경로 목록 — 한 줄에 하나, 빈 줄은 건너뛴다. `"` 로 시작하는 줄은 묶음 계획의 C 따옴표 꼴이라 푼다."""
+    out = []  # type: List[str]
+    for line in qg_nonce._read_bytes(path).decode("utf-8", "surrogateescape").split("\n"):
+        if not line:
+            continue
+        if line.startswith('"'):
+            plain = qg_nonce.unquote(line)
+            if plain is None:
+                raise qg_nonce.IoFail("따옴표 꼴이 틀린 경로 줄이 있다", path)
+            line = plain
+        out.append(line)
+    if not out:
+        raise qg_nonce.IoFail("경로 목록이 비었다", path)
+    return out
+
+
+def slot(gen_files: str, diff_path: str, out: str, paths_file: Optional[str] = None) -> str:
+    """칸 사본을 쓰고 끝 값을 돌려준다. 실패는 qg_nonce.IoFail · qg_nonce.NotInDiff."""
+    head = _slot_head(excluded_rows(gen_files))
+    body = qg_nonce._read_bytes(diff_path)
+    if paths_file is not None:
+        body = qg_nonce.select_chunks(body, _slot_paths(paths_file))
+    return qg_nonce.attach_body(head + body, out)
+
+
+def _run_slot(o: Dict[str, Optional[str]]) -> int:
+    try:
+        slot(o["--gen-files"], o["--diff"], o["--out"], o["--paths-file"])
+    except qg_nonce.NotInDiff as e:
+        sys.stderr.write("[qg_nonce] 리뷰 diff 에 없는 경로 — %s\n" % e.path)
+        return 4
+    except qg_nonce.IoFail as e:
+        sys.stderr.write("[qg_nonce] %s — %s\n" % (e.reason, e.path))
+        return 4
+    qg_nonce._say_path(o["--out"])
+    return 0
+
+
 def main(argv: List[str]) -> int:
-    if not argv or argv[0] not in ("decide", "join"):
-        return _usage("첫 인자는 decide 나 join 이어야 한다")
+    if not argv or argv[0] not in ("decide", "join", "slot"):
+        return _usage("첫 인자는 decide · join · slot 가운데 하나여야 한다")
+    if argv[0] == "slot":
+        so = _parse_opts(argv[1:], _SLOT_ARGS, _SLOT_OPTIONAL)
+        return _usage("알 수 없는 인자 · 값 없음 · 빠진 인자") if so is None else _run_slot(so)
     names = _DECIDE_ARGS if argv[0] == "decide" else _JOIN_ARGS
     o = _parse_opts(argv[1:], names)
     if o is None:

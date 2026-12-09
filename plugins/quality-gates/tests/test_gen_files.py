@@ -262,6 +262,107 @@ class TestJoin(DecideCase):
         self.assertEqual(r.stdout, z(b"exclude", b"bun.lockb", b"name", b"-", b"-"))
 
 
+SLOT_DIFF = (b"diff --git a/src/a.py b/src/a.py\n--- a/src/a.py\n+++ b/src/a.py\n@@ -1 +1 @@\n-x\n+y\n"
+             b"diff --git a/src/b.py b/src/b.py\n--- a/src/b.py\n+++ b/src/b.py\n@@ -1 +1 @@\n-p\n+q\n")
+GEN_HEAD = (b"generated_excluded: 2\ngenerated_flagged: 1\ngenerated_kept: 0\n"
+            b"large_files: 0\ntoo_large: 0\nbatches: 1\n")
+GEN_ROWS = (b"exclude\tyarn.lock\tname\t12\t3\n"
+            b"flag\tnew.min.js\tnew-file\n"
+            b"exclude\tvendor/app.min.js\tbase-attr\t-\t-\n")
+
+
+class TestSlot(DecideCase):
+    # 칸 사본 = (뺀 파일이 있을 때만) 머리 + 리뷰 diff(또는 고른 조각) + 끝 줄 `qg-slot-end: <16 hex>`.
+
+    def slot(self, gen=None, diff=SLOT_DIFF, paths=None):
+        out = self.tmp / "slot.txt"
+        args = [sys.executable, str(SCRIPT), "slot",
+                "--gen-files", self.put("review-i1.gen-files", gen) if gen is not None
+                else str(self.tmp / "absent.gen-files"),
+                "--diff", self.put("review-i1.diff", diff), "--out", str(out)]
+        if paths is not None:
+            args += ["--paths-file", self.put("paths.txt", paths)]
+        r = subprocess.run(args, capture_output=True)
+        return r, out
+
+    def split_end(self, out):
+        data = out.read_bytes()
+        body, last = data[:-1].rsplit(b"\n", 1)
+        self.assertRegex(last.decode("ascii"), r"^qg-slot-end: [0-9a-f]{16}$")
+        return body + b"\n"
+
+    def test_slot_without_excluded_is_plain_copy(self):
+        r, out = self.slot(gen=GEN_HEAD.replace(b"excluded: 2", b"excluded: 0") + b"flag\tnew.min.js\tnew-file\n")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, str(out).encode() + b"\n")
+        self.assertEqual(self.split_end(out), SLOT_DIFF)
+
+    def test_slot_head_lists_excluded(self):
+        r, out = self.slot(gen=GEN_HEAD + GEN_ROWS)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.split_end(out),
+                         b"qg-generated-excluded: 2\n"
+                         b"yarn.lock\t12\t3\n"
+                         b"vendor/app.min.js\t-\t-\n"
+                         b"\n" + SLOT_DIFF)
+
+    def test_slot_missing_gen_files_is_plain_copy(self):
+        # 기준선을 풀지 못한 실행(0바이트)과 옛 실행(파일 없음)은 머리 없이 몸 + 끝 줄이다.
+        for gen in (None, b""):
+            with self.subTest(gen=gen):
+                r, out = self.slot(gen=gen)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(self.split_end(out), SLOT_DIFF)
+
+    def test_slot_paths_file_selects_chunks(self):
+        r, out = self.slot(gen=GEN_HEAD + GEN_ROWS, paths=b"src/b.py\n")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.split_end(out),
+                         b"qg-generated-excluded: 2\nyarn.lock\t12\t3\nvendor/app.min.js\t-\t-\n\n"
+                         b"diff --git a/src/b.py b/src/b.py\n--- a/src/b.py\n+++ b/src/b.py\n"
+                         b"@@ -1 +1 @@\n-p\n+q\n")
+
+    def test_slot_unknown_path_rc4(self):
+        r, out = self.slot(gen=GEN_HEAD + GEN_ROWS, paths=b"src/a.py\nsrc/none.py\n")
+        self.assertEqual(r.returncode, 4, r.stderr)
+        self.assertTrue(r.stderr.startswith(b"[qg_nonce] "), r.stderr)
+        self.assertIn(b"src/none.py", r.stderr)
+        self.assertFalse(out.exists())
+
+    def test_slot_empty_paths_file_rc4(self):
+        for paths in (b"", b"\n\n"):
+            with self.subTest(paths=paths):
+                r, out = self.slot(gen=GEN_HEAD + GEN_ROWS, paths=paths)
+                self.assertEqual(r.returncode, 4, r.stderr)
+                self.assertTrue(r.stderr.startswith(b"[qg_nonce] "), r.stderr)
+                self.assertFalse(out.exists())
+
+    def test_slot_paths_from_plan_unquotes_newline_path(self):
+        # 묶음 계획은 줄바꿈 든 경로를 git 머리 줄과 같은 따옴표 꼴로 적는다 — plan → paths → slot 이
+        # 그 경로의 조각을 골라낸다.
+        nl = (b'diff --git "a/src/x\\ny.py" "b/src/x\\ny.py"\n--- "a/src/x\\ny.py"\n+++ "b/src/x\\ny.py"\n'
+              b"@@ -1 +1 @@\n-1\n+2\n")
+        diff = SLOT_DIFF + nl
+        batches = SCRIPT.parent / "review_batches.py"
+        d = self.put("review-i1.diff", diff)
+        plan = self.tmp / "review-i1.batches"
+        r = subprocess.run([sys.executable, str(batches), "plan", "--diff", d, "--plan", str(plan),
+                            "--marks", str(self.tmp / "marks.z"), "--out-diff", str(self.tmp / "sized")],
+                           capture_output=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(b'\t"src/x\\ny.py"\n', plan.read_bytes())
+        r = subprocess.run([sys.executable, str(batches), "paths", str(plan), "1"], capture_output=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        listed = r.stdout.split(b"\n")[:-1]
+        self.assertEqual(len(listed), 3)
+        # 따옴표 꼴 줄 하나만 넘겨 그 조각만 골라지는지 본다.
+        quoted = [p for p in listed if p.startswith(b'"')]
+        self.assertEqual(quoted, [b'"src/x\\ny.py"'])
+        r, out = self.slot(gen=GEN_HEAD + GEN_ROWS, diff=diff, paths=quoted[0] + b"\n")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        body = self.split_end(out).split(b"\n\n", 1)[1]
+        self.assertEqual(body, nl)
+
 
 class TestSingleHome(unittest.TestCase):
 

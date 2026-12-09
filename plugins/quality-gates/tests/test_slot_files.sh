@@ -18,8 +18,10 @@
 #   rv_before_detection     — `RV="$(mktemp -d)"` 줄이 한 번이고 보안 dispatch 보다 앞이다 · 옛 RV 자리표가 없다.
 #   slot_fence_runs         — 칸 사본 펜스를 뽑아 가짜 세션에서 돌린다 — 사본 둘 · 끝 줄 꼴 · 원본 바이트 그대로 ·
 #                             원본이 없으면 그 호출을 멈추고 대조가 실패로 셀 빈 사본을 남긴다.
-#   split_fence_runs        — 나눠 돌림 펜스를 묶음 둘로 돌린다 — 묶음 사본 둘 · 값이 다르다 · 한글 경로 ·
-#                             diff 에 없는 경로면 멈춘다 · Step 3 에 diff 를 손으로 쓰는 here-doc 이 없다(AC27).
+#   split_fence_runs        — 나눠 돌림 펜스를 묶음 계획(review-i1.batches)의 묶음 둘로 돌린다 — 묶음 사본 둘 ·
+#                             값이 다르다 · 한글 경로 · 계획에 없는 묶음 번호나 diff 에 없는 경로면 멈춘다 ·
+#                             Step 3 에 diff · 경로 목록을 손으로 쓰는 here-doc 이 없다(AC27).
+#   excluded_head           — gen-files 에 exclude 줄이 있으면 칸 사본 · 묶음 사본의 첫 줄이 qg-generated-excluded 다.
 #   check_fence_end_line    — 응답 사본 · 대조 펜스를 돌린다 — 값 없음 · 읽지 못함 · 인용한 읽지 못함 줄(AC4).
 #   check_reviewer_fence    — 리뷰어 대조 펜스가 check-reviewer 를 한 번 부르고 한 묶음 실패를 리뷰어 실패로 낸다.
 #   recritic_dispatch_paths — 재비판 dispatch 가 경로 칸 넷을 싣고 글 칸(scope · findings · diff · intent)을 싣지 않는다.
@@ -347,12 +349,13 @@ assert_eq "$(tail -n +2 "$RVD/intent-src.txt" 2>/dev/null)" "$(cat "$T/intent.or
 
 # slot <리뷰어> <시도> — 한 번에 부르는 칸 사본 펜스.
 slot() {
-  fence_run 'qg_nonce.py" attach "$RD/review-i1.diff"' slot --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" --sub '<시도 번호>' "$2"
+  fence_run 'gen_files.py" slot --gen-files "$RD/review-i1.gen-files" --diff "$RD/review-i1.diff" --out' slot \
+    --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" --sub '<시도 번호>' "$2"
 }
-# split_slot <리뷰어> <묶음> <시도> <경로 줄들>
+# split_slot <리뷰어> <묶음> <시도> — 나눠 돌림 펜스(묶음의 경로는 $RDIR/review-i1.batches 에서).
 split_slot() {
-  fence_run "<<'QG_BUNDLE_<8 hex>'" split --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" \
-    --sub '<묶음 번호>' "$2" --sub '<시도 번호>' "$3" --sub '<8 hex>' 1a2b3c4d --sub '<이 묶음의 파일 경로 — 한 줄에 하나>' "$4"
+  fence_run 'review_batches.py" paths' split --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" \
+    --sub '<묶음 번호>' "$2" --sub '<시도 번호>' "$3"
 }
 endval() { tail -n 1 "$1" 2>/dev/null | sed -n 's/^qg-slot-end: \([0-9a-f]\{16\}\)$/\1/p'; }
 
@@ -386,9 +389,10 @@ assert_eq "$rc" "2" "빈 사본도 쓰지 못하면 rc 2 — 그 리뷰어를 �
 assert_contains "$out" "빈 칸 사본도 쓰지 못했다" "rc 2 의 까닭을 한 줄로 보인다"
 
 note "── split_fence_runs"
-out="$(split_slot security 1 1 'src/a.py')"; rc1=$?
-out2="$(split_slot security 2 1 'src/한글.py
-src/c.py')"; rc2=$?
+# 묶음 계획 — 묶음 1 · 2 와, diff 에 없는 경로만 적힌 묶음 4(계획에 없는 묶음 3 은 따로 본다).
+printf '1\t90\tsrc/a.py\n2\t100\tsrc/한글.py\n2\t90\tsrc/c.py\n4\t10\tsrc/없음.py\n' > "$RDIR/review-i1.batches"
+out="$(split_slot security 1 1)"; rc1=$?
+out2="$(split_slot security 2 1)"; rc2=$?
 B1="$RDIR/review-i1-slot-security-b1-t1-diff.txt"; B2="$RDIR/review-i1-slot-security-b2-t1-diff.txt"
 assert_eq "$rc1:$rc2" "0:0" "나눠 돌림 펜스가 묶음 둘에서 0 으로 끝난다"
 v1="$(endval "$B1")"; v2="$(endval "$B2")"
@@ -398,12 +402,30 @@ assert_contains "$(cat "$B1" 2>/dev/null)" 'diff --git a/src/a.py b/src/a.py' "�
 assert_eq "$(grep -c '^diff --git' "$B2" 2>/dev/null)" "2" "묶음 2 사본은 조각 둘"
 assert_contains "$(cat "$B2" 2>/dev/null)" 'diff --git a/src/한글.py b/src/한글.py' "한글 경로도 묶음 사본에 든다"
 [ -n "$(endval "$RDIR/review-i1-slot-security-b2-t1-intent.txt")" ] && ok "묶음마다 의도 칸도 새 사본" || no "묶음 2 의 의도 칸 사본이 없다"
-out="$(split_slot security 3 1 'src/없음.py')"; rc=$?
-[ "$rc" -ne 0 ] && ok "diff 에 없는 경로면 나눠 돌림 펜스가 멈춘다" || no "diff 에 없는 경로인데 0 으로 끝났다"
+out="$(split_slot security 3 1)"; rc=$?
+[ "$rc" -ne 0 ] && ok "계획에 없는 묶음 번호면 나눠 돌림 펜스가 멈춘다" || no "계획에 없는 묶음 번호인데 0 으로 끝났다"
+assert_contains "$out" "칸 사본을 쓰지 못했다" "계획에 없는 묶음 번호 — 멈춘 까닭을 한 줄로 보인다"
 [ ! -e "$RDIR/review-i1-slot-security-b3-t1-diff.txt" ] && ok "멈춘 묶음의 diff 사본이 없다" || no "멈춘 묶음의 diff 사본이 남았다"
-hd="$(printf '%s\n' "$S3W" | grep -nE "<<'?[A-Z_]+" | grep -vE 'QG_INTENT_LINE_<8 hex>|QG_BUNDLE_<8 hex>|QG_RESP_<8 hex>')"
-[ -z "$hd" ] && ok "Step 3 의 here-doc 은 의도 줄 · 묶음 목록 · 응답 셋뿐 — diff 를 손으로 쓰는 here-doc 이 없다" \
+out="$(split_slot security 4 1)"; rc=$?
+[ "$rc" -ne 0 ] && ok "diff 에 없는 경로가 적힌 묶음이면 나눠 돌림 펜스가 멈춘다" || no "diff 에 없는 경로인데 0 으로 끝났다"
+[ ! -e "$RDIR/review-i1-slot-security-b4-t1-diff.txt" ] && ok "멈춘 묶음(diff 에 없는 경로)의 diff 사본이 없다" || no "멈춘 묶음(diff 에 없는 경로)의 diff 사본이 남았다"
+hd="$(printf '%s\n' "$S3W" | grep -nE "<<'?[A-Z_]+" | grep -vE 'QG_INTENT_LINE_<8 hex>|QG_RESP_<8 hex>')"
+[ -z "$hd" ] && ok "Step 3 의 here-doc 은 의도 줄 · 응답 둘뿐 — diff · 경로 목록을 손으로 쓰는 here-doc 이 없다" \
   || { no "Step 3 에 다른 here-doc 이 있다"; printf '%s\n' "$hd" | sed 's/^/      /'; }
+
+note "── excluded_head"
+printf 'generated_excluded: 1\ngenerated_flagged: 0\ngenerated_kept: 0\nlarge_files: 0\ntoo_large: 0\nbatches: 2\nexclude\tyarn.lock\tname\t12\t3\n' > "$RDIR/review-i1.gen-files"
+out="$(slot ext-head 1)"; rc=$?
+assert_eq "$rc" "0" "뺀 파일이 있어도 칸 사본 펜스가 0 으로 끝난다"
+HD="$RDIR/review-i1-slot-ext-head-b1-t1-diff.txt"
+assert_eq "$(head -1 "$HD" 2>/dev/null)" "qg-generated-excluded: 1" "칸 사본 첫 줄이 qg-generated-excluded: 1"
+assert_eq "$(sed -n 2p "$HD" 2>/dev/null)" "$(printf 'yarn.lock\t12\t3')" "다음 줄이 뺀 파일의 경로 · 더한 줄 · 뺀 줄"
+out="$(split_slot ext-head 2 1)"; rc=$?
+assert_eq "$rc" "0" "뺀 파일이 있어도 나눠 돌림 펜스가 0 으로 끝난다"
+HB="$RDIR/review-i1-slot-ext-head-b2-t1-diff.txt"
+assert_eq "$(head -1 "$HB" 2>/dev/null)" "qg-generated-excluded: 1" "묶음 사본에도 같은 머리가 있다"
+assert_eq "$(grep -c '^diff --git' "$HB" 2>/dev/null)" "2" "머리가 있어도 묶음 사본은 그 묶음의 조각 둘"
+rm -f "$RDIR/review-i1.gen-files" "$RDIR"/review-i1-slot-ext-head-*
 
 # resp <리뷰어> <묶음> <시도> <응답 글> — 응답 사본 · 대조 펜스.
 resp() {
@@ -432,7 +454,7 @@ assert_eq "$(printf '%s\n' "$CRF" | grep -c 'check-reviewer')" "1" "리뷰어 �
 # 묶음 1(시도 1) 맞음 · 묶음 2(시도 1) 값 없음 — 앞 케이스의 security 사본 위에서.
 resp security 1 1 "qg-slot-end: $(endval "$RDIR/review-i1-slot-security-b1-t1-intent.txt") qg-slot-end: $v1" >/dev/null
 resp security 2 1 '[]' >/dev/null
-rm -f "$RDIR"/review-i1-slot-security-b1-t2-* "$RDIR"/review-i1-slot-security-b3-t1-*
+rm -f "$RDIR"/review-i1-slot-security-b1-t2-* "$RDIR"/review-i1-slot-security-b3-t1-* "$RDIR"/review-i1-slot-security-b4-t1-*
 out="$(fence_run 'qg_nonce.py" check-reviewer' crf --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' security)"
 assert_eq "$(printf '%s\n' "$out" | tail -1)" "security: fail: 끝 값 없음" "한 묶음만 값 없음 → 리뷰어 끝 줄이 security: fail: 끝 값 없음"
 assert_contains "$out" "b1: ok" "맞은 묶음은 ok 로 보인다"

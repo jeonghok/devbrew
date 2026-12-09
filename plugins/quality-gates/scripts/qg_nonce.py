@@ -122,6 +122,12 @@ def _unquote(text: str, start: int) -> tuple:
     return None, len(text)
 
 
+def unquote(text: str):
+    """글 전체가 git 의 C 꼴 따옴표 글(`"…"`)이면 푼 경로, 아니면 None — 묶음 계획의 경로 칸을 푸는 자리."""
+    path, end = _unquote(text, 0)
+    return path if path is not None and end == len(text) else None
+
+
 def _strip_b(path: str) -> str:
     return path[2:] if path.startswith("b/") else path
 

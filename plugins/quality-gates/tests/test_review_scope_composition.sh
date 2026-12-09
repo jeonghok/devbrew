@@ -40,6 +40,11 @@ agent_ln=$(printf '%s\n' "$S3" | grep -n 'subagent_type: "quality-gates:security
 assert_contains "$S3" '일시 실패' "일시 실패 1회 재시도 규칙"
 assert_contains "$S3" '보안 리뷰어도 같다' "재시도는 보안 리뷰어에도 적용"
 assert_contains "$S3" '나눠 돌림' "큰 diff 는 파일 묶음으로 나눠 같은 리뷰어를 나란히"
+# 나눠 돌림은 스크립트의 묶음 계획을 따른다 — 지우면 모델이 묶음을 손으로 고르던 옛 길로 돌아간다.
+assert_contains "$S3" 'review-i1.batches' "나눠 돌림은 묶음 계획(review-i1.batches)대로"
+# 뺀 생성 파일이 있을 때 보안 · 외부 리뷰어 프롬프트에 덧붙이는 줄(AC7) — 조건과 열어 볼 파일.
+assert_contains "$S3" 'generated_excluded' "뺀 생성 파일 줄의 조건(generated_excluded:)"
+assert_contains "$S3" 'review-i1.gen.diff' "뺀 생성 파일 줄이 뺀 파일의 diff(review-i1.gen.diff)를 가리킨다"
 # 보안 리뷰를 나눠 돌리면 묶음마다 fail-closed 다. 문단 줄 전체로 잰다(뒤에 예외를 붙이거나
 # 「한 묶음이라도」를 약하게 바꾸면 줄이 달라진다). 시작 낱말로 그 줄이 하나뿐임을 따로 잰다(양성 짝).
 assert_eq "$(printf '%s\n' "$S3" | grep -c '^\*\*fail-closed 의 뜻\*\* — ')" "1" "보안 fail-closed 문단 줄이 하나다(양성 짝)"
