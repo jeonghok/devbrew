@@ -111,4 +111,13 @@ EOF
   fi
 done
 
+# 8) artifact 러너의 프롬프트 생성이 실패하는 경로 — 작업 폴더를 지워도 생성기의 오류 줄은 남는다.
+#    생성기 stderr 를 작업 폴더 안 파일로만 돌리면 지우기가 유일한 진단을 함께 지운다.
+r=run_artifact_codex_reviewer.sh; pre=qg-art-codex
+T="$tmp/t-promptfail"; mkdir -p "$T"
+TMPDIR="$T" PATH="$tmp/bin-ok:$PATH" bash "$QG/scripts/$r" "$tmp/no-such-artifact.md" "$ROOT" "$tmp/promptfail.out.yaml" >/dev/null 2>"$tmp/promptfail.err"
+assert_file_grep "$tmp/promptfail.out.yaml" 'prompt_build_failed' "${r} 프롬프트 생성 실패: 산출물에 사유가 적힌다"
+assert_file_grep "$tmp/promptfail.err" 'artifact not found' "${r} 프롬프트 생성 실패: 생성기의 오류 줄이 stderr 에 보인다"
+assert_eq "$(leftovers "$T" "$pre")" "0" "${r} 프롬프트 생성 실패: 끝난 뒤 작업 폴더가 남지 않는다"
+
 finish

@@ -116,7 +116,8 @@ PROMPT="$SCRATCH/prompt.md"
 JSONL="$SCRATCH/codex.jsonl"
 ERR="$SCRATCH/codex.stderr"
 
-if ! python3 "${PLUGIN_ROOT}/scripts/build_artifact_codex_prompt.py" "$ARTIFACT" > "$PROMPT" 2>"$ERR"; then
+# 생성기 stderr 는 돌리지 않는다 — 작업 폴더 안 파일로 돌리면 끝의 지우기가 유일한 진단을 함께 지운다.
+if ! python3 "${PLUGIN_ROOT}/scripts/build_artifact_codex_prompt.py" "$ARTIFACT" > "$PROMPT"; then
   emit_fail "prompt_build_failed"
   exit 0
 fi

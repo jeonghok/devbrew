@@ -6,7 +6,7 @@
 ## [19.3.1] — 2026-12-09
 
 ### Fixed
-- **codex 리뷰어 작업 폴더** — `run_codex_reviewer.sh` · `run_artifact_codex_reviewer.sh` 가 끝날 때(성공 · 실패 · 중단 모두) 프롬프트와 codex 출력을 담은 작업 폴더를 지운다. 전에는 실행마다 하나씩 임시 폴더에 영구히 남았다(#392). 작업 폴더는 이제 호출한 쪽의 `TMPDIR` 아래에 만든다 — macOS 의 `mktemp -t` 는 `TMPDIR` 을 무시했다.
+- **codex 리뷰어 작업 폴더** — `run_codex_reviewer.sh` · `run_artifact_codex_reviewer.sh` 가 끝날 때(성공 · 실패 · 중단 모두) 프롬프트와 codex 출력을 담은 작업 폴더를 지운다. 전에는 실행마다 하나씩 임시 폴더에 영구히 남았다(#392). 작업 폴더는 이제 호출한 쪽의 `TMPDIR` 아래에 만든다 — macOS 의 `mktemp -t` 는 `TMPDIR` 을 무시했다. artifact 러너의 프롬프트 생성기 오류는 작업 폴더 안 파일이 아니라 stderr 로 바로 나온다 — 폴더를 지워도 실패 원인이 남는다.
 - **차등 테스트의 바이트코드 캐시** — 공유 `run-test-selection.sh` 가 준비 명령(venv · pip)과 러너가 만드는 `.pyc` 를 일회용 트리의 git 폴더 아래로 보낸다. 트리를 지우면 함께 사라지고, 시스템 Python 의 기본 캐시(`~/Library/Caches/com.apple.python`)에 쌓이지 않는다. 직접 정한 `PYTHONPYCACHEPREFIX` 는 그대로 둔다.
 - **차등 테스트의 venv 준비** — 준비 명령의 임시 폴더도 일회용 트리의 git 폴더 아래로 보낸다. venv 를 만들 때 pip 가 `TMPDIR` 에 풀어 두고 지우지 않던 `cacert.pem` 이 실행마다 하나씩 쌓이지 않는다(#392).
 
