@@ -354,6 +354,54 @@ class FormatV2(unittest.TestCase):
                               "- 원문:\n  - 「b」\n\n## 위험 번호표\n")
 
 
+class BlockedScope(unittest.TestCase):
+    """#424 AC9 — 막힘 · 미정 줄이 든 범위가 표 → 블록 → 표를 그대로 지난다."""
+
+    SCOPE = "한다 결과 반영 / 안 한다 막힘 — E4 조사 결과가 나올 때까지 시작하지 않는다 · 미정 — 캐시 정책"
+    TABLE = ("# state\n\n## 분해안\n\n"
+             "| 번호 | 이름 | 종류 | 의도 | 범위 | 의존 | 브랜치 | 경로 예약 | 배정 번호 | 받는 것 | 넘기는 것 |\n"
+             "|---|---|---|---|---|---|---|---|---|---|---|\n"
+             "| E5 | 막힌 에픽 | 묶음 | 조사 결과를 반영한다 | " + SCOPE
+             + " | 없음 | feature/e5 | 없음 | C4 | 없음 | 없음 |\n")
+
+    def row(self):
+        return R.parse_table(self.TABLE)[0]
+
+    def test_blocked_scope_renders_as_dont_sub_item(self):
+        row = self.row()
+        self.assertEqual(row.scope, self.SCOPE)
+        self.assertIn("  - 안 한다: 막힘 — E4 조사 결과가 나올 때까지 시작하지 않는다 · 미정 — 캐시 정책\n",
+                      R.render_block(row))
+
+    def test_blocked_scope_round_trips(self):
+        row = self.row()
+        text = ("---\ntype: roadmap\nsource_brief: b.md\n---\n\n## 에픽\n\n" + R.render_block(row)
+                + "\n## 재분해 이력\n\n- 없음\n")
+        rows = R.extract_rows(text, lambda name: (
+            "---\ntype: epic-bundle\nepic: E5\nroadmap: r\nsource_brief: b.md\nids: [C4]\n---\n\n"
+            "## 7. 인터페이스\n\n- 받는 것: 없음\n- 넘기는 것: 없음\n"))
+        self.assertEqual(rows, [row])
+
+    def test_team_scope_regex_accepts_blocked_scope(self):
+        self.assertIsNotNone(R.team_files.SCOPE_RE.fullmatch(self.SCOPE))
+
+    def _scope_row(self, scope):
+        return R.parse_table(self.TABLE.replace(self.SCOPE, scope))[0]
+
+    def test_blocked_only_scope_renders_as_dont_sub_item(self):
+        """막힘 줄이 「안 한다」 갈래의 유일한 항목이어도 하위 항목 둘로 쓰인다."""
+        scope = "한다 결과 반영 / 안 한다 막힘 — E4 조사 결과가 나올 때까지 시작하지 않는다"
+        self.assertIn("  - 한다: 결과 반영\n"
+                      "  - 안 한다: 막힘 — E4 조사 결과가 나올 때까지 시작하지 않는다\n",
+                      R.render_block(self._scope_row(scope)))
+
+    def test_cleared_scope_keeps_none_not_empty(self):
+        """막힘 줄만 지우면 「안 한다」 가 비어 범위 꼴이 깨진다 — 지침이 「없음」 으로 두라는 까닭."""
+        self.assertIsNone(R.SCOPE_RE.fullmatch("한다 결과 반영 / 안 한다"))
+        self.assertIn("  - 한다: 결과 반영\n  - 안 한다: 없음\n",
+                      R.render_block(self._scope_row("한다 결과 반영 / 안 한다 없음")))
+
+
 class GoldenSample(unittest.TestCase):
     """AC6 — 이번 로드맵에서 뽑은 표로 만든 묶음 · 블록이 손으로 만든 것과 바이트가 같다."""
 
