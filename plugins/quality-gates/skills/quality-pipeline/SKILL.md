@@ -574,6 +574,7 @@ source itself (`discover-spec.sh`, same chain) and loads the criteria block. `<p
 `run_codex_reviewer.sh <$RD/review-i1.diff 의 절대 경로> <project_dir> <산출물 경로> --range "$(sed -n 's/^start: //p' "$RD/range-scope.txt")" "$(sed -n 's/^end: //p' "$RD/range-scope.txt")"`
 (두 커밋은 옮겨 적지 않고 범위 파일에서 `sed` 로 읽는다 — 인자는 정확히 여섯이고, 러너가 범위를 `discover-spec.sh` 에 넘겨 P3 와 같은 의도 출처를 쓴다).
 If codex is unavailable, continue without it. 러너 stderr 에 `DISABLE_SPEC_CONFORMANCE 는 없어졌다` 줄이 있으면 그 줄을 그대로 사용자에게 보인다 — 옛 끔 설정이 더는 듣지 않는다는 알림이다.
+러너 stderr 에 `codex_profile` 이 든 줄이 있으면 그 줄을 그대로 사용자에게 보인다 — 프로필이 안 먹거나 빠진 까닭이다.
 
 **Capture the runner's exit code.** `run_codex_reviewer.sh` normally exits 0 and always writes YAML
 to the output path — except when it cannot write that path at all: then it exits **3**. On
