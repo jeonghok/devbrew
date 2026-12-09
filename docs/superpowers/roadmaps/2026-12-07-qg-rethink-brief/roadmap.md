@@ -22,18 +22,19 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 - 병렬: E2 와 병렬
 - 순서 이유: 사용자가 정한 순서의 「확실한 수리」 — 재검토의 계기가 된 문제다
 
-### E2 — 전송 끄기와 codex 판 검사 지우기
-- 의도: devbrew 가 부르는 codex · gh 가 사용 기록을 밖으로 보내지 않게 하고, 사용자가 직접 쓰는 쪽은 끄는 법을 알린다
+### E2 — 전송 끄기
+- 의도: devbrew 가 부르는 codex · gh 의 사용 기록 전송을 끄는 일은 하지 않기로 한다
 - 범위:
-  - 한다: codex 호출 세 자리에 끄는 설정 넘기기 · devbrew 스크립트와 안내 글의 gh 호출에 끄는 설정 붙이기 · 사용자가 직접 쓰는 codex · gh 를 끄는 법 안내 · codex 의 판 검사(최소 판 · 알려진 고장 판) 지우기 · superpowers 의 로고 불러오기를 끌지 정하기
-  - 안 한다: 사용자가 직접 쓰는 codex · gh 의 설정을 대신 바꾸기 · 결과 파일의 도구 판 칸 · 의존 표의 판 제약(E6)
+  - 한다: 하지 않기로 한 결정을 로드맵에 적기
+  - 안 한다: codex · gh 호출에 끄는 설정 붙이기 · 끄는 법 안내 · superpowers 의 로고 불러오기 끄기 · codex 의 판 검사(E6)
 - 의존: 없음
-- 브랜치: feature/telemetry-off
-- 묶음: E2.md
-- 경로 예약: plugins/quality-gates/scripts/run_codex_reviewer.sh, plugins/quality-gates/scripts/run_artifact_codex_reviewer.sh, shared/docreview/scripts/run_docreview_codex_reviewer.sh, shared/codex/runner_common.sh, shared/codex/detect_codex.sh, plugins/quality-gates/scripts/publish-comment.sh, plugins/quality-gates/scripts/discover-spec.sh, plugins/spec-distill/scripts/gh_repo.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/existing-first.md, plugins/spec-distill/references/conducting-step-5.md, plugins/project-init/templates/shared/pr-process.md
-- 크기: 중간
-- 병렬: E1 · E6 과 병렬
-- 순서 이유: 사용자가 정한 순서의 「확실한 수리」 — 재기가 codex 를 여러 번 부르기 전에 꺼 둔다
+- 완료: 결정 기록
+- 묶음: 없음
+- 경로 예약: 없음
+- 발화: S1 · S4 · S5 · S7 · S10 · S11 · S14 · S16 · S17 · S18 · S22
+- 항목: C1 · C5 · C6 · C7 · D12 · D13 · D15 · D17 · D18 · D20 · D21 · D25 · OQ1 · OQ3 · OQ7 · OQ8 · OQ11 · OQ17 · OQ21 · OQ22 · OQ25 · RC6 · RC55 · RC58 · RC60 · RC85 · RC86 · RC87 · RC89 · K6 · K9 · «codex-config-advanced» · «codex-repo» · «gh-telemetry-docs» · «openai-cve-2026-19591» · «superpowers» · «레포»
+- 크기: 작음
+- 순서 이유: 사용자가 2026-12-09 E2 설계 대화에서 하지 않기로 정했다
 
 ### E3 — 결과 파일 기록 칸
 - 의도: qg 실행 결과를 나중에 구성별로 가를 수 있게, 결과 파일에 codex 가 돌았는지와 도구 판을 남긴다
@@ -53,7 +54,7 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 - 범위:
   - 한다: 견줄 과거 PR 과 「더 낫다」 의 기준을 사용자와 정하기 · 지금 탐지 구성과 기본 리뷰의 로컬 단계를 같은 PR 에 돌려 견주기 · 보관된 실행 결과를 재료로 남기기 · 다른 모델 계열의 눈과 재비판의 효과를 잴 수 있는 만큼 재기 · 재현 입력 남기기
   - 안 한다: 잰 결과에 따른 교체 · 플러그인 코드 바꾸기
-- 의존: E1, E2, E3
+- 의존: E1, E3
 - 브랜치: feature/qg-replay-measure
 - 묶음: E4.md
 - 경로 예약: docs/superpowers/roadmaps/2026-12-07-qg-rethink-brief/replay-results.md
@@ -77,15 +78,15 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 ### E6 — 판 제약 걷어내기
 - 의도: devbrew 가 기대는 도구 · 플러그인에 판 제약을 두지 않는다 — 확인한 적 없는 「필요 판」 을 알리는 틀린 정보를 없애고, 없으면 설치하라고 알리는 것만 남긴다
 - 범위:
-  - 한다: 의존 표의 최소 판 · 잰 날짜 칸과 판을 견주는 진입 검사 지우기 · 판을 재는 명령 지우기 · 「모든 실패에 대비하지 않는다 — 안 되면 모델이 대처한다」 를 플러그인 작성 문서에 원칙으로 적기
-  - 안 한다: codex 의 판 검사(E2) · 없을 때 설치하라고 알리는 것 없애기 · 결과 파일의 도구 판 칸(E3)
+  - 한다: 의존 표의 최소 판 · 잰 날짜 칸과 판을 견주는 진입 검사 지우기 · 판을 재는 명령 지우기 · codex 의 판 검사(최소 판 · 알려진 고장 판) 지우기 · 「모든 실패에 대비하지 않는다 — 안 되면 모델이 대처한다」 를 플러그인 작성 문서에 원칙으로 적기
+  - 안 한다: 없을 때 설치하라고 알리는 것 없애기 · 결과 파일의 도구 판 칸(E3)
 - 의존: 없음
 - 브랜치: feature/drop-version-floors
 - 묶음: E6.md
-- 경로 예약: shared/deps/check_deps.py, plugins/quality-gates/dependencies.md, plugins/spec-distill/dependencies.md, plugins/project-init/dependencies.md, docs/plugin-authoring.md
+- 경로 예약: shared/deps/check_deps.py, plugins/quality-gates/dependencies.md, plugins/spec-distill/dependencies.md, plugins/project-init/dependencies.md, docs/plugin-authoring.md, shared/codex/detect_codex.sh
 - 크기: 중간
-- 병렬: E1 · E2 · E3 과 병렬
-- 순서 이유: 사용자가 2026-12-09 E2 설계 대화에서 정했다 — 판 제약은 틀린 정보를 준다
+- 병렬: E1 · E3 과 병렬
+- 순서 이유: 사용자가 2026-12-09 설계 대화에서 정했다 — 판 제약은 틀린 정보를 준다
 
 ## 지휘 절차
 
@@ -98,6 +99,8 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 ## 결정 기록
 
 줄 형식은 `- <블록> · <결정|머지> · <YYYY-MM-DD> · 「원문」` 이다. 컨텍스트 쌓기 뒤의 사용자 말은 새 S 번호 없이 원문 그대로 인용한다. 「머지」 줄은 PR 없이 로컬에서 머지한 에픽에만 적는다 — PR 로 머지한 에픽은 지휘자가 채운 PR 상태로 머지됨이 된다(squash · rebase 포함).
+
+- E2 · 결정 · 2026-12-09 · 「텔레메트리를 끄는 에픽은 그냥 하지 말자」
 
 ## 재분해 이력
 
@@ -115,6 +118,12 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
   - 「안되면 모델이 알아서 대처 할거야 모든걸 다 대비하지 않아도 돼」
   - 「오히려 잘못된 정보를 주고 있는 거야 이거는 원칙으로 나중에서 devbrew에서 이어질 수 있게 해줘」
   - 「이대로 다시 나눈다 (권장)」
+
+### 2026-12-09 · 전송 끄기(E2)는 하지 않기로 한다 — E2 를 결정으로 닫고, codex 의 판 검사 지우기는 E6 으로 옮기고, E4 는 E2 를 기다리지 않는다
+- 바뀜: 바뀐 에픽 E2 · E4 · E6 「이거는 텔레메트리를 끄는 에픽인건가?」 · 「텔레메트리를 끄는 에픽은 그냥 하지 말자」
+- 원문:
+  - 「이거는 텔레메트리를 끄는 에픽인건가?」
+  - 「텔레메트리를 끄는 에픽은 그냥 하지 말자」
 
 ## 위험 번호표
 
