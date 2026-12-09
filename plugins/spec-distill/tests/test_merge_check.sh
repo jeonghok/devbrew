@@ -867,4 +867,39 @@ assert_eq "$(pyc_probe unset)" "<$Tn/side-tmp/pycache>" "pycache: 테스트 명�
 assert_eq "$(pyc_probe empty)" "<$Tn/side-tmp/pycache>" "pycache: 빈 값은 정하지 않은 것으로 본다"
 assert_eq "$(pyc_probe /x/mine)" "</x/mine>" "pycache: 사용자가 정한 값은 그대로다"
 
+# 남은 공간 점검 — 사본을 만들기 전에 본다(환경 변수는 시험용으로 남은 바이트를 갈아 끼운다)
+mkrepo sp 'test_command: true\n'; put README.md r; push_base; put x.txt x; branch_with feature/sp
+sp_runs() { find "$W/.claude/spec-distill/conductor" -path '*merge-check/run-*' 2>/dev/null | wc -l | tr -d ' '; }
+sp_head() { printf '%s\n' "$1" | grep -c '^\[spec-distill\] 스위트 대조 — feature/sp('; }
+sp_lock() { find "$W/.claude/spec-distill/conductor" -name 'suite-lock*' 2>/dev/null | wc -l | tr -d ' '; }
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=1 mc --branch feature/sp)"; rc=$?
+assert_eq "$rc" "3" "공간: 남은 공간이 모자라면 rc 3"
+assert_eq "$(sp_runs)" "0" "공간: 모자라면 실행 폴더를 만들지 않았다"
+assert_eq "$(sp_lock)" "0" "공간: 모자라면 잠금을 잡지 않았다"
+assert_eq "$(sp_head "$out")" "0" "공간: 모자라면 머리 줄이 없다"
+assert_eq "$(git -C "$W" worktree list | wc -l | tr -d ' ')" "1" "공간: 모자라면 사본이 없다"
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=1000000000000000 mc --branch feature/sp)"; rc=$?
+assert_eq "$rc" "0" "공간(양의 짝): 넉넉하면 rc 0"
+assert_eq "$(sp_head "$out")" "1" "공간(양의 짝): 넉넉하면 머리 줄이 난다"
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=abc mc --branch feature/sp)"; rc=$?
+assert_eq "$rc" "0" "공간(점검 불가): 환경 변수가 정수가 아니면 막지 않고 rc 0"
+assert_eq "$(sp_head "$out")" "1" "공간(점검 불가): 막지 않으면 머리 줄이 난다"
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES= mc --branch feature/sp)"; rc=$?
+assert_eq "$rc" "0" "공간(빈 값): 빈 값은 정하지 않은 것으로 본다"
+
+sp_probe() {  # sp_probe <rev> <남은 바이트> — check_space 가 멈추면 STOP<rc>, 그냥 돌아오면 RETURNED
+  ( cd "$W" && SPEC_DISTILL_MERGE_CHECK_FREE_BYTES="$2" python3 -I -c 'import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import merge_check as m
+try:
+    m.check_space(Path("."), sys.argv[2], Path("."))
+    print("RETURNED")
+except m.Stop as e:
+    print("STOP%d" % e.rc)' "$ROOT/plugins/spec-distill/scripts" "$1" 2>/dev/null | tail -1 )
+}
+assert_eq "$(sp_probe HEAD 1)" "STOP3" "공간(직접): 모자라면 Stop 3"
+assert_eq "$(sp_probe HEAD 1000000000000000)" "RETURNED" "공간(직접, 양의 짝): 넉넉하면 돌아온다"
+assert_eq "$(sp_probe no-such-rev 1)" "RETURNED" "공간(직접): git 이 크기를 못 주면 어림값을 지어내 막지 않고 돌아온다"
+
 finish

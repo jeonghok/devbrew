@@ -176,6 +176,50 @@ def branch_tip(root: Path, branch: str) -> str:
     return tip
 
 
+# 사본 둘(기본 브랜치 · 합친 사본)과 테스트가 만드는 부산물의 크기를 추적 파일 크기 합의 몇 배로 어림한다. 3 은 쓴 사람의 어림이고
+# 실제 대조로 잰 값이 아니다(Task 6 에서 스위트를 한 번 돌리며 잰다). 여유는 그 밖의 쓰기를 위한 몫이다.
+SPACE_FACTOR = 3
+SPACE_MARGIN = 2 * 1024 ** 3
+# 시험용 — 이 환경 변수(정수)가 있으면 실제 남은 공간 대신 그 값을 쓴다. 사용자가 쓰라고 있는 변수가 아니다.
+FREE_BYTES_ENV = "SPEC_DISTILL_MERGE_CHECK_FREE_BYTES"
+
+
+def need_bytes(root: Path, rev: str) -> int:
+    """`git ls-tree -r -l <rev>` 의 크기 합 × SPACE_FACTOR + SPACE_MARGIN. 어림이다 — 잰 필요량이 아니다. git 이 실패하면 ValueError."""
+    p = subprocess.run(["git", "ls-tree", "-r", "-l", rev], cwd=str(root), capture_output=True, encoding="utf-8", errors="replace")
+    if p.returncode:
+        raise ValueError("git ls-tree 가 실패했다: %s" % p.stderr.strip()[-200:])
+    total = 0
+    for line in p.stdout.splitlines():
+        meta = line.split("\t", 1)[0].split()
+        if len(meta) >= 4 and meta[3].isdigit():   # 서브모듈(commit)은 크기 칸이 `-` 다
+            total += int(meta[3])
+    return total * SPACE_FACTOR + SPACE_MARGIN
+
+
+def free_bytes(path: Path) -> int:
+    """path 가 놓일 디스크의 남은 바이트. 아직 없는 폴더면 있는 가장 가까운 윗 폴더로 잰다. 시험용 환경 변수가 정수면 그 값."""
+    given = os.environ.get(FREE_BYTES_ENV, "")
+    if given.strip():
+        return int(given)   # 정수가 아니면 ValueError — 호출한 쪽이 「점검 못 함」으로 다룬다
+    p = path
+    while not p.exists() and p != p.parent:
+        p = p.parent
+    return shutil.disk_usage(str(p)).free
+
+
+def check_space(root: Path, rev: str, where: Path) -> None:
+    """남은 공간이 어림한 필요량보다 적으면 Stop(3). 점검 자체가 안 되면 숫자를 지어내지 않고 알린 뒤 계속한다."""
+    try:
+        need, free = need_bytes(root, rev), free_bytes(where)
+    except (ValueError, OSError) as exc:
+        print("[spec-distill] 남은 공간을 확인하지 못했다 — 그대로 진행한다(%s)" % exc)
+        return
+    if free < need:
+        raise Stop(3, "남은 공간이 모자랄 수 있어 사본을 만들지 않았다 — 남은 공간 %d바이트(측정), 필요량 약 %d바이트(어림: %s 추적 파일 크기 합 × %d + 여유 %d바이트)"
+                   % (free, need, rev, SPACE_FACTOR, SPACE_MARGIN))
+
+
 def make_copies(root: Path, work: Path, branch: str):
     rc, base_sha, _e = git(root, "rev-parse", "--verify", "--quiet", DEFAULT_REF + "^{commit}")
     if rc:
@@ -688,6 +732,7 @@ def run(root: Path, a) -> int:
     if why:
         raise Stop(3, "test_failure_pattern 정규식이 깨졌다%s: %s" % (sources.get("test_failure_pattern", ""), why))
     mdir = mroot / repo_defaults.MERGE_CHECK_DIR
+    check_space(root, DEFAULT_REF, mdir)   # 잠금을 잡고 폴더를 만들기 전에 본다
     lock = suite_lock.lock_path(mroot)
     take_lock(lock, a.branch, a.wait)
     work = mdir / ("run-%s-%d" % (datetime.datetime.now().strftime("%Y%m%d%H%M%S"), os.getpid()))
