@@ -66,7 +66,8 @@ def sibling_reason(state, root) -> str | None:
 
 
 def tree_rel(path: str, cwd: str | None) -> tuple[str | None, str | None]:
-    """(작업 트리 루트 기준 상대 경로, None) — 링크이거나 작업 트리 밖이면 (None, 사유). seed 와 기록이 같은 기준을 쓴다."""
+    """(작업 트리 루트 기준 상대 경로, None) — 경로가 링크를 거치면 (None, 사유).
+    «작업 트리» 는 경로 자기 폴더가 속한 트리다 — 호출한 쪽(cwd)의 트리와 견주지 않는다. seed 와 기록이 같은 기준을 쓴다."""
     cwd = cwd or os.getcwd()
     abs_path = physical_cwd_prefix(os.path.abspath(os.path.join(cwd, path)), cwd)
     root, _ = worktree_root(os.path.dirname(abs_path))
@@ -75,6 +76,25 @@ def tree_rel(path: str, cwd: str | None) -> tuple[str | None, str | None]:
     if rel is None or rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
         return None, why or "작업 트리 밖이다"
     return rel, None
+
+
+def foreign_tree_reason(path: str, cwd: str | None) -> str | None:
+    """경로의 작업 트리가 지금(cwd) 작업 트리와 다르면 사유, 같으면 None. 기록 갈래만 쓴다 — seed 는 견주지 않는다.
+    상태 파일은 cwd 의 작업 트리에 만들어지고 `intent_record:` 도 그 트리 루트 기준으로 풀리므로, 다른 트리의 기록은 못 싣는다.
+    git 이면 두 루트의 실제 경로가 같아야 한다(링크된 worktree · 하위 폴더 cwd 를 갈라 본다). git 이 아니면(루트가 cwd 자신)
+    기록도 git 이 아니고 cwd 아래에 있어야 한다."""
+    cwd = cwd or os.getcwd()
+    abs_path = physical_cwd_prefix(os.path.abspath(os.path.join(cwd, path)), cwd)
+    cwd_root, cwd_git = worktree_root(cwd)
+    rec_root, rec_git = worktree_root(os.path.dirname(abs_path))
+    real_cwd_root = os.path.realpath(str(cwd_root))
+    if cwd_git and rec_git:
+        same = os.path.realpath(str(rec_root)) == real_cwd_root
+    elif not cwd_git and not rec_git:
+        same = os.path.realpath(abs_path).startswith(real_cwd_root + os.sep)
+    else:
+        same = False
+    return None if same else "지금 작업 트리 {0} 밖이다".format(real_cwd_root)
 
 
 def seed_value(seed: str, cwd: str | None) -> str:
@@ -160,7 +180,11 @@ def cmd_entry(a) -> int:
         return 0
     if arg and record_source.is_record(arg):
         rel, why = tree_rel(arg, a.cwd)
-        if rel is None:   # 링크이거나 작업 트리 밖이다 — seed 처럼 없음으로 적고 가지 않는다. 판결로 막는다
+        if rel is None:   # seed 는 `없음` 으로 적고 이어 가지만, 기록은 판결로 멈춘다
+            print("context-state: REJECT {0} (기록 파일이 링크이거나 작업 트리 밖이다 — {1})".format(arg, why))
+            return 2
+        why = foreign_tree_reason(arg, a.cwd)
+        if why:   # 다른 작업 트리의 기록 — 상태 파일은 이 트리에 생겨 끝낼 때 그 기록을 못 찾거나 엉뚱한 기록을 싣는다
             print("context-state: REJECT {0} (기록 파일이 링크이거나 작업 트리 밖이다 — {1})".format(arg, why))
             return 2
         cands = resume_candidates(arg, rel, record_source.STATE_KEY)
