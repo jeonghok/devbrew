@@ -16,6 +16,7 @@
 - **계획 하나 · PR 하나.** 넘기는 쪽과 받는 쪽이 같은 표지를 주고받아 나누면 중간 상태가 깨진다(설계 §11).
 - **손대지 않는 것.** 리뷰 엔진(`shared/` 의 docreview 파일과 리뷰 agent 정의) · `shared/settings/legacy_names.py` · 기록 템플릿(`interview-seed-audit-template.md`) · `plugin.json` 의 의존 칸. `seed_review_log.py` · `seed_provenance.py` · `seed_body.py` 는 동작을 고치지 않는다(지운 파일을 가리키는 주석만 예외 — Task 11).
 - **옛 seed 길은 그대로 돈다.** `type: intent-seed`(옛 이름 포함)로 부른 컨텍스트 쌓기의 동작 단언은 고치지 않는다 — 지운 파일을 불러오거나 가리키는 줄만 걷는다(AC12).
+- **화면 글의 꼴을 새로 정하지 않는다(사용자 결정 2026-12-09 · 설계 결정 기록 B8).** 새로 쓰는 글(의도 맞추기 글 · `record-input.md` · 받는 쪽 글에 더하는 문장)에는 동작만 적는다 — 무엇을 언제 묻고, 무엇을 넘기고, 무엇을 알리는가. 사용자에게 보일 고정 문구 · 라벨 · 「첫 줄에는」 같은 형식 지시 · 「그대로 보인다」 꼴 문장을 새로 넣지 않고, 그런 글자를 무는 테스트도 두지 않는다. 스크립트가 낸 실패와 경고는 「빠뜨리지 않고 알린다」 로 적는다. 기록 파일의 꼴 · 스크립트가 읽는 줄 · 명령은 데이터라 글자로 정하고 테스트로 문다. 있는 「사람에게 쓰는 글」 블록과 끝 질문 계약(`references/proceed-gate.md`)은 손대지 않는다 — 새 글은 그 계약을 가리키기만 하고 선택지 글자를 새로 옮겨 적지 않는다(있는 락이 요구하는 글자만 예외).
 - **얹는 규칙의 문면.** 넘김 규칙의 까닭 문장은 빼거나 줄이지 않는다. 「이 글이 grilling 의 글보다 앞선다」 꼴의 덮어쓰기 문장을 넣지 않는다. 질문 수 · 라운드 수의 상한을 글에 두지 않는다(설계 §3).
 - **의도 맞추기 글의 크기.** 본문 500줄 이하. 머리부터 규칙 절의 끝(표지 `<!-- rounds-rules:end -->`)까지 5,000 토큰 이하 — PR 에서 한 번 재서 값과 잰 방법을 싣는다(설계 §2).
 - **셸 블록은 여섯.** 의존 확인 · 커밋 수 측정 · 브랜치 접두 · 웹 스위치 · 기록 파일 경로 · 넘기기 전 커밋. 더 두려면 이유를 설계 §8 의 표 꼴로 PR 본문에 적는다(AC7).
@@ -108,6 +109,7 @@ git commit -m "docs(spec): 의도 맞추기 설계문서에 리뷰 참고 아홉
 - [ ] **Step 1: PR 397 의 상태를 본다.**
 
 Run: `gh pr view 397 --json state,mergedAt,title`
+(2026-12-09 실행 기록: OPEN 이었고 사용자가 진행을 골랐다. 뒤에 설계 결정 기록 B8 로 다시 확인하지 않기로 했다 — PR 본문에 적는다.)
 Expected: `"state":"MERGED"` 면 Step 2 로. 아니면 멈추고 사용자에게 「이슈 337 후속 글 수리(PR 397)가 아직 main 에 들어오지 않았다」 를 알리고 기다릴지 묻는다. 기다리지 않기로 하면 그 결정을 PR 본문에 적을 메모로 `scope.txt` 첫 줄에 남긴다.
 
 - [ ] **Step 2: 브랜치를 main 에 맞춘다.** `git fetch origin` 뒤 `git merge origin/main`(이 브랜치의 커밋은 문서뿐이다). 충돌이 나면 멈추고 보고한다.
@@ -435,7 +437,7 @@ git commit -m "fix(spec-distill): 기록으로 시작한 brief 의 팀 사본에
 | `SKILL.md` 진입 단계 4 앞 | 「풀린 입력」 이 기록이면 `Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/record-input.md` | `references/record-input.md` |
 | `SKILL.md` `## coverage-mapper dispatch` | 기록일 때 `seed` 칸에 기록 전문 · `reverify` 칸에 넘김과 메모 두 절. 설명 문장은 설계 §6 의 6 그대로. 검증 의무가 걸리는 자리 | `기록 전문` · `모델이 조사로 넘긴 결정과 추론 · 미확인으로 적은 항목` |
 | `state-file.md` 진입 판결 표 · 「처음 만들 때」 · 「원자료 — 판결 뒤」 | `NEW-RECORD` 행(첫 라운드 전에 만든다 · 주제는 판결의 것 · 머리 셋째 줄 `intent_record: <작업 트리 루트 기준 기록 상대경로>` · `seed:` 는 `없음`). `NEW` 인데 기록을 경로로 받은 행(주제를 정한 직후 같은 칸을 적는다). 「원자료」 표에 「기록 — 아무것도 하지 않는다. 첫 입력이 곧 원자료다」 | `context-state: NEW-RECORD` · `intent_record:` |
-| `finishing.md` Step A 3 의 `raw-source: NO-FRAMING` 갈래 | 상태 파일에 기록 칸이 있으면 손으로 옮기지 않고 `python3 "$SD/scripts/record_source.py" place --interview "<payload 경로>"` 를 같은 꼴의 펜스로 돌린다. 마지막 줄 넷의 동작 — `PLACED`(그 항목과 읽는 법 줄에 손대지 않는다) · `NONE`(「풀린 입력」 규칙 그대로) · `UNLOADABLE`(그 줄을 그대로 보이고 끝맺음을 멈춘다. 걸린 줄이 모델의 글이면 기록 파일의 그 줄을 같은 뜻으로 고쳐 다시 돌린다. 사용자의 글자면 고치지 않고 사용자에게 보인다) · `[record_source]`(그 줄을 보이고 멈춘다) | `record_source.py" place` · `record-source: UNLOADABLE` |
+| `finishing.md` Step A 3 의 `raw-source: NO-FRAMING` 갈래 | 상태 파일에 기록 칸이 있으면 손으로 옮기지 않고 `python3 "$SD/scripts/record_source.py" place --interview "<payload 경로>"` 를 같은 꼴의 펜스로 돌린다. 마지막 줄 넷의 동작 — `PLACED`(그 항목과 읽는 법 줄에 손대지 않는다) · `NONE`(「풀린 입력」 규칙 그대로) · `UNLOADABLE`(걸린 줄과 사유를 빠뜨리지 않고 사용자에게 알리고 끝맺음을 멈춘다. 걸린 줄이 모델의 글이면 기록 파일의 그 줄을 같은 뜻으로 고쳐 다시 돌린다. 사용자의 글자면 고치지 않고 사용자에게 알린다) · `[record_source]`(그 사유를 알리고 멈춘다) | `record_source.py" place` · `record-source: UNLOADABLE` |
 | `agents/coverage-mapper.md` 입력 목록 | `seed` · `reverify` 두 칸 설명에 기록일 때 실리는 것 한 줄씩 | `의도 맞추기 기록` |
 | 프로필 둘의 「첫 칸을 읽는 법」 문단 | 있는 문장은 그대로 두고 뒤에 한 문장을 더한다 — 첫 칸 위에 「첫 칸 읽는 법」 줄이 있으면 그 칸은 의도 맞추기 기록 전문이고, 원문 절과 라운드마다의 받은 답 블록만 사용자의 말이다. 추천 수락은 사용자가 고른 모델 문장이다 | 두 파일 각각에 `받은 답 블록만 사용자의 말` |
 | `team-files.md` 원자료 사본 절 | 같은 뜻 한 줄 + 「기록으로 시작한 brief 에서는 framing 을 덧붙이라는 알림이 나오지 않는다」 | `받은 답 블록만 사용자의 말` |
@@ -525,12 +527,12 @@ Expected: `100755` 로 시작한다.
 ## 걸음 5 — 끝                 ← <!-- record-commit:begin --> 블록 <!-- record-commit:end -->
 ```
 
-- 규칙 절에 모으는 문장: 설계 §3 의 넷(넘기는 결정과 까닭 문장 · 내줌과 근거 · 지금 필요한 것만 · 사실은 묻지 않는다) · 「질문은 번호 매긴 글로 묻고 답도 글로 받는다 — 질문 라운드에는 질문 창을 쓰지 않는다」 · 「답을 받을 때마다 그 라운드의 문답을 기록에 덧붙인다」 · 「의도 맞추기는 끝 질문에서 끝난다. 다음 할 일을 정하거나, 기록 밖의 파일이나 메모를 쓰거나, 구현을 시작하지 않는다」.
+- 규칙 절에 모으는 문장: 설계 §3 의 넷(넘기는 결정과 까닭 문장 · 추천마다 그 답이 내주는 것과 근거 갈래 하나를 밝힌다 — 화면에 쓸 라벨은 정하지 않는다 · 지금 필요한 것만 · 사실은 묻지 않는다) · 「질문은 번호 매긴 글로 묻고 답도 글로 받는다 — 질문 라운드에는 질문 창을 쓰지 않는다」 · 「답을 받을 때마다 그 라운드의 문답을 기록에 덧붙인다」 · 「의도 맞추기는 끝 질문에서 끝난다. 다음 할 일을 정하거나, 기록 밖의 파일이나 메모를 쓰거나, 구현을 시작하지 않는다」.
 - 걸음 1 의 문면: 쓸 수 있는 skill 목록에 `mattpocock-skills:grilling` 이 없으면 `/plugin install mattpocock-skills@claude-plugins-official` 을 안내하고 멈춘다.
-- 걸음 2 의 문면: 설계 §4 그대로 — 표지 `type: intent-record` · 절 넷과 그 순서 · `받은 답` 블록 · 답 줄의 표시 넷 · 펜스 길이 · 비밀값 가림과 `비밀값으로 보여 가린 곳 <N>개 — <라벨들>` · 이름 조회 줄에 URL 없음.
+- 걸음 2 의 문면: 설계 §4 그대로 — 표지 `type: intent-record` · 절 넷과 그 순서 · `받은 답` 블록 · 답 줄의 표시 넷 · 펜스 길이 · 비밀값 가림(가린 곳이 있으면 다음 글에서 몇 곳을 어떤 라벨로 가렸는지 알린다 — 고정 문구는 두지 않는다) · 이름 조회 줄에 URL 없음.
 - 걸음 3 의 문면: 설계 §2 의 3 그대로 — 읽어서 알 수 있는 사실은 묻지 않는다 · 찾지 못한 사실은 메모에 「확인 못 함」 · 웹은 레포로 설명이 안 되는 이름을 확인할 때만(끄기 변수를 조회 직전에 본다).
 - 걸음 4 의 문면: 「Skill 도구로 `mattpocock-skills:grilling` 을 부르고 그 글대로 질문 라운드를 돈다. 위 규칙 절을 더한다.」
-- 걸음 5 의 문면: 설계 §5 그대로. 끝 질문은 `references/proceed-gate.md` 의 이어 가는 게이트이고 선택지 글자는 `scope.txt` 에 옮겨 둔 것을 쓴다. 둘째 질문으로 다른 단계를 고르면 넘기는 글에 기록 경로와 `record_source.READ_NOTE` 와 같은 뜻의 읽는 법 문장을 내용으로 싣는다.
+- 걸음 5 의 문면: 설계 §5 그대로. 끝 질문은 `references/proceed-gate.md` 의 이어 가는 게이트다 — 새 글은 그 파일을 읽고 따르라고만 하고 선택지 글자를 옮겨 적지 않는다. 그 계약을 쓰는 글을 보는 있는 락(`test_proceed_gate_adopters.sh` 등 — `scope.txt` 목록 2)이 글자를 요구하면 main 의 의도 맞추기 글이 지금 싣고 있는 그 글자만 그대로 둔다. 둘째 질문으로 다른 단계를 고르면 넘기는 글에 기록 경로와 `record_source.READ_NOTE` 와 같은 뜻의 읽는 법 문장을 내용으로 싣는다.
 - 블록의 계약:
   - `record-path` — 입력 `TOPIC_ARG`. 마지막 줄 `record-path: <절대경로>`(의도 폴더 안 `<오늘>-<주제>-intent.md`) · 0. 그 파일이 이미 있으면 `record-path: EXISTS <절대경로>` · 3(덮어쓰지 않는다 — 글은 「주제 뒤에 `-2` 를 붙여 다시 돌린다」 를 말한다). 주제가 소문자 · 숫자 · `-` 밖의 글자를 가지면 0 이 아닌 코드로 멈춘다. main 의 경로 도출 블록에서 seed 기록을 찾는 줄을 걷은 것이다.
   - `record-commit` — 입력 `RECORD`. main 의 「handoff 직전 커밋」 블록에서 대상을 그 파일 하나로 줄인 것이다(경로 확인 · 워크트리가 아닐 때의 갈래는 그대로). 커밋 메시지 `docs(intent): <주제> 의도 맞추기 기록`. 마지막 줄 `record-commit: COMMITTED <짧은 해시>` 또는 main 블록이 쓰던 「커밋하지 않음」 줄.
@@ -546,11 +548,12 @@ rules() { awk '/^## 질문 라운드와 끝/{f=1} f; /<!-- rounds-rules:end -->/
 has 'mattpocock-skills:grilling' "grilling 을 온전한 이름으로 부른다"
 has '/plugin install mattpocock-skills@claude-plugins-official' "없으면 설치 방법을 안내한다"
 awk '/^## 걸음 1/{a=NR} /^## 워크트리/{b=NR} END{exit !(a && b && a<b)}' "$S" && ok "grilling 확인이 워크트리 절보다 앞이다" || no "grilling 확인이 워크트리 절 뒤에 있다"
-for w in '뒤 단계로 넘김:' '조사가 드는 길을 피하라는 뜻이 아니다' '추천의 근거가 아니다' '내줌:' '근거:' '모델 짐작' \
+for w in '뒤 단계로 넘김:' '조사가 드는 길을 피하라는 뜻이 아니다' '추천의 근거가 아니다' '내주는 것' '모델 짐작' \
          '지금 답을 받아야 다음 결정이 열리는 것만' '질문 창을 쓰지 않는다' '답을 받을 때마다' '끝 질문에서 끝난다'; do
   rules | grep -qF -- "$w" && ok "규칙 절: ${w}" || no "규칙 절에 없다: ${w}"
 done
-for w in 'type: intent-record' '받은 답:' '[추천 수락 · 직접 말함]' '[답 없음]' '글자 그대로' '비밀값으로 보여 가린 곳'; do has "$w" "기록: ${w}"; done
+# 기록 파일의 꼴 — 받는 쪽이 글자로 읽는 데이터다
+for w in 'type: intent-record' '받은 답:' '[추천 수락 · 직접 말함]' '[답 없음]' '글자 그대로' '<REDACTED'; do has "$w" "기록: ${w}"; done
 has '/spec-distill:context-build @' "끝: 같은 턴에 컨텍스트 쌓기를 부른다"
 has '추천 수락은 사용자가 고른 모델 문장이다' "끝: 다른 단계에 읽는 법을 내용으로 싣는다"
 assert_eq "$(grep -c '^```bash$' "$S")" "6" "셸 블록이 여섯이다"
