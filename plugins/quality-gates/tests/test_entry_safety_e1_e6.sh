@@ -16,7 +16,7 @@ export PYTHONDONTWRITEBYTECODE=1
 unset CLAUDE_CODE_SESSION_ID DEVBREW_QUALITY_GATES_DISABLE DEVBREW_SKIP_HOOKS \
       DEVBREW_QUALITY_GATES_TTL_HOURS DEVBREW_QUALITY_GATES_GC_VERBOSE
 
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 [ -n "$TMP" ] && [ -d "$TMP" ] || { echo "mktemp -d 실패 — 아무것도 재지 않았다"; exit 1; }
 trap 'rm -rf "$TMP"' EXIT
 # setup 은 git 리포 안이면 최상위로 옮겨 일한다 — mktemp 가 어떤 리포 안이면 fixture 가 그 리포에 쓴다.

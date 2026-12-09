@@ -142,7 +142,7 @@ RMF="$(printf '%s\n' "$FV" | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{if(b ~ /
 if [ -z "$SEF" ] || ! printf '%s\n' "$SEF" | grep -q -- '--reason scope-empty'; then
   no "Final verdict 에 --reason scope-empty 를 부르는 표지 펜스가 없다"
 else
-  SET="$(mktemp -d)"
+  SET="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
   git -C "$SET" init -q -b trunk \
     && git -C "$SET" -c commit.gpgsign=false -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
   mkdir -p "$SET/.claude/quality-gates/scopeempty01"

@@ -131,7 +131,7 @@ print("yes" if nxt.startswith("     - 그 `[raw_source]` 줄이 framing 기록�
 PY
 }
 assert_eq "$(w9_under_stop "$ROOT/$FIN")" "yes" "나갈 길: 구조 사유 불릿이 멈춤 불릿 바로 아래 하위 불릿이다"
-FM_TMP="$(mktemp)"; [ -n "$FM_TMP" ] || { no "mktemp 실패"; finish; exit 1; }
+FM_TMP="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$FM_TMP" ] || { no "mktemp 실패"; finish; exit 1; }
 for kind in after-stop after-sub-blank; do
   if mutate_fin "$kind" "$FM_TMP"; then
     assert_eq "$(last_bullet "$FM_TMP")" "   - 덧붙인 불릿" "나갈 길(양성 대조 ${kind}): 멈춤 불릿 뒤에 같은 들여쓰기 불릿을 더하면 그 불릿이 마지막으로 잡힌다"

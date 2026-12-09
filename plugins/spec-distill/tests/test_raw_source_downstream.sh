@@ -22,7 +22,7 @@ SD="$ROOT/plugins/spec-distill"
 RW="$SD/scripts/roadmap_write.py"
 RS="$SD/scripts/raw_source.py"
 FX="$SD/tests/raw_source_fixture.py"
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
 RD="docs/superpowers/roadmaps/"

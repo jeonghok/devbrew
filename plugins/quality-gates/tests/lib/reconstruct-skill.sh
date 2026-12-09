@@ -34,7 +34,7 @@ reconstruct_skill_md() {   # $1 = SKILL.md 절대경로
   local skill="$1"
   local skill_dir out
   skill_dir="$(dirname "$skill")"
-  out="$(mktemp -t reconstructed-skill-XXXXXX)" || return 1
+  out="$(mktemp "${TMPDIR:-/tmp}/reconstructed-skill.XXXXXX")" || return 1
   if awk -v skill_dir="$skill_dir" '
     BEGIN { in_ptr = 0; spliced = 0; e2e_spliced = 0; fence = ""; skip_close = 0
             e2e_read = "Read ${CLAUDE_PLUGIN_ROOT}/references/e2e.md" }
