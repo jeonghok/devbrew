@@ -24,16 +24,26 @@
 #   review-i<N>.doc-paths  doc_paths.py select 출력(어느 경로를 왜 뺐고 남겼는지) — 폴더 이름이라 빼지 않은 경로는
 #                          reviewed<TAB><경로> 줄, excluded: 는 뺀 뒤 수
 #   review-i<N>.self-state 건너뛴 untracked qg 상태 경로(한 줄에 하나, 없으면 빈 파일)
+#   review-i<N>.gen-files  생성 파일 판정(gen_files.py) — 첫 세 줄은 stdout 의 generated_* 세 줄과 같고, 그 뒤에
+#                          exclude<TAB><경로><TAB><name|base-attr><TAB><더한 줄><TAB><뺀 줄> ·
+#                          flag<TAB><경로><TAB><new-file|local-attr|change-attr> ·
+#                          kept<TAB><경로><TAB><repo-attr|change-attr|only-generated> 줄(판정 차례, 경로는 esc_name)
+#   review-i<N>.gen.diff   생성 파일로 뺀 경로의 diff 조각만(뺀 것이 없으면 빈 파일)
 #
-# stdout 11줄: mode · base · head · degraded · degraded_reason · files · filtered_files · excluded ·
-# kept_model · doc_paths_source · self_state. session · branch · paths 의 기준선이 degraded 면 다섯 파일을
-# 비워 두고 degraded: yes · degraded_reason: <resolve-baseline.sh 의 사유> · files: - · self_state: - 로 rc 0
+# stdout 14줄: mode · base · head · degraded · degraded_reason · files · filtered_files · excluded ·
+# kept_model · doc_paths_source · self_state · generated_excluded · generated_flagged · generated_kept.
+# session · branch · paths 의 기준선이 degraded 면 일곱 파일을
+# 비워 두고 degraded: yes · degraded_reason: <resolve-baseline.sh 의 사유> · files: - · self_state: - ·
+# generated_* 셋 - 로 rc 0
 # (사유가 no-default-branch 면 stderr 에 고치는 법 한 줄). 그 밖에는 degraded_reason: - 다. 리뷰하지 못한 항목(중첩 레포 · 선언되지 않은
 # gitlink · 이전 qg 실행이 남긴 worktree · 이름 대조에서 제외도 리뷰도 되지 않은 바뀐 경로 · git 이 바이너리로 보아
-# 「Binary files … differ」 한 줄로만 diff 에 든 경로)이 있으면 다섯
+# 「Binary files … differ」 한 줄로만 diff 에 든 경로)이 있으면 일곱
 # 파일은 그대로 쓰고 degraded: yes(files 등은 수 그대로)로 rc 0 — 기준선 degraded 와는
 # files 가 수인지로 갈린다. git 실패 rc 4, 사용 오류 rc 2.
 # 다른 바뀐 경로의 폴더 이름(x 와 x/…)인 문서 경로는 빼지 않고 리뷰한다(stderr 한 줄 · excluded 에 세지 않는다).
+# 생성 파일(gen_files.py 가 판정)로 뺀 경로는 문서 경로와 따로 센다 — excluded: 는 문서 경로 수 그대로이고
+# filtered_files: 는 두 제외를 모두 뺀 뒤의 수다. 생성 파일로 뺄 경로가 다른 바뀐 경로의 폴더 이름이면 빼지 않고
+# 리뷰한다(stderr 한 줄). 속성 읽기 · 판정이 실패하면 rc 4.
 #
 # qg 자기 산출물(이 실행의 --dir 바로 아래에서 아래 「qg 산출물 문법」 하나에 맞는 경로와 이 리포에
 # 등록된 이 세션의 qg 일회용 worktree)은 session · paths 의 untracked 목록에서만 건너뛰고(이 실행의 앞 단계 산출물이
@@ -117,8 +127,10 @@ OUT_FULL="$DIR/review-i$ITER.full.diff"
 OUT_DIFF="$DIR/review-i$ITER.diff"
 OUT_DOC="$DIR/review-i$ITER.doc-paths"
 OUT_SELF="$DIR/review-i$ITER.self-state"
+OUT_GEN="$DIR/review-i$ITER.gen-files"
+OUT_GDIFF="$DIR/review-i$ITER.gen.diff"
 # 앞 실행의 결과가 이번 실패 뒤에 남아 읽히지 않게 먼저 지운다.
-rm -f -- "$OUT_NAMES" "$OUT_FULL" "$OUT_DIFF" "$OUT_DOC" "$OUT_SELF" \
+rm -f -- "$OUT_NAMES" "$OUT_FULL" "$OUT_DIFF" "$OUT_DOC" "$OUT_SELF" "$OUT_GEN" "$OUT_GDIFF" \
   || die "앞 실행의 출력 파일을 지우지 못했다: $DIR"
 T="$(mktemp -d "$DIR/.review-diff.XXXXXX")" || die "임시 폴더를 만들지 못했다: $DIR"
 
@@ -138,18 +150,21 @@ GITD=(git -c core.quotePath=false diff --no-color --no-ext-diff --no-textconv --
 GITD_NOINDEX=(git -c core.quotePath=false diff --no-index --no-color --no-ext-diff --no-textconv
               --src-prefix=a/ --dst-prefix=b/)
 
-publish() {   # 임시 파일 다섯을 제자리로
+publish() {   # 임시 파일 일곱을 제자리로
   mv -f -- "$T/names" "$OUT_NAMES" \
     && mv -f -- "$T/full.diff" "$OUT_FULL" \
     && mv -f -- "$T/doc-paths" "$OUT_DOC" \
     && mv -f -- "$T/self-state" "$OUT_SELF" \
+    && mv -f -- "$T/gen-files" "$OUT_GEN" \
+    && mv -f -- "$T/gen.diff" "$OUT_GDIFF" \
     && mv -f -- "$T/diff" "$OUT_DIFF" \
     || gitfail "결과 파일을 옮기지 못했다: $DIR"
 }
 
 emit() {   # <base> <head> <degraded> <degraded_reason> <files> <filtered> <excluded> <kept> <source> <self_state>
-  printf 'mode: %s\nbase: %s\nhead: %s\ndegraded: %s\ndegraded_reason: %s\nfiles: %s\nfiltered_files: %s\nexcluded: %s\nkept_model: %s\ndoc_paths_source: %s\nself_state: %s\n' \
-    "$MODE" "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" "${10}"
+          # <generated_excluded> <generated_flagged> <generated_kept>
+  printf 'mode: %s\nbase: %s\nhead: %s\ndegraded: %s\ndegraded_reason: %s\nfiles: %s\nfiltered_files: %s\nexcluded: %s\nkept_model: %s\ndoc_paths_source: %s\nself_state: %s\ngenerated_excluded: %s\ngenerated_flagged: %s\ngenerated_kept: %s\n' \
+    "$MODE" "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" "${10}" "${11}" "${12}" "${13}"
 }
 
 scope_val() {   # <key> — 범위 파일에서 그 키의 첫 값
@@ -176,6 +191,7 @@ case "$MODE" in
       [ "$why" = no-default-branch ] \
         && echo "review-diff: 기본 브랜치를 찾지 못해 리뷰 범위를 정하지 못했다 — git remote set-head origin --auto 로 고친다" >&2
       : > "$T/names"; : > "$T/full.diff"; : > "$T/doc-paths"; : > "$T/self-state"; : > "$T/diff"
+      : > "$T/gen-files"; : > "$T/gen.diff"
       publish
       if [ "$MODE" = branch ]; then
         h="$(git rev-parse --verify --quiet HEAD 2>/dev/null)" || h="-"
@@ -183,7 +199,7 @@ case "$MODE" in
       else
         h=worktree
       fi
-      emit - "$h" yes "$why" - - - - - -
+      emit - "$h" yes "$why" - - - - - - - - -
       exit 0
     fi
     BASE="$mb"
@@ -235,12 +251,12 @@ QG_NAMES="$QG_NAMES"'|findings-pre-merge\.yaml'
 QG_NAMES="$QG_NAMES"'|suite-lock-path\.txt|suite-overlap\.txt'
 QG_NAMES="$QG_NAMES"'|e2e-record\.md|e2e-flip\.md|e2e-evidence\.tsv|e2e-cmd\.txt|e2e-gate\.txt'
 QG_NAMES="$QG_NAMES"'|e2e-before\.txt|e2e-after\.txt|e2e-app\.pgid|e2e-app\.log'
-QG_NAMES="$QG_NAMES"'|review-i[1-9][0-9]*\.(names|full\.diff|diff|doc-paths|self-state)'
+QG_NAMES="$QG_NAMES"'|review-i[1-9][0-9]*\.(names|full\.diff|diff|doc-paths|self-state|gen-files|gen\.diff)'
 QG_NAMES="$QG_NAMES"'|review-i[1-9][0-9]*-slot-(security|recritic|ext-[a-z0-9-]+)-b[1-9][0-9]*-t[1-9]-(intent|diff|findings|scope)\.txt'
 QG_NAMES="$QG_NAMES"'|artifact-critique/(merged-t[0-9]+-r[0-9]+(\.yaml|-slot\.txt)|adversarial-t[0-9]+-r[0-9]+\.txt)'
 QG_NAMES="$QG_NAMES"'|result\.md\.tmp\.[0-9]+|e2e-(before|after)\.txt\.tmp|\.resolve-range\.[A-Za-z0-9]{6}'
-QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/(tracked|untracked|filtered|raw|gitmodules|all|excl|excl2|prefix|keep|roots|seen|files|missing|untr|ukeep|numstat|bin|nbin|reviewed|mother|mbin)\.z'
-QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/(names|full\.diff|diff|doc-paths|doc-paths\.new|self-state)'
+QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/(tracked|untracked|filtered|raw|gitmodules|all|excl|excl2|prefix|keep|roots|seen|files|missing|untr|ukeep|numstat|bin|nbin|reviewed|mother|mbin|cand|battr|hattr|gdec|gexcl|gjoin|gtrk|guntr|gnum)\.z'
+QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/(names|full\.diff|diff|doc-paths|doc-paths\.new|self-state|gen-files|gen\.diff)'
 QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/link\.(tmp|patch|out)'
 QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/settings(-local)?-(base|head)'
 QG_NAMES_RE="^($QG_NAMES)\$"
@@ -469,6 +485,7 @@ say_binary() {   # <경로> — git 이 바이너리로 보아 「Binary files �
 # NUL 목록 다루기(경로는 바이트 그대로 비교한다).
 #   dirs <all.z> <excl.z>   excl 가운데 all 의 다른 경로의 폴더 이름(x 와 x/…)인 것
 #   minus <a.z> <b.z>…      a 의 순서대로 b 들 어느 것에도 없는 것
+#   both <a.z> <b.z>        a 의 순서대로 b 에도 있는 것
 #   roots <keep.z> <all.z>  keep 가운데 keep 안의 다른 경로가 all 의 폴더 이름으로 덮지 않는 것 — :(literal) x 는
 #                           x/… 도 잡으므로 x 아래 경로를 따로 넘기면 다른 묶음에서 두 번 나온다
 #   docpaths <doc-paths> <drop.z> <수>  doc-paths 를 줄 단위로 옮겨 쓰며 drop 의 exclude<TAB> 줄을 reviewed<TAB> 로,
@@ -533,6 +550,11 @@ elif op == "minus":
     for x in rd(sys.argv[2]):
         if x not in skip:
             out.write(x + b"\0")
+elif op == "both":
+    have = set(rd(sys.argv[3]))
+    for x in rd(sys.argv[2]):
+        if x in have:
+            out.write(x + b"\0")
 else:
     sys.exit(2)
 '
@@ -570,7 +592,102 @@ if [ "${#DROP[@]}" -gt 0 ]; then
   nul_list docpaths "$T/doc-paths" "$T/prefix.z" "$excluded" > "$T/doc-paths.new" \
     && mv -f -- "$T/doc-paths.new" "$T/doc-paths" || gitfail "문서 경로 결정을 고쳐 쓰지 못했다"
 fi
-nul_list minus "$T/tracked.z" "$T/excl.z" > "$T/keep.z" || gitfail "남길 경로를 가리지 못했다"
+
+# 경로를 :(literal) 로 적어 KEEP_BATCH_N 개 · KEEP_BATCH_CHARS 글자씩 KB 에 담아 함수를 부른다.
+each_batch() {   # <목록.z> <함수>
+  local x
+  KB=(); kb_chars=0
+  while IFS= read -r -d '' x; do
+    x=":(literal)$x"
+    if [ "${#KB[@]}" -gt 0 ] \
+       && { [ "${#KB[@]}" -ge "$KEEP_BATCH_N" ] || [ $((kb_chars + ${#x} + 1)) -gt "$KEEP_BATCH_CHARS" ]; }; then
+      "$2"; KB=(); kb_chars=0
+    fi
+    KB+=("$x"); kb_chars=$((kb_chars + ${#x} + 1))
+  done < "$1"
+  [ "${#KB[@]}" -eq 0 ] || "$2"
+}
+
+# ── 생성 파일 판정 ─────────────────────────────────────────────────────────
+# 문서 경로를 뺀(폴더 이름이라 되돌린 뒤의) 바뀐 파일을 gen_files.py 가 판정한다 — 이름 규칙은 그 파일 한 곳에만 있다.
+# 속성은 전역 · 시스템 속성 파일을 끄고 읽는다(변경을 만드는 쪽이 쓸 수 있는 파일의 표시로 빼지 않게). 끌 수 없는
+# .git/info/attributes 는 자리를 넘겨 gen_files.py 가 「리뷰한다」 쪽으로만 따르게 한다. 뺄 경로(gexcl.z)는 문서
+# 경로 제외(excl.z · EXCL · excluded)와 따로 두고 남길 경로 계산에서만 합친다. 실패하면 빼지 않고 넘어가지 않는다.
+put_z "$T/files.z" ${NAMES[@]+"${NAMES[@]}"} ${UNTR[@]+"${UNTR[@]}"} || gitfail "경로 목록을 쓰지 못했다"
+put_z "$T/untr.z" ${UNTR[@]+"${UNTR[@]}"} || gitfail "경로 목록을 쓰지 못했다"
+"${GITD[@]}" --raw -z "${REV[@]}" -- "${PS[@]}" > "$T/raw.z" \
+  || gitfail "git diff --raw 가 실패했다: ${REV[*]}"
+nul_list minus "$T/files.z" "$T/excl.z" > "$T/cand.z" || gitfail "생성 파일 후보를 가리지 못했다"
+read_attrs() {   # [check-attr 인자…] — cand.z 경로의 linguist-generated 값
+  GIT_ATTR_NOSYSTEM=1 git -c core.attributesFile=/dev/null check-attr "$@" -z --stdin linguist-generated < "$T/cand.z"
+}
+read_attrs --source "$BASE" > "$T/battr.z" || gitfail "기준 쪽 속성을 읽지 못했다: $BASE"
+if [ "$WORKTREE" -eq 1 ]; then
+  read_attrs > "$T/hattr.z" || gitfail "작업 트리 쪽 속성을 읽지 못했다"
+else
+  read_attrs --source "$HEAD_LABEL" > "$T/hattr.z" || gitfail "변경 쪽 속성을 읽지 못했다: $HEAD_LABEL"
+fi
+info_attr="$(git rev-parse --git-path info/attributes)" && [ -n "$info_attr" ] \
+  || gitfail "로컬 속성 파일의 자리를 얻지 못했다"
+python3 -X utf8 "$HERE/gen_files.py" decide --paths "$T/cand.z" --all "$T/all.z" --raw "$T/raw.z" \
+  --base-attr "$T/battr.z" --head-attr "$T/hattr.z" --local-attr "$info_attr" --out-excluded "$T/gexcl.z" \
+  > "$T/gdec.z"
+gf_rc=$?
+[ "$gf_rc" -eq 0 ] || gitfail "gen_files.py decide 가 실패했다(rc $gf_rc)"
+
+# 뺄 경로의 diff 조각(gen.diff)과 줄 수(gnum.z) — 추적 경로는 걸러진 diff 와 같은 플래그 · 묶음으로, 추적 안 된
+# 경로는 add_untracked 와 같은 /dev/null 대비로. 줄 수의 경로 칸은 git 의 따옴표 꼴이 아닌 바이트 그대로 적는다.
+gen_batch() {   # KB 묶음 하나(뺄 추적 경로)를 gen.diff · gnum.z 에 덧붙인다
+  "${GITD[@]}" "${REV[@]}" -- "${KB[@]}" >> "$T/gen.diff" \
+    || gitfail "생성 파일의 git diff 가 실패했다: ${REV[*]}"
+  "${GITD[@]}" --numstat -z "${REV[@]}" -- "${KB[@]}" >> "$T/gnum.z" \
+    || gitfail "생성 파일의 git diff --numstat 이 실패했다: ${REV[*]}"
+}
+untr_numstat() {   # <path> — 추적 안 된 파일 하나의 /dev/null 대비 numstat(폴더 링크는 add_dir_link 가 쓴 링크 대상 글자)
+  if [ -L "$1" ] && [ -d "$1" ]; then
+    ( cd "$T" && GIT_CEILING_DIRECTORIES="$DIR" "${GITD_NOINDEX[@]}" --numstat -- /dev/null link.tmp )
+  else
+    "${GITD_NOINDEX[@]}" --numstat -- /dev/null "$1"
+  fi
+}
+: > "$T/gen.diff"; : > "$T/gnum.z"
+nul_list both "$T/gexcl.z" "$T/tracked.z" > "$T/gtrk.z" || gitfail "뺄 추적 경로를 가리지 못했다"
+nul_list both "$T/gexcl.z" "$T/untr.z" > "$T/guntr.z" || gitfail "뺄 추적 안 된 경로를 가리지 못했다"
+each_batch "$T/gtrk.z" gen_batch
+while IFS= read -r -d '' f; do
+  add_untracked "$T/gen.diff" "$f"
+  ns="$(untr_numstat "$f")"
+  rc=$?
+  [ "$rc" -le 1 ] || gitfail "추적 안 된 생성 파일의 numstat 이 실패했다(rc $rc): $(esc_name "$f")"
+  case "$ns" in *"$TAB"*"$TAB"*) ;; *) gitfail "추적 안 된 생성 파일의 numstat 꼴이 예상과 다르다: $(esc_name "$f")" ;; esac
+  na="${ns%%"$TAB"*}"; ns="${ns#*"$TAB"}"; nd="${ns%%"$TAB"*}"
+  printf '%s\t%s\t%s\0' "$na" "$nd" "$f" >> "$T/gnum.z" || gitfail "생성 파일의 줄 수를 쓰지 못했다"
+done < "$T/guntr.z"
+python3 -X utf8 "$HERE/gen_files.py" join --decisions "$T/gdec.z" --numstat "$T/gnum.z" > "$T/gjoin.z"
+gf_rc=$?
+[ "$gf_rc" -eq 0 ] || gitfail "gen_files.py join 이 실패했다(rc $gf_rc)"
+
+# 판정 기록을 줄로 — 경로는 esc_name 으로만 이스케이프한다(줄바꿈 · 탭이 줄을 위조하지 못하게). 남긴 경로와 사유는
+# KEPT_P · KEPT_R 에도 담는다.
+GEN_EX=0; GEN_FL=0; GEN_KE=0; GEN_LINES=(); KEPT_P=(); KEPT_R=()
+while IFS= read -r -d '' gk && IFS= read -r -d '' gp && IFS= read -r -d '' gw \
+      && IFS= read -r -d '' na && IFS= read -r -d '' nd; do
+  case "$gk" in
+    exclude) GEN_EX=$((GEN_EX + 1)); GEN_LINES+=("exclude${TAB}$(esc_name "$gp")${TAB}${gw}${TAB}${na}${TAB}${nd}") ;;
+    flag) GEN_FL=$((GEN_FL + 1)); GEN_LINES+=("flag${TAB}$(esc_name "$gp")${TAB}${gw}") ;;
+    kept) GEN_KE=$((GEN_KE + 1)); GEN_LINES+=("kept${TAB}$(esc_name "$gp")${TAB}${gw}"); KEPT_P+=("$gp"); KEPT_R+=("$gw") ;;
+    dirname)
+      printf 'review-diff: %s 는 다른 바뀐 경로의 폴더 이름이기도 해서 생성 파일로 빼지 않고 리뷰한다\n' \
+        "$(esc_name "$gp")" >&2 ;;
+    *) gitfail "gen_files.py join 의 기록 꼴이 예상과 다르다" ;;
+  esac
+done < "$T/gjoin.z"
+{
+  printf 'generated_excluded: %s\ngenerated_flagged: %s\ngenerated_kept: %s\n' "$GEN_EX" "$GEN_FL" "$GEN_KE"
+  for x in ${GEN_LINES[@]+"${GEN_LINES[@]}"}; do printf '%s\n' "$x"; done
+} > "$T/gen-files" || gitfail "생성 파일 판정을 쓰지 못했다"
+
+nul_list minus "$T/tracked.z" "$T/excl.z" "$T/gexcl.z" > "$T/keep.z" || gitfail "남길 경로를 가리지 못했다"
 nul_list roots "$T/keep.z" "$T/all.z" > "$T/roots.z" || gitfail "남길 경로의 폴더 이름 대조가 실패했다"
 : > "$T/diff"; : > "$T/filtered.z"; : > "$T/numstat.z"; : > "$T/bin.z"; : > "$T/nbin.z"
 diff_batch() {   # KB 묶음 하나를 걸러진 diff 와 이름 목록 · numstat 에 덧붙인다
@@ -591,20 +708,10 @@ is_binary_untracked() {   # <path> — git 이 이 untracked 파일을 바이너
   case "$ns" in "-$TAB-$TAB"*) return 0 ;; esac
   return 1
 }
-KB=(); kb_chars=0
-while IFS= read -r -d '' x; do
-  x=":(literal)$x"
-  if [ "${#KB[@]}" -gt 0 ] \
-     && { [ "${#KB[@]}" -ge "$KEEP_BATCH_N" ] || [ $((kb_chars + ${#x} + 1)) -gt "$KEEP_BATCH_CHARS" ]; }; then
-    diff_batch; KB=(); kb_chars=0
-  fi
-  KB+=("$x"); kb_chars=$((kb_chars + ${#x} + 1))
-done < "$T/roots.z"
-[ "${#KB[@]}" -gt 0 ] && diff_batch
+each_batch "$T/roots.z" diff_batch
 FILTERED=$(tr -cd '\000' < "$T/filtered.z" | wc -c | tr -d ' ')
 cp -- "$T/filtered.z" "$T/seen.z" || gitfail "리뷰한 경로 목록을 쓰지 못했다"
-put_z "$T/untr.z" ${UNTR[@]+"${UNTR[@]}"} || gitfail "경로 목록을 쓰지 못했다"
-nul_list minus "$T/untr.z" "$T/excl.z" > "$T/ukeep.z" || gitfail "남길 untracked 경로를 가리지 못했다"
+nul_list minus "$T/untr.z" "$T/excl.z" "$T/gexcl.z" > "$T/ukeep.z" || gitfail "남길 untracked 경로를 가리지 못했다"
 while IFS= read -r -d '' f; do
   FILTERED=$((FILTERED + 1))
   add_untracked "$T/diff" "$f"
@@ -622,12 +729,11 @@ while IFS= read -r -d '' x; do
 Binary files "*|"Binary files "*) printf '%s\0' "$x" >> "$T/bin.z" || gitfail "바이너리 경로 목록을 쓰지 못했다" ;; esac
 done < "$T/nbin.z"
 
-# 이름 대조 — (tracked + untracked 파일) − 제외 − 리뷰한 경로(걸러진 이름 + 리뷰한 untracked − 바이너리로 본
+# 이름 대조 — (tracked + untracked 파일) − 제외(문서 경로 · 생성 파일) − 리뷰한 경로(걸러진 이름 + 리뷰한 untracked − 바이너리로 본
 # 경로) 가 비어야 한다. 남는 경로마다 크게 알리고 degraded: yes — 바이너리로 본 경로는 say_binary, 그 밖은
 # say_missing. 중첩 레포 · 등록된 qg 트리는 아래에서 따로 알린다.
-put_z "$T/files.z" ${NAMES[@]+"${NAMES[@]}"} ${UNTR[@]+"${UNTR[@]}"} || gitfail "경로 목록을 쓰지 못했다"
 nul_list minus "$T/seen.z" "$T/bin.z" > "$T/reviewed.z" || gitfail "리뷰한 경로를 가리지 못했다"
-nul_list minus "$T/files.z" "$T/excl.z" "$T/reviewed.z" > "$T/missing.z" || gitfail "이름 대조가 실패했다"
+nul_list minus "$T/files.z" "$T/excl.z" "$T/gexcl.z" "$T/reviewed.z" > "$T/missing.z" || gitfail "이름 대조가 실패했다"
 nul_list minus "$T/missing.z" "$T/bin.z" > "$T/mother.z" || gitfail "이름 대조가 실패했다"
 nul_list minus "$T/missing.z" "$T/mother.z" > "$T/mbin.z" || gitfail "이름 대조가 실패했다"
 while IFS= read -r -d '' x; do say_missing "$x"; done < "$T/mother.z"
@@ -639,9 +745,7 @@ for x in ${STALE_WT[@]+"${STALE_WT[@]}"}; do say_stale_wt "$x"; done
 # gitlink — 그 안은 diff 에 없다(커밋 줄 하나뿐). 스테이지 · 커밋한 중첩 레포, 토픽 봉인(git add -A)이 만든
 # gitlink 가 그렇다. 모든 모드에서 기준(merge_base · boundary · start)의 .gitmodules 에 선언되지 않았고 이
 # 범위에서 새로 생기거나 바뀐 gitlink 를 따로 알린다(say_unreviewed_gitlink · degraded: yes). 선언된 하위 모듈의 커밋 변경은
-# 알리지 않는다. 같은 REV · 경로로 세는 --raw 라 session · paths 는 작업 트리 쪽을 본다.
-"${GITD[@]}" --raw -z "${REV[@]}" -- "${PS[@]}" > "$T/raw.z" \
-  || gitfail "git diff --raw 가 실패했다: ${REV[*]}"
+# 알리지 않는다. 같은 REV · 경로로 센 --raw(생성 파일 판정 앞에서 쓴 raw.z)라 session · paths 는 작업 트리 쪽을 본다.
 : > "$T/gitmodules.z"
 if git cat-file -e "$BASE:.gitmodules" 2>/dev/null; then
   # 못 읽으면(모양이 깨진 .gitmodules 등) 선언 없음으로 본다 — 더 많이 알리는 쪽이다.
@@ -660,5 +764,6 @@ done < "$T/raw.z"
 
 publish
 deg_out=no; [ "$UNREVIEWED" -gt 0 ] && deg_out=yes
-emit "$BASE" "$HEAD_LABEL" "$deg_out" - "$FILES" "$FILTERED" "${excluded:--}" "${kept:--}" "${dp_source:--}" "${#SELF[@]}"
+emit "$BASE" "$HEAD_LABEL" "$deg_out" - "$FILES" "$FILTERED" "${excluded:--}" "${kept:--}" "${dp_source:--}" "${#SELF[@]}" \
+  "$GEN_EX" "$GEN_FL" "$GEN_KE"
 exit 0
