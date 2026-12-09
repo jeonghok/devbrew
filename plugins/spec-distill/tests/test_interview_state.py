@@ -293,6 +293,102 @@ class EntryTest(Base):
         rc, out, _ = run("entry", "--arg", str(seed), "--session", SID, cwd=self.tmp)
         self.assertEqual(last(out), "context-state: LEGACY %s" % legacy)
 
+    # ── 의도 맞추기 기록(`type: intent-record`) — seed 와 같은 진입 판정, 칸 이름만 `intent_record:` ──
+    def test_new_record_topic_and_path(self):
+        p = self.put("2026-12-09-doc-search-intent.md", "intent-record", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW-RECORD doc-search-brief "
+                                              "record=docs/superpowers/intent/2026-12-09-doc-search-intent.md"))
+
+    def test_record_outside_intent_folder_is_found_by_its_marker(self):
+        """기록은 폴더가 아니라 머리의 type 으로 알아본다 — seed 도 폴더를 요구하지 않는다(test_new_seed_topic_gets_brief_tail)."""
+        p = self.put("2026-12-09-t-intent.md", "intent-record")   # 옛 의도 폴더
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW-RECORD t-brief "
+                                              "record=docs/superpowers/interview/2026-12-09-t-intent.md"))
+
+    def test_ask_when_unfinished_state_points_at_record(self):
+        p = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        st = self.put("2026-12-09-t-brief-context.state.md", "context-state",
+                      "seed: 없음\nintent_record: docs/superpowers/intent/2026-12-09-t-intent.md\n", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: ASK"))
+        self.assertEqual([l for l in out.splitlines() if l.startswith("candidate: ")], ["candidate: %s" % st])
+
+    def test_state_of_other_record_is_not_a_candidate(self):
+        p = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        self.put("2026-12-09-u-brief-context.state.md", "context-state",
+                 "seed: 없음\nintent_record: docs/superpowers/intent/2026-12-08-u-intent.md\n", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW-RECORD t-brief "
+                                              "record=docs/superpowers/intent/2026-12-09-t-intent.md"))
+        self.assertNotIn("candidate:", out)
+
+    def test_seed_state_with_seed_none_is_not_a_record_candidate(self):
+        p = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        self.put("2026-12-09-t-brief-context.state.md", "context-state", "seed: 없음\n", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW-RECORD t-brief "
+                                              "record=docs/superpowers/intent/2026-12-09-t-intent.md"))
+        self.assertNotIn("candidate:", out)
+
+    def test_finished_state_is_not_a_record_candidate(self):
+        p = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        self.put("2026-12-09-t-brief-context.state.md", "context-state",
+                 "seed: 없음\nintent_record: docs/superpowers/intent/2026-12-09-t-intent.md\n", where=self.new)
+        self.put("2026-12-09-t-brief-context.md", "context-brief", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertTrue(last(out).startswith("context-state: NEW-RECORD t-brief "), out)
+        self.assertNotIn("candidate:", out)
+
+    def test_linked_record_is_rejected(self):
+        real = self._outside() / "2026-12-09-t-intent.md"
+        real.write_text("---\ntype: intent-record\n---\n밖\n", encoding="utf-8")
+        link = self.new / "2026-12-09-t-intent.md"
+        os.symlink(str(real), str(link))
+        rc, out, err = run("entry", "--arg", str(link), "--session", SID, cwd=self.tmp)
+        self.assertEqual(rc, 2)
+        self.assertTrue(last(out).startswith("context-state: REJECT %s (" % link), last(out))
+        self.assertIn("기록 파일이 링크이거나 작업 트리 밖이다", last(out))
+        self.assertNotIn("NEW-RECORD", out)
+        self.assertNotIn("seed 가 링크이거나 작업 트리 밖이다", err)   # seed 문구를 기록에 쓰지 않는다
+
+    def test_record_through_linked_folder_is_rejected(self):
+        """파일이 아니라 폴더가 링크인 경우 — 기록 파일은 보통 파일이어도 링크를 거치면 막는다(작업 트리 안 링크 폴더)."""
+        self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        os.symlink(str(self.new), str(self.tmp / "docs" / "linked-intent"))
+        arg = self.tmp / "docs" / "linked-intent" / "2026-12-09-t-intent.md"
+        rc, out, err = run("entry", "--arg", str(arg), "--session", SID, cwd=self.tmp)
+        self.assertEqual(rc, 2)
+        self.assertTrue(last(out).startswith("context-state: REJECT %s (" % arg), last(out))
+        self.assertIn("기록 파일이 링크이거나 작업 트리 밖이다 — 링크를 거친다", last(out))
+        self.assertNotIn("NEW-RECORD", out)
+        self.assertNotIn("seed 가 링크이거나 작업 트리 밖이다", err)
+
+    def test_record_with_odd_name_is_new(self):
+        p = self.put("notes.md", "intent-record", where=self.new)
+        rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW"))
+        self.assertIn("[spec-distill] 기록 이름에서 주제를 떼지 못했다 — 첫 라운드에서 정한다: %s "
+                      "(record=docs/superpowers/intent/notes.md)" % p, err)
+        self.assertNotIn("Traceback", err)
+
+    def test_seed_entry_is_unchanged(self):
+        """회귀 — 기록 갈래가 seed 를 가로채지 않는다."""
+        p = self.put("2026-12-09-t-intent.md", "intent-seed", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)),
+                         (0, "context-state: NEW-SEED t-brief seed=docs/superpowers/intent/2026-12-09-t-intent.md"))
+
+    def test_state_with_record_key_is_not_a_seed_candidate(self):
+        """회귀 — seed 의 후보 찾기는 `seed:` 칸만 본다. `intent_record:` 가 같은 경로여도 seed 후보가 아니다."""
+        seed = self.put("2026-12-09-t-intent.md", "intent-seed", where=self.new)
+        self.put("2026-12-09-t-brief-context.state.md", "context-state",
+                 "seed: 없음\nintent_record: docs/superpowers/intent/2026-12-09-t-intent.md\n", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(seed), "--session", SID, cwd=self.tmp)
+        self.assertTrue(last(out).startswith("context-state: NEW-SEED t-brief "), out)
+        self.assertNotIn("candidate:", out)
+
 
 class MigrateTest(Base):
     def legacy(self):
