@@ -16,6 +16,7 @@ from typing import Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brief_body  # noqa: E402
 import legacy_names  # noqa: E402
+import record_source  # noqa: E402
 import repo_defaults  # noqa: E402
 import roadmap_render as R  # noqa: E402
 import section6  # noqa: E402
@@ -251,8 +252,20 @@ def wanted_sections(top: Path, brief: Path, framing_audit, W, existing: bytes = 
     return out
 
 
-def framing_notice(existing: bytes, new: bytes) -> list:
-    """이번에 붙인 구간(existing 뒤에 new 가 더한 것) 가운데 표지 NO_FRAMING 이 붙은 것이 있으면 화면에 낼 한 줄, 없으면 []."""
+def _record_started(top: Path, brief_rel: str) -> bool:
+    """brief 의 컨텍스트 쌓기 상태 파일이 온전한 의도 맞추기 기록을 가리키면 참. 기록으로 시작한 brief 에는 framing audit 이 처음부터
+    없다. 기록 칸이 없거나 기록을 읽지 못하면 거짓이다 — 알림을 내는 지금 동작 그대로."""
+    try:
+        return record_source.recorded(top / (brief_rel[:-3] + ".state.md")) is not None
+    except (record_source.RecordRefused, OSError, UnicodeDecodeError):
+        return False
+
+
+def framing_notice(existing: bytes, new: bytes, record_started: bool = False) -> list:
+    """이번에 붙인 구간(existing 뒤에 new 가 더한 것) 가운데 표지 NO_FRAMING 이 붙은 것이 있으면 화면에 낼 한 줄, 없으면 [].
+    record_started 면 framing audit 이 없는 것이 설계라 표지는 그대로 적되 한 줄은 내지 않는다."""
+    if record_started:
+        return []
     before = len(team_files.parse_original(existing)) if existing else 0
     added = team_files.parse_original(new)[before:]
     return [PREFIX + NO_FRAMING_SAID] if any(NO_FRAMING in s.note.split(" · ") for s in added) else []
@@ -359,7 +372,7 @@ def create_files(top: Path, team, rows, idx, title, brief_rel, roadmap_rel, hist
     if absent(team.original):
         data, _notes = team_files.extend_original(b"", wanted_sections(top, brief, None, W))
         once[top / team.original] = data.decode("utf-8")
-        said = framing_notice(b"", data)
+        said = framing_notice(b"", data, _record_started(top, brief_rel))
     for path in rewrite:
         _refuse_links(top, path.relative_to(top).as_posix(), W)
     once.update(seed_common(top, team.roadmaps_dir, W))
@@ -517,7 +530,7 @@ def cmd_original(a, W) -> int:
             print(line)
         return 0
     added = len(team_files.parse_original(new)) - (len(team_files.parse_original(existing)) if existing else 0)
-    said = framing_notice(existing, new)
+    said = framing_notice(existing, new, _record_started(top, W.rel(top, Path(a.brief))))
     shown = []   # 화면 줄은 거래 안에서 계산한다 — 커밋 뒤에는 예외가 날 일을 하지 않는다
     _refuse_links(top, team.path(GITATTRIBUTES_FILE), W)
     txn = W.Txn()
