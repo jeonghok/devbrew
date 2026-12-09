@@ -78,6 +78,22 @@ sid_short_of() {   # <session-id>
   printf '%s\n' "$s"
 }
 
+# 작업 자리 약속(shared/workspace/workspace-convention.md) — 만든 사본의 주인을 레포 설정에 적고, 지우면 그 기록도 지운다.
+# 기록은 덤이다: 실패해도 이 스크립트의 rc · 표준 출력을 바꾸지 않고 경고 한 줄만 표준 오류로 낸다.
+# workspace.py 의 성공 줄(devbrew.worktree.<이름>)은 표준 출력이 만든 경로여야 하므로 버린다.
+ws_record() {   # own|disown <worktree> [own 의 --purpose 글]
+  local verb="$1" wt="$2" purpose="${3:-}" err top
+  local -a args=("$verb" --worktree "$wt")
+  if [[ "$verb" == own ]]; then
+    args+=(--purpose "$purpose")
+  else
+    top=$(git rev-parse --show-toplevel 2>/dev/null) && args+=(--repo "$top")   # 지운 뒤에도 레포를 찾게 레포를 준다
+  fi
+  err=$(python3 -I -X utf8 "$(dirname "${BASH_SOURCE[0]}")/workspace.py" "${args[@]}" 2>&1 >/dev/null) \
+    || echo "qg-worktree: 주인 기록을 $([[ "$verb" == own ]] && echo 남기지 || echo 지우지) 못했다 — 계속한다: $(printf '%s\n' "$err" | head -1)" >&2
+  return 0
+}
+
 # 앞 실행이 남긴 같은 이름의 사본을 치운다. 부모 폴더가 아예 없으면 할 일이 없다. 부모를 끝까지 풀었을 때
 # 기대한 자리가 아니면(링크로 리포 안 다른 곳 · 밖을 가리킨다) 지우지 않고 멈춘다.
 # 링크는 링크만 지운다 · 브랜치를 쥔 등록된 worktree 는 지우지 않고 멈춘다 · 그 밖은 지운다.
@@ -97,6 +113,7 @@ clear_stale_copy() {   # <path> <expected-parent>
     holds_branch "$wt" && die "자기 이름의 사본이 브랜치를 쥐고 있다 — 지우지 않는다: $wt"
     git worktree remove --force --force "$wt" >/dev/null 2>&1 || rm -rf -- "$wt" \
       || die "앞 실행이 남긴 트리를 지우지 못했다: $wt"
+    ws_record disown "$wt"
   fi
   git worktree prune >/dev/null 2>&1 || true
 }
@@ -139,6 +156,7 @@ make_detached_worktree() {   # <sha> <session-id> <prefix> → 워크트리 절�
   clear_stale_copy "$wt" "$parent"
   git worktree add --detach "$wt" "$sha" >/dev/null 2>&1 \
     || die "git worktree add failed (${prefix}: $wt)"
+  ws_record own "$wt" "qg-${prefix}"
   printf '%s\n' "$wt"
 }
 
@@ -244,6 +262,7 @@ case "${1:-}" in
     git worktree remove --force --force "$target_real" 2>/dev/null \
       || rm -rf -- "$target_real" \
       || die "rm -rf fallback also failed: $target"  # fallback when git lost track
+    ws_record disown "$target_real"
     ;;
   own-paths)
     # 이 세션의 등록된 사본의 레포 기준 상대 경로를 한 줄씩 낸다(없으면 빈 출력). 봉인 · 리뷰 범위 · 지문이 쓴다.
