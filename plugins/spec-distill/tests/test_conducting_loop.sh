@@ -50,7 +50,7 @@ MP="$ROOT/plugins/spec-distill/skills/epic-conductor/references/merge-prep.md"
 mp_first() { [ -f "$MP" ] && awk '$0=="## 맡는 일 — 처음"{f=1;next} f&&/^## /{exit} f' "$MP"; }
 once_mp() { assert_eq "$(mp_first | grep -oF -- "$1" | wc -l | tr -d ' ')" "1" "머지 준비 틀 「맡는 일 — 처음」: 「${1}」 정확히 한 번"; }
 for lit in 'merge_check.py run --roadmap {{로드맵}} --branch {{브랜치}} --keep-merged > {{스위트 출력 파일}}' 'ledger review-pack' \
-           '그 자리의 등급(센 — 크기 · 위험에 따라 옮겨도 센 아래로 고르지 않는다)' '「이 PR 이 고침」 · 「뒤 에픽이 고침」' '`## 통합 리뷰 인계`' 'PR 하나에 두 번까지' '3(검사 불가)이면 사유를 그대로 결과 파일 `## 막힘` 에 적고 그 PR 의 머지 준비를 멈춘다'; do once_mp "$lit"; done
+           '그 자리의 등급(센 — 크기 · 위험에 따라 옮겨도 센 아래로 고르지 않는다)' '「이 PR 이 고침」 · 「뒤 에픽이 고침」' '`## 통합 리뷰 인계`' 'PR 하나에 두 번까지' '3(검사 불가)이면 사유를 그대로 결과 파일 `## 막힘` 에 적고 그 PR 의 머지 준비를 멈춘다' '`실패 출력`'; do once_mp "$lit"; done
 for lit in '머지는 사용자가 한다'; do once 5 "$lit"; done
 for lit in 'superpowers:systematic-debugging' 'superpowers:verification-before-completion' 'superpowers:receiving-code-review'; do
   assert_contains "$(step 5)" "$lit" "걸음 5: $lit"

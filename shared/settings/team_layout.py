@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """team_layout.py — team 형식(머리말 `layout: team`)의 이름과 경로가 나오는 한 곳.
 
-표준 라이브러리만 import 한다 — 다른 모듈이 이 모듈을 import 하므로 거꾸로 import 하면 돈다.
+표준 라이브러리와 형제 plugin_tag(없어도 불러진다)만 import 한다 — 다른 모듈이 이 모듈을 import 하므로 거꾸로 import 하면 돈다.
 경로는 상수를 `/` 로 이어 만든다. 읽기만 한다(파일을 쓰지 않는다).
 
 명령줄: team_layout.py check --roadmap <로드맵 파일> [--base <ref>]
@@ -14,6 +14,11 @@ import re
 import sys
 from pathlib import Path
 from typing import NamedTuple, Optional
+
+try:
+    import plugin_tag  # 형제 사본 — 없는 사본에서도 이 모듈은 불러진다(check 의 사유 줄이 이름 자리에 devbrew 를 쓴다)
+except ImportError:
+    plugin_tag = None
 
 LAYOUT_KEY = "layout"
 LAYOUT_TEAM = "team"
@@ -284,7 +289,15 @@ def main(argv=None) -> int:
     # sys.path[0] 은 링크 대상의 폴더(shared/settings)라 플러그인에 남은 team_check 를 못 찾는다 —
     # 실행한 링크의 폴더(풀지 않는다)를 앞에 넣는다.
     sys.path.insert(0, str(Path(sys.argv[0]).absolute().parent))
-    import team_check  # noqa: E402 — 함수 안에서 가져온다(team_check 가 이 모듈을 가져오므로 맨 위에서 하면 import 가 돈다)
+    try:
+        import team_check  # noqa: E402 — 함수 안에서 가져온다(team_check 가 이 모듈을 가져오므로 맨 위에서 하면 import 가 돈다)
+    except ModuleNotFoundError as exc:
+        if exc.name != "team_check":
+            raise
+        # qg 사본에는 team_check 가 없다 — traceback 대신 사유 한 줄.
+        tag = plugin_tag.plugin_name() if plugin_tag is not None else "devbrew"
+        sys.stderr.write("[%s] 이 플러그인에는 check 명령이 없다 — spec-distill 의 scripts/team_layout.py check 로 부른다\n" % tag)
+        return 3
     return team_check.run(argv)
 
 

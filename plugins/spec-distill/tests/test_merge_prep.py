@@ -620,6 +620,17 @@ class CheckTests(CheckRepo):
         self.assertEqual(out.splitlines()[0], "머지 준비 결과 대조: 받음 — %s" % self.result)
         self.assertIn("기준선에도 있는 실패 2개 — 반려 사유가 아니다(사용자에게 따로 보인다): a · b", out.splitlines())
 
+    def test_failed_output_lines_above_the_verdict_are_accepted(self):
+        # merge_check.py 가 실패가 있던 쪽마다 `판정:` 줄 바로 위에 내는 「- 실패 출력 — <쪽>: <경로>」 줄이 있어도 받는다
+        self.write_suite(["- 양쪽 다 있는 실패 1개: a",
+                          "- 실패 출력 — 합친 사본: /w/merge-check/failed-output/run-1-merged.txt",
+                          "- 실패 출력 — 기본 브랜치 사본: /w/merge-check/failed-output/run-1-base.txt"],
+                         "판정: 새 실패 없음", baseline="a")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(out.splitlines()[0], "머지 준비 결과 대조: 받음 — %s" % self.result)
+        self.assertIn("기준선에도 있는 실패 1개 — 반려 사유가 아니다(사용자에게 따로 보인다): a", out.splitlines())
+
     def test_new_failure_in_verdict_is_refused(self):
         verdict = "판정: 새 실패 1개 — 고치거나 이유를 적는다"
         self.write_suite(["- 이 브랜치에만 있는 실패 1개: c"], verdict)
