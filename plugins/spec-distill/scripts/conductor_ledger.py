@@ -278,11 +278,11 @@ def unreachable_head_lines(path: Path) -> list:
 REVIEW_PACK_DIR = "review"
 FILES_DIR = "files"                      # 기계 상태 자원 폴더 — <기계 상태 폴더>/files/<종류>/<이름>
 FILE_KINDS = ("tmp", "relay", "report")  # agent 몫 임시 폴더 · 옮김 기록 · 하위 보고
-def disposable_kind(root, roadmap: str, path: Path):
+def disposable_kind(root, roadmap: str, path: Path, follow: bool = True):
     """지휘자가 직접 만든 일회용만 「merge」(스위트 대조 사본) · 「pack」(리뷰 묶음) · 「file」(자원 폴더의 바로 아래
-    항목 — `resource-dir` 이 만든 것) — 그 밖은 None."""
+    항목 — `resource-dir` 이 만든 것) — 그 밖은 None. follow=False 면 마지막 이름의 링크를 따라가지 않고 링크 자리로 판정한다."""
     mdir = mpath(root, roadmap).parent.resolve()
-    rp = path.resolve()
+    rp = path.resolve() if follow else path.parent.resolve() / path.name
     if (rp.parent.parent == mdir / repo_defaults.MERGE_CHECK_DIR and rp.parent.name.startswith("run-")
             and rp.name in ("base", "merged")):
         return "merge"
@@ -1113,24 +1113,20 @@ def _report_done(root, a, done: list, outer: Path) -> None:
                lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
 
 
-def c_cleanup(root, a) -> int:
-    a.session = session_or_fail(a.session)
-    path = Path(a.path)
-    owner = cs.holder(mpath(root, a.roadmap).parent)
-    if owner != a.session:
-        raise Fail(5, "읽기 전용 — 표지를 쥔 세션: %s" % (owner or "없음(먼저 claim)"))
+def _cleanup_one(root, a, path: Path) -> Tuple[str, str]:
+    """일회용 하나(대조 사본 · 리뷰 묶음 · 자원 폴더 항목)를 지운다 — (「지움」 · 「건너뜀」(스위트 잠금 중) · 「못 지움」, 까닭).
+    자원 줄은 건드리지 않는다 — 부르는 쪽이 「지움」 인 것만 뺀다. 이미 없는 경로는 지운 것으로 센다."""
     if path.is_symlink():
-        raise Fail(3, "심볼릭 링크는 지우지 않는다: %s" % path)
+        return "못 지움", "심볼릭 링크는 지우지 않는다"
     kind = disposable_kind(root, a.roadmap, path)
-    done: list = []
     if kind == "merge":
         pid = _live_lock(root, a.roadmap)
         if pid:
-            raise Fail(3, "공유 스위트 잠금을 누가 쥐고 있다(주인 %s) — 스위트가 끝난 뒤 지운다: %s" % (pid, path))
+            return "건너뜀", "공유 스위트 잠금을 누가 쥐고 있다(주인 %s) — 스위트가 끝난 뒤 지운다" % pid
         if path.exists():
             rc, _o, err = git(root, "worktree", "remove", "--force", str(path))
             if rc:
-                raise Fail(3, "스위트 대조 사본을 지우지 못했다: %s" % err)
+                return "못 지움", "스위트 대조 사본을 지우지 못했다: %s" % err
         run = path.resolve().parent   # 실행 폴더(run-<ts>) — 남은 사본이 없으면 임시 폴더 · 결과와 함께 지운다
         if run.is_dir() and not any((run / n).exists() for n in ("base", "merged")):
             try:
@@ -1143,7 +1139,7 @@ def c_cleanup(root, a) -> int:
             try:
                 shutil.rmtree(str(path))
             except OSError as exc:
-                raise Fail(3, "리뷰 묶음을 지우지 못했다: %s" % exc)
+                return "못 지움", "리뷰 묶음을 지우지 못했다: %s" % exc
     elif kind == "file":
         if path.exists():
             try:
@@ -1152,19 +1148,75 @@ def c_cleanup(root, a) -> int:
                 else:
                     os.unlink(str(path))
             except OSError as exc:
-                raise Fail(3, "자원 폴더의 항목을 지우지 못했다: %s" % exc)
+                return "못 지움", "자원 폴더의 항목을 지우지 못했다: %s" % exc
     else:
+        return "못 지움", "일회용이 아니다"
+    if path.exists():
+        return "못 지움", "지웠는데 아직 남아 있다 — 자원 줄을 그대로 둔다"
+    return "지움", ""
+
+
+def _drop_resource_rows(root, a, gone: set) -> None:
+    update(root, a.roadmap, a.session,
+           lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
+
+
+def c_cleanup_epic(root, a) -> int:
+    """그 에픽 몫 일회용을 한 번에 지운다. 대상은 줄마다 따로 정한다 — 막힌 대상이 다른 대상을 막지 않는다."""
+    rows = load(root, a.roadmap)
+    live = {r["이름"] for r in rows["살아 있는 agent"] if r["에픽"] == a.epic}
+    n = {"지움": 0, "건너뜀": 0, "못 지움": 0}
+    gone: set = set()
+    for r in rows["자원"]:
+        if r["에픽"] != a.epic:
+            continue
+        path = Path(r["경로"])
+        kind = disposable_kind(root, a.roadmap, path, follow=False)   # 링크는 가리키는 곳이 아니라 그 자리로 판정한다
+        if not (kind in ("merge", "pack") or (kind == "file" and path.parent.resolve().name == "tmp")):
+            continue
+        if kind == "file" and path.name in live:
+            status, why = "건너뜀", "아직 도는 agent 의 폴더"
+        else:
+            status, why = _cleanup_one(root, a, path)
+        n[status] += 1
+        if status == "지움":
+            gone.add(path.resolve())
+            print("지움 — %s" % path)
+        else:
+            print("%s — %s: %s" % (status, why, path))
+    try:
+        if gone:
+            _drop_resource_rows(root, a, gone)
+    finally:
+        print("정리 — 지움 %d · 건너뜀 %d · 못 지움 %d" % (n["지움"], n["건너뜀"], n["못 지움"]))
+    return 3 if n["못 지움"] else 1 if n["건너뜀"] else 0
+
+
+def c_cleanup(root, a) -> int:
+    a.session = session_or_fail(a.session)
+    owner = cs.holder(mpath(root, a.roadmap).parent)
+    if owner != a.session:
+        raise Fail(5, "읽기 전용 — 표지를 쥔 세션: %s" % (owner or "없음(먼저 claim)"))
+    if a.epic:
+        return c_cleanup_epic(root, a)
+    path = Path(a.path)
+    if path.is_symlink():
+        raise Fail(3, "심볼릭 링크는 지우지 않는다: %s" % path)
+    if disposable_kind(root, a.roadmap, path) is None:
+        done: list = []
         try:
             ok = _remove_user_worktree(root, path, a.unlock, done)
         finally:
             _report_done(root, a, done, path)
         if not ok:
             return 1
-    if path.exists():
-        raise Fail(3, "지웠는데 아직 남아 있다 — 자원 줄을 그대로 둔다: %s" % path)
-    gone = {path.resolve()}
-    update(root, a.roadmap, a.session,
-           lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
+        if path.exists():
+            raise Fail(3, "지웠는데 아직 남아 있다 — 자원 줄을 그대로 둔다: %s" % path)
+    else:
+        status, why = _cleanup_one(root, a, path)
+        if status != "지움":
+            raise Fail(3, "%s: %s" % (why, path))
+    _drop_resource_rows(root, a, {path.resolve()})
     print("정리했다 — %s (브랜치는 그대로)" % path)
     return 0
 
@@ -2318,6 +2370,12 @@ def _rs(p):
     p.add_argument("--session", default=None)
 
 
+def _path_or_epic(p):
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--path")
+    g.add_argument("--epic")
+
+
 def _rows(p):
     _rs(p)
     p.add_argument("--section", required=True)
@@ -2333,8 +2391,7 @@ COMMANDS = {
     "resources": (c_resources, lambda p: p.add_argument("--roadmap", required=True)),
     "cleanup-check": (c_cleanup_check, lambda p: (p.add_argument("--path", required=True),
                                                   p.add_argument("--roadmap", default=None))),
-    "cleanup": (c_cleanup, lambda p: (_rs(p), p.add_argument("--path", required=True),
-                                      p.add_argument("--unlock", action="store_true"))),
+    "cleanup": (c_cleanup, lambda p: (_rs(p), _path_or_epic(p), p.add_argument("--unlock", action="store_true"))),
     "orphans": (c_orphans, lambda p: p.add_argument("--roadmap", required=True)),
     "ask-head": (c_ask_head, lambda p: (p.add_argument("--human", required=True), p.add_argument("--roadmap", required=True),
                                         p.add_argument("--job", required=True), p.add_argument("--plan"))),

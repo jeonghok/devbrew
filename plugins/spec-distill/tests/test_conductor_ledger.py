@@ -3229,5 +3229,117 @@ class AgentLock(Repo):
         self.assertIsNone(by[str(wt3.resolve())])
 
 
+class EpicCleanup(Repo):
+    """cleanup --epic — 그 에픽 몫 일회용(대조 사본 · 리뷰 묶음 · files/tmp 항목)만 한 번에 지운다."""
+
+    def setUp(self):
+        super().setUp()
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        self.mdir = L.mpath(self.w, RM).parent
+        self.paths = {}
+        for key, epic, rel in (("tmp", "A1", "files/tmp/a1-impl"), ("pack", "A1", "review/pack1"),
+                               ("relay", "A1", "files/relay/A1"), ("report", "A1", "files/report/A1"),
+                               ("other", "A2", "files/tmp/a2-impl"), ("misc", "-", "files/tmp/misc"),
+                               ("live", "A1", "files/tmp/a1-fix"), ("a10", "A10", "files/tmp/a10-impl")):
+            p = self.mdir / rel
+            p.mkdir(parents=True)
+            (p / "x.md").write_text("x", encoding="utf-8")
+            self.paths[key] = p
+            self._row(p, epic)
+        run = self.mdir / "merge-check" / "run-x"
+        run.mkdir(parents=True)
+        copy = run / "merged"
+        sh(self.w, "worktree", "add", "-q", "--detach", str(copy), "trunk")
+        self.paths["copy"] = copy
+        self._row(copy, "A1")
+        self.run_dir = run
+        self.targets = ("tmp", "pack", "copy")
+        self.kept = ("relay", "report", "other", "misc", "a10")
+
+    def _row(self, p, epic):
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원",
+                 "--cells", "tmp · %s · %s · 일회용 · t" % (p, epic))
+
+    def _live(self):
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
+                 "--cells", "a1-fix · A1 · 구현 · %s · t" % self.paths["live"])
+
+    def _epic(self, epic="A1", session=SID):
+        return self.cli("cleanup", "--roadmap", RM, "--session", session, "--epic", epic)
+
+    def _row_paths(self):
+        return {r["경로"] for r in cs.load(L.mpath(self.w, RM), RM)["자원"]}
+
+    def test_epic_cleanup_targets_only_its_disposables(self):
+        self._live()
+        rc, out = self._epic()
+        self.assertEqual(rc, 1, out)
+        rows = self._row_paths()
+        for k in self.targets:
+            self.assertFalse(self.paths[k].exists(), k)
+            self.assertNotIn(str(self.paths[k]), rows, k)
+        for k in self.kept + ("live",):
+            self.assertTrue(self.paths[k].exists(), k)
+            self.assertIn(str(self.paths[k]), rows, k)
+
+    def test_epic_cleanup_all_gone_is_zero(self):
+        rc, out = self._epic()
+        self.assertEqual(rc, 0, out)
+        for k in self.targets + ("live",):
+            self.assertFalse(self.paths[k].exists(), k)
+        for k in self.kept:
+            self.assertTrue(self.paths[k].exists(), k)
+        self.assertFalse(self.run_dir.exists())
+        self.assertEqual(self._epic()[0], 0)   # 이제 대상 0개 — 그래도 0
+
+    def test_epic_cleanup_no_targets_is_zero(self):
+        self.assertEqual(self._epic("A9")[0], 0)
+        for p in self.paths.values():
+            self.assertTrue(p.exists())
+
+    def test_epic_cleanup_missing_path_drops_row(self):
+        shutil.rmtree(str(self.paths["tmp"]))
+        rc, out = self._epic()
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn(str(self.paths["tmp"]), self._row_paths())
+
+    def test_epic_cleanup_suite_lock_skips_copy(self):
+        lock = suite_lock.lock_path(self.mdir)
+        lock.mkdir(parents=True)
+        (lock / "owner").write_text("%d t\n" % os.getpid(), encoding="utf-8")
+        rc, out = self._epic()
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(self.paths["copy"].exists())
+        self.assertIn(str(self.paths["copy"]), self._row_paths())
+        for k in ("tmp", "pack"):   # 한 대상이 막혀도 다른 대상은 지운다
+            self.assertFalse(self.paths[k].exists(), k)
+
+    def test_epic_cleanup_symlink_is_not_removed_rc3(self):
+        shutil.rmtree(str(self.paths["tmp"]))
+        outside = self.t / "outside"
+        outside.mkdir()
+        self.paths["tmp"].symlink_to(outside)
+        rc, out = self._epic()
+        self.assertEqual(rc, 3, out)
+        self.assertTrue(outside.is_dir())
+        self.assertIn(str(self.paths["tmp"]), self._row_paths())
+        self.assertFalse(self.paths["pack"].exists())
+
+    def test_epic_cleanup_needs_seat(self):
+        self.cli("release", "--roadmap", RM, "--session", SID)
+        rc, out = self._epic()
+        self.assertEqual(rc, 5, out)
+        for p in self.paths.values():
+            self.assertTrue(p.exists())
+
+    def test_cleanup_needs_path_or_epic(self):
+        for extra in ((), ("--path", str(self.paths["tmp"]), "--epic", "A1")):
+            buf = io.StringIO()
+            with redirect_stderr(buf), self.assertRaises(SystemExit) as cm:
+                self.cli("cleanup", "--roadmap", RM, "--session", SID, *extra)
+            self.assertEqual(cm.exception.code, 2)
+        self.assertTrue(self.paths["tmp"].exists())
+
+
 if __name__ == "__main__":
     unittest.main()
