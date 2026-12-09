@@ -66,9 +66,9 @@ once() {  # once <걸음> <문장> — 그 걸음 글에 문장이 정확히 한
 for lit in 'spec-review 도 지휘 세션이 직접 돌린다' '`--bundle` 값이 설계문서 frontmatter `source_intent`(옛 문서는 `source_interview`) 와 다르거나 읽을 수 없으면 리뷰하지 않고 끝나고' '`root=` 가 그 worktree 가 아니면 멈춘다' '다음 세션 줄의 writing-plans 를 직접 따르지 않고' '`## 지휘 기록` 에 한 줄로 커밋한다' '리뷰 원장이 라운드 · 상한을 잇는다' \
            '그다음 메인 체크아웃으로 돌아온다' '「승인 — 계획 담당자에게」' '그리고 같은 턴에 계획 agent 를 보낸다' \
            '승인 줄은 있고 계획은 없는 에픽' '`<SD>`(이 세션이 쓰는 spec-distill 플러그인 폴더의 절대경로)로' \
-           'git switch --ignore-other-worktrees <에픽 브랜치>' '머문 채 격리 없이' '떠나지 않는' \
-           '지휘 소식은 brainstorming 메시지에 얹지 않는다' '에픽마다 `superpowers:brainstorming` 을 다시 부른다' '갈음하지 않는다' \
-           '접근을 고른 뒤에 쓴다' '되비춤만으로' '한마디 수락만으로 쓰지 않는다' '추천 수락으로만' '무엇을 왜'; do
+           'git switch --ignore-other-worktrees <에픽 브랜치>' '지휘 세션이 그 에픽 worktree 에 머문 채 격리 없이' '돌아올 때까지 떠나지 않는' \
+           '지휘 소식은 brainstorming 메시지에 얹지 않는다' '설계를 시작하는 에픽마다 `superpowers:brainstorming` 을 다시 부른다' '같은 세션에서 앞 에픽 때 부른 것으로 갈음하지 않는다' \
+           '설계문서는 사용자가 접근을 고른 뒤에 쓴다' '확정 항목에 대한 되비춤만으로' '조사 결과에 대한 한마디 수락만으로 쓰지 않는다' '추천 수락으로만' '사용자만 답할 수 있는 물음(무엇을 왜)을 물었는지 다시 본다'; do
   once 3 "$lit"
 done
 for old in '턴을 끝낸다' '「여기서 계속」' '붙여 넣지 않아도 된다' '이 턴에는 계획 agent 를 띄우지 않는다'; do
@@ -78,13 +78,14 @@ assert_not_contains "$MAN" '절별 승인' "손 절차: superpowers 7.0.0 에 �
 assert_contains "$(step 2)" '설계문서 점검의 질문' "걸음 2: 사람에게 묻는 단계에 설계문서 점검의 질문"
 once 5 '`### <앞 계획 경로>` 아래로 옮긴다'
 once 8 '바탕 브랜치를 지우기 전에 위 PR 의 바탕을 기본 브랜치로 바꾼다'
-for lit in '바로 보낸다' '권장 수는 기본 3' '상한이 아니다'; do once 1 "$lit"; done
+for lit in '보내거나 거둘 때마다' '동시 가능 목록과 승인된 설계의 남은 계획을 훑어' '기다리는 답이 없는 일은 규모를 알리고 바로 보낸다' '권장 수는 기본 3' '상한이 아니다(사용자가 늘린다)'; do once 1 "$lit"; done
 once 2 '그 브랜치를 체크아웃한 worktree 가 둘 이상이면 쓰지 않고 멈춰 보인다'
 once 3 '레포 전용 값 · 계층 · 온톨로지 · 크기 선호'
 # 지휘자가 가른 결과 · 판정은 리뷰 엔진의 얼림 울타리 밖(`## 지휘 기록`)에 — 열린 리뷰의 `## 결정 기록` 에 손으로 쓰면 「허가 없이 바뀜」 으로 돌아온다(R2a 계획 2 통합 재리뷰 · R12 §4)
 once 4 '가른 결과와 이유는 그 에픽 설계문서 `## 지휘 기록` 에 적는다'
-for lit in '리뷰가 열려 있으면' '`decision-line`' '리뷰 원장이 없으면(리뷰 전) 손으로 쓴다' '리뷰가 닫혔으면' '절 끝(마지막 계수 줄 아래)에 손으로 쓴다'; do once 4 "$lit"; done
-for lit in '옛 원장이면' '한 번 묻는다' '「고친 대로 둠」으로 닫는다'; do
+for lit in '갈래가 셋이다' '리뷰가 열려 있으면' '그 리뷰의 결정 줄 펜스(`decision-line`' '리뷰 원장이 없으면(리뷰 전) 손으로 쓴다' '첫 라운드가 기준선으로 받는다' \
+           '리뷰가 닫혔으면' '절 끝(마지막 계수 줄 아래)에 손으로 쓴다' '다음 재리뷰가 그 줄을 기록으로 읽는다'; do once 4 "$lit"; done
+for lit in '(재리뷰를 시작한 뒤에 쓴 줄은 다시 묻는다)' '끝맺음을 건너뛰어 계수 줄이 없거나 계수 줄에 표지가 없는' '옛 원장이면' '재리뷰가 그 줄을 한 번 묻는다' '「고친 대로 둠」으로 닫는다'; do
   once 4 "$lit"
   assert_contains "$(cat "$RED")" "$lit" "redecompose.md: 닫힌 리뷰 갈래의 같은 단서 — $lit"
 done
@@ -100,7 +101,7 @@ assert_eq "$(unsectioned "$(cat "$CDALL")")" "" "conducting.md: 설계문서에 
 [ -n "$(unsectioned '가른 결과와 이유는 그 에픽 설계문서에 적는다.')" ] && ok "양성 대조: 절 없는 「설계문서에 적는다」 를 잡는다" || no "양성 대조: 절 없는 「설계문서에 적는다」 를 못 잡는다"
 assert_eq "$(unsectioned '그다음 설계문서에 `## 판정` 절을 둔다.')" "" "양성 짝: 절 머리를 바로 붙이면 허용"
 once 1 '목록의 완료 표시는 일이 끝났다는 뜻이 아니다'
-for lit in '「HH:MM 기준」' '조회하지 않은 숫자' '권장 수보다 적으면' '보내거나 제안한다'; do once 1 "$lit"; done
+for lit in '「HH:MM 기준」 을 붙인다' '조회하지 않은 숫자는 말하지 않는다' '돌고 있는 큰 작업이 권장 수보다 적으면' '남은 계획 · 정리 일 · 미룸 행 가운데' '기다리는 답이 없는 일을 찾아' '보내거나 제안한다'; do once 1 "$lit"; done
 once 8 '백그라운드 agent 의 전체 스위트와 같은 잠금 하나'
 once 3 '다른 길로 그 에픽 worktree 에 머문 채 보낼 때는 돌아오지 않는다'
 once 3 '보내기 전에 에픽 worktree 는 그 브랜치를 놓는다'
@@ -122,7 +123,7 @@ assert_not_contains "$(cat "$CDALL")" '/compact' "conducting*.md: /compact 가 �
 assert_not_contains "$(cat "$CDALL")" '압축을 권' "conducting*.md: 「압축을 권」 이 없다"
 assert_not_contains "$(cat "$CDALL")" 'spec 리뷰가 끝나 계획 agent 를 보낸 직후처럼 끊기 좋은 자리' "conducting*.md: 「끊기 좋은 자리는 spec 리뷰가 끝나 계획 agent 를 보낸 직후」 문장이 없다"
 assert_contains "$(cat "$CDALL")" '압축이나 비우기 뒤에는 읽은 것으로 치지 않는다' "conducting*.md: 압축 · 비우기 뒤 회복 규칙은 남는다(양성 짝)"
-for lit in '(a) 사람에게 보일 쉬운 요약' '내부 기호는 괄호에만' 'writing-plans 가 끝에 묻는 계획 검토' '선택지의 수 · 순서 · 라벨 글자는 그대로' '라벨에 표시를 더하지 않는다' '「고르면 무엇이 달라지나」(그대로 두면 · 고치면)' '「지휘자 의견:」 한 줄' '한 줄로만 쓰고' '원문은 늘 붙인다' '원문 라벨 글자 그대로' '같은 agent 에 돌려보내' '이유를 설계문서 `## 지휘 기록` 에 적는다'; do
+for lit in '(a) 사람에게 보일 쉬운 요약' '내부 기호는 괄호에만' 'writing-plans 가 끝에 묻는 계획 검토' '선택지의 수 · 순서 · 라벨 글자는 그대로' '원문이 라벨에 붙인 표시도 라벨의 일부다' '라벨에 표시를 더하지 않는다' '「고르면 무엇이 달라지나」(그대로 두면 · 고치면)' '「지휘자 의견:」 한 줄' '한 줄로만 쓰고' '원문은 늘 붙인다' '사용자 답은 원문 라벨 글자 그대로' '같은 agent 에 돌려보내 이어 가게 한다' '이유를 설계문서 `## 지휘 기록` 에 적는다'; do
   once 4 "$lit"
 done
 for lit in '라벨(돌려줄 값) · skill 자신의 「(권장)」 표시와 사용자 답은 글자 그대로' '사용자 답은 글자 그대로 같은 agent 에 돌려보내'; do
@@ -247,8 +248,8 @@ for k in ks:
 print("yes")' "$@"
 }
 assert_contains "$(cyc 1)" "→ 기본 브랜치 → PR 캐시 → 상태 브랜치(" "지휘 걸음 1(맞추기): 맞추기 명령이 기본 브랜치 다음에 PR 캐시를 맞춘다"
-for lit in '옛 판이 쓴 PR 캐시 줄' '`--reset`'; do
-  assert_contains "$(cyc 1)" "$lit" "지휘 걸음 1(판단): 옛 판 PR 줄에서 멈추면 --reset — $lit"
+for lit in '`ledger claim` · `ledger takeover` · `ledger pr-refresh` 가 옛 판이 쓴 PR 캐시 줄' '표지를 잡은 뒤 멈춘다' '그 줄이 보인 `--reset` 명령으로'; do
+  assert_contains "$(cyc 1)" "$lit" "지휘 걸음 1(판단): 옛 판 PR 줄에서 claim · takeover · pr-refresh 가 멈추면 그 줄의 --reset — $lit"
 done
 assert_contains "$(cyc 4)" "${REFRESH} --epic <에픽>\` 으로 PR 캐시를 채운다" "지휘 걸음 4: PR 을 연 뒤 pr-refresh"
 assert_contains "$(cyc 4)" '`gh pr create -R "$(python3 "<SD>"/scripts/gh_repo.py slug)"`' "지휘 걸음 4: gh pr create 에 -R origin"
