@@ -9,7 +9,8 @@
       쓴 명령을 stdout 한 줄로 낸다.
   repo-path <레포 이름> [--origin <url>] [--on <서버>]
       `<뿌리>/<레포 이름>` 을 stdout 에 낸다. 폴더가 없으면 경로만 낸다(받아 올 자리).
-      폴더가 있고 --origin 이 그 폴더의 origin 과 다르면 폴더를 건드리지 않고 rc 3.
+      그 자리에 폴더가 아닌 것(파일 등)이 있으면 rc 3. 폴더가 있고 --origin 을 주었는데 그 폴더가
+      레포의 맨 위가 아니거나 · origin 이 없거나 · --origin 과 다르면 폴더를 건드리지 않고 rc 3.
 
   own --worktree <경로> [--session <id>] [--epic <로드맵/에픽>] [--purpose <글>]
       그 worktree 의 주인을 레포의 공유 설정에 `devbrew.worktree.<관리 이름>.*` 로 적는다.
@@ -18,13 +19,16 @@
   disown --worktree <경로> [--repo <레포>]
       그 worktree 의 주인 기록을 지운다. 지울 기록이 없으면 rc 0.
       지워진 worktree 는 --repo, 없으면 경로 자신(남은 조상)으로 레포를 찾는다. 못 찾으면 rc 4.
+  disown --name <관리 이름> --repo <레포>
+      지우기 전에 잡아 둔 관리 이름의 기록만 짐작 없이 지운다. 틀린 꼴의 이름 · --worktree 와 함께 ·
+      --repo 없음은 rc 2.
 
   list [--json] [--brief] [--repo <경로>]…
       뿌리 바로 아래 레포 + --repo 의 worktree 마다 중첩 · 잠김 · 사라짐 · 세션 · 안 커밋한 변경 ·
       머지됨 · 주인을 낸다. 뿌리 기록이 없으면 지금 레포를 함께 보고 그 사실을 낸다. 읽기만 한다.
       읽지 못한 원천은 칸마다 「알 수 없음 — 사유」로 낸다. 사용법 오류(2)가 아니면 rc 0.
       --brief 는 세션 · 안 커밋한 변경 · 머지됨을 읽지 않는다(그 칸은 「알 수 없음」) — worktree 가
-      많은 레포에서 전체 목록이 5초를 넘어서다(2026-12-10 이 Mac, 158개에 7.6초).
+      많으면 전체 목록이 몇 초 걸린다(실측은 workspace-convention.md).
 
 `--on <서버>` 는 herdr-core 의 `hc exec --on <서버>` 로 그 서버에서 같은 일을 한다. `hc` 가 없으면 rc 4.
 
@@ -818,7 +822,8 @@ def _dirty_cell(wt: dict) -> dict:
     """안 커밋한 변경 — `status` 대신 필터 · fsmonitor 를 돌리지 않는 배관 명령 셋으로 본다.
 
     `status` 는 core.fsmonitor 명령과 .gitattributes 가 고른 clean 필터를 돌린다(리뷰 재현).
-    diff-files 는 stat 만 보므로 시각만 바뀐 파일도 변경으로 본다 — 변경 쪽으로 틀리는 것은 괜찮다.
+    작업 트리 쪽(diff-files)은 보통 stat 으로 견주고 racy 항목만 내용을 다시 읽는다 — 그래서 필터를 끈다.
+    stat 으로 견주므로 시각만 바뀐 파일도 변경으로 본다 — 변경 쪽으로 틀리는 것은 괜찮다.
     --ignore-submodules=dirty: 하위 모듈 안의 작업 트리는 들여다보지 않는다(그 안에서 다시 필터가 돌 수 있다).
     가리키는 커밋이 바뀐 하위 모듈은 변경으로 본다.
     """
@@ -978,7 +983,7 @@ def _source_cell(found: Optional[List[dict]], why: str) -> dict:
 def collect(repos: List[str], brief: bool = False) -> dict:
     """뿌리 아래 레포 + repos 를 엮은 목록 자료. 읽기만 한다 — 아무것도 쓰지 않는다.
 
-    brief 면 세션 · 안 커밋한 변경 · 머지됨을 읽지 않고 그 칸을 「알 수 없음 — 읽지 않음」으로 낸다.
+    brief 면 세션 · 안 커밋한 변경 · 머지됨을 읽지 않고 그 칸을 UNKNOWN + BRIEF_SKIPPED 사유로 낸다.
     """
     rc, root_path, root_why = get_root()
     starts = []  # type: List[str]
