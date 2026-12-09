@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 RD="$ROOT/plugins/spec-distill/scripts/repo_defaults.py"
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
 T="$(cd "$T" && pwd -P)" || exit 1
@@ -315,7 +315,7 @@ NR="$T/norepo/sub"; mkdir -p "$NR"
 [ -z "$(git -C "$NR" rev-parse --show-toplevel 2>/dev/null)" ] && ok "전제: 픽스처가 레포 밖이다" || no "전제: 픽스처가 레포 안이다 — 아래 칸이 공허하다"
 run "$NR" get intent_dir
 assert_eq "$RC:$OUT" "0:$DEF_IV" "레포 밖 get: 기본값 · rc 0"
-assert_contains "$ERR" "값의 출처: $NO_REF_LABEL(intent_dir)" "레포 밖 get: 출처는 「기본 브랜치 없음」 표기"
+assert_contains "$ERR" "값의 출처: 기본값(git 레포 밖)(intent_dir)" "레포 밖 get: 출처는 「git 레포 밖」 표기"
 assert_contains "$ERR" "git 레포 밖이라" "레포 밖 get: 레포가 아니라는 알림"
 assert_eq "$(printf '%s\n' "$ERR" | grep -c .)" "2" "레포 밖 get: stderr 는 알림 한 줄 + 출처 한 줄"
 run "$NR" get test_command

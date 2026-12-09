@@ -48,7 +48,9 @@ fi
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
-SCRATCH="$(mktemp -d -t sd-rb-residue-XXXXXX)" || { echo "scratch 생성 실패" >&2; exit 1; }
+# macOS 기본 TMPDIR 는 / 로 끝난다 — `"${TMPDIR:-/tmp}/x"` 가 // 를 만들면 정규화된 경로와 글자로 견주는 단언이 어긋난다.
+case "${TMPDIR:-}" in ?*/) TMPDIR="${TMPDIR%/}" ;; esac
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/sd-rb-residue.XXXXXX")" || { echo "scratch 생성 실패" >&2; exit 1; }
 cleanup() { chmod -R u+w "$SCRATCH" 2>/dev/null; rm -rf "$SCRATCH"; }
 trap cleanup EXIT
 

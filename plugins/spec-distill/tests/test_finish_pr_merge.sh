@@ -11,7 +11,7 @@ SD="$ROOT_REPO/plugins/spec-distill"
 . "$ROOT_REPO/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS GH_REPO GH_HOST
-T="$(mktemp -d)"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 T="$(cd "$T" && pwd -P)"; trap 'rm -rf "$T"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
@@ -183,7 +183,7 @@ c=""
 for a in "$@"; do c="$a"; done
 cd "$FAKE_REMOTES" && eval "exec git ${c#git-}"
 FAKE
-REAL_MKTEMP="$(command -v mktemp)" || { echo "mktemp 없음"; exit 1; }
+REAL_MKTEMP="$(command -v mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { echo "mktemp 없음"; exit 1; }
 # 가짜 mktemp — 실패 모드와, 만든 경로의 기록(펜스가 임시 파일을 지웠는지 본다. macOS 의 인자 없는 mktemp 는 TMPDIR 을 따르지 않는다)
 printf '%s\n' '#!/bin/sh' '[ -z "${FAKE_MKTEMP_FAIL:-}" ] || { echo "mktemp: mkstemp failed: No space left on device" >&2; exit 1; }' \
   "f=\"\$(\"$REAL_MKTEMP\" \"\$@\")\" || exit 1" '[ -z "${FAKE_GH_DIR:-}" ] || printf "%s\n" "$f" >> "$FAKE_GH_DIR/mktemps"' 'printf "%s\n" "$f"' > "$T/bin/mktemp"

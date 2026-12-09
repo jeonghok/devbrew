@@ -6,6 +6,7 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_m
 """
 from __future__ import annotations
 
+import contextlib
 import io
 import os
 import shutil
@@ -111,6 +112,18 @@ class CodexProfileCli(Base):
         rc, out, _ = self.cli("codex-profile", "--root", self.outside)
         self.assertEqual((rc, out), (1, ""))
 
+    def test_unset_outside_repo_keeps_only_source_line(self):
+        # 레포 밖에는 놓칠 레포 설정이 없다 — 「레포 밖이라」 알림을 내면 러너가 「레포 설정에서 읽지 못했을 수 있어」 로 싣는다
+        rc, out, err = self.cli("codex-profile", "--root", self.outside)
+        self.assertEqual((rc, out), (1, ""))
+        self.assertNotIn("레포 밖이라", err)
+        self.assertEqual(err.splitlines(), ["[spec-distill] 값의 출처: 기본값(git 레포 밖)(codex_profile)"], err)
+
+    def test_unset_outside_repo_tier_still_says_outside(self):
+        # 음의 짝 — 등급(tier)은 레포 밖 알림을 그대로 낸다. 줄이는 것은 codex-profile 의 rc 1 갈래뿐이다
+        _rc, _out, err = self.cli("tier", "top", "--root", self.outside)
+        self.assertIn("레포 밖이라", err)
+
     def test_set_rc0(self):
         self.user_file("---\ncodex_profile: deep\n---\n")
         rc, out, _ = self.cli("codex-profile", "--root", self.outside)
@@ -120,6 +133,25 @@ class CodexProfileCli(Base):
         self.user_file("---\ntest_command: x\n---\n")
         rc, out, _ = self.cli("codex-profile", "--root", self.outside)
         self.assertEqual((rc, out), (3, ""))
+
+    def test_unset_hides_unrelated_warning(self):
+        # 레포 설정 파일은 읽었다 — 다른 키의 경고를 내면 러너가 「레포 설정에서 읽지 못했을 수 있어」 로 싣는다
+        repo = self.repo_with("---\nparallel_default: x\n---\n")
+        rc, out, err = self.cli("codex-profile", "--root", repo)
+        self.assertEqual((rc, out), (1, ""))
+        self.assertNotIn("parallel_default", err)
+        self.assertEqual([ln for ln in err.splitlines() if "값의 출처:" not in ln], [], err)
+        rc, _out, err = self.cli("tier", "strong", "--root", repo)   # 양성 짝: 같은 레포의 등급 질문엔 그 경고가 보인다
+        self.assertEqual(rc, 0)
+        self.assertIn("parallel_default", err)
+
+    def test_unset_keeps_no_default_branch_notice(self):
+        repo = os.path.join(self.tmp, "nohead")
+        self.git("init", "-q", repo)
+        self.git("-C", repo, "commit", "-q", "--allow-empty", "-m", "init")
+        rc, out, err = self.cli("codex-profile", "--root", repo)
+        self.assertEqual((rc, out), (1, ""))
+        self.assertIn("기본 브랜치를 알 수 없어", err)
 
 
 class ErrorPolicy(Base):   # 0b618227 · b354e737
@@ -145,6 +177,29 @@ class ErrorPolicy(Base):   # 0b618227 · b354e737
         rc, out, _ = self.cli("tier", "top", "--root", self.outside)
         self.assertEqual((rc, out), (0, "fable high\n"))
 
+    def test_user_file_without_frontmatter_stops_tiers(self):
+        self.user_file("model_top: opus\n")
+        rc, out, err = self.cli("tier", "top", "--root", self.outside)
+        self.assertEqual((rc, out), (3, ""))
+        self.assertIn("머리말이 없다", err)
+
+    def test_blank_variants_are_absent(self):
+        for text in ("", "\n", "\r\n", " \t\n\n"):
+            with self.subTest(text=text):
+                Path(self.config, "devbrew.md").write_bytes(text.encode("utf-8"))
+                rc, out, err = self.cli("tier", "top", "--root", self.outside)
+                self.assertEqual((rc, out), (0, "fable high\n"), err)
+                self.assertNotIn("경고", err)
+
+    def test_home_missing_stops_tiers(self):
+        os.environ["CLAUDE_CONFIG_DIR"] = ""   # Base 가 되돌린다
+        err = io.StringIO()
+        with unittest.mock.patch.object(rd.Path, "home", side_effect=RuntimeError("no home")), \
+                contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            rc = mt.main(["tier", "top", "--root", self.outside])
+        self.assertEqual(rc, 3)
+        self.assertIn("홈 폴더를 찾지 못해", err.getvalue())
+
     def test_tier_values_raises_settings_error(self):
         self.user_file("---\ntest_command: x\n---\n")
         with self.assertRaises(rd.SettingsError) as cm:
@@ -155,20 +210,104 @@ class ErrorPolicy(Base):   # 0b618227 · b354e737
 class BrokenInstall(Base):
     """깨짐은 rc 3 이다 — rc 1 은 「codex_profile 을 적지 않음」 이라 러너가 사유 없이 -p 를 뺀다(qg PR #411 리뷰)."""
 
-    def test_resolver_missing_is_rc3_not_rc1(self):
-        lone = os.path.join(self.tmp, "lone")   # 형제(repo_defaults · roadmap_model …)가 없는 설치본 모양
-        os.makedirs(lone)
-        shutil.copy(str(SCRIPTS / "model_tier.py"), lone)
+    def copy_install(self) -> str:
+        """설치본 모양 복사 — 링크는 풀어 복사한다. 복사본의 model_tier.py 경로를 돌려준다."""
+        dst = os.path.join(self.tmp, "plug", "scripts")
+        shutil.copytree(str(SCRIPTS), dst)
+        return os.path.join(dst, "model_tier.py")
+
+    def run_copy(self, path, *args):
+        p = subprocess.run([sys.executable, path, *args], env=self.env, capture_output=True, text=True, encoding="utf-8")
+        return p.returncode, p.stdout, p.stderr
+
+    def test_resolver_missing_is_reinstall(self):
+        path = self.copy_install()
+        os.remove(os.path.join(os.path.dirname(path), "repo_defaults.py"))
         for args in (("codex-profile", "--root", self.outside), ("tier", "strong", "--root", self.outside)):
-            p = subprocess.run([sys.executable, os.path.join(lone, "model_tier.py"), *args], env=self.env,
-                               capture_output=True, text=True, encoding="utf-8")
-            self.assertEqual((p.returncode, p.stdout), (3, ""), args)
-            self.assertIn("설정 해결자를 싣지 못했다", p.stderr, args)
+            rc, out, err = self.run_copy(path, *args)
+            self.assertEqual((rc, out), (3, ""), args)
+            self.assertIn("플러그인을 다시 설치하면 고쳐진다", err, args)
+            self.assertIn("ModuleNotFoundError", err, args)
+
+    def test_old_resolver_missing_name_is_reinstall(self):
+        path = self.copy_install()
+        rdp = os.path.join(os.path.dirname(path), "repo_defaults.py")
+        text = Path(rdp).read_text(encoding="utf-8")
+        self.assertIn("def resolve_anywhere(", text)
+        Path(rdp).write_text(text.replace("def resolve_anywhere(", "def resolve_anywhere_gone("), encoding="utf-8")
+        rc, out, err = self.run_copy(path, "codex-profile", "--root", self.outside)
+        self.assertEqual((rc, out), (3, ""))
+        self.assertIn("다시 설치", err)
+        self.assertIn("ImportError", err)
+
+    def test_resolver_internal_error(self):
+        path = self.copy_install()
+        rdp = os.path.join(os.path.dirname(path), "repo_defaults.py")
+        with open(rdp, "a", encoding="utf-8") as fh:
+            fh.write("\n_undefined_name_for_test\n")
+        rc, out, err = self.run_copy(path, "codex-profile", "--root", self.outside)
+        self.assertEqual((rc, out), (3, ""))
+        self.assertIn("내부 오류로 판정하지 못했다", err)
+        self.assertIn("NameError", err)
+        self.assertNotIn("다시 설치", err)
+
+    def test_broken_plugin_tag_is_internal_error(self):
+        path = self.copy_install()
+        tag = os.path.join(os.path.dirname(path), "plugin_tag.py")
+        Path(tag).write_text("def plugin_name(:\n", encoding="utf-8")
+        for args in (("codex-profile", "--root", self.outside), ("tier", "strong", "--root", self.outside)):
+            rc, out, err = self.run_copy(path, *args)
+            self.assertEqual((rc, out), (3, ""), (args, err))
+            self.assertIn("내부 오류로 판정하지 못했다", err, args)
+            self.assertIn("SyntaxError", err, args)
+            self.assertNotIn("Traceback", err, args)
+
+    def test_full_copy_positive_pair(self):
+        path = self.copy_install()
+        rc, out, err = self.run_copy(path, "codex-profile", "--root", self.outside)
+        self.assertEqual((rc, out), (1, ""))
+        self.assertNotIn("다시 설치", err)
+        self.assertNotIn("내부 오류", err)
+
+    def test_import_as_module_raises(self):
+        path = self.copy_install()
+        d = os.path.dirname(path)
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import model_tier"
+        ok = subprocess.run([sys.executable, "-c", code, d], env=self.env, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(ok.returncode, 0, ok.stderr)   # 양성 짝
+        os.remove(os.path.join(d, "repo_defaults.py"))
+        p = subprocess.run([sys.executable, "-c", code, d], env=self.env, capture_output=True, text=True, encoding="utf-8")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("ModuleNotFoundError", p.stderr)
+        self.assertNotIn("다시 설치", p.stderr)
 
     def test_resolver_missing_positive_pair(self):
         rc, out, err = self.cli("codex-profile", "--root", self.outside)   # 형제가 있으면 같은 호출이 rc 1(값 없음)이다
         self.assertEqual((rc, out), (1, ""))
-        self.assertNotIn("싣지 못했다", err)
+        self.assertNotIn("다시 설치", err)
+
+    def test_tier_values_where(self):
+        self.user_file("---\ntest_command: x\n---\n")
+        with self.assertRaises(rd.SettingsError) as cm:
+            mt.tier_values(self.outside, "strong")
+        self.assertEqual(cm.exception.where, "user")
+        repo = self.repo_with("---\nzz: 1\n---\n")
+        with self.assertRaises(rd.SettingsError) as cm:
+            mt.tier_values(repo, "strong")
+        self.assertEqual(cm.exception.where, "repo")
+
+    def test_tier_typo_is_usage_error(self):
+        rc, _out, _err = self.cli("tier", "bogus")
+        self.assertEqual(rc, 2)
+
+    def test_header_follows_the_plugin(self):
+        _rc, _out, err = self.cli("tier", "top", "--root", self.outside)
+        # 첫 줄은 「레포 밖이라 기본값」 알림이다 — 출처 줄이 그 다음 줄이다
+        self.assertTrue(err.splitlines()[0].startswith("[spec-distill] "), err)
+        self.assertTrue(err.splitlines()[1].startswith("[spec-distill] 값의 출처: 기본값(git 레포 밖)(model_top)"), err)
+        qg = SCRIPTS.parent.parent / "quality-gates" / "scripts" / "model_tier.py"
+        _rc, _out, err = self.run_copy(str(qg), "tier", "top", "--root", self.outside)
+        self.assertTrue(err.startswith("[quality-gates] "), err)
 
     def test_internal_error_is_rc3_not_rc1(self):
         def boom(_cwd):

@@ -14,7 +14,7 @@ fi
 export PYTHONDONTWRITEBYTECODE=1
 unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS
 SK="$SD/skills/roadmap-draft/SKILL.md"
-T="$(mktemp -d)"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 T="$(cd "$T" && pwd -P)"; trap 'rm -rf "$T"' EXIT
 
 has() {    # has <파일> <리터럴>
@@ -229,7 +229,7 @@ gen_brief() {   # gen_brief <클론> <결과물 절대경로> → 「rc|생성�
   s="${s//<YYYY-MM-DD>-<주제 또는 주제-HHMM>\//2026-10-15-t/}"; s="${s//<YYYY-MM-DD>/2026-10-15}"
   rm -f "$T/gen.out"
   ( cd "$1" && GEN_OUT="$T/gen.out" CLAUDE_PLUGIN_ROOT="$GSTUB" bash -c "$s" ) >"$T/gen.log" 2>&1 || rc=$?
-  printf '%s|%s' "$rc" "$(tr '\n' '|' < "$T/gen.out" 2>/dev/null)"
+  printf '%s|%s' "$rc" "$(tr '\n' '|' 2>/dev/null < "$T/gen.out")"
 }
 c="$(mk genold "$DEC")"
 assert_eq "$(gen_brief "$c" "$c/$STEM.md")" "0|$STEM.md|$STEM.audit.md|" "brief_rel_from_git: 옛 폴더의 옛 꼴 결과물 — 레포 상대 경로 그대로"

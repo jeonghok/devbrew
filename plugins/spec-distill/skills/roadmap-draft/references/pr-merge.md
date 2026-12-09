@@ -45,7 +45,7 @@ case "$rv" in "raw-source: FOUND "*)
   case "$sv" in ""|"없음") ;; *) RAW_S="${top}/${sv}" ;; esac ;;
 esac
 if [ -z "$url" ]; then
-  bf="$(mktemp)" || none "PR 본문 임시 파일을 만들지 못했다"
+  bf="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || none "PR 본문 임시 파일을 만들지 못했다"
   rel="${BRIEF#"$top"/}"
   case "$rel" in /*) rel="$(basename -- "$BRIEF")" ;; esac
   more=""
@@ -62,7 +62,7 @@ fi
 # 이 PR 이 바꾸는 파일 가운데 의도 폴더 바로 아래도 brief §7 의 로드맵 폴더도 원자료 두 파일도 아닌 것. 두 폴더와 원자료는 커밋 펜스와 같은 판정을 통과한 것만 뺀다.
 # 끝내기 커밋 펜스가 같은 키로 이미 보인 「값의 출처」 줄만 뺀다 — 그 호출의 사유 · 알림 · 경고 줄과 종료 코드는 그대로다.
 nosrc() {
-  nf="$(mktemp)" || nf=""
+  nf="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || nf=""
   [ -n "$nf" ] || { "$@"; return; }
   n_rc=0
   "$@" 2> "$nf" || n_rc=$?
@@ -138,7 +138,7 @@ pr="$(python3 "$SD/scripts/gh_repo.py" pr-identity "$num" --root "$top")" || non
 # 이미 머지된 PR — 상태가 머지됨이고 바탕 · 브랜치가 같은 이 레포의 PR 이면 머지됨으로 읽는다(끝 커밋은 대조하지 않는다).
 case "$pr" in "MERGED $def $cur false "*) echo "[spec-distill] PR 이 이미 머지돼 있다 — ${URL}"; merged ;; esac
 [ "$pr" = "OPEN $def $cur false $HEAD_SHA" ] || none "이 PR 은 열린, 이 레포의 ${cur} → ${def} PR 이 아니거나 끝 커밋이 물을 때(${HEAD_SHA})와 다르다(읽은 것: ${pr})"
-out="$(mktemp)" || none "검사 출력 임시 파일을 만들지 못했다"
+out="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || none "검사 출력 임시 파일을 만들지 못했다"
 n=0
 while :; do
   ck_rc=0

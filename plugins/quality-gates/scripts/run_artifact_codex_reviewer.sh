@@ -108,7 +108,9 @@ fi
 
 cd "$PROJECT_DIR" 2>/dev/null || { emit_fail "project_dir_unreachable" || exit 3; exit 0; }
 
-SCRATCH="$(mktemp -d -t qg-art-codex-XXXXXX)" || { emit_fail "scratch_uncreatable" || exit 3; exit 0; }
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/qg-art-codex.XXXXXX")" || { emit_fail "scratch_uncreatable" || exit 3; exit 0; }
+# 작업 폴더를 만든 뒤에 트랩을 다시 건다 — 끝날 때 지운다(#392). 대입보다 먼저 걸면 mktemp 실패 때 `rm -rf ""` 가 돈다.
+trap '_degrade_if_empty; rm -rf -- "$SCRATCH" || echo "[quality-gates] 작업 폴더를 지우지 못했다: $SCRATCH" >&2' EXIT
 PROMPT="$SCRATCH/prompt.md"
 JSONL="$SCRATCH/codex.jsonl"
 ERR="$SCRATCH/codex.stderr"
@@ -121,8 +123,17 @@ fi
 # codex_profile — 사람이 설정에 적었을 때만 `-p <이름>` 으로 넘긴다(정본: runner_common.sh 의 codex_profile_name).
 # 이 러너는 자기 `_degrade_if_empty` 가 있어 runner_common.sh 를 서브셸에서만 싣는다 — 이름 충돌 없음.
 # 못 싣거나 못 읽으면 -p 없이 돈다(codex 실행을 막지 않는다).
+# 파일이 없거나, 있어도 싣지 못하면(문법 오류 · 못 읽음) 같은 사유 한 줄을 낸다.
+# `2>/dev/null` 은 `.` 에만 둬서 codex_profile_name 의 사유 줄은 그대로 새어 나온다.
+_NO_RUNNER_COMMON="[quality-gates artifact] codex_profile 을 읽지 못해 -p 없이 돈다 — runner_common 없음"
 profile_args=()
-_PROFILE_NAME="$( . "$PLUGIN_ROOT/scripts/runner_common.sh" 2>/dev/null && codex_profile_name "quality-gates artifact" "$PLUGIN_ROOT" "$PROJECT_DIR" )" || _PROFILE_NAME=""
+_PROFILE_NAME=""
+if [ -f "$PLUGIN_ROOT/scripts/runner_common.sh" ]; then
+  _PROFILE_NAME="$( . "$PLUGIN_ROOT/scripts/runner_common.sh" 2>/dev/null || { printf '%s\n' "$_NO_RUNNER_COMMON" >&2; exit 1; }
+                    codex_profile_name "quality-gates artifact" "$PLUGIN_ROOT" "$PROJECT_DIR" )" || _PROFILE_NAME=""
+else
+  printf '%s\n' "$_NO_RUNNER_COMMON" >&2
+fi
 if [ -n "$_PROFILE_NAME" ]; then
   profile_args=(-p "$_PROFILE_NAME")
 fi
