@@ -187,6 +187,15 @@ while IFS= read -r rel; do
     *LEGACY_OK*) ok "층⑤ $rel: legacy agent_message 의 message 폴백이 살아 있다(item.get(\"message\"))" ;;
     *) no "층⑤ $rel: legacy message 폴백이 없다 — $cj_res" ;;
   esac
+  # docstring 의 이스케이프(#268-11) — 잘못된 이스케이프는 Python 경고를 내고(3.12+ SyntaxWarning), `\1` 은 경고 없이 제어 글자로
+  # 바뀌어 docstring 의 도출 명령(sed 역참조)이 틀린 글이 된다.
+  python3 -W error -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1], "exec")' "$ROOT/$rel" 2>/dev/null \
+    && ok "$rel: 경고 없이 컴파일된다(잘못된 이스케이프 없음)" || no "$rel: 컴파일에 경고가 난다(잘못된 이스케이프)"
+  cj_doc="$(python3 -c 'import ast, sys
+doc = ast.get_docstring(ast.parse(open(sys.argv[1], encoding="utf-8").read()), clean=False) or ""
+print("DOC_OK" if ("\\1" in doc and "\x01" not in doc) else "DOC_BROKEN")' "$ROOT/$rel" 2>&1)"
+  [ "$cj_doc" = DOC_OK ] && ok "$rel: docstring 의 \\1 이 글자 그대로다(제어 글자로 바뀌지 않는다)" \
+    || no "$rel: docstring 의 \\1 이 제어 글자로 바뀐다 — $cj_doc"
 done <<EOF
 $cj_corpus
 EOF
