@@ -1690,26 +1690,32 @@ case_gen_global_attr_ignored() {
   assert_file_absent "$D/review-i1.gen-files" "^[a-z]+${TAB}src/a\\.py${TAB}" "gen-files 에 src/a.py 줄이 없다"
 }
 
-# 생성 파일로 뺄 경로가 다른 바뀐 경로의 폴더 이름이면 빼지 않고 리뷰한다.
+# 생성 파일로 뺄 경로가 다른 바뀐 경로의 폴더 이름이면 빼지 않고 리뷰한다. 그 다른 경로가 문서 경로로 빠지는
+# 것이어도 같다(폴더 이름은 문서 경로를 빼기 전의 바뀐 경로 전부로 본다).
 case_gen_dirname_restored() {
   echo "[생성 파일 — 폴더 이름이기도 한 yarn.lock 은 리뷰한다]"
-  mkgen
-  rm "$R/yarn.lock"; mkdir "$R/yarn.lock"; echo 'y = 1' > "$R/yarn.lock/a.py"
-  rd --mode session
-  assert_eq "$RC" 0 "rc 0"
-  assert_line "$D/review-i1.diff" "--- a/yarn.lock" "리뷰 diff 에 지운 yarn.lock 이 있다"
-  assert_line "$D/review-i1.diff" "+++ b/yarn.lock/a.py" "리뷰 diff 에 yarn.lock/a.py 가 있다"
-  assert_eq "$(grep -F '생성 파일로 빼지 않고 리뷰한다' "$ROOT/err" | grep -cF 'yarn.lock')" 1 "stderr 에 yarn.lock 을 리뷰한다는 줄"
-  assert_file_absent "$D/review-i1.gen-files" "^[a-z]+${TAB}yarn\\.lock${TAB}" "gen-files 에 yarn.lock 줄이 없다"
+  local inner
+  for inner in a.py README.md; do
+    mkgen
+    rm "$R/yarn.lock"; mkdir "$R/yarn.lock"; echo 'y = 1' > "$R/yarn.lock/$inner"
+    [ "$inner" = README.md ] && echo 'x = 2' > "$R/src/a.py"
+    rd --mode session
+    assert_eq "$RC" 0 "$inner: rc 0"
+    assert_line "$D/review-i1.diff" "--- a/yarn.lock" "$inner: 리뷰 diff 에 지운 yarn.lock 이 있다"
+    [ "$inner" = a.py ] && assert_line "$D/review-i1.diff" "+++ b/yarn.lock/a.py" "$inner: 리뷰 diff 에 yarn.lock/a.py 가 있다"
+    assert_eq "$(grep -F '생성 파일로 빼지 않고 리뷰한다' "$ROOT/err" | grep -cF 'yarn.lock')" 1 "$inner: stderr 에 yarn.lock 을 리뷰한다는 줄"
+    assert_file_absent "$D/review-i1.gen-files" "^[a-z]+${TAB}yarn\\.lock${TAB}" "$inner: gen-files 에 yarn.lock 줄이 없다"
+  done
 }
 
 # 공백 · 한글 · 줄바꿈 · 탭이 든 이름이 판정 파일의 줄을 위조하지 못한다(Review Focus 1).
 case_gen_odd_names() {
   echo "[생성 파일 — 이상한 이름]"
   mkgen
-  echo 'a' > "$A/sp ace.lock"; echo 'b' > "$A/한글.lock"
+  echo 'a' > "$A/sp ace.lock"; echo 'b' > "$A/한글.lock"; echo 'k' > "$A/k ey.lock"
+  echo '"k ey.lock" -linguist-generated' >> "$A/.gitattributes"
   gen_base odd
-  echo 'a2' > "$R/sp ace.lock"; echo 'b2' > "$R/한글.lock"
+  echo 'a2' > "$R/sp ace.lock"; echo 'b2' > "$R/한글.lock"; echo 'k2' > "$R/k ey.lock"
   echo 'f' > "$R/a
 exclude${TAB}x${TAB}name${TAB}1${TAB}1.lock"
   rd --mode session
@@ -1717,11 +1723,14 @@ exclude${TAB}x${TAB}name${TAB}1${TAB}1.lock"
   assert_file_absent "$D/review-i1.diff" '^\+\+\+ b/sp ace\.lock' "리뷰 diff 에 sp ace.lock 이 없다"
   assert_file_absent "$D/review-i1.diff" '^\+\+\+ b/한글\.lock' "리뷰 diff 에 한글.lock 이 없다"
   assert_eq "$(grep -c "^exclude${TAB}" "$D/review-i1.gen-files")" 2 "exclude 줄 둘(위조한 줄 없음)"
+  assert_eq "$(gen_row exclude 'sp\ ace.lock')" "exclude${TAB}sp\\ ace.lock${TAB}name${TAB}1${TAB}1" "공백 든 경로는 이스케이프해 적는다"
   assert_eq "$(grep -c "^flag${TAB}" "$D/review-i1.gen-files")" 1 "flag 줄 하나"
-  assert_eq "$(wc -l < "$D/review-i1.gen-files" | tr -d ' ')" 6 "gen-files 는 수 세 줄 + 판정 세 줄"
-  assert_eq "$(awk -F '\t' 'NR > 3 && !(($1 == "exclude" && NF == 5) || ($1 == "flag" && NF == 3)) { n++ } END { print n + 0 }' "$D/review-i1.gen-files")" \
+  assert_eq "$(gen_row kept 'k\ ey.lock')" "kept${TAB}k\\ ey.lock${TAB}repo-attr" "kept 줄의 공백 든 경로도 이스케이프해 적는다"
+  assert_eq "$(wc -l < "$D/review-i1.gen-files" | tr -d ' ')" 7 "gen-files 는 수 세 줄 + 판정 네 줄"
+  assert_eq "$(awk -F '\t' 'NR > 3 && !(($1 == "exclude" && NF == 5) || (($1 == "flag" || $1 == "kept") && NF == 3)) { n++ } END { print n + 0 }' "$D/review-i1.gen-files")" \
     0 "줄마다 탭 수가 정해진 수다"
-  assert_eq "$(field generated_excluded "$OUT") $(field generated_flagged "$OUT")" "2 1" "generated_excluded 2 · generated_flagged 1"
+  assert_eq "$(field generated_excluded "$OUT") $(field generated_flagged "$OUT") $(field generated_kept "$OUT")" "2 1 1" \
+    "generated_excluded 2 · generated_flagged 1 · generated_kept 1"
 }
 
 # topic 모드는 범위 파일의 tree: 가 트리 해시다 — 변경 쪽 속성을 그 트리에서 읽는다(Review Focus 3).
@@ -1766,10 +1775,12 @@ case_gen_many_excluded() {
 }
 
 # 속성 읽기 · 판정이 실패하면 빼지 않고 넘어가지 않는다 — rc 4, 결과 파일을 내지 않는다(AC16).
+# gen_files.py 는 decide · join 을 따로 실패시킨다 — 둘 다 실패시키면 decide 의 실패가 뒤 걸음에서도 드러나
+# join 의 rc 를 보지 않아도 통과한다(join 만 실패하면 판정 줄이 비어 조용히 빠진다).
 case_gen_failure_stops() {
   echo "[생성 파일 — 실패하면 멈춘다]"
   local v shim real
-  for v in local-unreadable check-attr gen-files-py; do
+  for v in local-unreadable check-attr decide join; do
     mkgen
     echo 'dep@2' > "$R/yarn.lock"; echo 'x = 2' > "$R/src/a.py"
     : > "$D/review-i1.diff"; : > "$D/review-i1.gen-files"; : > "$D/review-i1.gen.diff"
@@ -1785,10 +1796,11 @@ case_gen_failure_stops() {
           printf '%s\n' 'for a in "$@"; do [ "$a" = check-attr ] && exit 128; done' 'exec "$real" "$@"'; } > "$shim/git"
         chmod +x "$shim/git"
         OUT=$(cd "$R" && PATH="$shim:$PATH" bash "$RDIFF" --dir "$D" --iter 1 --mode session 2>"$ROOT/err"); RC=$? ;;
-      gen-files-py)
+      decide|join)
         real="$(command -v python3)"
-        { printf '#!/bin/bash\nreal=%q\n' "$real"
-          printf '%s\n' 'for a in "$@"; do case "$a" in */gen_files.py) exit 1 ;; esac; done' 'exec "$real" "$@"'; } > "$shim/python3"
+        { printf '#!/bin/bash\nreal=%q\nsub=%q\n' "$real" "$v"
+          printf '%s\n' 'g=0' 'for a in "$@"; do case "$a" in */gen_files.py) g=1 ;; "$sub") [ "$g" -eq 1 ] && exit 1 ;; esac; done' \
+            'exec "$real" "$@"'; } > "$shim/python3"
         chmod +x "$shim/python3"
         OUT=$(cd "$R" && PATH="$shim:$PATH" bash "$RDIFF" --dir "$D" --iter 1 --mode session 2>"$ROOT/err"); RC=$? ;;
     esac
