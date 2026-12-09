@@ -856,16 +856,20 @@ class ListTests(IsolatedGit):
 
     def fake_git_failing_owner_read(self):
         """주인 키 읽기(--get-regexp)만 실패하는 git 을 앞세운 PATH."""
+        return self.fake_git_failing("--get-regexp")
+
+    def fake_git_failing(self, word):
+        """인자에 word 가 든 git 호출만 실패하는 git 을 앞세운 PATH."""
         real = shutil.which("git", path=SAFE_PATH)
         d = self.t / "failgit"
-        d.mkdir()
+        d.mkdir(exist_ok=True)
         script = d / "git"
         script.write_text(
             "#!/bin/bash\n"
             'for a in "$@"; do\n'
-            '  if [ "$a" = "--get-regexp" ]; then echo "fatal: simulated config failure" >&2; exit 128; fi\n'
+            '  if [ "$a" = "{}" ]; then echo "fatal: simulated config failure" >&2; exit 128; fi\n'
             "done\n"
-            'exec "{}" "$@"\n'.format(real),
+            'exec "{}" "$@"\n'.format(word, real),
             encoding="utf-8",
         )
         script.chmod(0o755)
@@ -954,6 +958,17 @@ class ListTests(IsolatedGit):
         self.assertIsNone(alpha["worktrees"])
         self.assertIsNone(self.repo_of(data, self.beta)["error"])
 
+    def test_porcelain_failure_is_repo_error_not_empty(self):
+        # 레포는 찾았는데 git worktree list 가 실패하는 갈래 — 빈 worktree 목록이 아니라 오류
+        data = self.list_json(env_extra={"PATH": self.fake_git_failing("worktree")})
+        for repo in (self.alpha, self.beta):
+            entry = self.repo_of(data, repo)
+            self.assertEqual(entry["error"], "알 수 없음 — fatal: simulated config failure")
+            self.assertIsNone(entry["worktrees"])
+            self.assertIsNone(entry["orphan_owner_keys"])
+        # 양의 짝: 진짜 git 이면 같은 레포의 worktree 가 나온다
+        self.assertEqual(len(self.repo_of(self.list_json(), self.alpha)["worktrees"]), 4)
+
     def test_owner_stale_when_created_before_admin_dir(self):
         self.assertEqual(self.cli("own", "--worktree", str(self.w1), "--purpose", "old")[0], 0)
         commondir = self.alpha / ".git" / "worktrees" / "w1" / "commondir"
@@ -966,6 +981,8 @@ class ListTests(IsolatedGit):
     def test_orphan_owner_keys(self):
         w5 = self.add_wt(self.alpha, self.t / "wts" / "w5", "--detach")
         self.assertEqual(self.cli("own", "--worktree", str(w5), "--purpose", "qg-base")[0], 0)
+        # 관리 폴더가 살아 있는 worktree 의 키는 사라진 것의 기록이 아니다
+        self.assertEqual(self.cli("own", "--worktree", str(self.w1), "--purpose", "live")[0], 0)
         self.g("-C", str(self.alpha), "worktree", "remove", "--force", str(w5))
         data = self.list_json()
         orphans = self.repo_of(data, self.alpha)["orphan_owner_keys"]
