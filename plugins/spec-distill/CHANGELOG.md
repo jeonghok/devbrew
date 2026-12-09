@@ -1,5 +1,10 @@
 # Changelog
 
+## [12.9.2] — 2026-12-09
+
+### Fixed
+- **임시 폴더 위치** — 공유 `run_docreview_codex_reviewer.sh` 와 `roadmap-draft` 의 `pr-merge.md` · `spec-review` skill 의 `mktemp` 가 `"${TMPDIR:-/tmp}/<이름>.XXXXXX"` 꼴이다. macOS 에서 `-t` · 이름 없는 꼴은 TMPDIR 를 무시하고 사용자 임시 폴더에 만들었다.
+
 ## [12.9.1] — 2026-12-08
 
 ### Fixed
