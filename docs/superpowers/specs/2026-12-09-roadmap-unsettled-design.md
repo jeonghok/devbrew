@@ -285,3 +285,19 @@ next_phase: superpowers:writing-plans
 - 고친 문면이 걸리는 기존 락(문서 문구를 grep 하는 테스트 · 줄 길이 · 옛 토큰 · 20줄 중복 검사)을 먼저 찾아 함께 고친다.
 - AC9 테스트의 자리(새 파일이면 실행 비트 · 이름 규칙).
 - 레포 전체 스위트 대조는 머지 전에 한 번.
+
+### Deferred to plan
+
+| # | 항목 |
+|---|---|
+| ed9bd740#r1.1 | 참고(component_relations) #2-지휘-걸음-3--pluginsspec-distillreferencesconducting-step-3md — 지휘자 없이 손 절차로 진행할 때 에픽을 고르는 자리에는 막힌 에픽을 건너뛰라는 글이 들어가지 않습니다. 같은 설계가 머지 뒤 단계에서는 손 절차와 지휘자 쪽에 둘 다 넣으면서, 다음 일 고르기에서는 그렇게 하지 않습니다. — 고치면: conducting-manual.md 의 2(에픽과 브랜치)에 「범위의 「안 한다」 갈래에 `막힘 —` 이 있는 에픽은 「준비」여도 고르지 않는다 — 다른 로드맵 산출물 확인과 모두 막혔을 때 멈춤은 지휘 순환 걸음 3 대로」 한 문장을 더한다. Files to Modify 의 3번 자리 줄에 이 손 절차 자리를 함께 적고, AC4 에 「conducting-manual 2 도 같은 뜻으로」를 붙인다. |
+| 45aa453b#r1.1 | 참고(feasibility) #constraints — 제약 절은 생성기가 범위 칸을 「한다 … / 안 한다 …」 꼴만 받는다고 적지만, 실제 생성기는 그 꼴이 아니어도 거절하지 않고 한 줄로 그대로 씁니다. 이 잘못된 전제 위에 생성기 통과 테스트(AC9)가 서 있습니다. — 고치면: 제약 문장을 이렇게 바꾼다: 「생성기는 범위 칸이 `한다 … / 안 한다 …` 꼴이면 하위 항목 둘(`한다:` · `안 한다:`)로 쓰고, 아니면 한 줄 그대로 쓴다(roadmap_render.py scope_lines). 다시 표로 읽을 때(scope_text)와 migrate 는 하위 항목 꼴을 요구한다. 막힘 줄은 「안 한다」 항목 안의 글이라 하위 항목 꼴을 지킨다.」 AC9 의 관측도 「rc 0」이 아니라 「렌더된 블록에 ` - 안 한다: 막힘 — …` 하위 항목 줄이 있고, 다시 표로 읽으면 범위가 그대로 돌아온다」로 바꾼다. |
+| ec6c2c80#r2.1 | 참고(data_flow) #3-머지-뒤--referencesconducting-step-6md-와-referencesconducting-manualmd-의-6 — 질문으로 못 적는 미정을 그 결과에 기대는 뒤 에픽에 적어 두면, 머지 뒤 재평가는 그 뒤 에픽이 머지될 때에야 그 줄을 읽습니다. 앞 에픽이 머지되어 미정이 풀릴 만해진 때에는 아무도 그 줄을 읽지 않습니다. — 고치면: 설계 3 의 셋째 줄과 AC6 을 바꿉니다. 「머지된 에픽 범위와, 남은 에픽 가운데 머지된 에픽에 기대는 에픽(의존 칸에 머지된 에픽이 있는 것) 범위의 `미정 — …` 줄을 함께 읽는다」로 씁니다. 두 자리를 다 허락하는 D9 는 그대로 둡니다. |
+| 63f51a31#r2.1 | 참고(feasibility) #4-컨텍스트-쌓기--pluginsspec-distillskillscontext-buildskillmd — 잰 결과를 레포 주장(RC 번호)으로 싣겠다고 했는데, 레포 주장 계약은 파일 경로와 그 안의 자리를 꼭 요구하고 검문 단계는 그 자리의 구현을 읽어 주장과 맞는지 봅니다. 실행해서 잰 값이 어떤 경로와 자리를 다는지가 설계에 없습니다. |
+| b9dcbcad#r2.1 | 참고(ambiguity) #2-지휘-걸음-3--pluginsspec-distillreferencesconducting-step-3md — 막힌 에픽을 건너뛴 이유를 보일 자리가 「차례 표나 자리 글」로 적혀 있습니다. 「차례 표」는 지휘 문서 어디에도 없는 이름이라, 계획이 어느 자리를 가리키는지 짐작해야 합니다. |
+| 2e6610eb#r2.1 | 참고(testing) #verification-plan — 막힘 줄 생성기 테스트의 통과 기준이 「rc 0 과 범위 보존」뿐입니다. 그런데 지금 생성기는 범위 칸의 꼴을 검사하지 않고, 꼴이 깨진 칸도 한 줄로 그대로 써서 rc 0 을 냅니다. 그래서 적어 둔 변이(막힘 줄을 「한다」 앞으로 옮기기)로도 테스트가 빨개지지 않을 수 있습니다. |
+
+## 결정 기록
+
+- docreview 계수 — spec-distill-59ec298a/2026-12-09-roadmap-unsettled-design-155715931d42f45a r1: advice_new=2 · advice_repeat=0 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-12-09-roadmap-unsettled-design-155715931d42f45a r2: advice_new=4 · advice_repeat=1 · mc_preexisting_new=0
