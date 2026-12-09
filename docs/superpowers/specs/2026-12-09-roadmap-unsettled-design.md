@@ -110,7 +110,7 @@ next_phase: superpowers:writing-plans
 
 ### 5. 판 올림
 
-- spec-distill 을 minor 로 올린다(12.9.1 → 12.10.0). 동작 지침이 늘기 때문이다. `CHANGELOG.md` 에 적는다.
+- spec-distill 을 minor 로 올린다(기본 브랜치가 다른 PR 로 이미 12.10.0 이라 12.10.0 → 12.11.0). 동작 지침이 늘기 때문이다. `CHANGELOG.md` 에 적는다.
 - 판 문자열을 박은 락이 있으면 레포 규칙대로 다룬다(계획이 확인).
 
 ## brief 와 달라진 것
@@ -167,7 +167,7 @@ next_phase: superpowers:writing-plans
 - **AC7** — context-build SKILL 에 「돌려 봐야 아는 사실은 brief 전에 재고 `RC<n>` 으로 싣는다」 문단이 있고, 누가 재는지를 본체나 agent 하나로 묶지 않는다.
 - **AC8** — 템플릿 · 생성기 · 렌더러 · 상태 계산 · 배정 검사 코드는 바뀌지 않는다(`git diff` 가 `plugins/spec-distill/scripts/` · `templates/` 를 건드리지 않는다).
 - **AC9** — 막힘 줄을 「안 한다」 첫머리에 둔 에픽 행이 지금의 생성기(`roadmap_write.py`)를 통과하고, 렌더된 로드맵이 범위를 그대로 싣는다. 테스트 하나로 잠근다.
-- **AC10** — spec-distill 판이 12.10.0 으로 오르고 CHANGELOG 에 이 변경이 적힌다. 레포 전체 스위트가 기준 브랜치 대비 새 실패 없이 통과한다.
+- **AC10** — spec-distill 판이 12.11.0 으로 오르고 CHANGELOG 에 이 변경이 적힌다. 레포 전체 스위트가 기준 브랜치 대비 새 실패 없이 통과한다.
 - **AC11** — PR 이 머지되면 이슈 #424 가 닫힌다(PR 본문에 `Closes #424`).
 
 ## Files to Modify
