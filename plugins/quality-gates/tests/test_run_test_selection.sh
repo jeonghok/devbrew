@@ -734,6 +734,39 @@ case_probe_keeps_env_prefix_modules() {
   rmrepo
 }
 
+# #392 — 준비 명령(venv · pip)과 러너가 만드는 바이트코드 캐시는 일회용 트리의 git-dir 아래로 간다. 시스템 Python 의
+# 기본 캐시(~/Library/Caches/com.apple.python)에 트리 경로를 본뜬 사본이 남지 않는다. 사용자가 정한 값은 덮지 않는다.
+pyc_fixture() {   # pyc_fixture — venv 준비가 도는 unittest 트리. 테스트는 그때의 sys.pycache_prefix 를 $REPO/probe 에 적는다
+  mkrepo
+  printf '# 빈 요구 파일 — 준비는 .venv 만 만든다\n' > "$REPO/main/requirements.txt"; printf '.venv/\n' > "$REPO/main/.gitignore"
+  printf 'import os, sys, unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        with open(os.environ["PROBE_OUT"], "w", encoding="utf-8") as fh:\n            fh.write(sys.pycache_prefix or "")\n' > "$REPO/main/tests/test_pyc.py"
+  mktree
+}
+pyc_run() { PROBE_OUT="$REPO/probe" bash "$RTS" run "$TREE" unittest per-unit "$REPO/rows.tsv" tests/test_pyc.py 2>/dev/null; }
+case_pycache_in_tree_gitdir() {
+  pyc_fixture || { rmrepo; return; }
+  local want; want="$(git -C "$TREE" rev-parse --absolute-git-dir)/qg-pycache"
+  env -u PYTHONPYCACHEPREFIX PROBE_OUT="$REPO/probe" bash "$RTS" run "$TREE" unittest per-unit "$REPO/rows.tsv" tests/test_pyc.py 2>/dev/null
+  assert_eq "$(row_of "$REPO/rows.tsv" tests/test_pyc.py | cut -f1)" "pass" "pycache_in_tree_gitdir 전제: 테스트가 돌았다"
+  assert_eq "$(cat "$REPO/probe" 2>/dev/null)" "$want" "pycache_in_tree_gitdir: 캐시 자리는 그 트리의 git-dir 아래(절대 경로)다"
+  local c="$HOME/Library/Caches/com.apple.python" real; real=$(cd "$TREE" && pwd -P)
+  [ ! -e "$c$TREE" ] && [ ! -e "$c$real" ] && ok "pycache_in_tree_gitdir: 시스템 Python 기본 캐시에 트리 경로가 생기지 않는다" \
+    || no "pycache_in_tree_gitdir: 기본 캐시에 트리 경로가 생겼다 ($c$real)"
+  rmrepo
+}
+case_pycache_respects_user_value() {
+  pyc_fixture || { rmrepo; return; }
+  PYTHONPYCACHEPREFIX="$REPO/mine" pyc_run
+  assert_eq "$(cat "$REPO/probe" 2>/dev/null)" "$REPO/mine" "pycache_respects_user_value: 사용자가 정한 값은 그대로다"
+  rmrepo
+}
+case_pycache_empty_is_unset() {
+  pyc_fixture || { rmrepo; return; }
+  PYTHONPYCACHEPREFIX= pyc_run
+  assert_eq "$(cat "$REPO/probe" 2>/dev/null)" "$(git -C "$TREE" rev-parse --absolute-git-dir)/qg-pycache" "pycache_empty_is_unset: 빈 값은 정하지 않은 것으로 본다"
+  rmrepo
+}
+
 for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_R17_failed_assign_removes_stale_file case_R17_output_path_is_directory_fails \
          case_R20_assign_refuses_units_outside_tree case_R20_shell_scope \
@@ -754,7 +787,8 @@ for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_zero_tests_is_error_both_axes case_zero_tests_low_python case_support_after_probe \
          case_six_repo_files_claimed case_run_chdir_lazy_import case_probe_refuses_forged_line case_probe_relative_assign_path \
          case_probe_keeps_fixture_paths case_probe_one_time_registration case_probe_failed_import_does_not_block_next \
-         case_probe_keeps_out_of_tree_modules case_probe_keeps_env_prefix_modules; do
+         case_probe_keeps_out_of_tree_modules case_probe_keeps_env_prefix_modules \
+         case_pycache_in_tree_gitdir case_pycache_respects_user_value case_pycache_empty_is_unset; do
   echo "== $c"; $c
 done
 finish

@@ -344,6 +344,19 @@ runner_available() {
 # 실행 관문. 순서가 계약이다: kill switch → 이 트리의 감지(R14) → setup 이 만들 환경 디렉토리가
 # 무시되는가 → setup(R3) → 러너 가용성(R3). setup 앞에서 디렉토리를 봐야 무시되지 않는 디렉토리에
 # 설치하지 않고, 가용성은 setup 뒤에 봐야 setup 이 설치하는 러너를 놓치지 않는다.
+# 바이트코드 캐시 자리(#392) — 준비 명령(venv · pip)과 러너가 만드는 .pyc 를 그 일회용 트리의 git-dir 아래로 보낸다.
+# git status 에 보이지 않고, `git worktree remove` 가 git-dir 을 통째로 지우므로 트리와 함께 사라진다. 시스템 Python 의
+# 기본 캐시(macOS 는 ~/Library/Caches/com.apple.python)에 트리 경로를 본뜬 사본이 쌓이지 않게 한다. pip 는 설치할 때
+# .pyc 를 일부러 만들어 PYTHONDONTWRITEBYTECODE 가 막지 못하지만 이 자리는 따른다(2026-12-09 실측).
+# 사용자가 비어 있지 않은 값을 정했으면 덮지 않는다. git-dir 을 읽지 못하면 아무것도 바꾸지 않는다.
+use_tree_pycache() {
+  local gd
+  [[ -n "${PYTHONPYCACHEPREFIX:-}" ]] && return 0
+  gd=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null) || return 0
+  [[ -n "$gd" ]] || return 0
+  export PYTHONPYCACHEPREFIX="$gd/qg-pycache"
+}
+
 adapter_usable() {
   local w=$1 runner=$2 scmd env_dir
   USABLE_REASON=""
@@ -355,6 +368,7 @@ adapter_usable() {
     echo "run-test-selection: 어댑터 사용 불가: $runner — 이 트리가 선언하지 않았다 (in $w)" >&2
     USABLE_REASON=not_detected; return 1
   fi
+  use_tree_pycache "$w"
   scmd=$(setup_cmd_of "$w" "$runner")
   if [[ "$scmd" != "-" ]]; then
     env_dir=$(setup_env_dir_of "$w" "$runner")
