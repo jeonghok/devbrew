@@ -22,17 +22,17 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 - 병렬: E2 와 병렬
 - 순서 이유: 사용자가 정한 순서의 「확실한 수리」 — 재검토의 계기가 된 문제다
 
-### E2 — 전송 끄기와 최소 판
+### E2 — 전송 끄기와 codex 판 검사 지우기
 - 의도: devbrew 가 부르는 codex · gh 가 사용 기록을 밖으로 보내지 않게 하고, 사용자가 직접 쓰는 쪽은 끄는 법을 알린다
 - 범위:
-  - 한다: codex 호출 세 자리에 끄는 설정 넘기기 · devbrew 스크립트와 안내 글의 gh 호출에 끄는 설정 붙이기 · 사용자가 직접 쓰는 codex · gh 를 끄는 법 안내 · codex · gh 최소 판을 보안 권고에 맞춰 올릴지 정하기 · superpowers 의 로고 불러오기를 끌지 정하기
-  - 안 한다: 사용자가 직접 쓰는 codex · gh 의 설정을 대신 바꾸기 · 결과 파일의 도구 판 칸
+  - 한다: codex 호출 세 자리에 끄는 설정 넘기기 · devbrew 스크립트와 안내 글의 gh 호출에 끄는 설정 붙이기 · 사용자가 직접 쓰는 codex · gh 를 끄는 법 안내 · codex 의 판 검사(최소 판 · 알려진 고장 판) 지우기 · superpowers 의 로고 불러오기를 끌지 정하기
+  - 안 한다: 사용자가 직접 쓰는 codex · gh 의 설정을 대신 바꾸기 · 결과 파일의 도구 판 칸 · 의존 표의 판 제약(E6)
 - 의존: 없음
 - 브랜치: feature/telemetry-off
 - 묶음: E2.md
-- 경로 예약: plugins/quality-gates/scripts/run_codex_reviewer.sh, plugins/quality-gates/scripts/run_artifact_codex_reviewer.sh, shared/docreview/scripts/run_docreview_codex_reviewer.sh, shared/codex/runner_common.sh, shared/codex/detect_codex.sh, plugins/quality-gates/scripts/publish-comment.sh, plugins/quality-gates/scripts/discover-spec.sh, plugins/spec-distill/scripts/gh_repo.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/existing-first.md, plugins/quality-gates/dependencies.md, plugins/spec-distill/dependencies.md
+- 경로 예약: plugins/quality-gates/scripts/run_codex_reviewer.sh, plugins/quality-gates/scripts/run_artifact_codex_reviewer.sh, shared/docreview/scripts/run_docreview_codex_reviewer.sh, shared/codex/runner_common.sh, shared/codex/detect_codex.sh, plugins/quality-gates/scripts/publish-comment.sh, plugins/quality-gates/scripts/discover-spec.sh, plugins/spec-distill/scripts/gh_repo.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/existing-first.md, plugins/spec-distill/references/conducting-step-5.md, plugins/project-init/templates/shared/pr-process.md
 - 크기: 중간
-- 병렬: E1 과 병렬
+- 병렬: E1 · E6 과 병렬
 - 순서 이유: 사용자가 정한 순서의 「확실한 수리」 — 재기가 codex 를 여러 번 부르기 전에 꺼 둔다
 
 ### E3 — 결과 파일 기록 칸
@@ -74,6 +74,19 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 - 크기: 큼
 - 순서 이유: 교체는 재기의 결과가 있어야 설계할 수 있다
 
+### E6 — 판 제약 걷어내기
+- 의도: devbrew 가 기대는 도구 · 플러그인에 판 제약을 두지 않는다 — 확인한 적 없는 「필요 판」 을 알리는 틀린 정보를 없애고, 없으면 설치하라고 알리는 것만 남긴다
+- 범위:
+  - 한다: 의존 표의 최소 판 · 잰 날짜 칸과 판을 견주는 진입 검사 지우기 · 판을 재는 명령 지우기 · 「모든 실패에 대비하지 않는다 — 안 되면 모델이 대처한다」 를 플러그인 작성 문서에 원칙으로 적기
+  - 안 한다: codex 의 판 검사(E2) · 없을 때 설치하라고 알리는 것 없애기 · 결과 파일의 도구 판 칸(E3)
+- 의존: 없음
+- 브랜치: feature/drop-version-floors
+- 묶음: E6.md
+- 경로 예약: shared/deps/check_deps.py, plugins/quality-gates/dependencies.md, plugins/spec-distill/dependencies.md, plugins/project-init/dependencies.md, docs/plugin-authoring.md
+- 크기: 중간
+- 병렬: E1 · E2 · E3 과 병렬
+- 순서 이유: 사용자가 2026-12-09 E2 설계 대화에서 정했다 — 판 제약은 틀린 정보를 준다
+
 ## 지휘 절차
 
 이 로드맵은 지휘자가 이끈다 — `/spec-distill:epic-conductor docs/superpowers/roadmaps/2026-12-07-qg-rethink-brief/roadmap.md`. 다시 불러도 git 과 기계 상태에서 상태를 다시 계산해 같은 자리에서 잇는다. 지휘자 없이 진행하려면 지휘자를 부르지 않은 채 spec-distill 의 `references/conducting.md` 끝 절 「손으로 따르는 절차」 를 따른다.
@@ -91,6 +104,17 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 ### 2026-12-08 · 처음 로드맵
 - 원문:
   - 「승인」
+
+### 2026-12-09 · 판 제약 걷어내기를 새 에픽(E6)으로 더하고, E2 는 최소 판을 올릴지 정하는 대신 codex 의 판 검사를 지운다 — E2 설계 대화에서 사용자가 판 제약을 두지 말라고 정했다
+- 바뀜: 바뀐 에픽 E2 · 새 에픽 E6 「판을 꼭 둬야해?」 · 「설치하라는거만 두면 안되나」 · 「아니 판 제약을 두지 말라고 그냥 지워」 · 「2」 · 「안되면 모델이 알아서 대처 할거야 모든걸 다 대비하지 않아도 돼」 · 「오히려 잘못된 정보를 주고 있는 거야 이거는 원칙으로 나중에서 devbrew에서 이어질 수 있게 해줘」 · 「이대로 다시 나눈다 (권장)」
+- 원문:
+  - 「판을 꼭 둬야해?」
+  - 「설치하라는거만 두면 안되나」
+  - 「아니 판 제약을 두지 말라고 그냥 지워」
+  - 「2」
+  - 「안되면 모델이 알아서 대처 할거야 모든걸 다 대비하지 않아도 돼」
+  - 「오히려 잘못된 정보를 주고 있는 거야 이거는 원칙으로 나중에서 devbrew에서 이어질 수 있게 해줘」
+  - 「이대로 다시 나눈다 (권장)」
 
 ## 위험 번호표
 
