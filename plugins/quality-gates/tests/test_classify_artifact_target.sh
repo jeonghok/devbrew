@@ -26,5 +26,5 @@ check "no extension ambiguous" "LICENSE" ambiguous
 check "yaml unlisted -> ambiguous" "config.yaml" ambiguous
 check "json unlisted -> ambiguous" "package.json" ambiguous
 # 디렉터리 -> ambiguous (실제 디렉터리 fixture)
-tmp="$(mktemp -d)"; check "directory ambiguous" "$tmp" ambiguous; rmdir "$tmp"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; check "directory ambiguous" "$tmp" ambiguous; rmdir "$tmp"
 finish

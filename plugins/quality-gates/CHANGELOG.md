@@ -3,12 +3,30 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.3.4] — 2026-12-09
+
+### Fixed
+- **차등 테스트의 바이트코드 캐시** — 공유 `run-test-selection.sh` 가 준비 명령(venv · pip)과 러너가 만드는 `.pyc` 를 일회용 트리의 git 폴더 아래로 보낸다. 트리를 지우면 함께 사라지고, 시스템 Python 의 기본 캐시(`~/Library/Caches/com.apple.python`)에 쌓이지 않는다. 직접 정한 `PYTHONPYCACHEPREFIX` 는 그대로 둔다.
+- **차등 테스트의 venv 준비** — 준비 명령의 임시 폴더도 일회용 트리의 git 폴더 아래로 보낸다. venv 를 만들 때 pip 가 `TMPDIR` 에 풀어 두고 지우지 않던 `cacert.pem` 이 실행마다 하나씩 쌓이지 않는다(#392).
+- **artifact codex 러너의 프롬프트 생성 오류** — 생성기 오류가 작업 폴더 안 파일이 아니라 stderr 로 바로 나온다. 끝에 작업 폴더를 지워도 실패 원인이 남는다.
+
+## [19.3.3] — 2026-12-09
+
+### Fixed
+- **깨진 계수 원장(공유 `docreview_state.py`)** — 원장의 `count_logged` 값이 list 가 아니면(null 포함) 옛 원장으로 읽지 않고 `count_logged_corrupt` 로 멈춘다. 계수 줄을 쓰기 전에 멈춘다.
+- **`codex_jsonl.py` docstring** — 잘못된 이스케이프 경고가 나지 않고, 도출 명령의 `\1` 이 제어 글자로 바뀌지 않는다.
+
+## [19.3.2] — 2026-12-09
+
+### Fixed
+- **레포 밖 codex 러너 알림** — git 레포 밖에서 `codex_profile` 을 적지 않았으면 codex 러너가 「레포 설정에서 읽지 못했을 수 있어」 줄을 내지 않는다. 레포 밖에는 놓칠 레포 설정이 없다. 사용자 설정에 적은 `codex_profile` 은 레포 밖에서도 그대로 먹는다.
+
 ## [19.3.1] — 2026-12-09
 
 ### Fixed
-- **codex 리뷰어 작업 폴더** — `run_codex_reviewer.sh` · `run_artifact_codex_reviewer.sh` 가 끝날 때(성공 · 실패 · 중단 모두) 프롬프트와 codex 출력을 담은 작업 폴더를 지운다. 전에는 실행마다 하나씩 임시 폴더에 영구히 남았다(#392). 작업 폴더는 이제 호출한 쪽의 `TMPDIR` 아래에 만든다 — macOS 의 `mktemp -t` 는 `TMPDIR` 을 무시했다. artifact 러너의 프롬프트 생성기 오류는 작업 폴더 안 파일이 아니라 stderr 로 바로 나온다 — 폴더를 지워도 실패 원인이 남는다.
-- **차등 테스트의 바이트코드 캐시** — 공유 `run-test-selection.sh` 가 준비 명령(venv · pip)과 러너가 만드는 `.pyc` 를 일회용 트리의 git 폴더 아래로 보낸다. 트리를 지우면 함께 사라지고, 시스템 Python 의 기본 캐시(`~/Library/Caches/com.apple.python`)에 쌓이지 않는다. 직접 정한 `PYTHONPYCACHEPREFIX` 는 그대로 둔다.
-- **차등 테스트의 venv 준비** — 준비 명령의 임시 폴더도 일회용 트리의 git 폴더 아래로 보낸다. venv 를 만들 때 pip 가 `TMPDIR` 에 풀어 두고 지우지 않던 `cacert.pem` 이 실행마다 하나씩 쌓이지 않는다(#392).
+- **codex 러너의 작업 폴더** — `run_codex_reviewer.sh` · `run_artifact_codex_reviewer.sh` 가 끝날 때(성공 · codex 실패 · 중간 종료) 자기 작업 폴더를 지운다. 전에는 실행마다 임시 폴더에 하나씩 남았다. 지우기가 실패해도 「codex 실패」 기록을 먼저 남기고 경고 한 줄만 낸다 — 기록이 빠지면 빈 결과가 「지적 0건」으로 읽힌다.
+- **실행 임시 폴더** — 파이프라인 Step 3 의 실행 임시 폴더(`qg-run.*`)를 세션 폴더의 `run-tmp.txt` 에 적고, 실행이 어느 경로로 끝나든 판정 단계에서 지운다. 앞 실행이 지우지 못하고 남긴 것은 다음 실행의 setup 앞에서 지운다.
+- **임시 폴더 위치** — 스크립트의 `mktemp` 가 모두 `"${TMPDIR:-/tmp}/<이름>.XXXXXX"` 꼴이다. macOS 에서 `-t` · 이름 없는 꼴은 TMPDIR 를 무시하고 사용자 임시 폴더에 만들었다.
 
 ## [19.3.0] — 2026-12-09
 

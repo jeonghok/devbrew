@@ -47,7 +47,7 @@ QG="$ROOT/plugins/quality-gates"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/abort_trigger.sh"
 
-tmp="$(mktemp -d -t qg-degrade-XXXXXX)" || exit 1
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/qg-degrade.XXXXXX")" || exit 1
 trap 'rc=$?; rm -rf "$tmp"; exit $rc' EXIT
 mkdir -p "$tmp/root/scripts" "$tmp/bin"
 abort_trigger_sleeping_codex "$tmp/binabort"

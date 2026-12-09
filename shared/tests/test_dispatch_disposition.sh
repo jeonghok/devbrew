@@ -57,7 +57,7 @@ REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 #    형제 test_no_new_duplication.sh:82 가 같은 구조를 쓰는 것은 그 본문에 트리거
 #    문자가 없어서이지 구조가 안전해서가 아니다. 파일로 받으면 셸이 파이썬 내용을
 #    아예 안 본다.
-TMPD="$(mktemp -d -t dispdisp-XXXXXX)" || exit 1
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/dispdisp.XXXXXX")" || exit 1
 trap 'rm -rf "$TMPD"' EXIT
 PYTHONDONTWRITEBYTECODE=1 python3 - "$REPO_ROOT" > "$TMPD/out.txt" <<'PY'
 import re

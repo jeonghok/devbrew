@@ -109,9 +109,8 @@ fi
 cd "$PROJECT_DIR" 2>/dev/null || { emit_fail "project_dir_unreachable" || exit 3; exit 0; }
 
 SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/qg-art-codex.XXXXXX")" || { emit_fail "scratch_uncreatable" || exit 3; exit 0; }
-# 작업 폴더(프롬프트 · codex 출력)는 degrade 기록 **뒤에** 지운다(#392). 지우기를 담은 trap 은 대입이 성공한
-# **뒤에** 다시 건다 — 앞에서 걸면 호출한 쪽 환경의 SCRATCH 를 만들기 전 종료가 지운다.
-trap '_degrade_if_empty; rm -rf "$SCRATCH"' EXIT
+# 작업 폴더를 만든 뒤에 트랩을 다시 건다 — 끝날 때 지운다(#392). 대입보다 먼저 걸면 mktemp 실패 때 `rm -rf ""` 가 돈다.
+trap '_degrade_if_empty; rm -rf -- "$SCRATCH" || echo "[quality-gates] 작업 폴더를 지우지 못했다: $SCRATCH" >&2' EXIT
 PROMPT="$SCRATCH/prompt.md"
 JSONL="$SCRATCH/codex.jsonl"
 ERR="$SCRATCH/codex.stderr"

@@ -17,7 +17,7 @@ REPO=""
 # origin/HEAD → origin/main (= main 의 tip) — 기준선은 origin/HEAD 하나다.
 # Sets global REPO and leaves CWD inside it (on feature, clean tree).
 mk_repo_feature_ahead() {
-  REPO=$(mktemp -d) || exit 1; cd "$REPO" || exit 1   # fail-closed: never run git in caller's repo
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$REPO" || exit 1   # fail-closed: never run git in caller's repo
   git init -q
   git config user.email t@t.test; git config user.name tester
   git checkout -q -b main
@@ -98,7 +98,7 @@ case_ng4_untracked_counted() {
 # degraded in a common setup. A correct branch_ahead_count (>0) + degraded=no
 # proves the internal merge_base resolved (merge_base is no longer emitted in v2.7.0).
 case_f2_origin_head_no_local_main() {
-  local remote; remote=$(mktemp -d) || exit 1; git init -q --bare "$remote"
+  local remote; remote=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; git init -q --bare "$remote"
   mk_repo_feature_ahead
   git remote add origin "$remote"
   git push -q origin main
@@ -134,7 +134,7 @@ case_degraded_detached() {
 
 # AC4: no main/master base branch + no remote → degraded + exit 0
 case_degraded_no_base() {
-  REPO=$(mktemp -d) || exit 1; cd "$REPO" || exit 1   # fail-closed
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$REPO" || exit 1   # fail-closed
   git init -q; git config user.email t@t.test; git config user.name tester
   git checkout -q -b weirdname
   echo x > a.txt; git add a.txt; git commit -qm x
@@ -154,13 +154,13 @@ case_degraded_no_base() {
 # own `--is-shallow-repository == true` is asserted so this case cannot pass vacuously
 # (e.g. if a future git silently full-clones the local path).
 case_degraded_shallow() {
-  local origin; origin=$(mktemp -d) || exit 1
+  local origin; origin=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1
   ( cd "$origin" || exit 1
     git init -q; git config user.email t@t.test; git config user.name tester
     git checkout -q -b main
     echo base > a.txt; git add a.txt; git commit -qm base
     echo more >> a.txt; git commit -qam more ) || exit 1
-  REPO=$(mktemp -d) || exit 1
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1
   # file:// forces the transport that honors --depth (a plain local path may ignore it).
   git clone -q --depth 1 "file://$origin" "$REPO/clone" 2>/dev/null
   cd "$REPO/clone" || { cd / && rm -rf "$REPO" "$origin"; no "shallow clone setup"; return; }

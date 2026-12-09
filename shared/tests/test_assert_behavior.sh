@@ -26,7 +26,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 pass=0; fail=0
 t_ok() { pass=$((pass+1)); echo "  ✓ $1"; }
 t_no() { fail=$((fail+1)); echo "  ✗ $1"; }
-TMP="$(mktemp -d -t assert-behav-XXXXXX)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/assert-behav.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 # 파일 대상 헬퍼의 픽스처. `absent-file` 은 **만들지 않는다** — 부재 시 fail-closed 인지가
 # 아래 probe 목록의 마지막 항목이고, 그 이빨은 이관 전 test_adversarial_model_consistency.sh:39

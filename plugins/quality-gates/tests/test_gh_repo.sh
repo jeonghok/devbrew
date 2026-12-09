@@ -8,7 +8,7 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 GR="$ROOT/plugins/quality-gates/scripts/gh-repo.sh"
 BASH_BIN="$(command -v bash)" || exit 1
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
 T="$(cd "$T" && pwd -P)" || exit 1

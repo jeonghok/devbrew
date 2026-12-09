@@ -7,10 +7,14 @@ set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RTS="$(cd -- "$SCRIPT_DIR/.." && pwd)/scripts/run-test-selection.sh"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
+# 이 테스트와 하위 프로세스(uv · 픽스처의 tempfile)가 만드는 임시 파일을 한 폴더에 모으고 끝에 지운다(#392).
+_OWN_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qg-rts-test.XXXXXX")" || exit 1
+trap 'rm -rf -- "$_OWN_TMP"' EXIT
+export TMPDIR="$_OWN_TMP"
 
 REPO=""; TREE=""
 mkrepo() {
-  REPO=$(mktemp -d) && [ -d "$REPO" ] || { echo "mktemp 실패" >&2; exit 1; }
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$REPO" ] || { echo "mktemp 실패" >&2; exit 1; }
   git init -q -b main "$REPO/main" || exit 1
   git -C "$REPO/main" config user.email t@t; git -C "$REPO/main" config user.name t
   git -C "$REPO/main" config commit.gpgsign false
@@ -531,7 +535,7 @@ pick_python() {
 zero_with() {   # zero_with <low|high>
   local py shim
   py=$(pick_python "$1") || { no "zero_tests_low_python: 이 기계에 $1 판 파이썬이 없다 — 이 케이스를 돌지 못했다(통과로 세지 않는다)"; return; }
-  shim=$(mktemp -d) && [ -d "$shim" ] || { no "심 폴더 mktemp 실패"; return; }
+  shim=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$shim" ] || { no "심 폴더 mktemp 실패"; return; }
   printf '#!/bin/bash\nexec %q "$@"\n' "$py" > "$shim/python3"; chmod +x "$shim/python3"
   local v; v=$(PATH="$shim:$PATH" python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
   ok "zero_tests_low_python: 심의 python3 는 $v ($1)"
@@ -560,7 +564,7 @@ case_six_repo_files_claimed() {
   local ROOT C W six f rows err
   ROOT=$(cd "$SCRIPT_DIR/../../.." && pwd)
   command -v uv >/dev/null 2>&1 || { no "six_repo_files_claimed: uv 가 없어 돌지 못했다(통과로 세지 않는다)"; return; }
-  C=$(mktemp -d) && [ -d "$C" ] || { no "mktemp 실패"; return; }
+  C=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$C" ] || { no "mktemp 실패"; return; }
   git clone -q --shared --no-checkout "$ROOT" "$C/clone" 2>/dev/null \
     && git -C "$C/clone" worktree add -q --detach "$C/wt" "$(git -C "$ROOT" rev-parse HEAD)" 2>/dev/null \
     || { no "six_repo_files_claimed: 일회용 트리를 만들지 못했다"; rm -rf "$C"; return; }

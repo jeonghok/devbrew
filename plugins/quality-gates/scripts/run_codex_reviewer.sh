@@ -168,11 +168,8 @@ SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/qg-codex-rev.XXXXXX")" || {
   echo '{"codex_failed": true, "reason": "scratch_dir_uncreatable"}' > "$OUTPUT_PATH"
   exit 0
 }
-# 작업 폴더(프롬프트 · codex 출력)는 degrade 기록 **뒤에** 지운다(#392). 지우기를 담은 trap 은 대입이 성공한
-# **뒤에** 다시 건다 — 앞에서 걸면 호출한 쪽 환경의 SCRATCH 를 만들기 전 종료가 지운다.
-# 이 스크립트는 `set -e` 라 trap 안에서도 실패한 명령이 그 자리에서 셸을 끝낸다. degrade 기록이 실패해도(exit 3 —
-# 디스크가 찬 경우) 지우기는 돌고, 지우기가 실패해도 종료 코드는 바뀌지 않게 둘을 잇는다.
-trap '_drc=0; _degrade_if_empty "$OUTPUT_PATH" aborted_before_completion || _drc=$?; rm -rf "$SCRATCH" || true; [ "$_drc" -eq 0 ] || exit "$_drc"' EXIT
+# 작업 폴더를 만든 뒤에 트랩을 다시 건다 — 끝날 때 지운다(#392). 대입보다 먼저 걸면 mktemp 실패 때 `rm -rf ""` 가 돈다.
+trap '_degrade_if_empty "$OUTPUT_PATH" aborted_before_completion; rm -rf -- "$SCRATCH" || echo "[quality-gates] 작업 폴더를 지우지 못했다: $SCRATCH" >&2' EXIT
 PROMPT_FILE="$SCRATCH/prompt.md"
 STDOUT_FILE="$SCRATCH/codex.jsonl"
 STDERR_FILE="$SCRATCH/codex.stderr"

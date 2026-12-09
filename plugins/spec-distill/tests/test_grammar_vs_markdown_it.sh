@@ -11,11 +11,12 @@ fi
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 export PYTHONDONTWRITEBYTECODE=1
+# 이 테스트와 하위 프로세스(uv · 픽스처의 tempfile)가 만드는 임시 파일을 한 폴더에 모으고 끝에 지운다(#392).
+_OWN_TMP="$(mktemp -d "${TMPDIR:-/tmp}/sd-grammar-test.XXXXXX")" || exit 1
+trap 'rm -rf -- "$_OWN_TMP"' EXIT
+export TMPDIR="$_OWN_TMP"
 if command -v uv >/dev/null 2>&1; then
-  # uv 는 TMPDIR 에 프로젝트 경로마다 잠금 파일을 남긴다 — 이 실행만의 폴더를 주고 끝나면 지운다(#392).
-  UVTMP="$(mktemp -d "${TMPDIR:-/tmp}/grammar-uv.XXXXXX")" || exit 1
-  trap 'rm -rf "$UVTMP"' EXIT
-  ( cd "$HERE" && TMPDIR="$UVTMP" uv run --locked --group dev --project "$ROOT" python -W ignore -m unittest -q grammar_vs_markdown_it_check )
+  ( cd "$HERE" && uv run --locked --group dev --project "$ROOT" python -W ignore -m unittest -q grammar_vs_markdown_it_check )
 else
   echo "확인 못 함(uv 없음) — 고정한 개발 의존(markdown-it-py)을 받을 수 없어 교차 확인을 돌리지 못했다"
   exit 3

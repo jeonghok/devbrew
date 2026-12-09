@@ -13,7 +13,7 @@ SED="$ROOT/plugins/spec-distill/scripts/seed_edit_diff.py"
 DS="$ROOT/shared/docreview/scripts/docreview_state.py"
 PROFILE="$ROOT/plugins/spec-distill/references/docreview-profiles/design-doc.md"
 DOC="$ROOT/shared/tests/fixtures/docreview/design-sample.md"
-T="$(mktemp -d -t sd-state-writes-XXXXXX)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/sd-state-writes.XXXXXX")" || exit 1
 trap 'chmod -R u+w "$T" 2>/dev/null; rm -rf "$T"' EXIT
 
 mk_case() {   # mk_case <이름> → $T/<이름>/{work,out,state}, work/seed.md
@@ -582,7 +582,7 @@ probe_bash 'exec >' 1 "$W" 'exec > "$STATE_DIR/x"'
 probe_bash '| tee' 1 "$W" 'cmd | tee "$STATE_DIR/x"'
 probe_bash 'touch' 1 "$W" 'touch "$STATE_DIR/x"'
 probe_bash '$( > )' 1 "$W" 'x="$(cmd > "$STATE_DIR/y")"'
-probe_bash 'mktemp 뒤 다시 대입' 1 "$W" 'x="$(mktemp)"; x="$STATE_DIR/y"; echo > "$x"'
+probe_bash 'mktemp 뒤 다시 대입' 1 "$W" 'x="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")"; x="$STATE_DIR/y"; echo > "$x"'
 probe_bash 'tee >(…)' 1 '프로세스 치환' 'tee >(cat)'
 probe_bash '따옴표 없는 heredoc' 1 '읽을 수 없는 heredoc 본문' "$(printf 'cat <<EOF\n$(touch y)\nEOF')"
 probe_bash '줄 잇기' 1 "$W" "$(printf 'cmd \\\n> "$STATE_DIR/x"')"
@@ -594,8 +594,8 @@ probe_md '```bash + 공백' 1 "$O" "$(printf '```bash \ncmd > "$STATE_DIR/x"\n``
 probe_md '~~~bash' 1 "$O" "$(printf '~~~bash\ncmd > "$STATE_DIR/x"\n~~~\n')"
 probe_md '```BASH' 1 "$O" "$(printf '```BASH\ncmd > "$STATE_DIR/x"\n```\n')"
 probe_md 'CRLF 펜스' 1 "$O" "$(printf '```bash\r\ncmd > "$STATE_DIR/x"\r\n```\r\n')"
-probe_bash 'mktemp heredoc(양성)' 0 - "$(printf 'T="$(mktemp)"; cat > "$T" <<'"'"'EOF'"'"'\n> "$STATE_DIR/y"\nEOF')"
-probe_bash 'mktemp || /dev/null(양성)' 0 - "$(printf 'e="$(mktemp 2>/dev/null || printf '"'"'/dev/null'"'"')"; cmd 2>"$e"')"
+probe_bash 'mktemp heredoc(양성)' 0 - "$(printf 'T="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")"; cat > "$T" <<'"'"'EOF'"'"'\n> "$STATE_DIR/y"\nEOF')"
+probe_bash 'mktemp || /dev/null(양성)' 0 - "$(printf 'e="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX" 2>/dev/null || printf '"'"'/dev/null'"'"')"; cmd 2>"$e"')"
 probe_bash '>&2(양성)' 0 - 'echo x >&2'
 probe_bash '2>&1(양성)' 0 - 'cmd 2>&1'
 probe_bash '2>/dev/null(양성)' 0 - 'cmd 2>/dev/null'

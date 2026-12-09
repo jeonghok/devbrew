@@ -31,7 +31,7 @@ fi
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
-SCRATCH="$(mktemp -d -t sd-rb-select-XXXXXX)" || { echo "scratch 생성 실패" >&2; exit 1; }
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/sd-rb-select.XXXXXX")" || { echo "scratch 생성 실패" >&2; exit 1; }
 trap 'rm -rf "$SCRATCH"' EXIT
 
 # ── 블록 추출 ────────────────────────────────────────────────────────────────

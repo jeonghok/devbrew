@@ -4,7 +4,7 @@ set -u -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 HELPER="$REPO_ROOT/plugins/spec-distill/scripts/state_path.py"
-WORK=$(mktemp -d -t specdistill-statepath-XXXXXX) || exit 1
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/specdistill-statepath.XXXXXX") || exit 1
 # Resolve symlinks (macOS /var/folders → /private/var/folders) so that
 # expected paths match Python's Path.resolve() output.
 WORK=$(cd "$WORK" && pwd -P) || exit 1
