@@ -1,5 +1,10 @@
 # Changelog
 
+## [12.9.2] — 2026-12-09
+
+### Fixed
+- **스위트 대조의 바이트코드 캐시** — `merge_check.py` 가 테스트 명령과 탐지 경로의 `.pyc` 를 사본별 임시 폴더(대조가 끝나면 지운다) 아래로 보낸다. 공유 `run-test-selection.sh` 도 일회용 트리의 캐시와 venv 준비가 남기던 `cacert.pem` 을 그 트리와 함께 지운다(#392). 직접 정한 `PYTHONPYCACHEPREFIX` 는 그대로 둔다.
+
 ## [12.9.1] — 2026-12-08
 
 ### Fixed
