@@ -499,37 +499,62 @@ class Resources(Repo):
                  "--cells", "worktree · %s · A1 · 구현 · t" % p)
         return p
 
-    def _cleanup(self, p):
-        return self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+    def _cleanup(self, p, *extra):
+        return self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p), *extra)
+
+    def _lock(self, p, pid):
+        sh(self.w, "worktree", "lock", "--reason", "claude agent agent-x (pid %d start Thu Dec  3 10:33:06 2026)" % pid, str(p))
+
+    def _dead_pid(self):
+        proc = subprocess.Popen(["true"])
+        proc.wait()
+        return proc.pid
+
+    def _live_pid(self):
+        proc = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        return proc.pid
 
     def test_cleanup_unlocks_dead_agent_lock(self):
         p = self._owned_wt("wt-lk", "feature/lk")
-        sh(self.w, "worktree", "lock", "--reason",
-           "claude agent agent-x (pid 999999 start Thu Dec  3 10:33:06 2026)", str(p))
+        self._lock(p, self._dead_pid())
         rc, out = self._cleanup(p)
         self.assertEqual(rc, 0, out)
         self.assertFalse(p.exists())
         self.assertIn("feature/lk", sh(self.w, "branch", "--list", "feature/lk"))
 
-    def test_cleanup_keeps_live_foreign_lock(self):
+    def test_cleanup_live_agent_lock_needs_unlock_flag(self):
         p = self._owned_wt("wt-live", "feature/live")
-        proc = subprocess.Popen(["sleep", "60"])
-        self.addCleanup(proc.wait)
-        self.addCleanup(proc.kill)
-        start = subprocess.run(["ps", "-o", "lstart=", "-p", str(proc.pid)], capture_output=True, text=True,
-                               env={**os.environ, "LC_ALL": "C"}).stdout.strip()
-        sh(self.w, "worktree", "lock", "--reason", "claude agent agent-x (pid %d start %s)" % (proc.pid, start), str(p))
+        self._lock(p, self._live_pid())
         rc, out = self._cleanup(p)
         self.assertEqual(rc, 1, out)
         self.assertTrue(p.exists())
         self.assertEqual(len(self._rows()), 1)
+        rc, out = self._cleanup(p, "--unlock")
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(p.exists())
+        self.assertEqual(self._rows(), [])
 
-    def test_cleanup_keeps_non_agent_lock(self):
+    def test_cleanup_keeps_non_agent_lock_even_with_unlock(self):
         p = self._owned_wt("wt-man", "feature/man")
         sh(self.w, "worktree", "lock", "--reason", "manual hold", str(p))
-        rc, out = self._cleanup(p)
+        for extra in ((), ("--unlock",)):
+            rc, out = self._cleanup(p, *extra)
+            self.assertEqual(rc, 1, out)
+            self.assertTrue(p.exists())
+
+    def test_cleanup_nested_live_agent_lock_blocks_outer(self):
+        outer = self._owned_wt("wt-o2", "feature/o2")
+        inner = outer / ".claude" / "worktrees" / "agent-y"
+        sh(self.w, "worktree", "add", "-q", "--detach", str(inner), "trunk")
+        self._lock(inner, self._live_pid())
+        rc, out = self._cleanup(outer)
         self.assertEqual(rc, 1, out)
-        self.assertTrue(p.exists())
+        self.assertTrue(outer.exists() and inner.exists())
+        rc, out = self._cleanup(outer, "--unlock")
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(outer.exists() or inner.exists())
 
     def test_cleanup_nested_blocks_outer(self):
         outer = self._owned_wt("wt-out", "feature/out")
@@ -3096,47 +3121,56 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
 
 class AgentLock(Repo):
     REASON = "claude agent agent-a23273d12d80f8676 (pid 7311 start Thu Dec  3 10:33:06 2026)"
-    START = "Thu Dec  3 10:33:06 2026"
 
-    def unlock(self, reason, ancestors=(), lstart=lambda pid: None):
-        return L.may_unlock(reason, ancestors, lstart)
+    def unlock(self, reason, alive=lambda pid: False, explicit=False):
+        return L.may_unlock(reason, alive, explicit)
 
-    def test_owner_reads_the_real_reason(self):
-        self.assertEqual(L.agent_lock_owner(self.REASON), (7311, self.START))
+    def test_owner_reads_the_pid(self):
+        self.assertEqual(L.agent_lock_owner(self.REASON), 7311)
 
     def test_owner_rejects_other_shapes(self):
         for reason in ("", "manual hold", "claude agent a (pid x start Thu Dec  3 10:33:06 2026)",
-                       self.REASON + "\n"):
+                       "claude agent a (pid 12345678901 start t)", self.REASON + "\n"):
             self.assertIsNone(L.agent_lock_owner(reason), reason)
 
     def test_not_locked_unlocks(self):
         self.assertTrue(self.unlock(None)[0])
 
-    def test_foreign_shape_stays_locked(self):
+    def test_foreign_shape_stays_locked_even_explicit(self):
         for reason in ("manual hold", ""):
-            self.assertFalse(self.unlock(reason, [7311], lambda pid: self.START)[0], reason)
-
-    def test_ancestor_unlocks(self):
-        self.assertTrue(self.unlock(self.REASON, [1, 7311], lambda pid: self.START)[0])
+            for alive in (lambda pid: True, lambda pid: False):
+                self.assertFalse(self.unlock(reason, alive, True)[0], reason)
 
     def test_dead_owner_unlocks(self):
-        self.assertTrue(self.unlock(self.REASON, [1], lambda pid: None)[0])
+        self.assertTrue(self.unlock(self.REASON, lambda pid: False)[0])
 
-    def test_pid_reused_by_another_process_unlocks(self):
-        self.assertTrue(self.unlock(self.REASON, [1], lambda pid: "Fri Dec  4 09:00:00 2026")[0])
-
-    def test_same_start_stays_locked_and_names_pid(self):
-        ok, why = self.unlock(self.REASON, [1], lambda pid: self.START)
+    def test_live_owner_needs_explicit(self):
+        ok, why = self.unlock(self.REASON, lambda pid: True)
         self.assertFalse(ok)
         self.assertIn("7311", why)
+        self.assertTrue(self.unlock(self.REASON, lambda pid: True, True)[0])
 
-    def test_single_digit_day_spacing_is_the_same_time(self):
-        self.assertFalse(self.unlock(self.REASON, [1], lambda pid: "Thu Dec 3 10:33:06 2026")[0])
-
-    def test_lstart_failure_stays_locked(self):
+    def test_alive_failure_stays_locked(self):
         def boom(pid):
-            raise OSError("no ps")
-        self.assertFalse(self.unlock(self.REASON, [1], boom)[0])
+            raise OSError("no")
+        self.assertFalse(self.unlock(self.REASON, boom)[0])
+        self.assertFalse(self.unlock(self.REASON, boom, True)[0])
+
+    def test_pid_alive_reads_the_process_table(self):
+        proc = subprocess.Popen(["sleep", "30"])
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        self.assertTrue(L.pid_alive(proc.pid))
+        proc.kill()
+        proc.wait()
+        self.assertFalse(L.pid_alive(proc.pid))
+
+    def test_pid_alive_permission_denied_is_alive_other_errors_raise(self):
+        with mock.patch.object(L.os, "kill", side_effect=PermissionError):
+            self.assertTrue(L.pid_alive(1))
+        with mock.patch.object(L.os, "kill", side_effect=OSError(22, "x")):
+            with self.assertRaises(OSError):
+                L.pid_alive(1)
 
     def test_worktrees_reads_lock_reason(self):
         wt, wt2, wt3 = (self.t / n for n in ("wt-a", "wt-b", "wt-c"))
@@ -3149,30 +3183,6 @@ class AgentLock(Repo):
         self.assertEqual(by[str(wt.resolve())], self.REASON)
         self.assertEqual(by[str(wt2.resolve())], "")
         self.assertIsNone(by[str(wt3.resolve())])
-
-    def test_unrecognised_current_time_stays_locked(self):
-        self.assertFalse(self.unlock(self.REASON, [1], lambda pid: "2026년 12월 10일 목요일 08시 04분 14초")[0])
-
-    def test_malformed_recorded_time_stays_locked(self):
-        reason = "claude agent a (pid 7311 start 2026년 12월 3일 10시 33분 06초)"
-        self.assertIsNotNone(L.agent_lock_owner(reason))
-        self.assertFalse(self.unlock(reason, [1], lambda pid: self.START)[0])
-
-    def test_ps_lstart_ignores_caller_locale(self):
-        proc = subprocess.Popen(["sleep", "30"])
-        self.addCleanup(proc.wait)
-        self.addCleanup(proc.kill)
-        c = subprocess.run(["ps", "-o", "lstart=", "-p", str(proc.pid)], capture_output=True, text=True,
-                           env={**os.environ, "LC_ALL": "C"}).stdout.strip()
-        with mock.patch.dict(os.environ, {"LANG": "ko_KR.UTF-8", "LC_ALL": "ko_KR.UTF-8"}):
-            got = L.ps_lstart(proc.pid)
-        self.assertEqual(got, c)
-        self.assertTrue(L._LSTART_SHAPE.fullmatch(" ".join(got.split())))
-
-    def test_ancestor_pids_reach_self_and_one(self):
-        pids = L.ancestor_pids()
-        self.assertEqual(pids[0], os.getpid())
-        self.assertIn(1, pids)
 
 
 if __name__ == "__main__":

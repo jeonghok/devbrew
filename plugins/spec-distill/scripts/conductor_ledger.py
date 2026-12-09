@@ -184,70 +184,43 @@ def worktrees(root) -> list:
     return items
 
 
-_AGENT_LOCK = re.compile(r"claude agent \S+ \(pid (\d+) start (.+)\)")
+_AGENT_LOCK = re.compile(r"claude agent \S+ \(pid (\d{1,10}) start .+\)", re.ASCII)
 
 
-def agent_lock_owner(reason: str) -> Optional[Tuple[int, str]]:
-    """Claude agent 가 건 잠금 사유(`claude agent <이름> (pid <N> start <시각>)`)면 (N, 시각), 아니면 None."""
+def agent_lock_owner(reason: str) -> Optional[int]:
+    """Claude agent 가 건 잠금 사유(`claude agent <이름> (pid <N> start <시각>)`)면 N, 아니면 None. 시각은 쓰지 않는다."""
     m = _AGENT_LOCK.fullmatch(reason)
-    return (int(m.group(1)), m.group(2)) if m else None
+    return int(m.group(1)) if m else None
 
 
-_LSTART_SHAPE = re.compile(r"[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d\d:\d\d:\d\d \d{4}", re.ASCII)
+def pid_alive(pid: int) -> bool:
+    """프로세스가 살아 있나 — 없으면 False, 권한이 없어도 있는 것이니 True, 그 밖의 오류는 예외(호출자가 모름으로 읽는다)."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
-def _c_env() -> dict:
-    """ps 의 시각 글은 로케일을 따른다 — 잠금 사유는 C 꼴로 적히므로 같은 꼴로 읽는다."""
-    return {**os.environ, "LC_ALL": "C"}
-
-
-def may_unlock(reason: Optional[str], ancestors: Iterable[int],
-               lstart: Callable[[int], Optional[str]]) -> Tuple[bool, str]:
-    """잠금을 풀어도 되나. lstart(pid) 는 살아 있으면 시작 시각, 죽었으면 None, ps 를 못 부르면 예외(닫힘 — 풀지 않는다)."""
+def may_unlock(reason: Optional[str], alive: Callable[[int], bool], explicit: bool = False) -> Tuple[bool, str]:
+    """잠금을 풀어도 되나. Claude agent 잠금이 아니면 어떤 경우에도 풀지 않는다. 주인이 죽었으면 푼다. 살아 있으면
+    explicit(지휘자가 agent 가 돌아온 것을 알고 --unlock 을 준 것)일 때만 푼다. alive 가 예외를 내면 풀지 않는다."""
     if reason is None:
         return True, "잠기지 않음"
-    owner = agent_lock_owner(reason)
-    if owner is None:
+    pid = agent_lock_owner(reason)
+    if pid is None:
         return False, "Claude agent 잠금이 아니다 — 풀지 않는다: %s" % reason
-    pid, started = owner
-    if pid in set(ancestors):
-        return True, "이 세션이 띄운 agent"
     try:
-        now_start = lstart(pid)
+        up = alive(pid)
     except Exception:
-        return False, "잠근 세션을 확인하지 못했다 — 풀지 않는다"
-    if now_start is None:
-        return True, "잠근 세션이 끝났다"
-    a, b = " ".join(now_start.split()), " ".join(started.split())
-    if not (_LSTART_SHAPE.fullmatch(a) and _LSTART_SHAPE.fullmatch(b)):
-        return False, "잠근 세션의 시작 시각을 알아보지 못했다 — 풀지 않는다"
-    if a != b:
-        return True, "잠근 세션이 끝났다(같은 번호의 다른 프로세스)"
-    return False, "다른 세션이 아직 쓰고 있다 — 풀지 않는다(pid %d)" % pid
-
-
-def ps_lstart(pid: int) -> Optional[str]:
-    """`ps -o lstart= -p <pid>` — 죽었으면 None, ps 를 못 부르면 OSError."""
-    p = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8",
-                       env=_c_env())
-    text = p.stdout.strip()
-    return text if p.returncode == 0 and text else None
-
-
-def ancestor_pids() -> List[int]:
-    """이 프로세스에서 부모를 따라 1 까지."""
-    out, pid = [], os.getpid()
-    while pid > 0 and pid not in out:
-        out.append(pid)
-        if pid == 1:
-            break
-        p = subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8",
-                           env=_c_env())
-        try:
-            pid = int(p.stdout.strip())
-        except ValueError:
-            break
-    return out
+        return False, "잠근 프로세스가 살아 있는지 확인하지 못했다 — 풀지 않는다(pid %d)" % pid
+    if not up:
+        return True, "잠근 프로세스가 끝났다"
+    if explicit:
+        return True, "잠근 프로세스가 살아 있으나 --unlock 을 받았다(pid %d)" % pid
+    return False, "잠근 프로세스가 아직 살아 있다 — agent 가 돌아온 것을 알면 --unlock 으로 푼다(pid %d)" % pid
 
 
 def dirty_lines(path: Path) -> list:
@@ -1087,7 +1060,7 @@ def _remove_worktree(root, w: dict) -> None:
         raise Fail(3, "worktree 를 지우지 못했다: %s" % err)
 
 
-def _remove_user_worktree(root, path: Path) -> Optional[set]:
+def _remove_user_worktree(root, path: Path, unlock: bool = False) -> Optional[set]:
     """사용자 worktree 와 그 아래에 등록된 중첩 worktree 를 지운다. 먼저 모두 살핀 뒤 하나라도 남은 것이 있거나 잠금을
     풀 수 없으면 아무것도 지우지 않고 줄을 낸 채 None(→ 호출자가 rc 1). 지웠으면 지운 중첩 경로 집합."""
     if not path.is_dir():
@@ -1099,7 +1072,6 @@ def _remove_user_worktree(root, path: Path) -> Optional[set]:
     nested.sort(key=lambda w: len(Path(w["path"]).parts), reverse=True)
     inner = {w["path"] for w in nested}
     plan = nested + [w for w in items if w["path"] == str(rp)]
-    ancestors = ancestor_pids()
     held = []
     for w in plan:
         wp = Path(w["path"])
@@ -1109,7 +1081,7 @@ def _remove_user_worktree(root, path: Path) -> Optional[set]:
                     str((rp / l[len("바뀐 파일: "):].rstrip("/")).resolve()) in inner:
                 continue                          # 중첩 worktree 폴더 자체 — 아래에서 따로 살핀다
             held.append("%s: %s" % (wp, l) if wp != rp else l)
-        ok, why = may_unlock(w["locked"], ancestors, ps_lstart)
+        ok, why = may_unlock(w["locked"], pid_alive, unlock)
         if not ok:
             held.append("%s: %s" % (wp, why))
     if held:
@@ -1163,7 +1135,7 @@ def c_cleanup(root, a) -> int:
             except OSError as exc:
                 raise Fail(3, "자원 폴더의 항목을 지우지 못했다: %s" % exc)
     else:
-        removed = _remove_user_worktree(root, path)
+        removed = _remove_user_worktree(root, path, a.unlock)
         if removed is None:
             return 1
     if path.exists():
@@ -2339,7 +2311,8 @@ COMMANDS = {
     "resources": (c_resources, lambda p: p.add_argument("--roadmap", required=True)),
     "cleanup-check": (c_cleanup_check, lambda p: (p.add_argument("--path", required=True),
                                                   p.add_argument("--roadmap", default=None))),
-    "cleanup": (c_cleanup, lambda p: (_rs(p), p.add_argument("--path", required=True))),
+    "cleanup": (c_cleanup, lambda p: (_rs(p), p.add_argument("--path", required=True),
+                                      p.add_argument("--unlock", action="store_true"))),
     "orphans": (c_orphans, lambda p: p.add_argument("--roadmap", required=True)),
     "ask-head": (c_ask_head, lambda p: (p.add_argument("--human", required=True), p.add_argument("--roadmap", required=True),
                                         p.add_argument("--job", required=True), p.add_argument("--plan"))),
