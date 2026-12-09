@@ -40,6 +40,8 @@ PD="$SD/references/docreview-profiles/design-doc.md"; TF="$SD/references/team-fi
 for w in '추천 문장의 낱말은 사용자가 쓴 글이 아니다' '블록의 글자가 이긴다' '뒤 라운드의 답이 이긴다' '확정으로 읽지 않는다' 'coverage-mapper 첫 dispatch'; do
   has "$RI" "$w" "읽는 규칙: ${w}"
 done
+in_sec "$RI" '### 다시 확인할 것' '모델 짐작' "다시 확인할 것: 근거가 모델 짐작인 추천 수락을 다시 확인한다"
+in_sec "$RI" '### 다시 확인할 것' '확정으로 읽지 않는다' "다시 확인할 것: 그 답은 확정으로 읽지 않는다(표 행과 따로)"
 assert_eq "$(grep -c '^| ' "$RI" 2>/dev/null)" "11" "읽는 규칙: 표가 머리 한 줄과 행 열이다(구분 줄은 세지 않는다)"
 
 # ── 진입 — context-build/SKILL.md ──────────────────────────────────────────────
@@ -53,8 +55,10 @@ in_sec "$CB" '## coverage-mapper dispatch' '모델이 조사로 넘긴 결정과
 # ── 상태 파일 — state-file.md ──────────────────────────────────────────────────
 in_sec "$SF" '### 진입 판결' 'context-state: NEW-RECORD' "상태 파일: 진입 판결 표에 NEW-RECORD 행이 있다"
 in_sec "$SF" '### 처음 만들 때' 'intent_record:' "상태 파일: 처음 만들 때 기록 칸(intent_record:)을 적는다"
-sec "$SF" '### 처음 만들 때' | grep -F 'intent_record:' | grep -qF '`seed:` 는 `없음`' \
-  && ok "상태 파일: 기록으로 시작하면 seed: 는 없음이다" || no "상태 파일: 기록 갈래에 seed: 없음이 없다"
+sec "$SF" '### 처음 만들 때' | grep -F 'context-state: NEW-RECORD' | grep -F 'intent_record:' | grep -qF '`seed:` 는 `없음`' \
+  && ok "상태 파일: NEW-RECORD 면 seed: 없음 · intent_record: 로 만든다" || no "상태 파일: NEW-RECORD 생성 줄에 seed: 없음 · intent_record: 가 없다"
+sec "$SF" '### 처음 만들 때' | grep -F 'seed 경로와 `intent_record:` 칸을 함께 적지' | grep -qF '원문 완전성 검사가 첫 칸을 기록과 대조하지 않는다' \
+  && ok "상태 파일: seed 경로와 기록 칸을 함께 적지 않는 근거가 있다" || no "상태 파일: seed 경로와 기록 칸을 함께 적지 않는 근거가 없다"
 in_sec "$SF" '### 이어 갈 때' 'intent_record:' "상태 파일: 기록으로 부른 ASK 의 새로 시작도 기록 칸을 적는다"
 sec "$SF" '### 원자료 — 판결 뒤' | grep -F 'NEW-RECORD' | grep -qF '아무것도 하지 않는다' \
   && ok "원자료: 기록으로 시작하면 아무것도 하지 않는다(첫 입력이 곧 원자료)" || no "원자료 표에 기록 행이 없다"
@@ -62,6 +66,8 @@ sec "$SF" '### 원자료 — 판결 뒤' | grep -F 'NEW-RECORD' | grep -qF '아�
 # ── 끝맺음 — finishing.md Step A 3 의 NO-FRAMING 갈래 ──────────────────────────
 in_sec "$FIN" '### Step A — brief 작성' 'record_source.py" place' "끝맺음: 기록이면 record_source.py place 로 첫 칸을 싣는다"
 in_sec "$FIN" '### Step A — brief 작성' 'record-source: UNLOADABLE' "끝맺음: 싣지 못한 기록의 갈래가 있다"
+grep -F '**기록으로 시작한 컨텍스트 쌓기도 `S1` 을 손으로 옮겨 치지 않는다.**' "$FIN" | grep -qF 'audit §6 에는 `S1` 을 두지 않는다' \
+  && ok "끝맺음: 기록 갈래도 audit §6 에 S1 을 두지 않는다(손으로 친 S1 은 앵커 글자 불일치로 막힌다)" || no "끝맺음: 기록 문단에 audit §6 의 S1 을 두지 않는다는 구절이 없다"
 
 # ── 첫 조사 agent — coverage-mapper.md 입력 목록 ───────────────────────────────
 in_sec "$CM" '## Input' '의도 맞추기 기록' "coverage-mapper: seed 칸에 의도 맞추기 기록이 실릴 때를 적는다"
