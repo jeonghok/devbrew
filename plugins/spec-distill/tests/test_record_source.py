@@ -1,0 +1,248 @@
+"""record_source.py — 의도 맞추기 기록(intent-record)을 brief 첫 칸(S1)에 싣는 모듈."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+_SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+sys.path.insert(0, str(_SCRIPTS))
+RECORD = str(_SCRIPTS / "record_source.py")
+
+import brief_body  # noqa: E402
+import raw_source as RS  # noqa: E402
+import record_source as RS2  # noqa: E402
+import section6  # noqa: E402
+
+REC = ("---\ntype: intent-record\n---\n\n## 원문\n~~~~~~\n## 6. 사용자 원문\n`열린 백틱\n~~~~~\n"
+       "의미 검색을 붙이려고 해.\n~~~~~~\n\n"
+       "## 문답\n\n### 라운드 1\n- Q1 물은 것: 관계는?\n"
+       "  - 추천: 합친다 · 근거: 모델 짐작 · 내줌: 커진다\n  - 답: [추천 수락]\n\n"
+       "받은 답:\n~~~\n1 yes\n~~~\n\n## 뒤 단계로 넘김\n- 벡터 DB 고르기\n\n"
+       "## 모델의 메모\n이 절은 모델이 쓴 것이고 사용자의 말이 아니다.\n- 확인 못 함: 문서 수\n")
+BRIEF = ("# b\n\n## 6. 사용자 원문\n- **S1** 🗣 최초 요청:\n- **S2** ☑ 선택:\n  > \"가\"\n"
+         "## 7. Next Action\n\n- 없음\n")
+REC_REL = "docs/i/2026-12-09-t-intent.md"
+STATE = ("---\ntype: context-state\nseed: 없음\nintent_record: %s\n---\n\n## 풀린 입력\n" % REC_REL)
+STATE_NO_KEY = "---\ntype: context-state\nseed: 없음\n---\n\n## 풀린 입력\n"
+
+
+def state_with(value):
+    return "---\ntype: context-state\nseed: 없음\nintent_record:%s\n---\n\n## 풀린 입력\n" % value
+
+
+def put(root, rel, text):
+    p = Path(root) / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+    return p
+
+
+def run_place(cwd, *args):
+    return subprocess.run([sys.executable, RECORD, "place"] + list(args), cwd=cwd,
+                          capture_output=True, text=True, encoding="utf-8",
+                          env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+
+
+def last(cp):
+    lines = cp.stdout.splitlines()
+    return lines[-1] if lines else ""
+
+
+class RepoCase(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.addCleanup(self._td.cleanup)
+        self.root = os.path.realpath(self._td.name)
+        subprocess.run(["git", "init", "-q", self.root], check=True)
+
+    def outside_dir(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        return os.path.realpath(td.name)
+
+
+class Shape(unittest.TestCase):
+    def test_item_uses_plain_label_and_indented_fence(self):
+        item = RS2.first_cell_item(RS2._strip(REC))          # _strip = record_text 가 파일에 하는 일의 글자판
+        lines = item.split("\n")
+        self.assertEqual(lines[0], "- **S1** 🗣 최초 요청:")
+        self.assertEqual(lines[1], "~~~~~~~")                 # 기록의 가장 긴 물결표 줄(6)보다 하나 길다
+        self.assertTrue(all(l.startswith("    ") for l in lines[2:-1]))
+        self.assertEqual(lines[-1], "~~~~~~~")
+        self.assertEqual(RS.label_kind(lines[0][len("- **S1** "):]), None)
+
+    def test_item_passes_section_and_anchor_grammar(self):
+        placed = RS.placed_text(BRIEF, RS2.first_cell_item(RS2._strip(REC)))
+        self.assertEqual(section6.ambiguities(placed), [])
+        ok, bad = brief_body.anchor_lines(section6.body(placed))
+        self.assertEqual(([s for _, s, _ in ok], bad), (["S1", "S2"], []))
+
+    def test_col0_fence_without_indent_is_the_failure_we_avoid(self):   # 「있을 때 잡힌다」 짝
+        raw = "- **S1** 🗣 최초 요청:\n~~~~~~~\n" + REC + "~~~~~~~"
+        self.assertNotEqual(section6.ambiguities(RS.placed_text(BRIEF, raw)), [])
+
+    def test_anchor_like_line_is_reported_not_rewritten(self):
+        self.assertEqual(RS2.problems("## 원문\n~~~\n- S2 는 빼자\n~~~"), [(3, "anchor_in_body")])
+        self.assertEqual(RS2.problems(RS2._strip(REC)), [])
+
+    def test_refused_lines_in_indented_fence(self):
+        cases = (
+            ("- S2 가짜", "anchor_in_body"),
+            ("- **S2** 🗣 x:", "anchor_indented"),
+            ("**S2**", "anchor_indented"),
+            ("\t- **S2** 🗣 x:", "anchor_indented"),
+            ("앞 - **S2** 🗣 x:", "anchor_line_separator"),
+        )
+        for line, why in cases:
+            with self.subTest(line=line):
+                self.assertEqual(RS2.problems("## 원문\n" + line + "\n끝"), [(2, why)])
+
+    def test_passing_lines_in_indented_fence(self):
+        for line in ("S2: 가짜", "<div>", "&amp;", "`열린 백틱", "## 6. 사용자 원문",
+                     "## 7. Next Action", "~" * 40):
+            with self.subTest(line=line):
+                self.assertEqual(RS2.problems("## 원문\n" + line + "\n끝"), [])
+
+    def test_strip_turns_crlf_to_lf_and_drops_trailing_blank_lines(self):
+        self.assertEqual(RS2._strip("가\r\n나\r\n\r\n  \n"), "가\n나")
+
+    def test_crlf_is_read_as_lf(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        p = put(td.name, "docs/i/r.md", REC.replace("\n", "\r\n"))
+        self.assertEqual(RS2.record_text(p), RS2._strip(REC))
+
+    def test_note_is_added_once_above_s1(self):
+        once = RS2.with_note(BRIEF)
+        self.assertIn(RS2.READ_NOTE + "\n- **S1** ", once)
+        self.assertEqual(RS2.with_note(once), once)
+
+    def test_note_keeps_grammar(self):
+        placed = RS2.with_note(RS.placed_text(BRIEF, RS2.first_cell_item(RS2._strip(REC))))
+        self.assertEqual(section6.ambiguities(placed), [])
+        ok, bad = brief_body.anchor_lines(section6.body(placed))
+        self.assertEqual(([s for _, s, _ in ok], bad), (["S1", "S2"], []))
+
+
+class IsRecord(RepoCase):
+    def test_true_only_for_record_type(self):
+        self.assertTrue(RS2.is_record(str(put(self.root, "r.md", REC))))
+        self.assertFalse(RS2.is_record(str(put(self.root, "s.md", "---\ntype: intent-seed\n---\n"))))
+        self.assertFalse(RS2.is_record(os.path.join(self.root, "none.md")))
+
+
+class Recorded(RepoCase):
+    def test_none_when_key_missing_or_none(self):
+        for text in (STATE_NO_KEY, state_with(""), state_with(" 없음")):
+            with self.subTest(text=text):
+                st = put(self.root, "docs/i/b.state.md", text)
+                self.assertIsNone(RS2.recorded(st))
+
+    def test_path_when_regular_record(self):
+        put(self.root, REC_REL, REC)
+        st = put(self.root, "docs/i/b.state.md", STATE)
+        self.assertEqual(RS2.recorded(st), Path(self.root) / REC_REL)
+
+    def test_refuses_link_outside_missing_wrong_type(self):
+        st = Path(self.root) / "docs/i/b.state.md"
+        real = put(self.root, "docs/real.md", REC)
+        os.makedirs(os.path.join(self.root, "docs/i"), exist_ok=True)
+        os.symlink(str(real), os.path.join(self.root, "docs/i/link.md"))
+        os.symlink(os.path.join(self.root, "docs"), os.path.join(self.root, "via"))
+        outside = put(self.outside_dir(), "o.md", REC)
+        put(self.root, "docs/i/seed.md", "---\ntype: intent-seed\n---\n")
+        for value in ("docs/i/link.md", "via/real.md", str(outside), "../o.md",
+                      "docs/i/none.md", "docs/i/seed.md"):
+            with self.subTest(value=value):
+                st.write_text(state_with(" " + value), encoding="utf-8")
+                with self.assertRaises(RS2.RecordRefused):
+                    RS2.recorded(st)
+
+
+class PlaceCli(RepoCase):
+    def lay(self, state=STATE, record=REC):
+        brief = put(self.root, "docs/i/b.md", BRIEF)
+        put(self.root, "docs/i/b.state.md", state)
+        if record is not None:
+            put(self.root, REC_REL, record)
+        return brief
+
+    def test_places_and_is_idempotent(self):
+        brief = self.lay()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: PLACED docs/i/b.md"))
+        after_first = brief.read_bytes()
+        self.assertIn(RS2.first_cell_item(RS2._strip(REC)), brief.read_text(encoding="utf-8"))
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: PLACED docs/i/b.md"))
+        self.assertEqual(brief.read_bytes(), after_first)     # 두 번째 호출은 바이트를 바꾸지 않는다
+        self.assertEqual(brief.read_text(encoding="utf-8").count(RS2.READ_NOTE), 1)
+
+    def test_accepts_state_path(self):
+        brief = self.lay()
+        cp = run_place(self.root, "--interview", "docs/i/b.state.md")
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: PLACED docs/i/b.md"))
+        self.assertIn(RS2.READ_NOTE, brief.read_text(encoding="utf-8"))
+
+    def test_none_without_key(self):
+        brief = self.lay(state=STATE_NO_KEY, record=None)
+        before = brief.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: NONE"))
+        self.assertEqual(brief.read_bytes(), before)
+
+    def test_unloadable_stops_without_writing(self):
+        rec = "---\ntype: intent-record\n---\n\n## 원문\n- S2 는 빼자\n"
+        brief = self.lay(record=rec)
+        before = brief.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual(cp.returncode, 4)
+        self.assertTrue(last(cp).startswith("record-source: UNLOADABLE 1줄 — 첫 줄 기록 "), last(cp))
+        self.assertEqual(last(cp), "record-source: UNLOADABLE 1줄 — 첫 줄 기록 6째 줄(anchor_in_body)")
+        self.assertEqual(brief.read_bytes(), before)
+
+    def test_refused_record_is_rc2(self):
+        brief = self.lay(record=None)
+        real = put(self.root, "docs/real.md", REC)
+        os.symlink(str(real), os.path.join(self.root, REC_REL))
+        before = brief.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual(cp.returncode, 2)
+        self.assertIn("[record_source] ", cp.stderr)
+        self.assertEqual(brief.read_bytes(), before)
+
+    def test_linked_brief_is_rc2(self):
+        real = put(self.root, "docs/real-brief.md", BRIEF)
+        put(self.root, "docs/i/b.state.md", STATE)
+        put(self.root, REC_REL, REC)
+        os.symlink(str(real), os.path.join(self.root, "docs/i/b.md"))
+        before = real.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual(cp.returncode, 2)
+        self.assertIn("[record_source] ", cp.stderr)
+        self.assertEqual(real.read_bytes(), before)
+
+    def test_missing_interview_file_is_rc2_without_traceback(self):
+        cp = run_place(self.root, "--interview", "docs/i/none.md")
+        self.assertEqual(cp.returncode, 2)
+        self.assertIn("[record_source] ", cp.stderr)
+        self.assertNotIn("Traceback", cp.stderr)
+
+    def test_non_utf8_record_is_rc2_without_traceback(self):
+        brief = self.lay(record=None)
+        p = Path(self.root) / REC_REL
+        p.write_bytes(b"---\ntype: intent-record\n---\n\n\xff\xfe\n")
+        before = brief.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual(cp.returncode, 2)
+        self.assertIn("[record_source] ", cp.stderr)
+        self.assertNotIn("Traceback", cp.stderr)
+        self.assertEqual(brief.read_bytes(), before)
+
+
+if __name__ == "__main__":
+    unittest.main()
