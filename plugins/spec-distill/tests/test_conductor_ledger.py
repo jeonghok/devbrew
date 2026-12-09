@@ -442,6 +442,31 @@ class Resources(Repo):
         self.assertEqual(rc, 1, out)
         self.assertIn(short, out)
 
+    def test_cleanup_check_commit_held_by_other_worktree_head_is_clean(self):
+        a = self.add_wt("wt-a")
+        sh(a, "commit", "-q", "--allow-empty", "-m", "orphan")
+        head = sh(a, "rev-parse", "HEAD").strip()
+        self.assertEqual(self.cli("cleanup-check", "--path", str(a))[0], 1)
+        b = self.t / "wt-b2"
+        sh(self.w, "worktree", "add", "-q", "--detach", str(b), head)
+        self.assertEqual(self.cli("cleanup-check", "--path", str(a))[0], 0)
+
+    def test_cleanup_check_tag_on_blob_does_not_break_check(self):
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=str(self.w), env=ENV, input="x",
+                              capture_output=True, encoding="utf-8", check=True).stdout.strip()
+        sh(self.w, "update-ref", "refs/tags/blobtag", blob)
+        p = self.add_wt("wt-t")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(p))[0], 0)
+        sh(p, "commit", "-q", "--allow-empty", "-m", "orphan")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(p))[0], 1)
+
+    def test_cleanup_check_git_failure_is_rc2_not_clean(self):
+        p = self.add_wt("wt-f")
+        gd = Path(sh(p, "rev-parse", "--git-common-dir").strip())
+        gd = gd if gd.is_absolute() else p / gd
+        (gd / "refs" / "heads" / "broken").write_text("1" * 40 + "\n", encoding="utf-8")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(p))[0], 2)
+
     def test_cleanup_check_detached_on_known_commit_is_clean(self):
         p = self.add_wt("wt-d")
         self.assertEqual(self.cli("cleanup-check", "--path", str(p))[0], 0)

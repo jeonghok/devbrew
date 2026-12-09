@@ -196,30 +196,41 @@ def dirty_lines(path: Path) -> list:
 
 
 def unreachable_head_lines(path: Path) -> list:
-    """HEAD 가 detached 이고 그 커밋이 어느 ref 에도 다른 worktree 의 HEAD 에도 닿지 않으면 한 줄 — 지우면 잃는다."""
-    rc, out, _e = git(path, "symbolic-ref", "-q", "HEAD")
-    if rc == 0 and out:
+    """HEAD 가 detached 이고 그 커밋이 어느 ref 에도 다른 worktree 의 HEAD 에도 닿지 않으면 한 줄 — 지우면 잃는다.
+    git 이 하나라도 실패하면 확인하지 못한 것이므로 「깨끗하다」로 두지 않고 Fail(2) 로 멈춘다."""
+    def need(*args, stdin=None):
+        p = subprocess.run([GIT, *args], cwd=str(path), capture_output=True, encoding="utf-8",
+                           errors="replace", input=stdin)
+        if p.returncode:
+            raise Fail(2, "git %s 가 실패해 확인하지 못했다: %s" % (args[0], p.stderr.strip()))
+        return p.stdout
+    p = subprocess.run([GIT, "symbolic-ref", "-q", "HEAD"], cwd=str(path), capture_output=True,
+                       encoding="utf-8", errors="replace")
+    if p.returncode == 0:
         return []                                # 브랜치에 서 있다
-    rc, head, _e = git(path, "rev-parse", "HEAD")
-    if rc or not head:
-        return []
-    rc, refs, _e = git(path, "for-each-ref", "--format=%(objectname)")
-    rc2, wts, _e = git(path, "worktree", "list", "--porcelain")
-    if rc or rc2:
-        return []
+    if p.returncode != 1:
+        raise Fail(2, "git symbolic-ref 가 실패해 확인하지 못했다: %s" % p.stderr.strip())
+    head = need("rev-parse", "HEAD").strip()
+    roots = []
+    fmt = "%(objecttype) %(objectname) %(*objecttype) %(*objectname)"
+    for l in need("for-each-ref", "--format=" + fmt).splitlines():
+        f = l.split()
+        if f and f[0] == "commit":
+            roots.append(f[1])
+        elif f and f[0] == "tag" and len(f) >= 4 and f[2] == "commit":
+            roots.append(f[3])                   # 커밋이 아닌 것(블롭 · 트리를 가리키는 태그)은 닿을 커밋이 없다
     me = path.resolve()
-    others, cur = [], None
-    for l in wts.splitlines():
+    cur = None
+    for l in need("worktree", "list", "--porcelain").splitlines():
         if l.startswith("worktree "):
             cur = Path(l[9:]).resolve()
-        elif l.startswith("HEAD ") and cur != me:
-            others.append(l[5:])
-    keep = [r for r in refs.split() + others if r.strip("0")]
-    rc, left, _e = git(path, "rev-list", "-n1", head, "--not", *keep)
-    if rc or not left.strip():
+        elif l.startswith("HEAD ") and cur != me and l[5:].strip("0"):
+            roots.append(l[5:])
+    left = need("rev-list", "-n1", head, "--stdin", stdin="--not\n" + "".join(r + "\n" for r in roots))
+    if not left.strip():
         return []
-    rc, short, _e = git(path, "rev-parse", "--short", head)
-    return ["올리지 않은 커밋: %s — 어느 브랜치에도 없다" % (short if not rc and short else head[:7])]
+    short = need("rev-parse", "--short", head).strip()
+    return ["올리지 않은 커밋: %s — 어느 브랜치에도 없다" % short]
 
 
 REVIEW_PACK_DIR = "review"
