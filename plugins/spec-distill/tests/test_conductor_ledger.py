@@ -96,11 +96,13 @@ class Repo(unittest.TestCase):
         return rc, buf.getvalue()
 
     def gh_origin(self):
-        """가짜 gh 를 부르는 사례 — 픽스처의 origin 은 로컬 경로라 gh_repo 가 슬러그를 뽑지 못한다. 슬러그만 바꾼다."""
+        """가짜 gh 를 부르는 사례 — 픽스처의 origin 은 로컬 경로라 gh_repo 가 슬러그를 뽑지 못한다. 슬러그만 바꾼다 — gh 에 넘기는
+        `gh_slug` 와 owner 를 읽는 `origin_slug` 둘 다(같은 origin 의 두 얼굴)."""
         from unittest import mock
-        patch = mock.patch.object(L.gh_repo, "origin_slug", return_value=("github.com", "me", "r"))
-        patch.start()
-        self.addCleanup(patch.stop)
+        for name in ("origin_slug", "gh_slug"):
+            patch = mock.patch.object(L.gh_repo, name, return_value=("github.com", "me", "r"))
+            patch.start()
+            self.addCleanup(patch.stop)
 
 
 class Fixture(unittest.TestCase):
@@ -1735,6 +1737,16 @@ class PrRecord(Repo):
 
     def test_url_same_repo_other_case_accepted(self):
         rc, out = self.record("--pr", "https://GitHub.com/ME/R/pull/7")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.numbers(), [("A1", "feature/a1", "#7")])
+
+    def test_url_matches_resolved_ssh_alias_origin(self):
+        """origin 이 SSH 별칭(github-work)이면 PR 주소는 푼 호스트(github.com)와 견준다 — 글자 그대로의 origin 과 견주면
+        같은 레포의 PR 을 「origin 이 아니다」 로 거절한다(#268-3)."""
+        from unittest import mock
+        with mock.patch.object(L.gh_repo, "origin_slug", return_value=("github-work", "me", "r")), \
+                mock.patch.object(L.gh_repo, "gh_slug", return_value=("github.com", "me", "r")):
+            rc, out = self.record("--pr", "https://github.com/me/r/pull/7")
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.numbers(), [("A1", "feature/a1", "#7")])
 

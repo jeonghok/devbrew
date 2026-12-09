@@ -996,6 +996,23 @@ s.save_state(sys.argv[2], st, "fixture: count_logged 기록 없는 옛 원장")'
   done
   rm -rf "$d"
 }
+case_count_line_corrupt_ledger_stops() {
+  # count_logged 키가 있는데 값이 list 가 아니면 깨진 원장이다 — 옛 원장(키 없음)처럼 파일 글자로 읽지 않고, 계수 줄을 쓰기 전에
+  # count_logged_corrupt 로 멈춘다(#268-6b). null 은 키 없음과 다르다 — st.get() 은 둘을 가르지 못한다.
+  local d v rc err
+  for v in '"x"' '{}' 'None'; do
+    d="$(cl_closed existing)"
+    python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import docreview_state as s, ast
+st = s.load_state(sys.argv[2])
+st["count_logged"] = ast.literal_eval(sys.argv[3])
+s.save_state(sys.argv[2], st, "fixture: count_logged 값이 list 가 아닌 원장")' "$SCRIPTS" "$d" "$v"
+    rc=0; err="$(py docreview_state.py advice --state-dir "$d" --log-file "$d/doc.md" 2>&1 >/dev/null)" || rc=$?
+    assert_eq "$rc" "1" "깨진 원장(count_logged=${v}): advice 가 rc 1 로 멈춘다"
+    assert_eq "$(printf '%s' "$err" | jgets 'd["reason"]')" "count_logged_corrupt" "깨진 원장(count_logged=${v}): 사유는 count_logged_corrupt"
+    assert_eq "$(grep -c '^- docreview 계수 — ' "$d/doc.md")" "1" "깨진 원장(count_logged=${v}): 계수 줄을 더 쓰지 않았다"
+    rm -rf "$d"
+  done
+}
 case_closed_log_inserted_above_count_asks() {
   local d cnt
   d="$(cl_closed existing)"; cnt="$(grep '^- docreview 계수 — ' "$d/doc.md")"

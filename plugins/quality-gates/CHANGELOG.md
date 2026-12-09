@@ -3,6 +3,12 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.3.3] — 2026-12-09
+
+### Fixed
+- **깨진 계수 원장(공유 `docreview_state.py`)** — 원장의 `count_logged` 값이 list 가 아니면(null 포함) 옛 원장으로 읽지 않고 `count_logged_corrupt` 로 멈춘다. 계수 줄을 쓰기 전에 멈춘다.
+- **`codex_jsonl.py` docstring** — 잘못된 이스케이프 경고가 나지 않고, 도출 명령의 `\1` 이 제어 글자로 바뀌지 않는다.
+
 ## [19.3.2] — 2026-12-09
 
 ### Fixed

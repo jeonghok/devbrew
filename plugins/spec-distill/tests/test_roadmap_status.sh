@@ -935,7 +935,7 @@ assert_contains "$(sc_out ghjson)" "잠긴 파일 밖 로컬 모듈 import gh_re
 assert_contains "$(sc_out other)" "잠긴 파일 밖 로컬 모듈 import gh_repo" "양성 대조: 허용은 상태 계산 파일에만"
 assert_contains "$(sc_out own)" "읽기 함수 conductor_state.own_version 에 금지 호출 write_text" "양성 대조: parse_machine 이 부르는 함수의 쓰기까지 따라가 잡는다"
 assert_contains "$(sc_out imported)" "읽기 함수 ledger_marker._atomic_write 에 금지 호출 os.open" "양성 대조: 읽기 함수가 가져온 이름(_atomic_write)을 부르면 그 모듈까지 따라가 잡는다"
-assert_contains "$(sc_out argv)" "읽기 함수 gh_repo.origin_slug 에 금지 호출 git … remote get-url origin 이 아닌 subprocess" "양성 대조: origin_slug 의 git 이 remote get-url origin 이 아니면 잡는다"
+assert_contains "$(sc_out argv)" "읽기 함수 gh_repo._origin_url 에 금지 호출 git … remote get-url origin 이 아닌 subprocess" "양성 대조: origin_slug 가 부르는 _origin_url 의 git 이 remote get-url origin 이 아니면 잡는다"
 ctl_out="$(sc_out oswrite)"
 assert_contains "$ctl_out" "금지 호출 os.open" "양성 대조: os.open 을 잡는다"
 assert_contains "$ctl_out" "금지 호출 os.write" "양성 대조: os.write 를 잡는다"
@@ -2128,5 +2128,28 @@ assert_eq "$(printf '%s\n' "$LIM9" | grep -cxF -- "$U8B")" "1" "한계: U8 둘�
 LN8="$(printf '%s\n' "$LIM9" | grep -nxF -- "$U8B" | cut -d: -f1)"
 LNP="$(printf '%s\n' "$LIM9" | grep -n 'P21' | head -1 | cut -d: -f1)"
 assert_eq "$([ "${LN8:-99}" -lt "${LNP:-0}" ] && echo before || echo after)" "before" "한계: U8 줄들은 P21 불릿 앞에 있다"
+
+# ── merge_base: 얕은 클론 확인이 실패하면 git 의 사유를 싣는다(#268-9) ─────────
+# 뿌리가 다른 두 커밋이라 merge-base 가 rc 1 을 낸다. 가짜 git 은 --is-shallow-repository 만 실패시키고 나머지는 실제 git 으로.
+MB="$T/mb"
+git init -q "$MB" && git -C "$MB" -c user.name=t -c user.email=t@t commit -q --allow-empty -m a \
+  && git -C "$MB" checkout -q --orphan other && git -C "$MB" -c user.name=t -c user.email=t@t commit -q --allow-empty -m b \
+  || { no "픽스처 merge_base"; finish; exit 1; }
+MB_A="$(git -C "$MB" rev-parse HEAD)"; MB_B="$(git -C "$MB" rev-list --max-parents=0 --all | grep -v "$MB_A" | head -1)"
+REALGIT="$(command -v git)"
+mkdir -p "$T/gitwrap" "$T/gitwrap0" || exit 1
+for d in gitwrap gitwrap0; do
+  { printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = --is-shallow-repository ] && {'
+    [ "$d" = gitwrap ] && printf " printf 'fatal: shallow-probe-xyz\\\\n' >&2;"
+    printf ' exit 128; }; done\nexec "%s" "$@"\n' "$REALGIT"; } > "$T/$d/git"
+  chmod +x "$T/$d/git" || exit 1
+done
+mb_fail() {  # mb_fail <PATH> → Git.merge_base 뒤 failures(파이썬 repr) · 반환값
+  PATH="$1" python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import roadmap_status as rs
+g = rs.Git(sys.argv[2]); print(repr(g.merge_base(sys.argv[3], sys.argv[4])), g.failures)' "$S" "$MB" "$MB_A" "$MB_B"
+}
+assert_eq "$(mb_fail "$PATH")" "None []" "merge_base 양성 짝: 공통 조상이 정말 없으면 None 이고 실패가 아니다"
+assert_contains "$(mb_fail "$T/gitwrap:$PATH")" "얕은 클론인지 읽지 못했다 — fatal: shallow-probe-xyz" "merge_base: 얕은 클론 확인이 실패하면 git 의 사유를 싣는다"
+assert_contains "$(mb_fail "$T/gitwrap0:$PATH")" "얕은 클론인지 읽지 못했다 — (표준 오류 없음)" "merge_base: 사유가 비었으면 (표준 오류 없음)"
 
 finish

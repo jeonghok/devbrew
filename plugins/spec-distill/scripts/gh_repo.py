@@ -6,6 +6,7 @@
 `repo view` 만 같은 값을 인자로 준다. 멈춤은 `GhStop` 하나로 내고, 그 메시지가 사람에게 보일 한 줄이다:
   - gh 없음 → 설치 주소
   - origin 이 없거나 URL 을 못 읽음 → `git remote get-url origin` 확인
+  - SSH 꼴 origin 의 호스트를 `ssh -G` 로 풀지 못함(ssh 없음 포함) → 확인할 명령
   - 인증 실패 → `gh auth login --hostname <host>`
   - 레포를 못 찾음(could not resolve to a repository) · GitHub 이 아닌 GraphQL(no such type pullrequest)
     → origin 이 GitHub 인 레포만 지원 · 비공개면 접근 권한
@@ -61,8 +62,9 @@ def _split_git(path: str):
     return parts[0], parts[1]
 
 
-def parse_origin_url(url: str):
-    """(host, owner, repo) 또는 None. https · ssh:// · scp 꼴(`[user@]host:owner/repo`)만 읽는다."""
+def _parse_origin(url: str):
+    """(host 소문자, owner, repo, SSH 꼴인가, 사용자 이름 | "") 또는 None. https · ssh:// · scp 꼴(`[user@]host:owner/repo`)만
+    읽는다. ssh 를 부르지 않는다."""
     u = (url or "").strip()
     if "://" in u:
         scheme, rest = u.split("://", 1)
@@ -71,17 +73,97 @@ def parse_origin_url(url: str):
         hostport, sep, path = rest.partition("/")
         if not sep:
             return None
-        host = hostport.rpartition("@")[2].partition(":")[0]
+        user, _at, hostport = hostport.rpartition("@")
+        host = hostport.partition(":")[0]
+        is_ssh = scheme.lower() == "ssh"
     else:
         hostport, sep, path = u.partition(":")
         if not sep or "/" in hostport or "\\" in hostport:
             return None
-        host = hostport.rpartition("@")[2]
+        user, _at, host = hostport.rpartition("@")
+        is_ssh = True
     host = host.lower()
     names = _split_git(path)
     if not host or names is None:
         return None
-    return host, names[0], names[1]
+    return host, names[0], names[1], is_ssh, user
+
+
+def parse_origin_url(url: str):
+    """(host, owner, repo) 또는 None. https · ssh:// · scp 꼴(`[user@]host:owner/repo`)만 읽는다 — SSH 별칭은 풀지 않는다
+    (그것은 `gh_slug` 의 몫)."""
+    got = _parse_origin(url)
+    return None if got is None else got[:3]
+
+
+_HOST_RE = re.compile(r"[a-z0-9._-]+")
+_USER_RE = re.compile(r"[A-Za-z0-9._-]+")
+_RESOLVED_RE = re.compile(r"[a-z0-9.-]+")
+_told = set()
+
+
+def _gh_hosts_file() -> str:
+    base = os.environ.get("GH_CONFIG_DIR") or os.path.join(
+        os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config"), "gh")
+    return os.path.join(base, "hosts.yml")
+
+
+def gh_knows_host(host: str) -> bool:
+    """gh 설정 hosts.yml 의 최상위 키에 host 가 있는가. gh 를 부르지 않고 파일만 읽는다. 못 읽으면 모른다."""
+    try:
+        with open(_gh_hosts_file(), encoding="utf-8", errors="replace") as fh:
+            lines = fh.read().splitlines()
+    except OSError:
+        return False
+    for k in lines:
+        if not k or k[0] in " \t#-":
+            continue
+        k = k.split(":", 1)[0].strip("\"'")
+        if k.lower() == host:
+            return True
+    return False
+
+
+def resolve_ssh_host(host: str, user: str) -> str:
+    """SSH 꼴 origin 의 호스트를 gh 가 쓸 호스트로. ~/.ssh/config 의 별칭이면 `ssh -G` 의 hostname 으로 푼다 — gh 는 -R 에 ssh
+    설정을 쓰지 않는다. github.com · *.github.com 과 gh 가 이미 아는 호스트는 풀지 않는다(ssh 설정이 HostName 을 프록시 · IP 로
+    돌려도 gh 의 호스트는 그것이다). 규칙은 quality-gates 의 gh-repo.sh 와 같다. 풀지 못하면 GhStop."""
+    if host == "github.com" or host.endswith(".github.com"):
+        return "github.com"
+    if gh_knows_host(host):
+        return host
+    # 호스트 · 사용자 글자만, '-' 로 시작하지 않게 — ssh 인자로 넘어가도 옵션이 되지 못한다.
+    if not _HOST_RE.fullmatch(host) or host.startswith("-"):
+        raise GhStop(STOP_SLUG)
+    if user and (not _USER_RE.fullmatch(user) or user.startswith("-")):
+        raise GhStop(STOP_SLUG)
+    if not shutil.which("ssh"):
+        raise GhStop("origin 이 SSH 꼴(%s)인데 ssh 가 없어 실제 호스트로 풀지 못했다 — origin 을 https 꼴로 바꾸거나 "
+                     "ssh 를 설치한다" % host)
+    failed = GhStop("origin 의 SSH 호스트 %s 를 실제 호스트로 풀지 못했다 — ssh -G -- %s 의 hostname 을 확인한다"
+                    % (host, host))
+    try:
+        p = subprocess.run(["ssh", "-G", *(["-l", user] if user else []), "--", host], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace",
+                           timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        raise failed
+    resolved = ""
+    if p.returncode == 0:
+        for line in p.stdout.splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[0] == "hostname":
+                resolved = parts[1].lower()
+                break
+    if not _RESOLVED_RE.fullmatch(resolved) or resolved.startswith("-"):
+        raise failed
+    if resolved.endswith(".github.com"):
+        resolved = "github.com"
+    if resolved != host and (host, resolved) not in _told:
+        _told.add((host, resolved))
+        print("[spec-distill] origin 의 SSH 호스트 %s 를 ssh 설정(ssh -G)으로 %s 로 풀었다" % (host, resolved),
+              file=sys.stderr)
+    return resolved
 
 
 def slug_from_url(url: str) -> str:
@@ -91,17 +173,39 @@ def slug_from_url(url: str) -> str:
     return "/".join(got)
 
 
-def origin_slug(cwd: str):
-    """(host, owner, repo). origin 이 없거나 URL 을 못 읽으면 GhStop."""
+def _origin_url(cwd: str) -> str:
+    """`git remote get-url origin` 의 출력(insteadOf 를 푼 URL). 못 읽으면 GhStop. roadmap_status 의 정적 락이 이 몸의
+    subprocess 를 `git remote get-url origin` 하나로 잰다."""
     try:
         p = subprocess.run(["git", "-C", str(cwd), "remote", "get-url", "origin"],
                            capture_output=True, encoding="utf-8", errors="replace", timeout=5)
     except (OSError, subprocess.TimeoutExpired):
         raise GhStop(STOP_SLUG)
-    got = parse_origin_url(p.stdout) if p.returncode == 0 else None
+    if p.returncode != 0:
+        raise GhStop(STOP_SLUG)
+    return p.stdout
+
+
+def origin_slug(cwd: str):
+    """(host, owner, repo) — origin URL 의 글자 그대로다. SSH 별칭을 풀지 않는다(ssh 를 부르지 않는다): owner · repo 만 쓰는
+    읽기 전용 쪽(roadmap_status 의 origin 소유자)이 부른다. gh 에 넘길 값은 `gh_slug`. origin 이 없거나 URL 을 못 읽으면
+    GhStop."""
+    got = parse_origin_url(_origin_url(cwd))
     if got is None:
         raise GhStop(STOP_SLUG)
     return got
+
+
+def gh_slug(cwd: str):
+    """(host, owner, repo) — gh 의 `-R` 에 넘길 값. SSH 꼴 origin 의 호스트는 `resolve_ssh_host` 로 푼다(별칭 → 실제 호스트).
+    origin 이 없거나 URL 을 못 읽거나 호스트를 풀지 못하면 GhStop."""
+    got = _parse_origin(_origin_url(cwd))
+    if got is None:
+        raise GhStop(STOP_SLUG)
+    host, owner, repo, is_ssh, user = got
+    if is_ssh:
+        host = resolve_ssh_host(host, user)
+    return host, owner, repo
 
 
 def gh_exe() -> str:
@@ -137,7 +241,7 @@ def gh_out(cwd: str, args: list, timeout: float = 15.0, repo_arg: bool = False):
     """(`gh <args> -R <host>/<owner>/<repo>` 의 stdout, slug). `repo_arg` 면 `-R` 대신 slug 를 끝 인자로 준다.
     실패는 GhStop."""
     exe = gh_exe()
-    host, owner, repo = origin_slug(cwd)
+    host, owner, repo = gh_slug(cwd)
     slug = "%s/%s/%s" % (host, owner, repo)
     tail = [slug] if repo_arg else ["-R", slug]
     try:
@@ -166,7 +270,7 @@ def gh_exec(cwd: str, args: list):
     """`gh <args> -R <host>/<owner>/<repo>` 로 갈아탄다(exec) — 출력과 종료 코드가 gh 의 것 그대로이고 돌아오지 않는다.
     갈아타지 못하면 GhStop."""
     exe = gh_exe()
-    slug = "/".join(origin_slug(cwd))
+    slug = "/".join(gh_slug(cwd))
     sys.stdout.flush()
     sys.stderr.flush()
     try:
@@ -218,7 +322,7 @@ def origin_pr_number(cwd: str, text: str) -> int:
     ref = parse_pr_ref(text)
     if ref is None or ref[1] is None:
         raise GhStop("PR 주소를 읽지 못했다: %r — https://<호스트>/<owner>/<repo>/pull/<번호> 꼴을 준다" % text)
-    origin = origin_slug(cwd)
+    origin = gh_slug(cwd)
     if not same_repo(ref[1], origin):
         raise GhStop("PR 주소의 레포(%s)가 origin(%s)이 아니다" % ("/".join(ref[1]), "/".join(origin)))
     return ref[0]
@@ -314,7 +418,7 @@ def main(argv=None) -> int:
         print("[spec-distill] " + line, file=sys.stderr)
     try:
         if a.cmd == "slug":
-            print("/".join(origin_slug(root)))
+            print("/".join(gh_slug(root)))
         elif a.cmd == "pr-number":
             print(origin_pr_number(root, a.url))
         elif a.cmd == "pr-open":

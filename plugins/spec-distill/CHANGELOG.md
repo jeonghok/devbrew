@@ -1,5 +1,14 @@
 # Changelog
 
+## [12.11.3] — 2026-12-09
+
+### Fixed
+- **SSH 별칭 origin** — origin 이 `~/.ssh/config` 별칭(`git@github-work:o/r` 등)이면 gh 에 넘기는 호스트를 `ssh -G` 의 hostname 으로 푼다. github.com · `*.github.com` 과 gh 가 아는 호스트(`hosts.yml`)는 풀지 않는다. quality-gates 의 `gh-repo.sh` 와 같은 규칙이다. `ssh -G` 로 풀지 못하면 이제 멈춘다(전에는 별칭을 그대로 넘겨 gh 호출이 빗나갔다). 지휘자의 PR 번호 기록이 PR 주소와 origin 을 견줄 때도 푼 호스트를 쓴다.
+- **로드맵 상태의 git 사유** — 공통 조상을 찾지 못한 뒤 얕은 클론인지 확인하는 git 명령이 실패하면, 고정 문구 뒤에 git 이 낸 사유를 함께 보인다.
+- **깨진 계수 원장(공유 `docreview_state.py`)** — 원장의 `count_logged` 값이 list 가 아니면(null 포함) 옛 원장으로 읽지 않고 `count_logged_corrupt` 로 멈춘다. 계수 줄을 쓰기 전에 멈춘다.
+- **실패한 조사의 기록 항목** — 컨텍스트 쌓기 지시문이 실패 · 거부된 조사도 `research_log` 에 같은 번호로 한 항목을 더한다고 밝힌다.
+- **`codex_jsonl.py` docstring** — 잘못된 이스케이프 경고가 나지 않고, 도출 명령의 `\1` 이 제어 글자로 바뀌지 않는다.
+
 ## [12.11.2] — 2026-12-09
 
 ### Fixed
