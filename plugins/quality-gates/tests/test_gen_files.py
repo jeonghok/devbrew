@@ -110,6 +110,8 @@ class DecideCase(unittest.TestCase):
         else:
             local_path.write_bytes(local)
         out_excl = self.tmp / "gexcl.z"
+        if out_excl.exists():   # 같은 테스트의 앞 subTest 가 남긴 것을 읽지 않도록
+            out_excl.unlink()
         r = subprocess.run(
             [sys.executable, str(SCRIPT), "decide",
              "--paths", self.put("cand.z", z(*paths)),
