@@ -55,7 +55,7 @@ once 3 '세션이 격리된 worktree 안이어서 그 경로에 만드는 것이
 for old in '절별 승인' '이 턴에는 계획 agent 를 띄우지 않는다' '턴을 끝낸다' '「여기서 계속」'; do
   assert_not_contains "$(step 3)" "$old" "걸음 3: 옛 문장 「${old}」 이 없다(양성 짝: 승인 질문 하나 · 같은 턴 계획 agent)"
 done
-for lit in '실행 방식은 writing-plans 가 권하는 방식' '계획 검토는 계획에 설계에 없던 결정이 있을 때만 기다린다' \
+for lit in '실행 방식은 writing-plans 가 권하는 방식이고' '계획 검토는 계획에 설계에 없던 결정이 있을 때만 기다린다' \
            '계획을 쓴 agent 가 스스로 가르지 않는다' '답 전에는 그 에픽의 구현을 보내지 않는다' '그 에픽만 멈추고' '다른 에픽은 계속한다' \
            'ledger rulings' '판정 줄 — 셀 수 없음' 'check_bundle_coverage.py --impl' 'ledger write-sections' 'ledger flush' '같은 worktree 에 두 writer 를 두지 않는다'; do once 4 "$lit"; done
 for lit in 'merge_check.py run --roadmap <로드맵> --branch <브랜치> --keep-merged' 'ledger review-pack' \
@@ -72,8 +72,8 @@ for k in "${PREMERGE[@]}"; do once 5 "$k"; done
 assert_eq "$(chain '으로 PR 캐시를 새로 채운 뒤 → 스위트 대조 → 머지 앞 qg 리뷰와 되돌리기 → 관문(`gate`)' "${PREMERGE[@]}")" "no" "양성 대조: 스위트 대조가 머지 앞 qg 리뷰보다 앞이면 no"
 # 병렬 — 보내거나 거둘 때마다 동시 가능한 일을 훑어 바로 보낸다(사용자 「일단 더 병렬진행 안한 이유는 3개 진행중이어서인거야?」)
 for lit in 'agent 를 보내거나 거둘 때마다 상태 계산의 동시 가능 목록과 승인된 설계의 남은 계획을 훑어' '의존 · 같은 파일 겹침 · 기다리는 답이 없는 일은 규모를 알리고 바로 보낸다' \
-           '동시에 돌리는 큰 작업의 권장 수는 기본 3' '(레포 설정 파일이나 로드맵 머리말의 `parallel_default` 로 바꾼다)' '상한이 아니다(사용자가 늘린다)'; do once 1 "$lit"; done
-for lit in 'agent 를 보내거나 거둘 때마다 동시에 갈 일을 훑어 보내는 것 · 권장 수 · 구현 담당자 앞의 「차례로」 확인' '`<SD>/references/conducting-step-1.md` 의 판단 칸대로'; do once 4 "$lit"; done
+           '동시에 돌리는 큰 작업의 권장 수는 기본 3' '(레포 설정 파일이나 로드맵 머리말의 `parallel_default` 로 바꾼다)' '이고 상한이 아니다(사용자가 늘린다)'; do once 1 "$lit"; done
+for lit in 'agent 를 보내거나 거둘 때마다 동시에 갈 일을 훑어 보내는 것 · 권장 수 · 구현 담당자 앞의 「차례로」 확인' '`<SD>/references/conducting-step-1.md` 의 판단 칸대로 한다'; do once 4 "$lit"; done
 assert_not_contains "$(step 4)" '권장 수는 기본 3' "걸음 4: 걸음 1 과 함께 쓰던 병렬 문단은 걸음 1 에만 있다(양성 짝: once 1 「권장 수는 기본 3」)"
 # cap_hits 허용 표본 — 글을 무는 확인이 아니다(아래 양성 짝에만 쓴다)
 PAR_SAMPLE='agent 를 보내거나 거둘 때마다 상태 계산의 동시 가능 목록과 승인된 설계의 남은 계획을 훑어, 의존 · 같은 파일 겹침 · 기다리는 답이 없는 일은 규모를 알리고 바로 보낸다 — 동시에 돌리는 큰 작업의 권장 수는 기본 3(레포 설정 파일이나 로드맵 머리말의 `parallel_default` 로 바꾼다)이고 상한이 아니다(사용자가 늘린다).'
@@ -105,7 +105,7 @@ once 5 '하위 agent 의 전체 스위트 · qg 의 차등 테스트와 같은 �
 assert_not_contains "$(step 5)" '하위 agent 의 전체 스위트와 같은 잠금이다' "걸음 5: 쓰는 쪽을 둘로 적던 옛 잠금 문장이 없다(양성 짝: 셋)"
 assert_contains "$(step 4 | grep -F -- '- 기록:')" '「설계에 없던 결정」 을 가른 결과와 이유 → 설계문서 `## 지휘 기록`' "걸음 4: 가른 결과는 지휘 기록에(결정 기록 울타리 밖)"
 assert_not_contains "$(step 4)" '사용자 원문과 함께 `## 지휘 기록` 에 둔다' "걸음 4: 닫힌 리뷰의 결정 줄을 지휘 기록으로 보내던 옛 ③ 이 없다(양성 짝: 새 ③)"
-for lit in '사용자 결정 원문을 설계문서 `## 결정 기록` 에 남겨야 하면 갈래가 셋이다' '그 문서의 리뷰가 열려 있으면' '그 리뷰의 결정 줄 펜스(`decision-line` — 엔진 `log-decision`)로 쓴다' \
+for lit in '사용자 결정 원문을 설계문서 `## 결정 기록` 에 남겨야 하면 갈래가 셋이다' '그 문서의 리뷰가 열려 있으면 그 리뷰의 결정 줄 펜스(`decision-line` — 엔진 `log-decision`)로 쓴다' \
            '리뷰 원장이 없으면(리뷰 전) 손으로 쓴다' '첫 라운드가 기준선으로 받는다' \
            '리뷰가 닫혔으면 `## 결정 기록` 절 끝(마지막 계수 줄 아래)에 손으로 쓴다' '다음 재리뷰가 그 줄을 기록으로 읽는다'; do
   assert_contains "$(step 4 | grep -F -- '- 기록:')" "$lit" "걸음 4: 사용자 결정 원문의 세 갈래(열린 리뷰 · 원장 없음 · 닫힌 리뷰) — $lit"
@@ -252,7 +252,7 @@ assert_not_contains "$(step 3)" '`/compact` 뒤 이어 갈 줄만 준다' "걸�
 for lit in '지우기 전에' '바탕을 기본 브랜치로 바꾼다'; do once 5 "$lit"; done
 assert_contains "$(step 5)" '`<SD>/references/conducting-step-6.md` 의 충돌 처리' "걸음 5: 충돌 처리는 걸음 6 지시서를 가리킨다"
 assert_contains "$(step 6)" '--section "쌓인 기록" --where' "걸음 6: PR 본문에 실은 쌓인 기록을 뺀다"
-for lit in '설계문서 없이 산출물만 내는 에픽' '같은 절(지휘 기록 · 판정 · 구현 대조)' '그 산출물 파일에 둔다'; do
+for lit in '설계문서 없이 산출물만 내는 에픽이면' '같은 절(지휘 기록 · 판정 · 구현 대조)' '그 산출물 파일에 둔다'; do
   assert_eq "$(printf '%s\n' "$LOOP" | grep -oF -- "$lit" | wc -l | tr -d ' ')" "1" "지휘 순환: 설계문서 없는 에픽의 기록 자리 — $lit"
 done
 for lit in '브랜치나 worktree 가 이미 있으면' '새로 만들지 않고 그것을 쓴다'; do once 3 "$lit"; done
@@ -288,7 +288,7 @@ mutated="$(printf '%s\n' "$WHOLE" | sed 's/conductor_ledger.py worktree-path/con
 assert_eq "$(unknown_ledger_cmds "$mutated")" "nosuch-cmd" "변이: worktree-path 이름을 바꾸면 잡는다"
 assert_contains "$LEDGER_KEYS" "claim" "COMMANDS 키를 읽었다"
 assert_eq "$(unknown_ledger_cmds 'ledger nosuchcmd')" "nosuchcmd" "양성 대조: 없는 ledger 명령을 잡는다"
-for lit in '돌고 있는 담당자의 원천은 둘이다' '하니스 agent 목록과 hc 의 내 자식(`hc ls` 에서 `parent` 가 내 주소' '끝난 세션은 스스로 닫히지 않고 「살아 있음 · 끝남」 으로 남는다'; do once 1 "$lit"; done
+for lit in '돌고 있는 담당자의 원천은 둘이다' '하니스 agent 목록과 hc 의 내 자식(`hc ls` 에서 `parent` 가 내 주소인 것)' '끝난 세션은 스스로 닫히지 않고 「살아 있음 · 끝남」 으로 남는다'; do once 1 "$lit"; done
 once 1 '내 자식인데 표에 없는 터미널은 무엇인지 보고 닫거나 표에 올린다'
 SENT_NEXT='머지 앞 리뷰에 매인 줄(qg 담당자 · 돌려보낸 구현 담당자)은 다시 보내지 않고 `qg_review_state.py next` 의 할 일대로 한다.'
 SENT_OTHER='맞추기가 「다른 터미널의 리더가 띄운 담당자」 로 낸 줄의 담당자도 살아 있는 담당자로 넘긴다.'
@@ -450,7 +450,7 @@ assert_contains "$DLINE" '`막는 지적 <n>` 번호마다' "team-handling-numbe
 assert_eq "$(grep -cF '"- 막는 지적 %d"' "$ROOT/plugins/spec-distill/scripts/qg_review_state.py")" "1" "team-handling-number: 펜스가 「- 막는 지적 <n>」 꼴로 번호를 보인다(스크립트)"
 # gate-rc-pointer(fix 1 m1) — 「그 밖이면 next」 뒤에 종료 코드의 뜻을 가리킨다(2 · 3 은 next 로 가지 않는다)
 for w in "걸음 5:$(step 5)" "손 절차 8:$M8B" "team PR 전 확인:$TPR"; do
-  for lit in '종료 코드의 뜻' '(2 부른 꼴을 고친다 · 3 사유를 보이고 멈춘다)' '`qg-review.md` 의 `## 머지 앞 리뷰 상태`'; do onein "${w%%:*}" "${w#*:}" "$lit"; done
+  for lit in '종료 코드의 뜻' '(2 부른 꼴을 고친다 · 3 사유를 보이고 멈춘다)' '`qg-review.md` 의 `## 머지 앞 리뷰 상태` 다'; do onein "${w%%:*}" "${w#*:}" "$lit"; done
 done
 # step1-resource(fix 1 m3) — 보관 폴더를 자원에 적는 것은 두 형식 모두
 once 1 '두 형식 모두 그 보관 폴더는 `open` 이 `## 자원` 에 적는다'
