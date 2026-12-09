@@ -24,7 +24,7 @@ except Exception as _exc:  # 해결자를 싣지 못함도 깨짐(rc 3)이다 �
     try:   # 해결자(_say)를 못 가져온 자리라 머리를 직접 만든다 — 형제를 골라 복사한 곳엔 plugin_tag 도 없을 수 있다
         import plugin_tag
         _tag = plugin_tag.plugin_name()
-    except ImportError:
+    except Exception:   # plugin_tag 가 깨졌어도(SyntaxError 등) 이 자리는 다시 던지지 않는다 — rc 3 의 줄을 내야 한다
         _tag = "devbrew"
     if isinstance(_exc, ImportError):
         _why = "모델 설정을 읽는 파일이 설치본에 없다(%s: %s) — 플러그인을 다시 설치하면 고쳐진다"

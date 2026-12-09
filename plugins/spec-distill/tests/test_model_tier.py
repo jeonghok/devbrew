@@ -239,6 +239,17 @@ class BrokenInstall(Base):
         self.assertIn("NameError", err)
         self.assertNotIn("다시 설치", err)
 
+    def test_broken_plugin_tag_is_internal_error(self):
+        path = self.copy_install()
+        tag = os.path.join(os.path.dirname(path), "plugin_tag.py")
+        Path(tag).write_text("def plugin_name(:\n", encoding="utf-8")
+        for args in (("codex-profile", "--root", self.outside), ("tier", "strong", "--root", self.outside)):
+            rc, out, err = self.run_copy(path, *args)
+            self.assertEqual((rc, out), (3, ""), (args, err))
+            self.assertIn("내부 오류로 판정하지 못했다", err, args)
+            self.assertIn("SyntaxError", err, args)
+            self.assertNotIn("Traceback", err, args)
+
     def test_full_copy_positive_pair(self):
         path = self.copy_install()
         rc, out, err = self.run_copy(path, "codex-profile", "--root", self.outside)

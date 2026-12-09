@@ -702,7 +702,7 @@ def _say(line: str) -> None:
         try:   # 형제를 골라 복사한 곳엔 plugin_tag 가 없을 수 있다 — 그때는 devbrew
             import plugin_tag
             _plugin = plugin_tag.plugin_name()
-        except ImportError:
+        except Exception:   # 깨진 plugin_tag(SyntaxError 등)도 머리만 devbrew 로 — 알림을 못 내면 안 된다
             _plugin = "devbrew"
     print("[%s] %s" % (_plugin, line), file=sys.stderr)
 
