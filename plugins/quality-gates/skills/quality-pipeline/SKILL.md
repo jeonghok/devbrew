@@ -424,7 +424,7 @@ python3 "$QG/scripts/qg_nonce.py" attach "$RV/intent-src.txt" "$I" \
   || { rm -f "$I" "$D"; : > "$I" || { echo "[quality-gates] ${R} 의 빈 칸 사본도 쓰지 못했다(묶음 ${B} · 시도 ${T}) — ${R} 를 실패로 센다" >&2; exit 2; }; echo "[quality-gates] ${R} 의 칸 사본을 쓰지 못했다(묶음 ${B} · 시도 ${T}) — 이 호출을 부르지 않는다" >&2; exit 1; }
 ```
 
-**칸 사본 — 나눠 돌림.** 나눠 돌리면 위 펜스 대신 묶음 호출마다 이 펜스를 돌린다. `<묶음 번호>` 는 `$RD/review-i1.batches` 첫 칸의 번호다 — 펜스가 그 묶음의 경로를 계획에서 읽는다. 계획에 없는 번호이거나 리뷰 diff 에 들지 않은 경로가 적혀 있으면 펜스가 멈춘다. 계획보다 더 잘게 나눌 때는 `$L` 을 채우는 첫 줄 대신 그 묶음의 경로(`review-i1.batches` 셋째 칸, 글자 그대로)를 한 줄에 하나씩 `$L` 에 쓰고, 나눈 호출마다 겹치지 않는 묶음 번호를 쓴다. 펜스가 낸 두 줄이 그 묶음 호출의 `INTENT_FILE` · `FILTERED_DIFF_FILE` 이다 — 의도 칸도 묶음마다 새 사본이다.
+**칸 사본 — 나눠 돌림.** 나눠 돌리면 위 펜스 대신 묶음 호출마다 이 펜스를 돌린다. `<묶음 번호>` 는 `$RD/review-i1.batches` 첫 칸의 번호다 — 펜스가 그 묶음의 경로를 계획에서 읽는다. 계획에 없는 번호이거나 리뷰 diff 에 들지 않은 경로가 적혀 있으면 펜스가 멈춘다. 계획보다 더 잘게 나눌 때는 `$L` 을 채우는 첫 줄을 펜스 아래의 줄로 바꾼다 — 경로 글자를 옮겨 쓰지 않고, 나누는 계획 묶음의 번호와 그 묶음 안에서 이 호출이 맡는 경로의 차례(몇째부터 몇째까지)만 숫자로 넣는다. 나눈 호출마다 겹치지 않는 묶음 번호를 쓴다. 펜스가 낸 두 줄이 그 묶음 호출의 `INTENT_FILE` · `FILTERED_DIFF_FILE` 이다 — 의도 칸도 묶음마다 새 사본이다.
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -438,6 +438,12 @@ python3 "$QG/scripts/review_batches.py" paths "$RD/review-i1.batches" "$B" > "$L
   && python3 "$QG/scripts/qg_nonce.py" attach "$RV/intent-src.txt" "$I" \
   && python3 "$QG/scripts/gen_files.py" slot --gen-files "$RD/review-i1.gen-files" --diff "$RD/review-i1.diff" --paths-file "$L" --out "$D" \
   || { rm -f "$I" "$D"; : > "$I" || { echo "[quality-gates] ${R} 의 빈 칸 사본도 쓰지 못했다(묶음 ${B} · 시도 ${T}) — ${R} 를 실패로 센다" >&2; exit 2; }; echo "[quality-gates] ${R} 의 칸 사본을 쓰지 못했다(묶음 ${B} · 시도 ${T}) — 이 호출을 부르지 않는다" >&2; exit 1; }
+```
+
+더 잘게 나눌 때 위 펜스의 첫 줄 대신 쓰는 줄(`paths` 가 실패하면 그 rc 도 실패 꼬리로 간다):
+
+```bash
+python3 "$QG/scripts/review_batches.py" paths "$RD/review-i1.batches" "<계획 묶음 번호>" > "$L.all" && sed -n '<시작 차례>,<끝 차례>p' "$L.all" > "$L" \
 ```
 
 칸 사본 펜스가 0 이 아니면 그 호출을 부르지 않고 stderr 줄을 그대로 보인다. 그 호출은 응답이 없는 실패로 센다 — 위 일시 실패 재시도 규칙대로 시도 번호를 올려 칸 사본부터 한 번 다시 한다. 펜스는 실패할 때 그 시도의 의도 칸 자리에 빈 사본을 남긴다 — 끝 값이 없는 그 사본 때문에 아래 리뷰어 대조가 그 시도를 놓치지 않고 실패로 센다. 칸 하나만 쓰인 채로 부르지 않는다. 펜스가 rc 2 로 「빈 칸 사본도 쓰지 못했다」 를 내면 그 묶음은 대조에 남지 못하므로, 다시 부르지 않고 그 리뷰어를 실패로 센다(보안은 `security: absent(source-failed)`, 외부는 끝 줄의 「실패」 — 괄호 없음). 묶음 하나도 대조에서 조용히 빠지지 않는다.

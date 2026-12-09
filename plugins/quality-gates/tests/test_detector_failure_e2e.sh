@@ -61,7 +61,7 @@ slot() {        # <리뷰어> <시도>
     --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" --sub '<시도 번호>' "$2"
 }
 split_slot() {  # <리뷰어> <묶음> <시도> — 묶음의 경로는 $RDIR/review-i1.batches 에서
-  run_fence 'review_batches.py" paths' split --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" \
+  run_fence 'review_batches.py" paths "$RD/review-i1.batches" "$B" > "$L"' split --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" \
     --sub '<묶음 번호>' "$2" --sub '<시도 번호>' "$3"
 }
 resp() {        # <리뷰어> <묶음> <시도> <응답 글>

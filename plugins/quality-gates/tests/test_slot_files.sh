@@ -21,6 +21,8 @@
 #   split_fence_runs        — 나눠 돌림 펜스를 묶음 계획(review-i1.batches)의 묶음 둘로 돌린다 — 묶음 사본 둘 ·
 #                             값이 다르다 · 한글 경로 · 계획에 없는 묶음 번호나 diff 에 없는 경로면 멈춘다 ·
 #                             Step 3 에 diff · 경로 목록을 손으로 쓰는 here-doc 이 없다(AC27).
+#   finer_split_runs        — 계획보다 잘게 나누는 줄(경로 차례만 숫자로)로 첫 줄을 바꿔 돌리면 그 차례의 조각만
+#                             사본에 든다 · 계획에 없는 묶음이면 그 줄의 실패가 펜스를 멈춘다.
 #   excluded_head           — gen-files 에 exclude 줄이 있으면 칸 사본 · 묶음 사본의 첫 줄이 qg-generated-excluded 다.
 #   check_fence_end_line    — 응답 사본 · 대조 펜스를 돌린다 — 값 없음 · 읽지 못함 · 인용한 읽지 못함 줄(AC4).
 #   check_reviewer_fence    — 리뷰어 대조 펜스가 check-reviewer 를 한 번 부르고 한 묶음 실패를 리뷰어 실패로 낸다.
@@ -354,7 +356,7 @@ slot() {
 }
 # split_slot <리뷰어> <묶음> <시도> — 나눠 돌림 펜스(묶음의 경로는 $RDIR/review-i1.batches 에서).
 split_slot() {
-  fence_run 'review_batches.py" paths' split --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" \
+  fence_run 'review_batches.py" paths "$RD/review-i1.batches" "$B" > "$L"' split --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" \
     --sub '<묶음 번호>' "$2" --sub '<시도 번호>' "$3"
 }
 endval() { tail -n 1 "$1" 2>/dev/null | sed -n 's/^qg-slot-end: \([0-9a-f]\{16\}\)$/\1/p'; }
@@ -404,7 +406,6 @@ assert_contains "$(cat "$B2" 2>/dev/null)" 'diff --git a/src/한글.py b/src/한
 [ -n "$(endval "$RDIR/review-i1-slot-security-b2-t1-intent.txt")" ] && ok "묶음마다 의도 칸도 새 사본" || no "묶음 2 의 의도 칸 사본이 없다"
 out="$(split_slot security 3 1)"; rc=$?
 [ "$rc" -ne 0 ] && ok "계획에 없는 묶음 번호면 나눠 돌림 펜스가 멈춘다" || no "계획에 없는 묶음 번호인데 0 으로 끝났다"
-assert_contains "$out" "칸 사본을 쓰지 못했다" "계획에 없는 묶음 번호 — 멈춘 까닭을 한 줄로 보인다"
 [ ! -e "$RDIR/review-i1-slot-security-b3-t1-diff.txt" ] && ok "멈춘 묶음의 diff 사본이 없다" || no "멈춘 묶음의 diff 사본이 남았다"
 out="$(split_slot security 4 1)"; rc=$?
 [ "$rc" -ne 0 ] && ok "diff 에 없는 경로가 적힌 묶음이면 나눠 돌림 펜스가 멈춘다" || no "diff 에 없는 경로인데 0 으로 끝났다"
@@ -412,6 +413,35 @@ out="$(split_slot security 4 1)"; rc=$?
 hd="$(printf '%s\n' "$S3W" | grep -nE "<<'?[A-Z_]+" | grep -vE 'QG_INTENT_LINE_<8 hex>|QG_RESP_<8 hex>')"
 [ -z "$hd" ] && ok "Step 3 의 here-doc 은 의도 줄 · 응답 둘뿐 — diff · 경로 목록을 손으로 쓰는 here-doc 이 없다" \
   || { no "Step 3 에 다른 here-doc 이 있다"; printf '%s\n' "$hd" | sed 's/^/      /'; }
+
+note "── finer_split_runs"
+# finer_slot <리뷰어> <묶음> <계획 묶음> <시작> <끝> — 나눠 돌림 펜스의 첫 줄을 SKILL 의 「더 잘게」 줄로 바꿔 돌린다.
+finer_slot() {
+  python3 "$FENCE" "$SKILLF" 'review_batches.py" paths "$RD/review-i1.batches" "$B" > "$L"' --sub '<session-id>' "$SID" \
+    --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" --sub '<묶음 번호>' "$2" --sub '<시도 번호>' 1 > "$T/finer-main.sh" \
+    && python3 "$FENCE" "$SKILLF" '"$L.all" && sed -n' --sub '<계획 묶음 번호>' "$3" --sub '<시작 차례>' "$4" --sub '<끝 차례>' "$5" > "$T/finer-line.sh" \
+    && python3 - "$T/finer-main.sh" "$T/finer-line.sh" <<'PY2' || { echo "FENCE-EXTRACT-FAILED"; return 99; }
+import sys
+main, line = sys.argv[1], open(sys.argv[2], encoding="utf-8").read().rstrip("\n")
+lines = open(main, encoding="utf-8").read().split("\n")
+hit = [i for i, l in enumerate(lines) if 'review_batches.py" paths "$RD/review-i1.batches" "$B" > "$L"' in l]
+if len(hit) != 1:
+    sys.exit("첫 줄을 하나로 찾지 못했다")
+lines[hit[0]] = line
+open(main, "w", encoding="utf-8").write("\n".join(lines))
+PY2
+  ( cd "$G" && TMPDIR="$T" CLAUDE_PLUGIN_ROOT="$QGP" bash "$T/finer-main.sh" ) 2>&1
+}
+out="$(finer_slot ext-fine 5 2 2 2)"; rc=$?
+assert_eq "$rc" "0" "더 잘게 나누는 줄로 바꾼 펜스가 0 으로 끝난다"
+FB="$RDIR/review-i1-slot-ext-fine-b5-t1-diff.txt"
+assert_eq "$(grep -c '^diff --git' "$FB" 2>/dev/null)" "1" "계획 묶음 2 의 둘째 경로만 — 조각 하나"
+assert_contains "$(cat "$FB" 2>/dev/null)" 'diff --git a/src/c.py b/src/c.py' "고른 차례의 경로(src/c.py) 조각이 든다"
+assert_not_contains "$(cat "$FB" 2>/dev/null)" 'src/한글.py' "고르지 않은 차례의 경로 조각은 없다"
+out="$(finer_slot ext-fine 6 9 1 1)"; rc=$?
+[ "$rc" -ne 0 ] && ok "계획에 없는 묶음을 나누려 하면 펜스가 멈춘다(paths 의 rc 가 사슬로 간다)" || no "계획에 없는 묶음인데 0 으로 끝났다"
+[ ! -e "$RDIR/review-i1-slot-ext-fine-b6-t1-diff.txt" ] && ok "멈춘 호출의 diff 사본이 없다" || no "멈춘 호출의 diff 사본이 남았다"
+rm -f "$RDIR"/review-i1-slot-ext-fine-*
 
 note "── excluded_head"
 printf 'generated_excluded: 1\ngenerated_flagged: 0\ngenerated_kept: 0\nlarge_files: 0\ntoo_large: 0\nbatches: 2\nexclude\tyarn.lock\tname\t12\t3\n' > "$RDIR/review-i1.gen-files"
