@@ -51,7 +51,30 @@ case "${FAKE_GH_MODE:-ok}" in
 esac
 FAKE
 chmod +x "$T/bin/gh" || exit 1
-export FAKE_GH_ARGS="$T/args"
+# 가짜 ssh: `ssh -G … -- <호스트>` 에 ssh 설정을 푼 결과를 낸다(사용자의 ~/.ssh/config 와 무관하게).
+# 케이스는 quality-gates 의 gh-repo.sh 시험과 같다 — 두 판독기가 같은 규칙을 따른다.
+cat > "$T/bin/ssh" <<'FAKE'
+#!/bin/sh
+printf '%s\n' "$*" >> "$FAKE_SSH_ARGS"
+for a in "$@"; do h="$a"; done
+case "$h" in
+  github-work|github_work) printf 'user git\nhostname github.com\nport 22\n' ;;
+  muser) case "$*" in *'-l git '*) printf 'user git\nhostname github.com\nport 22\n' ;; *) printf 'user x\nhostname muser\nport 22\n' ;; esac ;;
+  github.com) printf 'user git\nhostname ssh-proxy.corp\nport 22\n' ;;
+  gh443) printf 'user git\nhostname ssh.github.com\nport 443\n' ;;
+  ghe.corp) printf 'user git\nhostname 10.0.0.5\nport 22\n' ;;
+  noresolve) echo "ssh: Could not resolve" >&2; exit 255 ;;
+  *) printf 'user git\nhostname %s\nport 22\n' "$h" ;;
+esac
+FAKE
+chmod +x "$T/bin/ssh" || exit 1
+mkdir -p "$T/nossh" "$T/ghcfg" || exit 1
+ln -s "$(command -v git)" "$T/nossh/git" || exit 1
+ln -s "$T/bin/gh" "$T/nossh/gh" || exit 1
+export FAKE_GH_ARGS="$T/args" FAKE_SSH_ARGS="$T/sshargs"
+: > "$T/sshargs"
+# 사용자의 gh 설정(hosts.yml)을 읽지 않는다 — gh 가 아는 호스트는 ssh 로 풀지 않으므로 결과가 갈린다.
+export GH_CONFIG_DIR="$T/ghcfg"
 FAKEPATH="$T/bin:$PATH"
 
 mkrepo() {  # mkrepo <이름> <origin URL|-> [<upstream URL>]
@@ -186,7 +209,7 @@ assert_eq "$RC" "5" "origin 이 없으면 gh_json 도 멈춘다"
 assert_eq "$ARGS" "" "origin 이 없으면 gh 를 부르지 않는다"
 OUT="$(cd "$T/fork" && "$PY" "$GR" slug 2>"$T/err")"; RC=$?
 assert_eq "$RC:$OUT" "0:github.com/me/r" "양성 대조: fork 에서 slug 는 origin 이다"
-OUT="$(cd "$T/ghe" && GH_HOST=other.example "$PY" "$GR" slug 2>"$T/err")"; RC=$?; ERR="$(cat "$T/err")"
+OUT="$(cd "$T/ghe" && GH_HOST=other.example PATH="$FAKEPATH" "$PY" "$GR" slug 2>"$T/err")"; RC=$?; ERR="$(cat "$T/err")"
 assert_eq "$RC:$OUT" "0:ghe.example.com/o/r" "양성 대조: ghe 에서 slug 는 호스트를 보존한다"
 assert_contains "$ERR" "GH_HOST 이 설정돼 있다(other.example)" "slug 도 GH_HOST 를 알린다"
 
@@ -200,6 +223,61 @@ cli() {  # cli <레포> <PATH> <인자…> — 다른 폴더에서 --root <레�
 }
 cli "$T/fork" "$FAKEPATH" slug
 assert_eq "$RC:$OUT" "0:github.com/me/r" "slug --root: 지금 폴더가 아니라 --root 의 origin 을 읽는다"
+
+# ── SSH 설정의 별칭 호스트는 ssh -G 의 hostname 으로 푼다(#268-3) ────────────
+sslug() {  # sslug <이름> <origin URL> <PATH> — 레포를 만들고 slug 를 부른다 → OUT · ERR · RC · SSHA(ssh 인자)
+  rm -rf "${T:?}/$1"
+  mkrepo "$1" - || { no "픽스처 $1"; return 1; }
+  # `remote add` 는 '-' 로 시작하는 URL 을 옵션으로 읽는다 — 설정 값으로 직접 넣는다
+  git -C "$T/$1" config remote.origin.url "$2" || { no "픽스처 $1 ($2)"; return 1; }
+  : > "$FAKE_SSH_ARGS"
+  cli "$T/$1" "$3" slug
+  SSHA="$(cat "$FAKE_SSH_ARGS")"
+}
+for url in "git@github-work:o/r.git" "ssh://git@github-work/o/r.git" "ssh://git@github-work:22/o/r.git"; do
+  sslug sa "$url" "$FAKEPATH"
+  assert_eq "$RC:$OUT" "0:github.com/o/r" "SSH 별칭 ${url} 은 ssh 설정의 hostname 으로 푼다"
+  assert_eq "$SSHA" "-G -l git -- github-work" "SSH 별칭 ${url} → ssh -G -l <사용자> -- <별칭> 으로 푼다"
+done
+sslug su "git@github_work:o/r.git" "$FAKEPATH"
+assert_eq "$RC:$OUT:$SSHA" "0:github.com/o/r:-G -l git -- github_work" "밑줄이 든 SSH 별칭도 ssh -G 로 푼다"
+for url in "git@muser:o/r.git" "ssh://git@muser/o/r.git"; do
+  sslug sm "$url" "$FAKEPATH"
+  assert_eq "$RC:$OUT:$SSHA" "0:github.com/o/r:-G -l git -- muser" "${url}: origin 의 사용자 이름을 ssh -G -l 로 넘긴다(Match user 규칙)"
+done
+sslug sg "git@github.com:o/r.git" "$FAKEPATH"
+assert_eq "$RC:$OUT:$SSHA" "0:github.com/o/r:" "github.com 은 풀지 않는다 — ssh 설정의 프록시 HostName 이 gh 호스트가 되지 않는다"
+sslug sk "git@ghe.corp:o/r.git" "$FAKEPATH"
+assert_eq "$RC:$OUT" "0:10.0.0.5/o/r" "gh 가 모르는 SSH 호스트는 ssh 설정으로 푼다(양성 짝)"
+assert_contains "$ERR" "origin 의 SSH 호스트 ghe.corp 를 ssh 설정(ssh -G)으로 10.0.0.5 로 풀었다" "호스트를 바꾸면 stderr 에 알린다"
+printf 'github.com:\n    user: me\n"ghe.corp":\n    git_protocol: ssh\n' > "$GH_CONFIG_DIR/hosts.yml" || exit 1
+sslug sk "git@ghe.corp:o/r.git" "$FAKEPATH"
+assert_eq "$RC:$OUT:$SSHA" "0:ghe.corp/o/r:" "gh 가 아는 호스트(hosts.yml)는 ssh 설정으로 바꾸지 않는다(ssh 호출 0)"
+rm -f "$GH_CONFIG_DIR/hosts.yml"
+sslug s4 "git@gh443:o/r.git" "$FAKEPATH"
+assert_eq "$RC:$OUT" "0:github.com/o/r" "ssh.github.com(443 우회)은 gh 처럼 github.com 으로"
+sslug sn "git@noresolve:o/r.git" "$FAKEPATH"
+assert_eq "$RC:$OUT" "3:" "ssh -G 가 실패하면 rc 3 · stdout 비움"
+assert_contains "$(printf '%s\n' "$ERR" | tail -n 1)" "ssh -G -- noresolve" "풀지 못한 별칭과 확인할 명령을 알린다"
+sslug sa "git@github-work:o/r.git" "$T/nossh"
+assert_eq "$RC:$OUT" "3:" "ssh 가 없으면 SSH 꼴 origin 은 rc 3 · stdout 비움"
+assert_contains "$(printf '%s\n' "$ERR" | tail -n 1)" "ssh 가 없어" "ssh 없음을 알린다"
+sslug sh "https://github-work/o/r" "$FAKEPATH"
+assert_eq "$RC:$OUT:$SSHA" "0:github-work/o/r:" "https 꼴은 ssh 설정을 보지 않는다"
+# gh 를 부르는 길(gh_out · gh_exec · pr-number)도 푼 호스트를 쓴다 — slug 하위 명령만이 아니다
+sslug ga "git@github-work:o/r.git" "$FAKEPATH"
+call "$T/ga" "$FAKEPATH"
+assert_contains "$ARGS" "pr list -R github.com/o/r " "gh_json: 별칭 origin 에서 gh -R 에 푼 호스트를 넘긴다"
+cli "$T/ga" "$FAKEPATH" pr-number https://github.com/o/r/pull/12
+assert_eq "$RC:$OUT" "0:12" "pr-number: 별칭 origin 이어도 github.com 의 PR 주소를 이 레포의 것으로 읽는다"
+cli "$T/ga" "$FAKEPATH" pr-checks 7
+assert_contains "$ARGS" "pr checks 7 -R github.com/o/r " "pr-checks(gh 로 갈아탐): 별칭 origin 에서 -R 에 푼 호스트를 넘긴다"
+# 옵션 주입: '-' 로 시작하거나 호스트 글자가 아닌 것은 ssh 에 넘기지 않는다
+for url in "-oProxyCommand=touch:o/r" "git@-oProxyCommand=x:o/r" "ssh://git@-oProxyCommand=x/o/r" "git@a%b:o/r" \
+           "ssh://-oProxyCommand=x@muser/o/r.git"; do
+  sslug si "$url" "$FAKEPATH"
+  assert_eq "$RC:$OUT:$SSHA" "3::" "호스트 · 사용자 글자가 아닌 ${url} → rc 3 · ssh 를 부르지 않는다"
+done
 
 # pr-number — PR 주소의 레포가 origin 일 때만 번호. gh 를 부르지 않는다
 cli "$T/fork" "$FAKEPATH" pr-number https://github.com/me/r/pull/12
