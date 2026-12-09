@@ -625,7 +625,7 @@ class OwnTests(IsolatedGit):
         self.assertEqual(self.cli("own", "--worktree", str(w1), "--purpose", "p")[0], 0)
         self.g("-C", str(self.repo), "worktree", "remove", "--force", str(w1))
         self.assertFalse(w1.exists())
-        rc, _, err = self.cli("disown", "--worktree", str(w1), cwd=self.repo)
+        rc, _, err = self.cli("disown", "--worktree", str(w1), "--repo", str(self.repo))
         self.assertEqual(rc, 0, err)
         self.assertEqual(self.owner_keys(), {})
 
@@ -644,7 +644,7 @@ class OwnTests(IsolatedGit):
         self.assertEqual(self.cli("own", "--worktree", str(second), "--purpose", "p")[0], 0)
         self.assertIn("devbrew.worktree.w11.purpose", self.owner_keys())
         self.g("-C", str(self.repo), "worktree", "remove", "--force", str(second))
-        rc, _, err = self.cli("disown", "--worktree", str(second), cwd=self.repo)
+        rc, _, err = self.cli("disown", "--worktree", str(second), "--repo", str(self.repo))
         self.assertEqual(rc, 0, err)
         self.assertEqual(self.owner_keys(), {})
         self.assertTrue(first.exists())
@@ -655,7 +655,7 @@ class OwnTests(IsolatedGit):
         self.assertEqual(self.cli("own", "--worktree", str(w1), "--purpose", "p")[0], 0)
         shutil.rmtree(str(w1))
         self.assertTrue((self.repo / ".git" / "worktrees" / "w1").is_dir())
-        rc, out, err = self.cli("disown", "--worktree", str(w1), cwd=self.repo)
+        rc, out, err = self.cli("disown", "--worktree", str(w1), "--repo", str(self.repo))
         self.assertEqual(rc, 0, err)
         self.assertEqual(out.strip(), "devbrew.worktree.w1")
         self.assertEqual(self.owner_keys(), {})
@@ -664,14 +664,14 @@ class OwnTests(IsolatedGit):
         # 관리 폴더가 살아 있는 키(w1 — 다른 자리의 같은 이름)는 후보가 아니다
         live = self.add_wt(self.t / "a" / "w1")
         self.assertEqual(self.cli("own", "--worktree", str(live), "--purpose", "keep")[0], 0)
-        rc, _, err = self.cli("disown", "--worktree", str(self.t / "gone" / "w1"), cwd=self.repo)
+        rc, _, err = self.cli("disown", "--worktree", str(self.t / "gone" / "w1"), "--repo", str(self.repo))
         self.assertEqual(rc, 0, err)
         self.assertEqual(self.owner_keys().get("devbrew.worktree.w1.purpose"), "keep")
 
     def test_disown_ambiguous_does_nothing(self):
         for name in ("w", "w1"):
             self.g("-C", str(self.repo), "config", "--local", "devbrew.worktree.{}.purpose".format(name), "p")
-        rc, _, err = self.cli("disown", "--worktree", str(self.t / "gone" / "w"), cwd=self.repo)
+        rc, _, err = self.cli("disown", "--worktree", str(self.t / "gone" / "w"), "--repo", str(self.repo))
         self.assertEqual(rc, 4)
         self.assertEqual(len(err.strip().splitlines()), 1, err)
         keys = self.owner_keys()
@@ -682,7 +682,7 @@ class OwnTests(IsolatedGit):
         # w-x · wx 는 w 의 후보가 아니다 — 하나뿐인 후보 w 만 지운다
         for name in ("w", "w-x", "wx"):
             self.g("-C", str(self.repo), "config", "--local", "devbrew.worktree.{}.purpose".format(name), "p")
-        rc, _, err = self.cli("disown", "--worktree", str(self.t / "gone" / "w"), cwd=self.repo)
+        rc, _, err = self.cli("disown", "--worktree", str(self.t / "gone" / "w"), "--repo", str(self.repo))
         self.assertEqual(rc, 0, err)
         self.assertEqual(set(self.owner_keys()), {"devbrew.worktree.w-x.purpose", "devbrew.worktree.wx.purpose"})
 
@@ -690,9 +690,87 @@ class OwnTests(IsolatedGit):
         w1 = self.add_wt(self.t / "w1")
         rc, _, err = self.cli("disown", "--worktree", str(w1))
         self.assertEqual(rc, 0, err)
-        rc, _, err = self.cli("disown", "--worktree", str(self.t / "never" / "w9"), cwd=self.repo)
+        rc, _, err = self.cli("disown", "--worktree", str(self.t / "never" / "w9"), "--repo", str(self.repo))
         self.assertEqual(rc, 0, err)
         self.assertEqual(self.owner_keys(), {})
+
+    def make_other_repo(self):
+        other = self.t / "other"
+        self.g("init", "-q", str(other))
+        return other
+
+    def test_disown_after_remove_wrong_repo_is_rc4_not_none(self):
+        # 지운 뒤 경로로 레포를 못 찾으면 «없음»(rc 0)이 아니라 «확인 못 함»(rc 4) — cwd 의 다른 레포를 보지 않는다
+        other = self.make_other_repo()
+        w1 = self.add_wt(self.t / "wts" / "w1")
+        self.assertEqual(self.cli("own", "--worktree", str(w1), "--purpose", "p")[0], 0)
+        self.g("-C", str(self.repo), "worktree", "remove", "--force", str(w1))
+        for cwd in (other, self.repo):
+            rc, out, err = self.cli("disown", "--worktree", str(w1), cwd=cwd)
+            self.assertEqual(rc, 4, str(cwd))
+            self.assertEqual(out.strip(), "")
+            self.assertEqual(len(err.strip().splitlines()), 1, err)
+            self.assertIn("devbrew.worktree.w1.purpose", self.owner_keys())
+        # --repo 로 알려 주면 지운다
+        rc, out, err = self.cli("disown", "--worktree", str(w1), "--repo", str(self.repo), cwd=other)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(out.strip(), "devbrew.worktree.w1")
+        self.assertEqual(self.owner_keys(), {})
+
+    def test_disown_bad_repo_arg_is_rc4(self):
+        w1 = self.add_wt(self.t / "wts" / "w1")
+        self.assertEqual(self.cli("own", "--worktree", str(w1), "--purpose", "p")[0], 0)
+        self.g("-C", str(self.repo), "worktree", "remove", "--force", str(w1))
+        plain = self.t / "plain"
+        plain.mkdir()
+        for bad in (plain, self.t / "missing"):
+            rc, _, err = self.cli("disown", "--worktree", str(w1), "--repo", str(bad))
+            self.assertEqual(rc, 4, str(bad))
+            self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertIn("devbrew.worktree.w1.purpose", self.owner_keys())
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root 는 권한 막힘을 안 받는다")
+    def test_disown_unreadable_folder_is_rc4(self):
+        other = self.make_other_repo()
+        w1 = self.add_wt(self.t / "wts" / "w1")
+        self.assertEqual(self.cli("own", "--worktree", str(w1), "--purpose", "p")[0], 0)
+        os.chmod(str(w1), 0)
+        self.addCleanup(os.chmod, str(w1), 0o755)
+        rc, _, err = self.cli("disown", "--worktree", str(w1), cwd=other)
+        self.assertEqual(rc, 4)
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertIn("devbrew.worktree.w1.purpose", self.owner_keys())
+
+    def test_disown_main_checkout_subdir_touches_nothing(self):
+        (self.repo / "src").mkdir()
+        # 관리 폴더 없는 옛 키 src — basename 찾기로 빠지면 지워진다
+        self.g("-C", str(self.repo), "config", "--local", "devbrew.worktree.src.purpose", "orphan")
+        for target in (self.repo / "src", self.repo):
+            rc, out, err = self.cli("disown", "--worktree", str(target))
+            self.assertEqual(rc, 0, err)
+            self.assertEqual(out.strip(), "")
+        self.assertEqual(self.owner_keys().get("devbrew.worktree.src.purpose"), "orphan")
+
+    def test_linked_worktree_subdir_is_not_the_worktree(self):
+        w2 = self.add_wt(self.t / "wts" / "w2")
+        (w2 / "sub").mkdir()
+        self.assertEqual(self.cli("own", "--worktree", str(w2), "--purpose", "keep")[0], 0)
+        before = self.owner_keys()
+        rc, out, _ = self.cli("own", "--worktree", str(w2 / "sub"), "--purpose", "other")
+        self.assertEqual(rc, 3)
+        self.assertEqual(out.strip(), "")
+        rc, out, err = self.cli("own", "--worktree", ".", "--purpose", "other", cwd=w2 / "sub")
+        self.assertEqual(rc, 3)
+        rc, out, err = self.cli("disown", "--worktree", str(w2 / "sub"))
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(out.strip(), "")
+        self.assertEqual(self.owner_keys(), before)
+        # 맨 위 경로는 심볼릭 링크로 가리켜도 같은 worktree 다
+        link = self.t / "link-w2"
+        link.symlink_to(w2)
+        rc, out, err = self.cli("own", "--worktree", str(link), "--purpose", "via-link")
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.owner_keys().get("devbrew.worktree.w2.purpose"), "via-link")
 
 
 if __name__ == "__main__":
