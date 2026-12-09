@@ -24,12 +24,15 @@ class TestClassify(unittest.TestCase):
         ((True,  True,  "",      "unset", False), ("kept", "change-attr")),     # 1 · AC19
         ((True,  True,  "set",   "unset", False), ("kept", "change-attr")),     # 1 이 2 보다 먼저 · AC19
         ((False, True,  "unset", "",      False), ("review", "")),              # 1 · 이름 안 맞음 — 기록 없음
+        ((False, True,  "set",   "unset", False), ("review", "")),              # 1 이 2 보다 먼저 · 이름 안 맞음 · AC19
         ((False, True,  "set",   "",      False), ("exclude", "base-attr")),    # 2
         ((False, False, "set",   "",      False), ("exclude", "base-attr")),    # 2 · 새 경로도
+        ((True,  True,  "set",   "",      False), ("exclude", "base-attr")),    # 2 가 3 보다 먼저
         ((True,  True,  "",      "",      False), ("exclude", "name")),         # 3
         ((True,  False, "",      "",      False), ("flag", "new-file")),        # 4
         ((False, True,  "set",   "",      True),  ("flag", "local-attr")),      # 5
         ((True,  True,  "set",   "",      True),  ("exclude", "name")),         # 3 이 5 보다 먼저
+        ((False, True,  "set",   "set",   True),  ("flag", "local-attr")),      # 5 가 6 보다 먼저
         ((False, True,  "",      "set",   False), ("flag", "change-attr")),     # 6
         ((False, True,  "",      "",      False), ("review", "")),              # 7
     ]
