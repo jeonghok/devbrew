@@ -522,6 +522,12 @@ class UserSettingsStamp(unittest.TestCase):
         self.assertNotEqual(k1, self.key())
         self.assertEqual(cp.user_settings_stamp(), cp.user_settings_stamp())   # 같은 파일이면 같은 도장
 
+    def test_stamp_survives_missing_home(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": ""}), \
+                mock.patch.object(cp.repo_defaults.Path, "home", side_effect=RuntimeError("no home")):
+            self.assertEqual(cp.user_settings_stamp(), "devbrew.md:-")
+
 
 class BrokenSettingsRecommended(unittest.TestCase):
     """해결자가 레포 설정을 읽지 못하면(SettingsError) 권장 수를 기본값으로 단정하지 않는다."""

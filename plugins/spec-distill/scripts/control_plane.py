@@ -884,7 +884,10 @@ def code_stamp() -> str:
 
 def user_settings_stamp() -> str:
     """사용자 설정 파일(devbrew.md)의 크기와 수정 시각 — 해결자가 그 층을 읽으므로 바뀌면 옛 결과를 쓰지 않는다. stat 하나."""
-    path = repo_defaults.user_settings_path()
+    try:
+        path = repo_defaults.user_settings_path()
+    except repo_defaults.SettingsError:
+        return "%s:-" % repo_defaults.USER_SETTINGS_FILE   # 홈이 없으면 읽을 파일도 없다
     try:
         st = os.stat(path)
     except OSError:
