@@ -935,7 +935,7 @@ assert_contains "$(sc_out ghjson)" "잠긴 파일 밖 로컬 모듈 import gh_re
 assert_contains "$(sc_out other)" "잠긴 파일 밖 로컬 모듈 import gh_repo" "양성 대조: 허용은 상태 계산 파일에만"
 assert_contains "$(sc_out own)" "읽기 함수 conductor_state.own_version 에 금지 호출 write_text" "양성 대조: parse_machine 이 부르는 함수의 쓰기까지 따라가 잡는다"
 assert_contains "$(sc_out imported)" "읽기 함수 ledger_marker._atomic_write 에 금지 호출 os.open" "양성 대조: 읽기 함수가 가져온 이름(_atomic_write)을 부르면 그 모듈까지 따라가 잡는다"
-assert_contains "$(sc_out argv)" "읽기 함수 gh_repo.origin_slug 에 금지 호출 git … remote get-url origin 이 아닌 subprocess" "양성 대조: origin_slug 의 git 이 remote get-url origin 이 아니면 잡는다"
+assert_contains "$(sc_out argv)" "읽기 함수 gh_repo._origin_url 에 금지 호출 git … remote get-url origin 이 아닌 subprocess" "양성 대조: origin_slug 가 부르는 _origin_url 의 git 이 remote get-url origin 이 아니면 잡는다"
 ctl_out="$(sc_out oswrite)"
 assert_contains "$ctl_out" "금지 호출 os.open" "양성 대조: os.open 을 잡는다"
 assert_contains "$ctl_out" "금지 호출 os.write" "양성 대조: os.write 를 잡는다"
