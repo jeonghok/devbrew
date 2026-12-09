@@ -183,6 +183,8 @@ git commit -m "fix(spec-distill): 스위트 대조의 바이트코드 캐시를 
 
 `tools/suite/run-all.sh` 가 고르는 테스트 파일 목록을 그대로 쓴다(그 스크립트의 파일 열거 방식을 읽어 같은 목록을 낸다). 파일마다 새 빈 폴더를 `TMPDIR` 으로 주고 그 파일 하나를 돌린 뒤, 남은 항목 수가 0 이 아니면 `<파일>\t<수>\t<첫 항목 이름 셋>` 을 한 줄로 낸다. 돌린 폴더는 결과를 적은 뒤 지운다.
 
+macOS 의 `/usr/bin/mktemp -t` 는 `TMPDIR` 을 무시하고 사용자 임시 폴더(`getconf DARWIN_USER_TEMP_DIR`)에 만든다 — 테스트에 그런 호출이 178곳 있다. 그래서 측정 동안 `PATH` 앞에 `mktemp` 대리 스크립트(커밋하지 않음)를 둔다: 인자에 경로(`/`)가 없는 호출이면 `-p "$TMPDIR"` 를 붙여 `/usr/bin/mktemp` 로 넘기고, 경로가 있으면 그대로 넘긴다. 대리 스크립트를 거치지 않는 호출(절대 경로 `/usr/bin/mktemp` · `PATH` 를 갈아 끼운 테스트)은 Task 5 Step 4 의 사용자 임시 폴더 대조가 잡는다.
+
 - [ ] **Step 2: 측정을 돌려 표를 얻는다**
 
 Run: `PYTHONDONTWRITEBYTECODE=1 bash "$SCRATCH/measure-tmp-leaks.sh" > "$SCRATCH/leaks-before.tsv"`
@@ -242,8 +244,8 @@ git commit -m "chore: quality-gates 19.2.2 · spec-distill 12.9.2" -m "Spec: doc
 
 - [ ] **Step 4: 전후 측정 — 빈 `TMPDIR` 으로 전체 스위트를 공유 스위트 잠금 아래 한 번 돌린다**
 
-돌리기 전후로 `~/Library/Caches/com.apple.python` 크기와 그 `TMPDIR` 의 항목 수를 잰다. 같은 측정을 `origin/main` 의 분리 worktree 에서도 한 번 해 「전」 칸으로 쓴다(분리 worktree 에서 `TestCrossResolverAdvisory` 가 실패하는 것은 기존 실패다 — 기준 쪽에서도 같은지 본다).
-Expected: 「후」 의 `TMPDIR` 항목 0(또는 이유를 적은 것만) · 캐시 증가가 「전」 보다 작다.
+Task 4 Step 1 의 `mktemp` 대리 스크립트를 `PATH` 앞에 둔 채 돌린다. 돌리기 전후로 `~/Library/Caches/com.apple.python` 크기와 그 `TMPDIR` 의 항목 수를 잰다. 대리 스크립트를 거치지 않고 새는 것을 보려고, 사용자 임시 폴더(`getconf DARWIN_USER_TEMP_DIR`)의 항목 이름도 전후로 적어 새로 생긴 것을 센다 — 그 폴더는 다른 세션과 같이 쓰므로 새 항목 전체와, 그 가운데 이 스위트의 테스트가 쓰는 이름 접두로 거른 수를 함께 적는다. 같은 측정을 `origin/main` 의 분리 worktree 에서도 한 번 해 「전」 칸으로 쓴다(분리 worktree 에서 `TestCrossResolverAdvisory` 가 실패하는 것은 기존 실패다 — 기준 쪽에서도 같은지 본다).
+Expected: 「후」 의 `TMPDIR` 항목 0(또는 이유를 적은 것만) · 사용자 임시 폴더의 새 항목이 「전」 보다 적다 · 캐시 증가가 「전」 보다 작다. PR 본문 AC3 표에 `TMPDIR` 칸과 사용자 임시 폴더 칸을 함께 싣는다.
 
 - [ ] **Step 5: 실제 codex 리뷰 한 번**
 
