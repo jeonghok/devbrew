@@ -140,6 +140,23 @@ class IsolatedGit(unittest.TestCase):
         rc, out = self._git(self.gitconfig, "config", "--global", "--name-only", "--list")
         return set(out.split()) if rc == 0 else set()
 
+    def fake_git_failing(self, word):
+        """인자에 word 가 든 git 호출만 실패하는 git 을 앞세운 PATH."""
+        real = shutil.which("git", path=SAFE_PATH)
+        d = self.t / "failgit"
+        d.mkdir(exist_ok=True)
+        script = d / "git"
+        script.write_text(
+            "#!/bin/bash\n"
+            'for a in "$@"; do\n'
+            '  if [ "$a" = "{}" ]; then echo "fatal: simulated config failure" >&2; exit 128; fi\n'
+            "done\n"
+            'exec "{}" "$@"\n'.format(word, real),
+            encoding="utf-8",
+        )
+        script.chmod(0o755)
+        return str(d) + ":" + str(self.fake_bin) + ":" + SAFE_PATH
+
     def server_set(self, key, value):
         rc, _ = self._git(self.server_gitconfig, "config", "--global", key, value)
         self.assertEqual(rc, 0)
@@ -633,32 +650,15 @@ class OwnTests(IsolatedGit):
         self.assertGreater(elapsed, 0.3)
         self.assertEqual(self.owner_keys(), {})
 
-    def failing_git_path(self, word):
-        """인자에 word 가 든 git 호출만 사유를 내고 실패하는 git 을 앞세운 PATH."""
-        real = shutil.which("git", path=SAFE_PATH)
-        d = self.t / "failgit"
-        d.mkdir(exist_ok=True)
-        script = d / "git"
-        script.write_text(
-            "#!/bin/bash\n"
-            'for a in "$@"; do\n'
-            '  if [ "$a" = "{}" ]; then echo "fatal: simulated write failure" >&2; exit 128; fi\n'
-            "done\n"
-            'exec "{}" "$@"\n'.format(word, real),
-            encoding="utf-8",
-        )
-        script.chmod(0o755)
-        return str(d) + ":" + str(self.fake_bin) + ":" + SAFE_PATH
-
     def test_own_write_failure_leaves_no_half_record(self):
         # 칸을 쓰다 중간에 실패하면 앞서 쓴 칸까지 지우고 rc 4 — 반쪽 기록이 남지 않는다
         w1 = self.add_wt(self.t / "w1")
-        path = self.failing_git_path("devbrew.worktree.w1.created")
+        path = self.fake_git_failing("devbrew.worktree.w1.created")
         rc, out, err = self.cli("own", "--worktree", str(w1), "--session", "s", "--purpose", "p",
                                 env_extra={"PATH": path})
         self.assertEqual(rc, 4)
         self.assertEqual(out.strip(), "")
-        self.assertIn("simulated write failure", err)
+        self.assertIn("simulated config failure", err)
         self.assertEqual(self.owner_keys(), {})
         # 양의 짝: 같은 worktree 에 진짜 git 이면 모든 칸이 적힌다
         self.assertEqual(self.cli("own", "--worktree", str(w1), "--session", "s", "--purpose", "p")[0], 0)
@@ -980,23 +980,6 @@ class ListTests(IsolatedGit):
     def fake_git_failing_owner_read(self):
         """주인 키 읽기(--get-regexp)만 실패하는 git 을 앞세운 PATH."""
         return self.fake_git_failing("--get-regexp")
-
-    def fake_git_failing(self, word):
-        """인자에 word 가 든 git 호출만 실패하는 git 을 앞세운 PATH."""
-        real = shutil.which("git", path=SAFE_PATH)
-        d = self.t / "failgit"
-        d.mkdir(exist_ok=True)
-        script = d / "git"
-        script.write_text(
-            "#!/bin/bash\n"
-            'for a in "$@"; do\n'
-            '  if [ "$a" = "{}" ]; then echo "fatal: simulated config failure" >&2; exit 128; fi\n'
-            "done\n"
-            'exec "{}" "$@"\n'.format(word, real),
-            encoding="utf-8",
-        )
-        script.chmod(0o755)
-        return str(d) + ":" + str(self.fake_bin) + ":" + SAFE_PATH
 
     def test_list_json_shape_and_repos_under_root(self):
         # 같은 공용 git 폴더는 한 번만 — w1 을 --repo 로 줘도 alpha 는 하나
