@@ -210,6 +210,18 @@ class RootTests(IsolatedGit):
         self.assertEqual(self.server_get("devbrew.workspaceRoot"), str(target))
         self.assertIsNone(self.git_global_get("devbrew.workspaceRoot"))
         self.assertEqual(len(out.strip().splitlines()), 1)
+        self.assertIn("hc exec --on box", out)
+
+    def test_empty_on_is_usage_error_and_never_touches_local(self):
+        for blank in ("", "  "):
+            rc, out, _ = self.cli("root", "--on", blank)
+            self.assertEqual(rc, 2, blank)
+            self.assertEqual(out.strip(), "")
+            target = self.t / "leak"
+            rc, _, _ = self.cli("set-root", str(target), "--on", blank)
+            self.assertEqual(rc, 2, blank)
+            self.assertFalse(target.exists())
+            self.assertIsNone(self.git_global_get("devbrew.workspaceRoot"))
 
     def test_set_root_on_server_rejects_relative_path(self):
         rc, _, _ = self.cli("set-root", "ws", "--on", "box")

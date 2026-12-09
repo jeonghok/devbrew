@@ -67,7 +67,7 @@ def hc_exec(
 
 
 def _git_on(on: Optional[str], args: List[str]) -> Tuple[int, str, str]:
-    if on:
+    if on is not None:
         return hc_exec(on, ["git"] + args)
     return run_git(args)
 
@@ -97,7 +97,7 @@ def cmd_root(args: argparse.Namespace) -> int:
 
 def cmd_set_root(args: argparse.Namespace) -> int:
     on = args.on
-    if on:
+    if on is not None:
         path = args.path
         if not path.startswith("/"):
             print("--on 에는 서버의 절대경로를 줘야 한다: {}".format(path), file=sys.stderr)
@@ -119,10 +119,17 @@ def cmd_set_root(args: argparse.Namespace) -> int:
         print("뿌리를 쓰지 못했다: {}".format(err.strip() or "rc {}".format(rc)), file=sys.stderr)
         return FAILED
     shown = ["git"] + git_args
-    if on:
+    if on is not None:
         shown = ["hc", "exec", "--on", on] + shown
     print(" ".join(shlex.quote(a) for a in shown))
     return OK
+
+
+def server_name(value: str) -> str:
+    """`--on` 값. 빈 값 · 공백뿐인 값은 사용법 오류(rc 2) — 비어 있으면 이 기계로 새어 들어간다."""
+    if not value.strip():
+        raise argparse.ArgumentTypeError("서버 이름이 비었다")
+    return value
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -130,12 +137,12 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("root", help="작업 뿌리를 낸다")
-    p.add_argument("--on", default=None, help="서버 이름(hc exec --on)")
+    p.add_argument("--on", type=server_name, default=None, help="서버 이름(hc exec --on)")
     p.set_defaults(func=cmd_root)
 
     p = sub.add_parser("set-root", help="작업 뿌리를 바꿔 쓴다")
     p.add_argument("path")
-    p.add_argument("--on", default=None, help="서버 이름(hc exec --on)")
+    p.add_argument("--on", type=server_name, default=None, help="서버 이름(hc exec --on)")
     p.set_defaults(func=cmd_set_root)
     return ap
 
