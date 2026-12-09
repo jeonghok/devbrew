@@ -309,14 +309,18 @@ cp "$WT" "$SCR/qg-worktree.sh"
 err=$(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "ownfail1234" 2>&1 >"$SCR/out"); rc=$?
 assert_eq "$rc" "0" "workspace.py 가 없어도 create-baseline rc 0"
 assert_eq "$(cat "$SCR/out")" "$(cd "$REPO" && pwd -P)/.claude/worktrees/qg-base-ownfail1" "workspace.py 가 없어도 경로를 낸다"
-assert_contains "$err" "qg-worktree: 주인 기록을 남기지 못했다" "실패는 한 줄 경고로 알린다"
-assert_eq "$(printf '%s\n' "$err" | wc -l | tr -d ' ')" "1" "경고는 한 줄이다"
+assert_eq "$(printf '%s\n' "$err" | wc -l | tr -d ' ')" "1" "남기기 실패는 표준 오류에 한 줄만 낸다"
+assert_contains "$err" "workspace.py" "그 한 줄에 실패 사유(없는 workspace.py)가 든다"
 err=$(cd "$REPO" && "$SCR/qg-worktree.sh" remove "$(cat "$SCR/out")" 2>&1); rc=$?
 assert_eq "$rc" "0" "workspace.py 가 없어도 remove rc 0"
 [ ! -e "$(cat "$SCR/out")" ] && ok "workspace.py 가 없어도 사본은 지워진다" || no "사본이 남았다"
-assert_contains "$err" "qg-worktree: 주인 기록을 지우지 못했다" "지우기 실패도 한 줄 경고로 알린다"
+assert_eq "$(printf '%s\n' "$err" | wc -l | tr -d ' ')" "1" "지우기 실패도 표준 오류에 한 줄만 낸다"
+assert_contains "$err" "workspace.py" "그 한 줄에 실패 사유(없는 workspace.py)가 든다"
 # 늘 rc 4 로 끝나는 가짜 workspace.py
 printf 'import sys\nprint("가짜 실패", file=sys.stderr)\nsys.exit(4)\n' > "$SCR/workspace.py"
+err=$(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "ownfail1234" 2>&1 >/dev/null)
+assert_eq "$(printf '%s\n' "$err" | wc -l | tr -d ' ')" "1" "own 이 rc 4 여도 표준 오류는 한 줄이다"
+assert_contains "$err" "가짜 실패" "그 한 줄에 가짜 workspace.py 가 낸 사유가 든다"
 out=$(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "ownfail1234" 2>/dev/null); rc=$?
 assert_eq "$rc" "0" "own 이 rc 4 여도 create-baseline rc 0"
 assert_eq "$out" "$(cd "$REPO" && pwd -P)/.claude/worktrees/qg-base-ownfail1" "own 이 rc 4 여도 표준 출력은 경로 한 줄이다"
