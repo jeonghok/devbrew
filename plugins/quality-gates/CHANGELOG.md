@@ -6,7 +6,7 @@
 ## [19.2.2] — 2026-12-09
 
 ### Fixed
-- **codex 러너의 작업 폴더** — `run_codex_reviewer.sh` · `run_artifact_codex_reviewer.sh` 가 끝날 때(성공 · codex 실패 · 중간 종료) 자기 작업 폴더를 지운다. 전에는 실행마다 임시 폴더에 하나씩 남았다.
+- **codex 러너의 작업 폴더** — `run_codex_reviewer.sh` · `run_artifact_codex_reviewer.sh` 가 끝날 때(성공 · codex 실패 · 중간 종료) 자기 작업 폴더를 지운다. 전에는 실행마다 임시 폴더에 하나씩 남았다. 지우기가 실패해도 「codex 실패」 기록을 먼저 남기고 경고 한 줄만 낸다 — 기록이 빠지면 빈 결과가 「지적 0건」으로 읽힌다.
 - **실행 임시 폴더** — 파이프라인 Step 3 의 실행 임시 폴더(`qg-run.*`)를 세션 폴더의 `run-tmp.txt` 에 적고, 실행이 어느 경로로 끝나든 판정 단계에서 지운다. 앞 실행이 지우지 못하고 남긴 것은 다음 실행의 setup 앞에서 지운다.
 - **임시 폴더 위치** — 스크립트의 `mktemp` 가 모두 `"${TMPDIR:-/tmp}/<이름>.XXXXXX"` 꼴이다. macOS 에서 `-t` · 이름 없는 꼴은 TMPDIR 를 무시하고 사용자 임시 폴더에 만들었다.
 

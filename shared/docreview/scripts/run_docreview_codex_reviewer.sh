@@ -89,7 +89,7 @@ cd "$PROJECT_DIR" || emit_fallback project_dir_unreachable
 # 스크래치 디렉토리 대입은 트랩 무장 **이전**이다(`cd ""` repo-delete footgun 회피).
 SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/docreview-codex.XXXXXX")" || emit_fallback scratch_dir_uncreatable
 # 트랩 한 줄 — 여러 줄로 펼치면 순서 락이 이 줄을 못 보고 무력화된다(형제 러너 계약과 같다).
-trap 'rm -rf "$SCRATCH"; _degrade_if_empty "$OUTPUT_PATH" aborted_before_completion' EXIT
+trap '_degrade_if_empty "$OUTPUT_PATH" aborted_before_completion; rm -rf -- "$SCRATCH" || echo "[quality-gates] 작업 폴더를 지우지 못했다: $SCRATCH" >&2' EXIT
 PROMPT_FILE="$SCRATCH/prompt.md"
 WEB_META_FILE="$SCRATCH/web.meta"
 STDOUT_FILE="$SCRATCH/codex.jsonl"

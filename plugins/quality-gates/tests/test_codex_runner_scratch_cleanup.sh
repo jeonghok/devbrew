@@ -15,22 +15,38 @@ QG="$ROOT/plugins/quality-gates"
 . "$ROOT/shared/tests/abort_trigger.sh"
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/qg-scratch-test.XXXXXX")" || exit 1
-trap 'rm -rf "$tmp"' EXIT
+# 잠근 경우는 일부러 지울 수 없는 폴더를 남긴다 — 쓰기 권한을 되돌린 뒤 지운다.
+trap 'chmod -R u+w "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
+
+# 작업 폴더 안에 지울 수 없는 하위 폴더를 만드는 셸 조각 — LOCK_SCRATCH=1 일 때만.
+# 러너의 끝 트랩에서 `rm -rf` 가 실패하는 경우를 만든다(권한 · 다른 프로세스가 쥔 파일과 같은 계열).
+LOCK='if [ "${LOCK_SCRATCH:-}" = 1 ]; then for d in "$TMPDIR"/qg-codex-rev.* "$TMPDIR"/qg-art-codex.* "$TMPDIR"/docreview-codex.*; do [ -d "$d" ] || continue; mkdir "$d/locked" && : > "$d/locked/f" && chmod 500 "$d/locked"; done; fi'
 
 # 가짜 codex — 불린 순간의 TMPDIR 내용을 SEEN 에 적고, CODEX_FAKE_RC 로 끝난다(--version 은 probe 답).
-mkdir -p "$tmp/bin" "$tmp/binabort"
-cat > "$tmp/bin/codex" <<'SH'
+mkdir -p "$tmp/bin" "$tmp/binabort" "$tmp/binlock"
+cat > "$tmp/bin/codex" <<SH
 #!/bin/sh
-if [ "${1:-}" = "--version" ]; then echo "codex-cli 0.145.0"; exit 0; fi
+if [ "\${1:-}" = "--version" ]; then echo "codex-cli 0.145.0"; exit 0; fi
 cat > /dev/null
-ls -A "$TMPDIR" > "$SEEN"
+$LOCK
+ls -A "\$TMPDIR" > "\$SEEN"
 printf '%s\n' '{"type":"agent_message","text":"none"}'
-exit "${CODEX_FAKE_RC:-0}"
+exit "\${CODEX_FAKE_RC:-0}"
 SH
 chmod +x "$tmp/bin/codex"
 cp "$QG/tests/mocks/bin-stubs/"* "$tmp/bin/" 2>/dev/null || true
 abort_trigger_sleeping_codex "$tmp/binabort"
 cp "$QG/tests/mocks/bin-stubs/"* "$tmp/binabort/" 2>/dev/null || true
+# 잠그고 잠드는 가짜 codex — 지울 수 없는 폴더를 남긴 채 중단되는 경우.
+cat > "$tmp/binlock/codex" <<SH
+#!/bin/sh
+if [ "\${1:-}" = "--version" ]; then echo "codex-cli 0.145.0"; exit 0; fi
+$LOCK
+ls -A "\$TMPDIR" > "\$SEEN"
+sleep 30
+SH
+chmod +x "$tmp/binlock/codex"
+cp "$QG/tests/mocks/bin-stubs/"* "$tmp/binlock/" 2>/dev/null || true
 
 printf 'diff --git a/x b/x\n+hello\n' > "$tmp/in.diff"
 printf '아티팩트 fixture\n' > "$tmp/in.md"
@@ -81,10 +97,46 @@ run_case() {
   [ -s "$out" ] && ok "$r $name: 산출물이 0바이트가 아니다" || no "$r $name: 산출물이 비었다"
 }
 
+# run_locked_case <러너> <ok|abort> — 작업 폴더를 지우지 못해도 끝 트랩이 할 일을 다 한다.
+# 막는 실패: 트랩이 `rm -rf …; _degrade_if_empty …` 순서면 `set -e` 아래에서 rm 실패가 트랩을 멈춰
+# 중단 때 「codex 실패」 기록이 빠지고(0바이트 산출물 = 「성공, 지적 0건」으로 읽힌다), 정상 끝도 rc 가 1 이 된다.
+run_locked_case() {
+  local r="$1" mode="$2" td="$tmp/td-$1-locked-$2" out="$tmp/out-$1-locked-$2.yaml" seen="$tmp/seen-$1-locked-$2"
+  local a=() line rc=0
+  mkdir -p "$td"; : > "$seen"
+  while IFS= read -r line; do a+=("$line"); done < <(args "$r" "$out")
+  if [ "$mode" = abort ]; then
+    TMPDIR="$td" SEEN="$seen" LOCK_SCRATCH=1 CODEX_API_KEY=t CLAUDE_PLUGIN_ROOT="$QG" \
+      run_until_aborted "$tmp/binlock" "$QG/scripts/$r" "${a[@]}" \
+      || { no "$r locked-$mode: timeout 바이너리가 없어 중단 경로를 못 돌렸다"; return; }
+  else
+    TMPDIR="$td" SEEN="$seen" LOCK_SCRATCH=1 CODEX_FAKE_RC=0 CODEX_API_KEY=t CLAUDE_PLUGIN_ROOT="$QG" PATH="$tmp/bin:$PATH" \
+      bash "$QG/scripts/$r" "${a[@]}" >/dev/null 2>"$tmp/err-$r-locked-$mode" || rc=$?
+  fi
+  # 양성 대조 — 잠근 폴더가 실제로 생겼어야 rm 실패 경로를 밟은 것이다.
+  if ls -d "$td"/*/locked >/dev/null 2>&1; then
+    ok "$r locked-$mode: 양성 대조 — 작업 폴더 안에 지울 수 없는 폴더가 생겼다"
+  else
+    no "$r locked-$mode: 양성 대조 — 잠근 폴더가 없다(가짜 codex 가 작업 폴더에 닿지 못했다)"
+  fi
+  if [ "$mode" = abort ]; then
+    if grep -q 'aborted_before_completion' "$out" 2>/dev/null; then
+      ok "$r locked-abort: 작업 폴더를 못 지워도 중단 기록(aborted_before_completion)이 남는다"
+    else
+      no "$r locked-abort: 중단 기록이 없다 — 산출물 $(wc -c < "$out" 2>/dev/null | tr -d ' ')바이트(빈 산출물은 「지적 0건」으로 읽힌다)"
+    fi
+  else
+    assert_eq "$rc" "0" "$r locked-ok: 작업 폴더를 못 지워도 정상 끝의 rc 는 0 이다"
+  fi
+  chmod -R u+w "$td" 2>/dev/null
+}
+
 for r in run_codex_reviewer.sh run_artifact_codex_reviewer.sh run_docreview_codex_reviewer.sh; do
   run_case "$r" ok 0
   run_case "$r" codexfail 1
   run_case "$r" abort abort
+  run_locked_case "$r" ok
+  run_locked_case "$r" abort
 done
 
 finish

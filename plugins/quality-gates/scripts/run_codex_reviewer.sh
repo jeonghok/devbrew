@@ -169,7 +169,7 @@ SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/qg-codex-rev.XXXXXX")" || {
   exit 0
 }
 # 작업 폴더를 만든 뒤에 트랩을 다시 건다 — 끝날 때 지운다(#392). 대입보다 먼저 걸면 mktemp 실패 때 `rm -rf ""` 가 돈다.
-trap 'rm -rf -- "$SCRATCH"; _degrade_if_empty "$OUTPUT_PATH" aborted_before_completion' EXIT
+trap '_degrade_if_empty "$OUTPUT_PATH" aborted_before_completion; rm -rf -- "$SCRATCH" || echo "[quality-gates] 작업 폴더를 지우지 못했다: $SCRATCH" >&2' EXIT
 PROMPT_FILE="$SCRATCH/prompt.md"
 STDOUT_FILE="$SCRATCH/codex.jsonl"
 STDERR_FILE="$SCRATCH/codex.stderr"

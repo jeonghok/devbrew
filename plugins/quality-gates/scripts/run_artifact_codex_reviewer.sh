@@ -110,7 +110,7 @@ cd "$PROJECT_DIR" 2>/dev/null || { emit_fail "project_dir_unreachable" || exit 3
 
 SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/qg-art-codex.XXXXXX")" || { emit_fail "scratch_uncreatable" || exit 3; exit 0; }
 # 작업 폴더를 만든 뒤에 트랩을 다시 건다 — 끝날 때 지운다(#392). 대입보다 먼저 걸면 mktemp 실패 때 `rm -rf ""` 가 돈다.
-trap 'rm -rf -- "$SCRATCH"; _degrade_if_empty' EXIT
+trap '_degrade_if_empty; rm -rf -- "$SCRATCH" || echo "[quality-gates] 작업 폴더를 지우지 못했다: $SCRATCH" >&2' EXIT
 PROMPT="$SCRATCH/prompt.md"
 JSONL="$SCRATCH/codex.jsonl"
 ERR="$SCRATCH/codex.stderr"
