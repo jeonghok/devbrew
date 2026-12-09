@@ -481,9 +481,9 @@ class Resources(Repo):
         self.assertEqual(rc, 0, out)
         self.assertFalse(p.exists())
         self.assertEqual(self._rows(), [], "자원 줄은 그대로 빠진다")
-        self.assertIn("[spec-distill] 주인 기록을 지우지 못했다 — 계속한다: ", err.getvalue())
-        self.assertIn("boom", err.getvalue())
-        self.assertEqual(err.getvalue().count("주인 기록을"), 1)
+        lines = err.getvalue().splitlines()
+        self.assertEqual(len(lines), 1, err.getvalue())
+        self.assertIn("boom", lines[0], "그 한 줄에 실패 사유가 든다")
 
     def test_cleanup_disowns_removed_merge_copy(self):
         import workspace
