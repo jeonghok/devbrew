@@ -316,6 +316,69 @@ class RepoPathTests(IsolatedGit):
         self.assertEqual(out.strip(), str(root / "devbrew"))
         self.assertFalse((root / "devbrew").exists())
 
+    def test_repo_path_plain_folder_inside_outer_repo_does_not_inherit_origin(self):
+        outer = self.t / "outer"
+        self.make_repo(outer, "https://example.com/x.git")
+        (outer / "plain").mkdir()
+        self.git_global("devbrew.workspaceRoot", str(outer))
+        before = self.snapshot(outer / "plain")
+        rc, out, err = self.cli("repo-path", "plain", "--origin", "https://example.com/x.git")
+        self.assertEqual(rc, 3)
+        self.assertEqual(out.strip(), "")
+        self.assertEqual(self.snapshot(outer / "plain"), before)
+        # 짝: 같은 바깥 레포 안이라도 제 몫의 레포이면 통과한다
+        self.make_repo(outer / "inner", "https://example.com/x.git")
+        rc, out, _ = self.cli("repo-path", "inner", "--origin", "https://example.com/x.git")
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.strip(), str(outer / "inner"))
+
+    def test_repo_path_on_server_plain_folder_inside_outer_repo_is_refused(self):
+        outer = self.t / "srv-outer"
+        self.make_repo(outer, "https://example.com/x.git")
+        (outer / "plain").mkdir()
+        self.server_set("devbrew.workspaceRoot", str(outer))
+        rc, out, _ = self.cli("repo-path", "plain", "--on", "box", "--origin", "https://example.com/x.git")
+        self.assertEqual(rc, 3)
+        self.assertEqual(out.strip(), "")
+        self.make_repo(outer / "inner", "https://example.com/x.git")
+        rc, out, _ = self.cli("repo-path", "inner", "--on", "box", "--origin", "https://example.com/x.git")
+        self.assertEqual(rc, 0)
+
+    def _lock(self, path):
+        os.chmod(str(path), 0)
+        self.addCleanup(os.chmod, str(path), 0o755)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root 는 권한 막힘을 안 받는다")
+    def test_repo_path_unreadable_folder_is_rc4_not_refused(self):
+        root = self.t / "ws"
+        self.git_global("devbrew.workspaceRoot", str(root))
+        self.make_repo(root / "devbrew", "https://example.com/u.git")
+        self._lock(root / "devbrew")
+        rc, out, err = self.cli("repo-path", "devbrew", "--origin", "https://example.com/u.git")
+        self.assertEqual(rc, 4)
+        self.assertEqual(out.strip(), "")
+        self.assertIn("Permission denied", err)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root 는 권한 막힘을 안 받는다")
+    def test_repo_path_unreadable_root_is_rc4_not_absent(self):
+        root = self.t / "ws"
+        root.mkdir()
+        self.git_global("devbrew.workspaceRoot", str(root))
+        self._lock(root)
+        rc, out, err = self.cli("repo-path", "devbrew")
+        self.assertEqual(rc, 4)
+        self.assertEqual(out.strip(), "")
+        self.assertIn("Permission denied", err)
+
+    def test_repo_path_compares_stored_origin_not_insteadof_rewrite(self):
+        root = self.t / "ws"
+        self.git_global("devbrew.workspaceRoot", str(root))
+        self.git_global("url.https://mirror.example/.insteadOf", "https://example.com/")
+        self.make_repo(root / "devbrew", "https://example.com/u.git")
+        rc, out, _ = self.cli("repo-path", "devbrew", "--origin", "https://example.com/u.git")
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.strip(), str(root / "devbrew"))
+
     def test_repo_path_without_root_is_rc1(self):
         rc, out, _ = self.cli("repo-path", "devbrew")
         self.assertEqual(rc, 1)

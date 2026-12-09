@@ -19,6 +19,7 @@ import argparse
 import os
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 from typing import List, Optional, Tuple
@@ -28,11 +29,14 @@ ROOT_KEY = "devbrew.workspaceRoot"
 OK, NONE, USAGE, REFUSED, FAILED = 0, 1, 2, 3, 4
 
 
-def _run(cmd: List[str], cwd: Optional[str] = None) -> Tuple[int, str, str]:
+def _run(
+    cmd: List[str], cwd: Optional[str] = None, env: Optional[dict] = None
+) -> Tuple[int, str, str]:
     try:
         p = subprocess.run(
             cmd,
             cwd=cwd,
+            env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             universal_newlines=True,
@@ -129,9 +133,16 @@ def cmd_set_root(args: argparse.Namespace) -> int:
 
 
 def _dir_exists(on: Optional[str], path: str) -> Tuple[int, bool, str]:
-    """(rc, 있는가, 사유). 서버면 `test -d` — 1 은 «없음», 그 밖의 비영은 확인 실패."""
+    """(rc, 있는가, 사유). 없음과 «알 수 없음» 을 가른다 — 읽을 수 없는 자리는 없음이 아니다."""
     if on is None:
-        return OK, os.path.isdir(path), ""
+        try:
+            st = os.stat(path)
+        except FileNotFoundError:
+            return OK, False, ""
+        except OSError as e:
+            return FAILED, False, str(e)
+        return OK, stat.S_ISDIR(st.st_mode), ""
+    # 서버: `test -d` 의 1 은 «없음». 그 밖의 비영은 확인 실패.
     rc, _, err = hc_exec(on, ["test", "-d", path])
     if rc == 0:
         return OK, True, ""
@@ -140,14 +151,34 @@ def _dir_exists(on: Optional[str], path: str) -> Tuple[int, bool, str]:
     return FAILED, False, err.strip() or "rc {}".format(rc)
 
 
+def _git_c_locale(on: Optional[str], args: List[str]) -> Tuple[int, str, str]:
+    """git 을 영어 메시지로 돌린다 — stderr 문장으로 «레포 아님» 을 가려야 해서."""
+    if on is not None:
+        return hc_exec(on, ["env", "LC_ALL=C", "git"] + args)
+    if shutil.which("git") is None:
+        return FAILED, "", "git 없음"
+    env = dict(os.environ)
+    env["LC_ALL"] = "C"
+    return _run(["git"] + args, env=env)
+
+
 def _origin_of(on: Optional[str], path: str) -> Tuple[int, Optional[str], str]:
-    """(rc, origin, 사유). origin 이 없거나 레포가 아니면 rc 1 — 읽다 실패한 것(4)과 가른다."""
-    rc, out, err = _git_on(on, ["-C", path, "remote", "get-url", "origin"])
+    """(rc, origin, 사유). 자기 자신이 레포가 아니거나 origin 이 없으면 rc 1 — 읽다 실패한 것(4)과 가른다."""
+    # 그 폴더가 레포의 맨 위여야 한다. 바깥 레포 안의 폴더는 바깥 레포의 origin 을 물려받으면 안 된다.
+    rc, out, err = _git_c_locale(on, ["-C", path, "rev-parse", "--show-prefix"])
+    if rc != 0:
+        if rc == 128 and "not a git repository" in err:
+            return NONE, None, err.strip()
+        return FAILED, None, err.strip() or "rc {}".format(rc)
+    if out.strip():
+        return NONE, None, "레포의 맨 위가 아니다(바깥 레포 안의 폴더)"
+    # 저장된 값 그대로 — `remote get-url` 은 insteadOf 로 다시 쓴 주소를 낸다.
+    rc, out, err = _git_c_locale(on, ["-C", path, "config", "--local", "--get", "remote.origin.url"])
     if rc == 0:
-        return OK, out.strip(), ""
-    # `No such remote`(2) · `not a git repository`(128) 는 «origin 이 없다» 는 답이다.
-    if rc in (2, 128):
-        return NONE, None, err.strip()
+        value = out.strip()
+        return (OK, value, "") if value else (NONE, None, "origin 없음")
+    if rc == 1 and not err.strip():
+        return NONE, None, "origin 없음"
     return FAILED, None, err.strip() or "rc {}".format(rc)
 
 
