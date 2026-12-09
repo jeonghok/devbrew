@@ -267,8 +267,7 @@ else
     if printf '%s' "$form" | grep -qF '이어 가는 게이트'; then
       miss=""
       printf '%s' "$surf" | grep -qF '이어 가는 게이트' || miss="${miss} 「이어 가는 게이트」"
-      printf '%s' "$surf" | grep -qE '이어서 [^」"|]* \(권장\)' || miss="${miss} 「이어서 … (권장)」 라벨"
-      printf '%s' "$surf" | grep -qF "이어서 ${next}" || miss="${miss} 이 행의 라벨 「이어서 ${next} … (권장)」"
+      printf '%s' "$surf" | grep -qF "이어서 ${next}" || miss="${miss} 이 행의 라벨 「이어서 ${next}」"
       printf '%s' "$surf" | grep -F '부르지 않' | grep -F '설명만 하고 끝내' | grep -qF 'polite stop' || miss="${miss} 「부르지 않고 설명만 하고 끝내면 polite stop」"
       cont_pairs="${cont_pairs}${owner}	${next}
 "
@@ -281,19 +280,20 @@ else
   done <<EOF_ROWS
 $rows
 EOF_ROWS
-  # 역방향(라벨) — 주인 표면의 「이어서 <이름> (권장)」 라벨마다 그 주인 · 그 다음 단계의 이어 가는 행이 표에 있어야 한다.
+  # 역방향(라벨) — 주인 표면의 「이어서 <이름>」 라벨마다 그 주인 · 그 다음 단계의 이어 가는 행이 표에 있어야 한다.
   # 표에서 한 행을 지우거나 다음 단계를 바꾸고 skill 은 그대로 둔 넘김이 여기서 RED 가 된다.
-  # 둘째 질문이 뜰 때의 일반 이름 「이어서 다음 단계로 (권장)」 은 단계를 가리키지 않으므로 이 대조에서 뺀다 —
+  # 둘째 질문이 뜰 때의 일반 이름 「이어서 다음 단계로」 는 단계를 가리키지 않으므로 이 대조에서 뺀다 —
   # 대신 아래 짝 확인이 그 이름이 둘째 질문 문단 안에서만 쓰이는지 본다.
+  lab_owners=""
   pair_seen=" "
   for o in $(printf '%s' "$owners" | sort -u); do
     odir="$SD/skills/${o}"; [ -d "$odir" ] || continue
-    labs="$(cat "$odir/SKILL.md" "$odir"/references/*.md 2>/dev/null | grep -oE '이어서 [^」"|(<]* \(권장\)' | sed -e 's/^이어서 //' -e 's/ (권장)$//' | sort -u)"
-    # 짝 확인 — 「이어서 다음 단계로 (권장)」 이 나오는 문단은 둘째 질문 문단(「다음 단계 갈래」 또는 「둘째 질문」 을 담은 문단)이다.
+    labs="$(cat "$odir/SKILL.md" "$odir"/references/*.md 2>/dev/null | grep -oE '「[^」]*이어서 [^」]*」' | sed -e 's/^「[^」]*이어서 //' -e 's/」$//' | sort -u)"
+    # 짝 확인 — 「이어서 다음 단계로」 가 나오는 문단은 둘째 질문 문단(「다음 단계 갈래」 또는 「둘째 질문」 을 담은 문단)이다.
     gin=0; gout=0
     for f in "$odir/SKILL.md" "$odir"/references/*.md; do
       [ -f "$f" ] || continue
-      pair_out="$(awk 'BEGIN{RS=""} index($0,"이어서 다음 단계로 (권장)"){ if (index($0,"다음 단계 갈래") || index($0,"둘째 질문")) i++; else o++ } END{printf "%d %d", i+0, o+0}' "$f")"; pair_rc=$?
+      pair_out="$(awk 'BEGIN{RS=""} index($0,"이어서 다음 단계로"){ if (index($0,"다음 단계 갈래") || index($0,"둘째 질문")) i++; else o++ } END{printf "%d %d", i+0, o+0}' "$f")"; pair_rc=$?
       if [ "$pair_rc" -ne 0 ] || ! printf '%s' "$pair_out" | grep -Eqx '[0-9]+ [0-9]+'; then
         no "${o}: 짝 확인 awk 가 실패했다(rc ${pair_rc}, 출력 「${pair_out}」) — ${f}"; gout=$((gout + 1)); continue
       fi
@@ -306,15 +306,18 @@ EOF_ROWS
       intent-sync|context-build)
         pair_seen="${pair_seen}${o} "
         [ "$gin" -ge 1 ] \
-          && ok "${o}: 「이어서 다음 단계로 (권장)」 이 둘째 질문 문단에 있다 (양성 짝: ${gin}문단)" \
-          || no "${o}: 둘째 질문 문단에 「이어서 다음 단계로 (권장)」 이 없다 — 아래 「밖에 없다」 확인이 공허하다" ;;
+          && ok "${o}: 「이어서 다음 단계로」 가 둘째 질문 문단에 있다 (양성 짝: ${gin}문단)" \
+          || no "${o}: 둘째 질문 문단에 「이어서 다음 단계로」 가 없다 — 아래 「밖에 없다」 확인이 공허하다" ;;
     esac
     [ "$gout" -eq 0 ] \
-      && ok "${o}: 「이어서 다음 단계로 (권장)」 이 둘째 질문 문단 밖에 없다 (안: ${gin}문단)" \
-      || no "${o}: 「이어서 다음 단계로 (권장)」 이 둘째 질문 문단 밖 ${gout}문단에 있다 — 단계를 가리키지 않는 이름은 둘째 질문이 뜰 때만 쓴다"
+      && ok "${o}: 「이어서 다음 단계로」 가 둘째 질문 문단 밖에 없다 (안: ${gin}문단)" \
+      || no "${o}: 「이어서 다음 단계로」 가 둘째 질문 문단 밖 ${gout}문단에 있다 — 단계를 가리키지 않는 이름은 둘째 질문이 뜰 때만 쓴다"
     while IFS= read -r lab; do
       [ -n "$lab" ] || continue
       [ "$lab" = "다음 단계로" ] && continue
+      [ "$lab" = "…" ] && continue   # 「확정하고 이어서 …」 는 이름들을 줄여 부르는 자리표다(finishing.md 전이 문장) — 다음 단계를 가리키지 않는다
+      lab_owners="${lab_owners}${o}
+"
       hit=""
       while IFS='	' read -r po pn; do
         [ "$po" = "$o" ] || continue
@@ -323,12 +326,18 @@ EOF_ROWS
 $cont_pairs
 EOF_PAIRS
       [ -n "$hit" ] \
-        && ok "${o}: 라벨 「이어서 ${lab} (권장)」 에 맞는 이어 가는 행이 표에 있다" \
-        || no "${o}: 라벨 「이어서 ${lab} (권장)」 이 있는데 넘김 표에 그 다음 단계의 이어 가는 행이 없다 — 표와 skill 의 게이트 꼴이 갈라졌다"
+        && ok "${o}: 라벨 「이어서 ${lab}」 에 맞는 이어 가는 행이 표에 있다" \
+        || no "${o}: 라벨 「이어서 ${lab}」 이 있는데 넘김 표에 그 다음 단계의 이어 가는 행이 없다 — 표와 skill 의 게이트 꼴이 갈라졌다"
     done <<EOF_LABS
 $labs
 EOF_LABS
   done
+  while IFS= read -r co; do
+    [ -n "$co" ] || continue
+    printf '%b' "$lab_owners" | grep -qxF -- "$co" \
+      && ok "양성 대조: ${co} 표면에서 「이어서 <이름>」 라벨을 하나 이상 뽑았다" \
+      || no "양성 대조: ${co} 표면에서 「이어서 <이름>」 라벨을 하나도 못 뽑았다 — 이 주인의 역방향 대조가 공허하다"
+  done < <(printf '%s' "$cont_pairs" | cut -f1 | sort -u)
   for o in intent-sync context-build; do
     case "$pair_seen" in
       *" ${o} "*) ok "${o}: 둘째 질문 양성 짝을 확인했다(넘김 표의 주인 루프에 들었다)" ;;
@@ -349,7 +358,7 @@ fi
 # 위 채택자 단언과 달리 대상이 정본 파일 하나다(채택자 코퍼스에 넣는 것이 아니다).
 CF="$(tr '\n' ' ' < "$CANON" | tr -s ' ')"
 para_of() { awk -v m="$1" 'BEGIN{RS=""} index($0,m)==1{print; exit}' "$CANON" | tr '\n' ' ' | tr -s ' '; }
-assert_contains "$CF" '「이어서 다음 단계로 (권장)」' "정본(AC3): 둘째 질문이 뜰 때 첫 선택지 이름이 「이어서 다음 단계로 (권장)」"
+assert_contains "$CF" '「이어서 다음 단계로」' "정본(AC3): 둘째 질문이 뜰 때 첫 선택지 이름이 「이어서 다음 단계로」"
 assert_not_contains "$CF" '이 꼴에는 둘째 질문이 없다' "정본(AC3): 이어 가는 게이트가 둘째 질문을 막지 않는다 (양성 짝: 위 단언)"
 assert_not_contains "$CF" '압축 게이트' "정본(AC2): 압축 게이트 꼴이 없다 (양성 짝: 아래 이어 가는 게이트 문단)"
 assert_not_contains "$CF" '선택지 넷' "정본(AC2): 선택지 넷 꼴이 없다 (양성 짝: 아래 이어 가는 게이트 문단)"
