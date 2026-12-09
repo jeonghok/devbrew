@@ -36,7 +36,9 @@ git -C "$top" push -q -u origin "$cur" || none "push 가 실패했다(위 사유
 # 원자료를 알 때만 framing 기록 · seed 를 댄다(PR 본문 · 파일 세기) — seed 경로는 상태 파일의 seed 값(레포 상대)이고 기록 경로에서 짓지 않는다.
 RAW_A=""
 RAW_S=""
-rv="$(python3 "$SD/scripts/raw_source.py" locate --interview "$BRIEF" --absolute 2>/dev/null)" || rv=""
+rv_rc=0
+rv="$(python3 "$SD/scripts/raw_source.py" locate --interview "$BRIEF" --absolute)" || rv_rc=$?
+[ "$rv_rc" -eq 0 ] || [ -z "$rv" ] || printf '%s\n' "$rv"
 case "$rv" in "raw-source: FOUND "*)
   RAW_A="${rv#raw-source: FOUND }"
   sv="$(awk 'NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} /^seed:/{sub(/^seed:[ \t]*/,""); print; exit}' "${BRIEF%.md}.state.md" 2>/dev/null | tr -d "\"'")" || sv=""

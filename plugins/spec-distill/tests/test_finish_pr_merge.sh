@@ -312,6 +312,7 @@ for sh_name in bash zsh; do
   printf -- '---\ntype: interview-state\nseed: %s\n---\n' "$SEEDREL" > "$c/$STEM.state.md"
   git -C "$c" add -- "$IDIR"; git -C "$c" commit -q -m "docs: framing"
   rm -f "$T/gh-$n/body"; o="$(run "$n" "$pf")"
+  assert_not_contains "$o" "raw-source: " "RC73: 원자료를 찾으면 locate 줄을 찍지 않는다"
   assert_eq "$(last "$o")" "roadmap-pr: OPEN https://github.com/$n/r/pull/7" "PR 본문(원자료 있음): 판결 OPEN"
   B="$(cat "$T/gh-$n/body" 2>/dev/null)"
   assert_contains "$B" "$STEM.md" "PR 본문(원자료 있음): 결과물을 댄다"
@@ -325,6 +326,19 @@ for sh_name in bash zsh; do
   assert_contains "$B" "$STEM.md" "PR 본문(원자료 모름): 결과물은 댄다"
   assert_not_contains "$B" "framing 기록" "PR 본문(원자료 모름): framing 기록을 대지 않는다"
   assert_not_contains "$B" "seed" "PR 본문(원자료 모름): seed 를 대지 않는다"
+  # RC73 — locate 가 실패하면(판결 줄 LOST · 표준 오류) 그 줄이 출력에 나오고, PR 은 고치기 전처럼 열린다
+  n="${P}rawlost"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
+  printf -- '---\ntype: interview-state\nseed: %s\n---\n' "$IDIR/2026-10-15-t-gone-seed.md" > "$c/$STEM.state.md"
+  git -C "$c" add -- "$IDIR"; git -C "$c" commit -q -m "docs: lost"
+  o="$(run "$n" "$pf")"
+  assert_contains "$o" "raw-source: LOST " "RC73: 원자료 판결이 LOST 면 그 줄이 출력에 있다"
+  assert_eq "$(last "$o")" "roadmap-pr: OPEN https://github.com/$n/r/pull/7" "RC73: LOST 뒤에도 PR 을 연다(흐름 그대로)"
+  n="${P}rawerr"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
+  printf -- '---\ntype: interview-state\nseed: \377\376\n---\n' > "$c/$STEM.state.md"
+  git -C "$c" add -- "$IDIR"; git -C "$c" commit -q -m "docs: unreadable"
+  o="$(run "$n" "$pf")"
+  assert_contains "$o" "[raw_source] 상태 파일을 읽지 못했다" "RC73: locate 가 표준 오류로 실패하면 그 줄이 출력에 있다"
+  assert_eq "$(last "$o")" "roadmap-pr: OPEN https://github.com/$n/r/pull/7" "RC73: 읽지 못한 뒤에도 PR 을 연다(흐름 그대로)"
 
   # 2. 이 레포 안 브랜치의 열린 PR 이 있으면 그것을 쓴다 — 다른 레포의 브랜치에서 온 PR 은 세지 않는다
   n="${P}reuse"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
