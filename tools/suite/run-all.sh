@@ -4,6 +4,8 @@
 # 실패 표시 줄 없이 rc≠0 인 파일 · 디렉토리는 `FAILED <대상>: rc <n>(실패 표시 줄 없음)`.
 # 로드맵 frontmatter test_command 가 이것을 부른다(spec-distill merge_check). 스위트 둘을 같은 시각에 돌리지 않는다.
 # SUITE_TIMING_FILE=<절대 경로> 가 있으면 시작 · 대상마다 · 끝에 걸린 시간과 다른 스위트 수 줄을 덧붙인다(없으면 아무것도 쓰지 않는다).
+# 대상마다 빈 폴더를 TMPDIR 로 준다 — 끝나고 비지 않았으면 `FAILED <대상>: 임시 파일을 남겼다 — <n>개: <이름>` 을 내고 지운다(#392).
+# PYTHONDONTWRITEBYTECODE=1 을 준다 — 임시 사본의 .pyc 가 python 캐시 폴더에 남지 않게 한다.
 # SUITE_ONLY_FAILED_FILE=<절대 경로> 가 있으면 그 목록(`<대상>: <이름>` 줄)의 대상만 돈다 — 목록을 읽지 못하면 알리고 전부 돈다. 두 변수는 테스트에게 물려주지 않는다.
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 2
@@ -28,11 +30,34 @@ if [ -n "$TIMING" ]; then
 fi
 RUNNER="tools/suite/run_unittest_dir.py"
 LIST="$(mktemp "${TMPDIR:-/tmp}/run-all.XXXXXX")" || exit 2
-trap 'rm -f -- "$LIST" "$LIST.warned" "$LIST.peers-warned" "$LIST.stamp-err" "$LIST.only"; rm -rf -- "$LIST.config"' EXIT
+trap 'rm -f -- "$LIST" "$LIST.warned" "$LIST.peers-warned" "$LIST.stamp-err" "$LIST.only"; rm -rf -- "$LIST.config"; chmod -R u+rwx -- "$LIST".t.* 2>/dev/null; rm -rf -- "$LIST".t.*' EXIT
+export PYTHONDONTWRITEBYTECODE=1
 # 개발자 홈의 Claude Code 설정 폴더(사용자 설정 devbrew.md · 세션 기록)가 테스트 결과에 새지 않게 빈 폴더를 준다.
 # 따로 도는 테스트는 각자 고정한다 — 이것은 바퀴 전체의 바닥이다.
 mkdir -- "$LIST.config" || exit 2
 export CLAUDE_CONFIG_DIR="$LIST.config"
+
+# tmp_open — 대상 하나에 줄 빈 폴더를 TD 에 둔다. 만들지 못하면 TD 는 빈 값이다.
+tmp_open() {
+  TD="$(mktemp -d "$LIST.t.XXXXXX")" || TD=""
+}
+
+# tmp_close <대상> — TD 에 남은 것을 한 줄로 알리고 지운다. 이름은 앞 3개, 이스케이프 불가 글자는 ? 다.
+tmp_close() {
+  local n names
+  if [ -z "$TD" ]; then
+    echo "FAILED $1: 대상 임시 폴더를 만들지 못했다"
+    return 0
+  fi
+  n="$(ls -Aq -- "$TD" | wc -l | tr -d ' ')"
+  if [ "$n" -gt 0 ]; then
+    names="$(ls -Aq -- "$TD" | head -n 3 | awk 'NR>1{printf " · "}{printf "%s", $0}')"
+    echo "FAILED $1: 임시 파일을 남겼다 — ${n}개: ${names}"
+  fi
+  chmod -R u+rwx -- "$TD" 2>/dev/null
+  rm -rf -- "$TD"
+  TD=""
+}
 
 # write_note — 기록 파일 쓰기 실패 알림. 바퀴마다 한 번(하위 셸을 넘도록 파일로 기억한다).
 write_note() {
@@ -195,31 +220,39 @@ fi
 {
   while IFS= read -r f; do
     [ -z "$ONLY_ON" ] || grep -qxF -- "$f" "$LIST.only" || continue
-    out="$(bash "$f" 2>&1 < /dev/null)"; rc=$?
+    tmp_open
+    out="$(TMPDIR="${TD:-${TMPDIR:-/tmp}}" bash "$f" 2>&1 < /dev/null)"; rc=$?
     emit "$f" "$rc" "$out" 's/^ *(✗|FAIL:) //p'
+    tmp_close "$f"
     timing_mark sh "$f"
   done < <(find shared/tests plugins/*/tests -name 'test_*.sh' -not -path '*/spike/*' -not -path '*/fixtures/*' | LC_ALL=C sort)
   for d in plugins/*/tests shared/tests; do
     [ -z "$ONLY_ON" ] || grep -qxF -- "$d" "$LIST.only" || continue
     [ -d "$d" ] || continue
-    out="$(SUITE_TIMING_FILE="$TIMING" python3 "$RUNNER" "$d" 2>&1)"; rc=$?
+    tmp_open
+    out="$(TMPDIR="${TD:-${TMPDIR:-/tmp}}" SUITE_TIMING_FILE="$TIMING" python3 "$RUNNER" "$d" 2>&1)"; rc=$?
     py_notes "$out"
     emit "$d" "$rc" "$out" '/^(FAIL|ERROR): /p'
+    tmp_close "$d"
     timing_mark py "$d"
   done
   for d in tools/*/; do
     d="${d%/}"
     [ -z "$ONLY_ON" ] || grep -qxF -- "$d" "$LIST.only" || continue
     ls "$d"/test_*.py >/dev/null 2>&1 || continue
-    out="$(SUITE_TIMING_FILE="$TIMING" python3 "$RUNNER" "$d" 2>&1)"; rc=$?
+    tmp_open
+    out="$(TMPDIR="${TD:-${TMPDIR:-/tmp}}" SUITE_TIMING_FILE="$TIMING" python3 "$RUNNER" "$d" 2>&1)"; rc=$?
     py_notes "$out"
     emit "$d" "$rc" "$out" '/^(FAIL|ERROR): /p'
+    tmp_close "$d"
     timing_mark py "$d"
   done
   for f in $(git ls-files 'plugins/*/tests/*.test.mjs'); do
     [ -z "$ONLY_ON" ] || grep -qxF -- "$f" "$LIST.only" || continue
-    out="$(node --test --test-reporter=tap "$f" 2>&1)"; rc=$?
+    tmp_open
+    out="$(TMPDIR="${TD:-${TMPDIR:-/tmp}}" node --test --test-reporter=tap "$f" 2>&1)"; rc=$?
     emit "$f" "$rc" "$out" 's/^[[:space:]]*not ok( [0-9]+)?( - )?//p'
+    tmp_close "$f"
     timing_mark node "$f"
   done
 } | LC_ALL=C sort > "$LIST"
