@@ -79,12 +79,12 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 ### E6 — 판 제약 걷어내기
 - 의도: devbrew 가 기대는 도구 · 플러그인에 판 제약을 두지 않는다 — 확인한 적 없는 「필요 판」 을 알리는 틀린 정보를 없애고, 없으면 설치하라고 알리는 것만 남긴다
 - 범위:
-  - 한다: 의존 표의 최소 판 · 잰 날짜 칸과 판을 견주는 진입 검사 지우기 · 판을 재는 명령 지우기 · codex 의 판 검사(최소 판 · 알려진 고장 판) 지우기 · 「모든 실패에 대비하지 않는다 — 안 되면 모델이 대처한다」 를 플러그인 작성 문서에 원칙으로 적기
+  - 한다: 의존 표의 최소 판 · 잰 날짜 칸과 판을 견주는 진입 검사 지우기 · 판을 재는 명령 지우기 · codex 의 판 검사(최소 판 · 알려진 고장 판) 지우기 · 「모든 실패에 대비하지 않는다 — 안 되면 모델이 대처한다」 를 플러그인 작성 문서에 원칙으로 적기 · 훅이 쓰는 Python 의 최소 판(3.12) 지우기 · codex 를 올리라는 안내의 판 숫자 지우기
   - 안 한다: 없을 때 설치하라고 알리는 것 없애기 · 결과 파일의 도구 판 칸(E3)
 - 의존: 없음
 - 브랜치: feature/drop-version-floors
 - 묶음: E6.md
-- 경로 예약: shared/deps/check_deps.py, plugins/quality-gates/dependencies.md, plugins/spec-distill/dependencies.md, plugins/project-init/dependencies.md, docs/plugin-authoring.md, shared/codex/detect_codex.sh
+- 경로 예약: shared/deps/check_deps.py, plugins/quality-gates/dependencies.md, plugins/spec-distill/dependencies.md, plugins/project-init/dependencies.md, docs/plugin-authoring.md, shared/codex/detect_codex.sh, shared/python/devbrew-python.sh, plugins/project-init/scripts/devbrew-python.sh, shared/codex/runner_common.sh
 - 크기: 중간
 - 병렬: E1 과 병렬
 - 순서 이유: 사용자가 2026-12-09 설계 대화에서 정했다 — 판 제약은 틀린 정보를 준다
@@ -131,6 +131,11 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 - 바뀜: 바뀐 에픽 E3 · E4 · E6 「e3은 안할거야」
 - 원문:
   - 「e3은 안할거야」
+
+### 2026-12-09 · 훅이 쓰는 Python 의 최소 판(3.12)도 E6 에서 지운다 — E6 의 범위와 경로 예약을 넓힌다
+- 바뀜: 바뀐 에픽 E6 「지워」
+- 원문:
+  - 「지워」
 
 ## 위험 번호표
 
