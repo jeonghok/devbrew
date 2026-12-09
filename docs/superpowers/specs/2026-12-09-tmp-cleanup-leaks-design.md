@@ -97,12 +97,14 @@ next_phase: superpowers:writing-plans
 
 - 스위트를 테스트 파일마다 **빈 `TMPDIR`** 으로 돌려, 끝난 뒤 남은 항목이 있는 파일을 찾는다. 찾은 파일마다 EXIT trap 정리를 붙인다.
 - 알려진 것은 `shared/tests/fixtures/docreview/cases.sh` 의 `mktemp -d -t docreview-XXXXXX` · `docreview-r1tpl-XXXXXX` 다. `tmp.*` 1,314개의 출처는 위 측정으로 가린다.
+- 찾은 누수는 상한 없이 전부 고친다(내 판단 — 고침이 테스트마다 trap 한 줄이고, G2 가 「남지 않는다」이다). 고칠 수 없는 것만 AC3 에 이유를 적는다.
 - 영구 확인(스위트 전후로 `$TMPDIR` 개수를 보는 락)은 두지 않는다(사용자 확인, 2026-12-09). 이 PR 에서 전후 측정을 한 번 보인다.
 
 **§1.3 바이트코드 캐시**
 
 - `shared/test-selection/run-test-selection.sh` 가 준비 명령(`setup_cmd_of` — venv · pip install 등)과 러너를 돌릴 때 `PYTHONPYCACHEPREFIX` 를 **그 실행이 지우는 임시 폴더** 아래로 정한다.
-  - 조건: 모든 종료 경로에서 함께 지워진다 · 일회용 트리의 `git status` 에 보이지 않는다 · 사용자가 이미 `PYTHONPYCACHEPREFIX` 를 정했으면 덮지 않는다(내 판단 — 사용자의 선택을 존중).
+  - 조건: 모든 종료 경로에서 함께 지워진다 · 일회용 트리의 `git status` 에 보이지 않는다 · 사용자가 이미 `PYTHONPYCACHEPREFIX` 를 비어 있지 않은 값으로 정했으면 덮지 않는다(내 판단 — 사용자의 선택을 존중. 빈 값은 Python 도 안 정한 것으로 본다).
+  - 준비 명령과 러너 **둘 다**에 건다(내 판단 — 일회용 트리는 실행 뒤 통째로 지워지므로, 러너의 캐시도 어차피 다음 실행이 다시 쓰지 못한다. 잃는 것이 없다).
   - 자리는 빌더가 정한다(예: 스크립트가 만든 임시 폴더 · 일회용 트리 밖).
 - `plugins/spec-distill/scripts/merge_check.py` 가 테스트 명령을 돌릴 때도 같은 변수를 사본별 임시 폴더(`tmps[side]` — `drop_tmps` 가 지운다) 아래로 정한다.
 - 기존 `PYTHONDONTWRITEBYTECODE=1` 은 그대로 둔다.
@@ -126,17 +128,23 @@ next_phase: superpowers:writing-plans
   - 대상: `## 자원` 에서 에픽 칸이 그 에픽이고, 일회용 판정(`disposable_kind`)이 `file`(종류 `tmp` 만) · `merge` · `pack` 인 줄.
   - `relay` · `report` 는 지우지 않는다(내 판단 — 옮김 대조 · 판정 보관이 로드맵 끝까지 읽을 수 있고 크기가 작다). 로드맵 끝(걸음 7) 정리는 그대로 남는다.
   - 에픽 칸이 비었거나 다른 줄은 건드리지 않는다. 그 에픽이 `## 살아 있는 agent` 에 남아 있으면 그 agent 의 폴더는 건너뛰고 알린다.
-  - 줄마다 기존 단건 `cleanup` 의 규칙을 그대로 쓴다(스위트 잠금 중이면 대조 사본은 거절 등). 하나가 실패해도 나머지는 지우고, 실패한 것을 보이고 0 이 아닌 코드로 끝난다.
+  - 줄마다 기존 단건 `cleanup` 의 규칙을 그대로 쓴다(스위트 잠금 중이면 대조 사본은 거절 등). 하나가 실패해도 나머지는 지운다.
+  - 종료 코드(내 판단 — 기존 단건 코드의 뜻을 따른다): 0 대상이 모두 지워졌다 · 1 건너뛴 것이 있다(살아 있는 agent · 스위트 잠금 중 — 나중에 다시 부르면 된다) · 3 지우지 못한 것이 있다(1 과 3 이 함께면 3) · 5 표지를 쥐지 않았다. 걸음 6 은 0 이 아니면 그 줄들을 사용자에게 보인다.
 - `conducting-step-6.md` 기본값의 「머지된 에픽의 worktree 는 … `ledger cleanup` 으로 지운다」 바로 뒤에, 같은 자리에서 `ledger cleanup --epic` 을 부른다고 적는다.
 - 걸음 5 의 「리뷰가 끝나면 합친 사본과 리뷰 묶음을 `ledger cleanup` 으로 지운다」는 그대로 둔다 — 그 줄을 놓친 사본을 걸음 6 이 거둔다.
 
 **§2.3 돌아온 agent 의 worktree 를 치운다**
 
-- `conducting-step-4.md` 에: 격리 하위 agent(계획 · 구현 · 리뷰 · 고침)가 돌아오면, 결과가 worktree 경로를 알려 준 경우 그 worktree 를 `ledger cleanup --path` 로 지운다. 경로가 없으면 하니스가 이미 치운 것이다(변경 없는 격리 worktree 는 하니스가 지운다).
+- `conducting-step-4.md` 에: 격리 하위 agent(계획 · 구현 · 리뷰 · 고침)가 돌아오면, 결과가 worktree 경로를 알려 준 경우 그 worktree 를 `ledger cleanup --roadmap <로드맵> --session <세션> --path <경로>` 로 지운다. 경로가 없으면 하니스가 이미 치운 것이다(변경 없는 격리 worktree 는 하니스가 지운다).
+  - 경로의 출처(내 판단): Claude Code 의 Agent 도구는 격리 worktree 에 변경이 남으면 결과에 그 worktree 경로와 브랜치를 싣는다. 그 값을 쓴다. `git worktree list` 를 훑어 `agent-*` 를 짚어 내는 길은 쓰지 않는다 — 다른 세션의 agent 와 가를 수 없다.
+  - `## 자원` 에 없는 worktree 도 단건 `cleanup` 이 받는다(`require_user_worktree` 는 등록된 worktree 인지만 본다). 지휘 세션은 표지를 쥐고 있으니 `--roadmap` · `--session` 을 줄 수 있다.
   - 다음 일꾼을 같은 브랜치로 보내기 전에 지우면, 앞 agent 의 worktree 가 브랜치를 잡는 문제도 함께 풀린다.
   - 앞 agent 의 실행 방식 작업 폴더를 다음 agent 에게 넘겨야 하면(conductor-dispatch 「자리」), 백업한 뒤 지운다 — 백업 전에는 지우지 않는다.
 - `ledger cleanup` 의 worktree 갈래를 넓힌다.
-  - **잠금.** 잠긴 worktree 는 잠금 사유가 Claude agent 꼴(`claude agent <이름> (pid <N> start <시각>)`)이고 다음 가운데 하나일 때만 풀고 지운다: 그 pid 가 살아 있지 않다 · 살아 있지만 시작 시각이 다르다(pid 재사용) · 그 pid 가 지금 프로세스의 조상이다(이 세션이 띄운 agent). 그 밖의 잠금(다른 꼴 · 살아 있는 남의 세션)은 풀지 않고 이유를 보인다.
+  - **잠금.** 잠긴 worktree 는 잠금 사유가 Claude agent 꼴이고 다음 가운데 하나일 때만 풀고 지운다: 그 pid 가 살아 있지 않다 · 살아 있지만 시작 시각이 다르다(pid 재사용) · 그 pid 가 지금 프로세스의 조상이다(이 세션이 띄운 agent). 그 밖의 잠금(다른 꼴 · 살아 있는 남의 세션)은 풀지 않고 이유를 보인다.
+    - 실제 사유 줄(2026-12-09, `git worktree list --porcelain`): `locked claude agent agent-a23273d12d80f8676 (pid 7311 start Thu Dec  3 10:33:06 2026)`. 시각은 `ps -o lstart= -p <pid>` 와 같은 꼴이다(같은 달력 · 같은 지역 시간 · 초 단위).
+    - 비교: 두 글을 공백을 하나로 줄인 뒤 같은지 본다. 사유 줄이나 `ps` 출력을 읽지 못하면(꼴이 다름 · `ps` 실패) 풀지 않는다 — 실패는 닫힌 쪽으로.
+    - 조상 판정: 지휘 세션이 Bash 로 `ledger` 를 부르므로 그 세션 프로세스가 `ledger` 의 조상 사슬에 있다. 잠금의 pid 가 그 사슬에 있으면 이 세션이 띄운 agent 다.
   - **안 올린 커밋.** 지우기 전 확인(`dirty_lines`)에 하나를 더한다: HEAD 가 detached 이고 그 커밋이 다른 어느 ref(브랜치 · 원격 브랜치 · 다른 worktree 의 HEAD)에서도 닿지 않으면 「남은 것」으로 보인다. 브랜치에 서 있으면 브랜치가 남으므로 지워도 된다(지금처럼 브랜치는 지우지 않는다).
   - **중첩.** 지울 worktree 아래에 등록된 다른 worktree(qg 의 `qg-base-*` 등)가 있으면 그것들도 같은 규칙으로 먼저 지운다. 하나라도 지울 수 없으면 바깥도 지우지 않는다.
   - 이 확장은 걸음 6 의 에픽 worktree 정리에도 그대로 적용된다(더 안전해질 뿐이다).
@@ -158,7 +166,8 @@ next_phase: superpowers:writing-plans
   - quality-gates 판 올림(스크립트 · `shared/test-selection` 링크).
   - spec-distill 판 올림(`merge_check.py` · `shared/test-selection` 링크).
   - 본문에 `Closes #392`.
-- **PR 2 (#393)** — PR 1 머지 뒤 `origin/main` 에서 새 브랜치. spec-distill 판 올림. 본문에 `Closes #393`.
+- **PR 2 (#393)** — PR 1 머지 **뒤에** 착수하고 `origin/main` 에서 새 브랜치를 딴다. spec-distill 판 올림. 본문에 `Closes #393`.
+- 판의 자리(내 판단): PR 1 은 고침이라 patch(quality-gates · spec-distill), PR 2 는 `cleanup --epic` 이라는 새 꼴이 생기니 spec-distill minor. 머지 직전 기본 브랜치의 판을 `git diff` 로 직접 견주고 그 위의 다음 번호를 쓴다.
   - PR 1 을 바탕으로 쌓지 않는다(바탕 브랜치를 지우면 쌓인 PR 이 닫힌다).
 - 구현 커밋에는 `Spec: docs/superpowers/specs/2026-12-09-tmp-cleanup-leaks-design.md` 트레일러를 단다.
 
