@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md
+# qg 실행 임시 폴더(RV)는 실행이 어떻게 끝나든 지운다 (#392).
+#
+# 막는 실패: Step 3 이 실행마다 RV 를 만들고 지우지 않아, 시스템 임시 폴더에 `angles.txt · findings.yaml ·
+# intent-src.txt` 가 든 `tmp.*` 폴더가 쌓였다(2026-12-08 측정 1,742개 중 다수). RV 는 여러 펜스(Bash 호출)가
+# 이어 쓰므로 trap 으로 못 지운다 — 경로를 세션 폴더의 run-tmp.txt 에 적고, Final verdict 의 「실행 임시 폴더
+# 지우기」 펜스와 다음 실행의 P2 가 지운다. 지우는 쪽은 경로의 마지막 이름이 qg-run. 으로 시작하는 폴더만
+# 지운다 — 손상되거나 잘못 채운 기록으로 엉뚱한 폴더를 지우지 않는다.
+#
+# 케이스: rv_records_path · rv_remove_deletes_and_clears · rv_remove_noop_without_record ·
+#         rv_guard_refuses_foreign_dir · p2_sweeps_stale_rv
+set -u
+REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
+. "$REPO/shared/tests/assert.sh"
+SKILLF="$REPO/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+QGP="$REPO/plugins/quality-gates"
+FENCE="$REPO/plugins/quality-gates/tests/lib/skill_fence.py"
+RV_MARK='RV="$(mktemp -d "${TMPDIR:-/tmp}/qg-run.XXXXXX")"'
+RM_MARK='echo "run-tmp: removed"'
+P2_MARK='"$QG/scripts/setup-qg.sh" --ensure --session-id "<session-id>" $ARGUMENTS || exit'
+REFUSE='[quality-gates] 실행 임시 폴더 기록이 qg-run. 폴더를 가리키지 않아 지우지 않았다 — '
+
+T="$(mktemp -d "${TMPDIR:-/tmp}/qg-runtmp-test.XXXXXX")" || exit 1
+trap 'rm -rf "$T"' EXIT
+SID="runtmp01"
+G="$T/repo"; mkdir -p "$G" "$T/td"
+git -C "$G" init -q && git -C "$G" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+RDIR="$G/.claude/quality-gates/$SID"; mkdir -p "$RDIR"
+printf '# 설계\n' > "$RDIR/intent.md"
+
+# rm_run <스크립트 이름> — 지우는 펜스는 P2 와 같은 줄을 담아 표지로 가를 수 없다. Final verdict 의
+# 「실행 임시 폴더 지우기」 문단 바로 뒤 bash 펜스를 절 위치로 뽑는다.
+rm_run() {
+  awk '/^\*\*실행 임시 폴더 지우기\.\*\*/{f=1;next} f&&/^```bash$/{b=1;next} b&&/^```$/{exit} b' "$SKILLF" \
+    | sed "s/<session-id>/$SID/g" > "$T/$1.sh"
+  [ -s "$T/$1.sh" ] || { echo "FENCE-EXTRACT-FAILED" > "$T/$1.err"; : > "$T/$1.out"; return 99; }
+  ( cd "$G" && TMPDIR="$T/td" bash "$T/$1.sh" ) > "$T/$1.out" 2> "$T/$1.err"
+}
+
+# fence_run <표지> <스크립트 이름> [--sub 옛 새]... — 펜스를 뽑아 채워 임시 리포에서 돌린다(stdout · stderr 따로).
+fence_run() {
+  local m="$1" n="$2"; shift 2
+  python3 "$FENCE" "$SKILLF" "$m" --sub '<session-id>' "$SID" "$@" > "$T/$n.sh" || { echo "FENCE-EXTRACT-FAILED" > "$T/$n.err"; : > "$T/$n.out"; return 99; }
+  ( cd "$G" && TMPDIR="$T/td" CLAUDE_PLUGIN_ROOT="$QGP" CLAUDE_CODE_SESSION_ID="$SID" bash "$T/$n.sh" ) > "$T/$n.out" 2> "$T/$n.err"
+}
+
+note "── rv_records_path"
+fence_run "$RV_MARK" rv --sub '<8 hex>' 0a1b2c3d --sub '<P3 에서 찍은 intent: 줄 — 한 줄, 글자 그대로>' 'intent: spec docs/x.md — 설계'
+assert_eq "$?" "0" "RV 펜스가 rc 0 으로 끝난다"
+RVD="$(sed -n 's/^RV: //p' "$T/rv.out" | tail -1)"
+assert_eq "$(cat "$RDIR/run-tmp.txt" 2>/dev/null)" "$RVD" "run-tmp.txt 에 RV 경로가 적혔다"
+case "${RVD##*/}" in qg-run.?*) ok "RV 의 마지막 이름이 qg-run. 으로 시작한다" ;; *) no "RV 이름이 qg-run. 꼴이 아니다: ${RVD:-없음}" ;; esac
+case "$RVD" in "$T/td/"*) ok "RV 는 TMPDIR 아래다" ;; *) no "RV 가 TMPDIR 밖이다: ${RVD:-없음}" ;; esac
+[ -n "$RVD" ] && [ -d "$RVD" ] && ok "RV 폴더가 있다" || no "RV 폴더가 없다"
+
+note "── rv_remove_deletes_and_clears"
+rm_run rm1
+assert_eq "$?" "0" "지우는 펜스가 rc 0"
+[ -n "$RVD" ] && [ ! -e "$RVD" ] && ok "RV 폴더를 지웠다" || no "RV 폴더가 남았다: ${RVD:-없음}"
+[ ! -e "$RDIR/run-tmp.txt" ] && ok "run-tmp.txt 를 지웠다" || no "run-tmp.txt 가 남았다"
+assert_eq "$(cat "$T/rm1.out")" "run-tmp: removed" "지웠다는 한 줄을 낸다"
+
+note "── rv_remove_noop_without_record"
+rm_run rm2
+assert_eq "$?" "0" "기록이 없어도 rc 0"
+assert_eq "$(cat "$T/rm2.out" "$T/rm2.err")" "" "기록이 없으면 아무것도 내지 않는다"
+
+note "── rv_guard_refuses_foreign_dir"
+mkdir -p "$T/keepme"; : > "$T/keepme/f"
+printf '%s\n' "$T/keepme" > "$RDIR/run-tmp.txt"
+rm_run rm3
+assert_eq "$?" "0" "거부해도 rc 0"
+[ -f "$T/keepme/f" ] && ok "qg-run. 이 아닌 폴더는 지우지 않는다" || no "qg-run. 이 아닌 폴더를 지웠다"
+assert_eq "$(cat "$T/rm3.err")" "${REFUSE}$T/keepme" "거부 줄을 낸다"
+[ ! -e "$RDIR/run-tmp.txt" ] && ok "거부한 기록도 지운다(다음 실행이 같은 거부를 되풀이하지 않는다)" || no "거부한 기록이 남았다"
+
+note "── p2_sweeps_stale_rv"
+STALE="$T/td/qg-run.stale1"; mkdir -p "$STALE"; : > "$STALE/angles.txt"
+printf '%s\n' "$STALE" > "$RDIR/run-tmp.txt"
+fence_run "$P2_MARK" p2 --sub '$ARGUMENTS' ''
+p2rc=$?
+[ "$p2rc" -eq 0 ] && ok "P2 펜스가 rc 0" || { no "P2 펜스 rc $p2rc"; sed 's/^/      /' "$T/p2.err" | head -5; }
+[ ! -e "$STALE" ] && ok "P2 가 앞 실행이 남긴 RV 를 지웠다" || no "P2 뒤에도 앞 실행의 RV 가 남았다"
+[ ! -e "$RDIR/run-tmp.txt" ] && ok "P2 뒤 run-tmp.txt 가 없다" || no "P2 뒤 run-tmp.txt 가 남았다"
+
+note "── 자리"
+FV="$(awk '/^## Final verdict$/{f=1;next} f&&/^## /{exit} f' "$SKILLF")"
+assert_contains "$FV" "$RM_MARK" "지우는 펜스는 Final verdict 절에 있다"
+rm_ln="$(grep -nF "$RM_MARK" "$SKILLF" | tail -1 | cut -d: -f1)"
+tree_ln="$(grep -n '^\*\*리뷰 트리 지우기' "$SKILLF" | cut -d: -f1)"
+if [ -n "$rm_ln" ] && [ -n "$tree_ln" ] && [ "$rm_ln" -lt "$tree_ln" ]; then ok "실행 임시 폴더 지우기가 리뷰 트리 지우기 바로 앞이다"
+else no "실행 임시 폴더 지우기 자리가 틀렸다(${rm_ln:-없음} · 리뷰 트리 ${tree_ln:-없음})"; fi
+assert_contains "$(printf '%s\n' "$FV" | tr '\n' ' ')" '**실행 임시 폴더 지우기.** Step 3 이 만든 실행 임시 폴더(세션 폴더의 `run-tmp.txt`)가 있으면 실행이 어느 경로로 끝나든' "지우는 펜스는 어느 경로로 끝나든 돈다고 적는다"
+
+finish

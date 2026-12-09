@@ -76,10 +76,11 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
 RD="${TOP}/.claude/quality-gates/<session-id>"
+if [ -f "$RD/run-tmp.txt" ]; then RVP="$(head -n 1 "$RD/run-tmp.txt")"; case "${RVP##*/}" in qg-run.?*) if [ -d "$RVP" ] && [ ! -L "$RVP" ]; then rm -rf -- "$RVP" && echo "run-tmp: removed"; fi ;; *) echo "[quality-gates] 실행 임시 폴더 기록이 qg-run. 폴더를 가리키지 않아 지우지 않았다 — ${RVP}" >&2 ;; esac; rm -f "$RD/run-tmp.txt"; fi
 "$QG/scripts/setup-qg.sh" --ensure --session-id "<session-id>" $ARGUMENTS || exit
 if grep -q '^## 판정$' "$RD/result.md" 2>/dev/null; then "$QG/scripts/setup-qg.sh" --session-id "<session-id>" $ARGUMENTS || exit; fi
 bash "$QG/scripts/e2e-state.sh" stop --dir "$RD"; echo "preflight-stop rc=$?"
-rm -f "$RD/differential.yaml" "$RD/differential-not-counted.md" "$RD/verdict.out" "$RD/intent.md" "$RD/topic-scope.txt" "$RD/range-scope.txt" "$RD/review-tree.txt" "$RD/comment-head.md" "$RD/comment.md" "$RD/publish.out" "$RD/publish.err" "$RD/publish-at.txt" "$RD/e2e-record.md" "$RD/e2e-flip.md" "$RD/e2e-evidence.tsv" "$RD/e2e-cmd.txt" "$RD/e2e-gate.txt" "$RD/e2e-before.txt" "$RD/e2e-after.txt" "$RD/findings-pre-merge.yaml" "$RD/suite-overlap.txt"
+rm -f "$RD/differential.yaml" "$RD/differential-not-counted.md" "$RD/verdict.out" "$RD/intent.md" "$RD/topic-scope.txt" "$RD/range-scope.txt" "$RD/review-tree.txt" "$RD/run-tmp.txt" "$RD/comment-head.md" "$RD/comment.md" "$RD/publish.out" "$RD/publish.err" "$RD/publish-at.txt" "$RD/e2e-record.md" "$RD/e2e-flip.md" "$RD/e2e-evidence.tsv" "$RD/e2e-cmd.txt" "$RD/e2e-gate.txt" "$RD/e2e-before.txt" "$RD/e2e-after.txt" "$RD/findings-pre-merge.yaml" "$RD/suite-overlap.txt"
 ( cd "$RD" && find . ! -name . -prune -type f -name 'review-i*' -exec rm -f {} + )
 ```
 
@@ -88,12 +89,12 @@ step of this run already made it; otherwise setup creates it with a `result.md` 
 ([state-file-format](references/state-file-format.md)). A `result.md` that already has `## 판정`
 belongs to a finished earlier run in this session — setup without `--ensure` recreates the folder.
 Every run then starts without the previous run's `differential.yaml` · `differential-not-counted.md` · `verdict.out` ·
-`intent.md` · `topic-scope.txt` · `range-scope.txt` · `review-tree.txt` · `comment-head.md` · `comment.md` · `publish.out` · `publish.err` · `publish-at.txt`, the e2e walk files
+`intent.md` · `topic-scope.txt` · `range-scope.txt` · `review-tree.txt` · `run-tmp.txt` · `comment-head.md` · `comment.md` · `publish.out` · `publish.err` · `publish-at.txt`, the e2e walk files
 (`e2e-record.md` · `e2e-flip.md` · `e2e-evidence.tsv` · `e2e-cmd.txt` · `e2e-gate.txt` · `e2e-before.txt` · `e2e-after.txt`),
 the pre-merge findings list (`findings-pre-merge.yaml`),
 the differential test's overlap record (`suite-overlap.txt`),
 and the review diff files of Review Step 1c (`review-i1.*` — the `find` line, which also works when there are none).
-`e2e-app.pgid` is kept, and so is `suite-lock-path.txt` — setup itself removes it at every start and writes it again when `--suite-lock` is given. The `stop` line brings down an app a cut-off earlier walk left running; show its output, and a non-zero `preflight-stop rc` does not stop the run — `## e2e` E0 tries again with the same record. Setup refuses an empty or malformed session id (E1). A gone
+The `run-tmp.txt` line before setup removes the run temp folder (`RV`, Step 3) a cut-off earlier run left and prints `run-tmp: removed` when it did. `e2e-app.pgid` is kept, and so is `suite-lock-path.txt` — setup itself removes it at every start and writes it again when `--suite-lock` is given. The `stop` line brings down an app a cut-off earlier walk left running; show its output, and a non-zero `preflight-stop rc` does not stop the run — `## e2e` E0 tries again with the same record. Setup refuses an empty or malformed session id (E1). A gone
 argument (`branch <name>` · `--reset` · `--gc` · `--pr-url` · `--plan` · `critique`) prints one line on stdout and exits 2 —
 the run does not start. When setup refuses because `--session-id` differs from this session's id, its stderr line ends
 with `이 세션의 id: <id>` — the id you filled in is stale (a resumed session gets a new id). Do not stop: take that `<id>`
@@ -361,14 +362,15 @@ if [ -n "$tier_line" ]; then echo "> [quality-gates] 리뷰어 모델: ${tier_li
 - `INTENT_FILE` · `FILTERED_DIFF_FILE` = 보안 · 외부 리뷰어 호출마다 아래 「칸 사본」 펜스가 낸 두 경로(의도 출처 · 리뷰 diff 의 칸 사본). 보안 · 외부 리뷰어에게는 위 두 칸의 글 대신 이 경로가 간다 — 리뷰받는 쪽에서 온 글은 칸에 싣지 않는다.
 - `PROJECT_DIR` = P0 의 `project_dir` — 범위 모드에서 P2b 의 리뷰 트리 펜스가 `review_tree: <경로>` 를 냈으면 그 경로다. 아래 모든 dispatch 의 `project_dir`(외부 리뷰어 프롬프트의 `<project_dir>` 포함)와 codex 러너 · Step 3.5 재비판이 이 값 하나를 쓴다.
 
-**실행 임시 폴더 · 의도 원본** — 탐지 리뷰어를 부르기 전에 한 번 돌린다. 이 펜스가 이 실행의 실행 임시 폴더 `RV` 를 만들고 `RV: <경로>` 줄로 그 경로를 낸다 — 뒤의 펜스(Step 3 의 칸 사본 · 응답 사본 · 대조, Step 3.5 · Step 3.9 · Step 4 · Step 4.5)는 그 경로를 글자 그대로 들고 간다. 의도 원본 `$RV/intent-src.txt` 는 `INTENT` 와 같은 글(`intent:` 줄 + 의도 출처)이고, 호출마다 칸 사본이 이것에서 나온다.
+**실행 임시 폴더 · 의도 원본** — 탐지 리뷰어를 부르기 전에 한 번 돌린다. 이 펜스가 이 실행의 실행 임시 폴더 `RV` 를 만들고 `RV: <경로>` 줄로 그 경로를 낸다 — 뒤의 펜스(Step 3 의 칸 사본 · 응답 사본 · 대조, Step 3.5 · Step 3.9 · Step 4 · Step 4.5)는 그 경로를 글자 그대로 들고 간다. 의도 원본 `$RV/intent-src.txt` 는 `INTENT` 와 같은 글(`intent:` 줄 + 의도 출처)이고, 호출마다 칸 사본이 이것에서 나온다. RV 의 경로는 세션 폴더의 `run-tmp.txt` 에도 적는다 — 실행이 끝날 때 [Final verdict](#final-verdict) 의 「실행 임시 폴더 지우기」 가 지우고, 끊겨 남은 것은 다음 실행의 P2 가 지운다.
 
 값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 두 자리에 넣는다.
 
 ```bash
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
 RD="${TOP}/.claude/quality-gates/<session-id>"
-RV="$(mktemp -d)" || { echo "[quality-gates] 실행 임시 폴더(RV)를 만들지 못했다 — 리뷰어를 부르지 않고 멈춘다" >&2; exit 1; }
+RV="$(mktemp -d "${TMPDIR:-/tmp}/qg-run.XXXXXX")" || { echo "[quality-gates] 실행 임시 폴더(RV)를 만들지 못했다 — 리뷰어를 부르지 않고 멈춘다" >&2; exit 1; }
+printf '%s\n' "$RV" > "$RD/run-tmp.txt" || { rm -rf -- "$RV"; echo "[quality-gates] 실행 임시 폴더 경로를 세션 폴더에 적지 못했다 — 리뷰어를 부르지 않고 멈춘다" >&2; exit 1; }
 { cat <<'QG_INTENT_LINE_<8 hex>'
 <P3 에서 찍은 intent: 줄 — 한 줄, 글자 그대로>
 QG_INTENT_LINE_<8 hex>
@@ -1401,6 +1403,16 @@ Print the verdict line (the last line of `$RD/verdict.out`) on its own line, and
 
 Then run D8 of `references/differential-test.md` (drop the run's memo) when ② made one — the record above
 reads the session-folder copies, not the memo.
+
+**실행 임시 폴더 지우기.** Step 3 이 만든 실행 임시 폴더(세션 폴더의 `run-tmp.txt`)가 있으면 실행이 어느 경로로 끝나든 —
+최종 판정 · 합성기 rc 같은 중간 멈춤 — 마지막에 이 펜스를 돈다. 최종 판정이면 D8 바로 뒤, 게시 앞이다. RV 를 만들기 전에 끝난
+실행(trivia · scope-empty)은 기록이 없어 아무 일 없이 끝난다. 기록의 마지막 이름이 `qg-run.` 으로 시작하는 폴더만 지운다:
+
+```bash
+TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
+RD="${TOP}/.claude/quality-gates/<session-id>"
+if [ -f "$RD/run-tmp.txt" ]; then RVP="$(head -n 1 "$RD/run-tmp.txt")"; case "${RVP##*/}" in qg-run.?*) if [ -d "$RVP" ] && [ ! -L "$RVP" ]; then rm -rf -- "$RVP" && echo "run-tmp: removed"; fi ;; *) echo "[quality-gates] 실행 임시 폴더 기록이 qg-run. 폴더를 가리키지 않아 지우지 않았다 — ${RVP}" >&2 ;; esac; rm -f "$RD/run-tmp.txt"; fi
+```
 
 **리뷰 트리 지우기 (범위 모드).** P2b 가 만든 리뷰 트리(세션 폴더의 `review-tree.txt`)가 있으면 실행이 어느 경로로 끝나든 —
 최종 판정 · 합성기 rc 같은 중간 멈춤 — 마지막에 이 펜스를 돈다. 최종 판정이면 D8 바로 뒤, 게시 앞이다.

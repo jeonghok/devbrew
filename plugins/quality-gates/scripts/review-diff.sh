@@ -218,7 +218,7 @@ if [ "${#GLOBS[@]}" -gt 0 ]; then PS=("${GLOBS[@]}"); else PS=(.); fi
 # --dir 가 리포 밖이면(DIR_REL 없음) 아무것도 건너뛰지 않는다 — self_state: 0, stderr 에 이유 한 줄.
 # 출처:
 #   이름      references/state-file-format.md 「같은 폴더의 다른 파일」 + result.md,
-#             SKILL.md 의 $RD/ 쓰기(range-scope.txt · review-tree.txt), 이 스크립트의 review-i<N>.*,
+#             SKILL.md 의 $RD/ 쓰기(range-scope.txt · review-tree.txt · run-tmp.txt), 이 스크립트의 review-i<N>.*,
 #             임시 이름(setup-qg.sh result.md.tmp.<pid> · e2e-state.sh <지문>.tmp · resolve-range.sh
 #             .resolve-range.XXXXXX · 이 스크립트가 끊겨 남긴 .review-diff.XXXXXX/ 안의 임시 이름)
 #   하위 폴더 qg-worktree.sh 의 <리포 최상위>/.claude/worktrees/qg-(base|head)-<sid 앞 8자> —
@@ -229,7 +229,7 @@ if [ "${#GLOBS[@]}" -gt 0 ]; then PS=("${GLOBS[@]}"); else PS=(.); fi
 #             다른 레포)는 중첩 레포로 크게 알린다.
 #   테스트    test_review_diff.sh 가 state-file-format.md 의 목록과 SKILL.md P2 의 지우기 목록 전부를 이 문법이 받는지 잰다.
 QG_NAMES='result\.md|intent\.md|differential\.yaml|differential-not-counted\.md|verdict\.out'
-QG_NAMES="$QG_NAMES"'|topic-scope\.txt|range-scope\.txt|review-tree\.txt'
+QG_NAMES="$QG_NAMES"'|topic-scope\.txt|range-scope\.txt|review-tree\.txt|run-tmp\.txt'
 QG_NAMES="$QG_NAMES"'|comment-head\.md|comment\.md|publish\.out|publish\.err|publish-at\.txt'
 QG_NAMES="$QG_NAMES"'|findings-pre-merge\.yaml'
 QG_NAMES="$QG_NAMES"'|suite-lock-path\.txt|suite-overlap\.txt'

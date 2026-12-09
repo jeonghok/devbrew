@@ -44,7 +44,7 @@ fresh() {
   printf '# 설계\n\n입력을 매개변수로 넘긴다.\n' > "$RDIR/intent.md"
   printf 'src/a.py\nsrc/b.py\n' > "$RDIR/review-i1.names"
   local out
-  out="$(run_fence 'RV="$(mktemp -d)"' rv --sub '<8 hex>' 0a1b2c3d \
+  out="$(run_fence 'RV="$(mktemp -d "${TMPDIR:-/tmp}/qg-run.XXXXXX")"' rv --sub '<8 hex>' 0a1b2c3d \
     --sub '<P3 에서 찍은 intent: 줄 — 한 줄, 글자 그대로>' 'intent: spec docs/x.md — 설계')"
   RVD="$(printf '%s\n' "$out" | sed -n 's/^RV: //p' | tail -1)"
   [ -n "$RVD" ] && [ -d "$RVD" ] || { no "$1: RV 펜스가 RV 를 만들지 못했다"; printf '%s\n' "$out" | sed 's/^/      /'; RVD="$T/$1-no-rv"; mkdir -p "$RVD"; }
