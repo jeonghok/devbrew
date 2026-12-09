@@ -22,7 +22,7 @@
 - 과제 구현 · 리뷰는 고친 파일과 그 파일을 덮는 테스트만 돌린다. 전체 스위트는 Task 5 에서 컨트롤러가 공유 스위트 잠금 아래 한 번 돈다.
 - 사용자가 `PYTHONPYCACHEPREFIX` 를 비어 있지 않은 값으로 정했으면 덮지 않는다(설계 §1.3).
 - 커밋 설명은 한국어, `type(scope)` 은 영어. 구현 커밋마다 트레일러 `Spec: docs/superpowers/specs/2026-12-09-tmp-cleanup-leaks-design.md`.
-- 판: quality-gates 19.2.1 → 19.2.2 · spec-distill 12.9.1 → 12.9.2(patch). 머지 직전 `origin/main` 의 판을 `git diff` 로 견주고 그 위의 다음 번호를 쓴다.
+- 판: 머지 직전 `origin/main` 의 판을 `git diff` 로 견주고 그 위의 다음 patch 번호를 쓴다(이번 머지에서는 quality-gates 19.3.4 · spec-distill 12.11.4).
 
 ## Review Focus
 
@@ -35,6 +35,8 @@
 ---
 
 ### Task 1: codex 리뷰어 두 스크립트가 작업 폴더를 지운다
+
+> #437 이 채움 — 이 브랜치에서는 건너뛰고 main 의 구현을 따른다.
 
 **Files:**
 - Modify: `plugins/quality-gates/scripts/run_codex_reviewer.sh:148` (trap) · `:167` (mktemp)
@@ -172,6 +174,8 @@ git commit -m "fix(spec-distill): 스위트 대조의 바이트코드 캐시를 
 ---
 
 ### Task 4: 임시 폴더를 남기는 테스트를 찾아 고친다 · 변이 지침
+
+> #437 이 채움 — 이 브랜치에서는 건너뛰고 main 의 구현을 따른다.
 
 **Files:**
 - Modify: `shared/tests/fixtures/docreview/cases.sh:27,71,93,273,289,313,339,350` 근처 — 만든 폴더를 지운다
