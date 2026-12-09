@@ -7,6 +7,9 @@
   set-root <경로> [--on <서버>]
       뿌리를 절대경로로 바꿔 쓰고, 폴더가 없으면 만든다(`--on` 이면 그 서버에서 `mkdir -p`).
       쓴 명령을 stdout 한 줄로 낸다.
+  repo-path <레포 이름> [--origin <url>] [--on <서버>]
+      `<뿌리>/<레포 이름>` 을 stdout 에 낸다. 폴더가 없으면 경로만 낸다(받아 올 자리).
+      폴더가 있고 --origin 이 그 폴더의 origin 과 다르면 폴더를 건드리지 않고 rc 3.
 
 `--on <서버>` 는 herdr-core 의 `hc exec --on <서버>` 로 그 서버에서 같은 일을 한다. `hc` 가 없으면 rc 4.
 
@@ -125,6 +128,61 @@ def cmd_set_root(args: argparse.Namespace) -> int:
     return OK
 
 
+def _dir_exists(on: Optional[str], path: str) -> Tuple[int, bool, str]:
+    """(rc, 있는가, 사유). 서버면 `test -d` — 1 은 «없음», 그 밖의 비영은 확인 실패."""
+    if on is None:
+        return OK, os.path.isdir(path), ""
+    rc, _, err = hc_exec(on, ["test", "-d", path])
+    if rc == 0:
+        return OK, True, ""
+    if rc == 1 and not err.strip():
+        return OK, False, ""
+    return FAILED, False, err.strip() or "rc {}".format(rc)
+
+
+def _origin_of(on: Optional[str], path: str) -> Tuple[int, Optional[str], str]:
+    """(rc, origin, 사유). origin 이 없거나 레포가 아니면 rc 1 — 읽다 실패한 것(4)과 가른다."""
+    rc, out, err = _git_on(on, ["-C", path, "remote", "get-url", "origin"])
+    if rc == 0:
+        return OK, out.strip(), ""
+    # `No such remote`(2) · `not a git repository`(128) 는 «origin 이 없다» 는 답이다.
+    if rc in (2, 128):
+        return NONE, None, err.strip()
+    return FAILED, None, err.strip() or "rc {}".format(rc)
+
+
+def cmd_repo_path(args: argparse.Namespace) -> int:
+    name = args.name
+    if not name.strip() or name in (".", "..") or "/" in name:
+        print("레포 이름은 폴더 하나의 이름이어야 한다: {!r}".format(name), file=sys.stderr)
+        return USAGE
+    on = args.on
+    rc, root, why = get_root(on)
+    if rc != OK:
+        print("{}: {}".format("뿌리 기록 없음" if rc == NONE else "뿌리를 읽지 못했다", why), file=sys.stderr)
+        return rc
+    path = root.rstrip("/") + "/" + name
+    rc, exists, why = _dir_exists(on, path)
+    if rc != OK:
+        print("폴더를 확인하지 못했다: {}".format(why), file=sys.stderr)
+        return rc
+    if exists and args.origin is not None:
+        rc, current, why = _origin_of(on, path)
+        if rc == FAILED:
+            print("origin 을 읽지 못했다: {}".format(why), file=sys.stderr)
+            return FAILED
+        if rc == NONE or current != args.origin.strip():
+            print(
+                "{} 에 이미 다른 폴더가 있다 — 건드리지 않았다.\n  있는 origin: {}\n  원한 origin: {}".format(
+                    path, current if current is not None else "(없음)", args.origin
+                ),
+                file=sys.stderr,
+            )
+            return REFUSED
+    print(path)
+    return OK
+
+
 def server_name(value: str) -> str:
     """`--on` 값. 빈 값 · 공백뿐인 값은 사용법 오류(rc 2) — 비어 있으면 이 기계로 새어 들어간다."""
     if not value.strip():
@@ -144,6 +202,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("path")
     p.add_argument("--on", type=server_name, default=None, help="서버 이름(hc exec --on)")
     p.set_defaults(func=cmd_set_root)
+
+    p = sub.add_parser("repo-path", help="뿌리 아래 레포 자리를 낸다")
+    p.add_argument("name", help="레포 이름(폴더 하나)")
+    p.add_argument("--origin", default=None, help="있는 폴더의 origin 이 이 주소여야 한다")
+    p.add_argument("--on", type=server_name, default=None, help="서버 이름(hc exec --on)")
+    p.set_defaults(func=cmd_repo_path)
     return ap
 
 

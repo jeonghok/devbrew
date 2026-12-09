@@ -235,5 +235,142 @@ class RootTests(IsolatedGit):
         self.assertEqual(rc, 2)
 
 
+class RepoPathTests(IsolatedGit):
+    def make_repo(self, path, origin):
+        """path 에 git 레포를 만들고 origin 을 건다(origin 이 None 이면 걸지 않는다)."""
+        rc, _ = self._git(self.gitconfig, "init", "-q", str(path))
+        self.assertEqual(rc, 0)
+        (Path(path) / "keep.txt").write_text("x", encoding="utf-8")
+        if origin is not None:
+            rc, _ = self._git(self.gitconfig, "-C", str(path), "remote", "add", "origin", origin)
+            self.assertEqual(rc, 0)
+
+    def snapshot(self, folder):
+        """폴더 안 모든 항목의 (상대경로, mtime_ns, 크기) — 건드렸는지 가리는 데 쓴다."""
+        seen = []
+        for dirpath, dirnames, filenames in os.walk(str(folder)):
+            for name in sorted(dirnames + filenames):
+                full = os.path.join(dirpath, name)
+                st = os.stat(full)
+                seen.append((os.path.relpath(full, str(folder)), st.st_mtime_ns, st.st_size))
+        st = os.stat(str(folder))
+        seen.append((".", st.st_mtime_ns, 0))
+        return sorted(seen)
+
+    def test_repo_path_joins_root(self):
+        root = self.t / "ws"
+        self.git_global("devbrew.workspaceRoot", str(root))
+        rc, out, _ = self.cli("repo-path", "devbrew")
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.strip(), str(root / "devbrew"))
+        self.assertFalse(root.exists())
+        self.assertFalse((root / "devbrew").exists())
+
+    def test_repo_path_same_origin_ok(self):
+        root = self.t / "ws"
+        self.git_global("devbrew.workspaceRoot", str(root))
+        self.make_repo(root / "devbrew", "https://example.com/u.git")
+        rc, out, _ = self.cli("repo-path", "devbrew", "--origin", "https://example.com/u.git")
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.strip(), str(root / "devbrew"))
+
+    def test_repo_path_existing_folder_without_origin_arg_is_ok(self):
+        root = self.t / "ws"
+        self.git_global("devbrew.workspaceRoot", str(root))
+        (root / "devbrew").mkdir(parents=True)
+        rc, out, _ = self.cli("repo-path", "devbrew")
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.strip(), str(root / "devbrew"))
+
+    def test_repo_path_other_origin_refused_untouched(self):
+        root = self.t / "ws"
+        self.git_global("devbrew.workspaceRoot", str(root))
+        self.make_repo(root / "devbrew", "https://example.com/a.git")
+        before = self.snapshot(root / "devbrew")
+        rc, out, err = self.cli("repo-path", "devbrew", "--origin", "https://example.com/b.git")
+        self.assertEqual(rc, 3)
+        self.assertEqual(out.strip(), "")
+        self.assertIn("https://example.com/a.git", err)
+        self.assertIn("https://example.com/b.git", err)
+        self.assertEqual(self.snapshot(root / "devbrew"), before)
+
+    def test_repo_path_folder_without_origin_is_refused_untouched(self):
+        root = self.t / "ws"
+        self.git_global("devbrew.workspaceRoot", str(root))
+        (root / "plain").mkdir(parents=True)
+        (root / "plain" / "f.txt").write_text("x", encoding="utf-8")
+        self.make_repo(root / "norigin", None)
+        for name in ("plain", "norigin"):
+            before = self.snapshot(root / name)
+            rc, out, err = self.cli("repo-path", name, "--origin", "https://example.com/b.git")
+            self.assertEqual(rc, 3, name)
+            self.assertEqual(out.strip(), "", name)
+            self.assertIn("https://example.com/b.git", err, name)
+            self.assertEqual(self.snapshot(root / name), before, name)
+
+    def test_repo_path_missing_folder_with_origin_arg_is_path_only(self):
+        root = self.t / "ws"
+        self.git_global("devbrew.workspaceRoot", str(root))
+        rc, out, _ = self.cli("repo-path", "devbrew", "--origin", "https://example.com/u.git")
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.strip(), str(root / "devbrew"))
+        self.assertFalse((root / "devbrew").exists())
+
+    def test_repo_path_without_root_is_rc1(self):
+        rc, out, _ = self.cli("repo-path", "devbrew")
+        self.assertEqual(rc, 1)
+        self.assertEqual(out.strip(), "")
+
+    def test_repo_path_rejects_slash_and_dotdot(self):
+        root = self.t / "ws"
+        self.git_global("devbrew.workspaceRoot", str(root))
+        for bad in ("a/b", "..", "", "  ", ".", "../x", "/abs"):
+            rc, out, _ = self.cli("repo-path", bad)
+            self.assertEqual(rc, 2, repr(bad))
+            self.assertEqual(out.strip(), "", repr(bad))
+
+    def test_repo_path_on_server(self):
+        server_root = self.t / "srv"
+        self.git_global("devbrew.workspaceRoot", str(self.t / "local-ws"))
+        self.server_set("devbrew.workspaceRoot", str(server_root))
+        # 폴더 없음 — 서버 뿌리 + 이름만 낸다
+        rc, out, _ = self.cli("repo-path", "devbrew", "--on", "box")
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.strip(), str(server_root / "devbrew"))
+        self.assertFalse((server_root / "devbrew").exists())
+        # 폴더 있음, 서버 쪽 origin 이 같다
+        self.make_repo(server_root / "devbrew", "https://example.com/u.git")
+        rc, out, _ = self.cli("repo-path", "devbrew", "--on", "box", "--origin", "https://example.com/u.git")
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.strip(), str(server_root / "devbrew"))
+        # 다르면 거부, 건드리지 않는다
+        before = self.snapshot(server_root / "devbrew")
+        rc, out, err = self.cli("repo-path", "devbrew", "--on", "box", "--origin", "https://example.com/other.git")
+        self.assertEqual(rc, 3)
+        self.assertEqual(out.strip(), "")
+        self.assertIn("https://example.com/u.git", err)
+        self.assertIn("https://example.com/other.git", err)
+        self.assertEqual(self.snapshot(server_root / "devbrew"), before)
+
+    def test_repo_path_on_server_without_root_is_rc1(self):
+        self.git_global("devbrew.workspaceRoot", str(self.t / "local-ws"))
+        self.server_gitconfig.write_text("", encoding="utf-8")
+        rc, out, _ = self.cli("repo-path", "devbrew", "--on", "box")
+        self.assertEqual(rc, 1)
+        self.assertEqual(out.strip(), "")
+
+    def test_repo_path_on_server_without_hc_is_rc4(self):
+        rc, out, err = self.cli("repo-path", "devbrew", "--on", "box", env_extra={"PATH": SAFE_PATH})
+        self.assertEqual(rc, 4)
+        self.assertEqual(out.strip(), "")
+        self.assertIn("hc", err)
+
+    def test_repo_path_empty_on_is_usage_error(self):
+        self.git_global("devbrew.workspaceRoot", str(self.t / "ws"))
+        rc, out, _ = self.cli("repo-path", "devbrew", "--on", " ")
+        self.assertEqual(rc, 2)
+        self.assertEqual(out.strip(), "")
+
+
 if __name__ == "__main__":
     unittest.main()
