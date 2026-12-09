@@ -726,13 +726,16 @@ case_probe_keeps_env_prefix_modules() {
   done
   mktree || { rmrepo; return; }
   # venv 를 만드는 pip 가 TMPDIR 에 cacert.pem 을 남긴다 — 픽스처 폴더 안으로 보내 rmrepo 가 함께 지우게 한다(#392).
-  TMPDIR="$REPO" python3 -m venv "$TREE/.venv" >/dev/null 2>&1 || { no "probe_keeps_env_prefix: 픽스처 venv 실패"; rmrepo; return; }
+  TMPDIR="$REPO" PYTHONPYCACHEPREFIX="$REPO/pyc" python3 -m venv "$TREE/.venv" >/dev/null 2>&1 || { no "probe_keeps_env_prefix: 픽스처 venv 실패"; rmrepo; return; }
   local sp; sp=$("$TREE/.venv/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
   printf 'with open("%s/counter", "a", encoding="utf-8") as fh:\n    fh.write("x\\n")\n' "$REPO" > "$sp/env_counter.py"
   assign tests/test_env_a.py tests/test_env_b.py
   assert_eq "$(arow tests/test_env_a.py)" "unittest	file" "probe_keeps_env_prefix: 첫 파일은 unittest 가 맡는다"
   assert_eq "$(arow tests/test_env_b.py)" "unittest	file" "probe_keeps_env_prefix: 둘째 파일도 맡는다"
   assert_eq "$(wc -l < "$REPO/counter" 2>/dev/null | tr -d ' ')" "1" "probe_keeps_env_prefix: .venv 안 모듈은 한 번만 실행된다"
+  local c="$HOME/Library/Caches/com.apple.python" real; real=$(cd "$TREE" && pwd -P)
+  [ ! -e "$c$TREE" ] && [ ! -e "$c$real" ] && ok "probe_keeps_env_prefix: 픽스처 venv 가 시스템 Python 기본 캐시에 트리 경로를 남기지 않는다" \
+    || no "probe_keeps_env_prefix: 픽스처 venv 가 기본 캐시에 트리 경로를 남겼다 ($c$real)"
   rmrepo
 }
 
