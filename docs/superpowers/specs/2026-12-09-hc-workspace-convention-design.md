@@ -95,7 +95,8 @@ next_phase: superpowers:writing-plans
 
 - `root`: `git config --global --get devbrew.workspaceRoot` 를 읽어 절대경로를 낸다. 없으면 「기록 없음」 rc.
 - `set-root <경로>`: 절대경로로 바꿔 `git config --global devbrew.workspaceRoot <경로>` 만 쓴다. 다른 키는 건드리지 않는다. 폴더가 없으면 만든다.
-- 묻는 때: 뿌리가 필요한 skill(지휘자의 원격 띄우기 · 목록을 부르는 쪽)이 「기록 없음」을 받았을 때만 사용자에게 묻는다(C3). 답을 받으면 devbrew 가 `set-root` 로 쓰고, 돌린 명령을 알린다(설계 대화 결정).
+- 묻는 때: 뿌리 없이는 할 수 없는 일 — 지휘자의 원격 띄우기(그 서버의 뿌리 · §4)와 이 Mac 이행(§9) — 이 「기록 없음」을 받았을 때만 사용자에게 묻는다(C3). 답을 받으면 devbrew 가 `set-root` 로 쓰고, 돌린 명령을 알린다(설계 대화 결정).
+- 목록(§6)은 뿌리가 없어도 묻지 않는다 — 지금 레포와 `--repo` 로 준 것만 보이고 「뿌리 기록 없음」을 함께 낸다. 목록을 읽는 쪽(skill · E1 · #393)이 묻는 자리가 되지 않게 하려는 것이다. (모델 판단 — 리뷰 1라운드)
 - 에이전트만 도는 담당자 세션은 뿌리를 묻지 않는다 — 뿌리는 띄우는 쪽(리더)이 먼저 정한다.
 - 이 Mac 의 값은 `~/workspace`(D14).
 
@@ -117,7 +118,7 @@ next_phase: superpowers:writing-plans
   - 그 레포의 공용 git config(모든 worktree 가 함께 보는 `.git/config` — `extensions.worktreeConfig` 는 켜지 않는다)에 `devbrew.worktree.<키>.session` · `.epic` · `.purpose` · `.created` 를 쓴다.
   - `<키>` 는 worktree 하나를 가리키는 값이다. 기본은 git 이 그 worktree 에 붙인 관리 이름(`.git/worktrees/<이름>`)이다. 구현자가 재 보고 맞지 않으면 바꾸고 이유를 적는다.
   - 자리(경로)는 적지 않는다. 목록이 `git worktree list` 와 키로 잇는다.
-  - 쓰기마다 git 이 설정 파일을 잠그므로 여러 세션이 함께 써도 줄이 사라지지 않는다(K7).
+  - git 은 쓰기마다 설정 파일을 잠그므로 줄이 덮여 사라지지는 않는다(K7). 다만 잠금이 잡혀 있으면 기다리지 않고 바로 실패한다(2026-12-10 실측: 잠금 파일이 있으면 rc 255 · 20개를 함께 쓰면 18개만 남음). 그래서 `own` · `disown` 은 잠금 실패에만 짧게 몇 번 다시 시도하고, 그래도 실패하면 아래처럼 경고한다.
   - 실패하면 경고 한 줄을 내고 rc 로 알리되, 부른 쪽은 하던 일을 막지 않는다.
 - `session` 칸은 부르는 쪽이 누구든 Claude 세션 id(`CLAUDE_CODE_SESSION_ID` — 레포의 `state_path.py session-id` 가 읽는 값)다. 지휘자가 하위 agent 의 worktree 를 적을 때는 리더의 세션 id 를 쓰고 agent 쪽은 purpose 에 적는다. 하류(E1 · #393)가 같은 id 로 짝짓게 하려는 것이다. (모델 판단 — 빌더 점검 7)
 - `disown --worktree <경로>`: 그 worktree 의 주인 키를 지운다. worktree 를 스스로 지우는 devbrew 자리는 지운 직후 부른다 — `qg-worktree.sh remove`, 지휘자의 에픽 worktree 거두기(`conductor_ledger.py cleanup` · 원격 `## 적기와 거두기`). 실행마다 일회용 트리를 만드는 qg 가 키를 남기면 `.git/config` 에 쌓이기 때문이다. 새 정리 장치가 아니라 지우는 자리에 붙는 한 줄이다(C7). 그 밖의 거두기는 #393(§8). (모델 판단 — 빌더 점검 2)
@@ -156,6 +157,7 @@ worktree · 작업 자리를 만드는 devbrew 의 자리마다(C1) 만든 직�
 - quality-gates: `qg-worktree.sh` 가 일회용 트리를 만든 뒤(purpose 는 그 접두).
 - intent-sync: 진입 worktree(`EnterWorktree`)를 만들고 브랜치 이름을 바꾼 뒤.
 - 그 밖에 worktree 를 만드는 자리를 구현 때 `git worktree add` · `EnterWorktree` 로 다시 훑어 빠뜨리지 않는다.
+- 지우는 자리도 함께 훑는다(`git worktree remove`). `own` 을 둔 코드가 그 worktree 를 스스로 지우면 지운 직후 `disown` 을 둔다 — 예: 스위트 대조(`merge_check.py`)는 사본 worktree 를 만들고 지운다. 훑은 결과(만드는 자리 · 지우는 자리 짝)를 계획에 적는다.
 - 덮지 못하는 것: devbrew 밖에서 만든 worktree, 하니스가 만들었으나 결과를 받지 못한 `agent-*`. 목록에 「주인 모름」으로 보인다(K3 의 몫을 밝힘).
 
 ### §8 #393 과의 이음매
@@ -170,6 +172,9 @@ worktree · 작업 자리를 만드는 devbrew 의 자리마다(C1) 만든 직�
 ### §9 이 Mac 이행 (한 번 하는 손일)
 
 머지 뒤, 옛 clone(`~/Downloads/devbrew`)에서 도는 세션이 끝난 뒤 사용자 확인을 받고 한다.
+
+- 돌리는 자리: 옛 clone 도 새 clone 도 작업 폴더로 쓰지 않는 자리 — 사용자의 터미널, 또는 홈 같은 다른 폴더에서 연 세션. 옛 clone 의 세션은 3번을 통과하지 못하고, 새 clone 의 세션은 4번을 막는다.
+- 순서: 4번을 마칠 때까지 새 clone(`~/workspace/devbrew`)에서 세션을 열지 않는다 — 먼저 열면 새 경로 키에 메모리 폴더가 생겨 4번이 멈춘다.
 
 1. `set-root ~/workspace`.
 2. devbrew 를 `~/workspace/devbrew` 로 받는다(`repo-path` 가 낸 자리).
@@ -192,16 +197,20 @@ worktree · 작업 자리를 만드는 devbrew 의 자리마다(C1) 만든 직�
 
 **찾은 곳**: 레포(`git grep` — `worktree add` · `hc run` · `git config` · `shared/`), brief §4 의 1차 자료(Claude Code worktree · 메모리 · 설정 문서, git-worktree 문서, ghq, worktrunk), 이 Mac 의 `gh` 2.88.1 · git 설정 키.
 
-| 후보 | 맞는 곳 | 안 맞는 곳 | 쓰는 꼴 |
-|---|---|---|---|
-| `git worktree list --porcelain` (플랫폼) | 자리 · 중첩 · 잠김 · 사라짐의 진실 | 주인이 없다 | 그대로 들이기 |
-| git config (플랫폼) | 뿌리 · 주인을 새 파일 없이 · 쓰기 잠금 | 뿌리 폴더 표준 키는 없다 | 그대로 들이기 |
-| `hc ls --json --all` (이미 씀 — RC36) | 세션의 작업 폴더 · live | hc 없는 기계 | 그대로 들이기, 없으면 「알 수 없음」 |
-| `gh repo clone` / `git clone` | 받아 오기 | 뿌리 키가 없다 | 그대로 들이기 |
-| `conductor_ledger.py` `## 자원` (레포) | 지휘자의 일회용 귀속 | 로드맵 단위라 qg 가 못 씀 | 그대로 둔다(겹쳐 쓰지 않음) |
-| `roadmap_status.py --json` (레포 — RC40) | JSON 출력 꼴의 선례 | 일이 다르다 | 방식만 빌리기 |
-| worktrunk «worktrunk» | 도구 상태를 git config 에 두는 선례 | 레포 하나 단위 · 주인 칸 확인 못 함 · 사용자 기계에 새 의존 | 방식만 빌리기 |
-| ghq «ghq» | 뿌리 키 · 훑어서 내는 목록 | 사용자가 쓰지도 고려하지도 않기로 함(S27) | 쓰지 않음 |
+| 후보 | 맞는 곳 | 안 맞는 곳 | 목표 · AC 에 비춘 판정 | 쓰는 꼴 |
+|---|---|---|---|---|
+| `git worktree list --porcelain` (플랫폼) | 자리 · 중첩 · 잠김 · 사라짐의 진실 | 주인이 없다 | 목표 3 · AC6 · AC7 의 자리 칸에 맞음, 주인 칸(목표 2)은 못 채움 | 그대로 들이기 |
+| git config (플랫폼) | 뿌리 · 주인을 새 파일 없이 · 쓰기 잠금 | 뿌리 폴더 표준 키는 없다 · 잠금 실패는 바로 실패(§5) | 목표 1 · 2 · AC1 · AC2 · AC4 에 맞음 | 그대로 들이기 |
+| `hc ls --json --all` (이미 씀 — RC36) | 세션의 작업 폴더 · live | hc 없는 기계 | AC7a 의 한 원천으로 맞음, 혼자서는 모자람 | 그대로 들이기, 없으면 「알 수 없음」 |
+| `gh repo clone` / `git clone` | 받아 오기 | 뿌리 키가 없다 | AC15 · AC19 의 받기에 맞음 | 그대로 들이기 |
+| `conductor_ledger.py` `## 자원` (레포) | 지휘자의 일회용 귀속 | 로드맵 단위라 qg 가 못 씀 | 목표 2 를 qg · intent-sync 까지(AC12 · AC13) 덮지 못함 | 그대로 둔다(겹쳐 쓰지 않음) |
+| `roadmap_status.py --json` (레포 — RC40) | JSON 출력 꼴의 선례 | 일이 다르다 | AC9 의 출력 꼴 선례로만 맞음 | 방식만 빌리기 |
+| worktrunk «worktrunk» | 도구 상태를 git config 에 두는 선례 | 레포 하나 단위 · 주인 칸 확인 못 함 · 사용자 기계에 새 의존 | 목표 3(여러 레포 목록) · 목표 2(주인)를 못 채움 | 방식만 빌리기 |
+| ghq «ghq» | 뿌리 키 · 훑어서 내는 목록 | 사용자가 쓰지도 고려하지도 않기로 함(S27) | 목표 1 에 꼴은 맞으나 사용자가 뺌 | 쓰지 않음 |
+
+**바깥 후보의 정보 여섯 칸**(공식인가 · 쓰임 · 유지 · 안정 단계 · 실행하고 닿는 것과 보안 · 라이선스)
+- worktrunk · ghq: 해당 없음 — 둘 다 설치하지 않고 코드도 들이지 않는다(worktrunk 는 git config 에 상태를 두는 방식만 빌리고, ghq 는 쓰지 않는다). 사용자 기계에서 실행되는 것이 없어 보안 · 라이선스 의무가 생기지 않는다. 확인한 사실은 brief §4 의 두 항목(1차 자료 · 확인 2026-12-09)뿐이고, 나머지 칸은 확인하지 않았다.
+- git · `gh` · `hc`: 이미 이 Mac 에서 쓰는 도구라 새로 들이는 것이 없다(`gh` 2.88.1 · brief §4).
 
 **직접 만드는 것**: `shared/workspace/workspace.py` — 위 원천을 「뿌리 아래 레포 × worktree × 상태 × 주인」 하나로 엮는 일은 어느 후보도 하지 않는다(빈 곳).
 
@@ -257,10 +266,31 @@ worktree · 작업 자리를 만드는 devbrew 의 자리마다(C1) 만든 직�
 - 목록이 느릴 때 나누는 꼴.
 - 다른 서버에 뿌리 키를 쓰는 명령의 꼴(`hc exec` 위).
 
+## 바꿀 파일
+
+- 새로 만든다
+  - `shared/workspace/workspace.py` — 모듈(§2–§6)
+  - `shared/workspace/` 아래 약속 문서 하나(§1 — 이름은 구현자)
+  - 모듈 시험(자리는 `docs/testing.md` 를 따른다)
+- 심볼릭 링크로 싣는다
+  - `plugins/spec-distill/scripts/workspace.py` · `plugins/quality-gates/scripts/workspace.py`
+- 고친다
+  - `plugins/spec-distill/references/conducting-step-3.md` — 에픽 worktree · agent 결과에 `own`(§7) · 약속 문서 링크
+  - `plugins/spec-distill/references/conductor-remote.md` — 원격 자리 · 받아 오기 · 같은 경로 유도 지움(§4) · 거두기 뒤 `disown`(§5)
+  - `plugins/spec-distill/scripts/conductor_ledger.py` — `cleanup` 이 지운 뒤 `disown`(§5)
+  - `plugins/quality-gates/scripts/qg-worktree.sh` — 만든 뒤 `own` · `remove` 뒤 `disown`(§5 · §7)
+  - `plugins/spec-distill/skills/intent-sync/SKILL.md` — 진입 worktree 뒤 `own`(§7)
+  - `plugins/spec-distill/scripts/merge_check.py` 등 §7 의 다시 훑기로 찾은 자리
+  - `plugins/spec-distill/tests/test_conductor_dispatch_reference.sh` — 바뀐 원격 문구의 핀(AC16)
+  - `plugins/spec-distill/.claude-plugin/plugin.json` · `plugins/quality-gates/.claude-plugin/plugin.json` · 두 플러그인의 `CHANGELOG.md` — 판 올림(AC20)
+- 조건부: #393 이 머지돼 있으면 그 정리 코드(§8)
+
 ## 미룸
 
 | 항목 | 이유 | 받는 곳 |
 |---|---|---|
+
+지금은 없음 — 미룬 것이 아직 없다. §8 의 #393 정리 과제는 구현할 때 #393 이 머지돼 있지 않으면 이 표에 올리고 받는 곳을 #393 으로 적는다(AC18).
 
 ## 번호 대조
 
@@ -396,3 +426,19 @@ worktree · 작업 자리를 만드는 devbrew 의 자리마다(C1) 만든 직�
 - 범위 — 「3번 이 맥에서만 메모리 옮기면 돼 / 2번은 이미 저기 머지 될거니까 우리가 해야할거고 / 1번 이거로 누락되는거들 다 해결되는거 맞아? 원래 우리 목표를 잊은거 아냐?」 → 목표 넷(뿌리 · 배치, 주인 기록, 목록, 메모리 옮기기) — 「그래」
 - 길 A + 목록에 상태 — 「그래 그리고 상태도 넣는게 좋지 않나?」 · 상태 칸 — 「맞아」
 - 빌더 점검 뒤: 이미 쓰는 도구 그대로 — 「2번은 그렇게 가고」 · 목록을 아는 자리는 skill 안에서만(전역 CLAUDE.md 줄 두지 않음) — 「사용자 전역 CLAUDE.md 에 한 줄 은 어떻게 쓰고 뭐라고 쓸건데, 그리고 전역에 할 필요 있을까도 싶고」 → 「그래」
+
+### Deferred to plan
+
+| # | 항목 |
+|---|---|
+| 720d5a56#r1.1 | 참고(data_flow) #5-만든-주체-기록 — 주인 기록을 worktree 의 git 관리 이름에 묶었는데 쓸 때 실제와 대조하지 않는다. 다른 도구가 지운 worktree 의 이름을 나중 worktree 가 다시 받으면 옛 주인이 새 worktree 에 붙는다. — 고치면: `own` 은 쓰기 전에 그 키의 하위 칸을 통째로 지우고 새로 쓴다. `list` 는 `.created` 가 그 worktree 의 관리 폴더가 생긴 때보다 이르면 주인 칸을 「주인 기록이 이 worktree 보다 오래됨」(주인 모름의 한 갈래)으로 낸다. AC4 · AC7 에 한 줄씩 더한다. |
+| 0b618227#r1.1 | 참고(testing) #acceptance-criteria — 원격 문구를 바꾸면 깨지는 시험 핀의 범위가 수용 기준보다 넓다. 수용 기준은 「같은 경로」 두 문구의 핀만 지우라고 하는데, 같은 시험이 §4 가 바꾸는 「레포를 받아 오지 않고」 걸음과 이웃 문구도 글자로 고정하고 있다. |
+| da13f7f5#r2.1 | 참고(ambiguity) #6-목록--상태 — 목록 표가 「기록이 없다」와 「읽지 못했다」를 섞는다. 주인 칸은 git config 읽기 실패도 「주인 모름」으로 내고, 레포 목록을 못 읽거나 뿌리 폴더를 못 열 때의 처리는 「—」로 비어 있다. |
+| 13d43aa5#r2.1 | 참고(ambiguity) #9-이-mac-이행-한-번-하는-손일 — 이행 전 「옛 clone 에서 도는 세션이 끝났는지」를 볼 때, 옛 clone 의 worktree 안에서 도는 세션도 세는지가 정해지지 않았다. 이 설계를 쓰는 세션처럼 worktree 에서 도는 세션도 같은 메모리를 쓴다. |
+| fccf272b#r2.1 | 참고(ambiguity) #acceptance-criteria — 수용 기준은 여러 프로세스가 함께 써도 키가 사라지지 않는다고 단정하지만, 설계는 「짧게 몇 번」 다시 시도한 뒤 실패하면 경고만 낸다고 해 두 문장이 다른 것을 약속한다. |
+| 9e1f84a8#r2.1 | 참고(ambiguity) #4-배치--hc-로-띄우기 — 다른 서버의 레포 자리를 무엇으로 정하는지 절마다 다르게 적혀 있다. §4 는 그 서버의 뿌리 키를 hc exec 로 바로 읽는다고 하고, 상류 · 하류 연계는 원격 띄우기가 이 모듈의 root · repo-path 를 부른다고 한다. 겹친 레포를 거부하는 처리에도 다른 판단처럼 「모델 판단」 표시가 없다. — 고치면: 상류 · 하류 연계의 「원격 띄우기가 `root` · `repo-path` 를 부른다」를 「원격 띄우기는 그 서버의 `devbrew.workspaceRoot` 를 `hc exec --on <서버>` 로 읽고 `/<repo>` 를 붙인다(이 기계의 모듈을 부르지 않는다). 이름이 같은 다른 레포는 원격 지시서의 「같은 레포인지」 확인(브랜치 끝 커밋 대조)이 막는다」로 고친다. §3 의 「지휘자의 원격 띄우기(그 서버의 뿌리 · §4)」도 같은 뜻으로 맞춘다. §4 의 「OQ12 처분 — 드문 경우라 규칙을 더 짜지 않는다」 뒤에 「(모델 판단)」을 단다. |
+
+## 결정 기록
+
+- docreview 계수 — spec-distill-59ec298a/2026-12-09-hc-workspace-convention-desig-a44a7c36266d4539 r1: advice_new=2 · advice_repeat=0 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-12-09-hc-workspace-convention-desig-a44a7c36266d4539 r2: advice_new=4 · advice_repeat=2 · mc_preexisting_new=0
