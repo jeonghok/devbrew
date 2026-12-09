@@ -4,7 +4,7 @@
 
 값은 repo_defaults 의 해결자가 낸다(로드맵 · 레포 설정 · 사용자 설정 · 기본값). 이 모듈은 층을 다시 읽지 않는다.
   python3 model_tier.py tier <등급> [--root DIR]     → stdout `<모델> <강도>` · stderr 값의 출처 · rc 0 | 3(못 읽음) | 2(등급 이름 틀림)
-  python3 model_tier.py codex-profile [--root DIR]   → 있으면 stdout 이름 · rc 0 | 없으면 rc 1(stderr 는 레포 설정 파일을 못 읽은 알림 · 출처 줄만) | 못 읽으면 rc 3
+  python3 model_tier.py codex-profile [--root DIR]   → 있으면 stdout 이름 · rc 0 | 없으면 rc 1(stderr 는 레포 설정 파일을 못 읽은 알림 · 출처 줄만 — 레포 밖이면 출처 줄만) | 못 읽으면 rc 3
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ INTERNAL_ERROR = "내부 오류로 판정하지 못했다(%s: %s) — 이 줄을
 
 sys.path.insert(0, str(Path(__file__).parent))  # bare .parent — 풀지 않는다: 링크로 배포된 자리(플러그인 scripts/)의 형제를 읽는다
 try:
-    from repo_defaults import CODEX_PROFILE_KEY, TIER_NAMES, SettingsError, _say, _say_or_stop, resolve_anywhere  # noqa: E402
+    from repo_defaults import CODEX_PROFILE_KEY, OUTSIDE_LABEL, TIER_NAMES, SettingsError, _say, _say_or_stop, resolve_anywhere  # noqa: E402
 except Exception as _exc:  # 해결자를 싣지 못함도 깨짐(rc 3)이다 — 잡지 않으면 rc 1(값 없음)로 읽힌다. 모듈로 불러 쓸 때는 그대로 올린다
     if __name__ != "__main__":
         raise
@@ -68,9 +68,11 @@ def main(argv=None) -> int:
             value = result["values"][key]
             if value is None and not _stop_lines(result):
                 # 적지 않음(rc 1) — 레포 설정 파일을 읽지 못했다는 알림만 낸다. 러너가 남은 줄을 「레포 설정에서 읽지
-                # 못했을 수 있어」 줄에 싣는다 — 파일을 읽었는데 다른 키가 낸 경고 · 알림을 실으면 그 줄이 거짓이 된다
-                for line in result["repo_unread"]:
-                    _say(line)
+                # 못했을 수 있어」 줄에 싣는다 — 파일을 읽었는데 다른 키가 낸 경고 · 알림을 실으면 그 줄이 거짓이 된다.
+                # 레포 밖이면 놓칠 레포 설정이 없으니 그 알림도 내지 않는다(러너가 조용하다)
+                if result["sources"][key] != OUTSIDE_LABEL:
+                    for line in result["repo_unread"]:
+                        _say(line)
                 _say("값의 출처: %s(%s)" % (result["sources"][key], key))
                 return 1
             if _say_or_stop(result, key):
