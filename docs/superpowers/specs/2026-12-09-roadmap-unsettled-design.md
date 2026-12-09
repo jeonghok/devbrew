@@ -47,7 +47,7 @@ next_phase: superpowers:writing-plans
 
 ## Constraints
 
-- 범위 칸은 `한다 … / 안 한다 …` 꼴만 받는다(`roadmap_write.py` 556–557 · `roadmap_render.py` 353–361 · `team_files.py` 30). 막힘 줄은 「안 한다」 갈래 안의 글이라 이 꼴을 깨지 않는다(D11).
+- 생성기는 범위 칸이 `한다 … / 안 한다 …` 꼴이면 하위 항목 둘(`한다:` · `안 한다:`)로 쓰고, 아니면 한 줄 그대로 쓴다(`roadmap_render.py` `scope_lines`). 다시 표로 읽을 때(`scope_text`)와 옛 로드맵 옮기기(`roadmap_write.py` `migrated_text`)는 하위 항목 꼴을 요구하고, team 형식도 같은 꼴을 읽는다(`team_files.py` 30). 막힘 줄은 「안 한다」 항목 안의 글이라 하위 항목 꼴을 지킨다(D11).
 - 상태 계산은 의존만 보고 단계를 정한다(`roadmap_status.py` 972 · 1045). 막힘 줄만 있는 에픽은 상태 화면에 「준비」로 뜬다. 지휘 걸음 3 의 지침이 이 차이를 메운다(D10 · D12).
 - 병렬 후보 계산(`roadmap_status.py` 1205 `parallel_with`)도 범위 칸을 보지 않는다. 끝 묶음의 「동시에 갈 수 있는 준비 에픽」에 막힌 에픽이 섞여 나올 수 있다 — 걸음 3 이 그 줄을 쓸 때 거른다.
 - 실측 지침은 누가 재는지를 묶지 않는다 — #430 으로 agent 가 셸을 얻어도 그대로 맞게(brief §2 ✎ · RC13).
@@ -174,7 +174,7 @@ next_phase: superpowers:writing-plans
 
 - `plugins/spec-distill/skills/roadmap-draft/SKILL.md` — 1번 자리(AC1–AC3)
 - `plugins/spec-distill/references/conducting-step-3.md` — 2번 자리(AC4 · AC4b · AC5)
-- `plugins/spec-distill/references/conducting-step-6.md` · `plugins/spec-distill/references/conducting-manual.md` — 3번 자리(AC6)
+- `plugins/spec-distill/references/conducting-step-6.md` · `plugins/spec-distill/references/conducting-manual.md` — 3번 자리(AC6) · 손 절차 2(막힌 에픽 건너뛰기 — AC4)
 - `plugins/spec-distill/skills/context-build/SKILL.md` — 4번 자리(AC7)
 - `plugins/spec-distill/tests/` — AC9 의 생성기 통과 테스트(새 파일이나 있는 로드맵 쓰기 테스트에 케이스 추가 — 계획이 고름)
 - `plugins/spec-distill/.claude-plugin/plugin.json` · `plugins/spec-distill/CHANGELOG.md` — 판 올림(AC10). 마켓플레이스 목록에 판이 있으면 함께.
@@ -183,7 +183,7 @@ next_phase: superpowers:writing-plans
 
 - AC1–AC7: 문면을 grep 으로 확인하고, 고친 문서의 이웃 문장과 어긋나지 않는지 읽는다. 지침 문면을 잠그는 기존 락이 고친 자리에 걸리면 함께 고친다.
 - AC8: `git diff --stat origin/main -- plugins/spec-distill/scripts plugins/spec-distill/templates` 가 비어 있다.
-- AC9: 새 테스트가 막힘 줄이 든 행으로 `roadmap_write.py` 를 돌려 rc 0 과 범위 보존을 확인한다. 변이(막힘 줄을 「한다」 앞으로 옮겨 꼴을 깨기)로 테스트가 빨개지는지 본다.
+- AC9: `test_roadmap_render.py` 의 `BlockedScope` 가 렌더된 `  - 안 한다: 막힘 — …` 하위 항목 줄과 되읽기를 단언한다. 막힘 줄을 「한다」 앞으로 옮긴 변이에서 빨개진다.
 - AC10: 레포 전체 스위트를 기준 브랜치와 대조한다.
 
 ## Rejected Alternatives
