@@ -101,7 +101,9 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
     def test_failure_and_leftover_both_reported(self):
         repo = self.make_repo({"shared/tests/test_z.sh": 'touch "$TMPDIR/z"; echo "  ✗ broke"; exit 1\n'})
         rc, out, err = self.run_all(repo)
+        # 실패 이름 줄 뒤에 그 대상의 출력이 `    | ` 를 붙여 실리고, 남은 임시 파일 줄은 그 뒤에 온다.
         self.assertEqual((rc, out), (1, "FAILED shared/tests/test_z.sh: broke\n"
+                                     "    |   ✗ broke\n"
                                      + FAILED_LEFT % "shared/tests/test_z.sh"))
         self.assertIn(DETAIL % ("shared/tests/test_z.sh", "1개: z"), err)
 
