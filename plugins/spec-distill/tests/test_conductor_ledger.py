@@ -544,17 +544,61 @@ class Resources(Repo):
             self.assertEqual(rc, 1, out)
             self.assertTrue(p.exists())
 
-    def test_cleanup_nested_live_agent_lock_blocks_outer(self):
-        outer = self._owned_wt("wt-o2", "feature/o2")
-        inner = outer / ".claude" / "worktrees" / "agent-y"
+    def _nested(self, outer, name="qg-base-z"):
+        inner = outer / ".claude" / "worktrees" / name
         sh(self.w, "worktree", "add", "-q", "--detach", str(inner), "trunk")
-        self._lock(inner, self._live_pid())
+        return inner
+
+    def test_cleanup_held_outer_keeps_clean_nested(self):
+        outer = self._owned_wt("wt-h1", "feature/h1")
+        inner = self._nested(outer)
+        (outer / "mine.txt").write_text("x", encoding="utf-8")
         rc, out = self._cleanup(outer)
         self.assertEqual(rc, 1, out)
         self.assertTrue(outer.exists() and inner.exists())
+
+    def test_cleanup_locked_outer_keeps_clean_nested(self):
+        outer = self._owned_wt("wt-h2", "feature/h2")
+        inner = self._nested(outer)
+        sh(self.w, "worktree", "lock", "--reason", "manual hold", str(outer))
         rc, out = self._cleanup(outer, "--unlock")
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and inner.exists())
+
+    def test_cleanup_unlock_flag_does_not_reach_nested_lock(self):
+        outer = self._owned_wt("wt-h3", "feature/h3")
+        inner = self._nested(outer, "agent-q")
+        self._lock(inner, self._live_pid())
+        rc, out = self._cleanup(outer, "--unlock")
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and inner.exists())
+
+    def test_cleanup_success_lists_removed_nested_and_released_lock(self):
+        outer = self._owned_wt("wt-h4", "feature/h4")
+        inner = self._nested(outer, "agent-r")
+        self._lock(inner, self._dead_pid())
+        rc, out = self._cleanup(outer)
         self.assertEqual(rc, 0, out)
-        self.assertFalse(outer.exists() or inner.exists())
+        self.assertEqual(out.count(str(inner)), 2, out)   # 푼 잠금 · 지운 중첩 — 둘 다 알린다
+
+    def test_cleanup_partial_failure_reports_and_drops_removed_rows(self):
+        outer = self._owned_wt("wt-h5", "feature/h5")
+        inner = self._nested(outer)
+        self._row(inner)
+        real = L.git
+
+        def fake(root, *args):
+            if args[:2] == ("worktree", "remove") and args[2] == str(outer.resolve()):
+                return 1, "", "forced failure"
+            return real(root, *args)
+        buf = io.StringIO()
+        with mock.patch.object(L, "git", fake), redirect_stdout(buf):
+            rc = L.main(["--root", str(self.w), "cleanup", "--roadmap", RM, "--session", SID, "--path", str(outer)])
+        self.assertEqual(rc, 3, buf.getvalue())
+        self.assertIn(str(inner.resolve()), buf.getvalue())
+        self.assertFalse(inner.exists())
+        self.assertTrue(outer.exists())
+        self.assertEqual([r["경로"] for r in self._rows()], [str(outer)])
 
     def test_cleanup_nested_blocks_outer(self):
         outer = self._owned_wt("wt-out", "feature/out")

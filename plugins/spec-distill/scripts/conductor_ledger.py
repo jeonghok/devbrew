@@ -214,20 +214,21 @@ def may_unlock(reason: Optional[str], alive: Callable[[int], bool], explicit: bo
         return False, "Claude agent 잠금이 아니다 — 풀지 않는다: %s" % reason
     try:
         up = alive(pid)
-    except Exception:
-        return False, "잠근 프로세스가 살아 있는지 확인하지 못했다 — 풀지 않는다(pid %d)" % pid
+    except Exception as exc:
+        return False, "pid %d 가 있는지 확인하지 못했다(%s: %s) — 풀지 않는다" % (pid, type(exc).__name__, exc)
     if not up:
-        return True, "잠근 프로세스가 끝났다"
+        return True, "pid %d 인 프로세스가 없다" % pid
     if explicit:
-        return True, "잠근 프로세스가 살아 있으나 --unlock 을 받았다(pid %d)" % pid
-    return False, "잠근 프로세스가 아직 살아 있다 — agent 가 돌아온 것을 알면 --unlock 으로 푼다(pid %d)" % pid
+        return True, "pid %d 인 프로세스가 있으나 --unlock 을 받았다" % pid
+    return False, ("pid %d 인 프로세스가 있다(잠근 프로세스인지는 확인하지 못했다) — agent 가 돌아온 것을 알면 "
+                   "--unlock 으로 푼다" % pid)
 
 
 def dirty_lines(path: Path) -> list:
     """지우기 전에 보일 것 — 수정 · 추적 안 된 파일과 git 밖 실행 기록 폴더(SDD 원장 등)."""
     rc, out, _e = git(path, "-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=all")
     if rc:
-        raise Fail(2, "worktree 가 아니다: %s" % path)
+        raise Fail(2, "git status 가 실패해 확인하지 못했다(%s): %s" % (path, _e.strip()))
     lines = ["바뀐 파일: %s" % l[3:] for l in out.splitlines() if l.strip()]
     work = path / repo_defaults.SDD_WORKSPACE
     if work.is_dir() and any(work.iterdir()):
@@ -1049,20 +1050,25 @@ def c_cleanup_check(root, a) -> int:
     return 1 if lines else 0
 
 
-def _remove_worktree(root, w: dict) -> None:
-    """worktree 하나를 지운다 — 잠겼으면 풀고 `git worktree remove`."""
+def _remove_worktree(root, w: dict, done: list) -> None:
+    """worktree 하나를 지운다 — 잠겼으면 풀고 `git worktree remove`. 한 일은 done 에 (경로, 푼 잠금) 으로 남긴다."""
+    unlocked = False
     if w["locked"] is not None:
         rc, _o, err = git(root, "worktree", "unlock", w["path"])
         if rc:
             raise Fail(3, "worktree 잠금을 풀지 못했다: %s" % err)
+        unlocked = True
     rc, _o, err = git(root, "worktree", "remove", w["path"])
     if rc:
+        if unlocked:
+            done.append((w["path"], True, False))
         raise Fail(3, "worktree 를 지우지 못했다: %s" % err)
+    done.append((w["path"], unlocked, True))
 
 
-def _remove_user_worktree(root, path: Path, unlock: bool = False) -> Optional[set]:
+def _remove_user_worktree(root, path: Path, unlock: bool, done: list) -> bool:
     """사용자 worktree 와 그 아래에 등록된 중첩 worktree 를 지운다. 먼저 모두 살핀 뒤 하나라도 남은 것이 있거나 잠금을
-    풀 수 없으면 아무것도 지우지 않고 줄을 낸 채 None(→ 호출자가 rc 1). 지웠으면 지운 중첩 경로 집합."""
+    풀 수 없으면 아무것도 지우지 않고 줄을 낸 채 False(→ 호출자가 rc 1). --unlock 은 대상 worktree 자신의 잠금에만 듣는다."""
     if not path.is_dir():
         raise Fail(2, "폴더가 없다: %s" % path)
     require_user_worktree(root, path)
@@ -1081,17 +1087,30 @@ def _remove_user_worktree(root, path: Path, unlock: bool = False) -> Optional[se
                     str((rp / l[len("바뀐 파일: "):].rstrip("/")).resolve()) in inner:
                 continue                          # 중첩 worktree 폴더 자체 — 아래에서 따로 살핀다
             held.append("%s: %s" % (wp, l) if wp != rp else l)
-        ok, why = may_unlock(w["locked"], pid_alive, unlock)
+        ok, why = may_unlock(w["locked"], pid_alive, unlock and wp == rp)
         if not ok:
             held.append("%s: %s" % (wp, why))
     if held:
         for l in held:
             print(l)
         print("지우지 않았다 — 위 내용을 사용자에게 보이고 묻는다(--force 를 쓰지 않는다)")
-        return None
+        return False
     for w in plan:
-        _remove_worktree(root, w)
-    return {Path(p).resolve() for p in inner}
+        _remove_worktree(root, w, done)
+    return True
+
+
+def _report_done(root, a, done: list, outer: Path) -> None:
+    """지우거나 푼 것을 알리고, 이미 지운 worktree 의 자원 줄을 뺀다."""
+    for p, unlocked, removed in done:
+        if unlocked:
+            print("잠금을 풀었다: %s" % p)
+        if removed and Path(p).resolve() != outer.resolve():
+            print("중첩 worktree 를 지웠다: %s" % p)
+    gone = {Path(p).resolve() for p, _u, removed in done if removed}
+    if gone:
+        update(root, a.roadmap, a.session,
+               lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
 
 
 def c_cleanup(root, a) -> int:
@@ -1103,7 +1122,7 @@ def c_cleanup(root, a) -> int:
     if path.is_symlink():
         raise Fail(3, "심볼릭 링크는 지우지 않는다: %s" % path)
     kind = disposable_kind(root, a.roadmap, path)
-    removed: set = set()
+    done: list = []
     if kind == "merge":
         pid = _live_lock(root, a.roadmap)
         if pid:
@@ -1135,12 +1154,15 @@ def c_cleanup(root, a) -> int:
             except OSError as exc:
                 raise Fail(3, "자원 폴더의 항목을 지우지 못했다: %s" % exc)
     else:
-        removed = _remove_user_worktree(root, path, a.unlock)
-        if removed is None:
+        try:
+            ok = _remove_user_worktree(root, path, a.unlock, done)
+        finally:
+            _report_done(root, a, done, path)
+        if not ok:
             return 1
     if path.exists():
         raise Fail(3, "지웠는데 아직 남아 있다 — 자원 줄을 그대로 둔다: %s" % path)
-    gone = {path.resolve(), *removed}
+    gone = {path.resolve()}
     update(root, a.roadmap, a.session,
            lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
     print("정리했다 — %s (브랜치는 그대로)" % path)
