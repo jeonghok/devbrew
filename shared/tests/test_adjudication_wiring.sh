@@ -35,7 +35,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/assert.sh"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 
-TMPD="$(mktemp -d -t adjwire-XXXXXX)" || exit 1
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/adjwire.XXXXXX")" || exit 1
 trap 'rm -rf "$TMPD"' EXIT
 
 # 모집단(㉮) 계산을 먼저 한다 — probe 절보다 앞이다. `--emit-scanned` 가

@@ -72,7 +72,7 @@ else
   ok "코퍼스: 정본이 스캔 대상에 없다 (자기 만족 불가)"
 fi
 
-tmp="$(mktemp)" || { no "mktemp 실패 — 측정하지 못했다"; finish; exit $?; }
+tmp="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { no "mktemp 실패 — 측정하지 못했다"; finish; exit $?; }
 trap 'rm -f "$tmp"' EXIT
 PYTHONDONTWRITEBYTECODE=1 python3 - "$CANON" "${SURFACE_ARGS[@]+"${SURFACE_ARGS[@]}"}" >"$tmp" <<'PY'
 import pathlib

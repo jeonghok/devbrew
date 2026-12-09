@@ -13,7 +13,7 @@ MK="$PLUGIN_ROOT/tests/fixtures/e2e-app/make-repo.sh"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 unset DEVBREW_QUALITY_GATES_DISABLE DEVBREW_QUALITY_GATES_DISABLE_E2E DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST
-WORK="$(cd "$(mktemp -d)" && pwd -P)"
+WORK="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" && pwd -P)"
 REPO="$WORK/repo"
 STATE="$REPO/.claude/quality-gates/fixture1"
 trap 'bash "$ES" stop --dir "$STATE" >/dev/null 2>&1; rm -rf "$WORK"' EXIT

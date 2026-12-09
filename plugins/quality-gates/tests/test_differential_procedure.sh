@@ -123,7 +123,7 @@ case_topic_path_wiring() {
 # D1 펜스를 실제로 돌린다 — 플러그인 루트는 호출을 기록하는 대역이다.
 d1_fence() { awk '$0 == "## D1 HEAD 축 트리" {on=1; next} on && /^## /{exit} on && /^```bash$/{f=1; next} f && /^```$/{exit} f' "$REF"; }
 case_topic_axis_is_read_from_scope_file() {
-  local T; T=$(mktemp -d) && [ -d "$T" ] || { no "mktemp 실패"; return; }
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$T" ] || { no "mktemp 실패"; return; }
   git init -q "$T/r" && git -C "$T/r" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
   local SID=sidd1run01 RDX="$T/r/.claude/quality-gates/sidd1run01"; mkdir -p "$RDX" "$T/stub/scripts"
   printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$STUB_LOG"\n[ -n "${STUB_FAIL:-}" ] && exit 2\necho /stub/head-tree\n' > "$T/stub/scripts/qg-worktree.sh"
@@ -236,7 +236,7 @@ case_sequential_sentence() {
 # 러너 둘인 작은 리포에서 D3 펜스를 러너마다 문서 차례대로 돌린다 — 이 실행이 쥔 잠금을 겹침으로 세지 않는다.
 d3_fence() { awk '$0 == "## D3 HEAD 축 실행" {on=1; next} on && /^## /{exit} on && /^```bash$/{f=1; b=""; next} on && f && /^```$/{f=0; if (b ~ /run-test-selection.sh" run/) {printf "%s", b; exit}; next} on && f {b=b $0 "\n"}' "$REF"; }
 case_two_runners_sequential_no_overlap() {
-  local T; T=$(mktemp -d) && [ -d "$T" ] || { no "mktemp 실패"; return; }
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$T" ] || { no "mktemp 실패"; return; }
   local R="$T/r" SID=sidseq0001 F
   mkdir -p "$R/tests" "$T/locks" "$T/memo"
   printf '#!/bin/sh\nexit 0\n' > "$R/tests/test_a.sh"; chmod +x "$R/tests/test_a.sh"
@@ -276,7 +276,7 @@ run_record() {   # run_record <디렉토리> <겹침 기록 내용 | -> [절 머
   awk -v h="${3:-## 차등 테스트}" '$0==h{f=1;next} f&&/^## /{exit} f' "$rd/result.md"
 }
 case_overlap_line_in_result() {
-  local T; T=$(mktemp -d) && [ -d "$T" ] || { no "mktemp 실패"; return; }
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$T" ] || { no "mktemp 실패"; return; }
   [ -n "$(record_fence)" ] && ok "overlap_line_in_result: 기록 펜스를 뽑았다" || { no "overlap_line_in_result: 기록 펜스가 없다"; rm -rf "$T"; return; }
   local out
   out=$(run_record "$T/busy" "$(printf 'busy\tmerge_check feature/x\t2026-11-27 01:02:03\nunusable\t-\t-\n')")
@@ -306,7 +306,7 @@ case_overlap_line_in_state_file_format() {
 #   (3) scripts/ 아래 전부(하위 폴더 · shared 에서 링크로 싣는 스크립트 포함 — BSD grep -R 은 링크를 따라가지 않아
 #       find -L 로 연다)에서 겹침 기록을 아는 파일은 감싸개(쓴다)와 리뷰 diff 의 상태 파일 거르기뿐이다
 case_verdict_unchanged_with_overlap() {
-  local T; T=$(mktemp -d) && [ -d "$T" ] || { no "mktemp 실패"; return; }
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$T" ] || { no "mktemp 실패"; return; }
   local a b
   a=$(run_record "$T/none" - '## 판정')
   b=$(run_record "$T/busy" "$(printf 'busy\tx\t2026-11-27 01:02:03\n')" '## 판정')
@@ -326,7 +326,7 @@ case_verdict_unchanged_with_overlap() {
 }
 # 앞 실행이 남긴 겹침 기록은 다음 실행의 P2 가 지운다 · 잠금 자리 파일은 setup 이 다시 쓴다.
 case_stale_overlap_cleared() {
-  local T; T=$(mktemp -d) && [ -d "$T" ] || { no "mktemp 실패"; return; }
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$T" ] || { no "mktemp 실패"; return; }
   local SID=sidstale001 P2F
   git -C "$T" init -q && git -C "$T" -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -q --allow-empty -m init
   mkdir -p "$T/locks"

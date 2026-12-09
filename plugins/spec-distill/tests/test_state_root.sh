@@ -8,7 +8,7 @@ HELPER="$SD/scripts/state_path.py"
 . "$REPO_ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
-T="$(mktemp -d -t sd-stateroot-XXXXXX)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/sd-stateroot.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 T="$(cd "$T" && pwd -P)" || exit 1
 trap 'rm -rf "$T"' EXIT
