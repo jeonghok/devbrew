@@ -20,12 +20,14 @@
 | `root [--on <서버>]` | 뿌리를 절대경로로 낸다. |
 | `set-root <경로> [--on <서버>]` | 뿌리 키 하나만 쓴다. 폴더가 없으면 만든다. 쓴 명령을 한 줄로 낸다. |
 | `repo-path <이름> [--origin <주소>] [--on <서버>]` | `<뿌리>/<이름>` 을 낸다. 폴더가 없어도 경로만 낸다. 폴더가 있고 `--origin` 이 그 폴더의 origin 과 다르면 건드리지 않고 거부한다. |
-| `own --worktree <경로> [--session <id>] [--epic <로드맵/에픽>] [--purpose <글>]` | 레포 공용 git config 에 `devbrew.worktree.<관리 이름>.{session,epic,purpose,created}` 를 쓴다. 경로는 적지 않는다. `--session` 이 없으면 `CLAUDE_CODE_SESSION_ID` 를 쓰고, 그것도 없으면 session 칸을 쓰지 않는다. |
+| `own --worktree <경로> [--session <id>] [--epic <로드맵/에픽>] [--purpose <글>]` | 레포 공용 git config 에 `devbrew.worktree.<관리 이름>.{session,epic,purpose,created}` 를 쓴다. 경로는 적지 않는다. `--session` 이 없으면 `CLAUDE_CODE_SESSION_ID` 를 쓰고, 그것도 없으면 session 칸을 쓰지 않는다. 빈 `--epic` · `--purpose` 도 쓰지 않는다. |
 | `disown --worktree <경로> [--repo <레포>]` | 그 worktree 의 주인 키를 지운다. 지울 키가 없으면 rc 0. |
 | `list [--json] [--brief] [--repo <경로>]…` | 뿌리 바로 아래 레포(한 층)와 `--repo` 로 준 레포의 worktree 목록. 읽기만 한다. |
 
 - `--on <서버>`: `root` · `set-root` · `repo-path` 에서 `hc exec --on <서버>` 로 그 서버에서 같은 일을 한다. `hc` 가 없으면 rc 4. `set-root --on` 의 경로는 그 서버의 절대경로여야 한다.
-- `own` · `disown` 은 성공하면 stdout 에 `devbrew.worktree.<관리 이름>` 을 낸다(`disown` 은 지운 키가 있을 때만). stdout 에 다른 것을 실어야 하는 부른 쪽은 이 줄을 버린다.
+- `own` · `disown` 은 성공하면 stdout 에 `devbrew.worktree.<관리 이름>` 을 낸다. stdout 에 다른 것을 실어야 하는 부른 쪽은 이 줄을 버린다.
+  - `disown` 은 관리 이름을 찾았을 때 그 기록이 있었는지와 상관없이 이 줄을 낸다. 줄이 있다고 지운 기록이 있었다는 뜻은 아니다.
+  - `disown` 이 줄을 내지 않는 것은 지울 이름을 찾지 못한 경우(후보 없음 · 안쪽 폴더 · 메인 체크아웃)뿐이다.
 - `own` · `disown` 은 worktree 의 맨 위 폴더만 받는다.
   - `own` 에 안쪽 폴더나 메인 체크아웃을 주면 rc 3.
   - `disown` 에 안쪽 폴더나 메인 체크아웃을 주면 아무것도 지우지 않고 rc 0.
@@ -59,13 +61,13 @@
 |---|---|
 | 값 | 값이 있다(`value` 가 참 · 거짓, 또는 `state` 가 `known` · `seen` · `ok`) |
 | 기록 없음 | 읽었고 없다(`state: "none"` · `"none_visible"`) |
-| 알 수 없음 | 못 읽었다. 값은 `null`, 사유는 `알 수 없음 — <사유>` |
+| 알 수 없음 | 못 읽었다. 사유는 `알 수 없음 — <사유>`. 값이 빈 모양은 칸마다 다르다(아래 표) |
 
 ### 최상위
 
 | 칸 | 뜻 |
 |---|---|
-| `root` | `path` · `state`(`ok` · `none` · `unknown`) · `reason`. 뿌리 기록이 없으면 `none` 이고, 지금 레포와 `--repo` 의 것만 보인다. 뿌리 때문에 묻지 않는다. |
+| `root` | `path` · `state`(`ok` · `none` · `unknown`) · `reason`. `state` 가 `ok` 가 아니면(`none` · `unknown`) 지금 레포와 `--repo` 의 것만 보인다. `ok` 여도 `reason` 이 있을 수 있다(예: 뿌리 폴더가 없다). 뿌리 때문에 묻지 않는다. |
 | `sources` | 세션 원천 둘 `hc` · `processes` 마다 `state`(`ok` · `unknown`) · `reason` |
 | `repos` | 레포 목록 |
 
@@ -87,17 +89,19 @@
 | `nested_in` | 다른 링크된 worktree 아래에 있으면 그 경로, 아니면 `null`. 메인 체크아웃 아래는 중첩이 아니다 |
 | `locked` | 잠겼으면 사유 글(사유가 없으면 빈 글), 아니면 `null` |
 | `prunable` | 폴더가 사라졌는데 등록이 남았으면 `true` |
-| `sessions` | `state`: `seen`(`seen` 에 `{source, id}` 목록) · `none_visible` · `unknown`(+ `reason`) |
-| `dirty` | 안 커밋한 변경. `value`(참 · 거짓 · `null`) · `reason` |
-| `merged` | 브랜치가 기본 브랜치의 조상인가. `value` · `reason`. detached 나 기본 브랜치를 못 정하면 `null` + 사유 |
-| `owner` | `state`: `known` · `none` · `unknown` · `stale`. `session` · `epic` · `purpose` · `created` · `reason` |
+| `sessions` | `state`: `seen`(`seen` 에 `{source, id}` 목록) · `none_visible` · `unknown`. `unknown` 이면 `seen` 은 빈 목록이고 `reason` 이 있다. `seen[].source` 는 `"hc"` 또는 `"process"`(단수)이며, 최상위 `sources` 의 키 `hc` · `processes` 와 글자가 다르다 |
+| `dirty` | 안 커밋한 변경. `value`(참 · 거짓) · `reason`. 못 읽으면 `value` 가 `null` |
+| `merged` | 브랜치가 기본 브랜치의 조상인가. `value` · `reason`. detached 나 기본 브랜치를 못 정하면 `value` 가 `null` + 사유 |
+| `owner` | `state`: `known` · `none` · `unknown` · `stale`. `session` · `epic` · `purpose` · `created` · `reason`. `unknown` 이면 그 네 칸이 `null` 이고 `reason` 이 `알 수 없음 — <사유>` |
 
 - `owner.state`
   - `none`: 기록이 없다(메인 체크아웃은 늘 이쪽이고 `reason` 에 그 말이 있다).
   - `stale`: 기록은 있으나 이 worktree 가 만들어지기 전에 쓴 것이다(관리 이름이 다시 쓰였다). 이 worktree 의 주인으로 읽지 않는다.
 - `--brief`
-  - 세션 · 안 커밋한 변경 · 머지됨을 읽지 않는다. 그 칸은 모두 「알 수 없음 — --brief 라 읽지 않았다」 다. `sources` 의 두 원천도 같다.
-  - 시간: 이 Mac 에서 worktree 156개에 전체 목록은 약 7초, `--brief` 는 약 0.1초(2026-12-10 실측).
+  - 세션 · 안 커밋한 변경 · 머지됨을 읽지 않는다. 그 칸은 모두 `알 수 없음` 으로 시작하는 사유를 낸다. 부르는 쪽은 글자 전체가 아니라 이 앞부분으로 가른다.
+  - `dirty` · `merged` 와 `sources.*` 의 `reason` 은 `알 수 없음 — --brief 라 읽지 않았다`.
+  - `sessions.reason` 은 원천별로 이어 붙은 `알 수 없음 — hc: --brief 라 읽지 않았다; processes: --brief 라 읽지 않았다`.
+  - 시간(2026-12-10, 이 Mac, 레포 하나에 worktree 가 150여 개): 전체 목록 약 7초, `--brief` 약 0.1초.
 
 ## 한계
 
