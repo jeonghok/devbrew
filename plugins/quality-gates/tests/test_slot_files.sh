@@ -15,7 +15,7 @@
 #   transfer_sentence_teeth — 탐지 리뷰어 응답의 지적을 옮기는 문장이 Step 3 에 줄 전체로 한 번 있다(AC35).
 #                             응답(산문)을 지적 목록(YAML)으로 옮기는 일은 모델 몫이라 이 글자 락이 지킨다.
 #   skill_dispatch_paths    — 보안 dispatch · 외부 리뷰어 프롬프트가 경로 칸을 싣고 글 칸을 싣지 않는다(AC1).
-#   rv_before_detection     — `RV="$(mktemp -d)"` 줄이 한 번이고 보안 dispatch 보다 앞이다 · 옛 RV 자리표가 없다.
+#   rv_before_detection     — `RV="$(mktemp -d "${TMPDIR:-/tmp}/qg-run.XXXXXX")"` 줄이 한 번이고 보안 dispatch 보다 앞이다 · 옛 RV 자리표가 없다.
 #   slot_fence_runs         — 칸 사본 펜스를 뽑아 가짜 세션에서 돌린다 — 사본 둘 · 끝 줄 꼴 · 원본 바이트 그대로 ·
 #                             원본이 없으면 그 호출을 멈추고 대조가 실패로 셀 빈 사본을 남긴다.
 #   split_fence_runs        — 나눠 돌림 펜스를 묶음 계획(review-i1.batches)의 묶음 둘로 돌린다 — 묶음 사본 둘 ·
@@ -55,7 +55,9 @@ $REVIEW_DIFF"
 [ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "$FILES"; exit 0; }
 . "$REPO/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+# macOS 기본 TMPDIR 는 / 로 끝난다 — `"${TMPDIR:-/tmp}/x"` 가 // 를 만들면 정규화된 경로와 글자로 견주는 단언이 어긋난다.
+case "${TMPDIR:-}" in ?*/) TMPDIR="${TMPDIR%/}" ;; esac
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 
 cat > "$T/check.py" <<'PY'
 """칸 계약 검사기. 사용: check.py <루트> <케이스>
@@ -320,7 +322,7 @@ assert_not_contains "$EXTF" '<diff>${FILTERED_DIFF}' "외부 프롬프트: diff 
 assert_not_contains "$EXTF" '<intent>${INTENT}' "외부 프롬프트: 의도 글 칸이 없다"
 
 note "── rv_before_detection"
-rv_ln="$(grep -n 'RV="$(mktemp -d)"' "$SKILLF" | cut -d: -f1)"
+rv_ln="$(grep -n 'RV="$(mktemp -d "${TMPDIR:-/tmp}/qg-run.XXXXXX")"' "$SKILLF" | cut -d: -f1)"
 sec_ln="$(grep -n 'subagent_type: "quality-gates:security-reviewer"' "$SKILLF" | head -1 | cut -d: -f1)"
 assert_eq "$(grep -c 'mktemp' "$SKILLF")" "1" "SKILL 에 mktemp 줄이 하나 — RV 는 한 자리에서만 만든다"
 if [ -n "$rv_ln" ] && [ -n "$sec_ln" ] && [ "$rv_ln" -lt "$sec_ln" ]; then ok "RV 를 만드는 줄($rv_ln)이 보안 dispatch($sec_ln)보다 앞"
@@ -341,7 +343,7 @@ fence_run() {
   python3 "$FENCE" "$SKILLF" "$m" --sub '<session-id>' "$SID" "$@" > "$T/$n.sh" || { echo "FENCE-EXTRACT-FAILED"; return 99; }
   ( cd "$G" && TMPDIR="$T" CLAUDE_PLUGIN_ROOT="$QGP" bash "$T/$n.sh" ) 2>&1
 }
-out="$(fence_run 'RV="$(mktemp -d)"' rv --sub '<8 hex>' 0a1b2c3d --sub '<P3 에서 찍은 intent: 줄 — 한 줄, 글자 그대로>' 'intent: spec docs/x.md — 설계')"
+out="$(fence_run 'RV="$(mktemp -d "${TMPDIR:-/tmp}/qg-run.XXXXXX")"' rv --sub '<8 hex>' 0a1b2c3d --sub '<P3 에서 찍은 intent: 줄 — 한 줄, 글자 그대로>' 'intent: spec docs/x.md — 설계')"
 RVD="$(printf '%s\n' "$out" | sed -n 's/^RV: //p' | tail -1)"
 if [ -n "$RVD" ] && [ -d "$RVD" ]; then ok "RV 펜스가 RV 를 만들고 그 경로를 낸다"
 else no "RV 펜스가 RV 경로를 내지 않았다"; printf '%s\n' "$out" | sed 's/^/      /'; RVD="$T/rv-missing"; fi

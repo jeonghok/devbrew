@@ -11,7 +11,7 @@ RR="$PLUGIN_DIR/scripts/resolve-range.sh"
 
 unset DEVBREW_QUALITY_GATES_DOC_PATHS
 
-ROOT=$(mktemp -d) && [ -n "$ROOT" ] && [ -d "$ROOT" ] \
+ROOT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -n "$ROOT" ] && [ -d "$ROOT" ] \
   || { echo "test_review_diff: 임시 폴더를 만들지 못했다" >&2; exit 1; }
 trap 'rm -rf "$ROOT"' EXIT
 TAB=$(printf '\t')

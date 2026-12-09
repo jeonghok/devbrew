@@ -118,7 +118,7 @@ write_failclosed() {
 # **`codex exec` 호출은 여기 넣지 않는다**(아래 codex_extract_or_fallback 앞 주석과 같은 이유).
 codex_profile_name() {
   local tag="${1:-codex}" plugin_root="${2:-}" project_dir="${3:-}" name="" rc=0 errf="" lines="" dir=""
-  errf="$(mktemp 2>/dev/null)" || errf=""
+  errf="$(mktemp "${TMPDIR:-/tmp}/codex-profile.XXXXXX" 2>/dev/null)" || errf=""
   if [ -f "${plugin_root}/scripts/model_tier.py" ]; then
     if [ -n "$errf" ]; then
       name="$(PYTHONDONTWRITEBYTECODE=1 python3 "${plugin_root}/scripts/model_tier.py" codex-profile --root "$project_dir" 2>"$errf")" || rc=$?

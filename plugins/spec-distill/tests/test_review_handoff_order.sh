@@ -27,7 +27,7 @@ fi
 . "$ROOT/shared/tests/assert.sh"
 . "$ROOT/plugins/spec-distill/tests/conducting_corpus.sh"
 
-TMP="$(mktemp -d)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$TMP" ] && [ -d "$TMP" ] || exit 1
 trap 'rm -rf "$TMP"' EXIT
 

@@ -8,6 +8,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -222,6 +223,7 @@ class TestOutputSurface(unittest.TestCase):
                      "  - {file: a.py, line: 3, severity: CRITICAL, "
                      "summary: boom, confidence: 9, agent: sec}\n")
             path = fh.name
+        self.addCleanup(os.unlink, path)
         out = _run(["--findings", path])
         self.assertIn("| CRITICAL |", out, "표 갈래를 탔는지 먼저 확인한다")
         self.assertIn(mod.DEGRADE_MARKER, out,

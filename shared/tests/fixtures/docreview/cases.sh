@@ -1,10 +1,20 @@
 # docreview 행동 케이스 — 행동 락(test_docreview_*.sh)과 mutation 락(test_docreview_mutations.sh)이 공유한다.
 # 계약: 이 파일을 source 하기 전에 REPO_ROOT · SCRIPTS 가 정의돼 있어야 하고 assert.sh 가 로드돼 있어야 한다.
 #       각 case_* 는 자기 임시 디렉토리를 만들고 끝에 지운다. 관측은 assert_* 로만 낸다.
+# macOS 기본 TMPDIR 는 / 로 끝난다 — `"${TMPDIR:-/tmp}/x"` 가 // 를 만들면 정규화된 경로와 글자로 견주는 단언이 어긋난다.
+case "${TMPDIR:-}" in ?*/) TMPDIR="${TMPDIR%/}" ;; esac
 FX="$REPO_ROOT/shared/tests/fixtures/docreview"
 # 필드 없는 사본 — 이 파일의 케이스는 must_catch 를 지목하지 않은 프로필의 동작(라우팅 현행)을 잰다.
 # must_catch 를 지목한 동작은 cases_advice.sh 가 실제 프로필($PROF_MC)로 잰다.
-PROF_SD="${DOCREVIEW_PROF_SD:-$(bash "$FX/nofield_profiles.sh")}"
+# 직접 만들 때는 이 셸만의 폴더 아래에 만들고 finish 가 지운다(#392 — 만든 쪽이 치운다). 공유 캐시로 두면
+# 테스트가 끝난 뒤 임시 폴더에 남고, 다른 실행과 함께 쓰면 누가 지울지 정할 수 없다.
+_CASES_NOFIELD_OWN=""
+if [ -n "${DOCREVIEW_PROF_SD:-}" ]; then
+  PROF_SD="$DOCREVIEW_PROF_SD"
+else
+  _CASES_NOFIELD_OWN="$(mktemp -d "${TMPDIR:-/tmp}/docreview-nofield-own.XXXXXX")" || { echo "[cases.sh] 사본 프로필 폴더를 만들지 못했다" >&2; exit 1; }
+  PROF_SD="$(TMPDIR="$_CASES_NOFIELD_OWN" bash "$FX/nofield_profiles.sh")"
+fi
 # 위 서브셸의 실패(빈 PROF_SD)를 그냥 넘기면 "$PROF_SD/design-doc.md" 가 "/design-doc.md" 로
 # 풀려 아래 모든 케이스가 무관한 방식으로 조용히 깨진다 — 여기서 바로 죽는다. `exit` 를 쓰는
 # 이유: 이 파일을 source 하는 모든 자리(anchor·gate_visibility·intent·route·state·
@@ -24,7 +34,7 @@ own_doc() {   # own_doc <state-dir> <doc> → 그 문서의 사본 경로(<state
   mkdir -p "$1/src" && cp "$2" "$1/src/${2##*/}" && echo "$1/src/${2##*/}"
 }
 mk_state() {   # mk_state <doc> <profile>  → prints state dir (init 까지). 원장의 문서는 <doc> 의 사본이다
-  local d o; d="$(mktemp -d -t docreview-XXXXXX)" || return 1
+  local d o; d="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || return 1
   o="$(own_doc "$d" "$1")" || { echo "$d"; return 1; }
   py docreview_state.py init --state-dir "$d" --doc "$o" --profile "$2" >/dev/null || { echo "$d"; return 1; }
   echo "$d"
@@ -35,7 +45,7 @@ ledger_doc() { python3 "$FX/st_get.py" "$1/docreview-state.md" 'st["doc"]'; }   
 # 도우미가 $(…) 안에서 불리면 그 안의 `no` 가 올린 실패 수는 부모 셸로 돌아오지 않는다. 서브셸이면 실패를
 # 운반 파일에도 적고, 부모(이 파일을 source 한 셸)의 carry_fold 가 다시 센다. finish 가 끝에 한 번 더 접는다.
 _CASES_SUB0=$BASH_SUBSHELL
-_CASES_CARRY="$(mktemp -t cases-carry-XXXXXX)" || { echo "[cases.sh] 실패 운반 파일을 만들지 못했다" >&2; exit 1; }
+_CASES_CARRY="$(mktemp "${TMPDIR:-/tmp}/cases-carry.XXXXXX")" || { echo "[cases.sh] 실패 운반 파일을 만들지 못했다" >&2; exit 1; }
 put_fail() {   # put_fail <msg> — 실패를 센다. 서브셸이면 운반 파일에도 적는다
   no "$1"
   if [ "$BASH_SUBSHELL" -gt "$_CASES_SUB0" ]; then printf '%s\n' "$1" >> "$_CASES_CARRY"; fi
@@ -52,6 +62,7 @@ _R1_TEMPLATES_OWN=""   # r1_templates_on 이 이 셸에서 만든 템플릿 폴�
 finish() {   # 운반 파일은 이 파일을 source 한 셸에서만 접고 지운다 — 서브셸의 finish 가 부모 몫을 지우지 않게
   if [ "$BASH_SUBSHELL" -eq "$_CASES_SUB0" ]; then carry_fold; rm -f "$_CASES_CARRY"
     if [ -n "$_R1_TEMPLATES_OWN" ]; then rm -rf "$_R1_TEMPLATES_OWN"; fi
+    if [ -n "$_CASES_NOFIELD_OWN" ]; then rm -rf -- "$_CASES_NOFIELD_OWN"; fi
   fi
   _cases_finish_orig
 }
@@ -68,7 +79,7 @@ _put_in_helper() {   # _put_in_helper <state-dir> <snapshot> — 상태 폴더�
 }
 case_put_snap_failure_counted() {   # 공유 픽스처가 원장의 문서인 상태에 다른 문서의 스냅숏을 넣는 줄이 실패를 정확히 1 센다
   local d s b a1 a2 a3 r pf
-  d="$(mktemp -d -t docreview-XXXXXX)" || { no "put_snap 계수: 임시 폴더 실패"; return; }
+  d="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || { no "put_snap 계수: 임시 폴더 실패"; return; }
   py docreview_state.py init --state-dir "$d" --doc "$FX/design-sample.md" --profile "$PROF_SD/design-doc.md" >/dev/null || { no "put_snap 계수: init 실패"; rm -rf "$d"; return; }
   { cat "$FX/design-sample.md"; echo "다른 문서"; } > "$d/other.md"; s="$d/s.json"; snap "$d/other.md" "$s"
   b=$_ASSERT_FAIL
@@ -90,7 +101,7 @@ case_put_snap_failure_counted() {   # 공유 픽스처가 원장의 문서인 �
   assert_eq "$((_ASSERT_FAIL - b))" "0" "put_snap 계수: 운반 파일은 한 번 세면 비운다(두 번 세지 않는다)"
   rm -rf "$d"
   # 원장을 못 읽는 실패 · 복사 실패도 같은 줄에서 정확히 1 센다 — 세지 않으면 `put_snap … && assert_eq …` 의 단언이 조용히 빠진다
-  d="$(mktemp -d -t docreview-XXXXXX)" || { no "put_snap 계수: 임시 폴더 실패"; return; }
+  d="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || { no "put_snap 계수: 임시 폴더 실패"; return; }
   s="$d/s.json"; snap "$FX/design-sample.md" "$s"
   b=$_ASSERT_FAIL; { r=""; put_snap "$d" "$s" && r="$(py docreview_state.py begin-round --state-dir "$d")"; } >/dev/null 2>&1
   a1=$((_ASSERT_FAIL - b)); _ASSERT_FAIL=$b
@@ -138,7 +149,7 @@ case_anchor_slug_rules() {
     "slug: GitHub 규칙(구두점 제거·연속 하이픈 유지) · 펜스 안 # 무시 · 중복 -1"
 }
 case_T44_headingless() {
-  local s; s="$(mktemp -t hl-XXXXXX)"; py docreview_anchor.py snapshot "$FX/headingless.md" > "$s"
+  local s; s="$(mktemp "${TMPDIR:-/tmp}/hl.XXXXXX")"; py docreview_anchor.py snapshot "$FX/headingless.md" > "$s"
   assert_eq "$(jget "$s" 'd["headingless"], [x["anchor"] for x in d["sections"]]')" "(True, ['#__doc__'])" "T44: 헤딩 0 → headingless + 문서 전체 앵커 하나"
   local dd; dd="$(py docreview_anchor.py diff "$s" "$s" | jgets 'd["headingless"], d["changed"]')"
   assert_eq "$dd" "(True, [])" "T44: headingless diff 는 changed 를 내지 않는다(얼림 비활성)"
@@ -150,40 +161,40 @@ case_T44_headingless() {
 # 그래서 실제로 얼림 경로를 지나는 케이스를 아래에 더한다 — **서로 다른** 두 headingless 픽스처를 diff 해
 # 변경이 `changed` 가 아니라 `exempt_applied` 로 가고 `scope` 가 `"#__doc__"` 인지 본다.
 case_T44b_headingless_freeze_inactive() {
-  local a b; a="$(mktemp -t hla-XXXXXX)"; b="$(mktemp -t hlb-XXXXXX)"
+  local a b; a="$(mktemp "${TMPDIR:-/tmp}/hla.XXXXXX")"; b="$(mktemp "${TMPDIR:-/tmp}/hlb.XXXXXX")"
   snap "$FX/headingless.md" "$a"; snap "$FX/headingless-r2.md" "$b"
   local dd; dd="$(py docreview_anchor.py diff "$a" "$b" | jgets 'd["headingless"], d["changed"], [e["scope"] for e in d["exempt_applied"]]')"
   assert_eq "$dd" "(True, [], ['#__doc__'])" "T44b: 서로 다른 headingless 문서 간 변경은 changed 가 아니라 exempt_applied(scope #__doc__) 로 간다(얼림 실제 경로)"
   rm -f "$a" "$b"
 }
 case_anchor_diff_and_exempt() {
-  local a b; a="$(mktemp -t s1-XXXXXX)"; b="$(mktemp -t s2-XXXXXX)"
+  local a b; a="$(mktemp "${TMPDIR:-/tmp}/s1.XXXXXX")"; b="$(mktemp "${TMPDIR:-/tmp}/s2.XXXXXX")"
   snap "$FX/design-sample.md" "$a"; snap "$FX/design-sample-r2.md" "$b"
   local out; out="$(py docreview_anchor.py diff "$a" "$b")"
   assert_eq "$(printf '%s' "$out" | jgets 'sorted(c["anchor"] for c in d["changed"])')" "['#12-files-to-modify', '#2-goals']" "diff: 바뀐 두 섹션만 (kind modified)"
   assert_grep "$(printf '%s' "$out" | jgets 'd["changed"][0]["evidence"]')" 'hash [0-9a-f]{12}→[0-9a-f]{12}' "diff: evidence 에 해시 전후가 실린다"
-  local ex; ex="$(mktemp -t ex-XXXXXX)"; echo '["#12-files-to-modify"]' > "$ex"
+  local ex; ex="$(mktemp "${TMPDIR:-/tmp}/ex.XXXXXX")"; echo '["#12-files-to-modify"]' > "$ex"
   out="$(py docreview_anchor.py diff "$a" "$b" --exempt "$ex")"
   assert_eq "$(printf '%s' "$out" | jgets '[c["anchor"] for c in d["changed"]], [e["scope"] for e in d["exempt_applied"]]')" "(['#2-goals'], ['#12-files-to-modify'])" "diff: exempt 는 changed 에서 빠지고 exempt_applied 로 간다"
   rm -f "$a" "$b" "$ex"
 }
 case_anchor_insert_after() {
-  local a b ex t; t="$(mktemp -t ia-XXXXXX.md)"
+  local a b ex t; t="$(mktemp "${TMPDIR:-/tmp}/ia-XXXXXX.md.XXXXXX")"
   awk '{print} /^- 범위 밖 C$/{print ""; print "## 4. 새 절"; print ""; print "삽입된 절."}' "$FX/design-sample.md" > "$t"
-  a="$(mktemp -t s1-XXXXXX)"; b="$(mktemp -t s2-XXXXXX)"; snap "$FX/design-sample.md" "$a"; snap "$t" "$b"
-  ex="$(mktemp -t ex-XXXXXX)"; echo '["insert-after:#3-non-goals"]' > "$ex"
+  a="$(mktemp "${TMPDIR:-/tmp}/s1.XXXXXX")"; b="$(mktemp "${TMPDIR:-/tmp}/s2.XXXXXX")"; snap "$FX/design-sample.md" "$a"; snap "$t" "$b"
+  ex="$(mktemp "${TMPDIR:-/tmp}/ex.XXXXXX")"; echo '["insert-after:#3-non-goals"]' > "$ex"
   local out; out="$(py docreview_anchor.py diff "$a" "$b" --exempt "$ex")"
   assert_eq "$(printf '%s' "$out" | jgets '[c["anchor"] for c in d["changed"]], [(e["anchor"],e["scope"]) for e in d["exempt_applied"]]')" \
     "([], [('#4-새-절', 'insert-after:#3-non-goals')])" "diff: insert-after 는 #x 바로 뒤 새 앵커 하나만 면제"
   rm -f "$a" "$b" "$ex" "$t"
 }
 case_anchor_protected_cascade() {
-  local s; s="$(mktemp -t sp-XXXXXX)"; snap "$FX/design-sample.md" "$s"
+  local s; s="$(mktemp "${TMPDIR:-/tmp}/sp.XXXXXX")"; snap "$FX/design-sample.md" "$s"
   local p; p="$PROF_SD/design-doc.md"
   assert_eq "$(py docreview_anchor.py protected '#2-goals' --profile "$p" --snapshot "$s" | jgets 'd["protected"], d["immutable"], d["fix_allowed"]')" "(True, False, True)" "protected: Goals 는 보호 부류"
   assert_eq "$(py docreview_anchor.py protected '#51-parts' --profile "$p" --snapshot "$s" | jgets 'd["protected"]')" "True" "protected: Architecture 의 하위 절도 보호(캐스케이드, P5)"
   assert_eq "$(py docreview_anchor.py protected '#12-files-to-modify' --profile "$p" --snapshot "$s" | jgets 'd["protected"]')" "False" "protected: Files 는 보호 아님"
-  rm -f "$s"; s="$(mktemp -t sp-XXXXXX)"; snap "$FX/brief-sample.md" "$s"; p="$PROF_SD/brief.md"
+  rm -f "$s"; s="$(mktemp "${TMPDIR:-/tmp}/sp.XXXXXX")"; snap "$FX/brief-sample.md" "$s"; p="$PROF_SD/brief.md"
   assert_eq "$(py docreview_anchor.py protected '#6-사용자-원문' --profile "$p" --snapshot "$s" | jgets 'd["immutable"], d["fix_allowed"]')" "(True, False)" "protected: brief §6 은 immutable 이고 fix 불가"
   assert_eq "$(py docreview_anchor.py protected '#2-제약' --profile "$p" --snapshot "$s" | jgets 'd["immutable"], d["fix_allowed"], d["protected"]')" "(False, True, False)" "protected: brief §2 는 fix 가능"
   assert_eq "$(py docreview_anchor.py protected '#1-goal' --profile "$p" --snapshot "$s" | jgets 'd["protected"], d["fix_allowed"]')" "(True, False)" "protected: brief §1 Goal 은 보호 부류"
@@ -196,7 +207,7 @@ case_anchor_refs() {
 # ── 상태 전이 ─────────────────────────────────────────────────────
 # finding 을 손으로 심는다 — 라우터가 붙이는 필드까지 채운 최종 모양이다.
 seed_findings() {   # seed_findings <state-dir> <json-text>
-  local f; f="$(mktemp -t seed-XXXXXX.json)"; printf '%s' "$2" > "$f"
+  local f; f="$(mktemp "${TMPDIR:-/tmp}/seed-XXXXXX.json.XXXXXX")"; printf '%s' "$2" > "$f"
   py docreview_state.py record-findings --state-dir "$1" --json "$f" >/dev/null; local rc=$?; rm -f "$f"; return $rc
 }
 F_DEC='{"id":"aaaa0001#r1.1","lineage":"aaaa0001#r1.1","bucket":"aaaa0001","origin":"reviewer","layer":2,"category":"ambiguity","anchor":"#12-files-to-modify","edit_scope":"#12-files-to-modify","disposition":"decide","summary":"파일 목록이 두 가지로 읽힌다","evidence":"12행","blocks":[],"kind":"pre"}'
@@ -270,7 +281,7 @@ _r1_templated() {   # _r1_templated <profile> <doc> — r1 과 같은 계약(1�
     c="$(printf '%s' "$key" | cksum)"; name="r1-${c%% *}-${c##* }"
     if [ -f "$T/$name.meta" ] && [ "$(sed -n 1p "$T/$name.meta" 2>/dev/null)" = "$key" ]; then
       o="$(sed -n 2p "$T/$name.meta")"
-      if n="$(mktemp -d -t docreview-XXXXXX)" && cp -R "$T/$name/." "$n/" 2>/dev/null; then
+      if n="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" && cp -R "$T/$name/." "$n/" 2>/dev/null; then
         if python3 -c "$_R1_REWRITE" "$SCRIPTS" "$n" "$o" >/dev/null 2>&1; then echo "$n"; return 0; fi
         _r1_note "원장을 다시 적지 못했다"
       else _r1_note "복사하지 못했다"; fi
@@ -286,7 +297,7 @@ _r1_templated() {   # _r1_templated <profile> <doc> — r1 과 같은 계약(1�
 r1_templates_on() {   # 이 셸의 r1 을 템플릿 길로 켠다 — 이미 켜져 있으면 그대로 둔다. 종료 코드는 늘 0
   _r1_engine_warm
   if [ -n "${DOCREVIEW_R1_TEMPLATES:-}" ]; then return 0; fi
-  if _R1_TEMPLATES_OWN="$(mktemp -d -t docreview-r1tpl-XXXXXX)"; then DOCREVIEW_R1_TEMPLATES="$_R1_TEMPLATES_OWN"
+  if _R1_TEMPLATES_OWN="$(mktemp -d "${TMPDIR:-/tmp}/docreview-r1tpl.XXXXXX")"; then DOCREVIEW_R1_TEMPLATES="$_R1_TEMPLATES_OWN"
   else _R1_TEMPLATES_OWN=""; echo "[cases.sh] r1 템플릿 폴더를 만들지 못했다 — 템플릿 없이 돈다" >&2; fi
   return 0
 }
@@ -310,7 +321,7 @@ _r1_meta_stamp() {   # _r1_meta_stamp <templates> → .meta 마다 (inode, 수�
 }
 case_r1_template_isolated() {   # r1 템플릿: 둘째 · 셋째 r1 은 템플릿을 복사하고, 앞 원장에 쓴 것이 뒤 복사본 · 템플릿에 새지 않는다
   local DOCREVIEW_R1_TEMPLATES w a b c o tpl m0 n
-  w="$(mktemp -d -t docreview-r1tpl-XXXXXX)" || { no "r1 템플릿: 폴더를 만들지 못했다"; return; }
+  w="$(mktemp -d "${TMPDIR:-/tmp}/docreview-r1tpl.XXXXXX")" || { no "r1 템플릿: 폴더를 만들지 못했다"; return; }
   DOCREVIEW_R1_TEMPLATES="$w/t"; mkdir -p "$w/t"
   a="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
   for tpl in "$w/t"/r1-*; do [ -d "$tpl" ] && break; done
@@ -336,7 +347,7 @@ case_r1_template_isolated() {   # r1 템플릿: 둘째 · 셋째 r1 은 템플�
 }
 case_r1_template_follows_doc_content() {   # r1 템플릿: 같은 경로의 문서가 바뀌면 새 내용으로 짓는다
   local DOCREVIEW_R1_TEMPLATES w a b
-  w="$(mktemp -d -t docreview-r1tpl-XXXXXX)" || { no "r1 템플릿(내용): 폴더를 만들지 못했다"; return; }
+  w="$(mktemp -d "${TMPDIR:-/tmp}/docreview-r1tpl.XXXXXX")" || { no "r1 템플릿(내용): 폴더를 만들지 못했다"; return; }
   DOCREVIEW_R1_TEMPLATES="$w/t"; mkdir -p "$w/t"
   cp "$FX/design-sample.md" "$w/doc.md"; a="$(r1 "$PROF_SD/design-doc.md" "$w/doc.md")"
   printf '\n덧붙인 문장 k2.\n' >> "$w/doc.md"; b="$(r1 "$PROF_SD/design-doc.md" "$w/doc.md")"
@@ -347,7 +358,7 @@ case_r1_template_follows_doc_content() {   # r1 템플릿: 같은 경로의 문�
 }
 case_r1_template_key_engine_env() {   # r1 템플릿: 같은 템플릿 폴더에서 엔진 내용이나 DEVBREW_DOCREVIEW_* 값이 바뀌면 새로 짓는다
   local DOCREVIEW_R1_TEMPLATES SCRIPTS="$SCRIPTS" w a b c e
-  w="$(mktemp -d -t docreview-r1tpl-XXXXXX)" || { no "r1 템플릿(키): 폴더를 만들지 못했다"; return; }
+  w="$(mktemp -d "${TMPDIR:-/tmp}/docreview-r1tpl.XXXXXX")" || { no "r1 템플릿(키): 폴더를 만들지 못했다"; return; }
   DOCREVIEW_R1_TEMPLATES="$w/t"; mkdir -p "$w/t" "$w/e"
   cp "$SCRIPTS"/*.py "$w/e/" || no "r1 템플릿(키): 엔진 사본을 만들지 못했다"
   SCRIPTS="$w/e"
@@ -363,7 +374,7 @@ case_r1_template_key_engine_env() {   # r1 템플릿: 같은 템플릿 폴더에
 }
 case_r1_template_round_start_after_call() {   # r1 템플릿: 복사본의 라운드 시작은 r1 을 부르기 전에 쓴 파일보다 뒤다
   local DOCREVIEW_R1_TEMPLATES w a b
-  w="$(mktemp -d -t docreview-r1tpl-XXXXXX)" || { no "r1 템플릿(시작): 폴더를 만들지 못했다"; return; }
+  w="$(mktemp -d "${TMPDIR:-/tmp}/docreview-r1tpl.XXXXXX")" || { no "r1 템플릿(시작): 폴더를 만들지 못했다"; return; }
   DOCREVIEW_R1_TEMPLATES="$w/t"; mkdir -p "$w/t"
   a="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"; rm -rf "$a"
   : > "$w/before"
@@ -383,7 +394,7 @@ ds.save_state(sys.argv[2], st)
 '
 case_r1_template_round_start_late_second_save() {   # r1 템플릿: 원본의 둘째 저장이 첫 저장보다 한참 늦어도 복사본의 라운드 시작은 r1 을 부르기 전에 쓴 파일보다 뒤다
   local DOCREVIEW_R1_TEMPLATES w a b tpl
-  w="$(mktemp -d -t docreview-r1tpl-XXXXXX)" || { no "r1 템플릿(늦은 저장): 폴더를 만들지 못했다"; return; }
+  w="$(mktemp -d "${TMPDIR:-/tmp}/docreview-r1tpl.XXXXXX")" || { no "r1 템플릿(늦은 저장): 폴더를 만들지 못했다"; return; }
   DOCREVIEW_R1_TEMPLATES="$w/t"; mkdir -p "$w/t"
   a="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"; rm -rf "$a"
   for tpl in "$w/t"/r1-*; do [ -d "$tpl" ] && break; done
@@ -399,7 +410,7 @@ case_r1_template_round_start_late_second_save() {   # r1 템플릿: 원본의 �
 }
 case_r1_template_unusable_falls_back() {   # r1 템플릿: 템플릿 폴더를 쓸 수 없으면 새로 짓고 한 줄 알린다
   local DOCREVIEW_R1_TEMPLATES w b
-  w="$(mktemp -d -t docreview-r1tpl-XXXXXX)" || { no "r1 템플릿(대체): 폴더를 만들지 못했다"; return; }
+  w="$(mktemp -d "${TMPDIR:-/tmp}/docreview-r1tpl.XXXXXX")" || { no "r1 템플릿(대체): 폴더를 만들지 못했다"; return; }
   : > "$w/not-a-dir"; DOCREVIEW_R1_TEMPLATES="$w/not-a-dir"
   b="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md" 2>"$w/err")"
   assert_eq "$(st_yaml "$b" 'st["round"]' 2>/dev/null)" "1" "r1 템플릿(대체): 템플릿을 못 써도 1라운드 원장을 낸다"
@@ -694,7 +705,7 @@ case_AC38_audit_row10_11_entry_flags() {
   put_snap "$d" "$d/s3.json" && py docreview_state.py begin-round --state-dir "$d" >/dev/null
   local err; err=""; put_snap "$d" "$d/s4.json" && err="$(py docreview_state.py begin-round --state-dir "$d" --extra-approval '   ' --extra-approval-source typed 2>&1 >/dev/null)"; rc=$?
   assert_contains "$err" '"reason": "extra_approval_blank"' "AC38 감사11: 공백뿐인 추가 승인은 거부"
-  rm -rf "$d"
+  rm -rf "$d" "$dmc"
 }
 # ── AC38 — 쓰는 때의 울타리 하나(불변 절 ∪ 결정 기록 · 미룸 절)가 면제를 정한다 ─────────────
 br() {   # br <state-dir> <doc> — 그 문서로 다음 라운드를 연다(스냅숏 s<n>.json)
@@ -904,7 +915,7 @@ case_AC38_r3_f7_invisible_blank_quote() {
 }
 # ── AC38 — 결정 기록 · 미룸 절의 줄 출처: 엔진이 쓴 줄만 지나간다 ─────────────────────────
 mk_doc_state() {   # mk_doc_state <src-doc> <profile> → state dir. 문서는 그 안의 doc.md 다(원장의 문서 = 엔진이 줄을 쓰는 문서)
-  local d; d="$(mktemp -d -t docreview-XXXXXX)" || return 1
+  local d; d="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || return 1
   cp "$1" "$d/doc.md"
   py docreview_state.py init --state-dir "$d" --doc "$d/doc.md" --profile "$2" >/dev/null || { echo "$d"; return 1; }
   echo "$d"
@@ -1736,7 +1747,7 @@ case_precap_zero_open_not_two_stage() {
 }
 case_T45_decision_log_append_only() {
   local d; d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"; seed_findings "$d" "[$F_DEC]"
-  local log; log="$(mktemp -t log-XXXXXX.md)"; cp "$FX/design-sample.md" "$log"
+  local log; log="$(mktemp "${TMPDIR:-/tmp}/log-XXXXXX.md.XXXXXX")"; cp "$FX/design-sample.md" "$log"
   py docreview_state.py decide --state-dir "$d" --id 'aaaa0001#r1.1' --choice adopt --quote '첫 결정' --log-file "$log" >/dev/null
   local first; first="$(st_yaml "$d" 'st["decision_log"][0]')"
   # 문서 파일의 바이트(메모리 dict 와는 다른 산출물)를 둘째 append 전에 잡아 둔다.
@@ -1950,7 +1961,7 @@ _same_as_fields_run() {   # _same_as_fields_run <크리틱 요약> <코덱스 �
   local cr cx d fc fx rt q cx_ev_line="" cx_repl_line="" ev_want
   [ "$cx_ev" = "-" ] || cx_ev_line="    evidence: \"${cx_ev}\""$'\n'
   [ "$cx_repl" = "-" ] || cx_repl_line="    replacement: \"${cx_repl}\""$'\n'
-  cr="$(mktemp -t cr-XXXXXX.txt)"; cx="$(mktemp -t cx-XXXXXX.yaml)"; rt="$(mktemp -t rt-XXXXXX.txt)"
+  cr="$(mktemp "${TMPDIR:-/tmp}/cr-XXXXXX.txt.XXXXXX")"; cx="$(mktemp "${TMPDIR:-/tmp}/cx-XXXXXX.yaml.XXXXXX")"; rt="$(mktemp "${TMPDIR:-/tmp}/rt-XXXXXX.txt.XXXXXX")"
   printf '```docreview-layer1\n- ref: c1\n  category: overdesign\n  anchor: "#51-parts"\n  disposition: decide\n  summary: "%s"\n  evidence: "크리틱 근거"\n  replacement: "%s"\n  if_unfixed: "크리틱 결과"\n```\n```docreview-layer2\n[]\n```\n' "$1" "$repl_lit" > "$cr"
   printf 'findings:\n  - agent: codex-reviewer\n    ref: x1\n    layer: 1\n    category: overdesign\n    anchor: "#51-parts"\n    disposition: decide\n    summary: "%s"\n%s%smeta:\n  codex_failed: false\n' "$2" "$cx_ev_line" "$cx_repl_line" > "$cx"
   d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
@@ -2014,7 +2025,7 @@ case_T05_T06_reject() {
 case_AC27_unknown_verdict_coerced() {
   local d; d="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md" "$FX/critic-r1.txt" "$FX/codex-failed.yaml" "--skip")"
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$(critic_now "$d" "$FX/critic-r1.txt")" --codex "$(codex_now "$d" "$FX/codex-failed.yaml")" > "$d/prep.json"
-  local rt; rt="$(mktemp -t rt-XXXXXX.txt)"
+  local rt; rt="$(mktemp "${TMPDIR:-/tmp}/rt-XXXXXX.txt.XXXXXX")"
   printf '```docreview-recritic\nverdicts:\n  - f: "f1"\n    verdict: maybe\nadded: []\n```\n' > "$rt"
   py docreview_route.py finalize --state-dir "$d" --recritic "$rt" --doc "$FX/design-sample.md" > "$d/fin.json"
   assert_eq "$(jget "$d/fin.json" 'd["adjudication_coerced"] >= 1')" "True" "AC27(1b): 어휘 밖 verdict 는 조용히 confirm 이 되지 않고 coerced 로 계수된다"
@@ -2033,7 +2044,7 @@ case_AC27_unknown_verdict_coerced() {
 # critic 층 2 · codex)이라 파손 항목을 자리마다 하나씩 둔다 — 한 자리만 되돌려도 held 가 3 에서 떨어진다.
 case_normalize_hold_and_coerced_reach_finalize() {
   local cr cx rt d f3
-  cr="$(mktemp -t cr-XXXXXX.txt)"; cx="$(mktemp -t cx-XXXXXX.yaml)"; rt="$(mktemp -t rt-XXXXXX.txt)"
+  cr="$(mktemp "${TMPDIR:-/tmp}/cr-XXXXXX.txt.XXXXXX")"; cx="$(mktemp "${TMPDIR:-/tmp}/cx-XXXXXX.yaml.XXXXXX")"; rt="$(mktemp "${TMPDIR:-/tmp}/rt-XXXXXX.txt.XXXXXX")"
   printf '```docreview-layer1\n- ref: c1\n  category: scope\n  anchor: "#2-goals"\n  disposition: decide\n  summary: "정상 항목"\n- ref: c2\n  category: scope\n  summary: "앵커 없는 항목"\n- ref: c3\n  category: scope\n  anchor: "#3-non-goals"\n  disposition: bogus\n  summary: "어휘 밖 처분"\n```\n```docreview-layer2\n- ref: c4\n  category: placeholder\n  anchor: "#12-files-to-modify"\n```\n' > "$cr"
   printf 'findings:\n  - agent: codex-reviewer\n    ref: x1\n    layer: 1\n    category: scope\n    disposition: decide\n    summary: "codex 앵커 없는 항목"\nmeta:\n  codex_failed: false\n' > "$cx"
   d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
@@ -2051,7 +2062,7 @@ case_normalize_hold_and_coerced_reach_finalize() {
 case_AC7b_unknown_same_as_target_coerced() {
   local d; d="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md" "$FX/critic-r1.txt" "$FX/codex-failed.yaml" "--skip")"
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$(critic_now "$d" "$FX/critic-r1.txt")" --codex "$(codex_now "$d" "$FX/codex-failed.yaml")" > "$d/prep.json"
-  local rt; rt="$(mktemp -t rt-XXXXXX.txt)"
+  local rt; rt="$(mktemp "${TMPDIR:-/tmp}/rt-XXXXXX.txt.XXXXXX")"
   printf '```docreview-recritic\nverdicts:\n  - f: "f1"\n    verdict: confirm\n    same_as: ["zzzz9999#r1.1"]\nadded: []\n```\n' > "$rt"
   py docreview_route.py finalize --state-dir "$d" --recritic "$rt" --doc "$FX/design-sample.md" > "$d/fin.json"
   assert_eq "$(jget "$d/fin.json" 'd["adjudication_held"]')" "0" "AC7b: f1 은 known item — hold 를 안 타고 union-find 단계에 실제로 도달한다(중간 사실)"
@@ -2061,7 +2072,7 @@ case_AC7b_unknown_same_as_target_coerced() {
 case_T07_codex_no_disposition() {
   local d; d="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
   assert_eq "$(fsum "$d" 'Deferred to plan 표' '["disposition"]')" "fix" "T07: recritic 이 to 로 붙인 값을 쓴다"
-  local t; t="$(mktemp -t rt-XXXXXX.txt)"; printf '```docreview-recritic\nverdicts: []\nadded: []\n```\n' > "$t"
+  local t; t="$(mktemp "${TMPDIR:-/tmp}/rt-XXXXXX.txt.XXXXXX")"; printf '```docreview-recritic\nverdicts: []\nadded: []\n```\n' > "$t"
   rm -rf "$d"; d="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md" "$FX/critic-r1.txt" "$FX/codex-r1.yaml" "$t")"
   assert_eq "$(fsum "$d" 'Deferred to plan 표' '["disposition"]')" "ask" "T07: 아무도 못 붙이면 ask (사람 쪽으로 기우는 유일한 자리)"
   rm -rf "$d" "$t"
@@ -2078,13 +2089,13 @@ case_T08_defer_disallowed() {
   rm -rf "$d"
 }
 case_T09_disallowed_up() {
-  local d t; t="$(mktemp -t cr-XXXXXX.txt)"
+  local d t; t="$(mktemp "${TMPDIR:-/tmp}/cr-XXXXXX.txt.XXXXXX")"
   printf '```docreview-layer1\n- ref: c0\n  category: direction\n  anchor: "#1-goal"\n  disposition: drop\n  summary: "방향 finding 을 drop 으로 냈다"\n```\n```docreview-layer2\n[]\n```\n' > "$t"
   d="$(route_r1 "$PROF_SD/brief.md" "$FX/brief-sample.md" "$t" "$FX/codex-failed.yaml" "$FX/recritic-missing.txt")"
   assert_eq "$(fsum "$d" '방향 finding' '["disposition"]')" "decide" "T09: 보호 앵커라 decide (drop 은 brief 허용값이지만 보호가 이긴다)"
   rm -rf "$d" "$t"
   # 허용값 밖 + 비보호: seed 프로필(허용 decide/ask/fix/drop)에 defer 아닌 값이 올 수 없으므로 T09 의 '상위 최소값' 분기는 generic 에 fix 를 금지한 임시 프로필로 잰다
-  local pp; pp="$(mktemp -t prof-XXXXXX.md)"; sed 's/^allowed_dispositions: .*/allowed_dispositions: [decide, ask, drop]/' "$PROF_QG/generic.md" > "$pp"
+  local pp; pp="$(mktemp "${TMPDIR:-/tmp}/prof-XXXXXX.md.XXXXXX")"; sed 's/^allowed_dispositions: .*/allowed_dispositions: [decide, ask, drop]/' "$PROF_QG/generic.md" > "$pp"
   printf '```docreview-layer1\n[]\n```\n```docreview-layer2\n- ref: c1\n  category: completeness\n  anchor: "#12-files-to-modify"\n  disposition: fix\n  summary: "fix 가 불허인 프로필"\n```\n' > "$t"
   d="$(route_r1 "$pp" "$FX/design-sample.md" "$t" "$FX/codex-failed.yaml" "$FX/recritic-missing.txt")"
   assert_eq "$(fsum "$d" 'fix 가 불허' '["disposition"]')" "ask" "T09: 허용값 밖 fix → 그보다 높은 허용 최소값 ask + coerced"
@@ -2103,10 +2114,10 @@ case_T10_protected_decide() {
 # raise × 적용처 1=protected/2=immutable) — 네 칸을 각각 케이스로 잠근다.
 case_T10_invalidated_reject_still_promotes() {   # A×1: 무효 reject × protected
   local d; d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
-  local t; t="$(mktemp -t cr-XXXXXX.txt)"
+  local t; t="$(mktemp "${TMPDIR:-/tmp}/cr-XXXXXX.txt.XXXXXX")"
   printf '```docreview-layer1\n[]\n```\n```docreview-layer2\n- ref: c1\n  category: ambiguity\n  anchor: "#11-acceptance-criteria"\n  disposition: fix\n  summary: "회귀 방지 A1: 무효 reject 뒤에도 보호 승격"\n```\n' > "$t"
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$t" --codex "$(codex_now "$d" "$FX/codex-failed.yaml")" > "$d/prep.json"
-  local rt; rt="$(mktemp -t rt-XXXXXX.txt)"
+  local rt; rt="$(mktemp "${TMPDIR:-/tmp}/rt-XXXXXX.txt.XXXXXX")"
   printf '```docreview-recritic\nverdicts:\n  - f: "f1"\n    verdict: reject\nadded: []\n```\n' > "$rt"
   py docreview_route.py finalize --state-dir "$d" --recritic "$rt" --doc "$FX/design-sample.md" > "$d/fin.json"
   assert_eq "$(fsum "$d" '회귀 방지 A1' '["disposition"]')" "decide" "회귀 A×1: 보호 앵커의 fix 는 evidence 없는 reject(무효 → confirm 취급) 뒤에도 승격된다"
@@ -2115,10 +2126,10 @@ case_T10_invalidated_reject_still_promotes() {   # A×1: 무효 reject × protec
 }
 case_T10_invalidated_raise_still_promotes() {   # B×1: 하향 raise × protected
   local d; d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
-  local t; t="$(mktemp -t cr-XXXXXX.txt)"
+  local t; t="$(mktemp "${TMPDIR:-/tmp}/cr-XXXXXX.txt.XXXXXX")"
   printf '```docreview-layer1\n[]\n```\n```docreview-layer2\n- ref: c1\n  category: ambiguity\n  anchor: "#11-acceptance-criteria"\n  disposition: fix\n  summary: "회귀 방지 B1: 하향 raise 뒤에도 보호 승격"\n```\n' > "$t"
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$t" --codex "$(codex_now "$d" "$FX/codex-failed.yaml")" > "$d/prep.json"
-  local rt; rt="$(mktemp -t rt-XXXXXX.txt)"
+  local rt; rt="$(mktemp "${TMPDIR:-/tmp}/rt-XXXXXX.txt.XXXXXX")"
   printf '```docreview-recritic\nverdicts:\n  - f: "f1"\n    verdict: raise\n    to: drop\nadded: []\n```\n' > "$rt"
   py docreview_route.py finalize --state-dir "$d" --recritic "$rt" --doc "$FX/design-sample.md" > "$d/fin.json"
   assert_eq "$(fsum "$d" '회귀 방지 B1' '["disposition"]')" "decide" "회귀 B×1: 보호 앵커의 fix 는 하향 raise(무시 → coerced) 뒤에도 승격된다"
@@ -2127,10 +2138,10 @@ case_T10_invalidated_raise_still_promotes() {   # B×1: 하향 raise × protecte
 }
 case_T12_invalidated_reject_still_promotes() {   # A×2: 무효 reject × immutable
   local d; d="$(r1 "$PROF_SD/brief.md" "$FX/brief-sample.md")"
-  local t; t="$(mktemp -t cr-XXXXXX.txt)"
+  local t; t="$(mktemp "${TMPDIR:-/tmp}/cr-XXXXXX.txt.XXXXXX")"
   printf '```docreview-layer1\n[]\n```\n```docreview-layer2\n- ref: c1\n  category: omission\n  anchor: "#6-사용자-원문"\n  disposition: fix\n  summary: "회귀 방지 A2: 무효 reject 뒤에도 불변 승격"\n```\n' > "$t"
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$t" --codex "$(codex_now "$d" "$FX/codex-failed.yaml")" > "$d/prep.json"
-  local rt; rt="$(mktemp -t rt-XXXXXX.txt)"
+  local rt; rt="$(mktemp "${TMPDIR:-/tmp}/rt-XXXXXX.txt.XXXXXX")"
   printf '```docreview-recritic\nverdicts:\n  - f: "f1"\n    verdict: reject\nadded: []\n```\n' > "$rt"
   py docreview_route.py finalize --state-dir "$d" --recritic "$rt" --doc "$FX/brief-sample.md" > "$d/fin.json"
   assert_eq "$(fsum "$d" '회귀 방지 A2' '["disposition"]')" "decide" "회귀 A×2: 불변 앵커의 fix 는 evidence 없는 reject(무효 → confirm 취급) 뒤에도 승격된다"
@@ -2139,10 +2150,10 @@ case_T12_invalidated_reject_still_promotes() {   # A×2: 무효 reject × immuta
 }
 case_T12_invalidated_raise_still_promotes() {   # B×2: 하향 raise × immutable
   local d; d="$(r1 "$PROF_SD/brief.md" "$FX/brief-sample.md")"
-  local t; t="$(mktemp -t cr-XXXXXX.txt)"
+  local t; t="$(mktemp "${TMPDIR:-/tmp}/cr-XXXXXX.txt.XXXXXX")"
   printf '```docreview-layer1\n[]\n```\n```docreview-layer2\n- ref: c1\n  category: omission\n  anchor: "#6-사용자-원문"\n  disposition: fix\n  summary: "회귀 방지 B2: 하향 raise 뒤에도 불변 승격"\n```\n' > "$t"
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$t" --codex "$(codex_now "$d" "$FX/codex-failed.yaml")" > "$d/prep.json"
-  local rt; rt="$(mktemp -t rt-XXXXXX.txt)"
+  local rt; rt="$(mktemp "${TMPDIR:-/tmp}/rt-XXXXXX.txt.XXXXXX")"
   printf '```docreview-recritic\nverdicts:\n  - f: "f1"\n    verdict: raise\n    to: drop\nadded: []\n```\n' > "$rt"
   py docreview_route.py finalize --state-dir "$d" --recritic "$rt" --doc "$FX/brief-sample.md" > "$d/fin.json"
   assert_eq "$(fsum "$d" '회귀 방지 B2' '["disposition"]')" "decide" "회귀 B×2: 불변 앵커의 fix 는 하향 raise(무시 → coerced) 뒤에도 승격된다"
@@ -2154,7 +2165,7 @@ case_T11_permit_keeps_disposition() {
   local gid; gid="$(fsum "$d" '목표 B' '["id"]')"
   py docreview_state.py decide --state-dir "$d" --id "$gid" --choice adopt --quote '목표 B 문구 수정 승인' >/dev/null
   next_round "$d" "$FX/design-sample-r2.md" >/dev/null
-  local t; t="$(mktemp -t cr-XXXXXX.txt)"
+  local t; t="$(mktemp "${TMPDIR:-/tmp}/cr-XXXXXX.txt.XXXXXX")"
   printf '```docreview-layer1\n[]\n```\n```docreview-layer2\n- ref: c1\n  category: ambiguity\n  anchor: "#2-goals"\n  disposition: fix\n  summary: "목표 B 문구 후속 손질"\n```\n' > "$t"
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$t" --codex "$(codex_now "$d" "$FX/codex-failed.yaml")" > "$d/prep2.json"
   py docreview_route.py finalize --state-dir "$d" --recritic "$FX/recritic-missing.txt" --doc "$FX/design-sample-r2.md" > "$d/fin.json"
@@ -2175,7 +2186,7 @@ case_AC24_stale_permit_does_not_cover() {
   next_round "$d" "$FX/design-sample-r2.md" >/dev/null     # 라운드 2 — permit 소모
   next_round "$d" "$FX/design-sample-r2.md" >/dev/null     # 라운드 3 — permit 은 라운드 2 의 것, 이제 낡았다
   assert_eq "$(st_yaml "$d" 'st["round"], [p["round"] for p in st["permits"].values()]')" "(3, [2])" "AC24: 라운드 3 인데 permit 은 라운드 2 의 것(permits 는 삭제되지 않는다)"
-  local t; t="$(mktemp -t cr-XXXXXX.txt)"
+  local t; t="$(mktemp "${TMPDIR:-/tmp}/cr-XXXXXX.txt.XXXXXX")"
   printf '```docreview-layer1\n[]\n```\n```docreview-layer2\n- ref: c1\n  category: ambiguity\n  anchor: "%s"\n  disposition: fix\n  summary: "낡은 permit 앵커의 새 fix"\n```\n' "$anc" > "$t"
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$t" --codex "$(codex_now "$d" "$FX/codex-failed.yaml")" > "$d/prep3.json"
   # fsum 은 "$1/fin.json" 을 고정으로 읽는다(다른 접미사를 안 받는다) — round1 산출물을
@@ -2190,7 +2201,7 @@ case_AC24_stale_permit_does_not_cover() {
   rm -rf "$d" "$t"
 }
 case_T12_immutable_fix_to_decide() {
-  local d t; t="$(mktemp -t cr-XXXXXX.txt)"
+  local d t; t="$(mktemp "${TMPDIR:-/tmp}/cr-XXXXXX.txt.XXXXXX")"
   printf '```docreview-layer1\n[]\n```\n```docreview-layer2\n- ref: c1\n  category: omission\n  anchor: "#6-사용자-원문"\n  disposition: fix\n  summary: "원문 문장을 고치자"\n```\n' > "$t"
   d="$(route_r1 "$PROF_SD/brief.md" "$FX/brief-sample.md" "$t" "$FX/codex-failed.yaml" "$FX/recritic-missing.txt")"
   assert_eq "$(fsum "$d" '원문 문장' '["disposition"], [x for x in d["findings"] if "원문 문장" in x["summary"]][0]["immutable"]')" "('decide', True)" "T12·AC11: §6 의 fix → decide(immutable)"
@@ -2211,7 +2222,7 @@ case_T14_T15_lineage() {
   local fid lin; fid="$(fsum "$d" 'AC 가 하나뿐' '["id"]')"; lin="$(fsum "$d" 'AC 가 하나뿐' '["lineage"]')"
   assert_eq "$fid" "$lin" "T14: 새 finding 의 계보 뿌리는 자기 id"
   next_round "$d" "$FX/design-sample.md" >/dev/null
-  local t; t="$(mktemp -t cr-XXXXXX.txt)"
+  local t; t="$(mktemp "${TMPDIR:-/tmp}/cr-XXXXXX.txt.XXXXXX")"
   printf '```docreview-layer1\n[]\n```\n```docreview-layer2\n- ref: c1\n  category: ambiguity\n  anchor: "#1-context"\n  disposition: fix\n  summary: "AC 가 여전히 하나뿐이다"\n- ref: c2\n  category: ambiguity\n  anchor: "#1-context"\n  disposition: fix\n  supersedes: "%s"\n  summary: "명시 지목"\n```\n' "$fid" > "$t"
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$t" --codex "$(codex_now "$d" "$FX/codex-failed.yaml")" > "$d/prep2.json"
   py docreview_route.py finalize --state-dir "$d" --recritic "$FX/recritic-missing.txt" --doc "$FX/design-sample.md" > "$d/fin.json"
@@ -2223,7 +2234,7 @@ case_T15_auto_lineage() {
   local d; d="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
   local lin; lin="$(fsum "$d" 'AC 가 하나뿐' '["lineage"]')"
   next_round "$d" "$FX/design-sample.md" >/dev/null
-  local t; t="$(mktemp -t cr-XXXXXX.txt)"
+  local t; t="$(mktemp "${TMPDIR:-/tmp}/cr-XXXXXX.txt.XXXXXX")"
   printf '```docreview-layer1\n[]\n```\n```docreview-layer2\n- ref: c1\n  category: ambiguity\n  anchor: "#1-context"\n  disposition: fix\n  summary: "지목 없이 같은 자리"\n```\n' > "$t"
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$t" --codex "$(codex_now "$d" "$FX/codex-failed.yaml")" > "$d/prep2.json"
   py docreview_route.py finalize --state-dir "$d" --recritic "$FX/recritic-missing.txt" --doc "$FX/design-sample.md" > "$d/fin.json"
@@ -2241,7 +2252,7 @@ case_T17_revival_notice() {
   local gid; gid="$(fsum "$d" '목표 B' '["id"]')"
   py docreview_state.py decide --state-dir "$d" --id "$gid" --choice reject --quote '목표 B 는 그대로 둔다' >/dev/null
   next_round "$d" "$FX/design-sample.md" >/dev/null
-  local t; t="$(mktemp -t cr-XXXXXX.txt)"
+  local t; t="$(mktemp "${TMPDIR:-/tmp}/cr-XXXXXX.txt.XXXXXX")"
   printf '```docreview-layer1\n[]\n```\n```docreview-layer2\n- ref: c1\n  category: ambiguity\n  anchor: "#2-goals"\n  disposition: fix\n  summary: "목표 B 가 또 두 가지로 읽힌다"\n```\n' > "$t"
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$t" --codex "$(codex_now "$d" "$FX/codex-failed.yaml")" > "$d/prep2.json"
   py docreview_route.py finalize --state-dir "$d" --recritic "$FX/recritic-missing.txt" --doc "$FX/design-sample.md" > "$d/fin.json"
@@ -3046,10 +3057,10 @@ case_reraise_successor_immune_to_recritic() {
   local gid; gid="$(fsum "$d" 'Non-goals' '["id"]')"
   py docreview_state.py decide --state-dir "$d" --id "$gid" --choice adopt --quote '채택' >/dev/null
   next_round "$d" "$FX/design-sample.md" >/dev/null        # 변경 없음 → expired + 재상승 예약
-  local t; t="$(mktemp -t cr-XXXXXX.txt)"
+  local t; t="$(mktemp "${TMPDIR:-/tmp}/cr-XXXXXX.txt.XXXXXX")"
   printf '```docreview-layer1\n[]\n```\n```docreview-layer2\n- ref: c1\n  category: ambiguity\n  anchor: "#2-goals"\n  disposition: fix\n  summary: "재상승과 무관한 동행 finding"\n```\n' > "$t"
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$t" --codex "$(codex_now "$d" "$FX/codex-failed.yaml")" > "$d/prep2.json"
-  local rt; rt="$(mktemp -t rt-XXXXXX.txt)"
+  local rt; rt="$(mktemp "${TMPDIR:-/tmp}/rt-XXXXXX.txt.XXXXXX")"
   printf '```docreview-recritic\nverdicts:\n  - f: "%s"\n    verdict: reject\n    evidence: "적대적: 재상승 계보(원본 id)를 직접 기각 시도"\n    same_as: ["%s"]\n  - f: "f1"\n    verdict: confirm\n    same_as: ["%s"]\nadded: []\n```\n' "$gid" "$gid" "$gid" > "$rt"
   py docreview_route.py finalize --state-dir "$d" --recritic "$rt" --doc "$FX/design-sample.md" > "$d/fin.json"
   assert_eq "$(jget "$d/fin.json" 'sorted(x["disposition"] for x in d["findings"] if x.get("supersedes")=="'"$gid"'")')" \
@@ -3184,7 +3195,7 @@ case_init_same_doc_idempotent() {
 }
 # 빈 --state-dir 는 `Path("")` = cwd 다 — cwd 에 원장이 생기면 안 된다.
 case_init_empty_state_dir_refused() {
-  local w o rc; w="$(mktemp -d -t docreview-XXXXXX)"; o="$(mktemp -d -t docreview-XXXXXX)"
+  local w o rc; w="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")"; o="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")"
   ( cd "$w" && py docreview_state.py init --state-dir "" --doc "$FX/design-sample.md" --profile "$PROF_SD/design-doc.md" ) >"$o/out" 2>"$o/err"; rc=$?
   assert_eq "$rc" "1" "빈 state-dir: init 이 rc 1 로 거부한다"
   assert_file_grep "$o/err" '"reason": "state_dir_missing"' "빈 state-dir: 사유는 state_dir_missing"
@@ -3199,7 +3210,7 @@ case_init_empty_state_dir_refused() {
 # **파일 이름이 같게** 둔다: 이름표(stem)만으로 갈리면 도출에서 문서 경로가 빠져도 이 셀이
 # 통과한다. 유일성은 경로의 정체가 져야 한다.
 case_state_dir_for_per_doc() {
-  local w a1 a2 a3 b rc; w="$(mktemp -d -t docreview-XXXXXX)"
+  local w a1 a2 a3 b rc; w="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")"
   mkdir -p "$w/other"; cp "$FX/design-sample.md" "$w/other/design-sample.md"
   ln -s "$FX/design-sample.md" "$w/link.md"
   a1="$(py docreview_state.py state-dir-for --root "$w/root" --doc "$FX/design-sample.md")"
@@ -3233,7 +3244,7 @@ case_state_dir_for_per_doc() {
   rm -rf "$w"
 }
 case_init_relative_doc_refused() {
-  local d rc; d="$(mktemp -d -t docreview-XXXXXX)"
+  local d rc; d="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")"
   ( cd "$FX" && py docreview_state.py init --state-dir "$d" --doc design-sample.md --profile "$PROF_SD/design-doc.md" ) >"$d/out" 2>"$d/err"; rc=$?
   assert_eq "$rc" "1" "상대 문서: init 이 상대 --doc 을 rc 1 로 거부한다 (문서 정체가 cwd 의 함수가 되지 않는다)"
   assert_file_grep "$d/err" '"reason": "doc_not_absolute"' "상대 문서: 사유는 doc_not_absolute"
@@ -3898,7 +3909,7 @@ case_AC2_append_new_item_only() {
   assert_eq "$(ac2_diff "$FX/brief-append-r2-blank.md")" "([], ['append-only'])" "AC2 양성: 빈 줄 뒤 새 항목도 append-only 면제다"
   assert_eq "$(ac2_diff "$FX/brief-append-r2-cont.md")" "(['#6-사용자-원문'], [])" "AC2 음성: 들여쓴 이어 쓴 줄은 바뀜이다"
   local d s1 res
-  s1="$(mktemp -d -t docreview-XXXXXX)/s.json"; snap "$FX/brief-append-r1.md" "$s1"
+  s1="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")/s.json"; snap "$FX/brief-append-r1.md" "$s1"
   res="$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8")); print(all(isinstance(s.get("item_marks"),str) and len(s["item_marks"])==len(s["line_hashes"]) for s in d["sections"]))' "$s1")"
   assert_eq "$res" "True" "AC2: 스냅숏의 모든 절에 line_hashes 와 같은 길이의 item_marks 가 있다"
   rm -rf "$(dirname "$s1")"
@@ -4049,7 +4060,7 @@ case_config_maximum_refused() {
   err=""; put_snap "$d" "$s" && err="$(env -u DEVBREW_DOCREVIEW_DETECTORS python3 "$SCRIPTS/docreview_state.py" begin-round --state-dir "$d" --detectors 7 2>&1 >/dev/null)"; rc=$?
   assert_eq "$rc" "2" "max: --detectors 7 은 거부된다"
   assert_contains "$err" '"where": "진입"' "max: 진입 출처를 낸다"
-  local p; p="$(mktemp -d -t prof-XXXXXX)"
+  local p; p="$(mktemp -d "${TMPDIR:-/tmp}/prof.XXXXXX")"
   python3 -I -c 'import sys; t=open(sys.argv[1],encoding="utf-8").read(); t=t.replace("detectors: 1\n","detectors: 1\nrereview_cap: 11\n",1); open(sys.argv[2],"w",encoding="utf-8").write(t)' "$PROF_SD/design-doc.md" "$p/design-doc.md"
   err="$(py docreview_state.py profile-check "$p/design-doc.md" 2>&1 >/dev/null)"; rc=$?
   assert_eq "$rc" "2" "max: 프로필 rereview_cap 11 은 거부된다"
@@ -4072,7 +4083,7 @@ case_config_changes_between_rounds() {
   rm -rf "$d"
 }
 case_config_profile_fields() {
-  local p; p="$(mktemp -d -t prof-XXXXXX)"
+  local p; p="$(mktemp -d "${TMPDIR:-/tmp}/prof.XXXXXX")"
   python3 -I -c 'import sys; t=open(sys.argv[1],encoding="utf-8").read(); t=t.replace("detectors: 1\n","detectors: 2\nrereview_cap: 4\nrender_cap: 12\nsummary_width: 80\n",1); open(sys.argv[2],"w",encoding="utf-8").write(t)' "$PROF_SD/design-doc.md" "$p/design-doc.md"
   local d s; d="$(mk_state "$FX/design-sample.md" "$p/design-doc.md")" || { no "config: init 실패"; rm -rf "$p"; return; }
   s="$d/s1.json"; snap "$FX/design-sample.md" "$s"
@@ -4081,7 +4092,7 @@ case_config_profile_fields() {
   rm -rf "$d" "$p"
 }
 case_config_profile_string_refused() {
-  local p; p="$(mktemp -d -t prof-XXXXXX)"
+  local p; p="$(mktemp -d "${TMPDIR:-/tmp}/prof.XXXXXX")"
   python3 -I -c 'import sys; t=open(sys.argv[1],encoding="utf-8").read(); t=t.replace("detectors: 1\n","detectors: 1\nrender_cap: \"8\"\n",1); open(sys.argv[2],"w",encoding="utf-8").write(t)' "$PROF_SD/design-doc.md" "$p/design-doc.md"
   py docreview_state.py profile-check "$p/design-doc.md" >/dev/null 2>&1; local rc=$?
   assert_eq "$rc" "2" "config: 프로필의 문자열 값(render_cap: \"8\")은 정수형이 아니라 거부된다"
@@ -4260,7 +4271,7 @@ ac6_round2() {
     "$(py docreview_state.py gate --state-dir "$sd" | jgets 'len(d["blocked_expired"])')"
 }
 case_AC6_section_sign_anchor_normalized() {
-  local d doc doc2 cr eng id sd; d="$(mktemp -d -t docreview-XXXXXX)" || { no "AC6: mktemp 실패"; return; }
+  local d doc doc2 cr eng id sd; d="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || { no "AC6: mktemp 실패"; return; }
   doc="$d/doc.md"; { cat "$FX/design-sample.md"; printf '\n### §B 부분\n\n본문.\n'; } > "$doc"
   doc2="$d/doc2.md"; { cat "$FX/design-sample.md"; printf '\n### §B 부분\n\n본문을 고쳤다.\n'; } > "$doc2"
   snap "$doc" "$d/probe.json"
@@ -4553,7 +4564,7 @@ case_AC38_human_decision_refusals() {
   assert_eq "$(cksum < "$d/docreview-state.md")" "$before" "결정 줄 거부: 거부는 원장을 바꾸지 않는다"
   assert_eq "$(cksum < "$d/doc.md")" "$bdoc" "결정 줄 거부: 거부는 문서를 바꾸지 않는다"
   rm -rf "$d"
-  d="$(mktemp -d -t docreview-XXXXXX)"; cp "$FX/design-sample.md" "$d/doc.md"
+  d="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")"; cp "$FX/design-sample.md" "$d/doc.md"
   py docreview_state.py init --state-dir "$d" --doc "$d/doc.md" --profile "$PROF_QG/generic.md" >/dev/null; br "$d" "$d/doc.md"
   err="$(log_dec "$d" "$HB_LINE" "$HB_QUOTE" 2>&1 >/dev/null)"; rc=$?
   assert_eq "$rc $(printf '%s' "$err" | grep -c '"reason": "profile_decision_log_not_doc_section"')" "1 1" "결정 줄 거부: 결정 기록이 문서 절이 아닌 프로필"
@@ -4563,7 +4574,7 @@ case_AC38_human_decision_no_ledger_baseline() {
   # 원장이 없을 때(리뷰를 열기 전 — init 앞) 손으로 쓴 결정 줄은 첫 리뷰의 기준선이다 — 다음 라운드에 frozen_change 로
   # 오르지 않는다. 결정 줄 펜스가 「원장 없음 → 손으로 쓴다」 로 보내는 길이 바로 이것이다.
   local d
-  d="$(mktemp -d -t docreview-XXXXXX)" || { no "원장 없음 기준선: 임시 폴더 실패"; return; }
+  d="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || { no "원장 없음 기준선: 임시 폴더 실패"; return; }
   with_log "$FX/design-sample.md" "$d/doc.md" "$LOG_L1" "$HB_FULL"
   assert_eq "$([ -f "$d/docreview-state.md" ] && echo yes || echo no)" "no" "원장 없음 기준선: 결정 줄을 쓸 때 원장이 없다"
   py docreview_state.py init --state-dir "$d" --doc "$d/doc.md" --profile "$PROF_SD/design-doc.md" >/dev/null \
@@ -4595,7 +4606,7 @@ case_AC38_human_decision_count_prefix() {
   err="$(log_dec "$d" "$HB_LINE" '그대로 docreview 계수 — x r1: advice_new=0' 2>&1 >/dev/null)"; rc=$?
   assert_eq "$rc $(printf '%s' "$err" | grep -c '"reason": "quote_marker_forged"')" "2 1" "결정 줄 계수 머리: 사용자 말에 계수 줄 머리가 있으면 거부한다"
   assert_eq "$(cksum < "$d/docreview-state.md") $(cksum < "$d/doc.md")" "$before $bdoc" "결정 줄 계수 머리: 거부는 원장도 문서도 바꾸지 않는다"
-  t="$(mktemp -d -t declone-XXXXXX)"; cp -L "$SCRIPTS/docreview_state.py" "$SCRIPTS/docreview_config.py" "$t/"
+  t="$(mktemp -d "${TMPDIR:-/tmp}/declone.XXXXXX")"; cp -L "$SCRIPTS/docreview_state.py" "$SCRIPTS/docreview_config.py" "$t/"
   err="$(python3 "$t/docreview_state.py" log-decision --state-dir "$d" --log-file "$d/doc.md" --line "$HB_LINE" --quote "$HB_QUOTE" 2>&1 >/dev/null)"; rc=$?
   assert_eq "$rc $(printf '%s' "$err" | grep -c '"reason": "count_prefix_check_unavailable"')" "1 1" "결정 줄 계수 머리: 형제 모듈이 없으면 검사를 건너뛰지 않고 멈춘다"
   assert_eq "$(cksum < "$d/docreview-state.md") $(cksum < "$d/doc.md")" "$before $bdoc" "결정 줄 계수 머리: 형제 부재로 멈춰도 원장도 문서도 그대로다"
@@ -4664,7 +4675,7 @@ case_lineage_adopt_once_then_ask_again() {
 case_lineage_immutable_child_fenced() {
   # brief 프로필(`^6\.` 불변) — §6 의 하위 절이 앞에 끼운 `## 5.` 제목 밑으로 밀려난다. `## 5.` 는 fix_anchors 안이라
   # 지금 스냅숏만 보면 밀려난 절이 고칠 수 있는 절로 읽힌다.
-  local d out rc did; d="$(mktemp -d -t docreview-XXXXXX)" || { no "AC9 불변: 임시 폴더 실패"; return; }
+  local d out rc did; d="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || { no "AC9 불변: 임시 폴더 실패"; return; }
   python3 -I -c 'import sys
 t = open(sys.argv[1], encoding="utf-8").read() + "\n### 원문 부록\n\n- **S3** 「셋째 말」\n"
 open(sys.argv[2], "w", encoding="utf-8").write(t)
@@ -4705,7 +4716,7 @@ open(sys.argv[3], "w", encoding="utf-8").write(t[:i] + "## 5. 끼움\n\n끼운 �
   assert_eq "$rc $(printf '%s' "$out" | jgets 'd["contract"]')" "0 permit" "AC9 불변 양성 짝: 같은 permit 의 다른 절은 지나간다"
   rm -rf "$d"
   # fix_anchors 에 드는 절이 밀려난 불변 절뿐이면 불변 결정의 채택은 열 permit 이 없다
-  d="$(mktemp -d -t docreview-XXXXXX)" || { no "AC9 불변: 임시 폴더 실패"; return; }
+  d="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || { no "AC9 불변: 임시 폴더 실패"; return; }
   printf '%s\n' '# brief' '' '## 6. 사용자 원문' '' '- **S1** 「첫 말」' '' '### 2. 부록' '' '- **S2** 「둘째 말」' > "$d/r1.md"
   printf '%s\n' '# brief' '' '## 6. 사용자 원문' '' '- **S1** 「첫 말」' '' '## 7. 끼움' '' '끼운 절.' '' '### 2. 부록' '' '- **S2** 「둘째 말」' > "$d/r2.md"
   py docreview_state.py init --state-dir "$d" --doc "$d/r1.md" --profile "$PROF_SD/brief.md" >/dev/null || { no "AC9 불변: init 실패"; rm -rf "$d"; return; }
