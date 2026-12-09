@@ -435,5 +435,254 @@ class RepoPathTests(IsolatedGit):
         self.assertEqual(out.strip(), "")
 
 
+class OwnTests(IsolatedGit):
+    """주인 기록 — `devbrew.worktree.<관리 이름>.*` 를 레포의 공유 git 설정에 쓰고 지운다."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo = self.t / "repo"
+        self.g("init", "-q", str(self.repo))
+        self.g("-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q",
+               "--allow-empty", "-m", "init")
+
+    def g(self, *args, cwd=None):
+        env = self.env()
+        p = subprocess.run(
+            ["git"] + list(args),
+            env=env,
+            cwd=str(cwd or self.t),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            universal_newlines=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return p.stdout
+
+    def add_wt(self, path):
+        self.g("-C", str(self.repo), "worktree", "add", "-q", "--detach", str(path))
+        return Path(path)
+
+    def owner_keys(self):
+        """{키: 값} — 레포의 공유 설정(.git/config)에 있는 devbrew 키 전부."""
+        p = subprocess.run(
+            ["git", "-C", str(self.repo), "config", "--local", "--get-regexp", r"^devbrew\."],
+            env=self.env(),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            universal_newlines=True,
+            encoding="utf-8",
+        )
+        if p.returncode == 1:
+            return {}
+        self.assertEqual(p.returncode, 0, p.stderr)
+        out = {}
+        for line in p.stdout.splitlines():
+            key, _, value = line.partition(" ")
+            out[key] = value
+        return out
+
+    def test_own_writes_shared_config_without_path(self):
+        w1 = self.add_wt(self.t / "wts" / "w1")
+        rc, _, err = self.cli("own", "--worktree", str(w1), "--session", "s-1", "--purpose", "qg-base")
+        self.assertEqual(rc, 0, err)
+        keys = self.owner_keys()
+        self.assertEqual(keys.get("devbrew.worktree.w1.session"), "s-1")
+        self.assertEqual(keys.get("devbrew.worktree.w1.purpose"), "qg-base")
+        self.assertRegex(keys.get("devbrew.worktree.w1.created", ""), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertNotIn("devbrew.worktree.w1.epic", keys)
+        for value in keys.values():
+            self.assertNotIn(str(w1), value)
+            self.assertNotIn("wts", value)
+
+    def test_own_reads_session_env(self):
+        w1 = self.add_wt(self.t / "w1")
+        rc, _, err = self.cli("own", "--worktree", str(w1), env_extra={"CLAUDE_CODE_SESSION_ID": "abc"})
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.owner_keys().get("devbrew.worktree.w1.session"), "abc")
+        # 둘 다 없으면 session 칸을 쓰지 않는다
+        w2 = self.add_wt(self.t / "w2")
+        rc, _, err = self.cli("own", "--worktree", str(w2), "--purpose", "p")
+        self.assertEqual(rc, 0, err)
+        keys = self.owner_keys()
+        self.assertNotIn("devbrew.worktree.w2.session", keys)
+        self.assertIn("devbrew.worktree.w2.created", keys)
+        # --session 이 환경보다 앞선다
+        rc, _, err = self.cli("own", "--worktree", str(w2), "--session", "explicit",
+                              env_extra={"CLAUDE_CODE_SESSION_ID": "abc"})
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.owner_keys().get("devbrew.worktree.w2.session"), "explicit")
+
+    def test_own_relative_dot(self):
+        w1 = self.add_wt(self.t / "w1")
+        rc, _, err = self.cli("own", "--worktree", ".", "--purpose", "dot", cwd=w1)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.owner_keys().get("devbrew.worktree.w1.purpose"), "dot")
+        self.assertEqual({k.rsplit(".", 1)[0] for k in self.owner_keys()}, {"devbrew.worktree.w1"})
+
+    def test_own_name_with_dot_and_upper(self):
+        wt = self.add_wt(self.t / "Foo.bar")
+        rc, _, err = self.cli("own", "--worktree", str(wt), "--epic", "r1/E2", "--session", "s")
+        self.assertEqual(rc, 0, err)
+        keys = self.owner_keys()
+        self.assertEqual(keys.get("devbrew.worktree.Foo.bar.epic"), "r1/E2")
+        self.assertEqual(keys.get("devbrew.worktree.Foo.bar.session"), "s")
+        sys.path.insert(0, os.path.dirname(MODULE))
+        self.addCleanup(sys.path.remove, os.path.dirname(MODULE))
+        import workspace  # noqa: E402 — 모듈 import 에 부작용이 없어야 한다
+        old = dict(os.environ)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(old)))
+        os.environ.update(self.env())
+        self.assertEqual(workspace.admin_name(str(wt)), "Foo.bar")
+        # 지우기도 같은 키로 맞는다
+        rc, _, err = self.cli("disown", "--worktree", str(wt))
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.owner_keys(), {})
+
+    def test_own_main_checkout_refused(self):
+        rc, _, err = self.cli("own", "--worktree", str(self.repo), "--purpose", "x")
+        self.assertEqual(rc, 3)
+        self.assertEqual(self.owner_keys(), {})
+
+    def test_own_not_a_repo_is_rc4(self):
+        plain = self.t / "plain"
+        plain.mkdir()
+        rc, _, err = self.cli("own", "--worktree", str(plain), "--purpose", "x")
+        self.assertEqual(rc, 4)
+        self.assertEqual(len(err.strip().splitlines()), 1)
+
+    def test_own_clears_old_fields_first(self):
+        w1 = self.add_wt(self.t / "w1")
+        rc, _, _ = self.cli("own", "--worktree", str(w1), "--epic", "old/E1", "--session", "s0")
+        self.assertEqual(rc, 0)
+        rc, _, err = self.cli("own", "--worktree", str(w1), "--purpose", "new")
+        self.assertEqual(rc, 0, err)
+        keys = self.owner_keys()
+        self.assertNotIn("devbrew.worktree.w1.epic", keys)
+        self.assertNotIn("devbrew.worktree.w1.session", keys)
+        self.assertEqual(keys.get("devbrew.worktree.w1.purpose"), "new")
+
+    def test_concurrent_own_keeps_all(self):
+        n = 20
+        wts = [self.add_wt(self.t / "wts" / "c{:02d}".format(i)) for i in range(n)]
+        procs = [
+            subprocess.Popen(
+                [sys.executable, MODULE, "own", "--worktree", str(wt), "--session", "s{}".format(i),
+                 "--epic", "r/E{}".format(i), "--purpose", "p{}".format(i)],
+                env=self.env(),
+                cwd=str(self.t),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                universal_newlines=True,
+                encoding="utf-8",
+            )
+            for i, wt in enumerate(wts)
+        ]
+        results = [(p.wait(timeout=60), p.communicate()[1]) for p in procs]
+        for rc, err in results:
+            self.assertEqual(rc, 0, err)
+        keys = self.owner_keys()
+        self.assertEqual(len(keys), n * 4, sorted(keys))
+        for i in range(n):
+            name = "devbrew.worktree.c{:02d}".format(i)
+            self.assertEqual(keys[name + ".session"], "s{}".format(i))
+            self.assertEqual(keys[name + ".epic"], "r/E{}".format(i))
+            self.assertEqual(keys[name + ".purpose"], "p{}".format(i))
+            self.assertIn(name + ".created", keys)
+
+    def test_held_lock_warns_rc4_quickly(self):
+        import time
+
+        w1 = self.add_wt(self.t / "w1")
+        lock = self.repo / ".git" / "config.lock"
+        lock.write_text("", encoding="utf-8")
+        self.addCleanup(lambda: lock.exists() and lock.unlink())
+        start = time.monotonic()
+        rc, out, err = self.cli("own", "--worktree", str(w1), "--purpose", "x")
+        elapsed = time.monotonic() - start
+        lock.unlink()
+        self.assertEqual(rc, 4)
+        self.assertEqual(out.strip(), "")
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertLess(elapsed, 10)
+        # 다시 하는 시도가 있었다 — 한 번에 끝나지 않는다
+        self.assertGreater(elapsed, 0.3)
+        self.assertEqual(self.owner_keys(), {})
+
+    def test_disown_registered(self):
+        w1 = self.add_wt(self.t / "w1")
+        w2 = self.add_wt(self.t / "w2")
+        for wt in (w1, w2):
+            self.assertEqual(self.cli("own", "--worktree", str(wt), "--purpose", "p")[0], 0)
+        rc, _, err = self.cli("disown", "--worktree", str(w1))
+        self.assertEqual(rc, 0, err)
+        keys = self.owner_keys()
+        self.assertFalse([k for k in keys if k.startswith("devbrew.worktree.w1.")])
+        self.assertIn("devbrew.worktree.w2.purpose", keys)
+
+    def test_disown_after_remove_by_basename(self):
+        w1 = self.add_wt(self.t / "wts" / "w1")
+        self.assertEqual(self.cli("own", "--worktree", str(w1), "--purpose", "p")[0], 0)
+        self.g("-C", str(self.repo), "worktree", "remove", "--force", str(w1))
+        self.assertFalse(w1.exists())
+        rc, _, err = self.cli("disown", "--worktree", str(w1), cwd=self.repo)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.owner_keys(), {})
+
+    def test_disown_after_remove_under_repo_finds_repo_from_path(self):
+        wt = self.add_wt(self.repo / ".claude" / "worktrees" / "feat")
+        self.assertEqual(self.cli("own", "--worktree", str(wt), "--purpose", "p")[0], 0)
+        self.g("-C", str(self.repo), "worktree", "remove", "--force", str(wt))
+        rc, _, err = self.cli("disown", "--worktree", str(wt), cwd=self.t)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.owner_keys(), {})
+
+    def test_disown_numbered_admin_name_after_remove(self):
+        # 같은 basename 의 두 번째 worktree 는 관리 이름이 w11 이 된다
+        first = self.add_wt(self.t / "a" / "w1")
+        second = self.add_wt(self.t / "b" / "w1")
+        self.assertEqual(self.cli("own", "--worktree", str(second), "--purpose", "p")[0], 0)
+        self.assertIn("devbrew.worktree.w11.purpose", self.owner_keys())
+        self.g("-C", str(self.repo), "worktree", "remove", "--force", str(second))
+        rc, _, err = self.cli("disown", "--worktree", str(second), cwd=self.repo)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.owner_keys(), {})
+        self.assertTrue(first.exists())
+
+    def test_disown_keeps_keys_of_live_admin_dirs(self):
+        # 관리 폴더가 살아 있는 키(w1 — 다른 자리의 같은 이름)는 후보가 아니다
+        live = self.add_wt(self.t / "a" / "w1")
+        self.assertEqual(self.cli("own", "--worktree", str(live), "--purpose", "keep")[0], 0)
+        rc, _, err = self.cli("disown", "--worktree", str(self.t / "gone" / "w1"), cwd=self.repo)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.owner_keys().get("devbrew.worktree.w1.purpose"), "keep")
+
+    def test_disown_ambiguous_does_nothing(self):
+        for name in ("w", "w1"):
+            self.g("-C", str(self.repo), "config", "--local", "devbrew.worktree.{}.purpose".format(name), "p")
+        rc, _, err = self.cli("disown", "--worktree", str(self.t / "gone" / "w"), cwd=self.repo)
+        self.assertEqual(rc, 4)
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        keys = self.owner_keys()
+        self.assertIn("devbrew.worktree.w.purpose", keys)
+        self.assertIn("devbrew.worktree.w1.purpose", keys)
+
+    def test_disown_suffix_must_be_digits_only(self):
+        # w-x · wx 는 w 의 후보가 아니다 — 하나뿐인 후보 w 만 지운다
+        for name in ("w", "w-x", "wx"):
+            self.g("-C", str(self.repo), "config", "--local", "devbrew.worktree.{}.purpose".format(name), "p")
+        rc, _, err = self.cli("disown", "--worktree", str(self.t / "gone" / "w"), cwd=self.repo)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(set(self.owner_keys()), {"devbrew.worktree.w-x.purpose", "devbrew.worktree.wx.purpose"})
+
+    def test_disown_no_key_is_rc0(self):
+        w1 = self.add_wt(self.t / "w1")
+        rc, _, err = self.cli("disown", "--worktree", str(w1))
+        self.assertEqual(rc, 0, err)
+        rc, _, err = self.cli("disown", "--worktree", str(self.t / "never" / "w9"), cwd=self.repo)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.owner_keys(), {})
+
+
 if __name__ == "__main__":
     unittest.main()

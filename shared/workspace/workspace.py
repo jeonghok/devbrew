@@ -11,20 +11,38 @@
       `<뿌리>/<레포 이름>` 을 stdout 에 낸다. 폴더가 없으면 경로만 낸다(받아 올 자리).
       폴더가 있고 --origin 이 그 폴더의 origin 과 다르면 폴더를 건드리지 않고 rc 3.
 
+  own --worktree <경로> [--session <id>] [--epic <로드맵/에픽>] [--purpose <글>]
+      그 worktree 의 주인을 레포의 공유 설정에 `devbrew.worktree.<관리 이름>.*` 로 적는다.
+      `--session` 이 없으면 `CLAUDE_CODE_SESSION_ID`, 그것도 없으면 session 칸을 쓰지 않는다.
+      메인 체크아웃이면 rc 3.
+  disown --worktree <경로>
+      그 worktree 의 주인 기록을 지운다. 지울 기록이 없으면 rc 0.
+
 `--on <서버>` 는 herdr-core 의 `hc exec --on <서버>` 로 그 서버에서 같은 일을 한다. `hc` 가 없으면 rc 4.
 
 종료 코드: 0 = 끝남 · 1 = 기록 없음 · 2 = 사용법 오류 · 3 = 거부 · 4 = 실패.
 """
 import argparse
+import datetime
 import os
+import random
 import shlex
 import shutil
 import stat
 import subprocess
 import sys
+import time
 from typing import List, Optional, Tuple
 
 ROOT_KEY = "devbrew.workspaceRoot"
+OWNER_SECTION = "devbrew.worktree"
+OWNER_FIELDS = ("session", "epic", "purpose", "created")
+SESSION_ENV = "CLAUDE_CODE_SESSION_ID"
+
+# 설정 파일 잠금이 잡혀 있으면 20–120ms 쉬고 다시 한다 — 여럿이 함께 써도 키가 사라지지 않게.
+LOCK_RETRIES = 30
+LOCK_SLEEP_MS = (20, 120)
+LOCK_ERROR = "could not lock config file"
 
 OK, NONE, USAGE, REFUSED, FAILED = 0, 1, 2, 3, 4
 
@@ -214,6 +232,219 @@ def cmd_repo_path(args: argparse.Namespace) -> int:
     return OK
 
 
+def _one_line(text: str) -> str:
+    """여러 줄 사유를 경고 한 줄에 싣는다."""
+    return " / ".join(line.strip() for line in text.strip().splitlines() if line.strip())
+
+
+def _locate(worktree: str) -> Tuple[int, Optional[str], Optional[str], str]:
+    """(rc, 공통 git 폴더, 관리 이름, 사유).
+
+    링크된 worktree 면 rc 0 — 관리 폴더 `<common>/worktrees/<이름>` 의 이름을 낸다.
+    메인 체크아웃이면 rc 3, 레포가 아니거나 읽지 못하면 rc 4.
+    """
+    path = os.path.abspath(os.path.expanduser(worktree))
+    rc, out, err = _git_c_locale(
+        None, ["-C", path, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"]
+    )
+    if rc != 0:
+        return FAILED, None, None, _one_line(err) or "rc {}".format(rc)
+    lines = out.splitlines()
+    if len(lines) != 2:
+        return FAILED, None, None, "git rev-parse 출력을 읽지 못했다"
+    git_dir, common = (os.path.realpath(x) for x in lines)
+    if git_dir != common and os.path.dirname(git_dir) == os.path.join(common, "worktrees"):
+        return OK, common, os.path.basename(git_dir), ""
+    return REFUSED, common, None, "링크된 worktree 가 아니다(메인 체크아웃)"
+
+
+def admin_name(worktree: str) -> Optional[str]:
+    """링크된 worktree 의 git 관리 이름. 메인 체크아웃 · 레포 아님 · 읽기 실패면 None."""
+    rc, _, name, _ = _locate(worktree)
+    return name if rc == OK else None
+
+
+def _config_write(prefix: List[str], args: List[str]) -> Tuple[int, str]:
+    """`git <prefix> config --local <args>`. 잠금 실패면 쉬었다가 LOCK_RETRIES 번까지 다시 한다."""
+    attempt = 0
+    while True:
+        rc, _, err = _git_c_locale(None, prefix + ["config", "--local"] + args)
+        if rc == 0 or LOCK_ERROR not in err or attempt >= LOCK_RETRIES:
+            return rc, err
+        attempt += 1
+        time.sleep(random.uniform(*LOCK_SLEEP_MS) / 1000.0)
+
+
+def _remove_section(prefix: List[str], name: str) -> Tuple[int, str]:
+    """`devbrew.worktree.<name>` 절을 통째로 지운다. 없는 절이면 끝난 것으로 본다."""
+    rc, err = _config_write(prefix, ["--remove-section", "{}.{}".format(OWNER_SECTION, name)])
+    if rc != 0 and "no such section" in err:
+        return OK, ""
+    return (OK, "") if rc == 0 else (FAILED, _one_line(err) or "rc {}".format(rc))
+
+
+def own(
+    worktree: str, session: Optional[str], epic: Optional[str], purpose: Optional[str]
+) -> Tuple[int, str]:
+    """worktree 의 주인을 적는다. (rc, 관리 이름 또는 사유).
+
+    session 이 None 이면 `CLAUDE_CODE_SESSION_ID` 를 쓰고, 빈 값인 칸은 적지 않는다.
+    쓰기 전에 그 절을 통째로 지워, 다시 쓰인 관리 이름이 옛 주인의 칸을 물려받지 않게 한다.
+    """
+    rc, _, name, why = _locate(worktree)
+    if rc != OK:
+        return rc, why
+    if session is None:
+        session = os.environ.get(SESSION_ENV)
+    prefix = ["-C", os.path.abspath(os.path.expanduser(worktree))]
+    rc, why = _remove_section(prefix, name)
+    if rc != OK:
+        return FAILED, why
+    created = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    values = {"session": session, "epic": epic, "purpose": purpose, "created": created}
+    for field in OWNER_FIELDS:
+        value = values[field]
+        if not value:
+            continue
+        rc, err = _config_write(prefix, ["{}.{}.{}".format(OWNER_SECTION, name, field), value])
+        if rc != 0:
+            return FAILED, _one_line(err) or "rc {}".format(rc)
+    return OK, name
+
+
+def _owner_names(common: str) -> Tuple[int, List[str], str]:
+    """(rc, 관리 이름들, 사유). 키가 없으면 rc 0 + 빈 목록 — 읽기 실패(4)와 가른다."""
+    rc, out, err = _git_c_locale(
+        None,
+        ["--git-dir=" + common, "config", "--local", "--name-only", "--get-regexp", r"^devbrew\.worktree\."],
+    )
+    if rc == 1 and not err.strip():
+        return OK, [], ""
+    if rc != 0:
+        return FAILED, [], _one_line(err) or "rc {}".format(rc)
+    names = []  # type: List[str]
+    head = OWNER_SECTION + "."
+    for key in out.splitlines():
+        if key.startswith(head) and "." in key[len(head):]:
+            name = key[len(head):].rsplit(".", 1)[0]
+            if name not in names:
+                names.append(name)
+    return OK, names, ""
+
+
+def _common_dirs_near(path: str) -> List[str]:
+    """지워진 worktree 의 레포 후보 — 경로의 남은 가장 가까운 조상과 지금 폴더가 속한 레포."""
+    starts = []
+    d = os.path.dirname(path)
+    while not os.path.isdir(d):
+        parent = os.path.dirname(d)
+        if parent == d:
+            break
+        d = parent
+    starts.append(d)
+    try:
+        starts.append(os.getcwd())
+    except OSError:
+        pass
+    found = []  # type: List[str]
+    for start in starts:
+        rc, out, _ = _git_c_locale(None, ["-C", start, "rev-parse", "--path-format=absolute", "--git-common-dir"])
+        if rc == 0 and out.strip():
+            common = os.path.realpath(out.strip())
+            if common not in found:
+                found.append(common)
+    return found
+
+
+def _registered_name(common: str, path: str) -> Optional[str]:
+    """폴더는 없어도 git 에 아직 등록된(prune 전) worktree 의 관리 이름."""
+    admin_root = os.path.join(common, "worktrees")
+    try:
+        entries = sorted(os.listdir(admin_root))
+    except OSError:
+        return None
+    target = os.path.realpath(path)
+    for name in entries:
+        try:
+            with open(os.path.join(admin_root, name, "gitdir"), encoding="utf-8") as f:
+                gitdir = f.read().strip()
+        except OSError:
+            continue
+        if os.path.realpath(os.path.dirname(gitdir)) == target:
+            return name
+    return None
+
+
+def _is_candidate(name: str, base: str) -> bool:
+    """관리 이름이 basename 이거나 그 뒤에 숫자만 붙은 꼴인가(git 이 겹친 이름에 숫자를 붙인다)."""
+    if not name.startswith(base):
+        return False
+    rest = name[len(base):]
+    return all(c in "0123456789" for c in rest)
+
+
+def disown(worktree: str) -> Tuple[int, str]:
+    """worktree 의 주인 기록을 지운다. (rc, 지운 관리 이름 · 없으면 빈 글 · 실패면 사유).
+
+    등록된 worktree 면 관리 이름으로 찾는다. 이미 지워졌으면 관리 폴더가 없는 키 가운데
+    이름이 basename 이거나 그 뒤에 숫자만 붙은 것을 지운다 — 후보가 둘 이상이면 아무것도
+    지우지 않고 rc 4. 지울 키가 없으면 rc 0.
+    """
+    path = os.path.abspath(os.path.expanduser(worktree))
+    if os.path.isdir(path):
+        rc, common, name, _ = _locate(path)
+        if rc == OK:
+            rc, why = _remove_section(["--git-dir=" + common], name)
+            return (OK, name) if rc == OK else (FAILED, why)
+        if rc == REFUSED and os.path.isdir(os.path.join(path, ".git")):
+            return OK, ""  # 메인 체크아웃에는 주인 기록이 없다
+    commons = _common_dirs_near(path)
+    if not commons:
+        return FAILED, "{} 가 어느 레포의 worktree 였는지 찾지 못했다".format(path)
+    for common in commons:
+        name = _registered_name(common, path)
+        if name is not None:
+            rc, why = _remove_section(["--git-dir=" + common], name)
+            return (OK, name) if rc == OK else (FAILED, why)
+    base = os.path.basename(path.rstrip("/"))
+    candidates = []  # type: List[Tuple[str, str]]
+    for common in commons:
+        rc, names, why = _owner_names(common)
+        if rc != OK:
+            return FAILED, why
+        for name in names:
+            if _is_candidate(name, base) and not os.path.isdir(os.path.join(common, "worktrees", name)):
+                candidates.append((common, name))
+    if not candidates:
+        return OK, ""
+    if len(candidates) > 1:
+        return FAILED, "후보가 여럿이라 지우지 않았다: {}".format(", ".join(n for _, n in candidates))
+    common, name = candidates[0]
+    rc, why = _remove_section(["--git-dir=" + common], name)
+    return (OK, name) if rc == OK else (FAILED, why)
+
+
+def cmd_own(args: argparse.Namespace) -> int:
+    rc, msg = own(args.worktree, args.session, args.epic, args.purpose)
+    if rc == OK:
+        print("{}.{}".format(OWNER_SECTION, msg))
+    elif rc == REFUSED:
+        print("주인 기록을 두지 않는다 — {}: {}".format(args.worktree, msg), file=sys.stderr)
+    else:
+        print("주인 기록을 적지 못했다: {}".format(msg), file=sys.stderr)
+    return rc
+
+
+def cmd_disown(args: argparse.Namespace) -> int:
+    rc, msg = disown(args.worktree)
+    if rc == OK:
+        if msg:
+            print("{}.{}".format(OWNER_SECTION, msg))
+    else:
+        print("주인 기록을 지우지 못했다: {}".format(msg), file=sys.stderr)
+    return rc
+
+
 def server_name(value: str) -> str:
     """`--on` 값. 빈 값 · 공백뿐인 값은 사용법 오류(rc 2) — 비어 있으면 이 기계로 새어 들어간다."""
     if not value.strip():
@@ -239,6 +470,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--origin", default=None, help="있는 폴더의 origin 이 이 주소여야 한다")
     p.add_argument("--on", type=server_name, default=None, help="서버 이름(hc exec --on)")
     p.set_defaults(func=cmd_repo_path)
+
+    p = sub.add_parser("own", help="worktree 의 주인을 적는다")
+    p.add_argument("--worktree", required=True, help="worktree 경로(상대경로면 지금 폴더 기준)")
+    p.add_argument("--session", default=None, help="세션 id(없으면 CLAUDE_CODE_SESSION_ID)")
+    p.add_argument("--epic", default=None, help="로드맵/에픽")
+    p.add_argument("--purpose", default=None, help="쓰임")
+    p.set_defaults(func=cmd_own)
+
+    p = sub.add_parser("disown", help="worktree 의 주인 기록을 지운다")
+    p.add_argument("--worktree", required=True, help="worktree 경로(지워졌어도 된다)")
+    p.set_defaults(func=cmd_disown)
     return ap
 
 
