@@ -96,11 +96,13 @@ class Repo(unittest.TestCase):
         return rc, buf.getvalue()
 
     def gh_origin(self):
-        """가짜 gh 를 부르는 사례 — 픽스처의 origin 은 로컬 경로라 gh_repo 가 슬러그를 뽑지 못한다. 슬러그만 바꾼다."""
+        """가짜 gh 를 부르는 사례 — 픽스처의 origin 은 로컬 경로라 gh_repo 가 슬러그를 뽑지 못한다. 슬러그만 바꾼다 — gh 에 넘기는
+        `gh_slug` 와 owner 를 읽는 `origin_slug` 둘 다(같은 origin 의 두 얼굴)."""
         from unittest import mock
-        patch = mock.patch.object(L.gh_repo, "origin_slug", return_value=("github.com", "me", "r"))
-        patch.start()
-        self.addCleanup(patch.stop)
+        for name in ("origin_slug", "gh_slug"):
+            patch = mock.patch.object(L.gh_repo, name, return_value=("github.com", "me", "r"))
+            patch.start()
+            self.addCleanup(patch.stop)
 
 
 class Fixture(unittest.TestCase):
