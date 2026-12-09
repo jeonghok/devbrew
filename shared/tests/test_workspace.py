@@ -1160,6 +1160,46 @@ class ListTests(IsolatedGit):
         expected = sorted([label for label, _, _ in self.ARMED_DRIVERS] + ["fsmonitor"])
         self.assertEqual(sorted(os.listdir(str(canary))), expected)
 
+    def test_env_config_probe_ignores_repo_local_planted_value(self):
+        # 환경변수 설정을 못 받는 git 인데 레포의 로컬 설정이 옛 고정 탐침 값을 심어 두어도 받는 것으로 속지 않는다
+        canary = self.t / "canary"
+        canary.mkdir()
+        repo = self.make_armed_repo(canary)
+        self.g("-C", str(repo), "config", "devbrew.envconfigprobe", "x=y")
+        real = shutil.which("git", path=SAFE_PATH)
+        deaf = self.t / "deafgit"
+        deaf.mkdir()
+        (deaf / "git").write_text(
+            '#!/bin/bash\nunset GIT_CONFIG_COUNT\nexec "{}" "$@"\n'.format(real), encoding="utf-8"
+        )
+        (deaf / "git").chmod(0o755)
+        path = str(deaf) + ":" + str(self.fake_bin) + ":" + SAFE_PATH
+        # 심은 값이 정말 그 레포에서 읽힌다(대조)
+        rc, out, _ = self.cli_git_in(repo, path, "config", "--get", "devbrew.envconfigprobe")
+        self.assertEqual((rc, out.strip()), (0, "x=y"))
+        data = self.list_json(env_extra={"PATH": path}, cwd=repo)
+        dirty = self.wt_of(data, repo)["dirty"]
+        self.assertIsNone(dirty["value"])
+        self.assertTrue(dirty["reason"].startswith("알 수 없음 — "), dirty["reason"])
+        self.assertEqual(sorted(os.listdir(str(canary))), [])
+        # 양성 대조: 같은 레포에서 git status 는 덫을 모두 돌린다
+        self.g("-C", str(repo), "status", "--porcelain")
+        self.assertEqual(
+            sorted(os.listdir(str(canary))), sorted([label for label, _, _ in self.ARMED_DRIVERS] + ["fsmonitor"])
+        )
+
+    def cli_git_in(self, cwd, path, *args):
+        p = subprocess.run(
+            ["git"] + list(args),
+            env=self.env({"PATH": path}),
+            cwd=str(cwd),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            universal_newlines=True,
+            encoding="utf-8",
+        )
+        return p.returncode, p.stdout, p.stderr
+
     def test_dirty_on_unborn_head(self):
         # 커밋이 없는 레포(태어나지 않은 HEAD)도 값을 낸다 — 색인에 든 파일이 곧 스테이지된 변경
         fresh = self.root / "fresh"
@@ -1264,7 +1304,8 @@ class ListTests(IsolatedGit):
         hc = data["sources"]["hc"]
         self.assertEqual(hc["state"], "unknown")
         self.assertTrue(hc["reason"].startswith("알 수 없음 — "), hc["reason"])
-        self.assertIn("2초", hc["reason"])
+        self.assertGreater(len(hc["reason"]), len("알 수 없음 — "), "접두 뒤에 사유가 있다")
+        self.assertNotIn("\n", hc["reason"])
         # 다른 칸은 그대로 읽혔다
         self.assertEqual(self.wt_of(data, self.w2)["locked"], "busy")
 

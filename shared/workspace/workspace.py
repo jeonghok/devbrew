@@ -36,6 +36,7 @@ import datetime
 import json
 import os
 import random
+import secrets
 import shlex
 import shutil
 import stat
@@ -706,7 +707,7 @@ def _filter_overrides(path: str) -> Tuple[Optional[List[Tuple[str, str]]], str]:
     return pairs, ""
 
 
-ENV_CONFIG_PROBE = ("devbrew.envconfigprobe", "x=y")
+ENV_CONFIG_PROBE_KEY = "devbrew.envconfigprobe"
 _env_config_ok = None  # type: Optional[bool]
 
 
@@ -736,8 +737,15 @@ def _env_config_honored() -> bool:
     if _env_config_ok is None:
         if shutil.which("git") is None:
             return False
-        rc, out, _ = _run(["git", "config", "--get", ENV_CONFIG_PROBE[0]], env=_config_env([ENV_CONFIG_PROBE]))
-        _env_config_ok = rc == 0 and out.rstrip("\n") == ENV_CONFIG_PROBE[1]
+        # 값은 잴 때마다 새로 뽑고, 레포 밖(`/`)에서 잰다 — 지금 레포의 로컬 설정이 같은 키 · 값을 심어
+        # 환경변수를 못 받는 git 을 받는 것처럼 보이게 할 수 없다
+        value = secrets.token_hex(8)
+        rc, out, _ = _run(
+            ["git", "config", "--get", ENV_CONFIG_PROBE_KEY],
+            cwd="/",
+            env=_config_env([(ENV_CONFIG_PROBE_KEY, value)]),
+        )
+        _env_config_ok = rc == 0 and out.rstrip("\n") == value
     return _env_config_ok
 
 
