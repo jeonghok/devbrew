@@ -391,9 +391,13 @@ owner_keys() { git -C "$W" config --local --name-only --get-regexp '^devbrew\.wo
 assert_contains "$(owner_keys)" "merged.purpose" "주인 기록: 남긴 합친 사본의 키가 있다"
 assert_eq "$(git -C "$W" config --local --get devbrew.worktree.merged.purpose)" "merge-check" "주인 기록: 목적이 merge-check 다"
 assert_eq "$(owner_keys | grep -c '^devbrew\.worktree\.base\.')" "0" "주인 기록: 지운 base 사본의 키는 없다"
-python3 -c 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import merge_check as m
-k = pathlib.Path(sys.argv[3]); m.drop_copy(pathlib.Path(sys.argv[2]), k, k.parent)' "$ROOT/plugins/spec-distill/scripts" "$W" "$kept" >/dev/null 2>&1
-assert_eq "$(owner_keys)" "" "주인 기록: drop_copy 로 지운 쪽은 키가 없다"
+# 숫자 꼬리 고아 키(merged1)가 있어도 지우기 전에 잡아 둔 관리 이름으로 그 기록만 지운다
+git -C "$W" config devbrew.worktree.merged1.purpose orphan
+err="$(python3 -c 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import merge_check as m
+k = pathlib.Path(sys.argv[3]); m.drop_copy(pathlib.Path(sys.argv[2]), k, k.parent)' "$ROOT/plugins/spec-distill/scripts" "$W" "$kept" 2>&1 >/dev/null)"
+assert_eq "$err" "" "주인 기록: 관리 이름을 잡아 지우면 후보가 여럿이라는 경고가 없다"
+assert_eq "$(owner_keys)" "devbrew.worktree.merged1.purpose" "주인 기록: drop_copy 로 지운 쪽은 키가 없고 고아 키는 그대로다"
+git -C "$W" config --unset devbrew.worktree.merged1.purpose
 # 9c — 주인 기록을 남기지 못해도(own 이 rc 4) 사본 둘은 만들어지고 경고만 한 줄씩 낸다(AC5)
 out="$(python3 -c 'import sys, pathlib; from unittest import mock; sys.path.insert(0, sys.argv[1]); import merge_check as m, workspace
 root, work = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])

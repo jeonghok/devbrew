@@ -81,24 +81,47 @@ sid_short_of() {   # <session-id>
 # 작업 자리 약속(shared/workspace/workspace-convention.md) — 만든 사본의 주인을 레포 설정에 적고, 지우면 그 기록도 지운다.
 # 기록은 덤이다: 실패해도 이 스크립트의 rc · 표준 출력을 바꾸지 않고 경고 한 줄만 표준 오류로 낸다.
 # workspace.py 의 성공 줄(devbrew.worktree.<이름>)은 표준 출력이 만든 경로여야 하므로 버린다.
-ws_record() {   # own|disown <worktree> [own 의 --purpose 글]
-  local verb="$1" wt="$2" purpose="${3:-}" err top
-  local -a args=("$verb" --worktree "$wt")
+# 지울 때는 지우기 전에 ws_admin_name 으로 잡아 둔 관리 이름을 준다(disown --name). 이름이 없으면
+# (폴더가 이미 없다 · 링크된 worktree 의 맨 위가 아니다) 경로로 짐작하는 disown --worktree 로 떨어진다.
+ws_record() {   # own <worktree> <purpose 글> | disown <worktree> [<관리 이름>]
+  local verb="$1" wt="$2" extra="${3:-}" err top
+  local -a args
   if [[ "$verb" == own ]]; then
-    args+=(--purpose "$purpose")
+    args=(own --worktree "$wt" --purpose "$extra")
   else
-    top=$(git rev-parse --show-toplevel 2>/dev/null) && args+=(--repo "$top")   # 지운 뒤에도 레포를 찾게 레포를 준다
+    top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""   # 지운 뒤에도 레포를 찾게 레포를 준다
+    if [[ -n "$extra" && -n "$top" ]]; then
+      args=(disown --name "$extra" --repo "$top")
+    else
+      args=(disown --worktree "$wt")
+      [[ -n "$top" ]] && args+=(--repo "$top")
+    fi
   fi
   err=$(python3 -I -X utf8 "$(dirname "${BASH_SOURCE[0]}")/workspace.py" "${args[@]}" 2>&1 >/dev/null) \
     || echo "qg-worktree: 주인 기록을 $([[ "$verb" == own ]] && echo 남기지 || echo 지우지) 못했다 — 계속한다: $(printf '%s\n' "$err" | head -1)" >&2
   return 0
 }
 
+# 링크된 worktree 의 맨 위면 git 관리 이름(`<공통 git 폴더>/worktrees/<이름>`)을 낸다. 아니면 rc 1 —
+# .git 파일이 깨진 사본은 바깥 worktree 로 풀리므로 맨 위인지 함께 본다(바깥 것의 이름을 잡지 않게).
+ws_admin_name() {   # <worktree>
+  local want out gd cm top
+  want=$(cd "$1" 2>/dev/null && pwd -P) || return 1
+  out=$(git -C "$want" rev-parse --path-format=absolute --git-dir --git-common-dir --show-toplevel 2>/dev/null) \
+    || return 1
+  { IFS= read -r gd; IFS= read -r cm; IFS= read -r top; } <<<"$out"
+  gd=$(cd "$gd" 2>/dev/null && pwd -P) || return 1
+  cm=$(cd "$cm" 2>/dev/null && pwd -P) || return 1
+  top=$(cd "$top" 2>/dev/null && pwd -P) || return 1
+  [[ "$top" == "$want" && "$gd" != "$cm" && "$(dirname "$gd")" == "$cm/worktrees" ]] || return 1
+  basename "$gd"
+}
+
 # 앞 실행이 남긴 같은 이름의 사본을 치운다. 부모 폴더가 아예 없으면 할 일이 없다. 부모를 끝까지 풀었을 때
 # 기대한 자리가 아니면(링크로 리포 안 다른 곳 · 밖을 가리킨다) 지우지 않고 멈춘다.
 # 링크는 링크만 지운다 · 브랜치를 쥔 등록된 worktree 는 지우지 않고 멈춘다 · 그 밖은 지운다.
 clear_stale_copy() {   # <path> <expected-parent>
-  local wt="$1" want_parent="$2" real_parent
+  local wt="$1" want_parent="$2" real_parent name
   real_parent=$(cd "$(dirname "$wt")" 2>/dev/null && pwd -P) || return 0
   [[ "$real_parent" == "$want_parent" ]] \
     || die "일회용 트리 자리가 기대한 곳이 아니다(링크?) — 지우지 않는다: $(dirname "$wt") -> $real_parent"
@@ -111,9 +134,10 @@ clear_stale_copy() {   # <path> <expected-parent>
     rm -f -- "$wt" || die "앞 실행이 남긴 링크를 지우지 못했다: $wt"
   elif [[ -e "$wt" ]]; then
     holds_branch "$wt" && die "자기 이름의 사본이 브랜치를 쥐고 있다 — 지우지 않는다: $wt"
+    name=$(ws_admin_name "$wt") || name=""
     git worktree remove --force --force "$wt" >/dev/null 2>&1 || rm -rf -- "$wt" \
       || die "앞 실행이 남긴 트리를 지우지 못했다: $wt"
-    ws_record disown "$wt"
+    ws_record disown "$wt" "$name"
   fi
   git worktree prune >/dev/null 2>&1 || true
 }
@@ -259,10 +283,11 @@ case "${1:-}" in
     fi
     [[ -d "$target_real" ]] || exit 0  # idempotent
     holds_branch "$target_real" && die "브랜치를 쥔 worktree 라 지우지 않는다: $target"
+    t_admin=$(ws_admin_name "$target_real") || t_admin=""   # 지우기 전에 관리 이름을 잡아 둔다
     git worktree remove --force --force "$target_real" 2>/dev/null \
       || rm -rf -- "$target_real" \
       || die "rm -rf fallback also failed: $target"  # fallback when git lost track
-    ws_record disown "$target_real"
+    ws_record disown "$target_real" "$t_admin"
     ;;
   own-paths)
     # 이 세션의 등록된 사본의 레포 기준 상대 경로를 한 줄씩 낸다(없으면 빈 출력). 봉인 · 리뷰 범위 · 지문이 쓴다.

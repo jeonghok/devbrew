@@ -202,12 +202,13 @@ def drop_copy(root: Path, d: Path, work: Path) -> None:
     """일회용 사본만 지운다 — work 밖 경로는 건드리지 않는다. 테스트가 남긴 파일 때문에 rmtree 뒤 prune."""
     if work not in d.parents:
         return
+    name = owner_record.admin_name(d)   # 지우기 전에 관리 이름을 잡아 둔다 — 지운 뒤 짐작하지 않게
     rc, _o, _e = git(root, "worktree", "remove", "--force", str(d))
     if rc and d.exists():
         shutil.rmtree(str(d), ignore_errors=True)
         print("[spec-distill] 일회용 사본을 git 으로 지우지 못해 폴더만 지웠다 — 남은 기록은 사용자가 정리한다(%s)" % d)
     if not d.exists():
-        owner_record.record("disown", d, repo=root)
+        owner_record.record("disown", d, repo=root, name=name)
 
 
 def drop_leftovers(work: Path, keep: Path) -> None:

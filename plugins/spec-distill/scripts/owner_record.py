@@ -15,12 +15,26 @@ def _warn(verb: str, why: str) -> None:
           file=sys.stderr)
 
 
-def record(verb: str, worktree, repo=None, purpose: Optional[str] = None) -> None:
-    """own(주인 적기, purpose 를 목적으로) 또는 disown(주인 지우기, 지운 뒤에도 레포를 찾게 repo 를 준다)."""
+def admin_name(worktree) -> Optional[str]:
+    """지우기 전에 잡아 둘 git 관리 이름. 못 잡으면(링크된 worktree 의 맨 위가 아니다 · import 실패 등) None."""
+    try:
+        import workspace   # 형제 링크
+        return workspace.admin_name(str(worktree))
+    except Exception:   # noqa: BLE001 — 못 잡으면 disown 이 경로로 짐작한다
+        return None
+
+
+def record(verb: str, worktree, repo=None, purpose: Optional[str] = None, name: Optional[str] = None) -> None:
+    """own(주인 적기, purpose 를 목적으로) 또는 disown(주인 지우기, 지운 뒤에도 레포를 찾게 repo 를 준다).
+
+    disown 에 name(지우기 전에 admin_name 으로 잡아 둔 관리 이름)과 repo 가 있으면 짐작 없이 그 이름의 기록만 지운다.
+    """
     try:
         import workspace   # 형제 링크 — 없거나 깨졌으면 아래 except 가 경고로 접는다
         if verb == "own":
             rc, why = workspace.own(str(worktree), None, None, purpose)
+        elif name and repo is not None:
+            rc, why = workspace.disown_name(name, str(repo))
         else:
             rc, why = workspace.disown(str(worktree), repo=str(repo) if repo is not None else None)
     except Exception as exc:   # noqa: BLE001 — 기록 실패는 어떤 모양이어도 본 일을 막지 않는다

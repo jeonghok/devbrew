@@ -294,8 +294,13 @@ assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-head-ownrec12.purpo
 # 같은 이름을 다시 만들면 앞 사본을 지우고 다시 적는다 — 기록은 하나
 (cd "$REPO" && "$WT" create-baseline "$sha" "ownrec1234567" >/dev/null 2>&1)
 assert_eq "$(git -C "$REPO" config --get-all devbrew.worktree.qg-base-ownrec12.purpose | wc -l | tr -d ' ')" "1" "다시 만들어도 기록은 하나다"
-(cd "$REPO" && "$WT" remove "$out" >/dev/null); assert_eq "$?" "0" "remove rc 0"
+# 숫자 꼬리 고아 키(다른 사본의 남은 기록)가 있어도 지우기 전에 잡아 둔 관리 이름으로 그 기록만 지운다
+git -C "$REPO" config devbrew.worktree.qg-base-ownrec121.purpose orphan
+err=$(cd "$REPO" && "$WT" remove "$out" 2>&1 >/dev/null); assert_eq "$?" "0" "remove rc 0"
+assert_eq "$err" "" "관리 이름을 잡아 지우면 후보가 여럿이라는 경고가 없다"
 git -C "$REPO" config --get devbrew.worktree.qg-base-ownrec12.purpose >/dev/null 2>&1; assert_eq "$?" "1" "지우면 기준선 사본의 주인 기록도 지워진다"
+assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-base-ownrec121.purpose)" "orphan" "숫자 꼬리 고아 키는 그대로다"
+git -C "$REPO" config --unset devbrew.worktree.qg-base-ownrec121.purpose
 git -C "$REPO" config --get devbrew.worktree.qg-head-ownrec12.purpose >/dev/null 2>&1; assert_eq "$?" "0" "다른 사본의 기록은 그대로다"
 (cd "$REPO" && "$WT" remove "$hout" >/dev/null)
 git -C "$REPO" config --get devbrew.worktree.qg-head-ownrec12.purpose >/dev/null 2>&1; assert_eq "$?" "1" "지우면 HEAD 사본의 주인 기록도 지워진다"
@@ -338,7 +343,23 @@ assert_eq "$(wc -l < "$SCR/workspace.py.log" | tr -d ' ')" "3" "두 번 만들�
 assert_eq "$(sed -n 1p "$SCR/workspace.py.log" | cut -d' ' -f1)" "own" "첫 실행은 own 만 부른다"
 assert_eq "$(sed -n 2p "$SCR/workspace.py.log" | cut -d' ' -f1)" "disown" "둘째 실행은 앞 사본의 기록을 먼저 지운다"
 assert_eq "$(sed -n 3p "$SCR/workspace.py.log" | cut -d' ' -f1)" "own" "그 뒤 새 사본의 기록을 적는다"
+assert_eq "$(sed -n 2p "$SCR/workspace.py.log" | cut -d' ' -f2-3)" "--name qg-base-order123" "앞 사본의 기록은 지우기 전에 잡아 둔 관리 이름으로 지운다"
 rm -rf "$REPO" "$SCR"
+
+echo "[owner_record_broken_copy_in_linked_worktree]"
+# 리뷰하는 자리가 링크된 worktree 이고 앞 사본의 .git 파일이 깨졌으면 git 은 그 사본을 바깥 worktree 로 푼다 —
+# 그 바깥 worktree 의 관리 이름을 잡아 그 기록을 지우면 안 된다
+mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
+OUTER="$REPO/.claude/worktrees/outerwt"
+(cd "$REPO" && git worktree add -q --detach "$OUTER" "$sha")
+(cd "$OUTER" && python3 -I -X utf8 "$PLUGIN_DIR/scripts/workspace.py" own --worktree "$OUTER" --purpose outer >/dev/null)
+copy=$(cd "$OUTER" && "$WT" create-baseline "$sha" "brokn1234" 2>/dev/null)
+assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-base-brokn123.purpose)" "qg-base" "바깥 worktree 안에서 만든 사본의 기록이 적힌다"
+rm -f "$copy/.git"
+(cd "$OUTER" && "$WT" create-baseline "$sha" "brokn1234" >/dev/null 2>&1)
+assert_eq "$(git -C "$REPO" config --get devbrew.worktree.outerwt.purpose)" "outer" "깨진 사본을 치워도 바깥 worktree 의 기록은 그대로다"
+assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-base-brokn123.purpose)" "qg-base" "다시 만든 사본의 기록이 적힌다"
+rm -rf "$REPO"
 
 echo "[owner_record_link_slot]"
 # 링크 자리(앞 실행이 남긴 링크 · remove 가 받은 링크)는 사용자 worktree 를 가리킬 수 있다 — 그 주인 기록을 건드리지 않는다
