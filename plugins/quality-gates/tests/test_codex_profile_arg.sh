@@ -36,7 +36,7 @@ git -C "$T/proj-warn" update-ref refs/remotes/origin/main HEAD || exit 1
 git -C "$T/proj-warn" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main || exit 1
 printf -- '---\ncodex_profile: deep\n---\n' > "$T/cfg-deep/devbrew.md"
 printf -- '---\ncodex_profile: "unterminated\n---\n' > "$T/cfg-bad/devbrew.md"
-printf -- '---\nmodel_top: zz\ncodex_profile: "x\n---\n' > "$T/cfg-bad2/devbrew.md"
+printf -- '---\nmodel_top: zz\neffort_top: qq\n---\n' > "$T/cfg-bad2/devbrew.md"
 export CLAUDE_CONFIG_DIR="$T/cfg-empty"
 unset CLAUDE_PLUGIN_ROOT
 
@@ -108,7 +108,9 @@ for name in code artifact docreview; do
   assert_eq "$(grep codex_profile "$T/err.$name" | grep -c -e "^\[$tag\] codex_profile 을 읽지 못해 -p 없이 돈다 — .*따옴표가 닫히지 않았다")" "1" "$name: 설정 읽기 실패 — 러너의 사유 줄이 해결자의 사유를 담는다"
 
   run_runner "$name" "$T/cfg-bad2"
-  assert_eq "$(grep -c codex_profile "$T/err.$name")" "1" "$name: 두 번째 깨진 파일 — codex_profile 줄이 정확히 한 줄"
+  assert_eq "$(grep -c codex_profile "$T/err.$name")" "1" "$name: 값 오류 둘 — codex_profile 줄이 정확히 한 줄"
+  assert_eq "$(grep codex_profile "$T/err.$name" | grep -c -e 'model_top.* · .*effort_top\|effort_top.* · .*model_top')" "1" "$name: 값 오류 둘 — 한 줄에 둘 다 · ' · ' 로 이어진다"
+  [ -f "$T/args.$name" ] && assert_eq "$(count_p "$T/args.$name")" "0" "$name: 값 오류 둘 — -p 가 없다"
 
   run_runner "$name" "$T/cfg-empty" "$T/proj-nohead"
   assert_eq "$(grep -c codex_profile "$T/err.$name")" "1" "$name: 기본 브랜치 없음 — codex_profile 줄이 한 줄(D1.1)"
@@ -207,7 +209,7 @@ mk_ch() { mkdir -p "$T/$1"; }
 mk_ch ch-legacy; printf '[profiles.deep]\nmodel = "x"\n' > "$T/ch-legacy/config.toml"; : > "$T/ch-legacy/deep.config.toml"
 mk_ch ch-quoted; printf '  [profiles."deep"]  # c\n' > "$T/ch-quoted/config.toml"
 mk_ch ch-missing
-mk_ch ch-other; printf '[profiles.other]\n' > "$T/ch-other/config.toml"; : > "$T/ch-other/deep.config.toml"
+mk_ch ch-other; printf '[profiles.other]\n[profiles.deeper]\n[profiles.deep.x]\n' > "$T/ch-other/config.toml"; : > "$T/ch-other/deep.config.toml"
 mk_ch ch-top; printf 'profile = "deep"\n' > "$T/ch-top/config.toml"; : > "$T/ch-top/deep.config.toml"
 mk_ch home/.codex; : > "$T/home/.codex/deep.config.toml"
 run_ch() {  # run_ch <표시 이름> <env 인자...> — code 러너를 cfg-deep 으로
