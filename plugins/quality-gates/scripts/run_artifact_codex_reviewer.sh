@@ -97,7 +97,8 @@ _degrade_if_empty() {
   emit_fail "aborted_before_completion"
   echo "[quality-gates] codex 아티팩트 리뷰가 완료 전에 중단됨 — degrade 기록(stale 재사용 방지)" >&2
 }
-trap '_degrade_if_empty' EXIT
+# 작업 폴더(프롬프트 · codex 출력)는 degrade 기록 **뒤에** 지운다 — 만들기 전에 끝나면 비어 있어 건너뛴다(#392).
+trap '_degrade_if_empty; [ -n "${SCRATCH:-}" ] && rm -rf "$SCRATCH"' EXIT
 
 # B2: PROJECT_DIR 판정은 위 seed(guarded truncate) **뒤**다 — 이 지점부터는 어떤
 # 조기 종료도 fail-closed 산출물을 남기고, 쓰기 실패는 exit 3 으로 올라간다.
@@ -108,7 +109,7 @@ fi
 
 cd "$PROJECT_DIR" 2>/dev/null || { emit_fail "project_dir_unreachable" || exit 3; exit 0; }
 
-SCRATCH="$(mktemp -d -t qg-art-codex-XXXXXX)" || { emit_fail "scratch_uncreatable" || exit 3; exit 0; }
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/qg-art-codex.XXXXXX")" || { emit_fail "scratch_uncreatable" || exit 3; exit 0; }
 PROMPT="$SCRATCH/prompt.md"
 JSONL="$SCRATCH/codex.jsonl"
 ERR="$SCRATCH/codex.stderr"
