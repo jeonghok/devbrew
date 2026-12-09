@@ -264,6 +264,14 @@ assert_eq "$RC:$OUT" "3:" "ssh 가 없으면 SSH 꼴 origin 은 rc 3 · stdout �
 assert_contains "$(printf '%s\n' "$ERR" | tail -n 1)" "ssh 가 없어" "ssh 없음을 알린다"
 sslug sh "https://github-work/o/r" "$FAKEPATH"
 assert_eq "$RC:$OUT:$SSHA" "0:github-work/o/r:" "https 꼴은 ssh 설정을 보지 않는다"
+# gh 를 부르는 길(gh_out · gh_exec · pr-number)도 푼 호스트를 쓴다 — slug 하위 명령만이 아니다
+sslug ga "git@github-work:o/r.git" "$FAKEPATH"
+call "$T/ga" "$FAKEPATH"
+assert_contains "$ARGS" "pr list -R github.com/o/r " "gh_json: 별칭 origin 에서 gh -R 에 푼 호스트를 넘긴다"
+cli "$T/ga" "$FAKEPATH" pr-number https://github.com/o/r/pull/12
+assert_eq "$RC:$OUT" "0:12" "pr-number: 별칭 origin 이어도 github.com 의 PR 주소를 이 레포의 것으로 읽는다"
+cli "$T/ga" "$FAKEPATH" pr-checks 7
+assert_contains "$ARGS" "pr checks 7 -R github.com/o/r " "pr-checks(gh 로 갈아탐): 별칭 origin 에서 -R 에 푼 호스트를 넘긴다"
 # 옵션 주입: '-' 로 시작하거나 호스트 글자가 아닌 것은 ssh 에 넘기지 않는다
 for url in "-oProxyCommand=touch:o/r" "git@-oProxyCommand=x:o/r" "ssh://git@-oProxyCommand=x/o/r" "git@a%b:o/r" \
            "ssh://-oProxyCommand=x@muser/o/r.git"; do

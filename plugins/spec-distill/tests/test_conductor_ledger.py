@@ -1740,6 +1740,16 @@ class PrRecord(Repo):
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.numbers(), [("A1", "feature/a1", "#7")])
 
+    def test_url_matches_resolved_ssh_alias_origin(self):
+        """origin 이 SSH 별칭(github-work)이면 PR 주소는 푼 호스트(github.com)와 견준다 — 글자 그대로의 origin 과 견주면
+        같은 레포의 PR 을 「origin 이 아니다」 로 거절한다(#268-3)."""
+        from unittest import mock
+        with mock.patch.object(L.gh_repo, "origin_slug", return_value=("github-work", "me", "r")), \
+                mock.patch.object(L.gh_repo, "gh_slug", return_value=("github.com", "me", "r")):
+            rc, out = self.record("--pr", "https://github.com/me/r/pull/7")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.numbers(), [("A1", "feature/a1", "#7")])
+
     def test_unreadable_pr_rc2(self):
         before = self.raw()
         rc, out = self.record("--pr", "abc")
