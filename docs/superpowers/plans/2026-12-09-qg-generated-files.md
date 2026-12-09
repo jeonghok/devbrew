@@ -15,7 +15,7 @@
 - 이름 규칙은 §2 의 닫힌 목록 그대로다 — 파일 이름(마지막 마디)에만, 대소문자를 가려 맞춘다: `*.lock` · `package-lock.json` · `npm-shrinkwrap.json` · `pnpm-lock.yaml` · `bun.lockb` · `go.sum` · `Package.resolved` · `.terraform.lock.hcl` · `*.min.js` · `*.min.css` · `*.js.map` · `*.css.map`. 폴더 이름 규칙 · 내용 규칙은 없다.
 - 크기 숫자 셋은 §5 의 첫 값이다 — 묶음 한도 256 KiB · 큰 파일 64 KiB 이상 · 너무 큰 파일 1 MiB 이상.
 - 이름 규칙은 `gen_files.py`, 크기 숫자는 `review_batches.py` 한 곳에만 둔다(AC15). 다른 스크립트 · 절차 글에 그 이름 · 숫자를 다시 적지 않는다.
-- 고치지 않는 파일: `verdict.py`(AC10) · `doc_paths.py` · `test_doc_paths.py` · `run_codex_reviewer.sh`(E2 예약) · `references/state-file-format.md`(E3 예약) · `agents/*.md`(E5 예약). 고쳐야 한다고 판단되면 고치지 말고 멈춰 보고한다.
+- 고치지 않는 파일: `verdict.py`(AC10) · `doc_paths.py` · `test_doc_paths.py` · `run_codex_reviewer.sh`(E2 예약) · `agents/*.md`(E5 예약). 고쳐야 한다고 판단되면 고치지 말고 멈춰 보고한다.
 - 판정 사유를 더하지 않는다. stdout 의 있는 열한 줄 · `review-i<N>.doc-paths` · 결과 파일의 있는 절은 이름과 뜻을 그대로 둔다.
 - 생성 파일 규칙 · 크기 숫자를 바꾸는 환경 변수 · 설정을 만들지 않는다.
 - 속성 읽기 · 판정 · 크기 재기가 실패하면 빼지 않고 넘어가지 않는다 — `review-diff.sh` 의 `gitfail`(rc 4)로 멈춘다(AC16).
@@ -43,7 +43,7 @@
 | 이백 줄 닫기(57d9b265#r2.2) | 다섯 종류를 합쳐 이백 줄이다. 넘으면 `exclude` 줄부터 덜고 그다음 `flag` · `kept` · `large` 순으로 던다 — `too-large` 줄이 마지막까지 남는다. 적는 순서는 §7 그대로(exclude · flag · kept · large · too-large), 끝에 `… 외 <수>개` 한 줄 |
 | 새 임시 이름(e1b5b3be#r2.1) | `$T` 에 새로 쓰는 이름을 모두 `QG_NAMES` 에 올린다(Task 4 · 5 의 목록). 있는 락 `case_grammar_covers_temp_names` 가 빠진 이름을 잡는다 |
 | AC11 테스트 자리(1cdda836#r3.1) | `plugins/spec-distill/tests/test_qg_review_state.py` 에 케이스 하나. 그 폴더의 다른 파일 · `qg_review_archive.py` 는 고치지 않는다 |
-| `state-file-format.md` | 고치지 않는다 — 그 문서를 무는 테스트 가운데 새 절 · 새 파일 이름을 요구하는 것이 없다. 새 절의 설명은 E3 에 넘긴다 |
+| `state-file-format.md` | 고친다 — E3 은 하지 않기로 했다(로드맵 결정 기록 2026-12-09). Task 7 이 그 문서에 `## 생성 파일` 절과 새 파일 셋의 설명을 적는다 |
 | 확인 길이 없던 AC(2e6610eb#r1.1) | AC6 → `test_review_diff.sh` · AC7 → `test_slot_files.sh` · `test_build_codex_prompt.sh` · AC12 → `test_gen_files.py` · `test_review_scope_composition.sh` · AC14 → `test_review_diff.sh`(stderr 줄 · `batches:`) · AC15 → `test_gen_files.py` · `test_review_batches.py` 의 한 곳 확인 |
 | AC9 확인 | 스위트에 남는 것: 있는 열한 줄의 값 대조 + 아무것도 빠지지 않은 변경에서 `review-i1.diff` 와 `review-i1.full.diff` 가 바이트까지 같다. 한 번 하는 것: 고치기 전 스크립트와 나란히 돌려 `cmp`(Task 5 Step 7) |
 
@@ -79,6 +79,7 @@
 | `plugins/quality-gates/scripts/review-diff.sh` | git 입력 모으기 · 두 스크립트 부르기 · 제외 합치기 · 새 파일 셋 · stdout 여섯 줄 · `review-diff: ` 줄 |
 | `plugins/quality-gates/scripts/build_codex_prompt.py` | codex 프롬프트의 `<excluded>` 칸 |
 | `plugins/quality-gates/skills/quality-pipeline/SKILL.md` | Step 1c · 나눠 돌림 · 칸 사본 펜스 둘 · 리뷰어 프롬프트 · 결과 기록 펜스 |
+| `plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md` | 결과 파일의 `## 생성 파일` 절과 새 파일 셋(`review-i<N>.gen-files` · `.gen.diff` · `.batches`)의 설명 |
 | `plugins/quality-gates/tests/test_gen_files.py` · `test_review_batches.py` (새) | 두 스크립트의 단위 테스트 |
 | 고치는 있는 테스트 | `test_review_diff.sh` · `test_plain_readme.sh` · `test_slot_files.sh` · `test_detector_failure_e2e.sh` · `test_build_codex_prompt.sh` · `test_review_scope_composition.sh` · `test_qg_nonce.py` · `plugins/spec-distill/tests/test_qg_review_state.py` |
 | `plugins/quality-gates/.claude-plugin/plugin.json` · `CHANGELOG.md` | 판 올림 |
@@ -630,6 +631,8 @@ too-large	start: deadbeef	1100000
 
 Run: `cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_qg_review_state -k generated_section -v`
 Expected: PASS(읽는 쪽을 고치지 않는다 — 이 테스트는 지금 꼴을 지키는 확인이다). 한 번 망가뜨려 본다: 끼우는 절의 머리를 `## 판정` 으로 바꾼 사본에서도 결과가 같은지(같은 이름은 처음 것만 읽는다) — 다르면 멈추고 보고한다.
+
+- [ ] `plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md` 에 적는다 — 결과 파일의 `## 생성 파일` 절(수 여섯 줄 · 경로 줄의 종류와 칸 · 이백 줄 닫기 · 절이 없는 경우)과 새 파일 셋(`review-i<N>.gen-files` · `.gen.diff` · `.batches`)이 무엇이고 누가 쓰고 누가 읽는지. 그 문서의 있는 절과 같은 꼴 · 같은 길이로 쓴다. 적은 뒤 그 문서를 코퍼스로 읽는 테스트를 찾아 돌린다.
 
 - [ ] **Step 5: 판 올림(AC17)**
 
