@@ -234,8 +234,8 @@ Agent({
 
 **2. codex co-reviewer (조건부)** — 라운드 시작에서 돌린 `detect_codex.sh` 의 판정으로(비평자와 나란히):
 - `codex_available: true` → `run_artifact_codex_reviewer.sh <canonical> <project_dir> <codex.yaml>`
-  러너 stderr 에 `codex_profile` 이 든 줄이 있으면 그 줄을 그대로 사용자에게 보인다 — 프로필이 안 먹거나 빠진 까닭이다.
   (E2c가 인가한 canonical — codex 프롬프트에 산출물이 임베드되므로 escape symlink는 read 前 거부됨).
+  러너 stderr 에 `codex_profile` 이 든 줄이 있으면 그 줄을 그대로 사용자에게 보인다 — 프로필이 안 먹거나 빠진 까닭이다.
   - **rc를 잡는다.** 러너는 평소 exit 0 + 항상 codex.yaml을 쓰지만, 산출물 경로
     자체를 쓸 수 없으면(디렉토리 부재·권한·RO 마운트) loud stderr를 낸 뒤 **exit 3**
     으로 죽는다. `rc == 3`이면 codex.yaml을 읽기 **전에** 지운다(`rm -f codex.yaml`)
