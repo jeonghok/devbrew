@@ -45,8 +45,8 @@ for lit in '한 번에 한 에픽씩' '다른 세션을 열라는 줄을 주지 
            'ledger record --spec <설계문서> --approval' '규모(몇 agent · 무엇)를 알린다' '「승인 — 계획 담당자에게」' \
            '같은 턴에 아래 보내기대로 계획 agent 를 보낸다' '지휘 소식(상태 · 목록 · 다른 에픽 소식)' '그 메시지에 얹지 않는다' \
            '묶음의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다' '설계를 시작하는 에픽마다 `superpowers:brainstorming` 을 다시 부른다' '같은 세션에서 앞 에픽 때 부른 것으로 갈음하지 않는다' \
-           '설계문서는 사용자가 접근을 고른 뒤에 쓴다' '확정 항목에 대한 되비춤만으로' '조사 결과에 대한 한마디 수락만으로 쓰지 않는다' \
-           '추천 수락으로만' '사용자만 답할 수 있는 물음(무엇을 왜)을 물었는지 다시 본다' '`isolation: "worktree"`' 'git switch --ignore-other-worktrees <에픽 브랜치>' \
+           '설계문서는 사용자가 접근을 고른 뒤에 쓴다' '묶음의 확정 항목에 대한 되비춤만으로' '조사 결과에 대한 한마디 수락만으로 쓰지 않는다' \
+           '답이 추천 수락으로만 이어지면' '사용자만 답할 수 있는 물음(무엇을 왜)을 물었는지 다시 본다' '`isolation: "worktree"`' 'git switch --ignore-other-worktrees <에픽 브랜치>' \
            '그 agent 가 돌아올 때까지 그 worktree 를 떠나지 않는다' '임시 파일에 쓴 뒤 `cp` 로 옮긴다' '세션이 옮기면 격리 없이 띄운 하위 agent 도 따라 옮긴다' \
            '`git -C <에픽 worktree> switch --detach` 로 그 브랜치를 놓는다' '깨끗하지 않으면 보내지 않고 보인다' \
            'agent 가 쓴 worktree 를 `## 자원` 의 그 에픽 worktree 로 바꿔 적고' '그 브랜치를 체크아웃한 worktree 가 둘 이상이면 쓰지 않고 멈춰 보인다' \
@@ -55,7 +55,7 @@ once 3 '세션이 격리된 worktree 안이어서 그 경로에 만드는 것이
 for old in '절별 승인' '이 턴에는 계획 agent 를 띄우지 않는다' '턴을 끝낸다' '「여기서 계속」'; do
   assert_not_contains "$(step 3)" "$old" "걸음 3: 옛 문장 「${old}」 이 없다(양성 짝: 승인 질문 하나 · 같은 턴 계획 agent)"
 done
-for lit in '실행 방식은 writing-plans 가 권하는 방식' '설계에 없던 결정이 있을 때만 기다린다' \
+for lit in '실행 방식은 writing-plans 가 권하는 방식' '계획 검토는 계획에 설계에 없던 결정이 있을 때만 기다린다' \
            '계획을 쓴 agent 가 스스로 가르지 않는다' '답 전에는 그 에픽의 구현을 보내지 않는다' '그 에픽만 멈추고' '다른 에픽은 계속한다' \
            'ledger rulings' '판정 줄 — 셀 수 없음' 'check_bundle_coverage.py --impl' 'ledger write-sections' 'ledger flush' '같은 worktree 에 두 writer 를 두지 않는다'; do once 4 "$lit"; done
 for lit in 'merge_check.py run --roadmap <로드맵> --branch <브랜치> --keep-merged' 'ledger review-pack' \
@@ -70,8 +70,9 @@ PREMERGE=('으로 PR 캐시를 새로 채운 뒤' '머지 앞 qg 리뷰와 되�
 assert_eq "$(chain "$(step 5)" "${PREMERGE[@]}")" "yes" "걸음 5: pr-refresh → 머지 앞 qg 리뷰 → 관문 → 스위트 대조 차례"
 assert_eq "$(chain '으로 PR 캐시를 새로 채운 뒤 → 스위트 대조 → 머지 앞 qg 리뷰와 되돌리기 → 관문(`gate`)' "${PREMERGE[@]}")" "no" "양성 대조: 스위트 대조가 머지 앞 qg 리뷰보다 앞이면 no"
 # 병렬 — 보내거나 거둘 때마다 동시 가능한 일을 훑어 바로 보낸다(사용자 「일단 더 병렬진행 안한 이유는 3개 진행중이어서인거야?」)
-for lit in '보내거나 거둘 때마다' '동시 가능 목록과 승인된 설계의 남은 계획을 훑어' '기다리는 답이 없는 일은 규모를 알리고 바로 보낸다' '권장 수는 기본 3' '상한이 아니다(사용자가 늘린다)'; do once 1 "$lit"; done
-for lit in '동시에 갈 일을 훑어 보내는 것 · 권장 수 · 구현 담당자 앞의 「차례로」 확인' '`<SD>/references/conducting-step-1.md` 의 판단 칸대로'; do once 4 "$lit"; done
+for lit in 'agent 를 보내거나 거둘 때마다 상태 계산의 동시 가능 목록과 승인된 설계의 남은 계획을 훑어' '의존 · 같은 파일 겹침 · 기다리는 답이 없는 일은 규모를 알리고 바로 보낸다' \
+           '동시에 돌리는 큰 작업의 권장 수는 기본 3' '상한이 아니다(사용자가 늘린다)'; do once 1 "$lit"; done
+for lit in 'agent 를 보내거나 거둘 때마다 동시에 갈 일을 훑어 보내는 것 · 권장 수 · 구현 담당자 앞의 「차례로」 확인' '`<SD>/references/conducting-step-1.md` 의 판단 칸대로'; do once 4 "$lit"; done
 assert_not_contains "$(step 4)" '권장 수는 기본 3' "걸음 4: 걸음 1 과 함께 쓰던 병렬 문단은 걸음 1 에만 있다(양성 짝: once 1 「권장 수는 기본 3」)"
 # cap_hits 허용 표본 — 글을 무는 확인이 아니다(아래 양성 짝에만 쓴다)
 PAR_SAMPLE='agent 를 보내거나 거둘 때마다 상태 계산의 동시 가능 목록과 승인된 설계의 남은 계획을 훑어, 의존 · 같은 파일 겹침 · 기다리는 답이 없는 일은 규모를 알리고 바로 보낸다 — 동시에 돌리는 큰 작업의 권장 수는 기본 3(레포 설정 파일이나 로드맵 머리말의 `parallel_default` 로 바꾼다)이고 상한이 아니다(사용자가 늘린다).'
@@ -102,8 +103,9 @@ once 5 '하위 agent 의 전체 스위트 · qg 의 차등 테스트와 같은 �
 assert_not_contains "$(step 5)" '하위 agent 의 전체 스위트와 같은 잠금이다' "걸음 5: 쓰는 쪽을 둘로 적던 옛 잠금 문장이 없다(양성 짝: 셋)"
 assert_contains "$(step 4 | grep -F -- '- 기록:')" '「설계에 없던 결정」 을 가른 결과와 이유 → 설계문서 `## 지휘 기록`' "걸음 4: 가른 결과는 지휘 기록에(결정 기록 울타리 밖)"
 assert_not_contains "$(step 4)" '사용자 원문과 함께 `## 지휘 기록` 에 둔다' "걸음 4: 닫힌 리뷰의 결정 줄을 지휘 기록으로 보내던 옛 ③ 이 없다(양성 짝: 새 ③)"
-for lit in '갈래가 셋이다' '리뷰가 열려 있으면' '그 리뷰의 결정 줄 펜스(`decision-line`' '리뷰 원장이 없으면(리뷰 전) 손으로 쓴다' '첫 라운드가 기준선으로 받는다' \
-           '리뷰가 닫혔으면' '절 끝(마지막 계수 줄 아래)에 손으로 쓴다' '다음 재리뷰가 그 줄을 기록으로 읽는다'; do
+for lit in '사용자 결정 원문을 설계문서 `## 결정 기록` 에 남겨야 하면 갈래가 셋이다' '그 문서의 리뷰가 열려 있으면' '그 리뷰의 결정 줄 펜스(`decision-line` — 엔진 `log-decision`)로 쓴다' \
+           '리뷰 원장이 없으면(리뷰 전) 손으로 쓴다' '첫 라운드가 기준선으로 받는다' \
+           '리뷰가 닫혔으면 `## 결정 기록` 절 끝(마지막 계수 줄 아래)에 손으로 쓴다' '다음 재리뷰가 그 줄을 기록으로 읽는다'; do
   assert_contains "$(step 4 | grep -F -- '- 기록:')" "$lit" "걸음 4: 사용자 결정 원문의 세 갈래(열린 리뷰 · 원장 없음 · 닫힌 리뷰) — $lit"
 done
 for lit in '(재리뷰를 시작한 뒤에 쓴 줄은 다시 묻는다)' '끝맺음을 건너뛰어 계수 줄이 없거나 계수 줄에 표지가 없는' '옛 원장이면' '재리뷰가 그 줄을 한 번 묻는다' '「고친 대로 둠」으로 닫는다'; do
@@ -239,9 +241,9 @@ assert_contains "$(step 3)" '--section "살아 있는 agent"' "걸음 3: 보낸 
 assert_contains "$(step 1)" '「spec 승인됨(…) · 계획 없음」' "걸음 1: 승인됐고 계획이 없는 에픽에 계획 agent 를 보낸다"
 assert_not_contains "$(step 3)" '압축을 권하고' "걸음 3: 보낸 뒤 압축을 권하지 않는다"
 assert_not_contains "$(step 3)" '압축 길' "걸음 3: 지시서의 압축 길을 가리키지 않는다(양성 짝: 아래 비우기 문장)"
-AFTERSEND=('보낸 뒤는 끊기 좋은 자리다' '준비된 다음 에픽이 없으면' '`<SD>/references/conducting-resume.md`' '비우기를 권하고' '아니면 같은 턴에 다음 에픽의 설계로 간다')
+AFTERSEND=('보낸 뒤는 끊기 좋은 자리다' '준비된 다음 에픽이 없으면' '`<SD>/references/conducting-resume.md` 대로 비우기를 권하고' '아니면 같은 턴에 다음 에픽의 설계로 간다')
 assert_eq "$(chain "$(step 3)" "${AFTERSEND[@]}")" "yes" "걸음 3: 보낸 뒤 준비된 다음 에픽이 없으면 비우기를 권하고 있으면 같은 턴에 다음 설계로(설계 §3.3 · 사용자 2026-11-29)"
-assert_eq "$(chain '보낸 뒤는 끊기 좋은 자리다 — 준비된 다음 에픽이 없으면 같은 턴에 다음 에픽의 설계로 가고, 아니면 `<SD>/references/conducting-resume.md` 대로 비우기를 권하고' "${AFTERSEND[@]}")" "no" "양성 대조: 두 갈래를 맞바꾸면 no"
+assert_eq "$(chain '보낸 뒤는 끊기 좋은 자리다 — 아니면 같은 턴에 다음 에픽의 설계로 간다, 준비된 다음 에픽이 없으면 `<SD>/references/conducting-resume.md` 대로 비우기를 권하고' "${AFTERSEND[@]}")" "no" "양성 대조: 두 갈래를 맞바꾸면 no"
 assert_contains "$(step 3)" '끊기 좋은 자리에서는 이 터미널의 `/clear` 와 지휘자를 부르는 한 줄을' "걸음 3: 끊기 좋은 자리에서 주는 줄은 이 터미널의 \`/clear\` 와 지휘자 한 줄(설계 §3.3)"
 assert_not_contains "$(step 3)" '`/compact` 뒤 이어 갈 줄만 준다' "걸음 3: \`/compact\` 만 주던 옛 구절이 없다(양성 짝: 바로 위 \`/clear\` 줄)"
 for lit in '지우기 전에' '바탕을 기본 브랜치로 바꾼다'; do once 5 "$lit"; done
@@ -283,17 +285,17 @@ mutated="$(printf '%s\n' "$WHOLE" | sed 's/conductor_ledger.py worktree-path/con
 assert_eq "$(unknown_ledger_cmds "$mutated")" "nosuch-cmd" "변이: worktree-path 이름을 바꾸면 잡는다"
 assert_contains "$LEDGER_KEYS" "claim" "COMMANDS 키를 읽었다"
 assert_eq "$(unknown_ledger_cmds 'ledger nosuchcmd')" "nosuchcmd" "양성 대조: 없는 ledger 명령을 잡는다"
-for lit in '원천은 둘이다' '하니스 agent 목록과 hc 의 내 자식(`hc ls` 에서 `parent` 가 내 주소' '스스로 닫히지 않고 「살아 있음 · 끝남」'; do once 1 "$lit"; done
+for lit in '돌고 있는 담당자의 원천은 둘이다' '하니스 agent 목록과 hc 의 내 자식(`hc ls` 에서 `parent` 가 내 주소' '끝난 세션은 스스로 닫히지 않고 「살아 있음 · 끝남」 으로 남는다'; do once 1 "$lit"; done
 once 1 '내 자식인데 표에 없는 터미널은 무엇인지 보고 닫거나 표에 올린다'
 SENT_NEXT='머지 앞 리뷰에 매인 줄(qg 담당자 · 돌려보낸 구현 담당자)은 다시 보내지 않고 `qg_review_state.py next` 의 할 일대로 한다.'
 SENT_OTHER='맞추기가 「다른 터미널의 리더가 띄운 담당자」 로 낸 줄의 담당자도 살아 있는 담당자로 넘긴다.'
 once 1 "$SENT_NEXT"
 once 1 "$SENT_OTHER"
 assert_eq "$(cd_resume_file | xargs cat | grep -oF -- "$SENT_NEXT" | wc -l | tr -d ' ')" "1" "끊고 잇기: 비운 뒤 견줄 줄 문장 끝에 「머지 앞 리뷰에 매인 줄은 next 의 할 일대로」 가 한 번"
-for lit in 'hc 가 있으면 계획 · 구현 담당자는 따로' '따로 띄운 세션으로 보낸다'; do once 3 "$lit"; done
-REAP=('결과 파일을 읽는다' '처리(판정 · 수용 기준 보고 거두기)를 그 파일로 한다' '사용자 말 파일을 읽고' '아직 옮기지 않은 글을 결정 줄로 옮긴다' '`hc kill` → `hc rm`' '표에서 그 줄을 뺀다' '내가 띄운 살아 있는 터미널 가운데' '표에 없는 것이 0 인지 본다')
+for lit in 'hc 가 있으면 계획 · 구현 담당자는 따로' '따로 띄운 세션으로 보낸다 — `conductor-dispatch.md` 의 `## 세션 담당자`'; do once 3 "$lit"; done
+REAP=('결과 파일을 읽는다' '지금 걸음 4 의 처리(판정 · 수용 기준 보고 거두기)를 그 파일로 한다' '사용자 말 파일을 읽고' '아직 옮기지 않은 글을 결정 줄로 옮긴다' '세션을 닫는다(`hc kill` → `hc rm`)' '표에서 그 줄을 뺀다' '내가 띄운 살아 있는 터미널 가운데' '표에 없는 것이 0 인지 본다')
 assert_eq "$(chain "$(step 4)" "${REAP[@]}")" "yes" "걸음 4: 세션 담당자 거두기 차례(결과 파일 → 사용자 말 파일 → 닫기 → 표에서 빼기 → 남은 터미널 0)"
-assert_eq "$(chain '결과 파일을 읽는다 → `hc kill` → `hc rm` → 사용자 말 파일을 읽고 → 표에서 그 줄을 뺀다 → 표에 없는 것이 0 인지 본다' "${REAP[@]}")" "no" "양성 대조: 사용자 말 파일을 닫은 뒤에 읽으면 no"
+assert_eq "$(chain '결과 파일을 읽는다 → 지금 걸음 4 의 처리(판정 · 수용 기준 보고 거두기)를 그 파일로 한다 → 세션을 닫는다(`hc kill` → `hc rm`) → 사용자 말 파일을 읽고 아직 옮기지 않은 글을 결정 줄로 옮긴다 → 표에서 그 줄을 뺀다 → 내가 띄운 살아 있는 터미널 가운데 표에 없는 것이 0 인지 본다' "${REAP[@]}")" "no" "양성 대조: 사용자 말 파일을 닫은 뒤에 읽으면 no"
 for lit in '띄운 직후의 기다리기(`hc wait`)' '첫 턴이 시작되기 전에 `idle` 로' '끝으로 읽지 않는다'; do once 4 "$lit"; done
 once 4 '남의 세션은 건드리지 않는다 — `parent` 가 내 주소인 것만 닫는다'
 once 4 'hc wait --children any --timeout <초>'
@@ -303,7 +305,7 @@ once 4 '「담당자 세션에서 들음 · <세션 이름>」'
 once 4 '승인 줄로는 적지 않는다'
 once 4 '리더는 담당자의 질문 창 · 권한 창에 답하지 않고 어느 세션이 무엇을 묻고 있는지 사용자에게 알린다'
 once 4 '권한 물음으로 거듭 멈추면 사용자에게 알리고 그 일을 하위 agent 길로 돌릴지 묻는다'
-for lit in '답과 방향 고침 · 받은 고침 확인 · 「중간」 알림은' '`### 리더 쪽`'; do once 4 "$lit"; done
+for lit in '답과 방향 고침 · 받은 고침 확인 · 「중간」 알림은' '`conductor-dispatch.md` 의 `### 리더 쪽` 을 따른다'; do once 4 "$lit"; done
 once 5 '머지 명령 줄을 내기 전에 그 에픽에서 받은 승인과 담당자 세션에서 들은 사용자 말을 모아 사용자에게 다시 보인다'
 once 5 '「담당자 세션에서 들음」 표시를 붙여 둔 줄 전부'
 once 5 '하신 적 없는 승인이나 말이 있으면 머지하지 말고 알려 달라'
@@ -352,9 +354,9 @@ assert_eq "$(grep -cxF -- '## 머지 앞 리뷰 상태' "$QRS")" "1" "R9: 가리
 # step1-calls-next — 다시 들어오면 머지 앞 리뷰가 있는 PR 마다 next 를 부르고, 살아 있는 이름은 걸음 1 의 원천으로 센다(AC8 · §4)
 NEXT_CALL='`python3 "<SD>"/scripts/qg_review_state.py next` 를 부르고 그 할 일대로 한다'
 once 1 "$NEXT_CALL"
-for lit in '살아 있는 담당자(그 PR 의 qg 담당자와 돌려보낸 구현 담당자 가운데 아직 끝나지 않은 것)' '「원천」 · 「세션 담당자의 원천」 으로 센다'; do once 1 "$lit"; done
+for lit in '살아 있는 담당자(그 PR 의 qg 담당자와 돌려보낸 구현 담당자 가운데 아직 끝나지 않은 것)' '위 「원천」 · 「세션 담당자의 원천」 으로 센다'; do once 1 "$lit"; done
 onein "손 절차 1" "$(mstep 1)" "$NEXT_CALL"
-for lit in '살아 있는 담당자(그 PR 의 qg 담당자와 돌려보낸 구현 담당자 가운데 아직 끝나지 않은 것)' '「원천」 · 「세션 담당자의 원천」 으로 센다'; do onein "손 절차 1" "$(mstep 1)" "$lit"; done
+for lit in '살아 있는 담당자(그 PR 의 qg 담당자와 돌려보낸 구현 담당자 가운데 아직 끝나지 않은 것)' '지휘 순환 걸음 1 의 「원천」 · 「세션 담당자의 원천」 으로 센다'; do onein "손 절차 1" "$(mstep 1)" "$lit"; done
 s1_order="$(PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
 t = sys.argv[1]
 a, b, c = t.find("\n  - 원천:"), t.find("\n  - 세션 담당자의 원천:"), t.find(sys.argv[2])
@@ -398,7 +400,7 @@ assert_not_contains "$(step 1)" '지휘자의 스위트 대조와 하위 agent �
 # team-review-qg — 검수 걸음의 qg 는 같은 스크립트 · 대상 <과제>-plan<n> · 펜스는 표시(AC1 · AC20 · AC23 · §9)
 for lit in '같은 스크립트(`qg_review_state.py`)와 상태 파일을 쓴다 — 대상은 `<과제>-plan<n>`, 뺄 파일은 `--job-dir <과제 폴더>`' \
            '`open` 의 `--epic` 은 그 과제가 속한 에픽 번호' '자리 글자는 `premerge-<과제>-plan<n>` · `recheck-<과제>-plan<n>`' \
-           '가 지은 글(바깥 펜스까지)을 싣는다' '그 펜스는 표시이고 리더는' '거기서 읽지 않는다' \
+           '`render --kind team-fence` 가 지은 글(바깥 펜스까지)을 싣는다' '그 펜스는 표시이고 리더는' '거기서 읽지 않는다' \
            '「두 번까지」 는 옛 형식과 같고' '검수 반려로 다시 보낸 시도가 돌아온 때에는' '걸음 4 의 기본 브랜치 합치기를 하지 않는다' \
            '다음 시도를 보낸 즉시 `record` 의 `return`' '시작 묶음과 과제 결정 기록에 싣는 글에는 리뷰 보관 폴더 · 상태 파일의 경로를 싣지 않는다'; do
   onein "team 검수 걸음의 qg" "$TQB" "$lit"
