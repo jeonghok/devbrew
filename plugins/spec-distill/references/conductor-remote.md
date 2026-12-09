@@ -6,7 +6,7 @@
 
 ## 자리
 
-- 그 서버의 레포 자리 — 사용자가 이 대화에서 그 서버의 자리를 말했으면 그 값을 그대로 쓴다. 말하지 않았고 아래 「앞서 띄운 자리」 의 자원 줄도 없으면 `python3 "<SD>"/scripts/workspace.py repo-path <레포 이름> --origin <이 기계의 origin url> --on <서버>` 가 낸 값이다 — 그 서버의 뿌리 키에 레포 이름을 붙인 자리다(약속은 `<SD>/references/workspace-convention.md`). `<레포 이름>` 은 이 기계 레포 폴더의 이름, `<이 기계의 origin url>` 은 `git config --get remote.origin.url` 이 낸 값이다.
+- 그 서버의 레포 자리 — 사용자가 이 대화에서 그 서버의 자리를 말했으면 그 값을 그대로 쓴다. 말하지 않았고 아래 「앞서 띄운 자리」 의 자원 줄도 없으면 `python3 "<SD>"/scripts/workspace.py repo-path <레포 이름> --origin <이 기계의 origin url> --on <서버>` 가 낸 값이다 — 그 서버의 뿌리 키에 레포 이름을 붙인 자리다(약속은 `<SD>/references/workspace-convention.md`). `<레포 이름>` 은 이 기계 본 checkout 폴더의 이름(`git worktree list` 첫 줄 경로의 마지막 마디 — worktree 안에서 폴더를 세면 worktree 폴더 이름이 된다), `<이 기계의 origin url>` 은 `git config --get remote.origin.url` 이 낸 값이다.
   - rc 1(그 서버에 뿌리 기록 없음)이면 사용자에게 그 서버의 뿌리(그 서버의 절대경로)를 묻고, 답을 `python3 "<SD>"/scripts/workspace.py set-root <답> --on <서버>` 로 그 서버에 쓴 뒤 `repo-path` 를 다시 부른다. `set-root` 가 낸 한 줄(그 서버에 쓴 명령)을 사용자에게 보이고, `set-root` 가 실패하면 띄우지 않고 그 사유를 알린다.
   - rc 3(그 자리에 이미 다른 폴더가 있다 — origin 이 다르거나 그 레포의 맨 위가 아니다)이면 띄우지 않고 사용자에게 알린다. 그 폴더는 건드리지 않는다.
   - 그 밖의 0 아닌 rc(읽지 못했다 · `hc` 없음)도 띄우지 않고 사용자에게 알린다.
