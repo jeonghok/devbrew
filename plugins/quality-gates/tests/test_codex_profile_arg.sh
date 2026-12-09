@@ -18,7 +18,7 @@ T="$(mktemp -d)" || exit 1
 trap 'rm -rf "$T"' EXIT
 
 # 이 머신의 실제 ~/.claude/devbrew.md 가 새지 않게 설정 폴더를 빈 폴더로 고정한다.
-mkdir -p "$T/cfg-empty" "$T/cfg-deep" "$T/cfg-bad" "$T/cfg-bad2" "$T/bin" "$T/proj" "$T/proj-nohead" "$T/proj-warn" "$T/ch-ok"
+mkdir -p "$T/cfg-empty" "$T/cfg-deep" "$T/cfg-bad" "$T/cfg-bad2" "$T/bin" "$T/proj" "$T/proj-nohead" "$T/proj-warn" "$T/ch-ok" "$T/proj-outside"
 # 실제 ~/.codex 가 새지 않게 codex 설정 폴더도 고정한다. 새 자리(<이름>.config.toml)가 있는 폴더가 기본이다.
 export CODEX_HOME="$T/ch-ok"
 : > "$T/ch-ok/deep.config.toml"
@@ -122,6 +122,14 @@ for name in code artifact docreview; do
   [ -f "$T/args.$name" ] && ok "$name: 상관없는 경고 — codex 까지 닿았다(양성 짝)" || no "$name: 상관없는 경고 — codex 에 닿지 못했다"
   [ -f "$T/args.$name" ] && assert_eq "$(count_p "$T/args.$name")" "0" "$name: 상관없는 경고 — -p 가 없다"
   assert_eq "$(grep -c codex_profile "$T/err.$name")" "0" "$name: 상관없는 경고 — codex_profile 줄이 없다(레포 설정 파일은 읽었다)"
+
+  # 레포 밖에는 놓칠 레포 설정이 없다 — 적지 않았으면 「레포 설정에서 읽지 못했을 수 있어」 줄을 내지 않는다.
+  run_runner "$name" "$T/cfg-empty" "$T/proj-outside"
+  [ -f "$T/args.$name" ] && ok "$name: 레포 밖 · 설정 없음 — codex 까지 닿았다(양성 짝)" || no "$name: 레포 밖 · 설정 없음 — codex 에 닿지 못했다"
+  [ -f "$T/args.$name" ] && assert_eq "$(count_p "$T/args.$name")" "0" "$name: 레포 밖 · 설정 없음 — -p 가 없다"
+  assert_eq "$(grep -c codex_profile "$T/err.$name")" "0" "$name: 레포 밖 · 설정 없음 — codex_profile 줄이 없다(놓칠 레포 설정이 없다)"
+  run_runner "$name" "$T/cfg-deep" "$T/proj-outside"
+  [ -f "$T/args.$name" ] && assert_eq "$(count_p "$T/args.$name")" "1" "$name: 레포 밖 · 사용자 설정 codex_profile — -p 가 한 번(사용자 층은 레포 밖에서도 먹는다)"
 done
 
 # 정본 자리(shared/docreview/scripts/)에서 CLAUDE_PLUGIN_ROOT 없이 직접 돌면 model_tier.py 가 없다 —

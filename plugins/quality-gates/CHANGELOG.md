@@ -3,6 +3,11 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.3.1] — 2026-12-09
+
+### Fixed
+- **레포 밖 codex 러너 알림** — git 레포 밖에서 `codex_profile` 을 적지 않았으면 codex 러너가 「레포 설정에서 읽지 못했을 수 있어」 줄을 내지 않는다. 레포 밖에는 놓칠 레포 설정이 없다. 사용자 설정에 적은 `codex_profile` 은 레포 밖에서도 그대로 먹는다.
+
 ## [19.3.0] — 2026-12-09
 
 ### Changed
