@@ -3250,6 +3250,7 @@ class EpicCleanup(Repo):
         run.mkdir(parents=True)
         copy = run / "merged"
         sh(self.w, "worktree", "add", "-q", "--detach", str(copy), "trunk")
+        (copy / "dirty.txt").write_text("x", encoding="utf-8")   # 추적 안 된 파일이 있어도 대조 사본은 지운다
         self.paths["copy"] = copy
         self._row(copy, "A1")
         self.run_dir = run
@@ -3286,6 +3287,11 @@ class EpicCleanup(Repo):
             self.assertIn(str(self.paths[k]), rows, k)
 
     def test_epic_cleanup_all_gone_is_zero(self):
+        self._live()
+        self.assertEqual(self._epic()[0], 1)
+        self.assertTrue(self.paths["live"].exists())
+        self.assertEqual(self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
+                                  "--where", "이름=a1-fix")[0], 0)
         rc, out = self._epic()
         self.assertEqual(rc, 0, out)
         for k in self.targets + ("live",):
@@ -3294,6 +3300,37 @@ class EpicCleanup(Repo):
             self.assertTrue(self.paths[k].exists(), k)
         self.assertFalse(self.run_dir.exists())
         self.assertEqual(self._epic()[0], 0)   # 이제 대상 0개 — 그래도 0
+
+    def test_epic_cleanup_removes_plain_file_under_tmp(self):
+        f = self.mdir / "files" / "tmp" / "note.md"
+        f.write_text("x", encoding="utf-8")
+        self._row(f, "A1")
+        self.assertEqual(self._epic()[0], 0)
+        self.assertFalse(f.exists())
+        self.assertNotIn(str(f), self._row_paths())
+
+    def test_epic_cleanup_unexpected_error_in_one_target_does_not_stop_others(self):
+        real = L._cleanup_one
+
+        def flaky(root, a, path):
+            if path == self.paths["tmp"]:
+                raise RuntimeError("boom")
+            return real(root, a, path)
+        with mock.patch.object(L, "_cleanup_one", flaky):
+            rc, out = self._epic()
+        self.assertEqual(rc, 3, out)
+        self.assertTrue(self.paths["tmp"].exists())
+        self.assertIn(str(self.paths["tmp"]), self._row_paths())
+        for k in ("pack", "copy"):
+            self.assertFalse(self.paths[k].exists(), k)
+            self.assertNotIn(str(self.paths[k]), self._row_paths(), k)
+
+    def test_epic_cleanup_rejects_empty_epic_and_unlock(self):
+        for extra in (("--epic", ""), ("--epic", "A1", "--unlock")):
+            rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, *extra)
+            self.assertEqual(rc, 2, extra)
+        for p in self.paths.values():
+            self.assertTrue(p.exists())
 
     def test_epic_cleanup_no_targets_is_zero(self):
         self.assertEqual(self._epic("A9")[0], 0)

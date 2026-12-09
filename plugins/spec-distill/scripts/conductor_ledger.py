@@ -1050,15 +1050,16 @@ def c_cleanup_check(root, a) -> int:
     return 1 if lines else 0
 
 
-def _remove_worktree(root, w: dict, done: list) -> None:
-    """worktree 하나를 지운다 — 잠겼으면 풀고 `git worktree remove`. 한 일은 done 에 (경로, 푼 잠금) 으로 남긴다."""
+def _remove_worktree(root, w: dict, done: list, force: bool = False) -> None:
+    """worktree 하나를 지운다 — 잠겼으면 풀고 `git worktree remove`. 한 일은 done 에 (경로, 푼 잠금) 으로 남긴다.
+    force 는 지휘자가 직접 만든 스위트 대조 사본만 준다 — 사용자 · agent worktree 는 주지 않는다."""
     unlocked = False
     if w["locked"] is not None:
         rc, _o, err = git(root, "worktree", "unlock", w["path"])
         if rc:
             raise Fail(3, "worktree 잠금을 풀지 못했다: %s" % err)
         unlocked = True
-    rc, _o, err = git(root, "worktree", "remove", w["path"])
+    rc, _o, err = git(root, "worktree", "remove", *(["--force"] if force else []), w["path"])
     if rc:
         if unlocked:
             done.append((w["path"], True, False))
@@ -1109,8 +1110,7 @@ def _report_done(root, a, done: list, outer: Path) -> None:
             print("중첩 worktree 를 지웠다: %s" % p)
     gone = {Path(p).resolve() for p, _u, removed in done if removed}
     if gone:
-        update(root, a.roadmap, a.session,
-               lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
+        _drop_resource_rows(root, a, gone)
 
 
 def _cleanup_one(root, a, path: Path) -> Tuple[str, str]:
@@ -1118,15 +1118,17 @@ def _cleanup_one(root, a, path: Path) -> Tuple[str, str]:
     자원 줄은 건드리지 않는다 — 부르는 쪽이 「지움」 인 것만 뺀다. 이미 없는 경로는 지운 것으로 센다."""
     if path.is_symlink():
         return "못 지움", "심볼릭 링크는 지우지 않는다"
+    was_there = path.exists()
     kind = disposable_kind(root, a.roadmap, path)
     if kind == "merge":
         pid = _live_lock(root, a.roadmap)
         if pid:
             return "건너뜀", "공유 스위트 잠금을 누가 쥐고 있다(주인 %s) — 스위트가 끝난 뒤 지운다" % pid
         if path.exists():
-            rc, _o, err = git(root, "worktree", "remove", "--force", str(path))
-            if rc:
-                return "못 지움", "스위트 대조 사본을 지우지 못했다: %s" % err
+            try:
+                _remove_worktree(root, {"path": str(path), "locked": None}, [], force=True)
+            except Fail as exc:
+                return "못 지움", "스위트 대조 사본을 지우지 못했다: %s" % exc
         run = path.resolve().parent   # 실행 폴더(run-<ts>) — 남은 사본이 없으면 임시 폴더 · 결과와 함께 지운다
         if run.is_dir() and not any((run / n).exists() for n in ("base", "merged")):
             try:
@@ -1153,7 +1155,7 @@ def _cleanup_one(root, a, path: Path) -> Tuple[str, str]:
         return "못 지움", "일회용이 아니다"
     if path.exists():
         return "못 지움", "지웠는데 아직 남아 있다 — 자원 줄을 그대로 둔다"
-    return "지움", ""
+    return "지움", "" if was_there else "이미 없었다 — 자원 줄만 뺀다"
 
 
 def _drop_resource_rows(root, a, gone: set) -> None:
@@ -1175,13 +1177,16 @@ def c_cleanup_epic(root, a) -> int:
         if not (kind in ("merge", "pack") or (kind == "file" and path.parent.resolve().name == "tmp")):
             continue
         if kind == "file" and path.name in live:
-            status, why = "건너뜀", "아직 도는 agent 의 폴더"
+            status, why = "건너뜀", "살아 있는 agent 절에 같은 이름이 있다(그 agent 가 지금 도는지는 확인하지 않았다)"
         else:
-            status, why = _cleanup_one(root, a, path)
+            try:
+                status, why = _cleanup_one(root, a, path)
+            except Exception as exc:   # 한 대상의 뜻밖의 오류가 다른 대상과 줄 정리를 막지 않는다
+                status, why = "못 지움", "뜻밖의 오류(%s: %s)" % (type(exc).__name__, exc)
         n[status] += 1
         if status == "지움":
             gone.add(path.resolve())
-            print("지움 — %s" % path)
+            print("지움 — %s" % path if not why else "지움 — %s: %s" % (why, path))
         else:
             print("%s — %s: %s" % (status, why, path))
     try:
@@ -1193,11 +1198,16 @@ def c_cleanup_epic(root, a) -> int:
 
 
 def c_cleanup(root, a) -> int:
+    if a.epic is not None:
+        if not a.epic:
+            raise Fail(2, "--epic 이 비었다 — 에픽 이름을 준다")
+        if a.unlock:
+            raise Fail(2, "--unlock 은 --path 와 함께만 준다 — --epic 은 worktree 를 지우지 않아 풀 잠금이 없다")
     a.session = session_or_fail(a.session)
     owner = cs.holder(mpath(root, a.roadmap).parent)
     if owner != a.session:
         raise Fail(5, "읽기 전용 — 표지를 쥔 세션: %s" % (owner or "없음(먼저 claim)"))
-    if a.epic:
+    if a.epic is not None:
         return c_cleanup_epic(root, a)
     path = Path(a.path)
     if path.is_symlink():
