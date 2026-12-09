@@ -79,7 +79,7 @@ assert_contains "$(step 2)" '설계문서 점검의 질문' "걸음 2: 사람에
 once 5 '`### <앞 계획 경로>` 아래로 옮긴다'
 once 8 '바탕 브랜치를 지우기 전에 위 PR 의 바탕을 기본 브랜치로 바꾼다'
 for lit in 'agent 를 보내거나 거둘 때마다 상태 계산의 동시 가능 목록과 승인된 설계의 남은 계획을 훑어' '의존 · 같은 파일 겹침 · 기다리는 답이 없는 일은 규모를 알리고 바로 보낸다' \
-           '동시에 돌리는 큰 작업의 권장 수는 기본 3' '상한이 아니다(사용자가 늘린다)'; do once 1 "$lit"; done
+           '동시에 돌리는 큰 작업의 권장 수는 기본 3' '(레포 설정 파일이나 로드맵 머리말의 `parallel_default` 로 바꾼다)' '상한이 아니다(사용자가 늘린다)'; do once 1 "$lit"; done
 once 2 '그 브랜치를 체크아웃한 worktree 가 둘 이상이면 쓰지 않고 멈춰 보인다'
 once 3 '레포 전용 값 · 계층 · 온톨로지 · 크기 선호'
 # 지휘자가 가른 결과 · 판정은 리뷰 엔진의 얼림 울타리 밖(`## 지휘 기록`)에 — 열린 리뷰의 `## 결정 기록` 에 손으로 쓰면 「허가 없이 바뀜」 으로 돌아온다(R2a 계획 2 통합 재리뷰 · R12 §4)
@@ -250,13 +250,14 @@ for k in ks:
 print("yes")' "$@"
 }
 assert_contains "$(cyc 1)" "→ 기본 브랜치 → PR 캐시 → 상태 브랜치(" "지휘 걸음 1(맞추기): 맞추기 명령이 기본 브랜치 다음에 PR 캐시를 맞춘다"
-for lit in '`ledger claim` · `ledger takeover` · `ledger pr-refresh` 가 옛 판이 쓴 PR 캐시 줄이라고 멈추면(claim · takeover 는 표지를 잡은 뒤 멈춘다) 그 줄이 보인 `--reset` 명령으로'; do
-  assert_contains "$(cyc 1)" "$lit" "지휘 걸음 1(판단): 옛 판 PR 줄에서 claim · takeover · pr-refresh 가 멈추면 그 줄의 --reset — $lit"
-done
+# Ruling: 옛 글자 그대로 — 조각 사이의 「(claim · takeover 는 표지를 잡은 뒤 멈춘다) 그 줄이 보인」 을 다른 테스트가 물지 않는다
+assert_contains "$(cyc 1)" '`ledger claim` · `ledger takeover` · `ledger pr-refresh` 가 옛 판이 쓴 PR 캐시 줄이라고 멈추면(claim · takeover 는 표지를 잡은 뒤 멈춘다) 그 줄이 보인 `--reset` 명령으로' "지휘 걸음 1(판단): 옛 판 PR 줄에서 claim · takeover · pr-refresh 가 멈추면 그 줄의 --reset"
 assert_contains "$(cyc 4)" "${REFRESH} --epic <에픽>\` 으로 PR 캐시를 채운다" "지휘 걸음 4: PR 을 연 뒤 pr-refresh"
 assert_contains "$(cyc 4)" '`gh pr create -R "$(python3 "<SD>"/scripts/gh_repo.py slug)"`' "지휘 걸음 4: gh pr create 에 -R origin"
 PREMERGE=("${REFRESH} --epic <에픽>\`" '으로 PR 캐시를 새로 채운 뒤' '머지 앞 qg 리뷰와 되돌리기' '관문(`gate`)' '→ 스위트 대조')
 assert_eq "$(chain "$(cyc 5)" "${PREMERGE[@]}")" "yes" "지휘 걸음 5(머지 전 확인): pr-refresh(R4) → 머지 앞 qg 리뷰 → 관문(R9) → 스위트 대조 차례"
+# 첫 조각(pr-refresh 명령)은 걸음 5 에 두 번 나온다 — 차례의 닻이라 1회 확인은 둘째 조각부터
+for k in "${PREMERGE[@]:1}"; do assert_eq "$(printf '%s\n' "$(cyc 5)" | grep -oF -- "$k" | wc -l | tr -d ' ')" "1" "지휘 걸음 5(머지 전 확인): 「${k}」 정확히 한 번"; done
 assert_eq "$(chain "${REFRESH} --epic <에픽>\` 으로 PR 캐시를 새로 채운 뒤 → 스위트 대조 → 머지 앞 qg 리뷰와 되돌리기 → 관문(\`gate\`)" "${PREMERGE[@]}")" "no" "양성 대조: 스위트 대조가 머지 앞 qg 리뷰보다 앞이면 no"
 assert_contains "$(cyc 5)" '그 답을 인자로 붙여 이 대조를 다시 돌리고(`… --keep-merged --test-command "<명령>"`' "지휘 걸음 5(rc 6): 사용자 답은 merge_check 의 --test-command 인자로 그 호출에만 넘긴다"
 assert_contains "$(cyc 5)" "답은 기계 상태에 적지 않는다" "지휘 걸음 5(rc 6): 답을 기계 상태에 적지 않는다"
