@@ -129,7 +129,8 @@ grep -qF '최근 두 묶음에 `failed: true` 항목이 하나라도 있으면 `
 grep -qF 'dispatch 가 실패 · 거부돼도 그 오류 원문을 같은 블록 꼴로 남긴다' "$(dirname "$AG")/skills/context-build/SKILL.md" \
   && ok "context-build: 실패한 dispatch 도 조사 블록으로 남겨 판정자에게 닿는다" || no "context-build: 실패한 dispatch 를 블록으로 남기라는 지시 부재"
 # 빠지면: 실패한 조사의 블록 번호와 research_log 번호가 서로 다른 순서를 가져 판정자가 받는 조사 번호가 어긋난다(#268-7)
-grep -qF '실패 · 거부된 조사도 `research_log` 에' "$(dirname "$AG")/skills/context-build/SKILL.md" \
+# 문장 끝까지 고정한다 — 앞머리만 보면 「…에 항목을 더하지 않는다」 로 뒤집거나 빈 칸 규칙을 지워도 통과한다
+grep -qF '실패 · 거부된 조사도 `research_log` 에 같은 번호로 한 항목을 더한다 — `changed` · `opened` 는 `[]`, `summary` 는 실패 사유 한 줄이다(V1 확인 · «지금 이해» 싣기는 없다).' "$(dirname "$AG")/skills/context-build/SKILL.md" \
   && ok "context-build: 실패 · 거부된 조사도 research_log 에 항목을 더한다" || no "context-build: 실패한 조사의 기록 항목 문장 부재 — 블록 번호와 research_log 번호가 어긋난다"
 grep -qE '^ +failed: true \| false' <<<"$SJ_OUT" && ok "saturation-judge: Output 의 novelty 항목에 failed" || no "saturation-judge: Output 에 failed 필드 부재"
 grep -qF '`<research_outputs>` 가 두 묶음 미만이면 `not_saturated` 와 `kind: confirm` 빈 곳 하나(「조사가 두 묶음 미만 — 열린 결정에 닿는 조사를 하나 더」)를 낸다' <<<"$SJ_FLAT" \
