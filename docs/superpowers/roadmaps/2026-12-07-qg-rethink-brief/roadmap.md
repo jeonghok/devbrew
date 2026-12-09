@@ -37,24 +37,25 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 - 순서 이유: 사용자가 2026-12-09 E2 설계 대화에서 하지 않기로 정했다
 
 ### E3 — 결과 파일 기록 칸
-- 의도: qg 실행 결과를 나중에 구성별로 가를 수 있게, 결과 파일에 codex 가 돌았는지와 도구 판을 남긴다
+- 의도: qg 결과 파일에 codex 가 돌았는지와 도구 판을 적는 칸은 더하지 않기로 한다
 - 범위:
-  - 한다: 결과 파일에 codex 실행 여부와 도구 판 칸을 더할지와 그 꼴 정하기 · PR 코멘트에도 실을지 정하기
-  - 안 한다: 지휘자가 읽는 판정 절의 글자 바꾸기 · 과거 PR 로 재기 · 생성 파일 줄
+  - 한다: 하지 않기로 한 결정을 로드맵에 적기
+  - 안 한다: 결과 파일에 codex 실행 여부 · 도구 판 칸 더하기 · PR 코멘트에 싣기
 - 의존: 없음
-- 브랜치: feature/qg-result-record
-- 묶음: E3.md
-- 경로 예약: plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md, plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/spec-distill/scripts/qg_review_archive.py
+- 완료: 결정 기록
+- 묶음: 없음
+- 경로 예약: 없음
+- 발화: S1 · S5 · S7 · S11 · S16 · S17
+- 항목: C1 · C5 · C6 · D13 · D15 · D18 · OQ1 · OQ7 · OQ9 · OQ11 · OQ23 · RC8 · RC46 · RC74 · RC116 · RC119 · RC127 · K15 · K17 · «레포»
 - 크기: 작음
-- 병렬: E1 · E2 와 병렬 — 다만 E1 과 같은 절차 글을 고친다
-- 순서 이유: 재기 전에 칸이 있어야 재기 실행과 그 뒤의 실행을 구성별로 가른다
+- 순서 이유: 사용자가 2026-12-09 에 하지 않기로 정했다 — 견주기 실행의 구성은 E4 가 자기 결과 문서에 적는다
 
 ### E4 — 과거 PR 로 재기
 - 의도: 탐지 구성을 바꿀지 정할 근거를, 인상이 아니라 같은 과거 PR 에 두 구성을 돌린 결과로 만든다
 - 범위:
   - 한다: 견줄 과거 PR 과 「더 낫다」 의 기준을 사용자와 정하기 · 지금 탐지 구성과 기본 리뷰의 로컬 단계를 같은 PR 에 돌려 견주기 · 보관된 실행 결과를 재료로 남기기 · 다른 모델 계열의 눈과 재비판의 효과를 잴 수 있는 만큼 재기 · 재현 입력 남기기
   - 안 한다: 잰 결과에 따른 교체 · 플러그인 코드 바꾸기
-- 의존: E1, E3
+- 의존: E1
 - 브랜치: feature/qg-replay-measure
 - 묶음: E4.md
 - 경로 예약: docs/superpowers/roadmaps/2026-12-07-qg-rethink-brief/replay-results.md
@@ -85,7 +86,7 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 - 묶음: E6.md
 - 경로 예약: shared/deps/check_deps.py, plugins/quality-gates/dependencies.md, plugins/spec-distill/dependencies.md, plugins/project-init/dependencies.md, docs/plugin-authoring.md, shared/codex/detect_codex.sh
 - 크기: 중간
-- 병렬: E1 · E3 과 병렬
+- 병렬: E1 과 병렬
 - 순서 이유: 사용자가 2026-12-09 설계 대화에서 정했다 — 판 제약은 틀린 정보를 준다
 
 ## 지휘 절차
@@ -101,6 +102,7 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 줄 형식은 `- <블록> · <결정|머지> · <YYYY-MM-DD> · 「원문」` 이다. 컨텍스트 쌓기 뒤의 사용자 말은 새 S 번호 없이 원문 그대로 인용한다. 「머지」 줄은 PR 없이 로컬에서 머지한 에픽에만 적는다 — PR 로 머지한 에픽은 지휘자가 채운 PR 상태로 머지됨이 된다(squash · rebase 포함).
 
 - E2 · 결정 · 2026-12-09 · 「텔레메트리를 끄는 에픽은 그냥 하지 말자」
+- E3 · 결정 · 2026-12-09 · 「e3은 안할거야」
 
 ## 재분해 이력
 
@@ -124,6 +126,11 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 - 원문:
   - 「이거는 텔레메트리를 끄는 에픽인건가?」
   - 「텔레메트리를 끄는 에픽은 그냥 하지 말자」
+
+### 2026-12-09 · 결과 파일 기록 칸(E3)은 하지 않기로 한다 — E3 을 결정으로 닫고 E4 는 E1 만 기다린다
+- 바뀜: 바뀐 에픽 E3 · E4 · E6 「e3은 안할거야」
+- 원문:
+  - 「e3은 안할거야」
 
 ## 위험 번호표
 
