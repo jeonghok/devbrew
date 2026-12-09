@@ -85,6 +85,8 @@ next_phase: superpowers:writing-plans
 
 ### §1 레포 스크립트 · 테스트 (#392 — PR 1)
 
+> 2026-12-09 정정 — 같은 #392 를 고친 #437(`docs/superpowers/specs/2026-12-09-temp-pyc-leak-design.md`)이 먼저 머지됐다. §1.1 의 작업 폴더 지우기 · 이름 꼴, §1.2 의 테스트 누수 고침, §1.4 의 변이 지침은 그쪽 구현을 따른다(사용자 결정 — 겹치는 곳은 main 을 따른다). PR 1 에 남는 것은 §1.3 과, §1.1 의 artifact 러너가 프롬프트 생성기 stderr 를 작업 폴더 안 파일로 돌리지 않는 것이다. #437 설계는 qg 차등 테스트와 `merge_check.py` 사본의 `.pyc` 를 「하지 않는 것」으로 뺐다.
+
 **§1.1 codex 리뷰어 작업 폴더**
 
 - `run_codex_reviewer.sh` · `run_artifact_codex_reviewer.sh` 의 EXIT trap 이 degrade 기록 **뒤에** 작업 폴더를 지운다.
@@ -174,7 +176,7 @@ next_phase: superpowers:writing-plans
 
 ## Acceptance Criteria
 
-PR 1
+PR 1 — AC1 · AC2 · AC6 은 #437 이 먼저 채웠다(위 §1 정정). `set -u` 중단 경로는 따로 돌리지 않는다 — SIGTERM 중단과 같은 EXIT trap 을 탄다. AC3 의 남은 항목은 이제 main 의 스위트(`tools/suite/run-all.sh`)가 대상마다 실패로 친다. PR 1 은 AC3 · AC4 의 전후 측정과 AC5 를 보인다.
 
 - AC1. 두 codex 리뷰어 스크립트를 성공 · degrade · `set -u` 중단 · 작업 폴더 생성 실패 경로로 돌린 뒤 `$TMPDIR` 에 그 스크립트의 작업 폴더가 남지 않는다. degrade 산출물은 지금과 같다.
 - AC2. 작업 폴더 이름에 `XXXXXX` 가 글자 그대로 남지 않는다.
@@ -239,3 +241,4 @@ PR 2
 
 - 2026-12-09 사용자: #393 은 「가 — 정리 시점만 앞당긴다」. worktree 자리 통일은 하지 않는다.
 - 2026-12-09 사용자: #393 은 Approaches ①, #392 캐시는 (a). 임시 폴더 누수를 지키는 영구 락은 두지 않는다.
+- 2026-12-09 사용자: #437 이 먼저 머지돼 PR 1 은 main 을 합치고, 겹치는 곳은 main 을 따른다. 남는 범위는 §1.3 과 artifact 러너의 생성기 stderr 다.

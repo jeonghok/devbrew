@@ -10,6 +10,9 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-09-tmp-cleanup-leaks-design.md` — §1 · §4 의 PR 1 · AC1–AC6
 
+
+> 2026-12-09 정정 — #437 이 먼저 머지돼 Task 1(codex 리뷰어 작업 폴더)과 Task 4(테스트 누수 고침 · 변이 지침)는 main 의 구현을 따른다. 이 브랜치에 남는 것은 Task 2 · 3(바이트코드 캐시 · venv 준비 임시 폴더)과 artifact 러너의 생성기 stderr, Task 5 의 판 올림 · 전후 측정이다. 「전」 칸은 #437 이 든 main 에서 잰다.
+
 ## Global Constraints
 
 - 셸은 macOS bash 3.2 — `set -u` 아래 빈 변수는 `${VAR:-}` 로, 비ASCII 글자 바로 앞 변수는 `${var}` 중괄호로 쓴다.
