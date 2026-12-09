@@ -492,6 +492,61 @@ class Resources(Repo):
         self.assertIn("feature/a1", sh(self.w, "branch", "--list", "feature/a1"))
         self.assertEqual(cs.load(L.mpath(self.w, RM), RM)["자원"], [])
 
+    def _owned_wt(self, name, branch):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        p = self.add_wt(name, branch)
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원",
+                 "--cells", "worktree · %s · A1 · 구현 · t" % p)
+        return p
+
+    def _cleanup(self, p):
+        return self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+
+    def test_cleanup_unlocks_dead_agent_lock(self):
+        p = self._owned_wt("wt-lk", "feature/lk")
+        sh(self.w, "worktree", "lock", "--reason",
+           "claude agent agent-x (pid 999999 start Thu Dec  3 10:33:06 2026)", str(p))
+        rc, out = self._cleanup(p)
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(p.exists())
+        self.assertIn("feature/lk", sh(self.w, "branch", "--list", "feature/lk"))
+
+    def test_cleanup_keeps_live_foreign_lock(self):
+        p = self._owned_wt("wt-live", "feature/live")
+        proc = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        start = subprocess.run(["ps", "-o", "lstart=", "-p", str(proc.pid)], capture_output=True, text=True,
+                               env={**os.environ, "LC_ALL": "C"}).stdout.strip()
+        sh(self.w, "worktree", "lock", "--reason", "claude agent agent-x (pid %d start %s)" % (proc.pid, start), str(p))
+        rc, out = self._cleanup(p)
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(p.exists())
+        self.assertEqual(len(self._rows()), 1)
+
+    def test_cleanup_keeps_non_agent_lock(self):
+        p = self._owned_wt("wt-man", "feature/man")
+        sh(self.w, "worktree", "lock", "--reason", "manual hold", str(p))
+        rc, out = self._cleanup(p)
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(p.exists())
+
+    def test_cleanup_nested_blocks_outer(self):
+        outer = self._owned_wt("wt-out", "feature/out")
+        inner = outer / ".claude" / "worktrees" / "qg-base-x"
+        sh(self.w, "worktree", "add", "-q", "--detach", str(inner), "trunk")
+        (inner / "stray.txt").write_text("x", encoding="utf-8")
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists())
+        self.assertTrue(inner.exists())
+        (inner / "stray.txt").unlink()
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(outer.exists())
+        self.assertFalse(inner.exists())
+        self.assertEqual(self._rows(), [])
+
     def _mdir(self):
         return L.mpath(self.w, RM).parent
 

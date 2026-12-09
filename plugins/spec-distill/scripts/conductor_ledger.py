@@ -1076,6 +1076,52 @@ def c_cleanup_check(root, a) -> int:
     return 1 if lines else 0
 
 
+def _remove_worktree(root, w: dict) -> None:
+    """worktree 하나를 지운다 — 잠겼으면 풀고 `git worktree remove`."""
+    if w["locked"] is not None:
+        rc, _o, err = git(root, "worktree", "unlock", w["path"])
+        if rc:
+            raise Fail(3, "worktree 잠금을 풀지 못했다: %s" % err)
+    rc, _o, err = git(root, "worktree", "remove", w["path"])
+    if rc:
+        raise Fail(3, "worktree 를 지우지 못했다: %s" % err)
+
+
+def _remove_user_worktree(root, path: Path) -> Optional[set]:
+    """사용자 worktree 와 그 아래에 등록된 중첩 worktree 를 지운다. 먼저 모두 살핀 뒤 하나라도 남은 것이 있거나 잠금을
+    풀 수 없으면 아무것도 지우지 않고 줄을 낸 채 None(→ 호출자가 rc 1). 지웠으면 지운 중첩 경로 집합."""
+    if not path.is_dir():
+        raise Fail(2, "폴더가 없다: %s" % path)
+    require_user_worktree(root, path)
+    rp = path.resolve()
+    items = worktrees(root)[1:]
+    nested = [w for w in items if rp in Path(w["path"]).parents and Path(w["path"]).is_dir()]
+    nested.sort(key=lambda w: len(Path(w["path"]).parts), reverse=True)
+    inner = {w["path"] for w in nested}
+    plan = nested + [w for w in items if w["path"] == str(rp)]
+    ancestors = ancestor_pids()
+    held = []
+    for w in plan:
+        wp = Path(w["path"])
+        require_user_worktree(root, wp)
+        for l in dirty_lines(wp):
+            if wp == rp and l.startswith("바뀐 파일: ") and \
+                    str((rp / l[len("바뀐 파일: "):].rstrip("/")).resolve()) in inner:
+                continue                          # 중첩 worktree 폴더 자체 — 아래에서 따로 살핀다
+            held.append("%s: %s" % (wp, l) if wp != rp else l)
+        ok, why = may_unlock(w["locked"], ancestors, ps_lstart)
+        if not ok:
+            held.append("%s: %s" % (wp, why))
+    if held:
+        for l in held:
+            print(l)
+        print("지우지 않았다 — 위 내용을 사용자에게 보이고 묻는다(--force 를 쓰지 않는다)")
+        return None
+    for w in plan:
+        _remove_worktree(root, w)
+    return {Path(p).resolve() for p in inner}
+
+
 def c_cleanup(root, a) -> int:
     a.session = session_or_fail(a.session)
     path = Path(a.path)
@@ -1085,6 +1131,7 @@ def c_cleanup(root, a) -> int:
     if path.is_symlink():
         raise Fail(3, "심볼릭 링크는 지우지 않는다: %s" % path)
     kind = disposable_kind(root, a.roadmap, path)
+    removed: set = set()
     if kind == "merge":
         pid = _live_lock(root, a.roadmap)
         if pid:
@@ -1116,22 +1163,14 @@ def c_cleanup(root, a) -> int:
             except OSError as exc:
                 raise Fail(3, "자원 폴더의 항목을 지우지 못했다: %s" % exc)
     else:
-        if not path.is_dir():
-            raise Fail(2, "폴더가 없다: %s" % path)
-        require_user_worktree(root, path)
-        lines = dirty_lines(path)
-        if lines:
-            for l in lines:
-                print(l)
-            print("지우지 않았다 — 위 내용을 사용자에게 보이고 묻는다(--force 를 쓰지 않는다)")
+        removed = _remove_user_worktree(root, path)
+        if removed is None:
             return 1
-        rc, _o, err = git(root, "worktree", "remove", str(path))
-        if rc:
-            raise Fail(3, "worktree 를 지우지 못했다: %s" % err)
     if path.exists():
         raise Fail(3, "지웠는데 아직 남아 있다 — 자원 줄을 그대로 둔다: %s" % path)
+    gone = {path.resolve(), *removed}
     update(root, a.roadmap, a.session,
-           lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() != path.resolve()]))
+           lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
     print("정리했다 — %s (브랜치는 그대로)" % path)
     return 0
 
