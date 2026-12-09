@@ -3039,5 +3039,67 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         self.assertEqual(self.machine(), [{"에픽": "A1", "절": "지휘 기록", "글": "지울 줄"}])
 
 
+class AgentLock(Repo):
+    REASON = "claude agent agent-a23273d12d80f8676 (pid 7311 start Thu Dec  3 10:33:06 2026)"
+    START = "Thu Dec  3 10:33:06 2026"
+
+    def unlock(self, reason, ancestors=(), lstart=lambda pid: None):
+        return L.may_unlock(reason, ancestors, lstart)
+
+    def test_owner_reads_the_real_reason(self):
+        self.assertEqual(L.agent_lock_owner(self.REASON), (7311, self.START))
+
+    def test_owner_rejects_other_shapes(self):
+        for reason in ("", "manual hold", "claude agent a (pid x start Thu Dec  3 10:33:06 2026)",
+                       self.REASON + "\n"):
+            self.assertIsNone(L.agent_lock_owner(reason), reason)
+
+    def test_not_locked_unlocks(self):
+        self.assertTrue(self.unlock(None)[0])
+
+    def test_foreign_shape_stays_locked(self):
+        for reason in ("manual hold", ""):
+            self.assertFalse(self.unlock(reason, [7311], lambda pid: self.START)[0], reason)
+
+    def test_ancestor_unlocks(self):
+        self.assertTrue(self.unlock(self.REASON, [1, 7311], lambda pid: self.START)[0])
+
+    def test_dead_owner_unlocks(self):
+        self.assertTrue(self.unlock(self.REASON, [1], lambda pid: None)[0])
+
+    def test_pid_reused_by_another_process_unlocks(self):
+        self.assertTrue(self.unlock(self.REASON, [1], lambda pid: "Fri Dec  4 09:00:00 2026")[0])
+
+    def test_same_start_stays_locked_and_names_pid(self):
+        ok, why = self.unlock(self.REASON, [1], lambda pid: self.START)
+        self.assertFalse(ok)
+        self.assertIn("7311", why)
+
+    def test_single_digit_day_spacing_is_the_same_time(self):
+        self.assertFalse(self.unlock(self.REASON, [1], lambda pid: "Thu Dec 3 10:33:06 2026")[0])
+
+    def test_lstart_failure_stays_locked(self):
+        def boom(pid):
+            raise OSError("no ps")
+        self.assertFalse(self.unlock(self.REASON, [1], boom)[0])
+
+    def test_worktrees_reads_lock_reason(self):
+        wt, wt2, wt3 = (self.t / n for n in ("wt-a", "wt-b", "wt-c"))
+        sh(self.w, "worktree", "add", "-q", "-b", "x/a", str(wt))
+        sh(self.w, "worktree", "add", "-q", "-b", "x/b", str(wt2))
+        sh(self.w, "worktree", "add", "-q", "-b", "x/c", str(wt3))
+        sh(self.w, "worktree", "lock", "--reason", self.REASON, str(wt))
+        sh(self.w, "worktree", "lock", str(wt2))
+        by = {i["path"]: i["locked"] for i in L.worktrees(self.w)}
+        self.assertEqual(by[str(wt.resolve())], self.REASON)
+        self.assertEqual(by[str(wt2.resolve())], "")
+        self.assertIsNone(by[str(wt3.resolve())])
+
+    def test_ancestor_pids_reach_self_and_one(self):
+        pids = L.ancestor_pids()
+        self.assertEqual(pids[0], os.getpid())
+        self.assertIn(1, pids)
+
+
 if __name__ == "__main__":
     unittest.main()

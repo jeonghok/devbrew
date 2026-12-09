@@ -47,7 +47,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import NamedTuple, Optional
+from typing import Callable, Iterable, List, NamedTuple, Optional, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -171,7 +171,9 @@ def worktrees(root) -> list:
     items, cur = [], None
     for line in out.splitlines() + [""]:
         if line.startswith("worktree "):
-            cur = {"path": str(Path(line[len("worktree "):]).resolve()), "branch": "detached", "head": ""}
+            cur = {"path": str(Path(line[len("worktree "):]).resolve()), "branch": "detached", "head": "", "locked": None}
+        elif cur is not None and (line == "locked" or line.startswith("locked ")):
+            cur["locked"] = line[len("locked "):]
         elif cur is not None and line.startswith("branch "):
             cur["branch"] = line[len("branch "):].split("refs/heads/", 1)[-1]
         elif cur is not None and line.startswith("HEAD "):
@@ -180,6 +182,59 @@ def worktrees(root) -> list:
             items.append(cur)
             cur = None
     return items
+
+
+_AGENT_LOCK = re.compile(r"claude agent \S+ \(pid (\d+) start (.+)\)")
+
+
+def agent_lock_owner(reason: str) -> Optional[Tuple[int, str]]:
+    """Claude agent 가 건 잠금 사유(`claude agent <이름> (pid <N> start <시각>)`)면 (N, 시각), 아니면 None."""
+    m = _AGENT_LOCK.fullmatch(reason)
+    return (int(m.group(1)), m.group(2)) if m else None
+
+
+def may_unlock(reason: Optional[str], ancestors: Iterable[int],
+               lstart: Callable[[int], Optional[str]]) -> Tuple[bool, str]:
+    """잠금을 풀어도 되나. lstart(pid) 는 살아 있으면 시작 시각, 죽었으면 None, ps 를 못 부르면 예외(닫힘 — 풀지 않는다)."""
+    if reason is None:
+        return True, "잠기지 않음"
+    owner = agent_lock_owner(reason)
+    if owner is None:
+        return False, "Claude agent 잠금이 아니다 — 풀지 않는다: %s" % reason
+    pid, started = owner
+    if pid in set(ancestors):
+        return True, "이 세션이 띄운 agent"
+    try:
+        now_start = lstart(pid)
+    except Exception:
+        return False, "잠근 세션을 확인하지 못했다 — 풀지 않는다"
+    if now_start is None:
+        return True, "잠근 세션이 끝났다"
+    if " ".join(now_start.split()) != " ".join(started.split()):
+        return True, "잠근 세션이 끝났다(같은 번호의 다른 프로세스)"
+    return False, "다른 세션이 아직 쓰고 있다 — 풀지 않는다(pid %d)" % pid
+
+
+def ps_lstart(pid: int) -> Optional[str]:
+    """`ps -o lstart= -p <pid>` — 죽었으면 None, ps 를 못 부르면 OSError."""
+    p = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8")
+    text = p.stdout.strip()
+    return text if p.returncode == 0 and text else None
+
+
+def ancestor_pids() -> List[int]:
+    """이 프로세스에서 부모를 따라 1 까지."""
+    out, pid = [], os.getpid()
+    while pid > 0 and pid not in out:
+        out.append(pid)
+        if pid == 1:
+            break
+        p = subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8")
+        try:
+            pid = int(p.stdout.strip())
+        except ValueError:
+            break
+    return out
 
 
 def dirty_lines(path: Path) -> list:
