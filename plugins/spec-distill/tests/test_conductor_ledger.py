@@ -434,6 +434,23 @@ class Resources(Repo):
         self.assertIn("실행 방식 작업 폴더", out)
         self.assertEqual(self.cli("cleanup-check", "--path", str(self.t / "nope"))[0], 2)
 
+    def test_cleanup_check_lists_unreachable_detached_commit(self):
+        p = self.add_wt("wt-d")
+        sh(p, "commit", "-q", "--allow-empty", "-m", "orphan")
+        short = sh(p, "rev-parse", "--short", "HEAD").strip()
+        rc, out = self.cli("cleanup-check", "--path", str(p))
+        self.assertEqual(rc, 1, out)
+        self.assertIn(short, out)
+
+    def test_cleanup_check_detached_on_known_commit_is_clean(self):
+        p = self.add_wt("wt-d")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(p))[0], 0)
+
+    def test_cleanup_check_branch_commit_is_clean(self):
+        p = self.add_wt("wt-b", "feature/b1")
+        sh(p, "commit", "-q", "--allow-empty", "-m", "on branch")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(p))[0], 0)
+
     def test_cleanup_refuses_dirty_and_keeps_branch(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
         p = self.add_wt("wt2", "feature/a1")

@@ -191,7 +191,35 @@ def dirty_lines(path: Path) -> list:
     work = path / repo_defaults.SDD_WORKSPACE
     if work.is_dir() and any(work.iterdir()):
         lines.append("실행 방식 작업 폴더(git 밖 기록 — 남길 것은 설계문서 절로 옮긴다): %s" % work)
+    lines.extend(unreachable_head_lines(path))
     return lines
+
+
+def unreachable_head_lines(path: Path) -> list:
+    """HEAD 가 detached 이고 그 커밋이 어느 ref 에도 다른 worktree 의 HEAD 에도 닿지 않으면 한 줄 — 지우면 잃는다."""
+    rc, out, _e = git(path, "symbolic-ref", "-q", "HEAD")
+    if rc == 0 and out:
+        return []                                # 브랜치에 서 있다
+    rc, head, _e = git(path, "rev-parse", "HEAD")
+    if rc or not head:
+        return []
+    rc, refs, _e = git(path, "for-each-ref", "--format=%(objectname)")
+    rc2, wts, _e = git(path, "worktree", "list", "--porcelain")
+    if rc or rc2:
+        return []
+    me = path.resolve()
+    others, cur = [], None
+    for l in wts.splitlines():
+        if l.startswith("worktree "):
+            cur = Path(l[9:]).resolve()
+        elif l.startswith("HEAD ") and cur != me:
+            others.append(l[5:])
+    keep = [r for r in refs.split() + others if r.strip("0")]
+    rc, left, _e = git(path, "rev-list", "-n1", head, "--not", *keep)
+    if rc or not left.strip():
+        return []
+    rc, short, _e = git(path, "rev-parse", "--short", head)
+    return ["올리지 않은 커밋: %s — 어느 브랜치에도 없다" % (short if not rc and short else head[:7])]
 
 
 REVIEW_PACK_DIR = "review"
