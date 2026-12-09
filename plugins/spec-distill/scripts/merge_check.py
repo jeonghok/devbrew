@@ -187,7 +187,7 @@ def make_copies(root: Path, work: Path, branch: str):
         rc, _o, err = git(root, "worktree", "add", "--detach", str(d), base_sha)
         if rc:
             raise Stop(3, "사본을 만들지 못했다(%s): %s" % (d, err))
-        owner_record.record("own", d, purpose="merge-check")
+        owner_record.record("own", d, purpose=repo_defaults.MERGE_CHECK_DIR)
     rc, _o, err = git(merged, "-c", "user.name=merge-check", "-c", "user.email=merge-check@invalid",
                       "-c", "commit.gpgsign=false", "merge", "--no-ff", "--no-edit", tip)
     if rc:
