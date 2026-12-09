@@ -23,7 +23,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
-OUT="$(mktemp)" || exit 1
+OUT="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 trap 'rm -f "$OUT"' EXIT
 PYTHONDONTWRITEBYTECODE=1 python3 - "$ROOT" > "$OUT" <<'PY'
 import fnmatch, json, os, re, subprocess, sys

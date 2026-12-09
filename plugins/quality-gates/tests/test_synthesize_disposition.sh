@@ -46,7 +46,7 @@ SCANNED
   exit 0
 fi
 
-TMPD="$(mktemp -d -t qgdisp-XXXXXX)" || exit 1
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/qgdisp.XXXXXX")" || exit 1
 trap 'rm -rf "$TMPD"' EXIT
 
 # R-AD — 옛 픽스처의 `new_findings: "리스트가 아니다"`(스칼라 컨테이너 소실)는

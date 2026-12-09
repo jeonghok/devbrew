@@ -112,6 +112,18 @@ class CodexProfileCli(Base):
         rc, out, _ = self.cli("codex-profile", "--root", self.outside)
         self.assertEqual((rc, out), (1, ""))
 
+    def test_unset_outside_repo_keeps_only_source_line(self):
+        # 레포 밖에는 놓칠 레포 설정이 없다 — 「레포 밖이라」 알림을 내면 러너가 「레포 설정에서 읽지 못했을 수 있어」 로 싣는다
+        rc, out, err = self.cli("codex-profile", "--root", self.outside)
+        self.assertEqual((rc, out), (1, ""))
+        self.assertNotIn("레포 밖이라", err)
+        self.assertEqual(err.splitlines(), ["[spec-distill] 값의 출처: 기본값(git 레포 밖)(codex_profile)"], err)
+
+    def test_unset_outside_repo_tier_still_says_outside(self):
+        # 음의 짝 — 등급(tier)은 레포 밖 알림을 그대로 낸다. 줄이는 것은 codex-profile 의 rc 1 갈래뿐이다
+        _rc, _out, err = self.cli("tier", "top", "--root", self.outside)
+        self.assertIn("레포 밖이라", err)
+
     def test_set_rc0(self):
         self.user_file("---\ncodex_profile: deep\n---\n")
         rc, out, _ = self.cli("codex-profile", "--root", self.outside)

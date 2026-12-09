@@ -15,7 +15,7 @@ REPO=""
 cleanup() { cd / && rm -rf "$REPO"; }
 
 mk_repo() {   # .gitignore 가 /.claude/* 를 덮는 정상 리포
-  REPO=$(mktemp -d) || exit 1; cd "$REPO" || exit 1
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$REPO" || exit 1
   git init -q .
   git config user.email t@t.test; git config user.name tester
   git checkout -q -b main
@@ -94,7 +94,7 @@ case_no_side_effects() {
 case_index_file_cleaned_up() {
   mk_repo
   echo "x" >> a.txt
-  local trace; trace=$(mktemp) || exit 1
+  local trace; trace=$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1
   local B; B=$(bash -x "$SEAL" seal "$SID" 2>"$trace")
   assert_grep "$B" '^[0-9a-f]{40}$' "봉인 커밋이 40자 hex 다(전제 확인)"
   # 양의 관측 — 사후 find 는 인덱스가 .git 안에만 살아서 구조적으로 항상 0 이다(그것만
@@ -110,7 +110,7 @@ case_index_file_cleaned_up() {
 # 흔한 사용자 리포 — .claude/ 를 무시하지 않는다(.claude/settings.json 을 커밋한다).
 # 봉인은 성공해야 하고, 봉인 트리에 임시 인덱스가 없어야 한다(AC14).
 case_seal_succeeds_when_claude_dir_not_ignored() {
-  local R; R=$(mktemp -d) || exit 1; cd "$R" || exit 1
+  local R; R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$R" || exit 1
   git init -q; git config user.email t@t.test; git config user.name tester
   mkdir -p .claude; echo '{}' > .claude/settings.json
   echo tracked > a.txt; git add -A; git commit -qm base    # .gitignore 없음
@@ -128,7 +128,7 @@ case_seal_succeeds_when_claude_dir_not_ignored() {
 # create-head 의 재봉인 대조가 거짓으로 죽는다(중첩 워크트리가 embedded repo 로 잡힌다).
 # — check-ignore 가 "무시 안 됨" 을 답하는 갈래(pathspec exclude) 전용.
 case_seal_excludes_qg_namespace() {
-  local R; R=$(mktemp -d) || exit 1; cd "$R" || exit 1
+  local R; R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$R" || exit 1
   git init -q; git config user.email t@t.test; git config user.name tester
   echo tracked > a.txt; git add -A; git commit -qm base    # .gitignore 없음
   mkdir -p .claude/quality-gates/sess0002; echo state > .claude/quality-gates/sess0002/pipeline.md
@@ -167,7 +167,7 @@ case_seal_excludes_qg_namespace_when_ignored() {
 # 읽지도 않는다. 옛 add -A + rm --cached 방식은 add 단계에서 그 파일을 읽으려다 죽을 수
 # 있었다(리뷰 지적) — 봉인은 그 파일의 가독성과 무관하게 성공해야 한다.
 case_seal_succeeds_with_unreadable_file_in_namespace() {
-  local R; R=$(mktemp -d) || exit 1; cd "$R" || exit 1
+  local R; R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$R" || exit 1
   git init -q; git config user.email t@t.test; git config user.name tester
   echo tracked > a.txt; git add -A; git commit -qm base    # .gitignore 없음
   mkdir -p .claude/quality-gates/sess0005
@@ -186,7 +186,7 @@ case_seal_succeeds_with_unreadable_file_in_namespace() {
 # exclude 가 건드리지 않는다. 옛 add -A + rm --cached 방식은 origin(HEAD 추적 vs 워킹트리
 # 변경)을 안 가리고 그 네임스페이스 아래 항목이면 무조건 지웠다(리뷰 지적).
 case_seal_preserves_head_tracked_file_in_namespace() {
-  local R; R=$(mktemp -d) || exit 1; cd "$R" || exit 1
+  local R; R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$R" || exit 1
   git init -q; git config user.email t@t.test; git config user.name tester
   mkdir -p .claude/quality-gates
   echo keepme > .claude/quality-gates/keepme.txt
@@ -208,7 +208,7 @@ case_seal_preserves_head_tracked_file_in_namespace() {
 # 이것이 AC14 실측 결함을 재현하는, 위 case_no_index_in_tree/case_seal_succeeds_…
 # 가 «못» 재현하는 유일한 픽스처다.
 case_authoritative_guard_dies_when_index_reachable() {
-  local R; R=$(mktemp -d) || exit 1; cd "$R" || exit 1
+  local R; R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$R" || exit 1
   git init -q --separate-git-dir="$R/gd" .
   git config user.email t@t.test; git config user.name tester
   echo tracked > a.txt; git add -A; git commit -qm base
@@ -222,7 +222,7 @@ case_authoritative_guard_dies_when_index_reachable() {
 # AC14 양성 대조 — .claude/ 를 무시하지 않는 저장소에서 같은 폴더의 사용자 worktree 와 다른 세션 이름
 # (qg-base-zzzzzzzz)은 지금처럼 봉인 트리에 실린다(gitlink). 이 세션의 사본만 빠진다.
 case_seal_keeps_user_worktree() {
-  local R; R=$(mktemp -d) || exit 1; [ -n "$R" ] && [ -d "$R" ] || exit 1; cd "$R" || exit 1
+  local R; R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; [ -n "$R" ] && [ -d "$R" ] || exit 1; cd "$R" || exit 1
   git init -q; git config user.email t@t.test; git config user.name tester
   echo tracked > a.txt; git add -A; git commit -qm base    # .gitignore 없음
   git worktree add -q --detach .claude/worktrees/qg-base-sess0007 HEAD
