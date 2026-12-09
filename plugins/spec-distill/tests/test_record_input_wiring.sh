@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# guards: plugins/spec-distill/skills/context-build/references/record-input.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/skills/context-build/references/state-file.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/agents/coverage-mapper.md plugins/spec-distill/references/docreview-profiles/brief.md plugins/spec-distill/references/docreview-profiles/design-doc.md plugins/spec-distill/references/team-files.md
+# 의도 맞추기 다시 짜기 AC9 · AC10 · AC11 — 컨텍스트 쌓기가 의도 맞추기 기록(`type: intent-record`)을 읽는 규칙과 그 배선.
+# 읽는 규칙의 정본(record-input.md)이 있고, 진입 · 상태 파일 · 끝맺음 · 첫 조사 · 리뷰 프로필 둘 · 팀 파일 글이 기록 갈래를 싣는다.
+# 글이 인용하는 판결 줄 · 칸 이름 · 읽는 법 줄의 라벨은 스크립트를 돌리거나 모듈에서 읽어 견준다(글자를 다시 치지 않는다).
+# Run (리포 루트에서): bash plugins/spec-distill/tests/test_record_input_wiring.sh
+set -u
+ROOT_REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
+SD="$ROOT_REPO/plugins/spec-distill"
+if [ "${1:-}" = "--emit-scanned" ]; then
+  printf '%s\n' plugins/spec-distill/skills/context-build/references/record-input.md \
+    plugins/spec-distill/skills/context-build/SKILL.md \
+    plugins/spec-distill/skills/context-build/references/state-file.md \
+    plugins/spec-distill/skills/context-build/references/finishing.md \
+    plugins/spec-distill/agents/coverage-mapper.md \
+    plugins/spec-distill/references/docreview-profiles/brief.md \
+    plugins/spec-distill/references/docreview-profiles/design-doc.md \
+    plugins/spec-distill/references/team-files.md
+  exit 0
+fi
+. "$ROOT_REPO/shared/tests/assert.sh"
+export PYTHONDONTWRITEBYTECODE=1
+T="$(mktemp -d)"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
+T="$(cd "$T" && pwd -P)"; trap 'rm -rf "$T"' EXIT
+
+has() { grep -qF -- "$2" "$1" && ok "$3" || no "$3"; }   # has <파일> <낱말> <이름>
+sec() { awk -v h="$2" 'index($0,h)==1{f=1;next} f&&/^###? /{exit} f' "$1"; }   # sec <파일> <제목 줄 머리> → 그 절의 본문(macOS awk 는 {2,3} 을 못 읽는다)
+para() { awk -v h="$2" 'index($0,h)==1{f=1} f&&/^$/{exit} f' "$1"; }   # para <파일> <문단 첫 줄 머리> → 빈 줄까지의 그 문단
+in_sec() {   # in_sec <파일> <제목 줄 머리> <낱말> <이름> — 낱말이 비면 실패(빈 낱말은 아무 글에나 맞는다)
+  [ -n "$3" ] || { no "$4 (견줄 낱말이 비었다)"; return; }
+  sec "$1" "$2" | grep -qF -- "$3" && ok "$4" || no "$4"
+}
+
+RI="$SD/skills/context-build/references/record-input.md"; CB="$SD/skills/context-build/SKILL.md"
+SF="$SD/skills/context-build/references/state-file.md"; FIN="$SD/skills/context-build/references/finishing.md"
+CM="$SD/agents/coverage-mapper.md"; PB="$SD/references/docreview-profiles/brief.md"
+PD="$SD/references/docreview-profiles/design-doc.md"; TF="$SD/references/team-files.md"
+
+# ── 읽는 규칙의 정본 — record-input.md ─────────────────────────────────────────
+for w in '추천 문장의 낱말은 사용자가 쓴 글이 아니다' '블록의 글자가 이긴다' '뒤 라운드의 답이 이긴다' '확정으로 읽지 않는다' 'coverage-mapper 첫 dispatch'; do
+  has "$RI" "$w" "읽는 규칙: ${w}"
+done
+assert_eq "$(grep -c '^| ' "$RI" 2>/dev/null)" "11" "읽는 규칙: 표가 머리 한 줄과 행 열이다(구분 줄은 세지 않는다)"
+
+# ── 진입 — context-build/SKILL.md ──────────────────────────────────────────────
+in_sec "$CB" '### 3. trivia 판정' 'intent-record' "진입 3: 기록이면 가벼운 일 판정을 건너뛴다"
+in_sec "$CB" '### 3.5 ' 'intent-record' "진입 3.5: 기록이면 안내를 건너뛴다"
+awk '/^### 4\. 본 절차로/{exit} 1' "$CB" | grep -qF 'Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/record-input.md' \
+  && ok "진입 4 앞: 기록이면 references/record-input.md 를 읽으라고 한다" || no "진입 4 앞에 references/record-input.md 를 읽는 줄이 없다"
+in_sec "$CB" '## coverage-mapper dispatch' '기록 전문' "첫 조사: seed 칸에 기록 전문을 싣는다"
+in_sec "$CB" '## coverage-mapper dispatch' '모델이 조사로 넘긴 결정과 추론 · 미확인으로 적은 항목' "첫 조사: reverify 칸에 넘김과 메모 두 절을 싣는다"
+
+# ── 상태 파일 — state-file.md ──────────────────────────────────────────────────
+in_sec "$SF" '### 진입 판결' 'context-state: NEW-RECORD' "상태 파일: 진입 판결 표에 NEW-RECORD 행이 있다"
+in_sec "$SF" '### 처음 만들 때' 'intent_record:' "상태 파일: 처음 만들 때 기록 칸(intent_record:)을 적는다"
+sec "$SF" '### 처음 만들 때' | grep -F 'intent_record:' | grep -qF '`seed:` 는 `없음`' \
+  && ok "상태 파일: 기록으로 시작하면 seed: 는 없음이다" || no "상태 파일: 기록 갈래에 seed: 없음이 없다"
+in_sec "$SF" '### 이어 갈 때' 'intent_record:' "상태 파일: 기록으로 부른 ASK 의 새로 시작도 기록 칸을 적는다"
+sec "$SF" '### 원자료 — 판결 뒤' | grep -F 'NEW-RECORD' | grep -qF '아무것도 하지 않는다' \
+  && ok "원자료: 기록으로 시작하면 아무것도 하지 않는다(첫 입력이 곧 원자료)" || no "원자료 표에 기록 행이 없다"
+
+# ── 끝맺음 — finishing.md Step A 3 의 NO-FRAMING 갈래 ──────────────────────────
+in_sec "$FIN" '### Step A — brief 작성' 'record_source.py" place' "끝맺음: 기록이면 record_source.py place 로 첫 칸을 싣는다"
+in_sec "$FIN" '### Step A — brief 작성' 'record-source: UNLOADABLE' "끝맺음: 싣지 못한 기록의 갈래가 있다"
+
+# ── 첫 조사 agent — coverage-mapper.md 입력 목록 ───────────────────────────────
+in_sec "$CM" '## Input' '의도 맞추기 기록' "coverage-mapper: seed 칸에 의도 맞추기 기록이 실릴 때를 적는다"
+in_sec "$CM" '## Input' '## 뒤 단계로 넘김' "coverage-mapper: reverify 칸에 넘김과 메모 절이 실릴 때를 적는다"
+
+# ── 리뷰 프로필 둘 · 팀 파일 ──────────────────────────────────────────────────
+para "$PB" '**첫 칸과 원자료 블록을 읽는 법** —' | grep -qF '받은 답 블록만 사용자의 말' \
+  && ok "brief 프로필: 첫 칸 읽는 법 문단에 기록 갈래가 있다" || no "brief 프로필: 첫 칸 읽는 법 문단에 기록 갈래가 없다"
+para "$PD" '**사용자 원문 절의 첫 칸을 읽는 법** —' | grep -qF '받은 답 블록만 사용자의 말' \
+  && ok "설계문서 프로필: 첫 칸 읽는 법 문단에 기록 갈래가 있다" || no "설계문서 프로필: 첫 칸 읽는 법 문단에 기록 갈래가 없다"
+in_sec "$TF" '## §3 원자료' '받은 답 블록만 사용자의 말' "팀 파일: 원자료 사본 절에 기록 읽는 법이 있다"
+in_sec "$TF" '## §3 원자료' 'framing 을 덧붙이라는 알림이 나오지 않는다' "팀 파일: 기록으로 시작한 brief 에는 framing 알림이 없다"
+
+# ── 스크립트와 글이 같은 글자를 쓴다 — 판결 줄 · 칸 이름 · 읽는 법 줄 ─────────
+key="$(PYTHONPATH="$SD/scripts" python3 -c 'import record_source as r; print(r.STATE_KEY)')"
+in_sec "$SF" '### 처음 만들 때' "${key:+${key}:}" "상태 파일 글의 칸 이름이 스크립트의 것과 같다(${key})"
+label="$(PYTHONPATH="$SD/scripts" python3 -c 'import re, record_source as r; print(re.search(r"\*\*(.+?)\*\*", r.READ_NOTE).group(1))')"
+for f in "$PB:**첫 칸과 원자료 블록을 읽는 법** —" "$PD:**사용자 원문 절의 첫 칸을 읽는 법** —"; do
+  if [ -n "$label" ] && para "${f%%:*}" "${f#*:}" | grep -qF "「${label}」"; then ok "프로필이 읽는 법 줄을 스크립트의 라벨로 가리킨다($(basename "${f%%:*}"))"
+  else no "프로필이 읽는 법 줄을 스크립트의 라벨(${label})로 가리키지 않는다($(basename "${f%%:*}"))"; fi
+done
+in_sec "$TF" '## §3 원자료' "${label:+「${label}」}" "팀 파일이 읽는 법 줄을 스크립트의 라벨로 가리킨다"
+
+repo="$T/repo"; mkdir -p "$repo" && git -C "$repo" init -q
+rec="$repo/2026-12-09-t-intent.md"
+printf -- '---\ntype: intent-record\n---\n## 원문\n~~~\n찾기를 고친다\n~~~\n' > "$rec"
+ent="$(cd "$repo" && python3 "$SD/scripts/interview_state.py" entry --arg "$rec" --session t8-wiring 2>/dev/null | tail -n 1)"
+tok="$(printf '%s\n' "$ent" | awk '$2=="NEW-RECORD"{print $1" "$2}')"
+in_sec "$SF" '### 진입 판결' "$tok" "상태 파일의 NEW-RECORD 판결 글자가 진입 스크립트의 출력과 같다(${ent})"
+
+brief_pair() {   # brief_pair <줄기> <상태 파일 머리 셋째 줄 — 없으면 빈 값>
+  printf -- '---\ntype: context-brief\n---\n## 6. 사용자 원문\n- **S1** 🗣 최초 요청:\n## 7. Next Action\n' > "$repo/$1.md"
+  printf -- '---\ntype: context-state\nseed: 없음\n%s---\n' "$2" > "$repo/$1.state.md"
+}
+brief_pair a-context "${key}: 2026-12-09-t-intent.md
+"
+brief_pair b-context ""
+placed="$(cd "$repo" && python3 "$SD/scripts/record_source.py" place --interview "$repo/a-context.md" 2>/dev/null | tail -n 1 | awk '{print $1" "$2}')"
+none="$(cd "$repo" && python3 "$SD/scripts/record_source.py" place --interview "$repo/b-context.md" 2>/dev/null | tail -n 1 | awk '{print $1" "$2}')"
+err="$(cd "$repo" && python3 "$SD/scripts/record_source.py" place --interview "$repo/nope.md" 2>&1 >/dev/null | tail -n 1 | awk '{print $1}')"
+unl="$(PYTHONPATH="$SD/scripts" python3 -c 'import record_source as r; print(" ".join(r.unloadable_line([(1, "x")]).split(" ")[:2]))')"
+assert_eq "$placed" "record-source: PLACED" "준비: 기록 칸이 있는 상태 파일에서 place 가 싣는다"
+assert_eq "$none" "record-source: NONE" "준비: 기록 칸이 없는 상태 파일에서 place 가 싣지 않는다"
+for t in "$placed" "$none" "$unl" "$err"; do
+  in_sec "$FIN" '### Step A — brief 작성' "$t" "끝맺음 글이 place 의 마지막 줄 「${t}」 을 스크립트의 글자로 다룬다"
+done
+
+finish
