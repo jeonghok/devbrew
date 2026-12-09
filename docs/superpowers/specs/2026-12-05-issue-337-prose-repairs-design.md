@@ -324,6 +324,8 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 | RC43 `compression.md` 의 `N1a · N1b · N2` | 화면의 거부 말이 내는 번호를 푸는 하나뿐인 자리라 거부 말과 함께 지운다 | E6 |
 | RC100 `reviewing-brief/SKILL.md` 의 `blob_rc == 2` 괄호 차례 | 번들 빌더의 머리 글 · 그것을 무는 확인과 한 PR 에서 함께 움직여야 한다 | E6 |
 | RC104 project-init README 의 `disableAllHooks` 설명 | 그 표는 `switches.md` 와 글자가 같아야 하고 그 글자는 실행 중 화면에도 나온다 — project-init 의 판을 올려야 고칠 수 있다 | E6 |
+| 리뷰 후속 — RC119 의 구조 검사 칸(`test_ledger_wiring.sh`)이 「읽을 수 없다」 부재만 단언한다 | 마지막 리뷰 M3 · 과제 4 리뷰. 짝이 되는 양의 단언이 없어 뒤 회귀를 못 막는다. 계획 밖의 확인 추가라 AC10 에 따라 이 PR 에서 더하지 않았다 | 테스트 정리 로드맵 또는 E7 (마지막 리뷰의 제안) |
+| 리뷰 후속 — RC73 · RC74 시험에 NO-FRAMING 길에서 찍지 않는다는 칸이 없다 | 마지막 리뷰 M4. 지금 가드는 rc 로 갈라 FOUND 와 같은 갈래지만 「FOUND 가 아니면 찍는다」 꼴의 변이는 못 잡는다. 계획 밖의 확인 추가라 AC10 에 따라 이 PR 에서 더하지 않았다 | 테스트 정리 로드맵 또는 E7 (마지막 리뷰의 제안) |
 
 ## Metadata
 
