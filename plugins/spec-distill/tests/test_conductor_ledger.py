@@ -3095,6 +3095,25 @@ class AgentLock(Repo):
         self.assertEqual(by[str(wt2.resolve())], "")
         self.assertIsNone(by[str(wt3.resolve())])
 
+    def test_unrecognised_current_time_stays_locked(self):
+        self.assertFalse(self.unlock(self.REASON, [1], lambda pid: "2026년 12월 10일 목요일 08시 04분 14초")[0])
+
+    def test_malformed_recorded_time_stays_locked(self):
+        reason = "claude agent a (pid 7311 start 2026년 12월 3일 10시 33분 06초)"
+        self.assertIsNotNone(L.agent_lock_owner(reason))
+        self.assertFalse(self.unlock(reason, [1], lambda pid: self.START)[0])
+
+    def test_ps_lstart_ignores_caller_locale(self):
+        proc = subprocess.Popen(["sleep", "30"])
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        c = subprocess.run(["ps", "-o", "lstart=", "-p", str(proc.pid)], capture_output=True, text=True,
+                           env={**os.environ, "LC_ALL": "C"}).stdout.strip()
+        with mock.patch.dict(os.environ, {"LANG": "ko_KR.UTF-8", "LC_ALL": "ko_KR.UTF-8"}):
+            got = L.ps_lstart(proc.pid)
+        self.assertEqual(got, c)
+        self.assertTrue(L._LSTART_SHAPE.fullmatch(" ".join(got.split())))
+
     def test_ancestor_pids_reach_self_and_one(self):
         pids = L.ancestor_pids()
         self.assertEqual(pids[0], os.getpid())

@@ -193,6 +193,14 @@ def agent_lock_owner(reason: str) -> Optional[Tuple[int, str]]:
     return (int(m.group(1)), m.group(2)) if m else None
 
 
+_LSTART_SHAPE = re.compile(r"[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d\d:\d\d:\d\d \d{4}", re.ASCII)
+
+
+def _c_env() -> dict:
+    """ps 의 시각 글은 로케일을 따른다 — 잠금 사유는 C 꼴로 적히므로 같은 꼴로 읽는다."""
+    return {**os.environ, "LC_ALL": "C"}
+
+
 def may_unlock(reason: Optional[str], ancestors: Iterable[int],
                lstart: Callable[[int], Optional[str]]) -> Tuple[bool, str]:
     """잠금을 풀어도 되나. lstart(pid) 는 살아 있으면 시작 시각, 죽었으면 None, ps 를 못 부르면 예외(닫힘 — 풀지 않는다)."""
@@ -210,14 +218,18 @@ def may_unlock(reason: Optional[str], ancestors: Iterable[int],
         return False, "잠근 세션을 확인하지 못했다 — 풀지 않는다"
     if now_start is None:
         return True, "잠근 세션이 끝났다"
-    if " ".join(now_start.split()) != " ".join(started.split()):
+    a, b = " ".join(now_start.split()), " ".join(started.split())
+    if not (_LSTART_SHAPE.fullmatch(a) and _LSTART_SHAPE.fullmatch(b)):
+        return False, "잠근 세션의 시작 시각을 알아보지 못했다 — 풀지 않는다"
+    if a != b:
         return True, "잠근 세션이 끝났다(같은 번호의 다른 프로세스)"
     return False, "다른 세션이 아직 쓰고 있다 — 풀지 않는다(pid %d)" % pid
 
 
 def ps_lstart(pid: int) -> Optional[str]:
     """`ps -o lstart= -p <pid>` — 죽었으면 None, ps 를 못 부르면 OSError."""
-    p = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8")
+    p = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8",
+                       env=_c_env())
     text = p.stdout.strip()
     return text if p.returncode == 0 and text else None
 
@@ -229,7 +241,8 @@ def ancestor_pids() -> List[int]:
         out.append(pid)
         if pid == 1:
             break
-        p = subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8")
+        p = subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8",
+                           env=_c_env())
         try:
             pid = int(p.stdout.strip())
         except ValueError:
