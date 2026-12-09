@@ -151,11 +151,8 @@ class TestPlan(Base):
         self.assertEqual(plan, b"1\t1000\ty\n2\t70000\tx\n")
         self.assertEqual(marks, b"large\0x\x0070000\0")
 
-    def test_newline_in_path_rc4(self):
-        # 계획은 줄 단위다 — 줄바꿈이 든 경로는 적을 수 없어 멈춘다(빼지 않고 넘어가지 않는다).
-        diff = (b'diff --git "a/x\\ny" "b/x\\ny"\n--- "a/x\\ny"\n+++ "b/x\\ny"\n'
-                b"@@ -1 +1 @@\n+x\n")
-        d = self.tmp / "nl"
+    def run_plan(self, diff: bytes, name: str):
+        d = self.tmp / name
         d.mkdir()
         (d / "review.diff").write_bytes(diff)
         r = subprocess.run(
@@ -163,9 +160,63 @@ class TestPlan(Base):
              "--plan", str(d / "plan.tsv"), "--marks", str(d / "marks.z"),
              "--out-diff", str(d / "out.diff")],
             capture_output=True)
+        return r, d
+
+    def test_odd_paths_are_c_quoted(self):
+        # 줄바꿈이 들었거나 `"` 로 시작하는 경로는 git 머리 줄과 같은 C 따옴표 꼴로 적는다.
+        diff, sizes = odd_diff()
+        _, plan, _, _ = self.plan(diff)
+        self.assertEqual(plan, b"".join(
+            b"1\t%d\t%s\n" % (sizes[raw], quoted) for raw, quoted in ODD))
+
+    def test_odd_paths_round_trip(self):
+        # 따옴표 꼴은 qg_nonce 의 풀기로 원래 바이트가 된다(Task 6 의 slot 이 이 길로 푼다).
+        sys.path.insert(0, str(SCRIPT.parent))
+        try:
+            import qg_nonce
+        finally:
+            sys.path.pop(0)
+        diff, _ = odd_diff()
+        _, plan, _, _ = self.plan(diff)
+        for line in plan.splitlines():
+            field = line.split(b"\t", 2)[2]
+            if not field.startswith(b'"'):
+                continue
+            with self.subTest(field=field):
+                text = field.decode("ascii")
+                path, end = qg_nonce._unquote(text, 0)
+                self.assertEqual(end, len(text))
+                self.assertIn(path.encode("utf-8", "surrogateescape"), [raw for raw, _ in ODD])
+
+    def test_empty_path_rc4(self):
+        diff = b'diff --git "a/" "b/"\n--- "a/"\n+++ "b/"\n@@ -1 +1 @@\n+x\n'
+        r, d = self.run_plan(diff, "empty-path")
         self.assertEqual(r.returncode, 4)
         self.assertEqual(r.stdout, b"")
         self.assertFalse((d / "plan.tsv").exists())
+
+
+# (날것 경로, 계획에 적히는 셋째 칸) — 경로 바이트 차례.
+ODD = [
+    (b'"q.py', b'"\\"q.py"'),
+    (b"a\nexclude\tx\tname\t1\t1.lock", b'"a\\nexclude\\tx\\tname\\t1\\t1.lock"'),
+    (b"sp ace\t.py", b"sp ace\t.py"),
+    ("한\nb.py".encode("utf-8"), b'"\\355\\225\\234\\nb.py"'),
+]
+
+
+def odd_diff():
+    """ODD 의 경로마다 조각 하나 — 머리 줄은 git 처럼 따옴표 꼴. (diff, 경로 → 크기)."""
+    parts, sizes = [], {}
+    for raw, _ in reversed(ODD):
+        q = {b"sp ace\t.py": b'"sp ace\\t.py"'}.get(raw)
+        if q is None:
+            q = dict(ODD)[raw]
+        a, b = b'"a/' + q[1:], b'"b/' + q[1:]
+        piece = b"diff --git %s %s\n--- %s\n+++ %s\n@@ -1 +1 @@\n+x\n" % (a, b, a, b)
+        parts.append(piece)
+        sizes[raw] = len(piece)
+    return b"".join(parts), sizes
 
 
 class TestPaths(Base):
@@ -180,6 +231,13 @@ class TestPaths(Base):
         r = self.paths(plan, "2")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout, b"sp ace\t.py\nz.py\n")
+
+    def test_paths_gives_quoted_field_as_is(self):
+        diff, _ = odd_diff()
+        _, plan, _, _ = self.plan(diff)
+        r = self.paths(plan, "1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, b"".join(q + b"\n" for _, q in ODD))
 
     def test_paths_missing_batch_rc4(self):
         for plan in (b"1\t10\ta.py\n", b""):

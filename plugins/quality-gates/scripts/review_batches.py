@@ -7,13 +7,14 @@ git 을 부르지 않는다. 조각 가르기와 경로 풀기는 `qg_nonce.py` 
 
     stdout 세 줄 `large_files: <수>` · `too_large: <수>` · `batches: <수>`.
     --plan 에는 경로마다 한 줄 `<묶음 번호>\\t<바이트>\\t<경로>`(묶음 번호 차례, 묶음 안은 경로 차례).
+      경로가 줄바꿈을 품었거나 `"` 로 시작하면 git 머리 줄과 같은 C 따옴표 꼴로 적는다.
       바이트는 묶음에 싣는 크기다 — 너무 큰 파일은 줄인 크기.
     --marks 에는 `large\\0<경로>\\0<바이트>\\0` · `too-large\\0<경로>\\0<바이트>\\0`(줄이기 전 크기, 경로 차례).
     --out-diff 는 너무 큰 파일이 있을 때만 쓴다 — 그 조각을 머리 줄과 알림 한 줄로 줄인 리뷰 diff.
 
   review_batches.py paths <계획> <묶음 번호>
 
-    그 묶음의 경로를 한 줄에 하나. 그 번호의 줄이 없거나 꼴이 틀린 줄이 있으면 rc 4.
+    그 묶음의 경로 칸을 한 줄에 하나(따옴표 꼴이면 그대로). 그 번호의 줄이 없거나 꼴이 틀린 줄이 있으면 rc 4.
 
   rc 0 · 사용 오류 2 · 입력을 못 읽거나 꼴이 틀림 · 쓰기 실패 4.
 """
@@ -67,6 +68,27 @@ def batches(sizes: Dict[bytes, int]) -> List[List[bytes]]:
     return filled + large
 
 
+_C_ESC = {7: b"\\a", 8: b"\\b", 9: b"\\t", 10: b"\\n", 11: b"\\v", 12: b"\\f", 13: b"\\r",
+          34: b'\\"', 92: b"\\\\"}
+
+
+def plan_field(path: bytes) -> bytes:
+    """계획의 경로 칸. 줄바꿈이 들었거나 `"` 로 시작하면 git 머리 줄과 같은 C 따옴표 꼴로 적는다
+    (`qg_nonce._unquote` 가 원래 바이트로 푼다). 그 밖에는 날것."""
+    if b"\n" not in path and not path.startswith(b'"'):
+        return path
+    out = [b'"']
+    for byte in path:
+        if byte in _C_ESC:
+            out.append(_C_ESC[byte])
+        elif byte < 0x20 or byte >= 0x7F:
+            out.append(b"\\%03o" % byte)
+        else:
+            out.append(bytes([byte]))
+    out.append(b'"')
+    return b"".join(out)
+
+
 def stub(chunk: List[bytes]) -> bytes:
     """너무 큰 조각을 첫 `@@` 줄 앞의 머리 줄들(없으면 첫 줄)과 알림 한 줄로 줄인다."""
     head = []  # type: List[bytes]
@@ -93,8 +115,8 @@ def _plan(o) -> int:
     for c in qg_nonce.chunks(diff):
         # 같은 경로의 조각이 둘이면(종류 바뀜 등) 한 단위로 센다 — 경로는 한 묶음에만 든다.
         path = qg_nonce.chunk_path(c).encode("utf-8", "surrogateescape")
-        if not path or b"\n" in path:
-            raise Fail("계획 한 줄에 적을 수 없는 경로다(비었거나 줄바꿈이 들었다)")
+        if not path:
+            raise Fail("조각의 경로가 비었다")
         found.append((path, c))
         raw[path] = raw.get(path, 0) + len(b"".join(c))
     too_large = set(p for p in raw if raw[p] >= TOO_LARGE_BYTES)
@@ -103,7 +125,8 @@ def _plan(o) -> int:
     for (p, _), piece in zip(found, pieces):
         sizes[p] = sizes.get(p, 0) + len(piece)
     plan = batches(sizes)
-    rows = [b"%d\t%d\t%s\n" % (n, sizes[p], p) for n, group in enumerate(plan, 1) for p in group]
+    rows = [b"%d\t%d\t%s\n" % (n, sizes[p], plan_field(p))
+            for n, group in enumerate(plan, 1) for p in group]
     marks = []  # type: List[bytes]
     large = 0
     for p in sorted(raw):
