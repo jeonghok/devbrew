@@ -243,7 +243,7 @@ case_legacy_table_is_gone() {
 
 case_differential_causes_become_reasons() {
   # Task 2 가 연 `degrade_causes` 가 실제로 사유가 되는지 — 두 모듈의 이음매다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf 'attribution_status: degraded\ndegrade_causes: [silent-drop, smeared]\nverdict_input:\n  confirmed_product_defect: false\n  silent_drop: true\n  baseline_unrunnable: false\n' > "$T/d.yaml"
   local out; out=$(python3 "$V" --differential "$T/d.yaml")
   assert_grep "$out" '^verdict: not-certified$'  "degrade 원인이 미판정을 만든다"
@@ -253,7 +253,7 @@ case_differential_causes_become_reasons() {
 }
 
 case_differential_defect_flag_wins() {
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf 'attribution_status: degraded\ndegrade_causes: [silent-drop]\nverdict_input:\n  confirmed_product_defect: true\n  silent_drop: true\n  baseline_unrunnable: false\n' > "$T/d.yaml"
   local out; out=$(python3 "$V" --differential "$T/d.yaml")
   assert_grep "$out" '^verdict: defect$' "확증 결함이 미판정을 이긴다"
@@ -284,7 +284,7 @@ case_non_utf8_differential_is_fail_closed() {
   # 본문 + 그 뒤에 곧바로 붙는 나쁜 바이트**로 바꿨다: 확장이 안 되는 세계에서는
   # 본문이 그대로 정상 파싱되어 `rc=0`(다른 이유로 우연히 4가 되지 않는다 —
   # RED 로 드러난다)이 나오도록 갈랐다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf 'attribution_status: degraded\ndegrade_causes: [silent-drop]\nverdict_input:\n  confirmed_product_defect: false\n  silent_drop: true\n  baseline_unrunnable: false\n\xff\xfe' > "$T/bad.yaml"
   local rc=0; python3 "$V" --differential "$T/bad.yaml" >/dev/null 2>&1 || rc=$?
   assert_eq "$rc" "4" "비-UTF-8 차등 산출물은 exit 4 — exit 1 raw traceback 도, 다른 이유의 exit 4 도 아니다"
@@ -374,7 +374,7 @@ case_synth_off_is_byte_prefix_of_on() {
   # 와 구별되지 않는다(Task 6 mutation 실측: T5-1 1차 시도 로그
   # `synth/T5row1_partial.log`가 바로 이 모양 — 트레이스백이 찍힌 뒤 곧바로 ✓).
   # rc 를 먼저 확인해 이 사각지대를 막는다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- {agent: r, file: a.py, line: 1, severity: IMPORTANT, confidence: 8, summary: s, proposed_fix: f}\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []
@@ -392,7 +392,7 @@ added: []'
 
 case_synth_ac4_suggestion_only_is_clean() {
   # AC4 — 재비판 뒤 SUGGESTION 만 남고 다른 축이 clean 이면 판정은 clean 이다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- {agent: r, file: a.py, line: 1, severity: SUGGESTION, summary: s, proposed_fix: f}\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts:
@@ -406,7 +406,7 @@ case_synth_ac4_suggestion_only_is_clean() {
 
 case_synth_ac5_one_important_is_defect() {
   # AC5 — 재비판 뒤 IMPORTANT 가 1건 남으면 판정은 defect 다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- {agent: r, file: a.py, line: 1, severity: IMPORTANT, summary: s, proposed_fix: f}\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts:
@@ -420,7 +420,7 @@ case_synth_ac5_one_important_is_defect() {
 
 case_synth_lost_findings_is_not_certified() {
   # 원장의 blocks() — 항목이 소실되면 막는다. 공시(degraded)가 아니라 차단이다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- not-a-mapping\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []'
@@ -438,7 +438,7 @@ case_synth_secondary_degrade_does_not_block() {
   # degrade 만 공시된다)을 재비판 경로의 다른 강제 자리로 잰다 — 모르는 verdict
   # 동사(`downgrade`)의 `ledger.coerced(gate=True)`. finding 은 SUGGESTION 이라
   # confirm 으로 강제돼 살아도 막는 지적이 아니다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- {agent: r, file: a.py, line: 1, severity: SUGGESTION, summary: s}\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts:
@@ -458,7 +458,7 @@ case_synth_secondary_degrade_does_not_block() {
 }
 
 case_synth_clean_is_clean() {
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []
@@ -472,7 +472,7 @@ case_synth_empty_differential_is_usage_error() {
   # Ruling T5-a — 합성기도 `verdict.py` 의 post-fix 계약을 그대로 거울처럼
   # 따른다: present-but-empty `--differential` 은 usage 오류(exit 2)지 판정축
   # 실패(exit 4)도, 조용한 clean(exit 0)도 아니다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []
@@ -499,7 +499,7 @@ case_synth_verdict_flags_without_emit_are_usage_error() {
   # 「모르는 인자」로 먼저 exit 2 를 내 세 단언이 **공허하게** 통과한다 — 운반체를
   # 빼고(`--findings` 만 둔다), exit 2 를 기대하는 단언마다 stderr 의 사유
   # 문장도 함께 재 「모르는 인자」의 exit 2 와 구별한다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/f.yaml"
   local valid_reason; valid_reason=$(printf '%s\n' "$REASONS" | head -1)
 
@@ -533,7 +533,7 @@ case_synth_verdict_failure_is_atomic() {
   # 유효해도 뒤의 나쁜 바이트가 여전히 `UnicodeDecodeError` 를 낸다) — 그래야
   # `causes_of()` 의 zero-hit 경로라는 다른 이유로 우연히 같은 exit 4 가 나는
   # green-for-the-wrong-reason 을 피한다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- {agent: r, file: a.py, line: 1, severity: IMPORTANT, confidence: 8, summary: s, proposed_fix: f}\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []

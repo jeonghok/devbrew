@@ -19,7 +19,7 @@ SETUP="$PLUGIN_ROOT/scripts/setup-qg.sh"
 SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 export PYTHONDONTWRITEBYTECODE=1
 unset CLAUDE_CODE_SESSION_ID
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 trap 'rm -rf "$T"' EXIT
 first() { printf '%s\n' "$1" | head -1; }
 

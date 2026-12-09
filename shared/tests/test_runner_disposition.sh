@@ -50,7 +50,7 @@ if [ ! -f "$EXTRACT" ]; then
   finish; exit
 fi
 
-TMPD="$(mktemp -d -t rundisp-XXXXXX)" || exit 1
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/rundisp.XXXXXX")" || exit 1
 trap 'rm -rf "$TMPD"' EXIT
 
 PYTHONDONTWRITEBYTECODE=1 python3 "$EXTRACT" "$REPO_ROOT/plugins" > "$TMPD/all.txt" 2>&1

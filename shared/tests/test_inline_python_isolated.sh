@@ -12,7 +12,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 # 스캐너는 이 테스트 안에 산다 — tests/ 아래에 테스트 아닌 파일을 두면 qg 차등 테스트가 그것을 맡을
 # 러너가 없는 후보로 세어 판정을 막는다(silent-drop).
-SCAN_DIR="$(mktemp -d)"; SCAN="$SCAN_DIR/inline_python_scan.py"
+SCAN_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; SCAN="$SCAN_DIR/inline_python_scan.py"
 trap 'rm -rf "$SCAN_DIR"' EXIT
 cat > "$SCAN" <<'QG_SCAN_PY'
 #!/usr/bin/env python3
@@ -283,7 +283,7 @@ check "\`\`\`python" none
 check "echo 'a # b' | python3 -c 'pass'" inline-bare
 
 note "[스캐너 — 파일 단위: 마크다운 주석 · 줄 이음 · 못 읽는 파일]"
-SC="$(mktemp -d)"; SC="$(cd "$SC" && pwd -P)"
+SC="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; SC="$(cd "$SC" && pwd -P)"
 printf '```bash\n# state 는 python3 -c 로 고친다\n```\n' > "$SC/a.md"
 printf '# python3 -c 는 설명일 뿐\nset +B  # nested python3 -c\n' > "$SC/b.sh"
 printf 'x=$(python3 \\\n  -c "import json")\n' > "$SC/c.sh"
@@ -343,7 +343,7 @@ for f in \
 done
 
 note "[행동 — 표준 모듈 이름을 심은 리포]"
-TMP="$(mktemp -d)"; TMP="$(cd "$TMP" && pwd -P)"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; TMP="$(cd "$TMP" && pwd -P)"
 trap 'rm -rf "$TMP" "$SCAN_DIR"' EXIT
 REPO="$TMP/repo"; MARK="$TMP/planted-ran"
 mkdir -p "$REPO/docs" "$REPO/plug/.claude-plugin"

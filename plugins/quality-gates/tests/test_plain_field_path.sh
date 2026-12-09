@@ -18,7 +18,7 @@ ART="$PLUGIN_ROOT/scripts/synthesize_artifact_findings.py"
 CONV="$REPO_ROOT/shared/codex/codex_findings_to_yaml.py"
 S="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 A="$PLUGIN_ROOT/agents"
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 trap 'rm -rf "$T"' EXIT
 flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
 

@@ -10,7 +10,7 @@ SD="$ROOT/plugins/spec-distill"
 TOC="$SD/references/conducting.md"
 CD="$(cd_manual_file)"
 RED="$SD/references/redecompose.md"
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
 CDALL="$T/conducting-all.md"; cd_all > "$CDALL"

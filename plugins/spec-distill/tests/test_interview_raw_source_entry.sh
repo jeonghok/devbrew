@@ -19,7 +19,7 @@ SDP="$REPO_ROOT/plugins/spec-distill"
 CAPF="$SDP/tests/test_conducting_interview_stage.sh"
 . "$REPO_ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-W="$(mktemp -d)"; [ -n "$W" ] && [ -d "$W" ] || { echo "mktemp 실패"; exit 1; }
+W="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$W" ] && [ -d "$W" ] || { echo "mktemp 실패"; exit 1; }
 trap 'rm -rf "$W"' EXIT
 
 # 펜스를 돌릴 임시 레포 둘 — 기록이 있는 인터뷰와 기록 파일을 잃은 인터뷰.
