@@ -1,0 +1,277 @@
+"""scripts/gen_files.py — 리뷰 diff 에서 뺄 생성 파일의 판정(설계 §1 · §2).
+
+git 을 부르지 않는다 — 입력 파일은 git 출력의 꼴을 본뜬 바이트로 테스트가 만든다.
+"""
+from __future__ import annotations
+
+import importlib.util
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "gen_files.py"
+spec = importlib.util.spec_from_file_location("gen_files", SCRIPT)
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+
+
+class TestClassify(unittest.TestCase):
+    CASES = [   # (name, in_base, base, head, local) -> (result, reason)
+        ((True,  True,  "unset", "",      False), ("kept", "repo-attr")),       # 1
+        ((True,  True,  "",      "unset", False), ("kept", "change-attr")),     # 1 · AC19
+        ((True,  True,  "set",   "unset", False), ("kept", "change-attr")),     # 1 이 2 보다 먼저 · AC19
+        ((False, True,  "unset", "",      False), ("review", "")),              # 1 · 이름 안 맞음 — 기록 없음
+        ((False, True,  "set",   "",      False), ("exclude", "base-attr")),    # 2
+        ((False, False, "set",   "",      False), ("exclude", "base-attr")),    # 2 · 새 경로도
+        ((True,  True,  "",      "",      False), ("exclude", "name")),         # 3
+        ((True,  False, "",      "",      False), ("flag", "new-file")),        # 4
+        ((False, True,  "set",   "",      True),  ("flag", "local-attr")),      # 5
+        ((True,  True,  "set",   "",      True),  ("exclude", "name")),         # 3 이 5 보다 먼저
+        ((False, True,  "",      "set",   False), ("flag", "change-attr")),     # 6
+        ((False, True,  "",      "",      False), ("review", "")),              # 7
+    ]
+
+    def test_table(self):
+        for args, want in self.CASES:
+            with self.subTest(args=args):
+                self.assertEqual(m.classify(*args), want)
+
+
+class TestNameRule(unittest.TestCase):
+    HIT = [b"yarn.lock", b"a/b/Cargo.lock", b"package-lock.json", b"npm-shrinkwrap.json", b"pnpm-lock.yaml",
+           b"bun.lockb", b"go.sum", b"Package.resolved", b".terraform.lock.hcl", b"x/app.min.js",
+           b"s.min.css", b"app.js.map", b"s.css.map"]
+    MISS = [b"dist/app.js", b"vendor/x.py", b"x.map", b"a.generated.ts", b"types.d.ts", b"x.snap",
+            b"Package-lock.json", b"YARN.LOCK", b"go.summary", b"x.lock/a.py", b"lock", b"min.js"]
+
+    def test_hit(self):
+        for p in self.HIT:
+            with self.subTest(path=p):
+                self.assertTrue(m.name_hit(p))
+
+    def test_miss(self):
+        for p in self.MISS:
+            with self.subTest(path=p):
+                self.assertFalse(m.name_hit(p))
+
+
+def z(*items):
+    """NUL 로 끝나는 목록."""
+    return b"".join(i + b"\0" for i in items)
+
+
+def raw_rec(path, in_base, status=b"M"):
+    """`git diff --raw -z --no-renames` 기록 하나. 기준에 없으면 앞 모드가 000000."""
+    head = b":100644 100644 " if in_base else b":000000 100644 "
+    if status == b"D":
+        head = b":100644 000000 "
+    return head + b"1111111 2222222 " + status + b"\0" + path + b"\0"
+
+
+def attr_out(values):
+    """`git check-attr -z --stdin linguist-generated` 출력. values: [(경로, 값)]."""
+    return b"".join(p + b"\0linguist-generated\0" + v + b"\0" for p, v in values)
+
+
+class DecideCase(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def put(self, name, data):
+        p = self.tmp / name
+        p.write_bytes(data)
+        return str(p)
+
+    def decide(self, paths, in_base=(), all_paths=None, base=None, head=None,
+               local=None, raw=None, base_raw=None, head_raw=None, local_dir=False):
+        """base · head: {경로: 값}. 빠진 경로는 unspecified. local: None 이면 파일 없음.
+        local_dir: 로컬 속성 경로를 폴더로 만든다(읽지 못하는 경우)."""
+        base = base or {}
+        head = head or {}
+        if raw is None:
+            raw = b"".join(raw_rec(p, p in in_base) for p in dict.fromkeys(paths))
+        if base_raw is None:
+            base_raw = attr_out([(p, base.get(p, b"unspecified")) for p in paths])
+        if head_raw is None:
+            head_raw = attr_out([(p, head.get(p, b"unspecified")) for p in paths])
+        local_path = self.tmp / "info-attributes"
+        if local_dir:
+            local_path.mkdir()
+        elif local is None:
+            if local_path.exists():
+                local_path.unlink()
+        else:
+            local_path.write_bytes(local)
+        out_excl = self.tmp / "gexcl.z"
+        r = subprocess.run(
+            [sys.executable, str(SCRIPT), "decide",
+             "--paths", self.put("cand.z", z(*paths)),
+             "--all", self.put("all.z", z(*(paths if all_paths is None else all_paths))),
+             "--raw", self.put("raw.z", raw),
+             "--base-attr", self.put("battr.z", base_raw),
+             "--head-attr", self.put("hattr.z", head_raw),
+             "--local-attr", str(local_path),
+             "--out-excluded", str(out_excl)],
+            capture_output=True)
+        excl = out_excl.read_bytes() if out_excl.exists() else None
+        return r, excl
+
+
+class TestDecide(DecideCase):
+
+    def test_decide_records(self):
+        r, excl = self.decide([b"yarn.lock", b"new.min.js", b"src/a.py"],
+                              in_base={b"yarn.lock", b"src/a.py"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, b"exclude\0yarn.lock\0name\0flag\0new.min.js\0new-file\0")
+        self.assertEqual(excl, b"yarn.lock\0")
+
+    def test_only_generated_keeps_all(self):
+        # AC6: 문서를 뺀 바뀐 파일이 전부 빠질 것이면 하나도 빼지 않는다.
+        r, excl = self.decide([b"yarn.lock", b"go.sum"], in_base={b"yarn.lock", b"go.sum"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, b"kept\0yarn.lock\0only-generated\0kept\0go.sum\0only-generated\0")
+        self.assertEqual(excl, b"")
+
+    def test_dirname_restored(self):
+        # 뺄 경로가 다른 바뀐 경로의 폴더 이름이면 리뷰로 되돌린다.
+        paths = [b"x.lock", b"x.lock/a.py"]
+        r, excl = self.decide(paths, in_base={b"x.lock"}, all_paths=paths)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, b"dirname\0x.lock\0\0")
+        self.assertEqual(excl, b"")
+
+    def test_dirname_then_only_generated(self):
+        # 폴더 이름 되돌림이 「전부 뺄 것」 판정보다 먼저다.
+        paths = [b"x.lock", b"x.lock/b.lock"]
+        r, excl = self.decide(paths, in_base={b"x.lock"}, all_paths=paths,
+                              base={b"x.lock/b.lock": b"set"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, b"dirname\0x.lock\0\0exclude\0x.lock/b.lock\0base-attr\0")
+        self.assertEqual(excl, b"x.lock/b.lock\0")
+
+    def test_duplicate_path_decided_once(self):
+        # 지운 추적 파일 자리에 추적 안 되는 파일이 있으면 같은 경로가 두 번 온다.
+        r, excl = self.decide([b"yarn.lock", b"yarn.lock"],
+                              raw=raw_rec(b"yarn.lock", True, status=b"D"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, b"kept\0yarn.lock\0only-generated\0")
+        self.assertEqual(excl, b"")
+
+    def test_local_attr_file(self):
+        # AC18: 커밋되지 않는 속성 파일에 줄이 있으면 기준 속성의 닮으로 빼지 않는다.
+        cases = [
+            (None, b"exclude\0a.gen.html\0base-attr\0"),
+            (b"# note\n\n   \n  # indented\n", b"exclude\0a.gen.html\0base-attr\0"),
+            (b"*.html linguist-generated\n", b"flag\0a.gen.html\0local-attr\0"),
+        ]
+        for local, want in cases:
+            with self.subTest(local=local):
+                r, _ = self.decide([b"a.gen.html", b"src/a.py"], in_base={b"a.gen.html", b"src/a.py"},
+                                   base={b"a.gen.html": b"set"}, local=local)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(r.stdout, want)
+
+    def test_attr_values(self):
+        # true 는 닮, false 는 뗌, foo · unspecified 는 없음.
+        paths = [b"a.py", b"yarn.lock", b"e.lock", b"x.lock", b"d.py", b"go.sum", b"src/keep.py"]
+        r, excl = self.decide(paths, in_base=set(paths),
+                              base={b"a.py": b"true", b"yarn.lock": b"false",
+                                    b"e.lock": b"foo", b"x.lock": b"unspecified"},
+                              head={b"d.py": b"true", b"go.sum": b"false"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, b"exclude\0a.py\0base-attr\0kept\0yarn.lock\0repo-attr\0"
+                                   b"exclude\0e.lock\0name\0exclude\0x.lock\0name\0"
+                                   b"flag\0d.py\0change-attr\0kept\0go.sum\0change-attr\0")
+        self.assertEqual(excl, b"a.py\0e.lock\0x.lock\0")
+
+    def test_bad_inputs_rc4(self):
+        # 속성 읽기 · 판정이 실패하면 빼지 않고 넘어가지 않는다(AC16) — rc 4, stdout 은 비어 있다.
+        paths = [b"yarn.lock", b"src/a.py"]
+        good = attr_out([(p, b"unspecified") for p in paths])
+        cases = {
+            "two-fields": dict(base_raw=good + b"go.sum\0linguist-generated\0"),
+            "attr-name": dict(head_raw=attr_out([(b"yarn.lock", b"set")]).replace(
+                b"linguist-generated", b"linguist-vendored") + attr_out([(b"src/a.py", b"set")])),
+            "path-missing": dict(base_raw=attr_out([(b"yarn.lock", b"unspecified")])),
+            "local-is-dir": dict(local_dir=True),
+        }
+        for label, kw in cases.items():
+            with self.subTest(case=label):
+                r, _ = self.decide(paths, in_base=set(paths), **kw)
+                self.assertEqual(r.returncode, 4, r.stderr)
+                self.assertEqual(r.stdout, b"")
+
+    def test_odd_bytes(self):
+        # 경로는 바이트 그대로 — 탭 · 한글 · 줄바꿈이 든 경로가 기록에 그대로 나온다.
+        odd = [b"a\tb.lock", b"\xed\x95\x9c.lock", b"a\nb.lock"]
+        paths = odd + [b"src/a.py"]
+        r, excl = self.decide(paths, in_base=set(paths))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, b"".join(b"exclude\0" + p + b"\0name\0" for p in odd))
+        self.assertEqual(excl, z(*odd))
+
+
+class TestJoin(DecideCase):
+    # 기대값은 z() 로 칸을 나눠 쓴다 — 바이트 글자 안의 `\0` 뒤에 숫자가 오면 8진 이스케이프가 된다.
+
+    def join(self, decisions, numstat):
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), "join",
+             "--decisions", self.put("gdec.z", decisions),
+             "--numstat", self.put("gnum.z", numstat)],
+            capture_output=True)
+
+    def test_join_counts(self):
+        dec = z(b"exclude", b"yarn.lock", b"name", b"exclude", b"bun.lockb", b"name",
+                b"flag", b"new.min.js", b"new-file")
+        num = b"12\t3\tyarn.lock\0-\t-\tbun.lockb\0" b"4\t0\tnew.min.js\0"
+        r = self.join(dec, num)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, z(b"exclude", b"yarn.lock", b"name", b"12", b"3",
+                                     b"exclude", b"bun.lockb", b"name", b"-", b"-",
+                                     b"flag", b"new.min.js", b"new-file", b"-", b"-"))
+
+    def test_join_missing_numstat_rc4(self):
+        r = self.join(z(b"exclude", b"yarn.lock", b"name"), b"1\t1\tother.lock\0")
+        self.assertEqual(r.returncode, 4, r.stderr)
+        self.assertEqual(r.stdout, b"")
+
+    def test_join_sums_duplicate_numstat(self):
+        # 지운 추적 파일 자리에 추적 안 되는 파일이 있으면 numstat 기록이 둘 — 칸마다 더한다.
+        r = self.join(z(b"exclude", b"yarn.lock", b"name"),
+                      b"0\t5\tyarn.lock\0" b"7\t0\tyarn.lock\0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, z(b"exclude", b"yarn.lock", b"name", b"7", b"5"))
+        # 한쪽이 바이너리(`-`)면 그 칸은 `-`.
+        r = self.join(z(b"exclude", b"bun.lockb", b"name"),
+                      b"-\t-\tbun.lockb\0" b"3\t0\tbun.lockb\0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, z(b"exclude", b"bun.lockb", b"name", b"-", b"-"))
+
+
+
+class TestSingleHome(unittest.TestCase):
+
+    def test_name_rule_single_home(self):
+        # AC15: 이름 규칙은 gen_files.py 한 곳에만 — 다른 스크립트 · 절차 글이 목록을 다시 적지 않는다.
+        # 표지 글자는 목록에만 쓰이는 이름이다. `pnpm-lock.yaml` 은 설치 명령을 고르는
+        # scripts/run-test-selection.sh(shared 링크)에도 있어 표지로 쓰지 못한다.
+        root = SCRIPT.parents[1]
+        found = sorted(
+            str(f.relative_to(root))
+            for d in ("scripts", "skills", "agents", "references")
+            for f in (root / d).rglob("*")
+            if f.is_file() and b"npm-shrinkwrap.json" in f.read_bytes())
+        self.assertEqual(found, ["scripts/gen_files.py"])
+
+
+if __name__ == "__main__":
+    unittest.main()
