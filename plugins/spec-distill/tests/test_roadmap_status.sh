@@ -25,7 +25,7 @@ chmod +x "$T/fakebin-origin/git"
 export PATH="$T/fakebin-origin:$PATH" FAKE_ORIGIN_URL="https://github.com/o/r.git"
 W="$T/work"
 g() { git -C "$W" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \
-        -c init.defaultBranch=main "$@"; }
+        -c init.defaultBranch=main -c gc.auto=0 -c maintenance.auto=false "$@"; }   # 자동 gc · 유지 보수가 픽스처의 pack 을 바꾸지 않게 끈다
 commit_file() {  # commit_file <경로> <내용> <메시지>
   mkdir -p "$(dirname "$W/$1")" && printf '%s\n' "$2" > "$W/$1" && g add -- "$1" && g commit -qm "$3"
 }

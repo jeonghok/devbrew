@@ -130,8 +130,9 @@ old_words = ("seed 전문(S1)", "S1 이 될 값", "seed S1", "사용자 원문(S
 for rel in ("skills/context-build/SKILL.md", "agents/coverage-mapper.md", "agents/blind-spot-prober.md",
             "skills/context-build/references/steelman.md"):
     t = flat(rel)
-    want("no_seed_as_s1:" + rel,
-         bool(t) and not any(w in t for w in old_words) and ("모델이 줄인 글" in t or "원자료" in t))
+    # 양의 짝은 그 파일의 낱말로 — 「모델이 줄인 글」 이 있는 세 파일은 그 낱말을 요구하고, 그 낱말이 없는 steelman.md 는 「원자료」 로 본다.
+    need = "원자료" if rel.endswith("steelman.md") else "모델이 줄인 글"
+    want("no_seed_as_s1:" + rel, bool(t) and not any(w in t for w in old_words) and need in t)
 
 st_raw = raw("skills/context-build/references/state-file.md")
 head = "\n### 원자료 — 판결 뒤\n"
