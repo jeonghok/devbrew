@@ -694,7 +694,7 @@ case_AC38_audit_row10_11_entry_flags() {
   put_snap "$d" "$d/s3.json" && py docreview_state.py begin-round --state-dir "$d" >/dev/null
   local err; err=""; put_snap "$d" "$d/s4.json" && err="$(py docreview_state.py begin-round --state-dir "$d" --extra-approval '   ' --extra-approval-source typed 2>&1 >/dev/null)"; rc=$?
   assert_contains "$err" '"reason": "extra_approval_blank"' "AC38 감사11: 공백뿐인 추가 승인은 거부"
-  rm -rf "$d"
+  rm -rf "$d" "$dmc"
 }
 # ── AC38 — 쓰는 때의 울타리 하나(불변 절 ∪ 결정 기록 · 미룸 절)가 면제를 정한다 ─────────────
 br() {   # br <state-dir> <doc> — 그 문서로 다음 라운드를 연다(스냅숏 s<n>.json)

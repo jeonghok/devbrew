@@ -12,7 +12,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 export PYTHONDONTWRITEBYTECODE=1
 if command -v uv >/dev/null 2>&1; then
-  ( cd "$HERE" && uv run --locked --group dev --project "$ROOT" python -W ignore -m unittest -q grammar_vs_markdown_it_check )
+  # uv 는 TMPDIR 에 프로젝트 경로마다 잠금 파일을 남긴다 — 이 실행만의 폴더를 주고 끝나면 지운다(#392).
+  UVTMP="$(mktemp -d "${TMPDIR:-/tmp}/grammar-uv.XXXXXX")" || exit 1
+  trap 'rm -rf "$UVTMP"' EXIT
+  ( cd "$HERE" && TMPDIR="$UVTMP" uv run --locked --group dev --project "$ROOT" python -W ignore -m unittest -q grammar_vs_markdown_it_check )
 else
   echo "확인 못 함(uv 없음) — 고정한 개발 의존(markdown-it-py)을 받을 수 없어 교차 확인을 돌리지 못했다"
   exit 3
