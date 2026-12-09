@@ -29,7 +29,10 @@ printf '%s\n' '{"type":"agent_message","text":"none"}'
 exit 0
 EOF
 printf '#!/bin/sh\nexit 1\n' > "$tmp/bin-fail/codex"
-chmod +x "$tmp/bin-ok/codex" "$tmp/bin-fail/codex"
+#   rmout: 돌 때 TMPDIR 을 적고, 산출물 폴더($RMOUT_DIR)를 지운 뒤 1 로 끝난다(산출물을 쓸 수 없는 경로).
+mkdir -p "$tmp/bin-rmout"
+printf '#!/bin/sh\nls "$TMPDIR" > "$SEEN_LOG" 2>/dev/null\nrm -rf "$RMOUT_DIR"\nexit 1\n' > "$tmp/bin-rmout/codex"
+chmod +x "$tmp/bin-ok/codex" "$tmp/bin-fail/codex" "$tmp/bin-rmout/codex"
 abort_trigger_sleeping_codex "$tmp/bin-abort"
 
 printf 'diff --git a/x b/x\n' > "$tmp/tiny.diff"
@@ -93,6 +96,19 @@ EOF
   TMPDIR="$tmp/no-such-tmp" PATH="$tmp/bin-ok:$PATH" bash "$QG/scripts/$r" "${args[@]}" >/dev/null 2>&1; erc=$?
   assert_eq "$erc" "0" "${r} 작업 폴더 생성 실패: 종료 코드는 0 이다(fail-open)"
   assert_file_grep "$tmp/$r.out.yaml" 'scratch(_dir)?_uncreatable' "${r} 작업 폴더 생성 실패: 산출물에 사유가 적힌다"
+
+  # 7) degrade 기록도 쓰지 못하는 경로 — codex 가 도는 사이 산출물 폴더가 사라진다(디스크가 찬 경우와 같은 쓰기 실패).
+  #    러너는 그래도 작업 폴더를 지운다. run_codex_reviewer.sh 는 runner_common.sh `_degrade_if_empty` 의
+  #    「쓰지 못하면 exit 3」 계약도 지킨다 — artifact 러너의 trap 은 이 변경 전부터 종료 코드를 바꾸지 않아 종료 코드는 보지 않는다.
+  T="$tmp/t-nowrite-$r"; mkdir -p "$T"; OD="$tmp/outdir-$r"; mkdir -p "$OD"
+  nargs=("${args[@]}"); nargs[2]="$OD/out.yaml"
+  TMPDIR="$T" SEEN_LOG="$tmp/seen-nowrite-$r" RMOUT_DIR="$OD" PATH="$tmp/bin-rmout:$PATH" bash "$QG/scripts/$r" "${nargs[@]}" >/dev/null 2>&1; erc=$?
+  assert_file_grep "$tmp/seen-nowrite-$r" "^${pre}\." "${r} 산출물 못 씀: 작업 폴더가 만들어진 뒤에 산출물 폴더가 사라졌다(양성 짝)"
+  assert_eq "$([ -d "$OD" ] && echo yes || echo no)" "no" "${r} 산출물 못 씀 전제: 산출물 폴더가 없다"
+  assert_eq "$(leftovers "$T" "$pre")" "0" "${r} 산출물 못 씀: 끝난 뒤 작업 폴더가 남지 않는다"
+  if [ "$r" = run_codex_reviewer.sh ]; then
+    assert_eq "$erc" "3" "${r} 산출물 못 씀: 종료 코드는 3 이다(산출물이 없다는 것을 숨기지 않는다)"
+  fi
 done
 
 finish

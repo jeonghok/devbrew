@@ -65,8 +65,9 @@ Expected: 「항목 0개」 단언들이 FAIL(지금은 폴더가 남는다), `-
 
 - [ ] **Step 3: 두 러너를 고친다**
 
-- `run_codex_reviewer.sh:148` 의 trap 을 `_degrade_if_empty "$OUTPUT_PATH" aborted_before_completion; [ -n "${SCRATCH:-}" ] && rm -rf "$SCRATCH"` 순서로 바꾼다. degrade 먼저, 지우기 나중.
-- `run_artifact_codex_reviewer.sh` 는 trap 이 함수 `_degrade_if_empty` 를 부르니, trap 을 `'_degrade_if_empty; [ -n "${SCRATCH:-}" ] && rm -rf "$SCRATCH"'` 로 바꾼다.
+- 두 스크립트 모두 앞의 trap 은 degrade 만 하게 둔다. 지우기를 담은 trap(degrade 먼저, 지우기 나중)은 `SCRATCH` 의 가드된 대입이 성공한 **뒤에** 다시 건다(설계 §1.1 정정 2026-12-09).
+- `${SCRATCH:-}` 가드를 앞의 trap 에 넣는 꼴은 쓰지 않는다 — 호출한 쪽 환경의 `SCRATCH` 를 만들기 전 종료가 지운다.
+- `run_codex_reviewer.sh` 는 `set -e` 라, degrade 기록이 실패해도(exit 3) 지우기가 돌고 종료 코드 3 이 남게 trap 의 두 명령을 잇는다.
 - 두 `mktemp -d -t <이름>-XXXXXX` 를 `mktemp -d "${TMPDIR:-/tmp}/<이름>.XXXXXX"` 로 바꾼다(`publish-comment.sh:55` 와 같은 꼴).
 - 디버그용으로 남기는 스위치는 두지 않는다(설계 §1.1).
 

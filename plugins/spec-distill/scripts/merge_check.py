@@ -347,7 +347,7 @@ def prune_outputs(mdir: Path, current: str = "", keep: int = OUTPUT_KEEP_RUNS) -
 
 def pycache_env(env: dict, tmp: Path) -> dict:
     """바이트코드 캐시 자리를 사본 임시 폴더(대조가 끝나면 `drop_tmps` 가 지운다) 아래로 돌린 env 사본(#392).
-    시스템 Python 의 기본 캐시(macOS 는 ~/Library/Caches/com.apple.python)에 사본 경로를 본뜬 .pyc 가 쌓이지 않게 한다.
+    시스템 Python 의 기본 캐시(macOS 는 ~/Library/Caches 아래 Apple 폴더)에 사본 경로를 본뜬 .pyc 가 쌓이지 않게 한다.
     사용자가 비어 있지 않은 값을 정했으면 덮지 않는다 — 빈 값은 Python 도 정하지 않은 것으로 본다."""
     out = dict(env)
     if not out.get("PYTHONPYCACHEPREFIX"):
