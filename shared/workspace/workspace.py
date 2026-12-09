@@ -19,12 +19,21 @@
       그 worktree 의 주인 기록을 지운다. 지울 기록이 없으면 rc 0.
       지워진 worktree 는 --repo, 없으면 경로 자신(남은 조상)으로 레포를 찾는다. 못 찾으면 rc 4.
 
+  list [--json] [--brief] [--repo <경로>]…
+      뿌리 바로 아래 레포 + --repo 의 worktree 마다 중첩 · 잠김 · 사라짐 · 세션 · 안 커밋한 변경 ·
+      머지됨 · 주인을 낸다. 뿌리 기록이 없으면 지금 레포를 함께 보고 그 사실을 낸다. 읽기만 한다.
+      읽지 못한 원천은 칸마다 「알 수 없음 — 사유」로 낸다. 사용법 오류(2)가 아니면 rc 0.
+      --brief 는 세션 · 안 커밋한 변경 · 머지됨을 읽지 않는다(그 칸은 「알 수 없음」) — worktree 가
+      많은 레포에서 전체 목록이 5초를 넘어서다(2026-12-10 이 Mac, 158개에 7.6초).
+
 `--on <서버>` 는 herdr-core 의 `hc exec --on <서버>` 로 그 서버에서 같은 일을 한다. `hc` 가 없으면 rc 4.
 
 종료 코드: 0 = 끝남 · 1 = 기록 없음 · 2 = 사용법 오류 · 3 = 거부 · 4 = 실패.
 """
 import argparse
+import calendar
 import datetime
+import json
 import os
 import random
 import shlex
@@ -33,7 +42,7 @@ import stat
 import subprocess
 import sys
 import time
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 ROOT_KEY = "devbrew.workspaceRoot"
 OWNER_SECTION = "devbrew.worktree"
@@ -320,24 +329,31 @@ def own(
     return OK, name
 
 
-def _owner_names(common: str) -> Tuple[int, List[str], str]:
-    """(rc, 관리 이름들, 사유). 키가 없으면 rc 0 + 빈 목록 — 읽기 실패(4)와 가른다."""
+def _owner_records(common: str) -> Tuple[int, Dict[str, Dict[str, str]], str]:
+    """(rc, {관리 이름: {칸: 값}}, 사유). 키가 없으면 rc 0 + 빈 사전 — 읽기 실패(4)와 가른다."""
     rc, out, err = _git_c_locale(
         None,
-        ["--git-dir=" + common, "config", "--local", "--name-only", "--get-regexp", r"^devbrew\.worktree\."],
+        ["--git-dir=" + common, "config", "--local", "-z", "--get-regexp", r"^devbrew\.worktree\."],
     )
     if rc == 1 and not err.strip():
-        return OK, [], ""
+        return OK, {}, ""
     if rc != 0:
-        return FAILED, [], _one_line(err) or "rc {}".format(rc)
-    names = []  # type: List[str]
+        return FAILED, {}, _one_line(err) or "rc {}".format(rc)
+    records = {}  # type: Dict[str, Dict[str, str]]
     head = OWNER_SECTION + "."
-    for key in out.splitlines():
+    # -z: 항목마다 «키\n값\0» — 값에 공백 · 줄바꿈이 있어도 갈린다
+    for entry in out.split("\0"):
+        key, _, value = entry.partition("\n")
         if key.startswith(head) and "." in key[len(head):]:
-            name = key[len(head):].rsplit(".", 1)[0]
-            if name not in names:
-                names.append(name)
-    return OK, names, ""
+            name, field = key[len(head):].rsplit(".", 1)
+            records.setdefault(name, {})[field] = value
+    return OK, records, ""
+
+
+def _owner_names(common: str) -> Tuple[int, List[str], str]:
+    """(rc, 관리 이름들, 사유). 키가 없으면 rc 0 + 빈 목록 — 읽기 실패(4)와 가른다."""
+    rc, records, why = _owner_records(common)
+    return rc, list(records), why
 
 
 def _repo_common(start: str) -> Tuple[int, Optional[str], str]:
@@ -362,23 +378,37 @@ def _nearest_existing(path: str) -> str:
     return d
 
 
-def _registered_name(common: str, path: str) -> Optional[str]:
-    """폴더는 없어도 git 에 아직 등록된(prune 전) worktree 의 관리 이름."""
+def _admin_dirs(common: str) -> Tuple[Optional[List[str]], Dict[str, str], str]:
+    """(관리 이름들, {worktree 실경로: 관리 이름}, 사유).
+
+    `<common>/worktrees/<이름>/gitdir` 의 폴더가 그 worktree 의 경로다 — worktree 폴더가 지워져도
+    (prune 전) 이어진다. 관리 폴더 목록을 읽지 못하면 이름들이 None.
+    """
     admin_root = os.path.join(common, "worktrees")
     try:
         entries = sorted(os.listdir(admin_root))
-    except OSError:
-        return None
-    target = os.path.realpath(path)
+    except FileNotFoundError:
+        return [], {}, ""
+    except OSError as e:
+        return None, {}, str(e)
+    names = []  # type: List[str]
+    by_path = {}  # type: Dict[str, str]
     for name in entries:
+        if not os.path.isdir(os.path.join(admin_root, name)):
+            continue
+        names.append(name)
         try:
             with open(os.path.join(admin_root, name, "gitdir"), encoding="utf-8") as f:
                 gitdir = f.read().strip()
         except OSError:
             continue
-        if os.path.realpath(os.path.dirname(gitdir)) == target:
-            return name
-    return None
+        by_path.setdefault(os.path.realpath(os.path.dirname(gitdir)), name)
+    return names, by_path, ""
+
+
+def _registered_name(common: str, path: str) -> Optional[str]:
+    """폴더는 없어도 git 에 아직 등록된(prune 전) worktree 의 관리 이름."""
+    return _admin_dirs(common)[1].get(os.path.realpath(path))
 
 
 def _is_candidate(name: str, base: str) -> bool:
@@ -460,6 +490,429 @@ def cmd_disown(args: argparse.Namespace) -> int:
     return rc
 
 
+# ── 목록 ──────────────────────────────────────────────────────────────
+# 칸마다 셋을 가른다: 값 · 기록 없음 · 알 수 없음(사유). 읽지 못한 원천을 빈 값으로 내지 않는다.
+
+UNKNOWN = "알 수 없음 — "
+CREATED_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+STALE_SLACK_S = 2
+BRIEF_SKIPPED = "--brief 라 읽지 않았다"
+
+
+def _unknown(why: str) -> str:
+    return UNKNOWN + why
+
+
+def hc_sessions() -> Tuple[Optional[List[dict]], str]:
+    """`hc ls --json --all` 의 live 터미널 [{address, cwd}]. 원천 없음 · 실패 → (None, 사유)."""
+    hc = shutil.which("hc")
+    if hc is None:
+        return None, "hc 없음"
+    rc, out, err = _run([hc, "ls", "--json", "--all"])
+    if rc != 0:
+        return None, "hc ls 실패: {}".format(_one_line(err) or "rc {}".format(rc))
+    try:
+        data = json.loads(out)
+    except ValueError as e:
+        return None, "hc ls 출력을 읽지 못했다: {}".format(e)
+    terminals = data.get("terminals") if isinstance(data, dict) else None
+    if not isinstance(terminals, list):
+        return None, "hc ls 출력에 terminals 목록이 없다"
+    seen = []
+    for t in terminals:
+        if isinstance(t, dict) and t.get("state") == "live" and isinstance(t.get("cwd"), str) and t["cwd"]:
+            seen.append({"address": str(t.get("address")), "cwd": t["cwd"]})
+    return seen, ""
+
+
+def process_cwds() -> Tuple[Optional[List[dict]], str]:
+    """claude 프로세스들의 작업 폴더 [{pid, cwd}]. claude 가 없으면 ([], "") — 읽었고 없다.
+
+    `ps` 에서 실행 이름의 마지막 성분이 `claude` 인 pid 를 골라 `lsof` 한 번으로 읽는다
+    (`lsof -c claude` 는 이 Mac 에서 아무것도 내지 않는다 — 2026-12-10 실측).
+    """
+    lsof = shutil.which("lsof")
+    if lsof is None:
+        return None, "lsof 없음"
+    ps = shutil.which("ps")
+    if ps is None:
+        return None, "ps 없음"
+    rc, out, err = _run([ps, "-axo", "pid=,comm="])
+    if rc != 0:
+        return None, "ps 실패: {}".format(_one_line(err) or "rc {}".format(rc))
+    pids = []
+    for line in out.splitlines():
+        parts = line.strip().split(None, 1)
+        if len(parts) == 2 and parts[0].isdigit() and os.path.basename(parts[1].strip()) == "claude":
+            pids.append(parts[0])
+    if not pids:
+        return [], ""
+    rc, out, err = _run([lsof, "-a", "-p", ",".join(pids), "-d", "cwd", "-Fpn"])
+    # 그새 끝난 pid 가 하나라도 있으면 lsof 는 rc 1 을 낸다 — 찾은 것은 그대로 읽는다.
+    if rc not in (0, 1) or (rc == 1 and not out.strip() and err.strip()):
+        return None, "lsof 실패: {}".format(_one_line(err) or "rc {}".format(rc))
+    seen = []
+    pid = None
+    for line in out.splitlines():
+        if line.startswith("p"):
+            pid = line[1:]
+        elif line.startswith("n") and pid is not None:
+            seen.append({"pid": pid, "cwd": line[1:]})
+    return seen, ""
+
+
+def _repos_under(root: str) -> Tuple[Optional[List[str]], str]:
+    """뿌리 바로 아래에서 `.git` 이 있는 폴더들. 뿌리를 못 읽으면 (None, 사유).
+
+    `.git` 을 확인하지 못한 폴더(권한)는 넣는다 — 레포 단위 오류로 드러나게.
+    """
+    try:
+        names = sorted(os.listdir(root))
+    except FileNotFoundError:
+        return [], "뿌리 폴더가 없다"
+    except OSError as e:
+        return None, str(e)
+    found = []
+    for name in names:
+        path = os.path.join(root, name)
+        if not os.path.isdir(path):
+            continue
+        try:
+            os.lstat(os.path.join(path, ".git"))
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError:
+            pass
+        found.append(path)
+    return found, ""
+
+
+def _parse_porcelain(text: str) -> List[dict]:
+    items = []  # type: List[dict]
+    cur = None  # type: Optional[dict]
+    for line in text.split("\n"):
+        if not line:
+            cur = None
+            continue
+        key, _, value = line.partition(" ")
+        if key == "worktree":
+            cur = {"path": value, "head": None, "branch": None, "bare": False, "locked": None, "prunable": False}
+            items.append(cur)
+        elif cur is None:
+            continue
+        elif key == "HEAD":
+            cur["head"] = value
+        elif key == "branch":
+            cur["branch"] = value[len("refs/heads/"):] if value.startswith("refs/heads/") else value
+        elif key == "bare":
+            cur["bare"] = True
+        elif key == "locked":
+            cur["locked"] = value
+        elif key == "prunable":
+            cur["prunable"] = True
+    return items
+
+
+def _default_ref(common: str) -> Tuple[Optional[str], str]:
+    """기본 브랜치를 그때 도출한다 — `refs/remotes/origin/HEAD` 가 가리키는 곳."""
+    rc, out, err = _git_c_locale(None, ["--git-dir=" + common, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"])
+    if rc == 0 and out.strip():
+        return out.strip(), ""
+    why = "기본 브랜치를 정하지 못했다"
+    detail = _one_line(err)
+    return None, "{}: {}".format(why, detail) if detail else why
+
+
+def _merged_cell(common: str, wt: dict, default_ref: Optional[str], default_why: str) -> dict:
+    if wt["branch"] is None:
+        return {"value": None, "reason": "브랜치가 없다(detached HEAD)"}
+    if default_ref is None:
+        return {"value": None, "reason": _unknown(default_why)}
+    rc, _, err = _git_c_locale(
+        None, ["--git-dir=" + common, "merge-base", "--is-ancestor", wt["head"] or "HEAD", default_ref]
+    )
+    if rc in (0, 1) and not err.strip():
+        return {"value": rc == 0, "reason": None}
+    return {"value": None, "reason": _unknown(_one_line(err) or "rc {}".format(rc))}
+
+
+def _skipped_value() -> dict:
+    return {"value": None, "reason": _unknown(BRIEF_SKIPPED)}
+
+
+def _dirty_cell(wt: dict) -> dict:
+    if wt["bare"]:
+        return {"value": None, "reason": _unknown("bare 레포라 작업 트리가 없다")}
+    if not os.path.isdir(wt["path"]):
+        return {"value": None, "reason": _unknown("worktree 폴더가 없다")}
+    # --no-optional-locks: status 가 색인을 고쳐 쓰지 않게 — 목록은 아무것도 쓰지 않는다
+    rc, out, err = _git_c_locale(None, ["--no-optional-locks", "-C", wt["path"], "status", "--porcelain"])
+    if rc != 0:
+        return {"value": None, "reason": _unknown(_one_line(err) or "rc {}".format(rc))}
+    return {"value": bool(out.strip()), "reason": None}
+
+
+def _empty_owner(state: str, reason: Optional[str] = None) -> dict:
+    cell = {"state": state, "reason": reason}  # type: dict
+    for field in OWNER_FIELDS:
+        cell[field] = None
+    return cell
+
+
+def _owner_cell(
+    common: str, name: Optional[str], records: Optional[Dict[str, Dict[str, str]]], records_why: str
+) -> dict:
+    if records is None:
+        return _empty_owner("unknown", _unknown(records_why))
+    if name is None:
+        return _empty_owner("unknown", _unknown("관리 폴더를 찾지 못했다"))
+    record = records.get(name)
+    if not record:
+        return _empty_owner("none")
+    cell = _empty_owner("known")
+    for field in OWNER_FIELDS:
+        cell[field] = record.get(field)
+    # 다시 쓰인 관리 이름이 옛 주인을 물려받았는가 — commondir 은 git 이 worktree 를 만들 때 한 번 쓴다
+    try:
+        created = calendar.timegm(time.strptime(record.get("created") or "", CREATED_FORMAT))
+        made = os.stat(os.path.join(common, "worktrees", name, "commondir")).st_mtime
+    except (ValueError, OSError) as e:
+        cell["reason"] = "주인 기록이 이 worktree 보다 오래됐는지 가리지 못했다: {}".format(e)
+        return cell
+    if created < made - STALE_SLACK_S:
+        cell["state"] = "stale"
+    return cell
+
+
+def _repo_error(path: str, why: str) -> dict:
+    return {
+        "path": path,
+        "error": _unknown(why),
+        "worktrees": None,
+        "orphan_owner_keys": None,
+        "orphan_owner_keys_reason": _unknown(why),
+    }
+
+
+def _collect_repo(start: str, common: str, brief: bool = False) -> dict:
+    rc, out, err = _git_c_locale(None, ["-C", start, "worktree", "list", "--porcelain"])
+    if rc != 0:
+        return _repo_error(start, _one_line(err) or "rc {}".format(rc))
+    items = _parse_porcelain(out)
+    if not items:
+        return _repo_error(start, "git worktree list 가 아무것도 내지 않았다")
+    rc, records, records_why = _owner_records(common)
+    owners = records if rc == OK else None  # type: Optional[Dict[str, Dict[str, str]]]
+    admin_names, by_path, admin_why = _admin_dirs(common)
+    default_ref, default_why = (None, BRIEF_SKIPPED) if brief else _default_ref(common)
+    worktrees = []
+    for i, item in enumerate(items):
+        main = i == 0
+        if main:
+            owner = _empty_owner("none", "메인 체크아웃 — 주인 기록을 두지 않는다")
+        elif admin_names is None:
+            owner = _empty_owner("unknown", _unknown("관리 폴더 목록을 읽지 못했다: " + admin_why))
+        else:
+            owner = _owner_cell(common, by_path.get(os.path.realpath(item["path"])), owners, records_why)
+        worktrees.append({
+            "path": item["path"],
+            "main": main,
+            "branch": item["branch"],
+            "head": item["head"],
+            "nested_in": None,
+            "locked": item["locked"],
+            "prunable": item["prunable"],
+            "sessions": None,
+            "dirty": _skipped_value() if brief else _dirty_cell(item),
+            "merged": _skipped_value() if brief else _merged_cell(common, item, default_ref, default_why),
+            "owner": owner,
+        })
+    if owners is None:
+        orphans, orphans_why = None, _unknown(records_why)
+    elif admin_names is None:
+        orphans, orphans_why = None, _unknown("관리 폴더 목록을 읽지 못했다: " + admin_why)
+    else:
+        orphans, orphans_why = [], None
+        for name, record in owners.items():
+            if name not in admin_names:
+                entry = {"name": name}
+                for field in OWNER_FIELDS:
+                    entry[field] = record.get(field)
+                orphans.append(entry)
+    return {
+        "path": items[0]["path"],
+        "error": None,
+        "worktrees": worktrees,
+        "orphan_owner_keys": orphans,
+        "orphan_owner_keys_reason": orphans_why,
+    }
+
+
+def _inside(child: str, parent: str) -> bool:
+    """child 가 parent 와 같거나 그 아래인가(실경로끼리)."""
+    return child == parent or child.startswith(parent.rstrip("/") + "/")
+
+
+def _source_cell(found: Optional[List[dict]], why: str) -> dict:
+    return {"state": "ok", "reason": None} if found is not None else {"state": "unknown", "reason": _unknown(why)}
+
+
+def collect(repos: List[str], brief: bool = False) -> dict:
+    """뿌리 아래 레포 + repos 를 엮은 목록 자료. 읽기만 한다 — 아무것도 쓰지 않는다.
+
+    brief 면 세션 · 안 커밋한 변경 · 머지됨을 읽지 않고 그 칸을 「알 수 없음 — 읽지 않음」으로 낸다.
+    """
+    rc, root_path, root_why = get_root()
+    starts = []  # type: List[str]
+    if rc == OK:
+        found, why = _repos_under(root_path)
+        if found is None:
+            root = {"path": root_path, "state": "unknown", "reason": _unknown(why)}
+        else:
+            root = {"path": root_path, "state": "ok", "reason": why or None}
+            starts += found
+    elif rc == NONE:
+        root = {"path": None, "state": "none", "reason": "뿌리 기록 없음"}
+    else:
+        root = {"path": None, "state": "unknown", "reason": _unknown(root_why)}
+    starts += [os.path.abspath(os.path.expanduser(r)) for r in repos]
+    if root["state"] != "ok":
+        # 뿌리로 레포를 고를 수 없으면 지금 작업 폴더의 레포를 함께 본다
+        try:
+            here = os.getcwd()
+        except OSError:
+            here = None
+        if here is not None and _repo_common(here)[0] != NONE:
+            starts.append(here)
+
+    out_repos = []
+    seen = set()
+    for start in starts:
+        rc, common, why = _repo_common(start)
+        key = common if rc == OK else os.path.realpath(start)
+        if key in seen:
+            continue
+        seen.add(key)
+        out_repos.append(_collect_repo(start, common, brief) if rc == OK else _repo_error(start, why))
+
+    every = [wt for r in out_repos for wt in (r["worktrees"] or [])]
+    real = {id(wt): os.path.realpath(wt["path"]) for wt in every}
+    linked = [wt for wt in every if not wt["main"]]
+    for wt in every:
+        # 중첩: 다른 «링크된» worktree 아래. 메인 체크아웃 아래 배치는 보통이라 중첩이 아니다
+        mine = real[id(wt)]
+        parents = [p for p in linked if real[id(p)] != mine and _inside(mine, real[id(p)])]
+        if parents:
+            wt["nested_in"] = max(parents, key=lambda p: len(real[id(p)]))["path"]
+
+    if brief:
+        hc_found, hc_why = None, BRIEF_SKIPPED
+        proc_found, proc_why = None, BRIEF_SKIPPED
+    else:
+        hc_found, hc_why = hc_sessions()
+        proc_found, proc_why = process_cwds()
+    sources = {"hc": _source_cell(hc_found, hc_why), "processes": _source_cell(proc_found, proc_why)}
+    seen_by = {id(wt): [] for wt in every}  # type: Dict[int, List[dict]]
+    sightings = [("hc", s["address"], s["cwd"]) for s in hc_found or []]
+    sightings += [("process", s["pid"], s["cwd"]) for s in proc_found or []]
+    for source, ident, cwd in sightings:
+        here = os.path.realpath(cwd)
+        holders = [wt for wt in every if _inside(here, real[id(wt)])]
+        if holders:
+            # 작업 폴더를 담는 가장 깊은 worktree(메인 포함) 하나
+            deepest = max(holders, key=lambda wt: len(real[id(wt)]))
+            seen_by[id(deepest)].append({"source": source, "id": ident})
+    missing = [
+        "{}: {}".format(name, cell["reason"][len(UNKNOWN):]) for name, cell in sources.items() if cell["state"] != "ok"
+    ]
+    for wt in every:
+        found = seen_by[id(wt)]
+        if found:
+            wt["sessions"] = {"state": "seen", "seen": found, "reason": None}
+        elif missing:
+            wt["sessions"] = {"state": "unknown", "seen": [], "reason": _unknown("; ".join(missing))}
+        else:
+            wt["sessions"] = {"state": "none_visible", "seen": [], "reason": None}
+    return {"root": root, "sources": sources, "repos": out_repos}
+
+
+def _cell_text(cell: dict, yes: str, no: str) -> str:
+    if cell["value"] is None:
+        return cell["reason"]
+    return yes if cell["value"] else no
+
+
+def _owner_text(owner: dict) -> str:
+    fields = ", ".join("{}={}".format(f, owner[f]) for f in OWNER_FIELDS if owner.get(f) is not None)
+    if owner["state"] == "none":
+        return "기록 없음" + (" ({})".format(owner["reason"]) if owner["reason"] else "")
+    if owner["state"] == "unknown":
+        return owner["reason"]
+    text = fields
+    if owner["state"] == "stale":
+        text = "주인 기록이 이 worktree 보다 오래됨 — " + fields
+    if owner["reason"]:
+        text += " ({})".format(owner["reason"])
+    return text
+
+
+def render_text(data: dict) -> str:
+    """사람용 글. collect() 의 자료만 쓴다 — --json 과 같은 자료다."""
+    lines = []
+    root = data["root"]
+    if root["state"] == "ok":
+        lines.append("뿌리: {}{}".format(root["path"], " ({})".format(root["reason"]) if root["reason"] else ""))
+    else:
+        lines.append("뿌리: {}{}".format(root["path"] + " — " if root["path"] else "", root["reason"]))
+    for name, label in (("hc", "hc 세션"), ("processes", "claude 프로세스")):
+        cell = data["sources"][name]
+        lines.append("{}: {}".format(label, "읽음" if cell["state"] == "ok" else cell["reason"]))
+    for repo in data["repos"]:
+        lines.append("")
+        lines.append("레포 {}".format(repo["path"]))
+        if repo["error"]:
+            lines.append("  " + repo["error"])
+        for wt in repo["worktrees"] or []:
+            where = wt["branch"] if wt["branch"] is not None else "detached {}".format((wt["head"] or "")[:12])
+            marks = [where] + (["메인"] if wt["main"] else [])
+            if wt["nested_in"]:
+                marks.append("중첩: {} 안".format(wt["nested_in"]))
+            if wt["locked"] is not None:
+                marks.append("잠김" + (": {}".format(wt["locked"]) if wt["locked"] else ""))
+            if wt["prunable"]:
+                marks.append("폴더 사라짐")
+            lines.append("  {}  [{}]".format(wt["path"], " · ".join(marks)))
+            sessions = wt["sessions"]
+            if sessions["state"] == "seen":
+                text = ", ".join("{} {}".format(s["source"], s["id"]) for s in sessions["seen"])
+            elif sessions["state"] == "none_visible":
+                text = "보이는 세션 없음"
+            else:
+                text = sessions["reason"]
+            lines.append("    세션: " + text)
+            lines.append("    안 커밋한 변경: " + _cell_text(wt["dirty"], "있음", "없음"))
+            lines.append("    머지됨: " + _cell_text(wt["merged"], "예", "아니오"))
+            lines.append("    주인: " + _owner_text(wt["owner"]))
+        if repo["orphan_owner_keys"] is None:
+            if not repo["error"]:
+                lines.append("  worktree 없는 주인 기록: " + repo["orphan_owner_keys_reason"])
+        elif repo["orphan_owner_keys"]:
+            lines.append("  worktree 없는 주인 기록:")
+            for entry in repo["orphan_owner_keys"]:
+                fields = ", ".join("{}={}".format(f, entry[f]) for f in OWNER_FIELDS if entry.get(f) is not None)
+                lines.append("    {}  {}".format(entry["name"], fields))
+    return "\n".join(lines)
+
+
+def cmd_list(args: argparse.Namespace) -> int:
+    data = collect(args.repo, args.brief)
+    if args.json:
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+    else:
+        print(render_text(data))
+    return OK
+
+
 def server_name(value: str) -> str:
     """`--on` 값. 빈 값 · 공백뿐인 값은 사용법 오류(rc 2) — 비어 있으면 이 기계로 새어 들어간다."""
     if not value.strip():
@@ -497,6 +950,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--worktree", required=True, help="worktree 경로(지워졌어도 된다)")
     p.add_argument("--repo", default=None, help="지워진 worktree 의 레포(경로로 찾지 못할 때)")
     p.set_defaults(func=cmd_disown)
+
+    p = sub.add_parser("list", help="레포 × worktree × 상태 × 주인 목록")
+    p.add_argument("--json", action="store_true", help="JSON 으로 낸다")
+    p.add_argument("--repo", action="append", default=[], help="더 볼 레포(여러 번 줄 수 있다)")
+    p.add_argument("--brief", action="store_true", help="세션 · 안 커밋한 변경 · 머지됨을 읽지 않는다(빠름)")
+    p.set_defaults(func=cmd_list)
     return ap
 
 

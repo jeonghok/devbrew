@@ -3,12 +3,14 @@
 모든 시험은 격리된 HOME · 전역 git 설정 안에서 돈다. 진짜 ~/.gitconfig 는 건드리지 않으며,
 클래스가 끝날 때 그 파일의 mtime · 크기가 그대로인지 스스로 확인한다.
 """
+import json
 import os
 import shutil
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -771,6 +773,370 @@ class OwnTests(IsolatedGit):
         rc, out, err = self.cli("own", "--worktree", str(link), "--purpose", "via-link")
         self.assertEqual(rc, 0, err)
         self.assertEqual(self.owner_keys().get("devbrew.worktree.w2.purpose"), "via-link")
+
+
+WORKTREE_FIELDS = {
+    "path", "main", "branch", "head", "nested_in", "locked", "prunable",
+    "sessions", "dirty", "merged", "owner",
+}
+NO_ROOT_LISTING = unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root 는 권한 막힘을 안 받는다")
+
+
+def load_module():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("workspace_under_test", MODULE)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class ListTests(IsolatedGit):
+    """목록 — 뿌리 아래 레포 × porcelain × 주인 키 × 세션 원천을 엮는다.
+
+    바탕: 뿌리 아래 레포 둘(alpha · beta)과 레포 아닌 폴더 하나. alpha 의 worktree 셋 —
+    w1(메인 아래 .claude/worktrees, 브랜치) · w2(뿌리 밖, 잠김) · w3(w1 안에 중첩, 안 커밋한 변경).
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.fake_ls.write_text('{"hidden_finished":0,"terminals":[]}', encoding="utf-8")
+        self.root = self.t / "ws"
+        self.git_global("devbrew.workspaceRoot", str(self.root))
+        self.alpha = self.make_repo(self.root / "alpha")
+        self.beta = self.make_repo(self.root / "beta")
+        (self.root / "notes").mkdir()
+        self.w1 = self.add_wt(self.alpha, self.alpha / ".claude" / "worktrees" / "w1", "-b", "feature/one")
+        self.w2 = self.add_wt(self.alpha, self.t / "wts" / "w2", "--detach")
+        self.g("-C", str(self.alpha), "worktree", "lock", "--reason", "busy", str(self.w2))
+        self.w3 = self.add_wt(self.alpha, self.w1 / "inner" / "w3", "--detach")
+        (self.w3 / "keep.txt").write_text("changed", encoding="utf-8")
+
+    def g(self, *args, cwd=None):
+        p = subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@e"] + list(args),
+            env=self.env(),
+            cwd=str(cwd or self.t),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            universal_newlines=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return p.stdout
+
+    def make_repo(self, path):
+        self.g("init", "-q", str(path))
+        (Path(path) / "keep.txt").write_text("x", encoding="utf-8")
+        self.g("-C", str(path), "add", "keep.txt")
+        self.g("-C", str(path), "commit", "-q", "-m", "init")
+        return Path(path)
+
+    def add_wt(self, repo, path, *how):
+        self.g("-C", str(repo), "worktree", "add", "-q", *how, str(path))
+        return Path(path)
+
+    def list_json(self, *args, env_extra=None, cwd=None):
+        rc, out, err = self.cli("list", "--json", *args, env_extra=env_extra, cwd=cwd)
+        self.assertEqual(rc, 0, err)
+        return json.loads(out)
+
+    def repo_of(self, data, path):
+        for repo in data["repos"]:
+            if repo["path"] == str(path):
+                return repo
+        self.fail("레포 {} 가 목록에 없다: {}".format(path, [r["path"] for r in data["repos"]]))
+
+    def wt_of(self, data, path):
+        for repo in data["repos"]:
+            for wt in repo["worktrees"] or []:
+                if wt["path"] == str(path):
+                    return wt
+        self.fail("worktree {} 가 목록에 없다".format(path))
+
+    def fake_git_failing_owner_read(self):
+        """주인 키 읽기(--get-regexp)만 실패하는 git 을 앞세운 PATH."""
+        real = shutil.which("git", path=SAFE_PATH)
+        d = self.t / "failgit"
+        d.mkdir()
+        script = d / "git"
+        script.write_text(
+            "#!/bin/bash\n"
+            'for a in "$@"; do\n'
+            '  if [ "$a" = "--get-regexp" ]; then echo "fatal: simulated config failure" >&2; exit 128; fi\n'
+            "done\n"
+            'exec "{}" "$@"\n'.format(real),
+            encoding="utf-8",
+        )
+        script.chmod(0o755)
+        return str(d) + ":" + str(self.fake_bin) + ":" + SAFE_PATH
+
+    def test_list_json_shape_and_repos_under_root(self):
+        # 같은 공용 git 폴더는 한 번만 — w1 을 --repo 로 줘도 alpha 는 하나
+        data = self.list_json("--repo", str(self.w1))
+        self.assertEqual(set(data), {"root", "sources", "repos"})
+        self.assertEqual(data["root"], {"path": str(self.root), "state": "ok", "reason": None})
+        self.assertEqual(set(data["sources"]), {"hc", "processes"})
+        self.assertEqual(sorted(r["path"] for r in data["repos"]), [str(self.alpha), str(self.beta)])
+        alpha = self.repo_of(data, self.alpha)
+        self.assertIsNone(alpha["error"])
+        self.assertEqual(set(alpha), {"path", "error", "worktrees", "orphan_owner_keys", "orphan_owner_keys_reason"})
+        self.assertIsNone(alpha["orphan_owner_keys_reason"])
+        paths = [wt["path"] for wt in alpha["worktrees"]]
+        self.assertEqual(sorted(paths), sorted(str(p) for p in (self.alpha, self.w1, self.w2, self.w3)))
+        for wt in alpha["worktrees"]:
+            self.assertEqual(set(wt), WORKTREE_FIELDS)
+            self.assertRegex(wt["head"], r"^[0-9a-f]{40}$")
+            self.assertEqual(wt["main"], wt["path"] == str(self.alpha))
+        self.assertEqual(self.wt_of(data, self.w1)["branch"], "feature/one")
+        self.assertIsNone(self.wt_of(data, self.w2)["branch"])
+        self.assertEqual(len(self.repo_of(data, self.beta)["worktrees"]), 1)
+        # 사용법 오류만 rc 2
+        rc, _, _ = self.cli("list", "--bogus")
+        self.assertEqual(rc, 2)
+
+    def test_nested_only_inside_linked_worktree(self):
+        data = self.list_json()
+        self.assertIsNone(self.wt_of(data, self.alpha)["nested_in"])
+        self.assertIsNone(self.wt_of(data, self.w1)["nested_in"])  # 메인 아래는 중첩이 아니다
+        self.assertIsNone(self.wt_of(data, self.w2)["nested_in"])
+        self.assertEqual(self.wt_of(data, self.w3)["nested_in"], str(self.w1))
+
+    def test_locked_prunable_from_porcelain(self):
+        self.g("-C", str(self.alpha), "worktree", "lock", str(self.w3))
+        w4 = self.add_wt(self.alpha, self.t / "wts" / "w4", "--detach")
+        self.assertEqual(self.cli("own", "--worktree", str(w4), "--purpose", "gone-test")[0], 0)
+        shutil.rmtree(str(w4))
+        data = self.list_json()
+        self.assertEqual(self.wt_of(data, self.w2)["locked"], "busy")
+        self.assertEqual(self.wt_of(data, self.w3)["locked"], "")
+        self.assertIsNone(self.wt_of(data, self.w1)["locked"])
+        gone = self.wt_of(data, w4)
+        self.assertTrue(gone["prunable"])
+        self.assertFalse(self.wt_of(data, self.w1)["prunable"])
+        # 폴더가 없어도 관리 폴더의 gitdir 로 주인 칸이 이어진다
+        self.assertEqual(gone["owner"]["state"], "known")
+        self.assertEqual(gone["owner"]["purpose"], "gone-test")
+        self.assertEqual(self.repo_of(data, self.alpha)["orphan_owner_keys"], [])
+        # 폴더가 없는 worktree 의 안 커밋한 변경은 「알 수 없음」 이지 거짓이 아니다
+        self.assertIsNone(gone["dirty"]["value"])
+        self.assertTrue(gone["dirty"]["reason"])
+
+    def test_owner_none_vs_unknown(self):
+        self.assertEqual(self.cli("own", "--worktree", str(self.w2), "--session", "s-2", "--epic", "r/e1")[0], 0)
+        data = self.list_json()
+        none = self.wt_of(data, self.w1)["owner"]
+        self.assertEqual(none["state"], "none")
+        self.assertIsNone(none["session"])
+        known = self.wt_of(data, self.w2)["owner"]
+        self.assertEqual(known["state"], "known")
+        self.assertEqual((known["session"], known["epic"], known["purpose"]), ("s-2", "r/e1", None))
+        self.assertRegex(known["created"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        # 주인 키를 읽는 git 이 실패하면 「없음」 이 아니라 알 수 없음 + 사유
+        data = self.list_json(env_extra={"PATH": self.fake_git_failing_owner_read()})
+        for path in (self.w1, self.w2):
+            owner = self.wt_of(data, path)["owner"]
+            self.assertEqual(owner["state"], "unknown")
+            self.assertIn("simulated config failure", owner["reason"])
+        alpha = self.repo_of(data, self.alpha)
+        self.assertIsNone(alpha["orphan_owner_keys"])
+        self.assertIn("simulated config failure", alpha["orphan_owner_keys_reason"])
+
+    @NO_ROOT_LISTING
+    def test_unreadable_repo_config_is_repo_error_not_empty(self):
+        # .git/config 를 못 읽으면 git 이 porcelain 부터 못 낸다 — 레포 단위 오류, 빈 목록이 아니다
+        config = self.alpha / ".git" / "config"
+        os.chmod(str(config), 0)
+        self.addCleanup(os.chmod, str(config), 0o644)
+        data = self.list_json()
+        alpha = self.repo_of(data, self.alpha)
+        self.assertTrue(alpha["error"].startswith("알 수 없음 — "), alpha["error"])
+        self.assertIsNone(alpha["worktrees"])
+        self.assertIsNone(self.repo_of(data, self.beta)["error"])
+
+    def test_owner_stale_when_created_before_admin_dir(self):
+        self.assertEqual(self.cli("own", "--worktree", str(self.w1), "--purpose", "old")[0], 0)
+        commondir = self.alpha / ".git" / "worktrees" / "w1" / "commondir"
+        later = time.time() + 10
+        os.utime(str(commondir), (later, later))
+        owner = self.wt_of(self.list_json(), self.w1)["owner"]
+        self.assertEqual(owner["state"], "stale")
+        self.assertEqual(owner["purpose"], "old")
+
+    def test_orphan_owner_keys(self):
+        w5 = self.add_wt(self.alpha, self.t / "wts" / "w5", "--detach")
+        self.assertEqual(self.cli("own", "--worktree", str(w5), "--purpose", "qg-base")[0], 0)
+        self.g("-C", str(self.alpha), "worktree", "remove", "--force", str(w5))
+        data = self.list_json()
+        orphans = self.repo_of(data, self.alpha)["orphan_owner_keys"]
+        self.assertEqual(len(orphans), 1)
+        self.assertEqual(orphans[0]["name"], "w5")
+        self.assertEqual(orphans[0]["purpose"], "qg-base")
+        self.assertIsNone(orphans[0]["session"])
+        self.assertTrue(orphans[0]["created"])
+        self.assertEqual(self.repo_of(data, self.beta)["orphan_owner_keys"], [])
+
+    def set_origin_head(self, repo):
+        sha = self.g("-C", str(repo), "rev-parse", "HEAD").strip()
+        self.g("-C", str(repo), "update-ref", "refs/remotes/origin/trunk", sha)
+        self.g("-C", str(repo), "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+
+    def test_dirty_and_merged(self):
+        self.set_origin_head(self.alpha)
+        w6 = self.add_wt(self.alpha, self.t / "wts" / "w6", "-b", "feature/new")
+        (w6 / "new.txt").write_text("n", encoding="utf-8")
+        self.g("-C", str(w6), "add", "new.txt")
+        self.g("-C", str(w6), "commit", "-q", "-m", "new")
+        data = self.list_json()
+        self.assertEqual(self.wt_of(data, self.w2)["dirty"], {"value": False, "reason": None})
+        self.assertEqual(self.wt_of(data, self.w3)["dirty"], {"value": True, "reason": None})
+        self.assertEqual(self.wt_of(data, w6)["dirty"], {"value": False, "reason": None})
+        self.assertEqual(self.wt_of(data, self.w1)["merged"], {"value": True, "reason": None})
+        self.assertEqual(self.wt_of(data, w6)["merged"], {"value": False, "reason": None})
+        detached = self.wt_of(data, self.w2)["merged"]
+        self.assertIsNone(detached["value"])
+        self.assertTrue(detached["reason"])
+
+    def test_merged_unknown_without_origin_head(self):
+        merged = self.wt_of(self.list_json(), self.w1)["merged"]
+        self.assertIsNone(merged["value"])
+        self.assertTrue(merged["reason"].startswith("알 수 없음 — "), merged["reason"])
+
+    def write_hc_ls(self, terminals):
+        self.fake_ls.write_text(json.dumps({"hidden_finished": 0, "terminals": terminals}), encoding="utf-8")
+
+    def test_sessions_from_fake_hc(self):
+        (self.w1 / "sub").mkdir()
+        self.write_hc_ls([
+            {"address": "t49", "agent": "claude-code", "cwd": str(self.w1 / "sub"), "state": "live",
+             "status": "idle", "turn": 1, "where": "x / 1"},
+            {"address": "t50", "agent": "claude-code", "cwd": str(self.w2), "state": "finished",
+             "status": "done", "turn": 2, "where": "x / 2"},
+        ])
+        data = self.list_json()
+        self.assertEqual(data["sources"]["hc"], {"state": "ok", "reason": None})
+        w1 = self.wt_of(data, self.w1)["sessions"]
+        self.assertEqual(w1["state"], "seen")
+        self.assertEqual(w1["seen"], [{"source": "hc", "id": "t49"}])
+        # 가장 깊은 worktree 하나에만 붙는다 — w1 을 담는 메인에는 붙지 않는다
+        self.assertNotIn({"source": "hc", "id": "t49"}, self.wt_of(data, self.alpha)["sessions"]["seen"])
+        # 끝난(finished) 세션은 세지 않는다
+        self.assertEqual(data["sources"]["processes"]["state"], "ok", data["sources"])
+        w2 = self.wt_of(data, self.w2)["sessions"]
+        self.assertEqual((w2["state"], w2["seen"]), ("none_visible", []))
+
+    def test_sessions_from_process(self):
+        pbin = self.t / "pbin"
+        pbin.mkdir()
+        (pbin / "claude").symlink_to("/bin/sleep")
+        proc = subprocess.Popen([str(pbin / "claude"), "60"], cwd=str(self.w2))
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        data = self.list_json()
+        self.assertEqual(data["sources"]["processes"], {"state": "ok", "reason": None})
+        w2 = self.wt_of(data, self.w2)["sessions"]
+        self.assertEqual(w2["state"], "seen")
+        self.assertIn({"source": "process", "id": str(proc.pid)}, w2["seen"])
+
+    def test_sessions_unknown_without_hc_and_lsof(self):
+        data = self.list_json(env_extra={"PATH": "/usr/bin:/bin"})
+        for name in ("hc", "processes"):
+            self.assertEqual(data["sources"][name]["state"], "unknown")
+            self.assertTrue(data["sources"][name]["reason"])
+        for repo in data["repos"]:
+            for wt in repo["worktrees"]:
+                self.assertEqual(wt["sessions"]["state"], "unknown")
+                self.assertEqual(wt["sessions"]["seen"], [])
+                self.assertTrue(wt["sessions"]["reason"])
+
+    def test_root_missing_lists_current_repo_and_says_so(self):
+        self._git(self.gitconfig, "config", "--global", "--unset", "devbrew.workspaceRoot")
+        data = self.list_json(cwd=self.w1 / ".")
+        self.assertEqual(data["root"]["state"], "none")
+        self.assertIsNone(data["root"]["path"])
+        self.assertTrue(data["root"]["reason"])
+        self.assertEqual([r["path"] for r in data["repos"]], [str(self.alpha)])
+        # --repo 로 준 것은 더해지고, 레포가 아닌 경로는 빈 자리가 아니라 오류로 나온다
+        missing = self.t / "no-such-repo"
+        data = self.list_json("--repo", str(self.beta), "--repo", str(missing), cwd=self.t)
+        self.assertEqual(sorted(r["path"] for r in data["repos"]), sorted([str(self.beta), str(missing)]))
+        bad = self.repo_of(data, missing)
+        self.assertTrue(bad["error"].startswith("알 수 없음 — "), bad["error"])
+        self.assertIsNone(bad["worktrees"])
+
+    @NO_ROOT_LISTING
+    def test_unreadable_root_dir_is_error_not_empty(self):
+        os.chmod(str(self.root), 0)
+        self.addCleanup(os.chmod, str(self.root), 0o755)
+        data = self.list_json()
+        self.assertEqual(data["root"]["state"], "unknown")
+        self.assertEqual(data["root"]["path"], str(self.root))
+        self.assertTrue(data["root"]["reason"].startswith("알 수 없음 — "), data["root"]["reason"])
+
+    def test_path_with_space_and_korean(self):
+        odd = self.add_wt(self.alpha, self.t / "한글 폴더" / "w x", "-b", "feature/한글")
+        self.assertEqual(self.cli("own", "--worktree", str(odd), "--purpose", "공백 있는 쓰임")[0], 0)
+        other = self.make_repo(self.t / "다른 레포 공간")
+        data = self.list_json("--repo", str(other))
+        wt = self.wt_of(data, odd)
+        self.assertEqual(wt["branch"], "feature/한글")
+        self.assertEqual(wt["owner"]["purpose"], "공백 있는 쓰임")
+        self.assertIsNone(self.repo_of(data, other)["error"])
+
+    def test_text_and_json_from_same_data(self):
+        env = {"PATH": "/usr/bin:/bin"}
+        data = self.list_json(env_extra=env)
+        rc, text, err = self.cli("list", env_extra=env)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(text, load_module().render_text(data) + "\n")
+        for repo in data["repos"]:
+            for wt in repo["worktrees"]:
+                self.assertIn(wt["path"], text)
+        self.assertIn(self.wt_of(data, self.w1)["merged"]["reason"], text)
+        self.assertIn(data["sources"]["hc"]["reason"], text)
+
+    def test_brief_skips_slow_cells_as_unknown(self):
+        # --brief: 세션 · 안 커밋한 변경 · 머지됨을 읽지 않는다 — 비우지 않고 「알 수 없음」 으로 낸다
+        self.set_origin_head(self.alpha)
+        self.assertEqual(self.cli("own", "--worktree", str(self.w2), "--purpose", "p")[0], 0)
+        data = self.list_json("--brief")
+        for name in ("hc", "processes"):
+            self.assertEqual(data["sources"][name]["state"], "unknown")
+        w2 = self.wt_of(data, self.w2)
+        self.assertEqual(w2["sessions"]["state"], "unknown")
+        for cell in ("dirty", "merged"):
+            self.assertIsNone(w2[cell]["value"])
+            self.assertTrue(w2[cell]["reason"].startswith("알 수 없음 — "), w2[cell]["reason"])
+        # 자리 · 주인 칸은 그대로 읽는다
+        self.assertEqual(w2["locked"], "busy")
+        self.assertEqual(w2["owner"]["state"], "known")
+        self.assertEqual(self.wt_of(data, self.w3)["nested_in"], str(self.w1))
+        # 양의 짝: --brief 없이는 같은 칸이 값이다
+        full = self.wt_of(self.list_json(), self.w2)
+        self.assertEqual(full["dirty"]["value"], False)
+        self.assertEqual(full["sessions"]["state"], "none_visible")
+
+    def snapshot(self, folder):
+        seen = []
+        for dirpath, dirnames, filenames in os.walk(str(folder)):
+            for name in sorted(dirnames + filenames):
+                full = os.path.join(dirpath, name)
+                st = os.lstat(full)
+                seen.append((os.path.relpath(full, str(folder)), st.st_mtime_ns, st.st_size))
+        return sorted(seen)
+
+    def test_list_writes_nothing(self):
+        self.assertEqual(self.cli("own", "--worktree", str(self.w1), "--purpose", "p")[0], 0)
+        self.set_origin_head(self.alpha)
+        time.sleep(1.1)  # 같은 초 안의 쓰기도 mtime 이 갈리게
+        folders = (self.root, self.t / "wts", self.home)
+        before = [self.snapshot(f) for f in folders] + [os.stat(str(self.gitconfig)).st_mtime_ns]
+        # 이 Mac 의 python 은 표준 모듈 .pyc 를 HOME/Library/Caches 에 쓴다 — 해석기 몫이라 끈다
+        quiet = {"PYTHONDONTWRITEBYTECODE": "1"}
+        self.list_json(env_extra=quiet)
+        self.assertEqual(self.cli("list", env_extra=quiet)[0], 0)
+        after = [self.snapshot(f) for f in folders] + [os.stat(str(self.gitconfig)).st_mtime_ns]
+        self.assertEqual(before, after)
 
 
 if __name__ == "__main__":
