@@ -15,7 +15,10 @@ sys.path.insert(0, HERE)
 
 from test_suite_timing import RepoMixin, NODE  # noqa: E402
 
-LEFT = "FAILED %s: 임시 파일을 남겼다 — %s\n"
+# FAILED 줄은 대상마다 늘 같은 글이다 — 남긴 이름(무작위 꼬리)은 stderr 의 DETAIL 줄에 둔다. 스위트 대조가
+# FAILED 줄을 글자로 견주므로, 이름이 그 줄에 있으면 base 와 브랜치의 같은 누수가 「새 실패」 로 잡힌다.
+FAILED_LEFT = "FAILED %s: 임시 파일을 남겼다\n"
+DETAIL = "run-all: %s 이 남긴 것 %s\n"
 
 KEEP_PY = (
     "import tempfile\nimport unittest\n\n"
@@ -58,44 +61,49 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
 
     def test_sh_leftover_fails(self):
         repo = self.make_repo({"shared/tests/test_left.sh": 'touch "$TMPDIR/left"\n'})
-        rc, out, _ = self.run_all(repo)
-        self.assertEqual((rc, out), (1, LEFT % ("shared/tests/test_left.sh", "1개: left")))
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out), (1, FAILED_LEFT % "shared/tests/test_left.sh"))
+        self.assertIn(DETAIL % ("shared/tests/test_left.sh", "1개: left"), err)
 
     def test_clean_targets_pass(self):
         repo = self.make_repo({
             "shared/tests/test_clean.sh": 'd="$(mktemp -d "$TMPDIR/x.XXXXXX")" || exit 1; rm -rf "$d"\n',
             "plugins/p/tests/test_u.py": CLEAN_PY,
         })
-        rc, out, _ = self.run_all(repo)
+        rc, out, err = self.run_all(repo)
         self.assertEqual((rc, out), (0, ""))
 
     def test_py_dir_leftover_fails(self):
         repo = self.make_repo({"plugins/p/tests/test_u.py": KEEP_PY})
-        rc, out, _ = self.run_all(repo)
+        rc, out, err = self.run_all(repo)
         self.assertEqual(rc, 1)
-        self.assertTrue(out.startswith("FAILED plugins/p/tests: 임시 파일을 남겼다 — 1개: keep-"), out)
-        self.assertEqual(out.count("\n"), 1, out)
+        self.assertEqual(out, FAILED_LEFT % "plugins/p/tests")
+        self.assertIn(DETAIL[:-1] % ("plugins/p/tests", "1개: keep-"), err)
 
     @unittest.skipUnless(NODE, "node 가 없다")
     def test_node_leftover_fails(self):
         repo = self.make_repo({"plugins/p/tests/n.test.mjs": NODE_LEFT})
-        rc, out, _ = self.run_all(repo)
-        self.assertEqual((rc, out), (1, LEFT % ("plugins/p/tests/n.test.mjs", "1개: n-left")))
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out), (1, FAILED_LEFT % "plugins/p/tests/n.test.mjs"))
+        self.assertIn(DETAIL % ("plugins/p/tests/n.test.mjs", "1개: n-left"), err)
 
     def test_each_target_gets_own_empty_tmpdir(self):
         body = ('[ -z "$(ls -A "$TMPDIR")" ] || { echo "  ✗ dirty"; exit 1; }\n'
                 '[ "$TMPDIR" != "%s" ] || { echo "  ✗ outer"; exit 1; }\n'
                 'touch "$TMPDIR/a"\n') % self.tmp
         repo = self.make_repo({"shared/tests/test_a.sh": body, "shared/tests/test_b.sh": body})
-        rc, out, _ = self.run_all(repo)
-        self.assertEqual((rc, out), (1, LEFT % ("shared/tests/test_a.sh", "1개: a")
-                                     + LEFT % ("shared/tests/test_b.sh", "1개: a")))
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out), (1, FAILED_LEFT % "shared/tests/test_a.sh"
+                                     + FAILED_LEFT % "shared/tests/test_b.sh"))
+        self.assertIn(DETAIL % ("shared/tests/test_a.sh", "1개: a"), err)
+        self.assertIn(DETAIL % ("shared/tests/test_b.sh", "1개: a"), err)
 
     def test_failure_and_leftover_both_reported(self):
         repo = self.make_repo({"shared/tests/test_z.sh": 'touch "$TMPDIR/z"; echo "  ✗ broke"; exit 1\n'})
-        rc, out, _ = self.run_all(repo)
+        rc, out, err = self.run_all(repo)
         self.assertEqual((rc, out), (1, "FAILED shared/tests/test_z.sh: broke\n"
-                                     + LEFT % ("shared/tests/test_z.sh", "1개: z")))
+                                     + FAILED_LEFT % "shared/tests/test_z.sh"))
+        self.assertIn(DETAIL % ("shared/tests/test_z.sh", "1개: z"), err)
 
     def test_target_tmpdir_ends_with_slash(self):
         """macOS 기본 TMPDIR 처럼 끝이 / 다 — `"${TMPDIR:-/tmp}/x"` 가 // 를 만드는 조건을 스위트에서도 본다."""
@@ -105,10 +113,19 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
         rc, out, _ = self.run_all(repo, {"TMPDIR": self.tmp + "/"})
         self.assertEqual((rc, out), (0, ""))
 
+    def test_failed_line_same_across_random_names(self):
+        """같은 누수를 두 번 돌리면 FAILED 줄이 글자까지 같다 — 무작위 이름은 FAILED 줄 밖에 있다."""
+        repo = self.make_repo({"shared/tests/test_r.sh":
+                               'mktemp "${TMPDIR:-/tmp}/r.XXXXXX" >/dev/null\n'})
+        runs = [self.run_all(repo) for _ in range(2)]
+        self.assertEqual([r[1] for r in runs], [FAILED_LEFT % "shared/tests/test_r.sh"] * 2)
+        details = [[l for l in r[2].splitlines() if " 이 남긴 것 " in l] for r in runs]
+        self.assertNotEqual(details[0], details[1], "전제: 남긴 이름은 실행마다 다르다(stderr 에 보인다)")
+
     def test_pythondontwritebytecode_exported(self):
         repo = self.make_repo({"shared/tests/test_pyc.sh":
                                '[ "${PYTHONDONTWRITEBYTECODE:-}" = 1 ] || { echo "  ✗ pyc"; exit 1; }\n'})
-        rc, out, _ = self.run_all(repo)
+        rc, out, err = self.run_all(repo)
         self.assertEqual((rc, out), (0, ""))
 
     def test_target_tmpdirs_removed(self):
@@ -117,26 +134,30 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
             "shared/tests/test_clean.sh": "true\n",
             "plugins/p/tests/test_u.py": KEEP_PY,
         })
-        rc, out, _ = self.run_all(repo)
+        rc, out, err = self.run_all(repo)
         self.assertEqual(rc, 1)
-        self.assertIn(LEFT % ("shared/tests/test_left.sh", "2개: d · g"), out)
+        self.assertIn(FAILED_LEFT % "shared/tests/test_left.sh", out)
+        self.assertIn(DETAIL % ("shared/tests/test_left.sh", "2개: d · g"), err)
         self.assertEqual(self.outer_target_dirs(), [])
 
     def test_leftover_names_capped_at_three(self):
         repo = self.make_repo({"shared/tests/test_m.sh": 'touch "$TMPDIR/a" "$TMPDIR/b" "$TMPDIR/c" "$TMPDIR/d"\n'})
-        rc, out, _ = self.run_all(repo)
-        self.assertEqual((rc, out), (1, LEFT % ("shared/tests/test_m.sh", "4개: a · b · c")))
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out), (1, FAILED_LEFT % "shared/tests/test_m.sh"))
+        self.assertIn(DETAIL % ("shared/tests/test_m.sh", "4개: a · b · c"), err)
 
     def test_leftover_name_with_newline_stays_one_line(self):
         repo = self.make_repo({"shared/tests/test_nl.sh": 'touch "$TMPDIR/$(printf \'a\\nb\')"\n'})
-        rc, out, _ = self.run_all(repo)
-        self.assertEqual((rc, out), (1, LEFT % ("shared/tests/test_nl.sh", "1개: a?b")))
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out), (1, FAILED_LEFT % "shared/tests/test_nl.sh"))
+        self.assertIn(DETAIL % ("shared/tests/test_nl.sh", "1개: a?b"), err)
 
     def test_readonly_leftover_still_removed(self):
         repo = self.make_repo({"shared/tests/test_ro.sh":
                                'mkdir "$TMPDIR/ro"; touch "$TMPDIR/ro/f"; chmod 500 "$TMPDIR/ro"\n'})
-        rc, out, _ = self.run_all(repo)
-        self.assertEqual((rc, out), (1, LEFT % ("shared/tests/test_ro.sh", "1개: ro")))
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out), (1, FAILED_LEFT % "shared/tests/test_ro.sh"))
+        self.assertIn(DETAIL % ("shared/tests/test_ro.sh", "1개: ro"), err)
         self.assertEqual(self.outer_target_dirs(), [])
 
 

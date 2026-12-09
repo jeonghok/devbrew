@@ -4,7 +4,9 @@
 # 실패 표시 줄 없이 rc≠0 인 파일 · 디렉토리는 `FAILED <대상>: rc <n>(실패 표시 줄 없음)`.
 # 로드맵 frontmatter test_command 가 이것을 부른다(spec-distill merge_check). 스위트 둘을 같은 시각에 돌리지 않는다.
 # SUITE_TIMING_FILE=<절대 경로> 가 있으면 시작 · 대상마다 · 끝에 걸린 시간과 다른 스위트 수 줄을 덧붙인다(없으면 아무것도 쓰지 않는다).
-# 대상마다 빈 폴더를 TMPDIR 로 준다 — 끝나고 비지 않았으면 `FAILED <대상>: 임시 파일을 남겼다 — <n>개: <이름>` 을 내고 지운다(#392).
+# 대상마다 빈 폴더를 TMPDIR 로 준다 — 끝나고 비지 않았으면 `FAILED <대상>: 임시 파일을 남겼다` 를 내고(stderr 에
+# `run-all: <대상> 이 남긴 것 <n>개: <이름>`) 지운다(#392). 이름(무작위 꼬리)을 FAILED 줄에 두지 않는다 — 스위트 대조가
+# FAILED 줄을 글자로 견주므로 base 와 브랜치의 같은 누수가 「새 실패」 로 잡힌다. stdout 은 끝에 정렬되므로 둘째 줄을 둘 수 없다.
 # PYTHONDONTWRITEBYTECODE=1 을 준다 — 임시 사본의 .pyc 가 python 캐시 폴더에 남지 않게 한다.
 # SUITE_ONLY_FAILED_FILE=<절대 경로> 가 있으면 그 목록(`<대상>: <이름>` 줄)의 대상만 돈다 — 목록을 읽지 못하면 알리고 전부 돈다. 두 변수는 테스트에게 물려주지 않는다.
 set -u
@@ -47,7 +49,7 @@ tmp_open() {
   if [ -n "$TD" ]; then TT="$TD/"; else TT="${TMPDIR:-/tmp}"; fi
 }
 
-# tmp_close <대상> — TD 에 남은 것을 한 줄로 알리고 지운다. 이름은 앞 3개, 이스케이프 불가 글자는 ? 다.
+# tmp_close <대상> — TD 에 남은 것을 알리고 지운다. 이름은 앞 3개, 이스케이프 불가 글자는 ? 다.
 tmp_close() {
   local n names
   if [ -z "$TD" ]; then
@@ -57,7 +59,8 @@ tmp_close() {
   n="$(ls -Aq -- "$TD" | wc -l | tr -d ' ')"
   if [ "$n" -gt 0 ]; then
     names="$(ls -Aq -- "$TD" | head -n 3 | awk 'NR>1{printf " · "}{printf "%s", $0}')"
-    echo "FAILED $1: 임시 파일을 남겼다 — ${n}개: ${names}"
+    echo "FAILED $1: 임시 파일을 남겼다"
+    echo "run-all: $1 이 남긴 것 ${n}개: ${names}" >&2
   fi
   chmod -R u+rwx -- "$TD" 2>/dev/null
   rm -rf -- "$TD"
