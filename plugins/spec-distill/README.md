@@ -326,7 +326,7 @@ state_branch: 켬
 | `effort_standard` | 표준 등급의 추론 강도 | `high` | 오류 |
 | `model_light` | 가벼운 등급의 모델 | `haiku` | 오류 |
 | `effort_light` | 가벼운 등급의 추론 강도 | `high` | 오류 |
-| `codex_profile` | codex 에 `-p` 로 넘길 codex 프로필 이름 — 영문 글자 · 숫자 · `-` · `_` 로 64자까지 | 없음(codex 자기 설정) | 오류 |
+| `codex_profile` | codex 에 `-p` 로 넘길 codex 프로필 이름 — 영문 글자 · 숫자 · `-` · `_` 로 64자까지이고 첫 글자는 영문 글자 · 숫자 | 없음(codex 자기 설정) | 오류 |
 
 옛 키 `interview_dir` 가 있으면 그 값을 읽고 한 줄로 알린다 — 그 폴더는 옛 기록을 읽는 옛 의도 폴더로도 쓴다.
 
