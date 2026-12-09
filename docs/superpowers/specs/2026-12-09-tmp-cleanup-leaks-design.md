@@ -89,7 +89,8 @@ next_phase: superpowers:writing-plans
 
 - `run_codex_reviewer.sh` · `run_artifact_codex_reviewer.sh` 의 EXIT trap 이 degrade 기록 **뒤에** 작업 폴더를 지운다.
   - 본보기는 형제 스크립트 `shared/docreview/scripts/run_docreview_codex_reviewer.sh:92` 의 `trap 'rm -rf "$SCRATCH"; _degrade_if_empty …' EXIT` 이다. 다만 순서는 degrade 먼저, 지우기 나중이다 — degrade 가 작업 폴더의 파일을 읽을 수 있기 때문이다(빌더가 확인).
-  - qg 두 스크립트는 trap 을 `SCRATCH` 를 만들기 **전에** 건다. 그래서 trap 은 `SCRATCH` 가 비었거나 안 정해졌을 때 아무것도 지우지 않아야 한다(`set -u` 에서 죽지 않게 `${SCRATCH:-}` 꼴).
+  - qg 두 스크립트는 degrade 만 하는 trap 을 `SCRATCH` 를 만들기 **전에** 건다. 지우기를 담은 trap 은 가드된 대입이 성공한 **뒤에** 다시 건다.
+    - 앞에서 거는 꼴(`${SCRATCH:-}` 가드)은 호출한 쪽 환경의 `SCRATCH` 를 만들기 전 종료가 지운다 — 최종 리뷰가 재현했고, 기존 락 `shared/tests/test_codex_runner_scratch_trap_order.sh` 의 축 A 가 이 순서를 지킨다(2026-12-09 정정).
 - 이름 꼴을 `mktemp -d "${TMPDIR:-/tmp}/qg-codex-rev.XXXXXX"` · `…/qg-art-codex.XXXXXX` 로 바꾼다 — macOS `-t` 가 `XXXXXX` 를 글자 그대로 남기는 문제. 같은 꼴은 `publish-comment.sh:55` 에 이미 있다.
 - 디버그용으로 남기는 스위치는 두지 않는다(내 판단 — 형제 docreview 스크립트에도 없고, 필요하면 codex 출력은 degrade 사유와 stderr 로 보인다).
 

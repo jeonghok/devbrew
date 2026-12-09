@@ -145,8 +145,7 @@ else
 fi
 # 인자를 넘긴다 — 정본은 호출자의 전역 `$OUTPUT_PATH` 를 읽지 않는다. 인자 없이 부르면
 # 정본의 `-n` 가드가 rc=3 을 내고 **아무것도 쓰지 않는다**(degrade 소실).
-# 작업 폴더(프롬프트 · codex 출력)는 degrade 기록 **뒤에** 지운다 — 만들기 전에 끝나면 비어 있어 건너뛴다(#392).
-trap '_degrade_if_empty "$OUTPUT_PATH" aborted_before_completion; [ -n "${SCRATCH:-}" ] && rm -rf "$SCRATCH"' EXIT
+trap '_degrade_if_empty "$OUTPUT_PATH" aborted_before_completion' EXIT
 
 # 잘못된 넷째 인자 — 산출물은 이미 비웠으므로 지난 라운드 YAML 이 이번 판정으로 읽히지 않게
 # 실패를 적고 loud 하게 끝낸다.
@@ -169,6 +168,9 @@ SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/qg-codex-rev.XXXXXX")" || {
   echo '{"codex_failed": true, "reason": "scratch_dir_uncreatable"}' > "$OUTPUT_PATH"
   exit 0
 }
+# 작업 폴더(프롬프트 · codex 출력)는 degrade 기록 **뒤에** 지운다(#392). 지우기를 담은 trap 은 대입이 성공한
+# **뒤에** 다시 건다 — 앞에서 걸면 호출한 쪽 환경의 SCRATCH 를 만들기 전 종료가 지운다.
+trap '_degrade_if_empty "$OUTPUT_PATH" aborted_before_completion; rm -rf "$SCRATCH"' EXIT
 PROMPT_FILE="$SCRATCH/prompt.md"
 STDOUT_FILE="$SCRATCH/codex.jsonl"
 STDERR_FILE="$SCRATCH/codex.stderr"

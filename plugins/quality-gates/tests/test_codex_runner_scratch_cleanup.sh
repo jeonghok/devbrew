@@ -82,6 +82,17 @@ EOF
   TMPDIR="$T" PATH="$tmp/bin-ok:$PATH" bash "$QG/scripts/$r" "${eargs[@]}" >/dev/null 2>"$tmp/early-$r.err"; erc=$?
   assert_eq "$erc" "0" "${r} 만들기 전 종료: 종료 코드는 지금과 같다(0)"
   assert_file_absent "$tmp/early-$r.err" 'unbound variable' "${r} 만들기 전 종료: trap 이 빈 작업 폴더 변수로 죽지 않는다"
+
+  # 5) 호출한 쪽 환경의 SCRATCH 는 이 러너의 것이 아니다 — 만들기 전에 끝나도 그 폴더를 지우지 않는다
+  V="$tmp/victim-$r"; mkdir -p "$V"; : > "$V/keep"
+  assert_eq "$([ -f "$V/keep" ] && echo yes)" "yes" "${r} 물려받은 SCRATCH 전제: 지킬 폴더가 돌기 전에 있다"
+  TMPDIR="$T" SCRATCH="$V" PATH="$tmp/bin-ok:$PATH" bash "$QG/scripts/$r" "${eargs[@]}" >/dev/null 2>&1
+  assert_eq "$([ -f "$V/keep" ] && echo yes || echo no)" "yes" "${r} 물려받은 SCRATCH: 만들기 전에 끝나도 호출한 쪽의 폴더는 남는다"
+
+  # 6) 작업 폴더를 만들지 못하는 경로 — TMPDIR 이 없는 폴더다
+  TMPDIR="$tmp/no-such-tmp" PATH="$tmp/bin-ok:$PATH" bash "$QG/scripts/$r" "${args[@]}" >/dev/null 2>&1; erc=$?
+  assert_eq "$erc" "0" "${r} 작업 폴더 생성 실패: 종료 코드는 0 이다(fail-open)"
+  assert_file_grep "$tmp/$r.out.yaml" 'scratch(_dir)?_uncreatable' "${r} 작업 폴더 생성 실패: 산출물에 사유가 적힌다"
 done
 
 finish
