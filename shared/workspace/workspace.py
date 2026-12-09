@@ -174,23 +174,30 @@ def cmd_set_root(args: argparse.Namespace) -> int:
     return OK
 
 
-def _dir_exists(on: Optional[str], path: str) -> Tuple[int, bool, str]:
-    """(rc, 있는가, 사유). 없음과 «알 수 없음» 을 가른다 — 읽을 수 없는 자리는 없음이 아니다."""
+PATH_NONE, PATH_DIR, PATH_OTHER = "none", "dir", "other"
+
+
+def _path_kind(on: Optional[str], path: str) -> Tuple[int, str, str]:
+    """(rc, 없음 · 폴더 · 폴더 아닌 것, 사유). 없음과 «알 수 없음» 을 가른다 — 읽을 수 없는 자리는 없음이 아니다."""
     if on is None:
         try:
             st = os.stat(path)
         except FileNotFoundError:
-            return OK, False, ""
+            return OK, PATH_NONE, ""
         except OSError as e:
-            return FAILED, False, str(e)
-        return OK, stat.S_ISDIR(st.st_mode), ""
-    # 서버: `test -d` 의 1 은 «없음». 그 밖의 비영은 확인 실패.
-    rc, _, err = hc_exec(on, ["test", "-d", path])
-    if rc == 0:
-        return OK, True, ""
-    if rc == 1 and not err.strip():
-        return OK, False, ""
-    return FAILED, False, err.strip() or "rc {}".format(rc)
+            return FAILED, PATH_NONE, str(e)
+        return OK, PATH_DIR if stat.S_ISDIR(st.st_mode) else PATH_OTHER, ""
+    # 서버: `test -e` · `test -d` 의 1 은 «아니다». 그 밖의 비영은 확인 실패.
+    kind = PATH_NONE
+    for flag, yes in (("-e", PATH_OTHER), ("-d", PATH_DIR)):
+        rc, _, err = hc_exec(on, ["test", flag, path])
+        if rc == 0:
+            kind = yes
+            continue
+        if rc == 1 and not err.strip():
+            return OK, kind, ""
+        return FAILED, PATH_NONE, err.strip() or "rc {}".format(rc)
+    return OK, kind, ""
 
 
 def _git_c_locale(on: Optional[str], args: List[str]) -> Tuple[int, str, str]:
@@ -235,11 +242,14 @@ def cmd_repo_path(args: argparse.Namespace) -> int:
         print("{}: {}".format("뿌리 기록 없음" if rc == NONE else "뿌리를 읽지 못했다", why), file=sys.stderr)
         return rc
     path = root.rstrip("/") + "/" + name
-    rc, exists, why = _dir_exists(on, path)
+    rc, kind, why = _path_kind(on, path)
     if rc != OK:
         print("폴더를 확인하지 못했다: {}".format(why), file=sys.stderr)
         return rc
-    if exists and args.origin is not None:
+    if kind == PATH_OTHER:
+        print("{} 에 폴더가 아닌 것이 있다 — 건드리지 않았다.".format(path), file=sys.stderr)
+        return REFUSED
+    if kind == PATH_DIR and args.origin is not None:
         rc, current, why = _origin_of(on, path)
         if rc == FAILED:
             print("origin 을 읽지 못했다: {}".format(why), file=sys.stderr)
@@ -321,6 +331,7 @@ def own(
 
     session 이 None 이면 `CLAUDE_CODE_SESSION_ID` 를 쓰고, 빈 값인 칸은 적지 않는다.
     쓰기 전에 그 절을 통째로 지워, 다시 쓰인 관리 이름이 옛 주인의 칸을 물려받지 않게 한다.
+    칸을 쓰다 실패하면 그 절을 다시 지워 반쪽 기록을 남기지 않는다(그 지우기도 실패하면 사유에 함께 적는다).
     """
     rc, _, name, why = _locate(worktree)
     if rc != OK:
@@ -339,7 +350,11 @@ def own(
             continue
         rc, err = _config_write(prefix, ["{}.{}.{}".format(OWNER_SECTION, name, field), value])
         if rc != 0:
-            return FAILED, _one_line(err) or "rc {}".format(rc)
+            why = _one_line(err) or "rc {}".format(rc)
+            undo_rc, undo_why = _remove_section(prefix, name)
+            if undo_rc != OK:
+                why += " — 반쪽 기록도 지우지 못했다: " + undo_why
+            return FAILED, why
     return OK, name
 
 
@@ -392,8 +407,8 @@ def _nearest_existing(path: str) -> str:
     return d
 
 
-def _admin_dirs(common: str) -> Tuple[Optional[List[str]], Dict[str, str], str]:
-    """(관리 이름들, {worktree 실경로: 관리 이름}, 사유).
+def _admin_dirs(common: str) -> Tuple[Optional[List[str]], Dict[str, str], Dict[str, str], str]:
+    """(관리 이름들, {worktree 실경로: 관리 이름}, {gitdir 을 못 읽은 관리 이름: 사유}, 사유).
 
     `<common>/worktrees/<이름>/gitdir` 의 폴더가 그 worktree 의 경로다 — worktree 폴더가 지워져도
     (prune 전) 이어진다. 관리 폴더 목록을 읽지 못하면 이름들이 None.
@@ -402,11 +417,12 @@ def _admin_dirs(common: str) -> Tuple[Optional[List[str]], Dict[str, str], str]:
     try:
         entries = sorted(os.listdir(admin_root))
     except FileNotFoundError:
-        return [], {}, ""
+        return [], {}, {}, ""
     except OSError as e:
-        return None, {}, str(e)
+        return None, {}, {}, str(e)
     names = []  # type: List[str]
     by_path = {}  # type: Dict[str, str]
+    unread = {}  # type: Dict[str, str]
     for name in entries:
         if not os.path.isdir(os.path.join(admin_root, name)):
             continue
@@ -414,17 +430,14 @@ def _admin_dirs(common: str) -> Tuple[Optional[List[str]], Dict[str, str], str]:
         try:
             with open(os.path.join(admin_root, name, "gitdir"), encoding="utf-8") as f:
                 gitdir = f.read().strip()
-        except OSError:
+        except (OSError, ValueError) as e:
+            # UTF-8 아닌 gitdir 은 UnicodeDecodeError(ValueError) — 목록 전체를 멈추지 않고 그 이름의 사유로 남긴다
+            unread[name] = str(e)
             continue
         # worktree.useRelativePaths 면 관리 폴더 기준 상대경로가 적힌다 — 지금 폴더 기준으로 풀면 안 된다
         gitdir = os.path.join(admin_root, name, gitdir)
         by_path.setdefault(os.path.realpath(os.path.dirname(gitdir)), name)
-    return names, by_path, ""
-
-
-def _registered_name(common: str, path: str) -> Optional[str]:
-    """폴더는 없어도 git 에 아직 등록된(prune 전) worktree 의 관리 이름."""
-    return _admin_dirs(common)[1].get(os.path.realpath(path))
+    return names, by_path, unread, ""
 
 
 def _is_candidate(name: str, base: str) -> bool:
@@ -440,44 +453,74 @@ def _drop(common: str, name: str) -> Tuple[int, str]:
     return (OK, name) if rc == OK else (FAILED, why)
 
 
-def disown(worktree: str, repo: Optional[str] = None) -> Tuple[int, str]:
-    """worktree 의 주인 기록을 지운다. (rc, 지운 관리 이름 · 없으면 빈 글 · 실패면 사유).
+def valid_admin_name(name: str) -> bool:
+    """git 관리 이름의 꼴인가 — 폴더 한 마디(`/` 없음 · `.` · `..` 아님)이고 공백 · 제어 문자가 없다."""
+    if not name or name in (".", "..") or "/" in name:
+        return False
+    return not any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in name)
 
+
+def disown_name(name: str, repo: str) -> Tuple[int, str]:
+    """관리 이름 name 의 주인 기록을 짐작 없이 지운다. (rc, 그 이름 · 실패면 사유).
+
+    worktree 를 스스로 지우는 쪽이 지우기 전에 잡아 둔 이름을 준다. 틀린 꼴의 이름은 rc 2,
+    레포를 찾지 못하면 rc 4. 지울 기록이 없어도 rc 0.
+    """
+    if not valid_admin_name(name):
+        return USAGE, "관리 이름의 꼴이 아니다: {!r}".format(name)
+    rc, common, why = _repo_common(os.path.abspath(os.path.expanduser(repo)))
+    if rc != OK:
+        return FAILED, "{} 의 레포를 찾지 못했다: {}".format(repo, why)
+    return _drop(common, name)
+
+
+def disown(worktree: str, repo: Optional[str] = None) -> Tuple[int, str]:
+    """worktree 의 주인 기록을 지운다.
+
+    돌려주는 값은 (rc, 찾은 관리 이름 — 그 기록이 있었는지와 상관없다 · 지울 이름을 못 찾았으면 빈 글 ·
+    실패면 사유).
     경로가 링크된 worktree 의 맨 위면 관리 이름으로 지운다. 레포 안의 다른 폴더(메인 체크아웃 ·
     worktree 의 안쪽 폴더)면 우리 기록이 아니므로 아무것도 지우지 않고 rc 0.
     이미 지워졌으면 레포를 repo 에서, 없으면 경로 자신(남은 가장 가까운 조상)에서만 찾는다 —
     지금 폴더(cwd)는 보지 않는다. 레포를 찾지 못하면 «없음» 이 아니라 rc 4.
     그 레포에서 아직 등록된(prune 전) 경로면 그 관리 이름으로, 아니면 관리 폴더가 없는 키 가운데
     이름이 basename 이거나 그 뒤에 숫자만 붙은 것을 지운다 — 후보가 둘 이상이면 아무것도
-    지우지 않고 rc 4. 지울 키가 없으면 rc 0.
+    지우지 않고 rc 4. 지울 키가 없으면 rc 0. 관리 폴더 목록을 읽지 못하면 짐작하지 않고 rc 4.
+    스스로 지우는 쪽은 지우기 전에 관리 이름을 잡아 disown_name 으로 지운다 — 이 짐작은 그 이름이 없을 때만 쓴다.
     """
     path = os.path.abspath(os.path.expanduser(worktree))
+    common = None  # type: Optional[str]
+    refused = False   # 레포 안의 폴더지만 링크된 worktree 의 맨 위가 아니다(메인 체크아웃 · 안쪽 폴더)
     if os.path.isdir(path):
-        rc, common, name, why = _locate(path)
+        rc, located, name, why = _locate(path)
         if rc == OK:
-            return _drop(common, name)
+            return _drop(located, name)
         if rc == REFUSED:
-            # .git 파일만 사라진 채 등록이 남은 자리는 그 관리 이름으로 지운다
-            name = _registered_name(common, path)
-            return _drop(common, name) if name is not None else (OK, "")
-        if rc == FAILED or repo is None:
+            common, refused = located, True
+        elif rc == FAILED or repo is None:
             return FAILED, "{} 의 레포를 확인하지 못했다: {}".format(path, why)
-    if repo is not None:
-        rc, common, why = _repo_common(os.path.abspath(os.path.expanduser(repo)))
-    else:
-        rc, common, why = _repo_common(_nearest_existing(path))
-    if rc != OK:
-        return FAILED, "{} 가 어느 레포의 worktree 였는지 찾지 못했다(--repo 로 알려 줄 수 있다): {}".format(path, why)
-    name = _registered_name(common, path)
+    if common is None:
+        if repo is not None:
+            rc, common, why = _repo_common(os.path.abspath(os.path.expanduser(repo)))
+        else:
+            rc, common, why = _repo_common(_nearest_existing(path))
+        if rc != OK:
+            return FAILED, "{} 가 어느 레포의 worktree 였는지 찾지 못했다(--repo 로 알려 줄 수 있다): {}".format(path, why)
+    admin_names, by_path, _, admin_why = _admin_dirs(common)
+    if admin_names is None:
+        return FAILED, "관리 폴더 목록을 읽지 못해 지우지 않았다: {}".format(admin_why)
+    # 아직 등록된(prune 전) 경로 — .git 파일만 사라진 자리도 여기서 그 관리 이름으로 찾는다
+    name = by_path.get(os.path.realpath(path))
     if name is not None:
         return _drop(common, name)
+    if refused:
+        return OK, ""
     rc, names, why = _owner_names(common)
     if rc != OK:
         return FAILED, why
     base = os.path.basename(path.rstrip("/"))
-    candidates = [
-        n for n in names if _is_candidate(n, base) and not os.path.isdir(os.path.join(common, "worktrees", n))
-    ]
+    live = set(admin_names)
+    candidates = [n for n in names if _is_candidate(n, base) and n not in live]
     if not candidates:
         return OK, ""
     if len(candidates) > 1:
@@ -497,7 +540,13 @@ def cmd_own(args: argparse.Namespace) -> int:
 
 
 def cmd_disown(args: argparse.Namespace) -> int:
-    rc, msg = disown(args.worktree, args.repo)
+    if args.name is not None:
+        if args.repo is None:
+            print("--name 에는 --repo 를 함께 줘야 한다 — 지금 폴더로 레포를 짐작하지 않는다", file=sys.stderr)
+            return USAGE
+        rc, msg = disown_name(args.name, args.repo)
+    else:
+        rc, msg = disown(args.worktree, args.repo)
     if rc == OK:
         if msg:
             print("{}.{}".format(OWNER_SECTION, msg))
@@ -708,7 +757,8 @@ def _filter_overrides(path: str) -> Tuple[Optional[List[Tuple[str, str]]], str]:
 
 
 ENV_CONFIG_PROBE_KEY = "devbrew.envconfigprobe"
-_env_config_ok = None  # type: Optional[bool]
+ENV_CONFIG_DEAF = "이 git 이 GIT_CONFIG_COUNT 설정을 받지 않아 필터를 끄지 못했다"
+_env_config_ok = None  # type: Optional[Tuple[bool, str]]
 
 
 def _config_env(pairs: List[Tuple[str, str]]) -> dict:
@@ -731,21 +781,31 @@ def _config_env(pairs: List[Tuple[str, str]]) -> dict:
     return env
 
 
-def _env_config_honored() -> bool:
-    """이 git 이 환경변수 설정을 받는가 — 한 번 재고 기억한다."""
+def _env_config_honored() -> Tuple[bool, str]:
+    """(이 git 이 환경변수 설정을 받는가, 아니면 사유) — 한 번 재고 기억한다.
+
+    탐침이 실패하면(rc ≠ 0) 그 사유를 싣는다. 받지 않는다고 적는 것은 탐침이 돌았는데 값이 다를 때
+    (키가 없다는 말 없는 rc 1 포함)뿐이다.
+    """
     global _env_config_ok
     if _env_config_ok is None:
         if shutil.which("git") is None:
-            return False
+            return False, "git 없음"
         # 값은 잴 때마다 새로 뽑고, 레포 밖(`/`)에서 잰다 — 지금 레포의 로컬 설정이 같은 키 · 값을 심어
         # 환경변수를 못 받는 git 을 받는 것처럼 보이게 할 수 없다
         value = secrets.token_hex(8)
-        rc, out, _ = _run(
+        rc, out, err = _run(
             ["git", "config", "--get", ENV_CONFIG_PROBE_KEY],
             cwd="/",
             env=_config_env([(ENV_CONFIG_PROBE_KEY, value)]),
         )
-        _env_config_ok = rc == 0 and out.rstrip("\n") == value
+        if rc == 0 and out.rstrip("\n") == value:
+            _env_config_ok = (True, "")
+        elif rc == 0 or (rc == 1 and not err.strip()):
+            _env_config_ok = (False, ENV_CONFIG_DEAF)
+        else:
+            detail = _one_line(err) or "rc {}".format(rc)
+            _env_config_ok = (False, "git 이 환경변수 설정을 받는지 재지 못해 필터를 끄지 못했다: " + detail)
     return _env_config_ok
 
 
@@ -771,9 +831,11 @@ def _dirty_cell(wt: dict) -> dict:
     overrides, why = _filter_overrides(wt["path"])
     if overrides is None:
         return {"value": None, "reason": _unknown(why)}
-    if overrides and not _env_config_honored():
-        # -c 로 물러서지 않는다 — 이름에 «=» 가 든 드라이버가 덮이지 않고 돌 수 있다
-        return {"value": None, "reason": _unknown("이 git 이 GIT_CONFIG_COUNT 설정을 받지 않아 필터를 끄지 못했다")}
+    if overrides:
+        honored, why = _env_config_honored()
+        if not honored:
+            # -c 로 물러서지 않는다 — 이름에 «=» 가 든 드라이버가 덮이지 않고 돌 수 있다
+            return {"value": None, "reason": _unknown(why)}
     env = _config_env(overrides)
     # --no-optional-locks: 색인을 고쳐 쓰지 않게 — 목록은 아무것도 쓰지 않는다. 고정 키라 -c 로 둔다
     base = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", wt["path"]]
@@ -805,12 +867,19 @@ def _empty_owner(state: str, reason: Optional[str] = None) -> dict:
 
 
 def _owner_cell(
-    common: str, name: Optional[str], records: Optional[Dict[str, Dict[str, str]]], records_why: str
+    common: str,
+    name: Optional[str],
+    records: Optional[Dict[str, Dict[str, str]]],
+    records_why: str,
+    unread_why: str = "",
 ) -> dict:
     if records is None:
         return _empty_owner("unknown", _unknown(records_why))
     if name is None:
-        return _empty_owner("unknown", _unknown("관리 폴더를 찾지 못했다"))
+        why = "관리 폴더를 찾지 못했다"
+        if unread_why:
+            why += " — gitdir 을 읽지 못한 관리 폴더: " + unread_why
+        return _empty_owner("unknown", _unknown(why))
     record = records.get(name)
     if not record:
         return _empty_owner("none")
@@ -848,7 +917,9 @@ def _collect_repo(start: str, common: str, brief: bool = False) -> dict:
         return _repo_error(start, "git worktree list 가 아무것도 내지 않았다")
     rc, records, records_why = _owner_records(common)
     owners = records if rc == OK else None  # type: Optional[Dict[str, Dict[str, str]]]
-    admin_names, by_path, admin_why = _admin_dirs(common)
+    admin_names, by_path, unread, admin_why = _admin_dirs(common)
+    # gitdir 을 못 읽은 관리 폴더는 어느 worktree 것인지 모른다 — 짝을 못 찾은 칸에 그 사유를 싣는다
+    unread_why = "; ".join("{}: {}".format(n, _one_line(w)) for n, w in sorted(unread.items()))
     default_ref, default_why = (None, BRIEF_SKIPPED) if brief else _default_ref(common)
     worktrees = []
     for i, item in enumerate(items):
@@ -858,7 +929,9 @@ def _collect_repo(start: str, common: str, brief: bool = False) -> dict:
         elif admin_names is None:
             owner = _empty_owner("unknown", _unknown("관리 폴더 목록을 읽지 못했다: " + admin_why))
         else:
-            owner = _owner_cell(common, by_path.get(os.path.realpath(item["path"])), owners, records_why)
+            owner = _owner_cell(
+                common, by_path.get(os.path.realpath(item["path"])), owners, records_why, unread_why
+            )
         worktrees.append({
             "path": item["path"],
             "main": main,
@@ -1065,6 +1138,13 @@ def server_name(value: str) -> str:
     return value
 
 
+def admin_name_arg(value: str) -> str:
+    """`disown --name` 값. 관리 이름의 꼴이 아니면 사용법 오류(rc 2)."""
+    if not valid_admin_name(value):
+        raise argparse.ArgumentTypeError("관리 이름의 꼴이 아니다: {!r}".format(value))
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="workspace.py", description="devbrew 작업 자리 약속")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -1092,8 +1172,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_own)
 
     p = sub.add_parser("disown", help="worktree 의 주인 기록을 지운다")
-    p.add_argument("--worktree", required=True, help="worktree 경로(지워졌어도 된다)")
-    p.add_argument("--repo", default=None, help="지워진 worktree 의 레포(경로로 찾지 못할 때)")
+    which = p.add_mutually_exclusive_group(required=True)
+    which.add_argument("--worktree", default=None, help="worktree 경로(지워졌어도 된다)")
+    which.add_argument("--name", type=admin_name_arg, default=None,
+                       help="지우기 전에 잡아 둔 관리 이름 — 짐작 없이 그 기록만 지운다(--repo 가 필요하다)")
+    p.add_argument("--repo", default=None, help="레포(지워진 worktree 를 경로로 찾지 못할 때 · --name 일 때)")
     p.set_defaults(func=cmd_disown)
 
     p = sub.add_parser("list", help="레포 × worktree × 상태 × 주인 목록")
@@ -1106,7 +1189,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except Exception as e:  # noqa: BLE001 — 예상 못 한 오류가 「기록 없음」(1)으로 읽히지 않게
+        print("예상 못 한 오류로 멈췄다: {}: {}".format(type(e).__name__, _one_line(str(e)) or "-"), file=sys.stderr)
+        return FAILED
 
 
 if __name__ == "__main__":

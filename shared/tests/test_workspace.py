@@ -3,6 +3,7 @@
 모든 시험은 격리된 HOME · 전역 git 설정 안에서 돈다. 진짜 ~/.gitconfig 는 건드리지 않으며,
 클래스가 끝날 때 그 파일의 mtime · 크기가 그대로인지 스스로 확인한다.
 """
+import io
 import json
 import os
 import shutil
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import time
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest import mock
 
@@ -319,6 +321,25 @@ class RepoPathTests(IsolatedGit):
         self.assertEqual(out.strip(), str(root / "devbrew"))
         self.assertFalse((root / "devbrew").exists())
 
+    def test_repo_path_file_in_the_slot_is_refused(self):
+        # 그 자리에 폴더가 아닌 것(파일)이 있으면 받아 올 자리가 아니다 — 이 기계 · 서버 모두
+        root = self.t / "ws"
+        root.mkdir()
+        (root / "devbrew").write_text("not a folder", encoding="utf-8")
+        self.git_global("devbrew.workspaceRoot", str(root))
+        self.server_set("devbrew.workspaceRoot", str(root))
+        for extra in ((), ("--origin", "https://example.com/u.git"), ("--on", "box")):
+            rc, out, err = self.cli("repo-path", "devbrew", *extra)
+            self.assertEqual(rc, 3, extra)
+            self.assertEqual(out.strip(), "", extra)
+            self.assertTrue(err.strip(), extra)
+            self.assertEqual((root / "devbrew").read_text(encoding="utf-8"), "not a folder")
+        # 양의 짝: 파일을 치우면 경로를 낸다
+        (root / "devbrew").unlink()
+        for extra in ((), ("--on", "box")):
+            rc, out, _ = self.cli("repo-path", "devbrew", *extra)
+            self.assertEqual((rc, out.strip()), (0, str(root / "devbrew")), extra)
+
     def test_repo_path_plain_folder_inside_outer_repo_does_not_inherit_origin(self):
         outer = self.t / "outer"
         self.make_repo(outer, "https://example.com/x.git")
@@ -611,6 +632,96 @@ class OwnTests(IsolatedGit):
         # 다시 하는 시도가 있었다 — 한 번에 끝나지 않는다
         self.assertGreater(elapsed, 0.3)
         self.assertEqual(self.owner_keys(), {})
+
+    def failing_git_path(self, word):
+        """인자에 word 가 든 git 호출만 사유를 내고 실패하는 git 을 앞세운 PATH."""
+        real = shutil.which("git", path=SAFE_PATH)
+        d = self.t / "failgit"
+        d.mkdir(exist_ok=True)
+        script = d / "git"
+        script.write_text(
+            "#!/bin/bash\n"
+            'for a in "$@"; do\n'
+            '  if [ "$a" = "{}" ]; then echo "fatal: simulated write failure" >&2; exit 128; fi\n'
+            "done\n"
+            'exec "{}" "$@"\n'.format(word, real),
+            encoding="utf-8",
+        )
+        script.chmod(0o755)
+        return str(d) + ":" + str(self.fake_bin) + ":" + SAFE_PATH
+
+    def test_own_write_failure_leaves_no_half_record(self):
+        # 칸을 쓰다 중간에 실패하면 앞서 쓴 칸까지 지우고 rc 4 — 반쪽 기록이 남지 않는다
+        w1 = self.add_wt(self.t / "w1")
+        path = self.failing_git_path("devbrew.worktree.w1.created")
+        rc, out, err = self.cli("own", "--worktree", str(w1), "--session", "s", "--purpose", "p",
+                                env_extra={"PATH": path})
+        self.assertEqual(rc, 4)
+        self.assertEqual(out.strip(), "")
+        self.assertIn("simulated write failure", err)
+        self.assertEqual(self.owner_keys(), {})
+        # 양의 짝: 같은 worktree 에 진짜 git 이면 모든 칸이 적힌다
+        self.assertEqual(self.cli("own", "--worktree", str(w1), "--session", "s", "--purpose", "p")[0], 0)
+        self.assertEqual(
+            set(self.owner_keys()),
+            {"devbrew.worktree.w1." + f for f in ("session", "purpose", "created")},
+        )
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root 는 권한 막힘을 안 받는다")
+    def test_disown_unreadable_admin_dirs_is_rc4_and_keeps_live_keys(self):
+        # 관리 폴더 목록을 못 읽으면 basename 찾기로 넘어가지 않는다 — 살아 있는 같은 이름의 기록을 지우지 않는다
+        live = self.add_wt(self.t / "a" / "w1")
+        self.assertEqual(self.cli("own", "--worktree", str(live), "--purpose", "keep")[0], 0)
+        admin = self.repo / ".git" / "worktrees"
+        os.chmod(str(admin), 0)
+        self.addCleanup(os.chmod, str(admin), 0o755)
+        rc, out, err = self.cli("disown", "--worktree", str(self.t / "gone" / "w1"), "--repo", str(self.repo))
+        os.chmod(str(admin), 0o755)
+        self.assertEqual(rc, 4)
+        self.assertEqual(out.strip(), "")
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertEqual(self.owner_keys().get("devbrew.worktree.w1.purpose"), "keep")
+        # 양의 짝: 읽히면 같은 부름이 rc 0 이고 살아 있는 기록은 그대로다
+        rc, _, err = self.cli("disown", "--worktree", str(self.t / "gone" / "w1"), "--repo", str(self.repo))
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.owner_keys().get("devbrew.worktree.w1.purpose"), "keep")
+
+    def test_disown_by_name_deletes_only_that_name(self):
+        # 지우기 전에 잡아 둔 관리 이름으로 지운다 — 숫자 꼬리 고아 키(w11)가 있어도 짐작하지 않는다
+        w1 = self.add_wt(self.t / "a" / "w1")
+        self.assertEqual(self.cli("own", "--worktree", str(w1), "--purpose", "p")[0], 0)
+        self.g("-C", str(self.repo), "config", "--local", "devbrew.worktree.w11.purpose", "orphan")
+        self.g("-C", str(self.repo), "worktree", "remove", "--force", str(w1))
+        # 짐작 갈래는 후보가 둘이라 지우지 못한다(대조)
+        rc, _, _ = self.cli("disown", "--worktree", str(w1), "--repo", str(self.repo))
+        self.assertEqual(rc, 4)
+        rc, out, err = self.cli("disown", "--name", "w1", "--repo", str(self.repo), cwd=self.home)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(out.strip(), "devbrew.worktree.w1")
+        self.assertEqual(self.owner_keys(), {"devbrew.worktree.w11.purpose": "orphan"})
+        # 레포를 못 찾으면 rc 4
+        rc, _, err = self.cli("disown", "--name", "w11", "--repo", str(self.t / "missing"))
+        self.assertEqual(rc, 4)
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertIn("devbrew.worktree.w11.purpose", self.owner_keys())
+
+    def test_disown_by_name_usage_errors(self):
+        self.g("-C", str(self.repo), "config", "--local", "devbrew.worktree.w1.purpose", "p")
+        before = self.owner_keys()
+        bad = (
+            ("--name", "w1", "--worktree", str(self.t / "w1"), "--repo", str(self.repo)),   # 둘 다
+            ("--name", "w1"),   # --repo 없음
+            ("--name", "", "--repo", str(self.repo)),
+            ("--name", "..", "--repo", str(self.repo)),
+            ("--name", "a/w1", "--repo", str(self.repo)),
+            ("--name", "w 1", "--repo", str(self.repo)),
+            ("--repo", str(self.repo)),   # 둘 다 없음
+        )
+        for args in bad:
+            rc, out, _ = self.cli("disown", *args)
+            self.assertEqual(rc, 2, args)
+            self.assertEqual(out.strip(), "", args)
+            self.assertEqual(self.owner_keys(), before, args)
 
     def test_disown_registered(self):
         w1 = self.add_wt(self.t / "w1")
@@ -1212,6 +1323,45 @@ class ListTests(IsolatedGit):
         self.assertEqual(
             sorted(os.listdir(str(canary))), sorted([label for label, _, _ in self.ARMED_DRIVERS] + ["fsmonitor"])
         )
+
+    def test_env_config_probe_failure_keeps_its_own_reason(self):
+        # 탐침이 다른 까닭으로 실패하면 그 사유를 싣는다 — 「받지 않는다」 로 접지 않는다
+        canary = self.t / "canary"
+        canary.mkdir()
+        repo = self.make_armed_repo(canary)
+        path = self.fake_git_failing("devbrew.envconfigprobe")
+        dirty = self.wt_of(self.list_json(env_extra={"PATH": path}), repo)["dirty"]
+        self.assertIsNone(dirty["value"])
+        self.assertTrue(dirty["reason"].startswith("알 수 없음 — "), dirty["reason"])
+        self.assertIn("simulated config failure", dirty["reason"])
+        self.assertEqual(sorted(os.listdir(str(canary))), [])
+
+    def test_non_utf8_gitdir_is_a_cell_reason_not_a_crash(self):
+        # 관리 폴더의 gitdir 이 UTF-8 이 아니어도 목록은 끝까지 나오고, 그 관리 이름이 사유에 실린다
+        (self.alpha / ".git" / "worktrees" / "w2" / "gitdir").write_bytes(b"/tmp/\xff\xfe/.git\n")
+        data = self.list_json()
+        alpha = self.repo_of(data, self.alpha)
+        self.assertIsNone(alpha["error"])
+        unknown = [wt["owner"]["reason"] for wt in alpha["worktrees"] if wt["owner"]["state"] == "unknown"]
+        self.assertTrue(unknown, alpha["worktrees"])
+        self.assertTrue(any("w2" in r for r in unknown), unknown)
+        # 양의 짝: 다른 worktree 의 주인 칸은 그대로 읽힌다
+        self.assertEqual(self.wt_of(data, self.w1)["owner"]["state"], "none")
+
+    def test_unexpected_error_is_rc4_with_one_line(self):
+        # 예상 못 한 오류는 「기록 없음」(1)이 아니라 실패(4) + 사유 한 줄
+        mod = load_module()
+        err = io.StringIO()
+        with mock.patch.object(mod, "collect", side_effect=RuntimeError("boom")), \
+                mock.patch.dict(os.environ, self.env(), clear=True), redirect_stderr(err):
+            rc = mod.main(["list"])
+        self.assertEqual(rc, 4)
+        self.assertEqual(len(err.getvalue().strip().splitlines()), 1, err.getvalue())
+        self.assertIn("boom", err.getvalue())
+        # 사용법 오류는 그대로 2
+        with self.assertRaises(SystemExit) as cm, redirect_stderr(io.StringIO()):
+            mod.main(["list", "--bogus"])
+        self.assertEqual(cm.exception.code, 2)
 
     def cli_git_in(self, cwd, path, *args):
         p = subprocess.run(
