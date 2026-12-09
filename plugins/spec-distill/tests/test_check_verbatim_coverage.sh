@@ -303,8 +303,8 @@ rm -f "$tmps"
 # 이 위양성은 red 로 드러났다 — 단방향 assert 였다면 조용히 통과했을 자리).
 MUTD="$(mktemp -d)" || exit 1
 tmpm="$MUTD/check_verbatim_coverage.py"
-# 첫 칸 검사(L4)가 쓰는 `raw_source.py` 와 그것이 쓰는 형제(`state_path` · `seed_review_log` · `docreview_advice` · `docreview_config`)도 옮긴다.
-for sib in section6 brief_body check_brief skepticism raw_source legacy_names state_path seed_review_log docreview_advice docreview_config; do
+# 첫 칸 검사(L4)가 쓰는 `raw_source.py` · `record_source.py` 와 그것이 쓰는 형제(`state_path` · `seed_review_log` · `docreview_advice` · `docreview_config`)도 옮긴다.
+for sib in section6 brief_body check_brief skepticism raw_source record_source legacy_names state_path seed_review_log docreview_advice docreview_config; do
   cp "$(dirname "$SCRIPT")/$sib.py" "$MUTD/"
 done
 MUT_PY="$(mktemp)" || exit 1
@@ -798,6 +798,101 @@ done
 A4="$(awk '/^4\. \*\*Coverage Ledger 직렬화/{f=1} f && /^5\. \*\*/{exit} f' "$FIN")"
 { grep -qF 'Step A.5 의 되묻기 갈래로 다시 돌 때는' <<<"$A4" && grep -qF '통째로 다시 쓴다 — 덧붙이지 않는다' <<<"$A4"; } \
   && ok "finishing Step A ④: 다시 돌 때는 state 에서 통째로 다시 쓴다" || no "finishing Step A ④ 에 「다시 돌 때는 … 통째로 다시 쓴다」 가 없다"
+
+# --- 의도 맞추기 기록 — 첫 칸(S1)을 기록 파일과 글자로 견준다 -------------------------------------
+# 상태 파일 머리의 `intent_record:` 가 기록을 가리키면 첫 칸의 본문은 `record_source.py place` 가 싣는 꼴과 같은 글자여야
+# 한다(손으로 옮긴 첫 칸을 막는다). 기록 경로는 작업 트리 루트 기준이라 임시 git 레포에 놓는다. 기록 글에는 사용자 블록 안의
+# `## ` 제목 같은 줄 · 긴 물결표 줄 · 짝 없는 백틱 · 「받은 답」 블록(`1 yes`)이 있다.
+R="$(mktemp -d)" || exit 1
+[[ -n "$R" && -d "$R" ]] || exit 1
+trap 'rm -rf "$VB" "$CL" "$R"' EXIT
+R="$(cd "$R" && pwd -P)" || exit 1
+git init -q "$R" || exit 1
+mkdir -p "$R/docs/i" || exit 1
+RB="$R/docs/i/b.md"; RST="$R/docs/i/b.state.md"; RA="$R/docs/i/b.audit.md"; REC="$R/docs/i/r-intent.md"
+cp "$FX/brief-verbatim-ok.audit.md" "$RA"
+python3 -I - "$R/docs/i" "$FX/brief-verbatim-ok.md" <<'PY' || exit 1
+import sys
+from pathlib import Path
+d, brief_fx = Path(sys.argv[1]), Path(sys.argv[2])
+rec = ("---\ntype: intent-record\n---\n\n## 원문\n~~~~~~\n## 6. 사용자 원문\n`열린 백틱\n~~~~~\n"
+       "의미 검색을 붙이려고 해.\n~~~~~~\n\n"
+       "## 문답\n\n### 라운드 1\n- Q1 물은 것: 관계는?\n"
+       "  - 추천: 합친다 · 근거: 모델 짐작 · 내줌: 커진다\n  - 답: [추천 수락]\n\n"
+       "받은 답:\n~~~\n1 yes\n~~~\n\n## 뒤 단계로 넘김\n- 벡터 DB 고르기\n\n"
+       "## 모델의 메모\n이 절은 모델이 쓴 것이고 사용자의 말이 아니다.\n- 확인 못 함: 문서 수\n")
+(d / "r-intent.md").write_text(rec, encoding="utf-8")
+state = ("---\ntype: context-state\nsession_id: 11111111-1111-1111-1111-111111111111\nphase: 1\nseed: 없음\n"
+         "intent_record: docs/i/r-intent.md\nuser_statements:\n- id: S2\n  source: chosen\n  round: 2\n"
+         '  text: "3 에이전트 + codex, 계약별 분리"\n---\n\nbody\n')
+(d / "b.state.md").write_text(state, encoding="utf-8")
+brief = brief_fx.read_text(encoding="utf-8")
+old = '- **S1** 🗣 최초 요청:\n  > "브리프에 리뷰를 붙이고 싶다"\n'
+if brief.count(old) != 1:
+    sys.exit("brief 픽스처의 S1 항목 꼴이 바뀌었다")
+# S1 과 S2 사이에 빈 줄을 둔다 — 첫 칸의 글은 끝의 빈 줄을 떼고 견준다(그 갈래를 지나게 한다)
+(d / "b.md").write_text(brief.replace(old, "- **S1** 🗣 최초 요청:\n\n"), encoding="utf-8")
+PY
+p_out="$(python3 "$REPO_ROOT/plugins/spec-distill/scripts/record_source.py" place --interview "$RB" 2>&1)"; p_rc=$?
+assert_eq "$p_rc|$p_out" "0|record-source: PLACED $RB" "기록(전제): record_source.py place 가 첫 칸을 싣는다"
+cp "$RB" "$R/placed.md"; cp "$RST" "$R/state.md"
+cv_run "$RB" "$RST" "$RA"
+assert_eq "$CV_RC" "0" "기록: 스크립트가 실은 첫 칸은 원문 완전성 검사를 지난다"
+grep -q '"first_cell": \[\]' <<<"$CV_OUT" && ok "기록: 첫 칸 위반 없음" || no "기록: 첫 칸 위반이 있다: $CV_OUT"
+# 한 글자를 바꾼다 — 「받은 답」 블록 안의 글자
+python3 - "$RB" <<'PY'
+import sys, pathlib
+p = pathlib.Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
+assert "    1 yes" in t
+p.write_text(t.replace("    1 yes", "    1 예", 1), encoding="utf-8")
+PY
+cv_run "$RB" "$RST" "$RA"
+assert_eq "$CV_RC" "1" "기록: 첫 칸의 글자가 기록과 다르면 막는다"
+grep -q '"first_cell": \["record_mismatch"\]' <<<"$CV_OUT" && ok "기록: 위반 이름이 record_mismatch" || no "기록: 위반 이름이 다르다: $CV_OUT"
+grep -qF '첫 칸 위반 — 첫 칸의 글자가 의도 맞추기 기록 파일과 다르다. 기록을 손으로 옮기지 않고 record_source.py place 로 다시 싣는다' <<<"$CV_OUT" \
+  && ok "기록: 위반 한 줄이 advisories 에 있다" || no "기록: 위반 한 줄이 없다: $CV_OUT"
+# 기록 칸이 없는 brief 는 지금과 같다(대조하지 않는다) — 글자가 바뀐 같은 brief 에서 상태 파일의 `intent_record:` 줄을 지운다
+assert_eq "$(grep -c '^intent_record:' "$RST")" "1" "기록 칸 없음(전제): 상태 파일에 intent_record 줄이 하나"
+grep -v '^intent_record:' "$R/state.md" > "$RST"
+cv_run "$RB" "$RST" "$RA"
+assert_eq "$CV_RC" "0" "기록 칸 없음: 대조하지 않아 종료 코드 0"
+grep -q '"first_cell": \[\]' <<<"$CV_OUT" && ok "기록 칸 없음: 첫 칸 위반 없음" || no "기록 칸 없음: 첫 칸 위반이 있다: $CV_OUT"
+cp "$R/state.md" "$RST"
+# 첫 칸 본문 어디를 바꿔도 막는다 — 앞 · 가운데 · 끝 줄의 글자, 줄 삭제 · 줄 추가 · 들여쓰기 꼴
+rec_mut() {  # rec_mut <이름> <옛 글> <새 글> — 실은 brief 에서 한 번 바꾼다(\n 을 줄바꿈으로 읽는다)
+  cp "$R/placed.md" "$RB"
+  python3 -I - "$RB" "$2" "$3" <<'PY' || { no "기록 변이 ${1}: 바꿀 글을 찾지 못했다"; return 1; }
+import json, sys
+p = sys.argv[1]
+old, rep = (json.loads('"' + a + '"') for a in sys.argv[2:4])
+t = open(p, encoding="utf-8").read()
+if t.count(old) != 1:
+    sys.exit("변형 대상이 %d번" % t.count(old))
+open(p, "w", encoding="utf-8").write(t.replace(old, rep))
+PY
+  cv_run "$RB" "$RST" "$RA"
+  { [[ "$CV_RC" == "1" ]] && grep -q '"first_cell": \["record_mismatch"\]' <<<"$CV_OUT"; } \
+    && ok "기록 변이(${1}): 종료 코드 1 · record_mismatch" || no "기록 변이(${1}): rc=$CV_RC $CV_OUT"
+}
+rec_mut 앞줄 '\n    type: intent-record\n' '\n    type: intent-records\n'
+rec_mut 제목줄 '\n    ## 6. 사용자 원문\n' '\n    ## 6. 사용자 원문 \n'
+rec_mut 끝줄 '\n    - 확인 못 함: 문서 수\n' '\n    - 확인 못 함: 문서 수.\n'
+rec_mut 줄삭제 '\n    - 벡터 DB 고르기\n' '\n'
+rec_mut 줄추가 '\n    - 확인 못 함: 문서 수\n' '\n    - 확인 못 함: 문서 수\n    덧붙인 줄\n'
+rec_mut 들여쓰기 '\n    의미 검색을 붙이려고 해.\n' '\n  의미 검색을 붙이려고 해.\n'
+# 기록을 읽지 못하면 위반이 아니라 검사 불가다 — 실은 뒤 기록이 사라짐 · 기록 자리가 링크로 바뀜
+cp "$R/placed.md" "$RB"
+mv "$REC" "$R/real-intent.md"
+cv_run "$RB" "$RST" "$RA"
+{ [[ "$CV_RC" == "3" ]] && grep -q '"first_cell": \[\]' <<<"$CV_OUT" && grep -qF '검사 불가 — 의도 맞추기 기록을 읽지 못해 첫 칸을 견주지 못했다(' <<<"$CV_OUT"; } \
+  && ok "기록 읽지 못함(사라짐): 종료 코드 3 · 검사 불가 · 첫 칸 위반 없음" || no "기록 읽지 못함(사라짐): rc=$CV_RC $CV_OUT"
+ln -s "$R/real-intent.md" "$REC"
+cv_run "$RB" "$RST" "$RA"
+{ [[ "$CV_RC" == "3" ]] && grep -q '"first_cell": \[\]' <<<"$CV_OUT" && grep -qF '검사 불가 — 의도 맞추기 기록을 읽지 못해 첫 칸을 견주지 못했다(' <<<"$CV_OUT"; } \
+  && ok "기록 읽지 못함(링크): 종료 코드 3 · 검사 불가 · 첫 칸 위반 없음" || no "기록 읽지 못함(링크): rc=$CV_RC $CV_OUT"
+rm -f "$REC"; mv "$R/real-intent.md" "$REC"
+cv_run "$RB" "$RST" "$RA"
+assert_eq "$CV_RC" "0" "기록 읽지 못함(양성 대조): 기록을 되돌리면 같은 brief 가 종료 코드 0"
 
 # --- usage -----------------------------------------------------------------
 python3 "$SCRIPT" >/dev/null 2>&1; rc=$?
