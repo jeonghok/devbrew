@@ -169,9 +169,10 @@
 - [ ] **Step 2: 세 문서를 고친다**
   - `conductor-dispatch.md` 5: 「하위는 자기 폴더만 쓰고 지운다」 를 뜻으로 바꾼다 — 하위는 자기 폴더만 쓴다 · 변이 사본 같은 일회용 사본은 결과를 적은 즉시 지운다 · 꼭대기 결과물은 두고 폴더는 머지 뒤 지휘자가 지운다. 하위가 띄우는 하위 agent 에게도 이 줄을 싣는다고 적는다.
   - `conducting-step-4.md`: 격리 하위 agent 가 돌아오면, 결과가 알려 준 worktree 경로(없으면 `## 살아 있는 agent` 의 worktree 칸)를 `ledger cleanup --roadmap <로드맵> --session <세션> --path <경로> --unlock` 으로 지운다(agent 가 돌아왔으므로 그 잠금을 풀어도 된다) · 경로가 둘 다 없으면 하니스가 이미 치운 것 · 다음 일꾼에게 넘길 실행 방식 작업 폴더가 있으면 백업한 뒤 지운다 · rc 1 이면 그 줄을 사용자에게 보이고 묻는다.
+  - `conducting-step-4.md` 의 세션 담당자 갈래(2026-12-10 추가 — 지휘의 기본 일꾼은 hc 세션이다): 세션 담당자는 에픽 worktree 에서 `--cwd` 로 돌고, 그 세션이 띄운 하위 agent 의 worktree 는 에픽 worktree 안에 중첩되며 잠금 주인은 그 세션 프로세스다. 거두기에서 세션을 닫은 **뒤에** 정리한다 — 닫으면 주인이 죽어 `--unlock` 없이 풀린다. 에픽 worktree 는 머지까지 쓰므로 여기서 지우지 않는다(걸음 6 이 중첩째 지운다).
   - `conducting-step-6.md`: 「머지된 에픽의 worktree 는 … 지운다」 바로 뒤에 「같은 자리에서 `ledger cleanup --roadmap <로드맵> --session <세션> --epic <에픽>` 으로 그 에픽의 일꾼 임시 폴더 · 남긴 대조 사본 · 리뷰 묶음을 지운다」. 결과를 사람에게 어떻게 보일지는 적지 않는다.
 - [ ] **Step 3: 문서 시험과 부재 확인을 돌린다** — Step 1 에서 찾은 시험들 + `git grep -n "자기 폴더만 쓰고 지운다" plugins/` 가 0건(AC12).
 - [ ] **Step 4: 판을 올리고 CHANGELOG 에 적는다** — `### Added`(`cleanup --epic`) · `### Changed`(worktree 정리의 잠금 · 중첩 · 안 올린 커밋, 대조 전 공간 확인, 지시서 셋). `shared/tests/test_changelog_integrity.sh` 를 돌린다.
 - [ ] **Step 5: 커밋한다** — `docs(spec-distill): 머지 뒤 · 일꾼이 돌아온 뒤 정리하는 때를 지시서에 적는다`
-- [ ] **Step 6: 끝에서 끝으로 걸어 본다** — 임시 레포에 로드맵 기계 상태를 만들고(`test_conductor_ledger.py` 의 `Repo` 받침과 같은 꼴), 에픽 하나에 tmp 폴더 · 대조 사본 · 잠긴 agent worktree(이 셸이 조상인 pid 로 잠금)를 두고, 걸음 4 의 `cleanup --path` → 걸음 6 의 `cleanup --epic` 을 차례로 불러 모두 사라지고 브랜치는 남는 것을 본다. 결과를 PR 본문에 싣는다.
+- [ ] **Step 6: 끝에서 끝으로 걸어 본다** — 임시 레포에 로드맵 기계 상태를 만들고(`test_conductor_ledger.py` 의 `Repo` 받침과 같은 꼴), 에픽 하나에 tmp 폴더 · 대조 사본 · 잠긴 agent worktree(실제 하니스 잠금 꼴 — 시각은 UTC — 살아 있는 pid 로 잠금)와, 세션 담당자 길 하나(에픽 worktree 안에 중첩된 agent worktree, 이미 끝난 pid 로 잠금)를 두고, 걸음 4 의 `cleanup --path` → 걸음 6 의 `cleanup --epic` 을 차례로 불러 모두 사라지고 브랜치는 남는 것을 본다. 결과를 PR 본문에 싣는다.
 - [ ] **Step 7: 전체 스위트(공유 스위트 잠금 아래 한 번) · qg** — PR 본문에 `Closes #393`, qg 판정, 끝에서 끝 결과.
