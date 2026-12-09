@@ -326,6 +326,20 @@ assert_eq "$rc" "0" "own 이 rc 4 여도 create-baseline rc 0"
 assert_eq "$out" "$(cd "$REPO" && pwd -P)/.claude/worktrees/qg-base-ownfail1" "own 이 rc 4 여도 표준 출력은 경로 한 줄이다"
 rm -rf "$REPO" "$SCR"
 
+echo "[owner_record_stale_copy_order]"
+# 같은 이름을 다시 만들면 앞 사본의 기록을 지운 뒤 새로 적는다 — 받은 인자를 적는 가짜 workspace.py 로 차례를 본다
+mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
+SCR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$SCR" ] && [ -d "$SCR" ] || exit 1
+cp "$WT" "$SCR/qg-worktree.sh"
+printf 'import sys\nwith open(sys.argv[0] + ".log", "a", encoding="utf-8") as f:\n    f.write(" ".join(sys.argv[1:]) + "\\n")\n' > "$SCR/workspace.py"
+(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "order1234" >/dev/null 2>&1)
+(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "order1234" >/dev/null 2>&1)
+assert_eq "$(wc -l < "$SCR/workspace.py.log" | tr -d ' ')" "3" "두 번 만들면 workspace.py 를 세 번 부른다(own · disown · own)"
+assert_eq "$(sed -n 1p "$SCR/workspace.py.log" | cut -d' ' -f1)" "own" "첫 실행은 own 만 부른다"
+assert_eq "$(sed -n 2p "$SCR/workspace.py.log" | cut -d' ' -f1)" "disown" "둘째 실행은 앞 사본의 기록을 먼저 지운다"
+assert_eq "$(sed -n 3p "$SCR/workspace.py.log" | cut -d' ' -f1)" "own" "그 뒤 새 사본의 기록을 적는다"
+rm -rf "$REPO" "$SCR"
+
 echo "[owner_record_link_slot]"
 # 링크 자리(앞 실행이 남긴 링크 · remove 가 받은 링크)는 사용자 worktree 를 가리킬 수 있다 — 그 주인 기록을 건드리지 않는다
 mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)

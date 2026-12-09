@@ -394,6 +394,18 @@ assert_eq "$(owner_keys | grep -c '^devbrew\.worktree\.base\.')" "0" "주인 기
 python3 -c 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import merge_check as m
 k = pathlib.Path(sys.argv[3]); m.drop_copy(pathlib.Path(sys.argv[2]), k, k.parent)' "$ROOT/plugins/spec-distill/scripts" "$W" "$kept" >/dev/null 2>&1
 assert_eq "$(owner_keys)" "" "주인 기록: drop_copy 로 지운 쪽은 키가 없다"
+# 9c — 주인 기록을 남기지 못해도(own 이 rc 4) 사본 둘은 만들어지고 경고만 한 줄씩 낸다(AC5)
+out="$(python3 -c 'import sys, pathlib; from unittest import mock; sys.path.insert(0, sys.argv[1]); import merge_check as m, workspace
+root, work = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+with mock.patch.object(workspace, "own", return_value=(4, "잠금")):
+    base, merged = m.make_copies(root, work, "feature/ut")[:2]
+print("copies", base.is_dir(), merged.is_dir())
+for d in (base, merged):
+    m.drop_copy(root, d, work)' "$ROOT/plugins/spec-distill/scripts" "$W" "$T/own-fails" 2>"$T/own-fails.err")"; rc=$?
+assert_eq "$rc" "0" "주인 기록 실패: 사본 만들기가 끝까지 간다"
+assert_contains "$out" "copies True True" "주인 기록 실패: 사본 둘이 만들어진다"
+assert_eq "$(grep -c '잠금' "$T/own-fails.err")" "2" "주인 기록 실패: 사본마다 경고 한 줄"
+assert_eq "$(wc -l < "$T/own-fails.err" | tr -d ' ')" "2" "주인 기록 실패: 경고 밖의 표준 오류는 없다"
 g remote set-head origin -d
 out="$(mc --branch feature/ut)"; rc=$?
 assert_eq "$rc" "3" "origin/HEAD 없음 → rc 3"

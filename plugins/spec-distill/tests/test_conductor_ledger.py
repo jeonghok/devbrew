@@ -485,6 +485,26 @@ class Resources(Repo):
         self.assertEqual(len(lines), 1, err.getvalue())
         self.assertIn("boom", lines[0], "그 한 줄에 실패 사유가 든다")
 
+    def test_cleanup_disown_rc4_or_missing_module_only_warns(self):   # AC5 — 예외 없는 실패 · import 실패
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        cases = (
+            ("wt-own3", "feature/a3", mock.patch.object(workspace, "disown", return_value=(4, "잠금")), "잠금"),
+            ("wt-own4", "feature/a4", mock.patch.dict(sys.modules, {"workspace": None}), "workspace"),
+        )
+        for name, branch, patch, why in cases:
+            p = self.add_wt(name, branch)
+            self._row(p)
+            err = io.StringIO()
+            with mock.patch.dict(os.environ, ENV), patch, redirect_stderr(err):
+                rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+            self.assertEqual(rc, 0, out)
+            self.assertFalse(p.exists(), name)
+            lines = err.getvalue().splitlines()
+            self.assertEqual(len(lines), 1, err.getvalue())
+            self.assertIn(why, lines[0], "그 한 줄에 실패 사유가 든다")
+        self.assertEqual(self._rows(), [], "자원 줄은 그대로 빠진다")
+
     def test_cleanup_disowns_removed_merge_copy(self):
         import workspace
         self.cli("claim", "--roadmap", RM, "--session", SID)
