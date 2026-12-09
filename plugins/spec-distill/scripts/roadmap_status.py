@@ -210,10 +210,11 @@ class Git:
         if rc == 0 and out.strip():
             return out.strip()
         if rc == 1:
-            src, sout = self.run("rev-parse", "--is-shallow-repository")
+            src, sout, serr = self.run_err("rev-parse", "--is-shallow-repository")
             if src == 0 and sout.strip() == "false":
                 return None
-            err = "얕은 클론이라 공통 조상을 찾지 못한 것인지 알 수 없다" if src == 0 else "얕은 클론인지 읽지 못했다"
+            why = next((line.strip() for line in serr.splitlines() if line.strip()), "(표준 오류 없음)")
+            err = "얕은 클론이라 공통 조상을 찾지 못한 것인지 알 수 없다" if src == 0 else "얕은 클론인지 읽지 못했다 — " + why
         self.fail("merge-base", rc, err)
         return None
 
