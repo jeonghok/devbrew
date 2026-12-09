@@ -51,6 +51,8 @@
 
 ### Task 2: Claude agent 잠금을 풀어도 되는지 가린다
 
+> 2026-12-10 정정(사용자 결정 — 설계 §2 「잠금」): 아래 판정표는 바뀌었다. 하니스가 잠금 시각을 UTC 로 적고 `ps` 는 지역 시각으로 내서, 시작 시각 비교가 살아 있는 주인을 죽은 것으로 읽었다. 이제 `agent_lock_owner` 는 꼴만 보고 pid 를 낸다(`\d{1,10}` · ASCII). `pid_alive(pid) -> bool` 은 `os.kill(pid, 0)` 으로 본다(없음 → False · 권한 거부 → True · 그 밖은 예외). `may_unlock(reason, alive, explicit=False)` 의 판정은 이렇다: 잠기지 않음 → 푼다 · 다른 꼴 → 안 푼다(`explicit` 이어도) · 주인 죽음 → 푼다 · 살아 있음 → `explicit` 일 때만 푼다 · `alive` 예외 → 안 푼다. `ps_lstart` · `ancestor_pids` · 시각 꼴 검사는 뺐다.
+
 **Files:**
 - Modify: `plugins/spec-distill/scripts/conductor_ledger.py:167-182` (`worktrees` 가 `locked` 줄을 읽는다) · 새 함수 둘
 - Test: `plugins/spec-distill/tests/test_conductor_ledger.py` — 새 클래스 `AgentLock`
@@ -78,6 +80,8 @@
 ---
 
 ### Task 3: `cleanup` 의 worktree 갈래가 잠금 · 중첩을 다룬다
+
+> 2026-12-10 정정: `cleanup --path` 에 `--unlock` 을 더한다 — 살아 있는 주인의 Claude agent 잠금을 지휘자가 풀라고 넘기는 인자다(걸음 4, agent 가 돌아온 뒤). 시험은 이렇게 바뀐다: 죽은 주인 → rc 0 · 살아 있는 주인 → `--unlock` 없이 rc 1, 있으면 rc 0 · `manual hold` → `--unlock` 이 있어도 rc 1 · 중첩은 그대로.
 
 **Files:**
 - Modify: `plugins/spec-distill/scripts/conductor_ledger.py:1011-1023` (`c_cleanup` 의 `else` 갈래)
@@ -164,7 +168,7 @@
 - [ ] **Step 1: 문서 시험을 먼저 찾는다** — `git grep -ln "conductor-dispatch.md\|conducting-step-4.md\|conducting-step-6.md" plugins/spec-distill/tests` 로 이 셋의 글자를 보는 시험을 찾고, 고칠 문장을 핀으로 박은 것이 있으면 그 시험을 새 문장에 맞춘다(지키던 뜻이 사라지지 않게).
 - [ ] **Step 2: 세 문서를 고친다**
   - `conductor-dispatch.md` 5: 「하위는 자기 폴더만 쓰고 지운다」 를 뜻으로 바꾼다 — 하위는 자기 폴더만 쓴다 · 변이 사본 같은 일회용 사본은 결과를 적은 즉시 지운다 · 꼭대기 결과물은 두고 폴더는 머지 뒤 지휘자가 지운다. 하위가 띄우는 하위 agent 에게도 이 줄을 싣는다고 적는다.
-  - `conducting-step-4.md`: 격리 하위 agent 가 돌아오면, 결과가 알려 준 worktree 경로(없으면 `## 살아 있는 agent` 의 worktree 칸)를 `ledger cleanup --roadmap <로드맵> --session <세션> --path <경로>` 로 지운다 · 경로가 둘 다 없으면 하니스가 이미 치운 것 · 다음 일꾼에게 넘길 실행 방식 작업 폴더가 있으면 백업한 뒤 지운다 · rc 1 이면 그 줄을 사용자에게 보이고 묻는다.
+  - `conducting-step-4.md`: 격리 하위 agent 가 돌아오면, 결과가 알려 준 worktree 경로(없으면 `## 살아 있는 agent` 의 worktree 칸)를 `ledger cleanup --roadmap <로드맵> --session <세션> --path <경로> --unlock` 으로 지운다(agent 가 돌아왔으므로 그 잠금을 풀어도 된다) · 경로가 둘 다 없으면 하니스가 이미 치운 것 · 다음 일꾼에게 넘길 실행 방식 작업 폴더가 있으면 백업한 뒤 지운다 · rc 1 이면 그 줄을 사용자에게 보이고 묻는다.
   - `conducting-step-6.md`: 「머지된 에픽의 worktree 는 … 지운다」 바로 뒤에 「같은 자리에서 `ledger cleanup --roadmap <로드맵> --session <세션> --epic <에픽>` 으로 그 에픽의 일꾼 임시 폴더 · 남긴 대조 사본 · 리뷰 묶음을 지운다」. 결과를 사람에게 어떻게 보일지는 적지 않는다.
 - [ ] **Step 3: 문서 시험과 부재 확인을 돌린다** — Step 1 에서 찾은 시험들 + `git grep -n "자기 폴더만 쓰고 지운다" plugins/` 가 0건(AC12).
 - [ ] **Step 4: 판을 올리고 CHANGELOG 에 적는다** — `### Added`(`cleanup --epic`) · `### Changed`(worktree 정리의 잠금 · 중첩 · 안 올린 커밋, 대조 전 공간 확인, 지시서 셋). `shared/tests/test_changelog_integrity.sh` 를 돌린다.
