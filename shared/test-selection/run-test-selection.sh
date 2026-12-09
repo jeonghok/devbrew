@@ -356,9 +356,18 @@ use_tree_pycache() {
   [[ -n "$gd" ]] || return 0
   export PYTHONPYCACHEPREFIX="$gd/qg-pycache"
 }
+# 준비 명령의 임시 자리(#392) — venv 를 만들 때 pip(ensurepip)가 TMPDIR 에 cacert.pem 을 풀어 두고 지우지 않는다.
+# 준비 명령에만 그 트리의 git-dir 아래 자리를 TMPDIR 로 준다(트리와 함께 사라진다). 러너에는 주지 않는다 — 사용자
+# 테스트의 소켓 경로 길이 같은 것을 바꾸지 않기 위해서다. 자리를 못 만들면 빈 줄을 내고 TMPDIR 을 그대로 둔다.
+tree_setup_tmp() {
+  local gd
+  gd=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null) || return 0
+  [[ -n "$gd" ]] && mkdir -p "$gd/qg-tmp" 2>/dev/null && printf '%s\n' "$gd/qg-tmp"
+  return 0
+}
 
 adapter_usable() {
-  local w=$1 runner=$2 scmd env_dir
+  local w=$1 runner=$2 scmd env_dir stmp
   USABLE_REASON=""
   if [[ "${DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST:-}" == "1" ]]; then
     echo "run-test-selection: 차등 테스트가 DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1 로 꺼져 있다 — 저장소 코드를 돌리지 않는다 ($runner in $w)" >&2
@@ -376,7 +385,8 @@ adapter_usable() {
       echo "run-test-selection: 어댑터 사용 불가: $runner — setup 이 만드는 '$env_dir/' 를 이 레포가 gitignore 하지 않는다 (in $w)" >&2
       USABLE_REASON=env_dir_not_ignored; return 1
     fi
-    if ! ( cd "$w" && sh -c "$scmd" ) >&2 2>&1; then
+    stmp=$(tree_setup_tmp "$w")
+    if ! ( cd "$w" && { [[ -z "$stmp" ]] || export TMPDIR="$stmp"; } && sh -c "$scmd" ) >&2 2>&1; then
       echo "run-test-selection: setup 실패: $scmd" >&2
       USABLE_REASON=setup_failed; return 1
     fi

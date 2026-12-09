@@ -567,7 +567,8 @@ case_six_repo_files_claimed() {
   six="plugins/quality-gates/tests/test_doc_paths.py plugins/spec-distill/tests/test_brief_review_state.py
 plugins/spec-distill/tests/test_conductor_cross.py plugins/spec-distill/tests/test_conductor_status.py
 plugins/spec-distill/tests/test_leader_seat.py plugins/spec-distill/tests/test_roadmap_draft_entry.py"
-  err=$(printf '%s\n' $six | bash "$RTS" assign "$C/wt" "$C/assign.tsv" 2>&1 >/dev/null)
+  # 이 레포는 uv 트리라 배정이 `uv run` 을 부르고, uv 는 TMPDIR 에 트리 경로마다 잠금 파일을 남긴다 — 일회용 폴더 안으로(#392).
+  err=$(printf '%s\n' $six | TMPDIR="$C" bash "$RTS" assign "$C/wt" "$C/assign.tsv" 2>&1 >/dev/null)
   for f in $six; do
     rows=$(awk -F'\t' -v u="$f" '$1 == u { print $2 "\t" $3 }' "$C/assign.tsv" 2>/dev/null)
     assert_eq "$rows" "unittest	file" "six_repo_files_claimed: $f → unittest file"
@@ -583,9 +584,9 @@ plugins/spec-distill/tests/test_leader_seat.py plugins/spec-distill/tests/test_r
 case_run_chdir_lazy_import() {
   mkrepo; local M="$REPO/main"
   printf 'V = 1\n' > "$M/toplib.py"; : > "$M/tests/__init__.py"
-  printf 'import importlib, os, tempfile, unittest\nclass T(unittest.TestCase):\n    def setUp(self):\n        self.old = os.getcwd()\n        os.chdir(tempfile.mkdtemp())\n    def tearDown(self):\n        os.chdir(self.old)\n    def test_x(self):\n        self.assertEqual(importlib.import_module("toplib").V, 1)\n' > "$M/tests/test_chdir.py"
+  printf 'import importlib, os, tempfile, unittest\nclass T(unittest.TestCase):\n    def setUp(self):\n        self.old = os.getcwd()\n        self.d = tempfile.TemporaryDirectory()\n        os.chdir(self.d.name)\n    def tearDown(self):\n        os.chdir(self.old)\n        self.d.cleanup()\n    def test_x(self):\n        self.assertEqual(importlib.import_module("toplib").V, 1)\n' > "$M/tests/test_chdir.py"
   mkdir -p "$M/flat"
-  printf 'import importlib, os, tempfile, unittest\nclass T(unittest.TestCase):\n    def setUp(self):\n        self.old = os.getcwd()\n        os.chdir(tempfile.mkdtemp())\n    def tearDown(self):\n        os.chdir(self.old)\n    def test_x(self):\n        self.assertEqual(importlib.import_module("toplib").V, 1)\n' > "$M/flat/test_chdir2.py"
+  printf 'import importlib, os, tempfile, unittest\nclass T(unittest.TestCase):\n    def setUp(self):\n        self.old = os.getcwd()\n        self.d = tempfile.TemporaryDirectory()\n        os.chdir(self.d.name)\n    def tearDown(self):\n        os.chdir(self.old)\n        self.d.cleanup()\n    def test_x(self):\n        self.assertEqual(importlib.import_module("toplib").V, 1)\n' > "$M/flat/test_chdir2.py"
   mktree || { rmrepo; return; }
   bash "$RTS" run "$TREE" unittest per-unit "$REPO/rows.tsv" tests/test_chdir.py 2>/dev/null
   assert_eq "$(row_of "$REPO/rows.tsv" tests/test_chdir.py | cut -f1,2)" "pass	0" "run_chdir_lazy_import: 작업 폴더를 옮긴 뒤 최상위 모듈을 늦게 불러도 통과(점 이름 꼴 — -m unittest 와 같은 sys.path[0])"
@@ -724,7 +725,8 @@ case_probe_keeps_env_prefix_modules() {
     printf 'import unittest\nimport env_counter\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n' > "$REPO/main/tests/test_env_$m.py"
   done
   mktree || { rmrepo; return; }
-  python3 -m venv "$TREE/.venv" >/dev/null 2>&1 || { no "probe_keeps_env_prefix: 픽스처 venv 실패"; rmrepo; return; }
+  # venv 를 만드는 pip 가 TMPDIR 에 cacert.pem 을 남긴다 — 픽스처 폴더 안으로 보내 rmrepo 가 함께 지우게 한다(#392).
+  TMPDIR="$REPO" python3 -m venv "$TREE/.venv" >/dev/null 2>&1 || { no "probe_keeps_env_prefix: 픽스처 venv 실패"; rmrepo; return; }
   local sp; sp=$("$TREE/.venv/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
   printf 'with open("%s/counter", "a", encoding="utf-8") as fh:\n    fh.write("x\\n")\n' "$REPO" > "$sp/env_counter.py"
   assign tests/test_env_a.py tests/test_env_b.py
@@ -766,6 +768,18 @@ case_pycache_empty_is_unset() {
   assert_eq "$(cat "$REPO/probe" 2>/dev/null)" "$(git -C "$TREE" rev-parse --absolute-git-dir)/qg-pycache" "pycache_empty_is_unset: 빈 값은 정하지 않은 것으로 본다"
   rmrepo
 }
+# #392 — venv 를 만들 때 pip(ensurepip)가 TMPDIR 에 cacert.pem 을 풀어 두고 지우지 않는다. 준비 명령의 임시 자리를
+# 그 트리의 git-dir 아래로 보내 트리와 함께 사라지게 한다. 양성 짝: 그 자리에 실제로 무언가 생겼다(준비가 돌았다).
+case_setup_tmp_in_tree_gitdir() {
+  pyc_fixture || { rmrepo; return; }
+  local gd; gd="$(git -C "$TREE" rev-parse --absolute-git-dir)"; mkdir -p "$REPO/usertmp"
+  TMPDIR="$REPO/usertmp" pyc_run
+  assert_eq "$(row_of "$REPO/rows.tsv" tests/test_pyc.py | cut -f1)" "pass" "setup_tmp_in_tree_gitdir 전제: 테스트가 돌았다"
+  assert_eq "$(ls -A "$REPO/usertmp" | grep -c 'cacert\.pem$')" "0" "setup_tmp_in_tree_gitdir: 사용자 TMPDIR 에 cacert.pem 이 남지 않는다"
+  [ -n "$(ls -A "$gd/qg-tmp" 2>/dev/null)" ] && ok "setup_tmp_in_tree_gitdir 양성 짝: 준비가 트리의 git-dir 아래 임시 자리를 썼다" \
+    || no "setup_tmp_in_tree_gitdir 양성 짝: $gd/qg-tmp 가 비었거나 없다"
+  rmrepo
+}
 
 for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_R17_failed_assign_removes_stale_file case_R17_output_path_is_directory_fails \
@@ -788,7 +802,8 @@ for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_six_repo_files_claimed case_run_chdir_lazy_import case_probe_refuses_forged_line case_probe_relative_assign_path \
          case_probe_keeps_fixture_paths case_probe_one_time_registration case_probe_failed_import_does_not_block_next \
          case_probe_keeps_out_of_tree_modules case_probe_keeps_env_prefix_modules \
-         case_pycache_in_tree_gitdir case_pycache_respects_user_value case_pycache_empty_is_unset; do
+         case_pycache_in_tree_gitdir case_pycache_respects_user_value case_pycache_empty_is_unset \
+         case_setup_tmp_in_tree_gitdir; do
   echo "== $c"; $c
 done
 finish
