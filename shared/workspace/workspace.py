@@ -680,8 +680,8 @@ def _skipped_value() -> dict:
     return {"value": None, "reason": _unknown(BRIEF_SKIPPED)}
 
 
-def _filter_overrides(path: str) -> Tuple[Optional[List[str]], str]:
-    """그 worktree 설정의 filter 드라이버마다 clean · process 를 빈 값으로 덮는 `-c` 인자들.
+def _filter_overrides(path: str) -> Tuple[Optional[List[Tuple[str, str]]], str]:
+    """그 worktree 설정의 filter 드라이버마다 clean · process 를 빈 값으로 덮는 (키, 값) 쌍들.
 
     racy 항목(색인보다 늦게 바뀐 듯한 파일)은 diff-files 도 내용을 다시 읽어 clean 필터를 돌린다
     (2026-12-10 실측, git 2.54). 드라이버는 설정에서만 정의되므로 설정의 이름을 모두 덮는다.
@@ -699,11 +699,51 @@ def _filter_overrides(path: str) -> Tuple[Optional[List[str]], str]:
             name = key[len("filter."):].rsplit(".", 1)[0]
             if name not in names:
                 names.append(name)
-    args = []  # type: List[str]
+    pairs = []  # type: List[Tuple[str, str]]
     for name in names:
         for field, value in (("clean", ""), ("process", ""), ("required", "false")):
-            args += ["-c", "filter.{}.{}={}".format(name, field, value)]
-    return args, ""
+            pairs.append(("filter.{}.{}".format(name, field), value))
+    return pairs, ""
+
+
+ENV_CONFIG_PROBE = ("devbrew.envconfigprobe", "x=y")
+_env_config_ok = None  # type: Optional[bool]
+
+
+def _config_env(pairs: List[Tuple[str, str]]) -> dict:
+    """pairs 를 GIT_CONFIG_COUNT · GIT_CONFIG_KEY_<n> · GIT_CONFIG_VALUE_<n> 로 실은 환경(LC_ALL=C).
+
+    `-c 키=값` 은 git 이 첫 «=» 에서 자른다 — 드라이버 이름에 «=» 가 있으면 그 드라이버가 덮이지 않는다.
+    환경변수는 키와 값이 따로 간다(git 2.31+). 이미 있는 항목 뒤에 붙인다.
+    """
+    env = dict(os.environ)
+    env["LC_ALL"] = "C"
+    try:
+        n = int(env.get("GIT_CONFIG_COUNT") or "0")
+    except ValueError:
+        n = 0
+    for key, value in pairs:
+        env["GIT_CONFIG_KEY_{}".format(n)] = key
+        env["GIT_CONFIG_VALUE_{}".format(n)] = value
+        n += 1
+    env["GIT_CONFIG_COUNT"] = str(n)
+    return env
+
+
+def _env_config_honored() -> bool:
+    """이 git 이 환경변수 설정을 받는가 — 한 번 재고 기억한다."""
+    global _env_config_ok
+    if _env_config_ok is None:
+        if shutil.which("git") is None:
+            return False
+        rc, out, _ = _run(["git", "config", "--get", ENV_CONFIG_PROBE[0]], env=_config_env([ENV_CONFIG_PROBE]))
+        _env_config_ok = rc == 0 and out.rstrip("\n") == ENV_CONFIG_PROBE[1]
+    return _env_config_ok
+
+
+def _is_unborn(head: Optional[str]) -> bool:
+    """porcelain 의 HEAD 가 0 뿐이면 커밋이 아직 없다(태어나지 않은 HEAD)."""
+    return not head or set(head) == {"0"}
 
 
 def _dirty_cell(wt: dict) -> dict:
@@ -718,23 +758,31 @@ def _dirty_cell(wt: dict) -> dict:
         return {"value": None, "reason": _unknown("bare 레포라 작업 트리가 없다")}
     if not os.path.isdir(wt["path"]):
         return {"value": None, "reason": _unknown("worktree 폴더가 없다")}
+    if shutil.which("git") is None:
+        return {"value": None, "reason": _unknown("git 없음")}
     overrides, why = _filter_overrides(wt["path"])
     if overrides is None:
         return {"value": None, "reason": _unknown(why)}
-    # --no-optional-locks: 색인을 고쳐 쓰지 않게 — 목록은 아무것도 쓰지 않는다
-    base = ["--no-optional-locks", "-c", "core.fsmonitor=false"] + overrides + ["-C", wt["path"]]
-    checks = (
-        ["diff-index", "--cached", "--quiet", "--ignore-submodules=dirty", "HEAD"],
-        ["diff-files", "--quiet", "--ignore-submodules=dirty"],
-    )
-    for args in checks:
-        rc, _, err = _git_c_locale(None, base + args)
-        if rc == 1 and not err.strip():
+    if overrides and not _env_config_honored():
+        # -c 로 물러서지 않는다 — 이름에 «=» 가 든 드라이버가 덮이지 않고 돌 수 있다
+        return {"value": None, "reason": _unknown("이 git 이 GIT_CONFIG_COUNT 설정을 받지 않아 필터를 끄지 못했다")}
+    env = _config_env(overrides)
+    # --no-optional-locks: 색인을 고쳐 쓰지 않게 — 목록은 아무것도 쓰지 않는다. 고정 키라 -c 로 둔다
+    base = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", wt["path"]]
+    if _is_unborn(wt["head"]):
+        # 커밋이 없으면 비교할 HEAD 가 없다 — 색인에 든 것이 곧 스테이지된 변경이다
+        staged = base + ["ls-files", "--cached"]
+    else:
+        staged = base + ["diff-index", "--cached", "--quiet", "--ignore-submodules=dirty", "HEAD"]
+    checks = (staged, base + ["diff-files", "--quiet", "--ignore-submodules=dirty"])
+    for cmd in checks:
+        rc, out, err = _run(cmd, env=env)
+        if (rc == 1 and not err.strip()) or (rc == 0 and out.strip()):
             return {"value": True, "reason": None}
         if rc != 0:
             return {"value": None, "reason": _unknown(_one_line(err) or "rc {}".format(rc))}
-    rc, out, err = _git_c_locale(
-        None, base + ["ls-files", "--others", "--exclude-standard", "--directory", "--no-empty-directory"]
+    rc, out, err = _run(
+        base + ["ls-files", "--others", "--exclude-standard", "--directory", "--no-empty-directory"], env=env
     )
     if rc != 0:
         return {"value": None, "reason": _unknown(_one_line(err) or "rc {}".format(rc))}

@@ -1113,27 +1113,61 @@ class ListTests(IsolatedGit):
         self.assertIn(self.wt_of(data, self.w1)["merged"]["reason"], text)
         self.assertIn(data["sources"]["hc"]["reason"], text)
 
+    # 드라이버 이름 축: 보통 · «=» 가 든 것(-c 가 첫 «=» 에서 자른다) · 점이 든 것 · 따옴표가 든 것
+    ARMED_DRIVERS = (("plain", "evil", "a.txt"), ("eq", "x=y", "b.eq"), ("dot", "a.b", "c.dot"), ("quote", 'q"z', "d.q"))
+
+    def make_armed_repo(self, canary):
+        """core.fsmonitor 와 clean 필터 드라이버들이 저마다 canary 파일을 touch 하는 레포 — 색인은 racy."""
+        repo = self.root / "armed"
+        self.g("init", "-q", str(repo))
+        attrs = "".join("*.{} filter={}\n".format(f.rsplit(".", 1)[1], d) for _, d, f in self.ARMED_DRIVERS)
+        (repo / ".gitattributes").write_text(attrs, encoding="utf-8")
+        for _, _, f in self.ARMED_DRIVERS:
+            (repo / f).write_text("hello\n", encoding="utf-8")
+        self.g("-C", str(repo), "add", "-A")
+        self.g("-C", str(repo), "commit", "-q", "-m", "init")
+        for label, driver, _ in self.ARMED_DRIVERS:
+            self.g("-C", str(repo), "config", "filter.{}.clean".format(driver), "touch '{}'; cat".format(canary / label))
+        self.g("-C", str(repo), "config", "core.fsmonitor", "touch '{}'; true".format(canary / "fsmonitor"))
+        # racy 로 만든다: 색인 파일을 항목보다 오래되게 — diff-files 도 내용을 다시 읽는 갈래
+        os.utime(str(repo / ".git" / "index"), (1000000000, 1000000000))
+        return repo
+
     def test_dirty_runs_no_fsmonitor_or_clean_filter(self):
         # 목록이 레포 설정의 명령(core.fsmonitor · .gitattributes 가 고른 clean 필터)을 돌리지 않는다
         canary = self.t / "canary"
         canary.mkdir()
-        repo = self.root / "armed"
-        self.g("init", "-q", str(repo))
-        (repo / ".gitattributes").write_text("*.txt filter=evil\n", encoding="utf-8")
-        (repo / "a.txt").write_text("hello\n", encoding="utf-8")
-        self.g("-C", str(repo), "add", ".gitattributes", "a.txt")
-        self.g("-C", str(repo), "commit", "-q", "-m", "init")
-        self.g("-C", str(repo), "config", "filter.evil.clean", "touch '{}'; cat".format(canary / "clean"))
-        self.g("-C", str(repo), "config", "core.fsmonitor", "touch '{}'; true".format(canary / "fsmonitor"))
-        # racy 로 만든다: 색인 파일을 항목보다 오래되게 — diff-files 도 내용을 다시 읽는 갈래
-        os.utime(str(repo / ".git" / "index"), (1000000000, 1000000000))
+        repo = self.make_armed_repo(canary)
         data = self.list_json()
         self.assertIsNone(self.repo_of(data, repo)["error"])
         self.assertEqual(self.wt_of(data, repo)["dirty"], {"value": False, "reason": None})
         self.assertEqual(sorted(os.listdir(str(canary))), [])
-        # 양성 대조: 같은 레포에서 git status 는 둘 다 돌린다 — 덫이 살아 있었다
+        # 설정을 환경변수로 받지 않는 git 이면 -c 로 물러서지 않고 「알 수 없음」 으로 닫는다
+        real = shutil.which("git", path=SAFE_PATH)
+        deaf = self.t / "deafgit"
+        deaf.mkdir()
+        (deaf / "git").write_text(
+            '#!/bin/bash\nunset GIT_CONFIG_COUNT\nexec "{}" "$@"\n'.format(real), encoding="utf-8"
+        )
+        (deaf / "git").chmod(0o755)
+        data = self.list_json(env_extra={"PATH": str(deaf) + ":" + str(self.fake_bin) + ":" + SAFE_PATH})
+        dirty = self.wt_of(data, repo)["dirty"]
+        self.assertIsNone(dirty["value"])
+        self.assertTrue(dirty["reason"].startswith("알 수 없음 — "), dirty["reason"])
+        self.assertEqual(sorted(os.listdir(str(canary))), [])
+        # 양성 대조: 같은 레포에서 git status 는 모두 돌린다 — 덫이 살아 있었다
         self.g("-C", str(repo), "status", "--porcelain")
-        self.assertEqual(sorted(os.listdir(str(canary))), ["clean", "fsmonitor"])
+        expected = sorted([label for label, _, _ in self.ARMED_DRIVERS] + ["fsmonitor"])
+        self.assertEqual(sorted(os.listdir(str(canary))), expected)
+
+    def test_dirty_on_unborn_head(self):
+        # 커밋이 없는 레포(태어나지 않은 HEAD)도 값을 낸다 — 색인에 든 파일이 곧 스테이지된 변경
+        fresh = self.root / "fresh"
+        self.g("init", "-q", str(fresh))
+        self.assertEqual(self.wt_of(self.list_json(), fresh)["dirty"], {"value": False, "reason": None})
+        (fresh / "new.txt").write_text("n", encoding="utf-8")
+        self.g("-C", str(fresh), "add", "new.txt")
+        self.assertEqual(self.wt_of(self.list_json(), fresh)["dirty"], {"value": True, "reason": None})
 
     def test_owner_with_relative_worktree_paths(self):
         # worktree.useRelativePaths 면 gitdir 파일이 상대경로다 — 지금 폴더가 아니라 관리 폴더 기준으로 푼다
