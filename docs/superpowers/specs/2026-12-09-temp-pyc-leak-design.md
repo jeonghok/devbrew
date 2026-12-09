@@ -21,11 +21,14 @@
 - macOS `mktemp` 는 `-t` 를 붙이거나 템플릿 없이 부르면 `TMPDIR` 를 무시한다(`man mktemp`: `_CS_DARWIN_USER_TEMP_DIR` 이 먼저다). 직접 실행해 확인했다.
   - Python `tempfile` 과, 경로를 적은 템플릿(`mktemp -d "$TMPDIR/x.XXXXXX"`)은 `TMPDIR` 를 따른다.
   - 템플릿 없는 꼴은 2026-12-09 기준 테스트 · 스크립트에 510곳, 212개 파일이다(`docs/` 밖).
-- 설치본 스크립트 중 끝날 때 치우지 않는 것은 codex 러너 둘뿐이다.
+- 설치본 스크립트 중 끝날 때 치우지 않는 것은 codex 러너 둘이다.
   - `run_codex_reviewer.sh`
   - `run_artifact_codex_reviewer.sh`
   - 둘 다 내부 작업 폴더(`SCRATCH`)를 만들고 지우지 않는다. 결과는 `--output` 파일로 나가므로 작업 폴더는 끝나면 쓸모가 없다.
   - 선례: `run_docreview_codex_reviewer.sh` 는 EXIT trap 에서 지운다.
+- qg 파이프라인 skill 은 실행마다 실행 임시 폴더(`RV`, `SKILL.md` Step 3)를 만들고 지우지 않는다. 여러 펜스(Bash 호출)가 같은 폴더를 이어 쓰므로 trap 으로는 못 지우고, 절차가 끝에서 지워야 한다.
+  - 쌓인 `tmp.*` 의 안 파일 이름(`angles.txt` · `findings.yaml` · `intent-src.txt`)이 이 폴더와 같다.
+  - 같은 꼴의 선례: 범위 모드 리뷰 트리는 세션 폴더에 경로를 적어 두고(`review-tree.txt`), Final verdict 의 「리뷰 트리 지우기」 펜스가 실행이 어느 경로로 끝나든 지운다.
 - 나머지 설치본 임시 파일은 스스로 치운다. 예외는 평가 러너(`run_evals.py`)다. 결과 경로를 알리고 일부러 남기며, 이것은 바꾸지 않는다.
 
 ## 목표
@@ -33,6 +36,7 @@
 - 스위트를 한 번 돌린 뒤 시스템 임시 폴더와 `.pyc` 캐시에 새로 남는 것이 없다.
 - 테스트가 무언가를 남기면 스위트가 그 테스트를 실패로 알린다. 앞으로 생기는 누수도 같다.
 - codex 러너는 어떻게 끝나든(정상 · 실패 · 중단) 작업 폴더를 지운다.
+- qg 파이프라인은 실행이 어떻게 끝나든 실행 임시 폴더를 지운다. 중간에 끊겨 남은 폴더는 다음 실행이 시작할 때 지운다.
 
 ## 하지 않는 것
 
@@ -58,10 +62,15 @@
 3. **옛 꼴을 막는 락** 하나를 둔다. 같은 범위에서 템플릿 없는 `mktemp` 또는 `-t` 를 찾으면 실패한다.
    - 실제로 고친 자리 몇 곳이 걸리는지 보는 양성 대조를 함께 둔다.
 4. **codex 러너 둘**: EXIT trap 에 `SCRATCH` 지우기를 더한다(선례와 같은 꼴). 러너가 작업 폴더를 남기지 않는다는 테스트를 둔다.
-5. **새는 테스트를 고친다**: 측정에서 남긴 것으로 잡힌 테스트와, 1 · 2 를 넣은 뒤 새로 실패로 드러나는 테스트 전부.
-6. **`docs/testing.md` 「망가뜨려 보기」 에 한 줄**: 변이 사본은 바뀐 폴더만 복사하고, `PYTHONDONTWRITEBYTECODE=1` 로 돌리고, 결과를 적은 뒤 지운다.
-7. **판 올림**: quality-gates 와 spec-distill 의 판을 올리고 CHANGELOG 에 적는다.
-   - quality-gates 는 러너 둘이 바뀐다.
+5. **qg 실행 임시 폴더**
+   - Step 3 이 `mktemp -d "${TMPDIR:-/tmp}/qg-run.XXXXXX"` 로 만들고, 그 경로를 세션 폴더의 `run-tmp.txt` 에 적는다.
+   - Final verdict 에 「실행 임시 폴더 지우기」 펜스를 리뷰 트리 지우기 옆에 둔다. 실행이 어느 경로로 끝나든 돈다.
+   - P2 setup 은 앞 실행이 남긴 `run-tmp.txt` 의 폴더를 먼저 지운다.
+   - 지우는 펜스는 경로의 마지막 이름이 `qg-run.` 으로 시작하는 폴더만 지운다. 모델이 채우거나 손상된 경로로 엉뚱한 폴더를 지우지 않기 위해서다.
+6. **새는 테스트를 고친다**: 측정에서 남긴 것으로 잡힌 테스트와, 1 · 2 를 넣은 뒤 새로 실패로 드러나는 테스트 전부.
+7. **`docs/testing.md` 「망가뜨려 보기」 에 한 줄**: 변이 사본은 바뀐 폴더만 복사하고, `PYTHONDONTWRITEBYTECODE=1` 로 돌리고, 결과를 적은 뒤 지운다.
+8. **판 올림**: quality-gates 와 spec-distill 의 판을 올리고 CHANGELOG 에 적는다.
+   - quality-gates 는 러너 둘과 파이프라인 skill 이 바뀐다.
    - spec-distill 은 skill reference 가 바뀐다.
    - 둘 다 `shared/docreview` 의 러너를 링크로 싣는다.
 
