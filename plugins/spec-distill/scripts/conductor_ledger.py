@@ -1848,7 +1848,7 @@ def c_pr_record(root, a) -> int:
     load(root, a.roadmap)  # 깨진 기계 상태는 gh 를 부르기 전에 멈춘다
     if url is not None:
         try:
-            origin = gh_repo.origin_slug(str(root))
+            origin = gh_repo.gh_slug(str(root))
         except gh_repo.GhStop as exc:
             raise Fail(3, str(exc))
         if (url[0].lower(), url[1].casefold(), url[2].casefold()) != \

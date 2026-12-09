@@ -5,7 +5,7 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
-T0="$(mktemp -d)" || exit 1
+T0="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T0" ] && [ -d "$T0" ] || exit 1
 T="$(cd "$T0" && pwd -P)"   # PROCEED 줄은 realpath 다 — 임시 폴더의 링크(/var → /private/var)를 먼저 푼다
 trap 'chmod -R u+rwx "$T" 2>/dev/null; rm -rf "$T"' EXIT

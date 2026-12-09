@@ -110,7 +110,7 @@ next_phase: superpowers:writing-plans
 
 ### 5. 판 올림
 
-- spec-distill 을 minor 로 올린다(기본 브랜치가 다른 PR 로 이미 12.11.0 이라 12.11.0 → 12.12.0). 동작 지침이 늘기 때문이다. `CHANGELOG.md` 에 적는다.
+- spec-distill 을 minor 로 올린다(기본 브랜치가 다른 PR 들로 이미 12.11.3 이라 12.11.3 → 12.12.0). 동작 지침이 늘기 때문이다. `CHANGELOG.md` 에 적는다.
 - 판 문자열을 박은 락이 있으면 레포 규칙대로 다룬다(계획이 확인).
 
 ## brief 와 달라진 것

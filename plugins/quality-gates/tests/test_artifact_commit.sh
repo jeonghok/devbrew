@@ -5,7 +5,7 @@ SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
 SIG="$SCRIPTS/artifact_change_signal.sh"; COMMIT="$SCRIPTS/artifact_commit.sh"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
-mkrepo() { local d; d="$(mktemp -d)"; ( cd "$d"; git init -q; git config user.email t@t
+mkrepo() { local d; d="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; ( cd "$d"; git init -q; git config user.email t@t
   git config user.name t; echo "v0" > doc.md; echo "other0" > other.md
   git add doc.md other.md; git commit -q -m init; git branch -m feature/x ); echo "$d"; }
 

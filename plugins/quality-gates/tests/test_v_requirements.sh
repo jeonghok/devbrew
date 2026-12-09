@@ -14,7 +14,7 @@ SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 . "$SCRIPT_DIR/lib/recritic_fixture.sh"
 export PYTHONDONTWRITEBYTECODE=1
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 # 제목 줄이 정확히 $1 인 절의 본문(다음 ##/### 제목 전까지).
 sec() { awk -v h="$1" '$0==h{f=1;next} f&&/^#{2,3} /{exit} f' "$SKILL"; }
 # 한 줄로 펴서 문단이 줄바꿈으로 갈라져도 잰다.

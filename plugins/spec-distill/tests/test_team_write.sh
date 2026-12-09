@@ -9,7 +9,7 @@ SD="$ROOT/plugins/spec-distill"
 S="$SD/scripts"
 RW="$S/roadmap_write.py"
 RS="$S/roadmap_status.py"
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
 W="$T/repo"

@@ -10,7 +10,7 @@ export PYTHONDONTWRITEBYTECODE=1
 SD="$ROOT/plugins/spec-distill"
 DS="$SD/scripts/docreview_state.py"
 ANCHOR="$SD/scripts/docreview_anchor.py"
-T="$(mktemp -d -t sd-begin-round-snap-XXXXXX)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/sd-begin-round-snap.XXXXXX")" || exit 1
 T="$(cd "$T" && pwd -P)" || exit 1
 trap 'rm -rf "$T"' EXIT
 OLD_FLAG="--snap""shot"

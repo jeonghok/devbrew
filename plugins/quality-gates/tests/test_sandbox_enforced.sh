@@ -39,7 +39,7 @@ codex_invoke_line() {
           | grep -E '(^|[[:space:]])codex[[:space:]]+exec[[:space:]]'
 }
 
-SCRATCH="$(mktemp -d -t qg-sandbox-XXXXXX)" || exit 1
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/qg-sandbox.XXXXXX")" || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 obs_setup "$SCRATCH"
 
