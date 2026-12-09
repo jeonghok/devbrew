@@ -649,6 +649,17 @@ class OwnTests(IsolatedGit):
         self.assertEqual(self.owner_keys(), {})
         self.assertTrue(first.exists())
 
+    def test_disown_folder_gone_but_still_registered(self):
+        # 폴더만 지워지고 git 등록(관리 폴더)은 남은 경우 — 관리 이름으로 찾는다
+        w1 = self.add_wt(self.t / "wts" / "w1")
+        self.assertEqual(self.cli("own", "--worktree", str(w1), "--purpose", "p")[0], 0)
+        shutil.rmtree(str(w1))
+        self.assertTrue((self.repo / ".git" / "worktrees" / "w1").is_dir())
+        rc, out, err = self.cli("disown", "--worktree", str(w1), cwd=self.repo)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(out.strip(), "devbrew.worktree.w1")
+        self.assertEqual(self.owner_keys(), {})
+
     def test_disown_keeps_keys_of_live_admin_dirs(self):
         # 관리 폴더가 살아 있는 키(w1 — 다른 자리의 같은 이름)는 후보가 아니다
         live = self.add_wt(self.t / "a" / "w1")
