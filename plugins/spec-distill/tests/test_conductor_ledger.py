@@ -3272,6 +3272,9 @@ class EpicCleanup(Repo):
 
     def test_epic_cleanup_targets_only_its_disposables(self):
         self._live()
+        # 다른 에픽의 agent 가 같은 이름이어도 이 에픽의 폴더를 막지 못한다
+        self.assertEqual(self.cli("add", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
+                                  "--cells", "a1-impl · A2 · 구현 · %s · t" % self.paths["other"])[0], 0)
         rc, out = self._epic()
         self.assertEqual(rc, 1, out)
         rows = self._row_paths()
