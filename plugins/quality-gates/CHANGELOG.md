@@ -3,12 +3,27 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [19.2.2] — 2026-12-09
+## [19.3.1] — 2026-12-09
 
 ### Fixed
 - **codex 리뷰어 작업 폴더** — `run_codex_reviewer.sh` · `run_artifact_codex_reviewer.sh` 가 끝날 때(성공 · 실패 · 중단 모두) 프롬프트와 codex 출력을 담은 작업 폴더를 지운다. 전에는 실행마다 하나씩 임시 폴더에 영구히 남았다(#392). 작업 폴더는 이제 호출한 쪽의 `TMPDIR` 아래에 만든다 — macOS 의 `mktemp -t` 는 `TMPDIR` 을 무시했다.
 - **차등 테스트의 바이트코드 캐시** — 공유 `run-test-selection.sh` 가 준비 명령(venv · pip)과 러너가 만드는 `.pyc` 를 일회용 트리의 git 폴더 아래로 보낸다. 트리를 지우면 함께 사라지고, 시스템 Python 의 기본 캐시(`~/Library/Caches/com.apple.python`)에 쌓이지 않는다. 직접 정한 `PYTHONPYCACHEPREFIX` 는 그대로 둔다.
 - **차등 테스트의 venv 준비** — 준비 명령의 임시 폴더도 일회용 트리의 git 폴더 아래로 보낸다. venv 를 만들 때 pip 가 `TMPDIR` 에 풀어 두고 지우지 않던 `cacert.pem` 이 실행마다 하나씩 쌓이지 않는다(#392).
+
+## [19.3.0] — 2026-12-09
+
+### Changed
+- **출력 머리** — 해결자와 등급 모듈이 내는 글의 머리가 돌고 있는 플러그인의 이름(`[quality-gates]`)이다. 어느 쪽도 아니면 `[devbrew]` 다. 전에는 `[spec-distill]` 로 박혀 있었다.
+- **레포 밖 값의 출처** — git 레포 밖에서 기본값을 쓸 때 출처 라벨이 「기본값(git 레포 밖)」 으로 보인다. 전에는 사용자 설정 파일을 읽었는데도 「설정 파일 못 읽음」 이라고 보였다.
+- **`codex_profile` 값 검사** — 값은 글자나 숫자로 시작해야 한다. `-` 로 시작하는 값은 받지 않는다.
+
+### Fixed
+- **머리말 없는 사용자 설정 파일** — 사용자 설정 파일에 머리말(`---`)이 없으면 사용자 층 오류로 알린다. 등급 키나 `codex_profile` 을 쓸 때만 멈춘다. 빈 파일은 없는 것으로 본다.
+- **홈 폴더를 못 찾을 때** — 홈 폴더를 찾지 못하면 traceback 대신 `CLAUDE_CONFIG_DIR` 를 정해 달라는 한 줄을 보인다.
+- **등급 모듈 실패 글** — 등급 모듈이 traceback 대신 「다시 설치」 나 「내부 오류」 한 줄을 보인다.
+- **codex 러너의 `codex_profile` 알림** — `codex_profile` 이 먹지 않은 까닭을 한 줄로 알린다. 같은 이름의 프로필이 아직 `config.toml` 의 옛 `[profiles.<이름>]` 표에 있으면 `-p` 를 넘기지 않는다. `<이름>.config.toml` 이 없을 때도 그렇다고 알린다.
+- **문서 비평 러너** — 문서 비평 codex 러너가 `runner_common.sh` 를 싣지 못하면 사유 한 줄을 보인다. 전에는 알림 없이 `-p` 를 뺐다.
+- **skill 지침** — qg skill 두 곳이 러너가 낸 `codex_profile` 줄을 사용자에게 그대로 보이라고 모델에게 알린다.
 
 ## [19.2.1] — 2026-12-08
 
