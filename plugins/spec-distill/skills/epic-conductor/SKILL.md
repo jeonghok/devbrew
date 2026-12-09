@@ -55,7 +55,7 @@ superpowers 확인 — skill 목록에 `superpowers:` 로 시작하는 skill 이
 cd "<root>" && git worktree list --porcelain | sed -n 's/^worktree //p'
 ```
 
-비었으면 아래 펜스로 찾는다(`<root>` 는 감시줄 `root=` 값).
+받은 인자가 비었으면 아래 펜스로 찾는다(`<root>` 는 감시줄 `root=` 값).
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
