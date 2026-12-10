@@ -13,7 +13,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
 fi
 . "$ROOT_REPO/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-T="$(mktemp -d)"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
+T="$(mktemp -d "${TMPDIR:-/tmp}/is-blocks.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 T="$(cd "$T" && pwd -P)"; [ -n "$T" ] && [ "$T" != "/" ] || { echo "mktemp 경로 해석 실패"; exit 1; }
 trap 'rm -rf "$T"' EXIT
 

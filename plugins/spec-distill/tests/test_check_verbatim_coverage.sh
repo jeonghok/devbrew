@@ -803,7 +803,7 @@ A4="$(awk '/^4\. \*\*Coverage Ledger 직렬화/{f=1} f && /^5\. \*\*/{exit} f' "
 # 상태 파일 머리의 `intent_record:` 가 기록을 가리키면 첫 칸의 본문은 `record_source.py place` 가 싣는 꼴과 같은 글자여야
 # 한다(손으로 옮긴 첫 칸을 막는다). 기록 경로는 작업 트리 루트 기준이라 임시 git 레포에 놓는다. 기록 글에는 사용자 블록 안의
 # `## ` 제목 같은 줄 · 긴 물결표 줄 · 짝 없는 백틱 · 「받은 답」 블록(`1 yes`)이 있다.
-R="$(mktemp -d)" || exit 1
+R="$(mktemp -d "${TMPDIR:-/tmp}/vc-record.XXXXXX")" || exit 1
 [[ -n "$R" && -d "$R" ]] || exit 1
 trap 'rm -rf "$VB" "$CL" "$R"' EXIT
 R="$(cd "$R" && pwd -P)" || exit 1

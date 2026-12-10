@@ -20,7 +20,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
 fi
 . "$ROOT_REPO/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-T="$(mktemp -d)"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
+T="$(mktemp -d "${TMPDIR:-/tmp}/rec-wiring.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 T="$(cd "$T" && pwd -P)"; trap 'rm -rf "$T"' EXIT
 
 has() { grep -qF -- "$2" "$1" && ok "$3" || no "$3"; }   # has <파일> <낱말> <이름>
