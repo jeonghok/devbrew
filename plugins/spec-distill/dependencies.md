@@ -20,6 +20,14 @@ plugin: spec-distill
 | claude-code | 2.1.333 | 2026-12-01 | 기록 | 잰 판을 기록만 한다 |
 | herdr-core | 0.1.22 | 2026-12-01 | 기록 | 하위 agent 길로 돈다 |
 
+## 부르는 바깥 skill
+
+의도 맞추기(`intent-sync`)가 질문 라운드를 맡기는 다른 플러그인의 skill 이다. 이 절의 칸은 표의 판 칸과 달리 `check_deps.py` 가 재지 않는다 — 판과 날짜는 이 판을 만들 때 본 것을 적었다.
+
+- 이름 — `mattpocock-skills:grilling`(플러그인 `mattpocock-skills` · 마켓플레이스 `claude-plugins-official`).
+- 본 판 — 1.3.1 · 2026-12-08.
+- 없을 때 — 의도 맞추기가 워크트리와 브랜치를 만들기 전에 설치 명령 `/plugin install mattpocock-skills@claude-plugins-official` 을 알리고 멈춘다. 이 skill 을 부르는 것은 의도 맞추기 하나라 다른 진입은 그대로 돈다.
+
 ## 세션 기록
 
 team 형식 로드맵의 사람 줄(`references/team-files.md` §2)은 Claude Code 가 쓰는 세션 기록 파일에 기댄다. 읽기만 하고 대화 내용은 옮기지 않는다 — 칸 이름과 고정 낱말뿐이다. 이 절의 칸은 표의 판 칸과 달리 `check_deps.py` 가 재지 않는다.

@@ -51,4 +51,12 @@ assert_eq "$(grep -c '^```bash$' "$S")" "6" "셸 블록이 여섯이다"
   && ok "걷힘 범위(양성 대조): 새로 쓴 글을 읽고 워크트리 절만 뺐다" || no "걷힘 범위가 어긋난다 — 아래 단언이 공허하다"
 for w in 'check_seed' 'seed_provenance' 'build_seed_inline_blob' 'seed_edit_' 'docreview' 'degrade' '풀이 확인' '덜어 낸 것' '앞선다'; do lacks "$w" "걷힘: ${w}"; done
 
+# 의존 기록 · 설치 안내 — grilling 은 바깥 플러그인의 skill 이라 판을 재는 표 밖에 둔다
+DEP="$SD/dependencies.md"; RM="$SD/README.md"
+awk '/^## 부르는 바깥 skill/{f=1;next} f&&/^## /{exit} f' "$DEP" | grep -qF 'mattpocock-skills:grilling' && ok "의존: 바깥 skill 절에 이름이 있다" || no "의존: 바깥 skill 절이 없다"
+awk '/^\| 이름 \|/{f=1} f&&/^$/{exit} f' "$DEP" | grep -qF 'grilling' && no "의존: 판을 재는 표에 들어갔다" || ok "의존: 판을 재는 표에는 없다"
+grep -qF '/plugin install mattpocock-skills@claude-plugins-official' "$RM" && ok "README: 설치 방법" || no "README 에 설치 방법이 없다"
+grep -qF '스스로 발동할 수 있다' "$RM" && ok "README: 함께 깔리는 skill 한 줄" || no "README 에 함께 깔리는 skill 안내가 없다"
+grep -qF '"dependencies"' "$SD/.claude-plugin/plugin.json" && no "plugin.json 에 의존 칸이 생겼다" || ok "plugin.json 의 의존 칸은 그대로다(없다)"
+
 finish
