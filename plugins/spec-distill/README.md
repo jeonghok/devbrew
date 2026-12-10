@@ -432,11 +432,11 @@ state_branch: 켬
 
 ## Prerequisites
 
-의존마다의 최소 판 · 잰 날짜 · 없을 때 동작은 [`dependencies.md`](dependencies.md) 에 있다. 최소 판은 이 판을 개발 · 검증할 때 깔려 있던 판이고, 진입마다 쓰는 의존의 판을 그 표와 대조해(`scripts/check_deps.py entry`) 없거나 낮으면 멈춘다.
+의존마다 없을 때의 동작은 [`dependencies.md`](dependencies.md) 에 있다. 진입마다 쓰는 의존이 깔려 있는지 보고(`scripts/check_deps.py entry`) 없으면 멈추고 설치하라고 알린다.
 
 - **skill 의 셸 실행** — 「사람에게 쓰는 글」 공통 지침은 진입 skill 의 사전 검사 줄이 싣는다. skill 의 셸 실행을 꺼 둔 환경(`disableSkillShellExecution`)에서는 지침이 실리지 않고, 진입 skill 은 사전 검사를 하지 못해 멈춘다.
 - **Python 3** — 스킬이 부르는 `scripts/*.py` 는 사용자의 `python3` 로 돈다. 이 플러그인에는 훅이 없어
-  devbrew 의 출하 Python 바닥(루트 README 「Python」)을 집행하는 해석기를 거치지 않는다. 문서 리뷰 엔진은
+  훅의 Python 해석기(루트 README 「Python」)를 거치지 않는다. 문서 리뷰 엔진은
   PyYAML 을 쓴다 — 없으면 리뷰 진입의 원장 정리는 「셀 수 없음(pyyaml 없음)」 을 내고 아무것도 지우지 않는다.
   지휘자의 리뷰 상태 보관 폴더 읽기(`scripts/qg_review_archive.py`)도
   PyYAML 을 쓴다 — 없을 때의 동작은 의존 표의 PyYAML 행에 있다.
@@ -444,7 +444,7 @@ state_branch: 켬
 - **quality-gates** (같은 마켓플레이스, optional) — 지휘자가 자리 둘(머지 앞 · 이름으로 청한 리뷰)에서 담당자를 시켜 `/quality-gates:quality-pipeline range <시작>..<끝> --suite-lock '<잠금 경로>'` 를 부른다. `--suite-lock` 은 그 로드맵의 공유 스위트 잠금 자리(`ledger suite-lock --roadmap <로드맵>` 의 첫 줄)이고, qg 의 차등 테스트가 테스트 명령마다 그 잠금을 쥐어 스위트 대조 · 하위 agent 의 전체 스위트와 겹치지 않는다. qg 가 겹쳐 돌았다고 낸 줄은 그대로 보인다. 옛 qg 가 `--suite-lock` 을 모르면 담당자가 멈춘 줄이 이름으로 든 인자와 그 값을 빼고 다시 부른다(많아야 한 번) — 「잠금 없이 돌았다」 를 알린다. 지휘자는 리뷰 결과를 맥락 머리로 시작하는 글로 보인 뒤 묻는다. 설치돼 있지 않으면 그 자리마다 「품질 게이트 없이 간다 — quality-gates 가 설치돼 있지 않다」를 알리고 진행한다. 두 플러그인을 함께 올린다 — 새 qg 와 옛 지휘자면 지휘자 qg 리뷰가 셀 수 없음으로 끝난다. 깔린 판이 19.0.0 보다 낮으면 qg 가 옛 판의 판정 밖 조언 단계(리뷰어 많아야 넷 · 다른 팀 읽기)를 그대로 돌린다. 지휘자는 그 결과를 읽지 않으므로 비용만 든다 — quality-gates 를 19.0.0 이상으로 올린다. qg 의 문서 경로 설정이 `docs/` 를 거르는 레포에서는 이름으로 청한 리뷰가 「리뷰할 diff 없음」 건너뜀으로 끝날 수 있다.
 - **project-init** (같은 마켓플레이스, optional) — 지휘자 상태 브랜치를 만들기 전에 그 플러그인이 두는 브랜치 규칙 문서(`docs/git-workflow/branch-strategy.md`)의 이름 정규식을 읽는다. 문서가 없으면 그대로 만든다.
 - **gh CLI** (외부, 필수) — 지휘자가 PR 캐시를 채우고(`ledger pr-refresh`) 머지됨을 판정할 때 쓴다. 호출마다 `origin` 에서 도출한 `<호스트>/<owner>/<repo>` 를 명시한다(`-R`, `-R` 을 받지 않는 레포 조회는 인자로). 스크립트와 문서의 bash 펜스가 gh 를 찾고 부르는 자리는 `scripts/gh_repo.py` 하나다(지휘 절차서가 글로 적은 PR 열기는 gh 를 직접 부르고, 레포는 그 모듈의 `slug` 로 준다). 없으면 gh 를 쓰는 진입(지휘자 · 분해 뒤 로드맵 흐름)에서 멈추고 설치 방법을 보인다. 인증이 안 됐으면 첫 gh 호출에서 `gh auth login --hostname <호스트>` 를 보이고 멈춘다. 지원하는 레포는 `origin` 이 GitHub(gh 가 다루는 호스트)인 레포다 — `origin` 을 읽지 못하거나 gh 가 그 레포를 다루지 못하면 이유를 보이고 멈춘다. 상태줄과 `/spec-distill:roadmap-status` 는 gh 를 부르지 않고 PR 캐시만 읽는다. 나눈 일은 로드맵 잡기가 끝맺음에서 커밋 뒤 브랜치를 push 하고 gh 로 PR 을 열고, 사용자가 고르면 PR 주소의 레포가 `origin` 인지 대조하고 CI 검사가 끝난 뒤 PR 을 열 때 push 한 끝 커밋에 묶어 머지한 다음, PR 이 실제로 머지됐는지 확인하고 `origin` 을 받는다 — 지휘자가 로드맵을 기본 브랜치에서 읽기 때문이다. gh 가 없거나 실패하면 그 걸음만 건너뛰고 직접 머지하라고 알린다.
-- **herdr-core** (외부, 권장) — 있으면 지휘자가 계획 · 구현 담당자를 `hc` 로 따로 띄운 세션으로 돌린다. 없으면 계획 · 구현 담당자는 하위 agent 로 돈다 — 설치를 요구하지 않고 한 줄로 알린다. 명령 문법은 판마다 바뀌므로 매번 `hc --skill` 에서 읽는다. 판은 의존 표의 herdr-core 행이 기록한다 — 진입에서 멈추거나 알리지 않는다.
+- **herdr-core** (외부, 권장) — 있으면 지휘자가 계획 · 구현 담당자를 `hc` 로 따로 띄운 세션으로 돌린다. 없으면 계획 · 구현 담당자는 하위 agent 로 돈다 — 설치를 요구하지 않고 한 줄로 알린다. 명령 문법은 판마다 바뀌므로 매번 `hc --skill` 에서 읽는다.
 - **codex CLI** (외부, optional) — 있으면 문서 리뷰 엔진 라운드(design doc · context brief · intent seed)에 병렬 독립 co-reviewer로 참여(model diversity). 없거나 auth 미설정이면 Claude-only로 graceful degrade + loud advisory(crash 없음). kill switch `DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1`.
 
 ## License
