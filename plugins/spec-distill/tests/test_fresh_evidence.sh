@@ -21,7 +21,7 @@ fi
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
-SCRATCH="$(mktemp -d -t sd-fresh-XXXXXX)" || { echo "scratch 생성 실패" >&2; exit 1; }
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/sd-fresh.XXXXXX")" || { echo "scratch 생성 실패" >&2; exit 1; }
 [ -n "$SCRATCH" ] && [ -d "$SCRATCH" ] || { echo "scratch 가 유효한 디렉토리가 아니다" >&2; exit 1; }
 trap 'rm -rf "$SCRATCH"' EXIT
 

@@ -19,7 +19,7 @@ V="$PLUGIN_ROOT/scripts/verdict.py"
 FENCE_PY="$PLUGIN_ROOT/tests/lib/verdict_fence.py"
 SHELLS="bash"; command -v zsh >/dev/null 2>&1 && SHELLS="bash zsh"
 
-T="$(mktemp -d)"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패" >&2; exit 1; }
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패" >&2; exit 1; }
 trap 'rm -rf "$T"' EXIT
 SID="noreread01"
 R="$T/r"

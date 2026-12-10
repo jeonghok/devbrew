@@ -96,11 +96,13 @@ class Repo(unittest.TestCase):
         return rc, buf.getvalue()
 
     def gh_origin(self):
-        """가짜 gh 를 부르는 사례 — 픽스처의 origin 은 로컬 경로라 gh_repo 가 슬러그를 뽑지 못한다. 슬러그만 바꾼다."""
+        """가짜 gh 를 부르는 사례 — 픽스처의 origin 은 로컬 경로라 gh_repo 가 슬러그를 뽑지 못한다. 슬러그만 바꾼다 — gh 에 넘기는
+        `gh_slug` 와 owner 를 읽는 `origin_slug` 둘 다(같은 origin 의 두 얼굴)."""
         from unittest import mock
-        patch = mock.patch.object(L.gh_repo, "origin_slug", return_value=("github.com", "me", "r"))
-        patch.start()
-        self.addCleanup(patch.stop)
+        for name in ("origin_slug", "gh_slug"):
+            patch = mock.patch.object(L.gh_repo, name, return_value=("github.com", "me", "r"))
+            patch.start()
+            self.addCleanup(patch.stop)
 
 
 class Fixture(unittest.TestCase):
@@ -447,6 +449,102 @@ class Resources(Repo):
         self.assertFalse(p.exists())
         self.assertIn("feature/a1", sh(self.w, "branch", "--list", "feature/a1"))
         self.assertEqual(cs.load(L.mpath(self.w, RM), RM)["자원"], [])
+
+    def _owner_keys(self):
+        """레포 설정에 남은 worktree 주인 기록 키(devbrew.worktree.*) — 없으면 빈 글."""
+        r = subprocess.run(["git", "-C", str(self.w), "config", "--local", "--name-only", "--get-regexp", r"^devbrew\.worktree\."],
+                           env=ENV, capture_output=True, encoding="utf-8")
+        return r.stdout.strip()
+
+    def test_cleanup_disowns_removed_epic_worktree(self):   # AC4a
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        p = self.add_wt("wt-own", "feature/a1")
+        self._row(p)
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, ENV):
+            self.assertEqual(workspace.own(str(p), SID, "A1", None)[0], 0)
+            self.assertIn("wt-own", self._owner_keys())
+            # 숫자 꼬리 고아 키가 있어도 지우기 전에 잡아 둔 관리 이름으로 그 기록만 지운다
+            sh(self.w, "config", "devbrew.worktree.wt-own1.purpose", "orphan")
+            with redirect_stderr(err):
+                rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(p.exists())
+        self.assertEqual(err.getvalue(), "", "후보가 여럿이라는 경고가 없다")
+        self.assertEqual(self._owner_keys(), "devbrew.worktree.wt-own1.purpose",
+                         "지운 worktree 의 주인 기록 키는 없고 고아 키는 그대로다")
+
+    def test_cleanup_disown_failure_only_warns(self):   # AC5
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        p = self.add_wt("wt-own2", "feature/a2")
+        self._row(p)
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, ENV), mock.patch.object(workspace, "disown_name", side_effect=RuntimeError("boom")), \
+                redirect_stderr(err):
+            rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(p.exists())
+        self.assertEqual(self._rows(), [], "자원 줄은 그대로 빠진다")
+        lines = err.getvalue().splitlines()
+        self.assertEqual(len(lines), 1, err.getvalue())
+        self.assertIn("boom", lines[0], "그 한 줄에 실패 사유가 든다")
+
+    def test_cleanup_disown_rc4_or_missing_module_only_warns(self):   # AC5 — 예외 없는 실패 · import 실패
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        cases = (
+            ("wt-own3", "feature/a3", mock.patch.object(workspace, "disown_name", return_value=(4, "잠금")), "잠금"),
+            ("wt-own4", "feature/a4", mock.patch.dict(sys.modules, {"workspace": None}), "workspace"),
+        )
+        for name, branch, patch, why in cases:
+            p = self.add_wt(name, branch)
+            self._row(p)
+            err = io.StringIO()
+            with mock.patch.dict(os.environ, ENV), patch, redirect_stderr(err):
+                rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+            self.assertEqual(rc, 0, out)
+            self.assertFalse(p.exists(), name)
+            lines = err.getvalue().splitlines()
+            self.assertEqual(len(lines), 1, err.getvalue())
+            self.assertIn(why, lines[0], "그 한 줄에 실패 사유가 든다")
+        self.assertEqual(self._rows(), [], "자원 줄은 그대로 빠진다")
+
+    def test_cleanup_admin_name_crash_warns_once_and_guesses(self):   # 관리 이름 잡기가 터져도 경고 한 줄 · 짐작으로 지운다
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        p = self.add_wt("wt-own5", "feature/a5")
+        self._row(p)
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, ENV):
+            self.assertEqual(workspace.own(str(p), SID, "A1", None)[0], 0)
+            with mock.patch.object(workspace, "admin_name", side_effect=TypeError("boom")), redirect_stderr(err):
+                rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("정리했다", out)
+        self.assertFalse(p.exists())
+        self.assertEqual(len(err.getvalue().splitlines()), 1, err.getvalue())
+        self.assertEqual(self._owner_keys(), "", "짐작으로 지운다")
+
+    def test_cleanup_disowns_removed_merge_copy(self):
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        copy = self._mdir() / "merge-check" / "run-z" / "merged"
+        copy.parent.mkdir(parents=True)
+        sh(self.w, "worktree", "add", "-q", "--detach", str(copy), "trunk")
+        self._row(copy)
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, ENV):
+            self.assertEqual(workspace.own(str(copy), SID, None, "merge-check")[0], 0)
+            self.assertIn("merged", self._owner_keys())
+            # 숫자 꼬리 고아 키가 있어도 지우기 전에 잡아 둔 관리 이름으로 그 기록만 지운다
+            sh(self.w, "config", "devbrew.worktree.merged1.purpose", "orphan")
+            with redirect_stderr(err):
+                rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(copy))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(err.getvalue(), "", "후보가 여럿이라는 경고가 없다")
+        self.assertEqual(self._owner_keys(), "devbrew.worktree.merged1.purpose", "지운 사본의 키만 없고 고아 키는 그대로다")
 
     def _mdir(self):
         return L.mpath(self.w, RM).parent
@@ -1735,6 +1833,16 @@ class PrRecord(Repo):
 
     def test_url_same_repo_other_case_accepted(self):
         rc, out = self.record("--pr", "https://GitHub.com/ME/R/pull/7")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.numbers(), [("A1", "feature/a1", "#7")])
+
+    def test_url_matches_resolved_ssh_alias_origin(self):
+        """origin 이 SSH 별칭(github-work)이면 PR 주소는 푼 호스트(github.com)와 견준다 — 글자 그대로의 origin 과 견주면
+        같은 레포의 PR 을 「origin 이 아니다」 로 거절한다(#268-3)."""
+        from unittest import mock
+        with mock.patch.object(L.gh_repo, "origin_slug", return_value=("github-work", "me", "r")), \
+                mock.patch.object(L.gh_repo, "gh_slug", return_value=("github.com", "me", "r")):
+            rc, out = self.record("--pr", "https://github.com/me/r/pull/7")
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.numbers(), [("A1", "feature/a1", "#7")])
 

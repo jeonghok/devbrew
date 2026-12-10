@@ -55,6 +55,7 @@ import branch_tip  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import gh_repo  # noqa: E402
 import human_lines as HL  # noqa: E402
+import owner_record  # noqa: E402
 import repo_defaults  # noqa: E402
 import session_record  # noqa: E402
 import suite_lock  # noqa: E402
@@ -983,9 +984,11 @@ def c_cleanup(root, a) -> int:
         if pid:
             raise Fail(3, "공유 스위트 잠금을 누가 쥐고 있다(주인 %s) — 스위트가 끝난 뒤 지운다: %s" % (pid, path))
         if path.exists():
+            name = owner_record.admin_name(path)   # 지우기 전에 관리 이름을 잡아 둔다 — 지운 뒤 짐작하지 않게
             rc, _o, err = git(root, "worktree", "remove", "--force", str(path))
             if rc:
                 raise Fail(3, "스위트 대조 사본을 지우지 못했다: %s" % err)
+            owner_record.record("disown", path, repo=root, name=name)
         run = path.resolve().parent   # 실행 폴더(run-<ts>) — 남은 사본이 없으면 임시 폴더 · 결과와 함께 지운다
         if run.is_dir() and not any((run / n).exists() for n in ("base", "merged")):
             try:
@@ -1018,9 +1021,11 @@ def c_cleanup(root, a) -> int:
                 print(l)
             print("지우지 않았다 — 위 내용을 사용자에게 보이고 묻는다(--force 를 쓰지 않는다)")
             return 1
+        name = owner_record.admin_name(path)   # 지우기 전에 관리 이름을 잡아 둔다 — 지운 뒤 짐작하지 않게
         rc, _o, err = git(root, "worktree", "remove", str(path))
         if rc:
             raise Fail(3, "worktree 를 지우지 못했다: %s" % err)
+        owner_record.record("disown", path, repo=root, name=name)
     if path.exists():
         raise Fail(3, "지웠는데 아직 남아 있다 — 자원 줄을 그대로 둔다: %s" % path)
     update(root, a.roadmap, a.session,
@@ -1848,7 +1853,7 @@ def c_pr_record(root, a) -> int:
     load(root, a.roadmap)  # 깨진 기계 상태는 gh 를 부르기 전에 멈춘다
     if url is not None:
         try:
-            origin = gh_repo.origin_slug(str(root))
+            origin = gh_repo.gh_slug(str(root))
         except gh_repo.GhStop as exc:
             raise Fail(3, str(exc))
         if (url[0].lower(), url[1].casefold(), url[2].casefold()) != \

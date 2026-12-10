@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 EXTRACTOR="$ROOT/plugins/quality-gates/tests/lib/extract_codex_invocations.py"
 . "$ROOT/shared/tests/assert.sh"
 
-tmp="$(mktemp -d -t qg-extract-XXXXXX)" || exit 1
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/qg-extract.XXXXXX")" || exit 1
 trap 'rm -rf "$tmp"' EXIT
 
 # codex 호출을 담은 최소 픽스처. `codex exec` 는 비-주석 줄에 있어야 한다.

@@ -52,7 +52,7 @@ fi
 export PYTHONDONTWRITEBYTECODE=1
 VO="$ROOT/shared/tests/variant_of.py"
 TAB="$(printf '\t')"
-TMPD="$(mktemp -d -t variant-of-XXXXXX)" || exit 1
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/variant-of.XXXXXX")" || exit 1
 [ -n "$TMPD" ] && [ -d "$TMPD" ] || exit 1
 trap 'rm -rf "$TMPD"' EXIT
 

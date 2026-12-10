@@ -149,7 +149,7 @@ has   "$SR" '<!-- advice-display:end -->' "AC8(양성 짝): advice 표시 펜스
 ALLF="$(awk -v b='<!-- advice-all:begin -->' -v e='<!-- advice-all:end -->' 'index($0,b){f=1;next} index($0,e){f=0} f&&/^```bash$/{c=1;next} f&&c&&/^```$/{c=0;next} f&&c' "$SR")"
 [ -n "$ALLF" ] && ok "전제(ledger1): advice-all 펜스를 뽑았다" || no "전제(ledger1): advice-all 펜스가 비었다 — 아래 칸이 공허하다"
 assert_contains "$ALLF" '[ -z "${STATE_DIR:-}" ] || [ ! -f "$STATE_DIR/docreview-state.md" ]' "ledger1: 참고 전부 보기 펜스가 빈 STATE_DIR · 원장 부재를 가린다"
-AT="$(mktemp -d -t sd-advall-XXXXXX)" || exit 1
+AT="$(mktemp -d "${TMPDIR:-/tmp}/sd-advall.XXXXXX")" || exit 1
 mkdir -p "$AT/root/scripts" "$AT/sd" "$AT/tmp"
 printf '%s\n' 'import sys, os' 'a = sys.argv[1:]' \
   'sys.exit(1 if a[0] == "path-inside" and os.environ.get("ADV_OUTSIDE") == "1" else 0) if a[0] == "path-inside" else print("stub")' > "$AT/root/scripts/state_path.py"

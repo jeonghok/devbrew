@@ -14,7 +14,7 @@ OBS_REPO="$ROOT"
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
-SCRATCH="$(mktemp -d -t qg-gate-XXXXXX)" || exit 1
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/qg-gate.XXXXXX")" || exit 1
 # 감지기 부재는 사본의 링크를 지워 재고, 실제 배포 지점은 건드리지 않는다.
 # 사본 트리는 `plugins/<플러그인>/` 과 `shared/` 를 레포와 같은 깊이로 둔다 — 감지기 링크는
 # 상대 링크(`../../../shared/codex/detect_codex.sh`)라 그 깊이여야 사본 안을 가리킨다.

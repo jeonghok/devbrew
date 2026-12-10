@@ -1,5 +1,50 @@
 # Changelog
 
+## [12.14.0] — 2026-12-10
+
+### Added
+- **작업 자리 약속** — 지휘자와 intent-sync 가 만드는 worktree 의 주인을 `workspace.py own` 으로 적는다. 대조 사본(`merge_check.py`)과 에픽 worktree 정리(`conductor_ledger.py cleanup`)는 worktree 를 만들거나 지울 때 그 주인 기록을 적거나 지운다. 레포 아래 worktree 를 한눈에 보려면 `workspace.py list` 를 쓴다(`references/workspace-convention.md`).
+- 원격 서버에서는 레포 자리를 그 서버의 `devbrew.workspaceRoot` 에서 가져온다. 서버에 레포가 없으면 지휘자가 한 번 묻고 clone 한다(`references/conductor-remote.md`).
+
+## [12.13.1] — 2026-12-10
+
+### Fixed
+- **스위트 대조의 바이트코드 캐시** — `merge_check.py` 가 테스트 명령과 탐지 경로의 `.pyc` 를 사본별 임시 폴더(대조가 끝나면 지운다) 아래로 보낸다. 공유 `run-test-selection.sh` 도 일회용 트리의 캐시와 venv 준비가 남기던 `cacert.pem` 을 그 트리와 함께 지운다(#392). 직접 정한 `PYTHONPYCACHEPREFIX` 는 그대로 둔다.
+
+## [12.13.0] — 2026-12-10
+
+### Added
+- **로드맵의 아직 모르는 부분**(#424) — 로드맵 잡기가 미정마다 「그 질문을 지금 적을 수 있는가」로 가른다. 적을 수 있지만 막힌 일은 에픽으로 두되 범위 「안 한다」 첫머리에 `막힘 — …` 줄을 적고 경로 예약은 「없음」으로 둔다. 적을 수 없는 미정은 가까운 에픽의 `미정 — …` 줄로 두고, 조사 에픽은 새 에픽이 생길 때만 「끝나면 …」 줄을 단다(`skills/roadmap-draft/SKILL.md`).
+- 지휘 걸음 3 과 손 절차 2 가 막힌 에픽의 설계를 시작하지 않고 병렬 짝에서 뺀다. 다른 로드맵 때문에 막힌 에픽은 건너뛸 때마다 그 산출물이 생겼는지 보고, 남은 에픽이 모두 막히면 기다리는 것을 보이고 멈춘다(`references/conducting-step-3.md` · `references/conducting-manual.md`).
+- 머지 뒤 재평가가 조사 에픽의 졸업 · 풀린 막힘 · `미정 —` 줄을 재분해 절차로 다룬다. 같은 에픽의 로드맵 수정 PR 이 열려 있으면 다시 열지 않는다(`references/conducting-step-6.md` · `references/conducting-manual.md`).
+- 컨텍스트 쌓기가 돌려 봐야만 아는 사실을 brief 전에 재고 레포 주장으로 싣는다(`skills/context-build/SKILL.md`).
+
+## [12.12.0] — 2026-12-09
+
+### Changed
+- 「사람에게 쓰는 글」 공통 지침의 제목 · 목록 줄이 긴 산문 대신 제목 · 목록 · 계층으로 나눠 쓰고, 이유와 결과를 잇는 설명은 문장으로 쓴다고 말한다. 적용 범위는 그대로다(사용자에게 보이는 글).
+- intent-sync 가 seed 의 「다시 검증할 것」 문단을 한 줄에 한 항목으로 쓴다 — 항목마다 마침표로 끝내고(«(사용자 확인)» 이 붙은 문장은 그 표시로 줄을 끝낸다), 줄 머리 표지 · 항목 안 줄바꿈 · 빈 줄을 넣지 않는다. seed 문법과 검사는 그대로다.
+
+## [12.11.3] — 2026-12-09
+
+### Fixed
+- **SSH 별칭 origin** — origin 이 `~/.ssh/config` 별칭(`git@github-work:o/r` 등)이면 gh 에 넘기는 호스트를 `ssh -G` 의 hostname 으로 푼다. github.com · `*.github.com` 과 gh 가 아는 호스트(`hosts.yml`)는 풀지 않는다. quality-gates 의 `gh-repo.sh` 와 같은 규칙이다. `ssh -G` 로 풀지 못하면 이제 멈춘다(전에는 별칭을 그대로 넘겨 gh 호출이 빗나갔다). 지휘자의 PR 번호 기록이 PR 주소와 origin 을 견줄 때도 푼 호스트를 쓴다.
+- **로드맵 상태의 git 사유** — 공통 조상을 찾지 못한 뒤 얕은 클론인지 확인하는 git 명령이 실패하면, 고정 문구 뒤에 git 이 낸 사유를 함께 보인다.
+- **깨진 계수 원장(공유 `docreview_state.py`)** — 원장의 `count_logged` 값이 list 가 아니면(null 포함) 옛 원장으로 읽지 않고 `count_logged_corrupt` 로 멈춘다. 계수 줄을 쓰기 전에 멈춘다.
+- **실패한 조사의 기록 항목** — 컨텍스트 쌓기 지시문이 실패 · 거부된 조사도 `research_log` 에 같은 번호로 한 항목을 더한다고 밝힌다.
+- **`codex_jsonl.py` docstring** — 잘못된 이스케이프 경고가 나지 않고, 도출 명령의 `\1` 이 제어 글자로 바뀌지 않는다.
+
+## [12.11.2] — 2026-12-09
+
+### Fixed
+- **레포 밖 codex 러너 알림** — git 레포 밖에서 `codex_profile` 을 적지 않았으면 codex 러너가 「레포 설정에서 읽지 못했을 수 있어」 줄을 내지 않는다. 레포 밖에는 놓칠 레포 설정이 없다. 사용자 설정에 적은 `codex_profile` 은 레포 밖에서도 그대로 먹는다.
+
+## [12.11.1] — 2026-12-09
+
+### Fixed
+- **임시 폴더 위치** — 공유 `run_docreview_codex_reviewer.sh` · `runner_common.sh` 와 `roadmap-draft` 의 `pr-merge.md` · `spec-review` skill 의 `mktemp` 가 `"${TMPDIR:-/tmp}/<이름>.XXXXXX"` 꼴이다. macOS 에서 `-t` · 이름 없는 꼴은 TMPDIR 를 무시하고 사용자 임시 폴더에 만들었다.
+- **docreview codex 러너의 끝 정리** — 작업 폴더를 지우지 못해도 「codex 실패」 기록을 먼저 남기고 경고 한 줄만 낸다. 전에는 지우기 실패가 끝 트랩을 멈춰, 중단된 실행의 빈 결과가 「지적 0건」으로 읽힐 수 있었다.
+
 ## [12.11.0] — 2026-12-09
 
 ### Changed

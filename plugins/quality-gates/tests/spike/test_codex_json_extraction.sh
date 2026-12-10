@@ -43,7 +43,7 @@ set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 PROMPT_FILE="$SCRIPT_DIR/spike_prompt.md"
-OUT_DIR="$(mktemp -d -t qg-codex-spike-XXXXXX)"
+OUT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/qg-codex-spike.XXXXXX")"
 trap 'rm -rf "$OUT_DIR"' EXIT
 
 [[ -f "$PROMPT_FILE" ]] || { echo "Missing $PROMPT_FILE" >&2; exit 1; }

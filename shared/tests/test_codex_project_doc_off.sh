@@ -18,7 +18,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 1
 . "$ROOT/shared/tests/assert.sh"
 
-T="$(mktemp -d)" || { echo "임시 폴더 실패"; exit 1; }
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { echo "임시 폴더 실패"; exit 1; }
 trap 'rm -rf "$T"' EXIT
 
 cat > "$T/scan.py" <<'PY'
