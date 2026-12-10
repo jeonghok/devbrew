@@ -599,10 +599,6 @@ detect를 돌린다 — 리터럴 bash 게이트로의 전환은 이 사이클 �
 |---|---|
 | `not_installed` | Codex CLI not installed — `npm i -g @openai/codex` |
 | `auth_missing` | codex auth missing — `codex login` 또는 `CODEX_API_KEY` |
-| `timeout_binary_missing` | no `timeout`/`gtimeout` on PATH — `brew install coreutils` |
-| `known_bad_version` | version known-bad (0.120.0/1/2 stdin deadlock) — 업그레이드 필요 |
-| `version_below_floor` | version_below_floor — stdin prompt(`codex exec -`)는 0.118.0 이상이 필요하다 |
-| `version_unreadable` | version_unreadable — `codex --version`에서 semver를 읽지 못했다 |
 | `killswitch_config_missing` | 형제 설정 `codex-killswitch.conf`가 없다 — `plugins/quality-gates/scripts/codex-killswitch.conf` 확인 |
 | `killswitch_config_incomplete` | 위 conf에 `CODEX_KILL_SWITCH_VAR` 값이 없다 — conf 파일 점검 |
 | `killswitch_config_invalid` | 위 conf의 값이 유효한 식별자가 아니다(공백만·CRLF·탭·메타문자 등) — conf 파일 점검 |

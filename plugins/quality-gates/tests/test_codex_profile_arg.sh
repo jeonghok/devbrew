@@ -227,7 +227,7 @@ run_ch() {  # run_ch <표시 이름> <env 인자...> — code 러너를 cfg-deep
     /bin/bash "$QG/scripts/run_codex_reviewer.sh" "$T/tiny.diff" "$T/proj" "$T/out.code" >/dev/null 2>"$T/err.code" || true
   [ -f "$T/args.code" ] && ok "$label: codex 까지 닿았다" || no "$label: codex 에 닿지 못했다"
 }
-LEG='codex_profile deep 이 config.toml 의 옛 칸에 있어 -p 없이 돈다 — codex 를 deep.config.toml 을 읽는 판\(0\.172 이상\)으로 올리고, 설정을 '
+LEG='codex_profile deep 이 config.toml 의 옛 칸에 있어 -p 없이 돈다 — codex 를 deep.config.toml 을 읽는 판으로 올리고, 설정을 '
 run_ch ch-legacy CODEX_HOME="$T/ch-legacy"
 assert_eq "$(count_p "$T/args.code")" "0" "ch-legacy: 옛 표 — -p 없음"
 assert_file_grep "$T/err.code" "^\[quality-gates\] ${LEG}$T/ch-legacy/deep.config.toml 로 옮긴 뒤 옛 칸을 지운다\$" "ch-legacy: 옛 표 글 그대로"

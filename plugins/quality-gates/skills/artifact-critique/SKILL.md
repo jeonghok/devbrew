@@ -246,8 +246,7 @@ Agent({
     `rc==3 → rm -f` 패턴을 구현하고 있다.
   - 출력이 `codex_failed: true`면 **가용 판정 후 런타임 실패**: `> [quality-gates] codex 가용 판정 후 런타임 실패(<reason>) — degraded, codex 없이 비평자만으로 비평.` (crash 아님, C7) codex.yaml은 병합에서 제외.
 - `codex_available: false` → **미가용**: `> [quality-gates] codex 미가용(<skip_reason>) — codex 없이 비평자만으로 비평.` (위 런타임-실패 문구와 **구분**된 별도 라인.) `<skip_reason>` 자리에는
-  `not_installed`·`auth_missing`·`timeout_binary_missing`·`known_bad_version`·
-  `version_below_floor`·`version_unreadable`·`kill_switch`·`inside_codex_sandbox`
+  `not_installed`·`auth_missing`·`kill_switch`·`inside_codex_sandbox`
   외에 형제 설정 `codex-killswitch.conf` 문제를 가리키는 `killswitch_config_missing`·
   `killswitch_config_incomplete`·`killswitch_config_invalid`도 정상적으로 올 수
   있다(정본 통합 이후 새 사유 — `kill_switch`는 이 SKILL이 사용자에게 안내하는
