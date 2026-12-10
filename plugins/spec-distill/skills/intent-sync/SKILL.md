@@ -372,7 +372,9 @@ ROOT="$(python3 "$SD/scripts/state_path.py" state-root --ensure)" || ROOT=""
 IDIR="$(python3 "$SD/scripts/repo_defaults.py" get intent_dir)" || IDIR=""
 [ -n "$IDIR" ] || { echo "[spec-distill] 의도 폴더를 정하지 못했다 — 위 줄의 사유를 고친 뒤 다시 돌린다" >&2; exit 1; }
 # 레포 꼭대기에서 돈다 — 하위 폴더에서 연 세션도 seed · 기록 파일의 자리와 커밋 · 구조 검사가 레포 꼭대기 기준이다
-TOP="$(git rev-parse --show-toplevel)" && cd "$TOP"
+# 레포 밖이면 지금 폴더 그대로다. 꼭대기를 찾았는데 옮기지 못하면 멈춘다 — 하위 폴더 기준으로 경로를 짓지 않는다.
+TOP="$(git rev-parse --show-toplevel 2>/dev/null)" || TOP=""
+[ -z "$TOP" ] || cd "$TOP" || exit 1
 # 두 산출 문서의 이름. 첫 라운드는 TOPIC 으로 정하고, audit 을 처음 쓸 때 frontmatter `session_id` 에 이 세션 id 를
 # 적는다. 그 뒤로는 그 audit 에서 되찾는다 — 이 블록을 다시 돌리면 같은 두 경로가 나온다. TOPIC 이 실값이면 그 주제의
 # audit 만 되찾는다 — 같은 세션에서 다른 주제로 다시 열면 옛 주제의 audit · seed 를 다시 쓰지 않고 새 이름으로 간다.
