@@ -42,6 +42,28 @@ class TestClassify(unittest.TestCase):
             with self.subTest(args=args):
                 self.assertEqual(m.classify(*args), want)
 
+    # 뺄 조건(2 · 3)에 맞아도 빼지 않고 표시만 다는 두 줄 — 1 다음, 2 앞이다.
+    # (name, in_base, base, head, local, mode_changed, base_known) -> (result, reason)
+    DEMOTE_CASES = [
+        ((True,  True,  "",      "",      False, True,  True),  ("flag", "mode-change")),     # 3 이 될 것
+        ((False, True,  "set",   "",      False, True,  True),  ("flag", "mode-change")),     # 2 가 될 것
+        ((True,  True,  "unset", "",      False, True,  True),  ("kept", "repo-attr")),       # 1 이 먼저
+        ((False, True,  "",      "",      False, True,  True),  ("review", "")),              # 뺄 것이 아니면 기록 없음
+        ((False, True,  "",      "set",   False, True,  True),  ("flag", "change-attr")),     # 뺄 것이 아니면 6 그대로
+        ((False, True,  "set",   "",      True,  True,  True),  ("flag", "local-attr")),      # 뺄 것이 아니면 5 그대로
+        ((True,  True,  "",      "",      False, False, False), ("flag", "no-origin-head")),  # 3 이 될 것
+        ((False, False, "set",   "",      False, False, False), ("flag", "no-origin-head")),  # 2 가 될 것 · 새 경로도
+        ((True,  False, "",      "",      False, False, False), ("flag", "new-file")),        # 뺄 것이 아니면 4 그대로
+        ((True,  True,  "unset", "",      False, False, False), ("kept", "repo-attr")),       # 1 이 먼저
+        ((False, True,  "",      "",      False, False, False), ("review", "")),              # 7 그대로
+        ((True,  True,  "",      "",      False, True,  False), ("flag", "no-origin-head")),  # 둘 다면 기준 없음이 먼저
+    ]
+
+    def test_demote_table(self):
+        for args, want in self.DEMOTE_CASES:
+            with self.subTest(args=args):
+                self.assertEqual(m.classify(*args), want)
+
 
 class TestNameRule(unittest.TestCase):
     HIT = [b"yarn.lock", b"a/b/Cargo.lock", b"package-lock.json", b"npm-shrinkwrap.json", b"pnpm-lock.yaml",
@@ -66,11 +88,13 @@ def z(*items):
     return b"".join(i + b"\0" for i in items)
 
 
-def raw_rec(path, in_base, status=b"M"):
-    """`git diff --raw -z --no-renames` 기록 하나. 기준에 없으면 앞 모드가 000000."""
+def raw_rec(path, in_base, status=b"M", modes=None):
+    """`git diff --raw -z --no-renames` 기록 하나. 기준에 없으면 앞 모드가 000000. modes 는 (앞, 뒤) 모드."""
     head = b":100644 100644 " if in_base else b":000000 100644 "
     if status == b"D":
         head = b":100644 000000 "
+    if modes is not None:
+        head = b":" + modes[0] + b" " + modes[1] + b" "
     return head + b"1111111 2222222 " + status + b"\0" + path + b"\0"
 
 
@@ -93,7 +117,7 @@ class DecideCase(unittest.TestCase):
         return str(p)
 
     def decide(self, paths, in_base=(), all_paths=None, base=None, head=None,
-               local=None, raw=None, base_raw=None, head_raw=None, local_dir=False):
+               local=None, raw=None, base_raw=None, head_raw=None, local_dir=False, extra=()):
         """base · head: {경로: 값}. 빠진 경로는 unspecified. local: None 이면 파일 없음.
         local_dir: 로컬 속성 경로를 폴더로 만든다(읽지 못하는 경우)."""
         base = base or {}
@@ -123,7 +147,7 @@ class DecideCase(unittest.TestCase):
              "--base-attr", self.put("battr.z", base_raw),
              "--head-attr", self.put("hattr.z", head_raw),
              "--local-attr", str(local_path),
-             "--out-excluded", str(out_excl)],
+             "--out-excluded", str(out_excl)] + list(extra),
             capture_output=True)
         excl = out_excl.read_bytes() if out_excl.exists() else None
         return r, excl
@@ -169,6 +193,57 @@ class TestDecide(DecideCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout, b"kept\0yarn.lock\0only-generated\0")
         self.assertEqual(excl, b"")
+
+    def test_mode_change_flagged(self):
+        # AC20: 근거 커밋과 변경 쪽의 파일 모드가 다르면 빼지 않고 표시만 단다 — 링크로 바뀜 · 실행 비트 · 속성으로 뺄 경로도.
+        # 지운 경로(뒤 모드 000000)와 새 경로(앞 모드 000000)는 모드가 바뀐 것이 아니다.
+        raw = (raw_rec(b"yarn.lock", True, status=b"T", modes=(b"100644", b"120000"))
+               + raw_rec(b"go.sum", True, modes=(b"100644", b"100755"))
+               + raw_rec(b"out/a.gen.html", True, modes=(b"100755", b"100644"))
+               + raw_rec(b"gone.lock", True, status=b"D")
+               + raw_rec(b"out/new.gen.html", False, status=b"A", modes=(b"000000", b"100755"))
+               + raw_rec(b"same.lock", True, modes=(b"100755", b"100755"))
+               + raw_rec(b"src/a.py", True, modes=(b"100644", b"100755")))
+        paths = [b"yarn.lock", b"go.sum", b"out/a.gen.html", b"gone.lock", b"out/new.gen.html",
+                 b"same.lock", b"src/a.py"]
+        r, excl = self.decide(paths, raw=raw,
+                              base={b"out/a.gen.html": b"set", b"out/new.gen.html": b"set"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, b"flag\0yarn.lock\0mode-change\0flag\0go.sum\0mode-change\0"
+                                   b"flag\0out/a.gen.html\0mode-change\0exclude\0gone.lock\0name\0"
+                                   b"exclude\0out/new.gen.html\0base-attr\0exclude\0same.lock\0name\0")
+        self.assertEqual(excl, b"gone.lock\0out/new.gen.html\0same.lock\0")
+
+    def test_mode_change_only_is_not_only_generated(self):
+        # 모드가 바뀐 생성 파일만 있는 변경 — 뺄 것이 없으니 「생성 파일뿐」 갈래가 아니라 표시 줄이 남는다.
+        r, excl = self.decide([b"go.sum"], raw=raw_rec(b"go.sum", True, modes=(b"100644", b"100755")))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, b"flag\0go.sum\0mode-change\0")
+        self.assertEqual(excl, b"")
+
+    def test_base_known_no_flags_instead_of_excluding(self):
+        # AC21: 근거 커밋을 정하지 못한 실행(--base-known no)은 빼지 않고 표시만 단다. 뗌 · 새 파일 표시는 그대로다.
+        paths = [b"yarn.lock", b"out/a.gen.html", b"new.min.js", b"keep.lock", b"src/a.py"]
+        kw = dict(in_base={b"yarn.lock", b"out/a.gen.html", b"keep.lock", b"src/a.py"},
+                  base={b"out/a.gen.html": b"set", b"keep.lock": b"unset"})
+        r, excl = self.decide(paths, extra=("--base-known", "no"), **kw)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, b"flag\0yarn.lock\0no-origin-head\0flag\0out/a.gen.html\0no-origin-head\0"
+                                   b"flag\0new.min.js\0new-file\0kept\0keep.lock\0repo-attr\0")
+        self.assertEqual(excl, b"")
+        # 양의 짝 — yes 와 생략은 같은 입력에서 뺀다.
+        for extra in (("--base-known", "yes"), ()):
+            with self.subTest(extra=extra):
+                r, excl = self.decide(paths, extra=extra, **kw)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(excl, b"yarn.lock\0out/a.gen.html\0")
+
+    def test_base_known_bad_value_rc2(self):
+        r, excl = self.decide([b"yarn.lock", b"src/a.py"], in_base={b"yarn.lock", b"src/a.py"},
+                              extra=("--base-known", "maybe"))
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertEqual(r.stdout, b"")
+        self.assertIsNone(excl)
 
     def test_local_attr_file(self):
         # AC18: 커밋되지 않는 속성 파일에 줄이 있으면 기준 속성의 닮으로 빼지 않는다.

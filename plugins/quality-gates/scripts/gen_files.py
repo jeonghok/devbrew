@@ -5,11 +5,13 @@ git 을 부르지 않는다. `review-diff.sh` 가 git 출력을 파일로 넘기
 경로는 바이트 그대로 다룬다(NUL 목록). 판정 표는 설계 §1, 이름 목록은 §2 다.
 
   gen_files.py decide --paths <f> --all <f> --raw <f> --base-attr <f> --head-attr <f>
-                      --local-attr <경로> --out-excluded <f>
+                      --local-attr <경로> --out-excluded <f> [--base-known yes|no]
 
     --paths 는 문서 경로를 뺀 바뀐 파일, --all 은 바뀐 경로 전부(둘 다 NUL 목록).
-    --raw 는 `git diff --raw -z --no-renames`, --base-attr · --head-attr 는
+    --raw 는 뺄 근거를 읽는 커밋과 변경 쪽 사이의 `git diff --raw -z --no-renames`(기준에 있었는지 ·
+    앞 · 뒤 모드), --base-attr · --head-attr 는
     `git check-attr -z --stdin linguist-generated` 출력. --local-attr 는 없어도 된다.
+    --base-known no 는 근거를 읽을 커밋을 정하지 못한 실행이다 — 빼지 않고 표시만 단다(생략하면 yes).
     stdout: `<kind>\\0<경로>\\0<사유>\\0` 기록(kind 는 exclude · flag · kept · dirname),
     --paths 차례. --out-excluded 에는 뺄 경로의 NUL 목록.
 
@@ -58,16 +60,24 @@ def name_hit(path: bytes) -> bool:
     return base in NAMES or base.endswith(SUFFIXES)
 
 
-def classify(name: bool, in_base: bool, base: str, head: str, local: bool) -> Tuple[str, str]:
+def classify(name: bool, in_base: bool, base: str, head: str, local: bool,
+             mode_changed: bool = False, base_known: bool = True) -> Tuple[str, str]:
     """설계 §1 표의 위에서부터 첫 줄. base · head 는 "set" · "unset" · ""."""
     if base == "unset" or head == "unset":                       # 1
         if name:
             return ("kept", "repo-attr" if base == "unset" else "change-attr")
         return ("review", "")
+    why = ""
     if base == "set" and not local:                              # 2
-        return ("exclude", "base-attr")
-    if in_base and name:                                         # 3
-        return ("exclude", "name")
+        why = "base-attr"
+    elif in_base and name:                                       # 3
+        why = "name"
+    if why:
+        if not base_known:                                       # 1-가
+            return ("flag", "no-origin-head")
+        if mode_changed:                                         # 1-나
+            return ("flag", "mode-change")
+        return ("exclude", why)
     if name:                                                     # 4
         return ("flag", "new-file")
     if base == "set":                                            # 5 (local 참)
@@ -104,20 +114,25 @@ def _paths(data: bytes, what: str) -> List[bytes]:
     return items
 
 
-def _in_base(data: bytes) -> set:
-    """`git diff --raw -z --no-renames`: 앞 모드가 000000 이 아닌 기록의 경로."""
+def _raw(data: bytes) -> Tuple[set, set]:
+    """`git diff --raw -z --no-renames` → (앞 모드가 000000 이 아닌 기록의 경로, 그 가운데 뒤 모드가
+    000000 이 아니면서 앞 모드와 다른 경로). 새 경로와 지운 경로는 모드가 바뀐 것으로 치지 않는다."""
     items = _split_z(data, "--raw")
     if len(items) % 2:
         raise BadInput("--raw 기록이 짝이 맞지 않는다")
-    found = set()
+    in_base = set()
+    mode_changed = set()
     for i in range(0, len(items), 2):
         head, path = items[i], items[i + 1]
         fields = head.split(b" ")
         if not head.startswith(b":") or len(fields) < 5 or not path:
             raise BadInput("--raw 기록의 꼴이 틀리다")
-        if fields[0][1:] != b"000000":
-            found.add(path)
-    return found
+        old, new = fields[0][1:], fields[1]
+        if old != b"000000":
+            in_base.add(path)
+            if new != b"000000" and new != old:
+                mode_changed.add(path)
+    return in_base, mode_changed
 
 
 _ATTR_VALUES = {b"set": "set", b"true": "set", b"unset": "unset", b"false": "unset"}
@@ -153,11 +168,13 @@ def _local_attr(path: str) -> bool:
 
 def decide(paths: List[bytes], all_paths: List[bytes], in_base: set,
            base: Dict[bytes, str], head: Dict[bytes, str],
-           local: bool) -> List[Tuple[str, bytes, str]]:
+           local: bool, mode_changed: frozenset = frozenset(),
+           base_known: bool = True) -> List[Tuple[str, bytes, str]]:
     """설계 §1 의 판정. 돌려주는 기록은 `review` 를 뺀 (kind, 경로, 사유)."""
     decided = []  # type: List[Tuple[str, bytes, str]]
     for p in dict.fromkeys(paths):
-        kind, why = classify(name_hit(p), p in in_base, base[p], head[p], local)
+        kind, why = classify(name_hit(p), p in in_base, base[p], head[p], local,
+                             p in mode_changed, base_known)
         decided.append((kind, p, why))
     # 3: 다른 바뀐 경로의 폴더 이름(`x` 와 `x/…`)인 뺄 경로는 리뷰로 되돌린다.
     dirs = set()
@@ -180,6 +197,7 @@ def _record(fields: List[bytes]) -> bytes:
 
 _DECIDE_ARGS = ("--paths", "--all", "--raw", "--base-attr", "--head-attr",
                 "--local-attr", "--out-excluded")
+_DECIDE_OPTIONAL = ("--base-known",)
 _JOIN_ARGS = ("--decisions", "--numstat")
 _SLOT_ARGS = ("--gen-files", "--diff", "--out")
 _SLOT_OPTIONAL = ("--paths-file",)
@@ -188,7 +206,7 @@ _SLOT_OPTIONAL = ("--paths-file",)
 def _usage(msg: str) -> int:
     sys.stderr.write(
         "gen_files: %s\nusage: gen_files.py decide --paths <f> --all <f> --raw <f> "
-        "--base-attr <f> --head-attr <f> --local-attr <f> --out-excluded <f>\n"
+        "--base-attr <f> --head-attr <f> --local-attr <f> --out-excluded <f> [--base-known yes|no]\n"
         "       gen_files.py join --decisions <f> --numstat <f>\n"
         "       gen_files.py slot --gen-files <f> --diff <f> --out <f> [--paths-file <f>]\n"
         "       gen_files.py section <gen-files>\n" % msg)
@@ -210,17 +228,18 @@ def _parse_opts(rest: List[str], names: Tuple[str, ...],
     return opts
 
 
-def _run_decide(o: Dict[str, str]) -> int:
+def _run_decide(o: Dict[str, Optional[str]]) -> int:
     paths = _paths(_read(o["--paths"]), "--paths")
     all_paths = _paths(_read(o["--all"]), "--all")
-    in_base = _in_base(_read(o["--raw"]))
+    in_base, mode_changed = _raw(_read(o["--raw"]))
     base = _attrs(_read(o["--base-attr"]), "--base-attr")
     head = _attrs(_read(o["--head-attr"]), "--head-attr")
     for what, attrs in (("--base-attr", base), ("--head-attr", head)):
         if any(p not in attrs for p in paths):
             raise BadInput("%s 에 --paths 의 경로가 빠져 있다" % what)
     local = _local_attr(o["--local-attr"])
-    records = decide(paths, all_paths, in_base, base, head, local)
+    records = decide(paths, all_paths, in_base, base, head, local,
+                     frozenset(mode_changed), o["--base-known"] != "no")
     excluded = [p for kind, p, _ in records if kind == "exclude"]
     try:
         Path(o["--out-excluded"]).write_bytes(_record(excluded))
@@ -396,8 +415,12 @@ def main(argv: List[str]) -> int:
     if argv[0] == "slot":
         so = _parse_opts(argv[1:], _SLOT_ARGS, _SLOT_OPTIONAL)
         return _usage("알 수 없는 인자 · 값 없음 · 빠진 인자") if so is None else _run_slot(so)
-    names = _DECIDE_ARGS if argv[0] == "decide" else _JOIN_ARGS
-    o = _parse_opts(argv[1:], names)
+    if argv[0] == "decide":
+        o = _parse_opts(argv[1:], _DECIDE_ARGS, _DECIDE_OPTIONAL)
+        if o is not None and o["--base-known"] not in (None, "yes", "no"):
+            return _usage("--base-known 은 yes 나 no 다")
+    else:
+        o = _parse_opts(argv[1:], _JOIN_ARGS)
     if o is None:
         return _usage("알 수 없는 인자 · 값 없음 · 빠진 인자")
     try:
