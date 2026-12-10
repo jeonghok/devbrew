@@ -27,7 +27,7 @@
 #   review-i<N>.self-state 건너뛴 untracked qg 상태 경로(한 줄에 하나, 없으면 빈 파일)
 #   review-i<N>.gen-files  생성 파일 판정(gen_files.py) — 첫 여섯 줄은 stdout 의 generated_* 세 줄 · large_files ·
 #                          too_large · batches 와 같고, 그 뒤에 exclude<TAB><경로><TAB><name|base-attr><TAB><더한 줄><TAB><뺀 줄> ·
-#                          flag<TAB><경로><TAB><new-file|local-attr|change-attr> ·
+#                          flag<TAB><경로><TAB><new-file|local-attr|change-attr|mode-change|no-origin-head> ·
 #                          kept<TAB><경로><TAB><repo-attr|change-attr|only-generated> 줄(판정 차례), 그 뒤에
 #                          large<TAB><경로><TAB><바이트> · too-large<TAB><경로><TAB><바이트> 줄(경로는 esc_name)
 #   review-i<N>.gen.diff   생성 파일로 뺀 경로의 diff 조각만(뺀 것이 없으면 빈 파일)
@@ -47,6 +47,9 @@
 # 생성 파일(gen_files.py 가 판정)로 뺀 경로는 문서 경로와 따로 센다 — excluded: 는 문서 경로 수 그대로이고
 # filtered_files: 는 두 제외를 모두 뺀 뒤의 수다. 생성 파일로 뺄 경로가 다른 바뀐 경로의 폴더 이름이면 빼지 않고
 # 리뷰한다(stderr 한 줄). 속성 읽기 · 판정 · 크기 재기가 실패하면 rc 4.
+# 생성 파일로 빼는 근거(기준 쪽 속성 · 기준에 있었는지 · 기준의 파일 모드)는 기본 브랜치에 머지된 커밋에서만 읽는다 —
+# range 의 시작이 origin/HEAD 의 조상이 아니면 merge-base(시작, origin/HEAD) 에서 읽고, origin/HEAD 가 없으면
+# 빼지 않고 표시만 단다(no-origin-head). 리뷰 diff 의 범위와 stdout 의 base: 는 시작 그대로다.
 #
 # qg 자기 산출물(이 실행의 --dir 바로 아래에서 아래 「qg 산출물 문법」 하나에 맞는 경로와 이 리포에
 # 등록된 이 세션의 qg 일회용 worktree)은 session · paths 의 untracked 목록에서만 건너뛰고(이 실행의 앞 단계 산출물이
@@ -260,7 +263,7 @@ QG_NAMES="$QG_NAMES"'|review-i[1-9][0-9]*\.(names|full\.diff|diff|doc-paths|self
 QG_NAMES="$QG_NAMES"'|review-i[1-9][0-9]*-slot-(security|recritic|ext-[a-z0-9-]+)-b[1-9][0-9]*-t[1-9]-(intent|diff|findings|scope)\.txt'
 QG_NAMES="$QG_NAMES"'|artifact-critique/(merged-t[0-9]+-r[0-9]+(\.yaml|-slot\.txt)|adversarial-t[0-9]+-r[0-9]+\.txt)'
 QG_NAMES="$QG_NAMES"'|result\.md\.tmp\.[0-9]+|e2e-(before|after)\.txt\.tmp|\.resolve-range\.[A-Za-z0-9]{6}'
-QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/(tracked|untracked|filtered|raw|gitmodules|all|excl|excl2|prefix|keep|roots|seen|files|missing|untr|ukeep|numstat|bin|nbin|reviewed|mother|mbin|cand|battr|hattr|gdec|gexcl|gjoin|gtrk|guntr|gnum|marks)\.z'
+QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/(tracked|untracked|filtered|raw|gitmodules|all|excl|excl2|prefix|keep|roots|seen|files|missing|untr|ukeep|numstat|bin|nbin|reviewed|mother|mbin|cand|battr|hattr|gdec|gexcl|gjoin|gtrk|guntr|gnum|marks|eraw)\.z'
 QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/(names|full\.diff|diff|doc-paths|doc-paths\.new|self-state|gen-files|gen\.diff|batches|diff\.sized)'
 QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/link\.(tmp|patch|out)'
 QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/settings(-local)?-(base|head)'
@@ -623,10 +626,35 @@ put_z "$T/untr.z" ${UNTR[@]+"${UNTR[@]}"} || gitfail "경로 목록을 쓰지 �
 "${GITD[@]}" --raw -z "${REV[@]}" -- "${PS[@]}" > "$T/raw.z" \
   || gitfail "git diff --raw 가 실패했다: ${REV[*]}"
 nul_list minus "$T/files.z" "$T/excl.z" > "$T/cand.z" || gitfail "생성 파일 후보를 가리지 못했다"
+# 뺄 근거를 읽는 커밋(EVID)과 그 커밋 대비 --raw(EVID_RAW — 기준에 있었는지 · 앞 · 뒤 모드). 기본은 리뷰 기준(BASE)과
+# raw.z 그대로다 — session · branch · paths 의 기준은 origin/HEAD 와의 merge-base 이고 topic 의 경계도 그 merge-base 들의
+# merge-base 라 늘 기본 브랜치의 조상이다. range 의 시작만 리뷰하는 브랜치 안의 커밋일 수 있다(좁은 재리뷰 · 쌓인 PR) —
+# 그 커밋의 속성 파일 · 파일 목록은 머지된 글이 아니다. 시작이 origin/HEAD 의 조상이 아니면 둘의 merge-base 에서 읽고,
+# origin/HEAD 가 없으면(resolve-baseline.sh 와 같은 판별) 조상인지 알 수 없어 빼지 않고 표시만 달게 한다(GEN_BASE_KNOWN).
+# 리뷰 diff 의 기준(BASE · REV)과 아래 gitlink 대조가 읽는 raw.z 는 바꾸지 않는다.
+EVID="$BASE"; EVID_RAW="$T/raw.z"; GEN_BASE_KNOWN=yes
+if [ "$MODE" = range ]; then
+  dflt="$(git symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null)" || dflt=""
+  if [ -n "$dflt" ] && git rev-parse --verify --quiet "${dflt}^{commit}" >/dev/null 2>&1; then
+    git merge-base --is-ancestor "$BASE" "$dflt" 2>/dev/null
+    anc_rc=$?
+    if [ "$anc_rc" -eq 1 ]; then
+      EVID="$(git merge-base "$BASE" "$dflt")" && [ -n "$EVID" ] \
+        || gitfail "범위의 시작과 기본 브랜치의 merge-base 를 풀지 못했다: $BASE"
+      EVID_RAW="$T/eraw.z"
+      "${GITD[@]}" --raw -z "$EVID" "$HEAD_LABEL" -- "${PS[@]}" > "$EVID_RAW" \
+        || gitfail "git diff --raw 가 실패했다: $EVID $HEAD_LABEL"
+    elif [ "$anc_rc" -ne 0 ]; then
+      gitfail "범위의 시작이 기본 브랜치의 조상인지 확인하지 못했다(rc $anc_rc): $BASE"
+    fi
+  else
+    GEN_BASE_KNOWN=no
+  fi
+fi
 read_attrs() {   # [check-attr 인자…] — cand.z 경로의 linguist-generated 값
   GIT_ATTR_NOSYSTEM=1 git -c core.attributesFile=/dev/null check-attr "$@" -z --stdin linguist-generated < "$T/cand.z"
 }
-read_attrs --source "$BASE" > "$T/battr.z" || gitfail "기준 쪽 속성을 읽지 못했다: $BASE"
+read_attrs --source "$EVID" > "$T/battr.z" || gitfail "기준 쪽 속성을 읽지 못했다: $EVID"
 if [ "$WORKTREE" -eq 1 ]; then
   read_attrs > "$T/hattr.z" || gitfail "작업 트리 쪽 속성을 읽지 못했다"
 else
@@ -634,9 +662,9 @@ else
 fi
 info_attr="$(git rev-parse --git-path info/attributes)" && [ -n "$info_attr" ] \
   || gitfail "로컬 속성 파일의 자리를 얻지 못했다"
-python3 -X utf8 "$HERE/gen_files.py" decide --paths "$T/cand.z" --all "$T/all.z" --raw "$T/raw.z" \
+python3 -X utf8 "$HERE/gen_files.py" decide --paths "$T/cand.z" --all "$T/all.z" --raw "$EVID_RAW" \
   --base-attr "$T/battr.z" --head-attr "$T/hattr.z" --local-attr "$info_attr" --out-excluded "$T/gexcl.z" \
-  > "$T/gdec.z"
+  --base-known "$GEN_BASE_KNOWN" > "$T/gdec.z"
 gf_rc=$?
 [ "$gf_rc" -eq 0 ] || gitfail "gen_files.py decide 가 실패했다(rc $gf_rc)"
 

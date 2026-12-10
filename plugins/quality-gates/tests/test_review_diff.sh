@@ -1812,6 +1812,126 @@ case_gen_failure_stops() {
   done
 }
 
+# ── 뺄 근거를 읽는 커밋 · 모드가 바뀐 파일 ─────────────────────────────────────
+# range 의 시작이 리뷰하는 브랜치 안의 커밋이면(좁은 재리뷰 · 쌓인 PR) 뺄 근거를 시작이 아니라
+# merge-base(시작, origin/HEAD) 에서 읽는다 — 브랜치가 스스로 단 속성 · 스스로 더한 이름 · 스스로 바꾼 모드로는
+# 빠지지 않는다(AC22). 리뷰 diff 의 범위(시작..끝)는 그대로다.
+case_gen_range_branch_start_reads_merge_base() {
+  echo "[생성 파일 — range 의 시작이 브랜치 안 커밋이면 머지 기준에서 근거를 읽는다]"
+  mkgen
+  mkdir -p "$R/app"
+  echo 'def login(): pass' > "$R/app/auth.py"
+  echo 'app/** linguist-generated' >> "$R/.gitattributes"
+  echo 'n@1' > "$R/new.lock"
+  chmod +x "$R/web/app.min.js"
+  g "$R" add -A; g "$R" commit -q -m first
+  local first; first=$(git -C "$R" rev-parse HEAD)
+  echo 'def login(): return 1' > "$R/app/auth.py"
+  echo 'n@2' > "$R/new.lock"
+  echo 'var a=2;' > "$R/web/app.min.js"
+  echo 'dep@2' >> "$R/yarn.lock"
+  echo '<p>2</p>' > "$R/out/a.gen.html"
+  echo 'x = 2' > "$R/src/a.py"
+  g "$R" commit -q -am second
+  local second; second=$(git -C "$R" rev-parse HEAD)
+  # 양성 대조 — 시작 커밋의 속성 파일은 app/auth.py 에 표시를 단다(옛 동작이면 base-attr 로 빠졌다).
+  assert_eq "$(git -C "$R" check-attr --source "$first" linguist-generated -- app/auth.py)" \
+    "app/auth.py: linguist-generated: set" "시작 커밋의 속성 파일은 app/auth.py 에 표시를 단다(양성 대조)"
+  printf 'start: %s\nend: %s\n' "$first" "$second" > "$D/range-scope.txt"
+  rd --mode range --scope-file "$D/range-scope.txt"
+  assert_eq "$RC" 0 "rc 0"
+  assert_eq "$(field base "$OUT")" "$first" "base 는 시작 커밋 그대로"
+  assert_eq "$(sort "$D/review-i1.names")" "$(git -C "$R" diff --name-only "$first" "$second" | sort)" \
+    "names 는 시작..끝 의 바뀐 경로 그대로"
+  assert_line "$D/review-i1.diff" "+++ b/app/auth.py" "리뷰 diff 에 app/auth.py 가 있다"
+  assert_eq "$(gen_row flag app/auth.py)" "flag${TAB}app/auth.py${TAB}change-attr" "app/auth.py 는 표시만(change-attr)"
+  assert_line "$D/review-i1.diff" "+++ b/new.lock" "리뷰 diff 에 브랜치가 더한 new.lock 이 있다"
+  assert_eq "$(gen_row flag new.lock)" "flag${TAB}new.lock${TAB}new-file" "new.lock 은 표시만(new-file)"
+  assert_line "$D/review-i1.diff" "+++ b/web/app.min.js" "리뷰 diff 에 브랜치가 모드를 바꾼 web/app.min.js 가 있다"
+  assert_eq "$(gen_row flag web/app.min.js)" "flag${TAB}web/app.min.js${TAB}mode-change" "web/app.min.js 는 표시만(mode-change)"
+  # 양의 짝 — 머지 기준에 근거가 있는 경로는 여전히 빠진다.
+  assert_no_line "$D/review-i1.diff" "+++ b/yarn.lock" "머지 기준에 있던 yarn.lock 은 빠진다"
+  assert_eq "$(gen_row exclude yarn.lock | cut -f 3)" name "yarn.lock 은 name"
+  assert_no_line "$D/review-i1.diff" "+++ b/out/a.gen.html" "머지 기준의 속성 파일이 단 out/a.gen.html 은 빠진다"
+  assert_eq "$(gen_row exclude out/a.gen.html | cut -f 3)" base-attr "out/a.gen.html 은 base-attr"
+  assert_eq "$(field generated_excluded "$OUT") $(field generated_flagged "$OUT")" "2 3" "generated_excluded 2 · generated_flagged 3"
+}
+
+# range 의 시작이 기본 브랜치의 조상이면 근거는 지금처럼 시작 커밋에서 읽는다 — 시작 뒤에 기본 브랜치에 머지된
+# 속성 줄은 듣지 않는다(AC22).
+case_gen_range_trunk_start_reads_start() {
+  echo "[생성 파일 — range 의 시작이 기본 브랜치의 조상이면 시작에서 근거를 읽는다]"
+  mkgen
+  echo 'dep@2' >> "$R/yarn.lock"; echo 'x = 2' > "$R/src/a.py"
+  g "$R" commit -q -am work
+  echo 'src/a.py linguist-generated' >> "$A/.gitattributes"; g "$A" commit -q -am later
+  git -C "$R" fetch -q origin
+  assert_eq "$(git -C "$R" check-attr --source refs/remotes/origin/HEAD linguist-generated -- src/a.py)" \
+    "src/a.py: linguist-generated: set" "기본 브랜치의 지금 끝은 src/a.py 에 표시를 단다(양성 대조)"
+  printf 'start: %s\nend: %s\n' "$C0" "$(git -C "$R" rev-parse HEAD)" > "$D/range-scope.txt"
+  rd --mode range --scope-file "$D/range-scope.txt"
+  assert_eq "$RC" 0 "rc 0"
+  assert_eq "$(gen_row exclude yarn.lock)" "exclude${TAB}yarn.lock${TAB}name${TAB}1${TAB}0" "yarn.lock 은 name 으로 빠진다"
+  assert_no_line "$D/review-i1.diff" "+++ b/yarn.lock" "리뷰 diff 에 yarn.lock 이 없다"
+  assert_line "$D/review-i1.diff" "+++ b/src/a.py" "리뷰 diff 에 src/a.py 가 있다"
+  assert_file_absent "$D/review-i1.gen-files" "^[a-z]+${TAB}src/a\\.py${TAB}" "gen-files 에 src/a.py 줄이 없다"
+  assert_eq "$(field generated_excluded "$OUT") $(field generated_flagged "$OUT")" "1 0" "generated_excluded 1 · generated_flagged 0"
+}
+
+# range 인데 origin/HEAD 가 없으면 시작이 머지된 커밋인지 알 수 없다 — 빼지 않고 표시만 단다(AC21).
+case_gen_range_no_origin_head_flags_only() {
+  echo "[생성 파일 — range 에서 origin/HEAD 가 없으면 빼지 않고 표시만]"
+  mkgen
+  echo 'dep@2' >> "$R/yarn.lock"; echo '<p>2</p>' > "$R/out/a.gen.html"; echo 'k@2' > "$R/keep.lock"
+  echo 'var b;' > "$R/x.min.js"; echo 'x = 2' > "$R/src/a.py"
+  g "$R" add -A; g "$R" commit -q -m work
+  printf 'start: %s\nend: %s\n' "$C0" "$(git -C "$R" rev-parse HEAD)" > "$D/range-scope.txt"
+  git -C "$R" remote set-head origin -d
+  rd --mode range --scope-file "$D/range-scope.txt"
+  assert_eq "$RC" 0 "rc 0"
+  assert_eq "$(field degraded "$OUT")" no "degraded: no"
+  assert_line "$D/review-i1.diff" "+++ b/yarn.lock" "리뷰 diff 에 yarn.lock 이 있다"
+  assert_line "$D/review-i1.diff" "+++ b/out/a.gen.html" "리뷰 diff 에 out/a.gen.html 이 있다"
+  assert_eq "$(gen_row flag yarn.lock)" "flag${TAB}yarn.lock${TAB}no-origin-head" "yarn.lock 은 표시만(no-origin-head)"
+  assert_eq "$(gen_row flag out/a.gen.html)" "flag${TAB}out/a.gen.html${TAB}no-origin-head" "out/a.gen.html 은 표시만(no-origin-head)"
+  assert_eq "$(gen_row flag x.min.js)" "flag${TAB}x.min.js${TAB}new-file" "새 x.min.js 는 new-file 그대로"
+  assert_eq "$(gen_row kept keep.lock)" "kept${TAB}keep.lock${TAB}repo-attr" "뗀 keep.lock 은 repo-attr 그대로"
+  assert_eq "$(field generated_excluded "$OUT") $(field generated_flagged "$OUT")" "0 3" "generated_excluded 0 · generated_flagged 3"
+  [ -f "$D/review-i1.gen.diff" ] && [ ! -s "$D/review-i1.gen.diff" ] \
+    && ok "gen.diff 는 있고 비었다" || no "gen.diff 가 없거나 비지 않았다"
+  # 양의 짝 — origin/HEAD 를 되살리면 같은 범위에서 빠진다.
+  git -C "$R" remote set-head origin --auto >/dev/null
+  rd --mode range --scope-file "$D/range-scope.txt"
+  assert_eq "$RC" 0 "set-head 뒤 rc 0"
+  assert_eq "$(gen_row exclude yarn.lock | cut -f 3)" name "set-head 뒤 yarn.lock 은 name 으로 빠진다"
+  assert_eq "$(gen_row exclude out/a.gen.html | cut -f 3)" base-attr "set-head 뒤 out/a.gen.html 은 base-attr 로 빠진다"
+}
+
+# 기준에 있던 파일의 종류 · 모드가 바뀌면 이름 규칙 · 기준 속성에 맞아도 빼지 않고 표시만 단다(AC20).
+case_gen_mode_change_flagged() {
+  echo "[생성 파일 — 종류 · 모드가 바뀐 파일은 빼지 않고 표시만]"
+  local mode
+  for mode in session branch; do
+    mkgen
+    rm "$R/yarn.lock"; ln -s src/a.py "$R/yarn.lock"
+    chmod +x "$R/web/app.min.js" "$R/out/a.gen.html"
+    printf 'b\000u\000n2\n' > "$R/bun.lockb"
+    echo 'x = 2' > "$R/src/a.py"
+    if [ "$mode" = branch ]; then g "$R" add -A; g "$R" commit -q -m modes; fi
+    rd --mode "$mode"
+    assert_eq "$RC" 0 "$mode: rc 0"
+    assert_eq "$(gen_row flag yarn.lock)" "flag${TAB}yarn.lock${TAB}mode-change" "$mode: 링크로 바뀐 yarn.lock 은 표시만(mode-change)"
+    assert_line "$D/review-i1.diff" "+++ b/yarn.lock" "$mode: 리뷰 diff 에 yarn.lock 이 있다"
+    assert_line "$D/review-i1.diff" "new file mode 120000" "$mode: 리뷰 diff 에 링크가 된 것이 보인다"
+    assert_eq "$(gen_row flag web/app.min.js)" "flag${TAB}web/app.min.js${TAB}mode-change" "$mode: 실행 비트가 붙은 web/app.min.js 는 표시만(mode-change)"
+    assert_line "$D/review-i1.diff" "diff --git a/web/app.min.js b/web/app.min.js" "$mode: 리뷰 diff 에 web/app.min.js 가 있다"
+    assert_eq "$(gen_row flag out/a.gen.html)" "flag${TAB}out/a.gen.html${TAB}mode-change" "$mode: 기준 속성이 단 경로도 모드가 바뀌면 표시만(mode-change)"
+    # 양의 짝 — 모드가 그대로인 생성 파일은 같은 실행에서 빠진다.
+    assert_eq "$(gen_row exclude bun.lockb | cut -f 3)" name "$mode: 모드가 그대로인 bun.lockb 는 name 으로 빠진다"
+    assert_eq "$(field generated_excluded "$OUT") $(field generated_flagged "$OUT")" "1 3" "$mode: generated_excluded 1 · generated_flagged 3"
+  done
+}
+
 # 기준선을 풀지 못한 갈래 — 새 세 줄은 - 이고 새 파일 둘은 있고 비었다.
 case_gen_degraded_baseline() {
   echo "[생성 파일 — 기준선을 풀지 못하면]"
@@ -2161,6 +2281,10 @@ case_gen_topic_tree_head
 case_gen_paths_mode_only_generated
 case_gen_many_excluded
 case_gen_failure_stops
+case_gen_range_branch_start_reads_merge_base
+case_gen_range_trunk_start_reads_start
+case_gen_range_no_origin_head_flags_only
+case_gen_mode_change_flagged
 case_gen_degraded_baseline
 case_size_single_batch_unchanged
 case_size_large_alone
