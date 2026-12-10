@@ -8,7 +8,7 @@ WT="$PLUGIN_DIR/scripts/qg-worktree.sh"
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
-# 주인 기록은 레포 설정에 쓴다 — 시험이 진짜 ~/.gitconfig · 홈을 건드리지 않게 임시로 돌린다.
+# 사용자 전역 git 설정이 시험에 섞이지 않고, 시험도 그것을 건드리지 않게 홈 · 전역 설정을 임시로 돌린다.
 ISO_HOME=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
 [ -n "$ISO_HOME" ] && [ -d "$ISO_HOME" ] || { echo "임시 홈을 만들지 못했다" >&2; exit 1; }
 trap 'rm -rf "$ISO_HOME"' EXIT
@@ -291,9 +291,6 @@ printf 'mode: range\nstatus: ok\nstart: %s\nend: %s\n' "$sha" "$sha2" > "$REPO/r
 hout=$(cd "$REPO" && "$WT" create-head "$sha2" "ownrec1234567" --range "$REPO/range.txt" 2>/dev/null)
 assert_eq "$hout" "$(cd "$REPO" && pwd -P)/.claude/worktrees/qg-head-ownrec12" "create-head 표준 출력도 경로 한 줄이다"
 assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-head-ownrec12.purpose)" "qg-head" "만들면 HEAD 사본의 주인 기록이 적힌다"
-# 같은 이름을 다시 만들면 앞 사본을 지우고 다시 적는다 — 기록은 하나
-(cd "$REPO" && "$WT" create-baseline "$sha" "ownrec1234567" >/dev/null 2>&1)
-assert_eq "$(git -C "$REPO" config --get-all devbrew.worktree.qg-base-ownrec12.purpose | wc -l | tr -d ' ')" "1" "다시 만들어도 기록은 하나다"
 # 숫자 꼬리 고아 키(다른 사본의 남은 기록)가 있어도 지우기 전에 잡아 둔 관리 이름으로 그 기록만 지운다
 git -C "$REPO" config devbrew.worktree.qg-base-ownrec121.purpose orphan
 err=$(cd "$REPO" && "$WT" remove "$out" 2>&1 >/dev/null); assert_eq "$?" "0" "remove rc 0"
@@ -362,9 +359,11 @@ OUTER="$REPO/.claude/worktrees/outerwt"
 copy=$(cd "$OUTER" && "$WT" create-baseline "$sha" "brokn1234" 2>/dev/null)
 assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-base-brokn123.purpose)" "qg-base" "바깥 worktree 안에서 만든 사본의 기록이 적힌다"
 rm -f "$copy/.git"
+# 앞 사본의 기록 값을 바꿔 둔다 — 다시 만든 뒤 qg-base 면 새 사본의 기록이 새로 적힌 것이다
+git -C "$REPO" config devbrew.worktree.qg-base-brokn123.purpose stale
 (cd "$OUTER" && "$WT" create-baseline "$sha" "brokn1234" >/dev/null 2>&1)
 assert_eq "$(git -C "$REPO" config --get devbrew.worktree.outerwt.purpose)" "outer" "깨진 사본을 치워도 바깥 worktree 의 기록은 그대로다"
-assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-base-brokn123.purpose)" "qg-base" "다시 만든 사본의 기록이 적힌다"
+assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-base-brokn123.purpose)" "qg-base" "다시 만든 사본의 기록이 새로 적힌다"
 rm -rf "$REPO"
 
 echo "[owner_record_link_slot]"

@@ -1064,6 +1064,28 @@ class ListTests(IsolatedGit):
         self.assertIsNone(alpha["worktrees"])
         self.assertIsNone(self.repo_of(data, self.beta)["error"])
 
+    @NO_ROOT_LISTING
+    def test_unreadable_admin_dir_list_is_unknown_not_orphan(self):
+        # 관리 폴더 목록(<common>/worktrees)을 못 읽으면 살아 있는 worktree 의 키를 「사라진 것의 기록」 으로 내지 않는다
+        self.assertEqual(self.cli("own", "--worktree", str(self.w1), "--purpose", "p")[0], 0)
+        admin = self.alpha / ".git" / "worktrees"
+        os.chmod(str(admin), 0)
+        self.addCleanup(os.chmod, str(admin), 0o755)
+        alpha = self.repo_of(self.list_json(), self.alpha)
+        if alpha["error"] is not None:   # git 이 porcelain 부터 못 내면 레포 단위 오류
+            self.assertTrue(alpha["error"].startswith("알 수 없음 — "), alpha["error"])
+        else:   # porcelain 에 w1 이 나오면(git 판에 따라 빠진다) 그 주인 칸은 알 수 없음
+            for wt in alpha["worktrees"]:
+                if wt["path"] == str(self.w1):
+                    self.assertEqual(wt["owner"]["state"], "unknown")
+        self.assertIsNone(alpha["orphan_owner_keys"])
+        self.assertTrue(alpha["orphan_owner_keys_reason"].startswith("알 수 없음 — "), alpha["orphan_owner_keys_reason"])
+        # 양의 짝: 권한을 되돌리면 고아 목록은 비어 있다(w1 의 키는 살아 있는 worktree 의 것)
+        os.chmod(str(admin), 0o755)
+        alpha = self.repo_of(self.list_json(), self.alpha)
+        self.assertEqual(alpha["orphan_owner_keys"], [])
+        self.assertEqual(self.wt_of({"repos": [alpha]}, self.w1)["owner"]["state"], "known")
+
     def test_porcelain_failure_is_repo_error_not_empty(self):
         # 레포는 찾았는데 git worktree list 가 실패하는 갈래 — 빈 worktree 목록이 아니라 오류
         data = self.list_json(env_extra={"PATH": self.fake_git_failing("worktree")})
@@ -1150,7 +1172,7 @@ class ListTests(IsolatedGit):
             {"address": "t50", "agent": "claude-code", "cwd": str(self.w2), "state": "finished",
              "status": "done", "turn": 2, "where": "x / 2"},
         ])
-        data = self.list_json()
+        data = self.list_json(env_extra={"PATH": self.fake_ps_path()})
         self.assertEqual(data["sources"]["hc"], {"state": "ok", "reason": None})
         w1 = self.wt_of(data, self.w1)["sessions"]
         self.assertEqual(w1["state"], "seen")
@@ -1418,6 +1440,23 @@ class ListTests(IsolatedGit):
         self.addCleanup(kill)
         return pid
 
+    def fake_ps_path(self, rest=None):
+        """진짜 ps 를 돌리되 $FAKE_PS_KEEP(공백으로 나눈 pid)에 든 줄만 내는 ps 를 앞세운 PATH.
+
+        processes 원천을 이 시험이 띄운 프로세스로만 좁힌다 — 기계에 떠 있는 다른 claude 와 상관없게.
+        """
+        real = shutil.which("ps", path=SAFE_PATH)
+        d = self.t / "fakeps"
+        d.mkdir(exist_ok=True)
+        script = d / "ps"
+        script.write_text(
+            "#!/bin/bash\n"
+            '"{}" "$@" | awk -v keep=" ${{FAKE_PS_KEEP:-}} " \'index(keep, " " $1 " ")\'\n'.format(real),
+            encoding="utf-8",
+        )
+        script.chmod(0o755)
+        return str(d) + ":" + (rest or str(self.fake_bin) + ":" + SAFE_PATH)
+
     def fake_lsof_path(self):
         """진짜 lsof 를 돌리되 $FAKE_LSOF_DROP pid 의 묶음을 빼고, $FAKE_LSOF_KILL pid 를 먼저 죽이는 lsof."""
         real = shutil.which("lsof", path=SAFE_PATH)
@@ -1436,14 +1475,15 @@ class ListTests(IsolatedGit):
 
     def test_process_missing_from_lsof_is_unknown_unless_exited(self):
         pid = self.spawn_orphan_claude(self.w2)
-        path = self.fake_lsof_path()
+        path = self.fake_ps_path(self.fake_lsof_path())
+        keep = {"FAKE_PS_KEEP": str(pid)}
         # 살아 있는데 lsof 가 작업 폴더를 내지 않은 claude → 「없음」 이 아니라 알 수 없음
-        data = self.list_json(env_extra={"PATH": path, "FAKE_LSOF_DROP": str(pid)})
+        data = self.list_json(env_extra=dict(keep, PATH=path, FAKE_LSOF_DROP=str(pid)))
         self.assertEqual(data["sources"]["processes"]["state"], "unknown")
         self.assertIn(str(pid), data["sources"]["processes"]["reason"])
         self.assertEqual(self.wt_of(data, self.w2)["sessions"]["state"], "unknown")
         # ps 뒤 lsof 전에 끝난 claude 는 세지 않는다 — 원천은 읽힌 것이다
-        data = self.list_json(env_extra={"PATH": path, "FAKE_LSOF_KILL": str(pid)})
+        data = self.list_json(env_extra=dict(keep, PATH=path, FAKE_LSOF_KILL=str(pid)))
         self.assertEqual(data["sources"]["processes"], {"state": "ok", "reason": None})
         self.assertEqual(self.wt_of(data, self.w2)["sessions"]["state"], "none_visible")
 
@@ -1484,7 +1524,7 @@ class ListTests(IsolatedGit):
         self.assertEqual(w2["owner"]["state"], "known")
         self.assertEqual(self.wt_of(data, self.w3)["nested_in"], str(self.w1))
         # 양의 짝: --brief 없이는 같은 칸이 값이다
-        full = self.wt_of(self.list_json(), self.w2)
+        full = self.wt_of(self.list_json(env_extra={"PATH": self.fake_ps_path()}), self.w2)
         self.assertEqual(full["dirty"]["value"], False)
         self.assertEqual(full["sessions"]["state"], "none_visible")
 
