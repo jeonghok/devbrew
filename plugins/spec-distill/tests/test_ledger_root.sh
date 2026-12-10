@@ -6,7 +6,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 HELPER="$REPO_ROOT/plugins/spec-distill/scripts/state_path.py"
 . "$REPO_ROOT/shared/tests/assert.sh"
 
-T=$(mktemp -d -t specdistill-ledgerroot-XXXXXX) || exit 1
+T=$(mktemp -d "${TMPDIR:-/tmp}/specdistill-ledgerroot.XXXXXX") || exit 1
 T=$(cd "$T" && pwd -P) || exit 1
 trap 'rm -rf "$T"' EXIT
 export PYTHONDONTWRITEBYTECODE=1

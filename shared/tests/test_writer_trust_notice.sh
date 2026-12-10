@@ -118,7 +118,7 @@ CASES="$HERE/fixtures/docreview/cases.sh"
 OLDFORM='$(put_snap'
 old_hits() { grep -cF -- "$OLDFORM" "$1" || true; }   # 파일 안의 옛 꼴 개수 — 개수를 박지 않고 0 인지만 본다
 assert_eq "$(old_hits "$CASES")" "0" "cases.sh: 서브셸 안 put_snap 호출이 없다"
-synth="$(mktemp -t putsnap-XXXXXX)"
+synth="$(mktemp "${TMPDIR:-/tmp}/putsnap.XXXXXX")"
 printf '%s\n' 'x="$(put_snap "$d" "$s" && py docreview_state.py begin-round)"' > "$synth"
 assert_eq "$(old_hits "$synth")" "1" "cases.sh 부재 단언 양성 대조: 옛 꼴을 담은 합성 줄은 잡힌다"
 rm -f "$synth"

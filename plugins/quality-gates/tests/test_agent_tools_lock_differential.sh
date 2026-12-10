@@ -37,7 +37,7 @@ SKIP=0
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
 # GC9: mktemp 가드 — 대입 실패 시 trap arm 전에 abort (빈 변수 → trap 의 rm -rf 가 repo 를 지운다).
-TMP="$(mktemp -d)" || { echo "FAIL: mktemp 실패"; exit 1; }
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { echo "FAIL: mktemp 실패"; exit 1; }
 [ -n "$TMP" ] && [ -d "$TMP" ] || { echo "FAIL: TMP 가 유효한 디렉토리가 아님"; exit 1; }
 trap 'rm -rf "$TMP"' EXIT
 FIX="$TMP/plugins/probe/agents"

@@ -22,7 +22,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
-LIST="$(mktemp -t winph-list-XXXXXX)" || exit 1
+LIST="$(mktemp "${TMPDIR:-/tmp}/winph-list.XXXXXX")" || exit 1
 trap 'rm -f "$LIST"' EXIT
 derive_git > "$LIST"
 

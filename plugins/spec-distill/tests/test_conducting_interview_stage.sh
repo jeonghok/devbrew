@@ -992,7 +992,7 @@ grep -qF '무조건' <<<"$fin_stepA_flat" && ok "V2: 무조건 발동" || no "V2
 # V2 대조 펜스를 **실행**해 잰다. 문구가 아니라 동작이 게이트 ⑤ 와 같은 형태여야 한다 —
 # payload 쪽은 §4·§5 의 불릿 줄만(§3·§0 역참조와 산문은 출처가 아니다), audit 쪽은 §5 의 `-`·`*` 불릿
 # (들여쓰기 허용). 옛 조각은 `^- 확인 RC` 만 보고 payload 전문을 grep 해 두 방향 모두 게이트와 어긋났다.
-V2_SCR="$(mktemp -d -t sd-v2frag-XXXXXX)"
+V2_SCR="$(mktemp -d "${TMPDIR:-/tmp}/sd-v2frag.XXXXXX")"
 if [[ -n "$V2_SCR" && -d "$V2_SCR" ]]; then
   awk '/V2 검문소 — 무조건, 누락 대조만/{m=1} m&&/^ *```bash$/{f=1;next} f&&/^ *```$/{exit} f' "$FIN" \
     | sed 's/^   //' > "$V2_SCR/frag.sh"

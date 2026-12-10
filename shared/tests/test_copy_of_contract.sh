@@ -371,7 +371,7 @@ $1
 # (쓰기 실패 · 중단 — 매치 없는 묶음도 여기에 든다), 비면 `PROSE_BASES` 가 비어 모든 호출이 원래 길을 탄다.
 PROSE_ROOT_P="$(cd "$ROOT" && pwd -P)"
 PROSE_BASES=""
-PROSE_HITS="$(mktemp -t copyof-prosehits-XXXXXX)" || PROSE_HITS=""
+PROSE_HITS="$(mktemp "${TMPDIR:-/tmp}/copyof-prosehits.XXXXXX")" || PROSE_HITS=""
 if [ -n "$PROSE_HITS" ] && [ -f "$PROSE_HITS" ]; then
   lock_tmp_add "$PROSE_HITS"
   _pb_set="$(printf '%s\n' "$SYMLINK_CANONICALS" | sed -n 's#^.*/##p' | grep -v '^$' | sort -u || true)"
@@ -537,7 +537,7 @@ fi
 # e 는 한 줄에 자기 경로를 먼저, 다른 플러그인 경로를 뒤에 쓴다 — 제외가 줄 단위라 소비가
 # 아니다(줄의 첫 매치만 보는 제외는 e 를 소비로 남긴다).
 pb_canon="$(printf '%s\n' "$SYMLINK_CANONICALS" | grep -v '^$' | head -1)"
-PB_REPO="$(mktemp -d -t copyof-prose-XXXXXX)" || exit 1
+PB_REPO="$(mktemp -d "${TMPDIR:-/tmp}/copyof-prose.XXXXXX")" || exit 1
 lock_tmp_add "$PB_REPO"
 if [ -z "$pb_canon" ] || [ -z "$PB_REPO" ] || [ ! -d "$PB_REPO" ]; then
   no "산문 도출 프로브: 인용할 정본('${pb_canon}')이나 사본 레포('${PB_REPO}')가 없다 — 프로브가 돌지 않았다"
@@ -779,7 +779,7 @@ axis_tally "$((n_copies+n_cand))"
 #  · 파싱이 안 되는 `.py` 는 "소비하지 않는다" 로 떨어진다. 이 프로브가 도는 인터프리터가
 #    읽지 못하는 파일은 같은 인터프리터에서 아무것도 import 하지 못한다. 더 새 문법으로
 #    쓰인 소비자는 이 축의 사각지대이고, 그것은 여기서 판정하지 않는다.
-IMPSCAN="$(mktemp -t copyof-impscan-XXXXXX)" || exit 1
+IMPSCAN="$(mktemp "${TMPDIR:-/tmp}/copyof-impscan.XXXXXX")" || exit 1
 lock_tmp_add "$IMPSCAN"
 cat > "$IMPSCAN" <<'IMPEOF'
 # argv: `--index` 또는 <모듈명>. stdin 으로 후보 `.py` 경로(줄 단위).
@@ -824,7 +824,7 @@ else:
                 sys.stdout.write(line + "\n")
 IMPEOF
 # 색인은 추적 python 파일을 한 번만 파싱한다 — 색인에 없는 후보는 그 자리에서 같은 술어로.
-IMPINDEX="$(mktemp -t copyof-impindex-XXXXXX)" || exit 1
+IMPINDEX="$(mktemp "${TMPDIR:-/tmp}/copyof-impindex.XXXXXX")" || exit 1
 lock_tmp_add "$IMPINDEX"
 git ls-files -- '*.py' | python3 "$IMPSCAN" --index > "$IMPINDEX" || : > "$IMPINDEX"
 impscan() {   # impscan <모듈명> — stdin: 후보 `.py` 경로 / stdout: 그 모듈을 import 하는 것
@@ -945,9 +945,9 @@ SHPY
 #    **부분문자열**로 판정하면 소비자가 찍은 토큰이 기대 위치에 **주입**되고, 성공 토큰을 담은
 #    traceback 한 줄이 설치본 `ImportError` 를 ✓ 로 만든다. 소비자는 결과 파일 경로를
 #    모르고, 설치본 대역의 성공은 **종료 코드**와 그 파일 둘 다로만 신호한다.
-SIMPROBE="$(mktemp -t copyof-probe-XXXXXX)" || exit 1
-PROBEOUT="$(mktemp -t copyof-probeout-XXXXXX)" || exit 1
-PROBEERR="$(mktemp -t copyof-probeerr-XXXXXX)" || exit 1
+SIMPROBE="$(mktemp "${TMPDIR:-/tmp}/copyof-probe.XXXXXX")" || exit 1
+PROBEOUT="$(mktemp "${TMPDIR:-/tmp}/copyof-probeout.XXXXXX")" || exit 1
+PROBEERR="$(mktemp "${TMPDIR:-/tmp}/copyof-probeerr.XXXXXX")" || exit 1
 lock_tmp_add "$SIMPROBE"; lock_tmp_add "$PROBEOUT"; lock_tmp_add "$PROBEERR"
 cat > "$SIMPROBE" <<'PYEOF'
 # argv: <mode> <소비자 파일> <모듈명> <결과 파일> <트리 루트>
@@ -1074,7 +1074,7 @@ for canon in $IMPORT_ONLY_CANONICALS; do
 $consumers
 EOF
 
-  SIM="$(mktemp -d -t copyof-install-XXXXXX)" || exit 1
+  SIM="$(mktemp -d "${TMPDIR:-/tmp}/copyof-install.XXXXXX")" || exit 1
   lock_tmp_add "$SIM"
   while IFS= read -r c; do
     [ -n "$c" ] || continue
@@ -1166,7 +1166,7 @@ axis_tally "$n_conf"
 # 〔F5〕 이 루프는 카운터조차 없었다 — 코퍼스가 비면 **단언 0개로 통과**했다(실측 N7:
 # `Total: 1 | Pass: 1 | Fail: 0`). 보안 컨트롤 축이 조용히 사라지는 모양이다.
 # 그래서 실제로 태운 횟수를 세고 축 1a 의 도출과 대조한다.
-TMPC="$(mktemp -d -t copyof-failclosed-XXXXXX)" || exit 1
+TMPC="$(mktemp -d "${TMPDIR:-/tmp}/copyof-failclosed.XXXXXX")" || exit 1
 lock_tmp_add "$TMPC"   # 축마다 `trap ... EXIT` 를 걸면 나중 것이 앞의 것을 조용히 덮는다
 n_fc=0
 while IFS= read -r d; do

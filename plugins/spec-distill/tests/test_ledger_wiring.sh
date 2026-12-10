@@ -6,7 +6,7 @@ SD="$ROOT_REPO/plugins/spec-distill"
 . "$ROOT_REPO/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS DEVBREW_SPEC_DISTILL_TTL_HOURS
-T="$(mktemp -d)"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 T="$(cd "$T" && pwd -P)"; trap 'rm -rf "$T"' EXIT
 
 engine_ledger() {   # engine_ledger <파일> <문서> <라운드> — 엔진의 save_state 로 쓴다(손으로 만든 원장이 아니게)
@@ -227,7 +227,7 @@ for probe in 'python3 "$SD/scripts/docreview_state.py" advice --state-dir "$STAT
              'python3 "$SD/scripts/docreview_state.py" advice-list --state-dir "$STATE_DIR" 2> "$x"' \
              'x="$(mktemp "$STATE_DIR/a.XXXX")"
 python3 "$SD/scripts/docreview_state.py" advice-list --state-dir "$STATE_DIR" > "$x"' \
-             'x="$(mktemp)"; x="$STATE_DIR/y"
+             'x="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")"; x="$STATE_DIR/y"
 python3 "$SD/scripts/docreview_state.py" advice-list --state-dir "$STATE_DIR" > "$x"' \
              'python3 "$SD/scripts/docreview_state.py" advice-list --state-dir "$STATE_DIR" || python3 "$SD/scripts/docreview_state.py" advice --state-dir "$STATE_DIR" --render' \
              '> "$x"/y python3 "$SD/scripts/docreview_state.py" advice-list --state-dir "$STATE_DIR"' \

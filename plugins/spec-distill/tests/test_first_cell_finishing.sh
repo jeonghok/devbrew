@@ -20,7 +20,7 @@ SD="$REPO_ROOT/plugins/spec-distill"
 export PYTHONDONTWRITEBYTECODE=1
 FIN="$SD/skills/context-build/references/finishing.md"
 TPL="$SD/templates/interview-brief-template.md"
-W="$(mktemp -d)"; [ -n "$W" ] && [ -d "$W" ] || { echo "mktemp 실패"; exit 1; }
+W="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$W" ] && [ -d "$W" ] || { echo "mktemp 실패"; exit 1; }
 trap 'rm -rf "$W"' EXIT
 
 # finishing_fails <finishing.md> <brief 템플릿> → 실패한 단언 이름을 한 줄씩(통과면 빈 출력)

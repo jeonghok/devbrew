@@ -5,8 +5,8 @@ SCRIPT="plugins/quality-gates/scripts/artifact_path_auth.py"
 PASS=0; FAIL=0
 verdict() { python3 "$SCRIPT" "$1" "$2" | sed -n 's/^auth: //p'; }
 
-root="$(mktemp -d)"; mkdir -p "$root/docs"; echo x > "$root/docs/a.md"
-outside="$(mktemp -d)"; echo secret > "$outside/passwd"
+root="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; mkdir -p "$root/docs"; echo x > "$root/docs/a.md"
+outside="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; echo secret > "$outside/passwd"
 
 # 정상 내부 파일 -> ok
 [ "$(verdict "$root" "docs/a.md")" = "ok" ] && { PASS=$((PASS+1)); echo "  PASS: inside file ok"; } \

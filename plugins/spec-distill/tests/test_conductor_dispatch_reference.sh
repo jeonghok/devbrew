@@ -171,10 +171,9 @@ assert_eq "$(sed -n 3p "$RF" 2>/dev/null)" '이 파일은 서버가 붙은 환�
 for h in '## 자리' '## 띄우기 전 확인과 멈춤' '## 파일이 닿는 길' '## 적기와 거두기'; do
   assert_eq "$(printf '%s\n' "$RTXT" | grep -cxF -- "$h" || true)" "1" "AC11: 절 머리 「${h}」 가 하나"
 done
-for lit in '레포 자리만 그 서버의 것으로 바꾼 경로' '그 서버의 홈 기준으로 같은 경로' '다시 묻지 않고 같은 경로로 간다' \
+for lit in '레포 자리만 그 서버의 것으로 바꾼 경로' \
            '리더가 경로를 따로 정하지 않는다' '그 서버에 깔린 spec-distill 플러그인 폴더의 절대경로' \
            'hc exec --on <서버> --cwd <레포 자리> git rev-parse --show-toplevel' \
-           '없거나 명령이 실패하면 띄우지 않고 사용자에게 알린다' '레포를 받아 오지 않고, 이 기계에서 대신 띄우지도 않는다' \
            '`hc exec --on <서버> --cwd <레포 자리> --timeout <초> git fetch origin`' '기본 브랜치도 함께 받아 온다' \
            '끝 커밋이 리더가 올린 브랜치 끝과 같은지' '다르거나 확인하지 못하면 띄우지 않고 사용자에게 알린다' \
            'claude plugin list --json' '리더가 돌고 있는 플러그인 폴더(`<SD>`)의 `.claude-plugin/plugin.json`' \

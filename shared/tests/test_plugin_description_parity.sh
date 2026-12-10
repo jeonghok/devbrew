@@ -11,7 +11,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
-TMPD="$(mktemp -d -t desc-parity-XXXXXX)" || exit 1
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/desc-parity.XXXXXX")" || exit 1
 [ -n "$TMPD" ] && [ -d "$TMPD" ] || exit 1
 trap 'rm -rf "$TMPD"' EXIT
 

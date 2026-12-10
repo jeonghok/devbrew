@@ -15,7 +15,7 @@ OBS_REPO="$ROOT"
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
-SCRATCH="$(mktemp -d -t qg-obs-XXXXXX)" || exit 1
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/qg-obs.XXXXXX")" || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 obs_setup "$SCRATCH"
 

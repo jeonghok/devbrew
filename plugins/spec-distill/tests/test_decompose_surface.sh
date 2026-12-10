@@ -248,7 +248,7 @@ e2e_run() {  # e2e_run <제목> <승인 원문> <결과 폴더 이름> — stdou
   (cd "$E/repo" && CLAUDE_PLUGIN_ROOT="$SD" PYTHONDONTWRITEBYTECODE=1 /bin/bash "$E/fence.sh") > "$E/out.txt" 2>&1 || rc=$?
   echo "$rc"
 }
-E="$(mktemp -d)" || exit 1
+E="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$E" ] && [ -d "$E" ] || exit 1
 trap 'rm -rf "$E"' EXIT
 mkdir -p "$E/repo/docs/iv"

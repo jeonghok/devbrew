@@ -11,7 +11,7 @@ SUT="$SCRIPTS/compute-test-scope-candidates.sh"
 R=""
 mkrepo() {   # mkrepo [<함수>] — main 에 기준 커밋(origin/HEAD → origin/main 도 거기), feature 브랜치로 체크아웃.
              #   <함수> 는 기준 커밋 앞에 $R 안에서 더 둘 파일을 만든다.
-  R=$(mktemp -d) && [ -d "$R" ] || { echo "mktemp 실패" >&2; exit 1; }
+  R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$R" ] || { echo "mktemp 실패" >&2; exit 1; }
   git init -q -b main "$R" || exit 1
   git -C "$R" config user.email t@t; git -C "$R" config user.name t; git -C "$R" config commit.gpgsign false
   mkdir -p "$R/src" "$R/tests" "$R/web" "$R/lib/tests" "$R/cmd"
@@ -50,7 +50,7 @@ case_unsupported_language_has_no_mapping() {
 }
 # R17 — 범위를 확정하지 못한 것은 「후보 없음」이 아니다: 기준선 미확정 · git 실패는 exit 4.
 case_R17_unresolved_baseline_is_exit_4() {
-  R=$(mktemp -d); git init -q -b weird "$R"; git -C "$R" config user.email t@t; git -C "$R" config user.name t
+  R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); git init -q -b weird "$R"; git -C "$R" config user.email t@t; git -C "$R" config user.name t
   ( cd "$R" && echo a > a && git add a && git commit -qm a && git checkout -q -b other && git branch -qD weird )
   local out rc err; out=$(cands); rc=$?
   assert_eq "$rc" "4" "R17: 기준선을 못 풀면 exit 4"

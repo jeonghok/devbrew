@@ -14,7 +14,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SUT="$ROOT/plugins/quality-gates/scripts/compute-test-scope-candidates.sh"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
-TMP="$(mktemp -d -t qg-guards-XXXXXX)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/qg-guards.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 
 # 실제 리포가 아니라 격리된 git 트리에서 잰다 — 이 테스트가 리포 상태에 의존하면

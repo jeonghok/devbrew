@@ -35,7 +35,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 TSV="$HERE/model-tier-sites.tsv"
 cd "$ROOT" || exit 1
 
-TMPD="$(mktemp -d -t model-tier-sites-XXXXXX)" || exit 1
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/model-tier-sites.XXXXXX")" || exit 1
 [ -n "$TMPD" ] && [ -d "$TMPD" ] || exit 1
 trap 'rm -rf "$TMPD"' EXIT
 

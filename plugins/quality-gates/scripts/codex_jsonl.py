@@ -1,5 +1,5 @@
 # copy-of: shared/codex/codex_jsonl.py
-"""codex_jsonl.py — codex JSONL 이벤트 스트림에서 마지막 agent_message 텍스트를 뽑는다.
+r"""codex_jsonl.py — codex JSONL 이벤트 스트림에서 마지막 agent_message 텍스트를 뽑는다.
 
 정본화 이전 이력: 같은 알고리즘이 세 곳에 따로 있었다 — quality-gates·spec-distill의
 `codex_findings_to_yaml.py`, 지금은 없는 plugin-audit 의 `codex_audit_to_json.py`.

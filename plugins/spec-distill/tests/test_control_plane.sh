@@ -9,7 +9,7 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 export PYTHONDONTWRITEBYTECODE=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS
 REAL="$ROOT/plugins/spec-distill/scripts"
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/claude-config" && export CLAUDE_CONFIG_DIR="$T/claude-config"   # 개발자 홈의 사용자 설정(devbrew.md)을 읽지 않는다

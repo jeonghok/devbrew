@@ -121,7 +121,7 @@ fi
 # 스위트 어디에서도 돌지 않는다. 임시 사본에 이 파일 자신과 가짜 테스트 · 가짜 원장을 두고
 # CODEX_COMPAT_INNER=1 로 안쪽을 돌려 안쪽의 종료 코드와 출력을 본다. 안쪽은 넷째 확인을 돌지 않는다.
 if [[ -z "$INNER" ]]; then
-  C4_TMP="$(mktemp -d)" || exit 1
+  C4_TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
   trap 'rm -rf "$C4_TMP"' EXIT
   mkdir -p "$C4_TMP/tests"
   cp "${BASH_SOURCE[0]}" "$C4_TMP/tests/$SELF"

@@ -10,7 +10,7 @@ BUILD="$PLUGIN_ROOT/scripts/build_codex_prompt.py"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 printf 'diff --git a b\n+added line\n' > "$T/diff"
 printf '## 커밋 메시지\n- abc123 캐시 무효화만 고친다\n' > "$T/intent"
 CRIT_LINE="$(sed -n '/^- /{p;q;}' "$PLUGIN_ROOT/references/review-criteria.md")"

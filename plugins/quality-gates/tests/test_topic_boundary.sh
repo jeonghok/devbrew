@@ -30,7 +30,7 @@ rt() { sync_base; bash "$RT" "$@"; }
 # (docs/x-design.md) 를 여기서 만들어 두지 않으면 F1·F2·F3 의 "status: ok"
 # 기대치가 원리적으로 도달 불가능해진다(모든 브랜치가 이 커밋의 후손이라
 # working tree 에 상속된다).
-_TB_TEMPLATE=$(mktemp -d) || exit 1
+_TB_TEMPLATE=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1
 trap 'rm -rf "$_TB_TEMPLATE"' EXIT
 ( cd "$_TB_TEMPLATE" || exit 1
   git init -q .
@@ -42,7 +42,7 @@ trap 'rm -rf "$_TB_TEMPLATE"' EXIT
 ) || exit 1
 
 new_repo() {   # 견본을 새 자리에 복사한다(빈 리포 + main 두 커밋). CWD = 리포
-  REPO=$(mktemp -d) || exit 1
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1
   cp -R "$_TB_TEMPLATE/." "$REPO/" || exit 1
   cd "$REPO" || exit 1
   sync_base
@@ -786,7 +786,7 @@ case_no_merged_member_machinery() {
 #    그 초기값을 0 으로 바꾸는 변이는 「선언이 base 에 없다」는 거짓 확답을 만든다 —
 #    «셀 수 없음»과 «0»은 다른 사실이다(status 단언과 묶은 양의 짝).
 case_base_unresolved_in_base_is_dash() {
-  local nogit; nogit=$(mktemp -d) || exit 1
+  local nogit; nogit=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1
   local out; out=$(cd "$nogit" && rt resolve "$KEY")
   assert_eq "$(field status "$out")" "base-unresolved" "git 리포가 아님: status: base-unresolved"
   assert_eq "$(field in_base "$out")" "-" "git 리포가 아님: in_base 는 -(C 를 세기 전에 끝난다 — 0 이 아니다)"

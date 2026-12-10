@@ -152,7 +152,7 @@ ask_prep_template_on() {   # 부모 셸에서 — 준비를 한 번 지어 $_R1_
 ask_prep_fields() {   # → state dir(실패면 1). 템플릿이 있으면 케이스마다 새 사본 — 원장의 문서를 사본 안으로 다시 적는다
   local n
   if [ -z "$_ASK_PREP_TPL" ]; then _ask_prep_build; return; fi
-  n="$(mktemp -d -t docreview-XXXXXX)" || return 1
+  n="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || return 1
   cp -R "$_ASK_PREP_TPL/." "$n/" || { rm -rf "$n"; return 1; }
   python3 -c "$_R1_REWRITE" "$SCRIPTS" "$n" "$_ASK_PREP_ORIG" >/dev/null 2>&1 || { rm -rf "$n"; return 1; }
   echo "$n"
@@ -301,7 +301,7 @@ case_ask_material_gate_file_failed() {         # case_ask_material_decide_bundle
 }
 case_ask_material_module_missing() {           # 원장 스크립트만 복사한 트리 — ask-material 만 사유를 내고 멈춘다
   local d t rc; d="$(ask_prep_fields)" || { no "case_ask_material_module_missing: 준비 실패"; return; }
-  t="$(mktemp -d -t asklone-XXXXXX)"; cp -L "$SCRIPTS/docreview_state.py" "$SCRIPTS/docreview_config.py" "$t/"
+  t="$(mktemp -d "${TMPDIR:-/tmp}/asklone.XXXXXX")"; cp -L "$SCRIPTS/docreview_state.py" "$SCRIPTS/docreview_config.py" "$t/"
   python3 "$t/docreview_state.py" ask-material --state-dir "$d" >"$t/out" 2>"$t/err"; rc=$?
   assert_eq "$rc $(grep -c ask_module_missing "$t/err") $(wc -c < "$t/out" | tr -d ' ')" "1 1 0" \
     "형제 부재: ask-material 은 ask_module_missing rc 1 로 멈추고 재료를 내지 않는다"
@@ -410,7 +410,7 @@ case_gate_file_success_feeds_material() {
 }
 case_gate_file_module_missing() {              # 원장 스크립트와 질문 모듈만 복사한 트리 — gate-file 만 사유를 내고 멈춘다
   local d fid t rc; gfile_prep || { no "case_gate_file_module_missing: 준비 실패"; return; }
-  t="$(mktemp -d -t gfclone-XXXXXX)"
+  t="$(mktemp -d "${TMPDIR:-/tmp}/gfclone.XXXXXX")"
   cp -L "$SCRIPTS/docreview_state.py" "$SCRIPTS/docreview_config.py" "$SCRIPTS/docreview_ask.py" "$t/"
   python3 "$t/docreview_state.py" gate-file --state-dir "$d" >"$t/out" 2>"$t/err"; rc=$?
   assert_eq "$rc $(grep -c writer_module_missing "$t/err") $(wc -c < "$t/out" | tr -d ' ') $(ls "$d" | grep -c '^gate-r')" "1 1 0 0" \

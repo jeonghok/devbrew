@@ -28,7 +28,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/assert.sh"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 export PYTHONDONTWRITEBYTECODE=1
-TMPD="$(mktemp -d -t copyset-XXXXXX)" || exit 1
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/copyset.XXXXXX")" || exit 1
 trap 'rm -rf "$TMPD"' EXIT
 
 # 검출기 — 리포 루트 하나를 받아 두 집합을 낸다. 픽스처 리포에도 같은 검출기를 건다

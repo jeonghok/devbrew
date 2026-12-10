@@ -60,7 +60,7 @@ RETURN_MSG="[spec-distill] 리뷰 없이 끝났다 — writing-plans 로 가기 
 if [ ! -f "$ENTRY" ]; then
   block="$(printf '%s\n' "[spec-distill] 진입 검사 실패(끔으로 친다) — 모듈 부재: $ENTRY" "review-entry: DISABLED:entry_check_failed")"
 else
-  entry_err="$(mktemp 2>/dev/null || printf '/dev/null')"
+  entry_err="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX" 2>/dev/null || printf '/dev/null')"
   entry_out="$(python3 "$ENTRY" 2>"$entry_err")"; entry_rc=$?
   entry_err_last="$(tail -n 1 "$entry_err" 2>/dev/null)"
   [ "$entry_err" != /dev/null ] && rm -f "$entry_err"

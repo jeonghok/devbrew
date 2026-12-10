@@ -20,7 +20,7 @@ CORPUS="$(git -C "$REPO" ls-files 'plugins/quality-gates/skills/*.md' \
 [ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "$CORPUS"; exit 0; }
 . "$REPO/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 
 cat > "$T/check.py" <<'PY'
 """here-doc 끝 표지 검사기. 사용: check.py <루트> <상대 경로>...

@@ -29,7 +29,7 @@ python3 "$B" "$FX/interview-brief-valid.md" >/dev/null 2>&1
 # 뒤로, 다른 인터뷰의 audit 파일을 그냥 넘기면 rc 2 가 **신원 불일치**로 난다 — 그러면 이
 # 단언은 §6 부재를 재는 것을 그만두고 「원문 없이 조립했다」를 영영 못 잡는다(같은 rc 를
 # 다른 이유로 받는 위양성). 그래서 stem 이 맞는 쌍을 임시 디렉토리에 세운다.
-T7D="$(mktemp -d)" || exit 1
+T7D="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 cp "$FX/interview-brief-valid.md" "$T7D/interview-brief-valid.md"
 # 번호까지 바꾼다. 제목만 바꾸면 §6 은 **여전히 있다** — 경계 매처는 제목을 요구하지 않고
 # (요구하면 `## 6. 참고 자료` 같은 줄이 후보에서 빠져 통로가 된다), 그래서 제목 치환은
@@ -54,7 +54,7 @@ python3 "$B" "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md"
 # 쪽엔 없게 한다. payload만 스캔하면 rc 0, 번들 전체를 스캔하면 rc 3이어야 한다.
 # 이 쌍도 stem 을 맞춰 세운다(T7 과 같은 이유 — 신원 결속). 재는 것은 위생 스캔의 범위이지
 # 임의 경로 수용이 아니므로, 이름을 맞춘다고 이 단언이 약해지지 않는다.
-T9D="$(mktemp -d)" || exit 1
+T9D="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 cp "$FX/interview-brief-valid.md" "$T9D/interview-brief-valid.md"
 tmp_audit="$T9D/interview-brief-valid.audit.md"
 sed 's/"인증 뷰는 일단 빼고 갑시다"/"stray-note.audit.md 참고하고 인증 뷰는 일단 빼고 갑시다"/' \
@@ -68,7 +68,7 @@ printf '%s' "$out9" | grep -qF 'stray-note.audit.md' \
 rm -rf "$T9D"
 
 # T17/T18 — AC10 (설계 2026-09-27-review-stopping-criterion §F). 위생 판정은 자기 audit_file basename 만 본다.
-T17D="$(mktemp -d)" || exit 1
+T17D="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 cp "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" "$T17D/"
 printf '\n근거: docs/superpowers/interview/2026-01-01-other-interview.audit.md#S3\n' >> "$T17D/interview-brief-valid.md"
 python3 "$B" "$T17D/interview-brief-valid.md" "$T17D/interview-brief-valid.audit.md" >/dev/null 2>&1; rc17=$?
@@ -185,7 +185,7 @@ fi
 # payload 로 빌더에 전혀 다른 파일을 넘기면 위조 원문이 ground truth 로 실린다(rc 0).
 # **내용이 아니라 신원을 잰다**: 같은 바이트를 다른 이름으로 넘기면 거절돼야 하고(음성),
 # 올바른 이름이면 통과해야 한다(양성). 양성 짝이 없으면 「항상 rc 2」인 빌더도 통과한다.
-T15D="$(mktemp -d)" || exit 1
+T15D="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 cp "$FX/interview-brief-valid.md" "$T15D/interview-brief-valid.md"
 cp "$FX/interview-brief-valid.audit.md" "$T15D/interview-brief-valid.audit.md"
 cp "$FX/interview-brief-valid.audit.md" "$T15D/somebody-else.audit.md"   # 바이트 동일, 이름만 다름
@@ -203,7 +203,7 @@ rm -rf "$T15D"
 # audit §6 **안**에 펜스로 감싼 `## 7.` 을 두면, 옛 `NEXT_SECTION_RE`(원문·펜스 무시)가
 # 거기서 잘라 이 블록이 **비었다**(원문 전량 소실). 게이트는 rc 0 이었다. 지금은 경계가
 # 유일하게 해석되지 않으므로 **조립하지 않는다** — 「모르겠다」를 「비었다」로 바꾸지 않는다.
-T16D="$(mktemp -d)" || exit 1
+T16D="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 cp "$FX/interview-brief-valid.md" "$T16D/interview-brief-valid.md"
 python3 - "$FX/interview-brief-valid.audit.md" "$T16D/interview-brief-valid.audit.md" <<'PY'
 import pathlib, re, sys
@@ -229,7 +229,7 @@ rm -rf "$T16D"
 # ── RS: 원자료 블록 (AC10) ──────────────────────────────────────────────────
 # framing 을 거친 인터뷰면 조립기가 번들 끝에 `<<<RAW-SOURCE>>>` 블록을 싣는다 — framing 리뷰 결정의
 # 사용자 문구가 든 줄들이고, 첫 칸이 「그대로 싣지 못함」 갈래면 두 절도 싣는다. 레포는 도우미로 짓는다.
-RSD="$(mktemp -d)" || exit 1
+RSD="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 rs_make() {   # rs_make <폴더> <recorded|unloadable|noquote|no-framing|lost> → 키=값 줄
   python3 - "$SD" "$1" "$2" <<'PY'
 import sys

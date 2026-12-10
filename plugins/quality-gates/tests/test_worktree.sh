@@ -20,7 +20,7 @@ SETUP="$PLUGIN_DIR/scripts/setup-qg.sh"
 # Caller must remove the returned root manually (or trap-cleanup).
 make_repo_with_worktree() {
   local root branch
-  root=$(mktemp -d)
+  root=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   branch="wt-$$-$RANDOM"
 
   (

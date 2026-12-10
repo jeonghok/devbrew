@@ -6,14 +6,14 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 assert_eq "$(ls "$ROOT/plugins/quality-gates/commands" 2>/dev/null | wc -l | tr -d ' ')" "0" "commands/ 층이 없다"
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 ( cd "$T" && git init -q . && git commit -q --allow-empty -m init )
 out="$(cd "$T" && CLAUDE_CODE_SESSION_ID=session-routing-1 bash "$ROOT/plugins/quality-gates/scripts/setup-qg.sh" critique docs/x.md 2>&1)"; rc=$?
 assert_eq "$rc" "2" "critique 인자: exit 2(실행하지 않는다)"
 assert_contains "$out" "/quality-gates:artifact-critique" "critique 인자: 새 이름을 안내한다"
 assert_eq "$(find "$T/.claude" -type f 2>/dev/null | wc -l | tr -d ' ')" "0" "critique 인자: 아무것도 쓰지 않는다"
 # 실제 호출 모양(SKILL P2: `setup-qg.sh --ensure --session-id "<session-id>" $ARGUMENTS`) — critique 는 첫 인자가 아니다.
-T2="$(mktemp -d)"; trap 'rm -rf "$T" "$T2"' EXIT
+T2="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T" "$T2"' EXIT
 ( cd "$T2" && git init -q . && git commit -q --allow-empty -m init )
 out2="$(cd "$T2" && CLAUDE_CODE_SESSION_ID=session-routing-2 bash "$ROOT/plugins/quality-gates/scripts/setup-qg.sh" --ensure --session-id session-routing-2 critique docs/x.md 2>&1)"; rc2=$?
 assert_eq "$rc2" "2" "--ensure critique: exit 2(P2 의 실제 모양)"

@@ -84,7 +84,7 @@ fi
 # 가드다(당시엔 `scanned >= 50` 하나였고, 지금은 단위별 등식 + 붕괴 바닥 둘이다).
 # 고침: 코퍼스를 파이프가 아니라 **임시 파일**로 넘겨 stdin 을 히어닥(파이썬 스크립트
 # 본문) 전용으로 남긴다 — bash·zsh 양쪽에서 동일하게 동작한다.
-CORPUS_FILE="$(mktemp -t nnd-corpus-XXXXXX)" || exit 1
+CORPUS_FILE="$(mktemp "${TMPDIR:-/tmp}/nnd-corpus.XXXXXX")" || exit 1
 trap 'rm -f "$CORPUS_FILE"' EXIT
 printf '%s\n' "$CORPUS" > "$CORPUS_FILE"
 OUT="$(python3 - "$WINDOW" "$MIN_CHARS" "$CORPUS_FILE" <<'PY'

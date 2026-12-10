@@ -6,9 +6,13 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 RTS="$PLUGIN_ROOT/scripts/run-test-selection.sh"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
+# 이 테스트와 하위 프로세스(uv · 픽스처의 tempfile)가 만드는 임시 파일을 한 폴더에 모으고 끝에 지운다(#392).
+_OWN_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qg-adapters-test.XXXXXX")" || exit 1
+trap 'rm -rf -- "$_OWN_TMP"' EXIT
+export TMPDIR="$_OWN_TMP"
 
 W=""
-mkw() { W=$(mktemp -d) && [ -d "$W" ] || { echo "mktemp 실패" >&2; exit 1; }; }
+mkw() { W=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$W" ] || { echo "mktemp 실패" >&2; exit 1; }; }
 rmw() { cd / && rm -rf "$W"; }
 runners() { bash "$RTS" detect "$1" 2>/dev/null | awk '$1 == "runner:" { print $2 }'; }
 gran_of() { bash "$RTS" detect "$1" 2>/dev/null | awk -v r="$2" '$1=="runner:"{c=$2} $1=="granularity:" && c==r {print $2}'; }
@@ -21,7 +25,7 @@ mktree() {   # mktree — 호출 전에 $REPO/main 에 파일을 둔다
   TREE="$REPO/wt"
 }
 mkrepo() {
-  REPO=$(mktemp -d) && [ -d "$REPO" ] || { echo "mktemp 실패" >&2; exit 1; }
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$REPO" ] || { echo "mktemp 실패" >&2; exit 1; }
   git init -q -b main "$REPO/main" || exit 1
   git -C "$REPO/main" config user.email t@t; git -C "$REPO/main" config user.name t
   git -C "$REPO/main" config commit.gpgsign false
@@ -135,7 +139,7 @@ case_R4_other_exit_is_error_not_unrun() {
 case_R21_go_package_without_tests_is_absent() {
   mkrepo; mkdir -p "$REPO/main/pkg"; printf 'module x\n' > "$REPO/main/go.mod"; printf 'package pkg\n' > "$REPO/main/pkg/a.go"
   mktree || { rmrepo; return; }
-  local bin; bin=$(mktemp -d); printf '#!/bin/bash\nexit 0\n' > "$bin/go"; chmod +x "$bin/go"
+  local bin; bin=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); printf '#!/bin/bash\nexit 0\n' > "$bin/go"; chmod +x "$bin/go"
   PATH="$bin:/usr/bin:/bin" bash "$RTS" run "$TREE" go per-unit "$REPO/rows.tsv" pkg 2>/dev/null
   assert_eq "$(row_of "$REPO/rows.tsv" pkg)" "absent	-" "R21: *_test.go 없는 패키지 → absent"
   rm -rf "$bin"; rmrepo
@@ -171,7 +175,7 @@ case_R22_kill_switch_blocks_setup_step() {
 case_cargo_target_dir_is_per_tree() {
   mkrepo; printf '[package]\nname="x"\n' > "$REPO/main/Cargo.toml"
   mktree || { rmrepo; return; }
-  local bin obs; bin=$(mktemp -d); obs="$bin/obs"
+  local bin obs; bin=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); obs="$bin/obs"
   printf '#!/bin/bash\nprintf "%%s\\n" "$CARGO_TARGET_DIR" > %q\nexit 0\n' "$obs" > "$bin/cargo"; chmod +x "$bin/cargo"
   PATH="$bin:/usr/bin:/bin" bash "$RTS" run "$TREE" cargo bulk "$REPO/rows.tsv" BULK 2>/dev/null
   assert_eq "$(cat "$obs" 2>/dev/null)" "$TREE/target" "cargo 는 그 트리의 target 에 빌드한다"

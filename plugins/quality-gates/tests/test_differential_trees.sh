@@ -9,7 +9,7 @@ SEAL="$(cd -- "$SCRIPT_DIR/.." && pwd)/scripts/seal-worktree.sh"
 
 R=""
 mkrepo() {
-  R=$(mktemp -d) && [ -d "$R" ] || { echo "mktemp 실패" >&2; exit 1; }
+  R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$R" ] || { echo "mktemp 실패" >&2; exit 1; }
   R=$(cd "$R" && pwd -P)
   git init -q -b main "$R/repo" || exit 1
   git -C "$R/repo" config user.email t@t; git -C "$R/repo" config user.name t; git -C "$R/repo" config commit.gpgsign false

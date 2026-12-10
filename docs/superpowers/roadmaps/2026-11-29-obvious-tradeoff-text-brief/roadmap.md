@@ -25,13 +25,13 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 묶음: E2.md
 - 경로 예약: shared/style/plain-language.md, shared/docreview/scripts/docreview_ask.py, plugins/spec-distill/scripts/seed_edit_screen.py, plugins/spec-distill/skills/, plugins/quality-gates/skills/, plugins/plugin-audit/skills/, plugins/project-init/skills/, plugins/spec-distill/references/, plugins/spec-distill/agents/relay-checker.md, tools/plain-language/, shared/tests/, plugins/spec-distill/tests/, plugins/quality-gates/tests/, plugins/plugin-audit/tests/, plugins/project-init/tests/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/plugin-audit/CHANGELOG.md, plugins/plugin-audit/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
 
-### E3 — 고를 근거를 싣는 질문의 꼴
-- 의도: 선택지와 함께 고를 근거가 질문 창 안에서 보이게 한다
-- 범위: 한다: 근거를 싣는 자리(질문 글 · 설명 칸 · 옆 칸) 정하기와 그 지침 문장, 지휘자가 옮기는 질문에서의 처리, 줄여 옮길 때 조건과 선택지가 빠지지 않게 하기, steelman 밖의 자리까지 미리 보이기 / 안 한다: 설명 꼴 의무를 다른 이름으로 되살리기, 근거가 있는지 재는 검사 만들기
-- 의존: E2
-- 브랜치: feature/choice-basis-shape
+### E3 — 공통 글쓰기 규칙 걷기
+- 의도: 모델이 사용자에게 말하는 방식을 플러그인이 정하지 않고 Claude Code 기본 지침에 맡기도록, 공통 글쓰기 규칙과 그것을 싣는 장치를 걷는다
+- 범위: 한다: 공통 글쓰기 규칙 파일(「사람에게 쓰는 글」)을 걷기 — 남길 줄이 있는지(이 레포 안쪽 번호와 용어를 풀어 쓴다는 한 줄이 후보)는 설계에서 사용자가 정한다, 사전 검사 스크립트에서 그 파일을 싣는 부분만 떼기(시작 검사 줄과 꺼 둔 기능 알림은 그대로 둔다), 그 규칙을 가리키는 문장과 그 규칙을 글자로 무는 테스트 걷기, CLAUDE.md 와 플러그인 작성 안내에서 「공통 지침을 따르라 · 불러오라」 는 규칙을 걷고 새 방향을 한 줄로 적기(화면 글 지시 · 고정 문구 · 그것을 무는 테스트를 새로 더하지 않는다), README 의 전제 조건 문장 고치기 / 안 한다: 걷어낸 자리에 새 지침 문장이나 장치 넣기, 고를 근거를 싣는 자리를 정하는 지침 만들기(2026-12-09 에 접었다), skill 본문의 화면 글 지시 걷기(E4 · E8 – E11)
+- 의존: E2, E5
+- 브랜치: feature/drop-writing-guideline
 - 묶음: E3.md
-- 경로 예약: shared/style/plain-language.md, shared/docreview/scripts/docreview_ask.py, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/agents/relay-checker.md, plugins/spec-distill/skills/, plugins/quality-gates/skills/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/plugin-audit/CHANGELOG.md, plugins/plugin-audit/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
+- 경로 예약: shared/style/, shared/entry/, plugins/spec-distill/scripts/entry_preflight.py, plugins/quality-gates/scripts/entry_preflight.py, plugins/project-init/scripts/entry_preflight.py, plugins/spec-distill/references/plain-language.md, plugins/quality-gates/references/plain-language.md, plugins/project-init/references/plain-language.md, plugins/spec-distill/skills/, plugins/quality-gates/skills/, plugins/quality-gates/references/, plugins/project-init/skills/, shared/tests/, CLAUDE.md, docs/plugin-authoring.md, plugins/spec-distill/README.md, plugins/quality-gates/README.md, plugins/project-init/README.md, docs/removed-tests.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
 
 ### E4 — 원문 그대로 보이기와 화면 글 줄이기
 - 의도: 화면에는 결정에 필요한 것만 정리해 보이고 원문과 기록은 파일에 두게 한다
@@ -49,21 +49,53 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 묶음: E5.md
 - 경로 예약: shared/style/plain-language.md, plugins/spec-distill/scripts/check_seed.py, plugins/spec-distill/scripts/seed_body.py, plugins/spec-distill/scripts/seed_provenance.py, plugins/spec-distill/scripts/seed_edit_screen.py, plugins/spec-distill/scripts/build_seed_inline_blob.py, plugins/spec-distill/templates/, plugins/spec-distill/skills/intent-sync/, plugins/spec-distill/skills/context-build/, plugins/spec-distill/references/compression.md, plugins/spec-distill/tests/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/plugin-audit/CHANGELOG.md, plugins/plugin-audit/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
 
-### E6 — 표준 용어
-- 의도: 규칙 문서와 화면 글이 지어낸 말 대신 공식 이름이나 업계에서 통하는 이름을 쓰게 한다
-- 범위: 한다: 공통 지침에 표준 용어 기준을 지침 문장으로 적기, 지금 레포 글과 플러그인이 다른 레포에서 사용자에게 내는 글(스크립트가 화면에 내는 줄 포함)의 지어낸 낱말을 그 기준대로 한 번 바꾸기 — 표준 이름이 없는 낱말(원장 · 공시 · 기계 상태 · 냉독 등)은 설계에서 바꿀 말을 보이고 사용자가 확인한다, 장단점을 장단점(또는 트레이드오프)으로 부르기, 있는 레포 규칙 가운데 네이티브 Claude Code 와 겹치는 것 찾기(E4 가 넘긴 일) / 안 한다: 낱말집 · 용어집 · 낱말 표를 플러그인에 두어 모델의 말을 잡기, 용어를 강제하는 검사 만들기, 스크립트가 글자로 읽는 선택지 이름과 기록 줄 바꾸기
-- 의존: E2, E3, E4, E5
+### E6 — 문서에 남은 레포 말투 걷기
+- 의도: skill 과 참고 문서에 남은 이 레포만의 낱말과 말투를 걷어, 모델이 그 말투를 따라 하지 않게 한다
+- 범위: 한다: E3 · E4 · E8 – E11 이 걷고 남은 문서에서 지어낸 낱말(원장 · 공시 · 기계 상태 · 냉독 등)과 이 레포만의 말투를 공식 이름이나 평범한 말로 바꾸기 — 바꿀 말은 설계에서 보이고 사용자가 확인한다, 플러그인이 다른 레포에서 사용자에게 내는 글(스크립트가 화면에 내는 줄 포함)의 지어낸 낱말을 같은 기준으로 한 번 바꾸기, 장단점을 장단점(또는 트레이드오프)으로 부르기, 문서 문장을 글자로 무는 테스트를 그 문장과 함께 정리하기, 있는 레포 규칙 가운데 네이티브 Claude Code 와 겹치는 것 찾기(E4 가 넘긴 일) / 안 한다: 새 문장 · 규칙 · 용어 기준을 문서나 공통 지침에 더하기(2026-12-09 에 접었다 — 걷어내는 일이고 덧붙이는 일이 아니다), 낱말집 · 용어집 · 낱말 표를 플러그인에 두어 모델의 말을 잡기, 용어를 강제하는 검사 만들기, 스크립트가 글자로 읽는 선택지 이름과 기록 줄 바꾸기
+- 의존: E2, E3, E4, E5, E8, E9, E10, E11
 - 브랜치: feature/standard-terms
 - 묶음: E6.md
 - 경로 예약: plugins/, shared/, tools/, CLAUDE.md, docs/plugin-authoring.md, docs/philosophy/, docs/testing.md, docs/git-workflow/
 
 ### E7 — 나아졌는지 확인하는 수단
 - 의도: 바뀐 뒤 화면 글과 선택지 설명이 실제로 나아졌는지 잰다
-- 범위: 한다: 확인 수단 정하기(화면 글의 양 재기 · 미리 보기 · skill 없이 대표 과제를 돌려 보기가 후보), 기준선과 견줄 세션 기록 목록 정하기, 추천 쪽 단점이 빠지는지 보는 길 정하기, 바뀐 뒤 다시 재서 결과 남기기 / 안 한다: 글자가 있는지만 세는 검사 되살리기
-- 의존: E2, E3, E4, E5, E6
+- 범위: 한다: 확인 수단 정하기(걷은 뒤 실제 질문과 보고를 뽑아 사용자가 보기 · 화면 글의 양 재기 · skill 없이 대표 과제를 돌려 보기가 후보), 기준선과 견줄 세션 기록 목록 정하기, 남기기로 한 알림(실패 · 빠진 검사 · 경고)이 걷은 뒤에도 나오는지 보기, 추천 쪽 단점이 빠지는지 보는 길 정하기, 공통 글쓰기 규칙을 재던 측정 도구 가운데 쓸모가 없어진 것 정리하기, 바뀐 뒤 다시 재서 결과 남기기 / 안 한다: 글자가 있는지만 세는 검사 되살리기
+- 의존: E2, E3, E4, E5, E6, E8, E9, E10, E11
 - 브랜치: feature/output-improvement-check
 - 묶음: E7.md
 - 경로 예약: tools/plain-language/
+
+### E8 — 지휘 문서의 화면 글 지시 걷기
+- 의도: 지휘 절차 문서가 지휘자의 질문 · 보고 · 옮긴 질문의 글자와 모양을 정하지 않게 한다
+- 범위: 한다: 지휘 skill 과 지휘 절차 참고 문서에서 E4 가 걷고 남은 화면 글 지시(미리 적어 둔 질문 문장과 선택지 설명 · 리뷰 결과 글의 틀 · 「첫 줄에 · 앞머리에」 같은 형식 지시 · 멈출 때 내는 고정 문장)를 걷기 — 무엇을 언제 묻고 알리는지는 남기고 글자만 뗀다, 남길 것의 기준(보안과 동의에 닿는 질문 · 스크립트가 글자로 읽는 이름과 줄 · 실패와 경고를 빠뜨리지 않는 것 · 무엇을 언제 묻고 알리는지)을 설계에 적고 자리마다 가르기, 조사에서 가르지 못한 자리(옮긴 질문을 원문과 대조하는 agent · agent 수와 모델 등급과 판 차이를 알리는 줄 등)는 실제 문장을 보이고 사용자가 정하기, 걷는 문장을 글자로 무는 테스트는 표를 보여 승인받고 정리하기, 리뷰어 역할 파일의 문장은 따로 갈라 승인받고 보안 리뷰 거치기 / 안 한다: 걷어낸 자리에 새 문장 · 틀 · 검사를 넣기, 스크립트가 글자로 읽는 이름과 줄 바꾸기, 동작(무엇을 언제 하는가) 바꾸기
+- 의존: E3, E4
+- 브랜치: feature/conductor-text-strip
+- 묶음: E8.md
+- 경로 예약: plugins/spec-distill/skills/epic-conductor/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/scripts/, plugins/spec-distill/tests/, shared/tests/, docs/removed-tests.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json
+
+### E9 — 앞단 skill 의 화면 글 지시 걷기
+- 의도: intent-sync · context-build · reviewing-brief 가 질문과 안내의 글자와 모양을 정하지 않게 한다
+- 범위: 한다: intent-sync · context-build · reviewing-brief skill 과 그 참고 문서 · 템플릿에서 E4 가 걷고 남은 화면 글 지시(질문 라운드와 게이트의 고정 질문 · 게이트 앞 글의 틀 · steelman 질문의 고정 순서와 표시 · 실패 때 내는 고정 문장)를 걷기 — 무엇을 언제 묻고 알리는지는 남기고 글자만 뗀다, 남길 것의 기준(보안과 동의에 닿는 질문 · 스크립트가 글자로 읽는 이름과 줄 · 실패와 경고를 빠뜨리지 않는 것 · 무엇을 언제 묻고 알리는지)을 설계에 적고 자리마다 가르기, 조사에서 가르지 못한 자리(seed 를 산문 문단으로만 쓰게 하는 검사 · 모델이 자기 편집을 스스로 승인하지 않게 하는 질문 · steelman 출력을 그대로 보이는 약속 · 다음 세션에 붙여 넣는 명령 줄 등)는 실제 문장을 보이고 사용자가 정하기, 걷는 문장을 글자로 무는 테스트는 표를 보여 승인받고 정리하기, 리뷰어 역할 파일의 문장은 따로 갈라 승인받고 보안 리뷰 거치기 / 안 한다: 걷어낸 자리에 새 문장 · 틀 · 검사를 넣기, 스크립트가 글자로 읽는 이름과 줄 바꾸기, 동작(무엇을 언제 하는가) 바꾸기
+- 의존: E3, E4
+- 브랜치: feature/front-stage-text-strip
+- 묶음: E9.md
+- 경로 예약: plugins/spec-distill/skills/intent-sync/, plugins/spec-distill/skills/context-build/, plugins/spec-distill/skills/reviewing-brief/, plugins/spec-distill/templates/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/scripts/, plugins/spec-distill/tests/, shared/tests/, docs/removed-tests.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json
+
+### E10 — 문서 리뷰와 로드맵 skill 의 화면 글 지시 걷기
+- 의도: 문서 리뷰 엔진과 spec-review · 로드맵 skill 이 질문과 게이트 글의 글자와 모양을 정하지 않게 한다
+- 범위: 한다: spec-review · roadmap-draft · roadmap-status skill 과 문서 리뷰 엔진(shared/docreview)의 문서 · 스크립트에서 E4 가 걷고 남은 화면 글 지시(엔진이 낸 글자를 질문에 그대로 싣는 규칙 · 내부 이름을 사람 말로 바꾸는 표 · 질문 글의 길이 재기와 줄이는 규칙 · 실패 때 내는 고정 문장)를 걷기 — 무엇을 언제 묻고 알리는지는 남기고 글자만 뗀다, 남길 것의 기준(보안과 동의에 닿는 질문 · 스크립트가 글자로 읽는 이름과 줄 · 실패와 경고를 빠뜨리지 않는 것 · 무엇을 언제 묻고 알리는지)을 설계에 적고 자리마다 가르기, 조사에서 가르지 못한 자리(리뷰어에게 지적을 쉬운 말로 쓰게 하는 문장 · 모델이 앞 출력의 글자를 다시 읽어 갈래를 가르는 줄 · 테스트 안내 문서의 「글을 무는 확인」 규칙 등)는 실제 문장을 보이고 사용자가 정하기, 걷는 문장을 글자로 무는 테스트는 표를 보여 승인받고 정리하기, 리뷰어 역할 파일의 문장은 따로 갈라 승인받고 보안 리뷰 거치기 / 안 한다: 걷어낸 자리에 새 문장 · 틀 · 검사를 넣기, 스크립트가 글자로 읽는 이름과 줄 바꾸기, 동작(무엇을 언제 하는가) 바꾸기
+- 의존: E3, E4
+- 브랜치: feature/docreview-text-strip
+- 묶음: E10.md
+- 경로 예약: plugins/spec-distill/skills/spec-review/, plugins/spec-distill/skills/roadmap-draft/, plugins/spec-distill/skills/roadmap-status/, shared/docreview/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/scripts/, plugins/quality-gates/scripts/, plugins/spec-distill/tests/, plugins/quality-gates/tests/, shared/tests/, docs/testing.md, docs/removed-tests.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json
+
+### E11 — quality-gates 와 project-init 의 화면 글 지시 걷기
+- 의도: quality-gates 와 project-init 이 판정 보고 · 질문 · 알림의 글자와 모양을 정하지 않게 한다
+- 범위: 한다: quality-gates 의 skill · 참고 문서 · agent 정의 · 스크립트와 project-init 의 skill 에서 E4 가 걷고 남은 화면 글 지시(빠지거나 실패했을 때 내는 고정 문장 · 「그대로 보인다」 · 질문 틀 · 리뷰어가 쉬운 한 문장을 따로 쓰게 하는 장치)를 걷기 — 걷기 전에 알릴 사실의 목록을 뽑아 남기고 글자만 뗀다, 남길 것의 기준(보안과 동의에 닿는 질문 · 스크립트가 글자로 읽는 이름과 줄 · 실패와 경고를 빠뜨리지 않는 것 · 무엇을 언제 묻고 알리는지)을 설계에 적고 자리마다 가르기, 조사에서 가르지 못한 자리(실행 승인과 낮춘 지적 되올리기 질문의 「추천을 달지 않는다」 · 리뷰어 수와 모델 등급을 알리는 줄 · project-init 이 사용자 레포에 심는 PR 과 커밋 글 규칙 등)는 실제 문장을 보이고 사용자가 정하기, 걷는 문장을 글자로 무는 테스트는 표를 보여 승인받고 정리하기, 리뷰어 역할 파일의 문장은 따로 갈라 승인받고 보안 리뷰 거치기 / 안 한다: 걷어낸 자리에 새 문장 · 틀 · 검사를 넣기, 스크립트가 글자로 읽는 이름과 줄 바꾸기, 동작(무엇을 언제 하는가) 바꾸기
+- 의존: E3, E4
+- 브랜치: feature/qg-text-strip
+- 묶음: E11.md
+- 경로 예약: plugins/quality-gates/skills/, plugins/quality-gates/references/, plugins/quality-gates/agents/, plugins/quality-gates/scripts/, plugins/quality-gates/tests/, plugins/project-init/, shared/tests/, docs/removed-tests.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
 
 ## 지휘 절차
 
@@ -103,6 +135,15 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
   - 「그래 그러자」
   - 「고친다 — 로드맵 목표와 기록도 고친다 (권장)」
   - 「고친다 — 하지 않는 일로 적는다 (권장)」
+
+### 2026-12-09 · 방향을 바꾼다 — 모델의 말하기를 정하는 지침과 장치를 걷어내고 Claude Code 기본 지침에 맡긴다: E3 을 공통 글쓰기 규칙 걷기로, E6 을 문서에 남은 레포 말투 걷기로 바꾸고 구역별 걷기 에픽 넷(E8 – E11)을 더한다
+- 바뀜: 바뀐 에픽 E3 · E6 · E7 · 새 에픽 E8 · E9 · E10 · E11 「말이 너무 어지러워 뭔가 제약을 가지고 있어? 다 걷어내봐 그리고 장치도 걷어내고 내가 이전에 말했던게 문제이면 그거 전제들 다 걷고」 · 「클로드코드 바닐라 지침으로 간다면 좀더 좋으려나」 · 「좋아 그러면 방향을 다 걷어내는 쪽으로 하고 다른 모든 세션에 이 방향으로 간다고 알려줘 우리가 잘 걷어 냈는데 다시 머지 되어 퍼지면 안되자나 추가로 깃허브 이슈에도 이런거 없는지 보고」 · 「그래 그리고 다시 쓴다는거는 오해가 있을거 같아 다시 덧붙이는거 같자나」 · 「이대로 바꾼다 (권장)」
+- 원문:
+  - 「말이 너무 어지러워 뭔가 제약을 가지고 있어? 다 걷어내봐 그리고 장치도 걷어내고 내가 이전에 말했던게 문제이면 그거 전제들 다 걷고」
+  - 「클로드코드 바닐라 지침으로 간다면 좀더 좋으려나」
+  - 「좋아 그러면 방향을 다 걷어내는 쪽으로 하고 다른 모든 세션에 이 방향으로 간다고 알려줘 우리가 잘 걷어 냈는데 다시 머지 되어 퍼지면 안되자나 추가로 깃허브 이슈에도 이런거 없는지 보고」
+  - 「그래 그리고 다시 쓴다는거는 오해가 있을거 같아 다시 덧붙이는거 같자나」
+  - 「이대로 바꾼다 (권장)」
 
 ## 위험 번호표
 

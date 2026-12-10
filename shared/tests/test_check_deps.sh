@@ -63,9 +63,13 @@ print("기록" if r["strength"] == "기록" else "다른 강도")
 print("있음" if "외부 플러그인" in r["when_missing"] and "재지 못한다" in r["when_missing"] else "없음")' "$QGF" 2>&1)"
 assert_eq "$(printf '%s\n' "$prt" | sed -n 1p)" "기록" "qg: pr-review-toolkit 행은 강도 기록이다"
 assert_eq "$(printf '%s\n' "$prt" | sed -n 2p)" "있음" "qg: pr-review-toolkit 행의 없을 때 칸이 외부 플러그인이라 재지 못한다고 말한다"
+deps_stop_only() {   # deps_stop_only <entry 출력> — 빈 출력이 아니고 모든 줄이 python · git · gh 의 멈춤 줄(낮은 판 · 판 못 읽음 · 없음)인가
+  [ -n "$1" ] || return 1
+  ! grep -qvE '^\[devbrew-deps\] 멈춤 — (python|git|gh) ([0-9][0-9.]*|판 못 읽음|없음) · 필요 [0-9]+\.[0-9]+\.[0-9]+ 이상( · .+)?$' <<< "$1"
+}
 qgout="$(cd "$ROOT" && "$PY" plugins/quality-gates/scripts/check_deps.py entry --plugin-root plugins/quality-gates --need python,git,gh 2>&1)"; qgrc=$?
 if [ "$qgrc" = "0" ]; then ok "qg: entry --need python,git,gh 는 새 행과 상관없이 통과한다"
-elif printf '%s' "$qgout" | grep -q '필요'; then ok "qg: entry --need python,git,gh — 이 환경 판이 최소 판 밑이라 건너뜀(rc $qgrc)"
+elif [ "$qgrc" = "3" ] && deps_stop_only "$qgout"; then ok "qg: entry --need python,git,gh — 이 환경 판이 최소 판 밑이라 건너뜀(rc $qgrc)"
 else no "qg: entry --need python,git,gh 가 새 행 때문에 멈췄다(rc $qgrc): $qgout"; fi
 
 # ── 3. measure — 임시 플러그인 루트에서 표를 고치고 강도 · 없을 때 칸은 그대로 ──
@@ -267,11 +271,13 @@ printf '#!/bin/sh\necho "git version 2.0.0"\n' > "$TMP/ebin/git"
 run_entry python,git
 assert_eq "$erc" "3" "entry: git 이 낮으면 rc 3"
 assert_contains "$out" "[devbrew-deps] 멈춤 — git 2.0.0 · 필요 2.47.1 이상 · git 을 설치하거나 업데이트한다" "entry: 낮은 판 · 필요 판 · 고치는 법"
+deps_stop_only "$out" && ok "건너뜀 꼴(양성 대조): 낮은 git 의 멈춤 줄을 받는다" || no "건너뜀 꼴(양성 대조): 낮은 git 의 멈춤 줄을 받지 않는다: $out"
 # 판을 못 뽑는 git
 printf '#!/bin/sh\necho "git version unknown"\n' > "$TMP/ebin/git"
 run_entry python,git
 assert_eq "$erc" "3" "entry: git 판을 못 뽑으면 rc 3"
 assert_contains "$out" "[devbrew-deps] 멈춤 — git 판 못 읽음 · 필요 2.47.1 이상" "entry: 판 못 읽음을 보인다"
+deps_stop_only "$out" && ok "건너뜀 꼴(양성 대조): 판 못 읽음 멈춤 줄을 받는다" || no "건너뜀 꼴(양성 대조): 판 못 읽음 멈춤 줄을 받지 않는다: $out"
 printf '#!/bin/sh\necho "git version 2.47.1"\n' > "$TMP/ebin/git"
 # gh 없음 — --need 에 gh 가 있을 때만 멈춘다
 rm -f "$TMP/ebin/gh"
@@ -281,6 +287,7 @@ assert_not_contains "$out" "gh" "entry: gh 를 쓰지 않는 진입은 gh 를 �
 run_entry python,git,gh
 assert_eq "$erc" "3" "entry: gh 를 쓰는 진입은 gh 가 없으면 rc 3"
 assert_contains "$out" "[devbrew-deps] 멈춤 — gh 없음 · 필요 2.88.1 이상 · gh 를 설치하거나 업데이트한다(https://cli.github.com)" "entry: gh 없음 · 설치 방법"
+deps_stop_only "$out" && ok "건너뜀 꼴(양성 대조): gh 없음 멈춤 줄을 받는다" || no "건너뜀 꼴(양성 대조): gh 없음 멈춤 줄을 받지 않는다: $out"
 # python — 돌린 python3 의 판과 python 행을 비교한다 · python-hook 행은 보지 않는다
 write_edemo 99.0.0 2.47.1 2.88.1 1.0.0
 run_entry python

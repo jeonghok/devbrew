@@ -17,7 +17,7 @@ FX="$REPO_ROOT/plugins/spec-distill/tests/fixtures"
 
 # 런타임 섹션-제거 픽스처용 임시 디렉토리.
 # macOS bash 3.2: mktemp 대입 실패 시 빈 문자열이 `rm -rf`에 흘러가면 repo가 지워진다 → || exit 1 필수.
-TMPD="$(mktemp -d)" || exit 1
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [[ -n "$TMPD" && -d "$TMPD" ]] || exit 1
 # TMPD2는 T7/traversal(parent-dir) 전용 — 통제된 우리 소유 디렉토리라야 그 부모에 decoy를
 # 놓고 rm -rf해도 안전하다(mktemp의 실제 시스템 부모 디렉토리를 절대 rm -rf하지 않는다).
@@ -112,7 +112,7 @@ done
 # 뚫린다. TMPD2는 우리가 mktemp -d로 만든 전용 디렉토리이므로
 # 그 부모(TMPD2 자체)에 decoy를 두고 통째로 rm -rf해도 안전 — 시스템 공유 tmp 부모를
 # 건드리지 않는다.
-TMPD2="$(mktemp -d)" || exit 1
+TMPD2="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [[ -n "$TMPD2" && -d "$TMPD2" ]] || exit 1
 mkdir -p "$TMPD2/inner"
 cp "$FX/interview-brief-valid.audit.md" "$TMPD2/interview-brief-valid.audit.md"
@@ -901,7 +901,7 @@ out="$(python3 "$SCRIPT" gate "$TMPD/urlfakes6.md" 2>&1)"; rc=$?
 # frontmatter 키·펜스 토큰)은 여기 계약으로 고정하고, §6 본문 첫 줄만 픽스처에서
 # 값으로 읽는다. 행 수는 리터럴 5 로 못 박는다 — 추출기가 죽으면 리포트가 비고
 # while 루프가 아예 안 돌아 단언이 조용히 사라진다(F3 에서 실측된 실패형).
-N1A_ERR="$(mktemp -t sdN1aerr)"
+N1A_ERR="$(mktemp "${TMPDIR:-/tmp}/sdN1aerr.XXXXXX")"
 corpus_report="$(python3 - "$SCRIPT" "$TMPD/urlfence.md" 2>"$N1A_ERR" <<'PY'
 import importlib.util, pathlib, sys
 spec = importlib.util.spec_from_file_location("cb_n1a", sys.argv[1])
@@ -1002,7 +1002,7 @@ web_reach skepticism_malformed "$SD_SCRIPTS/skepticism.py"  no
 # 그래서 종결 좌표의 값들도 같은 표에서 돈다.
 # 각 값마다 **양성 짝**을 함께 돌린다 — 주입한 줄에서 `##` 만 무력화한 판본이 green 이어야
 # 그 red 의 원인이 그 헤딩임이 증명된다(주입 자체가 다른 검사를 깨서 나는 red 와 구분).
-N1C_ERR="$(mktemp -t sdN1cerr)"
+N1C_ERR="$(mktemp "${TMPDIR:-/tmp}/sdN1cerr.XXXXXX")"
 N1C_MANIFEST="$(python3 - "$FX" "$TMPD" 2>"$N1C_ERR" <<'PY'
 import pathlib, re, sys
 
@@ -1108,7 +1108,7 @@ done <<< "$N1C_MANIFEST"
 # N1c 를 지워도 C 통로가 다시 열리지 않게 하는 두 번째 방벽이다. 부재 술어라 양성 짝을
 # 함께 단언한다(중화판에서는 §6 이 실제로 빠져야 한다 — 안 빠지면 이 단언은 「아무것도
 # 안 읽었다」와 구별되지 않는다).
-N1CF_ERR="$(mktemp -t sdN1cferr)"
+N1CF_ERR="$(mktemp "${TMPDIR:-/tmp}/sdN1cferr.XXXXXX")"
 n1c_fallback="$(python3 - "$SCRIPT" "$TMPD/n1c-s4-armed.md" "$TMPD/n1c-s4-neutral.md" 2>"$N1CF_ERR" <<'PY'
 import importlib.util, pathlib, sys
 spec = importlib.util.spec_from_file_location("cb_n1c", sys.argv[1])
@@ -1191,7 +1191,7 @@ python3 "$SCRIPT" gate "$TMPD/n1b-noanchor.md" >/dev/null 2>&1 \
 # **양성 대조가 핵심이다**: 같은 분석기가 `_body()` 를 실제로 쓰는 함수(#13
 # `landscape_unkeyed`)에서는 HIT 을 내야 한다. 안 그러면 「금지 호출을 못 찾았다」와
 # 「분석기가 아무것도 안 봤다」가 구별되지 않는다.
-AST_ERR="$(mktemp -t sdASTerr)"
+AST_ERR="$(mktemp "${TMPDIR:-/tmp}/sdASTerr.XXXXXX")"
 ast_report="$(python3 - "$SCRIPT" 2>"$AST_ERR" <<'PY'
 import ast, sys
 
@@ -1272,7 +1272,7 @@ done <<< "$ast_report"
 #    그 기준으로 걸러진다. 그런 패턴이 `section6.py` **밖**에 있으면 red.
 # ② 계측기 대조 — 같은 탐지기를 stray 를 심은 **합성 소스**에 돌려 실제로 잡는지 본다.
 #    없으면 「밖에 없다」와 「탐지기가 아무것도 안 봤다」가 구별되지 않는다.
-S6_ERR="$(mktemp -t sdS6err)"
+S6_ERR="$(mktemp "${TMPDIR:-/tmp}/sdS6err.XXXXXX")"
 s6_report="$(python3 - "$REPO_ROOT/plugins/spec-distill/scripts" "$REPO_ROOT/shared/settings" 2>"$S6_ERR" <<'PY'
 import ast, pathlib, re, sys
 
@@ -1346,7 +1346,7 @@ grep -q '^PARSEFAIL' <<<"$s6_report" \
 # 어느 답이 옳은지는 판정하지 않는다(피검자에서 기대값을 끌어오지 않는다) — 셋이 같은지만
 # 본다. 다만 정상 문서의 공통 답이 비면 등식이 「셋 다 아무것도 못 봤다」로 공허해지므로,
 # 그 경우를 따로 red 로 낸다.
-TRI_ERR="$(mktemp -t sdTrierr)"
+TRI_ERR="$(mktemp "${TMPDIR:-/tmp}/sdTrierr.XXXXXX")"
 tri_report="$(python3 - "$REPO_ROOT/plugins/spec-distill/scripts" "$FX" 2>"$TRI_ERR" <<'PY'
 import importlib.util, pathlib, re, sys
 
@@ -1408,7 +1408,7 @@ tri_normal="$(grep '^TRI' <<<"$tri_report" | grep 'normal' | cut -f4)"
 # 대신 「조용한 불일치」가 난다. 후보를 펜스 안 · 밖으로만 가르는 변이(`start_candidates` 가 펜스 안
 # 매치를 버리게 하는 것)는 이 제목 축을 건드리지 않는다 — 아래 짝이 없으면 위처럼 좁혀도 스위트가 그대로 통과한다.
 # **양성(매치해야) + 음성(매치하면 안 됨) 짝**이라 넓히는 방향의 변이도 잡힌다.
-SR_ERR="$(mktemp -t sdSRerr)"
+SR_ERR="$(mktemp "${TMPDIR:-/tmp}/sdSRerr.XXXXXX")"
 sr_report="$(python3 - "$REPO_ROOT/plugins/spec-distill/scripts" 2>"$SR_ERR" <<'PY'
 import importlib.util, pathlib, sys
 scripts = pathlib.Path(sys.argv[1])

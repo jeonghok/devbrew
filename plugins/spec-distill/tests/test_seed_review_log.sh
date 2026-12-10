@@ -22,7 +22,7 @@ L="$S/seed_review_log.py"
 TPL="$ROOT/plugins/spec-distill/templates/interview-seed-audit-template.md"
 # 엔진 왕복의 프로필 — 플러그인이 싣지 않게 된 seed 프로필의 사본(공용 리뷰 엔진 테스트의 픽스처)
 PROF="$ROOT/shared/tests/fixtures/docreview/seed.md"
-TMP="$(mktemp -d -t sd-seed-log-XXXXXX)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/sd-seed-log.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 test -f "$L" || { no "부재: $L"; finish; exit; }
 

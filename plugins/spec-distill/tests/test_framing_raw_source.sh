@@ -42,7 +42,7 @@ extract_at() {
 extract_si() { sij="$(join < "$1")"; }
 # extract_sk <SKILL> → sec_s · sj · tok_rc(토큰 모양 집합 검사가 통과하면 0) · s2j(`## 걸음 2` 이은 글)
 extract_sk() {
-  local T0; T0="$(mktemp -d)"
+  local T0; T0="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
   sec_s="$(subsec "$1" '### 비밀값 가리기 — 사용자의 말을 쓰기 전에')"
   sj="$(printf '%s\n' "$sec_s" | join)"
   # 토큰 모양 집합 — 새 절 == 인터뷰 본문 「Secret 기록 금지」 문단, 각 토큰이 호스트의 P21 정규식에 맞는다.
@@ -135,7 +135,7 @@ FF="$(framing_fails "$SK" "$AT" "$SI")"
 [ -z "$FF" ] && ok "framing_fails: 실제 파일 전 항목 통과" || no "framing_fails 실패 항목: $(printf '%s' "$FF" | tr '\n' ' ')"
 
 # 변이 — 임시 사본에서 첫 출현만 바꿔 그 이름으로 실패하는지 본다(통과가 정답인 락의 이빨).
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 mutate() { # <원본> <사본> <옛> <새> — 첫 출현만(새가 비면 삭제). 안 바뀌면 rc 1.
   python3 -I - "$1" "$2" "$3" "$4" <<'PY'
 import sys

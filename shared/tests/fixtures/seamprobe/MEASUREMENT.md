@@ -38,7 +38,7 @@
 
 ```bash
 PROBE="$(cd "$(dirname "$0")" && pwd -P)"
-WS="$(cd "$(mktemp -d)" && pwd -P)" || exit 1      # /tmp→/private/tmp 정규화 필수
+WS="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" && pwd -P)" || exit 1      # /tmp→/private/tmp 정규화 필수
 cd "$WS" && git init -q . && printf 'seed\n' > watched.txt && printf 'seed\n' > watchedplain \
   && git add -A && git -c user.email=p@p -c user.name=p commit -qm seed
 

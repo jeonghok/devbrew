@@ -11,7 +11,7 @@ PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 V="$PLUGIN_ROOT/scripts/verdict.py"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 printf 'verdict: clean\n' >"$T/clean"
 printf 'verdict: defect\n' >"$T/defect"
 printf 'verdict: not-certified\nreason: scope-empty\nreasons: [scope-empty]\n' >"$T/nc"

@@ -29,7 +29,7 @@ th() { sync_base; bash "$TH" "$@"; }
 wt() { sync_base; bash "$WT" "$@"; }
 
 new_repo() {   # main 두 커밋(둘째가 $KEY 의 경로를 만든다). CWD = 리포
-  REPO=$(mktemp -d) || exit 1; cd "$REPO" || exit 1
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$REPO" || exit 1
   git init -q .
   git config user.email t@t.test; git config user.name tester
   git checkout -q -b main

@@ -26,7 +26,7 @@ for n in $NAMES; do
 done
 assert_contains "$(cat shared/test-selection/README.md)" "넷을 전부" "소비자 규칙: 묶음 전체를 링크한다"
 # 세 경로가 같은 결과를 낸다: qg 링크 · 다른 플러그인 폴더의 링크 · 링크를 푼 사본(설치본 모양)
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/other/scripts" "$T/deref/scripts"
 for n in $NAMES; do ln -s "$ROOT/shared/test-selection/$n" "$T/other/scripts/$n"; cp -L "$ROOT/plugins/quality-gates/scripts/$n" "$T/deref/scripts/$n"; done
 g1="$(bash plugins/quality-gates/scripts/run-test-selection.sh granularity shell 2>&1)"

@@ -20,8 +20,8 @@ SF="$PLUGIN_ROOT/skills/quality-pipeline/references/state-file-format.md"
 RM="$PLUGIN_ROOT/README.md"
 export PYTHONDONTWRITEBYTECODE=1
 
-ROOT=$(mktemp -d)
-TPL=$(mktemp -d)   # 픽스처 견본(아래 「끝에서 끝 사슬」) — 케이스 폴더 ROOT 밖에 둔다
+ROOT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
+TPL=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")   # 픽스처 견본(아래 「끝에서 끝 사슬」) — 케이스 폴더 ROOT 밖에 둔다
 [ -n "$TPL" ] && [ -d "$TPL" ] || { echo "FAIL: mktemp"; rm -rf "$ROOT"; exit 1; }
 trap 'rm -rf "$ROOT" "$TPL"' EXIT
 

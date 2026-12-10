@@ -41,7 +41,7 @@ exit 2 → 모델 피드백이라는 기존 Law 1 집행 의미가 그대로 보
 
 ```bash
 PROBE="$(cd "$(dirname "$0")" && pwd -P)"          # 이 픽스처 디렉토리
-WS="$(cd "$(mktemp -d)" && pwd -P)" || exit 1      # /tmp→/private/tmp 정규화 필수
+WS="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" && pwd -P)" || exit 1      # /tmp→/private/tmp 정규화 필수
 cd "$WS" && git init -q . && echo ok > seed.txt \
   && git add -A && git -c user.email=p@p -c user.name=p commit -qm seed
 

@@ -57,7 +57,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   exit 0
 fi
 
-TMPD="$(mktemp -d -t adjcons-XXXXXX)" || exit 1
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/adjcons.XXXXXX")" || exit 1
 trap 'rm -rf "$TMPD"' EXIT
 
 PYTHONDONTWRITEBYTECODE=1 python3 "$HERE/fixtures/adjudication/run_consumed.py" \

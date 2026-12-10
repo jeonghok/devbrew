@@ -33,7 +33,7 @@ n_files="$(printf '%s\n' "$CORPUS" | grep -c .)"
 
 # 부재 — 본문에서 금지 토큰을 찾는다
 # (heredoc 을 $( ) 안에 두지 않는다 — 본문 글자에 따라 파싱이 깨진다. 결과는 임시 파일로 받는다)
-SCAN_OUT="$(mktemp)"; LIST="$(mktemp)"
+SCAN_OUT="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")"; LIST="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 trap 'rm -f "$SCAN_OUT" "$LIST"' EXIT
 printf '%s\n' "$CORPUS" > "$LIST"
 python3 - "$ROOT" "$LIST" > "$SCAN_OUT" <<'PY'

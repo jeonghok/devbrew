@@ -12,6 +12,8 @@
 # 픽스처는 모두 `mktemp -d` 의 임시 레포다 — 원격은 로컬 bare, origin/HEAD 는 `remote set-head --auto`.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_workspace_invariance.sh
 set -u
+# 실제 남은 디스크 여유에 기대지 않는다 — 이미 준 값(빈 값 포함)은 그대로 둔다
+export SPEC_DISTILL_MERGE_CHECK_FREE_BYTES="${SPEC_DISTILL_MERGE_CHECK_FREE_BYTES-1000000000000000}"
 unset GIT_DIR GIT_WORK_TREE DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
@@ -21,7 +23,7 @@ SD="$ROOT/plugins/spec-distill"
 S="$SD/scripts"
 RD="$S/repo_defaults.py"; RS="$S/roadmap_status.py"; CL="$S/conductor_ledger.py"
 RB="$ROOT/plugins/quality-gates/scripts/resolve-baseline.sh"
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 T="$(cd "$T" && pwd -P)" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1

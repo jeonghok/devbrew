@@ -288,7 +288,7 @@ n_eo_open="$(printf '%s\n' $EXPECTED_OPEN | grep -c '=open$' || true)"
 
 # ── 가시성 + 차단/양성 짝 ───────────────────────────────────────────────────
 for row in $RENDERED; do
-  d="$(mktemp -d -t gv-XXXXXX)"
+  d="$(mktemp -d "${TMPDIR:-/tmp}/gv.XXXXXX")"
   if [ -z "$d" ] || [ ! -d "$d" ]; then
     no "도달: $row — mktemp 실패로 임시 디렉토리를 못 만들었다(가드)"
     continue

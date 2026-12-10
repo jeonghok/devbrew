@@ -9,7 +9,7 @@ WT="$PLUGIN_DIR/scripts/qg-worktree.sh"
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
-ROOT=$(mktemp -d)
+ROOT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
 trap 'rm -rf "$ROOT"' EXIT
 
 g() {   # g <repo> <git args…> — 전역 설정에 기대지 않는 커밋

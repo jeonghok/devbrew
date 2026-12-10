@@ -14,7 +14,7 @@ PASS=0; FAIL=0
 # run_case <이름> <재비판 블록> <findings YAML> <있어야 할 ERE> <없어야 할 ERE> [합성기 인자...]
 run_case() {
   local name="$1" reply="$2" findings_yaml="$3" expected_grep="$4" expected_neg="$5"; shift 5
-  local tmp; tmp="$(mktemp -d)"
+  local tmp; tmp="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
   echo "$findings_yaml" > "$tmp/findings.yaml"
   rf_prep "$tmp"
   rf_reply "$tmp" "$reply"
@@ -100,7 +100,7 @@ added: []' \
   '^리뷰를 합쳤다 — 지적 없음\. ## 리뷰 지적 \(합친 결과\) .*blocking: 0 optional: 0' 'No findings'
 
 # V2 — 읽을 수 없는 입력은 clean 이 아니다(주 입력 사망 → angle-absent)
-tmp="$(mktemp -d)"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 printf '[]\n' > "$tmp/findings.yaml"; rf_prep "$tmp"
 rf_reply "$tmp" 'verdicts: []'
 out=$(python3 "$SCRIPT" --findings "$tmp/없는.yaml" --recritic "$tmp/reply.txt" --recritic-map "$tmp/map.json" --emit-verdict 2>/dev/null) || true
@@ -120,7 +120,7 @@ check() {  # check <이름> <실제> <기대>
 }
 # va_prep <findings YAML> <재비판 블록> — $VT 에 픽스처를 만든다
 va_prep() {
-  VT="$(mktemp -d)"; [[ -n "$VT" ]] || { echo "mktemp 실패" >&2; exit 1; }
+  VT="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [[ -n "$VT" ]] || { echo "mktemp 실패" >&2; exit 1; }
   printf '%s\n' "$1" > "$VT/findings.yaml"; rf_prep "$VT"; rf_reply "$VT" "$2"
 }
 IMP1='- {agent: r, file: a.py, line: 1, severity: IMPORTANT, summary: s, proposed_fix: f}'
