@@ -55,7 +55,9 @@ assert_eq "$(env | grep -c '^DEVBREW_')" "0" \
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 [ -n "$TMP" ] && [ -d "$TMP" ] || { echo "mktemp -d 실패 — 아무것도 재지 않았다"; exit 1; }
 trap 'rm -rf "$TMP"' EXIT
-mkdir -p "$TMP/floor" "$TMP/sub" "$TMP/plain" "$TMP/none"   # none = 답하는 Python 이 없는 PATH
+mkdir -p "$TMP/floor" "$TMP/sub" "$TMP/plain" "$TMP/none" "$TMP/mute"   # none = 답하는 Python 이 없는 PATH
+# 묻는 말에 답하지 않는 점 없는 python3 — 2단계가 이것을 집고 3단계로 내려가야 한다 (PATH_FLOOR · I/AC8)
+printf '#!/bin/sh\nexit 1\n' > "$TMP/mute/python3"; chmod +x "$TMP/mute/python3"
 
 cat > "$TMP/floor/python3.99" <<'FAKE'
 #!/bin/sh
@@ -127,7 +129,7 @@ run_resolver() {   # run_resolver <PATH> [VAR=val …] /bin/sh <해석기> <인�
   printf '%s' "$PAY" | env PATH="$_p" "$@" 2>/dev/null
 }
 
-PATH_FLOOR="$TMP/floor:/bin"                # 대상을 실제로 실행하는 python3.99 후보가 있다
+PATH_FLOOR="$TMP/floor:$TMP/mute:/bin"      # 첫 python3 는 답하지 않고, 대상을 실제로 실행하는 python3.99 후보가 있다
 PATH_SUB="$TMP/sub:/bin"                    # 3.9 를 답하는 python3.9 만 있다 (A6 용)
 PATH_PLAIN="$TMP/plain:/bin"                # 3.9 를 답하는 점 없는 python3 만 있다 (A7 · A9 용)
 PATH_NONE="$TMP/none"                       # 답하는 Python 이 없다 (A8 · A14 용)
@@ -307,8 +309,7 @@ mk_canary() {   # mk_canary <경로> — 실행되면 $I_MARK 를 남기고, -c 
     "$I_MARK" > "$1"
   chmod +x "$1"
 }
-mkdir -p "$TMP/c1/rel" "$TMP/c2/rel" "$TMP/c4" "$TMP/a8b" "$TMP/mute"
-printf '#!/bin/sh\nexit 1\n' > "$TMP/mute/python3"; chmod +x "$TMP/mute/python3"   # 묻는 말에 답하지 않는다 (AC8)
+mkdir -p "$TMP/c1/rel" "$TMP/c2/rel" "$TMP/c4" "$TMP/a8b"
 mk_canary "$TMP/c1/python3.99"
 mk_canary "$TMP/c1/rel/python3.99"
 mk_canary "$TMP/c2/python3"
@@ -369,7 +370,7 @@ assert_contains "$out" "PAYLOAD-INTACT" "I/AC4: payload 가 온전하다"
 # 2단계를 셸 탐색으로 되돌려도 GREEN 이고, 「다음 python3 를 찾는」 변이에서만 RED 다.
 out="$(run_in "$TMP" "$TMP/mute:$TMP/a8b")"
 if [ -f "$I_MARK" ]; then no "I/AC8: 첫 python3 가 답하지 않는데 다음 python3 로 넘어갔다"
-else ok "I/AC8: 첫 python3 가 답하지 않으면 다음 python3 를 찾지 않고 python3.* 로 간다"; fi
+else ok "I/AC8: 첫 python3 가 답하지 않으면 다음 python3 를 찾지 않는다"; fi
 assert_not_contains "$out" "TARGET-RAN" "I/AC8: 대상이 돌지 않는다"
 
 # 설계 Goal 2 의 경계 — 셸 탐색과 같은 것을 고르는가. `first_python3` 는 셸 탐색을 흉내 내므로,
@@ -596,7 +597,7 @@ done
 # 「본래 동작은 수행되지 않는다」 — 위 둘은 실패 경로에서 부작용이 없어 관측할 것이
 # 없으므로, **메커니즘** 을 카나리아로 직접 잰다: exec 이 없으면 대상 코드가 한 줄도 안 돈다.
 CANARY="$TMP/canary.sh"; CANARY_MARK="$TMP/canary.ran"
-printf '#!/bin/sh\ntouch "%s"\n' "$CANARY_MARK" > "$CANARY"; chmod +x "$CANARY"
+printf '#!/bin/sh\n: > "%s"\n' "$CANARY_MARK" > "$CANARY"; chmod +x "$CANARY"   # 셸 내장 — 이 PATH 에 touch 가 없다
 rm -f "$CANARY_MARK"
 printf '{}' | env PATH="$PATH_NONE" /bin/sh "$R" \
   --event PostToolUse --plugin project-init --hook post-tool-use "$CANARY" >/dev/null 2>&1
