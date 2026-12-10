@@ -677,6 +677,16 @@ class Resources(Repo):
         self.assertEqual(self._cleanup(outer)[0], 1)
         self.assertEqual(self._cleanup(outer, "--unlock")[0], 0)
 
+    def test_cleanup_check_no_unlock_note_for_dead_owner_lock(self):
+        outer = self._owned_wt("wt-m8", "feature/m8")
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait()
+        sh(self.w, "worktree", "lock", "--reason",
+           "claude agent agent-x (pid %d start Thu Dec  3 10:33:06 2026)" % proc.pid, str(outer))
+        rc, out = self.cli("cleanup-check", "--path", str(outer))
+        self.assertEqual(rc, 0)
+        self.assertNotIn("--unlock", out)
+
     def test_cleanup_nested_blocks_outer(self):
         outer = self._owned_wt("wt-out", "feature/out")
         inner = outer / ".claude" / "worktrees" / "qg-base-x"
