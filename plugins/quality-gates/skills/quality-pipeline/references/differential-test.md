@@ -293,7 +293,7 @@ RD="${TOP}/.claude/quality-gates/<session-id>"
 
 ## D6 트리 정리 — 모든 종료 경로
 
-이 실행에서 만든 트리는 결과가 어떻든 지운다(R23). 지울 트리가 없으면 건너뛴다:
+이 실행에서 만든 트리는 결과가 어떻든 지운다(R23). `remove` 는 만들 때 적은 주인 기록도 함께 지운다(약속은 `${CLAUDE_PLUGIN_ROOT}/references/workspace-convention.md`). 지울 트리가 없으면 건너뛴다:
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }

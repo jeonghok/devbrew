@@ -3,6 +3,8 @@
 # 버릴 레포(기본 브랜치 trunk)마다 원격(bare) · 로드맵 frontmatter · 에픽 브랜치를 만든다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_merge_check.sh
 set -u
+# 실제 남은 디스크 여유에 기대지 않는다 — 이미 준 값(빈 값 포함)은 그대로 둔다
+export SPEC_DISTILL_MERGE_CHECK_FREE_BYTES="${SPEC_DISTILL_MERGE_CHECK_FREE_BYTES-1000000000000000}"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 MC="$ROOT/plugins/spec-distill/scripts/merge_check.py"
@@ -386,6 +388,37 @@ kept="$(printf '%s\n' "$out" | sed -n 's/^남긴 사본: //p')"
 [ -n "$kept" ] && [ -d "$kept" ] && ok "사본 남기기: 경로가 있다" || no "사본 남기기: 남긴 사본이 없다"
 assert_eq "$(git -C "$W" worktree list | wc -l | tr -d ' ')" "2" "사본 남기기: 합친 사본 하나만 남는다"
 assert_eq "$(ls -A "$(dirname "$kept")" | tr '\n' ' ')" "merged " "사본 남기기: 실행 폴더에는 합친 사본만 남는다(임시 폴더 · 결과 파일은 지운다)"
+# 9b — 주인 기록: 일회용 사본을 만들 때 적고 지울 때 지운다(AC4a). 남긴 사본은 기록이 남고 base 쪽은 없다.
+owner_keys() { git -C "$W" config --local --name-only --get-regexp '^devbrew\.worktree\.' 2>/dev/null; }
+assert_contains "$(owner_keys)" "merged.purpose" "주인 기록: 남긴 합친 사본의 키가 있다"
+assert_eq "$(git -C "$W" config --local --get devbrew.worktree.merged.purpose)" "merge-check" "주인 기록: 목적이 merge-check 다"
+assert_eq "$(owner_keys | grep -c '^devbrew\.worktree\.base\.')" "0" "주인 기록: 지운 base 사본의 키는 없다"
+# 숫자 꼬리 고아 키(merged1)가 있어도 지우기 전에 잡아 둔 관리 이름으로 그 기록만 지운다
+git -C "$W" config devbrew.worktree.merged1.purpose orphan
+err="$(python3 -c 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import merge_check as m
+k = pathlib.Path(sys.argv[3]); m.drop_copy(pathlib.Path(sys.argv[2]), k, k.parent)' "$ROOT/plugins/spec-distill/scripts" "$W" "$kept" 2>&1 >/dev/null)"
+assert_eq "$err" "" "주인 기록: 관리 이름을 잡아 지우면 후보가 여럿이라는 경고가 없다"
+assert_eq "$(owner_keys)" "devbrew.worktree.merged1.purpose" "주인 기록: drop_copy 로 지운 쪽은 키가 없고 고아 키는 그대로다"
+git -C "$W" config --unset devbrew.worktree.merged1.purpose
+# 만든 적 없는 사본(일찍 멈춘 실행)을 지우려 할 때는 남은 고아 키를 짐작으로 지우지 않는다
+git -C "$W" config devbrew.worktree.merged.purpose orphan
+err="$(python3 -c 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import merge_check as m
+w = pathlib.Path(sys.argv[3]); m.drop_copy(pathlib.Path(sys.argv[2]), w / "merged", w)' "$ROOT/plugins/spec-distill/scripts" "$W" "$T/never-made" 2>&1 >/dev/null)"
+assert_eq "$err" "" "주인 기록: 만든 적 없는 사본을 지울 때 경고가 없다"
+assert_eq "$(owner_keys)" "devbrew.worktree.merged.purpose" "주인 기록: 만든 적 없는 사본을 지울 때 고아 키는 그대로다"
+git -C "$W" config --unset devbrew.worktree.merged.purpose
+# 9c — 주인 기록을 남기지 못해도(own 이 rc 4) 사본 둘은 만들어지고 경고만 한 줄씩 낸다(AC5)
+out="$(python3 -c 'import sys, pathlib; from unittest import mock; sys.path.insert(0, sys.argv[1]); import merge_check as m, workspace
+root, work = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+with mock.patch.object(workspace, "own", return_value=(4, "잠금")):
+    base, merged = m.make_copies(root, work, "feature/ut")[:2]
+print("copies", base.is_dir(), merged.is_dir())
+for d in (base, merged):
+    m.drop_copy(root, d, work)' "$ROOT/plugins/spec-distill/scripts" "$W" "$T/own-fails" 2>"$T/own-fails.err")"; rc=$?
+assert_eq "$rc" "0" "주인 기록 실패: 사본 만들기가 끝까지 간다"
+assert_contains "$out" "copies True True" "주인 기록 실패: 사본 둘이 만들어진다"
+assert_eq "$(grep -c '잠금' "$T/own-fails.err")" "2" "주인 기록 실패: 사본마다 경고 한 줄"
+assert_eq "$(wc -l < "$T/own-fails.err" | tr -d ' ')" "2" "주인 기록 실패: 경고 밖의 표준 오류는 없다"
 g remote set-head origin -d
 out="$(mc --branch feature/ut)"; rc=$?
 assert_eq "$rc" "3" "origin/HEAD 없음 → rc 3"
@@ -848,5 +881,80 @@ assert_eq "$rc" "0" "fallback_ignores_support: 지원 파일이 바뀐 대조가
 assert_contains "$out" "무엇을 돌렸나: 탐지한 러너 shell" "fallback_ignores_support: 돌린 러너는 shell 하나다"
 assert_not_contains "$out" "support" "fallback_ignores_support: support 를 러너로 돌리거나 이름으로 싣지 않는다"
 assert_eq "$(wc -l < "$T/fs.log" | tr -d ' ')" "2" "fallback_ignores_support: 그 폴더의 셸 단위가 두 사본에서 한 번씩 돌았다"
+
+
+# #392 — 테스트 명령 · 탐지 경로가 만드는 바이트코드 캐시는 사본별 임시 폴더(대조가 끝나면 지운다) 아래로 간다.
+#   사용자가 비어 있지 않은 값을 정했으면 덮지 않고, 빈 값은 정하지 않은 것으로 본다.
+pyc_probe() {   # pyc_probe <PYTHONPYCACHEPREFIX 처리: unset|empty|<값>> — run_command 가 테스트 명령에 준 값
+  ( mode="$1"
+    case "$mode" in unset) unset PYTHONPYCACHEPREFIX ;; empty) export PYTHONPYCACHEPREFIX= ;; *) export PYTHONPYCACHEPREFIX="$mode" ;; esac
+    python3 -I -c 'import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import merge_check as m
+rc, out = m.run_command("printf \"<%s>\" \"$PYTHONPYCACHEPREFIX\"", Path(sys.argv[2]), Path(sys.argv[2]) / "side-tmp")
+print(out.split("\n")[0])' "$ROOT/plugins/spec-distill/scripts" "$T" )
+}
+Tn="$(printf '%s' "$T" | sed 's#//*#/#g')"   # TMPDIR 끝 `/` 로 생긴 `//` 를 Python 경로처럼 하나로 본다
+assert_eq "$(pyc_probe unset)" "<$Tn/side-tmp/pycache>" "pycache: 테스트 명령의 캐시 자리는 사본 임시 폴더 아래다"
+assert_eq "$(pyc_probe empty)" "<$Tn/side-tmp/pycache>" "pycache: 빈 값은 정하지 않은 것으로 본다"
+assert_eq "$(pyc_probe /x/mine)" "</x/mine>" "pycache: 사용자가 정한 값은 그대로다"
+
+# 남은 공간 점검 — 사본을 만들기 전에 본다(환경 변수는 시험용으로 남은 바이트를 갈아 끼운다)
+mkrepo sp 'test_command: true\n'; put README.md r; push_base; put x.txt x; branch_with feature/sp
+sp_runs() { find "$W/.claude/spec-distill/conductor" -path '*merge-check/run-*' 2>/dev/null | wc -l | tr -d ' '; }
+sp_head() { printf '%s\n' "$1" | grep -c '^\[spec-distill\] 스위트 대조 — feature/sp('; }
+sp_lock() { find "$W/.claude/spec-distill/conductor" -name 'suite-lock*' 2>/dev/null | wc -l | tr -d ' '; }
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=1 mc --branch feature/sp)"; rc=$?
+assert_eq "$rc" "3" "공간: 남은 공간이 모자라면 rc 3"
+assert_eq "$(sp_runs)" "0" "공간: 모자라면 실행 폴더를 만들지 않았다"
+assert_eq "$(sp_lock)" "0" "공간: 모자라면 잠금을 잡지 않았다"
+assert_eq "$(sp_head "$out")" "0" "공간: 모자라면 머리 줄이 없다"
+assert_eq "$(git -C "$W" worktree list | wc -l | tr -d ' ')" "1" "공간: 모자라면 사본이 없다"
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=1000000000000000 mc --branch feature/sp)"; rc=$?
+assert_eq "$rc" "0" "공간(양의 짝): 넉넉하면 rc 0"
+assert_eq "$(sp_head "$out")" "1" "공간(양의 짝): 넉넉하면 머리 줄이 난다"
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=abc mc --branch feature/sp)"; rc=$?
+assert_eq "$rc" "0" "공간(점검 불가): 환경 변수가 정수가 아니면 막지 않고 rc 0"
+assert_eq "$(sp_head "$out")" "1" "공간(점검 불가): 막지 않으면 머리 줄이 난다"
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES= mc --branch feature/sp)"; rc=$?
+assert_eq "$rc" "0" "공간(빈 값): 빈 값은 정하지 않은 것으로 본다"
+
+# 공간 — 어림은 대조할 브랜치 끝 커밋의 크기로 한다(기본 브랜치 크기가 아니다). 브랜치에만 큰 추적 파일을 더한다
+mkrepo sb 'test_command: true\n'; put README.md r; push_base
+python3 -c 'import sys; sys.stdout.buffer.write(b"x" * 3000000)' > "$W/big.bin"; branch_with feature/sb
+sb_need() {  # sb_need <rev> — need_bytes 가 그 rev 에 내는 값
+  ( cd "$W" && python3 -I -c 'import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import merge_check as m
+rev = m.DEFAULT_REF if sys.argv[2] == "@base" else sys.argv[2]
+print(m.need_bytes(Path("."), rev))' "$ROOT/plugins/spec-distill/scripts" "$1" 2>/dev/null | tail -1 )
+}
+sb_base="$(sb_need @base)"; sb_tip="$(sb_need feature/sb)"
+assert_eq "$([ "${sb_base:-0}" -lt "${sb_tip:-0}" ] && echo yes || echo no)" "yes" "공간(브랜치): 픽스처 — 브랜치 어림이 기본 브랜치 어림보다 크다"
+sb_free=$(( (sb_base + sb_tip) / 2 ))
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=$sb_free mc --branch feature/sb)"; rc=$?
+assert_eq "$rc" "3" "공간(브랜치): 남은 공간이 기본 브랜치 어림엔 넉넉하나 브랜치 어림엔 모자라면 rc 3"
+assert_eq "$(sp_runs)" "0" "공간(브랜치): 모자라면 실행 폴더를 만들지 않았다"
+assert_eq "$(sp_lock)" "0" "공간(브랜치): 모자라면 잠금을 잡지 않았다"
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=$(( sb_tip + 1000000 )) mc --branch feature/sb)"; rc=$?
+assert_neq_3() { [ "$1" != "3" ] && echo yes || echo no; }
+assert_eq "$(assert_neq_3 "$rc")" "yes" "공간(브랜치, 양의 짝): 남은 공간이 브랜치 어림보다 크면 공간 때문에 멈추지 않는다"
+
+sp_probe() {  # sp_probe <rev> <남은 바이트> — check_space 가 멈추면 STOP<rc>, 그냥 돌아오면 RETURNED
+  ( cd "$W" && SPEC_DISTILL_MERGE_CHECK_FREE_BYTES="$2" python3 -I -c 'import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import merge_check as m
+try:
+    m.check_space(Path("."), sys.argv[2], Path("."))
+    print("RETURNED")
+except m.Stop as e:
+    print("STOP%d" % e.rc)' "$ROOT/plugins/spec-distill/scripts" "$1" 2>/dev/null | tail -1 )
+}
+assert_eq "$(sp_probe HEAD 1)" "STOP3" "공간(직접): 모자라면 Stop 3"
+assert_eq "$(sp_probe HEAD 1000000000000000)" "RETURNED" "공간(직접, 양의 짝): 넉넉하면 돌아온다"
+assert_eq "$(sp_probe no-such-rev 1)" "RETURNED" "공간(직접): git 이 크기를 못 주면 어림값을 지어내 막지 않고 돌아온다"
 
 finish

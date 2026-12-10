@@ -1,6 +1,6 @@
 # Changelog
 
-## [12.15.0] — 2026-12-10
+## [12.16.0] — 2026-12-10
 
 ### Changed
 - **진입의 의존 확인** — 필요한 프로그램이 깔려 있는지만 본다. 판을 재거나 견주지 않는다.
@@ -10,6 +10,41 @@
 
 ### Removed
 - 하위 명령 `check_deps.py measure`(판 칸 재기).
+
+## [12.15.0] — 2026-12-10
+
+### Added
+- **`ledger cleanup --epic <에픽>`** — 머지된 에픽의 일꾼 임시 폴더 · 남긴 대조 사본 · 리뷰 묶음을 한 번에 지운다. 대상마다 따로 판정하고, 종료 코드는 3 > 1 > 0 중 나쁜 쪽이며 `--unlock` 은 받지 않는다(#393).
+
+### Changed
+- **worktree 정리** — `ledger cleanup --path` 가 하니스 잠금(주인이 죽었으면 풀고, 살았으면 `--unlock` 일 때만 대상의 잠금과 같은 주인의 중첩 agent 잠금을 푼다) · 중첩 worktree(가장 깊은 것부터, 전부 아니면 아무것도 안 지움) · 안 올린 커밋을 지우기 전에 모두 확인한다. 지운 worktree 마다(중첩 포함) 그 주인 기록도 지운다.
+- **스위트 대조** — `merge_check.py` 가 사본을 만들기 전에 남은 공간을 확인하고 모자라면 띄우지 않는다. 공간을 재지 못하면 알리고 진행한다.
+- **지휘 지시서 셋** — `conductor-dispatch.md` 는 하위가 자기 폴더만 쓰고 일회용 사본은 결과를 적는 즉시 지우며 폴더는 머지 뒤 지휘자가 지운다고 말한다. `conducting-step-4.md` 는 걸음 3 이 놓은 옛 에픽 worktree 를 지우는 때(세션 담당자 길은 아무것도 지우지 않는다)를, `conducting-step-6.md` 는 머지 뒤 에픽 worktree 와 그 에픽의 agent worktree 를 지우고 `cleanup --epic` 을 부르는 때를 적는다. `ledger cleanup-check` 는 중첩 worktree 까지 지우기와 같은 확인을 한다.
+
+## [12.14.0] — 2026-12-10
+
+### Added
+- **작업 자리 약속** — 지휘자와 intent-sync 가 만드는 worktree 의 주인을 `workspace.py own` 으로 적는다. 대조 사본(`merge_check.py`)과 에픽 worktree 정리(`conductor_ledger.py cleanup`)는 worktree 를 만들거나 지울 때 그 주인 기록을 적거나 지운다. 레포 아래 worktree 를 한눈에 보려면 `workspace.py list` 를 쓴다(`references/workspace-convention.md`).
+- 원격 서버에서는 레포 자리를 그 서버의 `devbrew.workspaceRoot` 에서 가져온다. 서버에 레포가 없으면 지휘자가 한 번 묻고 clone 한다(`references/conductor-remote.md`).
+
+## [12.13.1] — 2026-12-10
+
+### Fixed
+- **스위트 대조의 바이트코드 캐시** — `merge_check.py` 가 테스트 명령과 탐지 경로의 `.pyc` 를 사본별 임시 폴더(대조가 끝나면 지운다) 아래로 보낸다. 공유 `run-test-selection.sh` 도 일회용 트리의 캐시와 venv 준비가 남기던 `cacert.pem` 을 그 트리와 함께 지운다(#392). 직접 정한 `PYTHONPYCACHEPREFIX` 는 그대로 둔다.
+
+## [12.13.0] — 2026-12-10
+
+### Added
+- **로드맵의 아직 모르는 부분**(#424) — 로드맵 잡기가 미정마다 「그 질문을 지금 적을 수 있는가」로 가른다. 적을 수 있지만 막힌 일은 에픽으로 두되 범위 「안 한다」 첫머리에 `막힘 — …` 줄을 적고 경로 예약은 「없음」으로 둔다. 적을 수 없는 미정은 가까운 에픽의 `미정 — …` 줄로 두고, 조사 에픽은 새 에픽이 생길 때만 「끝나면 …」 줄을 단다(`skills/roadmap-draft/SKILL.md`).
+- 지휘 걸음 3 과 손 절차 2 가 막힌 에픽의 설계를 시작하지 않고 병렬 짝에서 뺀다. 다른 로드맵 때문에 막힌 에픽은 건너뛸 때마다 그 산출물이 생겼는지 보고, 남은 에픽이 모두 막히면 기다리는 것을 보이고 멈춘다(`references/conducting-step-3.md` · `references/conducting-manual.md`).
+- 머지 뒤 재평가가 조사 에픽의 졸업 · 풀린 막힘 · `미정 —` 줄을 재분해 절차로 다룬다. 같은 에픽의 로드맵 수정 PR 이 열려 있으면 다시 열지 않는다(`references/conducting-step-6.md` · `references/conducting-manual.md`).
+- 컨텍스트 쌓기가 돌려 봐야만 아는 사실을 brief 전에 재고 레포 주장으로 싣는다(`skills/context-build/SKILL.md`).
+
+## [12.12.0] — 2026-12-09
+
+### Changed
+- 「사람에게 쓰는 글」 공통 지침의 제목 · 목록 줄이 긴 산문 대신 제목 · 목록 · 계층으로 나눠 쓰고, 이유와 결과를 잇는 설명은 문장으로 쓴다고 말한다. 적용 범위는 그대로다(사용자에게 보이는 글).
+- intent-sync 가 seed 의 「다시 검증할 것」 문단을 한 줄에 한 항목으로 쓴다 — 항목마다 마침표로 끝내고(«(사용자 확인)» 이 붙은 문장은 그 표시로 줄을 끝낸다), 줄 머리 표지 · 항목 안 줄바꿈 · 빈 줄을 넣지 않는다. seed 문법과 검사는 그대로다.
 
 ## [12.11.3] — 2026-12-09
 

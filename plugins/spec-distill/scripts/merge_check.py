@@ -46,6 +46,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import branch_tip as branch_tip_mod  # noqa: E402
 import conductor_state as cs  # noqa: E402
+import owner_record  # noqa: E402
 import repo_defaults  # noqa: E402
 import suite_lock  # noqa: E402
 from roadmap_model import DEFAULT_REF, NO_DEFAULT  # noqa: E402
@@ -176,6 +177,52 @@ def branch_tip(root: Path, branch: str) -> str:
     return tip
 
 
+# 사본 둘(기본 브랜치 · 합친 사본)과 테스트가 만드는 부산물의 크기를 추적 파일 크기 합의 몇 배로 어림한다.
+# 2026-12-10 실측: 이 레포 전체 스위트를 대조로 한 번 돌릴 때 실행 폴더 최대 244476 KiB ÷ 추적 파일 크기 합 57745819 바이트
+# = 4.3 → 올림 5. 그때는 합친 사본만 돌았다(기준 사본은 합친 쪽에 실패가 있을 때만 돈다) — 둘 다 도는 경우의 몫은 여유가 맡는다.
+# 여유는 그 밖의 쓰기를 위한 몫이다.
+SPACE_FACTOR = 5
+SPACE_MARGIN = 2 * 1024 ** 3
+# 시험용 — 이 환경 변수(정수)가 있으면 실제 남은 공간 대신 그 값을 쓴다. 사용자가 쓰라고 있는 변수가 아니다.
+FREE_BYTES_ENV = "SPEC_DISTILL_MERGE_CHECK_FREE_BYTES"
+
+
+def need_bytes(root: Path, rev: str) -> int:
+    """`git ls-tree -r -l <rev>` 의 크기 합 × SPACE_FACTOR + SPACE_MARGIN. 어림이다 — 잰 필요량이 아니다. git 이 실패하면 ValueError."""
+    p = subprocess.run(["git", "ls-tree", "-r", "-l", rev], cwd=str(root), capture_output=True, encoding="utf-8", errors="replace")
+    if p.returncode:
+        raise ValueError("git ls-tree 가 실패했다: %s" % p.stderr.strip()[-200:])
+    total = 0
+    for line in p.stdout.splitlines():
+        meta = line.split("\t", 1)[0].split()
+        if len(meta) >= 4 and meta[3].isdigit():   # 서브모듈(commit)은 크기 칸이 `-` 다
+            total += int(meta[3])
+    return total * SPACE_FACTOR + SPACE_MARGIN
+
+
+def free_bytes(path: Path) -> int:
+    """path 가 놓일 디스크의 남은 바이트. 아직 없는 폴더면 있는 가장 가까운 윗 폴더로 잰다. 시험용 환경 변수가 정수면 그 값."""
+    given = os.environ.get(FREE_BYTES_ENV, "")
+    if given.strip():
+        return int(given)   # 정수가 아니면 ValueError — 호출한 쪽이 「점검 못 함」으로 다룬다
+    p = path
+    while not p.exists() and p != p.parent:
+        p = p.parent
+    return shutil.disk_usage(str(p)).free
+
+
+def check_space(root: Path, rev: str, where: Path) -> None:
+    """남은 공간이 어림한 필요량보다 적으면 Stop(3). 점검 자체가 안 되면 숫자를 지어내지 않고 알린 뒤 계속한다."""
+    try:
+        need, free = need_bytes(root, rev), free_bytes(where)
+    except (ValueError, OSError) as exc:
+        print("[spec-distill] 남은 공간을 확인하지 못했다 — 그대로 진행한다(%s)" % exc)
+        return
+    if free < need:
+        raise Stop(3, "남은 공간이 모자랄 수 있어 사본을 만들지 않았다 — 남은 공간 %d바이트(측정), 필요량 약 %d바이트(어림: %s 추적 파일 크기 합 × %d + 여유 %d바이트)"
+                   % (free, need, rev, SPACE_FACTOR, SPACE_MARGIN))
+
+
 def make_copies(root: Path, work: Path, branch: str):
     rc, base_sha, _e = git(root, "rev-parse", "--verify", "--quiet", DEFAULT_REF + "^{commit}")
     if rc:
@@ -186,6 +233,7 @@ def make_copies(root: Path, work: Path, branch: str):
         rc, _o, err = git(root, "worktree", "add", "--detach", str(d), base_sha)
         if rc:
             raise Stop(3, "사본을 만들지 못했다(%s): %s" % (d, err))
+        owner_record.record("own", d, purpose=repo_defaults.MERGE_CHECK_DIR)
     rc, _o, err = git(merged, "-c", "user.name=merge-check", "-c", "user.email=merge-check@invalid",
                       "-c", "commit.gpgsign=false", "merge", "--no-ff", "--no-edit", tip)
     if rc:
@@ -200,10 +248,15 @@ def drop_copy(root: Path, d: Path, work: Path) -> None:
     """일회용 사본만 지운다 — work 밖 경로는 건드리지 않는다. 테스트가 남긴 파일 때문에 rmtree 뒤 prune."""
     if work not in d.parents:
         return
+    existed = d.exists()   # 만든 적 없는 사본(일찍 멈춘 실행)이면 남은 다른 기록을 짐작으로 지우지 않는다
+    name = owner_record.admin_name(d) if existed else None   # 지우기 전에 관리 이름을 잡아 둔다 — 지운 뒤 짐작하지 않게
     rc, _o, _e = git(root, "worktree", "remove", "--force", str(d))
     if rc and d.exists():
         shutil.rmtree(str(d), ignore_errors=True)
-        print("[spec-distill] 일회용 사본을 git 으로 지우지 못해 폴더만 지웠다 — 남은 기록은 사용자가 정리한다(%s)" % d)
+        print("[spec-distill] 일회용 사본을 git 으로 지우지 못해 폴더만 지웠다 — "
+              "남은 git worktree 등록은 사용자가 정리한다(git worktree prune)(%s)" % d)
+    if existed and not d.exists():
+        owner_record.record("disown", d, repo=root, name=name)
 
 
 def drop_leftovers(work: Path, keep: Path) -> None:
@@ -345,10 +398,20 @@ def prune_outputs(mdir: Path, current: str = "", keep: int = OUTPUT_KEEP_RUNS) -
 
 # ── 테스트 명령 ──────────────────────────────────────────────────────────────
 
+def pycache_env(env: dict, tmp: Path) -> dict:
+    """바이트코드 캐시 자리를 사본 임시 폴더(대조가 끝나면 `drop_tmps` 가 지운다) 아래로 돌린 env 사본(#392).
+    시스템 Python 의 기본 캐시(macOS 는 ~/Library/Caches 아래 Apple 폴더)에 사본 경로를 본뜬 .pyc 가 쌓이지 않게 한다.
+    사용자가 비어 있지 않은 값을 정했으면 덮지 않는다 — 빈 값은 Python 도 정하지 않은 것으로 본다."""
+    out = dict(env)
+    if not out.get("PYTHONPYCACHEPREFIX"):
+        out["PYTHONPYCACHEPREFIX"] = str(tmp / "pycache")
+    return out
+
+
 def run_command(cmd: str, tree: Path, tmp: Path, only_failed=None):
     """(종료 코드, 출력). 호출한 쪽의 목록 변수는 빼고, only_failed(목록 파일)가 있을 때만 그 경로를 넣는다."""
     tmp.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, TMPDIR=str(tmp))
+    env = pycache_env(dict(os.environ, TMPDIR=str(tmp)), tmp)
     env.pop(ONLY_FAILED_ENV, None)
     if only_failed is not None:
         env[ONLY_FAILED_ENV] = str(only_failed)
@@ -436,6 +499,7 @@ def select(*args, stdin=None, tmp=None):
     env.pop(ONLY_FAILED_ENV, None)   # 호출한 쪽의 목록 변수는 탐지 경로의 러너에 건네지 않는다
     if tmp:
         env["TMPDIR"] = str(tmp)
+        env = pycache_env(env, Path(tmp))
     p = subprocess.run(["bash", str(SELECT), *args], input=stdin, capture_output=True, encoding="utf-8",
                        errors="replace", env=env)
     return p.returncode, p.stdout, p.stderr
@@ -677,6 +741,11 @@ def run(root: Path, a) -> int:
     if why:
         raise Stop(3, "test_failure_pattern 정규식이 깨졌다%s: %s" % (sources.get("test_failure_pattern", ""), why))
     mdir = mroot / repo_defaults.MERGE_CHECK_DIR
+    try:   # make_copies 가 합치는 끝 커밋과 같은 풀이 — 못 풀면 이름 그대로 넘겨 확인 못 함 경로를 타고, 뒤의 make_copies 가 제 오류로 멈춘다
+        space_rev, _n = branch_tip_mod.tip(root, a.branch)
+    except branch_tip_mod.TipError:
+        space_rev = None
+    check_space(root, space_rev or a.branch, mdir)   # 잠금을 잡고 폴더를 만들기 전에 본다
     lock = suite_lock.lock_path(mroot)
     take_lock(lock, a.branch, a.wait)
     work = mdir / ("run-%s-%d" % (datetime.datetime.now().strftime("%Y%m%d%H%M%S"), os.getpid()))

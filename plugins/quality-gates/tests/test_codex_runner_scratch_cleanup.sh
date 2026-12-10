@@ -139,4 +139,13 @@ for r in run_codex_reviewer.sh run_artifact_codex_reviewer.sh run_docreview_code
   run_locked_case "$r" abort
 done
 
+# artifact 러너의 프롬프트 생성이 실패하는 경로 — 작업 폴더를 지워도 생성기의 오류 줄은 남는다.
+# 막는 실패: 생성기 stderr 를 작업 폴더 안 파일로만 돌리면 끝의 지우기가 유일한 진단을 함께 지운다.
+td="$tmp/td-promptfail"; mkdir -p "$td"
+TMPDIR="$td" CODEX_API_KEY=t CLAUDE_PLUGIN_ROOT="$QG" PATH="$tmp/bin:$PATH" \
+  bash "$QG/scripts/run_artifact_codex_reviewer.sh" "$tmp/no-such-artifact.md" "$ROOT" "$tmp/out-promptfail.yaml" >/dev/null 2>"$tmp/err-promptfail"
+assert_file_grep "$tmp/out-promptfail.yaml" 'prompt_build_failed' "run_artifact_codex_reviewer.sh 프롬프트 생성 실패: 산출물에 사유가 적힌다"
+assert_file_grep "$tmp/err-promptfail" 'artifact not found' "run_artifact_codex_reviewer.sh 프롬프트 생성 실패: 생성기의 오류 줄이 stderr 에 보인다"
+assert_eq "$(ls -A "$td" | wc -l | tr -d ' ')" "0" "run_artifact_codex_reviewer.sh 프롬프트 생성 실패: 작업 폴더가 남지 않는다"
+
 finish

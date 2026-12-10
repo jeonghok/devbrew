@@ -19,6 +19,12 @@ trap 'rm -rf "$T"' EXIT
 
 # 이 머신의 실제 ~/.claude/devbrew.md 가 새지 않게 설정 폴더를 빈 폴더로 고정한다.
 mkdir -p "$T/cfg-empty" "$T/cfg-deep" "$T/cfg-bad" "$T/cfg-bad2" "$T/bin" "$T/proj" "$T/proj-nohead" "$T/proj-warn" "$T/ch-ok" "$T/proj-outside"
+# proj-outside 가 git 레포 안이면(TMPDIR 가 레포 안 등) 아래 「레포 밖」 경우가 레포 안 경우를 잰다.
+if git -C "$T/proj-outside" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  no "전제: proj-outside 가 git 레포 안이다 — 레포 밖 경우를 잴 수 없다 ($T)"
+else
+  ok "전제: proj-outside 는 git 레포 밖이다"
+fi
 # 실제 ~/.codex 가 새지 않게 codex 설정 폴더도 고정한다. 새 자리(<이름>.config.toml)가 있는 폴더가 기본이다.
 export CODEX_HOME="$T/ch-ok"
 : > "$T/ch-ok/deep.config.toml"
@@ -129,7 +135,9 @@ for name in code artifact docreview; do
   [ -f "$T/args.$name" ] && assert_eq "$(count_p "$T/args.$name")" "0" "$name: 레포 밖 · 설정 없음 — -p 가 없다"
   assert_eq "$(grep -c codex_profile "$T/err.$name")" "0" "$name: 레포 밖 · 설정 없음 — codex_profile 줄이 없다(놓칠 레포 설정이 없다)"
   run_runner "$name" "$T/cfg-deep" "$T/proj-outside"
+  [ -f "$T/args.$name" ] && ok "$name: 레포 밖 · 사용자 설정 codex_profile — codex 까지 닿았다(양성 짝)" || no "$name: 레포 밖 · 사용자 설정 codex_profile — codex 에 닿지 못했다"
   [ -f "$T/args.$name" ] && assert_eq "$(count_p "$T/args.$name")" "1" "$name: 레포 밖 · 사용자 설정 codex_profile — -p 가 한 번(사용자 층은 레포 밖에서도 먹는다)"
+  [ -f "$T/args.$name" ] && assert_eq "$(grep -x -A1 -e '-p' "$T/args.$name" | sed -n 2p)" "deep" "$name: 레포 밖 · 사용자 설정 codex_profile — -p 다음 인자가 deep"
 done
 
 # 정본 자리(shared/docreview/scripts/)에서 CLAUDE_PLUGIN_ROOT 없이 직접 돌면 model_tier.py 가 없다 —
