@@ -36,7 +36,7 @@ next_phase: superpowers:writing-plans
 - G3. `run-test-selection.sh` 와 `merge_check.py` 가 돌린 Python 의 바이트코드 캐시가 그 실행의 임시 폴더와 함께 사라진다.
 - G4. 변이 사본은 만든 사람이 결과를 적은 즉시 지운다 — `docs/testing.md` 와 담당자 지시문에 적는다.
 - G5. 에픽이 머지되면(걸음 6) 그 에픽 몫 일꾼 임시 폴더 · 남긴 대조 사본 · 리뷰 묶음을 지휘자가 지운다 — 로드맵 끝까지 기다리지 않는다.
-- G6. 격리 하위 agent 가 돌아오면(걸음 4) 지휘자가 그 agent 의 worktree 를 치운다. 잠금 때문에 남지 않는다.
+- G6. 걸음 4 가 걸음 3 이 놓은 옛 에픽 worktree 를 치우고, 에픽 worktree 와 그 에픽의 agent worktree 는 걸음 6 이 치운다. 잠금 때문에 남지 않는다.
 - G7. 스위트 대조가 사본을 만들기 전에 남은 공간을 보고, 모자라면 띄우지 않고 알린다.
 
 ## Non-goals
@@ -70,7 +70,7 @@ next_phase: superpowers:writing-plans
 
 | | 하는 것 | 얻음 | 내줌 |
 |---|---|---|---|
-| ① 만든 사람이 사본을 바로 지움 + 머지 뒤 에픽 몫 정리 | 일꾼은 변이 사본을 즉시 지운다. 걸음 6 이 그 에픽의 `## 자원` 줄을 지운다. 걸음 4 가 돌아온 agent 의 worktree 를 치운다. 대조 전에 공간을 본다 | 크기의 대부분(변이 사본)이 만든 자리에서 사라진다. 나머지는 이미 worktree 를 지우는 걸음 6 에 얹는다 | PR 이 여럿인 에픽은 작은 결과물이 마지막 PR 머지까지 남는다 |
+| ① 만든 사람이 사본을 바로 지움 + 머지 뒤 에픽 몫 정리 | 일꾼은 변이 사본을 즉시 지운다. 걸음 6 이 그 에픽의 `## 자원` 줄을 지운다. 걸음 4 가 옛 에픽 worktree 를 치운다(에픽 worktree 는 걸음 6). 대조 전에 공간을 본다 | 크기의 대부분(변이 사본)이 만든 자리에서 사라진다. 나머지는 이미 worktree 를 지우는 걸음 6 에 얹는다 | PR 이 여럿인 에픽은 작은 결과물이 마지막 PR 머지까지 남는다 |
 | ② PR 머지마다 그 PR 몫 정리 | `## 자원` 에 PR 칸을 더하고 걸음 3 · 4 · 5 가 채운다 | 단위가 가장 촘촘하다 | 바꿀 곳이 ① 의 두세 배 |
 | ③ 일꾼 폴더를 결과물 · 작업물로 나눔 | 일꾼이 끝나면 작업물 폴더를 지운다 | 가장 깔끔하다 | 결과물을 읽는 곳 전부를 바꿔야 한다 — 「정리 시점만 앞당긴다」 범위 밖 |
 
@@ -136,15 +136,16 @@ next_phase: superpowers:writing-plans
 - `conducting-step-6.md` 기본값의 「머지된 에픽의 worktree 는 … `ledger cleanup` 으로 지운다」 바로 뒤에, 같은 자리에서 `ledger cleanup --epic` 을 부른다고 적는다.
 - 걸음 5 의 「리뷰가 끝나면 합친 사본과 리뷰 묶음을 `ledger cleanup` 으로 지운다」는 그대로 둔다 — 그 줄을 놓친 사본을 걸음 6 이 거둔다.
 
-**§2.3 돌아온 agent 의 worktree 를 치운다**
+**§2.3 에픽 worktree 와 agent worktree 를 치운다**
 
-- `conducting-step-4.md` 에: 격리 하위 agent(계획 · 구현 · 리뷰 · 고침)가 돌아오면, 결과가 worktree 경로를 알려 준 경우 그 worktree 를 `ledger cleanup --roadmap <로드맵> --session <세션> --path <경로>` 로 지운다. 경로가 없으면 하니스가 이미 치운 것이다(변경 없는 격리 worktree 는 하니스가 지운다).
+- `conducting-step-4.md` 에: 하위 agent 길에서는 걸음 3 이 에픽 worktree 로 다시 적고 놓은 **옛 에픽 worktree 만** 지운다 — 그 자리를 이어받은 agent 가 돌아와 그 worktree 를 에픽 worktree 로 다시 적은 뒤에, 작업 기록 폴더(실행 방식의 작업 폴더)를 백업하고 지운 다음 `ledger cleanup --roadmap <로드맵> --session <세션> --path <옛 에픽 worktree> --unlock`. 지휘자는 그 worktree 안에 서 있지 않는다. 지금의 에픽 worktree 와 그 에픽의 다른 agent worktree 는 걸음 6 까지 둔다(재리뷰가 같은 agent 를 이어 부른다 — `conductor-dispatch.md`). 종료 코드는 0 지움 · 1 남겨 둔 것(보이고 묻는다) · 2 + 폴더 없음 = 이미 치워짐 · 3 실패.
+  - 세션 담당자 길에서는 걸음 4 가 아무것도 지우지 않는다. 세션을 닫은 뒤 걸음 6 이 에픽 worktree 를 중첩된 하위 agent worktree 째 지운다(주인이 죽어 중첩은 `--unlock` 이 필요 없다).
+  - `conducting-step-6.md` 에: 에픽의 PR 이 머지됐고 그 에픽의 `## 살아 있는 agent` 줄이 없으면 `ledger cleanup-check` 뒤 `ledger cleanup ... --path <에픽 worktree> --unlock`(하위 agent 길의 에픽 worktree 는 이 지휘 세션이 잠근 agent worktree 다), `## 자원` 의 그 에픽 다른 agent worktree 도 같게, 이어서 `cleanup --epic`(종료 코드 1 이면 나중에 다시). 브랜치는 지우지 않는다.
+  - `ledger cleanup-check` 는 지우기와 같은 확인(바뀐 파일 · 닿지 않는 HEAD · 잠금)을 중첩 worktree 까지 돌리되 아무것도 지우지 않는다.
   - 경로의 출처(내 판단): Claude Code 의 Agent 도구는 격리 worktree 에 변경이 남으면 결과에 그 worktree 경로와 브랜치를 싣는다. 그 값을 쓴다. `git worktree list` 를 훑어 `agent-*` 를 짚어 내는 길은 쓰지 않는다 — 다른 세션의 agent 와 가를 수 없다.
   - `## 자원` 에 없는 worktree 도 단건 `cleanup` 이 받는다(`require_user_worktree` 는 등록된 worktree 인지만 본다). 지휘 세션은 표지를 쥐고 있으니 `--roadmap` · `--session` 을 줄 수 있다.
-  - 다음 일꾼을 같은 브랜치로 보내기 전에 지우면, 앞 agent 의 worktree 가 브랜치를 잡는 문제도 함께 풀린다.
-  - 앞 agent 의 실행 방식 작업 폴더를 다음 agent 에게 넘겨야 하면(conductor-dispatch 「자리」), 백업한 뒤 지운다 — 백업 전에는 지우지 않는다.
 - `ledger cleanup` 의 worktree 갈래를 넓힌다.
-  - **잠금.** 잠금 사유가 Claude agent 꼴(`claude agent <이름> (pid <N> start <시각>)`)일 때만 풀 수 있다. 그 pid 의 프로세스가 없으면 풀고 지운다. 살아 있으면, 지휘자가 그 agent 가 돌아온 것을 알고 `--unlock` 을 넘긴 때만 푼다(걸음 4). 다른 꼴의 잠금은 `--unlock` 이 있어도 풀지 않는다. 풀지 않으면 아무것도 지우지 않고 이유를 보인다.
+  - **잠금.** 잠금 사유가 Claude agent 꼴(`claude agent <이름> (pid <N> start <시각>)`)일 때만 풀 수 있다. 그 pid 의 프로세스가 없으면 풀고 지운다. 살아 있으면, 지휘자가 그 agent 가 돌아온 것을 알고 `--unlock` 을 넘긴 때만 푼다(걸음 4 · 6). 다른 꼴의 잠금은 `--unlock` 이 있어도 풀지 않는다. 풀지 않으면 아무것도 지우지 않고 이유를 보인다.
     - 실제 사유 줄(2026-12-10, `git worktree list --porcelain`): `locked claude agent agent-aec8fc91ffc9a22f5 (pid 26612 start Thu Dec  3 10:35:32 2026)`. 이 pid 는 agent 가 아니라 agent 를 띄운 **세션** 프로세스다 — 세 세션이 agent worktree 21개를 쥐고, agent 가 끝난 뒤에도 세션이 사는 동안 잠금이 남는다. 그래서 pid 가 살아 있다는 것은 agent 가 아직 돈다는 뜻이 아니고, 끝났는지는 지휘자만 안다.
     - 생존은 `os.kill(pid, 0)` 으로 본다(없음 → 죽음 · 권한 거부 → 살아 있음 · 그 밖의 실패 → 풀지 않는다). 시작 시각은 비교하지 않는다 — 하니스가 UTC 로 적고 `ps` 는 지역 시각 · 지역 말로 내서 비교가 살아 있는 주인을 죽은 것으로 읽었다(2026-12-10 실측). pid 가 재사용됐으면 살아 있는 것으로 보여 풀지 않을 뿐이다(닫힌 쪽).
   - **안 올린 커밋.** 지우기 전 확인(`dirty_lines`)에 하나를 더한다: HEAD 가 detached 이고 그 커밋이 다른 어느 ref(브랜치 · 원격 브랜치 · 다른 worktree 의 HEAD)에서도 닿지 않으면 「남은 것」으로 보인다. 브랜치에 서 있으면 브랜치가 남으므로 지워도 된다(지금처럼 브랜치는 지우지 않는다).
@@ -243,3 +244,4 @@ PR 2
 - 2026-12-09 사용자: #437 이 먼저 머지돼 PR 1 은 main 을 합치고, 겹치는 곳은 main 을 따른다. 남는 범위는 §1.3 과 artifact 러너의 생성기 stderr 다.
 - 2026-12-10 사용자: PR 2 는 말 지침을 걷어내는 방향을 따른다 — 공간 검사의 고정 문장 · plain-language 제약 · 걸음 6 의 「그 줄들을 보인다」 를 뺀다. 시험은 문장을 단언하지 않는다.
 - 2026-12-10 사용자: 잠금 판정을 가볍게 줄인다 — 주인 프로세스가 없으면 풀고, 살아 있으면 지휘자가 `--unlock` 을 넘길 때만 푼다. 시작 시각 비교 · 로캘 · 조상 판정을 뺀다(하니스가 UTC 로 적어 살아 있는 주인을 죽은 것으로 읽은 실측 결함).
+- 2026-12-10 사용자: 「에픽 worktree 는 걸음 6 까지」 — 최종 리뷰가 걸음 3(돌아온 agent 의 worktree 를 에픽 worktree 로 다시 적고 옛 것을 놓는다)과 걸음 4(돌아온 agent 마다 지운다)의 충돌을 찾은 뒤 정했다. 재리뷰가 같은 agent 를 이어 부르므로 걸음 4 는 놓은 옛 에픽 worktree 만 지우고, 에픽 worktree 와 다른 agent worktree 는 걸음 6 이 지운다(AC12 의 걸음 4 · 6 줄도 이에 맞춘다).
