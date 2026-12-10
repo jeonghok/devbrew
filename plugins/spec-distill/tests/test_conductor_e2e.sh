@@ -4,6 +4,8 @@
 # 머지 → 정리 → 기계 상태를 지워도 같은 상태. 조사 에픽은 산출물로 단계가 매겨진다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_conductor_e2e.sh
 set -u
+# 실제 남은 디스크 여유에 기대지 않는다 — 이미 준 값(빈 값 포함)은 그대로 둔다
+export SPEC_DISTILL_MERGE_CHECK_FREE_BYTES="${SPEC_DISTILL_MERGE_CHECK_FREE_BYTES-1000000000000000}"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 S="$ROOT/plugins/spec-distill/scripts"

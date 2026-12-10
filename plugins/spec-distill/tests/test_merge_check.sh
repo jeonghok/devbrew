@@ -3,6 +3,8 @@
 # 버릴 레포(기본 브랜치 trunk)마다 원격(bare) · 로드맵 frontmatter · 에픽 브랜치를 만든다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_merge_check.sh
 set -u
+# 실제 남은 디스크 여유에 기대지 않는다 — 이미 준 값(빈 값 포함)은 그대로 둔다
+export SPEC_DISTILL_MERGE_CHECK_FREE_BYTES="${SPEC_DISTILL_MERGE_CHECK_FREE_BYTES-1000000000000000}"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 MC="$ROOT/plugins/spec-distill/scripts/merge_check.py"
