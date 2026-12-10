@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# R2 Task 1 — seed audit 의 덜어 낸 것 표(check_seed check 5) · 풀이 줄의 «사용자가 적은 말» 칸 ·
-# 확인 표시가 «다시 검증할 것 —» 문단에서도 따라감(classify) · 번들이 새 절을 싣는다.
+# R2 Task 1 — seed audit 의 덜어 낸 것 표 절 경계 · 풀이 줄의 «사용자가 적은 말» 칸 ·
+# 확인 표시가 «다시 검증할 것 —» 문단에서도 따라감(classify).
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
@@ -38,26 +38,10 @@ audit() {
     printf -- '## 4. 비평과 냉독\n\n## 5. degrade\n\n## 6. 리뷰 결정\n'
   } > "$TMP/a.audit.md"
 }
-gate() { python3 "$S/check_seed.py" gate "$TMP/s.md" "$TMP/a.audit.md" 2>"$TMP/err"; }
-
 ROWS='| 항목 | 기준 | 원문 위치 | 되살림 |
 |---|---|---|---|
 | 재현 절차 재기술 | 자명 | ## 3 둘째 문단 | — |'
 
-seed
-# ── check 5: 표 · 없음 · 부재 · 머리 행만
-audit "$ROWS";      gate; assert_eq "$?" "0" "cut_rows: 데이터 행이 있는 표는 통과한다"
-audit "없음";        gate; assert_eq "$?" "0" "cut_none: 「없음」 한 줄은 통과한다 (덜어 낸 것 0)"
-audit "__NONE__";   gate; rc=$?
-{ [ "$rc" -ne 0 ] && grep -qF 'seed 에서 덜어 낸 것' "$TMP/err"; } \
-  && ok "cut_absent: 절이 없으면 막고 절 이름을 댄다" || no "cut_absent: 절이 없어도 통과했다 (rc=$rc)"
-audit '| 항목 | 기준 | 원문 위치 | 되살림 |
-|---|---|---|---|';    gate; rc=$?
-{ [ "$rc" -ne 0 ] && grep -qF '표 행도' "$TMP/err"; } \
-  && ok "cut_header_only: 머리 행뿐이면 막는다 (적지 않음 ≠ 0개)" || no "cut_header_only: 머리 행뿐인데 통과했다 (rc=$rc)"
-# AC3 — URL 금지는 그대로
-audit "없음"; printf '\n자료는 https://example.com 에 있다.\n' >> "$TMP/s.md"; gate; rc=$?
-[ "$rc" -ne 0 ] && ok "AC3: URL 금지는 그대로다" || no "AC3: seed 의 URL 이 통과했다"
 seed
 
 # ── 절 경계: ## 3 본문이 새 절을 삼키지 않는다
@@ -88,13 +72,5 @@ type: interview-seed
 EOF
 python3 "$S/seed_provenance.py" classify "$TMP/s2.md" --audit "$TMP/a.audit.md" > "$TMP/c.json"
 assert_eq "$(row '서버가 원인이다.')" "author False reverify_paragraph" "N20(경계): 고르지 않은 풀이에 붙은 표시는 문단 안에서 확인이 되지 않는다"
-
-# ── 번들이 덜어 낸 것 표를 싣는다 (두 소비자)
-printf '# repo\n' > "$TMP/CLAUDE.md"
-for who in detect recritic; do
-  out="$(python3 "$S/build_seed_inline_blob.py" "$TMP/s.md" "$TMP/a.audit.md" "$TMP/CLAUDE.md" --for "$who" 2>/dev/null)"
-  assert_contains "$out" "## seed 에서 덜어 낸 것" "blob($who): 번들에 덜어 낸 것 절이 있다"
-  assert_contains "$out" "재현 절차 재기술" "blob($who): 표의 행이 실린다"
-done
 
 finish

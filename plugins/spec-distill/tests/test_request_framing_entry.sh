@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/references/compression.md plugins/spec-distill/templates/interview-seed-template.md
+# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/references/compression.md
 #
 # `intent-sync` skill 의 `## 진입 단계` 가 자기 책임을 실제로 담고 있는가 — kill switch ·
 # trivia escape 포인터(+ `<command>` 완전명) · `/intent-sync` 명령 파일의 부재.
@@ -15,8 +15,7 @@
 # 해도 이 스위트는 GREEN 이다 — 「책임을 담고 있다」는 주장은 **리터럴 실재까지만** 보장한다.
 # 리터럴 «삭제» 축에는 이빨이 있고, 리터럴 «부정» 축에는 없다 — 그 경계가 여기다.
 #
-# 형제 둘(`test_seed_gate_wiring.sh` · `test_seed_codex_axes.sh`)은
-# 관측된 사후상태로 판정해 이 부류를 넘지만, 그것들은 실행할 대상이 있는 락이다. 진입 단계는
+# 실행할 대상이 있는 락은 관측된 사후상태로 판정해 이 부류를 넘는다. 진입 단계는
 # 실행되는 코드가 아니라 모델이 읽는 지시문이라 같은 방법을 쓸 수 없다 — 갭을 닫는 대신
 # 여기 적어 둔다. 사전 검사 줄 자체(감시줄 · kill switch 판정)는 `shared/` 의 진입 테스트가 잰다.
 set -u
@@ -28,7 +27,6 @@ CMD="$SD/skills/intent-sync/SKILL.md"
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/intent-sync/SKILL.md"
   echo "plugins/spec-distill/references/compression.md"
-  echo "plugins/spec-distill/templates/interview-seed-template.md"
   exit 0
 fi
 
@@ -52,75 +50,21 @@ pc="$(grep -cE '^[0-9]\. \*\*(Typo|주석-only|formatting|단일 식별자|짧�
   && ok "5패턴 본문이 복제되지 않았다 (정본만)" \
   || no "5패턴 본문이 이 파일에 복제돼 있다 (${pc}줄) — 정본과 갈라진다"
 
-# --- v0.57.0 AC11: seed 산문 규약 (블록 스코프) -------------------------------------------
+# --- 다시 검증할 것 → 모델의 메모 (절 스코프) ------------------------------------------------
+# 옛 seed 의 마지막 문단(«다시 검증할 것 —»)이 맡던 일 — 이 단계가 확인하지 못한 것 · 열린 것을 다음 단계에 넘긴다 —
+# 은 기록의 `## 모델의 메모` 가 맡는다(걸음 2 의 꼴 규칙 · 걸음 3 의 「확인 못 함」).
 SK="$ROOT/plugins/spec-distill/skills/intent-sync/SKILL.md"
+fsec() { awk -v h="$1" '/^```/{c=!c} !c&&/^## /{if(f)exit; if(index($0,h)==1)f=1} f' "$SK"; }
+grep -qF '이 단계의 추론 · 읽은 사실 · 확인 못 한 것 · 아직 열린 것을 적는다' <<<"$(fsec '## 걸음 2 — 원문 남기기')" \
+  && ok "AC11: 모델의 메모가 확인 못 한 것 · 열린 것을 적는다(걸음 2)" || no "AC11: 걸음 2 에 모델의 메모 규칙이 없다"
+grep -qF '`## 모델의 메모` 에 「확인 못 함」 으로 적는다' <<<"$(fsec '## 걸음 3 — 먼저 읽기')" \
+  && ok "AC11: 찾지 못한 사실은 모델의 메모에 「확인 못 함」 으로 적는다(걸음 3)" || no "AC11: 걸음 3 에 「확인 못 함」 규칙이 없다"
+
+# --- compression.md 의 확정 표시 규약 절 (블록 스코프) -------------------------------------
 CMP="$ROOT/plugins/spec-distill/references/compression.md"
-TPL="$ROOT/plugins/spec-distill/templates/interview-seed-template.md"
-conv_block="$(awk '/^### 확정 표시와 «다시 검증할 것»/{f=1;print;next} /^##/{f=0} f' "$SK")"
-conv_flat="$(tr '\n' ' ' <<<"$conv_block" | tr -s ' ')"
-# 수정 라운드 1: bare 리터럴 '(사용자 확인)' 은 이 블록의 안전망 문단(마커 오용 설명)에도
-# 다시 등장해, 규칙 문장(「확정 표시는 «(사용자 확인)» 하나」)을 지워도 안전망 문단이 대신
-# 만족시켜 GREEN 이 유지된다(자체 삭제-방향 뮤테이션으로 실측 — 리뷰가 지적한 것과 같은
-# 결함을 이번 라운드의 내 수정이 새로 만들었다). 규칙 문장 고유의 리터럴로 좁힌다.
-grep -qF '확정 표시는 «(사용자 확인)» 하나' <<<"$conv_block" && ok "AC11: SKILL 규약 절 + «(사용자 확인)» 표시" || no "AC11: 규약 절/확정 표시 부재"
-# 수정 라운드 1: 「다시 검증할 것 —」bare 리터럴은 같은 블록 안 예시 문장(「예: «다시 검증할 것
-# — 종료 술어가…»」)에도 그대로 있어, 규칙 문장(「마지막 문단은 «다시 검증할 것 —»로 시작」)을
-# 지워도 예시가 대신 만족시켜 GREEN 이 유지됐다(리뷰 지적, 삭제-방향 뮤테이션으로 실측). 규칙
-# 문장에만 있는 「…—»로 시작」 인접 표현으로 좁힌다 — 예시는 »다음에 「.」가 오지 「로 시작」이
-# 오지 않으므로 이 리터럴을 만족시키지 못한다.
-grep -qF '다시 검증할 것 —»로 시작' <<<"$conv_block" && ok "AC11: 마지막 문단 «다시 검증할 것 —»로 시작 규칙" || no "AC11: 재검증 문단 규약 부재"
-grep -qE '그 밖[^.]{0,30}미확인|나머지[^.]{0,30}미확인' <<<"$conv_flat" && ok "AC11: 무표시 = 미확인" || no "AC11: 무표시=미확인 문장 부재"
-# Phase 1 이 이 문단을 어디에 쓰는가 — context-build references/seed-input.md 와 같은 자리여야
-# 한다(두 문서가 갈라지면 Phase 0 은 없는 블록을 겨냥해 문단을 쓴다).
-grep -qF 'Phase 1 은 이 문단을 R1 의 «지금 이해»·질문의 재료와 coverage-mapper 첫 dispatch 의 입력으로 씁니다' <<<"$conv_flat" \
-  && ok "AC4: 재검증 문단의 소비 자리 = R1 «지금 이해»·질문 + coverage-mapper 첫 dispatch" \
-  || no "AC4: 재검증 문단의 소비 자리가 seed-input.md 와 갈렸다"
-grep -qF '필요하면 Phase 1 이 질문으로 검증합니다' <<<"$conv_flat" \
-  && ok "AC4: 무표시 문장은 Phase 1 이 질문으로 검증한다" || no "AC4: 무표시 문장의 검증 방식 문장 부재"
-# 수정 라운드 1: 「태그[^.]{0,30}(쓰지 않|없)」는 안전망 문장(「태그 없는 산문으로 떨어질 뿐」)도
-# 만족시켜, 규칙 문장(「seed 는 태그를 쓰지 않습니다」)을 지워도 GREEN 이 유지됐다(리뷰 지적,
-# 삭제-방향 뮤테이션으로 실측). 규칙 문장 고유의 리터럴로 좁힌다.
-grep -qF 'seed 는 태그를 쓰지 않습니다' <<<"$conv_block" && ok "AC11: 태그 문법 없음 (check_seed 정합)" || no "AC11: 태그 금지 문장 부재"
 cmp_block="$(awk '/^## 확정 표시와 마지막 문단/{f=1;print;next} /^## /{f=0} f' "$CMP")"
 { [[ -n "$cmp_block" ]] && grep -qF '(사용자 확인)' <<<"$cmp_block" && grep -qF '다시 검증할 것 —' <<<"$cmp_block"; } \
   && ok "AC11: compression.md 규약 절" || no "AC11: compression.md 규약 절 부재"
-tpl_ex="$(awk '/^```markdown/{f=1;next} f&&/^```/{exit} f' "$TPL")"
-grep -qF '(사용자 확인)' <<<"$tpl_ex" && ok "AC11: seed 템플릿 예시에 확정 표시" || no "AC11: 템플릿 예시 확정 표시 부재"
-[[ "$(printf '%s\n' "$tpl_ex" | grep -v '^\s*$' | tail -1 | head -c 400)" == *"다시 검증할 것"* || "$(awk -v RS='' 'END{print}' <<<"$tpl_ex")" == "다시 검증할 것 —"* ]] \
-  && ok "AC11: 템플릿 예시의 마지막 문단이 «다시 검증할 것 —»로 시작" || no "AC11: 템플릿 마지막 문단 규약 위반"
-# check_seed.py 는 seed 본문에 슬롯 존재 검사를 더하지 않는다 — v0.57.0 에서는 파일 diff 0 으로 쟀으나 R2 가
-# audit 쪽 존재 검사(덜어 낸 것 표)를 의도로 더했다. 지키던 성질은 `gate()` 안에서 seed 본문 변수(`body` · `text`)를
-# 읽는 자리를 기존 다섯으로 못 박아 잰다(ast) — 본문을 읽는 새 검사가 어디에 붙든 이 집합이 달라진다.
-# R2 보안 검토(Task S)가 부재 검사 셋(답-슬롯 헤딩 · 태그 · URL)을 `seed_body.parse_seed` 문법(산문 문단만 받는
-# 허용 목록) 하나로 바꿨다 — 그것은 모양 · 부재 검사이지 슬롯 «존재» 검사가 아니다(무엇이 있어야 한다고 요구하지 않는다).
-# 행동 쪽 락은 test_seed_one_sentence.sh.
-CS="$ROOT/plugins/spec-distill/scripts/check_seed.py"
-cs_body_reads() {
-  python3 -I -X utf8 - "$1" <<'PYAST'
-import ast, sys
-tree = ast.parse(open(sys.argv[1], encoding="utf-8").read())
-g = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "gate"][0]
-for par in ast.walk(g):
-    for ch in ast.iter_child_nodes(par):
-        if isinstance(ch, ast.Name) and ch.id in ("body", "text") and isinstance(ch.ctx, ast.Load):
-            print(ast.unparse(par))
-    if isinstance(par, ast.Call) and "cut_table_problems" in ast.unparse(par.func):
-        print("CUT:" + ast.unparse(par))
-PYAST
-}
-cs_want='parse_seed(text)
-CUT:cut_table_problems(atext)
-visible_content(body)'
-cs_want="$(printf '%s\n' "$cs_want" | LC_ALL=C sort)"  # 로케일 무관 — 양쪽 모두 C 정렬
-assert_eq "$(cs_body_reads "$CS" | LC_ALL=C sort)" "$cs_want" "AC11: check_seed.py gate() 가 seed 본문을 읽는 자리는 둘(seed_body 문법 — 모양 · 부재 검사이지 슬롯 존재 검사가 아니다 · 파일 전체 비어 있음)뿐이고 새 검사는 audit 텍스트만 받는다"
-# 양성 짝(이빨) — 본문을 읽는 새 검사를 얹은 사본은 집합이 달라진다
-CSX="$(mktemp -d -t sd-csx-XXXXXX)" && [ -d "$CSX" ] && {
-  awk '/^    return problems$/{print "    if not re.search(r\"x\", body):"; print "        problems.append(\"x\")"} {print}' "$CS" > "$CSX/check_seed.py"
-  [ "$(cs_body_reads "$CSX/check_seed.py" | LC_ALL=C sort)" != "$cs_want" ] \
-    && ok "AC11(변이): seed 본문을 읽는 새 검사를 얹으면 락이 RED 가 된다" \
-    || no "AC11(변이): 본문 검사를 얹어도 락이 못 잡는다"
-  rm -rf "$CSX"
-}
 
 # --- v0.57.0 AC12: 워크트리 (블록 스코프) -------------------------------------------------
 wt_block="$(awk '/^## 워크트리 — 진입 직후/{f=1;print;next} /^## /{f=0} f' "$SK")"
@@ -187,46 +131,48 @@ rm -rf "$bsr"
 { grep -qF '실측한 것' <<<"$wt_block" && grep -qF '실측 밖' <<<"$wt_block"; } && ok "AC12: 단정 범위 문장이 잰 것/안 잰 것을 가른다" || no "AC12: 단정 범위 문장이 자기모순(모두 단정 안 함으로 읽힘)"
 grep -qF '워크트리 없음 —' <<<"$wt_block" && ok "AC12: 거절/부재 시 audit §5 문구" || no "AC12: 강등 문구 부재"
 grep -qE '(거절|부재|스위치)[^.]{0,60}seed[^.]{0,20}막지 않' <<<"$wt_flat" && ok "AC12: 어느 경우도 seed 작성을 막지 않는다" || no "AC12: 비차단 선언 부재"
-gate_block="$(awk '/^## 확정 — proceed 게이트/{f=1;print;next} /^## /{f=0} f' "$SK")"
+# 끝 질문과 handoff 직전 커밋 — `## 걸음 5 — 끝` 절(코드 펜스 안의 `## ` 는 경계로 보지 않는다)
+gate_block="$(awk '/^```/{c=!c} !c&&/^## /{if(f)exit; if(index($0,"## 걸음 5 — 끝")==1)f=1} f' "$SK")"
 gate_flat="$(tr '\n' ' ' <<<"$gate_block" | tr -s ' ')"
-grep -qF 'docs(intent): <topic> intent seed + audit' <<<"$gate_block" && ok "AC12: 커밋 메시지 리터럴 (C10 과 동일)" || no "AC12: 커밋 메시지 리터럴 부재/불일치"
+grep -qF 'docs(intent): ${topic} 의도 맞추기 기록' <<<"$gate_block" && ok "AC12: 커밋 메시지 리터럴 (C10 과 동일)" || no "AC12: 커밋 메시지 리터럴 부재/불일치"
 grep -qE '「이어서」 나 「/new 후」 를 고른 직후 handoff 직전[^.]{0,40}커밋' <<<"$gate_flat" && ok "AC12: 「이어서」 에서 handoff 직전 커밋" || no "AC12: 커밋 시점 규칙 부재"
 grep -qE '수정 필요 · 멈춤에서는 커밋하지 않' <<<"$gate_flat" && ok "AC12: 「수정 필요」 · 「멈춤」 은 커밋 없음" || no "AC12: 「수정 필요」 · 「멈춤」 비커밋 규칙 부재"
 grep -qE '\(③ · ④\)|①/② 에서만' <<<"$gate_flat" && no "AC12: 옛 ③/④ · ①/② 표기가 게이트 절에 남음" || ok "AC12: 옛 ③/④ · ①/② 표기 부재"
 grep -qE '워크트리 절대경로|절대경로' <<<"$gate_flat" && ok "AC12: 게이트 텍스트에 워크트리 경로" || no "AC12: 게이트 경로 안내 부재"
-grep -qF "git commit -q --only -m 'docs(intent): <topic> intent seed + audit' -- \"\$AUDIT\" \"\$SEED\"" <<<"$gate_block" && ok "AC12: 커밋은 메시지 리터럴을 단 한 줄 명령(경로 지정)" || no "AC12: 커밋 명령 모양 부재"
+grep -qF 'git commit -q --only -m "docs(intent): ${topic} 의도 맞추기 기록" -- "$RECORD"' <<<"$gate_block" && ok "AC12: 커밋은 메시지 리터럴을 단 한 줄 명령(경로 지정)" || no "AC12: 커밋 명령 모양 부재"
 # 경로 지정 커밋 — 이미 stage 된 다른 작업을 쓸어 담지 않는다. 펜스 두 줄을 실제 저장소에서 돈다.
-cm_block="$(awk '/^\*\*handoff 직전 커밋/{f=1} f&&/^```bash$/{c=1;next} c&&/^```$/{exit} c' "$SK")"
-grep -qxF 'git add -- "$AUDIT" "$SEED"' <<<"$cm_block" && ok "AC12: 커밋 펜스의 add 는 두 경로만" || no "AC12: 커밋 펜스 add 모양"
+cm_block="$(awk '/<!-- record-commit:begin -->/{f=1;next} /<!-- record-commit:end -->/{f=0} f&&/^```bash$/{c=1;next} c&&/^```$/{c=0;next} c' "$SK")"
+grep -qxF 'git add -- "$RECORD"' <<<"$cm_block" && ok "AC12: 커밋 펜스의 add 는 기록 한 경로만" || no "AC12: 커밋 펜스 add 모양"
 cmr="$(mktemp -d)"; [ -n "$cmr" ] && [ -d "$cmr" ] || { echo "mktemp 실패"; exit 1; }
 cmr="$(cd "$cmr" && pwd -P)"; [ -n "$cmr" ] && [ "$cmr" != "/" ] || { echo "mktemp 경로 해석 실패"; exit 1; }
 git -C "$cmr" init -q; git -C "$cmr" config user.email t@t.t; git -C "$cmr" config user.name t
 git -C "$cmr" commit -q --allow-empty -m init
-mkdir -p "$cmr/docs/superpowers/interview"
-printf 'a\n' > "$cmr/docs/superpowers/interview/2026-10-15-t-interview.audit.md"
-printf 's\n' > "$cmr/docs/superpowers/interview/2026-10-15-t-interview.md"
+mkdir -p "$cmr/docs/superpowers/intent"
+printf 'r\n' > "$cmr/docs/superpowers/intent/2026-10-15-t-intent.md"
 printf 'other\n' > "$cmr/other.txt"; git -C "$cmr" add -- other.txt
-( cd "$cmr" && SD="$ROOT/plugins/spec-distill" AUDIT="docs/superpowers/interview/2026-10-15-t-interview.audit.md" SEED="docs/superpowers/interview/2026-10-15-t-interview.md" \
-    bash -c "${cm_block//<topic>/t}" ) >/dev/null 2>&1
-assert_eq "$(git -C "$cmr" show --name-only --format= HEAD | sort | tr '\n' ' ')" "docs/superpowers/interview/2026-10-15-t-interview.audit.md docs/superpowers/interview/2026-10-15-t-interview.md " "AC12: 커밋에는 seed · audit 둘만 든다"
+( cd "$cmr" && CLAUDE_PLUGIN_ROOT="$ROOT/plugins/spec-distill" RECORD="docs/superpowers/intent/2026-10-15-t-intent.md" \
+    bash -c "$cm_block" ) >"$cmr.out" 2>&1
+assert_eq "$(git -C "$cmr" show --name-only --format= HEAD | sort | tr '\n' ' ')" "docs/superpowers/intent/2026-10-15-t-intent.md " "AC12: 커밋에는 기록 하나만 든다"
+assert_eq "$(git -C "$cmr" log -1 --format=%s)" "docs(intent): t 의도 맞추기 기록" "AC12: 커밋 제목의 주제는 기록 이름에서 뗀다"
+assert_contains "$(cat "$cmr.out")" "record-commit: COMMITTED" "AC12: 커밋하면 마지막 줄이 COMMITTED 다"
+rm -f "$cmr.out"
 assert_eq "$(git -C "$cmr" diff --cached --name-only)" "other.txt" "AC12: 이미 stage 된 다른 파일은 stage 된 채로 남는다"
 rm -rf "$cmr"
-# 음의 짝(R8) — 기본 브랜치의 레포 설정이 다른 인터뷰 폴더를 정하면 check-path 가 거부하고, 한 셸로 돌려도 git 두 줄은 돌지 않는다.
+# 음의 짝(R8) — 기본 브랜치의 레포 설정이 다른 의도 폴더를 정하면 check-path 가 거부하고, 한 셸로 돌려도 git 두 줄은 돌지 않는다.
 cmn="$(mktemp -d)"; [ -n "$cmn" ] && [ -d "$cmn" ] || { echo "mktemp 실패"; exit 1; }
 cmn="$(cd "$cmn" && pwd -P)"; [ -n "$cmn" ] && [ "$cmn" != "/" ] || { echo "mktemp 경로 해석 실패"; exit 1; }
 git init -q --bare -b trunk "$cmn/remote.git"; git init -q -b trunk "$cmn/w"
 git -C "$cmn/w" config user.email t@t.t; git -C "$cmn/w" config user.name t
-printf -- '---\ninterview_dir: notes/\n---\n' > "$cmn/w/.devbrew.md"
+printf -- '---\nintent_dir: notes/\n---\n' > "$cmn/w/.devbrew.md"
 git -C "$cmn/w" add -- .devbrew.md; git -C "$cmn/w" commit -q -m init
 git -C "$cmn/w" remote add origin "$cmn/remote.git"; git -C "$cmn/w" push -q origin trunk; git -C "$cmn/w" remote set-head origin --auto >/dev/null
-mkdir -p "$cmn/w/docs/superpowers/interview"
-printf 'a\n' > "$cmn/w/docs/superpowers/interview/2026-10-15-t-interview.audit.md"
-printf 's\n' > "$cmn/w/docs/superpowers/interview/2026-10-15-t-interview.md"
+mkdir -p "$cmn/w/docs/superpowers/intent"
+printf 'r\n' > "$cmn/w/docs/superpowers/intent/2026-10-15-t-intent.md"
 head_before="$(git -C "$cmn/w" rev-parse HEAD)"
 cm_rc=0
-( cd "$cmn/w" && SD="$ROOT/plugins/spec-distill" AUDIT="docs/superpowers/interview/2026-10-15-t-interview.audit.md" SEED="docs/superpowers/interview/2026-10-15-t-interview.md" \
-    bash -c "${cm_block//<topic>/t}" ) >"$cmn/out" 2>&1 || cm_rc=$?
-assert_eq "$cm_rc" "1" "R8: 다른 인터뷰 폴더면 커밋 펜스가 check-path 에서 멈춘다(rc 1)"
+( cd "$cmn/w" && CLAUDE_PLUGIN_ROOT="$ROOT/plugins/spec-distill" RECORD="docs/superpowers/intent/2026-10-15-t-intent.md" \
+    bash -c "$cm_block" ) >"$cmn/out" 2>&1 || cm_rc=$?
+assert_eq "$cm_rc" "1" "R8: 다른 의도 폴더면 커밋 펜스가 check-path 에서 멈춘다(rc 1)"
 assert_contains "$(cat "$cmn/out")" "미커밋 — 위 사유를 고친 뒤 다시 돌린다" "R8: 멈출 때 미커밋 사유를 낸다"
 assert_eq "$(git -C "$cmn/w" rev-parse HEAD)" "$head_before" "R8: 거부되면 커밋이 생기지 않는다"
 assert_eq "$(git -C "$cmn/w" diff --cached --name-only)" "" "R8: 거부되면 아무것도 새로 stage 하지 않는다"

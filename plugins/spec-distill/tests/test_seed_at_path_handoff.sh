@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/**
 #
-# seed `@경로` 핸드오프 — framing 게이트(이어 가는 게이트 · 기타 칸 `/new` 후 → `/spec-distill:context-build @<seed 경로>`) ·
+# seed `@경로` 핸드오프 — framing 게이트(이어 가는 게이트 · 기타 칸 `/new` 후 → `/spec-distill:context-build @<기록 경로>`) ·
 # 공유 계약의 이어 가는 게이트 · 기타 칸 「/new 후」 · context-build `## 진입 단계` 2 · 옛 호출 모양 부재 · 이름 가드 공백 거부.
 #
 # 정본 `references/proceed-gate.md` 에 대한 단언은 **정본 자체**를 대상으로 한다 — 채택자
@@ -101,23 +101,23 @@ assert_not_contains "$cf" '/compact' "AC1: 호출 모양 절에 /compact 가 없
 assert_not_contains "$cf" '바로 진행' "AC1: 호출 모양 절에 「바로 진행」 행이 없다 (양성 짝: 위 이어서 단언)"
 assert_contains "$cf" '기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면' "AC8(양성): 기타 칸 「/new 후」 갈래가 남는다"
 assert_contains "$cf" '맥락 압축을 뜻하는 말을 적으면 불분명한 말로 보고 다시 묻는다.' "Review Focus 1: 의도 맞추기 기타 칸도 맥락 압축을 뜻하는 말은 다시 묻는다"
-assert_contains "$cf" '`/spec-distill:context-build @<seed 경로>`' "AC1(양성): 다음 세션 줄이 남는다"
-assert_contains "$cf" '`<seed 경로>` 는 `$SEED` 의 실제 값' "AC2: 자리표를 실제 값으로 치환하라는 지시"
+assert_contains "$cf" '`/spec-distill:context-build @<기록 경로>`' "AC1(양성): 다음 세션 줄이 남는다"
+assert_contains "$cf" '`<기록 경로>` 는 걸음 2 의 경로를 작업 트리 루트 기준 상대경로' "AC2: 자리표를 실제 값으로 치환하라는 지시"
+assert_contains "$cf" '로 치환한 뒤 노출합니다' "AC2: 치환한 뒤에 노출한다"
 assert_contains "$cf" '`/new` 뒤 같은 줄에' "AC2: /new 뒤 같은 줄에 붙이지 말라는 안내"
 assert_contains "$cf" '세션 이름' "AC2: 같은 줄 텍스트가 세션 이름이 된다는 사실"
 assert_contains "$cf" '명령 노출(「/new 후」) 바로 앞' "§4: 핸드오프 직전 커밋 시점 = 명령 노출 바로 앞"
 assert_not_contains "$cf" '명령 노출(①/②) 바로 앞' "§4: 옛 ①/② 커밋 시점 문장이 없다 (양성 짝: 위 단언)"
 assert_not_contains "$cf" '<seed 전문>' "§1: 호출 모양 절에 옛 붙여넣기 자리표가 없다"
-for n in '이어서 컨텍스트 쌓기' '같은 턴에 Skill 도구로 `spec-distill:context-build` 를 `@<seed 경로>` 인자로 부른다' \
+for n in '이어서 컨텍스트 쌓기' '같은 턴에 Skill 도구로 `spec-distill:context-build` 를 `@<기록 경로>` 인자로 부른다' \
          '부르지 않고 사유 한 줄' '«미커밋 — <사유>» 를 적은 채 부른다'; do
   assert_contains "$cf" "$n" "이어 가는 게이트: 호출 모양 — $n"
 done
 
-# 이어 가는 게이트 문단 — 선택지 셋 · 「수정 필요」 에 옛 ③ 행의 동작(원장 열기 다시 돌기)이 옮겨 있다.
+# 이어 가는 게이트 문단 — 선택지 셋.
 CONT_SK="$(awk 'BEGIN{RS=""} index($0,"**제안이 없으면 — 이어 가는 게이트(선택지 셋).**")==1{print; exit}' "$SK" | flat)"
 [ -n "$CONT_SK" ] && ok "AC4(양성): intent-sync 이어 가는 게이트 문단을 읽었다" || no "AC4(양성): intent-sync 이어 가는 게이트 문단이 없다 — 아래 단언이 공허하다"
-for n in '「이어서 컨텍스트 쌓기」 · 「수정 필요」 · 「멈춤」' '「수정 필요」 를 고르면 압축을 다시 깎고 이 게이트로 돌아온다' \
-         '리뷰 라운드를 다시 열면 그 전에 원장 열기(`ledger-open`)를 먼저 다시 돈다' '「멈춤」 을 고르면 seed 와 audit 을 남기고 종료한다'; do
+for n in '「이어서 컨텍스트 쌓기」 · 「수정 필요」 · 「멈춤」'; do
   assert_contains "$CONT_SK" "$n" "AC4: 이어 가는 게이트 문단 — $n"
 done
 for n in '표 ③' '표 ④' '자동 압축'; do
@@ -152,19 +152,17 @@ assert_not_contains "$gb" '압축 게이트' "AC8: 두 가드에 지운 압축 �
 assert_not_contains "$gb" '다음 단계로 가지 않는 것은' "§1: 옛 polite stop 문면이 남지 않았다"
 
 # ── 이름 가드: 공백 거부 — 문구가 아니라 case 패턴을 실제로 돌려 잰다 ──────
+# 기록 이름은 걸음 2 의 기록 경로 블록(`record-path`)이 주제(`TOPIC_ARG`)로 짓는다 — 그 case 패턴 하나가 이름을 거른다.
 case_pat() { awk -v c="$1" 'index($0, c) {getline; print; exit}' "$SK" | sed -E 's/^[[:space:]]*//; s/\).*$//'; }
 rejects()  { bash -c 'case "$2" in '"$1"') echo R ;; *) echo A ;; esac' _ "$1" "$2"; }
-tp="$(case_pat 'case "$TOPIC" in')"
-ip="$(case_pat 'case "$IV_NAME" in')"
-{ [ -n "$tp" ] && [ -n "$ip" ]; } \
-  && ok "이름 가드(양성): case 패턴 둘을 읽었다" \
-  || no "이름 가드(양성): case 패턴을 못 읽었다 (TOPIC='${tp}' IV_NAME='${ip}') — 아래 단언이 공허하다"
-assert_eq "$(rejects "$tp" 'umbrella-kiosk')" A "이름 가드(양성 짝): 공백 없는 kebab TOPIC 은 통과"
-assert_eq "$(rejects "$tp" 'umbrella kiosk')" R "이름 가드: 공백 든 TOPIC 거부"
-assert_eq "$(rejects "$tp" "$(printf 'umbrella\tkiosk')")" R "이름 가드: 탭 든 TOPIC 거부"
-assert_eq "$(rejects "$tp" '<kebab-topic>')" R "이름 가드: 자리표 TOPIC 거부 (기존 동작 유지)"
-assert_eq "$(rejects "$ip" '2026-09-10-umbrella-kiosk-interview')" A "이름 가드(양성 짝): 공백 없는 IV_NAME 은 통과"
-assert_eq "$(rejects "$ip" '2026-09-10-umbrella kiosk-interview')" R "이름 가드: 공백 든 IV_NAME 거부"
+tp="$(case_pat 'case "${TOPIC_ARG:-}" in')"
+[ -n "$tp" ] \
+  && ok "이름 가드(양성): case 패턴을 읽었다" \
+  || no "이름 가드(양성): case 패턴을 못 읽었다 (TOPIC_ARG='${tp}') — 아래 단언이 공허하다"
+assert_eq "$(rejects "$tp" 'umbrella-kiosk')" A "이름 가드(양성 짝): 공백 없는 kebab TOPIC_ARG 은 통과"
+assert_eq "$(rejects "$tp" 'umbrella kiosk')" R "이름 가드: 공백 든 TOPIC_ARG 거부"
+assert_eq "$(rejects "$tp" "$(printf 'umbrella\tkiosk')")" R "이름 가드: 탭 든 TOPIC_ARG 거부"
+assert_eq "$(rejects "$tp" '<kebab-topic>')" R "이름 가드: 자리표 TOPIC_ARG 거부 (기존 동작 유지)"
 
 # ── 공유 계약: 정본 자체에 대한 단언 ───────────────────────────────────────
 # Step B 의 꼴은 이어 가는 게이트 하나다 — 압축 꼴의 선택지 넷 표(①–④ 행)는 없다.
@@ -260,7 +258,7 @@ elif [ -n "$old_hits" ]; then
 else
   ok "AC6: 옛 호출 모양(<seed 전문> · <seed 파일 전문>) 0건 — 문서 ${ncorp}개"
 fi
-assert_file_grep "$SK" '/spec-distill:context-build @<seed 경로>' "AC6: 새 모양(완전명)이 ${SK#"$ROOT"/} 에 있다"
+assert_file_grep "$SK" '/spec-distill:context-build @<기록 경로>' "AC6: 새 모양(완전명)이 ${SK#"$ROOT"/} 에 있다"
 # README 는 사람용이라 짧은 이름을 쓴다(D5) — 호출 이름이 아니라 `@<seed 경로>` 핸드오프 모양만 잰다.
 assert_file_grep "$README" '/context-build @<seed 경로>' "AC6: 새 모양이 ${README#"$ROOT"/} 에 있다"
 

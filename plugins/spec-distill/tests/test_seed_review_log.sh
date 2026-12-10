@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/scripts/seed_review_log.py plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/references/docreview-profiles/seed.md shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py
+# guards: plugins/spec-distill/scripts/seed_review_log.py plugins/spec-distill/templates/interview-seed-audit-template.md shared/tests/fixtures/docreview/seed.md shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py
 #
 # seed_review_log.py 를 실행으로 잰다 — 문구 추출 · 문구 없는 drop 검사(AC12 — 양성 대조 포함) ·
 # 기록 쓰기 · verbatim 옮기기. 끝에 **엔진 왕복**: 실제 엔진이 audit 에 쓴 줄을 이 파서가 읽는가.
@@ -9,7 +9,7 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/scripts/seed_review_log.py"
   echo "plugins/spec-distill/templates/interview-seed-audit-template.md"
-  echo "plugins/spec-distill/references/docreview-profiles/seed.md"
+  echo "shared/tests/fixtures/docreview/seed.md"
   echo "shared/docreview/scripts/docreview_state.py"
   echo "shared/docreview/scripts/docreview_route.py"
   echo "shared/docreview/scripts/docreview_anchor.py"
@@ -20,7 +20,8 @@ export PYTHONDONTWRITEBYTECODE=1
 S="$ROOT/plugins/spec-distill/scripts"
 L="$S/seed_review_log.py"
 TPL="$ROOT/plugins/spec-distill/templates/interview-seed-audit-template.md"
-PROF="$ROOT/plugins/spec-distill/references/docreview-profiles/seed.md"
+# 엔진 왕복의 프로필 — 플러그인이 싣지 않게 된 seed 프로필의 사본(공용 리뷰 엔진 테스트의 픽스처)
+PROF="$ROOT/shared/tests/fixtures/docreview/seed.md"
 TMP="$(mktemp -d -t sd-seed-log-XXXXXX)" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 test -f "$L" || { no "부재: $L"; finish; exit; }
@@ -33,13 +34,6 @@ for h in m.AUDIT_HEADINGS:
     print(h)
 ')"
 assert_eq "$py_headings" "$tpl_headings" "AUDIT_HEADINGS: seed_review_log 의 여섯 제목이 템플릿의 '## N.' 줄과 순서까지 같다"
-
-# ── ## 2 스캐폴드 — 템플릿이 실제로 '### 라운드 <n>' 줄을 쓰는가. build_seed_inline_blob.py 의
-# ROUND_SCAFFOLD_RE 예외(heading-모양 경고에서 이 줄만 뺀다)가 근거로 삼는 사실이다 — 템플릿이
-# 이 줄을 바꾸면 예외의 근거가 조용히 사라지지 않게 여기서 묶는다.
-grep -qxF '### 라운드 <n>' "$TPL" \
-  && ok "템플릿 ## 2 안에 '### 라운드 <n>' 스캐폴드 줄이 있다(heading-모양 경고 예외의 근거)" \
-  || no "템플릿에 '### 라운드 <n>' 줄이 없다 — ROUND_SCAFFOLD_RE 예외의 근거가 사라졌다"
 
 AUD="$TMP/a.audit.md"
 cat > "$AUD" <<'EOF'

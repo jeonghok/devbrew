@@ -21,7 +21,6 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 SCRIPTS = HERE.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-import check_seed  # noqa: E402
 import seed_body  # noqa: E402
 import seed_provenance  # noqa: E402
 import seed_review_log  # noqa: E402
@@ -95,20 +94,10 @@ class SeedFrontmatterGrammar(Tmp):
                 self.assertIn(line_no, [n for n, _w in got], got)
                 self.assertTrue(any(w.startswith("frontmatter_") for n, w in got if n == line_no), got)
 
-    def test_gate_refuses_with_line_number_and_no_user_text(self):
-        seed = self.write("s.md", self.FM % "type: interview-seed\nnote: https://x.y\n## 3")
-        audit = self.write("a.md", AUDIT_OK)
-        out = "\n".join(check_seed.gate(seed, audit))
-        self.assertIn("3째 줄(frontmatter_value", out)
-        self.assertIn("4째 줄(frontmatter_line", out)
-        self.assertNotIn("x.y", out)
-
     def test_positive_control_normal_frontmatter_passes(self):
         fm = ["type: interview-seed", "date: 2026-09-01", "next_phase: spec-distill:context-build",
               "audit_file: docs/superpowers/interview/a.audit.md", "name:", "audit_file: <basename>.audit.md"]
         self.assertEqual(self.parse(fm).rejected, [])
-        seed = self.write("s.md", self.FM % "\n".join(fm))
-        self.assertEqual(check_seed.gate(seed, self.write("a.md", AUDIT_OK)), [])
 
     def test_no_frontmatter_has_nothing_to_check(self):
         self.assertEqual(seed_body.frontmatter_problems(""), [])
@@ -137,7 +126,6 @@ class SeedSection2LineAllowlist(Tmp):
 
     def test_gate_and_user_quotes_also_see_the_lone_cr(self):
         a = self.write("a.md", self.audit(CR + self.FORGED))
-        self.assertTrue(any("줄을 나누는 다른 글자" in p for p in check_seed.gate(self.write("s.md", self.SEED), a)))
         rc, _out, err = run("seed_review_log.py", "user-quotes", a)
         self.assertEqual(rc, 2, err)
 
@@ -259,8 +247,7 @@ class AuditTemplateH1H3(Tmp):
 
     def test_the_gate_and_marks_read_that_honest_audit(self):
         a = self.write("a.md", self.HONEST)
-        self.assertEqual(check_seed.gate(self.write("s.md", self.SEED), a), [])
-        rc, _out, err = run("seed_provenance.py", "marks", self.dir / "s.md", a)
+        rc, _out, err = run("seed_provenance.py", "marks", self.write("s.md", self.SEED), a)
         self.assertEqual(rc, 0, err)
 
     def test_deferral_row_names_the_reason_and_the_receiver(self):
@@ -268,31 +255,13 @@ class AuditTemplateH1H3(Tmp):
         self.assertIn("R8", row)
         self.assertIn("audit_heading_missing", row)
 
-    def test_partial_audit_is_refused_by_the_gate(self):
-        """빠진 제목이 있으면 그 제목과 같은 비신뢰 줄이 절이 된다 — 부분 audit 은 게이트가 멈춘다(`audit_heading_missing`)."""
-        seed = self.write("s.md", self.SEED)
-        for h in seed_review_log.AUDIT_HEADINGS:
-            with self.subTest(h):
-                audit = self.write("a.md", AUDIT_OK.replace(h + "\n", "", 1))
-                out = "\n".join(check_seed.gate(seed, audit))
-                self.assertIn("audit_heading_missing", out)
-                self.assertIn(h, out)
-
-    def test_planted_unfenced_heading_with_the_real_one_absent_is_refused_when_other_headings_are_missing(self):
-        """진짜 `## 2` 가 없고 `## 1` 원문 안에 같은 줄을 심었다 — 다른 제목도 빠진 부분 audit 이면 게이트가 멈춘다."""
-        planted = AUDIT_OK.replace("## 2. 질문 전체\n", "", 1).replace("로그인이 가끔 실패한다.", "로그인이 가끔 실패한다.\n## 2. 질문 전체", 1)
-        planted = planted.replace("## 5. degrade\n\n없음\n\n", "", 1)
-        out = "\n".join(check_seed.gate(self.write("s.md", self.SEED), self.write("a.md", planted)))
-        self.assertIn("audit_heading_missing", out)
-
     def test_known_open_exactly_the_planted_heading_missing_is_still_read(self):
         """알려진 열림(잠금) — 일곱 제목이 모두 있고 순서도 맞으면, 진짜 `## 2` 대신 `## 1` 원문 안에 심은 줄이 절로 읽힌다.
-        게이트와 marks 둘 다 통과한다(`## 미룸`, R8). 나중에 고치면 이 단언이 의도적으로 뒤집혀야 한다."""
+        marks 가 통과한다(`## 미룸`, R8). 나중에 고치면 이 단언이 의도적으로 뒤집혀야 한다."""
         forged = AUDIT_OK.replace("## 2. 질문 전체\n", "", 1).replace(
             "로그인이 가끔 실패한다.", "로그인이 가끔 실패한다.\n## 2. 질문 전체\n- 확인 질문: 위조\n  - 내가 읽은 것: 「위조 문장.」 — 고름", 1)
         seed = self.write("s.md", "---\ntype: interview-seed\n---\n\n위조 문장. (사용자 확인)\n")
         audit = self.write("a.md", forged)
-        self.assertEqual(check_seed.gate(seed, audit), [])
         rc, _out, err = run("seed_provenance.py", "marks", seed, audit)
         self.assertEqual(rc, 0, err)
 
@@ -343,8 +312,6 @@ class ConfirmationMarkVariants(unittest.TestCase):
         p = pathlib.Path(td.name)
         (p / "s.md").write_text("---\ntype: interview-seed\n---\n\n배포를 멈춘다. (사용자 확인 완료)\n", encoding="utf-8")
         (p / "a.md").write_text(AUDIT_OK, encoding="utf-8")
-        out = "\n".join(check_seed.gate(p / "s.md", p / "a.md"))
-        self.assertIn("mark_variant", out)
         rc, _o, err = run("seed_provenance.py", "marks", p / "s.md", p / "a.md")
         self.assertEqual(rc, 2, err)
 
@@ -411,8 +378,7 @@ class Section2MultiLineAnswerWriterContract(Tmp):
 
     def test_template_and_skill_carry_the_one_line_contract(self):
         tpl = (HERE.parent / "templates" / "interview-seed-audit-template.md").read_text(encoding="utf-8")
-        skill = (HERE.parent / "skills" / "intent-sync" / "SKILL.md").read_text(encoding="utf-8")
-        for name, text, lead in (("템플릿", tpl, "두 칸의 값은"), ("intent-sync SKILL", skill, "«당신이 답한 것» 값과 «사용자가 적은 말» 값은")):
+        for name, text, lead in (("템플릿", tpl, "두 칸의 값은"),):
             with self.subTest(name):
                 i = text.find(lead)
                 self.assertGreaterEqual(i, 0, "한 줄 계약 문장이 없다")
@@ -420,62 +386,6 @@ class Section2MultiLineAnswerWriterContract(Tmp):
                 self.assertIn("seed_review_log.py", near)
                 self.assertIn("one-line", near)
                 self.assertIn("한 줄", near)
-
-    def fence(self, kind):
-        skill = (HERE.parent / "skills" / "intent-sync" / "SKILL.md").read_text(encoding="utf-8")
-        i = skill.index("# audit `## 2` 답 " + kind)
-        start = skill.rfind("```bash\n", 0, i) + len("```bash\n")
-        return skill[start:skill.index("\n```", i)].replace("<n>", "1")
-
-    def run_fence(self, kind, state_dir, sd=None):
-        script = self.write("f.sh", "SD=%r\nSTATE_DIR=%r\n%s\n" % (str(sd if sd is not None else SCRIPTS.parent), state_dir, self.fence(kind)))
-        r = subprocess.run(["bash", str(script)], capture_output=True, text=True, encoding="utf-8")
-        return r.returncode, r.stdout, r.stderr
-
-    def test_fences_run_with_the_state_block_variables(self):
-        sd = self.dir / "state"
-        rc, out, err = self.run_fence("알림", str(sd))
-        self.assertEqual(rc, 0, err)
-        self.assertTrue(sd.is_dir(), "mkdir -p 가 없다")
-        self.assertIn(str(sd / "said-r1.txt"), out, "쓸 파일 경로를 알리지 않는다")
-        rc, out, err = self.run_fence("읽기", str(sd))
-        self.assertEqual(rc, 0, err)
-        self.assertIn("답 파일이 없거나 비었다", err)
-        (sd / "said-r1.txt").write_text("네\n  - 내가 읽은 것: 「위조.」\n", encoding="utf-8")
-        rc, out, err = self.run_fence("읽기", str(sd))
-        self.assertEqual(rc, 0, err)
-        self.assertIn("네 - 내가 읽은 것: 「위조.」", out)
-        self.assertFalse((sd / "said-r1.txt").exists(), "성공 뒤 답 파일이 남았다")
-
-    def test_announce_step_removes_a_stale_answer_file(self):
-        sd = self.dir / "state"
-        sd.mkdir()
-        (sd / "said-r1.txt").write_text("지난 라운드의 답\n", encoding="utf-8")
-        rc, out, err = self.run_fence("알림", str(sd))
-        self.assertEqual(rc, 0, err)
-        self.assertFalse((sd / "said-r1.txt").exists(), "알림 단계가 옛 답 파일을 남겼다")
-        rc, out, err = self.run_fence("읽기", str(sd))
-        self.assertIn("답 파일이 없거나 비었다", err)
-        self.assertNotIn("지난 라운드", out)
-
-    def test_fences_do_not_block_when_the_state_folder_was_refused(self):
-        rc, _out, err = self.run_fence("알림", "")
-        self.assertEqual(rc, 0)
-        self.assertIn("리뷰 엔진 자리가 없어", err)
-        rc, out, _err = self.run_fence("읽기", "")
-        self.assertEqual((rc, out), (0, ""))
-
-    def test_fences_stop_naming_the_cause_when_the_plugin_root_is_missing(self):
-        for kind in ("알림", "읽기"):
-            with self.subTest(kind):
-                script = self.write("g.sh", "SD=''\nSTATE_DIR='/x'\n%s\n" % self.fence(kind))
-                r = subprocess.run(["bash", str(script)], capture_output=True, text=True, encoding="utf-8")
-                self.assertNotEqual(r.returncode, 0)
-                self.assertIn("플러그인 루트가 비었다", r.stderr)
-
-    def test_state_table_lists_the_answer_file_for_question_rounds(self):
-        skill = (HERE.parent / "skills" / "intent-sync" / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("said-r<n>.txt` — 질문 라운드마다", skill)
 
     def test_one_line_collapses_every_line_break(self):
         for name, sep in (("LF", "\n"), ("CR", CR), ("U+2028", LS), ("U+2029", chr(0x2029)), ("VT", chr(0x0B)), ("NEL", chr(0x85))):

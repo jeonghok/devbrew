@@ -161,20 +161,6 @@ run "$L3" state-root --ensure
 assert_eq "$RC|$(cat "$T/out3")" "3|x" "link_refused: .gitignore 가 링크면 rc 3 · 너머 파일 그대로"
 assert_contains "$ERR" ".gitignore 가 링크다" "link_refused: .gitignore 링크 사유"
 
-note "== rf_state_block"
-rf_block() { awk '/^## 상태$/{s=1} s&&/^```bash$/{b=1;next} b&&/^```$/{exit} b' "$SD/skills/intent-sync/SKILL.md"; }
-rf_block > "$T/rf-state.sh"
-grep -q 'state-root --ensure' "$T/rf-state.sh" && bash -n "$T/rf-state.sh" && ok "rf_state_block: 전제 — 「## 상태」 블록을 잘라 냈다" || no "rf_state_block: 블록을 잘라 내지 못했다 — 아래 칸이 공허하다"
-RT="$T/RT"; mkrepo "$RT"; mktracked "$RT"
-RF_OUT="$(cd "$RT" && CLAUDE_PLUGIN_ROOT="$SD" DEVBREW_SPEC_DISTILL_SESSION_ID=sess-root0007 bash "$T/rf-state.sh" 2>&1)"; RF_RC=$?
-assert_eq "$RF_RC" "1" "rf_state_block: 추적 파일 레포에서 「## 상태」 블록이 멈춘다"
-assert_contains "$RF_OUT" "$(TRACKED "$RT")" "rf_state_block: 고치는 법이 보인다"
-assert_contains "$RF_OUT" "상태 폴더를 쓸 수 없다" "rf_state_block: 멈춘 사유 줄"
-RC2="$T/RC2"; mkrepo "$RC2"
-RF_OUT="$(cd "$RC2" && CLAUDE_PLUGIN_ROOT="$SD" DEVBREW_SPEC_DISTILL_SESSION_ID=sess-root0007 bash "$T/rf-state.sh" 2>&1)"; RF_RC=$?
-assert_not_contains "$RF_OUT" "상태 폴더를 쓸 수 없다" "rf_state_block(양의 짝): 깨끗한 레포에서는 멈추지 않는다"
-assert_eq "$(cat "$RC2/.claude/spec-distill/.gitignore" 2>/dev/null)" "*" "rf_state_block(양의 짝): 블록이 상태 루트를 보장한다"
-
 note "== conductor_claim_stops"
 run_cl() { CL_OUT="$(python3 "$SD/scripts/conductor_ledger.py" "$@" 2>&1)"; CL_RC=$?; }
 H="$T/H"   # 스테이징 꼴 — 아래 git_dir_notice_on_stop 이 다시 쓴다

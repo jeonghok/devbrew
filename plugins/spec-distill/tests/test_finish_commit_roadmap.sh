@@ -275,7 +275,7 @@ SKF="$(git -C "$ROOT_REPO" ls-files 'plugins/spec-distill/skills/*')"
 [ "$(printf '%s\n' "$SKF" | grep -c .)" -ge 10 ] && ok "글자(양성 짝): skill 파일 $(printf '%s\n' "$SKF" | grep -c .)개" || no "글자: skill 파일 목록이 비었다 — 아래 부재 단언이 공허하다"
 hit="$(cd "$ROOT_REPO" && printf '%s\n' "$SKF" | while IFS= read -r f; do grep -lE -- 'check-path interview_dir|get interview_dir' "$f"; done)"
 assert_eq "$hit" "" "글자: skill 파일 어디에도 옛 키로 부르는 해결자(check-path · get interview_dir)가 없다"
-assert_file_grep "$SD/skills/intent-sync/SKILL.md" '-\$\{TOPIC_ARG\}-intent"' "글자: intent-sync 가 seed 이름을 새 꼴(-intent)로 짓는다"
+assert_file_grep "$SD/skills/intent-sync/SKILL.md" '-\$\{TOPIC_ARG\}-intent\.md"' "글자: intent-sync 가 기록 이름을 새 꼴(-intent.md)로 짓는다"
 
 # 7. 재분해 표 — 세션 상태 폴더가 아니라 펜스의 임시 파일에 쓰이고, 생성기 rc 를 넘기며, 끝나면 지워진다
 rf="$(awk '/^## 5\. 적용/{f=1} f&&/^```bash$/{c=1;next} c&&/^```$/{exit} c' "$RED")"
