@@ -1,6 +1,6 @@
 # Changelog
 
-## [12.12.1] — 2026-12-10
+## [12.14.1] — 2026-12-10
 
 호출 이름(slash 명령 · skill 이름)은 그대로다.
 
@@ -13,6 +13,25 @@
 - 컨텍스트 쌓기 기록 파일 템플릿의 옛 번호 줄을 뜻으로 바꿨다(「다시 검증할 것 의무 미발동」).
 - 하위 agent 가 임시 폴더에 셸로도 쓰지 못하면 레포 밖의 다른 임시 자리를 골라 쓰고 보고한다.
 - 그 밖에 모델만 읽는 글의 옛 번호 · 조사 · 빠진 설명을 고쳤다(화면 변화 없음).
+
+## [12.14.0] — 2026-12-10
+
+### Added
+- **작업 자리 약속** — 지휘자와 intent-sync 가 만드는 worktree 의 주인을 `workspace.py own` 으로 적는다. 대조 사본(`merge_check.py`)과 에픽 worktree 정리(`conductor_ledger.py cleanup`)는 worktree 를 만들거나 지울 때 그 주인 기록을 적거나 지운다. 레포 아래 worktree 를 한눈에 보려면 `workspace.py list` 를 쓴다(`references/workspace-convention.md`).
+- 원격 서버에서는 레포 자리를 그 서버의 `devbrew.workspaceRoot` 에서 가져온다. 서버에 레포가 없으면 지휘자가 한 번 묻고 clone 한다(`references/conductor-remote.md`).
+
+## [12.13.1] — 2026-12-10
+
+### Fixed
+- **스위트 대조의 바이트코드 캐시** — `merge_check.py` 가 테스트 명령과 탐지 경로의 `.pyc` 를 사본별 임시 폴더(대조가 끝나면 지운다) 아래로 보낸다. 공유 `run-test-selection.sh` 도 일회용 트리의 캐시와 venv 준비가 남기던 `cacert.pem` 을 그 트리와 함께 지운다(#392). 직접 정한 `PYTHONPYCACHEPREFIX` 는 그대로 둔다.
+
+## [12.13.0] — 2026-12-10
+
+### Added
+- **로드맵의 아직 모르는 부분**(#424) — 로드맵 잡기가 미정마다 「그 질문을 지금 적을 수 있는가」로 가른다. 적을 수 있지만 막힌 일은 에픽으로 두되 범위 「안 한다」 첫머리에 `막힘 — …` 줄을 적고 경로 예약은 「없음」으로 둔다. 적을 수 없는 미정은 가까운 에픽의 `미정 — …` 줄로 두고, 조사 에픽은 새 에픽이 생길 때만 「끝나면 …」 줄을 단다(`skills/roadmap-draft/SKILL.md`).
+- 지휘 걸음 3 과 손 절차 2 가 막힌 에픽의 설계를 시작하지 않고 병렬 짝에서 뺀다. 다른 로드맵 때문에 막힌 에픽은 건너뛸 때마다 그 산출물이 생겼는지 보고, 남은 에픽이 모두 막히면 기다리는 것을 보이고 멈춘다(`references/conducting-step-3.md` · `references/conducting-manual.md`).
+- 머지 뒤 재평가가 조사 에픽의 졸업 · 풀린 막힘 · `미정 —` 줄을 재분해 절차로 다룬다. 같은 에픽의 로드맵 수정 PR 이 열려 있으면 다시 열지 않는다(`references/conducting-step-6.md` · `references/conducting-manual.md`).
+- 컨텍스트 쌓기가 돌려 봐야만 아는 사실을 brief 전에 재고 레포 주장으로 싣는다(`skills/context-build/SKILL.md`).
 
 ## [12.12.0] — 2026-12-09
 
