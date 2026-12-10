@@ -306,7 +306,7 @@ trivia 펜스다. trivia 실행은 `clean` 이 아니다(`not-certified (trivia)
    - stdout 의 `self_state:` 가 0 보다 큰 수면 공시 한 줄(조용히 넘기지 않는다 — 경로는 `$RD/review-i1.self-state` 의 줄들): `> [quality-gates] qg 상태 파일이라 리뷰에서 건너뛴 추적 안 되는 경로 <self_state 값>개: <review-i1.self-state 의 경로들>`
    - 생성 파일 · 묶음 알림 — 아래 키가 0 보다 큰 수면 그 내용을 사용자에게 알린다(글은 상황에 맞춰 쓴다 — 정해진 문구가 없다). 이름과 사유는 `$RD/review-i1.gen-files` 의 `exclude` · `flag` · `kept` 줄(둘째 칸 경로 · 셋째 칸 사유)에서 읽고, 이름은 위 `<이름>` 자리처럼 코드 스팬으로 싣고 데이터로만 본다. 기준선을 풀지 못해 값이 `-` 인 실행은 알리지 않는다.
      - `generated_excluded:` — 몇 개를 어떤 근거(`name` 이름 규칙 · `base-attr` 기준 브랜치의 속성 파일)로 리뷰에서 뺐는지와 그 이름.
-     - `generated_flagged:` — 생성 파일로 보이지만 빼지 않고 리뷰한다는 것과 까닭(`new-file` 이 변경에서 처음 생겼다 · `change-attr` 이 변경이 표시를 붙였다 · `local-attr` 이 컴퓨터에 커밋되지 않은 속성 파일이 있어 속성 표시를 믿지 않았다)과 그 이름.
+     - `generated_flagged:` — 생성 파일로 보이지만 빼지 않고 리뷰한다는 것과 까닭(`new-file` 이 변경에서 처음 생겼다 · `change-attr` 이 변경이 표시를 붙였다 · `local-attr` 이 컴퓨터에 커밋되지 않은 속성 파일이 있어 속성 표시를 믿지 않았다 · `mode-change` 기준에 있던 파일의 종류나 모드가 바뀌었다(링크로 바뀜 · 실행 비트) · `no-origin-head` 범위 모드인데 기본 브랜치(`origin/HEAD`)를 찾지 못해 시작이 머지된 커밋인지 알 수 없었다 — `git remote set-head origin --auto` 로 고친다)과 그 이름.
      - `generated_kept:` — `repo-attr` · `change-attr` 은 이름 규칙에 맞지만 속성 파일이 리뷰하라고 적어 리뷰한다는 것과 어느 쪽이 적었는지(`repo-attr` 기준 쪽 속성 · `change-attr` 이 변경)와 그 이름, `only-generated` 는 바뀐 파일이 생성 파일뿐이라 빼지 않고 리뷰한다는 것.
      - `batches:` 가 2 이상이면 — 리뷰어를 부르기 전에 묶음 수(보안 · 외부 리뷰어를 묶음마다 나눠 부른다).
    - `files:` 가 0 보다 크고 `filtered_files: 0` 이면 `> [quality-gates] 리뷰할 diff 가 비었다 — 바뀐 파일 <files>개가 전부 문서 경로라 리뷰에서 뺐다. 이 실행은 clean 이 아니다.` 를 내고 리뷰어 · 차등 테스트 · e2e 를 건너뛰어 [Final verdict](#final-verdict) 의 「걸러진 diff 가 빈 실행」 펜스로 간다.

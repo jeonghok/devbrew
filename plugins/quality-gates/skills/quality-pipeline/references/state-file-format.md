@@ -38,8 +38,8 @@ started_at: "<ISO-8601 UTC>"
 
 <`review-i1.gen-files` 를 `gen_files.py section` 이 옮긴 것 — 수 여섯 줄(generated_excluded · generated_flagged ·
  generated_kept · large_files · too_large · batches) 뒤에 경로 줄. 칸은 탭으로 나눈다 — `exclude` · 경로 · name|base-attr ·
- 더한 줄 · 뺀 줄 / `flag` · 경로 · new-file|local-attr|change-attr / `kept` · 경로 · repo-attr|change-attr|only-generated /
- `large` · 경로 · 바이트 / `too-large` · 경로 · 바이트. 경로는 `review-diff.sh` 가 이스케이프한 꼴이다. 경로 줄이 이백 줄을
+ 더한 줄 · 뺀 줄 / `flag` · 경로 · new-file|local-attr|change-attr|mode-change|no-origin-head /
+ `kept` · 경로 · repo-attr|change-attr|only-generated / `large` · 경로 · 바이트 / `too-large` · 경로 · 바이트. 경로는 `review-diff.sh` 가 이스케이프한 꼴이다. 경로 줄이 이백 줄을
  넘으면 exclude → flag → kept → large → too-large 차례로 그 종류의 뒤에서부터 덜고 `… 외 <던 수>개` 한 줄로 닫는다>
 
 ## 지적
