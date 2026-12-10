@@ -1,17 +1,12 @@
 #!/usr/bin/env bash
-# guards: shared/python/** plugins/*/scripts/devbrew-python.sh plugins/*/hooks/hooks.json plugins/**/*.py shared/settings/*.py pyproject.toml .python-version uv.lock README.md plugins/*/README.md plugins/*/dependencies.md
+# guards: shared/python/** plugins/*/scripts/devbrew-python.sh plugins/*/hooks/hooks.json plugins/**/*.py shared/settings/*.py pyproject.toml .python-version uv.lock plugins/*/dependencies.md
 #
-# 출하 Python 바닥의 «집행» 이 살아 있는가. 선언은 여기서 재지 않는다 — 선언만 한 바닥은
-# 훅이 읽지 않는다는 것이 이 설계의 출발점이다(설계 Context/Why 3).
+# 훅의 Python 해석기가 살아 있는가 — 찾는 차례 · PATH 불신 · 배포 · 배선.
 #
-# 축 A 해석기 행동 · B 배포(물리 사본) · C 배선(hooks.json) · D 두 바닥 · E 훅 자식 ·
-# F 도출 규칙의 산출물 기록 · G prerequisite · H uv.lock 핀 · I 비-절대 PATH 항목 ·
-# J 훅 바닥 = 의존 목록의 python-hook 행.
+# 축 A 해석기 행동 · B 배포(물리 사본) · C 배선(hooks.json) · D 개발 환경의 두 자리 · E 훅 자식 ·
+# H uv.lock 핀 · I 비-절대 PATH 항목 · J python-hook 행은 훅이 있는 플러그인에만.
 #
-# **이 락이 스스로 못 지키는 것** — fixture 로 쓰는 가짜 인터프리터가 「바닥을 만족한다」고
-# 거짓말하는 것 자체는 못 잰다. 그것이 이 락의 «측정 수단»이기 때문이다. 대신 축 A 는 같은
-# fixture 로 양성(3.99 를 고른다)과 음성(3.9 를 건너뛴다)을 **둘 다** 요구한다 — 한쪽만
-# 통과시키는 고장은 없다.
+# **이 락이 스스로 못 지키는 것** — 가짜 인터프리터가 답한다고 거짓말하는 것 자체는 못 잰다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 1
@@ -33,10 +28,6 @@ plugins/project-init/hooks/post-tool-use.py
 pyproject.toml
 .python-version
 uv.lock
-README.md
-plugins/project-init/README.md
-plugins/quality-gates/README.md
-plugins/spec-distill/README.md
 plugins/project-init/dependencies.md
 plugins/quality-gates/dependencies.md
 plugins/spec-distill/dependencies.md
@@ -50,7 +41,7 @@ fi
 
 # 개발자 셸의 DEVBREW_* 를 물려받지 않는다. 해석기와 훅은 이 변수들로 kill switch 와 인터프리터를
 # 고르므로, 남아 있으면 fixture 가 아니라 개발자 환경을 잰다〔실측: DEVBREW_SKIP_HOOKS=qg:h 가
-# export 된 셸에서 36건 RED〕 — 만족하는 $DEVBREW_PYTHON 이면 음성 단언이 조용히 공허해진다.
+# export 된 셸에서 36건 RED〕 — 답하는 $DEVBREW_PYTHON 이면 음성 단언이 조용히 공허해진다.
 # 이름은 셸 내장 `compgen -e` 로 도출한다: 손으로 쓴 목록은 내일 생길 스위치를 못 본다.
 # 증인은 «다른 수단»(자식 프로세스 `env`)으로 잰다 — 같은 `compgen` 으로 재면 그것이 고장 났을 때
 # 정리와 증인이 함께 아무것도 못 보고 GREEN 이다〔리뷰 실측: `enable -n compgen`〕.
@@ -58,27 +49,17 @@ for _v in $(compgen -e DEVBREW_); do unset "$_v"; done
 assert_eq "$(env | grep -c '^DEVBREW_')" "0" \
   "증인: 물려받은 DEVBREW_* 환경 변수를 전부 비웠다 (fixture 만 잰다)"
 
-# 출하 바닥은 **해석기에서 도출한다** — 숫자를 이 락에 리터럴로 핀하면 바닥이 움직이는 날
-# stale-red 가 된다(리포에 전례가 있다). 도출이 비면 아래 대조가 전부 헛돌므로 **증인을
-# 먼저 세운다** — 재도출 락은 보간 실패를 스스로 못 잡는다.
-FLOOR_MAJOR_VAL="$(sed -n 's/^FLOOR_MAJOR=\([0-9][0-9]*\)$/\1/p' "$RESOLVER" 2>/dev/null | head -1)"
-FLOOR_MINOR_VAL="$(sed -n 's/^FLOOR_MINOR=\([0-9][0-9]*\)$/\1/p' "$RESOLVER" 2>/dev/null | head -1)"
-case "${FLOOR_MAJOR_VAL:-x}.${FLOOR_MINOR_VAL:-x}" in
-  *[!0-9.]*|.*|*.) no "증인: 해석기에서 FLOOR_MAJOR/FLOOR_MINOR 를 못 읽었다 — 축 C2·D·F·G 의 대조는 무의미하다" ;;
-  *) ok "증인: 출하 바닥 ${FLOOR_MAJOR_VAL}.${FLOOR_MINOR_VAL} 를 해석기에서 도출했다" ;;
-esac
-
 # ── fixture: 가짜 인터프리터 ────────────────────────────────────────────────
 # 셸을 **복사하지 않는다** — /bin/sh 사본은 macOS 코드서명 위반으로 SIGKILL(rc 137) 된다
 # 〔실측〕. 좁힌 PATH 에는 실제 `/bin` 을 둔다(이 머신엔 /usr/bin/sh 가 없다 — D19).
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 [ -n "$TMP" ] && [ -d "$TMP" ] || { echo "mktemp -d 실패 — 아무것도 재지 않았다"; exit 1; }
 trap 'rm -rf "$TMP"' EXIT
-mkdir -p "$TMP/floor" "$TMP/sub" "$TMP/plain"
+mkdir -p "$TMP/floor" "$TMP/sub" "$TMP/plain" "$TMP/none"   # none = 답하는 Python 이 없는 PATH
 
 cat > "$TMP/floor/python3.99" <<'FAKE'
 #!/bin/sh
-# 바닥을 만족한다고 «답하고», 그 밖에는 **건네받은 스크립트를 실제로 실행한다** — 진짜
+# 판을 «답하고», 그 밖에는 **건네받은 스크립트를 실제로 실행한다** — 진짜
 # 인터프리터가 하는 일이 그것이다. 자기 마커만 찍고 끝내면 argv 전달도 stdin 전달도 재지
 # 못하고, A9 의 「사유가 자식 환경으로 간다」는 원리적으로 관측 불가가 된다.
 [ "$1" = "-c" ] && { echo "3 99"; exit 0; }
@@ -101,7 +82,7 @@ chmod +x "$TMP/floor/python3.99" "$TMP/sub/python3.9" "$TMP/plain/python3"
 # **이 fixture 는 진짜 인터프리터처럼 답해야 한다.** 자기 마커만 찍으면 `probe` 의 `$( )` 가
 # 그 출력을 삼켜 shape 검사에서 떨어뜨리므로, 배제 줄을 지워도 마커가 해석기 stdout 에 도달할
 # 수 없다 — 단언이 **원리적으로 실패할 수 없는** vacuous 락이 된다〔실측: 배제 줄 제거 전후
-# 출력 바이트 동일〕. `-c` 에 만족 버전을 답하게 하면 배제가 없을 때 글롭 순서상 이것이 먼저
+# 출력 바이트 동일〕. `-c` 에 판을 답하게 하면 배제가 없을 때 글롭 순서상 이것이 먼저
 # 뽑혀(`python3.12-config` < `python3.99`) 마커가 실제로 나온다.
 cat > "$TMP/floor/python3.12-config" <<'FAKE'
 #!/bin/sh
@@ -111,30 +92,16 @@ exec "$@"
 FAKE
 chmod +x "$TMP/floor/python3.12-config"
 
-# 바닥과 **정확히** 같은 버전. 리터럴 12 를 쓰지 않고 해석기에서 도출한 값으로 만든다 —
-# 이 자리가 없으면 `-ge` → `-gt` 변이가 27/27 GREEN 을 유지하면서 **출하 바닥 자신을**
-# 거부한다〔실측〕. 리포에서 가장 중요한 숫자의 등호 경계다.
-mkdir -p "$TMP/atfloor"
-cat > "$TMP/atfloor/python3.$FLOOR_MINOR_VAL" <<FAKE
-#!/bin/sh
-[ "\$1" = "-c" ] && { echo "$FLOOR_MAJOR_VAL $FLOOR_MINOR_VAL"; exit 0; }
-echo "EXECED-ATFLOOR"
-exec "\$@"
-FAKE
-chmod +x "$TMP/atfloor/python3.$FLOOR_MINOR_VAL"
-
-# 점이 **없는** bare `python3` 가 바닥을 만족하는 경우 — 해석기 2단계이자 실사용자 대다수가
-# 타는 경로다. 다른 fixture 의 `python3` 는 전부 바닥 미만이고 3단계 글롭은 `python3.*` 라
-# 점을 요구하므로, 이 자리가 없으면 2단계의 «성공» 가지가 어느 단언에도 닿지 않는다
-# 〔최종 리뷰 실측: 2단계를 통째로 지워도 135조합 중 관측 차이 1건이고, 그나마 아무 단언도
-# 재지 않는 안내 문구 차이였다 — 락이 「가장 흔한 머신에서 동작한다」와 「bare python3 를
-# 통째로 무시한다」를 구별하지 못했다〕. 버전은 리터럴이 아니라 해석기에서 도출한 값이다
-# ($TMP/atfloor 와 같은 규약).
+# 점이 **없는** bare `python3` 가 답하고 건네받은 스크립트를 실제로 실행하는 경우 — 해석기
+# 2단계이자 실사용자 대다수가 타는 경로다. 이 자리가 없으면 2단계의 «성공» 가지가 대상을
+# 실제로 돌리는지를 어느 단언도 재지 않는다〔최종 리뷰 실측: 2단계를 통째로 지워도 135조합 중
+# 관측 차이 1건이었다 — 락이 「가장 흔한 머신에서 동작한다」와 「bare python3 를 통째로
+# 무시한다」를 구별하지 못했다〕.
 mkdir -p "$TMP/plainfloor"
-cat > "$TMP/plainfloor/python3" <<FAKE
+cat > "$TMP/plainfloor/python3" <<'FAKE'
 #!/bin/sh
-[ "\$1" = "-c" ] && { echo "$FLOOR_MAJOR_VAL $FLOOR_MINOR_VAL"; exit 0; }
-exec "\$@"
+[ "$1" = "-c" ] && { echo "3 99"; exit 0; }
+exec "$@"
 FAKE
 chmod +x "$TMP/plainfloor/python3"
 
@@ -160,11 +127,12 @@ run_resolver() {   # run_resolver <PATH> [VAR=val …] /bin/sh <해석기> <인�
   printf '%s' "$PAY" | env PATH="$_p" "$@" 2>/dev/null
 }
 
-PATH_FLOOR="$TMP/floor:$TMP/plain:/bin"     # 바닥 만족 후보가 있다
-PATH_SUB="$TMP/sub:$TMP/plain:/bin"         # 바닥 미만만 있다
+PATH_FLOOR="$TMP/floor:/bin"                # 대상을 실제로 실행하는 python3.99 후보가 있다
+PATH_SUB="$TMP/sub:/bin"                    # 3.9 를 답하는 python3.9 만 있다 (A6 용)
+PATH_PLAIN="$TMP/plain:/bin"                # 3.9 를 답하는 점 없는 python3 만 있다 (A7 · A9 용)
+PATH_NONE="$TMP/none"                       # 답하는 Python 이 없다 (A8 · A14 용)
 PATH_BARE="$TMP/floor"                      # coreutils 가 **하나도 없다** (A4 용)
-PATH_ATFLOOR="$TMP/atfloor:$TMP/plain:/bin" # 바닥과 «정확히» 같은 것만 있다 (A12 용)
-# 점 없는 `python3` «하나»만 바닥을 만족하고, 3단계 글롭이 집을 `python3.*` 는 이 PATH 어디에도
+# 점 없는 `python3` «하나»만 있고, 3단계 글롭이 집을 `python3.*` 는 이 PATH 어디에도
 # 없다 (`/bin` 에 python 이 하나도 없음을 확인했다). 그래서 여기서 대상이 돌면 그것은 2단계다.
 PATH_PLAINFLOOR="$TMP/plainfloor:/bin"      # 2단계의 성공 가지 (A17 용)
 R="$ROOT/$RESOLVER"
@@ -172,17 +140,17 @@ R="$ROOT/$RESOLVER"
 note "── 축 A: 해석기 행동 ───────────────────────────────────────────────"
 
 # A19 (AC21) 해석기는 끄기 변수를 읽지 않는다 — 은퇴한 통째 끄기 · `DEVBREW_SKIP_HOOKS` 토큰을 켜도
-#     바닥 만족 인터프리터로 대상을 exec 한다. 양성 대조(변수 없이 같은 PATH 로 exec)는 A5 다.
+#     답하는 인터프리터로 대상을 exec 한다. 양성 대조(변수 없이 같은 PATH 로 exec)는 A5 다.
 for ks in DEVBREW_PROJECT_INIT_DISABLE=1 DEVBREW_SKIP_HOOKS=project-init:post-tool-use DEVBREW_SKIP_HOOKS=project-init:PostToolUse; do
   out="$(run_resolver "$PATH_FLOOR" "$ks" /bin/sh "$R" \
           --event PostToolUse --plugin project-init --hook post-tool-use "$TARGET")"
-  assert_contains "$out" "TARGET-RAN" "A19/AC21: ${ks} 를 켜도 해석기가 바닥 만족 인터프리터로 대상을 exec 한다"
+  assert_contains "$out" "TARGET-RAN" "A19/AC21: ${ks} 를 켜도 해석기가 답하는 인터프리터로 대상을 exec 한다"
 done
-# A20 (AC21) 해석기 본문에 끄기 판정 갈래가 남지 않는다. 짝: 같은 grep 이 본문의 `FLOOR_MAJOR=` 를 찾는다.
+# A20 (AC21) 해석기 본문에 끄기 판정 갈래가 남지 않는다. 짝: 같은 grep 이 본문의 `first_python3()` 를 찾는다.
 for tok in DISABLE SKIP_HOOKS kill_switch_active; do
   assert_file_absent "$R" "$tok" "A20/AC21: 해석기 본문에 ${tok} 가 없다"
 done
-assert_file_grep "$R" "^FLOOR_MAJOR=" "A20/AC21: 짝 — 같은 grep 이 해석기 본문의 FLOOR_MAJOR= 를 찾는다"
+assert_file_grep "$R" '^first_python3\(\)' "A20/AC21: 짝 — 같은 grep 이 해석기 본문의 first_python3() 를 찾는다"
 
 # A4 (PATH 불신) — 해석기가 외부 명령에 기대지 않는다는 것을 **행동으로** 잰다.
 #    〔실측〕 PATH 분리를 `tr` 로 쓰면 글롭 스캔이 통째로 죽는다. 텍스트 grep 이 아니라 실행으로
@@ -191,74 +159,60 @@ out="$(printf '%s' "$PAY" | env -i PATH="$PATH_BARE" \
         /bin/sh "$R" --event SessionEnd --plugin qg --hook h "$TARGET" 2>/dev/null)"
 assert_contains "$out" "TARGET-RAN" "A4b: coreutils 가 하나도 없는 PATH 에서도 글롭 스캔이 python3.99 를 찾는다"
 
-# A5 (AC2 양성 대조) 바닥을 만족하는 python3.99 를 고른다 — 리터럴 열거였다면 «오늘 쓴
+# A5 (AC2 양성 대조) 답하는 python3.99 를 고른다 — 리터럴 열거였다면 «오늘 쓴
 #    어떤 목록에도 3.99 가 없으므로» 못 고른다. 이것이 AC2 의 변이(글롭→열거)와 같은 자리다.
 out="$(run_resolver "$PATH_FLOOR" /bin/sh "$R" --event SessionStart --plugin qg --hook h "$TARGET")"
 assert_contains "$out" "TARGET-RAN" "A5/AC2: PATH 글롭이 python3.99 를 찾아 exec 한다 (양성 대조)"
 assert_not_contains "$out" "CONFIG-SHOULD-NOT-RUN" "A5/AC2: python3.12-config 류는 후보가 아니다"
 
-# A12 (바닥의 등호) 바닥과 «정확히» 같은 버전은 만족이다. 이 단언이 없으면 `-ge` → `-gt`
-#     변이가 27/27 GREEN 을 유지하면서 출하 바닥 자신을 거부한다〔실측〕.
-out="$(run_resolver "$PATH_ATFLOOR" /bin/sh "$R" --event SessionEnd --plugin qg --hook h "$TARGET")"
-assert_contains "$out" "TARGET-RAN" \
-  "A12: 바닥과 정확히 같은 Python ${FLOOR_MAJOR_VAL}.${FLOOR_MINOR_VAL} 를 만족으로 친다 (등호 경계)"
-
-# A6 (AC3) 후보도 같은 판정을 받는다 — 바닥 미만 python3.9 는 건너뛴다
+# A6 (AC3) 판을 따지지 않는다 — 3.9 를 답하는 python3.9 후보로 훅을 돌린다
 out="$(run_resolver "$PATH_SUB" /bin/sh "$R" --event SessionEnd --plugin qg --hook h "$TARGET")"
-assert_not_contains "$out" "EXECED-SUBFLOOR" "A6/AC3: 바닥 미만 python3.9 후보를 exec 하지 않는다"
-assert_eq "$out" "" "A6/AC3: 건너뛴 뒤 SessionEnd 는 아무것도 찍지 않는다"
+assert_contains "$out" "EXECED-SUBFLOOR" "A6/AC3: 3.9 를 답하는 python3.9 후보로 exec 한다"
 
-# A7 (AC4) python3 로 fallback 하지 않는다
-assert_not_contains "$out" "EXECED-PLAIN-PYTHON3" "A7/AC4: 바닥 미만 python3 로 내려가지 않는다"
+# A7 (AC4) 3.9 를 답하는 점 없는 python3 로도 훅을 돌린다
+out="$(run_resolver "$PATH_PLAIN" /bin/sh "$R" --event SessionEnd --plugin qg --hook h "$TARGET")"
+assert_contains "$out" "EXECED-PLAIN-PYTHON3" "A7/AC4: 3.9 를 답하는 python3 로 exec 한다"
 
-# A17 (AC4 의 «양의 짝» — 해석기 2단계의 성공 가지) A7 은 음의 락이다: 바닥 «미만» python3 를
-#     안 쓴다는 것만 잰다. 바닥을 «만족하는» bare python3 를 실제로 쓰는지는 이 자리가 처음 잰다 —
-#     그리고 그것이 실사용자 대다수의 경로다. 부재 락만으로는 2단계를 통째로 지워도 관측이
-#     바뀌지 않는다〔최종 리뷰가 135조합 대조로 실측〕. 마커는 파일 부작용이 아니라 stdout 이다
-#     (`touch` 는 /usr/bin 에만 있고 이 PATH 에는 없다).
+# A17 (해석기 2단계의 성공 가지 — 대상이 실제로 도는가) A7 은 2단계가 python3 를 «고르는지» 만
+#     잰다(그 가짜는 대상을 실행하지 않는다). 고른 bare python3 가 대상을 payload 와 함께 실제로
+#     돌리는지는 이 자리가 잰다 — 그리고 그것이 실사용자 대다수의 경로다. 마커는 파일 부작용이
+#     아니라 stdout 이다 (`touch` 는 /usr/bin 에만 있고 이 PATH 에는 없다).
 out="$(run_resolver "$PATH_PLAINFLOOR" /bin/sh "$R" --event SessionEnd --plugin qg --hook h "$TARGET")"
 assert_contains "$out" "TARGET-RAN" \
-  "A17/AC4: 점 없는 bare python3 가 바닥(${FLOOR_MAJOR_VAL}.${FLOOR_MINOR_VAL})을 만족하면 2단계가 그것으로 exec 한다"
+  "A17/AC4: 점 없는 bare python3 가 답하면 2단계가 그것으로 exec 한다"
 assert_contains "$out" "PAYLOAD-INTACT" "A17/AC6: 2단계로 exec 해도 payload 가 훅에 그대로 간다"
 
 # A8 (AC7) 안내는 SessionStart 에서만. 문서 «하나» 에 두 키.
-out="$(run_resolver "$PATH_SUB" /bin/sh "$R" --event SessionStart --plugin qg --hook h "$TARGET")"
-# 바닥 문자열은 하드코딩하지 않는다 — 해석기에서 이미 도출한 FLOOR_MAJOR_VAL/MINOR_VAL 을
-# 환경으로 python3 에 건네 그것과 대조한다. "3.12" 를 여기 리터럴로 심으면 바닥이 움직이는
-# 날 이 단언만 stale-red 가 된다 — 헤더의 증인 절이 막으려는 것과 같은 실패.
-guide_report="$(printf '%s' "$out" | FLOOR_STR="${FLOOR_MAJOR_VAL}.${FLOOR_MINOR_VAL}" python3 -c '
-import json, os, sys
+out="$(run_resolver "$PATH_NONE" /bin/sh "$R" --event SessionStart --plugin qg --hook h "$TARGET")"
+guide_report="$(printf '%s' "$out" | python3 -c '
+import json, sys
 raw = sys.stdin.read()
 try:
     d = json.loads(raw)          # 문서가 둘이면 여기서 깨진다 (C7)
 except ValueError as e:
     print("parse_error: %s" % e); raise SystemExit(0)
 ctx = d.get("hookSpecificOutput", {}).get("additionalContext", "")
-floor_str = os.environ.get("FLOOR_STR", "")
 print("one_doc: yes")
 print("has_system_message: %s" % ("yes" if d.get("systemMessage") else "no"))
 print("has_additional_context: %s" % ("yes" if ctx else "no"))
 print("event_name: %s" % d.get("hookSpecificOutput", {}).get("hookEventName", ""))
-print("mentions_found: %s" % ("yes" if "3.9" in ctx else "no"))
-print("mentions_floor: %s" % ("yes" if floor_str and floor_str in ctx else "no"))
 print("mentions_fix: %s" % ("yes" if "DEVBREW_PYTHON" in ctx or "install" in ctx else "no"))
 ')"
 assert_eq "$(field one_doc "$guide_report")" "yes" "A8/AC7: SessionStart stdout 이 JSON 문서 «하나» 다"
 assert_eq "$(field has_system_message "$guide_report")" "yes" "A8/AC7: systemMessage 가 있다 (사람)"
 assert_eq "$(field has_additional_context "$guide_report")" "yes" "A8/AC7: additionalContext 가 있다 (모델)"
 assert_eq "$(field event_name "$guide_report")" "SessionStart" "A8/AC7: hookEventName 이 SessionStart 다"
-assert_eq "$(field mentions_found "$guide_report")" "yes" "A8/AC7: (a) 발견된 최고 버전을 싣는다"
-assert_eq "$(field mentions_floor "$guide_report")" "yes" "A8/AC7: (b) 요구 바닥을 싣는다"
-assert_eq "$(field mentions_fix "$guide_report")" "yes" "A8/AC7: (c) 고치는 법을 싣는다"
+assert_eq "$(field mentions_fix "$guide_report")" "yes" "A8/AC7: 고치는 법을 싣는다"
 for ev in SessionEnd PostToolUse; do
-  out="$(run_resolver "$PATH_SUB" /bin/sh "$R" --event "$ev" --plugin qg --hook h "$TARGET")"
+  out="$(run_resolver "$PATH_NONE" /bin/sh "$R" --event "$ev" --plugin qg --hook h "$TARGET")"
   assert_eq "$out" "" "A8/AC7: $ev 는 해석에 실패해도 stdout 이 비어 있다 (중복 주입 방지)"
 done
 
-# A9 (AC8) $DEVBREW_PYTHON — 만족하면 이기고, 불만족이면 stdout 무기록 + 환경으로 사유
-out="$(run_resolver "$PATH_SUB" "DEVBREW_PYTHON=$TMP/floor/python3.99" /bin/sh "$R" \
+# A9 (AC8) $DEVBREW_PYTHON — 답하면 판과 상관없이 이기고, 실행할 수 없으면 stdout 무기록 + 환경으로 사유.
+#     PATH 에는 답하는 python3 가 있다 — 1단계가 빠지면 그것이 돌아 마커가 바뀐다.
+out="$(run_resolver "$PATH_PLAIN" "DEVBREW_PYTHON=$TMP/sub/python3.9" /bin/sh "$R" \
         --event SessionEnd --plugin qg --hook h "$TARGET")"
-assert_contains "$out" "TARGET-RAN" "A9/AC8: 바닥을 만족하는 \$DEVBREW_PYTHON 이 이긴다"
+assert_contains "$out" "EXECED-SUBFLOOR" "A9/AC8: 3.9 를 답하는 \$DEVBREW_PYTHON 이 이긴다"
 REPORT_ENV="$TMP/report_env.sh"
 cat > "$REPORT_ENV" <<'R'
 #!/bin/sh
@@ -268,9 +222,13 @@ cat > "$REPORT_ENV" <<'R'
 echo "ignored=${DEVBREW_PYTHON_IGNORED-}"
 R
 chmod +x "$REPORT_ENV"
-out="$(run_resolver "$PATH_FLOOR" "DEVBREW_PYTHON=$TMP/sub/python3.9" /bin/sh "$R" \
+# 실행 파일이지만 Python 이 아니다 — 판을 물으면 엉뚱한 답을 낸다.
+NOTPY="$TMP/not-python"
+printf '#!/bin/sh\necho hello\n' > "$NOTPY"; chmod +x "$NOTPY"
+out="$(run_resolver "$PATH_FLOOR" "DEVBREW_PYTHON=$NOTPY" /bin/sh "$R" \
         --event SessionEnd --plugin qg --hook h "$REPORT_ENV")"
-assert_grep "$out" '^ignored=.+python3\.9' "A9/AC8: 불만족 \$DEVBREW_PYTHON 사유가 자식 «환경» 으로 간다"
+assert_contains "$out" "ignored=$NOTPY" "A9/AC8: 무시한 \$DEVBREW_PYTHON 경로가 자식 «환경» 으로 간다 (훅은 PATH 의 python3.99 로 돈다)"
+assert_contains "$out" "실행할 수 없거나" "A9/AC8: 그 환경 값이 무시한 사유를 담는다"
 assert_not_grep "$out" '^\{' "A9/AC8: 그 통지를 stdout JSON 으로 찍지 않는다 (문서가 둘이 되면 C7 위반)"
 
 # A10 (AC6) stdin 불가침
@@ -283,21 +241,21 @@ assert_contains "$out" "PAYLOAD-INTACT" "A10/AC6: payload 가 훅에 그대로 �
 #     CPython 이 안 읽으니 통과한다). C6 은 절대 제약이므로 「오늘의 인터프리터는 안 그런다」에
 #     기대지 않고 **탐욕스러운 후보** 로 직접 잰다. 처방은 해석기의 `probe` 에 붙은 `</dev/null`.
 GREEDY="$TMP/greedy-py"
-cat > "$GREEDY" <<FAKE
+cat > "$GREEDY" <<'FAKE'
 #!/bin/sh
-# \`-c\` 동안 stdin 을 한 줄 삼킨다. 바닥은 만족한다고 답하므로 해석기는 이것으로 exec 하고,
-# 그때 \$TARGET 이 받는 stdin 이 온전한지가 곧 probe 의 stdin 격리 여부다.
-if [ "\$1" = "-c" ]; then
+# `-c` 동안 stdin 을 한 줄 삼킨다. 판을 답하므로 해석기는 이것으로 exec 하고,
+# 그때 $TARGET 이 받는 stdin 이 온전한지가 곧 probe 의 stdin 격리 여부다.
+if [ "$1" = "-c" ]; then
   read -r _swallow
-  echo "$FLOOR_MAJOR_VAL $FLOOR_MINOR_VAL"
+  echo "3 99"
   exit 0
 fi
-exec "\$@"
+exec "$@"
 FAKE
 chmod +x "$GREEDY"
 out="$(run_resolver "$PATH_SUB" "DEVBREW_PYTHON=$GREEDY" /bin/sh "$R" \
         --event SessionEnd --plugin qg --hook h "$TARGET")"
-assert_contains "$out" "TARGET-RAN" "A18/C6: stdin 을 삼키는 \$DEVBREW_PYTHON 도 바닥을 만족하면 exec 된다 (양성 대조)"
+assert_contains "$out" "TARGET-RAN" "A18/C6: stdin 을 삼키는 \$DEVBREW_PYTHON 도 답하면 exec 된다 (양성 대조)"
 assert_contains "$out" "PAYLOAD-INTACT" "A18/C6: probe 의 자식이 훅의 payload 를 삼키지 못한다 (probe 의 stdin 은 /dev/null)"
 
 # A14 (AC7·AC8·C7) 안내 JSON 은 $DEVBREW_PYTHON 이 «무엇이든» 유효한 문서 하나다.
@@ -305,18 +263,17 @@ assert_contains "$out" "PAYLOAD-INTACT" "A18/C6: probe 의 자식이 훅의 payl
 #     훅의 stdout 이 JSON 이 아니게 된다〔실측: Expecting ',' delimiter〕. 그리고 이 조합
 #     (DEVBREW_PYTHON 설정 + SessionStart)은 **한 번도 파싱된 적이 없었다** — A8 은
 #     DEVBREW_PYTHON 을 안 쓰고, A9 는 SessionEnd 라 안내 블록에 닿지 않는다.
-BADPY="$TMP/ba\"d-py"
-cp "$TMP/sub/python3.9" "$BADPY"; chmod +x "$BADPY"
-out="$(run_resolver "$PATH_SUB" "DEVBREW_PYTHON=$BADPY" /bin/sh "$R" \
+# 경로에 따옴표와 백슬래시가 들어 있고, 실행 비트가 없다(실행할 수 없다). PATH 엔 답하는 Python 이
+# 없어 해석기가 안내 블록까지 간다.
+BADPY="$TMP/ba\"d\\py"
+printf '#!/bin/sh\necho "3 99"\n' > "$BADPY"
+out="$(run_resolver "$PATH_NONE" "DEVBREW_PYTHON=$BADPY" /bin/sh "$R" \
         --event SessionStart --plugin qg --hook h "$TARGET")"
 # **「DEVBREW_PYTHON 이라는 글자가 있나」로 재지 않는다.** 안내의 «고치는 법» 문장이
-# (해석기 :195 부근, 「이미 있다면 $DEVBREW_PYTHON 에 그 경로를 지정하라」) 그 글자를 **항상**
-# 담으므로, 무시 사실을 싣는 `_extra` 줄을 통째로 지워도 그 검사는 yes 로 남는다〔최종 리뷰
-# 실측〕 — AC8 이 요구하는 「지우면 RED」가 성립하지 않는다. 대신 해석기가 «조립하는» 사유
-# 문장 자체를 재도출해 대조한다: `_extra` 의 형태는 `무시했다: Python <maj>.<min> < <바닥>.`
-# 이고, 이 fixture 는 sub/python3.9 의 사본이라 앞 절반이 3.9, 뒤 절반이 출하 바닥이다.
-# 바닥은 리터럴로 핀하지 않는다(재도출) — 그리고 보간이 비면 대조가 헛도므로 증인을 함께 낸다.
-IGNORE_SENTENCE="무시했다: Python 3.9 < ${FLOOR_MAJOR_VAL}.${FLOOR_MINOR_VAL}."
+# (「이미 있다면 $DEVBREW_PYTHON 에 그 경로를 지정하라」) 그 글자를 **항상** 담으므로, 무시
+# 사실을 싣는 `_extra` 줄을 통째로 지워도 그 검사는 yes 로 남는다〔최종 리뷰 실측〕 — AC8 이
+# 요구하는 「지우면 RED」가 성립하지 않는다. 대신 해석기가 «조립하는» 사유 문장 자체를 대조한다.
+IGNORE_SENTENCE="무시했다: 실행 불가."
 bad_report="$(printf '%s' "$out" | IGNORE_SENTENCE="$IGNORE_SENTENCE" python3 -c '
 import json, os, sys
 # 한국어 마커를 대조하므로 locale 에 맡기지 않고 UTF-8 로 명시 디코드한다.
@@ -340,17 +297,18 @@ note "── 축 I: 비-절대 PATH 항목 (설계 2026-09-23 AC1~AC4 · AC8) �
 # (빈 항목 · `.` · 상대 경로 · 빈 PATH)을 쓰지 않는다는 것을 **실행으로** 잰다. 훅의 cwd 는
 # 사용자가 연 리포라, 그런 항목을 쓰는 것은 곧 「리포 안의 파일을 실행한다」다.
 #
-# 카나리 = 실행되는 순간 자기 마커를 남기고 바닥을 만족한다고 답하는 가짜 인터프리터. 마커는
+# 카나리 = 실행되는 순간 자기 마커를 남기고 판을 답하는 가짜 인터프리터. 마커는
 # 셸 내장 리다이렉션으로 남긴다 — 좁힌 PATH 에 `touch` 가 없다. cwd 는 셋으로 가른다:
 # c1 은 점 있는 카나리만(3단계만 겨눈다), c2 는 점 없는 카나리만(2단계만 겨눈다), c4 는 둘 다.
 # 한 cwd 에 섞으면 한 변이가 두 탐색을 함께 RED 로 만들어 어느 쪽이 새는지 가를 수 없다.
 I_MARK="$TMP/i-canary.ran"
-mk_canary() {   # mk_canary <경로> — 실행되면 $I_MARK 를 남기고, -c 에는 출하 바닥을 답한다
-  printf '#!/bin/sh\n: > "%s"\n[ "$1" = "-c" ] && { echo "%s %s"; exit 0; }\nexec "$@"\n' \
-    "$I_MARK" "$FLOOR_MAJOR_VAL" "$FLOOR_MINOR_VAL" > "$1"
+mk_canary() {   # mk_canary <경로> — 실행되면 $I_MARK 를 남기고, -c 에는 판을 답한다
+  printf '#!/bin/sh\n: > "%s"\n[ "$1" = "-c" ] && { echo "3 99"; exit 0; }\nexec "$@"\n' \
+    "$I_MARK" > "$1"
   chmod +x "$1"
 }
-mkdir -p "$TMP/c1/rel" "$TMP/c2/rel" "$TMP/c4" "$TMP/a8b"
+mkdir -p "$TMP/c1/rel" "$TMP/c2/rel" "$TMP/c4" "$TMP/a8b" "$TMP/mute"
+printf '#!/bin/sh\nexit 1\n' > "$TMP/mute/python3"; chmod +x "$TMP/mute/python3"   # 묻는 말에 답하지 않는다 (AC8)
 mk_canary "$TMP/c1/python3.99"
 mk_canary "$TMP/c1/rel/python3.99"
 mk_canary "$TMP/c2/python3"
@@ -403,23 +361,23 @@ done
 out="$(run_in "$TMP/c4" ":$TMP/plainfloor")"
 if [ -f "$I_MARK" ]; then no "I/AC4: 앞 빈 항목이 cwd 카나리를 집었다"
 else ok "I/AC4: cwd 카나리(python3 · python3.99)가 돌지 않는다"; fi
-assert_contains "$out" "TARGET-RAN" "I/AC4: 절대 디렉토리의 바닥 만족 python3 로 대상이 돈다"
+assert_contains "$out" "TARGET-RAN" "I/AC4: 절대 디렉토리의 답하는 python3 로 대상이 돈다"
 assert_contains "$out" "PAYLOAD-INTACT" "I/AC4: payload 가 온전하다"
 
-# AC8 — 2단계는 첫 `python3` 만 본다(설계 D3). plain/python3 는 바닥 미만, a8b/python3 는 바닥 만족
-# 카나리이고, 어디에도 `python3.*` 가 없어 3단계는 빈손이다. 셸 탐색도 첫 매치에서 멈추므로 2단계를
-# 셸 탐색으로 되돌려도 GREEN 이고, 「다음 python3 를 찾는」 변이에서만 RED 다.
-out="$(run_in "$TMP" "$TMP/plain:$TMP/a8b")"
-if [ -f "$I_MARK" ]; then no "I/AC8: 첫 python3 가 바닥 미만인데 다음 python3 로 넘어갔다"
-else ok "I/AC8: 첫 python3 가 바닥 미만이면 다음 python3 를 찾지 않는다"; fi
+# AC8 — 2단계는 첫 `python3` 만 본다(설계 D3). mute/python3 는 답하지 않고(exit 1), a8b/python3 는
+# 답하는 카나리이고, 어디에도 `python3.*` 가 없어 3단계는 빈손이다. 셸 탐색도 첫 매치에서 멈추므로
+# 2단계를 셸 탐색으로 되돌려도 GREEN 이고, 「다음 python3 를 찾는」 변이에서만 RED 다.
+out="$(run_in "$TMP" "$TMP/mute:$TMP/a8b")"
+if [ -f "$I_MARK" ]; then no "I/AC8: 첫 python3 가 답하지 않는데 다음 python3 로 넘어갔다"
+else ok "I/AC8: 첫 python3 가 답하지 않으면 다음 python3 를 찾지 않고 python3.* 로 간다"; fi
 assert_not_contains "$out" "TARGET-RAN" "I/AC8: 대상이 돌지 않는다"
 
 # 설계 Goal 2 의 경계 — 셸 탐색과 같은 것을 고르는가. `first_python3` 는 셸 탐색을 흉내 내므로,
 # 흉내가 어긋나기 쉬운 자리를 셸 탐색의 답과 대조한다(Review Focus). 대상이 돌면 절대 디렉토리
-# `$TMP/plainfloor` 의 python3 가 골라진 것이다 — 다른 후보는 전부 바닥 미만이거나 실행 불가다.
+# `$TMP/plainfloor` 의 python3 가 골라진 것이다 — 다른 후보는 디렉토리이거나 실행 불가다.
 mkdir -p "$TMP/lnk" "$TMP/dirpy/python3" "$TMP/noexec"
 ln -s "$TMP/plainfloor/python3" "$TMP/lnk/python3"
-printf '#!/bin/sh\necho "%s %s"\n' "$FLOOR_MAJOR_VAL" "$FLOOR_MINOR_VAL" > "$TMP/noexec/python3"   # 실행 비트 없음
+printf '#!/bin/sh\necho "3 99"\n' > "$TMP/noexec/python3"   # 실행 비트 없음
 out="$(run_in "$TMP" "$TMP/lnk:/bin")"
 assert_contains "$out" "TARGET-RAN" "I/RF1: 심볼릭 링크인 python3(홈브루 모양)를 고른다"
 out="$(run_in "$TMP" "$TMP/dirpy:$TMP/plainfloor")"
@@ -507,7 +465,7 @@ note "── 축 C: 배선 — hooks.json 1 자리 (AC1) ───────�
 cmds_of() {   # hooks.json 하나에서 «(이벤트 키, command)» 쌍을 전부. 한 줄 = `<이벤트> <command>`.
   # **이벤트 키를 버리지 않는다.** 버리면 `--event` 값이 자기를 담은 이벤트 키와 같은지를
   # 아무도 안 본다: 갈라지면 `PostToolUse`
-  # 자리에 `--event SessionStart` 가 박히면 바닥 미만 머신에서 **Bash 호출마다** 안내가 모델
+  # 자리에 `--event SessionStart` 가 박히면 Python 을 못 찾는 머신에서 **Bash 호출마다** 안내가 모델
   # 컨텍스트로 재주입된다 — 설계가 이름 붙여 기각한 실패다(R14·D26).
   # 이벤트 이름에는 공백이 없으므로 「첫 공백까지가 키, 나머지가 command」로 되쪼갤 수 있다.
   python3 - "$1" <<'PY'
@@ -574,7 +532,7 @@ for hj in $HOOKS_JSONS; do   # 축 B 머리에서 git ls-files 로 도출했다
       *.py) ok "C/AC1: 마지막 토큰이 훅 .py 다 ($last)" ;;
       *)    no "C/AC1: 마지막 토큰이 훅 .py 가 아니다 ($last) — test_command_contract.py 가 깨진다" ;;
     esac
-    # --event / --plugin / --hook 셋이 다 있다(해석기는 --plugin · --hook 을 받되 쓰지 않고 --event 는 바닥 미만 안내에만 쓴다 — 훅 등록 파일과의 호환)
+    # --event / --plugin / --hook 셋이 다 있다(해석기는 --plugin · --hook 을 받되 쓰지 않고 --event 는 Python 을 못 찾았다는 안내에만 쓴다 — 훅 등록 파일과의 호환)
     for flag in --event --plugin --hook; do
       case "$cmd" in *"$flag "*) ;; *) no "C/AC1: $hj 의 자리에 $flag 가 없다" ;; esac
     done
@@ -591,7 +549,7 @@ assert_eq "$n_bare" "0" "C/AC1: bare python3 로 시작하는 자리가 0 이다
 
 # AC9 (설계 2026-09-23) — 위는 command 의 «모양» 이다. 실제로 cwd 의 `sh` 를 안 집는지는 실행으로
 # 잰다: 훅처럼 `/bin/sh -c "<command>"` 로, cwd 에 카나리 `sh` 를 두고 PATH 앞에 빈 항목을 둔다.
-# PATH 에는 바닥 미만 인터프리터만 있어 해석기에 닿아도 exec 하지 않고 끝나 훅 파이썬은 돌지 않는다.
+# PATH 에는 답하는 Python 이 없어 해석기에 닿아도 exec 하지 않고 끝나 훅 파이썬은 돌지 않는다.
 # 양의 짝: 같은 command 의 앞 `/bin/sh ` 를 bare `sh ` 로 바꾸면 카나리가 돌아야 한다 — 이것이
 # 없으면 「카나리 없음」은 카나리가 고장 나도 통과한다.
 SH_CWD="$TMP/shcwd"; SH_MARK="$TMP/sh-canary.ran"
@@ -599,7 +557,7 @@ mkdir -p "$SH_CWD"
 printf '#!/bin/sh\n: > "%s"\n' "$SH_MARK" > "$SH_CWD/sh"; chmod +x "$SH_CWD/sh"
 run_hook_cmd() {   # run_hook_cmd <플러그인 디렉토리> <command>
   rm -f "$SH_MARK"
-  (cd "$SH_CWD" && env PATH=":$TMP/sub:/bin" CLAUDE_PLUGIN_ROOT="$ROOT/$1" \
+  (cd "$SH_CWD" && env PATH=":$TMP/none:/bin" CLAUDE_PLUGIN_ROOT="$ROOT/$1" \
      /bin/sh -c "$2" </dev/null >/dev/null 2>&1)
 }
 n_shexec=0
@@ -624,45 +582,27 @@ done
 assert_eq "$n_shexec" "1" "C/AC9: 실행으로 잰 command 자리가 1건이다"
 
 note "── 축 C2: PATH 격리 시뮬레이션 (AC12 · L3) ───────────────────────────"
-# **먼저 이 PATH 의 python3 가 정말 바닥 미만인지 확인한다.** Apple 이 그것을 올리면
-# 이 시뮬레이션은 «조용히 아무것도 재지 않게» 된다 — 그때는 통과가 아니라 RED 로 알린다.
-# FLOOR_*_VAL 은 파일 머리에서 도출됐다(증인 포함).
-iso_ver="$(PATH=/usr/bin:/bin python3 -c 'import sys;print("%d %d"%sys.version_info[:2])' 2>/dev/null || true)"
-iso_ma="${iso_ver%% *}"; iso_mi="${iso_ver##* }"
-iso_ok=0
-if [ -z "$iso_ver" ]; then
-  ok "C2/AC12: PATH=/usr/bin:/bin 에 python3 가 없다 — 해석 실패 경로를 그대로 잰다"; iso_ok=1
-elif [ -z "${FLOOR_MAJOR_VAL:-}" ] || [ -z "${FLOOR_MINOR_VAL:-}" ]; then
-  no "C2/AC12: 출하 바닥을 못 읽어 격리 PATH 의 유효성을 판정할 수 없다"
-elif [ "$iso_ma" -gt "$FLOOR_MAJOR_VAL" ] || { [ "$iso_ma" -eq "$FLOOR_MAJOR_VAL" ] && [ "$iso_mi" -ge "$FLOOR_MINOR_VAL" ]; }; then
-  no "C2/AC12: **이 시뮬레이션이 아무것도 재지 않는다** — PATH=/usr/bin:/bin 의 python3 가 ${iso_ma}.${iso_mi} 로 이미 바닥 이상이다. 격리 PATH 를 다시 골라라 (L3)"
-else
-  ok "C2/AC12: PATH=/usr/bin:/bin 의 python3 = ${iso_ma}.${iso_mi} < 바닥 (시뮬레이션이 유효하다)"; iso_ok=1
-fi
+# 답하는 Python 이 없는 PATH 에서 실제 훅을 그대로 쓴다 — AC12 가 말하는 것이 그것이다.
+# 해석에 실패하면 해석기가 exec 하지 않으므로 훅 파이썬은 한 줄도 돌지 않는다.
+for spec in "PostToolUse:project-init:post-tool-use:plugins/project-init/hooks/post-tool-use.py"; do
+  ev="${spec%%:*}"; r1="${spec#*:}"; pl="${r1%%:*}"; r2="${r1#*:}"; hk="${r2%%:*}"; tgt="${r2#*:}"
+  out="$(printf '{"session_id":"00000000-0000-0000-0000-0000000000c2","cwd":"%s","tool_name":"Bash","tool_input":{"command":"true"}}' "$TMP" \
+         | env PATH="$PATH_NONE" /bin/sh "$R" \
+           --event "$ev" --plugin "$pl" --hook "$hk" "$ROOT/$tgt" 2>/dev/null)"; rc=$?
+  assert_eq "$rc" "0" "C2/AC12: $pl/$hk 가 rc 0 이다 (fail-open, 막지 않는다)"
+  assert_eq "$out" "" "C2/AC12: $ev($pl) 는 stdout 이 비어 있다"
+done
 
-if [ "$iso_ok" -eq 1 ]; then
-  # 실제 훅을 그대로 쓴다 — AC12 가 말하는 것이 그것이다. 해석에 실패하면 해석기가
-  # exec 하지 않으므로 훅 파이썬은 한 줄도 돌지 않는다.
-  for spec in "PostToolUse:project-init:post-tool-use:plugins/project-init/hooks/post-tool-use.py"; do
-    ev="${spec%%:*}"; r1="${spec#*:}"; pl="${r1%%:*}"; r2="${r1#*:}"; hk="${r2%%:*}"; tgt="${r2#*:}"
-    out="$(printf '{"session_id":"00000000-0000-0000-0000-0000000000c2","cwd":"%s","tool_name":"Bash","tool_input":{"command":"true"}}' "$TMP" \
-           | env PATH=/usr/bin:/bin /bin/sh "$R" \
-             --event "$ev" --plugin "$pl" --hook "$hk" "$ROOT/$tgt" 2>/dev/null)"; rc=$?
-    assert_eq "$rc" "0" "C2/AC12: $pl/$hk 가 rc 0 이다 (fail-open, 막지 않는다)"
-    assert_eq "$out" "" "C2/AC12: $ev($pl) 는 stdout 이 비어 있다"
-  done
-
-  # 「본래 동작은 수행되지 않는다」 — 위 둘은 실패 경로에서 부작용이 없어 관측할 것이
-  # 없으므로, **메커니즘** 을 카나리아로 직접 잰다: exec 이 없으면 대상 코드가 한 줄도 안 돈다.
-  CANARY="$TMP/canary.sh"; CANARY_MARK="$TMP/canary.ran"
-  printf '#!/bin/sh\ntouch "%s"\n' "$CANARY_MARK" > "$CANARY"; chmod +x "$CANARY"
-  rm -f "$CANARY_MARK"
-  printf '{}' | env PATH=/usr/bin:/bin /bin/sh "$R" \
-    --event PostToolUse --plugin project-init --hook post-tool-use "$CANARY" >/dev/null 2>&1
-  [ -f "$CANARY_MARK" ] \
-    && no "C2/AC12: 해석에 실패했는데 대상이 실행됐다 — exec 하지 않는다는 계약이 깨졌다" \
-    || ok "C2/AC12: 해석 실패 시 대상이 한 줄도 돌지 않는다 (본래 동작 미수행)"
-fi
+# 「본래 동작은 수행되지 않는다」 — 위 둘은 실패 경로에서 부작용이 없어 관측할 것이
+# 없으므로, **메커니즘** 을 카나리아로 직접 잰다: exec 이 없으면 대상 코드가 한 줄도 안 돈다.
+CANARY="$TMP/canary.sh"; CANARY_MARK="$TMP/canary.ran"
+printf '#!/bin/sh\ntouch "%s"\n' "$CANARY_MARK" > "$CANARY"; chmod +x "$CANARY"
+rm -f "$CANARY_MARK"
+printf '{}' | env PATH="$PATH_NONE" /bin/sh "$R" \
+  --event PostToolUse --plugin project-init --hook post-tool-use "$CANARY" >/dev/null 2>&1
+[ -f "$CANARY_MARK" ] \
+  && no "C2/AC12: 해석에 실패했는데 대상이 실행됐다 — exec 하지 않는다는 계약이 깨졌다" \
+  || ok "C2/AC12: 해석 실패 시 대상이 한 줄도 돌지 않는다 (본래 동작 미수행)"
 
 note "── 축 E: 훅 자식 (AC10) ──────────────────────────────────────────────"
 
@@ -707,26 +647,19 @@ assert_eq "$(spawn_hits "$TMP/e10" | grep -c .)" "2" \
   "E/AC10: 양의 짝 — 검사기가 심은 \"python3\" · 'python3' 두 줄을 잡는다 (위는 음의 락)"
 
 
-note "── 축 D: 두 바닥의 분리 (AC9) ────────────────────────────────────────"
+note "── 축 D: 개발 환경의 두 자리가 같다 (AC9) ────────────────────────────"
 # **두 자리를 각각 읽는다.** 한 자리에서 읽어 다른 자리에 쓰면, 갈라지는 날 조용히
-# 거짓이 된다(설계 §4). 그리고 도출값이 비어 있으면 아래 비교가 전부 헛돈다 —
-# 보간 실패를 먼저 증인으로 잡는다.
+# 거짓이 된다. 그리고 도출값이 비어 있으면 아래 비교가 헛돈다 — 보간 실패를 먼저 증인으로 잡는다.
 DEV_MINOR="$(sed -n 's/^requires-python = ">=3\.\([0-9][0-9]*\)"$/\1/p' pyproject.toml 2>/dev/null | head -1)"
 PV_MINOR="$(sed -n 's/^3\.\([0-9][0-9]*\)$/\1/p' .python-version 2>/dev/null | head -1)"
 case "${DEV_MINOR:-x}" in *[!0-9]*|'') no "D/AC9: pyproject.toml 에서 개발 바닥을 못 읽었다" ;;
   *) ok "D/AC9: 개발 바닥 3.${DEV_MINOR} 를 pyproject.toml 에서 도출했다 (증인)" ;; esac
 case "${PV_MINOR:-x}" in *[!0-9]*|'') no "D/AC9: .python-version 을 못 읽었다" ;;
   *) ok "D/AC9: .python-version = 3.${PV_MINOR} (증인)" ;; esac
-assert_eq "$FLOOR_MAJOR_VAL" "3" "D/AC9: 출하 바닥의 major 가 3 이다 (아래 minor-only 비교의 전제)"
 if [ -n "${PV_MINOR:-}" ] && [ -n "${DEV_MINOR:-}" ]; then
   assert_eq "$PV_MINOR" "$DEV_MINOR" "D/AC9: .python-version 이 개발 바닥과 같은 minor 를 가리킨다"
 else
-  no "D/AC9: .python-version 또는 pyproject.toml 의 도출이 비어 있어 두 바닥을 비교할 수 없다"
-fi
-if [ -n "${DEV_MINOR:-}" ] && [ -n "${FLOOR_MINOR_VAL:-}" ] && [ "$DEV_MINOR" -ge "$FLOOR_MINOR_VAL" ]; then
-  ok "D/AC9: 개발 바닥 3.$DEV_MINOR >= 출하 바닥 ${FLOOR_MAJOR_VAL}.${FLOOR_MINOR_VAL}"
-else
-  no "D/AC9: 개발 바닥이 출하 바닥보다 낮다 — uv 가 출하 바닥을 못 재게 된다"
+  no "D/AC9: .python-version 또는 pyproject.toml 의 도출이 비어 있어 두 자리를 비교할 수 없다"
 fi
 
 note "── 축 H: uv.lock 핀 (AC16) ───────────────────────────────────────────"
@@ -742,19 +675,7 @@ fi
 assert_file_grep pyproject.toml '^package = false$' \
   "H: [tool.uv] package = false — devbrew 는 빌드되는 패키지가 아니다"
 
-note "── 축 F: 도출 규칙이 산출물에 적혀 있다 (AC13) ───────────────────────"
-RULE='개발 당시 훅이 실제로 쓴 해석기 판'
-# spec-distill 은 6.0.0 에서 훅과 해석기를 지워 이 목록에서 빠졌다(아래 축 G 의 음의 짝).
-for f in "$RESOLVER" README.md \
-         plugins/project-init/README.md; do
-  assert_file_grep "$f" "$RULE" "F/AC13: $f 가 도출 규칙을 담는다"
-  # 버전 숫자는 **재도출**해서 본다 — 리터럴로 핀하면 바닥이 움직일 때 stale-red 가 된다.
-  assert_file_grep "$f" "${FLOOR_MAJOR_VAL}\.${FLOOR_MINOR_VAL}" \
-    "F/AC13: $f 가 현재 바닥 ${FLOOR_MAJOR_VAL}.${FLOOR_MINOR_VAL} 를 말한다"
-  assert_file_grep "$f" "EOL" "F/AC13: $f 가 다음 재검토 시점(EOL)을 말한다"
-done
-
-note "── 축 J: 훅 바닥 = 의존 목록의 python-hook 행 (AC19) ─────────────────"
+note "── 축 J: python-hook 행은 훅이 있는 플러그인에만 (AC19) ─────────────"
 # python-hook 행은 훅이 해석기를 부르는 플러그인(hooks.json 에서 센다)의 의존 목록에만 있다 — 양 · 음 짝.
 hook_plugins=""; row_plugins=""
 for d in plugins/*/; do
@@ -771,24 +692,5 @@ done
 [ -n "$hook_plugins" ] && ok "J: 해석기를 부르는 훅이 있는 플러그인을 도출했다 ($hook_plugins )" \
   || no "J: 해석기를 부르는 훅이 있는 플러그인을 하나도 못 찾았다 — 대조가 공허하다"
 assert_eq "$row_plugins" "$hook_plugins" "J: python-hook 행은 해석기를 부르는 훅이 있는 플러그인에만 있다"
-
-note "── 축 G: prerequisite (AC14) ─────────────────────────────────────────"
-# `assert_file_grep`/`assert_file_absent` 는 grep -qE 를 쓴다 — ERE 에서 `+` 는 quantifier,
-# `.` 는 any-char 다. 리터럴로 읽히려면 이스케이프해야 한다: 이스케이프 없이 두면
-# "Python 3.12"(plus 없음)·"Python 3x122"(문자 바뀜) 까지 매치해 음의 짝이 실제보다
-# 넓게 금지하게 된다(측정: 둘 다 '3.12+' 없이도 매치) — 그러면 이 축의 핵심 주장인
-# 음의 짝이 약해진다. 정규식엔 이스케이프한 것을, 사람이 읽는 메시지엔 원문을 쓴다.
-PREREQ_RE="Python ${FLOOR_MAJOR_VAL}\.${FLOOR_MINOR_VAL}\+"
-PREREQ_TXT="Python ${FLOOR_MAJOR_VAL}.${FLOOR_MINOR_VAL}+"
-for p in project-init; do
-  assert_file_grep "plugins/$p/README.md" "$PREREQ_RE" "G/AC14: $p README 에 '$PREREQ_TXT' prerequisite 가 있다"
-done
-# 음의 짝 — 훅이 없는 플러그인에는 **쓰지 않는다**. 그 바닥을 집행하는 주체가 없다(D27 — R8 이
-# 기각한 「집행 없는 선언」이 그대로 돌아온다). quality-gates 는 v10.0.0 에서, spec-distill 은
-# 6.0.0 에서 훅을 모두 지웠다(spec-distill 은 훅 전용 해석기 사본도 함께).
-for p in quality-gates spec-distill; do
-  assert_file_absent "plugins/$p/README.md" "$PREREQ_RE" \
-    "G/AC14: $p README 에는 그 prerequisite 를 쓰지 않는다 (집행 주체가 없다)"
-done
 
 finish
