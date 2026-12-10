@@ -639,6 +639,31 @@ class Resources(Repo):
         self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 1)
         self.assertTrue(inner.exists())
 
+    def test_cleanup_check_dirty_nested_worktree_is_held(self):
+        outer = self._owned_wt("wt-m4", "feature/m4")
+        inner = self._nested(outer, "agent-m4")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 0)
+        (inner / "stray.txt").write_text("x", encoding="utf-8")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 1)
+        self.assertTrue(inner.exists() and outer.exists())
+
+    def test_cleanup_check_shared_unreachable_head_is_held(self):
+        outer = self._owned_wt("wt-m5", "feature/m5")
+        sh(outer, "switch", "-q", "--detach")
+        sh(outer, "commit", "-q", "--allow-empty", "-m", "orphan")
+        head = sh(outer, "rev-parse", "HEAD").strip()
+        inner = outer / ".claude" / "worktrees" / "n-m5"
+        sh(self.w, "worktree", "add", "-q", "--detach", str(inner), head)
+        self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 1)
+        self.assertTrue(outer.exists() and inner.exists())
+
+    def test_cleanup_check_live_locked_nested_worktree_is_held(self):
+        outer = self._owned_wt("wt-m6", "feature/m6")
+        inner = self._nested(outer, "agent-m6")
+        sh(self.w, "worktree", "lock", "--reason",
+           "claude agent agent-x (pid %d start Thu Dec  3 10:33:06 2026)" % os.getpid(), str(inner))
+        self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 1)
+
     def test_cleanup_nested_blocks_outer(self):
         outer = self._owned_wt("wt-out", "feature/out")
         inner = outer / ".claude" / "worktrees" / "qg-base-x"

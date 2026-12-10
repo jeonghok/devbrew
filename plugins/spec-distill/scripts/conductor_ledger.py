@@ -1045,6 +1045,30 @@ def _is_nested_folder_line(rp: Path, line: str, inner: set) -> bool:
     return line.startswith("바뀐 파일: ") and str((rp / line[len("바뀐 파일: "):].rstrip("/")).resolve()) in inner
 
 
+def _plan_and_held(root, path: Path, unlock: bool):
+    """path(사용자 worktree)와 그 아래 중첩 worktree 를 지울 계획(안쪽부터)과 남은 것 줄을 낸다 — 아무것도 지우지 않는다.
+    cleanup 과 cleanup-check 가 같은 확인을 쓴다. unlock 은 대상 worktree 자신의 잠금에만 듣는다."""
+    rp = path.resolve()
+    items = worktrees(root)[1:]
+    nested = [w for w in items if rp in Path(w["path"]).parents and Path(w["path"]).is_dir()]
+    nested.sort(key=lambda w: len(Path(w["path"]).parts), reverse=True)
+    inner = {w["path"] for w in nested}
+    plan = nested + [w for w in items if w["path"] == str(rp)]
+    planned = frozenset(Path(w["path"]).resolve() for w in plan)
+    held = []
+    for w in plan:
+        wp = Path(w["path"])
+        require_user_worktree(root, wp)
+        for l in dirty_lines(wp, planned):
+            if wp == rp and _is_nested_folder_line(rp, l, inner):
+                continue                          # 중첩 worktree 폴더 자체 — 따로 살핀다
+            held.append("%s: %s" % (wp, l) if wp != rp else l)
+        ok, why = may_unlock(w["locked"], pid_alive, unlock and wp == rp, own=(wp == rp))
+        if not ok:
+            held.append("%s: %s" % (wp, why))
+    return plan, held
+
+
 def c_cleanup_check(root, a) -> int:
     path = Path(a.path)
     if not path.is_dir():
@@ -1058,13 +1082,12 @@ def c_cleanup_check(root, a) -> int:
     except Fail as exc:
         print(exc)
         return exc.rc
-    inner = _nested_inner(root, path.resolve())
-    lines = [l for l in dirty_lines(path) if not _is_nested_folder_line(path.resolve(), l, inner)]
-    for l in lines:
+    _plan, held = _plan_and_held(root, path, True)
+    for l in held:
         print(l)
-    if not lines:
+    if not held:
         print("깨끗하다 — 지워도 된다: %s" % path)
-    return 1 if lines else 0
+    return 1 if held else 0
 
 
 def _remove_worktree(root, w: dict, done: list, force: bool = False) -> None:
@@ -1090,24 +1113,7 @@ def _remove_user_worktree(root, path: Path, unlock: bool, done: list) -> bool:
     if not path.is_dir():
         raise Fail(2, "폴더가 없다: %s" % path)
     require_user_worktree(root, path)
-    rp = path.resolve()
-    items = worktrees(root)[1:]
-    nested = [w for w in items if rp in Path(w["path"]).parents and Path(w["path"]).is_dir()]
-    nested.sort(key=lambda w: len(Path(w["path"]).parts), reverse=True)
-    inner = {w["path"] for w in nested}
-    plan = nested + [w for w in items if w["path"] == str(rp)]
-    planned = frozenset(Path(w["path"]).resolve() for w in plan)
-    held = []
-    for w in plan:
-        wp = Path(w["path"])
-        require_user_worktree(root, wp)
-        for l in dirty_lines(wp, planned):
-            if wp == rp and _is_nested_folder_line(rp, l, inner):
-                continue                          # 중첩 worktree 폴더 자체 — 아래에서 따로 살핀다
-            held.append("%s: %s" % (wp, l) if wp != rp else l)
-        ok, why = may_unlock(w["locked"], pid_alive, unlock and wp == rp, own=(wp == rp))
-        if not ok:
-            held.append("%s: %s" % (wp, why))
+    plan, held = _plan_and_held(root, path, unlock)
     if held:
         for l in held:
             print(l)
