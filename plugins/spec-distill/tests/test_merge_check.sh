@@ -880,4 +880,22 @@ assert_contains "$out" "무엇을 돌렸나: 탐지한 러너 shell" "fallback_i
 assert_not_contains "$out" "support" "fallback_ignores_support: support 를 러너로 돌리거나 이름으로 싣지 않는다"
 assert_eq "$(wc -l < "$T/fs.log" | tr -d ' ')" "2" "fallback_ignores_support: 그 폴더의 셸 단위가 두 사본에서 한 번씩 돌았다"
 
+
+# #392 — 테스트 명령 · 탐지 경로가 만드는 바이트코드 캐시는 사본별 임시 폴더(대조가 끝나면 지운다) 아래로 간다.
+#   사용자가 비어 있지 않은 값을 정했으면 덮지 않고, 빈 값은 정하지 않은 것으로 본다.
+pyc_probe() {   # pyc_probe <PYTHONPYCACHEPREFIX 처리: unset|empty|<값>> — run_command 가 테스트 명령에 준 값
+  ( mode="$1"
+    case "$mode" in unset) unset PYTHONPYCACHEPREFIX ;; empty) export PYTHONPYCACHEPREFIX= ;; *) export PYTHONPYCACHEPREFIX="$mode" ;; esac
+    python3 -I -c 'import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import merge_check as m
+rc, out = m.run_command("printf \"<%s>\" \"$PYTHONPYCACHEPREFIX\"", Path(sys.argv[2]), Path(sys.argv[2]) / "side-tmp")
+print(out.split("\n")[0])' "$ROOT/plugins/spec-distill/scripts" "$T" )
+}
+Tn="$(printf '%s' "$T" | sed 's#//*#/#g')"   # TMPDIR 끝 `/` 로 생긴 `//` 를 Python 경로처럼 하나로 본다
+assert_eq "$(pyc_probe unset)" "<$Tn/side-tmp/pycache>" "pycache: 테스트 명령의 캐시 자리는 사본 임시 폴더 아래다"
+assert_eq "$(pyc_probe empty)" "<$Tn/side-tmp/pycache>" "pycache: 빈 값은 정하지 않은 것으로 본다"
+assert_eq "$(pyc_probe /x/mine)" "</x/mine>" "pycache: 사용자가 정한 값은 그대로다"
+
 finish

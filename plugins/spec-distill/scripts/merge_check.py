@@ -352,10 +352,20 @@ def prune_outputs(mdir: Path, current: str = "", keep: int = OUTPUT_KEEP_RUNS) -
 
 # ── 테스트 명령 ──────────────────────────────────────────────────────────────
 
+def pycache_env(env: dict, tmp: Path) -> dict:
+    """바이트코드 캐시 자리를 사본 임시 폴더(대조가 끝나면 `drop_tmps` 가 지운다) 아래로 돌린 env 사본(#392).
+    시스템 Python 의 기본 캐시(macOS 는 ~/Library/Caches 아래 Apple 폴더)에 사본 경로를 본뜬 .pyc 가 쌓이지 않게 한다.
+    사용자가 비어 있지 않은 값을 정했으면 덮지 않는다 — 빈 값은 Python 도 정하지 않은 것으로 본다."""
+    out = dict(env)
+    if not out.get("PYTHONPYCACHEPREFIX"):
+        out["PYTHONPYCACHEPREFIX"] = str(tmp / "pycache")
+    return out
+
+
 def run_command(cmd: str, tree: Path, tmp: Path, only_failed=None):
     """(종료 코드, 출력). 호출한 쪽의 목록 변수는 빼고, only_failed(목록 파일)가 있을 때만 그 경로를 넣는다."""
     tmp.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, TMPDIR=str(tmp))
+    env = pycache_env(dict(os.environ, TMPDIR=str(tmp)), tmp)
     env.pop(ONLY_FAILED_ENV, None)
     if only_failed is not None:
         env[ONLY_FAILED_ENV] = str(only_failed)
@@ -443,6 +453,7 @@ def select(*args, stdin=None, tmp=None):
     env.pop(ONLY_FAILED_ENV, None)   # 호출한 쪽의 목록 변수는 탐지 경로의 러너에 건네지 않는다
     if tmp:
         env["TMPDIR"] = str(tmp)
+        env = pycache_env(env, Path(tmp))
     p = subprocess.run(["bash", str(SELECT), *args], input=stdin, capture_output=True, encoding="utf-8",
                        errors="replace", env=env)
     return p.returncode, p.stdout, p.stderr

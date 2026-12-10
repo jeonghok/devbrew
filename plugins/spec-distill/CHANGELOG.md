@@ -6,6 +6,11 @@
 - **작업 자리 약속** — 지휘자와 intent-sync 가 만드는 worktree 의 주인을 `workspace.py own` 으로 적는다. 대조 사본(`merge_check.py`)과 에픽 worktree 정리(`conductor_ledger.py cleanup`)는 worktree 를 만들거나 지울 때 그 주인 기록을 적거나 지운다. 레포 아래 worktree 를 한눈에 보려면 `workspace.py list` 를 쓴다(`references/workspace-convention.md`).
 - 원격 서버에서는 레포 자리를 그 서버의 `devbrew.workspaceRoot` 에서 가져온다. 서버에 레포가 없으면 지휘자가 한 번 묻고 clone 한다(`references/conductor-remote.md`).
 
+## [12.13.1] — 2026-12-10
+
+### Fixed
+- **스위트 대조의 바이트코드 캐시** — `merge_check.py` 가 테스트 명령과 탐지 경로의 `.pyc` 를 사본별 임시 폴더(대조가 끝나면 지운다) 아래로 보낸다. 공유 `run-test-selection.sh` 도 일회용 트리의 캐시와 venv 준비가 남기던 `cacert.pem` 을 그 트리와 함께 지운다(#392). 직접 정한 `PYTHONPYCACHEPREFIX` 는 그대로 둔다.
+
 ## [12.13.0] — 2026-12-10
 
 ### Added
