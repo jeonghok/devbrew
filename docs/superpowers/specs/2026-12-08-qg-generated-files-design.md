@@ -534,3 +534,39 @@ too-large<TAB><경로><TAB><바이트>
 - spec 승인 · 2026-12-09 · 「승인 — 계획 담당자에게 (권장)」
 - 병렬 답 · 2026-12-09 · 21:14 · 「병렬 (권장)」 · 준비 에픽 E2
 - 미룸 표 · 2026-12-09 · 받는 곳 칸 두 줄을 에픽 번호(E4)로 고쳤다 — 넘김 계산이 읽는 꼴이고 내용은 이유 칸으로 옮겼다(승인 뒤 · 뜻은 그대로).
+
+## 판정
+
+### docs/superpowers/plans/2026-12-09-qg-generated-files.md
+
+- Ruling: 구현자에게 전체 스위트를 돌리지 말라고 명시한다(템플릿 문장 무시) — 계획 Global Constraints 와 리더 지시가 우선 — 틀리면 머지 전 대조에서 늦게 발견되는 회귀(지휘자 대조가 그물).
+- Ruling: test_name_rule_single_home 의 표지를 pnpm-lock.yaml → npm-shrinkwrap.json 으로 바꾼 것을 받는다 — scripts/run-test-selection.sh:274 의 pnpm-lock.yaml 은 설치 명령 고르기(생성 파일 이름 규칙이 아님)라 AC15 의 「규칙 한 곳」 에 해당하지 않고, 계획 표지로는 늘 붉다 — 틀리면 AC15 락이 다른 표지로 약해짐(최종 리뷰가 다시 봄).
+- Ruling: I1(TestClassify 에 AC19 「이름 안 맞음·기준 닮·변경 뗌 → review」 줄 없음)과 M1(순서 짝 2↔3 · 5↔6 줄 없음)을 고친다 — 계획 표는 최소 목록이고 줄을 더하는 것은 §1 차례와 맞는다. fail-open 변이가 통과하는 것은 설계 AC19 위반을 못 잡는다 — 비용: 테스트 세 줄.
+- Ruling: Task 7 Step 6 의 「고치지 않기로 한 파일」 diff 명령에서 state-file-format.md 경로를 뺀 채 돌린다 — 고칠 글 1 이 그 문서를 Task 7 이 고치게 했으므로 그 경로는 이제 출력이 있어야 맞다(계획 글은 리더 글 그대로 두고 브리프에서 처리) — 틀리면 Step 6 이 거짓 실패.
+- Ruling: review_batches plan 이 줄바꿈이 든 경로에서 rc 4 로 멈추는 것을 바꾼다 — Task 5 가 매 실행 plan 을 부르므로 줄바꿈 경로가 리뷰 diff 에 남는 변경(Task 4 case_gen_odd_names 의 flag 된 새 파일, Review Focus 1)이 통째로 gitfail 이 된다(고치기 전엔 리뷰되던 변경의 회귀). 대신 줄바꿈이 들었거나 `"` 로 시작하는 경로는 --plan 에 git 머리 줄과 같은 C 따옴표 꼴("…")로 적고, paths 는 줄을 그대로 내며, Task 6 의 slot --paths-file 은 `"` 로 시작하는 줄을 qg_nonce 의 풀기로 푼다. 빈 경로는 rc 4 그대로 — 틀리면 계획 「경로는 날것」 에서 벗어난 꼴이 Task 6 과 어긋남(Task 6 디스패치에 싣는다).
+- Ruling: 너무 큰 파일의 --plan 바이트가 줄인 크기인 것 · 한 경로 두 조각(형 바꿈)을 한 줄로 합한 것을 받는다 — §5 「줄인 조각은 줄인 크기로」 · AC8 「경로마다 한 묶음」 과 맞음.
+- Ruling: --out-diff 를 너무 큰 파일이 없을 때 지우지 않는 것은 그대로 — Task 5 는 stdout 의 too_large: 가 0 보다 클 때만 diff.sized 로 바꾼다(Task 5 디스패치에 싣는다).
+- Ruling: 보안 지적 (b) · (d) 는 설계를 바꾸지 않고 최종 리뷰에 묻고 결과 파일에 리더 몫 위험으로 올린다 — 스펙이 그 범위를 정했고 바꾸려면 사람 결정이 필요 — 틀리면 lock 파일의 악성 registry 변경이 보안 리뷰어의 diff 본문에 안 실림(목록 · gen.diff 경로는 실림).
+- Ruling: 나눠 돌림 문단에 더한 「나눈 호출마다 겹치지 않는 묶음 번호를 쓴다」 를 받는다 — 칸 사본 파일 이름이 묶음 번호로 지어져 겹치면 덮어써져 끝 값 대조가 틀린다(동작 조건이지 화면 고정 문구가 아님) — 틀리면 절차 글 한 문장이 남음.
+- Ruling: slot 펜스 표지를 `--diff "$RD/review-i1.diff" --out` 까지 늘린 것 · e2e 의 review-i1.names 를 남긴 것(Step 3.5 재비판 칸이 읽음) · build_codex_prompt 의 gen_files 늦은 import 를 받는다 — 브리프 표지가 두 펜스에 맞고 names 를 지우면 3건 실패 — 비용 작음.
+- Ruling: 묶음 수 알림(AC14 끝)은 Task 7 Step 1c 몫 — 계획이 그렇게 나눔.
+- Ruling: Task 7 앞에 origin/main(d09a7141f · qg 19.3.3)을 이 브랜치에 합친다(merge commit, merge-tree 로 충돌 없음 확인) — Task 7 판 올림이 「그때의 origin/main 판」 에서 올리고 CHANGELOG 연속 락이 19.3.1–19.3.3 절을 요구 — 틀리면 합친 main 변경(review-diff.sh mktemp 꼴 등)이 우리 테스트를 깰 수 있어 Task 7 Step 7 의 고친 파일 테스트가 그물.
+- Ruling: I1(test_slot_files.sh 가 화면 문구 「칸 사본을 쓰지 못했다」 를 무는 새 단언) — 그 단언을 지운다(Global Constraint) — 비용 단언 하나.
+- Ruling: I2(plan-mandated: 계획보다 잘게 나눌 때 $L 을 채우는 수단이 없어 모델이 리뷰받는 파일 이름으로 셸을 즉석에서 짓는다) — 고친다: 그 문장을 `review_batches.py paths … "$B" | sed -n '<시작줄>,<끝줄>p' > "$L"` 처럼 모델이 줄 번호만 넣게 바꾼다 — 걷어 낸 here-doc 이 막던 셸 해석 길을 다시 막음, §5 「더 잘게 나누기는 모델 판단」 을 유지 — 비용 절차 글 한 문장 + 그 펜스 꼴 확인.
+- Ruling: origin/main 이 c87b0da71 로 더 움직였으나(로드맵 문서만 · qg 판 19.5.0 그대로) 합치지 않고 19.6.0 판 올림을 받는다 — 판 대상이 같고 plugins/ 변경 없음, 머지 전 합침은 지휘자 대조 몫 — 틀리면 PR 전에 한 번 더 합침.
+- Ruling: 마지막 고침 한 번에 넣는다 — I1(test_build_codex_prompt.sh:109 TMPDIR 끝 `/` 에서 `//` 기대값) · 원장 minor 중 머지 전 둘(SKILL.md:800 Step 4 행에 너무 큰 파일 · 이상한 이름 large/too-large 케이스, review-diff.sh:763) · README.md:334 문단(생성 파일 빼기 · 되돌리는 표기 · 너무 큰 파일 not-certified) — 리뷰어 권고, 비용 작음.
+- Ruling: SKILL.md:1396 대체 갈래 표시 줄은 넣지 않는다 — 결과 파일의 새 고정 문구가 됨(Global Constraint) — 틀리면 section 실패가 「없음」 과 구별 안 됨(Minor 로 남김).
+- Ruling: I2(range 모드 · 쌓인 PR 에서 브랜치 커밋이 기준이 되어 손 코드가 base-attr 로 빠짐)와 보안 남은 위험(종류·모드 바뀐 lock 도 뺌 · 재비판이 뺀 목록을 못 받음 · 해시 lock)은 스펙 변경이라 사람에게 묻는다(impl-question-1.md) — 정하지 않고 고치면 논의 없는 스펙 변경.
+- Ruling: 「표시만 단다」 두 갈래(origin/HEAD 없음 · 모드 바뀜)에 flag 사유 값을 하나씩 새로 둔다 — 답이 「표시」 를 정했고 표시는 사유 칸이 있어야 gen-files · 알림에 실린다(판정 사유 verdict.REASONS 와는 다른 칸이라 Global Constraint 「판정 사유를 더하지 않는다」 와 무관) — 틀리면 사유 이름 두 개를 바꾸는 비용.
+- Ruling: 설계 변경 구현은 마지막 고침 agent 가 끝난 뒤 따로 띄운다(같은 테스트 파일) · 모델은 최상(fable/high) — 설계문서 · 판정 표 · 스크립트 · 절차 글을 함께 맞추는 판단 일.
+- Ruling: 설계 수리 커밋 넷의 Co-Authored-By 가 `Claude Fable 5.2` 인 것을 고쳐 쓰지 않는다 — 실제로 쓴 모델이라 사실이고, 고치려면 지난 커밋을 다시 써야 함(HEAD 뒤로 옮기기 금지) — 틀리면 트레일러 표기 넷이 지시와 다름.
+- Ruling: merge-base 와 끝이 같은 이름 규칙 파일이 new-file 로 표시되는 것 · merge-base 없으면 gitfail · mode-change 를 name·base-attr 둘 다에 · no-origin-head 먼저 를 받는다 — 모두 더 리뷰하는(멈추는) 쪽, 사용자 원칙(모든 실패에 대비 않음)과 맞음 — 틀리면 사유 이름 어긋남 한 갈래.
+- Final: parked — 재리뷰 Minor 넷(session rm --cached 뒤 추적 안 된 링크의 모드 바뀜 못 봄 · merge-base 없음 멈춤 갈래 테스트·설계 글 없음 · README 되돌리는 길 문구 · 되돌린 lock 이 new-file 사유) — Ruling: 막지 않는 Minor 라 이 PR 에서 고치지 않는다(재리뷰어가 Ready Yes) — 틀리면 후속 에픽에서 작은 수리.
+- Ruling: 원장 deferred minor 와 재리뷰 Minor 를 설계 `## 미룸` 표에 올리지 않고 결과 파일에 목록으로 넘긴다 — 받는 곳(에픽)을 이 세션이 정할 근거가 없고, 표는 설계가 저울질한 미룸용 — 틀리면 리더가 표로 옮기는 일 한 번.
+- Ruling: finishing 의 전체 스위트를 공유 잠금 아래 한 번, TMPDIR 은 기본값(레포 밖)으로 돌린다 — 지정 TMPDIR(레포 안)은 세 테스트를 거짓으로 붉힘(실측) — 틀리면 잠금 규칙 밖 임시 파일이 시스템 임시 폴더에 생김(러너가 대상마다 지움).
+- ## 판정 전체 (원장의 Ruling: 줄, 낸 차례대로)
+
+## 구현 대조 — docs/superpowers/plans/2026-12-09-qg-generated-files.md
+
+- 구현 대조: 경고 없음 (AC 22개 · 구현됨 22개 · 미룸 0개)
+- 보고: AC 22개 중 구현됨 22 · 미룸 0 · 빠짐 0
