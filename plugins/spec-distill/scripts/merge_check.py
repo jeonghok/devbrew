@@ -734,7 +734,11 @@ def run(root: Path, a) -> int:
     if why:
         raise Stop(3, "test_failure_pattern 정규식이 깨졌다%s: %s" % (sources.get("test_failure_pattern", ""), why))
     mdir = mroot / repo_defaults.MERGE_CHECK_DIR
-    check_space(root, DEFAULT_REF, mdir)   # 잠금을 잡고 폴더를 만들기 전에 본다
+    try:   # make_copies 가 합치는 끝 커밋과 같은 풀이 — 못 풀면 이름 그대로 넘겨 확인 못 함 경로를 타고, 뒤의 make_copies 가 제 오류로 멈춘다
+        space_rev, _n = branch_tip_mod.tip(root, a.branch)
+    except branch_tip_mod.TipError:
+        space_rev = None
+    check_space(root, space_rev or a.branch, mdir)   # 잠금을 잡고 폴더를 만들기 전에 본다
     lock = suite_lock.lock_path(mroot)
     take_lock(lock, a.branch, a.wait)
     work = mdir / ("run-%s-%d" % (datetime.datetime.now().strftime("%Y%m%d%H%M%S"), os.getpid()))
