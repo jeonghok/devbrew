@@ -1972,6 +1972,30 @@ case_size_only_generated_too_large() {
   assert_eq "$(grep -F 'yarn.lock' "$ROOT/err" | grep -cF 'linguist-generated')" 0 "stderr 에 yarn.lock 과 linguist-generated 가 함께 든 줄이 없다"
 }
 
+# 공백 · 탭 · 줄바꿈이 든 큰 파일 · 너무 큰 파일 이름 — stderr 줄과 gen-files 의 large · too-large 줄은 esc_name 꼴로
+# 적는다. 날 이름이면 줄바꿈이 줄을 쪼개 판정 파일의 줄을 위조할 수 있다(Review Focus 1).
+case_size_odd_names() {
+  echo "[크기 — 이상한 이름의 큰 파일 · 너무 큰 파일]"
+  local tl b
+  mkfix
+  echo 'x = 2' > "$R/src/a.py"
+  yes 'x = 1' | head -c 70000 > "$R/big file.html"
+  yes 'x = 1' | head -c 1100000 > "$R/hu${TAB}ge
+x.json"
+  rd --mode session
+  assert_eq "$RC" 0 "rc 0"
+  assert_eq "$(field large_files "$OUT") $(field too_large "$OUT")" "1 1" "large_files 1 · too_large 1"
+  assert_eq "$(gen_row large 'big\ file.html' | cut -f 1-2)" "large${TAB}big\\ file.html" "large 줄의 공백 든 경로는 이스케이프해 적는다"
+  tl="$(gen_row too-large "\$'hu\\tge\\nx.json'")"
+  assert_eq "$(printf '%s' "$tl" | cut -f 1-2)" "too-large${TAB}\$'hu\\tge\\nx.json'" "too-large 줄의 탭 · 줄바꿈 든 경로는 이스케이프해 적는다"
+  b="$(printf '%s' "$tl" | cut -f 3)"
+  case "$b" in ''|*[!0-9]*) no "too-large 줄의 셋째 칸이 바이트 수가 아니다(${b})" ;; *) ok "too-large 줄의 셋째 칸은 바이트 수" ;; esac
+  assert_eq "$(awk -F '\t' 'NR > 6 && !(($1 == "large" || $1 == "too-large") && NF == 3) { n++ } END { print n + 0 }' "$D/review-i1.gen-files")" \
+    0 "gen-files 의 판정 줄마다 탭 수가 정해진 수다(위조한 줄 없음)"
+  assert_eq "$(grep -F 'big\ file.html' "$ROOT/err" | grep -cF 'linguist-generated')" 1 "stderr 의 큰 파일 안내에 이스케이프한 경로"
+  assert_eq "$(grep -F "\$'hu\\tge\\nx.json'" "$ROOT/err" | grep -cF '리뷰하지 않았다')" 1 "stderr 의 「리뷰하지 않았다」 줄에 이스케이프한 경로"
+}
+
 # 묶음 계획이 실패하면 멈춘다 — rc 4, 리뷰 diff 를 내지 않는다(AC16). 감싸개는 계획을 다 쓴 뒤 1 로 끝난다 — 쓰지 않고
 # 끝나면 계획 파일이 없어 뒤 걸음(결과 파일 옮기기)이 대신 멈춰 rc 를 보지 않아도 통과한다.
 case_size_planner_failure_stops() {
@@ -2145,6 +2169,7 @@ case_size_too_large
 case_size_too_large_only
 case_size_kept_no_hint
 case_size_only_generated_too_large
+case_size_odd_names
 case_size_planner_failure_stops
 case_size_degraded_baseline
 case_gen_files_head_shape
