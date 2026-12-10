@@ -2,7 +2,7 @@
 
 이 stage 전체가 **확산**이고(라운드 질문·landscape sweep·steelman·blind-spot premortem), Step A 는 그 결과를 **압축**해 payload 로 내보낸다 — 압축 규약 정본은 `${CLAUDE_PLUGIN_ROOT}/references/compression.md` 다. 남기는 불변량은 의도·steering·방향·goal 넷, 나머지 원자료(질문 라운드 전문·landscape 원문·steelman 중간 추론)는 audit 에 남는다.
 
-오늘부터 `context-brief` 도 이 규약을 **게이트로 집행**한다 — payload 외부 URL 금지 · §6 은 사용자 원문 S1~Sn 전부 · landscape 원자료는 audit 결속. 집행 지점만 seed 와 다르다: seed 는 `check_seed.py`, brief 는 아래 Step A ⑦ 의 `check_brief.py`.
+오늘부터 `context-brief` 도 이 규약을 **게이트로 집행**한다 — payload 외부 URL 금지 · §6 은 사용자 원문 S1~Sn 전부 · landscape 원자료는 audit 결속. 집행 지점은 아래 Step A ⑦ 의 `check_brief.py` 다.
 
 종료 driver는 **커버리지 원장의 floor 5차원이 전부 `closed`** 이고 마지막 포화 판정이 «포화» 이거나 사용자가 종료를 고른 것이다(고정 라운드 수가 아니다 — 이중 종료).
 다음을 모두 만족하면 brief를 작성합니다:
