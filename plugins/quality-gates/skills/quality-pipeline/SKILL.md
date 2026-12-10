@@ -797,7 +797,7 @@ different-premise: absent(not-installed)
 | ② 의 D5 가 `diff_rc=0` 으로 끝났고 그 사본 `$RD/differential.yaml` 이 있다(`references/differential-test.md` 의 D7) | `--differential "$RD/differential.yaml"` |
 | ② 가 kill switch 없이 그 파일을 남기지 못했다 — `diff_rc` 가 0 이 아니다 · 파일이 없다 · D5 전에 절차가 끝났다(D0 메모 실패 · D2 exit 4 포함) | `--differential` 을 싣지 않고 `--reason error-axis` |
 | ② 가 kill switch 로 생략됐다([Differential test](#differential-test)) | `--reason kill-switch` |
-| Step 1c 가 `degraded: yes` 와 수인 `files:` 를 냈다(리뷰하지 못한 항목 — 추적 안 되는 중첩 레포 · 선언되지 않은 gitlink · 이전 qg 실행이 남긴 worktree · 리뷰 diff 에 들지 못한 바뀐 경로 · 바이너리로 보여 내용 없이 든 바뀐 경로) | `--reason error-axis` |
+| Step 1c 가 `degraded: yes` 와 수인 `files:` 를 냈다(리뷰하지 못한 항목 — 추적 안 되는 중첩 레포 · 선언되지 않은 gitlink · 이전 qg 실행이 남긴 worktree · 리뷰 diff 에 들지 못한 바뀐 경로 · 바이너리로 보여 내용 없이 든 바뀐 경로 · 너무 커서 본문을 싣지 못한 바뀐 경로) | `--reason error-axis` |
 | 기본 모드 — Step 1a 가 `topic-head.sh` 를 불렀다(`status:` 가 무엇이든) | `--scope "$(git rev-parse --show-toplevel)/.claude/quality-gates/<session-id>/topic-scope.txt"` — `declaration-invalid` · `merge-conflict` 사유와 `scope:` 블록은 합성기가 이 파일에서 낸다 |
 | `$resolved_scope_file_count == 0`(Step 1c 의 `files: 0`) 이고 캐시한 `$changes_exist == yes` (정직-verdict floor) | `--reason scope-empty` |
 
