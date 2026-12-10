@@ -81,8 +81,10 @@ sid_short_of() {   # <session-id>
 # 작업 자리 약속(shared/workspace/workspace-convention.md) — 만든 사본의 주인을 레포 설정에 적고, 지우면 그 기록도 지운다.
 # 기록은 덤이다: 실패해도 이 스크립트의 rc · 표준 출력을 바꾸지 않고 경고 한 줄만 표준 오류로 낸다.
 # workspace.py 의 성공 줄(devbrew.worktree.<이름>)은 표준 출력이 만든 경로여야 하므로 버린다.
-# 지울 때는 지우기 전에 ws_admin_name 으로 잡아 둔 관리 이름을 준다(disown --name). 이름이 없으면
-# (폴더가 이미 없다 · 링크된 worktree 의 맨 위가 아니다) 경로로 짐작하는 disown --worktree 로 떨어진다.
+# 지울 때는 지우기 전에 ws_admin_name 으로 잡아 둔 관리 이름을 준다(disown --name). 이름이 없거나
+# 레포를 못 찾으면(폴더가 이미 없다 · 링크된 worktree 의 맨 위가 아니다 · 지금 폴더에서 레포를 못 찾았다)
+# 경로로 짐작하는 disown --worktree 로 떨어진다.
+# 경고에는 표준 오류의 마지막 빈 줄 아닌 줄을 싣는다 — traceback · argparse 오류는 사유가 끝 줄에 있다.
 ws_record() {   # own <worktree> <purpose 글> | disown <worktree> [<관리 이름>]
   local verb="$1" wt="$2" extra="${3:-}" err top
   local -a args
@@ -98,11 +100,11 @@ ws_record() {   # own <worktree> <purpose 글> | disown <worktree> [<관리 이�
     fi
   fi
   err=$(python3 -I -X utf8 "$(dirname "${BASH_SOURCE[0]}")/workspace.py" "${args[@]}" 2>&1 >/dev/null) \
-    || echo "qg-worktree: 주인 기록을 $([[ "$verb" == own ]] && echo 남기지 || echo 지우지) 못했다 — 계속한다: $(printf '%s\n' "$err" | head -1)" >&2
+    || echo "qg-worktree: 주인 기록을 $([[ "$verb" == own ]] && echo 남기지 || echo 지우지) 못했다 — 계속한다: $(printf '%s\n' "$err" | sed '/^[[:space:]]*$/d' | tail -1)" >&2
   return 0
 }
 
-# 링크된 worktree 의 맨 위면 git 관리 이름(`<공통 git 폴더>/worktrees/<이름>`)을 낸다. 아니면 rc 1 —
+# 링크된 worktree 의 맨 위면 git 관리 이름(`<공통 git 폴더>/worktrees/<이름>` 의 <이름>)을 낸다. 아니면 rc 1 —
 # .git 파일이 깨진 사본은 바깥 worktree 로 풀리므로 맨 위인지 함께 본다(바깥 것의 이름을 잡지 않게).
 ws_admin_name() {   # <worktree>
   local want out gd cm top

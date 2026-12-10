@@ -329,6 +329,12 @@ assert_contains "$err" "가짜 실패" "그 한 줄에 가짜 workspace.py 가 �
 out=$(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "ownfail1234" 2>/dev/null); rc=$?
 assert_eq "$rc" "0" "own 이 rc 4 여도 create-baseline rc 0"
 assert_eq "$out" "$(cd "$REPO" && pwd -P)/.claude/worktrees/qg-base-ownfail1" "own 이 rc 4 여도 표준 출력은 경로 한 줄이다"
+# 사유가 끝 줄에 있는 여러 줄 오류(argparse · traceback 꼴)는 마지막 빈 줄 아닌 줄을 싣는다
+(cd "$REPO" && "$WT" remove "$out" >/dev/null 2>&1)   # 앞 사본을 치워 own 한 번만 부르게
+printf 'import sys\nsys.stderr.write("usage: workspace.py\\nworkspace.py: error: 끝 줄 사유\\n\\n")\nsys.exit(2)\n' > "$SCR/workspace.py"
+err=$(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "ownfail1234" 2>&1 >/dev/null)
+assert_eq "$(printf '%s\n' "$err" | wc -l | tr -d ' ')" "1" "여러 줄 오류여도 표준 오류는 한 줄이다"
+assert_contains "$err" "끝 줄 사유" "그 한 줄에 마지막 빈 줄 아닌 줄의 사유가 든다"
 rm -rf "$REPO" "$SCR"
 
 echo "[owner_record_stale_copy_order]"

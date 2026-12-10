@@ -511,6 +511,22 @@ class Resources(Repo):
             self.assertIn(why, lines[0], "그 한 줄에 실패 사유가 든다")
         self.assertEqual(self._rows(), [], "자원 줄은 그대로 빠진다")
 
+    def test_cleanup_admin_name_crash_warns_once_and_guesses(self):   # 관리 이름 잡기가 터져도 경고 한 줄 · 짐작으로 지운다
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        p = self.add_wt("wt-own5", "feature/a5")
+        self._row(p)
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, ENV):
+            self.assertEqual(workspace.own(str(p), SID, "A1", None)[0], 0)
+            with mock.patch.object(workspace, "admin_name", side_effect=TypeError("boom")), redirect_stderr(err):
+                rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("정리했다", out)
+        self.assertFalse(p.exists())
+        self.assertEqual(len(err.getvalue().splitlines()), 1, err.getvalue())
+        self.assertEqual(self._owner_keys(), "", "짐작으로 지운다")
+
     def test_cleanup_disowns_removed_merge_copy(self):
         import workspace
         self.cli("claim", "--roadmap", RM, "--session", SID)

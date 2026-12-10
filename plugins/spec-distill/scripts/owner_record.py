@@ -16,11 +16,18 @@ def _warn(verb: str, why: str) -> None:
 
 
 def admin_name(worktree) -> Optional[str]:
-    """지우기 전에 잡아 둘 git 관리 이름. 못 잡으면(링크된 worktree 의 맨 위가 아니다 · import 실패 등) None."""
+    """지우기 전에 잡아 둘 git 관리 이름. 못 잡으면(링크된 worktree 의 맨 위가 아니다 · import 실패 등) None.
+
+    import 실패는 말없이 None 이다(뒤의 record 가 경고한다). 그 밖의 예외는 경고 한 줄을 내고 None —
+    disown 이 경로로 짐작한다.
+    """
     try:
         import workspace   # 형제 링크
         return workspace.admin_name(str(worktree))
-    except Exception:   # noqa: BLE001 — 못 잡으면 disown 이 경로로 짐작한다
+    except ImportError:
+        return None
+    except Exception as exc:   # noqa: BLE001 — 못 잡아도 disown 이 경로로 짐작한다
+        _warn("disown", "관리 이름을 잡지 못해 경로로 짐작한다 — %s: %s" % (type(exc).__name__, exc))
         return None
 
 
