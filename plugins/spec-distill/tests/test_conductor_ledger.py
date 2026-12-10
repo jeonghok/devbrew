@@ -573,6 +573,41 @@ class Resources(Repo):
         self.assertEqual(rc, 1, out)
         self.assertTrue(outer.exists() and inner.exists())
 
+    def _listed(self):
+        return sh(self.w, "worktree", "list", "--porcelain")
+
+    def test_cleanup_unlock_reaches_nested_lock_of_same_owner(self):
+        outer = self._owned_wt("wt-s1", "feature/s1")
+        inner = self._nested(outer, "agent-s")
+        pid = self._live_pid()
+        self._lock(outer, pid)
+        self._lock(inner, pid)
+        rc, out = self._cleanup(outer, "--unlock")
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(outer.exists() or inner.exists())
+        listed = self._listed()
+        self.assertNotIn(str(outer.resolve()), listed)
+        self.assertNotIn(str(inner.resolve()), listed)
+
+    def test_cleanup_same_owner_nested_lock_without_unlock_stays(self):
+        outer = self._owned_wt("wt-s2", "feature/s2")
+        inner = self._nested(outer, "agent-s")
+        pid = self._live_pid()
+        self._lock(outer, pid)
+        self._lock(inner, pid)
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and inner.exists())
+
+    def test_cleanup_unlock_does_not_reach_nested_lock_of_other_owner(self):
+        outer = self._owned_wt("wt-s3", "feature/s3")
+        inner = self._nested(outer, "agent-s")
+        self._lock(outer, self._live_pid())
+        self._lock(inner, self._live_pid())
+        rc, out = self._cleanup(outer, "--unlock")
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and inner.exists())
+
     def test_cleanup_success_lists_removed_nested_and_released_lock(self):
         outer = self._owned_wt("wt-h4", "feature/h4")
         inner = self._nested(outer, "agent-r")

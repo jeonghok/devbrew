@@ -1042,7 +1042,7 @@ def _is_nested_folder_line(rp: Path, line: str, inner: set) -> bool:
 
 def _plan_and_held(root, path: Path, unlock: bool):
     """path(사용자 worktree)와 그 아래 중첩 worktree 를 지울 계획(안쪽부터)과 남은 것 줄을 낸다 — 아무것도 지우지 않는다.
-    cleanup 과 cleanup-check 가 같은 확인을 쓴다. unlock 은 대상 worktree 자신의 잠금에만 듣는다."""
+    cleanup 과 cleanup-check 가 같은 확인을 쓴다. unlock 은 대상 worktree 자신의 잠금과, 같은 주인 pid 의 중첩 agent 잠금에 듣는다."""
     rp = path.resolve()
     items = worktrees(root)[1:]
     nested = [w for w in items if rp in Path(w["path"]).parents and Path(w["path"]).is_dir()]
@@ -1051,6 +1051,8 @@ def _plan_and_held(root, path: Path, unlock: bool):
     plan = nested + [w for w in items if w["path"] == str(rp)]
     planned = frozenset(Path(w["path"]).resolve() for w in plan)
     held = []
+    outer_lock = next((w["locked"] for w in plan if w["path"] == str(rp)), None)
+    outer_owner = agent_lock_owner(outer_lock) if outer_lock is not None else None
     for w in plan:
         wp = Path(w["path"])
         require_user_worktree(root, wp)
@@ -1058,7 +1060,9 @@ def _plan_and_held(root, path: Path, unlock: bool):
             if wp == rp and _is_nested_folder_line(rp, l, inner):
                 continue                          # 중첩 worktree 폴더 자체 — 따로 살핀다
             held.append("%s: %s" % (wp, l) if wp != rp else l)
-        ok, why = may_unlock(w["locked"], pid_alive, unlock and wp == rp, own=(wp == rp))
+        same = wp == rp or (outer_owner is not None and w["locked"] is not None
+                            and agent_lock_owner(w["locked"]) == outer_owner)   # 바깥과 같은 주인의 중첩 agent 잠금
+        ok, why = may_unlock(w["locked"], pid_alive, unlock and same, own=same)
         if not ok:
             held.append("%s: %s" % (wp, why))
     return plan, held
