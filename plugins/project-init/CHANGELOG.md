@@ -5,6 +5,16 @@
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)를 기준으로 하고,
 이 프로젝트는 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)을 따릅니다.
 
+## [6.3.0] — 2026-12-10
+
+### Changed
+- 훅이 Python 판을 따지지 않는다. 훅 해석기는 `$DEVBREW_PYTHON` · PATH 의 `python3` · `python3.*` 가운데 처음 답하는 것으로 훅을 돌린다. 판이 낮다고 건너뛰지 않는다. 답하는 Python 3 이 하나도 없으면 훅은 알림 없이 건너뛴다(전과 같다).
+- 진입의 의존 확인이 깔려 있는지만 본다. 필요한 프로그램의 판을 재거나 견주지 않는다.
+- 의존 표의 칸이 이름 · 없을 때 둘이다. 최소 판 · 강도 칸과 `claude-code` 행을 뺐다.
+
+### Removed
+- 하위 명령 `check_deps.py measure`(판 칸 재기)를 지운다. 진입의 하위 명령은 `entry` 하나다.
+
 ## [6.1.0] — 2026-12-05
 
 ### Changed
