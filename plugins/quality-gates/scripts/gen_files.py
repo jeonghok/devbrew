@@ -163,7 +163,13 @@ def _local_attr(path: str) -> bool:
         return False
     except OSError as e:
         raise BadInput("로컬 속성 파일을 읽지 못했다: %s" % e)
-    return any(ln.strip() and not ln.strip().startswith(b"#") for ln in data.splitlines())
+    # git(attr.c)과 같은 규칙: 줄은 \n 으로만 나누고 앞의 " \t\r" 만 건너뛴 뒤 '#' 를 본다.
+    # bytes.strip() 은 \x0b · \x0c 도 떼어, git 에게 패턴인 줄을 주석으로 잘못 본다.
+    for ln in data.split(b"\n"):
+        body = ln.lstrip(b" \t\r")
+        if body and not body.startswith(b"#"):
+            return True
+    return False
 
 
 def decide(paths: List[bytes], all_paths: List[bytes], in_base: set,

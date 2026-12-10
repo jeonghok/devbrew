@@ -251,6 +251,11 @@ class TestDecide(DecideCase):
             (None, b"exclude\0a.gen.html\0base-attr\0"),
             (b"# note\n\n   \n  # indented\n", b"exclude\0a.gen.html\0base-attr\0"),
             (b"*.html linguist-generated\n", b"flag\0a.gen.html\0local-attr\0"),
+            # git 은 앞의 " \t\r" 만 건너뛰고 '#' 를 본다 — \x0c · \x0b 로 시작하는 줄은 git 에게 패턴 줄이다.
+            (b"\x0c#* linguist-generated\n", b"flag\0a.gen.html\0local-attr\0"),
+            (b"\x0b#* linguist-generated\n", b"flag\0a.gen.html\0local-attr\0"),
+            # 줄은 \n 으로만 나뉜다 — '#' 로 시작하는 줄 안의 \r 뒤도 주석이다.
+            (b"\r# note\n#c\r* linguist-generated\n", b"exclude\0a.gen.html\0base-attr\0"),
         ]
         for local, want in cases:
             with self.subTest(local=local):

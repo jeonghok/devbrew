@@ -1650,11 +1650,13 @@ case_gen_binary_lock_not_degraded() {
 case_gen_local_attr() {
   echo "[생성 파일 — 로컬 속성 파일]"
   local v
-  for v in comment other unset; do
+  for v in comment other formfeed unset; do
     mkgen
     case "$v" in
       comment) printf '# c\n\n' > "$R/.git/info/attributes" ;;
       other) printf 'unrelated.txt text\n' > "$R/.git/info/attributes" ;;
+      # git 은 앞의 \f 를 건너뛰지 않는다 — 이 줄은 주석이 아니라 패턴 「\f#x」 의 줄이다.
+      formfeed) printf '\f#x linguist-generated\n' > "$R/.git/info/attributes" ;;
       unset) printf 'yarn.lock -linguist-generated\n' > "$R/.git/info/attributes" ;;
     esac
     echo '<p>2</p>' > "$R/out/a.gen.html"; echo 'dep@2' > "$R/yarn.lock"; echo 'x = 2' > "$R/src/a.py"
@@ -1664,6 +1666,9 @@ case_gen_local_attr() {
       comment)
         assert_no_line "$D/review-i1.diff" "+++ b/out/a.gen.html" "주석 · 빈 줄뿐: out/a.gen.html 은 빠진다"
         assert_eq "$(gen_row exclude out/a.gen.html | cut -f 3)" base-attr "주석 · 빈 줄뿐: base-attr" ;;
+      formfeed)
+        assert_line "$D/review-i1.diff" "+++ b/out/a.gen.html" "\\f 로 시작하는 줄: out/a.gen.html 을 리뷰한다"
+        assert_eq "$(gen_row flag out/a.gen.html)" "flag${TAB}out/a.gen.html${TAB}local-attr" "\\f 로 시작하는 줄: flag 줄(local-attr)" ;;
       other)
         assert_line "$D/review-i1.diff" "+++ b/out/a.gen.html" "다른 줄: out/a.gen.html 을 리뷰한다"
         assert_eq "$(gen_row flag out/a.gen.html)" "flag${TAB}out/a.gen.html${TAB}local-attr" "다른 줄: flag 줄(local-attr)"
