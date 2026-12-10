@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/intent-sync/SKILL.md
+# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/README.md plugins/spec-distill/dependencies.md plugins/spec-distill/.claude-plugin/plugin.json
 # 의도 맞추기 다시 짜기 AC1 · AC2 · AC3 · AC4 · AC5 · AC6 · AC7 — 의도 맞추기 글의 행동 문장과 기록 파일의 꼴.
 # 질문 라운드는 grilling 에 맡기고 규칙 넷을 한 절에 모은다 · 기록 파일의 꼴은 받는 쪽이 글자로 읽는 데이터다 ·
 # 걷어 낸 장치(seed 압축 · 리뷰 라운드 · 경고 원장)의 낱말은 새로 쓴 글에 없다 — 「있다」 단언이 그 짝이다.
@@ -9,7 +9,8 @@ set -u
 ROOT_REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT_REPO/plugins/spec-distill"
 if [ "${1:-}" = "--emit-scanned" ]; then
-  printf '%s\n' plugins/spec-distill/skills/intent-sync/SKILL.md
+  printf '%s\n' plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/README.md \
+    plugins/spec-distill/dependencies.md plugins/spec-distill/.claude-plugin/plugin.json
   exit 0
 fi
 . "$ROOT_REPO/shared/tests/assert.sh"
