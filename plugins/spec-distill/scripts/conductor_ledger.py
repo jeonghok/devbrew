@@ -1036,7 +1036,7 @@ def c_resources(root, a) -> int:
 
 
 def _is_nested_folder_line(rp: Path, line: str, inner: set) -> bool:
-    """바깥 worktree 의 「바뀐 파일」 줄이 등록된 중첩 worktree 폴더 자체(정확히 그 경로)인가."""
+    """계획에 든 worktree(rp) 의 「바뀐 파일」 줄이 등록된 중첩 worktree 폴더 자체(정확히 그 경로)인가."""
     return line.startswith("바뀐 파일: ") and str((rp / line[len("바뀐 파일: "):].rstrip("/")).resolve()) in inner
 
 
@@ -1057,7 +1057,7 @@ def _plan_and_held(root, path: Path, unlock: bool):
         wp = Path(w["path"])
         require_user_worktree(root, wp)
         for l in dirty_lines(wp, planned):
-            if wp == rp and _is_nested_folder_line(rp, l, inner):
+            if _is_nested_folder_line(wp, l, inner):
                 continue                          # 중첩 worktree 폴더 자체 — 따로 살핀다
             held.append("%s: %s" % (wp, l) if wp != rp else l)
         same = wp == rp or (outer_owner is not None and w["locked"] is not None

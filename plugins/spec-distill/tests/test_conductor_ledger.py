@@ -738,6 +738,42 @@ class Resources(Repo):
         self.assertFalse(inner.exists())
         self.assertEqual(self._rows(), [])
 
+    def _three_deep(self, tag):
+        outer = self._owned_wt("wt-%s" % tag, "feature/%s" % tag)
+        mid = self._nested(outer, "agent-%s" % tag)
+        deep = self._nested(mid, "qg-base-%s" % tag)
+        return outer, mid, deep
+
+    def _listed(self):
+        return sh(self.w, "worktree", "list", "--porcelain")
+
+    def test_cleanup_three_levels_clean_removes_all(self):
+        outer, mid, deep = self._three_deep("t3a")
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 0, out)
+        for d in (outer, mid, deep):
+            self.assertFalse(d.exists())
+            self.assertNotIn(str(d.resolve()), self._listed())
+
+    def test_cleanup_check_three_levels_clean_is_ok(self):
+        outer, mid, deep = self._three_deep("t3b")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 0)
+        self.assertTrue(outer.exists() and mid.exists() and deep.exists())
+
+    def test_cleanup_three_levels_dirty_deep_keeps_all(self):
+        outer, mid, deep = self._three_deep("t3c")
+        (deep / "stray.txt").write_text("x", encoding="utf-8")
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and mid.exists() and deep.exists())
+
+    def test_cleanup_three_levels_dirty_mid_keeps_all(self):
+        outer, mid, deep = self._three_deep("t3d")
+        (mid / "stray.txt").write_text("x", encoding="utf-8")
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and mid.exists() and deep.exists())
+
     def _mdir(self):
         return L.mpath(self.w, RM).parent
 
