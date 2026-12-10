@@ -72,7 +72,9 @@ while IFS= read -r sk; do
            | sed -E 's/.*runner=//')
 done < <(find "$ROOT"/plugins/*/skills -name SKILL.md 2>/dev/null | sort)
 
-if [ "${#GATED_RUNNER[@]}" -ge 3 ]; then
+# 바닥은 지금 마킹된 게이트 수(2 — reviewing-brief · spec-review)다. 의도 맞추기의 codex 게이트는
+# 그 skill 의 리뷰 라운드와 함께 걷혔다(2026-12-10) — 수집이 0 · 1 로 무너지면 아래 판정이 공허하다.
+if [ "${#GATED_RUNNER[@]}" -ge 2 ]; then
   ok "마킹된 게이트 ${#GATED_RUNNER[@]}곳 수집 (vacuous 아님)"
 else
   no "마킹된 게이트가 ${#GATED_RUNNER[@]}곳뿐 — 계측기 붕괴, 아래 판정 무의미"
