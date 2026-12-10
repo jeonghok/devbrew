@@ -1122,7 +1122,7 @@ def _remove_worktree(root, w: dict, done: list, force: bool = False) -> None:
 
 def _remove_user_worktree(root, path: Path, unlock: bool, done: list) -> bool:
     """사용자 worktree 와 그 아래에 등록된 중첩 worktree 를 지운다. 먼저 모두 살핀 뒤 하나라도 남은 것이 있거나 잠금을
-    풀 수 없으면 아무것도 지우지 않고 줄을 낸 채 False(→ 호출자가 rc 1). --unlock 은 대상 worktree 자신의 잠금에만 듣는다."""
+    풀 수 없으면 아무것도 지우지 않고 줄을 낸 채 False(→ 호출자가 rc 1). --unlock 은 대상 worktree 의 잠금과, 같은 주인의 중첩 agent 잠금에 듣는다."""
     if not path.is_dir():
         raise Fail(2, "폴더가 없다: %s" % path)
     require_user_worktree(root, path)
