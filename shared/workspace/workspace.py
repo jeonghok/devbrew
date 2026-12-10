@@ -26,7 +26,8 @@
   list [--json] [--brief] [--repo <경로>]…
       뿌리 바로 아래 레포 + --repo 의 worktree 마다 중첩 · 잠김 · 사라짐 · 세션 · 안 커밋한 변경 ·
       머지됨 · 주인을 낸다. 뿌리 기록이 없으면 지금 레포를 함께 보고 그 사실을 낸다. 읽기만 한다.
-      읽지 못한 원천은 칸마다 「알 수 없음 — 사유」로 낸다. 사용법 오류(2)가 아니면 rc 0.
+      읽지 못한 원천은 칸마다 「알 수 없음 — 사유」로 낸다. 읽지 못한 원천이 있어도 rc 0.
+      사용법 오류는 2, 예상 못 한 오류는 4.
       --brief 는 세션 · 안 커밋한 변경 · 머지됨을 읽지 않는다(그 칸은 「알 수 없음」) — worktree 가
       많으면 전체 목록이 몇 초 걸린다(실측은 workspace-convention.md).
 
@@ -484,7 +485,8 @@ def disown(worktree: str, repo: Optional[str] = None) -> Tuple[int, str]:
     돌려주는 값은 (rc, 찾은 관리 이름 — 그 기록이 있었는지와 상관없다 · 지울 이름을 못 찾았으면 빈 글 ·
     실패면 사유).
     경로가 링크된 worktree 의 맨 위면 관리 이름으로 지운다. 레포 안의 다른 폴더(메인 체크아웃 ·
-    worktree 의 안쪽 폴더)면 우리 기록이 아니므로 아무것도 지우지 않고 rc 0.
+    worktree 의 안쪽 폴더)면 우리 기록이 아니므로 아무것도 지우지 않고 rc 0. 단, git 에 아직 등록된
+    worktree 자리(.git 파일만 사라져 안쪽 폴더로 읽히는 자리 포함)면 그 관리 이름으로 지운다.
     이미 지워졌으면 레포를 repo 에서, 없으면 경로 자신(남은 가장 가까운 조상)에서만 찾는다 —
     지금 폴더(cwd)는 보지 않는다. 레포를 찾지 못하면 «없음» 이 아니라 rc 4.
     그 레포에서 아직 등록된(prune 전) 경로면 그 관리 이름으로, 아니면 관리 폴더가 없는 키 가운데
@@ -735,7 +737,8 @@ def _skipped_value() -> dict:
 
 
 def _filter_overrides(path: str) -> Tuple[Optional[List[Tuple[str, str]]], str]:
-    """그 worktree 설정의 filter 드라이버마다 clean · process 를 빈 값으로 덮는 (키, 값) 쌍들.
+    """그 worktree 설정의 filter 드라이버마다 clean · process 를 빈 값으로, required 를 false 로 덮는
+    (키, 값) 쌍들 — required 드라이버가 빈 clean 으로 실패하지 않게(그러면 칸이 「알 수 없음」 이 된다).
 
     racy 항목(색인보다 늦게 바뀐 듯한 파일)은 diff-files 도 내용을 다시 읽어 clean 필터를 돌린다
     (2026-12-10 실측, git 2.54). 드라이버는 설정에서만 정의되므로 설정의 이름을 모두 덮는다.
@@ -983,7 +986,8 @@ def _source_cell(found: Optional[List[dict]], why: str) -> dict:
 def collect(repos: List[str], brief: bool = False) -> dict:
     """뿌리 아래 레포 + repos 를 엮은 목록 자료. 읽기만 한다 — 아무것도 쓰지 않는다.
 
-    brief 면 세션 · 안 커밋한 변경 · 머지됨을 읽지 않고 그 칸을 UNKNOWN + BRIEF_SKIPPED 사유로 낸다.
+    brief 면 세션 · 안 커밋한 변경 · 머지됨을 읽지 않고 그 칸을 UNKNOWN + BRIEF_SKIPPED 사유로 낸다
+    (sessions 는 원천별 사유를 이어 붙인 꼴 — workspace-convention.md --brief).
     """
     rc, root_path, root_why = get_root()
     starts = []  # type: List[str]

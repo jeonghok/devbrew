@@ -207,7 +207,8 @@ def drop_copy(root: Path, d: Path, work: Path) -> None:
     rc, _o, _e = git(root, "worktree", "remove", "--force", str(d))
     if rc and d.exists():
         shutil.rmtree(str(d), ignore_errors=True)
-        print("[spec-distill] 일회용 사본을 git 으로 지우지 못해 폴더만 지웠다 — 남은 기록은 사용자가 정리한다(%s)" % d)
+        print("[spec-distill] 일회용 사본을 git 으로 지우지 못해 폴더만 지웠다 — "
+              "남은 git worktree 등록은 사용자가 정리한다(git worktree prune)(%s)" % d)
     if existed and not d.exists():
         owner_record.record("disown", d, repo=root, name=name)
 
