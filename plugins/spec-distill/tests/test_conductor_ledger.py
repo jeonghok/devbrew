@@ -664,6 +664,19 @@ class Resources(Repo):
            "claude agent agent-x (pid %d start Thu Dec  3 10:33:06 2026)" % os.getpid(), str(inner))
         self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 1)
 
+    def test_cleanup_check_notes_unlock_only_for_outer_live_lock(self):
+        outer = self._owned_wt("wt-m7", "feature/m7")
+        rc, out = self.cli("cleanup-check", "--path", str(outer))
+        self.assertEqual(rc, 0)
+        self.assertNotIn("--unlock", out)
+        sh(self.w, "worktree", "lock", "--reason",
+           "claude agent agent-x (pid %d start Thu Dec  3 10:33:06 2026)" % os.getpid(), str(outer))
+        rc, out = self.cli("cleanup-check", "--path", str(outer))
+        self.assertEqual(rc, 0)
+        self.assertIn("--unlock", out)
+        self.assertEqual(self._cleanup(outer)[0], 1)
+        self.assertEqual(self._cleanup(outer, "--unlock")[0], 0)
+
     def test_cleanup_nested_blocks_outer(self):
         outer = self._owned_wt("wt-out", "feature/out")
         inner = outer / ".claude" / "worktrees" / "qg-base-x"

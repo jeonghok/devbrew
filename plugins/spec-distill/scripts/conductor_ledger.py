@@ -1069,6 +1069,19 @@ def _plan_and_held(root, path: Path, unlock: bool):
     return plan, held
 
 
+def _note_outer_live_lock(root, path: Path) -> None:
+    """바깥 worktree 가 살아 있는 주인의 agent 잠금을 쥐고 있으면 cleanup 에 --unlock 이 필요하다고 알린다(확인은 이 잠금을 보지 않았다)."""
+    for w in worktrees(root)[1:]:
+        if w["path"] == str(path.resolve()) and w["locked"] is not None:
+            pid = agent_lock_owner(w["locked"])
+            try:
+                alive = pid is not None and pid_alive(pid)
+            except Exception:
+                alive = False
+            if alive:
+                print("이 worktree 의 잠금 주인(pid %d)인 프로세스가 있다 — cleanup 은 --unlock 이 있어야 지운다" % pid)
+
+
 def c_cleanup_check(root, a) -> int:
     path = Path(a.path)
     if not path.is_dir():
@@ -1087,6 +1100,7 @@ def c_cleanup_check(root, a) -> int:
         print(l)
     if not held:
         print("깨끗하다 — 지워도 된다: %s" % path)
+        _note_outer_live_lock(root, path)
     return 1 if held else 0
 
 
