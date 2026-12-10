@@ -364,6 +364,91 @@ class TestSlot(DecideCase):
         self.assertEqual(body, nl)
 
 
+COUNTS = (b"generated_excluded: 1\ngenerated_flagged: 1\ngenerated_kept: 1\n"
+          b"large_files: 1\ntoo_large: 1\nbatches: 2\n")
+
+
+class TestSection(DecideCase):
+    # 결과 파일 `## 생성 파일` 절의 몸 — 수 여섯 줄 + 경로 줄, 경로 줄은 이백 줄에서 닫는다(설계 §7 · AC12).
+
+    def section(self, data=None):
+        path = self.put("review-i1.gen-files", data) if data is not None else str(self.tmp / "absent")
+        return subprocess.run([sys.executable, str(SCRIPT), "section", path], capture_output=True)
+
+    def test_section_plain(self):
+        rows = (b"exclude\tyarn.lock\tname\t12\t3\n"
+                b"flag\tnew.min.js\tnew-file\n"
+                b"kept\tgo.sum\trepo-attr\n"
+                b"large\tdata/big.json\t70000\n"
+                b"too-large\thuge.json\t1100000\n")
+        r = self.section(COUNTS + rows)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, COUNTS + rows)
+
+    @staticmethod
+    def rows(kind, n):
+        tail = {"exclude": b"\tname\t1\t0", "flag": b"\tnew-file", "kept": b"\trepo-attr",
+                "large": b"\t70000", "too-large": b"\t1100000"}[kind]
+        return [b"%s\t%s/f%03d.lock%s" % (kind.encode(), kind.encode(), i, tail) for i in range(n)]
+
+    def body(self, out):
+        lines = out.split(b"\n")
+        self.assertEqual(lines[-1], b"")
+        self.assertEqual(b"\n".join(lines[:6]) + b"\n", COUNTS)
+        return lines[6:-1]
+
+    def test_section_cap_drops_exclude_first(self):
+        ex, tl = self.rows("exclude", 300), self.rows("too-large", 2)
+        r = self.section(COUNTS + b"".join(x + b"\n" for x in ex + tl))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        body = self.body(r.stdout)
+        self.assertEqual(body[-1], "… 외 102개".encode("utf-8"))
+        self.assertEqual(body[:-1], ex[:198] + tl)
+
+    def test_section_cap_order_kept(self):
+        ex, fl, ke, la = (self.rows("exclude", 150), self.rows("flag", 40),
+                          self.rows("kept", 20), self.rows("large", 10))
+        # 파일에는 종류가 섞여 있어도 남은 줄은 파일의 차례 그대로다.
+        mixed = ex[:75] + fl + ex[75:] + ke + la
+        r = self.section(COUNTS + b"".join(x + b"\n" for x in mixed))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        body = self.body(r.stdout)
+        self.assertEqual(body[-1], "… 외 20개".encode("utf-8"))
+        self.assertEqual(body[:-1], ex[:75] + fl + ex[75:130] + ke + la)
+
+    def test_section_cap_too_large_last(self):
+        # 너무 큰 파일(리뷰하지 않은 경로)은 마지막에 던다 — large 가 먼저 줄어든다.
+        la, tl = self.rows("large", 150), self.rows("too-large", 60)
+        r = self.section(COUNTS + b"".join(x + b"\n" for x in la + tl))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        body = self.body(r.stdout)
+        self.assertEqual(body[-1], "… 외 10개".encode("utf-8"))
+        self.assertEqual(body[:-1], la[:140] + tl)
+
+    def test_section_exactly_200_no_closing_line(self):
+        rows = self.rows("exclude", 190) + self.rows("too-large", 10)
+        r = self.section(COUNTS + b"".join(x + b"\n" for x in rows))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.body(r.stdout), rows)
+
+    def test_section_ignores_unknown_lines(self):
+        row = b"exclude\tyarn.lock\tname\t12\t3\n"
+        noise = (b"verdict: clean\n"                      # 여섯 키 밖의 `이름: 값` 줄
+                 b"dirname\tsrc\t\n"                      # 모르는 종류
+                 b"flag\tx.min.js\n"                      # 칸 수가 틀린 줄
+                 b"exclude\t\tname\t1\t0\n"               # 빈 경로
+                 b"just text\n")
+        r = self.section(COUNTS[:22] + noise + COUNTS[22:] + row)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, COUNTS + row)
+
+    def test_section_missing_file_rc4(self):
+        r = self.section(None)
+        self.assertEqual(r.returncode, 4)
+        self.assertEqual(r.stdout, b"")
+        self.assertTrue(r.stderr)
+
+
 class TestSingleHome(unittest.TestCase):
 
     def test_name_rule_single_home(self):

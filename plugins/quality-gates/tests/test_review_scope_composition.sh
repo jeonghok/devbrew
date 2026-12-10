@@ -74,6 +74,10 @@ assert_not_grep "$S1" 'exclude-standard    # \(c\)' "Step 1: 모델이 세 집�
 assert_contains "$S1" '`files:`' "Step 1: \$resolved_scope_file_count 는 review-diff 의 files: 값"
 assert_contains "$S1" '문서 경로' "Step 1: 문서 경로 공시 줄을 정한다(양성 짝)"
 assert_contains "$S1" '`self_state:`' "Step 1c: review-diff 의 self_state: 를 읽는다"
+# 생성 파일 · 크기 — Step 1c 가 새 키와 판정 파일을 읽어 알린다(알림 글자는 묻지 않는다 — 가장 짧은 낱말만)
+for k in '`generated_excluded:`' '`too_large:`' '`batches:`' 'review-i1.gen-files'; do
+  assert_contains "$S1" "$k" "Step 1c: $k 를 읽는다"
+done
 assert_grep "$S1" '`> \[quality-gates\] qg 상태 파일이라 리뷰에서 건너뛴 추적 안 되는 경로 <[^>]+>개: <review-i1\.self-state 의 경로들>`' \
   "Step 1c: 건너뛴 qg 상태 경로를 공시한다(조용히 넘기지 않는다)"
 # AC22 — review-diff 의 stderr 줄은 하나도 빼지 않고 사용자에게 옮긴다(rc 0 이어도, 목록에 없는 꼴도).
@@ -211,6 +215,39 @@ else
     if [ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ]; then
       ok "## 문서 경로 는 ## 판정 뒤 · ## 지적 앞이다 ($a < $b < $c)"
     else no "## 문서 경로 자리가 틀렸다 (판정 ${a:-0} · 문서 경로 ${b:-0} · 지적 ${c:-0})"; fi
+    # 생성 파일 판정(review-i1.gen-files)이 있으면 ## 생성 파일 절을 ## 문서 경로 뒤 · ## 지적 앞에 쓴다(AC12)
+    GFC='generated_excluded: 1
+generated_flagged: 0
+generated_kept: 0
+large_files: 0
+too_large: 1
+batches: 1'
+    GFR="$(printf 'exclude\tyarn.lock\tname\t12\t3\ntoo-large\thuge.json\t1100000')"
+    printf '%s\n%s\n' "$GFC" "$GFR" > "$SED/review-i1.gen-files"
+    printf -- '---\nsession_id: "scopeempty01"\n---\n\n# qg result\n' > "$SED/result.md"
+    (cd "$SET" && CLAUDE_PLUGIN_ROOT="$QG" bash "$SET/rec.sh" >/dev/null 2>&1)
+    res="$(cat "$SED/result.md")"
+    b=$(printf '%s\n' "$res" | grep -nx '## 문서 경로' | head -1 | cut -d: -f1)
+    g=$(printf '%s\n' "$res" | grep -nx '## 생성 파일' | head -1 | cut -d: -f1)
+    c=$(printf '%s\n' "$res" | grep -nx '## 지적' | head -1 | cut -d: -f1)
+    if [ -n "$b" ] && [ -n "$g" ] && [ -n "$c" ] && [ "$b" -lt "$g" ] && [ "$g" -lt "$c" ]; then
+      ok "## 생성 파일 은 ## 문서 경로 뒤 · ## 지적 앞이다 ($b < $g < $c)"
+    else no "## 생성 파일 자리가 틀렸다 (문서 경로 ${b:-0} · 생성 파일 ${g:-0} · 지적 ${c:-0})"; fi
+    GFS="$(printf '%s\n' "$res" | awk '/^## 생성 파일$/{f=1;next} f&&/^## /{exit} f')"
+    while IFS= read -r l; do
+      assert_eq "$(printf '%s\n' "$GFS" | grep -cxF -- "$l")" "1" "## 생성 파일: 줄 한 번 — $l"
+    done <<EOF
+$GFC
+$GFR
+EOF
+    # 판정 파일이 0바이트(기준선을 풀지 못한 실행)이거나 없으면 절을 쓰지 않는다(양의 짝: 기록은 돈다)
+    for gf in empty absent; do
+      if [ "$gf" = empty ]; then : > "$SED/review-i1.gen-files"; else rm -f "$SED/review-i1.gen-files"; fi
+      printf -- '---\nsession_id: "scopeempty01"\n---\n\n# qg result\n' > "$SED/result.md"
+      (cd "$SET" && CLAUDE_PLUGIN_ROOT="$QG" bash "$SET/rec.sh" >/dev/null 2>&1)
+      assert_contains "$(cat "$SED/result.md")" '## 지적' "양의 짝: 생성 파일 판정이 ${gf} 여도 기록은 돈다"
+      assert_not_contains "$(cat "$SED/result.md")" '## 생성 파일' "생성 파일 판정이 ${gf} 면 ## 생성 파일 을 쓰지 않는다"
+    done
     # 문서 경로 파일이 없는 실행(trivia 등)은 절을 쓰지 않는다(양의 짝: 기록은 돈다)
     rm -f "$SED/review-i1.doc-paths" "$SED/review-i1.self-state"
     printf -- '---\nsession_id: "scopeempty01"\n---\n\n# qg result\n' > "$SED/result.md"

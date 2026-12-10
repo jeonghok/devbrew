@@ -25,6 +25,13 @@ git 을 부르지 않는다. `review-diff.sh` 가 git 출력을 파일로 넘기
     `qg-generated-excluded: <수>` · 줄마다 `<경로>\\t<더한 줄>\\t<뺀 줄>` · 빈 줄을 몸 앞에 싣는다.
     rc 0 · 사용 오류 2 · 읽기/쓰기 실패 · 리뷰 diff 에 없는 경로 · 빈 경로 목록 4(stderr 는 `[qg_nonce] …`).
 
+  gen_files.py section <gen-files>
+
+    결과 파일 `## 생성 파일` 절의 몸을 낸다 — 수 여섯 줄(파일에 있는 것을 그 차례로) 뒤에 경로 줄
+    (파일의 차례). 여섯 키 밖의 줄과 꼴 밖 줄은 내지 않는다. 경로 줄은 ROW_CAP 줄까지 —
+    넘으면 DROP_ORDER 차례로 그 종류의 뒤에서부터 덜고 끝에 `… 외 <던 수>개` 한 줄.
+    rc 0 · 사용 오류 2 · 파일을 못 읽음 4.
+
   decide · join: rc 0 · 사용 오류 2 · 입력을 못 읽거나 꼴이 틀림 4(뺄 경로의 numstat 기록이 없을 때도).
 """
 from __future__ import annotations
@@ -183,7 +190,8 @@ def _usage(msg: str) -> int:
         "gen_files: %s\nusage: gen_files.py decide --paths <f> --all <f> --raw <f> "
         "--base-attr <f> --head-attr <f> --local-attr <f> --out-excluded <f>\n"
         "       gen_files.py join --decisions <f> --numstat <f>\n"
-        "       gen_files.py slot --gen-files <f> --diff <f> --out <f> [--paths-file <f>]\n" % msg)
+        "       gen_files.py slot --gen-files <f> --diff <f> --out <f> [--paths-file <f>]\n"
+        "       gen_files.py section <gen-files>\n" % msg)
     return 2
 
 
@@ -334,9 +342,57 @@ def _run_slot(o: Dict[str, Optional[str]]) -> int:
     return 0
 
 
+COUNT_KEYS = (b"generated_excluded", b"generated_flagged", b"generated_kept",
+              b"large_files", b"too_large", b"batches")
+ROW_FIELDS = {b"exclude": 5, b"flag": 3, b"kept": 3, b"large": 3, b"too-large": 3}
+ROW_CAP = 200
+DROP_ORDER = (b"exclude", b"flag", b"kept", b"large", b"too-large")   # 넘친 경로 줄을 덜 차례
+
+
+def section(data: bytes) -> bytes:
+    """gen-files 바이트 → `## 생성 파일` 절의 몸."""
+    counts = []  # type: List[bytes]
+    rows = []  # type: List[bytes]
+    for line in data.split(b"\n"):
+        key, sep, value = line.partition(b": ")
+        if sep and key in COUNT_KEYS and value:
+            counts.append(line)
+            continue
+        fields = line.split(b"\t")
+        if ROW_FIELDS.get(fields[0]) == len(fields) and fields[1]:
+            rows.append(line)
+    over = len(rows) - ROW_CAP
+    closing = []  # type: List[bytes]
+    if over > 0:
+        dropped = set()  # type: set
+        for kind in DROP_ORDER:
+            for i in reversed(range(len(rows))):
+                if len(dropped) == over:
+                    break
+                if rows[i].split(b"\t", 1)[0] == kind:
+                    dropped.add(i)
+        rows = [r for i, r in enumerate(rows) if i not in dropped]
+        closing = [("… 외 %d개" % over).encode("utf-8")]
+    return b"".join(x + b"\n" for x in counts + rows + closing)
+
+
+def _run_section(rest: List[str]) -> int:
+    if len(rest) != 1 or not rest[0]:
+        return _usage("section 은 gen-files 경로 하나를 받는다")
+    try:
+        data = Path(rest[0]).read_bytes()
+    except OSError as e:
+        sys.stderr.write("gen_files: gen-files 를 읽지 못했다: %s\n" % e)
+        return 4
+    sys.stdout.buffer.write(section(data))
+    return 0
+
+
 def main(argv: List[str]) -> int:
-    if not argv or argv[0] not in ("decide", "join", "slot"):
-        return _usage("첫 인자는 decide · join · slot 가운데 하나여야 한다")
+    if not argv or argv[0] not in ("decide", "join", "slot", "section"):
+        return _usage("첫 인자는 decide · join · slot · section 가운데 하나여야 한다")
+    if argv[0] == "section":
+        return _run_section(argv[1:])
     if argv[0] == "slot":
         so = _parse_opts(argv[1:], _SLOT_ARGS, _SLOT_OPTIONAL)
         return _usage("알 수 없는 인자 · 값 없음 · 빠진 인자") if so is None else _run_slot(so)
