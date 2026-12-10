@@ -1035,11 +1035,6 @@ def c_resources(root, a) -> int:
     return 0
 
 
-def _nested_inner(root, rp: Path) -> set:
-    """rp 아래에 등록돼 있고 폴더가 있는 중첩 worktree 의 풀어 쓴 경로."""
-    return {w["path"] for w in worktrees(root)[1:] if rp in Path(w["path"]).parents and Path(w["path"]).is_dir()}
-
-
 def _is_nested_folder_line(rp: Path, line: str, inner: set) -> bool:
     """바깥 worktree 의 「바뀐 파일」 줄이 등록된 중첩 worktree 폴더 자체(정확히 그 경로)인가."""
     return line.startswith("바뀐 파일: ") and str((rp / line[len("바뀐 파일: "):].rstrip("/")).resolve()) in inner
