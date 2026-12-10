@@ -461,13 +461,19 @@ class Resources(Repo):
         self.cli("claim", "--roadmap", RM, "--session", SID)
         p = self.add_wt("wt-own", "feature/a1")
         self._row(p)
+        err = io.StringIO()
         with mock.patch.dict(os.environ, ENV):
             self.assertEqual(workspace.own(str(p), SID, "A1", None)[0], 0)
             self.assertIn("wt-own", self._owner_keys())
-            rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+            # 숫자 꼬리 고아 키가 있어도 지우기 전에 잡아 둔 관리 이름으로 그 기록만 지운다
+            sh(self.w, "config", "devbrew.worktree.wt-own1.purpose", "orphan")
+            with redirect_stderr(err):
+                rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
         self.assertEqual(rc, 0, out)
         self.assertFalse(p.exists())
-        self.assertEqual(self._owner_keys(), "", "지운 worktree 의 주인 기록 키도 없다")
+        self.assertEqual(err.getvalue(), "", "후보가 여럿이라는 경고가 없다")
+        self.assertEqual(self._owner_keys(), "devbrew.worktree.wt-own1.purpose",
+                         "지운 worktree 의 주인 기록 키는 없고 고아 키는 그대로다")
 
     def test_cleanup_disown_failure_only_warns(self):   # AC5
         import workspace
@@ -475,7 +481,7 @@ class Resources(Repo):
         p = self.add_wt("wt-own2", "feature/a2")
         self._row(p)
         err = io.StringIO()
-        with mock.patch.dict(os.environ, ENV), mock.patch.object(workspace, "disown", side_effect=RuntimeError("boom")), \
+        with mock.patch.dict(os.environ, ENV), mock.patch.object(workspace, "disown_name", side_effect=RuntimeError("boom")), \
                 redirect_stderr(err):
             rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
         self.assertEqual(rc, 0, out)
@@ -489,7 +495,7 @@ class Resources(Repo):
         import workspace
         self.cli("claim", "--roadmap", RM, "--session", SID)
         cases = (
-            ("wt-own3", "feature/a3", mock.patch.object(workspace, "disown", return_value=(4, "잠금")), "잠금"),
+            ("wt-own3", "feature/a3", mock.patch.object(workspace, "disown_name", return_value=(4, "잠금")), "잠금"),
             ("wt-own4", "feature/a4", mock.patch.dict(sys.modules, {"workspace": None}), "workspace"),
         )
         for name, branch, patch, why in cases:
@@ -512,12 +518,17 @@ class Resources(Repo):
         copy.parent.mkdir(parents=True)
         sh(self.w, "worktree", "add", "-q", "--detach", str(copy), "trunk")
         self._row(copy)
+        err = io.StringIO()
         with mock.patch.dict(os.environ, ENV):
             self.assertEqual(workspace.own(str(copy), SID, None, "merge-check")[0], 0)
             self.assertIn("merged", self._owner_keys())
-            rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(copy))
+            # 숫자 꼬리 고아 키가 있어도 지우기 전에 잡아 둔 관리 이름으로 그 기록만 지운다
+            sh(self.w, "config", "devbrew.worktree.merged1.purpose", "orphan")
+            with redirect_stderr(err):
+                rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(copy))
         self.assertEqual(rc, 0, out)
-        self.assertEqual(self._owner_keys(), "")
+        self.assertEqual(err.getvalue(), "", "후보가 여럿이라는 경고가 없다")
+        self.assertEqual(self._owner_keys(), "devbrew.worktree.merged1.purpose", "지운 사본의 키만 없고 고아 키는 그대로다")
 
     def _mdir(self):
         return L.mpath(self.w, RM).parent

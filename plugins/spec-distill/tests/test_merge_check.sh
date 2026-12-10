@@ -398,6 +398,13 @@ k = pathlib.Path(sys.argv[3]); m.drop_copy(pathlib.Path(sys.argv[2]), k, k.paren
 assert_eq "$err" "" "주인 기록: 관리 이름을 잡아 지우면 후보가 여럿이라는 경고가 없다"
 assert_eq "$(owner_keys)" "devbrew.worktree.merged1.purpose" "주인 기록: drop_copy 로 지운 쪽은 키가 없고 고아 키는 그대로다"
 git -C "$W" config --unset devbrew.worktree.merged1.purpose
+# 만든 적 없는 사본(일찍 멈춘 실행)을 지우려 할 때는 남은 고아 키를 짐작으로 지우지 않는다
+git -C "$W" config devbrew.worktree.merged.purpose orphan
+err="$(python3 -c 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import merge_check as m
+w = pathlib.Path(sys.argv[3]); m.drop_copy(pathlib.Path(sys.argv[2]), w / "merged", w)' "$ROOT/plugins/spec-distill/scripts" "$W" "$T/never-made" 2>&1 >/dev/null)"
+assert_eq "$err" "" "주인 기록: 만든 적 없는 사본을 지울 때 경고가 없다"
+assert_eq "$(owner_keys)" "devbrew.worktree.merged.purpose" "주인 기록: 만든 적 없는 사본을 지울 때 고아 키는 그대로다"
+git -C "$W" config --unset devbrew.worktree.merged.purpose
 # 9c — 주인 기록을 남기지 못해도(own 이 rc 4) 사본 둘은 만들어지고 경고만 한 줄씩 낸다(AC5)
 out="$(python3 -c 'import sys, pathlib; from unittest import mock; sys.path.insert(0, sys.argv[1]); import merge_check as m, workspace
 root, work = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
