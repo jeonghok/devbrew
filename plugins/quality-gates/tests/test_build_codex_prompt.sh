@@ -96,7 +96,7 @@ assert_grep "$i1" '^[0-9a-f]{16}$' "boundary_differs_per_call: intent 칸이 16�
 
 # excluded_slot — 리뷰 diff 가 `review-i<N>.diff` 이고 옆 `review-i<N>.gen-files` 에 exclude 줄이 있으면
 # <diff> 칸 뒤에 뺀 파일 칸과 그 diff(`review-i<N>.gen.diff`)의 절대 경로를 싣는다(설계 §4 · AC7).
-RDX="$T/rd"; mkdir -p "$RDX"
+RDX="$(cd "$T" && pwd)/rd"; mkdir -p "$RDX"  # 빌더는 os.path.abspath 로 TMPDIR 끝 / 가 만든 // 를 접는다 — 기대값도 접는다(pwd -P 는 /private 로 풀려 쓰지 않는다)
 printf 'diff --git a/src/a.py b/src/a.py\n+x {{B_EXCLUDED}} y\n' > "$RDX/review-i1.diff"
 printf 'generated_excluded: 1\ngenerated_flagged: 1\ngenerated_kept: 0\nlarge_files: 0\ntoo_large: 0\nbatches: 1\nexclude\tyarn.lock\tname\t12\t3\nflag\tnew.min.js\tnew-file\n' > "$RDX/review-i1.gen-files"
 printf 'diff --git a/yarn.lock b/yarn.lock\n+lock\n' > "$RDX/review-i1.gen.diff"
