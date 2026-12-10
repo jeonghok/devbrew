@@ -58,4 +58,11 @@ run_gate "$FIX/seed-one-sentence.md" "$GOOD_AUDIT"
   && ok "양성 대조: 깨끗한 seed 는 통과한다" \
   || no "양성 대조: 깨끗한 seed 가 막힌다 — 위 RED 들은 증거가 아니다"
 
+# 「다시 검증할 것」 문단을 한 줄에 한 항목으로 쓴 seed 를 받는다 — 지침(intent-sync · compression.md)이
+# 시키는 꼴을 문법이 거부하게 되면 여기가 RED 다(설계 2026-12-05 정리된 글 · 테스트할 자리).
+run_gate "$FIX/seed-reverify-lines.md" "$GOOD_AUDIT"
+[ $? -eq 0 ] \
+  && ok "한 줄에 한 항목인 「다시 검증할 것」 문단을 받는다" \
+  || no "한 줄에 한 항목인 「다시 검증할 것」 문단이 막힌다 — 지침이 시키는 꼴을 문법이 거부한다"
+
 finish
