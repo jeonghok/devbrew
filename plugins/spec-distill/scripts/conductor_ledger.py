@@ -204,9 +204,11 @@ def pid_alive(pid: int) -> bool:
     return True
 
 
-def may_unlock(reason: Optional[str], alive: Callable[[int], bool], explicit: bool = False) -> Tuple[bool, str]:
+def may_unlock(reason: Optional[str], alive: Callable[[int], bool], explicit: bool = False,
+               own: bool = True) -> Tuple[bool, str]:
     """잠금을 풀어도 되나. Claude agent 잠금이 아니면 어떤 경우에도 풀지 않는다. 주인이 죽었으면 푼다. 살아 있으면
-    explicit(지휘자가 agent 가 돌아온 것을 알고 --unlock 을 준 것)일 때만 푼다. alive 가 예외를 내면 풀지 않는다."""
+    explicit(지휘자가 agent 가 돌아온 것을 알고 --unlock 을 준 것)일 때만 푼다. alive 가 예외를 내면 풀지 않는다.
+    own 이 False(중첩 worktree 의 잠금 — --unlock 이 닿지 않는다)면 사유에 --unlock 을 권하지 않는다."""
     if reason is None:
         return True, "잠기지 않음"
     pid = agent_lock_owner(reason)
@@ -220,12 +222,15 @@ def may_unlock(reason: Optional[str], alive: Callable[[int], bool], explicit: bo
         return True, "pid %d 인 프로세스가 없다" % pid
     if explicit:
         return True, "pid %d 인 프로세스가 있으나 --unlock 을 받았다" % pid
+    if not own:
+        return False, "pid %d 인 프로세스가 있다(잠근 프로세스인지는 확인하지 못했다)" % pid
     return False, ("pid %d 인 프로세스가 있다(잠근 프로세스인지는 확인하지 못했다) — agent 가 돌아온 것을 알면 "
                    "--unlock 으로 푼다" % pid)
 
 
-def dirty_lines(path: Path) -> list:
-    """지우기 전에 보일 것 — 수정 · 추적 안 된 파일과 git 밖 실행 기록 폴더(SDD 원장 등)."""
+def dirty_lines(path: Path, planned: frozenset = frozenset()) -> list:
+    """지우기 전에 보일 것 — 수정 · 추적 안 된 파일, git 밖 실행 기록 폴더(SDD 원장 등), 어느 ref 에도 닿지 않는 detached
+    HEAD 의 올리지 않은 커밋. planned 는 이 지움에서 함께 지울 worktree 의 경로 — 그 HEAD 는 커밋을 지켜 주지 않는다."""
     rc, out, _e = git(path, "-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=all")
     if rc:
         raise Fail(2, "git status 가 실패해 확인하지 못했다(%s): %s" % (path, _e.strip()))
@@ -233,12 +238,13 @@ def dirty_lines(path: Path) -> list:
     work = path / repo_defaults.SDD_WORKSPACE
     if work.is_dir() and any(work.iterdir()):
         lines.append("실행 방식 작업 폴더(git 밖 기록 — 남길 것은 설계문서 절로 옮긴다): %s" % work)
-    lines.extend(unreachable_head_lines(path))
+    lines.extend(unreachable_head_lines(path, planned))
     return lines
 
 
-def unreachable_head_lines(path: Path) -> list:
+def unreachable_head_lines(path: Path, planned: frozenset = frozenset()) -> list:
     """HEAD 가 detached 이고 그 커밋이 어느 ref 에도 다른 worktree 의 HEAD 에도 닿지 않으면 한 줄 — 지우면 잃는다.
+    planned(함께 지울 worktree)의 HEAD 는 커밋을 지켜 주는 뿌리로 치지 않는다.
     git 이 하나라도 실패하면 확인하지 못한 것이므로 「깨끗하다」로 두지 않고 Fail(2) 로 멈춘다."""
     def need(*args, stdin=None):
         p = subprocess.run([GIT, *args], cwd=str(path), capture_output=True, encoding="utf-8",
@@ -266,7 +272,7 @@ def unreachable_head_lines(path: Path) -> list:
     for l in need("worktree", "list", "--porcelain").splitlines():
         if l.startswith("worktree "):
             cur = Path(l[9:]).resolve()
-        elif l.startswith("HEAD ") and cur != me and l[5:].strip("0"):
+        elif l.startswith("HEAD ") and cur != me and cur not in planned and l[5:].strip("0"):
             roots.append(l[5:])
     left = need("rev-list", "-n1", head, "--stdin", stdin="--not\n" + "".join(r + "\n" for r in roots))
     if not left.strip():
@@ -1029,6 +1035,16 @@ def c_resources(root, a) -> int:
     return 0
 
 
+def _nested_inner(root, rp: Path) -> set:
+    """rp 아래에 등록돼 있고 폴더가 있는 중첩 worktree 의 풀어 쓴 경로."""
+    return {w["path"] for w in worktrees(root)[1:] if rp in Path(w["path"]).parents and Path(w["path"]).is_dir()}
+
+
+def _is_nested_folder_line(rp: Path, line: str, inner: set) -> bool:
+    """바깥 worktree 의 「바뀐 파일」 줄이 등록된 중첩 worktree 폴더 자체(정확히 그 경로)인가."""
+    return line.startswith("바뀐 파일: ") and str((rp / line[len("바뀐 파일: "):].rstrip("/")).resolve()) in inner
+
+
 def c_cleanup_check(root, a) -> int:
     path = Path(a.path)
     if not path.is_dir():
@@ -1042,7 +1058,8 @@ def c_cleanup_check(root, a) -> int:
     except Fail as exc:
         print(exc)
         return exc.rc
-    lines = dirty_lines(path)
+    inner = _nested_inner(root, path.resolve())
+    lines = [l for l in dirty_lines(path) if not _is_nested_folder_line(path.resolve(), l, inner)]
     for l in lines:
         print(l)
     if not lines:
@@ -1079,16 +1096,16 @@ def _remove_user_worktree(root, path: Path, unlock: bool, done: list) -> bool:
     nested.sort(key=lambda w: len(Path(w["path"]).parts), reverse=True)
     inner = {w["path"] for w in nested}
     plan = nested + [w for w in items if w["path"] == str(rp)]
+    planned = frozenset(Path(w["path"]).resolve() for w in plan)
     held = []
     for w in plan:
         wp = Path(w["path"])
         require_user_worktree(root, wp)
-        for l in dirty_lines(wp):
-            if wp == rp and l.startswith("바뀐 파일: ") and \
-                    str((rp / l[len("바뀐 파일: "):].rstrip("/")).resolve()) in inner:
+        for l in dirty_lines(wp, planned):
+            if wp == rp and _is_nested_folder_line(rp, l, inner):
                 continue                          # 중첩 worktree 폴더 자체 — 아래에서 따로 살핀다
             held.append("%s: %s" % (wp, l) if wp != rp else l)
-        ok, why = may_unlock(w["locked"], pid_alive, unlock and wp == rp)
+        ok, why = may_unlock(w["locked"], pid_alive, unlock and wp == rp, own=(wp == rp))
         if not ok:
             held.append("%s: %s" % (wp, why))
     if held:
@@ -1169,6 +1186,8 @@ def c_cleanup_epic(root, a) -> int:
     live = {r["이름"] for r in rows["살아 있는 agent"] if r["에픽"] == a.epic}
     n = {"지움": 0, "건너뜀": 0, "못 지움": 0}
     gone: set = set()
+    if not any(r["에픽"] == a.epic for r in rows["자원"]):
+        print("`## 자원` 에 에픽 %s 의 줄이 없다 — 지울 것을 찾지 못했다(에픽 이름이 맞는지는 확인하지 못했다)" % a.epic)
     for r in rows["자원"]:
         if r["에픽"] != a.epic:
             continue

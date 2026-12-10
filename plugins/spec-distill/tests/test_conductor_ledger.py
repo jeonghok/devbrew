@@ -600,6 +600,45 @@ class Resources(Repo):
         self.assertTrue(outer.exists())
         self.assertEqual([r["경로"] for r in self._rows()], [str(outer)])
 
+    def test_cleanup_planned_worktree_head_is_not_a_safe_root(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        outer = self.add_wt("wt-i2")
+        self._row(outer)
+        sh(outer, "commit", "-q", "--allow-empty", "-m", "orphan")
+        head = sh(outer, "rev-parse", "HEAD").strip()
+        inner = outer / ".claude" / "worktrees" / "n-i2"
+        sh(self.w, "worktree", "add", "-q", "--detach", str(inner), head)
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and inner.exists())
+
+    def test_cleanup_planned_worktree_head_held_by_unplanned_still_clean(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        outer = self.add_wt("wt-i2b")
+        self._row(outer)
+        sh(outer, "commit", "-q", "--allow-empty", "-m", "kept")
+        head = sh(outer, "rev-parse", "HEAD").strip()
+        sh(self.w, "worktree", "add", "-q", "--detach", str(self.t / "wt-keeper"), head)
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(outer.exists())
+
+    def test_may_unlock_live_reason_hints_unlock_only_for_own_lock(self):
+        reason = "claude agent agent-x (pid 4242 start Thu Dec  3 10:33:06 2026)"
+        _ok, own = L.may_unlock(reason, lambda pid: True)
+        _ok, nested = L.may_unlock(reason, lambda pid: True, own=False)
+        self.assertIn("--unlock", own)
+        self.assertNotIn("--unlock", nested)
+        self.assertIn("4242", nested)
+
+    def test_cleanup_check_outer_ignores_registered_nested_worktree_folder(self):
+        outer = self._owned_wt("wt-m3", "feature/m3")
+        inner = self._nested(outer, "agent-m3")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 0)
+        (outer / "mine.txt").write_text("x", encoding="utf-8")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 1)
+        self.assertTrue(inner.exists())
+
     def test_cleanup_nested_blocks_outer(self):
         outer = self._owned_wt("wt-out", "feature/out")
         inner = outer / ".claude" / "worktrees" / "qg-base-x"
@@ -3285,6 +3324,15 @@ class EpicCleanup(Repo):
         for k in self.kept + ("live",):
             self.assertTrue(self.paths[k].exists(), k)
             self.assertIn(str(self.paths[k]), rows, k)
+
+    def test_epic_cleanup_unknown_epic_is_zero_and_names_it(self):
+        rc, out = self._epic("NOPE9")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("NOPE9", out)
+        for k in self.targets + self.kept:
+            self.assertTrue(self.paths[k].exists(), k)
+        rc, out = self._epic("A1")
+        self.assertNotIn("NOPE9", out)
 
     def test_epic_cleanup_all_gone_is_zero(self):
         self._live()
