@@ -3,6 +3,8 @@
 # 픽스처는 임시 레포다: 원격은 로컬 bare, origin/HEAD 는 `remote set-head --auto`.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_default_branch.sh
 set -u
+# 실제 남은 디스크 여유에 기대지 않는다 — 이미 준 값(빈 값 포함)은 그대로 둔다
+export SPEC_DISTILL_MERGE_CHECK_FREE_BYTES="${SPEC_DISTILL_MERGE_CHECK_FREE_BYTES-1000000000000000}"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
