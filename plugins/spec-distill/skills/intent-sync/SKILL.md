@@ -67,7 +67,7 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git
 에이전트가 알 수 없는 것.
 
 **방식은 확산 후 압축** — 긴 초안을 먼저 쓰고 **그 다음 깎습니다.** 처음부터 짧게 쓰지
-않습니다. 긴 초안은 `$AUDIT` 의 `## 3. 긴 초안` 절에 남고, seed 로 나가는 것은 깎은 것이며 **깎여 나간 항목은 `$AUDIT` 의
+않습니다. 긴 초안은 `$AUDIT_ABS` 의 `## 3. 긴 초안` 절에 남고, seed 로 나가는 것은 깎은 것이며 **깎여 나간 항목은 `$AUDIT_ABS` 의
 `## seed 에서 덜어 낸 것` 표에 한 줄씩 남습니다**(칸: 항목 · 기준 · 원문 위치 · 되살림 — 출처 링크도 여기 출처
 항목으로). 덜어 낸 것이 없으면 그 절에 `없음` 한 줄을 적습니다(`## 상태` 표에 그 행이 있습니다). 덜어 낸 것 표가 든 audit 은 `.claude/spec-distill/` 에 두지 않는다 — 그 자리는 정리(TTL) 대상이다.
 
@@ -277,7 +277,7 @@ AskUserQuestion({ questions: [
   안고 압축에 들어가지 않는다.
 - 풀이가 없는 라운드는 확인 질문을 싣지 않는다.
 
-**기록** — 질문 · 선택지 · 답 · 확인 결과를 `$AUDIT` 의 `## 2. 질문 전체` 에 라운드마다 템플릿의 줄 모양
+**기록** — 질문 · 선택지 · 답 · 확인 결과를 `$AUDIT_ABS` 의 `## 2. 질문 전체` 에 라운드마다 템플릿의 줄 모양
 그대로 남깁니다(`${CLAUDE_PLUGIN_ROOT}/templates/interview-seed-audit-template.md`). 줄 모양이 계약입니다 —
 «당신이 답한 것» 줄은 리뷰의 정답 출처이고(seed 프로필 `ground_truth`), `- 내가 읽은 것: 「…」 — 고름`
 줄은 `seed_provenance.py marks` 가 «(사용자 확인)» 의 근거로 읽습니다. 꼬리의 «사용자가 적은 말» 칸은 seed
@@ -350,9 +350,9 @@ fi
 | 만드는 것 | 어디에 | 언제 |
 |---|---|---|
 | audit (`$AUDIT_ABS`) | 레포 꼭대기의 의도 폴더(`intent_dir` — `## 상태` 블록의 `$IDIR`) — 쓸 때는 `## 상태` 블록이 낸 절대경로 `$AUDIT_ABS` 를 쓴다 | `## 확산` 1번부터 — 덧붙이기(예외 둘: `## 1` 의 인용 감싸기 · `## 2` 의 어긋난 풀이 줄 제자리 수정). 첫 write 때 frontmatter `session_id: <sid>` 를 적는다 — 이후 라운드의 이름 되찾기가 그 값을 본다 |
-| 긴 초안 | `$AUDIT` 의 `## 3. 긴 초안` 절 | 압축 **직전** — 깎기 전에 여기 먼저 쓴다 |
+| 긴 초안 | `$AUDIT_ABS` 의 `## 3. 긴 초안` 절 | 압축 **직전** — 깎기 전에 여기 먼저 쓴다 |
 | intent-seed (`$SEED_ABS`) | 〃 — 쓸 때는 절대경로 `$SEED_ABS` 를 쓴다 | 압축 직후 — **게이트 직전 구조 검사보다 먼저** |
-| 덜어 낸 것 표 | `$AUDIT` 의 `## seed 에서 덜어 낸 것` 절 | 압축 직후 — seed 와 함께 쓴다 |
+| 덜어 낸 것 표 | `$AUDIT_ABS` 의 `## seed 에서 덜어 낸 것` 절 | 압축 직후 — seed 와 함께 쓴다 |
 | 리뷰 엔진 자리 `$STATE_DIR` — 엔진 원장 · 번들 둘(`$BUNDLE` · `$BUNDLE_RC`) · 리뷰어 산출물(`critic-<i>.txt` · `recritic.txt` · `$CODEX_YAML`) · 저자 편집 기준 사본(`$SEED_BASE`) · 저자 편집 이유 파일(`hunk-reasons.txt`) · 쓴 지적 목록(`hunk-used-findings.txt`) · 동시 리뷰 표지(`reviewing-by` · `last-session`) · `## 2` 답 문구 파일(`said-r<n>.txt` — 질문 라운드마다, 한 줄로 이은 뒤 지운다) | `<state-root>/.docreview/<seed 이름>-<해시>/` | 리뷰 라운드마다 — 경로는 seed 의 절대경로의 순수 함수다 |
 
 **audit 과 seed 는 시점이 다르지만, 둘 다 승인 «전»에 디스크에 있어야 합니다.** audit 은
