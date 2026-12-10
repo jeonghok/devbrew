@@ -46,6 +46,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import branch_tip as branch_tip_mod  # noqa: E402
 import conductor_state as cs  # noqa: E402
+import owner_record  # noqa: E402
 import repo_defaults  # noqa: E402
 import suite_lock  # noqa: E402
 from roadmap_model import DEFAULT_REF, NO_DEFAULT  # noqa: E402
@@ -186,6 +187,7 @@ def make_copies(root: Path, work: Path, branch: str):
         rc, _o, err = git(root, "worktree", "add", "--detach", str(d), base_sha)
         if rc:
             raise Stop(3, "사본을 만들지 못했다(%s): %s" % (d, err))
+        owner_record.record("own", d, purpose=repo_defaults.MERGE_CHECK_DIR)
     rc, _o, err = git(merged, "-c", "user.name=merge-check", "-c", "user.email=merge-check@invalid",
                       "-c", "commit.gpgsign=false", "merge", "--no-ff", "--no-edit", tip)
     if rc:
@@ -200,10 +202,15 @@ def drop_copy(root: Path, d: Path, work: Path) -> None:
     """일회용 사본만 지운다 — work 밖 경로는 건드리지 않는다. 테스트가 남긴 파일 때문에 rmtree 뒤 prune."""
     if work not in d.parents:
         return
+    existed = d.exists()   # 만든 적 없는 사본(일찍 멈춘 실행)이면 남은 다른 기록을 짐작으로 지우지 않는다
+    name = owner_record.admin_name(d) if existed else None   # 지우기 전에 관리 이름을 잡아 둔다 — 지운 뒤 짐작하지 않게
     rc, _o, _e = git(root, "worktree", "remove", "--force", str(d))
     if rc and d.exists():
         shutil.rmtree(str(d), ignore_errors=True)
-        print("[spec-distill] 일회용 사본을 git 으로 지우지 못해 폴더만 지웠다 — 남은 기록은 사용자가 정리한다(%s)" % d)
+        print("[spec-distill] 일회용 사본을 git 으로 지우지 못해 폴더만 지웠다 — "
+              "남은 git worktree 등록은 사용자가 정리한다(git worktree prune)(%s)" % d)
+    if existed and not d.exists():
+        owner_record.record("disown", d, repo=root, name=name)
 
 
 def drop_leftovers(work: Path, keep: Path) -> None:

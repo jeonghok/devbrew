@@ -8,6 +8,13 @@ WT="$PLUGIN_DIR/scripts/qg-worktree.sh"
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
+# 사용자 전역 git 설정이 시험에 섞이지 않고, 시험도 그것을 건드리지 않게 홈 · 전역 설정을 임시로 돌린다.
+ISO_HOME=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
+[ -n "$ISO_HOME" ] && [ -d "$ISO_HOME" ] || { echo "임시 홈을 만들지 못했다" >&2; exit 1; }
+trap 'rm -rf "$ISO_HOME"' EXIT
+export HOME="$ISO_HOME" GIT_CONFIG_GLOBAL="$ISO_HOME/gitconfig" GIT_CONFIG_NOSYSTEM=1
+: > "$GIT_CONFIG_GLOBAL"
+
 new_repo() {   # 커밋 하나짜리 일회용 리포 — 경로를 낸다
   local r; r=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   [ -n "$r" ] && [ -d "$r" ] || { echo "mktemp 실패" >&2; exit 1; }
@@ -270,5 +277,104 @@ mkdir -p "$REPO/.claude/worktrees"
 (cd "$REPO" && git worktree add -q --detach "$ALIAS_DIR/alias/.claude/worktrees/qg-head-alias123" "$sha")
 out=$(cd "$REPO" && "$WT" own-paths "alias123"); assert_eq "$out" ".claude/worktrees/qg-head-alias123" "별칭 경로로 등록한 정확한 이름의 사본도 낸다"
 rm -rf "$REPO" "$ALIAS_DIR"
+
+# --- 주인 기록 (AC4a · AC5 · AC12 · AC14) ---
+echo "[owner_record]"
+mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
+out=$(cd "$REPO" && "$WT" create-baseline "$sha" "ownrec1234567" 2>/dev/null); rc=$?
+assert_eq "$rc" "0" "create-baseline rc 0"
+assert_eq "$out" "$(cd "$REPO" && pwd -P)/.claude/worktrees/qg-base-ownrec12" "표준 출력은 만든 경로 한 줄 그대로다"
+assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-base-ownrec12.purpose)" "qg-base" "만들면 기준선 사본의 주인 기록이 적힌다"
+printf 'mode: range\nstatus: ok\nstart: %s\nend: %s\n' "$sha" "$sha" > "$REPO/range.txt"
+(cd "$REPO" && git commit -q --allow-empty -m second); sha2=$(cd "$REPO" && git rev-parse HEAD)
+printf 'mode: range\nstatus: ok\nstart: %s\nend: %s\n' "$sha" "$sha2" > "$REPO/range.txt"
+hout=$(cd "$REPO" && "$WT" create-head "$sha2" "ownrec1234567" --range "$REPO/range.txt" 2>/dev/null)
+assert_eq "$hout" "$(cd "$REPO" && pwd -P)/.claude/worktrees/qg-head-ownrec12" "create-head 표준 출력도 경로 한 줄이다"
+assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-head-ownrec12.purpose)" "qg-head" "만들면 HEAD 사본의 주인 기록이 적힌다"
+# 숫자 꼬리 고아 키(다른 사본의 남은 기록)가 있어도 지우기 전에 잡아 둔 관리 이름으로 그 기록만 지운다
+git -C "$REPO" config devbrew.worktree.qg-base-ownrec121.purpose orphan
+err=$(cd "$REPO" && "$WT" remove "$out" 2>&1 >/dev/null); assert_eq "$?" "0" "remove rc 0"
+assert_eq "$err" "" "관리 이름을 잡아 지우면 후보가 여럿이라는 경고가 없다"
+git -C "$REPO" config --get devbrew.worktree.qg-base-ownrec12.purpose >/dev/null 2>&1; assert_eq "$?" "1" "지우면 기준선 사본의 주인 기록도 지워진다"
+assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-base-ownrec121.purpose)" "orphan" "숫자 꼬리 고아 키는 그대로다"
+git -C "$REPO" config --unset devbrew.worktree.qg-base-ownrec121.purpose
+git -C "$REPO" config --get devbrew.worktree.qg-head-ownrec12.purpose >/dev/null 2>&1; assert_eq "$?" "0" "다른 사본의 기록은 그대로다"
+(cd "$REPO" && "$WT" remove "$hout" >/dev/null)
+git -C "$REPO" config --get devbrew.worktree.qg-head-ownrec12.purpose >/dev/null 2>&1; assert_eq "$?" "1" "지우면 HEAD 사본의 주인 기록도 지워진다"
+rm -rf "$REPO"
+
+echo "[owner_record_failure_is_not_fatal]"
+mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
+# 스크립트 사본에서 workspace.py 를 뺀다(AC5) — 사본은 심볼릭 링크를 풀지 않고 스크립트만 복사한다
+SCR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$SCR" ] && [ -d "$SCR" ] || exit 1
+cp "$WT" "$SCR/qg-worktree.sh"
+err=$(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "ownfail1234" 2>&1 >"$SCR/out"); rc=$?
+assert_eq "$rc" "0" "workspace.py 가 없어도 create-baseline rc 0"
+assert_eq "$(cat "$SCR/out")" "$(cd "$REPO" && pwd -P)/.claude/worktrees/qg-base-ownfail1" "workspace.py 가 없어도 경로를 낸다"
+assert_eq "$(printf '%s\n' "$err" | wc -l | tr -d ' ')" "1" "남기기 실패는 표준 오류에 한 줄만 낸다"
+assert_contains "$err" "workspace.py" "그 한 줄에 실패 사유(없는 workspace.py)가 든다"
+err=$(cd "$REPO" && "$SCR/qg-worktree.sh" remove "$(cat "$SCR/out")" 2>&1); rc=$?
+assert_eq "$rc" "0" "workspace.py 가 없어도 remove rc 0"
+[ ! -e "$(cat "$SCR/out")" ] && ok "workspace.py 가 없어도 사본은 지워진다" || no "사본이 남았다"
+assert_eq "$(printf '%s\n' "$err" | wc -l | tr -d ' ')" "1" "지우기 실패도 표준 오류에 한 줄만 낸다"
+assert_contains "$err" "workspace.py" "그 한 줄에 실패 사유(없는 workspace.py)가 든다"
+# 늘 rc 4 로 끝나는 가짜 workspace.py
+printf 'import sys\nprint("가짜 실패", file=sys.stderr)\nsys.exit(4)\n' > "$SCR/workspace.py"
+err=$(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "ownfail1234" 2>&1 >/dev/null)
+assert_eq "$(printf '%s\n' "$err" | wc -l | tr -d ' ')" "1" "own 이 rc 4 여도 표준 오류는 한 줄이다"
+assert_contains "$err" "가짜 실패" "그 한 줄에 가짜 workspace.py 가 낸 사유가 든다"
+out=$(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "ownfail1234" 2>/dev/null); rc=$?
+assert_eq "$rc" "0" "own 이 rc 4 여도 create-baseline rc 0"
+assert_eq "$out" "$(cd "$REPO" && pwd -P)/.claude/worktrees/qg-base-ownfail1" "own 이 rc 4 여도 표준 출력은 경로 한 줄이다"
+# 사유가 끝 줄에 있는 여러 줄 오류(argparse · traceback 꼴)는 마지막 빈 줄 아닌 줄을 싣는다
+(cd "$REPO" && "$WT" remove "$out" >/dev/null 2>&1)   # 앞 사본을 치워 own 한 번만 부르게
+printf 'import sys\nsys.stderr.write("usage: workspace.py\\nworkspace.py: error: 끝 줄 사유\\n\\n")\nsys.exit(2)\n' > "$SCR/workspace.py"
+err=$(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "ownfail1234" 2>&1 >/dev/null)
+assert_eq "$(printf '%s\n' "$err" | wc -l | tr -d ' ')" "1" "여러 줄 오류여도 표준 오류는 한 줄이다"
+assert_contains "$err" "끝 줄 사유" "그 한 줄에 마지막 빈 줄 아닌 줄의 사유가 든다"
+rm -rf "$REPO" "$SCR"
+
+echo "[owner_record_stale_copy_order]"
+# 같은 이름을 다시 만들면 앞 사본의 기록을 지운 뒤 새로 적는다 — 받은 인자를 적는 가짜 workspace.py 로 차례를 본다
+mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
+SCR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$SCR" ] && [ -d "$SCR" ] || exit 1
+cp "$WT" "$SCR/qg-worktree.sh"
+printf 'import sys\nwith open(sys.argv[0] + ".log", "a", encoding="utf-8") as f:\n    f.write(" ".join(sys.argv[1:]) + "\\n")\n' > "$SCR/workspace.py"
+(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "order1234" >/dev/null 2>&1)
+(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "order1234" >/dev/null 2>&1)
+assert_eq "$(wc -l < "$SCR/workspace.py.log" | tr -d ' ')" "3" "두 번 만들면 workspace.py 를 세 번 부른다(own · disown · own)"
+assert_eq "$(sed -n 1p "$SCR/workspace.py.log" | cut -d' ' -f1)" "own" "첫 실행은 own 만 부른다"
+assert_eq "$(sed -n 2p "$SCR/workspace.py.log" | cut -d' ' -f1)" "disown" "둘째 실행은 앞 사본의 기록을 먼저 지운다"
+assert_eq "$(sed -n 3p "$SCR/workspace.py.log" | cut -d' ' -f1)" "own" "그 뒤 새 사본의 기록을 적는다"
+assert_eq "$(sed -n 2p "$SCR/workspace.py.log" | cut -d' ' -f2-3)" "--name qg-base-order123" "앞 사본의 기록은 지우기 전에 잡아 둔 관리 이름으로 지운다"
+rm -rf "$REPO" "$SCR"
+
+echo "[owner_record_broken_copy_in_linked_worktree]"
+# 리뷰하는 자리가 링크된 worktree 이고 앞 사본의 .git 파일이 깨졌으면 git 은 그 사본을 바깥 worktree 로 푼다 —
+# 그 바깥 worktree 의 관리 이름을 잡아 그 기록을 지우면 안 된다
+mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
+OUTER="$REPO/.claude/worktrees/outerwt"
+(cd "$REPO" && git worktree add -q --detach "$OUTER" "$sha")
+(cd "$OUTER" && python3 -I -X utf8 "$PLUGIN_DIR/scripts/workspace.py" own --worktree "$OUTER" --purpose outer >/dev/null)
+copy=$(cd "$OUTER" && "$WT" create-baseline "$sha" "brokn1234" 2>/dev/null)
+assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-base-brokn123.purpose)" "qg-base" "바깥 worktree 안에서 만든 사본의 기록이 적힌다"
+rm -f "$copy/.git"
+# 앞 사본의 기록 값을 바꿔 둔다 — 다시 만든 뒤 qg-base 면 새 사본의 기록이 새로 적힌 것이다
+git -C "$REPO" config devbrew.worktree.qg-base-brokn123.purpose stale
+(cd "$OUTER" && "$WT" create-baseline "$sha" "brokn1234" >/dev/null 2>&1)
+assert_eq "$(git -C "$REPO" config --get devbrew.worktree.outerwt.purpose)" "outer" "깨진 사본을 치워도 바깥 worktree 의 기록은 그대로다"
+assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-base-brokn123.purpose)" "qg-base" "다시 만든 사본의 기록이 새로 적힌다"
+rm -rf "$REPO"
+
+echo "[owner_record_link_slot]"
+# 링크 자리(앞 실행이 남긴 링크 · remove 가 받은 링크)는 사용자 worktree 를 가리킬 수 있다 — 그 주인 기록을 건드리지 않는다
+mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
+mkdir -p "$REPO/.claude/worktrees"
+(cd "$REPO" && git worktree add -q --detach "$REPO/.claude/worktrees/userwt" "$sha")
+(cd "$REPO" && python3 -I -X utf8 "$PLUGIN_DIR/scripts/workspace.py" own --worktree "$REPO/.claude/worktrees/userwt" --purpose user >/dev/null)
+ln -s "$REPO/.claude/worktrees/userwt" "$REPO/.claude/worktrees/qg-head-lnkown12"
+(cd "$REPO" && "$WT" remove "$REPO/.claude/worktrees/qg-head-lnkown12" >/dev/null 2>&1)
+assert_eq "$(git -C "$REPO" config --get devbrew.worktree.userwt.purpose)" "user" "링크를 지워도 가리키던 사용자 worktree 의 기록은 그대로다"
+rm -rf "$REPO"
 
 finish

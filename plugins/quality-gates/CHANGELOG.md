@@ -3,6 +3,11 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.5.0] — 2026-12-10
+
+### Added
+- **작업 자리 약속** — 실행마다 만드는 일회용 worktree(`qg-worktree.sh`)가 만들 때 `workspace.py own` 으로 주인을 적고, 지울 때 그 기록을 지운다. 레포 아래 worktree 를 한눈에 보려면 `workspace.py list` 를 쓴다(`references/workspace-convention.md`).
+
 ## [19.4.1] — 2026-12-10
 
 ### Fixed

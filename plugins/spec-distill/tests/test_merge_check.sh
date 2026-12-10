@@ -386,6 +386,37 @@ kept="$(printf '%s\n' "$out" | sed -n 's/^남긴 사본: //p')"
 [ -n "$kept" ] && [ -d "$kept" ] && ok "사본 남기기: 경로가 있다" || no "사본 남기기: 남긴 사본이 없다"
 assert_eq "$(git -C "$W" worktree list | wc -l | tr -d ' ')" "2" "사본 남기기: 합친 사본 하나만 남는다"
 assert_eq "$(ls -A "$(dirname "$kept")" | tr '\n' ' ')" "merged " "사본 남기기: 실행 폴더에는 합친 사본만 남는다(임시 폴더 · 결과 파일은 지운다)"
+# 9b — 주인 기록: 일회용 사본을 만들 때 적고 지울 때 지운다(AC4a). 남긴 사본은 기록이 남고 base 쪽은 없다.
+owner_keys() { git -C "$W" config --local --name-only --get-regexp '^devbrew\.worktree\.' 2>/dev/null; }
+assert_contains "$(owner_keys)" "merged.purpose" "주인 기록: 남긴 합친 사본의 키가 있다"
+assert_eq "$(git -C "$W" config --local --get devbrew.worktree.merged.purpose)" "merge-check" "주인 기록: 목적이 merge-check 다"
+assert_eq "$(owner_keys | grep -c '^devbrew\.worktree\.base\.')" "0" "주인 기록: 지운 base 사본의 키는 없다"
+# 숫자 꼬리 고아 키(merged1)가 있어도 지우기 전에 잡아 둔 관리 이름으로 그 기록만 지운다
+git -C "$W" config devbrew.worktree.merged1.purpose orphan
+err="$(python3 -c 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import merge_check as m
+k = pathlib.Path(sys.argv[3]); m.drop_copy(pathlib.Path(sys.argv[2]), k, k.parent)' "$ROOT/plugins/spec-distill/scripts" "$W" "$kept" 2>&1 >/dev/null)"
+assert_eq "$err" "" "주인 기록: 관리 이름을 잡아 지우면 후보가 여럿이라는 경고가 없다"
+assert_eq "$(owner_keys)" "devbrew.worktree.merged1.purpose" "주인 기록: drop_copy 로 지운 쪽은 키가 없고 고아 키는 그대로다"
+git -C "$W" config --unset devbrew.worktree.merged1.purpose
+# 만든 적 없는 사본(일찍 멈춘 실행)을 지우려 할 때는 남은 고아 키를 짐작으로 지우지 않는다
+git -C "$W" config devbrew.worktree.merged.purpose orphan
+err="$(python3 -c 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import merge_check as m
+w = pathlib.Path(sys.argv[3]); m.drop_copy(pathlib.Path(sys.argv[2]), w / "merged", w)' "$ROOT/plugins/spec-distill/scripts" "$W" "$T/never-made" 2>&1 >/dev/null)"
+assert_eq "$err" "" "주인 기록: 만든 적 없는 사본을 지울 때 경고가 없다"
+assert_eq "$(owner_keys)" "devbrew.worktree.merged.purpose" "주인 기록: 만든 적 없는 사본을 지울 때 고아 키는 그대로다"
+git -C "$W" config --unset devbrew.worktree.merged.purpose
+# 9c — 주인 기록을 남기지 못해도(own 이 rc 4) 사본 둘은 만들어지고 경고만 한 줄씩 낸다(AC5)
+out="$(python3 -c 'import sys, pathlib; from unittest import mock; sys.path.insert(0, sys.argv[1]); import merge_check as m, workspace
+root, work = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+with mock.patch.object(workspace, "own", return_value=(4, "잠금")):
+    base, merged = m.make_copies(root, work, "feature/ut")[:2]
+print("copies", base.is_dir(), merged.is_dir())
+for d in (base, merged):
+    m.drop_copy(root, d, work)' "$ROOT/plugins/spec-distill/scripts" "$W" "$T/own-fails" 2>"$T/own-fails.err")"; rc=$?
+assert_eq "$rc" "0" "주인 기록 실패: 사본 만들기가 끝까지 간다"
+assert_contains "$out" "copies True True" "주인 기록 실패: 사본 둘이 만들어진다"
+assert_eq "$(grep -c '잠금' "$T/own-fails.err")" "2" "주인 기록 실패: 사본마다 경고 한 줄"
+assert_eq "$(wc -l < "$T/own-fails.err" | tr -d ' ')" "2" "주인 기록 실패: 경고 밖의 표준 오류는 없다"
 g remote set-head origin -d
 out="$(mc --branch feature/ut)"; rc=$?
 assert_eq "$rc" "3" "origin/HEAD 없음 → rc 3"
