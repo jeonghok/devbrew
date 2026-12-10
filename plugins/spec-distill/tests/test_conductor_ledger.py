@@ -434,6 +434,48 @@ class Resources(Repo):
         self.assertIn("실행 방식 작업 폴더", out)
         self.assertEqual(self.cli("cleanup-check", "--path", str(self.t / "nope"))[0], 2)
 
+    def test_cleanup_check_lists_unreachable_detached_commit(self):
+        p = self.add_wt("wt-d")
+        sh(p, "commit", "-q", "--allow-empty", "-m", "orphan")
+        short = sh(p, "rev-parse", "--short", "HEAD").strip()
+        rc, out = self.cli("cleanup-check", "--path", str(p))
+        self.assertEqual(rc, 1, out)
+        self.assertIn(short, out)
+
+    def test_cleanup_check_commit_held_by_other_worktree_head_is_clean(self):
+        a = self.add_wt("wt-a")
+        sh(a, "commit", "-q", "--allow-empty", "-m", "orphan")
+        head = sh(a, "rev-parse", "HEAD").strip()
+        self.assertEqual(self.cli("cleanup-check", "--path", str(a))[0], 1)
+        b = self.t / "wt-b2"
+        sh(self.w, "worktree", "add", "-q", "--detach", str(b), head)
+        self.assertEqual(self.cli("cleanup-check", "--path", str(a))[0], 0)
+
+    def test_cleanup_check_tag_on_blob_does_not_break_check(self):
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=str(self.w), env=ENV, input="x",
+                              capture_output=True, encoding="utf-8", check=True).stdout.strip()
+        sh(self.w, "update-ref", "refs/tags/blobtag", blob)
+        p = self.add_wt("wt-t")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(p))[0], 0)
+        sh(p, "commit", "-q", "--allow-empty", "-m", "orphan")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(p))[0], 1)
+
+    def test_cleanup_check_git_failure_is_rc2_not_clean(self):
+        p = self.add_wt("wt-f")
+        gd = Path(sh(p, "rev-parse", "--git-common-dir").strip())
+        gd = gd if gd.is_absolute() else p / gd
+        (gd / "refs" / "heads" / "broken").write_text("1" * 40 + "\n", encoding="utf-8")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(p))[0], 2)
+
+    def test_cleanup_check_detached_on_known_commit_is_clean(self):
+        p = self.add_wt("wt-d")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(p))[0], 0)
+
+    def test_cleanup_check_branch_commit_is_clean(self):
+        p = self.add_wt("wt-b", "feature/b1")
+        sh(p, "commit", "-q", "--allow-empty", "-m", "on branch")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(p))[0], 0)
+
     def test_cleanup_refuses_dirty_and_keeps_branch(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
         p = self.add_wt("wt2", "feature/a1")
@@ -449,6 +491,288 @@ class Resources(Repo):
         self.assertFalse(p.exists())
         self.assertIn("feature/a1", sh(self.w, "branch", "--list", "feature/a1"))
         self.assertEqual(cs.load(L.mpath(self.w, RM), RM)["자원"], [])
+
+    def _owned_wt(self, name, branch):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        p = self.add_wt(name, branch)
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원",
+                 "--cells", "worktree · %s · A1 · 구현 · t" % p)
+        return p
+
+    def _cleanup(self, p, *extra):
+        return self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p), *extra)
+
+    def _lock(self, p, pid):
+        sh(self.w, "worktree", "lock", "--reason", "claude agent agent-x (pid %d start Thu Dec  3 10:33:06 2026)" % pid, str(p))
+
+    def _dead_pid(self):
+        proc = subprocess.Popen(["true"])
+        proc.wait()
+        return proc.pid
+
+    def _live_pid(self):
+        proc = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        return proc.pid
+
+    def test_cleanup_unlocks_dead_agent_lock(self):
+        p = self._owned_wt("wt-lk", "feature/lk")
+        self._lock(p, self._dead_pid())
+        rc, out = self._cleanup(p)
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(p.exists())
+        self.assertIn("feature/lk", sh(self.w, "branch", "--list", "feature/lk"))
+
+    def test_cleanup_live_agent_lock_needs_unlock_flag(self):
+        p = self._owned_wt("wt-live", "feature/live")
+        self._lock(p, self._live_pid())
+        rc, out = self._cleanup(p)
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(p.exists())
+        self.assertEqual(len(self._rows()), 1)
+        rc, out = self._cleanup(p, "--unlock")
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(p.exists())
+        self.assertEqual(self._rows(), [])
+
+    def test_cleanup_keeps_non_agent_lock_even_with_unlock(self):
+        p = self._owned_wt("wt-man", "feature/man")
+        sh(self.w, "worktree", "lock", "--reason", "manual hold", str(p))
+        for extra in ((), ("--unlock",)):
+            rc, out = self._cleanup(p, *extra)
+            self.assertEqual(rc, 1, out)
+            self.assertTrue(p.exists())
+
+    def _nested(self, outer, name="qg-base-z"):
+        inner = outer / ".claude" / "worktrees" / name
+        sh(self.w, "worktree", "add", "-q", "--detach", str(inner), "trunk")
+        return inner
+
+    def test_cleanup_held_outer_keeps_clean_nested(self):
+        outer = self._owned_wt("wt-h1", "feature/h1")
+        inner = self._nested(outer)
+        (outer / "mine.txt").write_text("x", encoding="utf-8")
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and inner.exists())
+
+    def test_cleanup_locked_outer_keeps_clean_nested(self):
+        outer = self._owned_wt("wt-h2", "feature/h2")
+        inner = self._nested(outer)
+        sh(self.w, "worktree", "lock", "--reason", "manual hold", str(outer))
+        rc, out = self._cleanup(outer, "--unlock")
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and inner.exists())
+
+    def test_cleanup_unlock_flag_does_not_reach_nested_lock(self):
+        outer = self._owned_wt("wt-h3", "feature/h3")
+        inner = self._nested(outer, "agent-q")
+        self._lock(inner, self._live_pid())
+        rc, out = self._cleanup(outer, "--unlock")
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and inner.exists())
+
+    def _listed(self):
+        return sh(self.w, "worktree", "list", "--porcelain")
+
+    def test_cleanup_unlock_reaches_nested_lock_of_same_owner(self):
+        outer = self._owned_wt("wt-s1", "feature/s1")
+        inner = self._nested(outer, "agent-s")
+        pid = self._live_pid()
+        self._lock(outer, pid)
+        self._lock(inner, pid)
+        rc, out = self._cleanup(outer, "--unlock")
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(outer.exists() or inner.exists())
+        listed = self._listed()
+        self.assertNotIn(str(outer.resolve()), listed)
+        self.assertNotIn(str(inner.resolve()), listed)
+
+    def test_cleanup_same_owner_nested_lock_without_unlock_stays(self):
+        outer = self._owned_wt("wt-s2", "feature/s2")
+        inner = self._nested(outer, "agent-s")
+        pid = self._live_pid()
+        self._lock(outer, pid)
+        self._lock(inner, pid)
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and inner.exists())
+
+    def test_cleanup_unlock_does_not_reach_nested_lock_of_other_owner(self):
+        outer = self._owned_wt("wt-s3", "feature/s3")
+        inner = self._nested(outer, "agent-s")
+        self._lock(outer, self._live_pid())
+        self._lock(inner, self._live_pid())
+        rc, out = self._cleanup(outer, "--unlock")
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and inner.exists())
+
+    def test_cleanup_success_lists_removed_nested_and_released_lock(self):
+        outer = self._owned_wt("wt-h4", "feature/h4")
+        inner = self._nested(outer, "agent-r")
+        self._lock(inner, self._dead_pid())
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out.count(str(inner)), 2, out)   # 푼 잠금 · 지운 중첩 — 둘 다 알린다
+
+    def test_cleanup_partial_failure_reports_and_drops_removed_rows(self):
+        outer = self._owned_wt("wt-h5", "feature/h5")
+        inner = self._nested(outer)
+        self._row(inner)
+        real = L.git
+
+        def fake(root, *args):
+            if args[:2] == ("worktree", "remove") and args[2] == str(outer.resolve()):
+                return 1, "", "forced failure"
+            return real(root, *args)
+        buf = io.StringIO()
+        with mock.patch.object(L, "git", fake), redirect_stdout(buf):
+            rc = L.main(["--root", str(self.w), "cleanup", "--roadmap", RM, "--session", SID, "--path", str(outer)])
+        self.assertEqual(rc, 3, buf.getvalue())
+        self.assertIn(str(inner.resolve()), buf.getvalue())
+        self.assertFalse(inner.exists())
+        self.assertTrue(outer.exists())
+        self.assertEqual([r["경로"] for r in self._rows()], [str(outer)])
+
+    def test_cleanup_planned_worktree_head_is_not_a_safe_root(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        outer = self.add_wt("wt-i2")
+        self._row(outer)
+        sh(outer, "commit", "-q", "--allow-empty", "-m", "orphan")
+        head = sh(outer, "rev-parse", "HEAD").strip()
+        inner = outer / ".claude" / "worktrees" / "n-i2"
+        sh(self.w, "worktree", "add", "-q", "--detach", str(inner), head)
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and inner.exists())
+
+    def test_cleanup_planned_worktree_head_held_by_unplanned_still_clean(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        outer = self.add_wt("wt-i2b")
+        self._row(outer)
+        sh(outer, "commit", "-q", "--allow-empty", "-m", "kept")
+        head = sh(outer, "rev-parse", "HEAD").strip()
+        sh(self.w, "worktree", "add", "-q", "--detach", str(self.t / "wt-keeper"), head)
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(outer.exists())
+
+    def test_may_unlock_live_reason_hints_unlock_only_for_own_lock(self):
+        reason = "claude agent agent-x (pid 4242 start Thu Dec  3 10:33:06 2026)"
+        _ok, own = L.may_unlock(reason, lambda pid: True)
+        _ok, nested = L.may_unlock(reason, lambda pid: True, own=False)
+        self.assertIn("--unlock", own)
+        self.assertNotIn("--unlock", nested)
+        self.assertIn("4242", nested)
+
+    def test_cleanup_check_outer_ignores_registered_nested_worktree_folder(self):
+        outer = self._owned_wt("wt-m3", "feature/m3")
+        inner = self._nested(outer, "agent-m3")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 0)
+        (outer / "mine.txt").write_text("x", encoding="utf-8")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 1)
+        self.assertTrue(inner.exists())
+
+    def test_cleanup_check_dirty_nested_worktree_is_held(self):
+        outer = self._owned_wt("wt-m4", "feature/m4")
+        inner = self._nested(outer, "agent-m4")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 0)
+        (inner / "stray.txt").write_text("x", encoding="utf-8")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 1)
+        self.assertTrue(inner.exists() and outer.exists())
+
+    def test_cleanup_check_shared_unreachable_head_is_held(self):
+        outer = self._owned_wt("wt-m5", "feature/m5")
+        sh(outer, "switch", "-q", "--detach")
+        sh(outer, "commit", "-q", "--allow-empty", "-m", "orphan")
+        head = sh(outer, "rev-parse", "HEAD").strip()
+        inner = outer / ".claude" / "worktrees" / "n-m5"
+        sh(self.w, "worktree", "add", "-q", "--detach", str(inner), head)
+        self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 1)
+        self.assertTrue(outer.exists() and inner.exists())
+
+    def test_cleanup_check_live_locked_nested_worktree_is_held(self):
+        outer = self._owned_wt("wt-m6", "feature/m6")
+        inner = self._nested(outer, "agent-m6")
+        sh(self.w, "worktree", "lock", "--reason",
+           "claude agent agent-x (pid %d start Thu Dec  3 10:33:06 2026)" % os.getpid(), str(inner))
+        self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 1)
+
+    def test_cleanup_check_notes_unlock_only_for_outer_live_lock(self):
+        outer = self._owned_wt("wt-m7", "feature/m7")
+        rc, out = self.cli("cleanup-check", "--path", str(outer))
+        self.assertEqual(rc, 0)
+        self.assertNotIn("--unlock", out)
+        sh(self.w, "worktree", "lock", "--reason",
+           "claude agent agent-x (pid %d start Thu Dec  3 10:33:06 2026)" % os.getpid(), str(outer))
+        rc, out = self.cli("cleanup-check", "--path", str(outer))
+        self.assertEqual(rc, 0)
+        self.assertIn("--unlock", out)
+        self.assertEqual(self._cleanup(outer)[0], 1)
+        self.assertEqual(self._cleanup(outer, "--unlock")[0], 0)
+
+    def test_cleanup_check_no_unlock_note_for_dead_owner_lock(self):
+        outer = self._owned_wt("wt-m8", "feature/m8")
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait()
+        sh(self.w, "worktree", "lock", "--reason",
+           "claude agent agent-x (pid %d start Thu Dec  3 10:33:06 2026)" % proc.pid, str(outer))
+        rc, out = self.cli("cleanup-check", "--path", str(outer))
+        self.assertEqual(rc, 0)
+        self.assertNotIn("--unlock", out)
+
+    def test_cleanup_nested_blocks_outer(self):
+        outer = self._owned_wt("wt-out", "feature/out")
+        inner = outer / ".claude" / "worktrees" / "qg-base-x"
+        sh(self.w, "worktree", "add", "-q", "--detach", str(inner), "trunk")
+        (inner / "stray.txt").write_text("x", encoding="utf-8")
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists())
+        self.assertTrue(inner.exists())
+        (inner / "stray.txt").unlink()
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(outer.exists())
+        self.assertFalse(inner.exists())
+        self.assertEqual(self._rows(), [])
+
+    def _three_deep(self, tag):
+        outer = self._owned_wt("wt-%s" % tag, "feature/%s" % tag)
+        mid = self._nested(outer, "agent-%s" % tag)
+        deep = self._nested(mid, "qg-base-%s" % tag)
+        return outer, mid, deep
+
+    def _listed(self):
+        return sh(self.w, "worktree", "list", "--porcelain")
+
+    def test_cleanup_three_levels_clean_removes_all(self):
+        outer, mid, deep = self._three_deep("t3a")
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 0, out)
+        for d in (outer, mid, deep):
+            self.assertFalse(d.exists())
+            self.assertNotIn(str(d.resolve()), self._listed())
+
+    def test_cleanup_check_three_levels_clean_is_ok(self):
+        outer, mid, deep = self._three_deep("t3b")
+        self.assertEqual(self.cli("cleanup-check", "--path", str(outer))[0], 0)
+        self.assertTrue(outer.exists() and mid.exists() and deep.exists())
+
+    def test_cleanup_three_levels_dirty_deep_keeps_all(self):
+        outer, mid, deep = self._three_deep("t3c")
+        (deep / "stray.txt").write_text("x", encoding="utf-8")
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and mid.exists() and deep.exists())
+
+    def test_cleanup_three_levels_dirty_mid_keeps_all(self):
+        outer, mid, deep = self._three_deep("t3d")
+        (mid / "stray.txt").write_text("x", encoding="utf-8")
+        rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(outer.exists() and mid.exists() and deep.exists())
 
     def _owner_keys(self):
         """레포 설정에 남은 worktree 주인 기록 키(devbrew.worktree.*) — 없으면 빈 글."""
@@ -545,6 +869,17 @@ class Resources(Repo):
         self.assertEqual(rc, 0, out)
         self.assertEqual(err.getvalue(), "", "후보가 여럿이라는 경고가 없다")
         self.assertEqual(self._owner_keys(), "devbrew.worktree.merged1.purpose", "지운 사본의 키만 없고 고아 키는 그대로다")
+
+    def test_cleanup_disowns_nested_worktrees_too(self):   # AC18 — 함께 지운 중첩 worktree 의 주인 기록도 지운다
+        import workspace
+        outer, mid, deep = self._three_deep("t3own")
+        with mock.patch.dict(os.environ, ENV):
+            for d in (outer, mid, deep):
+                self.assertEqual(workspace.own(str(d), SID, "A1", None)[0], 0)
+            self.assertGreaterEqual(len(self._owner_keys().splitlines()), 3, self._owner_keys())
+            rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self._owner_keys(), "", "지운 세 worktree 의 주인 기록이 모두 없다")
 
     def _mdir(self):
         return L.mpath(self.w, RM).parent
@@ -3205,6 +3540,233 @@ class TeamRulingsInReports(TLS.TeamRepo):   # AC28 — team 형식의 audit · r
         intents = (out_dir / "intents.md").read_text(encoding="utf-8")
         self.assertIn("### A1", intents)   # 양성 대조 — A1 절이 실렸다
         self.assertIn("#### 판정(결과 파일)\n\n- " + self.RULING, intents)
+
+
+class AgentLock(Repo):
+    REASON = "claude agent agent-a23273d12d80f8676 (pid 7311 start Thu Dec  3 10:33:06 2026)"
+
+    def unlock(self, reason, alive=lambda pid: False, explicit=False):
+        return L.may_unlock(reason, alive, explicit)
+
+    def test_owner_reads_the_pid(self):
+        self.assertEqual(L.agent_lock_owner(self.REASON), 7311)
+
+    def test_owner_rejects_other_shapes(self):
+        for reason in ("", "manual hold", "claude agent a (pid x start Thu Dec  3 10:33:06 2026)",
+                       "claude agent a (pid 12345678901 start t)", self.REASON + "\n"):
+            self.assertIsNone(L.agent_lock_owner(reason), reason)
+
+    def test_not_locked_unlocks(self):
+        self.assertTrue(self.unlock(None)[0])
+
+    def test_foreign_shape_stays_locked_even_explicit(self):
+        for reason in ("manual hold", ""):
+            for alive in (lambda pid: True, lambda pid: False):
+                self.assertFalse(self.unlock(reason, alive, True)[0], reason)
+
+    def test_dead_owner_unlocks(self):
+        self.assertTrue(self.unlock(self.REASON, lambda pid: False)[0])
+
+    def test_live_owner_needs_explicit(self):
+        ok, why = self.unlock(self.REASON, lambda pid: True)
+        self.assertFalse(ok)
+        self.assertIn("7311", why)
+        self.assertTrue(self.unlock(self.REASON, lambda pid: True, True)[0])
+
+    def test_alive_failure_stays_locked(self):
+        def boom(pid):
+            raise OSError("no")
+        self.assertFalse(self.unlock(self.REASON, boom)[0])
+        self.assertFalse(self.unlock(self.REASON, boom, True)[0])
+
+    def test_pid_alive_reads_the_process_table(self):
+        proc = subprocess.Popen(["sleep", "30"])
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        self.assertTrue(L.pid_alive(proc.pid))
+        proc.kill()
+        proc.wait()
+        self.assertFalse(L.pid_alive(proc.pid))
+
+    def test_pid_alive_permission_denied_is_alive_other_errors_raise(self):
+        with mock.patch.object(L.os, "kill", side_effect=PermissionError):
+            self.assertTrue(L.pid_alive(1))
+        with mock.patch.object(L.os, "kill", side_effect=OSError(22, "x")):
+            with self.assertRaises(OSError):
+                L.pid_alive(1)
+
+    def test_worktrees_reads_lock_reason(self):
+        wt, wt2, wt3 = (self.t / n for n in ("wt-a", "wt-b", "wt-c"))
+        sh(self.w, "worktree", "add", "-q", "-b", "x/a", str(wt))
+        sh(self.w, "worktree", "add", "-q", "-b", "x/b", str(wt2))
+        sh(self.w, "worktree", "add", "-q", "-b", "x/c", str(wt3))
+        sh(self.w, "worktree", "lock", "--reason", self.REASON, str(wt))
+        sh(self.w, "worktree", "lock", str(wt2))
+        by = {i["path"]: i["locked"] for i in L.worktrees(self.w)}
+        self.assertEqual(by[str(wt.resolve())], self.REASON)
+        self.assertEqual(by[str(wt2.resolve())], "")
+        self.assertIsNone(by[str(wt3.resolve())])
+
+
+class EpicCleanup(Repo):
+    """cleanup --epic — 그 에픽 몫 일회용(대조 사본 · 리뷰 묶음 · files/tmp 항목)만 한 번에 지운다."""
+
+    def setUp(self):
+        super().setUp()
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        self.mdir = L.mpath(self.w, RM).parent
+        self.paths = {}
+        for key, epic, rel in (("tmp", "A1", "files/tmp/a1-impl"), ("pack", "A1", "review/pack1"),
+                               ("relay", "A1", "files/relay/A1"), ("report", "A1", "files/report/A1"),
+                               ("other", "A2", "files/tmp/a2-impl"), ("misc", "-", "files/tmp/misc"),
+                               ("live", "A1", "files/tmp/a1-fix"), ("a10", "A10", "files/tmp/a10-impl")):
+            p = self.mdir / rel
+            p.mkdir(parents=True)
+            (p / "x.md").write_text("x", encoding="utf-8")
+            self.paths[key] = p
+            self._row(p, epic)
+        run = self.mdir / "merge-check" / "run-x"
+        run.mkdir(parents=True)
+        copy = run / "merged"
+        sh(self.w, "worktree", "add", "-q", "--detach", str(copy), "trunk")
+        (copy / "dirty.txt").write_text("x", encoding="utf-8")   # 추적 안 된 파일이 있어도 대조 사본은 지운다
+        self.paths["copy"] = copy
+        self._row(copy, "A1")
+        self.run_dir = run
+        self.targets = ("tmp", "pack", "copy")
+        self.kept = ("relay", "report", "other", "misc", "a10")
+
+    def _row(self, p, epic):
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원",
+                 "--cells", "tmp · %s · %s · 일회용 · t" % (p, epic))
+
+    def _live(self):
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
+                 "--cells", "a1-fix · A1 · 구현 · %s · t" % self.paths["live"])
+
+    def _epic(self, epic="A1", session=SID):
+        return self.cli("cleanup", "--roadmap", RM, "--session", session, "--epic", epic)
+
+    def _row_paths(self):
+        return {r["경로"] for r in cs.load(L.mpath(self.w, RM), RM)["자원"]}
+
+    def test_epic_cleanup_targets_only_its_disposables(self):
+        self._live()
+        # 다른 에픽의 agent 가 같은 이름이어도 이 에픽의 폴더를 막지 못한다
+        self.assertEqual(self.cli("add", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
+                                  "--cells", "a1-impl · A2 · 구현 · %s · t" % self.paths["other"])[0], 0)
+        rc, out = self._epic()
+        self.assertEqual(rc, 1, out)
+        rows = self._row_paths()
+        for k in self.targets:
+            self.assertFalse(self.paths[k].exists(), k)
+            self.assertNotIn(str(self.paths[k]), rows, k)
+        for k in self.kept + ("live",):
+            self.assertTrue(self.paths[k].exists(), k)
+            self.assertIn(str(self.paths[k]), rows, k)
+
+    def test_epic_cleanup_unknown_epic_is_zero_and_names_it(self):
+        rc, out = self._epic("NOPE9")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("NOPE9", out)
+        for k in self.targets + self.kept:
+            self.assertTrue(self.paths[k].exists(), k)
+        rc, out = self._epic("A1")
+        self.assertNotIn("NOPE9", out)
+
+    def test_epic_cleanup_all_gone_is_zero(self):
+        self._live()
+        self.assertEqual(self._epic()[0], 1)
+        self.assertTrue(self.paths["live"].exists())
+        self.assertEqual(self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
+                                  "--where", "이름=a1-fix")[0], 0)
+        rc, out = self._epic()
+        self.assertEqual(rc, 0, out)
+        for k in self.targets + ("live",):
+            self.assertFalse(self.paths[k].exists(), k)
+        for k in self.kept:
+            self.assertTrue(self.paths[k].exists(), k)
+        self.assertFalse(self.run_dir.exists())
+        self.assertEqual(self._epic()[0], 0)   # 이제 대상 0개 — 그래도 0
+
+    def test_epic_cleanup_removes_plain_file_under_tmp(self):
+        f = self.mdir / "files" / "tmp" / "note.md"
+        f.write_text("x", encoding="utf-8")
+        self._row(f, "A1")
+        self.assertEqual(self._epic()[0], 0)
+        self.assertFalse(f.exists())
+        self.assertNotIn(str(f), self._row_paths())
+
+    def test_epic_cleanup_unexpected_error_in_one_target_does_not_stop_others(self):
+        real = L._cleanup_one
+
+        def flaky(root, a, path):
+            if path == self.paths["tmp"]:
+                raise RuntimeError("boom")
+            return real(root, a, path)
+        with mock.patch.object(L, "_cleanup_one", flaky):
+            rc, out = self._epic()
+        self.assertEqual(rc, 3, out)
+        self.assertTrue(self.paths["tmp"].exists())
+        self.assertIn(str(self.paths["tmp"]), self._row_paths())
+        for k in ("pack", "copy"):
+            self.assertFalse(self.paths[k].exists(), k)
+            self.assertNotIn(str(self.paths[k]), self._row_paths(), k)
+
+    def test_epic_cleanup_rejects_empty_epic_and_unlock(self):
+        for extra in (("--epic", ""), ("--epic", "A1", "--unlock")):
+            rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, *extra)
+            self.assertEqual(rc, 2, extra)
+        for p in self.paths.values():
+            self.assertTrue(p.exists())
+
+    def test_epic_cleanup_no_targets_is_zero(self):
+        self.assertEqual(self._epic("A9")[0], 0)
+        for p in self.paths.values():
+            self.assertTrue(p.exists())
+
+    def test_epic_cleanup_missing_path_drops_row(self):
+        shutil.rmtree(str(self.paths["tmp"]))
+        rc, out = self._epic()
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn(str(self.paths["tmp"]), self._row_paths())
+
+    def test_epic_cleanup_suite_lock_skips_copy(self):
+        lock = suite_lock.lock_path(self.mdir)
+        lock.mkdir(parents=True)
+        (lock / "owner").write_text("%d t\n" % os.getpid(), encoding="utf-8")
+        rc, out = self._epic()
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(self.paths["copy"].exists())
+        self.assertIn(str(self.paths["copy"]), self._row_paths())
+        for k in ("tmp", "pack"):   # 한 대상이 막혀도 다른 대상은 지운다
+            self.assertFalse(self.paths[k].exists(), k)
+
+    def test_epic_cleanup_symlink_is_not_removed_rc3(self):
+        shutil.rmtree(str(self.paths["tmp"]))
+        outside = self.t / "outside"
+        outside.mkdir()
+        self.paths["tmp"].symlink_to(outside)
+        rc, out = self._epic()
+        self.assertEqual(rc, 3, out)
+        self.assertTrue(outside.is_dir())
+        self.assertIn(str(self.paths["tmp"]), self._row_paths())
+        self.assertFalse(self.paths["pack"].exists())
+
+    def test_epic_cleanup_needs_seat(self):
+        self.cli("release", "--roadmap", RM, "--session", SID)
+        rc, out = self._epic()
+        self.assertEqual(rc, 5, out)
+        for p in self.paths.values():
+            self.assertTrue(p.exists())
+
+    def test_cleanup_needs_path_or_epic(self):
+        for extra in ((), ("--path", str(self.paths["tmp"]), "--epic", "A1")):
+            buf = io.StringIO()
+            with redirect_stderr(buf), self.assertRaises(SystemExit) as cm:
+                self.cli("cleanup", "--roadmap", RM, "--session", SID, *extra)
+            self.assertEqual(cm.exception.code, 2)
+        self.assertTrue(self.paths["tmp"].exists())
 
 
 if __name__ == "__main__":
