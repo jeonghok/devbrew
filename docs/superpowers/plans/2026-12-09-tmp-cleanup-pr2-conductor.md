@@ -18,8 +18,8 @@
 - `plugins/*/scripts/*.py` 의 `open(` · `.read_text(` 에는 `encoding=`. `"python3"` 리터럴 금지. `re.compile` 리터럴은 `"## 6. 사용자 원문"` 앞머리와 3글자 넘게 겹치지 않게(`test_check_brief.sh` §6단일화).
 - 잠금 판정 · 지우기 판정은 보안 갈래(`docs/testing.md` 「보안 갈래」 — 경로와 링크의 울타리 · 믿지 않는 입력의 검증): 변이 넷(삭제 · 추가 · 반전 · 형태 바꾸기)으로 RED 를 보이고 양성 대조를 둔다. 변이 전에 커밋하고, 되돌릴 때는 `git checkout HEAD -- <파일>` 뒤 `git diff HEAD` 로 확인한다. 변이 사본은 결과를 적은 뒤 지운다.
 - 테스트를 돌릴 때 `PYTHONDONTWRITEBYTECODE=1`. 과제는 고친 파일을 덮는 테스트만 돌린다 — 전체 스위트는 Task 6 에서 한 번.
-- 사람에게 내는 글(출력 줄 · 사유)은 `shared/style/plain-language.md`.
-- 판: spec-distill minor(PR 1 머지 뒤의 판에서 다음 minor — PR 1 이 12.9.2 면 12.10.0). 머지 직전 `origin/main` 판을 `git diff` 로 견준다.
+- 출력 글(줄 · 사유)은 고정하지 않는다. 아래에 적힌 글은 예시이고, 시험은 종료 코드 · 파일과 줄의 상태 · 경로나 해시 같은 값만 단언한다 — 문장을 단언하지 않는다(2026-12-10 사용자 결정 — 말 지침을 걷어내는 방향).
+- 판: spec-distill minor(PR 1 머지 뒤 main 이 12.13.1 이므로 12.14.0). 머지 직전 `origin/main` 판을 `git diff` 로 견주고, 움직였으면 그 위의 다음 minor 를 쓴다.
 - 구현 커밋마다 트레일러 `Spec: docs/superpowers/specs/2026-12-09-tmp-cleanup-leaks-design.md`.
 
 ## Review Focus
@@ -41,7 +41,7 @@
 **Interfaces:**
 - Produces: `dirty_lines(path: Path) -> list` 가 HEAD 가 detached 이고 그 커밋이 `git for-each-ref` 의 어느 ref(로컬 · 원격 브랜치 · 태그)와 다른 worktree 의 HEAD 에서도 닿지 않을 때 `"올리지 않은 커밋: <짧은 해시> — 어느 브랜치에도 없다"` 한 줄을 더한다. 브랜치에 서 있으면 더하지 않는다.
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다** — `test_cleanup_check_lists_unreachable_detached_commit`: `add_wt("wt-d")`(detached) 안에서 빈 커밋 하나(`commit --allow-empty`) → `cleanup-check` 의 rc 1 · 출력에 「올리지 않은 커밋」. 짝 `test_cleanup_check_detached_on_known_commit_is_clean`: 커밋하지 않은 detached worktree → rc 0. 짝 `test_cleanup_check_branch_commit_is_clean`: 브랜치 worktree 에서 커밋 → rc 0.
+- [ ] **Step 1: 실패하는 테스트를 쓴다** — `test_cleanup_check_lists_unreachable_detached_commit`: `add_wt("wt-d")`(detached) 안에서 빈 커밋 하나(`commit --allow-empty`) → `cleanup-check` 의 rc 1 · 출력에 그 커밋의 짧은 해시. 짝 `test_cleanup_check_detached_on_known_commit_is_clean`: 커밋하지 않은 detached worktree → rc 0. 짝 `test_cleanup_check_branch_commit_is_clean`: 브랜치 worktree 에서 커밋 → rc 0.
 - [ ] **Step 2: 돌려서 첫 테스트만 실패하는 것을 본다** — `cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_conductor_ledger.Resources -v 2>&1 | tail -20`
 - [ ] **Step 3: `dirty_lines` 에 판정을 더한다** — 닿음 판정은 `git rev-list -n1 <HEAD> --not <다른 ref 전부와 다른 worktree HEAD>` 가 비어 있지 않은지로 한다.
 - [ ] **Step 4: 돌려서 통과를 본다** — 같은 명령, `Resources` 전부 OK.
@@ -50,6 +50,8 @@
 ---
 
 ### Task 2: Claude agent 잠금을 풀어도 되는지 가린다
+
+> 2026-12-10 정정(사용자 결정 — 설계 §2 「잠금」): 아래 판정표는 바뀌었다. 하니스가 잠금 시각을 UTC 로 적고 `ps` 는 지역 시각으로 내서, 시작 시각 비교가 살아 있는 주인을 죽은 것으로 읽었다. 이제 `agent_lock_owner` 는 꼴만 보고 pid 를 낸다(`\d{1,10}` · ASCII). `pid_alive(pid) -> bool` 은 `os.kill(pid, 0)` 으로 본다(없음 → False · 권한 거부 → True · 그 밖은 예외). `may_unlock(reason, alive, explicit=False)` 의 판정은 이렇다: 잠기지 않음 → 푼다 · 다른 꼴 → 안 푼다(`explicit` 이어도) · 주인 죽음 → 푼다 · 살아 있음 → `explicit` 일 때만 푼다 · `alive` 예외 → 안 푼다. `ps_lstart` · `ancestor_pids` · 시각 꼴 검사는 뺐다.
 
 **Files:**
 - Modify: `plugins/spec-distill/scripts/conductor_ledger.py:167-182` (`worktrees` 가 `locked` 줄을 읽는다) · 새 함수 둘
@@ -78,6 +80,8 @@
 ---
 
 ### Task 3: `cleanup` 의 worktree 갈래가 잠금 · 중첩을 다룬다
+
+> 2026-12-10 정정: `cleanup --path` 에 `--unlock` 을 더한다 — 살아 있는 주인의 Claude agent 잠금을 지휘자가 풀라고 넘기는 인자다(걸음 4, agent 가 돌아온 뒤). 시험은 이렇게 바뀐다: 죽은 주인 → rc 0 · 살아 있는 주인 → `--unlock` 없이 rc 1, 있으면 rc 0 · `manual hold` → `--unlock` 이 있어도 rc 1 · 중첩은 그대로.
 
 **Files:**
 - Modify: `plugins/spec-distill/scripts/conductor_ledger.py:1011-1023` (`c_cleanup` 의 `else` 갈래)
@@ -119,7 +123,7 @@
   - 종료 코드: 0 대상이 모두 지워졌다(대상 0개 포함) · 1 건너뛴 것이 있다(살아 있는 agent · 스위트 잠금 중) · 3 못 지운 것이 있다(1 과 함께면 3) · 5 표지를 쥐지 않았다.
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다** — 한 기계 상태에 줄 여덟: 에픽 A1 의 `files/tmp/a1-impl`(대상) · A1 의 대조 사본 `merge-check/run-x/merged`(대상) · A1 의 `review/pack1`(대상) · A1 의 `files/relay/A1`(비대상) · A1 의 `files/report/A1`(비대상) · A2 의 `files/tmp/a2-impl`(비대상) · 에픽 칸 `-` 인 `files/tmp/misc`(비대상) · A1 의 `files/tmp/a1-fix` 인데 `## 살아 있는 agent` 에 `a1-fix · A1 · …` 가 있음(건너뜀).
-  - `test_epic_cleanup_targets_only_its_disposables`: rc 1(건너뜀 하나) · 대상 셋은 폴더와 줄이 없음 · 비대상 넷과 건너뜀 하나는 폴더와 줄이 남음 · 마지막 줄 `정리 — 지움 3 · 건너뜀 1 · 못 지움 0`.
+  - `test_epic_cleanup_targets_only_its_disposables`: rc 1(건너뜀 하나) · 대상 셋은 폴더와 줄이 없음 · 비대상 넷과 건너뜀 하나는 폴더와 줄이 남음(센 수는 폴더 · 줄 상태로 확인한다 — 요약 줄의 글자를 단언하지 않는다).
   - `test_epic_cleanup_all_gone_is_zero`: 살아 있는 agent 줄을 지우고 다시 → rc 0.
   - `test_epic_cleanup_missing_path_drops_row`: 대상 폴더를 먼저 지워 두면 줄만 빠지고 `지움` 으로 센다.
   - `test_epic_cleanup_suite_lock_skips_copy`: 스위트 잠금을 쥔 채 → 대조 사본은 `건너뜀`, rc 1.
@@ -142,9 +146,9 @@
 **Interfaces:**
 - Produces: `need_bytes(root: Path, rev: str) -> int` — `git ls-tree -r -l <rev>` 의 크기 합 × `SPACE_FACTOR` + `SPACE_MARGIN`. 상수 `SPACE_FACTOR = 3` · `SPACE_MARGIN = 2 * 1024**3`(설계 §2.4 — Step 5 의 실측으로 맞춘다).
 - Produces: `free_bytes(path: Path) -> int` — `shutil.disk_usage(path).free`. 시험에서 갈아 끼울 수 있게 환경 변수 `SPEC_DISTILL_MERGE_CHECK_FREE_BYTES`(정수)가 있으면 그 값을 쓴다 — 이름이 시험용임을 주석에 밝힌다.
-- 모자라면 `Stop(3, …)` — 글: `남은 공간이 모자라 스위트 대조를 띄우지 않았다 — 필요 약 <x> GB · 남은 <y> GB. 공간을 비운 뒤 다시 돌린다`. 사본 · 실행 폴더를 만들지 않는다(잠금은 잡기 전에 본다).
+- 모자라면 `Stop(3, …)` — 글에는 필요한 공간과 남은 공간 수치를 싣는다(문장은 고정하지 않는다). 사본 · 실행 폴더를 만들지 않는다(잠금은 잡기 전에 본다).
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다** — `SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=1` 로 `mc` → rc 3 · 출력에 「남은 공간이 모자라」 · `merge-check/run-*` 없음. 짝: 값을 `10**15` 로 → 지금과 같은 rc(0)와 머리 줄.
+- [ ] **Step 1: 실패하는 테스트를 쓴다** — `SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=1` 로 `mc` → rc 3 · `merge-check/run-*` 없음. 짝: 값을 `10**15` 로 → 지금과 같은 rc(0)와 머리 줄.
 - [ ] **Step 2: 돌려서 실패를 본다** — `PYTHONDONTWRITEBYTECODE=1 bash plugins/spec-distill/tests/test_merge_check.sh 2>&1 | grep -E '공간|FAIL'`
 - [ ] **Step 3: 두 함수를 쓰고 잠금을 잡기 전에 본다**
 - [ ] **Step 4: 돌려서 통과를 본다**
@@ -164,10 +168,11 @@
 - [ ] **Step 1: 문서 시험을 먼저 찾는다** — `git grep -ln "conductor-dispatch.md\|conducting-step-4.md\|conducting-step-6.md" plugins/spec-distill/tests` 로 이 셋의 글자를 보는 시험을 찾고, 고칠 문장을 핀으로 박은 것이 있으면 그 시험을 새 문장에 맞춘다(지키던 뜻이 사라지지 않게).
 - [ ] **Step 2: 세 문서를 고친다**
   - `conductor-dispatch.md` 5: 「하위는 자기 폴더만 쓰고 지운다」 를 뜻으로 바꾼다 — 하위는 자기 폴더만 쓴다 · 변이 사본 같은 일회용 사본은 결과를 적은 즉시 지운다 · 꼭대기 결과물은 두고 폴더는 머지 뒤 지휘자가 지운다. 하위가 띄우는 하위 agent 에게도 이 줄을 싣는다고 적는다.
-  - `conducting-step-4.md`: 격리 하위 agent 가 돌아오면, 결과가 알려 준 worktree 경로(없으면 `## 살아 있는 agent` 의 worktree 칸)를 `ledger cleanup --roadmap <로드맵> --session <세션> --path <경로>` 로 지운다 · 경로가 둘 다 없으면 하니스가 이미 치운 것 · 다음 일꾼에게 넘길 실행 방식 작업 폴더가 있으면 백업한 뒤 지운다 · rc 1 이면 그 줄을 사용자에게 보이고 묻는다.
-  - `conducting-step-6.md`: 「머지된 에픽의 worktree 는 … 지운다」 바로 뒤에 「같은 자리에서 `ledger cleanup --roadmap <로드맵> --session <세션> --epic <에픽>` 으로 그 에픽의 일꾼 임시 폴더 · 남긴 대조 사본 · 리뷰 묶음을 지운다 — 0 이 아니면 그 줄들을 보인다」.
+  - `conducting-step-4.md`: 격리 하위 agent 가 돌아오면, 결과가 알려 준 worktree 경로(없으면 `## 살아 있는 agent` 의 worktree 칸)를 `ledger cleanup --roadmap <로드맵> --session <세션> --path <경로> --unlock` 으로 지운다(agent 가 돌아왔으므로 그 잠금을 풀어도 된다) · 경로가 둘 다 없으면 하니스가 이미 치운 것 · 다음 일꾼에게 넘길 실행 방식 작업 폴더가 있으면 백업한 뒤 지운다 · rc 1 이면 그 줄을 사용자에게 보이고 묻는다.
+  - `conducting-step-4.md` 의 세션 담당자 갈래(2026-12-10 추가 — 지휘의 기본 일꾼은 hc 세션이다): 세션 담당자는 에픽 worktree 에서 `--cwd` 로 돌고, 그 세션이 띄운 하위 agent 의 worktree 는 에픽 worktree 안에 중첩되며 잠금 주인은 그 세션 프로세스다. 거두기에서 세션을 닫은 **뒤에** 정리한다 — 닫으면 주인이 죽어 `--unlock` 없이 풀린다. 에픽 worktree 는 머지까지 쓰므로 여기서 지우지 않는다(걸음 6 이 중첩째 지운다).
+  - `conducting-step-6.md`: 「머지된 에픽의 worktree 는 … 지운다」 바로 뒤에 「같은 자리에서 `ledger cleanup --roadmap <로드맵> --session <세션> --epic <에픽>` 으로 그 에픽의 일꾼 임시 폴더 · 남긴 대조 사본 · 리뷰 묶음을 지운다」. 결과를 사람에게 어떻게 보일지는 적지 않는다.
 - [ ] **Step 3: 문서 시험과 부재 확인을 돌린다** — Step 1 에서 찾은 시험들 + `git grep -n "자기 폴더만 쓰고 지운다" plugins/` 가 0건(AC12).
 - [ ] **Step 4: 판을 올리고 CHANGELOG 에 적는다** — `### Added`(`cleanup --epic`) · `### Changed`(worktree 정리의 잠금 · 중첩 · 안 올린 커밋, 대조 전 공간 확인, 지시서 셋). `shared/tests/test_changelog_integrity.sh` 를 돌린다.
 - [ ] **Step 5: 커밋한다** — `docs(spec-distill): 머지 뒤 · 일꾼이 돌아온 뒤 정리하는 때를 지시서에 적는다`
-- [ ] **Step 6: 끝에서 끝으로 걸어 본다** — 임시 레포에 로드맵 기계 상태를 만들고(`test_conductor_ledger.py` 의 `Repo` 받침과 같은 꼴), 에픽 하나에 tmp 폴더 · 대조 사본 · 잠긴 agent worktree(이 셸이 조상인 pid 로 잠금)를 두고, 걸음 4 의 `cleanup --path` → 걸음 6 의 `cleanup --epic` 을 차례로 불러 모두 사라지고 브랜치는 남는 것을 본다. 결과를 PR 본문에 싣는다.
+- [ ] **Step 6: 끝에서 끝으로 걸어 본다** — 임시 레포에 로드맵 기계 상태를 만들고(`test_conductor_ledger.py` 의 `Repo` 받침과 같은 꼴), 에픽 하나에 tmp 폴더 · 대조 사본 · 잠긴 agent worktree(실제 하니스 잠금 꼴 — 시각은 UTC — 살아 있는 pid 로 잠금)와, 세션 담당자 길 하나(에픽 worktree 안에 중첩된 agent worktree, 이미 끝난 pid 로 잠금)를 두고, 걸음 4 의 `cleanup --path` → 걸음 6 의 `cleanup --epic` 을 차례로 불러 모두 사라지고 브랜치는 남는 것을 본다. 결과를 PR 본문에 싣는다.
 - [ ] **Step 7: 전체 스위트(공유 스위트 잠금 아래 한 번) · qg** — PR 본문에 `Closes #393`, qg 판정, 끝에서 끝 결과.
