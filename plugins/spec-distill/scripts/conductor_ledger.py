@@ -55,6 +55,7 @@ import branch_tip  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import gh_repo  # noqa: E402
 import human_lines as HL  # noqa: E402
+import owner_record  # noqa: E402
 import repo_defaults  # noqa: E402
 import session_record  # noqa: E402
 import suite_lock  # noqa: E402
@@ -1112,11 +1113,13 @@ def _remove_worktree(root, w: dict, done: list, force: bool = False) -> None:
         if rc:
             raise Fail(3, "worktree 잠금을 풀지 못했다: %s" % err)
         unlocked = True
+    name = owner_record.admin_name(w["path"])   # 지우기 전에 관리 이름을 잡아 둔다 — 지운 뒤 짐작하지 않게
     rc, _o, err = git(root, "worktree", "remove", *(["--force"] if force else []), w["path"])
     if rc:
         if unlocked:
             done.append((w["path"], True, False))
         raise Fail(3, "worktree 를 지우지 못했다: %s" % err)
+    owner_record.record("disown", w["path"], repo=root, name=name)
     done.append((w["path"], unlocked, True))
 
 

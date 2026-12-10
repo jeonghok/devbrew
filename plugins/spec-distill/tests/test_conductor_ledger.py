@@ -774,6 +774,113 @@ class Resources(Repo):
         self.assertEqual(rc, 1, out)
         self.assertTrue(outer.exists() and mid.exists() and deep.exists())
 
+    def _owner_keys(self):
+        """레포 설정에 남은 worktree 주인 기록 키(devbrew.worktree.*) — 없으면 빈 글."""
+        r = subprocess.run(["git", "-C", str(self.w), "config", "--local", "--name-only", "--get-regexp", r"^devbrew\.worktree\."],
+                           env=ENV, capture_output=True, encoding="utf-8")
+        return r.stdout.strip()
+
+    def test_cleanup_disowns_removed_epic_worktree(self):   # AC4a
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        p = self.add_wt("wt-own", "feature/a1")
+        self._row(p)
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, ENV):
+            self.assertEqual(workspace.own(str(p), SID, "A1", None)[0], 0)
+            self.assertIn("wt-own", self._owner_keys())
+            # 숫자 꼬리 고아 키가 있어도 지우기 전에 잡아 둔 관리 이름으로 그 기록만 지운다
+            sh(self.w, "config", "devbrew.worktree.wt-own1.purpose", "orphan")
+            with redirect_stderr(err):
+                rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(p.exists())
+        self.assertEqual(err.getvalue(), "", "후보가 여럿이라는 경고가 없다")
+        self.assertEqual(self._owner_keys(), "devbrew.worktree.wt-own1.purpose",
+                         "지운 worktree 의 주인 기록 키는 없고 고아 키는 그대로다")
+
+    def test_cleanup_disown_failure_only_warns(self):   # AC5
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        p = self.add_wt("wt-own2", "feature/a2")
+        self._row(p)
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, ENV), mock.patch.object(workspace, "disown_name", side_effect=RuntimeError("boom")), \
+                redirect_stderr(err):
+            rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(p.exists())
+        self.assertEqual(self._rows(), [], "자원 줄은 그대로 빠진다")
+        lines = err.getvalue().splitlines()
+        self.assertEqual(len(lines), 1, err.getvalue())
+        self.assertIn("boom", lines[0], "그 한 줄에 실패 사유가 든다")
+
+    def test_cleanup_disown_rc4_or_missing_module_only_warns(self):   # AC5 — 예외 없는 실패 · import 실패
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        cases = (
+            ("wt-own3", "feature/a3", mock.patch.object(workspace, "disown_name", return_value=(4, "잠금")), "잠금"),
+            ("wt-own4", "feature/a4", mock.patch.dict(sys.modules, {"workspace": None}), "workspace"),
+        )
+        for name, branch, patch, why in cases:
+            p = self.add_wt(name, branch)
+            self._row(p)
+            err = io.StringIO()
+            with mock.patch.dict(os.environ, ENV), patch, redirect_stderr(err):
+                rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+            self.assertEqual(rc, 0, out)
+            self.assertFalse(p.exists(), name)
+            lines = err.getvalue().splitlines()
+            self.assertEqual(len(lines), 1, err.getvalue())
+            self.assertIn(why, lines[0], "그 한 줄에 실패 사유가 든다")
+        self.assertEqual(self._rows(), [], "자원 줄은 그대로 빠진다")
+
+    def test_cleanup_admin_name_crash_warns_once_and_guesses(self):   # 관리 이름 잡기가 터져도 경고 한 줄 · 짐작으로 지운다
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        p = self.add_wt("wt-own5", "feature/a5")
+        self._row(p)
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, ENV):
+            self.assertEqual(workspace.own(str(p), SID, "A1", None)[0], 0)
+            with mock.patch.object(workspace, "admin_name", side_effect=TypeError("boom")), redirect_stderr(err):
+                rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("정리했다", out)
+        self.assertFalse(p.exists())
+        self.assertEqual(len(err.getvalue().splitlines()), 1, err.getvalue())
+        self.assertEqual(self._owner_keys(), "", "짐작으로 지운다")
+
+    def test_cleanup_disowns_removed_merge_copy(self):
+        import workspace
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        copy = self._mdir() / "merge-check" / "run-z" / "merged"
+        copy.parent.mkdir(parents=True)
+        sh(self.w, "worktree", "add", "-q", "--detach", str(copy), "trunk")
+        self._row(copy)
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, ENV):
+            self.assertEqual(workspace.own(str(copy), SID, None, "merge-check")[0], 0)
+            self.assertIn("merged", self._owner_keys())
+            # 숫자 꼬리 고아 키가 있어도 지우기 전에 잡아 둔 관리 이름으로 그 기록만 지운다
+            sh(self.w, "config", "devbrew.worktree.merged1.purpose", "orphan")
+            with redirect_stderr(err):
+                rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(copy))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(err.getvalue(), "", "후보가 여럿이라는 경고가 없다")
+        self.assertEqual(self._owner_keys(), "devbrew.worktree.merged1.purpose", "지운 사본의 키만 없고 고아 키는 그대로다")
+
+    def test_cleanup_disowns_nested_worktrees_too(self):   # AC18 — 함께 지운 중첩 worktree 의 주인 기록도 지운다
+        import workspace
+        outer, mid, deep = self._three_deep("t3own")
+        with mock.patch.dict(os.environ, ENV):
+            for d in (outer, mid, deep):
+                self.assertEqual(workspace.own(str(d), SID, "A1", None)[0], 0)
+            self.assertGreaterEqual(len(self._owner_keys().splitlines()), 3, self._owner_keys())
+            rc, out = self._cleanup(outer)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self._owner_keys(), "", "지운 세 worktree 의 주인 기록이 모두 없다")
+
     def _mdir(self):
         return L.mpath(self.w, RM).parent
 

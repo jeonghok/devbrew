@@ -1,14 +1,20 @@
 # Changelog
 
-## [12.14.0] — 2026-12-10
+## [12.15.0] — 2026-12-10
 
 ### Added
 - **`ledger cleanup --epic <에픽>`** — 머지된 에픽의 일꾼 임시 폴더 · 남긴 대조 사본 · 리뷰 묶음을 한 번에 지운다. 대상마다 따로 판정하고, 종료 코드는 3 > 1 > 0 중 나쁜 쪽이며 `--unlock` 은 받지 않는다(#393).
 
 ### Changed
-- **worktree 정리** — `ledger cleanup --path` 가 하니스 잠금(주인이 죽었으면 풀고, 살았으면 `--unlock` 일 때만 대상의 잠금과 같은 주인의 중첩 agent 잠금을 푼다) · 중첩 worktree(가장 깊은 것부터, 전부 아니면 아무것도 안 지움) · 안 올린 커밋을 지우기 전에 모두 확인한다.
+- **worktree 정리** — `ledger cleanup --path` 가 하니스 잠금(주인이 죽었으면 풀고, 살았으면 `--unlock` 일 때만 대상의 잠금과 같은 주인의 중첩 agent 잠금을 푼다) · 중첩 worktree(가장 깊은 것부터, 전부 아니면 아무것도 안 지움) · 안 올린 커밋을 지우기 전에 모두 확인한다. 지운 worktree 마다(중첩 포함) 그 주인 기록도 지운다.
 - **스위트 대조** — `merge_check.py` 가 사본을 만들기 전에 남은 공간을 확인하고 모자라면 띄우지 않는다. 공간을 재지 못하면 알리고 진행한다.
 - **지휘 지시서 셋** — `conductor-dispatch.md` 는 하위가 자기 폴더만 쓰고 일회용 사본은 결과를 적는 즉시 지우며 폴더는 머지 뒤 지휘자가 지운다고 말한다. `conducting-step-4.md` 는 걸음 3 이 놓은 옛 에픽 worktree 를 지우는 때(세션 담당자 길은 아무것도 지우지 않는다)를, `conducting-step-6.md` 는 머지 뒤 에픽 worktree 와 그 에픽의 agent worktree 를 지우고 `cleanup --epic` 을 부르는 때를 적는다. `ledger cleanup-check` 는 중첩 worktree 까지 지우기와 같은 확인을 한다.
+
+## [12.14.0] — 2026-12-10
+
+### Added
+- **작업 자리 약속** — 지휘자와 intent-sync 가 만드는 worktree 의 주인을 `workspace.py own` 으로 적는다. 대조 사본(`merge_check.py`)과 에픽 worktree 정리(`conductor_ledger.py cleanup`)는 worktree 를 만들거나 지울 때 그 주인 기록을 적거나 지운다. 레포 아래 worktree 를 한눈에 보려면 `workspace.py list` 를 쓴다(`references/workspace-convention.md`).
+- 원격 서버에서는 레포 자리를 그 서버의 `devbrew.workspaceRoot` 에서 가져온다. 서버에 레포가 없으면 지휘자가 한 번 묻고 clone 한다(`references/conductor-remote.md`).
 
 ## [12.13.1] — 2026-12-10
 
