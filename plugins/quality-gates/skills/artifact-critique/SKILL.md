@@ -39,7 +39,7 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git
 |---|---|
 | rc 0 (`[devbrew-deps] ok …`) | 아래 절차로 간다 — `project_dir` 는 E2 가 정한다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다 |
-| 그 밖 | `[quality-gates] artifact-critique 의존 확인 실패 — 필요한 프로그램의 판을 확인하지 못했다(rc <값>).` 와 펜스 출력을 내고 멈춘다 |
+| 그 밖 | `[quality-gates] artifact-critique 의존 확인 실패 — 필요한 프로그램을 확인하지 못했다(rc <값>).` 와 펜스 출력을 내고 멈춘다 |
 
 # Artifact Critique (`/quality-gates:artifact-critique`)
 

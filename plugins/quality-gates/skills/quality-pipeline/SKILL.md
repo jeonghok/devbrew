@@ -40,7 +40,7 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git,
 |---|---|
 | rc 0 (`[devbrew-deps] ok …`) | 아래 `## Preflight` 로 간다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다 |
-| 그 밖 | `[quality-gates] quality-pipeline 의존 확인 실패 — 필요한 프로그램의 판을 확인하지 못했다(rc <값>).` 와 펜스 출력을 내고 멈춘다 |
+| 그 밖 | `[quality-gates] quality-pipeline 의존 확인 실패 — 필요한 프로그램을 확인하지 못했다(rc <값>).` 와 펜스 출력을 내고 멈춘다 |
 
 # Quality Gates — In-Turn Orchestrator (v19.0.0)
 

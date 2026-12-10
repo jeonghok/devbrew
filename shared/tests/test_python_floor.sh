@@ -756,7 +756,6 @@ done
 
 note "── 축 J: 훅 바닥 = 의존 목록의 python-hook 행 (AC19) ─────────────────"
 # python-hook 행은 훅이 해석기를 부르는 플러그인(hooks.json 에서 센다)의 의존 목록에만 있다 — 양 · 음 짝.
-# 그 행의 앞 두 숫자가 해석기의 FLOOR_MAJOR.FLOOR_MINOR 와 같다. 바닥 숫자는 위에서 해석기에서 도출했다.
 hook_plugins=""; row_plugins=""
 for d in plugins/*/; do
   p="${d%/}"; p="${p#plugins/}"
@@ -768,9 +767,6 @@ for d in plugins/*/; do
   hrow="$(grep -E '^\| python-hook \|' "$dep" | head -1)"
   [ -n "$hrow" ] || continue
   row_plugins="$row_plugins $p"
-  hv="$(printf '%s' "$hrow" | sed -n 's/^| python-hook | \([0-9][0-9]*\)\.\([0-9][0-9]*\)\.[0-9][0-9]* |.*/\1.\2/p')"
-  assert_eq "${hv:-못 읽음}" "${FLOOR_MAJOR_VAL}.${FLOOR_MINOR_VAL}" \
-    "J: $p 의 python-hook 행 앞 두 숫자가 해석기 바닥 ${FLOOR_MAJOR_VAL}.${FLOOR_MINOR_VAL} 와 같다"
 done
 [ -n "$hook_plugins" ] && ok "J: 해석기를 부르는 훅이 있는 플러그인을 도출했다 ($hook_plugins )" \
   || no "J: 해석기를 부르는 훅이 있는 플러그인을 하나도 못 찾았다 — 대조가 공허하다"

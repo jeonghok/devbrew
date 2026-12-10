@@ -123,7 +123,6 @@
 
 - 한계는 `## 한계` 절에 있다.
 - **P8 (재사용) — 있는 것 먼저** — 설계를 타는 일에서 맞는 있는 것이 있으면 그 위에서 만드는 것을 기본으로 둔다. 적는 법은 `references/existing-first.md` 한 곳에 있고, 컨텍스트 쌓기의 「있는 것 먼저」 문단과 넘김 줄 둘이 그 글을 가리킨다. 설계문서 리뷰의 층 2 `approaches_comparison` 이 「있는 것 검토」 절을 읽고, 마지막 전체 리뷰가 고른 것을 실제로 썼는지 묻는다.
-- **P8 (이식성) — 의존 판** — 의존의 최소 판을 손으로 적지 않는다. `scripts/check_deps.py measure` 가 개발 당시 깔린 판을 재서 `dependencies.md` 에 쓰고, 진입은 그 표와 지금 판을 대조해 없거나 낮으면 멈춘다(`check_deps.py entry`).
 - **P23 (상류 · 하류 연계) — 공유 스위트 잠금 하나** — 지휘자의 스위트 대조 · 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트가 로드맵마다 하나인 잠금(`<기계 상태 폴더>/files/suite-lock`)을 함께 쓴다. 정본은 `shared/suite-lock/suite_lock.py` 하나이고 두 플러그인이 `scripts/suite_lock.py` 링크로 싣는다. 지휘자는 qg 호출 줄에 `--suite-lock` 으로 그 자리를 싣고, qg 가 겹쳐 돌았다고 낸 줄을 그대로 보인다.
 - **P2 (Ambiguity Gate)** — numerical 거부 (philosophy P2). 설계문서의 모호성은 `doc-critic` 층 2 가 판정한다 — 필수 섹션 구조 게이트는 없다(위 Law 1).
 - **P12 (Trivia escape)** — `/context-build` first-step rule (판정 기준은 한 문장으로 설명 가능한가 — typo / 주석-only / formatting / rename / 짧은 안전 동사는 예시). 파일 수는 자격 기준이 아니다.
