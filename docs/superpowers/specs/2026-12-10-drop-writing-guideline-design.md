@@ -278,6 +278,7 @@ next_phase: superpowers:writing-plans
 | `conductor-dispatch.md` · `conducting-manual.md` 의 「배경을 먼저 쉬운 말로 쓰고 …」 지시 | 지휘 문서의 화면 글 지시다 | E8 |
 | docreview agent 셋의 「내부 번호 없이 쉬운 말로 쓴다」 줄과 그 테스트 | 리뷰어 역할 파일이라 따로 갈라 승인받는다(묶음 S29) | E10 |
 | E4 계획에서 규칙 파일을 가리키는 여섯 자리 고치기(상류 · 하류 연계의 E4 행) | 이 에픽이 머지되면 그 파일이 없다 | E4 |
+| `shared/docreview/references/reviewing-document.md` 의 「줄일 때의 규칙 넷」 앞머리 인용(「스크립트·subagent 가 낸 원문은 고치지 않는다」)과 `plugins/spec-distill/tests/test_ask_material_wiring.sh` 의 그 단언 | E4 계획에 걷는 항목이 이미 있다(사용자 2026-12-12 — §3). E4 계획을 고칠 때 그 항목은 빼지 않는다 | E4 |
 
 ## 번호 대조
 
