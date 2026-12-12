@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # 지휘자의 qg 리뷰 절차가 호출 줄에 잠금 인자 하나만 싣고 돌아온 결과를 보관한 result.md 로 가린다 — 정적 락이다. 잠그는 파일:
 #   plugins/spec-distill/skills/epic-conductor/references/qg-review.md(본문 대부분) · plugins/spec-distill/skills/epic-conductor/SKILL.md(## 보이기 의 qg 문장)
-#   plugins/spec-distill/dependencies.md(quality-gates 행)
-#   plugins/quality-gates/.claude-plugin/plugin.json(판)
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_qg_review_readable.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -290,39 +288,5 @@ SHOW="$(awk '$0 == "## 보이기" { on = 1; next } on && /^## / { exit } on' "$S
 one "$SHOW" 'qg 담당자가 돌려준 리뷰 결과는 `references/qg-review.md` 의 `### 결과 글` 틀대로 맥락 머리로 시작하는 글로 보인 뒤 묻고, 질문 문장 앞머리에 에픽 이름을 쓴다.' "skill-show-line(AC5): 보이기의 qg 문장이 결과 글 틀만 가리킨다"
 zero "$SHOW" '## 묻기' "skill-show-line(AC5) 음성: 지운 ## 묻기 절을 가리키지 않는다(양성 짝: 위 줄)"
 zero "$SHOW" '따로 된 앞 글 뒤에 묻고' "skill-show-line 음성: 옛 앞 글 문장이 없다(양성 짝: 맥락 머리 문장)"
-
-# deps-min-qg (AC8) — 의존 표의 quality-gates 최소 판이 19.0.0(의도 점검 단계를 걷어 낸 판) 이상이고
-# 지금 quality-gates plugin.json 의 판 이하다(파일에서 읽어 수로 견준다 — quality-gates 만 올리는 PR 이 이 락을 깨지 않는다)
-QGV="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$ROOT/plugins/quality-gates/.claude-plugin/plugin.json" | head -1)"
-QGROW="$(grep -F '| quality-gates | ' "$ROOT/plugins/spec-distill/dependencies.md" | head -1)"
-QGMIN="$(printf '%s\n' "$QGROW" | awk -F'|' '{ gsub(/^ +| +$/, "", $3); print $3 }')"
-[ -n "$QGV" ] && [ -n "$QGROW" ] && ok "deps-min-qg: 두 값을 읽었다" || no "deps-min-qg: 판 또는 표 행을 읽지 못했다 — 아래 단언이 공허하다"
-# ver_cmp <a> <b> — a<b 면 -1, 같으면 0, a>b 면 1. 둘 중 하나라도 <수>.<수>.<수> 꼴이 아니면 bad
-ver_cmp() {
-  awk -v a="$1" -v b="$2" 'BEGIN {
-    if (a !~ /^[0-9]+\.[0-9]+\.[0-9]+$/ || b !~ /^[0-9]+\.[0-9]+\.[0-9]+$/) { print "bad"; exit }
-    split(a, x, "."); split(b, y, ".")
-    for (i = 1; i <= 3; i++) { if (x[i] + 0 < y[i] + 0) { print -1; exit } if (x[i] + 0 > y[i] + 0) { print 1; exit } }
-    print 0 }'
-}
-LOW="$(ver_cmp "$QGMIN" 19.0.0)"
-HIGH="$(ver_cmp "$QGMIN" "$QGV")"
-# qg_max_ok <라벨> — 최소 판(QGMIN)이 지금 qg plugin.json 의 판(QGV) 이하인가(HIGH). deps-min-qg · deps-min-qg-suite-lock 이 함께 쓴다
-qg_max_ok() {
-  case "$HIGH" in -1|0) ok "${1}: 그 판(${QGMIN})이 quality-gates plugin.json 의 판(${QGV}) 이하" ;; *) no "${1}: 그 판(${QGMIN})이 quality-gates plugin.json 의 판(${QGV}) 이하 (${HIGH})" ;; esac
-}
-case "$LOW" in 0|1) ok "deps-min-qg: dependencies.md 의 quality-gates 최소 판(${QGMIN})이 19.0.0 이상" ;; *) no "deps-min-qg: dependencies.md 의 quality-gates 최소 판(${QGMIN})이 19.0.0 이상 (${LOW})" ;; esac
-# deps-low-qg — 「없을 때」 칸이 깔린 판이 낮을 때의 동작과 푸는 길도 적는다(판 칸은 check_deps.py 몫)
-assert_contains "$QGROW" '깔린 판이 19.0.0 보다 낮으면' "deps-low-qg: 낮은 판(19.0.0 미만)의 동작이 quality-gates 행에"
-assert_contains "$QGROW" '지휘자는 그 결과를 읽지 않으므로 비용만 든다 — quality-gates 를 19.0.0 이상으로 올린다' "deps-low-qg: 낮은 판의 비용과 푸는 길이 quality-gates 행에"
-zero "$QGROW" '--answered' "deps-low-qg 음성: 없는 인자 --answered 를 말하지 않는다(양성 짝: 19.0.0 줄)"
-qg_max_ok deps-min-qg
-# deps-min-qg-suite-lock (AC17) — 최소 판이 18.1.0(`--suite-lock` 이 처음 나온 판) 이상이고 지금 qg plugin.json 의 판 이하
-SLLOW="$(ver_cmp "$QGMIN" 18.1.0)"
-case "$SLLOW" in 0|1) ok "deps-min-qg-suite-lock: quality-gates 최소 판(${QGMIN})이 18.1.0 이상" ;; *) no "deps-min-qg-suite-lock: quality-gates 최소 판(${QGMIN})이 18.1.0 이상 (${SLLOW})" ;; esac
-qg_max_ok deps-min-qg-suite-lock
-# deps-low-qg-suite-lock (AC17) — 「없을 때」 칸이 잠금 인자를 모르는 낮은 판의 동작과 푸는 길도 적는다
-assert_contains "$QGROW" '스위트 잠금 자리 없이 돈다' "deps-low-qg-suite-lock: 낮은 판이면 잠금 자리 없이 돈다"
-assert_contains "$QGROW" '18.1.0 이상으로 올리면 풀린다' "deps-low-qg-suite-lock: 푸는 길(18.1.0 이상)"
 
 finish
