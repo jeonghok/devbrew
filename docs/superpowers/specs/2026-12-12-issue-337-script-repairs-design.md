@@ -42,7 +42,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 
 - 새 확인(테스트 케이스 · 문구 락) · 새 알림 · 새 화면 글 지시를 더하는 것. 이 에픽이 테스트에서 하는 일은 바꾼 글자의 기대값을 맞추는 것과 지운 함수의 확인 줄을 지우는 것뿐이다.
 - 고치는 김에 이웃 글이나 코드를 다듬는 것.
-- 닫는 항목의 자리를 건드리는 것.
+- 닫는 항목이 가리킨 글자나 동작을 바꾸는 것.
 
 ## Constraints
 
@@ -76,7 +76,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 
 | 번호 | 자리 | 지금 | 고치는 꼴 | 보이는 변화 |
 |---|---|---|---|---|
-| RC42 | `plugins/spec-distill/scripts/check_brief.py` — 거부 말 `:1908` · 경계 사유 `:1815` · 웹 끔 알림 `:81-83` | `N1b — {msg} (payload §6 앵커: …)` · `…나머지」(N1a)도 「payload §6」(N1b)도…` · `…금지(N1a)·…요구(#13)·…결속(N2)은…` | 번호 꼬리표 `N1a` · `N1b` · `N2` · `#13` 만 뗀다(앞머리 `N1b — ` 와 괄호째). 나머지 글자는 그대로다 — 거부 말은 `{msg}` 로 바로 시작한다(예: `audit §6 의 S2 가 payload §6 에 없다 (payload §6 앵커: …)`) | 게이트의 판정 JSON 과 stderr 알림(도구 출력 — 모델이 읽고 고친다) |
+| RC42 | `plugins/spec-distill/scripts/check_brief.py` — 거부 말 `:1908` · 경계 사유 `:1815` · 웹 끔 알림 `:81-83` | `N1b — {msg} (payload §6 앵커: …)` · `…나머지」(N1a)도 「payload §6」(N1b)도…` · `…금지(N1a)·…요구(#13)·…결속(N2)은…` | 번호 꼬리표 `N1a` · `N1b` · `N2` · `#13` 만 뗀다(앞머리 `N1b — ` 와 괄호째). 나머지 글자는 그대로다 — 거부 말은 `{msg}` 로 바로 시작한다(예: `audit §6 의 S2 가 payload §6 에 없다 — payload §6 은 원문 전량이다 (payload §6 앵커: …)`) | 게이트의 판정 JSON 과 stderr 알림(도구 출력 — 모델이 읽고 고친다) |
 | RC43 | `plugins/spec-distill/references/compression.md:50-51` | `…금지(N1a) · …전부(N1b) · …결속(N2).` | 괄호 셋을 지운다. 문장은 그대로다 | 없음(모델이 읽는 글) |
 | RC104 | `plugins/project-init/switches.md:13` · `plugins/project-init/README.md:101` | `` `disableAllHooks`(모든 플러그인의 훅이 함께 꺼진다) `` | `` `disableAllHooks`(모든 플러그인의 훅과 설정에 직접 적은 훅이 함께 꺼진다) `` — 두 파일을 같은 글자로 | 은퇴한 끄기 이름을 켠 사용자의 진입 화면 `대신:` 줄 · README |
 | RC122 | `plugins/spec-distill/scripts/state_path.py:63-66` | `[spec-distill] session_id unresolved (env+payload empty) — state write skipped, hook output retained` | `, hook output retained` 를 지운다(이제 없는 훅을 말한다). 나머지 글자는 그대로다 | 세션 번호를 못 구했을 때의 stderr 한 줄 |
@@ -99,8 +99,8 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
   - RC77 드문 권한 · 이름 길이 오류에서 오류 줄 대신 traceback
   - RC82 번들이 줄 나눔 글자를 `\uXXXX` 로 적을 때, 사용자가 같은 여섯 글자를 직접 친 경우와 구별되지 않는다
   - RC84 종료 코드 0 · 3 밖의 내부 오류 갈래에 시험이 없다
-  - RC86 파일 이름이 `roadmap.md` 가 아니면 뒤 판정을 돌지 않는다 · RC87 진입이 결과물 · 상태 파일에는 경로 검사를 걸지 않는다(커밋 단계가 건다)
-  - RC98 team 형식 생성기가 링크 · 밖 seed 를 따라 읽는다 — 두 생성기가 링크된 seed 를 다르게 읽는 차이 자체는 앞선 설계가 알고 적어 둔 것이고 시험(`test_raw_source.py` 의 「적어 둔 차이」 사례)이 그 차이를 그대로 문다
+  - RC86 파일 이름이 `roadmap.md` 가 아니면 뒤 판정을 돌지 않는다 · RC87 진입이 결과물 · 상태 파일에는 작업 트리 안인지 보는 검사를 걸지 않는다(의도 폴더 바로 아래인지는 진입이 보고, 그 검사는 커밋 단계가 건다)
+  - RC98 team 형식 생성기가 링크된 seed 를 따라 읽는다(작업 트리 밖의 기록 파일은 거절한다) — 두 생성기가 링크된 seed 를 다르게 읽는 차이 자체는 앞선 설계가 알고 적어 둔 것이고 시험(`test_raw_source.py` 의 「적어 둔 차이」 사례)이 그 차이를 그대로 문다
 - **스크립트가 내는 글 다듬기 — 둘**(같은 답). 다른 로드맵(「뻔한 장단점 글」)이 스크립트의 화면 글을 한꺼번에 바꿀 예정이고, 그 로드맵의 열린 PR(#459)은 RC112 의 질문 글을 글자 그대로 둔다고 설계에 적었다.
   - RC112 끄기 변수 표를 읽지 못했을 때의 질문 글
   - RC121 구조 게이트의 영어 · 내부어 거절 글
@@ -122,9 +122,10 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 
 - 구현을 시작할 때 이 에픽이 고칠 파일을 바꾸는 열린 PR 이 있으면, 지휘자가 그 파일에 닿는 항목만 놓고 사용자에게 한 번 묻는다(그 PR 을 더 기다린다 · 지금 고치고 그 PR 에 알린다 · 처분으로 넘긴다).
   - 묶음이 정한 것은 첫째(그 PR 머지 뒤로 미룬다)다. 다시 묻는 것과 뒤의 둘은 작성자 제안이다(Constraints). 묻지 않고 지나가면 묶음대로 기다린다.
-  - 묻는 단위는 파일이 아니라 항목이다. 함께 바뀌어야 확인이 통과하는 파일(RC104 의 끄기 표 두 벌 · RC100 의 목록 두 곳)은 함께 간다.
+  - 묻는 단위는 파일이 아니라 항목이다. 함께 바뀌어야 확인이 통과하는 파일(RC104 의 끄기 표 두 벌)은 함께 간다. RC100 의 목록 두 곳은 확인이 묶지는 않지만 AC5 가 함께 고치게 하므로 함께 간다.
   - 기다리는 항목이 생기면 PR 을 통째로 그 PR 머지 뒤로 미룰지, 기다리는 항목만 뒤따르는 PR 로 가를지도 같은 자리에서 사용자가 정한다. 가르면 뒤 PR 에서 판을 한 번 더 올리고 Metadata 의 「PR 하나」 와 AC8 을 그에 맞게 고친다.
-  - 판 파일은 묻는 대상이 아니다.
+  - 「처분으로 넘긴다」 를 고르면 그 항목을 §2 에서 빼 `## 미룸` 표에 올리고, Metadata 의 수(고침 · 처분)와 그 항목의 수용 기준을 그에 맞게 고친다.
+  - 판 파일은 묻는 대상이 아니다 — 머지할 때 합쳐 푼다(Approaches 에서 고른 길의 내주는 것).
 - 설계 전 조사 때 열려 있던 것: #453 이 `reviewing-brief/SKILL.md` 와 project-init README 를, #459 가 project-init README 를 바꾼다(모두 이 에픽이 고칠 줄과 다른 줄). 두 PR 은 플러그인 셋의 판 파일도 바꾼다 — 판 파일은 머지할 때 합쳐 푼다.
 - 고칠 파일을 예약한 다른 로드맵(2026-12-12 조사 — 경로 예약 줄의 글자로 쟀다).
   - 「뻔한 장단점 글」 로드맵의 아직 시작하지 않은 에픽들이 spec-distill 의 scripts · references · tests · skills 폴더, project-init 폴더, `docs/removed-tests.md`, 플러그인 셋의 판 파일을 폴더 단위로 예약했다 — `## Files to Modify` 의 대부분과 겹친다. 그 가운데 열린 PR 은 #459 하나다.
@@ -197,7 +198,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - AC6 — RC85: `roadmap_draft_entry.py` 의 `check-path` 호출 블록 둘이 한 함수를 부른다. 그 스크립트의 출력 글자 · 종료 코드가 고치기 전과 같다 — `test_roadmap_draft_entry.py` 의 통과 수가 같다.
 - AC7 — RC31: `roadmap_folder_name` 이 플러그인과 공유 폴더의 코드 · 테스트에 없다.
 - AC8 — 판: spec-distill · quality-gates · project-init 의 판이 이 PR 에서 한 번씩 오르고 CHANGELOG 항목이 하나씩 있다(§5 의 꼴).
-- AC9 — 닫는 스물하나: `## 미룸` 표에 이유와 함께 있다. 남아 있는 열다섯의 자리는 이 PR 의 diff 에 없다.
+- AC9 — 닫는 스물하나: `## 미룸` 표에 이유와 함께 있다. 남아 있는 열다섯이 가리킨 글자와 동작은 이 PR 에서 달라지지 않는다 — RC85 가 묶는 블록 안의 내부 오류 갈래(RC84 가 가리킨 줄)는 자리만 옮겨지고 글자와 예외는 같다.
 - AC10 — 이 PR 은 새 테스트 파일 · 새 확인 · 새 알림 · 새 화면 글 지시를 더하지 않는다.
 - AC11 — 고친 파일을 읽는 테스트가 통과한다.
 
@@ -212,7 +213,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 
 ## Verification Plan
 
-- 고친 파일 이름을 글자로 드는 테스트 파일과 위 테스트 넷, 끄기 표 확인(`shared/tests/test_switch_tables.sh`) · 옛 글자 확인(`test_legacy_literals.sh`) · CHANGELOG 정합 확인(`shared/tests/test_changelog_integrity.sh`)을 돌린다. 임시 폴더는 레포 밖에 둔다.
+- 고친 파일 이름을 글자로 드는 테스트 파일과 `## Files to Modify` 의 테스트 다섯, 끄기 표 확인(`shared/tests/test_switch_tables.sh`) · 옛 글자 확인(`test_legacy_literals.sh`) · CHANGELOG 정합 확인(`shared/tests/test_changelog_integrity.sh`)을 돌린다. 임시 폴더는 레포 밖에 둔다.
 - RC85 는 고치기 전과 뒤의 `test_roadmap_draft_entry.py` 통과 수를 견준다. 묶이는 블록의 갈래 가운데 둘(종료 코드가 0 도 3 도 아닐 때의 내부 오류 · 사유 줄 없이 거절됐을 때의 대신 글)은 부르는 테스트가 없어 통과 수로는 보이지 않는다 — 이 둘은 고치기 전과 뒤의 코드를 나란히 읽어 글자와 예외가 같은지 견준다(확인을 더하지 않는다).
 - RC42 는 확인을 고친 뒤, 거부 말을 한 번 일부러 바꿔 그 확인이 실패하는지 본다(가리는 힘이 남았는지 — 확인을 더하는 것이 아니라 고친 확인을 한 번 흔들어 보는 것이다).
 - 전체 스위트를 돌릴지는 머지 앞에 지휘자가 사용자에게 묻는다.
@@ -242,10 +243,10 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 | OQ11 | 반영 | Non-goals |
 | RC13 | 기각 | §5 — 앞선 결정을 다시 여는 항목이 없어 재결정 기록을 쓰지 않는다 |
 | RC18 | 기각 | §3 · §5 — 「사용자 결정」 행 가운데 이 에픽 몫(RC82)은 닫는다. 홈 경로는 E3, 멈춤 우선 · 종료 코드 3 은 E5 가 했다 |
-| RC26 | 기각 | §3 — 닫는다(대표 번호의 다른 자리 RC27 · RC30 도 닫는다) |
+| RC26 | 반영 | §3 — 이 번호의 자리(알림 반복)와 같은 무리의 RC27 · RC30 은 닫는다. 같은 무리의 RC31(부르는 곳 없는 함수)은 §2 에서 고친다 |
 | RC34 | 기각 | §3 — quality-gates 쪽은 대상이 사라졌고 spec-distill 쪽(RC35 · RC36)은 닫는다 |
 | RC42 | 반영 | §2 — 꼬리표를 뗀다(RC43 과 함께) |
-| RC73 | 기각 | §3 — 이 대표 번호의 스크립트 자리(RC77 · RC82 · RC84 · RC86 · RC87 · RC98)는 닫는다. RC85 · RC100 은 §2 에서 고친다 |
+| RC73 | 반영 | §2(RC85 · RC100) · §3(닫는 여섯 — RC77 · RC82 · RC84 · RC86 · RC87 · RC98) |
 | RC82 | 기각 | §3 — 닫는다 |
 | RC103 | 반영 | §2(RC104 · RC122) · §3(RC112 · RC120 · RC121 · RC123 · plugin-audit 넷) |
 | RC108 | 기각 | §3 — plugin-audit 이 지워졌다(PR #403) |
@@ -274,8 +275,8 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 | RC82 번들의 줄 나눔 글자 표기가 사용자가 친 같은 여섯 글자와 구별되지 않는다 | 일어난 사례가 없다 — 하지 않는다 | 없음 — 처분으로 닫는다 |
 | RC84 진입 검사의 내부 오류 갈래에 시험이 없다 | 일어난 적 없는 갈래의 시험을 더하지 않는다 — 하지 않는다 | 없음 — 처분으로 닫는다 |
 | RC86 파일 이름이 `roadmap.md` 가 아니면 뒤 판정을 돌지 않는다 | 사유 하나로 이미 멈춘다 — 하지 않는다 | 없음 — 처분으로 닫는다 |
-| RC87 진입이 결과물 · 상태 파일에는 경로 검사를 걸지 않는다 | 커밋 단계가 같은 검사를 건다 — 하지 않는다 | 없음 — 처분으로 닫는다 |
-| RC98 team 형식 생성기가 링크 · 밖 seed 를 따라 읽는다 | 두 생성기의 차이는 알려져 있고 시험이 그 차이를 그대로 문다. 실제 사용에서 문제가 된 사례는 없다 — 하지 않는다 | 없음 — 처분으로 닫는다 |
+| RC87 진입이 결과물 · 상태 파일에는 작업 트리 안인지 보는 검사를 걸지 않는다 | 커밋 단계가 같은 검사를 건다 — 하지 않는다 | 없음 — 처분으로 닫는다 |
+| RC98 team 형식 생성기가 링크된 seed 를 따라 읽는다 | 두 생성기의 차이는 알려져 있고 시험이 그 차이를 그대로 문다. 실제 사용에서 문제가 된 사례는 없다 — 하지 않는다 | 없음 — 처분으로 닫는다 |
 | RC112 끄기 변수 표를 읽지 못했을 때의 질문 글 | 화면 글을 다듬는 일은 이 에픽에서 하지 않는다 — 하지 않는다 | 없음 — 처분으로 닫는다 |
 | RC121 구조 게이트의 영어 · 내부어 거절 글 | 화면 글을 다듬는 일은 이 에픽에서 하지 않는다. 문지기 줄의 글은 모델이 읽는 자리에 이미 있다 — 하지 않는다 | 없음 — 처분으로 닫는다 |
 | RC120 조사 에픽이 머지 전까지 「설계 중」 으로 보인다 | 앞선 설계가 의도로 정하고 시험으로 잠근 동작이다 — 하지 않는다 | 없음 — 처분으로 닫는다 |
