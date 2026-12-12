@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""devbrew 진입 skill 사전 검사 — 공통 지침 글 전체 다음에 감시줄 한 줄과 켜진 끄기 변수 줄을 낸다.
+"""devbrew 진입 skill 사전 검사 — 감시줄 한 줄과 켜진 끄기 변수 줄을 낸다.
 
 진입 skill 의 사전 검사 줄이 상수 인자 `<plugin> <skill>` 로 부른다. 사용자 입력은 받지 않는다.
 
@@ -9,8 +9,7 @@ rc 는 늘 0 이다. rc≠0 이면 플랫폼이 skill 호출 전체를 끊고, �
 형제 모듈을 import 하지 않는다. 심볼릭 링크로 실행되면 sys.path[0] 이 정본 디렉토리
 (`shared/entry/`)라서 형제가 풀리지 않는다.
 
-끄기 변수 표(`switches.md`)와 공통 지침(`references/plain-language.md`)은 부른 경로의 플러그인 폴더
-(스크립트 두 단계 위)에서 읽는다 — 링크를 풀지 않는다. 지침을 읽지 못하면 그 자리에 알림 한 줄을 낸다.
+끄기 변수 표(`switches.md`)는 부른 경로의 플러그인 폴더(스크립트 두 단계 위)에서 읽는다 — 링크를 풀지 않는다.
 """
 import os
 import subprocess
@@ -24,8 +23,6 @@ SEPARATOR = "|---|---|---|---|"
 STATES = ("남음", "은퇴 예정", "은퇴")
 SKIP_HOOKS = "DEVBREW_SKIP_HOOKS"
 MAX_TABLE_BYTES = 64 * 1024
-GUIDE_PREFIX = "[devbrew-guideline]"
-MAX_GUIDE_BYTES = 16 * 1024
 UPPER_DIGIT = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
 TOKEN_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-"
 
@@ -198,51 +195,6 @@ def _extra_lines(argv):
         return [unreadable_line(type(exc).__name__)]
 
 
-class GuideError(Exception):
-    def __init__(self, reason):
-        Exception.__init__(self, reason)
-        self.reason = reason
-
-
-def guide_path(script_path):
-    return os.path.join(os.path.dirname(os.path.dirname(script_path)), "references", "plain-language.md")
-
-
-def read_guide(path):
-    try:
-        with open(path, "rb") as fh:
-            raw = fh.read(MAX_GUIDE_BYTES + 1)
-    except FileNotFoundError:
-        raise GuideError("지침 파일이 없다")
-    except OSError:
-        raise GuideError("지침 파일을 열지 못했다")
-    if len(raw) > MAX_GUIDE_BYTES:
-        raise GuideError("지침 파일이 너무 크다")
-    if not raw:
-        raise GuideError("지침 파일이 비어 있다")
-    try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        raise GuideError("지침 파일이 UTF-8 이 아니다")
-    return text if text.endswith("\n") else text + "\n"
-
-
-def guide_unreadable_line(reason):
-    return "{0} 공통 지침을 싣지 못했다 — {1}. 플러그인을 다시 설치하면 고쳐진다. 이 줄을 사용자에게 그대로 보인다".format(
-        GUIDE_PREFIX, _one_line(reason))
-
-
-def _guide_text(argv):
-    if len(argv) != 2 or not all(argv):
-        return ""
-    try:
-        return read_guide(guide_path(os.path.abspath(__file__)))
-    except GuideError as exc:
-        return guide_unreadable_line(exc.reason) + "\n"
-    except Exception as exc:  # noqa: BLE001 — 지침 때문에 감시줄이 사라지면 안 된다
-        return guide_unreadable_line(type(exc).__name__) + "\n"
-
-
 def main():
     argv = sys.argv[1:]
     try:
@@ -256,10 +208,9 @@ def main():
         skill = _one_line(argv[1]) if len(argv) > 1 and argv[1] else "?"
         line = "{0} error plugin={1} skill={2} reason={3}".format(
             PREFIX, plugin, skill, _one_line("{0}: {1}".format(type(exc).__name__, exc)))
-    guide = _guide_text(argv)
     extras = _extra_lines(argv)
     try:
-        sys.stdout.write(guide + "".join(ln + "\n" for ln in [line] + extras))
+        sys.stdout.write("".join(ln + "\n" for ln in [line] + extras))
         sys.stdout.flush()
     except Exception:  # noqa: BLE001
         # 남은 버퍼를 인터프리터 종료 flush 가 다시 쓰다 깨지면 rc 120 이 된다 — stdout 을 devnull 로.

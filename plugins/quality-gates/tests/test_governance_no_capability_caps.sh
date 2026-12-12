@@ -161,9 +161,6 @@ assert_not_contains "$AUTH" 'writer + reviewer + hook 파이프라인' "qg 에 �
 fi
 
 assert_not_contains "$(cat "$CLAUDE_MD")" '모든 훅에 kill switch' "옛 kill switch 글머리가 없다"
-STYLE="$(grep -F '`style/`' shared/README.md)"
-assert_not_grep "$STYLE" '[0-9]+곳' "shared/README 에 사본 수 숫자가 없다"
-assert_contains "$STYLE" '링크로 싣' "shared/README 가 플러그인이 링크로 싣는다고 말한다(양)"
 
 AUTH6="$(cat "$AUTHORING")"
 TREE6="$(awk '/^```$/{n++; next} n==1' "$AUTHORING")"
