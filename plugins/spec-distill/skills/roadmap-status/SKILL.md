@@ -43,7 +43,7 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git
 |---|---|
 | rc 0 (`[devbrew-deps] ok …`) | 2 로 간다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다. 지도를 내지 않는다 |
-| 그 밖 | `[spec-distill] roadmap-status 의존 확인 실패 — 필요한 프로그램의 판을 확인하지 못했다(rc <값>). 지도를 내지 않는다.` 와 펜스 출력을 내고 멈춘다 |
+| 그 밖 | `[spec-distill] roadmap-status 의존 확인 실패 — 필요한 프로그램을 확인하지 못했다(rc <값>). 지도를 내지 않는다.` 와 펜스 출력을 내고 멈춘다 |
 
 ### 2. 지도 내기
 

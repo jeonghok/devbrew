@@ -4,7 +4,7 @@
 #  · 인터뷰 끝(finishing.md B-1) — superpowers 없음 갈래(brief 까지 만들고 알린 뒤 멈춤)가 그대로 · 있으면 B-2 로 간다
 #  · 손 절차 머리 — superpowers 없으면 멈춤 · 걸음 5 — quality-gates 없음 문장
 #  · spec-distill plugin.json 에 `dependencies` 키가 없다(음) — 양의 짝: dependencies.md 의 superpowers 행
-#  · skill · reference · README · 의존 목록이 check_deps.py 의 하위 명령으로 entry · measure 만 부른다(음) — 양의 짝: entry 호출
+#  · skill · reference · README · 의존 목록이 check_deps.py 의 하위 명령으로 entry 하나만 부른다(음) — 양의 짝: entry 호출
 # 정적 락이다 — 모델이 skill 목록으로 superpowers 를 실제로 가려내는지는 재지 못한다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_superpowers_presence.sh
 set -u
@@ -130,21 +130,16 @@ print(d.get("name", ""))
 print("has-dependencies" if "dependencies" in d else "no-dependencies")' "$SD/.claude-plugin/plugin.json" 2>&1)"
 assert_eq "$(printf '%s\n' "$pj" | sed -n 1p)" "spec-distill" "plugin.json 을 읽었다(이름 spec-distill)"
 assert_eq "$(printf '%s\n' "$pj" | sed -n 2p)" "no-dependencies" "plugin.json 에 dependencies 키가 없다 — 없으면 플러그인 전체가 꺼진다"
-sprow="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import check_deps
-for r in check_deps.read_table(sys.argv[2]):
-    if r["name"] == "superpowers":
-        print("%s|%s|%s" % (r["strength"], "ok" if check_deps.version_triple(r["min_version"]) else "no-version", r["when_missing"]))' \
-  "$ROOT/shared/deps" "$SD/dependencies.md" 2>&1)"
-assert_eq "$(printf '%s' "$sprow" | cut -d'|' -f1-2)" "알림|ok" "dependencies.md: superpowers 행이 판과 강도 알림으로 있다(양의 짝)"
+sprow="$(grep -E '^\| superpowers \|' "$SD/dependencies.md")"
 assert_contains "$sprow" "진입에서 멈춘다" "dependencies.md: superpowers 행의 없을 때 칸이 지휘자 흐름의 멈춤을 말한다"
 
-# ── 6. check_deps.py 하위 명령은 entry · measure 만 부른다(음) · entry 호출(양) ──
+# ── 6. check_deps.py 하위 명령은 entry 하나만 부른다(음) · entry 호출(양) ──
 CORPUS="$TMP/corpus.txt"
 { find "$SD/skills" "$SD/references" "$SD/agents" -name '*.md' -type f; printf '%s\n' "$README" "$SD/dependencies.md"; } | sort > "$CORPUS"
 assert_contains "$(cat "$CORPUS")" "$EC" "코퍼스가 epic-conductor SKILL.md 를 담는다"
 assert_contains "$(cat "$CORPUS")" "$SD/agents/" "코퍼스가 agent 문서를 담는다"
 calls="$(while IFS= read -r f; do grep -ohE 'check_deps\.py"? [a-z-]+' "$f"; done < "$CORPUS" | sed -E 's/^check_deps\.py"? //' | sort -u | tr '\n' ' ')"
-assert_eq "$calls" "entry measure " "skill · reference · agent · README · 의존 목록이 부르는 check_deps.py 하위 명령은 entry · measure 둘이다"
+assert_eq "$calls" "entry " "skill · reference · agent · README · 의존 목록이 부르는 check_deps.py 하위 명령은 entry 하나다"
 assert_contains "$(grep -F 'check_deps.py" entry' "$EC")" '--need python,git,gh' "epic-conductor 1.5: entry 호출이 있다(양의 짝)"
 
 
