@@ -116,11 +116,11 @@ next_phase: superpowers:writing-plans
 
 ### §4 측정 도구
 
-`tools/plain-language/token_boundary.py` 는 「규칙 블록 때문에 skill 앞 5,000토큰 경계 밖으로 밀려난 절」 을 재는 도구다. 규칙이 없어지면 잴 것이 없고, `main` 은 규칙 파일을 읽다 죽는다. 다만 `toks` · `boundary` 함수는 quality-gates 테스트 하나가 가져다 쓴다(§5).
+`tools/plain-language/token_boundary.py` 는 기준 커밋과 지금의 skill 글을 견주어 앞 5,000토큰 경계 밖으로 밀려난 절을 재는 도구다. `main` 이 규칙 파일을 읽어 그 글의 근사 토큰 수를 한 줄 내는데, 규칙 파일이 없어지면 거기서 죽는다. 나머지(두 시점의 skill 을 견주는 일)는 규칙 파일 없이 돈다. `toks` · `boundary` 함수는 quality-gates 테스트 하나도 가져다 쓴다(§5).
 
-- `token_boundary.py`: `PROFILES` · `LIMIT` · `toks` · `boundary` 만 남긴다. `git` · `heads` · `main` 과 쓰지 않게 된 import 를 지우고, 머리 주석을 「근사 토큰 수와 앞 5,000토큰 경계를 내는 함수」 로 고친다.
-- `tools/plain-language/README.md`: `token_boundary.py` 항목을 그 사실대로 고친다.
-- 나머지(`measure_output.py` · `measure_questions.py` · `window_phrases.txt` · 시험 둘)는 규칙 파일 없이 돈다. 그대로 두고 E7 이 정리한다.
+- `token_boundary.py`: 규칙 파일을 읽는 줄과 그 토큰 수를 내는 줄, 둘만 뺀다. `--base` 로 두 시점을 견주는 기능 · `toks` · `boundary` · 나머지 함수는 그대로 둔다. 머리 주석의 「규칙 블록 때문에」 는 사실대로 고친다(사용자 2026-12-12 — 설계 초안은 함수만 남기고 `main` 을 지운다고 적었다).
+- `tools/plain-language/README.md`: `token_boundary.py` 항목의 「규칙 블록 때문에」 를 같은 뜻으로 고친다.
+- 이 도구를 남길지 없앨지와 나머지(`measure_output.py` · `measure_questions.py` · `window_phrases.txt` · 시험 둘)는 E7 이 정리한다.
 
 ### §5 테스트
 
@@ -139,6 +139,7 @@ next_phase: superpowers:writing-plans
 | `plugins/spec-distill/tests/test_review_handoff_order.sh` — 공통 지시 기대 문장 넷 가운데 넷째(「…낱말 규칙…을 지킨다.」). 「네 문장」 이 「세 문장」 이 된다 | 첫째 줄 | 공통 지시 절이 그 문장을 싣는 것 | 위 줄과 같다 | 없음 |
 | `plugins/spec-distill/tests/test_plain_gate_templates.sh` — 「낱말 규칙」 단언 넷(finishing.md 에 0 · 지시 파일에 두 줄 · 절마다 하나씩)과 「사람에게 쓰는 글 규칙」 단언 셋(spec-review 의 다음 세션 줄에 한 번 · 인용 줄 한 곳 · 줄 하나) | 첫째 줄 | 넘김 지시와 다음 세션 줄이 규칙 유지 문장을 싣는 것 | 해당 없음 | 없음 |
 | `plugins/spec-distill/tests/test_plain_gate_templates.sh` 와 `plugins/spec-distill/tests/test_epic_handoff.sh` — 넘김 줄에 옛 문구 「첫 줄에 상태, 끝에 할 일 하나」 가 없는지 보는 확인 하나씩(앞 파일은 단언 하나, 뒤 파일은 옛 문구 셋 가운데 그 항목) | 첫째 줄 — 그 문구는 지우는 규칙에서 나온 것이고 양성 짝(지시 파일의 규칙 문장 단언)이 위 줄에서 함께 없어진다. 사용자가 2026-12-12 에 함께 지우기로 정함 | 넘김 줄에 옛 글쓰기 순서 문구가 돌아오지 않는 것 | 없음 — 두 파일의 그 줄을 열어 봤다. 양성 짝은 이 표의 `test_plain_gate_templates.sh` 줄이 지운다 | 없음 |
+| `plugins/spec-distill/tests/test_plain_gate_templates.sh` 와 `plugins/spec-distill/tests/test_framing_review_contract.sh` — 규칙 파일의 옛 문구 「따로 정한 자리」 가 없는지 보는 확인 하나씩(앞 파일은 「규칙 블록의 「따로 정한 자리」」 가 intent-sync 의 리뷰 문서에 없는지, 뒤 파일은 저자 편집 공시 절에 「따로 정한 자리」 가 없는지) | 첫째 줄 — 그 문구는 지우는 규칙 파일의 적용 범위 줄에서 나온 것이다. 사용자가 2026-12-12 에 함께 지우기로 정함 | 규칙의 옛 예외 문구가 그 두 글에 돌아오지 않는 것 | 두 파일의 그 줄을 열어 봤다 — 바로 옆에서 실제 공시 문장과 실행 줄을 확인하는 단언(양성 짝)은 남는다 | 없음 |
 | `plugins/quality-gates/tests/test_governance_no_capability_caps.sh` — `shared/README.md` 의 `style/` 행을 읽는 단언 둘(「사본 수 숫자가 없다」 · 「링크로 싣는다고 말한다」) | 첫째 줄 | 그 행이 사본 수를 적지 않고 링크로 싣는다고 말하는 것 | 해당 없음(그 행이 없어진다) | 없음 — 이 두 단언은 문서 문장 확인이다 |
 
 **지우지 않고 고치는 확인**
@@ -198,7 +199,7 @@ next_phase: superpowers:writing-plans
 | Claude Code 기본 지침 가운데 규칙과 같은 말을 하는 것 — 질문 도구의 정의(질문 창만 보고 고를 수 있게 · 선택지 설명 칸의 뜻) | 기댄다 | §1 | 원본 brief 의 2026-11-29 한 세션 관찰이다. 묶음 C16 — 네이티브가 이미 하는 것은 다시 만들지 않는다. 그 뒤 다시 확인하지는 않았다(확인 못 함 — 판과 설정에 따라 다를 수 있다) |
 | Claude Code 기본 지침에 없다고 관찰된 것 — 글 순서(첫 줄 상태 · 끝에 할 일) · 안쪽 번호 가리기 · 서식 · 「이상 없음」 한 줄 · 대화 언어 | 기대지 않는다 — 대신할 것 없이 걷는다 | §1 | 같은 관찰(원본 brief)이 기본 지시에 들어 있지 않았다고 적었다. 겹쳐서 걷는 것이 아니라 사용자의 2026-12-09 방향(플러그인이 말하는 방식을 정하지 않는다)으로 걷는다. 걷은 뒤 무엇이 달라지는지는 E7 이 본다 |
 | 사전 검사 스크립트의 감시줄 · 끄기 변수 줄 | 쓴다 — 그대로 | §2 | 규칙과 별개의 장치다. 진입 단계와 훅이 읽는다 |
-| `token_boundary.py` 의 `toks` · `boundary` | 쓴다 — 함수만 남긴다 | §4 | 끄는 스위치 목록의 자리를 재는 테스트가 쓴다 |
+| `token_boundary.py`(두 시점 비교 · `toks` · `boundary`) | 쓴다 — 규칙 파일을 읽는 두 줄만 빼고 그대로 | §4 | 끄는 스위치 목록의 자리를 재는 테스트가 함수를 쓰고, 비교 기능은 규칙 파일 없이 돈다 |
 | 끄는 스위치 목록의 5,000토큰 확인 | 쓴다 — 규칙 글만 뺀다 | §5 | 규칙과 상관없는 보안 쪽 조건이다 |
 | skill 본문이 자리마다 적어 둔 「그대로 보인다」 지시 | 건드리지 않는다 | — | E8 – E11 이 자리별로 실제 문장을 보이고 정한다 |
 | 한 줄만 남기는 길 | 쓰지 않는다 | — | 방법 다 — 장치 전체가 남는다 |
@@ -237,15 +238,15 @@ next_phase: superpowers:writing-plans
 - 스크립트: `shared/entry/entry_preflight.py` · `tools/plain-language/token_boundary.py`
 - 문서: `CLAUDE.md` · `docs/plugin-authoring.md` · `shared/README.md` · `plugins/{spec-distill,quality-gates,project-init}/README.md` · `tools/plain-language/README.md` · `docs/removed-tests.md`
 - skill · reference: `plugins/spec-distill/skills/epic-conductor/SKILL.md` · `plugins/spec-distill/skills/spec-review/SKILL.md` · `plugins/quality-gates/skills/quality-pipeline/SKILL.md` · `plugins/quality-gates/references/e2e.md` · `plugins/spec-distill/references/brief-handoff.md` · `plugins/spec-distill/references/epic-handoff.md` · `plugins/spec-distill/references/conductor-dispatch.md`
-- 테스트: `shared/tests/test_entry_preflight.sh` · `shared/tests/test_window_phrases.sh` · `shared/tests/test_skill_reference_pointers.sh`(주석) · `plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh` · `plugins/quality-gates/tests/test_governance_no_capability_caps.sh` · `plugins/spec-distill/tests/test_stale_terms.sh` · `test_epic_conductor_skill.sh` · `test_end_gates.sh` · `test_epic_handoff.sh` · `test_review_handoff_order.sh` · `test_plain_gate_templates.sh` · `test_stage_words.sh`(주석) · `test_roadmap_write.sh`(주석)
+- 테스트: `shared/tests/test_entry_preflight.sh` · `shared/tests/test_window_phrases.sh` · `shared/tests/test_skill_reference_pointers.sh`(주석) · `plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh` · `plugins/quality-gates/tests/test_governance_no_capability_caps.sh` · `plugins/spec-distill/tests/test_stale_terms.sh` · `test_epic_conductor_skill.sh` · `test_end_gates.sh` · `test_epic_handoff.sh` · `test_review_handoff_order.sh` · `test_plain_gate_templates.sh` · `test_framing_review_contract.sh` · `test_stage_words.sh`(주석) · `test_roadmap_write.sh`(주석)
 - 판: 플러그인 셋의 `.claude-plugin/plugin.json` · `CHANGELOG.md`
 
-**로드맵의 E3 경로 예약 밖에 있는 파일(열여섯).** 위 목록 가운데 아래는 로드맵의 E3 블록이 예약하지 않았고 다른 에픽 블록이 예약한 자리다(로드맵의 경로 예약 줄과 맞춰 봤다 — 기본 브랜치 2faad7c8e). 사용자가 2026-12-12 에 로드맵을 먼저 고치지 않고 여기 적고 진행하기로 정했다. 그 에픽들은 모두 구현 전이다. E3 브랜치가 머지될 때까지 로드맵 상태 화면에 「경로 예약 위반」 알림이 뜬다 — 예약은 다음 로드맵 수정 때 맞춘다.
+**로드맵의 E3 경로 예약 밖에 있는 파일(열일곱).** 위 목록 가운데 아래는 로드맵의 E3 블록이 예약하지 않았고 다른 에픽 블록이 예약한 자리다(로드맵의 경로 예약 줄과 맞춰 봤다 — 기본 브랜치 2faad7c8e). 사용자가 2026-12-12 에 로드맵을 먼저 고치지 않고 여기 적고 진행하기로 정했다. 그 에픽들은 모두 구현 전이다. E3 브랜치가 머지될 때까지 로드맵 상태 화면에 「경로 예약 위반」 알림이 뜬다 — 예약은 다음 로드맵 수정 때 맞춘다.
 
 | 파일 | 수 | 그 자리를 예약한 에픽 |
 |---|---|---|
 | `plugins/spec-distill/references/` 의 `brief-handoff.md` · `epic-handoff.md` · `conductor-dispatch.md` | 3 | E4 · E8 · E9 · E10 |
-| `plugins/spec-distill/tests/` 의 `test_stale_terms.sh` · `test_epic_conductor_skill.sh` · `test_end_gates.sh` · `test_epic_handoff.sh` · `test_review_handoff_order.sh` · `test_plain_gate_templates.sh` · `test_stage_words.sh` · `test_roadmap_write.sh` | 8 | E4 · E8 · E9 · E10 |
+| `plugins/spec-distill/tests/` 의 `test_stale_terms.sh` · `test_epic_conductor_skill.sh` · `test_end_gates.sh` · `test_epic_handoff.sh` · `test_review_handoff_order.sh` · `test_plain_gate_templates.sh` · `test_framing_review_contract.sh` · `test_stage_words.sh` · `test_roadmap_write.sh` | 9 | E4 · E8 · E9 · E10 |
 | `plugins/quality-gates/tests/` 의 `test_critiquing_artifacts_skill.sh` · `test_governance_no_capability_caps.sh` | 2 | E4 · E10 · E11 |
 | `tools/plain-language/` 의 `token_boundary.py` · `README.md` | 2 | E7 |
 | `shared/README.md` | 1 | E6(`shared/` 전체) |
@@ -334,10 +335,19 @@ next_phase: superpowers:writing-plans
 - 「이번에 지운다 (권장)」 — spec-review 의 다음 세션 줄에 있는 「사람에게 쓰는 글 규칙(…)을 지킨다」 문장과 그 확인을 이번에 지운다.
 - 「함께 지운다 (권장)」 — 넘김 줄에 옛 문구 「첫 줄에 상태, 끝에 할 일 하나」 가 없는지 보는 확인 둘도 지운다(§5).
 
+**사용자가 정한 것(2026-12-12 spec 리뷰 2 · 3라운드 — 질문 창에서 고른 선택지 이름 그대로).**
+
+- 「E4에 맡긴다 (권장)」(2라운드) — 리뷰 절차 문서에 남는 규칙 문장 인용 하나는 E4 가 걷는다(§3 의 「남기는 인용 하나」).
+- 「지금 적힌 대로 둔다 (권장)」(3라운드) — 위 결정이 「반영 관측 없음」 으로 다시 올라온 것에 한 답. 리더가 그 내용을 리뷰가 허가한 절(「묶음과 달라진 것」)이 아니라 §3 에 적어서 생긴 일이고, 내용은 §3 에 있다. 더 고치지 않는다.
+- 「함께 지운다 (권장)」(3라운드) — 옛 문구 「따로 정한 자리」 가 없는지 보는 확인 둘도 지운다(§5).
+- 「두 줄만 뺀다 (권장)」(3라운드) — 측정 도구는 규칙 파일을 읽는 두 줄만 뺀다(§4).
+- 「그 줄을 유지한다 (권장)」(3라운드) — 리뷰 엔진이 `### Deferred to plan` 에 적은 줄을 둔다.
+- 「열지 않음 (권장)」(3라운드) — 상한 뒤 추가 라운드를 열지 않는다. 3라운드 뒤에 고친 §4 · §5 의 두 자리는 리뷰어가 다시 보지 않았다.
+
 **작성자가 정한 것.**
 
 - 방법 가(한 PR 로 함께) — 나에는 이점이 없다.
-- 5,000토큰 확인은 남기고 규칙 글만 뺀다. `token_boundary.py` 는 함수만 남긴다.
+- 5,000토큰 확인은 남기고 규칙 글만 뺀다. `token_boundary.py` 는 함수만 남긴다고 적었다가, 리뷰 3라운드에서 사용자가 「규칙 파일을 읽는 두 줄만 뺀다」 로 정했다(§4).
 - 나머지 측정 도구는 E7 로 둔다.
 - 규칙에서 나왔지만 따로 서 있는 지시는 E8 – E11 로 둔다. 이 에픽은 가리키는 구절만 걷는다.
 - 넘김 프롬프트 셋(`brief-handoff.md` · `epic-handoff.md` · spec-review 의 다음 세션 줄)에 풀어 쓴 규칙은 가리키는 구절로 보고 이 에픽에서 걷는다. 테스트 표를 보일 때 「spec-review 문서의 그 문구는 E10 까지 남는다」 고 말했는데 틀렸다 — spec-review 의 문장은 규칙을 가리키는 문장이라 여기서 걷히고, E10 까지 남는 것은 `redecompose.md` 의 문장이다. 사용자에게 바로잡아 보였고(2026-12-10 대화 글 · 2026-12-12 리뷰 질문), 사용자가 이번에 지우기로 정했다(아래 「spec 리뷰 1라운드」).
@@ -367,6 +377,8 @@ next_phase: superpowers:writing-plans
 - 2026-12-10 · 설계 전 조사 — 읽는 담당자 하나(Sonnet — 정해진 범위를 읽고 사실을 모으는 일). 결과 표는 지휘 폴더의 `files/report/E3/e3-places.md`.
 - 2026-12-10 · 빌더 점검(Opus — 문서만 보고 계획할 수 있는지 읽는 일) — 물음 셋(표에 없는 테스트 하나 · `test_window_phrases.sh` 의 단언 하나 · 승인 표의 칸)과 틀린 사실 둘(`test_review_handoff_order.sh` 에서 빼는 줄은 하나 · `test_skill_reference_pointers.sh` 에 쓰이지 않게 되는 갈래). 작성자가 테스트 파일을 직접 읽어 확인하고 §5 를 `docs/testing.md` 의 다섯 칸 표로 다시 썼다. 표가 달라져 사용자에게 다시 보였고 승인받았다(「좋아」).
 - 2026-12-10 · 사용자 답이 세 번 모두 권한 쪽 수락이었다. 무엇을 왜 하는지는 2026-12-09 에 사용자가 직접 정했다(방향 전환 · 「걷어낸다」 는 말).
+- 2026-12-12 · spec 리뷰 — 세 라운드(재리뷰 상한). 라운드마다 탐지 리뷰어 하나 · codex(세 번 모두 정상 — 호출 3회) · 재비판 리뷰어 하나. 지적 18 → 12 → 6. 사용자 결정 아홉(결정 기록 D1.1 – D3.9). 3라운드 뒤 사용자가 추가 라운드를 열지 않았다 — 그 뒤에 고친 §4 · §5 의 두 자리(D3.6 · D3.7)는 리뷰어가 다시 보지 않았다(승인 때 「열린 지적 3개를 두고 진행」). 참고 9건은 `### Deferred to plan` 에 실렸다. 리더 실수 하나: D2.5 를 허가된 절이 아닌 §3 에 적어 3라운드에 「반영 관측 없음」 으로 다시 올라왔고 사용자가 「지금 적힌 대로 둔다」 로 닫았다(D3.8).
+- spec 승인 · 2026-12-12 · 「승인 — 계획 담당자에게 (권장)」
 
 ## 결정 기록
 
@@ -375,6 +387,9 @@ next_phase: superpowers:writing-plans
 - D1.2 · r1 · adopt · 3072b521#r1.1 · "설계문서에 적고 진행 (권장)" — 고칠 파일 가운데 열여섯 개가 로드맵이 이 에픽에 예약해 둔 경로 밖이고 다른 에픽이 예약한 자리인데, 문서는 이것을 로드맵을 다시 나눌 신호로 올리지도 연계 표에 적지도 않았다.
 - D1.3 · r1 · adopt · 7b5307a8#r1.1 · "이번에 지운다 (권장)" — 사용자는 테스트 표를 승인할 때 spec-review 의 다음 세션 줄에 있는 글쓰기 규칙 문장이 뒤 에픽까지 남는다고 안내받았는데, 문서는 그 문장과 그것을 확인하는 단언을 이번에 지우고, 바로잡은 안내가 사용자에게 갔다는 기록이 없다.
 - D1.4 · r1 · adopt · 9cbc52d9#r1.1 · "함께 지운다 (권장)" — 넘김 문장에서 옛 글쓰기 순서를 글자 그대로 검사하는 두 곳이 승인 표에서 빠졌다.
+- docreview 계수 — spec-distill-59ec298a/2026-12-10-drop-writing-guideline-design-25faf8d0162131aa r1: advice_new=3 · advice_repeat=0 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-12-10-drop-writing-guideline-design-25faf8d0162131aa r2: advice_new=3 · advice_repeat=2 · mc_preexisting_new=1
+- docreview 계수 — spec-distill-59ec298a/2026-12-10-drop-writing-guideline-design-25faf8d0162131aa r3: advice_new=3 · advice_repeat=1 · mc_preexisting_new=2
 
 ### Deferred to plan
 
@@ -382,3 +397,19 @@ next_phase: superpowers:writing-plans
 | 2e6610eb#r1.2 | 보안 갈래 확인 둘(감시줄 앞에 끄기 변수 줄이 새지 않는지 보는 도우미 · 끄는 스위치 목록의 5,000토큰 확인)을 고치는데, 망가뜨려 보는 절차가 확인마다 변이 하나씩만 적혀 있고 양성 대조가 없다 — 나머지 절차는 계획이 싣는다. |
 - D2.5 · r2 · adopt · ecf55e73#r2.1 · "E4에 맡긴다 (권장)" — 리뷰 절차에는 삭제할 규칙을 그대로 인용하고 예외까지 정한 문장이 남는데, 설계의 편집 표와 잔여 문구 검색이 모두 이 문장을 놓친다.
 | 2e6610eb#r2.1 | 리뷰어 역할 파일이 안 바뀌었는지 보는 명령의 경로 꼴 `plugins/*/agents` 는 폴더 안 파일에 맞지 않아, 그 파일이 바뀌어도 결과가 비어 통과로 읽힌다(AC10). |
+- D3.6 · r3 · adopt · 9cbc52d9#r3.1 · "함께 지운다 (권장)" — 삭제할 글쓰기 규칙의 옛 예외 문구를 검사하는 두 곳이 승인 표에서 빠졌다.
+- D3.7 · r3 · adopt · bee7904c#r3.1 · "두 줄만 뺀다 (권장)" — 규칙 파일을 읽는 부분만 고친다는 범위와 달리, 기준 커밋과 현재 skill을 비교하는 명령까지 없앤다.
+- D3.8 · r3 · reject · ecf55e73#r3.1 · "지금 적힌 대로 둔다 (권장)" · supersedes D2.5 — 채택 후 미적용(expired): 리뷰 절차에는 삭제할 규칙을 그대로 인용하고 예외까지 정한 문장이 남는데, 설계의 편집 표와 잔여 문구 검색이 모두 이 문장을 놓친다.
+- D3.9 · r3 · adopt · fe31f90c#r3.1 · "그 줄을 유지한다 (권장)" — finding 없이 바뀜: Deferred to plan (modified)
+
+| # | 항목 |
+|---|---|
+| 99194afd#r1.1 | 참고(overdesign) #4-측정-도구 — shrink: 규칙 파일을 읽는 부분을 떼는 데 필요한 범위를 넘어, 두 버전의 skill을 비교하는 명령까지 없앤다. — 고치면: 규칙 파일을 여는 줄과 그 파일의 토큰 수를 출력하는 줄만 걷는다. 이전 커밋과 현재 skill을 비교해 경계 밖으로 밀린 절을 보여 주는 기능은 그 파일을 쓰지 않으므로 유지하고 README를 맞춘다. └ 천장: 측정 도구 정리를 맡은 후속 작업에서 버전 간 비교도 쓸 곳이 없다고 확인하면 명령을 없앤다. |
+| dbbbd1b9#r1.1 | 참고(overdesign) #5-테스트 — delete: 규칙 파일 링크만 지나가던 테스트의 예외 갈래(사전 검사 스크립트가 읽는 reference 파일을 고아가 아닌 것으로 치는 길)를, 지나갈 파일이 없어진 뒤에도 주석만 고쳐 남긴다. — 고치면: 지우는 확인 표에 그 갈래를 한 줄 더해 이번에 함께 지운다 └ 천장: 사전 검사 스크립트가 references 폴더의 다른 파일을 읽게 할 계획이 이미 있으면 남긴다 |
+| fccf272b#r1.1 | 참고(ambiguity) #acceptance-criteria — 기존 넘김 문장의 기대값을 짧게 고치라는 요구와, 변경에서 추가된 줄에 고정 문구나 그 단언이 없어야 한다는 기준이 충돌한다. — 고치면: 새로 강제하는 문구나 동작을 기준으로 판정한다. 승인 표에 있는 두 넘김 테스트에서 삭제된 앞부분만 기대값에서 걷고, 남은 ‘메시지 모양 … 은 brainstorming 을 따른다’는 계속 확인하는 변경을 허용한다고 적는다. |
+| 59f64459#r2.1 | 참고(component_relations) #상류--하류-연계 — 후속 계획에서 고칠 여섯 자리에는 공통 규칙에 기대어 경고 표시를 줄이는 판단과, 그 규칙의 변경만을 이유로 한 플러그인 배포가 빠졌다. — 고치면: 후속 계획의 자리 표 871행과 994행도 인계 목록에 넣는다. 두 자리에서 공통 지침 없이도 검사 불가·경고·짧은 알림이 전달되는지 다시 판단하도록 적는다. 계획 본문 379행에서 `project-init`의 유일한 변경 사유가 사라지는 점도 표시하고, 실제 설치본 변경을 기준으로 판 올림과 변경 내역을 다시 정하도록 한다. |
+| 1cdda836#r2.1 | 참고(handoff_incomplete) #files-to-modify — 경로 예약 표는 용어 정리 작업이 예약한 범위를 공용 안내 파일 한 개에만 표시해, 나머지 열다섯 파일과의 겹침을 빠뜨렸다. — 고치면: 로드맵에서 용어 정리 작업은 `shared/`와 함께 `plugins/`와 `tools/` 전체도 예약한다. 표의 앞 네 행에도 그 작업을 표시하거나, 열여섯 파일 모두에 공통으로 적용되는 예약이라고 표 위에 한 번 적는다. 로드맵을 먼저 고치지 않고 진행한다는 기존 결정은 그대로 적용한다. |
+| e1b5b3be#r2.1 | 참고(handoff_incomplete) #handoff-context — 넘김 글의 작성자 결정 목록이 사용자 결정의 자리를 「아래 「spec 리뷰 1라운드」」 라고 가리키는데, 그 묶음은 위에 있고 아래에는 그런 이름의 묶음이 없다. |
+| 12dbc76e#r3.1 | 참고(feasibility) #1-지우는-것 — 질문 창만 보고 고를 수 있게 한다는 관찰을 근거로, 질문 하나에 결정 하나만 담는 규칙까지 도구가 제공한다고 적었다. — 고치면: 두 동작을 나누어 적는다. 질문 창 안에서 고를 수 있게 하는 안내는 원본 brief가 한 세션에서 관찰했다. 질문 하나에 결정 하나만 담으라는 안내는 그 관찰에서 확인되지 않았고, 공통 규칙을 지운 뒤에는 모델에 맡긴다. |
+| 9986768a#r3.1 | 참고(handoff_incomplete) #미룸 — 리뷰에서 다른 에픽(E4)에 맡기기로 한 인용 하나(리뷰 절차 문서에 남는 지운 규칙의 문장과 그것을 확인하는 테스트)가 미룸 표에 없고 §3 의 한 문단에만 적혀 있다. — 고치면: 미룸 표에 한 행을 더한다 — 항목: reviewing-document.md 의 「줄일 때의 규칙 넷」 앞머리 인용과 test_ask_material_wiring.sh 의 그 단언 · 이유: E4 계획에 걷는 항목이 이미 있다(사용자 2026-12-12) · 받는 곳: E4. E4 계획을 고칠 때 그 항목(B41 · T20)은 빼지 않는다는 것을 함께 적는다. |
+| 89c6be4b#r3.1 | 참고(handoff_incomplete) #상류--하류-연계 — 다른 에픽(E4)의 계획에서 고칠 자리를 규칙 파일 이름이 적힌 여섯 곳으로만 세어, 파일 이름 없이 「공통 지침」 이라고만 부르며 그 규칙에 기대는 자리들이 빠졌다. — 고치면: 연계 표의 E4 행을 「파일 이름이 적힌 여섯 곳」 에 더해 「공통 지침」 이라고만 부른 자리까지 넓혀 적는다 — 그 규칙이 알림을 실어 나른다는 것을 근거로 자리의 문구를 걷는 항목(B36)과 못 가름 절의 근거에는 「근거가 없어졌다, E4 가 다시 정한다」 를, 과제 제목 · 커밋 메시지 · project-init 의 CHANGELOG 문장에는 「대상이 없어졌다」 를 적는다. 미룸 표의 「여섯 자리」 도 같은 수로 맞춘다. |
