@@ -209,7 +209,8 @@ class Record(Base):
 
     def test_broken_line_is_skipped(self):                      # Review Focus 2
         self.write(SID, [api_request("high"), assistant("msg_1", "m-a", usage(inp=5), text="가")],
-                   tail='{"type":"assistant","message":{"model":"m-zz","usage":{"input_tok')
+                   tail='{"type":"assistant","timestamp":"2026-12-12T09:00:00.000Z","message":{"model":"m-zz",'
+                        '"usage":{"input_tok')
         got, why = ls.read_record(SID, PRICES, self.env)
         self.assertEqual((got["model"], got["effort"], got["context_tokens"], got["last_line"]),
                          ("m-a", "high", 5, "가"))
@@ -265,6 +266,14 @@ class Cost(Base):
         got, why = ls.read_record(SID, PRICES, self.env)
         self.assertIsNone(got["cost_usd"])
         self.assertEqual([k for k, _ in why], ["cost_usd"])
+        self.assertIn("빠른 모드", why[0][1])
+
+    def test_same_id_in_main_and_subagent_counts_once(self):
+        self.write(SID, [assistant("msg_1", "m-a", usage(inp=1_000_000, out=0))])
+        self.write_sub(SID, "a.jsonl", [assistant("msg_1", "m-a", usage(inp=1_000_000, out=100_000), side=True)])
+        got, why = ls.read_record(SID, PRICES, self.env)
+        self.assertAlmostEqual(got["cost_usd"], 1.0 + 1.0)      # 한 번 — 마지막(서브에이전트 기록) 것
+        self.assertEqual(why, [])
 
     def test_response_without_tokens_does_not_blank_cost(self):
         self.write(SID, [assistant("msg_1", "m-a", usage(inp=1_000_000, out=0), text="가"),
