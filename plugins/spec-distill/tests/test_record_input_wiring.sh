@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/context-build/references/record-input.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/skills/context-build/references/state-file.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/agents/coverage-mapper.md plugins/spec-distill/references/docreview-profiles/brief.md plugins/spec-distill/references/docreview-profiles/design-doc.md plugins/spec-distill/references/team-files.md
+# guards: plugins/spec-distill/skills/context-build/references/record-input.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/skills/context-build/references/state-file.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/agents/coverage-mapper.md plugins/spec-distill/references/docreview-profiles/brief.md plugins/spec-distill/references/docreview-profiles/design-doc.md plugins/spec-distill/references/team-files.md plugins/spec-distill/scripts/record_source.py plugins/spec-distill/scripts/interview_state.py
 # 의도 맞추기 다시 짜기 AC9 · AC10 · AC11 — 컨텍스트 쌓기가 의도 맞추기 기록(`type: intent-record`)을 읽는 규칙과 그 배선.
 # 읽는 규칙의 정본(record-input.md)이 있고, 진입 · 상태 파일 · 끝맺음 · 첫 조사 · 리뷰 프로필 둘 · 팀 파일 글이 기록 갈래를 싣는다.
 # 글이 인용하는 판결 줄 · 칸 이름 · 읽는 법 줄의 라벨은 스크립트를 돌리거나 모듈에서 읽어 견준다(글자를 다시 치지 않는다).
@@ -15,7 +15,9 @@ if [ "${1:-}" = "--emit-scanned" ]; then
     plugins/spec-distill/agents/coverage-mapper.md \
     plugins/spec-distill/references/docreview-profiles/brief.md \
     plugins/spec-distill/references/docreview-profiles/design-doc.md \
-    plugins/spec-distill/references/team-files.md
+    plugins/spec-distill/references/team-files.md \
+    plugins/spec-distill/scripts/record_source.py \
+    plugins/spec-distill/scripts/interview_state.py
   exit 0
 fi
 . "$ROOT_REPO/shared/tests/assert.sh"
@@ -40,7 +42,7 @@ PD="$SD/references/docreview-profiles/design-doc.md"; TF="$SD/references/team-fi
 for w in '추천 문장의 낱말은 사용자가 쓴 글이 아니다' '블록의 글자가 이긴다' '뒤 라운드의 답이 이긴다' '확정으로 읽지 않는다' 'coverage-mapper 첫 dispatch'; do
   has "$RI" "$w" "읽는 규칙: ${w}"
 done
-in_sec "$RI" '### 다시 확인할 것' '모델 짐작' "다시 확인할 것: 근거가 모델 짐작인 추천 수락을 다시 확인한다"
+in_sec "$RI" '### 다시 확인할 것' '모델 짐작' "다시 확인할 것: 그 절이 근거가 「모델 짐작」 인 답을 다룬다"
 in_sec "$RI" '### 다시 확인할 것' '확정으로 읽지 않는다' "다시 확인할 것: 그 답은 확정으로 읽지 않는다(표 행과 따로)"
 assert_eq "$(grep -c '^| ' "$RI" 2>/dev/null)" "11" "읽는 규칙: 표가 머리 한 줄과 행 열이다(구분 줄은 세지 않는다)"
 
@@ -66,6 +68,13 @@ sec "$SF" '### 원자료 — 판결 뒤' | grep -F 'NEW-RECORD' | grep -qF '아�
 # ── 끝맺음 — finishing.md Step A 3 의 NO-FRAMING 갈래 ──────────────────────────
 in_sec "$FIN" '### Step A — brief 작성' 'record_source.py" place' "끝맺음: 기록이면 record_source.py place 로 첫 칸을 싣는다"
 in_sec "$FIN" '### Step A — brief 작성' 'record-source: UNLOADABLE' "끝맺음: 싣지 못한 기록의 갈래가 있다"
+# 비밀값 확인 — 기록 갈래도 싣기 전에 기록의 사용자 글자 두 자리를 읽고, 가릴 때는 기록부터 가린다(보안 갈래 · 결정 기록 B11)
+sec "$FIN" '### Step A — brief 작성' | grep -F '**비밀값 확인 — 싣기 전에, 갈래를 가르기 전에.**' \
+  | grep -qF '`intent_record:` 칸이 있으면(기록으로 시작한 컨텍스트 쌓기) `record_source.py place` 를 돌리기 전에 그 의도 맞추기 기록의 `## 원문` 절과 `받은 답:` 블록을 읽는다' \
+  && ok "끝맺음: 비밀값 확인 문단이 기록 갈래에서도 place 앞에 원문 절과 받은 답 블록을 읽는다" || no "끝맺음: 비밀값 확인 문단에 기록 갈래가 없다"
+sec "$FIN" '### Step A — brief 작성' | grep -F '「기록부터 가린다」 면' \
+  | grep -qF '기록으로 시작한 일이면 의도 맞추기 기록 파일과 상태 파일의 `## 풀린 입력` 블록을 같은 표시로 가린 뒤' \
+  && ok "끝맺음: 기록부터 가리면 기록 파일과 상태 파일 블록을 같은 표시로 가린 뒤 싣는다" || no "끝맺음: 기록 갈래의 가리기 순서가 없다"
 grep -F '**기록으로 시작한 컨텍스트 쌓기도 `S1` 을 손으로 옮겨 치지 않는다.**' "$FIN" | grep -qF 'audit §6 에는 `S1` 을 두지 않는다' \
   && ok "끝맺음: 기록 갈래도 audit §6 에 S1 을 두지 않는다(손으로 친 S1 은 앵커 글자 불일치로 막힌다)" || no "끝맺음: 기록 문단에 audit §6 의 S1 을 두지 않는다는 구절이 없다"
 

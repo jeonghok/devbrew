@@ -45,6 +45,7 @@ R_STATE_UNREADABLE = "상태 파일을 읽지 못했다 — %s"
 R_UNSAFE = "상태 파일의 기록 경로가 작업 트리 밖이거나 링크를 거친다 — %s: %s"
 R_MISSING = "상태 파일이 가리키는 기록 파일이 없다 — %s"
 R_NOT_RECORD = "기록 파일 머리의 type 이 intent-record 가 아니다 — %s"
+R_UNREADABLE = "기록 파일을 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — %s"
 R_SHAPE = "첫 칸 꼴 자체가 brief 문법에 걸린다 — %s"
 E_NO_FILE = "파일이 없다 — %s"
 E_NO_STATE = "상태 파일이 없다 — %s"
@@ -80,7 +81,10 @@ def recorded(state_path: Path) -> "Path | None":
         raise RecordRefused(R_UNSAFE % (value, why))
     if not path.is_file():
         raise RecordRefused(R_MISSING % value)
-    if not is_record(str(path)):
+    head = frontmatter_scalars(path)
+    if head is None:   # 읽지 못한 것(권한 · UTF-8 아님)을 type 이 다른 것으로 알리지 않는다
+        raise RecordRefused(R_UNREADABLE % value)
+    if head.get("type") != INTENT_RECORD:
         raise RecordRefused(R_NOT_RECORD % value)
     return path
 

@@ -162,6 +162,16 @@ class Recorded(RepoCase):
                 with self.assertRaises(RS2.RecordRefused):
                     RS2.recorded(st)
 
+    def test_unreadable_record_is_reported_as_unreadable_not_wrong_type(self):
+        st = put(self.root, "docs/i/b.state.md", STATE)
+        p = Path(self.root) / REC_REL
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"---\ntype: intent-record\n---\n\n\xff\xfe\n")   # 머리는 기록인데 UTF-8 이 아니다
+        with self.assertRaises(RS2.RecordRefused) as cm:
+            RS2.recorded(st)
+        self.assertIn("읽지 못했다", str(cm.exception))
+        self.assertNotIn("type", str(cm.exception))
+
 
 class PlaceCli(RepoCase):
     def lay(self, state=STATE, record=REC):

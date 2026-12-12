@@ -99,7 +99,7 @@ audit §1 `## Coverage Ledger`에 직렬화합니다.
    - `place` 의 마지막 줄이 `raw-source: UNLOADABLE <n>줄 — 첫 줄 …` 이면 그 글은 결과물 문법이 받지 않아 그대로 싣지 못한다. 앵커 줄을 `- **S1** 🗣 최초 요청(원자료를 그대로 싣지 못함 — 모델이 줄인 글. 원자료는 framing 기록의 원문 절과 질문 전체 절):` 로 쓰고 본문에 seed 전문(「풀린 입력」)을 지금 규칙대로 싣는다(P21 치환 · 열 0 펜스). 사용자에게 `원자료를 그대로 싣지 못했다 — 결과물 문법이 받지 않는 줄 <n>개(첫 줄: <판결 줄의 절 이름과 줄 번호>). 첫 칸에는 seed 전문(모델이 줄인 글)을 실었다` 한 줄을 보인다. 원문의 글자를 고쳐 싣지 않는다. 한 절만 싣지도 않는다.
    - `raw-source: LOST <사유>` — 앵커 줄을 `- **S1** 🗣 최초 요청(원자료를 찾지 못함 — 모델이 줄인 글):` 로 쓰고 본문에 seed 전문을 지금 규칙대로 싣는다.
    - `raw-source: NO-FRAMING` — 위의 「풀린 입력」 규칙 그대로다.
-     - 상태 파일 머리에 `intent_record:` 칸이 있으면(기록으로 시작한 컨텍스트 쌓기) 첫 칸을 손으로 옮기지 않고 `python3 "$SD/scripts/record_source.py" place --interview "<payload 경로>"` 를 같은 꼴의 펜스로 돌린다 — 스크립트가 기록 전문을 `S1` 항목으로 싣고 그 앵커 줄 바로 위에 첫 칸 읽는 법 한 줄을 둔다. 마지막 줄마다:
+     - 상태 파일 머리에 `intent_record:` 칸이 있으면(기록으로 시작한 컨텍스트 쌓기) 첫 칸을 손으로 옮기지 않는다. 아래 「비밀값 확인」 을 먼저 하고, 그 뒤 `python3 "$SD/scripts/record_source.py" place --interview "<payload 경로>"` 를 같은 꼴의 펜스로 돌린다 — 다만 이 갈래의 종료 코드 4 는 멈추는 판결(아래 `UNLOADABLE`)이라, 본뜬 펜스가 종료 코드 4 에 내는 「멈추지 않는다」 줄은 옮기지 않는다. 스크립트가 기록 전문을 `S1` 항목으로 싣고 그 앵커 줄 바로 위에 첫 칸 읽는 법 한 줄을 둔다. 마지막 줄마다:
        - `record-source: PLACED <brief 경로>` — 실었다. 그 항목과 읽는 법 줄에 손대지 않는다.
        - `record-source: NONE` — 상태 파일에 기록 칸이 없다. 위의 「풀린 입력」 규칙 그대로다.
        - `record-source: UNLOADABLE <n>줄 — 첫 줄 기록 <k>째 줄(<사유>)`(종료 코드 4) — 기록에 결과물 문법이 받지 않는 줄이 있어 싣지 않았다. 걸린 줄과 사유를 빠뜨리지 않고 사용자에게 알리고 끝맺음을 멈춘다.
@@ -107,8 +107,8 @@ audit §1 `## Coverage Ledger`에 직렬화합니다.
    - `[spec-distill] 원자료를 싣지 않았다 — 상태 파일이 없다: <경로>` 줄이 나오면 판결을 내지 않은 것이다 — 끝맺음을 멈추고 그 줄을 그대로 보인다(상태 파일을 만든 뒤 다시 부른다). `raw-source:` 판결 줄을 지어 내지 않는다.
    - 판결 줄 없이 끝나면(종료 코드 2 의 `[raw_source] …` 줄, 또는 스크립트가 예외로 죽어 0 · 3 · 4 가 아닌 종료 코드) 끝맺음을 멈추고 펜스 출력을 그대로 보인다 — 빈 앵커 줄로 나아가지 않는다.
      - 그 `[raw_source]` 줄이 framing 기록의 절 구조 사유(같은 절 제목이 두 번 이상 · 절 순서가 템플릿과 다르다 · 절 시작으로 읽히지 않는다 · 절이 없다)면 고칠 자리는 그 framing 기록 파일(이 걸음의 `raw-source: FOUND <경로>`)의 그 줄이다 — 제목 줄을 `${CLAUDE_PLUGIN_ROOT}/templates/interview-seed-audit-template.md` 의 제목 순서와 꼴대로 고친 뒤 이 걸음부터 다시 돈다.
-   **비밀값 확인 — 싣기 전에, 갈래를 가르기 전에.** 판결이 FOUND 면 `place` 를 돌리기 전에 그 기록 파일의 `## 1. 원문` 절과 `## 2. 질문 전체` 절을 읽는다. token · key · credential 로 보이는 값이 있으면 **싣지 않고 멈춘다** — 그대로 싣지 못하는 갈래로 갈 글이어도 이 확인이 먼저다. 값 자체는 보이지 않고 `첫 칸에 실을 글에 비밀값으로 보이는 값이 있다 — <원문 절 | 질문 전체 절> <k>째 줄, <무엇으로 보이는지>` 를 값마다 한 줄을 보인 뒤 `AskUserQuestion` 하나로 묻는다 — 「기록부터 가린다」 · 「비밀값이 아니다 — 그대로 싣는다」 · 「멈춘다」. 「기록부터 가린다」를 권한다.
-   「기록부터 가린다」 면 framing 기록 파일의 그 값을 먼저 `<REDACTED>` 나 `<REDACTED:라벨>` 로 바꾸고(SKILL 의 「Secret 기록 금지」 집합), 같은 값이 seed 파일이나 상태 파일의 `## 풀린 입력` 블록에 있으면 같은 표시로 함께 가린 뒤 `가린 자리 <N>곳 — <파일 · 절 · 줄>` 을 보인다. 그 뒤에 `place` 를 돌린다 — 기록이 먼저라 첫 칸과 기록의 글자가 같다. 첫 칸에서만 가리는 길은 없다. 바꾸는 것은 사용자가 고른 그 값뿐이다. 가린 파일은 B-3 의 커밋 펜스가 결과물과 같은 커밋에 넣는다. 그 기록 파일이 이미 커밋돼 있었으면(`git log -1 --format=%h -- <경로>` 가 비지 않는다) `이 값은 git 이력의 옛 커밋에 남아 있다 — 값을 폐기하고 바꾸는 것이 먼저다` 한 줄을 보인다. 「멈춘다」면 아무것도 싣지 않고 끝맺음을 멈춘다. 「비밀값이 아니다 — 그대로 싣는다」면 그 값을 원문 글자 그대로 첫 칸에 싣는다 — 결과물과 그 사본에 실려 B-3 의 커밋 펜스로 git 이력에 남는다.
+   **비밀값 확인 — 싣기 전에, 갈래를 가르기 전에.** 판결이 FOUND 면 `place` 를 돌리기 전에 그 기록 파일의 `## 1. 원문` 절과 `## 2. 질문 전체` 절을 읽는다. 상태 파일 머리에 `intent_record:` 칸이 있으면(기록으로 시작한 컨텍스트 쌓기) `record_source.py place` 를 돌리기 전에 그 의도 맞추기 기록의 `## 원문` 절과 `받은 답:` 블록을 읽는다. token · key · credential 로 보이는 값이 있으면 **싣지 않고 멈춘다** — 그대로 싣지 못하는 갈래로 갈 글이어도 이 확인이 먼저다. 값 자체는 보이지 않고 `첫 칸에 실을 글에 비밀값으로 보이는 값이 있다 — <원문 절 | 질문 전체 절 | 받은 답 블록> <k>째 줄, <무엇으로 보이는지>` 를 값마다 한 줄을 보인 뒤 `AskUserQuestion` 하나로 묻는다 — 「기록부터 가린다」 · 「비밀값이 아니다 — 그대로 싣는다」 · 「멈춘다」. 「기록부터 가린다」를 권한다.
+   「기록부터 가린다」 면 framing 기록 파일의 그 값을 먼저 `<REDACTED>` 나 `<REDACTED:라벨>` 로 바꾸고(SKILL 의 「Secret 기록 금지」 집합), 같은 값이 seed 파일이나 상태 파일의 `## 풀린 입력` 블록에 있으면 같은 표시로 함께 가린 뒤 `가린 자리 <N>곳 — <파일 · 절 · 줄>` 을 보인다. 기록으로 시작한 일이면 의도 맞추기 기록 파일과 상태 파일의 `## 풀린 입력` 블록을 같은 표시로 가린 뒤 같은 줄을 보인다. 그 뒤에 `place` 를 돌린다 — 기록이 먼저라 첫 칸과 기록의 글자가 같다. 첫 칸에서만 가리는 길은 없다(기록으로 시작한 일이면 원문 완전성 검사의 `record_mismatch` 가 막는다). 바꾸는 것은 사용자가 고른 그 값뿐이다. 가린 파일은 B-3 의 커밋 펜스가 결과물과 같은 커밋에 넣는다. 그 기록 파일이 이미 커밋돼 있었으면(`git log -1 --format=%h -- <경로>` 가 비지 않는다) `이 값은 git 이력의 옛 커밋에 남아 있다 — 값을 폐기하고 바꾸는 것이 먼저다` 한 줄을 보인다. 「멈춘다」면 아무것도 싣지 않고 끝맺음을 멈춘다. 「비밀값이 아니다 — 그대로 싣는다」면 그 값을 원문 글자 그대로 첫 칸에 싣는다 — 결과물과 그 사본에 실려 B-3 의 커밋 펜스로 git 이력에 남는다.
    원문 보존은 **관례가 아니라 요구**입니다 — 구조 게이트가 payload §6 앵커가 S1 부터 빠짐없고
    audit §6 앵커를 다 포함하는지 보고, `check_verbatim_coverage.py`(brief 리뷰 진입 게이트)가
    state 발화 전량이 payload §6 에 같은 글자로 있는지 봅니다. 앵커 줄은 열 0 의 `- **S<N>**` 꼴만
@@ -604,10 +604,11 @@ AskUserQuestion({
 **끝내기 커밋 — 「확정하고 이어서 …」 · 기타 칸 「/new 후」 는 확정 반영 · 게이트 재실행 통과 · 나눈 일이면 위험 번호 검사 통과 뒤 다음 skill 을 부르거나 두 줄을 노출하기 전, B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 · 나눈 일이면 위험 번호 검사 통과 뒤 끝 안내 전, 「brief만 종료」 와 B-1 의 「brief만 종료」 는 (나눈 일이면 위험 번호 검사 통과 뒤) 종료 안내 직전, 한 번.** 나눈 일 ①(B-1 의 같은 이름 포함)은 확정 반영 · 게이트 재실행 통과 · 위험 번호 검사 통과 뒤 로드맵 잡기를 부르기 전, 한 번. 「확정 목록 수정」 은 커밋하지 않는다.
 게이트 재실행이 통과하지 않으면 커밋하지 않는다. 나눈 일의 위험 번호 검사(Step A 8)가 `brief-risk: OK` 를 내지 않아도 커밋하지 않는다 — 그 자리에서 고친 뒤 게이트와 검사를 다시 돈다. 펜스의 `BRIEF` 자리표를 Step A.5 의 PAYLOAD 절대경로로 바꿔 돌리고,
 나온 `[spec-distill]` 줄을 그대로 보인다. 펜스는 brief 가 사는 레포(`top`)를 기준으로 돌고 해결자 `repo_defaults.py` 를 모두 `--root "$top"` 으로 부른다.
-넣는 것은 brief · audit · 상태 파일 셋(과 아래 framing 기록 · seed)뿐이다 — 나눈 일이어도 로드맵 폴더는 넣지 않는다(로드맵은 로드맵 잡기가 만들어 커밋한다).
-brief 가 레포 설정의 의도 폴더(`intent_dir` — 옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니거나, 세 파일 중 작업 트리 밖이거나 링크를 거치는 경로가 있거나, 같은 커밋에 넣을 framing 기록 · seed 가 같은 규칙의 의도 폴더 바로 아래가 아니거나 작업 트리 밖이거나 링크를 거치면 커밋하지 않는다.
+넣는 것은 brief · audit · 상태 파일 셋(과 아래 framing 기록 · seed · 의도 맞추기 기록)뿐이다 — 나눈 일이어도 로드맵 폴더는 넣지 않는다(로드맵은 로드맵 잡기가 만들어 커밋한다).
+brief 가 레포 설정의 의도 폴더(`intent_dir` — 옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니거나, 세 파일 중 작업 트리 밖이거나 링크를 거치는 경로가 있거나, 같은 커밋에 넣을 framing 기록 · seed · 의도 맞추기 기록이 같은 규칙의 의도 폴더 바로 아래가 아니거나 작업 트리 밖이거나 링크를 거치면 커밋하지 않는다.
 기본 브랜치는 `default-branch --check-remote` 로 얻는다 — 기본 브랜치가 없거나 원격과 다르면 커밋하지 않고, 원격과 대조하지 못하면 그 알림을 보이고 커밋한다. 어느 갈래도 진행은 막지 않는다.
 원자료를 찾은 컨텍스트 쌓기에서 framing 기록 파일이나 seed 파일에 가렸는지와 상관없이 커밋되지 않은 변경(커밋된 적 없는 파일 포함)이 있으면 같은 커밋에 넣고 그 사실을 한 줄로 알린다. 펜스는 이 둘을 첫 거절보다 앞에서 알아 두므로, 커밋하지 않는 어느 갈래(git 저장소가 아님은 뺀다)의 손으로 커밋할 목록에도 알 수 있는 만큼 그 둘이 든다. seed 경로는 상태 파일의 `seed:` 값이다.
+기록으로 시작한 컨텍스트 쌓기의 의도 맞추기 기록(상태 파일의 `intent_record:` 값)도 같다 — 의도 맞추기가 워크트리 밖이라 커밋하지 못한 기록은 여기서 결과물과 같은 커밋에 들고, 손으로 커밋할 목록에도 든다. git 이 그 경로를 재지 못하면 빼지 않고 위 경로 확인에 맡긴다.
 
 <!-- context-commit:begin -->
 ```bash
@@ -634,7 +635,13 @@ case "$rv" in "raw-source: FOUND "*)
 esac
 [ -z "$RAW_A" ] || [ -n "$(git -C "$top" status --porcelain -- "$RAW_A" 2>/dev/null)" ] || RAW_A=""
 [ -z "$RAW_S" ] || [ -n "$(git -C "$top" status --porcelain -- "$RAW_S" 2>/dev/null)" ] || RAW_S=""
-FILES="${FILES}${RAW_A:+ · ${RAW_A}}${RAW_S:+ · ${RAW_S}}"
+# 기록으로 시작한 컨텍스트 쌓기의 의도 맞추기 기록 — 상태 파일의 intent_record 값(레포 상대). 커밋되지 않은 변경이 있을 때만 넣는다. git 이 재지 못하면(트리 밖 경로) 빼지 않고 아래 경로 확인에 맡긴다.
+RAW_R=""
+rr="$(awk 'NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} /^intent_record:/{sub(/^intent_record:[ \t]*/,""); print; exit}' "$STATE_F" 2>/dev/null | tr -d "\"'")" || rr=""
+case "$rr" in ""|"없음") ;; *) RAW_R="${top}/${rr}" ;; esac
+rst="?"; [ -z "$RAW_R" ] || rst="$(git -C "$top" status --porcelain -- "$RAW_R" 2>/dev/null)" || rst="?"
+[ -n "$rst" ] || RAW_R=""
+FILES="${FILES}${RAW_A:+ · ${RAW_A}}${RAW_S:+ · ${RAW_S}}${RAW_R:+ · ${RAW_R}}"
 echo "[spec-distill] 읽은 트리: 이 작업공간"
 python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$BRIEF" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$BRIEF" "$AUDIT_F" "$STATE_F" || { echo "[spec-distill] 커밋하지 않았다 — 세 파일 중 작업 트리 밖이거나 링크를 거치는 경로가 있다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
@@ -643,6 +650,10 @@ if [ -n "${RAW_A}${RAW_S}" ]; then
   [ -z "$RAW_S" ] || python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_S" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — seed 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
   python3 "$SD/scripts/state_path.py" path-inside --root "$top" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} || { echo "[spec-distill] 커밋하지 않았다 — framing 기록 파일이나 seed 파일이 작업 트리 밖이거나 링크를 거친다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 fi
+if [ -n "$RAW_R" ]; then
+  python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_R" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — 의도 맞추기 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+  python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$RAW_R" || { echo "[spec-distill] 커밋하지 않았다 — 의도 맞추기 기록 파일이 작업 트리 밖이거나 링크를 거친다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+fi
 d_rc=0
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || d_rc=$?
 [ "$d_rc" -eq 0 ] && [ -n "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 기본 브랜치를 판정하지 못했다(위 사유). 고친 뒤 다시 돌리거나 직접 커밋하라: ${FILES}"; exit 0; }
@@ -650,9 +661,10 @@ cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
 [ -n "$cur" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 브랜치 위가 아니다(detached HEAD). 브랜치에서 커밋하라: ${FILES}"; exit 0; }
 [ "$cur" != "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 기본 브랜치(${def})에 있다. 브랜치에서 커밋하라: ${FILES}"; exit 0; }
 [ -z "${RAW_A}${RAW_S}" ] || echo "[spec-distill] framing 기록 쪽의 커밋되지 않은 변경을 같은 커밋에 넣는다: ${RAW_A}${RAW_A:+${RAW_S:+ · }}${RAW_S}"
+[ -z "$RAW_R" ] || echo "[spec-distill] 의도 맞추기 기록의 커밋되지 않은 변경을 같은 커밋에 넣는다: ${RAW_R}"
 c_rc=0
-git -C "$top" add -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} || c_rc=$?
-[ "$c_rc" -ne 0 ] || git -C "$top" commit -q --only -m "docs(context): $(basename -- "$stem") brief · audit · 상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} || c_rc=$?
+git -C "$top" add -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} ${RAW_R:+"$RAW_R"} || c_rc=$?
+[ "$c_rc" -ne 0 ] || git -C "$top" commit -q --only -m "docs(context): $(basename -- "$stem") brief · audit · 상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} ${RAW_R:+"$RAW_R"} || c_rc=$?
 if [ "$c_rc" -ne 0 ]; then
   echo "[spec-distill] 커밋이 실패했다(rc ${c_rc}) — 파일은 docs 에 있다: ${FILES}"
 else

@@ -277,6 +277,53 @@ hit="$(cd "$ROOT_REPO" && printf '%s\n' "$SKF" | while IFS= read -r f; do grep -
 assert_eq "$hit" "" "글자: skill 파일 어디에도 옛 키로 부르는 해결자(check-path · get interview_dir)가 없다"
 assert_file_grep "$SD/skills/intent-sync/SKILL.md" '-\$\{TOPIC_ARG\}-intent\.md"' "글자: intent-sync 가 기록 이름을 새 꼴(-intent.md)로 짓는다"
 
+# 6c. 기록으로 시작한 끝내기 — 상태 파일의 intent_record: 가 가리키는 의도 맞추기 기록에 커밋되지 않은 변경이 있으면 결과물과 같은 커밋에 든다.
+# 이미 커밋돼 변경이 없으면 넣지 않는다 · 의도 폴더 밖이거나 링크면 seed 와 같이 커밋하지 않고 그 사유와 손 목록을 보인다.
+INTREL="$NEWD/2026-11-24-r-intent.md"
+recfx() {   # recfx <클론> <줄기(레포 상대)> [기록 칸 값] → 기록과 그 칸을 단 상태 파일(seed: 없음 — 판결은 NO-FRAMING)
+  printf -- '---\ntype: intent-record\n---\n\n## 원문\n~~~\n찾기\n~~~\n' > "$1/$INTREL"
+  put3 "$1" "$2"
+  printf -- '---\ntype: context-state\nseed: 없음\nintent_record: %s\n---\nx\n' "${3:-$INTREL}" > "$1/$2.state.md"
+}
+c="$(mkb rec-fresh)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
+o="$(runb "$c" "$c/$S.md")"
+assert_eq "$(nhead "$c")" "2" "기록 · 커밋 안 됨: 커밋이 하나 생겼다"
+assert_eq "$(heads "$c")" "$(sorted "$S.md" "$S.audit.md" "$S.state.md" "$INTREL")" "기록 · 커밋 안 됨: 기록이 결과물과 같은 커밋에 든다"
+assert_contains "$o" "$c/$INTREL" "기록 · 커밋 안 됨: 함께 넣는 기록의 경로를 알린다"
+c="$(mkb rec-dirty)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
+git -C "$c" add -- "$INTREL"; git -C "$c" commit -q -m rec; printf 'z\n' >> "$c/$INTREL"
+o="$(runb "$c" "$c/$S.md")"
+assert_eq "$(heads "$c")" "$(sorted "$S.md" "$S.audit.md" "$S.state.md" "$INTREL")" "기록 · 커밋 뒤 바뀜: 바뀐 기록이 결과물과 같은 커밋에 든다"
+c="$(mkb rec-clean)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
+git -C "$c" add -- "$INTREL"; git -C "$c" commit -q -m rec
+o="$(runb "$c" "$c/$S.md")"
+assert_eq "$(nhead "$c")" "3" "기록 · 이미 커밋됨: 결과물 커밋이 하나 더 생겼다"
+assert_eq "$(heads "$c")" "$(sorted "$S.md" "$S.audit.md" "$S.state.md")" "기록 · 이미 커밋됨: 변경 없는 기록은 커밋에 들지 않는다"
+assert_eq "$(git -C "$c" status --porcelain -- "$INTREL")" "" "기록 · 이미 커밋됨: 기록은 그대로다"
+# 거절 — 의도 폴더 밖 · 링크(seed 의 B9 ④ 와 같은 갈래)
+c="$(mkb rec-out)"; S="$NEWD/2026-11-24-r-context"; mkdir -p "$c/docs/elsewhere"
+recfx "$c" "$S" "docs/elsewhere/2026-11-24-r-intent.md"; mv "$c/$INTREL" "$c/docs/elsewhere/2026-11-24-r-intent.md"
+o="$(runb "$c" "$c/$S.md")"
+assert_eq "$(nhead "$c")" "1" "기록 · 의도 폴더 밖: 커밋하지 않는다"
+assert_eq "$(git -C "$c" diff --cached --name-only)" "" "기록 · 의도 폴더 밖: 아무것도 stage 하지 않는다"
+assert_contains "$o" "커밋하지 않았다 — 의도 맞추기 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다" "기록 · 의도 폴더 밖: 그 사유를 보인다"
+assert_eq "$(hand_of "$o")" "$(want_of "$c" "$S.md" "$S.audit.md" "$S.state.md" docs/elsewhere/2026-11-24-r-intent.md)" "기록 · 의도 폴더 밖: 손 목록에 기록이 든다"
+c="$(mkb rec-link)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
+mkdir -p "$T/rec-link-out"; mv "$c/$INTREL" "$T/rec-link-out/r.md"; ln -s "$T/rec-link-out/r.md" "$c/$INTREL"
+o="$(runb "$c" "$c/$S.md")"
+assert_eq "$(nhead "$c")" "1" "기록 · 링크: 커밋하지 않는다"
+assert_eq "$(git -C "$c" diff --cached --name-only)" "" "기록 · 링크: 아무것도 stage 하지 않는다"
+assert_contains "$o" "커밋하지 않았다 — 의도 맞추기 기록 파일이 작업 트리 밖이거나 링크를 거친다" "기록 · 링크: 그 사유를 보인다"
+assert_eq "$(hand_of "$o")" "$(want_of "$c" "$S.md" "$S.audit.md" "$S.state.md" "$INTREL")" "기록 · 링크: 손 목록에 기록이 든다"
+c="$(mkb rec-up)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S" "../2026-11-24-r-intent.md"; mv "$c/$INTREL" "$T/2026-11-24-r-intent.md"
+o="$(runb "$c" "$c/$S.md")"
+assert_eq "$(nhead "$c")" "1" "기록 · 작업 트리 밖 값: 커밋하지 않는다(git 이 재지 못해도 빼지 않는다)"
+assert_contains "$o" "커밋하지 않았다 — 의도 맞추기 기록 파일이" "기록 · 작업 트리 밖 값: 기록 쪽 사유를 보인다"
+# 다른 거절 갈래(기본 브랜치)의 손 목록에도 커밋되지 않은 기록이 든다
+c="$(mkb rec-main)"; git -C "$c" switch -q main; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
+o="$(runb "$c" "$c/$S.md")"
+assert_eq "$(hand_of "$o")" "$(want_of "$c" "$S.md" "$S.audit.md" "$S.state.md" "$INTREL")" "기록 · 기본 브랜치 위: 손 목록에 기록이 든다"
+
 # 7. 재분해 표 — 세션 상태 폴더가 아니라 펜스의 임시 파일에 쓰이고, 생성기 rc 를 넘기며, 끝나면 지워진다
 rf="$(awk '/^## 5\. 적용/{f=1} f&&/^```bash$/{c=1;next} c&&/^```$/{exit} c' "$RED")"
 [ -n "$rf" ] && ok "재분해: 적용 펜스를 뽑았다" || no "재분해: 적용 펜스가 비었다 — 아래 칸이 공허하다"

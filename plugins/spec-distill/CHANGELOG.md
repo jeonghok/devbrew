@@ -6,8 +6,8 @@
 
 ### Changed
 - **의도 맞추기** — 질문 라운드를 mattpocock-skills 의 `grilling` skill 에 맡기고, 그 위에 규칙 넷(조사가 드는 결정은 뒤 단계로 넘긴다 · 추천마다 내주는 것과 근거를 밝힌다 · 지금 답이 필요한 것만 묻는다 · 읽어서 아는 사실은 묻지 않는다)을 얹는다. 질문은 번호 매긴 글로 묻고 답도 글로 받는다.
-- **의도 맞추기의 산출물** — 줄여 쓴 글(seed)과 그 옆 기록(audit) 대신 기록 파일 하나(`<의도 폴더>/<날짜>-<주제>-intent.md`, 머리 `type: intent-record`)를 남긴다. 원문과 라운드마다 받은 답을 글자 그대로 싣고, 모델의 글(질문 · 추천 · 넘김 · 메모)과는 절 제목 · 펜스 · 답 표시로 가른다. 끝 질문(「이어서 컨텍스트 쌓기」 · 「수정 필요」 · 「멈춤」) 하나로 닫고, 「이어서」 면 그 파일을 커밋한 뒤 같은 턴에 `/spec-distill:context-build @<기록 경로>` 를 부른다.
-- **컨텍스트 쌓기가 기록을 받는다** — 기록의 어느 줄이 사용자의 말인지 읽는 규칙은 `skills/context-build/references/record-input.md` 에 있다. 끝맺음은 기록 전문을 brief 의 사용자 원문 첫 칸에 싣고 그 바로 위에 읽는 법 한 줄을 둔다. brief 리뷰 · 설계문서 리뷰 · coverage-mapper 도 그 줄대로 읽는다. 옛 seed(`type: intent-seed`)로 시작하는 길은 그대로 돈다.
+- **의도 맞추기의 산출물** — 줄여 쓴 글(seed)과 그 옆 기록(audit) 대신 기록 파일 하나(`<의도 폴더>/<날짜>-<주제>-intent.md`, 머리 `type: intent-record`)를 남긴다. 원문과 라운드마다 받은 답을 글자 그대로 싣고, 모델의 글(질문 · 추천 · 넘김 · 메모)과는 절 제목 · 펜스 · 답 표시로 가른다. 끝 질문(「이어서 컨텍스트 쌓기」 · 「수정 필요」 · 「멈춤」) 하나로 닫고, 「이어서」 면 같은 턴에 `/spec-distill:context-build @<기록 경로>` 를 부른다 — 워크트리 안이면 의도 맞추기가 그 파일을 먼저 커밋하고, 아니면 컨텍스트 쌓기의 끝내기 커밋이 결과물과 함께 넣는다.
+- **컨텍스트 쌓기가 기록을 받는다** — 기록의 어느 줄이 사용자의 말인지 읽는 규칙은 `skills/context-build/references/record-input.md` 에 있다. 끝맺음은 싣기 전에 기록의 원문 절과 받은 답 블록에서 비밀값으로 보이는 값을 한 번 더 보고, 기록 전문을 brief 의 사용자 원문 첫 칸에 싣고 그 바로 위에 읽는 법 한 줄을 둔다. brief 리뷰 · 설계문서 리뷰 · coverage-mapper 도 그 줄대로 읽는다. 옛 seed(`type: intent-seed`)로 시작하는 길은 그대로 돈다.
 - codex 공동 리뷰 · 끄기 변수 `DEVBREW_SPEC_DISTILL_DISABLE_CODEX` 의 적용 자리가 둘(설계문서 리뷰 · brief 리뷰)이다. `DEVBREW_SPEC_DISTILL_DISABLE_WEB` 은 의도 맞추기의 이름 조회를 그대로 끈다.
 - `dependencies.md` 에 「부르는 바깥 skill」 절을 두고 `mattpocock-skills:grilling` 의 본 판(1.3.1)과 없을 때의 동작을 적는다. 판을 재는 표에는 넣지 않는다 — `check_deps.py` 가 이 절을 재지 않는다. `plugin.json` 의 `dependencies` 로도 선언하지 않는다(선언하면 그 플러그인이 없을 때 spec-distill 전체가 꺼진다).
 
