@@ -58,8 +58,13 @@ done
 for lit in '실행 방식은 writing-plans 가 권하는 방식이고' '계획 검토는 계획에 설계에 없던 결정이 있을 때만 기다린다' \
            '계획을 쓴 agent 가 스스로 가르지 않는다' '답 전에는 그 에픽의 구현을 보내지 않는다' '그 에픽만 멈추고' '다른 에픽은 계속한다' \
            'ledger rulings' '판정 줄 — 셀 수 없음' 'check_bundle_coverage.py --impl' 'ledger write-sections' 'ledger flush' '같은 worktree 에 두 writer 를 두지 않는다'; do once 4 "$lit"; done
-for lit in 'merge_check.py run --roadmap <로드맵> --branch <브랜치> --keep-merged' 'ledger review-pack' \
-           '그 자리의 등급(센 — 크기 · 위험에 따라 옮겨도 센 아래로 고르지 않는다)' '「이 PR 이 고침」 · 「뒤 에픽이 고침」' '`## 통합 리뷰 인계`' 'PR 하나에 두 번까지' '머지는 사용자가 한다' '3(검사 불가)이면 사유를 그대로 보이고 그 PR 의 머지 준비를 멈춘다' '`실패 출력`'; do once 5 "$lit"; done
+# 걸음 5 의 스위트 대조 · 통합 리뷰 · 리뷰 뒤 반영 글은 머지 준비 담당자 틀의 「맡는 일 — 처음」 에 산다(설계 §4)
+MP="$ROOT/plugins/spec-distill/skills/epic-conductor/references/merge-prep.md"
+mp_first() { [ -f "$MP" ] && awk '$0=="## 맡는 일 — 처음"{f=1;next} f&&/^## /{exit} f' "$MP"; }
+once_mp() { assert_eq "$(mp_first | grep -oF -- "$1" | wc -l | tr -d ' ')" "1" "머지 준비 틀 「맡는 일 — 처음」: 「${1}」 정확히 한 번"; }
+for lit in 'merge_check.py run --roadmap {{로드맵}} --branch {{브랜치}} --keep-merged > {{스위트 출력 파일}}' 'ledger review-pack' \
+           '그 자리의 등급(센 — 크기 · 위험에 따라 옮겨도 센 아래로 고르지 않는다)' '「이 PR 이 고침」 · 「뒤 에픽이 고침」' '`## 통합 리뷰 인계`' 'PR 하나에 두 번까지' '3(검사 불가)이면 사유를 그대로 결과 파일 `## 막힘` 에 적고 그 PR 의 머지 준비를 멈춘다' '`실패 출력`'; do once_mp "$lit"; done
+for lit in '머지는 사용자가 한다'; do once 5 "$lit"; done
 for lit in 'superpowers:systematic-debugging' 'superpowers:verification-before-completion' 'superpowers:receiving-code-review'; do
   assert_contains "$(step 5)" "$lit" "걸음 5: $lit"
 done
@@ -101,8 +106,8 @@ assert_eq "$(recon_order '맞추기 순서(x): ① agent 목록 ② 상태 계�
 assert_eq "$(recon_order "$(step 4)")" "yes" "걸음 4: 돌아오면 맞추기 순서(agent 목록 → 상태 계산 → 권장 수 → 채우기 → 기준 시각)로 다시 센다"
 for lit in '③ 돌고 있는 수 대 권장 수' '⑤ 기준 시각 붙여 보고'; do once 4 "$lit"; done
 once 3 '하위에게 보내는 글에는 `ledger suite-lock --roadmap <로드맵>` 의 첫 줄(공유 스위트 잠금 경로)을 싣는다'
-once 5 '하위 agent 의 전체 스위트 · qg 의 차등 테스트와 같은 잠금이다'
-assert_not_contains "$(step 5)" '하위 agent 의 전체 스위트와 같은 잠금이다' "걸음 5: 쓰는 쪽을 둘로 적던 옛 잠금 문장이 없다(양성 짝: 셋)"
+once_mp '하위 agent 의 전체 스위트 · qg 의 차등 테스트와 같은 잠금이다'
+assert_not_contains "$(step 5)$(mp_first)" '하위 agent 의 전체 스위트와 같은 잠금이다' "걸음 5 · 머지 준비 틀: 쓰는 쪽을 둘로 적던 옛 잠금 문장이 없다(양성 짝: 셋)"
 assert_contains "$(step 4 | grep -F -- '- 기록:')" '「설계에 없던 결정」 을 가른 결과와 이유 → 설계문서 `## 지휘 기록`' "걸음 4: 가른 결과는 지휘 기록에(결정 기록 울타리 밖)"
 assert_not_contains "$(step 4)" '사용자 원문과 함께 `## 지휘 기록` 에 둔다' "걸음 4: 닫힌 리뷰의 결정 줄을 지휘 기록으로 보내던 옛 ③ 이 없다(양성 짝: 새 ③)"
 for lit in '사용자 결정 원문을 설계문서 `## 결정 기록` 에 남겨야 하면 갈래가 셋이다' '그 문서의 리뷰가 열려 있으면 그 리뷰의 결정 줄 펜스(`decision-line` — 엔진 `log-decision`)로 쓴다' \
@@ -250,7 +255,7 @@ assert_eq "$(chain '보낸 뒤는 끊기 좋은 자리다 — 아니면 같은 �
 assert_contains "$(step 3)" '끊기 좋은 자리에서는 이 터미널의 `/clear` 와 지휘자를 부르는 한 줄을' "걸음 3: 끊기 좋은 자리에서 주는 줄은 이 터미널의 \`/clear\` 와 지휘자 한 줄(설계 §3.3)"
 assert_not_contains "$(step 3)" '`/compact` 뒤 이어 갈 줄만 준다' "걸음 3: \`/compact\` 만 주던 옛 구절이 없다(양성 짝: 바로 위 \`/clear\` 줄)"
 for lit in '지우기 전에' '바탕을 기본 브랜치로 바꾼다'; do once 5 "$lit"; done
-assert_contains "$(step 5)" '`<SD>/references/conducting-step-6.md` 의 충돌 처리' "걸음 5: 충돌 처리는 걸음 6 지시서를 가리킨다"
+assert_contains "$(mp_first)" '`<SD>/references/conducting-step-6.md` 의 충돌 처리' "머지 준비 틀 「맡는 일 — 처음」: 충돌 처리는 걸음 6 지시서를 가리킨다"
 assert_contains "$(step 6)" '--section "쌓인 기록" --where' "걸음 6: PR 본문에 실은 쌓인 기록을 뺀다"
 for lit in '설계문서 없이 산출물만 내는 에픽이면' '같은 절(지휘 기록 · 판정 · 구현 대조)' '그 산출물 파일에 둔다'; do
   assert_eq "$(printf '%s\n' "$LOOP" | grep -oF -- "$lit" | wc -l | tr -d ' ')" "1" "지휘 순환: 설계문서 없는 에픽의 기록 자리 — $lit"

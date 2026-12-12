@@ -5,6 +5,7 @@ from __future__ import annotations
 from control_plane import clean
 from roadmap_model import DEFAULT_REF
 from roadmap_status import first_added, parse_fp_events
+from team_layout import LAYOUT_TEAM
 
 NOT_STARTED = ("대기", "준비")
 MERGED = "머지됨"
@@ -130,7 +131,27 @@ def _verdict(b: dict, base, git_fn, memo: dict):
     return verdict
 
 
-def _section(b: dict, git_fn, warns: list, unverified: bool) -> list:
+RULINGS_HEAD = "판정(결과 파일)"
+RULINGS_UNREAD = "셀 수 없음 — 결과 파일의 판정을 읽지 못했다"
+
+
+def team_rulings(b: dict):
+    """team 블록의 (판정 줄들, 셀 수 없는가) — 상태 계산이 결과 파일의 `Ruling:` 줄에서 채운 rulings_archived 를 그대로 쓴다.
+    None 은 읽지 못함이다(빈 목록과 다른 사실). 결정 블록은 판정을 읽지 않으므로 (None, False)."""
+    if b.get("kind") == "decision":
+        return None, False
+    got = b.get("rulings_archived")
+    return ([RULINGS_UNREAD], True) if got is None else (list(got), False)
+
+
+def _rulings_tail(b: dict, team: bool) -> list:
+    lines, _bad = team_rulings(b) if team else (None, False)
+    if lines is None:
+        return []
+    return ["#### " + RULINGS_HEAD, ""] + lines + [""]
+
+
+def _section(b: dict, git_fn, warns: list, unverified: bool, team: bool = False) -> list:
     eid = b.get("id")
     merged = b.get("stage") == MERGED
     label = (MERGED + (" · " + UNVERIFIED if unverified else "")) if merged else "열림"
@@ -141,7 +162,7 @@ def _section(b: dict, git_fn, warns: list, unverified: bool) -> list:
         warns.append("%s: %s" % (eid, unknown))
     specs = list(b.get("specs") or [])
     if not specs:
-        return ["### %s(%s)" % (eid, label), "", unknown or "설계문서 없음", ""]
+        return ["### %s(%s)" % (eid, label), "", unknown or "설계문서 없음", ""] + _rulings_tail(b, team)
     lines = []
     for path in specs:
         lines += ["### %s %s(%s)" % (eid, path, label), ""]
@@ -154,7 +175,7 @@ def _section(b: dict, git_fn, warns: list, unverified: bool) -> list:
             lines += [why, ""]
         else:
             lines += [text, ""]
-    return lines
+    return lines + _rulings_tail(b, team)
 
 
 def uncountable(why) -> tuple:
@@ -178,7 +199,7 @@ def build(report: dict, epic: str, tip: str, git_fn) -> tuple:
             continue
         unverified = verdict is None and b.get("stage") == MERGED
         n_unverified += unverified
-        body += _section(b, git_fn, warns, unverified)
+        body += _section(b, git_fn, warns, unverified, report.get("layout") == LAYOUT_TEAM)
     if not body:
         return "%s\n%s\n" % (first, NONE_LINE), warns
     head = [first]

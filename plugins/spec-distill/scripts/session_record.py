@@ -40,6 +40,10 @@ class UnreadableCall(NamedTuple):
     text: str    # 읽을 수 있는 앞 글(질문 글 또는 글자 입력의 앞 80자 · 한 줄). 읽을 수 없으면 ""
 
 
+class Missing(Unreadable):
+    """세션 기록 파일을 찾지 못했다 — 폴더를 읽지 못함 · 둘 이상은 이 갈래가 아니다."""
+
+
 class Answer(NamedTuple):
     session: str
     entry: str
@@ -49,6 +53,7 @@ class Answer(NamedTuple):
     who: str
     why: str
     when: str
+    options: Optional[tuple] = None   # 그 질문의 선택지 라벨들(호출 입력의 차례). 읽지 못하면 None
 
     @property
     def key(self):
@@ -71,10 +76,12 @@ def locate(session, environ=None):
             cand = proj / (session + ".jsonl")
             if cand.is_file():
                 found.append(cand)
+    except FileNotFoundError:
+        raise Missing("세션 기록 폴더가 없다: %s" % projects)
     except OSError:
         raise Unreadable("세션 기록 폴더를 읽지 못했다: %s" % projects)
     if not found:
-        raise Unreadable("세션 기록 파일을 찾지 못했다: %s.jsonl" % session)
+        raise Missing("세션 기록 파일을 찾지 못했다: %s.jsonl" % session)
     if len(found) > 1:
         raise Unreadable("세션 기록 파일이 둘 이상이다: %s.jsonl" % session)
     return found[0]
@@ -91,8 +98,31 @@ def day(when, local):
         return None
 
 
+def epoch(when):
+    """`day` 와 같은 앞 19자를 UTC 로 읽은 초. 읽지 못하면 None."""
+    if not isinstance(when, str) or re.fullmatch(_TIME, when[:19]) is None:
+        return None
+    try:
+        return calendar.timegm(time.strptime(when[:19], "%Y-%m-%dT%H:%M:%S"))
+    except (ValueError, OverflowError):
+        return None
+
+
+def _options_of(q):
+    """질문 하나의 선택지 라벨 튜플. 칸이 없거나 목록이 아니거나 라벨이 글자가 아닌 선택지가 있으면 None."""
+    opts = q.get("options")
+    if not isinstance(opts, list):
+        return None
+    labels = []
+    for o in opts:
+        if not isinstance(o, dict) or not isinstance(o.get("label"), str):
+            return None
+        labels.append(o["label"])
+    return tuple(labels)
+
+
 def _questions_of(inp):
-    """호출 입력의 질문 글 목록. 읽지 못하면 None.
+    """호출 입력의 (질문 글 목록, 질문마다의 선택지 라벨 튜플 또는 None). 읽지 못하면 None.
 
     `__unparsedToolInput.raw` 로만 남은 입력은 그 글을 JSON 으로 풀어 읽는다.
     """
@@ -113,12 +143,13 @@ def _questions_of(inp):
             return None
     if not isinstance(qs, list) or not qs:
         return None
-    texts = []
+    texts, opts = [], []
     for q in qs:
         if not isinstance(q, dict) or not isinstance(q.get("question"), str):
             return None
         texts.append(q["question"])
-    return texts
+        opts.append(_options_of(q))
+    return texts, opts
 
 
 def _hint(inp):
@@ -207,7 +238,8 @@ def _scan(path):
                     for b in _blocks(row):
                         if b.get("type") != "tool_use" or b.get("name") != TOOL or not isinstance(b.get("id"), str):
                             continue
-                        qs = _questions_of(b.get("input"))
+                        got = _questions_of(b.get("input"))
+                        qs, opts = got if got else (None, None)
                         if row.get("isSidechain") is True:
                             continue
                         if qs is None:
@@ -218,7 +250,7 @@ def _scan(path):
                                 if qs.count(q) > 1 and q not in dups:
                                     dups.append(q)
                             continue
-                        calls.setdefault(b["id"], (row, qs))
+                        calls.setdefault(b["id"], (row, qs, opts))
                 elif kind == "user":
                     for b in _blocks(row):
                         if b.get("type") != "tool_result":
@@ -239,7 +271,7 @@ def _entry(res):
 
 
 def _result(session, call, res, block, out):
-    use, qs = call
+    use, qs, opts = call
     if res.get("isSidechain") is True or block.get("is_error"):
         return
     tur = res.get("toolUseResult")
@@ -253,7 +285,7 @@ def _result(session, call, res, block, out):
     if refused:   # 사람 아님이 먼저다 — 모양이 달라도 어긋남이다
         for i, q in enumerate(qs, 1):
             ok = isinstance(ans, dict) and isinstance(ans.get(q), str)
-            out.append(Answer(session, entry, i, q, ans[q] if ok else "", NOT_HUMAN, refused, when))
+            out.append(Answer(session, entry, i, q, ans[q] if ok else "", NOT_HUMAN, refused, when, opts[i - 1]))
         return
     shape = None
     if not isinstance(use.get("isSidechain"), bool) or not isinstance(res.get("isSidechain"), bool):
@@ -262,12 +294,12 @@ def _result(session, call, res, block, out):
         shape = "호출과 결과를 잇는 칸(sourceToolAssistantUUID)이 없거나 다르다"
     for i, q in enumerate(qs, 1):
         if shape:
-            out.append(Answer(session, entry, i, q, "", UNKNOWN, shape, when))
+            out.append(Answer(session, entry, i, q, "", UNKNOWN, shape, when, opts[i - 1]))
             continue
         ok = isinstance(ans, dict) and isinstance(ans.get(q), str)
         label = ans[q] if ok else ""
         who, why = _judge(res, perm, ok)
-        out.append(Answer(session, entry, i, q, label, who, why, when))
+        out.append(Answer(session, entry, i, q, label, who, why, when, opts[i - 1]))
 
 
 def answers(path):
