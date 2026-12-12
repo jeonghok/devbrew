@@ -354,18 +354,20 @@ assert_contains "$(cyc 7 | grep -F -- '- 남기는 것:' || true)" '기계 상�
   "지휘 걸음 7(남기는 것): \`## 에픽 PR\` 과 \`## PR\` 을 남긴다(#412)"
 # 지우거나 비우는 동사 — 연결형(비우고 · 지우고) · 삭제 · 빼기까지. 「비우면」(결과 설명)은 지시가 아니라 뺀다(#412)
 WIPE_V='(지우|비우|지운|비운|지워|비워|삭제|빼|뺀)(?!면)'
+SENT='(?:[^.]|\.(?=[A-Za-z_]))*'  # 한 문장 창 — 파일 확장자의 `.`(`.py` 따위)은 문장 끝이 아니다
 wipes_epic() {  # wipes_epic <글> — `## 에픽 PR` 을 지우거나 비우는 문장(남긴다는 허용 절은 뺀다)
   local t="${1//"$KEEP_SECTIONS"/}"
-  printf '%s\n' "$t" | hit "에픽 PR[^.]*$WIPE_V|$WIPE_V[^.]*에픽 PR"
+  printf '%s\n' "$t" | hit "에픽 PR${SENT}${WIPE_V}|${WIPE_V}${SENT}에픽 PR"
 }
 wipes_pr() {  # wipes_pr <글> — `## PR`(PR 캐시)을 지우거나 비우는 문장(남긴다는 허용 절은 뺀다, #412)
   local t="${1//"$KEEP_SECTIONS"/}"
-  printf '%s\n' "$t" | hit "(\`## PR\`|PR 캐시)[^.]*$WIPE_V|$WIPE_V[^.]*(\`## PR\`|PR 캐시)"
+  printf '%s\n' "$t" | hit "(\`## PR\`|PR 캐시)${SENT}${WIPE_V}|${WIPE_V}${SENT}(\`## PR\`|PR 캐시)"
 }
 assert_eq "$(wipes_pr "$(cyc 7)")" "" "지휘 걸음 7: \`## PR\` 을 지우거나 비우는 문장이 없다(#412 — 양의 짝: 남기고)"
 for lit in '- 기계 상태: `## PR` 도 비운다.' '- 기계 상태: PR 캐시까지 지운다.' \
            '- 기계 상태: 모든 절을 비운다(`## PR` 포함).' '- 표지를 풀기 전에 `## PR` 을 비우고 끝낸다.' \
-           '- PR 캐시를 지우고 표지를 푼다.' '- `## PR` 절은 삭제한다.' '- `## PR` 줄은 걸음 6 처럼 뺀다.'; do
+           '- PR 캐시를 지우고 표지를 푼다.' '- `## PR` 절은 삭제한다.' '- `## PR` 줄은 걸음 6 처럼 뺀다.' \
+           '- `## PR` 은 `conductor_ledger.py drop` 으로 지운다.'; do
   [ -n "$(wipes_pr "$(cyc 7) $lit")" ] && ok "양성 대조(#412): 「${lit}」 를 잡는다" || no "양성 대조(#412): 「${lit}」 를 못 잡는다"
 done
 assert_eq "$(wipes_pr "- 기계 상태: ${KEEP_SECTIONS}(남은 자원이 없을 때).")" "" "양성 짝(#412): 남긴다는 허용 절은 잡지 않는다"
