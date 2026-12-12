@@ -126,7 +126,7 @@ codex_resolved_desc() {   # 진단용 — 위와 같은 PATH에서 실제 해석
   PATH="$1" command -v codex 2>/dev/null || echo "<해석 안 됨>"
 }
 
-# ── 마킹된 게이트를 아래 시나리오들(가용·kill switch·미설치·버전 바닥 미달·감지기
+# ── 마킹된 게이트를 아래 시나리오들(가용·kill switch·미설치·감지기
 # 부재 — 목록은 아래 루프 본문이 정의하며 여기서 개수를 세지 않는다: 개수
 # 리터럴은 시나리오가 늘 때마다 이 자리에서 stale 해진다)로 실행한다 ───────────
 # 블록이 요구하는 변수는 하니스가 전부 공급한다 — 어느 이름을 쓰는지는 블록 자유다.
@@ -213,23 +213,6 @@ for i in "${!GATED_RUNNER[@]}"; do
     0) ok "$label: 미설치 → codex 0회" ;;
     PREMISE_FAIL:*) no "$label: 미설치 전제 실패 — PATH에서 codex가 여전히 해석된다 (실제: ${n#PREMISE_FAIL:}) — 전제 누출" ;;
     *) no "$label: 미설치 → codex ${n}회" ;;
-  esac
-
-  # 버전 바닥 미달 — **계측 가능한** below-floor mock 을 쓴다.
-  # `mocks/below-floor/codex` 는 CODEX_CAPTURE_DIR 에 아무것도 쓰지 않아, 아래 `0`
-  # 기대값이 "게이트가 막았다" 와 "게이트가 발화했는데 실행된 바이너리가 캡처를 안
-  # 한다" 를 구별하지 못한다 — 죽은 계측기의 값과 기대값이 같다. 캡처하는 쌍둥이를
-  # 쓰면 발화 시 call-0 이 남아 `0` 이
-  # 비로소 무언가를 주장한다. (공유 자산을 고치지 않는 이유는 그 mock 헤더 참조.)
-  FLOOR_BIN="$SCRATCH/floor-$label-bin"; mkdir -p "$FLOOR_BIN"
-  cp "$ROOT/plugins/quality-gates/tests/mocks/below-floor-capturing/codex" "$FLOOR_BIN/codex"
-  cp "$ROOT/plugins/quality-gates/tests/mocks/bin-stubs/"* "$FLOOR_BIN/" 2>/dev/null || true
-  chmod +x "$FLOOR_BIN/codex"
-  n="$(run_scenario "$sk" "$r" "$SCRATCH/g-$label-floor" "$FLOOR_BIN:$BASE_SUFFIX" "$FLOOR_BIN" "IGNORE=1")"
-  case "$n" in
-    0) ok "$label: 버전 바닥 미달 → codex 0회" ;;
-    PREMISE_FAIL:*) no "$label: 버전 바닥 전제 실패 — PATH에서 codex가 mock으로 해석되지 않는다 (실제: ${n#PREMISE_FAIL:})" ;;
-    *) no "$label: 바닥 미달 → codex ${n}회" ;;
   esac
 
   # 감지기 부재 — detect_codex.sh 심볼릭 링크가 dangling 이 되면(예: 배포가

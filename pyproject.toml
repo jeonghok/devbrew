@@ -6,9 +6,7 @@
 [project]
 name = "devbrew"
 version = "0"
-# **개발** 바닥. 출하 바닥의 정본은 `shared/python/devbrew-python.sh` 의 FLOOR_* 다.
-# 지금 두 숫자는 같지만 **같은 사실이 아니다** — 한 자리에 적으면 갈라지는 날 조용히
-# 거짓이 된다(설계 §4). 집행자도 다르다: 이쪽은 uv, 저쪽은 훅의 해석기.
+# 개발 · 검증 환경의 Python. 집행자는 uv 다.
 requires-python = ">=3.12"
 
 [dependency-groups]

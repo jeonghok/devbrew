@@ -1,11 +1,22 @@
 # Changelog
 
-## [12.18.0] — 2026-12-12
+## [12.19.0] — 2026-12-12
 
 ### Removed
 - 진입 skill 이 「사람에게 쓰는 글」 공통 지침을 더는 싣지 않는다 — 사전 검사 줄의 출력은 감시줄 한 줄과 켜진 끄기 변수 줄뿐이다. 모델이 사용자에게 말하는 방식은 Claude Code 기본 지침에 맡긴다. `references/plain-language.md` 링크를 지웠다.
 - 지침을 읽지 못했을 때 내던 `[devbrew-guideline]` 알림 줄이 없어졌다.
 - 그 지침을 가리키던 구절을 걷었다 — 지휘자 skill 의 「보이기」, spec-review 의 다음 세션 줄, 넘김 지시(`brief-handoff.md` · `epic-handoff.md`), `conductor-dispatch.md` 의 「사람 자리」.
+
+## [12.18.0] — 2026-12-12
+
+### Changed
+- **진입의 의존 확인** — 필요한 프로그램이 깔려 있는지만 본다. 판을 재거나 견주지 않는다.
+- **codex 감지기** — codex 판과 `timeout` 을 보지 않는다. 깔려 있고 인증이 있으면 통과한다.
+- **codex 프로필 안내** — 안내 글에서 판 숫자를 뺐다.
+- **의존 표** — 칸이 이름 · 없을 때 둘이다. quality-gates 행에서 낮은 판일 때의 설명을 빼고, `claude-code` 행을 뺐다.
+
+### Removed
+- 하위 명령 `check_deps.py measure`(판 칸 재기).
 
 ## [12.17.1] — 2026-12-12
 

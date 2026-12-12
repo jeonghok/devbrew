@@ -485,10 +485,17 @@ class SessionWorkerDocs(unittest.TestCase):
         for word in ("판을 재지 않는다", "본 판은"):
             self.assertNotIn(word, sec, word)
         self.assertFalse([l for l in sec.split("\n") if l.startswith("|")])
-        sys.path.insert(0, str(REPO / "shared" / "deps"))
-        import check_deps  # noqa: E402
-        names = {r["name"] for r in check_deps.read_table(PLUGIN / "dependencies.md")}
-        self.assertEqual(names, {"python", "PyYAML", "git", "gh", "superpowers", "quality-gates", "claude-code", "herdr-core"})
+        # 첫 표의 행 이름 — 머리 줄 · 구분 줄을 빼고, 표가 끝나는 첫 줄에서 멈춘다
+        names, inside = set(), False
+        for line in lines:
+            if not inside:
+                inside = line.startswith("| 이름 |")
+                continue
+            if not line.startswith("|"):
+                break
+            if not line.startswith("|---"):
+                names.add(line.split("|")[1].strip())
+        self.assertEqual(names, {"python", "PyYAML", "git", "gh", "superpowers", "quality-gates", "herdr-core"})
 
 
 class RepoFiles(unittest.TestCase):   # R1 AC25 — devbrew 레포의 공통 문서

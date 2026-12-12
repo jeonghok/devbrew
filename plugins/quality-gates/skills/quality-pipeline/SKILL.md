@@ -40,7 +40,7 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git,
 |---|---|
 | rc 0 (`[devbrew-deps] ok …`) | 아래 `## Preflight` 로 간다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다 |
-| 그 밖 | `[quality-gates] quality-pipeline 의존 확인 실패 — 필요한 프로그램의 판을 확인하지 못했다(rc <값>).` 와 펜스 출력을 내고 멈춘다 |
+| 그 밖 | `[quality-gates] quality-pipeline 의존 확인 실패 — 필요한 프로그램을 확인하지 못했다(rc <값>).` 와 펜스 출력을 내고 멈춘다 |
 
 # Quality Gates — In-Turn Orchestrator (v19.0.0)
 
@@ -614,10 +614,6 @@ detect를 돌린다 — 리터럴 bash 게이트로의 전환은 이 사이클 �
 |---|---|
 | `not_installed` | Codex CLI not installed — `npm i -g @openai/codex` |
 | `auth_missing` | codex auth missing — `codex login` 또는 `CODEX_API_KEY` |
-| `timeout_binary_missing` | no `timeout`/`gtimeout` on PATH — `brew install coreutils` |
-| `known_bad_version` | version known-bad (0.120.0/1/2 stdin deadlock) — 업그레이드 필요 |
-| `version_below_floor` | version_below_floor — stdin prompt(`codex exec -`)는 0.118.0 이상이 필요하다 |
-| `version_unreadable` | version_unreadable — `codex --version`에서 semver를 읽지 못했다 |
 | `killswitch_config_missing` | 형제 설정 `codex-killswitch.conf`가 없다 — `plugins/quality-gates/scripts/codex-killswitch.conf` 확인 |
 | `killswitch_config_incomplete` | 위 conf에 `CODEX_KILL_SWITCH_VAR` 값이 없다 — conf 파일 점검 |
 | `killswitch_config_invalid` | 위 conf의 값이 유효한 식별자가 아니다(공백만·CRLF·탭·메타문자 등) — conf 파일 점검 |
