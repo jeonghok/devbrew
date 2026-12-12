@@ -23,6 +23,7 @@ assert_contains "$out" '+added line' "diff 가 실린다"
 assert_contains "$out" '<intent boundary="' "intent 블록이 있다"
 assert_not_contains "$out" '캐시 무효화만' "의도 없음이면 의도 본문이 없다"
 assert_contains "$out" "$CRIT_LINE" "기준 블록이 실린다 — 다른 리뷰어와 같은 글자"
+assert_not_contains "$out" '<excluded' "옆에 gen-files 가 없으면 뺀 파일 칸이 없다"
 
 # 2 — 의도 파일 → 본문이 실린다
 out2="$(python3 "$BUILD" "$T/diff" "$T/intent" 2>/dev/null)"; rc2=$?
@@ -92,6 +93,40 @@ assert_grep "$i1" '^[0-9a-f]{16}$' "boundary_differs_per_call: intent 칸이 16�
   || no "boundary_differs_per_call: intent 칸 경계가 두 호출에서 같다 (${i1})"
 [ "$i1" != "$d1" ] && ok "boundary_differs_per_call: intent 칸은 diff 칸과 다른 자기 값이다" \
   || no "boundary_differs_per_call: intent 칸과 diff 칸의 경계가 같다 (${i1})"
+
+# excluded_slot — 리뷰 diff 가 `review-i<N>.diff` 이고 옆 `review-i<N>.gen-files` 에 exclude 줄이 있으면
+# <diff> 칸 뒤에 뺀 파일 칸과 그 diff(`review-i<N>.gen.diff`)의 절대 경로를 싣는다(설계 §4 · AC7).
+RDX="$(cd "$T" && pwd)/rd"; mkdir -p "$RDX"  # 빌더는 os.path.abspath 로 TMPDIR 끝 / 가 만든 // 를 접는다 — 기대값도 접는다(pwd -P 는 /private 로 풀려 쓰지 않는다)
+printf 'diff --git a/src/a.py b/src/a.py\n+x {{B_EXCLUDED}} y\n' > "$RDX/review-i1.diff"
+printf 'generated_excluded: 1\ngenerated_flagged: 1\ngenerated_kept: 0\nlarge_files: 0\ntoo_large: 0\nbatches: 1\nexclude\tyarn.lock\tname\t12\t3\nflag\tnew.min.js\tnew-file\n' > "$RDX/review-i1.gen-files"
+printf 'diff --git a/yarn.lock b/yarn.lock\n+lock\n' > "$RDX/review-i1.gen.diff"
+python3 "$BUILD" "$RDX/review-i1.diff" "$T/intent" > "$T/px" 2>"$T/px.err"; rc=$?
+assert_eq "$rc" "0" "excluded_slot: 뺀 파일이 있어도 exit 0"
+ex="$(slot value "$T/px" excluded)"
+assert_grep "$ex" '^[0-9a-f]{16}$' "excluded_slot: 뺀 파일 칸이 16진수 16자 경계로 열린다"
+assert_eq "$(slot inside "$T/px" excluded "$(printf 'yarn.lock\t12\t3')")" "OK" "excluded_slot: 칸 안에 경로 · 더한 줄 · 뺀 줄"
+assert_not_contains "$(cat "$T/px")" 'new.min.js' "excluded_slot: flag 줄은 칸에 싣지 않는다"
+assert_contains "$(cat "$T/px")" "$RDX/review-i1.gen.diff" "excluded_slot: 뺀 파일 diff 의 절대 경로가 있다"
+assert_eq "$(slot inside "$T/px" excluded "$RDX/review-i1.gen.diff")" "OUTSIDE" "excluded_slot: 그 경로는 칸 밖(고정 글)에 있다"
+xd="$(slot value "$T/px" diff)"; xi="$(slot value "$T/px" intent)"
+[ "$ex" != "$xd" ] && [ "$ex" != "$xi" ] && ok "excluded_slot: 칸 경계 값이 diff · intent 의 것과 다르다" \
+  || no "excluded_slot: 뺀 파일 칸 경계가 diff 나 intent 와 같다 (${ex})"
+assert_contains "$(cat "$T/px")" '+x {{B_EXCLUDED}} y' "excluded_slot: diff 안의 {{B_EXCLUDED}} 글자는 치환되지 않는다"
+dln="$(grep -n '^</diff boundary=' "$T/px" | cut -d: -f1)"; eln="$(grep -n '^<excluded boundary=' "$T/px" | cut -d: -f1)"
+iln="$(grep -n '^<intent boundary=' "$T/px" | cut -d: -f1)"
+[ -n "$dln" ] && [ -n "$eln" ] && [ -n "$iln" ] && [ "$dln" -lt "$eln" ] && [ "$eln" -lt "$iln" ] \
+  && ok "excluded_slot: 뺀 파일 칸은 <diff> 칸 뒤 · <intent> 칸 앞" || no "excluded_slot: 뺀 파일 칸 자리가 다르다(${dln:-?} · ${eln:-?} · ${iln:-?})"
+# exclude 줄 없이 flag 만 있으면 칸이 없다.
+printf 'generated_excluded: 0\nflag\tnew.min.js\tnew-file\n' > "$RDX/review-i1.gen-files"
+px="$(python3 "$BUILD" "$RDX/review-i1.diff" "$T/intent" 2>/dev/null)"
+assert_contains "$px" '<intent boundary="' "excluded_slot: flag 만 있어도 프롬프트를 낸다(양성 짝)"
+assert_not_contains "$px" '<excluded' "excluded_slot: exclude 줄이 없으면(flag 만) 뺀 파일 칸이 없다"
+# 파일 이름이 review-i<N>.diff 꼴이 아니면 옆 파일을 읽지 않는다.
+cp "$RDX/review-i1.diff" "$RDX/x.diff"; printf 'exclude\tyarn.lock\tname\t12\t3\n' > "$RDX/x.gen-files"
+px="$(python3 "$BUILD" "$RDX/x.diff" "$T/intent" 2>/dev/null)"
+assert_contains "$px" '<intent boundary="' "excluded_slot: x.diff 로도 프롬프트를 낸다(양성 짝)"
+assert_not_contains "$px" '<excluded' "excluded_slot: review-i<N>.diff 꼴이 아닌 diff(x.diff 옆 x.gen-files)는 뺀 파일 칸이 없다"
+
 printf '# 문서\n본문 한 줄\n' > "$T/art.md"
 python3 "$ART" "$T/art.md" > "$T/a1" 2>/dev/null
 python3 "$ART" "$T/art.md" > "$T/a2" 2>/dev/null
