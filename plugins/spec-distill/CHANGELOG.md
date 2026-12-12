@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.17.2] — 2026-12-12
+
+호출 이름(slash 명령 · skill 이름)은 그대로다.
+
+### Changed
+- 같이 싣는 차등 후보 계산 파일(`compute-test-scope-candidates.sh`)이 지운 테스트 파일을 후보에서 뺀다. spec-distill 은 이 파일로 테스트 수만 세므로 동작은 그대로다.
+
 ## [12.17.1] — 2026-12-12
 
 호출 이름(slash 명령 · skill 이름)은 그대로다.

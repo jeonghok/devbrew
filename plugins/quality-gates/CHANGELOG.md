@@ -3,6 +3,11 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.6.2] — 2026-12-12
+
+### Fixed
+- 테스트 파일을 지우는 변경이 `not-certified (silent-drop)` 로 끝나던 것을 고쳤다. 끝 쪽(범위 · 토픽의 끝 트리, 또는 작업 트리)에 없는 테스트 파일은 차등 테스트 후보가 되지 않는다. 작업 트리에서 지우고 스테이지하지 않은 파일도 같다. 파일이 있는데 맡는 러너가 없는 후보는 지금처럼 인증을 막는다(#460).
+
 ## [19.6.1] — 2026-12-12
 
 ### Changed
