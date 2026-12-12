@@ -324,11 +324,12 @@ c="$(mkb rec-trail)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S" "${INTREL}
 printf -- '---\r\ntype: context-state\r\nseed: 없음\r\nintent_record: %s \r\n---\r\nx\r\n' "$INTREL" > "$c/$S.state.md"
 o="$(runb "$c" "$c/$S.md")"
 assert_eq "$(heads "$c")" "$(sorted "$S.md" "$S.audit.md" "$S.state.md" "$INTREL")" "기록 · 칸 값 끝 빈칸 · CR(CRLF 상태 파일): 기록이 결과물과 같은 커밋에 든다"
-# 칸 값이 파일을 가리키지 않으면 조용히 빼지 않는다 — 없는 파일 · 커밋했다가 지운 파일
-for case in missing deleted; do
+# 칸 값이 파일을 가리키지 않으면 조용히 빼지 않는다 — 없는 파일 · 커밋했다가 지운 파일 · 그 자리의 폴더(빈 폴더는 git 이 재지 못한다)
+for case in missing deleted dir emptydir; do
   c="$(mkb "rec-$case")"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
   if [ "$case" = deleted ]; then git -C "$c" add -- "$INTREL"; git -C "$c" commit -q -m rec; fi
   rm -f "$c/$INTREL"
+  case "$case" in dir) mkdir -p "$c/$INTREL"; : > "$c/$INTREL/x" ;; emptydir) mkdir -p "$c/$INTREL" ;; esac
   o="$(runb "$c" "$c/$S.md")"
   want_n=1; [ "$case" = deleted ] && want_n=2
   assert_eq "$(nhead "$c")" "$want_n" "기록 · 칸 값이 파일을 가리키지 않음(${case}): 커밋하지 않는다"

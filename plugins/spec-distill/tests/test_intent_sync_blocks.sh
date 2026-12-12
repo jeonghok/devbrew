@@ -47,8 +47,9 @@ o="$(run_block "TOPIC_ARG='doc-search'" record-path)"; rc=$?
 assert_eq "$rc" "3" "경로: 같은 날 같은 주제면 rc 3"
 assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "record-path: EXISTS ${rec}" "경로: 있는 기록을 덮어쓰지 않는다"
 for bad in '../x' 'a b' 'A' '' '-x' 'x-' 'a--b'; do
-  o="$(run_block "TOPIC_ARG='${bad}'" record-path)"; rc=$?
-  [ "$rc" -ne 0 ] && ! printf '%s\n' "$o" | grep -q '^record-path: /' && ok "경로: 주제 「${bad}」 를 받지 않는다" || no "경로: 주제 「${bad}」 를 받았다"
+  o="$(run_block "TOPIC_ARG='${bad}'" record-path 2>&1)"; rc=$?
+  { [ "$rc" -eq 2 ] && ! printf '%s\n' "$o" | grep -q '^record-path: /' && printf '%s\n' "$o" | grep -qF "주제 '${bad}' 를 받지 않는다 — 소문자 · 숫자 · '-' 로만 짓는다"; } \
+    && ok "경로: 주제 「${bad}」 를 받지 않는다(rc 2 · 그 사유)" || no "경로: 주제 「${bad}」 를 받았거나 rc · 사유가 다르다(rc=${rc}): $o"
 done
 o="$(run_block "TOPIC_ARG='doc-search-2'" record-path)"; rc=$?
 assert_eq "$rc:$(printf '%s\n' "$o" | tail -n 1)" "0:record-path: ${repo}/docs/superpowers/intent/${today}-doc-search-2-intent.md" "경로: 주제 뒤에 -2 를 붙이면 새 이름을 낸다"
@@ -61,6 +62,15 @@ assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "record-commit: COMMITTED $(git -C
 assert_eq "$(git -C "$repo" show --name-only --format= HEAD)" "docs/superpowers/intent/${today}-doc-search-intent.md" "커밋: 그 파일 하나만 들어갔다"
 assert_eq "$(git -C "$repo" log -1 --format=%s)" "docs(intent): doc-search 의도 맞추기 기록" "커밋: 메시지에 기록 이름의 주제가 들어간다"
 assert_eq "$(git -C "$repo" diff --cached --name-only)" "staged.txt" "커밋: 미리 올려 둔 다른 파일은 그대로 남았다"
+# 다시 돌기 — 이미 커밋돼 있고 바뀌지 않은 기록(「수정 필요」 뒤 고치지 않고 다시 「이어서」)은 새 커밋 없이 그 기록의 마지막 커밋을 댄다
+h1="$(git -C "$repo" rev-parse HEAD)"; h1s="$(git -C "$repo" rev-parse --short HEAD)"
+o="$(run_block "RECORD='${rec}'" record-commit 2>&1)"; rc=$?
+assert_eq "$rc|$(printf '%s\n' "$o" | tail -n 1)" "0|record-commit: COMMITTED ${h1s}" "다시 돌기(바뀌지 않음): rc 0 · 그 기록의 마지막 커밋을 댄다"
+assert_eq "$(git -C "$repo" rev-parse HEAD)" "$h1" "다시 돌기(바뀌지 않음): 새 커밋이 없다(HEAD 그대로)"
+printf -- 'more\n' >> "$rec"
+o="$(run_block "RECORD='${rec}'" record-commit 2>&1)"; rc=$?
+assert_eq "$rc|$(printf '%s\n' "$o" | tail -n 1)" "0|record-commit: COMMITTED $(git -C "$repo" rev-parse --short HEAD)" "다시 돌기(바뀜): 새 커밋을 한다"
+[ "$(git -C "$repo" rev-parse HEAD)" != "$h1" ] && ok "다시 돌기(바뀜): HEAD 가 움직였다" || no "다시 돌기(바뀜): HEAD 가 그대로다"
 before="$(git -C "$repo" rev-parse HEAD)"; printf 'z\n' > "$repo/outside.md"
 run_block "RECORD='${repo}/outside.md'" record-commit >/dev/null; rc=$?
 assert_eq "$(git -C "$repo" rev-parse HEAD)" "$before" "커밋: 의도 폴더 밖의 경로는 커밋하지 않는다"

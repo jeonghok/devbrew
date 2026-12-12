@@ -51,7 +51,7 @@ grep -qF '언젠가 이 단계에 웹 탐색을 더한다면' "$RF" && no "AC16:
 KS="$(awk '/^## kill switch/{f=1;next} /^## /{f=0} f' "$RF")"
 [ -n "$KS" ] && ok "AC16(양성대조): kill switch 절을 떴다" || no "AC16: kill switch 절 부재"
 assert_contains "$KS" 'DEVBREW_SPEC_DISTILL_DISABLE_WEB=1' "AC16: kill switch 목록에 웹 스위치"
-assert_contains "$(cat "$AT")" '### 이름 조회' "AC16: seed audit 템플릿 자리"
+assert_contains "$(cat "$AT")" '### 이름 조회' "AC16: 옛 seed 길의 audit 템플릿에 이름 조회 자리가 남아 있다"
 
 # 펜스 실행 — 정확히 "1" 만 끈다(인터뷰 중간에 켠 스위치도 다음 조회 직전에 읽힌다 — 값마다 새 셸), zsh 도
 WF="$SCRATCH/fw.sh"; cut_marked_by framing-web "$RF" > "$WF"

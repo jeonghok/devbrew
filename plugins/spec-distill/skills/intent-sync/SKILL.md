@@ -315,7 +315,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/proceed-gate.md
 **handoff 직전 커밋(이어 가는 게이트의 「이어서」 · 기타 칸의 「/new 후」 에서만).** 워크트리 안이면 「이어서」 나 「/new 후」 를 고른 직후 handoff 직전
 커밋을 한 번 합니다 — 같은 턴 호출 또는 명령 노출(「/new 후」) 바로 앞입니다.
 수정 필요 · 멈춤에서는 커밋하지 않습니다. 블록 앞에 `RECORD='<기록 절대경로>'` 한 줄을 붙여 돌립니다 — 경로 지정 커밋이라
-이미 stage 된 다른 작업을 쓸어 담지 않습니다. 마지막 줄이 `record-commit: COMMITTED <해시>` 가 아니면 블록의 출력을 빠뜨리지 않고 «미커밋 — <사유>» 와 함께
+이미 stage 된 다른 작업을 쓸어 담지 않습니다. 기록이 이미 커밋돼 있고 바뀌지 않았으면 새 커밋 없이 그 기록의 마지막 커밋 해시를 댑니다. 마지막 줄이 `record-commit: COMMITTED <해시>` 가 아니면 블록의 출력을 빠뜨리지 않고 «미커밋 — <사유>» 와 함께
 그 자리에서 알립니다(게이트에서 고른 뒤라 게이트 앞 글에는 적지 못한다):
 
 <!-- record-commit:begin -->
@@ -323,6 +323,9 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/proceed-gate.md
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RECORD" || { echo "[spec-distill] 미커밋 — 위 사유를 고친 뒤 다시 돌린다" >&2; exit 1; }
 name="$(basename -- "$RECORD")"; topic="${name#??????????-}"; topic="${topic%-intent.md}"
+# 이미 커밋돼 있고 바뀌지 않은 기록(「수정 필요」 뒤 고치지 않고 다시 고른 때) — 커밋할 것이 없다. 그 기록의 마지막 커밋을 댄다.
+if git ls-files --error-unmatch -- "$RECORD" >/dev/null 2>&1 && st="$(git status --porcelain -- "$RECORD")" && [ -z "$st" ] \
+  && last="$(git log -1 --format=%h -- "$RECORD")" && [ -n "$last" ]; then echo "record-commit: COMMITTED ${last}"; exit 0; fi
 git add -- "$RECORD"
 git commit -q --only -m "docs(intent): ${topic} 의도 맞추기 기록" -- "$RECORD" || { echo "[spec-distill] 미커밋 — git commit 이 실패했다(위 사유)" >&2; exit 1; }
 echo "record-commit: COMMITTED $(git rev-parse --short HEAD)"

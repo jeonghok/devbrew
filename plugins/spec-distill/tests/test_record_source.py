@@ -247,6 +247,18 @@ class PlaceCli(RepoCase):
         self.assertIn("[record_source] ", cp.stderr)
         self.assertEqual(real.read_bytes(), before)
 
+    def test_brief_without_s1_anchor_is_rc2_refusal(self):
+        # PlaceRefused(결과물에 S1 앵커가 없다)는 의도한 거절이라 main 이 거절 줄로 낸다 — traceback 없음 · 결과물 그대로
+        brief = put(self.root, "docs/i/b.md", "# b\n\n## 6. 사용자 원문\n- **S2** ☑ 선택:\n  > \"가\"\n## 7. Next Action\n\n- 없음\n")
+        put(self.root, "docs/i/b.state.md", STATE)
+        put(self.root, REC_REL, REC)
+        before = brief.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+        self.assertIn("[record_source] ", cp.stderr)
+        self.assertNotIn("Traceback", cp.stderr)
+        self.assertEqual(brief.read_bytes(), before)
+
     def test_audit_path_argument_is_rc2_refusal(self):
         put(self.root, "docs/i/b.audit.md", "x\n")
         cp = run_place(self.root, "--interview", "docs/i/b.audit.md")
@@ -350,6 +362,15 @@ class CheckCli(RepoCase):
                 self.assertEqual(lines, ["기록 7째 줄 — %s(line_separator): 가 나%s다" % (RS2.reason_text("line_separator"), shown),
                                          "record-source: UNLOADABLE 1줄 — 첫 줄 기록 7째 줄(line_separator)"])
                 self.assertNotEqual(RS2.reason_text("line_separator"), "line_separator")     # 코드 이름만이 아니라 풀이 글
+
+    def test_two_reasons_on_one_line_count_as_one_line(self):
+        cp = self.check(rec_with("앞\u2028- **S2** 🗣 x:"))
+        self.assertEqual(cp.returncode, 4, cp.stdout)
+        lines = cp.stdout.splitlines()
+        self.assertEqual(len(lines), 2, lines)                       # 걸린 줄 한 줄에 사유 둘이 ` · ` 로 이어진다
+        self.assertIn("(anchor_line_separator) · ", lines[0])
+        self.assertIn("(line_separator): ", lines[0])
+        self.assertEqual(lines[1], "record-source: UNLOADABLE 1줄 — 첫 줄 기록 6째 줄(anchor_line_separator)")
 
     def test_crlf_line_ends_are_not_caught(self):
         cp = self.check(rec_with("가 나 다", "라 마").replace("\n", "\r\n"))

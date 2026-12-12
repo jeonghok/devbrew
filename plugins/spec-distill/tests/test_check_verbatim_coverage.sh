@@ -961,7 +961,7 @@ PY
   ck="$(cd "$R" && python3 "$RS_PY" check --record docs/i/r-intent.md 2>&1)"; rc=$?
   assert_eq "$rc|$ck" "0|record-source: LOADABLE" "${1}: 고친 뒤 검사가 LOADABLE"
   grep -qF '## 모델의 메모' "$REC" && [ "$(grep -c . "$REC")" = "$(grep -c . "$R/rec-orig.md" | awk '{print $1+1}')" ] \
-    && ok "${1}: 고친 기록은 그 한 줄만 늘었다(메모 줄을 더하지 않았다)" || no "${1}: 고친 기록의 줄 수가 다르다"
+    && ok "${1}(전제): 이 테스트가 고친 기록은 넣은 한 줄만 원본보다 많다" || no "${1}(전제): 고친 기록의 줄 수가 다르다 — 테스트의 편집이 어긋났다"
   po="$(python3 "$RS_PY" place --interview "$RB" 2>&1)"; prc=$?
   assert_eq "$prc|$po" "0|record-source: PLACED $RB" "${1}: 고친 뒤 place 가 PLACED"
   cv_run "$RB" "$RST" "$RA"

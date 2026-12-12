@@ -1,5 +1,7 @@
 # 의도 맞추기 다시 짜기 Implementation Plan
 
+> 2026-12-12 이후 바뀐 동작(결정 기록 B10–B12)은 설계문서가 정본이다 — 이 계획의 본문은 실행된 기록이라 고치지 않는다.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 의도 맞추기(`/spec-distill:intent-sync`)의 질문 라운드를 바깥 skill `mattpocock-skills:grilling` 에 맡기고, seed 대신 사용자의 글자가 그대로 남는 기록 파일을 컨텍스트 쌓기에 넘긴다.
