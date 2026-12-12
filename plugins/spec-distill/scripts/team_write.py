@@ -281,7 +281,7 @@ def render_team_roadmap(template: str, rows, idx, title, brief_rel, roadmap_rel,
 
 
 def seed_common(top: Path, roadmaps_dir: str, W) -> dict:
-    """로드맵 폴더 바로 아래의 공통 문서(역할 문서 넷 · HANDBOOK) 가운데 없는 것의 {Path: 틀 글}. 있는 것은 건드리지 않는다."""
+    """로드맵 폴더 바로 아래의 공통 문서(역할 문서 둘 · HANDBOOK) 가운데 없는 것의 {Path: 틀 글}. 있는 것은 건드리지 않는다."""
     pairs = [(team_layout.role_doc(roadmaps_dir, r), team_files.role_template(r)) for r in team_layout.ROLES]
     pairs.append((team_layout.handbook(roadmaps_dir), team_files.TEMPLATES / team_layout.HANDBOOK_FILE))
     out = {}

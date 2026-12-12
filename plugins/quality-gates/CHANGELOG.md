@@ -3,6 +3,11 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.8.0] — 2026-12-12
+
+### Changed
+- 같이 싣는 `team_layout.py` 의 역할 목록이 둘(leader · worker)이 됐다 — 로드맵 목록이 `designer` · `writer` 폴더를 역할 폴더로 빼지 않는다.
+
 ## [19.6.1] — 2026-12-12
 
 ### Changed
