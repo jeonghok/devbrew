@@ -453,11 +453,11 @@ sys.exit(scan(sys.argv[1]))
 PY
 }
 
-note "== 펜스 쓰기 락 — 두 skill 폴더"
-SKILL_MDS="$(cd "$ROOT" && git ls-files -- \
+note "== 펜스 쓰기 락 — 세 skill 폴더"
+SKILL_MDS="$(cd "$ROOT" && git ls-files -- 'plugins/spec-distill/skills/intent-sync/*' \
   'plugins/spec-distill/skills/reviewing-brief/*' 'plugins/spec-distill/skills/spec-review/*' | grep '\.md$')"
 n_md="$(printf '%s\n' "$SKILL_MDS" | grep -c .)"
-[ "$n_md" -ge 2 ] && ok "대상: 두 skill 폴더의 .md ${n_md}개" || no "대상: 두 skill 폴더의 .md 가 ${n_md}개 — 도출이 비었다"
+[ "$n_md" -ge 3 ] && ok "대상: 세 skill 폴더의 .md ${n_md}개" || no "대상: 세 skill 폴더의 .md 가 ${n_md}개 — 도출이 비었다"
 for f in $SKILL_MDS; do
   out="$(scan_writes "$ROOT/$f" 2>"$T/scan.err")"; rc=$?
   if [ "$rc" = 0 ]; then ok "$f: 허용 밖 쓰기 없음 (${out})"

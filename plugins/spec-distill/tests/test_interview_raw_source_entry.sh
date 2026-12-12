@@ -165,7 +165,8 @@ want("state_no_verdict",
 stf = re.sub(r"\n[ \t]*", " ", st_raw)
 want("state_sentences",
      "원자료를 찾아 실은 컨텍스트 쌓기의 `S1` 에는 이 블록이 아니라 원자료가 실린다" in stf
-     and "이어 갈 때 「풀린 입력」 이 여기서 나온다(끝맺음의 비밀값 확인이" in stf
+     and "이어 갈 때 「풀린 입력」 이 여기서 나온다(예외는 둘이다 — 끝맺음의 비밀값 확인이 사용자가 고른 값을 가리는 것" in stf
+     and "기록으로 시작한 일에서 「싣지 못할 줄 거르기」 로 고친 기록에 이 블록을 맞추는 것" in stf
      and "이어 갈 때 `S1` 이 여기서 나온다" not in stf)
 
 si = flat("skills/context-build/references/seed-input.md")
