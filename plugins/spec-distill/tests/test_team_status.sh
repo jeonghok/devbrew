@@ -938,7 +938,7 @@ back "$RAT"
 use_repo "$T0"
 
 # ── 상태 보기는 세션 기록을 읽지 않는다(AC14 아래 문장) · 갈라진 둘째 브랜치 알림(AC16) — 새 레포 ──
-repo_copy "$T0/s7" new && ok "s7: 팀 레포를 세웠다(${TM})" || { no "s7: 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; finish; exit 1; }
+repo_copy "$T0/s7" new && ok "s7: 팀 레포를 세웠다(${TM})" || { no "s7: 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; T="$T0"; finish; exit 1; }
 S7="$TM/jobs/E1"
 e1_block() { js "$T/s.json" "[b for b in r['blocks'] if b['id']=='E1'][0]"; }
 g checkout -q -b feature/tm-e1 main && put "$S7/design.md" "$DESIGN" && g commit -qm "E1 설계" && g push -q origin feature/tm-e1 && g fetch -q origin \
