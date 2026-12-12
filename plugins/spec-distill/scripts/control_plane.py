@@ -11,6 +11,8 @@
                                                  사유, rc 3. 기본 브랜치에 없는 로드맵이면 rc 4.
                                                  로드맵이 여럿인데 경로가 없으면 rc 2.
                                                  끝에 탭 없는 마지막 줄 `동시에 갈 수 있는 준비 에픽: …` 이 붙을 수 있다 — 작업이 아니라 병렬 판단 신호다.
+  control_plane.py show --json                   끝난 로드맵까지 모든 로드맵의 보고서(atlas)를 JSON 으로. 캐시를 읽지도 쓰지도
+                                                 않는다. rc 0. --tasks · 로드맵 · 에픽과 함께 쓰면 rc 2.
 
 단계 · 경고는 `roadmap_status.py <경로> --json`(기본 브랜치 사본)을 하위 프로세스로 불러 읽기만 한다.
 레포 파일과 git 상태를 바꾸지 않는다 — 쓰는 것은 `<git 공용 디렉토리>/devbrew/control-plane.json` 캐시 하나다.
@@ -1214,6 +1216,20 @@ def overlay(items, machine_lookup, detail: bool, read=read_capped, deadline=None
                 _rulings(b, ledgers.get(b.get("id"), []), read, deadline, archive)
 
 
+def stamp_text(stamp):
+    """FETCH_HEAD 수정 시각(fetch_stamp) → 「받은 시각」 글. 없으면 None."""
+    return None if stamp is None else datetime.datetime.fromtimestamp(stamp).strftime("%Y-%m-%d %H:%M")
+
+
+def roadmap_reports(repo: Repo, tree: dict, folder) -> list:
+    """[(경로, 보고서)] — 로드맵 자리의 후보마다 상태 계산. 머리말을 못 읽은 후보는 읽기 실패(failed_report),
+    로드맵인지 가리지 못한 후보는 검사 불가(unreadable_report) 보고서다 — 조용히 빼지 않는다."""
+    paths, unchecked, failed = candidates(repo, tree, folder)
+    return [(p, failed_report(p, unchecked[p]) if p in failed     # 읽기 실패 — gather 는 이것을 캐시에 두지 않는다
+             else unreadable_report(p, unchecked[p]) if p in unchecked else run_status(repo, p))
+            for p in paths]
+
+
 def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, focus=None):
     """화면에 필요한 것 전부. 받은 시각은 캐시 밖에서 매번 읽는다. ctx 에 레포 최상위 · 캐시 상태를 남긴다."""
     view = {"items": [], "interview": None, "notes": [], "role_notes": [], "minutes": None, "select_error": None}
@@ -1225,10 +1241,9 @@ def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, fo
             view["items"] = [(arg, failed_report(arg, "git 레포 안이 아니다"))]
         return view
     stamp = fetch_stamp(repo)
-    fetched = None
+    fetched = stamp_text(stamp)
     if stamp is not None:
         view["minutes"] = max(0, int((time.time() - stamp) // 60))
-        fetched = datetime.datetime.fromtimestamp(stamp).strftime("%Y-%m-%d %H:%M")
     main, main_full, main_short, why = default_ref(repo)
     view["default_name"] = main_short
     view["no_default"] = (why if not arg and main is None
@@ -1260,10 +1275,7 @@ def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, fo
         if arg:
             reports = [(arg, run_status(repo, arg))]
         else:
-            paths, unchecked, failed = candidates(repo, tree, folder)
-            reports = [(p, failed_report(p, unchecked[p]) if p in failed     # 읽기 실패는 캐시에 두지 않는다
-                        else unreadable_report(p, unchecked[p]) if p in unchecked else run_status(repo, p))
-                       for p in paths]
+            reports = roadmap_reports(repo, tree, folder)
         items = reports if arg else [(p, r) for p, r in reports if unfinished(r)]
         if key is None:
             view["notes"].append("캐시 키를 만들지 못했다(git 읽기 실패)")
@@ -1284,6 +1296,33 @@ def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, fo
             r["suite_lock"] = suite_lock_for(repo, p)
     view.update(items=items, interview=interview, select_error=select_error)
     return view
+
+
+def atlas(cwd: str, deadline: Deadline) -> dict:
+    """끝난 로드맵까지 기본 브랜치의 모든 로드맵 보고서 — 다른 도구가 읽는 지도. gather 의 인자 없는 길과 같은 차례로
+    상태를 계산하되 끝난 로드맵을 거르지 않고, 결과 캐시를 읽지도 쓰지도 않는다. 기계 상태는 detail 거짓으로 얹는다
+    (PR 캐시만 — 원장 · 판정 · 스위트 잠금은 읽지 않는다). git 레포가 아니면 top 이 None 이고 items 가 비었다.
+    기본 브랜치를 모르면 no_default 에 그 사유가 있다(원격이 없는 레포도 사유를 싣는다)."""
+    view = atlas_empty(None)
+    repo = open_repo(cwd, deadline)
+    if repo is None:
+        return view
+    fetched = stamp_text(fetch_stamp(repo))
+    main, _main_full, main_short, why = default_ref(repo)
+    tree, folder, select_error, _roles = listing_full(repo, main)
+    items = roadmap_reports(repo, tree, folder)
+    for _p, r in items:
+        r["fetched_at"] = fetched
+    overlay(items, machine_reader(repo), False, deadline=deadline, default_short=main_short)
+    view.update(top=repo.cwd, default_branch=main_short, default_commit=main, no_default=why if main is None else None,
+                fetched_at=fetched, select_error=select_error, items=[[p, r] for p, r in items])
+    return view
+
+
+def atlas_empty(why) -> dict:
+    """atlas 의 빈 꼴 — 칸은 모두 비고, 끝까지 계산하지 못했으면 그 사유가 select_error 에."""
+    return {"top": None, "default_branch": None, "default_commit": None, "no_default": None, "fetched_at": None,
+            "select_error": None if why is None else clean(why), "items": []}
 
 
 # ── 명령줄 ───────────────────────────────────────────────────────────────────
@@ -1489,6 +1528,18 @@ def cmd_show(tasks: bool, arg, epic=None) -> int:
     return 0
 
 
+def cmd_show_json() -> int:
+    """지금 폴더의 atlas 를 JSON 한 덩어리로. 계산이 죽어도 rc 0 이고 사유를 select_error 에 싣는다."""
+    try:
+        out = atlas(os.getcwd(), Deadline(SHOW_BUDGET))
+    except TimedOut as exc:
+        out = atlas_empty("검사 불가 — 시간 초과(%s, %d초)" % (exc, SHOW_BUDGET))
+    except Exception as exc:  # noqa: BLE001 — 계산이 죽어도 rc 0, 사유는 출력에
+        out = atlas_empty("검사 불가 — 내부 오류(%s: %s)" % (type(exc).__name__, exc))
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
 def _cancel(signum, _frame):
     raise TimedOut("취소 신호 %d" % signum)
 
@@ -1507,12 +1558,18 @@ def main(argv=None) -> int:
     sub.add_parser("statusline")
     sp = sub.add_parser("show")
     sp.add_argument("--tasks", action="store_true")
+    sp.add_argument("--json", action="store_true")
     sp.add_argument("roadmap", nargs="?")
     sp.add_argument("epic", nargs="?")
     args = ap.parse_args(argv)
     if args.cmd == "statusline":
         return cmd_statusline()
     if args.cmd == "show":
+        if args.json:
+            if args.tasks or args.roadmap is not None or args.epic is not None:
+                sys.stderr.write("사용법: --json 은 --tasks · 로드맵 경로 · 에픽과 함께 쓰지 않는다\n")
+                return 2
+            return cmd_show_json()
         if args.roadmap is not None and (not args.roadmap.strip() or args.roadmap.startswith("-")):
             sys.stderr.write("사용법: 로드맵 경로는 비지 않고 - 로 시작하지 않는다\n")
             return 2
