@@ -69,7 +69,7 @@ source_brief: docs/superpowers/intent/2026-11-29-issue-337-followup-brief-contex
 - 의존: E1, E3, E5
 - 브랜치: feature/issue-337-script-repairs
 - 묶음: E6.md
-- 경로 예약: plugins/spec-distill/scripts/repo_defaults.py, plugins/spec-distill/scripts/state_path.py, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/scripts/legacy_names.py, plugins/spec-distill/scripts/roadmap_model.py, plugins/spec-distill/scripts/check_brief.py, plugins/spec-distill/scripts/raw_source.py, plugins/spec-distill/scripts/roadmap_draft_entry.py, plugins/spec-distill/scripts/build_brief_bundle.py, plugins/spec-distill/scripts/team_write.py, plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/codex_jsonl.py, plugins/quality-gates/scripts/intent_origin.py, plugins/quality-gates/scripts/codex_jsonl.py, plugins/plugin-audit/scripts/check-shape-completeness.py, plugins/plugin-audit/scripts/codex_jsonl.py, shared/entry/entry_preflight.py, shared/codex/codex_jsonl.py, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/plugin-audit/CHANGELOG.md, plugins/plugin-audit/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
+- 경로 예약: plugins/spec-distill/scripts/check_brief.py, plugins/spec-distill/scripts/state_path.py, plugins/spec-distill/scripts/build_brief_bundle.py, plugins/spec-distill/scripts/roadmap_draft_entry.py, shared/settings/legacy_names.py, plugins/spec-distill/references/compression.md, plugins/spec-distill/skills/reviewing-brief/SKILL.md, plugins/project-init/switches.md, plugins/project-init/README.md, plugins/spec-distill/tests/test_check_brief.sh, plugins/spec-distill/tests/test_brief_verbatim_full.sh, plugins/spec-distill/tests/test_handover_repairs.sh, plugins/spec-distill/tests/test_legacy_names.py, plugins/spec-distill/tests/test_distortion_devices.sh, docs/removed-tests.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
 
 ### E7 — 시험과 락의 맹점
 - 의도: 시험과 락이 놓치는 자리를 테스트 파일만 고쳐 메운다
@@ -114,6 +114,11 @@ source_brief: docs/superpowers/intent/2026-11-29-issue-337-followup-brief-contex
 
 ### 2026-12-01 · E4 를 구현 없는 결정 에픽으로 바꾼다 — 이유 문장 열넷은 모두 둔다
 - 바뀜: 바뀐 에픽 E4 · E5 · E7 「이대로 다시 나눈다 (권장)」
+- 원문:
+  - 「이대로 다시 나눈다 (권장)」
+
+### 2026-12-12 · E6 의 경로 예약을 설계가 정한 고칠 파일로 맞춘다 — 없어진 파일 다섯과 고치지 않기로 한 스크립트를 빼고, 공유 폴더 정본 · 글 넷 · 테스트 다섯 · 지운 확인의 기록을 더한다
+- 바뀜: 바뀐 에픽 E6 「이대로 다시 나눈다 (권장)」
 - 원문:
   - 「이대로 다시 나눈다 (권장)」
 
