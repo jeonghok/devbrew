@@ -818,6 +818,22 @@ rf_repo() {   # rf_repo <dir> → seed 하나를 둔 git 저장소를 만들고 
 bash_with() {   # bash_with <파일> <고정 문자열> → 그 문자열을 담은 첫 bash 펜스
   awk -v pat="$2" '/^```bash$/ {b=1; buf=""; next} b && /^```$/ {b=0; if (!done && index(buf, pat)) {printf "%s", buf; done=1}; next} b {buf = buf $0 "\n"}' "$1"
 }
+# RC119 — 레포의 하위 폴더에서 연 세션도 seed 를 다루는 셸 줄(상태 블록 · 구조 검사 · 커밋 블록)이 레포 꼭대기 기준으로 돈다
+rf9="$T/rf9"; sd9="$(rf_repo "$rf9")"; mkdir -p "$rf9/sub/deeper"
+git -C "$rf9" config user.email t@t.t; git -C "$rf9" config user.name t; git -C "$rf9" commit -q --allow-empty -m init
+printf -- '---\ntype: intent-seed-audit\nsession_id: sess-rf990009\n---\n' > "${sd9%.md}.audit.md"
+o="$(rf_run "$rf9/sub/deeper" sess-rf990009 'echo "SEED_ABS=[${SEED_ABS}]"; echo "AUDIT_ABS=[${AUDIT_ABS}]"')"
+assert_contains "$o" "SEED_ABS=[${sd9}]" "RC119: 하위 폴더에서 연 세션의 seed 절대경로가 레포 꼭대기의 의도 폴더다"
+assert_contains "$o" "AUDIT_ABS=[${sd9%.md}.audit.md]" "RC119: 기록 파일 절대경로도 레포 꼭대기의 의도 폴더다"
+CK9="$(bash_with "$RF" 'gate "$SEED" "$AUDIT"')"
+[ -n "$CK9" ] && ok "전제: 구조 검사 펜스를 뽑았다" || no "전제: 구조 검사 펜스가 없다 — 아래 칸이 공허하다"
+o="$(rf_run "$rf9/sub/deeper" sess-rf990009 "$CK9")"
+assert_not_contains "$o" "읽을 수 없다" "RC119: 하위 폴더에서도 구조 검사가 레포 꼭대기의 seed · 기록 파일을 읽는다"
+CM9="$(bash_with "$RF" "git commit -q --only -m 'docs(intent): <topic> intent seed + audit'")"
+[ -n "$CM9" ] && ok "전제: 커밋 블록을 뽑았다" || no "전제: 커밋 블록이 없다 — 아래 칸이 공허하다"
+o="$(rf_run "$rf9/sub/deeper" sess-rf990009 "$CM9")"
+rel9="docs/superpowers/intent/$(date +%F)-rfx-intent"
+assert_eq "$(git -C "$rf9" show --name-only --pretty=format: HEAD | sed '/^$/d' | LC_ALL=C sort | tr '\n' ' ')" "${rel9}.audit.md ${rel9}.md " "RC119: 하위 폴더에서도 커밋 블록이 레포 꼭대기의 두 파일을 커밋한다"
 
 rf1="$T/rf1"; sd1="$(rf_repo "$rf1")"
 RS1="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$rf1/.claude/spec-distill" --doc "$sd1")"

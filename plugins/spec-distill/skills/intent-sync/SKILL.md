@@ -67,7 +67,7 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git
 에이전트가 알 수 없는 것.
 
 **방식은 확산 후 압축** — 긴 초안을 먼저 쓰고 **그 다음 깎습니다.** 처음부터 짧게 쓰지
-않습니다. 긴 초안은 `$AUDIT` 의 `## 3. 긴 초안` 절에 남고, seed 로 나가는 것은 깎은 것이며 **깎여 나간 항목은 `$AUDIT` 의
+않습니다. 긴 초안은 `$AUDIT_ABS` 의 `## 3. 긴 초안` 절에 남고, seed 로 나가는 것은 깎은 것이며 **깎여 나간 항목은 `$AUDIT_ABS` 의
 `## seed 에서 덜어 낸 것` 표에 한 줄씩 남습니다**(칸: 항목 · 기준 · 원문 위치 · 되살림 — 출처 링크도 여기 출처
 항목으로). 덜어 낸 것이 없으면 그 절에 `없음` 한 줄을 적습니다(`## 상태` 표에 그 행이 있습니다). 덜어 낸 것 표가 든 audit 은 `.claude/spec-distill/` 에 두지 않는다 — 그 자리는 정리(TTL) 대상이다.
 
@@ -187,7 +187,7 @@ AskUserQuestion({ questions: [{
 
 ## 확산
 
-1. **원문 보존** — 사용자가 준 원문(요청·생각·대화 로그·자료)을 **`$AUDIT` 파일의
+1. **원문 보존** — 사용자가 준 원문(요청·생각·대화 로그·자료)을 **`$AUDIT_ABS` 파일(레포 꼭대기 기준 절대경로)의
    `## 1. 원문` 절**에 그대로 옮겨 적습니다(append-only — 이후 라운드의 원문도 요약하지
    않고 계속 덧붙입니다). 쓰기 전에 `### 비밀값 가리기` 대로 가린다. 처음 쓸 때 템플릿 frontmatter 의 `session_id: <uuid>` 를 `## 상태` 블록의
    `$sid` 실값으로 적습니다. `$AUDIT` 경로와 이 skill 이 **무엇을 만들고 무엇을 만들지
@@ -277,7 +277,7 @@ AskUserQuestion({ questions: [
   안고 압축에 들어가지 않는다.
 - 풀이가 없는 라운드는 확인 질문을 싣지 않는다.
 
-**기록** — 질문 · 선택지 · 답 · 확인 결과를 `$AUDIT` 의 `## 2. 질문 전체` 에 라운드마다 템플릿의 줄 모양
+**기록** — 질문 · 선택지 · 답 · 확인 결과를 `$AUDIT_ABS` 의 `## 2. 질문 전체` 에 라운드마다 템플릿의 줄 모양
 그대로 남깁니다(`${CLAUDE_PLUGIN_ROOT}/templates/interview-seed-audit-template.md`). 줄 모양이 계약입니다 —
 «당신이 답한 것» 줄은 리뷰의 정답 출처이고(seed 프로필 `ground_truth`), `- 내가 읽은 것: 「…」 — 고름`
 줄은 `seed_provenance.py marks` 가 «(사용자 확인)» 의 근거로 읽습니다. 꼬리의 «사용자가 적은 말» 칸은 seed
@@ -349,10 +349,10 @@ fi
 
 | 만드는 것 | 어디에 | 언제 |
 |---|---|---|
-| audit (`$AUDIT`) | 의도 폴더(`intent_dir` — `## 상태` 블록의 `$IDIR`) | `## 확산` 1번부터 — 덧붙이기(예외 둘: `## 1` 의 인용 감싸기 · `## 2` 의 어긋난 풀이 줄 제자리 수정). 첫 write 때 frontmatter `session_id: <sid>` 를 적는다 — 이후 라운드의 이름 되찾기가 그 값을 본다 |
-| 긴 초안 | `$AUDIT` 의 `## 3. 긴 초안` 절 | 압축 **직전** — 깎기 전에 여기 먼저 쓴다 |
-| intent-seed (`$SEED`) | 〃 | 압축 직후 — **게이트 직전 구조 검사보다 먼저** |
-| 덜어 낸 것 표 | `$AUDIT` 의 `## seed 에서 덜어 낸 것` 절 | 압축 직후 — seed 와 함께 쓴다 |
+| audit (`$AUDIT_ABS`) | 레포 꼭대기의 의도 폴더(`intent_dir` — `## 상태` 블록의 `$IDIR`) — 쓸 때는 `## 상태` 블록이 낸 절대경로 `$AUDIT_ABS` 를 쓴다 | `## 확산` 1번부터 — 덧붙이기(예외 둘: `## 1` 의 인용 감싸기 · `## 2` 의 어긋난 풀이 줄 제자리 수정). 첫 write 때 frontmatter `session_id: <sid>` 를 적는다 — 이후 라운드의 이름 되찾기가 그 값을 본다 |
+| 긴 초안 | `$AUDIT_ABS` 의 `## 3. 긴 초안` 절 | 압축 **직전** — 깎기 전에 여기 먼저 쓴다 |
+| intent-seed (`$SEED_ABS`) | 〃 — 쓸 때는 절대경로 `$SEED_ABS` 를 쓴다 | 압축 직후 — **게이트 직전 구조 검사보다 먼저** |
+| 덜어 낸 것 표 | `$AUDIT_ABS` 의 `## seed 에서 덜어 낸 것` 절 | 압축 직후 — seed 와 함께 쓴다 |
 | 리뷰 엔진 자리 `$STATE_DIR` — 엔진 원장 · 번들 둘(`$BUNDLE` · `$BUNDLE_RC`) · 리뷰어 산출물(`critic-<i>.txt` · `recritic.txt` · `$CODEX_YAML`) · 저자 편집 기준 사본(`$SEED_BASE`) · 저자 편집 이유 파일(`hunk-reasons.txt`) · 쓴 지적 목록(`hunk-used-findings.txt`) · 동시 리뷰 표지(`reviewing-by` · `last-session`) · `## 2` 답 문구 파일(`said-r<n>.txt` — 질문 라운드마다, 한 줄로 이은 뒤 지운다) | `<state-root>/.docreview/<seed 이름>-<해시>/` | 리뷰 라운드마다 — 경로는 seed 의 절대경로의 순수 함수다 |
 
 **audit 과 seed 는 시점이 다르지만, 둘 다 승인 «전»에 디스크에 있어야 합니다.** audit 은
@@ -371,6 +371,10 @@ ROOT="$(python3 "$SD/scripts/state_path.py" state-root --ensure)" || ROOT=""
 [ -n "$ROOT" ] || { echo "[spec-distill] 상태 폴더를 쓸 수 없다(위 사유) — 고친 뒤 이 블록을 다시 돌린다" >&2; exit 1; }
 IDIR="$(python3 "$SD/scripts/repo_defaults.py" get intent_dir)" || IDIR=""
 [ -n "$IDIR" ] || { echo "[spec-distill] 의도 폴더를 정하지 못했다 — 위 줄의 사유를 고친 뒤 다시 돌린다" >&2; exit 1; }
+# 레포 꼭대기에서 돈다 — 하위 폴더에서 연 세션도 seed · 기록 파일의 자리와 커밋 · 구조 검사가 레포 꼭대기 기준이다
+# 레포 밖이면 지금 폴더 그대로다. 꼭대기를 찾았는데 옮기지 못하면 멈춘다 — 하위 폴더 기준으로 경로를 짓지 않는다.
+TOP="$(git rev-parse --show-toplevel 2>/dev/null)" || TOP=""
+[ -z "$TOP" ] || cd "$TOP" || exit 1
 # 두 산출 문서의 이름. 첫 라운드는 TOPIC 으로 정하고, audit 을 처음 쓸 때 frontmatter `session_id` 에 이 세션 id 를
 # 적는다. 그 뒤로는 그 audit 에서 되찾는다 — 이 블록을 다시 돌리면 같은 두 경로가 나온다. TOPIC 이 실값이면 그 주제의
 # audit 만 되찾는다 — 같은 세션에서 다른 주제로 다시 열면 옛 주제의 audit · seed 를 다시 쓰지 않고 새 이름으로 간다.
@@ -1093,7 +1097,7 @@ degrade 는 **채널 넷**으로 나갑니다 — 엔진의 셋과 이 skill 의
 | `base_rc` 가 0 이 아니다 · 공시 펜스가 rc 3 | `pipeline` · `all` | `degraded` | 기준 사본 부재 — 저자 편집을 비교할 수 없는 구간이 있다 |
 | 「다른 다음 단계」 의 평문 줄에서 원자료 판결 줄이 `raw-source: LOST` 이거나 없다 | `handoff` · `raw-source` | `degraded` | 원자료(framing 기록 파일)를 찾지 못했다 — LOST 줄의 사유(판결 줄이 없으면 `판결 줄이 없다(종료 코드 <n>)`). 다음 단계에는 seed 만 넘긴다 |
 
-이 skill 채널의 경고는 질문용으로 「요청 정리 경고 N개: <component> <status> · …」 한 줄을 모델이 쓴다 — 이름은 쉬운 말로, 같은 이름은 `×k` 로 묶고 N 은 위 표의 경고 수다. 그 줄을 질문의 경고 줄에 잇고, 이 채널의 줄 전체를 `channel_lines` 에 넣는다. `handoff` · `raw-source` 행은 경고 원장(`brief_review_state.py`)이 받는 이름 밖이라 경고 원장에 남지 않는다 — 게이트 앞 글에만 있다.
+이 skill 채널의 경고는 질문용으로 「요청 정리 경고 N개: <component> <status> · …」 한 줄을 모델이 쓴다 — 이름은 쉬운 말로, 같은 이름은 `×k` 로 묶고 N 은 위 표의 경고 수다. 그 줄을 질문의 경고 줄에 잇고, 이 채널의 줄 전체를 `channel_lines` 에 넣는다. 이 단계는 위 표의 어느 행도 경고 원장(`brief_review_state.py`)에 쓰지 않는다 — 경고는 게이트 앞 글에만 있다. `handoff` · `raw-source` 행도 같다 — 두 이름은 경고 원장이 받는 이름 밖이라 경고 원장에 남지 않는다.
 
 codex 부재 · 재비판 부재는 이 표에 없습니다 — 엔진이 `advisory[]` 와 게이트 첫 줄로 이미 공시합니다. 같은
 사실을 두 채널에 다른 말로 적지 않습니다. codex 가 **왜** 없었는지는 엔진이 모릅니다 — 그 사유는 `### 번들` 의
