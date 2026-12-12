@@ -531,7 +531,8 @@ assert_eq "$(printf '%s\n%s\n' "$v1" "$v2" | sort | uniq -d | wc -l | tr -d ' ')
 assert_eq "$(rcheck | tail -1)" "fail: 끝 값 없음" "다시 돌린 뒤에는 첫 응답이 통과하지 않는다"
 S35R="$(awk '/^### Step 3\.5 /{f=1;next} f&&/^### /{exit} f' "$SKILLF")"
 assert_contains "$S35R" "한 번 다시 부른다" "Step 3.5 — 재비판도 한 번 다시 부른다"
-assert_contains "$S35R" 'rm -f "$RV/recritic.txt"' "Step 3.5 — 두 번째 호출이 실패면 응답 파일을 지운다"
+assert_contains "$S35R" '먼저 `rm -f "$RV/recritic.txt"` 로 첫 응답을 지우고' "Step 3.5 — 다시 부르기 전에 첫 응답을 지운다"
+assert_contains "$S35R" "step 2 의 펜스가 실패해 다시 부르지 못했거나" "Step 3.5 — 칸 사본 펜스가 실패해 못 불러도 첫 응답이 남지 않는다"
 assert_not_contains "$S35R" "재비판은 한 번 부르므로" "Step 3.5 — 옛 「늘 한 번」 문장이 없다"
 rm -f "$RVD/recritic.txt" "$RVD/findings.yaml"
 
