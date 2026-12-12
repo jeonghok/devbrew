@@ -214,6 +214,8 @@ class PlaceCli(RepoCase):
         self.assertTrue(last(cp).startswith("record-source: UNLOADABLE 1줄 — 첫 줄 기록 "), last(cp))
         self.assertEqual(last(cp), "record-source: UNLOADABLE 1줄 — 첫 줄 기록 6째 줄(anchor_in_body)")
         self.assertEqual(brief.read_bytes(), before)
+        # 판결 줄 앞에 검사 명령과 같은 걸린 줄 줄 — 줄 번호 · 풀이 글 · 그 줄의 글자
+        self.assertEqual(cp.stdout.splitlines()[:-1], ["기록 6째 줄 — %s(anchor_in_body): - S2 는 빼자" % ANCHOR_IN_BODY])
 
     def test_refused_record_is_rc2(self):
         brief = self.lay(record=None)
@@ -252,6 +254,121 @@ class PlaceCli(RepoCase):
         self.assertIn("[record_source] ", cp.stderr)
         self.assertNotIn("Traceback", cp.stderr)
         self.assertEqual(brief.read_bytes(), before)
+
+
+ANCHOR_IN_BODY = brief_body.ANCHOR_REASON_TEXT["anchor_in_body"]
+
+
+def run_check(cwd, *args):
+    return subprocess.run([sys.executable, RECORD, "check"] + list(args), cwd=cwd,
+                          capture_output=True, text=True, encoding="utf-8",
+                          env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+
+
+def rec_with(*lines):
+    """기록 머리 · 원문 절 뒤에 줄들 — 첫 줄이 기록의 6째 줄이다."""
+    return "---\ntype: intent-record\n---\n\n## 원문\n" + "".join(l + "\n" for l in lines)
+
+
+class CheckCli(RepoCase):
+    """check --record — place 와 같은 problems 로 검사만 한다(쓰지 않는다)."""
+
+    def check(self, text, rel=REC_REL):
+        p = put(self.root, rel, text)
+        before = p.read_bytes()
+        cp = run_check(self.root, "--record", rel)
+        self.assertEqual(p.read_bytes(), before)            # 검사는 기록을 쓰지 않는다
+        return cp
+
+    def test_loadable_record_is_rc0_with_one_verdict_line(self):
+        cp = self.check(REC)
+        self.assertEqual((cp.returncode, cp.stdout), (0, "record-source: LOADABLE\n"))
+        self.assertEqual(cp.stderr, "")
+
+    def test_absolute_path_is_accepted(self):
+        put(self.root, REC_REL, REC)
+        cp = run_check(self.root, "--record", os.path.join(self.root, REC_REL))
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"))
+
+    def test_caught_shapes_each_named_with_line_number_text_and_plain_reason(self):
+        shapes = ("- S3 버킷에 올린다", "1. S3 버킷", "* S3", "- S3: 정적 파일", "- S10 은 뒤로", "**S2** 강조")
+        for line in shapes:
+            with self.subTest(line=line):
+                cp = self.check(rec_with("앞 줄", line))
+                self.assertEqual(cp.returncode, 4, cp.stdout)
+                body = cp.stdout.splitlines()
+                self.assertEqual(len(body), 2, body)
+                self.assertTrue(body[0].startswith("기록 7째 줄 — "), body[0])
+                self.assertTrue(body[0].endswith("): " + line), body[0])
+                why = body[0][len("기록 7째 줄 — "):-len("): " + line)].rsplit("(", 1)
+                self.assertIn(why[1], brief_body.ANCHOR_REASON_TEXT)
+                self.assertEqual(why[0], brief_body.ANCHOR_REASON_TEXT[why[1]])     # 코드 이름만이 아니라 풀이 글
+                self.assertEqual(body[1], "record-source: UNLOADABLE 1줄 — 첫 줄 기록 7째 줄(%s)" % why[1])
+
+    def test_handoff_list_line_is_caught(self):
+        cp = self.check(rec_with("찾기", "", "## 뒤 단계로 넘김", "- S3 · R2 가운데 저장소 고르기"))
+        self.assertEqual(cp.returncode, 4)
+        self.assertEqual(cp.stdout.splitlines()[0],
+                         "기록 9째 줄 — %s(anchor_in_body): - S3 · R2 가운데 저장소 고르기" % ANCHOR_IN_BODY)
+
+    def test_neighbour_shapes_are_not_caught(self):
+        cp = self.check(rec_with("- AWS S3 에 올린다", "문장 가운데 S3 는 괜찮다", "1. 버킷은 S3", "- 저장소 고르기 — S3 · R2 가운데"))
+        self.assertEqual((cp.returncode, cp.stdout), (0, "record-source: LOADABLE\n"))
+
+    def test_several_lines_one_line_each_then_verdict(self):
+        cp = self.check(rec_with("- S3 하나", "괜찮은 줄", "- S4 둘", "**S5** 셋"))
+        self.assertEqual(cp.returncode, 4)
+        lines = cp.stdout.splitlines()
+        self.assertEqual([l.split(" — ")[0] for l in lines[:-1]], ["기록 6째 줄", "기록 8째 줄", "기록 9째 줄"])
+        self.assertEqual(lines[-1].split(" — ")[0], "record-source: UNLOADABLE 3줄")
+
+    def test_invisible_characters_are_shown_escaped(self):
+        cp = self.check(rec_with("- S5 nbsp"))
+        self.assertEqual(cp.returncode, 4)
+        self.assertTrue(cp.stdout.splitlines()[0].endswith(": - S5\\u00a0nbsp"), cp.stdout)
+
+    def test_unreadable_record_is_rc2_not_loadable(self):
+        p = Path(self.root) / REC_REL
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"---\ntype: intent-record\n---\n\n\xff\xfe\n")
+        cp = run_check(self.root, "--record", REC_REL)
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+        self.assertIn("[record_source] ", cp.stderr)
+        self.assertIn("읽지 못했다", cp.stderr)
+        self.assertNotIn("Traceback", cp.stderr)
+
+    def test_body_read_failure_after_head_check_is_rc2_not_loadable(self):
+        # 머리 확인은 지났는데 본문을 읽다 실패하는 갈래(파일이 그 사이 바뀜 등) — 걸리는 줄 없음으로 내지 않는다
+        put(self.root, REC_REL, REC)
+        import contextlib
+        import io
+        from unittest import mock
+        out, err = io.StringIO(), io.StringIO()
+        cwd = os.getcwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, cwd)
+        with mock.patch.object(RS2, "record_text", side_effect=UnicodeDecodeError("utf-8", b"\xff", 0, 1, "x")), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = RS2.main(["check", "--record", REC_REL])
+        self.assertEqual((rc, out.getvalue()), (2, ""))
+        self.assertIn("읽지 못했다", err.getvalue())
+
+    def test_refusals_are_rc2_without_verdict(self):
+        put(self.root, "docs/i/not.md", "---\ntype: context-state\n---\n")
+        real = put(self.root, "docs/real.md", REC)
+        os.symlink(str(real), os.path.join(self.root, "docs/i/link-intent.md"))
+        out = put(self.outside_dir(), "o-intent.md", REC)
+        for arg, word in (("docs/i/not.md", "type"), ("docs/i/none.md", "없다"),
+                          ("docs/i/link-intent.md", "링크"), ("../o.md", "'..'"), (str(out), "작업 트리 밖")):
+            with self.subTest(arg=arg):
+                cp = run_check(self.root, "--record", arg)
+                self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+                self.assertIn("[record_source] ", cp.stderr)
+                self.assertIn(word, cp.stderr)
+
+    def test_missing_argument_is_rc2(self):
+        cp = run_check(self.root)
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
 
 
 if __name__ == "__main__":

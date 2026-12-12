@@ -123,5 +123,44 @@ assert_eq "$none" "record-source: NONE" "준비: 기록 칸이 없는 상태 파
 for t in "$placed" "$none" "$unl" "$err"; do
   in_sec "$FIN" '### Step A — brief 작성' "$t" "끝맺음 글이 place 의 마지막 줄 「${t}」 을 스크립트의 글자로 다룬다"
 done
+# ── 싣지 못할 줄 거르기 — 들어설 때 기록을 검사하고 걸린 줄을 고친다(설계 결정 기록 B12) ─────────────────
+CKH='### 싣지 못할 줄 거르기'
+ckname="${CKH#\#\#\# }"
+grep -qxF "$CKH" "$RI" && ok "거르기: record-input.md 에 「${ckname}」 절이 있다" || no "거르기: record-input.md 에 「${ckname}」 절이 없다"
+in_sec "$RI" "$CKH" '첫 라운드 질문을 내기 전에 기록을 검사한다 — 판결이 `NEW-RECORD` 일 때도, 같은 기록으로 이어 갈 때(`RESUME`' \
+  "거르기: 첫 라운드 전에 검사한다 — 새로 시작할 때도 이어 갈 때도"
+in_sec "$RI" "$CKH" '모델의 글(물은 것 · 추천 · 근거 · 내줌 줄 · `## 뒤 단계로 넘김` · `## 모델의 메모`)이면 기록 파일의 그 줄을 뜻을 바꾸지 않고 고쳐 쓴다' \
+  "거르기: 모델의 글이면 모델이 뜻을 바꾸지 않고 고쳐 쓴다"
+in_sec "$RI" "$CKH" '고친 줄이 있었다는 것을 사용자에게 알린다' "거르기: 모델이 고친 줄이 있었다는 것을 알린다"
+in_sec "$RI" "$CKH" '사용자의 글(`## 원문` 절 · `받은 답:` 블록)이면 모델이 고치지 않는다. 그 줄과 사유를 보이고 바꿔 적을 말을 사용자에게 글로 받는다' \
+  "거르기: 사용자의 글이면 고치지 않고 바꿔 적을 말을 받는다"
+in_sec "$RI" "$CKH" '받은 말로 기록의 그 줄을 바꾸고, `## 모델의 메모` 에 사용자가 고쳐 적은 줄이라는 것과 옛 글자를 남긴다' \
+  "거르기: 받은 말로 바꾸고 옛 글자를 메모에 남긴다"
+in_sec "$RI" "$CKH" '고친 뒤 검사를 다시 돌린다. 걸리는 줄이 없을 때 첫 라운드로 간다.' "거르기: 고친 뒤 다시 검사하고 걸리는 줄이 없을 때 간다"
+in_sec "$RI" "$CKH" '검사하지 못한 기록을 걸리는 줄이 없는 것으로 읽지 않는다' "거르기: 판결 줄 없이 끝나면 걸리는 줄 없음으로 읽지 않는다"
+in_sec "$CB" '### 3.7 ' "「${ckname}」 절대로 기록을 검사한다" "진입 3.7: 첫 라운드 전에 「${ckname}」 절대로 기록을 검사하라고 가리킨다"
+unl_line="$(sec "$FIN" '### Step A — brief 작성' | grep -F '`record-source: UNLOADABLE')"
+printf '%s\n' "$unl_line" | grep -qF "\`record-input.md\` 의 「${ckname}」 절대로 그 줄을 고친 뒤" \
+  && ok "끝맺음 UNLOADABLE: 「${ckname}」 절대로 고친다" || no "끝맺음 UNLOADABLE 갈래가 「${ckname}」 절을 가리키지 않는다"
+printf '%s\n' "$unl_line" | grep -qF '아래 「비밀값 확인」 부터 다시 하고 `place` 를 다시 돌린다.' \
+  && ok "끝맺음 UNLOADABLE: 고친 뒤 비밀값 확인부터 다시 하고 place 를 다시 돌린다" || no "끝맺음 UNLOADABLE: 다시 돌리는 순서가 없다"
+printf '%s\n' "$unl_line" | grep -qF '끝맺음을 멈춘다' \
+  && no "끝맺음 UNLOADABLE 갈래가 아직 멈춘다(양의 짝: 위 「다시 돌린다」)" || ok "끝맺음 UNLOADABLE 갈래가 멈추지 않는다(양의 짝: 위 「다시 돌린다」)"
+# 글이 쓰는 명령 · 판결 줄이 스크립트의 것과 같다 — 글의 명령 낱말로 스크립트를 돌려 받은 판결 줄을 글과 견준다
+ckcmd="$(sec "$RI" "$CKH" | grep -oF '`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/record_source.py" check --record "<기록 경로>"`')"
+[ -n "$ckcmd" ] && ok "거르기: 글이 검사 명령을 댄다" || no "거르기: 글에 검사 명령이 없다"
+cksub="$(printf '%s\n' "$ckcmd" | awk '{print $3, $4}')"
+printf -- '---\ntype: intent-record\n---\n## 원문\n~~~\n찾기\n~~~\n' > "$repo/ok-intent.md"
+printf -- '---\ntype: intent-record\n---\n## 원문\n- S3 버킷\n' > "$repo/bad-intent.md"
+# shellcheck disable=SC2086 — 글의 낱말 둘(서브커맨드 · 인자 이름)을 나눠 넘긴다
+ckok="$(cd "$repo" && python3 "$SD/scripts/record_source.py" ${cksub:-없음} ok-intent.md 2>&1 | tail -n 1)"
+# shellcheck disable=SC2086
+ckbad="$(cd "$repo" && python3 "$SD/scripts/record_source.py" ${cksub:-없음} bad-intent.md 2>&1 | tail -n 1 \
+  | sed -e 's/UNLOADABLE [0-9][0-9]*줄/UNLOADABLE <n>줄/' -e 's/기록 [0-9][0-9]*째 줄([a-z_]*)/기록 <k>째 줄(<사유>)/')"
+assert_eq "$ckok" "record-source: LOADABLE" "준비: 글의 검사 명령이 걸리지 않는 기록에 LOADABLE 을 낸다"
+in_sec "$RI" "$CKH" "\`${ckok}\`(종료 코드 0)" "거르기 글이 검사의 판결 줄 「${ckok}」 을 스크립트의 글자로 다룬다"
+assert_eq "$ckbad" "record-source: UNLOADABLE <n>줄 — 첫 줄 기록 <k>째 줄(<사유>)" "준비: 글의 검사 명령이 걸리는 기록에 UNLOADABLE 을 낸다"
+in_sec "$RI" "$CKH" "\`${ckbad}\`(종료 코드 4)" "거르기 글이 검사의 판결 줄 「UNLOADABLE」 꼴을 스크립트의 글자로 다룬다"
+
 
 finish

@@ -894,6 +894,45 @@ rm -f "$REC"; mv "$R/real-intent.md" "$REC"
 cv_run "$RB" "$RST" "$RA"
 assert_eq "$CV_RC" "0" "기록 읽지 못함(양성 대조): 기록을 되돌리면 같은 brief 가 종료 코드 0"
 
+# --- 기록에 싣지 못할 줄 — 들어설 때 걸러 고치는 길의 끝에서 끝(설계 결정 기록 B12) ------------------
+# 넘김 목록에 목록 머리가 S 와 숫자로 시작하는 줄 하나 → 검사 rc 4(그 줄의 번호 · 글자 · 풀이) · place 도 rc 4 로 쓰지 않는다 →
+# 모델이 그 줄을 고친 기록 → 검사 rc 0 → place 가 PLACED → 원문 완전성 검사가 지난다.
+RS_PY="$REPO_ROOT/plugins/spec-distill/scripts/record_source.py"
+cp "$R/placed.md" "$RB"; cp "$REC" "$R/rec-orig.md"
+python3 -I - "$REC" <<'PY' || exit 1
+import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+assert t.count("- 벡터 DB 고르기\n") == 1
+open(p, "w", encoding="utf-8").write(t.replace("- 벡터 DB 고르기\n", "- 벡터 DB 고르기\n- S3 · R2 가운데 저장소 고르기\n"))
+PY
+bad_no="$(grep -n '^- S3 · R2 가운데 저장소 고르기$' "$REC" | cut -d: -f1)"
+ck_out="$(cd "$R" && python3 "$RS_PY" check --record docs/i/r-intent.md 2>&1)"; ck_rc=$?
+assert_eq "$ck_rc|$(printf '%s\n' "$ck_out" | tail -n 1)" "4|record-source: UNLOADABLE 1줄 — 첫 줄 기록 ${bad_no}째 줄(anchor_in_body)" \
+  "싣지 못할 줄(검사): 종료 코드 4 와 판결 줄이 그 줄의 번호를 댄다"
+grep -qxF "기록 ${bad_no}째 줄 — 앵커가 아닌 줄에 앵커처럼 보이는 글(\`**S<n>**\` 또는 S 번호를 단 목록 머리)이 있는 줄(anchor_in_body): - S3 · R2 가운데 저장소 고르기" <<<"$ck_out" \
+  && ok "싣지 못할 줄(검사): 걸린 줄의 번호 · 풀이 · 글자를 한 줄로 낸다" || no "싣지 못할 줄(검사): 걸린 줄 줄이 없다: $ck_out"
+before="$(cat "$RB")"
+p_out="$(python3 "$RS_PY" place --interview "$RB" 2>&1)"; p_rc=$?
+assert_eq "$p_rc|$(printf '%s\n' "$p_out" | tail -n 1)" "4|record-source: UNLOADABLE 1줄 — 첫 줄 기록 ${bad_no}째 줄(anchor_in_body)" \
+  "싣지 못할 줄(place): 같은 판결 줄 · 종료 코드 4"
+grep -qF "기록 ${bad_no}째 줄 — " <<<"$p_out" && ok "싣지 못할 줄(place): 판결 줄 앞에 같은 걸린 줄 줄을 낸다" || no "싣지 못할 줄(place): 걸린 줄 줄이 없다: $p_out"
+assert_eq "$(cat "$RB")" "$before" "싣지 못할 줄(place): 결과물을 쓰지 않는다"
+python3 -I - "$REC" <<'PY' || exit 1
+import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(t.replace("- S3 · R2 가운데 저장소 고르기\n", "- 저장소 고르기 — S3 · R2 가운데\n"))
+PY
+ck_out="$(cd "$R" && python3 "$RS_PY" check --record docs/i/r-intent.md 2>&1)"; ck_rc=$?
+assert_eq "$ck_rc|$ck_out" "0|record-source: LOADABLE" "싣지 못할 줄(고친 뒤 검사): 종료 코드 0 · LOADABLE 한 줄"
+p_out="$(python3 "$RS_PY" place --interview "$RB" 2>&1)"; p_rc=$?
+assert_eq "$p_rc|$p_out" "0|record-source: PLACED $RB" "싣지 못할 줄(고친 뒤 place): 고친 기록을 싣는다"
+grep -qF '    - 저장소 고르기 — S3 · R2 가운데' "$RB" && ok "싣지 못할 줄(고친 뒤 place): 첫 칸에 고친 줄이 있다" || no "싣지 못할 줄(고친 뒤 place): 첫 칸에 고친 줄이 없다"
+cv_run "$RB" "$RST" "$RA"
+{ [[ "$CV_RC" == "0" ]] && grep -q '"first_cell": \[\]' <<<"$CV_OUT"; } \
+  && ok "싣지 못할 줄(끝): 고쳐 실은 첫 칸이 원문 완전성 검사를 지난다" || no "싣지 못할 줄(끝): rc=$CV_RC $CV_OUT"
+cp "$R/rec-orig.md" "$REC"; cp "$R/placed.md" "$RB"
+
+
 # --- usage -----------------------------------------------------------------
 python3 "$SCRIPT" >/dev/null 2>&1; rc=$?
 [[ "$rc" != "0" && "$rc" != "1" ]] && ok "인자 부족 → non-zero이며 1이 아님 (rc=$rc)" \

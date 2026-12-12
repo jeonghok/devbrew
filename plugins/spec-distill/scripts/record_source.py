@@ -5,12 +5,19 @@ CLI
 record_source.py place --interview <brief | 상태 파일>
     상태 파일 머리의 `intent_record:`(작업 트리 루트 기준 상대 경로)가 가리키는 기록을 읽어 S1 항목을
     `first_cell_item` 으로 바꾸고, S1 앵커 줄 바로 위에 `READ_NOTE` 한 줄을 둔다. 글이 달라졌을 때만 쓴다.
+record_source.py check --record <기록 경로 — 작업 트리 루트 기준 상대 경로이거나 절대 경로>
+    기록 하나를 `place` 와 같은 `problems` 로 검사만 한다. 아무것도 쓰지 않는다. 경로 안전 · 읽기 · type 확인도 같다.
 
 마지막 줄과 종료 코드(판결 줄은 stdout):
-    record-source: PLACED <brief 경로 — 받은 글자에서 도출한 것>      0
-    record-source: NONE                                                0   상태 파일에 기록 칸이 없다
-    record-source: UNLOADABLE <n>줄 — 첫 줄 기록 <k>째 줄(<사유>)       4   쓰지 않는다
+    record-source: PLACED <brief 경로 — 받은 글자에서 도출한 것>      0   (place)
+    record-source: NONE                                                0   (place) 상태 파일에 기록 칸이 없다
+    record-source: LOADABLE                                            0   (check) 걸리는 줄이 없다
+    record-source: UNLOADABLE <n>줄 — 첫 줄 기록 <k>째 줄(<사유>)       4   쓰지 않는다 — 앞에 걸린 줄마다 한 줄
     [record_source] <사유>  (stderr)                                    2   인자 오류 · 읽지 못함 · 거절 · 쓰지 못함
+
+UNLOADABLE 앞의 걸린 줄 한 줄 꼴: `기록 <k>째 줄 — <풀이>(<사유 이름>): <그 줄의 글자>` — 풀이는
+`brief_body.ANCHOR_REASON_TEXT` 의 것이고, 글자의 보이지 않는 글자(제어 · 줄 나눔 · 공백이 아닌 빈칸 글자)는
+`\\uXXXX` 꼴로 드러낸다. 그 줄이 사용자의 글인지 모델의 글인지는 판정하지 않는다 — 기록을 읽는 규칙으로 가르는 것은 모델이다.
 
 싣는 꼴은 `raw_source` 의 것이다 — 열 0 물결표 펜스 안에 줄마다 빈칸 넷(`raw_source._fence` · `_block`). 날 글을 열 0
 펜스에 그대로 넣으면 기록의 `## ` 제목이 §6 의 끝으로 읽혀 게이트가 막는다. 들여 쓴 꼴에서도 게이트가 거부하는 줄
@@ -23,6 +30,7 @@ record_source.py place --interview <brief | 상태 파일>
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -43,6 +51,8 @@ READ_NOTE = ("> **첫 칸 읽는 법** — 첫 칸은 의도 맞추기 기록 �
 
 R_STATE_UNREADABLE = "상태 파일을 읽지 못했다 — %s"
 R_UNSAFE = "상태 파일의 기록 경로가 작업 트리 밖이거나 링크를 거친다 — %s: %s"
+R_UNSAFE_ARG = "기록 경로가 작업 트리 밖이거나 링크를 거친다 — %s: %s"
+R_MISSING_ARG = "기록 파일이 없다 — %s"
 R_MISSING = "상태 파일이 가리키는 기록 파일이 없다 — %s"
 R_NOT_RECORD = "기록 파일 머리의 type 이 intent-record 가 아니다 — %s"
 R_UNREADABLE = "기록 파일을 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — %s"
@@ -74,13 +84,17 @@ def recorded(state_path: Path) -> "Path | None":
     value = fm.get(STATE_KEY, "")
     if not value or value == RECORD_NONE:
         return None
-    root = worktree_root(str(state_path.parent))[0]
-    path = root / value
+    return record_at(worktree_root(str(state_path.parent))[0], value, R_UNSAFE, R_MISSING)
+
+
+def record_at(root: Path, value: str, unsafe: str = R_UNSAFE_ARG, missing: str = R_MISSING_ARG) -> Path:
+    """작업 트리 루트 `root` 기준 `value`(절대 경로도 받는다)의 기록 파일 — 안전 · 있음 · 읽힘 · type 을 확인한다."""
+    path = Path(root) / value
     why = inside_root(path, root)
     if why:
-        raise RecordRefused(R_UNSAFE % (value, why))
+        raise RecordRefused(unsafe % (value, why))
     if not path.is_file():
-        raise RecordRefused(R_MISSING % value)
+        raise RecordRefused(missing % value)
     head = frontmatter_scalars(path)
     if head is None:   # 읽지 못한 것(권한 · UTF-8 아님)을 type 이 다른 것으로 알리지 않는다
         raise RecordRefused(R_UNREADABLE % value)
@@ -127,6 +141,25 @@ def problems(text: str) -> "list[tuple[int, str]]":
 def unloadable_line(found: "list[tuple[int, str]]") -> str:
     k, why = found[0]
     return "record-source: UNLOADABLE %d줄 — 첫 줄 기록 %d째 줄(%s)" % (len({n for n, _ in found}), k, why)
+
+
+def _visible(s: str) -> str:
+    """보이지 않는 글자(제어 · 줄 나눔 · 공백이 아닌 빈칸 글자)를 `\\uXXXX` 로 드러낸 한 줄."""
+    return "".join(c if c == " " or c.isprintable() else "\\u%04x" % ord(c) for c in s)
+
+
+def problem_lines(text: str, found: "list[tuple[int, str]]") -> "list[str]":
+    """걸린 줄마다 한 줄 — `기록 <k>째 줄 — <풀이>(<사유 이름>): <글자>`. 한 줄에 사유가 여럿이면 ` · ` 로 잇는다."""
+    lines = text.split("\n")
+    whys: "dict[int, list[str]]" = {}
+    for k, why in found:
+        if why not in whys.setdefault(k, []):
+            whys[k].append(why)
+    out = []
+    for k in sorted(whys):
+        reason = " · ".join("%s(%s)" % (brief_body.ANCHOR_REASON_TEXT.get(w, w), w) for w in whys[k])
+        out.append("기록 %d째 줄 — %s: %s" % (k, reason, _visible(lines[k - 1]) if 0 < k <= len(lines) else ""))
+    return out
 
 
 def with_note(brief_text: str) -> str:
@@ -177,8 +210,7 @@ def _cmd_place(interview: str) -> int:
         return _err("기록 파일을 읽지 못했다 — %s" % record)
     found = problems(text)
     if found:
-        print(unloadable_line(found))
-        return 4
+        return _unloadable(text, found)
     if not brief.is_file():
         return _err(E_NO_FILE % brief_s)
     try:
@@ -195,15 +227,39 @@ def _cmd_place(interview: str) -> int:
     return 0
 
 
+def _unloadable(text: str, found: "list[tuple[int, str]]") -> int:
+    for line in problem_lines(text, found):
+        print(line)
+    print(unloadable_line(found))
+    return 4
+
+
+def _cmd_check(record_arg: str) -> int:
+    root = worktree_root(os.getcwd())[0]
+    record = record_at(root, record_arg)
+    try:
+        text = record_text(record)
+    except (OSError, UnicodeDecodeError):
+        return _err(R_UNREADABLE % record_arg)
+    found = problems(text)
+    if found:
+        return _unloadable(text, found)
+    print("record-source: LOADABLE")
+    return 0
+
+
 def main(argv: "list[str] | None" = None) -> int:
     ap = argparse.ArgumentParser(prog="record_source.py")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("place").add_argument("--interview", required=True)
+    sub.add_parser("check").add_argument("--record", required=True)
     try:
         a = ap.parse_args(argv)
     except SystemExit as exc:
         return 2 if exc.code not in (0, None) else 0
     try:
+        if a.cmd == "check":
+            return _cmd_check(a.record)
         return _cmd_place(a.interview)
     except ValueError as exc:   # RecordRefused · PlaceRefused · 인자 꼴(state_of)
         return _err(str(exc))
