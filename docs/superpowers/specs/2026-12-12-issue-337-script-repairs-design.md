@@ -211,7 +211,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 | C9 | 반영 | Non-goals — 기준 밖 일곱은 넣지 않는다 |
 | C13 | 반영 | Constraints · §4 — 열린 PR 이 바꾸는 파일은 구현의 문에서 사용자가 정한다 |
 | C15 | 반영 | Constraints · §2 · §3 — 설계 대화에서 표로 여쭸다(Handoff Context) |
-| C19 | 기각 | §3 — 268-11 은 PR #440 이 이미 고쳤고 사본 하나(plugin-audit)는 플러그인째 사라졌다 |
+| C19 | 반영 | §3 — 268-11 은 정본과 사본을 함께 고치는 꼴로 PR #440 이 이미 고쳤다(사본 하나는 plugin-audit 과 함께 사라졌다). 이 에픽이 더 할 일은 없다 |
 | OQ8 | 반영 | §2 · §3 — 항목마다 고칠지 닫을지 사용자가 정했다 |
 | OQ10 | 반영 | §4 |
 | OQ11 | 반영 | Non-goals |
@@ -226,7 +226,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 | RC108 | 기각 | §3 — plugin-audit 이 지워졌다(PR #403) |
 | RC112 | 기각 | §3 — 닫는다 |
 | RC121 | 기각 | §3 — 닫는다 |
-| RC198 | 기각 | §3 — 이미 고쳐졌다(PR #440) |
+| RC198 | 반영 | §3 — 이미 고쳐졌다(PR #440). 이 에픽이 더 할 일은 없다 |
 | RC207 | 반영 | §4 — 다른 로드맵의 예약 파일은 알리고 고친다. 예약 고침은 지휘자 몫 |
 | K4 | 반영 | Handoff Context — 항목을 성격으로 묶어 방향 하나를 먼저 묻고, 보이는 변화가 있는 여섯만 표로 여쭸다 |
 | K5 | 반영 | Approaches · §2 — 여덟으로 줄여 PR 하나. agent 정의 편집은 없다 |
@@ -236,7 +236,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 | S3 | 반영 | Non-goals |
 | S8 | 반영 | §4 |
 | S10 | 반영 | Constraints · Handoff Context |
-| S18 | 기각 | §3 — 268-11 은 이미 고쳐졌다 |
+| S18 | 반영 | §3 — 사용자가 고른 대로(268-11 을 고친다) PR #440 이 이미 고쳤다 |
 
 ## 미룸
 
