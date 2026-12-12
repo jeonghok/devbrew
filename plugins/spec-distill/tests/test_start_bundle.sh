@@ -193,7 +193,9 @@ assert_eq "$(job --job E3 --stage design --role leader)" "0" "AC15: design 과�
 assert_contains "$(cat "$T/job.txt")" "$(show "${RD}leader/CLAUDE.md" | sed -n 1p)" "AC15: design 묶음의 역할 문서는 leader 것이다"
 assert_eq "$(job --job E3 --stage design --role worker)" "0" "AC15: design 에 다른 역할을 주면 그 역할이다"
 assert_contains "$(grep '^맞추는 명령: ' "$T/job.txt")" "--role worker " "AC15: 준 역할이 맞추는 명령에 실린다"
-assert_contains "$(cat "$T/job.txt")" "$(show "${RD}worker/CLAUDE.md" | sed -n 1p)" "AC15: 준 역할의 역할 문서가 실린다"
+WONLY="$(show "${RD}worker/CLAUDE.md" | grep -m1 '계획 걸음')"   # worker 틀에만 있는 줄 — 첫 줄은 leader 틀과 같아 가르지 못한다
+if [ -n "$WONLY" ]; then assert_contains "$(cat "$T/job.txt")" "$WONLY" "AC15: 준 역할의 역할 문서가 실린다"
+else no "AC15: 준 역할의 역할 문서가 실린다 — 기준 커밋의 worker 문서에 「계획 걸음」 줄이 없어 견줄 글이 비었다"; fi
 assert_not_contains "$(cat "$T/job.txt")" "$(show "${RD}leader/CLAUDE.md" | grep -m1 '설계 걸음')" "AC15: 기본 역할(leader)의 줄은 없다"
 for gone in designer writer; do
   assert_eq "$(job --job E1 --stage implement --plan 1 --role "$gone")" "2" "AC38: 걷은 역할 --role ${gone} 은 사용법 2"
