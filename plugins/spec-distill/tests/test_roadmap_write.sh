@@ -493,7 +493,7 @@ assert_file_has "$W/docs/rmk2/E1.md" "- K1 — 위험 — 숨은 가정: 가정 
 assert_file_has "$T/out.create1.txt" "줄 순서로 매겼다" "AC25 old_order_notice: 번호 없는 brief 의 create 는 알린다"
 assert_file_has "$T/out.update1.txt" "줄 순서로 매겼다" "AC25 old_order_notice: 번호 없는 brief 의 update 도 알린다"
 if grep -qF '줄 순서로 매겼다' "$T/out.stamped.txt"; then no "AC25 old_order_notice: 박힌 brief 에 알림이 나왔다"; else ok "AC25 old_order_notice: 박힌 brief 는 알리지 않는다(양의 짝)"; fi
-# 알림은 한 줄 · 내용 먼저, 식별자는 괄호 안(shared/style/plain-language.md)
+# 알림은 한 줄 · 내용 먼저, 식별자는 괄호 안
 NOTICE_LINE="$(grep -F '[spec-distill] 위험 줄에 번호가 없어 줄 순서로 매겼다(brief §5 · K 번호) — ' "$T/out.create1.txt")"
 assert_eq "$(printf '%s\n' "$NOTICE_LINE" | grep -c .)" "1" "AC25 old_order_notice: 알림은 내용이 먼저인 한 줄"
 assert_contains "$NOTICE_LINE" '위험 줄마다 번호를 박고(`- 위험 K<n> — …`) 다시 만들면 번호가 그 줄에 붙어 다닌다.' "AC25 old_order_notice: 같은 줄에 고치는 법"
