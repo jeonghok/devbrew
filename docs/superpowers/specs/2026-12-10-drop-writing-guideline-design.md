@@ -130,13 +130,14 @@ next_phase: superpowers:writing-plans
 | 테스트(파일과 케이스) | 판정 | 지키던 것 | 겹침 상대를 열어 봤는가 | 보안 확인이 섞였는가 |
 |---|---|---|---|---|
 | `shared/tests/test_plain_language_block.sh` — 파일 전체(단언 열) | 첫째 줄(규칙 파일의 문장 다섯) · 나머지 다섯은 사용자가 2026-12-10 에 함께 지우기로 정함 | 규칙 파일의 문장 다섯(예외 문장 · 순서 줄 · 「이상 없음」 줄 · 옛 꼬리 둘의 부재) / skill 본문에 옛 꼬리 「끝에 할 일 하나)」 가 없는 것 · spec-review 와 `redecompose.md` 의 새 꼬리 | 없음 — 이 파일의 `# Ruling` 주석 셋이 「다른 테스트가 물지 않는다」 고 적었고, 꼬리를 무는 다른 테스트를 찾지 못했다 | 없음 |
-| `shared/tests/test_entry_preflight.sh` — `test_repo_guide_matches_canonical` · `test_guide_first` · `test_guide_no_trailing_newline` · `test_guide_unreadable`(일곱 경우와 16 KiB 경계) · 지침 픽스처 · `# guards:` 와 `--emit-scanned` 의 규칙 파일 항목 | 첫째 줄 | 지침이 원본과 같게 실리는 것 · 지침 → 감시줄 → 끄기 변수 줄의 순서 · 지침을 못 읽으면 알림 한 줄을 내고 종료 코드 0 인 것 | 해당 없음(대상이 없어진다) | 섞였다. 이 파일의 끄기 변수 확인(깨끗한 환경 39–55행 · `test_lines_by_state` 218–234행 · `test_alias` 280행부터 끝)은 보안 갈래이고 지우지 않는다. 지우는 케이스 안의 「지침을 못 읽어도 끄기 변수 줄은 그대로」 단언(258 · 276행)은 그 조건(지침 읽기 실패)이 없어져 함께 사라진다 |
+| `shared/tests/test_entry_preflight.sh` — `test_repo_guide_matches_canonical` · `test_guide_first` · `test_guide_no_trailing_newline` · `test_guide_unreadable`(읽지 못하는 여섯 경우와 16 KiB 경계 하나) · 지침 픽스처 · `# guards:` 와 `--emit-scanned` 의 규칙 파일 항목 | 첫째 줄 | 지침이 원본과 같게 실리는 것 · 지침 → 감시줄 → 끄기 변수 줄의 순서 · 지침을 못 읽으면 알림 한 줄을 내고 종료 코드 0 인 것 | 해당 없음(대상이 없어진다) | 섞였다. 이 파일의 끄기 변수 확인(깨끗한 환경 39–55행 · `test_lines_by_state` 218–234행 · `test_alias` 280행부터 끝)은 보안 갈래이고 지우지 않는다. 지우는 케이스 안의 「지침을 못 읽어도 끄기 변수 줄은 그대로」 단언(258 · 276행)은 그 조건(지침 읽기 실패)이 없어져 함께 사라진다 |
 | `shared/tests/test_window_phrases.sh` — 양의 짝 단언 하나(56행 — 규칙 파일에 「추천이 있는 질문은 질문 창만 보고 고를 수 있게 쓴다 — 질문 위 글은 안 보일 수 있다.」) · 목록의 규칙 파일 항목(`# guards:` · `RULE` · 목록 도출 두 갈래) | 첫째 줄 | 규칙 파일에 그 문장이 있는 것 | 없음 — 그 줄의 `# Ruling` 이 같은 문장을 물던 다른 확인은 #391 이 지웠다고 적었다 | 없음 |
 | `plugins/spec-distill/tests/test_stale_terms.sh` — V15 의 이름 든 파일 셋 가운데 규칙 파일 항목(단언 하나) | 첫째 줄 | `/compact` 권유가 없는지 보는 검사의 대상에 규칙 파일이 드는 것 | 해당 없음 | 없음 |
 | `plugins/spec-distill/tests/test_epic_conductor_skill.sh` — 「보이기」 필수 구절 다섯 가운데 「위 규칙의 순서(첫 줄 상태 · 끝 할 일)를 붙이지 않고 낱말 규칙만 지키며」 | 첫째 줄 | 그 구절이 지휘자 skill 에 있는 것 | 없음 — 바로 위 `# Ruling` 이 다른 테스트가 물지 않는다고 적었다 | 없음 |
 | `plugins/spec-distill/tests/test_end_gates.sh` — 「다른 다음 단계의 줄」 문단의 부재 목록 넷 가운데 「사람에게 쓰는 글의 낱말 규칙(…)을 지킨다.」 | 첫째 줄 | 그 문장이 그 문단에 글자로 실리지 않는 것(지시 파일에만 사는 것) | `test_review_handoff_order.sh` 의 공통 지시 대조를 열어 봤다 — 그 문장이 지시 파일에서도 없어져 짝이 함께 없어진다 | 없음 |
 | `plugins/spec-distill/tests/test_review_handoff_order.sh` — 공통 지시 기대 문장 넷 가운데 넷째(「…낱말 규칙…을 지킨다.」). 「네 문장」 이 「세 문장」 이 된다 | 첫째 줄 | 공통 지시 절이 그 문장을 싣는 것 | 위 줄과 같다 | 없음 |
 | `plugins/spec-distill/tests/test_plain_gate_templates.sh` — 「낱말 규칙」 단언 넷(finishing.md 에 0 · 지시 파일에 두 줄 · 절마다 하나씩)과 「사람에게 쓰는 글 규칙」 단언 셋(spec-review 의 다음 세션 줄에 한 번 · 인용 줄 한 곳 · 줄 하나) | 첫째 줄 | 넘김 지시와 다음 세션 줄이 규칙 유지 문장을 싣는 것 | 해당 없음 | 없음 |
+| `plugins/spec-distill/tests/test_plain_gate_templates.sh` 와 `plugins/spec-distill/tests/test_epic_handoff.sh` — 넘김 줄에 옛 문구 「첫 줄에 상태, 끝에 할 일 하나」 가 없는지 보는 확인 하나씩(앞 파일은 단언 하나, 뒤 파일은 옛 문구 셋 가운데 그 항목) | 첫째 줄 — 그 문구는 지우는 규칙에서 나온 것이고 양성 짝(지시 파일의 규칙 문장 단언)이 위 줄에서 함께 없어진다. 사용자가 2026-12-12 에 함께 지우기로 정함 | 넘김 줄에 옛 글쓰기 순서 문구가 돌아오지 않는 것 | 없음 — 두 파일의 그 줄을 열어 봤다. 양성 짝은 이 표의 `test_plain_gate_templates.sh` 줄이 지운다 | 없음 |
 | `plugins/quality-gates/tests/test_governance_no_capability_caps.sh` — `shared/README.md` 의 `style/` 행을 읽는 단언 둘(「사본 수 숫자가 없다」 · 「링크로 싣는다고 말한다」) | 첫째 줄 | 그 행이 사본 수를 적지 않고 링크로 싣는다고 말하는 것 | 해당 없음(그 행이 없어진다) | 없음 — 이 두 단언은 문서 문장 확인이다 |
 
 **지우지 않고 고치는 확인**
@@ -167,9 +168,14 @@ next_phase: superpowers:writing-plans
 
 ## 테스트할 자리
 
-새 테스트 파일은 없다. 있는 도우미 하나를 바꾼다.
+새 테스트 파일은 없다. 있는 확인 넷을 고친다(§5 의 「지우지 않고 고치는 확인」 과 같은 넷이다).
 
-- 사전 검사 출력의 첫 줄이 감시줄이다(`test_entry_preflight.sh` 의 도우미 — §5). 규칙이 다시 실리거나 끄기 변수 줄이 감시줄 앞으로 새면 여기가 실패한다.
+| 자리(바깥에서 부르는 경계) | 확인할 동작 | 잡는 것과 못 잡는 것 | 테스트 파일 |
+|---|---|---|---|
+| 사전 검사 스크립트의 출력 | 출력의 첫 줄이 감시줄이다 | 규칙이 다시 실리거나 끄기 변수 줄이 감시줄 앞으로 새면 잡는다. 감시줄 뒤에 끼는 글은 다른 케이스의 등호 단언이 잡는다 | `shared/tests/test_entry_preflight.sh` |
+| artifact-critique skill 글(사전 검사 줄 자리에 감시줄을 끼운 것) | 끄는 스위치 목록 절이 앞 5,000토큰 안에서 시작한다 | 그 절이 뒤로 밀리면 잡는다. 근사 토큰 수라 경계 가까이의 작은 차이는 못 잡는다 | `plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh` |
+| 에픽 넘김 줄 | 줄에 「메시지 모양(첫 메시지 · 질문 하나 · 되비춤)은 brainstorming 을 따른다.」 가 있다 | 그 문장이 빠지면 잡는다. 규칙 구절이 돌아와도 못 잡는다(그 확인은 두지 않는다) | `plugins/spec-distill/tests/test_epic_handoff.sh` |
+| 넘김 지시 파일의 brainstorming 지시 절 | 문장이 열아홉이고 열아홉째가 「메시지 모양」 을 싣는다 | 문장이 빠지거나 차례가 바뀌거나 더해지면 잡는다 | `plugins/spec-distill/tests/test_review_handoff_order.sh` |
 
 두지 않는 확인:
 
@@ -188,7 +194,8 @@ next_phase: superpowers:writing-plans
 
 | 있는 것 | 쓰는가 | 맞는 곳 | 이유 |
 |---|---|---|---|
-| Claude Code 기본 지침(답변 쓰는 법 · 질문 도구의 정의) | 기댄다 | §1 | 묶음 C16 — 네이티브가 이미 하는 것은 다시 만들지 않는다 |
+| Claude Code 기본 지침 가운데 규칙과 같은 말을 하는 것 — 질문 도구의 정의(질문 창만 보고 고를 수 있게 · 선택지 설명 칸의 뜻) | 기댄다 | §1 | 원본 brief 의 2026-11-29 한 세션 관찰이다. 묶음 C16 — 네이티브가 이미 하는 것은 다시 만들지 않는다. 그 뒤 다시 확인하지는 않았다(확인 못 함 — 판과 설정에 따라 다를 수 있다) |
+| Claude Code 기본 지침에 없다고 관찰된 것 — 글 순서(첫 줄 상태 · 끝에 할 일) · 안쪽 번호 가리기 · 서식 · 「이상 없음」 한 줄 · 대화 언어 | 기대지 않는다 — 대신할 것 없이 걷는다 | §1 | 같은 관찰(원본 brief)이 기본 지시에 들어 있지 않았다고 적었다. 겹쳐서 걷는 것이 아니라 사용자의 2026-12-09 방향(플러그인이 말하는 방식을 정하지 않는다)으로 걷는다. 걷은 뒤 무엇이 달라지는지는 E7 이 본다 |
 | 사전 검사 스크립트의 감시줄 · 끄기 변수 줄 | 쓴다 — 그대로 | §2 | 규칙과 별개의 장치다. 진입 단계와 훅이 읽는다 |
 | `token_boundary.py` 의 `toks` · `boundary` | 쓴다 — 함수만 남긴다 | §4 | 끄는 스위치 목록의 자리를 재는 테스트가 쓴다 |
 | 끄는 스위치 목록의 5,000토큰 확인 | 쓴다 — 규칙 글만 뺀다 | §5 | 규칙과 상관없는 보안 쪽 조건이다 |
@@ -203,10 +210,11 @@ next_phase: superpowers:writing-plans
 |---|---|---|
 | 받는 곳 | E1(머지됨) · E5(머지됨) | 규칙 원본 파일과 그것을 싣는 사전 검사 줄 — 이 에픽이 둘 다 걷는다 |
 | 앞 에픽의 넘김 | E5 | E5 설계문서가 「모델이 고친 지침을 실제로 따르는지 보기」 를 E7 로, 「고친 지침 문장」 을 E6 · E7 로 넘겼다. 지침 문장이 없어져 그 넘김은 대상이 없다. E7 은 대신 걷은 뒤의 실제 화면을 본다(로드맵 E7 블록에 이미 있다) |
-| 같은 파일 | E4(계획 승인됨 · 구현 전) | E4 계획에 규칙 파일의 두 줄(적용 범위 줄 · 「판정 · 공시 줄」 줄)을 고치는 항목이 있다. 파일이 없어지므로 그 두 항목을 뺀다 — 지휘자가 E4 구현을 보내기 전에 계획을 고친다 |
+| 같은 파일 | E4(계획 승인됨 · 구현 전) | E4 계획(`feature/screen-text-reduce` 의 `docs/superpowers/plans/2026-12-08-screen-text-reduce.md` 와 `…-sites.md`)에서 규칙 파일을 가리키는 자리는 여섯이다 — 규칙 파일의 두 줄(적용 범위 줄 · 「판정 · 공시 줄」 줄)을 고치는 편집 항목 둘, 그 파일을 드는 작업 지시와 고칠 파일 목록과 끝쪽의 한 줄(계획 29 · 328 · 357행), 자리 표의 「남긴다 — 짧은 알림의 공통 문장」 항목(자리 표 984행). 파일이 없어지므로 여섯 자리를 모두 고친다 — 편집 항목 둘은 빼고, 「남긴다」 의 근거로 든 자리는 그 근거가 없어졌다고 적어 E4 가 다시 정한다. 지휘자가 E4 구현을 보내기 전에 한다 |
+| 같은 파일 | E4 · E6 · E7 · E8 – E11(모두 구현 전) | 이 에픽이 고치는 파일 가운데 로드맵이 그 에픽들에 예약한 자리에 있는 것 — 목록은 Files to Modify 의 표. 이 에픽이 먼저 머지되고 그 에픽들은 머지된 기본 브랜치에서 시작한다 |
 | 같은 파일 | 다른 로드맵(qg-rethink 의 판 제약 걷기) | skill 열 곳의 의존 확인 표 한 줄 · `docs/plugin-authoring.md` · quality-pipeline skill. 줄이 달라 글자 충돌은 작을 것으로 본다. 머지 때 본다 |
 | 넘기는 곳 | E8 – E11 | 규칙을 싣지 않는 사전 검사 줄과 `CLAUDE.md` 의 방향 한 줄 — 그 방향대로 skill 본문을 걷는다 |
-| 넘기는 곳 | E7 | 걷은 뒤 실제 화면에서 볼 것 둘(§1) · 남은 측정 도구 |
+| 넘기는 곳 | E7 | 걷은 뒤 실제 화면에서 볼 것 넷(미룸 표의 첫 행) · 남은 측정 도구 |
 | 이음매 담당 | 지휘자 | 판 번호 맞추기 · E4 계획 고치기 |
 
 ## Acceptance Criteria
@@ -231,6 +239,16 @@ next_phase: superpowers:writing-plans
 - 테스트: `shared/tests/test_entry_preflight.sh` · `shared/tests/test_window_phrases.sh` · `shared/tests/test_skill_reference_pointers.sh`(주석) · `plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh` · `plugins/quality-gates/tests/test_governance_no_capability_caps.sh` · `plugins/spec-distill/tests/test_stale_terms.sh` · `test_epic_conductor_skill.sh` · `test_end_gates.sh` · `test_epic_handoff.sh` · `test_review_handoff_order.sh` · `test_plain_gate_templates.sh` · `test_stage_words.sh`(주석) · `test_roadmap_write.sh`(주석)
 - 판: 플러그인 셋의 `.claude-plugin/plugin.json` · `CHANGELOG.md`
 
+**로드맵의 E3 경로 예약 밖에 있는 파일(열여섯).** 위 목록 가운데 아래는 로드맵의 E3 블록이 예약하지 않았고 다른 에픽 블록이 예약한 자리다(로드맵의 경로 예약 줄과 맞춰 봤다 — 기본 브랜치 2faad7c8e). 사용자가 2026-12-12 에 로드맵을 먼저 고치지 않고 여기 적고 진행하기로 정했다. 그 에픽들은 모두 구현 전이다. E3 브랜치가 머지될 때까지 로드맵 상태 화면에 「경로 예약 위반」 알림이 뜬다 — 예약은 다음 로드맵 수정 때 맞춘다.
+
+| 파일 | 수 | 그 자리를 예약한 에픽 |
+|---|---|---|
+| `plugins/spec-distill/references/` 의 `brief-handoff.md` · `epic-handoff.md` · `conductor-dispatch.md` | 3 | E4 · E8 · E9 · E10 |
+| `plugins/spec-distill/tests/` 의 `test_stale_terms.sh` · `test_epic_conductor_skill.sh` · `test_end_gates.sh` · `test_epic_handoff.sh` · `test_review_handoff_order.sh` · `test_plain_gate_templates.sh` · `test_stage_words.sh` · `test_roadmap_write.sh` | 8 | E4 · E8 · E9 · E10 |
+| `plugins/quality-gates/tests/` 의 `test_critiquing_artifacts_skill.sh` · `test_governance_no_capability_caps.sh` | 2 | E4 · E10 · E11 |
+| `tools/plain-language/` 의 `token_boundary.py` · `README.md` | 2 | E7 |
+| `shared/README.md` | 1 | E6(`shared/` 전체) |
+
 ## Verification Plan
 
 - AC1 · AC5: `git ls-files` 와 `git grep` 으로 센다(Grep 도구는 심볼릭 링크를 건너뛴다).
@@ -252,12 +270,12 @@ next_phase: superpowers:writing-plans
 
 | 항목 | 이유 | 받는 곳 |
 |---|---|---|
-| 걷은 뒤 실제 화면에서 안쪽 번호가 그대로 나오는지 · 권할 때 한쪽만 좋게 쓰는지 보기 | 실제 화면을 뽑아 보는 일은 확인 수단을 정하는 에픽의 몫이다 | E7 |
+| 걷은 뒤 실제 화면에서 넷을 보기 — 안쪽 번호가 그대로 나오는지 · 권할 때 한쪽만 좋게 쓰는지 · 줄여 옮긴 글이 원문의 조건이나 선택지를 빠뜨리지 않는지 · 설명이 이유와 결과가 끊긴 조각 나열이 되지 않는지 | 실제 화면을 뽑아 보는 일은 확인 수단을 정하는 에픽의 몫이다. 뒤의 둘은 사용자가 2026-12-12 에 확인 목록에 넣기로 정했다 — 규칙 문장으로 지키던 조건(묶음 D14)이라 규칙과 함께 사라지기 때문이다 | E7 |
 | 남은 측정 도구(`measure_output.py` · `measure_questions.py` · `window_phrases.txt`)와 `test_window_phrases.sh` 의 정리 | 로드맵이 E7 에 둔 일이다 | E7 |
 | `redecompose.md` 의 「다음 할 일을 말하고(기본 하나 — …) 턴을 끝낸다」 처럼 규칙에서 나왔지만 따로 서 있는 지시 | skill 본문의 화면 글 지시다 | E10 |
 | `conductor-dispatch.md` · `conducting-manual.md` 의 「배경을 먼저 쉬운 말로 쓰고 …」 지시 | 지휘 문서의 화면 글 지시다 | E8 |
 | docreview agent 셋의 「내부 번호 없이 쉬운 말로 쓴다」 줄과 그 테스트 | 리뷰어 역할 파일이라 따로 갈라 승인받는다(묶음 S29) | E10 |
-| E4 계획에서 규칙 파일을 고치는 두 항목 빼기 | 이 에픽이 머지되면 그 파일이 없다 | E4 |
+| E4 계획에서 규칙 파일을 가리키는 여섯 자리 고치기(상류 · 하류 연계의 E4 행) | 이 에픽이 머지되면 그 파일이 없다 | E4 |
 
 ## 번호 대조
 
@@ -267,7 +285,7 @@ next_phase: superpowers:writing-plans
 | C4 | 기각 | 사용자가 2026-12-09 에 접었다 — 고를 근거를 싣는 지침을 만들지 않는다(Non-goals) |
 | C16 | 반영 | 설계 전체 — 네이티브가 하는 것을 플러그인 지침으로 다시 만들지 않는다 |
 | D13 | 반영(일부) | 기록 쪽(파일 · 스크립트가 읽는 줄)은 건드리지 않는다(Constraints). 「화면은 결정하는 데 쓴다」 를 지침 문장으로 적지는 않는다 — 2026-12-09 방향 |
-| D14 | 반영(일부) | 「스크립트가 글자로 읽는 것은 건드리지 않는다」 는 Constraints · §2. 나머지 셋은 지침 문장으로 지키던 조건이라 규칙과 함께 걷히고, 실제로 지켜지는지는 E7 이 본다(§1) |
+| D14 | 반영(일부) | 조건 넷을 따로 적는다. 「스크립트가 글자로 읽는 것은 건드리지 않는다」 — Constraints · §2. 나머지 셋은 규칙 문장으로 지키던 조건이라 규칙과 함께 걷히고, 걷은 뒤 실제로 지켜지는지를 E7 이 화면으로 본다(미룸 표의 첫 행): 「추천이 설득으로 기울지 않게」 · 「줄여 옮길 때 뜻을 지킨다」 · 「정리가 조각 나열이 되지 않게」. 줄여 옮기게 하는 규칙을 걷는 일 자체는 E4 · E8 – E11 이다(K5 줄) |
 | D17 | 반영 | §1 — 규칙이 없으면 선택지 설명은 질문 도구의 정의대로다 |
 | OQ4 | 기각 | 사용자가 2026-12-09 에 접었다 — 싣는 자리와 지침 문장을 정하지 않는다 |
 | OQ10 | 반영 | Constraints — 이미 해결(S17)된 방향이다. 기록 쪽은 건드리지 않고, 이 에픽이 그 결정을 바꾸지 않는다 |
@@ -308,15 +326,22 @@ next_phase: superpowers:writing-plans
 
 - 「좋아」(2026-12-10) — 빌더 점검 뒤 다시 보인 다섯 칸 표(§5 — 더한 파일 하나 · 더 지우는 단언 하나 · 글자만 맞추는 두 자리)와 「한쪽을 권할 때는 그쪽만 좋게 쓰지 않는다」 가 함께 사라진다는 것(§1)을 보이고 받은 답.
 
+**사용자가 정한 것(2026-12-12 spec 리뷰 1라운드 — 질문 창에서 고른 선택지 이름 그대로).**
+
+- 「확인 목록에 넣는다 (권장)」 — 규칙과 함께 사라지는 조건 둘(줄여 옮길 때 뜻 · 조각 나열)을 E7 의 화면 확인 목록에 넣는다(미룸 표의 첫 행).
+- 「설계문서에 적고 진행 (권장)」 — 로드맵의 E3 경로 예약 밖 파일은 로드맵을 먼저 고치지 않고 Files to Modify 에 적고 진행한다.
+- 「이번에 지운다 (권장)」 — spec-review 의 다음 세션 줄에 있는 「사람에게 쓰는 글 규칙(…)을 지킨다」 문장과 그 확인을 이번에 지운다.
+- 「함께 지운다 (권장)」 — 넘김 줄에 옛 문구 「첫 줄에 상태, 끝에 할 일 하나」 가 없는지 보는 확인 둘도 지운다(§5).
+
 **작성자가 정한 것.**
 
 - 방법 가(한 PR 로 함께) — 나에는 이점이 없다.
 - 5,000토큰 확인은 남기고 규칙 글만 뺀다. `token_boundary.py` 는 함수만 남긴다.
 - 나머지 측정 도구는 E7 로 둔다.
 - 규칙에서 나왔지만 따로 서 있는 지시는 E8 – E11 로 둔다. 이 에픽은 가리키는 구절만 걷는다.
-- 넘김 프롬프트 셋(`brief-handoff.md` · `epic-handoff.md` · spec-review 의 다음 세션 줄)에 풀어 쓴 규칙은 가리키는 구절로 보고 이 에픽에서 걷는다. 테스트 표를 보일 때 「spec-review 문서의 그 문구는 E10 까지 남는다」 고 말했는데 틀렸다 — spec-review 의 문장은 규칙을 가리키는 문장이라 여기서 걷히고, E10 까지 남는 것은 `redecompose.md` 의 문장이다. 승인 때 사용자에게 바로잡아 보인다.
+- 넘김 프롬프트 셋(`brief-handoff.md` · `epic-handoff.md` · spec-review 의 다음 세션 줄)에 풀어 쓴 규칙은 가리키는 구절로 보고 이 에픽에서 걷는다. 테스트 표를 보일 때 「spec-review 문서의 그 문구는 E10 까지 남는다」 고 말했는데 틀렸다 — spec-review 의 문장은 규칙을 가리키는 문장이라 여기서 걷히고, E10 까지 남는 것은 `redecompose.md` 의 문장이다. 사용자에게 바로잡아 보였고(2026-12-10 대화 글 · 2026-12-12 리뷰 질문), 사용자가 이번에 지우기로 정했다(아래 「spec 리뷰 1라운드」).
 - README 의 전제 조건 문장은 줄이되 남긴다.
-- 「한쪽을 권할 때는 그쪽만 좋게 쓰지 않는다」 가 함께 사라지는 것을 §1 에 따로 적었다. 승인 때 사용자에게 보인다.
+- 「한쪽을 권할 때는 그쪽만 좋게 쓰지 않는다」 가 함께 사라지는 것을 §1 에 따로 적었다. 사용자에게 보였다(2026-12-10 — 위 「좋아」 의 답).
 - 새 테스트 파일은 두지 않는다. 사전 검사 테스트의 도우미를 「첫 줄이 감시줄」 확인으로 바꾼다.
 - 판은 마이너로 올린다.
 
@@ -345,3 +370,12 @@ next_phase: superpowers:writing-plans
 ## 결정 기록
 
 (spec 리뷰가 채운다)
+- D1.1 · r1 · adopt · 14a14507#r1.1 · "확인 목록에 넣는다 (권장)" — 후속 화면 확인에 넘겼다는 조건 중에서 요약이 원뜻을 지키는지와 설명이 조각 나열이 되는지를 실제 인계 목록에서 찾을 수 없다.
+- D1.2 · r1 · adopt · 3072b521#r1.1 · "설계문서에 적고 진행 (권장)" — 고칠 파일 가운데 열여섯 개가 로드맵이 이 에픽에 예약해 둔 경로 밖이고 다른 에픽이 예약한 자리인데, 문서는 이것을 로드맵을 다시 나눌 신호로 올리지도 연계 표에 적지도 않았다.
+- D1.3 · r1 · adopt · 7b5307a8#r1.1 · "이번에 지운다 (권장)" — 사용자는 테스트 표를 승인할 때 spec-review 의 다음 세션 줄에 있는 글쓰기 규칙 문장이 뒤 에픽까지 남는다고 안내받았는데, 문서는 그 문장과 그것을 확인하는 단언을 이번에 지우고, 바로잡은 안내가 사용자에게 갔다는 기록이 없다.
+- D1.4 · r1 · adopt · 9cbc52d9#r1.1 · "함께 지운다 (권장)" — 넘김 문장에서 옛 글쓰기 순서를 글자 그대로 검사하는 두 곳이 승인 표에서 빠졌다.
+
+### Deferred to plan
+
+| 2e6610eb#r1.1 | 변경 내역을 확인하는 명령에 기준 커밋이 없어, 이미 커밋한 변경을 놓친다. |
+| 2e6610eb#r1.2 | 보안 갈래 확인 둘(감시줄 앞에 끄기 변수 줄이 새지 않는지 보는 도우미 · 끄는 스위치 목록의 5,000토큰 확인)을 고치는데, 망가뜨려 보는 절차가 확인마다 변이 하나씩만 적혀 있고 양성 대조가 없다 — 나머지 절차는 계획이 싣는다. |
