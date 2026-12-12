@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.17.0] — 2026-12-12
+
+### Removed
+- 진입 skill 이 「사람에게 쓰는 글」 공통 지침을 더는 싣지 않는다 — 사전 검사 줄의 출력은 감시줄 한 줄과 켜진 끄기 변수 줄뿐이다. 모델이 사용자에게 말하는 방식은 Claude Code 기본 지침에 맡긴다. `references/plain-language.md` 링크를 지웠다.
+- 지침을 읽지 못했을 때 내던 `[devbrew-guideline]` 알림 줄이 없어졌다.
+- 그 지침을 가리키던 구절을 걷었다 — 지휘자 skill 의 「보이기」, spec-review 의 다음 세션 줄, 넘김 지시(`brief-handoff.md` · `epic-handoff.md`), `conductor-dispatch.md` 의 「사람 자리」.
+
 ## [12.16.0] — 2026-12-10
 
 호출 이름(`/spec-distill:epic-conductor` 등 slash 명령 · skill 이름)은 그대로다.
