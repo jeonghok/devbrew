@@ -158,6 +158,16 @@ def _last_said(err: str) -> str:
     return said[-1] if said else ""
 
 
+def _check_path(key: str, path: str, top: str) -> str:
+    """repo_defaults.py check-path 를 부른다 — 통과면 빈 글, 거절(종료 3)이면 사유, 그 밖의 종료 코드면 InternalError."""
+    rc, _, err = _run_err([sys.executable, str(HERE / "repo_defaults.py"), "check-path", key, path, "--root", top])
+    if rc == 0:
+        return ""
+    if rc == 3:
+        return _last_said(err) or "repo_defaults.py check-path 가 사유 없이 거절했다"
+    raise InternalError("repo_defaults.py check-path 가 판정하지 못했다 (rc %d): %s" % (rc, err.strip()))
+
+
 def _read(path: str) -> str:
     try:
         with open(path, encoding="utf-8") as fh:
@@ -190,13 +200,9 @@ def run(brief: str) -> int:
     # 결과물이 의도 폴더 바로 아래인가 — 로드맵 잡기의 커밋 펜스가 늦게 거는 같은 판정을 진입에서 먼저 본다.
     # 폴더만 물리 경로로 풀고 이름은 그대로 넘긴다(해결자는 레포 루트를 물리 경로로 견준다).
     given = os.path.join(os.path.realpath(os.path.dirname(brief)), os.path.basename(brief))
-    crc, _, cerr = _run_err([sys.executable, str(HERE / "repo_defaults.py"), "check-path", legacy_names.SETTING_KEY,
-                             given, "--root", top])
-    if crc == 3:
-        stops.append("결과물 자리를 확인하지 못했거나 의도 폴더 바로 아래가 아니다: %s"
-                     % (_last_said(cerr) or "repo_defaults.py check-path 가 사유 없이 거절했다"))
-    elif crc != 0:
-        raise InternalError("repo_defaults.py check-path 가 판정하지 못했다 (rc %d): %s" % (crc, cerr.strip()))
+    why = _check_path(legacy_names.SETTING_KEY, given, top)
+    if why:
+        stops.append("결과물 자리를 확인하지 못했거나 의도 폴더 바로 아래가 아니다: %s" % why)
 
     def check(path: str, subject_never: str, subject_dirty: "str | None") -> str:
         st = commit_state(path)
@@ -248,12 +254,7 @@ def run(brief: str) -> int:
             if os.path.basename(rel) != "roadmap.md":
                 form = "파일 이름이 roadmap.md 가 아니다 — " + rel
             else:
-                frc, _, ferr = _run_err([sys.executable, str(HERE / "repo_defaults.py"), "check-path", "roadmaps_dir",
-                                         os.path.join(top, os.path.dirname(rel)), "--root", top])
-                if frc == 3:
-                    form = _last_said(ferr) or "repo_defaults.py check-path 가 사유 없이 거절했다"
-                elif frc != 0:
-                    raise InternalError("repo_defaults.py check-path 가 판정하지 못했다 (rc %d): %s" % (frc, ferr.strip()))
+                form = _check_path("roadmaps_dir", os.path.join(top, os.path.dirname(rel)), top)
             if not form:
                 # 작업 트리 밖 · 링크 성분 · `..` — 커밋 펜스가 늦게 거는 같은 판정(path-inside)을 진입에서 먼저 본다.
                 irc, _, ierr = _run_err([sys.executable, str(HERE / "state_path.py"), "path-inside", "--root", top, rdir])
