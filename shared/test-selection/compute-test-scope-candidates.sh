@@ -66,7 +66,12 @@ if [ "$mode" = worktree ]; then
   untracked=$("${GIT[@]}" ls-files --others --exclude-standard) || die4 "ls-files --others 실패"
   tracked=$("${GIT[@]}" ls-files) || die4 "ls-files 실패"
   # ls-files 는 스테이지 안 한 삭제를 여전히 싣는다 — 작업 트리에 없는 파일은 끝 쪽이 아니다.
-  deleted=$("${GIT[@]}" ls-files --deleted) || die4 "ls-files --deleted 실패"
+  # 권한 오류(EACCES)로 lstat 이 실패한 파일도 싣고 stderr 에 한 줄을 남긴다(ENOENT 면 남기지 않는다) — 그 줄이 있으면
+  # 있는지 확인하지 못한 것이지 지운 것이 아니다(R17).
+  lerr=$(mktemp "${TMPDIR:-/tmp}/qg-lsdel.XXXXXX") || die4 "임시 파일을 만들지 못했다"
+  deleted=$("${GIT[@]}" ls-files --deleted 2>"$lerr") || { rm -f "$lerr"; die4 "ls-files --deleted 실패"; }
+  lsdel_err=$(cat "$lerr"); rm -f "$lerr"
+  [ -z "$lsdel_err" ] || die4 "작업 트리에 있는지 확인하지 못한 파일이 있다 — ${lsdel_err}"
   tracked=$(printf '%s\n' "$tracked" | awk 'NR == FNR { gone[$0] = 1; next } !($0 in gone)' <(printf '%s\n' "$deleted") -)
   changed=$(printf '%s\n%s\n' "$changed" "$untracked")
   universe=$(printf '%s\n%s\n' "$tracked" "$untracked")
