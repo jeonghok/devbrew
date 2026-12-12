@@ -34,7 +34,7 @@ def _append(path, rows):
 
 
 def add_answer(config_dir, session, questions, who="human", sidechain=False, subagent=False, entry=None,
-               when="2026-01-01T12:00:00.000Z", drop=(), entrypoint="cli", empty=False, project="fixture"):
+               when="2026-01-01T12:00:00.000Z", drop=(), entrypoint="cli", empty=False, project="fixture", options=None):
     use, res = copy.deepcopy(_load("answer"))
     template_q = use["message"]["content"][0]["input"]["questions"][0]
     qs = []
@@ -42,6 +42,8 @@ def add_answer(config_dir, session, questions, who="human", sidechain=False, sub
         q = copy.deepcopy(template_q)
         q["question"] = question
         q["options"][0]["label"] = label
+        if options is not None:
+            q["options"] = [{"label": o, "description": PLACEHOLDER + " 설명"} for o in options]
         qs.append(q)
     tool = "toolu_fixture_%d" % (uuid.uuid4().int % 10 ** 9)
     use["uuid"] = str(uuid.uuid4())
@@ -52,7 +54,8 @@ def add_answer(config_dir, session, questions, who="human", sidechain=False, sub
     res["sourceToolAssistantUUID"] = use["uuid"]
     res["timestamp"] = when
     res["message"]["content"][0]["tool_use_id"] = tool
-    res["toolUseResult"] = {"questions": copy.deepcopy(qs), "answers": {} if empty else {q: l for q, l in questions}}
+    res["toolUseResult"] = {"questions": copy.deepcopy(qs), "answers": {} if empty else {q: l for q, l in questions},
+                         "annotations": {}}
     for e in (use, res):
         e["entrypoint"] = entrypoint
         e["isSidechain"] = bool(sidechain)
@@ -72,6 +75,10 @@ def add_answer(config_dir, session, questions, who="human", sidechain=False, sub
             res.pop(col, None)
         elif col in ("sourceToolAssistantUUID", "timestamp"):
             res.pop(col, None)
+        elif col == "options":
+            for e in (use["message"]["content"][0]["input"], res["toolUseResult"]):
+                for q in e["questions"]:
+                    q.pop("options", None)
         elif col == "answers":
             res["toolUseResult"].pop("answers", None)
         elif col == "toolUseResult":
@@ -114,6 +121,7 @@ def main(argv=None):
             p.add_argument("--entry")
             p.add_argument("--when", default="2026-01-01T12:00:00.000Z")
             p.add_argument("--drop", action="append", default=[])
+            p.add_argument("--option", action="append", default=None)
             p.add_argument("--sidechain", action="store_true")
             p.add_argument("--subagent", action="store_true")
         else:
@@ -126,7 +134,7 @@ def main(argv=None):
             ap.error("--question 과 --label 의 수가 다르다")
         print(add_answer(a.config, a.session, list(zip(a.question, a.label)), who=a.who, sidechain=a.sidechain,
                          subagent=a.subagent, entry=a.entry, when=a.when, drop=tuple(a.drop),
-                         entrypoint=a.entrypoint, empty=a.empty, project=a.project))
+                         entrypoint=a.entrypoint, empty=a.empty, project=a.project, options=a.option))
     elif a.cmd == "lines":
         add_lines(a.config, a.session, a.name, project=a.project)
     else:

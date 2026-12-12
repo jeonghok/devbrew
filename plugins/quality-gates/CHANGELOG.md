@@ -3,6 +3,11 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.6.1] — 2026-12-12
+
+### Changed
+- 같이 싣는 설정 읽기 파일(`repo_defaults.py`)에 관문 켬 읽기 함수 `human_gate_on` 이 한 곳으로 모였다. quality-gates 의 동작은 그대로다.
+
 ## [19.6.0] — 2026-12-10
 
 ### Added

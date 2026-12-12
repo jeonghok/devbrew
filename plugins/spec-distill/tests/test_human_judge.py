@@ -7,12 +7,14 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_h
 from __future__ import annotations
 
 import ast
+import calendar
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -374,9 +376,92 @@ class Match(SeededRepo):
         real = self.approve(self.tip, H.KIND_FLOW)
         rev = H.parse(real).rev
         SF.add_answer(self.conf, S, [(H.head(JOB, rev) + " — 계획 검토 plan 1 건너뛸까요", "멈춤")])
-        self.assertEqual(self.v(real), H.PASS)
+        self.assertEqual(self.v(real), H.MISMATCH)   # a7 — 관문 이름을 쓴 질문도 센다(다시 시도 구현 시도 <k> 만 뺀다)
         SF.add_answer(self.conf, S, [(H.head(JOB, rev) + " — 설계 없이 가도 될까요", "설계하고 간다")])
         self.assertEqual(self.v(real), H.MISMATCH)
+
+    SKIP_OPTS = ["건너뛴다 (권장)", "멈춤"]
+
+    def test_other_gate_skip_question_does_not_stop_an_approval(self):   # AC12 — 설계 §2.1 첫 행
+        tip = self.commit_many({TEAM.design(JOB): DESIGN.replace("본문 하나", "본문 함께"),
+                                TEAM.intent(JOB): INTENT.replace("목표 글", "목표 함께")}, "함께")
+        real = self.approve(tip)
+        rev = H.parse(real).rev
+        self.assertEqual(rev, H.version(self.git, tip, TEAM.intent(JOB)))            # 두 머리가 같다(준비 확인)
+        v = lambda: H.match(self.scope(tip, (real,)), real).verdict
+        SF.add_answer(self.conf, S, [(H.head(JOB, rev) + " — 계획 검토 plan 1 건너뛸까요", "멈춤")], options=self.SKIP_OPTS)
+        self.assertEqual(v(), H.PASS)                                                 # 다른 관문의 건너뛰기 질문 + 「멈춤」
+        SF.add_answer(self.conf, S, [(H.head(JOB, rev) + " — 계획 검토 plan 1 건너뛸까요", "직접 쓴 답")], options=self.SKIP_OPTS)
+        self.assertEqual(v(), H.PASS)                                                 # 직접 쓴 답도
+        SF.add_answer(self.conf, S, [(H.head(JOB, rev) + " — 다시 시도 plan 1 시도 2 할까요", "멈춤")],
+                      options=["다시 시도한다 (Recommended)", "멈춤"])
+        self.assertEqual(v(), H.PASS)                                                 # 다시 시도 질문 · 꼬리 붙은 선택지(Review Focus 1)
+
+    def fresh_conf(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.conf = os.path.realpath(d.name)
+        patcher = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": self.conf})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_requestions_that_still_stop_an_approval(self):   # AC12 — 남는 것들
+        cases = {
+            "같은 관문 이름의 건너뛰기 질문": ("spec 승인 건너뛸까요", "멈춤", self.SKIP_OPTS),
+            "다른 관문 이름이 든 승인 질문 · 수정 필요": ("계획 검토 plan 1 앞서 설계를 다시 볼까요", "수정 필요", ["승인", "수정 필요"]),
+            "다른 관문 이름이 든 승인 질문 · 멈춤": ("계획 검토 plan 1 앞서 설계를 다시 볼까요", "멈춤", ["승인", "멈춤"]),
+            "그 줄의 관문과 다른 관문이 함께 든 건너뛰기 질문": ("spec 승인 · 계획 검토 plan 1 건너뛸까요", "멈춤", self.SKIP_OPTS),
+            "선택지를 읽지 못한 질문": ("계획 검토 plan 1 건너뛸까요", "멈춤", None),
+            "관문 이름이 없는 건너뛰기 질문": ("자리표시 다시", "멈춤", self.SKIP_OPTS),
+        }
+        for name, (tail, picked, opts) in cases.items():
+            with self.subTest(name):
+                self.fresh_conf()
+                real = self.approve(self.tip)
+                self.assertEqual(self.v(real), H.PASS)                                # 양성 대조
+                kw = {"drop": ("options",)} if opts is None else {"options": opts}
+                SF.add_answer(self.conf, S, [(H.head(JOB, H.parse(real).rev) + " — " + tail, picked)], **kw)
+                self.assertEqual(self.v(real), H.MISMATCH)
+
+    def test_flow_lines_count_gate_named_requestions(self):   # AC13 — 설계 §2.1 둘째 행
+        real = self.approve(self.tip, H.KIND_FLOW)
+        rev = H.parse(real).rev
+        SF.add_answer(self.conf, S, [(H.head(JOB, rev) + " — 다시 시도 구현 시도 2 할까요", "멈춤")], options=["다시 시도한다", "멈춤"])
+        self.assertEqual(self.v(real), H.PASS)                                        # 다시 시도 구현 시도 이름만 — 세지 않는다
+        for tail in ("spec 승인 없이 진행할까요", "계획 검토 plan 1 건너뛸까요", "설계 없이 가도 될까요",
+                     "다시 시도 plan 1 시도 2 할까요", "다시 시도 구현 시도 2 · spec 승인 할까요"):
+            with self.subTest(tail):
+                self.fresh_conf()
+                real = self.approve(self.tip, H.KIND_FLOW)
+                self.assertEqual(self.v(real), H.PASS)
+                SF.add_answer(self.conf, S, [(H.head(JOB, H.parse(real).rev) + " — " + tail, "멈춤")], options=["설계하고 간다", "멈춤"])
+                self.assertEqual(self.v(real), H.MISMATCH)
+
+    def test_answers_before_the_evidence_do_not_count(self):   # a12.4a — 「근거 뒤」 경계
+        l = H.parse(self.approve(self.tip))
+        SF.add_answer(self.conf, S, [(H.head(JOB, l.rev) + " — 앞선 질문", "수정 필요")], when="2026-11-18T11:00:00.000Z")
+        real = self.approve(self.tip, when="2026-11-18T12:00:00.000Z")   # 근거는 그 뒤의 답이다
+        self.assertEqual(self.v(real), H.PASS)
+
+    def test_a_touched_check_git_failure_is_unchecked_with_the_reapprove_tail(self):   # a12.4b — 지금 동작을 못 박는다
+        real = self.approve(self.tip)
+        real_run = self.git.run_err
+
+        def only_log_fails(*args, **kw):
+            return (128, "", "fatal") if args and args[0] == "log" else real_run(*args, **kw)
+        with mock.patch.object(self.git, "run_err", side_effect=only_log_fails):
+            got = H.match(self.scope(self.tip, (real,)), real)
+        self.assertEqual(got.verdict, H.UNCHECKED)
+        self.assertIn("git 이 읽지 못했다", got.why)
+        self.assertTrue(got.why.endswith("질문 창으로 다시 승인받는다"), got.why)
+
+    def test_tailed_skip_labels_are_other_questions(self):   # a12.4c — 관문 이름 없는 질문이라 라벨 규칙만 돈다
+        for label in ("건너뛴다 (Recommended)", "다시 시도한다 (권장)"):
+            with self.subTest(label):
+                self.fresh_conf()
+                real = self.approve(self.tip)
+                SF.add_answer(self.conf, S, [(H.head(JOB, H.parse(real).rev) + " — 자리표시 다시", label)], options=[label, "멈춤"])
+                self.assertEqual(self.v(real), H.PASS)
 
     def test_a_later_unknown_answer_is_unchecked(self):
         real = self.approve(self.tip)
@@ -398,6 +483,242 @@ class Match(SeededRepo):
         got = H.match(self.scope(self.tip, (line,)), line)
         self.assertEqual(got.verdict, H.MISMATCH)
         self.assertIn(H.NOT_TOUCHED, got.why)
+
+
+S2, S3 = "bbbbbbbb-0000-4000-8000-00000000bbbb", "cccccccc-0000-4000-8000-00000000cccc"
+MISSING_HEAD = "이 세션의 기록이 없어 보지 못했다 — "
+UNLISTED_HEAD = "이 줄을 적은 세션이 표지 세션 이력에 없다 — 보지 못한 세션이 있을 수 있다("
+
+
+class OtherSessions(SeededRepo):   # 설계 §2.2 · AC14 — 표지 세션 이력의 다른 세션 기록도 함께 읽는다
+    def v(self, raw, lines=None, tip=None):
+        return H.match(self.scope(tip or self.tip, tuple(lines if lines is not None else [raw])), raw).verdict
+
+    def scoped(self, raw, holders, tip=None):   # 이력을 손으로 넘긴 Scope — holder_history 를 거치지 않는다
+        box = H.Sessions(lambda: list(holders))
+        return H.match(H.Scope(self.git, TEAM, JOB, tip or self.tip, (raw,), True, box), raw), box
+
+    def at(self, s):   # 「2026-11-18T12:00:00Z + s 초」 의 epoch
+        return calendar.timegm((2026, 11, 18, 12, 0, 0)) + s
+
+    def stamp(self, s, frac="000"):   # at(s) 의 세션 기록 시각 글자
+        return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(self.at(s))) + ".%sZ" % frac
+
+    def back(self, session, raw, s, picked="수정 필요", frac="000", **kw):   # 그 줄과 같은 머리로 다시 물은 답
+        return SF.add_answer(self.conf, session, [(H.head(JOB, H.parse(raw).rev) + " — 다시", picked)], when=self.stamp(s, frac), **kw)
+
+    def unrelated(self, session, s):   # 기록은 있되 그 줄과 다른 물음의 답만 있다
+        return SF.add_answer(self.conf, session, [(H.head(JOB, "0" * 8) + " — 다른 판", "수정 필요")], when=self.stamp(s))
+
+    def fresh_conf(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.conf = os.path.realpath(d.name)
+        patcher = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": self.conf})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def shown(self, raw):   # 알림에 싣는 줄의 꼴
+        line = H.parse(raw)
+        return "%s %s@%s" % (line.kind, JOB, line.rev)
+
+    def test_a_later_session_takes_the_approval_back(self):
+        real = self.approve(self.tip)                                      # S · 12:00
+        rev = H.parse(real).rev
+        SF.add_answer(self.conf, S2, [(H.head(JOB, rev) + " — 다시", "수정 필요")], when="2026-11-18T13:00:00.000Z")
+        self.assertEqual(self.v(real), H.PASS)                             # 이력 없이는 못 본다(닫기 전 구멍)
+        hs = [H.Holder(S, self.at(-3600)), H.Holder(S2, self.at(1800))]
+        got, box = self.scoped(real, hs)
+        self.assertEqual((got.verdict, H.LATER_ANSWER in got.why), (H.MISMATCH, True))
+        self.assertIn("수정 필요", got.why)
+        self.assertEqual(box.notes(), [])
+
+    def test_a_later_session_with_the_same_label_passes(self):   # 양성 대조 — 같은 라벨 · 다른 물음은 막지 않는다
+        real = self.approve(self.tip)
+        self.back(S2, real, 1800, "승인 — 계획 담당자에게 (권장)")
+        self.unrelated(S2, 2400)
+        self.back(S2, real, 3000, "수정 필요", who="hook")                   # 사람 아님은 세지 않는다
+        got, box = self.scoped(real, [H.Holder(S, self.at(-3600)), H.Holder(S2, self.at(1800))])
+        self.assertEqual((got.verdict, box.notes()), (H.PASS, []))
+
+    def test_three_sessions_and_coming_back(self):
+        real = self.approve(self.tip)                                      # S → S2 → S3 이력에서 S3 의 「수정 필요」
+        self.unrelated(S2, 2000)
+        self.back(S3, real, 3600)
+        got, box = self.scoped(real, [H.Holder(S, self.at(-3600)), H.Holder(S2, self.at(1800)), H.Holder(S3, self.at(2400))])
+        self.assertEqual((got.verdict, H.LATER_ANSWER in got.why, box.notes()), (H.MISMATCH, True, []))
+        self.fresh_conf()                                                  # S 가 적고 S2 로 넘겼다가 S 로 돌아왔다(이력 [S2, S])
+        real = self.approve(self.tip)
+        self.unrelated(S2, -1000)
+        self.back(S, real, 3600)
+        got, box = self.scoped(real, [H.Holder(S2, self.at(-1800)), H.Holder(S, self.at(1800))])
+        self.assertEqual((got.verdict, box.notes()), (H.MISMATCH, []))
+        self.fresh_conf()                                                  # S2 에서 적고(근거 S2) S 로 돌아와 「수정 필요」
+        real = self.approve(self.tip, session=S2)
+        self.assertEqual(self.v(real), H.PASS)
+        self.back(S, real, 3600)
+        self.assertEqual(self.v(real), H.PASS)                             # 이력 없이는 못 본다
+        got, box = self.scoped(real, [H.Holder(S2, self.at(-3600)), H.Holder(S, self.at(1800))])
+        self.assertEqual((got.verdict, H.LATER_ANSWER in got.why, box.notes()), (H.MISMATCH, True, []))
+
+    def test_same_second_counts_as_later(self):   # Review Focus 2
+        real = self.approve(self.tip, when="2026-11-18T12:00:00.500Z")
+        hs = [H.Holder(S, self.at(-3600)), H.Holder(S2, self.at(-1800))]
+        self.back(S2, real, -1)                                            # 1초 앞 — 세지 않는다(양성 대조)
+        self.assertEqual(self.scoped(real, hs)[0].verdict, H.PASS)
+        self.back(S2, real, 0, frac="100")                                 # 소수점 아래로는 줄의 답보다 앞이다
+        got, box = self.scoped(real, hs)                                   # 같은 초 — 뒤로 센다
+        self.assertEqual((got.verdict, H.LATER_ANSWER in got.why, box.notes()), (H.MISMATCH, True, []))
+
+    def test_unreadable_other_record_is_unchecked(self):
+        real = self.approve(self.tip)
+        hs = [H.Holder(S, self.at(-3600)), H.Holder(S2, self.at(1800))]
+        path = SF.record_path(self.conf, S2)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("JSON 이 아닌 줄\n", encoding="utf-8")              # 파일은 있는데 읽은 JSON 줄이 없다
+        got, box = self.scoped(real, hs)
+        self.assertEqual((got.verdict, box.notes()), (H.UNCHECKED, []))
+        self.assertTrue(got.why.startswith("표지 세션 bbbbbbbb 의 기록을 읽지 못했다 — "), got.why)
+        self.fresh_conf()                                                  # 같은 세션 기록이 두 프로젝트 폴더에 있다(Review Focus 4)
+        real = self.approve(self.tip)
+        self.unrelated(S2, 2000)
+        SF.add_answer(self.conf, S2, [(H.head(JOB, "0" * 8) + " — 다른 판", "수정 필요")], when=self.stamp(2100), project="other")
+        got, box = self.scoped(real, hs)
+        self.assertEqual((got.verdict, box.notes()), (H.UNCHECKED, []))   # 알림이 아니다
+        self.assertIn("bbbbbbbb", got.why)
+        self.assertIn("둘 이상", got.why)
+
+    def test_missing_records_are_one_note_per_output(self):
+        spec, plan = self.approve(self.tip), self.approve(self.tip, H.KIND_PLAN, 1)
+        box = H.Sessions(lambda: [H.Holder(S2, None), H.Holder(S3, self.at(-60)), H.Holder(S, self.at(1800))])
+        for raw in (spec, plan, spec):                                     # 같은 줄 · 같은 세션은 한 번만
+            got = H.match(H.Scope(self.git, TEAM, JOB, self.tip, (spec, plan), True, box), raw)
+            self.assertEqual(got.verdict, H.PASS, raw)
+        self.assertEqual(box.notes(), [MISSING_HEAD + "세션 2개 · 닿는 승인 줄 2개 — 그 줄을 다시 승인받으면 그친다"
+                                       "(bbbbbbbb · cccccccc / %s, %s)" % (self.shown(spec), self.shown(plan))])
+        self.assertEqual(self.shown(plan), "계획 검토 E1@%s" % self.c2[:8])
+
+    def test_note_counts_sessions_and_lines_apart(self):   # n = 기록이 없는 세션 수 · m = 닿는 승인 줄 수
+        spec, plan = self.approve(self.tip), self.approve(self.tip, H.KIND_PLAN, 1)
+        box = H.Sessions(lambda: [H.Holder(S2, None), H.Holder(S, self.at(1800))])
+        for raw in (spec, plan):
+            self.assertEqual(H.match(H.Scope(self.git, TEAM, JOB, self.tip, (spec, plan), True, box), raw).verdict, H.PASS)
+        self.assertEqual(box.notes(), [MISSING_HEAD + "세션 1개 · 닿는 승인 줄 2개 — 그 줄을 다시 승인받으면 그친다"
+                                       "(bbbbbbbb / %s, %s)" % (self.shown(spec), self.shown(plan))])
+        got, box = self.scoped(spec, [H.Holder(S2, None), H.Holder(S3, None), H.Holder(S, self.at(1800))])
+        self.assertEqual((got.verdict, box.notes()), (H.PASS, [MISSING_HEAD + "세션 2개 · 닿는 승인 줄 1개 — 그 줄을 다시 승인받으면 그친다"
+                                                               "(bbbbbbbb · cccccccc / %s)" % self.shown(spec)]))
+
+    def test_ended_session_with_a_record_is_still_read(self):   # 끝난 세션 규칙은 알림에만 — 기록이 있으면 모두 읽는다
+        real = self.approve(self.tip)
+        self.back(S2, real, 600)                                           # 표지를 넘긴 뒤에도 살아 있던 S2 가 물렸다
+        got, box = self.scoped(real, [H.Holder(S2, self.at(-7200)), H.Holder(S, self.at(-3600))])
+        self.assertEqual((got.verdict, H.LATER_ANSWER in got.why, box.notes()), (H.MISMATCH, True, []))
+
+    def test_time_reference_is_the_line_answer_not_the_last_in_its_file(self):
+        real = self.approve(self.tip)
+        self.unrelated(S, 3600)                                            # 승인 뒤에도 줄의 세션이 다른 질문을 이어 띄웠다
+        self.back(S2, real, 600)                                           # 그 사이 S2 의 「수정 필요」
+        got, box = self.scoped(real, [H.Holder(S, self.at(-3600)), H.Holder(S2, self.at(300))])
+        self.assertEqual((got.verdict, H.LATER_ANSWER in got.why), (H.MISMATCH, True))
+
+    def test_every_later_answer_of_another_session_counts(self):
+        real = self.approve(self.tip)
+        self.back(S2, real, 600, "승인 — 계획 담당자에게 (권장)")          # 같은 라벨로 한 번 답한 뒤
+        self.back(S2, real, 1200)                                          # 같은 세션에서 「수정 필요」
+        got, box = self.scoped(real, [H.Holder(S, self.at(-3600)), H.Holder(S2, self.at(300))])
+        self.assertEqual((got.verdict, H.LATER_ANSWER in got.why), (H.MISMATCH, True))
+
+    def test_ended_sessions_leave_the_note(self):
+        real = self.approve(self.tip)                                      # 줄의 답 = at(0)
+        notes = lambda hs: self.scoped(real, hs)[1].notes()
+        self.assertEqual(notes([H.Holder(S2, self.at(-7200)), H.Holder(S, self.at(-60))]), [])   # 넘긴 때 + 60 = 줄의 답
+        near = notes([H.Holder(S2, self.at(-7200)), H.Holder(S, self.at(-30))])                  # 분 단위 경계 — 센다
+        self.assertEqual(near, [MISSING_HEAD + "세션 1개 · 닿는 승인 줄 1개 — 그 줄을 다시 승인받으면 그친다"
+                                "(bbbbbbbb / %s)" % self.shown(real)])
+        self.assertEqual(notes([H.Holder(S2, None), H.Holder(S, self.at(-3600))]), near)           # 잡은 때가 「-」
+        self.assertEqual(notes([H.Holder(S2, self.at(-7200)), H.Holder(S, None)]), near)           # 넘긴 때를 모른다
+        self.assertEqual(notes([H.Holder(S, self.at(-7200)), H.Holder(S2, self.at(-3600))]), near)  # 넘기지 않았다
+        self.assertEqual(notes([H.Holder(S2, self.at(-7200)), H.Holder(S, self.at(-3600)), H.Holder(S2, self.at(-1800))]),
+                         near)                                                                      # 다시 잡았다
+
+    def test_line_session_missing_is_unchecked_as_before(self):   # 0d02e2a7#r3.2 — 알림 길이 아니다
+        real = self.approve(self.tip).replace(S + ":", S3 + ":")
+        got, box = self.scoped(real, [H.Holder(S2, self.at(-3600)), H.Holder(S3, self.at(-1800))])
+        self.assertEqual((got.verdict, box.notes()), (H.UNCHECKED, []))
+        self.assertIn("세션 기록 파일을 찾지 못했다", got.why)
+
+    def test_unknown_time_in_another_session_is_unchecked(self):
+        real = self.approve(self.tip)
+        self.back(S2, real, 3600, drop=("timestamp",))
+        got, box = self.scoped(real, [H.Holder(S, self.at(-3600)), H.Holder(S2, self.at(1800))])
+        self.assertEqual((got.verdict, box.notes()), (H.UNCHECKED, []))
+        self.assertIn("timestamp", got.why)
+
+    def test_other_answers_go_in_time_order(self):   # 파일 사이의 앞뒤는 답의 시각 · 시각을 읽지 못한 답은 맨 뒤
+        real = self.approve(self.tip)
+        hs = [H.Holder(S, self.at(-3600)), H.Holder(S2, self.at(1800)), H.Holder(S3, self.at(2400))]
+        self.back(S2, real, 7200, who="unknown")                           # 이력에서 앞 세션 · 시각이 뒤인 모르는 답
+        self.back(S3, real, 3600)                                          # 이력에서 뒤 세션 · 시각이 앞인 「수정 필요」
+        got, box = self.scoped(real, hs)
+        self.assertEqual((got.verdict, H.LATER_ANSWER in got.why, box.notes()), (H.MISMATCH, True, []))
+        self.fresh_conf()
+        real = self.approve(self.tip)
+        self.back(S2, real, 3600, drop=("timestamp",))                     # 시각을 읽지 못한 답은 「수정 필요」 뒤로
+        self.back(S3, real, 7200)
+        self.assertEqual(self.scoped(real, hs)[0].verdict, H.MISMATCH)
+
+    def test_copied_entries_count_once(self):
+        real = self.approve(self.tip)
+        line = H.parse(real)
+        hs = [H.Holder(S, self.at(-3600)), H.Holder(S2, self.at(1800))]
+        SF.add_answer(self.conf, S2, [(H.head(JOB, line.rev) + " — 자리표시 질문", "승인 — 계획 담당자에게 (권장)")],
+                      entry=line.entry, when="2026-11-18T12:00:00.000Z")   # 이어받은 S2 가 근거 항목을 복사했다
+        got, box = self.scoped(real, hs)
+        self.assertEqual((got.verdict, box.notes()), (H.PASS, []))         # 쌍둥이로 세지 않는다
+        later = self.back(S, real, 3600)
+        self.back(S2, real, 3600, entry=later)                             # 근거 뒤의 「수정 필요」 를 S2 도 복사했다
+        got, _box = self.scoped(real, hs)
+        self.assertEqual((got.verdict, got.why.count(H.LATER_ANSWER)), (H.MISMATCH, 1))
+        self.fresh_conf()                                                  # 근거 앞(같은 초)의 「수정 필요」 를 S2 가 복사했다
+        before = self.back(S, real, 0)
+        real = self.approve(self.tip)
+        self.back(S2, real, 0, entry=before)
+        self.assertEqual(self.v(real), H.PASS)
+        got, box = self.scoped(real, hs)
+        self.assertEqual((got.verdict, box.notes()), (H.PASS, []))         # 줄의 기록에서 앞이던 답은 복사본도 앞이다
+
+    def test_line_session_not_in_history(self):
+        real = self.approve(self.tip)
+        note = UNLISTED_HEAD + self.shown(real) + ")"
+        got, box = self.scoped(real, [])                                   # 이력이 비었다 — 줄의 세션만 본다
+        self.assertEqual((got.verdict, box.notes()), (H.PASS, [note]))
+        got, box = self.scoped(real, [H.Holder(S, self.at(-3600))])        # 양성 대조 — 줄의 세션이 이력에 있다
+        self.assertEqual((got.verdict, box.notes()), (H.PASS, []))
+        self.back(S2, real, 3600)
+        got, box = self.scoped(real, [H.Holder(S2, self.at(1800))])
+        self.assertEqual((got.verdict, H.LATER_ANSWER in got.why, box.notes()), (H.MISMATCH, True, [note]))
+
+        def broken():
+            raise H.HistoryUnreadable("자리표시 사유")
+        box = H.Sessions(broken)
+        got = H.match(H.Scope(self.git, TEAM, JOB, self.tip, (real,), True, box), real)
+        self.assertEqual((got.verdict, got.why), (H.UNCHECKED, "표지 세션 이력을 읽지 못했다 — 자리표시 사유"))
+        self.assertEqual(box.notes(), [])
+
+    def test_history_loads_once(self):   # 처음 판정이 부를 때 한 번만 읽는다
+        calls = []
+        box = H.Sessions(lambda: calls.append(1) or [H.Holder(S, self.at(-3600))])
+        real = self.approve(self.tip)
+        for _ in range(3):
+            self.assertEqual(H.match(H.Scope(self.git, TEAM, JOB, self.tip, (real,), True, box), real).verdict, H.PASS)
+        self.assertEqual(calls, [1])
+
+    def test_without_sessions_nothing_changes(self):   # 부르는 자리의 락은 Task 7
+        real = self.approve(self.tip)
+        self.back(S2, real, 3600)
+        self.assertEqual(self.v(real), H.PASS)
+        self.assertIsNone(self.scope(self.tip).sessions)
 
 
 class Gates(SeededRepo):
@@ -610,6 +931,37 @@ class Gates(SeededRepo):
             self.assertEqual(self.miss(["- 흐름 승인 · 2026-11-18 · 「설계 없이 진행」"], "implement", None, plain=True, gate_on=False), [])
             self.assertTrue(H.retry_open(self.scope(self.tip, ("- 걸음 건너뜀 · 2026-11-18 · 「다시 시도한다」 · 다시 시도 plan 1 시도 3",), False), 1, 3, True))
             self.assertEqual(len(self.miss(lines, "implement", 1, gate_on=True)), 2)   # 양성 대조 — 켜면 같은 줄이 지나지 못한다
+
+
+class ScopeSites(unittest.TestCase):   # 설계 §2.2 · AC14 — 대조 판정이 도는 자리마다 표지 세션 이력을 싣는다
+    SITES = {"conductor_ledger.py": 3, "team_status.py": 1}   # 자리마다의 `Scope(` 호출 수 — 더하거나 옮기면 이 원장도 고친다
+
+    @staticmethod
+    def bare(src: str) -> list:
+        """`<무엇>.Scope(` 호출 가운데 위치 인자가 7개가 아니고 `sessions=` 키워드도 없는 것의 줄 번호."""
+        return [n.lineno for n in ast.walk(ast.parse(src))
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "Scope"
+                and len(n.args) != 7 and not any(k.arg == "sessions" for k in n.keywords)]
+
+    @staticmethod
+    def calls(src: str) -> int:
+        return sum(1 for n in ast.walk(ast.parse(src))
+                   if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "Scope")
+
+    def test_every_production_scope_carries_sessions(self):   # 한 자리만 옛 판정(줄의 세션만)으로 남지 않게
+        self.assertEqual(self.bare("HL.Scope(a, b, c, d, e, f)\n"), [1])   # 양성 대조 — 이력 없는 꼴은 걸린다
+        self.assertEqual(self.bare("x = 1\nhuman_lines.Scope(a, b, c, d, e, f, sessions=None if 0 else s)\n"), [])
+        self.assertEqual(self.bare("HL.Scope(a, b, c, d, e, f, g)\nHL.Scope(a, b, c, d, sessions=s)\n"), [])
+        found, bad = {}, {}
+        for path in sorted(SCRIPTS.glob("*.py")):
+            src = path.read_text(encoding="utf-8")
+            n = self.calls(src)
+            if n:
+                found[path.name] = n
+            if self.bare(src):
+                bad[path.name] = self.bare(src)
+        self.assertEqual(found, self.SITES)
+        self.assertEqual(bad, {})
 
 
 if __name__ == "__main__":
