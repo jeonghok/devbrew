@@ -43,7 +43,7 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git,
 |---|---|
 | rc 0 (`[devbrew-deps] ok …`) | 아래 superpowers 확인을 한 뒤 2 로 간다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다. 지휘하지 않는다 |
-| 그 밖 | `[spec-distill] epic-conductor 의존 확인 실패 — 필요한 프로그램의 판을 확인하지 못했다(rc <값>). 지휘하지 않는다.` 와 펜스 출력을 내고 멈춘다 |
+| 그 밖 | `[spec-distill] epic-conductor 의존 확인 실패 — 필요한 프로그램을 확인하지 못했다(rc <값>). 지휘하지 않는다.` 와 펜스 출력을 내고 멈춘다 |
 
 superpowers 확인 — skill 목록에 `superpowers:` 로 시작하는 skill 이 하나도 없으면 `[spec-distill] epic-conductor 멈춤 — superpowers 가 필요하다 — Claude Code 의 /plugin 에서 superpowers 를 설치한 뒤 다시 부른다` 를 내고 멈춘다. 지휘하지 않는다.
 
