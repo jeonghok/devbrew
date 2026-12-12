@@ -279,6 +279,10 @@ next_phase: superpowers:writing-plans
 | docreview agent 셋의 「내부 번호 없이 쉬운 말로 쓴다」 줄과 그 테스트 | 리뷰어 역할 파일이라 따로 갈라 승인받는다(묶음 S29) | E10 |
 | E4 계획에서 규칙 파일을 가리키는 여섯 자리 고치기(상류 · 하류 연계의 E4 행) | 이 에픽이 머지되면 그 파일이 없다 | E4 |
 | `shared/docreview/references/reviewing-document.md` 의 「줄일 때의 규칙 넷」 앞머리 인용(「스크립트·subagent 가 낸 원문은 고치지 않는다」)과 `plugins/spec-distill/tests/test_ask_material_wiring.sh` 의 그 단언 | E4 계획에 걷는 항목이 이미 있다(사용자 2026-12-12 — §3). E4 계획을 고칠 때 그 항목은 빼지 않는다 | E4 |
+| `conductor-dispatch.md` · `conducting-manual.md` 의 「내부 기호는 괄호에만」 과 `epic-conductor/SKILL.md` `## 보이기` 의 「배경을 먼저 쉬운 말로 쓴 뒤」 | 지운 낱말 규칙을 풀어 쓴 문장이 규칙을 가리키지 않고 따로 서 있다 — 지휘 문서의 화면 글 지시다. 있는 E8 행에 이름을 더해도 된다 | E8 |
+| `tools/plain-language/token_boundary.py` 의 `--base` 도움말 「블록을 넣기 전 커밋」 과 머리 주석의 「넣기 전 · 넣은 뒤」 | 설계 §4 가 두 줄과 한 구절만 고치게 했다. 이 도구를 남길지는 E7 이 정한다 | E7 |
+| E4 계획에서 파일 이름 없이 「공통 지침」 이라고만 부르며 그 규칙에 기대는 자리(설계 `### Deferred to plan` 의 59f64459#r2.1 · 89c6be4b#r3.1) | 있는 E4 행은 파일 이름이 적힌 여섯 자리만 센다 | E4 |
+| `test_plain_gate_templates.sh` 의 남은 양성 확인 라벨 「AC7(양성)」 과 `test_skill_reference_pointers.sh` 의 지나는 파일이 없는 갈래 | 설계 §5 의 승인 표 밖이라 이번에 지우지 않았다. 올릴지와 받는 곳은 지휘자가 정한다(E7 또는 E10) | E7 |
 
 ## 번호 대조
 
