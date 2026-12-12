@@ -209,6 +209,11 @@ class LookoutGithub(unittest.TestCase):
         self.answer("", rc=1)
         with self.assertRaises(gh_repo.GhStop):
             self.read()
+        # 종료 코드만으로도 멈춘다 — gh 는 GraphQL 오류에서 rc 1 과 함께 응답 몸을 stdout 에 낼 수 있다
+        self.answer(response(), rc=1)
+        with self.assertRaises(gh_repo.GhStop) as cm:
+            self.read()
+        self.assertIn("rc 1", str(cm.exception))
         self.answer({"errors": [{"message": "Something went wrong"}]})
         with self.assertRaises(gh_repo.GhStop) as cm:
             self.read()
