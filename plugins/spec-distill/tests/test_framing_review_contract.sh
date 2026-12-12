@@ -153,7 +153,6 @@ SKT="$(cat "$SK")"
 for old in "덩어리마다 질문 하나" "추천을 달지 않는다 — 어느 덩어리가" "줄이면 공시가 아니다"; do
   assert_not_contains "$SKT" "$old" "AC9: 옛 규칙 문장이 SKILL 본문 어디에도 없다 — ${old}"
 done
-assert_not_contains "$DISC" "따로 정한 자리" "AC9: 옛 규칙 문장이 없다 — 따로 정한 자리"
 assert_contains "$DB" 'rm -f "$STATE_DIR/hunk-reasons.txt"' "AC9: 미리 보기 펜스가 지난 이유 파일을 지운다(실행 줄)"
 assert_contains "$DB" 'seed_edit_screen.py" preview "$SEED_BASE" "$SEED_ABS"' "AC9: 미리 보기 펜스가 덩어리와 판본을 낸다(실행 줄)"
 assert_contains "$DB" 'seed_edit_screen.py" screen --hunks "$STATE_DIR/hunks.json" --reasons "$STATE_DIR/hunk-reasons.txt" --state-dir "$STATE_DIR")' "AC9: 공시 펜스가 화면을 조립한다(실행 줄 — 확정 직전 표시 없이)"

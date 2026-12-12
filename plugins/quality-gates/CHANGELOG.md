@@ -3,6 +3,13 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.7.0] — 2026-12-12
+
+### Removed
+- 진입 skill 이 「사람에게 쓰는 글」 공통 지침을 더는 싣지 않는다 — 사전 검사 줄의 출력은 감시줄 한 줄과 켜진 끄기 변수 줄뿐이다. 모델이 사용자에게 말하는 방식은 Claude Code 기본 지침에 맡긴다. `references/plain-language.md` 링크를 지웠다.
+- 지침을 읽지 못했을 때 내던 `[devbrew-guideline]` 알림 줄이 없어졌다.
+- 그 지침을 가리키던 구절을 걷었다 — quality-pipeline 의 이해글 문단, `references/e2e.md`.
+
 ## [19.6.1] — 2026-12-12
 
 ### Changed

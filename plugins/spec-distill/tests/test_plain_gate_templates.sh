@@ -51,30 +51,18 @@ done
 assert_file_grep "$PG" '남은 항목도 없으면 「이상 없음」' "Q1: 정본이 「이상 없음」을 남은 항목도 없을 때로 한정한다"
 assert_file_grep "$PG" '「경고 없음」' "Q1: 정본이 「경고 없음」을 말한다"
 
-# ⑥ 다음 세션 줄이 규칙 유지 문장을 싣는다 — 표지 블록의 한 줄에서 재고, 그 구절은 파일에 한 곳뿐이다.
+# ⑥ 다음 세션 줄 — 표지 블록의 한 줄에서 잰다.
 nsl() { awk -v m='**다음 세션 줄 — ①/② 공통**' '$0==m{f=1;next} f&&NF{print;exit}' "$1"; }
-# brainstorming 으로 넘기는 줄(finishing.md)은 지시 파일을 가리키고, 낱말 규칙 문장은 그 파일의 두 절에 한 줄씩 산다(F4 AC1 · AC2).
-BHF="$(dirname "$PG")/brief-handoff.md"
-phrase='사람에게 쓰는 글의 낱말 규칙'
+# brainstorming 으로 넘기는 줄(finishing.md)은 지시 파일을 가리킨다(F4 AC1).
 l="$(nsl "$FIN")"
 [ -n "$l" ] && ok "AC7(양성): finishing.md 의 다음 세션 줄을 읽었다" || no "AC7(양성): finishing.md 에 다음 세션 줄 표지 블록이 없다 — 아래 단언이 공허하다"
 assert_contains "$l" 'brief-handoff.md 의 ## brainstorming 지시 절' "F4 AC1: finishing.md 의 다음 세션 줄이 지시 파일의 절을 가리킨다"
-assert_eq "$(grep -c "${phrase}(번호·해시는" "$FIN" || true)" "0" "F4 AC1: finishing.md 는 낱말 규칙 문장을 글자로 싣지 않는다(양성 짝: 아래 지시 파일 단언)"
-assert_eq "$(grep -c "^- ${phrase}(번호·해시는" "$BHF" || true)" "2" "F4 AC2: 지시 파일에서 그 구절이 든 줄은 정확히 2개다(두 절에 하나씩)"
-for sec in 'brainstorming 지시' '공통 지시'; do
-  n="$(awk -v h="## ${sec}" '$0==h{f=1;next} f&&/^## /{exit} f' "$BHF" | grep -c "^- ${phrase}(번호·해시는" || true)"
-  assert_eq "$n" "1" "F4 AC2: 지시 파일의 「${sec}」 절이 규칙 유지 문장을 한 줄 싣는다"
-done
-f="$RS"; rphrase='사람에게 쓰는 글 규칙'
+f="$RS"
 l="$(nsl "$f")"; who="${f#"$REPO_ROOT"/}"
 [ -n "$l" ] && ok "AC7(양성): ${who} 의 다음 세션 줄을 읽었다" || no "AC7(양성): ${who} 에 다음 세션 줄 표지 블록이 없다 — 아래 단언이 공허하다"
-assert_eq "$(printf '%s' "$l" | grep -oF "$rphrase" | wc -l | tr -d ' ')" "1" "AC7: ${who} 의 다음 세션 줄이 규칙 유지 문장을 싣는다"
-assert_eq "$(grep -E '^> `' "$f" | grep -c "${rphrase}(번호·해시는" || true)" "1" "AC7: ${who} 에서 그 구절은 인용 줄(다음 세션 줄) 한 곳뿐이다"
-assert_eq "$(grep -c "${rphrase}(번호·해시는" "$f" || true)" "1" "AC7: ${who} 에서 그 구절이 든 줄은 정확히 1개다"
 OTHER="$(awk -v m='**다른 다음 단계의 줄 — 둘째 질문에서 제안을 골랐을 때.**' 'index($0,m)==1{print}' "$FIN")"
 [ -n "$OTHER" ] && ok "AC7(양성): finishing.md 의 「다른 다음 단계의 줄」 문단을 읽었다" || no "AC7(양성): 「다른 다음 단계의 줄」 문단 부재"
 assert_contains "$OTHER" 'brief-handoff.md 의 ## 공통 지시 절' "F4 AC3: 「다른 다음 단계의 줄」 문단이 공통 지시 절을 가리킨다"
-assert_not_contains "$(nsl "$FIN")" '첫 줄에 상태, 끝에 할 일 하나' "지휘자 수리 2: brainstorming 으로 넘기는 줄은 메시지 순서 규칙을 싣지 않는다(양성 짝: 지시 파일 단언)"
 # 꺾쇠 자리표는 줄 앞 `@<…>` 토큰에만 있다 — 목록 원소가 늘어도 통과한다(설계 G3).
 RSC="$(nsl "$RS" | sed -e 's/^> `//' -e 's/`$//')"
 assert_eq "$(LINE="$RSC" python3 -c '
@@ -91,7 +79,6 @@ assert_eq "$(printf '%s' "$FR_FLAT" | grep -oE '게이트 질문 텍스트|게�
 assert_file_grep "$FR" '그 라운드 게이트 앞 글에 글자 그대로 싣고' "Q3 양의 짝: 채널을 새 이름(게이트 앞 글)으로 부른다"  # Ruling: 옛 문장 그대로 — 「글자 그대로 싣고」 을 다른 테스트가 물지 않는다
 
 # ⑧ 질문에 그대로 남는 예외가 명시돼 있다(Q4).
-assert_file_absent "$FR" '규칙 블록의 「따로 정한 자리」' "Q4: 저자 편집 덩어리를 질문에 그대로 싣는 예외가 없다"
 assert_file_grep "$FR" '공시 펜스가 낸 화면 글은 게이트 앞 글에 그대로 한 번 싣는다' "Q4 양의 짝: 저자 편집 화면은 게이트 앞 글에 싣고 질문 본문에는 결정 한 줄만 둔다"  # Ruling: 옛 문장 그대로 — 「공시 펜스가 낸 … 그대로 한 번 싣는다」 을 다른 테스트가 물지 않는다
 
 # ⑨ 게이트 질문의 경고 줄은 엔진의 상태 줄을 잇는다 — 렌더 첫 줄은 같은 사실의 원문들을 한 줄로 합쳐 사실을 세므로
