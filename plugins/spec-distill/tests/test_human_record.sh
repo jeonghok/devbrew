@@ -316,10 +316,15 @@ assert_contains "$(out)" "확인 못 함" "AC6: 표지 없음 — 확인 못 함
 assert_contains "$(out)" "지휘 표지가 없다(먼저 claim)" "AC6: 표지 없음 — 사유는 표지가 없다는 것"
 claim || no "표지를 다시 쥐지 못했다"
 mkdir -p "$T/none"
-assert_eq "$(export CLAUDE_CONFIG_DIR="$T/none"; led record --human "계획 검토" --roadmap "$RM" --job E1 --plan 1)" "3" "AC6: 세션 기록 파일을 찾지 못하면 3"
+assert_eq "$(export CLAUDE_CONFIG_DIR="$T/none"; led record --human "계획 검토" --roadmap "$RM" --job E1 --plan 1)" "3" "AC6: 세션 기록 폴더가 없다 — 3"
 assert_contains "$(out)" "확인 못 함" "AC6: 기록 없음 — 확인 못 함"
 assert_contains "$(out)" "human_gate: 끔" "AC6: 기록 없음 — 끄는 길"
 case "$(out)" in "[spec-distill] 확인 못 함 — "*"human_gate: 끔 으로 연다") ok "AC6: 기록 없음 — 글이 확인 못 함으로 시작해 끄는 길로 끝난다(K22)" ;; *) no "AC6: 기록 없음 — 글의 처음과 끝이 어긋난다 — $(out)" ;; esac
+assert_contains "$(out)" "세션 기록 폴더가 없다" "a12.7a: 폴더가 없으면 사유가 폴더가 없다는 것"
+mkdir -p "$T/emptyproj/projects/fixture"
+assert_eq "$(export CLAUDE_CONFIG_DIR="$T/emptyproj"; led record --human "계획 검토" --roadmap "$RM" --job E1 --plan 1)" "3" "a12.7a: 폴더는 있고 세션 기록 파일이 없으면 3"
+assert_contains "$(out)" "세션 기록 파일을 찾지 못했다" "a12.7a: 폴더는 있고 파일이 없다 — 사유가 파일을 찾지 못했다는 것"
+assert_contains "$(out)" "확인 못 함" "a12.7a: 파일 없음 — 확인 못 함"
 
 # 34 — human_gate: 끔 이면 글로 적는다(AC20). 되돌리면 다시 막는다(양성 대조)
 g add -- "$E1/INTENT.md" && g commit -qm "결정 줄"
@@ -372,6 +377,27 @@ case "$(stale_why)" in "    사유: feature/tm-e1b 끝에서: "*) ok "K12: 사�
 g revert --no-edit HEAD > /dev/null && push_br feature/tm-e1b
 hdesign "본문 하나" "미룬 것 둘" && g commit -qm "E1 설계 미룸 고침(둘째 브랜치)" && push_br feature/tm-e1b
 assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "K12: 둘째 브랜치 끝에서 미룸 절만 고치면 human-check 0"
+# a12.5a — 두 브랜치 끝 모두 설계 본문을 고쳐 낡았다 → 사유 앞에 블록 `브랜치:` 의 첫 브랜치 끝(차례를 뒤집으면 둘째가 앞선다)
+g checkout -q feature/tm-e1 && hdesign "본문 첫째 고침" "미룬 것 하나" && g commit -qm "E1 설계 본문 고침(첫째 브랜치)" && push_br feature/tm-e1
+g checkout -q feature/tm-e1b && hdesign "본문 둘째 고침" "미룬 것 둘" && g commit -qm "E1 설계 본문 고침(둘째 브랜치)" && push_br feature/tm-e1b
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "1" "a12.5a: 두 브랜치 끝 모두 낡으면 human-check 1"
+assert_contains "$(out)" "낡음 — - spec 승인" "a12.5a: 낡음"
+case "$(stale_why)" in "    사유: feature/tm-e1 끝에서: "*) ok "a12.5a: 사유가 첫 브랜치 끝(feature/tm-e1)을 앞에 단다" ;; *) no "a12.5a: 사유가 첫 브랜치 끝을 앞에 달지 않았다 — $(stale_why)" ;; esac
+case "$(stale_why)" in *"feature/tm-e1b 끝에서"*) no "a12.5a: 둘째 브랜치 끝은 사유에 오르지 않는다 — $(stale_why)" ;; *) ok "a12.5a: 둘째 브랜치 끝은 사유에 오르지 않는다" ;; esac
+use_repo "$T0"
+
+# a12.5b — 과제 브랜치가 모두 머지된 뒤 → 기본 브랜치에서 판정해 지난다(사유 앞에 브랜치 이름이 없다). 새 레포에서
+repo_copy "$T0/m" new && ok "m: 새 팀 레포를 세웠다" || { no "m: 새 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; use_repo "$T0"; finish; exit 1; }
+g checkout -q -b feature/tm-e1 main
+hdesign "본문 하나" "미룬 것 하나" && g commit -qm "E1 설계" && push_br feature/tm-e1
+approved "spec 승인" E1 && push_br feature/tm-e1 || no "a12.5b: 준비 — spec 승인 줄을 적지 못했다"
+g checkout -q -b feature/tm-e1b feature/tm-e1 && hdesign "본문 고침" "미룬 것 하나" && g commit -qm "E1 설계 본문 고침(둘째 브랜치)" && push_br feature/tm-e1b
+g checkout -q main && g merge -q --no-ff --no-edit feature/tm-e1 && g merge -q --no-ff --no-edit feature/tm-e1b && push_main || no "a12.5b: 준비 — 두 브랜치를 머지하지 못했다"
+# 머지된 끝(둘째 브랜치)과 머지 커밋은 낡았고 기본 브랜치의 끝만 본문을 되돌려 지난다 — 판정이 다른 끝을 쓰면 붉다
+hdesign "본문 하나" "미룬 것 하나" && g commit -qm "머지 뒤 기본 브랜치에서 본문을 되돌림" && push_main
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "a12.5b: 과제 브랜치가 모두 머지됐으면 기본 브랜치에서 판정해 0"
+assert_contains "$(out)" "지남 — - spec 승인" "a12.5b: 지남"
+case "$(out)" in *"끝에서:"*) no "a12.5b: 머지된 뒤에는 사유 앞에 브랜치 끝 이름이 없다 — $(out)" ;; *) ok "a12.5b: 사유 앞에 브랜치 이름이 없다" ;; esac
 use_repo "$T0"
 
 # d1 · d2 — 새 레포에서(14b 의 「수정 필요」 답이 이 레포의 E1 머리에 닿지 않게). 지역 날짜 · 갈라진 형제 브랜치(K9 · K12 미룸)
@@ -389,6 +415,61 @@ g checkout -q -b feature/tm-e1b feature/tm-e1 && put "$E1/side.md" "둘째 브�
 g commit --amend -qm "갈라짐" && g checkout -q feature/tm-e1
 assert_eq "$(export TZ=Asia/Seoul; rec)" "0" "K12: 형제 브랜치가 갈라져 있어도 첫째 브랜치의 record --human 은 0"
 assert_contains "$(out)" "알림: feature/tm-e1b 의 줄을 읽지 않았다" "K12: 갈라진 형제 브랜치의 줄을 읽지 않았다고 알린다"
+use_repo "$T0"
+
+# s1–s5 — 다른 표지 세션이 뒤에 고른 「수정 필요」(AC14 · 설계 §2.2) · 기록 없는 세션의 알림 · 꺼진 대조(Review Focus 5). 새 레포에서
+repo_copy "$T0/s" new && ok "s: 새 팀 레포를 세웠다" || { no "s: 새 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; use_repo "$T0"; finish; exit 1; }
+g checkout -q -b feature/tm-e1 main
+put "$E1/design.md" "$(printf '# 설계\n\n본문 하나\n\n## 지휘 기록\n')" && g commit -qm "E1 설계" && push_br feature/tm-e1
+SH="E1 @$(short "$(g rev-parse HEAD)")"
+answer "$SH — 질문" "$PASSL" --when 2026-11-20T12:00:00.000Z; US="$(cat "$T/entry.txt")"
+take_back "$SH" || no "s: 준비 — SID3 의 「수정 필요」"
+# s1 — 줄을 쓸 때
+S1="$(snap)"
+assert_eq "$(rec)" "1" "AC14 · 줄을 쓸 때: 다른 표지 세션의 뒤 「수정 필요」 로 쓰지 않는다"
+assert_contains "$(cat "$T/led.txt")" "그 머리로 더 뒤에 고른 답이 있다" "AC14 · 줄을 쓸 때: 사유"
+assert_eq "$(snap)" "$S1" "AC14 · 줄을 쓸 때: INTENT.md 그대로"
+# s2 — 같은 준비에서 줄을 먼저 적어 둔 경우(줄은 쓸 때의 꼴 그대로 손으로 적는다)
+SLINE="- spec 승인 · 2026-11-20 · 「${PASSL}」 · design.md@${SH#E1 @} · 근거 ${SID}:${US}#1"
+decide E1 "$SLINE" && g add -- "$E1/INTENT.md" && g commit -qm "spec 승인 줄" && push_br feature/tm-e1
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "1" "AC14 · human-check: 어긋남"
+assert_contains "$(cat "$T/led.txt")" "어긋남 — - spec 승인" "AC14 · human-check: 그 줄"
+assert_contains "$(cat "$T/led.txt")" "그 머리로 더 뒤에 고른 답이 있다" "AC14 · human-check: 사유"
+# s3 — 기록이 없는 세션: SID3 의 기록 파일을 치운다(양성 대조도 — 그 밖에는 지나는 줄이다)
+REC3="$CLAUDE_CONFIG_DIR/projects/fixture/${SID3}.jsonl"
+mv "$REC3" "$T/sid3.away"
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "AC14 · human-check: 기록 없는 세션은 멈추지 않는다"
+assert_contains "$(cat "$T/led.txt")" "알림: 이 세션의 기록이 없어 보지 못했다 — 세션 1개" "AC14 · human-check: 알림 한 줄"
+assert_eq "$(grep -c '^알림: 이 세션의 기록이 없어' "$T/led.txt")" "1" "AC14 · human-check: 기록 없음 알림은 출력에 한 줄"
+assert_eq "$(rec)" "0" "AC14 · 줄을 쓸 때: 기록 없는 세션은 멈추지 않는다(이미 있는 줄)"
+assert_contains "$(cat "$T/led.txt")" "[spec-distill] 알림: 이 세션의 기록이 없어 보지 못했다 — 세션 1개" "AC14 · 줄을 쓸 때: 기록 없음 알림"
+# s3b — 이력 알림의 자리: 지금의 알림 줄들 바로 뒤 · 첫 판정 줄 앞(둘째 브랜치를 갈라 앞선 알림 줄 하나를 둔다)
+g checkout -q -b feature/tm-e1b feature/tm-e1 && put "$E1/side.md" "둘째 브랜치 글" && g commit -qm "둘째 브랜치" && push_br feature/tm-e1b
+g commit --amend -qm "갈라짐" && g checkout -q feature/tm-e1
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "AC16 · human-check: 갈라진 둘째 브랜치가 있어도 0"
+case "$(sed -n 1p "$T/led.txt")" in "알림: feature/tm-e1b 의 줄을 읽지 않았다 — 갈라짐"*) ok "AC16 · human-check: 갈라짐 알림이 첫 줄(양성 대조 — 앞선 알림 줄)" ;;
+  *) no "AC16 · human-check: 첫 줄이 갈라짐 알림이 아니다 — $(sed -n 1p "$T/led.txt")" ;; esac
+case "$(sed -n 2p "$T/led.txt")" in "알림: 이 세션의 기록이 없어 보지 못했다 — "*) ok "AC14 · human-check: 이력 알림은 지금의 알림 줄 바로 뒤" ;;
+  *) no "AC14 · human-check: 둘째 줄이 이력 알림이 아니다 — $(sed -n 2p "$T/led.txt")" ;; esac
+case "$(sed -n 3p "$T/led.txt")" in "지남 — "*) ok "AC14 · human-check: 이력 알림 다음이 첫 판정 줄" ;;
+  *) no "AC14 · human-check: 셋째 줄이 첫 판정 줄이 아니다 — $(sed -n 3p "$T/led.txt")" ;; esac
+g branch -q -D feature/tm-e1b && g push -q origin --delete feature/tm-e1b && g fetch -q -p origin || no "s3b: 둘째 브랜치를 걷지 못했다"
+# s3c — 줄을 쓸 때 멈춰도 이력 알림을 먼저 낸다: 기록 없는 SID3 와 뒤에 「수정 필요」 를 고른 SID2 를 함께 둔다
+REC2="$CLAUDE_CONFIG_DIR/projects/fixture/${SID2}.jsonl"
+if [ -e "$REC2" ]; then cp "$REC2" "$T/sid2.bak"; else rm -f "$T/sid2.bak"; fi
+hand_over "$SID2" && python3 "$SFX" answer --config "$CLAUDE_CONFIG_DIR" --session "$SID2" --question "$SH — 또 묻는 질문" \
+  --label "수정 필요" --when 2026-11-20T13:30:00.000Z > /dev/null && hand_over "$SID" || no "s3c: 준비 — SID2 의 「수정 필요」"
+assert_eq "$(rec)" "1" "AC14 · 줄을 쓸 때: 기록 없는 세션이 있어도 다른 세션의 뒤 「수정 필요」 로 멈춘다"
+assert_contains "$(cat "$T/led.txt")" "그 머리로 더 뒤에 고른 답이 있다" "AC14 · 줄을 쓸 때: 멈춘 사유(양성 대조)"
+assert_contains "$(cat "$T/led.txt")" "[spec-distill] 알림: 이 세션의 기록이 없어 보지 못했다 — 세션 1개" "AC14 · 줄을 쓸 때: 멈출 때도 이력 알림을 낸다"
+if [ -e "$T/sid2.bak" ]; then cp "$T/sid2.bak" "$REC2"; else rm -f "$REC2"; fi
+# s4 — 꺼진 대조는 세션 기록 · 이력을 읽지 않는다(Review Focus 5 — 출력은 지금과 같다)
+g checkout -q main && printf '%s\n' '---' 'human_gate: 끔' '---' > "$W/.devbrew.md" && g add -- .devbrew.md && g commit -qm "관문 끔" && push_main && g checkout -q feature/tm-e1
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "Review Focus 5: 꺼진 대조의 human-check 0"
+assert_eq "$(cat "$T/led.txt")" "$(printf '사람 줄 대조가 꺼져 있다\n지남 — %s' "$SLINE")" "Review Focus 5: 꺼진 대조의 출력은 지금과 같다"
+assert_not_contains "$(cat "$T/led.txt")" "표지 세션" "Review Focus 5: 꺼진 대조에 이력 알림이 없다"
+assert_not_contains "$(cat "$T/led.txt")" "기록이 없어" "Review Focus 5: 꺼진 대조에 기록 없음 알림이 없다"
+mv "$T/sid3.away" "$REC3"
 use_repo "$T0"
 
 finish

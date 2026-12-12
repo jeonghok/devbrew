@@ -288,6 +288,64 @@ class RetiredApproval(Repo):
 
 
 class MarkerWrites(Repo):
+    def holders(self):
+        return [(r["세션"], r["잡은 때"]) for r in L.load(self.w, RM)[cs.HOLDERS]]
+
+    def test_claim_and_takeover_note_holders(self):
+        import datetime
+        stamp = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} [+-][0-9]{4}")
+
+        def epoch(when):
+            return datetime.datetime.strptime(when, "%Y-%m-%d %H:%M %z").timestamp()
+
+        before = datetime.datetime.now().timestamp() // 60 * 60
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        self.assertEqual(self.cli("release", "--roadmap", RM, "--session", SID)[0], 0)
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", OTHER)[0], 0)
+        self.assertEqual(self.cli("takeover", "--roadmap", RM, "--session", SID)[0], 0)
+        after = datetime.datetime.now().timestamp()
+        rows = self.holders()
+        self.assertEqual([s for s, _w in rows], [OTHER, SID])
+        for _s, when in rows:
+            self.assertTrue(stamp.fullmatch(when), when)
+            self.assertTrue(before <= epoch(when) <= after, (when, before, after))   # 절대 시각 — 시간대가 틀리면 어긋난다
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID), (0, "held\n"))   # 쥔 채로 — 이력은 그대로
+        self.assertEqual(self.holders(), rows)
+
+    def test_held_claim_leaves_a_recorded_holder_untouched(self):
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        path = L.mpath(self.w, RM)
+        text = path.read_text(encoding="utf-8")
+        old = "2020-01-02 03:04 +0900"                                   # 표지 파일의 바뀐 때와 다른 값
+        row = [r for r in L.load(self.w, RM)[cs.HOLDERS] if r["세션"] == SID][0]["잡은 때"]
+        self.assertNotEqual(row, old)
+        path.write_text(text.replace(row, old), encoding="utf-8")
+        before = path.read_bytes()
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID), (0, "held\n"))
+        self.assertEqual(self.holders(), [(SID, old)])
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_held_claim_adds_a_missing_holder(self):   # 이 고침 전에 표지를 잡은 세션
+        cs.acquire(L.mdir_for_write(self.w, RM), SID)   # 표지 파일만 — 기계 상태에는 이력이 없다
+        os.utime(str(L.mpath(self.w, RM).parent / cs.MARKER), (1_700_000_000, 1_700_000_000))
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID), (0, "held\n"))
+        (who, when), = self.holders()
+        self.assertEqual(who, SID)
+        import datetime
+        self.assertEqual(datetime.datetime.strptime(when, "%Y-%m-%d %H:%M %z").timestamp(), 1_700_000_000 // 60 * 60)
+
+    def test_held_claim_adds_a_holder_to_an_old_machine_state(self):   # 표지 세션 절이 없는 옛 기계 상태 — Review Focus 3
+        cs.acquire(L.mdir_for_write(self.w, RM), SID)
+        data = cs.empty()
+        data["자원"].append({"종류": "worktree", "경로": "/w", "에픽": "A1", "용도": "구현", "만든 때": "2026-10-17"})
+        path = L.mpath(self.w, RM)
+        path.write_text(cs.render_machine(RM, data), encoding="utf-8")
+        self.assertNotIn("## " + cs.HOLDERS, path.read_text(encoding="utf-8"))
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID), (0, "held\n"))
+        after = L.load(self.w, RM)
+        self.assertEqual([r["세션"] for r in after[cs.HOLDERS]], [SID])
+        self.assertEqual(after["자원"], data["자원"])
+
     def test_other_cannot_add(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
         rc, out = self.cli("add", "--roadmap", RM, "--session", OTHER, "--section", "자원",
@@ -2927,6 +2985,41 @@ class TeamRecords(Repo):   # R1 AC16
             rc, out = self.cli(*args)
         self.assertEqual(rc, 0, out)
         self.assertNotEqual(intent.read_bytes(), before)
+
+    def test_record_human_self_check_gets_the_whole_scope(self):   # a12.7b — 쓰기 전 자가 검사가 받는 Scope: 과제 · 끝 · 이미 있는 줄 · 이력 · 쓰려던 줄
+        from unittest import mock
+        intent, args = self._human_state()
+        seen = []
+
+        def spy(scope, raw):
+            seen.append((scope, raw))
+            return L.HL.Verdict(L.HL.PASS, "x", None, "")
+        existing = "- 결정 · 2026-11-19 · 앞에 있던 줄"
+        with mock.patch.object(L.HL, "match", side_effect=spy), \
+                mock.patch.object(L, "_job_lines", return_value=([existing], [])):
+            rc, out = self.cli(*args)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(len(seen), 1, seen)
+        scope, raw = seen[0]
+        self.assertEqual(scope.job, "E1")
+        self.assertEqual(scope.tip, "t" * 40)
+        self.assertEqual(scope.lines, (existing,))
+        self.assertIsNotNone(scope.sessions)
+        self.assertTrue(raw.startswith("- spec 승인 · 2026-11-20 · 「승인 — 계획 담당자에게」"), raw)
+        self.assertIn(raw, intent.read_text(encoding="utf-8"))   # 판정에 건 줄이 곧 쓴 줄이다
+
+    def test_human_commands_refuse_a_roadmap_the_team_layout_rejects(self):   # a12.7c — team 형식 머리말이지만 team_from_roadmap 이 거절하는 자리
+        rd = repo_defaults.resolve(str(self.w))["values"]["roadmaps_dir"]
+        try:
+            TL.team_from_roadmap(rd, RM)
+            self.fail("이 자리는 team_from_roadmap 이 거절해야 한다: %s" % RM)
+        except ValueError as exc:
+            reason = str(exc)
+        (self.w / RM).write_text("---\ntype: roadmap\nsource_brief: b.md\nlayout: team\n---\n\n# tq\n", encoding="utf-8")
+        rc, out = self.cli("ask-head", "--human", "spec 승인", "--roadmap", RM, "--job", "E1")
+        self.assertEqual(rc, 2, out)
+        self.assertIn(reason, out)
+        self.assertNotIn("team 형식 로드맵이 아니다", out)   # 옛 형식 거절과 다른 길이다
 
     def test_plan_and_retry_names_round_trip(self):   # 걸음 건너뜀의 관문 이름 ↔ 묶음 차례
         self.assertEqual(L._retry_of(L.HL.retry_name(2, 3)), (2, 3))

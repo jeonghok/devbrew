@@ -43,6 +43,7 @@ fresh() {
   printf 'diff --git a/src/a.py b/src/a.py\n--- a/src/a.py\n+++ b/src/a.py\n@@ -1 +1 @@\n-x\n+y\ndiff --git a/src/b.py b/src/b.py\n--- a/src/b.py\n+++ b/src/b.py\n@@ -1 +1 @@\n-p\n+q\n' > "$RDIR/review-i1.diff"
   printf '# 설계\n\n입력을 매개변수로 넘긴다.\n' > "$RDIR/intent.md"
   printf 'src/a.py\nsrc/b.py\n' > "$RDIR/review-i1.names"
+  printf '1\t90\tsrc/a.py\n2\t90\tsrc/b.py\n' > "$RDIR/review-i1.batches"
   local out
   out="$(run_fence 'RV="$(mktemp -d "${TMPDIR:-/tmp}/qg-run.XXXXXX")"' rv --sub '<8 hex>' 0a1b2c3d \
     --sub '<P3 에서 찍은 intent: 줄 — 한 줄, 글자 그대로>' 'intent: spec docs/x.md — 설계')"
@@ -56,11 +57,12 @@ run_fence() {
   ( cd "$G" && TMPDIR="$T" CLAUDE_PLUGIN_ROOT="$QGP" bash "$T/$n.sh" ) 2>&1
 }
 slot() {        # <리뷰어> <시도>
-  run_fence 'qg_nonce.py" attach "$RD/review-i1.diff"' slot --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" --sub '<시도 번호>' "$2"
+  run_fence 'gen_files.py" slot --gen-files "$RD/review-i1.gen-files" --diff "$RD/review-i1.diff" --out' slot \
+    --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" --sub '<시도 번호>' "$2"
 }
-split_slot() {  # <리뷰어> <묶음> <시도> <경로 줄들>
-  run_fence "<<'QG_BUNDLE_<8 hex>'" split --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" \
-    --sub '<묶음 번호>' "$2" --sub '<시도 번호>' "$3" --sub '<8 hex>' 1a2b3c4d --sub '<이 묶음의 파일 경로 — 한 줄에 하나>' "$4"
+split_slot() {  # <리뷰어> <묶음> <시도> — 묶음의 경로는 $RDIR/review-i1.batches 에서
+  run_fence 'review_batches.py" paths "$RD/review-i1.batches" "$B" > "$L"' split --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" \
+    --sub '<묶음 번호>' "$2" --sub '<시도 번호>' "$3"
 }
 resp() {        # <리뷰어> <묶음> <시도> <응답 글>
   run_fence '"$RV/resp-${R}-b${B}-t${T}.txt" <<' resp --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" \
@@ -145,14 +147,14 @@ assert_not_contains "$SYNTH_OUT" "verdict: not-certified" "판정이 not-certifi
 
 note "── split_one_bundle_failed"
 fresh split
-split_slot security 1 1 'src/a.py' >/dev/null
-split_slot security 2 1 'src/b.py' >/dev/null
+split_slot security 1 1 >/dev/null
+split_slot security 2 1 >/dev/null
 SUM_1="묶음 1 의 지적"; SUM_2="묶음 2 의 지적"
 F1="$(yaml_finding security-reviewer src/a.py SUGGESTION "$SUM_1")"; F2="$(yaml_finding security-reviewer src/b.py SUGGESTION "$SUM_2")"
 assert_eq "$(resp security 1 1 "$(values security 1 1)
 $F1" | tail -1)" "ok" "묶음 1 은 끝 값이 맞는다"
 assert_eq "$(resp security 2 1 "$F2" | tail -1)" "fail: 끝 값 없음" "묶음 2 시도 1 은 값 없음"
-split_slot security 2 2 'src/b.py' >/dev/null
+split_slot security 2 2 >/dev/null
 assert_eq "$(resp security 2 2 "$F2" | tail -1)" "fail: 끝 값 없음" "묶음 2 시도 2 도 값 없음"
 out="$(checkrev security)"
 assert_contains "$out" "b1: ok" "묶음 1 은 ok"

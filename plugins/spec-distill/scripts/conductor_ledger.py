@@ -801,11 +801,7 @@ HUMAN_BY_ARGS = "사람 줄(%s)은 record --human 으로만 적는다 — 고른
 
 def _gate_on(root) -> bool:
     """레포 설정의 human_gate. 설정을 읽지 못하면 켜진 것으로 본다(J19 와 같다)."""
-    try:
-        resolved = repo_defaults.resolve(str(root))
-    except repo_defaults.SettingsError:
-        return True
-    return bool(resolved["errors"]) or repo_defaults.gate_on(resolved["values"])
+    return repo_defaults.human_gate_on(str(root))
 
 
 def _append_decisions(root, intent: Path, lines: list, human_ok: bool = False) -> tuple:
@@ -921,17 +917,23 @@ def c_roadmaps(root, a) -> int:
     return 0
 
 
-def _check_state(root, a):
-    """표지를 새로 쥐거나 넘겨받은 뒤 기계 상태를 읽어 검사하고 같은 내용을 다시 쓴다 — 깨졌거나 옛 판 줄이면 쓰지 않고 rc 3."""
-    update(root, a.roadmap, a.session, lambda d: None)
+def _note_holder(root, a, when) -> None:
+    update(root, a.roadmap, a.session, lambda d: cs.note_holder(d, a.session, when))
+
+
+def _now_stamp() -> str:
+    return datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %z")
 
 
 def c_claim(root, a) -> int:
     a.session = session_or_fail(a.session)
-    got = cs.acquire(mdir_for_write(root, a.roadmap), a.session)
+    mdir = mdir_for_write(root, a.roadmap)
+    got = cs.acquire(mdir, a.session)
     if got in ("acquired", "held"):
         if got == "acquired":
-            _check_state(root, a)
+            _note_holder(root, a, _now_stamp())
+        elif not any(r["세션"] == a.session for r in load(root, a.roadmap).get(cs.HOLDERS, [])):
+            _note_holder(root, a, cs.marker_stamp(mdir))   # 이력을 쌓기 전에 표지를 잡은 세션
         print(got)
         return 0
     print("다른 세션(%s)이 이 로드맵을 지휘하고 있다 — 이 세션은 읽기 전용으로 보인다. 넘겨받을지는 사용자가 정한다(takeover)" % got)
@@ -941,7 +943,7 @@ def c_claim(root, a) -> int:
 def c_takeover(root, a) -> int:
     a.session = session_or_fail(a.session)
     prev = cs.takeover(mdir_for_write(root, a.roadmap), a.session)
-    _check_state(root, a)
+    _note_holder(root, a, _now_stamp())
     print("표지를 넘겨받았다 — 이전 주인: %s" % (prev or "없음"))
     return 0
 
@@ -1331,7 +1333,6 @@ HUMAN_TAIL = " — 세션 기록의 꼴이 바뀐 것이면 레포 설정 human_
 NO_ANSWER = "쓰지 않았다 — 머리 %s 로 시작하는 질문 창 답이 지휘 세션 기록에 없다"
 DUP_QUESTION = " — 같은 글의 질문이 둘인 호출이 있어 쓰지 않았다"
 _PLAN_ARG = re.compile(r"[1-9][0-9]*")
-_GATE_PLAN = re.compile(r" plan ([1-9][0-9]*)(?= |$)")
 
 
 class Target(NamedTuple):
@@ -1378,8 +1379,7 @@ def _human_args(a, record: bool) -> tuple:
         if HL.gate_names_in(gate) != [gate]:
             raise Fail(2, "--gate 는 관문 이름 하나다(spec 승인 · 계획 검토 plan <n> · 다시 시도 plan <n> 시도 <k> · "
                           "다시 시도 구현 시도 <k>): %r" % gate)
-        m = _GATE_PLAN.search(gate)
-        named = int(m.group(1)) if m else None
+        named = HL.parse_gate(gate).plan
         if plan is not None and plan != named:
             raise Fail(2, "--plan %d 이 관문 이름 %r 의 계획 번호와 다르다" % (plan, gate))
         plan = named
@@ -1565,7 +1565,11 @@ def _record_human(root, a) -> int:
     if date is None:
         raise Fail(3, "답한 시각을 읽지 못해 적을 날짜가 없다")
     line = render(pick, date)
-    check = HL.match(HL.Scope(t.git, t.team, t.job, t.tip, tuple(lines)), line)   # 쓰기 전에 대조 판정을 한 번 더(설계 §2)
+    import holder_history
+    sessions = holder_history.sessions(root, t.team.roadmap)
+    check = HL.match(HL.Scope(t.git, t.team, t.job, t.tip, tuple(lines), sessions=sessions), line)   # 쓰기 전에 대조 판정을 한 번 더(설계 §2)
+    for note in sessions.notes():   # 그 판정이 멈추게 해도 먼저 낸다
+        print("[spec-distill] 알림: %s" % note)
     if check.verdict == HL.UNCHECKED:
         raise Fail(3, "쓰려던 줄이 대조 판정을 지나지 못했다 — %s" % check.why)
     if check.verdict != HL.PASS:
@@ -1685,25 +1689,21 @@ NOT_COUNTED = "줄로 세지 않는다"
 def _counts_off(scope, raw: str) -> bool:
     """관문이 꺼졌을 때(J9) 이 줄 하나가 관문을 지나는 줄로 세어지는가 — 결과 대조가 쓰는 `passed` 에 그 줄만 넣어 묻는다."""
     kind = HL.is_human(raw)
-    one = HL.Scope(scope.git, scope.team, scope.job, scope.tip, (raw,), False)
+    one = HL.Scope(scope.git, scope.team, scope.job, scope.tip, (raw,), False, scope.sessions)   # 꺼진 길이라 이력을 읽지 않는다
     if kind != HL.KIND_SKIP:
         return HL.passed(one, kind, None, deep=True)[0] is not None
-    named = HL.gate_names_in(raw)
-    if len(named) != 1:
+    names = HL.gate_names_in(raw)
+    if len(names) != 1:
         return False
-    if named[0].startswith("다시 시도"):
-        return HL.retry_open(one, *_retry_of(named[0]), deep=True)
-    m = re.fullmatch(r"계획 검토 plan ([0-9]+)", named[0])
-    if m:
-        return HL.passed(one, HL.KIND_PLAN, int(m.group(1)), deep=True)[0] is not None
-    return HL.passed(one, HL.KIND_SPEC, None, deep=True)[0] is not None
+    g = HL.parse_gate(names[0])
+    if g.kind == HL.GATE_RETRY:
+        return HL.retry_open(one, g.plan, g.attempt, deep=True)
+    return HL.passed(one, g.kind, g.plan, deep=True)[0] is not None
 
 
 def _retry_of(gate: str) -> tuple:
-    m = re.fullmatch(r"다시 시도 plan ([0-9]+) 시도 ([0-9]+)", gate)
-    if m:
-        return int(m.group(1)), int(m.group(2))
-    return None, int(gate.rsplit(" ", 1)[1])
+    g = HL.parse_gate(gate)
+    return g.plan, g.attempt
 
 
 def _has_kind(scope, kind: str, plan: Optional[int]) -> bool:
@@ -1728,14 +1728,16 @@ def c_human_check(root, a) -> int:
     every = reader.job_tips(branches)
     lines, more = HL.collect(rs, team, a.job, every)
     gate_on = reader.gate_on()
+    sessions = reader.sessions()
 
     def scope_at(tip):
-        return HL.Scope(rs, team, a.job, tip, lines, gate_on)
+        return HL.Scope(rs, team, a.job, tip, lines, gate_on, sessions)
     out, ok = [], True
     if not gate_on:
         out.append(HL.GATE_OFF)
     for note in notes + list(more):
         out.append("알림: %s" % note)
+    told = len(out)   # 이력 알림은 판정이 끝난 뒤 지금의 알림 줄들 바로 뒤에 넣는다
     shown = 0
     for raw in lines:
         if HL.is_human(raw) is None:
@@ -1767,6 +1769,7 @@ def c_human_check(root, a) -> int:
         out.append("    사유: %s" % trace)
         shown += 1
         ok = False
+    out[told:told] = ["알림: %s" % note for note in sessions.notes()]
     if rs.failures:
         raise Fail(3, "git 을 읽지 못했다 — %s" % rs.failures[-1])
     if not shown:

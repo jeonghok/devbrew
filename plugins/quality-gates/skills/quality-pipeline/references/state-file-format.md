@@ -34,6 +34,14 @@ started_at: "<ISO-8601 UTC>"
 <`review-i1.doc-paths` 요약 줄 — doc_paths_source · doc_paths · bad_patterns · excluded · kept_model —
  과 `self_state: <건너뛴 qg 상태 파일 수>`. 경로 목록(exclude · kept 줄)은 싣지 않는다>
 
+## 생성 파일
+
+<`review-i1.gen-files` 를 `gen_files.py section` 이 옮긴 것 — 수 여섯 줄(generated_excluded · generated_flagged ·
+ generated_kept · large_files · too_large · batches) 뒤에 경로 줄. 칸은 탭으로 나눈다 — `exclude` · 경로 · name|base-attr ·
+ 더한 줄 · 뺀 줄 / `flag` · 경로 · new-file|local-attr|change-attr|mode-change|no-origin-head /
+ `kept` · 경로 · repo-attr|change-attr|only-generated / `large` · 경로 · 바이트 / `too-large` · 경로 · 바이트. 경로는 `review-diff.sh` 가 이스케이프한 꼴이다. 경로 줄이 이백 줄을
+ 넘으면 exclude → flag → kept → large → too-large 차례로 그 종류의 뒤에서부터 덜고 `… 외 <던 수>개` 한 줄로 닫는다>
+
 ## 지적
 
 <합성기 표 원문 — 살아남은 지적 전부, SUGGESTION 포함>
@@ -75,7 +83,7 @@ started_at: "<ISO-8601 UTC>"
 1. **만든다** — `scripts/setup-qg.sh` 가 매 실행 세션 폴더를 새로 만들고 frontmatter 와 `# qg result`
    제목만 쓴다.
 2. **덧붙인다** — 파이프라인이 Final verdict 에서 위 순서로 절을 `>>` 로 덧붙인다. frontmatter 는
-   고치지 않는다. `## 범위` 는 세션 폴더에 `range-scope.txt` 가 있을 때(범위 모드)만 쓴다. `## 문서 경로` 는 `review-i1.doc-paths` 가 비어 있지 않을 때만 쓴다(trivia 로 Step 1c 전에 끝난 실행 · 기준선을 풀지 못한 실행에는 없다). `## 낮춘 지적` 은 마지막 합성 출력에 「낮춘 지적」 표가 있을 때만 쓴다. `## e2e` · `## 뒤집기` 는 `## e2e` 절이 세션 폴더의 `e2e-record.md` · `e2e-flip.md` 에
+   고치지 않는다. `## 범위` 는 세션 폴더에 `range-scope.txt` 가 있을 때(범위 모드)만 쓴다. `## 문서 경로` 는 `review-i1.doc-paths` 가 비어 있지 않을 때만 쓴다(trivia 로 Step 1c 전에 끝난 실행 · 기준선을 풀지 못한 실행에는 없다). `## 생성 파일` 은 `review-i1.gen-files` 가 비어 있지 않을 때만 쓴다(같은 두 실행에는 없다) — `gen_files.py section` 이 실패하면 수 여섯 줄만 옮긴다. `## 낮춘 지적` 은 마지막 합성 출력에 「낮춘 지적」 표가 있을 때만 쓴다. `## e2e` · `## 뒤집기` 는 `## e2e` 절이 세션 폴더의 `e2e-record.md` · `e2e-flip.md` 에
    쌓아 둔 것을 옮기고, 비었으면 절을 쓰지 않는다. 그 뒤 `## Publish` 의 게시 펜스가 끝에 `## 게시` 를 덧붙인다. `## 게시` 는 하나뿐이다 — 다시 돌리면 펜스가 그 절을 그 실행의 결과로 바꿔 쓴다.
    바꿔 쓸 자리는 처음 덧붙일 때 `publish-at.txt` 에 적은 자리이고(결과 파일 안의 `## 게시` 글자로 찾지 않는다), 그 자리가 결과 파일과 맞지 않으면 덧붙이지도 바꿔 쓰지도 않고 알림 한 줄을 낸다.
    「이미 게시함」 은 GitHub 에서 정한다 — 게시 sink 가 이 PR 에 지금 gh 계정이 단 같은 본문의 댓글을 찾으면 `skipped: already-posted` 다. 결과 파일의 `## 게시` 절은 사람이 읽게 남기는 것이고 게시 여부를 정하지 않는다.
@@ -85,7 +93,7 @@ started_at: "<ISO-8601 UTC>"
 `differential.yaml`(차등 출력 사본) · `differential-not-counted.md`(커버리지로 세지 않은 테스트) ·
 `verdict.out` · `topic-scope.txt` · `range-scope.txt`(P2b 가 얼린 범위 — 범위 모드일 때만) · `review-tree.txt`(범위 모드에서 리뷰어가 읽는 끝 커밋 임시 트리의 경로 — 범위 모드일 때만, 실행 끝에 트리와 함께 지운다) · `run-tmp.txt`(Step 3 이 만든 실행 임시 폴더의 경로 — 실행 끝의 「실행 임시 폴더 지우기」 와 다음 실행의 P2 가 폴더와 함께 지운다) · `comment-head.md` · `comment.md` · `publish.out` · `publish.err` · `publish-at.txt`(게시 — 마지막 것은 게시 절 자리: 시작 바이트와 길이 바이트를 적은 한 줄) · `e2e-record.md` · `e2e-flip.md` ·
 `e2e-evidence.tsv` · `e2e-cmd.txt` · `e2e-gate.txt` · `e2e-before.txt` · `e2e-after.txt` · `e2e-app.pgid` · `e2e-app.log`(e2e) ·
-`review-i1.names` · `review-i1.full.diff` · `review-i1.diff` · `review-i1.doc-paths` · `review-i1.self-state`(Review Step 1c 의 리뷰 diff) ·
+`review-i1.names` · `review-i1.full.diff` · `review-i1.diff` · `review-i1.doc-paths` · `review-i1.self-state` · `review-i1.gen-files` · `review-i1.gen.diff` · `review-i1.batches`(Review Step 1c 의 리뷰 diff) ·
 `findings-pre-merge.yaml`(합성기가 재비판 처분을 반영한 뒤 · 같은 지적을 합치기 전에 쓰는 지적 목록. 판정은 이 파일을 읽지 않는다) ·
 `suite-overlap.txt`(차등 테스트의 겹침 기록 — 잠금 감싸개가 겹친 테스트 명령마다 탭으로 나눈 한 줄을 덧붙인다: 잡혀 있었으면 busy · 주인 이름 · 잡은 시각, 쓸 수 없었으면 unusable · - · -) —
 도 같은 생명주기를 따른다.
@@ -94,6 +102,12 @@ started_at: "<ISO-8601 UTC>"
 합성 단계에 닿지 않은 실행과 합성기가 쓰지 못한 실행(표준 오류에 「합치기 전 목록을 쓰지 못했다」 한 줄)에는 없다.
 맨 위 키 `findings` 아래 지적마다 `severity` · `file` · `summary` 칸이 있고, `line` · `proposed_fix` 는 없을 수 있다.
 막는 지적은 `severity` 가 `CRITICAL` · `IMPORTANT` 인 항목이다.
+
+생성 파일 · 묶음의 세 파일은 Review Step 1c 의 `review-diff.sh` 가 리뷰 diff 와 함께 쓴다 — 기준선을 풀지 못한 실행에는 셋 다 0바이트다.
+
+- `review-i1.gen-files` — 생성 파일 판정과 크기 표시. 위 `## 생성 파일` 과 같은 꼴이되 경로 줄을 줄이지 않는다. Step 1c 의 알림, Step 3 의 칸 사본 펜스(`gen_files.py slot` 의 뺀 파일 머리), codex 프롬프트(`build_codex_prompt.py`), Final verdict 의 기록 펜스(`gen_files.py section`)가 읽는다.
+- `review-i1.gen.diff` — 생성 파일로 뺀 경로의 diff 조각만(뺀 것이 없으면 빈 파일). codex 프롬프트가 그 절대 경로를 싣는다.
+- `review-i1.batches` — 묶음 계획(`review_batches.py plan` 의 출력 — 경로마다 묶음 번호 · 바이트 · 경로). `batches:` 가 2 이상이면 Step 3 의 나눠 돌림과 「칸 사본 — 나눠 돌림」 펜스(`review_batches.py paths`)가 읽는다.
 
 `suite-lock-path.txt`(공유 스위트 잠금 폴더의 절대경로 한 줄 — `--suite-lock` 이 있을 때만)는 쓰는 쪽이 `setup-qg.sh` 하나다 — 시작마다(`--ensure` 로 폴더를 그대로 둘 때도) 지우고 인자가 있으면 다시 쓴다. 그래서 Preflight P2 의 지우기 목록에는 들지 않는다. 읽는 쪽은 잠금 감싸개다.
 
