@@ -685,6 +685,7 @@ Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다
    TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
    RD="${TOP}/.claude/quality-gates/<session-id>"
    RV="<Step 3 의 RV 절대 경로>"
+   rm -f "$RV/recritic.txt" || { echo "[quality-gates] 앞 재비판 응답을 지우지 못했다 — 재비판을 부르지 않는다" >&2; exit 1; }
    cp "$RD/review-i1.diff" "$RV/recritic.diff" || { echo "[quality-gates] Step 1c 의 리뷰 diff 를 재비판 폴더로 복사하지 못했다 — 재비판을 부르지 않는다" >&2; exit 1; }
    python3 "$QG/scripts/synthesize_findings.py" prepare --findings "$RV/findings.yaml" \
      --out-findings "$RV/recritic-findings.yaml" --out-map "$RV/recritic-map.json"
@@ -705,7 +706,8 @@ Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다
    `$RD/review-i1.names`(Step 1 스코프의 바뀐 경로 전부), 익명 목록 · diff 사본 · 의도 원본은 `$RV` 의 것이다.
    익명화 전 목록(`$RV/findings.yaml`)과 대응표(`$RV/recritic-map.json`)는 `$RV` 에만 둔다 — 재비판자가 읽기
    도구로 닿으면 누가 낸 지적인지 모른다는 전제가 깨진다. 재비판을 다시 부를 때도 이 펜스를 다시 돌린다 — 칸 사본 넷이 같은 이름(`t1`)에
-   새 끝 값으로 덮여, 앞 응답의 값은 더 맞지 않는다.
+   새 끝 값으로 덮여, 앞 응답의 값은 더 맞지 않는다. 펜스는 맨 앞에서 앞 응답 `$RV/recritic.txt` 를 지운다 — 처음 돌 때는
+   지울 것이 없고, 다시 부를 때는 펜스가 어디서 멈춰도 앞 응답이 남지 않는다.
 3. Dispatch with the six slots filled verbatim — 리뷰받는 쪽에서 온 글은 칸 사본의 경로로만 간다:
    `<project_dir>` = Step 3 의 `PROJECT_DIR` · `<scope_file>` = `$RD/review-i1-slot-recritic-b1-t1-scope.txt` ·
    `<findings_file>` = `$RD/review-i1-slot-recritic-b1-t1-findings.txt` · `<diff_file>` =
@@ -755,8 +757,8 @@ Agent({
    ```
 
    마지막 줄이 `ok` 면 다시 부르지 않는다. `fail: 끝 값 없음` · `fail: 읽지 못함` · `fail: 응답 없음`(첫 호출이 실패해
-   파일이 없다)이면 재비판을 한 번 다시 부른다 — 먼저 `rm -f "$RV/recritic.txt"` 로 첫 응답을 지우고, step 2 의 펜스를
-   다시 돌리고, step 3 의 dispatch 를 같은 칸으로 다시 하고, 응답이 오면 step 4 대로 `$RV/recritic.txt` 에 쓴다.
+   파일이 없다)이면 재비판을 한 번 다시 부른다 — step 2 의 펜스를 다시 돌리고(그 펜스가 첫 응답을 먼저 지운다),
+   step 3 의 dispatch 를 같은 칸으로 다시 하고, 응답이 오면 step 4 대로 `$RV/recritic.txt` 에 쓴다.
    step 2 의 펜스가 실패해 다시 부르지 못했거나 두 번째 호출이 실패했거나 빈 응답이면 파일이 없는 채로 둔다 — 첫 응답이
    남으면 합성기가 그 실패를 「끝 값 없음」 으로 잘못 알린다. 두 번째 응답은 대조하지 않는다 — 합성기가 견준다.
    다시 부르는 것은 한 번뿐이다.

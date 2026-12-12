@@ -29,7 +29,9 @@
 #   check_reviewer_fence    — 리뷰어 대조 펜스가 check-reviewer 를 한 번 부르고 한 묶음 실패를 리뷰어 실패로 낸다.
 #   recritic_dispatch_paths — 재비판 dispatch 가 경로 칸 넷을 싣고 글 칸(scope · findings · diff · intent)을 싣지 않는다.
 #   recritic_retry          — Step 3.5 대조 펜스가 응답 없음 · 맞음 · 지어낸 값을 가르고, 칸 사본 펜스를 다시 돌리면
-#                             끝 값 넷이 모두 바뀌어 앞 응답이 통과하지 않는다 · 다시 부르기 · 지우기 문장이 있다.
+#                             끝 값 넷이 모두 바뀌어 앞 응답이 통과하지 않는다 · 칸 사본 펜스가 맨 앞에서 앞 응답을
+#                             지운다(펜스가 중간에 멈춰도) · 다시 부르기 규칙의 글 여섯(발동 조건 · 실패 뒤 상태 ·
+#                             한 번뿐 · ok 면 안 부름)을 retry 케이스가 잡고 좁히기 · 뒤집기 변이가 RED 다.
 #   synth_fences_pass_slots — Step 3.9 · Step 4 합성 펜스가 둘 다 `--recritic-slot` 넷(재비판 칸 사본)을 넘긴다.
 #   pre_anon_not_in_session — 익명화 전 목록 · 대응표 · 응답 사본은 `$RV` 에만 — 본문에 `$RD/findings.yaml` ·
 #                             `$RD/recritic-map` · `$RD/resp-` 가 없다(AC2).
@@ -267,8 +269,30 @@ def transfer():
         bad(SKILL, "지적 옮기기 문장이 Step 3 에 줄 전체로 한 번이 아니다(%d)" % n)
 
 
+# 재비판 다시 부르기 규칙(Step 3.5) — 발동 조건 · 지우기 · 실패 뒤 상태 · 한 번뿐 · 칸 사본 다시 쓰기.
+# 조건과 결과를 한 덩이로 잡아, 좁히거나 뒤집은 규칙이 통과하지 못하게 한다.
+RETRY = (
+    "마지막 줄이 `ok` 면 다시 부르지 않는다.",
+    "`fail: 끝 값 없음` · `fail: 읽지 못함` · `fail: 응답 없음`(첫 호출이 실패해",
+    "이면 재비판을 한 번 다시 부른다 — step 2 의 펜스를 다시 돌리고(그 펜스가 첫 응답을 먼저 지운다),",
+    "두 번째 호출이 실패했거나 빈 응답이면 파일이 없는 채로 둔다",
+    "다시 부르는 것은 한 번뿐이다.",
+    "재비판을 다시 부를 때도 이 펜스를 다시 돌린다",
+)
+
+
+def retry():
+    win = "\n".join(window(read(SKILL).split("\n"), "### Step 3.5 — re-critique (판정 각도)", "### "))
+    if not win:
+        bad(SKILL, "Step 3.5 절이 없다")
+    for k, want in enumerate(RETRY):
+        n = win.count(want)
+        if n != 1:
+            bad(SKILL, "Step 3.5 다시 부르기 규칙의 %d 째 글이 한 번이 아니다(%d)" % (k + 1, n))
+
+
 {"unreadable": unreadable, "sentences": sentences, "kinds": kinds, "exempt": exempt,
- "ext": ext, "transfer": transfer}[CASE]()
+ "ext": ext, "transfer": transfer, "retry": retry}[CASE]()
 PY
 
 # run <루트> <케이스> — 위반 줄을 낸다.
@@ -515,7 +539,9 @@ printf -- '- agent: security-reviewer\n  file: src/a.py\n  line: 1\n  severity: 
 prep() { fence_run 'synthesize_findings.py" prepare' prep --sub "$P_RV" "$RVD"; }
 rcheck() { fence_run '--response "$RV/recritic.txt"' rcheck --sub "$P_RV" "$RVD"; }
 RS="$RDIR/review-i1-slot-recritic-b1-t1"
+printf 'qg-slot-end: 0123456789abcdef\n' > "$RVD/recritic.txt"
 prep >/dev/null
+[ -e "$RVD/recritic.txt" ] && no "칸 사본 펜스가 앞 재비판 응답을 지우지 않았다" || ok "칸 사본 펜스가 앞 재비판 응답을 먼저 지운다"
 v1="$(tail -q -n 1 "$RS"-scope.txt "$RS"-findings.txt "$RS"-diff.txt "$RS"-intent.txt)"
 assert_eq "$(printf '%s\n' "$v1" | grep -c '^qg-slot-end: [0-9a-f]\{16\}$')" "4" "칸 사본 펜스가 재비판 칸 사본 넷을 끝 값과 함께 쓴다"
 rm -f "$RVD/recritic.txt"
@@ -527,13 +553,24 @@ assert_eq "$(rcheck | tail -1)" "fail: 끝 값 없음" "지어낸 값은 끝 값
 printf '%s\n' "$v1" > "$RVD/recritic.txt"
 prep >/dev/null
 v2="$(tail -q -n 1 "$RS"-scope.txt "$RS"-findings.txt "$RS"-diff.txt "$RS"-intent.txt)"
+assert_eq "$(printf '%s\n' "$v2" | grep -c '^qg-slot-end: [0-9a-f]\{16\}$')" "4" "다시 돌린 칸 사본 펜스도 끝 값 넷을 쓴다"
 assert_eq "$(printf '%s\n%s\n' "$v1" "$v2" | sort | uniq -d | wc -l | tr -d ' ')" "0" "칸 사본 펜스를 다시 돌리면 끝 값 넷이 모두 바뀐다"
-assert_eq "$(rcheck | tail -1)" "fail: 끝 값 없음" "다시 돌린 뒤에는 첫 응답이 통과하지 않는다"
+assert_eq "$(rcheck | tail -1)" "fail: 응답 없음" "다시 돌린 칸 사본 펜스가 첫 응답을 지웠다"
+printf '%s\n' "$v1" > "$RVD/recritic.txt"
+assert_eq "$(rcheck | tail -1)" "fail: 끝 값 없음" "다시 돌린 뒤에는 첫 응답의 끝 값이 통과하지 않는다"
+# 펜스가 중간에 멈춰도(리뷰 diff 복사 실패) 앞 응답은 이미 지워졌다.
+printf '%s\n' "$v2" > "$RVD/recritic.txt"
+mv "$RDIR/review-i1.diff" "$T/review-i1.diff.away"
+out="$(prep; echo "rc=$?")"
+mv "$T/review-i1.diff.away" "$RDIR/review-i1.diff"
+case "$out" in *"rc=0") no "리뷰 diff 가 없는데 칸 사본 펜스가 0 으로 끝났다" ;; *) ok "리뷰 diff 가 없으면 칸 사본 펜스가 멈춘다" ;; esac
+[ -e "$RVD/recritic.txt" ] && no "칸 사본 펜스가 멈췄는데 앞 재비판 응답이 남았다" || ok "칸 사본 펜스가 멈춰도 앞 재비판 응답이 남지 않는다"
 S35R="$(awk '/^### Step 3\.5 /{f=1;next} f&&/^### /{exit} f' "$SKILLF")"
-assert_contains "$S35R" "한 번 다시 부른다" "Step 3.5 — 재비판도 한 번 다시 부른다"
-assert_contains "$S35R" '먼저 `rm -f "$RV/recritic.txt"` 로 첫 응답을 지우고' "Step 3.5 — 다시 부르기 전에 첫 응답을 지운다"
-assert_contains "$S35R" "step 2 의 펜스가 실패해 다시 부르지 못했거나" "Step 3.5 — 칸 사본 펜스가 실패해 못 불러도 첫 응답이 남지 않는다"
+out="$(run "$REPO" retry)"
+if [ -z "$out" ]; then ok "retry_rule — 다시 부르기 규칙의 글 여섯이 Step 3.5 에 한 번씩"
+else no "retry_rule"; printf '%s\n' "$out" | sed 's/^/      /'; fi
 assert_not_contains "$S35R" "재비판은 한 번 부르므로" "Step 3.5 — 옛 「늘 한 번」 문장이 없다"
+assert_not_contains "$S35R" '먼저 `rm -f "$RV/recritic.txt"` 로' "Step 3.5 — 지우기는 펜스 밖 글로 시키지 않는다"
 rm -f "$RVD/recritic.txt" "$RVD/findings.yaml"
 
 note "── synth_fences_pass_slots"
@@ -687,6 +724,35 @@ M="$(copy_root m-tr-invert)" && mutate "$M/$SK" "끝 값이 맞지 않은 응답
   && expect_red "옮기기 문장 뒤집기 — 「옮기지 않는다」" "$M" transfer "$SK" || no "변이 준비 실패 — 옮기기 뒤집기"
 M="$(copy_root m-tr-narrow)" && mutate "$M/$SK" "모든 묶음 응답의 지적을" "끝 값이 맞은 묶음 응답의 지적만" \
   && expect_red "옮기기 문장 좁히기 — 맞은 묶음만" "$M" transfer "$SK" || no "변이 준비 실패 — 옮기기 좁히기"
+out="$(run "${C:-$T/none}" retry)"
+if [ -z "$out" ]; then ok "양성 대조 — 손대지 않은 사본의 retry GREEN"
+else no "양성 대조 — 손대지 않은 사본의 retry 가 RED"; printf '%s\n' "$out" | sed 's/^/      /'; fi
+M="$(copy_root m-rt-narrow)" && mutate "$M/$SK" '`fail: 끝 값 없음` · `fail: 읽지 못함` · `fail: 응답 없음`(첫 호출이 실패해' '`fail: 응답 없음`(첫 호출이 실패해' \
+  && expect_red "다시 부르기 좁히기 — 응답 없음일 때만" "$M" retry "$SK" || no "변이 준비 실패 — 다시 부르기 좁히기"
+M="$(copy_root m-rt-revive)" && mutate "$M/$SK" "빈 응답이면 파일이 없는 채로 둔다" "빈 응답이면 첫 응답을 되살린다" \
+  && expect_red "실패 뒤 상태 뒤집기 — 첫 응답을 되살린다" "$M" retry "$SK" || no "변이 준비 실패 — 실패 뒤 상태 뒤집기"
+M="$(copy_root m-rt-ok)" && mutate "$M/$SK" "마지막 줄이 \`ok\` 면 다시 부르지 않는다." "마지막 줄이 \`ok\` 여도 한 번 다시 부른다." \
+  && expect_red "성공해도 다시 부르기 — ok 여도" "$M" retry "$SK" || no "변이 준비 실패 — ok 여도"
+M="$(copy_root m-rt-loop)" && mutate "$M/$SK" "다시 부르는 것은 한 번뿐이다." "\`ok\` 가 나올 때까지 되풀이한다." \
+  && expect_red "끝없이 다시 부르기 — 되풀이" "$M" retry "$SK" || no "변이 준비 실패 — 되풀이"
+M="$(copy_root m-rt-norerun)" && mutate "$M/$SK" "step 2 의 펜스를 다시 돌리고(그 펜스가 첫 응답을 먼저 지운다)," "" \
+  && expect_red "칸 사본 다시 쓰기 빼기" "$M" retry "$SK" || no "변이 준비 실패 — 칸 사본 다시 쓰기 빼기"
+# 펜스의 지우기 줄을 뺀 사본으로 칸 사본 펜스를 돌리면 앞 응답이 남아야 한다(위 「먼저 지운다」 단언의 이빨).
+M="$(copy_root m-rt-norm)" && python3 - "$M/$SK" <<'PY' && {
+import sys
+p = sys.argv[1]
+t = open(p, encoding="utf-8").read()
+ls = [ln for ln in t.split("\n") if not (ln.lstrip().startswith('rm -f "$RV/recritic.txt"'))]
+if len(ls) == len(t.split("\n")):
+    sys.exit("변이 대상 줄이 없다")
+open(p, "w", encoding="utf-8").write("\n".join(ls))
+PY
+  SKILLF_KEEP="$SKILLF"; SKILLF="$M/$SK"
+  printf 'qg-slot-end: 0123456789abcdef\n' > "$RVD/recritic.txt"
+  prep >/dev/null
+  if [ -e "$RVD/recritic.txt" ]; then ok "변이 RED — 칸 사본 펜스의 지우기 줄 빼기"; else no "변이 GREEN(이빨 없음) — 칸 사본 펜스의 지우기 줄 빼기"; fi
+  SKILLF="$SKILLF_KEEP"; rm -f "$RVD/recritic.txt" "$RVD/findings.yaml"
+} || no "변이 준비 실패 — 지우기 줄 빼기"
 M="$(copy_root m-kind)" && mutate "$M/$REC" "  - tag: profile
     var: PROFILE
     kind: repo_context" "  - tag: profile
