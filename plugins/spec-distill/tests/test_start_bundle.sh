@@ -464,6 +464,7 @@ assert_contains "$(grep '^거절 사유: ' "$T/check.txt")" "bundle_at" "끝에�
 
 
 # ── 대조 판정 자리의 표지 세션 이력(AC14) · 버리던 끝의 알림(AC16) — 새 레포. 다른 표지 세션의 뒤 「수정 필요」 · 기록 없는 세션 · 갈라진 둘째 브랜치 · 읽지 못한 끝 ──
+KT="$T"   # repo_copy 가 T 를 옮긴다 — 끝에서 되돌려 EXIT trap 이 이 임시 폴더를 지우게
 repo_copy "$T1/k" new && ok "k: 새 팀 레포를 세웠다" || { no "k: 새 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; finish; exit 1; }
 KE1="$TM/jobs/E1"
 g checkout -q -b feature/tm-e1 main && put "$KE1/design.md" "E1 설계 한 줄" && g commit -qm "E1 설계" && push_br feature/tm-e1
@@ -494,5 +495,6 @@ g add -- "$KE1/INTENT.md" && g commit -qm "결정 기록 절 제목을 깸" && p
 assert_eq "$(bundle --job E1 --stage plan --plan 1)" "0" "AC16 · 시작 묶음: 둘째 브랜치의 결정 기록을 읽지 못해도 0"
 assert_contains "$(cat "$T/b.txt")" "알림: $(g rev-parse feature/tm-e1b | cut -c1-8) 의 결정 기록을 읽지 못했다" "AC16 · 시작 묶음: 읽지 못한 끝의 알림"
 mv "$T/sid3.away" "$REC3"
+T="$KT"
 
 finish

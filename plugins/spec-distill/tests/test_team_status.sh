@@ -954,5 +954,6 @@ g checkout -q -b feature/tm-e1b feature/tm-e1 && put "$S7/side.md" "둘째 브�
 restat
 assert_contains "$(notes E1)" "feature/tm-e1b 의 줄을 읽지 않았다 — 갈라짐" "AC16 · 상태 보기: 그 블록 notes"
 assert_contains "$( (cd "$W" && python3 "$RS" "$RM") 2>/dev/null)" "정보: feature/tm-e1b 의 줄을 읽지 않았다 — 갈라짐" "AC16 · 상태 보기: 화면의 그 블록 알림 줄"
+T="$T0"   # repo_copy 가 옮긴 T 를 되돌린다 — EXIT trap 이 맨 바깥 임시 폴더를 지우게
 
 finish
