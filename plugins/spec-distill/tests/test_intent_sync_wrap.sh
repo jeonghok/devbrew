@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/README.md plugins/spec-distill/dependencies.md plugins/spec-distill/.claude-plugin/plugin.json
 # 의도 맞추기 다시 짜기 AC1 · AC2 · AC3 · AC4 · AC5 · AC6 · AC7 — 의도 맞추기 글의 행동 문장과 기록 파일의 꼴.
-# 질문 라운드는 grilling 에 맡기고 규칙 넷을 한 절에 모은다 · 기록 파일의 꼴은 받는 쪽이 글자로 읽는 데이터다 ·
+# 질문 라운드는 grilling 에 맡기고 규칙과 라운드 · 끝을 정하는 문장을 글 머리부터 표지까지에 둔다 · 기록 파일의 꼴은 받는 쪽이 글자로 읽는 데이터다 ·
 # 걷어 낸 장치(seed 압축 · 리뷰 라운드 · 경고 원장)의 낱말은 새로 쓴 글에 없다 — 「있다」 단언이 그 짝이다.
 # 화면에 보일 글의 꼴은 묻지 않는다(설계 결정 B8).
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_intent_sync_wrap.sh
@@ -21,7 +21,10 @@ has() { grep -qF -- "$1" "$S" && ok "$2" || no "$2"; }
 # 새로 쓴 글 — 앞 판의 글자를 그대로 두는 워크트리 절을 뺀 나머지. 그 절에는 걷힘 낱말(「앞선다」)이 앞 판 그대로 남아 있다.
 newtext() { awk '/^## 워크트리 — 진입 직후/{w=1;next} w&&/^## /{w=0} !w' "$S"; }
 lacks() { newtext | grep -qF -- "$1" && no "$2" || ok "$2"; }
-rules() { awk '/^## 질문 라운드와 끝/{f=1} f; /<!-- rounds-rules:end -->/{exit}' "$S"; }
+# 규칙 절 — `## 질문 라운드와 끝` 에서 다음 `## ` 제목이나 표지 앞까지
+rules() { awk '/^## 질문 라운드와 끝/{f=1;print;next} f&&(/^## /||/<!-- rounds-rules:end -->/){exit} f' "$S"; }
+# 글 머리부터 표지까지 — 요약 뒤 다시 붙는 앞 5,000 토큰 구간(설계 §2)
+upto_mark() { awk '{print} /<!-- rounds-rules:end -->/{exit}' "$S"; }
 
 [ "$(wc -l < "$S")" -le 500 ] && ok "본문이 500줄 이하다" || no "본문이 500줄을 넘는다: $(wc -l < "$S" | tr -d ' ')"
 has 'mattpocock-skills:grilling' "grilling 을 온전한 이름으로 부른다"
@@ -31,8 +34,12 @@ awk '/^## 걸음 1/{a=NR} /^## 워크트리/{b=NR} END{exit !(a && b && a<b)}' "
 awk '/^## 질문 라운드와 끝/{a=NR} /<!-- rounds-rules:end -->/{b=NR} /^## 걸음 1/{c=NR} END{exit !(a && b && c && a<b && b<c)}' "$S" \
   && ok "규칙 절이 표지로 닫히고 걸음 1 보다 앞이다" || no "규칙 절의 끝 표지가 없거나 자리가 어긋난다"
 for w in '뒤 단계로 넘김:' '조사가 드는 길을 피하라는 뜻이 아니다' '추천의 근거가 아니다' '내주는 것' '모델 짐작' \
-         '지금 답을 받아야 다음 결정이 열리는 것만' '질문 창을 쓰지 않는다' '답을 받을 때마다' '끝 질문에서 끝난다'; do
+         '지금 답을 받아야 다음 결정이 열리는 것만'; do
   rules | grep -qF -- "$w" && ok "규칙 절: ${w}" || no "규칙 절에 없다: ${w}"
+done
+# 라운드마다 · 끝을 정하는 문장 — 규칙 절 밖이어도 표지 앞에 있다
+for w in '질문 창을 쓰지 않는다' '답을 받을 때마다' '끝 질문에서 끝난다'; do
+  upto_mark | grep -qF -- "$w" && ok "표지 앞: ${w}" || no "표지 앞에 없다: ${w}"
 done
 # 기록 파일의 꼴 — 받는 쪽이 글자로 읽는 데이터다
 for w in 'type: intent-record' '받은 답:' '[추천 수락 · 직접 말함]' '[답 없음]' '글자 그대로' '<REDACTED'; do has "$w" "기록: ${w}"; done
