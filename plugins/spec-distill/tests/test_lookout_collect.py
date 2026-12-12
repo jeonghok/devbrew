@@ -281,10 +281,13 @@ class InProcess(StateRepo):
                 raise RuntimeError("터짐")
             return real(cwd, deadline)
 
-        with mock.patch.object(self.lc.cp, "atlas", atlas):
-            got = self.lc.collect([str(self.w), str(self.w2)], github=False)
+        ok_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_branch": {}, "by_number": {},
+                 "issues": {}, "missing": [], "cut": 0}
+        with mock.patch.object(self.lc.cp, "atlas", atlas), mock.patch.object(self.lc.lg, "read", return_value=ok_gh):
+            got = self.lc.collect([str(self.w), str(self.w2)], github=True)
         broken, fine = got["repos"]
         self.assertEqual(broken["roadmaps"], [])
+        self.assertEqual(broken["github_state"], "ok")    # 지도만 비고 그 레포의 다음 칸(GitHub)은 계속 읽는다
         self.assertEqual(Path(broken["top"]).resolve(), self.w.resolve())   # 읽힌 칸은 남는다
         self.assertTrue([p for p in got["problems"] if p["repo"] == broken["top"] and "터짐" in p["reason"]],
                         got["problems"])
