@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/intent-sync/SKILL.md
+# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/scripts/interview_state.py plugins/spec-distill/scripts/repo_defaults.py
 # 의도 맞추기 다시 짜기 AC4 · AC5 · AC7 — 의도 맞추기 글의 실행 블록 둘(기록 경로 · 넘기기 전 커밋)을 표지로 뽑아
 # 임시 git 레포에서 실제로 돌린다. 경로는 의도 폴더 안의 `<오늘>-<주제>-intent.md` 이고 진입 판정이 그 이름에서 주제를 뗀다 ·
 # 있는 기록은 덮어쓰지 않는다 · 커밋은 그 기록 하나만 넣는다. 블록을 부르는 순서는 재지 못한다.
@@ -8,7 +8,8 @@ set -u
 ROOT_REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT_REPO/plugins/spec-distill"
 if [ "${1:-}" = "--emit-scanned" ]; then
-  printf '%s\n' plugins/spec-distill/skills/intent-sync/SKILL.md
+  printf '%s\n' plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/scripts/interview_state.py \
+    plugins/spec-distill/scripts/repo_defaults.py
   exit 0
 fi
 . "$ROOT_REPO/shared/tests/assert.sh"
