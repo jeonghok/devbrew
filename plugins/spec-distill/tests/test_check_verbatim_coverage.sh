@@ -933,6 +933,47 @@ cv_run "$RB" "$RST" "$RA"
 cp "$R/rec-orig.md" "$REC"; cp "$R/placed.md" "$RB"
 
 
+# 같은 길을 두 갈래 더 — 사용자의 글(원문 절)에 줄 가운데 `**S2**` 가 든 줄(사용자가 준 말로 그 줄만 바꾼다 · 메모 줄은
+# 더하지 않는다), 줄 나눔 글자(홀로 선 CR · U+2028)가 든 줄. 걸린 상태로는 place 가 PLACED 를 내지 않고, 고친 뒤에는 원문 완전성 검사까지 지난다.
+rec_fix_path() {   # rec_fix_path <이름> <넣을 줄 — printf 꼴> <고친 줄> <사유>
+  cp "$R/rec-orig.md" "$REC"; cp "$R/placed.md" "$RB"
+  python3 -I - "$REC" "$(printf -- "$2")" <<'PY' || { no "$1: 기록에 줄을 넣지 못했다"; return 1; }
+import sys
+p, line = sys.argv[1], sys.argv[2]
+t = open(p, encoding="utf-8", newline="").read()
+anchor = "의미 검색을 붙이려고 해.\n"
+assert t.count(anchor) == 1
+open(p, "w", encoding="utf-8", newline="").write(t.replace(anchor, anchor + line + "\n"))
+PY
+  local no_ ck rc po prc
+  no_="$(python3 -I -c 'import sys; t=open(sys.argv[1],encoding="utf-8",newline="").read().split("\n"); print(t.index("의미 검색을 붙이려고 해.")+2)' "$REC")"
+  ck="$(cd "$R" && python3 "$RS_PY" check --record docs/i/r-intent.md 2>&1)"; rc=$?
+  assert_eq "$rc|$(printf '%s\n' "$ck" | tail -n 1)" "4|record-source: UNLOADABLE 1줄 — 첫 줄 기록 ${no_}째 줄(${4})" "${1}: 검사가 그 줄을 ${4} 로 낸다"
+  po="$(python3 "$RS_PY" place --interview "$RB" 2>&1)"; prc=$?
+  assert_eq "$prc" "4" "${1}: 걸린 채로는 place 가 PLACED 를 내지 않는다"
+  python3 -I - "$REC" "$no_" "$3" <<'PY' || { no "$1: 그 줄을 고치지 못했다"; return 1; }
+import sys
+p, k, new = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+t = open(p, encoding="utf-8", newline="").read().split("\n")
+t[k - 1] = new
+open(p, "w", encoding="utf-8", newline="").write("\n".join(t))
+PY
+  ck="$(cd "$R" && python3 "$RS_PY" check --record docs/i/r-intent.md 2>&1)"; rc=$?
+  assert_eq "$rc|$ck" "0|record-source: LOADABLE" "${1}: 고친 뒤 검사가 LOADABLE"
+  grep -qF '## 모델의 메모' "$REC" && [ "$(grep -c . "$REC")" = "$(grep -c . "$R/rec-orig.md" | awk '{print $1+1}')" ] \
+    && ok "${1}: 고친 기록은 그 한 줄만 늘었다(메모 줄을 더하지 않았다)" || no "${1}: 고친 기록의 줄 수가 다르다"
+  po="$(python3 "$RS_PY" place --interview "$RB" 2>&1)"; prc=$?
+  assert_eq "$prc|$po" "0|record-source: PLACED $RB" "${1}: 고친 뒤 place 가 PLACED"
+  cv_run "$RB" "$RST" "$RA"
+  { [[ "$CV_RC" == "0" ]] && grep -q '"first_cell": \[\]' <<<"$CV_OUT"; } \
+    && ok "${1}: 고쳐 실은 첫 칸이 원문 완전성 검사를 지난다" || no "${1}: rc=$CV_RC $CV_OUT"
+}
+rec_fix_path "사용자의 글(줄 가운데 **S2**)" '저장소는 **S2** 로 하자' '저장소는 두 번째 안으로 하자' anchor_in_body
+rec_fix_path "줄 나눔 글자(홀로 선 CR)" '가 나\r다' '가 나 다' line_separator
+rec_fix_path "줄 나눔 글자(U+2028)" '가 나\xe2\x80\xa8다' '가 나 다' line_separator
+cp "$R/rec-orig.md" "$REC"; cp "$R/placed.md" "$RB"
+
+
 # --- usage -----------------------------------------------------------------
 python3 "$SCRIPT" >/dev/null 2>&1; rc=$?
 [[ "$rc" != "0" && "$rc" != "1" ]] && ok "인자 부족 → non-zero이며 1이 아님 (rc=$rc)" \

@@ -39,6 +39,7 @@ from state_path import frontmatter_scalars, inside_root, worktree_root  # noqa: 
 import brief_body  # noqa: E402
 import raw_source as rs  # noqa: E402
 import section6  # noqa: E402
+import seed_review_log as srl  # noqa: E402
 
 INTENT_RECORD = "intent-record"
 STATE_KEY = "intent_record"
@@ -124,7 +125,10 @@ def first_cell_item(text: str) -> str:
 def problems(text: str) -> "list[tuple[int, str]]":
     """(기록의 줄 번호 1부터, 사유 이름). 빈 목록이면 실을 수 있다.
     가장 작은 brief 에 첫 칸을 실어 `section6.ambiguities` 와 §6 본문의 `brief_body.anchor_lines` 거부 줄을 묻는다.
-    본문 줄 1 은 앵커, 2 는 여는 펜스, 3..2+n 이 기록의 줄이다. 그 밖의 줄이 걸리면 꼴 자체의 결함이라 거절한다."""
+    본문 줄 1 은 앵커, 2 는 여는 펜스, 3..2+n 이 기록의 줄이다. 그 밖의 줄이 걸리면 꼴 자체의 결함이라 거절한다.
+    다른 줄 나눔 글자(홀로 선 CR · U+2028 등 — `seed_review_log.separator_lines`)가 든 줄도 `line_separator` 로 낸다
+    (`raw_source.load_problems` 와 같다) — 게이트 · 원문 완전성 검사는 그 글자에서 줄을 나눠 읽어 첫 칸이 기록과 어긋난다.
+    줄 순서대로, 같은 줄이면 `anchor_lines` 의 사유가 먼저다."""
     candidate = rs.placed_text(_PROBE_BRIEF, first_cell_item(text))
     ambiguous = section6.ambiguities(candidate)
     if ambiguous:
@@ -134,8 +138,10 @@ def problems(text: str) -> "list[tuple[int, str]]":
     for line_no, why in brief_body.anchor_lines(section6.body(candidate))[1]:
         if not 3 <= line_no <= 2 + n:
             raise RecordRefused(R_SHAPE % ("§6 본문 %d째 줄(%s)" % (line_no, why)))
-        out.append((line_no - 2, why))
-    return out
+        out.append((line_no - 2, 0, why))
+    out.extend((k, 1, rs.R_LINE_SEPARATOR) for k in srl.separator_lines(text))
+    out.sort(key=lambda x: (x[0], x[1]))
+    return [(k, why) for k, _, why in out]
 
 
 def unloadable_line(found: "list[tuple[int, str]]") -> str:
@@ -148,6 +154,16 @@ def _visible(s: str) -> str:
     return "".join(c if c == " " or c.isprintable() else "\\u%04x" % ord(c) for c in s)
 
 
+# `brief_body.ANCHOR_REASON_TEXT` 에 없는 사유의 풀이 — 같은 꼴(무엇이 든 줄인지 · 왜 문제인지)로.
+REASON_TEXT = {
+    rs.R_LINE_SEPARATOR: "줄을 나누는 다른 글자(홀로 선 CR · U+2028 등)가 든 줄이라 읽는 쪽마다 줄 나눔이 달라지는 줄",
+}
+
+
+def reason_text(why: str) -> str:
+    return brief_body.ANCHOR_REASON_TEXT.get(why) or REASON_TEXT.get(why, why)
+
+
 def problem_lines(text: str, found: "list[tuple[int, str]]") -> "list[str]":
     """걸린 줄마다 한 줄 — `기록 <k>째 줄 — <풀이>(<사유 이름>): <글자>`. 한 줄에 사유가 여럿이면 ` · ` 로 잇는다."""
     lines = text.split("\n")
@@ -157,7 +173,7 @@ def problem_lines(text: str, found: "list[tuple[int, str]]") -> "list[str]":
             whys[k].append(why)
     out = []
     for k in sorted(whys):
-        reason = " · ".join("%s(%s)" % (brief_body.ANCHOR_REASON_TEXT.get(w, w), w) for w in whys[k])
+        reason = " · ".join("%s(%s)" % (reason_text(w), w) for w in whys[k])
         out.append("기록 %d째 줄 — %s: %s" % (k, reason, _visible(lines[k - 1]) if 0 < k <= len(lines) else ""))
     return out
 

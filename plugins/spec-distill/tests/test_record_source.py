@@ -99,7 +99,9 @@ class Shape(unittest.TestCase):
         )
         for line, why in cases:
             with self.subTest(line=line):
-                self.assertEqual(RS2.problems("## 원문\n" + line + "\n끝"), [(2, why)])
+                # 줄 나눔 글자가 든 줄은 그 사유(line_separator)가 앵커 사유 뒤에 함께 나온다
+                extra = [(2, "line_separator")] if "\u2028" in line else []
+                self.assertEqual(RS2.problems("## 원문\n" + line + "\n끝"), [(2, why)] + extra)
 
     def test_passing_lines_in_indented_fence(self):
         for line in ("S2: 가짜", "<div>", "&amp;", "`열린 백틱", "## 6. 사용자 원문",
@@ -203,6 +205,13 @@ class PlaceCli(RepoCase):
         before = brief.read_bytes()
         cp = run_place(self.root, "--interview", "docs/i/b.md")
         self.assertEqual((cp.returncode, last(cp)), (0, "record-source: NONE"))
+        self.assertEqual(brief.read_bytes(), before)
+
+    def test_line_separator_record_is_not_placed(self):
+        brief = self.lay(record=rec_with("가 나\r다"))
+        before = brief.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual((cp.returncode, last(cp)), (4, "record-source: UNLOADABLE 1줄 — 첫 줄 기록 6째 줄(line_separator)"))
         self.assertEqual(brief.read_bytes(), before)
 
     def test_unloadable_stops_without_writing(self):
@@ -321,6 +330,30 @@ class CheckCli(RepoCase):
         lines = cp.stdout.splitlines()
         self.assertEqual([l.split(" — ")[0] for l in lines[:-1]], ["기록 6째 줄", "기록 8째 줄", "기록 9째 줄"])
         self.assertEqual(lines[-1].split(" — ")[0], "record-source: UNLOADABLE 3줄")
+        # 판결 줄의 꼬리는 걸린 줄 가운데 첫 줄이다(마지막 줄이 아니다)
+        self.assertEqual(lines[-1], "record-source: UNLOADABLE 3줄 — 첫 줄 기록 6째 줄(anchor_in_body)")
+
+    def test_line_break_characters_are_caught_as_line_separator(self):
+        # 축은 글자 종류 — seed_review_log.separator_lines 가 잡는 것 가운데 여럿. 보이는 줄에는 그 글자를 드러낸다.
+        for ch, shown in (("\r", "\\u000d"), ("\u2028", "\\u2028"), ("\x85", "\\u0085"), ("\x0b", "\\u000b")):
+            with self.subTest(ch=repr(ch)):
+                cp = self.check(rec_with("앞 줄", "가 나" + ch + "다"))
+                self.assertEqual(cp.returncode, 4, cp.stdout)
+                lines = cp.stdout.splitlines()
+                self.assertEqual(lines, ["기록 7째 줄 — %s(line_separator): 가 나%s다" % (RS2.reason_text("line_separator"), shown),
+                                         "record-source: UNLOADABLE 1줄 — 첫 줄 기록 7째 줄(line_separator)"])
+                self.assertNotEqual(RS2.reason_text("line_separator"), "line_separator")     # 코드 이름만이 아니라 풀이 글
+
+    def test_crlf_line_ends_are_not_caught(self):
+        cp = self.check(rec_with("가 나 다", "라 마").replace("\n", "\r\n"))
+        self.assertEqual((cp.returncode, cp.stdout), (0, "record-source: LOADABLE\n"))
+
+    def test_anchor_token_anywhere_in_line_is_caught(self):
+        for line in ("앞 **S2** 뒤", "앞 __S3__ 뒤"):
+            with self.subTest(line=line):
+                cp = self.check(rec_with(line))
+                self.assertEqual(cp.returncode, 4, cp.stdout)
+                self.assertTrue(cp.stdout.splitlines()[0].startswith("기록 6째 줄 — "), cp.stdout)
 
     def test_invisible_characters_are_shown_escaped(self):
         cp = self.check(rec_with("- S5 nbsp"))
