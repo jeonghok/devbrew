@@ -501,6 +501,10 @@ READERS = {"conductor_state": {"MachineError", "machine_path", "parse_machine",
                                "EPIC_PR", "RECORDED_MISSING", "recorded_cache_row", "recorded_number", "TRUST"},
            "gh_repo": {"GhStop", "origin_slug"},
            "state_path": {"state_root_for_common"}}
+# 파일마다 허용 — 표지 세션 이력(holder_history)은 기계 상태 읽기와 공용 git 디렉토리 → 상태 루트만 이름으로 가져온다
+READERS_FOR = {"roadmap_status.py": READERS,
+               "holder_history.py": {"conductor_state": {"HOLDERS", "MachineError", "empty", "load", "machine_path"},
+                                     "state_path": {"state_root_for_common"}}}
 
 
 import builtins
@@ -761,8 +765,8 @@ def check(paths):
                         print("%s:%d: 네트워크 · 파일 조작 모듈 %s" % (path, node.lineno, mod))
                     if mod.split(".")[0] in LOCAL and mod.split(".")[0] not in ARGS:
                         names = {a.name for a in node.names} if isinstance(node, ast.ImportFrom) else None
-                        if (os.path.basename(path) == "roadmap_status.py" and mod in READERS and names is not None
-                                and names <= READERS[mod]):
+                        allow = READERS_FOR.get(os.path.basename(path), {})
+                        if mod in allow and names is not None and names <= allow[mod]:
                             for line in reader_writes(mod, names):   # 이름으로 허용한 읽기 함수 — 그 몸과 부르는 같은 모듈 함수에 쓰기가 없다
                                 print("%s:%d: %s" % (path, node.lineno, line))
                         else:
@@ -821,10 +825,10 @@ fresh(os.environ.get("LOCAL_DIR"), sys.argv[1:])
 check(sys.argv[1:])
 PY
 }
-out="$(LOCAL_DIR="$S" static_check "$RS" "$S/check_bundle_coverage.py" "$S/roadmap_model.py" "$S/team_layout.py" "$S/spec_review_bundle.py" "$S/repo_defaults.py" "$S/section6.py" "$S/brief_body.py" "$S/team_check.py" "$S/team_files.py" "$S/workflow_superpowers.py" "$S/job_results.py" "$S/job_guard.py" "$S/team_status.py" "$S/branch_tip.py" "$S/human_lines.py" "$S/session_record.py" "$S/legacy_names.py" "$S/plugin_tag.py")"; rc=$?
+out="$(LOCAL_DIR="$S" static_check "$RS" "$S/check_bundle_coverage.py" "$S/roadmap_model.py" "$S/team_layout.py" "$S/spec_review_bundle.py" "$S/repo_defaults.py" "$S/section6.py" "$S/brief_body.py" "$S/team_check.py" "$S/team_files.py" "$S/workflow_superpowers.py" "$S/job_results.py" "$S/job_guard.py" "$S/team_status.py" "$S/branch_tip.py" "$S/human_lines.py" "$S/session_record.py" "$S/legacy_names.py" "$S/holder_history.py" "$S/plugin_tag.py")"; rc=$?
 assert_eq "$rc" "0" "정적 검사기가 죽지 않았다(rc 0)"
-assert_eq "$(printf '%s\n' "$out" | grep -v '^CHECKED ')" "" "정적: 열아홉 스크립트에 쓰기 · 네트워크 · git 밖 subprocess · 허용 밖 git · 이름 import · 잠긴 파일 밖 로컬 import 가 없다"
-assert_eq "$(printf '%s\n' "$out" | grep '^CHECKED ')" "CHECKED 19" "정적 검사가 열아홉 스크립트를 셌다"
+assert_eq "$(printf '%s\n' "$out" | grep -v '^CHECKED ')" "" "정적: 스무 스크립트에 쓰기 · 네트워크 · git 밖 subprocess · 허용 밖 git · 이름 import · 잠긴 파일 밖 로컬 import 가 없다"
+assert_eq "$(printf '%s\n' "$out" | grep '^CHECKED ')" "CHECKED 20" "정적 검사가 스무 스크립트를 셌다"
 # 아래 양성 대조는 정적 검사를 묶음 실행 하나(python 한 프로세스)로 돈다 — sc_add 가 목록에 한 줄을 더하고,
 # 단언은 묶음 실행 뒤 <이름>.out 을 읽는다. 묶음마다 모듈 캐시 · LOCAL_DIR 를 새로 한다(fresh).
 TAB="$(printf '\t')"
@@ -850,7 +854,7 @@ printf 'import subprocess\nsubprocess.run(["ls"])\n' > "$T/ctl_run.py"
 sc_add run - "$T/ctl_run.py"
 printf 'import conductor_state\n' > "$T/ctl_local.py"
 sc_add local "$S" "$T/ctl_local.py"
-assert_contains "$(LOCAL_DIR="$S" static_check "$T/ctl_local.py")" "잠긴 파일 밖 로컬 모듈 import conductor_state" "양성 대조: 묶음 없이 부른 정적 검사도 LOCAL_DIR 로 잠긴 파일 밖 로컬 모듈 import 를 잡는다(열아홉 스크립트를 보는 경로)"
+assert_contains "$(LOCAL_DIR="$S" static_check "$T/ctl_local.py")" "잠긴 파일 밖 로컬 모듈 import conductor_state" "양성 대조: 묶음 없이 부른 정적 검사도 LOCAL_DIR 로 잠긴 파일 밖 로컬 모듈 import 를 잡는다(스무 스크립트를 보는 경로)"
 # 상태 계산은 잠긴 파일 밖에서 읽기 함수만 이름으로 가져온다(PR 캐시 · origin 소유자) — 허용 밖 이름 · 모듈째 import · 다른 파일은 잡는다
 mkdir -p "$T/ctlrs/save" "$T/ctlrs/whole" "$T/ctlrs/ghjson" "$T/ctlmods"
 assert_contains "$(cat "$RS")" "from conductor_state import MachineError, machine_path, parse_machine" "양의 짝: 상태 계산이 PR 캐시 읽기 함수를 이름으로 가져온다"
@@ -863,6 +867,18 @@ printf 'from gh_repo import gh_json\n' > "$T/ctlrs/ghjson/roadmap_status.py"
 sc_add ghjson "$S" "$T/ctlrs/ghjson/roadmap_status.py"
 printf 'from gh_repo import origin_slug\n' > "$T/ctl_other.py"
 sc_add other "$S" "$T/ctl_other.py"
+# 표지 세션 이력도 같다 — 허용 밖 이름 · 모듈째 import · 상태 계산 몫의 이름 · git 을 부르는 state_root 는 잡는다
+mkdir -p "$T/ctlhh/save" "$T/ctlhh/whole" "$T/ctlhh/gh" "$T/ctlhh/root"
+assert_contains "$(cat "$S/holder_history.py")" "from conductor_state import HOLDERS, MachineError, empty, load, machine_path" "양의 짝: 표지 세션 이력이 기계 상태 읽기 함수를 이름으로 가져온다"
+assert_contains "$(cat "$S/holder_history.py")" "from state_path import state_root_for_common" "양의 짝: 표지 세션 이력이 상태 루트 계산을 이름으로 가져온다"
+printf 'from conductor_state import load, save\n' > "$T/ctlhh/save/holder_history.py"
+sc_add hhsave "$S" "$T/ctlhh/save/holder_history.py"
+printf 'import conductor_state\n' > "$T/ctlhh/whole/holder_history.py"
+sc_add hhwhole "$S" "$T/ctlhh/whole/holder_history.py"
+printf 'from gh_repo import origin_slug\n' > "$T/ctlhh/gh/holder_history.py"
+sc_add hhgh "$S" "$T/ctlhh/gh/holder_history.py"
+printf 'from state_path import state_root\n' > "$T/ctlhh/root/holder_history.py"
+sc_add hhroot "$S" "$T/ctlhh/root/holder_history.py"
 ctl_reader() {  # ctl_reader <이름> <모듈 파일> <옛 글> <새 글> [<옛 글> <새 글>] — 사본의 읽기 모듈을 바꾸고 묶음 목록에 한 줄을 더한다(글의 \n 은 줄바꿈)
   local n="$1" d="$T/ctlmods/$1" f="$2"; shift 2
   mkdir -p "$d" && cp "$S"/*.py "$d/"
@@ -875,7 +891,7 @@ for old, new in zip(pairs[::2], pairs[1::2]):
         sys.exit("변이 자리 %d개: %r" % (s.count(old), old))
     s = s.replace(old, new)
 open(p, "w", encoding="utf-8").write(s)' "$d/$f" "$@" || { no "변이 적용 안 됨($f)"; return; }
-  sc_add "$n" "$d" "$RS"
+  if [ -n "${CTL_TARGET:-}" ]; then sc_add "$n" "$d" "$d/${CTL_TARGET}"; else sc_add "$n" "$d" "$RS"; fi   # CTL_TARGET — 사본 안의 다른 잠긴 파일을 잰다
 }
 ctl_reader own conductor_state.py 'def own_version() -> str:\n' 'def own_version() -> str:\n    Path("x").write_text("y", encoding="utf-8")\n'
 ctl_reader imported conductor_state.py 'def parse_machine(text: str, roadmap_rel: str, skip: tuple = ()) -> dict:\n' 'def parse_machine(text: str, roadmap_rel: str, skip: tuple = ()) -> dict:\n    _atomic_write(Path("."), "x", "y")\n'
@@ -910,6 +926,7 @@ ctl_own exec 'exec("x = 1")' "금지 호출 exec" "exec 를 잡는다"
 ctl_reader pathalias gh_repo.py 'import sys\n' 'import sys\nfrom shutil import rmtree as Path\n' 'def origin_slug(cwd: str):\n' 'def origin_slug(cwd: str):\n    Path("x")\n'
 ctl_reader importlib gh_repo.py 'import sys\n' 'import sys\nimport importlib\n' 'def origin_slug(cwd: str):\n' 'def origin_slug(cwd: str):\n    importlib.import_module("os")\n'
 ctl_reader default gh_repo.py 'def gh_exe() -> str:\n' 'def gh_exe(_x=open("x", "w")) -> str:\n'
+CTL_TARGET=holder_history.py ctl_reader hhload conductor_state.py 'def load(path: Path, roadmap_rel: str, skip: tuple = ()) -> dict:\n' 'def load(path: Path, roadmap_rel: str, skip: tuple = ()) -> dict:\n    Path("x").write_text("y", encoding="utf-8")\n'
 ctl_reader guard gh_repo.py 'if __name__ == "__main__":\n' 'if __name__ == "__main__" or True:\n'
 printf 'from subprocess import run\n' > "$T/ctl_from.py"
 sc_add from - "$T/ctl_from.py"
@@ -933,6 +950,11 @@ assert_contains "$(sc_out save)" "잠긴 파일 밖 로컬 모듈 import conduct
 assert_contains "$(sc_out whole)" "잠긴 파일 밖 로컬 모듈 import gh_repo" "양성 대조: 모듈째 import 는 잡는다"
 assert_contains "$(sc_out ghjson)" "잠긴 파일 밖 로컬 모듈 import gh_repo" "양성 대조: gh 를 부르는 gh_json 은 잡는다"
 assert_contains "$(sc_out other)" "잠긴 파일 밖 로컬 모듈 import gh_repo" "양성 대조: 허용은 상태 계산 파일에만"
+assert_contains "$(sc_out hhsave)" "잠긴 파일 밖 로컬 모듈 import conductor_state" "양성 대조: 표지 세션 이력이 허용 밖 이름(save)을 함께 가져오면 잡는다"
+assert_contains "$(sc_out hhwhole)" "잠긴 파일 밖 로컬 모듈 import conductor_state" "양성 대조: 표지 세션 이력의 모듈째 import 는 잡는다"
+assert_contains "$(sc_out hhgh)" "잠긴 파일 밖 로컬 모듈 import gh_repo" "양성 대조: 상태 계산 몫의 이름(origin_slug)은 표지 세션 이력에 허용되지 않는다"
+assert_contains "$(sc_out hhroot)" "잠긴 파일 밖 로컬 모듈 import state_path" "양성 대조: git 을 부르는 state_root 는 표지 세션 이력에 허용되지 않는다"
+assert_contains "$(sc_out hhload)" "읽기 함수 conductor_state.load 에 금지 호출 write_text" "양성 대조: 표지 세션 이력이 가져온 load 의 쓰기를 잡는다"
 assert_contains "$(sc_out own)" "읽기 함수 conductor_state.own_version 에 금지 호출 write_text" "양성 대조: parse_machine 이 부르는 함수의 쓰기까지 따라가 잡는다"
 assert_contains "$(sc_out imported)" "읽기 함수 ledger_marker._atomic_write 에 금지 호출 os.open" "양성 대조: 읽기 함수가 가져온 이름(_atomic_write)을 부르면 그 모듈까지 따라가 잡는다"
 assert_contains "$(sc_out argv)" "읽기 함수 gh_repo._origin_url 에 금지 호출 git … remote get-url origin 이 아닌 subprocess" "양성 대조: origin_slug 가 부르는 _origin_url 의 git 이 remote get-url origin 이 아니면 잡는다"
@@ -1035,7 +1057,7 @@ printf 'x\n' >> "$W/README.txt"; after2="$(snap)"; git -C "$W" checkout -q -- RE
 # ── 6. 변이 — 첫째 부모 이력 제한(D4.24)과 조상 아님 조건(D1.1)에 이빨이 있는지 ──────
 M="$T/mut"; mkdir -p "$M"; cp "$S/section6.py" "$S/brief_body.py" "$S/check_bundle_coverage.py" "$S/roadmap_model.py" "$S/team_layout.py" "$S/repo_defaults.py" "$S/legacy_names.py" \
   "$S/conductor_state.py" "$S/gh_repo.py" "$S/state_path.py" "$S/ledger_marker.py" "$S/workflow_superpowers.py" \
-  "$S/team_status.py" "$S/job_results.py" "$S/job_guard.py" "$S/team_check.py" "$S/team_files.py" "$S/branch_tip.py" "$S/human_lines.py" "$S/session_record.py" "$M/"
+  "$S/team_status.py" "$S/job_results.py" "$S/job_guard.py" "$S/team_check.py" "$S/team_files.py" "$S/branch_tip.py" "$S/human_lines.py" "$S/session_record.py" "$S/holder_history.py" "$M/"
 # 변이 사본의 conductor_state 가 자기 판을 읽는 자리(../.claude-plugin) — 없으면 기계 상태를 못 읽어 변이가 머지 판정 보류로 간다
 mkdir -p "$T/.claude-plugin"; cp "$S/../.claude-plugin/plugin.json" "$T/.claude-plugin/"
 sed 's/"log", "--first-parent", "--merges"/"log", "--merges"/' "$RS" > "$M/roadmap_status.py"

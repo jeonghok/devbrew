@@ -10,6 +10,11 @@
 - 지침을 읽지 못했을 때 내던 `[devbrew-guideline]` 알림 줄이 없어졌다.
 - 그 지침을 가리키던 구절을 걷었다 — quality-pipeline 의 이해글 문단, `references/e2e.md`.
 
+## [19.6.1] — 2026-12-12
+
+### Changed
+- 같이 싣는 설정 읽기 파일(`repo_defaults.py`)에 관문 켬 읽기 함수 `human_gate_on` 이 한 곳으로 모였다. quality-gates 의 동작은 그대로다.
+
 ## [19.6.0] — 2026-12-10
 
 ### Added

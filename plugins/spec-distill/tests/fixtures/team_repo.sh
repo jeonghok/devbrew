@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 팀 로드맵 셸 테스트가 함께 source 하는 팀 레포 만들기. 부르는 쪽이 ROOT · T 를 정하고 shared/tests/assert.sh 를 먼저 source 한다.
-# source 하면 S · RW · RS · W · g · js · status · put · decide · sync 와 사람 줄 도우미(SID · SID2 · CL · SFX · led · claim ·
-# answer · human · approved)와 시작 묶음 도우미(bundle · refused · check · finish_attempt · write_line · push_br · push_main · rcheck · reasons · hand_result · use_repo · new_repo · repo_copy)가 생기고, team_repo 를 부르면 W 에 레포가 선다.
+# source 하면 S · RW · RS · W · g · js · status · put · decide · sync 와 사람 줄 도우미(SID · SID2 · SID3 · CL · SFX · led · claim ·
+# answer · human · approved · hand_over · take_back · spec_head)와 시작 묶음 도우미(bundle · refused · check · finish_attempt · write_line · push_br · push_main · rcheck · reasons · hand_result · use_repo · new_repo · repo_copy)가 생기고, team_repo 를 부르면 W 에 레포가 선다.
 export PYTHONDONTWRITEBYTECODE=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 S="$ROOT/plugins/spec-distill/scripts"
 RW="$S/roadmap_write.py"
@@ -9,6 +9,7 @@ RS="$S/roadmap_status.py"
 W="$T/repo"
 SID="00000000-0000-4000-8000-00000000c0de"          # 지휘 표지를 쥔 가짜 세션
 SID2="00000000-0000-4000-8000-00000000c0df"         # 그 세션을 이어받은 가짜 세션
+SID3="00000000-0000-4000-8000-00000000c0e1"         # 표지를 넘겨받았다 돌려준 셋째 가짜 세션
 export CLAUDE_CONFIG_DIR="$T/claude"                  # 세션 기록 자리 — 실제 설정 폴더를 읽지 않는다
 export TZ=UTC                                         # 사람 줄의 날짜는 답한 시각의 지역 날짜다 — 테스트는 UTC 로 고정한다
 CL="$S/conductor_ledger.py"
@@ -74,6 +75,20 @@ human() {  # human <종류> <과제> [계획|-] [관문 이름|-] [날짜] — �
 approved() {  # approved <human 의 인자…> — 줄을 적고 그 과제의 INTENT.md 를 커밋한다
   [ "$(human "$@")" = "0" ] && g add -- "$TM/jobs/$2/INTENT.md" && g commit -qm "$1 — $2"
 }
+hand_over() {  # hand_over <세션> — 지금 표지를 쥔 세션이 release 하고 그 세션이 claim 한다(rc 를 확인한다). 이미 그 세션이 쥐었으면 그대로
+  local owner
+  [ "$(led claim --roadmap "$RM" --session "$1")" = "0" ] && return 0
+  owner="$(sed -n 's/^다른 세션(\(.*\))이 이 로드맵을 지휘하고 있다.*/\1/p' "$T/led.txt")"
+  [ -n "$owner" ] || { echo "hand_over: 쥔 세션을 읽지 못했다 — $(cat "$T/led.txt")" >&2; return 1; }
+  [ "$(led release --roadmap "$RM" --session "$owner")" = "0" ] && grep -q '^표지를 풀었다$' "$T/led.txt" \
+    && [ "$(led claim --roadmap "$RM" --session "$1")" = "0" ] || { echo "hand_over: 넘기지 못했다 — $(cat "$T/led.txt")" >&2; return 1; }
+}
+take_back() {  # take_back <머리> — 표지를 SID3 에 넘기고 SID3 가 그 머리의 질문에 「수정 필요」 를 고른 뒤 SID 로 돌려받는다(답은 2026-11-20 13:00 UTC)
+  [ -n "$1" ] || { echo "take_back: 머리가 비었다" >&2; return 1; }
+  hand_over "$SID3" && python3 "$SFX" answer --config "$CLAUDE_CONFIG_DIR" --session "$SID3" --question "$1 — 다시 묻는 질문" \
+    --label "수정 필요" --when 2026-11-20T13:00:00.000Z > /dev/null && hand_over "$SID"
+}
+spec_head() { g show "$2:$TM/jobs/$1/INTENT.md" | sed -n "s/^- spec 승인 · .* · design\.md@\([0-9a-f]\{8\}\) · .*/$1 @\1/p" | tail -n 1; }   # spec_head <과제> <브랜치> — 그 브랜치 INTENT.md 의 마지막 spec 승인 줄의 머리
 
 bundle() {  # bundle <start_bundle 인자…> — W 에서 과제 시작 묶음을 불러 rc 를 echo 한다. 출력은 $T/b.txt · 표준 오류는 $T/b.err
   (cd "$W" && python3 "$S/start_bundle.py" --roadmap "$RM" "$@") > "$T/b.txt" 2> "$T/b.err"; echo $?

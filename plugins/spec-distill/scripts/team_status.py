@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import branch_tip  # noqa: E402
+import holder_history  # noqa: E402
 import human_lines  # noqa: E402
 import job_results  # noqa: E402
 import repo_defaults  # noqa: E402
@@ -209,6 +210,9 @@ class Reader:
         self.lead_tip = lead_tip   # 규칙을 읽을 상태 브랜치 끝(rules_tip 이 준 것) — None 이면 기본 브랜치
         self._shallow = []
         self._gate = []
+        self._notes = []        # 모인 알림 글(`알림:` 머리 없이) — take_notes 가 내고 비운다
+        self._sessions = None   # 표지 세션 이력 — 처음 sessions() 를 부를 때 짓는다(읽기는 대조 판정이 처음 필요할 때)
+        self._told = []         # 이미 낸 이력 알림
 
     def shallow(self):
         """얕은 클론이면 사유 한 줄, 아니면 None — 한 번만 묻는다. 묻지 못해도 셀 수 없음으로 본다."""
@@ -224,18 +228,38 @@ class Reader:
     def gate_on(self) -> bool:
         """사람 줄 관문이 켜져 있는가 — 처음 불릴 때 레포 설정을 읽어 둔다. 설정을 읽지 못하면 켜진 것이다(J19)."""
         if not self._gate:
-            try:
-                resolved = repo_defaults.resolve(self.git.cwd)
-                self._gate.append(bool(resolved["errors"]) or repo_defaults.gate_on(resolved["values"]))
-            except repo_defaults.SettingsError:
-                self._gate.append(True)
+            self._gate.append(repo_defaults.human_gate_on(self.git.cwd))
         return self._gate[0]
 
+    def sessions(self) -> human_lines.Sessions:
+        """이 Reader 의 출력 하나가 함께 쓰는 표지 세션 이력 — 처음 부를 때 짓고, 기계 상태는 대조 판정이 처음 필요할 때 읽는다."""
+        if self._sessions is None:
+            self._sessions = holder_history.sessions(self.git.cwd, self.team.roadmap)
+        return self._sessions
+
+    def _note(self, text: str) -> None:
+        if text not in self._notes:
+            self._notes.append(text)
+
+    def take_notes(self) -> list:
+        """그때까지 모인 알림 글(겹침 없이 · `알림:` 머리 없이)을 내고 비운다 — 갈라져 뺀 브랜치 · 결정 기록을 읽지 못한 끝 · 이력 알림."""
+        out = list(self._notes)
+        if self._sessions is not None:
+            for text in self._sessions.notes():
+                if text not in self._told and text not in out:
+                    self._told.append(text)
+                    out.append(text)
+        self._notes = []
+        return out
+
     def job_tips(self, branches: list) -> list:
-        """그 과제 블록 브랜치들의 끝(read_tip 이 고른 것 — 끝이 없거나 갈라진 브랜치는 뺀다) 뒤에 기본 브랜치 커밋, 겹침 없이."""
+        """그 과제 블록 브랜치들의 끝(read_tip 이 고른 것 — 끝이 없거나 갈라진 브랜치는 뺀다) 뒤에 기본 브랜치 커밋, 겹침 없이.
+        갈라져 뺀 브랜치는 알림으로 모은다(take_notes)."""
         out = []
         for name in branches:
-            commit = read_tip(self.git, name)[0]
+            commit, _note, split = read_tip(self.git, name)
+            if split:
+                self._note("%s 의 줄을 읽지 않았다 — %s" % (name, split))
             if commit and commit not in out:
                 out.append(commit)
         if self.main and self.main not in out:
@@ -243,8 +267,10 @@ class Reader:
         return out
 
     def scope(self, tip: str, job: str, branches: list) -> human_lines.Scope:
-        lines, _notes = human_lines.collect(self.git, self.team, job, [tip] + self.job_tips(branches))
-        return human_lines.Scope(self.git, self.team, job, tip, lines, self.gate_on())
+        lines, notes = human_lines.collect(self.git, self.team, job, [tip] + self.job_tips(branches))
+        for text in notes:
+            self._note(text)
+        return human_lines.Scope(self.git, self.team, job, tip, lines, self.gate_on(), self.sessions())
 
     def read(self, tree, path: str):
         return self.read_default(path) if tree is None else self.git.blob(tree, path)
@@ -501,6 +527,7 @@ class Reader:
             block["approved"] = None
             return "설계 중", RECORD_UNREAD + why, specs, plans
         got, no = human_lines.passed(self.scope(tip, job, block.get("branches") or []), human_lines.KIND_SPEC, None, deep=False)
+        block["notes"].extend(self.take_notes())
         when = got.date if got else None
         block["approved"] = when
         if got is None:
