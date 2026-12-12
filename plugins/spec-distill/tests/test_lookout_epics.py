@@ -225,6 +225,49 @@ class Epics(StateRepoCopy):
         self.report(fine)["exit"] = 1   # 짝 — 검사할 수 있는 보고서면 사유가 없다
         self.assertEqual(self.entry(atlas=fine)[1], [])
 
+    # ── 리뷰 1차 고침(R13 · I2) ──
+
+    def merge_b1(self):
+        """feature/b1 을 trunk 에 머지하고 origin/trunk 를 로컬에서 옮긴다(origin 주소가 GitHub 꼴이라 push 하지 않는다).
+        같은 스펙 경로를 글로만 적은 다른 계획도 기본 브랜치에 둔다 — `**Spec:**` 가 다른 스펙이라 그 에픽의 계획이 아니다."""
+        self.g("merge", "-q", "--no-ff", "-m", "Merge pull request #7 from o/feature/b1", "feature/b1")
+        self.commit_at(T_PLAN, {"docs/superpowers/plans/2026-01-08-other.md":
+                                "# 딴 계획\n\n**Spec:** `docs/superpowers/specs/other.md`\n\n%s 를 본떴다\n\n### Task 1: 딴\n" % SPEC})
+        self.g("update-ref", "refs/remotes/origin/trunk", "HEAD")
+
+    def test_merged_epic_plans_come_from_the_default_commit(self):   # R13 — 끝난 에픽도 계획 · 태스크를 싣는다
+        self.merge_b1()
+        atlas = self.atlas()
+        block = next(b for b in self.report(atlas)["blocks"] if b["id"] == "B1")
+        self.assertEqual((block["stage"], block["plans"], block["tip"]), ("머지됨", [], None))   # 전제 — 상태 계산은 계획을 내지 않는다
+        item, problems = self.entry(atlas=atlas)
+        e = item["epics"][0]
+        self.assertEqual(e["plans"], [{"path": PLAN, "first_commit_at": T_PLAN,
+                                       "tasks": [{"n": 1, "title": "가"}, {"n": 2, "title": "나"}]}])
+        self.assertEqual((e["stage"], e["spec"]["approved_at"]), ("머지됨", T_APPROVE))
+        self.assertEqual([p for p in problems if p[0] == "epic"], [])
+
+    def test_merged_epic_without_plans_folder_says_so(self):   # R13 — 계획 자리를 모르면 빈 목록과 사유
+        self.merge_b1()
+        atlas = self.atlas()
+        self.report(atlas)["settings"] = None
+        item, problems = self.entry(atlas=atlas)
+        self.assertEqual(item["epics"][0]["plans"], [])
+        self.assertEqual([(p, r) for p, r, _w in problems if p == "epic"], [("epic", "%s B1" % rm(BETA))])
+
+    def test_broken_machine_state_attributes_nothing(self):   # I2 — AC25: 적힌 번호를 확인하지 못했으면 귀속하지 않는다
+        gh = {"by_number": {}, "issues": {}, "by_branch": {"feature/b1": [gh_pr(3, "merged")]}}
+        atlas = self.atlas()
+        report = self.report(atlas)
+        report["machine"], report["machine_error"] = None, "3줄: 읽지 못한 줄 'x'"
+        item, problems = self.entry(atlas=atlas, gh=gh)
+        self.assertEqual((item["epics"][0]["prs"], item["epics"][0]["merged"]), ([], 0))
+        self.assertIn(("roadmap", rm(BETA), cp.machine_error_line("3줄: 읽지 못한 줄 'x'")), problems)
+        report["machine"], report["machine_error"] = {"PR": [], cs.EPIC_PR: []}, None   # 짝 — 읽은 빈 상태면 브랜치 규칙
+        item, problems = self.entry(atlas=atlas, gh=gh)
+        self.assertEqual([p["number"] for p in item["epics"][0]["prs"]], [3])
+        self.assertFalse([p for p in problems if "기계 상태" in p[2]])
+
 
 if __name__ == "__main__":
     unittest.main()

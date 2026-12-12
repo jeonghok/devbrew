@@ -24,6 +24,7 @@ import conductor_state as cs  # noqa: E402
 import control_plane as cp  # noqa: E402
 import gh_repo  # noqa: E402
 import roadmap_model as R  # noqa: E402
+import roadmap_status as RS  # noqa: E402
 import team_files  # noqa: E402
 import workflow_superpowers as WS  # noqa: E402
 
@@ -241,20 +242,43 @@ def _plan(cwd, deadline, tree, path, ref, problems):
             "tasks": [{"n": n, "title": t} for n, t in WS.task_heads(text or "")]}
 
 
-def _epic(cwd, deadline, b, fields, atlas, machine, gh, rel, problems) -> dict:
+def plans_on_default(cwd: str, commit, specs: list, plans_dir):
+    """(계획 경로들, 사유 | None) — 끝 브랜치가 없는 블록(머지됨 · 다음 브랜치 없는 일부 머지)의 계획을 기본 브랜치 커밋에서
+    찾는다. 상태 계산(roadmap_status)이 시작 흔적을 볼 때 쓰는 찾기 그대로다: `Git.grep_files` 로 스펙 경로가 적힌 계획
+    파일을 고르고 `plan_specs` 로 `**Spec:**` 줄이 그 스펙을 가리키는 것만 남긴다. 단계는 건드리지 않는다.
+    `roadmap_status.Git` 은 마감 시각 없이 git 을 부른다."""
+    if not commit or not plans_dir:
+        return [], "끝난 에픽의 계획을 찾지 못했다 — %s 를 모른다" % ("기본 브랜치 커밋" if not commit else "계획 자리(plans_dir)")
+    git = RS.Git(cwd)
+    found = sorted({p for s in specs for p in git.grep_files(commit, s, plans_dir)
+                    if RS.plan_specs(git.blob(commit, p) or "") & set(specs)})
+    if git.failures:
+        return found, "끝난 에픽의 계획 찾기 — %s" % git.failures[0]
+    return found, None
+
+
+def _epic(cwd, deadline, b, fields, atlas, report, gh, rel, problems) -> dict:
     ref = "%s %s" % (rel, b.get("id"))
     tree = b.get("tip") or atlas.get("default_commit")
     specs = b.get("specs") or []
     does, does_not = scope_parts(fields.get("범위"))
     bundle_text = _show(cwd, deadline, atlas.get("default_commit"), b["bundle"]) if b.get("bundle") else None
     branches = b.get("branches") or []
-    prs = epic_prs(b.get("id"), branches, machine, gh, atlas.get("default_branch"))
+    if report.get("machine_error"):   # 적힌 번호를 확인하지 못했다 — 귀속하지 않는다(사유는 로드맵 줄)
+        prs = []
+    else:
+        prs = epic_prs(b.get("id"), branches, report.get("machine"), gh, atlas.get("default_branch"))
+    plans = b.get("plans") or []
+    if not plans and specs and not b.get("tip"):   # 상태 계산은 끝 브랜치가 없는 블록의 계획을 내지 않는다
+        plans, why = plans_on_default(cwd, atlas.get("default_commit"), specs, (report.get("settings") or {}).get("plans_dir"))
+        if why:
+            problems.append(("epic", ref, why))
     return {
         "id": b.get("id"), "title": b.get("title"), "stage": b.get("stage"), "reason": b.get("reason"),
         "deps": b.get("deps") or [],
         "branches": [{"branch": s.get("branch"), "tip": s.get("tip")} for s in b.get("branch_states") or []],
         "spec": _spec(cwd, deadline, tree, specs[0], ref, problems) if specs else None,
-        "plans": [_plan(cwd, deadline, tree, p, ref, problems) for p in b.get("plans") or []],
+        "plans": [_plan(cwd, deadline, tree, p, ref, problems) for p in plans],
         "bundle": b.get("bundle"),
         "intent": R.field_text(fields["의도"]) if "의도" in fields else None,
         "does": does, "does_not": does_not,
@@ -265,13 +289,16 @@ def _epic(cwd, deadline, b, fields, atlas, machine, gh, rel, problems) -> dict:
 
 def roadmap_entry(cwd: str, rel: str, report: dict, atlas: dict, state_root, gh, deadline) -> tuple:
     """(「출력 꼴」 의 roadmaps[] 항목, [(part, ref, 사유)]). 보고서가 검사 불가(exit 3 · 4)면 읽힌 칸만 싣고
-    ("roadmap", rel, 사유) 를 더한다. issues 는 이 로드맵 문서가 가리키는 번호를 gh["issues"] 에서 찾은 것(번호 차례, gh 가
+    ("roadmap", rel, 사유) 를 더한다. 기계 상태를 읽지 못했으면(machine_error) 그 사유를 싣고 어느 에픽에도 PR 을 귀속하지
+    않는다 — 적힌 번호가 없다는 것을 확인하지 못했다. issues 는 이 로드맵 문서가 가리키는 번호를 gh["issues"] 에서 찾은 것(번호 차례, gh 가
     None 이면 빈 목록)."""
     problems = []
     key = cp.folder_name(rel)
     if report.get("exit") in UNCHECKED:
         why = report.get("unknown_reasons") or report.get("format_errors") or ["상태 계산이 검사 불가로 끝났다"]
         problems.append(("roadmap", rel, " · ".join(str(w) for w in why)))
+    if report.get("machine_error"):
+        problems.append(("roadmap", rel, cp.machine_error_line(report["machine_error"])))
     text = _show(cwd, deadline, atlas.get("default_commit"), rel)
     if text is None:
         problems.append(("roadmap", rel, "로드맵 문서를 기본 브랜치 커밋에서 읽지 못했다"))
@@ -290,7 +317,7 @@ def roadmap_entry(cwd: str, rel: str, report: dict, atlas: dict, state_root, gh,
         "source_brief": R.unquote(meta.get("source_brief") or "") or None,
         "conductor_session": session,
         "issues": [found[n] for n in numbers if n in found],
-        "epics": [_epic(cwd, deadline, b, fields.get(b.get("id"), {}), atlas, report.get("machine"), gh, rel, problems)
+        "epics": [_epic(cwd, deadline, b, fields.get(b.get("id"), {}), atlas, report, gh, rel, problems)
                   for b in report.get("blocks") or []],
     }
     return item, problems
