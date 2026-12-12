@@ -75,13 +75,13 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 
 | 번호 | 자리 | 지금 | 고치는 꼴 | 보이는 변화 |
 |---|---|---|---|---|
-| RC42 | `plugins/spec-distill/scripts/check_brief.py` — 거부 말 `:1908` · 경계 사유 `:1815` · 웹 끔 알림 `:81-83` | `N1b — {msg} (payload §6 앵커: …)` · `…나머지」(N1a)도 「payload §6」(N1b)도…` · `…금지(N1a)·…요구(#13)·…결속(N2)은…` | 번호 꼬리표 `N1a` · `N1b` · `N2` · `#13` 만 뗀다(앞머리 `N1b — ` 와 괄호째). 나머지 글자는 그대로다 | 게이트의 판정 JSON 과 stderr 알림(도구 출력 — 모델이 읽고 고친다) |
+| RC42 | `plugins/spec-distill/scripts/check_brief.py` — 거부 말 `:1908` · 경계 사유 `:1815` · 웹 끔 알림 `:81-83` | `N1b — {msg} (payload §6 앵커: …)` · `…나머지」(N1a)도 「payload §6」(N1b)도…` · `…금지(N1a)·…요구(#13)·…결속(N2)은…` | 번호 꼬리표 `N1a` · `N1b` · `N2` · `#13` 만 뗀다(앞머리 `N1b — ` 와 괄호째). 나머지 글자는 그대로다 — 거부 말은 `{msg}` 로 바로 시작한다(예: `audit §6 의 S2 가 payload §6 에 없다 (payload §6 앵커: …)`) | 게이트의 판정 JSON 과 stderr 알림(도구 출력 — 모델이 읽고 고친다) |
 | RC43 | `plugins/spec-distill/references/compression.md:50-51` | `…금지(N1a) · …전부(N1b) · …결속(N2).` | 괄호 셋을 지운다. 문장은 그대로다 | 없음(모델이 읽는 글) |
 | RC104 | `plugins/project-init/switches.md:13` · `plugins/project-init/README.md:101` | `` `disableAllHooks`(모든 플러그인의 훅이 함께 꺼진다) `` | `` `disableAllHooks`(모든 플러그인의 훅과 설정에 직접 적은 훅이 함께 꺼진다) `` — 두 파일을 같은 글자로 | 은퇴한 끄기 이름을 켠 사용자의 진입 화면 `대신:` 줄 · README |
 | RC122 | `plugins/spec-distill/scripts/state_path.py:63-66` | `[spec-distill] session_id unresolved (env+payload empty) — state write skipped, hook output retained` | `, hook output retained` 를 지운다(이제 없는 훅을 말한다). 나머지 글자는 그대로다 | 세션 번호를 못 구했을 때의 stderr 한 줄 |
 | RC100(스크립트) | `plugins/spec-distill/scripts/build_brief_bundle.py` 머리말의 종료 2 목록 `:33-34` | `상태 파일을 읽지 못함 · 원자료를 찾았는데 --raw-audit 없음 · --raw-audit 가 … 아님 · 찾지 못했는데 --raw-audit 를 받음` | 코드가 가르는 차례(`raw_source_block`)로 — 「찾지 못했는데 `--raw-audit` 를 받음」 을 「원자료를 찾았는데 `--raw-audit` 없음」 앞으로 옮긴다 | 없음(머리말) |
 | RC100(skill) | `plugins/spec-distill/skills/reviewing-brief/SKILL.md:335-336` 의 `blob_rc == 2` 괄호 | 같은 목록 · 같은 차례 | 같은 옮김 | 없음(모델이 읽는 글) |
-| RC85 | `plugins/spec-distill/scripts/roadmap_draft_entry.py` — `check-path` 를 부르는 같은 꼴의 블록 둘(`:193-199` · `:251-256`) | 호출 → 종료 코드 3 이면 마지막 사유 줄, 그 밖의 0 아닌 코드면 내부 오류 — 가 두 번 적혀 있다 | 한 함수로 묶는다. 출력 글자와 종료 코드는 바이트로 같다. `path-inside` 블록(`:259-263`)은 거절 판정이 달라(0 아닌 모든 코드) 함께 묶을지는 구현이 정한다 — 묶어도 출력이 같아야 한다 | 없음 |
+| RC85 | `plugins/spec-distill/scripts/roadmap_draft_entry.py` — `check-path` 를 부르는 같은 꼴의 블록 둘(`:193-199` · `:251-256`) | 호출 → 종료 코드 3 이면 마지막 사유 줄, 그 밖의 0 아닌 코드면 내부 오류 — 가 두 번 적혀 있다 | 한 함수로 묶는다. 출력 글자와 종료 코드는 바이트로 같다. `path-inside` 블록(`:259-263`)은 거절 판정이 달라(0 아닌 모든 코드) 묶지 않는다 | 없음 |
 | RC31 | `shared/settings/legacy_names.py:77` `roadmap_folder_name` | 부르는 곳이 테스트 세 줄뿐이다 | 함수를 지우고 `plugins/spec-distill/tests/test_legacy_names.py:51-53` 의 세 줄을 지운다 | 없음 |
 
 - RC42 와 RC43 은 한 PR 에서 함께 간다(사용자 2026-12-05 — E5 설계 대화).
@@ -123,6 +123,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 ### §5 판 · 기록
 
 - 판이 오르는 플러그인: spec-distill(RC42 · RC43 · RC122 · RC100 둘 · RC85 · RC31) · quality-gates(RC31 — `shared/settings/legacy_names.py` 를 링크로 싣는다) · project-init(RC104 의 `switches.md`).
+- 올리는 폭은 셋 다 patch 다 — 동작은 그대로이고 바뀌는 것은 글자와 정리다.
 - CHANGELOG 항목은 플러그인마다 하나다. quality-gates 항목은 「동작 변화 없음 — 공유 설정 파일에서 부르는 곳 없는 함수를 지웠다」 만 적는다.
 - RC42 · RC104 · RC122 는 보이는 글자가 바뀌므로 spec-distill · project-init 항목에 바뀐 글자를 적는다.
 - 앞선 결정을 다시 여는 항목은 없다 — 「사용자 결정」 으로 미뤄 둔 행 둘(RC82 · RC112)은 닫는다. 재결정 기록 세 칸(RC13)은 쓰지 않는다.
@@ -274,12 +275,12 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
   - PR 하나로 간다(「1」).
 - **설계자가 정한 것**(사용자가 정하지 않았다 — 리뷰와 승인에서 고칠 수 있다).
   - RC123 을 닫는 쪽으로 바꾼 것. 설계 대화의 목록에는 「고친다」 로 냈다(§3).
-  - RC85 에서 `path-inside` 블록을 함께 묶을지를 구현에 맡긴 것.
+  - RC85 에서 `check-path` 블록 둘만 묶고 `path-inside` 블록은 묶지 않는 것.
   - RC42 의 확인이 `N1b` 대신 어느 글자로 거부를 가릴지를 구현에 맡긴 것.
   - 이미 닫힌 여섯도 `## 미룸` 표에 적어 셈을 한 표로 모은 것.
-  - 판 올림의 폭(patch 인지)을 계획에 맡긴 것.
+  - 판을 올리는 폭을 patch 로 잡은 것.
 - **계획은 하나다.**
-- **계획의 첫 과제가 볼 것:** 여덟 자리가 그대로인가(글자로 찾는다) · 그사이 열린 PR 이 `## Files to Modify` 의 파일을 건드리는가(§4) · RC42 의 `N1b` 를 찾는 확인이 표의 넷 말고 더 있는가 · `roadmap_folder_name` 을 부르는 곳이 새로 생기지 않았는가.
+- **계획의 첫 과제가 볼 것:** 여덟 자리가 그대로인가(글자로 찾는다) · 그사이 열린 PR 이 `## Files to Modify` 의 파일을 건드리는가(§4) · RC42 의 `N1b` 를 찾는 확인이 표의 넷 말고 더 있는가 · 꼬리표를 뗀 뒤 그 거부를 가릴 글자가 다른 거부 말에 없는가(후보를 코드에서 확정한다) · `roadmap_folder_name` 을 부르는 곳이 새로 생기지 않았는가.
 - **조사 기록.** 계획은 §2 · §3 의 표와 묶음(E6.md)만으로 짤 수 있다. 설계 전 조사 기록은 git 이 추적하지 않는 지휘 파일이라 지휘자가 계획 담당자의 과제 글에 경로로 넘긴다.
 - **확인하지 못한 것**(조사 기록에서 옮김). 테스트는 돌리지 않았다 — 무는 테스트는 글자 찾기와 읽기로 찾았다. RC42 · RC121 의 판정 글자가 사용자 화면으로 그대로 옮겨지는 자리가 없는지는 skill 두 곳만 읽어 판단했다. 열린 PR 과의 겹침은 파일 단위와 항목 글자로만 쟀다. 닫는 항목의 「일어난 사례가 없다」 는 재현을 시도하지 않았다는 뜻이다 — 일어나지 않음을 확인한 것이 아니다.
 
@@ -287,5 +288,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 
 - 2026-12-12 · 설계 전 조사 — 하위 agent(opus)가 묶음의 항목마다 지금 코드에서 근거를 다시 확인했다(기준 `959cee9ae`). 항목 스물아홉 — 남아 있음 스물셋 · 이미 고쳐짐 하나 · 대상이 사라짐 다섯.
 - 2026-12-12 · 설계 대화 — 설계자가 남은 스물셋을 성격 넷으로 나눠 보이고 2026-12-09 의 방향을 이 에픽에도 적용할지 물었다. 사용자 「좁게 간다」. 보이는 글이 달라지는 여섯 줄의 표와 그 밖의 목록에 「좋아」, 묶는 방법 셋 가운데 「1」(PR 하나).
+
+- 2026-12-12 · 설계문서 점검 — 하위 agent(sonnet)가 계획을 짜는 처지에서 문서를 읽었다. 질문 셋(RC42 에서 뗀 뒤의 첫 글자와 가릴 글자 · RC85 의 셋째 블록 · 판을 올리는 폭) — 사용자가 답할 것은 없어 설계자가 문서에 적었다.
 
 ## 결정 기록
