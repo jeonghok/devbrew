@@ -1,6 +1,6 @@
 # 새 형식 켜기 전 수리 — 계획 5 역할을 둘로 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task (실행 방식: Subagent-driven — 사용자 2026-12-12 리더 세션의 질문 창). Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** team 형식의 역할을 leader · worker 둘로 줄인다 — designer · writer 의 역할 목록 자리 · 역할 문서 틀 · 이 레포의 사본 · 문서의 「넷」 · 그 둘을 쓰는 테스트를 걷고, 리더와 담당자의 구분 · 단계의 기본 역할 · 결과 파일 머리의 `role` 칸은 남긴다(설계 §7 · AC38).
 
@@ -19,7 +19,7 @@
 - 종료 코드는 있는 뜻만 쓴다 — 0 통과 · 1 어긋남/거절 · 2 사용법 · 3 검사 불가. 새 코드 · 새 알림 · 새 문구를 만들지 않는다.
 - 걷어내기 방향(사용자 2026-12-09): 모델이 사용자에게 말하는 방식을 정하는 글(고정 문구 · 형식 지시 · 결과 글 틀)과 그 문장을 글자로 무는 테스트를 새로 더하지 않는다. 문서(형식 정본 · README · CHANGELOG)를 고친 글자를 무는 단언을 새로 쓰지 않는다. 스크립트 출력(사용법 문구 · 거절 사유)을 무는 테스트는 쓴다.
 - 뒤집히는 테스트: 기존 단언이 붉어지면 `.claude/e4-plan5/flipped-tests.md`(git 이 추적하지 않는다)의 표에 한 줄을 적고 고친다. 칸: `테스트 파일:줄과 단언 | 까닭(§7 의 어느 문장) | 옛 기대값 → 새 기대값 | 지우거나 느슨하게 했나`. §7 이 정한 변화(역할 둘 · 이름 다시 받기 · 거절)로 설명되지 않는 붉음은 고치지 않고 멈춰 리더에게 돌려보낸다. 픽스처만 고친 것도 적는다.
-- 지우기 · 합치기 · 줄이기는 아래 「지우는 테스트」 표에 적힌 것만 한다 — 그 표는 계획 검토 때 리더가 사용자에게 보여 승인받는다(`docs/testing.md` 「지우기 · 합치기 · 줄이기의 승인과 기록」). 구현 중 표에 없는 지우기 · 줄이기가 필요해지면 멈추고 같은 다섯 칸 표를 리더에게 돌려보낸다.
+- 지우기 · 합치기 · 줄이기는 아래 「지우는 테스트」 표에 적힌 것만 한다 — 그 표는 사용자가 승인했다(2026-12-12 「셋 다 승인한다」 · `docs/testing.md` 「지우기 · 합치기 · 줄이기의 승인과 기록」). 구현 중 표에 없는 지우기 · 줄이기가 필요해지면 멈추고 같은 다섯 칸 표를 리더에게 돌려보낸다.
 - 과제 구현 agent 는 전체 스위트를 돌리지 않는다 — 과제 경계에서는 그 과제의 좁은 테스트만 돈다. 전체 스위트는 머지 전 리더의 대조가 한 번 돈다. 손으로 돌려야 하면 리더 지시서가 준 공유 잠금 줄(`<spec-distill 설치본>/scripts/suite_lock.py run --lock <지휘 자원 폴더>/suite-lock --owner e4-plan5 --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`)만 쓴다 — 하위 agent 에게 보내는 글에도 지시서의 그 줄을 절대 경로째 그대로 싣는다. 못 잡으면 주인 · 잡은 시각을 보고한다.
 - 테스트 명령에 `LC_ALL` 을 붙이지 않는다. 파이썬 테스트는 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest <파일>` 로, 셸 테스트는 `bash <파일>` 로 돌린다(zsh 가 아니다). 셸 테스트의 통과는 끝 줄 `Total: N | Pass: N | Fail: 0` 이다.
 - bash 3.2: `$var` 바로 뒤에 한글 · 「」 가 오면 `${var}` 로 쓴다.
@@ -47,7 +47,7 @@
 - `plugins/spec-distill/tests/evals/` 의 케이스 둘(`roadmap-status-arg-*`)은 이 계획이 고치는 파일을 가리키지 않는다.
 - 열린 PR 과 겹치는 파일: #453(판 하한 걷기) — 두 플러그인의 `plugin.json` · `CHANGELOG.md`, spec-distill `README.md`(125 · 437 – 455행 근처 — 이 계획의 195행과 다른 자리), `tests/test_team_docs.py`(485행 근처 — 이 계획은 그 파일을 고치지 않는다). #459(공통 글쓰기 규칙 걷기) — 두 플러그인의 `plugin.json` · `CHANGELOG.md`, spec-distill `README.md`(439행 근처). #455 · #458 — 겹침 없음. 판 파일 충돌은 머지 차례에 따라 리더가 합칠 때 맞춘다.
 
-## 지우는 테스트 (계획 검토 때 사용자 승인을 받는다 — `docs/testing.md` 의 다섯 칸)
+## 지우는 테스트 (사용자 승인을 받았다 — 2026-12-12 「셋 다 승인한다」 · 리더 세션의 질문 창 · `docs/testing.md` 의 다섯 칸)
 
 | 테스트(파일과 케이스) | 판정(「값 대비 비용」) | 지키던 것 | 겹침 상대를 열어 봤나 | 보안 확인이 섞였나 |
 |---|---|---|---|---|
