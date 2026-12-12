@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/references/brief-handoff.md
 #
-# AC8 · AC16 — 핸드오프 자리(interview 의 다음 세션 줄 · brief 템플릿 §7 · spec-review description)가
+# AC8 · AC16 — 핸드오프 자리(interview 의 다음 단계 줄 · brief 템플릿 §7 · spec-review description)가
 # brainstorming → `spec-distill:spec-review` → writing-plans 순서를 싣고, `spec-review` 의 게이트 없는
-# 두 종료 경로가 같은 복귀 지시로 끝나는가. spec-review 승인 게이트(로드맵 에픽의 이어 가는 게이트) · 다음 세션 줄 · 정지 요건도 잰다.
+# 두 종료 경로가 같은 복귀 지시로 끝나는가. spec-review 승인 게이트(로드맵 에픽의 이어 가는 게이트) · 다음 단계 줄 · 정지 요건도 잰다.
 #
 # **정적 락이다.** 문구의 존재와 순서만 증명한다 — 오케스트레이터가 그 문구대로 부르는지는
 # 재지 못한다(AC14 수동 e2e 몫). 게이트 없는 종료의 «실행 출력»은
@@ -48,8 +48,8 @@ print("앞 없음" if i < 0 else "뒤 없음" if j < 0 else "ok" if i < j else "
   if [ "$r" = "ok" ]; then ok "$1: '$3' → '$4'"; else no "$1: 순서 판정 $r ('$3' → '$4')"; fi
 }
 
-# ── 다음 세션 줄 — 표지 블록의 한 줄 (①·② 공통) ────────────────────────────
-NSL_MARK='**다음 세션 줄 — ①/② 공통**'
+# ── 다음 단계 줄 — 표지 블록의 한 줄 ────────────────────────────
+NSL_MARK='**다음 단계 줄**'
 nsl() { awk -v m="$NSL_MARK" '$0==m{f=1;next} f&&NF{print;exit}' "$1" | sed -e 's/^> `//' -e 's/`$//'; }
 # 줄 앞 `@<…>` 토큰들을 다루는 셋 — 목록 원소(토큰)가 늘어도 같은 판정이 나온다(설계 G3).
 #   lead_only <줄>        줄 안의 꺾쇠 자리표가 줄 앞 토큰의 이름뿐이면 ok
@@ -77,7 +77,7 @@ bh_sec() { awk -v h="## $2" '$0==h{f=1;next} f&&/^## /{exit} f' "$1"; }   # bh_s
 bh_items() { bh_sec "$1" "$2" | sed -n 's/^- //p'; }                        # 그 절의 불릿 문장(불릿을 뗀 글)
 POINT_BS='시작하기 전에 ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md 의 ## brainstorming 지시 절을 읽고 그 지시를 따른다 — 그 파일의 플러그인 루트 변수는 ${CLAUDE_PLUGIN_ROOT} 로 읽는다. 읽지 못하면 추측하지 말고 멈춰 보고한다.'
 POINT_CM='시작하기 전에 ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md 의 ## 공통 지시 절을 읽고 그 지시를 따른다 — 그 파일의 플러그인 루트 변수는 ${CLAUDE_PLUGIN_ROOT} 로 읽는다. 읽지 못하면 추측하지 말고 멈춰 보고한다.'
-# 지시 문장 열아홉 — 옛 다음 세션 줄의 열다섯(그 순서, 「사용자 선호:」 라벨만 뗐다 — 아래 낱말 대조는 문장마다 뜻 낱말 하나 또는 그 문장 전체를 본다)과, --plan 문장 뒤에 끼운 superpowers 낱말 읽기 · 등급 두 칸 · 등급 옮기기 · 가벼운 등급 문장 넷(모델 등급 설계 §6 — 같은 글자: test_model_routing_docs.py · test_end_gates.sh). 있는 것 검토 괄호와 마지막 전체 리뷰의 묻는 구절은 에픽 넘김 줄과 같은 글자다(test_end_gates.sh).
+# 지시 문장 열아홉 — 옛 다음 단계 줄의 열다섯(그 순서, 「사용자 선호:」 라벨만 뗐다 — 아래 낱말 대조는 문장마다 뜻 낱말 하나 또는 그 문장 전체를 본다)과, --plan 문장 뒤에 끼운 superpowers 낱말 읽기 · 등급 두 칸 · 등급 옮기기 · 가벼운 등급 문장 넷(모델 등급 설계 §6 — 같은 글자: test_model_routing_docs.py · test_end_gates.sh). 있는 것 검토 괄호와 마지막 전체 리뷰의 묻는 구절은 에픽 넘김 줄과 같은 글자다(test_end_gates.sh).
 cat > "$TMP/want_bs.txt" <<'WANT'
 confirmed 항목은 근거 있으면 보고 후 재결정 가능, 임의 변경은 금지.
 brief 의 §2 확정 항목뿐 아니라 §3 열린 질문 · §4 조사 · §5 위험을 번호째 설계의 입력으로 읽는다 — 압축 요약에 기대지 말고 첨부한 brief 를 다시 읽는다.
@@ -130,12 +130,12 @@ builder check
 WANT
 ONE="$(nsl "$FIN")"
 n1="$(grep -cE '^[[:space:]]*> `(@<[^<>]+> )+이 context brief 로' "$FIN" || true)"
-if nonempty "다음 세션 줄" "$ONE"; then
-  assert_eq "$n1" "1" "다음 세션 줄 모양의 인용 줄이 finishing.md 에 정확히 하나 (①·② 가 따로 정의하지 않는다)"
-  assert_eq "$(split_line "$ONE" first)" "@<brief-path>" "다음 세션 줄의 첫 토큰은 @<brief-path> (주 산출물)"
+if nonempty "다음 단계 줄" "$ONE"; then
+  assert_eq "$n1" "1" "다음 단계 줄 모양의 인용 줄이 finishing.md 에 정확히 하나 (갈래마다 따로 정의하지 않는다)"
+  assert_eq "$(split_line "$ONE" first)" "@<brief-path>" "다음 단계 줄의 첫 토큰은 @<brief-path> (주 산출물)"
   # F4 AC1 — 줄은 brief 첨부 · 시작 문장 · 지시 파일을 가리키는 문장뿐이다(등호 — 문장 하나가 더 붙어도 실패한다)
-  assert_eq "$(split_line "$ONE" rest)" "이 context brief 로 Skill superpowers:brainstorming 을 시작하라. ${POINT_BS}" "F4 AC1: 다음 세션 줄은 시작 문장과 지시 파일을 가리키는 문장뿐이다"
-  assert_eq "$(lead_only "$ONE")" "ok" "다음 세션 줄 안의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름뿐이다"
+  assert_eq "$(split_line "$ONE" rest)" "이 context brief 로 Skill superpowers:brainstorming 을 시작하라. ${POINT_BS}" "F4 AC1: 다음 단계 줄은 시작 문장과 지시 파일을 가리키는 문장뿐이다"
+  assert_eq "$(lead_only "$ONE")" "ok" "다음 단계 줄 안의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름뿐이다"
   assert_eq "$(lead_only '@<a> x <a> y')" "ok" "꺾쇠 규칙: 줄 앞 토큰의 이름은 줄 안에 다시 쓸 수 있다"
   assert_eq "$(lead_only '@<a> x <b> y')" "no" "꺾쇠 규칙 양성 대조: 줄 앞 토큰에 없는 이름은 거부한다"
   # F4 AC2 — 지시 파일의 brainstorming 절의 k 번째 문장이 k 번째 뜻 낱말(want_bs_words)을 싣는다 — 빠짐 · 순서 바뀜은 차례 대조가, 더해짐은 문장 수 19 가 잡는다
@@ -155,7 +155,7 @@ if nonempty "다음 세션 줄" "$ONE"; then
   k=0
   while IFS= read -r s; do
     k=$((k + 1))
-    assert_not_contains "$ONE" "$s" "F4 AC1: 지시 문장 ${k} 이 다음 세션 줄에 없다"
+    assert_not_contains "$ONE" "$s" "F4 AC1: 지시 문장 ${k} 이 다음 단계 줄에 없다"
   done < "$TMP/want_bs.txt"
   assert_eq "$k" "19" "F4 AC1(양성 대조): 지시 문장 열아홉을 줄과 대조했다"
   # AC8 · AC16 — 순서는 지시 절 안에서 잰다
@@ -164,7 +164,7 @@ if nonempty "다음 세션 줄" "$ONE"; then
   order "brainstorming 지시 절" "$INS" "--plan" "--impl"
   order "brainstorming 지시 절" "$INS" "이 brief 의 설계는 설계문서를 쓰는 크기다" "spec-distill:spec-review"
   assert_not_contains "$INS" "보다 이 순서가 우선한다" "AC1: 지시 절에 brainstorming 지시를 덮어쓰는 문장이 없다(D42)"
-  assert_not_contains "$ONE" "보다 이 순서가 우선한다" "AC1: 다음 세션 줄에 brainstorming 지시를 덮어쓰는 문장이 없다(D42)"
+  assert_not_contains "$ONE" "보다 이 순서가 우선한다" "AC1: 다음 단계 줄에 brainstorming 지시를 덮어쓰는 문장이 없다(D42)"
   # 두 절은 서로를 가리키지 않는다(양성 짝: 두 절을 읽었다 — 위 문장 수 열아홉 · 아래 공통 지시 등호)
   assert_not_contains "$(bh_sec "$BH" 'brainstorming 지시')" '공통 지시' "F4: brainstorming 지시 절이 공통 지시 절을 가리키지 않는다"
   assert_not_contains "$(bh_sec "$BH" '공통 지시')" 'brainstorming 지시' "F4: 공통 지시 절이 brainstorming 지시 절을 가리키지 않는다"
@@ -227,7 +227,7 @@ if nonempty "진입 펜스" "$FENCE"; then
   assert_contains "$FENCE" "$RETURN_TAIL" "진입 펜스가 복귀 지시 문장을 갖는다"
 fi
 
-# ── spec-review 승인 게이트 2단계 — 로드맵 에픽의 이어 가는 게이트 · 다음 세션 줄 · 「/new 후」 정지 요건 ─────
+# ── spec-review 승인 게이트 2단계 — 로드맵 에픽의 이어 가는 게이트 · 다음 단계 줄 · 「/new 후」 정지 요건 ─────
 GATE="$(awk '/^## 게이트$/{f=1;next} f&&/^## /{exit} f' "$SKILL")"
 if nonempty "spec-review 게이트 절" "$GATE"; then
   GF="$(printf '%s\n' "$GATE" | tr '\n' ' ' | tr -s ' ')"
@@ -258,8 +258,8 @@ if nonempty "spec-review 게이트 절" "$GATE"; then
            '사유 한 줄 · 지휘자 줄(`/spec-distill:epic-conductor <roadmap 절대경로>`) · 손으로 커밋할 설계문서 경로 · 위치를 보이고 턴을 끝낸다'; do
     assert_contains "$RM" "$n" "Review Focus 2: REFUSED 갈래 — $n"
   done
-  # Review Focus 5 — 부르기 실패면 부르지 않고 사유 · 다음 세션 줄 · 위치. 설명만 하고 끝내면 polite stop.
-  for n in '부르기 실패 — Skill 도구가 `spec-distill:epic-conductor` 를 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 세션 줄(지휘자 줄) · 위치를 보이고 턴을 끝낸다' \
+  # Review Focus 5 — 부르기 실패면 부르지 않고 사유 · 다음 단계 줄 · 위치. 설명만 하고 끝내면 polite stop.
+  for n in '부르기 실패 — Skill 도구가 `spec-distill:epic-conductor` 를 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 단계 줄(지휘자 줄) · 위치를 보이고 턴을 끝낸다' \
            '승인을 고르고 지휘자를 부르지 않은 채 설명만 하고 끝내면 polite stop 이다'; do
     assert_contains "$RM" "$n" "Review Focus 5: 부르기 실패 갈래 — $n"
   done
@@ -269,10 +269,10 @@ if nonempty "spec-review 게이트 절" "$GATE"; then
   # 확인은 뒤집는 문장(「다만 REFUSED 여도 같은 턴에 지휘자를 부른다」)이 문단 어디에 끼어도 통과하므로, 이 핀이 어긋날 때 자리를
   # 짚는 진단용이다. 게이트 절 전체(`$GF` · `$GATE`)를 훑는 확인은 이 핀이 덮지 못하는 따로 선 잠금이다.
   # 꼬리만 맞추면 REFUSED 문장 앞에 낀 문장을 못 잡는다. 이 문단을 고치면 여기 기대 글자도 함께 고친다.
-  RM_WANT='**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 지휘자.** 설계문서 frontmatter 에 `roadmap:` 줄이 있고 지휘 세션 없이 부른 리뷰면 2단계 질문도 정본의 「이어 가는 게이트 — 선택지 셋」 이다(지휘 세션이 돌린 로드맵 에픽은 아래 「지휘 세션이 돌린 리뷰면 — 승인 질문 하나」) — 「승인 — 이어서 지휘자」 · 「수정 필요」 · 「멈춤」. 「수정 필요」 는 아래 「수정 필요」 의 후속 갈래 그대로이고(로드맵 에픽이라 갈래가 넷이다), 「멈춤」 은 리뷰 상태를 보존하고 끝낸다. 승인이면 `### 미커밋 확인` 을 돈 뒤 아래 `### 커밋 — 이어 가는 게이트의 승인` 펜스를 돈다. 판결이 `spec-commit: CLEAN` 이나 `spec-commit: COMMITTED` 면 아래 writing-plans 줄을 「계획 agent 의 입력(지휘자가 넘긴다 — 지휘자 없이 이 세션에서 이어 갈 때만 친다)」 머리 아래 보인 뒤, 같은 턴에 Skill 도구로 `spec-distill:epic-conductor` 를 `<roadmap 절대경로>` 인자로 부른다(`<roadmap 절대경로>` 는 아래 「로드맵 에픽이면 — 둘째 줄은 지휘자 호출」 의 것). 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 지휘자를 부르지 않는다 — 지휘자는 git 에서 상태를 다시 계산하므로 커밋되지 않은 설계문서를 보지 못한다. 그때는 사유 한 줄 · 지휘자 줄(`/spec-distill:epic-conductor <roadmap 절대경로>`) · 손으로 커밋할 설계문서 경로 · 위치를 보이고 턴을 끝낸다. 부르기 실패 — Skill 도구가 `spec-distill:epic-conductor` 를 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 세션 줄(지휘자 줄) · 위치를 보이고 턴을 끝낸다. 승인을 고르고 지휘자를 부르지 않은 채 설명만 하고 끝내면 polite stop 이다. 기타 칸은 위 문단과 같다 — 「`/new` 후」 면 둘째 줄이 지휘자 줄이다. 그 갈래에서도 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 손으로 커밋할 설계문서 경로를 함께 보이고, 그 문서를 커밋한 뒤 두 줄을 입력하라고 알린다 — 지휘자는 커밋되지 않은 설계문서를 보지 못한다.'
+  RM_WANT='**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 지휘자.** 설계문서 frontmatter 에 `roadmap:` 줄이 있고 지휘 세션 없이 부른 리뷰면 2단계 질문도 정본의 「이어 가는 게이트 — 선택지 셋」 이다(지휘 세션이 돌린 로드맵 에픽은 아래 「지휘 세션이 돌린 리뷰면 — 승인 질문 하나」) — 「승인 — 이어서 지휘자」 · 「수정 필요」 · 「멈춤」. 「수정 필요」 는 아래 「수정 필요」 의 후속 갈래 그대로이고(로드맵 에픽이라 갈래가 넷이다), 「멈춤」 은 리뷰 상태를 보존하고 끝낸다. 승인이면 `### 미커밋 확인` 을 돈 뒤 아래 `### 커밋 — 이어 가는 게이트의 승인` 펜스를 돈다. 판결이 `spec-commit: CLEAN` 이나 `spec-commit: COMMITTED` 면 아래 writing-plans 줄을 「계획 agent 의 입력(지휘자가 넘긴다 — 지휘자 없이 이 세션에서 이어 갈 때만 친다)」 머리 아래 보인 뒤, 같은 턴에 Skill 도구로 `spec-distill:epic-conductor` 를 `<roadmap 절대경로>` 인자로 부른다(`<roadmap 절대경로>` 는 아래 「로드맵 에픽이면 — 둘째 줄은 지휘자 호출」 의 것). 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 지휘자를 부르지 않는다 — 지휘자는 git 에서 상태를 다시 계산하므로 커밋되지 않은 설계문서를 보지 못한다. 그때는 사유 한 줄 · 지휘자 줄(`/spec-distill:epic-conductor <roadmap 절대경로>`) · 손으로 커밋할 설계문서 경로 · 위치를 보이고 턴을 끝낸다. 부르기 실패 — Skill 도구가 `spec-distill:epic-conductor` 를 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 단계 줄(지휘자 줄) · 위치를 보이고 턴을 끝낸다. 승인을 고르고 지휘자를 부르지 않은 채 설명만 하고 끝내면 polite stop 이다. 기타 칸은 위 문단과 같다 — 「`/new` 후」 면 둘째 줄이 지휘자 줄이다. 그 갈래에서도 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 손으로 커밋할 설계문서 경로를 함께 보이고, 그 문서를 커밋한 뒤 두 줄을 입력하라고 알린다 — 지휘자는 커밋되지 않은 설계문서를 보지 못한다.'
   assert_eq "${RM% }" "$RM_WANT" "Review Focus 2 · 5: 로드맵 에픽 문단 전체가 기대 글자와 같다(뒤집는 문장이 문단 어디에 끼어도 실패)"
   # 기타 칸 「/new 후」 는 두 줄을 보이고 턴을 끝낸다.
-  assert_contains "$GF" '기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면 미커밋 확인 · 커밋 펜스를 돈 뒤 `/new` 와 다음 세션 줄 두 줄을' "AC8: 기타 칸 「/new 후」 가 두 줄을 노출한다"
+  assert_contains "$GF" '기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면 미커밋 확인 · 커밋 펜스를 돈 뒤 `/new` 와 다음 단계 줄 두 줄을' "AC8: 기타 칸 「/new 후」 가 두 줄을 노출한다"
   assert_contains "$GF" '턴을 끝낸다(아래 정지 요건이 선다)' "AC8: 기타 칸 「/new 후」 가 턴을 끝내고 정지 요건이 선다"
   assert_contains "$GF" '맥락 압축을 뜻하는 말을 적으면 불분명한 말로 보고 다시 묻는다' "Review Focus 1: 기타 칸의 맥락 압축 말은 다시 묻는다"
   assert_contains "$GF" '기타 칸은 위 문단과 같다 — 「`/new` 후」 면 둘째 줄이 지휘자 줄이다' "AC8: 로드맵 에픽의 기타 칸 「/new 후」 는 지휘자 줄을 보인다"
@@ -310,28 +310,28 @@ if nonempty "spec-review 게이트 절" "$GATE"; then
   done
   assert_not_contains "$BR" '채택한 결정이 없으면 고친 행은' "AC13: 알림이 고친 행만 덮지 않는다 — 내용을 더한 절도 다시 온다(양성 짝: 위 「고친 행과 내용을 더한 절은」)"
   assert_not_contains "$BR" '`- 결정 · <YYYY-MM-DD>' "AC34: 되돌림 결정 줄에 읽히지 않는 옛 꼴(B 번호 없는 줄머리)이 없다(양성 짝: 위 B<n> 꼴)"
-  BR3="$(printf '%s\n' "$BR" | awk '/^\*\*다음 세션 줄 — ①\/② 공통\*\*/{exit} {print}')"
+  BR3="$(printf '%s\n' "$BR" | awk '/^\*\*다음 단계 줄\*\*/{exit} {print}')"
   BR_RD="$(printf '%s\n' "$BR3" | grep -n '^Read \${CLAUDE_PLUGIN_ROOT}/references/redecompose\.md$' | cut -d: -f1)"
   [ -n "$BR_RD" ] && ok "AC33: 재분해 Read 줄이 「수정 필요」 문단 안에 들여쓰기 없이 있다" || no "AC33: 재분해 Read 줄이 「수정 필요」 문단 안에 없다(들여썼거나 꼬리가 붙었다)"
   RSL="$(nsl "$SKILL")"
-  if nonempty "spec-review 다음 세션 줄" "$RSL"; then
-    assert_eq "$(split_line "$RSL" first)" "@<spec_path>" "spec-review 다음 세션 줄의 첫 토큰은 @<spec_path> (주 산출물)"
+  if nonempty "spec-review 다음 단계 줄" "$RSL"; then
+    assert_eq "$(split_line "$RSL" first)" "@<spec_path>" "spec-review 다음 단계 줄의 첫 토큰은 @<spec_path> (주 산출물)"
     case "$(split_line "$RSL" rest)" in
-      "이 설계문서로 Skill superpowers:writing-plans 를 시작하라."*) ok "spec-review 다음 세션 줄이 토큰 뒤에 writing-plans 를 부른다" ;;
-      *) no "spec-review 다음 세션 줄의 토큰 뒤 머리가 다르다: $RSL" ;;
+      "이 설계문서로 Skill superpowers:writing-plans 를 시작하라."*) ok "spec-review 다음 단계 줄이 토큰 뒤에 writing-plans 를 부른다" ;;
+      *) no "spec-review 다음 단계 줄의 토큰 뒤 머리가 다르다: $RSL" ;;
     esac
-    assert_contains "$RSL" "보고 후 재결정" "spec-review 다음 세션 줄이 C4 문장을 싣는다"
-    assert_grep "$RSL" '임의 변경.*금지' "spec-review 다음 세션 줄이 임의 변경 금지를 싣는다"
+    assert_contains "$RSL" "보고 후 재결정" "spec-review 다음 단계 줄이 C4 문장을 싣는다"
+    assert_grep "$RSL" '임의 변경.*금지' "spec-review 다음 단계 줄이 임의 변경 금지를 싣는다"
     for n in 'check_bundle_coverage.py --plan <spec_path>' '계획에 없는 AC 는 계획에 더한다' \
              '## Acceptance Criteria 의 AC 목록' '구현됨 · 미룸 · 빠짐' 'git 이 추적하지 않는 파일' \
              '## 미룸 표' 'check_bundle_coverage.py --impl <spec_path>'; do
-      assert_contains "$RSL" "$n" "AC1 · AC10: spec-review 다음 세션 줄(writing-plans 진행 안내)에 「${n}」"
+      assert_contains "$RSL" "$n" "AC1 · AC10: spec-review 다음 단계 줄(writing-plans 진행 안내)에 「${n}」"
     done
-    assert_contains "$RSL" '고른 실행 방식의 마지막 전체 리뷰' "AC42: 승인 게이트 다음 세션 줄이 고른 실행 방식의 마지막 전체 리뷰를 말한다"
-    assert_not_contains "$RSL" 'SDD 의 마지막 전체 리뷰' "AC42: 다음 세션 줄이 SDD 로 고정하지 않는다(양성 짝: 위 줄)"
+    assert_contains "$RSL" '고른 실행 방식의 마지막 전체 리뷰' "AC42: 승인 게이트 다음 단계 줄이 고른 실행 방식의 마지막 전체 리뷰를 말한다"
+    assert_not_contains "$RSL" 'SDD 의 마지막 전체 리뷰' "AC42: 다음 단계 줄이 SDD 로 고정하지 않는다(양성 짝: 위 줄)"
     USED='설계문서 ## 있는 것 검토 절이 고른 것을 실제로 썼는지(같은 것을 다시 만들지 않았는지)도 묻게 한다.'
-    assert_contains "$RSL" "$USED" "있는 것 먼저: 승인 게이트 다음 세션 줄의 마지막 전체 리뷰가 고른 것을 썼는지 묻는다(같은 글자: test_end_gates.sh)"
-    assert_eq "$(lead_only "$RSL")" "ok" "spec-review 다음 세션 줄의 꺾쇠 자리표는 <spec_path> 뿐이다"
+    assert_contains "$RSL" "$USED" "있는 것 먼저: 승인 게이트 다음 단계 줄의 마지막 전체 리뷰가 고른 것을 썼는지 묻는다(같은 글자: test_end_gates.sh)"
+    assert_eq "$(lead_only "$RSL")" "ok" "spec-review 다음 단계 줄의 꺾쇠 자리표는 <spec_path> 뿐이다"
   fi
   STOP="$(printf '%s\n' "$GATE" | awk '/^- \*\*명령 노출 뒤 조기 진행 금지 — 「\/new 후」 의 정지 요건\*\*/{f=1;print;next} f&&/^- /{f=0} f' | tr '\n' ' ' | tr -s ' ')"
   [ -n "$STOP" ] && ok "spec-review(양성): 「/new 후」 의 정지 요건 불릿을 읽었다" || no "spec-review: 「/new 후」 의 정지 요건 불릿이 없다 — 아래 단언이 공허하다"
@@ -355,7 +355,7 @@ SKF_ALL="$(cat "$SKILL")"   # 글자 그대로 대조한다(괄호가 든 말이
 for n in '/compact' '압축 게이트' '옵션 넷' '넷 대신' '두 갈래(①/②)' '①/② 의 것' '①/② 의 정지 요건' '③ 의 후속' '은 ④ 다' '③ 의 갈래' '③ 을 고르면' '③ 이면' '③ 수정' '③ 의 수정' '자동 압축' '진행을 막지 않는다'; do
   assert_not_contains "$SKF_ALL" "$n" "spec-review: 지운 압축 꼴 · 번호 가리킴이 없다 — $n"
 done
-assert_grep "$(cd_all)" 'epic-handoff\.md' "conducting.md 가 에픽 넘김 줄 reference 를 가리킨다(고아 reference 방지 — 나눈 일의 다음 세션 줄은 지휘자 호출이 됐다)"
+assert_grep "$(cd_all)" 'epic-handoff\.md' "conducting.md 가 에픽 넘김 줄 reference 를 가리킨다(고아 reference 방지 — 나눈 일의 다음 단계 줄은 지휘자 호출이 됐다)"
 # 「위 복귀 문장」 을 가리키는 행보다 앞에 그 문장의 전문이 있다 — 가리킬 앞 자리가 사라지면 모델이 복귀 지시를 낼 근거가 없다
 first_full="$(grep -nF "[spec-distill] $RETURN_TAIL" "$SKILL" | head -1 | cut -d: -f1)"
 first_ref="$(grep -nF '위 복귀 문장' "$SKILL" | head -1 | cut -d: -f1)"

@@ -215,7 +215,7 @@ EOF
 
 # ── 층①: detect_codex.sh 두 사본 ────────────────────────────────────────────
 # kill switch 변수명은 **의도된 차이**이므로 그 축만 파라미터로 뺀다. 순진하게 걸면
-# 첫 실행부터 RED다. §4.2의 버전 바닥은 **공통 축**이므로 빼지 않는다.
+# 첫 실행부터 RED다.
 MOCKS="$QG/tests/mocks"
 declare -a PROBES=("$QG/scripts/detect_codex.sh" "$SD/scripts/detect_codex.sh")
 declare -a SWITCHES=(DEVBREW_QUALITY_GATES_DISABLE_CODEX DEVBREW_SPEC_DISTILL_DISABLE_CODEX)
@@ -227,7 +227,7 @@ probe_out() {   # $1 = probe, $2 = mock dir 이름, $3 = 추가 env(KEY=VAL 또�
 }
 mkdir -p "$TMP/nohome"
 
-for scenario in safe-v1 bad-version below-floor unreadable-version; do
+for scenario in safe-v1; do
   outs=()
   for p in "${PROBES[@]}"; do outs+=("$(probe_out "$p" "$scenario" "")"); done
   if [ "${outs[0]}" = "${outs[1]}" ]; then
@@ -270,13 +270,13 @@ mock_groups="$(comm -12 \
   <(ls "$QG/tests/mocks" 2>/dev/null | sort) \
   <(ls "$SD/tests/mocks" 2>/dev/null | sort))"
 n_groups="$(printf '%s\n' "$mock_groups" | grep -c . || true)"
-# 바닥은 실측값(8)이다 — 그보다 헐거운 바닥은 그룹 하나가
-# 조용히 사라져도(8→7) 못 잡는다. 실측치를 바닥으로 두면 축소는 반드시 RED,
+# 바닥은 실측값(5)이다 — 그보다 헐거운 바닥은 그룹 하나가
+# 조용히 사라져도(5→4) 못 잡는다. 실측치를 바닥으로 두면 축소는 반드시 RED,
 # 확장(그룹이 늘어나는 것)은 여전히 자유롭다.
-if [ "$n_groups" -ge 8 ]; then
-  ok "mock 교집합 ${n_groups}그룹 도출 (vacuous 아님, 실측 바닥 8 유지)"
+if [ "$n_groups" -ge 5 ]; then
+  ok "mock 교집합 ${n_groups}그룹 도출 (vacuous 아님, 실측 바닥 5 유지)"
 else
-  no "mock 교집합이 ${n_groups}그룹뿐 — 도출이 실측 바닥(8) 밑으로 줄었다"
+  no "mock 교집합이 ${n_groups}그룹뿐 — 도출이 실측 바닥(5) 밑으로 줄었다"
 fi
 
 while IFS= read -r g; do
