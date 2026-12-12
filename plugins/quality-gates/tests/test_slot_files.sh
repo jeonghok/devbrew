@@ -30,8 +30,9 @@
 #   recritic_dispatch_paths — 재비판 dispatch 가 경로 칸 넷을 싣고 글 칸(scope · findings · diff · intent)을 싣지 않는다.
 #   recritic_retry          — Step 3.5 대조 펜스가 응답 없음 · 맞음 · 지어낸 값을 가르고, 칸 사본 펜스를 다시 돌리면
 #                             끝 값 넷이 모두 바뀌어 앞 응답이 통과하지 않는다 · 칸 사본 펜스가 맨 앞에서 앞 응답을
-#                             지운다(펜스가 중간에 멈춰도) · 다시 부르기 규칙의 글 여섯(발동 조건 · 실패 뒤 상태 ·
-#                             한 번뿐 · ok 면 안 부름)을 retry 케이스가 잡고 좁히기 · 뒤집기 변이가 RED 다.
+#                             지운다(펜스가 중간에 멈춰도) · prepare · 지우기가 실패하면 멈추고 지우기 실패 줄이 실제
+#                             원인을 알린다 · retry 케이스가 step 5 규칙 문단을 줄바꿈을 걷은 글 전체로 잡아
+#                             좁히기 · 끼워 넣기 · 뒤집기 · 빼기 변이가 RED 다.
 #   synth_fences_pass_slots — Step 3.9 · Step 4 합성 펜스가 둘 다 `--recritic-slot` 넷(재비판 칸 사본)을 넘긴다.
 #   pre_anon_not_in_session — 익명화 전 목록 · 대응표 · 응답 사본은 `$RV` 에만 — 본문에 `$RD/findings.yaml` ·
 #                             `$RD/recritic-map` · `$RD/resp-` 가 없다(AC2).
@@ -271,24 +272,47 @@ def transfer():
 
 # 재비판 다시 부르기 규칙(Step 3.5) — 발동 조건 · 지우기 · 실패 뒤 상태 · 한 번뿐 · 칸 사본 다시 쓰기.
 # 조건과 결과를 한 덩이로 잡아, 좁히거나 뒤집은 규칙이 통과하지 못하게 한다.
-RETRY = (
-    "마지막 줄이 `ok` 면 다시 부르지 않는다.",
-    "`fail: 끝 값 없음` · `fail: 읽지 못함` · `fail: 응답 없음`(첫 호출이 실패해",
-    "이면 재비판을 한 번 다시 부른다 — step 2 의 펜스를 다시 돌리고(그 펜스가 첫 응답을 먼저 지운다),",
-    "두 번째 호출이 실패했거나 빈 응답이면 파일이 없는 채로 둔다",
-    "다시 부르는 것은 한 번뿐이다.",
-    "재비판을 다시 부를 때도 이 펜스를 다시 돌린다",
+# step 5 의 규칙 문단은 줄바꿈 · 들여쓰기를 걷어 낸 글 전체가 이것과 같아야 한다 — 낱말을 끼우거나
+# 빼거나 뒤집으면 RED. 글을 고칠 때는 이 기대 글도 함께 고친다.
+RETRY_RULE = (
+    "마지막 줄이 `ok` 면 다시 부르지 않는다. `fail: 끝 값 없음` · `fail: 읽지 못함` · "
+    "`fail: 응답 없음`(첫 호출이 실패해 파일이 없다)이면 재비판을 한 번 다시 부른다 — "
+    "step 2 의 펜스를 다시 돌리고(그 펜스가 첫 응답을 먼저 지운다), step 3 의 dispatch 를 "
+    "같은 칸으로 다시 하고, 응답이 오면 step 4 대로 `$RV/recritic.txt` 에 쓴다. "
+    "step 2 의 펜스가 지우기 줄 뒤에서 실패해 다시 부르지 못했거나 두 번째 호출이 실패했거나 "
+    "빈 응답이면 파일이 없는 채로 둔다 — 첫 응답이 남으면 합성기가 그 실패를 「끝 값 없음」 "
+    "으로 잘못 알린다. 펜스가 지우기 줄에서 멈췄으면 첫 응답이 남는다 — 그때 이 각도의 실패 "
+    "원인은 합성기의 「끝 값 없음」 이 아니라 그 줄이 알린 지우기 실패다. 두 번째 응답은 "
+    "대조하지 않는다 — 합성기가 견준다. 다시 부르는 것은 한 번뿐이다."
 )
+RETRY = (
+    "재비판을 다시 부를 때도 이 펜스를 다시 돌린다",
+    "다시 부를 때는 지우기 줄 뒤 어디서 멈춰도 앞 응답이 남지 않는다.",
+)
+RETRY_HEAD = "마지막 줄이 `ok` 면 다시 부르지 않는다."
 
 
 def retry():
-    win = "\n".join(window(read(SKILL).split("\n"), "### Step 3.5 — re-critique (판정 각도)", "### "))
+    lines = window(read(SKILL).split("\n"), "### Step 3.5 — re-critique (판정 각도)", "### ")
+    win = "\n".join(lines)
     if not win:
         bad(SKILL, "Step 3.5 절이 없다")
+    heads = [i for i, ln in enumerate(lines) if ln.strip().startswith(RETRY_HEAD)]
+    if len(heads) != 1:
+        bad(SKILL, "Step 3.5 다시 부르기 규칙 문단의 첫머리가 한 번이 아니다(%d)" % len(heads))
+    else:
+        para = []
+        for ln in lines[heads[0]:]:
+            if not ln.strip():
+                break
+            para.append(ln.strip())
+        got = " ".join(para)
+        if got != RETRY_RULE:
+            bad(SKILL, "Step 3.5 다시 부르기 규칙 문단이 기대 글과 다르다: " + got)
     for k, want in enumerate(RETRY):
         n = win.count(want)
         if n != 1:
-            bad(SKILL, "Step 3.5 다시 부르기 규칙의 %d 째 글이 한 번이 아니다(%d)" % (k + 1, n))
+            bad(SKILL, "Step 3.5 다시 부르기 글의 %d 째가 한 번이 아니다(%d)" % (k + 1, n))
 
 
 {"unreadable": unreadable, "sentences": sentences, "kinds": kinds, "exempt": exempt,
@@ -565,9 +589,22 @@ out="$(prep; echo "rc=$?")"
 mv "$T/review-i1.diff.away" "$RDIR/review-i1.diff"
 case "$out" in *"rc=0") no "리뷰 diff 가 없는데 칸 사본 펜스가 0 으로 끝났다" ;; *) ok "리뷰 diff 가 없으면 칸 사본 펜스가 멈춘다" ;; esac
 [ -e "$RVD/recritic.txt" ] && no "칸 사본 펜스가 멈췄는데 앞 재비판 응답이 남았다" || ok "칸 사본 펜스가 멈춰도 앞 재비판 응답이 남지 않는다"
+# 다시 부를 때 prepare 가 실패하면(앞 익명 목록이 남아 있어도) 펜스가 멈춘다.
+prep >/dev/null
+cp "$RVD/findings.yaml" "$T/findings.keep"
+printf ': [깨진 YAML\n' > "$RVD/findings.yaml"
+out="$(prep; echo "rc=$?")"
+cp "$T/findings.keep" "$RVD/findings.yaml"
+case "$out" in *"rc=0") no "다시 부를 때 prepare 가 실패했는데 칸 사본 펜스가 0 으로 끝났다" ;; *) ok "다시 부를 때 prepare 가 실패하면 칸 사본 펜스가 멈춘다" ;; esac
+# 지우기 자체가 실패하면(그 자리가 비지 않은 폴더) 펜스가 멈추고, 그 줄이 실제 원인을 알린다.
+rm -f "$RVD/recritic.txt"; mkdir -p "$RVD/recritic.txt/x"
+out="$(prep 2>&1; echo "rc=$?")"
+rm -rf "$RVD/recritic.txt"
+case "$out" in *"rc=0") no "지우기가 실패했는데 칸 사본 펜스가 0 으로 끝났다" ;; *) ok "지우기가 실패하면 칸 사본 펜스가 멈춘다" ;; esac
+assert_contains "$out" "실제 원인은 이 지우기 실패다" "지우기 실패 줄이 합성기의 「끝 값 없음」 대신 실제 원인을 알린다"
 S35R="$(awk '/^### Step 3\.5 /{f=1;next} f&&/^### /{exit} f' "$SKILLF")"
 out="$(run "$REPO" retry)"
-if [ -z "$out" ]; then ok "retry_rule — 다시 부르기 규칙의 글 여섯이 Step 3.5 에 한 번씩"
+if [ -z "$out" ]; then ok "retry_rule — 다시 부르기 규칙 문단이 기대 글 그대로 · 펜스 글 둘이 한 번씩"
 else no "retry_rule"; printf '%s\n' "$out" | sed 's/^/      /'; fi
 assert_not_contains "$S35R" "재비판은 한 번 부르므로" "Step 3.5 — 옛 「늘 한 번」 문장이 없다"
 assert_not_contains "$S35R" '먼저 `rm -f "$RV/recritic.txt"` 로' "Step 3.5 — 지우기는 펜스 밖 글로 시키지 않는다"
@@ -729,7 +766,11 @@ if [ -z "$out" ]; then ok "양성 대조 — 손대지 않은 사본의 retry GR
 else no "양성 대조 — 손대지 않은 사본의 retry 가 RED"; printf '%s\n' "$out" | sed 's/^/      /'; fi
 M="$(copy_root m-rt-narrow)" && mutate "$M/$SK" '`fail: 끝 값 없음` · `fail: 읽지 못함` · `fail: 응답 없음`(첫 호출이 실패해' '`fail: 응답 없음`(첫 호출이 실패해' \
   && expect_red "다시 부르기 좁히기 — 응답 없음일 때만" "$M" retry "$SK" || no "변이 준비 실패 — 다시 부르기 좁히기"
-M="$(copy_root m-rt-revive)" && mutate "$M/$SK" "빈 응답이면 파일이 없는 채로 둔다" "빈 응답이면 첫 응답을 되살린다" \
+M="$(copy_root m-rt-insert)" && mutate "$M/$SK" "파일이 없다)이면 재비판을" "파일이 없다) 중 마지막 경우이면 재비판을" \
+  && expect_red "다시 부르기 끼워 넣어 좁히기 — 중 마지막 경우" "$M" retry "$SK" || no "변이 준비 실패 — 끼워 넣기"
+M="$(copy_root m-rt-nowrite)" && mutate "$M/$SK" "응답이 오면 step 4 대로 \`\$RV/recritic.txt\` 에 쓴다." "" \
+  && expect_red "다시 부른 응답 쓰기 빼기" "$M" retry "$SK" || no "변이 준비 실패 — 응답 쓰기 빼기"
+M="$(copy_root m-rt-revive)" && mutate "$M/$SK" "빈 응답이면 파일이 없는 채로" "빈 응답이면 첫 응답을 되살려" \
   && expect_red "실패 뒤 상태 뒤집기 — 첫 응답을 되살린다" "$M" retry "$SK" || no "변이 준비 실패 — 실패 뒤 상태 뒤집기"
 M="$(copy_root m-rt-ok)" && mutate "$M/$SK" "마지막 줄이 \`ok\` 면 다시 부르지 않는다." "마지막 줄이 \`ok\` 여도 한 번 다시 부른다." \
   && expect_red "성공해도 다시 부르기 — ok 여도" "$M" retry "$SK" || no "변이 준비 실패 — ok 여도"
@@ -749,8 +790,12 @@ open(p, "w", encoding="utf-8").write("\n".join(ls))
 PY
   SKILLF_KEEP="$SKILLF"; SKILLF="$M/$SK"
   printf 'qg-slot-end: 0123456789abcdef\n' > "$RVD/recritic.txt"
-  prep >/dev/null
-  if [ -e "$RVD/recritic.txt" ]; then ok "변이 RED — 칸 사본 펜스의 지우기 줄 빼기"; else no "변이 GREEN(이빨 없음) — 칸 사본 펜스의 지우기 줄 빼기"; fi
+  cp "$T/findings.keep" "$RVD/findings.yaml"
+  mo="$(prep; echo "rc=$?")"
+  case "$mo" in
+    *"rc=0") if [ -e "$RVD/recritic.txt" ]; then ok "변이 RED — 칸 사본 펜스의 지우기 줄 빼기"; else no "변이 GREEN(이빨 없음) — 칸 사본 펜스의 지우기 줄 빼기"; fi ;;
+    *) no "변이 준비 실패 — 지우기 줄을 뺀 펜스가 끝까지 돌지 않았다"; printf '%s\n' "$mo" | tail -3 | sed 's/^/      /' ;;
+  esac
   SKILLF="$SKILLF_KEEP"; rm -f "$RVD/recritic.txt" "$RVD/findings.yaml"
 } || no "변이 준비 실패 — 지우기 줄 빼기"
 M="$(copy_root m-kind)" && mutate "$M/$REC" "  - tag: profile

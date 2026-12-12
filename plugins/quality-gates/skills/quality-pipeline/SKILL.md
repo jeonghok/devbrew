@@ -685,10 +685,11 @@ Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다
    TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
    RD="${TOP}/.claude/quality-gates/<session-id>"
    RV="<Step 3 의 RV 절대 경로>"
-   rm -f "$RV/recritic.txt" || { echo "[quality-gates] 앞 재비판 응답을 지우지 못했다 — 재비판을 부르지 않는다" >&2; exit 1; }
+   rm -f "$RV/recritic.txt" || { echo "[quality-gates] 앞 재비판 응답(${RV}/recritic.txt)을 지우지 못했다 — 재비판을 부르지 않는다. 합성기가 재비판을 「끝 값 없음」 으로 알리면 실제 원인은 이 지우기 실패다" >&2; exit 1; }
    cp "$RD/review-i1.diff" "$RV/recritic.diff" || { echo "[quality-gates] Step 1c 의 리뷰 diff 를 재비판 폴더로 복사하지 못했다 — 재비판을 부르지 않는다" >&2; exit 1; }
    python3 "$QG/scripts/synthesize_findings.py" prepare --findings "$RV/findings.yaml" \
-     --out-findings "$RV/recritic-findings.yaml" --out-map "$RV/recritic-map.json"
+     --out-findings "$RV/recritic-findings.yaml" --out-map "$RV/recritic-map.json" \
+     || { echo "[quality-gates] 재비판에 줄 익명 목록을 만들지 못했다 — 재비판을 부르지 않는다" >&2; exit 1; }
    S="$RD/review-i1-slot-recritic-b1-t1"
    python3 "$QG/scripts/qg_nonce.py" attach "$RD/review-i1.names" "${S}-scope.txt" \
      && python3 "$QG/scripts/qg_nonce.py" attach "$RV/recritic-findings.yaml" "${S}-findings.txt" \
@@ -698,7 +699,7 @@ Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다
    cat "${CLAUDE_PLUGIN_ROOT}/references/recritic-code-profile.md" "${CLAUDE_PLUGIN_ROOT}/references/review-criteria.md"
    ```
 
-   If this fence exits non-zero (the diff copy, `prepare` or a slot copy failed), do not dispatch — Step 4 counts the missing response as the
+   If this fence exits non-zero (the delete of the previous response, the diff copy, `prepare` or a slot copy failed), do not dispatch — Step 4 counts the missing response as the
    adjudication angle's primary input failure. `$RV/recritic.diff` 는 Step 1c 의 `$RD/review-i1.diff` 를
    `cp` 한 사본이다 — security-reviewer 에게 준 것과 같은 **raw unified diff**(hunk 만). `git show` · `git format-patch` · `git log -p` 의 출력은 쓰지 않는다 —
    그 출력은 커밋 메시지를 싣는다. 의도 출처는 `<intent>` 슬롯 하나로만 간다.
@@ -707,7 +708,7 @@ Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다
    익명화 전 목록(`$RV/findings.yaml`)과 대응표(`$RV/recritic-map.json`)는 `$RV` 에만 둔다 — 재비판자가 읽기
    도구로 닿으면 누가 낸 지적인지 모른다는 전제가 깨진다. 재비판을 다시 부를 때도 이 펜스를 다시 돌린다 — 칸 사본 넷이 같은 이름(`t1`)에
    새 끝 값으로 덮여, 앞 응답의 값은 더 맞지 않는다. 펜스는 맨 앞에서 앞 응답 `$RV/recritic.txt` 를 지운다 — 처음 돌 때는
-   지울 것이 없고, 다시 부를 때는 펜스가 어디서 멈춰도 앞 응답이 남지 않는다.
+   지울 것이 없고, 다시 부를 때는 지우기 줄 뒤 어디서 멈춰도 앞 응답이 남지 않는다.
 3. Dispatch with the six slots filled verbatim — 리뷰받는 쪽에서 온 글은 칸 사본의 경로로만 간다:
    `<project_dir>` = Step 3 의 `PROJECT_DIR` · `<scope_file>` = `$RD/review-i1-slot-recritic-b1-t1-scope.txt` ·
    `<findings_file>` = `$RD/review-i1-slot-recritic-b1-t1-findings.txt` · `<diff_file>` =
@@ -759,9 +760,10 @@ Agent({
    마지막 줄이 `ok` 면 다시 부르지 않는다. `fail: 끝 값 없음` · `fail: 읽지 못함` · `fail: 응답 없음`(첫 호출이 실패해
    파일이 없다)이면 재비판을 한 번 다시 부른다 — step 2 의 펜스를 다시 돌리고(그 펜스가 첫 응답을 먼저 지운다),
    step 3 의 dispatch 를 같은 칸으로 다시 하고, 응답이 오면 step 4 대로 `$RV/recritic.txt` 에 쓴다.
-   step 2 의 펜스가 실패해 다시 부르지 못했거나 두 번째 호출이 실패했거나 빈 응답이면 파일이 없는 채로 둔다 — 첫 응답이
-   남으면 합성기가 그 실패를 「끝 값 없음」 으로 잘못 알린다. 두 번째 응답은 대조하지 않는다 — 합성기가 견준다.
-   다시 부르는 것은 한 번뿐이다.
+   step 2 의 펜스가 지우기 줄 뒤에서 실패해 다시 부르지 못했거나 두 번째 호출이 실패했거나 빈 응답이면 파일이 없는 채로
+   둔다 — 첫 응답이 남으면 합성기가 그 실패를 「끝 값 없음」 으로 잘못 알린다. 펜스가 지우기 줄에서 멈췄으면 첫 응답이
+   남는다 — 그때 이 각도의 실패 원인은 합성기의 「끝 값 없음」 이 아니라 그 줄이 알린 지우기 실패다. 두 번째 응답은
+   대조하지 않는다 — 합성기가 견준다. 다시 부르는 것은 한 번뿐이다.
 
 ### Step 3.9 — 리뷰 축 합성 (차등 테스트 전)
 
