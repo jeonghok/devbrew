@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/**
 #
-# 다음 세션 명령 — 정본 `references/proceed-gate.md` 의 `## 다음 세션 명령` 절과 그 채택자.
+# 다음 단계 명령 — 정본 `references/proceed-gate.md` 의 `## 다음 단계 명령` 절과 그 채택자.
 #
 # 채택자는 정본 포인터에서 도출한다(`shared/tests/adopter_derivation.sh`, 바닥 3). 채택자마다 자기 표면
 # (SKILL.md + references/*.md)에서 잰다:
-#   - 단독 줄 `**다음 세션 줄 — ①/② 공통**` 이 정확히 하나이고, 그 아래 첫 비지 않은 줄이 `> `…`` 인용 줄이다.
-#   - 다음 세션 줄 모양의 인용 줄이 표면 전체에 정확히 하나다. 세는 것은 인용 줄뿐이다 —
+#   - 단독 줄 `**다음 단계 줄**` 이 정확히 하나이고, 그 아래 첫 비지 않은 줄이 `> `…`` 인용 줄이다.
+#   - 다음 단계 줄 모양의 인용 줄이 표면 전체에 정확히 하나다. 세는 것은 인용 줄뿐이다 —
 #     `> `@<` · `> `/<plugin>:<skill> @` 로 시작하는 줄(들여쓰기 허용). 코드 펜스나 인라인 코드 안의 사본은 세지 않는다.
-#     ①·② 가 줄을 따로 정의하거나 표지 밖에 인용 줄을 두면 2 가 된다.
+#     갈래마다 줄을 따로 정의하거나 표지 밖에 인용 줄을 두면 2 가 된다.
 #   - slash 줄: skill 이름 바로 뒤 `@<…>` 토큰 수 ≤ 정본 한도 표의 그 받는 쪽 수. 락은 숫자를 들지 않는다.
 #   - 평문 줄: `@<…>` 토큰으로 시작하고 토큰 뒤에 `Skill ` 호출이 온다. 절대경로 치환 · 거부 advisory 문구 ·
 #     「git 작업 트리 루트의 절대경로를 함께 낸다」 · 「경로에 공백이 있으면」 가 표면에 있다.
@@ -61,7 +61,7 @@ for a in "${ADOPTER_ARGS[@]+"${ADOPTER_ARGS[@]}"}"; do
   done
   SURFACE_ARGS+=("$arg")
 done
-assert_presence_corpus_skill_owned "다음 세션 줄 채택자 표면" "${SURFACE_ARR[@]+"${SURFACE_ARR[@]}"}"
+assert_presence_corpus_skill_owned "다음 단계 줄 채택자 표면" "${SURFACE_ARR[@]+"${SURFACE_ARR[@]}"}"
 canon_in=0
 for f in "${SURFACE_ARR[@]+"${SURFACE_ARR[@]}"}"; do
   [ "$f" = "$CANON" ] && canon_in=1
@@ -79,7 +79,7 @@ import pathlib
 import re
 import sys
 
-MARK = "**다음 세션 줄 — ①/② 공통**"
+MARK = "**다음 단계 줄**"
 TOKEN = r"@<[^<>]+>"
 LINE_SHAPE = re.compile(r"^\s*> `(@<|/[\w-]+:[\w-]+ @)")
 out = []
@@ -98,12 +98,12 @@ def flat(s):
 
 
 canon = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-m = re.search(r"^## 다음 세션 명령\n(.*?)(?=^## |\Z)", canon, re.S | re.M)
+m = re.search(r"^## 다음 단계 명령\n(.*?)(?=^## |\Z)", canon, re.S | re.M)
 sec = m.group(1) if m else ""
 if sec.strip():
-    ok("정본(양성): `## 다음 세션 명령` 절을 읽었다")
+    ok("정본(양성): `## 다음 단계 명령` 절을 읽었다")
 else:
-    no("정본: `## 다음 세션 명령` 절이 없다 — 아래 정본 단언이 공허하다")
+    no("정본: `## 다음 단계 명령` 절이 없다 — 아래 정본 단언이 공허하다")
 fsec = flat(sec)
 for label, needle in [
     ("규칙 1 두 줄 따로", "두 줄을 따로 입력하라는 안내"),
@@ -174,9 +174,9 @@ for d in sys.argv[2:]:
     line = q.group(1)
     shaped = [f"{g.name}:{j + 1}" for g in files for j, l in enumerate(texts[g]) if LINE_SHAPE.match(l)]
     if len(shaped) == 1:
-        ok(f"{name}: 다음 세션 줄 모양의 인용 줄이 표면에 1개")
+        ok(f"{name}: 다음 단계 줄 모양의 인용 줄이 표면에 1개")
     else:
-        no(f"{name}: 다음 세션 줄 모양의 인용 줄이 {len(shaped)}개 — ①·② 가 줄을 따로 정의했거나 표지 밖에 줄이 있다: {shaped}")
+        no(f"{name}: 다음 단계 줄 모양의 인용 줄이 {len(shaped)}개 — 갈래마다 줄을 따로 정의했거나 표지 밖에 줄이 있다: {shaped}")
     if line.startswith("/"):
         s = re.match(rf"/([\w-]+:[\w-]+)((?: {TOKEN})+)(?= |$)", line)
         if not s:
@@ -203,7 +203,7 @@ for d in sys.argv[2:]:
         ok(f"{name}: 평문 줄이 @ 토큰 {n}개로 시작한다")
         (ok if "Skill " in tail else no)(f"{name}: 평문 줄이 토큰 뒤에 부를 skill(`Skill …`)을 잇는다")
         for needle in ("절대경로로 치환한 뒤 노출한다",
-                       "경로에 공백이 있으면 노출하지 않고 `[spec-distill] 다음 세션 줄을 만들 수 없다",
+                       "경로에 공백이 있으면 노출하지 않고 `[spec-distill] 다음 단계 줄을 만들 수 없다",
                        "직접 첨부하고 아래 문장을 그대로 붙여 넣어",
                        "git 작업 트리 루트의 절대경로를 함께 낸다",
                        "`@` 토큰을 뗀 나머지 문장을 그대로 보인 뒤 멈춘다"):

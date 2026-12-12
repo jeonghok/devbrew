@@ -206,7 +206,7 @@ python3 "$PR/scripts/check_deps.py" entry --plugin-root "$PR" --need python,git
 |---|---|
 | rc 0 (`[devbrew-deps] ok …`) | 아래 게이트 펜스로 간다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다. 이 라운드를 시작하지 않는다 |
-| 그 밖 | `[spec-distill] reviewing-brief 의존 확인 실패 — 필요한 프로그램의 판을 확인하지 못했다(rc <값>). 이 라운드를 시작하지 않는다.` 와 펜스 출력을 내고 멈춘다 |
+| 그 밖 | `[spec-distill] reviewing-brief 의존 확인 실패 — 필요한 프로그램을 확인하지 못했다(rc <값>). 이 라운드를 시작하지 않는다.` 와 펜스 출력을 내고 멈춘다 |
 
 ```bash
 PR="${CLAUDE_PLUGIN_ROOT}"; [ -n "$PR" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }

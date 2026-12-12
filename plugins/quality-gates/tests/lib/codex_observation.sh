@@ -79,7 +79,6 @@ obs_setup() {
     return 1
   }
   chmod +x "$OBS_SCRATCH/bin/codex"
-  # timeout/gtimeout이 없으면 detect가 timeout_binary_missing으로 막고 spike는 죽는다.
   cp "$OBS_REPO/plugins/quality-gates/tests/mocks/bin-stubs/"* "$OBS_SCRATCH/bin/" 2>/dev/null || true
   [ -x "$OBS_MOCKBIN/codex" ] || {
     echo "obs_setup: mock codex가 최종적으로 실행 가능한 상태가 아니다($OBS_MOCKBIN/codex) — real codex 폴백 위험" >&2
