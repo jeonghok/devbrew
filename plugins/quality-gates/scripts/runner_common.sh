@@ -139,7 +139,7 @@ codex_profile_name() {
       # 줄 맞춤으로 `[profiles.<이름>]` · `[profiles."<이름>"]` 만 본다 — `[profiles.'<이름>']`(리터럴 키) · 하위 표
       # `[profiles.<이름>.x]` · `[profiles]` 아래 점 키(`<이름>.model = …`)는 맞추지 않는다.
       if grep -E "^[[:space:]]*\[profiles\.(\"?)${name}\1\][[:space:]]*(#.*)?\$" "${dir}/config.toml" >/dev/null 2>&1; then
-        echo "[${tag}] codex_profile ${name} 이 config.toml 의 옛 칸에 있어 -p 없이 돈다 — codex 를 ${name}.config.toml 을 읽는 판(0.172 이상)으로 올리고, 설정을 ${dir}/${name}.config.toml 로 옮긴 뒤 옛 칸을 지운다" >&2
+        echo "[${tag}] codex_profile ${name} 이 config.toml 의 옛 칸에 있어 -p 없이 돈다 — codex 를 ${name}.config.toml 을 읽는 판으로 올리고, 설정을 ${dir}/${name}.config.toml 로 옮긴 뒤 옛 칸을 지운다" >&2
         return 1
       fi
       if [ ! -e "${dir}/${name}.config.toml" ]; then
