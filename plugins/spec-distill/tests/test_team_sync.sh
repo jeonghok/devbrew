@@ -256,8 +256,11 @@ rc="$(sync E1 implement-2.md --ledger "$T/ledger.md")"; expect "$rc" 2 "--ledger
 rc="$(sync E1 implement-2.md --plan-file "$T/plan.md")"; expect "$rc" 2 "--ledger 와 --plan-file 은 함께만 준다" "사용법: --plan-file 만 주면 2"
 rc="$(sync E1 implement-2.md --role worker --bundle-at "$B" --job-at "$J" --end abc1234)"; expect "$rc" 2 "--end 는 커밋 번호 꼴" "사용법: 짧은 커밋 번호는 2"
 rc="$(sync E1 implement-2.md --role reviewer --bundle-at "$B" --job-at "$J")"; expect "$rc" 2 "--role 은 leader · worker 가운데 하나다: 'reviewer'" "사용법: 역할 이름이 아니면 2"
-rc="$(sync E1 implement-9.md --role designer --bundle-at "$B" --job-at "$J")"; expect "$rc" 2 "--role 은 leader · worker 가운데 하나다: 'designer'" "AC38: 걷은 역할 designer 는 사용법 2"
-[ ! -e "$RES/implement-9.md" ] && ok "AC38: 거절된 sync 는 결과 파일을 만들지 않는다" || no "AC38: 거절된 sync 가 결과 파일을 만들었다"
+for pair in designer:9 writer:8; do
+  gone="${pair%%:*}"; n="${pair##*:}"
+  rc="$(sync E1 implement-${n}.md --role "${gone}" --bundle-at "$B" --job-at "$J")"; expect "$rc" 2 "--role 은 leader · worker 가운데 하나다: '${gone}'" "AC38: 걷은 역할 ${gone} 는 사용법 2"
+  [ ! -e "$RES/implement-${n}.md" ] && ok "AC38: 거절된 sync(${gone}) 는 결과 파일을 만들지 않는다" || no "AC38: 거절된 sync(${gone}) 가 결과 파일을 만들었다"
+done
 rc="$(sync E1 implement-2.md --role worker --bundle-at abc1234 --job-at "$J")"; expect "$rc" 2 "--bundle-at 는 커밋 번호 꼴" "사용법: 짧은 --bundle-at 은 2"
 [ ! -e "$W/$TM/jobs/E1/results/implement-2.md" ] && ok "사용법 오류는 파일을 만들지 않는다" || no "사용법 오류인데 파일이 생겼다"
 

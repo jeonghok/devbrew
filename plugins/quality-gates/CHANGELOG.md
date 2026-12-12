@@ -6,7 +6,7 @@
 ## [19.8.0] — 2026-12-12
 
 ### Changed
-- 같이 싣는 `team_layout.py` 의 역할 목록이 둘(leader · worker)이 됐다 — 로드맵 목록이 `designer` · `writer` 폴더를 역할 폴더로 빼지 않는다.
+- 같이 싣는 `team_layout.py` 의 역할 목록이 둘(leader · worker)이 됐다. quality-gates 의 동작은 그대로다.
 
 ## [19.6.1] — 2026-12-12
 
