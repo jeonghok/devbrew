@@ -608,6 +608,6 @@ multi="$(find "$R/.claude" -type f -links +1)"
 assert_eq "$multi" "" "nlink_one_after_rounds: 링크 수 2 이상인 파일이 없다"
 
 # README 한계 문장 — Write 도구 파일은 writer 로 감싸지 못한다. README 전체가 아니라 `## 한계` 절 본문에서 찾는다
-assert_contains "$(awk '$0 == "## 한계" {on=1; next} on && /^## /{exit} on' "$ROOT/plugins/spec-distill/README.md")" 'Write 도구로 쓰는 상태 폴더 파일(`said-*.txt` · `note-<id>.txt` · `critic*.txt` · `recritic.txt` · `hunk-reasons.txt`)은 writer 로 감싸지 못하고' "README ## 한계: §3 한계 문장"
+assert_contains "$(awk '$0 == "## 한계" {on=1; next} on && /^## /{exit} on' "$ROOT/plugins/spec-distill/README.md")" 'Write 도구로 쓰는 상태 폴더 파일(`note-<id>.txt` · `critic*.txt` · `recritic.txt`)은 writer 로 감싸지 못하고' "README ## 한계: §3 한계 문장"
 
 finish

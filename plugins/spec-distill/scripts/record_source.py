@@ -14,6 +14,7 @@ record_source.py check --record <기록 경로 — 작업 트리 루트 기준 �
     record-source: LOADABLE                                            0   (check) 걸리는 줄이 없다
     record-source: UNLOADABLE <n>줄 — 첫 줄 기록 <k>째 줄(<사유>)       4   쓰지 않는다 — 앞에 걸린 줄마다 한 줄
     [record_source] <사유>  (stderr)                                    2   인자 오류 · 읽지 못함 · 거절 · 쓰지 못함
+    (그 밖의 예외는 잡지 않는다 — 스크립트 결함을 입력에 대한 거절처럼 보이지 않게 traceback · 종료 코드 1 로 둔다)
 
 UNLOADABLE 앞의 걸린 줄 한 줄 꼴: `기록 <k>째 줄 — <풀이>(<사유 이름>): <그 줄의 글자>` — 풀이는
 `brief_body.ANCHOR_REASON_TEXT` 의 것이고, 글자의 보이지 않는 글자(제어 · 줄 나눔 · 공백이 아닌 빈칸 글자)는
@@ -56,6 +57,7 @@ R_UNSAFE_ARG = "기록 경로가 작업 트리 밖이거나 링크를 거친다 
 R_MISSING_ARG = "기록 파일이 없다 — %s"
 R_MISSING = "상태 파일이 가리키는 기록 파일이 없다 — %s"
 R_NOT_RECORD = "기록 파일 머리의 type 이 intent-record 가 아니다 — %s"
+R_NOT_FILE = "기록 경로가 일반 파일이 아니다(폴더 등) — %s"
 R_UNREADABLE = "기록 파일을 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — %s"
 R_SHAPE = "첫 칸 꼴 자체가 brief 문법에 걸린다 — %s"
 E_NO_FILE = "파일이 없다 — %s"
@@ -94,8 +96,10 @@ def record_at(root: Path, value: str, unsafe: str = R_UNSAFE_ARG, missing: str =
     why = inside_root(path, root)
     if why:
         raise RecordRefused(unsafe % (value, why))
-    if not path.is_file():
+    if not path.exists():
         raise RecordRefused(missing % value)
+    if not path.is_file():
+        raise RecordRefused(R_NOT_FILE % value)
     head = frontmatter_scalars(path)
     if head is None:   # 읽지 못한 것(권한 · UTF-8 아님)을 type 이 다른 것으로 알리지 않는다
         raise RecordRefused(R_UNREADABLE % value)
@@ -209,7 +213,10 @@ def _brief_of(interview: str) -> str:
 def _cmd_place(interview: str) -> int:
     if not Path(interview).is_file():
         return _err(E_NO_FILE % interview)
-    state = rs.state_of(interview)
+    try:
+        state = rs.state_of(interview)
+    except ValueError as exc:   # 인자 꼴(brief · 상태 파일이 아님)
+        return _err(str(exc))
     brief_s = _brief_of(interview)
     brief = Path(brief_s)
     if brief.is_symlink():
@@ -277,7 +284,7 @@ def main(argv: "list[str] | None" = None) -> int:
         if a.cmd == "check":
             return _cmd_check(a.record)
         return _cmd_place(a.interview)
-    except ValueError as exc:   # RecordRefused · PlaceRefused · 인자 꼴(state_of)
+    except (RecordRefused, rs.PlaceRefused) as exc:   # 의도한 거절만 — 그 밖의 예외는 결함이라 traceback 으로 둔다
         return _err(str(exc))
 
 

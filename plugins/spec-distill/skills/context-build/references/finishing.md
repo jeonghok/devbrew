@@ -635,12 +635,12 @@ case "$rv" in "raw-source: FOUND "*)
 esac
 [ -z "$RAW_A" ] || [ -n "$(git -C "$top" status --porcelain -- "$RAW_A" 2>/dev/null)" ] || RAW_A=""
 [ -z "$RAW_S" ] || [ -n "$(git -C "$top" status --porcelain -- "$RAW_S" 2>/dev/null)" ] || RAW_S=""
-# 기록으로 시작한 컨텍스트 쌓기의 의도 맞추기 기록 — 상태 파일의 intent_record 값(레포 상대). 커밋되지 않은 변경이 있을 때만 넣는다. git 이 재지 못하면(트리 밖 경로) 빼지 않고 아래 경로 확인에 맡긴다.
+# 기록으로 시작한 컨텍스트 쌓기의 의도 맞추기 기록 — 상태 파일의 intent_record 값(레포 상대 · 끝의 빈칸 · CR 은 뗀다). 커밋되지 않은 변경이 있을 때만 넣는다. git 이 재지 못하거나(트리 밖 경로) 그 파일이 없으면 빼지 않고 아래 확인에 맡긴다.
 RAW_R=""
-rr="$(awk 'NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} /^intent_record:/{sub(/^intent_record:[ \t]*/,""); print; exit}' "$STATE_F" 2>/dev/null | tr -d "\"'")" || rr=""
+rr="$(awk '{sub(/\r$/,"")} NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} /^intent_record:/{sub(/^intent_record:[ \t]*/,""); sub(/[ \t]+$/,""); print; exit}' "$STATE_F" 2>/dev/null | tr -d "\"'")" || rr=""
 case "$rr" in ""|"없음") ;; *) RAW_R="${top}/${rr}" ;; esac
 rst="?"; [ -z "$RAW_R" ] || rst="$(git -C "$top" status --porcelain -- "$RAW_R" 2>/dev/null)" || rst="?"
-[ -n "$rst" ] || RAW_R=""
+[ -n "$rst" ] || [ ! -e "$RAW_R" ] || RAW_R=""
 FILES="${FILES}${RAW_A:+ · ${RAW_A}}${RAW_S:+ · ${RAW_S}}${RAW_R:+ · ${RAW_R}}"
 echo "[spec-distill] 읽은 트리: 이 작업공간"
 python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$BRIEF" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
@@ -651,6 +651,7 @@ if [ -n "${RAW_A}${RAW_S}" ]; then
   python3 "$SD/scripts/state_path.py" path-inside --root "$top" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} || { echo "[spec-distill] 커밋하지 않았다 — framing 기록 파일이나 seed 파일이 작업 트리 밖이거나 링크를 거친다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 fi
 if [ -n "$RAW_R" ]; then
+  [ -e "$RAW_R" ] || [ -L "$RAW_R" ] || { echo "[spec-distill] 커밋하지 않았다 — 상태 파일의 의도 맞추기 기록 경로가 파일을 가리키지 않는다: ${RAW_R}. 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
   python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_R" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — 의도 맞추기 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
   python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$RAW_R" || { echo "[spec-distill] 커밋하지 않았다 — 의도 맞추기 기록 파일이 작업 트리 밖이거나 링크를 거친다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 fi

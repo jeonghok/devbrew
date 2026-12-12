@@ -124,7 +124,7 @@ class SeedSection2LineAllowlist(Tmp):
                 self.assertEqual(rc, 2, err)
                 self.assertIn("line_separator", err)
 
-    def test_gate_and_user_quotes_also_see_the_lone_cr(self):
+    def test_user_quotes_also_see_the_lone_cr(self):
         a = self.write("a.md", self.audit(CR + self.FORGED))
         rc, _out, err = run("seed_review_log.py", "user-quotes", a)
         self.assertEqual(rc, 2, err)
@@ -245,7 +245,7 @@ class AuditTemplateH1H3(Tmp):
                 inside.append(line.strip())
         self.assertIn("## 2. 질문 전체", inside, "제목이 펜스 안에 든 정직한 audit 이 없으면 보류 근거가 사라진다 — 규칙을 다시 잰다")
 
-    def test_the_gate_and_marks_read_that_honest_audit(self):
+    def test_marks_read_that_honest_audit(self):
         a = self.write("a.md", self.HONEST)
         rc, _out, err = run("seed_provenance.py", "marks", self.write("s.md", self.SEED), a)
         self.assertEqual(rc, 0, err)

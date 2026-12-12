@@ -185,7 +185,7 @@ def cmd_entry(a) -> int:
             return 2
         why = foreign_tree_reason(arg, a.cwd)
         if why:   # 다른 작업 트리의 기록 — 상태 파일은 이 트리에 생겨 끝낼 때 그 기록을 못 찾거나 엉뚱한 기록을 싣는다
-            print("context-state: REJECT {0} (기록 파일이 링크이거나 작업 트리 밖이다 — {1})".format(arg, why))
+            print("context-state: REJECT {0} (기록 파일이 다른 작업 트리에 있다 — {1})".format(arg, why))
             return 2
         cands = resume_candidates(arg, rel, record_source.STATE_KEY)
         if cands:
@@ -214,6 +214,10 @@ def cmd_entry(a) -> int:
             print("context-state: NEW-SEED {0}-brief seed={1}".format(topic, sv))
             return 0
         print("[spec-distill] seed 이름에서 주제를 떼지 못했다 — 첫 라운드에서 정한다: {0}".format(arg),
+              file=sys.stderr)
+    if arg and os.path.isfile(arg) and frontmatter_scalars(arg) is None:
+        # 머리를 읽지 못했다(권한 · UTF-8 아님) — 기록 · seed 가 아니라고 확인한 것이 아니다. 판결은 그대로 두고 사실을 알린다.
+        print("[spec-distill] 진입 인자의 머리를 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — 기록 · seed 인지 확인하지 못했다: {0}".format(arg),
               file=sys.stderr)
     print("context-state: NEW")
     return 0

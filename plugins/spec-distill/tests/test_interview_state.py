@@ -386,6 +386,9 @@ class EntryTest(Base):
         _, p = self._git_repo_with_record()
         rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
         self._assert_foreign_rejected(rc, out, err, p)
+        # 머리말은 확인한 사유 그대로 — 링크라고 말하지 않는다
+        self.assertIn("기록 파일이 다른 작업 트리에 있다 — ", last(out))
+        self.assertNotIn("링크이거나", last(out))
 
     def test_record_in_non_git_folder_is_rejected_from_git_cwd(self):
         d = self._outside() / "docs" / "superpowers" / "intent"
@@ -418,6 +421,24 @@ class EntryTest(Base):
         _, p = self._linked_worktree()
         rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
         self._assert_foreign_rejected(rc, out, err, p)
+        self.assertIn("기록 파일이 다른 작업 트리에 있다 — ", last(out))
+        self.assertNotIn("링크이거나", last(out))
+
+    def test_unreadable_entry_argument_head_is_reported_not_silent_new(self):
+        # 머리를 읽지 못한 진입 인자(UTF-8 아님) — 판결은 NEW 그대로이고, 기록 · seed 인지 확인하지 못했다는 사실을 표준 오류로 낸다
+        p = self.new / "2026-12-09-t-intent.md"
+        p.write_bytes(b"---\ntype: intent-record\n---\n\xff\xfe\n")
+        rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW"))
+        self.assertIn("진입 인자의 머리를 읽지 못했다", err)
+
+    def test_plain_text_entry_argument_has_no_unreadable_line(self):
+        # 양성 대조 — 읽히는 머리 없는 글은 지금처럼 조용히 NEW
+        p = self.tmp / "notes.md"
+        p.write_text("그냥 글\n", encoding="utf-8")
+        rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW"))
+        self.assertNotIn("머리를 읽지 못했다", err)
 
     def test_record_in_linked_worktree_is_allowed_from_that_worktree(self):
         w, p = self._linked_worktree()

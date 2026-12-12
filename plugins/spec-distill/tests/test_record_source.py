@@ -247,6 +247,13 @@ class PlaceCli(RepoCase):
         self.assertIn("[record_source] ", cp.stderr)
         self.assertEqual(real.read_bytes(), before)
 
+    def test_audit_path_argument_is_rc2_refusal(self):
+        put(self.root, "docs/i/b.audit.md", "x\n")
+        cp = run_place(self.root, "--interview", "docs/i/b.audit.md")
+        self.assertEqual(cp.returncode, 2)
+        self.assertIn("[record_source] --interview 는", cp.stderr)
+        self.assertNotIn("Traceback", cp.stderr)
+
     def test_missing_interview_file_is_rc2_without_traceback(self):
         cp = run_place(self.root, "--interview", "docs/i/none.md")
         self.assertEqual(cp.returncode, 2)
@@ -385,6 +392,24 @@ class CheckCli(RepoCase):
             rc = RS2.main(["check", "--record", REC_REL])
         self.assertEqual((rc, out.getvalue()), (2, ""))
         self.assertIn("읽지 못했다", err.getvalue())
+
+    def test_directory_at_record_path_is_not_called_missing(self):
+        (Path(self.root) / "docs/i/dir-intent.md").mkdir(parents=True)
+        cp = run_check(self.root, "--record", "docs/i/dir-intent.md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+        self.assertIn("일반 파일이 아니다", cp.stderr)
+        self.assertNotIn("없다", cp.stderr)
+
+    def test_unexpected_error_is_not_shown_as_refusal(self):
+        # 의도한 거절(RecordRefused · PlaceRefused)이 아닌 ValueError 는 잡지 않는다 — 결함이 입력 판정처럼 보이지 않게
+        put(self.root, REC_REL, REC)
+        from unittest import mock
+        cwd = os.getcwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, cwd)
+        with mock.patch.object(RS2, "problems", side_effect=ValueError("결함")):
+            with self.assertRaises(ValueError):
+                RS2.main(["check", "--record", REC_REL])
 
     def test_refusals_are_rc2_without_verdict(self):
         put(self.root, "docs/i/not.md", "---\ntype: context-state\n---\n")

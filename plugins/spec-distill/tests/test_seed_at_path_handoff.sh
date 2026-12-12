@@ -261,8 +261,9 @@ else
   ok "AC6: 옛 호출 모양(<seed 전문> · <seed 파일 전문>) 0건 — 문서 ${ncorp}개"
 fi
 assert_file_grep "$SK" '/spec-distill:context-build @<기록 경로>' "AC6: 새 모양(완전명)이 ${SK#"$ROOT"/} 에 있다"
-# README 는 사람용이라 짧은 이름을 쓴다(D5) — 호출 이름이 아니라 `@<seed 경로>` 핸드오프 모양만 잰다.
-assert_file_grep "$README" '/context-build @<seed 경로>' "AC6: 새 모양이 ${README#"$ROOT"/} 에 있다"
+# README 는 사람용이라 짧은 이름을 쓴다(D5) — 호출 이름이 아니라 핸드오프 모양만 잰다.
+assert_file_grep "$README" '/context-build @<기록 경로>' "AC6: 새 모양(@<기록 경로>)이 ${README#"$ROOT"/} 에 있다"
+assert_file_grep "$README" '/context-build @<seed 경로>' "AC6: 옛 seed 의 모양(@<seed 경로>)도 ${README#"$ROOT"/} 에 남아 있다(옛 seed 길을 그대로 받는다)"
 
 # ── 풀어 쓴 옛 서술의 동기화 (§4 목록) ──────────────────────────────────
 TPL="$SD/templates/interview-seed-audit-template.md"

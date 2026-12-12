@@ -319,6 +319,24 @@ c="$(mkb rec-up)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S" "../2026-11-2
 o="$(runb "$c" "$c/$S.md")"
 assert_eq "$(nhead "$c")" "1" "기록 · 작업 트리 밖 값: 커밋하지 않는다(git 이 재지 못해도 빼지 않는다)"
 assert_contains "$o" "커밋하지 않았다 — 의도 맞추기 기록 파일이" "기록 · 작업 트리 밖 값: 기록 쪽 사유를 보인다"
+# 기록 칸 값의 끝 빈칸 · CR 은 떼고 읽는다(그 기록이 조용히 빠지지 않는다)
+c="$(mkb rec-trail)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S" "${INTREL}  "
+printf -- '---\r\ntype: context-state\r\nseed: 없음\r\nintent_record: %s \r\n---\r\nx\r\n' "$INTREL" > "$c/$S.state.md"
+o="$(runb "$c" "$c/$S.md")"
+assert_eq "$(heads "$c")" "$(sorted "$S.md" "$S.audit.md" "$S.state.md" "$INTREL")" "기록 · 칸 값 끝 빈칸 · CR(CRLF 상태 파일): 기록이 결과물과 같은 커밋에 든다"
+# 칸 값이 파일을 가리키지 않으면 조용히 빼지 않는다 — 없는 파일 · 커밋했다가 지운 파일
+for case in missing deleted; do
+  c="$(mkb "rec-$case")"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
+  if [ "$case" = deleted ]; then git -C "$c" add -- "$INTREL"; git -C "$c" commit -q -m rec; fi
+  rm -f "$c/$INTREL"
+  o="$(runb "$c" "$c/$S.md")"
+  want_n=1; [ "$case" = deleted ] && want_n=2
+  assert_eq "$(nhead "$c")" "$want_n" "기록 · 칸 값이 파일을 가리키지 않음(${case}): 커밋하지 않는다"
+  assert_eq "$(git -C "$c" diff --cached --name-only)" "" "기록 · 칸 값이 파일을 가리키지 않음(${case}): 아무것도 stage 하지 않는다"
+  assert_contains "$o" "커밋하지 않았다 — 상태 파일의 의도 맞추기 기록 경로가 파일을 가리키지 않는다: $c/$INTREL" "기록 · 칸 값이 파일을 가리키지 않음(${case}): 그 사실과 경로를 보인다"
+  assert_eq "$(hand_of "$o")" "$(want_of "$c" "$S.md" "$S.audit.md" "$S.state.md" "$INTREL")" "기록 · 칸 값이 파일을 가리키지 않음(${case}): 손 목록에 그 경로가 든다"
+done
+
 # 다른 거절 갈래(기본 브랜치)의 손 목록에도 커밋되지 않은 기록이 든다
 c="$(mkb rec-main)"; git -C "$c" switch -q main; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
 o="$(runb "$c" "$c/$S.md")"
