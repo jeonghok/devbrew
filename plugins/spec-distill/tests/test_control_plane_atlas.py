@@ -104,6 +104,20 @@ class Atlas(StateRepo):
                 self.assertEqual(beta["blocks"][0]["pr"]["number"], "#12")
                 self.assertIsNone(beta["machine_error"])
 
+    def test_top_fields_name_the_default_branch(self):    # Task 5 · 7 이 이 열쇠 이름으로 읽는다
+        got = self.atlas()
+        self.assertEqual(sorted(got), sorted(["top", "default_branch", "default_commit", "no_default", "fetched_at",
+                                              "select_error", "items"]))
+        full = self.g("rev-parse", "--symbolic-full-name", "refs/remotes/origin/HEAD")
+        self.assertEqual(got["default_branch"], full.rsplit("/", 1)[1])
+        self.assertEqual(got["default_commit"], self.g("rev-parse", "refs/remotes/origin/HEAD^{commit}"))
+        self.assertEqual(Path(got["top"]).resolve(), self.w.resolve())
+        self.assertIsNone(got["no_default"])
+        self.g("remote", "set-head", "origin", "--delete")             # 기본 브랜치를 모르는 레포
+        got = self.atlas()
+        self.assertEqual((got["default_branch"], got["default_commit"], got["items"]), (None, None, []))
+        self.assertTrue(got["no_default"])
+
     def test_show_json_cli(self):
         script = str(Path(cp.__file__).resolve())
         p = subprocess.run([sys.executable, script, "show", "--json"], cwd=str(self.w),
