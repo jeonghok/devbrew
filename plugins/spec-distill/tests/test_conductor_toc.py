@@ -93,6 +93,32 @@ class ParseTests(unittest.TestCase):
             with self.assertRaises(T.TocError):
                 T.resolve(root, bad)
 
+    def test_skill_reference_path_is_accepted(self):
+        guide = "<SD>/skills/epic-conductor/references/merge-prep.md"
+        text = toc_text(extras=["- 머지 준비 담당자 틀 — `%s`" % guide])
+        toc = T.parse(text)
+        self.assertEqual(toc.extras[-1].guide, guide)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td).resolve()
+            (root / "references").mkdir()
+            (root / "references" / "conducting.md").write_text(text, encoding="utf-8")
+            for sd in T.named_files(toc):
+                dest = root / sd.replace("<SD>/", "")
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text("x\n", encoding="utf-8")
+            self.assertEqual(T.load(root).extras[-1].guide, guide)
+            self.assertEqual(T.resolve(root, guide), root / "skills" / "epic-conductor" / "references" / "merge-prep.md")
+
+    def test_other_skill_paths_are_refused(self):
+        for bad in ("<SD>/skills/x/scripts/a.md", "<SD>/skills/references/a.md", "<SD>/skills/X_Y/references/a.md"):
+            self._rejects(toc_text(extras=["- 다른 꼴 — `%s`" % bad]), "꼴이 아니다")
+
+    def test_empty_extras_section(self):
+        toc = T.parse(toc_text(extras=[]))
+        self.assertEqual(toc.extras, ())
+        want = ["<SD>/references/conducting-step-%d.md" % n for n in range(1, 8)] + ["<SD>/references/conducting-manual.md"]
+        self.assertEqual(T.named_files(toc), want)
+
 
 class CliTests(unittest.TestCase):
     def _run(self, root, *args):
@@ -132,6 +158,18 @@ class CliTests(unittest.TestCase):
             self.assertIn("지시서가 없다", out + err)
             self.assertIn("[spec-distill] 차례를 읽지 못했다", out + err)
 
+
+    def test_files_kind_extra(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td).resolve()
+            (root / "references").mkdir()
+            (root / "references" / "conducting.md").write_text(toc_text(), encoding="utf-8")
+            toc = T.parse(toc_text())
+            for sd in T.named_files(toc):
+                (root / sd.replace("<SD>/", "")).write_text("x\n", encoding="utf-8")
+            rc, out, _ = self._run(root, "files", "--kind", "extra")
+            self.assertEqual(rc, 0)
+            self.assertEqual(out.splitlines(), [str(root / "references" / "conducting-resume.md")])
 
     def test_load_non_utf8_is_toc_error(self):   # 읽지 못한 차례는 TocError — 명령줄 rc 3, 맞추기 명령은 죽지 않는다
         with tempfile.TemporaryDirectory() as td:

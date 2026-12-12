@@ -17,6 +17,6 @@ assert_file_grep "$RM" '^## Principles Instantiated$' "CLAUDE.md: 원칙 절은 
 assert_eq "$(grep -c '^### intent-critic' "$RM")" "0" "README 에 intent-critic 으로 시작하는 머리가 없다"
 assert_eq "$(grep -c '^## 의도 출처 (`discover-spec.sh`)$' "$RM")" "1" "README 에 의도 출처 머리가 한 번 있다(양의 짝)"
 hdr_n="$(grep -F "printf 'mode: %s" "$PLUGIN_ROOT/scripts/review-diff.sh" | grep -o '%s' | wc -l | tr -d ' ')"
-assert_eq "$hdr_n" "11" "review-diff.sh 의 출력이 11 칸이다"
-assert_contains "$(sed -n '1,40p' "$PLUGIN_ROOT/scripts/review-diff.sh")" "stdout 11줄" "review-diff.sh 머리 주석이 stdout 11줄이라 말한다(실제 출력과 같은 수)"
+assert_eq "$hdr_n" "17" "review-diff.sh 의 출력이 17 칸이다"
+assert_contains "$(sed -n '1,40p' "$PLUGIN_ROOT/scripts/review-diff.sh")" "stdout 17줄" "review-diff.sh 머리 주석이 stdout 17줄이라 말한다(실제 출력과 같은 수)"
 finish
