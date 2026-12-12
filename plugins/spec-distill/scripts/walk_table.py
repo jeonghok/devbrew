@@ -415,6 +415,7 @@ def next_lines(cwd: str, roadmap: str, job: str) -> list:
     lines = []
     if not reader.gate_on():
         lines.append("알림: %s" % human_lines.GATE_OFF)
+    lines += ["알림: %s" % n for n in reader.take_notes()]
     lines += ["표: %s" % source,
               "흐름: %s" % flow + (" · 계획 %d/%d" % (n, m) if m >= 2 else ""),
               "지금 걸음: %s" % now,

@@ -624,7 +624,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md
 
 ## In-flight state migration
 
-상태 파일을 읽을 때 `## State location` 의 스키마의 **어떤 키든 부재**면 아래 파일을 읽는다.
+상태 파일을 읽을 때 `## State location` 스키마의 **어떤 키든 부재**면 아래 파일을 읽는다.
 
 ```
 Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/state-migration.md

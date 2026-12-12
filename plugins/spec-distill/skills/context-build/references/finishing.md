@@ -620,7 +620,9 @@ top="$(git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>/dev/null)" |
 # 원자료를 찾은 컨텍스트 쌓기의 framing 기록 파일 · seed 파일 — 첫 거절보다 앞에서 알아 둔다(거절 갈래의 손 목록에도 들어간다). 가렸는지와 상관없이 커밋되지 않은 변경(커밋된 적 없는 파일 포함)이 있는 것만 넣는다. seed 경로는 상태 파일의 seed 값(레포 상대)이고 기록 경로에서 짓지 않는다.
 RAW_A=""
 RAW_S=""
-rv="$(python3 "$SD/scripts/raw_source.py" locate --interview "$BRIEF" --absolute 2>/dev/null)" || rv=""
+rv_rc=0
+rv="$(python3 "$SD/scripts/raw_source.py" locate --interview "$BRIEF" --absolute)" || rv_rc=$?
+[ "$rv_rc" -eq 0 ] || [ -z "$rv" ] || printf '%s\n' "$rv"
 case "$rv" in "raw-source: FOUND "*)
   RAW_A="${rv#raw-source: FOUND }"
   sv="$(awk 'NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} /^seed:/{sub(/^seed:[ \t]*/,""); print; exit}' "$STATE_F" 2>/dev/null | tr -d "\"'")" || sv=""

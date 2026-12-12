@@ -16,6 +16,11 @@
 - 감지기 출력의 `codex_version:` 줄.
 - 하위 명령 `check_deps.py measure`(판 칸 재기).
 
+## [19.6.1] — 2026-12-12
+
+### Changed
+- 같이 싣는 설정 읽기 파일(`repo_defaults.py`)에 관문 켬 읽기 함수 `human_gate_on` 이 한 곳으로 모였다. quality-gates 의 동작은 그대로다.
+
 ## [19.6.0] — 2026-12-10
 
 ### Added
