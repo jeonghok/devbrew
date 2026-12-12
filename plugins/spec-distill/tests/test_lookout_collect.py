@@ -304,6 +304,23 @@ class InProcess(StateRepo):
         hit = [p for p in got["problems"] if p["ref"] == rm(ALPHA) and "터짐" in p["reason"]]
         self.assertEqual([p["part"] for p in hit], ["roadmap"], got["problems"])
 
+    def test_missing_and_cut_are_reported_but_github_is_ok(self):   # 인터페이스 R6 · R2
+        got_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_branch": {}, "by_number": {},
+                  "issues": {}, "missing": [7, 9], "cut": 2}
+        with mock.patch.object(self.lc.lg, "read", return_value=got_gh) as read:
+            got = self.lc.collect([str(self.w)], github=True)
+        self.assertTrue(read.called)
+        repo = got["repos"][0]
+        self.assertEqual((repo["github_state"], repo["github"]["login"]), ("ok", "me"))
+        lines = [p["reason"] for p in got["problems"] if p["part"] == "github"]
+        self.assertEqual(len(lines), 2, got["problems"])
+        self.assertTrue(any("#7" in r and "#9" in r for r in lines), lines)
+        self.assertTrue(any("2" in r for r in lines if "#7" not in r), lines)
+        got_gh.update(missing=[], cut=0)                 # 짝: 없으면 줄도 없다
+        with mock.patch.object(self.lc.lg, "read", return_value=got_gh):
+            got = self.lc.collect([str(self.w)], github=True)
+        self.assertEqual([p for p in got["problems"] if p["part"] == "github"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
