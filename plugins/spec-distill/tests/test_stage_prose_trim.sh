@@ -91,7 +91,7 @@ CB=plugins/spec-distill/skills/context-build/SKILL.md
 lacks "$CB" '§2.4' "AC29 ③: 없는 절 번호 「§2.4」 가 본문에 없다"
 has   plugins/spec-distill/skills/context-build/references/state-migration.md '## State location' "AC29 ③(양의 짝): 이전 reference 가 있고 State location 절을 가리킨다"
 lacks plugins/spec-distill/skills/context-build/references/state-migration.md '§2.4' "AC29 ③: 없는 절 번호 「§2.4」 가 이전 reference 에 없다"
-has   "$CB" 'State location` 의 스키마' "AC29 ③(양의 짝): 스키마를 절 이름으로 가리킨다"
+has   "$CB" 'State location` 스키마' "AC29 ③(양의 짝): 스키마를 절 이름으로 가리킨다"
 lacks "$CB" '다음 결정 · 질문 하나' "AC29 ⑧: 라운드 꼴이 「질문 하나」 로 적히지 않는다"
 has   "$CB" '질문을 여럿 묶을 수 있다' "AC29 ⑧(양의 짝): 여럿 묶기 허용 문장이 남아 있다"
 has   "$CB" '모델 판단으로 건너뜀' "AC29 ⑦: 종료 조건이 건너뜀을 말한다(계획 1 이 닫음 — 지킨다)"
