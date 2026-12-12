@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import contextlib
 import importlib
+import io
 import json
 import os
 import subprocess
@@ -43,6 +44,10 @@ cat "$FAKE_GH_OUT"
 FAKE_CLAUDE = """#!/bin/sh
 cat "$FAKE_CLAUDE_OUT"
 exit "${FAKE_CLAUDE_RC:-0}"
+"""
+FAKE_GIT_REFUSES = """#!/bin/sh
+echo "fatal: detected dubious ownership in repository at '$PWD'" >&2
+exit 128
 """
 GH_DATA = {"data": {"viewer": {"login": "me"},
                     "repository": {"issues": {"totalCount": 3},
@@ -133,6 +138,30 @@ class Collect(StateRepo):
         got = self.status(link, self.w, github=False)
         self.assertEqual(len(got["repos"]), 1)
         self.assertEqual(got["repos"][0]["folders"], [str(link), str(self.w)])
+
+    def test_unconfirmed_folder_is_a_problem_not_skipped(self):   # 판정 R14
+        plain = self.t / "plain"
+        plain.mkdir()
+        got = self.status(self.w, plain, github=False)    # 짝: git 이 「레포가 아니다」 라고 한 폴더만 skipped
+        self.assertEqual(got["skipped"], [str(plain)])
+        self.assertEqual([p for p in got["problems"] if p["repo"] == str(plain)], [])
+        self.assertEqual(len(got["repos"]), 1)
+        rc, got = self.out("status", "--no-github", str(self.w), str(plain), PATH=str(self.bin))   # git 이 없다
+        self.assertEqual(rc, 0)
+        self.assertEqual((got["skipped"], got["repos"]), ([], []))
+        lines = [p for p in got["problems"] if p["part"] == "roadmap" and p["ref"] == ""]
+        self.assertEqual([p["repo"] for p in lines], [str(self.w), str(plain)], got["problems"])
+        self.assertTrue(all("git" in p["reason"] for p in lines), lines)
+        refuses = self.t / "refuses"                      # git 이 레포를 거절한다(safe.directory 꼴)
+        refuses.mkdir()
+        (refuses / "git").write_text(FAKE_GIT_REFUSES, encoding="utf-8")
+        (refuses / "git").chmod(0o755)
+        rc, got = self.out("status", "--no-github", str(self.w),
+                           PATH=str(refuses) + os.pathsep + self.env["PATH"])
+        self.assertEqual(rc, 0)
+        self.assertEqual((got["skipped"], got["repos"]), ([], []))
+        self.assertEqual([(p["repo"], p["part"], p["ref"]) for p in got["problems"]], [(str(self.w), "roadmap", "")])
+        self.assertIn("dubious ownership", got["problems"][0]["reason"])
 
     def test_stages_equal_control_plane(self):            # AC2
         with self.file_origin():                          # 단계 낱말이 한 가지가 아니게 — 에픽 하나는 머지, 하나는 브랜치만
@@ -268,9 +297,12 @@ class InProcess(StateRepo):
         super().setUp()
         self.w2 = self.clone("w2")        # 같은 원격의 다른 클론 — 공용 폴더가 달라 다른 레포다
         self.lc = lc = importlib.import_module("lookout_collect")
-        patcher = mock.patch.object(lc.ls, "list_sessions", return_value=[])   # 진짜 claude 를 부르지 않는다
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.cfg = self.t / "cfg"                         # 진짜 ~/.claude 의 세션 기록을 읽지 않는다(판정 R15)
+        self.cfg.mkdir()
+        for patcher in (mock.patch.object(lc.ls, "list_sessions", return_value=[]),   # 진짜 claude 를 부르지 않는다
+                        mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.cfg)})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def test_one_repo_exception_keeps_other_repos(self):
         real = cp.atlas
@@ -319,6 +351,36 @@ class InProcess(StateRepo):
         outer_repo, inner_repo = got["repos"]
         self.assertEqual([s["pid"] for s in outer_repo["sessions"]], [2])
         self.assertEqual([s["pid"] for s in inner_repo["sessions"]], [1])
+        record_lines = [p["reason"] for p in got["problems"] if p["part"] == "session"]
+        self.assertEqual(len(record_lines), 2, got["problems"])
+        self.assertTrue(all(str(self.cfg) in r for r in record_lines), record_lines)   # 임시 설정 폴더만 읽었다
+
+    def test_session_exception_still_gives_output(self):    # 판정 R18
+        rows = [{"pid": 1, "session_id": "77777777-a", "cwd": str(self.w), "kind": None},
+                {"pid": 2, "session_id": "88888888-b", "cwd": str(self.w), "kind": None}]
+        real = self.lc.ls.read_record
+        calls = []
+
+        def record(sid, prices, environ=None):
+            calls.append(sid)
+            return real(sid, prices, environ)
+
+        def boom(path, top):                              # 둘째 세션을 가르다가 터진다 — 읽힌 첫 세션은 남는다
+            if len(calls) == 1:
+                raise RuntimeError("터짐")
+            return os.path.commonpath([path, top]) == top
+
+        buf = io.StringIO()
+        with mock.patch.object(self.lc.ls, "list_sessions", return_value=rows), \
+                mock.patch.object(self.lc.ls, "read_record", record), mock.patch.object(self.lc, "_inside", boom), \
+                contextlib.redirect_stdout(buf):
+            rc = self.lc.main(["status", "--no-github", str(self.w)])
+        self.assertEqual(rc, 0)
+        got = json.loads(buf.getvalue())
+        self.assertEqual([s["pid"] for s in got["repos"][0]["sessions"]], [1])
+        self.assertEqual(sorted(r["path"] for r in got["repos"][0]["roadmaps"]), [rm(ALPHA), rm(BETA)])
+        lines = [p for p in got["problems"] if p["part"] == "sessions"]
+        self.assertEqual([(p["repo"], "터짐" in p["reason"]) for p in lines], [(None, True)], got["problems"])
 
     def test_one_roadmap_exception_keeps_other_roadmaps(self):
         real = self.lc.le.roadmap_entry

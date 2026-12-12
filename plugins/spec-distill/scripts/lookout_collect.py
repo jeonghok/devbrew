@@ -22,6 +22,7 @@ import argparse
 import datetime
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -38,6 +39,7 @@ SCHEMA = 1
 BUDGET = cp.SHOW_BUDGET      # 레포 하나 · 폴더 하나 · 문서 하나를 읽는 시간(초) — 컨트롤 플레인 지도와 같은 값
 GH_TIMEOUT = 20.0
 GH_KEYS = ("login", "open_issues", "prs", "prs_more")
+NOT_A_REPO_RC, NOT_A_REPO = 128, "not a git repository"   # git 이 레포 밖에서 내는 종료 코드와 오류 글(LC_ALL=C)
 
 
 def _why(exc) -> str:
@@ -56,28 +58,43 @@ def _git(folder: str, deadline, *args):
 
 # ── 폴더 → 레포 ───────────────────────────────────────────────────────────────
 
-def common_dir(folder: str):
-    """그 폴더의 git 공용 폴더의 실제 경로(링크를 푼 것). git 레포가 아니거나 폴더가 없으면 None."""
+def common_dir(folder: str) -> tuple:
+    """(공용 폴더의 실제 경로 | None, 확인하지 못한 사유 | None). 폴더가 없거나 git 이 「레포가 아니다」 라고 하면 (None, None)
+    — 그때만 레포가 아님을 확인한 것이다. git 을 실행하지 못했거나 · 시간을 넘겼거나 · git 이 다른 까닭으로 멈췄으면
+    (예: safe.directory 거절) 사유를 돌려준다. git 의 오류 글은 영어(LC_ALL=C)로 받아 그 낱말로 가른다."""
     if not os.path.isdir(folder):
-        return None
+        return None, None
     try:
-        rc, out = _git(folder, cp.Deadline(BUDGET), "rev-parse", "--path-format=absolute", "--git-common-dir")
-    except cp.TimedOut:
-        return None
-    out = out.strip()
-    return os.path.realpath(out) if rc == 0 and out else None
+        p = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=folder,
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=BUDGET,
+                           env=dict(os.environ, LC_ALL="C", GIT_OPTIONAL_LOCKS="0"))
+    except subprocess.TimeoutExpired:
+        return None, "git rev-parse 가 %d초 안에 끝나지 않아 git 레포인지 확인하지 못했다" % BUDGET
+    except OSError as exc:
+        return None, "git 을 실행하지 못해 git 레포인지 확인하지 못했다(%s)" % _why(exc)
+    out = p.stdout.decode("utf-8", "surrogateescape").strip()
+    if p.returncode == 0 and out:
+        return os.path.realpath(out), None
+    err = p.stderr.decode("utf-8", "replace").strip()
+    if p.returncode == NOT_A_REPO_RC and NOT_A_REPO in err:
+        return None, None
+    first = next((line for line in err.splitlines() if line.strip()), "")
+    return None, "git rev-parse 가 %d 로 끝나 git 레포인지 확인하지 못했다 — %s" % (p.returncode, first[:200])
 
 
 def group(folders: list) -> tuple:
-    """([(공용 폴더, [받은 폴더 글자 그대로…])], [건너뛴 폴더]) — 레포는 처음 받은 차례."""
-    groups, skipped = {}, []
+    """([(공용 폴더, [받은 폴더 글자 그대로…])], [건너뛴 폴더], [problems 줄]) — 레포는 처음 받은 차례. 건너뛴 폴더는
+    없거나 git 이 레포가 아니라고 한 것뿐이고, 확인하지 못한 폴더는 problems 줄(repo 는 받은 폴더 글자)이다."""
+    groups, skipped, problems = {}, [], []
     for folder in folders:
-        common = common_dir(folder)
-        if common is None:
+        common, why = common_dir(folder)
+        if why:
+            problems.append(_problem(folder, "roadmap", "", why))
+        elif common is None:
             skipped.append(folder)
         else:
             groups.setdefault(common, []).append(folder)
-    return list(groups.items()), skipped
+    return list(groups.items()), skipped, problems
 
 
 def worktrees(folder: str, deadline) -> list:
@@ -194,8 +211,8 @@ def collect(folders: list, github: bool = True) -> dict:
     """`status` 가 내는 dict(「출력 꼴」 schema 1). 한 레포를 읽다가 예외가 나면 그 레포의 읽힌 칸은 두고 사유를 problems 에
     싣는다 — 다른 레포는 그대로다."""
     collected_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    groups, skipped = group(folders)
-    problems, entries = [], []
+    groups, skipped, problems = group(folders)
+    entries = []
     for common, mine in groups:
         repo, trees = blank_repo(common, mine, github), []
         try:
@@ -204,7 +221,10 @@ def collect(folders: list, github: bool = True) -> dict:
             problems.append(_problem(repo["top"], "roadmap", "", "레포를 읽다가 멈췄다 — %s" % _why(exc)))
         entries.append((repo, trees))
     if entries:
-        attach_sessions(entries, problems)
+        try:
+            attach_sessions(entries, problems)
+        except Exception as exc:  # noqa: BLE001 — 세션은 그때까지 실은 것만 두고, 나머지 자료는 그대로 낸다
+            problems.append(_problem(None, "sessions", "", "세션을 싣다가 멈췄다 — %s" % _why(exc)))
     return {"schema": SCHEMA, "collected_at": collected_at, "skipped": skipped,
             "repos": [repo for repo, _t in entries], "problems": problems}
 
