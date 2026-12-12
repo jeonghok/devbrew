@@ -319,6 +319,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - 2026-12-12 · 설계 리뷰 — 지휘 세션이 세 라운드를 돌렸다(세 라운드 모두 codex 가 함께 돌았다 · 탐지 리뷰어 하나 · 리뷰어에게 프로필 글은 원장 폴더의 사본 경로로 넘겼다). 1라운드에 사용자가 셋을 정했다(RC123 닫기로 확인 · RC112 닫은 채로 · 열린 PR 파일은 구현 때 다시 묻는 문을 남기고 작성자 제안임을 밝힘). 3라운드에서 상한에 닿았고 사용자가 추가 라운드를 열지 않았다(「열지 않음 (권장)」). 3라운드 뒤의 고침(번호 대조 두 줄 · 수용 기준 9 와 Anti-goals 의 「자리」 를 「글자와 동작」 으로 · 구현의 문의 세 줄 · 거부 말 예시 · 돌릴 테스트의 수 · RC87 · RC98 의 설명)은 리뷰어가 보지 않았다 — 바뀐 문장은 승인 질문 앞에 사용자에게 보였다. 지우는 확인 세 줄의 승인 표(테스트할 자리)는 이 승인과 함께 승인됐다.
 - 계획 돌아옴 · 2026-12-12 20:35 · 계획 `docs/superpowers/plans/2026-12-12-issue-337-script-repairs.md`(과제 아홉 · 계획 대조: 계획에 없는 AC 없음). 설계에 없던 결정을 가름: 없음 — 거부를 가릴 글자는 「테스트할 자리」 가 구현에 맡긴 것이고, 묶는 함수(`_check_path`)는 §2 RC85 안이고, CHANGELOG 글은 §5 의 꼴이며, 새 파일 · 새 확인이 없다. 실행 방식은 writing-plans 가 권한 Native — 지휘자가 정함 · 사용자 답 아님(걸음 4 기본값). 계획 담당자의 끝 물음(계획 검토 · 실행 방식)은 사용자에게 옮기지 않았다
 - 기준 바뀜 · 2026-12-12 20:35 · PR #453 이 머지됐다(6e9e3b254 · 2026-12-12 20:33). 구현을 보내기 전에 이 브랜치에 origin/main 을 합쳤다(5fb214f80 · 충돌 없음). 고칠 여덟 자리는 글자로 다시 찾아 그대로였다. 판 기준이 12.18.0 · 19.7.0 · 6.3.0 이 됐다. §4 의 「설계 전 조사 때 열려 있던 것」 가운데 #453 은 이제 닫혔고 열린 것은 #459 다 — project-init README(다른 줄)와 `docs/removed-tests.md`(끝에 줄을 더함 — 계획 담당자가 찾았고 §4 의 기록에는 없던 겹침)를 바꾼다
+- 구현 보냄 · 2026-12-12 20:38 · 구현의 문 답(RC104 · RC31 둘 다 「지금 고치고 그 PR 에 알린다」 — 결정 기록) 뒤에 구현 담당자 세션 i337-e6-impl1 을 띄웠다(모델 sonnet — 계획이 고칠 글자를 다 적어 둔 몇 줄짜리 고침들이다 · 마지막 전체 리뷰어는 opus). 실행 방식 Native · 「차례로」 확인: E6 에 닿는 병렬 답이 없어 기본대로 보냄
 
 ## 결정 기록
 - D1.1 · r1 · adopt · 472e64ae#r1.1 · "고친다 — 닫기로 확인하고 기록 (권장)" — 변경 이력의 날짜 문제는 사용자가 고치기로 받은 항목인데, 작성자가 처분을 바꾼 뒤 승인 전에 완료 수에 반영했다.
@@ -327,6 +328,8 @@ roadmap: docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/roadmap.m
 - docreview 계수 — spec-distill-59ec298a/2026-12-12-issue-337-script-repairs-desi-0794635d5802118b r1: advice_new=0 · advice_repeat=0 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-12-12-issue-337-script-repairs-desi-0794635d5802118b r2: advice_new=5 · advice_repeat=0 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-12-12-issue-337-script-repairs-desi-0794635d5802118b r3: advice_new=2 · advice_repeat=3 · mc_preexisting_new=1
+- 구현의 문(§4) · 2026-12-12 · RC104(끄기 표 「대신」 칸) — 열린 PR #459 가 project-init README 의 다른 줄을 바꾼다 · 사용자 「지금 고치고 그 PR 에 알린다 (권장)」
+- 구현의 문(§4) · 2026-12-12 · RC31(부르는 곳 없는 함수와 확인 세 줄) — 열린 PR #459 가 `docs/removed-tests.md` 끝에 줄을 더한다 · 사용자 「지금 고치고 그 PR 에 알린다 (권장)」
 
 ### Deferred to plan
 
