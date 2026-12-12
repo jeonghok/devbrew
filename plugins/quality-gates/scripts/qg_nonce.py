@@ -79,20 +79,20 @@ def attach_body(body: bytes, out) -> str:
 DIFF_HEAD = b"diff --git "
 
 
-def _chunks(diff: bytes) -> list:
-    """`diff --git ` 줄마다 조각 하나. 첫 머리 앞의 글은 버린다.
+def chunks(diff: bytes) -> list:
+    """`diff --git ` 줄마다 조각 하나(줄 바이트의 목록). 첫 머리 앞의 글은 버린다.
 
     줄은 `\n` 으로만 가른다 — 내용 줄 안의 `\r` 뒤 글자가 조각 머리로 읽히면 안 된다.
     """
-    chunks = []
+    out = []
     for line in re.split(rb"(?<=\n)", diff):
         if not line:
             continue
         if line.startswith(DIFF_HEAD):
-            chunks.append([line])
-        elif chunks:
-            chunks[-1].append(line)
-    return chunks
+            out.append([line])
+        elif out:
+            out[-1].append(line)
+    return out
 
 
 _C_ESC = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
@@ -122,6 +122,12 @@ def _unquote(text: str, start: int) -> tuple:
     return None, len(text)
 
 
+def unquote(text: str):
+    """글 전체가 git 의 C 꼴 따옴표 글(`"…"`)이면 푼 경로, 아니면 None — 묶음 계획의 경로 칸을 푸는 자리."""
+    path, end = _unquote(text, 0)
+    return path if path is not None and end == len(text) else None
+
+
 def _strip_b(path: str) -> str:
     return path[2:] if path.startswith("b/") else path
 
@@ -139,8 +145,8 @@ def _header_path(chunk: list, prefix: bytes):
     return None
 
 
-def _chunk_path(chunk: list) -> str:
-    """조각의 `b/` 쪽 경로."""
+def chunk_path(chunk: list) -> str:
+    """조각의 `b/` 쪽 경로(따옴표를 푼 글자)."""
     rest = chunk[0][len(DIFF_HEAD):].rstrip(b"\n").decode("utf-8", "surrogateescape")
     if rest.endswith('"'):
         if rest.startswith('"'):
@@ -175,16 +181,19 @@ class NotInDiff(Exception):
         self.path = path
 
 
-def split(diff_path, out, paths: list) -> str:
-    chunks = _chunks(_read_bytes(diff_path))
-    found = [(_chunk_path(c), c) for c in chunks]
+def select_chunks(diff: bytes, paths: list) -> bytes:
+    """paths 의 조각을 원본 diff 차례로 이은 바이트. diff 에 없는 경로가 있으면 NotInDiff."""
+    found = [(chunk_path(c), c) for c in chunks(diff)]
     have = set(p for p, _ in found)
     for want in paths:
         if want not in have:
             raise NotInDiff(want)
     wanted = set(paths)
-    body = b"".join(b"".join(c) for p, c in found if p in wanted)
-    return _write_slot(body, out)
+    return b"".join(b"".join(c) for p, c in found if p in wanted)
+
+
+def split(diff_path, out, paths: list) -> str:
+    return _write_slot(select_chunks(_read_bytes(diff_path), paths), out)
 
 
 UNREADABLE = "QG_INPUT_UNREADABLE:"

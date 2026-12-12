@@ -192,6 +192,30 @@ class QgNonceTest(unittest.TestCase):
         self.assertEqual(
             r.stderr, "[qg_nonce] 리뷰 diff 에 없는 경로 — src/missing.py\n")
 
+    def _module(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        try:
+            import qg_nonce
+        finally:
+            sys.path.pop(0)
+        return qg_nonce
+
+    def test_select_chunks_keeps_diff_order(self):
+        qg_nonce = self._module()
+        a = self._chunk("src/a.py", "A")
+        b = self._chunk("src/b.py", "B")
+        c = self._chunk("src/c.py", "C")
+        diff = (a + b + c).encode("utf-8")
+        got = qg_nonce.select_chunks(diff, ["src/c.py", "src/a.py"])
+        self.assertEqual(got, (a + c).encode("utf-8"))
+
+    def test_select_chunks_missing_path_raises(self):
+        qg_nonce = self._module()
+        diff = self._chunk("src/a.py", "A").encode("utf-8")
+        with self.assertRaises(qg_nonce.NotInDiff) as ctx:
+            qg_nonce.select_chunks(diff, ["src/a.py", "src/missing.py"])
+        self.assertEqual(ctx.exception.path, "src/missing.py")
+
     def test_split_unreadable_diff_reason(self):
         out = self.tmp / "bundle.txt"
         missing = self.tmp / "none.diff"
