@@ -78,6 +78,24 @@ def tree_rel(path: str, cwd: str | None) -> tuple[str | None, str | None]:
     return rel, None
 
 
+def nongit_record_reason(path: str, cwd: str | None) -> str | None:
+    """git 이 아닌 cwd 에서 기록이 끝맺음이 찾을 자리에 없으면 사유, 있으면(또는 git 이면) None. 기록 갈래만 쓴다.
+    git 이 아니면 진입의 `record=` 는 기록 자기 폴더 기준(파일 이름)이고, 끝맺음(`record_source.recorded`)은 그 값을
+    상태 파일이 있는 폴더 기준으로 푼다. 상태 파일은 cwd 아래 의도 폴더에 생기므로, 기록이 그 폴더 바로 아래에 있을 때만
+    두 쪽이 같은 파일을 가리킨다 — 다른 폴더의 기록을 받으면 끝맺음이 그 파일을 못 찾거나 같은 이름의 다른 기록을 싣는다."""
+    cwd = cwd or os.getcwd()
+    root, is_git = worktree_root(cwd)
+    if is_git:
+        return None
+    new_d, _old_d, why = intent_dirs(root, False)
+    if new_d is None:
+        return why
+    abs_path = physical_cwd_prefix(os.path.abspath(os.path.join(cwd, path)), cwd)
+    if os.path.realpath(os.path.dirname(abs_path)) != os.path.realpath(str(new_d)):
+        return "git 이 아닌 폴더에서는 의도 폴더 {0} 바로 아래의 기록만 끝맺음이 상태 파일 옆에서 같은 파일로 찾는다".format(new_d)
+    return None
+
+
 def foreign_tree_reason(path: str, cwd: str | None) -> str | None:
     """경로의 작업 트리가 지금(cwd) 작업 트리와 다르면 사유, 같으면 None. 기록 갈래만 쓴다 — seed 는 견주지 않는다.
     상태 파일은 cwd 의 작업 트리에 만들어지고 `intent_record:` 도 그 트리 루트 기준으로 풀리므로, 다른 트리의 기록은 못 싣는다.
@@ -186,6 +204,10 @@ def cmd_entry(a) -> int:
         why = foreign_tree_reason(arg, a.cwd)
         if why:   # 다른 작업 트리의 기록 — 상태 파일은 이 트리에 생겨 끝낼 때 그 기록을 못 찾거나 엉뚱한 기록을 싣는다
             print("context-state: REJECT {0} (기록 파일이 다른 작업 트리에 있다 — {1})".format(arg, why))
+            return 2
+        why = nongit_record_reason(arg, a.cwd)
+        if why:   # 진입이 받은 기록은 끝맺음이 같은 파일로 찾아야 한다
+            print("context-state: REJECT {0} (기록 파일이 의도 폴더 밖이다 — {1})".format(arg, why))
             return 2
         cands = resume_candidates(arg, rel, record_source.STATE_KEY)
         if cands:

@@ -461,7 +461,48 @@ class EntryTest(Base):
         p.write_text("---\ntype: intent-record\n---\nbody\n", encoding="utf-8")
         rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=top)
         self.assertEqual(rc, 0, out)
-        self.assertTrue(last(out).startswith("context-state: NEW-RECORD t-brief "), last(out))
+        self.assertEqual(last(out), "context-state: NEW-RECORD t-brief record=2026-12-09-t-intent.md")
+        # 끝에서 끝 — 그 record= 값을 적은 상태 파일(의도 폴더 안)로 끝맺음이 같은 파일을 찾는다
+        self.assertEqual(self._recorded_from(d, "2026-12-09-t-intent.md"), p.resolve())
+
+    def _recorded_from(self, state_dir, value):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import record_source
+        st = Path(state_dir) / "2026-12-09-t-brief-context.state.md"
+        st.write_text("---\ntype: context-state\nseed: 없음\nintent_record: %s\n---\n" % value, encoding="utf-8")
+        got = record_source.recorded(st)
+        return None if got is None else Path(got).resolve()
+
+    def test_record_in_non_intent_subfolder_of_non_git_cwd_is_rejected(self):
+        """git 이 아닌 cwd 에서 의도 폴더 밖 하위 폴더의 기록 — 끝맺음이 같은 파일로 찾지 못하므로 진입에서 거절한다.
+        같은 이름의 다른 기록이 의도 폴더에 있어도 그쪽으로 넘어가지 않는다."""
+        top = self._outside()
+        notes = top / "notes"
+        notes.mkdir()
+        p = notes / "2026-12-09-t-intent.md"
+        p.write_text("---\ntype: intent-record\n---\nnotes 쪽\n", encoding="utf-8")
+        d = top / "docs" / "superpowers" / "intent"
+        d.mkdir(parents=True)
+        other = d / "2026-12-09-t-intent.md"
+        other.write_text("---\ntype: intent-record\n---\n의도 폴더 쪽\n", encoding="utf-8")
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=top)
+        self.assertEqual(rc, 2, out)
+        self.assertTrue(last(out).startswith("context-state: REJECT %s (기록 파일이 의도 폴더 밖이다 — " % p), last(out))
+        self.assertNotIn("NEW-RECORD", out)
+        # 앞 판의 진입이 냈을 값(record=<파일 이름>)을 끝맺음이 풀면 다른 파일(의도 폴더 쪽)이 나온다 — 거절이 막는 소실
+        self.assertEqual(self._recorded_from(d, "2026-12-09-t-intent.md"), other.resolve())
+        self.assertNotEqual(other.resolve(), p.resolve())
+
+    def test_record_outside_non_git_cwd_is_rejected(self):
+        top = self._outside()
+        elsewhere = self._outside() / "docs" / "superpowers" / "intent"
+        elsewhere.mkdir(parents=True)
+        p = elsewhere / "2026-12-09-t-intent.md"
+        p.write_text("---\ntype: intent-record\n---\nbody\n", encoding="utf-8")
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=top)
+        self.assertEqual(rc, 2, out)
+        self.assertTrue(last(out).startswith("context-state: REJECT %s (" % p), last(out))
+        self.assertNotIn("NEW-RECORD", out)
 
     def test_seed_started_state_at_same_path_is_not_a_record_candidate(self):
         """seed 로 시작한 상태 파일(`seed:` 만 있고 기록 칸이 없다)은 같은 경로의 기록에도 후보가 아니다."""
