@@ -1,0 +1,10 @@
+{
+  "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+  "read_on": "2026-12-12",
+  "unit": "USD per 1M tokens",
+  "models": {
+    "claude-fable-5-2": {"input": 8, "output": 40, "cache_write_5m": 10, "cache_write_1h": 16, "cache_read": 0.2},
+    "claude-opus-5-5": {"input": 4, "output": 20, "cache_write_5m": 5, "cache_write_1h": 8, "cache_read": 0.2},
+    "claude-sonnet-5-5": {"input": 2, "output": 10, "cache_write_5m": 2.5, "cache_write_1h": 4, "cache_read": 0.1}
+  }
+}
