@@ -122,7 +122,7 @@ assert_eq "$(stale_notes)" "['묶음 낡음: plan-plan-1-1.md — 묶은 커밋 
 note "# 9 — 이 클론에 없는 rules_at 은 재지 못했다"
 GHOST="0123456789abcdef0123456789abcdef01234567"
 g checkout -q feature/tm-e1
-assert_eq "$(sync E1 design-1.md --role designer --bundle-at "$B" --job-at "$(g rev-parse HEAD)" --rules-at "$GHOST")" "0" "9 다른 클론이 쓴 rules_at 의 결과 파일(끝 줄 없음)"
+assert_eq "$(sync E1 design-1.md --role leader --bundle-at "$B" --job-at "$(g rev-parse HEAD)" --rules-at "$GHOST")" "0" "9 다른 클론이 쓴 rules_at 의 결과 파일(끝 줄 없음)"
 up "E1 설계 결과 1"
 g checkout -q main
 status "$T/s.json" >/dev/null

@@ -18,11 +18,11 @@ publish() { g push -q origin main && g fetch -q origin; B="$(g rev-parse origin/
 # 준비: 공통 문서를 올리고 팀 규칙 파일에 조건이 서로 다른 규칙 줄 셋을 더한다
 {
   printf '# RULES\n'
-  printf '%s\n' '- [하나] 역할 한정 · 조건: 역할=writer · 출처: a · 확인: b' \
+  printf '%s\n' '- [하나] 역할 한정 · 조건: 역할=leader · 출처: a · 확인: b' \
     '- [둘] 단계 한정 · 조건: 단계=review · 출처: a · 확인: b' \
     '- [셋] 경로 한정 · 조건: 경로=nowhere/** · 출처: a · 확인: b'
 } > "$W/$TM/RULES.md"
-g add -- "${RD}leader" "${RD}designer" "${RD}writer" "${RD}worker" "${RD}HANDBOOK.md" "$TM/RULES.md" && g commit -qm "공통 문서 · 규칙" && publish
+g add -- "${RD}leader" "${RD}worker" "${RD}HANDBOOK.md" "$TM/RULES.md" && g commit -qm "공통 문서 · 규칙" && publish
 claim && ok "지휘 표지를 쥐었다(사람 줄을 적으려면 있어야 한다)" || no "지휘 표지를 쥐지 못했다 — $(cat "$T/led.txt")"
 
 assert_eq "$(lead)" "0" "리더: 종료 코드 0"
@@ -160,12 +160,8 @@ assert_eq "$(grep -c 'sources.md' "$T/job.txt")" "0" "AC21: design 밖의 단계
 assert_eq "$(grep -c '^쓸 자리: ' "$T/job.txt")" "0" "과제: implement 에는 쓸 자리 줄이 없다"
 cp "$T/job.txt" "$T/job.first"; (cd "$W/docs" && python3 "$SBP" --roadmap "$RM" --job E1 --stage implement --plan 1) > "$T/job.second"
 cmp -s "$T/job.first" "$T/job.second" && ok "AC24: 두 번 실행의 바이트가 같다(선 폴더가 달라도)" || no "AC24: 두 번 실행이 다르다"
-assert_eq "$(job --job E1 --stage implement --plan 1 --role writer)" "0" "과제: --role writer"
-assert_contains "$(cat "$T/job.txt")" "- 고친 문서의 목차와 앵커를 맞춘다." "과제: writer 의 역할 문서"
-assert_eq "$(grep -c '^- 실서비스 배포$' "$T/job.txt")" "0" "과제: worker 의 줄은 없다"
-assert_contains "$(line 6)" "--role writer --bundle-at" "과제: 맞추는 명령의 역할은 준 역할"
 
-# plan — 쓸 자리 문장 · designer
+# plan — 쓸 자리 문장
 assert_eq "$(job --job E1 --stage plan --plan 1)" "0" "과제: plan 묶음"
 assert_eq "$(line 3)" "원자료: ${B}:${TM}/intent/original.md 2–4행" "과제: plan 의 원자료에 범위가 있다"
 assert_eq "$(line 5)" "쓸 것: ${E1}/results/plan-plan-1-1.md" "과제: plan 의 쓸 것"
@@ -195,8 +191,13 @@ assert_eq "$(line 8)" "쓸 자리: 설계문서는 기본 자리 대신 ${E3}/de
 assert_eq "$(line 9)" "역할 문서 (${B}):" "과제: design 의 역할 문서 머리"
 assert_eq "$(job --job E3 --stage design --role leader)" "0" "AC15: design 과제 묶음은 --role leader 를 받는다"
 assert_contains "$(cat "$T/job.txt")" "$(show "${RD}leader/CLAUDE.md" | sed -n 1p)" "AC15: design 묶음의 역할 문서는 leader 것이다"
-assert_eq "$(job --job E3 --stage design --role designer)" "0" "AC15: design 에 다른 역할을 주면 그 역할이다"
-assert_contains "$(grep '^맞추는 명령: ' "$T/job.txt")" "--role designer " "AC15: 준 역할이 맞추는 명령에 실린다"
+assert_eq "$(job --job E3 --stage design --role worker)" "0" "AC15: design 에 다른 역할을 주면 그 역할이다"
+assert_contains "$(grep '^맞추는 명령: ' "$T/job.txt")" "--role worker " "AC15: 준 역할이 맞추는 명령에 실린다"
+assert_contains "$(cat "$T/job.txt")" "$(show "${RD}worker/CLAUDE.md" | sed -n 1p)" "AC15: 준 역할의 역할 문서가 실린다"
+assert_not_contains "$(cat "$T/job.txt")" "$(show "${RD}leader/CLAUDE.md" | grep -m1 '설계 걸음')" "AC15: 기본 역할(leader)의 줄은 없다"
+for gone in designer writer; do
+  assert_eq "$(job --job E1 --stage implement --plan 1 --role "$gone")" "2" "AC38: 걷은 역할 --role ${gone} 은 사용법 2"
+done
 assert_eq "$(job --job E1 --stage plan --plan 1 --role leader)" "2" "AC15: plan 과제 묶음에 --role leader 는 2"
 assert_eq "$(job --job E1 --stage implement --plan 1 --role leader)" "2" "AC15: implement 과제 묶음에 --role leader 는 2"
 
@@ -422,7 +423,7 @@ T1="$T"; T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 trap 'rm -rf "$T1" "$T"' EXIT
 W="$T/repo"; CLAUDE_CONFIG_DIR="$T/claude"; export CLAUDE_CONFIG_DIR
 team_repo && ok "끝에서 끝: 새 팀 레포를 세웠다(${TM})" || { no "끝에서 끝: 새 팀 레포를 세우지 못했다 — $(cat "$T/out.txt")"; finish; }
-g add -- "${RD}leader" "${RD}designer" "${RD}writer" "${RD}worker" "${RD}HANDBOOK.md" && g commit -qm "공통 문서" && publish && claim
+g add -- "${RD}leader" "${RD}worker" "${RD}HANDBOOK.md" && g commit -qm "공통 문서" && publish && claim
 assert_eq "$?" "0" "끝에서 끝: 공통 문서를 기본 브랜치에 올리고 지휘 표지를 쥐었다"
 EJ="$TM/jobs/e2e-job"
 g checkout -q -b chore/e2e main

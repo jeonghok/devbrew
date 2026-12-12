@@ -364,7 +364,8 @@ assert_eq "$(sed -n 1,5p "$W/${RD}t1/roadmap.md")" "$(printf -- '---\ntype: road
 assert_file_has "$W/${RD}t1/roadmap.md" "- 묶음: jobs/E1/sources.md" "블록의 묶음 값이 번호 파일을 가리킨다"
 assert_file_has "$W/${RD}t1/roadmap.md" "에픽마다 과제 폴더의 INTENT.md 를 넘긴다." "로드맵 머리 글이 team 문장이다"
 assert_eq "$(grep -c '에픽마다 원본 brief' "$W/${RD}t1/roadmap.md")" "0" "로드맵 머리 글에 옛 문장이 남지 않았다"
-for r in leader designer writer worker; do cmp -s "$W/${RD}${r}/CLAUDE.md" "$SD/templates/team/role-${r}.md" && ok "AC18: 역할 문서 ${r} 를 틀 그대로 깔았다" || no "AC18: 역할 문서 ${r}"; done
+for r in leader worker; do cmp -s "$W/${RD}${r}/CLAUDE.md" "$SD/templates/team/role-${r}.md" && ok "AC18: 역할 문서 ${r} 를 틀 그대로 깔았다" || no "AC18: 역할 문서 ${r}"; done
+for gone in designer writer; do [ ! -e "$W/${RD}${gone}" ] && ok "AC38: 생성기가 ${gone} 폴더를 깔지 않는다" || no "AC38: ${gone} 폴더를 깔았다"; done
 cmp -s "$W/${RD}HANDBOOK.md" "$SD/templates/team/HANDBOOK.md" && ok "AC18: HANDBOOK.md 를 깔았다" || no "AC18: HANDBOOK.md"
 cmp -s "$W/${RD}t1/RULES.md" "$SD/templates/team/RULES.md" && ok "RULES.md 를 빈 틀 그대로 깔았다" || no "RULES.md 가 틀과 다르다"
 [ ! -e "$W/REVIEW.md" ] && ok "생성기는 REVIEW.md 를 깔지 않는다" || no "REVIEW.md 를 깔았다"
@@ -410,7 +411,7 @@ same_tree "브랜치 종류 행"
 assert_eq "$(tcreate "$T/state.md" "${RD}worker")" "1" "AC8: --out 이 역할 이름: rc 1"
 assert_contains "$(cat "$T/out.txt")" "역할 이름" "AC8: --out 이 역할 이름: 그 사유"
 otable "$T/old.md" "$TP1" "$TE1" "$TE2"
-assert_eq "$(ocreate "$T/old.md" "${RD}designer")" "1" "AC8: 옛 형식(--layout 없이)도 역할 이름을 거절한다"
+assert_eq "$(ocreate "$T/old.md" "${RD}leader")" "1" "AC8: 옛 형식(--layout 없이)도 역할 이름을 거절한다"
 assert_contains "$(cat "$T/out.txt")" "역할 이름" "AC8: 옛 형식: 그 사유"
 same_tree "역할 이름"
 assert_eq "$(tcreate "$T/state.md" docs/elsewhere/t9)" "1" "로드맵 폴더 밖(--out docs/elsewhere/t9): rc 1"
@@ -438,10 +439,10 @@ cp "$T/w2/${RD}leader/CLAUDE.md" "$T/w2-leader"; cp "$T/w2/${RD}HANDBOOK.md" "$T
 assert_eq "$(ttc "$T/w2" "$T/w2.md" "${RD}t1")" "0" "반쯤 있는 자리: rc 0"
 cmp -s "$T/w2/${RD}leader/CLAUDE.md" "$T/w2-leader" && ok "AC18: 있던 leader/CLAUDE.md 는 바이트 그대로" || no "AC18: 있던 leader/CLAUDE.md 를 바꿨다"
 cmp -s "$T/w2/${RD}HANDBOOK.md" "$T/w2-hb" && ok "AC18: 있던 HANDBOOK.md 는 바이트 그대로" || no "AC18: 있던 HANDBOOK.md 를 바꿨다"
-for r in designer writer worker; do cmp -s "$T/w2/${RD}${r}/CLAUDE.md" "$SD/templates/team/role-${r}.md" && ok "반쯤 있는 자리: 없던 ${r} 는 깔았다" || no "반쯤 있는 자리: ${r} 를 깔지 않았다"; done
+for r in worker; do cmp -s "$T/w2/${RD}${r}/CLAUDE.md" "$SD/templates/team/role-${r}.md" && ok "반쯤 있는 자리: 없던 ${r} 는 깔았다" || no "반쯤 있는 자리: ${r} 를 깔지 않았다"; done
 fresh w3
 mkdir -p "$T/w3-elsewhere" "$T/w3/${RD}"
-ln -s "$T/w3-elsewhere" "$T/w3/${RD}designer"
+ln -s "$T/w3-elsewhere" "$T/w3/${RD}worker"
 b3="$(snap "$T/w3")"
 assert_eq "$(ttc "$T/w3" "$T/w3.md" "${RD}t1")" "1" "역할 폴더가 심볼릭 링크: rc 1"
 assert_contains "$(cat "$T/out.txt")" "링크" "역할 폴더가 심볼릭 링크: 링크라서 멈췄다고 말한다"
@@ -454,6 +455,9 @@ assert_eq "$(cd "$T/w4" && python3 "$S/repo_defaults.py" get roadmaps_dir 2>/dev
 assert_eq "$(ttc "$T/w4" "$T/w4.md" .claude/roadmaps/t1)" "1" "roadmaps_dir 이 .claude 아래: rc 1"
 assert_contains "$(cat "$T/out.txt")" ".claude" "roadmaps_dir 이 .claude 아래: 그 자리를 짚는다"
 [ ! -e "$T/w4/.claude" ] && ok "roadmaps_dir 이 .claude 아래: .claude 아래에 아무것도 없다" || no "roadmaps_dir 이 .claude 아래인데 .claude 가 생겼다"
+# 걷은 역할 이름은 팀 이름으로 다시 받는다 — 새 사본에서(이 파일의 뒤 행들은 $W 에 다른 로드맵이 없다고 본다)
+fresh rn
+assert_eq "$(ttc "$T/rn" "$T/rn.md" "${RD}designer")" "0" "AC38: 걷은 역할 이름 designer 를 팀 이름으로 받는다"
 printf -- '- [손] 손으로 더한 규칙 · 출처: 사람 · 확인: 본다\n' >> "$W/${RD}t1/RULES.md"
 cp "$W/${RD}t1/RULES.md" "$T/rules.hand"
 assert_eq "$(tcreate "$T/state.md" "${RD}t1")" "0" "RULES.md 에 손으로 규칙을 더한 뒤 다시: rc 0"
@@ -491,8 +495,8 @@ print(json.dumps([r.get(k) for k in ("blocks", "format_errors", "unknown_reasons
 }
 s_before="$(st_json)"
 assert_grep "$s_before" '"id": "E2"' "픽스처: old1 상태 JSON 에 블록이 있다(빈 값끼리 견주지 않는다)"
-g add -- "${RD}leader" "${RD}designer" "${RD}writer" "${RD}worker" "${RD}HANDBOOK.md" && g commit -qm roles && g push -q origin main
-assert_eq "$(st_json)" "$s_before" "AC8: 역할 문서 넷 · HANDBOOK.md 를 push 한 뒤에도 old1 상태(blocks · format_errors · unknown_reasons · exit)가 같다"
+g add -- "${RD}leader" "${RD}worker" "${RD}HANDBOOK.md" && g commit -qm roles && g push -q origin main
+assert_eq "$(st_json)" "$s_before" "AC8: 역할 문서 둘 · HANDBOOK.md 를 push 한 뒤에도 old1 상태(blocks · format_errors · unknown_reasons · exit)가 같다"
 awk '{print} /^줄 형식은/{print ""; print "- P1 · 결정 · 2026-11-14 · 「이름은 짧게」"}' "$W/${RD}old1/roadmap.md" > "$T/old1.rm" && cp "$T/old1.rm" "$W/${RD}old1/roadmap.md"
 g add -- "${RD}old1" && g commit -qm old1-decided && g push -q origin main
 [ "$(st_json)" != "$s_before" ] && ok "양성 대조: old1 자신의 변경(결정 기록 줄)은 같은 비교에서 잡힌다" || no "양성 대조: old1 을 바꿨는데 상태 JSON 이 같다 — 비교가 공허하다"
