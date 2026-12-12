@@ -111,11 +111,6 @@ case_subdirectory_run_matches_root_run() {
   assert_eq "$tb" "$ta" "하위 디렉토리에서 돌려도 분모가 루트와 같다"
   rmrepo
 }
-case_deleted_test_is_a_candidate() {
-  mkrepo; ( cd "$R" && rm tests/test_foo.py )
-  assert_contains "$(cands | tr '\n' ' ')" "tests/test_foo.py" "지운 테스트 파일도 후보다"
-  rmrepo
-}
 case_emit_guards_only_lists_guards() {
   mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
   assert_eq "$(cands --emit-guards)" "lib/tests/test_lock.sh" "--emit-guards 는 guards 후보만"
@@ -247,10 +242,70 @@ case_topic_mode_same() {
   rmrepo
 }
 
+# 끝 쪽(토픽 트리 또는 작업 트리)에 없는 테스트는 어느 갈래로도 후보가 아니다 — 이슈 #460.
+# docs/superpowers/specs/2026-12-12-qg-deleted-test-candidates-design.md
+# 작업 트리 모드 — 스테이지 안 한 삭제(rm)와 스테이지한 삭제(git rm) 둘 다 후보가 아니다. 남은 바뀐 테스트는 후보다.
+case_deleted_test_not_candidate_worktree() {
+  mkrepo; ( cd "$R" && rm tests/test_foo.py && git rm -q lib/tests/test_lock.sh && echo y > web/bar.test.ts )
+  local out; out=$(cands)
+  lack "$out" "tests/test_foo.py" "deleted_worktree: 스테이지 안 한 삭제는 후보가 아니다"
+  lack "$out" "lib/tests/test_lock.sh" "deleted_worktree: 스테이지한 삭제는 후보가 아니다"
+  want "$out" "web/bar.test.ts" "deleted_worktree: 남은 바뀐 테스트는 후보다(짝)"
+  rmrepo
+}
+# 토픽 모드 — 끝 트리에 없는 셸 · .py 테스트는 후보가 아니다. 남은 바뀐 테스트는 후보다.
+case_deleted_test_not_candidate_topic() {
+  mkrepo; ( cd "$R" && git rm -q tests/test_foo.py lib/tests/test_lock.sh && echo y > web/bar.test.ts \
+            && git add -A && git commit -qm del )
+  local tree out; tree=$(git -C "$R" rev-parse 'HEAD^{tree}'); out=$(cands --topic main "$tree")
+  lack "$out" "tests/test_foo.py" "deleted_topic: 지운 .py 테스트는 후보가 아니다"
+  lack "$out" "lib/tests/test_lock.sh" "deleted_topic: 지운 셸 테스트는 후보가 아니다"
+  want "$out" "web/bar.test.ts" "deleted_topic: 남은 바뀐 테스트는 후보다(짝)"
+  rmrepo
+}
+# 이름 일치 갈래도 스테이지 안 한 삭제를 다시 내지 않는다.
+case_unstaged_deleted_mapped_test_not_candidate() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py && rm tests/test_foo.py )
+  local out; out=$(cands)
+  lack "$out" "tests/test_foo.py" "mapped_deleted: 지운 테스트는 이름이 맞아도 후보가 아니다"
+  want "$out" "lib/tests/test_lock.sh" "mapped_deleted: 같은 변경의 guards 락은 후보다(짝)"
+  rmrepo
+}
+# 이름 바꾼 테스트는 새 이름만. rename 감지를 꺼도 같다.
+case_renamed_test_only_new_name() {
+  mkrepo; ( cd "$R" && git mv tests/test_foo.py tests/test_moved.py && git commit -qm mv )
+  local tree out rn; tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  for rn in true false; do
+    git -C "$R" config diff.renames "$rn"
+    out=$(cands --topic main "$tree")
+    want "$out" "tests/test_moved.py" "renamed(renames=${rn}): 새 이름은 후보다"
+    lack "$out" "tests/test_foo.py" "renamed(renames=${rn}): 옛 이름은 후보가 아니다"
+  done
+  rmrepo
+}
+# 공백이 든 경로.
+space_layout() { printf '#!/bin/sh\n' > "tests/test a.sh"; printf '#!/bin/sh\n' > "tests/test b.sh"; }
+case_deleted_test_with_space() {
+  mkrepo space_layout; ( cd "$R" && rm "tests/test a.sh" && echo '#' >> "tests/test b.sh" )
+  local out; out=$(cands)
+  lack "$out" "tests/test a.sh" "space: 지운 공백 경로는 후보가 아니다"
+  want "$out" "tests/test b.sh" "space: 남은 공백 경로는 후보다(짝)"
+  rmrepo
+}
+# 소스를 지워도 남은 이름 일치 테스트는 후보다.
+case_deleted_source_keeps_mapped_test() {
+  mkrepo; ( cd "$R" && git rm -q src/foo.py )
+  want "$(cands)" "tests/test_foo.py" "deleted_source: 남은 이름 일치 테스트는 후보다"
+  rmrepo
+}
+
 for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
          case_topic_mode_reads_the_tree case_total_contains_every_candidate case_emit_guards_only_lists_guards \
-         case_subdirectory_run_matches_root_run case_deleted_test_is_a_candidate \
+         case_subdirectory_run_matches_root_run \
+         case_deleted_test_not_candidate_worktree case_deleted_test_not_candidate_topic \
+         case_unstaged_deleted_mapped_test_not_candidate case_renamed_test_only_new_name \
+         case_deleted_test_with_space case_deleted_source_keeps_mapped_test \
          case_support_expands_path_dirs case_support_in_fixtures_folder case_support_in_spike_folder \
          case_support_in_fixture_app case_support_partial_component_name \
          case_support_in_tests_root case_shared_tests_fixture case_topic_mode_same; do

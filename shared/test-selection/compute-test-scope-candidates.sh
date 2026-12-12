@@ -6,7 +6,8 @@
 #   compute-test-scope-candidates.sh --emit-guards            `# guards:` 선언이 변경에 걸린 테스트만
 #   compute-test-scope-candidates.sh --total [--tree <tree>]  테스트 파일 수 (계획 줄의 분모)
 #
-# 후보 = 바뀐 테스트 파일 ∪ 바뀐 소스와 이름이 맞는 테스트(test_<b>.py · <b>_test.py · <b>.test|spec.[jt]sx?)
+# 끝 쪽 = 토픽 트리, 또는 작업 트리(스테이지 안 한 삭제는 뺀다). 끝 쪽에 없는 파일은 어느 갈래로도 후보가 아니다.
+# 후보 = 끝 쪽에 있는 바뀐 테스트 파일 ∪ 바뀐 소스와 이름이 맞는 테스트(test_<b>.py · <b>_test.py · <b>.test|spec.[jt]sx?)
 #        ∪ 머리 30줄의 `# guards: <글롭>...` 이 바뀐 파일에 걸리는 tests/ 아래 .sh
 #        ∪ 바뀐 지원 파일(tests · test 폴더 아래 이름이 테스트 꼴이 아닌 파일)의 길 위 폴더에 바로 든 테스트 꼴 파일.
 # 테스트 꼴 이름: 마지막 성분이 `test_` 로 시작하거나 `_test.<확장자>` · `.test.<확장자>` · `.spec.<확장자>` 로 끝난다.
@@ -64,6 +65,9 @@ if [ "$mode" = worktree ]; then
   changed=$("${GIT[@]}" diff --name-only "$mb") || die4 "git diff 실패 ($mb..작업트리)"
   untracked=$("${GIT[@]}" ls-files --others --exclude-standard) || die4 "ls-files --others 실패"
   tracked=$("${GIT[@]}" ls-files) || die4 "ls-files 실패"
+  # ls-files 는 스테이지 안 한 삭제를 여전히 싣는다 — 작업 트리에 없는 파일은 끝 쪽이 아니다.
+  deleted=$("${GIT[@]}" ls-files --deleted) || die4 "ls-files --deleted 실패"
+  tracked=$(printf '%s\n' "$tracked" | awk 'NR == FNR { gone[$0] = 1; next } !($0 in gone)' <(printf '%s\n' "$deleted") -)
   changed=$(printf '%s\n%s\n' "$changed" "$untracked")
   universe=$(printf '%s\n%s\n' "$tracked" "$untracked")
   read_head() { head -30 -- "$1" 2>/dev/null; }
@@ -87,7 +91,9 @@ if [ -n "$wanted" ]; then
   mapped=$(printf '%s\n' "$universe" | awk 'NR == FNR { w[$0] = 1; next } { n = split($0, p, "/"); if (p[n] in w) print }' \
     <(printf '%s\n' "$wanted") -)
 fi
-changed_tests=$(printf '%s\n' "$changed" | grep -E "$TESTRE" || true)
+# 바뀐 테스트 가운데 끝 쪽에 있는 것만 — 지운 테스트는 돌릴 것이 없다(이슈 #460).
+changed_tests=$(printf '%s\n' "$changed" | awk 'NR == FNR { have[$0] = 1; next } $0 in have' <(printf '%s\n' "$universe") - \
+  | grep -E "$TESTRE" || true)
 
 # 지원 파일 — 경로에 tests · test 폴더가 있고 이름이 테스트 꼴이 아닌 바뀐 파일. 그 파일이 든 폴더부터 가장 가까운
 # tests · test 폴더까지(둘 다 포함) 길 위 폴더들에 바로 든 테스트 꼴 파일을 더한다 — 하위 폴더로 내려가지 않는다.
