@@ -51,14 +51,14 @@ done
 assert_file_grep "$PG" '남은 항목도 없으면 「이상 없음」' "Q1: 정본이 「이상 없음」을 남은 항목도 없을 때로 한정한다"
 assert_file_grep "$PG" '「경고 없음」' "Q1: 정본이 「경고 없음」을 말한다"
 
-# ⑥ 다음 세션 줄이 규칙 유지 문장을 싣는다 — 표지 블록의 한 줄에서 재고, 그 구절은 파일에 한 곳뿐이다.
-nsl() { awk -v m='**다음 세션 줄 — ①/② 공통**' '$0==m{f=1;next} f&&NF{print;exit}' "$1"; }
+# ⑥ 다음 단계 줄이 규칙 유지 문장을 싣는다 — 표지 블록의 한 줄에서 재고, 그 구절은 파일에 한 곳뿐이다.
+nsl() { awk -v m='**다음 단계 줄**' '$0==m{f=1;next} f&&NF{print;exit}' "$1"; }
 # brainstorming 으로 넘기는 줄(finishing.md)은 지시 파일을 가리키고, 낱말 규칙 문장은 그 파일의 두 절에 한 줄씩 산다(F4 AC1 · AC2).
 BHF="$(dirname "$PG")/brief-handoff.md"
 phrase='사람에게 쓰는 글의 낱말 규칙'
 l="$(nsl "$FIN")"
-[ -n "$l" ] && ok "AC7(양성): finishing.md 의 다음 세션 줄을 읽었다" || no "AC7(양성): finishing.md 에 다음 세션 줄 표지 블록이 없다 — 아래 단언이 공허하다"
-assert_contains "$l" 'brief-handoff.md 의 ## brainstorming 지시 절' "F4 AC1: finishing.md 의 다음 세션 줄이 지시 파일의 절을 가리킨다"
+[ -n "$l" ] && ok "AC7(양성): finishing.md 의 다음 단계 줄을 읽었다" || no "AC7(양성): finishing.md 에 다음 단계 줄 표지 블록이 없다 — 아래 단언이 공허하다"
+assert_contains "$l" 'brief-handoff.md 의 ## brainstorming 지시 절' "F4 AC1: finishing.md 의 다음 단계 줄이 지시 파일의 절을 가리킨다"
 assert_eq "$(grep -c "${phrase}(번호·해시는" "$FIN" || true)" "0" "F4 AC1: finishing.md 는 낱말 규칙 문장을 글자로 싣지 않는다(양성 짝: 아래 지시 파일 단언)"
 assert_eq "$(grep -c "^- ${phrase}(번호·해시는" "$BHF" || true)" "2" "F4 AC2: 지시 파일에서 그 구절이 든 줄은 정확히 2개다(두 절에 하나씩)"
 for sec in 'brainstorming 지시' '공통 지시'; do
@@ -67,9 +67,9 @@ for sec in 'brainstorming 지시' '공통 지시'; do
 done
 f="$RS"; rphrase='사람에게 쓰는 글 규칙'
 l="$(nsl "$f")"; who="${f#"$REPO_ROOT"/}"
-[ -n "$l" ] && ok "AC7(양성): ${who} 의 다음 세션 줄을 읽었다" || no "AC7(양성): ${who} 에 다음 세션 줄 표지 블록이 없다 — 아래 단언이 공허하다"
-assert_eq "$(printf '%s' "$l" | grep -oF "$rphrase" | wc -l | tr -d ' ')" "1" "AC7: ${who} 의 다음 세션 줄이 규칙 유지 문장을 싣는다"
-assert_eq "$(grep -E '^> `' "$f" | grep -c "${rphrase}(번호·해시는" || true)" "1" "AC7: ${who} 에서 그 구절은 인용 줄(다음 세션 줄) 한 곳뿐이다"
+[ -n "$l" ] && ok "AC7(양성): ${who} 의 다음 단계 줄을 읽었다" || no "AC7(양성): ${who} 에 다음 단계 줄 표지 블록이 없다 — 아래 단언이 공허하다"
+assert_eq "$(printf '%s' "$l" | grep -oF "$rphrase" | wc -l | tr -d ' ')" "1" "AC7: ${who} 의 다음 단계 줄이 규칙 유지 문장을 싣는다"
+assert_eq "$(grep -E '^> `' "$f" | grep -c "${rphrase}(번호·해시는" || true)" "1" "AC7: ${who} 에서 그 구절은 인용 줄(다음 단계 줄) 한 곳뿐이다"
 assert_eq "$(grep -c "${rphrase}(번호·해시는" "$f" || true)" "1" "AC7: ${who} 에서 그 구절이 든 줄은 정확히 1개다"
 OTHER="$(awk -v m='**다른 다음 단계의 줄 — 둘째 질문에서 제안을 골랐을 때.**' 'index($0,m)==1{print}' "$FIN")"
 [ -n "$OTHER" ] && ok "AC7(양성): finishing.md 의 「다른 다음 단계의 줄」 문단을 읽었다" || no "AC7(양성): 「다른 다음 단계의 줄」 문단 부재"
@@ -83,7 +83,7 @@ l = os.environ["LINE"]
 m = re.match(r"((?:@<[^<>]+> )+)", l)
 names = set(re.findall(r"@<([^<>]+)>", m.group(1))) if m else set()
 rest = re.findall(r"<([^<>]+)>", l[m.end():]) if m else ["x"]
-print("ok" if m and all(x in names for x in rest) else "no")')" "ok" "Review Focus 4: spec-review 다음 세션 줄의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름만 쓴다"
+print("ok" if m and all(x in names for x in rest) else "no")')" "ok" "Review Focus 4: spec-review 다음 단계 줄의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름만 쓴다"
 
 # ⑦ intent-sync 의 옛 채널 이름이 남지 않는다.
 FR_FLAT="$(tr '\n' ' ' < "$FR" | tr -s ' ')"

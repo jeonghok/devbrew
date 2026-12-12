@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 지휘자를 가리키는 진입 안내: 나눈 일의 다음 세션 줄(AC36) · 템플릿의 지휘 절차(AC37) ·
+# 지휘자를 가리키는 진입 안내: 나눈 일의 다음 단계 줄(AC36) · 템플릿의 지휘 절차(AC37) ·
 # 에픽 넘김 줄은 지휘자를 끈 경우에만(AC31) · spec-review 승인 게이트의 로드맵 갈래(AC42 · 결정 K) · 재분해 이력 문면.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_entry_guidance.sh
 set -u
@@ -15,7 +15,7 @@ RED="$SD/references/redecompose.md"
 SHARED='writing-plans 가 권하는 방식이고, 계획 검토는 계획에 설계에 없던 결정이 있을 때만 기다린다'
 MARK='**지휘자 줄 — 로드맵 PR 이 머지된 뒤**'
 DLINE="$(awk -v m="$MARK" '$0==m{f=1;next} f&&NF{print;exit}' "$SD/skills/roadmap-draft/SKILL.md")"
-assert_eq "$DLINE" '`/spec-distill:epic-conductor <roadmap-path>`' "AC36: 나눈 일의 다음 세션 줄이 지휘자 호출 한 줄"
+assert_eq "$DLINE" '`/spec-distill:epic-conductor <roadmap-path>`' "AC36: 나눈 일의 다음 단계 줄이 지휘자 호출 한 줄"
 assert_eq "$(grep -cF '이 로드맵의 지휘 절차대로 진행하라' "$FIN" || true)" "0" "AC36: 옛 지휘 절차 줄이 없다"
 cond() { awk '$0=="## 지휘 절차"{f=1;next} f&&/^## /{exit} f' "$1"; }
 for f in "$TPL"; do

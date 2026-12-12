@@ -108,11 +108,11 @@ framing_fails() {
   } || echo tpl_answer_mark
   if [ "$si" = "$SI" ]; then sij="$R_sij"; else extract_si "$si"; fi
   # 아래 si1 변이는 seed_role 이 seed 입력 규약 쪽 문장을 무는지 보는 양성 대조다
-  # Ruling: 옛 문장 그대로 — 「다음 세션의 첫 턴에 넘기는」(seed 입력 규약 쪽 넘기는 곳) 을 다른 테스트가 물지 않는다
+  # Ruling: 옛 문장 그대로 — 「다음 단계에 넘기는」(seed 입력 규약 쪽 넘기는 곳) 을 다른 테스트가 물지 않는다
   # Ruling: 옛 문장 그대로 — seed 템플릿 쪽 주어 「seed 는」 을 다른 테스트가 물지 않는다
   {
-    has "$(cat "$st")" 'seed 는 다음 세션의 첫 턴에 넘기는, 모델이 줄인 글이다. 사용자의 말은 기록 파일(audit)의 원자료다.' &&
-    has "$(cat "$si")" '다음 세션의 첫 턴에 넘기는, 모델이 줄인 글**이다. 사용자의 말은 seed 옆 기록 파일(audit)의 원자료다.' &&
+    has "$(cat "$st")" 'seed 는 다음 단계에 넘기는, 모델이 줄인 글이다. 사용자의 말은 기록 파일(audit)의 원자료다.' &&
+    has "$(cat "$si")" '다음 단계에 넘기는, 모델이 줄인 글**이다. 사용자의 말은 seed 옆 기록 파일(audit)의 원자료다.' &&
     ! has "$sij" '사용자가 확정한 메시지' &&
     ! has "$sij" '그것이 이 세션의 최초 사용자 발화다'
   } || echo seed_role
@@ -219,7 +219,7 @@ mutate "$AT" "$T/at1.md" '쓰기 전에 가림 표시' '쓴 뒤 가림 표시' &
 mutate "$AT" "$T/at2.md" '### 받은 글 — ' '### 받은글 — ' && expect_fail tpl_separator "$T/at2.md" "$ST" "$SI" "$PR" || no "변이 준비 실패: tpl_separator"
 mutate "$AT" "$T/at6.md" '구분 줄과 받은 글 사이에는 빈 줄 하나를 둔다' '구분 줄 바로 다음 줄에 받은 글을 쓴다' && expect_fail tpl_separator_blank "$T/at6.md" "$ST" "$SI" "$PR" || no "변이 준비 실패: tpl_separator_blank"
 mutate "$AT" "$T/at3.md" '`(라벨 · 적음)`' '' && expect_fail tpl_answer_mark "$T/at3.md" "$ST" "$SI" "$PR" || no "변이 준비 실패: tpl_answer_mark"
-mutate "$SI" "$T/si1.md" '다음 세션의 첫 턴에 넘기는, 모델이 줄인 글' '**Phase 0 에서 사용자가 확정한 메시지' && expect_fail seed_role "$AT" "$ST" "$T/si1.md" "$PR" || no "변이 준비 실패: seed_role"
+mutate "$SI" "$T/si1.md" '다음 단계에 넘기는, 모델이 줄인 글' '**Phase 0 에서 사용자가 확정한 메시지' && expect_fail seed_role "$AT" "$ST" "$T/si1.md" "$PR" || no "변이 준비 실패: seed_role"
 mutate "$PR" "$T/pr1.md" '라벨의 낱말 하나하나는 사용자가 쓴 글이 아니다.' '' && expect_fail profile_label "$AT" "$ST" "$SI" "$T/pr1.md" || no "변이 준비 실패: profile_label"
 
 # 옛 문구를 줄 둘에 걸쳐 되살리면 seed_role 이 잡아야 한다(줄 이음 — 줄 나눔으로 빠져나가지 못한다).

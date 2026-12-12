@@ -151,15 +151,15 @@ grep -qF '{label: "확정 목록 수정"' <<<"$b2_block" \
 grep -qF '{label: "brief만 종료"' <<<"$b2_block" \
   && ok "AC20: 「brief만 종료」 라벨 (terminal, B-2 스코프)" \
   || no "AC20: 「brief만 종료」 라벨이 B-2 게이트에 없다"
-# 다음 세션 줄 — B-3 표지 블록의 한 줄. 줄의 개수 · 모양은 test_next_session_command.sh 가 잰다.
-nsl_iv="$(awk -v m='**다음 세션 줄 — ①/② 공통**' '$0==m{f=1;next} f&&NF{print;exit}' "$FIN")"
-[[ -n "$nsl_iv" ]] && ok "AC20: B-3 의 다음 세션 줄을 읽었다" || no "AC20: B-3 의 다음 세션 줄 표지 블록이 없다"
+# 다음 단계 줄 — B-3 표지 블록의 한 줄. 줄의 개수 · 모양은 test_next_session_command.sh 가 잰다.
+nsl_iv="$(awk -v m='**다음 단계 줄**' '$0==m{f=1;next} f&&NF{print;exit}' "$FIN")"
+[[ -n "$nsl_iv" ]] && ok "AC20: B-3 의 다음 단계 줄을 읽었다" || no "AC20: B-3 의 다음 단계 줄 표지 블록이 없다"
 grep -qF 'Skill superpowers:brainstorming' <<<"$nsl_iv" \
-  && ok "AC20: 다음 세션 줄이 brainstorming 을 부른다" \
-  || no "AC20: 다음 세션 줄이 brainstorming 을 부르지 않는다"
+  && ok "AC20: 다음 단계 줄이 brainstorming 을 부른다" \
+  || no "AC20: 다음 단계 줄이 brainstorming 을 부르지 않는다"
 grep -qF '/compact interview brief at' "${CI_ALL[@]}" \
   && no "AC4(next-session): 옛 /compact 보존 템플릿이 남았다" \
-  || ok "AC4(next-session): 옛 /compact 보존 템플릿이 없다 (양성 짝: 위 다음 세션 줄)"
+  || ok "AC4(next-session): 옛 /compact 보존 템플릿이 없다 (양성 짝: 위 다음 단계 줄)"
 
 # AC2: 재제시 상한 + 초과 시 질문 (Unbounded-autonomy 가드)
 b0_block="$(awk '/^#### B-0/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
@@ -208,17 +208,17 @@ grep -qE '제외한 것도|제외 항목' <<<"$b0_block" \
 
 # AC3: C4 재결정 프로토콜이 **양쪽 경로**의 호출 프롬프트에 실린다
 b3_block="$(awk '/^#### B-3/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
-# C4 는 두 경로가 공유하는 다음 세션 줄이 가리키는 지시 파일 한 곳에 산다 — 창마다 세지 않고 그 파일에서 잰다.
+# C4 는 두 경로가 공유하는 다음 단계 줄이 가리키는 지시 파일 한 곳에 산다 — 창마다 세지 않고 그 파일에서 잰다.
 # 「이어서」 와 기타 칸 「/new 후」 는 한 줄을 공유한다 — C4 는 그 줄에 실리고, 두 창은 그 줄을 가리킨다.
 # 「이어서」 창은 같은 턴 호출을 갖고, 「/new 후」 창은 정지 요건을 갖는다.
 b3_opt1="$(awk '/^- \*\*확정하고 이어서 brainstorming\*\*/{f=1} /^- \*\*하나짜리 일 — 기타 칸/{f=0} f' <<<"$b3_block")"
 b3_opt2="$(awk '/^- \*\*하나짜리 일 — 기타 칸/{f=1} /^- \*\*확정 목록 수정\*\*/{f=0} f' <<<"$b3_block")"
-nsl_b3="$(awk -v m='**다음 세션 줄 — ①/② 공통**' '$0==m{f=1;next} f&&NF{print;exit}' <<<"$b3_block")"
-# F4 — C4 는 다음 세션 줄이 가리키는 지시 파일의 brainstorming 절에 산다(줄은 그 절을 가리킨다)
+nsl_b3="$(awk -v m='**다음 단계 줄**' '$0==m{f=1;next} f&&NF{print;exit}' <<<"$b3_block")"
+# F4 — C4 는 다음 단계 줄이 가리키는 지시 파일의 brainstorming 절에 산다(줄은 그 절을 가리킨다)
 bh_bs="$(awk '$0=="## brainstorming 지시"{f=1;next} f&&/^## /{exit} f' "$REPO_ROOT/plugins/spec-distill/references/brief-handoff.md")"
 grep -qF 'brief-handoff.md 의 ## brainstorming 지시 절' <<<"$nsl_b3" \
-  && ok "AC3: ①·② 공통 다음 세션 줄이 지시 파일의 brainstorming 절을 가리킨다" \
-  || no "AC3: B-3 의 다음 세션 줄이 지시 파일을 가리키지 않는다"
+  && ok "AC3: 다음 단계 줄이 지시 파일의 brainstorming 절을 가리킨다" \
+  || no "AC3: B-3 의 다음 단계 줄이 지시 파일을 가리키지 않는다"
 grep -qF '보고 후 재결정' <<<"$bh_bs" \
   && ok "AC3: C4 프로토콜이 지시 파일의 brainstorming 절에 실림" \
   || no "AC3: 지시 파일의 brainstorming 절에 C4 프로토콜이 없다"
@@ -229,9 +229,9 @@ for w in 1 2; do
   if [[ -z "$win" ]]; then no "AC4(next-session): B-3 옵션 ${w} 창이 비었다 — 아래 단언이 공허하다"; continue; fi
   case "$w" in
     1) wl='「확정하고 이어서 brainstorming」'
-       lits=('다음 세션 줄' 'context-commit' '같은 턴에' '부른다' 'Skill 도구' '`superpowers:brainstorming`' '«미커밋 — <사유>' '손으로 커밋할 파일 목록' '부르지 않고 사유 한 줄' 'polite stop') ;;
+       lits=('다음 단계 줄' 'context-commit' '같은 턴에' '부른다' 'Skill 도구' '`superpowers:brainstorming`' '«미커밋 — <사유>' '손으로 커밋할 파일 목록' '부르지 않고 사유 한 줄' 'polite stop') ;;
     2) wl='기타 칸 「/new 후」'
-       lits=('다음 세션 줄' '턴 종료(STOP)' '같은 턴에서 `brainstorming`을 호출하지 말 것' '다음 턴' '사용자 트리거' '두 줄') ;;
+       lits=('다음 단계 줄' '턴 종료(STOP)' '같은 턴에서 `brainstorming`을 호출하지 말 것' '다음 턴' '사용자 트리거' '두 줄') ;;
   esac
   for n in "${lits[@]}"; do
     grep -qF "$n" <<<"$win" && ok "AC4(next-session): B-3 ${wl} 창에 ${n}" || no "AC4(next-session): B-3 ${wl} 창에 ${n} 이 없다"
@@ -246,14 +246,14 @@ grep -qF '맨 `/compact`' <<<"$b3_block" \
   && no "AC5: B-3 에 맨 /compact 줄이 남았다" \
   || ok "AC5: B-3 에 맨 /compact 줄이 없다 (양성 짝: 위 /new 창 단언)"
 
-# C5: 규약은 brief가 아니라 호출 프롬프트(= 다음 세션 줄)에 산다
+# C5: 규약은 brief가 아니라 호출 프롬프트(= 다음 단계 줄)에 산다
 c5_par="$(awk '/^\*\*규약의 거처\.\*\*/{f=1} f&&/^$/{exit} f' <<<"$b3_block")"
 grep -qE '호출 프롬프트|invocation prompt' <<<"$c5_par" \
   && ok "C5: 규약의 거처가 호출 프롬프트로 명시됨" \
   || no "C5: 규약이 brief에 실리지 않는다는 명시가 없다"
-grep -qF '다음 세션 줄' <<<"$c5_par" \
-  && ok "C5(next-session): 규약의 거처 = 다음 세션 줄" \
-  || no "C5(next-session): 규약의 거처 문단이 다음 세션 줄을 말하지 않는다"
+grep -qF '다음 단계 줄' <<<"$c5_par" \
+  && ok "C5(next-session): 규약의 거처 = 다음 단계 줄" \
+  || no "C5(next-session): 규약의 거처 문단이 다음 단계 줄을 말하지 않는다"
 
 # AC21(i) mechanical only — review layer (ii) 공존 판단은 design 자리 리뷰어(doc-critic
 # + design-doc 프로필)의 몫이고 이 기계적 축의 대상이 아니다

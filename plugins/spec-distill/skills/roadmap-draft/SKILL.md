@@ -233,7 +233,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/roadmap-draft/references/pr-merge.md
 
 `/spec-distill:epic-conductor <roadmap-path>`
 
-이 줄이 지휘자를 부르는 명령이다 — 지휘자가 이 세션에서 로드맵의 에픽들을 끝까지 이끈다. `<roadmap-path>` 는 로드맵의 절대경로로 치환한다 — 치환하지 못하거나 경로에 공백이 있으면 줄을 노출하지 않고 `[spec-distill] 다음 세션 줄을 만들 수 없다 — <사유>. /spec-distill:epic-conductor 를 인자 없이 부르면 로드맵을 찾는다.` 한 줄을 보인 뒤 멈춘다. 머지가 확인되고 원격을 받은 턴에는 이 줄을 보이지 않고 같은 인자로 지휘자를 부른다 — 그 턴에만이고, 부르지 않는 갈래(기타 칸 「`/new` 후」 등)는 머지 절차 글의 「머지 뒤」 가 적는다. 치환하지 못하거나 경로에 공백이 있으면 그 턴에도 부르지 않는다.
+이 줄이 지휘자를 부르는 명령이다 — 지휘자가 이 세션에서 로드맵의 에픽들을 끝까지 이끈다. `<roadmap-path>` 는 로드맵의 절대경로로 치환한다 — 치환하지 못하거나 경로에 공백이 있으면 줄을 노출하지 않고 `[spec-distill] 다음 단계 줄을 만들 수 없다 — <사유>. /spec-distill:epic-conductor 를 인자 없이 부르면 로드맵을 찾는다.` 한 줄을 보인 뒤 멈춘다. 머지가 확인되고 원격을 받은 턴에는 이 줄을 보이지 않고 같은 인자로 지휘자를 부른다 — 그 턴에만이고, 부르지 않는 갈래(기타 칸 「`/new` 후」 등)는 머지 절차 글의 「머지 뒤」 가 적는다. 치환하지 못하거나 경로에 공백이 있으면 그 턴에도 부르지 않는다.
 
 ## 되돌아가는 길
 
@@ -250,7 +250,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/roadmap-draft/references/pr-merge.md
      ```
 
   4. 한 커밋에 넣는다 — 결과물과, 바뀌었으면 상태 파일과 지운 파일(커밋돼 있던 것). 로드맵을 커밋한 뒤의 취소면 생성 기록의 파일 지우기 · 상태 파일의 두 절 비우기 · `분해됨` 줄 지우기를 한 커밋에 넣는다. 제목은 `docs(roadmap): <로드맵 폴더 이름> 나누지 않기로` 다. 경로를 정해 `git add -- <경로들>` 과 `git commit -q --only -m "<제목>" -- <같은 경로들>` 로 커밋한다 — 이미 stage 된 다른 파일을 끌어들이지 않는다. 지금 기본 브랜치 위거나 detached HEAD 면 커밋하지 않고 「커밋하지 않았다 — <사유>. 확인한 뒤 직접 커밋하라: <경로들>」 을 보인다.
-  5. 나누지 않은 일의 다음 세션 줄을 낸다 — 컨텍스트 쌓기가 나누지 않은 일에 내는 줄과 같은 글이다:
+  5. 나누지 않은 일의 다음 단계 줄을 낸다 — 컨텍스트 쌓기가 나누지 않은 일에 내는 줄과 같은 글이다:
 
      > `@<brief-path> 이 context brief 로 Skill superpowers:brainstorming 을 시작하라. 시작하기 전에 ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md 의 ## brainstorming 지시 절을 읽고 그 지시를 따른다 — 그 파일의 플러그인 루트 변수는 ${CLAUDE_PLUGIN_ROOT} 로 읽는다. 읽지 못하면 추측하지 말고 멈춰 보고한다.`
 
