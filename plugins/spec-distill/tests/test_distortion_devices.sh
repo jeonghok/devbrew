@@ -107,8 +107,8 @@ has   "$BT" '결정 발화는 새 `S<N>` 으로 이 절 끝 · audit §6 · stat
 has   "$BT" '추가만 허용' "AC11: brief 템플릿 §6 이 추가만 허용을 말한다"
 hasnt "$BT" '최초 요청 원문 하나만' "N7(부재): brief 템플릿 §6 의 「S1 하나만」이 없다"
 hasnt "$FN" '§6 은 `S1` 만(N1b)' "N7(부재): finishing 머리 문단의 「§6 은 S1 만」이 없다"
-hasnt "$C"  '§6 은 `S1` 만(N1b)' "N7(부재): 압축 규약의 「§6 은 S1 만」이 없다"
-has   "$C"  'S1~Sn 전부(N1b)' "N7: 압축 규약이 §6 은 S1~Sn 전부라고 말한다"
+hasnt "$C"  '§6 은 `S1` 만' "N7(부재): 압축 규약의 「§6 은 S1 만」이 없다"
+has   "$C"  'S1~Sn 전부' "N7: 압축 규약이 §6 은 S1~Sn 전부라고 말한다"
 
 # ── 인터뷰 끝내기 (AC8 · AC10 · AC12 · AC16c · AC16d) ──
 SIN="$SD/skills/context-build/references/seed-input.md"
