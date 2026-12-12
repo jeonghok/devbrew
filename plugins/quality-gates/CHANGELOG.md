@@ -16,6 +16,11 @@
 ### Changed
 - **나눠 돌림** — 리뷰어를 나눠 부를 때 모델이 파일을 고르지 않고 스크립트의 묶음 계획을 따른다.
 
+## [19.5.1] — 2026-12-10
+
+### Changed
+- 같이 싣는 설정 읽기 파일(`scripts/team_layout.py` — 공유 정본 `shared/settings/team_layout.py` 의 링크)에 spec-distill 이 쓰는 인자 검사 함수 둘(`count_arg_problem` · `target_args_problem`)이 늘었다. quality-gates 의 동작은 그대로다.
+
 ## [19.5.0] — 2026-12-10
 
 ### Added
