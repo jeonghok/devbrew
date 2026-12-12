@@ -290,6 +290,33 @@ class InProcess(StateRepo):
                         got["problems"])
         self.assertEqual(sorted(r["path"] for r in fine["roadmaps"]), [rm(ALPHA), rm(BETA)])
 
+    def test_unexpected_repo_exception_keeps_other_repos(self):
+        real = self.lc.worktrees
+        first = str(self.w.resolve())
+
+        def trees(folder, deadline):
+            if str(Path(folder).resolve()) == first:
+                raise RuntimeError("터짐")
+            return real(folder, deadline)
+
+        with mock.patch.object(self.lc, "worktrees", trees):
+            got = self.lc.collect([str(self.w), str(self.w2)], github=False)
+        broken, fine = got["repos"]
+        self.assertEqual((broken["top"], broken["roadmaps"], broken["folders"]), (None, [], [str(self.w)]))
+        self.assertTrue([p for p in got["problems"] if p["repo"] is None and "터짐" in p["reason"]], got["problems"])
+        self.assertEqual(sorted(r["path"] for r in fine["roadmaps"]), [rm(ALPHA), rm(BETA)])
+
+    def test_session_goes_to_the_deepest_repo(self):
+        inner = self.w / "inner"                         # 다른 레포가 이 레포 폴더 안에 있다
+        subprocess.run(["git", "init", "-q", str(inner)], env=ENV, check=True)
+        rows = [{"pid": 1, "session_id": "55555555-inner", "cwd": str(inner), "kind": None},
+                {"pid": 2, "session_id": "66666666-outer", "cwd": str(self.w), "kind": None}]
+        with mock.patch.object(self.lc.ls, "list_sessions", return_value=rows):
+            got = self.lc.collect([str(self.w), str(inner)], github=False)
+        outer_repo, inner_repo = got["repos"]
+        self.assertEqual([s["pid"] for s in outer_repo["sessions"]], [2])
+        self.assertEqual([s["pid"] for s in inner_repo["sessions"]], [1])
+
     def test_one_roadmap_exception_keeps_other_roadmaps(self):
         real = self.lc.le.roadmap_entry
 
