@@ -7,7 +7,7 @@ cd "$ROOT" || exit 1
 export PYTHONDONTWRITEBYTECODE=1
 
 W="$ROOT/shared/docreview/scripts/nofollow_write.py"
-T="$(mktemp -d)"
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 cleanup() { chmod -R u+rwx "$T" 2>/dev/null; rm -rf "$T"; }
 trap cleanup EXIT
 

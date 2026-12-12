@@ -4,7 +4,7 @@ set -u
 SCRIPT="$(cd "$(dirname "$0")/../scripts" && pwd)/artifact_branch_guard.sh"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 mkrepo() { # -> echoes new repo dir on a fresh feature branch
-  local d; d="$(mktemp -d)"; ( cd "$d"
+  local d; d="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; ( cd "$d"
     git init -q; git config user.email t@t; git config user.name t
     git commit -q --allow-empty -m init
     git branch -m feature/x ) ; echo "$d"; }
@@ -18,7 +18,7 @@ out="$(cd "$d" && bash "$SCRIPT")"
 rm -rf "$d"
 
 # Case B: main 브랜치 -> 거부 (origin/HEAD 유무 무관: 리터럴 fallback)
-d="$(mktemp -d)"; ( cd "$d"; git init -q; git config user.email t@t; git config user.name t
+d="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; ( cd "$d"; git init -q; git config user.email t@t; git config user.name t
   git commit -q --allow-empty -m init; git branch -m main )
 out="$(cd "$d" && bash "$SCRIPT")"
 [ "$(field branch_ok "$out")" = "false" ] && ok "main rejected" \
@@ -26,7 +26,7 @@ out="$(cd "$d" && bash "$SCRIPT")"
 rm -rf "$d"
 
 # Case C: master (리터럴 fallback, origin/HEAD 없음) -> 거부
-d="$(mktemp -d)"; ( cd "$d"; git init -q; git config user.email t@t; git config user.name t
+d="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; ( cd "$d"; git init -q; git config user.email t@t; git config user.name t
   git commit -q --allow-empty -m init; git branch -m master )
 out="$(cd "$d" && bash "$SCRIPT")"
 [ "$(field branch_ok "$out")" = "false" ] && ok "master rejected" \
@@ -45,7 +45,7 @@ rm -rf "$d"
 # Case E (F-E): default branch named `develop`, origin/HEAD UNSET -> rejected
 # fail-closed via the common-default literal list. Pre-fix this was ALLOWED
 # (branch != main/master) -> autonomous commits on the protected mainline.
-d="$(mktemp -d)"; ( cd "$d"; git init -q; git config user.email t@t; git config user.name t
+d="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; ( cd "$d"; git init -q; git config user.email t@t; git config user.name t
   git commit -q --allow-empty -m init; git branch -m develop )
 out="$(cd "$d" && bash "$SCRIPT")"
 [ "$(field branch_ok "$out")" = "false" ] && ok "develop (origin/HEAD unset) rejected fail-closed" \
@@ -54,7 +54,7 @@ rm -rf "$d"
 
 # Case F (F-E): feature branch with origin/HEAD UNSET -> allowed BUT a loud warn
 # so the user can confirm it isn't their (custom-named) protected mainline.
-d="$(mktemp -d)"; ( cd "$d"; git init -q; git config user.email t@t; git config user.name t
+d="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; ( cd "$d"; git init -q; git config user.email t@t; git config user.name t
   git commit -q --allow-empty -m init; git branch -m feature/y )
 out="$(cd "$d" && bash "$SCRIPT")"
 [ "$(field branch_ok "$out")" = "true" ] && [ "$(field warn "$out")" = "default_branch_unverified" ] \

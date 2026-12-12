@@ -11,7 +11,7 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
-OUT="$(mktemp)" || exit 1
+OUT="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 trap 'rm -f "$OUT"' EXIT
 PYTHONDONTWRITEBYTECODE=1 python3 - "$ROOT" > "$OUT" <<'PY'
 import re, subprocess, sys

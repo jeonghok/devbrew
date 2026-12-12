@@ -42,7 +42,7 @@ if [[ -z "$absorb_block" ]]; then
   no "P18: 'Principles 흡수' 절을 못 찾았다 — 구조 앵커 파손(조용한 통과 금지)"
 else
   ok "P18: 'Principles 흡수' 절 추출 ($(printf '%s\n' "$absorb_block" | wc -l | tr -d ' ')줄)"
-  ABSORB_TMP="$(mktemp -t readme-absorb-XXXXXX)"
+  ABSORB_TMP="$(mktemp "${TMPDIR:-/tmp}/readme-absorb.XXXXXX")"
   printf '%s\n' "$absorb_block" > "$ABSORB_TMP"
   # 부재 — 엔진이 대체한 옛 술어의 두 카운터. 이 플러그인에는 생산자도 소비자도
   # 없다(마지막 구현이던 옛 병합 스크립트는 brief 자리 전환과 함께 지워졌다).
@@ -69,7 +69,7 @@ fi
 #
 # 살아 있는 줄 = README 전체. 지난 버전의 기록은 CHANGELOG 몫이라 README 에는 면제가 없다.
 # 한계(재지 못하는 것 — 이 셋은 GREEN 으로 통과한다): (1) 은 이름을 리포 전체 파일시스템(git 인덱스 아님, 다른 플러그인 · 미추적 파일 포함)에서 풀어 다른 플러그인에만 있는 파일을 이 플러그인의 것처럼 대도 통과하고, `.py`·`.sh` 만 보므로 지워진 `.md` 를 현재형으로 대도 통과하며, (3) 은 리터럴 셋이라 옛 규칙을 다른 말로 되살린 문장(개념 별칭)을 못 잡는다.
-LIVE_TMP="$(mktemp -t readme-live-XXXXXX)"
+LIVE_TMP="$(mktemp "${TMPDIR:-/tmp}/readme-live.XXXXXX")"
 cp "$README" "$LIVE_TMP"
 n_live="$(wc -l < "$LIVE_TMP" | tr -d ' ')"
 [ "$n_live" -ge 100 ] \
@@ -102,7 +102,7 @@ print("COUNT\t%d" % len(toks))' "$REPO_ROOT" "$1" 2>&1
 }
 # 양성 대조 — 추출기가 지워진 이름을 실제로 «없다»고 말하고 실재하는 이름은 통과시키는가.
 # 이것이 없으면 아래 「MISSING 0」은 추출기가 아무것도 못 뽑아도 나온다.
-PROBE_TMP="$(mktemp -t readme-probe-XXXXXX)"
+PROBE_TMP="$(mktemp "${TMPDIR:-/tmp}/readme-probe.XXXXXX")"
 printf '%s\n' '소비자는 `scripts/merge_review.py` 와 `plugins/spec-distill/scripts/check_brief.py`로 간다.' > "$PROBE_TMP"
 probe_out="$(file_check "$PROBE_TMP")"
 { grep -qx "$(printf 'MISSING\tscripts/merge_review.py')" <<<"$probe_out" \

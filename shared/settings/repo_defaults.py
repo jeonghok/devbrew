@@ -168,7 +168,7 @@ def _place(where: str, path: str | None = None) -> str:
 
 def strict_frontmatter(text: str, where: str, path: str | None = None) -> dict:
     """맨 앞 `---` 블록의 최상위 `키: 값` → {키: 따옴표 벗긴 값}. 줄 규칙은 roadmap_model.frontmatter 와 같고(들여쓴 줄 · 목록 줄 ·
-    `#` 줄은 건너뜀) 오류만 더한다. 머리말이 없으면 설정 파일(where == "repo")은 unreadable, 다른 층은 {}."""
+    `#` 줄은 건너뜀) 오류만 더한다. 머리말이 없으면 설정 파일(where == "repo" · "user")은 unreadable, 로드맵 층은 {}."""
     at = _place(where, path)
     lines = text.split("\n")
     first = lines[0].rstrip("\r")
@@ -177,7 +177,7 @@ def strict_frontmatter(text: str, where: str, path: str | None = None) -> dict:
     if first != "---":
         if first.startswith("---"):
             raise SettingsError("unreadable", where, "%s 의 머리말 여는 줄이 `---` 하나가 아니다(뒤 공백 포함) — `---` 만 남긴다" % at)
-        if where == "repo":
+        if where in ("repo", "user"):
             raise SettingsError("unreadable", where, "%s 에 머리말이 없다 — 맨 앞에 `---` 로 감싼 머리말을 둔다" % at)
         return {}
     out: dict = {}
@@ -258,6 +258,7 @@ def merge_layers(roadmap, repo, repo_label, notices: list, default_label: str = 
     layers = (("로드맵", "roadmap", roadmap), (repo_label or "레포 설정", "repo", repo),
               (user_label or "사용자 설정", "user", user))
     out = {"values": {}, "sources": {}, "errors": [], "warnings": [], "notices": list(notices), "user_errors": []}
+    out["repo_unread"] = list(notices)   # 받은 알림은 레포 설정 파일을 읽지 못했다는 알림뿐이다(_repo_file · 레포 밖) — notices 엔 뒤에 다른 알림이 붙는다
     out["warnings"].extend(warned)
     usable = []
     repo_meta = None
@@ -370,10 +371,10 @@ def _user_layer_value(key: str, value: str):
         if value in names:
             return None
         return "%s 는 %s 가운데 하나다(%r) — 값을 고치거나 키를 지운다" % (key, " · ".join(names), value)
-    if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value):
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", value):
         return None
-    return ("%s 는 영문 글자 · 숫자 · `-` · `_` 로만 64자까지다(%r) — codex 설정 폴더 밖의 파일을 가리키지 못하게 `/` · `.` 은 "
-            "받지 않는다" % (key, value))
+    return ("%s 는 영문 글자 · 숫자 · `-` · `_` 로만 64자까지이고 첫 글자는 영문 글자 · 숫자다(%r) — codex 설정 폴더 밖의 파일을 가리키지 못하게 `/` · `.` 은 "
+            "받지 않고, codex 옵션으로 읽히지 않게 `-` 로 시작하지 않는다" % (key, value))
 
 
 def _old_intent_dir(out: dict, repo_meta) -> None:
@@ -400,6 +401,7 @@ def intent_dirs(result: dict) -> tuple:
 
 
 _no_ref_label = "기본값(기본 브랜치 없음 — 설정 파일 못 읽음)"
+OUTSIDE_LABEL = "기본값(git 레포 밖)"
 _GIT_ENV = {"GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1"}
 GIT_ALLOWED = frozenset({"rev-parse", "ls-tree", "cat-file", "config"})   # config 는 --get 꼴만
 NET_GIT_ALLOWED = frozenset({"ls-remote"})   # 네트워크 — check_remote_head 만 쓴다
@@ -569,12 +571,15 @@ def user_settings_path() -> str:
     """사용자 설정 파일의 자리 — CLAUDE_CONFIG_DIR 이 있으면 그 폴더, 비었거나 없으면 사용자 홈의 `.claude`.
     session_record.config_dir 와 같은 규칙이다(shared 정본은 spec-distill 모듈을 가져올 수 없어 따로 둔다)."""
     value = os.environ.get("CLAUDE_CONFIG_DIR", "")
-    base = Path(value) if value else Path.home() / ".claude"
+    try:
+        base = Path(value) if value else Path.home() / ".claude"
+    except (RuntimeError, KeyError):
+        raise SettingsError("unreadable", "user", "홈 폴더를 찾지 못해 사용자 설정 파일을 읽지 못했다 — `CLAUDE_CONFIG_DIR` 을 정한다")
     return str(base / USER_SETTINGS_FILE)
 
 
 def read_user_file() -> tuple:
-    """(사용자 층, 라벨 「사용자 설정(<경로>)」). 파일이나 머리말이 없으면 층은 None. 작업 트리의 그 파일을 바로 읽는다(링크도 따른다).
+    """(사용자 층, 라벨 「사용자 설정(<경로>)」). 파일이 없거나 비어 있으면(공백뿐이어도) 층은 None. 머리말이 없는 파일은 SettingsError. 작업 트리의 그 파일을 바로 읽는다(링크도 따른다).
     못 읽거나 머리말이 깨졌으면 SettingsError(where="user")."""
     path = user_settings_path()
     label = _place("user", path)
@@ -589,6 +594,8 @@ def read_user_file() -> tuple:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         raise SettingsError("unreadable", "user", "%s 이 UTF-8 글이 아니다 — UTF-8 로 저장한다" % label)
+    if text.strip(" \t\r\n") == "":
+        return None, label   # 빈 파일 · 공백뿐인 파일은 없는 것과 같다
     return strict_frontmatter(text, "user", path) or None, label
 
 
@@ -627,6 +634,14 @@ def resolve(cwd: str, roadmap: str | None = None, roadmap_text: str | None = Non
                 raise SettingsError("unreadable", "roadmap", "로드맵이 기본 브랜치에 없다(%s) — 로드맵을 머지한 뒤 다시 부른다" % roadmap)
         roadmap_meta = strict_frontmatter(roadmap_text, "roadmap", roadmap)
     return _with_user_layer(roadmap_meta, repo, label, notices, _no_ref_label if label is None else "기본값", roadmap)
+
+
+def resolve_anywhere(cwd: str) -> dict:
+    """레포 안이면 resolve(cwd), 레포 밖이면 레포 층 없이 사용자 층과 기본값만 합친 결과(출처 라벨은 OUTSIDE_LABEL)."""
+    if _outside_repo(cwd):
+        return _with_user_layer(None, None, None, [
+            "git 레포 밖이라 레포 설정 파일을 읽지 못하고 기본값을 쓴다(%s)" % cwd], OUTSIDE_LABEL)
+    return resolve(cwd)
 
 
 def _repo_relative(top: str, base: str, path: str):
@@ -687,8 +702,18 @@ def _old_folder_verdict(result: dict, key: str, path: str, base: str, why: str) 
     return "%s — 옛 의도 폴더(%s)는 옛 꼴 이름(…%s.md · .state.md · .audit.md)만 받는다" % (why, old, legacy_names.OLD_TAIL)
 
 
+_plugin = None   # 출력 머리의 플러그인 이름 — 처음 쓸 때 한 번 구해 둔다
+
+
 def _say(line: str) -> None:
-    print("[spec-distill] " + line, file=sys.stderr)
+    global _plugin
+    if _plugin is None:
+        try:   # 형제를 골라 복사한 곳엔 plugin_tag 가 없을 수 있다 — 그때는 devbrew
+            import plugin_tag
+            _plugin = plugin_tag.plugin_name()
+        except Exception:   # 깨진 plugin_tag(SyntaxError 등)도 머리만 devbrew 로 — 알림을 못 내면 안 된다
+            _plugin = "devbrew"
+    print("[%s] %s" % (_plugin, line), file=sys.stderr)
 
 
 def _say_or_stop(result: dict, key: str) -> bool:
@@ -789,8 +814,7 @@ def main(argv=None) -> int:
         if args.cmd == "roadmap-check":
             return _cmd_roadmap_check(base, args.path)
         if args.cmd == "get" and args.roadmap is None and _outside_repo(base):
-            result = _with_user_layer(None, None, None, [
-                "git 레포 밖이라 레포 설정 파일을 읽지 못하고 기본값을 쓴다(%s)" % base], _no_ref_label)
+            result = resolve_anywhere(base)
             if _say_or_stop(result, args.key):
                 return 3
             _say("값의 출처: %s(%s)" % (result["sources"][args.key], args.key))

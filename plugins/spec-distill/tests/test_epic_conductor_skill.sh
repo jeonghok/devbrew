@@ -90,21 +90,28 @@ t = sys.stdin.read()
 print(t.replace("### 4. ", "`" * 3 + "bash\npython3 \"$SD/scripts/state_path.py\" session-id\n" + "`" * 3 + "\n\n### 4. ", 1))' < "$SK")"
 assert_eq "$(printf '%s\n' "$mutated" | python3 -I -c "$ENTRY_FENCES")" "7 1 1 0 1 0 2" "양성 대조: 진입에 세션 id 펜스가 생기면 AC13 락이 잡는다"
 assert_contains "$BODY" '손 절차 파일은 지휘자를 부르지 않고 진행할 때의 것이다' "손 절차 파일은 이 skill 안에서 따르지 않는다고 적는다"
-assert_contains "$BODY" 'subagent_type: "spec-distill:integration-reviewer"' "통합 리뷰어 dispatch 자리"
+# 통합 리뷰어 dispatch 자리는 머지 준비 담당자 틀의 `## 통합 리뷰어` 절에 있다(설계 §4.4)
+MP="$ROOT/plugins/spec-distill/skills/epic-conductor/references/merge-prep.md"
+mpsec() { [ -f "$MP" ] && awk -v h="$1" '$0==h{f=1;next} f&&/^## /{exit} f' "$MP"; }
+assert_contains "$(mpsec '## 통합 리뷰어')" 'subagent_type: "spec-distill:integration-reviewer"' "통합 리뷰어 dispatch 자리(머지 준비 틀의 ## 통합 리뷰어)"
 assert_contains "$(sec '### 7. 옮김 대조')" 'subagent_type: "spec-distill:relay-checker"' "옮김 대조 dispatch 자리"
-for s in '### 6. 통합 리뷰어' '### 7. 옮김 대조'; do
+assert_not_contains "$(sec '### 6. 통합 리뷰어')" 'subagent_type: "spec-distill:integration-reviewer"' "### 6. 통합 리뷰어: dispatch 자리가 SKILL 본문에 없다(머지 준비 틀로 옮겼다)"
+assert_contains "$(sec '### 6. 통합 리뷰어')" '`<SD>/skills/epic-conductor/references/merge-prep.md` 의 `## 통합 리뷰어` 절' "### 6. 통합 리뷰어: 머지 준비 틀의 절을 가리킨다(위 없음 단언의 양의 짝 — 절을 읽었다)"
+for s in 'merge-prep.md ## 통합 리뷰어' '### 7. 옮김 대조'; do
+  case "$s" in merge-prep.md*) t="$(mpsec '## 통합 리뷰어')" ;; *) t="$(sec "$s")" ;; esac
   # 모델 칸은 아래 펜스가 등급 모듈로 정한다 — 해결자 값을 쓰던 옛 산문(get 명령 · 「세션 모델로 가며」)이 남지 않는다.
   # 양성 짝: 펜스의 두 칸 자리표와 설정을 읽지 못했을 때의 줄(펜스 꼴 전체는 shared/tests/test_model_tier_sites.sh 가 잰다).
-  assert_not_contains "$(sec "$s")" 'repo_defaults.py get' "$s: 해결자 get 으로 모델 칸을 주는 옛 산문이 없다"
-  assert_not_contains "$(sec "$s")" '세션 모델로 가며' "$s: 칸을 빼 세션 모델로 간다는 옛 산문이 없다"
-  assert_contains "$(sec "$s")" 'model: "<tier_line 의 첫 낱말>",' "$s: model 칸은 등급 모듈의 첫 낱말"
-  assert_contains "$(sec "$s")" '설정을 읽지 못했으면 두 칸을 뺀다' "$s: 설정을 읽지 못하면 두 칸을 뺀다"
+  assert_not_contains "$t" 'repo_defaults.py get' "$s: 해결자 get 으로 모델 칸을 주는 옛 산문이 없다"
+  assert_not_contains "$t" '세션 모델로 가며' "$s: 칸을 빼 세션 모델로 간다는 옛 산문이 없다"
+  assert_contains "$t" 'model: "<tier_line 의 첫 낱말>",' "$s: model 칸은 등급 모듈의 첫 낱말"
+  assert_contains "$t" '설정을 읽지 못했으면 두 칸을 뺀다' "$s: 설정을 읽지 못하면 두 칸을 뺀다"
 done
-# 6 · 7 절 펜스는 등급 모듈의 센 등급을 묻는다. 지휘 skill · 지휘 문서에 옛 키 이름이 없다는 확인은
-# test_model_routing_docs.py 의 ReviewModelGone.test_absent_everywhere 가 한다.
-for s in '### 6. 통합 리뷰어' '### 7. 옮김 대조'; do
-  assert_contains "$(sec "$s")" 'tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)"' "$s: 펜스가 등급 모듈의 센 등급을 묻는다"
-done
+# 두 펜스는 등급 모듈의 센 등급을 묻는다 — 머지 준비 틀은 지휘 reference 라 루트를 `<SD>` 자리표로 쓴다(fill 이 절대경로로 바꾼다).
+# 지휘 skill · 지휘 문서에 옛 키 이름이 없다는 확인은 test_model_routing_docs.py 의 ReviewModelGone.test_absent_everywhere 가 한다.
+assert_contains "$(sec '### 7. 옮김 대조')" 'tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)"' "### 7. 옮김 대조: 펜스가 등급 모듈의 센 등급을 묻는다"
+assert_contains "$(mpsec '## 통합 리뷰어')" 'tier_line="$(python3 "<SD>"/scripts/model_tier.py tier strong)"' "merge-prep.md ## 통합 리뷰어: 펜스가 등급 모듈의 센 등급을 묻는다"
+assert_contains "$(mpsec '## 통합 리뷰어')" '그 줄을 결과 파일의 `## 리더가 할 것` 에 글자 그대로 옮겨 적는다' "merge-prep.md ## 통합 리뷰어: [모델 등급] 줄은 담당자가 결과 파일로 옮긴다(리더는 보내는 글을 읽지 않는다)"
+assert_contains "$(mpsec '## 통합 리뷰어')" '사유 줄을 같은 줄 끝에' "merge-prep.md ## 통합 리뷰어: 읽지 못한 사유를 [모델 등급] 줄에 붙여 옮긴다"
 RC="$ROOT/plugins/spec-distill/agents/relay-checker.md"
 assert_eq "$(fm "$RC" | grep -E '^tools:' )" "tools: Read, Grep, Glob" "relay-checker tools 는 Read, Grep, Glob 뿐"
 assert_eq "$(fm "$RC" | grep -cE '^(disallowedTools|allowed-tools|allowedTools):' || true)" "0" "relay-checker 에 거부 목록 · 오기 필드가 없다"
@@ -128,7 +135,12 @@ for lit in '3. 라벨 — 라벨이 글자 그대로 같은가 — 원문이 라
            '근거 없는 「지휘자가 만든 질문」 표시'; do
   assert_contains "$(cat "$RC")" "$lit" "옮김 대조(양): $lit"
 done
-for line in '3. 라벨 — 라벨이 글자 그대로 같은가 — 원문이 라벨에 붙인 추천 표시도 라벨의 일부다. 빠졌거나 원문에 없던 표시가 붙었으면 어긋남이다.' \
+# 볼 것 1 · 2 · 「지휘자가 만든 질문」 문단 · 설명 줄도 줄 전체로 문다(부분 문자열은 끝 뒤에 덧붙인 부정을 통과시킨다).
+for line in '1. 선택지 수 — skill 원문과 띄운 질문의 선택지 수가 같은가.' \
+            '2. 순서 — 같은 차례인가.' \
+            'relay 파일에 「지휘자가 만든 질문」 으로 표시된 질문은 그 항목의 하위 원문에 질문도 선택지도 정말 없는지(보고만 있는지) 먼저 원문에서 확인하고, 확인될 때만 1–4 를 「지휘자가 만든 질문 — 대조 대상 아님」 으로 적고 5 는 그대로 본다. 지휘자 의견이 선택지 설명 안에 들어간 것만 어긋남이다. 원문에 질문이나 선택지가 있는데 그 표시가 붙었으면 1–4 를 그대로 대조하고 판정을 어긋남으로 내며 「근거 없는 「지휘자가 만든 질문」 표시」 라고 적는다 — 표시 없이 원문에 없는 선택지가 띄운 질문에 있어도 어긋남이다(원문에 없는 표시가 라벨에 붙은 것은 3 대로 본다).' \
+            '  compares choices (count · order · labels verbatim, recommendation marks included)' \
+            '3. 라벨 — 라벨이 글자 그대로 같은가 — 원문이 라벨에 붙인 추천 표시도 라벨의 일부다. 빠졌거나 원문에 없던 표시가 붙었으면 어긋남이다.' \
             '4. 지휘자 의견이 선택지 설명 안으로 들어갔으면 어긋남이다(「지휘자 의견:」 은 선택지 밖 한 줄이다).' \
             '5. 사용자 답 — 하위에게 돌려보낸 글에 원문 라벨 글자 그대로 있는가.'; do
   grep -qxF -- "$line" "$RC" && ok "옮김 대조(줄 전체): $line" || no "옮김 대조 줄이 그대로가 아니다: $line"
@@ -256,7 +268,14 @@ assert_contains "$(cd_all)" '다시 채운 뒤 `ledger release` → `ledger clai
 assert_contains "$(cat "$AG")" '내는 형식은 아래 `## 내는 것`' "agent: 출력 형식은 내는 것 절"
 CM="$ROOT/CLAUDE.md"
 assert_eq "$(grep -c '이름 붙인 예외' "$CM")" "0" "CLAUDE.md: 이름 붙인 예외가 없다 — 물을 게이트가 없어 예외가 할 일이 없다"
-others="$(grep -l '이름 붙인 예외' "$ROOT"/plugins/*/skills/*/SKILL.md || true)"
+# 검색의 양의 짝 — 글롭이 epic-conductor 를 포함한 skill 파일을 집었고, grep 이 「찾지 못함」(rc 1)으로 끝났다(오류 rc 2 는 「없음」 이 아니다).
+SKILL_FILES=("$ROOT"/plugins/*/skills/*/SKILL.md)
+n_sk=0; in_sk=0
+for f in "${SKILL_FILES[@]}"; do [ -f "$f" ] && n_sk=$((n_sk+1)); [ "$f" = "$SK" ] && in_sk=1; done
+[ "$in_sk" = 1 ] && [ "$n_sk" -ge 2 ] && ok "예외 검색(양의 짝): 글롭이 epic-conductor 를 포함한 skill 파일 ${n_sk}개를 집었다" \
+  || no "예외 검색(양의 짝): 글롭이 집은 skill 파일 ${n_sk}개 · epic-conductor 포함 ${in_sk}"
+grc=0; others="$(grep -l '이름 붙인 예외' "${SKILL_FILES[@]}")" || grc=$?
+assert_eq "$grc" "1" "예외 검색: grep 이 찾지 못함(rc 1)으로 끝났다 — 오류(rc 2)가 아니다"
 assert_eq "$others" "" "예외를 주장하는 skill 이 없다(epic-conductor 포함)"
 # 보이기: 지휘자 질문과 brainstorming 대화의 모양을 나눈다 · 에픽 이름은 질문 문장 앞머리
 SHOW="$(awk '$0=="## 보이기"{f=1;next} f&&/^## /{exit} f' "$SK")"

@@ -71,7 +71,7 @@ esac
 # ── fixture: 가짜 인터프리터 ────────────────────────────────────────────────
 # 셸을 **복사하지 않는다** — /bin/sh 사본은 macOS 코드서명 위반으로 SIGKILL(rc 137) 된다
 # 〔실측〕. 좁힌 PATH 에는 실제 `/bin` 을 둔다(이 머신엔 /usr/bin/sh 가 없다 — D19).
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 [ -n "$TMP" ] && [ -d "$TMP" ] || { echo "mktemp -d 실패 — 아무것도 재지 않았다"; exit 1; }
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/floor" "$TMP/sub" "$TMP/plain"

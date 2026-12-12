@@ -32,9 +32,10 @@
 | `deps/` | 플러그인 의존 목록(`dependencies.md`) 판독 · 판 측정(`check_deps.py`, 세 플러그인에 심볼릭 링크) |
 | `test-selection/` | qg 차등 테스트 실행 공유본(스크립트 넷 · 소비자 규칙은 그 폴더 README) |
 | `suite-lock/` | 공유 스위트 잠금(`suite_lock.py`, spec-distill · quality-gates 에 심볼릭 링크 · 소비자 규칙은 그 폴더 README) |
-| `settings/` | 레포 설정 해결자 묶음(`repo_defaults.py` 와 그것이 가져오는 `legacy_names.py` · `roadmap_model.py` · `team_layout.py` · `section6.py` · `brief_body.py`)와 모델 등급을 읽는 `model_tier.py` — spec-distill · quality-gates 의 `scripts/` 에 심볼릭 링크. 여기 파일을 바꾸면 두 플러그인 판을 함께 올린다 |
+| `settings/` | 레포 설정 해결자 묶음(`repo_defaults.py` 와 그것이 가져오는 `legacy_names.py` · `roadmap_model.py` · `team_layout.py` · `section6.py` · `brief_body.py` · `plugin_tag.py`)와 모델 등급을 읽는 `model_tier.py` — spec-distill · quality-gates 의 `scripts/` 에 심볼릭 링크. 여기 파일을 바꾸면 두 플러그인 판을 함께 올린다 |
 | `python/` | 훅의 Python 인터프리터 해석기 — 출하 바닥(`FLOOR_*`)의 정본. `project-init` 에 **물리 사본**으로 배포된다 |
 | `gc/` | TTL-GC 공통 조각 |
 | `docreview/` | 문서 리뷰 엔진 — 탐지·재비판 agent 둘, 앵커·라우팅·상태 스크립트 넷, 절차 reference 하나 (호스트가 프로필로 특화) |
 | `style/` | 「사람에게 쓰는 글」 지침의 원본(`plain-language.md`) — 플러그인 셋이 `references/plain-language.md` 링크로 싣고, 진입 skill 의 사전 검사 줄(`entry/entry_preflight.py`)이 skill 글에 낸다 |
+| `workspace/` | 작업 자리 약속 — 모듈(`workspace.py`: 뿌리 · 레포 자리 · 주인 기록 · 목록)과 약속 문서(`workspace-convention.md`). spec-distill · quality-gates 가 `scripts/` · `references/` 에 심볼릭 링크로 싣는다 |
 | `tests/` | 판정 헬퍼 · 트리거 모듈(`abort_trigger.sh` — 러너를 SIGTERM 으로 실제 중단시켜 EXIT 트랩 degrade 계약을 잰다) + 크로스-플러그인 락 |

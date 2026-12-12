@@ -17,7 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepo, StateRepoCopy, block, rm, roadmap_text  # noqa: E402
-sys.path.insert(0, str(SCRIPTS))  # 준비 모듈이 캐시에서 나오면 그쪽 insert 는 다시 돌지 않는다
+sys.path.insert(0, str(SCRIPTS))  # 픽스처가 먼저 불려 와 있어도 스크립트 폴더를 찾는다
 import conductor_branch as CB  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import conductor_status as CS  # noqa: E402

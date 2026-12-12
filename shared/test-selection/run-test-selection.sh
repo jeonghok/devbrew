@@ -180,7 +180,8 @@ unittest_has_bare_test() {
 # 작업 폴더 절대경로로 바꾼다. 쓰기 함수는 함수 안에 두어 `__main__` 의 이름이 아니다. 그 폴더에 `__init__.py` 가 있거나 폴더가 `.` 이면
 # 트리 최상위를 sys.path 앞에 두고 점 이름으로, 아니면 그 폴더를 앞에 두고 바탕 이름으로 부른다(실행 줄과 같은 꼴).
 # 그 모듈에서 정의된 모듈 수준 클래스 가운데 이름이 Test 로 시작하거나 test 로 시작하는 이름(물려받은 것 포함)을
-# 가진 것이 모두 unittest.TestCase 의 자손이면 claim. 판정은 결과 파일의 줄로만 낸다 — 표준 출력 · 종료 코드는 보지 않는다.
+# 가진 것이 모두 unittest.TestCase 의 자손이면 claim. 불러 본 모듈은 `unittest discover` 처럼 캐시에 남기고(다시 불러오지
+# 않는다), 불러 보려고 probe 가 넣은 sys.path 항목만 뺀다 — 불러온 모듈(보조 파일)이 넣은 경로는 남는다. 판정은 결과 파일의 줄로만 낸다 — 표준 출력 · 종료 코드는 보지 않는다.
 UT_PROBE='import importlib, os, sys, unittest
 if sys.path and sys.path[0] == "":
     sys.path[0] = os.getcwd()
@@ -200,7 +201,6 @@ def _probe():
             name, entry = (stem if d == "." else d.replace("/", ".") + "." + stem), top
         else:
             name, entry = stem, os.path.join(top, d)
-        saved = list(sys.path)
         sys.path.insert(0, entry)
         try:
             mod = importlib.import_module(name)
@@ -208,7 +208,8 @@ def _probe():
             put(f, "no", "import " + type(exc).__name__)
             continue
         finally:
-            sys.path[:] = saved
+            if entry in sys.path:
+                sys.path.remove(entry)
         bad = []
         try:
             for key, val in list(vars(mod).items()):
@@ -343,8 +344,30 @@ runner_available() {
 # 실행 관문. 순서가 계약이다: kill switch → 이 트리의 감지(R14) → setup 이 만들 환경 디렉토리가
 # 무시되는가 → setup(R3) → 러너 가용성(R3). setup 앞에서 디렉토리를 봐야 무시되지 않는 디렉토리에
 # 설치하지 않고, 가용성은 setup 뒤에 봐야 setup 이 설치하는 러너를 놓치지 않는다.
+# 바이트코드 캐시 자리(#392) — 준비 명령(venv · pip)과 러너가 만드는 .pyc 를 그 일회용 트리의 git-dir 아래로 보낸다.
+# git status 에 보이지 않고, `git worktree remove` 가 git-dir 을 통째로 지우므로 트리와 함께 사라진다. 시스템 Python 의
+# 기본 캐시(macOS 는 ~/Library/Caches/com.apple.python)에 트리 경로를 본뜬 사본이 쌓이지 않게 한다. pip 는 설치할 때
+# .pyc 를 일부러 만들어 PYTHONDONTWRITEBYTECODE 가 막지 못하지만 이 자리는 따른다(2026-12-09 실측).
+# 사용자가 비어 있지 않은 값을 정했으면 덮지 않는다. git-dir 을 읽지 못하면 아무것도 바꾸지 않는다.
+use_tree_pycache() {
+  local gd
+  [[ -n "${PYTHONPYCACHEPREFIX:-}" ]] && return 0
+  gd=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null) || return 0
+  [[ -n "$gd" ]] || return 0
+  export PYTHONPYCACHEPREFIX="$gd/qg-pycache"
+}
+# 준비 명령의 임시 자리(#392) — venv 를 만들 때 pip(ensurepip)가 TMPDIR 에 cacert.pem 을 풀어 두고 지우지 않는다.
+# 준비 명령에만 그 트리의 git-dir 아래 자리를 TMPDIR 로 준다(트리와 함께 사라진다). 러너에는 주지 않는다 — 사용자
+# 테스트의 소켓 경로 길이 같은 것을 바꾸지 않기 위해서다. 자리를 못 만들면 빈 줄을 내고 TMPDIR 을 그대로 둔다.
+tree_setup_tmp() {
+  local gd
+  gd=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null) || return 0
+  [[ -n "$gd" ]] && mkdir -p "$gd/qg-tmp" 2>/dev/null && printf '%s\n' "$gd/qg-tmp"
+  return 0
+}
+
 adapter_usable() {
-  local w=$1 runner=$2 scmd env_dir
+  local w=$1 runner=$2 scmd env_dir stmp
   USABLE_REASON=""
   if [[ "${DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST:-}" == "1" ]]; then
     echo "run-test-selection: 차등 테스트가 DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1 로 꺼져 있다 — 저장소 코드를 돌리지 않는다 ($runner in $w)" >&2
@@ -354,6 +377,7 @@ adapter_usable() {
     echo "run-test-selection: 어댑터 사용 불가: $runner — 이 트리가 선언하지 않았다 (in $w)" >&2
     USABLE_REASON=not_detected; return 1
   fi
+  use_tree_pycache "$w"
   scmd=$(setup_cmd_of "$w" "$runner")
   if [[ "$scmd" != "-" ]]; then
     env_dir=$(setup_env_dir_of "$w" "$runner")
@@ -361,7 +385,8 @@ adapter_usable() {
       echo "run-test-selection: 어댑터 사용 불가: $runner — setup 이 만드는 '$env_dir/' 를 이 레포가 gitignore 하지 않는다 (in $w)" >&2
       USABLE_REASON=env_dir_not_ignored; return 1
     fi
-    if ! ( cd "$w" && sh -c "$scmd" ) >&2 2>&1; then
+    stmp=$(tree_setup_tmp "$w")
+    if ! ( cd "$w" && { [[ -z "$stmp" ]] || export TMPDIR="$stmp"; } && sh -c "$scmd" ) >&2 2>&1; then
       echo "run-test-selection: setup 실패: $scmd" >&2
       USABLE_REASON=setup_failed; return 1
     fi

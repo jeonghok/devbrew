@@ -5,6 +5,11 @@
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)를 기준으로 하고,
 이 프로젝트는 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)을 따릅니다.
 
+## [6.2.0] — 2026-12-08
+
+### Changed
+- 「사람에게 쓰는 글」 공통 지침의 제목 · 목록 줄이 긴 산문 대신 제목 · 목록 · 계층으로 나눠 쓰고, 이유와 결과를 잇는 설명은 문장으로 쓴다고 말한다. 적용 범위는 그대로다(사용자에게 보이는 글).
+
 ## [6.1.0] — 2026-12-05
 
 ### Changed

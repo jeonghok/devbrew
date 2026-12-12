@@ -3,10 +3,12 @@
 # 버릴 레포(기본 브랜치 trunk)마다 원격(bare) · 로드맵 frontmatter · 에픽 브랜치를 만든다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_merge_check.sh
 set -u
+# 실제 남은 디스크 여유에 기대지 않는다 — 이미 준 값(빈 값 포함)은 그대로 둔다
+export SPEC_DISTILL_MERGE_CHECK_FREE_BYTES="${SPEC_DISTILL_MERGE_CHECK_FREE_BYTES-1000000000000000}"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 MC="$ROOT/plugins/spec-distill/scripts/merge_check.py"
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 CT=""   # 장면 18 이 /tmp 아래에 만드는 호출한 쪽 임시 폴더 — trap 이 함께 지운다
 NG=""   # 장면 19 가 /tmp 아래에 만드는 후보 폴더 — trap 이 함께 지운다
@@ -34,6 +36,13 @@ branch_with() {  # branch_with <브랜치> — 지금 작업 트리 변경을 �
   g checkout -q -b "$1" && g add -A && g commit -qm "$1" && g checkout -q trunk
 }
 mc() { (cd "$W" && python3 "$MC" run --roadmap "$RM" --no-fetch "$@" 2>&1); }
+fodir() { printf '%s' "$W/.claude/spec-distill/conductor/rm/merge-check/failed-output"; }   # 실패 출력 폴더 — 로드맵 폴더 이름이 rm
+fo_lines() {  # fo_lines <출력> <쪽 이름 글자> — 「- 실패 출력 — <쪽>: 」 로 시작하는 줄 수
+  printf '%s\n' "$1" | grep -c "^- 실패 출력 — $2: "
+}
+fo_path() {  # fo_path <출력> <쪽 이름 글자> — 그 줄이 가리키는 경로
+  printf '%s\n' "$1" | sed -n "s/^- 실패 출력 — $2: //p" | head -1
+}
 headline() {  # headline <출력> <브랜치> <꼬리 정규식> — 세 칸(브랜치 · 기본 브랜치 · 합친 사본 커밋)이 그대로이고 꼬리가 그것인 머리 줄 수
   printf '%s\n' "$1" | grep -cE "^\[spec-distill\] 스위트 대조 — $2\([0-9a-f]{8}\) 를 기본 브랜치 trunk\([0-9a-f]{8}\) 에 합친 사본\([0-9a-f]{8}\)$3\$"
 }
@@ -93,6 +102,61 @@ out="$(mc --branch feature/ut)"; rc=$?
 assert_eq "$rc" "1" "unittest: 새 실패 → rc 1"
 assert_contains "$out" "test_a" "unittest: 새 실패 이름"
 assert_eq "$(headline "$out" feature/ut "과 기본 브랜치 사본을 돌렸다")" "1" "탐지 경로: 머리 줄 꼬리는 두 사본을 돌렸다 그대로다"
+assert_eq "$(fo_lines "$out" "합친 사본")" "1" "unittest: 합친 사본만 빨가면 합친 사본의 실패 출력 줄이 하나다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "0" "unittest: 합친 사본만 빨가면 기본 브랜치 사본의 실패 출력 줄은 없다"
+assert_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "AssertionError" "unittest: 합친 사본 파일에 그 단위의 traceback 이 있다"
+
+# 2b — unittest: 빨갛던 테스트가 초록이 된다(고쳐짐만) — 기본 브랜치 사본의 출력만 남는다
+mkrepo uf; put tests/__init__.py ''
+put tests/test_y.py $'import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1, 2)'
+push_base
+put tests/test_y.py $'import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1, 1)'
+branch_with feature/uf
+out="$(mc --branch feature/uf)"; rc=$?
+assert_eq "$rc" "0" "고쳐짐만: rc 0"
+assert_eq "$(fo_lines "$out" "합친 사본")" "0" "고쳐짐만: 합친 사본의 실패 출력 줄은 없다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "1" "고쳐짐만: 기본 브랜치 사본의 실패 출력 줄이 하나다"
+assert_contains "$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)" "AssertionError" "고쳐짐만: 기본 브랜치 사본 파일에 그 단위의 traceback 이 있다"
+
+# 2c — 돌지 못한 단위(rc 127 → unrun): 합친 사본에서 못 돈 단위(SILENT_DROP)는 합친 사본 쪽, 기본 브랜치에서
+#      못 돈 단위(BASELINE_UNRUNNABLE)는 기본 브랜치 쪽에 그 출력을 남긴다 — 이름으로 가르지 못해도 왜 못 돌았는지 보인다
+mkrepo un
+put tests/test_drop.sh $'#!/usr/bin/env bash\nexit 0'; chmod +x "$W/tests/test_drop.sh"
+put tests/test_base.sh $'#!/usr/bin/env bash\necho "기준-도구-없음" >&2\nexit 127'; chmod +x "$W/tests/test_base.sh"
+push_base
+put tests/test_drop.sh $'#!/usr/bin/env bash\necho "합친-도구-없음" >&2\nexit 127'; chmod +x "$W/tests/test_drop.sh"
+put tests/test_base.sh $'#!/usr/bin/env bash\nexit 0'; chmod +x "$W/tests/test_base.sh"
+branch_with feature/un
+out="$(mc --branch feature/un)"; rc=$?
+assert_eq "$rc" "4" "돌지 못한 단위: 이름으로 가르지 못해 rc 4"
+assert_contains "$out" "tests/test_drop.sh — SILENT_DROP" "돌지 못한 단위: 합친 사본에서 못 돈 단위는 SILENT_DROP"
+assert_contains "$out" "tests/test_base.sh — BASELINE_UNRUNNABLE" "돌지 못한 단위: 기본 브랜치에서 못 돈 단위는 BASELINE_UNRUNNABLE"
+assert_eq "$(fo_lines "$out" "합친 사본")" "1" "돌지 못한 단위: 합친 사본의 실패 출력 줄이 하나다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "1" "돌지 못한 단위: 기본 브랜치 사본의 실패 출력 줄이 하나다"
+assert_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "합친-도구-없음" "돌지 못한 단위: 합친 사본 파일에 못 돈 단위의 출력이 있다"
+assert_not_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "기준-도구-없음" "돌지 못한 단위: 합친 사본 파일에 기본 브랜치 쪽 출력은 없다"
+assert_contains "$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)" "기준-도구-없음" "돌지 못한 단위: 기본 브랜치 사본 파일에 못 돈 단위의 출력이 있다"
+
+# 2d — 한쪽은 못 돌고 다른 쪽은 돌아 실패했다: (못 돎, 실패) 는 BASELINE_UNRUNNABLE, (실패, 못 돎) 은 SILENT_DROP 이다.
+#      판정 이름이 아니라 출력이 있는 쪽을 모두 남긴다 — 실제로 실패한 쪽의 출력이 버려지지 않는다
+mkrepo uf2
+put tests/test_bu.sh $'#!/usr/bin/env bash\necho "기준-못-돎" >&2\nexit 127'; chmod +x "$W/tests/test_bu.sh"
+put tests/test_sd.sh $'#!/usr/bin/env bash\necho "  ✗ 기준-실패"\nexit 1'; chmod +x "$W/tests/test_sd.sh"
+push_base
+put tests/test_bu.sh $'#!/usr/bin/env bash\necho "  ✗ 합친-실패"\nexit 1'; chmod +x "$W/tests/test_bu.sh"
+put tests/test_sd.sh $'#!/usr/bin/env bash\necho "합친-못-돎" >&2\nexit 127'; chmod +x "$W/tests/test_sd.sh"
+branch_with feature/uf2
+out="$(mc --branch feature/uf2)"; rc=$?
+assert_eq "$rc" "4" "한쪽만 실패: 이름으로 가르지 못해 rc 4"
+assert_contains "$out" "tests/test_bu.sh — BASELINE_UNRUNNABLE" "한쪽만 실패: (못 돎, 실패) 는 BASELINE_UNRUNNABLE"
+assert_contains "$out" "tests/test_sd.sh — SILENT_DROP" "한쪽만 실패: (실패, 못 돎) 은 SILENT_DROP"
+m_file="$(cat "$(fo_path "$out" "합친 사본")" 2>&1)"; b_file="$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)"
+assert_contains "$m_file" "합친-실패" "한쪽만 실패: 합친 사본 파일에 BASELINE_UNRUNNABLE 단위의 실패 출력이 있다"
+assert_contains "$m_file" "합친-못-돎" "한쪽만 실패: 합친 사본 파일에 SILENT_DROP 단위의 못 돈 출력이 있다"
+assert_contains "$b_file" "기준-실패" "한쪽만 실패: 기본 브랜치 사본 파일에 SILENT_DROP 단위의 실패 출력이 있다"
+assert_contains "$b_file" "기준-못-돎" "한쪽만 실패: 기본 브랜치 사본 파일에 BASELINE_UNRUNNABLE 단위의 못 돈 출력이 있다"
+assert_not_contains "$m_file" "기준-" "한쪽만 실패: 합친 사본 파일에 기본 브랜치 쪽 출력은 없다"
+assert_not_contains "$b_file" "합친-" "한쪽만 실패: 기본 브랜치 사본 파일에 합친 사본 쪽 출력은 없다"
 
 # 3 — 실행 비트 셸: 양쪽 빨강 · ✗ 줄로 이름 대조 · 탐지 경로는 고쳐짐도 이름으로 보인다
 mkrepo sh
@@ -105,6 +169,11 @@ assert_eq "$rc" "1" "셸: 양쪽 빨간 단위 안의 새 실패 → rc 1"
 assert_contains "$out" "둘" "셸: 새 실패 이름(✗ 줄)"
 assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) 1개: tests/t.sh: 셋" "셸: 탐지 경로는 기본 브랜치에만 있는 실패(고쳐짐)를 이름으로 보인다"
 assert_contains "$out" "양쪽 다 있는 실패 1개: tests/t.sh: 하나" "셸: 원래 있던 실패는 양쪽 다 있는 실패다"
+assert_eq "$(fo_lines "$out" "합친 사본")" "1" "셸: 탐지 경로 — 합친 사본의 실패 출력 줄이 하나다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "1" "셸: 탐지 경로 — 기본 브랜치 사본의 실패 출력 줄이 하나다(양쪽 빨강)"
+assert_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "✗ 둘" "셸: 탐지 경로 — 합친 사본 파일에 그 셸 단위의 ✗ 줄이 있다"
+assert_contains "$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)" "✗ 셋" "셸: 탐지 경로 — 기본 브랜치 사본 파일에 그 셸 단위의 ✗ 줄이 있다"
+assert_eq "$(printf '%s\n' "$out" | awk '/^- 실패 출력 — /{f=NR} /^판정:/{j=NR} END{print (f && f<j) ? "ok" : "bad"}')" "ok" "셸: 실패 출력 줄은 판정 줄 위에 있다"
 assert_eq "$(cat "$W/.claude/spec-distill/.gitignore" 2>/dev/null)" "*" "상태 루트: 스위트 대조가 상태 루트를 보장한다(.gitignore)"
 assert_eq "$(git -C "$W" status --porcelain)" "" "상태 루트: 스위트 대조 뒤 git status 가 비었다"
 mkrepo trk; put README.md r; push_base; put x.txt x; branch_with feature/trk
@@ -319,6 +388,37 @@ kept="$(printf '%s\n' "$out" | sed -n 's/^남긴 사본: //p')"
 [ -n "$kept" ] && [ -d "$kept" ] && ok "사본 남기기: 경로가 있다" || no "사본 남기기: 남긴 사본이 없다"
 assert_eq "$(git -C "$W" worktree list | wc -l | tr -d ' ')" "2" "사본 남기기: 합친 사본 하나만 남는다"
 assert_eq "$(ls -A "$(dirname "$kept")" | tr '\n' ' ')" "merged " "사본 남기기: 실행 폴더에는 합친 사본만 남는다(임시 폴더 · 결과 파일은 지운다)"
+# 9b — 주인 기록: 일회용 사본을 만들 때 적고 지울 때 지운다(AC4a). 남긴 사본은 기록이 남고 base 쪽은 없다.
+owner_keys() { git -C "$W" config --local --name-only --get-regexp '^devbrew\.worktree\.' 2>/dev/null; }
+assert_contains "$(owner_keys)" "merged.purpose" "주인 기록: 남긴 합친 사본의 키가 있다"
+assert_eq "$(git -C "$W" config --local --get devbrew.worktree.merged.purpose)" "merge-check" "주인 기록: 목적이 merge-check 다"
+assert_eq "$(owner_keys | grep -c '^devbrew\.worktree\.base\.')" "0" "주인 기록: 지운 base 사본의 키는 없다"
+# 숫자 꼬리 고아 키(merged1)가 있어도 지우기 전에 잡아 둔 관리 이름으로 그 기록만 지운다
+git -C "$W" config devbrew.worktree.merged1.purpose orphan
+err="$(python3 -c 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import merge_check as m
+k = pathlib.Path(sys.argv[3]); m.drop_copy(pathlib.Path(sys.argv[2]), k, k.parent)' "$ROOT/plugins/spec-distill/scripts" "$W" "$kept" 2>&1 >/dev/null)"
+assert_eq "$err" "" "주인 기록: 관리 이름을 잡아 지우면 후보가 여럿이라는 경고가 없다"
+assert_eq "$(owner_keys)" "devbrew.worktree.merged1.purpose" "주인 기록: drop_copy 로 지운 쪽은 키가 없고 고아 키는 그대로다"
+git -C "$W" config --unset devbrew.worktree.merged1.purpose
+# 만든 적 없는 사본(일찍 멈춘 실행)을 지우려 할 때는 남은 고아 키를 짐작으로 지우지 않는다
+git -C "$W" config devbrew.worktree.merged.purpose orphan
+err="$(python3 -c 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import merge_check as m
+w = pathlib.Path(sys.argv[3]); m.drop_copy(pathlib.Path(sys.argv[2]), w / "merged", w)' "$ROOT/plugins/spec-distill/scripts" "$W" "$T/never-made" 2>&1 >/dev/null)"
+assert_eq "$err" "" "주인 기록: 만든 적 없는 사본을 지울 때 경고가 없다"
+assert_eq "$(owner_keys)" "devbrew.worktree.merged.purpose" "주인 기록: 만든 적 없는 사본을 지울 때 고아 키는 그대로다"
+git -C "$W" config --unset devbrew.worktree.merged.purpose
+# 9c — 주인 기록을 남기지 못해도(own 이 rc 4) 사본 둘은 만들어지고 경고만 한 줄씩 낸다(AC5)
+out="$(python3 -c 'import sys, pathlib; from unittest import mock; sys.path.insert(0, sys.argv[1]); import merge_check as m, workspace
+root, work = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+with mock.patch.object(workspace, "own", return_value=(4, "잠금")):
+    base, merged = m.make_copies(root, work, "feature/ut")[:2]
+print("copies", base.is_dir(), merged.is_dir())
+for d in (base, merged):
+    m.drop_copy(root, d, work)' "$ROOT/plugins/spec-distill/scripts" "$W" "$T/own-fails" 2>"$T/own-fails.err")"; rc=$?
+assert_eq "$rc" "0" "주인 기록 실패: 사본 만들기가 끝까지 간다"
+assert_contains "$out" "copies True True" "주인 기록 실패: 사본 둘이 만들어진다"
+assert_eq "$(grep -c '잠금' "$T/own-fails.err")" "2" "주인 기록 실패: 사본마다 경고 한 줄"
+assert_eq "$(wc -l < "$T/own-fails.err" | tr -d ' ')" "2" "주인 기록 실패: 경고 밖의 표준 오류는 없다"
 g remote set-head origin -d
 out="$(mc --branch feature/ut)"; rc=$?
 assert_eq "$rc" "3" "origin/HEAD 없음 → rc 3"
@@ -421,6 +521,8 @@ assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) — 재�
 assert_eq "$(logn "$T/cl.log" base)" "0" "깨끗한 합친 사본: 기준 사본에서 테스트 명령을 돌리지 않았다"
 assert_eq "$(logn "$T/cl.log" merged)" "1" "깨끗한 합친 사본: 합친 사본에서 한 번 돌았다"
 assert_eq "$(headline "$out" feature/cl "을 돌렸다 — 기본 브랜치 사본은 돌리지 않았다")" "1" "깨끗한 합친 사본: 머리 줄이 기본 브랜치 사본을 돌리지 않았다고 말한다"
+assert_not_contains "$out" "실패 출력" "깨끗한 합친 사본: 실패 출력 줄이 없다"
+[ ! -e "$(fodir)" ] && ok "깨끗한 합친 사본: 실패 출력 폴더를 만들지 않았다" || no "깨끗한 합친 사본: 실패 출력 폴더가 생겼다"
 
 # 13 — AC15 · AC19 · AC24(없는 대상) · AC30: 실제 러너 · 원래 실패 하나 + 새 실패 하나 · 호출한 쪽에 살아 있는 목록
 mkrepo ra 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
@@ -437,6 +539,65 @@ assert_contains "$out" "목록(SUITE_ONLY_FAILED_FILE)으로 건네 돌렸다" "
 assert_eq "$(logn "$T/ra.log" merged)" "1" "실제 러너: 합친 사본은 호출한 쪽 목록을 무시하고 전부 돌았다"
 assert_eq "$(logn "$T/ra.log" base)" "0" "실제 러너: 기준 사본은 목록의 대상(test_old.sh)만 돌았다"
 assert_eq "$(headline "$out" feature/ra "을 돌렸고 기본 브랜치 사본은 합친 사본의 실패 목록\(SUITE_ONLY_FAILED_FILE\)을 건네 돌렸다")" "1" "실제 러너: 머리 줄이 기본 브랜치 사본에 실패 목록을 건넸다고 말한다"
+assert_eq "$(fo_lines "$out" "합친 사본")" "1" "실제 러너: 합친 사본의 실패 출력 줄이 하나다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "1" "실제 러너: 기본 브랜치 사본의 실패 출력 줄이 하나다"
+assert_contains "$(cat "$(fo_path "$out" "합친 사본")" 2>&1)" "    |   ✗ new" "실제 러너: 합친 사본 파일에 실패한 대상의 출력이 접두를 붙여 있다"
+assert_contains "$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)" "    |   ✗ old" "실제 러너: 기본 브랜치 사본 파일에 원래 실패의 출력이 있다"
+assert_eq "$(cd "$(dirname "$(fo_path "$out" "합친 사본")")" && pwd -P)" "$(cd "$(fodir)" && pwd -P)" "실제 러너: 파일은 작업 폴더 밖 failed-output 에 있다"
+
+# 13b — 접두가 붙은 출력의 `FAILED (failures=1)` 은 실패 이름이 아니다(양의 짝: 접두 없이 그 줄만 내는 명령은 이름으로 센다)
+mkrepo rc 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+with_runner
+put shared/tests/test_old.sh $'echo "  ✗ old"\nexit 1'
+push_base
+put shared/tests/test_new.sh $'echo "  ✗ new"\necho "FAILED (failures=1)"\nexit 1'; branch_with feature/rc
+out="$(mc --branch feature/rc)"; rc=$?
+assert_eq "$rc" "1" "접두 출력: 새 실패 → rc 1"
+assert_contains "$out" "이 브랜치에만 있는 실패 1개: shared/tests/test_new.sh: new" "접두 출력: 새 실패는 그 대상의 이름 하나뿐이다"
+assert_not_contains "$out" "(failures=1)" "접두 출력: 출력 안의 FAILED (failures=1) 줄이 실패 이름으로 나오지 않는다"
+mkrepo rd 'test_command: bash run.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+put run.sh $'echo "ok"'; push_base
+put run.sh $'echo "FAILED (failures=1)"\nexit 1'; branch_with feature/rd
+out="$(mc --branch feature/rd)"; rc=$?
+assert_eq "$rc" "1" "접두 없는 출력(양의 짝): rc 1"
+assert_contains "$out" "(failures=1)" "접두 없는 출력(양의 짝): 접두 없는 FAILED 줄은 새 실패 이름으로 나온다"
+assert_eq "$(fo_lines "$out" "합친 사본")" "1" "테스트 명령: 합친 사본만 실패하면 합친 사본의 실패 출력 줄이 하나다"
+assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "0" "테스트 명령: 기본 브랜치 사본이 깨끗하면(rc 0 · 이름 없음) 그 쪽 실패 출력 줄은 없다"
+
+# 13c — 정리: 실행 이름으로 묶어 최근 5번 몫만 둔다 · 다른 파일은 건드리지 않는다
+mkrepo re 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+with_runner
+put shared/tests/test_old.sh $'echo "  ✗ old"\nexit 1'
+push_base
+put shared/tests/test_new.sh $'echo "  ✗ new"\nexit 1'; branch_with feature/re
+mkdir -p "$(fodir)"
+for i in 1 2 3 4 5 6; do echo old > "$(fodir)/run-2000010100000${i}-1-merged.txt"; done
+echo keep > "$(fodir)/note.md"
+out="$(mc --branch feature/re)"; rc=$?
+assert_eq "$rc" "1" "정리: 새 실패 → rc 1"
+assert_eq "$(ls "$(fodir)" | grep '^run-' | sed -E 's/-(merged|base)\.txt$//' | sort -u | wc -l | tr -d ' ')" "5" "정리: run-* 파일의 실행 이름이 다섯이다"
+[ ! -e "$(fodir)/run-20000101000001-1-merged.txt" ] && [ ! -e "$(fodir)/run-20000101000002-1-merged.txt" ] && ok "정리: 가장 오래된 두 실행의 파일이 없다" || no "정리: 오래된 실행의 파일이 남았다"
+assert_eq "$(ls "$(fodir)" | grep -c '^run-2000010100000[3-6]-1-merged\.txt$')" "4" "정리: 최근의 옛 실행 넷은 남았다"
+[ -f "$(fo_path "$out" "합친 사본")" ] && ok "정리: 이번 실행의 파일이 있다" || no "정리: 이번 실행의 파일이 없다"
+assert_eq "$(cat "$(fodir)/note.md")" "keep" "정리: run-* 꼴이 아닌 파일(note.md)은 건드리지 않았다"
+# 13c-2 — 시계가 뒤로 가 이번 실행 이름이 옛 실행 다섯보다 앞서도 이번 실행의 파일은 지우지 않는다
+for i in 1 2 3 4 5; do echo future > "$(fodir)/run-9999010100000${i}-1-merged.txt"; done
+out="$(mc --branch feature/re)"; rc=$?
+[ -f "$(fo_path "$out" "합친 사본")" ] && ok "정리: 이름이 더 뒤인 실행이 다섯이어도 이번 실행의 파일은 남는다" || no "정리: 이번 실행의 파일이 지워졌다"
+
+# 13d — 출력 폴더 자리에 일반 파일이 있어 쓰지 못해도 판정은 그대로다
+mkrepo rf 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+with_runner
+put shared/tests/test_old.sh $'echo "  ✗ old"\nexit 1'
+push_base
+put shared/tests/test_new.sh $'echo "  ✗ new"\nexit 1'; branch_with feature/rf
+ref_out="$(mc --branch feature/rf)"; ref_rc=$?
+mkdir -p "$(dirname "$(fodir)")"; rm -rf "$(fodir)"; echo blocker > "$(fodir)"
+out="$(mc --branch feature/rf)"; rc=$?
+assert_eq "$rc" "$ref_rc" "쓰기 실패: 종료 코드가 정상 실행과 같다"
+assert_eq "$(printf '%s\n' "$out" | grep '^판정:')" "$(printf '%s\n' "$ref_out" | grep '^판정:')" "쓰기 실패: 판정 줄이 정상 실행과 같다"
+assert_contains "$out" "실패 출력을 남기지 못했다" "쓰기 실패: 남기지 못했다고 알린다"
+assert_eq "$(printf '%s\n' "$out" | grep -c '^- 실패 출력 — ')" "0" "쓰기 실패: 경로 줄은 없다"
 
 # 14 — AC16: 목록을 모르는 명령 — 기준 사본은 목록을 받고도 전부 돈다
 mkrepo nl 'test_command: bash run.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
@@ -720,5 +881,80 @@ assert_eq "$rc" "0" "fallback_ignores_support: 지원 파일이 바뀐 대조가
 assert_contains "$out" "무엇을 돌렸나: 탐지한 러너 shell" "fallback_ignores_support: 돌린 러너는 shell 하나다"
 assert_not_contains "$out" "support" "fallback_ignores_support: support 를 러너로 돌리거나 이름으로 싣지 않는다"
 assert_eq "$(wc -l < "$T/fs.log" | tr -d ' ')" "2" "fallback_ignores_support: 그 폴더의 셸 단위가 두 사본에서 한 번씩 돌았다"
+
+
+# #392 — 테스트 명령 · 탐지 경로가 만드는 바이트코드 캐시는 사본별 임시 폴더(대조가 끝나면 지운다) 아래로 간다.
+#   사용자가 비어 있지 않은 값을 정했으면 덮지 않고, 빈 값은 정하지 않은 것으로 본다.
+pyc_probe() {   # pyc_probe <PYTHONPYCACHEPREFIX 처리: unset|empty|<값>> — run_command 가 테스트 명령에 준 값
+  ( mode="$1"
+    case "$mode" in unset) unset PYTHONPYCACHEPREFIX ;; empty) export PYTHONPYCACHEPREFIX= ;; *) export PYTHONPYCACHEPREFIX="$mode" ;; esac
+    python3 -I -c 'import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import merge_check as m
+rc, out = m.run_command("printf \"<%s>\" \"$PYTHONPYCACHEPREFIX\"", Path(sys.argv[2]), Path(sys.argv[2]) / "side-tmp")
+print(out.split("\n")[0])' "$ROOT/plugins/spec-distill/scripts" "$T" )
+}
+Tn="$(printf '%s' "$T" | sed 's#//*#/#g')"   # TMPDIR 끝 `/` 로 생긴 `//` 를 Python 경로처럼 하나로 본다
+assert_eq "$(pyc_probe unset)" "<$Tn/side-tmp/pycache>" "pycache: 테스트 명령의 캐시 자리는 사본 임시 폴더 아래다"
+assert_eq "$(pyc_probe empty)" "<$Tn/side-tmp/pycache>" "pycache: 빈 값은 정하지 않은 것으로 본다"
+assert_eq "$(pyc_probe /x/mine)" "</x/mine>" "pycache: 사용자가 정한 값은 그대로다"
+
+# 남은 공간 점검 — 사본을 만들기 전에 본다(환경 변수는 시험용으로 남은 바이트를 갈아 끼운다)
+mkrepo sp 'test_command: true\n'; put README.md r; push_base; put x.txt x; branch_with feature/sp
+sp_runs() { find "$W/.claude/spec-distill/conductor" -path '*merge-check/run-*' 2>/dev/null | wc -l | tr -d ' '; }
+sp_head() { printf '%s\n' "$1" | grep -c '^\[spec-distill\] 스위트 대조 — feature/sp('; }
+sp_lock() { find "$W/.claude/spec-distill/conductor" -name 'suite-lock*' 2>/dev/null | wc -l | tr -d ' '; }
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=1 mc --branch feature/sp)"; rc=$?
+assert_eq "$rc" "3" "공간: 남은 공간이 모자라면 rc 3"
+assert_eq "$(sp_runs)" "0" "공간: 모자라면 실행 폴더를 만들지 않았다"
+assert_eq "$(sp_lock)" "0" "공간: 모자라면 잠금을 잡지 않았다"
+assert_eq "$(sp_head "$out")" "0" "공간: 모자라면 머리 줄이 없다"
+assert_eq "$(git -C "$W" worktree list | wc -l | tr -d ' ')" "1" "공간: 모자라면 사본이 없다"
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=1000000000000000 mc --branch feature/sp)"; rc=$?
+assert_eq "$rc" "0" "공간(양의 짝): 넉넉하면 rc 0"
+assert_eq "$(sp_head "$out")" "1" "공간(양의 짝): 넉넉하면 머리 줄이 난다"
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=abc mc --branch feature/sp)"; rc=$?
+assert_eq "$rc" "0" "공간(점검 불가): 환경 변수가 정수가 아니면 막지 않고 rc 0"
+assert_eq "$(sp_head "$out")" "1" "공간(점검 불가): 막지 않으면 머리 줄이 난다"
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES= mc --branch feature/sp)"; rc=$?
+assert_eq "$rc" "0" "공간(빈 값): 빈 값은 정하지 않은 것으로 본다"
+
+# 공간 — 어림은 대조할 브랜치 끝 커밋의 크기로 한다(기본 브랜치 크기가 아니다). 브랜치에만 큰 추적 파일을 더한다
+mkrepo sb 'test_command: true\n'; put README.md r; push_base
+python3 -c 'import sys; sys.stdout.buffer.write(b"x" * 3000000)' > "$W/big.bin"; branch_with feature/sb
+sb_need() {  # sb_need <rev> — need_bytes 가 그 rev 에 내는 값
+  ( cd "$W" && python3 -I -c 'import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import merge_check as m
+rev = m.DEFAULT_REF if sys.argv[2] == "@base" else sys.argv[2]
+print(m.need_bytes(Path("."), rev))' "$ROOT/plugins/spec-distill/scripts" "$1" 2>/dev/null | tail -1 )
+}
+sb_base="$(sb_need @base)"; sb_tip="$(sb_need feature/sb)"
+assert_eq "$([ "${sb_base:-0}" -lt "${sb_tip:-0}" ] && echo yes || echo no)" "yes" "공간(브랜치): 픽스처 — 브랜치 어림이 기본 브랜치 어림보다 크다"
+sb_free=$(( (sb_base + sb_tip) / 2 ))
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=$sb_free mc --branch feature/sb)"; rc=$?
+assert_eq "$rc" "3" "공간(브랜치): 남은 공간이 기본 브랜치 어림엔 넉넉하나 브랜치 어림엔 모자라면 rc 3"
+assert_eq "$(sp_runs)" "0" "공간(브랜치): 모자라면 실행 폴더를 만들지 않았다"
+assert_eq "$(sp_lock)" "0" "공간(브랜치): 모자라면 잠금을 잡지 않았다"
+out="$(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES=$(( sb_tip + 1000000 )) mc --branch feature/sb)"; rc=$?
+assert_neq_3() { [ "$1" != "3" ] && echo yes || echo no; }
+assert_eq "$(assert_neq_3 "$rc")" "yes" "공간(브랜치, 양의 짝): 남은 공간이 브랜치 어림보다 크면 공간 때문에 멈추지 않는다"
+
+sp_probe() {  # sp_probe <rev> <남은 바이트> — check_space 가 멈추면 STOP<rc>, 그냥 돌아오면 RETURNED
+  ( cd "$W" && SPEC_DISTILL_MERGE_CHECK_FREE_BYTES="$2" python3 -I -c 'import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import merge_check as m
+try:
+    m.check_space(Path("."), sys.argv[2], Path("."))
+    print("RETURNED")
+except m.Stop as e:
+    print("STOP%d" % e.rc)' "$ROOT/plugins/spec-distill/scripts" "$1" 2>/dev/null | tail -1 )
+}
+assert_eq "$(sp_probe HEAD 1)" "STOP3" "공간(직접): 모자라면 Stop 3"
+assert_eq "$(sp_probe HEAD 1000000000000000)" "RETURNED" "공간(직접, 양의 짝): 넉넉하면 돌아온다"
+assert_eq "$(sp_probe no-such-rev 1)" "RETURNED" "공간(직접): git 이 크기를 못 주면 어림값을 지어내 막지 않고 돌아온다"
 
 finish

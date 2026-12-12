@@ -11,7 +11,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
-LIST="$(mktemp)"; OUT="$(mktemp)"
+LIST="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")"; OUT="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 trap 'rm -f "$LIST" "$OUT"' EXIT
 git -C "$ROOT" ls-files -- 'plugins/spec-distill/scripts/*' 'shared/settings/*' > "$LIST"
 n_py="$(grep -c '\.py$' "$LIST")"
