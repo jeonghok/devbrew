@@ -15,9 +15,9 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
   - 한다: 화면 자리 · 지을 바탕 · 칸반의 카드와 칸을 설계에서 사용자와 정하기, 에픽 단계를 보이는 현황 화면과 산출물(로드맵 · 설계 · 계획) 보기, 구조 그림 · 아키텍처가 올 자리 만들기, 문서의 목표 · 하지 않는 것 · 기준을 읽어 보이기, 세션마다 실제로 돈 모델 · 추론 강도 보이기
   - 안 한다: herdr 대체 경로 걷어 내기, 리뷰 배경, 도표 요구 넣기와 문서 약속 바꾸기(E3), 설정한 모델 · 추론 강도와 견주기(E5)
 - 의존: 없음
-- 브랜치: feature/status-board-skeleton
+- 브랜치: feature/status-board-skeleton, feature/lookout-screen-shell, feature/lookout-roadmap-views
 - 묶음: E1.md
-- 경로 예약: plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/control_plane.py
+- 경로 예약: plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/scripts/gh_repo.py, plugins/spec-distill/scripts/workflow_superpowers.py, plugins/spec-distill/dependencies.md, plugins/spec-distill/README.md
 
 ### E2 — herdr 필수화와 설치 안내
 - 의도: devbrew 전체가 herdr 를 전제로 한 길 하나로 돌게 한다 — herdr 없이 도는 대체 경로를 걷어 내고 herdr 없는 소비자는 진입에서 멈춰 안내한다
@@ -81,6 +81,12 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 - 바뀜: 바뀐 에픽 E1 · E3 · E5 「이대로 고친다 (추천)」
 - 원문:
   - 「이대로 고친다 (추천)」
+
+### 2026-12-12 · E1 을 계획 셋 = PR 셋으로 나눠 브랜치 둘을 더하고, 계획이 고치는 파일을 경로 예약에 더하고, 방향 목록의 빈 칸 여섯을 E3 에 넘김
+- 바뀜: 바뀐 에픽 E1 · E3 「PR 셋으로」 · 「E3 가 받는다고 적는다」
+- 원문:
+  - 「PR 셋으로」
+  - 「E3 가 받는다고 적는다」
 
 ## 위험 번호표
 
