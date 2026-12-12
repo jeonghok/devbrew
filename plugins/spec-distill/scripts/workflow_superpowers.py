@@ -57,6 +57,21 @@ def task_total(plan_text: str) -> int:
     return sum(1 for line, fenced in _fenced(plan_text.splitlines()) if not fenced and line.startswith(TASK_HEAD))
 
 
+_HEAD_NUMBER_RE = re.compile(r"\s*([0-9]+)\s*(?:[:.—-]\s*)?(.*)")
+
+
+def task_heads(plan_text: str) -> list:
+    """`task_total` 이 세는 줄마다 (번호 int 또는 None, 제목). `### Task 3: 가 나` 는 (3, "가 나"), 번호가 없으면 (None, 나머지)."""
+    out = []
+    for line, fenced in _fenced(plan_text.splitlines()):
+        if fenced or not line.startswith(TASK_HEAD):
+            continue
+        rest = line[len(TASK_HEAD):].rstrip()
+        m = _HEAD_NUMBER_RE.fullmatch(rest)
+        out.append((int(m.group(1)), m.group(2).strip()) if m else (None, rest.strip().lstrip(":").strip()))
+    return out
+
+
 def _unbullet(line: str) -> str:
     line = line.strip()
     for mark in _BULLETS:

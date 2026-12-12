@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""lookout_epics.py — 로드맵 · 에픽에 얹는 것(Lookout AC1 의 로드맵 · 에픽 칸, AC25).
+
+Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_lookout_epics.py
+"""
+from __future__ import annotations
+
+import copy
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from conductor_branch_fixture import (ALPHA, BETA, ENV, ROADMAPS, SID, StateRepoCopy, rm,  # noqa: E402
+                                      roadmap_text)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import conductor_state as cs  # noqa: E402
+import control_plane as cp  # noqa: E402
+import lookout_epics as le  # noqa: E402
+from state_path import state_root  # noqa: E402
+
+BUNDLE = ROADMAPS + BETA + "/B1.md"
+SPEC = "docs/superpowers/specs/2026-01-03-b1-design.md"
+PLAN = "docs/superpowers/plans/2026-01-06-b1.md"
+SPEC_A1 = "docs/superpowers/specs/2026-01-07-a1-design.md"
+T_SPEC, T_APPROVE, T_PLAN = "2026-01-04T10:00:00+09:00", "2026-01-05T10:00:00+09:00", "2026-01-06T10:00:00+09:00"
+ORIGIN = "https://github.com/o/r.git"
+
+
+def spec_text(bundle: str, record: str = "") -> str:
+    return "---\nsource_intent: %s\n---\n\n# 설계\n\n## 지휘 기록\n\n%s" % (bundle, record)
+
+
+def gh_pr(number: int, state: str, branch: str = "feature/b1", base: str = "trunk", cross: bool = False) -> dict:
+    return {"number": number, "state": state, "opened_at": "2026-02-0%dT00:00:00Z" % (number % 9 + 1),
+            "merged_at": "2026-03-01T00:00:00Z" if state == "merged" else None,
+            "url": "https://github.com/o/r/pull/%d" % number, "branch": branch, "base": base, "cross_repo": cross}
+
+
+def cache_row(number: str, state: str, branch: str = "feature/b1", base: str = "trunk", cross: str = "아니오") -> dict:
+    return {"브랜치": branch, "번호": number, "상태": state, "확인한 때": "2026-02-01 10:00", "headRefOid": "a" * 40,
+            "교차 레포": cross, "baseRefName": base, "mergeCommit": "-", "쓴 세션": SID}
+
+
+def epic_row(number: str, epic: str = "B1", branch: str = "feature/b1") -> dict:
+    return {"에픽": epic, "브랜치": branch, "번호": number, "적은 때": "2026-02-01 10:00", "쓴 세션": SID}
+
+
+class Epics(StateRepoCopy):
+    """BETA 에 묶음 B1.md, feature/b1 에 스펙(둘째 커밋이 승인 줄) · 계획. origin 주소는 끝에 GitHub 꼴로 바꾼다(R10)."""
+
+    def build(self):
+        super().build()
+        beta = roadmap_text("베타 — 로드맵", self.BETA_BLOCKS).replace(
+            "# 베타 — 로드맵\n", "# 베타 — 로드맵\n\n관련 이슈 #337 · https://github.com/o/r/issues/41 · "
+            "남의 레포 https://github.com/x/y/issues/5\n")
+        self.put({rm(BETA): beta,
+                  BUNDLE: ("---\ntype: epic-bundle\nepic: B1\nroadmap: %s\nsource_brief: b.md\nids: [C1]\n---\n\n# B1\n\n"
+                           "## 7. 인터페이스\n\n- 받는 것: 없음\n- 넘기는 것: 현황 자료\n" % rm(BETA))})
+        self.g("checkout", "-q", "-b", "feature/b1", "trunk")
+        self.commit_at(T_SPEC, {SPEC: spec_text(BUNDLE)})
+        self.commit_at(T_APPROVE, {SPEC: spec_text(BUNDLE, "- spec 승인 · 2026-01-05 · 승인\n")})
+        self.commit_at(T_PLAN, {PLAN: ("# 계획\n\n**Spec:** `%s`\n\n### Task 1: 가\n\n```\n### Task 9: 가짜\n```\n\n"
+                                       "### Task 2: 나\n" % SPEC)})
+        self.g("push", "-q", "origin", "feature/b1")
+        self.b1_tip = self.g("rev-parse", "HEAD")
+        self.g("checkout", "-q", "trunk")
+        self.g("remote", "set-url", "origin", ORIGIN)   # 뒤로는 push 하지 않는다 — 수집기는 원격을 부르지 않는다
+
+    def commit_at(self, when: str, files: dict) -> None:
+        for rel, text in files.items():
+            (self.w / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.w / rel).write_text(text, encoding="utf-8")
+        self.g("add", *files)
+        subprocess.run(["git", "commit", "-qm", "docs: " + when], cwd=str(self.w), check=True, capture_output=True,
+                       env=dict(ENV, GIT_COMMITTER_DATE=when, GIT_AUTHOR_DATE=when))
+
+    def atlas(self):
+        return cp.atlas(str(self.w), cp.Deadline(cp.SHOW_BUDGET))
+
+    def report(self, atlas, rel=rm(BETA)):
+        return dict((p, r) for p, r in atlas["items"])[rel]
+
+    def entry(self, rel=rm(BETA), gh=None, atlas=None, machine=None):
+        atlas = atlas or self.atlas()
+        report = self.report(atlas, rel)
+        if machine is not None:
+            report["machine"] = machine
+        return le.roadmap_entry(str(self.w), rel, report, atlas, state_root(str(self.w)), gh, cp.Deadline(cp.SHOW_BUDGET))
+
+    def epic(self, rel=rm(BETA), bid="B1", **kw):
+        item, _problems = self.entry(rel, **kw)
+        return next(e for e in item["epics"] if e["id"] == bid)
+
+    # ── 계획이 정한 테스트 ──
+
+    def test_epic_fields(self):
+        atlas = self.atlas()
+        block = next(b for b in self.report(atlas)["blocks"] if b["id"] == "B1")
+        e = self.epic(atlas=atlas)
+        self.assertEqual((e["intent"], e["does"], e["does_not"], e["receives"], e["gives"]),
+                         ("가", ["x"], ["y"], [], ["현황 자료"]))
+        self.assertEqual(e["plans"][0]["tasks"], [{"n": 1, "title": "가"}, {"n": 2, "title": "나"}])
+        self.assertEqual((e["stage"], e["reason"]), (block["stage"], block["reason"]))
+        self.assertEqual(e["stage"], "계획")   # 양성 대조 — 스펙 · 계획이 있는 블록을 읽었다
+        self.assertEqual((e["title"], e["deps"], e["bundle"], e["total"]), ("라", [], BUNDLE, 1))
+        self.assertEqual(e["branches"], [{"branch": "feature/b1", "tip": self.b1_tip}])
+        self.assertEqual((e["spec"]["path"], e["plans"][0]["path"]), (SPEC, PLAN))
+
+    def test_times_come_from_git(self):
+        e = self.epic()
+        self.assertEqual((e["spec"]["first_commit_at"], e["spec"]["approved_at"]), (T_SPEC, T_APPROVE))
+        self.assertNotEqual(e["spec"]["first_commit_at"], e["spec"]["approved_at"])
+        self.assertEqual(e["plans"][0]["first_commit_at"], T_PLAN)
+        self.g("checkout", "-q", "-b", "feature/a1", "trunk")   # 승인 줄이 없는 스펙
+        self.commit_at(T_SPEC, {SPEC_A1: spec_text(ROADMAPS + ALPHA + "/A1.md", "- 설계 대화 · 2026-01-04\n")})
+        self.g("checkout", "-q", "trunk")
+        a1 = self.epic(rm(ALPHA), "A1")
+        self.assertEqual(a1["spec"]["path"], SPEC_A1)
+        self.assertEqual(a1["spec"]["first_commit_at"], T_SPEC)
+        self.assertIsNone(a1["spec"]["approved_at"])
+
+    def test_conductor_session(self):
+        self.claim(BETA)
+        self.assertEqual(self.entry()[0]["conductor_session"], SID)
+        self.assertIsNone(self.entry(rm(ALPHA))[0]["conductor_session"])
+
+    def test_recorded_number_wins(self):   # AC25
+        gh = {"by_number": {7: gh_pr(7, "open")}, "by_branch": {"feature/b1": [gh_pr(3, "merged")]}, "issues": {}}
+        e = self.epic(gh=gh, machine={"PR": [], cs.EPIC_PR: [epic_row("#7")]})
+        self.assertEqual([p["number"] for p in e["prs"]], [7])
+        self.assertEqual((e["prs"][0]["state"], e["merged"]), ("open", 0))
+
+    def test_branch_rule_filters_fork_and_other_base(self):   # AC25
+        gh = {"by_number": {}, "issues": {},
+              "by_branch": {"feature/b1": [gh_pr(3, "merged"), gh_pr(4, "merged", cross=True), gh_pr(5, "merged", base="dev")]}}
+        e = self.epic(gh=gh, machine={"PR": [], cs.EPIC_PR: []})
+        self.assertEqual(e["prs"], [{k: gh_pr(3, "merged")[k] for k in ("number", "state", "opened_at", "merged_at", "url", "branch")}])
+        self.assertEqual((e["merged"], e["total"]), (1, 1))
+
+    def test_without_github_uses_cache_rows(self):
+        e = self.epic(machine={"PR": [cache_row("#3", "머지됨")], cs.EPIC_PR: []})
+        self.assertEqual(e["prs"], [{"number": 3, "state": "merged", "opened_at": None, "merged_at": None, "url": None,
+                                     "branch": "feature/b1"}])
+        self.assertEqual(e["merged"], 1)
+
+    def test_unknown_default_branch_attributes_nothing(self):
+        atlas = self.atlas()
+        atlas["default_branch"] = None
+        gh = {"by_number": {}, "issues": {}, "by_branch": {"feature/b1": [gh_pr(3, "merged")]}}
+        e = self.epic(atlas=atlas, gh=gh, machine={"PR": [cache_row("#3", "머지됨")], cs.EPIC_PR: []})
+        self.assertEqual((e["prs"], e["merged"]), ([], 0))
+        e = self.epic(atlas=atlas, machine={"PR": [cache_row("#3", "머지됨")], cs.EPIC_PR: []})   # GitHub 없이도
+        self.assertEqual((e["prs"], e["merged"]), ([], 0))
+
+    def test_wanted(self):
+        branches, numbers, issues = le.wanted(str(self.w), self.atlas(), cp.Deadline(cp.SHOW_BUDGET))
+        self.assertEqual(issues, [41, 337])          # 남의 레포 주소(x/y#5)는 들지 않는다(R10)
+        self.assertIn("feature/b1", branches)
+        self.assertIn("feature/a1", branches)        # ALPHA 의 브랜치도 — 로드맵마다 모은다
+
+    # ── 더한 테스트(컨트롤러 판정 R1 · R9 – R12) ──
+
+    def test_unknown_default_branch_still_takes_the_recorded_number(self):   # R11 — 위 테스트의 짝
+        atlas = self.atlas()
+        atlas["default_branch"] = None
+        gh = {"by_number": {7: gh_pr(7, "merged")}, "issues": {}, "by_branch": {"feature/b1": [gh_pr(3, "merged")]}}
+        e = self.epic(atlas=atlas, gh=gh, machine={"PR": [], cs.EPIC_PR: [epic_row("#7")]})
+        self.assertEqual(([p["number"] for p in e["prs"]], e["merged"]), ([7], 1))
+
+    def test_recorded_number_without_github_reads_the_cache_row(self):
+        machine = {"PR": [cache_row("#3", "머지됨"), cache_row("#7", "닫힘")], cs.EPIC_PR: [epic_row("#7")]}
+        self.assertEqual([(p["number"], p["state"]) for p in self.epic(machine=machine)["prs"]], [(7, "closed")])
+        machine = {"PR": [cache_row("#3", "머지됨")], cs.EPIC_PR: [epic_row("#7")]}   # 캐시에 그 번호가 없다
+        e = self.epic(machine=machine)
+        self.assertEqual([(p["number"], p["state"]) for p in e["prs"]], [(7, "unknown")])
+        self.assertEqual(e["merged"], 0)
+
+    def test_wanted_collects_recorded_numbers(self):
+        atlas = self.atlas()
+        self.report(atlas)["machine"] = {"PR": [], cs.EPIC_PR: [epic_row("#7")]}
+        _b, numbers, _i = le.wanted(str(self.w), atlas, cp.Deadline(cp.SHOW_BUDGET))
+        self.assertEqual(numbers, [7])
+
+    def test_wanted_without_default_commit(self):   # R9 — 문서를 읽지 못하면 이슈 번호는 없고 브랜치는 그대로
+        atlas = self.atlas()
+        atlas["default_commit"] = None
+        branches, _n, issues = le.wanted(str(self.w), atlas, cp.Deadline(cp.SHOW_BUDGET))
+        self.assertEqual(issues, [])
+        self.assertIn("feature/b1", branches)
+
+    def test_issue_links_need_the_origin_repo(self):   # R10 — origin 이 GitHub 꼴이 아니면 주소의 번호는 세지 않는다
+        self.g("remote", "set-url", "origin", "file:///nowhere/o.git")
+        _b, _n, issues = le.wanted(str(self.w), self.atlas(), cp.Deadline(cp.SHOW_BUDGET))
+        self.assertEqual(issues, [337])
+
+    def test_roadmap_issues_come_from_its_document(self):   # R1
+        found = {n: {"number": n, "title": "t%d" % n, "state": "OPEN", "url": "https://github.com/o/r/issues/%d" % n}
+                 for n in (5, 41, 337)}
+        self.assertEqual(self.entry(gh={"by_number": {}, "by_branch": {}, "issues": found})[0]["issues"],
+                         [found[41], found[337]])
+        only = {337: found[337]}   # GitHub 이 주지 않은 번호는 뺀다
+        self.assertEqual(self.entry(gh={"by_number": {}, "by_branch": {}, "issues": only})[0]["issues"], [found[337]])
+        self.assertEqual(self.entry()[0]["issues"], [])
+        self.assertEqual(self.entry(rm(ALPHA), gh={"by_number": {}, "by_branch": {}, "issues": found})[0]["issues"], [])
+
+    def test_roadmap_head(self):   # R12 — 제목은 문서의 첫 `# ` 줄
+        item, _p = self.entry()
+        self.assertEqual((item["key"], item["title"], item["path"], item["source_brief"]),
+                         (BETA, "베타 — 로드맵", rm(BETA), "b.md"))
+        self.assertEqual([e["id"] for e in item["epics"]], ["B1"])
+
+    def test_unchecked_report_carries_its_reason(self):
+        atlas = self.atlas()
+        report = self.report(atlas)
+        self.assertEqual(report["exit"], 3)   # 픽스처의 brief(b.md)가 없다
+        item, problems = self.entry(atlas=atlas)
+        self.assertEqual([e["id"] for e in item["epics"]], ["B1"])   # 읽힌 칸은 싣는다
+        self.assertEqual([(p, r) for p, r, _why in problems], [("roadmap", rm(BETA))])
+        self.assertIn("b.md", problems[0][2])
+        fine = copy.deepcopy(atlas)
+        self.report(fine)["exit"] = 1   # 짝 — 검사할 수 있는 보고서면 사유가 없다
+        self.assertEqual(self.entry(atlas=fine)[1], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
