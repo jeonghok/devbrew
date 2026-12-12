@@ -222,6 +222,60 @@ class LookoutGithub(unittest.TestCase):
         with self.assertRaises(gh_repo.GhStop):
             self.read()
 
+    # 컨트롤러 판정 R6 — 없는 번호 하나가 GitHub 칸 전체를 실패시키지 않는다. 응답 꼴은 실제 gh 에서 잰 것이다:
+    # rc 1 · stdout 에 data(그 별칭만 null) + errors[{type: NOT_FOUND, path: ["repository", "<별칭>"], message}]
+    @staticmethod
+    def not_found(alias, number):
+        return {"type": "NOT_FOUND", "path": ["repository", alias], "locations": [{"line": 1, "column": 95}],
+                "message": "Could not resolve to a PullRequest with the number of %d." % number}
+
+    def test_missing_number_is_none(self):
+        body = response(n0=None, n1=epic_pr(number=12))
+        body["errors"] = [self.not_found("n0", 999)]
+        self.answer(body, rc=1)
+        got = self.read(numbers=[999, 12])
+        self.assertIsNone(got["by_number"][999])
+        self.assertEqual(got["by_number"][12]["number"], 12)
+        self.assertEqual(got["missing"], [999])
+        self.assertEqual(len(got["prs"]), 1)
+
+    def test_missing_issue_is_absent(self):
+        issue = {"__typename": "Issue", "number": 4, "title": "이슈", "state": "OPEN",
+                 "url": "https://github.com/o/r/issues/4"}
+        body = response(i0=issue, i1=None)
+        body["errors"] = [self.not_found("i1", 998)]
+        self.answer(body, rc=1)
+        got = self.read(issues=[4, 998])
+        self.assertEqual(set(got["issues"]), {4})
+        self.assertEqual(got["missing"], [998])
+
+    def test_missing_is_empty_when_all_found(self):
+        self.answer(response(n0=epic_pr(number=12)))
+        self.assertEqual(self.read(numbers=[12])["missing"], [])
+
+    def test_other_errors_still_stop(self):
+        cases = {
+            "다른 type": [dict(self.not_found("n0", 999), type="FORBIDDEN")],
+            "브랜치 별칭 자리": [self.not_found("b0", 999)],
+            "레포 자리": [dict(self.not_found("n0", 999), path=["repository"])],
+            "NOT_FOUND 와 다른 오류가 섞임": [self.not_found("n0", 999), {"type": "RATE_LIMITED", "message": "x"}],
+            "path 없음": [{"type": "NOT_FOUND", "message": "x"}],
+        }
+        for name, errors in cases.items():
+            with self.subTest(name):
+                body = response(n0=None, b0={"nodes": []})
+                body["errors"] = errors
+                self.answer(body, rc=1)
+                with self.assertRaises(gh_repo.GhStop):
+                    self.read(branches=["x"], numbers=[999])
+        body = {"data": {"viewer": {"login": "me"}, "repository": None}, "errors": [self.not_found("n0", 999)]}
+        self.answer(body, rc=1)
+        with self.assertRaises(gh_repo.GhStop):
+            self.read(numbers=[999])
+        self.answer({"errors": [self.not_found("n0", 999)]}, rc=1)
+        with self.assertRaises(gh_repo.GhStop):
+            self.read(numbers=[999])
+
     def test_null_repository(self):
         self.answer({"data": {"viewer": {"login": "me"}, "repository": None}})
         with self.assertRaises(gh_repo.GhStop):

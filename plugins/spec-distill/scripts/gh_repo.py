@@ -267,10 +267,30 @@ def gh_json(cwd: str, args: list, timeout: float = 15.0, repo_arg: bool = False)
         raise GhStop("gh 출력이 JSON 이 아니다(%s): %s" % (slug, first[:160]))
 
 
-def gh_graphql(cwd: str, query: str, variables: dict, timeout: float = 20.0) -> dict:
+def _only_missing(stdout: str, missing_ok) -> dict:
+    """gh 가 rc≠0 으로 끝났을 때, 오류가 모두 `missing_ok` 자리의 NOT_FOUND 뿐이면 응답의 `data`, 아니면 None.
+    GitHub 은 못 찾은 자리를 null 로 두고 `errors` 에 `{"type": "NOT_FOUND", "path": ["repository", "n0"], …}` 를 싣는다."""
+    try:
+        got = json.loads(stdout)
+    except ValueError:
+        return None
+    data = got.get("data") if isinstance(got, dict) else None
+    errors = got.get("errors") if isinstance(got, dict) else None
+    if not isinstance(data, dict) or not isinstance(errors, list) or not errors:
+        return None
+    for err in errors:
+        if not (isinstance(err, dict) and err.get("type") == "NOT_FOUND" and isinstance(err.get("path"), list)
+                and tuple(err["path"]) in missing_ok):
+            return None
+    return data
+
+
+def gh_graphql(cwd: str, query: str, variables: dict, timeout: float = 20.0, missing_ok=()) -> dict:
     """`gh api graphql --hostname <host> -f query=… -f owner=<owner> -f name=<repo>` 의 응답 `data`. 변수는 문자열이면
     `-f k=v`, 정수면 `-F k=v` 로 붙인다 — 값이 질의 글에 들어가지 않는다. `api` 는 `-R` 을 받지 않아 붙이지 않는다.
-    실패(종료 코드 · 시간 초과 · JSON 아님 · `data` 없음)는 GhStop."""
+    실패(종료 코드 · 시간 초과 · JSON 아님 · `data` 없음)는 GhStop. 예외 하나: `missing_ok`(응답 경로 튜플의 모음, 예
+    `("repository", "n0")`)를 주면, 오류가 모두 그 자리들의 NOT_FOUND 뿐일 때는 종료 코드가 0 이 아니어도 `data` 를
+    돌려준다 — 못 찾은 자리는 `data` 안에서 null 이다. 다른 오류가 하나라도 섞이면 GhStop."""
     exe = gh_exe()
     host, owner, repo = gh_slug(cwd)
     slug = "%s/%s/%s" % (host, owner, repo)
@@ -288,6 +308,9 @@ def gh_graphql(cwd: str, query: str, variables: dict, timeout: float = 20.0) -> 
     except OSError as exc:
         raise GhStop("gh 를 실행하지 못했다(%s) — gh 설치를 확인한다" % exc)
     if p.returncode != 0:
+        partial = _only_missing(p.stdout, frozenset(tuple(x) for x in missing_ok)) if missing_ok else None
+        if partial is not None:
+            return partial
         raise GhStop(stop_for(p.returncode, p.stderr, host, slug))
     try:
         got = json.loads(p.stdout)

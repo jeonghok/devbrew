@@ -8,6 +8,7 @@
     `prs_more` · `threads_more` 가 참이다
   - 에픽 PR: 브랜치마다 그 브랜치로 연 PR(`b<i>`), 적힌 번호마다 그 PR(`n<i>`)
   - 로드맵 문서가 가리키는 이슈(`i<i>`) — PR 번호면 싣지 않는다
+  - GitHub 이 찾지 못한 번호 · 이슈(`missing`) — 그 별칭의 NOT_FOUND 만은 질의 전체를 멈추지 않는다
 
 브랜치 이름 · 번호는 질의 글에 넣지 않고 변수로 넘긴다. 별칭(브랜치 · 번호 · 이슈를 합친 것)은 `ALIAS_MAX` 개까지만 묻고, 넘는
 수를 결과의 `cut` 에 싣는다. GitHub 이 준 낱말(`CLEAN` · `APPROVED` …)은 그대로 싣고, 에픽 PR 의 상태만 소문자로 옮긴다.
@@ -140,12 +141,18 @@ def _shape(data: dict, branches, numbers, issues) -> dict:
 def read(cwd: str, branches: list, numbers: list, issues: list, timeout: float = 20.0) -> dict:
     """한 질의의 결과: `login` · `open_issues` · `prs` · `prs_more` · `by_branch`(브랜치 → 에픽 PR 목록) ·
     `by_number`(번호(int) → 에픽 PR 또는 None) · `issues`(번호(int) → {number, title, state, url}) · `cut`(한도를 넘어
-    묻지 않은 별칭 수). 응답에 없는 별칭은 싣지 않는다. gh 실패 · 응답 꼴이 다름은 GhStop."""
+    묻지 않은 별칭 수) · `missing`(GitHub 이 찾지 못한 PR · 이슈 번호, 정렬한 int 목록). 응답에 없는 별칭은 싣지 않는다.
+    번호 · 이슈 별칭의 NOT_FOUND 만은 질의 전체를 멈추지 않는다 — 그 번호는 `by_number` 에서 None, `issues` 에서 빠지고
+    `missing` 에 든다. 그 밖의 gh 실패 · 응답 꼴이 다름은 GhStop."""
     branches, numbers, issues, cut = _within_max(branches, numbers, issues)
     query, variables = build_query(branches, numbers, issues)
-    data = gh_repo.gh_graphql(cwd, query, variables, timeout)
+    aliases = [("n%d" % i, n) for i, n in enumerate(numbers)] + [("i%d" % i, n) for i, n in enumerate(issues)]
+    data = gh_repo.gh_graphql(cwd, query, variables, timeout,
+                              missing_ok=[("repository", alias) for alias, _n in aliases])
     try:
         out = _shape(data, branches, numbers, issues)
+        repo = data["repository"]
+        out["missing"] = sorted({n for alias, n in aliases if alias in repo and repo[alias] is None})
     except (KeyError, TypeError, AttributeError) as exc:
         raise gh_repo.GhStop("GitHub GraphQL 응답의 꼴이 예상과 다르다(%s: %s)" % (type(exc).__name__, exc))
     out["cut"] = cut
