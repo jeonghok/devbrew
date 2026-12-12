@@ -134,6 +134,8 @@ git grep -n roadmap_folder_name -- plugins shared tools
 
 ### Task 2: RC42 · RC43 — 번호 꼬리표 떼기
 
+**AC:** AC1 · AC2 · AC10 · AC11
+
 **Files:**
 - Modify: `plugins/spec-distill/scripts/check_brief.py` — 세 자리(웹 끔 알림 상수 `WEB_DISABLED_ADVISORY` · §6 경계 거부 · 원문 전량 거부)
 - Modify: `plugins/spec-distill/references/compression.md` — 「seed 와 brief 둘 다 이 계약을 게이트로 집행한다」 절의 문장
@@ -246,6 +248,8 @@ git commit -m "fix(spec-distill): 구조 게이트 글과 압축 규약에서 �
 
 ### Task 3: RC122 — 세션 번호 못 구한 줄의 틀린 구절 빼기
 
+**AC:** AC4 · AC11
+
 **Files:**
 - Modify: `plugins/spec-distill/scripts/state_path.py` — `session_id unresolved` 를 내는 `print`
 
@@ -284,6 +288,8 @@ git commit -m "fix(spec-distill): 세션 번호를 못 구한 줄에서 없는 �
 ---
 
 ### Task 4: RC100 — 종료 2 사유 목록을 코드 차례로
+
+**AC:** AC5 · AC11
 
 **Files:**
 - Modify: `plugins/spec-distill/scripts/build_brief_bundle.py` — 머리말 `exit:` 의 종료 2 목록
@@ -337,6 +343,8 @@ git commit -m "fix(spec-distill): 번들 조립기의 종료 2 사유 목록을 
 ---
 
 ### Task 5: RC85 — `check-path` 블록 둘을 함수 하나로
+
+**AC:** AC6 · AC9(RC84 가 가리킨 내부 오류 갈래는 자리만 옮긴다) · AC11
 
 **Files:**
 - Modify: `plugins/spec-distill/scripts/roadmap_draft_entry.py` — 결과물 자리 블록(`legacy_names.SETTING_KEY` 로 부르는 것) · 로드맵 폴더 꼴 블록(`"roadmaps_dir"` 로 부르는 것). `path-inside` 블록은 거절 판정이 달라(0 아닌 모든 코드) 묶지 않는다.
@@ -400,6 +408,8 @@ git commit -m "refactor(spec-distill): 로드맵 잡기 진입의 check-path 블
 
 ### Task 6: RC104 — 끄기 표 「대신」 칸
 
+**AC:** AC3 · AC11
+
 **Files:**
 - Modify: `plugins/project-init/switches.md` · `plugins/project-init/README.md` — `DEVBREW_SKIP_HOOKS=project-init:post-tool-use` 행의 「대신」 칸
 
@@ -430,6 +440,8 @@ git commit -m "fix(project-init): 은퇴한 끄기 이름의 대신 칸이 disab
 ---
 
 ### Task 7: RC31 — 부르는 곳 없는 `roadmap_folder_name` 지우기
+
+**AC:** AC7 · AC11
 
 **Files:**
 - Modify: `shared/settings/legacy_names.py` — `roadmap_folder_name` 정의(함수 전체와 뒤 빈 줄 둘 가운데 하나 — 위아래 함수 사이 빈 줄은 둘로 남긴다)
@@ -478,6 +490,8 @@ git commit -m "refactor(spec-distill): 부르는 곳 없는 roadmap_folder_name 
 ---
 
 ### Task 8: 판 · CHANGELOG
+
+**AC:** AC8
 
 **Files:**
 - Modify: `plugins/spec-distill/.claude-plugin/plugin.json` · `plugins/spec-distill/CHANGELOG.md`
@@ -542,6 +556,8 @@ git commit -m "chore(release): spec-distill · quality-gates · project-init 판
 ---
 
 ### Task 9: PR 본문 초안
+
+**AC:** AC9(닫는 스물하나의 처분 표)
 
 **Files:**
 - Create(git 이 추적하지 않는 파일): 리더가 과제 글로 준 결과 폴더의 `pr-body-draft.md`
