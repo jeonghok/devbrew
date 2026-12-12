@@ -348,18 +348,30 @@ HEAD_BULLET="$(cyc_head | grep -F -- 'pr-record' || true)"
 for lit in '--drop' '맞지 않는다' '걸음 4' '걸음 5' '--pr <번호>'; do
   assert_contains "$HEAD_BULLET" "$lit" "지휘 순환 머리 불릿: $lit"
 done
-assert_contains "$(cyc 7)" '`## 에픽 PR` 은 남기고' "지휘 걸음 7(기계 상태): 정리에서 \`## 에픽 PR\` 을 남긴다(AC19)"
-KEEP_EPIC='`## 에픽 PR` 은 남기고 나머지를 비운다'
+KEEP_SECTIONS='`## 에픽 PR` 과 `## PR`(PR 캐시)은 남기고 나머지를 비운다'
+assert_contains "$(cyc 7)" "$KEEP_SECTIONS" "지휘 걸음 7(기계 상태): 정리에서 \`## 에픽 PR\` 과 \`## PR\` 을 남긴다(AC19 · #412)"
 wipes_epic() {  # wipes_epic <글> — `## 에픽 PR` 을 지우거나 비우는 문장(남긴다는 허용 절은 뺀다)
-  local t="${1//"$KEEP_EPIC"/}"
+  local t="${1//"$KEEP_SECTIONS"/}"
   printf '%s\n' "$t" | hit '에픽 PR[^.]*(지운|비운|지워|비워)|(지운|비운|지워|비워)[^.]*에픽 PR'
 }
+wipes_pr() {  # wipes_pr <글> — `## PR`(PR 캐시)을 지우거나 비우는 문장(남긴다는 허용 절은 뺀다, #412)
+  local t="${1//"$KEEP_SECTIONS"/}"
+  printf '%s\n' "$t" | hit '(`## PR`|PR 캐시)[^.]*(지운|비운|지워|비워)|(지운|비운|지워|비워)[^.]*(`## PR`|PR 캐시)'
+}
+assert_eq "$(wipes_pr "$(cyc 7)")" "" "지휘 걸음 7: \`## PR\` 을 지우거나 비우는 문장이 없다(#412 — 양의 짝: 남기고)"
+for lit in '- 기계 상태: `## PR` 도 비운다.' '- 기계 상태: PR 캐시까지 지운다.' \
+           '- 기계 상태: 모든 절을 비운다(`## PR` 포함).'; do
+  [ -n "$(wipes_pr "$(cyc 7) $lit")" ] && ok "양성 대조(#412): 「${lit}」 를 잡는다" || no "양성 대조(#412): 「${lit}」 를 못 잡는다"
+done
+assert_eq "$(wipes_pr "- 기계 상태: ${KEEP_SECTIONS}(남은 자원이 없을 때).")" "" "양성 짝(#412): 남긴다는 허용 절은 잡지 않는다"
+assert_eq "$(wipes_pr '- 캐시를 비우면 상태 보기에서 머지된 에픽이 머지되지 않은 것으로 보인다.')" "" \
+  "양성 짝(#412): 비웠을 때의 결과 설명은 잡지 않는다"
 assert_eq "$(wipes_epic "$(cyc 7)")" "" "지휘 걸음 7: \`## 에픽 PR\` 을 지우거나 비우는 문장이 없다(AC19 — 양의 짝: 남기고)"
 for lit in '- 기계 상태: `## 에픽 PR` 도 비운다.' '- 기계 상태: 모두 비운다 — `## 에픽 PR` 까지 지운다.' \
            '- 기계 상태: 모든 절을 비운다(`## 에픽 PR` 포함).'; do
   [ -n "$(wipes_epic "$(cyc 7) $lit")" ] && ok "양성 대조(AC19): 「${lit}」 를 잡는다" || no "양성 대조(AC19): 「${lit}」 를 못 잡는다"
 done
-assert_eq "$(wipes_epic "- 기계 상태: ${KEEP_EPIC}(남은 자원이 없을 때).")" "" "양성 짝(AC19): 남긴다는 허용 절은 잡지 않는다"
+assert_eq "$(wipes_epic "- 기계 상태: ${KEEP_SECTIONS}(남은 자원이 없을 때).")" "" "양성 짝(AC19): 남긴다는 허용 절은 잡지 않는다"
 epic_pr_by_hand() {  # epic_pr_by_hand <파일> — `## 에픽 PR` 을 손으로 적는 `--section "에픽 PR"`
   PYTHONIOENCODING=utf-8 python3 -I -c 'import re, sys
 for i, line in enumerate(open(sys.argv[1], encoding="utf-8").read().splitlines(), 1):
