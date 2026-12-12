@@ -30,9 +30,9 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 - 경로 예약: plugins/spec-distill/dependencies.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/scripts/conductor_note.py, plugins/spec-distill/scripts/qg_review_state.py, plugins/spec-distill/README.md, shared/deps/check_deps.py
 
 ### E3 — 도표와 같은 이해
-- 의도: 설계문서와 로드맵을 사용자가 보는 것과 에이전트가 이해하는 것이 같게 한다 — 도표를 필수로 요구한다
+- 의도: 설계문서와 로드맵을 사용자가 보는 것과 에이전트가 이해하는 것이 같게 한다 — 도표를 필수로 요구하고, 에이전트가 읽는 지침을 사용자가 화면에서 본다
 - 범위:
-  - 한다: 설계문서 리뷰 프로필과 로드맵 템플릿에 도표 요구 넣기(diagram-design 기본 · 그 HTML 은 원본), 같은 이해를 만드는 길과 로드맵에 더 보일 것을 사용자와 정하기, 화면에 싣는 그림의 꼴 정하기
+  - 한다: 설계문서 리뷰 프로필과 로드맵 템플릿에 도표 요구 넣기(diagram-design 기본 · 그 HTML 은 원본), 같은 이해를 만드는 길과 로드맵에 더 보일 것을 사용자와 정하기, 화면에 싣는 그림의 꼴 정하기, 에이전트가 읽는 지침을 현황 화면에서 보기(Claude Code 가 싣는 CLAUDE.md · 규칙 · 메모리 · skill · 서브에이전트 정의, 팀 파일 HANDBOOK · RULES · REVIEW · 역할 문서 · INTENT · 시작 묶음, devbrew 가 소비자에게 공통으로 싣는 지침), 세션이 실제로 읽은 지침을 Claude Code 의 InstructionsLoaded 훅 기록으로 보이기
   - 안 한다: 글을 도표로 대체하기, 리뷰 배경의 도표(E4)
 - 의존: E2
 - 브랜치: feature/diagram-required-docs
@@ -87,6 +87,12 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 - 원문:
   - 「PR 셋으로」
   - 「E3 가 받는다고 적는다」
+
+### 2026-12-12 · E3 의 범위에 지침 보기를 더함 — 에이전트가 읽는 지침(Claude Code 가 싣는 것 · 팀 파일 · devbrew 공통 지침)을 현황 화면에서 보고, 세션이 실제로 읽은 지침을 InstructionsLoaded 훅 기록으로 보임
+- 바뀜: 바뀐 에픽 E3 「E3 에 넣는다」 · 「적는다」
+- 원문:
+  - 「E3 에 넣는다」
+  - 「적는다」
 
 ## 위험 번호표
 
