@@ -3,7 +3,8 @@
 """gh_repo.py — spec-distill 의 스크립트와 문서 bash 펜스가 gh 를 부르는 한 곳.
 
 모든 호출은 `-R <host>/<owner>/<repo>`(origin URL 에서 호스트까지 도출)를 붙인다 — `-R` 을 받지 않는
-`repo view` 만 같은 값을 인자로 준다. 멈춤은 `GhStop` 하나로 내고, 그 메시지가 사람에게 보일 한 줄이다:
+`repo view` 만 같은 값을 인자로 준다. `gh_graphql`(`gh api graphql`)은 `-R` 대신 `--hostname <host>` 와 owner · name
+변수로 같은 레포를 가리킨다. 멈춤은 `GhStop` 하나로 내고, 그 메시지가 사람에게 보일 한 줄이다:
   - gh 없음 → 설치 주소
   - origin 이 없거나 URL 을 못 읽음 → `git remote get-url origin` 확인
   - SSH 꼴 origin 의 호스트를 `ssh -G` 로 풀지 못함(ssh 없음 포함) → 확인할 명령
@@ -264,6 +265,42 @@ def gh_json(cwd: str, args: list, timeout: float = 15.0, repo_arg: bool = False)
     except ValueError:
         first = next((ln.strip() for ln in out.splitlines() if ln.strip()), "")
         raise GhStop("gh 출력이 JSON 이 아니다(%s): %s" % (slug, first[:160]))
+
+
+def gh_graphql(cwd: str, query: str, variables: dict, timeout: float = 20.0) -> dict:
+    """`gh api graphql --hostname <host> -f query=… -f owner=<owner> -f name=<repo>` 의 응답 `data`. 변수는 문자열이면
+    `-f k=v`, 정수면 `-F k=v` 로 붙인다 — 값이 질의 글에 들어가지 않는다. `api` 는 `-R` 을 받지 않아 붙이지 않는다.
+    실패(종료 코드 · 시간 초과 · JSON 아님 · `data` 없음)는 GhStop."""
+    exe = gh_exe()
+    host, owner, repo = gh_slug(cwd)
+    slug = "%s/%s/%s" % (host, owner, repo)
+    argv = [exe, "api", "graphql", "--hostname", host, "-f", "query=" + query, "-f", "owner=" + owner,
+            "-f", "name=" + repo]
+    for key, value in variables.items():
+        if isinstance(value, bool) or not isinstance(value, (str, int)):
+            raise TypeError("GraphQL 변수 %s 는 문자열이나 정수여야 한다: %r" % (key, value))
+        argv += ["-f" if isinstance(value, str) else "-F", "%s=%s" % (key, value)]
+    try:
+        p = subprocess.run(argv, cwd=str(cwd), capture_output=True, encoding="utf-8", errors="replace",
+                           env=gh_env(), timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise GhStop("gh 가 %g초 안에 끝나지 않았다(%s) — 네트워크를 확인하고 다시 돈다" % (timeout, slug))
+    except OSError as exc:
+        raise GhStop("gh 를 실행하지 못했다(%s) — gh 설치를 확인한다" % exc)
+    if p.returncode != 0:
+        raise GhStop(stop_for(p.returncode, p.stderr, host, slug))
+    try:
+        got = json.loads(p.stdout)
+    except ValueError:
+        first = next((ln.strip() for ln in p.stdout.splitlines() if ln.strip()), "")
+        raise GhStop("gh 출력이 JSON 이 아니다(%s): %s" % (slug, first[:160]))
+    data = got.get("data") if isinstance(got, dict) else None
+    if not isinstance(data, dict):
+        errors = got.get("errors") if isinstance(got, dict) else None
+        first = errors[0] if isinstance(errors, list) and errors else {}
+        first = first.get("message", "") if isinstance(first, dict) else ""
+        raise GhStop("gh GraphQL 응답에 data 가 없다(%s): %s" % (slug, str(first)[:160]))
+    return data
 
 
 def gh_exec(cwd: str, args: list):
