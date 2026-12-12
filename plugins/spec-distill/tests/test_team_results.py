@@ -121,7 +121,8 @@ class Parse(unittest.TestCase):
     def test_problems_name_what_is_wrong(self):
         for text, word in ((result(), None), ("본문뿐\n", "머리"), ("---\ntype: job-result\n", "닫히지"), (result(type="job-blocked"), "type"),
                            (result(stage="deploy"), "stage"), (result(attempt="0"), "attempt"), (result(attempt="02"), "attempt"),
-                           (result(plan="0"), "plan"), (result(role="reviewer"), "role"), (result(head="abc1234"), "head"),
+                           (result(plan="0"), "plan"), (result(role="reviewer"), "role"), (result(role="designer"), "role"), (result(role="writer"), "role"),
+                           (result(head="abc1234"), "head"),
                            (result(bundle_at=None), "bundle_at"), (result(job_at="x" * 40), "job_at"),
                            (result("Task 2: 끝 — a\n"), "Task"), (result("Task 1/2: 진행 — a\n"), "Task"),
                            (result("끝 — " + H + "\n끝 — " + H + "\n"), "끝"), (result("끝 — " + H + "\nRuling: 뒤\n"), "끝"),

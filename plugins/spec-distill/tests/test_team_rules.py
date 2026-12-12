@@ -46,8 +46,8 @@ class Parse(unittest.TestCase):
         self.assertEqual((r.text, r.problems), ("글 가운데 출처: 라는 낱말", ()))
 
     def test_conditions(self):
-        r = self.one("- [폴더] 남의 폴더 고치지 않기 · 조건: 역할=worker|writer, 경로=plugins/**/*.py · 출처: a · 확인: b")
-        self.assertEqual((r.conds, r.problems), ({"역할": ("worker", "writer"), "경로": ("plugins/**/*.py",)}, ()))
+        r = self.one("- [폴더] 남의 폴더 고치지 않기 · 조건: 역할=worker|leader, 경로=plugins/**/*.py · 출처: a · 확인: b")
+        self.assertEqual((r.conds, r.problems), ({"역할": ("worker", "leader"), "경로": ("plugins/**/*.py",)}, ()))
 
     def test_problems(self):
         for line, handbook, want in (
@@ -65,6 +65,7 @@ class Parse(unittest.TestCase):
                 ("- [태그] 글 · 조건: 역할=reviewer · 출처: a · 확인: b", False, TR.BAD_VALUE % ("역할", "reviewer")),
                 ("- [태그] 글 · 조건: 단계=deploy · 출처: a · 확인: b", False, TR.BAD_VALUE % ("단계", "deploy")),
                 ("- [태그] 글 · 조건: 역할=worker|boss · 출처: a · 확인: b", False, TR.BAD_VALUE % ("역할", "boss")),
+                ("- [태그] 글 · 조건: 역할=designer · 출처: a · 확인: b", False, TR.BAD_VALUE % ("역할", "designer")),
         ):
             self.assertEqual(self.one(line, handbook).problems[:1], (want,), line)
         ok = self.one("- [태그] 글 · 출처: a · 확인: b · 반례 확인: 2026-11-20 없었다", True)
@@ -72,8 +73,8 @@ class Parse(unittest.TestCase):
         self.assertEqual(self.one("- [태그] 글 · 출처: a · 확인: b · 반례 확인: c").problems, ())   # 팀 규칙 줄에도 있어도 된다
 
     def test_repeated_key_and_empty_condition_are_not_errors(self):
-        r = self.one("- [태그] 글 · 조건: 역할=worker, 역할=writer · 출처: a · 확인: b")
-        self.assertEqual((r.problems, r.conds), ((), {"역할": ("worker", "writer")}))
+        r = self.one("- [태그] 글 · 조건: 역할=worker, 역할=leader · 출처: a · 확인: b")
+        self.assertEqual((r.problems, r.conds), ((), {"역할": ("worker", "leader")}))
         r = self.one("- [태그] 글 · 조건:  · 출처: a · 확인: b")
         self.assertEqual((r.problems, r.conds), ((), {}))
         r = self.one("- [태그] 글 · 조건: 역할=boss, 역할=worker · 출처: a · 확인: b")

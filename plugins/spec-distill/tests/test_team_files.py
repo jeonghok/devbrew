@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""team_files.py — 틀 일곱과 과제 파일(INTENT · sources)의 글(R1 AC4 · AC18).
+"""team_files.py — 틀 다섯과 과제 파일(INTENT · sources)의 글(R1 AC4 · AC18).
 
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_team_files.py
 """
@@ -24,7 +24,7 @@ class Templates(unittest.TestCase):   # AC18 — 두 칸뿐, 문서의 성격을
               "- 시작 묶음의 `<커밋>:<경로>` 는 작업 폴더의 파일이 아니라 `git show <커밋>:<경로>` 로 읽는다."]
 
     def test_role_templates_have_two_sections_only(self):
-        self.assertEqual(sorted(p.name for p in F.TEMPLATES.glob("role-*.md")), sorted("role-%s.md" % r for r in L.ROLES))
+        self.assertEqual(sorted(p.name for p in F.TEMPLATES.glob("role-*.md")), ["role-leader.md", "role-worker.md"])
         for role in L.ROLES:
             lines = F.role_template(role).read_text(encoding="utf-8").splitlines()
             self.assertEqual([l for l in lines if l.startswith("#")], ["## 할 일", "## 하지 않을 일"], role)
@@ -47,12 +47,11 @@ class Templates(unittest.TestCase):   # AC18 — 두 칸뿐, 문서의 성격을
         todo = {r: F.role_template(r).read_text(encoding="utf-8").split("## 하지 않을 일")[0] for r in L.ROLES}
         for line in self.DESIGN_STEP:
             self.assertIn(line + "\n", todo["leader"])
-            for other in ("designer", "writer", "worker"):
+            for other in ("worker",):
                 self.assertNotIn(line, todo[other], other)
         self.assertIn(self.PLAN_STEP + "\n", todo["worker"])
-        for other in ("leader", "designer", "writer"):
+        for other in ("leader",):
             self.assertNotIn("계획 걸음", todo[other], other)
-        self.assertNotIn("원자료", F.role_template("designer").read_text(encoding="utf-8"))
 
     WORKER_AC = "- 구현을 끝낼 때 수용 기준마다 `AC<번호>: 구현됨 | 미룸 | 빠짐 — 근거` 줄을 결과 파일에 쓴다."
     WORKER_PROSE = "- 본 테스트 실패 이름과 쓴 미리 받은 답은 결과 파일에 기계가 읽지 않는 글로 적는다."
@@ -82,6 +81,7 @@ class Templates(unittest.TestCase):   # AC18 — 두 칸뿐, 문서의 성격을
         for role in L.ROLES:
             self.assertEqual((REPO / "docs/superpowers/roadmaps" / role / "CLAUDE.md").read_bytes(),
                              F.role_template(role).read_bytes(), role)
+        self.assertEqual(sorted(p.parent.name for p in (REPO / "docs/superpowers/roadmaps").glob("*/CLAUDE.md")), ["leader", "worker"])
 
     def test_worker_lines_are_the_users_words(self):
         text = F.role_template("worker").read_text(encoding="utf-8")
@@ -90,7 +90,7 @@ class Templates(unittest.TestCase):   # AC18 — 두 칸뿐, 문서의 성격을
 
     def test_results_point_instead_of_copying(self):   # AC28
         line = "- 결과 파일에 테스트 출력을 옮겨 싣지 말고 커밋과 경로로 가리킨다.\n"
-        for role in ("worker", "writer"):
+        for role in ("worker",):
             text = F.role_template(role).read_text(encoding="utf-8")
             self.assertIn(line, text.split("## 하지 않을 일")[0], role)
         for role in L.ROLES:   # 어느 틀도 테스트 출력을 실으라고 하지 않는다
@@ -101,7 +101,7 @@ class Templates(unittest.TestCase):   # AC18 — 두 칸뿐, 문서의 성격을
     def test_leader_template_has_the_rules_check_line_only(self):   # U10 가 — 리더 틀의 할 일 끝 한 줄
         line = "- 규칙을 고친 뒤 규칙 검사(team_rules.py check)를 돌린다."
         self.assertEqual(F.role_template("leader").read_text(encoding="utf-8").split("## 하지 않을 일")[0].splitlines()[-2], line)
-        for role in ("designer", "writer", "worker"):
+        for role in ("worker",):
             self.assertNotIn(line, F.role_template(role).read_text(encoding="utf-8"), role)
 
     def test_no_file_named_like_auto_loaded_memory(self):
