@@ -260,6 +260,7 @@ class LookoutGithub(unittest.TestCase):
             "레포 자리": [dict(self.not_found("n0", 999), path=["repository"])],
             "NOT_FOUND 와 다른 오류가 섞임": [self.not_found("n0", 999), {"type": "RATE_LIMITED", "message": "x"}],
             "path 없음": [{"type": "NOT_FOUND", "message": "x"}],
+            "errors 빈 목록": [],
         }
         for name, errors in cases.items():
             with self.subTest(name):
