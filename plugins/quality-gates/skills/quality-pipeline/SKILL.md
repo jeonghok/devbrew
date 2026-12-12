@@ -704,7 +704,8 @@ Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다
    칸 사본 넷은 세션 폴더에 쓰고(끝 줄 `qg-slot-end: <값>` — 칸마다 새 값), 원본은 그대로 둔다 — 범위의 경로 목록은
    `$RD/review-i1.names`(Step 1 스코프의 바뀐 경로 전부), 익명 목록 · diff 사본 · 의도 원본은 `$RV` 의 것이다.
    익명화 전 목록(`$RV/findings.yaml`)과 대응표(`$RV/recritic-map.json`)는 `$RV` 에만 둔다 — 재비판자가 읽기
-   도구로 닿으면 누가 낸 지적인지 모른다는 전제가 깨진다. 재비판은 한 번 부르므로 시도 번호는 늘 `t1` 이다.
+   도구로 닿으면 누가 낸 지적인지 모른다는 전제가 깨진다. 재비판을 다시 부를 때도 이 펜스를 다시 돌린다 — 칸 사본 넷이 같은 이름(`t1`)에
+   새 끝 값으로 덮여, 앞 응답의 값은 더 맞지 않는다.
 3. Dispatch with the six slots filled verbatim — 리뷰받는 쪽에서 온 글은 칸 사본의 경로로만 간다:
    `<project_dir>` = Step 3 의 `PROJECT_DIR` · `<scope_file>` = `$RD/review-i1-slot-recritic-b1-t1-scope.txt` ·
    `<findings_file>` = `$RD/review-i1-slot-recritic-b1-t1-findings.txt` · `<diff_file>` =
@@ -741,6 +742,23 @@ Agent({
    합성 펜스(Step 3.9 · Step 4)가 `--recritic-slot` 으로 칸 사본 넷을 넘긴다 — 합성기가 응답을 그 끝 값과 견주고,
    하나라도 없거나 틀리면 재비판자를 죽은 것으로 센다. 그때 합성기의 지금 실패 공시에 사유가 괄호로 붙는다 —
    `재비판 결과를 쓸 수 없다 (끝 값 없음)` · `(읽지 못함)`, 판정 degrade 의 `입력 실패(주): code-recritic — 끝 값 없음`.
+5. 응답을 칸 사본과 견준다:
+
+   ```bash
+   QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+   TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
+   RD="${TOP}/.claude/quality-gates/<session-id>"
+   RV="<Step 3 의 RV 절대 경로>"
+   S="$RD/review-i1-slot-recritic-b1-t1"
+   python3 "$QG/scripts/qg_nonce.py" check --response "$RV/recritic.txt" \
+     --slot "${S}-scope.txt" "${S}-findings.txt" "${S}-diff.txt" "${S}-intent.txt"
+   ```
+
+   마지막 줄이 `ok` 면 다시 부르지 않는다. `fail: 끝 값 없음` · `fail: 읽지 못함` · `fail: 응답 없음`(첫 호출이 실패해
+   파일이 없다)이면 재비판을 한 번 다시 부른다 — step 2 의 펜스를 다시 돌리고, step 3 의 dispatch 를 같은 칸으로 다시 하고,
+   그 응답으로 `$RV/recritic.txt` 를 덮는다. 두 번째 호출이 실패했거나 빈 응답이면 `rm -f "$RV/recritic.txt"` 로 첫 응답을
+   지운다 — 남으면 합성기가 두 번째 호출의 실패를 「끝 값 없음」 으로 잘못 알린다. 두 번째 응답은 대조하지 않는다 — 합성기가
+   견준다. 다시 부르는 것은 한 번뿐이다.
 
 ### Step 3.9 — 리뷰 축 합성 (차등 테스트 전)
 

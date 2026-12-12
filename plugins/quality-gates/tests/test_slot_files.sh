@@ -28,6 +28,8 @@
 #   check_fence_end_line    — 응답 사본 · 대조 펜스를 돌린다 — 값 없음 · 읽지 못함 · 인용한 읽지 못함 줄(AC4).
 #   check_reviewer_fence    — 리뷰어 대조 펜스가 check-reviewer 를 한 번 부르고 한 묶음 실패를 리뷰어 실패로 낸다.
 #   recritic_dispatch_paths — 재비판 dispatch 가 경로 칸 넷을 싣고 글 칸(scope · findings · diff · intent)을 싣지 않는다.
+#   recritic_retry          — Step 3.5 대조 펜스가 응답 없음 · 맞음 · 지어낸 값을 가르고, 칸 사본 펜스를 다시 돌리면
+#                             끝 값 넷이 모두 바뀌어 앞 응답이 통과하지 않는다 · 다시 부르기 · 지우기 문장이 있다.
 #   synth_fences_pass_slots — Step 3.9 · Step 4 합성 펜스가 둘 다 `--recritic-slot` 넷(재비판 칸 사본)을 넘긴다.
 #   pre_anon_not_in_session — 익명화 전 목록 · 대응표 · 응답 사본은 `$RV` 에만 — 본문에 `$RD/findings.yaml` ·
 #                             `$RD/recritic-map` · `$RD/resp-` 가 없다(AC2).
@@ -505,6 +507,33 @@ for s in scope findings diff intent; do
   assert_not_contains "$REC_F" "<${s}>\${${U}}" "재비판 dispatch: ${s} 글 칸이 없다"
 done
 assert_contains "$REC_F" '<profile>${PROFILE}</profile>' "재비판 dispatch: 프로필은 그대로 글(qg 가 쓴 글)"
+
+note "── recritic_retry"
+# Step 3.5 의 칸 사본 펜스와 재비판 대조 펜스를 돌린다 — 다시 부르기는 칸 사본 펜스를 다시 돌려 끝 값을 새로 쓰는 데 기댄다.
+printf 'src/a.py\nsrc/c.py\n' > "$RDIR/review-i1.names"
+printf -- '- agent: security-reviewer\n  file: src/a.py\n  line: 1\n  severity: SUGGESTION\n  summary: "s"\n  proposed_fix: "f"\n' > "$RVD/findings.yaml"
+prep() { fence_run 'synthesize_findings.py" prepare' prep --sub "$P_RV" "$RVD"; }
+rcheck() { fence_run '--response "$RV/recritic.txt"' rcheck --sub "$P_RV" "$RVD"; }
+RS="$RDIR/review-i1-slot-recritic-b1-t1"
+prep >/dev/null
+v1="$(tail -q -n 1 "$RS"-scope.txt "$RS"-findings.txt "$RS"-diff.txt "$RS"-intent.txt)"
+assert_eq "$(printf '%s\n' "$v1" | grep -c '^qg-slot-end: [0-9a-f]\{16\}$')" "4" "칸 사본 펜스가 재비판 칸 사본 넷을 끝 값과 함께 쓴다"
+rm -f "$RVD/recritic.txt"
+assert_eq "$(rcheck | tail -1)" "fail: 응답 없음" "응답 파일이 없으면 응답 없음(첫 호출 실패 → 다시 부르기로)"
+printf '%s\n\n```qg-recritic\nverdicts: []\n```\n' "$v1" > "$RVD/recritic.txt"
+assert_eq "$(rcheck | tail -1)" "ok" "끝 값 넷을 적은 응답은 ok"
+printf 'qg-slot-end: 0123456789abcdef\n' > "$RVD/recritic.txt"
+assert_eq "$(rcheck | tail -1)" "fail: 끝 값 없음" "지어낸 값은 끝 값 없음"
+printf '%s\n' "$v1" > "$RVD/recritic.txt"
+prep >/dev/null
+v2="$(tail -q -n 1 "$RS"-scope.txt "$RS"-findings.txt "$RS"-diff.txt "$RS"-intent.txt)"
+assert_eq "$(printf '%s\n%s\n' "$v1" "$v2" | sort | uniq -d | wc -l | tr -d ' ')" "0" "칸 사본 펜스를 다시 돌리면 끝 값 넷이 모두 바뀐다"
+assert_eq "$(rcheck | tail -1)" "fail: 끝 값 없음" "다시 돌린 뒤에는 첫 응답이 통과하지 않는다"
+S35R="$(awk '/^### Step 3\.5 /{f=1;next} f&&/^### /{exit} f' "$SKILLF")"
+assert_contains "$S35R" "한 번 다시 부른다" "Step 3.5 — 재비판도 한 번 다시 부른다"
+assert_contains "$S35R" 'rm -f "$RV/recritic.txt"' "Step 3.5 — 두 번째 호출이 실패면 응답 파일을 지운다"
+assert_not_contains "$S35R" "재비판은 한 번 부르므로" "Step 3.5 — 옛 「늘 한 번」 문장이 없다"
+rm -f "$RVD/recritic.txt" "$RVD/findings.yaml"
 
 note "── synth_fences_pass_slots"
 for m in 'synth-review.out"' '--pre-merge-out "$RD/findings-pre-merge.yaml"'; do
