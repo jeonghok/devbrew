@@ -1,5 +1,15 @@
 # Changelog
 
+## [12.18.0] — 2026-12-12
+
+호출 이름(slash 명령 · skill 이름)은 그대로다. 기존 명령의 종료 코드의 뜻도 그대로다.
+
+### Added
+- **Lookout 수집기** — `scripts/lookout_collect.py status [--no-github] <폴더>…` 는 폴더마다 레포의 현황(브랜치 · 워크트리 · 로드맵 에픽의 단계 · PR · 세션)을 JSON 으로 낸다. 읽기만 하고 fetch 하지 않는다. `--no-github` 는 GitHub 조회를 건너뛴다. 읽지 못한 부분은 `problems` 에 사유를 싣고 종료 코드는 0 이다(인자가 틀렸을 때만 2). `scripts/lookout_collect.py doc …` 는 문서 본문을 읽어 낸다.
+- `scripts/control_plane.py show --json` — 끝난 로드맵까지 모든 로드맵의 보고서(atlas)를 JSON 으로 낸다(캐시를 읽지도 쓰지도 않는다). 수집기는 단계를 다시 계산하지 않고 이 낱말을 그대로 싣는다.
+- **세션 기록의 새로 기대는 칸** — 수집기가 세션 기록에서 모델 · effort · 컨텍스트 토큰 · 비용 · 마지막 답의 첫 줄 · 열린 질문 창의 선택지를 읽는다(`message.id` · `message.model` · `usage` · `usage.cache_creation` · `usage.speed` · `params.output_config.effort` · `tool_use` · `tool_result` 와 서브에이전트 기록 `subagents/*.jsonl`). 옮기는 글은 마지막 답의 첫 줄과 열려 있는 질문 창의 선택지 이름 · 설명뿐이다. 칸 목록과 확인한 판(Claude Code 2.1.346)은 `dependencies.md` 「세션 기록」 에 있다.
+- 세션 목록은 `claude agents --json`(`pid` · `sessionId` · `cwd` · `kind`)에서 읽는다. 이 명령이 없거나 실패하면 세션 칸을 비우고 사유를 싣는다.
+
 ## [12.17.0] — 2026-12-12
 
 호출 이름(slash 명령 · skill 이름)은 그대로다. 종료 코드의 뜻도 그대로다.

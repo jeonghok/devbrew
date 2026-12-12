@@ -22,13 +22,15 @@ plugin: spec-distill
 
 ## 세션 기록
 
-team 형식 로드맵의 사람 줄(`references/team-files.md` §2)은 Claude Code 가 쓰는 세션 기록 파일에 기댄다. 읽기만 하고 대화 내용은 옮기지 않는다 — 칸 이름과 고정 낱말뿐이다. 이 절의 칸은 표의 판 칸과 달리 `check_deps.py` 가 재지 않는다.
+team 형식 로드맵의 사람 줄(`references/team-files.md` §2)은 Claude Code 가 쓰는 세션 기록 파일에 기댄다. 읽기만 하고, 마지막 답의 첫 줄과 열려 있는 질문 창의 선택지 말고는 대화 내용을 옮기지 않는다 — 나머지는 칸 이름과 고정 낱말뿐이다. 이 절의 칸은 표의 판 칸과 달리 `check_deps.py` 가 재지 않는다.
 
 - 기대는 칸 — 항목의 종류 · 주 대화 여부(`isSidechain`) · 질문 창 도구(`AskUserQuestion`)의 호출과 그 결과를 잇는 칸(`sourceToolAssistantUUID`) · 결과의 `toolUseResult`(질문 글 · 고른 답) · 답 항목의 `permissionDecision`(`decision` · `source`) · 세션을 띄운 방식 `entrypoint` · 줄에 적을 날짜를 정하는 `timestamp`.
 - 확인한 판 — Claude Code 2.1.296 – 2.1.327.
 - 사람 답의 조건 셋 — `decision` 이 `accept` · `source` 가 `user_temporary` · `entrypoint` 가 `cli`. 사람이 아니라고 잰 값 둘 — `source` 가 `hook`(훅이 채운 답) · `entrypoint` 가 `sdk-cli`(프로그램이 권한 질문에 대신 답한 세션). 두 목록 어디에도 없는 값이나 없는 칸은 「확인 못 함」 이다.
 - 이 칸들은 Claude Code 의 문서에 없고 판에 따라 바뀔 수 있다. 바뀌면 판정이 「확인 못 함」 이 되고 지나가는 자리에서 멈춘다 — 여는 길은 레포 설정 `human_gate: 끔` 이다.
 - 재지 못한 것 — ① 대화형 세션에서 훅이 답을 채우면 `source: hook` 으로 남는지(프로그램이 대신 답하는 세션에서만 봤다) ② 터미널이 아닌 화면의 `entrypoint` 값(허용 목록에 없어 「확인 못 함」 으로 닫힌다) ③ 다른 세션이나 프로그램이 리더의 터미널에 글쇠를 넣어 고른 답(기록에서 사람 답과 갈리지 않는다).
+- Lookout 수집기(`scripts/lookout_sessions.py`)가 기대는 칸 — 항목의 `type`(`assistant` · `api-request`) · `isSidechain` · `timestamp` · 응답의 `message`(`id` · `model` · `content` 의 `text` 블록 · `usage` 의 `input_tokens` · `output_tokens` · `cache_read_input_tokens` · `cache_creation_input_tokens` · `cache_creation`(`ephemeral_5m_input_tokens` · `ephemeral_1h_input_tokens`) · `speed`) · `api-request` 항목의 `params.output_config.effort` · 질문 창 호출(`tool_use` 의 `name` · `id` · `input.questions` 의 `multiSelect` · `options` 의 `label` · `description`)과 결과(`tool_result` 의 `tool_use_id`). 서브에이전트의 기록은 `<기록 폴더>/<세션 번호>/subagents/*.jsonl` 에서 비용을 셀 때만 읽는다. 확인한 판 — Claude Code 2.1.346. 옮기는 글은 마지막 답의 첫 줄(길이를 자른다)과 지금 열려 있는 질문 창의 선택지 이름 · 설명뿐이다.
+- Claude Code 의 세션 목록 명령 `claude agents --json` 에서 읽는 칸 — `pid` · `sessionId` · `cwd` · `kind`. 확인한 판 — Claude Code 2.1.346. 이 명령이 없거나 실패하면 수집기는 세션 목록을 비우고 사유를 싣는다.
 
 ## 권장 도구
 
