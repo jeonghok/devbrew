@@ -101,7 +101,7 @@ assert_not_contains "$cf" '/compact' "AC1: 호출 모양 절에 /compact 가 없
 assert_not_contains "$cf" '바로 진행' "AC1: 호출 모양 절에 「바로 진행」 행이 없다 (양성 짝: 위 이어서 단언)"
 assert_contains "$cf" '기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면' "AC8(양성): 기타 칸 「/new 후」 갈래가 남는다"
 assert_contains "$cf" '맥락 압축을 뜻하는 말을 적으면 불분명한 말로 보고 다시 묻는다.' "Review Focus 1: 의도 맞추기 기타 칸도 맥락 압축을 뜻하는 말은 다시 묻는다"
-assert_contains "$cf" '`/spec-distill:context-build @<seed 경로>`' "AC1(양성): 다음 세션 줄이 남는다"
+assert_contains "$cf" '`/spec-distill:context-build @<seed 경로>`' "AC1(양성): 다음 단계 줄이 남는다"
 assert_contains "$cf" '`<seed 경로>` 는 `$SEED` 의 실제 값' "AC2: 자리표를 실제 값으로 치환하라는 지시"
 assert_contains "$cf" '`/new` 뒤 같은 줄에' "AC2: /new 뒤 같은 줄에 붙이지 말라는 안내"
 assert_contains "$cf" '세션 이름' "AC2: 같은 줄 텍스트가 세션 이름이 된다는 사실"
@@ -179,10 +179,10 @@ for n in '「이어서 <다음 단계>」 · 「수정 필요」 · '; do
 done
 assert_not_contains "$OPTS" '/new' "AC4: 「이어서」 선택지가 /new 를 못박지 않는다"
 assert_not_contains "$STEPB_F" '맨 `/compact`' "AC1(next-session): Step B 에 맨 /compact 노출이 없다 (양성 짝: 아래 기타 칸 「/new 후」)"
-assert_contains "$CONT" '기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면 고유 단계를 마친 뒤 `/new` 와 다음 세션 줄 두 줄' "AC1(next-session): 기타 칸 「/new 후」 = /new + 다음 세션 줄"
-NSC="$(block '^## 다음 세션 명령' '^## ' "$CANON" | flat)"
+assert_contains "$CONT" '기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면 고유 단계를 마친 뒤 `/new` 와 다음 단계 줄 두 줄' "AC1(next-session): 기타 칸 「/new 후」 = /new + 다음 단계 줄"
+NSC="$(block '^## 다음 단계 명령' '^## ' "$CANON" | flat)"
 assert_contains "$NSC" '첫 줄은 `/new` 하나다.' "AC1(next-session): 규칙 1 — 첫 줄은 /new 하나"
-assert_not_contains "$NSC" '/compact' "AC1(next-session): 다음 세션 명령 절에 /compact 가 없다 (양성 짝: 위 단언)"
+assert_not_contains "$NSC" '/compact' "AC1(next-session): 다음 단계 명령 절에 /compact 가 없다 (양성 짝: 위 단언)"
 assert_not_contains "$stepb" '바로 진행' "AC1(next-session): Step B 에 「바로 진행」이 없다 (양성 짝: 위 선택지 셋)"
 # 기타 칸 — 정본 Step B 에 「여기서 계속」 을 따로 다루는 문단이 없다 — 「이어서」 로 읽는다.
 for n in '**기타 칸 — 「여기서 계속」.**' '압축 없이 이 세션에서 다음 세션 줄의 지시를 그대로 따른다' '①/② 고유 단계' \
@@ -208,11 +208,11 @@ done
 for n in '**이어 가는 게이트 — 선택지 셋.**' '부르지 않고 사유 한 줄'; do
   assert_contains "$STEPB_F" "$n" "이어 가는 게이트: 정본 Step B — $n"
 done
-assert_contains "$NSC" '지휘 세션이 리뷰를 돌린 로드맵 에픽은 이 두 줄을 노출하지 않는다' "지휘자 수리 1: 다음 세션 명령 — 지휘자 아래는 두 줄을 노출하지 않는다"
+assert_contains "$NSC" '지휘 세션이 리뷰를 돌린 로드맵 에픽은 이 두 줄을 노출하지 않는다' "지휘자 수리 1: 다음 단계 명령 — 지휘자 아래는 두 줄을 노출하지 않는다"
 assert_not_contains "$NSC" '노출 뒤에는 같은 정지 요건대로 턴을 끝낸다' "지휘자 수리 1: 옛 「지휘자 아래 ①/② 는 정리 뒤 턴 종료」 문장이 없다(양성 짝: 위 단언)"
 fill="$(awk '/^\*\*각 skill 이 채우는 것\*\*/{f=1} f && /^$/{exit} f' "$CANON" | flat)"
 [ -n "$fill" ] && ok "AC1(next-session)(양성): 「각 skill 이 채우는 것」 문단을 읽었다" || no "AC1(next-session)(양성): 「각 skill 이 채우는 것」 문단이 없다 — 아래 단언이 공허하다"
-assert_contains "$fill" '**읽힐 경로 목록과 다음 세션 줄**(`## 다음 세션 명령`)' "AC1(next-session): 각 skill 이 채우는 것 = 경로 목록과 다음 세션 줄"
+assert_contains "$fill" '**읽힐 경로 목록과 다음 단계 줄**(`## 다음 단계 명령`)' "AC1(next-session): 각 skill 이 채우는 것 = 경로 목록과 다음 단계 줄"
 assert_not_contains "$fill" '바로 진행' "AC1(next-session): 채우는 것에 「바로 진행」이 없다"
 stepa="$(block '^## Step A' '^## ' "$CANON" | flat)"
 assert_contains "$stepa" '핸드오프 명령도 노출하지 않는다' "AC4: Step A — 핸드오프 명령도 노출하지 않는다"
@@ -236,7 +236,7 @@ assert_not_contains "$g2" '명시적 예외' "AC1(next-session): 가드 2 의 �
 assert_not_contains "$g2" '여기서 계속' "AC35: 기타 칸 규칙은 가드 2 블록이 아니라 Step B 에 있다(양성 짝: Step B 단언)"
 ver="$(block '^## 검증' '^## ' "$CANON" | flat)"
 assert_contains "$ver" '명령을 노출하는 자리(기타 칸 「`/new` 후」)의 서술 *블록 안에서*' "§2: 검증 절 리뷰 레이어 = 명령 노출 자리(기타 칸 「/new 후」)"
-assert_contains "$ver" '「다음 세션 줄 — ①/② 공통」 블록' "AC1(next-session): 앵커 절 — 세 skill 의 표지 블록"
+assert_contains "$ver" '「다음 단계 줄」 블록' "AC1(next-session): 앵커 절 — 세 skill 의 표지 블록"
 assert_contains "$ver" '기타 칸 「`/new` 후」 문장' "앵커 절 — 기타 칸 「/new 후」 문장"
 for n in '「호출 모양」 절 옵션 표 ①·② 행' '「①/② 의 정지 요건」 불릿' 'Step B 표의 ① 행' '명령을 노출하는 각 옵션의 서술'; do
   assert_not_contains "$ver" "$n" "앵커 절 — 지운 압축 꼴 앵커가 없다: $n (양성 짝: 위 표지 블록 · 기타 칸 단언)"
