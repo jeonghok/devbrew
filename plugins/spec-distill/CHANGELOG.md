@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.18.2] — 2026-12-12
+
+호출 이름(slash 명령 · skill 이름)은 그대로다.
+
+### Fixed
+- 지휘 끝 걸음(걸음 7)이 기계 상태를 정리할 때 `## 에픽 PR` 과 함께 PR 캐시(`## PR`)도 남긴다. 캐시를 비우면 에픽 PR 번호를 적은 브랜치가 머지 근거를 잃어, 다 머지된 에픽이 상태 보기에서 「설계 중」 으로 보였다(#412). 이미 정리한 로드맵은 `ledger claim --roadmap <로드맵> --session <세션>` 으로 표지를 잡고 `ledger pr-refresh --roadmap <로드맵> --session <세션> --reset` 으로 캐시를 다시 채운 뒤 `ledger release --roadmap <로드맵> --session <세션>` 으로 표지를 푼다.
+
 ## [12.18.1] — 2026-12-12
 
 호출 이름(slash 명령 · skill 이름)은 그대로다. 게이트 동작도 그대로다.
