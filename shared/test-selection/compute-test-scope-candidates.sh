@@ -6,7 +6,8 @@
 #   compute-test-scope-candidates.sh --emit-guards            `# guards:` 선언이 변경에 걸린 테스트만
 #   compute-test-scope-candidates.sh --total [--tree <tree>]  테스트 파일 수 (계획 줄의 분모)
 #
-# 끝 쪽 = 토픽 트리, 또는 작업 트리(스테이지 안 한 삭제는 뺀다). 끝 쪽에 없는 파일은 어느 갈래로도 후보가 아니다.
+# 끝 쪽 = 토픽 트리, 또는 작업 트리(디스크에 있는 파일 — 스테이지 안 한 삭제 · 부분 체크아웃으로 빠진 파일은 없다).
+# 끝 쪽에 없는 파일은 어느 갈래로도 후보가 아니다. 작업 트리에서 위 폴더에 들어가지 못해 있는지 확인하지 못한 후보는 exit 4 다.
 # 후보 = 끝 쪽에 있는 바뀐 테스트 파일 ∪ 바뀐 소스와 이름이 맞는 테스트(test_<b>.py · <b>_test.py · <b>.test|spec.[jt]sx?)
 #        ∪ 머리 30줄의 `# guards: <글롭>...` 이 바뀐 파일에 걸리는 tests/ 아래 .sh
 #        ∪ 바뀐 지원 파일(tests · test 폴더 아래 이름이 테스트 꼴이 아닌 파일)의 길 위 폴더에 바로 든 테스트 꼴 파일.
@@ -64,15 +65,9 @@ if [ "$mode" = worktree ]; then
     || die4 "기준선 미확정(degraded='${degraded:-?}' 사유='${why:-?}' merge_base='${mb:-?}') — 범위를 확정하지 못했다"
   changed=$("${GIT[@]}" diff --name-only "$mb") || die4 "git diff 실패 ($mb..작업트리)"
   untracked=$("${GIT[@]}" ls-files --others --exclude-standard) || die4 "ls-files --others 실패"
+  # ls-files 는 디스크에 없는 파일(스테이지 안 한 삭제 · skip-worktree)도 싣는다 — 끝 쪽에 있는지는 마지막에
+  # 후보마다 디스크에서 본다(on_disk). git 의 삭제 목록은 읽지 못한 파일도 지운 것으로 싣기 때문에 쓰지 않는다.
   tracked=$("${GIT[@]}" ls-files) || die4 "ls-files 실패"
-  # ls-files 는 스테이지 안 한 삭제를 여전히 싣는다 — 작업 트리에 없는 파일은 끝 쪽이 아니다.
-  # 권한 오류(EACCES)로 lstat 이 실패한 파일도 싣고 stderr 에 한 줄을 남긴다(ENOENT 면 남기지 않는다) — 그 줄이 있으면
-  # 있는지 확인하지 못한 것이지 지운 것이 아니다(R17).
-  lerr=$(mktemp "${TMPDIR:-/tmp}/qg-lsdel.XXXXXX") || die4 "임시 파일을 만들지 못했다"
-  deleted=$("${GIT[@]}" ls-files --deleted 2>"$lerr") || { rm -f "$lerr"; die4 "ls-files --deleted 실패"; }
-  lsdel_err=$(cat "$lerr"); rm -f "$lerr"
-  [ -z "$lsdel_err" ] || die4 "작업 트리에 있는지 확인하지 못한 파일이 있다 — ${lsdel_err}"
-  tracked=$(printf '%s\n' "$tracked" | awk 'NR == FNR { gone[$0] = 1; next } !($0 in gone)' <(printf '%s\n' "$deleted") -)
   changed=$(printf '%s\n%s\n' "$changed" "$untracked")
   universe=$(printf '%s\n%s\n' "$tracked" "$untracked")
   read_head() { head -30 -- "$1" 2>/dev/null; }
@@ -97,8 +92,10 @@ if [ -n "$wanted" ]; then
     <(printf '%s\n' "$wanted") -)
 fi
 # 바뀐 테스트 가운데 끝 쪽에 있는 것만 — 지운 테스트는 돌릴 것이 없다(이슈 #460).
-changed_tests=$(printf '%s\n' "$changed" | awk 'NR == FNR { have[$0] = 1; next } $0 in have' <(printf '%s\n' "$universe") - \
-  | grep -E "$TESTRE" || true)
+present_changed=$(printf '%s\n' "$changed" | awk 'NR == FNR { have[$0] = 1; next } $0 in have' <(printf '%s\n' "$universe") -) \
+  || die4 "바뀐 파일을 끝 쪽 파일 목록으로 거르지 못했다"
+changed_tests=$(printf '%s\n' "$present_changed" | { grep -E "$TESTRE" || [ "$?" -eq 1 ]; }) \
+  || die4 "바뀐 테스트 파일을 고르지 못했다"
 
 # 지원 파일 — 경로에 tests · test 폴더가 있고 이름이 테스트 꼴이 아닌 바뀐 파일. 그 파일이 든 폴더부터 가장 가까운
 # tests · test 폴더까지(둘 다 포함) 길 위 폴더들에 바로 든 테스트 꼴 파일을 더한다 — 하위 폴더로 내려가지 않는다.
@@ -140,8 +137,34 @@ while IFS= read -r tf; do
 done < <(printf '%s\n' "$universe" | grep -E '\.sh$' | grep -E '(^|/)tests?/' || true)
 
 if [ "$emit_guards" -eq 1 ]; then
-  printf '%s' "$guarded" | sed '/^[[:space:]]*$/d' | sort -u
-  exit 0
+  out=$(printf '%s' "$guarded" | sed '/^[[:space:]]*$/d' | sort -u)
+else
+  out=$(printf '%s\n%s\n%s\n%s\n' "$mapped" "$changed_tests" "$expanded" "$guarded" | sed '/^[[:space:]]*$/d' | sort -u)
 fi
-printf '%s\n%s\n%s\n%s\n' "$mapped" "$changed_tests" "$expanded" "$guarded" | sed '/^[[:space:]]*$/d' | sort -u
+
+# on_disk <경로> — 작업 트리에 있는가. 0 있다 · 1 없다 · 2 확인하지 못했다(위 폴더에 들어가지 못한다).
+# 위 폴더를 루트부터 한 단계씩 본다: 들어갈 수 있는 폴더 안에 없으면 없는 것이고, 폴더 자리에 파일이 있어도 없는 것이다.
+on_disk() {
+  { [ -e "$1" ] || [ -L "$1" ]; } && return 0
+  local d=. rest=$1
+  while :; do
+    case "$rest" in */*) d="$d/${rest%%/*}"; rest=${rest#*/} ;; *) return 1 ;; esac
+    { [ -e "$d" ] || [ -L "$d" ]; } || return 1
+    [ -d "$d" ] || return 1
+    [ -x "$d" ] || return 2
+  done
+}
+if [ "$mode" = worktree ] && [ -n "$out" ]; then
+  kept=""
+  while IFS= read -r f; do
+    on_disk "$f"; r=$?
+    case "$r" in
+      0) kept="$kept$f"$'\n' ;;
+      1) ;;
+      *) die4 "작업 트리에 있는지 확인하지 못한 후보가 있다 — 위 폴더에 들어가지 못한다: $f" ;;
+    esac
+  done <<< "$out"
+  out=$(printf '%s' "$kept" | sed '/^$/d')
+fi
+[ -z "$out" ] || printf '%s\n' "$out"
 exit 0

@@ -298,23 +298,75 @@ case_deleted_source_keeps_mapped_test() {
   want "$(cands)" "tests/test_foo.py" "deleted_source: 남은 이름 일치 테스트는 후보다"
   rmrepo
 }
-# 읽지 못한 파일은 지운 파일이 아니다 — ls-files --deleted 는 권한 오류(EACCES)도 지운 것으로 싣는다.
+# 읽지 못한 파일은 지운 파일이 아니다 — 위 폴더에 들어가지 못하면 있는지 확인하지 못한 것이다.
 # 있는지 확인하지 못했으면 「후보 없음」이 아니라 exit 4 다(R17).
 case_unreadable_test_dir_is_exit_4() {
   mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  trap 'chmod 755 "$R/tests" 2>/dev/null' EXIT
   chmod 000 "$R/tests"
+  if [ -x "$R/tests" ]; then   # root 처럼 권한이 막히지 않는 환경 — 이 케이스가 가정하는 상태를 만들 수 없다
+    chmod 755 "$R/tests"; trap - EXIT
+    note "  (건너뜀: chmod 000 으로도 tests 폴더에 들어갈 수 있다 — 권한 검사가 막히지 않는 환경)"
+    rmrepo; return 0
+  fi
   local out rc err; out=$(cands); rc=$?
   err=$( (cd "$R" && bash "$SUT") 2>&1 >/dev/null )
-  chmod 755 "$R/tests"
+  chmod 755 "$R/tests"; trap - EXIT
   assert_eq "$rc" "4" "unreadable: 있는지 확인하지 못하면 exit 4"
   assert_eq "$out" "" "unreadable: stdout 은 비어 있다"
+  assert_contains "$err" "compute-test-scope-candidates: " "unreadable: 스크립트가 자기 이름으로 사유를 낸다"
   assert_contains "$err" "tests/test_foo.py" "unreadable: 확인하지 못한 경로를 stderr 에 싣는다"
   out=$(cands); rc=$?
   assert_eq "$rc" "0" "unreadable: 권한을 되돌리면 exit 0(짝)"
   want "$out" "tests/test_foo.py" "unreadable: 권한을 되돌리면 이름 일치 테스트가 후보다(짝)"
   rmrepo
 }
-
+# 후보와 무관한 폴더를 읽지 못해도 범위는 확정된다.
+private_layout() { mkdir -p private; echo n > private/notes.md; }
+case_unreadable_unrelated_dir_is_not_exit_4() {
+  mkrepo private_layout; ( cd "$R" && echo 'x=2' > src/foo.py )
+  trap 'chmod 755 "$R/private" 2>/dev/null' EXIT
+  chmod 000 "$R/private"
+  local out rc; out=$(cands); rc=$?
+  chmod 755 "$R/private"; trap - EXIT
+  assert_eq "$rc" "0" "unrelated_unreadable: 후보와 무관한 폴더를 읽지 못해도 exit 0"
+  want "$out" "tests/test_foo.py" "unrelated_unreadable: 이름 일치 테스트는 후보다"
+  rmrepo
+}
+# git 의 진단 출력(GIT_TRACE)은 범위를 바꾸지 않는다.
+case_git_trace_is_not_exit_4() {
+  mkrepo; ( cd "$R" && rm tests/test_foo.py && echo y > web/bar.test.ts )
+  local out rc; out=$( cd "$R" && GIT_TRACE=1 bash "$SUT" 2>/dev/null ); rc=$?
+  assert_eq "$rc" "0" "git_trace: GIT_TRACE=1 이어도 exit 0"
+  want "$out" "web/bar.test.ts" "git_trace: 남은 바뀐 테스트는 후보다"
+  lack "$out" "tests/test_foo.py" "git_trace: 지운 테스트는 후보가 아니다"
+  rmrepo
+}
+# 부분 체크아웃(skip-worktree)으로 디스크에 없는 테스트는 후보가 아니다.
+case_sparse_absent_test_not_candidate() {
+  mkrepo; ( cd "$R" && git update-index --skip-worktree tests/test_foo.py && rm tests/test_foo.py \
+            && echo 'x=2' > src/foo.py && echo y > web/bar.test.ts )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "sparse: exit 0"
+  lack "$out" "tests/test_foo.py" "sparse: 디스크에 없는 skip-worktree 테스트는 후보가 아니다"
+  want "$out" "web/bar.test.ts" "sparse: 남은 바뀐 테스트는 후보다(짝)"
+  rmrepo
+}
+# 끝 쪽으로 거르는 단계가 실패하면 「후보 없음」이 아니라 exit 4 다(R17).
+case_filter_failure_is_exit_4() {
+  mkrepo; ( cd "$R" && echo y > web/bar.test.ts )
+  local shim out rc real; shim=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); real=$(command -v awk)
+  { printf '#!/bin/sh
+'; printf 'case "$*" in *"have["*) exit 2 ;; esac
+'; printf 'exec %s "$@"
+' "$real"; } > "$shim/awk"
+  chmod +x "$shim/awk"
+  out=$( cd "$R" && PATH="$shim:$PATH" bash "$SUT" 2>/dev/null ); rc=$?
+  rm -rf "$shim"
+  assert_eq "$rc" "4" "filter_failure: 거르는 awk 가 실패하면 exit 4"
+  assert_eq "$out" "" "filter_failure: stdout 은 비어 있다"
+  rmrepo
+}
 for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
          case_topic_mode_reads_the_tree case_total_contains_every_candidate case_emit_guards_only_lists_guards \
@@ -322,6 +374,8 @@ for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupp
          case_deleted_test_not_candidate_worktree case_deleted_test_not_candidate_topic \
          case_unstaged_deleted_mapped_test_not_candidate case_renamed_test_only_new_name \
          case_deleted_test_with_space case_deleted_source_keeps_mapped_test case_unreadable_test_dir_is_exit_4 \
+         case_unreadable_unrelated_dir_is_not_exit_4 case_git_trace_is_not_exit_4 case_sparse_absent_test_not_candidate \
+         case_filter_failure_is_exit_4 \
          case_support_expands_path_dirs case_support_in_fixtures_folder case_support_in_spike_folder \
          case_support_in_fixture_app case_support_partial_component_name \
          case_support_in_tests_root case_shared_tests_fixture case_topic_mode_same; do
