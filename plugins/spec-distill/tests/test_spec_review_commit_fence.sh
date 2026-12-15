@@ -143,6 +143,9 @@ case "$(last "$out")" in "spec-commit: COMMITTED "?*) ok "test_approval_then_com
 assert_eq "$(appr_date "$r" docs/specs/a-design.md)" "$TODAY" "test_approval_then_commit: 커밋된 설계문서의 spec 승인 날짜가 오늘"
 assert_contains "$(g -C "$r" show HEAD:docs/specs/a-design.md)" "- spec 승인 · ${TODAY} · 「승인 — 이어서 지휘자」" "test_approval_then_commit: 고른 선택지 원문이 승인 줄에 든다"
 assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_then_commit: 커밋 뒤 남은 변경이 없다"
+out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"
+assert_contains "$out" "커밋됐는지는 아래 커밋 펜스의 판결로 본다" "test_approval_then_commit: WRITTEN 글은 확인한 것(적었다)만 말하고 커밋은 커밋 펜스 판결에 맡긴다"
+assert_not_contains "$out" "함께 커밋한다" "test_approval_then_commit: 아직 확인하지 않은 커밋을 단정하지 않는다(양성 짝: 위 단언)"
 
 # test_approval_choice_literal — 기타 칸 글의 따옴표 · $ · 역따옴표가 셸로 새지 않고 글자 그대로 든다
 r="$(mkrepo apprlit)"; rmdoc "$r"
@@ -171,6 +174,8 @@ assert_eq "$(last "$out")" "spec-commit: CLEAN" "test_approval_record_fails: 이
 r="$(mkrepo apprteam)"; printf '# intent\n' > "$r/docs/specs/INTENT.md"; rmdoc "$r"
 out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"
 assert_eq "$(last "$out")" "approval-line: SKIPPED team" "test_approval_team_skips: SKIPPED team"
+assert_contains "$out" "설계 파일 옆에 INTENT.md 가 있다" "test_approval_team_skips: 확인한 사실(옆의 INTENT.md)을 말한다"
+assert_not_contains "$out" "team 형식 과제다" "test_approval_team_skips: 확인하지 않은 layout 을 단정하지 않는다(양성 짝: 위 단언)"
 assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_team_skips: INTENT.md · 설계문서가 바뀌지 않는다"
 
 # test_approval_empty_spec_path

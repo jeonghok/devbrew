@@ -347,7 +347,9 @@ if nonempty "spec-review 게이트 절" "$GATE"; then
   POL="$(printf '%s\n' "$GATE" | awk '/^- \*\*polite stop 금지 \(AP2\)\*\*/{f=1;print;next} f&&/^- /{f=0} f' | tr '\n' ' ' | tr -s ' ')"
   [ -n "$POL" ] && ok "spec-review(양성): polite stop 불릿을 읽었다" || no "spec-review: polite stop 불릿이 없다 — 아래 단언이 공허하다"
   assert_contains "$POL" '같은 턴에 `writing-plans`(로드맵 에픽이면 `spec-distill:epic-conductor`)를 부르는 것이다' "AC6: 「승인」 의 완료는 같은 턴에 writing-plans 또는 지휘자를 부르는 것"
-  assert_contains "$POL" '「/new 후」 의 완료는 미커밋 확인 → 커밋 펜스 → 두 줄과 위치 노출 → 턴 종료다' "AC8: 「/new 후」 의 완료는 두 줄과 위치 노출 뒤 턴 종료"
+  assert_contains "$POL" '「/new 후」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 → 두 줄과 위치 노출 → 턴 종료다' "AC8 · #382: 「/new 후」 의 완료는 (로드맵 에픽이면 승인 줄 뒤) 두 줄과 위치 노출 뒤 턴 종료"
+  assert_contains "$POL" '「승인」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 →' "#382: 「승인」 의 완료 순서에 로드맵 에픽의 승인 줄 펜스가 든다"
+  assert_contains "$(cat "$SKILL")" '이 펜스 다음에(로드맵 에픽이면 아래 승인 줄 펜스를 거쳐) 아래 커밋 펜스를 돈다' "#382: 미커밋 확인 안내가 로드맵 에픽의 승인 줄 펜스를 거친다"
   assert_not_contains "$POL" '①/②' "spec-review polite stop 불릿에 지운 ①/② 가 없다 (양성 짝: 위 단언)"
 fi
 assert_file_absent "$SKILL" '/compact 설계문서' "spec-review: 옛 /compact 보존 틀이 없다"

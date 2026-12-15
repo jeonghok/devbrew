@@ -784,7 +784,7 @@ python3 "$SD/scripts/docreview_state.py" log-decision --state-dir "$STATE_DIR" -
   호출하지 않는다(로드맵 에픽이면 지휘자도 — 명령 전 진입은 「/new 후」 를 무력화한다). 진입은 사용자가 두 줄을 실제로 입력한
   **다음 턴**에 사용자 트리거로만 일어나고, 사용자가 redirect 하면 미진입한다(P17).
 - **polite stop 금지 (AP2)** — 기타 칸 「/new 후」 를 골랐는데 narrate 만 하고 `### 미커밋 확인` 과 두 줄 명령 노출을
-  skip 하면 polite stop 이다. 「/new 후」 의 완료는 미커밋 확인 → 커밋 펜스 → 두 줄과 위치 노출 → 턴 종료다. 이어 가는 게이트의 「승인」 의 완료는 미커밋 확인 → 커밋 펜스 → 같은 턴에 `writing-plans`(로드맵 에픽이면 `spec-distill:epic-conductor`)를 부르는 것이다.
+  skip 하면 polite stop 이다. 「/new 후」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 → 두 줄과 위치 노출 → 턴 종료다. 이어 가는 게이트의 「승인」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 → 같은 턴에 `writing-plans`(로드맵 에픽이면 `spec-distill:epic-conductor`)를 부르는 것이다.
   이 skill 을 종료하는 모든 경로는 이 게이트를 거치거나, 게이트를
   거치지 않는 예외 경로(`### 대상 부재` — `## 입력` 의 상태 리졸버·session id 출구는 그 하위 경우다 ·
   `## 진입 검사` 의 끔)면 명시적 advisory 단락을 동반한다 —
@@ -798,7 +798,7 @@ python3 "$SD/scripts/docreview_state.py" log-decision --state-dir "$STATE_DIR" -
 ### 미커밋 확인 — 진행 직전
 
 사용자가 진행을 고르면 다음 단계로 가기 전에 이 펜스를 돌리고, 나온 `[spec-distill]` 줄을 그대로
-보인다. 이어 가는 게이트의 「승인」 이나 기타 칸 「`/new` 후」 면 이 펜스 다음에 아래 커밋 펜스를 돈다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙여
+보인다. 이어 가는 게이트의 「승인」 이나 기타 칸 「`/new` 후」 면 이 펜스 다음에(로드맵 에픽이면 아래 승인 줄 펜스를 거쳐) 아래 커밋 펜스를 돈다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙여
 같은 Bash 호출로 돌린다 — 호출마다 새 셸이라 앞 대입이 오지 않는다.
 
 <!-- uncommitted-check:begin -->
@@ -830,14 +830,14 @@ SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 
 again="지휘자가 이 에픽의 spec 승인을 다시 물을 수 있다"
 case "${spec_path:-}" in "") echo "[spec-distill] 승인 줄을 적지 않았다 — spec_path 가 비었다. ${again}"; echo "approval-line: SKIPPED 입력 없음"; exit 0 ;; esac
 if [ -f "$(dirname -- "${spec_path}")/INTENT.md" ]; then
-  echo "[spec-distill] 승인 줄을 적지 않았다 — team 형식 과제다(사람 줄은 지휘자가 질문 창으로 받는다). ${again}"; echo "approval-line: SKIPPED team"; exit 0
+  echo "[spec-distill] 승인 줄을 적지 않았다 — 설계 파일 옆에 INTENT.md 가 있다(team 형식 과제로 보고, 사람 줄은 지휘자가 질문 창으로 받게 둔다). ${again}"; echo "approval-line: SKIPPED team"; exit 0
 fi
 a_rc=0
 a_out="$(python3 "$SD/scripts/conductor_ledger.py" record --spec "${spec_path}" --approval --date "$(date +%F)" --choice "${approval_choice:-}" 2>&1)" || a_rc=$?
 if [ "$a_rc" -ne 0 ]; then
   echo "[spec-distill] 승인 줄을 적지 못했다(rc ${a_rc}): ${a_out} — ${again}"; echo "approval-line: FAILED rc ${a_rc}"
 else
-  echo "[spec-distill] 승인 줄을 적었다 — 아래 커밋 펜스가 설계문서와 함께 커밋한다"; echo "approval-line: WRITTEN"
+  echo "[spec-distill] 설계문서 「## 지휘 기록」 에 승인 줄을 적었다 — 커밋됐는지는 아래 커밋 펜스의 판결로 본다"; echo "approval-line: WRITTEN"
 fi
 ```
 <!-- roadmap-approval:end -->
