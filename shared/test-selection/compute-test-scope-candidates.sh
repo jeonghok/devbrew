@@ -96,8 +96,9 @@ present_changed=$(printf '%s\n' "$changed" | awk 'NR == FNR { have[$0] = 1; next
   || die4 "바뀐 파일을 끝 쪽 파일 목록으로 거르지 못했다"
 # git 이 따옴표로 감싸 낸 경로(이름에 큰따옴표 · 역슬래시)는 따옴표를 떼고 이름 규칙에 맞춰 본다 — 후보에는 감싼 그대로 남겨
 # 작업 트리 모드의 디스크 확인이 「확인하지 못함」(exit 4)으로 다루게 한다.
-changed_tests=$(printf '%s\n' "$present_changed" | awk -v re="$TESTRE" '
-  { s = $0; if (s ~ /^".*"$/) s = substr(s, 2, length(s) - 2); if (s ~ re) print }') \
+# 정규식은 ENVIRON 으로 넘긴다 — awk -v 는 역슬래시를 풀어 \. 를 아무 글자로 만든다.
+changed_tests=$(printf '%s\n' "$present_changed" | TESTRE="$TESTRE" awk '
+  { s = $0; if (s ~ /^".*"$/) s = substr(s, 2, length(s) - 2); if (s ~ ENVIRON["TESTRE"]) print }') \
   || die4 "바뀐 테스트 파일을 고르지 못했다"
 
 # 지원 파일 — 경로에 tests · test 폴더가 있고 이름이 테스트 꼴이 아닌 바뀐 파일. 그 파일이 든 폴더부터 가장 가까운

@@ -435,6 +435,15 @@ case_sort_failure_is_exit_4() {
   want "$out" "web/bar.test.ts" "sort_failure: shim 없이는 바뀐 테스트가 후보(짝)"
   rmrepo
 }
+attest_layout() { printf 'x\n' > src/attestation.py; }
+case_test_word_inside_a_name_is_not_a_test() {
+  mkrepo attest_layout; ( cd "$R" && echo y >> src/attestation.py && echo y > web/bar.test.ts )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "test_word: exit 0"
+  lack "$out" "src/attestation.py" "test_word: 이름 속에 test 가 든 소스는 테스트가 아니다"
+  want "$out" "web/bar.test.ts" "test_word: 진짜 테스트는 후보(짝)"
+  rmrepo
+}
 for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
          case_topic_mode_reads_the_tree case_total_contains_every_candidate case_emit_guards_only_lists_guards \
@@ -443,7 +452,7 @@ for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupp
          case_unstaged_deleted_mapped_test_not_candidate case_renamed_test_only_new_name \
          case_deleted_test_with_space case_deleted_source_keeps_mapped_test case_unreadable_test_dir_is_exit_4 \
          case_unreadable_unrelated_dir_is_not_exit_4 case_git_trace_is_not_exit_4 case_sparse_absent_test_not_candidate \
-         case_filter_failure_is_exit_4 case_dir_in_place_of_test_not_candidate case_quoted_path_is_exit_4 case_quoted_top_level_is_exit_4 case_sort_failure_is_exit_4 \
+         case_filter_failure_is_exit_4 case_dir_in_place_of_test_not_candidate case_quoted_path_is_exit_4 case_quoted_top_level_is_exit_4 case_sort_failure_is_exit_4 case_test_word_inside_a_name_is_not_a_test \
          case_support_expands_path_dirs case_support_in_fixtures_folder case_support_in_spike_folder \
          case_support_in_fixture_app case_support_partial_component_name \
          case_support_in_tests_root case_shared_tests_fixture case_topic_mode_same; do
