@@ -119,6 +119,7 @@ advisory · 복귀 지시)을 **그대로** 한 단락으로 보이고 게이트
 - `bundle_arg` — `--bundle` 값(없으면 빈 값)
 - `repo_root` — 진입 단계 감시줄의 `root=` 값
 - `bundle_path` — 아래 번호 대조 진입 펜스가 낸 `bundle-entry: PROCEED` 뒤 경로
+- `approval_choice` — 승인 게이트에서 고른 선택지 원문(기타 칸이면 사용자가 적은 글 그대로)
 
 <!-- path-assign:begin -->
 ```bash
@@ -818,6 +819,28 @@ else
 fi
 ```
 <!-- uncommitted-check:end -->
+
+### 승인 줄 — 지휘자 없이 승인한 로드맵 에픽
+
+「로드맵 에픽이면 — 이어 가는 게이트」 에서 승인으로 읽는 답(「승인 — 이어서 지휘자」 · 기타 칸 「여기서 계속」 · 기타 칸 「`/new` 후」)이면 미커밋 확인 다음, 아래 커밋 펜스 앞에 이 펜스를 돈다 — 지휘자는 설계문서 `## 지휘 기록` 의 승인 줄로 spec 승인을 세므로, 이 줄이 없으면 이어 부른 지휘자가 승인을 다시 묻는다. 펜스 앞에 `spec_path` · `approval_choice` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌리고 나온 `[spec-distill]` 줄을 그대로 보인다. 판결이 무엇이든 이어서 커밋 펜스를 돈다.
+
+<!-- roadmap-approval:begin -->
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+again="지휘자가 이 에픽의 spec 승인을 다시 물을 수 있다"
+case "${spec_path:-}" in "") echo "[spec-distill] 승인 줄을 적지 않았다 — spec_path 가 비었다. ${again}"; echo "approval-line: SKIPPED 입력 없음"; exit 0 ;; esac
+if [ -f "$(dirname -- "${spec_path}")/INTENT.md" ]; then
+  echo "[spec-distill] 승인 줄을 적지 않았다 — team 형식 과제다(사람 줄은 지휘자가 질문 창으로 받는다). ${again}"; echo "approval-line: SKIPPED team"; exit 0
+fi
+a_rc=0
+a_out="$(python3 "$SD/scripts/conductor_ledger.py" record --spec "${spec_path}" --approval --date "$(date +%F)" --choice "${approval_choice:-}" 2>&1)" || a_rc=$?
+if [ "$a_rc" -ne 0 ]; then
+  echo "[spec-distill] 승인 줄을 적지 못했다(rc ${a_rc}): ${a_out} — ${again}"; echo "approval-line: FAILED rc ${a_rc}"
+else
+  echo "[spec-distill] 승인 줄을 적었다 — 아래 커밋 펜스가 설계문서와 함께 커밋한다"; echo "approval-line: WRITTEN"
+fi
+```
+<!-- roadmap-approval:end -->
 
 ### 커밋 — 이어 가는 게이트의 승인
 

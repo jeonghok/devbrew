@@ -112,4 +112,69 @@ assert_eq "$(g -C "$r" rev-parse HEAD)" "$h0" "test_refuses_commit_failure: HEAD
 out="$(run "" "$T")"
 case "$(last "$out")" in "spec-commit: REFUSED "?*) ok "test_refuses_empty_input: REFUSED" ;; *) no "test_refuses_empty_input: REFUSED 가 아니다 — $(last "$out")" ;; esac
 
+# ── 승인 줄 펜스(roadmap-approval) — 지휘자 없이 승인한 로드맵 에픽(#382) ──────────────────────────────
+# 승인 줄을 설계문서 `## 지휘 기록` 에 적어, 커밋 펜스가 그 줄째 커밋하고 지휘자가 그 줄로 spec 승인을 센다.
+# 마지막 줄 판결: WRITTEN · SKIPPED team · SKIPPED 입력 없음 · FAILED rc <n>. 어느 판결이든 펜스는 rc 0 이다.
+ABODY="$(fence "$SR" roadmap-approval)"
+if [ -z "$ABODY" ]; then no "SKILL.md 에 roadmap-approval 펜스가 없다 — 아래 단언이 공허하다"; finish; exit $?; fi
+ok "양성: roadmap-approval 펜스를 뽑았다"
+run_approval() {   # run_approval <spec_path> <choice> <cwd> → 경로 대입 줄 두 개 + 승인 줄 펜스의 출력(rc 는 펜스의 것)
+  ( cd "$3" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "IFS= read -r spec_path <<'DEVBREW_PATH_EOF'
+$1
+DEVBREW_PATH_EOF
+IFS= read -r approval_choice <<'DEVBREW_PATH_EOF'
+$2
+DEVBREW_PATH_EOF
+$ABODY" 2>&1 )
+}
+appr_date() { g -C "$1" show "HEAD:$2" | PYTHONPATH="$SD/scripts" python3 -c 'import sys, roadmap_model as m; print(m.approval_date(sys.stdin.read()))'; }
+rmdoc() {   # rmdoc <repo> [<본문 덧붙임>] → feat 위에 roadmap: frontmatter 를 가진 설계문서를 커밋
+  printf -- '---\nroadmap: docs/r/roadmap.md\n---\n\n# A\n%s' "${2:-}" > "$1/docs/specs/a-design.md"
+  g -C "$1" add -A; g -C "$1" commit -q -m roadmap-doc
+}
+TODAY="$(date +%F)"
+
+# test_approval_then_commit — 승인 줄을 적고, 커밋 펜스가 그 줄째 커밋하고, 지휘자가 읽는 함수가 오늘 날짜로 읽는다(AC1)
+r="$(mkrepo appr)"; rmdoc "$r"
+out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"
+assert_eq "$(last "$out")" "approval-line: WRITTEN" "test_approval_then_commit: WRITTEN"
+out="$(run "$r/docs/specs/a-design.md" "$r")"
+case "$(last "$out")" in "spec-commit: COMMITTED "?*) ok "test_approval_then_commit: 커밋 펜스가 COMMITTED" ;; *) no "test_approval_then_commit: COMMITTED 가 아니다 — $(last "$out")" ;; esac
+assert_eq "$(appr_date "$r" docs/specs/a-design.md)" "$TODAY" "test_approval_then_commit: 커밋된 설계문서의 spec 승인 날짜가 오늘"
+assert_contains "$(g -C "$r" show HEAD:docs/specs/a-design.md)" "- spec 승인 · ${TODAY} · 「승인 — 이어서 지휘자」" "test_approval_then_commit: 고른 선택지 원문이 승인 줄에 든다"
+assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_then_commit: 커밋 뒤 남은 변경이 없다"
+
+# test_approval_choice_literal — 기타 칸 글의 따옴표 · $ · 역따옴표가 셸로 새지 않고 글자 그대로 든다
+r="$(mkrepo apprlit)"; rmdoc "$r"
+CH="여기서 계속 \"\$HOME\" \`touch $T/pwned-a\` '\$(touch $T/pwned-b)'"
+out="$(run_approval "$r/docs/specs/a-design.md" "$CH" "$r")"
+assert_eq "$(last "$out")" "approval-line: WRITTEN" "test_approval_choice_literal: WRITTEN"
+assert_contains "$(cat "$r/docs/specs/a-design.md")" "「${CH}」" "test_approval_choice_literal: 글자 그대로 승인 줄에 든다"
+assert_eq "$(ls "$T" | grep -c '^pwned-')" "0" "test_approval_choice_literal: 글 안의 명령이 돌지 않았다"
+
+# test_approval_empty_choice — 고른 글이 비면 빈 「」 줄을 쓰지 않고 FAILED
+r="$(mkrepo apprempty)"; rmdoc "$r"
+out="$(run_approval "$r/docs/specs/a-design.md" "" "$r")"
+assert_eq "$(last "$out")" "approval-line: FAILED rc 2" "test_approval_empty_choice: FAILED rc 2"
+assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_empty_choice: 설계문서가 바뀌지 않는다"
+
+# test_approval_record_fails — 깨진 지휘 기록(머리 둘)이면 FAILED 로 알리고 펜스는 rc 0, 커밋 펜스는 평소대로(AC4)
+r="$(mkrepo apprbad)"; rmdoc "$r" "$(printf '\n## 지휘 기록\n\n- a\n\n## 지휘 기록\n\n- b\n')"
+out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"; rc=$?
+assert_eq "$rc" "0" "test_approval_record_fails: 펜스 rc 0 — 흐름을 막지 않는다"
+assert_eq "$(last "$out")" "approval-line: FAILED rc 3" "test_approval_record_fails: FAILED rc 3"
+assert_contains "$out" "spec 승인을 다시 물을 수 있다" "test_approval_record_fails: 지휘자가 다시 물을 수 있다고 알린다"
+out="$(run "$r/docs/specs/a-design.md" "$r")"
+assert_eq "$(last "$out")" "spec-commit: CLEAN" "test_approval_record_fails: 이어 도는 커밋 펜스가 평소대로"
+
+# test_approval_team_skips — 설계 파일 옆에 INTENT.md 가 있는 team 형식 과제면 적지 않는다(AC3)
+r="$(mkrepo apprteam)"; printf '# intent\n' > "$r/docs/specs/INTENT.md"; rmdoc "$r"
+out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"
+assert_eq "$(last "$out")" "approval-line: SKIPPED team" "test_approval_team_skips: SKIPPED team"
+assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_team_skips: INTENT.md · 설계문서가 바뀌지 않는다"
+
+# test_approval_empty_spec_path
+out="$(run_approval "" "승인 — 이어서 지휘자" "$T")"
+assert_eq "$(last "$out")" "approval-line: SKIPPED 입력 없음" "test_approval_empty_spec_path: SKIPPED 입력 없음"
+
 finish
