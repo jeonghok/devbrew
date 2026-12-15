@@ -226,6 +226,32 @@ r="$(mkrepo apprbeside)"; printf '# intent\n' > "$r/docs/specs/INTENT.md"; rmdoc
 out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"
 assert_eq "$(last "$out")" "approval-line: WRITTEN" "test_approval_intent_beside_classic: WRITTEN"
 
+# test_approval_pairs_with_commit_fence — 두 펜스의 「커밋할 수 있나」 가 맞물린다(#382 리뷰 6 · 짝 테스트):
+# 승인 줄 펜스가 브랜치 때문에 건너뛰는 자리 ⇔ 커밋 펜스가 바뀐 문서를 거절하는 자리. 한쪽 검사만 바뀌면 여기서 깨진다.
+pair_case() {   # pair_case <이름> <준비: main | detached | nohead | feat>
+  local ra rc_ va vc
+  ra="$(mkrepo "pa-$1")"; rc_="$(mkrepo "pc-$1")"
+  for x in "$ra" "$rc_"; do
+    case "$2" in
+      main) g -C "$x" checkout -q main; rmdoc "$x" ;;
+      detached) rmdoc "$x"; g -C "$x" checkout -q --detach ;;
+      nohead) rmdoc "$x"; g -C "$x" remote remove origin ;;
+      feat) rmdoc "$x" ;;
+    esac
+  done
+  va="$(last "$(run_approval "$ra/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$ra")")"
+  printf 'more\n' >> "$rc_/docs/specs/a-design.md"
+  vc="$(last "$(run "$rc_/docs/specs/a-design.md" "$rc_")")"
+  case "$va" in "approval-line: SKIPPED 기본 브랜치"*|"approval-line: SKIPPED detached HEAD") a=skip ;; *) a=write ;; esac
+  case "$vc" in "spec-commit: REFUSED "*) c=refuse ;; "spec-commit: COMMITTED "*) c=commit ;; *) c="?($vc)" ;; esac
+  if { [ "$a" = skip ] && [ "$c" = refuse ]; } || { [ "$a" = write ] && [ "$c" = commit ]; }; then
+    ok "test_approval_pairs_with_commit_fence[$1]: 승인 줄 ${a} ⇔ 커밋 ${c}"
+  else
+    no "test_approval_pairs_with_commit_fence[$1]: 어긋남 — 승인 줄 「${va}」 · 커밋 「${vc}」"
+  fi
+}
+pair_case main main; pair_case detached detached; pair_case nohead nohead; pair_case feat feat
+
 # test_approval_empty_spec_path
 out="$(run_approval "" "승인 — 이어서 지휘자" "$T")"
 assert_eq "$(last "$out")" "approval-line: SKIPPED 입력 없음" "test_approval_empty_spec_path: SKIPPED 입력 없음"
