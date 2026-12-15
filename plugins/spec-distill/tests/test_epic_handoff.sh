@@ -54,7 +54,7 @@ bad = [x for x in re.findall(r"<([^<>]+)>", os.environ["LINE"])
 print("ok" if not bad else "no " + " ".join(bad))'; }
 assert_eq "$(names_ok "$ONE")" "ok" "AC2: 자리표는 넷(bundle-abs · bundle-rel · roadmap-rel · epic-id)뿐"
 assert_eq "$(names_ok "$ONE <spec>")" "no spec" "양성 대조: 모르는 자리표를 잡는다"
-assert_file_grep "$EH" '치환되지 않은 자리표가 남거나 경로에 공백이 있으면 쓰지 않는다' "AC2: 자리표 규칙"
+assert_file_grep "$EH" '치환되지 않은 자리표가 남으면 쓰지 않는다' "AC2: 자리표 규칙"
 assert_file_grep "$EH" '\$\{CLAUDE_PLUGIN_ROOT\}' "줄의 스크립트 경로는 플러그인 루트 기준이고 치환 대상이다"
 assert_eq "$(grep -c '^> `@<bundle-abs> ' "$EH")" "1" "있는 넘김 줄은 하나 그대로"
 assert_eq "$(grep -c '^> `@<intent-abs> ' "$EH" || true)" "1" "team 꼴(@<intent-abs>)의 인용 줄이 하나뿐이다"
