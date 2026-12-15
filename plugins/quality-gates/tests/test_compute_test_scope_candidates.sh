@@ -390,6 +390,51 @@ case_quoted_path_is_exit_4() {
   assert_eq "$rc:$out" "0:" "quoted: 그 파일을 되돌리면 exit 0 · 후보 없음(짝)"
   rmrepo
 }
+quoted_top_layout() { printf 'x\n' > 'tests/test_a"b.py'; printf 'x\n' > 'test_c"d.py'; }
+case_quoted_top_level_is_exit_4() {
+  mkrepo quoted_top_layout
+  local out rc err
+  ( cd "$R" && echo y >> 'tests/test_a"b.py' )
+  out=$(cands); rc=$?; err=$( (cd "$R" && bash "$SUT") 2>&1 >/dev/null )
+  assert_eq "$rc:$out" "4:" "quoted_top: 맨 위 tests/ 의 따옴표 경로도 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "test_a" "quoted_top: 확인하지 못한 경로를 stderr 에 싣는다"
+  ( cd "$R" && git checkout -q -- . && echo y >> 'test_c"d.py' )
+  out=$(cands); rc=$?
+  assert_eq "$rc:$out" "4:" "quoted_top: 루트의 따옴표 test_*.py 도 exit 4 · stdout 비어 있음"
+  ( cd "$R" && git checkout -q -- . )
+  out=$(cands); rc=$?
+  assert_eq "$rc:$out" "0:" "quoted_top: 되돌리면 exit 0 · 후보 없음(짝)"
+  rmrepo
+}
+sort_shim() {   # sort_shim <디렉터리> <표지> — 입력에 <표지> 가 든 sort 만 실패한다.
+  local real; real=$(command -v sort)
+  cat > "$1/sort" <<EOF
+#!/bin/sh
+in=\$(cat)
+case "\$in" in *"$2"*) exit 2 ;; esac
+printf '%s\n' "\$in" | exec $real "\$@"
+EOF
+  chmod +x "$1/sort"
+}
+case_sort_failure_is_exit_4() {
+  mkrepo; ( cd "$R" && echo y > web/bar.test.ts )
+  local shim out rc err
+  shim=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); sort_shim "$shim" "cmd/plain.go"
+  out=$( cd "$R" && PATH="$shim:$PATH" bash "$SUT" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && PATH="$shim:$PATH" bash "$SUT" 2>&1 >/dev/null )
+  assert_eq "$rc:$out" "4:" "sort_failure: 끝 쪽 파일 목록의 sort 가 실패하면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "끝 쪽 파일 목록을 정리하지 못했다" "sort_failure: 끝 쪽 목록 정리 실패를 사유로 싣는다"
+  rm -rf "$shim"; shim=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); sort_shim "$shim" "web/bar.test.ts"
+  out=$( cd "$R" && PATH="$shim:$PATH" bash "$SUT" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && PATH="$shim:$PATH" bash "$SUT" 2>&1 >/dev/null )
+  assert_eq "$rc:$out" "4:" "sort_failure: 바뀐 파일 목록의 sort 가 실패하면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "바뀐 파일 목록을 정리하지 못했다" "sort_failure: 바뀐 목록 정리 실패를 사유로 싣는다"
+  rm -rf "$shim"
+  out=$(cands); rc=$?
+  assert_eq "$rc" "0" "sort_failure: shim 없이는 exit 0(짝)"
+  want "$out" "web/bar.test.ts" "sort_failure: shim 없이는 바뀐 테스트가 후보(짝)"
+  rmrepo
+}
 for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
          case_topic_mode_reads_the_tree case_total_contains_every_candidate case_emit_guards_only_lists_guards \
@@ -398,7 +443,7 @@ for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupp
          case_unstaged_deleted_mapped_test_not_candidate case_renamed_test_only_new_name \
          case_deleted_test_with_space case_deleted_source_keeps_mapped_test case_unreadable_test_dir_is_exit_4 \
          case_unreadable_unrelated_dir_is_not_exit_4 case_git_trace_is_not_exit_4 case_sparse_absent_test_not_candidate \
-         case_filter_failure_is_exit_4 case_dir_in_place_of_test_not_candidate case_quoted_path_is_exit_4 \
+         case_filter_failure_is_exit_4 case_dir_in_place_of_test_not_candidate case_quoted_path_is_exit_4 case_quoted_top_level_is_exit_4 case_sort_failure_is_exit_4 \
          case_support_expands_path_dirs case_support_in_fixtures_folder case_support_in_spike_folder \
          case_support_in_fixture_app case_support_partial_component_name \
          case_support_in_tests_root case_shared_tests_fixture case_topic_mode_same; do

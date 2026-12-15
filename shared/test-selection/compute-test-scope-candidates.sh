@@ -76,8 +76,8 @@ else
   universe=$("${GIT[@]}" ls-tree -r --full-tree --name-only "$tree") || die4 "ls-tree 실패 ($tree)"
   read_head() { "${GIT[@]}" show "$tree:$1" 2>/dev/null | head -30; }
 fi
-changed=$(printf '%s\n' "$changed" | sed '/^$/d' | sort -u)
-universe=$(printf '%s\n' "$universe" | sed '/^$/d' | sort -u)
+changed=$(printf '%s\n' "$changed" | sed '/^$/d' | sort -u) || die4 "바뀐 파일 목록을 정리하지 못했다"
+universe=$(printf '%s\n' "$universe" | sed '/^$/d' | sort -u) || die4 "끝 쪽 파일 목록을 정리하지 못했다"
 
 # 이름 일치 — 바뀐 소스의 이름으로 찾을 테스트 파일 이름 목록을 만들고 universe 를 한 번 훑는다.
 wanted=$(printf '%s\n' "$changed" | grep -vE "$TESTRE" | awk '
@@ -94,7 +94,10 @@ fi
 # 바뀐 테스트 가운데 끝 쪽에 있는 것만 — 지운 테스트는 돌릴 것이 없다(이슈 #460).
 present_changed=$(printf '%s\n' "$changed" | awk 'NR == FNR { have[$0] = 1; next } $0 in have' <(printf '%s\n' "$universe") -) \
   || die4 "바뀐 파일을 끝 쪽 파일 목록으로 거르지 못했다"
-changed_tests=$(printf '%s\n' "$present_changed" | { grep -E "$TESTRE" || [ "$?" -eq 1 ]; }) \
+# git 이 따옴표로 감싸 낸 경로(이름에 큰따옴표 · 역슬래시)는 따옴표를 떼고 이름 규칙에 맞춰 본다 — 후보에는 감싼 그대로 남겨
+# 작업 트리 모드의 디스크 확인이 「확인하지 못함」(exit 4)으로 다루게 한다.
+changed_tests=$(printf '%s\n' "$present_changed" | awk -v re="$TESTRE" '
+  { s = $0; if (s ~ /^".*"$/) s = substr(s, 2, length(s) - 2); if (s ~ re) print }') \
   || die4 "바뀐 테스트 파일을 고르지 못했다"
 
 # 지원 파일 — 경로에 tests · test 폴더가 있고 이름이 테스트 꼴이 아닌 바뀐 파일. 그 파일이 든 폴더부터 가장 가까운
