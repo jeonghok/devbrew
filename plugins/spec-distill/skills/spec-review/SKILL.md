@@ -113,13 +113,13 @@ advisory · 복귀 지시)을 **그대로** 한 단락으로 보이고 게이트
 `$spec_path` 는 **호출 인자**다 — `Skill spec-distill:spec-review <설계문서 경로>` 또는
 `/spec-distill:spec-review <경로>`. 인자가 `@` 로 시작하면 그 `@` 하나를 뗀다. 상대 경로면 진입 단계 감시줄의 `root=` 기준 절대 경로로 바꿔 쓴다.
 
-**경로 대입 줄.** 이 skill 의 펜스 앞에 붙이는 값 대입은 전부 아래 꼴이다 — 변수 하나마다 세 줄이다. 첫 줄의 `spec_path` 를 그 변수 이름으로 바꾸고, `<경로 그대로>` 자리에 값을 글자 그대로 넣는다. 값을 따옴표로 감싸지 않는다(따옴표 heredoc 이 글자 그대로 넘긴다). 값이 없으면 값 줄을 빈 줄로 둔다. 값에 줄바꿈이 있으면 대입하지 말고 멈춰 그 사실과 값을 사용자에게 보인다. 값에 구분 줄(`DEVBREW_PATH_EOF`)과 똑같은 줄이 있으면 그 변수의 여는 줄과 닫는 줄의 구분자를 값에 없는 다른 낱말로 함께 바꾼다. 변수마다 넣는 값:
+**경로 대입 줄.** 이 skill 의 펜스 앞에 붙이는 값 대입은 전부 아래 꼴이다 — 변수 하나마다 세 줄이다. 첫 줄의 `spec_path` 를 그 변수 이름으로 바꾸고, `<경로 그대로>` 자리에 값을 글자 그대로 넣는다. 값을 따옴표로 감싸지 않는다(따옴표 heredoc 이 글자 그대로 넘긴다). 값이 없으면 값 줄을 빈 줄로 둔다. 값에 줄바꿈이 있으면 대입하지 말고 멈춰 그 사실과 값을 사용자에게 보인다(`approval_choice` 만 예외 — 아래 그 변수 줄). 값에 구분 줄(`DEVBREW_PATH_EOF`)과 똑같은 줄이 있으면 그 변수의 여는 줄과 닫는 줄의 구분자를 값에 없는 다른 낱말로 함께 바꾼다. 변수마다 넣는 값:
 
 - `spec_path` — 위에서 절대 경로로 바꾼 설계문서 경로
 - `bundle_arg` — `--bundle` 값(없으면 빈 값)
 - `repo_root` — 진입 단계 감시줄의 `root=` 값
 - `bundle_path` — 아래 번호 대조 진입 펜스가 낸 `bundle-entry: PROCEED` 뒤 경로
-- `approval_choice` — 승인 게이트에서 고른 선택지 원문(기타 칸이면 사용자가 적은 글 그대로)
+- `approval_choice` — 승인 게이트에서 고른 선택지 원문(기타 칸이면 사용자가 적은 글 그대로). 기타 칸 글이 여러 줄이면 이 변수만은 멈추지 않고 값 줄을 빈 줄로 둔다 — 승인 줄 펜스가 승인 줄만 건너뛰고 커밋 · 지휘자 부르기는 그대로 잇는다
 
 <!-- path-assign:begin -->
 ```bash
@@ -829,13 +829,37 @@ fi
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 again="지휘자가 이 에픽의 spec 승인을 다시 물을 수 있다"
 case "${spec_path:-}" in "") echo "[spec-distill] 승인 줄을 적지 않았다 — spec_path 가 비었다. ${again}"; echo "approval-line: SKIPPED 입력 없음"; exit 0 ;; esac
-if [ -f "$(dirname -- "${spec_path}")/INTENT.md" ]; then
-  echo "[spec-distill] 승인 줄을 적지 않았다 — 설계 파일 옆에 INTENT.md 가 있다(team 형식 과제로 보고, 사람 줄은 지휘자가 질문 창으로 받게 둔다). ${again}"; echo "approval-line: SKIPPED team"; exit 0
+case "${approval_choice:-}" in "") echo "[spec-distill] 승인 줄을 적지 않았다 — approval_choice 가 비었다(여러 줄인 기타 칸 글은 비워 넘긴다). ${again}"; echo "approval-line: SKIPPED 고른 글 없음"; exit 0 ;; esac
+top="$(git -C "$(dirname -- "${spec_path}")" rev-parse --show-toplevel 2>/dev/null)" || top=""
+[ -n "$top" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서의 git 저장소를 찾지 못했다. ${again}"; echo "approval-line: SKIPPED git 저장소 밖"; exit 0; }
+def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top" 2>/dev/null)" || def=""
+cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
+[ -n "$def" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 기본 브랜치를 판정하지 못했다(아래 커밋 펜스도 커밋하지 않는다 — 적으면 깨끗하던 설계문서가 바뀌어 지휘자로 잇지 못한다). ${again}"; echo "approval-line: SKIPPED 기본 브랜치 판정 실패"; exit 0; }
+[ -n "$cur" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 지금 브랜치 위가 아니다(detached HEAD — 아래 커밋 펜스가 커밋하지 않으므로, 적으면 깨끗하던 설계문서가 바뀌어 지휘자로 잇지 못한다). ${again}"; echo "approval-line: SKIPPED detached HEAD"; exit 0; }
+[ "$cur" != "$def" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 지금 기본 브랜치(${def})에 있다(아래 커밋 펜스가 커밋하지 않으므로, 적으면 깨끗하던 설계문서가 바뀌어 지휘자로 잇지 못한다). ${again}"; echo "approval-line: SKIPPED 기본 브랜치"; exit 0; }
+t_rc=0
+t_out="$(python3 -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import conductor_ledger as c
+try:
+    print("team" if c.team_intent(sys.argv[2], sys.argv[3]) else "classic")
+except c.Fail as e:
+    print(e, file=sys.stderr)
+    sys.exit(e.rc)' "$SD/scripts" "$top" "${spec_path}" 2>&1)" || t_rc=$?
+if [ "$t_rc" -ne 0 ]; then echo "[spec-distill] 승인 줄을 적지 못했다 — team 형식인지 판별하지 못했다(rc ${t_rc}): ${t_out} — ${again}"; echo "approval-line: FAILED rc ${t_rc}"; exit 0; fi
+if [ "$t_out" = team ]; then
+  echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서가 layout: team 로드맵의 과제 폴더 안이다(사람 줄은 지휘자가 질문 창으로 받는다). ${again}"; echo "approval-line: SKIPPED team"; exit 0
 fi
-a_rc=0
-a_out="$(python3 "$SD/scripts/conductor_ledger.py" record --spec "${spec_path}" --approval --date "$(date +%F)" --choice "${approval_choice:-}" 2>&1)" || a_rc=$?
-if [ "$a_rc" -ne 0 ]; then
-  echo "[spec-distill] 승인 줄을 적지 못했다(rc ${a_rc}): ${a_out} — ${again}"; echo "approval-line: FAILED rc ${a_rc}"
+d="$(date +%F)"; a_rc=0
+a_out="$(python3 "$SD/scripts/conductor_ledger.py" --root "$top" record --spec="${spec_path}" --approval --date="$d" --choice="${approval_choice}" 2>&1)" || a_rc=$?
+if [ "$a_rc" -ne 0 ]; then echo "[spec-distill] 승인 줄을 적지 못했다(rc ${a_rc}): ${a_out} — ${again}"; echo "approval-line: FAILED rc ${a_rc}"; exit 0; fi
+r_out="$(python3 -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import roadmap_model as m
+with open(sys.argv[2], encoding="utf-8") as f:
+    print(m.approval_date(f.read()) or "-")' "$SD/scripts" "${spec_path}" 2>&1)" || r_out="읽기 실패: ${r_out}"
+if [ "$r_out" != "$d" ]; then
+  echo "[spec-distill] 승인 줄을 적었지만 지휘자가 읽는 함수(roadmap_model.approval_date)로 다시 읽으니 오늘 날짜(${d})가 아니다(읽은 값: ${r_out}) — 적은 줄은 설계문서에 남았다. ${again}"; echo "approval-line: FAILED 읽히지 않음"
 else
   echo "[spec-distill] 설계문서 「## 지휘 기록」 에 승인 줄을 적었다 — 커밋됐는지는 아래 커밋 펜스의 판결로 본다"; echo "approval-line: WRITTEN"
 fi

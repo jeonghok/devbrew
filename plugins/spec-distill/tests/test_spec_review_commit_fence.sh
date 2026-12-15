@@ -114,7 +114,7 @@ case "$(last "$out")" in "spec-commit: REFUSED "?*) ok "test_refuses_empty_input
 
 # ── 승인 줄 펜스(roadmap-approval) — 지휘자 없이 승인한 로드맵 에픽(#382) ──────────────────────────────
 # 승인 줄을 설계문서 `## 지휘 기록` 에 적어, 커밋 펜스가 그 줄째 커밋하고 지휘자가 그 줄로 spec 승인을 센다.
-# 마지막 줄 판결: WRITTEN · SKIPPED team · SKIPPED 입력 없음 · FAILED rc <n>. 어느 판결이든 펜스는 rc 0 이다.
+# 마지막 줄 판결: WRITTEN · SKIPPED <사유> · FAILED rc <n> · FAILED 읽히지 않음. 어느 판결이든 펜스는 rc 0 이다.
 ABODY="$(fence "$SR" roadmap-approval)"
 if [ -z "$ABODY" ]; then no "SKILL.md 에 roadmap-approval 펜스가 없다 — 아래 단언이 공허하다"; finish; exit $?; fi
 ok "양성: roadmap-approval 펜스를 뽑았다"
@@ -155,11 +155,51 @@ assert_eq "$(last "$out")" "approval-line: WRITTEN" "test_approval_choice_litera
 assert_contains "$(cat "$r/docs/specs/a-design.md")" "「${CH}」" "test_approval_choice_literal: 글자 그대로 승인 줄에 든다"
 assert_eq "$(ls "$T" | grep -c '^pwned-')" "0" "test_approval_choice_literal: 글 안의 명령이 돌지 않았다"
 
-# test_approval_empty_choice — 고른 글이 비면 빈 「」 줄을 쓰지 않고 FAILED
+# test_approval_empty_choice — 고른 글이 비면(여러 줄인 기타 칸 글은 비워 넘긴다) 빈 「」 줄을 쓰지 않고 건너뛴다(#382 리뷰 4)
 r="$(mkrepo apprempty)"; rmdoc "$r"
-out="$(run_approval "$r/docs/specs/a-design.md" "" "$r")"
-assert_eq "$(last "$out")" "approval-line: FAILED rc 2" "test_approval_empty_choice: FAILED rc 2"
+out="$(run_approval "$r/docs/specs/a-design.md" "" "$r")"; rc=$?
+assert_eq "$rc" "0" "test_approval_empty_choice: 펜스 rc 0 — 흐름을 막지 않는다"
+assert_eq "$(last "$out")" "approval-line: SKIPPED 고른 글 없음" "test_approval_empty_choice: SKIPPED 고른 글 없음"
+assert_contains "$out" "spec 승인을 다시 물을 수 있다" "test_approval_empty_choice: 지휘자가 다시 물을 수 있다고 알린다"
 assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_empty_choice: 설계문서가 바뀌지 않는다"
+assert_contains "$(cat "$SR")" '- `approval_choice` — 승인 게이트에서 고른 선택지 원문(기타 칸이면 사용자가 적은 글 그대로). 기타 칸 글이 여러 줄이면 이 변수만은 멈추지 않고 값 줄을 빈 줄로 둔다 — 승인 줄 펜스가 승인 줄만 건너뛰고 커밋 · 지휘자 부르기는 그대로 잇는다' "spec-review: approval_choice 정의 줄 — 여러 줄 글은 비워 넘겨 흐름을 잇는다(#382 리뷰 4 · 5)"
+
+# test_approval_dash_choice — 「-」 로 시작하는 기타 칸 글도 옵션으로 읽히지 않고 승인 줄에 든다(#382 리뷰 1)
+r="$(mkrepo apprdash)"; rmdoc "$r"
+out="$(run_approval "$r/docs/specs/a-design.md" "-승인" "$r")"
+assert_eq "$(last "$out")" "approval-line: WRITTEN" "test_approval_dash_choice: WRITTEN"
+assert_contains "$(cat "$r/docs/specs/a-design.md")" "- spec 승인 · ${TODAY} · 「-승인」" "test_approval_dash_choice: 글자 그대로 승인 줄에 든다"
+
+# test_approval_cwd_outside_repo — 작업 폴더가 레포 밖이어도 설계문서의 레포에 적는다(#382 리뷰 2)
+r="$(mkrepo apprcwd)"; rmdoc "$r"; mkdir -p "$T/outside"
+out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$T/outside")"
+assert_eq "$(last "$out")" "approval-line: WRITTEN" "test_approval_cwd_outside_repo: WRITTEN"
+assert_contains "$(cat "$r/docs/specs/a-design.md")" "- spec 승인 · ${TODAY} · 「승인 — 이어서 지휘자」" "test_approval_cwd_outside_repo: 설계문서에 승인 줄이 든다"
+
+# test_approval_on_default_branch — 기본 브랜치에서 깨끗한 문서를 승인하면 적지 않는다 — 커밋 펜스가 예전처럼 CLEAN(#382 리뷰 6)
+r="$(mkrepo apprmain)"; g -C "$r" checkout -q main; rmdoc "$r"
+out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"; rc=$?
+assert_eq "$rc" "0" "test_approval_on_default_branch: 펜스 rc 0"
+assert_eq "$(last "$out")" "approval-line: SKIPPED 기본 브랜치" "test_approval_on_default_branch: SKIPPED 기본 브랜치"
+assert_contains "$out" "spec 승인을 다시 물을 수 있다" "test_approval_on_default_branch: 지휘자가 다시 물을 수 있다고 알린다"
+assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_on_default_branch: 설계문서가 바뀌지 않는다"
+out="$(run "$r/docs/specs/a-design.md" "$r")"
+assert_eq "$(last "$out")" "spec-commit: CLEAN" "test_approval_on_default_branch: 이어 도는 커밋 펜스가 CLEAN — 지휘자로 간다"
+
+# test_approval_on_detached_head — detached HEAD 도 같다(#382 리뷰 6)
+r="$(mkrepo apprdet)"; rmdoc "$r"; g -C "$r" checkout -q --detach
+out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"
+assert_eq "$(last "$out")" "approval-line: SKIPPED detached HEAD" "test_approval_on_detached_head: SKIPPED detached HEAD"
+assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_on_detached_head: 설계문서가 바뀌지 않는다"
+out="$(run "$r/docs/specs/a-design.md" "$r")"
+assert_eq "$(last "$out")" "spec-commit: CLEAN" "test_approval_on_detached_head: 이어 도는 커밋 펜스가 CLEAN"
+
+# test_approval_unreadable_after_write — 적은 줄을 지휘자가 읽는 함수로 다시 읽어, 날짜가 안 읽히면 WRITTEN 이 아니다(#382 리뷰 7)
+r="$(mkrepo apprfence)"; rmdoc "$r" "$(printf '\n````md\n```bash\necho hi\n````\n')"
+out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"; rc=$?
+assert_eq "$rc" "0" "test_approval_unreadable_after_write: 펜스 rc 0 — 흐름을 막지 않는다"
+assert_eq "$(last "$out")" "approval-line: FAILED 읽히지 않음" "test_approval_unreadable_after_write: FAILED 읽히지 않음"
+assert_contains "$out" "spec 승인을 다시 물을 수 있다" "test_approval_unreadable_after_write: 지휘자가 다시 물을 수 있다고 알린다"
 
 # test_approval_record_fails — 깨진 지휘 기록(머리 둘)이면 FAILED 로 알리고 펜스는 rc 0, 커밋 펜스는 평소대로(AC4)
 r="$(mkrepo apprbad)"; rmdoc "$r" "$(printf '\n## 지휘 기록\n\n- a\n\n## 지휘 기록\n\n- b\n')"
@@ -170,13 +210,21 @@ assert_contains "$out" "spec 승인을 다시 물을 수 있다" "test_approval_
 out="$(run "$r/docs/specs/a-design.md" "$r")"
 assert_eq "$(last "$out")" "spec-commit: CLEAN" "test_approval_record_fails: 이어 도는 커밋 펜스가 평소대로"
 
-# test_approval_team_skips — 설계 파일 옆에 INTENT.md 가 있는 team 형식 과제면 적지 않는다(AC3)
-r="$(mkrepo apprteam)"; printf '# intent\n' > "$r/docs/specs/INTENT.md"; rmdoc "$r"
-out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"
+# test_approval_team_skips — layout: team 로드맵의 과제 폴더 안 설계문서면(하위 폴더 · human_gate 끔이어도) 적지 않는다(AC3 · #382 리뷰 3)
+r="$(mkrepo apprteam)"; J=docs/superpowers/roadmaps/tq; g -C "$r" checkout -q main; mkdir -p "$r/$J/jobs/E1/draft"
+printf -- '---\ntype: roadmap\nsource_brief: b.md\nlayout: team\n---\n\n# tq\n' > "$r/$J/roadmap.md"
+printf '# intent\n' > "$r/$J/jobs/E1/INTENT.md"; printf -- '---\nhuman_gate: 끔\n---\n' > "$r/.devbrew.md"
+printf -- '---\nroadmap: %s/roadmap.md\n---\n\n# A\n' "$J" > "$r/$J/jobs/E1/draft/design.md"
+g -C "$r" add -A; g -C "$r" commit -q -m team; g -C "$r" push -q origin main 2>/dev/null; g -C "$r" checkout -q feat; g -C "$r" merge -q --ff-only main
+out="$(run_approval "$r/$J/jobs/E1/draft/design.md" "승인 — 이어서 지휘자" "$r")"
 assert_eq "$(last "$out")" "approval-line: SKIPPED team" "test_approval_team_skips: SKIPPED team"
-assert_contains "$out" "설계 파일 옆에 INTENT.md 가 있다" "test_approval_team_skips: 확인한 사실(옆의 INTENT.md)을 말한다"
-assert_not_contains "$out" "team 형식 과제다" "test_approval_team_skips: 확인하지 않은 layout 을 단정하지 않는다(양성 짝: 위 단언)"
+assert_contains "$out" "layout: team 로드맵의 과제 폴더 안이다" "test_approval_team_skips: 지휘자와 같은 판별로 확인한 사실을 말한다"
 assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_team_skips: INTENT.md · 설계문서가 바뀌지 않는다"
+
+# test_approval_intent_beside_classic — team 로드맵이 아니면 옆에 INTENT.md 가 있어도 짐작으로 건너뛰지 않는다(양성 짝: 위 단언)
+r="$(mkrepo apprbeside)"; printf '# intent\n' > "$r/docs/specs/INTENT.md"; rmdoc "$r"
+out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"
+assert_eq "$(last "$out")" "approval-line: WRITTEN" "test_approval_intent_beside_classic: WRITTEN"
 
 # test_approval_empty_spec_path
 out="$(run_approval "" "승인 — 이어서 지휘자" "$T")"
