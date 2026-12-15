@@ -192,6 +192,14 @@ gate_flat="$(tr '\n' ' ' <<<"$gate_block" | tr -s ' ')"
 grep -qF 'docs(intent): <topic> intent seed + audit' <<<"$gate_block" && ok "AC12: 커밋 메시지 리터럴 (C10 과 동일)" || no "AC12: 커밋 메시지 리터럴 부재/불일치"
 grep -qE '「이어서」 나 「/new 후」 를 고른 직후 handoff 직전[^.]{0,40}커밋' <<<"$gate_flat" && ok "AC12: 「이어서」 에서 handoff 직전 커밋" || no "AC12: 커밋 시점 규칙 부재"
 grep -qE '수정 필요 · 멈춤에서는 커밋하지 않' <<<"$gate_flat" && ok "AC12: 「수정 필요」 · 「멈춤」 은 커밋 없음" || no "AC12: 「수정 필요」 · 「멈춤」 비커밋 규칙 부재"
+assert_not_contains "$gate_flat" '워크트리 안이면 「이어서」' "AC6(#401): 커밋을 의도 맞추기 워크트리 안으로 한정하던 문장이 없다(양성 짝: 위 「고른 직후 handoff 직전」 단언)"
+assert_not_contains "$gate_flat" '«미커밋 — 현재 디렉토리»' "AC6(#401): 워크트리 밖이면 커밋하지 않던 «미커밋 — 현재 디렉토리» 가 없다"
+NOSUG="$(awk 'index($0,"**제안이 없으면 — 이어 가는 게이트")==1{print;exit}' "$SK")"
+SECOND="$(awk 'index($0,"**다른 다음 단계(둘째 질문).**")==1{print;exit}' "$SK")"
+[ -n "$NOSUG" ] && [ -n "$SECOND" ] && ok "AC6b(양성 대조): 두 문단을 떴다" || no "AC6b: 「제안이 없으면」 · 「다른 다음 단계」 문단을 뜨지 못했다"
+assert_not_contains "$NOSUG" '워크트리가 아니어서' "AC6b: 「제안이 없으면」 문단에 워크트리 밖 미커밋 갈래가 없다"
+assert_contains "$NOSUG" '이 예외는 컨텍스트 쌓기에만 선다' "AC6b: 미커밋이어도 부르는 예외가 컨텍스트 쌓기에만 선다"
+assert_contains "$SECOND" '미커밋이면 컨텍스트 쌓기가 아닌 단계는 git 저장소가 아닐 때만 부른다' "AC6b: 둘째 질문에서 고른 다른 단계는 미커밋이면 git 저장소 밖에서만 부른다"
 grep -qE '\(③ · ④\)|①/② 에서만' <<<"$gate_flat" && no "AC12: 옛 ③/④ · ①/② 표기가 게이트 절에 남음" || ok "AC12: 옛 ③/④ · ①/② 표기 부재"
 grep -qE '워크트리 절대경로|절대경로' <<<"$gate_flat" && ok "AC12: 게이트 텍스트에 워크트리 경로" || no "AC12: 게이트 경로 안내 부재"
 grep -qF "git commit -q --only -m 'docs(intent): <topic> intent seed + audit' -- \"\$AUDIT\" \"\$SEED\"" <<<"$gate_block" && ok "AC12: 커밋은 메시지 리터럴을 단 한 줄 명령(경로 지정)" || no "AC12: 커밋 명령 모양 부재"
@@ -200,16 +208,45 @@ cm_block="$(awk '/^\*\*handoff 직전 커밋/{f=1} f&&/^```bash$/{c=1;next} c&&/
 grep -qxF 'git add -- "$AUDIT" "$SEED"' <<<"$cm_block" && ok "AC12: 커밋 펜스의 add 는 두 경로만" || no "AC12: 커밋 펜스 add 모양"
 cmr="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$cmr" ] && [ -d "$cmr" ] || { echo "mktemp 실패"; exit 1; }
 cmr="$(cd "$cmr" && pwd -P)"; [ -n "$cmr" ] && [ "$cmr" != "/" ] || { echo "mktemp 경로 해석 실패"; exit 1; }
-git -C "$cmr" init -q; git -C "$cmr" config user.email t@t.t; git -C "$cmr" config user.name t
-git -C "$cmr" commit -q --allow-empty -m init
-mkdir -p "$cmr/docs/superpowers/interview"
-printf 'a\n' > "$cmr/docs/superpowers/interview/2026-10-15-t-interview.audit.md"
-printf 's\n' > "$cmr/docs/superpowers/interview/2026-10-15-t-interview.md"
-printf 'other\n' > "$cmr/other.txt"; git -C "$cmr" add -- other.txt
-( cd "$cmr" && SD="$ROOT/plugins/spec-distill" AUDIT="docs/superpowers/interview/2026-10-15-t-interview.audit.md" SEED="docs/superpowers/interview/2026-10-15-t-interview.md" \
-    bash -c "${cm_block//<topic>/t}" ) >/dev/null 2>&1
-assert_eq "$(git -C "$cmr" show --name-only --format= HEAD | sort | tr '\n' ' ')" "docs/superpowers/interview/2026-10-15-t-interview.audit.md docs/superpowers/interview/2026-10-15-t-interview.md " "AC12: 커밋에는 seed · audit 둘만 든다"
-assert_eq "$(git -C "$cmr" diff --cached --name-only)" "other.txt" "AC12: 이미 stage 된 다른 파일은 stage 된 채로 남는다"
+# cm_repo <dir> — 기본 브랜치 main 을 origin 으로 정한 레포 + 의도 폴더의 seed · audit(커밋 전)
+cm_repo() {
+  git init -q --bare -b main "$1.git"; git init -q -b main "$1"
+  git -C "$1" config user.email t@t.t; git -C "$1" config user.name t
+  git -C "$1" commit -q --allow-empty -m init
+  git -C "$1" remote add origin "$1.git"; git -C "$1" push -q origin main; git -C "$1" remote set-head origin --auto >/dev/null
+  mkdir -p "$1/docs/superpowers/interview"
+  printf 'a\n' > "$1/docs/superpowers/interview/2026-10-15-t-interview.audit.md"
+  printf 's\n' > "$1/docs/superpowers/interview/2026-10-15-t-interview.md"
+}
+# cm_run <dir> <출력 파일> — 펜스를 돌려 rc 를 낸다
+cm_run() {
+  local rc=0
+  ( cd "$1" && SD="$ROOT/plugins/spec-distill" AUDIT="docs/superpowers/interview/2026-10-15-t-interview.audit.md" SEED="docs/superpowers/interview/2026-10-15-t-interview.md" \
+      bash -c "${cm_block//<topic>/t}" ) >"$2" 2>&1 || rc=$?
+  printf '%s' "$rc"
+}
+# B3 — 의도 맞추기 워크트리가 아닌 평범한 checkout 의 기능 브랜치: 커밋한다(seed · audit 둘만, stage 된 다른 파일은 그대로)
+cm_repo "$cmr/b3"; git -C "$cmr/b3" checkout -q -b fix/t
+printf 'other\n' > "$cmr/b3/other.txt"; git -C "$cmr/b3" add -- other.txt
+assert_eq "$(cm_run "$cmr/b3" "$cmr/b3.out")" "0" "AC12 · B3: 기능 브랜치의 평범한 checkout 에서 펜스가 끝까지 돈다(rc 0)"
+assert_eq "$(git -C "$cmr/b3" show --name-only --format= HEAD | sort | tr '\n' ' ')" "docs/superpowers/interview/2026-10-15-t-interview.audit.md docs/superpowers/interview/2026-10-15-t-interview.md " "AC12 · B3: 커밋에는 seed · audit 둘만 든다"
+assert_eq "$(git -C "$cmr/b3" diff --cached --name-only)" "other.txt" "AC12 · B3: 이미 stage 된 다른 파일은 stage 된 채로 남는다"
+# cm_refused <케이스> <dir> <stderr 에 들 글> — rc 1 · 사유 · HEAD 불변 · stage 없음
+cm_refused() {
+  local before; before="$(git -C "$2" rev-parse HEAD 2>/dev/null)"
+  assert_eq "$(cm_run "$2" "$2.out")" "1" "$1: 커밋하지 않고 rc 1"
+  assert_contains "$(cat "$2.out")" "$3" "$1: 사유 «$3»"
+  [ -z "$before" ] || assert_eq "$(git -C "$2" rev-parse HEAD)" "$before" "$1: 커밋이 생기지 않는다"
+  [ -z "$before" ] || assert_eq "$(git -C "$2" diff --cached --name-only)" "" "$1: 아무것도 stage 하지 않는다"
+}
+cm_repo "$cmr/b1"
+cm_refused "B1 기본 브랜치" "$cmr/b1" "미커밋 — 기본 브랜치(main)에 있다"
+cm_repo "$cmr/b2"; git -C "$cmr/b2" checkout -q --detach
+cm_refused "B2 detached HEAD" "$cmr/b2" "미커밋 — 브랜치 위가 아니다(detached HEAD)"
+cm_repo "$cmr/b4"; git -C "$cmr/b4" remote remove origin; git -C "$cmr/b4" checkout -q -b fix/t
+cm_refused "B4 origin 없음" "$cmr/b4" "미커밋 — 기본 브랜치를 판정하지 못했다"
+mkdir -p "$cmr/b5/docs/superpowers/interview"
+cm_refused "B5 git 저장소 아님" "$cmr/b5" "미커밋 — git 저장소가 아니다"
 rm -rf "$cmr"
 # 음의 짝(R8) — 기본 브랜치의 레포 설정이 다른 인터뷰 폴더를 정하면 check-path 가 거부하고, 한 셸로 돌려도 git 두 줄은 돌지 않는다.
 cmn="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$cmn" ] && [ -d "$cmn" ] || { echo "mktemp 실패"; exit 1; }
