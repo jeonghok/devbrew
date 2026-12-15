@@ -28,7 +28,7 @@ next_phase: superpowers:writing-plans
 
 ## 하지 않는 것
 
-- **team 형식 과제(설계 파일 옆에 INTENT.md 가 있는 과제 폴더)는 승인 줄을 적지 않는다** — 지휘자가 지금처럼 다시 묻는다. team 형식의 사람 줄은 `record --human` 이 세션 기록에서 질문 머리(`ask-head`) · 통과 라벨 「승인 — 계획 담당자에게」 · 지휘 표지를 확인해야만 쓴다. 지휘자 없는 게이트는 셋 다 맞지 않고, 맞추려면 그 확인 장치를 넓혀야 한다. 질문 하나를 줄이자고 넓히지 않는다. `record --spec` 은 team 형식이면 INTENT.md 에 쓰려 하므로(`human_gate: 끔` 일 때) 커밋 펜스가 담지 않는 파일이 더러워진다. 그래서 이 갈래는 team 형식에서는 부르지 않는다.
+- **team 형식 과제(layout: team 로드맵의 과제 폴더 안 설계문서 — 지휘자의 `team_intent` 와 같은 판별)는 승인 줄을 적지 않는다** — 지휘자가 지금처럼 다시 묻는다. team 형식의 사람 줄은 `record --human` 이 세션 기록에서 질문 머리(`ask-head`) · 통과 라벨 「승인 — 계획 담당자에게」 · 지휘 표지를 확인해야만 쓴다. 지휘자 없는 게이트는 셋 다 맞지 않고, 맞추려면 그 확인 장치를 넓혀야 한다. 질문 하나를 줄이자고 넓히지 않는다. `record --spec` 은 team 형식이면 INTENT.md 에 쓰려 하므로(`human_gate: 끔` 일 때) 커밋 펜스가 담지 않는 파일이 더러워진다. 그래서 이 갈래는 team 형식에서는 부르지 않는다.
 - 병렬 질문(「병렬」 · 「차례로」)을 이 갈래에 붙이지 않는다. 다음 에픽을 지휘자가 승인할 때 「진행 중 에픽과 겹칠까」 갈래(`conducting-step-3.md` 병렬 질문)가 다시 묻는다.
 - 승인 줄의 자리를 frontmatter · 로드맵 상태 파일 · 지휘 기계 상태로 옮기지 않는다. 읽는 쪽이 이미 `## 지휘 기록` 을 읽으므로 새 약속이 생기지 않게 한다.
 - 로드맵 에픽이 아닌 갈래 · 지휘 세션이 돌린 갈래는 바꾸지 않는다.
@@ -49,18 +49,20 @@ team 형식은 그대로 두기로 했다 — 사용자가 위 「하지 않는 
 - AC2. 기타 칸 「`/new` 후」 갈래도 같은 줄을 적은 뒤 커밋 펜스를 돈다.
 - AC3. team 형식 과제면 승인 줄을 적지 않는다(INTENT.md 가 바뀌지 않는다).
 - AC4. 승인 줄 쓰기가 실패해도 커밋 펜스와 지휘자 부르기는 이어진다.
+- AC5. 기본 브랜치 · detached HEAD 에서는 승인 줄을 적지 않는다 — 깨끗하던 설계문서가 그대로라 커밋 펜스가 전처럼 CLEAN 을 내고 지휘자로 간다(#382 리뷰).
+- AC6. 적은 뒤 `roadmap_model.approval_date` 로 다시 읽어 오늘 날짜가 아니면 WRITTEN 이 아니라 FAILED 로 알린다 — 「적었다」 는 확인한 사실이다(#382 리뷰).
 
 ## 테스트할 자리
 
 | 자리 | 확인할 동작 | 잡는 것 · 못 잡는 것 | 테스트 파일 |
 |---|---|---|---|
-| 승인 줄 펜스(`roadmap-approval`)를 실제 git 저장소에서 돌린 판결 줄 · 커밋된 설계문서 | 승인 줄 펜스 → 커밋 펜스 뒤 HEAD 의 설계문서를 `roadmap_model.approval_date` 가 오늘 날짜로 읽는다(AC1). INTENT.md 옆이면 SKIPPED · 파일 그대로(AC3). `record` 실패면 FAILED 판결이고 펜스는 rc 0 · 커밋 펜스가 잇는다(AC4). 고른 글의 따옴표 · `$` 가 셸로 새지 않는다 | 잡는 것: 펜스 동작 · 읽는 쪽과의 이음. 못 잡는 것: 모델이 그 갈래에서 펜스를 실제로 부르는지 | `plugins/spec-distill/tests/test_spec_review_commit_fence.sh` |
+| 승인 줄 펜스(`roadmap-approval`)를 실제 git 저장소에서 돌린 판결 줄 · 커밋된 설계문서 | 승인 줄 펜스 → 커밋 펜스 뒤 HEAD 의 설계문서를 `roadmap_model.approval_date` 가 오늘 날짜로 읽는다(AC1). team 로드맵의 과제 폴더(하위 폴더 · `human_gate: 끔` 포함)면 SKIPPED · 파일 그대로(AC3). 기본 브랜치 · detached 면 SKIPPED · 커밋 펜스 CLEAN(AC5). 다시 읽어 날짜가 안 읽히면 FAILED(AC6). `record` 실패면 FAILED 판결이고 펜스는 rc 0 · 커밋 펜스가 잇는다(AC4). 고른 글의 따옴표 · `$` 가 셸로 새지 않는다 | 잡는 것: 펜스 동작 · 읽는 쪽과의 이음. 못 잡는 것: 모델이 그 갈래에서 펜스를 실제로 부르는지 | `plugins/spec-distill/tests/test_spec_review_commit_fence.sh` |
 | 「로드맵 에픽이면」 문단(모델이 따르는 걸음) | 승인이면 미커밋 확인 → 승인 줄 펜스 → 커밋 펜스 순서로 돈다. 「`/new` 후」 갈래도 승인 줄 펜스를 돈다 | 잡는 것: 걸음 문장이 지워지거나 순서가 뒤집힘. 못 잡는 것: 모델의 실제 실행 | `plugins/spec-distill/tests/test_review_handoff_order.sh`(문단 전문 핀 · 순서) |
 | 펜스 앞 대입 자리 | 승인 줄 펜스 앞 산문이 `spec_path` · `approval_choice` 로 경로 대입 줄을 가리킨다 | 잡는 것: 대입 안내 빠짐. 못 잡는 것: 없음 | `plugins/spec-distill/tests/test_ledger_wiring.sh`(AC14 자리별) |
 
 ## 구현자에게 남긴 것
 
-- (계획에서 정함 — 설계자 판단) 승인 줄 쓰기는 표지 `roadmap-approval` 의 펜스로 둔다. 실행 테스트로 물 수 있고, 커밋 펜스와 같은 꼴이다. 날짜는 펜스 안 `date +%F`. team 형식 판별은 같은 SKILL 의 「설계 파일 옆에 INTENT.md」 기준을 쓴다.
+- (계획에서 정함 — 설계자 판단) 승인 줄 쓰기는 표지 `roadmap-approval` 의 펜스로 둔다. 실행 테스트로 물 수 있고, 커밋 펜스와 같은 꼴이다. 날짜는 펜스 안 `date +%F`. team 형식 판별은 처음에 「설계 파일 옆에 INTENT.md」 로 짐작했으나, qg 리뷰가 과제 하위 폴더를 놓친다고 짚어 지휘자의 `team_intent` 로 바꿨다. 「-」 로 시작하는 글 · 레포 밖 작업 폴더를 위해 `--choice=` · `--root` 로 넘긴다. 여러 줄 기타 칸 글은 `approval_choice` 를 비워 넘기고 펜스가 SKIPPED 로 건너뛴다.
 
 ## 결정 기록
 
