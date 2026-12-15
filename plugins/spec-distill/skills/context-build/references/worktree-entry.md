@@ -10,7 +10,7 @@
 | `NEW` | 첫 라운드에서 주제를 정한 직후, 상태 파일을 만들기 전 |
 | `RESUME` · `LEGACY` | 따르지 않는다 — 상태 파일이 이미 그 자리에 있다 |
 
-`EnterWorktree` 도구가 없으면 아래 펜스를 돌리지 않고 맨 아래 「현재 디렉토리에서 · 도구 없음」 으로 간다.
+`EnterWorktree` 도구가 없어도 아래 판정 펜스는 돈다 — 판결이 `ASK` 인데 도구가 없으면 질문을 띄우지 않고 맨 아래 「현재 디렉토리에서 · 도구 없음」 으로 간다. `SKIP` 이면 도구와 상관없이 그대로 진행한다.
 
 ## 판정 펜스
 
@@ -34,14 +34,14 @@ case "$SEED_ABS" in ""|*"<"*) ;; *)
   rv="$(python3 "$SD/scripts/raw_source.py" locate --seed "$SEED_ABS" --absolute 2>/dev/null)" || rv=""
   case "$rv" in "raw-source: FOUND "*)
     a="${rv#raw-source: FOUND }"
-    if awk '/^## /{f=($0 ~ /^## 5\. degrade/)} f' "$a" | grep -qF '워크트리 없음 — 거절'; then echo "worktree-ask: SKIP 의도 맞추기에서 워크트리를 거절했다"; exit 0; fi ;;
+    if awk '/^## /{f=($0 == "## 5. degrade")} f' "$a" | grep -qF '워크트리 없음 — 거절'; then echo "worktree-ask: SKIP 의도 맞추기에서 워크트리를 거절했다"; exit 0; fi ;;
   esac ;;
 esac
 echo "worktree-ask: ASK"
 ```
 <!-- context-worktree-check:end -->
 
-의도 맞추기에서 워크트리를 거절한 기록(그 audit `## 5. degrade` 의 «워크트리 없음 — 거절»)이 있으면 질문을 띄우지 않는다 — 사용자는 의도 맞추기에서 이미 한 번 골랐다.
+의도 맞추기에서 워크트리를 거절한 기록(그 audit 의 제목 줄이 정확히 `## 5. degrade` 인 절의 «워크트리 없음 — 거절»)이 있으면 질문을 띄우지 않는다 — 사용자는 의도 맞추기에서 이미 한 번 골랐다. «EnterWorktree 부재» 는 거절이 아니므로 묻는다.
 
 ## 질문
 
@@ -88,9 +88,9 @@ AskUserQuestion({ questions: [{
 1. `EnterWorktree(name=<kebab-topic>)` — 만들어지는 브랜치에는 `worktree-` 접두가 붙는다.
 2. `git branch -m <접두><kebab-topic>`
 3. `python3 "${CLAUDE_PLUGIN_ROOT}"/scripts/workspace.py own --worktree . --purpose context-build` — 실패해도 진행한다.
-4. seed 로 시작했으면 seed 와 그 framing 기록(seed 이름 끝의 `.md` 를 `.audit.md` 로 바꾼 파일)을 새 워크트리의 같은 상대경로로 복사한다 — 그 자리에 없거나 내용이 다르면 복사한다. 새 워크트리는 origin 기준이라 커밋하지 않은 seed · push 하지 않은 커밋의 seed 가 없다. 복사한 파일은 끝의 커밋 펜스가 brief 와 함께 커밋한다.
+4. seed 로 시작했으면 seed 와 그 framing 기록(seed 이름 끝의 `.md` 를 `.audit.md` 로 바꾼 파일)을 새 워크트리의 같은 상대경로로 가져온다. 원래 checkout 에서 추적 안 된 파일이면 옮기고(`mv`) — 원본이 남으면 머지 뒤 원래 checkout 의 `git pull` 이 같은 파일에 막힌다 —, 추적되는 파일이면 복사한다(`cp`). 워크트리의 그 자리에 같은 내용이 있으면 그대로 두고, 다른 내용이 있으면 옮기지 않고 두 경로를 보이고 멈춘다. 새 워크트리는 origin 기준이라 커밋하지 않은 seed · push 하지 않은 커밋의 seed 가 없다. 가져온 파일은 끝의 커밋 펜스가 brief 와 함께 커밋한다.
 5. 그 뒤 seed 절대경로는 워크트리 안의 경로다 — 진입 단계 2 의 `seed 원문 대조` 줄을 새 경로로 다시 내고, 상태 파일과 `원자료 — 판결 뒤` 펜스(`state-file.md`)는 워크트리 안에서 돈다.
-6. 워크트리 절대경로와 「이어 갈 때는 이 워크트리 폴더에서 세션을 열고 같은 줄을 다시 부른다」 를 한 줄로 보인다 — 상태 파일이 워크트리 안에 있어, 원래 checkout 에서 다시 부르면 앞 진행을 찾지 못하고 새로 시작한다.
+6. 상태 파일을 만든 직후 워크트리 절대경로와 이어 가는 줄 `/spec-distill:context-build @<상태 파일 절대경로>` 를 보이고, 끊기면 이 워크트리 폴더에서 세션을 열고 그 줄을 부르라고 알린다 — 상태 파일 경로로 불러야 앞 진행(`RESUME`)을 잇는다. seed 경로로 다시 부르면 그 seed 자리에서 앞 진행을 찾아 원래 checkout 에서는 못 찾는다.
 
 ## 「현재 디렉토리에서」 · 도구 없음
 

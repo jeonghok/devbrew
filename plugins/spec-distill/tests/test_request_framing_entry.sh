@@ -199,7 +199,10 @@ SECOND="$(awk 'index($0,"**다른 다음 단계(둘째 질문).**")==1{print;exi
 [ -n "$NOSUG" ] && [ -n "$SECOND" ] && ok "AC6b(양성 대조): 두 문단을 떴다" || no "AC6b: 「제안이 없으면」 · 「다른 다음 단계」 문단을 뜨지 못했다"
 assert_not_contains "$NOSUG" '워크트리가 아니어서' "AC6b: 「제안이 없으면」 문단에 워크트리 밖 미커밋 갈래가 없다"
 assert_contains "$NOSUG" '이 예외는 컨텍스트 쌓기에만 선다' "AC6b: 미커밋이어도 부르는 예외가 컨텍스트 쌓기에만 선다"
-assert_contains "$SECOND" '미커밋이면 컨텍스트 쌓기가 아닌 단계는 git 저장소가 아닐 때만 부른다' "AC6b: 둘째 질문에서 고른 다른 단계는 미커밋이면 git 저장소 밖에서만 부른다"
+assert_contains "$NOSUG" '컨텍스트 쌓기 커밋 펜스가 원자료를 찾으면 seed 를 함께 커밋한다' "2차 H: seed 를 함께 커밋한다는 문장은 원자료를 찾을 때의 조건이다"
+assert_contains "$SECOND" '컨텍스트 쌓기가 아닌 단계를 부르는 것은 커밋했을 때와 «미커밋 — git 저장소가 아니다» 일 때뿐이다 — 그 밖의 결과는 모두 부르지 않고 사유 한 줄 · 손으로 커밋할 파일 목록 · 다음 단계 줄 · 위치를 보이고, 브랜치에서 커밋한 뒤 다음 단계 줄을 입력하라고 알린 뒤 턴을 끝낸다(polite stop 이 아니다).' "AC6b · 2차 A: 다른 단계를 부르는 경우만 적고, 그 밖은 모두 멈춘다(문장 전체)"
+assert_contains "$SECOND" '기타 칸 「/new 후」 도 같은 결과면 두 줄과 함께 사유 한 줄 · 손으로 커밋할 파일 목록 · 위치를 보이고, 브랜치에서 커밋한 뒤 두 줄을 입력하라고 알린다.' "2차 B: 의도 맞추기 「/new 후」 도 미커밋이면 커밋 안내를 낸다"
+assert_not_contains "$SECOND" '미커밋이면 컨텍스트 쌓기가 아닌 단계는 git 저장소가 아닐 때만 부른다' "2차 A: 옛 꼴 문장이 없다(양성 짝: 위 문장 전체 단언)"
 # 최종 리뷰(재등급 Important) — AP2 가드가 미커밋 멈춤 갈래를 polite stop 으로 부르면 모델이 그래도 부를 수 있다
 AP2I="$(awk 'index($0,"- **polite stop 금지 (AP2)**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$SK" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$AP2I" '컨텍스트 쌓기를 부르지 않고 설명만 하고 끝내는 것입니다' "Final-AP2(양성 대조): 의도 맞추기 AP2 불릿을 떴다"
@@ -209,15 +212,16 @@ grep -qE '워크트리 절대경로|절대경로' <<<"$gate_flat" && ok "AC12: �
 grep -qF "git commit -q --only -m 'docs(intent): <topic> intent seed + audit' -- \"\$AUDIT\" \"\$SEED\"" <<<"$gate_block" && ok "AC12: 커밋은 메시지 리터럴을 단 한 줄 명령(경로 지정)" || no "AC12: 커밋 명령 모양 부재"
 # 경로 지정 커밋 — 이미 stage 된 다른 작업을 쓸어 담지 않는다. 펜스 두 줄을 실제 저장소에서 돈다.
 cm_block="$(awk '/^\*\*handoff 직전 커밋/{f=1} f&&/^```bash$/{c=1;next} c&&/^```$/{exit} c' "$SK")"
-grep -qxF 'git add -- "$AUDIT" "$SEED"' <<<"$cm_block" && ok "AC12: 커밋 펜스의 add 는 두 경로만" || no "AC12: 커밋 펜스 add 모양"
+grep -qF 'git add -- "$AUDIT" "$SEED" ||' <<<"$cm_block" && ok "AC12: 커밋 펜스의 add 는 두 경로만" || no "AC12: 커밋 펜스 add 모양"
 cmr="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$cmr" ] && [ -d "$cmr" ] || { echo "mktemp 실패"; exit 1; }
 cmr="$(cd "$cmr" && pwd -P)"; [ -n "$cmr" ] && [ "$cmr" != "/" ] || { echo "mktemp 경로 해석 실패"; exit 1; }
-# cm_repo <dir> — 기본 브랜치 main 을 origin 으로 정한 레포 + 의도 폴더의 seed · audit(커밋 전)
+# cm_repo <dir> [<기본 브랜치>] — 기본 브랜치(없으면 main)를 origin 으로 정한 레포 + 의도 폴더의 seed · audit(커밋 전)
 cm_repo() {
-  git init -q --bare -b main "$1.git"; git init -q -b main "$1"
+  local b="${2:-main}"
+  git init -q --bare -b "$b" "$1.git"; git init -q -b "$b" "$1"
   git -C "$1" config user.email t@t.t; git -C "$1" config user.name t
   git -C "$1" commit -q --allow-empty -m init
-  git -C "$1" remote add origin "$1.git"; git -C "$1" push -q origin main; git -C "$1" remote set-head origin --auto >/dev/null
+  git -C "$1" remote add origin "$1.git"; git -C "$1" push -q origin "$b"; git -C "$1" remote set-head origin --auto >/dev/null
   mkdir -p "$1/docs/superpowers/interview"
   printf 'a\n' > "$1/docs/superpowers/interview/2026-10-15-t-interview.audit.md"
   printf 's\n' > "$1/docs/superpowers/interview/2026-10-15-t-interview.md"
@@ -251,6 +255,18 @@ cm_repo "$cmr/b4"; git -C "$cmr/b4" remote remove origin; git -C "$cmr/b4" check
 cm_refused "B4 origin 없음" "$cmr/b4" "미커밋 — 기본 브랜치를 판정하지 못했다"
 mkdir -p "$cmr/b5/docs/superpowers/interview"
 cm_refused "B5 git 저장소 아님" "$cmr/b5" "미커밋 — git 저장소가 아니다"
+# B6 — 커밋이 실패해도(pre-commit 훅 거절) «미커밋» 으로 끝난다(2차 C)
+cm_repo "$cmr/b6"; git -C "$cmr/b6" checkout -q -b fix/t
+printf '#!/bin/sh\nexit 1\n' > "$cmr/b6/.git/hooks/pre-commit"; chmod +x "$cmr/b6/.git/hooks/pre-commit"
+b6_before="$(git -C "$cmr/b6" rev-parse HEAD)"
+assert_eq "$(cm_run "$cmr/b6" "$cmr/b6.out")" "1" "B6: 커밋이 실패하면 rc 1"
+assert_contains "$(cat "$cmr/b6.out")" "미커밋 — 커밋이 실패했다" "B6: 커밋이 실패하면 «미커밋 — 커밋이 실패했다» 를 낸다"
+assert_eq "$(git -C "$cmr/b6" rev-parse HEAD)" "$b6_before" "B6: 커밋이 생기지 않는다"
+# B7 — 기본 브랜치가 main 이 아닌 레포(trunk): trunk 위면 거절하고, main 은 기능 브랜치라 커밋한다
+cm_repo "$cmr/b7" trunk
+cm_refused "B7 기본 브랜치 trunk" "$cmr/b7" "미커밋 — 기본 브랜치(trunk)에 있다"
+git -C "$cmr/b7" checkout -q -b main
+assert_eq "$(cm_run "$cmr/b7" "$cmr/b7.out")" "0" "B7: 기본 브랜치가 trunk 인 레포의 main 에서는 커밋한다(이름 main 을 박지 않는다)"
 rm -rf "$cmr"
 # 음의 짝(R8) — 기본 브랜치의 레포 설정이 다른 인터뷰 폴더를 정하면 check-path 가 거부하고, 한 셸로 돌려도 git 두 줄은 돌지 않는다.
 cmn="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$cmn" ] && [ -d "$cmn" ] || { echo "mktemp 실패"; exit 1; }

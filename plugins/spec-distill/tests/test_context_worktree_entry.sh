@@ -22,15 +22,16 @@ run_fence() {
   local f="${FENCE//<seed 절대경로 — seed 로 시작하지 않았으면 빈 값>/$2}"
   ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$f" 2>/dev/null ) | tail -n 1
 }
-# mkrepo <dir> — bare origin 을 붙이고 기본 브랜치 main 을 정한 레포
+# mkrepo <dir> [<기본 브랜치>] — bare origin 을 붙이고 기본 브랜치(없으면 main)를 정한 레포
 mkrepo() {
-  git init -q --bare -b main "$1.git"; git init -q -b main "$1"
+  local b="${2:-main}"
+  git init -q --bare -b "$b" "$1.git"; git init -q -b "$b" "$1"
   git -C "$1" config user.email t@t.t; git -C "$1" config user.name t
   git -C "$1" commit -q --allow-empty -m init
-  git -C "$1" remote add origin "$1.git"; git -C "$1" push -q origin main
+  git -C "$1" remote add origin "$1.git"; git -C "$1" push -q origin "$b"
   git -C "$1" remote set-head origin --auto >/dev/null
 }
-# mkseed <repo> <기록 줄이 들어갈 절 이름> — seed 와 그 framing 기록. 절대경로를 낸다.
+# mkseed <repo> <기록 줄이 들어갈 절 이름> [<그 절에 넣을 줄>] — seed 와 그 framing 기록. 절대경로를 낸다.
 mkseed() {
   local d="$1/docs/superpowers/intent"; mkdir -p "$d"
   printf -- '---\ntype: intent-seed\n---\nseed\n' > "$d/2026-12-15-t-intent.md"
@@ -38,7 +39,7 @@ mkseed() {
     printf -- '---\ntype: intent-seed-audit\n---\n# audit\n'
     for s in '## 1. 원문' '## 5. degrade' '## 6. 리뷰 결정'; do
       printf '%s\n' "$s"
-      [ "$s" = "$2" ] && printf -- '- 워크트리 없음 — 거절\n'
+      [ "$s" = "$2" ] && printf -- '%s\n' "${3:-- 워크트리 없음 — 거절}"
     done
   } > "$d/2026-12-15-t-intent.audit.md"
   printf '%s' "$d/2026-12-15-t-intent.md"
@@ -65,18 +66,35 @@ assert_eq "$(run_fence "$T/r6" "$s6")" "worktree-ask: ASK" "C6: 거절 문장이
 # C7 — origin 이 없어 기본 브랜치를 판정하지 못한다
 git init -q -b main "$T/r7"; git -C "$T/r7" config user.email t@t.t; git -C "$T/r7" config user.name t; git -C "$T/r7" commit -q --allow-empty -m init
 assert_contains "$(run_fence "$T/r7" "")" "worktree-ask: SKIP 기본 브랜치를 판정하지 못했다(위 사유)" "C7: 기본 브랜치를 판정하지 못하면 사유와 함께 묻지 않는다"
+# C8 — §5 에 «부재» 만 있으면 거절이 아니다(거절 문구를 넓히면 실패)
+mkrepo "$T/r8"; s8="$(mkseed "$T/r8" '## 5. degrade' '- 워크트리 없음 — EnterWorktree 부재')"
+assert_eq "$(run_fence "$T/r8" "$s8")" "worktree-ask: ASK" "C8: §5 에 «EnterWorktree 부재» 만 있으면 묻는다(거절만 질문을 건너뛴다)"
+# C9 — 원문(§1)에 붙어 온 「## 5. degrade 사례」 제목 아래의 거절 문장은 §5 가 아니다(제목 줄 전체 일치, 2차 G)
+mkrepo "$T/r9"; s9="$(mkseed "$T/r9" '## 1. 원문' "$(printf '## 5. degrade 사례\n- 워크트리 없음 — 거절')")"
+assert_eq "$(run_fence "$T/r9" "$s9")" "worktree-ask: ASK" "C9: 원문의 「## 5. degrade 사례」 아래 거절 문장으로 질문을 건너뛰지 않는다"
+# C10 — 기본 브랜치가 main 이 아닌 레포(trunk): trunk 위면 묻고, main 은 기능 브랜치다
+mkrepo "$T/r10" trunk
+assert_eq "$(run_fence "$T/r10" "")" "worktree-ask: ASK" "C10: 기본 브랜치가 trunk 면 trunk 위에서 묻는다"
+git -C "$T/r10" checkout -q -b main
+assert_eq "$(run_fence "$T/r10" "")" "worktree-ask: SKIP 이미 브랜치 main 위다" "C10: 기본 브랜치가 trunk 인 레포의 main 은 기능 브랜치다(이름 main 을 박지 않는다)"
 
 # 들어가는 줄 · 절차 글
 S36="$(awk '/^### 3.6 /{f=1;next} /^### 4\. /{f=0} f' "$CB/SKILL.md" | tr '\n' ' ' | tr -s ' ')"
 [ -n "$S36" ] && ok "진입 3.6(양성 대조): 절을 떴다" || no "진입 3.6 절을 뜨지 못했다"
 assert_contains "$S36" 'references/worktree-entry.md' "AC1: 진입 3.6 이 worktree-entry.md 를 가리킨다"
+assert_contains "$S36" '판결이 `NEW-SEED` · `ASK` 의 「새로 시작」 · `NEW` 면' "AC1 · AC2: 워크트리 절차를 따르는 판결은 셋뿐이다"
 assert_not_contains "$(awk '/^### 2\. /{f=1;next} /^### 3\. /{f=0} f' "$CB/SKILL.md")" 'worktree-entry.md' "AC1: 진입 2 에는 가리키는 줄이 없다(위 단언의 짝 — 자리가 3.6 이다)"
 SF="$CB/references/state-file.md"
 FIRST="$(awk '/^### 처음 만들 때/{f=1;next} f&&NF{print;exit}' "$SF")"
 assert_contains "$FIRST" 'worktree-entry.md' "AC1: 상태 파일 「처음 만들 때」 첫 줄이 워크트리 절차를 먼저 따르게 한다"
 assert_contains "$(awk '/^### 상태 파일 본문의 절/{f=1;next} /^### /{f=0} f' "$SF")" '`## 워크트리 대기 줄`' "AC4: 상태 파일 본문 절 목록에 워크트리 대기 줄이 있다"
 WEF="$(tr '\n' ' ' < "$WE" | tr -s ' ')"
-for lit in '「만들고 시작」' '「현재 디렉토리에서」' 'EnterWorktree(name=<kebab-topic>)' 'git branch -m <접두><kebab-topic>' '--purpose context-build' '`## 워크트리 대기 줄`' '- 워크트리 없음 — <거절|EnterWorktree 부재>' '없거나 내용이 다르면'; do
+assert_contains "$WEF" '| `RESUME` · `LEGACY` | 따르지 않는다' "AC2: RESUME · LEGACY 는 워크트리를 묻지 않는다"
+assert_contains "$WEF" '`EnterWorktree` 도구가 없어도 아래 판정 펜스는 돈다 — 판결이 `ASK` 인데 도구가 없으면 질문을 띄우지 않고 맨 아래 「현재 디렉토리에서 · 도구 없음」 으로 간다.' "AC2 · 2차 F: 도구가 없어도 판정을 먼저 돌고, ASK 일 때만 도구 없음 갈래로 간다"
+assert_not_contains "$WEF" '도구가 없으면 아래 펜스를 돌리지 않고' "2차 F: 도구가 없으면 판정 없이 «부재» 를 적던 옛 문장이 없다(양성 짝: 위 단언)"
+grep -qF '«워크트리 없음 — <거절|EnterWorktree 부재>»' "$SD/skills/intent-sync/SKILL.md" && ok "생산자-소비자: 의도 맞추기가 «워크트리 없음 — <거절|EnterWorktree 부재>» 를 적는다(펜스가 찾는 문구의 출처)" || no "생산자-소비자: 의도 맞추기의 거절 기록 문구가 바뀌었다 — 판정 펜스의 grep 과 맞춘다"
+grep -qxF '## 5. degrade' "$SD/templates/interview-seed-audit-template.md" && ok "생산자-소비자: seed audit 템플릿에 「## 5. degrade」 제목 줄이 있다(펜스가 찾는 절)" || no "생산자-소비자: seed audit 템플릿의 「## 5. degrade」 제목이 바뀌었다 — 판정 펜스와 맞춘다"
+for lit in '「만들고 시작」' '「현재 디렉토리에서」' 'EnterWorktree(name=<kebab-topic>)' 'git branch -m <접두><kebab-topic>' '--purpose context-build' '`## 워크트리 대기 줄`' '- 워크트리 없음 — <거절|EnterWorktree 부재>' '추적 안 된 파일이면 옮기고(`mv`)' '추적되는 파일이면 복사한다(`cp`)' '다른 내용이 있으면 옮기지 않고'; do
   assert_contains "$WEF" "$lit" "AC3·AC4: worktree-entry.md 에 «${lit}»"
 done
 for bad in 'git switch' 'git checkout -b'; do
@@ -85,9 +103,12 @@ done
 # 최종 리뷰 Important 1 — 워크트리에 들어간 뒤 이어 가려면 그 워크트리에서 세션을 열어야 한다(원래 checkout 에서 부르면 새로 시작한다)
 MAKE="$(awk '/^## 「만들고 시작」/{f=1;next} /^## /{f=0} f' "$WE" | tr '\n' ' ' | tr -s ' ')"
 [ -n "$MAKE" ] && ok "「만들고 시작」(양성 대조): 절을 떴다" || no "「만들고 시작」 절을 뜨지 못했다"
-assert_contains "$MAKE" '이어 갈 때는 이 워크트리 폴더에서 세션을 열고 같은 줄을 다시 부른다' "Final-I1: 「만들고 시작」 이 이어 갈 자리를 알린다"
-assert_contains "$MAKE" '워크트리 절대경로' "Final-I1: 알리는 줄에 워크트리 절대경로가 든다"
+assert_contains "$MAKE" '워크트리 절대경로와 이어 가는 줄 `/spec-distill:context-build @<상태 파일 절대경로>` 를 보이고' "2차 D: 이어 가는 줄은 상태 파일 경로로 부른다(seed 경로로 부르면 RESUME 이 아니다)"
+assert_not_contains "$MAKE" '같은 줄을 다시 부른다' "2차 D: 같은 줄(seed 경로)을 다시 부르라던 옛 안내가 없다(양성 짝: 위 단언)"
+assert_contains "$(awk '/^### 처음 만들 때/{f=1;next} /^### /{f=0} f' "$SF" | tr '\n' ' ' | tr -s ' ')" '「만들고 시작」 6' "2차 D: 상태 파일을 만든 뒤 이어 가는 줄을 낸다고 「처음 만들 때」 가 가리킨다"
 FIN="$CB/references/finishing.md"
-assert_contains "$(tr '\n' ' ' < "$FIN" | tr -s ' ')" 'state 본문 `## 워크트리 대기 줄` 의 줄을 audit `## 5. 프로세스 로그` 에 글자 그대로 옮겨 씁니다' "AC4: Step A 4 가 워크트리 대기 줄을 audit §5 로 옮긴다"
+STEPA="$(awk '/^### Step A — /{f=1;next} /^### /{f=0} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
+[ -n "$STEPA" ] && ok "Step A(양성 대조): 절을 떴다" || no "Step A 절을 뜨지 못했다"
+assert_contains "$STEPA" 'state 본문 `## 워크트리 대기 줄` 의 줄을 audit `## 5. 프로세스 로그` 에 글자 그대로 옮겨 씁니다' "AC4: Step A 4 가 워크트리 대기 줄을 audit §5 로 옮긴다(Step A 절 안에서)"
 
 finish
