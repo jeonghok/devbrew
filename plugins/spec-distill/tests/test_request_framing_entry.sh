@@ -200,6 +200,10 @@ SECOND="$(awk 'index($0,"**다른 다음 단계(둘째 질문).**")==1{print;exi
 assert_not_contains "$NOSUG" '워크트리가 아니어서' "AC6b: 「제안이 없으면」 문단에 워크트리 밖 미커밋 갈래가 없다"
 assert_contains "$NOSUG" '이 예외는 컨텍스트 쌓기에만 선다' "AC6b: 미커밋이어도 부르는 예외가 컨텍스트 쌓기에만 선다"
 assert_contains "$SECOND" '미커밋이면 컨텍스트 쌓기가 아닌 단계는 git 저장소가 아닐 때만 부른다' "AC6b: 둘째 질문에서 고른 다른 단계는 미커밋이면 git 저장소 밖에서만 부른다"
+# 최종 리뷰(재등급 Important) — AP2 가드가 미커밋 멈춤 갈래를 polite stop 으로 부르면 모델이 그래도 부를 수 있다
+AP2I="$(awk 'index($0,"- **polite stop 금지 (AP2)**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$SK" | tr '\n' ' ' | tr -s ' ')"
+assert_contains "$AP2I" '컨텍스트 쌓기를 부르지 않고 설명만 하고 끝내는 것입니다' "Final-AP2(양성 대조): 의도 맞추기 AP2 불릿을 떴다"
+assert_contains "$AP2I" '미커밋이라 고른 다음 단계를 부르지 않고 턴을 끝내는 갈래는 polite stop 이 아니다' "Final-AP2: 의도 맞추기 AP2 가 미커밋 멈춤 갈래를 polite stop 에서 뺀다"
 grep -qE '\(③ · ④\)|①/② 에서만' <<<"$gate_flat" && no "AC12: 옛 ③/④ · ①/② 표기가 게이트 절에 남음" || ok "AC12: 옛 ③/④ · ①/② 표기 부재"
 grep -qE '워크트리 절대경로|절대경로' <<<"$gate_flat" && ok "AC12: 게이트 텍스트에 워크트리 경로" || no "AC12: 게이트 경로 안내 부재"
 grep -qF "git commit -q --only -m 'docs(intent): <topic> intent seed + audit' -- \"\$AUDIT\" \"\$SEED\"" <<<"$gate_block" && ok "AC12: 커밋은 메시지 리터럴을 단 한 줄 명령(경로 지정)" || no "AC12: 커밋 명령 모양 부재"

@@ -82,6 +82,11 @@ done
 for bad in 'git switch' 'git checkout -b'; do
   assert_not_contains "$WEF" "$bad" "Anti-goal: worktree-entry.md 에 지금 checkout 의 브랜치를 바꾸는 «${bad}» 가 없다(양성 짝: 위 EnterWorktree 단언)"
 done
+# 최종 리뷰 Important 1 — 워크트리에 들어간 뒤 이어 가려면 그 워크트리에서 세션을 열어야 한다(원래 checkout 에서 부르면 새로 시작한다)
+MAKE="$(awk '/^## 「만들고 시작」/{f=1;next} /^## /{f=0} f' "$WE" | tr '\n' ' ' | tr -s ' ')"
+[ -n "$MAKE" ] && ok "「만들고 시작」(양성 대조): 절을 떴다" || no "「만들고 시작」 절을 뜨지 못했다"
+assert_contains "$MAKE" '이어 갈 때는 이 워크트리 폴더에서 세션을 열고 같은 줄을 다시 부른다' "Final-I1: 「만들고 시작」 이 이어 갈 자리를 알린다"
+assert_contains "$MAKE" '워크트리 절대경로' "Final-I1: 알리는 줄에 워크트리 절대경로가 든다"
 FIN="$CB/references/finishing.md"
 assert_contains "$(tr '\n' ' ' < "$FIN" | tr -s ' ')" 'state 본문 `## 워크트리 대기 줄` 의 줄을 audit `## 5. 프로세스 로그` 에 글자 그대로 옮겨 씁니다' "AC4: Step A 4 가 워크트리 대기 줄을 audit §5 로 옮긴다"
 

@@ -90,6 +90,7 @@ AskUserQuestion({ questions: [{
 3. `python3 "${CLAUDE_PLUGIN_ROOT}"/scripts/workspace.py own --worktree . --purpose context-build` — 실패해도 진행한다.
 4. seed 로 시작했으면 seed 와 그 framing 기록(seed 이름 끝의 `.md` 를 `.audit.md` 로 바꾼 파일)을 새 워크트리의 같은 상대경로로 복사한다 — 그 자리에 없거나 내용이 다르면 복사한다. 새 워크트리는 origin 기준이라 커밋하지 않은 seed · push 하지 않은 커밋의 seed 가 없다. 복사한 파일은 끝의 커밋 펜스가 brief 와 함께 커밋한다.
 5. 그 뒤 seed 절대경로는 워크트리 안의 경로다 — 진입 단계 2 의 `seed 원문 대조` 줄을 새 경로로 다시 내고, 상태 파일과 `원자료 — 판결 뒤` 펜스(`state-file.md`)는 워크트리 안에서 돈다.
+6. 워크트리 절대경로와 「이어 갈 때는 이 워크트리 폴더에서 세션을 열고 같은 줄을 다시 부른다」 를 한 줄로 보인다 — 상태 파일이 워크트리 안에 있어, 원래 checkout 에서 다시 부르면 앞 진행을 찾지 못하고 새로 시작한다.
 
 ## 「현재 디렉토리에서」 · 도구 없음
 
