@@ -50,10 +50,17 @@ team 형식은 그대로 두기로 했다 — 사용자가 위 「하지 않는 
 - AC3. team 형식 과제면 승인 줄을 적지 않는다(INTENT.md 가 바뀌지 않는다).
 - AC4. 승인 줄 쓰기가 실패해도 커밋 펜스와 지휘자 부르기는 이어진다.
 
+## 테스트할 자리
+
+| 자리 | 확인할 동작 | 잡는 것 · 못 잡는 것 | 테스트 파일 |
+|---|---|---|---|
+| 승인 줄 펜스(`roadmap-approval`)를 실제 git 저장소에서 돌린 판결 줄 · 커밋된 설계문서 | 승인 줄 펜스 → 커밋 펜스 뒤 HEAD 의 설계문서를 `roadmap_model.approval_date` 가 오늘 날짜로 읽는다(AC1). INTENT.md 옆이면 SKIPPED · 파일 그대로(AC3). `record` 실패면 FAILED 판결이고 펜스는 rc 0 · 커밋 펜스가 잇는다(AC4). 고른 글의 따옴표 · `$` 가 셸로 새지 않는다 | 잡는 것: 펜스 동작 · 읽는 쪽과의 이음. 못 잡는 것: 모델이 그 갈래에서 펜스를 실제로 부르는지 | `plugins/spec-distill/tests/test_spec_review_commit_fence.sh` |
+| 「로드맵 에픽이면」 문단(모델이 따르는 걸음) | 승인이면 미커밋 확인 → 승인 줄 펜스 → 커밋 펜스 순서로 돈다. 「`/new` 후」 갈래도 승인 줄 펜스를 돈다 | 잡는 것: 걸음 문장이 지워지거나 순서가 뒤집힘. 못 잡는 것: 모델의 실제 실행 | `plugins/spec-distill/tests/test_review_handoff_order.sh`(문단 전문 핀 · 순서) |
+| 펜스 앞 대입 자리 | 승인 줄 펜스 앞 산문이 `spec_path` · `approval_choice` 로 경로 대입 줄을 가리킨다 | 잡는 것: 대입 안내 빠짐. 못 잡는 것: 없음 | `plugins/spec-distill/tests/test_ledger_wiring.sh`(AC14 자리별) |
+
 ## 구현자에게 남긴 것
 
-- SKILL 문단에서 승인 줄 쓰기를 펜스로 둘지 문장으로 둘지, 테스트를 어떤 꼴로 걸지(`docs/testing.md` 를 먼저 읽는다 — 이 갈래를 무는 기존 테스트: `test_spec_review_commit_fence.sh` · `test_roadmap_approval.py` · `test_proceed_gate_adopters.sh`).
-- 날짜를 어디서 얻는지(셸 `date +%F` 등).
+- (계획에서 정함 — 설계자 판단) 승인 줄 쓰기는 표지 `roadmap-approval` 의 펜스로 둔다. 실행 테스트로 물 수 있고, 커밋 펜스와 같은 꼴이다. 날짜는 펜스 안 `date +%F`. team 형식 판별은 같은 SKILL 의 「설계 파일 옆에 INTENT.md」 기준을 쓴다.
 
 ## 결정 기록
 
