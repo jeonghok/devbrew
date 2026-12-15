@@ -367,6 +367,29 @@ case_filter_failure_is_exit_4() {
   assert_eq "$out" "" "filter_failure: stdout 은 비어 있다"
   rmrepo
 }
+# 지운 테스트 자리에 같은 이름의 폴더가 있어도 그 테스트는 없는 것이다 — 파일이나 링크만 「있다」.
+case_dir_in_place_of_test_not_candidate() {
+  mkrepo; ( cd "$R" && rm tests/test_foo.py && mkdir tests/test_foo.py && echo 'x=2' > src/foo.py && echo y > web/bar.test.ts )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "dir_in_place: exit 0"
+  lack "$out" "tests/test_foo.py" "dir_in_place: 같은 이름의 폴더만 남은 테스트는 후보가 아니다"
+  want "$out" "web/bar.test.ts" "dir_in_place: 남은 바뀐 테스트는 후보다(짝)"
+  rmrepo
+}
+# git 이 따옴표로 감싸 낸 경로(이름에 큰따옴표 · 역슬래시)는 작업 트리에서 찾을 수 없다 — 있는지 확인하지 못했으니 exit 4 다(R17).
+quoted_layout() { printf 'x\n' > 'lib/tests/test_a"b.py'; }
+case_quoted_path_is_exit_4() {
+  mkrepo quoted_layout; ( cd "$R" && echo y >> 'lib/tests/test_a"b.py' )
+  local out rc err; out=$(cands); rc=$?
+  err=$( (cd "$R" && bash "$SUT") 2>&1 >/dev/null )
+  assert_eq "$rc" "4" "quoted: 따옴표로 감싼 후보는 exit 4"
+  assert_eq "$out" "" "quoted: stdout 은 비어 있다"
+  assert_contains "$err" "test_a" "quoted: 확인하지 못한 경로를 stderr 에 싣는다"
+  ( cd "$R" && git checkout -q -- . )
+  out=$(cands); rc=$?
+  assert_eq "$rc:$out" "0:" "quoted: 그 파일을 되돌리면 exit 0 · 후보 없음(짝)"
+  rmrepo
+}
 for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
          case_topic_mode_reads_the_tree case_total_contains_every_candidate case_emit_guards_only_lists_guards \
@@ -375,7 +398,7 @@ for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupp
          case_unstaged_deleted_mapped_test_not_candidate case_renamed_test_only_new_name \
          case_deleted_test_with_space case_deleted_source_keeps_mapped_test case_unreadable_test_dir_is_exit_4 \
          case_unreadable_unrelated_dir_is_not_exit_4 case_git_trace_is_not_exit_4 case_sparse_absent_test_not_candidate \
-         case_filter_failure_is_exit_4 \
+         case_filter_failure_is_exit_4 case_dir_in_place_of_test_not_candidate case_quoted_path_is_exit_4 \
          case_support_expands_path_dirs case_support_in_fixtures_folder case_support_in_spike_folder \
          case_support_in_fixture_app case_support_partial_component_name \
          case_support_in_tests_root case_shared_tests_fixture case_topic_mode_same; do

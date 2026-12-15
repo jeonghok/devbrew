@@ -142,10 +142,13 @@ else
   out=$(printf '%s\n%s\n%s\n%s\n' "$mapped" "$changed_tests" "$expanded" "$guarded" | sed '/^[[:space:]]*$/d' | sort -u)
 fi
 
-# on_disk <경로> — 작업 트리에 있는가. 0 있다 · 1 없다 · 2 확인하지 못했다(위 폴더에 들어가지 못한다).
+# on_disk <경로> — 작업 트리에 있는가. 0 있다 · 1 없다 · 2 확인하지 못했다(위 폴더에 들어가지 못한다)
+#   · 3 확인하지 못했다(git 이 이름의 큰따옴표 · 역슬래시 때문에 따옴표로 감싸 낸 경로라 디스크의 이름과 다르다).
+# 「있다」는 파일이나 링크뿐이다 — 같은 이름의 폴더만 남았으면 그 테스트는 없다.
 # 위 폴더를 루트부터 한 단계씩 본다: 들어갈 수 있는 폴더 안에 없으면 없는 것이고, 폴더 자리에 파일이 있어도 없는 것이다.
 on_disk() {
-  { [ -e "$1" ] || [ -L "$1" ]; } && return 0
+  case "$1" in '"'*) return 3 ;; esac
+  { [ -f "$1" ] || [ -L "$1" ]; } && return 0
   local d=. rest=$1
   while :; do
     case "$rest" in */*) d="$d/${rest%%/*}"; rest=${rest#*/} ;; *) return 1 ;; esac
@@ -155,16 +158,19 @@ on_disk() {
   done
 }
 if [ "$mode" = worktree ] && [ -n "$out" ]; then
-  kept=""
-  while IFS= read -r f; do
+  # 리다이렉션 · 파이프 없이 돈다 — 실패해서 후보를 조용히 줄일 단계를 두지 않는다.
+  kept=""; old_ifs=$IFS; IFS=$'\n'; set -f
+  for f in $out; do
     on_disk "$f"; r=$?
     case "$r" in
       0) kept="$kept$f"$'\n' ;;
       1) ;;
+      3) die4 "작업 트리에 있는지 확인하지 못한 후보가 있다 — git 이 따옴표로 감싸 낸 경로다(이름에 큰따옴표나 역슬래시): $f" ;;
       *) die4 "작업 트리에 있는지 확인하지 못한 후보가 있다 — 위 폴더에 들어가지 못한다: $f" ;;
     esac
-  done <<< "$out"
-  out=$(printf '%s' "$kept" | sed '/^$/d')
+  done
+  set +f; IFS=$old_ifs
+  out=${kept%$'\n'}
 fi
 [ -z "$out" ] || printf '%s\n' "$out"
 exit 0
