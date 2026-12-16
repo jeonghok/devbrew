@@ -5,6 +5,8 @@ CLI (판결은 stdout 마지막 줄):
   interview_state.py entry --arg <경로|""> --session <sid> [--cwd <dir>]
   interview_state.py migrate-legacy --session <sid> --topic <kebab> [--seed <경로>] [--date D] [--cwd <dir>]
     rc: 0 옮김 · 1 옮길 옛 파일 없음 · 2 자리 거부(링크 포함)/대상 이미 있음 · 3 읽기/쓰기 실패(옛 파일 그대로) 또는 옛 파일 삭제 실패
+  interview_state.py seed-states --seed <경로> [--cwd <dir>]
+    끝났든 아니든 이 seed 를 가리키는 상태 파일 수 `seed-states: <n>` · rc 2 = seed 가 링크이거나 작업 트리 밖이라 세지 못함
   interview_state.py seed-audit-for-session --session <sid> [--topic <kebab>] [--cwd <dir>]
     rc: 0 이름 하나 · 1 없음 · 2 둘 이상 · 3 의도 폴더를 정하지 못함(레포 설정이 깨짐)
     새 의도 폴더에서만 찾는다(옛 폴더는 보지 않는다). --topic 이면 그 주제(`<날짜>-<주제>-intent`)의 audit 만 센다 — 다른 주제의 것만 있으면 알리고 1.
@@ -90,7 +92,7 @@ def _candidate_dirs(real_dir: str, root, is_git: bool) -> list[Path]:
     return out
 
 
-def resume_candidates(seed: str, want: str) -> list[Path]:
+def resume_candidates(seed: str, want: str, include_done: bool = False) -> list[Path]:
     real_dir = os.path.dirname(os.path.realpath(seed))
     root, is_git = worktree_root(real_dir)
     found = sorted(p for d in _candidate_dirs(real_dir, root, is_git)
@@ -110,10 +112,20 @@ def resume_candidates(seed: str, want: str) -> list[Path]:
         fm = frontmatter_scalars(p) or {}
         if not kind_matches(fm.get("type"), CONTEXT_STATE) or fm.get("seed") != want:
             continue
-        if p.with_name(p.name[:-len(".state.md")] + ".md").exists():
+        if not include_done and p.with_name(p.name[:-len(".state.md")] + ".md").exists():
             continue
         out.append(p)
     return out
+
+
+def cmd_seed_states(a) -> int:
+    """끝났든 아니든 이 seed 를 원자료로 읽는 상태 파일 수 — 0 일 때만 워크트리로 옮겨도 앞 진행이 원자료를 잃지 않는다."""
+    sv = seed_value(a.seed, a.cwd)
+    if sv == "없음":
+        print("[spec-distill] seed 를 가리키는 상태 파일을 세지 못했다 — seed 가 링크이거나 작업 트리 밖이다", file=sys.stderr)
+        return 2
+    print("seed-states: {0}".format(len(resume_candidates(a.seed, sv, include_done=True))))
+    return 0
 
 
 def cmd_entry(a) -> int:
@@ -259,6 +271,10 @@ def main(argv=None) -> int:
     x.add_argument("--date", default=None)
     x.add_argument("--cwd", default=None)
     x.set_defaults(fn=cmd_migrate)
+    x = sp.add_parser("seed-states")
+    x.add_argument("--seed", required=True)
+    x.add_argument("--cwd", default=None)
+    x.set_defaults(fn=cmd_seed_states)
     x = sp.add_parser("seed-audit-for-session")
     x.add_argument("--session", required=True)
     x.add_argument("--topic", default="")

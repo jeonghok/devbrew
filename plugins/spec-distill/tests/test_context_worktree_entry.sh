@@ -83,6 +83,66 @@ assert_eq "$(run_fence "$T/r10" "")" "worktree-ask: SKIP 이미 브랜치 main �
 mkrepo "$T/r11"; s11="$(mkseed "$T/r11" '## 5. degrade')"; rm -f "${s11%.md}.audit.md"
 assert_contains "$(python3 "$SD/scripts/raw_source.py" locate --seed "$s11" --absolute)" "raw-source: LOST " "C11(양성 대조): framing 기록이 없으면 원자료 판결이 LOST 다"
 assert_eq "$(run_fence "$T/r11" "$s11")" "worktree-ask: ASK" "C11: framing 기록이 없으면 묻는다(LOST 를 거절로 읽지 않는다)"
+# C12 — CRLF 로 저장된 framing 기록의 거절도 거절이다(qg 3차)
+mkrepo "$T/r12"; s12="$(mkseed "$T/r12" '## 5. degrade')"
+a12="${s12%.md}.audit.md"; sed 's/$/\r/' "$a12" > "$a12.crlf" && mv "$a12.crlf" "$a12"
+grep -q $'\r$' "$a12" && ok "C12(양성 대조): fixture 의 framing 기록이 CRLF 다" || no "C12: fixture 를 CRLF 로 만들지 못했다"
+assert_eq "$(run_fence "$T/r12" "$s12")" "worktree-ask: SKIP 의도 맞추기에서 워크트리를 거절했다" "C12: CRLF framing 기록의 §5 거절도 다시 묻지 않는다"
+
+# 「만들고 시작」 4 — seed 가져오기 펜스(context-worktree-carry, qg 3차)
+CARRY="$(awk '/<!-- context-worktree-carry:begin -->/{f=1;next} /<!-- context-worktree-carry:end -->/{f=0} f' "$WE" 2>/dev/null | awk '/^```bash$/{c=1;next} c&&/^```$/{exit} c')"
+[ -n "$CARRY" ] && ok "가져오기 펜스(양성 대조): worktree-entry.md 에서 떴다" || no "가져오기 펜스: worktree-entry.md 에 context-worktree-carry 펜스가 없다"
+# run_carry <새 워크트리> <seed 원래 절대경로> — stdout+stderr 와 마지막 줄 rc=N
+run_carry() {
+  local f="${CARRY//<seed 원래 절대경로>/$2}"
+  ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$f" 2>&1; echo "rc=$?" )
+}
+# mkwt <repo> <워크트리> [<시작점>] — 원래 checkout 에 연결된 워크트리
+mkwt() { git -C "$1" worktree add -q -b "wt-${2##*/}" "$2" ${3:+"$3"} >/dev/null 2>&1; }
+REL="docs/superpowers/intent/2026-12-15-t-intent"
+# K1 — 추적 안 된 seed · 기록, 이 seed 를 읽는 상태 파일 없음 → 옮긴다
+mkrepo "$T/k1"; k1="$(mkseed "$T/k1" '## 1. 원문')"; mkwt "$T/k1" "$T/k1w"
+o1="$(run_carry "$T/k1w" "$k1")"
+assert_contains "$o1" "rc=0" "K1: 가져오기 펜스가 0 으로 끝난다"
+[ ! -e "$T/k1/$REL.md" ] && [ ! -e "$T/k1/$REL.audit.md" ] && [ -f "$T/k1w/$REL.md" ] && [ -f "$T/k1w/$REL.audit.md" ] \
+  && ok "K1: 추적 안 되고 읽는 상태 파일이 없으면 둘 다 옮긴다(원본이 남지 않는다)" || no "K1: 옮기지 않았다 — $o1"
+# K2 — 이미 끝난 앞 컨텍스트 쌓기가 이 seed 를 읽는다 → 복사(앞 상태 파일의 원자료를 지킨다)
+mkrepo "$T/k2"; k2="$(mkseed "$T/k2" '## 1. 원문')"; mkwt "$T/k2" "$T/k2w"
+printf -- '---\ntype: context-state\nseed: %s.md\n---\nx\n' "$REL" > "$T/k2/docs/superpowers/intent/2026-12-15-t-brief-context.state.md"
+printf -- '---\ntype: context-brief\n---\nx\n' > "$T/k2/docs/superpowers/intent/2026-12-15-t-brief-context.md"
+o2="$(run_carry "$T/k2w" "$k2")"
+[ -f "$T/k2/$REL.md" ] && [ -f "$T/k2/$REL.audit.md" ] && [ -f "$T/k2w/$REL.md" ] && [ -f "$T/k2w/$REL.audit.md" ] \
+  && ok "K2: 끝난 앞 진행이 같은 seed 를 읽으면 복사한다(원본이 남는다)" || no "K2: 원본을 옮겼거나 가져오지 않았다 — $o2"
+# K3 — 커밋은 됐지만 새 워크트리의 시작점(origin)에 없다 → 복사
+mkrepo "$T/k3"; k3="$(mkseed "$T/k3" '## 1. 원문')"; git -C "$T/k3" add -A; git -C "$T/k3" commit -q -m seed
+mkwt "$T/k3" "$T/k3w" origin/main
+o3="$(run_carry "$T/k3w" "$k3")"
+[ -f "$T/k3/$REL.md" ] && [ -f "$T/k3w/$REL.md" ] && [ -f "$T/k3w/$REL.audit.md" ] \
+  && ok "K3: 추적되는 파일은 복사한다" || no "K3: 추적 파일을 옮겼거나 가져오지 않았다 — $o3"
+# K4 — framing 기록이 없다(원자료 LOST) → seed 만 복사하고 원본을 남긴다
+mkrepo "$T/k4"; k4="$(mkseed "$T/k4" '## 1. 원문')"; rm -f "$T/k4/$REL.audit.md"; mkwt "$T/k4" "$T/k4w"
+o4="$(run_carry "$T/k4w" "$k4")"
+[ -f "$T/k4/$REL.md" ] && [ -f "$T/k4w/$REL.md" ] && ok "K4: 원자료를 찾지 못하면 seed 를 옮기지 않고 복사한다" || no "K4: seed 원본을 옮겼거나 가져오지 않았다 — $o4"
+assert_contains "$o4" "framing 기록을 찾지 못했다" "K4: 원자료를 찾지 못했다고 알린다"
+# K5 — framing 기록이 바깥 파일을 가리키는 링크다 → 가져오지 않고 멈춘다
+mkrepo "$T/k5"; k5="$(mkseed "$T/k5" '## 1. 원문')"; mkwt "$T/k5" "$T/k5w"
+mv "$T/k5/$REL.audit.md" "$T/k5-outside.audit.md"; ln -s "$T/k5-outside.audit.md" "$T/k5/$REL.audit.md"
+o5="$(run_carry "$T/k5w" "$k5")"
+[ ! -f "$T/k5w/$REL.audit.md" ] || [ -L "$T/k5w/$REL.audit.md" ] && ok "K5: 링크인 framing 기록의 내용을 보통 파일로 가져오지 않는다" || no "K5: 링크를 따라가 내용을 가져왔다 — $o5"
+[ -f "$T/k5/$REL.md" ] && ok "K5: seed 원본도 그대로다" || no "K5: seed 원본을 옮겼다 — $o5"
+# K6 — 새 워크트리의 그 자리에 다른 내용이 있다 → 둘 다 손대지 않고 멈춘다
+mkrepo "$T/k6"; k6="$(mkseed "$T/k6" '## 1. 원문')"; mkwt "$T/k6" "$T/k6w"
+mkdir -p "$T/k6w/docs/superpowers/intent"; printf 'other\n' > "$T/k6w/$REL.audit.md"
+o6="$(run_carry "$T/k6w" "$k6")"
+assert_contains "$o6" "rc=1" "K6: 다른 내용이 있으면 멈춘다(rc 1)"
+[ -f "$T/k6/$REL.md" ] && [ -f "$T/k6/$REL.audit.md" ] && [ ! -e "$T/k6w/$REL.md" ] \
+  && ok "K6: 멈출 때 아무것도 옮기지 않는다(먼저 다 본 뒤 옮긴다)" || no "K6: 멈추기 전에 일부를 옮겼다 — $o6"
+# K7 — 같은 내용이 이미 있으면 그대로 둔다
+mkrepo "$T/k7"; k7="$(mkseed "$T/k7" '## 1. 원문')"; mkwt "$T/k7" "$T/k7w"
+mkdir -p "$T/k7w/docs/superpowers/intent"; cp "$T/k7/$REL.md" "$T/k7w/$REL.md"
+o7="$(run_carry "$T/k7w" "$k7")"
+assert_contains "$o7" "rc=0" "K7: 같은 내용이 있으면 멈추지 않는다"
+[ -f "$T/k7w/$REL.audit.md" ] && ok "K7: 나머지 파일은 가져온다" || no "K7: 같은 내용 하나 때문에 나머지를 가져오지 않았다 — $o7"
 
 # 들어가는 줄 · 절차 글
 S36="$(awk '/^### 3.6 /{f=1;next} /^### 4\. /{f=0} f' "$CB/SKILL.md" | tr '\n' ' ' | tr -s ' ')"
@@ -100,7 +160,7 @@ assert_contains "$WEF" '`EnterWorktree` 도구가 없어도 아래 판정 펜스
 assert_not_contains "$WEF" '도구가 없으면 아래 펜스를 돌리지 않고' "2차 F: 도구가 없으면 판정 없이 «부재» 를 적던 옛 문장이 없다(양성 짝: 위 단언)"
 grep -qF 'audit §5 에 «워크트리 없음 — <거절|EnterWorktree 부재>»' "$SD/skills/intent-sync/SKILL.md" && ok "생산자-소비자: 의도 맞추기가 audit §5 에 «워크트리 없음 — <거절|EnterWorktree 부재>» 를 적는다(펜스가 찾는 문구와 절의 출처)" || no "생산자-소비자: 의도 맞추기의 거절 기록 문구나 적는 절이 바뀌었다 — 판정 펜스의 grep · awk 와 맞춘다"
 grep -qxF '## 5. degrade' "$SD/templates/interview-seed-audit-template.md" && ok "생산자-소비자: seed audit 템플릿에 「## 5. degrade」 제목 줄이 있다(펜스가 찾는 절)" || no "생산자-소비자: seed audit 템플릿의 「## 5. degrade」 제목이 바뀌었다 — 판정 펜스와 맞춘다"
-for lit in '「만들고 시작」' '「현재 디렉토리에서」' 'EnterWorktree(name=<kebab-topic>)' 'git branch -m <접두><kebab-topic>' '--purpose context-build' '`## 워크트리 대기 줄`' '- 워크트리 없음 — <거절|EnterWorktree 부재>' '추적 안 된 파일이면 옮기고(`mv`)' '추적되는 파일이면 복사한다(`cp`)' '진입 판결이 `ASK` 의 「새로 시작」 이면 추적 안 된 파일도 복사한다' '워크트리의 그 자리에 같은 내용이 있으면 그대로 두고' '다른 내용이 있으면 옮기지 않고'; do
+for lit in '「만들고 시작」' '「현재 디렉토리에서」' 'EnterWorktree(name=<kebab-topic>)' 'git branch -m <접두><kebab-topic>' '--purpose context-build' '`## 워크트리 대기 줄`' '- 워크트리 없음 — <거절|EnterWorktree 부재>' 'context-worktree-carry'; do
   assert_contains "$WEF" "$lit" "AC3·AC4: worktree-entry.md 에 «${lit}»"
 done
 for bad in 'git switch' 'git checkout -b'; do

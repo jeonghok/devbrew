@@ -294,6 +294,47 @@ class EntryTest(Base):
         self.assertEqual(last(out), "context-state: LEGACY %s" % legacy)
 
 
+class SeedStatesTest(Base):
+    """seed-states — 끝났든 아니든 이 seed 를 가리키는 상태 파일 수(워크트리로 원자료를 옮길지 정한다)."""
+    SEEDREL = "docs/superpowers/interview/2026-10-15-t-interview.md"
+
+    def test_none(self):
+        seed = self.put("2026-10-15-t-interview.md", "interview-seed")
+        rc, out, _ = run("seed-states", "--seed", str(seed), cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "seed-states: 0"))
+
+    def test_unfinished_state_counts(self):
+        seed = self.put("2026-10-15-t-interview.md", "interview-seed")
+        self.put("2026-10-15-t-brief-interview.state.md", "interview-state", "seed: %s\n" % self.SEEDREL)
+        rc, out, _ = run("seed-states", "--seed", str(seed), cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "seed-states: 1"))
+
+    def test_finished_state_counts(self):
+        seed = self.put("2026-10-15-t-interview.md", "interview-seed")
+        self.put("2026-10-15-t-brief-interview.state.md", "interview-state", "seed: %s\n" % self.SEEDREL)
+        self.put("2026-10-15-t-brief-interview.md", "interview-brief")
+        rc, out, _ = run("entry", "--arg", str(seed), "--session", SID, cwd=self.tmp)
+        self.assertTrue(last(out).startswith("context-state: NEW-SEED "))   # 이어 갈 후보는 아니다
+        rc, out, _ = run("seed-states", "--seed", str(seed), cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "seed-states: 1"))           # 그래도 이 seed 를 읽는 상태 파일이다
+
+    def test_other_seed_state_does_not_count(self):
+        seed = self.put("2026-10-15-t-interview.md", "interview-seed")
+        self.put("2026-10-15-u-brief-interview.state.md", "interview-state",
+                 "seed: docs/superpowers/interview/2026-10-14-u-interview.md\n")
+        rc, out, _ = run("seed-states", "--seed", str(seed), cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "seed-states: 0"))
+
+    def test_linked_seed_is_not_counted_as_zero(self):
+        real = Path(tempfile.mkdtemp()).resolve() / "s.md"
+        real.write_text("---\ntype: interview-seed\n---\nx\n", encoding="utf-8")
+        link = self.iv / "2026-10-15-t-interview.md"
+        os.symlink(str(real), str(link))
+        rc, out, _ = run("seed-states", "--seed", str(link), cwd=self.tmp)
+        self.assertEqual(rc, 2)
+        self.assertNotIn("seed-states: 0", out)
+
+
 class MigrateTest(Base):
     def legacy(self):
         p = self.tmp / ".claude" / "spec-distill" / SID / "state.local.md"
