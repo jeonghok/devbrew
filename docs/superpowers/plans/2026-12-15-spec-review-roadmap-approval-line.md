@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-15-spec-review-roadmap-approval-line-design.md`
 
+> 실행 뒤 리뷰 · qg 수정으로 코드가 이 계획에서 나아갔다(판 번호 · 빈 고른 글 · team 판별 · 인자 꼴 · 건너뛰는 경우). 펜스의 정본은 `skills/spec-review/SKILL.md` 의 `roadmap-approval` 펜스이고, 바뀐 까닭은 설계문서의 「구현자에게 남긴 것」 · 수용 기준에 있다.
+
 ## Global Constraints
 
 - 승인 줄 꼴은 있는 그대로: `- spec 승인 · <YYYY-MM-DD> · 「<고른 선택지 원문>」`(`conductor_ledger.approval_line`). 새로 만들지 않는다.
