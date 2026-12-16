@@ -254,6 +254,22 @@ case_deleted_test_not_candidate_worktree() {
   rmrepo
 }
 # 토픽 모드 — 끝 트리에 없는 셸 · .py 테스트는 후보가 아니다. 남은 바뀐 테스트는 후보다.
+case_gitlink_in_place_of_test_not_candidate() {
+  mkrepo
+  ( cd "$R" && sha=$(git rev-parse HEAD) && git rm -q --cached tests/test_foo.py && rm tests/test_foo.py \
+      && mkdir tests/test_foo.py && git update-index --add --cacheinfo "160000,$sha,tests/test_foo.py" \
+      && echo y > web/bar.test.ts && git add web/bar.test.ts )
+  local out tree
+  out=$(cands)
+  lack "$out" "tests/test_foo.py" "gitlink: 테스트 자리의 하위 모듈은 후보가 아니다(작업 트리)"
+  want "$out" "web/bar.test.ts" "gitlink: 남은 바뀐 테스트는 후보다(작업 트리 · 짝)"
+  ( cd "$R" && git commit -qm sub )
+  tree=$(git -C "$R" rev-parse 'HEAD^{tree}'); out=$(cands --topic main "$tree")
+  lack "$out" "tests/test_foo.py" "gitlink: 테스트 자리의 하위 모듈은 후보가 아니다(토픽 — 두 모드가 같다)"
+  want "$out" "web/bar.test.ts" "gitlink: 남은 바뀐 테스트는 후보다(토픽 · 짝)"
+  rmrepo
+}
+
 case_deleted_test_not_candidate_topic() {
   mkrepo; ( cd "$R" && git rm -q tests/test_foo.py lib/tests/test_lock.sh && echo y > web/bar.test.ts \
             && git add -A && git commit -qm del )
@@ -693,12 +709,12 @@ case_guards_glob_is_not_expanded_on_disk() {
 case_guards_split_needs_no_temp_file() {
   mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
   local S out rc; S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
-  # -c 로 불릴 때만 read -a 를 막고, 스크립트로 불리면(resolve-baseline.sh 의 env bash) 그대로 넘긴다.
+  # -c 로 불릴 때만 배열 읽기(-a · -ra 처럼 붙여 쓴 꼴도)를 막고, 스크립트로 불리면(resolve-baseline.sh 의 env bash) 그대로 넘긴다.
   cat > "$S/bash" <<'SHIM'
 #!/bin/bash
 [ "${1:-}" = -c ] || exec /bin/bash "$@"
 prog=$2; shift 2
-exec /bin/bash -c 'read() { case " $* " in *" -a "*) return 1 ;; esac; builtin read "$@"; }
+exec /bin/bash -c 'read() { local x; for x in "$@"; do case "$x" in -*a*) return 1 ;; esac; done; builtin read "$@"; }
 '"$prog" "$@"
 SHIM
   chmod +x "$S/bash"
@@ -738,7 +754,7 @@ case_missing_python_part_is_exit_4() {
   rm -rf "$W"; rmrepo
 }
 
-for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
+for c in case_gitlink_in_place_of_test_not_candidate case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
          case_topic_mode_reads_the_tree case_total_contains_every_candidate case_emit_guards_only_lists_guards \
          case_subdirectory_run_matches_root_run \

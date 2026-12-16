@@ -317,7 +317,9 @@ def candidates(script_dir, argv):
         changed = set(names_z(["diff", "--name-only", boundary, tree],
                               "git diff 실패 (" + boundary + ".." + tree + ")"))
         entries = ls_tree(tree, "ls-tree 실패 (" + tree + ")")
-        universe = set(entries)
+        # 파일(blob)만 끝 쪽에 있는 것으로 센다 — 하위 모듈(commit)은 돌릴 파일이 아니다. 작업 트리 모드가
+        # 그 자리를 폴더로 보아 빼는 것과 같은 답이 된다.
+        universe = {n for n, (kind, _) in entries.items() if kind == "blob"}
 
     # 이름 일치 — 바뀐 소스의 이름으로 찾을 테스트 파일 이름.
     wanted = set()
