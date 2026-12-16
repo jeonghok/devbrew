@@ -23,7 +23,7 @@
 
 ## Review Focus
 
-1. seed 가 로컬 main 에만 커밋되고 push 되지 않았다 — 새 워크트리(origin 기준)에 seed 가 없다. 사용자는 복사된 seed 로 그대로 이어 가기를 기대한다 → Task 1 의 복사 절차가 「없거나 다르면 복사」 이고 그 문장을 잠근다.
+1. seed 가 로컬 main 에만 커밋되고 push 되지 않았다 — 새 워크트리(origin 기준)에 seed 가 없다. 사용자는 복사된 seed 로 그대로 이어 가기를 기대한다 → Task 1 의 복사 절차가 「없거나 다르면 복사」 이고 그 문장을 잠근다. *(qg 5차 뒤 정정: 다른 파일은 덮지 않고 사용자에게 보인다 — 설계 2차 E)*
 2. seed 의 의도 맞추기 audit 에 «워크트리 없음 — 거절» 이 §5 밖(예: §1 원문 인용)에만 있다 — 다시 물어야 한다 → Task 1 테스트 C6.
 3. origin/HEAD 가 없어 기본 브랜치를 판정하지 못한다 — 묻지 않고 사유 한 줄 → Task 1 테스트 C7.
 4. 기능 브랜치의 평범한 checkout 에서 의도 맞추기 워크트리를 거절했다 — seed 가 커밋되고 brainstorming 까지 간다 → Task 3 테스트 B3.
@@ -64,7 +64,7 @@ seed · audit 파일은 `raw_source.py locate --seed` 가 FOUND 를 내는 자�
 - `SKILL.md` 진입 단계 3.6 에 `references/worktree-entry.md` 를 가리키는 줄이 있다.
 - `state-file.md` `### 처음 만들 때` 첫 줄이 「만들기 전에 `worktree-entry.md`」 를 따르라고 한다.
 - `worktree-entry.md` 에 `「만들고 시작」` · `「현재 디렉토리에서」` · `EnterWorktree(name=<kebab-topic>)` · `git branch -m <접두><kebab-topic>` · `--purpose context-build` · `## 워크트리 대기 줄` 이 있고, `git switch` · `git checkout -b` 는 없다.
-- `worktree-entry.md` 의 복사 문장이 「없거나 내용이 다르면」 복사한다고 한다(Review Focus 1).
+- `worktree-entry.md` 의 복사 문장이 「없거나 내용이 다르면」 복사한다고 한다(Review Focus 1). *(qg 5차 뒤 정정: 다른 파일은 덮지 않고 사용자에게 보인다 — 설계 2차 E)*
 - `finishing.md` Step A 4 에 `## 워크트리 대기 줄` 을 audit `## 5. 프로세스 로그` 로 옮긴다는 줄이 있다.
 
 - [ ] **Step 2: 테스트를 돌려 실패를 본다**
@@ -98,7 +98,7 @@ esac
 echo "worktree-ask: ASK"
 ```
 
-「만들고 시작」 절차(설계 「동작 1」, 단계마다 단순 명령 하나): `EnterWorktree(name=<kebab-topic>)` → `git branch -m <접두><kebab-topic>` → `python3 "${CLAUDE_PLUGIN_ROOT}"/scripts/workspace.py own --worktree . --purpose context-build`(실패해도 진행) → seed 로 시작했으면 seed 와 그 audit 을 새 워크트리의 같은 상대경로로 복사한다 — 그 자리에 없거나 내용이 다르면 복사한다(push 안 된 커밋 · 커밋 안 된 수정이 새 워크트리에 없다). 복사한 뒤 seed 절대경로는 워크트리 안의 경로로 바꿔 쓰고, 진입 단계 2 의 `seed 원문 대조` 줄을 새 경로로 다시 낸다.
+「만들고 시작」 절차(설계 「동작 1」, 단계마다 단순 명령 하나): `EnterWorktree(name=<kebab-topic>)` → `git branch -m <접두><kebab-topic>` → `python3 "${CLAUDE_PLUGIN_ROOT}"/scripts/workspace.py own --worktree . --purpose context-build`(실패해도 진행) → seed 로 시작했으면 seed 와 그 audit 을 새 워크트리의 같은 상대경로로 복사한다 — 그 자리에 없거나 내용이 다르면 복사한다(push 안 된 커밋 · 커밋 안 된 수정이 새 워크트리에 없다). 복사한 뒤 seed 절대경로는 워크트리 안의 경로로 바꿔 쓰고, 진입 단계 2 의 `seed 원문 대조` 줄을 새 경로로 다시 낸다. *(qg 5차 뒤 정정: 다른 파일은 덮지 않고 사용자에게 보인다 — 설계 2차 E)*
 
 「현재 디렉토리에서」 · 도구 없음: 그대로 진행하고, 상태 파일을 만들 때 본문 `## 워크트리 대기 줄` 절에 `- 워크트리 없음 — <거절|EnterWorktree 부재>` 한 줄을 쓴다. `SKIP` 이면 이 줄을 쓰지 않는다.
 

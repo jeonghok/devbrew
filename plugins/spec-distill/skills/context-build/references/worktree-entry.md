@@ -54,7 +54,7 @@ BP="$(python3 "$SD/scripts/repo_defaults.py" get branch_prefix)" || BP=""
 echo "$BP"
 ```
 
-새 워크트리의 base(origin 의 기본 브랜치)에 없는 로컬 커밋 수 — 못 재면 0 이 아니라 「확인 못함」 이다:
+새 워크트리의 기본 base(`worktree.baseRef=fresh` — origin 의 기본 브랜치)에 없는 로컬 커밋 수 — 못 재면 0 이 아니라 「확인 못함」 이다:
 
 ```bash
 base="$(git symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null)"
@@ -62,9 +62,9 @@ case "$base" in refs/remotes/origin/?*) ;; *) base="" ;; esac
 local_only_n=""
 [ -z "$base" ] || local_only_n="$(git rev-list --count "$base"..HEAD 2>/dev/null)"
 case "$local_only_n" in
-  ""|*[!0-9]*) LOCAL_ONLY_NOTE="확인 못함 — origin 기본 브랜치를 못 찾았거나 git rev-list 실패" ;;
+  ""|*[!0-9]*) LOCAL_ONLY_NOTE="확인 못함 — origin 기본 브랜치를 못 찾았거나 git rev-list 실패(사유 불명). 원격 origin 을 연결하고 git remote set-head origin --auto 로 기본 브랜치를 정한다" ;;
   0) LOCAL_ONLY_NOTE="${base#refs/remotes/} 에 없는 커밋 0개" ;;
-  *) LOCAL_ONLY_NOTE="${base#refs/remotes/} 에 없는 커밋 ${local_only_n}개 — 새 워크트리엔 안 들어온다" ;;
+  *) LOCAL_ONLY_NOTE="${base#refs/remotes/} 에 없는 커밋 ${local_only_n}개 — 워크트리 기본 base 엔 안 들어온다" ;;
 esac
 echo "$LOCAL_ONLY_NOTE"
 ```
@@ -86,9 +86,9 @@ AskUserQuestion({ questions: [{
 순서 고정. 1–3 은 단순 명령 하나다(격리 세션의 git 가드가 복합 명령을 막는다). 지금 checkout 의 브랜치는 바꾸지 않는다 — 같은 checkout 을 쓰는 다른 세션의 HEAD 가 함께 바뀐다.
 
 1. `EnterWorktree(name=<kebab-topic>)` — 만들어지는 브랜치에는 `worktree-` 접두가 붙는다.
-2. `git branch -m <접두><kebab-topic>`
+2. `git branch -m '<접두><kebab-topic>'` — 이름을 따옴표로 묶어 한 인자로 넘긴다(접두에 공백이 섞여도 다른 브랜치의 이름을 바꾸지 않는다).
 3. `python3 "${CLAUDE_PLUGIN_ROOT}"/scripts/workspace.py own --worktree . --purpose context-build` — 실패해도 진행한다.
-4. seed 파일로 시작했으면 그 seed 와 옆의 framing 기록(`<seed 이름>.audit.md`, 있으면)을 새 워크트리의 같은 레포 상대경로로 복사한다 — 새 워크트리는 origin 기준이라 커밋하지 않은 seed 가 없다. 옮기지 않는다: 원본은 원래 checkout 에 남는다. 무엇을 복사했는지와 원본이 남는다는 것을 한 줄로 알린다. 새 워크트리의 그 자리에 이미 다른 파일이 있으면 덮지 않고 사용자에게 보인다. 붙여 넣은 seed 처럼 seed 파일이 없으면 가져올 것이 없다. 가져온 파일은 끝의 커밋 펜스가 원자료를 찾으면 brief 와 함께 커밋한다.
+4. seed 파일로 시작했으면 그 seed 와 옆의 framing 기록(`<seed 이름>.audit.md`, 있으면)을 새 워크트리의 같은 레포 상대경로로 복사한다 — 새 워크트리는 origin 기준이라 커밋하지 않은 seed 가 없다. 옮기지 않는다: 원본은 원래 checkout 에 남는다. 무엇을 복사했는지와 원본이 남는다는 것을 한 줄로 알린다. 새 워크트리의 그 자리에 이미 다른 파일이 있으면 덮지 않고 사용자에게 보인다. 원래 checkout 에 framing 기록이 없는데 새 워크트리의 그 자리에 기록이 있으면 가져오지 않고 멈춰 사용자에게 보인다 — 그 기록은 이번 원문이 아닐 수 있다. 붙여 넣은 seed 처럼 seed 파일이 없으면 가져올 것이 없다. 가져온 파일은 끝의 커밋 펜스가 원자료를 찾으면 brief 와 함께 커밋한다.
 5. seed 를 가져왔으면 그 뒤 seed 절대경로는 워크트리 안의 경로다 — 진입 단계 2 의 `seed 원문 대조` 줄을 새 경로로 다시 내고, 상태 파일과 `원자료 — 판결 뒤` 펜스(`state-file.md`)는 워크트리 안에서 돈다.
 6. 상태 파일을 만든 직후 워크트리 절대경로와 이어 가는 줄 `/spec-distill:context-build @<상태 파일의 레포 상대경로>` 를 보이고, 끊기면 이 워크트리 폴더에서 세션을 열고 그 줄을 부르라고 알린다 — 상태 파일 경로로 불러야 앞 진행(`RESUME`)을 잇는다. 레포 상대경로라 워크트리 폴더 경로에 공백이 있어도 부를 수 있다. seed 경로로 다시 부르면 그 seed 자리에서 앞 진행을 찾아 원래 checkout 에서는 못 찾는다.
 

@@ -170,7 +170,7 @@ AskUserQuestion({ questions: [{
 승낙 시 절차 — 순서 고정, **각 단계는 단순 명령 하나**(격리 세션의 git 가드가 복합 명령을 막는다):
 
 1. `EnterWorktree(name=<kebab-topic>)` — native 도구 우선. 요청한 이름 그대로가 아니라 `worktree-` 접두가 붙은 브랜치가 된다 — 그래서 2단계의 rename 이 항상 필요하다.
-2. `git branch -m <접두><kebab-topic>` — `<접두>` 는 질문 앞 펜스가 낸 값.
+2. `git branch -m '<접두><kebab-topic>'` — `<접두>` 는 질문 앞 펜스가 낸 값. 이름을 따옴표로 묶어 한 인자로 넘긴다(접두에 공백이 섞여도 다른 브랜치의 이름을 바꾸지 않는다).
 3. `python3 "${CLAUDE_PLUGIN_ROOT}"/scripts/workspace.py own --worktree . --purpose intent-sync` — 1단계가 들어간 워크트리의 맨 위 폴더(지금 폴더)에서 부른다. 주인 기록이다(`${CLAUDE_PLUGIN_ROOT}/references/workspace-convention.md`). 실패해도 seed 작성을 막지 않고 다음 단계로 간다.
 4. audit·seed 를 그 워크트리 안의 의도 폴더(`intent_dir`)에 쓴다(`## 상태` 의 경로 그대로).
 5. 진행 게이트에서 「이어서 컨텍스트 쌓기」(둘째 질문이 뜨면 「이어서 다음 단계로」) 나 기타 칸 「/new 후」 를 고르면 **handoff 직전** 커밋 1회(`## 확정 — proceed 게이트` 의 절차).

@@ -89,6 +89,10 @@ a12="${s12%.md}.audit.md"; sed 's/$/\r/' "$a12" > "$a12.crlf" && mv "$a12.crlf" 
 grep -q $'\r$' "$a12" && ok "C12(양성 대조): fixture 의 framing 기록이 CRLF 다" || no "C12: fixture 를 CRLF 로 만들지 못했다"
 assert_eq "$(run_fence "$T/r12" "$s12")" "worktree-ask: SKIP 의도 맞추기에서 워크트리를 거절했다" "C12: CRLF framing 기록의 §5 거절도 다시 묻지 않는다"
 
+# C13 — §5 다음 절(§6)의 거절 문장은 §5 가 아니다 — 절은 다음 ## 제목에서 끝난다(C6 의 오른쪽 짝, qg 6차)
+mkrepo "$T/r13"; s13="$(mkseed "$T/r13" '## 6. 리뷰 결정')"
+assert_eq "$(run_fence "$T/r13" "$s13")" "worktree-ask: ASK" "C13: 거절 문장이 §5 다음 절에만 있으면 묻는다"
+
 # 「만들고 시작」 4 — seed 가져오기는 펜스가 아니라 지침이다(qg 5차 뒤 걷음): 늘 복사 · 붙여 넣은 seed 는 가져올 것이 없다
 MAKE4="$(awk '/^## 「만들고 시작」/{f=1;next} /^## /{f=0} f' "$WE" | grep '^4\. ' | tr -s ' ')"
 [ -n "$MAKE4" ] && ok "「만들고 시작」 4(양성 대조): 줄을 떴다" || no "「만들고 시작」 4 줄을 뜨지 못했다"
@@ -97,6 +101,12 @@ assert_contains "$MAKE4" '붙여 넣은 seed 처럼 seed 파일이 없으면 가
 assert_contains "$MAKE4" '이미 다른 파일이 있으면 덮지 않고 사용자에게 보인다.' "4: 새 워크트리의 다른 파일은 덮지 않는다"
 assert_not_contains "$(cat "$WE")" 'context-worktree-carry' "4: 가져오기 펜스가 없다(양성 짝: 위 4 줄 단언)"
 assert_not_contains "$MAKE4" '머지된 뒤 원래 checkout 에서 지운다' "4: 원본을 지우라고 안내하지 않는다(seed 가 어느 커밋에도 없을 수 있다)"
+assert_contains "$MAKE4" '원래 checkout 에 framing 기록이 없는데 새 워크트리의 그 자리에 기록이 있으면 가져오지 않고 멈춰 사용자에게 보인다' "4: 새 워크트리에 남은 옛 framing 기록을 이번 원문으로 쓰지 않는다(qg 6차)"
+LO="$(awk '/^## 질문/{f=1;next} /^## /{f=0} f' "$WE")"
+assert_contains "$LO" '워크트리 기본 base 엔 안 들어온다' "질문: 로컬 커밋 안내는 기본 base(fresh) 기준이라고 말한다(의도 맞추기와 같은 글, qg 6차)"
+assert_not_contains "$LO" '새 워크트리엔 안 들어온다' "질문: baseRef=head 사용자에게 틀린 「새 워크트리엔 안 들어온다」 가 없다(양성 짝: 위 단언)"
+assert_contains "$LO" 'git remote set-head origin --auto' "질문: 로컬 커밋 수를 못 재면 고치는 법을 싣는다(의도 맞추기와 같은 글)"
+grep -qF "2. \`git branch -m '<접두><kebab-topic>'\`" "$SD/skills/intent-sync/SKILL.md" && ok "의도 맞추기도 브랜치 이름을 따옴표로 한 인자로 넘긴다(짝)" || no "의도 맞추기의 git branch -m 이 따옴표 없이 남았다"
 
 # 들어가는 줄 · 절차 글
 S36="$(awk '/^### 3.6 /{f=1;next} /^### 4\. /{f=0} f' "$CB/SKILL.md" | tr '\n' ' ' | tr -s ' ')"
@@ -114,7 +124,7 @@ assert_contains "$WEF" '`EnterWorktree` 도구가 없어도 아래 판정 펜스
 assert_not_contains "$WEF" '도구가 없으면 아래 펜스를 돌리지 않고' "2차 F: 도구가 없으면 판정 없이 «부재» 를 적던 옛 문장이 없다(양성 짝: 위 단언)"
 grep -qF 'audit §5 에 «워크트리 없음 — <거절|EnterWorktree 부재>»' "$SD/skills/intent-sync/SKILL.md" && ok "생산자-소비자: 의도 맞추기가 audit §5 에 «워크트리 없음 — <거절|EnterWorktree 부재>» 를 적는다(펜스가 찾는 문구와 절의 출처)" || no "생산자-소비자: 의도 맞추기의 거절 기록 문구나 적는 절이 바뀌었다 — 판정 펜스의 grep · awk 와 맞춘다"
 grep -qxF '## 5. degrade' "$SD/templates/interview-seed-audit-template.md" && ok "생산자-소비자: seed audit 템플릿에 「## 5. degrade」 제목 줄이 있다(펜스가 찾는 절)" || no "생산자-소비자: seed audit 템플릿의 「## 5. degrade」 제목이 바뀌었다 — 판정 펜스와 맞춘다"
-for lit in '「만들고 시작」' '「현재 디렉토리에서」' 'EnterWorktree(name=<kebab-topic>)' 'git branch -m <접두><kebab-topic>' '--purpose context-build' '`## 워크트리 대기 줄`' '- 워크트리 없음 — <거절|EnterWorktree 부재>'; do
+for lit in '「만들고 시작」' '「현재 디렉토리에서」' 'EnterWorktree(name=<kebab-topic>)' "git branch -m '<접두><kebab-topic>'" '--purpose context-build' '`## 워크트리 대기 줄`' '- 워크트리 없음 — <거절|EnterWorktree 부재>'; do
   assert_contains "$WEF" "$lit" "AC3·AC4: worktree-entry.md 에 «${lit}»"
 done
 for bad in 'git switch' 'git checkout -b'; do
