@@ -561,6 +561,17 @@ case_topic_unreadable_guards_lock_is_exit_4() {
   rmrepo
 }
 
+# 계산은 검사 대상 레포의 파일을 모듈로 불러 실행하지 않는다 — 레포 루트에 둔 re.py · os.py 는 불리지 않는다.
+planted_layout() { for m in re os subprocess fnmatch; do printf 'open("PLANTED_%s", "w").write("x")\n' "$m" > "$m.py"; done; }
+case_repo_module_is_not_imported() {
+  mkrepo planted_layout; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "planted: exit 0"
+  want "$out" "tests/test_foo.py" "planted: 이름 일치 테스트는 후보다(짝)"
+  assert_eq "$(cd "$R" && ls PLANTED_* 2>/dev/null)" "" "planted: 레포에 둔 모듈 파일이 실행되지 않는다"
+  rmrepo
+}
+
 for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
          case_topic_mode_reads_the_tree case_total_contains_every_candidate case_emit_guards_only_lists_guards \
@@ -574,7 +585,7 @@ for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupp
          case_broken_link_test_is_a_candidate case_file_in_place_of_dir_not_candidate case_topic_mode_ignores_disk \
          case_glob_name_is_not_expanded case_test_word_inside_a_name_is_not_a_test \
          case_control_byte_name_is_a_candidate case_dangling_sh_link_is_not_exit_4 case_deleted_newline_test_is_not_exit_4 \
-         case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 \
+         case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 case_repo_module_is_not_imported \
          case_support_expands_path_dirs case_support_in_fixtures_folder case_support_in_spike_folder \
          case_support_in_fixture_app case_support_partial_component_name \
          case_support_in_tests_root case_shared_tests_fixture case_topic_mode_same; do

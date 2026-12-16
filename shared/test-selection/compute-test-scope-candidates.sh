@@ -145,9 +145,7 @@ def read_head_worktree(name):
     except IsADirectoryError:
         return None
     except (FileNotFoundError, NotADirectoryError):
-        if on_disk(name) == UNSURE:
-            unreadable_lock(name)
-        return None            # 지운 락이거나 대상 없는 링크 — 읽을 선언이 없다
+        return None            # 지운 락이거나 대상 없는 링크 — 읽을 선언이 없다(들어가지 못하면 권한 오류다)
     except OSError as e:
         if e.errno == errno.ELOOP:
             return None        # 링크가 돌고 돈다 — 읽을 내용이 없다
