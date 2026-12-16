@@ -675,6 +675,19 @@ case_unreadable_python_part_is_exit_4() {
   assert_contains "$err" "종료 코드" "unreadable_py: 계산 부분의 종료 코드를 싣는다"
   rmrepo
 }
+# 선언의 글롭은 레포의 파일 이름으로 펼치지 않는다 — 펼치면 src/** 가 남은 src/bar.py 가 되어, 지운 src/foo.py 에
+# 걸리지 않는다.
+bar_layout() { echo x > src/bar.py; }
+case_guards_glob_is_not_expanded_on_disk() {
+  mkrepo bar_layout; ( cd "$R" && rm src/foo.py )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "decl_noglob: exit 0"
+  want "$out" "lib/tests/test_lock.sh" "decl_noglob: 지운 src/foo.py 에 src/** 선언의 락이 걸린다"
+  ( cd "$R" && git checkout -q -- src/foo.py && echo x > web/bar.ts )
+  out=$(cands)
+  lack "$out" "lib/tests/test_lock.sh" "decl_noglob: src 밖 변경에는 걸리지 않는다(짝)"
+  rmrepo
+}
 # 글롭 나누기는 임시 파일에 기대지 않는다 — bash 3.2 의 here-string(<<<)은 임시 파일로 돌아, 쓸 수 있는 임시 폴더가
 # 없으면 `read -a` 가 실패한 채 반복이 이어져 락이 조용히 빠졌다. 그 증상(`read -a` 실패)을 대체 bash 로 흉내 낸다.
 case_guards_split_needs_no_temp_file() {
@@ -742,7 +755,7 @@ for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupp
          case_guards_any_glob_matches case_missing_python_part_is_exit_4 \
          case_guards_glob_uses_bash_case case_line_splitting_name_is_exit_4 case_non_utf8_topic_name_is_exit_4 \
          case_looped_parent_is_exit_4 case_looped_guards_lock_is_exit_4 case_unreadable_python_part_is_exit_4 \
-         case_guards_split_needs_no_temp_file \
+         case_guards_split_needs_no_temp_file case_guards_glob_is_not_expanded_on_disk \
          case_support_expands_path_dirs case_support_in_fixtures_folder case_support_in_spike_folder \
          case_support_in_fixture_app case_support_partial_component_name \
          case_support_in_tests_root case_shared_tests_fixture case_topic_mode_same; do
