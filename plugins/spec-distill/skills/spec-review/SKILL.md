@@ -829,13 +829,22 @@ fi
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 again="지휘자가 이 에픽의 spec 승인을 다시 물을 수 있다"
 case "${spec_path:-}" in "") echo "[spec-distill] 승인 줄을 적지 않았다 — spec_path 가 비었다. ${again}"; echo "approval-line: SKIPPED 입력 없음"; exit 0 ;; esac
+[ -n "${approval_choice+set}" ] || { echo "[spec-distill] 승인 줄을 적지 못했다 — approval_choice 를 대입하지 않았다(경로 대입 줄). ${again}"; echo "approval-line: FAILED 입력 없음"; exit 0; }
 case "${approval_choice:-}" in "") echo "[spec-distill] 승인 줄을 적지 않았다 — approval_choice 가 비었다(여러 줄인 기타 칸 글은 비워 넘긴다). ${again}"; echo "approval-line: SKIPPED 고른 글 없음"; exit 0 ;; esac
 top="$(git -C "$(dirname -- "${spec_path}")" rev-parse --show-toplevel)" || top=""
-[ -n "$top" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서의 git 저장소를 찾지 못했다(위 사유). ${again}"; echo "approval-line: SKIPPED git 저장소 밖"; exit 0; }
-python3 "$SD/scripts/state_path.py" path-inside --root "$top" "${spec_path}" || { echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서가 작업 트리 밖이거나 링크를 거친다(위 사유) — 아래 커밋 펜스도 같은 판정으로 이 문서를 커밋하지 않는다. ${again}"; echo "approval-line: SKIPPED 작업 트리 밖"; exit 0; }
+[ -n "$top" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서의 git 저장소를 찾지 못했다(위 사유). ${again}"; echo "approval-line: SKIPPED git 저장소 확인 실패"; exit 0; }
+inside() {   # 커밋 펜스와 같은 경로 판정 — rc 2 만 「작업 트리 밖 · 링크」 다. 적기 직전에 한 번 더 부른다
+  p_rc=0; python3 "$SD/scripts/state_path.py" path-inside --root "$top" "${spec_path}" || p_rc=$?
+  [ "$p_rc" -ne 0 ] || return 0
+  if [ "$p_rc" -eq 2 ]; then echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서가 작업 트리 밖이거나 링크를 거친다(위 사유) — 아래 커밋 펜스도 같은 판정으로 이 문서를 커밋하지 않는다. ${again}"; echo "approval-line: SKIPPED 작업 트리 밖"
+  else echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서 경로를 판정하지 못했다(rc ${p_rc} · 위 사유). ${again}"; echo "approval-line: SKIPPED 경로 판정 실패 rc ${p_rc}"; fi
+  exit 0
+}
+inside
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || def=""
 b_rc=0; cur="$(git -C "$top" branch --show-current)" || b_rc=$?
-[ -n "$def" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 기본 브랜치를 판정하지 못했다(위 사유) — 아래 커밋 펜스도 같은 이유로 이 문서를 커밋하지 않는다. ${again}"; echo "approval-line: SKIPPED 기본 브랜치 판정 실패"; exit 0; }
+[ -n "$def" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 기본 브랜치를 판정하지 못했다(위 사유) — 커밋 여부는 아래 커밋 펜스의 판결로 본다. ${again}"; echo "approval-line: SKIPPED 기본 브랜치 판정 실패"; exit 0; }
+git check-ref-format --branch "$def" >/dev/null 2>&1 || { echo "[spec-distill] 승인 줄을 적지 않았다 — 기본 브랜치 판별 결과가 브랜치 이름 한 줄이 아니다(받은 글: ${def}) — 커밋 여부는 아래 커밋 펜스의 판결로 본다. ${again}"; echo "approval-line: SKIPPED 기본 브랜치 판정 실패"; exit 0; }
 [ "$b_rc" -eq 0 ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 현재 브랜치를 읽지 못했다(git rc ${b_rc} · 위 사유). ${again}"; echo "approval-line: SKIPPED 브랜치 확인 실패"; exit 0; }
 [ -n "$cur" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 지금 브랜치 위가 아니다 — 아래 커밋 펜스도 detached HEAD 에서는 이 문서를 커밋하지 않는다. ${again}"; echo "approval-line: SKIPPED detached HEAD"; exit 0; }
 [ "$cur" != "$def" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 지금 기본 브랜치(${def})에 있다 — 아래 커밋 펜스도 기본 브랜치에서는 이 문서를 커밋하지 않는다. ${again}"; echo "approval-line: SKIPPED 기본 브랜치"; exit 0; }
@@ -854,6 +863,7 @@ case "$t_out" in
   team) echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서가 layout: team 로드맵의 과제 폴더 안이다(사람 줄은 지휘자가 질문 창으로 받는다). ${again}"; echo "approval-line: SKIPPED team"; exit 0 ;;
   *) echo "[spec-distill] 승인 줄을 적지 못했다 — team 형식 판별 결과를 읽지 못했다(받은 글: ${t_out}) — ${again}"; echo "approval-line: FAILED 판별 결과 읽기 불가"; exit 0 ;;
 esac
+inside
 d="$(date +%F)"; a_rc=0
 a_out="$(python3 "$SD/scripts/conductor_ledger.py" --root "$top" record --spec="${spec_path}" --approval --date="$d" --choice="${approval_choice}" 2>&1)" || a_rc=$?
 if [ "$a_rc" -ne 0 ]; then echo "[spec-distill] 승인 줄을 적지 못했다(rc ${a_rc}): ${a_out} — ${again}"; echo "approval-line: FAILED rc ${a_rc}"; exit 0; fi
