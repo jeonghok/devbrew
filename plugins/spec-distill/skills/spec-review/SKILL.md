@@ -113,12 +113,13 @@ advisory · 복귀 지시)을 **그대로** 한 단락으로 보이고 게이트
 `$spec_path` 는 **호출 인자**다 — `Skill spec-distill:spec-review <설계문서 경로>` 또는
 `/spec-distill:spec-review <경로>`. 인자가 `@` 로 시작하면 그 `@` 하나를 뗀다. 상대 경로면 진입 단계 감시줄의 `root=` 기준 절대 경로로 바꿔 쓴다.
 
-**경로 대입 줄.** 이 skill 의 펜스 앞에 붙이는 값 대입은 전부 아래 꼴이다 — 변수 하나마다 세 줄이다. 첫 줄의 `spec_path` 를 그 변수 이름으로 바꾸고, `<경로 그대로>` 자리에 값을 글자 그대로 넣는다. 값을 따옴표로 감싸지 않는다(따옴표 heredoc 이 글자 그대로 넘긴다). 값이 없으면 값 줄을 빈 줄로 둔다. 값에 줄바꿈이 있으면 대입하지 말고 멈춰 그 사실과 값을 사용자에게 보인다. 값에 구분 줄(`DEVBREW_PATH_EOF`)과 똑같은 줄이 있으면 그 변수의 여는 줄과 닫는 줄의 구분자를 값에 없는 다른 낱말로 함께 바꾼다. 변수마다 넣는 값:
+**경로 대입 줄.** 이 skill 의 펜스 앞에 붙이는 값 대입은 전부 아래 꼴이다 — 변수 하나마다 세 줄이다. 첫 줄의 `spec_path` 를 그 변수 이름으로 바꾸고, `<경로 그대로>` 자리에 값을 글자 그대로 넣는다. 값을 따옴표로 감싸지 않는다(따옴표 heredoc 이 글자 그대로 넘긴다). 값이 없으면 값 줄을 빈 줄로 둔다. 값에 줄바꿈이 있으면 대입하지 말고 멈춰 그 사실과 값을 사용자에게 보인다(`approval_choice` 만 예외 — 아래 그 변수 줄). 값에 구분 줄(`DEVBREW_PATH_EOF`)과 똑같은 줄이 있으면 그 변수의 여는 줄과 닫는 줄의 구분자를 값에 없는 다른 낱말로 함께 바꾼다. 변수마다 넣는 값:
 
 - `spec_path` — 위에서 절대 경로로 바꾼 설계문서 경로
 - `bundle_arg` — `--bundle` 값(없으면 빈 값)
 - `repo_root` — 진입 단계 감시줄의 `root=` 값
 - `bundle_path` — 아래 번호 대조 진입 펜스가 낸 `bundle-entry: PROCEED` 뒤 경로
+- `approval_choice` — 승인 게이트에서 고른 선택지 원문(기타 칸이면 사용자가 적은 글 그대로). 기타 칸 글이 여러 줄이면 이 변수만은 멈추지 않고 값 줄을 빈 줄로 둔다 — 승인 줄 펜스가 승인 줄만 건너뛰고 커밋 · 지휘자 부르기는 그대로 잇는다
 
 <!-- path-assign:begin -->
 ```bash
@@ -706,7 +707,7 @@ fi
 
 **로드맵 에픽이 아니면 — 이어 가는 게이트(선택지 셋).** 설계문서 frontmatter 에 `roadmap:` 줄이 없고 지휘 세션 없이 부른 리뷰면 2단계 질문은 정본의 「이어 가는 게이트 — 선택지 셋」 이다 — 「승인 — 이어서 계획 작성」 · 「수정 필요」 · 「멈춤」. 「수정 필요」 는 아래 「수정 필요」 의 후속 갈래 그대로이고, 「멈춤」 은 리뷰 상태를 보존하고 끝낸다. 승인이면 `### 미커밋 확인` 을 돈 뒤 아래 `### 커밋 — 이어 가는 게이트의 승인` 펜스를 돈다. 판결이 `spec-commit: CLEAN` 이나 `spec-commit: COMMITTED` 면 같은 턴에 Skill 도구로 `superpowers:writing-plans` 를 부른다 — 아래 다음 단계 줄의 지시를 따르되 `@<spec_path>` 는 이 세션에서 그 파일을 읽는 것으로 갈음하고, 부른 뒤 운반 문장의 지시를 따른다. 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없거나 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 단계 줄 · 손으로 커밋할 설계문서 경로(커밋하지 못했을 때) · 위치를 보이고 턴을 끝낸다. 승인을 고르고 계획 작성을 부르지 않은 채 설명만 하고 끝내면 polite stop 이다. 기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면 미커밋 확인 · 커밋 펜스를 돈 뒤 `/new` 와 다음 단계 줄 두 줄을 따로 입력하라는 안내 · 위치와 함께 보이고 턴을 끝낸다(아래 정지 요건이 선다). 「여기서 계속」 은 승인으로 읽는다. 맥락 압축을 뜻하는 말을 적으면 불분명한 말로 보고 다시 묻는다.
 
-**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 지휘자.** 설계문서 frontmatter 에 `roadmap:` 줄이 있고 지휘 세션 없이 부른 리뷰면 2단계 질문도 정본의 「이어 가는 게이트 — 선택지 셋」 이다(지휘 세션이 돌린 로드맵 에픽은 아래 「지휘 세션이 돌린 리뷰면 — 승인 질문 하나」) — 「승인 — 이어서 지휘자」 · 「수정 필요」 · 「멈춤」. 「수정 필요」 는 아래 「수정 필요」 의 후속 갈래 그대로이고(로드맵 에픽이라 갈래가 넷이다), 「멈춤」 은 리뷰 상태를 보존하고 끝낸다. 승인이면 `### 미커밋 확인` 을 돈 뒤 아래 `### 커밋 — 이어 가는 게이트의 승인` 펜스를 돈다. 판결이 `spec-commit: CLEAN` 이나 `spec-commit: COMMITTED` 면 아래 writing-plans 줄을 「계획 agent 의 입력(지휘자가 넘긴다 — 지휘자 없이 이 세션에서 이어 갈 때만 친다)」 머리 아래 보인 뒤, 같은 턴에 Skill 도구로 `spec-distill:epic-conductor` 를 `<roadmap 절대경로>` 인자로 부른다(`<roadmap 절대경로>` 는 아래 「로드맵 에픽이면 — 둘째 줄은 지휘자 호출」 의 것). 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 지휘자를 부르지 않는다 — 지휘자는 git 에서 상태를 다시 계산하므로 커밋되지 않은 설계문서를 보지 못한다. 그때는 사유 한 줄 · 지휘자 줄(`/spec-distill:epic-conductor <roadmap 절대경로>`) · 손으로 커밋할 설계문서 경로 · 위치를 보이고 턴을 끝낸다. 부르기 실패 — Skill 도구가 `spec-distill:epic-conductor` 를 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 단계 줄(지휘자 줄) · 위치를 보이고 턴을 끝낸다. 승인을 고르고 지휘자를 부르지 않은 채 설명만 하고 끝내면 polite stop 이다. 기타 칸은 위 문단과 같다 — 「`/new` 후」 면 둘째 줄이 지휘자 줄이다. 그 갈래에서도 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 손으로 커밋할 설계문서 경로를 함께 보이고, 그 문서를 커밋한 뒤 두 줄을 입력하라고 알린다 — 지휘자는 커밋되지 않은 설계문서를 보지 못한다.
+**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 지휘자.** 설계문서 frontmatter 에 `roadmap:` 줄이 있고 지휘 세션 없이 부른 리뷰면 2단계 질문도 정본의 「이어 가는 게이트 — 선택지 셋」 이다(지휘 세션이 돌린 로드맵 에픽은 아래 「지휘 세션이 돌린 리뷰면 — 승인 질문 하나」) — 「승인 — 이어서 지휘자」 · 「수정 필요」 · 「멈춤」. 「수정 필요」 는 아래 「수정 필요」 의 후속 갈래 그대로이고(로드맵 에픽이라 갈래가 넷이다), 「멈춤」 은 리뷰 상태를 보존하고 끝낸다. 승인이면 `### 미커밋 확인` 을 돈 뒤 아래 `### 승인 줄 — 지휘자 없이 승인한 로드맵 에픽` 펜스로 설계문서 `## 지휘 기록` 에 승인 줄을 적고(판결이 무엇이든 잇는다 — 적지 못했으면 그 줄을 보인다), 아래 `### 커밋 — 이어 가는 게이트의 승인` 펜스를 돈다. 판결이 `spec-commit: CLEAN` 이나 `spec-commit: COMMITTED` 면 아래 writing-plans 줄을 「계획 agent 의 입력(지휘자가 넘긴다 — 지휘자 없이 이 세션에서 이어 갈 때만 친다)」 머리 아래 보인 뒤, 같은 턴에 Skill 도구로 `spec-distill:epic-conductor` 를 `<roadmap 절대경로>` 인자로 부른다(`<roadmap 절대경로>` 는 아래 「로드맵 에픽이면 — 둘째 줄은 지휘자 호출」 의 것). 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 지휘자를 부르지 않는다 — 지휘자는 git 에서 상태를 다시 계산하므로 커밋되지 않은 설계문서를 보지 못한다. 그때는 사유 한 줄 · 지휘자 줄(`/spec-distill:epic-conductor <roadmap 절대경로>`) · 손으로 커밋할 설계문서 경로 · 위치를 보이고 턴을 끝낸다. 부르기 실패 — Skill 도구가 `spec-distill:epic-conductor` 를 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 단계 줄(지휘자 줄) · 위치를 보이고 턴을 끝낸다. 승인을 고르고 지휘자를 부르지 않은 채 설명만 하고 끝내면 polite stop 이다. 기타 칸은 위 문단과 같다 — 「`/new` 후」 면 둘째 줄이 지휘자 줄이다. 그 갈래에서도 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 손으로 커밋할 설계문서 경로를 함께 보이고, 그 문서를 커밋한 뒤 두 줄을 입력하라고 알린다 — 지휘자는 커밋되지 않은 설계문서를 보지 못한다. 「`/new` 후」 갈래도 커밋 펜스 앞에 승인 줄 펜스를 돈다 — 지휘자는 그 줄로 spec 승인을 센다.
 
 **「수정 필요」 의 후속 갈래와 로드맵 에픽.** 「수정 필요」 를 고르면 후속 질문 하나로 갈래를 묻는다 — 「지적대로 고치기」(revise per findings) · 「컨텍스트 쌓기 다시 열기」(`context-build` 재진입) · 「직접 편집」(사용자 직접 편집). 수정 · `check-intent` · 다음 라운드 전에 원장 열기(`ledger-open`)를 먼저 다시 돈다(끝맺음 펜스가 표지를 풀었다). 설계문서 frontmatter 에 `roadmap:` 줄이 있으면 그 문서는 로드맵 에픽이고, 갈래가 넷이다:
 
@@ -783,7 +784,7 @@ python3 "$SD/scripts/docreview_state.py" log-decision --state-dir "$STATE_DIR" -
   호출하지 않는다(로드맵 에픽이면 지휘자도 — 명령 전 진입은 「/new 후」 를 무력화한다). 진입은 사용자가 두 줄을 실제로 입력한
   **다음 턴**에 사용자 트리거로만 일어나고, 사용자가 redirect 하면 미진입한다(P17).
 - **polite stop 금지 (AP2)** — 기타 칸 「/new 후」 를 골랐는데 narrate 만 하고 `### 미커밋 확인` 과 두 줄 명령 노출을
-  skip 하면 polite stop 이다. 「/new 후」 의 완료는 미커밋 확인 → 커밋 펜스 → 두 줄과 위치 노출 → 턴 종료다. 이어 가는 게이트의 「승인」 의 완료는 미커밋 확인 → 커밋 펜스 → 같은 턴에 `writing-plans`(로드맵 에픽이면 `spec-distill:epic-conductor`)를 부르는 것이다.
+  skip 하면 polite stop 이다. 「/new 후」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 → 두 줄과 위치 노출 → 턴 종료다. 이어 가는 게이트의 「승인」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 → 같은 턴에 `writing-plans`(로드맵 에픽이면 `spec-distill:epic-conductor`)를 부르는 것이다.
   이 skill 을 종료하는 모든 경로는 이 게이트를 거치거나, 게이트를
   거치지 않는 예외 경로(`### 대상 부재` — `## 입력` 의 상태 리졸버·session id 출구는 그 하위 경우다 ·
   `## 진입 검사` 의 끔)면 명시적 advisory 단락을 동반한다 —
@@ -797,7 +798,7 @@ python3 "$SD/scripts/docreview_state.py" log-decision --state-dir "$STATE_DIR" -
 ### 미커밋 확인 — 진행 직전
 
 사용자가 진행을 고르면 다음 단계로 가기 전에 이 펜스를 돌리고, 나온 `[spec-distill]` 줄을 그대로
-보인다. 이어 가는 게이트의 「승인」 이나 기타 칸 「`/new` 후」 면 이 펜스 다음에 아래 커밋 펜스를 돈다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙여
+보인다. 이어 가는 게이트의 「승인」 이나 기타 칸 「`/new` 후」 면 이 펜스 다음에(로드맵 에픽이면 아래 승인 줄 펜스를 거쳐) 아래 커밋 펜스를 돈다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙여
 같은 Bash 호출로 돌린다 — 호출마다 새 셸이라 앞 대입이 오지 않는다.
 
 <!-- uncommitted-check:begin -->
@@ -818,6 +819,66 @@ else
 fi
 ```
 <!-- uncommitted-check:end -->
+
+### 승인 줄 — 지휘자 없이 승인한 로드맵 에픽
+
+「로드맵 에픽이면 — 이어 가는 게이트」 에서 승인으로 읽는 답(「승인 — 이어서 지휘자」 · 기타 칸 「여기서 계속」 · 기타 칸 「`/new` 후」)이면 미커밋 확인 다음, 아래 커밋 펜스 앞에 이 펜스를 돈다 — 지휘자는 설계문서 `## 지휘 기록` 의 승인 줄로 spec 승인을 세므로, 이 줄이 없으면 이어 부른 지휘자가 승인을 다시 묻는다. 펜스 앞에 `spec_path` · `approval_choice` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌리고 나온 `[spec-distill]` 줄을 그대로 보인다. 판결이 무엇이든 이어서 커밋 펜스를 돈다.
+
+<!-- roadmap-approval:begin -->
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+again="지휘자가 이 에픽의 spec 승인을 다시 물을 수 있다"
+case "${spec_path:-}" in "") echo "[spec-distill] 승인 줄을 적지 않았다 — spec_path 가 비었다. ${again}"; echo "approval-line: SKIPPED 입력 없음"; exit 0 ;; esac
+[ -n "${approval_choice+set}" ] || { echo "[spec-distill] 승인 줄을 적지 못했다 — approval_choice 를 대입하지 않았다(경로 대입 줄). ${again}"; echo "approval-line: FAILED 입력 없음"; exit 0; }
+case "${approval_choice:-}" in "") echo "[spec-distill] 승인 줄을 적지 않았다 — approval_choice 가 비었다(여러 줄인 기타 칸 글은 비워 넘긴다). ${again}"; echo "approval-line: SKIPPED 고른 글 없음"; exit 0 ;; esac
+top="$(git -C "$(dirname -- "${spec_path}")" rev-parse --show-toplevel)" || top=""
+[ -n "$top" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서의 git 저장소를 찾지 못했다(위 사유). ${again}"; echo "approval-line: SKIPPED git 저장소 확인 실패"; exit 0; }
+inside() {   # 커밋 펜스와 같은 경로 판정 — rc 2 만 「작업 트리 밖 · 링크」 다. 적기 직전에 한 번 더 부른다
+  p_rc=0; python3 "$SD/scripts/state_path.py" path-inside --root "$top" "${spec_path}" || p_rc=$?
+  [ "$p_rc" -ne 0 ] || return 0
+  if [ "$p_rc" -eq 2 ]; then echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서가 작업 트리 밖이거나 링크를 거친다(위 사유) — 아래 커밋 펜스도 같은 판정으로 이 문서를 커밋하지 않는다. ${again}"; echo "approval-line: SKIPPED 작업 트리 밖"
+  else echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서 경로를 판정하지 못했다(rc ${p_rc} · 위 사유). ${again}"; echo "approval-line: SKIPPED 경로 판정 실패 rc ${p_rc}"; fi
+  exit 0
+}
+inside
+def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || def=""
+b_rc=0; cur="$(git -C "$top" branch --show-current)" || b_rc=$?
+[ -n "$def" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 기본 브랜치를 판정하지 못했다(위 사유) — 커밋 여부는 아래 커밋 펜스의 판결로 본다. ${again}"; echo "approval-line: SKIPPED 기본 브랜치 판정 실패"; exit 0; }
+git check-ref-format --branch "$def" >/dev/null 2>&1 || { echo "[spec-distill] 승인 줄을 적지 않았다 — 기본 브랜치 판별 결과가 브랜치 이름 한 줄이 아니다(받은 글: ${def}) — 커밋 여부는 아래 커밋 펜스의 판결로 본다. ${again}"; echo "approval-line: SKIPPED 기본 브랜치 판정 실패"; exit 0; }
+[ "$b_rc" -eq 0 ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 현재 브랜치를 읽지 못했다(git rc ${b_rc} · 위 사유). ${again}"; echo "approval-line: SKIPPED 브랜치 확인 실패"; exit 0; }
+[ -n "$cur" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 지금 브랜치 위가 아니다 — 아래 커밋 펜스도 detached HEAD 에서는 이 문서를 커밋하지 않는다. ${again}"; echo "approval-line: SKIPPED detached HEAD"; exit 0; }
+[ "$cur" != "$def" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 지금 기본 브랜치(${def})에 있다 — 아래 커밋 펜스도 기본 브랜치에서는 이 문서를 커밋하지 않는다. ${again}"; echo "approval-line: SKIPPED 기본 브랜치"; exit 0; }
+t_rc=0
+t_out="$(python3 -I -X utf8 -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import conductor_ledger as c
+try:
+    print("team" if c.team_intent(sys.argv[2], sys.argv[3]) else "classic")
+except c.Fail as e:
+    print(e, file=sys.stderr)
+    sys.exit(e.rc)' "$SD/scripts" "$top" "${spec_path}")" || t_rc=$?
+if [ "$t_rc" -ne 0 ]; then echo "[spec-distill] 승인 줄을 적지 못했다 — team 형식인지 판별하지 못했다(rc ${t_rc} · 위 사유) — ${again}"; echo "approval-line: FAILED rc ${t_rc}"; exit 0; fi
+case "$t_out" in
+  classic) ;;
+  team) echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서가 layout: team 로드맵의 과제 폴더 안이다(사람 줄은 지휘자가 질문 창으로 받는다). ${again}"; echo "approval-line: SKIPPED team"; exit 0 ;;
+  *) echo "[spec-distill] 승인 줄을 적지 못했다 — team 형식 판별 결과를 읽지 못했다(받은 글: ${t_out}) — ${again}"; echo "approval-line: FAILED 판별 결과 읽기 불가"; exit 0 ;;
+esac
+inside
+d="$(date +%F)"; a_rc=0
+a_out="$(python3 "$SD/scripts/conductor_ledger.py" --root "$top" record --spec="${spec_path}" --approval --date="$d" --choice="${approval_choice}" 2>&1)" || a_rc=$?
+if [ "$a_rc" -ne 0 ]; then echo "[spec-distill] 승인 줄을 적지 못했다(rc ${a_rc}): ${a_out} — ${again}"; echo "approval-line: FAILED rc ${a_rc}"; exit 0; fi
+r_out="$(python3 -I -X utf8 -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import roadmap_model as m
+with open(sys.argv[2], encoding="utf-8") as f:
+    print(m.approval_date(f.read()) or "-")' "$SD/scripts" "${spec_path}")" || r_out="읽기 실패(위 사유)"
+if [ "$r_out" != "$d" ]; then
+  echo "[spec-distill] 승인 줄을 적었지만 지휘자가 읽는 함수(roadmap_model.approval_date)로 다시 읽으니 오늘 날짜(${d})가 아니다(읽은 값: ${r_out}) — 적은 줄은 설계문서에 남았다. ${again}"; echo "approval-line: FAILED 읽히지 않음"
+else
+  echo "[spec-distill] 설계문서 「## 지휘 기록」 에 승인 줄을 적었다 — 커밋됐는지는 아래 커밋 펜스의 판결로 본다"; echo "approval-line: WRITTEN"
+fi
+```
+<!-- roadmap-approval:end -->
 
 ### 커밋 — 이어 가는 게이트의 승인
 
