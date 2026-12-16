@@ -66,6 +66,8 @@ assert_eq "$(run_fence "$T/r6" "$s6")" "worktree-ask: ASK" "C6: 거절 문장이
 # C7 — origin 이 없어 기본 브랜치를 판정하지 못한다
 git init -q -b main "$T/r7"; git -C "$T/r7" config user.email t@t.t; git -C "$T/r7" config user.name t; git -C "$T/r7" commit -q --allow-empty -m init
 assert_contains "$(run_fence "$T/r7" "")" "worktree-ask: SKIP 기본 브랜치를 판정하지 못했다(위 사유)" "C7: 기본 브랜치를 판정하지 못하면 사유와 함께 묻지 않는다"
+r7all="$(cd "$T/r7" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${FENCE//<seed 절대경로 — seed 로 시작하지 않았으면 빈 값>/}" 2>&1)"
+assert_contains "$r7all" "[spec-distill] 기본 브랜치를 알 수 없다 — origin 원격이 없다" "C7: 「위 사유」 가 가리키는 사유 줄이 판결 위에 실제로 나온다(stderr 를 삼키지 않는다)"
 # C8 — §5 에 «부재» 만 있으면 거절이 아니다(거절 문구를 넓히면 실패)
 mkrepo "$T/r8"; s8="$(mkseed "$T/r8" '## 5. degrade' '- 워크트리 없음 — EnterWorktree 부재')"
 assert_eq "$(run_fence "$T/r8" "$s8")" "worktree-ask: ASK" "C8: §5 에 «EnterWorktree 부재» 만 있으면 묻는다(거절만 질문을 건너뛴다)"
@@ -77,6 +79,10 @@ mkrepo "$T/r10" trunk
 assert_eq "$(run_fence "$T/r10" "")" "worktree-ask: ASK" "C10: 기본 브랜치가 trunk 면 trunk 위에서 묻는다"
 git -C "$T/r10" checkout -q -b main
 assert_eq "$(run_fence "$T/r10" "")" "worktree-ask: SKIP 이미 브랜치 main 위다" "C10: 기본 브랜치가 trunk 인 레포의 main 은 기능 브랜치다(이름 main 을 박지 않는다)"
+# C11 — seed 는 있는데 framing 기록이 없으면(원자료 LOST) 거절 기록을 확인할 수 없으니 묻는다
+mkrepo "$T/r11"; s11="$(mkseed "$T/r11" '## 5. degrade')"; rm -f "${s11%.md}.audit.md"
+assert_contains "$(python3 "$SD/scripts/raw_source.py" locate --seed "$s11" --absolute)" "raw-source: LOST " "C11(양성 대조): framing 기록이 없으면 원자료 판결이 LOST 다"
+assert_eq "$(run_fence "$T/r11" "$s11")" "worktree-ask: ASK" "C11: framing 기록이 없으면 묻는다(LOST 를 거절로 읽지 않는다)"
 
 # 들어가는 줄 · 절차 글
 S36="$(awk '/^### 3.6 /{f=1;next} /^### 4\. /{f=0} f' "$CB/SKILL.md" | tr '\n' ' ' | tr -s ' ')"
@@ -92,9 +98,9 @@ WEF="$(tr '\n' ' ' < "$WE" | tr -s ' ')"
 assert_contains "$WEF" '| `RESUME` · `LEGACY` | 따르지 않는다' "AC2: RESUME · LEGACY 는 워크트리를 묻지 않는다"
 assert_contains "$WEF" '`EnterWorktree` 도구가 없어도 아래 판정 펜스는 돈다 — 판결이 `ASK` 인데 도구가 없으면 질문을 띄우지 않고 맨 아래 「현재 디렉토리에서 · 도구 없음」 으로 간다.' "AC2 · 2차 F: 도구가 없어도 판정을 먼저 돌고, ASK 일 때만 도구 없음 갈래로 간다"
 assert_not_contains "$WEF" '도구가 없으면 아래 펜스를 돌리지 않고' "2차 F: 도구가 없으면 판정 없이 «부재» 를 적던 옛 문장이 없다(양성 짝: 위 단언)"
-grep -qF '«워크트리 없음 — <거절|EnterWorktree 부재>»' "$SD/skills/intent-sync/SKILL.md" && ok "생산자-소비자: 의도 맞추기가 «워크트리 없음 — <거절|EnterWorktree 부재>» 를 적는다(펜스가 찾는 문구의 출처)" || no "생산자-소비자: 의도 맞추기의 거절 기록 문구가 바뀌었다 — 판정 펜스의 grep 과 맞춘다"
+grep -qF 'audit §5 에 «워크트리 없음 — <거절|EnterWorktree 부재>»' "$SD/skills/intent-sync/SKILL.md" && ok "생산자-소비자: 의도 맞추기가 audit §5 에 «워크트리 없음 — <거절|EnterWorktree 부재>» 를 적는다(펜스가 찾는 문구와 절의 출처)" || no "생산자-소비자: 의도 맞추기의 거절 기록 문구나 적는 절이 바뀌었다 — 판정 펜스의 grep · awk 와 맞춘다"
 grep -qxF '## 5. degrade' "$SD/templates/interview-seed-audit-template.md" && ok "생산자-소비자: seed audit 템플릿에 「## 5. degrade」 제목 줄이 있다(펜스가 찾는 절)" || no "생산자-소비자: seed audit 템플릿의 「## 5. degrade」 제목이 바뀌었다 — 판정 펜스와 맞춘다"
-for lit in '「만들고 시작」' '「현재 디렉토리에서」' 'EnterWorktree(name=<kebab-topic>)' 'git branch -m <접두><kebab-topic>' '--purpose context-build' '`## 워크트리 대기 줄`' '- 워크트리 없음 — <거절|EnterWorktree 부재>' '추적 안 된 파일이면 옮기고(`mv`)' '추적되는 파일이면 복사한다(`cp`)' '다른 내용이 있으면 옮기지 않고'; do
+for lit in '「만들고 시작」' '「현재 디렉토리에서」' 'EnterWorktree(name=<kebab-topic>)' 'git branch -m <접두><kebab-topic>' '--purpose context-build' '`## 워크트리 대기 줄`' '- 워크트리 없음 — <거절|EnterWorktree 부재>' '추적 안 된 파일이면 옮기고(`mv`)' '추적되는 파일이면 복사한다(`cp`)' '진입 판결이 `ASK` 의 「새로 시작」 이면 추적 안 된 파일도 복사한다' '워크트리의 그 자리에 같은 내용이 있으면 그대로 두고' '다른 내용이 있으면 옮기지 않고'; do
   assert_contains "$WEF" "$lit" "AC3·AC4: worktree-entry.md 에 «${lit}»"
 done
 for bad in 'git switch' 'git checkout -b'; do

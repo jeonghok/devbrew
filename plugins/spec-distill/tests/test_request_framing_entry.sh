@@ -262,6 +262,13 @@ b6_before="$(git -C "$cmr/b6" rev-parse HEAD)"
 assert_eq "$(cm_run "$cmr/b6" "$cmr/b6.out")" "1" "B6: 커밋이 실패하면 rc 1"
 assert_contains "$(cat "$cmr/b6.out")" "미커밋 — 커밋이 실패했다" "B6: 커밋이 실패하면 «미커밋 — 커밋이 실패했다» 를 낸다"
 assert_eq "$(git -C "$cmr/b6" rev-parse HEAD)" "$b6_before" "B6: 커밋이 생기지 않는다"
+# B8 — git add 가 실패해도(무시 목록에 든 audit) «미커밋» 으로 끝난다(2차 C — B6 의 짝: add 단계)
+cm_repo "$cmr/b8"; git -C "$cmr/b8" checkout -q -b fix/t
+printf '*.audit.md\n' > "$cmr/b8/.gitignore"
+b8_before="$(git -C "$cmr/b8" rev-parse HEAD)"
+assert_eq "$(cm_run "$cmr/b8" "$cmr/b8.out")" "1" "B8: git add 가 실패하면 rc 1"
+assert_contains "$(cat "$cmr/b8.out")" "미커밋 — git add 가 실패했다" "B8: git add 가 실패하면 «미커밋 — git add 가 실패했다» 를 낸다"
+assert_eq "$(git -C "$cmr/b8" rev-parse HEAD)" "$b8_before" "B8: 커밋이 생기지 않는다"
 # B7 — 기본 브랜치가 main 이 아닌 레포(trunk): trunk 위면 거절하고, main 은 기능 브랜치라 커밋한다
 cm_repo "$cmr/b7" trunk
 cm_refused "B7 기본 브랜치 trunk" "$cmr/b7" "미커밋 — 기본 브랜치(trunk)에 있다"

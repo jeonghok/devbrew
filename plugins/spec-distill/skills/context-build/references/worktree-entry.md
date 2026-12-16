@@ -88,7 +88,7 @@ AskUserQuestion({ questions: [{
 1. `EnterWorktree(name=<kebab-topic>)` — 만들어지는 브랜치에는 `worktree-` 접두가 붙는다.
 2. `git branch -m <접두><kebab-topic>`
 3. `python3 "${CLAUDE_PLUGIN_ROOT}"/scripts/workspace.py own --worktree . --purpose context-build` — 실패해도 진행한다.
-4. seed 로 시작했으면 seed 와 그 framing 기록(seed 이름 끝의 `.md` 를 `.audit.md` 로 바꾼 파일)을 새 워크트리의 같은 상대경로로 가져온다. 원래 checkout 에서 추적 안 된 파일이면 옮기고(`mv`) — 원본이 남으면 머지 뒤 원래 checkout 의 `git pull` 이 같은 파일에 막힌다 —, 추적되는 파일이면 복사한다(`cp`). 워크트리의 그 자리에 같은 내용이 있으면 그대로 두고, 다른 내용이 있으면 옮기지 않고 두 경로를 보이고 멈춘다. 새 워크트리는 origin 기준이라 커밋하지 않은 seed · push 하지 않은 커밋의 seed 가 없다. 가져온 파일은 끝의 커밋 펜스가 brief 와 함께 커밋한다.
+4. seed 로 시작했으면 seed 와 그 framing 기록(seed 이름 끝의 `.md` 를 `.audit.md` 로 바꾼 파일)을 새 워크트리의 같은 상대경로로 가져온다. 원래 checkout 에서 추적 안 된 파일이면 옮기고(`mv`) — 원본이 남으면 머지 뒤 원래 checkout 의 `git pull` 이 같은 파일에 막힌다 —, 추적되는 파일이면 복사한다(`cp`). 단 진입 판결이 `ASK` 의 「새로 시작」 이면 추적 안 된 파일도 복사한다 — 원래 checkout 에 남는 앞 상태 파일이 그 seed 와 framing 기록을 원자료로 읽는다. 워크트리의 그 자리에 같은 내용이 있으면 그대로 두고, 다른 내용이 있으면 옮기지 않고 두 경로를 보이고 멈춘다. 새 워크트리는 origin 기준이라 커밋하지 않은 seed · push 하지 않은 커밋의 seed 가 없다. 가져온 파일은 끝의 커밋 펜스가 brief 와 함께 커밋한다.
 5. 그 뒤 seed 절대경로는 워크트리 안의 경로다 — 진입 단계 2 의 `seed 원문 대조` 줄을 새 경로로 다시 내고, 상태 파일과 `원자료 — 판결 뒤` 펜스(`state-file.md`)는 워크트리 안에서 돈다.
 6. 상태 파일을 만든 직후 워크트리 절대경로와 이어 가는 줄 `/spec-distill:context-build @<상태 파일 절대경로>` 를 보이고, 끊기면 이 워크트리 폴더에서 세션을 열고 그 줄을 부르라고 알린다 — 상태 파일 경로로 불러야 앞 진행(`RESUME`)을 잇는다. seed 경로로 다시 부르면 그 seed 자리에서 앞 진행을 찾아 원래 checkout 에서는 못 찾는다.
 
