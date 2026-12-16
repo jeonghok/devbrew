@@ -7,6 +7,7 @@ PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 RESOLVE="$PLUGIN_ROOT/scripts/resolve-baseline.sh"
 REVIEW_SCOPE="$PLUGIN_ROOT/scripts/check-review-scope.sh"
 CANDIDATES="$PLUGIN_ROOT/scripts/compute-test-scope-candidates.sh"
+CANDIDATES_PY="$PLUGIN_ROOT/scripts/compute-test-scope-candidates.py"   # 계산 부분 — 기준선 호출이 여기 있다
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 REPO=""
@@ -210,10 +211,10 @@ case_no_hardcoded_main() {
   local bad=0
   # `main`을 baseline으로 쓰는 리터럴 패턴만 검사 (주석/산문의 'main' 단어는 무관)
   grep -nE '(verify --quiet main|main\.\.\.HEAD|main\.\.HEAD|log --oneline main)' \
-       "$REVIEW_SCOPE" "$CANDIDATES" && bad=1
+       "$REVIEW_SCOPE" "$CANDIDATES" "$CANDIDATES_PY" && bad=1
   if [[ $bad -eq 0 ]]; then ok "두 소비자에 main 하드코딩 baseline 0회"
   else no "main 하드코딩 잔존"; fi
-  if grep -q 'resolve-baseline.sh' "$REVIEW_SCOPE" && grep -q 'resolve-baseline.sh' "$CANDIDATES"; then
+  if grep -q 'resolve-baseline.sh' "$REVIEW_SCOPE" && grep -q 'resolve-baseline.sh' "$CANDIDATES_PY"; then
     ok "두 소비자가 resolve-baseline.sh를 실제 호출"
   else no "resolve-baseline.sh 호출 부재"; fi
 }

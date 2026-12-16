@@ -572,6 +572,34 @@ case_repo_module_is_not_imported() {
   rmrepo
 }
 
+# `# guards:` 의 글롭이 여럿이면 어느 하나만 걸려도 그 락은 후보다 — 첫 글롭이 아니어도 같다.
+multi_lock_layout() { { printf '#!/bin/bash\n'; printf '# %s: docs/* src/*\n' guards; } > lib/tests/test_multi.sh; }
+case_guards_any_glob_matches() {
+  mkrepo multi_lock_layout; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "multi_glob: exit 0"
+  want "$out" "lib/tests/test_multi.sh" "multi_glob: 둘째 글롭(src/*)이 걸린 락도 후보다"
+  ( cd "$R" && git checkout -q -- src/foo.py && echo x > web/bar.ts )
+  out=$(cands); rc=$?
+  lack "$out" "lib/tests/test_multi.sh" "multi_glob: 어느 글롭도 걸리지 않으면 후보가 아니다(짝)"
+  rmrepo
+}
+# 계산 부분(옆 파일 compute-test-scope-candidates.py)이 없는 사본은 「후보 없음」이 아니라 exit 4 다(R17).
+case_missing_python_part_is_exit_4() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local W out rc err; W=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
+  cp -L "$SUT" "$W/"; cp -L "$SCRIPTS/resolve-baseline.sh" "$W/"
+  out=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>&1 >/dev/null )
+  assert_eq "$rc:$out" "4:" "missing_py: 계산 부분이 없으면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "compute-test-scope-candidates.py" "missing_py: 없는 파일 이름을 싣는다"
+  cp -L "$SCRIPTS/compute-test-scope-candidates.py" "$W/" 2>/dev/null
+  out=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>/dev/null ); rc=$?
+  assert_eq "$rc" "0" "missing_py: 계산 부분을 두면 exit 0(짝)"
+  want "$out" "tests/test_foo.py" "missing_py: 계산 부분을 두면 이름 일치 테스트가 후보다(짝)"
+  rm -rf "$W"; rmrepo
+}
+
 for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
          case_topic_mode_reads_the_tree case_total_contains_every_candidate case_emit_guards_only_lists_guards \
@@ -586,6 +614,7 @@ for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupp
          case_glob_name_is_not_expanded case_test_word_inside_a_name_is_not_a_test \
          case_control_byte_name_is_a_candidate case_dangling_sh_link_is_not_exit_4 case_deleted_newline_test_is_not_exit_4 \
          case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 case_repo_module_is_not_imported \
+         case_guards_any_glob_matches case_missing_python_part_is_exit_4 \
          case_support_expands_path_dirs case_support_in_fixtures_folder case_support_in_spike_folder \
          case_support_in_fixture_app case_support_partial_component_name \
          case_support_in_tests_root case_shared_tests_fixture case_topic_mode_same; do
