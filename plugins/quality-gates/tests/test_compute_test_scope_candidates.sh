@@ -675,6 +675,28 @@ case_unreadable_python_part_is_exit_4() {
   assert_contains "$err" "종료 코드" "unreadable_py: 계산 부분의 종료 코드를 싣는다"
   rmrepo
 }
+# 글롭 나누기는 임시 파일에 기대지 않는다 — bash 3.2 의 here-string(<<<)은 임시 파일로 돌아, 쓸 수 있는 임시 폴더가
+# 없으면 `read -a` 가 실패한 채 반복이 이어져 락이 조용히 빠졌다. 그 증상(`read -a` 실패)을 대체 bash 로 흉내 낸다.
+case_guards_split_needs_no_temp_file() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local S out rc; S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
+  # -c 로 불릴 때만 read -a 를 막고, 스크립트로 불리면(resolve-baseline.sh 의 env bash) 그대로 넘긴다.
+  cat > "$S/bash" <<'SHIM'
+#!/bin/bash
+[ "${1:-}" = -c ] || exec /bin/bash "$@"
+prog=$2; shift 2
+exec /bin/bash -c 'read() { case " $* " in *" -a "*) return 1 ;; esac; builtin read "$@"; }
+'"$prog" "$@"
+SHIM
+  chmod +x "$S/bash"
+  # 감싸개는 /bin/bash 로 직접 돌린다 — 대체 bash 는 계산 부분이 PATH 로 찾는 bash 만 바꾼다.
+  out=$( cd "$R" && PATH="$S:$PATH" /bin/bash "$SUT" 2>/dev/null ); rc=$?
+  rm -rf "$S"
+  assert_eq "$rc" "0" "no_tmp: exit 0"
+  want "$out" "lib/tests/test_lock.sh" "no_tmp: 배열 읽기가 막혀도 guards 글롭이 걸린 락은 후보다"
+  want "$out" "tests/test_foo.py" "no_tmp: 이름 일치 테스트는 후보다(짝)"
+  rmrepo
+}
 # `# guards:` 의 글롭이 여럿이면 어느 하나만 걸려도 그 락은 후보다 — 첫 글롭이 아니어도 같다.
 multi_lock_layout() { { printf '#!/bin/bash\n'; printf '# %s: docs/* src/*\n' guards; } > lib/tests/test_multi.sh; }
 case_guards_any_glob_matches() {
@@ -720,6 +742,7 @@ for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupp
          case_guards_any_glob_matches case_missing_python_part_is_exit_4 \
          case_guards_glob_uses_bash_case case_line_splitting_name_is_exit_4 case_non_utf8_topic_name_is_exit_4 \
          case_looped_parent_is_exit_4 case_looped_guards_lock_is_exit_4 case_unreadable_python_part_is_exit_4 \
+         case_guards_split_needs_no_temp_file \
          case_support_expands_path_dirs case_support_in_fixtures_folder case_support_in_spike_folder \
          case_support_in_fixture_app case_support_partial_component_name \
          case_support_in_tests_root case_shared_tests_fixture case_topic_mode_same; do

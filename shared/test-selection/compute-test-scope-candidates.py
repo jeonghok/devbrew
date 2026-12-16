@@ -24,15 +24,19 @@ JS_EXT = re.compile(r"\.(ts|tsx|js|jsx)\Z")
 GIT = ["git", "-c", "core.quotePath=false"]
 
 # `# guards:` 선언을 글롭으로 나누고 바뀐 파일에 맞추는 일은 bash 가 한다 — 레포의 커버리지 검사
-# (test_guards_coverage_bidirectional.sh)와 옛 판이 쓰는 `read -r -a` · `case` 그대로라, 글롭의 뜻(POSIX 문자 묶음 ·
-# 역슬래시 · [!..] · [^..])이 두 자리에서 어긋나지 않는다. 바뀐 파일은 stdin 으로 NUL 로 끊어 받고, 선언 글마다 하나라도
-# 걸리면 그 선언의 차례를 한 줄로 낸다.
+# (test_guards_coverage_bidirectional.sh)와 옛 판이 쓰는 `case` 그대로라, 글롭의 뜻(POSIX 문자 묶음 · 역슬래시 ·
+# [!..] · [^..])이 두 자리에서 어긋나지 않는다. 바뀐 파일은 stdin 으로 NUL 로 끊어 받고, 선언 글마다 하나라도 걸리면 그
+# 선언의 차례를 한 줄로 낸다.
+# 선언은 `set -f` 아래 기본 IFS 의 단어 나누기로 가른다 — `read -r -a` 와 같은 뜻(공백 · 탭 · 줄바꿈으로 나눔 · 파일
+# 이름으로 펼치지 않음 · 역슬래시를 그대로 둠)이면서, here-string(<<<)과 달리 임시 파일이 없어 실패할 자리가 없다
+# (bash 3.2 의 here-string 은 임시 파일로 돌아, 임시 폴더를 못 쓰면 나누기가 실패한 채 반복이 이어졌다).
 BASH_MATCH = r"""
+set -f
 changed=()
 while IFS= read -r -d '' p; do changed+=("$p"); done
 i=0
 for decl in "$@"; do
-  read -r -a globs <<< "$decl"
+  globs=($decl)
   for g in "${globs[@]}"; do
     for p in "${changed[@]}"; do
       # shellcheck disable=SC2254
