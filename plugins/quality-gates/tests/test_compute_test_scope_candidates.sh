@@ -694,6 +694,24 @@ case_unreadable_python_part_is_exit_4() {
 # 선언의 글롭은 레포의 파일 이름으로 펼치지 않는다 — 펼치면 src/** 가 남은 src/bar.py 가 되어, 지운 src/foo.py 에
 # 걸리지 않는다.
 bar_layout() { echo x > src/bar.py; }
+# 전각 공백(U+3000)이 든 `# guards:` 선언도 읽는다 — UTF-8 언어 설정의 sed `[[:space:]]`(옛 판 · 커버리지 검사)는
+# 전각 공백을 공백으로 친다. 선언을 ASCII 공백으로만 읽으면 그 락이 조용히 빠졌다.
+wide_lock_layout() { { printf '#!/bin/bash\n'; printf '#\343\200\200guards:\343\200\200src/**\343\200\200\n'; printf 'exit 0\n'; } > lib/tests/test_wide.sh; }
+case_guards_fullwidth_space_declaration() {
+  mkrepo wide_lock_layout
+  ( cd "$R" && echo 'x=2' > src/foo.py )
+  local out tree
+  out=$(cands)
+  want "$out" "lib/tests/test_wide.sh" "fullwidth: 전각 공백 선언의 락도 src 변경에 걸린다(작업 트리)"
+  want "$out" "lib/tests/test_lock.sh" "fullwidth: ASCII 공백 선언의 락도 그대로 걸린다(짝)"
+  ( cd "$R" && git commit -qam c2 )
+  tree=$(git -C "$R" rev-parse 'HEAD^{tree}'); out=$(cands --topic main "$tree")
+  want "$out" "lib/tests/test_wide.sh" "fullwidth: 전각 공백 선언의 락도 src 변경에 걸린다(토픽)"
+  ( cd "$R" && git reset -q --hard main && echo y > web/bar.ts ); out=$(cands)
+  lack "$out" "lib/tests/test_wide.sh" "fullwidth: src 밖 변경에는 걸리지 않는다(짝)"
+  rmrepo
+}
+
 case_guards_glob_is_not_expanded_on_disk() {
   mkrepo bar_layout; ( cd "$R" && rm src/foo.py )
   local out rc; out=$(cands); rc=$?
@@ -754,7 +772,7 @@ case_missing_python_part_is_exit_4() {
   rm -rf "$W"; rmrepo
 }
 
-for c in case_gitlink_in_place_of_test_not_candidate case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
+for c in case_guards_fullwidth_space_declaration case_gitlink_in_place_of_test_not_candidate case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
          case_topic_mode_reads_the_tree case_total_contains_every_candidate case_emit_guards_only_lists_guards \
          case_subdirectory_run_matches_root_run \

@@ -17,8 +17,9 @@ TESTRE = re.compile(
     r"(test|spec)\.[jt]sx?\Z|_test\.py\Z|(^|/)test_[^/]*\.py\Z|\.test\.|\.spec\.|(^|/)tests?/"
 )
 IS_TEST = re.compile(r"\Atest_|_test\.[A-Za-z0-9]+\Z|\.(test|spec)\.[A-Za-z0-9]+\Z")
-# re.ASCII — \s 가 sed 의 [[:space:]] 처럼 ASCII 공백만 뜻한다(옛 판 · 커버리지 검사의 추출과 같다).
-GUARDS = re.compile(r"^\s*#\s*guards:\s*(.*)$", re.ASCII)
+# \s 는 유니코드 공백이다 — UTF-8 언어 설정의 sed [[:space:]](옛 판 · 커버리지 검사의 추출)는 전각 공백도 공백으로
+# 친다. ASCII 만 보면 그 선언의 락이 조용히 빠진다. C 언어 설정의 sed 보다 넓게 읽어 후보가 더 나올 수는 있다.
+GUARDS = re.compile(r"^\s*#\s*guards:\s*(.*)$")
 LOCK_DIR = re.compile(r"(^|/)tests?/")
 JS_EXT = re.compile(r"\.(ts|tsx|js|jsx)\Z")
 GIT = ["git", "-c", "core.quotePath=false"]
@@ -198,7 +199,7 @@ def declared(lines):
     for raw in lines:
         m = GUARDS.match(raw.decode("utf-8", "surrogateescape"))
         if m:
-            return m.group(1).rstrip(" \t\n\r\f\v")   # 첫 선언 줄만
+            return m.group(1).rstrip()   # 첫 선언 줄만 · 끝 공백은 GUARDS 와 같은 유니코드 공백
     return ""
 
 
