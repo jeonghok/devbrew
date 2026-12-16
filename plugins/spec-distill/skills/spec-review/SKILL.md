@@ -830,16 +830,17 @@ SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 
 again="지휘자가 이 에픽의 spec 승인을 다시 물을 수 있다"
 case "${spec_path:-}" in "") echo "[spec-distill] 승인 줄을 적지 않았다 — spec_path 가 비었다. ${again}"; echo "approval-line: SKIPPED 입력 없음"; exit 0 ;; esac
 case "${approval_choice:-}" in "") echo "[spec-distill] 승인 줄을 적지 않았다 — approval_choice 가 비었다(여러 줄인 기타 칸 글은 비워 넘긴다). ${again}"; echo "approval-line: SKIPPED 고른 글 없음"; exit 0 ;; esac
-[ ! -L "${spec_path}" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서가 심볼릭 링크다(아래 커밋 펜스도 링크는 커밋하지 않는다). ${again}"; echo "approval-line: SKIPPED 심볼릭 링크"; exit 0; }
 top="$(git -C "$(dirname -- "${spec_path}")" rev-parse --show-toplevel)" || top=""
 [ -n "$top" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서의 git 저장소를 찾지 못했다(위 사유). ${again}"; echo "approval-line: SKIPPED git 저장소 밖"; exit 0; }
+python3 "$SD/scripts/state_path.py" path-inside --root "$top" "${spec_path}" || { echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서가 작업 트리 밖이거나 링크를 거친다(위 사유) — 아래 커밋 펜스도 같은 판정으로 이 문서를 커밋하지 않는다. ${again}"; echo "approval-line: SKIPPED 작업 트리 밖"; exit 0; }
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || def=""
-cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
+b_rc=0; cur="$(git -C "$top" branch --show-current)" || b_rc=$?
 [ -n "$def" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 기본 브랜치를 판정하지 못했다(위 사유) — 아래 커밋 펜스도 같은 이유로 이 문서를 커밋하지 않는다. ${again}"; echo "approval-line: SKIPPED 기본 브랜치 판정 실패"; exit 0; }
+[ "$b_rc" -eq 0 ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 현재 브랜치를 읽지 못했다(git rc ${b_rc} · 위 사유). ${again}"; echo "approval-line: SKIPPED 브랜치 확인 실패"; exit 0; }
 [ -n "$cur" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 지금 브랜치 위가 아니다 — 아래 커밋 펜스도 detached HEAD 에서는 이 문서를 커밋하지 않는다. ${again}"; echo "approval-line: SKIPPED detached HEAD"; exit 0; }
 [ "$cur" != "$def" ] || { echo "[spec-distill] 승인 줄을 적지 않았다 — 지금 기본 브랜치(${def})에 있다 — 아래 커밋 펜스도 기본 브랜치에서는 이 문서를 커밋하지 않는다. ${again}"; echo "approval-line: SKIPPED 기본 브랜치"; exit 0; }
 t_rc=0
-t_out="$(python3 -c 'import sys
+t_out="$(python3 -I -X utf8 -c 'import sys
 sys.path.insert(0, sys.argv[1])
 import conductor_ledger as c
 try:
@@ -848,13 +849,15 @@ except c.Fail as e:
     print(e, file=sys.stderr)
     sys.exit(e.rc)' "$SD/scripts" "$top" "${spec_path}")" || t_rc=$?
 if [ "$t_rc" -ne 0 ]; then echo "[spec-distill] 승인 줄을 적지 못했다 — team 형식인지 판별하지 못했다(rc ${t_rc} · 위 사유) — ${again}"; echo "approval-line: FAILED rc ${t_rc}"; exit 0; fi
-if [ "$t_out" = team ]; then
-  echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서가 layout: team 로드맵의 과제 폴더 안이다(사람 줄은 지휘자가 질문 창으로 받는다). ${again}"; echo "approval-line: SKIPPED team"; exit 0
-fi
+case "$t_out" in
+  classic) ;;
+  team) echo "[spec-distill] 승인 줄을 적지 않았다 — 설계문서가 layout: team 로드맵의 과제 폴더 안이다(사람 줄은 지휘자가 질문 창으로 받는다). ${again}"; echo "approval-line: SKIPPED team"; exit 0 ;;
+  *) echo "[spec-distill] 승인 줄을 적지 못했다 — team 형식 판별 결과를 읽지 못했다(받은 글: ${t_out}) — ${again}"; echo "approval-line: FAILED 판별 결과 읽기 불가"; exit 0 ;;
+esac
 d="$(date +%F)"; a_rc=0
 a_out="$(python3 "$SD/scripts/conductor_ledger.py" --root "$top" record --spec="${spec_path}" --approval --date="$d" --choice="${approval_choice}" 2>&1)" || a_rc=$?
 if [ "$a_rc" -ne 0 ]; then echo "[spec-distill] 승인 줄을 적지 못했다(rc ${a_rc}): ${a_out} — ${again}"; echo "approval-line: FAILED rc ${a_rc}"; exit 0; fi
-r_out="$(python3 -c 'import sys
+r_out="$(python3 -I -X utf8 -c 'import sys
 sys.path.insert(0, sys.argv[1])
 import roadmap_model as m
 with open(sys.argv[2], encoding="utf-8") as f:
