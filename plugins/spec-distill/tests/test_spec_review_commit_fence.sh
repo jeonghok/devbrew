@@ -143,6 +143,8 @@ case "$(last "$out")" in "spec-commit: COMMITTED "?*) ok "test_approval_then_com
 assert_eq "$(appr_date "$r" docs/specs/a-design.md)" "$TODAY" "test_approval_then_commit: 커밋된 설계문서의 spec 승인 날짜가 오늘"
 assert_contains "$(g -C "$r" show HEAD:docs/specs/a-design.md)" "- spec 승인 · ${TODAY} · 「승인 — 이어서 지휘자」" "test_approval_then_commit: 고른 선택지 원문이 승인 줄에 든다"
 assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_then_commit: 커밋 뒤 남은 변경이 없다"
+assert_eq "$(g -C "$r" show HEAD:docs/specs/a-design.md | grep -c '^- spec 승인 · ')" "1" "test_approval_then_commit: 승인 줄은 하나다"
+r="$(mkrepo appr2)"; rmdoc "$r"
 out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"
 assert_contains "$out" "커밋됐는지는 아래 커밋 펜스의 판결로 본다" "test_approval_then_commit: WRITTEN 글은 확인한 것(적었다)만 말하고 커밋은 커밋 펜스 판결에 맡긴다"
 assert_not_contains "$out" "함께 커밋한다" "test_approval_then_commit: 아직 확인하지 않은 커밋을 단정하지 않는다(양성 짝: 위 단언)"
@@ -182,6 +184,8 @@ out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자"
 assert_eq "$rc" "0" "test_approval_on_default_branch: 펜스 rc 0"
 assert_eq "$(last "$out")" "approval-line: SKIPPED 기본 브랜치" "test_approval_on_default_branch: SKIPPED 기본 브랜치"
 assert_contains "$out" "spec 승인을 다시 물을 수 있다" "test_approval_on_default_branch: 지휘자가 다시 물을 수 있다고 알린다"
+assert_contains "$out" "아래 커밋 펜스도 기본 브랜치에서는 이 문서를 커밋하지 않는다" "test_approval_on_default_branch: 확인한 사실(커밋 펜스의 동작)을 말한다"
+assert_not_contains "$out" "깨끗하던" "test_approval_on_default_branch: 확인하지 않은 문서 상태를 단정하지 않는다(양성 짝: 위 단언)"
 assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_on_default_branch: 설계문서가 바뀌지 않는다"
 out="$(run "$r/docs/specs/a-design.md" "$r")"
 assert_eq "$(last "$out")" "spec-commit: CLEAN" "test_approval_on_default_branch: 이어 도는 커밋 펜스가 CLEAN — 지휘자로 간다"
@@ -190,11 +194,37 @@ assert_eq "$(last "$out")" "spec-commit: CLEAN" "test_approval_on_default_branch
 r="$(mkrepo apprdet)"; rmdoc "$r"; g -C "$r" checkout -q --detach
 out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"
 assert_eq "$(last "$out")" "approval-line: SKIPPED detached HEAD" "test_approval_on_detached_head: SKIPPED detached HEAD"
+assert_contains "$out" "아래 커밋 펜스도 detached HEAD 에서는 이 문서를 커밋하지 않는다" "test_approval_on_detached_head: 확인한 사실을 말한다"
+assert_not_contains "$out" "깨끗하던" "test_approval_on_detached_head: 문서 상태를 단정하지 않는다(양성 짝: 위 단언)"
 assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_on_detached_head: 설계문서가 바뀌지 않는다"
 out="$(run "$r/docs/specs/a-design.md" "$r")"
 assert_eq "$(last "$out")" "spec-commit: CLEAN" "test_approval_on_detached_head: 이어 도는 커밋 펜스가 CLEAN"
 
+# test_approval_default_branch_unknown — 기본 브랜치를 판정하지 못하면 사유(repo_defaults 의 글)를 보이고 건너뛴다(qg 리뷰 B1 · S3)
+r="$(mkrepo apprnohead)"; rmdoc "$r"; g -C "$r" remote remove origin
+printf 'review edit\n' >> "$r/docs/specs/a-design.md"
+out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"; rc=$?
+assert_eq "$rc" "0" "test_approval_default_branch_unknown: 펜스 rc 0"
+assert_eq "$(last "$out")" "approval-line: SKIPPED 기본 브랜치 판정 실패" "test_approval_default_branch_unknown: SKIPPED 기본 브랜치 판정 실패"
+assert_contains "$out" "origin 원격이 없다" "test_approval_default_branch_unknown: 판정하지 못한 사유를 버리지 않고 보인다"
+assert_contains "$out" "아래 커밋 펜스도 같은 이유로 이 문서를 커밋하지 않는다" "test_approval_default_branch_unknown: 확인한 사실을 말한다"
+assert_not_contains "$out" "깨끗하던" "test_approval_default_branch_unknown: 리뷰 수정이 남은 문서를 「깨끗하던」 이라 단정하지 않는다(양성 짝: 위 단언)"
+assert_eq "$(grep -c '^- spec 승인 · ' "$r/docs/specs/a-design.md")" "0" "test_approval_default_branch_unknown: 승인 줄을 적지 않았다"
+
+# test_approval_symlink — 설계문서가 심볼릭 링크면 적지 않는다 — 링크를 보통 파일로 바꾸지 않고, 커밋 펜스는 그대로 거절한다(qg 리뷰 B2)
+r="$(mkrepo apprlink)"; rmdoc "$r"; cp "$r/docs/specs/a-design.md" "$r/docs/real.md"; g -C "$r" add -A; g -C "$r" commit -q -m real
+rm "$r/docs/specs/a-design.md"; ln -s ../real.md "$r/docs/specs/a-design.md"
+out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"; rc=$?
+assert_eq "$rc" "0" "test_approval_symlink: 펜스 rc 0"
+assert_eq "$(last "$out")" "approval-line: SKIPPED 심볼릭 링크" "test_approval_symlink: SKIPPED 심볼릭 링크"
+if [ -L "$r/docs/specs/a-design.md" ]; then ok "test_approval_symlink: 링크가 링크로 남았다"; else no "test_approval_symlink: 링크가 보통 파일로 바뀌었다"; fi
+assert_eq "$(grep -c '^- spec 승인 · ' "$r/docs/real.md")" "0" "test_approval_symlink: 링크 대상에도 적지 않았다"
+out="$(run "$r/docs/specs/a-design.md" "$r")"
+case "$(last "$out")" in "spec-commit: REFUSED "?*) ok "test_approval_symlink: 커밋 펜스가 링크를 거절한다(동작을 맞춘 짝)" ;; *) no "test_approval_symlink: 커밋 펜스가 거절하지 않았다 — $(last "$out")" ;; esac
+
 # test_approval_unreadable_after_write — 적은 줄을 지휘자가 읽는 함수로 다시 읽어, 날짜가 안 읽히면 WRITTEN 이 아니다(#382 리뷰 7)
+# 이 픽스처는 중첩 코드 블록 판별의 결함(#468)으로 승인 줄이 안 읽히게 만든다 — #468 을 고치면 이 테스트가 붉어진다.
+# 그때는 다시 읽기 갈래를 다른 방법으로 일으키도록 이 픽스처를 바꾼다.
 r="$(mkrepo apprfence)"; rmdoc "$r" "$(printf '\n````md\n```bash\necho hi\n````\n')"
 out="$(run_approval "$r/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r")"; rc=$?
 assert_eq "$rc" "0" "test_approval_unreadable_after_write: 펜스 rc 0 — 흐름을 막지 않는다"
@@ -210,16 +240,32 @@ assert_contains "$out" "spec 승인을 다시 물을 수 있다" "test_approval_
 out="$(run "$r/docs/specs/a-design.md" "$r")"
 assert_eq "$(last "$out")" "spec-commit: CLEAN" "test_approval_record_fails: 이어 도는 커밋 펜스가 평소대로"
 
+mk_intent() {   # mk_intent <INTENT.md 경로> <로드맵 상대 경로> — 과제 틀을 채운 INTENT.md(record 가 결정 기록 칸에 쓸 수 있는 꼴)
+  PYTHONPATH="$SD/scripts" python3 - "$1" "$2" <<'PY_INTENT'
+import sys, team_files as TF, team_layout as TL
+tmpl = (TF.TEMPLATES / TL.INTENT_FILE).read_text(encoding="utf-8")
+open(sys.argv[1], "w", encoding="utf-8").write(TF.render_intent(tmpl, "E1", TF.KIND_EPIC, sys.argv[2], "목표 한 줄", "원문 한 줄", "- 없음"))
+PY_INTENT
+}
 # test_approval_team_skips — layout: team 로드맵의 과제 폴더 안 설계문서면(하위 폴더 · human_gate 끔이어도) 적지 않는다(AC3 · #382 리뷰 3)
 r="$(mkrepo apprteam)"; J=docs/superpowers/roadmaps/tq; g -C "$r" checkout -q main; mkdir -p "$r/$J/jobs/E1/draft"
 printf -- '---\ntype: roadmap\nsource_brief: b.md\nlayout: team\n---\n\n# tq\n' > "$r/$J/roadmap.md"
-printf '# intent\n' > "$r/$J/jobs/E1/INTENT.md"; printf -- '---\nhuman_gate: 끔\n---\n' > "$r/.devbrew.md"
+mk_intent "$r/$J/jobs/E1/INTENT.md" "$J/roadmap.md"; printf -- '---\nhuman_gate: 끔\n---\n' > "$r/.devbrew.md"
 printf -- '---\nroadmap: %s/roadmap.md\n---\n\n# A\n' "$J" > "$r/$J/jobs/E1/draft/design.md"
 g -C "$r" add -A; g -C "$r" commit -q -m team; g -C "$r" push -q origin main 2>/dev/null; g -C "$r" checkout -q feat; g -C "$r" merge -q --ff-only main
 out="$(run_approval "$r/$J/jobs/E1/draft/design.md" "승인 — 이어서 지휘자" "$r")"
 assert_eq "$(last "$out")" "approval-line: SKIPPED team" "test_approval_team_skips: SKIPPED team"
 assert_contains "$out" "layout: team 로드맵의 과제 폴더 안이다" "test_approval_team_skips: 지휘자와 같은 판별로 확인한 사실을 말한다"
 assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_team_skips: INTENT.md · 설계문서가 바뀌지 않는다"
+
+# test_approval_stderr_noise — 파이썬이 진단 글을 표준 오류에 내도 team 판별 · 다시 읽기 판정이 바뀌지 않는다(qg 리뷰 B3)
+NOISE="$T/noise"; mkdir -p "$NOISE"; printf 'import sys\nprint("warning: noise", file=sys.stderr)\n' > "$NOISE/sitecustomize.py"
+out="$(PYTHONPATH="$NOISE" run_approval "$r/$J/jobs/E1/draft/design.md" "승인 — 이어서 지휘자" "$r")"
+assert_eq "$(last "$out")" "approval-line: SKIPPED team" "test_approval_stderr_noise: 진단 글이 섞여도 team 으로 판별한다"
+assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_stderr_noise: INTENT.md 에 쓰지 않았다"
+r2="$(mkrepo apprnoise)"; rmdoc "$r2"
+out="$(PYTHONPATH="$NOISE" run_approval "$r2/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$r2")"
+assert_eq "$(last "$out")" "approval-line: WRITTEN" "test_approval_stderr_noise: 진단 글이 섞여도 다시 읽은 날짜로 WRITTEN"
 
 # test_approval_intent_beside_classic — team 로드맵이 아니면 옆에 INTENT.md 가 있어도 짐작으로 건너뛰지 않는다(양성 짝: 위 단언)
 r="$(mkrepo apprbeside)"; printf '# intent\n' > "$r/docs/specs/INTENT.md"; rmdoc "$r"
@@ -242,7 +288,7 @@ pair_case() {   # pair_case <이름> <준비: main | detached | nohead | feat>
   va="$(last "$(run_approval "$ra/docs/specs/a-design.md" "승인 — 이어서 지휘자" "$ra")")"
   printf 'more\n' >> "$rc_/docs/specs/a-design.md"
   vc="$(last "$(run "$rc_/docs/specs/a-design.md" "$rc_")")"
-  case "$va" in "approval-line: SKIPPED 기본 브랜치"*|"approval-line: SKIPPED detached HEAD") a=skip ;; *) a=write ;; esac
+  case "$va" in "approval-line: SKIPPED 기본 브랜치"*|"approval-line: SKIPPED detached HEAD") a=skip ;; "approval-line: WRITTEN") a=write ;; *) a="?($va)" ;; esac
   case "$vc" in "spec-commit: REFUSED "*) c=refuse ;; "spec-commit: COMMITTED "*) c=commit ;; *) c="?($vc)" ;; esac
   if { [ "$a" = skip ] && [ "$c" = refuse ]; } || { [ "$a" = write ] && [ "$c" = commit ]; }; then
     ok "test_approval_pairs_with_commit_fence[$1]: 승인 줄 ${a} ⇔ 커밋 ${c}"
