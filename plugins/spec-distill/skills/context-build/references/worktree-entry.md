@@ -88,7 +88,7 @@ AskUserQuestion({ questions: [{
 1. `EnterWorktree(name=<kebab-topic>)` — 만들어지는 브랜치에는 `worktree-` 접두가 붙는다.
 2. `git branch -m <접두><kebab-topic>`
 3. `python3 "${CLAUDE_PLUGIN_ROOT}"/scripts/workspace.py own --worktree . --purpose context-build` — 실패해도 진행한다.
-4. seed 로 시작했으면 아래 가져오기 펜스로 seed 와 그 framing 기록을 새 워크트리의 같은 상대경로로 가져온다(`<seed 원래 절대경로>` 는 진입 때의 seed 절대경로). 새 워크트리는 origin 기준이라 커밋하지 않은 seed · push 하지 않은 커밋의 seed 가 없다. 펜스는 추적 안 되고 이 seed 를 읽는 상태 파일(끝났든 아니든)이 원래 checkout 에 없을 때만 옮긴다 — 원본이 남으면 머지 뒤 원래 checkout 의 `git pull` 이 같은 파일에 막힌다. 그 밖(추적되는 파일 · 앞 진행이 읽는 seed · framing 기록을 찾지 못함)이면 복사해 원본을 남긴다. 링크를 거치는 원본은 가져오지 않는다. rc 1 이면 그 사유와 두 경로를 보이고 멈춘다. 가져온 파일은 끝의 커밋 펜스가 brief 와 함께 커밋한다 — framing 기록을 찾지 못해 seed 만 가져왔으면 커밋 펜스도 원자료를 찾지 못해 seed 를 커밋하지 않는다.
+4. seed 로 시작했으면 아래 가져오기 펜스로 seed 와 그 framing 기록을 새 워크트리의 같은 상대경로로 복사한다(`<seed 원래 절대경로>` 는 진입 때의 seed 절대경로). 새 워크트리는 origin 기준이라 커밋하지 않은 seed · push 하지 않은 커밋의 seed 가 없다. 옮기지 않고 늘 복사한다 — 원본은 원래 checkout 에 남고, 펜스는 커밋되지 않은 원본을 「머지된 뒤 원래 checkout 에서 지운다」 로 알린다(남기면 그쪽 `git pull` 이 같은 파일에 막힌다). 링크를 거치는 원본(상위 폴더 포함)은 가져오지 않는다. framing 기록을 찾지 못하면 seed 만 복사하고 찾지 못한 사유를 보인다 — 그때 새 워크트리에 같은 이름의 framing 기록이 있으면 아무것도 가져오지 않고 멈춘다. rc 1 이면 그 사유와 경로를 보이고 멈춘다. 가져온 파일은 끝의 커밋 펜스가 brief 와 함께 커밋한다 — framing 기록을 찾지 못해 seed 만 가져왔으면 커밋 펜스도 원자료를 찾지 못해 seed 를 커밋하지 않는다.
 5. 그 뒤 seed 절대경로는 워크트리 안의 경로다 — 진입 단계 2 의 `seed 원문 대조` 줄을 새 경로로 다시 내고, 상태 파일과 `원자료 — 판결 뒤` 펜스(`state-file.md`)는 워크트리 안에서 돈다.
 6. 상태 파일을 만든 직후 워크트리 절대경로와 이어 가는 줄 `/spec-distill:context-build @<상태 파일 절대경로>` 를 보이고, 끊기면 이 워크트리 폴더에서 세션을 열고 그 줄을 부르라고 알린다 — 상태 파일 경로로 불러야 앞 진행(`RESUME`)을 잇는다. seed 경로로 다시 부르면 그 seed 자리에서 앞 진행을 찾아 원래 checkout 에서는 못 찾는다.
 
@@ -96,20 +96,24 @@ AskUserQuestion({ questions: [{
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 SEED_ABS='<seed 원래 절대경로>'
+case "$SEED_ABS" in /*) ;; *) echo "[spec-distill] seed 원래 절대경로가 절대경로가 아니다(자리표 그대로일 수 있다 — 진입 때의 seed 절대경로로 바꿔 다시 돌려라): ${SEED_ABS}" >&2; exit 1 ;; esac
 new_top="$(git rev-parse --show-toplevel)" || { echo "[spec-distill] 새 워크트리의 루트를 찾지 못했다 — seed 를 가져오지 않는다" >&2; exit 1; }
-sdir="$(cd "$(dirname "$SEED_ABS")" 2>/dev/null && pwd -P)" || { echo "[spec-distill] seed 폴더를 찾지 못했다 — ${SEED_ABS}" >&2; exit 1; }
-seed="$sdir/${SEED_ABS##*/}"
-orig_top="$(git -C "$sdir" rev-parse --show-toplevel)" || { echo "[spec-distill] seed 의 원래 checkout 을 찾지 못했다 — ${seed}" >&2; exit 1; }
+# 원래 checkout 꼭대기는 seed 경로를 링크를 풀지 않고 거슬러 올라가 찾는다 — 꼭대기 접두만 물리 경로로 바꾸고, 그 아래 성분(링크 포함)은 path-inside 가 잰다.
+d="${SEED_ABS%/*}"
+while [ -n "$d" ] && [ ! -e "$d/.git" ]; do d="${d%/*}"; done
+[ -n "$d" ] || { echo "[spec-distill] seed 의 원래 checkout 을 찾지 못했다 — ${SEED_ABS}" >&2; exit 1; }
+orig_top="$(cd "$d" && pwd -P)" || { echo "[spec-distill] seed 의 원래 checkout 으로 들어가지 못했다 — ${d}" >&2; exit 1; }
+seed="$orig_top/${SEED_ABS#"$d"/}"
+[ -f "$seed" ] || { echo "[spec-distill] seed 파일이 없다 — ${seed}" >&2; exit 1; }
 [ "$orig_top" != "$new_top" ] || { echo "[spec-distill] seed 가 이미 이 워크트리 안이다 — 가져올 것이 없다"; exit 0; }
-rv="$(python3 "$SD/scripts/raw_source.py" locate --seed "$seed" --absolute)" || rv=""
+rv_rc=0; rv="$(python3 "$SD/scripts/raw_source.py" locate --seed "$seed" --absolute)" || rv_rc=$?
 audit=""
 case "$rv" in
   "raw-source: FOUND "*) audit="${rv#raw-source: FOUND }" ;;
-  *) echo "[spec-distill] framing 기록을 찾지 못했다(${rv:-판결 줄 없음}) — seed 만 복사하고 원본은 남긴다. 끝의 커밋 펜스는 이 seed 를 커밋하지 않는다" ;;
+  *) echo "[spec-distill] framing 기록을 찾지 못했다(${rv:-판결 줄 없음 — 종료 코드 ${rv_rc}}) — seed 만 복사한다. 끝의 커밋 펜스는 이 seed 를 커밋하지 않는다" ;;
 esac
 python3 "$SD/scripts/state_path.py" path-inside --root "$orig_top" "$seed" ${audit:+"$audit"} \
-  || { echo "[spec-distill] seed 나 framing 기록이 링크를 거치거나 원래 checkout 밖이다(위 사유) — 가져오지 않는다" >&2; exit 1; }
-refs="$(python3 "$SD/scripts/interview_state.py" seed-states --seed "$seed")" || refs=""
+  || { echo "[spec-distill] seed 나 framing 기록이 링크를 거치거나 원래 checkout 밖이다(위 사유) — 아무것도 가져오지 않는다" >&2; exit 1; }
 for f in "$seed" "$audit"; do
   [ -n "$f" ] || continue
   case "$f" in "$orig_top"/*) ;; *) echo "[spec-distill] 원래 checkout 안의 상대경로를 정하지 못했다 — ${f}" >&2; exit 1 ;; esac
@@ -118,17 +122,25 @@ for f in "$seed" "$audit"; do
     echo "[spec-distill] 새 워크트리의 그 자리에 다른 내용이 있다 — 아무것도 가져오지 않는다: ${f} · ${dst}" >&2; exit 1
   fi
 done
+if [ -z "$audit" ]; then
+  da="$new_top/${seed#"$orig_top"/}"; da="${da%.md}.audit.md"
+  if [ -e "$da" ] || [ -L "$da" ]; then
+    echo "[spec-distill] 원래 checkout 에서 찾지 못한 framing 기록이 새 워크트리에만 있다 — 옛 기록을 이번 원문으로 읽지 않게 아무것도 가져오지 않는다: ${da}" >&2; exit 1
+  fi
+fi
+left=""
 for f in "$seed" "$audit"; do
   [ -n "$f" ] || continue
   r="${f#"$orig_top"/}"; dst="$new_top/$r"
-  if [ -e "$dst" ]; then echo "그대로 둔다(같은 내용이 이미 있다): $r"; continue; fi
-  mkdir -p "$(dirname "$dst")" || exit 1
-  if [ -n "$audit" ] && [ "$refs" = "seed-states: 0" ] && ! git -C "$orig_top" ls-files --error-unmatch -- "$r" >/dev/null 2>&1; then
-    mv -- "$f" "$dst" || exit 1; echo "옮겼다: $r"
+  if [ -e "$dst" ]; then
+    echo "그대로 둔다(같은 내용이 이미 있다): $r"
   else
-    cp -- "$f" "$dst" || exit 1; echo "복사했다(원본은 남는다): $r"
+    { mkdir -p "$(dirname "$dst")" && cp -- "$f" "$dst"; } || { echo "[spec-distill] 복사하다 멈췄다 — ${r}(원본은 그대로다)" >&2; exit 1; }
+    echo "복사했다: $r"
   fi
+  git -C "$orig_top" ls-files --error-unmatch -- "$r" >/dev/null 2>&1 || left="${left}${left:+ · }${f}"
 done
+[ -z "$left" ] || echo "원래 checkout 에 커밋되지 않은 원본이 남는다 — 이 브랜치가 머지된 뒤 원래 checkout 에서 지운다(남기면 그쪽 git pull 이 같은 파일에 막힌다): ${left}"
 ```
 <!-- context-worktree-carry:end -->
 

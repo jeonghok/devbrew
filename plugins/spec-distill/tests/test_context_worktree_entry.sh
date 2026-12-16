@@ -100,49 +100,68 @@ run_carry() {
 # mkwt <repo> <워크트리> [<시작점>] — 원래 checkout 에 연결된 워크트리
 mkwt() { git -C "$1" worktree add -q -b "wt-${2##*/}" "$2" ${3:+"$3"} >/dev/null 2>&1; }
 REL="docs/superpowers/intent/2026-12-15-t-intent"
-# K1 — 추적 안 된 seed · 기록, 이 seed 를 읽는 상태 파일 없음 → 옮긴다
+# K1 — 추적 안 된 seed · 기록 → 늘 복사한다(원본이 남는다) · 머지 뒤 지울 원본을 알린다
 mkrepo "$T/k1"; k1="$(mkseed "$T/k1" '## 1. 원문')"; mkwt "$T/k1" "$T/k1w"
 o1="$(run_carry "$T/k1w" "$k1")"
 assert_contains "$o1" "rc=0" "K1: 가져오기 펜스가 0 으로 끝난다"
-[ ! -e "$T/k1/$REL.md" ] && [ ! -e "$T/k1/$REL.audit.md" ] && [ -f "$T/k1w/$REL.md" ] && [ -f "$T/k1w/$REL.audit.md" ] \
-  && ok "K1: 추적 안 되고 읽는 상태 파일이 없으면 둘 다 옮긴다(원본이 남지 않는다)" || no "K1: 옮기지 않았다 — $o1"
-# K2 — 이미 끝난 앞 컨텍스트 쌓기가 이 seed 를 읽는다 → 복사(앞 상태 파일의 원자료를 지킨다)
+[ -f "$T/k1/$REL.md" ] && [ -f "$T/k1/$REL.audit.md" ] && [ -f "$T/k1w/$REL.md" ] && [ -f "$T/k1w/$REL.audit.md" ] \
+  && ok "K1: 추적 안 된 seed · 기록도 복사한다(원본이 남는다)" || no "K1: 원본이 사라졌거나 가져오지 않았다 — $o1"
+assert_contains "$o1" "머지된 뒤 원래 checkout 에서 지운다" "K1: 커밋되지 않은 원본은 머지 뒤 지우라고 알린다"
+assert_contains "$o1" "$REL.audit.md" "K1: 지울 원본 목록에 framing 기록이 든다"
+# K2 — 이미 끝난 앞 컨텍스트 쌓기가 이 seed 를 읽어도 → 복사(앞 진행의 원자료가 남는다)
 mkrepo "$T/k2"; k2="$(mkseed "$T/k2" '## 1. 원문')"; mkwt "$T/k2" "$T/k2w"
 printf -- '---\ntype: context-state\nseed: %s.md\n---\nx\n' "$REL" > "$T/k2/docs/superpowers/intent/2026-12-15-t-brief-context.state.md"
-printf -- '---\ntype: context-brief\n---\nx\n' > "$T/k2/docs/superpowers/intent/2026-12-15-t-brief-context.md"
 o2="$(run_carry "$T/k2w" "$k2")"
 [ -f "$T/k2/$REL.md" ] && [ -f "$T/k2/$REL.audit.md" ] && [ -f "$T/k2w/$REL.md" ] && [ -f "$T/k2w/$REL.audit.md" ] \
-  && ok "K2: 끝난 앞 진행이 같은 seed 를 읽으면 복사한다(원본이 남는다)" || no "K2: 원본을 옮겼거나 가져오지 않았다 — $o2"
-# K3 — 커밋은 됐지만 새 워크트리의 시작점(origin)에 없다 → 복사
+  && ok "K2: 앞 진행이 같은 seed 를 읽어도 원본이 남는다" || no "K2: 원본이 사라졌거나 가져오지 않았다 — $o2"
+# K3 — 커밋은 됐지만 새 워크트리의 시작점(origin)에 없다 → 복사 · 지울 원본으로 알리지 않는다
 mkrepo "$T/k3"; k3="$(mkseed "$T/k3" '## 1. 원문')"; git -C "$T/k3" add -A; git -C "$T/k3" commit -q -m seed
 mkwt "$T/k3" "$T/k3w" origin/main
 o3="$(run_carry "$T/k3w" "$k3")"
 [ -f "$T/k3/$REL.md" ] && [ -f "$T/k3w/$REL.md" ] && [ -f "$T/k3w/$REL.audit.md" ] \
-  && ok "K3: 추적되는 파일은 복사한다" || no "K3: 추적 파일을 옮겼거나 가져오지 않았다 — $o3"
-# K4 — framing 기록이 없다(원자료 LOST) → seed 만 복사하고 원본을 남긴다
+  && ok "K3: 추적되는 파일도 복사한다" || no "K3: 원본이 사라졌거나 가져오지 않았다 — $o3"
+assert_not_contains "$o3" "머지된 뒤 원래 checkout 에서 지운다" "K3: 커밋된 원본은 지우라고 알리지 않는다"
+# K4 — framing 기록이 없다(원자료 LOST) → seed 만 복사 · 스크립트가 준 사유를 그대로 싣는다
 mkrepo "$T/k4"; k4="$(mkseed "$T/k4" '## 1. 원문')"; rm -f "$T/k4/$REL.audit.md"; mkwt "$T/k4" "$T/k4w"
 o4="$(run_carry "$T/k4w" "$k4")"
-[ -f "$T/k4/$REL.md" ] && [ -f "$T/k4w/$REL.md" ] && ok "K4: 원자료를 찾지 못하면 seed 를 옮기지 않고 복사한다" || no "K4: seed 원본을 옮겼거나 가져오지 않았다 — $o4"
-assert_contains "$o4" "framing 기록을 찾지 못했다" "K4: 원자료를 찾지 못했다고 알린다"
-# K5 — framing 기록이 바깥 파일을 가리키는 링크다 → 가져오지 않고 멈춘다
+assert_contains "$o4" "rc=0" "K4: 원자료를 찾지 못해도 seed 는 가져온다(rc 0)"
+[ -f "$T/k4/$REL.md" ] && [ -f "$T/k4w/$REL.md" ] && ok "K4: seed 를 복사하고 원본을 남긴다" || no "K4: seed 원본이 사라졌거나 가져오지 않았다 — $o4"
+assert_contains "$o4" "framing 기록을 찾지 못했다(raw-source: LOST seed 옆에 framing 기록 파일이 없다" "K4: 원자료를 못 찾은 사유(LOST 판결 줄)를 그대로 싣는다"
+assert_not_contains "$o4" "판결 줄 없음" "K4: 판결 줄이 있을 때 「판결 줄 없음」 이라고 하지 않는다"
+# K5 — framing 기록이 바깥 파일을 가리키는 링크다 → 아무것도 가져오지 않고 멈춘다
 mkrepo "$T/k5"; k5="$(mkseed "$T/k5" '## 1. 원문')"; mkwt "$T/k5" "$T/k5w"
 mv "$T/k5/$REL.audit.md" "$T/k5-outside.audit.md"; ln -s "$T/k5-outside.audit.md" "$T/k5/$REL.audit.md"
 o5="$(run_carry "$T/k5w" "$k5")"
-[ ! -f "$T/k5w/$REL.audit.md" ] || [ -L "$T/k5w/$REL.audit.md" ] && ok "K5: 링크인 framing 기록의 내용을 보통 파일로 가져오지 않는다" || no "K5: 링크를 따라가 내용을 가져왔다 — $o5"
-[ -f "$T/k5/$REL.md" ] && ok "K5: seed 원본도 그대로다" || no "K5: seed 원본을 옮겼다 — $o5"
-# K6 — 새 워크트리의 그 자리에 다른 내용이 있다 → 둘 다 손대지 않고 멈춘다
+assert_contains "$o5" "rc=1" "K5: 링크인 framing 기록이면 멈춘다(rc 1)"
+assert_contains "$o5" "링크를 거치거나 원래 checkout 밖이다" "K5: 링크라서 멈춘다고 알린다"
+[ ! -e "$T/k5w/$REL.md" ] && [ ! -e "$T/k5w/$REL.audit.md" ] && [ ! -L "$T/k5w/$REL.audit.md" ] \
+  && ok "K5: 새 워크트리에 아무것도 생기지 않는다" || no "K5: 멈추기 전에 무언가 가져왔다 — $o5"
+# K6 — 새 워크트리의 그 자리에 다른 내용이 있다 → 아무것도 가져오지 않고 멈춘다
 mkrepo "$T/k6"; k6="$(mkseed "$T/k6" '## 1. 원문')"; mkwt "$T/k6" "$T/k6w"
 mkdir -p "$T/k6w/docs/superpowers/intent"; printf 'other\n' > "$T/k6w/$REL.audit.md"
 o6="$(run_carry "$T/k6w" "$k6")"
 assert_contains "$o6" "rc=1" "K6: 다른 내용이 있으면 멈춘다(rc 1)"
-[ -f "$T/k6/$REL.md" ] && [ -f "$T/k6/$REL.audit.md" ] && [ ! -e "$T/k6w/$REL.md" ] \
-  && ok "K6: 멈출 때 아무것도 옮기지 않는다(먼저 다 본 뒤 옮긴다)" || no "K6: 멈추기 전에 일부를 옮겼다 — $o6"
+[ ! -e "$T/k6w/$REL.md" ] && ok "K6: 멈출 때 아무것도 가져오지 않는다(먼저 다 본 뒤 가져온다)" || no "K6: 멈추기 전에 일부를 가져왔다 — $o6"
 # K7 — 같은 내용이 이미 있으면 그대로 둔다
 mkrepo "$T/k7"; k7="$(mkseed "$T/k7" '## 1. 원문')"; mkwt "$T/k7" "$T/k7w"
 mkdir -p "$T/k7w/docs/superpowers/intent"; cp "$T/k7/$REL.md" "$T/k7w/$REL.md"
 o7="$(run_carry "$T/k7w" "$k7")"
 assert_contains "$o7" "rc=0" "K7: 같은 내용이 있으면 멈추지 않는다"
 [ -f "$T/k7w/$REL.audit.md" ] && ok "K7: 나머지 파일은 가져온다" || no "K7: 같은 내용 하나 때문에 나머지를 가져오지 않았다 — $o7"
+# K8 — seed 가 든 폴더가 레포 안 다른 폴더를 가리키는 링크다 → 아무것도 가져오지 않고 멈춘다(qg 4차)
+mkrepo "$T/k8"; k8="$(mkseed "$T/k8" '## 1. 원문')"; mkwt "$T/k8" "$T/k8w"
+mv "$T/k8/docs/superpowers/intent" "$T/k8/real-intent"; ln -s "$T/k8/real-intent" "$T/k8/docs/superpowers/intent"
+[ -f "$k8" ] && ok "K8(양성 대조): 링크 폴더를 거쳐 seed 가 보인다" || no "K8: fixture 링크가 seed 를 가리키지 않는다"
+o8="$(run_carry "$T/k8w" "$k8")"
+assert_contains "$o8" "rc=1" "K8: 상위 폴더가 링크면 멈춘다(rc 1)"
+[ ! -e "$T/k8w/$REL.md" ] && [ ! -e "$T/k8w/$REL.audit.md" ] && [ ! -e "$T/k8w/real-intent" ] \
+  && ok "K8: 링크 폴더 너머의 원본을 가져오지 않는다" || no "K8: 링크를 따라가 가져왔다 — $o8"
+# K9 — framing 기록을 못 찾았는데 새 워크트리에 같은 이름의 기록이 있다 → 멈춘다(옛 기록을 이번 원문으로 읽지 않게, qg 4차)
+mkrepo "$T/k9"; k9="$(mkseed "$T/k9" '## 1. 원문')"; rm -f "$T/k9/$REL.audit.md"; mkwt "$T/k9" "$T/k9w"
+mkdir -p "$T/k9w/docs/superpowers/intent"; printf -- '---\ntype: intent-seed-audit\n---\nold\n' > "$T/k9w/$REL.audit.md"
+o9="$(run_carry "$T/k9w" "$k9")"
+assert_contains "$o9" "rc=1" "K9: 원본에 없는 framing 기록이 새 워크트리에만 있으면 멈춘다(rc 1)"
+[ ! -e "$T/k9w/$REL.md" ] && ok "K9: 멈출 때 seed 를 가져오지 않는다" || no "K9: seed 를 가져왔다 — $o9"
 
 # 들어가는 줄 · 절차 글
 S36="$(awk '/^### 3.6 /{f=1;next} /^### 4\. /{f=0} f' "$CB/SKILL.md" | tr '\n' ' ' | tr -s ' ')"
