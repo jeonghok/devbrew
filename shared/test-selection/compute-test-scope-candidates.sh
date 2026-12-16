@@ -11,8 +11,10 @@
 # 확인하지 못한 후보, 읽지 못한 tests/ 아래 .sh(`# guards:` 를 확인하지 못했다)는 exit 4 다. 대상 없는 .sh 링크에는
 # 읽을 선언이 없다(토픽 모드도 링크 글만 읽는다). 토픽 모드에서 락의 내용을 git 에서 읽지 못해도 exit 4 다.
 # 이름은 git 에서 NUL 로 끊어 받아 글자 그대로 다룬다 — 큰따옴표 · 역슬래시 · 제어 글자 · 비ASCII 가 든 이름도 같다.
-# 후보는 한 줄에 하나로 내고 다음 단계(배정 파일)는 탭으로 칸을 나눈다 — 끝 쪽에 남은 후보의 이름에 줄바꿈이나
-# 탭이 들어 있으면 실을 수 없어 exit 4 다. 후보가 아닌 이름은 막지 않는다.
+# 후보는 한 줄에 하나로 낸다 — 다음 단계(결과 짝짓기)가 배정 파일을 UTF-8 로 읽어 splitlines() 로 줄을, 탭으로 칸을
+# 나누므로 끝 쪽에 남은 후보의 이름이 그 규칙으로 한 줄 한 칸이 되지 않으면(줄바꿈 · CR · 세로 탭 · 탭 · UTF-8 아님 …)
+# exit 4 다. 후보가 아닌 이름은 막지 않는다. 링크를 끝까지 따라가지 못한 후보(ELOOP)도 있는지 확인하지 못한 것이다.
+# `# guards:` 글롭은 bash 의 `case` 로 맞춘다(커버리지 검사와 같은 뜻).
 # 후보 = 끝 쪽에 있는 바뀐 테스트 파일 ∪ 바뀐 소스와 이름이 맞는 테스트(test_<b>.py · <b>_test.py · <b>.test|spec.[jt]sx?)
 #        ∪ 머리 30줄의 `# guards: <글롭>...` 이 바뀐 파일에 걸리는 tests/ 아래 .sh
 #        ∪ 바뀐 지원 파일(tests · test 폴더 아래 이름이 테스트 꼴이 아닌 파일)의 길 위 폴더에 바로 든 테스트 꼴 파일.
@@ -32,5 +34,11 @@ top=$(git rev-parse --show-toplevel 2>/dev/null) && [ -n "$top" ] && cd -- "$top
 PY_PART="$SCRIPT_DIR/compute-test-scope-candidates.py"
 [ -f "$PY_PART" ] || { echo "compute-test-scope-candidates: 계산 부분 $PY_PART 가 없다 — 범위를 확정하지 못했다" >&2; exit 4; }
 command -v python3 >/dev/null 2>&1 || { echo "compute-test-scope-candidates: python3 이 없다 — 범위를 확정하지 못했다" >&2; exit 4; }
-# -I: 스크립트 폴더 · 지금 폴더(검사 대상 레포)를 모듈 검색 경로에 넣지 않는다 — 레포에 둔 re.py 같은 파일이 불리지 않는다.
-exec python3 -I "$PY_PART" "$SCRIPT_DIR" "$@"
+# -I: PYTHONPATH · 사용자 site 를 보지 않는다 — 검사 대상 레포에 둔 re.py 같은 파일이 불리지 않는다.
+python3 -I "$PY_PART" "$SCRIPT_DIR" "$@"
+rc=$?
+# 계산 부분이 낼 수 있는 값은 0 · 4 다. 그 밖(읽지 못하는 파일의 2 · 잡히지 않은 예외의 1 · 신호)은 약속한 4 로 바꾼다 —
+# 1 은 「git 리포 아님」이라 그대로 두면 다른 뜻이 된다.
+case "$rc" in 0|4) exit "$rc" ;; esac
+echo "compute-test-scope-candidates: 계산 부분이 종료 코드 $rc 로 끝났다 — 범위를 확정하지 못했다" >&2
+exit 4

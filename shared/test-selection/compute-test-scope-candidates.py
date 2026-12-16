@@ -6,8 +6,6 @@ compute-test-scope-candidates.sh 가 git 리포 확인 · 리포 루트로 옮�
 <SCRIPT_DIR> 는 링크를 풀지 않은 .sh 의 폴더다 — 형제 resolve-baseline.sh 를 거기서 부른다.
 인자 · 출력 · 종료 코드의 약속은 compute-test-scope-candidates.sh 머리말에 있다.
 """
-import errno
-import fnmatch
 import os
 import re
 import stat
@@ -19,10 +17,31 @@ TESTRE = re.compile(
     r"(test|spec)\.[jt]sx?\Z|_test\.py\Z|(^|/)test_[^/]*\.py\Z|\.test\.|\.spec\.|(^|/)tests?/"
 )
 IS_TEST = re.compile(r"\Atest_|_test\.[A-Za-z0-9]+\Z|\.(test|spec)\.[A-Za-z0-9]+\Z")
-GUARDS = re.compile(r"^\s*#\s*guards:\s*(.*)$")
+# re.ASCII — \s 가 sed 의 [[:space:]] 처럼 ASCII 공백만 뜻한다(옛 판 · 커버리지 검사의 추출과 같다).
+GUARDS = re.compile(r"^\s*#\s*guards:\s*(.*)$", re.ASCII)
 LOCK_DIR = re.compile(r"(^|/)tests?/")
 JS_EXT = re.compile(r"\.(ts|tsx|js|jsx)\Z")
 GIT = ["git", "-c", "core.quotePath=false"]
+
+# `# guards:` 선언을 글롭으로 나누고 바뀐 파일에 맞추는 일은 bash 가 한다 — 레포의 커버리지 검사
+# (test_guards_coverage_bidirectional.sh)와 옛 판이 쓰는 `read -r -a` · `case` 그대로라, 글롭의 뜻(POSIX 문자 묶음 ·
+# 역슬래시 · [!..] · [^..])이 두 자리에서 어긋나지 않는다. 바뀐 파일은 stdin 으로 NUL 로 끊어 받고, 선언 글마다 하나라도
+# 걸리면 그 선언의 차례를 한 줄로 낸다.
+BASH_MATCH = r"""
+changed=()
+while IFS= read -r -d '' p; do changed+=("$p"); done
+i=0
+for decl in "$@"; do
+  read -r -a globs <<< "$decl"
+  for g in "${globs[@]}"; do
+    for p in "${changed[@]}"; do
+      # shellcheck disable=SC2254
+      case "$p" in $g) echo "$i"; break 2 ;; esac
+    done
+  done
+  i=$((i + 1))
+done
+"""
 
 
 class Unsure(Exception):
@@ -34,7 +53,25 @@ def die4(msg):
 
 
 def show(name):
-    return name.replace("\n", "\\n").replace("\t", "\\t")
+    """사람에게 보일 이름 — 줄을 나누거나 보이지 않는 글자는 이스케이프로 쓴다."""
+    return "".join(c if c.isprintable() else repr(c)[1:-1] for c in name)
+
+
+def unloadable(name):
+    """다음 단계가 이 이름을 한 줄 한 칸으로 되읽지 못하는 까닭. 되읽으면 None.
+    규칙은 결과 짝짓기(diff-test-results.py)의 읽기에서 끌어낸다 — 배정 파일을 UTF-8 로 읽고(read_text),
+    splitlines() 로 줄을 나누고, 탭으로 칸을 나눈다."""
+    try:
+        text = os.fsencode(name).decode("utf-8")
+    except UnicodeDecodeError:
+        return "UTF-8 이 아닌 이름"
+    if "\t" in text:
+        return "탭이 든 이름"
+    if text.splitlines() != [text]:
+        cut = [c for c in text if len(("a" + c + "b").splitlines()) > 1]
+        what = "줄바꿈" if "\n" in cut else " · ".join(repr(c)[1:-1] for c in dict.fromkeys(cut))
+        return "줄을 나누는 글자(" + what + ")가 든 이름"
+    return None
 
 
 def unreadable_lock(name):
@@ -97,10 +134,9 @@ def on_disk(name):
         st = os.lstat(name)
     except (FileNotFoundError, NotADirectoryError):
         return ABSENT          # 없다 · 위 폴더 자리에 파일이 있다 · 링크된 위 폴더의 대상이 없다
-    except OSError as e:
-        if e.errno == errno.ELOOP:
-            return ABSENT      # 위 폴더가 돌고 도는 링크다 — 그 아래 파일은 있을 수 없다
-        return UNSURE          # 위 폴더(링크면 그 대상)에 들어가지 못한다
+    except OSError:
+        return UNSURE          # 위 폴더(링크면 그 대상)에 들어가지 못한다 · 링크를 끝까지 따라가지 못했다(ELOOP —
+                               # 돌고 도는 링크와 사슬이 길기만 한 링크를 가를 수 없다)
     if stat.S_ISREG(st.st_mode) or stat.S_ISLNK(st.st_mode):
         return PRESENT
     return ABSENT              # 같은 이름의 폴더 등 — 그 테스트 파일은 없다
@@ -121,10 +157,8 @@ def read_head_worktree(name):
         return None
     except (FileNotFoundError, NotADirectoryError):
         return None            # 지운 락이거나 대상 없는 링크 — 읽을 선언이 없다(들어가지 못하면 권한 오류다)
-    except OSError as e:
-        if e.errno == errno.ELOOP:
-            return None        # 링크가 돌고 돈다 — 읽을 내용이 없다
-        unreadable_lock(name)
+    except OSError:
+        unreadable_lock(name)  # 권한 · 링크를 끝까지 따라가지 못함(ELOOP) — 선언이 있는지 모른다
 
 
 def read_heads_tree(locks):
@@ -155,12 +189,34 @@ def read_heads_tree(locks):
     return heads
 
 
-def declared_globs(lines):
+def declared(lines):
+    """첫 `# guards:` 줄의 선언 글(끝 공백을 뗀다). 없거나 비어 있으면 ""."""
     for raw in lines:
         m = GUARDS.match(raw.decode("utf-8", "surrogateescape"))
         if m:
-            return m.group(1).split()   # 첫 선언 줄만 — 비어 있으면 선언이 없다
-    return []
+            return m.group(1).rstrip(" \t\n\r\f\v")   # 첫 선언 줄만
+    return ""
+
+
+def guarded_locks(decls, changed):
+    """decls: [(락, 선언 글)] → 선언의 글롭 하나라도 바뀐 파일에 걸린 락. 맞추기는 bash 가 한다(BASH_MATCH)."""
+    decls = [(n, d) for n, d in decls if d]
+    if not decls or not changed:
+        return set()
+    feed = b"".join(os.fsencode(p) + b"\0" for p in sorted(changed, key=os.fsencode))
+    try:
+        res = subprocess.run(["bash", "-c", BASH_MATCH, "bash"] + [d for _, d in decls],
+                             input=feed, stdout=subprocess.PIPE)
+    except (OSError, ValueError) as e:
+        die4("`# guards:` 글롭을 맞출 bash 를 실행하지 못했다(" + str(e) + ")")
+    if res.returncode != 0:
+        die4("`# guards:` 글롭을 맞추는 bash 가 실패했다(종료 코드 " + str(res.returncode) + ")")
+    hit = set()
+    for tok in res.stdout.split():
+        if not tok.isdigit() or int(tok) >= len(decls):
+            die4("`# guards:` 글롭을 맞춘 결과를 읽지 못했다")
+        hit.add(decls[int(tok)][0])
+    return hit
 
 
 def total(argv):
@@ -285,11 +341,7 @@ def candidates(script_dir, argv):
         heads = {n: read_head_worktree(n) for n in locks}
     else:
         heads = read_heads_tree([(n,) + entries[n] for n in locks])
-    guarded = set()
-    for n in locks:
-        globs = declared_globs(heads.get(n) or [])
-        if any(fnmatch.fnmatchcase(ch, g) for g in globs for ch in changed):
-            guarded.add(n)
+    guarded = guarded_locks([(n, declared(heads.get(n) or [])) for n in locks], changed)
 
     out = guarded if emit_guards else (mapped | changed_tests | expanded | guarded)
     if mode == "worktree":
@@ -299,15 +351,15 @@ def candidates(script_dir, argv):
             if state == PRESENT:
                 kept.add(n)
             elif state == UNSURE:
-                die4("작업 트리에 있는지 확인하지 못한 후보가 있다 — 위 폴더(링크면 그 대상)에 들어가지 못한다: "
-                     + show(n))
+                die4("작업 트리에 있는지 확인하지 못한 후보가 있다 — 위 폴더(링크면 그 대상)에 들어가지 못하거나 "
+                     "링크를 끝까지 따라가지 못했다: " + show(n))
         out = kept
     names = sorted(out, key=os.fsencode)
     for n in names:
-        if "\n" in n:
-            die4("이름에 줄바꿈이 든 후보가 있다 — 한 줄에 한 경로로 낼 수 없다: " + show(n))
-        if "\t" in n:
-            die4("이름에 탭이 든 후보가 있다 — 탭으로 칸을 나누는 배정 파일에 실을 수 없다: " + show(n))
+        why = unloadable(n)
+        if why:
+            die4(why + "의 후보가 있다 — 다음 단계(배정 파일 · 결과 짝짓기)가 한 줄 한 칸으로 되읽지 못한다: "
+                 + show(n))
     return names
 
 

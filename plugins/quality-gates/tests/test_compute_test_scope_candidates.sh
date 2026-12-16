@@ -565,13 +565,116 @@ case_topic_unreadable_guards_lock_is_exit_4() {
 planted_layout() { for m in re os subprocess fnmatch; do printf 'open("PLANTED_%s", "w").write("x")\n' "$m" > "$m.py"; done; }
 case_repo_module_is_not_imported() {
   mkrepo planted_layout; ( cd "$R" && echo 'x=2' > src/foo.py )
-  local out rc; out=$(cands); rc=$?
+  # 계산 부분은 python3 <파일> 로 돌아 스크립트 폴더가 검색 경로 맨 앞이다 — 레포 폴더가 검색 경로에 드는 길은
+  # PYTHONPATH 다. 그 길을 열어 두고 -I 가 막는지 본다.
+  local out rc; out=$( cd "$R" && PYTHONPATH=. bash "$SUT" 2>/dev/null ); rc=$?
   assert_eq "$rc" "0" "planted: exit 0"
   want "$out" "tests/test_foo.py" "planted: 이름 일치 테스트는 후보다(짝)"
   assert_eq "$(cd "$R" && ls PLANTED_* 2>/dev/null)" "" "planted: 레포에 둔 모듈 파일이 실행되지 않는다"
   rmrepo
 }
 
+# 같은 이름의 폴더만 남은 테스트는 지운 것이다 — 폴더는 테스트 파일이 아니다.
+case_dir_in_place_of_test_not_candidate() {
+  mkrepo; ( cd "$R" && rm tests/test_foo.py && mkdir tests/test_foo.py && echo 'x=2' > src/foo.py && echo y > web/bar.test.ts )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "dir_in_place: exit 0"
+  lack "$out" "tests/test_foo.py" "dir_in_place: 같은 이름의 폴더만 남은 테스트는 후보가 아니다"
+  want "$out" "web/bar.test.ts" "dir_in_place: 남은 바뀐 테스트는 후보다(짝)"
+  rmrepo
+}
+# 이름 속에 test 가 든 소스(attestation.py)는 테스트 꼴이 아니다.
+attest_layout() { printf 'x\n' > src/attestation.py; }
+case_test_word_inside_a_name_is_not_a_test() {
+  mkrepo attest_layout; ( cd "$R" && echo y >> src/attestation.py && echo y > web/bar.test.ts )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "test_word: exit 0"
+  lack "$out" "src/attestation.py" "test_word: 이름 속에 test 가 든 소스는 테스트가 아니다"
+  want "$out" "web/bar.test.ts" "test_word: 진짜 테스트는 후보(짝)"
+  rmrepo
+}
+# `# guards:` 글롭은 bash `case` 의 뜻으로 맞춘다 — 커버리지 검사(test_guards_coverage_bidirectional.sh)와 같다.
+digit_lock_layout() { { printf '#!/bin/bash\n'; printf '# %s: src/[[:digit:]]*.py\n' guards; } > lib/tests/test_digit.sh; }
+case_guards_glob_uses_bash_case() {
+  mkrepo digit_lock_layout; ( cd "$R" && echo x > src/1.py )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "bash_glob: exit 0"
+  want "$out" "lib/tests/test_digit.sh" "bash_glob: POSIX 문자 묶음([[:digit:]]) 글롭이 src/1.py 에 걸린다"
+  ( cd "$R" && rm src/1.py && echo x > src/a.py )
+  out=$(cands)
+  lack "$out" "lib/tests/test_digit.sh" "bash_glob: 숫자가 아닌 이름에는 걸리지 않는다(짝)"
+  rmrepo
+}
+# 결과 짝짓기(diff-test-results.py)는 배정 파일을 UTF-8 로 읽어 splitlines() 로 줄을 나눈다 — 그 규칙이 한 줄로
+# 돌려주지 못하는 이름의 후보는 실을 수 없어 exit 4 다(줄바꿈만이 아니다).
+case_line_splitting_name_is_exit_4() {
+  mkrepo
+  local c out rc
+  ( cd "$R" && echo y >> "notes$(printf '\r').md" && echo y > web/bar.test.ts )
+  out=$(cands); rc=$?
+  assert_eq "$rc" "0" "line_split: 후보가 아닌 파일 이름의 CR 은 막지 않는다"
+  want "$out" "web/bar.test.ts" "line_split: 바뀐 테스트는 후보다(짝)"
+  for c in '\r' '\v' '\f' '\302\205'; do
+    ( cd "$R" && rm -f tests/test_s*.py && echo y > "tests/test_s$(printf "$c")d.py" )
+    out=$(cands); rc=$?
+    assert_eq "$rc:$out" "4:" "line_split: 이름에 $c 가 든 후보는 exit 4 · stdout 비어 있음"
+  done
+  rmrepo
+}
+# 토픽 모드는 디스크에 없는 이름도 다룬다 — UTF-8 이 아닌 이름의 후보는 결과 짝짓기가 읽지 못해 exit 4 다.
+case_non_utf8_topic_name_is_exit_4() {
+  mkrepo
+  local blob tree out rc
+  blob=$( cd "$R" && echo y | git hash-object -w --stdin )
+  ( cd "$R" && git update-index --add --cacheinfo "100644,$blob,tests/test_ok.py" && git commit -qm ok )
+  tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  out=$( cd "$R" && bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
+  assert_eq "$rc" "0" "non_utf8: UTF-8 이름은 exit 0(짝)"
+  want "$out" "tests/test_ok.py" "non_utf8: UTF-8 이름의 바뀐 테스트는 후보다(짝)"
+  ( cd "$R" && git update-index --add --cacheinfo "100644,$blob,tests/test_$(printf '\377').py" && git commit -qm bad )
+  tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  out=$( cd "$R" && bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
+  assert_eq "$rc:$out" "4:" "non_utf8: UTF-8 이 아닌 이름의 후보는 exit 4 · stdout 비어 있음"
+  rmrepo
+}
+# 위 폴더가 돌고 도는 링크면(ELOOP) 끝까지 따라가지 못한 것이다 — 링크 사슬이 길기만 해도 같은 오류라 지운 것으로
+# 세지 않는다(exit 4). 그 자리를 그냥 지운 것은 후보가 아니다(짝).
+loop_layout() { mkdir -p loop/tests; echo x > loop/tests/test_l.py; }
+case_looped_parent_is_exit_4() {
+  mkrepo loop_layout
+  local out rc
+  ( cd "$R" && rm -rf loop && echo y > web/bar.test.ts )
+  out=$(cands); rc=$?
+  assert_eq "$rc" "0" "loop_parent: 위 폴더를 그냥 지우면 exit 0(짝)"
+  lack "$out" "loop/tests/test_l.py" "loop_parent: 지운 테스트는 후보가 아니다(짝)"
+  ( cd "$R" && ln -s loop loop )
+  out=$(cands); rc=$?
+  assert_eq "$rc:$out" "4:" "loop_parent: 위 폴더가 돌고 도는 링크면 exit 4 · stdout 비어 있음"
+  rmrepo
+}
+loop_lock_layout() { ln -s test_loop.sh lib/tests/test_loop.sh; }
+case_looped_guards_lock_is_exit_4() {
+  mkrepo loop_lock_layout; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc:$out" "4:" "loop_lock: 돌고 도는 .sh 링크 락은 읽었는지 확인하지 못해 exit 4 · stdout 비어 있음"
+  rmrepo
+}
+# 계산 부분이 0 · 4 밖의 종료 코드로 끝나면(읽지 못하는 .py 는 python3 이 2 를 낸다) 약속한 4 로 바꾼다.
+case_unreadable_python_part_is_exit_4() {
+  if [ "$(id -u)" = 0 ]; then ok "unreadable_py: root 는 권한을 넘어 읽어 건너뜀"; return; fi
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local W out rc err; W=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
+  cp -L "$SUT" "$SCRIPTS/compute-test-scope-candidates.py" "$SCRIPTS/resolve-baseline.sh" "$W/"
+  out=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>/dev/null ); rc=$?
+  assert_eq "$rc" "0" "unreadable_py: 읽을 수 있는 사본은 exit 0(짝)"
+  chmod 000 "$W/compute-test-scope-candidates.py"
+  out=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>&1 >/dev/null )
+  chmod 644 "$W/compute-test-scope-candidates.py"; rm -rf "$W"
+  assert_eq "$rc:$out" "4:" "unreadable_py: 계산 부분을 읽지 못하면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "종료 코드" "unreadable_py: 계산 부분의 종료 코드를 싣는다"
+  rmrepo
+}
 # `# guards:` 의 글롭이 여럿이면 어느 하나만 걸려도 그 락은 후보다 — 첫 글롭이 아니어도 같다.
 multi_lock_layout() { { printf '#!/bin/bash\n'; printf '# %s: docs/* src/*\n' guards; } > lib/tests/test_multi.sh; }
 case_guards_any_glob_matches() {
@@ -615,9 +718,13 @@ for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupp
          case_control_byte_name_is_a_candidate case_dangling_sh_link_is_not_exit_4 case_deleted_newline_test_is_not_exit_4 \
          case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 case_repo_module_is_not_imported \
          case_guards_any_glob_matches case_missing_python_part_is_exit_4 \
+         case_guards_glob_uses_bash_case case_line_splitting_name_is_exit_4 case_non_utf8_topic_name_is_exit_4 \
+         case_looped_parent_is_exit_4 case_looped_guards_lock_is_exit_4 case_unreadable_python_part_is_exit_4 \
          case_support_expands_path_dirs case_support_in_fixtures_folder case_support_in_spike_folder \
          case_support_in_fixture_app case_support_partial_component_name \
          case_support_in_tests_root case_shared_tests_fixture case_topic_mode_same; do
-  echo "== $c"; $c
+  echo "== $c"
+  declare -F "$c" >/dev/null || { no "케이스 정의가 없다: $c"; continue; }
+  $c
 done
 finish
