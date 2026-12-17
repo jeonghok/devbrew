@@ -169,7 +169,8 @@ def _from_cache(row: dict) -> dict:
 
 def epic_prs(epic: str, branches: list, machine, gh, default_branch) -> list:
     """에픽에 귀속한 PR — 브랜치마다 적힌 번호가 있으면 그 PR 하나(GitHub 결과, 없으면 PR 캐시 줄, 둘 다 없으면 상태 unknown),
-    없으면 같은 레포에서 그 브랜치로 기본 브랜치에 연 PR 전부(GitHub 결과, 그 브랜치를 묻지 않았으면 PR 캐시 줄)."""
+    없으면 같은 레포에서 그 브랜치로 기본 브랜치에 연 PR 전부(GitHub 결과, 그 브랜치의 답이 없으면 — 묻지 않았거나
+    답을 받지 못했으면 — PR 캐시 줄)."""
     rows = (machine or {}).get("PR") or []
     epic_rows = (machine or {}).get(cs.EPIC_PR) or []
     by_number = (gh or {}).get("by_number") or {}

@@ -176,13 +176,13 @@ def read(cwd: str, branches: list, numbers: list, issues: list, timeout: float =
     out.update(cut=0, cut_reason=None)
     for at, batch in enumerate(batches[1:], 1):
         left, why = end - time.monotonic(), None
-        if left > 0:
+        if left <= 0:
+            why = "GitHub 을 읽는 시간(%d초)을 다 썼다" % round(budget)
+        else:
             try:
                 got = _ask(cwd, batch, min(timeout, left), False)
             except gh_repo.GhStop as exc:
                 why = str(exc)
-        if left <= 0 or (why and time.monotonic() >= end):
-            why = "GitHub 을 읽는 시간(%g초)을 다 썼다" % budget
         if why:
             out.update(cut=sum(len(group) for rest in batches[at:] for group in rest), cut_reason=why)
             break

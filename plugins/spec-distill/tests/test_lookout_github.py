@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -109,6 +110,33 @@ def response(prs=None, more=False, **aliases):
             "pullRequests": {"pageInfo": {"hasNextPage": more}, "nodes": [open_pr()] if prs is None else prs}}
     repo.update(aliases)
     return {"data": {"viewer": {"login": "me"}, "repository": repo}}
+
+
+def block(text, at):
+    """text[at] 의 여는 괄호부터 그 짝까지. 괄호의 짝이 어긋나면 AssertionError."""
+    pairs, open_, start = {")": "(", "}": "{", "]": "["}, [], at
+    for i in range(at, len(text)):
+        if text[i] in pairs.values():
+            open_.append(text[i])
+        elif text[i] in pairs:
+            if not open_ or open_.pop() != pairs[text[i]]:
+                raise AssertionError("괄호의 짝이 다르다: …%s" % text[max(0, i - 60):i + 1])
+            if not open_:
+                return text[start:i + 1]
+    raise AssertionError("닫히지 않은 괄호: …%s" % text[-60:])
+
+
+def top_aliases(body):
+    """`{…}` 안의 맨 윗단 별칭들 — 안쪽 괄호의 글은 보지 않는다."""
+    flat, at = "", 1
+    while at < len(body) - 1:
+        if body[at] in "({[":
+            at += len(block(body, at))
+            flat += " "
+        else:
+            flat += body[at]
+            at += 1
+    return re.findall(r"(\w+)\s*:", flat)
 
 
 class LookoutGithub(unittest.TestCase):
@@ -374,6 +402,27 @@ class Batches(unittest.TestCase):
         kinds = [{k: sum(1 for name in c["vars"] if name[0] == k) for k in "bni"} for c in self.calls()]
         self.assertEqual(kinds, [{"b": 50, "n": 10, "i": 0}, {"b": 0, "n": 40, "i": 20}, {"b": 0, "n": 0, "i": 10}])
 
+    def test_text_of_each_query(self):
+        """가짜 gh 는 변수만 보고 답하므로 GitHub 이 거절할 질의 글은 여기서 본다."""
+        self.read(branches=["b%d" % i for i in range(70)], numbers=range(1, 21), issues=range(101, 141))
+        self.assertEqual(self.sizes(), [60, 60, 10])
+        target = "repository(owner:$owner, name:$name)"
+        for nth, call in enumerate(self.calls(), 1):
+            with self.subTest(nth):
+                query, given = call["query"], sorted([*call["vars"], "owner", "name"])
+                self.assertTrue(query.startswith("query("), query[:40])
+                head = block(query, len("query"))
+                body = block(query, len("query") + len(head))
+                self.assertEqual(query, "query" + head + body)           # 괄호의 짝이 맞고 뒤에 남는 글이 없다
+                declared = re.findall(r"\$(\w+):(\w+)!", head)
+                self.assertEqual(sorted(name for name, _kind in declared), given)
+                self.assertEqual({name: kind for name, kind in declared if kind != "String"},
+                                 {name: "Int" for name in call["vars"] if name[0] in "ni"})
+                self.assertEqual(sorted(re.findall(r"\$(\w+)", body)), given)   # 선언한 것만, 한 번씩 쓴다
+                self.assertEqual(body.count(target + "{"), 1)
+                asked = block(body, body.index(target) + len(target))
+                self.assertEqual(sorted(top_aliases(asked)), sorted(call["vars"]))
+
     def test_open_prs_only_in_the_first_query(self):
         got = self.read(branches=["b%d" % i for i in range(130)])
         first, *rest = [c["query"] for c in self.calls()]
@@ -423,15 +472,19 @@ class Budget(unittest.TestCase):
     """질의마다 `min(timeout, 남은 예산)` 을 준다. 시계와 `gh_graphql` 을 대역으로 바꿔 시간을 정한다."""
 
     def read(self, count, costs, **kw):
-        """질의 k 가 costs[k] 초 걸린다 — 준 한도를 넘으면 한도까지 쓰고 GhStop. (결과, 질의마다 준 한도)."""
+        """질의 k 가 costs[k] 초 걸린다 — 준 한도를 넘으면 한도까지 쓰고 GhStop. (초, 사유) 면 그만큼 쓰고 그 사유로
+        실패한다. (결과, 질의마다 준 한도)."""
         now, given = [100.0], []
 
         def graphql(_cwd, _query, variables, timeout, missing_ok=()):
             cost = costs[len(given)]
+            cost, why = cost if isinstance(cost, tuple) else (cost, None)
             given.append(timeout)
             now[0] += min(cost, timeout)
             if cost > timeout:
                 raise gh_repo.GhStop("gh 대역 시간 초과")
+            if why:
+                raise gh_repo.GhStop(why)
             data = response()["data"] if len(given) == 1 else {"repository": {}}
             data["repository"].update({k: {"nodes": []} for k in variables})
             return data
@@ -460,10 +513,19 @@ class Budget(unittest.TestCase):
         got, given = self.read(130, [15, 9], timeout=20.0, budget=18.0)      # 남은 예산(3초)이 끊었다
         self.assertEqual(given, [18.0, 3.0])
         self.assertEqual((len(got["by_branch"]), got["cut"]), (60, 70))
-        self.assertIn("18초", got["cut_reason"])
+        self.assertEqual(got["cut_reason"], "gh 대역 시간 초과")
         got, given = self.read(130, [5, 99], timeout=10.0, budget=40.0)      # 짝: 질의 하나의 한도가 끊었다
         self.assertEqual(given, [10.0, 10.0])
         self.assertEqual((got["cut"], got["cut_reason"]), (70, "gh 대역 시간 초과"))
+
+    def test_failure_reason_survives_a_spent_budget(self):
+        got, given = self.read(130, [15, (3, "HTTP 502")], timeout=20.0, budget=18.0)   # 실패한 때 예산도 다했다
+        self.assertEqual(given, [18.0, 3.0])
+        self.assertEqual((got["cut"], got["cut_reason"]), (70, "HTTP 502"))
+
+    def test_budget_reason_is_in_whole_seconds(self):
+        got, _given = self.read(130, [19.84731], timeout=20.0, budget=19.84731)
+        self.assertEqual((got["cut"], got["cut_reason"]), (70, "GitHub 을 읽는 시간(20초)을 다 썼다"))
 
     def test_first_query_out_of_time_is_ghstop(self):
         with self.assertRaises(gh_repo.GhStop):
