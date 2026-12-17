@@ -166,6 +166,11 @@ assert_not_contains "$o" "상태 파일을 커밋했다" "qg 8차 짝: 그때 �
 c2i="$(mk ignored-state)"; git -C "$c2i" switch -q -c feature/i; printf '*.state.md\n' > "$c2i/.gitignore"
 o="$(runc "$c2i")"
 assert_contains "$o" "커밋이 실패했다" "qg 8차 짝: 무시된 상태 파일을 깨끗하다고 읽지 않는다"
+# 나머지 둘이 이미 커밋돼 있어 stage 에 바뀐 것이 없어도, 커밋된 적 없는 무시된 상태 파일이 남아 있으면 실패다
+git -C "$c2i" reset -q; git -C "$c2i" add -- "docs/superpowers/interview/2026-10-15-t-interview.md" "docs/superpowers/interview/2026-10-15-t-interview.audit.md"; git -C "$c2i" commit -q -m manual
+o="$(runc "$c2i")"
+assert_contains "$o" "커밋이 실패했다" "qg 8차 짝: 무시된 상태 파일만 남았으면 「이미 커밋돼 있다」 가 아니라 실패다"
+assert_not_contains "$o" "상태 파일을 커밋했다" "qg 8차 짝: 그때 「커밋했다」 줄이 없다(무시된 파일)"
 # 폴더 이름에 `<` 가 든 경로는 채우지 않은 자리표가 아니다(qg 8차 — 판정 펜스 C14 의 짝)
 c2l="$(mk 'lt<dir')"; git -C "$c2l" switch -q -c feature/lt
 o="$(runc "$c2l")"
