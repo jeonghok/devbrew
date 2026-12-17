@@ -207,7 +207,7 @@ def cmd_entry(a) -> int:
             return 2
         why = nongit_record_reason(arg, a.cwd)
         if why:   # 진입이 받은 기록은 끝맺음이 같은 파일로 찾아야 한다
-            print("context-state: REJECT {0} (기록 파일이 의도 폴더 밖이다 — {1})".format(arg, why))
+            print("context-state: REJECT {0} (기록 파일이 의도 폴더 바로 아래에 있지 않다 — {1})".format(arg, why))
             return 2
         cands = resume_candidates(arg, rel, record_source.STATE_KEY)
         if cands:

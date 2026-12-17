@@ -487,7 +487,8 @@ class EntryTest(Base):
         other.write_text("---\ntype: intent-record\n---\n의도 폴더 쪽\n", encoding="utf-8")
         rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=top)
         self.assertEqual(rc, 2, out)
-        self.assertTrue(last(out).startswith("context-state: REJECT %s (기록 파일이 의도 폴더 밖이다 — " % p), last(out))
+        self.assertTrue(last(out).startswith("context-state: REJECT %s (기록 파일이 의도 폴더 바로 아래에 있지 않다 — " % p),
+                        last(out))
         self.assertNotIn("NEW-RECORD", out)
         # 앞 판의 진입이 냈을 값(record=<파일 이름>)을 끝맺음이 풀면 다른 파일(의도 폴더 쪽)이 나온다 — 거절이 막는 소실
         self.assertEqual(self._recorded_from(d, "2026-12-09-t-intent.md"), other.resolve())
