@@ -314,12 +314,11 @@ class Collect(StateRepo):
         self.assertTrue(got["reason"])
 
 
-class InProcess(StateRepo):
-    """한 레포 · 한 로드맵을 읽다가 예외가 나도 다른 레포 · 다른 로드맵의 자료는 그대로다(브리프 규칙)."""
+class InProcessRepo(StateRepo):
+    """수집기를 이 프로세스에서 부르는 시험의 바탕 — 진짜 `claude` 와 `~/.claude` 를 쓰지 않는다."""
 
     def setUp(self):
         super().setUp()
-        self.w2 = self.clone("w2")        # 같은 원격의 다른 클론 — 공용 폴더가 달라 다른 레포다
         self.lc = lc = importlib.import_module("lookout_collect")
         self.cfg = self.t / "cfg"                         # 진짜 ~/.claude 의 세션 기록을 읽지 않는다(판정 R15)
         self.cfg.mkdir()
@@ -327,6 +326,14 @@ class InProcess(StateRepo):
                         mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.cfg)})):
             patcher.start()
             self.addCleanup(patcher.stop)
+
+
+class InProcess(InProcessRepo):
+    """한 레포 · 한 로드맵을 읽다가 예외가 나도 다른 레포 · 다른 로드맵의 자료는 그대로다(브리프 규칙)."""
+
+    def setUp(self):
+        super().setUp()
+        self.w2 = self.clone("w2")        # 같은 원격의 다른 클론 — 공용 폴더가 달라 다른 레포다
 
     def test_one_repo_exception_keeps_other_repos(self):
         real = cp.atlas
@@ -350,15 +357,15 @@ class InProcess(StateRepo):
         self.assertEqual(sorted(r["path"] for r in fine["roadmaps"]), [rm(ALPHA), rm(BETA)])
 
     def test_unexpected_repo_exception_keeps_other_repos(self):
-        real = self.lc.worktrees
+        real = self.lc.github_url
         first = str(self.w.resolve())
 
-        def trees(folder, deadline):
+        def url(folder):                                  # 몫마다의 울타리 밖에서 터진다
             if str(Path(folder).resolve()) == first:
                 raise RuntimeError("터짐")
-            return real(folder, deadline)
+            return real(folder)
 
-        with mock.patch.object(self.lc, "worktrees", trees):
+        with mock.patch.object(self.lc, "github_url", url):
             got = self.lc.collect([str(self.w), str(self.w2)], github=False)
         broken, fine = got["repos"]
         self.assertEqual((broken["top"], broken["roadmaps"], broken["folders"]), (None, [], [str(self.w)]))
@@ -434,16 +441,81 @@ class InProcess(StateRepo):
         cut = [p for p in got["problems"] if p["part"] == "github" and "#7" not in p["reason"]]
         self.assertEqual([(p["ref"], "둘째 질의가 멈췄다" in p["reason"], "2개" in p["reason"]) for p in cut],
                          [("", True, True)], cut)
-        given = read.call_args[1]                        # 질의를 모두 합쳐도 GH_TIMEOUT 과 레포 예산 안이다
-        self.assertLessEqual(given["budget"], min(self.lc.GH_TIMEOUT, self.lc.BUDGET))
-        with mock.patch.object(self.lc, "GH_TIMEOUT", 999.0), \
-                mock.patch.object(self.lc.lg, "read", return_value=got_gh) as read:
-            self.lc.collect([str(self.w)], github=True)
-        self.assertLessEqual(read.call_args[1]["budget"], self.lc.BUDGET)
         got_gh.update(missing=[], cut=0, cut_reason=None)                 # 짝: 없으면 줄도 없다
         with mock.patch.object(self.lc.lg, "read", return_value=got_gh):
             got = self.lc.collect([str(self.w)], github=True)
         self.assertEqual([p for p in got["problems"] if p["part"] == "github"], [])
+
+
+class Budgets(InProcessRepo):
+    """지도 · GitHub · 로드맵 문서가 시간 예산을 따로 받는다. 시계는 멈춘 대역이고 몫마다 쓴 시간을 시험이 더한다."""
+
+    def setUp(self):
+        super().setUp()
+        self.now = 1000.0
+        patcher = mock.patch("time.monotonic", lambda: self.now)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def collect(self, **spend):
+        """몫의 걸음마다 spend 초를 쓰고 진짜를 부른다(read 만 대역이다). (결과, 걸음마다 시작할 때 남은 시간)."""
+        lc, left = self.lc, {}
+        ok_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_branch": {}, "by_number": {},
+                 "issues": {}, "missing": [], "cut": 0}
+
+        def step(name, real):
+            def run(*args):
+                left.setdefault(name, args[-1].left(name))
+                self.now += spend.get(name, 0)
+                return real(*args)
+            return run
+
+        def read(*_args, timeout, budget):
+            left["read"] = (timeout, budget)
+            self.now += spend.get("read", 0)
+            return ok_gh
+
+        with mock.patch.object(lc, "worktrees", step("worktrees", lc.worktrees)), \
+                mock.patch.object(lc.cp, "atlas", step("atlas", lc.cp.atlas)), \
+                mock.patch.object(lc.le, "wanted", step("wanted", lc.le.wanted)), \
+                mock.patch.object(lc.le, "roadmap_entry", step("roadmap_entry", lc.le.roadmap_entry)), \
+                mock.patch.object(lc.lg, "read", read):
+            got = lc.collect([str(self.w)], github=True)
+        return got, left
+
+    def timeouts(self, got):
+        return [(p["part"], p["ref"]) for p in got["problems"] if "TimedOut" in p["reason"]]
+
+    def paths(self, got):
+        return sorted(r["path"] for r in got["repos"][0]["roadmaps"])
+
+    def test_each_part_starts_with_its_own_budget(self):
+        got, left = self.collect(worktrees=10, atlas=49, wanted=12, read=18, roadmap_entry=14)
+        self.assertEqual(left, {"worktrees": 60, "atlas": 50, "wanted": 30, "read": (20, 18), "roadmap_entry": 30})
+        self.assertEqual(self.timeouts(got), [])
+        self.assertEqual(got["repos"][0]["github_state"], "ok")
+        self.assertEqual(self.paths(got), [rm(ALPHA), rm(BETA)])
+
+    def test_map_out_of_time_empties_only_the_map(self):
+        for name in ("worktrees", "atlas"):
+            with self.subTest(name):
+                got, left = self.collect(**{name: 60})
+                self.assertEqual(self.timeouts(got), [("roadmap", "")])
+                self.assertEqual((got["repos"][0]["github_state"], self.paths(got)), ("ok", []))
+                self.assertEqual(left["wanted"], 30)
+
+    def test_github_out_of_time_empties_only_github(self):
+        got, left = self.collect(wanted=30)
+        self.assertEqual(self.timeouts(got), [("github", "")])
+        self.assertEqual((got["repos"][0]["github_state"], got["repos"][0]["github"]), ("failed", None))
+        self.assertEqual(left["roadmap_entry"], 30)
+        self.assertEqual(self.paths(got), [rm(ALPHA), rm(BETA)])
+
+    def test_documents_out_of_time_keep_the_rest(self):
+        got, _left = self.collect(roadmap_entry=15)      # 첫 문서는 15초에 읽히고, 둘째를 읽을 때 30초가 찬다
+        self.assertEqual(self.timeouts(got), [("roadmap", rm(BETA))])
+        self.assertEqual(self.paths(got), [rm(ALPHA)])
+        self.assertEqual((got["repos"][0]["github_state"], got["repos"][0]["default_branch"]), ("ok", "trunk"))
 
 
 if __name__ == "__main__":

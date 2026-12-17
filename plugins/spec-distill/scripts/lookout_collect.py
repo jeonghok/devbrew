@@ -36,8 +36,12 @@ import lookout_sessions as ls  # noqa: E402
 from state_path import state_root_for_common  # noqa: E402
 
 SCHEMA = 1
-BUDGET = cp.SHOW_BUDGET      # 레포 하나 · 폴더 하나 · 문서 하나를 읽는 시간(초) — 컨트롤 플레인 지도와 같은 값
-GH_TIMEOUT = 20.0
+BUDGET = cp.SHOW_BUDGET      # 폴더 하나의 확인 · `doc` 의 문서 하나(초) — 컨트롤 플레인 화면과 같은 값
+# 레포 하나의 현황은 몫마다 시간(초)을 따로 잰다 — 앞 몫이 제 시간을 다 써도 뒤 몫은 제 시간으로 시작한다.
+MAP_BUDGET = 60.0            # worktree 목록과 지도 — 로드맵마다 상태를 계산해서 가장 오래 걸린다
+GH_BUDGET = 30.0             # GitHub — 물을 것 모으기와 질의 전부. 별칭이 많으면 질의가 여럿이다
+GH_TIMEOUT = 20.0            # GitHub 질의 하나 — 멈춘 질의 하나가 GitHub 몫을 다 쓰지 않게
+DOCS_BUDGET = 30.0           # 로드맵 문서 전부 — 로드맵 · 스펙 · 계획의 글과 커밋 시각
 GH_KEYS = ("login", "open_issues", "prs", "prs_more")
 NOT_A_REPO_RC, NOT_A_REPO = 128, "not a git repository"   # git 이 레포 밖에서 내는 종료 코드와 오류 글(LC_ALL=C)
 
@@ -120,13 +124,13 @@ def blank_repo(common: str, folders: list, github: bool) -> dict:
             "github_state": "failed" if github else "skipped"}
 
 
-def read_github(repo: dict, folder: str, atlas: dict, deadline, add):
+def read_github(repo: dict, folder: str, atlas: dict, add):
     """GitHub 질의 — 성공이면 그 결과(roadmap_entry 에 넘길 것), 첫 질의가 실패하면 None 이고 사유를 problems 에. 일부만
     받았으면 받은 것을 돌려주고 나머지의 수와 까닭을 problems 에."""
+    deadline = cp.Deadline(GH_BUDGET)
     try:
         branches, numbers, issues = le.wanted(folder, atlas, deadline)
-        gh = lg.read(folder, branches, numbers, issues, timeout=GH_TIMEOUT,
-                     budget=min(GH_TIMEOUT, deadline.left("gh")))
+        gh = lg.read(folder, branches, numbers, issues, timeout=GH_TIMEOUT, budget=deadline.left("gh"))
     except gh_repo.GhStop as exc:
         add("github", "", str(exc))
         return None
@@ -149,22 +153,23 @@ def fill_repo(repo: dict, trees: list, github: bool, problems: list):
         problems.append(_problem(repo["top"], part, ref, reason))
 
     first = repo["folders"][0]
-    deadline = cp.Deadline(BUDGET)
-    trees.extend(worktrees(first, deadline))
-    repo["top"] = trees[0] if trees else None
-    repo["name"] = os.path.basename(repo["top"].rstrip("/")) if repo["top"] else None
     repo["github_url"] = github_url(first)
+    deadline = cp.Deadline(MAP_BUDGET)
+    atlas = cp.atlas_empty(None)
     try:
+        trees.extend(worktrees(first, deadline))
+        repo["top"] = trees[0] if trees else None
+        repo["name"] = os.path.basename(repo["top"].rstrip("/")) if repo["top"] else None
         atlas = cp.atlas(first, deadline)
-    except Exception as exc:  # noqa: BLE001 — 지도를 못 받으면 로드맵만 비운다
-        atlas = cp.atlas_empty(None)
+    except Exception as exc:  # noqa: BLE001 — worktree 목록 · 지도를 못 받으면 그 칸만 비우고 GitHub 은 읽는다
         add("roadmap", "", "로드맵 지도를 읽지 못했다 — %s" % _why(exc))
     repo["default_branch"], repo["default_commit"] = atlas.get("default_branch"), atlas.get("default_commit")
     for why in (atlas.get("select_error"), atlas.get("no_default")):
         if why:
             add("roadmap", "", why)
-    gh = read_github(repo, first, atlas, deadline, add) if github else None
+    gh = read_github(repo, first, atlas, add) if github else None
     state_root = state_root_for_common(Path(repo["common"]))
+    deadline = cp.Deadline(DOCS_BUDGET)
     for rel, report in atlas.get("items") or []:
         try:
             item, found = le.roadmap_entry(first, rel, report, atlas, state_root, gh, deadline)
