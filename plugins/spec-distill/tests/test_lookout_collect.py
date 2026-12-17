@@ -365,12 +365,48 @@ class InProcess(InProcessRepo):
                 raise RuntimeError("터짐")
             return real(folder)
 
-        with mock.patch.object(self.lc, "github_url", url):
+        rows = [{"pid": 1, "session_id": "99999999-w", "cwd": str(self.w), "kind": None}]
+        with mock.patch.object(self.lc, "github_url", url), \
+                mock.patch.object(self.lc.ls, "list_sessions", return_value=rows):
             got = self.lc.collect([str(self.w), str(self.w2)], github=False)
         broken, fine = got["repos"]
-        self.assertEqual((broken["top"], broken["roadmaps"], broken["folders"]), (None, [], [str(self.w)]))
-        self.assertTrue([p for p in got["problems"] if p["repo"] is None and "터짐" in p["reason"]], got["problems"])
+        self.assertEqual((broken["roadmaps"], broken["folders"]), ([], [str(self.w)]))
+        self.assertEqual(Path(broken["top"]).resolve(), self.w.resolve())   # 앞서 읽힌 칸과 세션은 남는다
+        self.assertEqual([s["pid"] for s in broken["sessions"]], [1])
+        self.assertEqual([p["repo"] for p in got["problems"] if "터짐" in p["reason"]], [broken["top"]], got["problems"])
         self.assertEqual(sorted(r["path"] for r in fine["roadmaps"]), [rm(ALPHA), rm(BETA)])
+        with mock.patch.object(self.lc, "github_url", url), \
+                mock.patch.object(self.lc, "worktrees", side_effect=RuntimeError("목록")):   # top 도 모르면 받은 폴더
+            got = self.lc.collect([str(self.w)], github=False)
+        self.assertEqual([p["repo"] for p in got["problems"] if "터짐" in p["reason"]], [str(self.w)], got["problems"])
+
+    def test_worktree_list_failure_empties_only_sessions(self):    # 판정 R26
+        real = self.lc.worktrees
+        folders = [str(self.w), str(self.w2)]
+        rows = [{"pid": i, "session_id": "99999999-%d" % i, "cwd": f, "kind": None} for i, f in enumerate(folders)]
+        ok_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_branch": {}, "by_number": {},
+                 "issues": {}, "missing": [7], "cut": 0}
+        for bad, folder in enumerate(folders):
+            def trees(cwd, deadline, folder=folder):
+                if cwd == folder:
+                    raise RuntimeError("터짐")
+                return real(cwd, deadline)
+
+            with self.subTest(folder), mock.patch.object(self.lc, "worktrees", trees), \
+                    mock.patch.object(self.lc.ls, "list_sessions", return_value=rows), \
+                    mock.patch.object(self.lc.lg, "read", return_value=ok_gh):
+                got = self.lc.collect(folders, github=True)
+                broken, fine = got["repos"][bad], got["repos"][1 - bad]
+                self.assertEqual((broken["top"], broken["name"], broken["sessions"]), (None, None, []))
+                self.assertEqual([s["pid"] for s in fine["sessions"]], [1 - bad])
+                for repo in (broken, fine):
+                    self.assertEqual(sorted(r["path"] for r in repo["roadmaps"]), [rm(ALPHA), rm(BETA)])
+                    self.assertEqual((repo["github_state"], repo["default_branch"]), ("ok", "trunk"))
+                self.assertEqual([p for p in got["problems"] if p["part"] == "sessions"],
+                                 [{"repo": folder, "part": "sessions", "ref": "",
+                                   "reason": "worktree 목록을 읽지 못해 이 레포의 세션을 싣지 못했다 — RuntimeError: 터짐"}])
+                self.assertEqual({p["repo"] for p in got["problems"] if p["part"] == "github"}, {folder, fine["top"]})
+                self.assertEqual({p["repo"] for p in got["problems"]}, {folder, fine["top"]})   # 어느 레포인지 늘 보인다
 
     def test_session_goes_to_the_deepest_repo(self):
         inner = self.w / "inner"                         # 다른 레포가 이 레포 폴더 안에 있다
@@ -490,17 +526,17 @@ class Budgets(InProcessRepo):
         return sorted(r["path"] for r in got["repos"][0]["roadmaps"])
 
     def test_each_part_starts_with_its_own_budget(self):
-        got, left = self.collect(worktrees=10, atlas=49, wanted=5, read=25, roadmap_entry=14)
+        got, left = self.collect(worktrees=10, atlas=30, wanted=5, read=25, roadmap_entry=10)
         self.assertEqual(left, {"worktrees": 60, "atlas": 50, "wanted": 30, "read": (20, 25), "roadmap_entry": 30})
         self.assertEqual(self.timeouts(got), [])
         self.assertEqual(got["repos"][0]["github_state"], "ok")
         self.assertEqual(self.paths(got), [rm(ALPHA), rm(BETA)])
 
     def test_map_out_of_time_empties_only_the_map(self):
-        for name in ("worktrees", "atlas"):
+        for name, empty in (("worktrees", [("sessions", ""), ("roadmap", "")]), ("atlas", [("roadmap", "")])):
             with self.subTest(name):
                 got, left = self.collect(**{name: 60})
-                self.assertEqual(self.timeouts(got), [("roadmap", "")])
+                self.assertEqual(self.timeouts(got), empty)
                 self.assertEqual((got["repos"][0]["github_state"], self.paths(got)), ("ok", []))
                 self.assertEqual(left["wanted"], 30)
 

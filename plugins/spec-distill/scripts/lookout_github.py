@@ -177,7 +177,7 @@ def read(cwd: str, branches: list, numbers: list, issues: list, timeout: float =
     for at, batch in enumerate(batches[1:], 1):
         left, why = end - time.monotonic(), None
         if left <= 0:
-            why = "GitHub 을 읽는 시간(%d초)을 다 썼다" % round(budget)
+            why = "GitHub 을 읽는 시간을 다 썼다"
         else:
             try:
                 got = _ask(cwd, batch, min(timeout, left), False)

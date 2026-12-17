@@ -403,7 +403,7 @@ class Batches(unittest.TestCase):
         self.assertEqual(kinds, [{"b": 50, "n": 10, "i": 0}, {"b": 0, "n": 40, "i": 20}, {"b": 0, "n": 0, "i": 10}])
 
     def test_text_of_each_query(self):
-        """가짜 gh 는 변수만 보고 답하므로 GitHub 이 거절할 질의 글은 여기서 본다."""
+        """가짜 gh 는 변수만 보고 답하므로 질의 글의 변수 · 괄호의 짝 · 별칭은 여기서 본다. 칸 이름은 보지 않는다."""
         self.read(branches=["b%d" % i for i in range(70)], numbers=range(1, 21), issues=range(101, 141))
         self.assertEqual(self.sizes(), [60, 60, 10])
         target = "repository(owner:$owner, name:$name)"
@@ -507,7 +507,7 @@ class Budget(unittest.TestCase):
         got, given = self.read(130, [10, 10], timeout=10.0, budget=20.0)
         self.assertEqual(len(given), 2)                   # 셋째는 부르지 않는다
         self.assertEqual((len(got["by_branch"]), got["cut"]), (120, 10))
-        self.assertIn("20초", got["cut_reason"])
+        self.assertEqual(got["cut_reason"], "GitHub 을 읽는 시간을 다 썼다")
 
     def test_later_query_runs_out_of_time(self):
         got, given = self.read(130, [15, 9], timeout=20.0, budget=18.0)      # 남은 예산(3초)이 끊었다
@@ -522,10 +522,6 @@ class Budget(unittest.TestCase):
         got, given = self.read(130, [15, (3, "HTTP 502")], timeout=20.0, budget=18.0)   # 실패한 때 예산도 다했다
         self.assertEqual(given, [18.0, 3.0])
         self.assertEqual((got["cut"], got["cut_reason"]), (70, "HTTP 502"))
-
-    def test_budget_reason_is_in_whole_seconds(self):
-        got, _given = self.read(130, [19.84731], timeout=20.0, budget=19.84731)
-        self.assertEqual((got["cut"], got["cut_reason"]), (70, "GitHub 을 읽는 시간(20초)을 다 썼다"))
 
     def test_first_query_out_of_time_is_ghstop(self):
         with self.assertRaises(gh_repo.GhStop):

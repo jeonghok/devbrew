@@ -148,25 +148,30 @@ def read_github(repo: dict, folder: str, atlas: dict, add):
 
 
 def fill_repo(repo: dict, trees: list, github: bool, problems: list):
-    """repo 를 채운다 — 칸마다 읽는 대로 넣어서, 중간에 예외가 올라가도 읽힌 칸은 남는다. trees 에 worktree 경로를 더한다."""
-    def add(part, ref, reason):
-        problems.append(_problem(repo["top"], part, ref, reason))
-
+    """repo 를 채운다 — 칸마다 읽는 대로 넣어서, 중간에 예외가 올라가도 읽힌 칸은 남는다. trees 에 worktree 경로를 더한다.
+    problems 줄의 repo 는 top, worktree 목록을 읽지 못해 top 이 없으면 받은 첫 폴더 글자다."""
     first = repo["folders"][0]
-    repo["github_url"] = github_url(first)
+
+    def add(part, ref, reason):
+        problems.append(_problem(repo["top"] or first, part, ref, reason))
+
     deadline = cp.Deadline(MAP_BUDGET)
     atlas = cp.atlas_empty(None)
     try:
         trees.extend(worktrees(first, deadline))
         repo["top"] = trees[0] if trees else None
         repo["name"] = os.path.basename(repo["top"].rstrip("/")) if repo["top"] else None
+    except Exception as exc:  # noqa: BLE001 — 목록이 없으면 세션을 가를 수 없다. 지도는 남은 시간으로 읽는다
+        add("sessions", "", "worktree 목록을 읽지 못해 이 레포의 세션을 싣지 못했다 — %s" % _why(exc))
+    try:
         atlas = cp.atlas(first, deadline)
-    except Exception as exc:  # noqa: BLE001 — worktree 목록 · 지도를 못 받으면 그 칸만 비우고 GitHub 은 읽는다
+    except Exception as exc:  # noqa: BLE001 — 지도를 못 받으면 로드맵만 비운다
         add("roadmap", "", "로드맵 지도를 읽지 못했다 — %s" % _why(exc))
     repo["default_branch"], repo["default_commit"] = atlas.get("default_branch"), atlas.get("default_commit")
     for why in (atlas.get("select_error"), atlas.get("no_default")):
         if why:
             add("roadmap", "", why)
+    repo["github_url"] = github_url(first)
     gh = read_github(repo, first, atlas, add) if github else None
     state_root = state_root_for_common(Path(repo["common"]))
     deadline = cp.Deadline(DOCS_BUDGET)
@@ -225,7 +230,7 @@ def collect(folders: list, github: bool = True) -> dict:
         try:
             fill_repo(repo, trees, github, problems)
         except Exception as exc:  # noqa: BLE001 — 이 레포만 멈춘다
-            problems.append(_problem(repo["top"], "roadmap", "", "레포를 읽다가 멈췄다 — %s" % _why(exc)))
+            problems.append(_problem(repo["top"] or mine[0], "roadmap", "", "레포를 읽다가 멈췄다 — %s" % _why(exc)))
         entries.append((repo, trees))
     if entries:
         try:
