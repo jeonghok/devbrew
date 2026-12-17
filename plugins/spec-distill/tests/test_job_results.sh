@@ -972,4 +972,29 @@ assert_contains "$(sed -n 1p "$T/out.txt")" "결과 대조: 검사 불가 — �
 assert_not_contains "$(cat "$T/out.txt")" "- 결과 받음 · " "AC7 지킬: 읽지 못하면 받음 줄을 내지 않는다"
 rw_objects
 
+
+# ── 결과 대조의 표지 세션 이력(AC14) · 갈라진 둘째 브랜치 알림(AC16) — 새 레포 ──
+JT0="$T"
+repo_copy "$JT0/k" new && ok "k: 새 팀 레포를 세웠다" || { no "k: 새 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; use_repo "$JT0"; finish; exit 1; }
+KE1="$TM/jobs/E1"
+g checkout -q -b feature/tm-e1 main
+put "$KE1/design.md" "$(printf '# 설계\n\n본문\n\n## Acceptance Criteria\n\n- AC1: 자리표시\n')" && g commit -qm "E1 설계" && push_br feature/tm-e1
+approved "spec 승인" E1 - - 2026-11-20 && push_br feature/tm-e1 || no "k: 준비 — spec 승인 줄"
+hand_result E1 plan 1 1 "AC1: 구현됨 — 자리표시"
+assert_eq "$(rcheck --job E1 --result plan-plan-1-1.md)" "0" "AC14 · 결과 대조: 다른 세션의 뒤 답이 없으면 0(양성 대조)"
+take_back "$(spec_head E1 feature/tm-e1)" || no "k: 준비 — SID3 의 「수정 필요」"
+assert_eq "$(rcheck --job E1 --result plan-plan-1-1.md)" "1" "AC14 · 결과 대조: 다른 표지 세션의 뒤 「수정 필요」 면 거절"
+assert_contains "$(reasons)" "그 머리로 더 뒤에 고른 답이 있다" "AC14 · 결과 대조: 거절 사유"
+REC3="$CLAUDE_CONFIG_DIR/projects/fixture/${SID3}.jsonl"
+mv "$REC3" "$T/sid3.away"
+assert_eq "$(rcheck --job E1 --result plan-plan-1-1.md)" "0" "AC14 · 결과 대조: 기록 없는 세션은 멈추지 않는다"
+assert_contains "$(cat "$T/c.txt")" "알림: 이 세션의 기록이 없어 보지 못했다" "AC14 · 결과 대조: 기록 없음 알림"
+assert_eq "$(grep -c '^알림: 이 세션의 기록이 없어' "$T/c.txt")" "1" "AC14 · 결과 대조: 기록 없음 알림은 출력에 한 줄"
+g checkout -q -b feature/tm-e1b feature/tm-e1 && put "$KE1/side.md" "둘째 브랜치 글" && g commit -qm "둘째 브랜치" && push_br feature/tm-e1b
+g commit --amend -qm "갈라짐" && g checkout -q feature/tm-e1
+assert_eq "$(rcheck --job E1 --result plan-plan-1-1.md)" "0" "AC16 · 결과 대조: 둘째 브랜치가 갈라져도 0"
+assert_contains "$(cat "$T/c.txt")" "알림: feature/tm-e1b 의 줄을 읽지 않았다 — 갈라짐" "AC16 · 결과 대조"
+mv "$T/sid3.away" "$REC3"
+use_repo "$JT0"
+
 finish

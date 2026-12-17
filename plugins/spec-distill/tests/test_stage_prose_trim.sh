@@ -91,7 +91,7 @@ CB=plugins/spec-distill/skills/context-build/SKILL.md
 lacks "$CB" '§2.4' "AC29 ③: 없는 절 번호 「§2.4」 가 본문에 없다"
 has   plugins/spec-distill/skills/context-build/references/state-migration.md '## State location' "AC29 ③(양의 짝): 이전 reference 가 있고 State location 절을 가리킨다"
 lacks plugins/spec-distill/skills/context-build/references/state-migration.md '§2.4' "AC29 ③: 없는 절 번호 「§2.4」 가 이전 reference 에 없다"
-has   "$CB" 'State location` 의 스키마' "AC29 ③(양의 짝): 스키마를 절 이름으로 가리킨다"
+has   "$CB" 'State location` 스키마' "AC29 ③(양의 짝): 스키마를 절 이름으로 가리킨다"
 lacks "$CB" '다음 결정 · 질문 하나' "AC29 ⑧: 라운드 꼴이 「질문 하나」 로 적히지 않는다"
 has   "$CB" '질문을 여럿 묶을 수 있다' "AC29 ⑧(양의 짝): 여럿 묶기 허용 문장이 남아 있다"
 has   "$CB" '모델 판단으로 건너뜀' "AC29 ⑦: 종료 조건이 건너뜀을 말한다(계획 1 이 닫음 — 지킨다)"
@@ -134,8 +134,7 @@ has   "$FIN" 'B-S 로 오는 자리' "「두 경우」 머리(양의 짝): B-S �
 has   "$FIN" '리뷰 라운드를 돈 뒤 Step B 를 B-0 부터 다시 돈다' "「두 경우」: 나눈 일 갈래 뒤에 돌아갈 자리가 있다"
 lacks "$FIN" 'brief terminal' "④: 정의 없는 「terminal advisory」 가 없다"
 has   "$FIN" '설계(brainstorming)로 넘기지 않는다' "글 일곱 ②: ④ 가 넘기지 않는다는 것을 로드맵 잡기 줄과 가른다"
-has   "$FIN" '작업 트리 루트: <루트 절대경로>' "글 일곱 ⑤: 공백 든 경로 안내에 루트 절대경로가 나간다"
-has   "$FIN" '그 상대경로에도 공백이 있으면' "글 일곱 ⑤: 상대경로 쪽 공백의 갈래가 있다"
+has   "$FIN" '치환하지 못하면 줄을 노출하지 않는다 — 줄을 만들지 못한 사유와 결과물 경로' "글 일곱 ⑤: 로드맵 잡기 줄을 못 만들면 사유와 결과물 경로를 알린다"
 has   "$FIN" '🗣 사용자 발화 · ☑ 사용자 선택 · ✎ 모델 추론' "§6 범례: 끝맺음 글에 표시 규칙 범례가 있다"
 
 # ── 의도 싱크 본문 · seed 기록 템플릿 (과제 4) ─────────────────────────────────────────
@@ -153,7 +152,7 @@ lacks "$IS" '**frontmatter 를 떼지 않는 이유**' "AC31 ③: 이유 머리�
 RD=plugins/spec-distill/skills/roadmap-draft/SKILL.md
 lacks "$RD" '**다음 세션 줄 — 분해된 일 ①/② 공통**' "글 일곱 ④: 지휘자 줄 제목이 옛 「①/② 공통」 이 아니다"
 has   "$RD" '**지휘자 줄 — 로드맵 PR 이 머지된 뒤**' "글 일곱 ④(양의 짝): 지휘자 줄 제목"
-has   "$RD" '경로에 공백이 있으면 새 `/spec-distill:context-build` 줄을 보이지 않고' "글 일곱 ③: 되돌아가는 길의 새 컨텍스트 쌓기 줄에 공백 가드가 있다"
+has   "$RD" '를 바꾸지 못하면 새 `/spec-distill:context-build` 줄을 보이지 않고' "글 일곱 ③: 되돌아가는 길의 새 컨텍스트 쌓기 줄은 자리표를 바꾸지 못하면 보이지 않는다"
 
 # ── 공용 글 (과제 6) ─────────────────────────────────────────────────────────────────
 PG=plugins/spec-distill/references/proceed-gate.md

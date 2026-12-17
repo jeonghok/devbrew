@@ -189,6 +189,10 @@ c="$(mk raw-clean)"; rawfx "$c" yes; git -C "$c" switch -q main; o="$(runc "$c")
 assert_eq "$(hand_of "$o")" "$(want_of "$c" $THREE_REL)" "원자료가 이미 커밋됨: 손 목록은 세 파일(바뀐 것만 든다)"
 c="$(mk raw-lost)"; git -C "$c" switch -q main; rawfx "$c"; rm -f "$c/$RECREL"; o="$(runc "$c")"
 assert_eq "$(hand_of "$o")" "$(want_of "$c" $THREE_REL)" "기록 파일을 잃음: 찾지 못했으니 손 목록은 세 파일"
+assert_contains "$o" "raw-source: LOST " "RC74: 원자료 판결이 LOST 면 그 줄이 출력에 있다"
+c="$(mk raw-err)"; git -C "$c" switch -q main; printf -- '---\ntype: interview-state\nseed: \377\376\n---\nx\n' > "$c/$STEM.state.md"; o="$(runc "$c")"
+assert_contains "$o" "[raw_source] 상태 파일을 읽지 못했다" "RC74: locate 가 표준 오류로 실패하면 그 줄이 출력에 있다"
+assert_eq "$(hand_of "$o")" "$(want_of "$c" $THREE_REL)" "RC74: 읽지 못한 뒤의 손 목록은 세 파일(흐름 그대로)"
 # 한 쪽만 바뀐 경우 — seed 만 커밋돼 있고 framing 기록이 바뀐 것 · 그 반대
 c="$(mk raw-halfA)"; rawfx "$c"; git -C "$c" add -- "$SEEDREL"; git -C "$c" commit -q -m seedonly; git -C "$c" remote set-head origin -d >/dev/null 2>&1; o="$(runc "$c")"
 assert_eq "$(hand_of "$o")" "$(want_of "$c" $THREE_REL $RECREL)" "seed 만 커밋됨: 손 목록에 framing 기록만 더한다"
@@ -198,6 +202,7 @@ assert_eq "$(hand_of "$o")" "$(want_of "$c" $THREE_REL $SEEDREL)" "framing 기�
 c="$(mk raw-ok)"; rawfx "$c"; o="$(runc "$c")"
 assert_eq "$(nhead "$c")" "2" "원자료 있음 · 기능 브랜치: 커밋이 하나 생긴다"
 assert_eq "$(git -C "$c" show --name-only --pretty=format: HEAD | sed '/^$/d' | LC_ALL=C sort)" "$(for r in $FIVE_REL; do printf '%s\n' "$r"; done | LC_ALL=C sort)" "원자료 있음 · 기능 브랜치: 다섯 파일이 한 커밋에 든다"
+assert_not_contains "$o" "raw-source: " "RC74: 원자료를 찾으면 locate 줄을 찍지 않는다"
 # seed 경로의 출처 — 기록 경로에서 거꾸로 짓지 않고 상태 파일의 seed: 값에서 읽는다.
 # raw_source.py locate 가 FOUND 를 낼 때 기록 경로는 seed 이름에서 짓기 때문에(_chain) 두 줄기가 다른 상태는 locate 를 거쳐서는 만들 수 없다 —
 # 행동으로는 위 손 목록의 seed 가 상태 파일의 seed: 값(레포 상대 → git 뿌리에 붙임)과 같은 것만 잰다. 출처는 글자 락으로 문다.

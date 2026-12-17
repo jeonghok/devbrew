@@ -99,6 +99,23 @@ def job_name_problem(name: str) -> Optional[str]:
     return None
 
 
+def count_arg_problem(name: str, value: Optional[str]) -> Optional[str]:
+    """`--pr` · `--plan` 값이 1 이상의 숫자가 아닐 때의 사유 한 줄(값이 없으면 None — 있는지는 target_args_problem 이 본다)."""
+    if value is not None and not (value.isascii() and value.isdigit() and int(value) > 0):
+        return "--%s 는 1 이상의 숫자여야 한다: %r" % (name, value)
+    return None
+
+
+def target_args_problem(team: bool, pr: Optional[str], job: Optional[str], plan: Optional[str]) -> Optional[str]:
+    """로드맵 형식과 맞지 않는 대상 인자의 사유 한 줄 — team 형식은 `--job` · `--plan`, 옛 형식은 `--pr` 만 받는다."""
+    if team:
+        if pr is not None or job is None or plan is None:
+            return "team 형식은 --job 과 --plan 을 받고 --pr 은 받지 않는다"
+    elif pr is None or job is not None or plan is not None:
+        return "옛 형식은 --pr 을 받고 --job · --plan 은 받지 않는다"
+    return None
+
+
 def job_rel(job: str, *names: str) -> str:
     return "/".join((JOBS_DIR, job) + names)
 

@@ -462,4 +462,39 @@ g add -- "$EJ" && g commit -qm "bundle_at 을 없는 커밋으로" && g push -q 
 assert_eq "$(echeck)" "1" "끝에서 끝: AC24 — bundle_at 이 없는 커밋이면 거절 1"
 assert_contains "$(grep '^거절 사유: ' "$T/check.txt")" "bundle_at" "끝에서 끝: AC24 — 거절 사유에 bundle_at"
 
+
+# ── 대조 판정 자리의 표지 세션 이력(AC14) · 버리던 끝의 알림(AC16) — 새 레포. 다른 표지 세션의 뒤 「수정 필요」 · 기록 없는 세션 · 갈라진 둘째 브랜치 · 읽지 못한 끝 ──
+KT="$T"   # repo_copy 가 T 를 옮긴다 — 끝에서 되돌려 EXIT trap 이 이 임시 폴더를 지우게
+repo_copy "$T1/k" new && ok "k: 새 팀 레포를 세웠다" || { no "k: 새 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; T="$KT"; finish; exit 1; }
+KE1="$TM/jobs/E1"
+g checkout -q -b feature/tm-e1 main && put "$KE1/design.md" "E1 설계 한 줄" && g commit -qm "E1 설계" && push_br feature/tm-e1
+approved "spec 승인" E1 - - 2026-11-20 && push_br feature/tm-e1 && g checkout -q main || no "k: 준비 — spec 승인 줄"
+assert_eq "$(bundle --job E1 --stage plan --plan 1)" "0" "AC14 · 시작 묶음: 다른 세션의 뒤 답이 없으면 0(양성 대조)"
+take_back "$(spec_head E1 feature/tm-e1)" || no "k: 준비 — SID3 의 「수정 필요」"
+assert_eq "$(bundle --job E1 --stage plan --plan 1)" "1" "AC14 · 시작 묶음: 다른 표지 세션의 뒤 「수정 필요」 로 멈춘다"
+assert_contains "$(cat "$T/b.err")" "그 머리로 더 뒤에 고른 답이 있다" "AC14 · 시작 묶음: 사유"
+REC3="$CLAUDE_CONFIG_DIR/projects/fixture/${SID3}.jsonl"
+mv "$REC3" "$T/sid3.away"
+assert_eq "$(bundle --job E1 --stage plan --plan 1)" "0" "AC14 · 시작 묶음: 기록 없는 세션은 멈추지 않는다"
+assert_contains "$(cat "$T/b.txt")" "알림: 이 세션의 기록이 없어 보지 못했다" "AC14 · 시작 묶음: 기록 없음 알림"
+assert_eq "$(grep -c '^알림: 이 세션의 기록이 없어' "$T/b.txt")" "1" "AC14 · 시작 묶음: 기록 없음 알림은 출력에 한 줄"
+# 둘째 브랜치가 로컬과 origin 으로 갈라졌다(서로 조상이 아니다)
+g checkout -q -b feature/tm-e1b feature/tm-e1 && put "$KE1/side.md" "둘째 브랜치 글" && g commit -qm "둘째 브랜치" && push_br feature/tm-e1b
+g commit --amend -qm "갈라짐" && g checkout -q main
+assert_eq "$(bundle --job E1 --stage plan --plan 1)" "0" "AC16 · 시작 묶음: 둘째 브랜치가 갈라져도 첫째 계획 묶음은 0"
+assert_contains "$(cat "$T/b.txt")" "알림: feature/tm-e1b 의 줄을 읽지 않았다 — 갈라짐" "AC16 · 시작 묶음"
+mv "$T/sid3.away" "$REC3"
+assert_eq "$(bundle --job E1 --stage plan --plan 1)" "1" "AC16 · 시작 묶음: 관문이 멈춘다(다른 세션의 뒤 답)"
+assert_contains "$(cat "$T/b.err")" "알림: feature/tm-e1b 의 줄을 읽지 않았다 — 갈라짐" "AC16 · 시작 묶음: 멈출 때도 멈춤 글 뒤에 알림"
+case "$(head -n 1 "$T/b.err")" in "[spec-distill] 멈춤 — "*) ok "AC16 · 시작 묶음: 멈춤 글이 먼저다" ;; *) no "AC16 · 시작 묶음: 멈춤 글이 먼저가 아니다 — $(head -n 1 "$T/b.err")" ;; esac
+mv "$REC3" "$T/sid3.away"
+# 읽지 못한 끝 — 둘째 브랜치를 올려 갈라짐을 풀고 그 INTENT.md 의 결정 기록 절 제목을 깬다
+g checkout -q feature/tm-e1b && g push -q -f origin feature/tm-e1b && g fetch -q origin
+python3 -c 'import sys; p=sys.argv[1]; s=open(p, encoding="utf-8", newline="").read(); assert s.count("\n## 결정 기록\n") == 1; open(p, "w", encoding="utf-8", newline="").write(s.replace("\n## 결정 기록\n", "\n## 결정 메모\n"))' "$W/$KE1/INTENT.md"
+g add -- "$KE1/INTENT.md" && g commit -qm "결정 기록 절 제목을 깸" && push_br feature/tm-e1b && g checkout -q main
+assert_eq "$(bundle --job E1 --stage plan --plan 1)" "0" "AC16 · 시작 묶음: 둘째 브랜치의 결정 기록을 읽지 못해도 0"
+assert_contains "$(cat "$T/b.txt")" "알림: $(g rev-parse feature/tm-e1b | cut -c1-8) 의 결정 기록을 읽지 못했다" "AC16 · 시작 묶음: 읽지 못한 끝의 알림"
+mv "$T/sid3.away" "$REC3"
+T="$KT"
+
 finish

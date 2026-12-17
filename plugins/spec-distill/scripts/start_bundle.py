@@ -338,6 +338,11 @@ def _streak_stop(git, commit: str, team, job: str, scope, intent: str, number: O
                       % (len(failed), " · ".join(reversed(failed)), human_lines.retry_name(number, attempt)))
 
 
+def _noted(stop: str, reader) -> str:
+    """멈춤 글 뒤에 관문 판정이 모은 알림을 `알림: ` 줄로 잇는다."""
+    return "\n".join([stop] + ["알림: %s" % n for n in reader.take_notes()])
+
+
 def _job_bundle(a) -> str:
     git = roadmap_status.Git(os.getcwd())
     base = open_base(git, a.roadmap)
@@ -359,9 +364,9 @@ def _job_bundle(a) -> str:
         if (not simple and n > 1 and len(branches) >= n and notices[:1] == [NO_BRANCH % branches[n - 1]]
                 and human_lines.UNCHECKED in reasons[0]
                 and "%s 을 %s 에서 읽지 못했다" % (team_layout.DESIGN_FILE, commit[:8]) in reasons[0]):   # 그 계획의 브랜치가 아직 없어 기준 커밋에서 설계를 못 읽었다(다른 사유의 확인 못 함에는 붙이지 않는다 — K20)
-            raise Refused("%s — 계획 %d 의 브랜치 %s 가 아직 없다: %s 의 끝에서 그 브랜치를 만들거나 앞 계획을 먼저 머지한 뒤 다시 부른다"
-                          % (reasons[0], n, branches[n - 1], branches[0]))
-        raise Refused(reasons[0])
+            raise Refused(_noted("%s — 계획 %d 의 브랜치 %s 가 아직 없다: %s 의 끝에서 그 브랜치를 만들거나 앞 계획을 먼저 머지한 뒤 다시 부른다"
+                                 % (reasons[0], n, branches[n - 1], branches[0]), reader))
+        raise Refused(_noted(reasons[0], reader))
     if not scope.gate_on:
         notices = [human_lines.GATE_OFF] + notices
     names = git.names(commit, team.job(job))
@@ -383,7 +388,10 @@ def _job_bundle(a) -> str:
         if previous:
             read.append(result_path(previous))
         if stage == team_layout.STAGES[2]:
-            _streak_stop(git, commit, team, job, scope, intent, number, attempt)
+            try:
+                _streak_stop(git, commit, team, job, scope, intent, number, attempt)
+            except Refused as exc:
+                raise Refused(_noted(str(exc), reader))
         write = team.result(job, stage, attempt, number)
         role = a.role or team_layout.default_role(stage)
         rules_at = base.rules_commit if base.rules_commit != base.commit else None   # 상태 브랜치에서 읽은 규칙만(H1)
@@ -401,6 +409,7 @@ def _job_bundle(a) -> str:
     body += rules
     if stage == REVIEW:
         body += _review_block(git, base)
+    notices = notices + reader.take_notes()   # 관문 판정(과 구현 시도 멈춤)이 모은 알림 — 한 번만 거둔다
     return emit("기준 커밋: %s · 과제 브랜치 %s" % (base.commit, commit), notices + list(base.notices) + rule_notices, body)
 
 

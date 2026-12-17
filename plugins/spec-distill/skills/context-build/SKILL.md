@@ -45,7 +45,7 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git
 |---|---|
 | rc 0 (`[devbrew-deps] ok …`) | 2 로 간다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다. 컨텍스트 쌓기를 시작하지 않는다 |
-| 그 밖 | `[spec-distill] context-build 의존 확인 실패 — 필요한 프로그램의 판을 확인하지 못했다(rc <값>). 컨텍스트 쌓기를 시작하지 않는다.` 와 펜스 출력을 내고 멈춘다 |
+| 그 밖 | `[spec-distill] context-build 의존 확인 실패 — 필요한 프로그램을 확인하지 못했다(rc <값>). 컨텍스트 쌓기를 시작하지 않는다.` 와 펜스 출력을 내고 멈춘다 |
 
 ### 2. `@경로` 풀기
 
@@ -635,11 +635,11 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md
 ```
 
 그 파일의 플러그인 루트 변수(`CLAUDE_PLUGIN_ROOT`)는 치환되지 않은 채로 온다 — 읽거나 실행할 때 `${CLAUDE_PLUGIN_ROOT}` 로 바꿔 넣는다. 위 `Read` 줄의 경로가 절대 경로로 보이지 않으면 reference 를 cwd 에서 찾지 말고 멈춰 보고한다.
-둘째 줄(`brief-handoff.md`)은 이 세션이 다음 세션 줄의 지시를 따를 때 읽는다 — 끝 질문에서 「확정하고 이어서 …」 를 골랐거나, 기타 칸에서 같은 뜻의 말(「여기서 계속」 등)을 받았을 때다. 기타 칸 「/new 후」 면 다음 세션이 읽는다. 「brief만 종료」 는 다음 단계로 넘기지 않으므로 아무도 읽지 않는다.
+둘째 줄(`brief-handoff.md`)은 이 세션이 다음 단계 줄의 지시를 따를 때 읽는다 — 끝 질문에서 「확정하고 이어서 …」 를 골랐거나, 기타 칸에서 같은 뜻의 말(「여기서 계속」 등)을 받았을 때다. 기타 칸 「/new 후」 면 다음 세션이 읽는다. 「brief만 종료」 는 다음 단계로 넘기지 않으므로 아무도 읽지 않는다.
 
 ## In-flight state migration
 
-상태 파일을 읽을 때 `## State location` 의 스키마의 **어떤 키든 부재**면 아래 파일을 읽는다.
+상태 파일을 읽을 때 `## State location` 스키마의 **어떤 키든 부재**면 아래 파일을 읽는다.
 
 ```
 Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/state-migration.md

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AC1 + AC2 + AC15(codex-only) — 6-case probe + kill-switch var mutation teeth.
+# AC1 + AC2 + AC15(codex-only) — 판정(available · skip_reason)마다 한 케이스 + kill-switch var mutation teeth.
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -8,8 +8,7 @@ CONF="$PLUGIN_ROOT/scripts/codex-killswitch.conf"
 MOCKS="$SCRIPT_DIR/mocks"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sd-detect-codex-test.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
-chmod +x "$MOCKS"/bin-stubs/* "$MOCKS"/safe-v1/* "$MOCKS"/bad-version/* \
-         "$MOCKS"/below-floor/* "$MOCKS"/unreadable-version/* 2>/dev/null || true
+chmod +x "$MOCKS"/bin-stubs/* "$MOCKS"/safe-v1/* 2>/dev/null || true
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
@@ -25,9 +24,7 @@ assert_grep "$(CODEX_SESSION_ID=abc bash "$PROBE")" 'skip_reason: inside_codex_s
 # Case 5: auth missing
 mkdir -p "$TMP/nohome"
 assert_grep "$(PATH="$MOCKS/safe-v1:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY= OPENAI_API_KEY= HOME="$TMP/nohome" bash "$PROBE")" 'skip_reason: auth_missing' "auth_missing"
-# Case 6: known bad version
-assert_grep "$(PATH="$MOCKS/bad-version:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=t bash "$PROBE")" 'skip_reason: known_bad_version' "known_bad_version"
-# Case 7: timeout bin missing — /usr/bin · /bin 을 링크로 모으되 timeout · gtimeout 만 뺀 폴더를 만든다
+# Case 7: timeout · gtimeout 이 없어도 결과가 같다 — /usr/bin · /bin 을 링크로 모으되 timeout · gtimeout 만 뺀 폴더를 만든다
 # (OS 가 /usr/bin/timeout 을 싣는 기계에서도 「timeout 없음」 을 시험이 스스로 만든다)
 mkdir -p "$TMP/no-timeout"
 for f in /usr/bin/* /bin/*; do
@@ -35,13 +32,7 @@ for f in /usr/bin/* /bin/*; do
   case "$n" in timeout|gtimeout) continue ;; esac
   [ -e "$TMP/no-timeout/$n" ] || [ -L "$TMP/no-timeout/$n" ] || ln -s "$f" "$TMP/no-timeout/$n"
 done
-assert_grep "$(PATH="$MOCKS/safe-v1:$TMP/no-timeout" CODEX_API_KEY=t bash "$PROBE")" 'skip_reason: timeout_binary_missing' "timeout_binary_missing"
-
-# Case 8/9: 버전 바닥·판독 불가 (AC25)
-assert_grep "$(PATH="$MOCKS/below-floor:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=t bash "$PROBE")" 'skip_reason: version_below_floor' "version_below_floor"
-assert_grep "$(PATH="$MOCKS/unreadable-version:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=t bash "$PROBE")" 'skip_reason: version_unreadable' "version_unreadable"
-# Case 10: AC7 timeout 5 wrap
-assert_file_grep "$PROBE" '\$TIMEOUT_BIN"?[[:space:]]+5[[:space:]]+codex[[:space:]]+--version' "codex --version이 timeout 5로 감싸져 있다"
+assert_grep "$(PATH="$MOCKS/safe-v1:$TMP/no-timeout" CODEX_API_KEY=t bash "$PROBE")" 'codex_available: true' "timeout · gtimeout 이 없어도 통과"
 
 # AC1 regression: qg var DEVBREW_QUALITY_GATES_DISABLE_CODEX must NOT affect this script.
 assert_grep "$(PATH="$MOCKS/safe-v1:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=t DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 bash "$PROBE")" 'codex_available: true' "qg var inert"

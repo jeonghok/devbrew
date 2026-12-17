@@ -3,6 +3,47 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.7.1] — 2026-12-12
+
+### Fixed
+- 큰 diff 에서 재비판이 끝 값을 틀려 판정이 「재비판 각도 없음」 으로 비던 일을 줄였다(#431). 리뷰어 칸 지침이 「받은 글의 마지막 줄이 끝 값 줄이 아니면 offset 으로 이어 읽는다」 를 싣고, 재비판도 끝 값이 맞지 않으면 칸 사본을 새로 만들어 한 번 다시 부른다.
+
+## [19.7.0] — 2026-12-12
+
+### Changed
+- **진입의 의존 확인** — `git` · `gh` 가 깔려 있는지만 본다. 판을 재거나 견주지 않는다.
+- **codex 감지기** — codex 판과 `timeout` 을 보지 않는다. 깔려 있고 인증이 있으면 통과한다. codex 를 실행해 판을 묻지 않는다.
+- **codex 프로필 안내** — 안내 글에서 판 숫자를 뺐다.
+- **의존 표** — 칸이 이름 · 없을 때 둘이다. 최소 판 · 강도 칸과 `claude-code` 행을 뺐다.
+
+### Removed
+- codex 건너뜀 사유 넷 — `timeout_binary_missing` · `known_bad_version` · `version_below_floor` · `version_unreadable` 이 사라진다. quality-pipeline 의 건너뜀 사유 표와 artifact-critique 의 사유 열거에서도 뺐다.
+- 감지기 출력의 `codex_version:` 줄.
+- 하위 명령 `check_deps.py measure`(판 칸 재기).
+
+## [19.6.1] — 2026-12-12
+
+### Changed
+- 같이 싣는 설정 읽기 파일(`repo_defaults.py`)에 관문 켬 읽기 함수 `human_gate_on` 이 한 곳으로 모였다. quality-gates 의 동작은 그대로다.
+
+## [19.6.0] — 2026-12-10
+
+### Added
+- **생성 파일을 리뷰 입력에서 뺀다** — 잠금 파일 · 압축한 js/css · 소스 맵 같은 정해진 이름 목록에 맞고 기준 브랜치에 이미 있던 파일과, 기준 브랜치의 `.gitattributes` 가 `linguist-generated` 로 표시한 파일은 리뷰어가 받는 diff 에서 빠진다. 속성 파일이 `-linguist-generated` 로 되돌리면 이름 규칙에 맞아도 리뷰한다. 이 변경에서 처음 생겼거나 이 변경이 표시를 붙인 파일, 커밋되지 않은 속성 파일이 있는 컴퓨터에서는 빼지 않고 리뷰한다. 바뀐 파일이 생성 파일뿐이면 하나도 빼지 않는다. 리뷰어는 뺀 파일의 목록(경로 · 더한 줄 · 뺀 줄)을 함께 받는다.
+  - 기준에 있던 파일의 종류나 모드가 바뀌었으면(링크로 바뀜 · 실행 비트) 빼지 않고 리뷰한다.
+  - 범위 모드(`range`)의 시작이 기본 브랜치에 머지된 커밋이 아니면 뺄 근거를 시작과 기본 브랜치의 머지 기준에서 읽는다 — 브랜치가 앞 커밋에서 스스로 단 표시로는 빠지지 않는다. `origin/HEAD` 가 없으면 빼지 않고 리뷰한다.
+- **큰 파일 묶음과 너무 큰 파일** — 리뷰 diff 를 크기로 묶어, 묶음이 둘 이상이면 보안 · 외부 리뷰어를 묶음마다 나눠 부른다. 큰 파일은 혼자 한 묶음이다. 너무 큰 파일은 본문을 싣지 않고 리뷰하지 않은 것으로 센다(이 실행은 clean 이 아니다). 큰 파일에는 생성 파일이면 기준 브랜치 속성 파일에 적으라는 안내가 나온다.
+- **결과 파일의 `## 생성 파일` 절** — `result.md` 의 `## 문서 경로` 뒤에 생성 파일 · 크기의 수 여섯 줄과 경로 줄을 남긴다. 경로 줄은 이백 줄에서 닫는다.
+- **`review-diff.sh` stdout 의 새 여섯 줄** — `generated_excluded:` · `generated_flagged:` · `generated_kept:` · `large_files:` · `too_large:` · `batches:`. 있는 열한 줄은 그대로다.
+
+### Changed
+- **나눠 돌림** — 리뷰어를 나눠 부를 때 모델이 파일을 고르지 않고 스크립트의 묶음 계획을 따른다.
+
+## [19.5.1] — 2026-12-10
+
+### Changed
+- 같이 싣는 설정 읽기 파일(`scripts/team_layout.py` — 공유 정본 `shared/settings/team_layout.py` 의 링크)에 spec-distill 이 쓰는 인자 검사 함수 둘(`count_arg_problem` · `target_args_problem`)이 늘었다. quality-gates 의 동작은 그대로다.
+
 ## [19.5.0] — 2026-12-10
 
 ### Added

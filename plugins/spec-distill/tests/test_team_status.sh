@@ -936,4 +936,24 @@ assert_eq "$(st E1)" "구현 중" "r10: 예약 경로의 INTENT.md 는 결정 �
 assert_contains "$(notes E1)" "받은 뒤 바뀜: implement-plan-1-1.md — src/e1/INTENT.md" "r10: 알림에 그 경로"
 back "$RAT"
 use_repo "$T0"
+
+# ── 상태 보기는 세션 기록을 읽지 않는다(AC14 아래 문장) · 갈라진 둘째 브랜치 알림(AC16) — 새 레포 ──
+repo_copy "$T0/s7" new && ok "s7: 팀 레포를 세웠다(${TM})" || { no "s7: 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; T="$T0"; finish; exit 1; }
+S7="$TM/jobs/E1"
+e1_block() { js "$T/s.json" "[b for b in r['blocks'] if b['id']=='E1'][0]"; }
+g checkout -q -b feature/tm-e1 main && put "$S7/design.md" "$DESIGN" && g commit -qm "E1 설계" && g push -q origin feature/tm-e1 && g fetch -q origin \
+  && approved "spec 승인" E1 - - 2026-11-20 && g push -q origin feature/tm-e1 && g fetch -q origin && g checkout -q main || fail_step "s7: 준비 — spec 승인 줄"
+restat
+assert_eq "$(st E1) · $(rc)" "계획 · 0" "s7: 전제 — 승인 줄이 지나 계획"
+S7_BEFORE="$(e1_block)"
+take_back "$(spec_head E1 feature/tm-e1)" || fail_step "s7: 준비 — SID3 의 「수정 필요」"
+restat
+assert_eq "$(e1_block)" "$S7_BEFORE" "s7: 물러선 답이 있어도 상태 보기 JSON 의 그 블록이 같다(AC14 아래 문장 — 세션 기록을 읽지 않는다)"
+g checkout -q -b feature/tm-e1b feature/tm-e1 && put "$S7/side.md" "둘째 브랜치 글" && g commit -qm "둘째 브랜치" && g push -q origin feature/tm-e1b && g fetch -q origin \
+  && g commit --amend -qm "갈라짐" && g checkout -q main || fail_step "s7: 둘째 브랜치 갈라짐"
+restat
+assert_contains "$(notes E1)" "feature/tm-e1b 의 줄을 읽지 않았다 — 갈라짐" "AC16 · 상태 보기: 그 블록 notes"
+assert_contains "$( (cd "$W" && python3 "$RS" "$RM") 2>/dev/null)" "정보: feature/tm-e1b 의 줄을 읽지 않았다 — 갈라짐" "AC16 · 상태 보기: 화면의 그 블록 알림 줄"
+T="$T0"   # repo_copy 가 옮긴 T 를 되돌린다 — EXIT trap 이 맨 바깥 임시 폴더를 지우게
+
 finish

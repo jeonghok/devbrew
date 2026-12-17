@@ -63,7 +63,7 @@ done
 once() {  # once <걸음> <문장> — 그 걸음 글에 문장이 정확히 한 번
   assert_eq "$(printf '%s\n' "$(step "$1")" | grep -oF -- "$2" | wc -l | tr -d ' ')" "1" "걸음 $1: 「${2}」 는 정확히 한 번이다"
 }
-for lit in 'spec-review 도 지휘 세션이 직접 돌린다' '`--bundle` 값이 설계문서 frontmatter `source_intent`(옛 문서는 `source_interview`) 와 다르거나 읽을 수 없으면 리뷰하지 않고 끝나고' '`root=` 가 그 worktree 가 아니면 멈춘다' '다음 세션 줄의 writing-plans 를 직접 따르지 않고' '`## 지휘 기록` 에 한 줄로 커밋한다' '리뷰 원장이 라운드 · 상한을 잇는다' \
+for lit in 'spec-review 도 지휘 세션이 직접 돌린다' '`--bundle` 값이 설계문서 frontmatter `source_intent`(옛 문서는 `source_interview`) 와 다르거나 읽을 수 없으면 리뷰하지 않고 끝나고' '`root=` 가 그 worktree 가 아니면 멈춘다' '다음 단계 줄의 writing-plans 를 직접 따르지 않고' '`## 지휘 기록` 에 한 줄로 커밋한다' '리뷰 원장이 라운드 · 상한을 잇는다' \
            '그다음 메인 체크아웃으로 돌아온다' '「승인 — 계획 담당자에게」' '그리고 같은 턴에 계획 agent 를 보낸다' \
            '승인 줄은 있고 계획은 없는 에픽' '`<SD>`(이 세션이 쓰는 spec-distill 플러그인 폴더의 절대경로)로' \
            'git switch --ignore-other-worktrees <에픽 브랜치>' '지휘 세션이 그 에픽 worktree 에 머문 채 격리 없이' '보내고 agent 가 돌아올 때까지 떠나지 않는' \
@@ -259,10 +259,13 @@ assert_eq "$(chain "$(cyc 5)" "${PREMERGE[@]}")" "yes" "지휘 걸음 5(머지 �
 # 첫 조각(pr-refresh 명령)은 걸음 5 에 두 번 나온다 — 차례의 닻이라 1회 확인은 둘째 조각부터
 for k in "${PREMERGE[@]:1}"; do assert_eq "$(printf '%s\n' "$(cyc 5)" | grep -oF -- "$k" | wc -l | tr -d ' ')" "1" "지휘 걸음 5(머지 전 확인): 「${k}」 정확히 한 번"; done
 assert_eq "$(chain "${REFRESH} --epic <에픽>\` 으로 PR 캐시를 새로 채운 뒤 → 스위트 대조 → 머지 앞 qg 리뷰와 되돌리기 → 관문(\`gate\`)" "${PREMERGE[@]}")" "no" "양성 대조: 스위트 대조가 머지 앞 qg 리뷰보다 앞이면 no"
-assert_contains "$(cyc 5)" '그 답을 인자로 붙여 이 대조를 다시 돌리고(`… --keep-merged --test-command "<명령>"`' "지휘 걸음 5(rc 6): 사용자 답은 merge_check 의 --test-command 인자로 그 호출에만 넘긴다"
-assert_contains "$(cyc 5)" "답은 기계 상태에 적지 않는다" "지휘 걸음 5(rc 6): 답을 기계 상태에 적지 않는다"
-assert_contains "$(cyc 5)" "압축 · 새 세션 뒤에는 그 답을 기억하지 못하니 다시 묻는다" "지휘 걸음 5(rc 6): 압축 · 새 세션 뒤에는 답을 다시 묻는다"
-assert_not_contains "$(cyc 5)" '--section "레포 설정"' "지휘 걸음 5(rc 6): 기계 상태 레포 설정 절에 쓰라는 명령이 없다"
+# 걸음 5 의 스위트 대조 글은 머지 준비 담당자 틀의 「맡는 일 — 처음」 에 산다(설계 §4)
+MP="$SD/skills/epic-conductor/references/merge-prep.md"
+MP_FIRST="$([ -f "$MP" ] && awk '$0=="## 맡는 일 — 처음"{f=1;next} f&&/^## /{exit} f' "$MP")"
+assert_contains "$MP_FIRST" '그 답을 인자로 붙여 이 대조를 다시 돌리고(`… --keep-merged --test-command "<명령>"`' "머지 준비 틀(rc 6): 사용자 답은 merge_check 의 --test-command 인자로 그 호출에만 넘긴다"
+assert_contains "$MP_FIRST" "답은 기계 상태에 적지 않는다" "머지 준비 틀(rc 6): 답을 기계 상태에 적지 않는다"
+assert_contains "$MP_FIRST" "압축 · 새 세션 뒤에는 그 답을 기억하지 못하니 다시 묻는다" "머지 준비 틀(rc 6): 압축 · 새 세션 뒤에는 답을 다시 묻는다"
+assert_not_contains "$(cyc 5)$MP_FIRST" '--section "레포 설정"' "지휘 걸음 5 · 머지 준비 틀(rc 6): 기계 상태 레포 설정 절에 쓰라는 명령이 없다"
 before() {  # before <글> <앞> <뒤> — 앞이 뒤보다 먼저 나오면 yes
   PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
 t, a, b = sys.argv[1:4]
@@ -345,18 +348,70 @@ HEAD_BULLET="$(cyc_head | grep -F -- 'pr-record' || true)"
 for lit in '--drop' '맞지 않는다' '걸음 4' '걸음 5' '--pr <번호>'; do
   assert_contains "$HEAD_BULLET" "$lit" "지휘 순환 머리 불릿: $lit"
 done
-assert_contains "$(cyc 7)" '`## 에픽 PR` 은 남기고' "지휘 걸음 7(기계 상태): 정리에서 \`## 에픽 PR\` 을 남긴다(AC19)"
-KEEP_EPIC='`## 에픽 PR` 은 남기고 나머지를 비운다'
-wipes_epic() {  # wipes_epic <글> — `## 에픽 PR` 을 지우거나 비우는 문장(남긴다는 허용 절은 뺀다)
-  local t="${1//"$KEEP_EPIC"/}"
-  printf '%s\n' "$t" | hit '에픽 PR[^.]*(지운|비운|지워|비워)|(지운|비운|지워|비워)[^.]*에픽 PR'
+# 걸음 7 정리 — `## 에픽 PR` 과 `## PR`(PR 캐시)을 남긴다(AC19 · #412). 깨지면 끝난 로드맵의 머지된 에픽이 「설계 중」 으로 보인다
+KEEP_LINE="$(cyc 7 | grep -F -- '- 기계 상태:' || true)"
+LEAVE_LINE="$(cyc 7 | grep -F -- '- 남기는 것:' || true)"
+# 긍정형 남김 — 「남기지 않고」 · 「남기지 말고」 · 「남기되」 는 남김이 아니다
+KEEP_V='(?:남기(?!지|되)|남긴|남겨)'
+keeps() {  # keeps <대상 정규식> <글> — 「 — 」 앞 지시 절에서 대상 뒤에 긍정형 남김이 온다
+  printf '%s\n' "$2" | hit "(?m)^[^—\n]*?(${1})[^.—\n]*?${KEEP_V}"
 }
+only_keeps() {  # only_keeps <글> — 「…만 남기」: 그 밖은 모두 지우라는 뜻
+  printf '%s\n' "$1" | hit "만 ?${KEEP_V}"
+}
+leaves_pr() {  # leaves_pr <남기는 것 줄> — `## PR` 을 남긴다고 하면 ok
+  [ -n "$(keeps '`## PR`' "$1")" ] && [ -z "$(only_keeps "$1")" ] && echo ok
+}
+assert_eq "$(leaves_pr "$LEAVE_LINE")" "ok" "지휘 걸음 7(남기는 것 줄): \`## PR\` 을 남긴다 (#412)"
+for lit in '- 남기는 것: 기계 상태(정리하되 `## 에픽 PR` 만 남긴다).' \
+           '- 남기는 것: 기계 상태(정리하되 `## 에픽 PR` 은 남긴다 — `## PR` 은 다시 채울 수 있다).' \
+           '- 남기는 것: 기계 상태(정리하되 `## 에픽 PR` 은 남기고 `## PR` 은 다시 채운다).'; do
+  assert_eq "$(leaves_pr "$lit")" "" "양성 대조(#412 남기는 것 줄): 「${lit}」 를 잡는다"
+done
+# 지우거나 비우는 동사 — 연결형(비우고 · 지우고) · 삭제 · 빼기까지. 「비우면」(결과 설명)은 지시가 아니다
+WIPE_V='(지우|비우|지운|비운|지워|비워|삭제|빼|뺀)(?!면(?!서))'
+# 한 절 창 — 긍정형 남김(남김 절) · 「 — 」(절 나눔) · 문장 끝 `.` 을 넘지 않는다. 파일 확장자의 `.`(`.py` 따위)은 문장 끝이 아니다
+CLAUSE="(?:(?!${KEEP_V}| — )(?:[^.]|\\.(?=[A-Za-z_])))*"
+wipes() {  # wipes <대상 정규식> <글> — 한 절 안에서 대상과 지우는 동사가 함께 나오는 글
+  printf '%s\n' "$2" | hit "(${1})${CLAUSE}${WIPE_V}|${WIPE_V}${CLAUSE}(${1})"
+}
+wipes_epic() { wipes '에픽 PR' "$1"; }
+wipes_pr() { wipes '`## PR`|PR 캐시' "$1"; }
 assert_eq "$(wipes_epic "$(cyc 7)")" "" "지휘 걸음 7: \`## 에픽 PR\` 을 지우거나 비우는 문장이 없다(AC19 — 양의 짝: 남기고)"
+assert_eq "$(wipes_pr "$(cyc 7)")" "" "지휘 걸음 7: \`## PR\` 을 지우거나 비우는 문장이 없다(#412 — 양의 짝: 남기고)"
 for lit in '- 기계 상태: `## 에픽 PR` 도 비운다.' '- 기계 상태: 모두 비운다 — `## 에픽 PR` 까지 지운다.' \
-           '- 기계 상태: 모든 절을 비운다(`## 에픽 PR` 포함).'; do
+           '- 기계 상태: 모든 절을 비운다(`## 에픽 PR` 포함).' '- `## 에픽 PR` 을 비우고 끝낸다.' \
+           '- `## 에픽 PR` 절은 삭제한다.'; do
   [ -n "$(wipes_epic "$(cyc 7) $lit")" ] && ok "양성 대조(AC19): 「${lit}」 를 잡는다" || no "양성 대조(AC19): 「${lit}」 를 못 잡는다"
 done
-assert_eq "$(wipes_epic "- 기계 상태: ${KEEP_EPIC}(남은 자원이 없을 때).")" "" "양성 짝(AC19): 남긴다는 허용 절은 잡지 않는다"
+for lit in '- 기계 상태: `## PR` 도 비운다.' '- 기계 상태: PR 캐시까지 지운다.' \
+           '- 기계 상태: 모든 절을 비운다(`## PR` 포함).' '- 표지를 풀기 전에 `## PR` 을 비우고 끝낸다.' \
+           '- PR 캐시를 지우고 표지를 푼다.' '- `## PR` 절은 삭제한다.' '- `## PR` 줄은 걸음 6 처럼 뺀다.' \
+           '- `## PR` 은 `conductor_ledger.py drop` 으로 지운다.' '- `## 에픽 PR` 은 남기고 `## PR` 은 비운다.'; do
+  [ -n "$(wipes_pr "$(cyc 7) $lit")" ] && ok "양성 대조(#412): 「${lit}」 를 잡는다" || no "양성 대조(#412): 「${lit}」 를 못 잡는다"
+done
+for lit in '- 기계 상태: `## 에픽 PR` 과 `## PR`(PR 캐시)은 남기고 나머지를 비운다(남은 자원이 없을 때) — 에픽 PR 번호와 PR 캐시로 판정한다.' \
+           '- PR 캐시를 비우면 상태 보기에서 머지된 에픽이 머지되지 않은 것으로 보인다.'; do
+  assert_eq "$(wipes_epic "$lit")$(wipes_pr "$lit")" "" "양성 짝(AC19 · #412): 남김 절 · 결과 설명은 잡지 않는다 — 「${lit}」"
+done
+step7_keeps() {  # step7_keeps <기계 상태 줄> — 지시가 두 절을 남기고 어느 쪽도 지우지 않으면 ok
+  [ -n "$(keeps '`## 에픽 PR`' "$1")" ] && [ -n "$(keeps '`## PR`' "$1")" ] && [ -z "$(only_keeps "$1")" ] \
+    && [ -z "$(wipes_epic "$1")" ] && [ -z "$(wipes_pr "$1")" ] && echo ok
+}
+assert_eq "$(step7_keeps "$KEEP_LINE")" "ok" "지휘 걸음 7(기계 상태 줄): 두 절을 남기고 지우지 않는다(AC19 · #412)"
+# 뒤집은 지시 — #412 의 원래 문장과 qg 리뷰가 재현한 말 바꾸기. 어느 것도 통과하면 안 된다
+for lit in '- 기계 상태: `## 에픽 PR` 만 남기고 나머지를 비운다(남은 자원 · agent · 쌓인 기록이 없을 때) — 에픽 PR 번호 기록은 다시 만들 수 없고, 정리 뒤에도 같은 번호로 머지를 판정한다.' \
+           '- 기계 상태: `## 에픽 PR` 만 남기고 나머지를 비운다 — `## PR` 은 다시 만들 수 있다.' \
+           '- 기계 상태: `## 에픽 PR` 은 남기고 `## PR` 은 남기지 않고 나머지와 함께 비운다(남은 자원이 없을 때).' \
+           '- 기계 상태: `## 에픽 PR` 은 남기고 `## PR` 은 남기지 말고 비운다.' \
+           '- 기계 상태: `## 에픽 PR` 은 남기고, `## PR` 은 남길 필요가 없다. 나머지를 비운다.' \
+           '- 기계 상태: `## 에픽 PR` 과 `## PR` 중 `## 에픽 PR` 만 남기고 나머지를 비운다.' \
+           '- 기계 상태: `## 에픽 PR` 과 `## PR` 은 남기되 끝나면 비운다.' \
+           '- 기계 상태: `## 에픽 PR` 은 남기고 `## PR` 을 비우면서 정리한다.'; do
+  assert_eq "$(step7_keeps "$lit")" "" "양성 대조(#412 뒤집기): 「${lit}」 를 잡는다"
+done
+assert_eq "$(step7_keeps '- 기계 상태: `## PR`(PR 캐시)과 `## 에픽 PR` 은 남겨 두고 나머지는 비운다 — 상태 계산이 PR 캐시 줄로 머지를 판정한다.')" "ok" \
+  "양성 짝(#412): 말을 바꿔도 두 절을 남기면 통과한다"
 epic_pr_by_hand() {  # epic_pr_by_hand <파일> — `## 에픽 PR` 을 손으로 적는 `--section "에픽 PR"`
   PYTHONIOENCODING=utf-8 python3 -I -c 'import re, sys
 for i, line in enumerate(open(sys.argv[1], encoding="utf-8").read().splitlines(), 1):
@@ -426,12 +481,39 @@ assert_eq "$(banned "$T/mut.md")" "" "음성 대조: <SD>/ 아래 references 경
 [ -n "$(banned "$T/mut.md")" ] && ok "양성 대조: <SD>/ 경로 옆의 맨몸 references/ 는 잡는다" || no "양성 대조: <SD>/ 경로 옆의 맨몸 references/ 를 못 잡는다"
 
 # 가리키는 skill 은 실재한다(아직 없는 skill 을 가리키는 릴리스 금지 — 설계 §11).
+# dispatch 자리의 `subagent_type: "spec-distill:<이름>"` 은 skill 이 아니라 agent 를 가리킨다 — 그 이름은 agents/<이름>.md 로 따로 본다.
+REF_FILES="$CDALL $SD/references/epic-handoff.md $RED $SD/references/proceed-gate.md"
+skill_refs() { grep -hv 'subagent_type:' "$@" | grep -oE 'spec-distill:[a-z][a-z-]*' | sed 's/^spec-distill://' | LC_ALL=C sort -u; }
+agent_refs() { grep -h 'subagent_type:' "$@" | grep -oE 'spec-distill:[a-z][a-z-]*' | sed 's/^spec-distill://' | LC_ALL=C sort -u; }
+missing_refs() {  # missing_refs <파일...> — 없는 것을 `skill <이름>` · `agent <이름>` 줄로
+  local x
+  for x in $(skill_refs "$@"); do [ -f "$SD/skills/$x/SKILL.md" ] || echo "skill $x"; done
+  for x in $(agent_refs "$@"); do [ -f "$SD/agents/$x.md" ] || echo "agent $x"; done
+}
 n=0
-for s in $(grep -ohE 'spec-distill:[a-z][a-z-]*' "$CDALL" "$SD/references/epic-handoff.md" "$RED" "$SD/references/proceed-gate.md" | sed 's/^spec-distill://' | LC_ALL=C sort -u); do
+# shellcheck disable=SC2086
+for s in $(skill_refs $REF_FILES); do
   n=$((n+1))
   [ -f "$SD/skills/$s/SKILL.md" ] && ok "가리키는 skill 이 있다: $s" || no "없는 skill 을 가리킨다: $s"
 done
 [ "$n" -ge 1 ] && ok "skill 이름을 ${n}개 읽었다" || no "skill 이름을 하나도 못 읽었다 — 위 검사가 공허하다"
+m=0
+# shellcheck disable=SC2086
+for a in $(agent_refs $REF_FILES); do
+  m=$((m+1))
+  [ -f "$SD/agents/$a.md" ] && ok "dispatch 자리가 부르는 agent 가 있다: $a" || no "없는 agent 를 부른다: $a"
+done
+[ "$m" -ge 1 ] && ok "dispatch 자리 agent 이름을 ${m}개 읽었다" || no "dispatch 자리 agent 이름을 하나도 못 읽었다 — 위 검사가 공허하다"
+# 변이 대조 — 변이 전 사본은 없음이 0 이고, 없는 skill · 없는 agent · skill 이름으로 부른 agent 를 넣으면 그 줄 하나가 나온다
+# shellcheck disable=SC2086
+cat $REF_FILES > "$T/refs.md"
+assert_eq "$(missing_refs "$T/refs.md")" "" "변이 대조의 짝: 변이 전 사본은 없는 skill · agent 가 없다"
+{ cat "$T/refs.md"; printf '%s\n' '`/spec-distill:no-such-skill` 을 부른다'; } > "$T/refs-mut.md"
+assert_eq "$(missing_refs "$T/refs-mut.md")" "skill no-such-skill" "변이 대조: 없는 skill 이름을 넣으면 잡는다"
+{ cat "$T/refs.md"; printf '%s\n' '  subagent_type: "spec-distill:no-such-agent",'; } > "$T/refs-mut.md"
+assert_eq "$(missing_refs "$T/refs-mut.md")" "agent no-such-agent" "변이 대조: 없는 agent 이름을 넣으면 잡는다"
+{ cat "$T/refs.md"; printf '%s\n' '  subagent_type: "spec-distill:spec-review",'; } > "$T/refs-mut.md"
+assert_eq "$(missing_refs "$T/refs-mut.md")" "agent spec-review" "변이 대조: skill 이름으로 agent 를 부르면 잡는다(skill 실재가 agent 검사를 채우지 않는다)"
 
 # 환경 때문에 기본값을 지키지 못할 때 — 지휘 순환 첫 문단이 풀 길 찾기와 알림을 시킨다
 FIRSTP="$(awk '$0=="## 지휘 순환"{f=1;next} f&&NF{p=1} f&&p&&!NF{exit} f&&p' "$TOC")"

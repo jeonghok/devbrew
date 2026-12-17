@@ -288,6 +288,64 @@ class RetiredApproval(Repo):
 
 
 class MarkerWrites(Repo):
+    def holders(self):
+        return [(r["세션"], r["잡은 때"]) for r in L.load(self.w, RM)[cs.HOLDERS]]
+
+    def test_claim_and_takeover_note_holders(self):
+        import datetime
+        stamp = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} [+-][0-9]{4}")
+
+        def epoch(when):
+            return datetime.datetime.strptime(when, "%Y-%m-%d %H:%M %z").timestamp()
+
+        before = datetime.datetime.now().timestamp() // 60 * 60
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        self.assertEqual(self.cli("release", "--roadmap", RM, "--session", SID)[0], 0)
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", OTHER)[0], 0)
+        self.assertEqual(self.cli("takeover", "--roadmap", RM, "--session", SID)[0], 0)
+        after = datetime.datetime.now().timestamp()
+        rows = self.holders()
+        self.assertEqual([s for s, _w in rows], [OTHER, SID])
+        for _s, when in rows:
+            self.assertTrue(stamp.fullmatch(when), when)
+            self.assertTrue(before <= epoch(when) <= after, (when, before, after))   # 절대 시각 — 시간대가 틀리면 어긋난다
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID), (0, "held\n"))   # 쥔 채로 — 이력은 그대로
+        self.assertEqual(self.holders(), rows)
+
+    def test_held_claim_leaves_a_recorded_holder_untouched(self):
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        path = L.mpath(self.w, RM)
+        text = path.read_text(encoding="utf-8")
+        old = "2020-01-02 03:04 +0900"                                   # 표지 파일의 바뀐 때와 다른 값
+        row = [r for r in L.load(self.w, RM)[cs.HOLDERS] if r["세션"] == SID][0]["잡은 때"]
+        self.assertNotEqual(row, old)
+        path.write_text(text.replace(row, old), encoding="utf-8")
+        before = path.read_bytes()
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID), (0, "held\n"))
+        self.assertEqual(self.holders(), [(SID, old)])
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_held_claim_adds_a_missing_holder(self):   # 이 고침 전에 표지를 잡은 세션
+        cs.acquire(L.mdir_for_write(self.w, RM), SID)   # 표지 파일만 — 기계 상태에는 이력이 없다
+        os.utime(str(L.mpath(self.w, RM).parent / cs.MARKER), (1_700_000_000, 1_700_000_000))
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID), (0, "held\n"))
+        (who, when), = self.holders()
+        self.assertEqual(who, SID)
+        import datetime
+        self.assertEqual(datetime.datetime.strptime(when, "%Y-%m-%d %H:%M %z").timestamp(), 1_700_000_000 // 60 * 60)
+
+    def test_held_claim_adds_a_holder_to_an_old_machine_state(self):   # 표지 세션 절이 없는 옛 기계 상태 — Review Focus 3
+        cs.acquire(L.mdir_for_write(self.w, RM), SID)
+        data = cs.empty()
+        data["자원"].append({"종류": "worktree", "경로": "/w", "에픽": "A1", "용도": "구현", "만든 때": "2026-10-17"})
+        path = L.mpath(self.w, RM)
+        path.write_text(cs.render_machine(RM, data), encoding="utf-8")
+        self.assertNotIn("## " + cs.HOLDERS, path.read_text(encoding="utf-8"))
+        self.assertEqual(self.cli("claim", "--roadmap", RM, "--session", SID), (0, "held\n"))
+        after = L.load(self.w, RM)
+        self.assertEqual([r["세션"] for r in after[cs.HOLDERS]], [SID])
+        self.assertEqual(after["자원"], data["자원"])
+
     def test_other_cannot_add(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
         rc, out = self.cli("add", "--roadmap", RM, "--session", OTHER, "--section", "자원",
@@ -2464,6 +2522,59 @@ class AuditEndToEnd(Repo):
         self.assertNotIn("감사 후보 없음", out)
 
 
+class OldLayoutAudit(Repo):   # AC28 의 짝 — 머리말에 layout 이 없는 로드맵의 감사 출력은 바뀌지 않는다
+    GOLDEN = (   # 이 변경 전(HEAD)의 스크립트가 같은 준비물에서 낸 출력 전체
+        "상태 계산 — 셀 수 없음\n"
+        "  번호 전체 집합을 셀 수 없다 — brief 또는 audit 을 못 읽었다: b.md\n"
+        "판정(docs/a2.md) 1개\n"
+        "  - Ruling: 옛 형식의 판정 — 이유 — 비용\n")
+
+    def test_old_layout_audit_unchanged(self):
+        block = BLOCK.replace("- 묶음: A2.md\n", "- 묶음: A2.md\n- 산출물: docs/a2.md\n")
+        (self.w / RM).write_text(roadmap(block), encoding="utf-8")
+        sh(self.w, "commit", "-qam", "산출물")
+        sh(self.w, "push", "-q", "origin", "trunk")
+        sh(self.w, "checkout", "-q", "-b", "feature/a2")
+        (self.w / "docs").mkdir()
+        (self.w / "docs/a2.md").write_text("# 설계\n\n## 판정\n\n- Ruling: 옛 형식의 판정 — 이유 — 비용\n",
+                                           encoding="utf-8")
+        sh(self.w, "add", "-A")
+        sh(self.w, "commit", "-qm", "a2 spec")
+        sh(self.w, "push", "-q", "origin", "feature/a2")
+        sh(self.w, "checkout", "-q", "trunk")
+        sh(self.w, "fetch", "-q", "origin")
+        with mock.patch.object(L, "_prs", return_value=[]):
+            rc, out = self.cli("audit", "--roadmap", RM, "--epic", "A2")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("판정(docs/a2.md) 1개", out)
+        self.assertNotIn("판정(결과 파일)", out)
+        self.assertEqual(out, self.GOLDEN)
+
+    def test_old_layout_intents_carry_no_result_file_rulings(self):   # 옛 형식의 통합 리뷰 묶음은 설계문서 전문 그대로다
+        block = BLOCK.replace("- 묶음: A2.md\n", "- 묶음: A2.md\n- 산출물: docs/a2.md\n")
+        (self.w / RM).write_text(roadmap(block), encoding="utf-8")
+        sh(self.w, "commit", "-qam", "산출물")
+        sh(self.w, "push", "-q", "origin", "trunk")
+        sh(self.w, "checkout", "-q", "-b", "feature/a2")
+        (self.w / "docs").mkdir()
+        (self.w / "docs/a2.md").write_text("# 설계\n\n## 판정\n\n- Ruling: 옛 형식의 판정 — 이유 — 비용\n", encoding="utf-8")
+        sh(self.w, "add", "-A")
+        sh(self.w, "commit", "-qm", "a2 spec")
+        sh(self.w, "push", "-q", "origin", "feature/a2")
+        sh(self.w, "checkout", "-q", "-b", "feature/a1", "trunk")
+        (self.w / "a1.txt").write_text("x\n", encoding="utf-8")
+        sh(self.w, "add", "-A")
+        sh(self.w, "commit", "-qm", "a1")
+        sh(self.w, "fetch", "-q", "origin")
+        out_dir = self.t / "pack"
+        with mock.patch.object(L, "_prs", return_value=[]):
+            rc, out = self.cli("review-pack", "--roadmap", RM, "--epic", "A1", "--branch", "feature/a1", "--out", str(out_dir))
+        self.assertEqual(rc, 0, out)
+        intents = (out_dir / "intents.md").read_text(encoding="utf-8")
+        self.assertIn("- Ruling: 옛 형식의 판정 — 이유 — 비용", intents)   # 양성 대조 — A2 설계문서 전문이 실렸다
+        self.assertNotIn("판정(결과 파일)", intents)
+
+
 class DocRead(Repo):
     def test_doc_missing_is_none_and_empty_is_empty(self):
         (self.w / "empty.md").write_text("", encoding="utf-8")
@@ -2874,6 +2985,41 @@ class TeamRecords(Repo):   # R1 AC16
             rc, out = self.cli(*args)
         self.assertEqual(rc, 0, out)
         self.assertNotEqual(intent.read_bytes(), before)
+
+    def test_record_human_self_check_gets_the_whole_scope(self):   # a12.7b — 쓰기 전 자가 검사가 받는 Scope: 과제 · 끝 · 이미 있는 줄 · 이력 · 쓰려던 줄
+        from unittest import mock
+        intent, args = self._human_state()
+        seen = []
+
+        def spy(scope, raw):
+            seen.append((scope, raw))
+            return L.HL.Verdict(L.HL.PASS, "x", None, "")
+        existing = "- 결정 · 2026-11-19 · 앞에 있던 줄"
+        with mock.patch.object(L.HL, "match", side_effect=spy), \
+                mock.patch.object(L, "_job_lines", return_value=([existing], [])):
+            rc, out = self.cli(*args)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(len(seen), 1, seen)
+        scope, raw = seen[0]
+        self.assertEqual(scope.job, "E1")
+        self.assertEqual(scope.tip, "t" * 40)
+        self.assertEqual(scope.lines, (existing,))
+        self.assertIsNotNone(scope.sessions)
+        self.assertTrue(raw.startswith("- spec 승인 · 2026-11-20 · 「승인 — 계획 담당자에게」"), raw)
+        self.assertIn(raw, intent.read_text(encoding="utf-8"))   # 판정에 건 줄이 곧 쓴 줄이다
+
+    def test_human_commands_refuse_a_roadmap_the_team_layout_rejects(self):   # a12.7c — team 형식 머리말이지만 team_from_roadmap 이 거절하는 자리
+        rd = repo_defaults.resolve(str(self.w))["values"]["roadmaps_dir"]
+        try:
+            TL.team_from_roadmap(rd, RM)
+            self.fail("이 자리는 team_from_roadmap 이 거절해야 한다: %s" % RM)
+        except ValueError as exc:
+            reason = str(exc)
+        (self.w / RM).write_text("---\ntype: roadmap\nsource_brief: b.md\nlayout: team\n---\n\n# tq\n", encoding="utf-8")
+        rc, out = self.cli("ask-head", "--human", "spec 승인", "--roadmap", RM, "--job", "E1")
+        self.assertEqual(rc, 2, out)
+        self.assertIn(reason, out)
+        self.assertNotIn("team 형식 로드맵이 아니다", out)   # 옛 형식 거절과 다른 길이다
 
     def test_plan_and_retry_names_round_trip(self):   # 걸음 건너뜀의 관문 이름 ↔ 묶음 차례
         self.assertEqual(L._retry_of(L.HL.retry_name(2, 3)), (2, 3))
@@ -3426,6 +3572,67 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         self.assertEqual(rc, 1, out)
         self.assertIn(self.UNMEASURED, out)
         self.assertEqual(self.machine(), [{"에픽": "A1", "절": "지휘 기록", "글": "지울 줄"}])
+
+
+class TeamRulingsInReports(TLS.TeamRepo):   # AC28 — team 형식의 audit · review-pack 은 판정을 결과 파일에서 싣는다
+    RULING = "Ruling: R-A — 하나로 간다 — 둘이 비싸다 — 셋은 미룬다"
+
+    def build(self):
+        super().build()
+        text = (self.w / TLS.rm(TLS.ALPHA)).read_text(encoding="utf-8")
+        for job in ("A1", "A2"):   # team 형식의 묶음 칸 값
+            text = text.replace("- 묶음: %s.md\n" % job, "- 묶음: %s\n" % TL.sources_rel(job))
+        files = {TLS.rm(TLS.ALPHA): text}
+        for job in ("A1", "A2"):
+            files[self.team.job(job, TL.SOURCES_FILE)] = (
+                "---\ntype: job-sources\njob: %s\nids: [%s]\n---\n" % (job, "C1" if job == "A1" else "C2"))
+        self.put(files)
+        head = ("---\ntype: job-result\nstage: implement\nplan: \"1\"\nattempt: 1\nrole: worker\n"
+                "head: %s\nbundle_at: %s\njob_at: %s\n---\n\n" % ("a" * 40, "b" * 40, "c" * 64))
+        self.put({self.team.result("A1", "implement", 1, 1): head + "Task 1/1: 끝 — abc1234\n" + self.RULING + "\n"})
+
+    def cli(self, *args):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = L.main(["--root", str(self.w), *args])
+        return rc, buf.getvalue()
+
+    def test_team_audit_reads_rulings_from_result_files(self):
+        rc, out = self.cli("audit", "--roadmap", TLS.rm(TLS.ALPHA), "--epic", "A1")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("판정(결과 파일) 1개", out)
+        self.assertIn(self.RULING, out)
+
+    def test_unreadable_rulings_say_uncountable_not_zero(self):   # 침묵과 0 은 다른 사실이다 — 읽지 못한 판정은 「셀 수 없음」
+        report = L._status(self.w, TLS.rm(TLS.ALPHA))   # 진짜 상태 보고에서 A1 의 판정만 읽지 못한 모양(None)으로 둔다
+        a1 = next(b for b in report["blocks"] if b["id"] == "A1")
+        self.assertEqual(len(a1["rulings_archived"]), 1)   # 양성 대조 — 바꾸기 전에는 읽혔다
+        a1.update(rulings_archived=None, stage="구현 중")
+        with mock.patch.object(L, "_status", return_value=report):
+            rc, out = self.cli("audit", "--roadmap", TLS.rm(TLS.ALPHA), "--epic", "A1")
+            self.assertEqual(rc, 0, out)
+            self.assertIn("판정(결과 파일) — 셀 수 없음", out)
+            self.assertNotIn("판정(결과 파일) 0개", out)
+            self.epic_branch("feature/a2", {"src/a2.py": "x\n"})
+            out_dir = self.t / "pack"
+            rc, out = self.cli("review-pack", "--roadmap", TLS.rm(TLS.ALPHA), "--epic", "A2", "--branch", "feature/a2",
+                               "--out", str(out_dir))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("#### 판정(결과 파일)\n\n셀 수 없음", (out_dir / "intents.md").read_text(encoding="utf-8"))
+
+    def test_team_review_pack_intents_carry_rulings(self):
+        self.epic_branch("feature/a2", {"src/a2.py": "x\n"})
+        out_dir = self.t / "pack"
+        report = L._status(self.w, TLS.rm(TLS.ALPHA))   # 진짜 상태 보고 — 단계만 「구현 중」 으로 둔다(승인 줄 · 브랜치까지 세우지 않는다)
+        self.assertEqual(report["layout"], TL.LAYOUT_TEAM)
+        next(b for b in report["blocks"] if b["id"] == "A1")["stage"] = "구현 중"
+        with mock.patch.object(L, "_status", return_value=report):
+            rc, out = self.cli("review-pack", "--roadmap", TLS.rm(TLS.ALPHA), "--epic", "A2", "--branch", "feature/a2",
+                               "--out", str(out_dir))
+        self.assertEqual(rc, 0, out)
+        intents = (out_dir / "intents.md").read_text(encoding="utf-8")
+        self.assertIn("### A1", intents)   # 양성 대조 — A1 절이 실렸다
+        self.assertIn("#### 판정(결과 파일)\n\n- " + self.RULING, intents)
 
 
 class AgentLock(Repo):

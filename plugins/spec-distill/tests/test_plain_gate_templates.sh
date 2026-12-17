@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/*/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/references/proceed-gate.md shared/docreview/references/reviewing-document.md plugins/spec-distill/references/conducting.md plugins/spec-distill/references/conducting-step-1.md plugins/spec-distill/references/conducting-step-2.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-step-4.md plugins/spec-distill/references/conducting-step-5.md plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-resume.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md
+# guards: plugins/spec-distill/skills/*/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/references/proceed-gate.md shared/docreview/references/reviewing-document.md plugins/spec-distill/references/conducting.md plugins/spec-distill/references/conducting-step-1.md plugins/spec-distill/references/conducting-step-2.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-step-4.md plugins/spec-distill/references/conducting-step-5.md plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-resume.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md plugins/spec-distill/skills/epic-conductor/references/merge-prep.md
 #
 # 쉬운 말 출력 설계 §4 · AC7 — 모든 게이트 질문은 결정 하나와 상태 한 줄만 담고, 경고 목록은 앞 글에 쓴다.
 # 「채널을 읽은 뒤에만 없음을 쓴다」 계약은 그대로 남는다.
@@ -10,7 +10,8 @@ if [ "${1:-}" = "--emit-scanned" ]; then
     plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/references/proceed-gate.md \
     shared/docreview/references/reviewing-document.md plugins/spec-distill/references/conducting.md \
     plugins/spec-distill/references/conducting-step-1.md plugins/spec-distill/references/conducting-step-2.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-step-4.md plugins/spec-distill/references/conducting-step-5.md \
-    plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-resume.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md
+    plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-resume.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md \
+    plugins/spec-distill/skills/epic-conductor/references/merge-prep.md
   exit 0
 fi
 . "$REPO_ROOT/shared/tests/assert.sh"
@@ -50,14 +51,14 @@ done
 assert_file_grep "$PG" '남은 항목도 없으면 「이상 없음」' "Q1: 정본이 「이상 없음」을 남은 항목도 없을 때로 한정한다"
 assert_file_grep "$PG" '「경고 없음」' "Q1: 정본이 「경고 없음」을 말한다"
 
-# ⑥ 다음 세션 줄이 규칙 유지 문장을 싣는다 — 표지 블록의 한 줄에서 재고, 그 구절은 파일에 한 곳뿐이다.
-nsl() { awk -v m='**다음 세션 줄 — ①/② 공통**' '$0==m{f=1;next} f&&NF{print;exit}' "$1"; }
+# ⑥ 다음 단계 줄이 규칙 유지 문장을 싣는다 — 표지 블록의 한 줄에서 재고, 그 구절은 파일에 한 곳뿐이다.
+nsl() { awk -v m='**다음 단계 줄**' '$0==m{f=1;next} f&&NF{print;exit}' "$1"; }
 # brainstorming 으로 넘기는 줄(finishing.md)은 지시 파일을 가리키고, 낱말 규칙 문장은 그 파일의 두 절에 한 줄씩 산다(F4 AC1 · AC2).
 BHF="$(dirname "$PG")/brief-handoff.md"
 phrase='사람에게 쓰는 글의 낱말 규칙'
 l="$(nsl "$FIN")"
-[ -n "$l" ] && ok "AC7(양성): finishing.md 의 다음 세션 줄을 읽었다" || no "AC7(양성): finishing.md 에 다음 세션 줄 표지 블록이 없다 — 아래 단언이 공허하다"
-assert_contains "$l" 'brief-handoff.md 의 ## brainstorming 지시 절' "F4 AC1: finishing.md 의 다음 세션 줄이 지시 파일의 절을 가리킨다"
+[ -n "$l" ] && ok "AC7(양성): finishing.md 의 다음 단계 줄을 읽었다" || no "AC7(양성): finishing.md 에 다음 단계 줄 표지 블록이 없다 — 아래 단언이 공허하다"
+assert_contains "$l" 'brief-handoff.md 의 ## brainstorming 지시 절' "F4 AC1: finishing.md 의 다음 단계 줄이 지시 파일의 절을 가리킨다"
 assert_eq "$(grep -c "${phrase}(번호·해시는" "$FIN" || true)" "0" "F4 AC1: finishing.md 는 낱말 규칙 문장을 글자로 싣지 않는다(양성 짝: 아래 지시 파일 단언)"
 assert_eq "$(grep -c "^- ${phrase}(번호·해시는" "$BHF" || true)" "2" "F4 AC2: 지시 파일에서 그 구절이 든 줄은 정확히 2개다(두 절에 하나씩)"
 for sec in 'brainstorming 지시' '공통 지시'; do
@@ -66,9 +67,9 @@ for sec in 'brainstorming 지시' '공통 지시'; do
 done
 f="$RS"; rphrase='사람에게 쓰는 글 규칙'
 l="$(nsl "$f")"; who="${f#"$REPO_ROOT"/}"
-[ -n "$l" ] && ok "AC7(양성): ${who} 의 다음 세션 줄을 읽었다" || no "AC7(양성): ${who} 에 다음 세션 줄 표지 블록이 없다 — 아래 단언이 공허하다"
-assert_eq "$(printf '%s' "$l" | grep -oF "$rphrase" | wc -l | tr -d ' ')" "1" "AC7: ${who} 의 다음 세션 줄이 규칙 유지 문장을 싣는다"
-assert_eq "$(grep -E '^> `' "$f" | grep -c "${rphrase}(번호·해시는" || true)" "1" "AC7: ${who} 에서 그 구절은 인용 줄(다음 세션 줄) 한 곳뿐이다"
+[ -n "$l" ] && ok "AC7(양성): ${who} 의 다음 단계 줄을 읽었다" || no "AC7(양성): ${who} 에 다음 단계 줄 표지 블록이 없다 — 아래 단언이 공허하다"
+assert_eq "$(printf '%s' "$l" | grep -oF "$rphrase" | wc -l | tr -d ' ')" "1" "AC7: ${who} 의 다음 단계 줄이 규칙 유지 문장을 싣는다"
+assert_eq "$(grep -E '^> `' "$f" | grep -c "${rphrase}(번호·해시는" || true)" "1" "AC7: ${who} 에서 그 구절은 인용 줄(다음 단계 줄) 한 곳뿐이다"
 assert_eq "$(grep -c "${rphrase}(번호·해시는" "$f" || true)" "1" "AC7: ${who} 에서 그 구절이 든 줄은 정확히 1개다"
 OTHER="$(awk -v m='**다른 다음 단계의 줄 — 둘째 질문에서 제안을 골랐을 때.**' 'index($0,m)==1{print}' "$FIN")"
 [ -n "$OTHER" ] && ok "AC7(양성): finishing.md 의 「다른 다음 단계의 줄」 문단을 읽었다" || no "AC7(양성): 「다른 다음 단계의 줄」 문단 부재"
@@ -82,7 +83,7 @@ l = os.environ["LINE"]
 m = re.match(r"((?:@<[^<>]+> )+)", l)
 names = set(re.findall(r"@<([^<>]+)>", m.group(1))) if m else set()
 rest = re.findall(r"<([^<>]+)>", l[m.end():]) if m else ["x"]
-print("ok" if m and all(x in names for x in rest) else "no")')" "ok" "Review Focus 4: spec-review 다음 세션 줄의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름만 쓴다"
+print("ok" if m and all(x in names for x in rest) else "no")')" "ok" "Review Focus 4: spec-review 다음 단계 줄의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름만 쓴다"
 
 # ⑨ 게이트 질문의 경고 줄은 엔진의 상태 줄을 잇는다 — 렌더 첫 줄은 같은 사실의 원문들을 한 줄로 합쳐 사실을 세므로
 #    앞 글에 `advisory[]` 원문을 다시 늘어놓으면 질문의 경고 줄과 앞 글의 줄 수가 갈린다(계획 Q9). 줄바꿈을 접어 잰다.

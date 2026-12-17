@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from conductor_branch_fixture import ALPHA, BETA, ENV, OTHER, SCRIPTS, SID, StateRepoCopy, block, rm, roadmap_text  # noqa: E402
+sys.path.insert(0, str(SCRIPTS))  # 준비 모듈이 캐시에서 나오면 그쪽 insert 는 다시 돌지 않는다
 import conductor_branch as CB  # noqa: E402
 import conductor_ledger as L  # noqa: E402
 import conductor_state as cs  # noqa: E402

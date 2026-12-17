@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -36,6 +37,7 @@ WRITER = "spec-distill"
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+")
 TRUST = "확인한 끝"   # 상태 브랜치에서 남의 고침을 재는 기준 끝 — `확인` 은 사람이 받아들인 끝, `씀` 은 이 기계가 만든 커밋
 TRUST_WHY = ("확인", "씀")
+HOLDERS = "표지 세션"   # 지휘 표지를 잡은 세션과 잡은 때 — 세션마다 한 줄, 마지막으로 잡은 차례
 SECTIONS = (
     ("PR", ("브랜치", "번호", "상태", "확인한 때", "headRefOid", "교차 레포", "baseRefName", "mergeCommit", "쓴 세션")),
     ("에픽 PR", ("에픽", "브랜치", "번호", "적은 때", "쓴 세션")),
@@ -49,6 +51,7 @@ SECTIONS = (
     (TRUST, ("끝", "까닭", "때", "세션")),
     ("레포 설정", ("키", "값")),
     ("시작 승인", ("세션", "때", "규모")),
+    (HOLDERS, ("세션", "잡은 때")),
 )
 COLUMNS = dict(SECTIONS)
 EPIC_PR = "에픽 PR"
@@ -60,7 +63,7 @@ ASK_NO_EPIC = "로드맵 밖"
 # 시각 꼴 하나 — `\d` 를 쓰지 않는다(다른 문자 체계의 숫자가 지나간다). 꼴만 본다: 달력 검사는 parse_stamp 몫이다.
 STAMP_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} [+-][0-9]{4}")
 ASK_EPIC_RE = re.compile(r"[A-Z][0-9]+[a-z]?")
-OPTIONAL_SECTIONS = ("작업", EPIC_PR, ASKING, TRUST)
+OPTIONAL_SECTIONS = ("작업", EPIC_PR, ASKING, TRUST, HOLDERS)
 RETIRED_SECTIONS = ("레포 설정", "시작 승인")  # 읽기에서 줄 검사 없이 버리고 쓰기에서 머리를 쓰지 않는 옛 절
 RECORDED_MISSING = "PR %s 이 PR 캐시에 없다 — 지휘자를 돌려 캐시를 채운다"
 WORK_DONE = ("끝", "끝남", "머지됨")  # 「작업」 단계 칸에서 끝으로 세는 낱말 — 지휘 절차(conducting-step-1.md)가 같은 낱말을 밝힌다
@@ -204,6 +207,11 @@ def _check_row(section: str, row: dict, where: str):
             raise MachineError("%s: 때는 `YYYY-MM-DD HH:MM ±HHMM` 꼴이다: %r" % (where, row["때"]))
         if not SESSION_PATTERN.fullmatch(row["세션"]):
             raise MachineError("%s: 세션은 session id 꼴이다: %r" % (where, row["세션"]))
+    if section == HOLDERS:
+        if not SESSION_PATTERN.fullmatch(row["세션"]):
+            raise MachineError("%s: 세션은 session id 꼴이다: %r" % (where, row["세션"]))
+        if row["잡은 때"] != "-" and not STAMP_RE.fullmatch(row["잡은 때"]):
+            raise MachineError("%s: 잡은 때는 `YYYY-MM-DD HH:MM ±HHMM` 꼴이거나 `-` 다: %r" % (where, row["잡은 때"]))
     if section == "실행 원장" and not re.fullmatch(r"[0-9]+", row["읽은 줄"]):
         raise MachineError("%s: 읽은 줄은 숫자다: %r" % (where, row["읽은 줄"]))
 
@@ -373,6 +381,22 @@ def acquire(d: Path, session: str) -> str:
     finally:
         os.close(fd)
     return "acquired"
+
+
+def note_holder(data: dict, session: str, when: str) -> None:
+    """표지 세션 이력에 그 세션의 줄을 끝으로 옮긴다 — 세션마다 한 줄, 잡은 때는 새로."""
+    rows = [r for r in data.get(HOLDERS, []) if r["세션"] != session]
+    rows.append({"세션": session, "잡은 때": when})
+    data[HOLDERS] = rows
+
+
+def marker_stamp(d: Path) -> str:
+    """표지 파일의 바뀐 때 `YYYY-MM-DD HH:MM ±HHMM` — 읽지 못하면 `-`."""
+    try:
+        mtime = os.stat(str(Path(d) / MARKER)).st_mtime
+        return datetime.datetime.fromtimestamp(mtime).astimezone().strftime("%Y-%m-%d %H:%M %z")
+    except (OSError, ValueError, OverflowError):
+        return "-"
 
 
 def release(d: Path, session: str) -> bool:

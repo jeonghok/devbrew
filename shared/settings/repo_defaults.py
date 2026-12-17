@@ -72,6 +72,15 @@ def gate_on(values: dict) -> bool:
     return values.get("human_gate") != HUMAN_GATE_OFF
 
 
+def human_gate_on(cwd: str) -> bool:
+    """레포 설정(cwd 의 레포)의 human_gate. 설정을 읽지 못하거나 오류가 있으면 켜진 것으로 본다."""
+    try:
+        resolved = resolve(cwd)
+    except SettingsError:
+        return True
+    return bool(resolved["errors"]) or gate_on(resolved["values"])
+
+
 def state_branch_on(values: dict) -> bool:
     """깨진 값(None)은 꺼진 것이다 — 원격에 쓰는 일은 닫는 쪽이 「쓰지 않는다」 다."""
     return values.get("state_branch") == STATE_BRANCH_ON

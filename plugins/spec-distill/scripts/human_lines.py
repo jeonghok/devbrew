@@ -5,13 +5,14 @@
 
 읽기만 한다 — 파일을 쓰지 않는다. 세션 기록은 대조 판정(`match`)만 `session_record` 로 읽고, 꼴 판정(`shape`)은 읽지 않는다.
 git 은 부르는 쪽이 넘긴 객체(`roadmap_status.Git`)로만 읽는다. 관문 표는 이 파일의 상수다 — 설정 · 걸음표 · 환경에서 읽지 않는다.
+표지 세션 이력도 부르는 쪽이 `Sessions` 로 넘긴다(`holder_history.sessions`) — 기계 상태를 여기서 읽지 않는다.
 """
 from __future__ import annotations
 
 import re
 import sys
 from pathlib import Path
-from typing import NamedTuple, Optional
+from typing import Callable, NamedTuple, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import roadmap_model  # noqa: E402
@@ -50,10 +51,33 @@ _LINE_RE = re.compile(
     r" · (?P<file>[^ ·@]+)@(?P<rev>[0-9a-f]{8})"
     r" · 근거 (?P<session>[A-Za-z0-9_-]{8,}):(?P<entry>[0-9a-f-]{36})#(?P<index>%s)"
     % ("|".join(re.escape(k) for k in KINDS), _NUM))
-_SKIP_GATES = (re.compile(r"spec 승인"), re.compile(r"계획 검토 plan %s" % _NUM))
-_RETRY_GATES = (re.compile(r"다시 시도 plan %s 시도 %s" % (_NUM, _NUM)), re.compile(r"다시 시도 구현 시도 %s" % _NUM))
-_GATE_PLAN_RE = re.compile(r".* plan ([1-9][0-9]*)(?: .*)?")
-_GATE_NAME_RE = re.compile(r"spec 승인|계획 검토 plan %s|다시 시도 plan %s 시도 %s|다시 시도 구현 시도 %s" % (_NUM, _NUM, _NUM, _NUM))
+# 관문 이름 표 — (종류, 정규식 조각). `{plan}` · `{attempt}` 자리는 이름이 담은 수다. 찾기 · 이름 전체 맞추기 · 수 읽기가 모두 이 표에서 선다.
+GATE_RETRY = "다시 시도"
+_GATE_TABLE = ((KIND_SPEC, re.escape(KIND_SPEC)),
+               (KIND_PLAN, re.escape(KIND_PLAN) + " plan {plan}"),
+               (GATE_RETRY, re.escape(GATE_RETRY) + " plan {plan} 시도 {attempt}"),
+               (GATE_RETRY, re.escape(GATE_RETRY) + " 구현 시도 {attempt}"))
+_GATE_FULL = tuple((kind, re.compile(frag.format(plan="(?P<plan>%s)" % _NUM, attempt="(?P<attempt>%s)" % _NUM)))
+                   for kind, frag in _GATE_TABLE)
+_GATE_NAME_RE = re.compile("|".join(frag.format(plan=_NUM, attempt=_NUM) for _, frag in _GATE_TABLE))
+
+
+class Gate(NamedTuple):
+    kind: str                 # KIND_SPEC · KIND_PLAN · GATE_RETRY
+    plan: Optional[int]
+    attempt: Optional[int]
+
+
+def parse_gate(name) -> Optional[Gate]:
+    """이름 전체가 관문 이름 넷 가운데 하나일 때만 Gate, 아니면 None."""
+    if not isinstance(name, str):
+        return None
+    for kind, rx in _GATE_FULL:
+        m = rx.fullmatch(name)
+        if m:
+            g = m.groupdict()
+            return Gate(kind, int(g["plan"]) if g.get("plan") else None, int(g["attempt"]) if g.get("attempt") else None)
+    return None
 
 
 class Line(NamedTuple):
@@ -77,8 +101,8 @@ class Line(NamedTuple):
         n = team_layout.plan_number(self.file)
         if n is not None:
             return n
-        m = _GATE_PLAN_RE.fullmatch(self.gate) if self.gate else None
-        return int(m.group(1)) if m else None
+        g = parse_gate(self.gate)
+        return g.plan if g else None
 
 
 class Verdict(NamedTuple):
@@ -88,6 +112,60 @@ class Verdict(NamedTuple):
     raw: str
 
 
+class HistoryUnreadable(Exception):
+    """표지 세션 이력을 읽지 못했다 — str(exc) 가 한 줄 사유다."""
+
+
+class Holder(NamedTuple):
+    session: str
+    taken: Optional[float]   # 표지를 마지막으로 잡은 때(epoch 초) — 모르면 None. 목록의 차례가 이력의 차례다
+
+
+MISSING_NOTE = "이 세션의 기록이 없어 보지 못했다 — 세션 %d개 · 닿는 승인 줄 %d개 — 그 줄을 다시 승인받으면 그친다(%s / %s)"
+UNLISTED_NOTE = "이 줄을 적은 세션이 표지 세션 이력에 없다 — 보지 못한 세션이 있을 수 있다(%s)"
+HELD_SLACK = 60   # 이력의 잡은 때는 분 단위다 — 넘긴 때에 60초를 더해 막는 쪽으로 둔다
+
+
+class Sessions:
+    """한 출력의 표지 세션 이력과 알림. `load` 는 Holder 목록을 내거나 HistoryUnreadable 을 낸다 — 처음 부를 때 한 번만 부른다."""
+
+    def __init__(self, load: Callable[[], list]):
+        self._load, self._got = load, None
+        self._missing, self._touched, self._unlisted = [], [], []
+
+    def holders(self) -> list:
+        if self._got is None:
+            try:
+                self._got = (list(self._load()), None)
+            except HistoryUnreadable as exc:
+                self._got = (None, str(exc))
+        if self._got[1] is not None:
+            raise HistoryUnreadable(self._got[1])
+        return list(self._got[0])
+
+    @staticmethod
+    def _add(seq: list, item: str) -> None:
+        if item not in seq:
+            seq.append(item)
+
+    def missing(self, session: str, line: str) -> None:
+        self._add(self._missing, session)
+        self._add(self._touched, line)
+
+    def unlisted(self, line: str) -> None:
+        self._add(self._unlisted, line)
+
+    def notes(self) -> list:
+        """그 출력의 알림 글들(`알림:` 머리 없이) — 「기록 없음」 한 줄 · 「이력에 없다」 한 줄, 해당이 없으면 없음."""
+        out = []
+        if self._missing:
+            out.append(MISSING_NOTE % (len(self._missing), len(self._touched), " · ".join(s[:8] for s in self._missing),
+                                       ", ".join(self._touched)))
+        if self._unlisted:
+            out.append(UNLISTED_NOTE % ", ".join(self._unlisted))
+        return out
+
+
 class Scope(NamedTuple):
     git: object
     team: object
@@ -95,6 +173,7 @@ class Scope(NamedTuple):
     tip: str
     lines: tuple = ()
     gate_on: bool = True
+    sessions: Optional[Sessions] = None   # None 이면 줄의 세션 기록만 본다
 
 
 def is_human(raw: str) -> Optional[str]:
@@ -119,8 +198,10 @@ def _gate_ok(kind: str, label: str, gate: Optional[str]) -> bool:
         return gate is None
     if gate is None:
         return False
-    pool = _SKIP_GATES if label == SKIP_LABEL else _RETRY_GATES
-    return any(p.fullmatch(gate) for p in pool)
+    g = parse_gate(gate)
+    if g is None:
+        return False
+    return g.kind != GATE_RETRY if label == SKIP_LABEL else g.kind == GATE_RETRY
 
 
 def parse(raw: str) -> Optional[Line]:
@@ -356,15 +437,28 @@ def _touched(scope: Scope, line: Line, raw: str) -> Optional[Verdict]:
     return None
 
 
+def is_skip_question(ans) -> bool:
+    """건너뛰기 · 다시 시도 질문인가 — 꼬리를 뗀 선택지에 통과 라벨(건너뛴다 · 다시 시도한다)이 있는 질문. 선택지를 읽지 못했으면 아니다."""
+    options = getattr(ans, "options", None)
+    if options is None:
+        return False
+    return any(clean_label(o) in (SKIP_LABEL, RETRY_LABEL) for o in options)
+
+
 def _same_question(ans, job: str, line: Line, plan: Optional[int]) -> bool:
-    """줄이 가리키는 답과 같은 물음의 답인가(K9). spec 승인 · 계획 검토 줄은 관문 이름으로 거르지 않고 건너뜀 라벨인 답만 뺀다."""
+    """줄이 가리키는 답과 같은 물음의 답인가(K9). spec 승인 · 계획 검토 줄은 건너뜀 · 다시 시도 라벨을 고른 답과, 그 줄의 관문이 아닌
+    관문 이름만 든 건너뛰기 · 다시 시도 질문의 답을 뺀다. 흐름 승인 줄은 든 관문 이름이 다시 시도 구현 시도 뿐인 질문만 뺀다."""
     if not starts_with_head(ans.question, job, line.rev, plan):
         return False
     if line.kind == KIND_SKIP:
         return names_gate(ans.question, line.gate)
+    names = gate_names_in(ans.question)
     if line.kind == KIND_FLOW:
-        return gate_names_in(ans.question) == []
-    return clean_label(ans.label) not in PASS_LABELS[KIND_SKIP]
+        parsed = [parse_gate(n) for n in names]
+        return not (names and all(g is not None and g.kind == GATE_RETRY and g.plan is None for g in parsed))
+    if clean_label(ans.label) in PASS_LABELS[KIND_SKIP]:
+        return False
+    return not (names and gate_name(line.kind, plan) not in names and is_skip_question(ans))
 
 
 def _later(scope: Scope, line: Line, raw: str, after: list, plan: Optional[int]) -> Optional[Verdict]:
@@ -378,6 +472,55 @@ def _later(scope: Scope, line: Line, raw: str, after: list, plan: Optional[int])
         if picked != line.label:
             return Verdict(MISMATCH, "%s(「%s」) — 다시 묻고 가장 뒤 답으로 적는다" % (LATER_ANSWER, picked), line, raw)
     return None
+
+
+def _ended(holders: list, session: str, when: Optional[int]) -> bool:
+    """그 줄에 대해 끝난 세션인가 — 그 세션의 잡은 때가 있고, 이력에서 바로 다음 줄의 잡은 때 + 60초가 줄의 답 시각 이하다.
+    같은 세션이 여러 줄이면 마지막 줄로 본다(다시 잡았으면 끝나지 않았다)."""
+    at = max((i for i, h in enumerate(holders) if h.session == session), default=None)
+    if at is None or when is None or at + 1 >= len(holders):
+        return False
+    mine, after = holders[at].taken, holders[at + 1].taken
+    return mine is not None and after is not None and after + HELD_SLACK <= when
+
+
+def _by_time(ans) -> tuple:
+    when = session_record.epoch(ans.when)
+    return (when is None, when or 0)
+
+
+def _other_sessions(scope: Scope, line: Line, raw: str, found: list, at: int, plan: Optional[int]) -> Optional[Verdict]:
+    """표지 세션 이력의 다른 세션 기록에서 줄의 답보다 시각이 뒤인 같은 물음의 답을 함께 센다(설계 §2.2)."""
+    box = scope.sessions
+    try:
+        holders = box.holders()
+    except HistoryUnreadable as exc:
+        return Verdict(UNCHECKED, "표지 세션 이력을 읽지 못했다 — %s" % exc, line, raw)
+    shown = "%s %s@%s" % (line.kind, scope.job, line.rev)
+    if all(h.session != line.session for h in holders):
+        box.unlisted(shown)
+    when = session_record.epoch(found[at].when)
+    keys, done, more = {a.key for a in found}, {line.session}, []
+    for h in holders:
+        if h.session in done:
+            continue
+        done.add(h.session)
+        try:
+            got = session_record.answers(session_record.locate(h.session))
+        except session_record.Missing:
+            if not _ended(holders, h.session, when):
+                box.missing(h.session, shown)
+            continue
+        except session_record.Unreadable as exc:
+            return Verdict(UNCHECKED, "표지 세션 %s 의 기록을 읽지 못했다 — %s" % (h.session[:8], exc), line, raw)
+        for ans in got:
+            if ans.key in keys:   # 이어받은 세션이 복사한 항목 — 한 번만 센다
+                continue
+            keys.add(ans.key)
+            t = session_record.epoch(ans.when)
+            if t is None or when is None or t >= when:   # 같은 초는 뒤로 센다 · 시각을 읽지 못한 답은 남긴다
+                more.append(ans)
+    return _later(scope, line, raw, sorted(found[at + 1:] + more, key=_by_time), plan)
 
 
 def match(scope: Scope, raw: str) -> Verdict:
@@ -414,6 +557,8 @@ def match(scope: Scope, raw: str) -> Verdict:
     if len(named) > 1:   # 질문 하나가 관문 하나만 가리킨다 — 한 번의 답으로 묻지 않은 관문의 줄을 지어내지 못하게
         return Verdict(MISMATCH, "그 질문에 관문 이름이 둘 이상 있다(%s) — 관문마다 따로 묻는다" % " · ".join(named), line, raw)
     later = _later(scope, line, raw, found[at + 1:], plan)
+    if later is None and scope.sessions is not None:
+        later = _other_sessions(scope, line, raw, found, at, plan)
     if later is not None:
         return later
     for other in scope.lines:

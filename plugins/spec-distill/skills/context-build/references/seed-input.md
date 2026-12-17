@@ -1,6 +1,6 @@
 ## seed 를 입력으로 받았을 때
 
-「풀린 입력」이 `type: intent-seed`(옛 기록은 `interview-seed`) frontmatter 를 가진 문서면, 그것은 **다음 세션의 첫 턴에 넘기는, 모델이 줄인 글**이다. 사용자의 말은 seed 옆 기록 파일(audit)의 원자료다. 옛 seed 로 시작한 일에서는 앞 판의 의도 맞추기가 사용자에게 `/spec-distill:context-build @<seed 경로>` 를 치게 하고,
+「풀린 입력」이 `type: intent-seed`(옛 기록은 `interview-seed`) frontmatter 를 가진 문서면, 그것은 **다음 단계에 넘기는, 모델이 줄인 글**이다. 사용자의 말은 seed 옆 기록 파일(audit)의 원자료다. 옛 seed 로 시작한 일에서는 앞 판의 의도 맞추기가 사용자에게 `/spec-distill:context-build @<seed 경로>` 를 치게 하고,
 이 skill 의 `## 진입 단계` 2 가 그 파일을 전문(frontmatter 포함)으로 풀어 「풀린 입력」으로 삼는다(지금 의도 맞추기는
 seed 가 아니라 기록 파일을 넘긴다 — 그 읽는 법은 `record-input.md`). 그 frontmatter 줄이 seed 를 알아보는 유일한 표지다 —
 본문만 오면 seed 로 인식되지 않아 아래 규약이 발동하지 않는다.
