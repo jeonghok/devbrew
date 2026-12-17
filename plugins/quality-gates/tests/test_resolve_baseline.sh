@@ -214,7 +214,9 @@ case_no_hardcoded_main() {
        "$REVIEW_SCOPE" "$CANDIDATES" "$CANDIDATES_PY" && bad=1
   if [[ $bad -eq 0 ]]; then ok "두 소비자에 main 하드코딩 baseline 0회"
   else no "main 하드코딩 잔존"; fi
-  if grep -q 'resolve-baseline.sh' "$REVIEW_SCOPE" && grep -q 'resolve-baseline.sh' "$CANDIDATES_PY"; then
+  # 부르는 자리만 본다 — 설명 글 · 오류 문구의 이름으로는 통과하지 않는다.
+  if grep -qE '^[^#]*\$\("\$_rb_dir/resolve-baseline\.sh"' "$REVIEW_SCOPE" \
+     && grep -qE '^[^#]*subprocess\.run\(\[os\.path\.join\(script_dir, "resolve-baseline\.sh"\)' "$CANDIDATES_PY"; then
     ok "두 소비자가 resolve-baseline.sh를 실제 호출"
   else no "resolve-baseline.sh 호출 부재"; fi
 }

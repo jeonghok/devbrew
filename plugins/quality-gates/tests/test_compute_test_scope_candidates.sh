@@ -253,7 +253,7 @@ case_deleted_test_not_candidate_worktree() {
   want "$out" "web/bar.test.ts" "deleted_worktree: 남은 바뀐 테스트는 후보다(짝)"
   rmrepo
 }
-# 토픽 모드 — 끝 트리에 없는 셸 · .py 테스트는 후보가 아니다. 남은 바뀐 테스트는 후보다.
+# 테스트 자리를 하위 모듈로 바꾸면 두 모드 모두 후보가 아니다 — 토픽 모드도 끝 트리의 파일(blob)만 센다.
 case_gitlink_in_place_of_test_not_candidate() {
   mkrepo
   ( cd "$R" && sha=$(git rev-parse HEAD) && git rm -q --cached tests/test_foo.py && rm tests/test_foo.py \
@@ -270,6 +270,7 @@ case_gitlink_in_place_of_test_not_candidate() {
   rmrepo
 }
 
+# 토픽 모드 — 끝 트리에 없는 셸 · .py 테스트는 후보가 아니다. 남은 바뀐 테스트는 후보다.
 case_deleted_test_not_candidate_topic() {
   mkrepo; ( cd "$R" && git rm -q tests/test_foo.py lib/tests/test_lock.sh && echo y > web/bar.test.ts \
             && git add -A && git commit -qm del )
@@ -677,7 +678,7 @@ case_looped_guards_lock_is_exit_4() {
 }
 # 계산 부분이 0 · 4 밖의 종료 코드로 끝나면(읽지 못하는 .py 는 python3 이 2 를 낸다) 약속한 4 로 바꾼다.
 case_unreadable_python_part_is_exit_4() {
-  if [ "$(id -u)" = 0 ]; then ok "unreadable_py: root 는 권한을 넘어 읽어 건너뜀"; return; fi
+  if [ "$(id -u)" = 0 ]; then note "  (건너뜀: root 는 권한을 넘어 읽는다)"; return 0; fi
   mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
   local W out rc err; W=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   cp -L "$SUT" "$SCRIPTS/compute-test-scope-candidates.py" "$SCRIPTS/resolve-baseline.sh" "$W/"
@@ -691,9 +692,6 @@ case_unreadable_python_part_is_exit_4() {
   assert_contains "$err" "종료 코드" "unreadable_py: 계산 부분의 종료 코드를 싣는다"
   rmrepo
 }
-# 선언의 글롭은 레포의 파일 이름으로 펼치지 않는다 — 펼치면 src/** 가 남은 src/bar.py 가 되어, 지운 src/foo.py 에
-# 걸리지 않는다.
-bar_layout() { echo x > src/bar.py; }
 # 전각 공백(U+3000)이 든 `# guards:` 선언도 읽는다 — UTF-8 언어 설정의 sed `[[:space:]]`(옛 판 · 커버리지 검사)는
 # 전각 공백을 공백으로 친다. 선언을 ASCII 공백으로만 읽으면 그 락이 조용히 빠졌다.
 wide_lock_layout() { { printf '#!/bin/bash\n'; printf '#\343\200\200guards:\343\200\200src/**\343\200\200\n'; printf 'exit 0\n'; } > lib/tests/test_wide.sh; }
@@ -712,6 +710,9 @@ case_guards_fullwidth_space_declaration() {
   rmrepo
 }
 
+# 선언의 글롭은 레포의 파일 이름으로 펼치지 않는다 — 펼치면 src/** 가 남은 src/bar.py 가 되어, 지운 src/foo.py 에
+# 걸리지 않는다.
+bar_layout() { echo x > src/bar.py; }
 case_guards_glob_is_not_expanded_on_disk() {
   mkrepo bar_layout; ( cd "$R" && rm src/foo.py )
   local out rc; out=$(cands); rc=$?
@@ -722,18 +723,40 @@ case_guards_glob_is_not_expanded_on_disk() {
   lack "$out" "lib/tests/test_lock.sh" "decl_noglob: src 밖 변경에는 걸리지 않는다(짝)"
   rmrepo
 }
-# 글롭 나누기는 임시 파일에 기대지 않는다 — bash 3.2 의 here-string(<<<)은 임시 파일로 돌아, 쓸 수 있는 임시 폴더가
-# 없으면 `read -a` 가 실패한 채 반복이 이어져 락이 조용히 빠졌다. 그 증상(`read -a` 실패)을 대체 bash 로 흉내 낸다.
+# 기준은 기본 브랜치(origin/HEAD)다 — 기본 브랜치가 trunk 이고 main 은 옛 커밋에 남은 레포. main 을 기준으로 삼으면
+# 그 뒤 trunk 에 더한 tests/test_old.py 가 바뀐 테스트로 나온다.
+case_default_branch_is_not_main() {
+  mkrepo
+  ( cd "$R" && git checkout -q main && git branch -m trunk && git branch main && echo x > tests/test_old.py \
+      && git add -A && git commit -qm old && git update-ref refs/remotes/origin/trunk trunk \
+      && git update-ref -d refs/remotes/origin/main && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk \
+      && git checkout -q -B feature trunk && echo 'x=2' > src/foo.py ) || { no "trunk: 레포를 만들지 못했다"; rmrepo; return 0; }
+  local out tree
+  out=$(cands)
+  want "$out" "tests/test_foo.py" "trunk: 기본 브랜치 기준으로 바뀐 소스의 테스트가 후보다(작업 트리)"
+  lack "$out" "tests/test_old.py" "trunk: main 을 기준으로 삼지 않는다(작업 트리)"
+  ( cd "$R" && git commit -qam c2 )
+  out=$(cands)
+  want "$out" "tests/test_foo.py" "trunk: 커밋한 뒤에도 후보다(짝)"
+  lack "$out" "tests/test_old.py" "trunk: 커밋한 뒤에도 main 을 기준으로 삼지 않는다"
+  tree=$(git -C "$R" rev-parse 'HEAD^{tree}'); out=$(cands --topic trunk "$tree")
+  want "$out" "tests/test_foo.py" "trunk: 토픽 모드도 넘긴 경계를 쓴다(짝)"
+  lack "$out" "tests/test_old.py" "trunk: 토픽 모드도 main 을 기준으로 삼지 않는다"
+  rmrepo
+}
+
+# 글롭 맞추기는 임시 파일에 기대지 않는다 — bash 3.2 의 here-string · here-doc(<<)은 임시 파일로 돌아, 쓸 수 있는
+# 임시 폴더가 없으면 선언 나누기가 실패한 채 반복이 이어져 락이 조용히 빠졌다. 대체 bash 가 넘겨받은 프로그램 글에
+# << 가 있으면 실패한다 — 어떤 명령이 그 입력을 읽든 잡는다.
 case_guards_split_needs_no_temp_file() {
   mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
   local S out rc; S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
-  # -c 로 불릴 때만 배열 읽기(-a · -ra 처럼 붙여 쓴 꼴도)를 막고, 스크립트로 불리면(resolve-baseline.sh 의 env bash) 그대로 넘긴다.
+  # 스크립트로 불리면(resolve-baseline.sh 의 env bash) 그대로 넘긴다.
   cat > "$S/bash" <<'SHIM'
 #!/bin/bash
 [ "${1:-}" = -c ] || exec /bin/bash "$@"
-prog=$2; shift 2
-exec /bin/bash -c 'read() { local x; for x in "$@"; do case "$x" in -*a*) return 1 ;; esac; done; builtin read "$@"; }
-'"$prog" "$@"
+case "$2" in *'<<'*) echo "here-string · here-doc 은 임시 파일을 쓴다" >&2; exit 97 ;; esac
+exec /bin/bash "$@"
 SHIM
   chmod +x "$S/bash"
   # 감싸개는 /bin/bash 로 직접 돌린다 — 대체 bash 는 계산 부분이 PATH 로 찾는 bash 만 바꾼다.
@@ -772,7 +795,7 @@ case_missing_python_part_is_exit_4() {
   rm -rf "$W"; rmrepo
 }
 
-for c in case_guards_fullwidth_space_declaration case_gitlink_in_place_of_test_not_candidate case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
+for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration case_gitlink_in_place_of_test_not_candidate case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
          case_topic_mode_reads_the_tree case_total_contains_every_candidate case_emit_guards_only_lists_guards \
          case_subdirectory_run_matches_root_run \
