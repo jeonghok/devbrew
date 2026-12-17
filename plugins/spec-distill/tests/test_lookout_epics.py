@@ -147,6 +147,13 @@ class Epics(StateRepoCopy):
                                      "branch": "feature/b1"}])
         self.assertEqual(e["merged"], 1)
 
+    def test_cache_rows_filter_fork_and_other_base(self):   # AC25 — PR 캐시 갈래
+        """GitHub 을 묻지 않을 때도 귀속은 같은 레포 · 기본 브랜치로 연 PR 뿐이다. 같은 규칙이 `control_plane.pr_fact` 에도 따로
+        적혀 있다 — 한쪽을 바꾸면 다른 쪽도 본다."""
+        rows = [cache_row("#3", "머지됨"), cache_row("#4", "머지됨", cross="예"), cache_row("#5", "머지됨", base="dev")]
+        e = self.epic(machine={"PR": rows, cs.EPIC_PR: []})
+        self.assertEqual(([p["number"] for p in e["prs"]], e["merged"]), ([3], 1))
+
     def test_unknown_default_branch_attributes_nothing(self):
         atlas = self.atlas()
         atlas["default_branch"] = None
@@ -267,6 +274,43 @@ class Epics(StateRepoCopy):
         item, problems = self.entry(atlas=atlas, gh=gh)
         self.assertEqual([p["number"] for p in item["epics"][0]["prs"]], [3])
         self.assertFalse([p for p in problems if "기계 상태" in p[2]])
+
+    # ── 마지막 리뷰의 고침 ──
+
+    def lose(self, commit: str, path: str):
+        """그 커밋에 있는 파일의 본문 객체만 지운다 — 목록에는 있는데 읽지 못하는 파일이 된다."""
+        blob = self.g("rev-parse", "%s:%s" % (commit, path))
+        (self.w / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+
+    def epic_problems(self, atlas, rel=rm(BETA)):
+        item, problems = self.entry(rel, atlas=atlas)
+        return item["epics"][0], [p for p in problems if p[0] == "epic"]
+
+    def test_unreadable_bundle_says_so(self):
+        atlas = self.atlas()
+        self.assertEqual(self.epic_problems(atlas)[1], [])   # 짝 — 읽히면 사유가 없다
+        self.lose("trunk", BUNDLE)
+        e, problems = self.epic_problems(atlas)
+        self.assertEqual((e["receives"], e["gives"]), ([], []))
+        self.assertEqual(problems, [("epic", "%s B1" % rm(BETA), "묶음을 읽지 못했다: %s" % BUNDLE)])
+
+    def test_unreadable_spec_says_so(self):
+        atlas = self.atlas()
+        self.lose("feature/b1", SPEC)
+        e, problems = self.epic_problems(atlas)
+        self.assertEqual((e["spec"]["path"], e["spec"]["approved_at"]), (SPEC, None))
+        self.assertEqual(problems, [("epic", "%s B1" % rm(BETA), "스펙을 읽지 못했다: %s" % SPEC)])
+
+    def test_missing_bundle_is_not_a_problem(self):   # 로드맵이 적은 묶음 파일이 원래 없다 · 묶음에 인터페이스 절이 없다
+        atlas = self.atlas()
+        e, problems = self.epic_problems(atlas, rm(ALPHA))
+        self.assertEqual(e["bundle"], ROADMAPS + ALPHA + "/A1.md")
+        self.assertNotEqual(self.rc("cat-file", "-e", "trunk:" + e["bundle"]), 0)   # 전제 — 그 파일이 없다
+        self.assertEqual((e["receives"], e["gives"], problems), ([], [], []))
+        self.commit_at(T_PLAN, {BUNDLE: "# B1\n"})
+        atlas["default_commit"] = self.g("rev-parse", "HEAD")
+        e, problems = self.epic_problems(atlas)
+        self.assertEqual((e["receives"], e["gives"], problems), ([], [], []))
 
 
 if __name__ == "__main__":

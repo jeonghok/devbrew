@@ -110,10 +110,9 @@ def worktrees(folder: str, deadline) -> list:
 
 
 def github_url(folder: str):
-    try:
-        return "https://%s/%s/%s" % gh_repo.origin_slug(folder)
-    except gh_repo.GhStop:
-        return None
+    """origin 의 웹 주소 — SSH 별칭은 실제 호스트로 푼다. origin 을 못 읽거나 호스트를 풀지 못하면 None."""
+    slug = le.origin_slug(folder)
+    return "https://%s/%s/%s" % slug if slug else None
 
 
 # ── 레포 하나 ────────────────────────────────────────────────────────────────
@@ -167,6 +166,9 @@ def fill_repo(repo: dict, trees: list, github: bool, problems: list):
         atlas = cp.atlas(first, deadline)
     except Exception as exc:  # noqa: BLE001 — 지도를 못 받으면 로드맵만 비운다
         add("roadmap", "", "로드맵 지도를 읽지 못했다 — %s" % _why(exc))
+    else:
+        if atlas.get("top") is None:   # `.git` 안이거나 작업 폴더가 없는 레포 — 지도가 사유 없이 비어 온다
+            add("roadmap", "", "%s 에서 작업 폴더의 맨 위를 찾지 못해 로드맵을 읽지 못했다" % first)
     repo["default_branch"], repo["default_commit"] = atlas.get("default_branch"), atlas.get("default_commit")
     for why in (atlas.get("select_error"), atlas.get("no_default")):
         if why:

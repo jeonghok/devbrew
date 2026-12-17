@@ -49,9 +49,26 @@ FAKE_GIT_REFUSES = """#!/bin/sh
 echo "fatal: detected dubious ownership in repository at '$PWD'" >&2
 exit 128
 """
+# 사용자의 ~/.ssh/config 와 무관하게 `ssh -G … -- <호스트>` 에 답한다(test_gh_repo.sh 의 방식) — gh-work 만 풀린다.
+FAKE_SSH = """#!/bin/sh
+printf '%s\\n' "$*" >> "$FAKE_SSH_LOG"
+for a in "$@"; do h="$a"; done
+[ "$h" = gh-work ] || exit 255
+printf 'user git\\nhostname github.com\\nport 22\\n'
+"""
 GH_DATA = {"data": {"viewer": {"login": "me"},
                     "repository": {"issues": {"totalCount": 3},
                                    "pullRequests": {"pageInfo": {"hasNextPage": False}, "nodes": []}}}}
+
+
+def fake_ssh(root: Path) -> dict:
+    """root 아래에 가짜 ssh 를 두고, 그것을 쓰게 하는 환경 — PATH 앞에 끼울 폴더는 `bin`. gh 가 아는 호스트(hosts.yml)는
+    ssh 로 풀지 않으므로 사용자의 gh 설정도 읽지 않게 한다."""
+    (root / "bin").mkdir(exist_ok=True)
+    (root / "bin" / "ssh").write_text(FAKE_SSH, encoding="utf-8")
+    (root / "bin" / "ssh").chmod(0o755)
+    (root / "ssh.log").write_text("", encoding="utf-8")
+    return {"FAKE_SSH_LOG": str(root / "ssh.log"), "GH_CONFIG_DIR": str(root / "ghcfg")}
 
 
 class Collect(StateRepo):
@@ -294,6 +311,31 @@ class Collect(StateRepo):
         self.assertEqual(repo["roadmaps"], [])
         self.assertTrue(all(e["prs"] == [] for r in repo["roadmaps"] for e in r["epics"]))
 
+    # ── 마지막 리뷰의 고침 ──
+
+    def test_ssh_alias_origin_gives_the_real_address(self):
+        extra = fake_ssh(self.t)
+        for origin, url in (("git@gh-work:O/r.git", "https://github.com/O/r"), ("git@nowhere:O/r.git", None)):
+            with self.subTest(origin):
+                self.g("remote", "set-url", "origin", origin)
+                (self.t / "ssh.log").write_text("", encoding="utf-8")
+                got = self.status(self.w, github=False, **extra)
+                self.assertEqual(got["repos"][0]["github_url"], url)
+                self.assertEqual(len((self.t / "ssh.log").read_text(encoding="utf-8").splitlines()), 1)   # 정말 가짜 ssh 로 풀었다
+
+    def test_folder_without_a_work_tree_says_why(self):
+        bare = self.t / "bare.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(bare)], env=ENV, check=True)
+        for folder in (self.w / ".git", bare):
+            with self.subTest(str(folder)):
+                got = self.status(folder, github=False)
+                self.assertEqual((len(got["repos"]), got["skipped"], got["repos"][0]["roadmaps"]), (1, [], []))
+                self.assertEqual([(p["repo"], p["ref"]) for p in self.parts(got, "roadmap")], [(got["repos"][0]["top"], "")],
+                                 got["problems"])
+                self.assertIn(str(folder), self.parts(got, "roadmap")[0]["reason"])
+        got = self.status(self.w, github=False)           # 짝: 작업 폴더를 넘기면 그 줄이 없다
+        self.assertEqual([p for p in self.parts(got, "roadmap") if p["ref"] == ""], [])
+
     def test_usage(self):
         self.assertEqual(self.run_collector("status").returncode, 2)
         self.assertEqual(self.run_collector("status", "--no-github").returncode, 2)
@@ -350,6 +392,8 @@ class InProcess(InProcessRepo):
             got = self.lc.collect([str(self.w), str(self.w2)], github=True)
         broken, fine = got["repos"]
         self.assertEqual(broken["roadmaps"], [])
+        self.assertEqual(len([p for p in got["problems"] if (p["repo"], p["part"]) == (broken["top"], "roadmap")]), 1,
+                         got["problems"])                 # 지도가 빈 사유는 한 번만 실린다
         self.assertEqual(broken["github_state"], "ok")    # 지도만 비고 그 레포의 다음 칸(GitHub)은 계속 읽는다
         self.assertEqual(Path(broken["top"]).resolve(), self.w.resolve())   # 읽힌 칸은 남는다
         self.assertTrue([p for p in got["problems"] if p["repo"] == broken["top"] and "터짐" in p["reason"]],
@@ -462,6 +506,22 @@ class InProcess(InProcessRepo):
         self.assertEqual([r["path"] for r in got["repos"][0]["roadmaps"]], [rm(BETA)])
         hit = [p for p in got["problems"] if p["ref"] == rm(ALPHA) and "터짐" in p["reason"]]
         self.assertEqual([p["part"] for p in hit], ["roadmap"], got["problems"])
+
+    def test_ssh_alias_is_resolved_once_per_repo(self):   # 로드맵이 둘이어도 ssh 는 한 번
+        link = "\n관련 https://github.com/O/r/issues/41\n"
+        self.put({rm(name): (self.w / rm(name)).read_text(encoding="utf-8") + link for name in (ALPHA, BETA)})
+        self.g("remote", "set-url", "origin", "git@gh-work:O/r.git")
+        issue = {"number": 41, "title": "t", "state": "OPEN", "url": "https://github.com/O/r/issues/41"}
+        ok_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_branch": {}, "by_number": {},
+                 "issues": {41: issue}, "missing": [], "cut": 0}
+        env = dict(fake_ssh(self.t), PATH=str(self.t / "bin") + os.pathsep + os.environ["PATH"])
+        with mock.patch.dict(os.environ, env), mock.patch.object(self.lc.lg, "read", return_value=ok_gh) as read, \
+                contextlib.redirect_stderr(io.StringIO()):
+            repo = self.lc.collect([str(self.w)], github=True)["repos"][0]
+        self.assertEqual(read.call_args.args[3], [41])    # 별칭을 풀어 이 레포의 이슈 주소로 알아본다
+        self.assertEqual([(r["path"], r["issues"]) for r in repo["roadmaps"]], [(rm(ALPHA), [issue]), (rm(BETA), [issue])])
+        self.assertEqual(repo["github_url"], "https://github.com/O/r")
+        self.assertEqual(len((self.t / "ssh.log").read_text(encoding="utf-8").splitlines()), 1)
 
     def test_missing_and_cut_are_reported_but_github_is_ok(self):   # 인터페이스 R6 · R2
         got_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_branch": {}, "by_number": {},

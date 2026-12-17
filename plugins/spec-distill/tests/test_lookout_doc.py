@@ -7,6 +7,7 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_l
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 import unittest
 from pathlib import Path
@@ -111,6 +112,14 @@ class TestReadDoc(DocRepo):
         self.assertRejected(self.read("docs/none.md"), "worktree none.md")
 
     # ── 더한 테스트 ──────────────────────────────────────────────────────────
+
+    def test_deleted_worktree_folder_falls_back_to_the_commit(self):   # AC24 — 폴더는 없고 git 목록에만 남은 worktree
+        wt = self.add_worktree()
+        shutil.rmtree(str(wt))
+        self.assertIn("branch refs/heads/" + BRANCH, self.g("worktree", "list", "--porcelain").splitlines())   # 전제 — 목록에는 남았다
+        got = self.read(DOC)
+        self.assertIs(got["ok"], True, got)
+        self.assertEqual((got["text"], got["source"]), ("가\n", {"kind": "commit", "commit": self.tip}))
 
     def test_rejects_link_to_prefix_sibling(self):   # AC20 — 맨 위 폴더와 이름 앞부분이 같은 옆 폴더(wt → wt-evil)
         wt = self.add_worktree()

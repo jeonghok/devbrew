@@ -9,7 +9,7 @@
 규칙(차례대로):
 1. `rel` 이 비었거나, 절대경로이거나, 조각 가운데 `..` 가 있거나, NUL · 줄바꿈이 들어 있으면 거절한다.
 2. 그 브랜치를 체크아웃한 worktree 가 있으면 그 맨 위 폴더 아래 `rel` 을 읽는다 — 실제 경로가 맨 위 폴더의 실제 경로
-   안이고 일반 파일일 때만.
+   안이고 일반 파일일 때만. 폴더가 지워졌는데 git 목록에만 남은 worktree 는 없는 것이다.
 3. 없으면 `commit`(16진수 40자 · 64자, 그 레포의 커밋)에서 읽는다 — 그 경로의 항목이 일반 파일(100644 · 100755)일 때만.
 4. 본문이 UTF-8 이 아니면 거절한다.
 
@@ -53,7 +53,7 @@ def _rel_problem(rel):
 
 
 def _worktree_top(folder: str, branch: str, deadline):
-    """(그 브랜치를 체크아웃한 worktree 의 맨 위 폴더 | None, 사유 | None)."""
+    """(그 브랜치를 체크아웃한 worktree 의 맨 위 폴더 | None, 사유 | None) — 폴더가 실제로 있는 것만."""
     rc, out = _git(folder, deadline, "worktree", "list", "--porcelain", "-z")
     if rc != 0:
         return None, "worktree 목록을 읽지 못했다(git worktree list 가 %d 로 끝났다)" % rc
@@ -62,7 +62,7 @@ def _worktree_top(folder: str, branch: str, deadline):
     for field in out.decode("utf-8", "surrogateescape").split("\0"):
         if field.startswith("worktree "):
             top = field[len("worktree "):]
-        elif field == want and top is not None:
+        elif field == want and top is not None and os.path.isdir(top):
             return top, None
     return None, None
 

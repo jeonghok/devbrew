@@ -15,6 +15,7 @@ PR 귀속은 컨트롤 플레인(`control_plane.pr_fact`)과 같은 규칙이다
 """
 from __future__ import annotations
 
+import functools
 import re
 import sys
 from pathlib import Path
@@ -54,6 +55,14 @@ def _show(cwd: str, deadline, commit, path: str):
     return out if rc == 0 else None
 
 
+def _absent(cwd: str, deadline, commit, path: str) -> bool:
+    """그 커밋에 그 경로가 원래 없는가 — git 이 목록에 없다고 답했을 때만 참이다. 확인하지 못하면 거짓."""
+    if not commit:
+        return False
+    rc, out = _git(cwd, deadline, "ls-tree", "--full-tree", "--name-only", commit, "--", path)
+    return rc == 0 and not out.strip()
+
+
 def _log_line(cwd: str, deadline, args: list, last: bool):
     """(시각 | None, 사유 | None) — `git log … --format=%cI` 출력의 마지막(last) 또는 첫 줄."""
     rc, out = _git(cwd, deadline, "log", *args)
@@ -82,12 +91,20 @@ def approval_line(doc_text: str):
 
 # ── 문서에서 읽는 것 ─────────────────────────────────────────────────────────
 
-def origin_repo(cwd: str):
-    """(host, owner, repo) 소문자 — origin 을 못 읽으면 None."""
+@functools.lru_cache(maxsize=None)
+def origin_slug(cwd: str):
+    """(host, owner, repo) — SSH 별칭을 실제 호스트로 푼 값(`gh_repo.gh_slug`). origin 을 못 읽거나 호스트를 풀지 못하면
+    None. `ssh -G` 를 로드맵마다 다시 부르지 않게 폴더마다 한 번만 푼다."""
     try:
-        return tuple(part.lower() for part in gh_repo.origin_slug(cwd))
+        return gh_repo.gh_slug(cwd)
     except gh_repo.GhStop:
         return None
+
+
+def origin_repo(cwd: str):
+    """(host, owner, repo) 소문자 — 이슈 주소와 견주는 꼴. origin 을 모르면 None."""
+    slug = origin_slug(cwd)
+    return tuple(part.lower() for part in slug) if slug else None
 
 
 def doc_issue_numbers(text: str, repo) -> list:
@@ -220,8 +237,11 @@ def _spec(cwd, deadline, tree, path, ref, problems):
     if why:
         problems.append(("epic", ref, "%s 처음 커밋된 때 — %s" % (path, why)))
     approved = None
+    text = _show(cwd, deadline, tree, path)
+    if text is None:
+        problems.append(("epic", ref, "스펙을 읽지 못했다: %s" % path))
     try:
-        line = approval_line(_show(cwd, deadline, tree, path) or "")
+        line = approval_line(text or "")
     except R.FormatError as exc:
         line = None
         problems.append(("epic", ref, "%s 승인 줄 — %s" % (path, exc)))
@@ -263,7 +283,11 @@ def _epic(cwd, deadline, b, fields, atlas, report, gh, rel, problems) -> dict:
     tree = b.get("tip") or atlas.get("default_commit")
     specs = b.get("specs") or []
     does, does_not = scope_parts(fields.get("범위"))
-    bundle_text = _show(cwd, deadline, atlas.get("default_commit"), b["bundle"]) if b.get("bundle") else None
+    bundle_text = None
+    if b.get("bundle"):   # 로드맵이 적은 경로라 파일이 아직 없을 수 있다 — 없는 것은 사유가 아니다
+        bundle_text = _show(cwd, deadline, atlas.get("default_commit"), b["bundle"])
+        if bundle_text is None and not _absent(cwd, deadline, atlas.get("default_commit"), b["bundle"]):
+            problems.append(("epic", ref, "묶음을 읽지 못했다: %s" % b["bundle"]))
     branches = b.get("branches") or []
     if report.get("machine_error"):   # 적힌 번호를 확인하지 못했다 — 귀속하지 않는다(사유는 로드맵 줄)
         prs = []
