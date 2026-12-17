@@ -121,10 +121,12 @@ def blank_repo(common: str, folders: list, github: bool) -> dict:
 
 
 def read_github(repo: dict, folder: str, atlas: dict, deadline, add):
-    """GitHub 질의 하나 — 성공이면 그 결과(roadmap_entry 에 넘길 것), 실패면 None 이고 사유를 problems 에."""
+    """GitHub 질의 — 성공이면 그 결과(roadmap_entry 에 넘길 것), 첫 질의가 실패하면 None 이고 사유를 problems 에. 일부만
+    받았으면 받은 것을 돌려주고 나머지의 수와 까닭을 problems 에."""
     try:
         branches, numbers, issues = le.wanted(folder, atlas, deadline)
-        gh = lg.read(folder, branches, numbers, issues, timeout=min(GH_TIMEOUT, deadline.left("gh")))
+        gh = lg.read(folder, branches, numbers, issues, timeout=GH_TIMEOUT,
+                     budget=min(GH_TIMEOUT, deadline.left("gh")))
     except gh_repo.GhStop as exc:
         add("github", "", str(exc))
         return None
@@ -136,7 +138,8 @@ def read_github(repo: dict, folder: str, atlas: dict, deadline, add):
     if gh.get("missing"):
         add("github", "", "GitHub 이 찾지 못한 PR · 이슈 번호: %s" % ", ".join("#%d" % n for n in gh["missing"]))
     if gh.get("cut"):
-        add("github", "", "질의 하나에 묻는 수(%d)를 넘어 묻지 못한 브랜치 · PR 번호 · 이슈: %d개" % (lg.ALIAS_MAX, gh["cut"]))
+        add("github", "", "GitHub 에서 일부를 읽지 못했다 — %s. 읽지 못한 브랜치 · PR 번호 · 이슈: %d개"
+            % (gh["cut_reason"], gh["cut"]))
     return gh
 
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""lookout_github.py · gh_repo.gh_graphql — 레포마다 GraphQL 질의 하나로 열린 PR · 에픽 PR · 이슈를 읽는다
+"""lookout_github.py · gh_repo.gh_graphql — 레포마다 GraphQL 질의로 열린 PR · 에픽 PR · 이슈를 읽는다
 (Lookout AC21 · AC25 · AC26 의 수집기 몫, AC5 의 gh 실패).
 
 픽스처: origin 이 https://github.com/o/r.git 인 임시 git 레포 + PATH 앞의 가짜 gh(받은 인자를 한 줄에 하나씩 파일에 적고
 준비된 JSON 을 낸다). 실제 gh 로 나가지 않는다.
 
-`cut` 시험(test_cut_counts_aliases_over_max)을 뺀 시험은 계획이 정한 테스트다(Lookout 수집기 계획 Task 3).
+`LookoutGithub` 의 시험은 계획이 정한 테스트다(Lookout 수집기 계획 Task 3). `Batches` · `Budget` 은 나눠 묻기의 시험이다.
 
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_lookout_github.py
 """
@@ -34,6 +34,45 @@ cat "$FAKE_GH_OUT"
 exit "${FAKE_GH_RC:-0}"
 """
 BRANCH = 'feat/"x"}){viewer'
+
+# 질의 글이 달라고 한 것만, 변수의 값대로 답한다. 부른 차례가 FAKE_GH_FAIL_AT 이면 실패한다. 900 이상의 번호는 NOT_FOUND,
+# 브랜치 `empty` 는 PR 이 없다. 받은 질의 · 변수(owner · name 은 뺀다)를 FAKE_GH_LOG 에 한 줄씩 적는다.
+ANSWERING_GH = """
+import json, os, sys
+pairs = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+query = pairs.pop("query")
+del pairs["owner"], pairs["name"]
+log = os.environ["FAKE_GH_LOG"]
+with open(log, "a", encoding="utf-8") as f:
+    f.write(json.dumps({"query": query, "vars": pairs}) + "\\n")
+with open(log, encoding="utf-8") as f:
+    nth = len(f.readlines())
+if str(nth) == os.environ["FAKE_GH_FAIL_AT"]:
+    sys.exit("fake gh failed")
+def pr(number, branch):
+    return {"number": number, "state": "OPEN", "createdAt": "t", "mergedAt": None, "url": "u", "headRefName": branch,
+            "baseRefName": "trunk", "isCrossRepository": False}
+data, repo, errors = {}, {}, []
+if "viewer" in query:
+    data["viewer"] = {"login": "me"}
+if "totalCount" in query:
+    repo["issues"] = {"totalCount": 5}
+if "states:OPEN," in query:
+    repo["pullRequests"] = {"pageInfo": {"hasNextPage": True}, "nodes": [json.loads(os.environ["FAKE_GH_OPEN"])]}
+for alias, value in pairs.items():
+    if alias[0] == "b":
+        repo[alias] = {"nodes": [] if value == "empty" else [pr(1, value)]}
+    elif int(value) >= 900:
+        repo[alias] = None
+        errors.append({"type": "NOT_FOUND", "path": ["repository", alias], "message": "no"})
+    elif alias[0] == "n":
+        repo[alias] = pr(int(value), "x")
+    else:
+        repo[alias] = {"__typename": "Issue", "number": int(value), "title": "t", "state": "OPEN", "url": "u"}
+data["repository"] = repo
+print(json.dumps({"data": data, "errors": errors} if errors else {"data": data}))
+sys.exit(1 if errors else 0)
+"""
 
 
 def open_pr(**over):
@@ -282,22 +321,153 @@ class LookoutGithub(unittest.TestCase):
         with self.assertRaises(gh_repo.GhStop):
             self.read()
 
-    # 컨트롤러 판정 R2 — 별칭 한도를 넘는 것은 묻지 않고 수를 싣는다
-    def test_cut_counts_aliases_over_max(self):
-        self.answer(response())
-        self.assertEqual(self.read(branches=["a"], numbers=[1], issues=[2])["cut"], 0)
-        m = lookout_github.ALIAS_MAX
-        branches = ["b%d" % i for i in range(m)]
-        got = self.read(branches=branches, numbers=[1, 2], issues=[3])
-        self.assertEqual(got["cut"], 3)
-        sent = [a.split("=", 1)[0] for a in self.args() if "=" in a and not a.startswith("query=")]
-        self.assertEqual(len(sent), m + 2)          # 별칭 60 + owner · name
-        self.assertNotIn("n0", sent)
-        self.assertNotIn("i0", sent)
-        query = [a for a in self.args() if a.startswith("query=")][0]
-        self.assertNotIn("$n0", query)
-        self.assertEqual(set(got["by_branch"]), set())   # 응답에 없는 별칭은 싣지 않는다
-        self.assertEqual(got["by_number"], {})
+
+class Batches(unittest.TestCase):
+    """별칭이 `ALIAS_MAX`(60)를 넘으면 나눠 묻고 합친다. 가짜 gh 는 받은 질의와 변수대로 답한다(`ANSWERING_GH`)."""
+
+    def setUp(self):
+        base = tempfile.mkdtemp(prefix="lookout-gh-")
+        self.addCleanup(shutil.rmtree, base, True)
+        self.t = Path(os.path.realpath(base))
+        (self.t / "bin").mkdir()
+        (self.t / "answer.py").write_text(ANSWERING_GH, encoding="utf-8")
+        gh = self.t / "bin" / "gh"
+        gh.write_text('#!/bin/sh\nexec "%s" "%s" "$@"\n' % (sys.executable, self.t / "answer.py"), encoding="utf-8")
+        gh.chmod(0o755)
+        self.repo, self.log = self.t / "repo", self.t / "log"
+        self.repo.mkdir()
+        env = {"PATH": "%s:%s" % (self.t / "bin", os.environ.get("PATH", "")), "GIT_CONFIG_GLOBAL": "/dev/null",
+               "GIT_CONFIG_NOSYSTEM": "1", "GIT_CEILING_DIRECTORIES": str(self.t), "FAKE_GH_LOG": str(self.log),
+               "FAKE_GH_FAIL_AT": "0", "FAKE_GH_OPEN": json.dumps(open_pr())}
+        patcher = mock.patch.dict(os.environ, env)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for cmd in (["init", "-q"], ["remote", "add", "origin", "https://github.com/o/r.git"]):
+            subprocess.run(["git", "-C", str(self.repo), *cmd], check=True, capture_output=True)
+
+    def read(self, branches=(), numbers=(), issues=(), **kw):
+        self.log.write_text("", encoding="utf-8")
+        return lookout_github.read(str(self.repo), list(branches), list(numbers), list(issues), timeout=60.0, **kw)
+
+    def calls(self):
+        return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
+
+    def sizes(self):
+        return [len(c["vars"]) for c in self.calls()]
+
+    def test_sizes_of_each_query(self):
+        for count, want in ((0, [0]), (1, [1]), (60, [60]), (61, [60, 1]), (120, [60, 60]), (130, [60, 60, 10])):
+            with self.subTest(count):
+                names = ["b%d" % i for i in range(count)]
+                got = self.read(branches=names)
+                self.assertEqual(self.sizes(), want)
+                self.assertEqual(list(got["by_branch"]), names)
+                self.assertEqual((got["cut"], got["cut_reason"]), (0, None))
+
+    def test_duplicates_do_not_count(self):
+        got = self.read(branches=["b%d" % i for i in range(59)] * 2, numbers=[5, "5", 5])
+        self.assertEqual(self.sizes(), [60])
+        self.assertEqual(list(got["by_number"]), [5])
+
+    def test_branches_then_numbers_then_issues(self):
+        self.read(branches=["b%d" % i for i in range(50)], numbers=range(1, 51), issues=range(101, 131))
+        kinds = [{k: sum(1 for name in c["vars"] if name[0] == k) for k in "bni"} for c in self.calls()]
+        self.assertEqual(kinds, [{"b": 50, "n": 10, "i": 0}, {"b": 0, "n": 40, "i": 20}, {"b": 0, "n": 0, "i": 10}])
+
+    def test_open_prs_only_in_the_first_query(self):
+        got = self.read(branches=["b%d" % i for i in range(130)])
+        first, *rest = [c["query"] for c in self.calls()]
+        for word in ("viewer", "totalCount", "states:OPEN,"):
+            self.assertIn(word, first)
+            for query in rest:
+                self.assertNotIn(word, query)
+        self.assertEqual((got["login"], got["open_issues"], got["prs_more"]), ("me", 5, True))
+        self.assertEqual([p["number"] for p in got["prs"]], [7])
+
+    def test_results_are_merged(self):
+        branches = ["b%d" % i for i in range(70)] + ["empty"]
+        numbers = list(range(1, 40)) + [901]              # 900 이상은 GitHub 이 찾지 못한 번호
+        issues = list(range(101, 118)) + [902, 901]
+        got = self.read(branches=branches, numbers=numbers, issues=issues)
+        self.assertEqual(self.sizes(), [60, 60, 10])
+        self.assertEqual(set(got["by_branch"]), set(branches))
+        self.assertEqual([got["by_branch"][b][0]["branch"] for b in branches[:-1]], branches[:-1])
+        self.assertEqual(got["by_branch"]["empty"], [])
+        self.assertEqual(set(got["by_number"]), set(numbers))
+        self.assertEqual([got["by_number"][n]["number"] for n in numbers[:-1]], numbers[:-1])
+        self.assertIsNone(got["by_number"][901])
+        self.assertEqual({n: i["number"] for n, i in got["issues"].items()}, {n: n for n in range(101, 118)})
+        self.assertEqual(got["missing"], [901, 902])
+        self.assertEqual((got["cut"], got["cut_reason"]), (0, None))
+
+    def test_second_query_failure_keeps_the_first(self):
+        os.environ["FAKE_GH_FAIL_AT"] = "2"
+        branches = ["empty"] + ["b%d" % i for i in range(69)]
+        got = self.read(branches=branches, numbers=range(1, 61))
+        self.assertEqual(self.sizes(), [60, 60])          # 실패한 뒤에는 더 묻지 않는다
+        self.assertEqual(got["cut"], 70)
+        self.assertIn("fake gh failed", got["cut_reason"])
+        self.assertEqual(list(got["by_branch"]), branches[:60])   # 받지 못한 것은 열쇠가 없고, 비어 온 것은 빈 목록이다
+        self.assertEqual(got["by_branch"]["empty"], [])
+        self.assertEqual((got["by_number"], got["missing"]), ({}, []))
+        self.assertEqual([p["number"] for p in got["prs"]], [7])
+
+    def test_first_query_failure_is_ghstop(self):
+        os.environ["FAKE_GH_FAIL_AT"] = "1"
+        with self.assertRaises(gh_repo.GhStop):
+            self.read(branches=["b%d" % i for i in range(61)])
+        self.assertEqual(self.sizes(), [60])
+
+
+class Budget(unittest.TestCase):
+    """질의마다 `min(timeout, 남은 예산)` 을 준다. 시계와 `gh_graphql` 을 대역으로 바꿔 시간을 정한다."""
+
+    def read(self, count, costs, **kw):
+        """질의 k 가 costs[k] 초 걸린다 — 준 한도를 넘으면 한도까지 쓰고 GhStop. (결과, 질의마다 준 한도)."""
+        now, given = [100.0], []
+
+        def graphql(_cwd, _query, variables, timeout, missing_ok=()):
+            cost = costs[len(given)]
+            given.append(timeout)
+            now[0] += min(cost, timeout)
+            if cost > timeout:
+                raise gh_repo.GhStop("gh 대역 시간 초과")
+            data = response()["data"] if len(given) == 1 else {"repository": {}}
+            data["repository"].update({k: {"nodes": []} for k in variables})
+            return data
+
+        with mock.patch.object(gh_repo, "gh_graphql", graphql), \
+                mock.patch.object(lookout_github, "time", mock.Mock(monotonic=lambda: now[0])):
+            return lookout_github.read("x", ["b%d" % i for i in range(count)], [], [], **kw), given
+
+    def test_each_query_gets_the_smaller_limit(self):
+        got, given = self.read(130, [15, 15, 5], timeout=20.0, budget=40.0)
+        self.assertEqual(given, [20.0, 20.0, 10.0])
+        self.assertEqual((len(got["by_branch"]), got["cut"], got["cut_reason"]), (130, 0, None))
+
+    def test_budget_defaults_to_timeout(self):
+        got, given = self.read(61, [12, 3], timeout=20.0)
+        self.assertEqual(given, [20.0, 8.0])
+        self.assertEqual(got["cut"], 0)
+
+    def test_budget_spent_before_a_later_query(self):
+        got, given = self.read(130, [10, 10], timeout=10.0, budget=20.0)
+        self.assertEqual(len(given), 2)                   # 셋째는 부르지 않는다
+        self.assertEqual((len(got["by_branch"]), got["cut"]), (120, 10))
+        self.assertIn("20초", got["cut_reason"])
+
+    def test_later_query_runs_out_of_time(self):
+        got, given = self.read(130, [15, 9], timeout=20.0, budget=18.0)      # 남은 예산(3초)이 끊었다
+        self.assertEqual(given, [18.0, 3.0])
+        self.assertEqual((len(got["by_branch"]), got["cut"]), (60, 70))
+        self.assertIn("18초", got["cut_reason"])
+        got, given = self.read(130, [5, 99], timeout=10.0, budget=40.0)      # 짝: 질의 하나의 한도가 끊었다
+        self.assertEqual(given, [10.0, 10.0])
+        self.assertEqual((got["cut"], got["cut_reason"]), (70, "gh 대역 시간 초과"))
+
+    def test_first_query_out_of_time_is_ghstop(self):
+        with self.assertRaises(gh_repo.GhStop):
+            self.read(61, [30], timeout=20.0)
 
 
 if __name__ == "__main__":

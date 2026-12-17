@@ -422,7 +422,7 @@ class InProcess(StateRepo):
 
     def test_missing_and_cut_are_reported_but_github_is_ok(self):   # 인터페이스 R6 · R2
         got_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_branch": {}, "by_number": {},
-                  "issues": {}, "missing": [7, 9], "cut": 2}
+                  "issues": {}, "missing": [7, 9], "cut": 2, "cut_reason": "둘째 질의가 멈췄다"}
         with mock.patch.object(self.lc.lg, "read", return_value=got_gh) as read:
             got = self.lc.collect([str(self.w)], github=True)
         self.assertTrue(read.called)
@@ -431,8 +431,16 @@ class InProcess(StateRepo):
         lines = [p["reason"] for p in got["problems"] if p["part"] == "github"]
         self.assertEqual(len(lines), 2, got["problems"])
         self.assertTrue(any("#7" in r and "#9" in r for r in lines), lines)
-        self.assertTrue(any("2" in r for r in lines if "#7" not in r), lines)
-        got_gh.update(missing=[], cut=0)                 # 짝: 없으면 줄도 없다
+        cut = [p for p in got["problems"] if p["part"] == "github" and "#7" not in p["reason"]]
+        self.assertEqual([(p["ref"], "둘째 질의가 멈췄다" in p["reason"], "2개" in p["reason"]) for p in cut],
+                         [("", True, True)], cut)
+        given = read.call_args[1]                        # 질의를 모두 합쳐도 GH_TIMEOUT 과 레포 예산 안이다
+        self.assertLessEqual(given["budget"], min(self.lc.GH_TIMEOUT, self.lc.BUDGET))
+        with mock.patch.object(self.lc, "GH_TIMEOUT", 999.0), \
+                mock.patch.object(self.lc.lg, "read", return_value=got_gh) as read:
+            self.lc.collect([str(self.w)], github=True)
+        self.assertLessEqual(read.call_args[1]["budget"], self.lc.BUDGET)
+        got_gh.update(missing=[], cut=0, cut_reason=None)                 # 짝: 없으면 줄도 없다
         with mock.patch.object(self.lc.lg, "read", return_value=got_gh):
             got = self.lc.collect([str(self.w)], github=True)
         self.assertEqual([p for p in got["problems"] if p["part"] == "github"], [])
