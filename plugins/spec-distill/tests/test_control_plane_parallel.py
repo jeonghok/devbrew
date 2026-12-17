@@ -246,6 +246,7 @@ class Reports(unittest.TestCase):
 
         with mock.patch.object(cp.subprocess, "Popen", side_effect=popen), self.assertRaises(cp.TimedOut):
             cp.run_status(cp.Repo(str(self.t), deadline), "a")
+        self.assertGreater(deadline.end, time.monotonic(), "멈춤을 보지 못하고 예산을 다 기다렸다")
         self.assertEqual(len(procs), 1)
         self.assert_all_gone(procs, stubs)
 
@@ -268,7 +269,12 @@ class Cancelled(StateRepo):
 
     def cancel(self, sig, *args):
         stubs = Stubs(self.t / "stub", {"*": "hang"})
-        self.addCleanup(stubs.kill_left)
+        try:
+            return self.cancel_with(stubs, sig, args)
+        finally:
+            stubs.kill_left()                                             # tearDown 이 pid 파일을 지우기 전에
+
+    def cancel_with(self, stubs, sig, args):
         with open(str(self.t / "out"), "w+", encoding="utf-8") as out:
             proc = subprocess.Popen([sys.executable, "-c", DRIVER, str(Path(cp.__file__).resolve().parent), str(stubs.folder), *args],
                                     cwd=str(self.w), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL)
