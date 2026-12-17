@@ -207,7 +207,7 @@ class LookoutGithub(unittest.TestCase):
         self.assertEqual(pr["merge_state"], "DIRTY")
         self.assertEqual(pr["mergeable"], "CONFLICTING")
         self.assertEqual(pr["review_decision"], "CHANGES_REQUESTED")
-        self.assertEqual(pr["review_requests"], ["kim", "core"])
+        self.assertEqual((pr["review_requests"], pr["review_request_teams"]), (["kim"], ["core"]))   # 사용자 답 3 으로 가름
         self.assertIs(pr["auto_merge"], True)
         self.assertEqual(pr["queue_position"], 2)
         self.assertEqual(pr["threads_unresolved"], 3)
@@ -219,8 +219,20 @@ class LookoutGithub(unittest.TestCase):
                          (7, "고침", "https://github.com/o/r/pull/7", "lee", False, "feature/x", "trunk", False, 3, 1))
         self.assertEqual(set(pr), {"number", "title", "url", "author", "draft", "branch", "base", "cross_repo",
                                    "additions", "deletions", "updated_at", "ci", "merge_state", "mergeable",
-                                   "review_decision", "review_requests", "auto_merge", "queue_position",
-                                   "threads_unresolved", "threads_more", "closes", "labels"})
+                                   "review_decision", "review_requests", "review_request_teams", "auto_merge",
+                                   "queue_position", "threads_unresolved", "threads_more", "closes", "labels"})
+
+    def test_review_requests_split_people_and_teams(self):
+        """이름이 같아도 갈린다. 사람도 팀도 아닌 대상(질의가 묻지 않는 꼴은 빈 덩어리로 온다)은 싣지 않는다."""
+        def asked(*who):
+            self.answer(response(prs=[open_pr(reviewRequests={"nodes": [{"requestedReviewer": w} for w in who]})]))
+            pr = self.read()["prs"][0]
+            return pr["review_requests"], pr["review_request_teams"]
+
+        self.assertEqual(asked({"name": "core"}, {"login": "core"}, {"login": "kim"}), (["core", "kim"], ["core"]))
+        self.assertEqual(asked({"login": "core"}), (["core"], []))
+        self.assertEqual(asked({"name": "core"}), ([], ["core"]))
+        self.assertEqual(asked({}, None), ([], []))
 
     def test_open_pr_empty_fields(self):
         # 짝: 없는 auto-merge · 큐 · CI 는 False · None 으로

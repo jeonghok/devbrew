@@ -338,7 +338,7 @@ def roadmap_entry(cwd: str, rel: str, report: dict, atlas: dict, state_root, gh,
     found = (gh or {}).get("issues") or {}
     numbers = doc_issue_numbers(text, origin_repo(cwd)) if gh is not None else []
     item = {
-        "key": key, "title": doc_title(text, key), "path": rel,
+        "key": key, "title": doc_title(text, key), "path": rel, "layout": report.get("layout"),
         "source_brief": R.unquote(meta.get("source_brief") or "") or None,
         "conductor_session": session,
         "issues": [found[n] for n in numbers if n in found],

@@ -312,6 +312,21 @@ class Epics(StateRepoCopy):
         e, problems = self.epic_problems(atlas)
         self.assertEqual((e["receives"], e["gives"], problems), ([], [], []))
 
+    # ── 사용자 답 3 — 로드맵 형식 ──
+
+    def test_layout_is_copied_from_the_report(self):
+        gamma = ROADMAPS + "gamma/roadmap.md"
+        self.commit_at(T_PLAN, {gamma: roadmap_text("감마 — 로드맵", self.BETA_BLOCKS.replace("B1.md", "jobs/B1/sources.md"))
+                                .replace("type: roadmap\n", "type: roadmap\nlayout: team\n").replace("## 결정 기록\n\n", ""),
+                                ROADMAPS + "gamma/jobs/B1/sources.md": "---\ntype: job-sources\njob: B1\nids: [C1]\n---\n"})
+        self.g("update-ref", "refs/remotes/origin/trunk", "HEAD")
+        atlas = self.atlas()
+        self.assertEqual(self.report(atlas, gamma)["layout"], "team")   # 전제 — 상태 계산이 team 형식으로 읽었다
+        self.assertEqual(self.entry(gamma, atlas=atlas)[0]["layout"], "team")
+        self.assertIsNone(self.entry(atlas=atlas)[0]["layout"])         # 옛 형식 — 보고서에 그 칸이 없다
+        self.report(atlas)["layout"] = "x"                              # 수집기는 형식을 다시 판정하지 않는다
+        self.assertEqual(self.entry(atlas=atlas)[0]["layout"], "x")
+
 
 if __name__ == "__main__":
     unittest.main()

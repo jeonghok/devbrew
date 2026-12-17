@@ -92,19 +92,20 @@ def _open_pr(node: dict) -> dict:
     commits = _nodes(node.get("commits"))
     rollup = (commits[-1].get("commit") or {}).get("statusCheckRollup") if commits else None
     queue = node.get("mergeQueueEntry")
-    requests = []
-    for req in _nodes(node.get("reviewRequests")):
+    people, teams = [], []
+    for req in _nodes(node.get("reviewRequests")):   # 질의가 사람에게만 login 을, 팀에게만 name 을 묻는다 — 낸 칸으로 가른다
         who = req.get("requestedReviewer") or {}
-        name = who.get("login") or who.get("name")
-        if name:
-            requests.append(name)
+        if who.get("login"):
+            people.append(who["login"])
+        elif who.get("name"):
+            teams.append(who["name"])
     return {
         "number": node["number"], "title": node["title"], "url": node["url"],
         "author": (node.get("author") or {}).get("login"), "draft": node["isDraft"],
         "branch": node["headRefName"], "base": node["baseRefName"], "cross_repo": node["isCrossRepository"],
         "additions": node["additions"], "deletions": node["deletions"], "updated_at": node["updatedAt"],
         "ci": (rollup or {}).get("state"), "merge_state": node["mergeStateStatus"], "mergeable": node["mergeable"],
-        "review_decision": node.get("reviewDecision"), "review_requests": requests,
+        "review_decision": node.get("reviewDecision"), "review_requests": people, "review_request_teams": teams,
         "auto_merge": node.get("autoMergeRequest") is not None,
         "queue_position": queue.get("position") if isinstance(queue, dict) else None,
         "threads_unresolved": sum(1 for t in _nodes(threads) if not t.get("isResolved")),

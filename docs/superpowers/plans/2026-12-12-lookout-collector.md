@@ -68,10 +68,10 @@
  "problems": [{"repo": "<top · 받은 폴더 · null>", "part": "roadmap|epic|sessions|session|github", "ref": "", "reason": ""}]}
 ```
 
-- `roadmaps[]` — `key`(로드맵 폴더 이름) · `title` · `path` · `source_brief` · `conductor_session` · `issues`(`[{number,title,state,url}]`) · `epics`.
+- `roadmaps[]` — `key`(로드맵 폴더 이름) · `title` · `path` · `layout`(상태 계산 보고서의 값 그대로 — team 형식이면 `team`, 보고서에 없으면 null) · `source_brief` · `conductor_session` · `issues`(`[{number,title,state,url}]`) · `epics`.
 - `epics[]` — `id` · `title` · `stage` · `reason` · `deps` · `branches`(`[{branch, tip}]`) · `spec`(`{path, first_commit_at, approved_at}` 또는 null) · `plans`(`[{path, first_commit_at, tasks:[{n,title}]}]`) · `bundle` · `intent` · `does` · `does_not` · `receives` · `gives` · `prs`(`[{number, state, opened_at, merged_at, url, branch}]`, `state` 는 `open|merged|closed|unknown`) · `merged` · `total`.
 - `sessions[]` — `pid` · `session_id` · `cwd` · `kind` · `model` · `effort` · `context_tokens` · `cost_usd` · `last_line` · `last_activity_at` · `question`(`{asked_at, questions:[{multi_select, options:[{label, description}]}]}` 또는 null). 읽지 못한 칸은 null 이다.
-- `github` — `login` · `open_issues` · `prs` · `prs_more`. PR 마다 `number` · `title` · `url` · `author` · `draft` · `branch` · `base` · `cross_repo` · `additions` · `deletions` · `updated_at` · `ci` · `merge_state` · `mergeable` · `review_decision` · `review_requests` · `auto_merge` · `queue_position` · `threads_unresolved` · `threads_more` · `closes` · `labels`. GitHub 이 준 낱말(`CLEAN` · `APPROVED` …)은 그대로 싣는다.
+- `github` — `login` · `open_issues` · `prs` · `prs_more`. PR 마다 `number` · `title` · `url` · `author` · `draft` · `branch` · `base` · `cross_repo` · `additions` · `deletions` · `updated_at` · `ci` · `merge_state` · `mergeable` · `review_decision` · `review_requests`(사람의 로그인 이름) · `review_request_teams`(팀 이름) · `auto_merge` · `queue_position` · `threads_unresolved` · `threads_more` · `closes` · `labels`. GitHub 이 준 낱말(`CLEAN` · `APPROVED` …)은 그대로 싣는다.
 - `problems[]` — `repo` 는 `top` — 모르면 받은 폴더, 특정 레포의 문제가 아니면 null.
 - `merged` 는 귀속한 PR 가운데 머지된 수, `total` 은 그 에픽 블록의 브랜치 수다.
 
@@ -223,7 +223,7 @@ git commit -m "feat(spec-distill): 컨트롤 플레인 지도를 JSON 으로도 
 
 - `test_branch_goes_as_variable_not_text`(Review Focus 1): 브랜치 이름 `feat/"x"}){viewer` 를 주면 `build_query` 의 질의 글에 그 글자가 없고 변수 dict 의 값에 그대로 있다. `read` 가 부른 가짜 `gh` 의 인자에 `-f` 다음 `b0=feat/"x"}){viewer` 가 있고 `-R` 이 없으며 `--hostname` 다음이 `github.com` 이다.
 - `test_number_goes_typed`: 번호 12 는 인자 `-F` 다음 `n0=12` 로 간다.
-- `test_open_pr_fields`: 준비된 응답의 PR 하나가 「출력 꼴」 의 칸으로 옮겨진다 — `ci == "FAILURE"` · `merge_state == "DIRTY"` · `review_decision == "CHANGES_REQUESTED"` · `review_requests == ["kim", "core"]` · `auto_merge is True` · `queue_position == 2` · `threads_unresolved == 3` · `closes == [41]` · `labels == ["bug"]` · `updated_at` 은 응답의 글자 그대로.
+- `test_open_pr_fields`: 준비된 응답의 PR 하나가 「출력 꼴」 의 칸으로 옮겨진다 — `ci == "FAILURE"` · `merge_state == "DIRTY"` · `review_decision == "CHANGES_REQUESTED"` · `review_requests == ["kim"]` · `review_request_teams == ["core"]`(처음 글은 `review_requests == ["kim", "core"]` — 사용자 답 3 으로 가름(2026-12-17)) · `auto_merge is True` · `queue_position == 2` · `threads_unresolved == 3` · `closes == [41]` · `labels == ["bug"]` · `updated_at` 은 응답의 글자 그대로.
 - `test_more_flags`(AC26): `pullRequests.pageInfo.hasNextPage` 가 참이면 `prs_more is True`, 한 PR 의 `reviewThreads.pageInfo.hasNextPage` 가 참이면 그 PR 의 `threads_more is True`. 둘 다 거짓인 응답에서는 둘 다 `False` 다(짝).
 - `test_epic_pr_times`(AC25): `b0` 의 PR 이 `state: MERGED` · `createdAt` · `mergedAt` 을 가지면 `by_branch[브랜치][0]` 이 `state == "merged"` 와 두 시각을 글자 그대로 싣는다. `mergedAt` 이 null 이면 `merged_at is None`.
 - `test_issue_alias_keeps_only_issues`: `i0` 의 `__typename` 이 `PullRequest` 면 `issues` 에 들지 않는다.
