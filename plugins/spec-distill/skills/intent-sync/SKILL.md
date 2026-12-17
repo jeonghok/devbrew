@@ -144,19 +144,19 @@ origin 의 기본 브랜치를 못 찾는 환경(원격 미설정 · `origin/HEA
 `origin/<기본>` 은 마지막 fetch 시점의 값이다 — 여기서 fetch 하지 않는다(네트워크는 이 절의
 책임이 아니다).
 
-브랜치 이름의 `<접두>` 는 레포 설정의 브랜치 접두다 — 질문 전에 이 펜스로 얻는다. `TOPIC` 자리표를
+브랜치 이름의 `<접두>` 는 레포 설정의 브랜치 접두다 — 질문 전에 이 펜스로 얻는다. `BR_TOPIC` 자리표를
 주제(`<kebab-topic>`)로 바꿔 돌린다. 펜스가 멈추면 그 사유를 보이고 멈춘다(사유를 고친 뒤 다시 돈다):
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 BP="$(python3 "$SD/scripts/repo_defaults.py" get branch_prefix)" || BP=""
 [ -n "$BP" ] || { echo "[spec-distill] 브랜치 접두를 정하지 못했다 — 위 줄의 사유를 고친 뒤 다시 돌린다" >&2; exit 1; }
-TOPIC='<kebab-topic>'
-case "$TOPIC" in ""|"<"*) echo "[spec-distill] TOPIC 이 비었거나 자리표 그대로다 — 주제로 바꿔 다시 돌린다" >&2; exit 1 ;; esac
+BR_TOPIC='<kebab-topic>'
+case "$BR_TOPIC" in ""|"<"*) echo "[spec-distill] BR_TOPIC 이 비었거나 자리표 그대로다 — 주제로 바꿔 다시 돌린다" >&2; exit 1 ;; esac
 bp_ok=1
-case "${BP}${TOPIC}" in *"'"*) bp_ok=0 ;; esac
-git check-ref-format --branch "${BP}${TOPIC}" >/dev/null 2>&1 || bp_ok=0
-[ "$bp_ok" -eq 1 ] || { echo "[spec-distill] 브랜치 이름 「${BP}${TOPIC}」 은 쓸 수 없다(작은따옴표가 들었거나 git 이 받지 않는 이름) — 레포 설정의 branch_prefix 나 주제를 고친 뒤 다시 돌린다" >&2; exit 1; }
+case "${BP}${BR_TOPIC}" in *"'"*) bp_ok=0 ;; esac
+git check-ref-format --branch "${BP}${BR_TOPIC}" >/dev/null 2>&1 || bp_ok=0
+[ "$bp_ok" -eq 1 ] || { echo "[spec-distill] 브랜치 이름 「${BP}${BR_TOPIC}」 은 쓸 수 없다(작은따옴표가 들었거나 git 이 받지 않는 이름) — 레포 설정의 branch_prefix 나 주제를 고친 뒤 다시 돌린다" >&2; exit 1; }
 echo "$BP"
 ```
 

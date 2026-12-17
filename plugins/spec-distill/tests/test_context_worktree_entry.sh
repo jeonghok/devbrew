@@ -128,7 +128,7 @@ for who in context-build intent-sync; do
   assert_eq "${p_rc}:${p_out}" "0:demo." "P ${who}: 접두 «demo.» 도 주제와 합친 이름이 맞으면 낸다"
   p_rc=0; p_out="$(cd "$T/rp" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$pf" 2>"$T/p.err")" || p_rc=$?
   assert_eq "${p_rc}:${p_out}" "1:" "P ${who}: 주제 자리표를 채우지 않으면 멈춘다"
-  assert_contains "$(cat "$T/p.err")" "TOPIC 이 비었거나 자리표 그대로다" "P ${who}: 자리표로 멈춘 사유를 보인다"
+  assert_contains "$(cat "$T/p.err")" "BR_TOPIC 이 비었거나 자리표 그대로다" "P ${who}: 자리표로 멈춘 사유를 보인다"
 done
 
 # 「만들고 시작」 4 — seed 가져오기는 펜스가 아니라 지침이다(qg 5차 뒤 걷음): 늘 복사 · 붙여 넣은 seed 는 가져올 것이 없다

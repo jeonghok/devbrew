@@ -650,14 +650,15 @@ cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
 [ -z "${RAW_A}${RAW_S}" ] || echo "[spec-distill] framing 기록 쪽의 커밋되지 않은 변경을 같은 커밋에 넣는다: ${RAW_A}${RAW_A:+${RAW_S:+ · }}${RAW_S}"
 c_rc=0
 git -C "$top" add -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} || c_rc=$?
+done_note=""
 if [ "$c_rc" -eq 0 ] && git -C "$top" diff --cached --quiet HEAD -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} 2>/dev/null; then
-  echo "[spec-distill] brief · audit · 상태 파일을 커밋했다 — 새로 커밋할 변경이 없다(이미 커밋돼 있다) (${cur})"; exit 0
+  done_note="새로 커밋할 변경이 없다(이미 커밋돼 있다) · "
 fi
-[ "$c_rc" -ne 0 ] || git -C "$top" commit -q --only -m "docs(context): $(basename -- "$stem") brief · audit · 상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} || c_rc=$?
+[ "$c_rc" -ne 0 ] || [ -n "$done_note" ] || git -C "$top" commit -q --only -m "docs(context): $(basename -- "$stem") brief · audit · 상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} || c_rc=$?
 if [ "$c_rc" -ne 0 ]; then
   echo "[spec-distill] 커밋이 실패했다(rc ${c_rc}) — 파일은 docs 에 있다: ${FILES}"
 else
-  echo "[spec-distill] brief · audit · 상태 파일을 커밋했다 — $(git -C "$top" rev-parse --short HEAD) (${cur})"
+  echo "[spec-distill] brief · audit · 상태 파일을 커밋했다 — ${done_note}$(git -C "$top" rev-parse --short HEAD) (${cur})"
 fi
 ```
 <!-- context-commit:end -->
