@@ -10,7 +10,7 @@
 - **컨텍스트 쌓기가 기록을 받는다** — 기록의 어느 줄이 사용자의 말인지 읽는 규칙은 `skills/context-build/references/record-input.md` 에 있다. 들어설 때 `record_source.py check` 로 brief 첫 칸에 싣지 못할 줄(목록 머리가 S 와 숫자로 시작하는 줄 · 줄을 나누는 다른 글자가 든 줄 등)을 걸러, 모델의 글이면 모델이 고치고 사용자의 글이면 바꿔 적을 말을 사용자에게 받는다 — 끝맺음에서 같은 판결이 나도 멈추지 않고 같은 길로 고친 뒤 다시 싣는다. 끝맺음은 싣기 전에 기록 전체에서 비밀값으로 보이는 값을 한 번 더 보고, 기록 전문을 brief 의 사용자 원문 첫 칸에 싣고 그 바로 위에 읽는 법 한 줄을 둔다. brief 리뷰 · 설계문서 리뷰 · coverage-mapper 도 그 줄대로 읽는다. 옛 seed(`type: intent-seed`)로 시작하는 길은 그대로 돈다.
 - git 저장소가 아닌 폴더에서는 의도 폴더 바로 아래에 있는 기록만 받는다 — 그 밖의 기록은 시작할 때 사유와 의도 폴더 경로를 내고 멈춘다. git 저장소 안에서는 같은 작업 트리 안이면 어느 폴더의 기록이든 받는다.
 - codex 공동 리뷰 · 끄기 변수 `DEVBREW_SPEC_DISTILL_DISABLE_CODEX` 의 적용 자리가 둘(설계문서 리뷰 · brief 리뷰)이다. `DEVBREW_SPEC_DISTILL_DISABLE_WEB` 은 의도 맞추기의 이름 조회를 그대로 끈다.
-- `dependencies.md` 에 「부르는 바깥 skill」 절을 두고 `mattpocock-skills:grilling` 의 본 판(1.3.1)과 없을 때의 동작을 적는다. 판을 재는 표에는 넣지 않는다 — `check_deps.py` 가 이 절을 재지 않는다. `plugin.json` 의 `dependencies` 로도 선언하지 않는다(선언하면 그 플러그인이 없을 때 spec-distill 전체가 꺼진다).
+- `dependencies.md` 에 「부르는 바깥 skill」 절을 두고 `mattpocock-skills:grilling` 의 본 판(1.3.1)과 없을 때의 동작을 적는다. 의존 표에는 넣지 않는다 — 이 절의 칸은 스크립트가 재지 않는다. `plugin.json` 의 `dependencies` 로도 선언하지 않는다(선언하면 그 플러그인이 없을 때 spec-distill 전체가 꺼진다).
 
 ### Removed
 - 의도 맞추기의 seed 압축 · 풀이 확인 질문 · seed 리뷰 라운드(문서 리뷰 엔진의 seed 자리)와 그 경고 원장.

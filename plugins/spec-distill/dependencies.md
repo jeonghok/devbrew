@@ -17,7 +17,7 @@ plugin: spec-distill
 
 ## 부르는 바깥 skill
 
-의도 맞추기(`intent-sync`)가 질문 라운드를 맡기는 다른 플러그인의 skill 이다. 이 절의 칸은 표의 판 칸과 달리 `check_deps.py` 가 재지 않는다 — 판과 날짜는 이 판을 만들 때 본 것을 적었다.
+의도 맞추기(`intent-sync`)가 질문 라운드를 맡기는 다른 플러그인의 skill 이다. 이 절의 칸은 스크립트가 재지 않는다 — 판과 날짜는 이 판을 만들 때 본 것을 적었다.
 
 - 이름 — `mattpocock-skills:grilling`(플러그인 `mattpocock-skills` · 마켓플레이스 `claude-plugins-official`).
 - 본 판 — 1.3.1 · 2026-12-08.
