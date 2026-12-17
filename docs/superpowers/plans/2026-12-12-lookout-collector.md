@@ -65,13 +65,14 @@
  "repos": [{"name": "", "top": "", "common": "", "github_url": null, "folders": [""],
             "default_branch": null, "default_commit": null,
             "roadmaps": [], "sessions": [], "github": null, "github_state": "ok|skipped|failed"}],
- "problems": [{"repo": "<top 또는 null>", "part": "roadmap|epic|sessions|session|github", "ref": "", "reason": ""}]}
+ "problems": [{"repo": "<top · 받은 폴더 · null>", "part": "roadmap|epic|sessions|session|github", "ref": "", "reason": ""}]}
 ```
 
 - `roadmaps[]` — `key`(로드맵 폴더 이름) · `title` · `path` · `source_brief` · `conductor_session` · `issues`(`[{number,title,state,url}]`) · `epics`.
 - `epics[]` — `id` · `title` · `stage` · `reason` · `deps` · `branches`(`[{branch, tip}]`) · `spec`(`{path, first_commit_at, approved_at}` 또는 null) · `plans`(`[{path, first_commit_at, tasks:[{n,title}]}]`) · `bundle` · `intent` · `does` · `does_not` · `receives` · `gives` · `prs`(`[{number, state, opened_at, merged_at, url, branch}]`, `state` 는 `open|merged|closed|unknown`) · `merged` · `total`.
 - `sessions[]` — `pid` · `session_id` · `cwd` · `kind` · `model` · `effort` · `context_tokens` · `cost_usd` · `last_line` · `last_activity_at` · `question`(`{asked_at, questions:[{multi_select, options:[{label, description}]}]}` 또는 null). 읽지 못한 칸은 null 이다.
 - `github` — `login` · `open_issues` · `prs` · `prs_more`. PR 마다 `number` · `title` · `url` · `author` · `draft` · `branch` · `base` · `cross_repo` · `additions` · `deletions` · `updated_at` · `ci` · `merge_state` · `mergeable` · `review_decision` · `review_requests` · `auto_merge` · `queue_position` · `threads_unresolved` · `threads_more` · `closes` · `labels`. GitHub 이 준 낱말(`CLEAN` · `APPROVED` …)은 그대로 싣는다.
+- `problems[]` — `repo` 는 `top` — 모르면 받은 폴더, 특정 레포의 문제가 아니면 null.
 - `merged` 는 귀속한 PR 가운데 머지된 수, `total` 은 그 에픽 블록의 브랜치 수다.
 
 `lookout_collect.py doc` 의 stdout: `{"schema": 1, "ok": true, "text": "", "source": {"kind": "worktree", "path": ""}}` · `{"kind": "commit", "commit": ""}` · 거절이면 `{"schema": 1, "ok": false, "reason": ""}`.
