@@ -1,0 +1,7 @@
+range: 24e1b9b4b2baa66ca131a973d2fe2f146fe83bd1..913abe8db4822da4c5b19aa9a84c047ae515d28b
+files: 28
+level: high
+claude: 2.1.351 (Claude Code)
+start_at: 2026-12-17 20:22:19
+rc: 0
+end_at: 2026-12-17 20:28:14

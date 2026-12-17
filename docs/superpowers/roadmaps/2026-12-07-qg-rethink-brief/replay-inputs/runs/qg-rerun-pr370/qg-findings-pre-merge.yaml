@@ -1,0 +1,1943 @@
+findings:
+- agent: type-design-analyzer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 495
+  severity: IMPORTANT
+  summary: 미룸 표의 「결과 대조의 설계 결정 셋」 행은 세 항목을 묶어 「지금 코드는 거절 쪽이다」 라고 적었는데, 첫 항목(기준 판에
+    과제 파일이 없을 때 처음 더한 커밋을 merge 부모 차례로 고를 수 있음)은 받는 쪽 구멍이다. 같은 문서 678행의 판정은 「accepted
+    silently」 라고 적고, 618행 ③은 「위조 기록을 기준으로 만들 수 있는 구멍」 이라고 적는다. 618행의 「이번에 생긴 것이 아니라」
+    도 사실과 다르다. 678행이 근거로 든 75a5618 · 666bbb1 은 둘 다 기본 브랜치 d7fa66eb 의 조상이 아닌 이 브랜치의
+    커밋이고, job_guard.py 자체가 기본 브랜치에 없는 새 파일이다. 뚫리는 길은 이렇다. 단순 작업 브랜치에서 목표 A 로 과제 파일을
+    커밋한다. 갈라진 자리에서 낸 다른 줄기에 목표 B 로 같은 파일을 새로 더한다. B 쪽 판을 그대로 남겨 merge 한다. scripts/job_guard.py:413-420
+    은 `--topo-order` 목록의 가장 뒤에서 「부모에 파일이 없는 첫 커밋」 하나를 creator 로 고른다. 부모 차례 때문에 B 줄기가
+    뽑히면 기준이 B 가 된다. 그러면 441행의 비교에서 끝 판과 기준이 같아 거절이 나오지 않고, 많아야 「끝에 남은 변경이 없다 — 받았다」
+    알림만 나온다. AC7 의 「처음 더한 커밋 뒤에 목표를 고치면 거절」 을 어기며, 이 변경이 더한 통제가 뚫린다 (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+    AC7)
+  plain: 담당자가 자기 과제의 목표를 바꿔치기해도 검사를 통과하는 길이 남아 있는데, 문서는 그 길이 「거절된다」 · 「원래 있던 문제다」
+    라고 잘못 적어 다음 사람이 안전하다고 믿게 된다.
+  proposed_fix: '코드: 기준 판에 과제 파일이 없을 때 「부모에 파일이 없는데 파일을 더한 자기 커밋」 을 모두 모은다. 둘 이상이고
+    판이 다르면 고르지 않고 거절(1)이나 검사 불가(3)로 낸다. 두 부모 차례를 모두 시험하는 행을 tests/test_job_results.sh
+    에 더한다. 문서: 이 항목을 따로 한 행으로 떼어 「지금 코드는 받는다」 로 적고, 618행의 「이번에 생긴 것이 아니라」 를 지운다. 코드를
+    이번에 고치지 않는다면 Handoff Context 의 「남는 것」(524행)에도 이 길을 올린다.'
+- agent: comment-analyzer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 495
+  severity: IMPORTANT
+  summary: '미룸 행이 설계 결정 셋을 묶어 「지금 코드는 거절 쪽이다」 라고 적었지만, 첫째(기준 판에 과제 파일이 없을 때 처음 더한
+    커밋을 merge 부모 차례로 고를 수 있음)는 받는 쪽 구멍이다. 같은 문서 618행의 ③ 은 이것을 「위조 기록을 기준으로 만들 수 있는
+    구멍」 이라 적고 거절 쪽은 ①② 뿐이라고 한다. 판정 절의 e3m2 · e3x 줄도 「accepted silently」 다. 코드 경로:
+    plugins/spec-distill/scripts/job_guard.py 의 _own_intent 는 기준에 INTENT.md 가 없으면
+    위상 차례에서 가장 오래된 「처음 더한 커밋」 하나를 creator 로 고른다. 단순 작업 브랜치에서 C1 이 원래 목표로 과제 파일을 더하고,
+    갈라진 자리에서 따로 낸 C2 가 바꾼 목표로 같은 파일을 더한 뒤, 둘을 merge 하며 C2 판을 고른다. 부모 차례를 맞춰 C2 가 creator
+    가 되면 기준 판과 끝 판의 목표가 같아 problems 가 비고, C1 을 「고쳤으나 남은 변경이 없다」 로 알릴 뿐 받는다. AC7 의
+    「처음 더한 커밋 뒤에 목표를 고치면 거절」 이 뚫린다. Handoff Context 의 「남는 것」(524행)에도 이 구멍이 없어, 이 문서만
+    읽고 이어받는 사람은 안전한 쪽 미룸으로 읽는다. (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+    AC7)'
+  plain: 단순 작업에서 담당자가 자기 목표를 몰래 바꿔도 통과할 수 있는 길이 남아 있는데, 미룸 표는 「지금은 거절하니 안전하다」 고 적었다.
+  proposed_fix: 첫째 항목을 별도 행으로 떼어 「받는 쪽 구멍 — 기준에 과제 파일이 없는 단순 작업에서 과제 파일을 두 줄기로 만들고
+    merge 하면 바꾼 목표가 받아진다」 로 적고, 「거절 쪽이다」 는 나머지 둘에만 붙인다. 524행 「남는 것」 에도 더한다. 코드로 닫으려면
+    서로 조상이 아닌 「처음 더한 커밋」 이 둘 이상일 때 검사 불가(3)나 거절로 멈춘다.
+- agent: code-reviewer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 74
+  severity: IMPORTANT
+  summary: 레포 하위 폴더에서 결과 대조를 부르면 공통 규칙 파일 틀 보호가 조용히 꺼진다 — 지킬 파일 검사가 공통 규칙 파일의 틀을 찾을
+    때 `ls-tree` 에 `--full-tree` 를 주지 않는다. 그래서 지금 폴더 아래만 그 폴더 기준 경로로 나온다. `_check`
+    는 `Git(os.getcwd())` 로 git 을 부른다. (`docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md`
+    AC7) - `docs/` 에서 부르면 틀이 목록에 없어 `tpl` 이 빈다. - `plugins/` 에서 부르면 `spec-distill/templates/team/HANDBOOK.md`
+    로 나온다. 뒤의 `diff_names` 와 `touched` 는 이 글자를 레포 뿌리 기준 경로로 읽으므로 아무것도 맞지 않는다. - 두
+    경우 모두 틀을 고친 과제 브랜치가 거절도 알림도 없이 지나간다. AC7 은 「공통 규칙 파일의 틀 · 사본을 고친 브랜치는 거절」 을 요구한다.
+    - `job_guard` 가 부르는 나머지 읽기(`rev:path` · `log` · `show` · `:(top,literal)`)는 뿌리
+    기준이라, 이 보호만 빠진 채 명령이 정상으로 끝난다. - 같은 `Git` 클래스의 `names()` 는 이미 `--full-tree` 를
+    쓴다.
+  plain: 레포 맨 위가 아닌 폴더에서 검사를 돌리면, 담당자가 공통 규칙 틀을 고쳐도 검사가 알아채지 못하고 통과시킨다.
+  proposed_fix: 호출을 `git.run_err("ls-tree", "--full-tree", "-r", "--name-only", "-z",
+    rev)` 로 바꾼다. `tests/test_job_results.sh` 에 하위 폴더에서 `check` 를 불러 틀을 고친 브랜치가 rc
+    1 이 되는 행을 더한다.
+- agent: code-reviewer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 74
+  severity: IMPORTANT
+  summary: The shared-rules template is not guarded when the check runs from a subdirectory
+    — `_templates` calls `git ls-tree -r --name-only -z <rev>` without `--full-tree`.
+    - From a subdirectory, git lists only that directory, with paths relative to it.
+    I confirmed this in a throwaway repository. - `Git(os.getcwd())` keeps the caller's
+    directory. Running `job_results.py check` from `docs/`, for example, finds no
+    `<plugin>/templates/team/HANDBOOK.md`. - The template then never enters the guarded
+    paths, so a branch that edits it passes with no rejection, no notice and no "cannot
+    check". - The rest of the module is written to work from any directory. `Git.names`
+    uses `--full-tree`, `touched` and `diff_names` use `:(top,literal)`, and `test_job_results.sh:280`
+    and `:322` assert that subdirectory calls work. - The new template rows (`g-tpl`,
+    `g-tpl-rm`, near line 471) run only from the repository root. - (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+    AC7)
+  plain: If the leader runs the result check from a subfolder, a worker's edit to
+    the shared rules template goes unnoticed.
+  proposed_fix: Add `--full-tree` to the `ls-tree` call. Add a test row that runs
+    the `g-tpl` case from `docs/tv` and expects rc 1.
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 74
+  severity: IMPORTANT
+  summary: '`_templates` 가 `git ls-tree -r --name-only -z <rev>` 를 `--full-tree` 없이
+    부른다. `ls-tree` 는 지금 폴더 아래만, 지금 폴더 기준 경로로 낸다. `_check` 는 `Git(os.getcwd())` 를 쓰므로
+    하위 폴더에서 부르면 공통 규칙 파일 틀을 찾지 못한다. 그때 rc 0 · 빈 목록이라 실패로도 세지 않고, 틀을 고친 과제 브랜치가 거절도
+    알림도 없이 지나간다. 이 레포에서 확인했다 — 뿌리에서는 `plugins/spec-distill/templates/team/HANDBOOK.md`
+    가 나오고, `docs/` 에서는 0건, `plugins/` 에서는 `spec-distill/templates/team/HANDBOOK.md`
+    가 나온다. `plugins/` 의 경로는 꼬리 글자와는 맞지만 뒤의 `:(top,literal)` 견주기에서 아무것도 가리키지 않는다. 다른
+    git 읽기(`touched` · `diff_names` · `names`)는 뿌리 기준이고, `test_job_results.sh` 280
+    · 322행은 하위 폴더에서 부르는 길을 이미 시험한다. 틀을 무는 행(467-474)은 뿌리에서만 돈다. (AC7)'
+  plain: 레포의 하위 폴더에서 결과 대조를 돌리면 공통 규칙 파일의 틀을 고친 것을 아무 말 없이 통과시킨다.
+  proposed_fix: '`git.run_err("ls-tree", "--full-tree", "-r", "--name-only", "-z",
+    rev)` 로 바꾼다. `docs/` 같은 하위 폴더에서 틀 고침 브랜치를 대조해 rc 1 이 나오는 행을 더한다.'
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 74
+  severity: IMPORTANT
+  summary: 공통 규칙 파일 틀을 찾는 `git ls-tree -r --name-only -z <rev>` 에 `--full-tree` 가
+    없다. `job_results.py:422` 는 `Git(os.getcwd())` 로 git 을 부른다. ls-tree 는 하위 폴더에서 부르면
+    그 폴더 아래만, 그 폴더 기준 경로로 낸다(임시 레포에서 확인 — `docs/` 에서 부르니 `x.md` 만 나오고 틀은 빠졌다). 그래서
+    `job_results.py check` 를 하위 폴더에서 부르면 `_templates` 가 빈 목록을 낸다. 틀(`<플러그인>/templates/team/HANDBOOK.md`)만
+    고친 과제 브랜치는 거절도 알림도 검사 불가도 없이 rc 0 으로 지나간다. git 이 rc 0 이라 failures 에도 남지 않는다. 같은
+    클래스의 `Git.names` 는 `--full-tree` 를 쓰고 `touched` · `diff_names` 는 `:(top,literal)`
+    을 써서 하위 폴더에서도 맞다. 새 테스트의 틀 행(g-tpl · g-tpl-rm)은 모두 레포 뿌리에서만 불러 이 길을 보지 못한다. AC7
+    의 틀 고침 거절이 뚫린다.
+  plain: 결과 대조를 레포의 하위 폴더에서 실행하면 공통 규칙 틀을 고친 브랜치가 아무 말 없이 통과한다.
+  proposed_fix: '`git.run_err("ls-tree", "-r", "--full-tree", "--name-only", "-z",
+    rev)` 로 바꾼다. test_job_results.sh 에 하위 폴더(`$W/docs/tv`)에서 `v/g-tpl` 을 대조해 rc 1
+    과 틀 경로가 나오는 행을 더한다.'
+- agent: type-design-analyzer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 165
+  severity: IMPORTANT
+  summary: 결정 기록 칸에서 `- ` 로 시작하지 않는 글은 검사에서 빠진다 — - `_split` 은 파일을 머리 · 앞 세 칸 · `decision_lines(text)`
+    로 가른다. `decision_lines` 는 `- ` 로 시작하는 줄만 돌려준다(`team_files.py` 459). - 그래서 결정 기록
+    칸의 맨 앞이나 줄 사이에 문단, 들여 쓴 목록, `### …` 제목을 끼우거나 지워도 어느 비교에도 걸리지 않는다. 거절도 알림도 없다.
+    - 예를 들어 `## 결정 기록` 바로 아래에 「하지 않을 것의 둘째 줄은 풀렸다」 를 넣은 커밋이 통과한다. 시작 묶음은 뒤 담당자에게 이
+    파일을 읽을 것으로 가리킨다. - §1.2 의 표가 받는 변경은 「결정 기록 끝에 덧붙이기」 뿐이다. - 머리말과 목표 사이에 글을 끼우는
+    같은 종류의 구멍은 `g-head-gap` 이 막았는데, 결정 기록 쪽은 빠졌다. (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+    AC7)
+  plain: 과제 파일의 결정 기록 안에 글머리표 없는 문장을 끼워 넣으면 검사가 알아채지 못한다.
+  proposed_fix: '- `_split` 이 `team_files.intent_sections(text)["결정 기록"]` 의 빈 줄 아닌
+    줄 전부를 돌려주게 한다. 그러면 `_appended` 와 L 계산이 그 글도 본다. - 또는 `- ` 아닌 글을 따로 된 칸으로 두고 기준과
+    다르면 거절한다. - 맨 앞 · 줄 사이에 끼운 거절 행을 하나씩 더한다.'
+- agent: security-reviewer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 173
+  severity: IMPORTANT
+  summary: 'The new INTENT.md guard can be bypassed silently. `_split` represents
+    the 결정 기록 section only by `team_files.decision_lines()`, which keeps only lines
+    starting with `- ` (team_files.py:461), and Task 8 of the plan in this diff specifies
+    the same split. Any other text in that section is in neither the compared fields
+    nor the compared record. `_protected` also skips the task''s own folder, so nothing
+    else checks it. Path: on the task branch, a worker commits a change to INTENT.md
+    below the last `## 결정 기록` line that does not start with `- `. Examples are a paragraph
+    inserted between existing records, an edited or deleted indented continuation
+    line, or a new `## 목표` or `## 하지 않을 것` block after the records. `intent_sections`
+    still resolves the original four sections, so every field compares equal. In `_record_problem`
+    the record equals the parent''s, so `bad` stays empty. `job_results.py check`
+    therefore gets no problem and no `알림:` line from the guard. start_bundle.py:305
+    then lists the altered INTENT.md as required reading for the next agent. AC7 requires
+    rejecting any change to the record other than appending at the end. Found by reading
+    the code, not by running it; I saw no test for this case in test_job_results.sh.'
+  plain: 담당자가 과제 파일의 결정 기록 칸에 `- ` 로 시작하지 않는 글을 끼우거나 고치거나 지우면, 결과 대조가 거절도 알림도 없이 지나간다.
+  proposed_fix: In job_guard, compare the whole 결정 기록 section instead of the filtered
+    list. For example, have `_split` return `sections["결정 기록"].split("\n")` (every
+    line, with the leading and trailing blanks already trimmed by `intent_sections`)
+    as the record. Alternatively, keep `decision_lines` and add a problem when a task-branch
+    commit adds, changes or removes a non-blank line in that section that does not
+    start with `- `. Leave `team_files.decision_lines` unchanged for its other callers.
+    Add reject rows to test_job_results.sh for a paragraph inserted between records,
+    an edited continuation line, and a second `## 목표` block after the records.
+- agent: code-reviewer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 173
+  severity: IMPORTANT
+  summary: Text inserted into the decision record is invisible unless it starts with
+    `- ` — The guard compares only the record lines that start with `- `, and the
+    record section is not among the compared fields. - A worker can insert plain prose
+    or an indented line above or between existing decisions, for example under a `spec
+    승인` line. Both the field check and the record check then see no change, so the
+    result is rc 0 with no notice. - The design table accepts only appending at the
+    end of the record. The next worker's start bundle lists this `INTENT.md` as something
+    to read. - This is the same kind of gap that `g-head-gap` (`test_job_results.sh:789`)
+    closes for text between the header and `## 목표`. No row covers the decision record.
+    - (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md AC7)
+  plain: A worker can slip extra instructions between the leader's recorded decisions,
+    and the check neither rejects nor mentions it.
+  proposed_fix: Have the guard compare every non-empty line of the `결정 기록` section,
+    not only `- ` lines. Alternatively, reject any non-empty record line that does
+    not start with `- ` and was not in the base version. Add a test row that inserts
+    a prose line between two decisions.
+- agent: code-reviewer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 173
+  severity: IMPORTANT
+  summary: '`_split` keeps only `team_files.decision_lines(text)` for the decision
+    record, meaning lines that start with `- `. `FIELDS` covers only the header and
+    the first three sections. Any other line in the record is therefore never compared.
+    A worker can insert an indented line such as "  (this decision was withdrawn)"
+    directly under an earlier decision. Markdown renders it as part of that decision.
+    The `- ` lines are unchanged, so the result check accepts the branch with no refusal
+    and no notice. §1.2 and AC7 accept only appends at the end of the record. (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+    AC7)'
+  plain: A worker can change what an earlier decision says by adding an indented line
+    beneath it, and the check does not notice.
+  proposed_fix: Compare the whole decision-record section, not only its `- ` lines.
+    The smallest version is to refuse when the record's non-blank lines that do not
+    start with `- ` differ between baseline and tip. Add a test row that inserts an
+    indented line under an existing decision.
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 173
+  severity: IMPORTANT
+  summary: 결정 기록은 `team_files.decision_lines` 로만 견주는데, 이 함수는 `- ` 로 시작하는 줄만 남긴다. 그래서
+    앞 결정 줄 바로 아래에 `  (이 결정은 취소됐다 — …)` 같은 들여 쓴 글을 끼우거나, 기록 가운데에 `### 목표 고침` 절을 넣거나,
+    이미 있는 그런 글을 지워도 `_record_problem` 은 바뀐 것을 보지 못한다. `_split` 의 다른 칸에도 들지 않아 거절도
+    알림도 없다. 표가 받는 변경은 「결정 기록 끝에 덧붙이기」 뿐이다. 시작 묶음은 다음 담당자에게 INTENT.md 를 읽을 것으로 주므로
+    끼운 글이 그대로 읽힌다. 같은 꼴인 「머리말과 목표 사이에 끼운 글」 은 이 변경이 이미 거절한다(`g-head-gap` 행). (AC7)
+  plain: 결정 기록 중간에 목록 줄이 아닌 글을 끼워 앞 결정의 뜻을 바꿔도 검사가 알아채지 못한다.
+  proposed_fix: 결정 기록 칸 전체 글에서 `- ` 로 시작하지 않는 비지 않은 줄도 본다. 기준 판에 없던 그런 줄이 있거나 기준 판의
+    것이 바뀌었으면 `RECORD_CHANGED` 로 거절한다. 앞 결정 줄 아래에 들여 쓴 글을 끼운 브랜치가 rc 1 인 행을 더한다.
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 173
+  severity: IMPORTANT
+  summary: '결정 기록을 `team_files.decision_lines(text)` 로만 견주는데, 이 함수는 `- ` 로 시작하는 줄만
+    남기고 나머지를 버린다. FIELDS 는 머리 · 목표 · 지시 원문 · 하지 않을 것뿐이다. 그래서 결정 기록 칸 안의 `- ` 아닌 줄은
+    어느 쪽에서도 견주지 않는다. 예: 담당자가 기존 `- 결정 · …` 줄 바로 아래 가운데에 `  (이 결정은 취소됐다 — Y 로 간다)`
+    를 끼워 커밋한다. 그러면 `_record_problem` 에서 cur == was 이고 `_appended` 도 참이라 bad 에 들지 않는다.
+    거절도 알림도 없이 rc 0 이다. 끝 덧붙이기가 아니라 가운데 끼움이므로 AC7 의 「결정 기록 끝에 덧붙이기만 받는다」 를 어긴다. 이런
+    줄을 고치거나 지워도 같고, 결정 기록 뒤에 새 `## …` 절을 붙여도 아무 표시가 없다. 새 테스트는 머리말 뒤에 끼운 글(g-head-gap)은
+    막지만 결정 기록 안에 끼운 글을 재는 행은 없다.'
+  plain: 결정 기록의 줄 사이에 「- 」 로 시작하지 않는 글을 끼워 앞 결정의 뜻을 바꿔도 검사가 알아채지 못한다.
+  proposed_fix: '`_split` 이 결정 기록을 `intent_sections(text)["결정 기록"]` 의 모든 줄로 견주게 한다(앞뒤
+    빈 줄만 뺀다). 또는 칸에 `- ` 로 시작하지 않는 비어 있지 않은 줄이 새로 생기거나 바뀌면 RECORD_CHANGED 로 거절한다.
+    가운데에 들여 쓴 줄을 끼운 변이와 그 되돌림 변이를 테스트에 더한다.'
+- agent: type-design-analyzer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 173
+  severity: IMPORTANT
+  summary: 'INTENT.md 결정 기록 칸에서 `- ` 로 시작하지 않는 글의 변경이 거절도 알림도 없이 지나간다. `_split` 은
+    칸 셋과 머리를 값으로 담고, 결정 기록은 `team_files.decision_lines`(`- ` 줄만 거른다)로만 담는다. 그래서 그
+    칸의 문단 · 들여 쓴 줄 · 제목 줄은 FIELDS 에도 기록 비교에도 들지 않는다. 예: 담당자가 리더의 `- 결정 · …` 줄 바로 아래에
+    `  단, 이 결정은 취소한다` 를 끼우거나, 첫 결정 줄 앞에 `목표는 무엇이든 된다` 를 넣는다. 네 칸 값과 decision_lines
+    가 그대로라 `_appended` 는 참이고 problems 와 notes 가 모두 비어 rc 0 이다. 같은 자리에 `- ` 줄을 끼우면
+    거절된다. 머리말과 목표 사이의 글도 g-head-gap 행이 거절로 못 박았다. §1.2 표는 「결정 기록 끝에 덧붙이기」 만 받는다고 적으므로
+    새 통제가 뚫리는 길이다(AC7). 이 diff 의 test_job_results.sh 에는 이 꼴의 행이 없다.'
+  plain: 담당자가 리더의 결정 줄 밑에 뜻을 뒤집는 문장을 끼워 넣어도 결과 검사가 알아채지 못한다.
+  proposed_fix: 가드가 결정 기록 칸 전체를 보게 한다. 예를 들어 `_split` 이 `sections["결정 기록"]` 의 빈 줄
+    아닌 줄 전부를 기록으로 돌려주면 `_appended` · `_kept` · 정당한 기록 계산이 그 줄에도 그대로 적용된다(`decided`
+    는 `- 결정 · ` 머리를 따로 본다). 공용 `decision_lines` 는 다른 소비자가 있으니 바꾸지 않는다. test_job_results.sh
+    에 거절 행 둘(결정 줄 사이의 들여 쓴 줄, 첫 결정 줄 앞의 문단)을 더한다.
+- agent: type-design-analyzer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 173
+  severity: IMPORTANT
+  summary: 'The decision-record guard only sees lines that start with "- ". `_split`
+    returns the three other fields plus `team_files.decision_lines(text)`, and that
+    helper (team_files.py:459-461) drops every other line in the `## 결정 기록` section.
+    Those dropped lines are in neither the field values nor the record, so no comparison
+    covers them. A task-branch commit can edit or delete an indented continuation
+    line or plain paragraph under `## 결정 기록`, or insert prose above the first record
+    line. `guard` then returns no problem and no notice, and the result check can
+    pass. The design accepts only appending at the end of the record and rejects any
+    change to its earlier lines. Plan line 446 (Task 8) prescribes this split, and
+    the new guard rows in test_job_results.sh do not cover a non-"- " line. Limit:
+    the generator and `append_decision` write only "- " lines, so this needs hand-written
+    text in that section, but no check rejects such text (`check_tree` only calls
+    `intent_sections`). (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+    AC7)'
+  plain: A worker can rewrite or insert text in the protected decision-record section
+    without being refused or reported, as long as the line does not begin with "-
+    ".
+  proposed_fix: 'Build the guarded record from the whole section, `intent_sections(text)["결정
+    기록"].split("\n")` (blank lines may be dropped), and use it for `_record_problem`.
+    Keep the "- " filter only in `decided`, which looks for the `결정` line. Add three
+    reject rows: edit a continuation line, delete one, and insert prose above the
+    first record line.'
+- agent: pr-test-analyzer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 223
+  severity: IMPORTANT
+  summary: 'A commit that edits a protected INTENT.md section without a `결정` line
+    is accepted if a later commit edits the same section with one. - `producers()`
+    follows only parents whose section value equals the tip value. It stops at the
+    last commit that changed the section and never looks at earlier ones. - Example:
+    commit c1 adds a sentence to `목표` with no `결정` line. Commit c2 rewords another
+    sentence in `목표` and appends a `결정` line. - At the tip, `made=[c2]` and `loose=[]`,
+    so the check returns 0. The `알림:` line names only c2, while c1''s sentence is
+    still in the file. - The `머리` section has the same problem and is wider, because
+    it is the whole front matter compared as one value. An unapproved `paths` edit
+    is hidden by a later approved `branch` edit. - AC7 says a commit that edits these
+    sections without the line is refused, and that a partial revert is refused. -
+    The tests cover only the reverse order, approved then unapproved (`g-hex`, `g-hex-own`).
+    (`docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md AC7`)'
+  plain: If a worker quietly changes the goal and someone later makes an approved
+    edit to the same section, the quiet change is accepted and never mentioned.
+  proposed_fix: '- After finding an approved producer, keep walking its ancestors
+    back to the base. Refuse if any own commit changed that section without a `결정`
+    line and its change was not undone before the approved commit. - If full replacement
+    should be allowed, at least name every unapproved commit in an `알림:` line. - Add
+    three rows: unapproved then approved on different sentences (expect 1), unapproved
+    then reverted then approved (expect 0), and the same overlay on the front matter
+    (expect 1).'
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 242
+  severity: IMPORTANT
+  summary: '`producers` 는 끝 값을 마지막으로 낸 커밋에서 멈춘다. 같은 칸을 커밋 A 가 `결정` 줄 없이 고치고 뒤의 커밋
+    B 가 같은 칸의 다른 줄을 `결정` 줄과 함께 고치면 `made=[B]` 이고 449행의 `loose` 가 빈다. A 의 변경이 끝 판에
+    남아 있는데도 받고, 알림(455행)은 B 만 댄다. 설계 §1.2 와 AC7 은 그 줄 없이 고친 커밋을 거절하고, 받을 때마다 그 커밋을
+    알리라고 한다. 지시 원문 · 하지 않을 것 · 머리(`paths` 포함)는 여러 줄이라, 담당자의 몰래 고침 뒤에 리더의 정당한 재분해 고침이
+    얹히면 실제로 일어난다. 테스트는 반대 차례(결정 있는 고침 뒤 결정 없는 고침, 771-778행)만 본다. (AC7)'
+  plain: 담당자가 승인 없이 고친 지시가, 나중에 같은 칸을 정식으로 고친 커밋 뒤에 숨어 거절도 알림도 없이 받아들여진다.
+  proposed_fix: 끝 값을 낸 커밋에서 멈추지 말고 기준 판까지 그 칸을 바꾼 자기 커밋을 모두 본다. `결정` 줄 없는 커밋의 변경이
+    끝에 남아 있으면 `FIELD_CHANGED` 로 거절한다. 남았는지 가르기 어려우면 거절 쪽으로 두되, 그 커밋만 되돌린 경우는 지금처럼
+    받는다. 「A(결정 없음, 1행) → B(결정 있음, 2행)」 가 rc 1 인 행을 더한다.
+- agent: security-reviewer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 413
+  severity: IMPORTANT
+  summary: 'The new protected-file guard can be bypassed for simple tasks, because
+    the branch being checked can choose its own comparison baseline. When the merge-base
+    has no INTENT.md (the `job new` flow), `creator` is the first entry in `reversed(rows)`
+    that adds the file, and `start = creator` becomes the ground truth. `rows` comes
+    from `git log --topo-order`, which lists the first-parent line last, so merge
+    parent order decides which adding commit wins. Path: (1) the worker branches from
+    the fork point and commits a new INTENT.md with a changed goal, original instruction
+    or not-to-do section (commit S); (2) on S, the worker merges the real task branch,
+    resolves the add/add conflict to S''s version, keeps the decision lines appended
+    later, and publishes the result as the task branch. `creator` is then S, so `now[0][name]
+    == was[0][name]` holds for every field. The guard emits only the misleading FIELD_REVERTED
+    / RECORD_REVERTED notices (''no change remains, accepted'') and no problem. The
+    same goal edit made as a linear commit is refused. When the human-line gate is
+    on, the flow-approval version check may still catch an edit made after approval;
+    with the gate off nothing else in `_check` compares these fields. The deferral
+    table lists the parent-order choice but describes current code as refusing, which
+    is not true for this path. Traced by reading the code, not executed. The new tests
+    cover only the linear case (st-goal) and side branches whose base already has
+    the file (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md AC7)'
+  plain: For a small task whose task file is created on its own branch, a worker can
+    add a second, altered copy of that file on a side branch, merge it in a chosen
+    order, and have the checker treat the altered copy as the original.
+  proposed_fix: Do not choose among several candidate baselines. Collect every non-merge
+    commit in `rows` that adds the file where its parent lacks it. If there is more
+    than one, fail closed, e.g. `roots = [c for c, names, ps in rows if path in names
+    and len(ps) < 2 and (not ps or git.absent(ps[0], path))]` and, when `len(roots)
+    > 1`, append an UNREAD reason to `out.unknown` (exit 3) or a problem (exit 1).
+    Add a test to test_job_results.sh that builds the two-root merge in both parent
+    orders on a `job new` task and expects a non-zero exit.
+- agent: security-reviewer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 413
+  severity: IMPORTANT
+  summary: 'The own-task-file guard added by this change can be bypassed when INTENT.md
+    does not exist at the merge-base (the `job new` simple-task flow). `_own_intent`
+    takes as its trusted baseline the last-listed commit in `git log --topo-order`
+    that adds the file, and the worker can steer that order. Path: the legitimate
+    commit A adds INTENT.md; the worker creates a side commit S from the base that
+    adds INTENT.md with a different 목표, 지시 원문 or 결정 기록; the worker then merges the
+    two, resolves to S''s version, and picks the parent order that makes S the `creator`.
+    `start` is then S, so `now[0][name] == was[0][name]` for every field and only
+    a FIELD_REVERTED note (「끝에 남은 변경이 없다 — 받았다」) is emitted. `_record_problem` also
+    treats S''s forged record as legitimate, so `job_results.py check` gets no problem
+    from the guard. AC7 requires a 목표 edit after the creating commit to be refused.
+    The design doc records this hole as real (line 678: 「root steerable by parent
+    order … accepted silently」; line 618 ③) but leaves the code unchanged. I traced
+    this by reading the code and did not run it. (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+    AC7)'
+  plain: For a task whose file was first created on its own branch, a worker can add
+    a second, altered copy of the task file on a side branch and merge it, and the
+    check then treats the altered copy as the original and accepts it.
+  proposed_fix: Do not choose one root by log order. Collect every non-merge commit
+    in `rows` that adds the path where its parent lacks it. If there is more than
+    one, compare their `_split` results (fields and decision record) and, if they
+    differ, append to `out.problems` (or `out.unknown`) instead of picking a baseline.
+    Add a test that runs both parent orders of the A/S merge and expects a refusal
+    in each.
+- agent: code-reviewer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 413
+  severity: IMPORTANT
+  summary: When the merge-base has no INTENT.md (the normal `job new` flow for a simple
+    task), `creator` is the first commit in reversed topological order that adds the
+    file. If the branch has two roots that each add it, merge parent order decides
+    which one becomes the baseline. A worker can add a second INTENT.md with a different
+    goal on a side branch cut from the merge-base, then merge so that the side version
+    wins and its root is listed oldest. `was` and `now` are then both the forged version.
+    Every field compares equal at line 441, and the guard returns no problems. The
+    only output is the FIELD_REVERTED / RECORD_REVERTED notes, which wrongly say no
+    change remains. This breaks AC7's rule that changing the goal after the creating
+    commit is refused. The design doc admits the hole at line 618 item ③ and line
+    678, but leaves it open. (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+    AC7)
+  plain: For a task whose file is created on its own branch, a worker can swap in
+    a different goal through a merge, and the check accepts it while saying nothing
+    changed.
+  proposed_fix: Collect every non-merge commit on the branch that adds INTENT.md where
+    its parent lacks it. If there is more than one and their fields or records differ,
+    refuse or return "cannot check" (3) instead of picking one by order. Add test
+    rows for both parent orders.
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 413
+  severity: IMPORTANT
+  summary: '과제 파일이 기준 판에 없을 때(단순 작업의 보통 길), 이 변경이 새로 넣은 지킬 파일 검사를 지나가는 길이 있다. `creator`
+    는 과제 파일을 처음 더한 커밋이 여럿이어도 위상 차례로 첫 번째 하나를 말없이 기준으로 고른다. 경로: `job new` 커밋 A 뒤, 갈라진
+    자리에서 옆 줄기를 만들어 목표를 바꾼 INTENT.md 를 새로 더한 커밋 B 를 둔다. B 의 판을 그대로 쓰고 B 줄기를 첫 부모로 둔
+    merge 를 만든다. `git log --topo-order` 의 가장 오래된 커밋이 부모 차례에 따라 A 나 B 로 바뀌는 것을 임시 레포에서
+    확인했다. 그러면 start 가 B 가 되어 끝 판과 칸이 모두 같으므로 거절이 나오지 않는다. 결정 기록도 B 의 것이 정당한 기록이 된다.
+    알림은 나오지만 「커밋 A 가 고쳤으나 끝에 남은 변경이 없다 — 받았다」 라서 사실과 반대다. 원래 목표가 바뀐 채 남았는데 리더는 되돌려졌다고
+    읽는다. 문서의 판정 줄(678행)과 지휘 기록(618행)도 이 구멍이 실재한다고 적는다 (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+    AC7).'
+  plain: 담당자가 과제 파일을 옆 줄기에서 새로 만들어 합치면, 목표를 바꿔치기해도 검사가 받아 주고 「남은 변경이 없다」 고 잘못 알린다.
+  proposed_fix: 과제 파일을 처음 더한 커밋 후보(`path in names`, 부모에 그 파일이 없음)를 모두 모은다. 둘 이상이면
+    하나를 고르지 말고 `out.unknown` 에 후보 커밋 번호를 실어 검사 불가(3)로 멈춘다. 후보가 하나인 바른 흐름은 그대로다. 어느
+    쪽이 정당한지 정하는 설계 결정 없이 닫힌다. 부모 차례를 바꾼 두 merge 를 모두 거절 · 멈춤으로 무는 행을 tests/test_job_results.sh
+    에 더한다.
+- agent: type-design-analyzer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 446
+  severity: IMPORTANT
+  summary: '`결정` 줄 없는 칸 고침이 뒤 커밋의 `결정` 줄에 가려 통과한다 — - `producers` 는 끝 값을 마지막으로 낸 커밋만
+    찾고, `loose` 검사도 그 커밋만 본다. - 경로는 이렇다. 커밋 A 가 `하지 않을 것` 칸에서 금지 한 줄을 `결정` 줄 없이 지운다.
+    커밋 B 가 같은 칸의 다른 글자를 조금 고치며 `결정` 줄을 덧붙인다. - 끝 값은 B 의 것이라 `made=[B]`, `loose=[]`
+    가 된다. 그래서 거절 없이 받고, 알림은 B 만 말한다. A 의 변경은 끝에 남아 있는데 A 는 어느 줄에도 나오지 않는다. - 반대 차례(결정
+    있음 → 결정 없음)만 `g-hex` 행이 막는다. 위 차례를 무는 행은 없다. - AC7 은 그 줄 없이 칸을 고친 커밋을 거절하라고 한다.
+    §1.2 는 한계를 「지어 붙인 `결정` 줄은 알림으로 드러난다」 까지로 적었는데, 이 길은 알림도 없다. (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+    AC7)'
+  plain: 담당자가 목표나 금지 사항을 몰래 고친 뒤, 같은 칸을 결정 줄과 함께 한 번 더 건드리면 첫 고침이 보고되지 않고 통과한다.
+  proposed_fix: '- 끝 값을 낸 커밋에서 멈추지 말고, 칸의 값이 기준 판과 같아지는 자리까지 조상 쪽으로 따라간다. 그 사이에 칸을
+    고친 커밋마다 `decided` 를 본다. - 하나라도 `결정` 줄이 없으면 `FIELD_CHANGED` 로 거절한다. 기준 값으로 되돌린
+    자리에서 멈추므로 되돌림 규칙은 그대로다. - 「결정 없음 → 결정 있음」 차례의 거절 행을 `test_job_results.sh` 에 더한다.'
+- agent: code-reviewer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 449
+  severity: IMPORTANT
+  summary: An undecided field edit passes silently if a later decided commit touches
+    the same field — The guard checks for a `결정` line only on the commit that produced
+    the field's final value. - Commit c1 changes one line of `하지 않을 것`, `목표` or the
+    header with no `결정` line. Commit c2 then edits another line of the same field
+    and appends a `결정` line. - `producers()` stops at c2 because its parent's value
+    differs, so `made=[c2]` and `loose=[]`. The check returns 0. - c1's change stays
+    in the tip, and the only notice names c2. The header field bundles `branch`, `paths`
+    and any text before `## 목표`, so this overlap is easy to hit. - AC7 and §1.2 reject
+    a commit that edits a field outside the decision record without a `결정` line in
+    the same commit. - The tests cover only the reverse order (decided, then undecided)
+    in `g-hex` and `g-hex-own`, `plugins/spec-distill/tests/test_job_results.sh:771-778`.
+    - (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md AC7)
+  plain: If a worker quietly changes the task's goal and the leader later makes an
+    approved edit to the same section, the worker's change is accepted and nobody
+    is told.
+  proposed_fix: 'Track a legitimate value per field along ancestry, as is already
+    done for the decision record. - A decided commit advances the legitimate value
+    only if its parent''s value was already legitimate. An undecided commit leaves
+    it unchanged. - Accept only when the tip value equals the legitimate value. Otherwise
+    reject and name the undecided commit. - Add a test row: undecided edit of line
+    A, then decided edit of line B in the same field, expect rc 1 naming the first
+    commit.'
+- agent: code-reviewer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 449
+  severity: IMPORTANT
+  summary: Reverting an undecided edit is still rejected when a decided edit came
+    before it — The documented way to clear a rejection does not work in this sequence.
+    - c1 changes the goal A→B with a `결정` line, which is the valid re-decomposition
+    flow. c2 changes B→C without one and is rejected. c3 reverts to B, as the rejection
+    message instructs. - The tip value B still differs from the base value A, so the
+    "no remaining change" branch is skipped. `producers()` returns c3 because its
+    parent holds C. c3 has no `결정` line, so the check rejects again and now blames
+    the revert commit. - §1.2 says a field edited without a `결정` line and then reverted
+    is accepted with a notice. AC7 says a goal edited without a `결정` line and then
+    reverted passes. - The test `g-goal-back` covers only a revert to the base value.
+    - (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md AC7)
+  plain: After an approved goal change, undoing a later unapproved change exactly
+    as the error message says still gets the branch rejected.
+  proposed_fix: The legitimate-value tracking in finding 1 fixes this too, because
+    the tip value B equals the legitimate value set by c1. Add a test row for decided
+    edit, undecided edit, revert, expecting rc 0 and a notice naming c2 and c3.
+- agent: pr-test-analyzer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 449
+  severity: IMPORTANT
+  summary: 'A task-file field edit made without a `결정` line is accepted if a later
+    commit edits the same field again with one. `_Versions.producers` (223-243) walks
+    back from the tip and stops at the commit that produced the final value. Only
+    that commit is checked by `decided()`. Example: commit A changes the goal with
+    no `결정` line. Commit B fixes one typo in the goal and appends a `결정` line. Then
+    made=[B], loose=[], and the result is rc 0 with a FIELD_DECIDED notice naming
+    only B. A''s change survives in the final text but appears in neither the rejection
+    nor the notice. This is not a revert, because the final value still differs from
+    the base. AC7 and §1.2 say a commit that edits the field without that line is
+    rejected, and every accepted edit is announced. The cause is the plan''s rule
+    at lines 448 and 450 of docs/superpowers/plans/2026-11-29-team-layout-repairs-plan1.md,
+    which looks only at the last own commit that changed the field. The plan''s test
+    table has no row for this order. The existing tests g-hex and g-hex-own (test_job_results.sh
+    771-778) cover only the opposite order, decided then undecided. Test criticality
+    8/10. (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md AC7)'
+  plain: If a worker changes the task goal without approval, then makes a small second
+    edit with a decision line, the check passes and never mentions the first change.
+  proposed_fix: 'In job_guard, continue from each producing commit to its parent''s
+    value until the field equals the base value. Require every non-merge commit on
+    that path to pass `decided()`, and reject with FIELD_CHANGED naming the first
+    that does not. Stopping at the base value keeps "edit, revert, then decided edit"
+    accepted. Add three rows to test_job_results.sh: (1) undecided goal edit, then
+    decided edit of the same field: rc 1, names the first commit; (2) two decided
+    edits: rc 0, both commits in the notice; (3) undecided edit, revert, decided edit:
+    rc 0. Correct plan lines 448-450 to match.'
+- agent: type-design-analyzer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 449
+  severity: IMPORTANT
+  summary: '`결정` 줄과 함께 받은 칸 고침 뒤에 생긴 무단 고침은, 거절 문구대로 되돌려도 계속 거절된다. 이력: c1 이 목표를 X
+    로 고치고 같은 커밋에 `결정` 줄을 덧붙인다(받는 변경). c2 가 `결정` 줄 없이 목표를 Y 로 고친다. c3 이 c2 를 되돌려 다시
+    X 로 만든다. 끝 값 X 가 기준과 달라 441행의 되돌림 갈래에 들지 않는다. `producers` 는 값이 같은 부모만 따라가는데 c3
+    의 부모 c2 는 Y 라서 made=[c3] 에서 멈추고 c1 에 닿지 않는다. c3 은 결정 줄을 덧붙이지 않았으므로 `decided` 가
+    거짓이고 FIELD_CHANGED 로 거절된다. 그 문구는 c3 을 가리키며 「되돌리는 커밋을 더한다」 고 하지만 c3 이 바로 그 커밋이다.
+    설계 §1.2 「되돌림」 은 `결정` 줄 없이 고친 커밋도 되돌리면 받고 알린다고 정했다(AC7). 남는 탈출구는 담당자가 되돌림 커밋에 `결정`
+    줄을 지어 붙이는 것뿐이다. g-goal-back 행은 기준 값으로 돌아가는 경우만 재서 이 길을 물지 않는다.'
+  plain: 리더가 승인한 목표를 담당자가 실수로 고쳤다가 원래대로 돌려놓아도 검사가 계속 거절한다.
+  proposed_fix: 칸에도 기록 쪽과 같은 「정당한 값」 을 둔다. 기준 값에서 시작해 `결정` 줄과 함께 고친 커밋만 값을 옮기고, 끝
+    값이 정당한 값과 같으면 받고 c2 · c3 을 알림으로 낸다. 작게 고치려면 loose 커밋의 값이 조상 가운데 받은 커밋의 값과 같을 때
+    되돌림으로 본다. 테스트는 c1 → c2 → c3 이 rc 0 이고 알림이 나오는 행과, c3 이 X 도 기준도 아닌 값이면 거절되는 짝을
+    더한다.
+- agent: security-reviewer
+  file: plugins/spec-distill/scripts/job_results.py
+  line: 281
+  severity: IMPORTANT
+  summary: 새 지킬 파일 통제(job_guard.guard)는 명령줄 `check`(_check, 459행)에서만 돌고, 결정 기록의 받음
+    줄을 다시 재는 receipt()(281행)와 failed_attempts()(335행)는 guard 없이 check_result 만 부른다.
+    그래서 담당자가 과제 브랜치에서 RULES.md · 다른 과제 폴더 · 자기 과제 파일의 목표 칸을 고치고, 꼴이 맞는 `- 결과 받음 ·
+    <날짜> · 「implement-…md · <head> · …」` 줄을 자기 INTENT.md 결정 기록 끝에 직접 덧붙이면(덧붙이기는 guard
+    도 받는다) team_status.progress 가 그 줄을 세어 단계를 「구현 끝」 · 「결과 받음」 으로 올린다. 리더가 정상으로 받은
+    뒤에 담당자가 RULES.md 나 다른 과제 폴더를 고쳐도 같다 — receipt 의 touched 경로(예약 · 산출물 · 설계 · 자기
+    과제 폴더)에 그 파일들이 없어 「받은 뒤 바뀜」 이 되지 않는다. 설계 §1.2 는 「받음 줄은 단계 계산의 다시 계산이 지킨다」, 형식
+    정본 §5 · §10 은 「대조를 다시 계산해 통과할 때만 센다」 고 적었지만 그 다시 계산에 이 변경이 더한 거절이 빠져 있다(AC7 의
+    통제를 지나가는 길).
+  plain: 담당자가 고치면 안 되는 파일을 고쳐도, 「결과 받음」 줄을 스스로 적어 넣거나 이미 받은 뒤에 고치면 상태 계산이 거절하지 않고
+    구현이 끝난 것으로 센다.
+  proposed_fix: 'receipt() 에서 main 을 확인한 뒤 같은 guard 를 돌려 거절이나 검사 불가면 세지 않는다. 예 — `g
+    = job_guard.guard(git, main, tip, team, job)` 다음에 `if g.problems or g.unknown:
+    return NOT_COUNTED, notes + [file_note(NOT_COUNTED_HEAD, last.name, (g.problems
+    + g.unknown)[0])], latest`. failed_attempts() 의 산 받음 줄 판정도 같은 함수를 거치게 한다(main
+    을 인자로 넘긴다). 테스트는 두 행을 더한다 — RULES.md 를 고친 브랜치에 손으로 적은 받음 줄이 「세지 않음」 이 되는 행, 받은
+    뒤 RULES.md 를 고친 브랜치가 「받음」 으로 남지 않는 행.'
+- agent: pr-test-analyzer
+  file: plugins/spec-distill/scripts/job_results.py
+  line: 281
+  severity: IMPORTANT
+  summary: 'The guard on the three protected files runs only in `_check` (lines 459-462).
+    `receipt()`, which the stage calculation uses to re-judge a `결과 받음` line, calls
+    `check_result(git, tip, team, job, last.name)` without it. The post-receipt change
+    list (line 292) covers only reserved paths, outputs, the design file and the job''s
+    own folder. Two paths get through. (a) A worker edits RULES.md, another job''s
+    folder or its own goal field, then appends a well-formed `결과 받음` line with the
+    right head to its own INTENT.md. The stage becomes 「구현 끝」 or 「결과 받음」. (b) After
+    the leader records a real receipt, a later commit edits RULES.md or another job''s
+    folder. The receipt stays valid. Design §1.2 relies on the opposite: 「받음 줄은 단계
+    계산의 다시 계산이 지킨다」. references/team-files.md:675 also says a receipt that does not
+    pass the current §5 check is not counted, and §5 now includes the guard. Plan
+    line 454 chose not to call the guard from `receipt`, but no test or published
+    limit records that gap. The `rcpt` rows never use a guard-violation branch. (design
+    §1.2, AC7)'
+  plain: The check that stops a worker changing protected files runs once. The later
+    status calculation that confirms "this result was accepted" does not repeat it,
+    so a self-written acceptance line or a later edit goes through.
+  proposed_fix: 'Call `job_guard.guard` in `receipt()`. Return NOT_COUNTED with the
+    first problem or unknown reason as the notice. Add two rows to tests/test_job_results.sh:
+    `rcpt` on v/g-rules with a valid receipt line gives 「세지 않음」, and a commit editing
+    RULES.md after a valid receipt is also not counted. Keep v/g-merge as the positive
+    pair. If the omission is intended, correct the design sentence and team-files.md:675,
+    and pin the behaviour as a known limit.'
+- agent: comment-analyzer
+  file: plugins/spec-distill/scripts/job_results.py
+  line: 281
+  severity: IMPORTANT
+  summary: 단계 계산이 지킬 파일 검사를 다시 하지 않는다 — - 정본은 단계 계산이 「대조를 다시 계산해 통과할 때만」 받음 줄을 센다고
+    말합니다. 이 변경은 그 대조(§5)에 지킬 파일 셋을 더했습니다. - 그러나 `job_guard.guard` 는 명령줄 `_check`(459행)에서만
+    불립니다. `receipt()` 는 `check_result(git, tip, team, job, last.name)` 만 부릅니다. - 뚫리는
+    경로는 이렇습니다. 과제 브랜치가 `RULES.md` 를 고치고, 자기 INTENT.md 결정 기록 끝에 꼴이 맞는 `결과 받음` 줄을 스스로
+    덧붙입니다. `job_results.py check` 는 1 로 거절하지만 단계 계산은 그 줄을 받음으로 셉니다. - 정상으로 받은 뒤에 규칙
+    파일을 고친 커밋도 같습니다. 그 경로가 예약이나 산출물에 없으면 「받은 뒤 바뀜」 에 들지 않습니다. 남는 신호는 종료 코드를 바꾸지 않는
+    「예약 밖 변경」 알림뿐입니다. - (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+    AC7)
+  plain: 담당자가 규칙 파일을 고치고 「결과 받음」 줄을 직접 써 넣으면, 상태 화면은 거절된 결과를 받은 것으로 보여 줍니다.
+  proposed_fix: '`receipt()` 에서 `job_guard.guard(git, main, tip, team, job)` 를 불러
+    problems 나 unknown 이 있으면 `NOT_COUNTED` 로 내고 사유를 싣습니다. 일부러 받을 때만 보는 설계라면 정본 430행과
+    675행에 「지킬 파일 셋은 다시 보지 않는다」 를 적고 설계의 「남는 것」 에 올립니다.'
+- agent: pr-test-analyzer
+  file: plugins/spec-distill/scripts/roadmap_status.py
+  line: 263
+  severity: IMPORTANT
+  summary: '`Git.touched` now uses `--diff-merges=remerge`. For a merge with three
+    or more parents, git writes `diff: warning: Skipping remerge-diff for octopus
+    merges.\n` to stdout with rc 0 and empty stderr, so the new stderr check at line
+    269 does not catch it. The text is parsed as a path. Measured in temp repos: (1)
+    A clean octopus merge of main plus another branch, with no hand edits, returns
+    that warning as a touched file. The old `--no-merges` call returned nothing. The
+    fake path ends in a newline, so `PATH_NOT_IN_TREE_RE` does not match, `absent()`
+    returns False and records a git failure. From the code, a valid receipt then turns
+    into 「받은 뒤 바뀜」 with a nonsense file name. (2) The warning has no NUL after it,
+    so it joins the next path: `src/a.txt` came back as `diff: warning: …\nsrc/a.txt`.
+    (3) A hand edit inside an octopus merge is never named. In `job_guard._protected`
+    the same text can become a 「지킬 파일 diff: warning: …」 notice with 「(찾지 못함)」 in place
+    of the commits, which loses the AC7 revert notice. These cases fail closed on
+    the receipt side. The existing four-parent fixture (oc1r) checks only rc 0 through
+    the guard, so it does not see this. (design §3.1 b5, AC7)'
+  plain: When one merge joins three or more branches, git prints a warning where file
+    names are expected, and the code treats that warning as a changed file. A clean
+    merge then cancels an accepted result.
+  proposed_fix: 'Handle merges with more than two parents separately. List them with
+    `--min-parents=3` and compare the paths against every parent, or return None with
+    a clear reason so the result is 검사 불가. Never parse the warning as a path. Add
+    two `rcpt` rows: an octopus merge with no hand edit stays 「받음」 (or gives the explicit
+    unreadable reason), and an octopus merge with a hand edit in a reserved path names
+    the real file. Also assert that the oc1r output does not contain `diff: warning`.'
+- agent: code-reviewer
+  file: plugins/spec-distill/scripts/roadmap_status.py
+  line: 266
+  severity: IMPORTANT
+  summary: '부모가 셋 이상인 merge 뒤에는 바뀐 것이 없어도 「받은 뒤 바뀜」 이 된다 — git 은 부모가 셋 이상인 merge 에서
+    remerge 비교를 건너뛴다. 이때 `diff: warning: Skipping remerge-diff for octopus merges.`
+    를 표준 오류가 아니라 표준 출력에 낸다. rc 는 0 이고 표준 오류는 비어 있어 새로 넣은 `err.strip()` 검사를 지나간다. (`docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md`
+    AC7 · §3.1 b5) - 이 글에는 NUL 이 없어, 바로 다음 커밋의 첫 파일 이름 앞에 붙는다. 실측 출력은 `diff: warning:
+    … merges.\nsrc/b.py\0` 이었다. - 충돌도 손 고침도 없는 octopus merge 하나만 있어도 이 글이 바뀐 파일 이름으로
+    들어온다. - `receipt()` 의 `_same_since` 는 이 이름을 `git.absent` 로 확인한다. 이름에 줄바꿈이 들어 있어
+    `PATH_NOT_IN_TREE_RE` 가 맞지 않으므로 「없음」 이 아니라 git 실패로 센다. - 결과로 받음 줄이 「받은 뒤 바뀜: diff:
+    warning: …」 로 낡고, git 실패가 `failures` 에 남는다. `--no-merges` 를 쓰던 이전 코드에는 없던 동작이다.
+    - 반대로 octopus merge 안의 손 고침은 어느 파일인지 드러나지 않는다. - `job_guard._protected` 도 같은 함수를
+    쓰므로, 이 경고 글이 지킬 파일 이름으로 나오는 알림이 생기고 다음 커밋의 진짜 경로는 알림에서 빠진다. - 설계 미룸 표의 「부모가 셋
+    이상」 행은 결과 대조의 merge 판정 차례 의존에 관한 것이라 이 문제를 담지 않는다.'
+  plain: 브랜치 셋 이상을 한 번에 합친 커밋이 있으면, git 의 경고 문장을 파일 이름으로 잘못 읽어 멀쩡한 결과를 「받은 뒤 바뀌었다」
+    고 판정한다.
+  proposed_fix: octopus merge 를 remerge 목록에서 따로 다룬다. - 두 부모 이하의 커밋은 지금 호출에 `--max-parents=2`
+    를 더해 센다. - 부모가 셋 이상인 커밋은 `--min-parents=3 --format=%H` 로 따로 찾는다. 그 커밋에서 부모 어느
+    쪽과도 다른 파일(`--diff-merges=combined --name-only`)만 바뀐 것으로 세거나, 셀 수 없다는 사유를 분명히 남기고
+    `None` 을 돌려준다. - `tests/test_job_results.sh` 에 받은 뒤 깨끗한 octopus merge(그대로 「결과
+    받음」)와 octopus 안 손 고침(「받은 뒤 바뀜」) 두 행을 둔다.
+- agent: type-design-analyzer
+  file: plugins/spec-distill/scripts/roadmap_status.py
+  line: 1422
+  severity: IMPORTANT
+  summary: 같은 이름의 과제가 두 브랜치에 있으면 한쪽의 겹침이 사라진다 — - `scanned` 는 과제 이름을 키로 쓰는 dict 다.
+    `task_jobs` 는 (이름, 브랜치) 짝마다 `scan` 을 부르므로, 같은 이름의 둘째 과제가 첫째의 `paths` 를 덮어쓴다. -
+    첫째만 블록 예약과 겹치면 겹침 줄이 나오지 않고 개수도 틀린다. - 같은 이름이 두 브랜치에 있는 것은 형식 정본 §10 이 「둘 다 싣는다」
+    고 정한 경우이고, `test_team_tasks.sh` 172 행의 `dup` 픽스처로도 있다. 보고의 `job_overlaps` 항목에는
+    브랜치 칸이 없어 어느 쪽인지도 가르지 못한다. (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+    AC9)
+  plain: 이름이 같은 과제가 두 브랜치에 있으면, 한쪽이 다른 에픽과 같은 파일을 예약했다는 안내가 조용히 빠진다.
+  proposed_fix: '`scanned` 를 `(이름, 브랜치 또는 tip, paths)` 의 목록으로 두고 항목마다 겹침을 낸다. 또는 같은
+    이름의 `paths` 를 합친다. `dup` 픽스처의 앞 브랜치에만 겹치는 경로를 둔 행을 더한다.'
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/team_check.py
+  line: 391
+  severity: IMPORTANT
+  summary: The append-only check is silently skipped when the base tree cannot be
+    read — - The b2 fix reports "검사 불가" only when `old is None and _has_path(...)`.
+    `_has_path` uses `git rev-parse --verify --quiet <commit>:<path>` and treats every
+    non-zero exit as "path absent". - I deleted a subtree object in a scratch repo.
+    `cat-file blob` returned 128, and `rev-parse --quiet` returned 1, the same code
+    as a path that really is absent. - With an unreadable base tree, neither `errors`
+    nor `unknown` gets a line from this check. Rewritten earlier lines in `original.md`
+    then go unnoticed, and the check can exit 0. - This can happen with a damaged
+    object. By the same logic it should also happen in a treeless partial clone that
+    is offline, which I did not test. - AC3 requires exit 3 when the base has the
+    path but it cannot be read. - The design's 미룸 table appears to defer this ("기준
+    이력의 경로 판정이 git 실패를 「없음」 으로 읽음"), calling it out of scope and limited to damaged
+    objects. However, this fix itself relies on that helper, and here it fails open.
+    (`docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md` AC3)
+  plain: If git cannot read the base version's folder, the tool assumes the file never
+    existed and passes without comparing anything.
+  proposed_fix: 'Use a three-way check (present, confirmed absent, unreadable), as
+    `roadmap_status.Git.absent` already does by matching git''s "does not exist in"
+    message under `LC_ALL=C`. Skip only on confirmed absence: ```python if old is
+    None and not _confirmed_absent(top, commit, team.original): unknown.append(BASE_UNREAD
+    % (team.original, ref)) ``` Add a test row with a missing base subtree that expects
+    exit 3.'
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/team_check.py
+  line: 391
+  severity: IMPORTANT
+  summary: 'AC3 을 위해 더한 분기가 git 실패를 「기준에 사본이 없음」 으로 읽어 덧붙이기 검사를 조용히 건너뛸 수 있다. `_has_path`
+    는 `rev-parse --verify --quiet` 의 rc 가 0 이 아니면 이유를 가리지 않고 False 다. 임시 레포에서 기준 커밋의
+    하위 트리 객체를 없애자 `cat-file blob` 은 rc 128, `rev-parse` 는 rc 1 이었다. 이때 `old` 는 None,
+    `_has_path` 는 False 라 BASE_UNREAD 도 덧붙이기 어긋남도 나오지 않는다. 다른 문제가 없으면 나무 검사는 「통과」(0)로
+    끝난다. 이 분기가 잡는 것은 파일 객체만 없고 트리는 온전한 경우뿐이다. 가려지는 오류: 트리 객체 손상 · 누락, git 을 띄우지 못함(rc
+    -1). 미룸 표 497행은 「손상된 객체에서만 나고 범위 밖 함수」 라며 미루지만, 읽지 못하는 기준 판이 바로 AC3 의 대상이다. 그
+    함수를 이 자리에서 부르게 한 것도 이 변경이다. 696행은 AC3 을 「구현됨」 으로 센다 (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+    AC3).'
+  plain: 기준 브랜치의 폴더 정보를 git 이 읽지 못하면 「원래 없던 파일」 로 여겨, 원자료를 고쳤는지 보지 않고 통과시킨다.
+  proposed_fix: 이 자리에서는 확인된 부재와 읽기 실패를 가른다. `ls-tree` 를 GIT_ALLOWED 에 더해 `git ls-tree
+    -z <commit> -- <path>` 로 본다. rc 0 에 빈 출력이면 없음, rc 가 0 이 아니면 BASE_UNREAD 로 검사 불가(3)다.
+    임시 레포에서 정말 없는 경로는 rc 0, 트리 객체가 없을 때는 rc 1 로 갈리는 것을 확인했다. 기준의 트리 객체를 없앤 행을 tests/test_team_write.sh
+    의 b2 행 옆에 더한다.
+- agent: comment-analyzer
+  file: docs/superpowers/plans/2026-11-29-team-layout-repairs-plan1.md
+  line: 26
+  severity: SUGGESTION
+  summary: Lines 26 and 712 commit commands that contain one user's home directory
+    and a version-pinned plugin cache (`/Users/…/cache/devbrew/spec-distill/9.3.5/…`).
+    The implementer already had to replace 9.3.5 with 10.1.0, so the commands were
+    stale before execution finished.
+  plain: The commands only work on one person's machine with one old plugin version
+    installed.
+  proposed_fix: Use placeholders such as `<spec-distill 캐시>/scripts/suite_lock.py`
+    and `<주 작업 폴더>`, and say that the dispatch message supplies the real paths.
+- agent: comment-analyzer
+  file: docs/superpowers/plans/2026-11-29-team-layout-repairs-plan1.md
+  line: 73
+  severity: SUGGESTION
+  summary: 'The plan contradicts itself about the base. Line 43 says #346 is already
+    merged into the default branch and raised the version to 10.2.0. Task 1 Step 1
+    tells the worker to compare against `4edf39c1` (the #354 merge, before #346) and
+    stop if `plugins/spec-distill` differs, which #346 guarantees. Line 691 still
+    treats #346 as an open PR. The implementer had to override this stop with a ruling.'
+  plain: The first step of the plan tells the worker to stop because of a change the
+    plan itself says was already merged.
+  proposed_fix: 'Use the #346 merge commit `79596e51`, or state the real condition:
+    stop only if origin/main has spec-distill changes that HEAD lacks. Drop the "(지금
+    #346 이 10.2.0)" aside.'
+- agent: silent-failure-hunter
+  file: docs/superpowers/plans/2026-11-29-team-layout-repairs-plan1.md
+  line: 176
+  severity: SUGGESTION
+  summary: The plan still prescribes rules that were later overturned — - Task 3 still
+    says to accept a deleted source if its path was ever in the base history (`_in_history`).
+    That is the bypass the security review reproduced, and the user replaced it with
+    the ancestor rule on 2026-11-29. It contradicts AC1. - Line 348 (compare with
+    the filtered version only) and line 447 (judge the decision record only by net
+    change) were also overruled. - The shipped code and `team-files.md` follow the
+    newer source rule, so only the plan is stale. Anyone re-running or copying from
+    it would bring the hole back.
+  proposed_fix: Add a short note at each of these places pointing to the superseding
+    decision in the design doc's `## 결정 기록` or `## 판정`.
+- agent: type-design-analyzer
+  file: docs/superpowers/plans/2026-11-29-team-layout-repairs-plan1.md
+  line: 179
+  severity: SUGGESTION
+  summary: Task 3 still specifies the superseded rule. `_in_history` and `GONE_FRAMING`
+    (lines 176-224) accept a source whose path was ever in the base history. The user
+    replaced that on 2026-11-29 with "the source commit is an ancestor of the base",
+    which is what design §1.1 / AC1 and the code now do. Line 447 (the record is judged
+    only on the net change) was likewise overruled by a Task 8 ruling. The plan marks
+    neither, so a reader re-running it would reopen the hole.
+  plain: The committed plan still describes a rule that was found unsafe and replaced.
+  proposed_fix: Add one line at each spot saying it was superseded, pointing to the
+    design's decision record.
+- agent: pr-test-analyzer
+  file: docs/superpowers/plans/2026-11-29-team-layout-repairs-plan1.md
+  line: 223
+  severity: SUGGESTION
+  summary: The committed plan still describes two rules that were replaced during
+    implementation. Lines 176-192 and 223-225 accept a deleted source if its path
+    was ever in the base history (`_in_history`). AC1 and the code now require the
+    source commit to be an ancestor of the base. The old rule is the hole the user
+    closed on 2026-11-29. Line 447 says the decision record is judged only by net
+    change, but the code judges it commit by commit. The design doc records both changes;
+    the plan does not point to them.
+  plain: The plan still tells readers to build a check that was found to be bypassable
+    and has since been replaced.
+  proposed_fix: Add one line under Task 3 and one under Task 8 saying the rule was
+    replaced, pointing to the design doc's `## 결정 기록` (2026-11-29) and `## 판정`.
+- agent: code-reviewer
+  file: docs/superpowers/plans/2026-11-29-team-layout-repairs-plan1.md
+  line: 224
+  severity: SUGGESTION
+  summary: 'The plan accepts a deleted source if its path was ever in the base history
+    (`_in_history`), and it has the format reference say 「기준 이력에 한 번이라도 있었을 때만 받는다」.
+    That is the hole reproduced during implementation: commit different content at
+    a path that exists in base history, copy it, then delete it. §1.1 and AC1 now
+    require the source commit to be an ancestor of the base. `team_check.check_tree`
+    already does this with `is_ancestor`, so only the plan is wrong. (`docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md`
+    AC1)'
+  plain: The plan still tells a reader to build a check that was found to be bypassable,
+    although the real code uses the fixed check.
+  proposed_fix: Add one line at the top of Task 3 saying the 2026-11-29 user decision
+    replaced the condition with 「출처 커밋이 기준의 조상」, and point to the design's §1.1 and
+    decision record. **2. Task 8 still says the decision record is judged only on
+    the net change** (confidence 82)
+- agent: comment-analyzer
+  file: docs/superpowers/plans/2026-11-29-team-layout-repairs-plan1.md
+  line: 224
+  severity: SUGGESTION
+  summary: Task 3 (lines 175-181 and 224-225) still specifies the rule the user replaced
+    on 2026-11-29. It tells the implementer to build `_in_history(...)` and to accept
+    a source whose path was "기준 이력에 한 번이라도 있었을 때". That is the rule the security review
+    showed could be bypassed. The shipped code requires the source commit to be an
+    ancestor of the base (`is_ancestor`). `_in_history` does not exist, and the `GONE_FRAMING`
+    and `HISTORY_SHALLOW` texts differ from the plan's "글자 그대로" constants.
+  plain: The plan still tells a reader to build the version of the check that was
+    found to be unsafe.
+  proposed_fix: Add a note at the top of Task 3 saying the condition was replaced
+    by "출처 커밋이 기준의 조상" (설계 §1.1 · AC1 · 결정 기록 2026-11-29), and that the `_in_history`
+    and constant texts below are historical.
+- agent: code-reviewer
+  file: docs/superpowers/plans/2026-11-29-team-layout-repairs-plan1.md
+  line: 447
+  severity: SUGGESTION
+  summary: 「결정 기록은 이 순 판정만 본다」 was overruled during implementation. `job_guard._record_problem`
+    judges every commit and also refuses new decision lines written inside a merge.
+    The plan's own text would accept branches the code refuses. The reversal is recorded
+    only in the design's `## 판정` section.
+  plain: The plan describes a looser check than the one that was built.
+  proposed_fix: Add a pointer at that bullet to the design's `## 판정` Task 8 rulings.
+    **3. The AC6 test never exercises the `INTENT.md` line of `.gitattributes`** (confidence
+    82)
+- agent: comment-analyzer
+  file: docs/superpowers/plans/2026-11-29-team-layout-repairs-plan1.md
+  line: 447
+  severity: SUGGESTION
+  summary: Task 8 says "결정 기록은 이 순 판정만 본다". The controller overruled that sentence,
+    and the shipped `_record_problem` does per-commit judging with a legitimate-record
+    walk. Lines 408 and 705 also say the module uses `Git.changed_by` and `job_results._oid`
+    and writes no `git log` of its own, with one `ls-tree` as the only exception.
+    `job_guard.py` calls neither helper, and `_commits` runs its own `log` and `show`.
+  plain: The plan's description of the new guard module does not match how the module
+    works.
+  proposed_fix: Add a short "구현에서 바뀐 것" note to Task 8 pointing to the design document's
+    `## 판정` rulings (I1 and the legitimate-record L rule), and correct the helper
+    list.
+- agent: silent-failure-hunter
+  file: docs/superpowers/plans/2026-11-29-team-layout-repairs-plan1.md
+  line: 454
+  severity: SUGGESTION
+  summary: Protected-file edits made after acceptance do not invalidate the acceptance
+    — - The plan states that the `receipt` recalculation does not call the guard.
+    `receipt` looks only at reserved paths, outputs, the design file and the task's
+    plan files. - A commit made after the 받음 line that edits `RULES.md` or another
+    task's folder therefore leaves the state at "결과 받음". At most it shows as an "예약
+    밖 변경" info line. - An edit to the task's own goal in `INTENT.md` shows nothing
+    at all. - This fits the approved scope of checking when the result is received.
+    However, the design's "남는 것" list does not disclose it.
+  proposed_fix: Add this to the "남는 것" list and to `plugins/spec-distill/references/team-files.md`,
+    or have the leader rerun the result check just before merge.
+- agent: comment-analyzer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-a-gates-and-walk.md
+  line: 3
+  severity: SUGGESTION
+  summary: 보고가 근거로 드는 앞선 조사 `e4-current-state.md`(3행 D1 · 57행 G 절 · 95행 F 절)가 레포에
+    없다. HEAD 에서 그 이름이 나오는 파일은 이 보고뿐이고, `e4-research/` 에는 보고 셋과 `unlisted-locks-sweep.md`
+    만 있다. 뒤에 읽는 사람은 그 절들을 확인할 수 없고, F 절을 근거로 든 95행의 주장은 실제로 틀렸다.
+  plain: 커밋되지 않은 문서를 근거로 들어 나중에 확인할 길이 없다.
+  proposed_fix: 3행에 「커밋하지 않은 작업 메모」 라고 밝히고, 57 · 95행은 레포 안의 자리(파일:줄)를 근거로 바꾼다.
+- agent: code-reviewer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-a-gates-and-walk.md
+  line: 95
+  severity: SUGGESTION
+  summary: 'The report misstates E4''s path reservation — The report says `start_bundle.py`,
+    `team_status.py`, `repo_defaults.py` and `conductor_ledger.py` are outside E4''s
+    path reservation, and line 95 cites `roadmap.md:94` for the first three. - At
+    `8380f389`, line 94 of `roadmap.md` is the E4 block, and it lists all four files.
+    That commit is the one that added them; its parent has the narrower list the report
+    describes. - Line 103 therefore wrongly counts "예약 밖 파일 셋 … (재분해 필요)" as a cost
+    of option B for row 3. - The sibling report `rows-c-session-workers.md:115` says
+    the reservation was widened on 2026-11-25 and names `start_bundle` as included,
+    so the two reports disagree. - Line 95 also cites "앞선 조사 F 절". That earlier report
+    (`e4-current-state.md`) is not in the repo, so a reader cannot trace the claim.
+    - This does not block: the design''s `## Files to Modify` table correctly leaves
+    these four files without the † mark.'
+  plain: The report says four files are off-limits to this epic without re-planning,
+    but the roadmap version it cites already assigns them to this epic.
+  proposed_fix: '- Line 95: say the three files are inside the E4 reservation as of
+    `8380f389` (`roadmap.md:94`), and drop the "앞선 조사 F 절" citation. - Line 103: remove
+    "예약 밖 파일 셋을 고친다(재분해 필요)" from the cost. - Lines 121 and 146: remove the "E4 예약
+    밖" sentences. Apart from that, the citations I checked match the base commit,
+    except one small slip: the report cites `spec_review_bundle.py:271` for the exit
+    code, and the `return 0` is at line 269. The report''s descriptions of the code
+    for rows 4a, 4b, 6, 7, 9, 10 and 11 also agree with the source. I found no CLAUDE.md
+    violation in this file.'
+- agent: silent-failure-hunter
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-a-gates-and-walk.md
+  line: 95
+  severity: SUGGESTION
+  summary: 보고는 `start_bundle.py` · `team_status.py` · `repo_defaults.py` · `conductor_ledger.py`
+    가 E4 경로 예약 밖이라고 적고 근거로 `roadmap.md:94` 를 든다. 기준 커밋 8380f389 의 `roadmap.md:94`
+    는 E4 블록의 경로 예약 줄이고, 네 파일이 모두 들어 있다. 그래서 103행의 「예약 밖 파일 셋을 고친다(재분해 필요)」 라는 대가도
+    틀렸다. 설계문서의 「Files to Modify」 는 이 네 파일에 † (예약 밖)를 붙이지 않아 맞다. 설계가 a3 을 하지 않기로 한
+    근거도 B17 이라, 이 오류가 결정이나 동작을 바꾸지는 않는다.
+  plain: 이미 E4 가 고칠 수 있게 잡아 둔 파일 넷을 보고서가 「예약되지 않았다」 고 잘못 적었다.
+  proposed_fix: 95행을 「8380f389 의 `roadmap.md:94` 에서 E4 예약 안이다」 로 고친다. 103행의 「(재분해
+    필요)」 와 121 · 146행의 「예약 밖」 문장은 지운다. 조사 때의 글을 그대로 남기려면 문서 머리에 「예약 판정은 재분해 전 로드맵
+    기준」 이라고 한 줄 적는다.
+- agent: comment-analyzer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-a-gates-and-walk.md
+  line: 95
+  severity: SUGGESTION
+  summary: 보고는 `start_bundle.py` · `team_status.py` · `repo_defaults.py` 가 E4 경로 예약
+    밖이라고 적고 `roadmap.md:94` 를 근거로 든다. 기준 커밋 8380f389 의 그 줄에는 세 파일과 `conductor_ledger.py`
+    가 모두 예약에 들어 있다. 그 커밋이 E4 를 좁히며 로드맵을 고친 커밋이다. 같은 틀린 주장이 121행(`repo_defaults.py`
+    는 예약 밖)과 146행(`conductor_ledger.py` 는 예약 밖)에 되풀이된다. 103행은 이것을 안 B 의 대가(「예약 밖 파일
+    셋을 고친다(재분해 필요)」)로 쓴다. 설계문서의 Files to Modify 는 이 파일들에 † 를 달지 않아 보고와 어긋난다.
+  plain: 이미 이 에픽이 고칠 수 있게 예약된 파일 넷을 예약 밖이라고 적어, 필요 없는 재분해를 대가로 들고 있다.
+  proposed_fix: 95 · 121 · 146행의 「예약 밖」 문장을 지우거나 「8380f389 에서 예약에 들었다」 로 고치고, 103행의
+    「예약 밖 파일 셋 … (재분해 필요)」 를 뺀다.
+- agent: comment-analyzer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-a-gates-and-walk.md
+  line: 162
+  severity: SUGGESTION
+  summary: '`skills/spec-review/SKILL.md:697` 인용이 틀렸다. 8380f389 의 697행은 「기각한 번호」 펜스
+    안의 `rejected` 명령이다. 인용한 두 문장(「게이트 앞 글의 맨 끝 …」 · 「출력이 없으면(brief · 로드맵 밖) …」)은 702행의
+    「로드맵 속 위치와 이웃 결정」 문단에 있다. 같은 번호가 14 · 59 · 170행에도 있고, 170행의 안 A 는 이 번호로 고칠 단락을
+    가리킨다.'
+  plain: 고칠 자리로 적은 줄 번호가 바로 앞의 다른 문단을 가리킨다.
+  proposed_fix: 59 · 162 · 170행의 `:697` 을 `:702` 로, 14행의 `697-711` 을 `702-711` 로 고친다.
+    줄 번호 옆에 문단 제목 「로드맵 속 위치와 이웃 결정 — 2단계 질문 바로 앞」 을 함께 적으면 줄이 밀려도 찾을 수 있다.
+- agent: silent-failure-hunter
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-a-gates-and-walk.md
+  line: 315
+  severity: SUGGESTION
+  summary: 12절 머리는 「조용히 틀린 결과를 내는 조각은 없다」 고 단정한다. 같은 표의 12.2b(322행)는 드러나는 꼴을 「조용한
+    불일치 가능」 으로 적었다. 코드에서도 `repo_defaults.resolve` 와 `walk_table.load` 가 `_default_commit`
+    을 따로 부르고, 두 커밋이 같은지 견주지 않는다. 두 호출 사이에 `origin/HEAD` 가 움직이면 설정과 걸음표를 서로 다른 커밋에서
+    읽고도 아무 알림이 없다. 머리 문장만 읽으면 이 조각을 글 다듬기로 여기기 쉽다. 설계는 12.2b 를 「고침(동작 같음)」 으로 받았으므로
+    빠진 일은 없다.
+  plain: 요약은 「조용히 틀리는 것은 없다」 고 하는데, 바로 아래 표에는 조용히 어긋날 수 있는 항목이 하나 있다.
+  proposed_fix: 315행을 「조용히 틀린 결과를 낼 수 있는 조각은 12.2b 하나다(두 호출 사이에 `origin/HEAD` 가 움직일
+    때 — 드묾). 나머지는 테스트 빈칸이거나 글 다듬기다」 로 고친다.
+- agent: comment-analyzer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-a-gates-and-walk.md
+  line: 324
+  severity: SUGGESTION
+  summary: 12.2d 는 `T/test_walk_table.py:205-221` 이 「`check` · `check broken.md` ·
+    `check a b` 만」 잰다고 적는다. 실제 `test_cli_check` 에는 닻 이름이 빠진 표를 재는 `check noanchor.md`
+    사례(종료 코드 0 과 `알림:` 줄)도 있다.
+  plain: 이미 있는 테스트 사례 하나를 빠뜨리고 「이것만 있다」 고 적었다.
+  proposed_fix: 목록에 `check noanchor.md` 를 더한다. 빈칸이라는 결론(인자 없음 · 모르는 명령 · 설정이 가리키는
+    깨진 표)은 그대로 둔다.
+- agent: pr-test-analyzer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-a-gates-and-walk.md
+  line: 327
+  severity: SUGGESTION
+  summary: 12.3c 행은 `_pr_open` 의 갈래를 지우면 w8b 가 붉어질 수 있다고 해석하지만, 코드는 반대다. - 기계 상태가
+    깨지면 `roadmap_status.py` 의 `judge` 가 `pr_reason` 때문에 브랜치를 `uncountable` 로 둔다. -
+    그러면 블록 단계가 「알 수 없음」 이 되고, `walk_table.py` 의 `_block_trace` 는 `_pr_open` 을 부르기
+    전에 `raise Unchecked(reason)` 으로 멈춘다. - 그래서 원래 잔여 문구 「지금 닿지 않는다」 가 맞다. 고침안대로 w8b
+    에 「PR 캐시를 읽지 못했다 —」 단언을 더하면, 갈래가 멀쩡해도 그 문구가 나오지 않아 붉어진다. - 보고가 「변이로 확정」 을 남겨 두어
+    계획 3 에서 드러날 일이라 막는 지적은 아니다.
+  plain: 보고가 권한 검사는 실제로 실행되지 않는 코드 길을 기대하고 있어, 그대로 더하면 바로 실패한다.
+  proposed_fix: 해석을 「w8b 는 상태 계산에서 먼저 멈춰 `_pr_open` 의 갈래에 닿지 않는다」 로 고친다. 고침안은 `read_pr_cache`
+    가 사유를 내게 바꿔 끼우고 `_pr_open` 을 직접 불러 `Unchecked` 를 단언하는 단위 테스트로 바꾼다.
+- agent: comment-analyzer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-a-gates-and-walk.md
+  line: 327
+  severity: SUGGESTION
+  summary: 12.3c 의 조사자 해석(「`_pr_open` 의 갈래를 지우면 w8b 가 붉어질 수 있어 잔여 문구와 다르다」)이 코드와 맞지
+    않는다. 기계 상태를 읽지 못하면 `roadmap_status.py:860-863` 이 브랜치를 `uncountable` 로 두고, 977-980
+    쯤에서 블록 단계를 「알 수 없음」 으로 만든다. `walk_table.py` 의 `_block_trace` 는 그 단계에서 `_pr_open`
+    을 부르기 전에 `Unchecked` 를 던진다. 형식 정본의 걸음표 절(PR 캐시 글머리)도 상태 계산이 먼저 멈춘다고 적는다. 그래서 원래
+    잔여 문구(「지금 닿지 않는다」)가 맞다. 고침안인 「w8b 에 `_pr_open` 만 내는 「PR 캐시를 읽지 못했다 —」 단언」 은 그
+    픽스처로는 나올 수 없는 글을 기대한다.
+  plain: 닿지 않는 코드를 닿을 수 있다고 적었고, 제안한 테스트는 그대로 쓰면 통과할 수 없다.
+  proposed_fix: 「유효 — 상태 계산이 먼저 「알 수 없음」 으로 멈춰 `_pr_open` 의 갈래에 닿지 않는다」 로 고친다. 고침안은
+    `read_pr_cache` 를 모의해 `_pr_open` 을 직접 부르는 단위 테스트로 바꾼다.
+- agent: pr-test-analyzer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-a-gates-and-walk.md
+  line: 330
+  severity: SUGGESTION
+  summary: 12.4a 행이 「안 붉어지는 변이」 의 예로 든 `found[at:]` 는 동작이 같은 변이라 어떤 테스트로도 붉어지지 않는다.
+    - `human_lines.py` 의 `match` 는 `_later` 를 부르기 전에 `found[at]` 이 사람 답이고 라벨이 줄과 같은지
+    이미 확인한다. 그래서 그 답이 `_later` 에 더 들어가도 결과가 같다. - 고침안인 「근거 앞 「수정 필요」 + PASS 단언」 도
+    `found[at:]` 에는 닿지 않는다. 근거 앞의 답은 그 조각에 들지 않기 때문이다. 이 단언이 잡는 것은 `found` 전체를 넘기는
+    변이다. - AC18 은 「조각이 말한 변이를 넣으면 붉어진다」 를 요구하므로, 이대로면 계획 2 가 채울 수 없는 조건을 받는다.
+  plain: 보고가 예로 든 코드 변형은 원래 코드와 결과가 같아서, 제안한 테스트를 더해도 잡히지 않는다.
+  proposed_fix: 변이 예를 `found[at:]` 에서 「`found[at + 1:]` 대신 `found` 전체를 넘기는 변이」 로 바꾼다.
+    고침안 단언은 그대로 둔다.
+- agent: comment-analyzer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-b-small-and-source.md
+  line: 56
+  severity: SUGGESTION
+  summary: b1 1b undercounts the fence readers — The report says fences are read in
+    five groups of code. It misses a sixth, `conductor_ledger.py:222-231` (`_heads`),
+    which uses the same simple toggle to find `## ` headings. Design §5 repeats the
+    count of five as the scope of the work it declines.
+  plain: The list of places that parse code fences leaves one out.
+  proposed_fix: Add `conductor_ledger.py` `_heads` to the list and change the count
+    to six, or say the list is not exhaustive. Change the same count in design §5.
+    **Recommended Removals** None. **Positive Findings** - The report pins its line
+    numbers to a commit that is reachable from HEAD, so its claims can still be checked.
+    - It separates what was measured, what was only read, and what is the researcher's
+    interpretation. - The closing section lists what was not found and where the search
+    looked. That made the b19 error easy to trace to its grep. - The b21 description
+    of the two source-check bypasses matches the baseline code and the test rows it
+    cites.
+- agent: comment-analyzer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-b-small-and-source.md
+  line: 141
+  severity: SUGGESTION
+  summary: 'b3 and b20 cite the wrong call sites — The report cites `team_write.py:451
+    · 466` as where `update` calls `check_tree`, and `:451 · 466 · 580` as where `create`,
+    `update` and `original` roll back. - Lines 451 and 466 are both in `cmd_original`,
+    and 580 is in `cmd_job_new`. - `create` and `update` go through `_check_team_tree`
+    at `roadmap_write.py:284`, which refuses on errors and on unknowns. - That function
+    also answers the question line 141 leaves open: `update` does stop on an unknown
+    result. It exits with code 1 through `Refused`, not 3. - Line 451 is the branch
+    where nothing is written, so there is nothing to roll back there.'
+  plain: The line numbers point to different commands from the ones the text describes.
+  proposed_fix: Cite `roadmap_write.py:284` for `create` and `update`, `team_write.py:466`
+    for `original`, and `:580` for `job new`. Replace the hedge on line 141 with the
+    confirmed behaviour.
+- agent: comment-analyzer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-b-small-and-source.md
+  line: 281
+  severity: SUGGESTION
+  summary: b7 misses an existing refusal — The report says the result check passes
+    a result file whose plan-number form does not match the flow, and that the received
+    line is then written. - At the baseline this is false for one of the two directions.
+    With the human gate on, which is the default, a design-flow `implement-1.md` is
+    already refused. `_gate_reasons` (`job_results.py:399-409`) adds the reason and
+    `_check` (`:458`) passes it in as `extra`. - `tests/test_human_gate.sh` row N1
+    pins exit code 1 for this case. - Row N2 pins exit code 0 for the same file with
+    the gate off, so the b7 fix will flip N2. The report names only `test_job_results.sh`
+    and `test_team_results.py` as affected tests, and `unlisted-locks-sweep.md:55`
+    does not list N2 either.
+  plain: The report says a wrongly named result file is accepted, but one of the two
+    wrong forms is already rejected by default.
+  proposed_fix: 'State that only two cases pass today: a numbered name in a design-less
+    flow, and an unnumbered name in a design flow with the gate off. Add `test_human_gate.sh`
+    N1 and N2 to the affected tests, noting that N2 flips from 0 to 1.'
+- agent: code-reviewer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-b-small-and-source.md
+  line: 633
+  severity: SUGGESTION
+  summary: 보고는 「바이트 같음을 재는 테스트는 못 찾았다」, 「틀을 처음 고친 커밋은 `347813f4`(2026-11-22) … 락은
+    더하지 않았다」 고 적는다. 둘 다 기준 커밋에서 사실과 다르다. - 역할 문서 넷의 바이트 같음 락은 `plugins/spec-distill/tests/test_team_files.py:81`
+    의 `test_repo_copies_are_the_templates` 에 이미 있다. - 그 락은 `e1f6bbdf`(2026-11-20)가
+    더했다. 이 커밋은 역할 문서 틀 넷과 사본 넷도 함께 고쳤으므로 `347813f4` 는 처음 고친 커밋이 아니다. - 보고의 `git grep
+    "roadmaps/leader\|role-leader"` 가 0건인 까닭은 테스트가 `L.ROLES` 를 돌며 경로를 조립하기 때문이다. -
+    설계문서는 Constraints · §4 · 2026-11-25 지휘 기록에서 이를 바로잡았지만, 보고에는 정정 표시가 없다. 설계 §6 은
+    계획마다 첫 과제가 조사 보고의 자리를 다시 확인하게 하므로, 계획 4 담당자가 이 절만 읽으면 다섯 쌍 락을 겹쳐 만들 수 있다.
+  plain: 조사 보고가 이미 있는 테스트를 없다고 적어, 이 보고만 읽는 사람은 같은 테스트를 또 만들 수 있다.
+  proposed_fix: 'b19 절 첫머리에 정정 한 줄을 더한다. 예: 「정정: 역할 문서 넷의 락은 `tests/test_team_files.py`
+    `test_repo_copies_are_the_templates` 에 이미 있다(`e1f6bbdf`, 2026-11-20). 빠진 것은 HANDBOOK.md
+    한 쌍뿐이다.」 31행 요약과 639행 고침안도 「HANDBOOK 한 쌍」 으로 좁힌다.'
+- agent: pr-test-analyzer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-b-small-and-source.md
+  line: 633
+  severity: SUGGESTION
+  summary: Section b19 says no test checks that the role-document templates and the
+    repo copies are byte-identical. That was already false at the report's own base
+    commit. - `plugins/spec-distill/tests/test_team_files.py:81` (`test_repo_copies_are_the_templates`)
+    compares all four role documents with `read_bytes()`. - The report's search (`git
+    grep "roadmaps/leader\|role-leader"`) missed it because the test builds its paths
+    from `L.ROLES`. - Only the `HANDBOOK.md` pair has no lock. - The design doc states
+    this correctly in its Constraints, §4 and 지휘 기록. The report is committed beside
+    it without a correction, so someone reading only the report could add a duplicate
+    five-pair test.
+  plain: The report says a safety test is missing, but that test already exists for
+    four of the five file pairs.
+  proposed_fix: 'Add a one-line correction to b19, and to its entries in the summary
+    table and the 「못 찾은 것」 list. It should say the four role documents are already
+    locked by `test_team_files.py::test_repo_copies_are_the_templates`, and only the
+    `HANDBOOK.md` pair is missing. Narrow the minimal fix at line 639 to that pair.
+    **Test quality issues**: none in this slot. **Positive observations** - The report
+    separates what it measured from what it inferred (「조사자 해석」), and it lists what
+    it could not find. - The behaviours it describes as pinned by tests were pinned
+    at the base commit. I confirmed this for the deleted framing file, the unknown
+    default base, the role kept on resume, and the Task-number refusal. - In the current
+    `test_team_write.sh`, the b3, b4, b18 and b21 fixes have assertions. Several are
+    paired with a positive control, such as a record already in base history passing
+    after deletion.'
+- agent: silent-failure-hunter
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-b-small-and-source.md
+  line: 633
+  severity: SUGGESTION
+  summary: Section b19 says no test checks that the role-document templates and this
+    repo's copies are byte-identical, and that a mismatch would go unnoticed. That
+    is false at the report's own base commit. - `plugins/spec-distill/tests/test_team_files.py:81`
+    (`test_repo_copies_are_the_templates`) already compares all four role documents
+    with `read_bytes()`. Only the `HANDBOOK.md` pair has no such test. - The report's
+    search (`git grep "roadmaps/leader\|role-leader"`) missed it because the test
+    builds its paths from `L.ROLES`. - Line 632 is also wrong. It calls `347813f4`
+    (2026-11-22) the first commit to change the templates and says no lock was added.
+    `e1f6bbdf` (2026-11-20) had already changed the templates and their copies, and
+    it added this test. - The design document corrects the lock claim in its 지휘 기록
+    (2026-11-25) and narrows b19 to the `HANDBOOK.md` pair. Behaviour is therefore
+    unaffected, but the report itself carries no correction. Its line 639 still recommends
+    adding assertions for all five pairs.
+  plain: The report says nothing checks that the role documents match their templates,
+    but a test already does for four of the five pairs.
+  proposed_fix: 'Keep the original text and add a correction line under b19, pointing
+    to it from lines 31 and 813. For example: 「정정: 역할 문서 넷의 바이트 같음 락은 이미 있다(`tests/test_team_files.py`
+    `test_repo_copies_are_the_templates` · `e1f6bbdf`). 락이 없는 것은 HANDBOOK.md 한 쌍뿐이다.」
+    Narrow line 639 to that one pair, and correct the "first commit" statement on
+    line 632.'
+- agent: type-design-analyzer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-b-small-and-source.md
+  line: 633
+  severity: SUGGESTION
+  summary: b19 의 「락이 없다」 · 「바이트 같음을 재는 테스트는 못 찾았다」 는 기준 커밋에서도 틀린 사실이다(요약 표 31행 · 본문
+    633행 · 639행 고침안 · 못 찾은 것 813행). `8380f389` 의 plugins/spec-distill/tests/test_team_files.py:81-84
+    `test_repo_copies_are_the_templates` 가 이미 역할 문서 넷을 틀과 바이트로 견준다. 락이 없는 것은 HANDBOOK.md
+    한 쌍뿐이다. 검색 글자(`roadmaps/leader`, `role-leader`)가 `L.ROLES` 로 경로를 만드는 테스트를 놓쳤다.
+    같은 폴더의 rows-c-session-workers.md:116 은 이 락이 있다고 적어 두 보고가 서로 어긋난다. 설계문서(67행 · 206행
+    · 지휘 기록)는 이미 바로잡았으므로 동작이나 요구에 미치는 영향은 없다. 이 보고만 읽은 계획 4 담당자가 겹치는 테스트를 더할 수 있다.
+  plain: 조사 보고는 역할 문서 사본이 틀과 같은지 재는 테스트가 없다고 적었지만, 실제로는 이미 있고 규칙 파일(HANDBOOK) 한 쌍만
+    빠져 있다.
+  proposed_fix: 'b19 절 앞에 정정 한 줄을 둔다. 예: 「정정: 역할 문서 넷의 락은 이미 있다(`tests/test_team_files.py`
+    `test_repo_copies_are_the_templates`). 없는 것은 HANDBOOK.md 한 쌍이다.」 요약 표 31행과 813행도
+    HANDBOOK 한 쌍으로 좁히고, 639행의 「다섯 쌍」 을 「HANDBOOK 한 쌍」 으로 고친다.'
+- agent: comment-analyzer
+  file: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/e4-research/rows-b-small-and-source.md
+  line: 633
+  severity: SUGGESTION
+  summary: b19 says no lock exists, but one does — The report says no test checks
+    that the role templates and their repo copies are byte-identical. - `tests/test_team_files.py:81`
+    (`test_repo_copies_are_the_templates`) already checks all four role documents
+    at the baseline. Only the `HANDBOOK.md` pair is unlocked. - The search missed
+    it because the test builds its paths from `L.ROLES`, so the literal grep returned
+    nothing. - Line 632 is also wrong. It calls `347813f4` (2026-11-22) the first
+    commit to edit the templates, but `e1f6bbdf` (2026-11-20) edited the templates
+    and copies earlier and added this lock. - The design document corrects the lock
+    claim in its conductor log and in §4, but the report carries no correction.
+  plain: The report says nothing guards these copies, but a test already guards four
+    of the five pairs.
+  proposed_fix: Correct lines 31, 632, 633 and 813 to say the four role documents
+    are locked by that test since `e1f6bbdf` and only `HANDBOOK.md` is not. Reduce
+    the minimal fix on line 639 to that one pair. If the report should stay as originally
+    written, add a dated correction note under the b19 heading instead.
+- agent: comment-analyzer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 113
+  severity: SUGGESTION
+  summary: §1.2 의 「재분해 뒤 손 고침」 과 AC7(369행)은 결정 기록 밖 칸을 고친 커밋이 같은 커밋에 `결정` 줄을 덧붙이면
+    받는다고만 적는다. 사용자 결정(587행 — merge 커밋 안이면 `결정` 줄이 있어도 거절)은 결정 기록에만 있고 본문에 예외가 없다.
+    코드(MERGE_INTENT)와 team-files.md 409행은 예외를 따른다. 「되돌림」(110행)의 「자신의 커밋들이 낸 변경만 이어
+    놓았을 때」 도 613행이 적은 실제 판정(합친 자리의 판과 끝 판을 견줌)과 다르다.
+  plain: 뒤에 정한 규칙이 본문과 수용 기준에 옮겨지지 않아, 본문만 읽으면 지금 동작과 다르게 안다.
+  proposed_fix: 113행과 AC7 에 「merge 커밋 안의 고침은 `결정` 줄이 있어도 거절」 을 넣고, 110행에 남은 변경을 합친
+    자리의 판과 끝 판으로 센다는 것과 기본 브랜치가 같은 고침을 한 경우는 받는다는 것을 적는다.
+- agent: comment-analyzer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 137
+  severity: SUGGESTION
+  summary: §2.1 표의 「고친 뒤」 칸은 그 줄의 관문이 아닌 이름이 「있고」 건너뛰기 · 다시 시도 질문이면 뺀다고 한다. 바로 아래
+    글머리표와 AC12 는 질문에 든 이름이 「모두」 그 줄의 관문이 아닐 때만 뺀다고 한다. 두 관문 이름이 함께 든 건너뛰기 질문에서 답이
+    갈린다. 표대로 지으면 사람이 물린 승인이 지나간다.
+  plain: 같은 규칙을 표와 아래 문장이 다르게 적어, 아직 짓지 않은 계획 2 가 표만 보고 틀리게 지을 수 있다.
+  proposed_fix: 표의 조건을 「질문에 든 관문 이름이 하나 이상이고 모두 그 줄의 관문이 아니며」 로 바꾼다.
+- agent: comment-analyzer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 349
+  severity: SUGGESTION
+  summary: 「직접 새로 만드는 스크립트는 없다」 가 이 변경이 더한 plugins/spec-distill/scripts/job_guard.py(475행)와
+    어긋난다. 그 말을 달리 읽는 풀이는 지휘 기록 612행에만 있다. Files to Modify 의 계획 1 행(420행)에도 job_guard.py
+    와 사용자가 더하기로 한 control_plane.py(586행)가 빠져 있다.
+  plain: 새 파일이 생겼는데 설계는 「새 스크립트 없음」 이라 적고, 고치는 파일 목록에도 그 파일이 없다.
+  proposed_fix: 349행을 「있는 판정 함수를 다시 짓지 않는다 — 지킬 파일 검사는 새 모듈 job_guard.py 에 둔다」 로 고치고,
+    420행에 job_guard.py 와 control_plane.py 를 더한다.
+- agent: comment-analyzer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 368
+  severity: SUGGESTION
+  summary: 줄바꿈 고침을 좁힐 때 남는 범위를 AC6 은 이 문서 「## 미룸」 에 올린다고 하고, §1.1(95행)과 §5 의 b1 1b
+    · 1c · 1d 행은 계획 1 이 b1 1c 를 받는다고 한다. Deferred to plan 의 fccf272b 가 이미 짚었지만 구현이
+    끝난 뒤에도 그대로다. 넓은 안(팀 폴더의 .gitattributes)이 지어졌으므로 두 조건문 모두 지나간 상태를 말한다.
+  plain: 이미 끝난 선택을 아직 정하지 않은 것처럼, 그것도 두 군데서 다르게 적었다.
+  proposed_fix: AC6 의 괄호와 95행 · §5 의 조건문을 「첫 과제가 재고 넓은 안으로 지었다」 는 결과 한 문장으로 바꾼다.
+- agent: pr-test-analyzer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 369
+  severity: SUGGESTION
+  summary: '- AC7 and §1.2 say a commit that edits fields outside the decision log
+    passes if it also appends a `결정` line. - The user decision at line 587 makes an
+    exception: such an edit inside a merge commit is refused even with that line.
+    The code and `test_job_results.sh` follow the decision. - A reader using AC7 alone
+    would judge the correct refusal to be a bug.'
+  plain: The rule text omits an exception the user approved later, so it disagrees
+    with the code.
+  proposed_fix: Add to both lines that edits made inside a merge commit are refused
+    even with a `결정` line, and point to the decision at line 587.
+- agent: code-reviewer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 420
+  severity: SUGGESTION
+  summary: The plan 1 row of "Files to Modify" omits `scripts/job_guard.py` (new,
+    475 lines) and `scripts/control_plane.py`, although plan 1 changes both. Line
+    349 still says no new script is created. The later decisions appear only in the
+    log sections.
+  plain: The list of files this plan touches is missing two files it actually changed.
+  proposed_fix: Add both files to the plan 1 row, and note the `job_guard.py` exception
+    at line 349.
+- agent: pr-test-analyzer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 420
+  severity: SUGGESTION
+  summary: '- The plan 1 row of the files-to-modify table omits `scripts/control_plane.py`
+    (added by the decision at line 586) and the new `scripts/job_guard.py` (allowed
+    at line 612). - It also omits test files that changed, including `test_control_plane.sh`
+    and `test_team_tasks.sh`. - Line 349 still says no new script is created. Line
+    612 explains how to read that, but line 349 does not point there. - The roadmap''s
+    E4 path reservation already lists both scripts, so only this doc is behind.'
+  plain: The list of files to change is missing two scripts that were changed or created.
+  proposed_fix: Add both scripts and the missing test files to line 420, and add a
+    pointer to line 612 at line 349.
+- agent: type-design-analyzer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 420
+  severity: SUGGESTION
+  summary: Files to Modify 의 계획 1 행에 실제로 더하거나 고친 `scripts/job_guard.py`(새 파일 475줄)와
+    `scripts/control_plane.py`(586행의 사용자 결정)가 없다. 349행의 「직접 새로 만드는 스크립트는 없다」 도 그대로
+    남아 있다. 사정은 612행의 지휘 기록에만 있어, 본문만 읽으면 지킬 파일 검사가 어디 사는지 알 수 없다.
+  plain: 고칠 파일 목록에 이번에 새로 만든 핵심 파일이 빠져 있다.
+  proposed_fix: 계획 1 행에 두 파일을 더하고, 349행을 「새 모듈은 job_guard.py 하나다 — 있는 판정 함수를 부른다」
+    로 고친다.
+- agent: pr-test-analyzer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 435
+  severity: SUGGESTION
+  summary: '- Line 58 says unchanged old-format output is "테스트로 잰다", and line 435
+    names `tests/test_roadmap_status.sh` as the place that checks it byte for byte
+    (AC11). - This change adds no such row to that file. It only updates the static-check
+    script list and the mutant copy lists. - The comparison exists only as a manual
+    step in `docs/superpowers/plans/2026-11-29-team-layout-repairs-plan1.md` (Task
+    12 Step 1). - Committed cover is partial: the roadmap list output with a role-named
+    folder present, the status line and `show --tasks` output, and the overlap header
+    count. - I do not rate it blocking, because line 467 allows capturing the pre-change
+    output and comparing it. I also found no evidence that the output changed. - Plans
+    2 to 4 may touch the same functions, and a regression there would not turn any
+    test red.'
+  plain: The doc says a test guards the old-format report, but the full comparison
+    was done once by hand, so a later change could break the report unnoticed.
+  proposed_fix: Add a small fixed old-format fixture to `plugins/spec-distill/tests/test_roadmap_status.sh`.
+    Compare its full text and JSON output, with the fetch time masked, to a stored
+    expected file. Otherwise, change line 435 to say AC11 is a one-time comparison
+    recorded in the plan report.
+- agent: security-reviewer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 495
+  severity: SUGGESTION
+  summary: 'The 미룸 row groups the steerable-baseline hole with two over-strict refusals
+    and says of all three 「지금 코드는 거절 쪽이다」. For the first item this is false: lines
+    618 ③ and 678 of the same document say a forged record can become the baseline
+    and is accepted. The 「남는 것」 list in Handoff Context (line 524) also omits it,
+    so a later plan reading either place would treat an accept-side bypass as fail-closed.'
+  plain: The document tells the next reader that a known security hole fails safely,
+    when it actually lets a forged task file through.
+  proposed_fix: If the code fix above is not taken in this change, split the first
+    item into its own 미룸 row that says the current code accepts this case, and add
+    it to the 「남는 것」 list at line 524.
+- agent: code-reviewer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 495
+  severity: SUGGESTION
+  summary: The deferral row groups three items and ends with "지금 코드는 거절 쪽이다". That
+    is false for the first item, the baseline chosen by merge parent order, which
+    fails on the accept side. Line 618 item ③ calls it a hole that lets a forged record
+    become the baseline, and limits "거절 쪽" to ① and ②. The "남는 것" list at line 524
+    and the "못 잡는 것" cell for the result check also omit it.
+  plain: The to-do table says all three leftover issues fail safely, but one of them
+    lets a bad change through.
+  proposed_fix: Move the first item to its own row marked as accept-side, and add
+    it to "남는 것" and to the result check's "못 잡는 것" cell. If the first finding is
+    fixed, delete the item instead.
+- agent: silent-failure-hunter
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 495
+  severity: SUGGESTION
+  summary: 미룸 행이 설계 결정 셋을 묶어 「지금 코드는 거절 쪽이다」 라고 적지만, 첫째(과제 파일을 처음 더한 커밋을 merge 부모
+    차례로 고름)는 받는 쪽 구멍이다. 같은 문서 618행은 「위조 기록을 기준으로 만들 수 있는 구멍」 이라 하고, 거절 쪽은 ①② 뿐이라고
+    적는다. 678행도 이 구멍을 실재한다고 판정한다. 이 행만 읽는 다음 계획 담당자는 보안 구멍을 급하지 않은 엄격함 문제로 읽는다.
+  plain: 검사를 지나갈 수 있는 구멍을 「거절 쪽이라 안전하다」 고 적어 두었다.
+  proposed_fix: 첫째 항목을 따로 한 행으로 떼고 「받는 쪽 구멍 — 위조한 과제 파일이 기준이 될 수 있다」 고 적는다. 「거절 쪽이다」
+    는 나머지 둘에만 남긴다. 첫 지적을 코드로 닫으면 그 행은 지운다.
+- agent: type-design-analyzer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 497
+  severity: SUGGESTION
+  summary: 「기준 이력의 경로 판정이 git 실패를 「없음」 으로 읽음」 행의 이유 「이 계획의 범위 밖 함수다」 가 맞지 않다. `_has_path`
+    는 전부터 있었지만, AC3 을 지키려고 이 변경이 새로 넣은 `if old is None and _has_path(...)`(scripts/team_check.py:391)가
+    그 답에 기댄다. 기준 커밋은 읽히는데 트리 객체를 읽지 못하면 `_has_path` 가 False 를 낸다. 그러면 검사 불가(3)도 어긋남도
+    없이 덧붙이기 검사를 건너뛴다. 객체 손상 말고도, 트리를 받지 않은 부분 복제가 원격에 닿지 못할 때 같은 일이 날 수 있다(코드를 읽고
+    추정했고 재지 않았다). 드물고 이미 미룸에 올라 있어 막는 지적으로 올리지 않는다.
+  plain: 읽기에 실패한 것을 「파일이 없다」 로 여겨 검사를 조용히 건너뛰는 드문 경우가 남았는데, 문서는 이번 변경과 무관하다고 적었다.
+  proposed_fix: 이유 칸을 「AC3 의 새 검사가 이 함수에 기댄다 — 트리를 읽지 못하면 조용히 건너뛴다」 로 고친다. 뒤 계획에서
+    `_has_path` 가 있음 · 없음 · 못 읽음 셋을 가르게 하고, 못 읽음은 BASE_UNREAD 로 보낸다.
+- agent: comment-analyzer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 497
+  severity: SUGGESTION
+  summary: 「기준 이력의 경로 판정이 git 실패를 「없음」 으로 읽음 · 이 계획의 범위 밖 함수다」 가 지금 코드와 맞지 않는다. 이력에서
+    경로를 찾던 team_check._in_history 는 f55a9917 에서 없어졌고 HEAD 코드에 없다. 지금 git 실패를 「없음」
+    으로 읽는 것은 기준 커밋의 트리를 보는 _has_path 인데, 이 계획의 b2 고침이 바로 그 함수를 부른다 (check_tree 9번의
+    `old is None and _has_path(...)`). 트리를 읽지 못하면 AC3 의 검사 불가(3)가 나오지 않고 덧붙이기 검사를
+    조용히 건너뛴다.
+  plain: 미룸 행이 이미 없어진 함수를 가리키는 것처럼 읽히고, 남은 문제가 이번에 고친 검사에 닿는다는 사실을 가린다.
+  proposed_fix: 함수 이름(_has_path)과 닿는 자리(b2 · AC3 의 덧붙이기 검사, 대체 대조의 사유 문구)를 적고, 「범위
+    밖 함수」 대신 「있던 함수지만 b2 가 새로 기댄다」 로 고친다.
+- agent: silent-failure-hunter
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 524
+  severity: SUGGESTION
+  summary: 넘겨받는 사람이 볼 「남는 것」 목록의 제목은 「막지 못하고 알림으로만 드러나는 것」 인데, 알림조차 없는 것이 섞였거나 빠졌다.
+    (1) 표지를 넘긴 뒤 다시 잡지 않은 세션의 기록이 지워진 경우는 §2.2 와 AC14 가 알림을 내지 않는다고 정한다. 목록과 목표 G5(42행)는
+    알림으로 드러난다고 적는다. (2) 로드맵을 처음 만드는 PR 은 기준에 사본이 없어 check_tree 가 덧붙이기 검사에 대해 아무 줄도
+    내지 않는다. (3) §1.1 이 공시로 둔, 기록 꼴 파일을 덮어쓰거나 되돌린 출처는 목록에 없다.
+  plain: 아무 표시 없이 지나가는 경우를 「알림이 뜬다」 고 적어, 이어받는 사람이 없는 알림을 믿게 된다.
+  proposed_fix: 목록을 「알림으로 드러나는 것」 과 「알림 없이 지나가는 것」 둘로 가른다. 위 셋과 다른 팀 폴더의 파일을 뒤쪽에 적고,
+    G5 의 예외 문장에 (1)을 더한다.
+- agent: type-design-analyzer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 588
+  severity: SUGGESTION
+  summary: 2026-11-29 재분해로 계획 4 에 더해진 「옮긴 질문의 선택지 이름을 줄이지 않는다는 문장」 이 결정 기록(과 로드맵 ·
+    E4.md)에만 있다. 계획 4 가 실제로 따르는 §4, §6 의 계획 4 행, AC32(「§4 의 세 문장」)에는 없다. 계획마다의 마지막
+    리뷰는 그 계획의 수용 기준과 §행 대조 조각만 싣기로 했으므로, 이 문장이 빠져도 걸리지 않는다.
+  plain: 사용자가 승인한 추가 작업 하나가 할 일 목록과 완료 기준에 없어 빠뜨리기 쉽다.
+  proposed_fix: §4 의 「보내는 글 문서」 항목에 그 문장을 넣고 AC32 를 「네 문장」 으로 고치며, §6 의 계획 4 행에도 적는다.
+- agent: pr-test-analyzer
+  file: docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+  line: 690
+  severity: SUGGESTION
+  summary: AC36 requires evidence for every item in this document's comparison table,
+    which spans all four plans. Line 690 counts it as implemented after plan 1 alone,
+    so a later reader could skip it for plans 2 to 4.
+  plain: A check that covers all four plans is marked done after the first one.
+  proposed_fix: Write it as "AC36(계획 1 몫)", or state on line 411 that each plan's
+    report meets AC36 for its own items.
+- agent: comment-analyzer
+  file: plugins/spec-distill/CHANGELOG.md
+  line: 15
+  severity: SUGGESTION
+  summary: The entry says a source is accepted "출처가 기준의 조상 커밋일 때만". The code and team-files.md
+    also accept it when the path exists as a file at the current HEAD. Line 6 says
+    the guard reuses existing change-list logic and "같은 일을 다시 짜지 않는다", but `job_guard._commits`
+    has its own `log`/`show` walk, as its module docstring says.
+  plain: The release note makes the rule sound stricter than it is and overstates
+    how much code was reused.
+  proposed_fix: 'Line 15: "그 경로가 지금 HEAD 에 파일로 있거나 출처 커밋이 기준의 조상일 때만 받는다". Line 6:
+    drop the last sentence, or limit it to `touched`, `diff_names` and `appended_only`.'
+- agent: code-reviewer
+  file: plugins/spec-distill/README.md
+  line: 191
+  severity: SUGGESTION
+  summary: This change edited the line but kept 「다르거나 기준에 그 파일이 없거나 기준을 모르면 검사 불가(3)」.
+    With b3, a mismatch first searches the base history and passes with a notice if
+    an older version matches. `references/team-files.md` and the CHANGELOG already
+    say so. (`docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md` AC4)
+  plain: The README describes the old behaviour for a source that was edited later.
+  proposed_fix: Say that on a mismatch the check looks for the same lines in the base
+    history, passes with a notice if found, and returns 3 only if not found.
+- agent: comment-analyzer
+  file: plugins/spec-distill/README.md
+  line: 191
+  severity: SUGGESTION
+  summary: README 가 새 동작 둘을 빠뜨리거나 반대로 말한다 — - 191행은 기준의 같은 줄과 「다르면 검사 불가(3)」 라고 합니다.
+    지금은 `_history_match` 가 기준 이력에서 같은 판을 찾으면 통과하고 알림을 냅니다. - 193행의 `job_results.py
+    check` 설명은 「아홉 가지」 만 들고, 새 거절 사유인 지킬 파일 셋을 말하지 않습니다.
+  proposed_fix: 191행에 「기준 이력의 어느 판과 같으면 통과하고 알림 줄을 냅니다. 그것도 없으면 검사 불가」 를 넣습니다. 193행에
+    지킬 파일 셋 거절을 한 구절 더합니다.
+- agent: comment-analyzer
+  file: plugins/spec-distill/references/team-files.md
+  line: 397
+  severity: SUGGESTION
+  summary: The guarded-files section describes "남은 변경" only as merge-base version
+    versus tip version. `job_guard._record_problem` judges the decision record commit
+    by commit. A single commit that rewrites a line the branch itself appended is
+    refused, even when the net change is a pure append. A decision line newly written
+    inside a merge commit is refused too. Both refusals appear only in the design
+    document's 판정 and 미룸 sections, not in the reference a worker or leader would read.
+  plain: Someone can follow the documented rule, be refused, and find no explanation
+    in the reference.
+  proposed_fix: 'Add a bullet after line 406. Suggested text: "결정 기록은 커밋마다 본다 — 덧붙였던
+    줄을 한 커밋 안에서 고쳐 쓰면 거절이다(지우는 커밋과 다시 덧붙이는 커밋을 나눈다). merge 커밋 안에서 새로 쓴 결정 줄도 거절이다."'
+- agent: comment-analyzer
+  file: plugins/spec-distill/references/team-files.md
+  line: 676
+  severity: SUGGESTION
+  summary: 정본 §10 의 두 문장이 서로 반대다 — 676행은 센 커밋에서 「merge 커밋 … 을 뺀 것」 이라고 말합니다. 이 변경이
+    고친 678행은 merge 안의 손 고침을 센다고 말합니다. 코드(`roadmap_status.Git.touched`, `--diff-merges=remerge`)는
+    678행과 같습니다.
+  plain: 같은 절 안에서 한 줄은 합치기 커밋을 안 본다고 하고, 두 줄 아래는 본다고 합니다.
+  proposed_fix: 676행을 「`head` 뒤에 과제 브랜치가 더한 커밋 가운데 기본 브랜치에서 닿는 커밋을 뺀 것(merge 커밋은 자동
+    merge 결과와 다른 것만)이 …」 로 고칩니다.
+- agent: comment-analyzer
+  file: plugins/spec-distill/references/team-files.md
+  line: 676
+  severity: SUGGESTION
+  summary: 「받은 뒤 바뀜」 의 본 규칙이 아직 「merge 커밋과 기본 브랜치에서 닿는 커밋을 뺀 것」 이라고 적는다. 이 변경은 `Git.touched`
+    를 `--diff-merges=remerge` 로 바꿔 merge 안의 손 고침도 세고, 678행의 한계 문장만 「센다」 로 고쳤다. 그래서
+    두 줄 사이에서 규칙이 어긋난다. `test_team_docs.py` 의 `test_received_line_limits` 는 678행만 물어
+    이 어긋남을 잡지 못한다.
+  plain: 같은 절의 한 줄은 merge 커밋을 빼고 센다고 하고, 두 줄 아래는 센다고 한다.
+  proposed_fix: 676행을 「과제 브랜치가 더한 커밋(기본 브랜치에서 닿는 커밋은 뺀다 · merge 커밋은 자동 merge 결과와 다른
+    것만 센다)이 …」 로 고친다.
+- agent: comment-analyzer
+  file: plugins/spec-distill/references/team-files.md
+  line: 676
+  severity: SUGGESTION
+  summary: This change made line 676 false, and it now contradicts line 678. Line
+    676 still says a receipt goes stale only from commits "merge 커밋과 기본 브랜치에서 닿는 커밋을
+    뺀 것". `Git.touched` now uses `--diff-merges=remerge`, so hand edits inside merge
+    commits are counted. Plan Task 7 updated only the limitation sentence at line
+    678.
+  plain: The format reference says in one bullet that merge commits are ignored, and
+    two bullets later that hand edits inside them count.
+  proposed_fix: Reword line 676 to "과제 브랜치가 더한 커밋(기본 브랜치에서 닿는 커밋은 뺀다 · merge 커밋은 자동
+    merge 결과와 다른 것만)이 …". Pin the new wording in `test_team_docs.py` next to the line
+    678 assertion.
+- agent: comment-analyzer
+  file: plugins/spec-distill/scripts/conductor_ledger.py
+  line: 689
+  severity: SUGGESTION
+  summary: '동작은 바뀌었는데 docstring 은 옛 동작을 말한다 — `team_intent`: team 로드맵의 과제 폴더가 아니면
+    None 이라고 합니다. 지금은 과제 폴더 꼴인데 로드맵 파일이 없으면 `Fail(3)` 입니다.'
+  proposed_fix: 자리마다 위에 적은 새 갈래를 한 구절씩 더합니다.
+- agent: comment-analyzer
+  file: plugins/spec-distill/scripts/conductor_ledger.py
+  line: 690
+  severity: SUGGESTION
+  summary: 'The `team_intent` docstring still says it returns None for any path not
+    inside a `layout: team` roadmap''s job folder, and names an unknown layout as
+    the only `Fail(3)`. This change added a second `Fail(3)`, raised when the path
+    has the job-folder shape but the team roadmap is missing.'
+  plain: The function can now stop with an error its description does not mention.
+  proposed_fix: 'Append to the docstring: "과제 폴더 꼴인데 그 팀의 로드맵 파일이 없으면 Fail(3)(NO_TEAM_ROADMAP)."'
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/conductor_ledger.py
+  line: 1766
+  severity: SUGGESTION
+  summary: '`pr-refresh --reset` can still drop cache rows for tasks outside the roadmap
+    — - The new stop looks only at uncounted blocks. When git cannot read the task
+    folders or branch tips, `task_jobs` returns a partial or empty `jobs` list and
+    the status report exits 3. - `--reset` then starts from an empty PR section and
+    refills only the branches it knows about. The missing tasks'' rows vanish, and
+    the command prints "채웠다" and returns 0. - The new exit-3 notice does appear, but
+    it does not say that rows were lost.'
+  proposed_fix: With `--reset`, also stop when the report shows that the task list
+    could not be fully read. One way is an explicit "jobs incomplete" flag from `roadmap_status.build`.
+- agent: type-design-analyzer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 48
+  severity: SUGGESTION
+  summary: '`DECISION_HEAD` 가 `team_files.DECISION_KINDS[6]` 이라는 자리 번호로 「결정」 을 고른다.
+    튜플 가운데에 종류가 들어가면 다른 종류의 줄이 칸 고침의 근거로 읽힌다. 지금 값은 맞다.'
+  plain: 목록의 일곱 번째라는 위치에 기대고 있어 목록이 바뀌면 조용히 다른 것을 가리킨다.
+  proposed_fix: team_files 에 `_KIND_RECEIVED` 처럼 이름 붙은 상수를 두고 그것을 쓴다.
+- agent: pr-test-analyzer
+  file: plugins/spec-distill/scripts/job_guard.py
+  line: 457
+  severity: SUGGESTION
+  summary: The NO_CHANGER branch has no test. It is reached when the base branch changed
+    this task's goal and the task branch's merge keeps its own old goal. The merge
+    value equals one parent, so it is not counted as a hand edit, and the walk leaves
+    the branch's own commits. The result is rc 3 with "바꾼 커밋을 찾지 못했다". It fails closed,
+    so nothing slips through, but a regression to acceptance would go unnoticed. The
+    message also does not say what to do. Test criticality 5/10.
+  plain: When a merge throws away the main branch's new goal, the check stops, but
+    no test protects that and the message does not explain how to fix it.
+  proposed_fix: Add a row where main changes E1's goal and the task branch merges
+    main but keeps the old goal. Assert a non-zero rc and no `- 결과 받음 · ` line. Optionally
+    have the message tell the reader to take the base branch's field value.
+- agent: comment-analyzer
+  file: plugins/spec-distill/scripts/job_results.py
+  line: 167
+  severity: SUGGESTION
+  summary: '동작은 바뀌었는데 docstring 은 옛 동작을 말한다 — `check_result`: `extra` 를 「사람 줄 관문」
+    사유로만 설명합니다. 지금은 지킬 파일 사유도 들어옵니다.'
+  proposed_fix: 자리마다 위에 적은 새 갈래를 한 구절씩 더합니다.
+- agent: type-design-analyzer
+  file: plugins/spec-distill/scripts/job_results.py
+  line: 459
+  severity: SUGGESTION
+  summary: 검사 불가가 하나라도 있으면 이미 찾은 거절 사유가 버려진다 — `Guard` 는 `problems` · `unknown` ·
+    `notes` 를 나눠 담지만, 부르는 쪽은 `unknown` 의 첫 항목만 남긴다. 규칙 파일을 고친 것이 확인됐어도 다른 읽기 실패가 있으면
+    그 사유가 출력에 없다. 종료 코드 3 자체는 맞다.
+  proposed_fix: 종료 코드는 3 으로 두고 나머지 `unknown` 과 `problems` 도 함께 출력한다.
+- agent: type-design-analyzer
+  file: plugins/spec-distill/scripts/job_results.py
+  line: 460
+  severity: SUGGESTION
+  summary: '`Guard` carries `problems`, `unknown` and `notes` separately, but the
+    only caller raises `Unchecked(g.unknown[0])`. Every other unknown reason and all
+    refusals already found are lost. `check_result` prints both lists in the same
+    situation. The outcome stays fail-closed (3); only the diagnosis is lost.'
+  plain: When one thing cannot be read, the other problems already found are not shown.
+  proposed_fix: Feed `g.unknown` into the same `Check` as `g.problems`, so the existing
+    printing loop shows both.
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/job_results.py
+  line: 461
+  severity: SUGGESTION
+  summary: '`guard` 는 git 실패 사유(`git log 실패(rc …): <표준 오류 첫 줄>`)를 `unknown` 뒤쪽에 붙이지만
+    `_check` 는 `g.unknown[0]` 만 낸다. 화면에는 「읽지 못한 것: 지킬 파일을 건드린 커밋」 만 남고 진짜 원인(remerge
+    임시 폴더를 못 만듦 · 옛 git 이 `--diff-merges=remerge` 를 모름 등)은 사라진다. 이미 찾은 거절 사유 `g.problems`
+    도 함께 버려진다. 종료 코드 3 으로 멈추므로 통과하지는 않는다.'
+  plain: 검사가 멈췄을 때 왜 멈췄는지 알려 주는 git 오류 글이 화면에 나오지 않는다.
+  proposed_fix: '`raise Unchecked(" · ".join(g.unknown + g.problems))` 처럼 모은 사유를 모두
+    싣는다.'
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/job_results.py
+  line: 461
+  severity: SUGGESTION
+  summary: '`raise Unchecked(g.unknown[0])` 가 첫 사유만 내고 나머지 unknown 과 g.problems 를
+    모두 버린다. `guard()` 는 실제 git 실패 글(`git log 실패(rc 0): unable to create temporary
+    object directory` 등)을 unknown 의 뒤에 붙인다. 그래서 이 줄이 버리는 것이 바로 원인이다. 사용자는 「지킬 파일 셋을
+    세지 못했다 — 읽지 못한 것: 지킬 파일을 건드린 커밋」 만 보고 객체 폴더 권한 문제인지 손상인지 알 수 없다. 이미 찾은 거절 사유도
+    사라진다. 형식 정본 §5 는 사유마다 `거절 사유:` · `검사 불가 사유:` 한 줄씩이라고 적는다. 새 테스트(쓸 수 없는 .git/objects
+    행)는 첫 줄의 일반 문구만 봐서 원인이 빠진 것을 잡지 못한다.'
+  plain: 검사가 멈췄을 때 진짜 원인을 알고 있으면서 화면에 내지 않는다.
+  proposed_fix: 첫 줄은 지금대로 두고 그 아래에 `g.unknown[1:]` 를 `검사 불가 사유:` 로, `g.problems` 를
+    `거절 사유:` 로 낸 뒤 3 으로 끝낸다. 테스트에 출력이 `unable to create temporary object directory`
+    를 담는다는 단언을 더한다.
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/job_results.py
+  line: 461
+  severity: SUGGESTION
+  summary: The result check hides most of what it found when anything is uncheckable
+    — - `raise Unchecked(g.unknown[0])` keeps only the first reason. It drops the
+    other unknowns, every rejection already in `g.problems`, and the whole `check_result`
+    output. - For example, a rejected `RULES.md` edit stays hidden until an unrelated
+    read failure is fixed. Exit 3 is correct; the loss is diagnostic.
+  proposed_fix: Merge `g.unknown` and `g.problems` into the normal result output and
+    keep exit 3 as the precedence. At minimum, join all the reasons in the exception.
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/roadmap_model.py
+  line: 184
+  severity: SUGGESTION
+  summary: '`role_folder_notes` 의 `except Unreadable: continue` 가 읽기 실패를 말없이 건너뛴다.
+    `Unreadable` 에는 git 읽기 실패인 `ReadFailed` 도 들고, 부르는 두 곳(conductor_ledger `_default_roadmaps`
+    · control_plane `role_folder_alerts`)은 실패를 모으는 자리에 버리는 `set()` 을 넘긴다. 그래서 cat-file
+    이 실패하면 역할 이름 폴더의 로드맵이 목록에서도 알림에서도 빠진다. 같은 파일의 `find_roadmaps` 는 같은 예외를 (경로, 사유)로
+    돌려 드러낸다.'
+  plain: 역할 폴더의 파일을 읽지 못하면 「로드맵이 빠졌다」 는 알림까지 함께 사라진다.
+  proposed_fix: 적어도 `ReadFailed` 는 「역할 이름 폴더(<역할>)의 <경로> 를 읽지 못해 로드맵인지 보지 못했다 — <사유>」
+    알림으로 낸다. test_role_folder_roadmap_is_noted 에 read 가 ReadFailed 를 던지는 경우를 더한다.
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/roadmap_model.py
+  line: 185
+  severity: SUGGESTION
+  summary: '`role_folder_notes` 가 `Unreadable` 을 모두 건너뛴다. 여기에는 git 읽기 실패인 `ReadFailed`
+    도 든다. 부르는 두 곳(`conductor_ledger._default_roadmaps` · `control_plane.role_folder_alerts`)은
+    실패 목록으로 `set()` 을 넘기고 버린다. 그래서 역할 폴더의 `.md` 를 읽지 못하면 로드맵이 목록에서 빠졌다는 알림이 흔적 없이
+    사라진다.'
+  plain: 역할 폴더의 파일을 읽는 데 실패하면, 로드맵이 목록에서 빠졌다는 알림도 함께 조용히 사라진다.
+  proposed_fix: '`ReadFailed` 는 따로 잡아 「역할 이름 폴더의 <경로> 를 읽지 못해 로드맵인지 모른다 — <사유>」 알림
+    한 줄을 낸다. 링크 같은 나머지 `Unreadable` 은 지금처럼 건너뛴다.'
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/roadmap_model.py
+  line: 185
+  severity: SUGGESTION
+  summary: 'The role-folder notice swallows read failures — - `except Unreadable:
+    continue` skips the file, and both callers pass a throwaway `set()` for failures.
+    A git failure, invalid UTF-8 or a symlink therefore looks the same as "no misplaced
+    roadmap". - The notice exists to reveal files that silently drop out of the list,
+    so its own failure should be visible. The plan chose this behaviour explicitly.'
+  proposed_fix: Emit a notice such as "역할 이름 폴더의 <경로> 를 읽지 못해 로드맵인지 모른다 — <사유>". The
+    exit code can stay the same.
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/roadmap_status.py
+  line: 1425
+  severity: SUGGESTION
+  summary: '`scanned[job["id"]] = …` 가 과제 이름만 열쇠로 쓴다. 같은 이름의 로드맵 밖 과제가 두 브랜치에 있으면
+    `task_jobs` 는 둘 다 싣고 `scan` 도 두 번 부르는데, 앞 과제의 `paths` 가 덮어써져 그 겹침이 겹침 정보 줄에서 빠진다.
+    이름이 겹친다는 알림은 나오지만 겹침을 다 세지 못했다는 말은 없다.'
+  plain: 이름이 같은 과제가 둘이면 한쪽의 경로 겹침이 보고에서 빠진다.
+  proposed_fix: '`scanned.setdefault(job["id"], []).extend(job["reserved"])` 로 합치거나
+    (이름, 브랜치)를 열쇠로 쓴다.'
+- agent: type-design-analyzer
+  file: plugins/spec-distill/scripts/roadmap_status.py
+  line: 1425
+  severity: SUGGESTION
+  summary: 'Overlap input is keyed by task name alone (`scanned[job["id"]] = ...`),
+    but `task_jobs` identifies a task by (name, branch) and deliberately lists same-named
+    tasks on different branches. With two such tasks, the second overwrites the first,
+    so the first one''s overlap line disappears from the report. The "이름이 겹친다" notice
+    still appears, but it does not say an overlap was dropped. Plan line 582 fixes
+    the `{과제 이름: paths}` shape.'
+  plain: If two branches hold a task with the same name, only one of them is checked
+    for path overlap.
+  proposed_fix: Pass a list of (name, paths) entries, or merge paths under the same
+    name with `scanned.setdefault(id, []).extend(...)`.
+- agent: comment-analyzer
+  file: plugins/spec-distill/scripts/roadmap_write.py
+  line: 3
+  severity: SUGGESTION
+  summary: '동작은 바뀌었는데 docstring 은 옛 동작을 말한다 — 모듈 docstring 의 명령줄: `create` · `update`
+    · `original` · `job new` 에 새 인자 `--base <ref>` 가 없습니다.'
+  proposed_fix: 자리마다 위에 적은 새 갈래를 한 구절씩 더합니다.
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/team_check.py
+  line: 104
+  severity: SUGGESTION
+  summary: '`_history_match` 는 `git log` 실패와 「같은 판이 없음」 을 똑같이 `None` 으로 낸다. `git_bytes`
+    는 표준 오류도 버린다. 그래서 이력을 읽지 못했을 때도 「기준의 같은 줄과도 다르다 — 사본이 틀렸는지 …」 로 나와 사람을 엉뚱한 쪽으로
+    보낸다. `BASE_UNREAD` 갈래(392행)도 `_has_path` 가 git 실패를 「없음」 으로 읽으면 켜지지 않아, 트리 객체까지
+    읽지 못하는 드문 경우에는 덧붙이기 검사가 알림 없이 건너뛰어진다. 설계 미룸 표에 비슷한 행이 있다.'
+  plain: git 이력을 읽다 실패한 것과 정말 내용이 다른 것을 같은 말로 알린다.
+  proposed_fix: '`_history_match` 가 실패와 못 찾음을 갈라 돌려주고, 실패면 「기준 이력을 읽지 못했다」 를 검사 불가
+    글에 싣는다. `_has_path` 는 확인된 부재만 「없음」 으로 읽게 한다(`roadmap_status.Git.absent` 와 같은 꼴).'
+- agent: comment-analyzer
+  file: plugins/spec-distill/scripts/team_check.py
+  line: 121
+  severity: SUGGESTION
+  summary: 상수 사이에 끼어든 줄 때문에 주석이 엉뚱한 상수를 설명한다 — 「원자료 사본 구간의 출처가 될 수 있는 파일 — …」 주석은
+    `FRAMING_TYPE` 과 `SOURCE_NOT_ALLOWED` 의 설명입니다. 새 상수 `DEFAULT_UNKNOWN` · `BASE_UNREAD`
+    · `GIVEN_BASE` 가 그 사이에 들어가 지금은 `DEFAULT_UNKNOWN` 의 설명처럼 읽힙니다.
+  proposed_fix: 새 상수 셋을 주석 위로 옮기고 「기준 ref 를 읽는 사정마다의 말」 같은 자기 주석을 둡니다.
+- agent: comment-analyzer
+  file: plugins/spec-distill/scripts/team_check.py
+  line: 121
+  severity: SUGGESTION
+  summary: '`FRAMING_TYPE` · `SOURCE_NOT_ALLOWED` 를 설명하던 주석 바로 아래에 `DEFAULT_UNKNOWN`
+    · `BASE_UNREAD` · `GIVEN_BASE` 가 끼어들었다. 이제 주석이 상관없는 문구 상수를 설명하는 것처럼 보인다.'
+  proposed_fix: 새 상수 셋을 121행 주석 위로 옮긴다.
+- agent: type-design-analyzer
+  file: plugins/spec-distill/scripts/team_files.py
+  line: 584
+  severity: SUGGESTION
+  summary: '`framing_of` 가 「framing audit 없음」 표지도 경로로 읽는다 — - 새 표지의 앞머리 `framing `
+    이 있던 표지 `framing audit 없음` 의 앞머리와 같다. 그래서 `framing_of("framing audit 없음")` 은 None
+    이 아니라 `"audit 없음"` 을 돌려준다. 함수 설명(「없으면 None」)과 다르다. - 지금은 그 이름의 출처 구간이 없어 `framing_pair`
+    가 우연히 같은 None 을 낸다. 동작은 맞지만 바로 아래의 `NO_FRAMING` 검사는 닿지 않는 코드가 됐다. - 경로에 ` · `
+    가 들면 잘려 읽힌다. 이때는 멈추는 쪽으로만 틀린다.'
+  proposed_fix: '`NO_FRAMING` 상수를 `team_files` 로 옮기고 `framing_of` 가 그 표지를 먼저 걸러 None
+    을 내게 한다.'
+- agent: type-design-analyzer
+  file: plugins/spec-distill/scripts/team_files.py
+  line: 584
+  severity: SUGGESTION
+  summary: '`framing_of` breaks its own contract ("the path, or None"). The existing
+    marker `framing audit 없음` also starts with "framing ", so `framing_of("framing
+    audit 없음")` returns "audit 없음" instead of None. The result of `framing_pair` is
+    still right only because no section has that source, so it falls through to None.
+    It also makes the `NO_FRAMING` test at team_write.py:202 unreachable for that
+    marker. A path containing " · " is cut short as well, which makes a marked copy
+    stop for lack of a pair. Plan line 285 specifies this token rule.'
+  plain: The "no framing audit" label is misread as a path called "audit 없음".
+  proposed_fix: Move the `framing audit 없음` constant into team_files.py and have `framing_of`
+    skip that token, or use a prefix that cannot collide (e.g. `framing=`). Add a
+    unit row asserting None for that marker.
+- agent: comment-analyzer
+  file: plugins/spec-distill/scripts/team_files.py
+  line: 585
+  severity: SUGGESTION
+  summary: The `framing_of` docstring promises the framing audit path or None. For
+    the existing marker `framing audit 없음` it returns the string "audit 없음", because
+    that marker also starts with "framing ". The current caller, `framing_pair`, is
+    safe only because no section has that source. The plan's interface text has the
+    same gap.
+  plain: For the "no framing audit" marker, this function returns a made-up path instead
+    of nothing.
+  proposed_fix: Skip the `framing audit 없음` token explicitly and add a unit row for
+    it, or document the exception in the docstring.
+- agent: comment-analyzer
+  file: plugins/spec-distill/scripts/team_write.py
+  line: 184
+  severity: SUGGESTION
+  summary: '동작은 바뀌었는데 docstring 은 옛 동작을 말한다 — `framing_pair`: 「바로 앞 두 구간이 … 차례일 때만」
+    이라고 합니다. 지금은 `framing <경로>` 표지가 있으면 차례와 상관없이 짝을 찾습니다.'
+  proposed_fix: 자리마다 위에 적은 새 갈래를 한 구절씩 더합니다.
+- agent: comment-analyzer
+  file: plugins/spec-distill/scripts/team_write.py
+  line: 185
+  severity: SUGGESTION
+  summary: '`framing_pair` 의 docstring 은 바로 앞 두 구간이 원문 · 질문 전체 차례일 「때만」 짝이라고 한다. 이
+    변경이 더한 갈래(198-201행)는 `framing <경로>` 표지가 있으면 차례와 상관없이 짝을 낸다. docstring 의 「표지가 있으면
+    … framing 없이 옮겨졌다는 기록」 도 이제 표지가 여러 종류라 틀리게 읽힌다.'
+  plain: 함수 설명이 새로 더한 짝 찾기 길을 빠뜨렸고, 그 길과 반대로 말한다.
+  proposed_fix: 앞머리에 「첫 사용자 원문 구간에 `framing <경로>` 표지가 있고 그 출처의 원문 · 질문 전체가 사본에 있으면
+    차례와 상관없이 그 출처다. 그 표지가 없는 옛 사본은 아래 차례 규칙으로 본다」 를 넣고, 뒤의 「표지」 는 `NO_FRAMING` 이라고
+    밝힌다. `wanted_sections` 의 같은 문장도 맞춘다.
+- agent: comment-analyzer
+  file: plugins/spec-distill/scripts/team_write.py
+  line: 210
+  severity: SUGGESTION
+  summary: '동작은 바뀌었는데 docstring 은 옛 동작을 말한다 — `wanted_sections`: 짝 표지를 brief 구간에 적는다는
+    말이 없고, 짝을 「그 바로 앞」 으로만 설명합니다.'
+  proposed_fix: 자리마다 위에 적은 새 갈래를 한 구절씩 더합니다.
+- agent: comment-analyzer
+  file: plugins/spec-distill/scripts/team_write.py
+  line: 302
+  severity: SUGGESTION
+  summary: '`seed_gitattributes` 의 docstring 이 알림 조건을 다르게 말한다 — docstring 은 「두 줄이
+    다 없을 때만 알림」 이라고 합니다. 코드는 `all(line in have …)` 가 거짓이면, 곧 한 줄만 빠져도 알립니다. 「폴더 성분이
+    링크면 쓰지 않는다」 도 이 함수의 동작이 아니라 부르는 쪽 `_refuse_links` 의 일입니다.'
+  proposed_fix: 「두 줄 가운데 하나라도 없으면 알림 한 줄을 낸다. 링크 검사는 하지 않는다 — 부르는 쪽이 먼저 `_refuse_links`
+    를 부른다」 로 고칩니다.
+- agent: comment-analyzer
+  file: plugins/spec-distill/scripts/team_write.py
+  line: 337
+  severity: SUGGESTION
+  summary: '동작은 바뀌었는데 docstring 은 옛 동작을 말한다 — `create_files`: 없을 때만 까는 파일에 `.gitattributes`
+    가 빠졌고, 화면 줄이 framing 한 줄뿐이라고 합니다.'
+  proposed_fix: 자리마다 위에 적은 새 갈래를 한 구절씩 더합니다.
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/team_write.py
+  line: 511
+  severity: SUGGESTION
+  summary: '`original` 이 「사본이 이미 출처와 같다」 갈래에서 `check_tree` 의 어긋남을 `_errors` 로 받아 버린다.
+    이 변경은 바로 이 갈래에서 검사 불가면 멈추게 고쳤는데, 더 무거운 어긋남은 화면에 내지 않고 종료 코드 0 으로 끝낸다. 이 변경이 새로
+    더한 `GONE_FRAMING` 도 여기서 사라진다. 길은 이렇다 — 같은 브랜치에서 기록을 커밋하고 사본과 로드맵을 만든 뒤 기록을 지우고
+    `original` 을 다시 부른다. 짝이 사본에 남아 있어 새 구간이 없으므로 이 갈래로 온다. 같은 나무에 `team_layout.py
+    check` 는 1 을 내는데 `original` 은 「이미 출처와 같다」 와 0 을 낸다. 검사 불가와 어긋남이 함께 있으면 검사 불가만
+    말한다. 어긋남을 버리는 것 자체는 앞 코드에도 있었고, 이 갈래는 파일을 쓰지 않는다. (§1.1 · G2)'
+  plain: 원자료 출처가 잘못됐다는 검사 결과가 나와도 이 명령은 그 말을 하지 않고 성공으로 끝난다.
+  proposed_fix: '`_errors` 를 `errors` 로 받아 쓰는 갈래와 같게 `if errors: raise W.Refused("검사
+    실패 — %s" % " / ".join(errors))` 를 `unknown` 검사 앞에 둔다. 기록을 지운 뒤 `original` 을 다시
+    부르면 0 이 아니고 사유가 나오는 행을 더한다.'
+  lowered_from: IMPORTANT
+  lowered_reason: 'team_write.py `original` 의 아무것도 쓰지 않는 갈래는 이 변경 전에도 나무 검사의 어긋남을
+    버렸다(diff: `-            _errors, unknown, check_notes = team_check.check_tree(top,
+    team)` → `+            _errors, unknown, check_notes = team_check.check_tree(top,
+    team, base)`). 의도 출처 AC2 가 이 명령에 요구한 것은 「검사 불가면 아무것도 쓰지 않은 채 멈춘다」 이고, 같은 어긋남은
+    `team_layout.py check` 가 1 로 낸다.'
+  lowered: true
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/team_write.py
+  line: 511
+  severity: SUGGESTION
+  summary: '`original` 의 쓰지 않는 갈래가 `_errors, unknown, check_notes = check_tree(…)`
+    로 나무 검사의 어긋남을 버린다. 이 변경은 같은 자리에서 unknown 은 멈추게 고쳤지만 errors 는 그대로 버린다. 사본에 다른 출처의
+    구간이나 넣었다 지운 기록의 구간이 이미 있으면 새 GONE_FRAMING 거절이 나와도 「원자료 사본이 이미 출처와 같다」 와 rc 0 만
+    나온다. 쓰는 갈래는 같은 errors 로 거절한다. 버리는 동작 자체는 이 변경 앞부터 있었다.'
+  plain: 사본에 문제가 있다는 것을 검사가 찾았는데도 「이미 같다」 며 성공으로 끝난다.
+  proposed_fix: 쓰는 갈래와 같이 errors 가 있으면 `검사 실패 — …` 로 거절하거나, 적어도 errors 를 화면에 낸다.
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/scripts/team_write.py
+  line: 511
+  severity: SUGGESTION
+  summary: '`original` discards confirmed violations when there is nothing to write
+    — - `_errors, unknown, check_notes = check_tree(...)` now refuses on `unknown`
+    but still drops `_errors`. - A tree with a definite violation, including the new
+    `GONE_FRAMING` rejection, prints "원자료 사본이 이미 출처와 같다" and exits 0. A merely uncheckable
+    tree is refused. - The dropped variable predates this change, but the change edited
+    this branch and added a new error class that disappears here. `team_layout.py
+    check` would still catch it later.'
+  plain: The command reports success even when its own check has just found a problem.
+  proposed_fix: Raise `W.Refused("검사 실패 — " + " / ".join(errors))` before the `unknown`
+    check, as the write branch does. If exit 0 is intended, at least print the errors.
+- agent: pr-test-analyzer
+  file: plugins/spec-distill/scripts/team_write.py
+  line: 628
+  severity: SUGGESTION
+  summary: '`job new` refuses when HEAD is detached, because `--abbrev-ref` returns
+    `HEAD`. Only the named-branch mismatch is tested (tests/test_team_write.sh:901).
+    The one fixture that used to run `job new` detached now creates a branch first,
+    so no row covers the detached refusal.'
+  proposed_fix: Add one row that runs `job new` on a detached HEAD, expecting rc 1,
+    the reason 「지금 브랜치(HEAD)」 and no job folder.
+- agent: type-design-analyzer
+  file: plugins/spec-distill/scripts/team_write.py
+  line: 653
+  severity: SUGGESTION
+  summary: '`job new` validates `--base` inside the transaction body, after the files
+    are written. The other three commands validate it before writing. A malformed
+    `--base` therefore writes and rolls back, and an earlier refusal such as a wrong
+    branch returns 1 instead of the usage error 2.'
+  plain: A bad --base value is only noticed after the files have been written and
+    must be undone.
+  proposed_fix: Call `base = base_arg(a.base, W)` at the top of `cmd_job_new` and
+    pass `base`.
+- agent: pr-test-analyzer
+  file: plugins/spec-distill/tests/test_job_results.sh
+  line: 410
+  severity: SUGGESTION
+  summary: Only `목표` and `머리` edits are tested. No row edits `지시 원문` or `하지 않을 것`,
+    although AC7 protects every section outside the decision record. Dropping those
+    two from `FIELDS` (`job_guard.py:47`) would leave this file's guard rows passing.
+  proposed_fix: Add one refusal row for each of the two sections.
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/tests/test_job_results.sh
+  line: 538
+  severity: SUGGESTION
+  summary: merge 변이 여럿이 `{ g merge … --no-commit … > /dev/null 2>&1; …; } && g commit`
+    꼴로 merge 의 종료 코드와 표준 오류를 버린다 (g-merge-drop · g-q1c · g-q2 · g-q2d · g-q2m · g-q4
+    · g-mnew · g-mrev 등). 충돌이 아닌 까닭으로 merge 가 시작되지 않으면 뒤의 commit 은 부모 하나인 보통 커밋이 된다.
+    예를 들어 g-merge-drop · g-q4 의 거절 단언은 보통 커밋으로도 그대로 초록이라 merge 판정을 재지 않게 된다. 부모 수를
+    확인하는 픽스처 단언은 octopus 행(oc1r) 하나뿐이다.
+  plain: merge 가 실제로 일어나지 않아도 merge 를 시험했다고 통과할 수 있는 테스트가 있다.
+  proposed_fix: merge 변이를 만든 뒤 `git log -1 --format=%P` 의 부모 수가 둘 이상인지 확인하는 도우미를 두고
+    이 변이들에 쓴다.
+- agent: comment-analyzer
+  file: plugins/spec-distill/tests/test_job_results.sh
+  line: 570
+  severity: SUGGESTION
+  summary: 「위반은 커밋 차례로 연다 · 닫는다 — 닫힌 뒤의 새 위반은 그때의 판을 닻으로 다시 연다」 는 버린 구현의 설명이다. 설계문서의
+    판정 절이 이 닻 방식을 정당한 기록 L 규칙으로 바꿨다고 적고, `job_guard.py` 에는 열림 · 닫힘 · 닻이 없다. 607행의
+    주석은 새 규칙을 말해, 한 파일에 서로 다른 두 설명이 있다.
+  plain: 이미 없앤 방식을 지금 방식인 것처럼 설명하는 주석이 남았다.
+  proposed_fix: 「고쳤다 되돌린 뒤에 생긴 새 위반도 잡는다 — 앞 위반을 되돌린 것이 뒤 위반을 덮지 않는다」 처럼 이 행들이 재는
+    동작만 적는다.
+- agent: comment-analyzer
+  file: plugins/spec-distill/tests/test_job_results.sh
+  line: 673
+  severity: SUGGESTION
+  summary: 주석 「기록이 없거나 깨진 부모는 정당한 줄을 내지 않는다」 가 구현과 반대다. `_record_problem` 은 과제 파일을
+    지우거나 깬 자기 커밋에도 앞 L 을 그대로 물려준다(`legit[commit] = was`). `_legit_merge` 는 그 L 을 `_fill`
+    로 채운다(「판이 없거나 깨진 부모의 L 은 여기서만 채운다」). 같은 절의 g-q2d · g-q2m 라벨도 「형식이 깨진 부모의 정당한 줄도
+    merge 가 지킨다」 고 말한다. 줄을 내지 않는 것은 결정 기록이 한 번도 없던 줄기뿐이다.
+  plain: 주석은 깨진 쪽의 줄을 버린다고 하지만, 코드와 바로 아래 테스트는 그 줄을 지킨다.
+  proposed_fix: 「결정 기록이 없던 줄기는 정당한 줄을 내지 않는다 — 거기서 과제 파일을 새로 만든 커밋의 줄은 정당하지 않다. 과제
+    파일을 지웠거나 형식을 깬 부모는 그 앞의 정당한 기록을 그대로 물려준다」 로 바꾼다.
+- agent: pr-test-analyzer
+  file: plugins/spec-distill/tests/test_job_results.sh
+  line: 690
+  severity: SUGGESTION
+  summary: No guard row ends with INTENT.md deleted or malformed at the branch tip.
+    The Q1 and Q2 rows all restore the file before the tip. The two `INTENT_BROKEN`
+    refusals at `job_guard.py:422-432` are therefore untested here.
+  proposed_fix: Add one row that deletes the file at the tip and one that breaks its
+    `## 결정 기록` heading at the tip. Both should return 1 with the matching reason.
+- agent: pr-test-analyzer
+  file: plugins/spec-distill/tests/test_roadmap_status.sh
+  line: 366
+  severity: SUGGESTION
+  summary: 'No committed row checks AC11 for the changed render path: an old-format
+    roadmap must have no `job_overlaps` key and no 「↔ 과제」 line. The existing row checks
+    only that the header contains 「경로 예약 겹침(정보): 1개」. The design names this file as
+    the place for the AC11 byte comparison. A later change that adds `job_overlaps`
+    for every format would not fail.'
+  proposed_fix: In the old-format fixture, assert that `'job_overlaps' in r` is False
+    and that the human text does not contain 「↔ 과제」.
+- agent: pr-test-analyzer
+  file: plugins/spec-distill/tests/test_start_bundle.sh
+  line: 381
+  severity: SUGGESTION
+  summary: The setup assertion no longer checks `job new`. - The new line `[ "$1"
+    = "$3" ] || python3 …` sits between `job new` and `assert_eq "$?" "0"`. For both
+    `dup` calls `$1` equals `$3`, so `$?` is always 0 even if `job new` fails. - In
+    the `wrongbr` call it reports the Python edit's exit code instead. - Later assertions
+    on the exact error text would probably still fail, so this mostly hides the cause.
+  proposed_fix: Save the exit code right after `job new`, assert on it, then do the
+    front matter edit as a separately asserted step.
+- agent: code-reviewer
+  file: plugins/spec-distill/tests/test_start_bundle.sh
+  line: 382
+  severity: SUGGESTION
+  summary: A setup assertion no longer checks `job new` — The new `[ "$1" = "$3" ]
+    || python3 …` line sits between the `job new` call and `assert_eq "$?" "0"`. When
+    the two branch names match, as in both `dup` calls, `$?` is always 0, so the assertion
+    passes even if `job new` failed. Later assertions would probably still fail, but
+    the cause would be hidden.
+  plain: This setup check now reports success even when the step it names failed.
+  proposed_fix: Save the exit code right after `job new` (`rc=$?`), assert on it,
+    and check the header rewrite separately.
+- agent: security-reviewer
+  file: plugins/spec-distill/tests/test_start_bundle.sh
+  line: 383
+  severity: SUGGESTION
+  summary: 'Not a vulnerability, but a check this change weakened: in `task_branch`,
+    the new line `[ "$1" = "$3" ] || python3 ...` sits between `job new` and `assert_eq
+    "$?" "0"`. `$?` is now the status of that line, so whenever the two branch names
+    match, the assertion passes even if `job new` was refused.'
+  plain: The setup check no longer notices when creating the task fails.
+  proposed_fix: Save the status right after `job new` (`local rc=$?`), assert on `$rc`,
+    and check the header-rewrite step separately.
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/tests/test_start_bundle.sh
+  line: 383
+  severity: SUGGESTION
+  summary: '`task_branch` 의 `assert_eq "$?" "0" "준비: 로드맵 밖 과제 …"` 는 원래 바로 앞 `job new`
+    의 종료 코드를 쟀다. 이 변경이 사이에 `[ "$1" = "$3" ] || python3 …` 를 넣어 이제 그 줄의 종료 코드를 잰다.
+    `$1` 과 `$3` 이 같은 두 호출(chore/tm-dup-a · chore/tm-dup-b)에서는 `job new` 가 거절돼도 늘 0
+    이라 이 준비 단언은 실패할 수 없다. 뒤의 「같은 이름 둘」 사유 단언이 결국 붉어지므로 구멍은 아니지만, 원인이 $T/out.txt 에
+    묻힌 채 엉뚱한 줄에서 드러난다.'
+  plain: 준비 단계가 실패해도 초록으로 찍히는 검사가 됐다.
+  proposed_fix: '`job new … || rc=$?` 로 종료 코드를 따로 받아 먼저 단언한다(실패하면 $T/out.txt 를 메시지에
+    싣는다). 머리를 고치는 python3 의 종료 코드는 따로 단언한다.'
+- agent: comment-analyzer
+  file: plugins/spec-distill/tests/test_start_bundle.sh
+  line: 383
+  severity: SUGGESTION
+  summary: '`task_branch` 의 「준비: 로드맵 밖 과제」 단언이 더는 `job new` 의 종료 코드를 재지 않는다. 사이에 든
+    `[ "$1" = "$3" ] || python3 …` 이 `$?` 를 덮기 때문이다. 두 인자가 같은 호출(389 · 390행)에서는 `job
+    new` 가 실패해도 늘 0 으로 통과한다. 바로 뒤의 사유 글 단언이 실패를 드러내므로 놓치는 결함은 없지만, 원인을 짚는 행이 거짓 통과를
+    낸다.'
+  plain: 준비 단계가 실패해도 「준비됨」 으로 찍히는 확인이 됐다.
+  proposed_fix: '`job new` 바로 뒤에 `local rc=$?` 를 두고 머리를 고치는 줄은 `|| rc=1` 로 이은 뒤 `assert_eq
+    "$rc" "0" …` 로 잰다.'
+- agent: code-reviewer
+  file: plugins/spec-distill/tests/test_team_write.sh
+  line: 867
+  severity: SUGGESTION
+  summary: The `jobnew` helper reads an unset variable under `set -u` — `local b=""
+    prev` leaves `prev` without a value, and the loop reads `$prev` on its first pass.
+    - I ran this pattern on the macOS bash 3.2 here and it works. - Newer bash versions
+    should treat `prev` as unset and abort with "unbound variable", which would fail
+    every `jobnew` row. I had no newer bash available to confirm this.
+  plain: These tests may fail on machines with a newer bash, such as most Linux systems.
+  proposed_fix: Write `local b="" prev=""`.
+- agent: pr-test-analyzer
+  file: plugins/spec-distill/tests/test_team_write.sh
+  line: 867
+  severity: SUGGESTION
+  summary: '`local b="" prev` leaves `prev` without a value, and the script uses `set
+    -u`. It works in this machine''s bash 3.2, which I checked with a standalone snippet.
+    Newer bash versions should stop with "unbound variable", but I had none here to
+    confirm it.'
+  proposed_fix: Write `local a b="" prev=""`.
+- agent: comment-analyzer
+  file: plugins/spec-distill/tests/test_team_write.sh
+  line: 867
+  severity: SUGGESTION
+  summary: '`set -u` 아래에서 `local b="" prev` 로 선언만 한 `prev` 를 첫 반복에서 읽는다. macOS 의 bash
+    3.2 에서는 지나가는 것을 확인했다. bash 4.4 이상은 값 없는 `local` 을 미설정으로 보아 「unbound variable」
+    로 끝나는 것으로 안다(이 기계에 그 판이 없어 재지 못했다). 그러면 `jobnew` 를 쓰는 행이 모두 붉어진다.'
+  plain: 새 bash 가 깔린 기계에서는 이 도우미가 첫 줄에서 죽을 수 있다.
+  proposed_fix: '`local b="" prev="" a` 로 쓴다.'
+- agent: comment-analyzer
+  file: plugins/spec-distill/tests/test_team_write.sh
+  line: 998
+  severity: SUGGESTION
+  summary: 이름을 `sqjob_raw` · `rzjob_raw` 로 바꿨는데 사용법 주석은 `# sqjob <레포>` · `# rzjob
+    <이름>` 그대로다. 「fix/sq 에서」 만든다는 말도 감싸는 함수의 몫이다. raw 쪽은 부른 때의 브랜치에서 그대로 돈다.
+  proposed_fix: 주석의 이름을 `_raw` 로 고치고 「지금 브랜치에서 부른다 — fix/sq 로 옮기는 것은 `sqjob`」 이라고
+    적는다.
+- agent: comment-analyzer
+  file: plugins/spec-distill/tests/test_team_write.sh
+  line: 1891
+  severity: SUGGESTION
+  summary: 라벨은 「풀 길 둘을 말한다」 인데 단언은 `git remote set-head origin -a` 하나만 본다. 문구에서 `--base
+    <ref>` 안내가 빠져도 통과한다.
+  proposed_fix: '`--base <ref>` 로 기준을 주라는 글자도 단언하거나, 라벨을 「기본 브랜치를 정하는 길을 말한다」 로 좁힌다.'
+- agent: pr-test-analyzer
+  file: plugins/spec-distill/tests/test_team_write.sh
+  line: 1911
+  severity: SUGGESTION
+  summary: Two "writes nothing" claims are not asserted. - The `create` row with an
+    unknown base checks the exit code and reason, but not that `ub2` is absent. -
+    The `ubbad` helper's comment says nothing is written, but only the exit code and
+    message are checked. For `job new`, `base_arg` runs inside the transaction after
+    files are written (`team_write.py`, `cmd_job_new`), so that case depends on rollback.
+  proposed_fix: Compare a `snap "$UB"` taken before and after these calls.
+- agent: pr-test-analyzer
+  file: plugins/spec-distill/tests/test_team_write.sh
+  line: 1918
+  severity: SUGGESTION
+  summary: '`job new` is tested only with `--base` when the default branch is unknown.
+    Design §1.1 says that without it the command prints the `검사 불가` line and still
+    finishes, unlike the other three commands. I found no row for that difference.'
+  proposed_fix: Add a row without `--base` that expects 0, the `검사 불가` line, and a
+    created job folder.
+- agent: pr-test-analyzer
+  file: plugins/spec-distill/tests/test_team_write.sh
+  line: 1925
+  severity: SUGGESTION
+  summary: '- AC2 says `create`, `update` and `original` stop without writing anything
+    when the check is impossible. `create` and `original` have rows for an unknown
+    default branch. - `update` has only one row there. It discards the exit code and
+    asserts just that the output lacks "unrecognized arguments". - Design line 90
+    now states that `update` stops even with `--base`, and that its message names
+    only one way out. No test pins that. - `job new` without `--base` is also untested
+    here. By design it prints the "검사 불가" line and still finishes. - The code looks
+    correct on reading. `update` refuses in `stages()` in `roadmap_write.py`, before
+    the check runs.'
+  plain: If `update` started writing files in a repository with no known default branch,
+    no test here would notice.
+  proposed_fix: While `origin/HEAD` is removed, run `update` with and without `--base`.
+    Assert the refusal exit code, the reason, and that the roadmap and team folder
+    bytes are unchanged. Add one `job new` row without `--base` asserting exit 0 and
+    the "검사 불가" line.
+- agent: code-reviewer
+  file: plugins/spec-distill/tests/test_team_write.sh
+  line: 2096
+  severity: SUGGESTION
+  summary: Plan Task 6 says to commit the team folder and check it out again. The
+    test removes only `intent/`, so `jobs/*/INTENT.md` keeps its original LF bytes.
+    `team_files.intent_sections` splits on `\n` without stripping `\r`, so `jobs/**/INTENT.md
+    -text` is needed. If that pattern stopped matching, only the literal-text assertion
+    on the file would notice.
+  plain: The test checks that the setting is written, but not that it works for task
+    files.
+  proposed_fix: Remove `${RD}cr/jobs` as well before the checkout, and assert that
+    a re-checked-out `INTENT.md` contains no CR.

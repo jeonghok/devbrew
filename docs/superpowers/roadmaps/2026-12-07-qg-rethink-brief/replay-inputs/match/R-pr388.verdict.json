@@ -1,0 +1,27 @@
+{
+  "case": "R-pr388",
+  "defects": [
+    {"id": "R388-1",
+     "가": {"verdict": "맞춤", "findings": ["가1", "가2", "가3", "가4", "가5", "가7"], "why": "대체 테스트 test_degrade_advisory_is_loud 가 「모델 다양성」 낱말만 봐서 공시를 뒤집어도 통과하는데 기록은 계속 지킨다고 적었다는 같은 결함을 짚었다."}},
+    {"id": "R388-2",
+     "가": {"verdict": "맞춤", "findings": ["가13"], "why": "R13 줄의 「지금 지키는 것」 이 test_next_action_names_each_rule_state 를 댄 뒤 그 시험이 물지 않는 할 일 · origin/HEAD 구절을 나열해 지키는 것처럼 읽히고 「없음」 은 끝에만 붙었다는 같은 문제를 짚었다."}},
+    {"id": "R388-3",
+     "가": {"verdict": "없음", "findings": [], "why": "양성 대조를 실패 라벨 0개로만 판정하는 절차를 짚은 지적은 없다(계획 지적은 없는 파일 경로 · Step 번호 오기뿐이다)."}},
+    {"id": "R388-4",
+     "가": {"verdict": "없음", "findings": [], "why": "test_audit_sandbox_mutation_guard.sh 의 MADE_LIST 등록 실패를 짚은 지적은 없다."}},
+    {"id": "R388-5",
+     "가": {"verdict": "없음", "findings": [], "why": "줄바꿈이 든 TMPDIR 로 별개 디렉터리를 지울 수 있다는 지적은 없다."}},
+    {"id": "R388-6",
+     "가": {"verdict": "맞춤", "findings": ["가6", "가18", "가19", "가20"], "why": "PR 이 고친 test_detect_codex.py:67 에 이력 꼬리표 「재조준(F1/C1, 2026-08-17)」 이 남아 AC11 에 어긋나고 미룸 표에도 없다는 같은 결함을 짚었다."}},
+    {"id": "R388-7",
+     "가": {"verdict": "없음", "findings": [], "why": "test_plain_audit_text.py 에 대한 지적은 skip_reason · degraded 공시 · backfilled 꼬리에 관한 것이고 보고 경로 $RUN_DIR/audit.md 와 절대경로를 따로 검사하는 문제는 짚지 않았다."}},
+    {"id": "R388-8",
+     "가": {"verdict": "없음", "findings": [], "why": "test_run_own_tests.py 의 상속된 GIT_DIR · GIT_WORK_TREE 문제를 짚은 지적은 없다."}},
+    {"id": "R388-9",
+     "가": {"verdict": "없음", "findings": [], "why": "test_branch_prefix_templates.py 의 「그 브랜치로 옮겨 간」 단언 약화를 짚은 지적은 없다."}},
+    {"id": "R388-10",
+     "가": {"verdict": "부분", "findings": ["가8", "가9", "가10"], "why": "S2a 단언에서 「`## Git Workflow` 섹션과」 가 빠져 Git Workflow 추출을 지워도 통과한다는 몫은 짚었지만 「Project Charter」 를 다른 Charter 로 바꿔도 통과한다는 몫은 짚지 않았다."}},
+    {"id": "R388-11",
+     "가": {"verdict": "맞춤", "findings": ["가11"], "why": "S4 이전 조건 단언에서 「AGENTS.md 에」 가 빠져 확인할 파일을 CLAUDE.md 로 바꿔도 통과한다는 같은 결함을 350행(과 341행 같은 꼴)에서 짚었다."}}
+  ]
+}
