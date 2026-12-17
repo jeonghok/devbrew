@@ -39,7 +39,7 @@ PY
 
 base; gate; assert_eq "$?" "0" "full_ok: payload §6 이 S1~Sn 전량이면 통과한다 (양성 대조)"
 base; drop_anchor S2; gate; rc=$?
-{ [ "$rc" -ne 0 ] && grep -q 'N1b' "$TMP/out"; } \
+{ [ "$rc" -ne 0 ] && grep -q '(payload §6 앵커:' "$TMP/out"; } \
   && ok "n1b_missing_audit: audit §6 의 S2 가 payload §6 에 없으면 red (N1b)" || no "n1b_missing_audit: rc=$rc"
 base; drop_anchor S1; gate; rc=$?
 [ "$rc" -ne 0 ] && ok "n1b_no_s1: S1 이 없으면 red" || no "n1b_no_s1: S1 없이 통과했다"
@@ -122,7 +122,7 @@ assert t2.count("⟨S3⟩") == 2, "OQ1 줄을 찾지 못했다 — 픽스처를 
 p.write_text(t2, encoding="utf-8")
 PY
 gate; rc=$?
-{ [ "$rc" -ne 0 ] && grep -q 'N1b' "$TMP/out" && grep -q '들여' "$TMP/out"; } \
+{ [ "$rc" -ne 0 ] && grep -q '(payload §6 앵커:' "$TMP/out" && grep -q '들여' "$TMP/out"; } \
   && ok "n1b_nested: S1 본문 안에 들여 쓴 S3 앵커로 OQ 를 해결하면 red (N1b)" || no "n1b_nested: rc=$rc $(head -c 300 "$TMP/out")"
 cp "$FX/brief-verbatim-ok.md" "$TMP/v.md"; cp "$FX/brief-verbatim-ok.audit.md" "$TMP/v.audit.md"
 plant "$TMP/v.md" '  > "브리프에 리뷰를 붙이고 싶다"'
