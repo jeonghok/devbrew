@@ -1,5 +1,14 @@
 # Changelog
 
+## [12.18.7] — 2026-12-17
+
+호출 이름(slash 명령 · skill 이름)은 그대로다. 종료 코드의 뜻도 그대로다.
+
+### Fixed
+- 구조 게이트(`check_brief.py`)가 내는 글에서 번호 꼬리표(`N1a` · `N1b` · `N2` · `#13`)를 뗐다. 원문 전량 거부 말은 앞머리 `N1b — ` 없이 사유로 바로 시작한다(예: 「audit §6 의 S2 가 payload §6 에 없다 — payload §6 은 원문 전량이다 (payload §6 앵커: …)」). §6 경계 거부 말의 끝 괄호와 웹 끔 알림에서도 꼬리표만 빠졌고 나머지 글자는 그대로다.
+- 세션 번호를 구하지 못했을 때의 stderr 한 줄에서 이제 없는 훅을 말하던 `, hook output retained` 를 지웠다 — 「[spec-distill] session_id unresolved (env+payload empty) — state write skipped」.
+- 그 밖에 모델만 읽는 글과 코드를 정리했다(화면 변화 없음) — 압축 규약의 번호 괄호를 뗐고, 결과물 리뷰 번들 조립기의 종료 2 사유 목록을 코드가 가르는 차례로 맞췄고, 로드맵 잡기 진입의 같은 꼴 검사 두 곳을 한 함수로 묶었고, 부르는 곳 없는 함수(`roadmap_folder_name`)를 지웠다.
+
 ## [12.18.6] — 2026-12-16
 
 호출 이름(slash 명령 · skill 이름)은 그대로다.
