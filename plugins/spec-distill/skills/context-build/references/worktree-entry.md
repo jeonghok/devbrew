@@ -34,27 +34,29 @@ case "$SEED_ABS" in ""|"<seed "*) ;; *)
   rv="$(python3 "$SD/scripts/raw_source.py" locate --seed "$SEED_ABS" --absolute 2>/dev/null)" || rv=""
   case "$rv" in "raw-source: FOUND "*)
     a="${rv#raw-source: FOUND }"
-    if awk '{sub(/\r$/, "")} /^## /{f=($0 == "## 5. degrade")} f' "$a" | grep -qF '워크트리 없음 — 거절'; then echo "worktree-ask: SKIP 의도 맞추기에서 워크트리를 거절했다"; exit 0; fi ;;
+    if awk '{sub(/\r$/, "")} /^## /{f=($0 == "## 5. degrade")} f{sub(/^[-* \t]+/, ""); sub(/[ \t]+$/, ""); print}' "$a" | grep -qxF -e '워크트리 없음 — 거절' -e '«워크트리 없음 — 거절»'; then echo "worktree-ask: SKIP 의도 맞추기에서 워크트리를 거절했다"; exit 0; fi ;;
   esac ;;
 esac
 echo "worktree-ask: ASK"
 ```
 <!-- context-worktree-check:end -->
 
-의도 맞추기에서 워크트리를 거절한 기록(그 audit 의 제목 줄이 정확히 `## 5. degrade` 인 절의 «워크트리 없음 — 거절»)이 있으면 질문을 띄우지 않는다 — 사용자는 의도 맞추기에서 이미 한 번 골랐다. «EnterWorktree 부재» 는 거절이 아니므로 묻는다.
+의도 맞추기에서 워크트리를 거절한 기록(그 audit 의 제목 줄이 정확히 `## 5. degrade` 인 절에 «워크트리 없음 — 거절» 만 적힌 줄)이 있으면 질문을 띄우지 않는다 — 사용자는 의도 맞추기에서 이미 한 번 골랐다. «EnterWorktree 부재» 는 거절이 아니므로 묻는다.
 
 ## 질문
 
-판결이 `ASK` 면 질문 전에 두 펜스를 돈다. 브랜치 접두 — 멈추면 그 사유를 보이고 멈춘다(레포 설정을 고친 뒤 다시 돈다):
+판결이 `ASK` 면 질문 전에 두 펜스를 돈다. 브랜치 접두 — `TOPIC` 자리표를 주제(`<kebab-topic>`)로 바꿔 돌린다. 멈추면 그 사유를 보이고 멈춘다(사유를 고친 뒤 다시 돈다):
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 BP="$(python3 "$SD/scripts/repo_defaults.py" get branch_prefix)" || BP=""
 [ -n "$BP" ] || { echo "[spec-distill] 브랜치 접두를 정하지 못했다 — 위 줄의 사유를 고친 뒤 다시 돌린다" >&2; exit 1; }
+TOPIC='<kebab-topic>'
+case "$TOPIC" in ""|"<"*) echo "[spec-distill] TOPIC 이 비었거나 자리표 그대로다 — 주제로 바꿔 다시 돌린다" >&2; exit 1 ;; esac
 bp_ok=1
-case "$BP" in *"'"*) bp_ok=0 ;; esac
-git check-ref-format --branch "${BP}x" >/dev/null 2>&1 || bp_ok=0
-[ "$bp_ok" -eq 1 ] || { echo "[spec-distill] 브랜치 접두 「${BP}」 는 브랜치 이름에 쓸 수 없다(작은따옴표이거나 git 이 받지 않는 이름) — 레포 설정의 branch_prefix 를 고친 뒤 다시 돌린다" >&2; exit 1; }
+case "${BP}${TOPIC}" in *"'"*) bp_ok=0 ;; esac
+git check-ref-format --branch "${BP}${TOPIC}" >/dev/null 2>&1 || bp_ok=0
+[ "$bp_ok" -eq 1 ] || { echo "[spec-distill] 브랜치 이름 「${BP}${TOPIC}」 은 쓸 수 없다(작은따옴표가 들었거나 git 이 받지 않는 이름) — 레포 설정의 branch_prefix 나 주제를 고친 뒤 다시 돌린다" >&2; exit 1; }
 echo "$BP"
 ```
 
@@ -87,7 +89,7 @@ AskUserQuestion({ questions: [{
 
 ## 「만들고 시작」
 
-순서 고정. 1–3 은 단순 명령 하나다(격리 세션의 git 가드가 복합 명령을 막는다). 지금 checkout 의 브랜치는 바꾸지 않는다 — 같은 checkout 을 쓰는 다른 세션의 HEAD 가 함께 바뀐다.
+순서 고정. 1–3 은 단순 명령 하나다(격리 세션의 git 가드가 복합 명령을 막는다). 지금 checkout 의 브랜치는 바꾸지 않는다 — 같은 checkout 을 쓰는 다른 세션의 HEAD 가 함께 바뀐다. 1 이나 2 가 실패하면 다음으로 가지 않고 사유를 보이고 멈춘다 — 1 이 실패한 채 2 를 돌리면 지금 checkout 의 브랜치 이름이 바뀐다.
 
 1. `EnterWorktree(name=<kebab-topic>)` — 만들어지는 브랜치에는 `worktree-` 접두가 붙는다.
 2. `git branch -m '<접두><kebab-topic>'` — 이름을 따옴표로 묶어 한 인자로 넘긴다(접두에 공백이 섞여도 다른 브랜치의 이름을 바꾸지 않는다).

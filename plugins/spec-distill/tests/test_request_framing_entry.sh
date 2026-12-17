@@ -202,7 +202,7 @@ assert_contains "$NOSUG" 'handoff 직전 커밋 펜스가 «미커밋 — <사�
 assert_not_contains "$NOSUG" '커밋 판정이 멈춰 커밋하지 못했어도' "AC6b · qg 3차: 판정 멈춤만 가리키던 옛 예외 문장이 없다(양성 짝: 위 단언)"
 assert_contains "$NOSUG" '이 예외는 컨텍스트 쌓기에만 선다' "AC6b: 미커밋이어도 부르는 예외가 컨텍스트 쌓기에만 선다"
 assert_contains "$NOSUG" '컨텍스트 쌓기 커밋 펜스가 원자료를 찾으면 seed 를 함께 커밋한다' "2차 H: seed 를 함께 커밋한다는 문장은 원자료를 찾을 때의 조건이다"
-assert_contains "$SECOND" '컨텍스트 쌓기가 아닌 단계를 부르는 것은 커밋했을 때와 «미커밋 — git 저장소가 아니다» 일 때뿐이다 — 그 밖의 결과는 모두 부르지 않고 사유 한 줄 · 손으로 커밋할 파일 목록 · 다음 단계 줄 · 위치를 보이고, 브랜치에서 커밋한 뒤 다음 단계 줄을 입력하라고 알린 뒤 턴을 끝낸다(polite stop 이 아니다).' "AC6b · 2차 A: 다른 단계를 부르는 경우만 적고, 그 밖은 모두 멈춘다(문장 전체)"
+assert_contains "$SECOND" '컨텍스트 쌓기가 아닌 단계를 부르는 것은 커밋했을 때(이미 커밋돼 있을 때 포함)와 «미커밋 — git 저장소가 아니다» 일 때뿐이다 — 그 밖의 결과는 모두 부르지 않고 사유 한 줄 · 손으로 커밋할 파일 목록 · 다음 단계 줄 · 위치를 보이고, 브랜치에서 커밋한 뒤 다음 단계 줄을 입력하라고 알린 뒤 턴을 끝낸다(polite stop 이 아니다).' "AC6b · 2차 A: 다른 단계를 부르는 경우만 적고, 그 밖은 모두 멈춘다(문장 전체)"
 assert_contains "$SECOND" '기타 칸 「/new 후」 도 같은 결과면 두 줄과 함께 사유 한 줄 · 손으로 커밋할 파일 목록 · 위치를 보이고, 브랜치에서 커밋한 뒤 두 줄을 입력하라고 알린다.' "2차 B: 의도 맞추기 「/new 후」 도 미커밋이면 커밋 안내를 낸다"
 assert_not_contains "$SECOND" '미커밋이면 컨텍스트 쌓기가 아닌 단계는 git 저장소가 아닐 때만 부른다' "2차 A: 옛 꼴 문장이 없다(양성 짝: 위 문장 전체 단언)"
 # 최종 리뷰(재등급 Important) — AP2 가드가 미커밋 멈춤 갈래를 polite stop 으로 부르면 모델이 그래도 부를 수 있다
@@ -241,6 +241,12 @@ printf 'other\n' > "$cmr/b3/other.txt"; git -C "$cmr/b3" add -- other.txt
 assert_eq "$(cm_run "$cmr/b3" "$cmr/b3.out")" "0" "AC12 · B3: 기능 브랜치의 평범한 checkout 에서 펜스가 끝까지 돈다(rc 0)"
 assert_eq "$(git -C "$cmr/b3" show --name-only --format= HEAD | sort | tr '\n' ' ')" "docs/superpowers/interview/2026-10-15-t-interview.audit.md docs/superpowers/interview/2026-10-15-t-interview.md " "AC12 · B3: 커밋에는 seed · audit 둘만 든다"
 assert_eq "$(git -C "$cmr/b3" diff --cached --name-only)" "other.txt" "AC12 · B3: 이미 stage 된 다른 파일은 stage 된 채로 남는다"
+# B9 — 이미 커밋된 seed · audit 으로 다시 돌면 실패가 아니다(qg 8차): rc 0 · 새 커밋 없음 · 그 사실을 알린다
+b3_head="$(git -C "$cmr/b3" rev-parse HEAD)"
+assert_eq "$(cm_run "$cmr/b3" "$cmr/b3.out")" "0" "B9: 이미 커밋돼 있으면 rc 0 이다"
+assert_contains "$(cat "$cmr/b3.out")" "[spec-distill] 이미 커밋돼 있다 — 새로 커밋할 변경이 없다" "B9: 이미 커밋돼 있다고 알린다"
+assert_not_contains "$(cat "$cmr/b3.out")" "미커밋" "B9: 그때 «미커밋» 을 내지 않는다(양성 짝: 위 단언)"
+assert_eq "$(git -C "$cmr/b3" rev-parse HEAD)" "$b3_head" "B9: 새 커밋을 만들지 않는다"
 # cm_refused <케이스> <dir> <stderr 에 들 글> — rc 1 · 사유 · HEAD 불변 · stage 없음
 cm_refused() {
   local before; before="$(git -C "$2" rev-parse HEAD 2>/dev/null)"
@@ -251,6 +257,8 @@ cm_refused() {
 }
 cm_repo "$cmr/b1"
 cm_refused "B1 기본 브랜치" "$cmr/b1" "미커밋 — 기본 브랜치(main)에 있다"
+git -C "$cmr/b1" add docs; git -C "$cmr/b1" commit -q -m manual
+cm_refused "B9 짝 깨끗한 기본 브랜치" "$cmr/b1" "미커밋 — 기본 브랜치(main)에 있다"
 cm_repo "$cmr/b2"; git -C "$cmr/b2" checkout -q --detach
 cm_refused "B2 detached HEAD" "$cmr/b2" "미커밋 — 브랜치 위가 아니다(detached HEAD)"
 cm_repo "$cmr/b4"; git -C "$cmr/b4" remote remove origin; git -C "$cmr/b4" checkout -q -b fix/t

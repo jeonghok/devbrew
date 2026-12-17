@@ -97,6 +97,12 @@ assert_eq "$(run_fence "$T/r13" "$s13")" "worktree-ask: ASK" "C13: 거절 문장
 mkrepo "$T/r<14"; s14="$(mkseed "$T/r<14" '## 5. degrade')"
 assert_eq "$(run_fence "$T/r<14" "$s14")" "worktree-ask: SKIP 의도 맞추기에서 워크트리를 거절했다" "C14: seed 경로에 < 가 있어도 거절 기록을 읽고 다시 묻지 않는다"
 
+# C15 · C16 — 거절은 그 줄 전체가 거절 기록일 때만이다(qg 8차): §5 의 다른 줄이 문구를 인용한 것은 거절이 아니고, 겹꺾쇠째 적은 줄은 거절이다
+mkrepo "$T/r15"; s15="$(mkseed "$T/r15" '## 5. degrade' '- codex 리뷰 실패 — 지난 기록의 «워크트리 없음 — 거절» 을 다시 읽지 못했다')"
+assert_eq "$(run_fence "$T/r15" "$s15")" "worktree-ask: ASK" "C15: §5 의 다른 줄이 거절 문구를 인용하기만 하면 묻는다"
+mkrepo "$T/r16"; s16="$(mkseed "$T/r16" '## 5. degrade' '- «워크트리 없음 — 거절»')"
+assert_eq "$(run_fence "$T/r16" "$s16")" "worktree-ask: SKIP 의도 맞추기에서 워크트리를 거절했다" "C16: 지침의 겹꺾쇠째 적은 거절 줄도 거절이다(C15 의 짝)"
+
 # P — 브랜치 접두 펜스(두 skill): 이름을 작은따옴표로 묶어 넘기므로, 따옴표를 깨거나 git 이 받지 않는 접두는 질문 전에 멈춘다(qg 7차)
 # prefix_fence <파일> — branch_prefix 를 읽는 bash 펜스 본문
 prefix_fence() { awk '/^```bash$/{b="";f=1;next} /^```$/{if(f&&b~/get branch_prefix/){printf "%s",b;exit} f=0} f{b=b $0 "\n"}' "$1"; }
@@ -104,17 +110,25 @@ mkrepo "$T/rp"
 for who in context-build intent-sync; do
   case "$who" in context-build) pf="$(prefix_fence "$WE")" ;; *) pf="$(prefix_fence "$SD/skills/intent-sync/SKILL.md")" ;; esac
   [ -n "$pf" ] && ok "P(양성 대조) ${who}: 접두 펜스를 떴다" || no "P ${who}: 접두 펜스를 뜨지 못했다"
-  for pre in "topic/" "other' 'feature/" "o'x/" "main feature/"; do
+  # 실제 이름(접두 + 주제)을 검사한다 — 접두만 보면 `demo.` + `lock` 처럼 합쳐야 틀리는 이름을 놓친다(qg 8차)
+  for pre in "topic/" "other' 'feature/" "o'x/" "main feature/" "demo."; do
+    pt="t"; [ "$pre" = "demo." ] && pt="lock"
     printf -- '---\nbranch_prefix: "%s"\n---\n' "$pre" > "$T/rp/.devbrew.md"
     git -C "$T/rp" add .devbrew.md; git -C "$T/rp" commit -q -m cfg; git -C "$T/rp" push -q origin main
-    p_rc=0; p_out="$(cd "$T/rp" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$pf" 2>"$T/p.err")" || p_rc=$?
+    p_rc=0; p_out="$(cd "$T/rp" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${pf//<kebab-topic>/$pt}" 2>"$T/p.err")" || p_rc=$?
     if [ "$pre" = "topic/" ]; then
       assert_eq "${p_rc}:${p_out}" "0:topic/" "P ${who}: 쓸 수 있는 접두는 그대로 낸다"
     else
       assert_eq "${p_rc}:${p_out}" "1:" "P ${who}: 접두 «${pre}» 는 내지 않고 멈춘다"
-      assert_contains "$(cat "$T/p.err")" "브랜치 접두 「${pre}」 는 브랜치 이름에 쓸 수 없다" "P ${who}: 접두 «${pre}» 로 멈춘 사유를 보인다"
+      assert_contains "$(cat "$T/p.err")" "브랜치 이름 「${pre}${pt}」 은 쓸 수 없다" "P ${who}: 접두 «${pre}» 로 멈춘 사유를 보인다"
     fi
   done
+  # 양성 짝 — 같은 접두라도 합친 이름이 맞으면 낸다 · 자리표를 채우지 않으면 검사하지 않은 채 넘어가지 않는다
+  p_rc=0; p_out="$(cd "$T/rp" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${pf//<kebab-topic>/t}" 2>/dev/null)" || p_rc=$?
+  assert_eq "${p_rc}:${p_out}" "0:demo." "P ${who}: 접두 «demo.» 도 주제와 합친 이름이 맞으면 낸다"
+  p_rc=0; p_out="$(cd "$T/rp" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$pf" 2>"$T/p.err")" || p_rc=$?
+  assert_eq "${p_rc}:${p_out}" "1:" "P ${who}: 주제 자리표를 채우지 않으면 멈춘다"
+  assert_contains "$(cat "$T/p.err")" "TOPIC 이 비었거나 자리표 그대로다" "P ${who}: 자리표로 멈춘 사유를 보인다"
 done
 
 # 「만들고 시작」 4 — seed 가져오기는 펜스가 아니라 지침이다(qg 5차 뒤 걷음): 늘 복사 · 붙여 넣은 seed 는 가져올 것이 없다
@@ -158,6 +172,9 @@ done
 MAKE="$(awk '/^## 「만들고 시작」/{f=1;next} /^## /{f=0} f' "$WE" | tr '\n' ' ' | tr -s ' ')"
 [ -n "$MAKE" ] && ok "「만들고 시작」(양성 대조): 절을 떴다" || no "「만들고 시작」 절을 뜨지 못했다"
 assert_contains "$MAKE" '워크트리 절대경로와 이어 가는 줄 `/spec-distill:context-build @<상태 파일의 레포 상대경로>` 를 보이고' "2차 D: 이어 가는 줄은 상태 파일 경로로 부른다(seed 경로로 부르면 RESUME 이 아니다)"
+STOP12='1 이나 2 가 실패하면 다음으로 가지 않고 사유를 보이고 멈춘다 — 1 이 실패한 채 2 를 돌리면 지금 checkout 의 브랜치 이름이 바뀐다.'
+assert_contains "$MAKE" "$STOP12" "「만들고 시작」: 워크트리 만들기가 실패하면 지금 브랜치의 이름을 바꾸지 않는다(qg 8차)"
+assert_contains "$(tr '\n' ' ' < "$SD/skills/intent-sync/SKILL.md" | tr -s ' ')" "$STOP12" "의도 맞추기도 워크트리 만들기가 실패하면 멈춘다(짝)"
 assert_not_contains "$MAKE" '같은 줄을 다시 부른다' "2차 D: 같은 줄(seed 경로)을 다시 부르라던 옛 안내가 없다(양성 짝: 위 단언)"
 assert_contains "$(awk '/^### 처음 만들 때/{f=1;next} /^### /{f=0} f' "$SF" | tr '\n' ' ' | tr -s ' ')" '「만들고 시작」 6' "2차 D: 상태 파일을 만든 뒤 이어 가는 줄을 낸다고 「처음 만들 때」 가 가리킨다"
 FIN="$CB/references/finishing.md"
