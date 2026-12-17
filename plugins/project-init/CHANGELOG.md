@@ -11,6 +11,11 @@
 - 진입 skill 이 「사람에게 쓰는 글」 공통 지침을 더는 싣지 않는다 — 사전 검사 줄의 출력은 감시줄 한 줄과 켜진 끄기 변수 줄뿐이다. 모델이 사용자에게 말하는 방식은 Claude Code 기본 지침에 맡긴다. `references/plain-language.md` 링크를 지웠다.
 - 지침을 읽지 못했을 때 내던 `[devbrew-guideline]` 알림 줄이 없어졌다.
 
+## [6.3.1] — 2026-12-17
+
+### Fixed
+- 은퇴한 끄기 이름(`DEVBREW_SKIP_HOOKS=project-init:post-tool-use` · `…:PostToolUse`)의 「대신」 칸이 `disableAllHooks` 가 끄는 범위를 바로 말한다 — 「(모든 플러그인의 훅과 설정에 직접 적은 훅이 함께 꺼진다)」. 은퇴한 이름을 켠 사용자의 진입 화면 `대신:` 줄과 README 표가 같은 글자로 바뀐다.
+
 ## [6.3.0] — 2026-12-10
 
 ### Changed
