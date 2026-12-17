@@ -763,7 +763,7 @@ SHIM
   out=$( cd "$R" && PATH="$S:$PATH" /bin/bash "$SUT" 2>/dev/null ); rc=$?
   rm -rf "$S"
   assert_eq "$rc" "0" "no_tmp: exit 0"
-  want "$out" "lib/tests/test_lock.sh" "no_tmp: 배열 읽기가 막혀도 guards 글롭이 걸린 락은 후보다"
+  want "$out" "lib/tests/test_lock.sh" "no_tmp: here-string · here-doc 을 막아도 guards 글롭이 걸린 락은 후보다"
   want "$out" "tests/test_foo.py" "no_tmp: 이름 일치 테스트는 후보다(짝)"
   rmrepo
 }
