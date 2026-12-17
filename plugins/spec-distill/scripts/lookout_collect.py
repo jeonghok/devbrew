@@ -189,7 +189,6 @@ def attach_sessions(entries: list, problems: list):
         return
     places = sorted(((os.path.realpath(t), i) for i, (_r, trees) in enumerate(entries) for t in trees),
                     key=lambda place: -len(place[0]))
-    prices = ls.load_prices()
     for row in rows:
         where = os.path.realpath(row["cwd"])
         hit = next((i for top, i in places if _inside(where, top)), None)
@@ -197,7 +196,7 @@ def attach_sessions(entries: list, problems: list):
             continue
         repo = entries[hit][0]
         try:
-            fields, why = ls.read_record(row["session_id"], prices)
+            fields, why = ls.read_record(row["session_id"])
         except Exception as exc:  # noqa: BLE001 — 그 세션의 칸만 비운다
             fields, why = dict.fromkeys(ls.FIELDS), [("record", "세션 기록을 읽다가 멈췄다 — %s" % _why(exc))]
         repo["sessions"].append(dict(row, **fields))

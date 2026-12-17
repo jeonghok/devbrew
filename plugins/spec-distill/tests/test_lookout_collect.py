@@ -252,7 +252,7 @@ class Collect(StateRepo):
         self.assertEqual((rows[0]["model"], rows[0]["last_line"]), ("m-x", "끝났다"))
         self.assertIsNone(rows[1]["model"])
         refs = {p["ref"] for p in self.parts(got, "session")}
-        self.assertIn(SID_IN + " cost_usd", refs)         # 표에 없는 모델 — 그 칸만 비고 사유
+        self.assertNotIn(SID_IN + " cost_usd", refs)
         self.assertIn(SID_LINK + " record", refs)          # 기록이 없다 — 칸이 모두 비고 사유
         self.assertEqual(self.parts(got, "sessions"), [])
         got = self.status(self.w, github=False, FAKE_CLAUDE_RC="1")
@@ -260,6 +260,30 @@ class Collect(StateRepo):
         lines = self.parts(got, "sessions")
         self.assertEqual(len(lines), 1, got["problems"])
         self.assertIsNone(lines[0]["repo"])
+
+    def test_session_entry_has_exactly_the_remaining_fields(self):    # B27 — 비용 칸 없음, 남은 칸은 그대로
+        record = self.cfg / "projects" / "p" / (SID_IN + ".jsonl")
+        record.parent.mkdir(parents=True)
+        rows = [{"type": "api-request", "timestamp": "2026-12-12T01:00:00.000Z",
+                 "params": {"output_config": {"effort": "high"}}},
+                {"type": "assistant", "isSidechain": False, "timestamp": "2026-12-12T01:05:00.000Z",
+                 "message": {"id": "msg_1", "model": "m-x", "role": "assistant",
+                             "content": [{"type": "text", "text": "첫 줄이다\n둘째 줄"}],
+                             "usage": {"input_tokens": 5, "output_tokens": 70, "cache_read_input_tokens": 100,
+                                       "cache_creation_input_tokens": 20,
+                                       "cache_creation": {"ephemeral_5m_input_tokens": 20,
+                                                          "ephemeral_1h_input_tokens": 0}, "speed": "standard"}}}]
+        record.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+        self.sessions([{"pid": 4242, "sessionId": SID_IN, "cwd": str(self.w), "kind": "interactive"}])
+        got = self.status(self.w, github=False)
+        entry = got["repos"][0]["sessions"][0]
+        self.assertEqual(set(entry), {"pid", "session_id", "cwd", "kind", "model", "effort", "context_tokens",
+                                      "last_line", "last_activity_at", "question"})
+        self.assertEqual((entry["model"], entry["effort"], entry["context_tokens"], entry["last_line"],
+                          entry["last_activity_at"], entry["question"]),
+                         ("m-x", "high", 125, "첫 줄이다", "2026-12-12T01:05:00.000Z", None))
+        self.assertEqual(self.parts(got, "session"), [])
+        self.assertEqual(got["schema"], 1)
 
     def test_unknown_default_branch(self):                # Review Focus 5
         self.g("remote", "set-head", "origin", "--delete")
@@ -361,9 +385,9 @@ class InProcess(StateRepo):
         real = self.lc.ls.read_record
         calls = []
 
-        def record(sid, prices, environ=None):
+        def record(sid, environ=None):
             calls.append(sid)
-            return real(sid, prices, environ)
+            return real(sid, environ)
 
         def boom(path, top):                              # 둘째 세션을 가르다가 터진다 — 읽힌 첫 세션은 남는다
             if len(calls) == 1:
