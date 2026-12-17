@@ -48,8 +48,8 @@ seed 문법이 받지 않는 글자를 가지면 말로 옮겨 seed 에 넣고(�
 
 ## brief 가 이 계약을 게이트로 집행한다
 
-brief 가 이 계약을 게이트로 집행한다 — payload 외부 URL 금지(N1a) · §6 은 사용자 원문 S1~Sn 전부(N1b) ·
-landscape 원자료는 audit 결속(N2). 집행 지점은 `check_brief.py` 하나다.
+brief 가 이 계약을 게이트로 집행한다 — payload 외부 URL 금지 · §6 은 사용자 원문 S1~Sn 전부 ·
+landscape 원자료는 audit 결속. 집행 지점은 `check_brief.py` 하나다.
 
 ## 확정 표시와 마지막 문단
 
