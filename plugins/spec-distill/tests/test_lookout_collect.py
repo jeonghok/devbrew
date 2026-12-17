@@ -490,8 +490,8 @@ class Budgets(InProcessRepo):
         return sorted(r["path"] for r in got["repos"][0]["roadmaps"])
 
     def test_each_part_starts_with_its_own_budget(self):
-        got, left = self.collect(worktrees=10, atlas=49, wanted=12, read=18, roadmap_entry=14)
-        self.assertEqual(left, {"worktrees": 60, "atlas": 50, "wanted": 30, "read": (20, 18), "roadmap_entry": 30})
+        got, left = self.collect(worktrees=10, atlas=49, wanted=5, read=25, roadmap_entry=14)
+        self.assertEqual(left, {"worktrees": 60, "atlas": 50, "wanted": 30, "read": (20, 25), "roadmap_entry": 30})
         self.assertEqual(self.timeouts(got), [])
         self.assertEqual(got["repos"][0]["github_state"], "ok")
         self.assertEqual(self.paths(got), [rm(ALPHA), rm(BETA)])
