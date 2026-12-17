@@ -84,4 +84,37 @@ assert_eq "$(git -C "$repo" rev-parse HEAD)" "$before" "커밋: 의도 폴더 �
 [ "$rc" -ne 0 ] && ok "커밋: 의도 폴더 밖이면 0 이 아닌 코드로 멈춘다" || no "커밋: 의도 폴더 밖인데 rc 0"
 assert_eq "$(git -C "$repo" diff --cached --name-only)" "staged.txt" "커밋: 거부되면 아무것도 새로 올리지 않는다"
 
+# 하위 폴더에서 연 세션 — 두 블록을 레포의 하위 폴더(cwd)에서 돌려도 기록은 레포 꼭대기의 의도 폴더에 있고 꼭대기 기준으로 커밋된다.
+# 날짜는 블록이 낸 줄에서 읽는다(자정을 넘겨도 흔들리지 않게).
+srepo="$T/srepo"; ssub="$srepo/pkg/deep"; mkdir -p "$ssub" && git init -q "$srepo"
+# 전제 — 임시 폴더가 레포 꼭대기여야 아래 git -C 가 바깥 레포(TMPDIR 이 든 작업 트리)에 쓰지 않는다.
+if [ "$(git -C "$srepo" rev-parse --show-toplevel 2>/dev/null)" = "$srepo" ]; then
+  ok "하위 폴더(전제): 임시 폴더가 그 레포의 꼭대기다"
+  git -C "$srepo" config user.email t@t.t; git -C "$srepo" config user.name t
+  git -C "$srepo" commit -q --allow-empty -m init
+  run_sub() { ( cd "$ssub" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$1
+$(fence "$S" "$2")" 2>&1 ); }   # run_sub <앞에 붙일 대입 줄> <표지 이름> — cwd 는 하위 폴더
+  o="$(run_sub "TOPIC_ARG='sub-probe'" record-path)"; rc=$?
+  line="$(printf '%s\n' "$o" | tail -n 1)"
+  sname="$(basename -- "${line#record-path: }")"
+  sday="$(printf '%s\n' "$sname" | sed -nE 's/^([0-9]{4}-[0-9]{2}-[0-9]{2})-sub-probe-intent\.md$/\1/p')"
+  srel="docs/superpowers/intent/${sday}-sub-probe-intent.md"
+  assert_eq "$rc|$line" "0|record-path: ${srepo}/${srel}" "하위 폴더: 경로 블록이 레포 꼭대기의 의도 폴더 절대경로를 낸다"
+  [ -n "$sday" ] && ok "하위 폴더(전제): 낸 이름에서 날짜를 읽었다" || no "하위 폴더(전제): 낸 이름에서 날짜를 읽지 못했다: ${line}"
+  [ ! -e "$ssub/docs" ] && ok "하위 폴더: 하위 폴더 아래에 의도 폴더가 생기지 않았다" || no "하위 폴더: 하위 폴더 아래에 의도 폴더가 생겼다"
+  srec="${srepo}/${srel}"
+  mkdir -p "$(dirname -- "$srec")" && printf -- '---\ntype: intent-record\n---\n' > "$srec"
+  o="$(run_sub "RECORD='${srec}'" record-commit)"; rc=$?
+  assert_eq "$rc|$(printf '%s\n' "$o" | tail -n 1)" "0|record-commit: COMMITTED $(git -C "$srepo" rev-parse --short HEAD)" "하위 폴더: 커밋 블록이 커밋하고 새 HEAD 를 댄다"
+  assert_eq "$(git -C "$srepo" show --name-only --format= HEAD)" "$srel" "하위 폴더: 커밋된 파일이 꼭대기 기준 의도 폴더의 그 기록 하나다"
+  sh1="$(git -C "$srepo" rev-parse --short HEAD)"
+  o="$(run_sub "RECORD='${srec}'" record-commit)"; rc=$?
+  assert_eq "$rc|$(printf '%s\n' "$o" | tail -n 1)|$(git -C "$srepo" rev-parse --short HEAD)" "0|record-commit: COMMITTED ${sh1}|${sh1}" "하위 폴더: 바뀌지 않은 기록을 다시 돌리면 새 커밋 없이 그 기록의 마지막 커밋을 댄다"
+  # 받는 쪽 — 하위 폴더 cwd 의 진입 판정이 꼭대기 기준 상대경로로 기록을 받는다
+  ent="$(cd "$ssub" && python3 "$SD/scripts/interview_state.py" entry --arg "$srec" --session t14m-sub 2>/dev/null | tail -n 1)"
+  assert_eq "$ent" "context-state: NEW-RECORD sub-probe-brief record=${srel}" "하위 폴더: 진입 판정이 꼭대기 기준 상대경로로 기록을 받는다"
+else
+  no "하위 폴더(전제): 임시 폴더가 레포 꼭대기가 아니다 — 바깥 레포에 쓰지 않으려고 아래 단언을 건너뛴다"
+fi
+
 finish
