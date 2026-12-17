@@ -1084,7 +1084,8 @@ t = open(sys.argv[1], encoding="utf-8").read()
 SITES = [("bundle-entry", "spec_path bundle_arg repo_root"), ("ledger-open", "spec_path"), ("ledger-release", "spec_path"),
          ("codex-gate", "spec_path"), ("profile-content", "spec_path"), ("advice-display", "spec_path"),
          ("advice-all", "spec_path"), ("rejected-numbers", "spec_path repo_root"), ("roadmap-position", "bundle_path repo_root"),
-         ("decision-line", "spec_path"), ("uncommitted-check", "spec_path")]
+         ("decision-line", "spec_path"), ("uncommitted-check", "spec_path"),
+         ("roadmap-approval", "spec_path approval_choice")]
 STOP = re.compile(r"(?m)^(?:```[^\n]*|#{1,6} [^\n]*)$")
 bad = []
 for name, need in SITES:

@@ -51,15 +51,15 @@ done
 assert_file_grep "$PG" '남은 항목도 없으면 「이상 없음」' "Q1: 정본이 「이상 없음」을 남은 항목도 없을 때로 한정한다"
 assert_file_grep "$PG" '「경고 없음」' "Q1: 정본이 「경고 없음」을 말한다"
 
-# ⑥ 다음 세션 줄 — 표지 블록의 한 줄에서 잰다.
-nsl() { awk -v m='**다음 세션 줄 — ①/② 공통**' '$0==m{f=1;next} f&&NF{print;exit}' "$1"; }
+# ⑥ 다음 단계 줄 — 표지 블록의 한 줄에서 잰다.
+nsl() { awk -v m='**다음 단계 줄**' '$0==m{f=1;next} f&&NF{print;exit}' "$1"; }
 # brainstorming 으로 넘기는 줄(finishing.md)은 지시 파일을 가리킨다(F4 AC1).
 l="$(nsl "$FIN")"
-[ -n "$l" ] && ok "AC7(양성): finishing.md 의 다음 세션 줄을 읽었다" || no "AC7(양성): finishing.md 에 다음 세션 줄 표지 블록이 없다 — 아래 단언이 공허하다"
-assert_contains "$l" 'brief-handoff.md 의 ## brainstorming 지시 절' "F4 AC1: finishing.md 의 다음 세션 줄이 지시 파일의 절을 가리킨다"
+[ -n "$l" ] && ok "AC7(양성): finishing.md 의 다음 단계 줄을 읽었다" || no "AC7(양성): finishing.md 에 다음 단계 줄 표지 블록이 없다 — 아래 단언이 공허하다"
+assert_contains "$l" 'brief-handoff.md 의 ## brainstorming 지시 절' "F4 AC1: finishing.md 의 다음 단계 줄이 지시 파일의 절을 가리킨다"
 f="$RS"
 l="$(nsl "$f")"; who="${f#"$REPO_ROOT"/}"
-[ -n "$l" ] && ok "AC7(양성): ${who} 의 다음 세션 줄을 읽었다" || no "AC7(양성): ${who} 에 다음 세션 줄 표지 블록이 없다 — 아래 단언이 공허하다"
+[ -n "$l" ] && ok "AC7(양성): ${who} 의 다음 단계 줄을 읽었다" || no "AC7(양성): ${who} 에 다음 단계 줄 표지 블록이 없다 — 아래 단언이 공허하다"
 OTHER="$(awk -v m='**다른 다음 단계의 줄 — 둘째 질문에서 제안을 골랐을 때.**' 'index($0,m)==1{print}' "$FIN")"
 [ -n "$OTHER" ] && ok "AC7(양성): finishing.md 의 「다른 다음 단계의 줄」 문단을 읽었다" || no "AC7(양성): 「다른 다음 단계의 줄」 문단 부재"
 assert_contains "$OTHER" 'brief-handoff.md 의 ## 공통 지시 절' "F4 AC3: 「다른 다음 단계의 줄」 문단이 공통 지시 절을 가리킨다"
@@ -71,7 +71,7 @@ l = os.environ["LINE"]
 m = re.match(r"((?:@<[^<>]+> )+)", l)
 names = set(re.findall(r"@<([^<>]+)>", m.group(1))) if m else set()
 rest = re.findall(r"<([^<>]+)>", l[m.end():]) if m else ["x"]
-print("ok" if m and all(x in names for x in rest) else "no")')" "ok" "Review Focus 4: spec-review 다음 세션 줄의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름만 쓴다"
+print("ok" if m and all(x in names for x in rest) else "no")')" "ok" "Review Focus 4: spec-review 다음 단계 줄의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름만 쓴다"
 
 # ⑦ intent-sync 의 옛 채널 이름이 남지 않는다.
 FR_FLAT="$(tr '\n' ' ' < "$FR" | tr -s ' ')"
