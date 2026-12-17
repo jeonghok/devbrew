@@ -1,16 +1,16 @@
 # STATUS — 지휘 맥락 경제 — my-team 구조로 지휘 재설계 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md
-- 계산: 2026-12-17 22:51 +0900 · 기준 커밋 cb9bcf10 · 지휘 세션 c1e94147
+- 계산: 2026-12-17 23:33 +0900 · 기준 커밋 39ab32d9 · 지휘 세션 c1e94147
 
 ## 에픽
 - E2 리더 덜기와 다시 띄우기 · 일부 머지 3/4 · 다음 브랜치 없음: feature/leader-wording
-- E4 새 형식 켜기 전 수리 · 일부 머지 2/4 · 다음 브랜치 없음: feature/result-and-walk-repairs
+- E4 새 형식 켜기 전 수리 · 일부 머지 2/6 · feature/team-roles-two — 구현 끝 · 구현 대조 절 있음: docs/superpowers/plans/2026-12-12-team-layout-repairs-plan5.md
 - E5 새 형식 켜기와 받는 길 · 대기 · 의존 미완료: E4
 - R5 이전 · 재측정 · 대기 · 의존 미완료: E2 · E4 · E5
 
 ## 열린 PR
-- 로드맵 밖 · #473 · feature/team-roles-two
+- E4 · #473 · feature/team-roles-two
 
 ## 기다리는 질문
 - 없음
@@ -40,6 +40,7 @@
 - 머지 전 확인 · E4 계획 5 PR 473 · 담당자 1 · -
 - qg 리뷰 · premerge-pr473 · 담당자 1 · 2026-12-17 21:09 +0900
 - 머지 전 확인 · PR 455 머지 승인과 옮겨진 기본 브랜치 · 담당자 1 · -
+- 머지 전 확인 · PR 455 좁은 확인 · 담당자 1 · -
 
 ## 안 올린 규칙 고침
 - 0줄
