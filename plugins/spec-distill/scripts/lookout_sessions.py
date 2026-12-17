@@ -72,6 +72,8 @@ def read_record(session_id: str, environ=None) -> tuple:
         got[key] = state[key]
     got["last_activity_at"] = _last_stamp(state["stamps"])
     why = []
+    if got["context_tokens"] is None and state["model"] is not None:
+        why.append(("context_tokens", "응답의 토큰 사용량을 읽지 못했다"))
     if state["calls"]:
         asked_at, questions = list(state["calls"].values())[-1]
         if questions is None:

@@ -32,10 +32,9 @@ exit "${FAKE_CLAUDE_RC:-0}"
 """
 
 
-def usage(inp=10, out=1, read=0, create=0, **extra):
+def usage(inp=10, out=1, read=0, create=0):
     u = {"input_tokens": inp, "output_tokens": out, "cache_read_input_tokens": read,
          "cache_creation_input_tokens": create}
-    u.update(extra)
     return u
 
 
@@ -198,6 +197,27 @@ class Record(Base):
         self.assertIsNone(got["question"])
         self.assertEqual([k for k, _ in why], ["question"])
         self.assertNotIn("꼴이 다름", json.dumps(why, ensure_ascii=False))
+
+    def test_response_without_tokens_keeps_model_and_context(self):
+        self.write(SID, [assistant("msg_1", "m-a", usage(inp=7, out=1), text="가"),
+                         assistant("msg_2", "m-zz", usage(inp=0, out=0), text="오류 알림")])
+        got, why = ls.read_record(SID, self.env)
+        self.assertEqual((got["model"], got["context_tokens"], got["last_line"]), ("m-a", 7, "오류 알림"))
+        self.assertEqual(why, [])
+
+    def test_unreadable_usage_gives_context_reason(self):
+        self.write(SID, [assistant("msg_1", "m-a", usage(inp="많이"), text="가")])
+        got, why = ls.read_record(SID, self.env)
+        self.assertEqual((got["model"], got["context_tokens"]), ("m-a", None))
+        self.assertEqual(why, [("context_tokens", "응답의 토큰 사용량을 읽지 못했다")])
+        self.write(SID, [assistant("msg_2", "m-a", usage(inp=3), text="나")])      # 짝: 뒤 응답이 읽히면 사유가 없다
+        got, why = ls.read_record(SID, self.env)
+        self.assertEqual((got["context_tokens"], why), (3, []))
+
+    def test_no_response_yet_has_no_context_reason(self):
+        self.write(SID, [api_request("high")])
+        got, why = ls.read_record(SID, self.env)
+        self.assertEqual((got["context_tokens"], why), (None, []))
 
     def test_broken_line_is_skipped(self):                      # Review Focus 2
         self.write(SID, [api_request("high"), assistant("msg_1", "m-a", usage(inp=5), text="가")],

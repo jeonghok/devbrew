@@ -239,7 +239,7 @@ class Collect(StateRepo):
         record.write_text(json.dumps({"type": "assistant", "isSidechain": False, "timestamp": "2026-12-12T01:00:00.000Z",
                                       "message": {"id": "msg_1", "model": "m-x", "role": "assistant",
                                                   "content": [{"type": "text", "text": "끝났다"}],
-                                                  "usage": {"input_tokens": 5, "output_tokens": 1}}}) + "\n",
+                                                  "usage": {"input_tokens": "많이", "output_tokens": 1}}}) + "\n",
                           encoding="utf-8")
         self.sessions([{"pid": 4242, "sessionId": SID_IN, "cwd": str(self.w / "docs"), "kind": "interactive"},
                        {"pid": 4343, "sessionId": SID_LINK, "cwd": str(link), "kind": "bg"},
@@ -252,7 +252,7 @@ class Collect(StateRepo):
         self.assertEqual((rows[0]["model"], rows[0]["last_line"]), ("m-x", "끝났다"))
         self.assertIsNone(rows[1]["model"])
         refs = {p["ref"] for p in self.parts(got, "session")}
-        self.assertNotIn(SID_IN + " cost_usd", refs)
+        self.assertIn(SID_IN + " context_tokens", refs)    # 읽지 못한 사용량 — 그 칸만 비고 사유
         self.assertIn(SID_LINK + " record", refs)          # 기록이 없다 — 칸이 모두 비고 사유
         self.assertEqual(self.parts(got, "sessions"), [])
         got = self.status(self.w, github=False, FAKE_CLAUDE_RC="1")
