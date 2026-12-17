@@ -5,7 +5,7 @@
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)를 기준으로 하고,
 이 프로젝트는 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)을 따릅니다.
 
-## [6.3.1] — 2026-12-12
+## [6.3.1] — 2026-12-17
 
 ### Fixed
 - 은퇴한 끄기 이름(`DEVBREW_SKIP_HOOKS=project-init:post-tool-use` · `…:PostToolUse`)의 「대신」 칸이 `disableAllHooks` 가 끄는 범위를 바로 말한다 — 「(모든 플러그인의 훅과 설정에 직접 적은 훅이 함께 꺼진다)」. 은퇴한 이름을 켠 사용자의 진입 화면 `대신:` 줄과 README 표가 같은 글자로 바뀐다.
