@@ -241,8 +241,8 @@ EH = "plugins/spec-distill/references/epic-handoff.md"
 # 넘김 글의 superpowers 낱말 읽기(설계 §6 · AC11 · AC12 · 610572c4#r1.1). 네 자리가 같은 문장 넷을 이 차례로 싣는다 —
 # 낱말 읽기 → 등급 모듈 두 칸(못 읽으면 사유 줄) → 등급 옮기기 규칙 → 가벼운 등급.
 # 둘째 문장의 플러그인 루트만 자리마다 다르다 — 넘김 줄 · 지시 파일은 `${CLAUDE_PLUGIN_ROOT}`, 지휘 틀은 `"<SD>"`.
-# 한 줄 인라인 코드(다음 세션 줄 · 에픽 넘김 줄)에 실리므로 역따옴표가 없고, 꺾쇠 자리표도 없다
-# (다음 세션 줄 · 에픽 넘김 줄 · 지휘 틀은 꺾쇠를 치환할 자리표로 읽는다 — 등급 키는 괄호에 풀어 둔다).
+# 한 줄 인라인 코드(다음 단계 줄 · 에픽 넘김 줄)에 실리므로 역따옴표가 없고, 꺾쇠 자리표도 없다
+# (다음 단계 줄 · 에픽 넘김 줄 · 지휘 틀은 꺾쇠를 치환할 자리표로 읽는다 — 등급 키는 괄호에 풀어 둔다).
 READ_WORDS = ("superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센"
               "(superpowers 의 standard 는 등급 키 standard 가 아니라 strong 이다), "
               "most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다.")
@@ -306,7 +306,7 @@ def places(over: dict | None = None) -> dict:
     def t(rel):
         return (over or {}).get(rel, read(rel))
     return {
-        "spec-review 다음 세션 줄": (marked_line(t(SKILL_SR), "**다음 세션 줄 — ①/② 공통**"), ROOT_TOKEN),
+        "spec-review 다음 단계 줄": (marked_line(t(SKILL_SR), "**다음 단계 줄**"), ROOT_TOKEN),
         "brief-handoff brainstorming 지시": (h2_section(t(BH), "## brainstorming 지시"), ROOT_TOKEN),
         "에픽 넘김 줄": (marked_line(t(EH), "**에픽 넘김 줄**"), ROOT_TOKEN),
         "team 형식 넘김 줄": (team_line(t(EH)), ROOT_TOKEN),
@@ -353,7 +353,7 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
     def test_inline_lines_have_no_backtick_or_new_slot(self):
         """한 줄 인라인 코드에 역따옴표가 들면 코드 칸이 거기서 끊기고, 꺾쇠는 치환 자리표로 읽힌다."""
         p = places()
-        for name in ("spec-review 다음 세션 줄", "에픽 넘김 줄", "team 형식 넘김 줄"):
+        for name in ("spec-review 다음 단계 줄", "에픽 넘김 줄", "team 형식 넘김 줄"):
             body = p[name][0]
             self.assertNotIn("`", body, name)
         for s in four(ROOT_TOKEN) + four(SD_TOKEN):
@@ -372,7 +372,7 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
         line_d = " ".join(four(SD_TOKEN)) + "\n"
         reason = "(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다)"
         cases = {
-            "삭제(spec-review 가벼운 등급)": ({SKILL_SR: sr.replace(s3, "", 1)}, "spec-review 다음 세션 줄"),
+            "삭제(spec-review 가벼운 등급)": ({SKILL_SR: sr.replace(s3, "", 1)}, "spec-review 다음 단계 줄"),
             "값(brief: 표준 → 가벼운)": ({BH: bh.replace("cheap model 은 표준", "cheap model 은 가벼운", 1)},
                                     "brief-handoff brainstorming 지시"),
             "값(에픽: 두 칸 → 한 칸)": ({EH: eh.replace("model · effort 칸에 함께", "model 칸에", 1)}, "에픽 넘김 줄"),
@@ -388,10 +388,10 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
             "차례(team 줄: 등급 옮기기를 두 칸 문장 앞으로)": ({EH: replace_nth(eh, s2r + " " + s4, s4 + " " + s2r, 2)},
                                                      "team 형식 넘김 줄"),
             "위치(spec-review 줄의 등급 옮기기를 줄 밖 파일 끝으로)": ({SKILL_SR: sr.replace(" " + s4, "", 1) + "\n" + s4 + "\n"},
-                                                         "spec-review 다음 세션 줄"),
+                                                         "spec-review 다음 단계 줄"),
             "값(등급 옮기기: 옮겼을 때만 → 늘)": ({EH: eh.replace("옮겼을 때만 고른 등급과", "늘 고른 등급과", 1)}, "에픽 넘김 줄"),
             # 첫 문장의 standard 구절(superpowers 의 standard ≠ 등급 키 standard)
-            "삭제(spec-review: standard 구절)": ({SKILL_SR: sr.replace(STD_NOT_KEY, "", 1)}, "spec-review 다음 세션 줄"),
+            "삭제(spec-review: standard 구절)": ({SKILL_SR: sr.replace(STD_NOT_KEY, "", 1)}, "spec-review 다음 단계 줄"),
             "삭제(team 줄: standard 구절)": ({EH: replace_nth(eh, STD_NOT_KEY, "", 2)}, "team 형식 넘김 줄"),
             "값(구현 틀: 구절의 strong → standard)": ({CD: replace_nth(cd, "아니라 strong 이다", "아니라 standard 다", 2)},
                                                "지휘 틀 — 구현 agent"),

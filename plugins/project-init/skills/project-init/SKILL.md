@@ -34,7 +34,7 @@ python3 "$PI/scripts/check_deps.py" entry --plugin-root "$PI" --need python
 |---|---|
 | rc 0 (`[devbrew-deps] ok …`) | 아래 `# project-init` 의 지시사항으로 간다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다. 셋업을 시작하지 않는다 |
-| 그 밖 | `[project-init] project-init 의존 확인 실패 — 필요한 프로그램의 판을 확인하지 못했다(rc <값>). 셋업을 시작하지 않는다.` 와 펜스 출력을 내고 멈춘다 |
+| 그 밖 | `[project-init] project-init 의존 확인 실패 — 필요한 프로그램을 확인하지 못했다(rc <값>). 셋업을 시작하지 않는다.` 와 펜스 출력을 내고 멈춘다 |
 
 # project-init
 
