@@ -62,7 +62,7 @@ def resolve_session_id(payload: dict | None = None) -> str | None:
     if not sid:
         print(
             "[spec-distill] session_id unresolved (env+payload empty) — "
-            "state write skipped, hook output retained",
+            "state write skipped",
             file=sys.stderr,
         )
         return None

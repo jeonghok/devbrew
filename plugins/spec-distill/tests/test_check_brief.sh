@@ -748,10 +748,10 @@ PY
   out="$(python3 "$SCRIPT" gate "$TMPD/n1b-$1.md" 2>&1)"; rc=$?
   [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q "$2"
 }
-n1b_case drop_s2 'N1b — audit §6 의 S2 가 payload §6 에 없다' \
+n1b_case drop_s2 'audit §6 의 S2 가 payload §6 에 없다' \
   && ok "U2-T3: audit §6 의 S2 가 payload §6 에 없으면 red (N1b — payload 는 원문 전량)" \
   || no "U2-T3: audit 에만 있는 S2 가 안 잡힌다: $(printf '%s' "$out" | tail -c 300)"
-n1b_case add_s4 'N1b — payload §6 의 원문 번호가 빠졌다: S3' \
+n1b_case add_s4 'payload §6 의 원문 번호가 빠졌다: S3' \
   && ok "U2-T3: payload §6 번호가 S2 → S4 로 건너뛰면 red (N1b — 빠진 S3)" \
   || no "U2-T3: payload §6 번호 빠짐이 안 잡힌다: $(printf '%s' "$out" | tail -c 300)"
 
