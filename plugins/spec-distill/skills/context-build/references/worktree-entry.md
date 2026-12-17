@@ -30,7 +30,7 @@ def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --ro
 [ "$d_rc" -eq 0 ] && [ -n "$def" ] || { echo "worktree-ask: SKIP 기본 브랜치를 판정하지 못했다(위 사유)"; exit 0; }
 cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
 [ -z "$cur" ] || [ "$cur" = "$def" ] || { echo "worktree-ask: SKIP 이미 브랜치 ${cur} 위다"; exit 0; }
-case "$SEED_ABS" in ""|*"<"*) ;; *)
+case "$SEED_ABS" in ""|"<seed "*) ;; *)
   rv="$(python3 "$SD/scripts/raw_source.py" locate --seed "$SEED_ABS" --absolute 2>/dev/null)" || rv=""
   case "$rv" in "raw-source: FOUND "*)
     a="${rv#raw-source: FOUND }"
@@ -51,6 +51,10 @@ echo "worktree-ask: ASK"
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 BP="$(python3 "$SD/scripts/repo_defaults.py" get branch_prefix)" || BP=""
 [ -n "$BP" ] || { echo "[spec-distill] 브랜치 접두를 정하지 못했다 — 위 줄의 사유를 고친 뒤 다시 돌린다" >&2; exit 1; }
+bp_ok=1
+case "$BP" in *"'"*) bp_ok=0 ;; esac
+git check-ref-format --branch "${BP}x" >/dev/null 2>&1 || bp_ok=0
+[ "$bp_ok" -eq 1 ] || { echo "[spec-distill] 브랜치 접두 「${BP}」 는 브랜치 이름에 쓸 수 없다(작은따옴표이거나 git 이 받지 않는 이름) — 레포 설정의 branch_prefix 를 고친 뒤 다시 돌린다" >&2; exit 1; }
 echo "$BP"
 ```
 
@@ -88,7 +92,7 @@ AskUserQuestion({ questions: [{
 1. `EnterWorktree(name=<kebab-topic>)` — 만들어지는 브랜치에는 `worktree-` 접두가 붙는다.
 2. `git branch -m '<접두><kebab-topic>'` — 이름을 따옴표로 묶어 한 인자로 넘긴다(접두에 공백이 섞여도 다른 브랜치의 이름을 바꾸지 않는다).
 3. `python3 "${CLAUDE_PLUGIN_ROOT}"/scripts/workspace.py own --worktree . --purpose context-build` — 실패해도 진행한다.
-4. seed 파일로 시작했으면 그 seed 와 옆의 framing 기록(`<seed 이름>.audit.md`, 있으면)을 새 워크트리의 같은 레포 상대경로로 복사한다 — 새 워크트리는 origin 기준이라 커밋하지 않은 seed 가 없다. 옮기지 않는다: 원본은 원래 checkout 에 남는다. 무엇을 복사했는지와 원본이 남는다는 것을 한 줄로 알린다. 새 워크트리의 그 자리에 이미 다른 파일이 있으면 덮지 않고 사용자에게 보인다. 원래 checkout 에 framing 기록이 없는데 새 워크트리의 그 자리에 기록이 있으면 가져오지 않고 멈춰 사용자에게 보인다 — 그 기록은 이번 원문이 아닐 수 있다. 붙여 넣은 seed 처럼 seed 파일이 없으면 가져올 것이 없다. 가져온 파일은 끝의 커밋 펜스가 원자료를 찾으면 brief 와 함께 커밋한다.
+4. seed 파일로 시작했으면 그 seed 와 옆의 framing 기록(`<seed 이름>.audit.md`, 있으면)을 새 워크트리의 같은 레포 상대경로로 복사한다 — 새 워크트리는 origin 기준이라 커밋하지 않은 seed 가 없다. 옮기지 않는다: 원본은 원래 checkout 에 남는다. 무엇을 복사했는지와 원본이 남는다는 것을 한 줄로 알린다. 새 워크트리의 그 자리에 이미 다른 파일이 있으면 덮지 않고 멈춰 사용자에게 보인다. 원래 checkout 에 framing 기록이 없는데 새 워크트리의 그 자리에 기록이 있으면 가져오지 않고 멈춰 사용자에게 보인다 — 그 기록은 이번 원문이 아닐 수 있다. 붙여 넣은 seed 처럼 seed 파일이 없으면 가져올 것이 없다. 가져온 파일은 끝의 커밋 펜스가 원자료를 찾으면 brief 와 함께 커밋한다.
 5. seed 를 가져왔으면 그 뒤 seed 절대경로는 워크트리 안의 경로다 — 진입 단계 2 의 `seed 원문 대조` 줄을 새 경로로 다시 내고, 상태 파일과 `원자료 — 판결 뒤` 펜스(`state-file.md`)는 워크트리 안에서 돈다.
 6. 상태 파일을 만든 직후 워크트리 절대경로와 이어 가는 줄 `/spec-distill:context-build @<상태 파일의 레포 상대경로>` 를 보이고, 끊기면 이 워크트리 폴더에서 세션을 열고 그 줄을 부르라고 알린다 — 상태 파일 경로로 불러야 앞 진행(`RESUME`)을 잇는다. 레포 상대경로라 워크트리 폴더 경로에 공백이 있어도 부를 수 있다. seed 경로로 다시 부르면 그 seed 자리에서 앞 진행을 찾아 원래 checkout 에서는 못 찾는다.
 

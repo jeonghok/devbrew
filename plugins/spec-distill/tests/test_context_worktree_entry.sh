@@ -93,12 +93,36 @@ assert_eq "$(run_fence "$T/r12" "$s12")" "worktree-ask: SKIP 의도 맞추기에
 mkrepo "$T/r13"; s13="$(mkseed "$T/r13" '## 6. 리뷰 결정')"
 assert_eq "$(run_fence "$T/r13" "$s13")" "worktree-ask: ASK" "C13: 거절 문장이 §5 다음 절에만 있으면 묻는다"
 
+# C14 — 폴더 이름에 `<` 가 든 seed 경로는 채우지 않은 자리표가 아니다 — 거절 기록을 읽는다(C5 의 변형, qg 7차)
+mkrepo "$T/r<14"; s14="$(mkseed "$T/r<14" '## 5. degrade')"
+assert_eq "$(run_fence "$T/r<14" "$s14")" "worktree-ask: SKIP 의도 맞추기에서 워크트리를 거절했다" "C14: seed 경로에 < 가 있어도 거절 기록을 읽고 다시 묻지 않는다"
+
+# P — 브랜치 접두 펜스(두 skill): 이름을 작은따옴표로 묶어 넘기므로, 따옴표를 깨거나 git 이 받지 않는 접두는 질문 전에 멈춘다(qg 7차)
+# prefix_fence <파일> — branch_prefix 를 읽는 bash 펜스 본문
+prefix_fence() { awk '/^```bash$/{b="";f=1;next} /^```$/{if(f&&b~/get branch_prefix/){printf "%s",b;exit} f=0} f{b=b $0 "\n"}' "$1"; }
+mkrepo "$T/rp"
+for who in context-build intent-sync; do
+  case "$who" in context-build) pf="$(prefix_fence "$WE")" ;; *) pf="$(prefix_fence "$SD/skills/intent-sync/SKILL.md")" ;; esac
+  [ -n "$pf" ] && ok "P(양성 대조) ${who}: 접두 펜스를 떴다" || no "P ${who}: 접두 펜스를 뜨지 못했다"
+  for pre in "topic/" "other' 'feature/" "o'x/" "main feature/"; do
+    printf -- '---\nbranch_prefix: "%s"\n---\n' "$pre" > "$T/rp/.devbrew.md"
+    git -C "$T/rp" add .devbrew.md; git -C "$T/rp" commit -q -m cfg; git -C "$T/rp" push -q origin main
+    p_rc=0; p_out="$(cd "$T/rp" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$pf" 2>"$T/p.err")" || p_rc=$?
+    if [ "$pre" = "topic/" ]; then
+      assert_eq "${p_rc}:${p_out}" "0:topic/" "P ${who}: 쓸 수 있는 접두는 그대로 낸다"
+    else
+      assert_eq "${p_rc}:${p_out}" "1:" "P ${who}: 접두 «${pre}» 는 내지 않고 멈춘다"
+      assert_contains "$(cat "$T/p.err")" "브랜치 접두 「${pre}」 는 브랜치 이름에 쓸 수 없다" "P ${who}: 접두 «${pre}» 로 멈춘 사유를 보인다"
+    fi
+  done
+done
+
 # 「만들고 시작」 4 — seed 가져오기는 펜스가 아니라 지침이다(qg 5차 뒤 걷음): 늘 복사 · 붙여 넣은 seed 는 가져올 것이 없다
 MAKE4="$(awk '/^## 「만들고 시작」/{f=1;next} /^## /{f=0} f' "$WE" | grep '^4\. ' | tr -s ' ')"
 [ -n "$MAKE4" ] && ok "「만들고 시작」 4(양성 대조): 줄을 떴다" || no "「만들고 시작」 4 줄을 뜨지 못했다"
 assert_contains "$MAKE4" '옮기지 않는다: 원본은 원래 checkout 에 남는다.' "4: seed 는 옮기지 않고 복사한다"
 assert_contains "$MAKE4" '붙여 넣은 seed 처럼 seed 파일이 없으면 가져올 것이 없다.' "4: 붙여 넣은 seed 는 가져올 것이 없다(멈추지 않는다)"
-assert_contains "$MAKE4" '이미 다른 파일이 있으면 덮지 않고 사용자에게 보인다.' "4: 새 워크트리의 다른 파일은 덮지 않는다"
+assert_contains "$MAKE4" '이미 다른 파일이 있으면 덮지 않고 멈춰 사용자에게 보인다.' "4: 새 워크트리의 다른 파일은 덮지 않고, 그 파일로 이어 가지도 않는다(qg 7차)"
 assert_not_contains "$(cat "$WE")" 'context-worktree-carry' "4: 가져오기 펜스가 없다(양성 짝: 위 4 줄 단언)"
 assert_not_contains "$MAKE4" '머지된 뒤 원래 checkout 에서 지운다' "4: 원본을 지우라고 안내하지 않는다(seed 가 어느 커밋에도 없을 수 있다)"
 assert_contains "$MAKE4" '원래 checkout 에 framing 기록이 없는데 새 워크트리의 그 자리에 기록이 있으면 가져오지 않고 멈춰 사용자에게 보인다' "4: 새 워크트리에 남은 옛 framing 기록을 이번 원문으로 쓰지 않는다(qg 6차)"

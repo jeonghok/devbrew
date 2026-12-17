@@ -151,6 +151,10 @@ origin 의 기본 브랜치를 못 찾는 환경(원격 미설정 · `origin/HEA
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 BP="$(python3 "$SD/scripts/repo_defaults.py" get branch_prefix)" || BP=""
 [ -n "$BP" ] || { echo "[spec-distill] 브랜치 접두를 정하지 못했다 — 위 줄의 사유를 고친 뒤 다시 돌린다" >&2; exit 1; }
+bp_ok=1
+case "$BP" in *"'"*) bp_ok=0 ;; esac
+git check-ref-format --branch "${BP}x" >/dev/null 2>&1 || bp_ok=0
+[ "$bp_ok" -eq 1 ] || { echo "[spec-distill] 브랜치 접두 「${BP}」 는 브랜치 이름에 쓸 수 없다(작은따옴표이거나 git 이 받지 않는 이름) — 레포 설정의 branch_prefix 를 고친 뒤 다시 돌린다" >&2; exit 1; }
 echo "$BP"
 ```
 
