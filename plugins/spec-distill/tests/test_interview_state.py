@@ -494,6 +494,27 @@ class EntryTest(Base):
         self.assertEqual(self._recorded_from(d, "2026-12-09-t-intent.md"), other.resolve())
         self.assertNotEqual(other.resolve(), p.resolve())
 
+    def test_record_not_directly_under_intent_folder_of_non_git_cwd_is_rejected(self):
+        """git 이 아닌 cwd 에서 의도 폴더 바로 아래가 아닌 다른 자리 셋 — 옛 의도 폴더 · 의도 폴더의 하위 폴더 · cwd 바로 아래.
+        위 notes/ 와 같은 축의 다른 값이다. 셋 모두 진입에서 같은 머리말로 거절한다."""
+        places = {
+            "옛 의도 폴더": ("docs", "superpowers", "interview"),
+            "의도 폴더의 하위 폴더": ("docs", "superpowers", "intent", "sub"),
+            "cwd 바로 아래": (),
+        }
+        for label, parts in places.items():
+            with self.subTest(place=label):
+                top = self._outside()
+                d = top.joinpath(*parts)
+                d.mkdir(parents=True, exist_ok=True)
+                p = d / "2026-12-09-t-intent.md"
+                p.write_text("---\ntype: intent-record\n---\nbody\n", encoding="utf-8")
+                rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=top)
+                self.assertEqual(rc, 2, out)
+                self.assertTrue(last(out).startswith(
+                    "context-state: REJECT %s (기록 파일이 의도 폴더 바로 아래에 있지 않다 — " % p), last(out))
+                self.assertNotIn("NEW-RECORD", out)
+
     def test_record_outside_non_git_cwd_is_rejected(self):
         top = self._outside()
         elsewhere = self._outside() / "docs" / "superpowers" / "intent"
