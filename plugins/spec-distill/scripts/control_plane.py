@@ -37,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -531,29 +532,41 @@ class TimedOut(Exception):
 class Deadline:
     def __init__(self, seconds: float):
         self.end = time.monotonic() + seconds
+        self.procs, self.stopped = set(), False   # 이 예산으로 도는 하위 프로세스 · 멈춤
 
     def left(self, what: str) -> float:
         left = self.end - time.monotonic()
-        if left <= 0:
+        if left <= 0 or self.stopped:
             raise TimedOut(what)
         return left
+
+    def stop(self):
+        """이 예산으로 도는 하위 프로세스를 모두 묶음째 죽이고 더 띄우지 못하게 한다 — 다른 스레드가 띄운 것도."""
+        self.stopped = True   # 죽이기 전에 — run_bounded 는 procs 에 적은 뒤 이것을 본다
+        for proc in list(self.procs):
+            kill_group(proc)
+
+
+def kill_group(proc):
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except OSError:
+        pass
 
 
 def run_bounded(argv, cwd, env, deadline: Deadline, what: str, data=None):
     """(rc, 표준 출력 바이트). data 가 있으면 표준 입력으로 준다. 남은 시간을 넘기면 프로세스 묶음째 죽이고 TimedOut."""
-    wait = deadline.left(what)
+    deadline.left(what)
     try:
         proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL if data is None else subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
     except (OSError, subprocess.SubprocessError):
         return 127, b""
     try:
-        out, _err = proc.communicate(input=data, timeout=wait)
+        deadline.procs.add(proc)
+        out, _err = proc.communicate(input=data, timeout=deadline.left(what))
     except BaseException as exc:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except OSError:
-            pass
+        kill_group(proc)
         try:
             proc.communicate(timeout=1)
         except BaseException:
@@ -561,6 +574,8 @@ def run_bounded(argv, cwd, env, deadline: Deadline, what: str, data=None):
         if isinstance(exc, subprocess.TimeoutExpired):
             raise TimedOut(what)
         raise
+    finally:
+        deadline.procs.discard(proc)
     return proc.returncode, out
 
 
@@ -1223,10 +1238,20 @@ def stamp_text(stamp):
 
 def roadmap_reports(repo: Repo, tree: dict, folder) -> list:
     """[(경로, 보고서)] — 로드맵 자리의 후보마다 상태 계산. 머리말을 못 읽은 후보는 읽기 실패(failed_report),
-    로드맵인지 가리지 못한 후보는 검사 불가(unreadable_report) 보고서다 — 조용히 빼지 않는다."""
+    로드맵인지 가리지 못한 후보는 검사 불가(unreadable_report) 보고서다 — 조용히 빼지 않는다.
+    상태 계산은 프로세서 수까지 동시에 돌고 시간 예산 하나를 나눠 쓴다. 하나라도 예외(시간 초과 · 취소 신호)면 나머지를 멈추고 올린다."""
     paths, unchecked, failed = candidates(repo, tree, folder)
+    shared = Repo(repo.cwd, Deadline(repo.deadline.end - time.monotonic()))   # 끝 시각은 같다 — 멈춤이 부른 쪽의 예산에 남지 않게 따로 둔다
+    with ThreadPoolExecutor(os.cpu_count() or 1) as pool:
+        try:
+            jobs = dict((p, pool.submit(run_status, shared, p)) for p in paths if p not in unchecked)
+            for job in as_completed(jobs.values()):
+                job.result()
+        except BaseException:
+            shared.deadline.stop()
+            raise
     return [(p, failed_report(p, unchecked[p]) if p in failed     # 읽기 실패 — gather 는 이것을 캐시에 두지 않는다
-             else unreadable_report(p, unchecked[p]) if p in unchecked else run_status(repo, p))
+             else unreadable_report(p, unchecked[p]) if p in unchecked else jobs[p].result())
             for p in paths]
 
 
