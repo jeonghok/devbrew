@@ -37,46 +37,12 @@ mkdir -p "$TMP/no-codex-home"
 out="$(PATH="$MOCKS/safe-v1:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY= OPENAI_API_KEY= HOME="$TMP/no-codex-home" bash "$PROBE")"
 assert_grep "$out" 'skip_reason: auth_missing' "auth missing"
 
-echo "=== Case 6: known bad version ==="
-out="$(PATH="$MOCKS/bad-version:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=test bash "$PROBE")"
-assert_grep "$out" 'skip_reason: known_bad_version' "known bad version"
-
-echo "=== Case 7: version below floor (0.117.0 < 0.118.0) ==="
-out="$(PATH="$MOCKS/below-floor:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=test bash "$PROBE")"
-assert_grep "$out" 'skip_reason: version_below_floor' "version below floor"
-
-echo "=== Case 8: version unreadable (semver 파싱 실패) ==="
-# `|| echo unknown`은 도달하지 않는다 — `head -1`이 빈 입력에도 exit 0이라 `||`가
-# 절대 발화하지 않기 때문이다. 판독 실패의 실제 관측값은 빈 문자열이고, 그 상태로
-# `codex_available: true`가 나가면 `indeterminate ≠ clean` 위반이다. 그래서 판정을
-# 문자열 `unknown`이 아니라 **semver 파싱 성공 여부**에 건다.
-out="$(PATH="$MOCKS/unreadable-version:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=test bash "$PROBE")"
-assert_grep "$out" 'skip_reason: version_unreadable' "version unreadable"
-
-echo "=== Case 9: 바닥 이상은 통과한다 (0.118.0 경계 포함) ==="
-out="$(PATH="$MOCKS/safe-v1:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=test bash "$PROBE")"
-assert_grep "$out" 'codex_available: true' "floor 이상은 available"
-
-# AC7 — codex --version timeout 5s wrap
-# Accept either literal timeout/gtimeout or via TIMEOUT_BIN variable with arg 5
-echo "=== AC7: codex --version uses timeout 5 ==="
-if grep -qE '(timeout|gtimeout)[[:space:]]+5[[:space:]]+codex[[:space:]]+--version' \
-    "$PLUGIN_ROOT/scripts/detect_codex.sh" || \
-   grep -qE '\$TIMEOUT_BIN"?[[:space:]]+5[[:space:]]+codex[[:space:]]+--version' \
-    "$PLUGIN_ROOT/scripts/detect_codex.sh"; then
-  ok "AC7: codex --version wrapped with timeout 5"
-else
-  no "AC7: codex --version not wrapped with 'timeout 5'"
-fi
-
-# AC7 — timeout_binary_missing 7th case
-echo "=== AC7: timeout_binary_missing 7th case ==="
-if grep -q "timeout_binary_missing" \
-    "$PLUGIN_ROOT/scripts/detect_codex.sh"; then
-  ok "AC7: timeout_binary_missing skip_reason present"
-else
-  no "AC7: timeout_binary_missing skip_reason not emitted"
-fi
+echo "=== Case 6: codex 를 실행하지 않는다 — 판을 묻지 않고 통과한다 ==="
+mkdir -p "$TMP/marker-bin"
+printf '#!/bin/sh\n: > "%s/codex-ran"\nexit 1\n' "$TMP" > "$TMP/marker-bin/codex"; chmod +x "$TMP/marker-bin/codex"
+out="$(PATH="$TMP/marker-bin:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=test bash "$PROBE")"
+assert_grep "$out" 'codex_available: true' "깔려 있고 인증이 있으면 통과"
+[ ! -e "$TMP/codex-ran" ] && ok "감지기가 codex 를 실행하지 않았다" || no "감지기가 codex 를 실행했다(--version 을 물었다)"
 
 # AC25 — 이웃 플러그인의 kill switch 변수는 이 감지기를 끄지 않는다.
 echo "=== Case 10: 이웃 플러그인 kill switch 변수는 무효해야 한다 ==="

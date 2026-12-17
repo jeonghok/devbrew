@@ -290,4 +290,5 @@ SKILL="$ROOT/plugins/spec-distill/skills/epic-conductor/SKILL.md"
 assert_contains "$(sed -n '1,8p' "$SKILL")" '따로 띄운 담당자 세션(herdr-core 가 없으면 하위 agent)' "설명: 계획 · 구현은 담당자 세션으로"  # Ruling: 옛 문장 그대로 — 「따로 띄운」 을 다른 테스트가 물지 않는다
 assert_not_contains "$(sed -n '1,8p' "$SKILL")" '계획 · 구현 · 머지 전 확인은 하위 agent 와 스크립트로' "설명: 옛 줄 없음"
 assert_contains "$SHOW" 'hc 로 띄운 담당자 세션이 있으면 `hc ls` 의 내 자식도 원천으로 함께 센다' "보이기: 세션 담당자의 원천"
+assert_contains "$(sec '### 2. 로드맵 정하기')" '토큰이 둘 이상이면 셸에 넘기지 않고' "로드맵 정하기: 두 토큰 이상(공백 든 경로)의 인자를 거부한다"
 finish

@@ -28,12 +28,12 @@ fi
 flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
 win() { awk -v a="$2" -v b="$3" '$0 ~ a {f=1; print; next} f && $0 ~ b {f=0} f' "$1" | tr '\n' ' ' | tr -s ' '; }
 PG="$SD/references/proceed-gate.md"; FIN="$SD/skills/context-build/references/finishing.md"; RDS="$SD/skills/roadmap-draft/SKILL.md"
-# AC17(정본) — Step B 안에 있다(다음 세션 명령 절 앞)
+# AC17(정본) — Step B 안에 있다(다음 단계 명령 절 앞)
 STEPB="$(win "$PG" '^## Step B' '^## ')"
 [ -n "$STEPB" ] && ok "AC17(양성 대조): 정본 Step B 를 떴다" || no "AC17: 정본 Step B 부재"
 for lit in '**둘째 질문(선택) — 다음 단계 갈래.**' '머리글은 「다음 단계 갈래」' \
            '첫 질문의 선택지 셋 · 순서는 그대로다' '첫 선택지의 이름과 설명이 특정 단계를 가리키지 않는다' \
-           '제안이 없으면 둘째 질문도 없다' '`## 다음 세션 명령` 규칙 3 대로' '「이어서 다음 단계로」'; do
+           '제안이 없으면 둘째 질문도 없다' '`## 다음 단계 명령` 규칙 3 대로' '「이어서 다음 단계로」'; do
   assert_contains "$STEPB" "$lit" "AC17(정본): «${lit}»"
 done
 assert_not_contains "$STEPB" '첫 질문의 네 선택지' "AC17(정본): 지운 선택지 넷 꼴의 둘째 질문 문장이 없다 (양성 짝: 위 단언)"
@@ -92,10 +92,10 @@ B3_OPT1="$(awk 'index($0,"- **확정하고 이어서 brainstorming**")==1{f=1;pr
 assert_contains "$B3_OPT1" '부르지 않은 채 설명만 하고 끝내면 polite stop 이다.' "AC5(양성 대조): brainstorming 선택지 불릿을 끝까지 떴다"
 assert_eq "$(printf '%s' "$B3_OPT1" | grep -oF '멈춘다' | wc -l | tr -d ' ')" "0" "AC5: brainstorming 선택지 불릿에 「멈춘다」 가 없다(미커밋이어도 멈추지 않는다)"
 assert_eq "$(printf '%s' "$B3_OPT1" | grep -oF '턴을 끝낸다' | wc -l | tr -d ' ')" "1" "AC5: brainstorming 선택지 불릿의 「턴을 끝낸다」 는 찾지 못함 · 거부 갈래 한 번뿐이다"
-assert_contains "$B3_OPT1" 'Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 세션 줄 · 위치를 보이고 턴을 끝낸다.' "AC5: 턴을 끝내는 갈래는 찾지 못함 · 거부뿐이다(위 횟수의 짝)"
+assert_contains "$B3_OPT1" 'Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 단계 줄 · 위치를 보이고 턴을 끝낸다.' "AC5: 턴을 끝내는 갈래는 찾지 못함 · 거부뿐이다(위 횟수의 짝)"
 # AC5 — 불릿 전문 핀(잠금): 불릿 전체를 기대 글자와 등호로 대조한다. 낱말 개수만으로는 「멈춘다」 를 피한 뒤집기
 # (예: 「커밋하지 못했으면 부르지 않고 기다린다」 를 덧붙임)를 못 잡는다 — 이 불릿을 고치면 여기 기대 글자도 함께 고친다.
-B3_OPT1_WANT="$(printf '%s\n' '- **확정하고 이어서 brainstorming**: 확정 후보를 `status: confirmed`로 반영 → brief 재저장 →' '  `check_brief.py gate` 재실행(통과 확인) → 아래 커밋 펜스(`context-commit` — 세 파일) → 같은 턴에 위 다음 세션 줄(둘째 질문에서 제안을 골랐으면 「다른 다음 단계의 줄」)을' '  따른다 — 이 세션에서 brief 를 읽고 Skill 도구로 `superpowers:brainstorming`(또는 고른 skill)을 부른 뒤 운반 문장의 지시(`brief-handoff.md` 의 절을 읽고 따른다)를 따른다.' '  커밋 펜스가 커밋하지 않았어도(「커밋하지 않았다」 · 「커밋이 실패했다」 줄) 멈추지 않는다 — brainstorming 은 작업 트리의 brief 파일만 있으면 시작한다.' '  게이트 뒤 글에 «미커밋 — <사유>» 와 손으로 커밋할 파일 목록을 적은 채 부른다.' '  Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 세션 줄 · 위치를 보이고 턴을 끝낸다.' '  부르지 않은 채 설명만 하고 끝내면 polite stop 이다.' | tr '\n' ' ' | tr -s ' ')"
+B3_OPT1_WANT="$(printf '%s\n' '- **확정하고 이어서 brainstorming**: 확정 후보를 `status: confirmed`로 반영 → brief 재저장 →' '  `check_brief.py gate` 재실행(통과 확인) → 아래 커밋 펜스(`context-commit` — 세 파일) → 같은 턴에 위 다음 단계 줄(둘째 질문에서 제안을 골랐으면 「다른 다음 단계의 줄」)을' '  따른다 — 이 세션에서 brief 를 읽고 Skill 도구로 `superpowers:brainstorming`(또는 고른 skill)을 부른 뒤 운반 문장의 지시(`brief-handoff.md` 의 절을 읽고 따른다)를 따른다.' '  커밋 펜스가 커밋하지 않았어도(「커밋하지 않았다」 · 「커밋이 실패했다」 줄) 멈추지 않는다 — brainstorming 은 작업 트리의 brief 파일만 있으면 시작한다.' '  게이트 뒤 글에 «미커밋 — <사유>» 와 손으로 커밋할 파일 목록을 적은 채 부른다.' '  Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 단계 줄 · 위치를 보이고 턴을 끝낸다.' '  부르지 않은 채 설명만 하고 끝내면 polite stop 이다.' | tr '\n' ' ' | tr -s ' ')"
 assert_eq "$B3_OPT1" "$B3_OPT1_WANT" "AC5: brainstorming 선택지 불릿이 기대 글자와 같다(미커밋이어도 멈추지 않고 부른다 — 뒤집는 문장이 끼면 실패)"
 B3_SPLIT_OTHER="$(awk 'index($0,"- **나눈 일 — 기타 칸**")==1{f=1;print;next} f&&/^- \*\*|^\*\*|^$/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$B3_SPLIT_OTHER" '「여기서 계속」 은 「나눈 일 ①」 로 읽는다.' "Review Focus 1(양성 대조): 「나눈 일 — 기타 칸」 불릿을 떴다"
@@ -107,7 +107,7 @@ assert_contains "$B3_SINGLE_OTHER" '맥락 압축을 뜻하는 말은 불분명�
 assert_contains "$B3" '같은 턴에서 `brainstorming`을 호출하지 말 것' "AC8: 「/new 후」 는 같은 턴에 부르지 않고 턴을 끝낸다"
 EH="$SD/references/epic-handoff.md"; TPL="$SD/templates/interview-brief-template.md"; SKI="$SD/skills/context-build/SKILL.md"
 nsl() { awk -v m="$2" '$0==m{f=1;next} f&&NF{print;exit}' "$1"; }
-BL="$(nsl "$FIN" '**다음 세션 줄 — ①/② 공통**')"; EL="$(nsl "$EH" '**에픽 넘김 줄**')"
+BL="$(nsl "$FIN" '**다음 단계 줄**')"; EL="$(nsl "$EH" '**에픽 넘김 줄**')"
 SHARED='설계문서에 ## 있는 것 검토 절(맞는 있는 것이 있으면 그 위에서 만드는 것이 기본이다 — 찾아본 후보를 이름으로 먼저 적고, 직접 만들려면 그 후보에 대한 구체 이유를 적어 사용자 승인을 받는다. 레포 밖 것은 후보와 차이를 보여 사용자가 승인한 뒤에만 쓴다. 적는 법은 ${CLAUDE_PLUGIN_ROOT}/references/existing-first.md 를 읽어 따른다)과 ## 상류 · 하류 연계 절(이 일이 받는 곳 · 넘기는 곳 · 되돌아오는 길 · 같은 상태를 읽는 다른 표면)을 두고, 경로 · 테스트 명령 · 기본 브랜치 · 브랜치 이름 · 모델 같은 레포 전용 값은 박지 말고 도출하거나 레포 설정에서 읽게 설계한다.'
 assert_contains "$EL" "$SHARED" "AC22(양성 대조): 에픽 넘김 줄에 원칙 문장"
 assert_contains "$BSS" "$SHARED" "AC22: brief 지시 파일의 원칙 문장이 에픽 넘김 줄과 글자가 같다"
