@@ -610,6 +610,8 @@ brief 가 레포 설정의 의도 폴더(`intent_dir` — 옛 꼴 파일은 옛 
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 BRIEF="<Step A.5 의 PAYLOAD 절대경로>"
 case "$BRIEF" in ""|"<"*) echo "[spec-distill] 커밋 입력 부재 — BRIEF 가 비었거나 자리표 그대로다(Step A.5 의 PAYLOAD 절대경로로 바꿔 다시 돌려라)."; exit 0 ;; esac
+# 없는 파일은 입력 문제다 — 「git 저장소가 아니다」(다음 단계를 부르는 근거)로 떨어지지 않게 먼저 거른다.
+[ -f "$BRIEF" ] || { echo "[spec-distill] 커밋 입력 부재 — BRIEF 파일이 없다: ${BRIEF}(Step A.5 의 PAYLOAD 절대경로로 바꿔 다시 돌려라)."; exit 0; }
 # cwd 접두만 물리 경로로 바꾼다 — 그 아래 성분(링크 포함)은 path-inside 가 잰다.
 cwd_l="$(pwd -L)"
 case "$BRIEF" in "$cwd_l"/*) BRIEF="$(pwd -P)/${BRIEF#"$cwd_l"/}" ;; esac

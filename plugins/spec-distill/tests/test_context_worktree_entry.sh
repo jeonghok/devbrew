@@ -102,6 +102,11 @@ mkrepo "$T/r15"; s15="$(mkseed "$T/r15" '## 5. degrade' '- codex 리뷰 실패 �
 assert_eq "$(run_fence "$T/r15" "$s15")" "worktree-ask: ASK" "C15: §5 의 다른 줄이 거절 문구를 인용하기만 하면 묻는다"
 mkrepo "$T/r16"; s16="$(mkseed "$T/r16" '## 5. degrade' '- «워크트리 없음 — 거절»')"
 assert_eq "$(run_fence "$T/r16" "$s16")" "worktree-ask: SKIP 의도 맞추기에서 워크트리를 거절했다" "C16: 지침의 겹꺾쇠째 적은 거절 줄도 거절이다(C15 의 짝)"
+# C17 — 줄 끝 꾸밈(굵게 닫는 ** · 마침표)만 다른 거절 줄도 거절이다(qg 9차). 앞 꾸밈과 같이 벗긴다 — C15 는 그대로 묻는다(위)
+n=0; for line in '- **워크트리 없음 — 거절**' '- 워크트리 없음 — 거절.' '* «워크트리 없음 — 거절» '; do
+  n=$((n + 1)); mkrepo "$T/r17-$n"; s17="$(mkseed "$T/r17-$n" '## 5. degrade' "$line")"
+  assert_eq "$(run_fence "$T/r17-$n" "$s17")" "worktree-ask: SKIP 의도 맞추기에서 워크트리를 거절했다" "C17: 끝 꾸밈만 다른 거절 줄($line)도 거절이다"
+done
 
 # P — 브랜치 접두 펜스(두 skill): 이름을 작은따옴표로 묶어 넘기므로, 따옴표를 깨거나 git 이 받지 않는 접두는 질문 전에 멈춘다(qg 7차)
 # prefix_fence <파일> — branch_prefix 를 읽는 bash 펜스 본문

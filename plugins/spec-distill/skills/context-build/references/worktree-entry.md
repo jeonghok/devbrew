@@ -34,14 +34,14 @@ case "$SEED_ABS" in ""|"<seed "*) ;; *)
   rv="$(python3 "$SD/scripts/raw_source.py" locate --seed "$SEED_ABS" --absolute 2>/dev/null)" || rv=""
   case "$rv" in "raw-source: FOUND "*)
     a="${rv#raw-source: FOUND }"
-    if awk '{sub(/\r$/, "")} /^## /{f=($0 == "## 5. degrade")} f{sub(/^[-* \t]+/, ""); sub(/[ \t]+$/, ""); print}' "$a" | grep -qxF -e '워크트리 없음 — 거절' -e '«워크트리 없음 — 거절»'; then echo "worktree-ask: SKIP 의도 맞추기에서 워크트리를 거절했다"; exit 0; fi ;;
+    if awk '{sub(/\r$/, "")} /^## /{f=($0 == "## 5. degrade")} f{sub(/^[-* \t]+/, ""); sub(/[* \t.]+$/, ""); print}' "$a" | grep -qxF -e '워크트리 없음 — 거절' -e '«워크트리 없음 — 거절»'; then echo "worktree-ask: SKIP 의도 맞추기에서 워크트리를 거절했다"; exit 0; fi ;;
   esac ;;
 esac
 echo "worktree-ask: ASK"
 ```
 <!-- context-worktree-check:end -->
 
-의도 맞추기에서 워크트리를 거절한 기록(그 audit 의 제목 줄이 정확히 `## 5. degrade` 인 절에 «워크트리 없음 — 거절» 만 적힌 줄)이 있으면 질문을 띄우지 않는다 — 사용자는 의도 맞추기에서 이미 한 번 골랐다. «EnterWorktree 부재» 는 거절이 아니므로 묻는다.
+의도 맞추기에서 워크트리를 거절한 기록(그 audit 의 제목 줄이 정확히 `## 5. degrade` 인 절에 «워크트리 없음 — 거절» 만 적힌 줄 — 줄머리의 목록 표지 · 앞뒤의 `*` · 끝 마침표는 보지 않는다)이 있으면 질문을 띄우지 않는다 — 사용자는 의도 맞추기에서 이미 한 번 골랐다. «EnterWorktree 부재» 는 거절이 아니므로 묻는다.
 
 ## 질문
 
