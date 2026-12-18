@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# guards: shared/test-selection/* plugins/quality-gates/scripts/run-test-selection.sh plugins/quality-gates/scripts/diff-test-results.py plugins/quality-gates/scripts/compute-test-scope-candidates.sh plugins/quality-gates/scripts/resolve-baseline.sh
-# AC3 · AC4 — 테스트 실행 넷이 qg 에서 공유본으로 가는 상대 링크이고 공유본이 실행 비트를 지키며, 링크 · 다른 플러그인 링크 · 링크를 푼 사본이 같은 결과를 낸다.
+# guards: shared/test-selection/* plugins/quality-gates/scripts/run-test-selection.sh plugins/quality-gates/scripts/diff-test-results.py plugins/quality-gates/scripts/compute-test-scope-candidates.sh plugins/quality-gates/scripts/compute-test-scope-candidates.py plugins/quality-gates/scripts/resolve-baseline.sh
+# AC3 · AC4 — 테스트 실행 다섯이 qg 에서 공유본으로 가는 상대 링크이고 공유본이 실행 비트를 지키며, 링크 · 다른 플러그인 링크 · 링크를 푼 사본이 같은 결과를 낸다.
 set -u
 # test_guards_coverage_bidirectional.sh 가 읽는다 — 이 락이 여는 파일(리포 상대)을 낸다.
 if [ "${1:-}" = "--emit-scanned" ]; then
   cd "$(dirname "$0")/../.." || exit 1
   ls shared/test-selection/*
-  for n in run-test-selection.sh diff-test-results.py compute-test-scope-candidates.sh resolve-baseline.sh; do
+  for n in run-test-selection.sh diff-test-results.py compute-test-scope-candidates.sh compute-test-scope-candidates.py resolve-baseline.sh; do
     printf 'plugins/quality-gates/scripts/%s\n' "$n"
   done
   exit 0
@@ -17,16 +17,16 @@ cd "$ROOT" || exit 1
 assert_ne() {  # assert_ne <a> <b> <msg> — 음성 대조: 두 값이 달라야 한다
   if [ "$1" != "$2" ]; then ok "$3"; else no "$3"; printf '      같은 값: %s\n' "$1"; fi
 }
-NAMES="run-test-selection.sh diff-test-results.py compute-test-scope-candidates.sh resolve-baseline.sh"
+NAMES="run-test-selection.sh diff-test-results.py compute-test-scope-candidates.sh compute-test-scope-candidates.py resolve-baseline.sh"
 for n in $NAMES; do
   mode="$(git ls-files -s -- "plugins/quality-gates/scripts/$n" | awk '{print $1}')"
   assert_eq "$mode" "120000" "qg 의 ${n} 는 심볼릭 링크다"
   assert_eq "$(readlink "plugins/quality-gates/scripts/$n")" "../../../shared/test-selection/$n" "qg 의 ${n} 는 공유본으로 가는 상대 링크다"
   assert_eq "$(git ls-files -s -- "shared/test-selection/$n" | awk '{print $1}')" "100755" "공유본 ${n} 는 실행 비트를 지킨다"
 done
-assert_contains "$(cat shared/test-selection/README.md)" "넷을 전부" "소비자 규칙: 묶음 전체를 링크한다"
+assert_contains "$(cat shared/test-selection/README.md)" "다섯을 전부" "소비자 규칙: 묶음 전체를 링크한다"
 # 세 경로가 같은 결과를 낸다: qg 링크 · 다른 플러그인 폴더의 링크 · 링크를 푼 사본(설치본 모양)
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/other/scripts" "$T/deref/scripts"
 for n in $NAMES; do ln -s "$ROOT/shared/test-selection/$n" "$T/other/scripts/$n"; cp -L "$ROOT/plugins/quality-gates/scripts/$n" "$T/deref/scripts/$n"; done
 g1="$(bash plugins/quality-gates/scripts/run-test-selection.sh granularity shell 2>&1)"
@@ -37,6 +37,7 @@ assert_eq "$g2|$g3" "$g1|$g1" "run-test-selection.sh: 세 경로가 같은 결�
 # 형제 없는 사본(음성 대조)은 설치본에서 한 개만 링크했을 때의 모양이고 r1 과 달라야 한다.
 mkdir -p "$T/lone/scripts"
 cp -L "$ROOT/plugins/quality-gates/scripts/compute-test-scope-candidates.sh" "$T/lone/scripts/"
+cp -L "$ROOT/plugins/quality-gates/scripts/compute-test-scope-candidates.py" "$T/lone/scripts/"
 cp -L "$ROOT/plugins/quality-gates/scripts/diff-test-results.py" "$T/lone/scripts/"
 r1="$(cd "$ROOT" && { bash plugins/quality-gates/scripts/compute-test-scope-candidates.sh 2>&1; echo "rc=$?"; })"
 r2="$(cd "$ROOT" && { bash "$T/other/scripts/compute-test-scope-candidates.sh" 2>&1; echo "rc=$?"; })"

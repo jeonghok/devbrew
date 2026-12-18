@@ -24,6 +24,10 @@ quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(`suite_lock
 
 종료 코드: 0 새 실패 없음 · 1 새 실패 있음 · 3 검사 불가 · 4 새 실패는 없으나 이름 대조 불가 단위가 있다 ·
 5 다른 스위트가 도는 중(공유 잠금) · 6 테스트 명령을 모른다(사용자에게 묻는다) · 7 스위트 대조 없음(테스트 없음).
+
+실패 출력: 작업 폴더는 대조가 끝나면 지워져 실패한 테스트의 출력도 함께 사라진다. 그래서 실패가 있던 쪽의 출력 전체를
+`merge-check/failed-output/<실행 이름>-<merged|base>.txt` 에 남기고, 그 경로를 `판정:` 줄 바로 위에 알린다. 최근 대조
+5번 몫만 둔다. 작업 폴더 정리와 orphans 정리가 지우지 않는 자리다. 남기지 못해도 판정은 그대로다.
 """
 from __future__ import annotations
 
@@ -42,6 +46,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import branch_tip as branch_tip_mod  # noqa: E402
 import conductor_state as cs  # noqa: E402
+import owner_record  # noqa: E402
 import repo_defaults  # noqa: E402
 import suite_lock  # noqa: E402
 from roadmap_model import DEFAULT_REF, NO_DEFAULT  # noqa: E402
@@ -76,6 +81,10 @@ HEAD_TAILS = {
     "full": "과 기본 브랜치 사본을 돌렸다 — 기본 브랜치 사본은 목록 없이 전부 돌렸다",
 }
 SIDES = ("base", "merged")
+FAILED_OUTPUT_DIR = "failed-output"   # merge-check 폴더 안 — 작업 폴더(run-*) 밖이라 대조가 끝나도 남는다
+OUTPUT_KEEP_RUNS = 5
+SIDE_LABELS = {"merged": "합친 사본", "base": "기본 브랜치 사본"}
+OUTPUT_FILE_RE = re.compile(r"^(run-.+)-(merged|base)\.txt$")
 TMP_FALLBACK_NOTE = ("[spec-distill] git 작업 트리 밖 임시 폴더를 찾지 못해 실행 폴더 안을 쓴다 — "
                      "임시 폴더가 git 밖이라고 가정한 테스트가 다르게 돌 수 있다")
 
@@ -168,6 +177,52 @@ def branch_tip(root: Path, branch: str) -> str:
     return tip
 
 
+# 사본 둘(기본 브랜치 · 합친 사본)과 테스트가 만드는 부산물의 크기를 추적 파일 크기 합의 몇 배로 어림한다.
+# 2026-12-10 실측: 이 레포 전체 스위트를 대조로 한 번 돌릴 때 실행 폴더 최대 244476 KiB ÷ 추적 파일 크기 합 57745819 바이트
+# = 4.3 → 올림 5. 그때는 합친 사본만 돌았다(기준 사본은 합친 쪽에 실패가 있을 때만 돈다) — 둘 다 도는 경우의 몫은 여유가 맡는다.
+# 여유는 그 밖의 쓰기를 위한 몫이다.
+SPACE_FACTOR = 5
+SPACE_MARGIN = 2 * 1024 ** 3
+# 시험용 — 이 환경 변수(정수)가 있으면 실제 남은 공간 대신 그 값을 쓴다. 사용자가 쓰라고 있는 변수가 아니다.
+FREE_BYTES_ENV = "SPEC_DISTILL_MERGE_CHECK_FREE_BYTES"
+
+
+def need_bytes(root: Path, rev: str) -> int:
+    """`git ls-tree -r -l <rev>` 의 크기 합 × SPACE_FACTOR + SPACE_MARGIN. 어림이다 — 잰 필요량이 아니다. git 이 실패하면 ValueError."""
+    p = subprocess.run(["git", "ls-tree", "-r", "-l", rev], cwd=str(root), capture_output=True, encoding="utf-8", errors="replace")
+    if p.returncode:
+        raise ValueError("git ls-tree 가 실패했다: %s" % p.stderr.strip()[-200:])
+    total = 0
+    for line in p.stdout.splitlines():
+        meta = line.split("\t", 1)[0].split()
+        if len(meta) >= 4 and meta[3].isdigit():   # 서브모듈(commit)은 크기 칸이 `-` 다
+            total += int(meta[3])
+    return total * SPACE_FACTOR + SPACE_MARGIN
+
+
+def free_bytes(path: Path) -> int:
+    """path 가 놓일 디스크의 남은 바이트. 아직 없는 폴더면 있는 가장 가까운 윗 폴더로 잰다. 시험용 환경 변수가 정수면 그 값."""
+    given = os.environ.get(FREE_BYTES_ENV, "")
+    if given.strip():
+        return int(given)   # 정수가 아니면 ValueError — 호출한 쪽이 「점검 못 함」으로 다룬다
+    p = path
+    while not p.exists() and p != p.parent:
+        p = p.parent
+    return shutil.disk_usage(str(p)).free
+
+
+def check_space(root: Path, rev: str, where: Path) -> None:
+    """남은 공간이 어림한 필요량보다 적으면 Stop(3). 점검 자체가 안 되면 숫자를 지어내지 않고 알린 뒤 계속한다."""
+    try:
+        need, free = need_bytes(root, rev), free_bytes(where)
+    except (ValueError, OSError) as exc:
+        print("[spec-distill] 남은 공간을 확인하지 못했다 — 그대로 진행한다(%s)" % exc)
+        return
+    if free < need:
+        raise Stop(3, "남은 공간이 모자랄 수 있어 사본을 만들지 않았다 — 남은 공간 %d바이트(측정), 필요량 약 %d바이트(어림: %s 추적 파일 크기 합 × %d + 여유 %d바이트)"
+                   % (free, need, rev, SPACE_FACTOR, SPACE_MARGIN))
+
+
 def make_copies(root: Path, work: Path, branch: str):
     rc, base_sha, _e = git(root, "rev-parse", "--verify", "--quiet", DEFAULT_REF + "^{commit}")
     if rc:
@@ -178,6 +233,7 @@ def make_copies(root: Path, work: Path, branch: str):
         rc, _o, err = git(root, "worktree", "add", "--detach", str(d), base_sha)
         if rc:
             raise Stop(3, "사본을 만들지 못했다(%s): %s" % (d, err))
+        owner_record.record("own", d, purpose=repo_defaults.MERGE_CHECK_DIR)
     rc, _o, err = git(merged, "-c", "user.name=merge-check", "-c", "user.email=merge-check@invalid",
                       "-c", "commit.gpgsign=false", "merge", "--no-ff", "--no-edit", tip)
     if rc:
@@ -192,10 +248,15 @@ def drop_copy(root: Path, d: Path, work: Path) -> None:
     """일회용 사본만 지운다 — work 밖 경로는 건드리지 않는다. 테스트가 남긴 파일 때문에 rmtree 뒤 prune."""
     if work not in d.parents:
         return
+    existed = d.exists()   # 만든 적 없는 사본(일찍 멈춘 실행)이면 남은 다른 기록을 짐작으로 지우지 않는다
+    name = owner_record.admin_name(d) if existed else None   # 지우기 전에 관리 이름을 잡아 둔다 — 지운 뒤 짐작하지 않게
     rc, _o, _e = git(root, "worktree", "remove", "--force", str(d))
     if rc and d.exists():
         shutil.rmtree(str(d), ignore_errors=True)
-        print("[spec-distill] 일회용 사본을 git 으로 지우지 못해 폴더만 지웠다 — 남은 기록은 사용자가 정리한다(%s)" % d)
+        print("[spec-distill] 일회용 사본을 git 으로 지우지 못해 폴더만 지웠다 — "
+              "남은 git worktree 등록은 사용자가 정리한다(git worktree prune)(%s)" % d)
+    if existed and not d.exists():
+        owner_record.record("disown", d, repo=root, name=name)
 
 
 def drop_leftovers(work: Path, keep: Path) -> None:
@@ -300,12 +361,57 @@ def drop_tmps(tmps: dict) -> None:
                   % (type(exc).__name__, d))
 
 
+# ── 실패 출력 ────────────────────────────────────────────────────────────────
+
+def keep_output(work: Path, side: str, text: str):
+    """실패가 있던 쪽의 출력을 작업 폴더 밖(`<merge-check>/failed-output/<실행 이름>-<쪽>.txt`)에 남기고 경로를 돌려준다.
+    쓰지 못하면 알리고 None — 판정은 그대로다."""
+    path = work.parent / FAILED_OUTPUT_DIR / ("%s-%s.txt" % (work.name, side))
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        print("[spec-distill] 실패 출력을 남기지 못했다(%s) — 판정은 그대로다" % type(exc).__name__)
+        return None
+    return path
+
+
+def prune_outputs(mdir: Path, current: str = "", keep: int = OUTPUT_KEEP_RUNS) -> None:
+    """failed-output 안에서 `run-*-merged.txt` · `run-*-base.txt` 꼴만 실행 이름으로 묶어 이름 순 최근 keep 개 실행의 것만 둔다.
+    current(이번 실행 이름)의 묶음은 시계가 뒤로 가 이름이 앞서도 지우지 않는다 — 남기는 keep 개 중 하나로 센다."""
+    d = mdir / FAILED_OUTPUT_DIR
+    try:
+        runs = {}
+        for f in d.iterdir():
+            m = OUTPUT_FILE_RE.match(f.name)
+            if m and f.is_file():
+                runs.setdefault(m.group(1), []).append(f)
+        names = sorted(n for n in runs if n != current)
+        if current in runs:
+            keep -= 1
+        for name in names[:-keep] if keep > 0 else names:
+            for f in runs[name]:
+                f.unlink()
+    except OSError:
+        pass
+
+
 # ── 테스트 명령 ──────────────────────────────────────────────────────────────
+
+def pycache_env(env: dict, tmp: Path) -> dict:
+    """바이트코드 캐시 자리를 사본 임시 폴더(대조가 끝나면 `drop_tmps` 가 지운다) 아래로 돌린 env 사본(#392).
+    시스템 Python 의 기본 캐시(macOS 는 ~/Library/Caches 아래 Apple 폴더)에 사본 경로를 본뜬 .pyc 가 쌓이지 않게 한다.
+    사용자가 비어 있지 않은 값을 정했으면 덮지 않는다 — 빈 값은 Python 도 정하지 않은 것으로 본다."""
+    out = dict(env)
+    if not out.get("PYTHONPYCACHEPREFIX"):
+        out["PYTHONPYCACHEPREFIX"] = str(tmp / "pycache")
+    return out
+
 
 def run_command(cmd: str, tree: Path, tmp: Path, only_failed=None):
     """(종료 코드, 출력). 호출한 쪽의 목록 변수는 빼고, only_failed(목록 파일)가 있을 때만 그 경로를 넣는다."""
     tmp.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, TMPDIR=str(tmp))
+    env = pycache_env(dict(os.environ, TMPDIR=str(tmp)), tmp)
     env.pop(ONLY_FAILED_ENV, None)
     if only_failed is not None:
         env[ONLY_FAILED_ENV] = str(only_failed)
@@ -319,6 +425,7 @@ def compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tmp
     돌렸는지(`base_run`)를 예외에 싣는다 — 머리 줄의 꼬리가 그것을 쓴다."""
     sources = sources or {}
     res = {"new": [], "fixed": [], "both": [], "unit_only": [], "fixed_unmeasured": None, "base_run": "skipped",
+           "outputs": [],
            "notes": ["무엇을 돌렸나: test_command(`%s`)%s" % (cmd, sources.get("test_command", ""))]}
     if pattern:
         res["notes"].append("실패 이름 정규식: test_failure_pattern(`%s`)%s" % (pattern, sources.get("test_failure_pattern", "")))
@@ -333,11 +440,19 @@ def compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tmp
         raise
 
 
+def _keep_into(res: dict, work: Path, side: str, text: str) -> None:
+    path = keep_output(work, side, text)
+    if path is not None:
+        res["outputs"].append((side, path))
+
+
 def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tmps: dict, res: dict) -> dict:
     m_rc, m_out = run_command(cmd, merged, tmps["merged"])
     if m_rc == 127:
         raise Stop(3, "테스트 명령을 실행하지 못했다(rc 127): %s" % cmd)
     m_names, shape = side_names(m_out, merged, tmps["merged"], pattern)
+    if m_rc != 0 or m_names:
+        _keep_into(res, work, "merged", m_out)
     if m_rc == 0 and not m_names:
         res["notes"].append("기준 사본은 돌리지 않았다 — 합친 사본이 종료 코드 0 이고 실패 이름이 없다")
         res["fixed_unmeasured"] = "기준 사본을 돌지 않았다"
@@ -357,6 +472,8 @@ def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tm
     if b_rc == 127:
         raise Stop(3, "테스트 명령을 실행하지 못했다(rc 127): %s" % cmd)
     b_names, _s = side_names(b_out, base, tmps["base"], pattern)
+    if b_rc != 0 or b_names:
+        _keep_into(res, work, "base", b_out)
     named = (b_rc == 0 or b_names) and (m_rc == 0 or m_names)
     if named:
         res["new"] = sorted(m_names - b_names)
@@ -382,6 +499,7 @@ def select(*args, stdin=None, tmp=None):
     env.pop(ONLY_FAILED_ENV, None)   # 호출한 쪽의 목록 변수는 탐지 경로의 러너에 건네지 않는다
     if tmp:
         env["TMPDIR"] = str(tmp)
+        env = pycache_env(env, Path(tmp))
     p = subprocess.run(["bash", str(SELECT), *args], input=stdin, capture_output=True, encoding="utf-8",
                        errors="replace", env=env)
     return p.returncode, p.stdout, p.stderr
@@ -469,6 +587,7 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
                           % (count, repo_defaults.SETTINGS_FILE))
         raise Stop(7, "스위트 대조 없음 — 이 레포에서 테스트를 찾지 못했다. 통합 리뷰만 한다")
     res = {"new": [], "fixed": [], "both": [], "unit_only": [],
+           "outputs": [],
            "notes": ["무엇을 돌렸나: 탐지한 러너 %s" % " · ".join(sorted({r for _u, r, _g in rows}))]}
     files = [u for u, _r, g in rows if g == "file"]
     if count is not None and len(files) < count and not any(g == "bulk" for _u, _r, g in rows):
@@ -484,7 +603,22 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
     for line in p.stdout.splitlines():
         if line.startswith("degrade_causes: ") and line != "degrade_causes: []":
             res["notes"].append("귀속 강등: %s" % line[len("degrade_causes: "):])
+    red = {"merged": [], "base": []}   # 쪽마다 빨간 단위 — 귀속 판정이 가린다(NEW 는 합친 사본, FIXED 는 기준 사본, 둘 다 있던 건 양쪽, 못 돈 단위는 출력이 있는 쪽 모두)
     for runner, unit, verdict in parse_attributions(p.stdout):
+        if verdict in NEW:
+            red["merged"].append((runner, unit))
+        elif verdict in FIXED:
+            red["base"].append((runner, unit))
+        elif verdict == "PRE_EXISTING":
+            red["merged"].append((runner, unit))
+            red["base"].append((runner, unit))
+        elif verdict in ("SILENT_DROP", "BASELINE_UNRUNNABLE"):
+            # 한쪽에서 못 돌았다 — 다른 쪽은 통과했을 수도 실패했을 수도 있다((U,F) · (F,U)). 판정 이름으로 한쪽을
+            # 고르면 실제로 실패한 쪽의 출력이 버려지므로, 출력이 있는 쪽을 모두 남긴다
+            if m_logs.get((runner, unit), "").strip():
+                red["merged"].append((runner, unit))
+            if b_logs.get((runner, unit), "").strip():
+                red["base"].append((runner, unit))
         shapes = RUNNER_SHAPES.get(runner, ())
         b_names, _s = side_names(b_logs.get((runner, unit), ""), base, tmps["base"], shapes=shapes)
         m_names, _s = side_names(m_logs.get((runner, unit), ""), merged, tmps["merged"], shapes=shapes)
@@ -502,6 +636,9 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
                 res["unit_only"].append("%s — 양쪽 다 빨강, 이름을 뽑지 못했다" % unit)
         elif verdict in ("SILENT_DROP", "BASELINE_UNRUNNABLE"):
             res["unit_only"].append("%s — %s" % (unit, verdict))
+    for side, logs in (("merged", m_logs), ("base", b_logs)):
+        if red[side]:
+            _keep_into(res, work, side, "".join("== %s %s ==\n%s\n" % (r, u, logs.get((r, u), "")) for r, u in red[side]))
     return res
 
 
@@ -518,6 +655,8 @@ def report(res: dict) -> int:
         print("- %s %d개%s" % (label, len(res[key]), (": " + " · ".join(res[key])) if res[key] else ""))
     if res["unit_only"]:
         print("- 이름 대조 불가 — 단위 수준만 %d개: %s" % (len(res["unit_only"]), " · ".join(res["unit_only"])))
+    for side, path in res.get("outputs", []):
+        print("- 실패 출력 — %s: %s" % (SIDE_LABELS[side], path))
     if res["new"]:
         print("판정: 새 실패 %d개 — 고치거나 이유를 적는다" % len(res["new"]))
         return 1
@@ -602,6 +741,11 @@ def run(root: Path, a) -> int:
     if why:
         raise Stop(3, "test_failure_pattern 정규식이 깨졌다%s: %s" % (sources.get("test_failure_pattern", ""), why))
     mdir = mroot / repo_defaults.MERGE_CHECK_DIR
+    try:   # make_copies 가 합치는 끝 커밋과 같은 풀이 — 못 풀면 이름 그대로 넘겨 확인 못 함 경로를 타고, 뒤의 make_copies 가 제 오류로 멈춘다
+        space_rev, _n = branch_tip_mod.tip(root, a.branch)
+    except branch_tip_mod.TipError:
+        space_rev = None
+    check_space(root, space_rev or a.branch, mdir)   # 잠금을 잡고 폴더를 만들기 전에 본다
     lock = suite_lock.lock_path(mroot)
     take_lock(lock, a.branch, a.wait)
     work = mdir / ("run-%s-%d" % (datetime.datetime.now().strftime("%Y%m%d%H%M%S"), os.getpid()))
@@ -627,6 +771,7 @@ def run(root: Path, a) -> int:
         if a.keep_merged:
             keep = merged
         rc = report(res)
+        prune_outputs(mdir, work.name)
         if keep is not None:
             print("남긴 사본: %s" % keep)
         return rc

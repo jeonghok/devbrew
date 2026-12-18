@@ -15,7 +15,7 @@ LOCK="$ROOT/plugins/quality-gates/tests/test_agent_frontmatter_keys.sh"
 
 # GC9: mktemp 가드 — 대입 실패 시 trap arm 전에 abort. 빈 변수가 cwd 로 laundering 되면
 # trap 의 rm -rf 가 repo 를 지운다.
-TMP="$(mktemp -d)" || { echo "FAIL: mktemp 실패"; exit 1; }
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { echo "FAIL: mktemp 실패"; exit 1; }
 [ -n "$TMP" ] && [ -d "$TMP" ] || { echo "FAIL: TMP 가 유효한 디렉토리가 아님"; exit 1; }
 trap 'rm -rf "$TMP"' EXIT
 
@@ -262,7 +262,7 @@ rm -f "$ODDF"
 # 주입 디렉토리는 스캔 루트(`$TMP`) **밖**의 형제 mktemp 디렉토리다(PR 3 qg iter 3) — 락은 import 전에 스캔 루트
 # 아래의 sys.path 항목을 뺀다. 루트 안에 두면 `yaml.py` 를 싣는 셀(c)이 그 제거로 공허해진다(PyYAML 부재가 아니라
 # 진짜 PyYAML 로 읽혀 다른 이유로 RED 가 된다). sitecustomize 는 시작 시 돌아 그 제거와 무관하다.
-SHROOT="$(mktemp -d)" || { echo "FAIL: mktemp 실패 (주입 디렉토리)"; exit 1; }
+SHROOT="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { echo "FAIL: mktemp 실패 (주입 디렉토리)"; exit 1; }
 [ -n "$SHROOT" ] && [ -d "$SHROOT" ] || { echo "FAIL: SHROOT 가 유효한 디렉토리가 아님"; exit 1; }
 trap 'rm -rf "$TMP" "$SHROOT"' EXIT
 SH_NOYAML="$SHROOT/py-noyaml"; SH_NOISE="$SHROOT/py-noise"; SH_MUTE="$SHROOT/py-mute"; SH_ARGV="$SHROOT/py-argv"; SH_SHIFT="$SHROOT/py-shift"; SH_EXIT="$SHROOT/py-exit"

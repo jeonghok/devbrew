@@ -19,7 +19,7 @@ fi
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 X="$ROOT/plugins/spec-distill/scripts/seed_edit_diff.py"
-TMP="$(mktemp -d -t sd-seed-diff-XXXXXX)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/sd-seed-diff.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 test -f "$X" || { no "부재: $X"; finish; exit; }
 j() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); print(eval(sys.argv[2]))' "$1" "$2"; }

@@ -7,10 +7,14 @@ set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RTS="$(cd -- "$SCRIPT_DIR/.." && pwd)/scripts/run-test-selection.sh"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
+# 이 테스트와 하위 프로세스(uv · 픽스처의 tempfile)가 만드는 임시 파일을 한 폴더에 모으고 끝에 지운다(#392).
+_OWN_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qg-rts-test.XXXXXX")" || exit 1
+trap 'rm -rf -- "$_OWN_TMP"' EXIT
+export TMPDIR="$_OWN_TMP"
 
 REPO=""; TREE=""
 mkrepo() {
-  REPO=$(mktemp -d) && [ -d "$REPO" ] || { echo "mktemp 실패" >&2; exit 1; }
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$REPO" ] || { echo "mktemp 실패" >&2; exit 1; }
   git init -q -b main "$REPO/main" || exit 1
   git -C "$REPO/main" config user.email t@t; git -C "$REPO/main" config user.name t
   git -C "$REPO/main" config commit.gpgsign false
@@ -531,7 +535,7 @@ pick_python() {
 zero_with() {   # zero_with <low|high>
   local py shim
   py=$(pick_python "$1") || { no "zero_tests_low_python: 이 기계에 $1 판 파이썬이 없다 — 이 케이스를 돌지 못했다(통과로 세지 않는다)"; return; }
-  shim=$(mktemp -d) && [ -d "$shim" ] || { no "심 폴더 mktemp 실패"; return; }
+  shim=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$shim" ] || { no "심 폴더 mktemp 실패"; return; }
   printf '#!/bin/bash\nexec %q "$@"\n' "$py" > "$shim/python3"; chmod +x "$shim/python3"
   local v; v=$(PATH="$shim:$PATH" python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
   ok "zero_tests_low_python: 심의 python3 는 $v ($1)"
@@ -560,14 +564,15 @@ case_six_repo_files_claimed() {
   local ROOT C W six f rows err
   ROOT=$(cd "$SCRIPT_DIR/../../.." && pwd)
   command -v uv >/dev/null 2>&1 || { no "six_repo_files_claimed: uv 가 없어 돌지 못했다(통과로 세지 않는다)"; return; }
-  C=$(mktemp -d) && [ -d "$C" ] || { no "mktemp 실패"; return; }
+  C=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$C" ] || { no "mktemp 실패"; return; }
   git clone -q --shared --no-checkout "$ROOT" "$C/clone" 2>/dev/null \
     && git -C "$C/clone" worktree add -q --detach "$C/wt" "$(git -C "$ROOT" rev-parse HEAD)" 2>/dev/null \
     || { no "six_repo_files_claimed: 일회용 트리를 만들지 못했다"; rm -rf "$C"; return; }
   six="plugins/quality-gates/tests/test_doc_paths.py plugins/spec-distill/tests/test_brief_review_state.py
 plugins/spec-distill/tests/test_conductor_cross.py plugins/spec-distill/tests/test_conductor_status.py
 plugins/spec-distill/tests/test_leader_seat.py plugins/spec-distill/tests/test_roadmap_draft_entry.py"
-  err=$(printf '%s\n' $six | bash "$RTS" assign "$C/wt" "$C/assign.tsv" 2>&1 >/dev/null)
+  # 이 레포는 uv 트리라 배정이 `uv run` 을 부르고, uv 는 TMPDIR 에 트리 경로마다 잠금 파일을 남긴다 — 일회용 폴더 안으로(#392).
+  err=$(printf '%s\n' $six | TMPDIR="$C" bash "$RTS" assign "$C/wt" "$C/assign.tsv" 2>&1 >/dev/null)
   for f in $six; do
     rows=$(awk -F'\t' -v u="$f" '$1 == u { print $2 "\t" $3 }' "$C/assign.tsv" 2>/dev/null)
     assert_eq "$rows" "unittest	file" "six_repo_files_claimed: $f → unittest file"
@@ -583,9 +588,9 @@ plugins/spec-distill/tests/test_leader_seat.py plugins/spec-distill/tests/test_r
 case_run_chdir_lazy_import() {
   mkrepo; local M="$REPO/main"
   printf 'V = 1\n' > "$M/toplib.py"; : > "$M/tests/__init__.py"
-  printf 'import importlib, os, tempfile, unittest\nclass T(unittest.TestCase):\n    def setUp(self):\n        self.old = os.getcwd()\n        os.chdir(tempfile.mkdtemp())\n    def tearDown(self):\n        os.chdir(self.old)\n    def test_x(self):\n        self.assertEqual(importlib.import_module("toplib").V, 1)\n' > "$M/tests/test_chdir.py"
+  printf 'import importlib, os, tempfile, unittest\nclass T(unittest.TestCase):\n    def setUp(self):\n        self.old = os.getcwd()\n        self.d = tempfile.TemporaryDirectory()\n        os.chdir(self.d.name)\n    def tearDown(self):\n        os.chdir(self.old)\n        self.d.cleanup()\n    def test_x(self):\n        self.assertEqual(importlib.import_module("toplib").V, 1)\n' > "$M/tests/test_chdir.py"
   mkdir -p "$M/flat"
-  printf 'import importlib, os, tempfile, unittest\nclass T(unittest.TestCase):\n    def setUp(self):\n        self.old = os.getcwd()\n        os.chdir(tempfile.mkdtemp())\n    def tearDown(self):\n        os.chdir(self.old)\n    def test_x(self):\n        self.assertEqual(importlib.import_module("toplib").V, 1)\n' > "$M/flat/test_chdir2.py"
+  printf 'import importlib, os, tempfile, unittest\nclass T(unittest.TestCase):\n    def setUp(self):\n        self.old = os.getcwd()\n        self.d = tempfile.TemporaryDirectory()\n        os.chdir(self.d.name)\n    def tearDown(self):\n        os.chdir(self.old)\n        self.d.cleanup()\n    def test_x(self):\n        self.assertEqual(importlib.import_module("toplib").V, 1)\n' > "$M/flat/test_chdir2.py"
   mktree || { rmrepo; return; }
   bash "$RTS" run "$TREE" unittest per-unit "$REPO/rows.tsv" tests/test_chdir.py 2>/dev/null
   assert_eq "$(row_of "$REPO/rows.tsv" tests/test_chdir.py | cut -f1,2)" "pass	0" "run_chdir_lazy_import: 작업 폴더를 옮긴 뒤 최상위 모듈을 늦게 불러도 통과(점 이름 꼴 — -m unittest 와 같은 sys.path[0])"
@@ -622,6 +627,167 @@ case_probe_relative_assign_path() {
   rmrepo
 }
 
+# #418-2 — 불러 보기는 `unittest discover` 처럼 앞 파일의 보조 파일이 sys.path 에 넣은 경로를 지우지 않는다. 안 그러면
+# 공용 픽스처의 sys.path 부작용은 첫 파일에서만 일어나고 둘째 파일은 캐시된 픽스처만 만나 모듈을 못 찾는다.
+case_probe_keeps_fixture_paths() {
+  mkrepo
+  mkdir -p "$REPO/main/scripts"
+  printf 'A = 1\n' > "$REPO/main/scripts/mod_a.py"
+  printf 'B = 1\n' > "$REPO/main/scripts/mod_b.py"
+  printf 'import os, sys\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))\n' \
+    > "$REPO/main/tests/_shared_fixture.py"
+  local m
+  for m in a b; do
+    printf 'import unittest\nimport _shared_fixture\nimport mod_%s\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n' "$m" \
+      > "$REPO/main/tests/test_uses_$m.py"
+  done
+  mktree || { rmrepo; return; }
+  assign tests/test_uses_a.py tests/test_uses_b.py
+  assert_eq "$(arow tests/test_uses_a.py)" "unittest	file" "probe_keeps_fixture_paths: 첫 파일은 unittest 가 맡는다"
+  assert_eq "$(arow tests/test_uses_b.py)" "unittest	file" "probe_keeps_fixture_paths: 같은 픽스처를 쓰는 둘째 파일도 맡는다"
+  # 변이(양성 대조) — 옛 동작(sys.path 전체를 되돌림)을 되살린 사본에서는 둘째 파일이 못 맡힌다.
+  local canon="$SCRIPT_DIR/../../../shared/test-selection/run-test-selection.sh"
+  sed -e 's/^\( *\)sys\.path\.insert(0, entry)$/\1saved = list(sys.path); sys.path.insert(0, entry)/' \
+      -e 's/^\( *\)sys\.path\.remove(entry)$/\1sys.path[:] = saved/' "$canon" > "$REPO/mut.sh"
+  local changed=no
+  cmp -s "$canon" "$REPO/mut.sh" || changed=yes
+  assert_eq "$changed" "yes" "probe_keeps_fixture_paths: 변이가 사본에 적용됐다"
+  printf '%s\n' tests/test_uses_a.py tests/test_uses_b.py | bash "$REPO/mut.sh" assign "$TREE" "$REPO/assign.tsv" 2>/dev/null
+  assert_eq "$(arow tests/test_uses_a.py)" "unittest	file" "probe_keeps_fixture_paths: 변이 사본에서도 첫 파일은 맡는다"
+  assert_eq "$(arow tests/test_uses_b.py)" "unclaimed	file" "probe_keeps_fixture_paths: 변이 사본에서는 둘째 파일이 못 맡힌다"
+  rmrepo
+}
+
+# #418-2 — 트리 안 모듈이 import 때 트리 밖 등록부에 한 번만 등록할 수 있는 경우(prometheus Counter 꼴). 모듈을 지우고 다시
+# 불러오면 둘째 파일에서 "Duplicated" 로 죽어 못 맡힌다.
+case_probe_one_time_registration() {
+  mkrepo
+  mkdir -p "$REPO/main/scripts" "$REPO/ext"
+  printf '_names = set()\n\n\ndef register(name):\n    if name in _names:\n        raise RuntimeError("Duplicated " + name)\n    _names.add(name)\n' > "$REPO/ext/registry.py"
+  printf 'import registry\nregistry.register("c")\n' > "$REPO/main/scripts/metrics.py"
+  printf 'import os, sys\nsys.path.insert(0, "%s/ext")\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))\n' "$REPO" \
+    > "$REPO/main/tests/_shared_fixture.py"
+  local m
+  for m in a b; do
+    printf 'import unittest\nimport _shared_fixture\nimport metrics\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n' > "$REPO/main/tests/test_reg_$m.py"
+  done
+  mktree || { rmrepo; return; }
+  assign tests/test_reg_a.py tests/test_reg_b.py
+  assert_eq "$(arow tests/test_reg_a.py)" "unittest	file" "probe_one_time_registration: 첫 파일은 unittest 가 맡는다"
+  assert_eq "$(arow tests/test_reg_b.py)" "unittest	file" "probe_one_time_registration: 한 번만 등록되는 모듈을 쓰는 둘째 파일도 맡는다"
+  # 변이(양성 대조) — 불러 본 뒤 트리 안 새 모듈을 지우던 옛 동작을 되살린 사본에서는 둘째 파일이 못 맡힌다.
+  local canon="$SCRIPT_DIR/../../../shared/test-selection/run-test-selection.sh"
+  sed 's/^\( *\)sys\.path\.remove(entry)$/\1sys.path.remove(entry); [sys.modules.pop(k) for k in list(sys.modules) if str(getattr(sys.modules[k], "__file__", "")).startswith(top)]/' "$canon" > "$REPO/mut.sh"
+  local changed=no
+  cmp -s "$canon" "$REPO/mut.sh" || changed=yes
+  assert_eq "$changed" "yes" "probe_one_time_registration: 변이가 사본에 적용됐다"
+  printf '%s\n' tests/test_reg_a.py tests/test_reg_b.py | bash "$REPO/mut.sh" assign "$TREE" "$REPO/assign.tsv" 2>/dev/null
+  assert_eq "$(arow tests/test_reg_b.py)" "unclaimed	file" "probe_one_time_registration: 변이 사본에서는 둘째 파일이 못 맡힌다"
+  rmrepo
+}
+
+# 앞 파일의 불러 보기가 실패해도 같은 폴더의 다음 파일 판정은 그대로다.
+case_probe_failed_import_does_not_block_next() {
+  mkrepo
+  printf 'raise RuntimeError("boom")\n' > "$REPO/main/tests/test_a_bad.py"
+  printf 'import unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n' > "$REPO/main/tests/test_b_ok.py"
+  mktree || { rmrepo; return; }
+  assign tests/test_a_bad.py tests/test_b_ok.py
+  assert_eq "$(arow tests/test_a_bad.py)" "unclaimed	file" "probe_failed_import: 불러 보기에 실패한 파일은 못 맡힌다"
+  assert_eq "$(arow tests/test_b_ok.py)" "unittest	file" "probe_failed_import: 같은 폴더의 다음 파일은 그대로 맡는다"
+  rmrepo
+}
+
+# #418-2 — 트리 밖 모듈(서드파티 등)은 다시 불러오지 않는다. 다시 불러오면 같은 폴더의 다음 파일이 그것을 다시 실행한다.
+case_probe_keeps_out_of_tree_modules() {
+  mkrepo
+  mkdir -p "$REPO/main/scripts" "$REPO/ext"
+  printf 'A = 1\n' > "$REPO/main/scripts/mod_a.py"
+  printf 'B = 1\n' > "$REPO/main/scripts/mod_b.py"
+  printf 'with open("%s/counter", "a", encoding="utf-8") as fh:\n    fh.write("x\\n")\n' "$REPO" > "$REPO/ext/ext_counter.py"
+  printf 'import os, sys\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))\nsys.path.insert(0, "%s/ext")\n' "$REPO" \
+    > "$REPO/main/tests/_shared_fixture.py"
+  local m
+  for m in a b; do
+    printf 'import unittest\nimport _shared_fixture\nimport ext_counter\nimport mod_%s\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n' "$m" \
+      > "$REPO/main/tests/test_uses_$m.py"
+  done
+  mktree || { rmrepo; return; }
+  assign tests/test_uses_a.py tests/test_uses_b.py
+  assert_eq "$(arow tests/test_uses_a.py)" "unittest	file" "probe_keeps_out_of_tree: 첫 파일은 unittest 가 맡는다"
+  assert_eq "$(arow tests/test_uses_b.py)" "unittest	file" "probe_keeps_out_of_tree: 둘째 파일도 맡는다"
+  assert_eq "$(wc -l < "$REPO/counter" | tr -d ' ')" "1" "probe_keeps_out_of_tree: 트리 밖 모듈은 한 번만 실행된다"
+  rmrepo
+}
+
+# #418-2 — 트리 안의 환경 폴더(.venv)에 깔린 모듈도 다시 불러오지 않는다. 다시 불러오면 같은 폴더의 다음 파일이 그것을 다시 실행한다.
+case_probe_keeps_env_prefix_modules() {
+  mkrepo
+  printf '# 빈 요구 파일 — 준비는 .venv 만 만든다\n' > "$REPO/main/requirements.txt"; printf '.venv/\n' > "$REPO/main/.gitignore"
+  local m
+  for m in a b; do
+    printf 'import unittest\nimport env_counter\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n' > "$REPO/main/tests/test_env_$m.py"
+  done
+  mktree || { rmrepo; return; }
+  # venv 를 만드는 pip 가 TMPDIR 에 cacert.pem 을 남긴다 — 픽스처 폴더 안으로 보내 rmrepo 가 함께 지우게 한다(#392).
+  TMPDIR="$REPO" PYTHONPYCACHEPREFIX="$REPO/pyc" python3 -m venv "$TREE/.venv" >/dev/null 2>&1 || { no "probe_keeps_env_prefix: 픽스처 venv 실패"; rmrepo; return; }
+  local sp; sp=$("$TREE/.venv/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
+  printf 'with open("%s/counter", "a", encoding="utf-8") as fh:\n    fh.write("x\\n")\n' "$REPO" > "$sp/env_counter.py"
+  assign tests/test_env_a.py tests/test_env_b.py
+  assert_eq "$(arow tests/test_env_a.py)" "unittest	file" "probe_keeps_env_prefix: 첫 파일은 unittest 가 맡는다"
+  assert_eq "$(arow tests/test_env_b.py)" "unittest	file" "probe_keeps_env_prefix: 둘째 파일도 맡는다"
+  assert_eq "$(wc -l < "$REPO/counter" 2>/dev/null | tr -d ' ')" "1" "probe_keeps_env_prefix: .venv 안 모듈은 한 번만 실행된다"
+  local c="$HOME/Library/Caches/com.apple.python" real; real=$(cd "$TREE" && pwd -P)
+  [ ! -e "$c$TREE" ] && [ ! -e "$c$real" ] && ok "probe_keeps_env_prefix: 픽스처 venv 가 시스템 Python 기본 캐시에 트리 경로를 남기지 않는다" \
+    || no "probe_keeps_env_prefix: 픽스처 venv 가 기본 캐시에 트리 경로를 남겼다 ($c$real)"
+  rmrepo
+}
+
+# #392 — 준비 명령(venv · pip)과 러너가 만드는 바이트코드 캐시는 일회용 트리의 git-dir 아래로 간다. 시스템 Python 의
+# 기본 캐시(~/Library/Caches/com.apple.python)에 트리 경로를 본뜬 사본이 남지 않는다. 사용자가 정한 값은 덮지 않는다.
+pyc_fixture() {   # pyc_fixture — venv 준비가 도는 unittest 트리. 테스트는 그때의 sys.pycache_prefix 를 $REPO/probe 에 적는다
+  mkrepo
+  printf '# 빈 요구 파일 — 준비는 .venv 만 만든다\n' > "$REPO/main/requirements.txt"; printf '.venv/\n' > "$REPO/main/.gitignore"
+  printf 'import os, sys, unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        with open(os.environ["PROBE_OUT"], "w", encoding="utf-8") as fh:\n            fh.write(sys.pycache_prefix or "")\n' > "$REPO/main/tests/test_pyc.py"
+  mktree
+}
+pyc_run() { PROBE_OUT="$REPO/probe" bash "$RTS" run "$TREE" unittest per-unit "$REPO/rows.tsv" tests/test_pyc.py 2>/dev/null; }
+case_pycache_in_tree_gitdir() {
+  pyc_fixture || { rmrepo; return; }
+  local want; want="$(git -C "$TREE" rev-parse --absolute-git-dir)/qg-pycache"
+  env -u PYTHONPYCACHEPREFIX PROBE_OUT="$REPO/probe" bash "$RTS" run "$TREE" unittest per-unit "$REPO/rows.tsv" tests/test_pyc.py 2>/dev/null
+  assert_eq "$(row_of "$REPO/rows.tsv" tests/test_pyc.py | cut -f1)" "pass" "pycache_in_tree_gitdir 전제: 테스트가 돌았다"
+  assert_eq "$(cat "$REPO/probe" 2>/dev/null)" "$want" "pycache_in_tree_gitdir: 캐시 자리는 그 트리의 git-dir 아래(절대 경로)다"
+  local c="$HOME/Library/Caches/com.apple.python" real; real=$(cd "$TREE" && pwd -P)
+  [ ! -e "$c$TREE" ] && [ ! -e "$c$real" ] && ok "pycache_in_tree_gitdir: 시스템 Python 기본 캐시에 트리 경로가 생기지 않는다" \
+    || no "pycache_in_tree_gitdir: 기본 캐시에 트리 경로가 생겼다 ($c$real)"
+  rmrepo
+}
+case_pycache_respects_user_value() {
+  pyc_fixture || { rmrepo; return; }
+  PYTHONPYCACHEPREFIX="$REPO/mine" pyc_run
+  assert_eq "$(cat "$REPO/probe" 2>/dev/null)" "$REPO/mine" "pycache_respects_user_value: 사용자가 정한 값은 그대로다"
+  rmrepo
+}
+case_pycache_empty_is_unset() {
+  pyc_fixture || { rmrepo; return; }
+  PYTHONPYCACHEPREFIX= pyc_run
+  assert_eq "$(cat "$REPO/probe" 2>/dev/null)" "$(git -C "$TREE" rev-parse --absolute-git-dir)/qg-pycache" "pycache_empty_is_unset: 빈 값은 정하지 않은 것으로 본다"
+  rmrepo
+}
+# #392 — venv 를 만들 때 pip(ensurepip)가 TMPDIR 에 cacert.pem 을 풀어 두고 지우지 않는다. 준비 명령의 임시 자리를
+# 그 트리의 git-dir 아래로 보내 트리와 함께 사라지게 한다. 양성 짝: 그 자리에 실제로 무언가 생겼다(준비가 돌았다).
+case_setup_tmp_in_tree_gitdir() {
+  pyc_fixture || { rmrepo; return; }
+  local gd; gd="$(git -C "$TREE" rev-parse --absolute-git-dir)"; mkdir -p "$REPO/usertmp"
+  TMPDIR="$REPO/usertmp" pyc_run
+  assert_eq "$(row_of "$REPO/rows.tsv" tests/test_pyc.py | cut -f1)" "pass" "setup_tmp_in_tree_gitdir 전제: 테스트가 돌았다"
+  assert_eq "$(ls -A "$REPO/usertmp" | grep -c 'cacert\.pem$')" "0" "setup_tmp_in_tree_gitdir: 사용자 TMPDIR 에 cacert.pem 이 남지 않는다"
+  [ -n "$(ls -A "$gd/qg-tmp" 2>/dev/null)" ] && ok "setup_tmp_in_tree_gitdir 양성 짝: 준비가 트리의 git-dir 아래 임시 자리를 썼다" \
+    || no "setup_tmp_in_tree_gitdir 양성 짝: $gd/qg-tmp 가 비었거나 없다"
+  rmrepo
+}
+
 for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_R17_failed_assign_removes_stale_file case_R17_output_path_is_directory_fails \
          case_R20_assign_refuses_units_outside_tree case_R20_shell_scope \
@@ -640,7 +806,11 @@ for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_imported_testclient_ignored case_probe_ignores_module_stdout_and_exit case_kill_switch_no_probe \
          case_setup_failure_no_probe case_env_dir_not_ignored_no_probe case_attached_tree_no_probe \
          case_zero_tests_is_error_both_axes case_zero_tests_low_python case_support_after_probe \
-         case_six_repo_files_claimed case_run_chdir_lazy_import case_probe_refuses_forged_line case_probe_relative_assign_path; do
+         case_six_repo_files_claimed case_run_chdir_lazy_import case_probe_refuses_forged_line case_probe_relative_assign_path \
+         case_probe_keeps_fixture_paths case_probe_one_time_registration case_probe_failed_import_does_not_block_next \
+         case_probe_keeps_out_of_tree_modules case_probe_keeps_env_prefix_modules \
+         case_pycache_in_tree_gitdir case_pycache_respects_user_value case_pycache_empty_is_unset \
+         case_setup_tmp_in_tree_gitdir; do
   echo "== $c"; $c
 done
 finish

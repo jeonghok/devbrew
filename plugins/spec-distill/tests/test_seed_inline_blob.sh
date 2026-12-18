@@ -24,7 +24,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
 fi
 test -f "$SCRIPT" || { no "부재: $SCRIPT"; echo "Total: 1 | Pass: 0 | Fail: 1"; exit 1; }
 export PYTHONDONTWRITEBYTECODE=1
-TMP="$(mktemp -d -t sd-seed-blob-XXXXXX)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/sd-seed-blob.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 
 printf -- '---\ntype: interview-seed\nnext_phase: spec-distill:context-build\naudit_file: seed.audit.md\n---\n\nSEED_BODY_MARKER 로그인이 가끔 실패한다.\n' > "$TMP/seed.md"

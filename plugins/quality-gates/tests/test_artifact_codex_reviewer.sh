@@ -5,7 +5,7 @@ SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
 FIXTURES="$(cd "$(dirname "$0")/spike/fixtures" && pwd)"
 BUILD="$SCRIPTS/build_artifact_codex_prompt.py"; EXTRACT="$SCRIPTS/extract_codex_artifact_yaml.py"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
-tmp="$(mktemp -d)"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 
 # build: artifact content embedded, rubric present, findings fence instruction
 echo "# Design" > "$tmp/doc.md"; echo "Some claim without evidence." >> "$tmp/doc.md"
@@ -104,7 +104,7 @@ fi
 # wrapper's `if ! ... || [ ! -s "$OUT" ]; then emit_fail` to the bare
 # `python3 extract > "$OUT"` leaves OUT empty -> RED.
 if [ -f "$SCRIPTS/run_artifact_codex_reviewer.sh" ]; then
-  stub="$(mktemp -d)"; mkdir -p "$stub/scripts" "$stub/bin"
+  stub="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; mkdir -p "$stub/scripts" "$stub/bin"
   cp "$BUILD" "$stub/scripts/build_artifact_codex_prompt.py"
   # 빌더의 형제 import(stdout 가드 + P21 로더). 빠지면 빌더가 ImportError 로 죽어
   # 아래 판정이 추출기 실패가 아니라 빌드 실패를 재게 된다.
@@ -133,7 +133,7 @@ if [ -f "$SCRIPTS/run_artifact_codex_reviewer.sh" ]; then
   # proof: deleting just `|| [ ! -s "$OUT" ]` leaves THIS case RED (exit 0 -> the
   # `if !` clause is false -> OUT stays empty, un-degraded). The earlier F-D stub
   # exits nonzero so it can't exercise this branch (codex iter-2 finding).
-  stub2="$(mktemp -d)"; mkdir -p "$stub2/scripts" "$stub2/bin"
+  stub2="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; mkdir -p "$stub2/scripts" "$stub2/bin"
   cp "$BUILD" "$stub2/scripts/build_artifact_codex_prompt.py"
   cp "$SCRIPTS/codex_prompt_common.py" "$stub2/scripts/codex_prompt_common.py"
   cp "$SCRIPTS/qg_nonce.py" "$SCRIPTS/nofollow_write.py" "$stub2/scripts/"

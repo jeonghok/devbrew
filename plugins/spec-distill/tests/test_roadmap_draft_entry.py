@@ -403,7 +403,7 @@ class TestEntry(Base):
         self.assertEqual(before, after)
 
     # ── 결과물이 의도 폴더 바로 아래인가 — 커밋 펜스가 늦게 거는 같은 판정을 진입에서 먼저 본다 ──
-    INTENT_STOP = "roadmap-entry: STOP 결과물이 의도 폴더 바로 아래가 아니다: "
+    INTENT_STOP = "roadmap-entry: STOP 결과물 자리를 확인하지 못했거나 의도 폴더 바로 아래가 아니다: "
 
     def copy_set(self, folder, stem):
         """결과물 · audit · 상태 파일을 <folder>/<stem>{.md,.audit.md,.state.md} 로 옮겨 커밋하고 새 결과물 경로를 돌려준다."""
@@ -459,7 +459,7 @@ class TestEntry(Base):
         self.assertIn("옛 의도 폴더(docs/iv/)는 옛 꼴 이름", stops[0])
 
     # ── §7 의 로드맵 자리 꼴 — 커밋 펜스가 늦게 거는 판정(check-path roadmaps_dir · 파일 이름 · 빈 값)을 진입에서 먼저 본다 ──
-    FORM = "roadmap-entry: STOP 결과물 §7 의 로드맵 자리가 꼴에 맞지 않다: "
+    FORM = "roadmap-entry: STOP 결과물 §7 의 로드맵 자리를 확인하지 못했거나 꼴에 맞지 않다: "
 
     def test_split_value_folder_not_under_roadmaps_dir_stops(self):
         self.build(split_value="docs/other/2026-11-20-x/roadmap.md")
@@ -559,6 +559,26 @@ class TestEntry(Base):
         rc, out, err = self.run_entry()
         self.assertNotIn(self.FORM, out)
         self.assertEqual(rc, 0, out + err)
+
+    def test_config_error_carries_widened_prefixes(self):
+        # 레포 설정이 깨져 check-path 가 종료 코드 3 을 내도 두 앞머리가 설정 사유를 싣는다 — 종료 코드는 그대로
+        self.build(settings="intent_dir: docs/iv/\nnope_key: x")
+        rc, out, _ = self.run_entry()
+        self.assertEqual(rc, 1, out)
+        why = "모르는 키가 있다(nope_key)"
+        self.assertTrue(any(ln.startswith(self.INTENT_STOP) and why in ln for ln in out.split("\n")), out)
+        self.assertTrue(any(ln.startswith(self.FORM) and why in ln for ln in out.split("\n")), out)
+        self.assertEqual(out.strip().split("\n")[-1], "roadmap-entry: STOP")
+
+    def test_content_and_unreadable_reasons_both_listed(self):
+        # 결과물 쪽 결함 사유와 읽지 못한 사유가 한 출력에 함께 선다 — 스크립트는 둘 다 낸다(STOP 행이 우선을 정한다)
+        self.build(split_value="docs/other/2026-11-20-x/roadmap.md")
+        Path(self.audit).unlink()
+        rc, out, _ = self.run_entry()
+        self.assertEqual(rc, 1, out)
+        self.assertIn(self.FORM + "부모 폴더가 다르다: ", out)
+        self.assertIn("roadmap-entry: STOP 결과물이나 audit 을 읽지 못했다: ", out)
+        self.assertEqual(out.strip().split("\n")[-1], "roadmap-entry: STOP")
 
     def test_recorded_seed_comes_from_state_file(self):
         # 상태 파일의 seed: 값이 가리키는 파일에 변경이 있으면 원자료 사유가 선다(기록 경로에서 거꾸로 짓지 않는다)

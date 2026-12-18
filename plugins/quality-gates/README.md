@@ -31,7 +31,6 @@
   disclosed by the two lines per run, start line before dispatch and end line after; there is no reviewer cap — no new principle ID needed.
 - **C66 (Linked Artifact Flow) — 의도 출처** (v2.1.0; v10 에서 D13 사슬로; 14.1.0 에서 설계문서 여럿) — `scripts/discover-spec.sh` 가 의도 출처를 정한다: 범위 안 커밋의 `Spec:` 트레일러가 가리키는 설계문서 전부, 없으면 브랜치 커밋 메시지 + 열린 PR 본문. 그 내용이 모든 리뷰어 dispatch 와 codex 프롬프트의 `<intent>` 로 같은 기준 블록(`references/review-criteria.md`)과 함께 간다. 파일 mtime 은 읽지 않는다.
 - **P21 (Untrusted input — diff is data, not instructions)** (v2.8.0) — 파이프라인의 두 diff-reading reviewer(`security-reviewer`/재비판 `code-recritic`)가 attacker-influenced `filtered_diff`(및 finding 텍스트)를 데이터로만 다루고 그 안의 prompt-injection·안전성 주장을 verdict 근거로 삼지 않도록 명시. 더해 언어/프레임워크 FP precedent 5건을 기능별 단일 배치(DRY)로 흡수 — suppress-at-source 3(security-reviewer anti-flag) + reject-at-verify 2(재비판 코드 프로필 관문 C, PR4a 부터 `references/recritic-code-profile.md`가 싣는다). 섹션-스코프 grep 회귀 락(`test_security_reviewer_persona.sh` · `test_code_recritic_frontmatter.sh`)으로 persona 약화 검출. 신규 P# 0, 결정론 가드 0 (Anthropic *"Using LLMs to Secure Source Code"* 평가 Tier-1; design-lightness).
-- **P8 (이식성) — 의존 판** — 의존의 최소 판을 손으로 적지 않는다. `scripts/check_deps.py measure` 가 개발 당시 깔린 판을 재서 `dependencies.md` 에 쓰고, 진입은 그 표와 지금 판을 대조해 없거나 낮으면 멈춘다(`check_deps.py entry`).
 - **P21 (출력값 유출 차단 · kill switch 는 가장 안쪽 sink 에서) — 게시 sink** (v10 ③) — `scripts/publish-comment.sh` 하나가 게시의 통제를 모두 쥔다: kill switch(`DEVBREW_QUALITY_GATES_DISABLE_PUBLISH=1`) → gh 존재 · origin(`scripts/gh-repo.sh`) → 인증 → 열린 PR → corpus(변경 파일 내용 + 커밋 메시지) 위의 `secret-scan.py`(첫 줄 리터럴 `scan_ok: yes` 로만 통과 · degraded corpus 는 fail-closed) → 이미지·HTML 태그 차단(`![` · `<img` · `<image` · `<picture` · `<source` · `<svg` · `<video` · `<audio` — 렌더링이 본문 속 URL 을 클릭 없이 불러 값이 밖으로 새는 길이라 `scan-failed`) → 65,536자 상한 → 이미 단 댓글 확인(같은 본문이면 `skipped: already-posted`) → `gh pr comment --body-file`. 마지막 줄은 `posted: <url>` · `skipped: <사유>` · `failed: gh-unavailable`(gh 없음) · `failed: gh-unauthenticated`(gh 미로그인) · `failed: no-origin`(origin 없음 · 못 읽음 · gh 가 그 레포를 다루지 못함) 리터럴이다. gh 를 부르는 qg 파일은 이 sink 와 `discover-spec.sh`(읽기 전용 `gh pr view`) 둘뿐이고, 둘 다 gh 를 찾고 `-R` 에 넣을 origin 을 `scripts/gh-repo.sh` 한 곳에서 받는다. regression: `tests/test_publish_comment_sink.sh` · `tests/test_publish_gh_two_files.sh` · `tests/test_gh_repo.sh` · `tests/test_secret_scan.py` · `tests/test_secret_scan_fp.py`.
 - **P17 (상시 동의)** (v10 ③) — 열린 PR 이 있으면 `/quality-gates:quality-pipeline` 실행마다 새 코멘트 하나(이해글 + 판정 줄)를 남긴다. 게시마다 묻지 않는다 — `/quality-gates:quality-pipeline` 실행이 그 동의이고 게시만 끄는 길은 kill switch `DEVBREW_QUALITY_GATES_DISABLE_PUBLISH=1` 하나다. 이해글은 오케스트레이터가 쓴다. secret-scan 은 corpus 밖의 낯선 비밀값을 알려진 패턴으로만 잡는다(오케스트레이터가 읽은 e2e 로그 · 환경 파일 등 — 남는 위험). 매 실행 새 코멘트라 구독자 알림이 실행마다 간다.
 - **Law 1/2/3 + P8/P18 (산출물 비평 루프, v2.11.0)** — `/quality-gates:artifact-critique` 가 비-코드 산출물에 대해 모델을 설정한 등급(기본 센)으로 고르고 센보다 낮게 고르지 않는 `artifact-critic`+`artifact-adversarial`(+조건부 codex)의 read-only 비평 → 오케스트레이터 수정 → 라운드별 커밋 루프를 돈다. Law 1=E3 범위 고르기 · 규모 공시; Law 2=read-only 리뷰어(`tools:` allowlist)+매 라운드 독립 critic 게이트; Law 3=라운드별 커밋 감사추적; P18=max-rounds+stagnation predicate; P8=NL 라우팅 모델-소유, 결정론은 `/quality-gates:artifact-critique <path>`+§10 스키마. 별도 skill `artifact-critique`로 위임(코드 파이프라인 무변경).
@@ -84,6 +83,7 @@ quality-gates/
 │   ├── discover-spec.sh                      # 의도 출처 (`--intent-out`; 범위 안 `Spec:` 트레일러의 설계문서 전부 → 커밋 메시지 + 열린 PR 본문)
 │   ├── gh-repo.sh                            # gh 찾기 · `-R` 에 넣을 origin(<host>/<owner>/<repo>) — gh 없음 rc 4 · origin 못 읽음 rc 3
 │   ├── compute-test-scope-candidates.sh      # 차등 — 후보의 바닥(이름 일치 · 바뀐 테스트 · # guards:) + 분모
+│   ├── compute-test-scope-candidates.py      # 위 .sh 가 부르는 계산 부분(이름을 git 에서 NUL 로 끊어 글자 그대로)
 │   ├── resolve-baseline.sh                   # 공유 baseline resolution (base/base_ref/merge_base/degraded/degraded_reason/same_as_head/ahead)
 │   ├── scope_tuple.py                        # 스코프 튜플 파서 · status → 사유 · scope: 블록
 │   ├── topic-head.sh                         # ① 토픽 해소 — 선언 → 봉인 → 경계 · 끝점 → 합친 트리 튜플
@@ -91,7 +91,7 @@ quality-gates/
 │   ├── qg-worktree.sh                        # `create-baseline`/`create-head`/`remove` — 기준선·봉인 HEAD 두 축의 워크트리 생성(`create-head`는 봉인을 다시 떠 대조) · `memo-init`/`memo-drop` — 한 번의 `/quality-gates:quality-pipeline` 동안만 사는 리포 밖 실행 안 메모
 │   ├── run-test-selection.sh                 # 차등 — 러너 어댑터 9종 detect/assign/run/unrun/pending · 꼬리 줄 달린 행 파일 (어댑터 표의 유일 소유자, 오케스트레이터가 직접 호출)
 │   ├── diff-test-results.py                  # 차등 — 배정 파일 + 두 축 행 파일 → 귀속 8종 + 판정 입력 한 파일 (verdict.py 가 그대로 읽음)
-│   ├── detect_codex.sh                       # symlink → ../../../shared/codex/detect_codex.sh — Codex CLI 10-case probe (killswitch-conf/version/auth/sandbox/kill-switch/timeout)
+│   ├── detect_codex.sh                       # symlink → ../../../shared/codex/detect_codex.sh — Codex CLI probe (killswitch-conf/kill-switch/sandbox/install/auth)
 │   ├── build_codex_prompt.py                 # ① 다른 모델 계열(codex-reviewer)용 prompt builder — 기준 블록 + 의도 출처
 │   ├── codex_findings_to_yaml.py             # symlink → ../../../shared/codex/codex_findings_to_yaml.py — Codex JSONL stream → 표준 finding YAML (auth/schema/stderr 처리, --emit-keys default|design)
 │   ├── codex_jsonl.py                        # copy-of shared/codex/codex_jsonl.py — extract_last_agent_message 정본 사본 (설치본에서 sibling import가 살아있게)
@@ -137,7 +137,7 @@ qg 의 리뷰 agent(`security-reviewer` · `code-recritic` · `artifact-critic` 
 `code-recritic` 은 파이프라인 안에서 **단일 model-based 판정 각도**다: 탐지 리뷰어가 findings 를 내고
 그 뒤의 synthesizer 는 결정론적 스크립트이므로, 사용자가 보는 모든 finding 은 재비판자의 판정을
 거친다. 판정 관문 A–E 는 `references/recritic-code-profile.md` 가 싣는다. Runs once per pipeline
-run. 파이프라인은 리뷰어를 부르기 전에 실행마다 알림 줄 하나로 어느 모델이 도는지 알린다 —
+run — 끝 값이 맞지 않으면 한 번 다시 부른다. 파이프라인은 리뷰어를 부르기 전에 실행마다 알림 줄 하나로 어느 모델이 도는지 알린다 —
 `리뷰어 모델: <모델> · 추론 강도 <강도>(등급 센(strong) · <값의 출처>)`, 설정을 읽지 못하면 `리뷰어 모델: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — <사유>)` 이고 그때는 모델 · 추론 강도 칸을 빼고 띄운다 — 호출 인자가 없으면 agent 정의의 `model:`(외부 리뷰어는 그 플러그인이 적은 값), 그것도 없으면 Claude Code 의 하위 agent 기본 모델 설정이나 세션 모델이 정한다.
 
 등급의 모델 · 추론 강도와 codex 프로필은 설정 파일 두 자리에 적는다(둘 다 없어도 된다 — 없으면 기본값):
@@ -151,9 +151,9 @@ run. 파이프라인은 리뷰어를 부르기 전에 실행마다 알림 줄 �
 | `model_strong` · `effort_strong` | 센 등급 — qg 리뷰어의 기본 | `opus` · `high` |
 | `model_standard` · `effort_standard` | 표준 등급 | `sonnet` · `high` |
 | `model_light` · `effort_light` | 가벼운 등급 | `haiku` · `high` |
-| `codex_profile` | codex 리뷰를 돌릴 codex 프로필 이름 — 적었을 때만 codex 에 `-p <이름>` 을 넘긴다. 이름은 영문 글자 · 숫자 · `-` · `_` 로 64자까지 | 없음(`-p` 없이 codex 자기 설정으로 돈다) |
+| `codex_profile` | codex 리뷰를 돌릴 codex 프로필 이름 — 적었을 때만 codex 에 `-p <이름>` 을 넘긴다. 이름은 영문 글자 · 숫자 · `-` · `_` 로 64자까지이고 첫 글자는 영문 글자 · 숫자 | 없음(`-p` 없이 codex 자기 설정으로 돈다) |
 
-머리말 꼴과 값 검사(모델은 계열 이름 `fable` · `opus` · `sonnet` · `haiku`, 추론 강도는 `low` · `medium` · `high` · `xhigh` · `max`)는 spec-distill README 의 「레포 설정 파일(`.devbrew.md`)」 절과 같다. 값이 틀리면 qg 는 칸을 빼고 띄우며(모델은 위 대체 줄대로 정해진다) 위 알림 줄에 사유를 싣는다. `codex_profile` 이 틀렸거나 읽지 못하면 codex 리뷰는 `-p` 없이 돌고 그 사유를 보인다.
+머리말 꼴과 값 검사(모델은 계열 이름 `fable` · `opus` · `sonnet` · `haiku`, 추론 강도는 `low` · `medium` · `high` · `xhigh` · `max`)는 spec-distill README 의 「레포 설정 파일(`.devbrew.md`)」 절과 같다. 값이 틀리면 qg 는 칸을 빼고 띄우며(모델은 위 대체 줄대로 정해진다) 위 알림 줄에 사유를 싣는다. `codex_profile` 이 틀렸거나 읽지 못하면 codex 리뷰는 `-p` 없이 돌고 그 사유를 보인다. 이름을 읽으면 러너는 codex 설정 폴더(`CODEX_HOME`, 없으면 홈의 `.codex`)도 본다 — 같은 이름이 아직 `config.toml` 의 옛 `[profiles.<이름>]` 칸에 있으면 `-p` 없이 돌고, `<이름>.config.toml` 이 없으면 그렇다고 알린다.
 
 사용자 설정 파일은 agent 도 고칠 수 있다 — 실제 리뷰어 모델은 위 알림 줄과 대시보드로 본다.
 
@@ -337,6 +337,8 @@ anti-corollary(subagent spray) instantiation은 **transparency 두 줄**로 억�
 
 git 이 바이너리로 보는 파일(이미지 · 폰트 같은 진짜 바이너리, `.gitattributes` 의 `-diff` · `binary`, 앞 8KB 에 NUL 바이트가 든 파일)은 리뷰 diff 에 「Binary files … differ」 한 줄로만 든다 — 그 파일의 바이트는 리뷰어에게 넣지 않는다. 그 파일은 지운 경우에도(지운 줄이 같은 한 줄 뒤에 가려진다) 리뷰한 것으로 세지 않고 경로마다 `바뀐 경로 <이름> 는 바이너리로 보여(.gitattributes 의 -diff · binary 이거나 NUL 바이트) 리뷰 diff 에 내용이 없어 리뷰하지 않았다` 를 내며, 리뷰 diff 가 `degraded: yes` 가 되어 그 실행은 인증되지 않는다(`not-certified (error-axis)`) — 이미지가 든 변경도 그렇다. 모드만 바뀐 바이너리는 diff 에 전부 보이므로 알리지 않는다.
 
+생성 파일은 리뷰 diff 에서 빠진다 — 이름 규칙(`scripts/gen_files.py` 의 닫힌 목록)에 맞고 기준에도 있던 파일과, 기준 브랜치의 `.gitattributes` 에 `linguist-generated` 로 적힌 파일이다. 뺀 경로와 그 diff 는 `review-i<N>.gen-files` · `review-i<N>.gen.diff` 에 남고 결과 파일의 `## 생성 파일` 절에 적힌다. 속성은 기준 브랜치에서 읽으므로 리뷰하는 변경이 스스로 `.gitattributes` 를 고쳐 파일을 빼지는 못한다 — 변경이 그 표시를 달거나 뗀 파일은 리뷰에 남기고, 새로 생긴 이름 규칙 파일도 표시만 달고 리뷰한다. 기준에 있던 파일이라도 종류나 모드가 바뀌었으면(링크로 바뀜 · 실행 비트) 표시만 달고 리뷰한다. 범위 모드(`range`)의 시작이 기본 브랜치(`origin/HEAD`)에 머지된 커밋이 아니면 — 좁은 재리뷰나 쌓인 PR — 근거를 시작이 아니라 시작과 기본 브랜치의 머지 기준에서 읽고, `origin/HEAD` 가 없으면 빼지 않고 표시만 단다. 바뀐 파일이 생성 파일뿐이면 아무것도 빼지 않는다. 이름 규칙에 걸리는 파일을 리뷰에 되돌리려면 기준 브랜치의 `.gitattributes` 에 `<경로> -linguist-generated` 를 적는다. 바뀐 파일 하나가 너무 커서(기준은 `scripts/review_batches.py`) 리뷰 diff 에 본문을 싣지 못하면 그 경로는 머리 줄과 알림 한 줄만 들고 리뷰하지 않은 것으로 세어, 리뷰 diff 가 `degraded: yes` 가 되고 그 실행은 인증되지 않는다(`not-certified (error-axis)`).
+
 추적 안 되는 중첩 레포(바깥 레포 안에 든 다른 git 레포)와 기준의 `.gitmodules` 에 선언되지 않은 새 · 바뀐 gitlink(스테이지 · 커밋한 중첩 레포, 토픽 봉인이 만든 gitlink 포함 — 모든 범위)는 리뷰하지 않는다. 그 안의 파일을 안전하게 읽을 길이 없어서다 — 그 레포의 무시 규칙대로 파일을 고르려면 그 안에서 git 을 돌리거나 그 레포 설정을 믿어야 하는데, 그 설정이 명령을 돌리거나 링크가 레포 밖 파일을 리뷰에 싣는다. 그래서 그 안에서 git 프로세스나 그 레포 설정이 고른 명령을 돌리지 않고 그 안의 파일을 리뷰에 싣지 않는다(git 은 gitlink 의 커밋 줄을 보이려고 그 HEAD 만 읽는다). 대신 그 경로마다 중첩 레포면 `추적 안 되는 중첩 레포 <이름> 는 리뷰하지 않았다 — 그 레포 설정을 믿지 않고는 안을 안전하게 읽을 수 없다. .gitignore 에 넣거나 레포 밖으로 옮긴 뒤 다시 돌려라` 를, gitlink 면 `기준의 .gitmodules 에 선언되지 않은 gitlink <이름> 는 리뷰하지 않았다 — diff 에는 커밋 줄만 있다. 그 안의 변경은 따로 리뷰하고, 하위 모듈로 들일 것이 아니면 git rm --cached 로 빼라` 를 내고(찍는 이름은 이스케이프하고 백틱은 `\x60` 으로 바꾼다), 리뷰 diff 가 `degraded: yes` 가 되어 그 실행은 인증되지 않는다(`not-certified (error-axis)`). 리뷰하는 변경이 더한 `.gitmodules` 의 `ignore = all` 이나 사용자 설정 `diff.ignoreSubmodules` 는 gitlink 를 숨기지 못한다(`--ignore-submodules=none`). 선언된 하위 모듈의 커밋 변경은 그대로 둔다. 하위 모듈은 늘 「Subproject commit」 줄로만 diff 한다(`--submodule=short` — 사용자 설정 `diff.submodule` 이 그 폴더 안에서 git 을 띄우지 못하게). 작업 트리 범위(session · `--paths`)의 diff 는 하위 모듈 폴더 안에서 git 을 돌리지 않는다(`--ignore-submodules=dirty` — gitlink 커밋 변경은 보이고, 하위 모듈 안의 커밋 안 된 변경은 보이지 않는다). 폴더를 가리키는 추적 안 된 링크는 링크 자체(가리키는 곳)로 리뷰한다.
 
 **범위 모드 — `range <시작>[..<끝>]`.** 시작 커밋부터 끝 커밋까지의 변경을 한 판정으로 본다. 끝을 생략하면 `origin/HEAD` 가 가리키는 기본 브랜치 끝이다 — `origin/HEAD` 가 없으면 다른 이름으로 대신하지 않고 멈추며, 고치는 길(`git remote set-head origin --auto` 또는 끝을 적기)을 알린다.
@@ -395,13 +397,13 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 
 ## 사전 요건
 
-의존마다의 최소 판 · 잰 날짜 · 없을 때 동작은 [`dependencies.md`](dependencies.md) 에 있다. 최소 판은 이 판을 개발 · 검증할 때 깔려 있던 판이고, 진입마다 쓰는 의존의 판을 그 표와 대조해(`scripts/check_deps.py entry`) 없거나 낮으면 멈춘다.
+의존마다 없을 때의 동작은 [`dependencies.md`](dependencies.md) 에 있다. 진입마다 쓰는 의존이 깔려 있는지 보고(`scripts/check_deps.py entry`) 없으면 멈추고 설치하라고 알린다.
 
-- **skill 의 셸 실행** — 「사람에게 쓰는 글」 공통 지침은 진입 skill 의 사전 검사 줄이 싣는다. skill 의 셸 실행을 꺼 둔 환경(`disableSkillShellExecution`)에서는 지침이 실리지 않고, 진입 skill 은 사전 검사를 하지 못해 멈춘다.
+- **skill 의 셸 실행** — skill 의 셸 실행을 꺼 둔 환경(`disableSkillShellExecution`)에서는 진입 skill 이 사전 검사를 하지 못해 멈춘다.
 - **gh CLI** (외부, 필수) — `/quality-gates:quality-pipeline` 이 의도 출처의 PR 본문을 읽고 판정 코멘트를 게시할 때 쓴다. 호출마다 `-R <호스트>/<owner>/<repo>` 로 `origin` 을 명시한다. 없으면 그 진입에서 멈추고 설치 방법을 보인다(`/quality-gates:artifact-critique` 는 gh 를 쓰지 않는다). 지원하는 레포는 `origin` 이 GitHub(gh 가 다루는 호스트)인 레포다 — `origin` 을 읽지 못하거나 gh 가 그 레포를 다루지 못하면 이유를 보이고 멈춘다.
 - **ssh** (외부, SSH 꼴 `origin` 일 때만) — `origin` 의 호스트가 `~/.ssh/config` 별칭일 수 있어 `ssh -G` 로 실제 호스트를 푼다. ssh 가 없으면 `origin` 을 https 꼴로 바꾸거나 ssh 를 설치하라고 보이고 멈춘다.
 - **Python 3** — 스킬이 부르는 `scripts/*.py` 는 사용자의 `python3` 로 돈다. 이 플러그인에는 훅이 없어
-  devbrew 의 출하 Python 바닥(루트 README 「Python」)을 집행하는 해석기를 거치지 않는다.
+  훅의 Python 해석기(루트 README 「Python」)를 거치지 않는다.
 - **e2e** — `curl`(API 시나리오를 걸을 때 오케스트레이터가 쓴다) · `pgrep` / `ps`(남은 앱 정리)가 필요하다. 웹 화면을 걸으려면 브라우저 자동화 MCP 가 있으면 좋고, 없으면 그 시나리오는 걸을 도구가 없다고 판정 줄에 남는다.
 - **spec-distill 과 함께 쓰는 경우** — 두 플러그인을 함께 올린다 — 새 qg 와 옛 지휘자면 지휘자 qg 리뷰가 셀 수 없음으로 끝난다.
 

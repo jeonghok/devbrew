@@ -12,12 +12,12 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 ### E1 — 큰 그림과 현황 화면(칸반) · 산출물
 - 의도: 흩어진 병렬 작업의 현황을 한 자리에서 따라가게 한다 — 큰 그림(화면 자리 · 지을 바탕 · 이을 단위)을 사용자와 먼저 잡고 가장 얇은 현황 화면을 끝까지 돌린다
 - 범위:
-  - 한다: 화면 자리 · 지을 바탕 · 칸반의 카드와 칸을 설계에서 사용자와 정하기, 에픽 단계를 보이는 현황 화면과 산출물(로드맵 · 설계 · 계획) 보기
-  - 안 한다: herdr 대체 경로 걷어 내기, 리뷰 배경, 도표 요구 넣기, 모델 · 추론 강도 표시
+  - 한다: 화면 자리 · 지을 바탕 · 칸반의 카드와 칸을 설계에서 사용자와 정하기, 에픽 단계를 보이는 현황 화면과 산출물(로드맵 · 설계 · 계획) 보기, 구조 그림 · 아키텍처가 올 자리 만들기, 문서의 목표 · 하지 않는 것 · 기준을 읽어 보이기, 세션마다 실제로 돈 모델 · 추론 강도 보이기
+  - 안 한다: herdr 대체 경로 걷어 내기, 리뷰 배경, 도표 요구 넣기와 문서 약속 바꾸기(E3), 설정한 모델 · 추론 강도와 견주기(E5)
 - 의존: 없음
-- 브랜치: feature/status-board-skeleton
+- 브랜치: feature/status-board-skeleton, feature/lookout-screen-shell, feature/lookout-roadmap-views
 - 묶음: E1.md
-- 경로 예약: plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/control_plane.py
+- 경로 예약: plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/scripts/gh_repo.py, plugins/spec-distill/scripts/workflow_superpowers.py, plugins/spec-distill/dependencies.md, plugins/spec-distill/README.md
 
 ### E2 — herdr 필수화와 설치 안내
 - 의도: devbrew 전체가 herdr 를 전제로 한 길 하나로 돌게 한다 — herdr 없이 도는 대체 경로를 걷어 내고 herdr 없는 소비자는 진입에서 멈춰 안내한다
@@ -30,9 +30,9 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 - 경로 예약: plugins/spec-distill/dependencies.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/scripts/conductor_note.py, plugins/spec-distill/scripts/qg_review_state.py, plugins/spec-distill/README.md, shared/deps/check_deps.py
 
 ### E3 — 도표와 같은 이해
-- 의도: 설계문서와 로드맵을 사용자가 보는 것과 에이전트가 이해하는 것이 같게 한다 — 도표를 필수로 요구한다
+- 의도: 설계문서와 로드맵을 사용자가 보는 것과 에이전트가 이해하는 것이 같게 한다 — 도표를 필수로 요구하고, 에이전트가 읽는 지침을 사용자가 화면에서 본다
 - 범위:
-  - 한다: 설계문서 리뷰 프로필과 로드맵 템플릿에 도표 요구 넣기(diagram-design 기본 · 그 HTML 은 원본), 같은 이해를 만드는 길과 로드맵에 더 보일 것을 사용자와 정하기, 화면에 싣는 그림의 꼴 정하기
+  - 한다: 설계문서 리뷰 프로필과 로드맵 템플릿에 도표 요구 넣기(diagram-design 기본 · 그 HTML 은 원본), 같은 이해를 만드는 길과 로드맵에 더 보일 것을 사용자와 정하기, 화면에 싣는 그림의 꼴 정하기, 에이전트가 읽는 지침을 현황 화면에서 보기(Claude Code 가 싣는 CLAUDE.md · 규칙 · 메모리 · skill · 서브에이전트 정의, 팀 파일 HANDBOOK · RULES · REVIEW · 역할 문서 · INTENT · 시작 묶음, devbrew 가 소비자에게 공통으로 싣는 지침), 세션이 실제로 읽은 지침을 Claude Code 의 설정 훅 기록으로 보이기(CLAUDE.md · 규칙은 InstructionsLoaded, skill 과 서브에이전트에 넘긴 지시는 이름만)
   - 안 한다: 글을 도표로 대체하기, 리뷰 배경의 도표(E4)
 - 의존: E2
 - 브랜치: feature/diagram-required-docs
@@ -52,7 +52,7 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 ### E5 — 모델 · 추론 강도 표시
 - 의도: 자리마다 설정한 모델 · 추론 강도와 실제로 돈 값을 함께 보이고 다르면 표시한다
 - 범위:
-  - 한다: 실제로 돈 값을 읽는 자리를 사용자와 정하기, 넘긴 값 기록하기, 설정값과 실제 값을 현황 화면에 함께 보이기
+  - 한다: 넘긴 값 기록하기, 설정값과 실제 값을 현황 화면에 함께 보이기
   - 안 한다: 모델 설정 자체를 바꾸기(옆 일 — main 에 머지됨), 하니스가 바꾼 값을 막기
 - 의존: E4
 - 브랜치: feature/model-effort-display
@@ -76,6 +76,28 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 ### 2026-12-07 · 처음 로드맵
 - 원문:
   - 「승인 (권장)」
+
+### 2026-12-10 · E1 범위에 그림 자리 · 함께 보는 목록 · 세션의 실제 모델과 추론 강도 표시를 더하고 E5 에서 읽는 자리 정하기를 뺌
+- 바뀜: 바뀐 에픽 E1 · E3 · E5 「이대로 고친다 (추천)」
+- 원문:
+  - 「이대로 고친다 (추천)」
+
+### 2026-12-12 · E1 을 계획 셋 = PR 셋으로 나눠 브랜치 둘을 더하고, 계획이 고치는 파일을 경로 예약에 더하고, 방향 목록의 빈 칸 여섯을 E3 에 넘김
+- 바뀜: 바뀐 에픽 E1 · E3 「PR 셋으로」 · 「E3 가 받는다고 적는다」
+- 원문:
+  - 「PR 셋으로」
+  - 「E3 가 받는다고 적는다」
+
+### 2026-12-12 · E3 의 범위에 지침 보기를 더함 — 에이전트가 읽는 지침(Claude Code 가 싣는 것 · 팀 파일 · devbrew 공통 지침)을 현황 화면에서 보고, 세션이 실제로 읽은 지침을 InstructionsLoaded 훅 기록으로 보임
+- 바뀜: 바뀐 에픽 E3 「E3 에 넣는다」 · 「적는다」
+- 원문:
+  - 「E3 에 넣는다」
+  - 「적는다」
+
+### 2026-12-12 · E3 의 지침 기록을 skill 과 서브에이전트에 넘긴 지시까지 넓힘 — 본문 없이 이름만 남긴다
+- 바뀜: 바뀐 에픽 E3 「넓힌다 — 이름만」
+- 원문:
+  - 「넓힌다 — 이름만」
 
 ## 위험 번호표
 

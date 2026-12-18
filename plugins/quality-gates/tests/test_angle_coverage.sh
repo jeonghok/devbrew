@@ -22,7 +22,7 @@ A="$PLUGIN_ROOT/scripts/angles.py"
 SYNTH="$PLUGIN_ROOT/scripts/synthesize_findings.py"
 export PYTHONDONTWRITEBYTECODE=1
 
-TMP="$(mktemp -d -t angles-XXXXXX)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/angles.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 
 # 열거를 **모듈에게 물어** 가져온다. 여기에 리터럴을 복사하면 두 자리가 어긋날 때
@@ -69,7 +69,7 @@ case_synth_angles_off_equals_on_minus_block() {
   # `--angles` 를 안 주면 `angles:` 블록이 없고, 나머지 stdout 은 블록을 뺀 on 과
   # 같아야 한다(계획 R-E). rc 를 먼저 재는 이유 — 죽은 경로의 빈 출력은 어떤
   # 접두 검사도 트리비얼하게 통과시킨다.
-  local T; T=$(mktemp -d); mk_inputs "$T"
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); mk_inputs "$T"
   local f="$T/angles.txt"
   write_angles "$f" "security: filled" "adjudication: filled" "different-premise: filled"
   local off on off_rc=0 on_rc=0
@@ -113,7 +113,7 @@ case_synth_blocking_absent_is_not_certified() {
   local T a b f out
   while IFS= read -r a; do
     [ -n "$a" ] || continue
-    T=$(mktemp -d); mk_inputs "$T"; f="$T/angles.txt"; : > "$f"
+    T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); mk_inputs "$T"; f="$T/angles.txt"; : > "$f"
     while IFS= read -r b; do
       [ -n "$b" ] || continue
       if [ "$b" = "$a" ]; then printf '%s: absent\n' "$b" >> "$f"
@@ -131,7 +131,7 @@ case_synth_blocking_absent_is_not_certified() {
 case_synth_different_premise_absent_stays_clean() {
   # AC12 — 모델 다양성 손실은 공시하고 막지 않는다. 위 케이스와 이 케이스가
   # **짝**이다: 하나만 두면 「전부 막는다」와 「전부 안 막는다」를 구별 못 한다.
-  local T; T=$(mktemp -d); mk_inputs "$T"
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); mk_inputs "$T"
   local f="$T/angles.txt"
   write_angles "$f" "security: filled" "adjudication: filled" "different-premise: absent"
   local out; out=$(rf_synth "$T" --emit-verdict --angles "$f")
@@ -145,7 +145,7 @@ case_synth_self_adjudication_is_atomic_failure() {
   # AC10a 를 합성기 층에서. **그리고 fail4 의 원자성** — 실패 경로에서 stdout 이
   # 비어 있어야 한다. 비어 있지 않으면 rc 를 안 보는 줄-지향 소비자가 완전해
   # 보이는 보고서를 성공으로 읽는다(PR2 Ruling T5-b 가 산 자리).
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- {agent: security-reviewer, file: a.py, line: 1, severity: IMPORTANT, confidence: 8, summary: s, proposed_fix: f}\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []'
@@ -169,7 +169,7 @@ case_synth_folding_into_a_silent_reviewer_is_ok() {
   # 위 케이스의 양의 짝(합성기 층). 같은 모양인데 접힌 수행자가 이 실행에서 finding 을
   # «안 냈으면» 정상이다. 이것이 없으면 「folded_into 를 전부 막는다」나 「저자를 각도
   # 파일에서 뽑는다」(계획 R-H 가 기각한 대안)가 위 케이스와 구별되지 않는다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- {agent: security-reviewer, file: a.py, line: 1, severity: IMPORTANT, confidence: 8, summary: s, proposed_fix: f}\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts:
@@ -189,7 +189,7 @@ case_synth_folding_into_a_silent_reviewer_is_ok() {
 case_synth_optional_finding_still_counts_as_authored() {
   # 계획 R-H — 선택 사항(SUGGESTION) finding 도 「낸 것」이다. 막는 지적만 세면 SUGGESTION
   # 만 낸 리뷰어가 자기 판정을 할 수 있다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- {agent: scout, file: a.py, line: 1, severity: SUGGESTION, confidence: 3, summary: s, proposed_fix: f}\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts:
@@ -228,7 +228,7 @@ case_synth_rejected_finding_still_counts_as_authored() {
   # 판정이 X 에게 접혔는데 X 의 유일한 finding 이 기각됐다면 X 가 자기 finding 을
   # 판정한 것이다(Law 2). 판정 적용이 기각분을 버린 «뒤» 에 저자를 뽑으면 rc 0 +
   # verdict: clean 으로 샌다.
-  local T; T=$(mktemp -d); mk_rejected "$T" scout
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); mk_rejected "$T" scout
   # 전제 확인 — 이 픽스처의 finding 은 실제로 기각된다(표에 안 실린다).
   local off; off=$(rf_synth "$T" --emit-verdict)
   assert_not_grep "$off" 'rejected-one' "전제: 픽스처의 finding 은 기각돼 표에 없다"
@@ -254,7 +254,7 @@ case_synth_reviewer_sources_do_not_displace_agent() {
   # 잡는다 — 그 모양은 `case_synth_author_identity_is_grammar_checked` 가 잰다.
   local T srcs off out rc
   for srcs in '[someone-else]' 'someone-else'; do
-    T=$(mktemp -d); mk_rejected "$T" scout
+    T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); mk_rejected "$T" scout
     printf -- '- {agent: scout, sources: %s, file: a.py, line: 1, severity: IMPORTANT, confidence: 8, summary: rejected-one, proposed_fix: f}\n' "$srcs" > "$T/findings.yaml"
     off=$(rf_synth "$T" --emit-verdict)
     assert_not_grep "$off" 'rejected-one' "전제: sources=$srcs 인 finding 도 기각돼 표에 없다"
@@ -274,7 +274,7 @@ case_synth_promoted_finding_counts_as_authored() {
   # 승격된 finding(재비판자의 `added:`, 저자 `code-recritic`)도 「낸 것」이다.
   # 판정 적용 전 입력(`raw`)에는 없고 dedup 뒤 목록에만 있다 — 저자를 `raw` 에서만
   # 뽑는 변이가 이 케이스 없이 스위트를 GREEN 으로 남겼다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []
@@ -309,7 +309,7 @@ added:
 case_synth_rejected_finding_of_another_reviewer_is_ok() {
   # 위 케이스의 양의 짝 — 기각된 finding 의 저자가 접힌 수행자가 아니면 정상이다.
   # 이것이 없으면 「기각이 있으면 전부 막는다」와 구별되지 않는다.
-  local T; T=$(mktemp -d); mk_rejected "$T" security-reviewer
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); mk_rejected "$T" security-reviewer
   local f="$T/angles.txt"
   write_angles "$f" "security: filled" "adjudication: folded_into:scout" \
                     "different-premise: filled"
@@ -324,7 +324,7 @@ case_synth_angles_flag_hygiene() {
   # PR2 의 I1 이 세 플래그에 건 대칭을 네 번째 플래그에도 건다. 안 걸면 값을
   # 구하고도 `--emit-verdict` 를 빼먹은 호출자가 rc=0 + 완전해 보이는 보고서를
   # 받고, 각도 축이 그 실행에서 빠졌다는 사실이 어느 채널에도 안 남는다.
-  local T; T=$(mktemp -d); mk_inputs "$T"
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); mk_inputs "$T"
   local f="$T/angles.txt"
   write_angles "$f" "security: filled" "adjudication: filled" "different-premise: filled"
   local rc=0
@@ -341,7 +341,7 @@ case_synth_primary_source_death_is_angle_absent() {
   # 통째로 죽으면 그것은 「항목을 잃었다」가 아니라 「아무도 안 봤다」다 — PR2 는
   # 이 실행을 `findings-lost` 로 보고했다. `--angles` 없이도 서야 한다: 이 사유의
   # 산출자는 각도 파일이 아니라 원장이다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []'
@@ -357,7 +357,7 @@ case_synth_missing_adjudicator_doc_is_angle_absent() {
   # 부채 A (PR3 최종 리뷰) — 판정자 문서 경로를 줬는데 파일이 없다. 전에는
   # 없는 판정자 문서가 「판정자를 안 썼다」와 같아졌고, finding 이 0 이면 그대로
   # `clean` 이었다. 이제 주 입력 실패다(§6.4.3 — angle-absent).
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   local out rc=0
   out=$(python3 "$SYNTH" --findings "$T/findings.yaml" \
@@ -372,7 +372,7 @@ case_synth_missing_adjudicator_doc_is_angle_absent() {
 case_synth_unusable_adjudicator_doc_is_angle_absent() {
   # 부채 A 의 형제들 — 빈 응답 · YAML 파손 · 스칼라 블록 · 비-UTF-8. 넷 다 「판정자가
   # 아무것도 남기지 않았다」이고, 넷 다 traceback(exit 1)이 아니라 rc 0 + 미판정이다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
   : > "$T/empty.txt"
@@ -395,7 +395,7 @@ case_synth_dead_adjudicator_with_findings_is_not_findings_lost() {
   # 보류를 쌓지 않는다. 전에는 그 보류가 `findings-lost` 를 켜서 열거 순서상 먼저
   # 나갔다. finding 이 살아 있으므로 판정은 defect 이고, 사유 목록에는 angle-absent
   # 만 있어야 한다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   cat > "$T/findings.yaml" <<'YAML'
 - agent: scout
   file: a.py
@@ -417,7 +417,7 @@ case_synth_adjudicator_given_but_absent_differs_from_not_given() {
   # 대조 — 판정자 경로를 «안 준» 실행은 사망이 아니다(오늘 동작 그대로). finding 0
   # 이면 clean 이다. 이 짝이 없으면 「경로 유무와 무관하게 전부 미판정」으로 구현해도
   # 위 케이스들이 통과한다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/f.yaml"
   local out
   out=$(python3 "$SYNTH" --findings "$T/f.yaml" --emit-verdict)
@@ -429,7 +429,7 @@ case_synth_effective_angles_show_the_dead_source() {
   # 계획 R-L — 선언은 filled 인데 판정자가 죽었다. 꼬리는 자기모순이면 안 된다:
   # 실효 상태 `absent(source-failed)` 가 angles: 블록에 서고, 그 아래 사유가
   # angle-absent 다. finding 파일이 죽으면 보안 각도가 같은 표시를 받는다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []'
@@ -454,7 +454,7 @@ case_synth_dead_adjudicator_does_not_launder_self_adjudication() {
   # `absent(source-failed)` 로 덮여도, 선언이 자기 판정(`folded_into:<그 실행의 저자>`)
   # 이면 거부해야 한다. 실효 상태에 걸면 판정자 사망이 Law 2 위반 선언을 «세탁»한다
   # (계획 모의 실행 변이 6b 가 rc 4 → rc 0 · `verdict: defect` 로 측정한 구멍).
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- agent: security-reviewer\n  file: a.py\n  line: 1\n  severity: IMPORTANT\n  confidence: 8\n  summary: "x"\n' > "$T/findings.yaml"
   local f="$T/angles.txt" out rc=0 err
   write_angles "$f" "security: filled" "adjudication: folded_into:security-reviewer" "different-premise: filled"
@@ -495,7 +495,7 @@ case_synth_author_identity_is_grammar_checked() {
   # `folded_into:security-reviewer` 로 접으면 두 문자열이 달라 AC10a 가 조용히
   # 통과했다(대문자 한 글자로 자기 판정). 이제 저자 이름이 문법 밖이면 판정 자체를
   # 거부한다(R-M — 정규화하지 않는다: 접는 것은 추측이다).
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []'
@@ -561,7 +561,7 @@ case_synth_author_identity_is_grammar_checked() {
 case_synth_finding_without_agent_is_rejected_under_angles() {
   # R-M — `agent:` 를 뺀 finding 은 저자가 없다. 건너뛰면 리뷰어가 `agent:` 를 빼는
   # 것만으로 자기 판정이 된다(PR3 가 닫은 sources 우회와 같은 모양).
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []'
@@ -604,7 +604,7 @@ case_synth_finding_without_agent_is_rejected_under_angles() {
 case_synth_well_formed_authors_pass_identity() {
   # 양성 짝 — 문법 안의 저자만 있으면 신원 검사는 조용하다. 이 짝이 없으면
   # 「--angles 면 무조건 exit 4」로 구현해도 위 두 케이스가 통과한다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- agent: security-reviewer\n  file: a.py\n  line: 1\n  severity: IMPORTANT\n  confidence: 8\n  summary: "x"\n  sources: [security-reviewer, codex]\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []'

@@ -20,7 +20,7 @@ HC=6666666666666666666666666666666666666666
 T=""
 
 setup_clean_run() {   # 탐지 0 · 재비판 0 · 각도 전부 filled — 스코프만 판정을 움직인다
-  T=$(mktemp -d)
+  T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []
@@ -122,7 +122,7 @@ case_non_blocking_statuses_disclose_only() {
 }
 
 case_defect_beats_scope_reason() {
-  T=$(mktemp -d)
+  T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- {agent: r, file: a.py, line: 1, severity: IMPORTANT, summary: s, proposed_fix: f}\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []

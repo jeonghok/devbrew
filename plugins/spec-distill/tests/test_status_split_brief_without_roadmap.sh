@@ -15,7 +15,7 @@ SD="$ROOT/plugins/spec-distill/scripts"
 RS="${RS_SCRIPT:-$SD/roadmap_status.py}"
 CP="$SD/control_plane.py"
 FX="$ROOT/plugins/spec-distill/tests/fixtures"   # 결과물이 가리키는 brief · audit 본문
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/claude-config" && export CLAUDE_CONFIG_DIR="$T/claude-config"   # 개발자 홈의 사용자 설정(devbrew.md)을 읽지 않는다

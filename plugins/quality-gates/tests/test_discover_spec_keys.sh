@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 DS="$(cd -- "$SCRIPT_DIR/.." && pwd)/scripts/discover-spec.sh"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
 
-R=$(mktemp -d) && [ -d "$R" ] || { echo "mktemp 실패" >&2; exit 1; }
+R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$R" ] || { echo "mktemp 실패" >&2; exit 1; }
 trap 'cd / && rm -rf "$R"' EXIT
 git init -q -b main "$R/repo" && git -C "$R/repo" config user.email t@t && git -C "$R/repo" config user.name t
 mkdir -p "$R/repo/docs/superpowers/specs" "$R/bin"

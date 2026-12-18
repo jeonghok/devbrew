@@ -86,7 +86,7 @@ emit() {  # emit <intent_source> <intent_note> — specs 는 전역 SPECS(실은
 top="$(git rev-parse --show-toplevel 2>/dev/null)"
 root=""
 [ -n "$top" ] && root="$(python3 -I -X utf8 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$top")"
-WORK="$(mktemp -d)" || { echo "discover-spec.sh: 작업용 임시 폴더에 쓸 수 없다" >&2; exit 3; }
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { echo "discover-spec.sh: 작업용 임시 폴더에 쓸 수 없다" >&2; exit 3; }
 trap 'rm -rf "$WORK"' EXIT
 TAB="$(printf '\t')"
 nrej=0

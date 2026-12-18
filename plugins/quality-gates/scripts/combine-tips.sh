@@ -53,7 +53,7 @@ done
 acc="$1"; shift
 TREE=$(git rev-parse "$acc^{tree}" 2>/dev/null) || die "cannot read tree of $acc"
 
-ERRFILE=$(mktemp 2>/dev/null) || die "mktemp failed"
+ERRFILE=$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX" 2>/dev/null) || die "mktemp failed"
 trap 'rm -f "$ERRFILE"' EXIT
 
 for tip in "$@"; do

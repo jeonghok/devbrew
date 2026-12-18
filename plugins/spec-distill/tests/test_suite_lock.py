@@ -87,24 +87,37 @@ class Lock(unittest.TestCase):
         sl.take(self.d, "me", say=lambda m: None)
         self.assertEqual(sl.state(self.d)["pid"], os.getpid())
 
-    def test_wait_queues_until_released(self):
+    def wait_queues(self, late):
         self.own("%d holder t\n" % os.getppid())
         sl_poll = sl.POLL
         sl.POLL = 0.2
         said = []
+        queued = threading.Event()
+
+        def say(m):
+            said.append(m)
+            if "기다린다(줄)" in m:
+                queued.set()
 
         def release():
-            time.sleep(0.6)
-            shutil.rmtree(str(self.d))
+            if queued.wait(timeout=10):  # 기다림에 들어왔다는 신호를 받은 뒤에만 지운다
+                shutil.rmtree(str(self.d))
         th = threading.Thread(target=release)
         th.start()
         try:
-            sl.take(self.d, "me", wait=10, say=said.append)
+            time.sleep(late)  # 본 스레드가 take 전에 늦게 들어오는 경우(#399)
+            sl.take(self.d, "me", wait=10, say=say)
         finally:
             sl.POLL = sl_poll
             th.join()
         self.assertTrue(any("기다린다(줄)" in m for m in said), said)
         self.assertEqual(sl.state(self.d)["pid"], os.getpid())
+
+    def test_wait_queues_until_released(self):
+        self.wait_queues(late=0)
+
+    def test_wait_queues_even_when_the_waiter_starts_late(self):   # #399 — 기계가 바빠 본 스레드가 늦게 기다림에 들어와도
+        self.wait_queues(late=1.0)
 
     def test_stale_judgement_raced_by_a_new_holder_is_restored(self):
         """주인 없음을 판정한 뒤 다른 쪽이 새로 잡은 잠금을 옮겼으면 되돌린다 — 살아 있는 잠금을 훔치지 않는다."""

@@ -76,13 +76,10 @@ plugins/project-init/
 
 ## Prerequisites
 
-의존마다의 최소 판 · 잰 날짜 · 없을 때 동작은 [`dependencies.md`](dependencies.md) 에 있다. 최소 판은 이 판을 개발 · 검증할 때 깔려 있던 판이고, 진입마다 쓰는 의존의 판을 그 표와 대조해(`scripts/check_deps.py entry`) 없거나 낮으면 멈춘다. 이 플러그인은 gh 를 쓰지 않는다 — 훅의 Python 바닥은 아래 줄과 표의 `python-hook` 행이다.
+의존마다 없을 때의 동작은 [`dependencies.md`](dependencies.md) 에 있다. 진입마다 쓰는 의존이 깔려 있는지 보고(`scripts/check_deps.py entry`) 없으면 멈추고 설치하라고 알린다. 이 플러그인은 gh 를 쓰지 않는다 — 훅의 Python 은 아래 줄이다.
 
-- **skill 의 셸 실행** — 「사람에게 쓰는 글」 공통 지침은 진입 skill 의 사전 검사 줄이 싣는다. skill 의 셸 실행을 꺼 둔 환경(`disableSkillShellExecution`)에서는 지침이 실리지 않고, 진입 skill 은 사전 검사를 하지 못해 멈춘다.
-- **Python 3.12+** — 이 플러그인의 훅이 요구하는 바닥입니다. 숫자는 도출된 값입니다 —
-  「개발 당시 훅이 실제로 쓴 해석기 판(`dependencies.md` 의 `python-hook` 행) — 측정 명령이 잰다」,
-  다음 재검토는 3.12 EOL(2028-10).
-  바닥 미만이면 훅은 **막지 않고** 건너뜁니다. 그 사실을 알리는 세션 시작 안내는 `SessionStart`
+- **skill 의 셸 실행** — skill 의 셸 실행을 꺼 둔 환경(`disableSkillShellExecution`)에서는 진입 skill 이 사전 검사를 하지 못해 멈춘다.
+- **Python 3** — 이 플러그인의 훅은 PATH 의 Python 3 로 돕니다. Python 을 찾지 못하면 훅은 **막지 않고** 건너뜁니다. 그 사실을 알리는 세션 시작 안내는 `SessionStart`
   훅 자리에서만 나가는데, 지금 devbrew 에는 그 자리가 없어 안내 없이 조용히 건너뜁니다.
   `$DEVBREW_PYTHON`으로 인터프리터를 직접 지정할 수 있습니다.
 
@@ -98,7 +95,7 @@ plugins/project-init/
 | 이름 | 끄는 것 | 상태 | 대신할 길 |
 |---|---|---|---|
 | `DEVBREW_PROJECT_INIT_DISABLE` | project-init 전체(훅과 셋업) | 은퇴 | Claude Code 의 플러그인 끄기(`/plugin` · `claude plugin disable` · 설정의 `enabledPlugins`) — 새 세션부터 먹는다 |
-| `DEVBREW_SKIP_HOOKS=project-init:post-tool-use` · `DEVBREW_SKIP_HOOKS=project-init:PostToolUse` | 브랜치 · 커밋 확인 훅 | 은퇴 | 플러그인 끄기, 또는 설정의 `disableAllHooks`(모든 플러그인의 훅이 함께 꺼진다) |
+| `DEVBREW_SKIP_HOOKS=project-init:post-tool-use` · `DEVBREW_SKIP_HOOKS=project-init:PostToolUse` | 브랜치 · 커밋 확인 훅 | 은퇴 | 플러그인 끄기, 또는 설정의 `disableAllHooks`(모든 플러그인의 훅과 설정에 직접 적은 훅이 함께 꺼진다) |
 <!-- switches:end -->
 
 은퇴 이름은 더 듣지 않는다 — 켜 두면 진입 skill 첫머리에 「더 듣지 않는다」 줄이 보인다. 「대신할 길」 칸을 쓴다.
@@ -116,13 +113,13 @@ plugins/project-init/
   - EnterWorktree 뒤에 이 훅이 실제로 불리는지는 실측하지 못했다(Claude Code 훅 문서는 PostToolUse 가 모든 도구 호출 뒤에 불린다고 적는다 — 문서 근거, 실측 아님). 불리지 않으면 EnterWorktree 로 만든 브랜치는 검사 밖일 수 있다(60초 안에 그 작업 트리를 cwd 로 다음 Bash 호출이 오면 그때 잡힌다). 불리면 그 호출의 브랜치는 cwd 의 지금 브랜치이거나 입력 `name` 으로 끝나는 경로(`…/<name>`, name 의 `/` 는 `+` 또는 하위 폴더)의 작업 트리가 쓰는 브랜치다 — payload 의 cwd 가 옮기기 전 레포여도 잡는다(그때는 다른 작업 트리의 브랜치라 이름 바꾸기 명령 없이 알린다). 작업 트리 목록을 못 읽으면 그 사실을 알리고 건너뛴다. `name` 없이 부른 EnterWorktree 는 payload 의 cwd 가 새 작업 트리일 때만 잡힌다.
   - 관찰 범위: 공용 git 디렉토리를 보지만 같은 레포의 다른 세션 · 다른 작업 트리가 만든 브랜치는 이 호출의 입력이 그 이름을 가리키지 않고 cwd 의 지금 브랜치도 아니면 다루지 않는다(알리지도, 이름 바꾸기 명령을 내지도 않는다). 그래서 변수 · 스크립트로 만들어 이름이 명령 글에 드러나지 않고 지금 브랜치로 옮겨 가지도 않은 브랜치는 검사 밖이다. 이 호출이 가리킨 브랜치라도 다른 작업 트리에서 쓰고 있으면 이름 바꾸기 명령 없이 알린다. 세션 cwd 의 레포가 아닌 다른 레포에 `git -C <dir>` 로 만든 브랜치는 보지 않는다. reflog 가 없는 레포(`core.logAllRefUpdates=false` · reftable 저장소)에서는 새 브랜치를 볼 수 없어 이 검사가 알림 없이 돌지 않는다.
   - spec-distill 의 레포 설정 `branch_prefix` 는 이 플러그인의 브랜치 규칙과 맞춘다 — 두 플러그인은 서로의 설정을 읽지 않으므로, 어긋나면 지휘자가 만드는 브랜치마다 이 훅이 알린다.
+  - 은퇴한 끄기 변수: 사람에게 낼 알림이 있을 때만, 끄기 표(`switches.md`)에서 상태가 「은퇴」 인 행의 이름 가운데 켜져 있는 것이 있으면 알림 끝에 `[devbrew-switch] 더 듣지 않는다 — 플러그인 끄기를 쓴다(<켜진 이름>)` 한 줄을 덧붙인다. 표를 읽지 못하면 덧붙이지 않고 다른 알림은 그대로 낸다.
   - 사전 검사 스크립트(`scripts/entry_preflight.py`)나 `python3` 가 없으면 플랫폼이 호출을 끊는다(헤드리스에서는 출력 없이 끝난다).
 
 ## Principles Instantiated
 
 이 플러그인은 다음 devbrew 법칙·원칙을 인스턴스화합니다:
 
-- **P8 (이식성) — 의존 판** — 의존의 최소 판을 손으로 적지 않는다. `scripts/check_deps.py measure` 가 개발 당시 깔린 판을 재서 `dependencies.md` 에 쓰고, 진입은 그 표와 지금 판을 대조해 없거나 낮으면 멈춘다(`check_deps.py entry`).
 - **Law 3 (Compounding)** — PostToolUse hook이 브랜치 명명과 Conventional Commits 포맷을 지속적으로 강제; 컨벤션 drift를 action 레이어에서 잡음.
 - **Plugin shape — minimal pointer pattern** — 기본은 `CLAUDE.md` 가 `@AGENTS.md` 한 줄 thin pointer 이고 규칙 본문은 `AGENTS.md` 와 `docs/git-workflow/` 에 산다. 「CLAUDE.md 에 바로 쓰기」를 고르면 관리 절이 `CLAUDE.md` 안에 있고, 「CLAUDE.md 는 그대로 두기」를 고르면 `CLAUDE.md` 는 손대지 않는다.
 - **Law 1 (Clarity Before Code)** — Project Charter가 project-init에 *처음으로* 생기는 clarity 구조 게이트. 최초 실행에서 vision·non-goals·tech-stack·conventions가 채워질 때까지 진행을 막되, 각 항목 최대 3회 재질문 뒤 사용자가 건너뛰기 · 계속 묻기 · 중단을 고른다(기계가 멈추지 않는다 — 반복은 사용자 선택이 연다).

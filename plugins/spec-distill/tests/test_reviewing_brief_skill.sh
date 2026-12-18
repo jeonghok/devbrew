@@ -154,7 +154,7 @@ grep -qF 'if [ "$vc_rc" -ne 0 ] && [ "$vc_skip" -ne 1 ]; then' <<<"$GATE_RUN" \
   || no "진입 게이트: 확인 불가 선택지 안내가 사라졌거나 「멈춘다」 말고도 권한다"
 # 실행 증거 — 게이트 펜스를 꺼내 스텁 검사기로 돌린다. 건너뛰기는 변수 + audit `## 4. 게이트 실행 기록` 절 안의
 # 오늘 날짜 · 같은 종료 코드 증거 줄이 함께 있을 때만이다(변수만 있으면 멈춘다 · 다른 rc · 다른 절의 줄도 멈춘다).
-FENCE_RT="$(mktemp -d)" || exit 1
+FENCE_RT="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$FENCE_RT" ] && [ -d "$FENCE_RT" ] || exit 1
 mkdir -p "$FENCE_RT/scripts"
 printf 'import sys\nsys.exit(0)\n' > "$FENCE_RT/scripts/check_brief.py"

@@ -33,7 +33,7 @@ n_files="$(printf '%s\n' "$CORPUS" | grep -c .)"
 
 # 부재 — 본문에서 금지 토큰을 찾는다
 # (heredoc 을 $( ) 안에 두지 않는다 — 본문 글자에 따라 파싱이 깨진다. 결과는 임시 파일로 받는다)
-SCAN_OUT="$(mktemp)"; LIST="$(mktemp)"
+SCAN_OUT="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")"; LIST="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 trap 'rm -f "$SCAN_OUT" "$LIST"' EXIT
 printf '%s\n' "$CORPUS" > "$LIST"
 python3 - "$ROOT" "$LIST" > "$SCAN_OUT" <<'PY'
@@ -152,7 +152,7 @@ for rel in Path(sys.argv[2]).read_text(encoding="utf-8").split():
         if not rel.endswith(".py") and LAYER.search(line) and not layer_hit(rel, line):
             accepted_old += 1
         check(rel, no, line, stage_hit)
-    # 지운 의도 점검의 낱말은 날 줄 전부에서 본다 — py 의 이름(import · 호출)과 쉬운 말 규칙 블록도 건너뛰지 않는다
+    # 지운 의도 점검의 낱말은 날 줄 전부에서 본다 — py 의 이름(import · 호출)도 건너뛰지 않는다
     for no, line in enumerate(text.splitlines(), 1):
         check(rel, no, line, gone_hit)
 stale = [f"{EXEMPT[i][0]} 「{EXEMPT[i][1]}」" for i in range(len(EXEMPT)) if i not in used]

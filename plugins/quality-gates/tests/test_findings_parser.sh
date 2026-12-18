@@ -5,7 +5,7 @@ set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PARSER="$PLUGIN_ROOT/scripts/codex_findings_to_yaml.py"
-TMP="$(mktemp -d -t qg-parser-test-XXXXXX)"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/qg-parser-test.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"

@@ -7,6 +7,7 @@ PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 RESOLVE="$PLUGIN_ROOT/scripts/resolve-baseline.sh"
 REVIEW_SCOPE="$PLUGIN_ROOT/scripts/check-review-scope.sh"
 CANDIDATES="$PLUGIN_ROOT/scripts/compute-test-scope-candidates.sh"
+CANDIDATES_PY="$PLUGIN_ROOT/scripts/compute-test-scope-candidates.py"   # 계산 부분 — 기준선 호출이 여기 있다
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 REPO=""
@@ -14,7 +15,7 @@ REPO=""
 NO_DEFAULT_LINE="[resolve-baseline] 기본 브랜치를 찾지 못했다 — origin/HEAD 가 없거나 가리키는 브랜치가 없다. git remote set-head origin --auto 로 고친다"
 
 mk_bare() {   # main + feature(1 commit ahead), CWD = repo, 원격 ref 없음
-  REPO=$(mktemp -d) && [ -d "$REPO" ] || exit 1
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$REPO" ] || exit 1
   REPO=$(cd "$REPO" && pwd -P) || exit 1; cd "$REPO" || exit 1
   git init -q; git config user.email t@t.test; git config user.name tester
   git checkout -q -b main
@@ -125,7 +126,7 @@ case_origin_head_outside_remote() {
 
 # 기본 브랜치 trunk(진짜 원격 · set-head --auto) → base: trunk · base_ref: refs/remotes/origin/trunk.
 case_trunk_default() {
-  local d; d=$(mktemp -d) && [ -d "$d" ] || exit 1
+  local d; d=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$d" ] || exit 1
   d=$(cd "$d" && pwd -P) || exit 1
   git init -q --bare -b trunk "$d/remote.git"
   git init -q -b trunk "$d/w"; cd "$d/w" || exit 1
@@ -147,7 +148,7 @@ case_trunk_default() {
 # 사유 키 — degrade 갈래마다 자기 사유.
 case_reasons() {
   local d out
-  d=$(mktemp -d) && [ -d "$d" ] || exit 1
+  d=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$d" ] || exit 1
   d=$(cd "$d" && pwd -P) || exit 1
   mkdir "$d/plain"
   out=$(cd "$d/plain" && GIT_CEILING_DIRECTORIES="$d" bash "$RESOLVE" 2>/dev/null)
@@ -181,7 +182,7 @@ case_detached() {
 # T2-c: shallow clone → degraded  (M9: shallow 감지를 지우면 여기가 RED)
 case_shallow() {
   mk_repo
-  local src="$REPO" dst; dst=$(mktemp -d)
+  local src="$REPO" dst; dst=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   git clone -q --depth 1 "file://$src" "$dst/s" 2>/dev/null
   cd "$dst/s" || { no "shallow clone 실패"; rm -rf "$dst"; cleanup; return; }
   local out; out=$(bash "$RESOLVE")
@@ -193,7 +194,7 @@ case_shallow() {
 
 # T2-d: base 미해결 (main/master 없음) → degraded
 case_no_base() {
-  REPO=$(mktemp -d) || exit 1; cd "$REPO" || exit 1
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$REPO" || exit 1
   git init -q; git config user.email t@t.test; git config user.name tester
   git checkout -q -b topic
   echo x > a.txt; git add a.txt; git commit -qm x
@@ -210,10 +211,12 @@ case_no_hardcoded_main() {
   local bad=0
   # `main`을 baseline으로 쓰는 리터럴 패턴만 검사 (주석/산문의 'main' 단어는 무관)
   grep -nE '(verify --quiet main|main\.\.\.HEAD|main\.\.HEAD|log --oneline main)' \
-       "$REVIEW_SCOPE" "$CANDIDATES" && bad=1
+       "$REVIEW_SCOPE" "$CANDIDATES" "$CANDIDATES_PY" && bad=1
   if [[ $bad -eq 0 ]]; then ok "두 소비자에 main 하드코딩 baseline 0회"
   else no "main 하드코딩 잔존"; fi
-  if grep -q 'resolve-baseline.sh' "$REVIEW_SCOPE" && grep -q 'resolve-baseline.sh' "$CANDIDATES"; then
+  # 부르는 자리만 본다 — 설명 글 · 오류 문구의 이름으로는 통과하지 않는다.
+  if grep -qE '^[^#]*\$\("\$_rb_dir/resolve-baseline\.sh"' "$REVIEW_SCOPE" \
+     && grep -qE '^[^#]*subprocess\.run\(\[os\.path\.join\(script_dir, "resolve-baseline\.sh"\)' "$CANDIDATES_PY"; then
     ok "두 소비자가 resolve-baseline.sh를 실제 호출"
   else no "resolve-baseline.sh 호출 부재"; fi
 }

@@ -38,7 +38,7 @@ fi
 pass=0; fail=0
 t_ok() { pass=$((pass+1)); echo "  ✓ $1"; }
 t_no() { fail=$((fail+1)); echo "  ✗ $1"; }
-TMP="$(mktemp -d -t presence-behav-XXXXXX)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/presence-behav.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 
 # 픽스처 probe — 헬퍼를 그 자리(리포 원래 경로)에서 source 해 호출하고 rc 를 돌려준다.

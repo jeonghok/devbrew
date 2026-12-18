@@ -35,7 +35,7 @@ pairs=(
 variants=("model: inherit" "model: opus" "model:inherit" "\"model\": inherit" "model : inherit")
 
 unset $(git rev-parse --local-env-vars)
-COPY="$(mktemp -d)" || COPY=""
+COPY="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || COPY=""
 if [ -z "$COPY" ] || [ ! -d "$COPY" ]; then no "0 — 사본 폴더를 만들지 못했다"; finish; exit; fi
 trap 'rm -rf "$COPY"' EXIT
 if cp -R plugins shared "$COPY/" \
@@ -86,7 +86,7 @@ for p in "plugins/quality-gates/agents/security-reviewer.md|plugins/quality-gate
 done
 
 # (f) 스윕 하한 — glob 이 비면 RED
-EMPTY="$(mktemp -d)" || { no "mktemp 실패"; finish; exit; }
+EMPTY="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { no "mktemp 실패"; finish; exit; }
 mkdir -p "$EMPTY/plugins/x/agents" "$EMPTY/shared/tests"
 cp shared/tests/assert.sh "$EMPTY/shared/tests/"
 mkdir -p "$EMPTY/plugins/quality-gates/tests"; cp "$SWEEP" "$EMPTY/plugins/quality-gates/tests/"

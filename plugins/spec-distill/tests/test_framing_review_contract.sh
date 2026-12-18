@@ -115,7 +115,7 @@ blocking_fails() {   # blocking_fails <SKILL 경로> → 빠진 차단 문장 �
 bf="$(blocking_fails "$SK")"
 [ -z "$bf" ] && ok "차단 문장 열이 제자리에 있다(게이트 열기 · 엔진 무시 · 고르지 않은 덩어리 · 다시 묻기 · 바뀐 문장 · 덩어리 차단 · 권장 주인 · 저자 꼬리 금지 · 질문 그대로 · 확정 차단)" \
   || no "차단 문장 빠짐: $(printf '%s' "$bf" | tr '\n' ' ')"
-TMPB="$(mktemp -d -t sd-framing-block-XXXXXX)" || exit 1
+TMPB="$(mktemp -d "${TMPDIR:-/tmp}/sd-framing-block.XXXXXX")" || exit 1
 for pair in "gate_open_rule|하나라도 0 이 아니면 라운드 게이트를 띄운다" "gate_engine_override|가 거짓이어도" \
             "hunk_question|고르지 않은 덩어리는 「되돌린다」 로 옮긴다" "hunk_reask|처분하지 않고 그 질문을 다시 묻는다" \
             "hunk_sentences|바뀐 문장은 하나도 빼지 않는다" "hunk_blocks|처분 없이는 다음 단계로 가지 않는다" \
@@ -153,7 +153,6 @@ SKT="$(cat "$SK")"
 for old in "덩어리마다 질문 하나" "추천을 달지 않는다 — 어느 덩어리가" "줄이면 공시가 아니다"; do
   assert_not_contains "$SKT" "$old" "AC9: 옛 규칙 문장이 SKILL 본문 어디에도 없다 — ${old}"
 done
-assert_not_contains "$DISC" "따로 정한 자리" "AC9: 옛 규칙 문장이 없다 — 따로 정한 자리"
 assert_contains "$DB" 'rm -f "$STATE_DIR/hunk-reasons.txt"' "AC9: 미리 보기 펜스가 지난 이유 파일을 지운다(실행 줄)"
 assert_contains "$DB" 'seed_edit_screen.py" preview "$SEED_BASE" "$SEED_ABS"' "AC9: 미리 보기 펜스가 덩어리와 판본을 낸다(실행 줄)"
 assert_contains "$DB" 'seed_edit_screen.py" screen --hunks "$STATE_DIR/hunks.json" --reasons "$STATE_DIR/hunk-reasons.txt" --state-dir "$STATE_DIR")' "AC9: 공시 펜스가 화면을 조립한다(실행 줄 — 확정 직전 표시 없이)"
@@ -202,7 +201,7 @@ assert_not_contains "$(printf '%s\n' "$FB" | grep 'seed_provenance.py" marks')" 
 
 # ── 차가운 실행 — 게이트 요약 펜스와 drop 검사 펜스 ──────────────────────────
 export PYTHONDONTWRITEBYTECODE=1
-T="$(mktemp -d -t sd-framing-contract-XXXXXX)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/sd-framing-contract.XXXXXX")" || exit 1
 trap 'rm -rf "$T"' EXIT
 S="$ROOT/plugins/spec-distill/scripts"
 nth_bash_with() {   # nth_bash_with <텍스트> <고정 문자열> → 그 문자열을 담은 첫 bash 펜스

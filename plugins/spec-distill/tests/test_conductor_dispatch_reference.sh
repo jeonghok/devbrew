@@ -84,9 +84,9 @@ done
 assert_not_contains "$TXT" 'sdd-mirror' "공유 잠금 경로를 사용자 폴더로 박지 않는다(양성 짝: suite-lock 으로 얻어 싣는다)"
 IMPL0="$(printf '%s\n' "$TPL" | awk '$0=="### 구현 agent"{f=1;next} f&&/^### /{exit} f')"
 # 격리 worktree 의 하위는 공유 체크아웃 쪽 폴더에 Write · Edit 도구로 쓸 수 없다(셸은 된다).
-# 임시 폴더는 resource-dir 경로 그대로(지휘자가 정리한다)이고, 셸로도 막히면 자기 worktree 안 git-ignored 자리를 쓰고 보고한다.
+# 임시 폴더는 resource-dir 경로 그대로(지휘자가 정리한다)이고, 셸로도 막히면 레포 밖의 다른 임시 자리를 골라 쓰고 보고한다.
 once '## 늘 싣는 것' '격리 worktree 에서 일하는 하위는 이 폴더에 Write · Edit 도구로 쓸 수 없다 — 셸 명령 · 스크립트로 쓴다'
-once '## 늘 싣는 것' '셸로도 막히면 자기 worktree 안 `git check-ignore -q <자리>` 로 무시되는지 확인한 자리(예: `.claude/tmp/<agent 이름>`)를 쓰고 그 경로를 마지막 보고에 적는다'
+once '## 늘 싣는 것' '셸로도 막히면 레포 밖의 다른 임시 자리를 골라 쓰고 그 경로를 마지막 보고에 적는다'
 once '## 늘 싣는 것' '스위트 잠금은 옮기지 않는다 — 잡지 못하면(종료 코드 3 · 75) 잠금 없이 전체 스위트를 돌리지 말고 그 사실을 보고한다'   # Ruling: 옛 문장 그대로 — 「잠금 없이 전체 스위트를 돌리지 말고 그 사실을 보고한다」 를 다른 테스트가 물지 않는다
 once '## 늘 싣는 것' '스위트 잠금도 같은 폴더 아래라 `suite_lock.py`(셸)로 잡는다'  # Ruling: 옛 문장 그대로 — 「스위트 잠금도」 을 다른 테스트가 물지 않는다
 # 구현 담당자가 이름 받은 테스트만 돌리면 공유 락의 회귀를 놓친다(실측)
@@ -171,10 +171,9 @@ assert_eq "$(sed -n 3p "$RF" 2>/dev/null)" '이 파일은 서버가 붙은 환�
 for h in '## 자리' '## 띄우기 전 확인과 멈춤' '## 파일이 닿는 길' '## 적기와 거두기'; do
   assert_eq "$(printf '%s\n' "$RTXT" | grep -cxF -- "$h" || true)" "1" "AC11: 절 머리 「${h}」 가 하나"
 done
-for lit in '레포 자리만 그 서버의 것으로 바꾼 경로' '그 서버의 홈 기준으로 같은 경로' '다시 묻지 않고 같은 경로로 간다' \
+for lit in '레포 자리만 그 서버의 것으로 바꾼 경로' \
            '리더가 경로를 따로 정하지 않는다' '그 서버에 깔린 spec-distill 플러그인 폴더의 절대경로' \
            'hc exec --on <서버> --cwd <레포 자리> git rev-parse --show-toplevel' \
-           '없거나 명령이 실패하면 띄우지 않고 사용자에게 알린다' '레포를 받아 오지 않고, 이 기계에서 대신 띄우지도 않는다' \
            '`hc exec --on <서버> --cwd <레포 자리> --timeout <초> git fetch origin`' '기본 브랜치도 함께 받아 온다' \
            '끝 커밋이 리더가 올린 브랜치 끝과 같은지' '다르거나 확인하지 못하면 띄우지 않고 사용자에게 알린다' \
            'claude plugin list --json' '리더가 돌고 있는 플러그인 폴더(`<SD>`)의 `.claude-plugin/plugin.json`' \

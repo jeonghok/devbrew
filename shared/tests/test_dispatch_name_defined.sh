@@ -43,7 +43,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   exit 0
 fi
 
-TMPD="$(mktemp -d -t dispname-XXXXXX)" || exit 1
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/dispname.XXXXXX")" || exit 1
 trap 'rm -rf "$TMPD"' EXIT
 
 PYTHONDONTWRITEBYTECODE=1 python3 "$HERE/fixtures/adjudication/run_names.py" \

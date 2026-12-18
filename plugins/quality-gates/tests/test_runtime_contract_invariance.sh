@@ -12,7 +12,7 @@ REPO=""
 
 # T5 + AC7: create-baseline이 merge_base에 detached worktree를 만들고 경로를 emit
 case_create_baseline() {
-  REPO=$(mktemp -d) || exit 1; cd "$REPO" || exit 1
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$REPO" || exit 1
   git init -q; git config user.email t@t.test; git config user.name tester
   git checkout -q -b main
   echo v1 > a.txt; git add a.txt; git commit -qm v1
@@ -45,7 +45,7 @@ case_create_baseline() {
 # 같은 세션으로 create-baseline 을 두 번 불러도 두 번째가 같은 자리에 트리를 다시 만드는가.
 # 이것을 안 재면 게이트가 두 번째 실행부터 영구히 죽는 회귀를 못 잡는다.
 case_create_baseline_is_still_idempotent() {
-  REPO=$(mktemp -d) || exit 1; cd "$REPO" || exit 1
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$REPO" || exit 1
   git init -q; git config user.email t@t.test; git config user.name tester
   git checkout -q -b main
   echo v1 > a.txt; printf '/target\n' > .gitignore
@@ -70,7 +70,7 @@ case_create_baseline_is_still_idempotent() {
 
 # 네임스페이스 밖 경로는 remove가 거부한다 (기존 가드가 새 경로에도 유효한지 확인)
 case_remove_namespace_guard() {
-  REPO=$(mktemp -d) || exit 1; cd "$REPO" || exit 1
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$REPO" || exit 1
   git init -q; git config user.email t@t.test; git config user.name tester
   echo x > a.txt; git add a.txt; git commit -qm x
   mkdir -p "$REPO/outside"
@@ -111,7 +111,7 @@ case_no_new_surfaces() {
 #  3) 각 트리가 자기 커밋 — 공존하고 경로가 달라도 둘 다 같은 커밋을 가리키면 차등이
 #     0 이다. 잡는 것은 두 내용 assert.
 case_head_and_baseline_coexist() {
-  REPO=$(mktemp -d) || exit 1; cd "$REPO" || exit 1
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$REPO" || exit 1
   git init -q; git config user.email t@t.test; git config user.name tester
   git checkout -q -b main
   echo v1 > a.txt; git add a.txt; git commit -qm v1
@@ -166,7 +166,7 @@ case_head_and_baseline_coexist() {
 # `$merge_base` 를 넘기는 실수(형제 create-baseline 과 인자 모양이 같다)면 HEAD 축이
 # 기준선의 바이트 복사본이 되어 전 unit 이 STILL_GREEN 으로 접힌다. 세 축 + 양의 짝.
 case_create_head_asserts_sealed_commit() {
-  REPO=$(mktemp -d) || exit 1; cd "$REPO" || exit 1
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$REPO" || exit 1
   git init -q; git config user.email t@t.test; git config user.name tester
   git checkout -q -b main; echo v1 > a.txt; git add a.txt; git commit -qm v1
   local mb; mb=$(git rev-parse HEAD)

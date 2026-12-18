@@ -48,7 +48,7 @@ grep -q '"not_contained": \["S2"\]' <<<"$out" \
 # 구조 위반으로 red 가 나 L2 가 재지지 않는다 — 그래서 **양쪽 사본을 같이** 자르고, 원인이
 # L2(not_contained S2)인지까지 본다.
 for cut in head mid tail; do
-  tmpd_cut="$(mktemp -d)" || exit 1
+  tmpd_cut="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
   python3 -I -X utf8 - "$FX/brief-verbatim-ok.md" "$FX/brief-verbatim-ok.audit.md" "$tmpd_cut" "$cut" <<'PY'
 import sys, pathlib
 pay, aud, dst, where = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3]), sys.argv[4]
@@ -95,8 +95,8 @@ done
 # (state만 벗기면 payload의 bare <REDACTED>가 독자적으로 매치해 OR가 절대 red로
 # 못 넘어간다 — 양쪽을 다 벗겨야 "제거하면 실제로 escalate한다"는 이빨이 성립한다.)
 # S1은 payload에 그대로 있으므로(audit 으로 옮겨가지 않는다) payload 쪽 mutation은 그대로다.
-tmps="$(mktemp)" || exit 1
-tmpb="$(mktemp)" || exit 1
+tmps="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
+tmpb="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 sed 's/<REDACTED:api-key>/plainsecret/' "$FX/state-verbatim-placeholder.md" > "$tmps"
 sed 's/<REDACTED>/unknown-value/' "$FX/brief-verbatim-placeholder.md" > "$tmpb"
 rc="$(rc_of "$tmpb" "$tmps" "$FX/brief-verbatim-placeholder.audit.md")"
@@ -156,7 +156,7 @@ grep -q '"advisories"' <<<"$out" \
   && ok "T4: 검사불가에도 JSON + advisory (조용한 통과 없음)" || no "T4: 검사불가에 advisory 없음"
 
 # --- 빈 state 파일도 검사불가(3)로 --------------------------------------
-tmpe="$(mktemp)" || exit 1; : > "$tmpe"
+tmpe="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1; : > "$tmpe"
 rc="$(rc_of "$FX/brief-verbatim-ok.md" "$tmpe" "$FX/brief-verbatim-ok.audit.md")"
 [[ "$rc" == "3" ]] && ok "T4: 빈 state → exit 3" || no "T4: 빈 state가 exit 3이 아님 (rc=$rc)"
 rm -f "$tmpe"
@@ -168,7 +168,7 @@ rm -f "$tmpe"
 # 났어야 하는 입력이다 — 그래야 "0이 아니다"가 아니라 "검사가 눈감았다"를 잡는다.
 # audit 인자는 §6 항목이 없는 placeholder.audit.md(`(없음)`)로 채운다 — audit 에만 있는(R2)
 # 앵커는 payload 쪽 누락(missing_ids)이라, S2 를 가진 audit 을 물리면 그 위반이 이 케이스들의 exit 3 을 가린다.
-mal_payload="$(mktemp)" || exit 1
+mal_payload="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 cat > "$mal_payload" <<'MALP'
 ---
 type: interview-brief
@@ -184,7 +184,7 @@ MALP
 #   missing-text → parse_user_statements의 text 키 부재 raise
 #   empty-text / normalized-empty → run()의 `not want` indeterminate 분기
 for case in missing-text no-id empty-text normalized-empty; do
-  tmpm="$(mktemp)" || exit 1
+  tmpm="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
   case "$case" in
     missing-text)     printf -- '---\nuser_statements:\n  - id: S1\n---\n' > "$tmpm" ;;
     no-id)            printf -- '---\nuser_statements:\n  - text: "대조되지 못한 발화"\n---\n' > "$tmpm" ;;
@@ -198,7 +198,7 @@ for case in missing-text no-id empty-text normalized-empty; do
 done
 # 대칭 통제: 같은 payload에 **정상** 원장을 물리면 exit 1(진짜 위반)이 나야 한다.
 # 이게 없으면 위 셋은 "무엇을 넣어도 3"이라는 이빨 없는 assert와 구별되지 않는다.
-tmpok="$(mktemp)" || exit 1
+tmpok="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 printf -- '---\nuser_statements:\n  - id: S1\n    text: "원문 그대로의 문장"\n---\n' > "$tmpok"
 rc="$(rc_of "$mal_payload" "$tmpok" "$FX/brief-verbatim-placeholder.audit.md")"
 [[ "$rc" == "1" ]] && ok "A2(통제): 정상 원장 + 같은 왜곡 payload → exit 1 (위반)" \
@@ -206,7 +206,7 @@ rc="$(rc_of "$mal_payload" "$tmpok" "$FX/brief-verbatim-placeholder.audit.md")"
 rm -f "$tmpok" "$mal_payload"
 
 # --- §6 섹션 부재 → 검사불가(3). 구조는 check_brief.py 소관 --------------
-tmpn="$(mktemp)" || exit 1
+tmpn="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 awk '!/^## 6\./{print} /^## 6\./{skip=1} skip&&/^## 7\./{skip=0;print}' "$FX/brief-verbatim-ok.md" > "$tmpn"
 rc="$(rc_of "$tmpn" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-ok.audit.md")"
 [[ "$rc" == "3" ]] && ok "§6 부재 → exit 3 (위반 아님)" || no "§6 부재가 exit 3이 아님 (rc=$rc)"
@@ -215,7 +215,7 @@ rm -f "$tmpn"
 # --- T20 / AC12 : 예외 계약 — 미처리 예외는 4, 절대 1이 아니다 -------------
 grep -q "except Exception" "$SCRIPT" \
   && ok "T20: main()에 top-level except Exception" || no "T20: top-level 예외 핸들러 부재"
-tmpd="$(mktemp -d)" || exit 1
+tmpd="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 cat > "$tmpd/inject.py" <<'PY'
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("cvc", sys.argv[1])
@@ -265,7 +265,7 @@ rc="$(rc_of "$FX/brief-verbatim-p21-laundering.md" "$FX/state-verbatim-ok.md" "$
 
 # **누락** 세탁 경로. 한 단어만 남기고 나머지를 토큰으로 덮는다.
 # S1은 payload에 그대로 있으므로 대상 문장은 여전히 payload 안에서 찾는다.
-tmpo="$(mktemp)" || exit 1
+tmpo="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 sed 's|> "브리프에 리뷰를 붙이고 싶다"|> "브리프에 <REDACTED:rest>"|' \
     "$FX/brief-verbatim-ok.md" > "$tmpo"
 rc="$(rc_of "$tmpo" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-ok.audit.md")"
@@ -275,7 +275,7 @@ rc="$(rc_of "$tmpo" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-ok.audit.md")
 rm -f "$tmpo"
 
 # 본문이 통째로 placeholder — 대조할 리터럴이 0인데 clean이면 총체적 소거가 통과한다.
-tmpw="$(mktemp)" || exit 1
+tmpw="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 sed 's|> "브리프에 리뷰를 붙이고 싶다"|> "<REDACTED:whole>"|' "$FX/brief-verbatim-ok.md" > "$tmpw"
 rc="$(rc_of "$tmpw" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-ok.audit.md")"
 [[ "$rc" != "0" ]] \
@@ -284,7 +284,7 @@ rc="$(rc_of "$tmpw" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-ok.audit.md")
 rm -f "$tmpw"
 
 # 정당한 superset payload(원문 + 맥락 주석) + 토큰 — **오차단하면 안 된다**(1이 아님).
-tmps="$(mktemp)" || exit 1
+tmps="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 sed 's|> "브리프에 리뷰를 붙이고 싶다"|> "브리프에 <REDACTED:x> 붙이고 싶다" (맥락: 1라운드)|' \
     "$FX/brief-verbatim-ok.md" > "$tmps"
 rc="$(rc_of "$tmps" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-ok.audit.md")"
@@ -301,13 +301,13 @@ rm -f "$tmps"
 # 떼어 /tmp 에 두고 돌리면 `ModuleNotFoundError` 로 죽어 rc 1 이 나고, 그 1 은 「세탁이
 # 차단됐다」가 아니라 「스크립트가 죽었다」다(아래 단언이 요구하는 정확한 기대값 0 과 다르므로
 # 이 위양성은 red 로 드러났다 — 단방향 assert 였다면 조용히 통과했을 자리).
-MUTD="$(mktemp -d)" || exit 1
+MUTD="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 tmpm="$MUTD/check_verbatim_coverage.py"
 # 첫 칸 검사(L4)가 쓰는 `raw_source.py` 와 그것이 쓰는 형제(`state_path` · `seed_review_log` · `docreview_advice` · `docreview_config`)도 옮긴다.
 for sib in section6 brief_body check_brief skepticism raw_source legacy_names state_path seed_review_log docreview_advice docreview_config; do
   cp "$(dirname "$SCRIPT")/$sib.py" "$MUTD/"
 done
-MUT_PY="$(mktemp)" || exit 1
+MUT_PY="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 cat > "$MUT_PY" <<'MUTEOF'
 import re, sys
 src, dst = sys.argv[1], sys.argv[2]
@@ -343,7 +343,7 @@ rc="$(rc_of "$FX/brief-verbatim-dup-anchor.md" "$FX/state-verbatim-ok.md" "$FX/b
   || no "C2: 앵커 중복이 exit $rc — 한 줄 중복으로 완전성 게이트 전체가 꺼진다"
 
 # C2 순서: state가 판독 불가여도 payload의 구조 위반이 선점당하면 안 된다.
-tmpb="$(mktemp)" || exit 1
+tmpb="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 grep -v 'user_statements:' "$FX/state-verbatim-ok.md" | grep -v '^- id:\|^  source:\|^  round:\|^  text:' > "$tmpb"
 rc="$(rc_of "$FX/brief-verbatim-dup-anchor.md" "$tmpb" "$FX/brief-verbatim-dup-anchor.audit.md")"
 [[ "$rc" == "1" ]] \
@@ -381,7 +381,7 @@ grep -q '"missing_ids": \["S2"\]' <<<"$out" \
   && ok "U2-T4: audit §6 에 있는 S2 가 payload §6 에 없으면 missing_ids S2 (payload 쪽 누락)" \
   || no "U2-T4: payload 쪽 누락이 안 잡힌다: $out"
 # audit 에만 있고 state 는 모르는 앵커도 payload 쪽 누락이다
-tmpst="$(mktemp)" || exit 1
+tmpst="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 printf -- '---\nuser_statements:\n- id: S1\n  text: "브리프에 리뷰를 붙이고 싶다"\n---\n' > "$tmpst"
 out="$(json_of "$FX/brief-verbatim-missing-anchor.md" "$tmpst" "$FX/brief-verbatim-ok.audit.md")"
 grep -q '"missing_ids": \["S2"\]' <<<"$out" \
@@ -410,7 +410,7 @@ rc="$(rc_of "$FX/brief-verbatim-ok.md" "$FX/state-verbatim-mixed.md" "$FX/brief-
   || no "C3 대칭: 불확정 단독이 exit $rc — 과승격은 정상 brief를 차단한다"
 
 # --- C4 : 빈 원장은 '전건 검증 완료'가 아니다 -------------------------------
-tmpe="$(mktemp)" || exit 1
+tmpe="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 printf -- '---\nsession_id: 11111111-1111-1111-1111-111111111111\nphase: 1\nuser_statements: []\n---\n\nbody\n' > "$tmpe"
 rc="$(rc_of "$FX/brief-verbatim-ok.md" "$tmpe" "$FX/brief-verbatim-ok.audit.md")"
 [[ "$rc" == "3" ]] \
@@ -439,7 +439,7 @@ rc="$(rc_of "$FX/brief-verbatim-original-request.md" "$FX/state-verbatim-origina
   || no "C5 회귀: 오프셋 없는 옛 공식이 exit $rc — 번호 드리프트가 조용히 통과한다"
 
 # --- AC18 : 문법 밖 §6 앵커 줄은 게이트(check_brief)와 같은 판독으로 막는다 -------------------------
-VB="$(mktemp -d)" || exit 1
+VB="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [[ -n "$VB" && -d "$VB" ]] || exit 1
 trap 'rm -rf "$VB"' EXIT
 for spec in 'v_nbsp|anchor_unicode_space|\n- **S2**|\n\u00a0- **S2**' \
@@ -501,7 +501,7 @@ done
 # --- 닫은 답의 출처 — 인터뷰를 닫은 답이 state 에 고른 선택지(`source: chosen`)로 있는가 ----------
 # 대상 S: brief §4 의 「외부 선례 무관(@S…)」 줄 전부 + audit §2 «마지막» 포화 판정 줄이 「사용자 판단 포화(@S…)」 일 때 그 S.
 # 쌍은 fixtures/brief-closing-{irrelevant,saturation}.{md,audit.md,state.md} — 둘 다 게이트 · 대조를 통과하는 양성 대조다.
-CL="$(mktemp -d)" || exit 1
+CL="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [[ -n "$CL" && -d "$CL" ]] || exit 1
 trap 'rm -rf "$VB" "$CL"' EXIT
 SD_DIR="$REPO_ROOT/plugins/spec-distill"

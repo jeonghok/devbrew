@@ -11,7 +11,7 @@ SUT="$SCRIPTS/compute-test-scope-candidates.sh"
 R=""
 mkrepo() {   # mkrepo [<함수>] — main 에 기준 커밋(origin/HEAD → origin/main 도 거기), feature 브랜치로 체크아웃.
              #   <함수> 는 기준 커밋 앞에 $R 안에서 더 둘 파일을 만든다.
-  R=$(mktemp -d) && [ -d "$R" ] || { echo "mktemp 실패" >&2; exit 1; }
+  R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$R" ] || { echo "mktemp 실패" >&2; exit 1; }
   git init -q -b main "$R" || exit 1
   git -C "$R" config user.email t@t; git -C "$R" config user.name t; git -C "$R" config commit.gpgsign false
   mkdir -p "$R/src" "$R/tests" "$R/web" "$R/lib/tests" "$R/cmd"
@@ -50,7 +50,7 @@ case_unsupported_language_has_no_mapping() {
 }
 # R17 — 범위를 확정하지 못한 것은 「후보 없음」이 아니다: 기준선 미확정 · git 실패는 exit 4.
 case_R17_unresolved_baseline_is_exit_4() {
-  R=$(mktemp -d); git init -q -b weird "$R"; git -C "$R" config user.email t@t; git -C "$R" config user.name t
+  R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); git init -q -b weird "$R"; git -C "$R" config user.email t@t; git -C "$R" config user.name t
   ( cd "$R" && echo a > a && git add a && git commit -qm a && git checkout -q -b other && git branch -qD weird )
   local out rc err; out=$(cands); rc=$?
   assert_eq "$rc" "4" "R17: 기준선을 못 풀면 exit 4"
@@ -109,11 +109,6 @@ case_subdirectory_run_matches_root_run() {
   assert_eq "$b" "$a" "하위 디렉토리에서 돌려도 후보가 루트와 같다"
   ta=$(cands --total); tb=$( cd "$R/src" && bash "$SUT" --total 2>/dev/null )
   assert_eq "$tb" "$ta" "하위 디렉토리에서 돌려도 분모가 루트와 같다"
-  rmrepo
-}
-case_deleted_test_is_a_candidate() {
-  mkrepo; ( cd "$R" && rm tests/test_foo.py )
-  assert_contains "$(cands | tr '\n' ' ')" "tests/test_foo.py" "지운 테스트 파일도 후보다"
   rmrepo
 }
 case_emit_guards_only_lists_guards() {
@@ -247,13 +242,582 @@ case_topic_mode_same() {
   rmrepo
 }
 
-for c in case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
+# 끝 쪽(토픽 트리 또는 작업 트리)에 없는 테스트는 어느 갈래로도 후보가 아니다 — 이슈 #460.
+# docs/superpowers/specs/2026-12-12-qg-deleted-test-candidates-design.md
+# 작업 트리 모드 — 스테이지 안 한 삭제(rm)와 스테이지한 삭제(git rm) 둘 다 후보가 아니다. 남은 바뀐 테스트는 후보다.
+case_deleted_test_not_candidate_worktree() {
+  mkrepo; ( cd "$R" && rm tests/test_foo.py && git rm -q lib/tests/test_lock.sh && echo y > web/bar.test.ts )
+  local out; out=$(cands)
+  lack "$out" "tests/test_foo.py" "deleted_worktree: 스테이지 안 한 삭제는 후보가 아니다"
+  lack "$out" "lib/tests/test_lock.sh" "deleted_worktree: 스테이지한 삭제는 후보가 아니다"
+  want "$out" "web/bar.test.ts" "deleted_worktree: 남은 바뀐 테스트는 후보다(짝)"
+  rmrepo
+}
+# 테스트 자리를 하위 모듈로 바꾸면 두 모드 모두 후보가 아니다 — 토픽 모드도 끝 트리의 파일(blob)만 센다.
+case_gitlink_in_place_of_test_not_candidate() {
+  mkrepo
+  ( cd "$R" && sha=$(git rev-parse HEAD) && git rm -q --cached tests/test_foo.py && rm tests/test_foo.py \
+      && mkdir tests/test_foo.py && git update-index --add --cacheinfo "160000,$sha,tests/test_foo.py" \
+      && echo y > web/bar.test.ts && git add web/bar.test.ts )
+  local out tree
+  out=$(cands)
+  lack "$out" "tests/test_foo.py" "gitlink: 테스트 자리의 하위 모듈은 후보가 아니다(작업 트리)"
+  want "$out" "web/bar.test.ts" "gitlink: 남은 바뀐 테스트는 후보다(작업 트리 · 짝)"
+  ( cd "$R" && git commit -qm sub )
+  tree=$(git -C "$R" rev-parse 'HEAD^{tree}'); out=$(cands --topic main "$tree")
+  lack "$out" "tests/test_foo.py" "gitlink: 테스트 자리의 하위 모듈은 후보가 아니다(토픽 — 두 모드가 같다)"
+  want "$out" "web/bar.test.ts" "gitlink: 남은 바뀐 테스트는 후보다(토픽 · 짝)"
+  rmrepo
+}
+
+# 토픽 모드 — 끝 트리에 없는 셸 · .py 테스트는 후보가 아니다. 남은 바뀐 테스트는 후보다.
+case_deleted_test_not_candidate_topic() {
+  mkrepo; ( cd "$R" && git rm -q tests/test_foo.py lib/tests/test_lock.sh && echo y > web/bar.test.ts \
+            && git add -A && git commit -qm del )
+  local tree out; tree=$(git -C "$R" rev-parse 'HEAD^{tree}'); out=$(cands --topic main "$tree")
+  lack "$out" "tests/test_foo.py" "deleted_topic: 지운 .py 테스트는 후보가 아니다"
+  lack "$out" "lib/tests/test_lock.sh" "deleted_topic: 지운 셸 테스트는 후보가 아니다"
+  want "$out" "web/bar.test.ts" "deleted_topic: 남은 바뀐 테스트는 후보다(짝)"
+  rmrepo
+}
+# 이름 일치 갈래도 스테이지 안 한 삭제를 다시 내지 않는다.
+case_unstaged_deleted_mapped_test_not_candidate() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py && rm tests/test_foo.py )
+  local out; out=$(cands)
+  lack "$out" "tests/test_foo.py" "mapped_deleted: 지운 테스트는 이름이 맞아도 후보가 아니다"
+  want "$out" "lib/tests/test_lock.sh" "mapped_deleted: 같은 변경의 guards 락은 후보다(짝)"
+  rmrepo
+}
+# 이름 바꾼 테스트는 새 이름만. rename 감지를 꺼도 같다.
+case_renamed_test_only_new_name() {
+  mkrepo; ( cd "$R" && git mv tests/test_foo.py tests/test_moved.py && git commit -qm mv )
+  local tree out rn; tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  for rn in true false; do
+    git -C "$R" config diff.renames "$rn"
+    out=$(cands --topic main "$tree")
+    want "$out" "tests/test_moved.py" "renamed(renames=${rn}): 새 이름은 후보다"
+    lack "$out" "tests/test_foo.py" "renamed(renames=${rn}): 옛 이름은 후보가 아니다"
+  done
+  rmrepo
+}
+# 공백이 든 경로.
+space_layout() { printf '#!/bin/sh\n' > "tests/test a.sh"; printf '#!/bin/sh\n' > "tests/test b.sh"; }
+case_deleted_test_with_space() {
+  mkrepo space_layout; ( cd "$R" && rm "tests/test a.sh" && echo '#' >> "tests/test b.sh" )
+  local out; out=$(cands)
+  lack "$out" "tests/test a.sh" "space: 지운 공백 경로는 후보가 아니다"
+  want "$out" "tests/test b.sh" "space: 남은 공백 경로는 후보다(짝)"
+  rmrepo
+}
+# 소스를 지워도 남은 이름 일치 테스트는 후보다.
+case_deleted_source_keeps_mapped_test() {
+  mkrepo; ( cd "$R" && git rm -q src/foo.py )
+  want "$(cands)" "tests/test_foo.py" "deleted_source: 남은 이름 일치 테스트는 후보다"
+  rmrepo
+}
+# 읽지 못한 파일은 지운 파일이 아니다 — 위 폴더에 들어가지 못하면 있는지 확인하지 못한 것이다.
+# 있는지 확인하지 못했으면 「후보 없음」이 아니라 exit 4 다(R17).
+case_unreadable_test_dir_is_exit_4() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  trap 'chmod 755 "$R/tests" 2>/dev/null' EXIT
+  chmod 000 "$R/tests"
+  if [ -x "$R/tests" ]; then   # root 처럼 권한이 막히지 않는 환경 — 이 케이스가 가정하는 상태를 만들 수 없다
+    chmod 755 "$R/tests"; trap - EXIT
+    note "  (건너뜀: chmod 000 으로도 tests 폴더에 들어갈 수 있다 — 권한 검사가 막히지 않는 환경)"
+    rmrepo; return 0
+  fi
+  local out rc err; out=$(cands); rc=$?
+  err=$( (cd "$R" && bash "$SUT") 2>&1 >/dev/null )
+  chmod 755 "$R/tests"; trap - EXIT
+  assert_eq "$rc" "4" "unreadable: 있는지 확인하지 못하면 exit 4"
+  assert_eq "$out" "" "unreadable: stdout 은 비어 있다"
+  assert_contains "$err" "compute-test-scope-candidates: " "unreadable: 스크립트가 자기 이름으로 사유를 낸다"
+  assert_contains "$err" "tests/test_foo.py" "unreadable: 확인하지 못한 경로를 stderr 에 싣는다"
+  out=$(cands); rc=$?
+  assert_eq "$rc" "0" "unreadable: 권한을 되돌리면 exit 0(짝)"
+  want "$out" "tests/test_foo.py" "unreadable: 권한을 되돌리면 이름 일치 테스트가 후보다(짝)"
+  rmrepo
+}
+# 후보와 무관한 폴더를 읽지 못해도 범위는 확정된다.
+private_layout() { mkdir -p private; echo n > private/notes.md; }
+case_unreadable_unrelated_dir_is_not_exit_4() {
+  mkrepo private_layout; ( cd "$R" && echo 'x=2' > src/foo.py )
+  trap 'chmod 755 "$R/private" 2>/dev/null' EXIT
+  chmod 000 "$R/private"
+  local out rc; out=$(cands); rc=$?
+  chmod 755 "$R/private"; trap - EXIT
+  assert_eq "$rc" "0" "unrelated_unreadable: 후보와 무관한 폴더를 읽지 못해도 exit 0"
+  want "$out" "tests/test_foo.py" "unrelated_unreadable: 이름 일치 테스트는 후보다"
+  rmrepo
+}
+# git 의 진단 출력(GIT_TRACE)은 범위를 바꾸지 않는다.
+case_git_trace_is_not_exit_4() {
+  mkrepo; ( cd "$R" && rm tests/test_foo.py && echo y > web/bar.test.ts )
+  local out rc; out=$( cd "$R" && GIT_TRACE=1 bash "$SUT" 2>/dev/null ); rc=$?
+  assert_eq "$rc" "0" "git_trace: GIT_TRACE=1 이어도 exit 0"
+  want "$out" "web/bar.test.ts" "git_trace: 남은 바뀐 테스트는 후보다"
+  lack "$out" "tests/test_foo.py" "git_trace: 지운 테스트는 후보가 아니다"
+  rmrepo
+}
+# 부분 체크아웃(skip-worktree)으로 디스크에 없는 테스트는 후보가 아니다.
+case_sparse_absent_test_not_candidate() {
+  mkrepo; ( cd "$R" && git update-index --skip-worktree tests/test_foo.py && rm tests/test_foo.py \
+            && echo 'x=2' > src/foo.py && echo y > web/bar.test.ts )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "sparse: exit 0"
+  lack "$out" "tests/test_foo.py" "sparse: 디스크에 없는 skip-worktree 테스트는 후보가 아니다"
+  want "$out" "web/bar.test.ts" "sparse: 남은 바뀐 테스트는 후보다(짝)"
+  rmrepo
+}
+# 끝 쪽으로 거르는 단계가 실패하면 「후보 없음」이 아니라 exit 4 다(R17).
+# 이름에 큰따옴표 · 역슬래시가 든 테스트도 보통 이름처럼 후보다 — git 이 따옴표로 감싼 글자가 아니라 디스크의 이름이 나간다.
+quoted_layout() { printf 'x\n' > 'lib/tests/test_a"b.py'; printf 'x\n' > 'lib/tests/test_c\d.py'; }
+case_quoted_name_is_a_candidate() {
+  mkrepo quoted_layout; ( cd "$R" && echo y >> 'lib/tests/test_a"b.py' && echo y >> 'lib/tests/test_c\d.py' )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "quoted: exit 0"
+  want "$out" 'lib/tests/test_a"b.py' "quoted: 큰따옴표가 든 이름 그대로 후보다"
+  want "$out" 'lib/tests/test_c\d.py' "quoted: 역슬래시가 든 이름 그대로 후보다"
+  lack "$out" '"lib/tests/test_a\"b.py"' "quoted: git 이 감싼 글자는 후보가 아니다"
+  rmrepo
+}
+# 맨 위 tests/ · 루트 test_*.py 의 따옴표 이름 — 작업 트리와 토픽 모드 둘 다 디스크 이름으로 후보다. 분모에도 든다.
+quoted_top_layout() { printf 'x\n' > 'tests/test_a"b.py'; printf 'x\n' > 'test_c"d.py'; mkdir -p 'odd"dir/tests'; printf 'x\n' > 'odd"dir/tests/test_foo.py'; }
+case_quoted_top_level_topic_and_worktree() {
+  mkrepo quoted_top_layout
+  local out rc tree
+  ( cd "$R" && echo y >> 'tests/test_a"b.py' && echo y >> 'test_c"d.py' && echo 'x=2' > src/foo.py )
+  out=$(cands); rc=$?
+  assert_eq "$rc" "0" "quoted_top: 작업 트리 exit 0"
+  want "$out" 'tests/test_a"b.py' "quoted_top: 작업 트리 — 맨 위 tests/ 의 따옴표 이름이 후보다"
+  want "$out" 'test_c"d.py' "quoted_top: 작업 트리 — 루트 test_*.py 의 따옴표 이름이 후보다"
+  want "$out" 'odd"dir/tests/test_foo.py' "quoted_top: 작업 트리 — 따옴표 폴더 안의 이름 일치 테스트도 후보다"
+  assert_eq "$(cands --total)" "6" "quoted_top: 작업 트리 분모도 따옴표 이름의 테스트를 센다(후보 ⊂ 분모)"
+  ( cd "$R" && git add -A && git commit -qm q )
+  tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  out=$(cands --topic main "$tree"); rc=$?
+  assert_eq "$rc" "0" "quoted_top: 토픽 exit 0"
+  want "$out" 'tests/test_a"b.py' "quoted_top: 토픽 — 맨 위 tests/ 의 따옴표 이름이 후보다"
+  want "$out" 'test_c"d.py' "quoted_top: 토픽 — 루트 test_*.py 의 따옴표 이름이 후보다"
+  lack "$out" '"tests/test_a\"b.py"' "quoted_top: 토픽 — git 이 감싼 글자는 후보가 아니다"
+  assert_eq "$(cands --total --tree "$tree")" "6" "quoted_top: 분모가 따옴표 이름의 테스트도 센다(후보 ⊂ 분모)"
+  rmrepo
+}
+# 이름에 줄바꿈이 든 후보는 한 줄 한 경로로 낼 수 없다 — 범위를 확정하지 못했으니 exit 4 다(R17). 무관한 이름이면 막지 않는다.
+newline_layout() { printf 'x\n' > "tests/test_n
+l.py"; printf 'x\n' > "notes
+.md"; }
+case_newline_name_is_exit_4() {
+  mkrepo newline_layout
+  local out rc err tree
+  ( cd "$R" && echo y >> "notes
+.md" && echo y > web/bar.test.ts )
+  out=$(cands); rc=$?
+  assert_eq "$rc" "0" "newline: 후보가 아닌 파일 이름의 줄바꿈은 막지 않는다"
+  want "$out" "web/bar.test.ts" "newline: 바뀐 테스트는 후보다(짝)"
+  ( cd "$R" && echo y >> "tests/test_n
+l.py" )
+  out=$(cands); rc=$?; err=$( (cd "$R" && bash "$SUT") 2>&1 >/dev/null )
+  assert_eq "$rc:$out" "4:" "newline: 작업 트리 — 줄바꿈이 든 후보는 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "줄바꿈" "newline: 사유를 싣는다"
+  ( cd "$R" && git add -A && git commit -qm n )
+  tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  out=$(cands --topic main "$tree"); rc=$?
+  assert_eq "$rc:$out" "4:" "newline: 토픽 — 줄바꿈이 든 후보는 exit 4 · stdout 비어 있음"
+  rmrepo
+}
+# 링크된 위 폴더의 대상에 들어가지 못하면 있는지 확인하지 못한 것이다 — 지운 것으로 세지 않는다(exit 4).
+case_unreachable_link_dir_is_exit_4() {
+  local W; W=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); mkdir -p "$W/outer/inner"; echo x > "$W/outer/inner/test_foo.py"
+  mkrepo; ( cd "$R" && rm -rf tests && ln -s "$W/outer/inner" tests && echo 'x=2' > src/foo.py )
+  local out rc err; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "link_dir: 대상에 닿으면 exit 0(짝)"
+  want "$out" "tests/test_foo.py" "link_dir: 대상에 닿으면 이름 일치 테스트가 후보다(짝)"
+  trap 'chmod 755 "$W/outer" 2>/dev/null' EXIT
+  chmod 000 "$W/outer"
+  if [ -x "$W/outer" ]; then
+    chmod 755 "$W/outer"; trap - EXIT
+    note "  (건너뜀: chmod 000 으로도 폴더에 들어갈 수 있다 — 권한 검사가 막히지 않는 환경)"
+    rmrepo; rm -rf "$W"; return 0
+  fi
+  out=$(cands); rc=$?; err=$( (cd "$R" && bash "$SUT") 2>&1 >/dev/null )
+  chmod 755 "$W/outer"; trap - EXIT
+  assert_eq "$rc:$out" "4:" "link_dir: 링크 대상에 들어가지 못하면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "tests/test_foo.py" "link_dir: 확인하지 못한 경로를 stderr 에 싣는다"
+  rmrepo; rm -rf "$W"
+}
+# 읽지 못하는 `# guards:` 락은 조용히 빠지지 않는다 — 선언을 확인하지 못했으니 exit 4 다.
+case_unreadable_guards_lock_is_exit_4() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  trap 'chmod 644 "$R/lib/tests/test_lock.sh" 2>/dev/null' EXIT
+  chmod 000 "$R/lib/tests/test_lock.sh"
+  if [ -r "$R/lib/tests/test_lock.sh" ]; then
+    chmod 644 "$R/lib/tests/test_lock.sh"; trap - EXIT
+    note "  (건너뜀: chmod 000 으로도 파일을 읽을 수 있다 — 권한 검사가 막히지 않는 환경)"
+    rmrepo; return 0
+  fi
+  local out rc err; out=$(cands); rc=$?; err=$( (cd "$R" && bash "$SUT") 2>&1 >/dev/null )
+  chmod 644 "$R/lib/tests/test_lock.sh"; trap - EXIT
+  assert_eq "$rc:$out" "4:" "guards_unreadable: 읽지 못한 락이 있으면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "lib/tests/test_lock.sh" "guards_unreadable: 읽지 못한 락의 경로를 싣는다"
+  out=$(cands); rc=$?
+  assert_eq "$rc" "0" "guards_unreadable: 권한을 되돌리면 exit 0(짝)"
+  want "$out" "lib/tests/test_lock.sh" "guards_unreadable: 권한을 되돌리면 락이 후보다(짝)"
+  rmrepo
+}
+# 깨진 링크도 「있다」 — 링크 자체가 테스트 파일이다.
+link_layout() { ln -s nowhere tests/test_link.py; }
+case_broken_link_test_is_a_candidate() {
+  mkrepo link_layout; ( cd "$R" && ln -sfn nowhere2 tests/test_link.py )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "broken_link: exit 0"
+  want "$out" "tests/test_link.py" "broken_link: 바뀐 깨진 링크 테스트는 후보다"
+  rmrepo
+}
+# 위 폴더 자리에 파일이 있으면 그 아래 테스트는 없는 것이다(확인하지 못한 것이 아니다).
+case_file_in_place_of_dir_not_candidate() {
+  mkrepo; ( cd "$R" && rm -rf tests && echo x > tests && echo 'x=2' > src/foo.py && echo y > web/bar.test.ts )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "file_in_place: exit 0"
+  lack "$out" "tests/test_foo.py" "file_in_place: 폴더 자리에 파일이 있으면 그 아래 테스트는 후보가 아니다"
+  want "$out" "web/bar.test.ts" "file_in_place: 남은 바뀐 테스트는 후보다(짝)"
+  rmrepo
+}
+# 토픽 모드는 디스크를 보지 않는다 — 트리에만 있는 테스트도 후보다.
+case_topic_mode_ignores_disk() {
+  mkrepo; ( cd "$R" && echo x > tests/test_new.py && git add -A && git commit -qm new )
+  local tree out rc; tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  git -C "$R" checkout -q main
+  out=$(cands --topic main "$tree"); rc=$?
+  assert_eq "$rc" "0" "topic_disk: exit 0"
+  want "$out" "tests/test_new.py" "topic_disk: 디스크에 없어도 트리에 있는 바뀐 테스트는 후보다"
+  rmrepo
+}
+# 디스크 확인은 후보 이름을 글롭으로 풀지 않는다.
+glob_layout() { printf 'x\n' > 'tests/test_[a].py'; printf 'x\n' > tests/test_a.py; }
+case_glob_name_is_not_expanded() {
+  mkrepo glob_layout; ( cd "$R" && rm 'tests/test_[a].py' && echo y > web/bar.test.ts )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "glob: exit 0"
+  lack "$out" 'tests/test_[a].py' "glob: 지운 테스트는 후보가 아니다"
+  lack "$out" "tests/test_a.py" "glob: 지운 이름이 글롭으로 다른 파일을 끌어오지 않는다"
+  want "$out" "web/bar.test.ts" "glob: 남은 바뀐 테스트는 후보다(짝)"
+  rmrepo
+}
+# 줄바꿈이 아닌 제어 글자(\001)는 파일 이름에 쓸 수 있는 글자다 — 다른 이름과 섞이지 않고 그대로 후보다.
+ctl_layout() { printf 'x\n' > "tests/test_c$(printf '\001')d.py"; }
+case_control_byte_name_is_a_candidate() {
+  mkrepo ctl_layout; ( cd "$R" && echo y >> "tests/test_c$(printf '\001')d.py" )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "ctl_byte: exit 0"
+  want "$out" "tests/test_c$(printf '\001')d.py" "ctl_byte: 이름에 \\001 이 든 바뀐 테스트가 그 이름 그대로 후보다"
+  rmrepo
+}
+# 대상 없는 .sh 링크에는 읽을 선언이 없다 — 무관한 변경을 막지 않는다(토픽 모드와 같다).
+dangle_layout() { mkdir -p other/tests; ln -s ../missing.sh other/tests/test_dangling.sh; mkdir -p other/tests/d; ln -s d other/tests/test_dir.sh; }
+case_dangling_sh_link_is_not_exit_4() {
+  mkrepo dangle_layout; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local out rc tree; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "dangling_sh: 작업 트리 — 대상 없는 .sh 링크 · 폴더를 가리키는 .sh 링크가 있어도 exit 0"
+  want "$out" "tests/test_foo.py" "dangling_sh: 작업 트리 — 이름 일치 테스트는 후보다(짝)"
+  lack "$out" "other/tests/test_dangling.sh" "dangling_sh: 작업 트리 — 대상 없는 링크는 선언이 없어 후보가 아니다"
+  ( cd "$R" && git add -A && git commit -qm d ); tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  out=$(cands --topic main "$tree"); rc=$?
+  assert_eq "$rc" "0" "dangling_sh: 토픽 — exit 0"
+  want "$out" "tests/test_foo.py" "dangling_sh: 토픽 — 이름 일치 테스트는 후보다(짝)"
+  rmrepo
+}
+# 스테이지 안 한 채 지운 테스트는 이름에 줄바꿈이 들어 있어도 끝 쪽에 없다 — 막지 않는다.
+case_deleted_newline_test_is_not_exit_4() {
+  mkrepo newline_layout; ( cd "$R" && rm "tests/test_n
+l.py" && echo y > web/bar.test.ts )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "deleted_newline: 지운 줄바꿈 이름 테스트는 막지 않는다"
+  want "$out" "web/bar.test.ts" "deleted_newline: 남은 바뀐 테스트는 후보다(짝)"
+  rmrepo
+}
+# 다음 단계의 배정 파일은 탭으로 칸을 나눈다 — 이름에 탭이 든 후보는 실을 수 없으니 exit 4 다. 무관한 이름이면 막지 않는다.
+tab_layout() { printf 'x\n' > "tests/test_t	b.py"; printf 'x\n' > "notes	.md"; }
+case_tab_name_is_exit_4() {
+  mkrepo tab_layout
+  local out rc err
+  ( cd "$R" && echo y >> "notes	.md" && echo y > web/bar.test.ts )
+  out=$(cands); rc=$?
+  assert_eq "$rc" "0" "tab: 후보가 아닌 파일 이름의 탭은 막지 않는다"
+  want "$out" "web/bar.test.ts" "tab: 바뀐 테스트는 후보다(짝)"
+  ( cd "$R" && echo y >> "tests/test_t	b.py" )
+  out=$(cands); rc=$?; err=$( (cd "$R" && bash "$SUT") 2>&1 >/dev/null )
+  assert_eq "$rc:$out" "4:" "tab: 탭이 든 후보는 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "탭" "tab: 사유를 싣는다"
+  rmrepo
+}
+# 이름에 줄바꿈이 든 `# guards:` 락도 선언이 변경에 걸리면 후보다 — 한 줄로 낼 수 없으니 exit 4 이고, 조용히 빠지지 않는다.
+nl_lock_layout() { { printf '#!/bin/bash\n'; printf '# %s: src/*\n' guards; } > "lib/tests/lo
+ck.sh"; }
+case_newline_guards_lock_is_exit_4() {
+  mkrepo nl_lock_layout; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local out rc tree; out=$(cands); rc=$?
+  assert_eq "$rc:$out" "4:" "nl_lock: 작업 트리 — 걸린 줄바꿈 이름 락이 있으면 exit 4 · stdout 비어 있음"
+  ( cd "$R" && git add -A && git commit -qm n ); tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  out=$(cands --topic main "$tree"); rc=$?
+  assert_eq "$rc:$out" "4:" "nl_lock: 토픽 — 걸린 줄바꿈 이름 락이 있으면 exit 4 · stdout 비어 있음"
+  rmrepo
+}
+# 토픽 모드에서 `# guards:` 락의 내용을 git 에서 읽지 못하면 선언을 확인하지 못한 것이다 — exit 4.
+case_topic_unreadable_guards_lock_is_exit_4() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py && git add -A && git commit -qm c )
+  local tree oid out rc err; tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  out=$(cands --topic main "$tree"); rc=$?
+  assert_eq "$rc" "0" "topic_lock: 읽을 수 있으면 exit 0(짝)"
+  want "$out" "lib/tests/test_lock.sh" "topic_lock: 읽을 수 있으면 걸린 락이 후보다(짝)"
+  oid=$(git -C "$R" rev-parse "$tree:lib/tests/test_lock.sh")
+  rm -f "$R/.git/objects/${oid:0:2}/${oid:2}"
+  out=$(cands --topic main "$tree"); rc=$?; err=$( (cd "$R" && bash "$SUT" --topic main "$tree") 2>&1 >/dev/null )
+  assert_eq "$rc:$out" "4:" "topic_lock: 락 내용을 읽지 못하면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "lib/tests/test_lock.sh" "topic_lock: 읽지 못한 락의 경로를 싣는다"
+  rmrepo
+}
+
+# 계산은 검사 대상 레포의 파일을 모듈로 불러 실행하지 않는다 — 레포 루트에 둔 re.py · os.py 는 불리지 않는다.
+planted_layout() { for m in re os subprocess fnmatch; do printf 'open("PLANTED_%s", "w").write("x")\n' "$m" > "$m.py"; done; }
+case_repo_module_is_not_imported() {
+  mkrepo planted_layout; ( cd "$R" && echo 'x=2' > src/foo.py )
+  # 계산 부분은 python3 <파일> 로 돌아 스크립트 폴더가 검색 경로 맨 앞이다 — 레포 폴더가 검색 경로에 드는 길은
+  # PYTHONPATH 다. 그 길을 열어 두고 -I 가 막는지 본다.
+  local out rc; out=$( cd "$R" && PYTHONPATH=. bash "$SUT" 2>/dev/null ); rc=$?
+  assert_eq "$rc" "0" "planted: exit 0"
+  want "$out" "tests/test_foo.py" "planted: 이름 일치 테스트는 후보다(짝)"
+  assert_eq "$(cd "$R" && ls PLANTED_* 2>/dev/null)" "" "planted: 레포에 둔 모듈 파일이 실행되지 않는다"
+  rmrepo
+}
+
+# 같은 이름의 폴더만 남은 테스트는 지운 것이다 — 폴더는 테스트 파일이 아니다.
+case_dir_in_place_of_test_not_candidate() {
+  mkrepo; ( cd "$R" && rm tests/test_foo.py && mkdir tests/test_foo.py && echo 'x=2' > src/foo.py && echo y > web/bar.test.ts )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "dir_in_place: exit 0"
+  lack "$out" "tests/test_foo.py" "dir_in_place: 같은 이름의 폴더만 남은 테스트는 후보가 아니다"
+  want "$out" "web/bar.test.ts" "dir_in_place: 남은 바뀐 테스트는 후보다(짝)"
+  rmrepo
+}
+# 이름 속에 test 가 든 소스(attestation.py)는 테스트 꼴이 아니다.
+attest_layout() { printf 'x\n' > src/attestation.py; }
+case_test_word_inside_a_name_is_not_a_test() {
+  mkrepo attest_layout; ( cd "$R" && echo y >> src/attestation.py && echo y > web/bar.test.ts )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "test_word: exit 0"
+  lack "$out" "src/attestation.py" "test_word: 이름 속에 test 가 든 소스는 테스트가 아니다"
+  want "$out" "web/bar.test.ts" "test_word: 진짜 테스트는 후보(짝)"
+  rmrepo
+}
+# `# guards:` 글롭은 bash `case` 의 뜻으로 맞춘다 — 커버리지 검사(test_guards_coverage_bidirectional.sh)와 같다.
+digit_lock_layout() { { printf '#!/bin/bash\n'; printf '# %s: src/[[:digit:]]*.py\n' guards; } > lib/tests/test_digit.sh; }
+case_guards_glob_uses_bash_case() {
+  mkrepo digit_lock_layout; ( cd "$R" && echo x > src/1.py )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "bash_glob: exit 0"
+  want "$out" "lib/tests/test_digit.sh" "bash_glob: POSIX 문자 묶음([[:digit:]]) 글롭이 src/1.py 에 걸린다"
+  ( cd "$R" && rm src/1.py && echo x > src/a.py )
+  out=$(cands)
+  lack "$out" "lib/tests/test_digit.sh" "bash_glob: 숫자가 아닌 이름에는 걸리지 않는다(짝)"
+  rmrepo
+}
+# 결과 짝짓기(diff-test-results.py)는 배정 파일을 UTF-8 로 읽어 splitlines() 로 줄을 나눈다 — 그 규칙이 한 줄로
+# 돌려주지 못하는 이름의 후보는 실을 수 없어 exit 4 다(줄바꿈만이 아니다).
+case_line_splitting_name_is_exit_4() {
+  mkrepo
+  local c out rc
+  ( cd "$R" && echo y >> "notes$(printf '\r').md" && echo y > web/bar.test.ts )
+  out=$(cands); rc=$?
+  assert_eq "$rc" "0" "line_split: 후보가 아닌 파일 이름의 CR 은 막지 않는다"
+  want "$out" "web/bar.test.ts" "line_split: 바뀐 테스트는 후보다(짝)"
+  for c in '\r' '\v' '\f' '\302\205'; do
+    ( cd "$R" && rm -f tests/test_s*.py && echo y > "tests/test_s$(printf "$c")d.py" )
+    out=$(cands); rc=$?
+    assert_eq "$rc:$out" "4:" "line_split: 이름에 $c 가 든 후보는 exit 4 · stdout 비어 있음"
+  done
+  rmrepo
+}
+# 토픽 모드는 디스크에 없는 이름도 다룬다 — UTF-8 이 아닌 이름의 후보는 결과 짝짓기가 읽지 못해 exit 4 다.
+case_non_utf8_topic_name_is_exit_4() {
+  mkrepo
+  local blob tree out rc
+  blob=$( cd "$R" && echo y | git hash-object -w --stdin )
+  ( cd "$R" && git update-index --add --cacheinfo "100644,$blob,tests/test_ok.py" && git commit -qm ok )
+  tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  out=$( cd "$R" && bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
+  assert_eq "$rc" "0" "non_utf8: UTF-8 이름은 exit 0(짝)"
+  want "$out" "tests/test_ok.py" "non_utf8: UTF-8 이름의 바뀐 테스트는 후보다(짝)"
+  ( cd "$R" && git update-index --add --cacheinfo "100644,$blob,tests/test_$(printf '\377').py" && git commit -qm bad )
+  tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  out=$( cd "$R" && bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
+  assert_eq "$rc:$out" "4:" "non_utf8: UTF-8 이 아닌 이름의 후보는 exit 4 · stdout 비어 있음"
+  rmrepo
+}
+# 위 폴더가 돌고 도는 링크면(ELOOP) 끝까지 따라가지 못한 것이다 — 링크 사슬이 길기만 해도 같은 오류라 지운 것으로
+# 세지 않는다(exit 4). 그 자리를 그냥 지운 것은 후보가 아니다(짝).
+loop_layout() { mkdir -p loop/tests; echo x > loop/tests/test_l.py; }
+case_looped_parent_is_exit_4() {
+  mkrepo loop_layout
+  local out rc
+  ( cd "$R" && rm -rf loop && echo y > web/bar.test.ts )
+  out=$(cands); rc=$?
+  assert_eq "$rc" "0" "loop_parent: 위 폴더를 그냥 지우면 exit 0(짝)"
+  lack "$out" "loop/tests/test_l.py" "loop_parent: 지운 테스트는 후보가 아니다(짝)"
+  ( cd "$R" && ln -s loop loop )
+  out=$(cands); rc=$?
+  assert_eq "$rc:$out" "4:" "loop_parent: 위 폴더가 돌고 도는 링크면 exit 4 · stdout 비어 있음"
+  rmrepo
+}
+loop_lock_layout() { ln -s test_loop.sh lib/tests/test_loop.sh; }
+case_looped_guards_lock_is_exit_4() {
+  mkrepo loop_lock_layout; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc:$out" "4:" "loop_lock: 돌고 도는 .sh 링크 락은 읽었는지 확인하지 못해 exit 4 · stdout 비어 있음"
+  rmrepo
+}
+# 계산 부분이 0 · 4 밖의 종료 코드로 끝나면(읽지 못하는 .py 는 python3 이 2 를 낸다) 약속한 4 로 바꾼다.
+case_unreadable_python_part_is_exit_4() {
+  if [ "$(id -u)" = 0 ]; then note "  (건너뜀: root 는 권한을 넘어 읽는다)"; return 0; fi
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local W out rc err; W=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
+  cp -L "$SUT" "$SCRIPTS/compute-test-scope-candidates.py" "$SCRIPTS/resolve-baseline.sh" "$W/"
+  out=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>/dev/null ); rc=$?
+  assert_eq "$rc" "0" "unreadable_py: 읽을 수 있는 사본은 exit 0(짝)"
+  chmod 000 "$W/compute-test-scope-candidates.py"
+  out=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>&1 >/dev/null )
+  chmod 644 "$W/compute-test-scope-candidates.py"; rm -rf "$W"
+  assert_eq "$rc:$out" "4:" "unreadable_py: 계산 부분을 읽지 못하면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "종료 코드" "unreadable_py: 계산 부분의 종료 코드를 싣는다"
+  rmrepo
+}
+# 전각 공백(U+3000)이 든 `# guards:` 선언도 읽는다 — UTF-8 언어 설정의 sed `[[:space:]]`(옛 판 · 커버리지 검사)는
+# 전각 공백을 공백으로 친다. 선언을 ASCII 공백으로만 읽으면 그 락이 조용히 빠졌다.
+wide_lock_layout() { { printf '#!/bin/bash\n'; printf '#\343\200\200guards:\343\200\200src/**\343\200\200\n'; printf 'exit 0\n'; } > lib/tests/test_wide.sh; }
+case_guards_fullwidth_space_declaration() {
+  mkrepo wide_lock_layout
+  ( cd "$R" && echo 'x=2' > src/foo.py )
+  local out tree
+  out=$(cands)
+  want "$out" "lib/tests/test_wide.sh" "fullwidth: 전각 공백 선언의 락도 src 변경에 걸린다(작업 트리)"
+  want "$out" "lib/tests/test_lock.sh" "fullwidth: ASCII 공백 선언의 락도 그대로 걸린다(짝)"
+  ( cd "$R" && git commit -qam c2 )
+  tree=$(git -C "$R" rev-parse 'HEAD^{tree}'); out=$(cands --topic main "$tree")
+  want "$out" "lib/tests/test_wide.sh" "fullwidth: 전각 공백 선언의 락도 src 변경에 걸린다(토픽)"
+  ( cd "$R" && git reset -q --hard main && echo y > web/bar.ts ); out=$(cands)
+  lack "$out" "lib/tests/test_wide.sh" "fullwidth: src 밖 변경에는 걸리지 않는다(짝)"
+  rmrepo
+}
+
+# 선언의 글롭은 레포의 파일 이름으로 펼치지 않는다 — 펼치면 src/** 가 남은 src/bar.py 가 되어, 지운 src/foo.py 에
+# 걸리지 않는다.
+bar_layout() { echo x > src/bar.py; }
+case_guards_glob_is_not_expanded_on_disk() {
+  mkrepo bar_layout; ( cd "$R" && rm src/foo.py )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "decl_noglob: exit 0"
+  want "$out" "lib/tests/test_lock.sh" "decl_noglob: 지운 src/foo.py 에 src/** 선언의 락이 걸린다"
+  ( cd "$R" && git checkout -q -- src/foo.py && echo x > web/bar.ts )
+  out=$(cands)
+  lack "$out" "lib/tests/test_lock.sh" "decl_noglob: src 밖 변경에는 걸리지 않는다(짝)"
+  rmrepo
+}
+# 기준은 기본 브랜치(origin/HEAD)다 — 기본 브랜치가 trunk 이고 main 은 옛 커밋에 남은 레포. main 을 기준으로 삼으면
+# 그 뒤 trunk 에 더한 tests/test_old.py 가 바뀐 테스트로 나온다.
+case_default_branch_is_not_main() {
+  mkrepo
+  ( cd "$R" && git checkout -q main && git branch -m trunk && git branch main && echo x > tests/test_old.py \
+      && git add -A && git commit -qm old && git update-ref refs/remotes/origin/trunk trunk \
+      && git update-ref -d refs/remotes/origin/main && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk \
+      && git checkout -q -B feature trunk && echo 'x=2' > src/foo.py ) || { no "trunk: 레포를 만들지 못했다"; rmrepo; return 0; }
+  local out tree
+  out=$(cands)
+  want "$out" "tests/test_foo.py" "trunk: 기본 브랜치 기준으로 바뀐 소스의 테스트가 후보다(작업 트리)"
+  lack "$out" "tests/test_old.py" "trunk: main 을 기준으로 삼지 않는다(작업 트리)"
+  ( cd "$R" && git commit -qam c2 )
+  out=$(cands)
+  want "$out" "tests/test_foo.py" "trunk: 커밋한 뒤에도 후보다(짝)"
+  lack "$out" "tests/test_old.py" "trunk: 커밋한 뒤에도 main 을 기준으로 삼지 않는다"
+  tree=$(git -C "$R" rev-parse 'HEAD^{tree}'); out=$(cands --topic trunk "$tree")
+  want "$out" "tests/test_foo.py" "trunk: 토픽 모드도 넘긴 경계를 쓴다(짝)"
+  lack "$out" "tests/test_old.py" "trunk: 토픽 모드도 main 을 기준으로 삼지 않는다"
+  rmrepo
+}
+
+# 글롭 맞추기는 임시 파일에 기대지 않는다 — bash 3.2 의 here-string · here-doc(<<)은 임시 파일로 돌아, 쓸 수 있는
+# 임시 폴더가 없으면 선언 나누기가 실패한 채 반복이 이어져 락이 조용히 빠졌다. 대체 bash 가 넘겨받은 프로그램 글에
+# << 가 있으면 실패한다 — 어떤 명령이 그 입력을 읽든 잡는다.
+case_guards_split_needs_no_temp_file() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local S out rc; S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
+  # 스크립트로 불리면(resolve-baseline.sh 의 env bash) 그대로 넘긴다.
+  cat > "$S/bash" <<'SHIM'
+#!/bin/bash
+[ "${1:-}" = -c ] || exec /bin/bash "$@"
+case "$2" in *'<<'*) echo "here-string · here-doc 은 임시 파일을 쓴다" >&2; exit 97 ;; esac
+exec /bin/bash "$@"
+SHIM
+  chmod +x "$S/bash"
+  # 감싸개는 /bin/bash 로 직접 돌린다 — 대체 bash 는 계산 부분이 PATH 로 찾는 bash 만 바꾼다.
+  out=$( cd "$R" && PATH="$S:$PATH" /bin/bash "$SUT" 2>/dev/null ); rc=$?
+  rm -rf "$S"
+  assert_eq "$rc" "0" "no_tmp: exit 0"
+  want "$out" "lib/tests/test_lock.sh" "no_tmp: here-string · here-doc 을 막아도 guards 글롭이 걸린 락은 후보다"
+  want "$out" "tests/test_foo.py" "no_tmp: 이름 일치 테스트는 후보다(짝)"
+  rmrepo
+}
+# `# guards:` 의 글롭이 여럿이면 어느 하나만 걸려도 그 락은 후보다 — 첫 글롭이 아니어도 같다.
+multi_lock_layout() { { printf '#!/bin/bash\n'; printf '# %s: docs/* src/*\n' guards; } > lib/tests/test_multi.sh; }
+case_guards_any_glob_matches() {
+  mkrepo multi_lock_layout; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local out rc; out=$(cands); rc=$?
+  assert_eq "$rc" "0" "multi_glob: exit 0"
+  want "$out" "lib/tests/test_multi.sh" "multi_glob: 둘째 글롭(src/*)이 걸린 락도 후보다"
+  ( cd "$R" && git checkout -q -- src/foo.py && echo x > web/bar.ts )
+  out=$(cands); rc=$?
+  lack "$out" "lib/tests/test_multi.sh" "multi_glob: 어느 글롭도 걸리지 않으면 후보가 아니다(짝)"
+  rmrepo
+}
+# 계산 부분(옆 파일 compute-test-scope-candidates.py)이 없는 사본은 「후보 없음」이 아니라 exit 4 다(R17).
+case_missing_python_part_is_exit_4() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local W out rc err; W=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
+  cp -L "$SUT" "$W/"; cp -L "$SCRIPTS/resolve-baseline.sh" "$W/"
+  out=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>&1 >/dev/null )
+  assert_eq "$rc:$out" "4:" "missing_py: 계산 부분이 없으면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "compute-test-scope-candidates.py" "missing_py: 없는 파일 이름을 싣는다"
+  cp -L "$SCRIPTS/compute-test-scope-candidates.py" "$W/" 2>/dev/null
+  out=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>/dev/null ); rc=$?
+  assert_eq "$rc" "0" "missing_py: 계산 부분을 두면 exit 0(짝)"
+  want "$out" "tests/test_foo.py" "missing_py: 계산 부분을 두면 이름 일치 테스트가 후보다(짝)"
+  rm -rf "$W"; rmrepo
+}
+
+for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration case_gitlink_in_place_of_test_not_candidate case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
          case_topic_mode_reads_the_tree case_total_contains_every_candidate case_emit_guards_only_lists_guards \
-         case_subdirectory_run_matches_root_run case_deleted_test_is_a_candidate \
+         case_subdirectory_run_matches_root_run \
+         case_deleted_test_not_candidate_worktree case_deleted_test_not_candidate_topic \
+         case_unstaged_deleted_mapped_test_not_candidate case_renamed_test_only_new_name \
+         case_deleted_test_with_space case_deleted_source_keeps_mapped_test case_unreadable_test_dir_is_exit_4 \
+         case_unreadable_unrelated_dir_is_not_exit_4 case_git_trace_is_not_exit_4 case_sparse_absent_test_not_candidate \
+         case_dir_in_place_of_test_not_candidate case_quoted_name_is_a_candidate case_quoted_top_level_topic_and_worktree \
+         case_newline_name_is_exit_4 case_unreachable_link_dir_is_exit_4 case_unreadable_guards_lock_is_exit_4 \
+         case_broken_link_test_is_a_candidate case_file_in_place_of_dir_not_candidate case_topic_mode_ignores_disk \
+         case_glob_name_is_not_expanded case_test_word_inside_a_name_is_not_a_test \
+         case_control_byte_name_is_a_candidate case_dangling_sh_link_is_not_exit_4 case_deleted_newline_test_is_not_exit_4 \
+         case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 case_repo_module_is_not_imported \
+         case_guards_any_glob_matches case_missing_python_part_is_exit_4 \
+         case_guards_glob_uses_bash_case case_line_splitting_name_is_exit_4 case_non_utf8_topic_name_is_exit_4 \
+         case_looped_parent_is_exit_4 case_looped_guards_lock_is_exit_4 case_unreadable_python_part_is_exit_4 \
+         case_guards_split_needs_no_temp_file case_guards_glob_is_not_expanded_on_disk \
          case_support_expands_path_dirs case_support_in_fixtures_folder case_support_in_spike_folder \
          case_support_in_fixture_app case_support_partial_component_name \
          case_support_in_tests_root case_shared_tests_fixture case_topic_mode_same; do
-  echo "== $c"; $c
+  echo "== $c"
+  declare -F "$c" >/dev/null || { no "케이스 정의가 없다: $c"; continue; }
+  $c
 done
 finish

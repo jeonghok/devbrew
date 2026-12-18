@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """team_layout.py — team 형식(머리말 `layout: team`)의 이름과 경로가 나오는 한 곳.
 
-표준 라이브러리만 import 한다 — 다른 모듈이 이 모듈을 import 하므로 거꾸로 import 하면 돈다.
+표준 라이브러리와 형제 plugin_tag(없어도 불러진다)만 import 한다 — 다른 모듈이 이 모듈을 import 하므로 거꾸로 import 하면 돈다.
 경로는 상수를 `/` 로 이어 만든다. 읽기만 한다(파일을 쓰지 않는다).
 
 명령줄: team_layout.py check --roadmap <로드맵 파일> [--base <ref>]
@@ -15,11 +15,17 @@ import sys
 from pathlib import Path
 from typing import NamedTuple, Optional
 
+try:
+    import plugin_tag  # 형제 사본 — 없는 사본에서도 이 모듈은 불러진다(check 의 사유 줄이 이름 자리에 devbrew 를 쓴다)
+except ImportError:
+    plugin_tag = None
+
 LAYOUT_KEY = "layout"
 LAYOUT_TEAM = "team"
 LAYOUTS = (LAYOUT_TEAM,)
-ROLES = ("leader", "designer", "writer", "worker")
-LEADER_ROLE = ROLES[0]
+LEADER_ROLE = "leader"
+WORKER_ROLE = "worker"
+ROLES = (LEADER_ROLE, WORKER_ROLE)
 
 ROADMAP_FILE = "roadmap.md"
 RULES_FILE = "RULES.md"
@@ -43,8 +49,8 @@ STAGES = ("design", "plan", "implement", "review")
 PLANNED_STAGES = ("plan", "implement", "review")
 PLAIN_FLOW_STAGES = ("진행 중", "결과 받음")   # 설계 없는 흐름의 단계 글자(설계 §10) — 브랜치 있음 · 받음 줄 있음
 
-# 단계의 기본 역할 — STAGES 의 차례와 같다. design 은 leader, plan · implement 는 worker, review 는 None(역할 문서를 주지 않는다, 설계 §6).
-_DEFAULT_ROLES = dict(zip(STAGES, (ROLES[0], ROLES[3], ROLES[3], None)))
+# 단계의 기본 역할 — 단계 이름으로 고른다. design 은 leader, plan · implement 는 worker, review 는 None(역할 문서를 주지 않는다, 설계 §6).
+_DEFAULT_ROLES = {"design": LEADER_ROLE, "plan": WORKER_ROLE, "implement": WORKER_ROLE, "review": None}
 
 _JOB_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 _PLAN_FILE_RE = re.compile(r"plan-([1-9][0-9]*)\.md")
@@ -91,6 +97,23 @@ def job_name_problem(name: str) -> Optional[str]:
         return "역할 이름(%s)은 작업 이름으로 쓰지 않는다" % name
     if not _JOB_NAME_RE.fullmatch(name):
         return "작업 이름은 영문자 · 숫자로 시작하고 영문자 · 숫자 · _ · - 만 쓴다(%r)" % name
+    return None
+
+
+def count_arg_problem(name: str, value: Optional[str]) -> Optional[str]:
+    """`--pr` · `--plan` 값이 1 이상의 숫자가 아닐 때의 사유 한 줄(값이 없으면 None — 있는지는 target_args_problem 이 본다)."""
+    if value is not None and not (value.isascii() and value.isdigit() and int(value) > 0):
+        return "--%s 는 1 이상의 숫자여야 한다: %r" % (name, value)
+    return None
+
+
+def target_args_problem(team: bool, pr: Optional[str], job: Optional[str], plan: Optional[str]) -> Optional[str]:
+    """로드맵 형식과 맞지 않는 대상 인자의 사유 한 줄 — team 형식은 `--job` · `--plan`, 옛 형식은 `--pr` 만 받는다."""
+    if team:
+        if pr is not None or job is None or plan is None:
+            return "team 형식은 --job 과 --plan 을 받고 --pr 은 받지 않는다"
+    elif pr is None or job is not None or plan is not None:
+        return "옛 형식은 --pr 을 받고 --job · --plan 은 받지 않는다"
     return None
 
 
@@ -267,7 +290,15 @@ def main(argv=None) -> int:
     # sys.path[0] 은 링크 대상의 폴더(shared/settings)라 플러그인에 남은 team_check 를 못 찾는다 —
     # 실행한 링크의 폴더(풀지 않는다)를 앞에 넣는다.
     sys.path.insert(0, str(Path(sys.argv[0]).absolute().parent))
-    import team_check  # noqa: E402 — 함수 안에서 가져온다(team_check 가 이 모듈을 가져오므로 맨 위에서 하면 import 가 돈다)
+    try:
+        import team_check  # noqa: E402 — 함수 안에서 가져온다(team_check 가 이 모듈을 가져오므로 맨 위에서 하면 import 가 돈다)
+    except ModuleNotFoundError as exc:
+        if exc.name != "team_check":
+            raise
+        # qg 사본에는 team_check 가 없다 — traceback 대신 사유 한 줄.
+        tag = plugin_tag.plugin_name() if plugin_tag is not None else "devbrew"
+        sys.stderr.write("[%s] 이 플러그인에는 check 명령이 없다 — spec-distill 의 scripts/team_layout.py check 로 부른다\n" % tag)
+        return 3
     return team_check.run(argv)
 
 

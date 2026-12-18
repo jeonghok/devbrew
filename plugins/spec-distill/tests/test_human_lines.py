@@ -6,10 +6,17 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_h
 """
 from __future__ import annotations
 
+import argparse
+import ast
+import calendar
+import os
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO / "plugins" / "spec-distill" / "scripts"
@@ -17,6 +24,10 @@ sys.path.insert(0, str(SCRIPTS))
 import human_lines as H  # noqa: E402
 import team_files as F  # noqa: E402
 import conductor_toc as TOC  # noqa: E402
+import conductor_ledger as CL  # noqa: E402
+import conductor_state as CS  # noqa: E402
+import repo_defaults as RD  # noqa: E402
+import team_status as TS  # noqa: E402
 
 S, E = "00000000-0000-4000-8000-00000000aaaa", "00000000-0000-4000-8000-000000000001"
 SPEC = "- spec 승인 · 2026-11-18 · 「승인 — 계획 담당자에게」 · design.md@51f1b64d · 근거 %s:%s#1" % (S, E)
@@ -174,6 +185,203 @@ class Body(unittest.TestCase):
             self.assertIn("아래 줄", H.body_of("design.md", "# 설계\n\n%s\n아래 줄\n" % title), repr(title))
             self.assertIn("아래 줄", H.body_of("INTENT.md", "## 목표\n\n%s\n아래 줄\n" % title), repr(title))
         self.assertNotIn("아래 줄", H.body_of("design.md", "# 설계\n\n## 결정 기록\n아래 줄\n"))   # 양성 대조
+
+
+GATE_INPUTS = ["spec 승인", "계획 검토 plan 1", "계획 검토 plan 12", "다시 시도 plan 2 시도 3", "다시 시도 구현 시도 1",
+               "계획 검토 plan 0", "계획 검토 plan 1x", " spec 승인", "spec 승인 ", "다시 시도 plan 1", "다시 시도 구현 시도 0", ""]
+# 고치기 전 코드를 한 번 돌려 얻은 값을 손으로 적었다 — (라벨, 관문) -> _gate_ok 의 답. 적지 않은 짝은 거짓이다.
+EXPECTED_GATE_OK = {(H.SKIP_LABEL, g): False for g in GATE_INPUTS}
+EXPECTED_GATE_OK.update({(H.RETRY_LABEL, g): False for g in GATE_INPUTS})
+EXPECTED_GATE_OK[(H.SKIP_LABEL, "spec 승인")] = True
+EXPECTED_GATE_OK[(H.SKIP_LABEL, "계획 검토 plan 1")] = True
+EXPECTED_GATE_OK[(H.SKIP_LABEL, "계획 검토 plan 12")] = True
+EXPECTED_GATE_OK[(H.RETRY_LABEL, "다시 시도 plan 2 시도 3")] = True
+EXPECTED_GATE_OK[(H.RETRY_LABEL, "다시 시도 구현 시도 1")] = True
+EXPECTED_SKIP_PLAN = {("건너뛴다", "spec 승인"): None, ("건너뛴다", "계획 검토 plan 1"): 1, ("건너뛴다", "계획 검토 plan 12"): 12,
+                      ("다시 시도한다", "다시 시도 plan 2 시도 3"): 2, ("다시 시도한다", "다시 시도 구현 시도 1"): None}
+EXPECTED_RETRY_OF = {"다시 시도 plan 2 시도 3": (2, 3), "다시 시도 구현 시도 1": (None, 1)}
+EXPECTED_HUMAN_ARGS_PLAN = {"spec 승인": None, "계획 검토 plan 1": 1, "계획 검토 plan 12": 12,
+                            "다시 시도 plan 2 시도 3": 2, "다시 시도 구현 시도 1": None}
+
+
+_DIGIT_GROUPS = ("[0-9", "[1-9", "\\d", "plan %s")   # 계획 번호 · 시도 수 자리를 정규식 · 보간으로 짓는 꼴
+_TABLE_OK = ("%d", "{plan}", "{attempt}")                # 허용 토큰 — 이름을 짓는 %d 서식과 관문 표 조각의 자리표시자
+
+
+def _gate_strings(path: Path) -> list:
+    """파일의 문자열 상수 가운데 「plan 」 과 숫자 묶음 꼴이 함께 든 것. 허용 토큰을 지운 뒤에도 묶음 꼴이 남으면 센다."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    out = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and "plan " in n.value.replace("--plan", ""):
+            rest = n.value
+            for ok in _TABLE_OK:
+                rest = rest.replace(ok, "")
+            if any(d in rest for d in _DIGIT_GROUPS):
+                out.append(n.value)
+    return out
+
+
+def _temp_repo(root: Path, settings) -> str:
+    def git(*a):
+        subprocess.run(["git", *a], cwd=str(root), check=True, capture_output=True, text=True)
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    (root / "a.txt").write_text("x\n", encoding="utf-8")
+    if settings is not None:
+        (root / ".devbrew.md").write_text(settings, encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "init")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    return str(root)
+
+
+class _Cwd:
+    def __init__(self, cwd):
+        self.cwd = cwd
+
+
+class GateReadersAgree(unittest.TestCase):
+    def test_gate_ok_table(self):          # _gate_ok(종류, 라벨, 관문)의 답 — 고치기 전과 같다
+        for gate in GATE_INPUTS:
+            for label in (H.SKIP_LABEL, H.RETRY_LABEL):
+                self.assertEqual(H._gate_ok(H.KIND_SKIP, label, gate), EXPECTED_GATE_OK[(label, gate)], (label, gate))
+
+    def test_skip_line_plan_table(self):   # 건너뜀 줄의 Line.plan — 관문 이름의 계획 번호
+        for (label, gate), want in EXPECTED_SKIP_PLAN.items():
+            raw = H.render(H.KIND_SKIP, "2026-11-18", label, "INTENT.md", "51f1b64d", S, E + "#1", gate)
+            line = H.parse(raw)
+            self.assertIsNotNone(line, (label, gate))
+            self.assertEqual(line.plan, want, (label, gate))
+
+    def test_ledger_readers_table(self):   # conductor_ledger._retry_of · _human_args(record) 의 계획 번호
+        for name, want in EXPECTED_RETRY_OF.items():
+            self.assertEqual(CL._retry_of(name), want, name)
+        for name, want in EXPECTED_HUMAN_ARGS_PLAN.items():
+            a = argparse.Namespace(human=H.KIND_SKIP, roadmap="r", job="E1", plan=None, gate=name, spec=None, line=None,
+                                   approval=None, choice=None, date=None)
+            self.assertEqual(CL._human_args(a, True), (H.KIND_SKIP, want, name), name)
+
+    def test_gate_on_readers_agree(self):  # 설정 파일 없음 · 끔 · 읽지 못하는 설정 · resolve 가 SettingsError — 참 · 거짓 · 참 · 참
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": os.path.join(tmp, "cfg")}):
+            repos = []
+            for i, settings in enumerate((None, "---\nhuman_gate: 끔\n---\n", "---\nhuman_gate: 아무말\n---\n")):
+                d = Path(tmp) / ("r%d" % i)
+                d.mkdir()
+                repos.append(_temp_repo(d, settings))
+            for cwd, want in zip(repos, (True, False, True)):
+                self.assertEqual(TS.Reader(_Cwd(cwd), "main", None, None).gate_on(), want, cwd)
+                self.assertEqual(CL._gate_on(cwd), want, cwd)
+            err = RD.SettingsError("unreadable", "repo", "x")
+            with mock.patch.object(RD, "resolve", side_effect=err):
+                self.assertTrue(TS.Reader(_Cwd(repos[1]), "main", None, None).gate_on())
+                self.assertTrue(CL._gate_on(repos[1]))
+
+    def test_parse_gate_round_trip(self):
+        for p in (1, 2, 12):
+            self.assertEqual(H.parse_gate(H.gate_name(H.KIND_PLAN, p)), H.Gate(H.KIND_PLAN, p, None))
+            for k in (1, 3):
+                self.assertEqual(H.parse_gate(H.retry_name(p, k)), H.Gate(H.GATE_RETRY, p, k))
+        self.assertEqual(H.parse_gate(H.gate_name(H.KIND_SPEC)), H.Gate(H.KIND_SPEC, None, None))
+        self.assertEqual(H.parse_gate(H.retry_name(None, 2)), H.Gate(H.GATE_RETRY, None, 2))
+        for bad in ("계획 검토 plan 0", "계획 검토 plan 1x", " spec 승인", "spec 승인 ", "다시 시도 plan 1", "", None):
+            self.assertIsNone(H.parse_gate(bad), bad)
+
+    def test_gate_name_regex_lives_in_one_place(self):   # 관문 이름의 「plan 」 과 숫자 묶음은 관문 표 한 곳에만 산다
+        with tempfile.TemporaryDirectory() as tmp:
+            for i, probe_src in enumerate(('X = re.compile(r" plan ([1-9][0-9]*)")', 'X = re.compile(r"계획 검토 plan ([0-9]+)")',
+                                           'X = re.compile(r" plan (\\d+)")', 'X = re.compile(r"계획 검토 plan ([0-9]+) %d")',
+                                           'X = re.compile(r"계획 검토 plan %s" % N)')):
+                probe = Path(tmp) / ("probe%d.py" % i)
+                probe.write_text(probe_src + "\n", encoding="utf-8")
+                self.assertEqual(len(_gate_strings(probe)), 1, probe_src)   # 양성 대조 — 심은 글은 잡힌다
+            ok = Path(tmp) / "ok.py"
+            ok.write_text('A = "계획 검토 plan {plan}"\nB = "%s plan %d @%s"\n', encoding="utf-8")
+            self.assertEqual(_gate_strings(ok), [])   # 허용 꼴은 잡지 않는다
+        for name in ("conductor_ledger.py", "human_lines.py"):
+            self.assertEqual(_gate_strings(SCRIPTS / name), [], name)
+
+
+class HolderHistory(unittest.TestCase):   # 설계 §2.2 — 기계 상태의 표지 세션 이력을 판정이 받는 꼴로
+    RM = "docs/r/roadmap.md"
+    A, B = "session-aaaa1111", "session-bbbb2222"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = os.path.realpath(tmp.name)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=self.root, check=True, capture_output=True)
+        self.path = CS.machine_path(Path(self.root) / ".claude" / "spec-distill", self.RM)
+        self.assertEqual(self.path, Path(self.root) / ".claude/spec-distill/conductor/r/machine.md")   # 임시 상태 루트(.git 옆)
+
+    def write(self, body, roadmap=None, writer="spec-distill 1.0.0"):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        head = "---\ntype: conductor-machine\nroadmap: %s\nwriter: %s\n---\n\n" % (roadmap or self.RM, writer)
+        self.path.write_text(head + body, encoding="utf-8")
+
+    def read(self):
+        import holder_history as HH
+        return HH.sessions(self.root, self.RM).holders()
+
+    def test_reads_holders_from_machine_state(self):
+        self.write("## 표지 세션\n\n- %s · 2026-12-01 10:00 +0900\n- %s · -\n" % (self.A, self.B))
+        self.assertEqual(self.read(), [H.Holder(self.A, calendar.timegm((2026, 12, 1, 1, 0, 0))), H.Holder(self.B, None)])
+
+    def test_absent_file_is_empty_and_broken_file_is_unreadable(self):
+        self.assertEqual(self.read(), [])
+        holders = "## 표지 세션\n\n- %s · 2026-12-01 10:00 +0900\n" % self.A
+        for name, kw in (("다른 로드맵", {"roadmap": "docs/other/r/roadmap.md"}), ("더 새 판", {"writer": "spec-distill 999.0.0"})):
+            self.write(holders, **kw)
+            with self.assertRaises(H.HistoryUnreadable, msg=name):
+                self.read()
+        self.write("## 모르는 절\n\n" + holders)
+        with self.assertRaises(H.HistoryUnreadable):
+            self.read()
+        self.write("## PR\n\n- feature/a · #12\n\n" + holders)                 # 다른 절이 깨졌다(PR 줄의 칸 수)
+        with self.assertRaises(CS.MachineError):
+            CS.load(self.path, self.RM)                                       # 양성 대조 — 거르지 않으면 깨진다
+        self.assertEqual([h.session for h in self.read()], [self.A])
+
+    def test_old_machine_state_without_the_section_is_empty(self):   # Review Focus 3
+        self.write("## PR\n\n\n## 실행 원장\n\n\n## 시작 승인\n\n- %s · 2026-10-18 10:00 · 남은 에픽 2 · agent 약 6\n" % self.A,
+                   writer="spec-distill 8.9.1")
+        self.assertEqual(self.read(), [])
+
+    def test_state_root_is_the_state_path_one(self):   # 사본(상태 계산 잠금)이 쓰는 쪽(state_path)과 같은 자리를 낸다
+        import contextlib
+        import io
+        import shutil
+        import holder_history as HH
+        import state_path as SP
+
+        def git(*a, cwd=None):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                            *a], cwd=cwd or self.root, check=True, capture_output=True)
+        git("commit", "-q", "--allow-empty", "-m", "처음")
+        sub = Path(self.root, "docs", "sub")
+        sub.mkdir(parents=True)
+        wt = Path(self.root + "-wt")
+        git("worktree", "add", "-q", str(wt))
+        self.addCleanup(shutil.rmtree, str(wt), True)
+        bare = Path(self.root, "bare.git")
+        git("init", "-q", "--bare", str(bare))
+        main = Path(self.root, ".claude", "spec-distill")
+        cases = (("일반 레포", self.root, {}, main), ("하위 폴더", str(sub), {}, main), ("linked worktree", str(wt), {}, main),
+                 ("bare 레포", str(bare), {}, bare / ".claude" / "spec-distill"),
+                 ("git 실패 물러섬", str(sub), {"GIT_DIR": str(Path(self.root, "no-such-git-dir"))}, sub / ".claude" / "spec-distill"))
+        for name, cwd, env, want in cases:
+            with self.subTest(name), mock.patch.dict(os.environ, env):
+                errs = []
+                for fn in (HH.state_root, SP.state_root):
+                    err = io.StringIO()
+                    with contextlib.redirect_stderr(err):
+                        got = fn(cwd)
+                    self.assertEqual(Path(got), want, fn.__module__)   # 양쪽 다 기대 자리 — 같은 틀린 값으로 함께 어긋나지 않는다
+                    errs.append(err.getvalue())
+                self.assertEqual(errs[0], errs[1])                    # 물러섬의 stderr 한 줄도 같다
+                self.assertEqual(bool(errs[0]), name == "git 실패 물러섬")
 
 
 if __name__ == "__main__":

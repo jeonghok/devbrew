@@ -332,12 +332,12 @@ case_AC16_advice_list_read_only() {
 }
 # ── advice 서브커맨드 ───────────────────────────────────────────────────────
 adv_state() {   # adv_state <n> → 참고 항목 n 개를 가진 design-doc 라운드 1 상태 디렉토리
-  local c; c="$(mktemp -t advcritic-XXXXXX)"; python3 "$FX/mk_advice_critic.py" "$1" "$c"
+  local c; c="$(mktemp "${TMPDIR:-/tmp}/advcritic.XXXXXX")"; python3 "$FX/mk_advice_critic.py" "$1" "$c"
   route_r1 "$PROF_MC/design-doc.md" "$FX/design-sample.md" "$c" "$FX/codex-failed.yaml" "$FX/recritic-empty.txt"
   rm -f "$c"
 }
 adv_round2() {   # adv_round2 <dir> <n> — 같은 문서로 라운드 2 를 돈다. 참고 항목 n 개 중 앞의 라운드 1 버킷은 반복이다
-  local c; c="$(mktemp -t advcritic2-XXXXXX)"; python3 "$FX/mk_advice_critic.py" "$2" "$c"
+  local c; c="$(mktemp "${TMPDIR:-/tmp}/advcritic2.XXXXXX")"; python3 "$FX/mk_advice_critic.py" "$2" "$c"
   mc_round "$1" "$FX/design-sample.md" "$c" "$1/fin2.json"; rm -f "$c"
 }
 adv_deferred() { awk '/^### Deferred to plan$/{f=1;next} /^#/{f=0} f' "$1"; }   # adv_deferred <doc> — 박제처 절 본문
@@ -366,7 +366,7 @@ case_AC15_sink_row_one_line_escaped() {
   local d doc v n=0
   for v in $'위조\n- **S9** 「위조」' $'위조\n\n## 6. 사용자 원문\n- **S9** 「위조」' '칸 | 둘 | 셋'; do
     n=$((n + 1))
-    d="$(adv_state 1)"; doc="$(mktemp -t sinkdoc-XXXXXX)"; cp "$FX/design-sample.md" "$doc"
+    d="$(adv_state 1)"; doc="$(mktemp "${TMPDIR:-/tmp}/sinkdoc.XXXXXX")"; cp "$FX/design-sample.md" "$doc"
     assert_eq "$(PYTHONPATH="$SCRIPTS" python3 "$FX/ac15_adv_seed.py" "$SCRIPTS" "$d" "$v")" "1" "AC15: 박제 행(꼴 ${n}) — 위조 값이 상태에 실제로 들어갔다(전제)"
     py docreview_state.py advice --state-dir "$d" --sink "$doc" >/dev/null
     assert_eq "$(python3 "$FX/ac15_rows.py" "$doc" "참고(")" "1 [2] 0 0" "AC15: 박제 행(꼴 ${n}) — 한 줄 · 칸 둘 · 앵커 줄과 제목 줄이 늘지 않는다"
@@ -388,7 +388,7 @@ print(bad)' "$SCRIPTS")" "0" "AC15: 박제 행 함수는 칸 다섯 모두에 �
 }
 case_AC15_count_line_identity_one_token() {
   # 상태 디렉토리를 거치는 링크 이름이 위조 꼴이어도 계수 줄(`advice --log-file`)은 한 줄이고 계수 줄 문법에 맞는다.
-  local d doc exp="" w k; d="$(adv_state 2)"; doc="$(mktemp -t identdoc-XXXXXX)"; cp "$FX/design-sample.md" "$doc"
+  local d doc exp="" w k; d="$(adv_state 2)"; doc="$(mktemp "${TMPDIR:-/tmp}/identdoc.XXXXXX")"; cp "$FX/design-sample.md" "$doc"
   for w in name grand realname realroot; do for k in plain nl u2028 u2029 space heading; do
     exp="${exp}${w} ${k} rc=0 anchors=0 heads=0 count_lines=1 same_as_plain=True
 "
@@ -398,7 +398,7 @@ case_AC15_count_line_identity_one_token() {
   rm -rf "$d" "$doc"
 }
 case_AC7_sink_idempotent() {
-  local d b doc before rc; d="$(adv_state 3)"; doc="$(mktemp -t sinkdoc-XXXXXX)"; cp "$FX/design-sample.md" "$doc"
+  local d b doc before rc; d="$(adv_state 3)"; doc="$(mktemp "${TMPDIR:-/tmp}/sinkdoc.XXXXXX")"; cp "$FX/design-sample.md" "$doc"
   py docreview_state.py advice --state-dir "$d" --sink "$doc" >/dev/null
   assert_eq "$(awk '/^### Deferred to plan$/{f=1;next} /^#/{f=0} f' "$doc" | grep -c '^| .* | 참고(')" "3" \
     "AC7: --sink 가 ### Deferred to plan 아래에 미박제 항목 3건을 표 행으로 적는다"
@@ -412,8 +412,8 @@ case_AC7_sink_idempotent() {
 case_AC15_identity_one_to_one_across_roots() {
   # 이름이 한글 글자만 다른(같은 길이) 두 상태 루트 — 이름 조각은 같게 치환되지만 정체는 달라야 하고 계수 줄이 둘 다 적힌다.
   local d r1 r2 doc i1 i2
-  d="$(adv_state 2)"; r1="$(mktemp -d -t identroot-XXXXXX)"; r2="$(mktemp -d -t identroot-XXXXXX)"
-  doc="$(mktemp -t identdoc-XXXXXX)"; cp "$FX/design-sample.md" "$doc"
+  d="$(adv_state 2)"; r1="$(mktemp -d "${TMPDIR:-/tmp}/identroot.XXXXXX")"; r2="$(mktemp -d "${TMPDIR:-/tmp}/identroot.XXXXXX")"
+  doc="$(mktemp "${TMPDIR:-/tmp}/identdoc.XXXXXX")"; cp "$FX/design-sample.md" "$doc"
   python3 "$FX/ac15_roots.py" "$d" "$r1" "$r2" "가나" "다라" > /dev/null
   i1="$(adv_ident "$r1/가나/.docreview/$(basename "$d")")"; i2="$(adv_ident "$r2/다라/.docreview/$(basename "$d")")"
   assert_eq "$([ "$i1" != "$i2" ] && echo differ || echo same)" "differ" "AC15: 한글 글자만 다른 두 루트의 리뷰 정체는 달라야 한다(치환이 손실이어도 일대일)"
@@ -425,7 +425,7 @@ case_AC15_identity_one_to_one_across_roots() {
   rm -rf "$d" "$r1" "$r2" "$doc"
 }
 case_AC17_count_line_carrier() {
-  local d e doc id_d; d="$(adv_state 2)"; e="$(adv_state 2)"; doc="$(mktemp -t logdoc-XXXXXX)"; cp "$FX/design-sample.md" "$doc"
+  local d e doc id_d; d="$(adv_state 2)"; e="$(adv_state 2)"; doc="$(mktemp "${TMPDIR:-/tmp}/logdoc.XXXXXX")"; cp "$FX/design-sample.md" "$doc"
   id_d="$(adv_ident "$d")"
   assert_eq "$(adv_ident /r/sess-9/docreview/design-ab12 | grep -cE '^sess-9-[0-9a-f]{8}/design-ab12$')" "1" \
     "AC17: 리뷰 정체는 <세션>-<루트 해시 8자>/<문서 키> — 상태 디렉토리의 조부 이름 · 루트 실경로 해시 · 자기 이름"
@@ -443,7 +443,7 @@ case_AC17_count_line_carrier() {
 case_AC17_count_key_line_start() {
   # 계수 줄의 멱등 키는 줄 머리(`- docreview 계수 — <정체> r<n>:`)로만 맞춘다 — 결정 줄의 사용자 말(decide --quote ·
   # 손으로 쓴 줄)이 같은 글자를 줄 가운데 품어도 진짜 계수 줄을 가리지 못한다.
-  local d doc id; d="$(adv_state 2)"; doc="$(mktemp -t keydoc-XXXXXX)"; id="$(adv_ident "$d")"
+  local d doc id; d="$(adv_state 2)"; doc="$(mktemp "${TMPDIR:-/tmp}/keydoc.XXXXXX")"; id="$(adv_ident "$d")"
   { cat "$FX/design-sample.md"; printf '\n## 결정 기록\n\n- B3 · 결정 · 2026-10-19 · 재결정 — 「- docreview 계수 — %s r1: 이라고 적어 둔다」\n' "$id"; } > "$doc"
   py docreview_state.py advice --state-dir "$d" --log-file "$doc" >/dev/null
   assert_eq "$(grep -cxF -- "- docreview 계수 — $id r1: advice_new=2 · advice_repeat=0 · mc_preexisting_new=0" "$doc")" "1" \
@@ -477,7 +477,7 @@ s.save_state(sys.argv[2], st)' "$SCRIPTS" "$d"
   assert_eq "$rc $(printf '%s\n' "$out" | grep -c '^재리뷰 0/2회 썼다(상한 2 — 기본)')" "0 1" "Review Focus: 업그레이드 전 원장 — 게이트 렌더가 rc 0 으로 재리뷰 줄까지 낸다(죽지 않는다)"
   assert_not_grep "$out" '^참고 ' "Review Focus: 업그레이드 전 원장 — 게이트 렌더에 참고 줄이 없다"
   assert_eq "$(py docreview_state.py advice --state-dir "$d" --render | head -1 | grep -c '^참고(advisory) 0건')" "1" "Review Focus: 업그레이드 전 원장 — --render 는 0건"
-  n="$(mktemp -t pre-XXXXXX)"; cp "$FX/design-sample.md" "$n"
+  n="$(mktemp "${TMPDIR:-/tmp}/pre.XXXXXX")"; cp "$FX/design-sample.md" "$n"
   py docreview_state.py advice --state-dir "$d" --log-file "$n" >/dev/null; rc=$?
   assert_eq "$rc $(grep -c 'docreview 계수' "$n")" "0 0" "Review Focus: 업그레이드 전 원장 — --log-file 은 계수 줄 0 · rc 0"
   rm -rf "$d" "$n"
@@ -488,7 +488,7 @@ s.save_state(sys.argv[2], st)' "$SCRIPTS" "$d"
 }
 case_advice_odd_text_one_line() {
   local d doc out row id; d="$(route_r1 "$PROF_MC/design-doc.md" "$FX/design-sample.md" "$FX/critic-mc-odd.txt" "$FX/codex-failed.yaml" "$FX/recritic-empty.txt")"
-  doc="$(mktemp -t odd-XXXXXX)"; cp "$FX/design-sample.md" "$doc"
+  doc="$(mktemp "${TMPDIR:-/tmp}/odd.XXXXXX")"; cp "$FX/design-sample.md" "$doc"
   out="$(py docreview_state.py advice --state-dir "$d" --sink "$doc" --render)"
   assert_eq "$out" "참고(advisory) 1건 — 게이트 질문이 아니고 승인을 막지 않는다 · 전문: ### Deferred to plan · 참고 목록 8줄(기본) · 요약 60자(기본)
 - [tradeoffs] #1-context — 파이프 | 가 든 요약이고 둘째 줄로 이어지며 한 줄 폭 예순 자를 넘기도록 길게 늘인 문장이다 — 끝에서…" \
@@ -512,7 +512,7 @@ case_advice_write_failure_loud() {   # 사용자 문서 쓰기 실패 — rc 1 �
     "쓰기 실패: 박제처에 못 쓰면 rc 1 · sink_write_failed 이고 표시로 넘어가지 않는다"
   assert_eq "$(st_yaml "$d" 'sorted((v["sunk"], v["shown"]) for v in st["advice"].values())')" "[(False, False), (False, False)]" \
     "쓰기 실패: 적히지 않은 항목은 sunk · shown 이 꺼진 채다"
-  doc="$(mktemp -t wfail-XXXXXX)"; cp "$FX/design-sample.md" "$doc"
+  doc="$(mktemp "${TMPDIR:-/tmp}/wfail.XXXXXX")"; cp "$FX/design-sample.md" "$doc"
   py docreview_state.py advice --state-dir "$d" --sink "$doc" --log-file "$gone" --render >"$d/out" 2>"$d/err"; rc=$?
   assert_eq "$rc $(grep -c log_write_failed "$d/err") $(grep -c . "$d/out") $(grep -c '| 참고(' "$doc")" "1 1 0 2" \
     "쓰기 실패: 계수 줄을 못 쓰면 rc 1 · log_write_failed — 박제는 이미 적혔고 표시는 하지 않는다"
@@ -521,7 +521,7 @@ case_advice_write_failure_loud() {   # 사용자 문서 쓰기 실패 — rc 1 �
   rm -rf "$d" "$doc"
 }
 case_advice_module_missing() {   # 원장 스크립트만 복사한 트리 — 다른 서브커맨드는 돌고 advice 만 사유를 내고 멈춘다
-  local t rc; t="$(mktemp -d -t advlone-XXXXXX)"; cp -L "$SCRIPTS/docreview_state.py" "$SCRIPTS/docreview_config.py" "$t/"
+  local t rc; t="$(mktemp -d "${TMPDIR:-/tmp}/advlone.XXXXXX")"; cp -L "$SCRIPTS/docreview_state.py" "$SCRIPTS/docreview_config.py" "$t/"
   python3 "$t/docreview_state.py" state-dir-for --root "$t/root" --doc "$FX/design-sample.md" >/dev/null 2>&1; rc=$?
   assert_eq "$rc" "0" "형제 부재: docreview_advice 가 없어도 원장 스크립트의 다른 서브커맨드는 돈다"
   python3 "$t/docreview_state.py" advice-list --state-dir "$t" >/dev/null 2>"$t/err"; rc=$?
@@ -530,7 +530,7 @@ case_advice_module_missing() {   # 원장 스크립트만 복사한 트리 — �
 }
 
 case_advice_sink_bullet_section() {   # 글머리 목록으로 된 Deferred 절 — 목록 뒤에 표 머리를 한 번 열고 행을 잇는다
-  local d doc sec; d="$(adv_state 3)"; doc="$(mktemp -t bulletdoc-XXXXXX)"
+  local d doc sec; d="$(adv_state 3)"; doc="$(mktemp "${TMPDIR:-/tmp}/bulletdoc.XXXXXX")"
   sed -e '/^| # | 항목 |$/d' -e 's/^|---|---|$/- 계획에서 정할 것 하나/' "$FX/design-sample.md" > "$doc"
   py docreview_state.py advice --state-dir "$d" --sink "$doc" >/dev/null
   sec="$(adv_deferred "$doc")"
@@ -549,8 +549,8 @@ case_advice_sink_bullet_section() {   # 글머리 목록으로 된 Deferred 절 
   rm -rf "$d" "$doc"
 }
 case_advice_sink_persists_before_later_steps() {   # 박제 성공 뒤 계수 · 표시가 죽어도 sunk 는 남고 재실행이 행을 겹쳐 적지 않는다
-  local d doc lf rc; d="$(adv_state 3)"; doc="$(mktemp -t persist-XXXXXX)"; cp "$FX/design-sample.md" "$doc"
-  lf="$(mktemp -t latin-XXXXXX)"; printf '## 결정 기록\n\n- caf\351\n' > "$lf"
+  local d doc lf rc; d="$(adv_state 3)"; doc="$(mktemp "${TMPDIR:-/tmp}/persist.XXXXXX")"; cp "$FX/design-sample.md" "$doc"
+  lf="$(mktemp "${TMPDIR:-/tmp}/latin.XXXXXX")"; printf '## 결정 기록\n\n- caf\351\n' > "$lf"
   py docreview_state.py advice --state-dir "$d" --sink "$doc" --log-file "$lf" --render >"$d/out" 2>"$d/err"; rc=$?
   assert_eq "$rc $(grep -c log_write_failed "$d/err") $(grep -cF "$lf" "$d/err") $(grep -c . "$d/out")" "1 1 1 0" \
     "박제 영속: UTF-8 이 아닌 계수 파일은 rc 1 · log_write_failed · 그 경로를 낸다(원장 탓 state_unreadable 이 아니다) · 표시 없음"
@@ -584,7 +584,7 @@ for v in st["advice"].values():
 s.save_state(sys.argv[2], st, "fixture: surrogate")' "$SCRIPTS" "$1"
 }
 case_advice_surrogate_sink_atomic() {   # 짝 없는 surrogate 가 사용자 문서를 0 바이트로 만들지 않는다
-  local d t doc before out rc; d="$(adv_state 1)"; adv_poison "$d"; t="$(mktemp -d -t surr-XXXXXX)"; doc="$t/doc.md"
+  local d t doc before out rc; d="$(adv_state 1)"; adv_poison "$d"; t="$(mktemp -d "${TMPDIR:-/tmp}/surr.XXXXXX")"; doc="$t/doc.md"
   cp "$FX/design-sample.md" "$doc"; before="$(wc -c < "$doc" | tr -d ' ')"
   out="$(py docreview_state.py advice --state-dir "$d" --sink "$doc" --render 2>"$t/err")"; rc=$?
   assert_eq "$rc $(printf '%s\n' "$out" | grep -c '^- \[component_relations\] #1-context — 외톨이 � 끝$')" "0 1" \
@@ -621,7 +621,7 @@ case_advice_surrogate_entry() {   # 리뷰어 출력(critic · codex · 재비�
   rm -rf "$d"
 }
 case_advice_text_encoding_exit() {   # 입구 정화를 안 거친 글자의 인코딩 실패 — 두 모듈 모두 text_encoding_invalid
-  local d doc rc f11; d="$(mc_r1)"; doc="$(mktemp -t encx-XXXXXX)"; cp "$FX/design-sample.md" "$doc"
+  local d doc rc f11; d="$(mc_r1)"; doc="$(mktemp "${TMPDIR:-/tmp}/encx.XXXXXX")"; cp "$FX/design-sample.md" "$doc"
   f11="$(fsum "$d" 'AD11:' '["id"]')"
   python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import docreview_state as s
 st = s.load_state(sys.argv[2])
@@ -694,7 +694,7 @@ for mc in (2, 0):
   rm -rf "$d"
 }
 case_advice_seed_gate_profile_yaml_broken() {   # 원장 프로필의 YAML 이 깨져도 게이트 렌더는 rc 0 으로 참고 줄을 낸다(판정 불가 → 줄을 낸다)
-  local d t rc; t="$(mktemp -d -t brokenprof-XXXXXX)"; cp "$PROF_MC/seed.md" "$t/seed.md"
+  local d t rc; t="$(mktemp -d "${TMPDIR:-/tmp}/brokenprof.XXXXXX")"; cp "$PROF_MC/seed.md" "$t/seed.md"
   d="$(route_r1 "$t/seed.md" "$FX/design-sample.md" "$FX/critic-mc-empty.txt" "$FX/codex-failed.yaml" "$FX/recritic-empty.txt")"
   printf -- '---\nlayer_rubric: [unclosed\n---\n' > "$t/seed.md"
   py docreview_state.py gate --state-dir "$d" --render >"$d/out" 2>"$d/err"; rc=$?
@@ -704,7 +704,7 @@ case_advice_seed_gate_profile_yaml_broken() {   # 원장 프로필의 YAML 이 �
 }
 case_advice_cli_text_surrogate_rejected() {   # 원장에 들어가는 자유 텍스트 CLI 인자의 짝 없는 surrogate — 저장 전에 거부
   local d f6 f14 before rc; d="$(mc_r1)"; f6="$(fsum "$d" 'AD6:' '["id"]')"; f14="$(fsum "$d" 'MC14:' '["id"]')"
-  before="$(mktemp -t ledger-XXXXXX)"; cp "$d/docreview-state.md" "$before"
+  before="$(mktemp "${TMPDIR:-/tmp}/ledger.XXXXXX")"; cp "$d/docreview-state.md" "$before"
   py docreview_state.py fix --state-dir "$d" --id "$f6" --event escalate --reason "$(printf 'bad \377 byte')" >/dev/null 2>"$d/err"; rc=$?
   assert_eq "$rc $(grep -c '"reason": "text_encoding_invalid", "arg": "--reason"' "$d/err") $(cmp -s "$before" "$d/docreview-state.md" && echo same)" "1 1 same" \
     "CLI 텍스트: fix escalate 의 비 UTF-8 --reason 은 rc 1 · text_encoding_invalid(--reason) 이고 원장 바이트가 그대로다"
@@ -717,7 +717,7 @@ case_advice_cli_text_surrogate_rejected() {   # 원장에 들어가는 자유 �
   rm -rf "$d" "$before"
 }
 case_advice_atomic_write_keeps_link_and_mode() {   # 원자 교체가 심볼릭 링크를 끊거나 권한 비트를 바꾸지 않는다
-  local d t; d="$(adv_state 2)"; t="$(mktemp -d -t atomw-XXXXXX)"
+  local d t; d="$(adv_state 2)"; t="$(mktemp -d "${TMPDIR:-/tmp}/atomw.XXXXXX")"
   cp "$FX/design-sample.md" "$t/real.md"; chmod 640 "$t/real.md"; ln -s real.md "$t/link.md"
   py docreview_state.py advice --state-dir "$d" --sink "$t/link.md" >/dev/null
   assert_eq "$([ -L "$t/link.md" ] && echo link) $(adv_deferred "$t/real.md" | grep -c '| 참고(') $(ls -l "$t/real.md" | cut -c1-10)" \
@@ -727,7 +727,7 @@ case_advice_atomic_write_keeps_link_and_mode() {   # 원자 교체가 심볼릭 
 
 # ── 박제 · 머리 없는 defer 행 뒤 ─────────────────────────────────────────────
 case_advice_sink_after_headerless_defer_row() {   # defer 가 적은 머리 없는 | 행은 표가 아니다 — 머리를 연다
-  local d doc sec; d="$(adv_state 3)"; doc="$(mktemp -t deferrow-XXXXXX)"
+  local d doc sec; d="$(adv_state 3)"; doc="$(mktemp "${TMPDIR:-/tmp}/deferrow.XXXXXX")"
   sed -e '/^| # | 항목 |$/d' -e 's/^|---|---|$/- 계획에서 정할 것 하나/' "$FX/design-sample.md" > "$doc"
   printf '| r0 | 머리 없는 defer 행 |\n' >> "$doc"
   py docreview_state.py advice --state-dir "$d" --sink "$doc" >/dev/null
@@ -750,7 +750,7 @@ case_advice_sink_after_headerless_defer_row() {   # defer 가 적은 머리 없�
 
 # ── 계수 줄 · 박제처가 결정 기록의 하위 절인 문서 ──────────────────────────────
 case_advice_count_line_nested_log() {   # ## 결정 기록 아래 ### Deferred to plan — 계수 줄은 결정 기록 자신의 본문에 선다
-  local d doc id own; d="$(adv_state 2)"; doc="$(mktemp -t nested-XXXXXX)"; id="$(adv_ident "$d")"
+  local d doc id own; d="$(adv_state 2)"; doc="$(mktemp "${TMPDIR:-/tmp}/nested.XXXXXX")"; id="$(adv_ident "$d")"
   sed 's/^## Handoff Context$/## 결정 기록\
 \
 - D1 — 결정 하나./' "$FX/design-sample.md" > "$doc"
@@ -931,7 +931,7 @@ cl_finish() {   # cl_finish <dir> <out> — 열린 라운드를 빈 탐지 · co
   py docreview_route.py finalize --state-dir "$1" --recritic "$FX/recritic-empty.txt" --doc "$1/doc.md" > "$2"
 }
 cl_closed() {   # cl_closed <existing|created> → 상태 디렉토리(문서는 그 안의 doc.md). 라운드 1 finalize 뒤 끝맺음이 계수 줄을 썼다
-  local t d; t="$(mktemp -t closedlog-XXXXXX)"
+  local t d; t="$(mktemp "${TMPDIR:-/tmp}/closedlog.XXXXXX")"
   if [ "$1" = existing ]; then with_log "$FX/design-sample.md" "$t" "$LOG_L1"; else cp "$FX/design-sample.md" "$t"; fi
   d="$(mk_doc_state "$t" "$PROF_MC/design-doc.md")"; rm -f "$t"
   br "$d" "$d/doc.md"; cl_finish "$d" "$d/fin.json"
@@ -996,6 +996,23 @@ s.save_state(sys.argv[2], st, "fixture: count_logged 기록 없는 옛 원장")'
   done
   rm -rf "$d"
 }
+case_count_line_corrupt_ledger_stops() {
+  # count_logged 키가 있는데 값이 list 가 아니면 깨진 원장이다 — 옛 원장(키 없음)처럼 파일 글자로 읽지 않고, 계수 줄을 쓰기 전에
+  # count_logged_corrupt 로 멈춘다(#268-6b). null 은 키 없음과 다르다 — st.get() 은 둘을 가르지 못한다.
+  local d v rc err
+  for v in '"x"' '{}' 'None'; do
+    d="$(cl_closed existing)"
+    python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import docreview_state as s, ast
+st = s.load_state(sys.argv[2])
+st["count_logged"] = ast.literal_eval(sys.argv[3])
+s.save_state(sys.argv[2], st, "fixture: count_logged 값이 list 가 아닌 원장")' "$SCRIPTS" "$d" "$v"
+    rc=0; err="$(py docreview_state.py advice --state-dir "$d" --log-file "$d/doc.md" 2>&1 >/dev/null)" || rc=$?
+    assert_eq "$rc" "1" "깨진 원장(count_logged=${v}): advice 가 rc 1 로 멈춘다"
+    assert_eq "$(printf '%s' "$err" | jgets 'd["reason"]')" "count_logged_corrupt" "깨진 원장(count_logged=${v}): 사유는 count_logged_corrupt"
+    assert_eq "$(grep -c '^- docreview 계수 — ' "$d/doc.md")" "1" "깨진 원장(count_logged=${v}): 계수 줄을 더 쓰지 않았다"
+    rm -rf "$d"
+  done
+}
 case_closed_log_inserted_above_count_asks() {
   local d cnt
   d="$(cl_closed existing)"; cnt="$(grep '^- docreview 계수 — ' "$d/doc.md")"
@@ -1034,7 +1051,7 @@ case_closed_log_label_reserved() {   # closed-log 는 엔진의 면제 라벨이
 case_closed_log_engine_line_deleted_asks() {   # 창 안의 엔진 줄(라운드 1 의 결정 줄)을 지우고 끝에 손 줄을 더하면 묻는다
   local mode t d
   for mode in keep delete; do
-    t="$(mktemp -t closedlog-XXXXXX)"; with_log "$FX/design-sample.md" "$t" "$LOG_L1"
+    t="$(mktemp "${TMPDIR:-/tmp}/closedlog.XXXXXX")"; with_log "$FX/design-sample.md" "$t" "$LOG_L1"
     d="$(mk_doc_state "$t" "$PROF_MC/design-doc.md")"; rm -f "$t"
     br "$d" "$d/doc.md"
     log_dec "$d" "$HB_LINE" "$HB_QUOTE" >/dev/null           # 라운드 1 의 엔진 결정 줄
@@ -1057,7 +1074,7 @@ case_closed_log_engine_line_deleted_asks() {   # 창 안의 엔진 줄(라운드
 case_closed_log_two_counts_uses_last() {   # 계수 줄이 여럿이면 마지막 것을 쓴다(설계 §4) — 라운드 1 은 닫지 않고 라운드 2 끝맺음이 두 줄을 쓴다
   local mode t d c1
   for mode in between below; do
-    t="$(mktemp -t closedlog-XXXXXX)"; with_log "$FX/design-sample.md" "$t" "$LOG_L1"
+    t="$(mktemp "${TMPDIR:-/tmp}/closedlog.XXXXXX")"; with_log "$FX/design-sample.md" "$t" "$LOG_L1"
     d="$(mk_doc_state "$t" "$PROF_MC/design-doc.md")"; rm -f "$t"
     br "$d" "$d/doc.md"; cl_finish "$d" "$d/fin.json"          # 라운드 1 — 끝맺음 없이 다음 라운드로
     br "$d" "$d/doc.md"; cl_finish "$d" "$d/fin2.json"

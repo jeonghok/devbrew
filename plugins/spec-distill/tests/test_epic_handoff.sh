@@ -2,7 +2,7 @@
 # guards: plugins/spec-distill/references/epic-handoff.md
 #
 # R3 AC2 · AC10 — 에픽 넘김 줄(`references/epic-handoff.md`)이 묶음을 첨부하고 로드맵 속 위치를 밝히며,
-# brief 다음 세션 줄과 같은 지시(번호째 읽기 · 번호 대조 · source_intent · --bundle · --plan · --impl)를 싣는가.
+# brief 다음 단계 줄과 같은 지시(번호째 읽기 · 번호 대조 · source_intent · --bundle · --plan · --impl)를 싣는가.
 # 정적 락이다 — 지휘 세션이 이 줄을 실제로 치환해 쓰는지는 재지 못한다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -36,10 +36,10 @@ assert_not_contains "$ONE" "보다 이 순서가 우선한다" "에픽 넘김 �
 for n in '이 에픽 설계는 설계문서를 쓰는 크기다 — 질문을 건너뛰어도 설계문서를 쓰고 spec-review 를 거친다.' \
          '묶음의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다.' \
          'brainstorming 의 설계문서 점검(builder check)과 그 질문을 마치고 문서를 승인받는 자리에서' \
-         '사람에게 쓰는 글의 낱말 규칙(번호·해시는 내용을 문장으로 먼저 쓰고 괄호 안에)을 지키고, 메시지 모양(첫 메시지 · 질문 하나 · 되비춤)은 brainstorming 을 따른다.'; do
+         '메시지 모양(첫 메시지 · 질문 하나 · 되비춤)은 brainstorming 을 따른다.'; do
   assert_contains "$ONE" "$n" "지휘자 수리 2: 에픽 넘김 줄에 「${n}」"
 done
-for old in '사용자 리뷰 게이트' '첫 줄에 상태, 끝에 할 일 하나' '우선한다'; do
+for old in '사용자 리뷰 게이트' '우선한다'; do
   assert_not_contains "$ONE" "$old" "지휘자 수리 2: 에픽 넘김 줄에 「${old}」 가 없다(양성 짝: 위 단언)"
 done
 pos() { WIN="$ONE" A="$1" python3 -I -c 'import os; print(os.environ["WIN"].find(os.environ["A"]))'; }
@@ -54,7 +54,7 @@ bad = [x for x in re.findall(r"<([^<>]+)>", os.environ["LINE"])
 print("ok" if not bad else "no " + " ".join(bad))'; }
 assert_eq "$(names_ok "$ONE")" "ok" "AC2: 자리표는 넷(bundle-abs · bundle-rel · roadmap-rel · epic-id)뿐"
 assert_eq "$(names_ok "$ONE <spec>")" "no spec" "양성 대조: 모르는 자리표를 잡는다"
-assert_file_grep "$EH" '치환되지 않은 자리표가 남거나 경로에 공백이 있으면 쓰지 않는다' "AC2: 자리표 규칙"
+assert_file_grep "$EH" '치환되지 않은 자리표가 남으면 쓰지 않는다' "AC2: 자리표 규칙"
 assert_file_grep "$EH" '\$\{CLAUDE_PLUGIN_ROOT\}' "줄의 스크립트 경로는 플러그인 루트 기준이고 치환 대상이다"
 assert_eq "$(grep -c '^> `@<bundle-abs> ' "$EH")" "1" "있는 넘김 줄은 하나 그대로"
 assert_eq "$(grep -c '^> `@<intent-abs> ' "$EH" || true)" "1" "team 꼴(@<intent-abs>)의 인용 줄이 하나뿐이다"

@@ -9,7 +9,7 @@ W="$PLUGIN_ROOT/scripts/with-suite-lock.sh"
 SL="$PLUGIN_ROOT/scripts/suite_lock.py"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
 
-T="$(mktemp -d)" && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 HOLDER=""
 cleanup() { [ -n "$HOLDER" ] && kill "$HOLDER" 2>/dev/null; rm -rf "$T"; }
 trap cleanup EXIT

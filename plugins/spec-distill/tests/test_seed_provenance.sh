@@ -23,7 +23,7 @@ fi
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 P="$ROOT/plugins/spec-distill/scripts/seed_provenance.py"
-TMP="$(mktemp -d -t sd-seed-prov-XXXXXX)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/sd-seed-prov.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 test -f "$P" || { no "부재: $P"; finish; exit; }
 j() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); print(eval(sys.argv[2]))' "$1" "$2"; }
@@ -526,4 +526,40 @@ python3 "$TMP/mut.py" marks "$TMP/s3.md" "$TMP/a.audit.md" > "$TMP/m4.json" 2>/d
 [ "$(j "$TMP/m4.json" 'len(d["invalid"])' 2>/dev/null)" = "4" ] \
   && ok "변이: 공백 정규화를 지우면 줄바꿈으로 감싼 확인 문장까지 떨어진다 — 비교 단위 단언에 이빨이 있다" \
   || no "변이: 정규화를 지워도 결과가 같다 — 비교 단위 단언은 다른 이유로 통과한다"
+
+# ── 「다시 검증할 것」 문단 — 한 줄에 한 항목(설계 2026-12-05 정리된 글 §2) ─────────────
+# 출처 판정은 줄바꿈이 아니라 문장 부호와 확인 표시 뒤에서 가른다. 지침은 항목마다 마침표로 끝내고,
+# 확인 표시 문장은 표시로 줄을 끝내게 한다 — 그 꼴에서 줄마다 문장 하나 · 표시 유지를 본다.
+printf -- '---\ntype: interview-seed\n---\n\n로그인이 가끔 실패한다.\n\n다시 검증할 것 — 세션 스토어가 원인이라는 것은 추론이다.\n재현 빈도는 묻지 않았다.\n모바일에서도 나는지는 확인하지 않았다.\n' > "$TMP/r1.md"
+python3 "$P" classify "$TMP/r1.md" > "$TMP/r1.json"
+assert_eq "$(j "$TMP/r1.json" '[(s["text"], s["basis"]) for s in d["sentences"]][1:]')" \
+  "[('다시 검증할 것 — 세션 스토어가 원인이라는 것은 추론이다.', 'reverify_paragraph'), ('재현 빈도는 묻지 않았다.', 'reverify_paragraph'), ('모바일에서도 나는지는 확인하지 않았다.', 'reverify_paragraph')]" \
+  "한 줄에 한 항목: 줄마다 문장 하나로 갈리고 전부 「다시 검증할 것」 문단이다"
+cat > "$TMP/r2.audit.md" <<'EOF'
+---
+type: interview-seed-audit
+---
+
+## 1. 원문
+
+로그인 고쳐줘.
+
+## 2. 질문 전체
+
+### 라운드 1
+
+- 확인 질문: 라운드 1
+  - 내가 읽은 것: 「OAuth 를 쓴다」 — 고름
+EOF
+printf -- '---\ntype: interview-seed\n---\n\n로그인이 가끔 실패한다.\n\n다시 검증할 것 — 로그는 한 번만 봤다.\nOAuth 를 쓴다 (사용자 확인)\n재현 빈도는 묻지 않았다.\n' > "$TMP/r2.md"
+python3 "$P" classify "$TMP/r2.md" --audit "$TMP/r2.audit.md" > "$TMP/r2.json"
+assert_eq "$(j "$TMP/r2.json" '[(s["provenance"], s["confirmed"], s["basis"]) for s in d["sentences"] if s["text"] == "OAuth 를 쓴다"]')" \
+  "[('user', True, 'confirmed_reading')]" \
+  "한 줄에 한 항목: 마침표로 끝난 줄 뒤에 글자 그대로 옮긴 확인 문장이 표시를 지닌다"
+assert_eq "$(j "$TMP/r2.json" 'len(d["sentences"]), [s["basis"] for s in d["sentences"] if s["text"] == "재현 빈도는 묻지 않았다."]')" \
+  "(4, ['reverify_paragraph'])" \
+  "한 줄에 한 항목: 마침표 없는 확인 문장이 표시로 줄을 끝내면 다음 줄은 따로 「다시 검증할 것」 문장이다"
+python3 "$P" marks "$TMP/r2.md" "$TMP/r2.audit.md" > "$TMP/r2m.json"; rc=$?
+assert_eq "$rc $(j "$TMP/r2m.json" 'd["marked"], d["invalid"]')" "0 (1, [])" "한 줄에 한 항목: marks 도 그 표시를 근거 있는 것으로 본다"
+
 finish

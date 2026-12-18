@@ -80,6 +80,44 @@ class Format(unittest.TestCase):
                 cs.machine_dir("/s", bad)
 
 
+class Holders(unittest.TestCase):
+    A, B = "session-aaaa1111", "session-bbbb2222"
+
+    def test_holders_section_round_trip(self):
+        d = cs.empty()
+        cs.note_holder(d, self.A, "2026-12-01 10:00 +0900")
+        cs.note_holder(d, self.B, "2026-12-02 10:00 +0900")
+        cs.note_holder(d, self.A, "2026-12-03 10:00 +0900")   # 다시 잡으면 끝으로 · 잡은 때를 새로
+        self.assertEqual([(r["세션"], r["잡은 때"]) for r in d[cs.HOLDERS]],
+                         [(self.B, "2026-12-02 10:00 +0900"), (self.A, "2026-12-03 10:00 +0900")])
+        text = cs.render_machine(RM, d)
+        self.assertEqual(cs.parse_machine(text, RM)[cs.HOLDERS], d[cs.HOLDERS])
+        self.assertNotIn("## " + cs.HOLDERS, cs.render_machine(RM, cs.empty()))   # 비면 머리를 쓰지 않는다
+
+    def test_holders_rows_are_checked(self):
+        head = cs.render_machine(RM, cs.empty())
+        for bad in (("짧음", "2026-12-01 10:00 +0900"), (self.A, "2026-12-01 10:00"), (self.A, "어제")):
+            text = head + "## %s\n\n- %s · %s\n" % (cs.HOLDERS, bad[0], bad[1])
+            with self.assertRaises(cs.MachineError, msg=bad):
+                cs.parse_machine(text, RM)
+        ok = cs.parse_machine(head + "## %s\n\n- %s · -\n" % (cs.HOLDERS, self.A), RM)
+        self.assertEqual(ok[cs.HOLDERS], [{"세션": self.A, "잡은 때": "-"}])
+
+    def test_marker_stamp_reads_marker_mtime_or_dash(self):
+        import os
+        import re
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(d), True)
+        self.assertEqual(cs.marker_stamp(d), "-")
+        cs.acquire(d, self.A)
+        os.utime(str(d / cs.MARKER), (1_700_000_000, 1_700_000_000))
+        got = cs.marker_stamp(d)
+        self.assertRegex(got, cs.STAMP_RE.pattern)
+        self.assertTrue(cs.STAMP_RE.fullmatch(got))
+        import datetime
+        self.assertEqual(datetime.datetime.strptime(got, "%Y-%m-%d %H:%M %z").timestamp(), 1_700_000_000 // 60 * 60)
+
+
 class PrCache(unittest.TestCase):
     """PR 캐시 아홉 칸(R8 계획 2 Task 2) — 옛 판 4칸 줄은 고치는 명령과 함께 멈추고, --reset 만 PR 절을 건너뛴다."""
     OLD = "- feature/a · #12 · 열림 · 2026-10-17 10:00"

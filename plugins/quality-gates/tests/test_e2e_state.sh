@@ -12,7 +12,7 @@ ES="$PLUGIN_ROOT/scripts/e2e-state.sh"
 export PYTHONDONTWRITEBYTECODE=1
 unset DEVBREW_QUALITY_GATES_DISABLE DEVBREW_QUALITY_GATES_DISABLE_E2E DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST
 MARK="300.$$"   # 띄우는 sleep 의 인자 — 프로세스 명령줄에 남는 고유 표지
-TMPLIST="$(mktemp)"   # new_repo 가 $( ) 안에서 돌아도 새지 않게 파일로 적는다
+TMPLIST="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")"   # new_repo 가 $( ) 안에서 돌아도 새지 않게 파일로 적는다
 cleanup() {
   pkill -f "$MARK" 2>/dev/null
   local d; while IFS= read -r d; do [ -n "$d" ] && rm -rf "$d"; done <"$TMPLIST"
@@ -21,7 +21,7 @@ cleanup() {
 trap cleanup EXIT
 
 new_repo() {   # stdout = 일회용 리포 경로(커밋 하나 · 추적 파일 a.txt · 무시 규칙 ignored/ · 기존 untracked u.txt)
-  local d; d="$(cd "$(mktemp -d)" && pwd -P)"; printf '%s\n' "$d" >>"$TMPLIST"
+  local d; d="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" && pwd -P)"; printf '%s\n' "$d" >>"$TMPLIST"
   git -C "$d" init -q -b main
   printf 'a\n' >"$d/a.txt"; printf 'ignored/\n' >"$d/.gitignore"
   git -C "$d" add -A
@@ -160,7 +160,7 @@ case_RF3_odd_path_names_are_reported() {
 }
 
 # ── X1 · AC18 — 판정안은 증거표에서 코드가 낸다 ──────────────────────────────────────
-prop() { local f; f="$(mktemp)"; printf '%s\n' "$f" >>"$TMPLIST"; printf '%b' "$1" >"$f"; bash "$ES" propose "$f"; }
+prop() { local f; f="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")"; printf '%s\n' "$f" >>"$TMPLIST"; printf '%b' "$1" >"$f"; bash "$ES" propose "$f"; }
 
 case_X1_all_met_with_evidence_is_pass() {
   local out; out=$(prop '기대 상태\t판정\t증거\nPOST 201\t충족\tHTTP/1.0 201 Created\nGET 에 apple\t충족\t{"items": ["apple"]}\n')

@@ -22,7 +22,7 @@ export PYTHONDONTWRITEBYTECODE=1
 S="$ROOT/plugins/spec-distill/scripts"
 PROF="$ROOT/plugins/spec-distill/references/docreview-profiles/seed.md"
 TPL="$ROOT/plugins/spec-distill/templates/interview-seed-audit-template.md"
-TMP="$(mktemp -d -t sd-seed-prof-XXXXXX)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/sd-seed-prof.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 
 printf -- '---\ntype: interview-seed\nnext_phase: spec-distill:context-build\naudit_file: s.audit.md\n---\n\n로그인이 가끔 실패한다.\n\n다시 검증할 것 — 경합은 의심이다.\n' > "$TMP/s.md"

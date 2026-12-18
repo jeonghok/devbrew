@@ -34,7 +34,7 @@ SCANNED
 fi
 S="plugins/quality-gates/scripts/synthesize_artifact_findings.py"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
-tmp="$(mktemp -d)"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 
 # --- key phase: within-round dedup (critic + codex same anchor/category/summary -> 1) ---
 cat > "$tmp/critic.yaml" <<'Y'

@@ -18,7 +18,7 @@ fi
 . "$PLUGIN_ROOT/tests/lib/recritic_fixture.sh"
 SYNTH="$PLUGIN_ROOT/scripts/synthesize_findings.py"
 export PYTHONDONTWRITEBYTECODE=1
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 trap 'rm -rf "$T"' EXIT
 
 # fx <이름> <findings YAML> <재비판 블록> — 재비판 경로 fixture 를 만들고 그 폴더를 낸다.

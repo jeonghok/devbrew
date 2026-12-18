@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/scripts/compute-test-scope-candidates.sh
+# guards: plugins/quality-gates/scripts/compute-test-scope-candidates.sh plugins/quality-gates/scripts/compute-test-scope-candidates.py
 # `# guards:` 선언 축 — 변경 파일의 **확장자와 무관하게** 선언 글롭에 걸리면
 # 그 테스트가 후보에 든다.
 #
@@ -14,7 +14,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SUT="$ROOT/plugins/quality-gates/scripts/compute-test-scope-candidates.sh"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
-TMP="$(mktemp -d -t qg-guards-XXXXXX)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/qg-guards.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 
 # 실제 리포가 아니라 격리된 git 트리에서 잰다 — 이 테스트가 리포 상태에 의존하면
@@ -30,7 +30,7 @@ mk_repo() {
   R="$TMP/repo"; rm -rf "$R"; mkdir -p "$R"
   ( cd "$R" && git init -q -b main && git config user.email t@t && git config user.name t )
   mkdir -p "$R/plugins/qg/scripts" "$R/plugins/qg/agents" "$R/shared/tests" "$R/plugins/qg/skills/s"
-  cp "$SUT" "$R/sut.sh"
+  cp "$SUT" "$R/sut.sh"; cp "${SUT%.sh}.py" "$R/"   # 계산 부분 — .sh 가 자기 폴더에서 부른다
   cp "$ROOT/plugins/quality-gates/scripts/resolve-baseline.sh" "$R/" 2>/dev/null || true
   printf 'x\n' > "$R/plugins/qg/scripts/mod.py"
   printf 'x\n' > "$R/plugins/qg/scripts/mod.sh"
@@ -55,7 +55,7 @@ mk_repo_tab() {
   R="$TMP/repo"; rm -rf "$R"; mkdir -p "$R"
   ( cd "$R" && git init -q -b main && git config user.email t@t && git config user.name t )
   mkdir -p "$R/plugins/qg/scripts" "$R/shared/tests"
-  cp "$SUT" "$R/sut.sh"
+  cp "$SUT" "$R/sut.sh"; cp "${SUT%.sh}.py" "$R/"   # 계산 부분 — .sh 가 자기 폴더에서 부른다
   cp "$ROOT/plugins/quality-gates/scripts/resolve-baseline.sh" "$R/" 2>/dev/null || true
   printf 'x\n' > "$R/plugins/qg/scripts/mod.py"
   { printf '#!/usr/bin/env bash\n'

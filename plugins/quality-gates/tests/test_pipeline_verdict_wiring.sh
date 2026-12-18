@@ -192,7 +192,7 @@ case_differential_runs_once_before_verdict() {
 
 case_security_switch_is_not_certified_even_with_zero_findings() {
   # 보안 각도 부재는 탐지 0 이어도 not-certified 다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []
@@ -209,7 +209,7 @@ added: []'
 
 case_different_premise_absent_is_disclosed_not_blocked() {
   # 다른 전제(codex) 부재는 공시만 한다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []
@@ -224,7 +224,7 @@ added: []'
 case_caller_reasons_reach_the_verdict() {
   # 호출자 사유가 판정에 닿는다. 탐지 0 · 각도 전부 filled 인 «깨끗한» 실행에
   # 사유 하나씩을 얹는다.
-  local T r out; T=$(mktemp -d)
+  local T r out; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   rf_prep "$T"
   rf_reply "$T" 'verdicts: []

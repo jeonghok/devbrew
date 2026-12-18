@@ -39,7 +39,7 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git
 |---|---|
 | rc 0 (`[devbrew-deps] ok …`) | 아래 절차로 간다 — `project_dir` 는 E2 가 정한다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다 |
-| 그 밖 | `[quality-gates] artifact-critique 의존 확인 실패 — 필요한 프로그램의 판을 확인하지 못했다(rc <값>).` 와 펜스 출력을 내고 멈춘다 |
+| 그 밖 | `[quality-gates] artifact-critique 의존 확인 실패 — 필요한 프로그램을 확인하지 못했다(rc <값>).` 와 펜스 출력을 내고 멈춘다 |
 
 # Artifact Critique (`/quality-gates:artifact-critique`)
 
@@ -235,6 +235,7 @@ Agent({
 **2. codex co-reviewer (조건부)** — 라운드 시작에서 돌린 `detect_codex.sh` 의 판정으로(비평자와 나란히):
 - `codex_available: true` → `run_artifact_codex_reviewer.sh <canonical> <project_dir> <codex.yaml>`
   (E2c가 인가한 canonical — codex 프롬프트에 산출물이 임베드되므로 escape symlink는 read 前 거부됨).
+  러너 stderr 에 `codex_profile` 이 든 줄이 있으면 그 줄을 그대로 사용자에게 보인다 — 프로필이 안 먹거나 빠진 까닭이다.
   - **rc를 잡는다.** 러너는 평소 exit 0 + 항상 codex.yaml을 쓰지만, 산출물 경로
     자체를 쓸 수 없으면(디렉토리 부재·권한·RO 마운트) loud stderr를 낸 뒤 **exit 3**
     으로 죽는다. `rc == 3`이면 codex.yaml을 읽기 **전에** 지운다(`rm -f codex.yaml`)
@@ -245,8 +246,7 @@ Agent({
     `rc==3 → rm -f` 패턴을 구현하고 있다.
   - 출력이 `codex_failed: true`면 **가용 판정 후 런타임 실패**: `> [quality-gates] codex 가용 판정 후 런타임 실패(<reason>) — degraded, codex 없이 비평자만으로 비평.` (crash 아님, C7) codex.yaml은 병합에서 제외.
 - `codex_available: false` → **미가용**: `> [quality-gates] codex 미가용(<skip_reason>) — codex 없이 비평자만으로 비평.` (위 런타임-실패 문구와 **구분**된 별도 라인.) `<skip_reason>` 자리에는
-  `not_installed`·`auth_missing`·`timeout_binary_missing`·`known_bad_version`·
-  `version_below_floor`·`version_unreadable`·`kill_switch`·`inside_codex_sandbox`
+  `not_installed`·`auth_missing`·`kill_switch`·`inside_codex_sandbox`
   외에 형제 설정 `codex-killswitch.conf` 문제를 가리키는 `killswitch_config_missing`·
   `killswitch_config_incomplete`·`killswitch_config_invalid`도 정상적으로 올 수
   있다(정본 통합 이후 새 사유 — `kill_switch`는 이 SKILL이 사용자에게 안내하는

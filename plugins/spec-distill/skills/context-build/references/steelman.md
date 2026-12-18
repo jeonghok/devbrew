@@ -59,7 +59,7 @@ dispatch» 이고 컨텍스트 쌓기가 아니다. 그때 공시는 loud adviso
   `미확인`(확정도 반증도 못 한 것)은 J 에 들지 않되 4-block 에서 `[미확인]` 라벨로 **보인다** — 다음
   소비자가 사람이므로 라벨을 붙여 보여주고, `K−J` 안에 조용히 흡수하지 않는다. 왜 확정하지 못했는지
   한 줄을 audit §3 에 남긴다.
-- **양성 부착 주장 전부**(C4): `evidence[]`·`repo_claims[]` 중 `touches` 가 비어 있지 않은 항목마다 `claim` 을
+- **양성 부착 주장 전부**: `evidence[]`·`repo_claims[]` 중 `touches` 가 비어 있지 않은 항목마다 `claim` 을
   지목된 전제 문장과 대조한다(repo_claims 는 경로·앵커 확인을 먼저 통과한 것만). 결과 ∈ {확인, 반증}.
   `premise_refutation.hits` 는 그 부분집합(부착 중 「충돌」을 주장하는 것)이라 같은 대조 안에서 「충돌인가」까지
   본다. 음성(`touches` 빈 배열)은 확인하지 않는다.
@@ -93,7 +93,7 @@ dispatch» 이고 컨텍스트 쌓기가 아니다. 그때 공시는 loud adviso
 #### Step 3 — 4-block 제시
 
 - **현재 이해**: 의심 방향 + trigger.
-- **막힌 결정**: Step 2.5 의 자격 판정 한 줄 → 전제 목록 P1..Pn **그대로**(C2) → builder 의 `premise_list_challenge`
+- **막힌 결정**: Step 2.5 의 자격 판정 한 줄 → 전제 목록 P1..Pn **그대로** → builder 의 `premise_list_challenge`
   원문.
 - **추천 답안**: 두 줄 나란히 — 「builder: <recommendation>」 / 「orchestrator: <판정> — <이유>」(판정은 유지 / 보완 / 전환 중 하나 — 보류는 사람만 고른다).
   아래에 `case_for_alternative` 와 `case_for_current` 를 verbatim 으로. evidence 는 항목마다 `[부착 P<n>]` 또는 `[비부착]`

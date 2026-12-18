@@ -120,12 +120,12 @@ for lit in '`## 생성 기록` 에 적힌 파일을 지운다' '결과물 §7 �
 done
 assert_file_absent "$FIN" '항목이 바뀌면 확정 직후' "옛 「항목이 바뀌면」 재생성 조건이 없다"
 
-# ── AC7 — 분해된 일의 다음 세션 줄 ──────────────────────────────────────────
+# ── AC7 — 분해된 일의 다음 단계 줄 ──────────────────────────────────────────
 MARK='**지휘자 줄 — 로드맵 PR 이 머지된 뒤**'
 DLINE="$(awk -v m="$MARK" '$0==m{f=1;next} f&&NF{print;exit}' "$RD")"
 case "$DLINE" in
-  '`/spec-distill:epic-conductor <roadmap-path>`') ok "분해된 일: 다음 세션 줄이 지휘자 호출" ;;
-  *) no "분해된 일: 다음 세션 줄이 다르다: $DLINE" ;;
+  '`/spec-distill:epic-conductor <roadmap-path>`') ok "분해된 일: 다음 단계 줄이 지휘자 호출" ;;
+  *) no "분해된 일: 다음 단계 줄이 다르다: $DLINE" ;;
 esac
 n_brief="$(grep -cE '^[[:space:]]*> `(@<[^<>]+> )+이 context brief 로' "$FIN" || true)"
 assert_eq "$n_brief" "1" "나누지 않은 일의 brief 줄은 그대로 하나"
@@ -217,7 +217,7 @@ assert_file_absent "$SD/references/epic-handoff.md" '게이트 ③' "AC33: 넘�
 assert_file_absent "$RED" '게이트 ③' "redecompose: 옛 「게이트 ③」 이 없다"
 UP="$(win "$RED" '## 6. 올리기' '## ')"
 has "$UP" 'conducting-manual.md` 의 6' "재분해 6: 손 절차 파일의 6 을 가리킨다"
-has "$UP" '`${CLAUDE_PLUGIN_ROOT}/references/conducting-step-5.md` 의 스위트 대조' "재분해 6: 스위트 대조는 지휘 순환 걸음 5 지시서를 가리킨다"  # Ruling: 옛 문장 그대로 — 「`${CLAUDE_PLUGIN_ROOT}/references/」 을 다른 테스트가 물지 않는다
+has "$UP" '`${CLAUDE_PLUGIN_ROOT}/skills/epic-conductor/references/merge-prep.md` 의 「맡는 일 — 처음」 대로 스위트 대조' "재분해 6: 스위트 대조는 머지 준비 틀의 「맡는 일 — 처음」 을 가리킨다"  # Ruling: 옛 문장 그대로 — 「`${CLAUDE_PLUGIN_ROOT}/skills/epic-conductor/references/」 을 다른 테스트가 물지 않는다
 case "$UP" in *'(지휘 절차 6)'*) no "재분해 6: 로드맵의 지휘 절차를 가리키는 옛 꼬리가 남았다" ;; *) ok "재분해 6: 옛 꼬리가 없다" ;; esac
 
 # ── AC11 — 재결정 규약 한 줄 ────────────────────────────────────────────────
@@ -248,7 +248,7 @@ e2e_run() {  # e2e_run <제목> <승인 원문> <결과 폴더 이름> — stdou
   (cd "$E/repo" && CLAUDE_PLUGIN_ROOT="$SD" PYTHONDONTWRITEBYTECODE=1 /bin/bash "$E/fence.sh") > "$E/out.txt" 2>&1 || rc=$?
   echo "$rc"
 }
-E="$(mktemp -d)" || exit 1
+E="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$E" ] && [ -d "$E" ] || exit 1
 trap 'rm -rf "$E"' EXIT
 mkdir -p "$E/repo/docs/iv"

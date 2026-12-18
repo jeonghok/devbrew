@@ -49,7 +49,7 @@ floor_verdict() {
 # Build a repo with a 'main' base + a 'feature' branch 1 commit ahead.
 # Sets global REPO and leaves CWD inside it (on feature, clean tree).
 mk_repo_feature_ahead() {
-  REPO=$(mktemp -d) || exit 1; cd "$REPO" || exit 1   # fail-closed: never run git in caller's repo
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$REPO" || exit 1   # fail-closed: never run git in caller's repo
   git init -q
   git config user.email t@t.test; git config user.name tester
   git checkout -q -b main
@@ -124,7 +124,7 @@ case_genuine_noop_clean() {
 
 # AC6 degraded: no base branch → degraded → floor fail-open (clean_degraded).
 case_degraded_fail_open() {
-  REPO=$(mktemp -d) || exit 1; cd "$REPO" || exit 1   # fail-closed
+  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$REPO" || exit 1   # fail-closed
   git init -q; git config user.email t@t.test; git config user.name tester
   git checkout -q -b weirdname
   echo x > a.txt; git add a.txt; git commit -qm x

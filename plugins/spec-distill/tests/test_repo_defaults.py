@@ -678,13 +678,14 @@ class TierValueCheck(unittest.TestCase):        # Review Focus 3
             self.assertEqual(rd.merge_layers(None, {"effort_standard": "'%s'" % name}, "r", [])["values"]["effort_standard"], name)
 
     def test_codex_profile_shape(self):
-        for bad in ("../x", "a/b", "a.b", "", "x" * 65, "a b", "한글", "deep\nx", "~x"):
+        for bad in ("../x", "a/b", "a.b", "", "x" * 65, "a b", "한글", "deep\nx", "~x", "-c", "_x", "-"):
             out = rd.merge_layers(None, {"codex_profile": bad}, "r", [])
             self.assertTrue(out["errors"], bad)
             self.assertIsNone(out["values"]["codex_profile"], bad)
         # 값은 합치기 앞에서 양끝을 벗기므로 합치기 통과로는 끝 개행이 보이지 않는다 — 검사 함수에 날것으로 준다(`$` 는 끝 개행 앞에서도 맞는다)
         self.assertIsNotNone(rd._user_layer_value("codex_profile", "deep\n"))
-        for good in ("deep_1", "a-B-9", "x" * 64):
+        self.assertIn("첫 글자는 영문 글자 · 숫자", rd._user_layer_value("codex_profile", "-c"))
+        for good in ("deep_1", "a-B-9", "x" * 64, "a-b_1", "0x"):
             self.assertEqual(rd.merge_layers(None, {"codex_profile": good}, "r", [])["values"]["codex_profile"], good)
 
 
@@ -714,8 +715,12 @@ class UserLayerPath(unittest.TestCase):         # Review Focus 2
         path = os.path.join(d, "devbrew.md")
         Path(path).write_text("---\nmodel_top: opus\n---\n본문\n", encoding="utf-8")
         self.assertEqual(rd.read_user_file(), ({"model_top": "opus"}, "사용자 설정(%s)" % path))
+        Path(path).write_text("   \n", encoding="utf-8")
+        self.assertEqual(rd.read_user_file(), (None, "사용자 설정(%s)" % path))   # 공백뿐이면 층이 없다
         Path(path).write_text("본문만\n", encoding="utf-8")
-        self.assertEqual(rd.read_user_file(), (None, "사용자 설정(%s)" % path))   # 머리말이 없으면 층이 없다
+        with self.assertRaises(rd.SettingsError) as c0:   # 머리말이 없는 글은 오류(#416-2)
+            rd.read_user_file()
+        self.assertIn("머리말이 없다", str(c0.exception))
         Path(path).write_text("---\nmodel_top: opus\n", encoding="utf-8")
         with self.assertRaises(rd.SettingsError) as c:
             rd.read_user_file()
@@ -832,6 +837,85 @@ class UserLayerErrorScope(unittest.TestCase):   # D3.4 · Review Focus 1
         self.assertIn("같은 키가 둘", out["user_errors"][0])
         self.assertIn("사용자 설정 경고: " + out["user_errors"][0], out["warnings"])
         self.assertEqual(out["values"]["model_top"], "fable")
+
+
+class OutputHeaderAndOutsideLabel(unittest.TestCase):   # #416-1 · 3 · 4
+    ROOT = Path(__file__).resolve().parents[3]
+
+    def run_get(self, script, root):
+        import os, subprocess, tempfile
+        conf = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, conf, True)
+        env = dict(os.environ, CLAUDE_CONFIG_DIR=conf, GIT_CEILING_DIRECTORIES=os.path.dirname(root))
+        return subprocess.run([sys.executable, str(self.ROOT / script), "get", "specs_dir", "--root", root],
+                              env=env, capture_output=True, text=True, encoding="utf-8")
+
+    def make_outside(self):
+        import os, tempfile
+        outside = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, outside, True)
+        return outside
+
+    def test_header_follows_the_plugin(self):
+        outside = self.make_outside()
+        for script, head in (("plugins/spec-distill/scripts/repo_defaults.py", "[spec-distill] "),
+                             ("plugins/quality-gates/scripts/repo_defaults.py", "[quality-gates] "),
+                             ("shared/settings/repo_defaults.py", "[devbrew] ")):
+            r = self.run_get(script, outside)
+            self.assertTrue(r.stderr.startswith(head), (script, r.stderr))
+
+    def test_outside_label(self):
+        r = self.run_get("plugins/spec-distill/scripts/repo_defaults.py", self.make_outside())
+        self.assertIn("값의 출처: 기본값(git 레포 밖)(specs_dir)", r.stderr)
+        self.assertNotIn("기본 브랜치 없음", r.stderr)
+
+    def test_no_default_branch_label_unchanged(self):
+        import os, subprocess, tempfile
+        repo = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, repo, True)
+        subprocess.run(["git", "init", "-q", repo], check=True)
+        r = self.run_get("plugins/spec-distill/scripts/repo_defaults.py", repo)
+        self.assertIn("값의 출처: 기본값(기본 브랜치 없음 — 설정 파일 못 읽음)(specs_dir)", r.stderr)
+
+    def test_resolve_anywhere_both_sides(self):
+        work, _conf = _git_fixture(self)
+        self.assertEqual(rd.resolve_anywhere(self.make_outside())["sources"]["model_top"], "기본값(git 레포 밖)")
+        self.assertEqual(rd.resolve_anywhere(work)["values"], rd.resolve(work)["values"])
+
+
+class UserFileShape(unittest.TestCase):   # #416-2 · 5
+    HOME_MISSING = "홈 폴더를 찾지 못해 사용자 설정 파일을 읽지 못했다 — `CLAUDE_CONFIG_DIR` 을 정한다"
+
+    def outside(self):
+        import os, tempfile
+        d = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        return d
+
+    def test_other_key_warns_not_stops(self):
+        import os
+        _work, conf = _git_fixture(self)
+        Path(os.path.join(conf, "devbrew.md")).write_text("model_top: opus\n", encoding="utf-8")
+        rc, out, err = _main("get", "specs_dir", "--root", self.outside())
+        self.assertEqual((rc, out), (0, "docs/superpowers/specs/\n"), err)
+        self.assertIn("사용자 설정 경고: ", err)
+        self.assertIn("머리말이 없다", err)
+
+    def test_roadmap_layer_without_frontmatter_stays_empty(self):
+        self.assertEqual(rd.strict_frontmatter("본문만\n", "roadmap", "r.md"), {})
+
+    def test_home_missing(self):
+        from unittest import mock
+        outside = self.outside()
+        for exc in (RuntimeError("no home"), KeyError("HOME")):
+            with mock.patch.dict("os.environ", {"CLAUDE_CONFIG_DIR": ""}), \
+                    mock.patch.object(rd.Path, "home", side_effect=exc):
+                with self.assertRaises(rd.SettingsError) as ctx:
+                    rd.user_settings_path()
+                self.assertEqual(ctx.exception.where, "user")
+                self.assertEqual(str(ctx.exception), self.HOME_MISSING)
+                self.assertIn(self.HOME_MISSING, rd.resolve_anywhere(outside)["user_errors"])
+                self.assertEqual(rd.main(["get", "specs_dir", "--root", outside]), 0)
 
 
 # 옛 키가 해결자에서 빠졌다는 확인은 test_model_routing_docs.py 의 ReviewModelGone.test_resolver_rejects_old_key 가 한다.

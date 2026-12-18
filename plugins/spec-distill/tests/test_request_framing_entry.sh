@@ -114,7 +114,7 @@ visible_content(body)'
 cs_want="$(printf '%s\n' "$cs_want" | LC_ALL=C sort)"  # 로케일 무관 — 양쪽 모두 C 정렬
 assert_eq "$(cs_body_reads "$CS" | LC_ALL=C sort)" "$cs_want" "AC11: check_seed.py gate() 가 seed 본문을 읽는 자리는 둘(seed_body 문법 — 모양 · 부재 검사이지 슬롯 존재 검사가 아니다 · 파일 전체 비어 있음)뿐이고 새 검사는 audit 텍스트만 받는다"
 # 양성 짝(이빨) — 본문을 읽는 새 검사를 얹은 사본은 집합이 달라진다
-CSX="$(mktemp -d -t sd-csx-XXXXXX)" && [ -d "$CSX" ] && {
+CSX="$(mktemp -d "${TMPDIR:-/tmp}/sd-csx.XXXXXX")" && [ -d "$CSX" ] && {
   awk '/^    return problems$/{print "    if not re.search(r\"x\", body):"; print "        problems.append(\"x\")"} {print}' "$CS" > "$CSX/check_seed.py"
   [ "$(cs_body_reads "$CSX/check_seed.py" | LC_ALL=C sort)" != "$cs_want" ] \
     && ok "AC11(변이): seed 본문을 읽는 새 검사를 얹으면 락이 RED 가 된다" \
@@ -171,7 +171,7 @@ grep -qF 'refs/remotes/origin/HEAD' <<<"$pre_q" \
 # 로컬 브랜치 origin/main 이 있어도 base 는 origin/HEAD 의 전체 참조 이름에서 온다.
 base_fence="$(awk '/^```bash$/{c=1;b="";next} c&&/^```$/{c=0; if (index(b, "git rev-list --count")) {printf "%s", b; exit}; next} c{b=b $0 "\n"}' <<<"$pre_q")"
 grep -qF 'LOCAL_ONLY_NOTE=' <<<"$base_fence" && ok "R8(양성대조): base 펜스를 뽑았다" || no "R8(양성대조): base 펜스가 비었다 — 아래 칸이 공허하다"
-bsr="$(mktemp -d)"; [ -n "$bsr" ] && [ -d "$bsr" ] || { echo "mktemp 실패"; exit 1; }
+bsr="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$bsr" ] && [ -d "$bsr" ] || { echo "mktemp 실패"; exit 1; }
 bsr="$(cd "$bsr" && pwd -P)"; [ -n "$bsr" ] && [ "$bsr" != "/" ] || { echo "mktemp 경로 해석 실패"; exit 1; }
 git init -q --bare -b main "$bsr/o.git"; git clone -q "$bsr/o.git" "$bsr/c" 2>/dev/null
 git -C "$bsr/c" config user.email t@t.t; git -C "$bsr/c" config user.name t
@@ -198,7 +198,7 @@ grep -qF "git commit -q --only -m 'docs(intent): <topic> intent seed + audit' --
 # 경로 지정 커밋 — 이미 stage 된 다른 작업을 쓸어 담지 않는다. 펜스 두 줄을 실제 저장소에서 돈다.
 cm_block="$(awk '/^\*\*handoff 직전 커밋/{f=1} f&&/^```bash$/{c=1;next} c&&/^```$/{exit} c' "$SK")"
 grep -qxF 'git add -- "$AUDIT" "$SEED"' <<<"$cm_block" && ok "AC12: 커밋 펜스의 add 는 두 경로만" || no "AC12: 커밋 펜스 add 모양"
-cmr="$(mktemp -d)"; [ -n "$cmr" ] && [ -d "$cmr" ] || { echo "mktemp 실패"; exit 1; }
+cmr="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$cmr" ] && [ -d "$cmr" ] || { echo "mktemp 실패"; exit 1; }
 cmr="$(cd "$cmr" && pwd -P)"; [ -n "$cmr" ] && [ "$cmr" != "/" ] || { echo "mktemp 경로 해석 실패"; exit 1; }
 git -C "$cmr" init -q; git -C "$cmr" config user.email t@t.t; git -C "$cmr" config user.name t
 git -C "$cmr" commit -q --allow-empty -m init
@@ -212,7 +212,7 @@ assert_eq "$(git -C "$cmr" show --name-only --format= HEAD | sort | tr '\n' ' ')
 assert_eq "$(git -C "$cmr" diff --cached --name-only)" "other.txt" "AC12: 이미 stage 된 다른 파일은 stage 된 채로 남는다"
 rm -rf "$cmr"
 # 음의 짝(R8) — 기본 브랜치의 레포 설정이 다른 인터뷰 폴더를 정하면 check-path 가 거부하고, 한 셸로 돌려도 git 두 줄은 돌지 않는다.
-cmn="$(mktemp -d)"; [ -n "$cmn" ] && [ -d "$cmn" ] || { echo "mktemp 실패"; exit 1; }
+cmn="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$cmn" ] && [ -d "$cmn" ] || { echo "mktemp 실패"; exit 1; }
 cmn="$(cd "$cmn" && pwd -P)"; [ -n "$cmn" ] && [ "$cmn" != "/" ] || { echo "mktemp 경로 해석 실패"; exit 1; }
 git init -q --bare -b trunk "$cmn/remote.git"; git init -q -b trunk "$cmn/w"
 git -C "$cmn/w" config user.email t@t.t; git -C "$cmn/w" config user.name t

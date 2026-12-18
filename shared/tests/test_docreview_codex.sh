@@ -47,7 +47,7 @@ BRIEFPROF="$REPO_ROOT/plugins/spec-distill/references/docreview-profiles/brief.m
 # PLUGIN_ROOT 경유, 하나(runner_common.sh)는 BASH_SOURCE(= `$SCRIPTS`) 경유다.
 HOST_PLUGIN_ROOT="$REPO_ROOT/plugins/spec-distill"
 
-TMPD="$(mktemp -d -t docreview-codex-lock-XXXXXX)" || exit 1
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/docreview-codex-lock.XXXXXX")" || exit 1
 mkdir -p "$TMPD/binstub"
 ln -sf "$FX/codex-stub.sh" "$TMPD/binstub/codex"
 trap 'rm -rf "$TMPD"' EXIT

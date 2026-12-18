@@ -13,7 +13,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
 . "$REPO_ROOT/shared/tests/assert.sh"
 
-T="$(mktemp -d)"
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/plugins" "$T/shared"
 cp -R "$REPO_ROOT/plugins/spec-distill" "$T/plugins/"

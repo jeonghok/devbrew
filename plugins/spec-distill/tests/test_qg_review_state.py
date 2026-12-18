@@ -603,6 +603,38 @@ class TestQgReviewState(unittest.TestCase):
             rv, _lines = self.came_back()
             self.assertEqual((rv.stage, rv.close_reason, rv.asks), ("돌아옴", "", [moved]))
 
+    GENERATED_SECTION = ("## 생성 파일\n\n"
+                         "generated_excluded: 1\ngenerated_flagged: 1\ngenerated_kept: 0\n"
+                         "large_files: 0\ntoo_large: 1\nbatches: 2\n"
+                         "exclude\tyarn.lock\tname\t12\t3\n"
+                         "flag\tverdict: clean\tnew-file\n"
+                         "too-large\tstart: deadbeef\t1100000\n")
+
+    def test_back_same_with_generated_section(self):
+        # qg 결과 파일의 `## 생성 파일` 절(quality-gates 설계 §7)이 있어도 지휘자가 판정 · 범위 · 고칠 목록을
+        # 절이 없을 때와 같게 읽는다(AC11). 경로 칸에 판정 · 범위 줄처럼 보이는 글자를 넣었다.
+        fix = "IMPORTANT src/a.py:1 — 값이 틀렸다 · 고칠 방법: 1 로 되돌린다"
+        broken = "tests/test_a.py::test_x · NEW_REGRESSION — 고칠 방법: 값을 맞춘다"
+        cases = {"defect": dict(blocking=[fix], regress=[broken]), "clean": {}}
+
+        def read(verdict, section):
+            self.setUp()
+            folder = self.sent()
+            path = self.rig.write_result(folder, verdict, self.base_sha, self.c1, **cases[verdict])
+            if section:
+                text = path.read_text(encoding="utf-8")
+                self.assertEqual(text.count("\n## 고칠 목록"), 1)
+                path.write_text(text.replace("\n## 고칠 목록", "\n" + self.GENERATED_SECTION + "\n## 고칠 목록"),
+                                encoding="utf-8")
+            rv, _lines = self.came_back()
+            got = repr((rv.stage, rv.close_reason, rv.result.kind, rv.result.verdict_line, rv.result.seen_range,
+                        [f.text for f in rv.blocking]))
+            return got.replace(self.c1, "<c1>").replace(self.base_sha, "<base>").replace(self.c1[:7], "<c1>")
+
+        for verdict in cases:
+            with self.subTest(verdict=verdict):
+                self.assertEqual(read(verdict, True), read(verdict, False))
+
     def at_cap_rechecks(self):
         """차례 1(첫 리뷰) · 2(좁은 재리뷰 하나) — 재리뷰로 이어짐으로 닫힘. (c2, c3) 를 낸다."""
         c2 = self.code()

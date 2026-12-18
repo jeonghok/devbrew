@@ -152,7 +152,7 @@ for f in "$AGENTS_DIR"/*.md; do [ -e "$f" ] && L_COUNT=$((L_COUNT + 1)); done
 { [ "$L_COUNT" -ge 3 ] && [ -f "$AGENTS_DIR/coverage-mapper.md" ] && [ -f "$AGENTS_DIR/saturation-judge.md" ]; } \
   && ok "L+①: L 이 스캔한 폴더가 spec-distill 의 agent 폴더다 (${L_COUNT}개 · coverage-mapper · saturation-judge 실재)" \
   || no "L+①: L 이 스캔한 폴더(${AGENTS_DIR})가 spec-distill 의 agent 폴더가 아니다(파일 ${L_COUNT}개 · 이 플러그인의 agent 둘 확인) — L 의 빈 집합 등식이 공허하다"
-L_TMP="$(mktemp -d)" || { echo "L+: 임시 폴더를 만들지 못했다 — 멈춘다" >&2; exit 1; }
+L_TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { echo "L+: 임시 폴더를 만들지 못했다 — 멈춘다" >&2; exit 1; }
 [ -n "$L_TMP" ] && [ -d "$L_TMP" ] || { echo "L+: 임시 폴더 경로가 비었다 — 멈춘다" >&2; exit 1; }
 for f in "$AGENTS_DIR"/*.md; do [ -e "$f" ] && cp "$f" "$L_TMP/"; done
 printf -- '---\nname: zero-probe\ntools: []\n---\n# zero-probe\n' > "$L_TMP/zero-probe.md"

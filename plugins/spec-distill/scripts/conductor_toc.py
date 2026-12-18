@@ -3,6 +3,7 @@
 """conductor_toc.py — 지휘 지시서의 차례(`references/conducting.md`)에서 걸음 표를 읽는다.
 
 차례는 걸음 표(걸음 1 ~ 7 · 단계 이름 · 지시서 경로) · 걸음에 달리지 않은 지시서 · 손으로 따르는 절차 파일을 적는다.
+지시서 경로는 `<SD>/references/<이름>.md` 나 `<SD>/skills/<skill>/references/<이름>.md` 꼴이다.
 이 모듈은 그 꼴을 읽어 지시서 경로를 내고, 이름 붙은 파일이 다 있는지 본다.
 
 명령줄:
@@ -25,8 +26,8 @@ STEP_COUNT = 7
 H_STEPS = "### 걸음 표"
 H_EXTRAS = "### 걸음에 달리지 않은 지시서"
 H_MANUAL = "## 손으로 따르는 절차"
-SD_PATH = re.compile(r"<SD>/references/[a-z0-9-]+\.md")
-TICKED_SD = re.compile(r"`(<SD>/references/[^`]*)`")
+SD_PATH = re.compile(r"<SD>/(?:references|skills/[a-z0-9-]+/references)/[a-z0-9-]+\.md")
+TICKED_SD = re.compile(r"`(<SD>/[^`]*)`")
 STAGE_MARK = "단계:"
 STAGE_SEP = " · "
 
@@ -158,7 +159,7 @@ def parse(text: str) -> Toc:
 
 def resolve(plugin_root: Path, sd_path: str) -> Path:
     if not SD_PATH.fullmatch(sd_path):
-        raise TocError("지시서 경로가 <SD>/references/<이름>.md 꼴이 아니다: %s" % sd_path)
+        raise TocError("지시서 경로가 <SD>/references/<이름>.md 나 <SD>/skills/<skill>/references/<이름>.md 꼴이 아니다: %s" % sd_path)
     return Path(plugin_root) / sd_path[len("<SD>/"):]
 
 

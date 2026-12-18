@@ -11,7 +11,7 @@ D="$SCRIPT_DIR/../scripts/discover-spec.sh"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 key() { python3 -c 'import json,sys; print(json.loads(sys.stdin.read())[sys.argv[1]])' "$1"; }
 
 # 픽스처 리포 — base 커밋 하나, 그 위 브랜치 커밋 둘

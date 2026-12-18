@@ -107,8 +107,8 @@ has   "$BT" '결정 발화는 새 `S<N>` 으로 이 절 끝 · audit §6 · stat
 has   "$BT" '추가만 허용' "AC11: brief 템플릿 §6 이 추가만 허용을 말한다"
 hasnt "$BT" '최초 요청 원문 하나만' "N7(부재): brief 템플릿 §6 의 「S1 하나만」이 없다"
 hasnt "$FN" '§6 은 `S1` 만(N1b)' "N7(부재): finishing 머리 문단의 「§6 은 S1 만」이 없다"
-hasnt "$C"  '§6 은 `S1` 만(N1b)' "N7(부재): 압축 규약의 「§6 은 S1 만」이 없다"
-has   "$C"  'S1~Sn 전부(N1b)' "N7: 압축 규약이 §6 은 S1~Sn 전부라고 말한다"
+hasnt "$C"  '§6 은 `S1` 만' "N7(부재): 압축 규약의 「§6 은 S1 만」이 없다"
+has   "$C"  'S1~Sn 전부' "N7: 압축 규약이 §6 은 S1~Sn 전부라고 말한다"
 
 # ── 인터뷰 끝내기 (AC8 · AC10 · AC12 · AC16c · AC16d) ──
 SIN="$SD/skills/context-build/references/seed-input.md"
@@ -149,7 +149,7 @@ has   "$SR" '<!-- advice-display:end -->' "AC8(양성 짝): advice 표시 펜스
 ALLF="$(awk -v b='<!-- advice-all:begin -->' -v e='<!-- advice-all:end -->' 'index($0,b){f=1;next} index($0,e){f=0} f&&/^```bash$/{c=1;next} f&&c&&/^```$/{c=0;next} f&&c' "$SR")"
 [ -n "$ALLF" ] && ok "전제(ledger1): advice-all 펜스를 뽑았다" || no "전제(ledger1): advice-all 펜스가 비었다 — 아래 칸이 공허하다"
 assert_contains "$ALLF" '[ -z "${STATE_DIR:-}" ] || [ ! -f "$STATE_DIR/docreview-state.md" ]' "ledger1: 참고 전부 보기 펜스가 빈 STATE_DIR · 원장 부재를 가린다"
-AT="$(mktemp -d -t sd-advall-XXXXXX)" || exit 1
+AT="$(mktemp -d "${TMPDIR:-/tmp}/sd-advall.XXXXXX")" || exit 1
 mkdir -p "$AT/root/scripts" "$AT/sd" "$AT/tmp"
 printf '%s\n' 'import sys, os' 'a = sys.argv[1:]' \
   'sys.exit(1 if a[0] == "path-inside" and os.environ.get("ADV_OUTSIDE") == "1" else 0) if a[0] == "path-inside" else print("stub")' > "$AT/root/scripts/state_path.py"

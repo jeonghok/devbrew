@@ -40,7 +40,7 @@ synth() {
 }
 
 case_prepare_strips_source_and_keeps_severity() {
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- agent: security-reviewer\n  file: app.py\n  line: 10\n  severity: IMPORTANT\n  confidence: 8\n  summary: "s"\n  proposed_fix: "p"\n  sources: [security-reviewer, codex]\n' > "$T/findings.yaml"
   local rc=0; prep "$T" || rc=$?
   assert_eq "$rc" "0" "prepare 정상 종료"
@@ -58,7 +58,7 @@ case_prepare_strips_source_and_keeps_severity() {
 
 case_same_line_different_claim_distinct_ids() {
   # AC19 — 같은 리뷰어 · 파일 · 줄이어도 요약이 다르면 id 가 다르다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- agent: scout\n  file: a.py\n  line: 3\n  severity: IMPORTANT\n  confidence: 8\n  summary: "SQL 을 문자열로 만든다"\n- agent: scout\n  file: a.py\n  line: 3\n  severity: CRITICAL\n  confidence: 8\n  summary: "비밀번호를 평문으로 남긴다"\n' > "$T/findings.yaml"
   prep "$T"
   local ids
@@ -79,7 +79,7 @@ case_same_line_different_claim_distinct_ids() {
 
 case_same_claim_whitespace_same_id() {
   # AC19 — 공백 · 대소문자만 다른 요약은 같은 id 이고 dedup 이 하나로 합친다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- agent: scout\n  file: a.py\n  line: 3\n  severity: IMPORTANT\n  confidence: 8\n  summary: "Same Claim here"\n- agent: scout\n  file: a.py\n  line: 3\n  severity: IMPORTANT\n  confidence: 8\n  summary: "  same   claim HERE "\n' > "$T/findings.yaml"
   prep "$T"
   local ids
@@ -90,7 +90,7 @@ case_same_claim_whitespace_same_id() {
 
 case_prepare_empty_states_the_empty_slot() {
   # §6.3.3 · AC17 — 탐지 0 이어도 재비판자에게 «비었다는 사실»을 알린다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   local rc=0; prep "$T" || rc=$?
   assert_eq "$rc" "0" "빈 목록도 prepare 정상 종료"
@@ -102,7 +102,7 @@ case_prepare_empty_states_the_empty_slot() {
 }
 
 case_prepare_unreadable_findings_is_fail4_without_outputs() {
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   local rc=0
   python3 "$B" prepare --findings "$T/gone.yaml" --out-findings "$T/rf.yaml" --out-map "$T/map.json" 2>/dev/null || rc=$?
   assert_eq "$rc" "4" "finding 파일을 못 읽으면 exit 4"
@@ -113,7 +113,7 @@ case_prepare_unreadable_findings_is_fail4_without_outputs() {
 case_identity_parity_with_weird_fields() {
   # 역매핑의 finding_id 가 합성기의 것과 «정규화까지» 같아야 한다. 다르면 모든 판정이
   # 「판정자 부재」로 떨어진다. file 이 목록 · line 이 문자열인 finding 으로 잰다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- agent: scout\n  file: [a.py]\n  line: "7"\n  severity: IMPORTANT\n  confidence: 8\n  summary: "s"\n' > "$T/findings.yaml"
   prep "$T"
   reply "$T/reply.txt" 'verdicts:
@@ -126,7 +126,7 @@ case_identity_parity_with_weird_fields() {
 }
 
 case_reject_needs_evidence() {
-  local T; T=$(mktemp -d); one_finding "$T/findings.yaml"; prep "$T"
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); one_finding "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts:
   - f: f1
     verdict: reject
@@ -143,7 +143,7 @@ case_reject_needs_evidence() {
 }
 
 case_raise_goes_up_only() {
-  local T; T=$(mktemp -d); one_finding "$T/findings.yaml"; prep "$T"
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); one_finding "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts:
   - f: f1
     verdict: raise
@@ -168,7 +168,7 @@ case_raise_goes_up_only() {
 }
 
 case_unknown_verdict_value_is_coerced_to_confirm() {
-  local T; T=$(mktemp -d); one_finding "$T/findings.yaml"; prep "$T"
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); one_finding "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts:
   - f: f1
     verdict: downgrade'
@@ -180,7 +180,7 @@ case_unknown_verdict_value_is_coerced_to_confirm() {
 
 case_misspelled_f_is_held_not_matched() {
   # Review Focus 4 — `f: 1` · `F1` · `f01` 을 f1 로 맞추지 않는다.
-  local T; T=$(mktemp -d); one_finding "$T/findings.yaml"; prep "$T"
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); one_finding "$T/findings.yaml"; prep "$T"
   local bad out
   for bad in '1' 'F1' 'f01'; do
     reply "$T/reply.txt" "verdicts:
@@ -197,7 +197,7 @@ case_misspelled_f_is_held_not_matched() {
 }
 
 case_duplicate_verdicts_for_one_f_are_held() {
-  local T; T=$(mktemp -d); one_finding "$T/findings.yaml"; prep "$T"
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); one_finding "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts:
   - f: f1
     verdict: confirm
@@ -211,7 +211,7 @@ case_duplicate_verdicts_for_one_f_are_held() {
 
 case_colliding_ids_with_split_verdicts_are_not_resolved() {
   # Review Focus 2 — 같은 agent·file·line 의 finding 둘은 요약이 공백·대소문자 정규화 뒤 같을 때만 같은 finding_id 로 접힌다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- agent: scout\n  file: a.py\n  line: 3\n  severity: IMPORTANT\n  confidence: 8\n  summary: "Same claim"\n- agent: scout\n  file: a.py\n  line: 3\n  severity: IMPORTANT\n  confidence: 8\n  summary: "same  CLAIM"\n' > "$T/findings.yaml"
   prep "$T"
   reply "$T/reply.txt" 'verdicts:
@@ -230,7 +230,7 @@ case_colliding_ids_with_partial_verdicts_are_not_resolved() {
   # Important 2 (fix round 1, Law 2 fail-open) — 콜라이딩 finding_id 의 f 중 «일부만»
   # 판정되면(다른 f 는 침묵) 그 일부 판정을 전체에 적용하면 안 된다 — 판정 안 된
   # CRITICAL 이 판정된 IMPORTANT 의 기각을 뒤집어쓰고 조용히 사라진다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- agent: scout\n  file: a.py\n  line: 3\n  severity: IMPORTANT\n  confidence: 8\n  summary: "Same claim"\n- agent: scout\n  file: a.py\n  line: 3\n  severity: CRITICAL\n  confidence: 8\n  summary: "same  CLAIM"\n' > "$T/findings.yaml"
   prep "$T"
   reply "$T/reply.txt" 'verdicts:
@@ -248,7 +248,7 @@ case_colliding_ids_with_matching_verdicts_are_resolved() {
   # Important 2 의 「동일」 기준 정밀화 — reject 의 evidence 문구가 달라도 verdict
   # 종류가 같으면(둘 다 reject) 콜라이딩 finding_id 에 합쳐 적용한다. 문구까지
   # 토씨 맞추라는 요구가 아니다(컨트롤러 룰링: "same verdict, and same to for raise").
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- agent: scout\n  file: a.py\n  line: 3\n  severity: IMPORTANT\n  confidence: 8\n  summary: "Same claim"\n- agent: scout\n  file: a.py\n  line: 3\n  severity: CRITICAL\n  confidence: 8\n  summary: "same  CLAIM"\n' > "$T/findings.yaml"
   prep "$T"
   reply "$T/reply.txt" 'verdicts:
@@ -270,7 +270,7 @@ case_colliding_ids_with_raise_that_differs_per_severity_are_not_resolved() {
   # 둘 다 `raise to: IMPORTANT`. SUGGESTION 은 오르고 CRITICAL 은 무시돼야 하는데,
   # 라운드 1은 원문이 같다(둘 다 "raise IMPORTANT")고 보고 오른 쪽의 conv 를 대표로
   # 골라 CRITICAL 까지 IMPORTANT 로 «내려» 버렸다(그 뒤 dedup 이 흡수까지 했다).
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- agent: scout\n  file: a.py\n  line: 3\n  severity: SUGGESTION\n  confidence: 8\n  summary: "Same claim"\n- agent: scout\n  file: a.py\n  line: 3\n  severity: CRITICAL\n  confidence: 8\n  summary: "same  CLAIM"\n' > "$T/findings.yaml"
   prep "$T"
   reply "$T/reply.txt" 'verdicts:
@@ -293,7 +293,7 @@ case_colliding_ids_with_raise_ignored_for_one_severity_are_not_resolved() {
   # `raise to: CRITICAL`. f1 은 이미 그 severity 라 raise 가 무시되고(같은 레벨은
   # 「위로 오르는」게 아니다) f2 는 실제로 오른다. 첫 judged 키(무시된 confirm)를
   # 대표로 고르면 IMPORTANT 가 영원히 안 오르고 hold 도 없다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- agent: scout\n  file: a.py\n  line: 3\n  severity: CRITICAL\n  confidence: 8\n  summary: "Same claim"\n- agent: scout\n  file: a.py\n  line: 3\n  severity: IMPORTANT\n  confidence: 8\n  summary: "same  CLAIM"\n' > "$T/findings.yaml"
   prep "$T"
   reply "$T/reply.txt" 'verdicts:
@@ -319,7 +319,7 @@ case_colliding_ids_with_raise_to_different_targets_are_not_resolved() {
   # 봐도 이미 다르다 — M1 의 구멍을 못 잡는다. 여기는 둘 다 SUGGESTION 에서
   # 시작해 둘 다 실제로 오르게 만든다(f1 → IMPORTANT, f2 → CRITICAL) — verdict
   # 는 둘 다 "raise" 로 같지만 adjusted_severity 가 다르다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- agent: scout\n  file: a.py\n  line: 3\n  severity: SUGGESTION\n  confidence: 8\n  summary: "Same claim"\n- agent: scout\n  file: a.py\n  line: 3\n  severity: SUGGESTION\n  confidence: 8\n  summary: "same  CLAIM"\n' > "$T/findings.yaml"
   prep "$T"
   reply "$T/reply.txt" 'verdicts:
@@ -344,7 +344,7 @@ case_raise_cannot_lower_when_map_is_stale() {
   # 정당한 raise(SUGGESTION→IMPORTANT)인데 실제로는 CRITICAL 을 IMPORTANT 로
   # «내리는» 결과가 나온다. synthesize_findings.py 의 apply_verdicts 가 실제
   # finding 의 (정규화된) severity 와 다시 비교해 막아야 한다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   one_finding "$T/findings.yaml" "scout" "a.py" "3" "CRITICAL"
   prep "$T"
   python3 -c "
@@ -371,7 +371,7 @@ case_raise_to_same_severity_is_noop_not_degrade() {
   # `_verdict_for` 의 `ledger.coerced("to", to_raw, cur_sev, gate=False)` 과
   # 같은 모양) — 판정 결과를 안 바꾸므로 degrade 로 공시하면 안 된다. «내리는»
   # raise 만 gate=True(판정 결과를 바꾼다 — CRITICAL 이 내려가는 것을 막았다).
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   one_finding "$T/findings.yaml" "scout" "a.py" "3" "CRITICAL"
   prep "$T"
   reply "$T/reply.txt" 'verdicts:
@@ -385,7 +385,7 @@ case_raise_to_same_severity_is_noop_not_degrade() {
 }
 
 case_missing_verdict_is_unadjudicated() {
-  local T; T=$(mktemp -d); one_finding "$T/findings.yaml"; prep "$T"
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); one_finding "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts: []'
   local out; out=$(synth "$T" --emit-verdict)
   assert_grep "$out" 'findings-lost' "재비판자가 건너뛴 항목은 판정자 부재 보류다"
@@ -393,7 +393,7 @@ case_missing_verdict_is_unadjudicated() {
 }
 
 case_same_as_keeps_both() {
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- '- agent: scout\n  file: a.py\n  line: 3\n  severity: IMPORTANT\n  confidence: 8\n  summary: "하나"\n- agent: scout\n  file: b.py\n  line: 9\n  severity: IMPORTANT\n  confidence: 8\n  summary: "둘"\n' > "$T/findings.yaml"
   prep "$T"
   reply "$T/reply.txt" 'verdicts:
@@ -409,7 +409,7 @@ case_same_as_keeps_both() {
 }
 
 case_added_becomes_promoted_by_code_recritic() {
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts: []
 added:
@@ -427,7 +427,7 @@ added:
 
 case_added_file_derivation_is_single_file_only() {
   # R-P — 단일-파일 diff 에서만 file 을 도출한다. 여러 파일이면 고르지 않는다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts: []
 added:
@@ -447,7 +447,7 @@ added:
 
 case_recritic_zero_is_stated() {
   # AC17 — 탐지 0 · 재비판 0 이 산출물에 명시된다. 침묵과 0 은 다른 사실이다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts: []
 added: []'
@@ -464,7 +464,7 @@ case_recritic_zero_not_claimed_when_added_is_suppressed_or_broken() {
   # AC17 의 음의 짝 — 재비판자가 `added` 를 냈다면, 그것이 억제되거나(conf ≤ 4 비-CRITICAL)
   # 파손돼 표에 안 실려도 「재비판 0」이 아니다. 모의 실행 변이 20(`not new_raw` 항 제거)이
   # GREEN 이었다: kept > 0 인 케이스만 있어서 빈 분기를 태우지 못했다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts: []
 added:
@@ -489,7 +489,7 @@ case_recritic_zero_not_claimed_when_added_or_verdicts_are_malformed() {
   # Important 1 (fix round 1) — recritic_zero 는 «변환 후» 빈 목록만 봐서, 보류·파손된
   # 원본까지 0 으로 접었다(P1·P3). 재비판자가 «무언가를 냈는데» 전부 버려진 것은
   # 재비판 0 이 아니다 — 재비판 변환이 raw verdicts/added 길이를 doc 에 실어 합성기가 본다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts: []
 added:
@@ -508,7 +508,7 @@ added: []'
 case_added_severity_case_folds() {
   # Minor 4 (fix round 1) — `added.severity` 는 `_norm_sev` 와 같은 규율로 대소문자를
   # 접는다. 접지 않으면 정당한 CRITICAL 이 미지로 강등된다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts: []
 added:
@@ -524,7 +524,7 @@ added:
 
 case_raise_to_case_folds() {
   # Minor 4 (fix round 1) — raise 의 `to` 도 같은 규율로 대소문자를 접는다.
-  local T; T=$(mktemp -d); one_finding "$T/findings.yaml"; prep "$T"
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); one_finding "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts:
   - f: f1
     verdict: raise
@@ -537,7 +537,7 @@ case_raise_to_case_folds() {
 case_added_falls_back_to_disposition_when_severity_missing() {
   # Minor 5 (fix round 1) — 익명 목록은 severity 를 disposition: 으로 싣는다. 재비판자
   # persona 가 같은 모양을 되돌려주면 severity 가 없어도 disposition 을 대신 잡는다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts: []
 added:
@@ -555,7 +555,7 @@ case_added_disposition_never_lowers_a_missing_severity() {
   # 최종 리뷰 I1 · D-2 · V8 — severity 가 없는 added 항목의 disposition 은 «위로만» 받는다.
   # 익명 목록의 칸 이름이 disposition 이라 재비판자가 그 이름을 옮겨 적는 실수는 그럴듯하다.
   # disposition: SUGGESTION 을 그대로 받으면 놓친 결함이 공시 없이 clean 이 된다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts: []
 added:
@@ -570,7 +570,7 @@ added:
   assert_contains "$out" "강제(게이트 변경): added.severity None→'IMPORTANT'" "강제는 게이트 변경으로 공시된다"
   rm -rf "$T"
   # 양성 짝 — disposition 이 기본값(IMPORTANT) 이상이면 그대로 받고 게이트는 바뀌지 않는다.
-  T=$(mktemp -d)
+  T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts: []
 added:
@@ -589,7 +589,7 @@ case_added_with_neither_severity_nor_disposition_is_kept_as_important() {
   # 위 케이스의 형제. severity 도 disposition 도 없으면 `to_adjudication_doc` 이 IMPORTANT
   # 로 강제하고(V8 — 결측을 낙관값으로 채우지 않는다) 그 강제를 게이트 변경으로 센다.
   # 버리지 않는다 — 드롭 쪽으로 바뀌거나 SUGGESTION 으로 접히면 이 케이스가 잡는다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts: []
 added:
@@ -601,7 +601,7 @@ added:
   assert_contains "$out" "강제(게이트 변경): added.severity None→'IMPORTANT'" "공시는 재비판자가 쓴 원래 값(결측)을 싣는다"
   assert_not_contains "$out" "'미지'" "공시에 자리표시 값 '미지' 가 실리지 않는다"
   rm -rf "$T"
-  T=$(mktemp -d)
+  T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   reply "$T/reply.txt" 'verdicts: []
 added:
@@ -616,7 +616,7 @@ added:
 
 case_dead_recritic_is_not_clean() {
   # 부채 A 의 재비판 경로판 — 응답 파일 없음 · 펜스 없음 · YAML 파손 · 매핑 파일 없음.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   local out rc
   rm -f "$T/reply.txt"
@@ -658,7 +658,7 @@ case_malformed_top_level_container_kills_adjudicator_not_the_run() {
   # angle-absent(판정자 «사망» — 항목 «소실»이 아니다)인지를 잰다.
   local shape
   for shape in scalar_added mapping_added mapping_verdicts; do
-    local T; T=$(mktemp -d)
+    local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
     one_finding "$T/findings.yaml" security-reviewer app.py 1 CRITICAL
     prep "$T"
     case "$shape" in
@@ -693,7 +693,7 @@ case_malformed_map_entry_is_dead_adjudicator() {
   # findings 는 비워 둔다(다른 dead-adjudicator 케이스와 같은 모양) — kept=0 이라야
   # `decide()` 가 `defect` 보다 먼저 `not-certified`/`reason: angle-absent` 로
   # 떨어진다. 검증 대상은 map.json 자신의 형태이므로 findings 내용과 무관하다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   local out rc
 
@@ -728,7 +728,7 @@ case_malformed_map_entry_is_dead_adjudicator() {
 
 case_truncated_block_is_dead_adjudicator() {
   # Review Focus 3 — 닫는 펜스가 없는 응답은 블록 «없음»이다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   printf '재비판입니다.\n\n```qg-recritic\nverdicts: []\n' > "$T/reply.txt"
   local out; out=$(synth "$T" --emit-verdict 2>/dev/null)
@@ -739,7 +739,7 @@ case_truncated_block_is_dead_adjudicator() {
 
 case_last_block_wins() {
   # Review Focus 1 — 펜스가 둘이면 마지막이 이긴다(docreview_route.extract_block).
-  local T; T=$(mktemp -d); one_finding "$T/findings.yaml"; prep "$T"
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); one_finding "$T/findings.yaml"; prep "$T"
   { printf '예시:\n```qg-recritic\nverdicts:\n  - f: f1\n    verdict: reject\n    evidence: "예시"\n```\n\n실제 판정:\n'
     printf '```qg-recritic\nverdicts:\n  - f: f1\n    verdict: confirm\n```\n'; } > "$T/reply.txt"
   local out; out=$(synth "$T" --emit-verdict)
@@ -749,7 +749,7 @@ case_last_block_wins() {
 
 case_non_utf8_recritic_is_dead_adjudicator() {
   # Review Focus 5 — traceback(exit 1)이 아니라 주 입력 실패다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"; prep "$T"
   printf '```qg-recritic\nverdicts: []\n```\n# \xff\xfe\n' > "$T/reply.txt"
   local out rc=0; out=$(synth "$T" --emit-verdict 2>/dev/null) || rc=$?
@@ -764,7 +764,7 @@ case_non_utf8_recritic_is_dead_adjudicator() {
 }
 
 case_flag_hygiene() {
-  local T; T=$(mktemp -d); printf '[]\n' > "$T/findings.yaml"; prep "$T"; reply "$T/reply.txt" 'verdicts: []'
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); printf '[]\n' > "$T/findings.yaml"; prep "$T"; reply "$T/reply.txt" 'verdicts: []'
   local rc
   rc=0; python3 "$SYNTH" --findings "$T/findings.yaml" --recritic "$T/reply.txt" >/dev/null 2>&1 || rc=$?
   assert_eq "$rc" "2" "--recritic 에는 --recritic-map 이 필요하다"
@@ -793,7 +793,7 @@ case_adjudicator_name_matches_the_canonical_agent() {
 }
 
 case_adversarial_flag_is_gone() {
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   one_finding "$T/findings.yaml"
   printf 'verdicts: []\n' > "$T/adv.yaml"
   local rc=0 err
@@ -815,7 +815,7 @@ case_adversarial_flag_is_gone() {
 case_downgrade_is_not_a_verb() {
   # 재비판자에게 하향은 없다. `downgrade` 는 모르는 verdict — confirm 으로 강제되고
   # 그 강제는 판정을 바꾼 것으로 공시된다. severity 는 그대로다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   one_finding "$T/findings.yaml" security-reviewer app.py 10 CRITICAL
   prep "$T"
   reply "$T/reply.txt" 'verdicts:
@@ -830,7 +830,7 @@ case_downgrade_is_not_a_verb() {
 
 case_aux_death_discloses_without_not_clean_marker() {
   # Review Focus 4 · 헌장 — 보조 입력(diff) 사망은 공시하되 막지 않는다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   one_finding "$T/findings.yaml"
   prep "$T"
   reply "$T/reply.txt" 'verdicts:
@@ -848,7 +848,7 @@ case_aux_death_discloses_without_not_clean_marker() {
 case_primary_death_keeps_not_clean_marker() {
   # 양의 짝 — 주 판정자 사망은 여전히 차단이고 마커가 선다. 탐지 0 으로 둔다 —
   # finding 이 남으면 defect 가 우선이라 reason 줄이 안 선다(§6.4.3 우선순위).
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf '[]\n' > "$T/findings.yaml"
   prep "$T"
   local out; out=$(synth "$T" --emit-verdict)      # reply.txt 없음 = 재비판자 사망
@@ -863,7 +863,7 @@ case_container_drop_of_findings_document_blocks() {
   # `source_failed(primary=False)` 로 적는다 — `items_unaccounted()`·`blocks()`
   # 어느 쪽도 안 켜진다. 버려진 CRITICAL 주장은 항목 소실이다(헌장) — 판정이
   # `clean` 으로 새면 Task 7 이후 SKILL 이 그대로 통과시킨다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- 'a:\n  file: app.py\n  line: 10\n  severity: CRITICAL\n  summary: "hardcoded AWS key"\nb:\n  file: app.py\n  line: 11\n  severity: CRITICAL\n  summary: "auth bypass"\n' > "$T/findings.yaml"
   prep "$T"
   reply "$T/reply.txt" 'verdicts: []'
@@ -882,7 +882,7 @@ case_hold_only_is_blocking_without_source_death() {
   # 좁혀도(items_unaccounted() 항 없이) 이전 스위트가 전부 green 이었다. 주
   # 판정자는 살아 있고 finding 하나가 «보류»만 되는 경우를 직접 잰다 — 재비판자가
   # 모르는 f9 만 판정해 f1 은 아무도 판정하지 않은 채로 남는다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   one_finding "$T/findings.yaml"
   prep "$T"
   reply "$T/reply.txt" 'verdicts:
@@ -897,7 +897,7 @@ case_hold_only_is_blocking_without_source_death() {
 case_gate_coercion_is_disclosure_not_block() {
   # 근거 없는 reject 는 confirm 으로 강제된다(게이트 변경). finding 은 남아 defect —
   # 강제 자체는 공시이지 not-clean 마커가 아니다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   one_finding "$T/findings.yaml"
   prep "$T"
   reply "$T/reply.txt" 'verdicts:
@@ -914,7 +914,7 @@ case_ac6_lower_with_evidence_goes_to_suggestion_only() {
   # AC6 — lower 는 SUGGESTION 으로만 간다(양의 짝: `to` 없음 · `to: suggestion`).
   local T to_line
   for to_line in '' '    to: suggestion'; do
-    T=$(mktemp -d)
+    T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
     one_finding "$T/findings.yaml" security-reviewer app.py 10 CRITICAL; prep "$T"
     reply "$T/reply.txt" "verdicts:
   - f: f1
@@ -937,7 +937,7 @@ case_ac6_lower_to_blocking_severity_is_coerced_to_confirm() {
   # 내려 읽으면 defect 가 조용히 clean 이 된다 — confirm 으로 강제하고 게이트 변경으로 센다.
   local T to
   for to in IMPORTANT ' critical '; do
-    T=$(mktemp -d)
+    T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
     one_finding "$T/findings.yaml" security-reviewer app.py 10 CRITICAL; prep "$T"
     reply "$T/reply.txt" "verdicts:
   - f: f1
@@ -962,7 +962,7 @@ case_ac6_lower_with_unknown_to_is_coerced_to_confirm() {
   local T pair yv shown
   for pair in "FOO|'FOO'" "''|''" "[SUGGESTION]|['SUGGESTION']" "5|5" "|None"; do
     yv="${pair%%|*}"; shown="${pair#*|}"
-    T=$(mktemp -d)
+    T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
     one_finding "$T/findings.yaml" security-reviewer app.py 10 CRITICAL; prep "$T"
     reply "$T/reply.txt" "verdicts:
   - f: f1
@@ -986,7 +986,7 @@ case_evidence_must_be_text() {
   local T ev kind
   for kind in reject lower; do
     for ev in 'true' "['']" '[]' '0' '{a: b}' "['ok', 1]"; do
-      T=$(mktemp -d)
+      T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
       one_finding "$T/findings.yaml" security-reviewer app.py 10 CRITICAL; prep "$T"
       reply "$T/reply.txt" "verdicts:
   - f: f1
@@ -1000,7 +1000,7 @@ case_evidence_must_be_text() {
     done
   done
   # 양의 짝 — 문자열 목록은 근거다(빈 칸은 버린다).
-  T=$(mktemp -d)
+  T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   one_finding "$T/findings.yaml" security-reviewer app.py 10 CRITICAL; prep "$T"
   reply "$T/reply.txt" "verdicts:
   - f: f1
@@ -1014,7 +1014,7 @@ case_evidence_must_be_text() {
 
 case_ac6_lower_without_evidence_is_coerced_and_counted() {
   # AC6 — 근거 없는 lower 는 confirm 으로 강제되고 그 강제가 원장에 세어진다.
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   one_finding "$T/findings.yaml" security-reviewer app.py 10 IMPORTANT; prep "$T"
   reply "$T/reply.txt" 'verdicts:
   - f: f1
@@ -1027,7 +1027,7 @@ case_ac6_lower_without_evidence_is_coerced_and_counted() {
 }
 
 case_ac6_lower_on_suggestion_is_noop() {
-  local T; T=$(mktemp -d)
+  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   one_finding "$T/findings.yaml" code-reviewer app.py 10 SUGGESTION; prep "$T"
   reply "$T/reply.txt" 'verdicts:
   - f: f1

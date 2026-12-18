@@ -76,7 +76,7 @@ fi
 # 사실상 L2의 중복이라 — 이름을 바꿔 재도입된 상한(예: "too long")은 게이트를 실제로
 # 계속 거부시키면서도 grep을 피해간다(mutation 실증, CHANGELOG 참고). rc==0 요구는
 # "어떤 이름으로도 재도입되지 않았다"를 잡는다 — 진짜 행동 검사.
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$TMP"' EXIT
 LONG="$(python3 -c "print('가' * 200)")"
 python3 - "$SD" "$TMP" "$LONG" <<'PY'
 import pathlib, re, sys

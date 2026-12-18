@@ -32,7 +32,7 @@ QG="$ROOT/plugins/quality-gates"
 SD="$ROOT/plugins/spec-distill"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
-TMP="$(mktemp -d -t qg-copies-XXXXXX)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/qg-copies.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 
 # ── 층④: codex_findings_to_yaml.py — quality-gates 호출 경로가 정본
@@ -187,6 +187,15 @@ while IFS= read -r rel; do
     *LEGACY_OK*) ok "층⑤ $rel: legacy agent_message 의 message 폴백이 살아 있다(item.get(\"message\"))" ;;
     *) no "층⑤ $rel: legacy message 폴백이 없다 — $cj_res" ;;
   esac
+  # docstring 의 이스케이프(#268-11) — 잘못된 이스케이프는 Python 경고를 내고(3.12+ SyntaxWarning), `\1` 은 경고 없이 제어 글자로
+  # 바뀌어 docstring 의 도출 명령(sed 역참조)이 틀린 글이 된다.
+  python3 -W error -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1], "exec")' "$ROOT/$rel" 2>/dev/null \
+    && ok "$rel: 경고 없이 컴파일된다(잘못된 이스케이프 없음)" || no "$rel: 컴파일에 경고가 난다(잘못된 이스케이프)"
+  cj_doc="$(python3 -c 'import ast, sys
+doc = ast.get_docstring(ast.parse(open(sys.argv[1], encoding="utf-8").read()), clean=False) or ""
+print("DOC_OK" if ("\\1" in doc and "\x01" not in doc) else "DOC_BROKEN")' "$ROOT/$rel" 2>&1)"
+  [ "$cj_doc" = DOC_OK ] && ok "$rel: docstring 의 \\1 이 글자 그대로다(제어 글자로 바뀌지 않는다)" \
+    || no "$rel: docstring 의 \\1 이 제어 글자로 바뀐다 — $cj_doc"
 done <<EOF
 $cj_corpus
 EOF
@@ -206,7 +215,7 @@ EOF
 
 # ── 층①: detect_codex.sh 두 사본 ────────────────────────────────────────────
 # kill switch 변수명은 **의도된 차이**이므로 그 축만 파라미터로 뺀다. 순진하게 걸면
-# 첫 실행부터 RED다. §4.2의 버전 바닥은 **공통 축**이므로 빼지 않는다.
+# 첫 실행부터 RED다.
 MOCKS="$QG/tests/mocks"
 declare -a PROBES=("$QG/scripts/detect_codex.sh" "$SD/scripts/detect_codex.sh")
 declare -a SWITCHES=(DEVBREW_QUALITY_GATES_DISABLE_CODEX DEVBREW_SPEC_DISTILL_DISABLE_CODEX)
@@ -218,7 +227,7 @@ probe_out() {   # $1 = probe, $2 = mock dir 이름, $3 = 추가 env(KEY=VAL 또�
 }
 mkdir -p "$TMP/nohome"
 
-for scenario in safe-v1 bad-version below-floor unreadable-version; do
+for scenario in safe-v1; do
   outs=()
   for p in "${PROBES[@]}"; do outs+=("$(probe_out "$p" "$scenario" "")"); done
   if [ "${outs[0]}" = "${outs[1]}" ]; then
@@ -261,13 +270,13 @@ mock_groups="$(comm -12 \
   <(ls "$QG/tests/mocks" 2>/dev/null | sort) \
   <(ls "$SD/tests/mocks" 2>/dev/null | sort))"
 n_groups="$(printf '%s\n' "$mock_groups" | grep -c . || true)"
-# 바닥은 실측값(8)이다 — 그보다 헐거운 바닥은 그룹 하나가
-# 조용히 사라져도(8→7) 못 잡는다. 실측치를 바닥으로 두면 축소는 반드시 RED,
+# 바닥은 실측값(5)이다 — 그보다 헐거운 바닥은 그룹 하나가
+# 조용히 사라져도(5→4) 못 잡는다. 실측치를 바닥으로 두면 축소는 반드시 RED,
 # 확장(그룹이 늘어나는 것)은 여전히 자유롭다.
-if [ "$n_groups" -ge 8 ]; then
-  ok "mock 교집합 ${n_groups}그룹 도출 (vacuous 아님, 실측 바닥 8 유지)"
+if [ "$n_groups" -ge 5 ]; then
+  ok "mock 교집합 ${n_groups}그룹 도출 (vacuous 아님, 실측 바닥 5 유지)"
 else
-  no "mock 교집합이 ${n_groups}그룹뿐 — 도출이 실측 바닥(8) 밑으로 줄었다"
+  no "mock 교집합이 ${n_groups}그룹뿐 — 도출이 실측 바닥(5) 밑으로 줄었다"
 fi
 
 while IFS= read -r g; do

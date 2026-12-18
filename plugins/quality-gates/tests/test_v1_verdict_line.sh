@@ -48,7 +48,7 @@ assert_eq "$?" "4" "sha 는 fullmatch 로 검사한다 — 개행 꼬리로 둘�
 
 # ── 차등 축 인자 줄 (`--emit-args`) ──────────────────────────────────────────
 # 판정 펜스는 이 줄의 `qg-verdict-args: ` 뒤 글자를 bash 배열 자리에 그대로 붙인다.
-T="$(mktemp -d)"
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 [ -n "$T" ] || { echo "mktemp 실패" >&2; exit 1; }
 # diff_yaml <파일> <confirmed_product_defect> <degrade_causes 안쪽> <new_failures 줄들...>
 diff_yaml() {

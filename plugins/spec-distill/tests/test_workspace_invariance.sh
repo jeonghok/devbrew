@@ -12,6 +12,8 @@
 # 픽스처는 모두 `mktemp -d` 의 임시 레포다 — 원격은 로컬 bare, origin/HEAD 는 `remote set-head --auto`.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_workspace_invariance.sh
 set -u
+# 실제 남은 디스크 여유에 기대지 않는다 — 이미 준 값(빈 값 포함)은 그대로 둔다
+export SPEC_DISTILL_MERGE_CHECK_FREE_BYTES="${SPEC_DISTILL_MERGE_CHECK_FREE_BYTES-1000000000000000}"
 unset GIT_DIR GIT_WORK_TREE DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
@@ -21,7 +23,7 @@ SD="$ROOT/plugins/spec-distill"
 S="$SD/scripts"
 RD="$S/repo_defaults.py"; RS="$S/roadmap_status.py"; CL="$S/conductor_ledger.py"
 RB="$ROOT/plugins/quality-gates/scripts/resolve-baseline.sh"
-T="$(mktemp -d)" || exit 1
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 T="$(cd "$T" && pwd -P)" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
@@ -415,26 +417,5 @@ GHLOG_BEFORE="$(cat "$T/gh.log")"
 assert_eq "$(cat "$T/gh.log")" "$GHLOG_BEFORE" "양의 짝 상태 계산: gh 를 부르지 않는다(gh.log 그대로)"
 assert_eq "$(js "$FJ" "[(s['branch'], s['merged']) for b in r['blocks'] if b['id'] == 'R1' for s in b['branch_states']]")" \
   "[('feature/r1', 'PR #7 머지됨(mergeCommit ${FSQ:0:8})')]" "양의 짝: 상태 계산은 origin 의 PR #7 로 squash 머지를 판정한다"
-
-echo "=== -suffix 판 문자열의 진입 확인(AC29) ==="
-GHMIN="$(awk -F'|' '$2 ~ /^ gh $/ {gsub(/ /, "", $3); print $3}' "$SD/dependencies.md")"
-case "$GHMIN" in [0-9]*.[0-9]*.[0-9]*) ok "전제: spec-distill 의존 목록의 gh 최소 판 $GHMIN" ;; *) no "전제: gh 최소 판을 읽지 못했다: $GHMIN" ;; esac
-LOW=2.45.0-rc1
-HIGH="$(( ${GHMIN%%.*} + 1 )).0.0-rc1"
-python3 -I -c 'import sys; t=lambda v: tuple(int(x) for x in v.split("-")[0].split(".")); sys.exit(0 if t(sys.argv[1]) < t(sys.argv[2]) < t(sys.argv[3]) else 1)' "$LOW" "$GHMIN" "$HIGH" \
-  && ok "전제: $LOW < $GHMIN < $HIGH" || no "전제: 판 순서가 $LOW < $GHMIN < $HIGH 이 아니다"
-mkdir -p "$T/sfxbin"
-for v in "$LOW" "$HIGH"; do
-  printf '#!/bin/sh\necho "gh version %s (2026-01-01)"\necho "https://github.com/cli/cli/releases/tag/v%s"\n' "$v" "$v" > "$T/sfxbin/gh"
-  chmod +x "$T/sfxbin/gh"
-  out="$(PATH="$T/sfxbin:$PATH" python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need gh 2>&1)"; rc=$?
-  if [ "$v" = "$LOW" ]; then
-    assert_eq "$rc" "3" "-suffix: 낮은 판 $LOW 는 진입에서 멈춘다(rc 3)"
-    assert_contains "$out" "[devbrew-deps] 멈춤 — gh 2.45.0 · 필요 $GHMIN 이상" "-suffix: 접미사를 떼고 판을 읽어 비교한다(「판 못 읽음」이 아니다)"
-  else
-    assert_eq "$rc" "0" "양의 짝: 최소 판보다 높은 $HIGH 는 지난다(rc 0)"
-    assert_contains "$out" "gh ${HIGH%-rc1}" "양의 짝: ok 줄에 접미사를 뗀 판"
-  fi
-done
 
 finish

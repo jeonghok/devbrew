@@ -47,6 +47,24 @@ class Locate(Base):
         SF.add_answer(d, SID, [("q", "a")], project="other")
         self.assertRaises(R.Unreadable, R.locate, SID, env)                 # 둘
 
+    def test_missing_file_is_its_own_reason(self):
+        with self.assertRaises(R.Missing):
+            R.locate("00000000-0000-4000-8000-0000000000ff", self.env)
+        (Path(self.d) / "projects").mkdir(exist_ok=True)
+        with self.assertRaises(R.Missing):
+            R.locate("00000000-0000-4000-8000-0000000000ff", self.env)
+        SF.add_answer(self.d, SID, [("q", "a")])
+        SF.add_answer(self.d, SID, [("q", "a")], project="other")
+        with self.assertRaises(R.Unreadable) as cm:   # 둘 이상은 Missing 이 아니다
+            R.locate(SID, self.env)
+        self.assertNotIsInstance(cm.exception, R.Missing)
+
+    def test_unlistable_projects_dir_is_not_missing(self):
+        (Path(self.d) / "projects").write_text("자리표시", encoding="utf-8")
+        with self.assertRaises(R.Unreadable) as cm:
+            R.locate(SID, self.env)
+        self.assertNotIsInstance(cm.exception, R.Missing)
+
     def test_unlistable_projects_dir(self):
         (Path(self.d) / "projects").write_text("자리표시", encoding="utf-8")   # 폴더가 아닌 보통 파일
         with self.assertRaises(R.Unreadable) as cm:
@@ -80,11 +98,45 @@ class Locate(Base):
 
 
 class Answers(Base):
+    def test_unknown_columns_do_not_hide_the_answer(self):   # c4c — 모르는 칸이 있어도 답을 읽는다
+        uid = SF.add_answer(self.d, SID, [("Q1 — 질문", "골랐다")])
+        path = SF.record_path(self.d, SID)
+        rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines()]
+        for r in rows:
+            r["fixtureUnknownColumn"] = {"자리표시": 1}
+            r["toolUseResult" if r["type"] == "user" else "message"]["fixtureUnknownToo"] = True
+        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+        got = R.answers(path)
+        self.assertEqual([(a.key, a.label, a.who) for a in got], [(uid + "#1", "골랐다", R.HUMAN)])
+
+    def test_options_are_read(self):
+        SF.add_answer(self.d, SID, [("Q1 — 질문", "건너뛴다 (권장)")], options=["건너뛴다 (권장)", "멈춤"])
+        SF.add_answer(self.d, SID, [("Q2 — 질문", "골랐다")], drop=("options",))
+        a, b = R.answers(SF.record_path(self.d, SID))
+        self.assertEqual((a.options, b.options), (("건너뛴다 (권장)", "멈춤"), None))
+        self.assertEqual(R.find(SF.record_path(self.d, SID), b.key).label, "골랐다")   # 선택지를 못 읽어도 답은 읽는다
+
+    def test_options_with_a_non_text_label_are_not_read(self):
+        SF.add_answer(self.d, SID, [("Q1 — 질문", "골랐다")])
+        path = SF.record_path(self.d, SID)
+        rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines()]
+        rows[0]["message"]["content"][0]["input"]["questions"][0]["options"][1]["label"] = 7
+        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+        got = R.answers(path)
+        self.assertEqual((got[0].label, got[0].options), ("골랐다", None))
+
+    def test_epoch(self):
+        self.assertEqual(R.epoch("2026-01-01T00:00:01.999Z") - R.epoch("2026-01-01T00:00:00.000Z"), 1)
+        self.assertEqual(R.epoch("1970-01-02T00:00:00Z"), 86400)   # UTC 로 읽는다(지역 시각이 아니다)
+        self.assertIsNone(R.epoch("어제"))
+        self.assertIsNone(R.epoch(None))
+
     def test_one_answer(self):
         d = self.d
         uid = SF.add_answer(d, SID, [("R2 @0123abcd — 질문", "승인 — 계획 담당자에게 (권장)")])
         got = R.answers(SF.record_path(d, SID))
-        self.assertEqual(got, [R.Answer(SID, uid, 1, "R2 @0123abcd — 질문", "승인 — 계획 담당자에게 (권장)", R.HUMAN, "", "2026-01-01T12:00:00.000Z")])
+        self.assertEqual(got, [R.Answer(SID, uid, 1, "R2 @0123abcd — 질문", "승인 — 계획 담당자에게 (권장)", R.HUMAN, "", "2026-01-01T12:00:00.000Z",
+                                         ("승인 — 계획 담당자에게 (권장)", "자리표시 다른 선택지"))])
         self.assertEqual(got[0].key, uid + "#1")
         self.assertEqual(R.find(SF.record_path(d, SID), uid + "#1"), got[0])
         for key in (uid + "#2", uid, "x#1", uid + "#0", uid + "#1\n"):

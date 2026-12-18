@@ -11,7 +11,7 @@ no() { echo "  ✗ $1"; FAIL=1; }
 
 unset DEVBREW_PROJECT_INIT_DISABLE DEVBREW_SKIP_HOOKS
 REAL_GIT=$(command -v git)
-T=$(mktemp -d) || exit 1
+T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1
 [ -d "$T" ] || exit 1
 T=$(cd "$T" && pwd -P)
 [ -z "$(ls -A "$T")" ] || { echo "임시 폴더가 비어 있지 않다: $T"; exit 1; }

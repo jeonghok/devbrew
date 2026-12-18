@@ -21,7 +21,7 @@ S="$ROOT/plugins/spec-distill/scripts"
 L="$S/seed_review_log.py"
 TPL="$ROOT/plugins/spec-distill/templates/interview-seed-audit-template.md"
 PROF="$ROOT/plugins/spec-distill/references/docreview-profiles/seed.md"
-TMP="$(mktemp -d -t sd-seed-log-XXXXXX)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/sd-seed-log.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 test -f "$L" || { no "부재: $L"; finish; exit; }
 

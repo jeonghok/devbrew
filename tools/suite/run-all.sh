@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# devbrew 전체 스위트 — 실패마다 `FAILED <파일>: <이름>` 한 줄, 하나라도 있으면 rc 1.
+# devbrew 전체 스위트 — 실패마다 `FAILED <파일>: <이름>` 한 줄, 그 뒤에 그 대상의 출력을 `    | ` 를 붙여 싣는다(대조의 실패 이름 정규식에 걸리지 않게). 하나라도 있으면 rc 1.
 # 셸 테스트(실행 비트와 무관)의 「  ✗ 」 · 「  FAIL: 」 줄 · python unittest 의 FAIL: · ERROR: 줄 · node --test 의 not ok 줄.
 # 실패 표시 줄 없이 rc≠0 인 파일 · 디렉토리는 `FAILED <대상>: rc <n>(실패 표시 줄 없음)`.
 # 로드맵 frontmatter test_command 가 이것을 부른다(spec-distill merge_check). 스위트 둘을 같은 시각에 돌리지 않는다.
 # SUITE_TIMING_FILE=<절대 경로> 가 있으면 시작 · 대상마다 · 끝에 걸린 시간과 다른 스위트 수 줄을 덧붙인다(없으면 아무것도 쓰지 않는다).
+# 대상마다 빈 폴더를 TMPDIR 로 준다 — 끝나고 비지 않았으면 `FAILED <대상>: 임시 파일을 남겼다` 를 내고(stderr 에
+# `run-all: <대상> 이 남긴 것 <n>개: <이름>`) 지운다(#392). 이름(무작위 꼬리)을 FAILED 줄에 두지 않는다 — 스위트 대조가
+# FAILED 줄을 글자로 견주므로 base 와 브랜치의 같은 누수가 「새 실패」 로 잡힌다. stdout 은 끝에 정렬되므로 둘째 줄을 둘 수 없다.
+# PYTHONDONTWRITEBYTECODE=1 을 준다 — 임시 사본의 .pyc 가 python 캐시 폴더에 남지 않게 한다.
 # SUITE_ONLY_FAILED_FILE=<절대 경로> 가 있으면 그 목록(`<대상>: <이름>` 줄)의 대상만 돈다 — 목록을 읽지 못하면 알리고 전부 돈다. 두 변수는 테스트에게 물려주지 않는다.
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 2
@@ -27,12 +31,41 @@ if [ -n "$TIMING" ]; then
   esac
 fi
 RUNNER="tools/suite/run_unittest_dir.py"
-LIST="$(mktemp "${TMPDIR:-/tmp}/run-all.XXXXXX")" || exit 2
-trap 'rm -f -- "$LIST" "$LIST.warned" "$LIST.peers-warned" "$LIST.stamp-err" "$LIST.only"; rm -rf -- "$LIST.config"' EXIT
+# 바깥 임시 폴더 끝의 / 는 뗀다(macOS 기본값은 / 로 끝난다) — 대상 폴더 경로에 // 가 끼지 않게.
+OUTER_TMP="${TMPDIR:-/tmp}"; OUTER_TMP="${OUTER_TMP%/}"; [ -n "$OUTER_TMP" ] || OUTER_TMP=/
+LIST="$(mktemp "${OUTER_TMP%/}/run-all.XXXXXX")" || exit 2
+trap 'rm -f -- "$LIST" "$LIST.warned" "$LIST.peers-warned" "$LIST.stamp-err" "$LIST.only"; rm -rf -- "$LIST.config"; chmod -R u+rwx -- "$LIST".t.* 2>/dev/null; rm -rf -- "$LIST".t.*' EXIT
+export PYTHONDONTWRITEBYTECODE=1
 # 개발자 홈의 Claude Code 설정 폴더(사용자 설정 devbrew.md · 세션 기록)가 테스트 결과에 새지 않게 빈 폴더를 준다.
 # 따로 도는 테스트는 각자 고정한다 — 이것은 바퀴 전체의 바닥이다.
 mkdir -- "$LIST.config" || exit 2
 export CLAUDE_CONFIG_DIR="$LIST.config"
+
+# tmp_open — 대상 하나에 줄 빈 폴더를 TD 에 둔다. 만들지 못하면 TD 는 빈 값이다.
+# 대상에게는 끝에 / 를 붙여 준다(TMPDIR="$TD/") — macOS 기본 TMPDIR 처럼 `"${TMPDIR:-/tmp}/x"` 가 // 를
+# 만드는 조건이라, 직접 돌릴 때만 깨지는 경로 비교를 스위트도 본다.
+tmp_open() {
+  TD="$(mktemp -d "$LIST.t.XXXXXX")" || TD=""
+  if [ -n "$TD" ]; then TT="$TD/"; else TT="${TMPDIR:-/tmp}"; fi
+}
+
+# tmp_close <대상> — TD 에 남은 것을 알리고 지운다. 이름은 앞 3개, 이스케이프 불가 글자는 ? 다.
+tmp_close() {
+  local n names
+  if [ -z "$TD" ]; then
+    echo "FAILED $1: 대상 임시 폴더를 만들지 못했다"
+    return 0
+  fi
+  n="$(ls -Aq -- "$TD" | wc -l | tr -d ' ')"
+  if [ "$n" -gt 0 ]; then
+    names="$(ls -Aq -- "$TD" | head -n 3 | awk 'NR>1{printf " · "}{printf "%s", $0}')"
+    echo "FAILED $1: 임시 파일을 남겼다"
+    echo "run-all: $1 이 남긴 것 ${n}개: ${names}" >&2
+  fi
+  chmod -R u+rwx -- "$TD" 2>/dev/null
+  rm -rf -- "$TD"
+  TD=""
+}
 
 # write_note — 기록 파일 쓰기 실패 알림. 바퀴마다 한 번(하위 셸을 넘도록 파일로 기억한다).
 write_note() {
@@ -74,11 +107,18 @@ py_notes() {
 # emit <대상> <rc> <출력> <이름을 뽑는 sed -E 식>  — 이름 줄을 FAILED 로 내고, 없는데 rc≠0 이면 rc 줄을 낸다.
 emit() {
   local target="$1" rc="$2" out="$3" expr="$4" names
-  names="$(printf '%s\n' "$out" | sed -nE "$expr")"
+  # 읽는 쪽(merge_check)은 universal newlines 로 읽어 \r 도 줄을 가른다 — 같은 자리에서 미리 갈라야
+  # 접두가 갈라진 조각마다 붙는다(\r\n 은 한 줄바꿈). 이름 뽑기도 갈라진 줄로 한다.
+  # sed 도 모두 LC_ALL=C — UTF-8 로캘의 BSD sed 는 UTF-8 이 아닌 바이트에서 멈춰 그 뒤 출력을 버린다.
+  out="$(printf '%s\n' "$out" | LC_ALL=C awk '{ sub(/\r$/, ""); gsub(/\r/, "\n"); print }')"
+  names="$(printf '%s\n' "$out" | LC_ALL=C sed -nE "$expr")"
   if [ -n "$names" ]; then
-    printf '%s\n' "$names" | sed "s|^|FAILED $target: |"
+    printf '%s\n' "$names" | LC_ALL=C sort | LC_ALL=C sed "s|^|FAILED $target: |"
   elif [ "$rc" -ne 0 ]; then
     echo "FAILED $target: rc $rc(실패 표시 줄 없음)"
+  fi
+  if { [ -n "$names" ] || [ "$rc" -ne 0 ]; } && [ -n "$out" ]; then
+    printf '%s\n' "$out" | LC_ALL=C sed 's/^/    | /'
   fi
 }
 
@@ -195,34 +235,42 @@ fi
 {
   while IFS= read -r f; do
     [ -z "$ONLY_ON" ] || grep -qxF -- "$f" "$LIST.only" || continue
-    out="$(bash "$f" 2>&1 < /dev/null)"; rc=$?
+    tmp_open
+    out="$(TMPDIR="$TT" bash "$f" 2>&1 < /dev/null)"; rc=$?
     emit "$f" "$rc" "$out" 's/^ *(✗|FAIL:) //p'
+    tmp_close "$f"
     timing_mark sh "$f"
   done < <(find shared/tests plugins/*/tests -name 'test_*.sh' -not -path '*/spike/*' -not -path '*/fixtures/*' | LC_ALL=C sort)
   for d in plugins/*/tests shared/tests; do
     [ -z "$ONLY_ON" ] || grep -qxF -- "$d" "$LIST.only" || continue
     [ -d "$d" ] || continue
-    out="$(SUITE_TIMING_FILE="$TIMING" python3 "$RUNNER" "$d" 2>&1)"; rc=$?
+    tmp_open
+    out="$(TMPDIR="$TT" SUITE_TIMING_FILE="$TIMING" python3 "$RUNNER" "$d" 2>&1)"; rc=$?
     py_notes "$out"
     emit "$d" "$rc" "$out" '/^(FAIL|ERROR): /p'
+    tmp_close "$d"
     timing_mark py "$d"
   done
   for d in tools/*/; do
     d="${d%/}"
     [ -z "$ONLY_ON" ] || grep -qxF -- "$d" "$LIST.only" || continue
     ls "$d"/test_*.py >/dev/null 2>&1 || continue
-    out="$(SUITE_TIMING_FILE="$TIMING" python3 "$RUNNER" "$d" 2>&1)"; rc=$?
+    tmp_open
+    out="$(TMPDIR="$TT" SUITE_TIMING_FILE="$TIMING" python3 "$RUNNER" "$d" 2>&1)"; rc=$?
     py_notes "$out"
     emit "$d" "$rc" "$out" '/^(FAIL|ERROR): /p'
+    tmp_close "$d"
     timing_mark py "$d"
   done
   for f in $(git ls-files 'plugins/*/tests/*.test.mjs'); do
     [ -z "$ONLY_ON" ] || grep -qxF -- "$f" "$LIST.only" || continue
-    out="$(node --test --test-reporter=tap "$f" 2>&1)"; rc=$?
+    tmp_open
+    out="$(TMPDIR="$TT" node --test --test-reporter=tap "$f" 2>&1)"; rc=$?
     emit "$f" "$rc" "$out" 's/^[[:space:]]*not ok( [0-9]+)?( - )?//p'
+    tmp_close "$f"
     timing_mark node "$f"
   done
-} | LC_ALL=C sort > "$LIST"
+} > "$LIST"
 if [ -n "$TIMING" ]; then
   stamp_read
   case "$s" in *" "*) now="${s%% *}"; n="${s#* }" ;; *) now="?"; n="?" ;; esac

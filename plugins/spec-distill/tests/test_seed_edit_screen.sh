@@ -15,7 +15,7 @@ fi
 export PYTHONDONTWRITEBYTECODE=1
 S="$ROOT/plugins/spec-distill/scripts"
 X="$S/seed_edit_screen.py"
-TMP="$(mktemp -d -t sd-seed-screen-XXXXXX)" || exit 1
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/sd-seed-screen.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 test -f "$X" || { no "부재: $X"; finish; exit; }
 

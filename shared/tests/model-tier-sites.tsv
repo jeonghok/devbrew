@@ -5,8 +5,8 @@ plugins/spec-distill/skills/context-build/SKILL.md	spec-distill:coverage-mapper	
 plugins/spec-distill/skills/context-build/SKILL.md	spec-distill:blind-spot-prober	strong	-
 plugins/spec-distill/skills/context-build/references/saturation.md	spec-distill:saturation-judge	strong	판정
 plugins/spec-distill/skills/context-build/references/steelman.md	spec-distill:steelman-builder	strong	-
-plugins/spec-distill/skills/epic-conductor/SKILL.md	spec-distill:integration-reviewer	strong	판정
 plugins/spec-distill/skills/epic-conductor/SKILL.md	spec-distill:relay-checker	strong	판정
+plugins/spec-distill/skills/epic-conductor/references/merge-prep.md	spec-distill:integration-reviewer	strong	판정
 plugins/spec-distill/skills/epic-conductor/references/qg-review.md	general-purpose	strong	-
 plugins/spec-distill/skills/intent-sync/SKILL.md	spec-distill:doc-critic	strong	판정
 plugins/spec-distill/skills/intent-sync/SKILL.md	spec-distill:doc-recritic	strong	판정
