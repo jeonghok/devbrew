@@ -80,7 +80,7 @@ from skepticism import (  # noqa: E402
 WEB_DISABLED_ADVISORY = (
     "[spec-distill] DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 — 이 게이트 실행에서 완화된 것은 "
     "**하나**다: §4 External Landscape가 항목 없이 web-disabled sentinel로 만족될 수 있다. "
-    "payload 외부 URL 금지(N1a)·§4 «출처키» 요구(#13)·audit §7 결속(N2)은 완화되지 않는다."
+    "payload 외부 URL 금지·§4 «출처키» 요구·audit §7 결속은 완화되지 않는다."
 )
 
 
@@ -1812,7 +1812,7 @@ def gate(path: Path) -> int:
     if sec6_dup:
         failures.append(
             "payload §6 경계가 유일하게 해석되지 않는다 — " + " · ".join(sec6_dup)
-            + " (「payload에서 §6을 뺀 나머지」(N1a)도 「payload §6」(N1b)도 정의되지 않는다)")
+            + " (「payload에서 §6을 뺀 나머지」도 「payload §6」도 정의되지 않는다)")
     sec6_absent = any(m.startswith("6.") for m in miss)
 
     sec2_absent = any(m.startswith("2.") for m in miss)
@@ -1905,7 +1905,7 @@ def gate(path: Path) -> int:
         n1b_audit = verbatim_anchors(audit_text) if audit_text and not audit_sec6_dup else set()
         for msg in payload_verbatim_n1b_failures(text, n1b_audit):
             failures.append(
-                f"N1b — {msg} (payload §6 앵커: {sorted(payload_verbatim_anchors(text))})")
+                f"{msg} (payload §6 앵커: {sorted(payload_verbatim_anchors(text))})")
         # §1 출처 표시(N21) · 해결한 결정(N22) — 둘 다 `S<n>` 을 payload §6 앵커에 대조하므로 N1b 와
         # 같은 조건에서만 돈다. §6 이 없거나 비유일하면 앵커가 공집합이라 원인과 어긋난 red 가 된다
         # (그 상태는 위에서 이미 red 다).

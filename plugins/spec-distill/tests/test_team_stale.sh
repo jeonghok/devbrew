@@ -14,11 +14,11 @@ notes() { js "$T/s.json" "[n for b in r['blocks'] if b['id']=='$1' for n in b['n
 allstale() { js "$T/s.json" "sorted(n for b in r['blocks'] for n in b['notes'] if n.startswith('묶음 낡음'))"; }
 bump() { printf '%s\n' "$2" >> "$W/$1"; g add -- "$1"; g commit -qm "고침 $1"; g push -q origin main; g fetch -q origin; BUMPED="$(g rev-parse HEAD)"; }
 unbump() { g revert --no-edit "${1:-HEAD}" > /dev/null && g push -q origin main && g fetch -q origin; }
-RULES="$TM/RULES.md"; COMMON="${RD}HANDBOOK.md"; WORKER="${RD}worker/CLAUDE.md"; DESIGNER="${RD}designer/CLAUDE.md"
+RULES="$TM/RULES.md"; COMMON="${RD}HANDBOOK.md"; WORKER="${RD}worker/CLAUDE.md"; LEADER="${RD}leader/CLAUDE.md"
 
 # 준비: 공통 문서 · 팀 규칙 파일을 main 에 올리고 B 를 읽는다
 printf '# RULES\n- [문서] 처음 줄 · 출처: a · 확인: b\n' > "$W/$RULES"
-g add -- "${RD}leader" "${RD}designer" "${RD}writer" "${RD}worker" "$COMMON" "$RULES" && g commit -qm "공통 문서 · 규칙" && g push -q origin main && g fetch -q origin
+g add -- "${RD}leader" "${RD}worker" "$COMMON" "$RULES" && g commit -qm "공통 문서 · 규칙" && g push -q origin main && g fetch -q origin
 B="$(g rev-parse origin/main)"
 E1="$TM/jobs/E1"
 g checkout -q -b feature/tm-e1 main
@@ -43,7 +43,7 @@ bump "$COMMON" '- 공통 한 줄'; status "$T/s.json" > /dev/null
 assert_eq "$(notes E1)" "['묶음 낡음: implement-plan-1-1.md — 묶은 커밋 ${B:0:8} 뒤에 바뀜: ${COMMON}']" "공통 규칙 파일이 바뀌면 그 경로가 든다"
 unbump
 # ③ 역할 문서 — 결과 파일의 role 은 worker 다
-bump "$DESIGNER" '- 설계자 한 줄'; status "$T/s.json" > /dev/null
+bump "$LEADER" '- 설계자 한 줄'; status "$T/s.json" > /dev/null
 assert_eq "$(notes E1)" "[]" "U9: 다른 역할의 문서만 바뀌면 나오지 않는다"
 unbump
 bump "$WORKER" '- 일꾼 한 줄'; W1="$BUMPED"; status "$T/s.json" > /dev/null
@@ -74,22 +74,22 @@ E3="$TM/jobs/E3"
 g checkout -q -b feature/tm-e3 main
 put "$E3/design.md" "E3 설계 한 줄"
 g commit -qm "E3 설계"
-assert_eq "$(sync E3 design-1.md --role designer --bundle-at "$B" --job-at "$(g rev-parse HEAD)")" "0" "준비: 설계 결과 파일"
+assert_eq "$(sync E3 design-1.md --role leader --bundle-at "$B" --job-at "$(g rev-parse HEAD)")" "0" "준비: 설계 결과 파일"
 g add -- "$E3/results" && g commit -qm "E3 결과" && g push -q origin feature/tm-e3 && g checkout -q main
 status "$T/s.json" > /dev/null
 assert_eq "$(notes E3)" "[]" "설계: 바뀐 것이 없으면 나오지 않는다"
-bump "$DESIGNER" '- 설계자 한 줄 둘'; D1="$BUMPED"; status "$T/s.json" > /dev/null
-assert_eq "$(notes E3)" "['묶음 낡음: design-1.md — 묶은 커밋 ${B:0:8} 뒤에 바뀜: ${DESIGNER}']" "U9: 설계 단계의 결과 파일도 알린다"
+bump "$LEADER" '- 설계자 한 줄 둘'; D1="$BUMPED"; status "$T/s.json" > /dev/null
+assert_eq "$(notes E3)" "['묶음 낡음: design-1.md — 묶은 커밋 ${B:0:8} 뒤에 바뀜: ${LEADER}']" "U9: 설계 단계의 결과 파일도 알린다"
 # ⑧ 검수 기준 파일은 보지 않는다
 before="$(allstale)"
-assert_contains "$before" "묶음 낡음: design-1.md — 묶은 커밋 ${B:0:8} 뒤에 바뀜: ${DESIGNER}" "U9: 견줄 알림 목록이 비지 않았다(양성 대조)"
+assert_contains "$before" "묶음 낡음: design-1.md — 묶은 커밋 ${B:0:8} 뒤에 바뀜: ${LEADER}" "U9: 견줄 알림 목록이 비지 않았다(양성 대조)"
 bump REVIEW.md '- 검수 기준'; V1="$BUMPED"; status "$T/s.json" > /dev/null
 assert_eq "$(allstale)" "$before" "U9: 검수 기준 파일이 바뀌어도 「묶음 낡음」 알림은 글자까지 그대로다(늘지도 바뀌지도 않는다)"
 assert_not_contains "$(js "$T/s.json" "[n for b in r['blocks'] for n in b['notes']]")" "REVIEW.md" "U9: 알림에 검수 기준 파일 경로가 없다"
 unbump "$V1"; unbump "$D1"
 # C6: 머리 bundle_at 꼴이 깨진 결과 파일 — 죽지 않고 지어내지도 않는다
 g checkout -q feature/tm-e3
-assert_eq "$(sync E3 plan-plan-1-1.md --role designer --bundle-at "$B" --job-at "$(g rev-parse HEAD)")" "0" "준비: 계획 단계 결과 파일"
+assert_eq "$(sync E3 plan-plan-1-1.md --role leader --bundle-at "$B" --job-at "$(g rev-parse HEAD)")" "0" "준비: 계획 단계 결과 파일"
 sed -i.bak "s/^bundle_at: .*/bundle_at: zz/" "$W/$E3/results/plan-plan-1-1.md" && rm -f "$W/$E3/results/plan-plan-1-1.md.bak"
 g add -- "$E3/results" && g commit -qm "E3 깨진 머리" && g push -q origin feature/tm-e3 && g checkout -q main
 assert_eq "$(status "$T/s.json")" "$RC0" "C6: 머리 꼴이 깨진 결과 파일 — 죽지 않는다"
@@ -98,7 +98,7 @@ assert_eq "$(js "$T/s.json" "[n.split(' — ')[0] for b in r['blocks'] if b['id'
 assert_contains "$(js "$T/s.json" "[n for b in r['blocks'] if b['id']=='E3' for n in b['notes'] if n.startswith('묶음 낡음을 재지 못했다: plan-plan-1-1.md')]")" "머리 bundle_at 가 커밋 번호 꼴이 아니다: 'zz'" "C6: 재지 못한 사유는 그 머리 값의 문제다"
 # C6: 머리에 bundle_at 줄이 아예 없는 결과 파일도 재지 못했다로 알린다
 g checkout -q feature/tm-e3
-assert_eq "$(sync E3 plan-plan-2-1.md --role designer --bundle-at "$B" --job-at "$(g rev-parse HEAD)")" "0" "준비: 계획 2 결과 파일"
+assert_eq "$(sync E3 plan-plan-2-1.md --role leader --bundle-at "$B" --job-at "$(g rev-parse HEAD)")" "0" "준비: 계획 2 결과 파일"
 sed -i.bak "/^bundle_at: /d" "$W/$E3/results/plan-plan-2-1.md" && rm -f "$W/$E3/results/plan-plan-2-1.md.bak"
 g add -- "$E3/results" && g commit -qm "E3 bundle_at 없는 머리" && g push -q origin feature/tm-e3 && g checkout -q main
 assert_eq "$(status "$T/s.json")" "$RC0" "C6: bundle_at 줄이 없는 결과 파일 — 죽지 않는다"
@@ -111,7 +111,7 @@ assert_eq "$(status "$T/s.json")" "$RC0" "C6: 머리 없는 결과 파일 — �
 assert_eq "$(js "$T/s.json" "[n for b in r['blocks'] if b['id']=='E3' for n in b['notes'] if 'plan-plan-3-1.md' in n and n.startswith('묶음 낡음')]")" "['묶음 낡음을 재지 못했다: plan-plan-3-1.md — 머리를 읽지 못했다']" "C6: 머리 없는 결과 파일의 사유는 머리를 읽지 못했다는 것이다(자세한 사유는 다른 알림이 한 번 낸다 — Q13)"
 # 묶음 낡음의 빈 곳 — 기계 줄이 깨진(끝 줄 없는) 결과 파일은 재지 못했다로 알린다. implement 는 받음 쪽 알림이 따로 있고 검수 결과는 재지 않는다
 g checkout -q feature/tm-e3
-for nm in plan-plan-5-1.md:designer implement-plan-5-1.md:worker review-plan-5-1.md:designer plan-plan-6-1.md:designer; do
+for nm in plan-plan-5-1.md:worker implement-plan-5-1.md:worker review-plan-5-1.md:leader plan-plan-6-1.md:worker; do
   assert_eq "$(sync E3 "${nm%%:*}" --role "${nm##*:}" --bundle-at "$B" --job-at "$(g rev-parse HEAD)")" "0" "준비: 깨진 Task 줄을 얹을 ${nm%%:*}"
   [ "${nm%%:*}" = plan-plan-6-1.md ] && assert_eq "$(sync E3 plan-plan-6-1.md --end "$(g rev-parse HEAD)")" "0" "준비: plan-plan-6-1.md 에 끝 줄(깨진 줄은 그 뒤에 얹는다)"
   printf 'Task 03/3: 끝 — z\n' >> "$W/$E3/results/${nm%%:*}"

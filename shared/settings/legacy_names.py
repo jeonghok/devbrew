@@ -74,13 +74,6 @@ def seed_audit_topic(name: str) -> str | None:
     return m.group(1) if m else None
 
 
-def roadmap_folder_name(brief_name: str) -> str | None:
-    for tail in (CONTEXT_TAIL, OLD_TAIL):
-        if brief_name.endswith(tail + ".md"):
-            return brief_name[: -len(".md") - len(tail)]
-    return None
-
-
 def siblings(brief: str) -> tuple[str, str]:
     if not brief.endswith(".md"):
         raise ValueError(f"not a .md path: {brief}")
