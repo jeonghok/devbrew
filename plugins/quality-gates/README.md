@@ -83,6 +83,7 @@ quality-gates/
 │   ├── discover-spec.sh                      # 의도 출처 (`--intent-out`; 범위 안 `Spec:` 트레일러의 설계문서 전부 → 커밋 메시지 + 열린 PR 본문)
 │   ├── gh-repo.sh                            # gh 찾기 · `-R` 에 넣을 origin(<host>/<owner>/<repo>) — gh 없음 rc 4 · origin 못 읽음 rc 3
 │   ├── compute-test-scope-candidates.sh      # 차등 — 후보의 바닥(이름 일치 · 바뀐 테스트 · # guards:) + 분모
+│   ├── compute-test-scope-candidates.py      # 위 .sh 가 부르는 계산 부분(이름을 git 에서 NUL 로 끊어 글자 그대로)
 │   ├── resolve-baseline.sh                   # 공유 baseline resolution (base/base_ref/merge_base/degraded/degraded_reason/same_as_head/ahead)
 │   ├── scope_tuple.py                        # 스코프 튜플 파서 · status → 사유 · scope: 블록
 │   ├── topic-head.sh                         # ① 토픽 해소 — 선언 → 봉인 → 경계 · 끝점 → 합친 트리 튜플

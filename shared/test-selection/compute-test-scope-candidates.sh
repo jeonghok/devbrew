@@ -6,131 +6,39 @@
 #   compute-test-scope-candidates.sh --emit-guards            `# guards:` 선언이 변경에 걸린 테스트만
 #   compute-test-scope-candidates.sh --total [--tree <tree>]  테스트 파일 수 (계획 줄의 분모)
 #
-# 후보 = 바뀐 테스트 파일 ∪ 바뀐 소스와 이름이 맞는 테스트(test_<b>.py · <b>_test.py · <b>.test|spec.[jt]sx?)
+# 끝 쪽 = 토픽 트리, 또는 작업 트리(디스크에 있는 파일 — 스테이지 안 한 삭제 · 부분 체크아웃으로 빠진 파일은 없다).
+# 끝 쪽에 없는 파일은 어느 갈래로도 후보가 아니다. 작업 트리에서 위 폴더(링크면 그 대상)에 들어가지 못해 있는지
+# 확인하지 못한 후보, 읽지 못한 tests/ 아래 .sh(`# guards:` 를 확인하지 못했다)는 exit 4 다. 대상 없는 .sh 링크에는
+# 읽을 선언이 없다(토픽 모드도 링크 글만 읽는다). 토픽 모드에서 락의 내용을 git 에서 읽지 못해도 exit 4 다.
+# 이름은 git 에서 NUL 로 끊어 받아 글자 그대로 다룬다 — 큰따옴표 · 역슬래시 · 제어 글자 · 비ASCII 가 든 이름도 같다.
+# 후보는 한 줄에 하나로 낸다 — 다음 단계(결과 짝짓기)가 배정 파일을 UTF-8 로 읽어 splitlines() 로 줄을, 탭으로 칸을
+# 나누므로 끝 쪽에 남은 후보의 이름이 그 규칙으로 한 줄 한 칸이 되지 않으면(줄바꿈 · CR · 세로 탭 · 탭 · UTF-8 아님 …)
+# exit 4 다. 후보가 아닌 이름은 막지 않는다. 링크를 끝까지 따라가지 못한 후보(ELOOP)도 있는지 확인하지 못한 것이다.
+# `# guards:` 글롭은 bash 의 `case` 로 맞춘다(커버리지 검사와 같은 뜻).
+# 후보 = 끝 쪽에 있는 바뀐 테스트 파일 ∪ 바뀐 소스와 이름이 맞는 테스트(test_<b>.py · <b>_test.py · <b>.test|spec.[jt]sx?)
 #        ∪ 머리 30줄의 `# guards: <글롭>...` 이 바뀐 파일에 걸리는 tests/ 아래 .sh
 #        ∪ 바뀐 지원 파일(tests · test 폴더 아래 이름이 테스트 꼴이 아닌 파일)의 길 위 폴더에 바로 든 테스트 꼴 파일.
 # 테스트 꼴 이름: 마지막 성분이 `test_` 로 시작하거나 `_test.<확장자>` · `.test.<확장자>` · `.spec.<확장자>` 로 끝난다.
-# 출력: 리포 상대 경로 한 줄에 하나, 정렬·중복 제거. 빈 출력은 「후보가 없다」이다.
+# 출력: 리포 상대 경로 한 줄에 하나, 바이트 순 정렬 · 중복 제거. 빈 출력은 「후보가 없다」이다.
 # Exit: 0 = 성공 · 1 = git 리포 아님 · 4 = 범위나 분모를 확정하지 못했다(빈 결과가 아니다 — R17).
+#
+# 계산은 옆 파일 compute-test-scope-candidates.py 가 한다 — 파일 이름을 bash 의 글줄로 다루면 NUL 을 담지 못해 다른
+# 글자로 바꿔 담아야 하고, 셸 검사로는 「없다」와 「들어가지 못한다」를 가를 수 없다(이슈 #460).
 set -u
-
-die4() { echo "compute-test-scope-candidates: $*" >&2; exit 4; }
 
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "compute-test-scope-candidates: not a git repository" >&2; exit 1; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # 하위 디렉토리에서 불려도 같은 답이 나오게 한다 — git diff 는 루트 상대, ls-files 는 cwd 상대다.
-top=$(git rev-parse --show-toplevel 2>/dev/null) && [ -n "$top" ] && cd -- "$top" || die4 "작업트리 루트를 알 수 없다"
-TESTRE='(test|spec)\.[jt]sx?$|_test\.py$|(^|/)test_[^/]*\.py$|\.test\.|\.spec\.|(^|/)tests?/'
-GIT=(git -c core.quotePath=false)
-
-if [ "${1:-}" = "--total" ]; then
-  if [ "$#" -eq 1 ]; then
-    # 분자(후보)가 untracked 를 포함하므로 분모도 포함한다 — 후보 ⊂ 분모.
-    names=$("${GIT[@]}" ls-files) || die4 "ls-files 실패 — 분모를 셀 수 없다"
-    others=$("${GIT[@]}" ls-files --others --exclude-standard) || die4 "ls-files --others 실패 — 분모를 셀 수 없다"
-    names=$(printf '%s\n%s\n' "$names" "$others" | sed '/^$/d' | sort -u)
-  elif [ "$#" -eq 3 ] && [ "$2" = "--tree" ] && [ -n "$3" ]; then
-    "${GIT[@]}" rev-parse --verify --quiet "$3^{tree}" >/dev/null 2>&1 || die4 "--tree 값을 트리로 풀 수 없다('$3')"
-    names=$("${GIT[@]}" ls-tree -r --full-tree --name-only "$3") || die4 "ls-tree 실패 (--tree $3) — 분모를 셀 수 없다"
-  else
-    die4 "인자 모양이 '--total' 또는 '--total --tree <tree>' 가 아니다(받은 것: $*)"
-  fi
-  printf '%s\n' "$names" | grep -cE "$TESTRE" || true
-  exit 0
-fi
-
-mode=worktree; emit_guards=0
-case "${1:-}" in
-  "") ;;
-  --emit-guards) [ "$#" -eq 1 ] || die4 "--emit-guards 는 인자를 받지 않는다"; emit_guards=1 ;;
-  --topic)
-    [ "$#" -eq 3 ] || die4 "usage: --topic <boundary> <tree>"
-    mode=topic; boundary=$2; tree=$3
-    "${GIT[@]}" rev-parse --verify --quiet "$boundary^{commit}" >/dev/null 2>&1 || die4 "경계를 커밋으로 풀 수 없다('$boundary')"
-    "${GIT[@]}" rev-parse --verify --quiet "$tree^{tree}" >/dev/null 2>&1 || die4 "트리로 풀 수 없다('$tree')"
-    ;;
-  *) die4 "알 수 없는 인자: $1" ;;
-esac
-
-if [ "$mode" = worktree ]; then
-  rb=$("$SCRIPT_DIR/resolve-baseline.sh" 2>/dev/null) || die4 "resolve-baseline.sh 를 실행하지 못했다"
-  degraded=$(printf '%s\n' "$rb" | awk '$1 == "degraded:" { print $2 }')
-  mb=$(printf '%s\n' "$rb" | awk '$1 == "merge_base:" { print $2 }')
-  why=$(printf '%s\n' "$rb" | awk '$1 == "degraded_reason:" { print $2 }')
-  [ "$why" = no-default-branch ] \
-    && echo "compute-test-scope-candidates: 기본 브랜치를 찾지 못했다 — origin/HEAD 가 없거나 가리키는 브랜치가 없다. git remote set-head origin --auto 로 고친다" >&2
-  [ "$degraded" = no ] && [ -n "$mb" ] && [ "$mb" != "-" ] \
-    || die4 "기준선 미확정(degraded='${degraded:-?}' 사유='${why:-?}' merge_base='${mb:-?}') — 범위를 확정하지 못했다"
-  changed=$("${GIT[@]}" diff --name-only "$mb") || die4 "git diff 실패 ($mb..작업트리)"
-  untracked=$("${GIT[@]}" ls-files --others --exclude-standard) || die4 "ls-files --others 실패"
-  tracked=$("${GIT[@]}" ls-files) || die4 "ls-files 실패"
-  changed=$(printf '%s\n%s\n' "$changed" "$untracked")
-  universe=$(printf '%s\n%s\n' "$tracked" "$untracked")
-  read_head() { head -30 -- "$1" 2>/dev/null; }
-else
-  changed=$("${GIT[@]}" diff --name-only "$boundary" "$tree") || die4 "git diff 실패 ($boundary..$tree)"
-  universe=$("${GIT[@]}" ls-tree -r --full-tree --name-only "$tree") || die4 "ls-tree 실패 ($tree)"
-  read_head() { "${GIT[@]}" show "$tree:$1" 2>/dev/null | head -30; }
-fi
-changed=$(printf '%s\n' "$changed" | sed '/^$/d' | sort -u)
-universe=$(printf '%s\n' "$universe" | sed '/^$/d' | sort -u)
-
-# 이름 일치 — 바뀐 소스의 이름으로 찾을 테스트 파일 이름 목록을 만들고 universe 를 한 번 훑는다.
-wanted=$(printf '%s\n' "$changed" | grep -vE "$TESTRE" | awk '
-  { n = split($0, p, "/"); f = p[n] }
-  f ~ /\.py$/ { b = f; sub(/\.py$/, "", b); print "test_" b ".py"; print b "_test.py"; next }
-  f ~ /\.(ts|tsx|js|jsx)$/ { b = f; sub(/\.[^.]*$/, "", b)
-    split("test spec", k, " "); split("ts tsx js jsx", e, " ")
-    for (i = 1; i <= 2; i++) for (j = 1; j <= 4; j++) print b "." k[i] "." e[j] }')
-mapped=""
-if [ -n "$wanted" ]; then
-  mapped=$(printf '%s\n' "$universe" | awk 'NR == FNR { w[$0] = 1; next } { n = split($0, p, "/"); if (p[n] in w) print }' \
-    <(printf '%s\n' "$wanted") -)
-fi
-changed_tests=$(printf '%s\n' "$changed" | grep -E "$TESTRE" || true)
-
-# 지원 파일 — 경로에 tests · test 폴더가 있고 이름이 테스트 꼴이 아닌 바뀐 파일. 그 파일이 든 폴더부터 가장 가까운
-# tests · test 폴더까지(둘 다 포함) 길 위 폴더들에 바로 든 테스트 꼴 파일을 더한다 — 하위 폴더로 내려가지 않는다.
-# 길 위 폴더 가운데 경로 성분(레포 루트부터 그 폴더까지)에 spike · fixtures 와 같은 것이 있는 폴더는 넓히지 않는다
-# (성분 전체가 맞을 때만 — spikes · my-fixtures 는 넓힌다).
-# 맡는 러너가 있는지는 배정(run-test-selection.sh assign)이 가른다.
-IS_TEST_AWK='function is_test(b) { return b ~ /^test_/ || b ~ /_test\.[A-Za-z0-9]+$/ || b ~ /\.(test|spec)\.[A-Za-z0-9]+$/ }'
-support_dirs=$(printf '%s\n' "$changed" | awk "$IS_TEST_AWK"'
-  { n = split($0, p, "/"); if (n < 2 || is_test(p[n])) next
-    k = 0; for (i = n - 1; i >= 1; i--) if (p[i] == "tests" || p[i] == "test") { k = i; break }
-    if (!k) next
-    m = n; for (i = 1; i < n; i++) if (p[i] == "spike" || p[i] == "fixtures") { m = i; break }
-    for (j = n - 1; j >= k; j--) { if (j >= m) continue
-      d = p[1]; for (i = 2; i <= j; i++) d = d "/" p[i]; print d } }' | sort -u)
-expanded=""
-if [ -n "$support_dirs" ]; then
-  expanded=$(printf '%s\n' "$universe" | awk "$IS_TEST_AWK"'
-    NR == FNR { want[$0] = 1; next }
-    { n = split($0, p, "/"); if (n < 2 || !is_test(p[n])) next
-      d = substr($0, 1, length($0) - length(p[n]) - 1); if (d in want) print }' <(printf '%s\n' "$support_dirs") -)
-fi
-
-# `# guards:` — 확장자와 무관하게 선언 글롭이 바뀐 파일에 걸리면 그 락을 후보에 넣는다.
-guarded=""
-while IFS= read -r tf; do
-  [ -z "$tf" ] && continue
-  decl=$(read_head "$tf" | sed -n 's/^[[:space:]]*#[[:space:]]*guards:[[:space:]]*//p' | sed 's/[[:space:]]*$//' | head -1)
-  [ -z "$decl" ] && continue
-  read -r -a globs <<< "$decl"
-  hit=0
-  for g in "${globs[@]}"; do
-    while IFS= read -r ch; do
-      [ -z "$ch" ] && continue
-      # shellcheck disable=SC2254
-      case "$ch" in $g) hit=1; break 2 ;; esac
-    done <<< "$changed"
-  done
-  [ "$hit" -eq 1 ] && guarded="$guarded$tf"$'\n'
-done < <(printf '%s\n' "$universe" | grep -E '\.sh$' | grep -E '(^|/)tests?/' || true)
-
-if [ "$emit_guards" -eq 1 ]; then
-  printf '%s' "$guarded" | sed '/^[[:space:]]*$/d' | sort -u
-  exit 0
-fi
-printf '%s\n%s\n%s\n%s\n' "$mapped" "$changed_tests" "$expanded" "$guarded" | sed '/^[[:space:]]*$/d' | sort -u
-exit 0
+top=$(git rev-parse --show-toplevel 2>/dev/null) && [ -n "$top" ] && cd -- "$top" \
+  || { echo "compute-test-scope-candidates: 작업트리 루트를 알 수 없다" >&2; exit 4; }
+PY_PART="$SCRIPT_DIR/compute-test-scope-candidates.py"
+[ -f "$PY_PART" ] || { echo "compute-test-scope-candidates: 계산 부분 $PY_PART 가 없다 — 범위를 확정하지 못했다" >&2; exit 4; }
+command -v python3 >/dev/null 2>&1 || { echo "compute-test-scope-candidates: python3 이 없다 — 범위를 확정하지 못했다" >&2; exit 4; }
+# -I: PYTHONPATH · 사용자 site 를 보지 않는다 — 검사 대상 레포에 둔 re.py 같은 파일이 불리지 않는다.
+python3 -I "$PY_PART" "$SCRIPT_DIR" "$@"
+rc=$?
+# 계산 부분이 낼 수 있는 값은 0 · 4 다. 그 밖(읽지 못하는 파일의 2 · 잡히지 않은 예외의 1 · 신호)은 약속한 4 로 바꾼다 —
+# 1 은 「git 리포 아님」이라 그대로 두면 다른 뜻이 된다.
+case "$rc" in 0|4) exit "$rc" ;; esac
+echo "compute-test-scope-candidates: 계산 부분이 종료 코드 $rc 로 끝났다 — 범위를 확정하지 못했다" >&2
+exit 4
