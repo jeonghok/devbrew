@@ -376,16 +376,14 @@ class Section2MultiLineAnswerWriterContract(Tmp):
     """`## 2` 의 여러 줄 답은 쓰는 쪽에서 닫는다 — 답 · 적은 말 값을 `one-line` 에 통과시켜 한 줄로 적는 계약(S18-a). 남는 것은
     계약을 어기는 쓰는 쪽뿐이라 AC17 (가) 행이 맡는다."""
 
-    def test_template_and_skill_carry_the_one_line_contract(self):
-        tpl = (HERE.parent / "templates" / "interview-seed-audit-template.md").read_text(encoding="utf-8")
-        for name, text, lead in (("템플릿", tpl, "두 칸의 값은"),):
-            with self.subTest(name):
-                i = text.find(lead)
-                self.assertGreaterEqual(i, 0, "한 줄 계약 문장이 없다")
-                near = text[i:i + 220]
-                self.assertIn("seed_review_log.py", near)
-                self.assertIn("one-line", near)
-                self.assertIn("한 줄", near)
+    def test_template_carries_the_one_line_contract(self):
+        text = (HERE.parent / "templates" / "interview-seed-audit-template.md").read_text(encoding="utf-8")
+        i = text.find("두 칸의 값은")
+        self.assertGreaterEqual(i, 0, "한 줄 계약 문장이 없다")
+        near = text[i:i + 220]
+        self.assertIn("seed_review_log.py", near)
+        self.assertIn("one-line", near)
+        self.assertIn("한 줄", near)
 
     def test_one_line_collapses_every_line_break(self):
         for name, sep in (("LF", "\n"), ("CR", CR), ("U+2028", LS), ("U+2029", chr(0x2029)), ("VT", chr(0x0B)), ("NEL", chr(0x85))):

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/skills/context-build/references/seed-input.md plugins/spec-distill/skills/context-build/SKILL.md
 #
-# 원문이 받은 글자 그대로 남는 규약(raw-source canon)의 문면 락 — 기록 파일(audit) 템플릿의 `## 1` ·
+# 원문이 받은 글자 그대로 남는 규약(raw-source canon)의 문면 락 — 옛 seed 길의 audit 템플릿의 `## 1` ·
 # `## 2` 설명, seed 입력 규약의 «seed 는 모델이 줄인 글» 문장, 의도 맞추기 기록의 비밀값 가리기(걸음 2).
 # `framing_fails` 는 실패한 항목 이름을 한 줄씩 낸다(빈 출력 = 통과). 항목마다 한 검사다.
 # 변이 검사는 임시 사본을 같은 함수에 먹여 그 이름으로 실패하는지 본다.
@@ -179,16 +179,19 @@ mutate "$SK" "$T/sk9.md" '몇 곳을 어떤 라벨로 가렸는지 알린다' '�
 mutate "$SK" "$T/sk15.md" '모델이 쓰는 줄(질문 · 추천 · 넘김 · 메모)에' '모델이 쓰는 줄에' && expect_fail_sk secret_author_lines "$T/sk15.md" || no "변이 준비 실패: secret_author_lines"
 mutate "$SK" "$T/sk4.md" ' 질문별로 잘라 옮기지 않는다.' '' && expect_fail_sk typed_append "$T/sk4.md" || no "변이 준비 실패: typed_append"
 # 범위 대조 — 받은 답 문장을 걸음 2 밖(걸음 4 머리)으로 옮기면 파일에는 있어도 typed_append 로 실패한다
-python3 -I - "$SK" "$T/sk5.md" <<'PYEOF'
+# (옮길 제목을 못 찾거나 사본을 못 만들면 삭제만 한 변이(sk4)와 같아지므로 「변이 준비 실패」 로 낸다)
+python3 -I - "$SK" "$T/sk5.md" <<'PYEOF' && expect_fail_sk typed_append "$T/sk5.md" || no "변이 준비 실패: typed_append(범위)"
 import sys
 src, dst = sys.argv[1:3]
 t = open(src, encoding="utf-8").read()
 s = " 질문별로 잘라 옮기지 않는다."
+h = "## 걸음 4 — 질문 라운드\n"
 assert t.count(s) == 1
-t = t.replace(s, "", 1).replace("## 걸음 4 — 질문 라운드\n", "## 걸음 4 — 질문 라운드\n\n질문별로 잘라 옮기지 않는다.\n", 1)
+assert t.count(h) == 1
+t = t.replace(s, "", 1).replace(h, h + "\n질문별로 잘라 옮기지 않는다.\n", 1)
+assert t.count("질문별로 잘라 옮기지 않는다") == 1   # 양성 대조 — 사본에 옮긴 문장이 한 번 남는다
 open(dst, "w", encoding="utf-8").write(t)
 PYEOF
-expect_fail_sk typed_append "$T/sk5.md"
 
 # 새로 쓰는 종류 글자(AC20) — seed audit 템플릿의 머리 type 은 새 글자다(템플릿 파일 이름은 그대로)
 assert_eq "$(awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f&&/^type:/{print}' "$AT")" "type: intent-seed-audit" "seed audit 템플릿 머리: type: intent-seed-audit"

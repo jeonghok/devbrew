@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # skill 이 부르는 스크립트의 상태 폴더 쓰기가 마지막 성분의 링크를 따라가지 않는지 실행으로 잰다.
 #   · docreview_state.py — 원장(링크면 거절 · 제자리 덮어쓰기는 유지) · 시대 표지
-# 두 skill(reviewing-brief · spec-review)의 bash 펜스 쓰기는 도출 락(scan_writes)과
-# 펜스를 잘라 실제로 돌리는 끝에서 끝 칸으로 잰다.
+# 세 skill(intent-sync · reviewing-brief · spec-review)의 bash 펜스 쓰기는 도출 락(scan_writes)으로,
+# reviewing-brief 의 펜스는 잘라 실제로 돌리는 끝에서 끝 칸으로도 잰다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
@@ -65,7 +65,7 @@ chmod 755 "$c/state"
 assert_eq "$rc" "0" "ds_inplace_ro_dir_kept: 쓰기 불가 폴더 안 원장도 갱신된다"
 assert_contains "$(cat "$c/state/docreview-state.md")" "round: 1" "ds_inplace_ro_dir_kept: 라운드가 올랐다"
 
-# ── 두 skill 펜스의 쓰기 — 도출 락 ─────────────────────────────────────────
+# ── 세 skill 펜스의 쓰기 — 도출 락 ─────────────────────────────────────────
 # scan_writes <md> → rc 0 깨끗 · 1 위반. stderr 줄마다 `<줄 번호>: <사유>: <글>`, stdout 은 `fences=N writes=M`.
 # ```bash 펜스는 글자 단위로 읽어 넘기기 · tee · touch 대상을 모은다. 허용 대상은 /dev/null 과
 # 같은 펜스에서 $(mktemp …) 나 빈 값으로만 대입된 변수 하나다. 그 밖의 펜스는 줄 정규식으로 본다.

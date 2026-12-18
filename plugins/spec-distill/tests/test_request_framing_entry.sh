@@ -158,7 +158,7 @@ assert_contains "$(cat "$cmr.out")" "record-commit: COMMITTED" "AC12: 커밋하�
 rm -f "$cmr.out"
 assert_eq "$(git -C "$cmr" diff --cached --name-only)" "other.txt" "AC12: 이미 stage 된 다른 파일은 stage 된 채로 남는다"
 rm -rf "$cmr"
-# 음의 짝(R8) — 기본 브랜치의 레포 설정이 다른 의도 폴더를 정하면 check-path 가 거부하고, 한 셸로 돌려도 git 두 줄은 돌지 않는다.
+# 음의 짝(R8) — 기본 브랜치의 레포 설정이 다른 의도 폴더를 정하면 check-path 가 거부하고, 거부하면 그 뒤의 git 명령은 하나도 돌지 않는다.
 cmn="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$cmn" ] && [ -d "$cmn" ] || { echo "mktemp 실패"; exit 1; }
 cmn="$(cd "$cmn" && pwd -P)"; [ -n "$cmn" ] && [ "$cmn" != "/" ] || { echo "mktemp 경로 해석 실패"; exit 1; }
 git init -q --bare -b trunk "$cmn/remote.git"; git init -q -b trunk "$cmn/w"

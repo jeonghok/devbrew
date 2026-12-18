@@ -32,10 +32,11 @@ git -C "$repo" config user.email t@t.t; git -C "$repo" config user.name t
 git -C "$repo" commit -q --allow-empty -m init
 run_block() { ( cd "$repo" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$1
 $(fence "$S" "$2")" 2>&1 ); }   # run_block <앞에 붙일 대입 줄> <표지 이름>
-today="$(date +%F)"
-rec="${repo}/docs/superpowers/intent/${today}-doc-search-intent.md"
-
 o="$(run_block "TOPIC_ARG='doc-search'" record-path)"; rc=$?
+# 날짜는 블록이 낸 줄에서 읽는다(자정을 넘겨도 흔들리지 않게) — 아래 기대 이름은 모두 이 날짜로 짓는다.
+today="$(printf '%s\n' "$o" | tail -n 1 | sed -nE 's#^record-path: .*/([0-9]{4}-[0-9]{2}-[0-9]{2})-doc-search-intent\.md$#\1#p')"
+[ -n "$today" ] && ok "경로(전제): 낸 이름에서 날짜를 읽었다" || no "경로(전제): 낸 이름에서 날짜를 읽지 못했다: $o"
+rec="${repo}/docs/superpowers/intent/${today}-doc-search-intent.md"
 assert_eq "$rc" "0" "경로: rc 0"
 assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "record-path: ${rec}" "경로: 의도 폴더 안의 오늘 날짜 · 주제 이름"
 [ ! -e "$rec" ] && ok "경로: 블록은 파일을 만들지 않는다" || no "경로: 블록이 파일을 만들었다"
@@ -79,9 +80,12 @@ o="$(run_block "RECORD='${rec}'" record-commit 2>&1)"; rc=$?
 assert_eq "$rc|$(printf '%s\n' "$o" | tail -n 1)" "0|record-commit: COMMITTED $(git -C "$repo" rev-parse --short HEAD)" "다시 돌기(바뀜): 새 커밋을 한다"
 [ "$(git -C "$repo" rev-parse HEAD)" != "$hb" ] && ok "다시 돌기(바뀜): HEAD 가 움직였다" || no "다시 돌기(바뀜): HEAD 가 그대로다"
 before="$(git -C "$repo" rev-parse HEAD)"; printf 'z\n' > "$repo/outside.md"
-run_block "RECORD='${repo}/outside.md'" record-commit >/dev/null; rc=$?
+o="$(run_block "RECORD='${repo}/outside.md'" record-commit)"; rc=$?
 assert_eq "$(git -C "$repo" rev-parse HEAD)" "$before" "커밋: 의도 폴더 밖의 경로는 커밋하지 않는다"
-[ "$rc" -ne 0 ] && ok "커밋: 의도 폴더 밖이면 0 이 아닌 코드로 멈춘다" || no "커밋: 의도 폴더 밖인데 rc 0"
+# 다른 까닭(루트 변수 · 설정 예외 · 문법 오류 · git add 실패)으로 죽어도 통과하지 않게 rc 와 사유를 함께 문다
+assert_eq "$rc" "1" "커밋: 의도 폴더 밖이면 rc 1 로 멈춘다"
+assert_contains "$o" "미커밋 — 위 사유를 고친 뒤 다시 돌린다" "커밋: 의도 폴더 밖이면 check-path 거절 뒤의 미커밋 줄을 낸다"
+assert_contains "$o" "부모 폴더가 다르다" "커밋: 거절 사유가 check-path 의 폴더 판정이다"
 assert_eq "$(git -C "$repo" diff --cached --name-only)" "staged.txt" "커밋: 거부되면 아무것도 새로 올리지 않는다"
 
 # 하위 폴더에서 연 세션 — 두 블록을 레포의 하위 폴더(cwd)에서 돌려도 기록은 레포 꼭대기의 의도 폴더에 있고 꼭대기 기준으로 커밋된다.
@@ -115,6 +119,30 @@ $(fence "$S" "$2")" 2>&1 ); }   # run_sub <앞에 붙일 대입 줄> <표지 이
   assert_eq "$ent" "context-state: NEW-RECORD sub-probe-brief record=${srel}" "하위 폴더: 진입 판정이 꼭대기 기준 상대경로로 기록을 받는다"
 else
   no "하위 폴더(전제): 임시 폴더가 레포 꼭대기가 아니다 — 바깥 레포에 쓰지 않으려고 아래 단언을 건너뛴다"
+fi
+
+# git 이 아닌 폴더에서 연 세션 — 기록 경로 블록이 쓰는 의도 폴더(repo_defaults.py get intent_dir)와 진입 판정이 받는
+# 의도 폴더(state_path.intent_dirs)는 따로 정해진다. 블록이 낸 자리에 둔 기록을 같은 cwd 의 진입 판정이 받고, 진입이 낸
+# record= 값으로 기록 검사(record_source.py check)가 같은 기록을 찾는지 끝에서 끝으로 본다(결정 기록 B13).
+ng="$T/ng"; mkdir -p "$ng"
+if ! git -C "$ng" rev-parse --show-toplevel >/dev/null 2>&1; then
+  ok "git 아님(전제): 임시 폴더가 git 이 아니다"
+  run_ng() { ( cd "$ng" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$1
+$(fence "$S" "$2")" 2>&1 ); }   # run_ng <앞에 붙일 대입 줄> <표지 이름> — cwd 는 git 이 아닌 폴더
+  o="$(run_ng "TOPIC_ARG='ng-probe'" record-path)"; rc=$?
+  line="$(printf '%s\n' "$o" | tail -n 1)"
+  nrec="${line#record-path: }"
+  nname="$(basename -- "$nrec")"
+  nday="$(printf '%s\n' "$nname" | sed -nE 's/^([0-9]{4}-[0-9]{2}-[0-9]{2})-ng-probe-intent\.md$/\1/p')"
+  [ -n "$nday" ] && ok "git 아님(전제): 낸 이름에서 날짜를 읽었다" || no "git 아님(전제): 낸 이름에서 날짜를 읽지 못했다: ${line}"
+  assert_eq "$rc|$line" "0|record-path: ${ng}/docs/superpowers/intent/${nday}-ng-probe-intent.md" "git 아님: 경로 블록이 작업 폴더 아래 의도 폴더의 경로를 낸다"
+  mkdir -p "$(dirname -- "$nrec")" && printf -- '---\ntype: intent-record\n---\n\n## 원문\n~~~\n찾기\n~~~\n' > "$nrec"
+  ent="$(cd "$ng" && python3 "$SD/scripts/interview_state.py" entry --arg "$nrec" --session t14f2-ng 2>/dev/null | tail -n 1)"
+  assert_eq "$ent" "context-state: NEW-RECORD ng-probe-brief record=${nname}" "git 아님: 진입 판정이 블록이 낸 자리의 기록을 받는다"
+  o="$(cd "$ng" && python3 "$SD/scripts/record_source.py" check --record "${ent##*record=}" 2>&1)"; rc=$?
+  assert_eq "$rc|$(printf '%s\n' "$o" | tail -n 1)" "0|record-source: LOADABLE" "git 아님: 진입이 낸 record= 값으로 기록 검사가 같은 기록을 찾는다"
+else
+  no "git 아님(전제): 임시 폴더가 git 안에 있다 — 아래 단언을 건너뛴다"
 fi
 
 finish

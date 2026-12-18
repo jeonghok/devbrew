@@ -66,7 +66,7 @@ def sibling_reason(state, root) -> str | None:
 
 
 def tree_rel(path: str, cwd: str | None) -> tuple[str | None, str | None]:
-    """(작업 트리 루트 기준 상대 경로, None) — 경로가 링크를 거치면 (None, 사유).
+    """(작업 트리 루트 기준 상대 경로, None) — 경로가 링크를 거치거나 작업 트리 밖이면 (None, 사유).
     «작업 트리» 는 경로 자기 폴더가 속한 트리다 — 호출한 쪽(cwd)의 트리와 견주지 않는다. seed 와 기록이 같은 기준을 쓴다."""
     cwd = cwd or os.getcwd()
     abs_path = physical_cwd_prefix(os.path.abspath(os.path.join(cwd, path)), cwd)

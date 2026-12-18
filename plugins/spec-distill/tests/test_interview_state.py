@@ -453,7 +453,7 @@ class EntryTest(Base):
                                               "record=docs/superpowers/intent/2026-12-09-t-intent.md"))
 
     def test_record_under_non_git_cwd_is_allowed(self):
-        """양성 대조 — git 이 아닌 폴더에서 그 아래 기록은 지금처럼 진입한다."""
+        """양성 대조 — git 이 아닌 폴더에서 의도 폴더 바로 아래의 기록은 진입한다(결정 기록 B13)."""
         top = self._outside()
         d = top / "docs" / "superpowers" / "intent"
         d.mkdir(parents=True)

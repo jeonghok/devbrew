@@ -408,8 +408,9 @@ class TestResidue(unittest.TestCase):
             if text is not None:
                 scanned.append(f)
                 hits += scan_text(f, text, tokens)
+        # docs/ 아래 HISTORY 밖 파일 하나 — 면제가 `^docs/` 전체처럼 넓어지면 여기서 잡힌다
         for must in (f"{SD}/README.md", f"{SD}/skills/spec-review/SKILL.md",
-                     f"{SD}/scripts/review_entry.py"):
+                     f"{SD}/scripts/review_entry.py", "docs/testing.md"):
             with self.subTest(must=must):
                 self.assertIn(must, scanned, "스캔 대상에서 빠졌다 — HISTORY/면제가 넓어졌다")
         self.assertEqual(hits, [], "\n".join(hits[:60]))

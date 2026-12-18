@@ -529,7 +529,7 @@ variant 'gt-value= >-\n  para one\n\n  para two' "$SD_PROF/design-doc.md" accept
 # fix round 1 에서 충실히 읽던 두 모양도 이제 멈춘다.
 variant "gt-value= 'it''s'" "$SD_PROF/design-doc.md" accept ambiguous "M2: 작은따옴표(R42 — 줄 문법 밖)"
 variant 'gt-value= |\n  para one\n\n  para two' "$SD_PROF/design-doc.md" accept ambiguous "M2: literal block scalar(R42 — 줄 문법 밖)"
-# R42 — 재리뷰 1 의 I1(b) 일곱 모양과 대조군(`t3c-rr1/mkv.py`). 배포 seed 에 게이트가 받는 편집
+# R42 — 재리뷰 1 의 I1(b) 일곱 모양과 대조군(`t3c-rr1/mkv.py`). seed 프로필(지금은 테스트 사본 `$FX/seed.md`)에 게이트가 받는 편집
 # (defer_target 은 여분 키를 검사하지 않는다)으로 옛 스캐너를 지나 codex 웹이 켜지던 자리다(게이트
 # web=False). 줄 문법은 이 모양들을 모양째 받지 않는다 — 탐지가 아니라 허용 목록이다.
 variant rr-qkey "$SEED_PROF" accept ambiguous "R42 재리뷰 I1b: 따옴표 키 + 디코이 web"

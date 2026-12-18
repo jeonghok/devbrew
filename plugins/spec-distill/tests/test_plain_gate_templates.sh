@@ -120,7 +120,7 @@ assert_eq "$(cnt "$F_PG" "선택지 넷의 설명은")" "0" "I1: 정본에 지�
 assert_eq "$(cnt "$F_RS" "읽지 않은 채 쓰지 않는다. ${S1}")" "0" "I1: spec-review 승인 게이트 문단에 라운드 게이트 문장이 들어가지 않는다"
 assert_eq "$(cnt "$F_RS" "승인 게이트 질문의 본문은 ${PGREF} 싣는다.")" "1" "I1: spec-review 승인 게이트 문단이 정본의 본문 규칙을 가리킨다"
 assert_eq "$(cnt "$F_RB" "$PGREF")" "1" "I1: reviewing-brief Step B 문단이 정본의 본문 규칙을 가리킨다"
-assert_eq "$(cnt "$F_FR" "$PGREF")" "1" "I1: intent-sync 확정 게이트 문단이 정본의 본문 규칙을 가리킨다"
+assert_eq "$(cnt "$F_FR" "$PGREF")" "1" "I1: intent-sync 걸음 5 끝 질문 문단이 정본의 본문 규칙을 가리킨다"
 assert_eq "$(cnt "$F_FIN" "$PGREF")" "1" "I1: finishing B-2 가 정본의 본문 규칙을 가리킨다"
 
 # ⑪ 질문의 경고 줄은 엔진의 상태 줄과 다른 채널의 짧은 줄을 이은 것이다 — 개수를 더하지 않는다.

@@ -140,7 +140,7 @@ has   "$FIN" '🗣 사용자 발화 · ☑ 사용자 선택 · ✎ 모델 추론
 # ── 의도 싱크 본문 · seed 기록 템플릿 (과제 4) ─────────────────────────────────────────
 IS=plugins/spec-distill/skills/intent-sync/SKILL.md
 SAT=plugins/spec-distill/templates/interview-seed-audit-template.md
-has   "$SAT" 'Phase 0 은 degrade 원장에 쓰지 않는다' "AC29 ⑤(양의 짝): 기록 템플릿이 본문과 같은 말을 한다"
+has   "$SAT" 'Phase 0 은 degrade 원장에 쓰지 않는다' "AC29 ⑤: 옛 seed 길의 audit 템플릿이 원장을 쓰지 않는다고 적는다"
 assert_eq "$(grep -cE '^[[:space:]]*4옵션[[:space:]]*$' "$ROOT/$IS" || true)" "0" "AC29 ⑥: 끊긴 「4옵션」 줄이 없다(앞뒤 공백이 있어도)"
 has   "$IS" '게이트 앞 글에는 이 단계에서 난 스크립트 실패와 경고를 **하나도 빠뜨리지 않고**' "AC29 ⑥(양의 짝): 그 뒤 지시는 남아 있다"
 has   "$IS" '`worktree.baseRef` 를 자동으로 `head` 로 바꾸지 않는다' "AC31 ②"

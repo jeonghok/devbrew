@@ -18,7 +18,8 @@ fi
 S="$SD/skills/intent-sync/SKILL.md"
 [ -f "$S" ] || { no "skill 파일이 없다: $S"; finish; exit $?; }
 has() { grep -qF -- "$1" "$S" && ok "$2" || no "$2"; }
-# 새로 쓴 글 — 앞 판의 글자를 그대로 두는 워크트리 절을 뺀 나머지. 그 절에는 걷힘 낱말(「앞선다」)이 앞 판 그대로 남아 있다.
+# 새로 쓴 글 — 워크트리 절만 뺀다. 그 절에 걷힘 낱말(「앞선다」)이 앞 판 그대로 남아 있다.
+# 진입 단계 등 앞 판 글자를 그대로 둔 다른 절은 걷힘 낱말이 없어 범위에 둔다.
 newtext() { awk '/^## 워크트리 — 진입 직후/{w=1;next} w&&/^## /{w=0} !w' "$S"; }
 lacks() { newtext | grep -qF -- "$1" && no "$2" || ok "$2"; }
 # 규칙 절 — `## 질문 라운드와 끝` 에서 다음 `## ` 제목이나 표지 앞까지
@@ -30,7 +31,7 @@ upto_mark() { awk '{print} /<!-- rounds-rules:end -->/{exit}' "$S"; }
 has 'mattpocock-skills:grilling' "grilling 을 온전한 이름으로 부른다"
 has '/plugin install mattpocock-skills@claude-plugins-official' "없으면 설치 방법을 안내한다"
 awk '/^## 걸음 1/{a=NR} /^## 워크트리/{b=NR} END{exit !(a && b && a<b)}' "$S" && ok "grilling 확인이 워크트리 절보다 앞이다" || no "grilling 확인이 워크트리 절 뒤에 있다"
-# 규칙 절의 범위 — 표지가 없으면 rules() 가 파일 끝까지 읽어 아래 단언이 다른 절의 글로 채워진다
+# 규칙 절 끝 표지 — 표지가 없으면 upto_mark() 가 파일 끝까지 읽어 아래 「표지 앞」 단언이 다른 절의 글로 채워진다
 awk '/^## 질문 라운드와 끝/{a=NR} /<!-- rounds-rules:end -->/{b=NR} /^## 걸음 1/{c=NR} END{exit !(a && b && c && a<b && b<c)}' "$S" \
   && ok "규칙 절이 표지로 닫히고 걸음 1 보다 앞이다" || no "규칙 절의 끝 표지가 없거나 자리가 어긋난다"
 for w in '뒤 단계로 넘김:' '이 규칙을 두는 까닭은 조사 없이 방향이 잡히는 것을 막으려는 것이다' '조사가 드는 길을 피하라는 뜻이 아니다' '추천의 근거가 아니다' '내주는 것' '모델 짐작' \
