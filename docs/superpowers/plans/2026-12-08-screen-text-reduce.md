@@ -59,11 +59,11 @@
 
 ### 둘째 다시 확인 — 2026-12-19
 
-리더가 구현을 보내기 전에 다시 봤다. 새 기준은 `9de218631`(기본 브랜치 `48379e2db` — E3 의 PR #459 머지 뒤 — 을 합친 트리)다. 아래 「설계에 없던 결정」 의 줄 번호와 부록의 줄 번호는 새 기준의 것이다.
+리더가 구현을 보내기 전에 다시 봤다. 새 기준은 `49e81f6f2`(기본 브랜치 `13005d8a5` 을 합친 트리 — E3 의 PR #459 와 그 뒤의 #467 머지 뒤)다. 아래 「설계에 없던 결정」 의 줄 번호와 부록의 줄 번호는 새 기준의 것이다.
 
 | 처음 기준(`061088c62`)에서 | 지금 |
 |---|---|
-| 두 식 합 263줄 · 파일 41 | 263줄 · 파일 43 — 글자가 그대로인 줄 251, 사라지거나 바뀐 줄 12, 새 줄 12. 새로 걷을 줄은 없다(부록 A) |
+| 두 식 합 263줄 · 파일 41 | 263줄 · 파일 43 — 글자가 그대로인 줄 251, 사라지거나 바뀐 줄 12, 새 줄 12. 새로 걷을 줄은 없다(부록 A). 그 뒤 #467 이 들어와 한 줄이 더 걸린다(`finishing.md` 149행 — audit 에 옮겨 쓰는 글 · 범위 밖) — 264줄 |
 | `shared/style/plain-language.md` 를 고친다(B1 · B2 · 설계 §7) | 파일이 없다 — E3 이 지웠다. 설계 §7 은 하지 않는다(승인 뒤 고침). B1 · B2 를 뺐다 |
 | 걸음 5 의 승인 기록 다시 보이기 문장(10행) | 11행이고 `pr_confirm.py` 를 부르는 문장으로 바뀌었다(PR #396). 사용자가 스크립트까지 없애기로 했다(2026-12-19) — B46–B49 · T22–T26 |
 | 걸음 5 의 스위트 대조 · 통합 리뷰 문장(6행 · `epic-conductor/SKILL.md` 124 · 136행) | 머지 준비 담당자의 지시서(`merge-prep.md` 36 · 106행)로 옮겨 갔고 결과 파일에 적는 글이 됐다 — 범위 밖 |
@@ -153,7 +153,7 @@
 
 - [ ] **Step 1: 기준이 그대로인지 본다**
 
-Run: `git diff --stat 9de218631 HEAD -- shared/docreview/references plugins/spec-distill/references plugins/spec-distill/skills plugins/quality-gates/skills plugins/spec-distill/scripts/qg_review_state.py plugins/spec-distill/scripts/qg_review_file.py plugins/spec-distill/scripts/pr_confirm.py plugins/spec-distill/scripts/merge_prep.py plugins/spec-distill/README.md`
+Run: `git diff --stat 49e81f6f2 HEAD -- shared/docreview/references plugins/spec-distill/references plugins/spec-distill/skills plugins/quality-gates/skills plugins/spec-distill/scripts/qg_review_state.py plugins/spec-distill/scripts/qg_review_file.py plugins/spec-distill/scripts/pr_confirm.py plugins/spec-distill/scripts/merge_prep.py plugins/spec-distill/README.md`
 Expected: 출력 없음. 줄이 나오면 그 파일의 부록 B 「전」 글자가 아직 정확히 한 번 있는지 보고, 없으면 멈추고 리더에게 알린다.
 
 - [ ] **Step 2: 승인은 받아 두었다**
@@ -287,7 +287,7 @@ git commit -m "feat(spec-distill)!: 옮긴 질문에서 원문 첨부와 문장 
 ### Task 5: 반대 논거 글과 context-build 의 화면 문장을 걷는다
 
 **Files:**
-- Modify: `plugins/spec-distill/skills/context-build/SKILL.md:162,584`(B16 · B17) · `references/finishing.md:280`(B18) · `references/steelman.md:89,99,104,145`(B19–B22)
+- Modify: `plugins/spec-distill/skills/context-build/SKILL.md:168,590`(B16 · B17) · `references/finishing.md:281`(B18) · `references/steelman.md:89,99,104,145`(B19–B22)
 - Test: `plugins/spec-distill/tests/test_conducting_interview_stage.sh`(T16) · `test_distortion_devices.sh` · `test_first_cell_finishing.sh` · `test_steelman_builder_scope.sh`(셋은 고치지 않고 돌린다)
 
 - [ ] **Step 1: T16 을 지운다**
@@ -341,7 +341,7 @@ git commit -m "feat(qg)!: 판정 화면에서 통째 원문과 둘째 범위 블
 
 **Files:**
 - Modify: `shared/docreview/references/reviewing-document.md:31,46,48`(B40–B42)
-- Modify: `plugins/spec-distill/skills/intent-sync/SKILL.md:219,796,1001,1009,1184`(B23 · B24 · B27–B29) · `spec-review/SKILL.md:549,606,683,693`(B25 · B37–B39) · `reviewing-brief/SKILL.md:661`(B26) · `roadmap-status/SKILL.md:16,61`(B35 · B36)
+- Modify: `plugins/spec-distill/skills/intent-sync/SKILL.md:225,802,1007,1015,1198`(B23 · B24 · B27–B29) · `spec-review/SKILL.md:549,606,683,693`(B25 · B37–B39) · `reviewing-brief/SKILL.md:661`(B26) · `roadmap-status/SKILL.md:16,61`(B35 · B36)
 - Test: `plugins/spec-distill/tests/test_plain_gate_templates.sh`(T17 · T18) · `test_framing_review_contract.sh`(T19) · `test_ask_material_wiring.sh`(T20) · `test_rereview_cap_consistency.sh`(T21) · `shared/tests/test_switch_tables.sh`(고치지 않고 돌린다)
 
 - [ ] **Step 1: 테스트를 표대로 고친다(T17–T21)**
@@ -413,15 +413,15 @@ git commit -m "chore: 화면 글 줄이기의 판 올림 · CHANGELOG · 지운 
 
 Run: `git grep -nE '승인 기록 다시 보이기|kind approval|"approval"|pr_confirm' -- plugins shared ':!*CHANGELOG.md'`
 Expected: `qg_review_state.py` 의 갈래 흔적 · 걸음 이름 · `pr_confirm` 이 0줄. `--approval`(원장 · 로드맵 생성기의 인자)과 `approval_date` 같은 다른 이름은 이 식에 걸리지 않는다.
-양성 대조: `git grep -cE '승인 기록 다시 보이기|pr_confirm' 9de218631 -- plugins shared ':!*CHANGELOG.md'` 가 0 이 아니다.
+양성 대조: `git grep -cE '승인 기록 다시 보이기|pr_confirm' 49e81f6f2 -- plugins shared ':!*CHANGELOG.md'` 가 0 이 아니다.
 
 - [ ] **Step 3: 남긴 줄을 글자로 대조한다(AC6)**
 
-부록 A 의 「남긴다 · 범위 밖」 행 전부(표본이 아니다)에 대해, `git show 9de218631:<파일>` 의 그 줄 글자가 PR 뒤 파일에 그대로 있는지 본다. 식 밖의 몫이 B 에 있는 줄(부록 A 가 「식 밖의 몫은 B…」 로 적은 줄)은 그 「후」 글자로 견준다. 끄는 스위치 질문 8곳과 `finishing.md` 104–105행은 `git diff 9de218631 -- <파일>` 에 그 줄이 나오지 않는지 따로 본다.
+부록 A 의 「남긴다 · 범위 밖」 행 전부(표본이 아니다)에 대해, `git show 49e81f6f2:<파일>` 의 그 줄 글자가 PR 뒤 파일에 그대로 있는지 본다. 식 밖의 몫이 B 에 있는 줄(부록 A 가 「식 밖의 몫은 B…」 로 적은 줄)은 그 「후」 글자로 견준다. 끄는 스위치 질문 8곳과 `finishing.md` 104–105행은 `git diff 49e81f6f2 -- <파일>` 에 그 줄이 나오지 않는지 따로 본다.
 
 - [ ] **Step 4: 더한 줄을 본다(AC7 · AC8 · AC9)**
 
-Run: `git diff 9de218631 --stat -- plugins shared` 와 `git diff 9de218631 -- 'plugins/*.py' 'plugins/*.sh' 'shared/*.py' 'shared/*.sh' ':!plugins/*/tests/*' ':!shared/tests/*'`
+Run: `git diff 49e81f6f2 --stat -- plugins shared` 와 `git diff 49e81f6f2 -- 'plugins/*.py' 'plugins/*.sh' 'shared/*.py' 'shared/*.sh' ':!plugins/*/tests/*' ':!shared/tests/*'`
 Expected: 스크립트 diff 는 `qg_review_state.py`(갈래 삭제) · `pr_confirm.py`(파일 삭제) · `qg_review_file.py` 와 `merge_prep.py`(주석 한 줄씩)뿐이다. 그 사이 리더가 기본 브랜치를 다시 합쳤으면 기준을 그 합침 커밋으로 바꿔 본다(리더가 알린다). 글 파일의 더한 줄은 부록 B 의 「후」 글자뿐이다 — 새 표 · 틀 · 요약 규칙이 없다.
 
 - [ ] **Step 5: 좁은 테스트를 한 번에 돌린다(AC13)**

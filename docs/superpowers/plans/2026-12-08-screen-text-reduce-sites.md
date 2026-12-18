@@ -1,16 +1,16 @@
 # 자리 표 — 원문 그대로 보이기와 화면 글 줄이기 (계획 부록)
 
-> 계획 `2026-12-08-screen-text-reduce.md` 의 부록이다. 기준 커밋은 `9de218631`(기본 브랜치 `48379e2db` — E3 의 PR #459 머지 뒤 — 을 합친 트리)이고, 줄 번호는 그 커밋의 것이다. 처음 기준은 `061088c62` 였다 — 2026-12-19 에 줄 번호를 새 기준으로 옮기고 그 사이 글자가 달라진 행을 다시 읽었다(계획 「둘째 다시 확인」).
+> 계획 `2026-12-08-screen-text-reduce.md` 의 부록이다. 기준 커밋은 `49e81f6f2`(기본 브랜치 `13005d8a5` 을 합친 트리 — E3 의 PR #459 와 그 뒤의 #467 머지 뒤)이고, 줄 번호는 그 커밋의 것이다. 처음 기준은 `061088c62` 였다 — 2026-12-19 에 줄 번호를 새 기준으로 옮기고 그 사이 글자가 달라진 행을 다시 읽었다(계획 「둘째 다시 확인」).
 > 이 표는 판정 목록과 고칠 문장 목록을 그 커밋의 파일에 대 본 뒤 지었다 — 「전」 글자는 줄마다 정확히 한 번 있다.
 
 ## 읽는 법
 
-- **A** 는 설계 Metadata 의 식 둘에 걸린 글 파일 줄 전부(263줄 · 파일 43개)다. 줄마다 판정과 읽는 쪽을 적었다.
+- **A** 는 설계 Metadata 의 식 둘에 걸린 글 파일 줄 전부(264줄 · 파일 43개)다. 줄마다 판정과 읽는 쪽을 적었다.
 - **B** 는 글자가 바뀌는 자리다. 「걷는다」 와 「고친다」 를 갈랐다 — 「고친다」 는 설계가 글자를 정했거나 걸음 이름을 따라 고치는 자리이고, 「남긴다」 행에는 들지 않는다(설계 `### Deferred to plan` 의 a542cc16).
 - **C** 는 식에 걸리지 않지만 이 PR 이 고치는 파일을 읽어 더 찾은 자리다(같은 표의 b68f1045).
 - **D** 는 못 가른 행이었다 — 사용자 답(2026-12-08 「남긴다」)으로 닫았다.
 - **E** 는 역할 파일(agent 정의) 행만 다시 모은 것이다(계획 Task 1).
-- 판정 수: 고친다 · 걷는다 31 · 남긴다 134 · 못 가름 0 · 범위 밖 98.
+- 판정 수: 고친다 · 걷는다 31 · 남긴다 134 · 못 가름 0 · 범위 밖 99.
 
 | 판정 | 읽는 쪽 · 근거 |
 |---|---|
@@ -261,20 +261,20 @@
 |---|---|---|---|
 | `plugins/spec-distill/skills/context-build/SKILL.md:24` | …evbrew-switch]` 로 시작하는 줄이 있으면 감시줄이 무엇이든 그 줄들을 고치지 않고 사용자에게 보인다. 감시줄 아래에 `[devbre… | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
 | `plugins/spec-distill/skills/context-build/SKILL.md:47` | ¦ rc 3 (`[devbrew-deps] 멈춤 …`) ¦ 펜스 출력을 그대로 보이고 멈춘다. 컨텍스트 쌓기를 시작하지 않는다… | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
-| `plugins/spec-distill/skills/context-build/SKILL.md:145` | …원문(`### 조사 <n> — <장치> · R<round> · 묶음 <b>` 아래 verbatim — 포화 판정자의 입력이라 요약으로 바꾸지… | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
-| `plugins/spec-distill/skills/context-build/SKILL.md:157` | `check_verbatim_coverage.py`가 payload §… | 범위 밖 | 낱말만 걸렸다 — 화면 지시가 아니다(이름 · 서술 · 다른 뜻) |
-| `plugins/spec-distill/skills/context-build/SKILL.md:162` | …e 본문 그 `## R<n>` 의 «지금 이해» 아래에 그대로 적으며, 사용자가 「전부 보기」라고 하면 그 원문을 그대로 보인다. | 걷는다 — 문장 지우기 + 꾸밈말 떼기 | B16 를 본다 |
-| `plugins/spec-distill/skills/context-build/SKILL.md:201` | …` 하나로 append 한다(선택지 = `chosen`, «기타» 자유 입력 = `verbatim`). 한 답에 고른 것과 적은 말이 섞였으… / …S 둘로 적는다 — 고른 라벨들은 `chosen` 인 S 하나, 직접 적은 말은 `verbatim` 인 S 하나이고 둘은 같은 라운드다(적은… | 남긴다 | §1의 2 — 사용자 말을 파일에 남기는 문장 |
-| `plugins/spec-distill/skills/context-build/SKILL.md:230` | 그 stdout 전문을 각 dispatch 의 `<claims_c… | 범위 밖 | §1의 3 — agent 에 보내는 글 · agent 정의 · 리뷰어 프로필 |
-| `plugins/spec-distill/skills/context-build/SKILL.md:321` | …skip` 이면 띄우지 않고 stderr 안내대로 한다. 요약 펜스의 stdout 전문을 `<fresh_evidence>` 에, | 범위 밖 | §1의 3 — agent 에 보내는 글 · agent 정의 · 리뷰어 프로필 |
-| `plugins/spec-distill/skills/context-build/SKILL.md:322` | 계약 펜스(`## 조사 주장 계약`)의 stdout 전문을 `<claims_contract>` 에 싣… | 범위 밖 | §1의 3 — agent 에 보내는 글 · agent 정의 · 리뷰어 프로필 |
-| `plugins/spec-distill/skills/context-build/SKILL.md:366` | verbatim 으로 남기고 → V1(웹 주장 포함) →… | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
-| `plugins/spec-distill/skills/context-build/SKILL.md:378` | ¦ 자유 텍스트 응답 (수락·거절·요구 무관) ¦ b, d ¦ ✅ ¦ `verbatim` ¦ | 남긴다 | §1의 2 — 사용자 말을 파일에 남기는 문장 |
-| `plugins/spec-distill/skills/context-build/SKILL.md:380` | …괜찮음") ¦ b, d ¦ ✅ — §3 Open Questions로도 이월 ¦ `verbatim` ¦ | 남긴다 | §1의 2 — 사용자 말을 파일에 남기는 문장 |
-| `plugins/spec-distill/skills/context-build/SKILL.md:385` | source: verbatim         # verbatim(발화 그… | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
-| `plugins/spec-distill/skills/context-build/SKILL.md:409` | …본문 `### 조사 <n> — <장치> · R<round> · 묶음 <b>` 아래 verbatim 으로 남기고(dispatch 가 실패 ·… | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
-| `plugins/spec-distill/skills/context-build/SKILL.md:491` | …1 과 문제를 서술한 발화 — S1 은 원자료가 실렸을 때만 든다. 찾지 못함 · 그대로 싣지 못함 갈래의 S1 은 모델이 줄인 글이다… | 범위 밖 | 낱말만 걸렸다 — 화면 지시가 아니다(이름 · 서술 · 다른 뜻) |
-| `plugins/spec-distill/skills/context-build/SKILL.md:584` | builder 출력은 verbatim 으로 다룬다(약화·편집 금지). 보류는 §… | 걷는다 — 문장 지우기 | B17 를 본다 |
+| `plugins/spec-distill/skills/context-build/SKILL.md:151` | …원문(`### 조사 <n> — <장치> · R<round> · 묶음 <b>` 아래 verbatim — 포화 판정자의 입력이라 요약으로 바꾸지… | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
+| `plugins/spec-distill/skills/context-build/SKILL.md:163` | `check_verbatim_coverage.py`가 payload §… | 범위 밖 | 낱말만 걸렸다 — 화면 지시가 아니다(이름 · 서술 · 다른 뜻) |
+| `plugins/spec-distill/skills/context-build/SKILL.md:168` | …e 본문 그 `## R<n>` 의 «지금 이해» 아래에 그대로 적으며, 사용자가 「전부 보기」라고 하면 그 원문을 그대로 보인다. | 걷는다 — 문장 지우기 + 꾸밈말 떼기 | B16 를 본다 |
+| `plugins/spec-distill/skills/context-build/SKILL.md:207` | …` 하나로 append 한다(선택지 = `chosen`, «기타» 자유 입력 = `verbatim`). 한 답에 고른 것과 적은 말이 섞였으… / …S 둘로 적는다 — 고른 라벨들은 `chosen` 인 S 하나, 직접 적은 말은 `verbatim` 인 S 하나이고 둘은 같은 라운드다(적은… | 남긴다 | §1의 2 — 사용자 말을 파일에 남기는 문장 |
+| `plugins/spec-distill/skills/context-build/SKILL.md:236` | 그 stdout 전문을 각 dispatch 의 `<claims_c… | 범위 밖 | §1의 3 — agent 에 보내는 글 · agent 정의 · 리뷰어 프로필 |
+| `plugins/spec-distill/skills/context-build/SKILL.md:327` | …skip` 이면 띄우지 않고 stderr 안내대로 한다. 요약 펜스의 stdout 전문을 `<fresh_evidence>` 에, | 범위 밖 | §1의 3 — agent 에 보내는 글 · agent 정의 · 리뷰어 프로필 |
+| `plugins/spec-distill/skills/context-build/SKILL.md:328` | 계약 펜스(`## 조사 주장 계약`)의 stdout 전문을 `<claims_contract>` 에 싣… | 범위 밖 | §1의 3 — agent 에 보내는 글 · agent 정의 · 리뷰어 프로필 |
+| `plugins/spec-distill/skills/context-build/SKILL.md:372` | verbatim 으로 남기고 → V1(웹 주장 포함) →… | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
+| `plugins/spec-distill/skills/context-build/SKILL.md:384` | ¦ 자유 텍스트 응답 (수락·거절·요구 무관) ¦ b, d ¦ ✅ ¦ `verbatim` ¦ | 남긴다 | §1의 2 — 사용자 말을 파일에 남기는 문장 |
+| `plugins/spec-distill/skills/context-build/SKILL.md:386` | …괜찮음") ¦ b, d ¦ ✅ — §3 Open Questions로도 이월 ¦ `verbatim` ¦ | 남긴다 | §1의 2 — 사용자 말을 파일에 남기는 문장 |
+| `plugins/spec-distill/skills/context-build/SKILL.md:391` | source: verbatim         # verbatim(발화 그… | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
+| `plugins/spec-distill/skills/context-build/SKILL.md:415` | …본문 `### 조사 <n> — <장치> · R<round> · 묶음 <b>` 아래 verbatim 으로 남기고(dispatch 가 실패 ·… | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
+| `plugins/spec-distill/skills/context-build/SKILL.md:497` | …1 과 문제를 서술한 발화 — S1 은 원자료가 실렸을 때만 든다. 찾지 못함 · 그대로 싣지 못함 갈래의 S1 은 모델이 줄인 글이다… | 범위 밖 | 낱말만 걸렸다 — 화면 지시가 아니다(이름 · 서술 · 다른 뜻) |
+| `plugins/spec-distill/skills/context-build/SKILL.md:590` | builder 출력은 verbatim 으로 다룬다(약화·편집 금지). 보류는 §… | 걷는다 — 문장 지우기 | B17 를 본다 |
 
 ### `plugins/spec-distill/skills/context-build/references/finishing.md`
 
@@ -292,15 +292,16 @@
 | `plugins/spec-distill/skills/context-build/references/finishing.md:125` | `#### ST<N> — <한 줄 요지>` 헤딩과 함께 verbatim으로 남기고(상태 파일 `## 반대 논거 기… | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
 | `plugins/spec-distill/skills/context-build/references/finishing.md:147` | `## 5. 프로세스 로그` 에 글자 그대로 옮겨 씁니다(`${CLAUDE_PLUGIN_R… | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
 | `plugins/spec-distill/skills/context-build/references/finishing.md:148` | …C<n> — …` 줄을 라운드 순서대로 audit `## 5. 프로세스 로그` 에 글자 그대로 옮겨 씁니다. 없으면 쓰지 않습니다. | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
-| `plugins/spec-distill/skills/context-build/references/finishing.md:209` | …IL 못 읽었다: …` 면 결과물이나 audit 을 읽지 못한 것이다 — 그 줄을 그대로 보이고 멈춘다(§5 를 고치지 않는다). 그 밖… / …다 — 다음 단계는 결과물을 고칠 수 없다. rc 2 는 사용법 오류다 — 출력을 그대로 보이고 멈춘다. B-3 에서 커밋하기 전에 한… | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
-| `plugins/spec-distill/skills/context-build/references/finishing.md:280` | …* — B-A 가 끝난 뒤, 확정 후보와 같은 프로즈 출력에 이 순서로 보입니다. 접지 않습니다: | 걷는다 — 문장 지우기 | B18 를 본다 |
-| `plugins/spec-distill/skills/context-build/references/finishing.md:294` | 표시해 확정 후보에 더합니다(`source: verbatim` · `evidence: S1`). 고친… | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
-| `plugins/spec-distill/skills/context-build/references/finishing.md:436` | 돌아간다 — 건너뛴 것이 그대로 보인다. 나눈 일이면 끝 질문으로 가지 못한다… | 범위 밖 | 낱말만 걸렸다 — 화면 지시가 아니다(이름 · 서술 · 다른 뜻) |
-| `plugins/spec-distill/skills/context-build/references/finishing.md:483` | …l` · `round_reviewed` · `unreviewed_reason` 을 그대로 싣고, critic 사망 횟수나 `finali… | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
-| `plugins/spec-distill/skills/context-build/references/finishing.md:563` | 그 아래에 다음 단계 줄에서 `@` 토큰을 뗀 나머지 문장을 그대로 보인 뒤 멈춘다(정본 `## 다음 단계 명령`… | 남긴다 | §1의 1 — 사용자가 그대로 칠 명령 줄 |
-| `plugins/spec-distill/skills/context-build/references/finishing.md:577` | …nstorming」 과 같은 절차로 확정 반영 · 커밋 펜스까지 돈 뒤 두 줄을 *그대로 보이게* 노출한다. | 남긴다 | §1의 1 — 사용자가 그대로 칠 명령 줄 |
-| `plugins/spec-distill/skills/context-build/references/finishing.md:600` | 나온 `[spec-distill]` 줄을 그대로 보인다. 펜스는 brief 가 사는 레포(`to… | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
-| `plugins/spec-distill/skills/context-build/references/finishing.md:664` | …`/spec-distill:roadmap-draft @<결과물 절대경로>` 를 *그대로 보이게* 노출하고 git 작업 트리 루트의 절대… | 남긴다 | §1의 1 — 사용자가 그대로 칠 명령 줄 |
+| `plugins/spec-distill/skills/context-build/references/finishing.md:149` | 같은 걸음에 state 본문 `## 워크트리 대기 줄` 의 줄을 audit `## 5. 프로세스 로그` 에 글자 그대로 옮겨 씁니다. 없으면 쓰지 않습니다. | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
+| `plugins/spec-distill/skills/context-build/references/finishing.md:210` | …IL 못 읽었다: …` 면 결과물이나 audit 을 읽지 못한 것이다 — 그 줄을 그대로 보이고 멈춘다(§5 를 고치지 않는다). 그 밖… / …다 — 다음 단계는 결과물을 고칠 수 없다. rc 2 는 사용법 오류다 — 출력을 그대로 보이고 멈춘다. B-3 에서 커밋하기 전에 한… | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
+| `plugins/spec-distill/skills/context-build/references/finishing.md:281` | …* — B-A 가 끝난 뒤, 확정 후보와 같은 프로즈 출력에 이 순서로 보입니다. 접지 않습니다: | 걷는다 — 문장 지우기 | B18 를 본다 |
+| `plugins/spec-distill/skills/context-build/references/finishing.md:295` | 표시해 확정 후보에 더합니다(`source: verbatim` · `evidence: S1`). 고친… | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
+| `plugins/spec-distill/skills/context-build/references/finishing.md:437` | 돌아간다 — 건너뛴 것이 그대로 보인다. 나눈 일이면 끝 질문으로 가지 못한다… | 범위 밖 | 낱말만 걸렸다 — 화면 지시가 아니다(이름 · 서술 · 다른 뜻) |
+| `plugins/spec-distill/skills/context-build/references/finishing.md:484` | …l` · `round_reviewed` · `unreviewed_reason` 을 그대로 싣고, critic 사망 횟수나 `finali… | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
+| `plugins/spec-distill/skills/context-build/references/finishing.md:564` | 그 아래에 다음 단계 줄에서 `@` 토큰을 뗀 나머지 문장을 그대로 보인 뒤 멈춘다(정본 `## 다음 단계 명령`… | 남긴다 | §1의 1 — 사용자가 그대로 칠 명령 줄 |
+| `plugins/spec-distill/skills/context-build/references/finishing.md:578` | …nstorming」 과 같은 절차로 확정 반영 · 커밋 펜스까지 돈 뒤 두 줄을 *그대로 보이게* 노출한다. | 남긴다 | §1의 1 — 사용자가 그대로 칠 명령 줄 |
+| `plugins/spec-distill/skills/context-build/references/finishing.md:602` | 나온 `[spec-distill]` 줄을 그대로 보인다. 펜스는 brief 가 사는 레포(`to… | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
+| `plugins/spec-distill/skills/context-build/references/finishing.md:672` | …`/spec-distill:roadmap-draft @<결과물 절대경로>` 를 *그대로 보이게* 노출하고 git 작업 트리 루트의 절대… | 남긴다 | §1의 1 — 사용자가 그대로 칠 명령 줄 |
 
 ### `plugins/spec-distill/skills/context-build/references/saturation.md`
 
@@ -318,10 +319,10 @@
 
 | 자리 | 발췌 | 판정 | 읽는 쪽 · 근거 |
 |---|---|---|---|
-| `plugins/spec-distill/skills/context-build/references/state-file.md:31` | …)으로 바꾼다. framing 없이 시작한 컨텍스트 쌓기와 원자료를 찾지 못했거나 그대로 싣지 못한 컨텍스트 쌓기에서는 brief §6… | 범위 밖 | 낱말만 걸렸다 — 화면 지시가 아니다(이름 · 서술 · 다른 뜻) |
-| `plugins/spec-distill/skills/context-build/references/state-file.md:39` | …다). rc 0 이어도 stderr 에 `[spec-distill]` 줄이 있으면 그대로 보인다: | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
-| `plugins/spec-distill/skills/context-build/references/state-file.md:99` | - 판결 줄이 없다 — 펜스 출력을 그대로 보이고 `[spec-distill] 원자료: 찾… | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
-| `plugins/spec-distill/skills/context-build/references/state-file.md:105` | …제를 정하고(기록에서 정하지 못하면 사용자에게 한 번 묻는다) 옮긴다. 출력 줄을 그대로 보인다: | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
+| `plugins/spec-distill/skills/context-build/references/state-file.md:33` | …)으로 바꾼다. framing 없이 시작한 컨텍스트 쌓기와 원자료를 찾지 못했거나 그대로 싣지 못한 컨텍스트 쌓기에서는 brief §6… | 범위 밖 | 낱말만 걸렸다 — 화면 지시가 아니다(이름 · 서술 · 다른 뜻) |
+| `plugins/spec-distill/skills/context-build/references/state-file.md:41` | …다). rc 0 이어도 stderr 에 `[spec-distill]` 줄이 있으면 그대로 보인다: | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
+| `plugins/spec-distill/skills/context-build/references/state-file.md:101` | - 판결 줄이 없다 — 펜스 출력을 그대로 보이고 `[spec-distill] 원자료: 찾… | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
+| `plugins/spec-distill/skills/context-build/references/state-file.md:107` | …제를 정하고(기록에서 정하지 못하면 사용자에게 한 번 묻는다) 옮긴다. 출력 줄을 그대로 보인다: | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
 
 ### `plugins/spec-distill/skills/context-build/references/steelman.md`
 
@@ -381,16 +382,16 @@
 | `plugins/spec-distill/skills/intent-sync/SKILL.md:47` | ¦ rc 3 (`[devbrew-deps] 멈춤 …`) ¦ 펜스 출력을 그대로 보이고 멈춘다. 회의를 시작하지 않는다 ¦ | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
 | `plugins/spec-distill/skills/intent-sync/SKILL.md:83` | 제외합니다. brief §2 로 옮겨질 때 `source: verbatim`, ✎ 에 «Phase 0 확인». | 범위 밖 | §1의 3 — 상태 · audit · 결과 파일에 쓰는 글 |
 | `plugins/spec-distill/skills/intent-sync/SKILL.md:108` | 원문이므로 `## 확산` 1번에서 `## 1. 원문` 의 **첫 항목**부터 요약 없이 옮긴다. | 남긴다 | §1의 2 — 사용자 말을 파일에 남기는 문장 |
-| `plugins/spec-distill/skills/intent-sync/SKILL.md:200` | 줄 나눔을 접지 않은 글자 그대로 `## 1` 끝(`## 2.… | 남긴다 | §1의 2 — 사용자 말을 파일에 남기는 문장 |
-| `plugins/spec-distill/skills/intent-sync/SKILL.md:597` | …stderr 로 낸 `[spec-distill]` 줄은 그 라운드 게이트 앞 글에 글자 그대로 싣고, 질문에는 `## degrade 채널`… | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
-| `plugins/spec-distill/skills/intent-sync/SKILL.md:765` | …thon3 "$SD/scripts/seed_review_log.py" append-verbatim "$AUDIT_ABS" --section… | 범위 밖 | 낱말만 걸렸다 — 화면 지시가 아니다(이름 · 서술 · 다른 뜻) |
-| `plugins/spec-distill/skills/intent-sync/SKILL.md:796` | …본문은 엔진의 질문 재료가 낸 「본문」 · 「상태」 · 「덧줄」 · 「전문」 줄을 그대로 싣고, 선택지 설명 · 줄일 때의 규칙 넷 ·… | 걷는다 — 좁힘 | B24 를 본다 |
-| `plugins/spec-distill/skills/intent-sync/SKILL.md:995` | …EED_BASE:-}) — 저자가 seed 를 고쳤는지 대조할 수 없다. seed 전문을 보이고 「이대로 둔다 / 멈춘다」를 물어라… | 남긴다 | §2 — 보이는 것이 그 게이트의 대상이고 뗄 꾸밈말이 없다 |
-| `plugins/spec-distill/skills/intent-sync/SKILL.md:1001` | - 공시 펜스가 낸 화면 글은 게이트 앞 글에 그대로 한 번 싣는다. 바뀐 문장은 하나도 빼지 않는다 — 화면 글을 줄이거나 고쳐 쓰지 않는… | 걷는다 — 꾸밈말 떼기 + 문장 지우기 | B27 를 본다 |
-| `plugins/spec-distill/skills/intent-sync/SKILL.md:1005` | …에 자기 평가를 더하지 않는다 — 근거는 이유 줄이다 — 화면 조립이 화면 글에는 전문을, 「그대로 둔다」 설명에는 질문 기준 길이… | 범위 밖 | 낱말만 걸렸다 — 화면 지시가 아니다(이름 · 서술 · 다른 뜻) |
-| `plugins/spec-distill/skills/intent-sync/SKILL.md:1006` | …「되돌린다」 로 옮긴다 — 처분 펜스의 `PAIRS` 에 그 화면의 덩어리 번호를 하나도 빼지 않고 적는다. | 남긴다 | §1의 1 — 스크립트 · 펜스가 되읽는 글자 |
-| `plugins/spec-distill/skills/intent-sync/SKILL.md:1009` | …조립 실패 — 줄 전체를 보인다」 와 함께 덩어리의 줄 전체 꼴을 낸다 — 그것을 그대로 싣고, 그때 질문은 권장 없이 낸다(묶는 법과… | 걷는다 — 꾸밈말 떼기 | B28 를 본다 |
-| `plugins/spec-distill/skills/intent-sync/SKILL.md:1011` | …이 없으면(rc 3 — 원장이 정리됐다) 그 사실을 게이트 앞 글에 쓰고 seed 전문을 한 질문으로 | 남긴다 | §2 — 보이는 것이 그 게이트의 대상이고 뗄 꾸밈말이 없다 |
+| `plugins/spec-distill/skills/intent-sync/SKILL.md:206` | 줄 나눔을 접지 않은 글자 그대로 `## 1` 끝(`## 2.… | 남긴다 | §1의 2 — 사용자 말을 파일에 남기는 문장 |
+| `plugins/spec-distill/skills/intent-sync/SKILL.md:603` | …stderr 로 낸 `[spec-distill]` 줄은 그 라운드 게이트 앞 글에 글자 그대로 싣고, 질문에는 `## degrade 채널`… | 남긴다 | §1의 4 — 사용자가 읽는 줄 단위 알림(스크립트가 낸 판정 · 경고 · 멈춤 사유) |
+| `plugins/spec-distill/skills/intent-sync/SKILL.md:771` | …thon3 "$SD/scripts/seed_review_log.py" append-verbatim "$AUDIT_ABS" --section… | 범위 밖 | 낱말만 걸렸다 — 화면 지시가 아니다(이름 · 서술 · 다른 뜻) |
+| `plugins/spec-distill/skills/intent-sync/SKILL.md:802` | …본문은 엔진의 질문 재료가 낸 「본문」 · 「상태」 · 「덧줄」 · 「전문」 줄을 그대로 싣고, 선택지 설명 · 줄일 때의 규칙 넷 ·… | 걷는다 — 좁힘 | B24 를 본다 |
+| `plugins/spec-distill/skills/intent-sync/SKILL.md:1001` | …EED_BASE:-}) — 저자가 seed 를 고쳤는지 대조할 수 없다. seed 전문을 보이고 「이대로 둔다 / 멈춘다」를 물어라… | 남긴다 | §2 — 보이는 것이 그 게이트의 대상이고 뗄 꾸밈말이 없다 |
+| `plugins/spec-distill/skills/intent-sync/SKILL.md:1007` | - 공시 펜스가 낸 화면 글은 게이트 앞 글에 그대로 한 번 싣는다. 바뀐 문장은 하나도 빼지 않는다 — 화면 글을 줄이거나 고쳐 쓰지 않는… | 걷는다 — 꾸밈말 떼기 + 문장 지우기 | B27 를 본다 |
+| `plugins/spec-distill/skills/intent-sync/SKILL.md:1011` | …에 자기 평가를 더하지 않는다 — 근거는 이유 줄이다 — 화면 조립이 화면 글에는 전문을, 「그대로 둔다」 설명에는 질문 기준 길이… | 범위 밖 | 낱말만 걸렸다 — 화면 지시가 아니다(이름 · 서술 · 다른 뜻) |
+| `plugins/spec-distill/skills/intent-sync/SKILL.md:1012` | …「되돌린다」 로 옮긴다 — 처분 펜스의 `PAIRS` 에 그 화면의 덩어리 번호를 하나도 빼지 않고 적는다. | 남긴다 | §1의 1 — 스크립트 · 펜스가 되읽는 글자 |
+| `plugins/spec-distill/skills/intent-sync/SKILL.md:1015` | …조립 실패 — 줄 전체를 보인다」 와 함께 덩어리의 줄 전체 꼴을 낸다 — 그것을 그대로 싣고, 그때 질문은 권장 없이 낸다(묶는 법과… | 걷는다 — 꾸밈말 떼기 | B28 를 본다 |
+| `plugins/spec-distill/skills/intent-sync/SKILL.md:1017` | …이 없으면(rc 3 — 원장이 정리됐다) 그 사실을 게이트 앞 글에 쓰고 seed 전문을 한 질문으로 | 남긴다 | §2 — 보이는 것이 그 게이트의 대상이고 뗄 꾸밈말이 없다 |
 
 ### `plugins/spec-distill/skills/reviewing-brief/SKILL.md`
 
@@ -656,7 +657,7 @@
   - 전: ⟦표시와 승인 기록 다시 보이기에 「qg 리뷰 없이 감⟧
   - 후: ⟦표시에 「qg 리뷰 없이 감⟧
 
-### B16 · `plugins/spec-distill/skills/context-build/SKILL.md:162` — 걷는다 — 문장 지우기 + 꾸밈말 떼기
+### B16 · `plugins/spec-distill/skills/context-build/SKILL.md:168` — 걷는다 — 문장 지우기 + 꾸밈말 떼기
 
 - 근거: 설계 §8(화면과 상태 파일이 같은 꼴) · §2
 - 읽는 쪽: 사용자(화면)
@@ -669,7 +670,7 @@
   - 전: ⟦그 원문을 그대로 보인다⟧
   - 후: ⟦그 원문을 보인다⟧
 
-### B17 · `plugins/spec-distill/skills/context-build/SKILL.md:584` — 걷는다 — 문장 지우기
+### B17 · `plugins/spec-distill/skills/context-build/SKILL.md:590` — 걷는다 — 문장 지우기
 
 - 근거: 설계 §5
 - 읽는 쪽: 사용자(화면)
@@ -679,7 +680,7 @@
   - 전: ⟦builder 출력은 verbatim 으로 다룬다(약화·편집 금지). ⟧
   - 후: ⟦⟧
 
-### B18 · `plugins/spec-distill/skills/context-build/references/finishing.md:280` — 걷는다 — 문장 지우기
+### B18 · `plugins/spec-distill/skills/context-build/references/finishing.md:281` — 걷는다 — 문장 지우기
 
 - 근거: 설계 §8
 - 읽는 쪽: 사용자(화면)
@@ -729,7 +730,7 @@
   - 전: ⟦의례다(verbatim pass-through 로 무력화 방지).⟧
   - 후: ⟦의례다.⟧
 
-### B23 · `plugins/spec-distill/skills/intent-sync/SKILL.md:219` — 걷는다 — 꾸밈말 떼기
+### B23 · `plugins/spec-distill/skills/intent-sync/SKILL.md:225` — 걷는다 — 꾸밈말 떼기
 
 - 근거: 설계 §8(분량에 상한이 없다는 문장)
 - 읽는 쪽: 사용자(화면) — 식에는 걸리지 않는다(C)
@@ -738,7 +739,7 @@
   - 전: ⟦질문에도 라운드에도 분량에도 상한이⟧
   - 후: ⟦질문에도 라운드에도 상한이⟧
 
-### B24 · `plugins/spec-distill/skills/intent-sync/SKILL.md:796` — 걷는다 — 좁힘
+### B24 · `plugins/spec-distill/skills/intent-sync/SKILL.md:802` — 걷는다 — 좁힘
 
 - 근거: 설계 §8(질문 재료) · §1 셋째 불릿 — 좁힌 글자는 계획이 정했다
 - 읽는 쪽: 사용자(화면)
@@ -768,7 +769,7 @@
   - 전: ⟦줄을 그대로 싣고, 선택지 설명⟧
   - 후: ⟦줄을 싣고(「상태」 · 「덧줄」 · 「전문」 줄은 글자 그대로), 선택지 설명⟧
 
-### B27 · `plugins/spec-distill/skills/intent-sync/SKILL.md:1001` — 걷는다 — 꾸밈말 떼기 + 문장 지우기
+### B27 · `plugins/spec-distill/skills/intent-sync/SKILL.md:1007` — 걷는다 — 꾸밈말 떼기 + 문장 지우기
 
 - 근거: 설계 §2 · §8
 - 읽는 쪽: 사용자(화면)
@@ -778,7 +779,7 @@
   - 전: ⟦게이트 앞 글에 그대로 한 번 싣는다. 바뀐 문장은 하나도 빼지 않는다 — 화면 글을 줄이거나 고쳐 쓰지 않는다.⟧
   - 후: ⟦게이트 앞 글에 한 번 싣는다.⟧
 
-### B28 · `plugins/spec-distill/skills/intent-sync/SKILL.md:1009` — 걷는다 — 꾸밈말 떼기
+### B28 · `plugins/spec-distill/skills/intent-sync/SKILL.md:1015` — 걷는다 — 꾸밈말 떼기
 
 - 근거: 설계 §2
 - 읽는 쪽: 사용자(화면)
@@ -788,7 +789,7 @@
   - 전: ⟦그것을 그대로 싣고⟧
   - 후: ⟦그것을 싣고⟧
 
-### B29 · `plugins/spec-distill/skills/intent-sync/SKILL.md:1184` — 걷는다 — 걸음 지우기(둘째 자리)
+### B29 · `plugins/spec-distill/skills/intent-sync/SKILL.md:1198` — 걷는다 — 걸음 지우기(둘째 자리)
 
 - 근거: 설계 §8(같은 글 두 번 내기)
 - 읽는 쪽: 사용자(화면) — 식에는 걸리지 않는다(C)
@@ -1009,7 +1010,7 @@
 | `plugins/spec-distill/skills/epic-conductor/references/qg-review.md:266` | 쉬운 한 문장은 qg 지적의 `plain` 칸이고 … 지휘자가 다시 쓰지 않는다 | 남긴다 | §1의 4 경계 — 한 줄짜리 칸의 출처를 정한다 |
 | `plugins/spec-distill/skills/epic-conductor/SKILL.md:151` | 선택지를 원문 그대로(라벨에 표시를 더하지 않는다) 묻는다 | 남긴다 | §1의 1 — 옮김 대조가 라벨을 글자로 대조한다 |
 | `plugins/spec-distill/skills/spec-review/SKILL.md:681` | 번호 대조 줄은 게이트 앞 글에 … 그대로 다시 싣고 | 남긴다 | 설계 §8 — 다른 턴의 다른 게이트(두 번 내기가 아니다) · `channel_lines` 가 받는다 |
-| `plugins/spec-distill/skills/intent-sync/SKILL.md:1002` | 펜스가 낸 「질문 묶음」 의 질문 · 선택지 라벨 · 설명 · 순서를 그대로 쓴다 | 남긴다 | §1의 1 — 처분 펜스가 고른 라벨을 받는다 |
+| `plugins/spec-distill/skills/intent-sync/SKILL.md:1008` | 펜스가 낸 「질문 묶음」 의 질문 · 선택지 라벨 · 설명 · 순서를 그대로 쓴다 | 남긴다 | §1의 1 — 처분 펜스가 고른 라벨을 받는다 |
 | `plugins/quality-gates/skills/quality-pipeline/SKILL.md:897` | 받은 글과 표의 번호를 보이고 한 번만 다시 묻는다 | 남긴다 | 설계 §8 의 통로 여섯 — `lowered-pick` 펜스 |
 
 글자가 바뀌는 식 밖 자리: B7 · B10 · B11 · B14 · B15 · B23 · B29 · B33 · B41 · B43 · B44 · B46 · B47 · B48 · B49.
