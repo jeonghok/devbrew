@@ -3,10 +3,13 @@
 
 CLI
 record_source.py place --interview <brief | 상태 파일>
-    상태 파일 머리의 `intent_record:`(작업 트리 루트 기준 상대 경로)가 가리키는 기록을 읽어 S1 항목을
-    `first_cell_item` 으로 바꾸고, S1 앵커 줄 바로 위에 `READ_NOTE` 한 줄을 둔다. 글이 달라졌을 때만 쓴다.
-record_source.py check --record <기록 경로 — 작업 트리 루트 기준 상대 경로이거나 절대 경로>
+    상태 파일 머리의 `intent_record:`(git 이면 작업 트리 루트 기준, git 이 아니면 상태 파일 폴더 — 의도 폴더 —
+    기준 상대 경로)가 가리키는 기록을 읽어 S1 항목을 `first_cell_item` 으로 바꾸고, S1 앵커 줄 바로 위에
+    `READ_NOTE` 한 줄을 둔다. 글이 달라졌을 때만 쓴다.
+record_source.py check --record <기록 경로 — 상대 경로이거나 절대 경로>
     기록 하나를 `place` 와 같은 `problems` 로 검사만 한다. 아무것도 쓰지 않는다. 경로 안전 · 읽기 · type 확인도 같다.
+    상대 경로의 기준은 git 이면 cwd 의 작업 트리 루트다. git 이 아니면 의도 폴더 기준으로 먼저 찾고(진입의 `record=` ·
+    `intent_record:` 값은 그 폴더 기준 파일 이름이다), 거기에 없으면 작업 폴더(cwd) 기준으로 찾는다.
 
 마지막 줄과 종료 코드(판결 줄은 stdout):
     record-source: PLACED <brief 경로 — 받은 글자에서 도출한 것>      0   (place)
@@ -25,8 +28,10 @@ UNLOADABLE 앞의 걸린 줄 한 줄 꼴: `기록 <k>째 줄 — <풀이>(<사�
 (앵커처럼 읽히는 줄)은 `problems` 가 기존 문법(`section6` · `brief_body.anchor_lines`)에 물어 기록의 줄 번호로 알린다 —
 고쳐 쓰지 않는다.
 
-경로 안전은 `interview_state.seed_value` 가 seed 에 쓰는 기준(`state_path.inside_root`)과 같다 — 링크인 기록 · 링크를
-거치는 기록 · 작업 트리 밖 기록은 따라가지 않고 거절한다. `place` 는 `raw_source.locate` 를 부르지 않는다.
+경로 안전 검사는 `state_path.inside_root` 하나를 진입(`interview_state.tree_rel`)과 함께 쓴다 — 링크인 기록 · 링크를
+거치는 기록 · 잰 루트 밖 기록은 따라가지 않고 거절한다. 재는 루트는 서로 다르다: 진입의 `tree_rel` 은 기록 자기 폴더가
+속한 트리(git 이 아니면 기록 자기 폴더), `place` 는 상태 파일 폴더가 속한 트리(git 이 아니면 상태 파일 폴더), `check` 는
+cwd 의 작업 트리(git 이 아니면 의도 폴더 다음 cwd)다. `place` 는 `raw_source.locate` 를 부르지 않는다.
 """
 from __future__ import annotations
 
@@ -36,7 +41,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from state_path import frontmatter_scalars, inside_root, worktree_root  # noqa: E402
+from state_path import frontmatter_scalars, inside_root, intent_dirs, worktree_root  # noqa: E402
 import brief_body  # noqa: E402
 import raw_source as rs  # noqa: E402
 import section6  # noqa: E402
@@ -55,6 +60,7 @@ R_STATE_UNREADABLE = "상태 파일을 읽지 못했다 — %s"
 R_UNSAFE = "상태 파일의 기록 경로가 작업 트리 밖이거나 링크를 거친다 — %s: %s"
 R_UNSAFE_ARG = "기록 경로가 작업 트리 밖이거나 링크를 거친다 — %s: %s"
 R_MISSING_ARG = "기록 파일이 없다 — %s"
+R_MISSING_NONGIT = "기록 파일이 없다 — %s (git 이 아닌 폴더라 의도 폴더 %s 와 작업 폴더 기준으로 찾았다)"
 R_MISSING = "상태 파일이 가리키는 기록 파일이 없다 — %s"
 R_NOT_RECORD = "기록 파일 머리의 type 이 intent-record 가 아니다 — %s"
 R_NOT_FILE = "기록 경로가 일반 파일이 아니다(폴더 등) — %s"
@@ -257,9 +263,37 @@ def _unloadable(text: str, found: "list[tuple[int, str]]") -> int:
     return 4
 
 
+def _lands_in(base: Path, value: str) -> bool:
+    """`base` 기준으로 푼 `value` 가 글자로 `base` 아래를 가리키는가(링크는 보지 않는다 — `record_at` 이 본다)."""
+    rel = os.path.relpath(os.path.abspath(str(Path(base) / value)), os.path.abspath(str(base)))
+    return not (rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel))
+
+
+def _check_target(record_arg: str) -> Path:
+    """check 가 검사할 기록 파일. git 이면 작업 트리 루트 기준이다. git 이 아니면 끝맺음(`recorded`)이 상태 파일 폴더
+    기준으로 푸는 것과 같은 파일을 가리키도록 의도 폴더 기준으로 먼저 풀고, 거기에 없을 때만(또는 값이 의도 폴더 밖을
+    가리키면) 작업 폴더(cwd) 기준으로 푼다. 링크 · 밖 · type 거절은 어느 기준에서 나든 그대로 거절이다."""
+    root, is_git = worktree_root(os.getcwd())
+    if is_git:
+        return record_at(root, record_arg)
+    intent = intent_dirs(root, False)[0]
+    tried_intent = intent is not None and _lands_in(intent, record_arg)
+    if tried_intent:
+        try:
+            return record_at(intent, record_arg)
+        except RecordRefused as exc:
+            if str(exc) != R_MISSING_ARG % record_arg:
+                raise
+    try:
+        return record_at(root, record_arg)
+    except RecordRefused as exc:
+        if not tried_intent or str(exc) != R_MISSING_ARG % record_arg:
+            raise
+        raise RecordRefused(R_MISSING_NONGIT % (record_arg, intent)) from None
+
+
 def _cmd_check(record_arg: str) -> int:
-    root = worktree_root(os.getcwd())[0]
-    record = record_at(root, record_arg)
+    record = _check_target(record_arg)
     try:
         text = record_text(record)
     except (OSError, UnicodeDecodeError):

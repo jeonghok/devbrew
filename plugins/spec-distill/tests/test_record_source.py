@@ -450,5 +450,50 @@ class CheckCli(RepoCase):
         self.assertEqual((cp.returncode, cp.stdout), (2, ""))
 
 
+INTERVIEW_STATE = str(_SCRIPTS / "interview_state.py")
+NG_REC = "docs/superpowers/intent/2026-12-19-ng-intent.md"
+
+
+class NonGitCheckCli(unittest.TestCase):
+    """git 이 아닌 폴더 — 진입이 낸 `record=` 값(의도 폴더 기준 파일 이름)으로 check 가 같은 기록을 찾는다(결정 기록 B13)."""
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()        # 시스템 임시 자리 — 레포 안이면 git 폴더가 된다
+        self.addCleanup(td.cleanup)
+        self.top = os.path.realpath(td.name)
+        probe = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=self.top,
+                               capture_output=True, text=True)
+        self.assertNotEqual(probe.returncode, 0, "전제: 임시 폴더가 git 이 아니어야 한다 — %s" % probe.stdout)
+
+    def entry_value(self):
+        cp = subprocess.run([sys.executable, INTERVIEW_STATE, "entry", "--arg", NG_REC, "--cwd", self.top],
+                            cwd=self.top, capture_output=True, text=True, encoding="utf-8",
+                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
+        verdict = last(cp)
+        self.assertTrue(verdict.startswith("context-state: NEW-RECORD ng-brief record="), verdict)
+        return verdict.split("record=", 1)[1]
+
+    def test_entry_record_value_is_loadable(self):
+        put(self.top, NG_REC, REC)
+        value = self.entry_value()
+        self.assertEqual(value, "2026-12-19-ng-intent.md")      # 진입은 의도 폴더 기준 값(파일 이름)을 낸다
+        cp = run_check(self.top, "--record", value)
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)
+
+    def test_cwd_relative_path_stays_loadable(self):
+        put(self.top, NG_REC, REC)
+        cp = run_check(self.top, "--record", NG_REC)
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)
+
+    def test_missing_everywhere_is_rc2_with_value(self):
+        put(self.top, NG_REC, REC)
+        cp = run_check(self.top, "--record", "2026-12-19-none-intent.md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+        self.assertIn("[record_source] 기록 파일이 없다", cp.stderr)
+        self.assertIn("2026-12-19-none-intent.md", cp.stderr)
+        self.assertIn("의도 폴더", cp.stderr)          # 어디서 찾았는지를 싣는다
+
+
 if __name__ == "__main__":
     unittest.main()
