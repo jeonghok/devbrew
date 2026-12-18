@@ -96,7 +96,6 @@ next_phase: superpowers:writing-plans
 - 리뷰어 역할 파일(agent 정의)의 문장은 자리별 표에서 따로 갈라 사용자 승인을 받고, 지우는 변경은 보안 리뷰를 거친다(묶음 D22).
 - 테스트를 지우기 전에 `docs/testing.md` 「지우기 · 합치기 · 줄이기의 승인과 기록」 의 표를 승인받는다.
 - 모든 dispatch 자리의 처분 줄은 `disclosure=` 글자를 가져야 한다(`docs/plugin-authoring.md` · `shared/tests/test_dispatch_disposition.sh`).
-- 공통 지침(`shared/style/plain-language.md`)은 플러그인 넷이 링크로 싣는다 — 고치면 넷의 판이 오른다.
 - E2(선택지 설명과 추천 표시)가 같은 파일을 여럿 고친다. 계획은 E2 가 머지된 트리 위에서 쓴다.
 - 로드맵의 E4 경로 예약에 `plugins/spec-distill/README.md` · `docs/removed-tests.md` · `plugins/spec-distill/scripts/` 가 없다 — 계획 앞에 로드맵 수정이 필요하다(§10).
 
@@ -149,13 +148,17 @@ next_phase: superpowers:writing-plans
 |---|---|---|
 | 승인 · 사용자 말 · qg 답을 모아 다시 보이기(10행 전체) | 걷는다 | 불릿을 지운다. 원문은 그대로 파일에 있다 — 설계문서 `## 지휘 기록` · 옮김 기록 파일 · PR 본문 `## qg 리뷰` 절 · team 형식의 INTENT.md 결정 기록 |
 | team 형식의 「이 기계가 쓴 것으로 적힌 고침」 목록과 `confirm --confirmed <확인할 끝>`(11행) | 남긴다 | 승인 기록이 아니라 상태 브랜치의 남의 고침 확인이다(관문 — 사용자가 받아들인 끝만 접는다). 「남의 고침 확인」 이라는 제 불릿으로 세운다. 문장은 「목록도 함께 싣는다」 를 「목록을 보인다」 로만 고친다 |
-| `conducting-team.md` 「PR 전 확인」 의 `qg_review_state.py gate` · `ledger human-check` | 남긴다 | `gate` 는 종료 코드로 막는 관문이고, `human-check` 의 출력은 사람 줄마다 `<판정> — <줄>` 과 사유가 붙는 짧은 알림이다(§1 의 4 — 줄 전부가 알림인 묶음). 같은 불릿의 「… 의 출력을 고치지 않고 그대로 보인다」 는 둘로 가른다: `human-check` 의 출력에는 「고치지 않고 그대로 보인다」 를 남기고, 나머지(구현 중 내려진 판정 · 설계 대조 · 스위트 대조 결과 · 승인 뒤 달라진 미룬 항목)는 「보인다」 로 꾸밈말만 뗀다. 그 출력을 고치지 말라는 다른 문장은 지우는 걸음 5 불릿 안에 있어, 이 불릿의 것이 남는 하나다. 「머지 앞 qg 의 사용자 답은 걸음 5 「승인 기록 다시 보이기」 의 … 함께 보인다」 문장은 지운다 |
+| `conducting-team.md` 「PR 전 확인」 의 `qg_review_state.py gate` · `ledger human-check` | 남긴다 | `gate` 는 종료 코드로 막는 관문이고, `human-check` 의 출력은 사람 줄마다 `<판정> — <줄>` 과 사유가 붙는 짧은 알림이다(§1 의 4 — 줄 전부가 알림인 묶음). 같은 불릿의 「… 의 출력을 고치지 않고 그대로 보인다」 는 둘로 가른다: `human-check` 의 출력에는 「고치지 않고 그대로 보인다」 를 남기고, 나머지(구현 중 내려진 판정 · 설계 대조 · 스위트 대조 결과 · 승인 뒤 달라진 미룬 항목)는 「보인다」 로 꾸밈말만 뗀다. 그 출력을 고치지 말라는 다른 문장은 지우는 걸음 5 불릿 안에 있어, 이 불릿의 것이 남는 하나다. 「머지 앞 qg 의 사용자 답은 걸음 5 「승인 기록 다시 보이기」 의 … 함께 보인다」 문장은 지운다. 그 앞에 붙은 「— 걸음 5 「승인 기록 다시 보이기」 의 `pr_confirm.py` … 출력이 그것을 싣고, 리더는 그 출력을 그대로 보인다」 구절도 지운다(승인 뒤 고침 2026-12-19) |
 | `conducting-team.md` 「승인 기록 다시 보이기」 불릿 | 고친다 | 이름을 「남의 고침 확인」 으로 바꾸고 `conducting-step-5.md` 의 새 불릿을 가리킨다 |
 | `conductor-dispatch.md` 「머지 전에 다시 보이기 앞에」 | 고친다 | 「머지 명령 줄을 내기 전에」 — 사용자 말 파일을 읽어 결정 줄로 옮기는 일은 남는다(파일 기록) |
 | `qg-review.md` 의 「승인 기록 다시 보이기의 qg 몫은 `render --kind approval` 이 상태 파일에서 짓는다」 · 「「qg 없음」 이고 상태 파일이 없으면 `approval` 만 짓는다」 · 「… 표시와 승인 기록 다시 보이기에 … 실린다」 | 고친다 | 앞 둘은 지우고, 셋째는 「표시에 … 실린다」 로 |
 | `qg_review_state.py` 의 `render --kind approval` 갈래와 그 테스트 | 지운다(사용자 확인 2026-12-05) | 부르는 글이 없어진다. 남기면 쓰이지 않는 갈래가 흔적으로 남는다 |
 | `qg_review_file.py` 의 주석 「… 승인 기록 다시 보이기가 싣는다」 | 고친다 | 걸음 이름을 든 주석이다 — 동작은 바뀌지 않는다 |
 | spec-distill README 의 「한계 — 리뷰 상태 파일을 같은 사용자 권한의 담당자가 고치는 것」 | 고친다(사용자 확인 2026-12-05) | 「마지막 확인은 머지 직전의 승인 기록 다시 보이기다 …」 를 사실대로 바꾼다: 꾸민 답 · 남김 · 지워진 지적을 머지 앞 화면에서 드러내는 확인은 없고, 사용자 답과 남긴 지적은 PR 본문 `## qg 리뷰` 절에 실린다 |
+| `pr_confirm.py` 와 그 테스트(`test_pr_confirm.py`) | 지운다(사용자 확인 2026-12-19) | 이 설계가 승인된 뒤 다른 로드맵의 PR #396 이 이 걸음의 화면을 짓는 스크립트로 들였다. 걸음이 없어지면 부르는 글이 없다 — 남기면 쓰이지 않는 스크립트가 흔적으로 남는다(approval 갈래와 같은 이유) |
+| `conducting-step-5.md` 「기본값」 문장의 차례 「… → 결과 대조 → 승인 기록 다시 보이기 → 머지 큐 · 보호 규칙 → …」 | 고친다 | 「 → 승인 기록 다시 보이기」 를 뺀다 |
+| spec-distill README 의 스크립트 목록 줄 `scripts/pr_confirm.py …` | 지운다 | 스크립트가 사라진다 |
+| `merge_prep.py` 의 주석 「(`pr_confirm.py` 가 qg 대상으로 쓰는 이름과 같다)」 | 고친다 | 사라진 스크립트를 든 주석이다 — 동작은 바뀌지 않는다 |
 
 걸음과 함께 사라지면 안 되는 짧은 알림 둘은 다른 자리에 이미 있다 — 그래서 새로 옮겨 적지 않는다.
 
@@ -210,14 +213,7 @@ steelman 의 builder 출력을 다루는 문장은 파일 몫과 화면 몫이 �
 
 ### §7 공통 지침
 
-자리: `shared/style/plain-language.md`. E2 가 이 파일의 선택지 줄을 다시 쓴다 — 아래는 E2 가 머지된 글자에서 고친다.
-
-| 지금 | 바꿈 | 이유 |
-|---|---|---|
-| 머리 문단 「아래 절차가 출력 형식·원문 보존·분량을 따로 정한 자리에서는 그 절차를 따른다.」 | 「아래 절차가 출력 형식을 따로 정한 자리에서는 그 절차를 따른다.」 | 원문 보존 · 분량을 따로 정하는 절차가 사라진다 |
-| 「판정·개수·공시 줄은 스크립트가 낸 쉬운 첫 줄을 그대로 쓰고, 자기 말로 다시 풀거나 덧붙이지 않는다.」 | 그대로 | 짧은 알림(§1 의 4)의 공통 문장이다 |
-| 「스크립트·subagent 가 낸 원문은 고치지 않는다.」 | 지운다 | 화면에 원문을 그대로 두라는 규칙이다 |
-| 「스크립트가 풀어 두지 않은 오류에만 쉬운 설명을 앞에 붙이되 통과·실패는 말하지 않는다.」 | 그대로 | 판정을 모델이 지어내지 않게 하는 문장이다 |
+하지 않는다(승인 뒤 고침 2026-12-19). 이 절이 고치려던 `shared/style/plain-language.md` 는 E3(PR #459)이 지웠다 — 고칠 문장도 남길 문장도 없다. 짧은 알림을 빠뜨리지 않고 보이는 일은 자리마다의 문장(§1 의 4)이 맡고, 레포 규칙으로는 `CLAUDE.md` `## 글` 의 예외(스크립트가 낸 판정 · 실패 · 경고 줄)가 받친다.
 
 ### §8 그 밖의 꼴
 
@@ -264,10 +260,10 @@ steelman 의 builder 출력을 다루는 문장은 파일 몫과 화면 몫이 �
   - 경로 예약에 `plugins/spec-distill/README.md` · `docs/removed-tests.md` · `plugins/spec-distill/scripts/` 를 더한다 — `scripts/` 는 approval 갈래 삭제와 주석 한 줄(§3) 때문에 든다.
   - 의존 칸을 `E1` 에서 `E1, E2` 로 고친다 — 계획을 E2 가 머지된 트리 위에서 쓴다는 제약(Constraints)을 로드맵이 읽는 순서에도 싣는다.
   - E6 블록의 범위에 「있는 레포 규칙 가운데 네이티브 Claude Code 와 겹치는 것 찾기」 를 더한다 — 이 에픽이 넘긴 일이다(미룸).
-- CHANGELOG: 사용자가 정한 재건이라 기다리는 기간 없이 지우고 `Removed` 에 적는다(묶음 RC24) — 승인 기록 다시 보이기 걸음 · `render --kind approval` · 원문 첨부와 문장 수 규칙.
-- 판: 계획 하나 · PR 하나. 올림은 E2 가 머지된 판에서 센다.
+- CHANGELOG: 사용자가 정한 재건이라 기다리는 기간 없이 지우고 `Removed` 에 적는다(묶음 RC24) — 승인 기록 다시 보이기 걸음 · `render --kind approval` · `pr_confirm.py` · 원문 첨부와 문장 수 규칙.
+- 판: 계획 하나 · PR 하나. 올림은 PR 을 열 때의 기본 브랜치 판에서 센다.
   - spec-distill · quality-gates: minor — 화면에 보이는 동작이 달라진다.
-  - plugin-audit · project-init: patch — 링크로 싣는 공통 지침의 문장만 달라진다.
+  - project-init: 올리지 않는다 — 설치본이 바뀌지 않는다(공통 지침 파일은 E3 이 지웠다). plugin-audit 은 레포에 없다(승인 뒤 고침 2026-12-19).
 - README: spec-distill README 의 한계 문단(§3) · 지운 테스트를 가리키는 문장이 있으면 함께.
 
 ## 걷으면 달라지는 화면
@@ -396,11 +392,10 @@ agent 정의 파일 일곱에 첫 식(Metadata)의 낱말이 든 줄이 있고(p
 
 | 갈래 | 누구 | 무엇 |
 |---|---|---|
-| 받는 곳 | E1(머지됨) | 공통 지침 원본 파일 — §7 이 그 파일을 고친다 |
+| 받는 곳 | E3(머지됨 — PR #459) | 공통 지침 파일과 그것을 싣던 링크 · 사전 검사 출력이 사라진 트리 — §7 은 하지 않는다 |
 | 받는 곳 | E2(구현 중) | 같은 파일을 고친다 — 공통 지침의 선택지 줄 · `conductor-dispatch.md` 의 사람 자리 문단 · `steelman.md` · `quality-pipeline/SKILL.md` · `intent-sync` · `spec-review` · `reviewing-brief` · `qg-review.md`. 계획은 E2 가 머지된 트리에서 쓴다 |
 | 넘기는 곳 | E6 · E7 | §1 의 가르는 기준 · 네이티브 점검 결과(있는 것 검토) · 미룸 표 |
 | 넘기는 곳 | E5 | 화면과 상태 파일의 꼴을 가른 자리(§8) — 정리된 글의 지침이 그 화면에 닿는다 |
-| 넘기는 곳 | E3 | 옮긴 질문 문단(§4)에서 남긴 「고르면 무엇이 달라지나」 문장 — 고를 근거를 싣는 자리와 겹친다 |
 | 되돌아오는 길 | 사용자 · E7 | 걷은 뒤 화면에서 조건이나 선택지가 빠지는 일이 보이면 그 자리만 다시 연다 — 원문은 파일에 있어 견줄 수 있다. 재는 수단은 E7 이 정한다 |
 | 같은 상태를 읽는 표면 | qg 상태 파일 | `gate` · `next` · `render --kind pr-body` · `team-fence` · `return-list` 가 읽는다. `approval` 이 빠진다 |
 | 같은 글을 고치는 열린 PR | 다른 로드맵 | 계획이 PR 을 열 때 열린 PR 과 겹치는 파일 · 판 번호를 견준다(intent-sync 의 저자 편집 공시를 고치는 PR · 넘김 게이트를 고치는 PR 이 2026-12-05 에 열려 있다) |
@@ -411,23 +406,22 @@ agent 정의 파일 일곱에 첫 식(Metadata)의 낱말이 든 줄이 있고(p
 - **AC1** 계획의 자리 표가 후보 행 전부(글 파일의 그 낱말 줄 + §8 의 꼴)를 「걷는다 · 남긴다 · 범위 밖」 으로 가르고 「못 가름」 이 0 이다(사용자에게 물어 닫은 행 포함).
 - **AC2** 「걷는다」 행마다 「원문이 남는 곳」 칸이 채워져 있다.
 - **AC3** PR 뒤 글 파일에서 그 낱말(Metadata 의 식)이 든 줄은 모두 자리 표의 「남긴다 · 범위 밖」 행이다.
-- **AC4** 「승인 기록 다시 보이기」 와 `--kind approval` 이 `plugins/` · `shared/` 의 글 · 스크립트(주석 포함) · 테스트에 없다(CHANGELOG 제외).
+- **AC4** 「승인 기록 다시 보이기」 · `--kind approval` · `pr_confirm` 이 `plugins/` · `shared/` 의 글 · 스크립트(주석 포함) · 테스트에 없다(CHANGELOG 제외).
 - **AC5** 걸음 5 에 「남의 고침 확인」 불릿이 있고 `confirm --confirmed` 문장이 남아 있다.
 - **AC6** 「남긴다」 행의 글자가 PR 앞뒤로 같다 — 끄는 스위치 알림 문장 · 판정 줄 문장 포함. 모든 dispatch 자리에 처분 줄의 칸(`disclosure=`)이 그대로 있고, 옮긴 질문의 처분 줄은 §4 의 글자다. qg 의 `scope:` 블록 문장은 범위 상태 줄과 빠진 리뷰어 줄만, 통째 출력 문장은 여러 줄짜리 본문(지적 표 · 낮춘 지적 절 · 고칠 방법)만 모델이 정리하고 그 밖의 줄 단위 출력은 글자 그대로 보이게 고쳐져 있다(§6).
-- **AC7** 스크립트의 동작 변경은 `qg_review_state.py` 의 approval 갈래 삭제뿐이다. 걸음 이름을 든 주석(`qg_review_file.py`)은 고친다.
-- **AC8** 걷은 자리에 새 화면 틀 · 표 · 요약 규칙 · 검사가 없다 — PR diff 의 더한 줄이 꾸밈말을 뗀 문장과 이어 주는 낱말(§2) · 이 문서가 글자를 정한 문장(§3 의 새 불릿 · §4 의 처분 줄 · §6 의 고친 문장 둘 · §7 의 머리 문단) · README 한계 문장 · CHANGELOG · 기록뿐이다.
+- **AC7** 스크립트의 동작 변경은 `qg_review_state.py` 의 approval 갈래 삭제와 `pr_confirm.py` 삭제뿐이다. 걸음 이름이나 그 스크립트를 든 주석(`qg_review_file.py` · `merge_prep.py`)은 고친다.
+- **AC8** 걷은 자리에 새 화면 틀 · 표 · 요약 규칙 · 검사가 없다 — PR diff 의 더한 줄이 꾸밈말을 뗀 문장과 이어 주는 낱말(§2) · 이 문서가 글자를 정한 문장(§3 의 새 불릿 · §4 의 처분 줄 · §6 의 고친 문장 둘) · README 한계 문장 · CHANGELOG · 기록뿐이다.
 - **AC9** 한 턴에 같은 글을 두 자리에 싣게 하는 지시가 §8 의 걷는 자리와 계획의 자리 표가 더 찾은 자리에 없다.
 - **AC10** 역할 파일을 고쳤으면 그 표의 승인 · 따로 된 커밋 · 보안 리뷰가 있고, 고치지 않았으면 PR 본문에 그렇게 적혀 있다.
 - **AC11** 지운 테스트는 승인받은 표대로이고 `docs/removed-tests.md` 에 줄이 있다.
-- **AC12** 플러그인 넷의 판이 올랐고 CHANGELOG `Removed` 에 걷은 것이 적혀 있다.
-- **AC13** `claude plugin validate` 넷 · `shared/tests/test_dispatch_disposition.sh` · 이 PR 이 고친 테스트 파일이 통과한다. 전체 스위트는 머지 전 대조에서 새 실패가 없다.
+- **AC12** spec-distill · quality-gates 의 판이 올랐고 CHANGELOG `Removed` 에 걷은 것이 적혀 있다.
+- **AC13** `claude plugin validate` 셋 · `shared/tests/test_dispatch_disposition.sh` · 이 PR 이 고친 테스트 파일이 통과한다. 전체 스위트는 머지 전 대조에서 새 실패가 없다.
 - **AC14** 손 확인 셋(Verification Plan)을 걷기 전과 견줘 적었다 — 돌리지 못한 것은 이유와 함께.
 
 ## Files to Modify
 
 | 파일 | 무엇 |
 |---|---|
-| `shared/style/plain-language.md` | §7 |
 | `shared/docreview/references/reviewing-document.md` | 질문 재료의 「그대로」 꾸밈말(§8) |
 | `plugins/spec-distill/references/conducting-step-5.md` · `conducting-team.md` · `conductor-dispatch.md` · `conducting-manual.md` | §3 · §4 |
 | `plugins/spec-distill/references/conductor-state-branch.md` · `team-files.md` | 걸음을 가리키는 문장이 있으면 · 꾸밈말(§8) |
@@ -437,10 +431,12 @@ agent 정의 파일 일곱에 첫 식(Metadata)의 낱말이 든 줄이 있고(p
 | `plugins/quality-gates/skills/quality-pipeline/SKILL.md` | §6 |
 | `plugins/spec-distill/scripts/qg_review_state.py` | approval 갈래 삭제(§3 — 사용자 확인) |
 | `plugins/spec-distill/scripts/qg_review_file.py` | 걸음 이름을 든 주석 한 줄(§3) |
-| `plugins/spec-distill/README.md` | 한계 문단(§3) |
+| `plugins/spec-distill/scripts/pr_confirm.py` | 삭제(§3 — 사용자 확인 2026-12-19) |
+| `plugins/spec-distill/scripts/merge_prep.py` | 사라진 스크립트를 든 주석 한 줄(§3) |
+| `plugins/spec-distill/README.md` | 한계 문단 · 스크립트 목록의 `pr_confirm.py` 줄(§3) |
 | `plugins/spec-distill/tests/` · `plugins/quality-gates/tests/` · `shared/tests/` | 지울 테스트 표대로 |
 | `docs/removed-tests.md` | 지운 확인의 줄 |
-| 플러그인 넷의 `CHANGELOG.md` · `.claude-plugin/plugin.json` | §10 |
+| spec-distill · quality-gates 의 `CHANGELOG.md` · `.claude-plugin/plugin.json` | §10 |
 | `docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md` | 경로 예약(따로 된 PR — §10) |
 
 - 위는 지금 읽기의 목록이다. 계획의 자리 표가 파일을 더하거나 뺀다 — 로드맵의 경로 예약 밖 파일이 나오면 고치기 전에 지휘자에게 알린다.
@@ -450,7 +446,7 @@ agent 정의 파일 일곱에 첫 식(Metadata)의 낱말이 든 줄이 있고(p
 1. 자리 표 대조 — AC1–AC3 을 Metadata 의 식으로 다시 세어 표와 견준다.
 2. 없어야 할 글자 — AC4 의 두 낱말을 `git grep` 으로 본다(양성 대조: 고치기 전 트리에서 같은 식이 줄을 낸다).
 3. 남긴 줄 — 「남긴다」 행에서 뽑은 표본이 아니라 전부를 PR 앞뒤로 글자 대조한다(AC6).
-4. 테스트 — 이 PR 이 고친 테스트 파일 · 처분 줄 검사 · `claude plugin validate` 넷. 전체 스위트는 구현 담당자가 돌리지 않고 머지 전 대조에서 한 번 돈다.
+4. 테스트 — 이 PR 이 고친 테스트 파일 · 처분 줄 검사 · `claude plugin validate` 셋. 전체 스위트는 구현 담당자가 돌리지 않고 머지 전 대조에서 한 번 돈다.
 5. 손 확인 셋 — 새 판을 읽은 세션에서 걷기 전과 견준다.
    - spec-review 한 라운드: 게이트 앞 글과 질문에 지적이 빠짐없이 닿는가 · 같은 줄이 두 번 나오지 않는가.
    - qg 한 번: 판정 줄 · 사유 줄 · 처분 줄 · 배관 손실 줄이 글자 그대로인가 · 지적 본문은 모델이 정리했는가 · 범위가 한 번만 나오는가 · 범위 상태 줄과 빠진 리뷰어 줄이 글자 그대로 보이는가.
@@ -611,6 +607,8 @@ agent 정의 파일 일곱에 첫 식(Metadata)의 낱말이 든 줄이 있고(p
 - 2026-12-05 · 미룸 표 고침(승인 뒤) — 스크립트가 짓는 화면 글의 길이와 꼴을 받는 곳을 E5 에서 「하지 않음」 으로 고쳤다. E5 설계의 spec 리뷰 1라운드에서 사용자가 그 일을 하지 않는 일로 정했다(E5 설계문서 `docs/superpowers/specs/2026-12-05-structured-text-guideline-design.md` 의 결정 기록 D1.3 — 「고친다 — 하지 않는 일로 적는다 (권장)」). 받는 에픽이 없어 로드맵 상태 화면에 「받는 곳 없는 미룸」 경고가 뜬다 — 사용자가 정한 결과라 그대로 둔다. 상류 · 하류 연계 표의 E5 줄(정리된 글의 지침이 화면에 닿는다)은 그대로다. 이 행은 리뷰가 닫힌 뒤에 고쳤다 — 이 문서를 다시 리뷰하면 한 번 묻는다.
 - 2026-12-08 계획 검토 — 계획 docs/superpowers/plans/2026-12-08-screen-text-reduce.md 와 자리 표 부록(커밋 e5fac11dd · d0fa2c1f3 · 기준 061088c62 — E2 가 머지된 기본 브랜치 681fdafa8 을 합친 트리). 지휘자가 가른 것: 「설계에 없던 결정」 열둘 가운데 화면 글자에 닿는 것(3 좁힌 문장의 글자 · 4 reviewing-document.md 45행 앞머리 · 5 intent-sync 게이트 앞 공시 · 8 설계가 꼽지 않은 줄 넷 — 열두 곳)의 전 · 후를 사용자에게 보이고 물었다 → 「이대로 간다」. 지울 · 줄일 테스트 표 T1–T21 → 「표대로 승인」(보안 확인이 섞인 줄 T1 · T2 · T8 을 질문 문장에 밝힘). 못 가른 줄(epic-conductor/SKILL.md 69행 맞추기 출력) → 「남긴다」. 역할 파일은 걷는 행이 없다고 알렸다. 실행 방식은 미리 받은 답(writing-plans 가 권한 Subagent-driven). 구현은 E5(#397) 머지 뒤에 보낸다 — 같은 파일(shared/style/plain-language.md · intent-sync skill 글)을 고친다(지휘자 판단 · 사용자에게 알림). 옮김 기록 relay-1.
 - 2026-12-19 · 사용자 답 — 승인 기록 다시 보이기 걸음을 없앨 때 그 화면을 만드는 스크립트도 함께 없앤다: 「스크립트까지 없앤다 (권장)」. 배경: 계획 기준(061088c62) 뒤에 다른 로드맵의 PR #396 이 pr_confirm.py 와 test_pr_confirm.py 를 들였고 걸음 5 와 team 지시서의 그 문장이 이 스크립트를 부르게 바뀌었다. 걸음을 통째로 없앤다는 2026-12-05 결정(§3)을 그 스크립트까지 넓힌다 — AC7 의 「스크립트 변경은 approval 갈래 삭제뿐」 이 달라지므로 설계는 승인 뒤 고침으로 적고, 지울 테스트 표에 더하는 행은 구현 앞에 다시 보인다.
+- 2026-12-19 · 승인 뒤 고침 — 사용자 「이대로 고친다 (권장)」. 고친 자리: §3 에 pr_confirm.py 와 그 테스트 삭제 · 걸음 5 차례 문장 · README 스크립트 목록 줄 · merge_prep.py 주석 행을 더했다 / AC4 에 pr_confirm 을 더했다 / AC7 을 「approval 갈래 삭제와 pr_confirm.py 삭제뿐」 으로 / §7 은 하지 않는다(규칙 파일을 E3 의 PR #459 가 지웠다) / §10 의 판은 spec-distill 과 quality-gates 만(project-init 은 올리지 않는다) / AC8 · AC12 · AC13 · Files to Modify · Verification Plan · Constraints 에서 규칙 파일과 플러그인 넷을 가리키던 구절을 고쳤다 / 상류 · 하류 연계의 E1 행을 E3 로 고치고 E3 로 넘기던 행(고를 근거를 싣는 자리 — 2026-12-09 에 접은 일)을 뺐다. 지울 테스트 표에 T22–T26 을 더했다 — 사용자 「표대로 승인 (권장)」(T22 에 보안 확인이 섞였다고 질문 문장에 밝힘). 이 고침은 리뷰가 닫힌 뒤의 것이다.
+- 2026-12-19 · 계획 다시 확인 — 리더가 계획과 자리 표를 새 기준 9de218631(기본 브랜치 48379e2db 를 합친 트리)로 옮겼다. 두 식에 걸린 줄 263 가운데 글자가 그대로인 줄 251, 사라지거나 바뀐 줄 12, 새 줄 12 — 새로 걷을 줄은 없다. 자리 표 A 행 263 이 식의 결과와 같고 B 의 「전」 글자 51개가 적힌 줄에 한 번씩 있는 것을 스크립트로 확인했다. 좁힌 문장(B24–B26 · B30 · B32 · B40)은 2026-12-08 승인대로 둔다 — CLAUDE.md 「글」 절의 예외(스크립트가 낸 판정 · 실패 · 경고 줄)가 받치고 「전문」 줄은 원문으로 가는 길(§2)이라고 리더가 읽었고 사용자에게 알렸다(2026-12-19 · 다른 답 없음).
 
 ## 결정 기록
 
