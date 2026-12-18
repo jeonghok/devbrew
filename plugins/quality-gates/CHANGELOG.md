@@ -3,6 +3,12 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.9.1] — 2026-12-19
+
+### Fixed
+- 차등 테스트 후보 계산이 범위를 확정하지 못해 멈출 때(exit 4) 까닭을 싣는다 — 읽지 못한 `# guards:` 락과 실행하지 못한 기준선 스크립트(`resolve-baseline.sh`)는 오류 이름(`EACCES` 등)을, 실패한 기준선 스크립트는 그 종료 코드와 stderr 마지막 줄을 싣는다. 종료 코드는 그대로다.
+- `# guards:` 선언 줄에 NUL 이 든 락이 있으면 「bash 를 실행하지 못했다」 대신 그 락의 경로를 대고 멈춘다(exit 4 는 그대로).
+
 ## [19.9.0] — 2026-12-19
 
 ### Removed
