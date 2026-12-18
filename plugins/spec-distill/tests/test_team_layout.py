@@ -36,7 +36,7 @@ class Paths(unittest.TestCase):
 
     def test_common_and_team_relative(self):
         self.assertEqual(L.handbook(D), D + "HANDBOOK.md")
-        self.assertEqual(L.role_doc(D, "writer"), D + "writer/CLAUDE.md")
+        self.assertEqual(L.role_doc(D, "worker"), D + "worker/CLAUDE.md")
         self.assertRaises(ValueError, L.role_doc, D, "reviewer")
         self.assertEqual((L.sources_rel("R3"), L.intent_rel("R3"), L.original_rel()),
                          ("jobs/R3/sources.md", "jobs/R3/INTENT.md", "intent/original.md"))
@@ -54,9 +54,12 @@ class Paths(unittest.TestCase):
 
 class Names(unittest.TestCase):
     def test_roles_and_names(self):
-        self.assertEqual(L.ROLES, ("leader", "designer", "writer", "worker"))
+        self.assertEqual(L.ROLES, ("leader", "worker"))
         for r in L.ROLES:
             self.assertTrue(L.team_name_problem(r)); self.assertTrue(L.job_name_problem(r))
+        for gone in ("designer", "writer"):   # 걷은 역할의 이름은 팀 · 과제 이름으로 다시 받는다(설계 §7)
+            self.assertIsNone(L.team_name_problem(gone), gone); self.assertIsNone(L.job_name_problem(gone), gone)
+            self.assertRaises(ValueError, L.role_doc, D, gone)
         self.assertIsNone(L.team_name_problem("2026-11-14-x")); self.assertIsNone(L.job_name_problem("fix-typo_2"))
         for bad in ("", ".", "..", "a/b", ".hidden", "한글", "a b", "R1\n"):
             self.assertTrue(L.job_name_problem(bad), bad)
