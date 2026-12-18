@@ -40,7 +40,7 @@
 
 ## 다시 확인 결과 (계획을 쓰며 2026-12-19 에 본 것)
 
-- 브랜치는 기본 브랜치 `39ab32d96`(spec-distill 12.19.0 · quality-gates 19.8.0)을 합친 `664be7fc3` 위에 지휘 기록 커밋 `ed8f2f030` 과 설계 고침 2 커밋 `8f038845a` 가 얹힌 것이다.
+- 계획을 쓸 때 이 브랜치가 갈라져 나온 기본 브랜치 커밋은 `664be7fc3`(계획 5 의 머지)이고 그 위에 지휘 기록 커밋 `ed8f2f030` 과 설계 고침 2 커밋 `8f038845a` 가 얹혀 있었다. 구현을 시작할 때의 기본 브랜치와의 차이는 Task 1 Step 1 이 `git merge-base` 로 잰다 — 커밋 이름을 박지 않는다.
 - 설계 §3 · §3.5 와 조사 보고가 근거로 든 자리는 지금도 그렇다(구절로 찾았다 — 달라진 것 없음):
   - `SD/scripts/team_files.py` — `_MACHINE_PREFIXES` 는 판정 표지 · `규칙 반증:` · `산출물:` 셋이고 `Result` 에 본 실패 · 미리 받은 답 칸이 없다. `_is_machine` 은 줄 머리만 본다. 「끝」 뒤의 기계 줄은 `「끝」 줄 뒤에 기계 줄이 있다: <줄>` 사유다.
   - `SD/scripts/job_results.py` — `_check` 의 출력 차례는 첫 줄 → 꺼짐 알림 → 지킬 파일 알림 → 읽는 쪽 알림 → 끝 알림 → `브랜치:` 줄 → `거절 사유:` → `검사 불가 사유:` → 받음 줄이다. 이름의 계획 번호와 흐름을 견주는 자리는 `_gate_reasons` 의 한 갈래(관문 켜짐 · 설계 흐름 · 번호 없는 이름)뿐이다.
@@ -57,7 +57,7 @@
 - 수용 기준 줄을 들여 쓴 목록으로 적어도 기계가 읽는다는 §3.3 의 근거는 사실이다 — `check_bundle_coverage.py` 의 보고 줄 읽기가 줄의 앞 공백과 `- ` · `* ` 를 벗긴 뒤 `AC<n>:` 머리를 본다.
 - `SD/scripts/repo_defaults.py` 는 `shared/` 로 가는 링크(mode 120000)다 — a12.2b(기본 브랜치 커밋을 두 번 읽음)는 그 파일을 고치지 않고 `walk_table.py` 안에서 닫는다.
 - 이 계획 몫 AC 는 AC19 – AC29 · AC43 · AC36 · AC37 이다(리더가 읽은 것과 같다).
-- a11 의 근거 자리(`_block_trace` 의 `n = active + 1`)는 그대로인데, `SD/scripts/roadmap_status.py` 를 읽으면 지금은 브랜치가 둘 이상인 블록이 끝이 남은 채 「머지됨」 이 되는 길이 없다 — 결정 기록의 머지 줄은 끝이 남은 브랜치에 닿지 않는다(「브랜치가 남아 있다」 경고). 브랜치가 하나인 블록은 `1/1` 로 이미 맞다. 그래서 a11 은 보이는 출력을 바꾸지 않는 고침이다(Task 11 — 함수 단위 테스트와 모두 머지된 블록의 셸 행).
+- a11 의 근거 자리(`_block_trace` 의 `n = active + 1`)는 그대로인데, `SD/scripts/roadmap_status.py` 를 읽으면 지금은 브랜치가 둘 이상인 블록이 끝이 남은 채 「머지됨」 이 되는 길이 없다 — 결정 기록의 머지 줄은 끝이 남은 브랜치에 닿지 않는다(「브랜치가 남아 있다」 경고). 브랜치가 하나인 블록은 `1/1` 로 이미 맞다. 고칠 출력이 없어 a11 은 고치지 않고 지금 동작만 못 박는다(설계 §3.4 · 사용자 2026-12-19) — 모두 머지된 블록의 「계획 2/2」 를 무는 셸 행이다(Task 11).
 - 이 계획이 실은 테스트 코드는 쓰는 동안 실제 테스트 파일의 사본(추적하지 않는 파일 · 돌린 뒤 지웠다)에 끼워 고치지 않은 코드에서 돌려 봤다 — 「지금 통과」 라고 적은 행은 통과했고 새 동작을 무는 행만 실패했다. 과제의 Expected 는 그 결과다.
 - 테스트가 실제로 있는 자리가 설계 `## 테스트할 자리` 표와 다른 것 하나 — 「기록이 없다」 알림의 단위 테스트는 `tests/test_human_judge.py` 의 `OtherSessions` 에 있다(표는 `test_human_lines.py` 를 적었다). 그 파일에 쓴다(Task 12) — 표 아래 문장 「표에 없는 자리에 테스트가 필요해지면 더하고 이유를 PR 본문에 적는다」 를 따른다.
 - 열린 PR 과 겹치는 파일(2026-12-19 `gh pr view --json files`): #475(의도 싱크 다시 짓기) — `SD/references/team-files.md` · `SD/scripts/team_write.py` · `SD/.claude-plugin/plugin.json` · `SD/CHANGELOG.md`. #474(qg 지운 테스트 후보) — `SD/tests/test_merge_check.sh` · `plugin.json` · `CHANGELOG.md`. #477(현황판 뼈대) · #467 · #459 — `plugin.json` · `CHANGELOG.md`. #476(로드맵 E4 경로 예약) · #478 — 겹침 없음. 판 파일과 같은 파일의 충돌은 머지 차례에 따라 리더가 합칠 때 맞춘다.
@@ -88,7 +88,7 @@
 - [ ] **Step 1: 브랜치를 맞춘다**
 
 Run: `git fetch origin` 뒤 `git status -sb`
-Expected: 깨끗하고 뒤처짐이 없다. 뒤처졌으면 `git merge --ff-only origin/feature/result-and-walk-repairs`(ff 가 안 되면 멈추고 보고한다). `git log --oneline -1 origin/main` 이 `39ab32d96` 이 아니면 `git diff --stat 39ab32d96 origin/main -- plugins/spec-distill/scripts plugins/spec-distill/references plugins/spec-distill/templates plugins/spec-distill/skills/epic-conductor` 를 보고, 아래 과제들의 Files 가 나오면 멈추고 리더에게 보고한다.
+Expected: 깨끗하고 뒤처짐이 없다. 뒤처졌으면 `git merge --ff-only origin/feature/result-and-walk-repairs`(ff 가 안 되면 멈추고 보고한다). 이어 `git merge-base HEAD origin/main` 과 `git rev-parse origin/main` 을 견준다 — 같으면 기본 브랜치가 이 브랜치에 다 들어 있다. 다르면 `git diff --stat "$(git merge-base HEAD origin/main)" origin/main -- plugins/spec-distill/scripts plugins/spec-distill/references plugins/spec-distill/templates plugins/spec-distill/skills/epic-conductor plugins/spec-distill/tests` 를 보고, 아래 과제들의 Files 가 나오면 멈추고 리더에게 보고한다.
 
 - [ ] **Step 2: 근거 자리를 다시 본다**
 
@@ -378,7 +378,7 @@ git commit -m "feat(spec-distill): 스위트 대조가 받은 결과 파일의 �
 ### Task 5: 과제 글 틀이 스위트 대조에 구현 결과 파일을 싣는다 (AC19 셋째 문장)
 
 **Files:**
-- Modify: `SD/scripts/merge_prep.py`(`fill` 과 그 명령) · `SD/skills/epic-conductor/references/merge-prep.md`(스위트 대조 명령 두 줄 · 문장 하나)
+- Modify: `SD/scripts/merge_prep.py`(`fill` 과 그 명령) · `SD/skills/epic-conductor/references/merge-prep.md`(스위트 대조 명령 두 줄 · 더하는 문장 하나 · 바꾸는 문장 하나)
 - Test: `SD/tests/test_merge_prep.py`
 
 **Interfaces:**
@@ -438,17 +438,25 @@ class ResultArg(FillRepo):   # AC19 — 채운 과제 글의 스위트 대조 �
         self.assertEqual(rc, 0, out + err)
         self.assertIn("--keep-merged > ", self.sent(out).read_text(encoding="utf-8"))
         self.assertNotIn("알림: 구현 결과 파일", out)
+
+    def test_first_fill_does_not_call_an_unseen_failure_a_race(self):   # 설계 §3.1 — 까닭은 가리지 않는다
+        self.branch("implement-plan-2-1.md")
+        rc, out, err = self.fill("--via", "session", "--mode", "first")
+        self.assertEqual(rc, 0, out + err)
+        text = self.sent(out).read_text(encoding="utf-8")
+        self.assertIn("가리지 않는다", text)
+        self.assertNotIn("경합으로 보고", text)
 ```
 
 - [ ] **Step 2: 실패를 본다**
 
 Run: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins/spec-distill/tests/test_merge_prep.py`
-Expected: 새 테스트 셋 가운데 첫 둘이 실패한다(셋째는 지금도 통과). 나머지는 통과한다.
+Expected: 새 테스트 넷 가운데 첫 둘과 넷째가 실패한다(셋째는 지금도 통과). 나머지는 통과한다.
 
 - [ ] **Step 3: `merge_prep.py` 와 틀을 고친다**
 
 - `implement_result` 를 더하고 `fill` 이 그 값을 `구현 결과 인자` 자리에 넣는다. 끝 커밋은 `team_status.read_tip` 으로 고른다(갈라졌거나 없으면 사유). 못 찾은 사유의 글자: `브랜치 <이름> 의 끝을 읽지 못했다` · `팀 폴더를 정하지 못했다: <사유>` · `과제 <이름> 의 결과 폴더에 계획 <n> 의 implement 결과 파일이 없다`.
-- `merge-prep.md`: `## 맡는 일 — 처음` 1번과 `## 맡는 일 — 다시 대조` 2번의 명령 줄에 `{{구현 결과 인자}}` 를 `--keep-merged` 바로 뒤에 붙인다. `## 맡는 일 — 처음` 1번의 명령 문장 바로 뒤에 한 문장을 더한다: 「명령에 `--result` 가 있으면 구현 결과 파일이다 — 스위트 대조에 그대로 준다.」 그 밖의 문장은 고치지 않는다(E2 계획 4 가 같은 파일의 낱말을 고친다 — 더하는 글은 이 한 자리뿐이다).
+- `merge-prep.md`: `## 맡는 일 — 처음` 1번과 `## 맡는 일 — 다시 대조` 2번의 명령 줄에 `{{구현 결과 인자}}` 를 `--keep-merged` 바로 뒤에 붙인다. `## 맡는 일 — 처음` 1번의 명령 문장 바로 뒤에 한 문장을 더한다: 「명령에 `--result` 가 있으면 구현 결과 파일이다 — 스위트 대조에 그대로 준다.」 같은 1번의 끝 문장 「구현 담당자가 본 실패가 이 대조에서 사라지면 경합으로 보고 `## 리더가 할 것` 에 적는다.」 를 「구현 담당자가 본 실패 가운데 이 대조에 나오지 않은 것이 있으면 그 이름을 `## 리더가 할 것` 에 적는다 — 까닭(경합 · 다른 범위 · 이름 바뀜)은 가리지 않는다.」 로 바꾼다(설계 §3.1 · 사용자 2026-12-19 — 줄의 들여쓰기는 그대로). 그 밖의 문장은 고치지 않는다(E2 계획 4 가 같은 파일의 낱말을 고친다 — 더하는 글과 바꾸는 문장은 이 두 자리뿐이다).
 
 - [ ] **Step 4: 통과를 본다**
 
@@ -848,7 +856,7 @@ git commit -m "fix(spec-distill): 걸음표의 절이 어느 제목 줄에서도
 
 ---
 
-### Task 11: 걸음 보기 — `보낼 인자:` 줄 · 건너 머지 · 머지된 블록의 흐름 줄 · 다른 폴더 거절 · 재지 않은 행 (a8 · a10 · a11 · a12.3 — AC26 · AC27 · AC29)
+### Task 11: 걸음 보기 — `보낼 인자:` 줄 · 건너 머지 · 머지된 블록의 흐름 줄 못 박기 · 다른 폴더 거절 · 재지 않은 행 (a8 · a10 · a11 · a12.3 — AC26 · AC27 · AC29)
 
 **Files:**
 - Modify: `SD/scripts/walk_table.py`(`_block_trace` · `_task_trace` · `next_lines`)
@@ -859,11 +867,11 @@ git commit -m "fix(spec-distill): 걸음표의 절이 어느 제목 줄에서도
   - 마지막 줄이 늘 `보낼 인자:` 다. 다음 걸음의 닻에 단계가 있으면(`ANCHOR_STAGES`) `보낼 인자: --stage <단계>` 이고 그 단계가 계획 번호를 받는 설계 흐름의 걸음이면 ` --plan <n>` 이 붙는다 — 값은 `막는 것:` 을 셀 때 쓰는 단계 · 계획 번호와 같다. 단계가 없는 걸음이면 `보낼 인자: 없음 — <다음 걸음의 닻 이름>`, 다음 걸음이 없으면 `보낼 인자: 없음 — 다음 걸음 없음` 이다. `막는 것:` 이 `없음` 이 아니어도 같은 규칙으로 낸다.
   - 그 앞의 줄들은 글자 그대로다.
   - 블록의 브랜치에 끝이 있는 것이 없고 머지된 브랜치가 차례를 건너뛰었으면(머지된 자리 번호가 첫째부터 이어지지 않는다) 검사 불가(3): `계획 차례를 건너 머지됐다 — 계획 <머지된 번호들 · 로 이음> 은 머지됐는데 계획 <건너뛴 번호들 · 로 이음> 의 브랜치는 머지되지 않았고 끝도 없다 — 걸음을 가를 수 없다`.
-  - 블록이 머지됨이면 흐름 줄의 계획 자리는 `계획 m/m` 이다. 지금 상태 계산으로는 브랜치가 둘 이상인 블록이 끝이 남은 채 머지됨이 되지 않는다(결정 기록의 머지 줄은 끝이 남은 브랜치에 닿지 않고, 브랜치가 하나면 `1/1` 이다) — 그래서 셸 행 c3 는 모두 머지된 블록의 `2/2` 를 못 박고, 끝이 남은 꼴은 `_block_trace` 에 손으로 지은 상태를 넣는 단위 테스트(`MergedBlock`)가 문다.
+  - 블록이 머지됨이면 흐름 줄의 계획 자리는 `계획 m/m` 이다 — 지금도 그렇고, 이 과제는 `_block_trace` 의 머지됨 갈래를 고치지 않는다(a11 — 못 박음). 지금 상태 계산으로는 브랜치가 둘 이상인 블록이 끝이 남은 채 머지됨이 되지 않아(결정 기록의 머지 줄은 끝이 남은 브랜치에 닿지 않고, 브랜치가 하나면 `1/1` 이다) 고칠 출력이 없다. 셸 행 c3 가 모두 머지된 블록의 `2/2` 를 못 박는다.
   - `next_lines(cwd, roadmap, job)` — `cwd` 가 지금 폴더(`os.getcwd()`)와 다른 폴더면(실제 경로로 견준다) `Usage("걸음 보기는 지금 폴더에서만 읽는다 — 받은 폴더 <cwd> 가 지금 폴더 <지금 폴더> 와 다르다")`. 명령줄은 늘 지금 폴더를 넘기므로 보이는 동작은 그대로다.
   - `walk_table.py` 가 제 손으로 부르는 범위 읽기(`Reader.scope`)는 걸음 보기 한 번에 한 번이다(지금 둘 — 상태 계산 안쪽의 읽기는 그대로 둔다). 출력은 그대로다.
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다(a8 · a10 · a11 · a12.3a · 3b)**
+- [ ] **Step 1: 실패하는 테스트를 쓴다(a8 · a10 · a12.3a · 3b — a11 의 못 박는 행도 여기서 더한다)**
 
 `test_walk_next.sh` 줄 묶음 A 에 더한다 — 주석이 가리키는 라벨의 있는 행 바로 뒤다(걸음마다 `wn` 을 다시 부르지 않고 그 걸음의 있는 `wn` 출력을 본다):
 
@@ -929,7 +937,7 @@ empty_out "d1"
 assert_contains "$(cat "$T/w.err")" "계획 차례를 건너 머지됐다 — 계획 1 · 3 은 머지됐는데 계획 2 의 브랜치는 머지되지 않았고 끝도 없다" "d1: 사유가 건너뛴 차례를 말한다"
 ```
 
-`test_walk_table.py` 끝(`if __name__ == "__main__":` 앞)에 클래스 둘을 더한다(a12.3a · a11):
+`test_walk_table.py` 끝(`if __name__ == "__main__":` 앞)에 클래스 하나를 더한다(a12.3a):
 
 ```python
 class NextFolder(unittest.TestCase):   # a12.3a — 받은 폴더가 지금 폴더와 다르면 거절한다
@@ -939,21 +947,12 @@ class NextFolder(unittest.TestCase):   # a12.3a — 받은 폴더가 지금 폴�
                 W.next_lines(os.path.realpath(other), "docs/x/roadmap.md", "E1")
         self.assertIn("걸음 보기는 지금 폴더에서만 읽는다", str(cm.exception))
 
-
-class MergedBlock(unittest.TestCase):   # a11 — 머지된 블록의 계획 자리는 m/m 이다
-    def test_merged_block_with_a_left_tip_counts_m_of_m(self):
-        reader = type("R", (), {"flow": lambda self, block: W.team_status.DESIGN_FLOW})()
-        mine = {"stage": W.team_status.MERGED, "reason": "결정 기록의 머지 기록", "branches": ["feature/a", "feature/b"],
-                "branch_states": [{"branch": "feature/a", "tip": "1" * 40, "merged": None},
-                                  {"branch": "feature/b", "tip": None, "merged": None}]}
-        got = W._block_trace(None, None, reader, {"id": "E1"}, mine, "docs/x/roadmap.md")   # 앞 다섯: 흐름 · 자리 · n · m · 읽은 끝
-        self.assertEqual((got[0], got[2], got[3], got[4], got[1].nxt), (W.team_status.DESIGN_FLOW, 2, 2, None, None))
 ```
 
 - [ ] **Step 2: 실패를 본다**
 
 Run: `bash plugins/spec-distill/tests/test_walk_next.sh` 뒤 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins/spec-distill/tests/test_walk_table.py`
-Expected: `보낼 인자` 행들(빈 값 — w4 의 시작 묶음 왕복 두 행 포함) · a12.3b(2) · d1(rc 0 과 회고) · `NextFolder` · `MergedBlock`(1/2)이 실패한다. c3 의 흐름 줄 행(「계획 2/2」)과 준비 · 전제 행(d1 의 `[True, False, True]`)은 지금도 통과한다 — 실패하면 기대값을 고치지 말고 멈춰 보고한다.
+Expected: `보낼 인자` 행들(빈 값 — w4 의 시작 묶음 왕복 두 행 포함) · a12.3b(2) · d1(rc 0 과 회고) · `NextFolder` 가 실패한다. c3 의 흐름 줄 행(「계획 2/2」 — a11 의 못 박는 행)과 준비 · 전제 행(d1 의 `[True, False, True]`)은 지금도 통과한다 — 실패하면 기대값을 고치지 말고 멈춰 보고한다. c3 의 흐름 줄 행은 변이 하나로 이빨을 본다 — `_block_trace` 의 머지됨 갈래(`if stage == team_status.MERGED:` 바로 아래 줄)의 `merged[-1] + 1 if merged else 1` 을 `1` 로 바꾸면 그 행이 「계획 1/2」 로 붉어진다. 본 뒤 되돌린다(`git checkout HEAD -- plugins/spec-distill/scripts/walk_table.py` 뒤 `git diff HEAD --stat -- plugins/spec-distill/scripts/walk_table.py` 가 비었는지 본다).
 
 - [ ] **Step 3: `walk_table.py` 를 고친다**
 
@@ -1178,7 +1177,7 @@ Expected: 네 자리 모두 바이트가 같고, 지금 출력의 마지막 줄�
 
 - [ ] **Step 3: 판과 CHANGELOG**
 
-`git show origin/main:plugins/spec-distill/.claude-plugin/plugin.json` 의 판에서 minor 를 올린다(patch 0). 이 브랜치의 판이 기본 브랜치와 같은 번호에서 따로 올라가 있지 않은지 `git diff origin/main -- plugins/spec-distill/.claude-plugin/plugin.json` 으로 직접 본다. `gh pr list --state open` 에서 spec-distill 판을 바꾸는 PR 이 같은 번호를 잡았는지 보고 겹치면 마지막 보고에 적는다 — 번호는 바꾸지 않는다(머지 차례는 리더가 정한다). `CHANGELOG.md` 맨 위에 `## [<판>] — <오늘 날짜>` 와 `### Added`(결과 파일의 새 기계 줄 둘과 결과 대조의 알림 · 스위트 대조의 `--result` · 과제 글 틀의 구현 결과 인자 · 시작 묶음의 `쓸 때:` · `막히면:` 줄과 검수 묶음의 `쓸 것` · 걸음 보기의 `보낼 인자:`) · `### Changed`(흐름과 다른 implement 결과 파일 이름 거절 · 넘는 Task 줄만 빼기 · 역할이 다른 이어 쓰기 거절과 다음 시도 번호 · 끝난 파일의 머리 인자 알림 · 건너 머지 검사 불가 · 걸음 보기 다른 폴더 거절 · `human-check` 의 사본 브랜치) · `### Fixed`(조상 판정 불가 머리 · `job sync` 거절 머리 · 하위 제목 아래 표 · 머지된 블록의 흐름 줄 · 기록 없음 알림의 계획 번호 · 읽지 못한 끝의 브랜치 이름 · 검수 결과 파일 이름 꼴 알림)를 적는다. `test_team_docs.py` 의 `version_problems` 는 다섯 낱말(`--layout team` · `rules_budget` · `handbook_budget` · `job new` · `종료 코드 4`)을 모두 담은 절이 정확히 하나이길 요구한다 — 새 절에 그 다섯을 다 적지 않는다.
+`git show origin/main:plugins/spec-distill/.claude-plugin/plugin.json` 의 판에서 minor 를 올린다(patch 0). 이 브랜치의 판이 기본 브랜치와 같은 번호에서 따로 올라가 있지 않은지 `git diff origin/main -- plugins/spec-distill/.claude-plugin/plugin.json` 으로 직접 본다. `gh pr list --state open` 에서 spec-distill 판을 바꾸는 PR 이 같은 번호를 잡았는지 보고 겹치면 마지막 보고에 적는다 — 번호는 바꾸지 않는다(머지 차례는 리더가 정한다). `CHANGELOG.md` 맨 위에 `## [<판>] — <오늘 날짜>` 와 `### Added`(결과 파일의 새 기계 줄 둘과 결과 대조의 알림 · 스위트 대조의 `--result` · 과제 글 틀의 구현 결과 인자 · 시작 묶음의 `쓸 때:` · `막히면:` 줄과 검수 묶음의 `쓸 것` · 걸음 보기의 `보낼 인자:`) · `### Changed`(흐름과 다른 implement 결과 파일 이름 거절 · 넘는 Task 줄만 빼기 · 역할이 다른 이어 쓰기 거절과 다음 시도 번호 · 끝난 파일의 머리 인자 알림 · 건너 머지 검사 불가 · 걸음 보기 다른 폴더 거절 · `human-check` 의 사본 브랜치) · `### Fixed`(조상 판정 불가 머리 · `job sync` 거절 머리 · 하위 제목 아래 표 · 기록 없음 알림의 계획 번호 · 읽지 못한 끝의 브랜치 이름 · 검수 결과 파일 이름 꼴 알림)를 적는다. `test_team_docs.py` 의 `version_problems` 는 다섯 낱말(`--layout team` · `rules_budget` · `handbook_budget` · `job new` · `종료 코드 4`)을 모두 담은 절이 정확히 하나이길 요구한다 — 새 절에 그 다섯을 다 적지 않는다.
 
 Run: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins/spec-distill/tests/test_team_docs.py` 뒤 `bash shared/tests/test_changelog_integrity.sh`
 Expected: 통과.
@@ -1202,7 +1201,7 @@ git commit -m "chore(spec-distill): 판을 올리고 계획 3 의 바뀜을 CHAN
 
 리뷰 agent(쓰기 도구 없는 역할 · 가장 능력 있는 모델)에게 브랜치 전체(`git diff <base-commit>..HEAD`)와 이 계획 · 설계문서를 주고 다섯을 묻는다. 보내는 글에 Global Constraints 의 공유 잠금 줄을 그대로 싣고, 이 계획이 실은 테스트 코드는 「계획이 준 코드」 라고 밝혀 따로 읽게 한다.
 1. 설계문서 `## Acceptance Criteria` 의 이 계획 몫 — AC19 · AC20 · AC21 · AC22 · AC23 · AC24 · AC25 · AC26 · AC27 · AC28 · AC29 · AC43 · AC36 · AC37 — 마다 한 줄씩 `AC19: 구현됨 — <근거(커밋 · 테스트 이름)>` 꼴로 판정(구현됨 · 미룸 · 빠짐 가운데 하나). AC37 은 머지 전 대조가 돌기 전이면 「미룸 — 머지 전 대조에서 잰다」 다.
-2. §행 대조의 계획 3 조각(a8 · a9 · a10 · a11 · a12.1a · 1b · a12.2a · 2b · 2c · 2d · a12.3a · 3b · 3c · 3d · 3e · a12.6a – 6d · b1 1a · b6 · b7 · b8 · b10 · b11 · c2d · c6a · c6b · c6c · c7a · c7b)과 §3.5 의 세 고침마다 처분대로 된 근거(AC36). 「테스트」 · 「못 박음」 조각은 그 행의 이름을 댄다.
+2. §행 대조의 계획 3 조각(a8 · a9 · a10 · a11 · a12.1a · 1b · a12.2a · 2b · 2c · 2d · a12.3a · 3b · 3c · 3d · 3e · a12.6a – 6d · b1 1a · b6 · b7 · b8 · b10 · b11 · c2d · c6a · c6b · c6c · c7a · c7b)과 §3.5 의 세 고침마다 처분대로 된 근거(AC36). 「테스트」 · 「못 박음」 조각은 그 행의 이름을 댄다 — a11 은 「못 박음」 이고 그 행은 `test_walk_next.sh` 의 「c3: 모두 머지된 블록의 흐름 줄은 계획 m/m 이다(AC27)」 다(코드 고침 없음).
 3. 끝에서 끝 흐름: 담당자가 `본 실패:` 줄을 적는다 → 결과 대조가 알림으로 보인다 → `merge_prep.py fill` 이 그 결과 파일을 스위트 대조 명령에 싣는다 → 스위트 대조가 대조에 없는 이름을 알린다. 이 사슬의 이음매(경로가 레포 상대인가 · 어느 커밋에서 읽는가 · 읽지 못했을 때 무엇이 나오는가)에 끊긴 곳이 없는가. 걸음 보기의 `보낼 인자:` 값이 시작 묶음의 인자 규칙(`_plan_rule`)과 모든 걸음에서 맞는가.
 4. 더한 알림 줄 · 거절 문구마다 확인한 사실만 담는가(`CLAUDE.md` 원칙) — 특히 「담당자가 적은 글」 임을 밝히는 줄, 「견주지 못했다」 줄, 「경합」 이 어디에도 없는가.
 5. `.claude/e4-plan3/flipped-tests.md` 의 줄마다 조각 번호가 그 기대값 변경을 설명하는가 — 조각이 말하지 않은 기대값 변경 · 지우거나 느슨하게 한 단언이 있으면 반려.

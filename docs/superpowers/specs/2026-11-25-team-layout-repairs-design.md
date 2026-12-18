@@ -169,7 +169,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 #### 3.1 결과 파일의 줄
 
 - 기계 줄 둘을 더한다 — 담당자가 본 테스트 실패 이름 한 줄(`본 실패: <이름>`), 쓴 미리 받은 답 한 줄(`미리 받은 답: <자리> — <답>`)(c6a · c6b). 사용자 답 「결과 파일에 글로 적는다」(2026-11-22)는 이 에픽까지의 임시 길로 물은 것이다. 일꾼 틀과 사본, 지휘 지시서의 「기계가 읽지 않는 글로」 문장을 그 꼴로 바꾼다. 줄 머리의 정확한 글자는 계획이 정하되 있는 기계 줄 여섯과 겹치지 않아야 한다. 결과 대조가 이 두 줄을 읽으면 그 글을 `알림:` 줄로 그대로 보인다 — 리더가 결과 파일을 열지 않아도 본 실패와 쓴 미리 받은 답이 보인다. 그 알림 줄은 담당자가 결과 파일에 적은 글이고 기계가 확인한 것이 아님을 그 줄에서 밝힌다(사용자 2026-12-12 — 알림이 읽는 쪽을 틀린 판단으로 이끌지 않게 한다). 판정과 종료 코드는 바꾸지 않는다(리더가 정함 — 이 조각이 고치려던 것이 「리더가 글을 읽지 않으면 빠진다」 이다).
-- 스위트 대조(`merge_check.py run`)에 담당자가 본 실패를 받는 입력(결과 파일 경로)을 더한다. 담당자가 본 실패 가운데 대조에 나오지 않은 이름을 알림 줄로 낸다. 경합인지 다른 까닭(다른 범위를 돌렸다 · 이름이 바뀌었다)인지는 기계가 가리지 않으므로 줄 머리에 「경합」 이라고 쓰지 않는다(사용자 2026-12-12). 줄 머리의 글자는 계획이 정한다. 판정과 종료 코드는 바꾸지 않는다 — 검사받는 쪽이 쓴 파일은 알림에만 쓴다(c6c). 스위트 대조를 부르는 지시 문장(E2 가 가른 뒤의 머지 전 확인 걸음 지시서)에 team 형식이면 그 과제의 구현 결과 파일을 이 입력으로 준다는 말을 넣는다 — 계획 3 의 첫 과제가 그 문장의 자리를 확인한다.
+- 스위트 대조(`merge_check.py run`)에 담당자가 본 실패를 받는 입력(결과 파일 경로)을 더한다. 담당자가 본 실패 가운데 대조에 나오지 않은 이름을 알림 줄로 낸다. 경합인지 다른 까닭(다른 범위를 돌렸다 · 이름이 바뀌었다)인지는 기계가 가리지 않으므로 줄 머리에 「경합」 이라고 쓰지 않는다(사용자 2026-12-12). 줄 머리의 글자는 계획이 정한다. 판정과 종료 코드는 바꾸지 않는다 — 검사받는 쪽이 쓴 파일은 알림에만 쓴다(c6c). 스위트 대조를 부르는 자리(머지 준비 담당자의 과제 글 틀)에 team 형식이면 그 과제의 구현 결과 파일을 이 입력으로 준다는 말을 넣고, 그 틀을 채우는 명령이 그 경로를 채운다. 그 틀의 「경합으로 보고」 문장은 대조에 나오지 않은 본 실패의 이름을 까닭을 가리지 않고 `## 리더가 할 것` 에 적으라는 문장으로 바꾼다(사용자 2026-12-19).
 - 결과 대조는 implement 결과 파일 이름의 계획 번호 유무가 흐름과 다르면 거절한다(b7 — 이름 규칙은 사용자 결정 B27).
 - 결과 대조가 그 결과 파일에서 거절 없이 기계 자료로 섞일 수 있는 세 종류(판정 줄 · 규칙 반증 줄 · 산출물 줄)로 읽은 줄마다 첫머리 글을 `알림:` 줄로 그대로 보인다(c7a 의 기계 쪽 — 사용자 2026-11-27 「읽은 줄의 첫머리를 보인다」). 리더가 그 줄이 판정인지 글인지 눈으로 가른다 — 기대 수와 견주지 않는다. 첫머리를 몇 글자 보일지는 계획이 정한다. 줄이 많아도 줄을 숨겨 접지 않는다 — 읽은 줄마다 첫머리가 하나씩 나온다(리더가 정함 — 「앞의 몇 줄과 나머지 n개」 로 접으면 다시 수만 알리게 되어 사용자가 수 알림 대신 고른 뜻이 사라진다. 대가: 판정 줄이 많은 결과 파일은 알림이 그 수만큼 길다). 판정과 종료 코드는 바꾸지 않는다.
 - 받음 뒤 변경은 merge 커밋 안에서 손으로 고친 것도 본다 — `--no-merges` 대신 자동 merge 결과와 실제 merge 커밋의 차이(remerge)를 센다(b5 — 계획 1 이 §1.2 와 함께 한다). 기본 브랜치를 합쳐 들어온 변경은 지금처럼 세지 않는다. 충돌을 고칠 자리에서 푼 merge 도 「받은 뒤 바뀜」 이 된다 — 받은 것과 달라졌으니 맞는 쪽이다. 이 함수를 부르는 곳은 결과 대조 하나뿐이고 옛 형식 상태 계산은 쓰지 않는다(설계 점검이 확인).
@@ -178,7 +178,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 #### 3.2 결과 파일 맞추기(`job sync`)
 
 - 원장의 Task 번호가 계획의 task 절 수를 넘으면 지금은 통째로 거절한다. 넘는 Task 줄만 빼고 나머지 줄(판정 줄 · 끝 줄)은 쓰며 뺀 수를 한 줄로 알린다(b8). 읽는 쪽 규칙(사용자 결정 B33)은 그대로다. 뒤집히는 테스트: `tests/test_team_sync.sh` 의 그 거절 문구 행.
-- 이어 쓰는 결과 파일의 역할이 다시 보낸 역할과 다르면 거절한다 — 다른 역할로 다시 보내는 일은 새 시도 번호다. 시작 묶음도 역할이 다르면 이어 쓰기 파일이 아니라 다음 시도 번호를 낸다. 끝난 파일에 머리 인자를 주면 「바뀐 것 없음」 대신 머리 인자를 쓰지 않았다는 알림을 낸다(b11). 뒤집히는 테스트: `tests/test_team_sync.sh` 의 「role 은 그대로다」 행.
+- 이어 쓰는 결과 파일의 역할이 다시 보낸 역할과 다르면 거절한다 — 다른 역할로 다시 보내는 일은 새 시도 번호다. 시작 묶음도 역할이 다르면 이어 쓰기 파일이 아니라 다음 시도 번호를 낸다. 끝난 파일에 머리와 다른 값의 머리 인자를 주면 「바뀐 것 없음」 대신 머리 인자를 쓰지 않았다는 알림을 낸다 — 같은 값이면 지금처럼 「바뀐 것 없음」 이다(b11). 뒤집히는 테스트: `tests/test_team_sync.sh` 의 「role 은 그대로다」 행.
 - 거절 머리가 명령에 맞는 말을 한다 — `job sync` 의 거절이 「로드맵을 쓰지 않았다」 로 나오지 않는다(b1 1a).
 
 #### 3.3 시작 묶음
@@ -193,7 +193,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 - 걸음 보기를 인자의 폴더가 지금 폴더와 다른 채로 부르면 거절한다 — 지금은 PR 캐시는 인자의 폴더에서, 팀은 지금 폴더에서 읽어 갈릴 수 있다(a12.3a). 명령줄로 부르는 길은 늘 같은 폴더라 보이는 동작은 그대로다.
 - 걸음표의 절은 `## ` 뿐 아니라 어느 제목 줄에서도 끝난다 — 하위 제목 아래의 표가 걸음으로 붙지 않는다(a9).
 - 계획 차례를 건너 머지된 블록(계획 1 · 3 머지, 2 없음)에서는 「회고」 를 내지 않고 검사 불가(3)로 건너뛴 차례를 말한다(a10).
-- 머지 줄로 머지됐지만 브랜치 끝이 남은 블록의 흐름 줄은 「계획 m/m」 을 낸다(a11).
+- 머지된 블록의 흐름 줄이 「계획 m/m」 인 것을 테스트로 못 박는다(a11) — 머지 줄로 머지됐지만 브랜치 끝이 남은 블록은 지금 상태 계산에서 머지됨이 되지 않아 고칠 출력이 없다(계획 3 의 다시 확인 · 사용자 2026-12-19).
 
 #### 3.5 계획 2 가 넘긴 것
 
@@ -315,7 +315,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 | a8 | 걸음 보기에 보낼 인자 | 고침 | §3.4 · AC26 |
 | a9 | 하위 제목 아래 표가 걸음이 됨 | 고침 | §3.4 · AC27 |
 | a10 | 차례를 건너 머지된 블록의 회고 | 고침 | §3.4 · AC27 |
-| a11 | 머지된 블록의 「계획 n/m」 | 고침 | §3.4 · AC27 |
+| a11 | 머지된 블록의 「계획 n/m」 | 못 박음 | §3.4 · AC27 |
 | a12.1a · 1b | 걸음표 설정의 사유 글 · 경로 가운데 `.git` | 테스트 | AC29 |
 | a12.2a · 2c | 끝 공백 제목 · `\|` | 못 박음 | AC29 |
 | a12.2b · 3b | 기본 브랜치 커밋 · 범위를 두 번 읽음 | 고침(동작 같음) | AC29 |
@@ -446,7 +446,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 - AC19. 결과 파일의 새 기계 줄 둘이 읽히고 「끝」 줄 뒤에 오면 거절된다. 결과 대조가 그 두 줄의 글을 알림 줄로 보이며 그 줄이 담당자가 적은 글임을 밝히고 판정과 종료 코드는 그 줄이 없을 때와 같다. 스위트 대조를 부르는 자리(머지 준비 담당자의 과제 글 틀)에 스위트 대조에 구현 결과 파일을 주라는 문장이 있고, 그 틀을 채우는 명령이 구현 결과 파일의 경로를 채운다. 스위트 대조에 결과 파일을 주면 담당자가 본 실패 가운데 대조에 나오지 않은 이름이 알림 줄로 나오고 그 줄 머리에 「경합」 이 없으며, 판정 줄과 종료 코드는 주지 않았을 때와 같다.
 - AC20. 설계 흐름의 과제에 계획 번호 없는 implement 결과 파일, 설계 없는 흐름의 과제에 계획 번호 붙은 implement 결과 파일은 결과 대조가 거절한다.
 - AC21. 조상 관계를 잴 수 없을 때의 사유 머리가 갈라짐과 다르고 종료 코드는 그대로다.
-- AC22. 원장의 Task 번호가 task 절 수를 넘으면 `job sync` 가 그 줄만 빼고 나머지를 쓰며 뺀 수를 알린다. 이어 쓰는 파일의 역할이 다르면 거절한다. 끝난 파일에 머리 인자를 주면 쓰지 않았다는 알림이 나온다. 거절 머리가 「로드맵을 쓰지 않았다」 가 아니다.
+- AC22. 원장의 Task 번호가 task 절 수를 넘으면 `job sync` 가 그 줄만 빼고 나머지를 쓰며 뺀 수를 알린다. 이어 쓰는 파일의 역할이 다르면 거절한다. 끝난 파일에 머리와 다른 값의 머리 인자를 주면 쓰지 않았다는 알림이 나온다. 거절 머리가 「로드맵을 쓰지 않았다」 가 아니다.
 - AC23. 구현 걸음의 시작 묶음이 `쓸 것` 아래에 기계 줄 머리 줄과 막힘 파일 줄을 낸다. 일꾼 틀과 이 레포의 사본에 같은 뜻의 줄이 있다. 결과 대조가 판정 · 규칙 반증 · 산출물로 읽은 줄의 첫머리 글을 알림 줄로 보이고, 결과 파일에 판정 줄 머리로 시작한 글 한 줄을 넣으면 그 글의 첫머리가 알림에 나온다 — 판정 줄이 많은 결과 파일에서도 나온다(읽은 줄 수와 첫머리 알림 수가 같다).
 - AC24. 검수 걸음의 시작 묶음이 검수 결과 파일의 `쓸 것` 과 맞추는 명령을 내고, 이름 꼴이 틀린 검수 결과 파일은 「세지 않은 결과 파일」 알림에 나온다.
 - AC25. 기본 브랜치 블록에 없는 계획 n 브랜치로 시작 묶음을 청하면 지금처럼 멈추고 문구가 할 일을 말한다. 그 브랜치가 로드맵 사본에만 있을 때 `human-check` 가 그 브랜치의 줄과 흔적을 모은다.
@@ -454,7 +454,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 - AC27. 걸음표에서 하위 제목 아래의 표는 걸음이 되지 않는다. 계획 차례를 건너 머지된 블록은 검사 불가(3)와 건너뛴 차례를 낸다. 머지된 블록의 흐름 줄은 「계획 m/m」 이다. 걸음 보기 함수를 지금 폴더와 다른 폴더로 부르면 거절한다.
 - AC28. 옛 형식 로드맵의 상태 보고 출력은 이 계획 앞뒤로 바이트가 같다.
 - AC29. §행 대조에서 계획 3 의 처분이 「테스트」 · 「못 박음」 · 「고침(동작 같음)」 인 조각마다 그 행이 있다.
-- AC43. 판이 같고 계획 번호가 다른 계획 승인 줄 둘에 기록이 없으면 「기록이 없다」 알림이 그 둘을 계획 번호와 함께 따로 가리키고 닿는 승인 줄 수가 둘이다. 읽지 못한 끝의 알림에 그 브랜치 이름이 나온다(AC16 의 글자 — 커밋 앞자리만 나오지 않는다). 형식 정본의 「막지 못하는 것」 목록에 표지를 쥔 세션이 `## 표지 세션` 절의 줄을 손으로 더하거나 지우는 것이 있다.
+- AC43. 판이 같고 계획 번호가 다른 계획 승인 줄 둘에 기록이 없으면 「기록이 없다」 알림이 그 둘을 계획 번호와 함께 따로 가리키고 닿는 승인 줄 수가 둘이다. 읽지 못한 끝이 과제 브랜치의 끝이면 그 알림에 브랜치 이름이 나온다(AC16 의 글자 — 커밋 앞자리만 나오지 않는다). 브랜치 이름이 없는 끝(기본 브랜치의 커밋)은 지금처럼 커밋 앞자리만 나온다. 형식 정본의 「막지 못하는 것」 목록에 표지를 쥔 세션이 `## 표지 세션` 절의 줄을 손으로 더하거나 지우는 것이 있다.
 
 계획 4 — 글
 
@@ -489,7 +489,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 |---|---|---|---|
 | 1 | `scripts/team_check.py` · `team_write.py` · `team_files.py` · `team_layout.py` · `team_rules.py` · `job_results.py` · `conductor_ledger.py` · `roadmap_write.py`† · `roadmap_status.py`† · `roadmap_model.py`† | `references/team-files.md` · `README.md`† | `tests/test_team_write.sh` · `test_team_docs.py` · `test_job_results.sh` · `test_team_rules.sh` · `test_conductor_ledger.py` · `test_roadmap_status.sh` |
 | 2 | `scripts/human_lines.py` · `session_record.py` · `team_status.py` · `conductor_ledger.py` · `repo_defaults.py` · `start_bundle.py` · `job_results.py` · `walk_table.py` · `conductor_state.py`†(표지 세션 이력) | `references/team-files.md` · `skills/spec-review/SKILL.md` · R2 설계문서 §2 의 정의 문장† | `tests/test_human_judge.py` · `test_human_lines.py` · `test_human_record.sh` · `test_session_record.py` · `tests/fixtures/session-record/` |
-| 3 | `scripts/team_files.py` · `team_write.py` · `job_results.py` · `start_bundle.py` · `team_status.py` · `branch_tip.py` · `walk_table.py` · `conductor_ledger.py` · `merge_check.py`† · `roadmap_write.py`† · `scripts/human_lines.py` · `merge_prep.py`† | `references/team-files.md` · `conducting-team.md`†(E2 뒤 — 걸음 보기의 인자 문장 · 「기계가 읽지 않는 글로」 문장) · 머지 준비 담당자의 과제 글 틀 `skills/epic-conductor/references/merge-prep.md`†(E2 뒤 — 스위트 대조에 결과 파일을 주는 문장) · `templates/team/role-worker.md` + 사본† | `tests/test_team_sync.sh` · `test_team_results.py` · `test_start_bundle.sh` · `test_team_status.sh` · `test_walk_next.sh` · `test_walk_table.py` · `test_merge_check.sh` · `tests/test_human_lines.py` · `test_merge_prep.py` |
+| 3 | `scripts/team_files.py` · `team_write.py` · `job_results.py` · `start_bundle.py` · `team_status.py` · `branch_tip.py` · `walk_table.py` · `conductor_ledger.py` · `merge_check.py`† · `roadmap_write.py`† · `human_lines.py` · `merge_prep.py`† | `references/team-files.md` · `conducting-team.md`†(E2 뒤 — 걸음 보기의 인자 문장 · 「기계가 읽지 않는 글로」 문장) · 머지 준비 담당자의 과제 글 틀 `skills/epic-conductor/references/merge-prep.md`†(E2 뒤 — 스위트 대조에 결과 파일을 주는 문장) · `templates/team/role-worker.md` + 사본† | `tests/test_team_sync.sh` · `test_team_results.py` · `test_start_bundle.sh` · `test_team_status.sh` · `test_walk_next.sh` · `test_walk_table.py` · `test_merge_check.sh` · `tests/test_human_lines.py` · `test_merge_prep.py` |
 | 4 | `scripts/spec_review_bundle.py` | `references/epic-handoff.md` · `conductor-dispatch.md` · `conducting-team.md`†(E2 뒤) · `docreview-profiles/design-doc.md` · `skills/spec-review/SKILL.md` · `skills/epic-conductor/SKILL.md`† · `agents/relay-checker.md`† · `README.md`† · R2 설계문서† | `tests/test_epic_handoff.sh` · `test_spec_review_bundle.sh` · `test_walk_docs.py` · `test_team_docs.py` · `test_conductor_dispatch_reference.sh` · `test_team_review_entry.sh` |
 | 5 | 레포 뿌리의 `shared/settings/team_layout.py`(spec-distill · quality-gates 가 링크로 싣는다) · `scripts/team_write.py` | `templates/team/role-designer.md` · `role-writer.md`(지움) · 레포 뿌리의 `docs/superpowers/roadmaps/designer/` · `writer/`(지움) · `references/team-files.md` · `README.md` · quality-gates 의 판 파일과 변경 기록 | `tests/test_team_layout.py` · `test_team_files.py` · `test_team_rules.py` · `test_team_docs.py` · `test_team_write.sh` · `test_team_sync.sh` · `test_team_stale.sh` · `test_start_bundle.sh` 등 |
 | 6 | `scripts/job_guard.py` · `team_check.py` | `references/team-files.md` | `tests/test_job_results.sh` · `test_team_write.sh` · `test_team_docs.py` |
@@ -571,7 +571,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 | 계획 2 의 머지 전 전체 스위트 대조(AC37) | 계획 2 구현은 공유 스위트 잠금 아래 전체 스위트를 돌리지 않는다(계획 Task 11 Step 4) — 리더의 머지 전 대조가 한 번 잰다 | E4 |
 | 화면 글 지시 두 문장(`skills/spec-review/SKILL.md` 의 위치 문단 끝 문장과 degrade 채널 절의 두 문장)과 그 글자를 무는 테스트 | E4 는 건드리지 않는다 — 2026-12-12 지휘자가 정해 밝혔다(계획 3 앞 설계 대화) | 로드맵 `2026-11-29-obvious-tradeoff-text-brief` 의 E10 |
 | 계획 5 의 머지 전 전체 스위트 대조(AC37) | 계획 5 구현은 공유 스위트 잠금 아래 전체 스위트를 돌리지 않는다(계획 Task 5 Step 4) — 리더의 머지 전 대조가 한 번 잰다 | E4 |
-| `test_start_bundle.sh` 「AC15: design 묶음의 역할 문서는 leader 것이다」 가 역할 문서의 첫 줄로 견줘 어느 역할 문서가 실려도 통과한다(leader · worker 틀의 첫 줄이 같다) | 계획 5 앞부터 있던 약함이다 — 계획 5 의 과제 리뷰가 찾았고 그 계획의 범위(§7)가 아니라 고치지 않았다. 같은 파일의 「준 역할의 역할 문서가 실린다」 는 계획 5 가 worker 틀에만 있는 줄로 고쳤다 계획 3 이 받는다(계획 5 의 판정 T3-M1). | E4 |
+| `test_start_bundle.sh` 「AC15: design 묶음의 역할 문서는 leader 것이다」 가 역할 문서의 첫 줄로 견줘 어느 역할 문서가 실려도 통과한다(leader · worker 틀의 첫 줄이 같다) | 계획 5 앞부터 있던 약함이다 — 계획 5 의 과제 리뷰가 찾았고 그 계획의 범위(§7)가 아니라 고치지 않았다. 같은 파일의 「준 역할의 역할 문서가 실린다」 는 계획 5 가 worker 틀에만 있는 줄로 고쳤다. 계획 3 이 받는다(계획 5 의 판정 T3-M1). | E4 |
 
 ## 번호 대조
 
