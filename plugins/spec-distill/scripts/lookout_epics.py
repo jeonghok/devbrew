@@ -10,6 +10,7 @@
 
 로드맵 문서 · 묶음은 기본 브랜치 커밋에서, 스펙 · 계획은 그 블록의 끝 커밋(없으면 기본 브랜치 커밋)에서 읽는다.
 git 은 `control_plane.run_bounded` 로 남은 시간 안에서 부른다 — 시간을 넘기면 `control_plane.TimedOut` 이 올라간다.
+환경은 `control_plane.git_env` 다 — partial clone 에서 빠진 객체를 원격에서 받아 오지 않는다.
 PR 귀속은 컨트롤 플레인(`control_plane.pr_fact`)과 같은 규칙이다: 에픽 PR 절에 적힌 번호가 있으면 그 PR 하나, 없으면 같은
 레포에서 그 브랜치로 기본 브랜치에 연 PR 전부(기본 브랜치를 모르면 귀속하지 않는다).
 """
@@ -43,7 +44,7 @@ UNCHECKED = (3, 4)   # 상태 계산의 검사 불가 종료 코드
 # ── git ──────────────────────────────────────────────────────────────────────
 
 def _git(cwd: str, deadline, *args):
-    rc, out = cp.run_bounded(["git", *args], cwd, None, deadline, "git " + args[0])
+    rc, out = cp.run_bounded(["git", *args], cwd, cp.git_env(), deadline, "git " + args[0])
     return rc, out.decode("utf-8", "replace")
 
 

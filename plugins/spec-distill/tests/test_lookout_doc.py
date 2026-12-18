@@ -134,6 +134,17 @@ class TestReadDoc(DocRepo):
         self.add_worktree()
         self.assertRejected(self.read("docs"), "worktree docs")
 
+    def test_partial_clone_does_not_fetch_the_missing_blob(self):   # 설계 §3 · §11 — 수집기는 원격을 받아 오지 않는다
+        self.g("push", "-q", "origin", BRANCH)
+        pc = self.partial_clone("pc")   # trunk 만 체크아웃했다 — feature/b1 의 docs/s.md blob 은 원격에만 있다
+        blob = self.g("rev-parse", "%s:%s" % (self.tip, DOC))
+        self.assertFalse(self.has_object(pc, blob))   # 전제
+        got = ld.read_doc(str(pc), BRANCH, DOC, self.tip, cp.Deadline(30))
+        self.assertRejected(got, "partial clone")
+        self.assertIn("git cat-file", got["reason"])
+        self.assertFalse(self.has_object(pc, blob))   # 받아 오지 않았다
+        self.assertTrue(self.has_object(pc, blob, fetch=True))   # 양성 대조 — 원격에서 받아 올 수 있던 blob 이다
+
     def test_rejects_non_utf8(self):
         wt = self.add_worktree()
         (wt / DOC).write_bytes(b"\xff\xfe\x00")

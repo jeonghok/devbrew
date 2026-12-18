@@ -597,11 +597,16 @@ def read_capped(path, limit: int) -> str:
     return data.decode("utf-8")
 
 
+def git_env(**extra) -> dict:
+    """읽기만 하는 git 의 환경 — 잠금 파일을 만들지 않고 · 묻지 않고 · partial clone 에서 빠진 객체를 원격에서 받아 오지
+    않는다(빠진 객체는 「읽지 못했다」 가 된다). 오류 글은 영어(LC_ALL=C)다. extra 는 그 위에 얹는다."""
+    return dict(os.environ, GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1", LC_ALL="C", **extra)
+
+
 class Repo:
     def __init__(self, cwd: str, deadline: Deadline):
         self.cwd, self.deadline = cwd, deadline
-        self.env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0",
-                        GIT_NO_LAZY_FETCH="1", LC_ALL="C")
+        self.env = git_env()
 
     def raw(self, *args, data=None):
         """(rc, 표준 출력 바이트) — 시간 예산 안에서 허용 목록의 git 만. data 는 표준 입력."""

@@ -56,7 +56,7 @@ def _problem(repo, part: str, ref: str, reason: str) -> dict:
 
 def _git(folder: str, deadline, *args):
     """(rc, 표준 출력 글). 폴더가 없거나 git 을 실행하지 못하면 rc 127."""
-    rc, out = cp.run_bounded(["git", *args], folder, None, deadline, "git " + args[0])
+    rc, out = cp.run_bounded(["git", *args], folder, cp.git_env(), deadline, "git " + args[0])
     return rc, out.decode("utf-8", "surrogateescape")
 
 
@@ -71,7 +71,7 @@ def common_dir(folder: str) -> tuple:
     try:
         p = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=folder,
                            stdin=subprocess.DEVNULL, capture_output=True, timeout=BUDGET,
-                           env=dict(os.environ, LC_ALL="C", GIT_OPTIONAL_LOCKS="0"))
+                           env=cp.git_env())
     except subprocess.TimeoutExpired:
         return None, "git rev-parse 가 %d초 안에 끝나지 않아 git 레포인지 확인하지 못했다" % BUDGET
     except OSError as exc:

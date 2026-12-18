@@ -14,6 +14,7 @@
 4. 본문이 UTF-8 이 아니면 거절한다.
 
 git 은 `control_plane.run_bounded` 로 남은 시간 안에서 부른다 — 시간을 넘기면 `control_plane.TimedOut` 이 올라간다.
+환경은 `control_plane.git_env` 다 — partial clone 에서 빠진 blob 은 원격에서 받아 오지 않고 「읽지 못했다」 가 된다.
 """
 from __future__ import annotations
 
@@ -35,8 +36,8 @@ def _no(reason: str) -> dict:
     return {"ok": False, "reason": reason}
 
 
-def _git(folder: str, deadline, *args, env=None):
-    return cp.run_bounded(["git", *args], folder, env, deadline, "git " + args[0])
+def _git(folder: str, deadline, *args, **env):
+    return cp.run_bounded(["git", *args], folder, cp.git_env(**env), deadline, "git " + args[0])
 
 
 def _rel_problem(rel):
@@ -101,8 +102,8 @@ def _from_commit(folder: str, rel: str, commit, deadline) -> dict:
     if rc != 0 or out.strip() != b"commit":
         return _no("그 레포에 커밋 %s 가 없다" % commit)
     path = posixpath.normpath(rel)
-    env = dict(os.environ, GIT_LITERAL_PATHSPECS="1")   # 경로를 패턴이 아닌 글자 그대로
-    rc, out = _git(folder, deadline, "ls-tree", "-z", "--full-tree", commit, "--", path, env=env)
+    rc, out = _git(folder, deadline, "ls-tree", "-z", "--full-tree", commit, "--", path,
+                   GIT_LITERAL_PATHSPECS="1")   # 경로를 패턴이 아닌 글자 그대로
     if rc != 0:
         return _no("커밋 %s 의 항목을 읽지 못했다(git ls-tree 가 %d 로 끝났다)" % (commit, rc))
     entry = None

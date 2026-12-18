@@ -6,12 +6,16 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_l
 """
 from __future__ import annotations
 
+import contextlib
 import copy
+import importlib
+import io
 import os
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from conductor_branch_fixture import (ALPHA, BETA, ENV, ROADMAPS, SID, StateRepoCopy, rm,  # noqa: E402
@@ -28,6 +32,16 @@ PLAN = "docs/superpowers/plans/2026-01-06-b1.md"
 SPEC_A1 = "docs/superpowers/specs/2026-01-07-a1-design.md"
 T_SPEC, T_APPROVE, T_PLAN = "2026-01-04T10:00:00+09:00", "2026-01-05T10:00:00+09:00", "2026-01-06T10:00:00+09:00"
 ORIGIN = "https://github.com/o/r.git"
+# 설정만 읽고 객체에 닿지 않는 git — origin 주소(`gh_repo._origin_url`). 빠진 객체를 받아 올 일이 없다.
+CONFIG_ONLY = ("remote",)
+
+
+def git_verb(argv: list) -> str:
+    """git 명령줄의 하위 명령 — 앞의 `-c <값>` · `-C <폴더>` 는 건너뛴다."""
+    rest = argv[1:]
+    while rest and rest[0] in ("-c", "-C"):
+        rest = rest[2:]
+    return rest[0] if rest else ""
 
 
 def spec_text(bundle: str, record: str = "") -> str:
@@ -285,6 +299,43 @@ class Epics(StateRepoCopy):
     def epic_problems(self, atlas, rel=rm(BETA)):
         item, problems = self.entry(rel, atlas=atlas)
         return item["epics"][0], [p for p in problems if p[0] == "epic"]
+
+    def test_partial_clone_does_not_fetch_the_missing_blob(self):   # 설계 §3 · §11 — 수집기는 원격을 받아 오지 않는다
+        pc = self.partial_clone("pc")
+        self.g("checkout", "-q", "feature/b1", repo=pc)   # 끝 커밋의 blob 만 받는다 — 승인 전 스펙 판은 원격에만 있다
+        self.g("checkout", "-q", "trunk", repo=pc)
+        before = self.g("rev-parse", "feature/b1~2:" + SPEC)
+        self.assertFalse(self.has_object(pc, before))   # 전제
+        atlas = cp.atlas(str(pc), cp.Deadline(cp.SHOW_BUDGET))
+        report = dict((p, r) for p, r in atlas["items"])[rm(BETA)]
+        item, problems = le.roadmap_entry(str(pc), rm(BETA), report, atlas, state_root(str(pc)), None,
+                                          cp.Deadline(cp.SHOW_BUDGET))
+        e = next(e for e in item["epics"] if e["id"] == "B1")
+        self.assertEqual((e["spec"]["path"], e["spec"]["first_commit_at"]), (SPEC, T_SPEC))   # 양성 대조 — 스펙을 찾아 읽었다
+        self.assertIsNone(e["spec"]["approved_at"])   # 승인 줄이 들어온 때는 빠진 판을 견줘야 안다
+        self.assertIn(("epic", "%s B1" % rm(BETA), "%s 승인된 때 — git log 이 128 로 끝났다" % SPEC), problems)
+        self.assertFalse(self.has_object(pc, before))   # 받아 오지 않았다
+        self.assertTrue(self.has_object(pc, before, fetch=True))   # 양성 대조 — 원격에서 받아 올 수 있던 blob 이다
+
+    def test_every_git_call_of_the_collector_stays_local(self):   # 설계 §3 · §11 — 수집기가 부르는 git 전부
+        lc = importlib.import_module("lookout_collect")
+        calls, real = [], subprocess.Popen
+
+        def spy(*args, **kw):
+            argv = [str(a) for a in (args[0] if args else kw["args"])]
+            if os.path.basename(argv[0]) == "git":
+                env = os.environ if kw.get("env") is None else kw["env"]
+                calls.append((git_verb(argv), env.get("GIT_NO_LAZY_FETCH")))
+            return real(*args, **kw)
+
+        os.environ.pop("GIT_NO_LAZY_FETCH", None)   # 부른 쪽이 넘기지 않으면 빈 값이다(setUp 의 patch.dict 가 되돌린다)
+        with mock.patch.object(lc.ls, "list_sessions", return_value=[]), mock.patch.object(subprocess, "Popen", spy), \
+                contextlib.redirect_stdout(io.StringIO()):
+            lc.main(["status", "--no-github", str(self.w)])
+            lc.main(["doc", "--folder", str(self.w), "--branch", "feature/b1", "--path", SPEC, "--commit", self.b1_tip])
+        verbs = {verb for verb, _lazy in calls}
+        self.assertLessEqual({"rev-parse", "worktree", "show", "log", "ls-tree", "cat-file"}, verbs)   # 양성 대조 — 몫마다 불렀다
+        self.assertEqual([c for c in calls if c[0] not in CONFIG_ONLY and c[1] != "1"], [])
 
     def test_unreadable_bundle_says_so(self):
         atlas = self.atlas()
