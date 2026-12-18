@@ -367,7 +367,7 @@ grep -qF '다음 질문의 선택지에 「이 주제를 더 파기」를 둔다
 # --- V15: /compact 권유 · 압축 게이트 꼴 부재 락 (AC1 · AC9) ---
 # 스코프 = prod_files 그대로(README.md 포함, CHANGELOG.md · tests/ 제외) + spec-distill 이 심볼릭 링크로 싣는
 # 공용 파일 전부(tests/ 밖). prod_files 의 find 는 `-type f` 라 링크를 건너뛰므로 `-type l` 로 따로 모은다 —
-# 사람에게 보이는 글 규칙(plain-language.md) · 질문 글을 만드는 docreview_ask.py 도 링크로 실린다.
+# 질문 글을 만드는 docreview_ask.py 도 링크로 실린다.
 # grep 은 인자로 받은 링크를 따라 읽고, 링크와 실파일은 겹치지 않는다(실파일은 shared/ 에 있어 prod_files 밖).
 SHARED_RD="$REPO_ROOT/shared/docreview/references/reviewing-document.md"
 if [[ -f "$SHARED_RD" && ! -L "$SHARED_RD" && "$SD/references/reviewing-document.md" -ef "$SHARED_RD" ]]; then
@@ -388,8 +388,8 @@ if [[ "$v15_git_n" =~ ^[1-9][0-9]*$ && ${#v15_links[@]} -eq $v15_git_n ]]; then
 else
   no "V15: 모은 링크 ${#v15_links[@]}개가 git 이 추적하는 링크 수(${v15_git_n})와 다르다 — 링크 모으기가 깨졌거나 커밋 안 된 링크가 있다"
 fi
-# 이름을 든 공용 파일 — 사람에게 보이는 글 규칙 · 질문 글 · 리뷰 절차가 코퍼스에 실제로 들었는지 본다.
-for v15_named in "$SHARED_RD" "$REPO_ROOT/shared/style/plain-language.md" "$REPO_ROOT/shared/docreview/scripts/docreview_ask.py"; do
+# 이름을 든 공용 파일 — 질문 글 · 리뷰 절차가 코퍼스에 실제로 들었는지 본다.
+for v15_named in "$SHARED_RD" "$REPO_ROOT/shared/docreview/scripts/docreview_ask.py"; do
   v15_hit=0
   for f in ${v15_links[@]+"${v15_links[@]}"}; do [[ "$f" -ef "$v15_named" ]] && v15_hit=1; done
   if [[ $v15_hit -eq 1 ]]; then

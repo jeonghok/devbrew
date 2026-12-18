@@ -113,7 +113,7 @@ assert_contains "$(cat "$S")" 'canonical mismatch' "step-6 rejects on canonical 
 # final summary contract
 assert_file_grep "$S" '라운드.*히스토리|round.*history|커밋 SHA|commit SHA' "final summary: rounds + commit SHAs"
 
-# 사전 검사 줄이 지침을 실은 뒤에도 kill switch 목록 절이 압축 뒤 다시 붙는 앞 5,000토큰 안에서 시작한다.
+# 사전 검사 줄 자리에 감시줄을 끼운 글에서 kill switch 목록 절이 압축 뒤 다시 붙는 앞 5,000토큰 안에서 시작한다.
 # 근사는 보수(cons) 쪽으로 잰다 — tools/plain-language/token_boundary.py 의 같은 함수다.
 ks_lines="$(grep -n '^## kill switch$' "$S" | cut -d: -f1)"
 gate_line="$(grep -n '^## 진입 게이트' "$S" | head -1 | cut -d: -f1)"
@@ -123,16 +123,14 @@ import io, sys
 sys.path.insert(0, "tools/plain-language")
 import token_boundary as tb
 L = io.open(sys.argv[1], encoding="utf-8").read().split("\n")
-G = io.open(sys.argv[2], encoding="utf-8").read()
-G = G if G.endswith("\n") else G + "\n"
 pre = [i for i, l in enumerate(L) if l.startswith("!") and "entry_preflight.py" in l]
 if len(pre) != 1:
     print("no"); sys.exit(0)
-M = L[:pre[0]] + G[:-1].split("\n") + ["[devbrew-entry] ok plugin=quality-gates skill=artifact-critique root=/r"] + L[pre[0] + 1:]
+M = L[:pre[0]] + ["[devbrew-entry] ok plugin=quality-gates skill=artifact-critique root=/r"] + L[pre[0] + 1:]
 ks = [i + 1 for i, l in enumerate(M) if l == "## kill switch"]
 b = tb.boundary(M, "cons", True)
 print((ks[0] if len(ks) == 1 else 0), len(M) + 1 if b is None else b + 1)
-' "$S" shared/style/plain-language.md)"
+' "$S")"
 ks_loaded="${loaded%% *}"
 bound="${loaded##* }"
 [ "$loaded" = "no" ] && ks_loaded="" && bound=""
@@ -144,7 +142,7 @@ fi
 if [ "$loaded" = "no" ]; then
   no "사전 검사 줄이 정확히 하나가 아니다"
 elif [ -n "$ks_loaded" ] && [ "$ks_loaded" -gt 0 ] && [ -n "$bound" ] && [ "$ks_loaded" -lt "$bound" ]; then
-  ok "kill switch 목록 절이 앞 5,000토큰 안에서 시작한다(지침이 실린 글 L${ks_loaded} · 경계 L${bound})"
+  ok "kill switch 목록 절이 앞 5,000토큰 안에서 시작한다(감시줄을 끼운 글 L${ks_loaded} · 경계 L${bound})"
 else
   no "kill switch 목록 절(L${ks_loaded:-?})이 앞 5,000토큰 경계(L${bound:-?}) 밖이다"
 fi
