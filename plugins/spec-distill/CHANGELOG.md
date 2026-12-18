@@ -1,11 +1,24 @@
 # Changelog
 
-## [12.19.0] — 2026-12-17
+## [12.20.0] — 2026-12-19
 
 ### Removed
 - 진입 skill 이 「사람에게 쓰는 글」 공통 지침을 더는 싣지 않는다 — 사전 검사 줄의 출력은 감시줄 한 줄과 켜진 끄기 변수 줄뿐이다. 모델이 사용자에게 말하는 방식은 Claude Code 기본 지침에 맡긴다. `references/plain-language.md` 링크를 지웠다.
 - 지침을 읽지 못했을 때 내던 `[devbrew-guideline]` 알림 줄이 없어졌다.
 - 그 지침을 가리키던 구절을 걷었다 — 지휘자 skill 의 「보이기」, spec-review 의 다음 단계 줄, 넘김 지시(`brief-handoff.md` · `epic-handoff.md`), `conductor-dispatch.md` 의 「사람 자리」.
+
+## [12.19.0] — 2026-12-17
+
+### Changed
+- team 형식의 역할이 leader · worker 둘이 됐다.
+- `--role designer` · `--role writer` 는 모르는 역할로 거절된다.
+- `designer` · `writer` 를 팀 이름 · 과제 이름으로 쓸 수 있다.
+- 머리 `role` 이 `designer` · `writer` 인 결과 파일은 「역할 이름이 아니다」 로 읽힌다.
+- 팀 규칙 줄의 `조건: 역할=designer|writer` 는 규칙 검사에서 값 문제로 나온다.
+- 이미 깐 레포의 `designer/` · `writer/` 폴더는 생성기 · 검사가 더는 역할 문서로 읽지 않으니 지워도 된다(그 안의 `CLAUDE.md` 는 로드맵으로 세지 않는다).
+
+### Removed
+- 역할 문서 틀 `role-designer.md` · `role-writer.md` 를 걷었다.
 
 ## [12.18.7] — 2026-12-17
 
