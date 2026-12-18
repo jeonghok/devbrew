@@ -6,6 +6,7 @@ compute-test-scope-candidates.sh 가 git 리포 확인 · 리포 루트로 옮�
 <SCRIPT_DIR> 는 링크를 풀지 않은 .sh 의 폴더다 — 형제 resolve-baseline.sh 를 거기서 부른다.
 인자 · 출력 · 종료 코드의 약속은 compute-test-scope-candidates.sh 머리말에 있다.
 """
+import errno
 import os
 import re
 import stat
@@ -79,8 +80,15 @@ def unloadable(name):
     return None
 
 
-def unreadable_lock(name):
-    die4("`# guards:` 를 확인하지 못한 tests/ 아래 .sh 가 있다 — 읽지 못한다: " + show(name))
+def reason(e):
+    """OSError 의 까닭 — 오류 이름(언어 설정과 상관없이 같다)과 OS 의 설명."""
+    code = errno.errorcode.get(e.errno, "?") if e.errno is not None else "?"
+    return code + ": " + (e.strerror or str(e))
+
+
+def unreadable_lock(name, why=None):
+    die4("`# guards:` 를 확인하지 못한 tests/ 아래 .sh 가 있다 — 읽지 못한다"
+         + ("(" + why + ")" if why else "") + ": " + show(name))
 
 
 def git_out(args, what):
@@ -162,8 +170,8 @@ def read_head_worktree(name):
         return None
     except (FileNotFoundError, NotADirectoryError):
         return None            # 지운 락이거나 대상 없는 링크 — 읽을 선언이 없다(들어가지 못하면 권한 오류다)
-    except OSError:
-        unreadable_lock(name)  # 권한 · 링크를 끝까지 따라가지 못함(ELOOP) — 선언이 있는지 모른다
+    except OSError as e:
+        unreadable_lock(name, reason(e))  # 권한 · 링크를 끝까지 따라가지 못함(ELOOP) — 선언이 있는지 모른다
 
 
 def read_heads_tree(locks):
@@ -208,12 +216,15 @@ def guarded_locks(decls, changed):
     decls = [(n, d) for n, d in decls if d]
     if not decls or not changed:
         return set()
+    for n, d in decls:
+        if "\0" in d:   # 명령 인자에 실을 수 없다 — 어느 락인지 대고 멈춘다
+            die4("`# guards:` 선언에 NUL 글자가 든 tests/ 아래 .sh 가 있다 — 선언을 글롭으로 나누지 못한다: " + show(n))
     feed = b"".join(os.fsencode(p) + b"\0" for p in sorted(changed, key=os.fsencode))
     try:
         res = subprocess.run(["bash", "-c", BASH_MATCH, "bash"] + [d for _, d in decls],
                              input=feed, stdout=subprocess.PIPE)
-    except (OSError, ValueError) as e:
-        die4("`# guards:` 글롭을 맞출 bash 를 실행하지 못했다(" + str(e) + ")")
+    except OSError as e:
+        die4("`# guards:` 글롭을 맞출 bash 를 실행하지 못했다(" + reason(e) + ")")
     if res.returncode != 0:
         die4("`# guards:` 글롭을 맞추는 bash 가 실패했다(종료 코드 " + str(res.returncode) + ")")
     hit = set()
@@ -244,11 +255,13 @@ def baseline(script_dir):
     try:
         res = subprocess.run([os.path.join(script_dir, "resolve-baseline.sh")],
                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                             stderr=subprocess.DEVNULL)
-    except OSError:
-        die4("resolve-baseline.sh 를 실행하지 못했다")
+                             stderr=subprocess.PIPE)
+    except OSError as e:
+        die4("resolve-baseline.sh 를 실행하지 못했다(" + reason(e) + ")")
     if res.returncode != 0:
-        die4("resolve-baseline.sh 를 실행하지 못했다")
+        last = [l for l in res.stderr.decode("utf-8", "replace").splitlines() if l.strip()][-1:]
+        die4("resolve-baseline.sh 가 종료 코드 " + str(res.returncode) + " 로 끝났다"
+             + (" — " + show(last[0].strip()) if last else ""))
     kv = {}
     for line in res.stdout.decode("utf-8", "replace").splitlines():
         parts = line.split()

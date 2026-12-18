@@ -369,7 +369,6 @@ case_sparse_absent_test_not_candidate() {
   want "$out" "web/bar.test.ts" "sparse: 남은 바뀐 테스트는 후보다(짝)"
   rmrepo
 }
-# 끝 쪽으로 거르는 단계가 실패하면 「후보 없음」이 아니라 exit 4 다(R17).
 # 이름에 큰따옴표 · 역슬래시가 든 테스트도 보통 이름처럼 후보다 — git 이 따옴표로 감싼 글자가 아니라 디스크의 이름이 나간다.
 quoted_layout() { printf 'x\n' > 'lib/tests/test_a"b.py'; printf 'x\n' > 'lib/tests/test_c\d.py'; }
 case_quoted_name_is_a_candidate() {
@@ -460,6 +459,7 @@ case_unreadable_guards_lock_is_exit_4() {
   chmod 644 "$R/lib/tests/test_lock.sh"; trap - EXIT
   assert_eq "$rc:$out" "4:" "guards_unreadable: 읽지 못한 락이 있으면 exit 4 · stdout 비어 있음"
   assert_contains "$err" "lib/tests/test_lock.sh" "guards_unreadable: 읽지 못한 락의 경로를 싣는다"
+  assert_contains "$err" "EACCES" "guards_unreadable: 읽지 못한 까닭(오류 이름)을 싣는다"
   out=$(cands); rc=$?
   assert_eq "$rc" "0" "guards_unreadable: 권한을 되돌리면 exit 0(짝)"
   want "$out" "lib/tests/test_lock.sh" "guards_unreadable: 권한을 되돌리면 락이 후보다(짝)"
@@ -794,6 +794,73 @@ case_missing_python_part_is_exit_4() {
   want "$out" "tests/test_foo.py" "missing_py: 계산 부분을 두면 이름 일치 테스트가 후보다(짝)"
   rm -rf "$W"; rmrepo
 }
+# 기준선 스크립트(resolve-baseline.sh)를 실행하지 못하거나 그것이 실패하면 exit 4 이고, 왜 못 했는지를 싣는다 —
+# 실행하지 못한 오류 이름, 또는 그 스크립트의 종료 코드와 stderr 마지막 줄.
+case_baseline_failure_states_reason() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local W out rc err; W=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
+  cp -L "$SUT" "$SCRIPTS/compute-test-scope-candidates.py" "$SCRIPTS/resolve-baseline.sh" "$W/"
+  out=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>/dev/null ); rc=$?
+  assert_eq "$rc" "0" "baseline_reason: 멀쩡한 사본은 exit 0(짝)"
+  chmod 644 "$W/resolve-baseline.sh"
+  out=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>&1 >/dev/null )
+  assert_eq "$rc:$out" "4:" "baseline_reason: 실행 비트가 없으면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "EACCES" "baseline_reason: 실행하지 못한 까닭(오류 이름)을 싣는다"
+  printf '#!/bin/bash\necho "baseline-boom" >&2\nexit 3\n' > "$W/resolve-baseline.sh"; chmod +x "$W/resolve-baseline.sh"
+  out=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>&1 >/dev/null )
+  assert_eq "$rc:$out" "4:" "baseline_reason: 기준선 스크립트가 실패하면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "종료 코드 3" "baseline_reason: 기준선 스크립트의 종료 코드를 싣는다"
+  assert_contains "$err" "baseline-boom" "baseline_reason: 기준선 스크립트의 stderr 를 싣는다"
+  rm -rf "$W"; rmrepo
+}
+# `# guards:` 선언 줄에 NUL 이 든 락은 선언을 글롭으로 나눌 수 없다 — exit 4 이고, bash 탓이 아니라 그 락의 이름을 댄다.
+nul_lock_layout() { { printf '#!/bin/bash\n'; printf '# %s: src/**\000x\n' guards; } > lib/tests/test_nul.sh; }
+case_nul_guards_declaration_names_the_lock() {
+  mkrepo nul_lock_layout; ( cd "$R" && echo y > web/bar.ts )
+  local out rc err; out=$(cands); rc=$?; err=$( (cd "$R" && bash "$SUT") 2>&1 >/dev/null )
+  assert_eq "$rc:$out" "4:" "nul_decl: 선언에 NUL 이 든 락이 있으면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "lib/tests/test_nul.sh" "nul_decl: 그 락의 경로를 싣는다"
+  assert_not_contains "$err" "bash 를 실행하지 못했다" "nul_decl: bash 를 실행하지 못한 것으로 말하지 않는다"
+  ( cd "$R" && rm lib/tests/test_nul.sh ); out=$(cands); rc=$?
+  assert_eq "$rc" "0" "nul_decl: 그 락을 지우면 exit 0(짝)"
+  want "$out" "web/bar.test.ts" "nul_decl: 그 락을 지우면 이름 일치 테스트가 후보다(짝)"
+  rmrepo
+}
+# 글롭을 맞추는 bash 가 실패하면 걸린 락을 모르는 것이다 — 「걸린 락 없음」으로 넘어가지 않고 exit 4 다.
+case_guards_bash_failure_is_exit_4() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local S out rc; S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
+  cat > "$S/bash" <<'SHIM'
+#!/bin/bash
+[ "${1:-}" = -c ] || exec /bin/bash "$@"
+case "$2" in *'case "$p" in'*) exit 3 ;; esac
+exec /bin/bash "$@"
+SHIM
+  chmod +x "$S/bash"
+  out=$( cd "$R" && PATH="$S:$PATH" /bin/bash "$SUT" 2>/dev/null ); rc=$?
+  rm -rf "$S"
+  assert_eq "$rc:$out" "4:" "guards_bash_fail: 글롭을 맞추는 bash 가 실패하면 exit 4 · stdout 비어 있음"
+  out=$(cands); rc=$?
+  assert_eq "$rc" "0" "guards_bash_fail: bash 가 멀쩡하면 exit 0(짝)"
+  want "$out" "lib/tests/test_lock.sh" "guards_bash_fail: bash 가 멀쩡하면 걸린 락이 후보다(짝)"
+  rmrepo
+}
+# python3 이 없으면 계산하지 못한다 — 「후보 없음」이 아니라 exit 4 다.
+case_missing_python3_is_exit_4() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local S out rc err g; S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
+  g=$(command -v git); ln -s "$g" "$S/git"; ln -s "$(command -v dirname)" "$S/dirname"
+  out=$( cd "$R" && PATH="$S" /bin/bash "$SUT" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && PATH="$S" /bin/bash "$SUT" 2>&1 >/dev/null )
+  rm -rf "$S"
+  assert_eq "$rc:$out" "4:" "no_python3: python3 이 없으면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "python3" "no_python3: python3 이 없어서 멈췄다고 싣는다"
+  out=$(cands); rc=$?
+  assert_eq "$rc" "0" "no_python3: python3 이 있으면 exit 0(짝)"
+  rmrepo
+}
 
 for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration case_gitlink_in_place_of_test_not_candidate case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
@@ -810,6 +877,8 @@ for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration
          case_control_byte_name_is_a_candidate case_dangling_sh_link_is_not_exit_4 case_deleted_newline_test_is_not_exit_4 \
          case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 case_repo_module_is_not_imported \
          case_guards_any_glob_matches case_missing_python_part_is_exit_4 \
+         case_baseline_failure_states_reason case_nul_guards_declaration_names_the_lock \
+         case_guards_bash_failure_is_exit_4 case_missing_python3_is_exit_4 \
          case_guards_glob_uses_bash_case case_line_splitting_name_is_exit_4 case_non_utf8_topic_name_is_exit_4 \
          case_looped_parent_is_exit_4 case_looped_guards_lock_is_exit_4 case_unreadable_python_part_is_exit_4 \
          case_guards_split_needs_no_temp_file case_guards_glob_is_not_expanded_on_disk \
