@@ -41,7 +41,7 @@ BUDGET = cp.SHOW_BUDGET      # 폴더 하나의 확인 · `doc` 의 문서 하�
 MAP_BUDGET = 60.0            # worktree 목록과 지도 — 로드맵마다 상태를 계산해서 가장 오래 걸린다
 GH_BUDGET = 30.0             # GitHub — 물을 것 모으기와 질의 전부. 별칭이 많으면 질의가 여럿이다
 GH_TIMEOUT = 20.0            # GitHub 질의 하나 — 멈춘 질의 하나가 GitHub 몫을 다 쓰지 않게
-DOCS_BUDGET = 30.0           # 로드맵 문서 전부 — 로드맵 · 스펙 · 계획의 글과 커밋 시각
+DOCS_BUDGET = 30.0           # 로드맵 문서 전부 — 로드맵 · 스펙 · 계획의 글과 커밋 시각, 끝난 에픽의 계획 찾기까지
 GH_KEYS = ("login", "open_issues", "prs", "prs_more")
 NOT_A_REPO_RC, NOT_A_REPO = 128, "not a git repository"   # git 이 레포 밖에서 내는 종료 코드와 오류 글(LC_ALL=C)
 

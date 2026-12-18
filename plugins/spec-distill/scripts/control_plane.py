@@ -554,17 +554,19 @@ def kill_group(proc):
         pass
 
 
-def run_bounded(argv, cwd, env, deadline: Deadline, what: str, data=None):
-    """(rc, 표준 출력 바이트). data 가 있으면 표준 입력으로 준다. 남은 시간을 넘기면 프로세스 묶음째 죽이고 TimedOut."""
+def run_bounded(argv, cwd, env, deadline: Deadline, what: str, data=None, err=False):
+    """(rc, 표준 출력 바이트) — err 면 (rc, 표준 출력 바이트, 표준 오류 바이트). data 가 있으면 표준 입력으로 준다.
+    남은 시간을 넘기면 프로세스 묶음째 죽이고 TimedOut."""
     deadline.left(what)
     try:
         proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL if data is None else subprocess.PIPE,
-                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE if err else subprocess.DEVNULL,
+                                start_new_session=True)
     except (OSError, subprocess.SubprocessError):
-        return 127, b""
+        return (127, b"", b"") if err else (127, b"")
     try:
         deadline.procs.add(proc)
-        out, _err = proc.communicate(input=data, timeout=deadline.left(what))
+        out, errout = proc.communicate(input=data, timeout=deadline.left(what))
     except BaseException as exc:
         kill_group(proc)
         try:
@@ -576,7 +578,7 @@ def run_bounded(argv, cwd, env, deadline: Deadline, what: str, data=None):
         raise
     finally:
         deadline.procs.discard(proc)
-    return proc.returncode, out
+    return (proc.returncode, out, errout or b"") if err else (proc.returncode, out)
 
 
 def read_capped(path, limit: int) -> str:

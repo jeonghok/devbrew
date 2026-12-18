@@ -10,6 +10,7 @@
 
 로드맵 문서 · 묶음은 기본 브랜치 커밋에서, 스펙 · 계획은 그 블록의 끝 커밋(없으면 기본 브랜치 커밋)에서 읽는다.
 git 은 `control_plane.run_bounded` 로 남은 시간 안에서 부른다 — 시간을 넘기면 `control_plane.TimedOut` 이 올라간다.
+`roadmap_status.Git` 으로 읽는 끝난 에픽의 계획 찾기(`plans_on_default`)도 같은 마감 안에서 부른다(`_DeadlineGit`).
 환경은 `control_plane.git_env` 다 — partial clone 에서 빠진 객체를 원격에서 받아 오지 않는다.
 PR 귀속은 컨트롤 플레인(`control_plane.pr_fact`)과 같은 규칙이다: 에픽 PR 절에 적힌 번호가 있으면 그 PR 하나, 없으면 같은
 레포에서 그 브랜치로 기본 브랜치에 연 PR 전부(기본 브랜치를 모르면 귀속하지 않는다).
@@ -46,6 +47,22 @@ UNCHECKED = (3, 4)   # 상태 계산의 검사 불가 종료 코드
 def _git(cwd: str, deadline, *args):
     rc, out = cp.run_bounded(["git", *args], cwd, cp.git_env(), deadline, "git " + args[0])
     return rc, out.decode("utf-8", "replace")
+
+
+class _DeadlineGit(RS.Git):
+    """`roadmap_status.Git` 그대로이되 git 을 `control_plane.run_bounded` 로 받은 마감 안에서 부른다 — 넘기면
+    `control_plane.TimedOut`. 허용 하위 명령 · 명령줄 · 환경은 `roadmap_status.Git` 의 것이다."""
+
+    def __init__(self, cwd: str, deadline):
+        super().__init__(cwd)
+        self.deadline = deadline
+
+    def run_err(self, *args, env=None):
+        if not args or args[0] not in RS.GIT_ALLOWED:
+            raise RuntimeError("허용하지 않은 git 하위 명령: %r" % (args[:1],))
+        rc, out, err = cp.run_bounded(["git", "-c", "core.quotePath=false", *args], self.cwd,
+                                      self.env if env is None else env, self.deadline, "git " + args[0], err=True)
+        return rc, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
 
 
 def _show(cwd: str, deadline, commit, path: str):
@@ -264,14 +281,14 @@ def _plan(cwd, deadline, tree, path, ref, problems):
             "tasks": [{"n": n, "title": t} for n, t in WS.task_heads(text or "")]}
 
 
-def plans_on_default(cwd: str, commit, specs: list, plans_dir):
+def plans_on_default(cwd: str, commit, specs: list, plans_dir, deadline):
     """(계획 경로들, 사유 | None) — 끝 브랜치가 없는 블록(머지됨 · 다음 브랜치 없는 일부 머지)의 계획을 기본 브랜치 커밋에서
     찾는다. 상태 계산(roadmap_status)이 시작 흔적을 볼 때 쓰는 찾기 그대로다: `Git.grep_files` 로 스펙 경로가 적힌 계획
     파일을 고르고 `plan_specs` 로 `**Spec:**` 줄이 그 스펙을 가리키는 것만 남긴다. 단계는 건드리지 않는다.
-    `roadmap_status.Git` 은 마감 시각 없이 git 을 부른다."""
+    git 은 받은 마감 안에서 부른다(`_DeadlineGit`) — 넘기면 `control_plane.TimedOut`."""
     if not commit or not plans_dir:
         return [], "끝난 에픽의 계획을 찾지 못했다 — %s 를 모른다" % ("기본 브랜치 커밋" if not commit else "계획 자리(plans_dir)")
-    git = RS.Git(cwd)
+    git = _DeadlineGit(cwd, deadline)
     found = sorted({p for s in specs for p in git.grep_files(commit, s, plans_dir)
                     if RS.plan_specs(git.blob(commit, p) or "") & set(specs)})
     if git.failures:
@@ -296,7 +313,8 @@ def _epic(cwd, deadline, b, fields, atlas, report, gh, rel, problems) -> dict:
         prs = epic_prs(b.get("id"), branches, report.get("machine"), gh, atlas.get("default_branch"))
     plans = b.get("plans") or []
     if not plans and specs and not b.get("tip"):   # 상태 계산은 끝 브랜치가 없는 블록의 계획을 내지 않는다
-        plans, why = plans_on_default(cwd, atlas.get("default_commit"), specs, (report.get("settings") or {}).get("plans_dir"))
+        plans, why = plans_on_default(cwd, atlas.get("default_commit"), specs, (report.get("settings") or {}).get("plans_dir"),
+                                      deadline)
         if why:
             problems.append(("epic", ref, why))
     return {

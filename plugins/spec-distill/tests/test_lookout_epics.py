@@ -11,8 +11,10 @@ import copy
 import importlib
 import io
 import os
+import shutil
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -22,6 +24,7 @@ from conductor_branch_fixture import (ALPHA, BETA, ENV, ROADMAPS, SID, StateRepo
                                       roadmap_text)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import conductor_state as cs  # noqa: E402
+import roadmap_status as RS  # noqa: E402
 import control_plane as cp  # noqa: E402
 import lookout_epics as le  # noqa: E402
 from state_path import state_root  # noqa: E402
@@ -34,6 +37,7 @@ T_SPEC, T_APPROVE, T_PLAN = "2026-01-04T10:00:00+09:00", "2026-01-05T10:00:00+09
 ORIGIN = "https://github.com/o/r.git"
 # 설정만 읽고 객체에 닿지 않는 git — origin 주소(`gh_repo._origin_url`). 빠진 객체를 받아 올 일이 없다.
 CONFIG_ONLY = ("remote",)
+HANG = 20   # 가짜 `git grep` 이 멈춰 있는 초 — 로드맵 문서 몫(시험에서는 2초)보다 훨씬 길다
 
 
 def git_verb(argv: list) -> str:
@@ -268,6 +272,42 @@ class Epics(StateRepoCopy):
         self.assertEqual((e["stage"], e["spec"]["approved_at"]), ("머지됨", T_APPROVE))
         self.assertEqual([p for p in problems if p[0] == "epic"], [])
 
+    def test_merged_epic_plan_search_stays_inside_the_docs_budget(self):   # 끝난 에픽의 계획 찾기도 로드맵 문서 몫의 마감 안
+        self.merge_b1()
+        atlas = self.atlas()   # 지도는 진짜 git 으로 미리 — 아래 가짜 git 은 이 프로세스의 수집기 몫만 탄다
+        fake = self.t / "hang-bin"
+        fake.mkdir()
+        (fake / "git").write_text('#!/bin/sh\n[ "$1 $2 $3" = "-c core.quotePath=false grep" ] && exec sleep %d\n'
+                                  'exec "%s" "$@"\n' % (HANG, shutil.which("git")), encoding="utf-8")
+        (fake / "git").chmod(0o755)
+        lc = importlib.import_module("lookout_collect")
+        with mock.patch.object(lc.cp, "atlas", return_value=atlas), mock.patch.object(lc, "DOCS_BUDGET", 2.0), \
+                mock.patch.object(lc.ls, "list_sessions", return_value=[]), \
+                mock.patch.dict(os.environ, {"PATH": str(fake) + os.pathsep + os.environ["PATH"]}):
+            start = time.monotonic()
+            out = lc.collect([str(self.w)], github=False)
+            took = time.monotonic() - start
+        self.assertLess(took, HANG / 2, "마감(2초)을 넘긴 git grep 을 기다렸다")
+        self.assertEqual([r["path"] for r in out["repos"][0]["roadmaps"]], [rm(ALPHA)])   # 앞 로드맵은 그대로 나온다
+        beta = [p for p in out["problems"] if p["part"] == "roadmap" and p["ref"] == rm(BETA)]
+        self.assertEqual(len(beta), 1, out["problems"])
+        self.assertTrue(beta[0]["reason"].startswith("로드맵을 읽다가 멈췄다 — TimedOut"), beta)
+
+    def test_deadline_git_answers_like_roadmap_status_git(self):   # 마감만 더했다 — 같은 인자에 같은 (rc, 출력, 오류)
+        plain, bounded = RS.Git(str(self.w)), le._DeadlineGit(str(self.w), cp.Deadline(30))
+        calls = [("grep", "-l", "-z", "-F", "-e", SPEC, "feature/b1", "--", "docs/superpowers/plans"),   # 맞음
+                 ("grep", "-l", "-z", "-F", "-e", "없는 글", "feature/b1", "--", "docs"),                 # 맞는 것 없음(rc 1)
+                 ("grep", "-l", "-e", "x", "no-such-rev", "--", "docs"),                                  # 실패 — 오류 글
+                 ("cat-file", "blob", "feature/b1:" + PLAN)]
+        for args in calls:
+            got, want = bounded.run_err(*args), plain.run_err(*args)
+            self.assertEqual(got, want, args)
+        self.assertEqual([plain.run_err(*a)[0] for a in calls], [0, 1, 128, 0])   # 양성 대조 — 갈래가 다 나왔다
+        self.assertTrue(plain.run_err(*calls[2])[2].strip())                     # 오류 글이 있는 갈래
+        for git in (plain, bounded):   # 허용 밖 하위 명령은 둘 다 거절(변이로 허용 목록이 빠져도 바깥에 나가지 않는 명령으로 잰다)
+            with self.assertRaises(RuntimeError):
+                git.run_err("status", "--porcelain")
+
     def test_merged_epic_without_plans_folder_says_so(self):   # R13 — 계획 자리를 모르면 빈 목록과 사유
         self.merge_b1()
         atlas = self.atlas()
@@ -318,6 +358,7 @@ class Epics(StateRepoCopy):
         self.assertTrue(self.has_object(pc, before, fetch=True))   # 양성 대조 — 원격에서 받아 올 수 있던 blob 이다
 
     def test_every_git_call_of_the_collector_stays_local(self):   # 설계 §3 · §11 — 수집기가 부르는 git 전부
+        self.merge_b1()   # 끝난 에픽 — 계획 찾기(`plans_on_default` 의 git grep)까지 탄다
         lc = importlib.import_module("lookout_collect")
         calls, real = [], subprocess.Popen
 
@@ -334,7 +375,7 @@ class Epics(StateRepoCopy):
             lc.main(["status", "--no-github", str(self.w)])
             lc.main(["doc", "--folder", str(self.w), "--branch", "feature/b1", "--path", SPEC, "--commit", self.b1_tip])
         verbs = {verb for verb, _lazy in calls}
-        self.assertLessEqual({"rev-parse", "worktree", "show", "log", "ls-tree", "cat-file"}, verbs)   # 양성 대조 — 몫마다 불렀다
+        self.assertLessEqual({"rev-parse", "worktree", "show", "log", "ls-tree", "cat-file", "grep"}, verbs)   # 양성 대조 — 몫마다 불렀다
         self.assertEqual([c for c in calls if c[0] not in CONFIG_ONLY and c[1] != "1"], [])
 
     def test_unreadable_bundle_says_so(self):
