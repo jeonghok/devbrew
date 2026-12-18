@@ -1,0 +1,9 @@
+{
+ "meta": {
+  "minutes": 1.9,
+  "codex_failed": true,
+  "reason": "exit_nonzero",
+  "exit_code": 1
+ },
+ "findings": []
+}
