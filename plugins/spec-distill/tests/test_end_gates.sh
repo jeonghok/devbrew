@@ -69,15 +69,14 @@ for lit in '`@<brief-path>` 를 원소로' '줄에는 공통 지시를 글자로
            '`next_phase:` 를 고른 skill 의 완전명으로 바꾼다' '인용 줄로 두지 않는다'; do
   assert_contains "$NEWP" "$lit" "AC23: 「다른 다음 단계의 줄」 문단 «${lit}»"
 done
-# F4 AC3 — 공통 지시 네 문장은 지시 파일의 `## 공통 지시` 절에 산다 — 그 절이 네 문장을 싣는지는 `test_review_handoff_order.sh` F4 AC3 가 등호로 본다(아래 부재 단언의 짝)
+# F4 AC3 — 공통 지시 세 문장은 지시 파일의 `## 공통 지시` 절에 산다 — 그 절이 세 문장을 싣는지는 `test_review_handoff_order.sh` F4 AC3 가 등호로 본다(아래 부재 단언의 짝)
 BHF="$SD/references/brief-handoff.md"
 bhsec() { awk -v h="## $1" '$0==h{f=1;next} f&&/^## /{exit} f' "$BHF" | tr '\n' ' ' | tr -s ' '; }
 BSS="$(bhsec 'brainstorming 지시')"
 [ -n "$BSS" ] && ok "F4(양성 대조): 지시 파일의 brainstorming 지시 절을 떴다" || no "지시 파일의 brainstorming 지시 절 부재 — 원칙 문장 · 묻는 구절 단언이 공허하다"
 for lit in 'confirmed 항목은 근거 있으면 보고 후 재결정 가능, 임의 변경은 금지.' \
            '§3 열린 질문 · §4 조사 · §5 위험을 번호째 입력으로 읽는다' \
-           'brief 의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다.' \
-           '사람에게 쓰는 글의 낱말 규칙(번호·해시는 내용을 문장으로 먼저 쓰고 괄호 안에)을 지킨다.'; do
+           'brief 의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다.'; do
   assert_not_contains "$NEWP" "$lit" "F4 AC3: 「다른 다음 단계의 줄」 문단에는 글자로 없다 «${lit}»"
 done
 assert_contains "$SAMEP" '「같은 턴에서 호출하지 말 것」은 기타 칸 「/new 후」 에만 선다' "AC8: 같은 턴 금지는 기타 칸 「/new 후」 에만 선다"
