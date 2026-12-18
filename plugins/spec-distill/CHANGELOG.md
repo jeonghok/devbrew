@@ -7,6 +7,13 @@
 - 지침을 읽지 못했을 때 내던 `[devbrew-guideline]` 알림 줄이 없어졌다.
 - 그 지침을 가리키던 구절을 걷었다 — 지휘자 skill 의 「보이기」, spec-review 의 다음 단계 줄, 넘김 지시(`brief-handoff.md` · `epic-handoff.md`), `conductor-dispatch.md` 의 「사람 자리」.
 
+## [12.19.1] — 2026-12-19
+
+호출 이름(slash 명령 · skill 이름)은 그대로다.
+
+### Changed
+- 같이 싣는 차등 후보 계산 파일(`compute-test-scope-candidates.sh`)이 지운 테스트 파일을 후보에서 뺀다. spec-distill 은 이 파일로 테스트 수만 센다 — 이름에 큰따옴표 · 역슬래시 · 제어 글자가 든 테스트도 이제 수에 들고, 테스트 목록을 git 에서 읽지 못하면 수 대신 exit 4 로 끝난다.
+
 ## [12.19.0] — 2026-12-17
 
 ### Changed
