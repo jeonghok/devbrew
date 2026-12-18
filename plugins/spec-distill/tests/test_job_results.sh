@@ -11,7 +11,7 @@ trap 'rm -rf "$T"' EXIT
 JRC="$S/job_results.py"
 team_repo && ok "팀 레포를 세웠다(${TM})" || { no "팀 레포를 세우지 못했다 — $(cat "$T/out.txt")"; finish; }
 # 생성기가 깐 공통 문서를 기본 브랜치에 올린다 — 아래 변이의 `add -A` 가 그것을 과제 브랜치에서 더하면 지킬 파일(공통 규칙 파일 사본) 변경이다
-g add -- "${RD}leader" "${RD}designer" "${RD}writer" "${RD}worker" "${RD}HANDBOOK.md" && g commit -qm "공통 문서" && g push -q origin main && g fetch -q origin \
+g add -- "${RD}leader" "${RD}worker" "${RD}HANDBOOK.md" && g commit -qm "공통 문서" && g push -q origin main && g fetch -q origin \
   || { no "공통 문서를 기본 브랜치에 올리지 못했다"; finish; }
 claim || { no "지휘 표지를 쥐지 못했다 — $(cat "$T/led.txt")"; finish; }   # 사람 줄 관문(과제 11)이 대조 전에 결과의 줄을 본다
 
