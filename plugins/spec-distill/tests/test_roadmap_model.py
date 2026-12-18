@@ -367,9 +367,14 @@ class RoadmapVerdict(unittest.TestCase):
 
     def test_role_folders_are_not_roadmaps(self):   # R1 AC8
         text = "---\ntype: roadmap\nsource_brief: b.md\n---\n"
-        for role in ("leader", "designer", "writer", "worker"):
+        for role in ("leader", "worker"):
             verdict, why = M.judge_roadmap(self.DIR + role + "/roadmap.md", lambda p: text, self.DIR)
             self.assertEqual(verdict, "not_roadmap"); self.assertIn("역할 이름", why)
+        for gone in ("designer", "writer"):   # 걷은 역할의 폴더는 로드맵 폴더다(설계 §7)
+            verdict, _ = M.judge_roadmap(self.DIR + gone + "/roadmap.md", lambda p: text, self.DIR)
+            self.assertEqual(verdict, "roadmap", gone)
+            verdict, _ = M.judge_roadmap(self.DIR + gone + "/CLAUDE.md", lambda p: "# 옛 역할 문서\n", self.DIR)
+            self.assertEqual(verdict, "not_roadmap", gone)   # Review Focus 1 — 남은 옛 역할 문서는 읽지 못함이 아니다
         paths = [self.DIR + "HANDBOOK.md", self.DIR + "leader/CLAUDE.md", self.DIR + "x/roadmap.md"]
         entries = M.tree_entries(b"".join(("100644 blob 0\t%s\0" % p).encode("utf-8") for p in paths), self.DIR)
         self.assertEqual(sorted(entries), [self.DIR + "x/roadmap.md"])   # 역할 폴더의 글은 읽지도 않는다

@@ -134,7 +134,7 @@ new_repo() {  # new_repo <새 폴더> — 새 팀 레포를 세우고 공통 문
   mkdir -p "$1" || return 1
   use_repo "$1"
   team_repo || return 1
-  g add -- "${RD}leader" "${RD}designer" "${RD}writer" "${RD}worker" "${RD}HANDBOOK.md" && g commit -qm "공통 문서" \
+  g add -- "${RD}leader" "${RD}worker" "${RD}HANDBOOK.md" && g commit -qm "공통 문서" \
     && g push -q origin main && g fetch -q origin && claim
 }
 
@@ -268,7 +268,7 @@ repo_copy() {
         if [ "$2" = "team" ]; then
           mkdir -p "$src" && use_repo "$src" && team_repo || rc=1
         else
-          repo_copy "$src" team && g add -- "${RD}leader" "${RD}designer" "${RD}writer" "${RD}worker" "${RD}HANDBOOK.md" \
+          repo_copy "$src" team && g add -- "${RD}leader" "${RD}worker" "${RD}HANDBOOK.md" \
             && g commit -qm "공통 문서" && g push -q origin main && g fetch -q origin && claim || rc=1
         fi
         T="$oT"; W="$oW"; CLAUDE_CONFIG_DIR="$oC"; export CLAUDE_CONFIG_DIR
