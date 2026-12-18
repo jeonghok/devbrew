@@ -267,19 +267,19 @@ class Reports(unittest.TestCase):
 class Cancelled(StateRepo):
     """진짜 명령줄에 신호를 보낸다 — 로드맵 둘의 상태 계산이 함께 멈춰 있을 때."""
 
-    def cancel(self, sig, *args):
+    def cancel(self, sig, *args, started=2):
         stubs = Stubs(self.t / "stub", {"*": "hang"})
         try:
-            return self.cancel_with(stubs, sig, args)
+            return self.cancel_with(stubs, sig, args, started)
         finally:
             stubs.kill_left()                                             # tearDown 이 pid 파일을 지우기 전에
 
-    def cancel_with(self, stubs, sig, args):
+    def cancel_with(self, stubs, sig, args, started):
         with open(str(self.t / "out"), "w+", encoding="utf-8") as out:
             proc = subprocess.Popen([sys.executable, "-c", DRIVER, str(Path(cp.__file__).resolve().parent), str(stubs.folder), *args],
                                     cwd=str(self.w), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL)
             try:
-                self.assertTrue(wait_until(lambda: stubs.started() == 2), "상태 계산 둘이 함께 뜨지 않았다")
+                self.assertTrue(wait_until(lambda: stubs.started() == started), "상태 계산이 뜨지 않았다")
                 proc.send_signal(sig)
                 rc = proc.wait(LIMIT)                                     # 예산은 300초다
             finally:
@@ -287,7 +287,7 @@ class Cancelled(StateRepo):
                 proc.wait()
             out.seek(0)
             text = out.read()
-        self.assertEqual(len(stubs.pids()), 4)
+        self.assertEqual(len(stubs.pids()), 2 * started)
         self.assertTrue(wait_until(lambda: not any(alive(p) for p in stubs.pids())), "자식 · 손자가 살아남았다")
         return rc, text
 
@@ -297,15 +297,68 @@ class Cancelled(StateRepo):
         self.assertEqual(rc, 0)
         self.assertIn("취소 신호 %d" % signal.SIGTERM, json.loads(text)["select_error"])
 
-    @unittest.skipIf((os.cpu_count() or 1) < 2, "프로세서가 하나면 둘이 함께 뜨지 않는다")
-    def test_sigterm_statusline(self):
-        self.assertEqual(self.cancel(signal.SIGTERM, "statusline"), (0, cp.TIMED_OUT_LINE + "\n"))
+    def test_sigterm_statusline(self):                                    # 상태줄은 하나씩 돈다 — 하나가 멈춰 있는 동안 둘째는 뜨지 않는다
+        self.assertEqual(self.cancel(signal.SIGTERM, "statusline", started=1), (0, cp.TIMED_OUT_LINE + "\n"))
 
     @unittest.skipIf((os.cpu_count() or 1) < 2, "프로세서가 하나면 둘이 함께 뜨지 않는다")
     def test_ctrl_c_show(self):
         rc, text = self.cancel(signal.SIGINT, "show")
         self.assertNotEqual(rc, 0)
         self.assertEqual(text, "")
+
+
+class SurfaceConcurrency(StateRepo):
+    """상태줄은 로드맵을 하나씩, show · show --json 은 동시에 — 진짜 명령 함수를 프로세스 안에서 부른다(상태 계산만 대역).
+    고정 틀(StateRepo)의 로드맵은 둘(알파 · 베타)이다 — 명령이 시간 초과 · 실패로 일찍 끝나 아무것도 못 쟀을 때 통과하지 않게
+    상태 계산을 정확히 ROADMAPS_IN_FIXTURE 번 불렀는지도 본다."""
+    ROADMAPS_IN_FIXTURE = 2
+
+    def setUp(self):
+        super().setUp()
+        self.patch_(os, "cpu_count", return_value=4)
+        self.patch_(os, "getcwd", return_value=str(self.w))
+        self.patch_(cp, "stdin_dir", return_value=str(self.w))
+        self.patch_(cp, "STATUSLINE_BUDGET", 300.0)                       # 부하가 큰 기계에서 3초 예산에 걸리지 않게 — 명령이 호출 때 모듈 값을 읽는다
+        self.patch_(cp, "SHOW_BUDGET", 300.0)
+        self.patch_(sys, "stdout", new=mock.Mock())                       # 명령이 찍는 글은 이 시험의 관심 밖이다
+
+    def patch_(self, *args, **kw):
+        p = mock.patch.object(*args, **kw)
+        self.addCleanup(p.stop)
+        return p.start()
+
+    def run_all(self, command, wait):
+        """명령을 한 번 돌리고 (상태 계산을 부른 횟수, 둘이 한꺼번에 돈 적이 있는가) 를 돌려준다.
+        wait 는 먼저 온 계산이 다른 계산을 기다리는 상한(초)이다 — 둘째가 오는 순간 풀린다."""
+        lock, state, both = threading.Lock(), {"now": 0, "calls": 0}, threading.Event()
+
+        def fake(_repo, path):
+            with lock:
+                state["calls"] += 1
+                state["now"] += 1
+                if state["now"] > 1:
+                    both.set()
+            both.wait(wait)
+            with lock:
+                state["now"] -= 1
+            return {"roadmap": path, "blocks": [], "exit": 0}
+
+        self.patch_(cp, "run_status", fake)
+        command()
+        return state["calls"], both.is_set()
+
+    def test_statusline_computes_one_roadmap_at_a_time(self):
+        # 겹치지 않음은 창 안에서만 볼 수 있다 — 짧은 창(0.3초)을 둔다. 고장 난 쪽(동시)은 둘째가 오는 즉시 잡힌다.
+        calls, overlapped = self.run_all(cp.cmd_statusline, 0.3)
+        self.assertEqual(calls, self.ROADMAPS_IN_FIXTURE, "상태줄이 로드맵마다 상태를 계산하지 않았다")
+        self.assertFalse(overlapped, "상태줄이 상태 계산을 겹쳐 돌렸다")
+
+    def test_show_and_show_json_still_overlap(self):
+        for name, command in (("show", lambda: cp.cmd_show(False, None)), ("show --json", cp.cmd_show_json)):
+            with self.subTest(name):
+                calls, overlapped = self.run_all(command, LIMIT / 4)      # 상한이다 — 둘째가 오면 곧바로 풀린다
+                self.assertEqual(calls, self.ROADMAPS_IN_FIXTURE)
+                self.assertTrue(overlapped, "%s 가 상태 계산을 겹쳐 돌리지 않았다" % name)
 
 
 if __name__ == "__main__":

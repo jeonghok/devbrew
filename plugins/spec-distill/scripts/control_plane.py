@@ -1236,13 +1236,15 @@ def stamp_text(stamp):
     return None if stamp is None else datetime.datetime.fromtimestamp(stamp).strftime("%Y-%m-%d %H:%M")
 
 
-def roadmap_reports(repo: Repo, tree: dict, folder) -> list:
+def roadmap_reports(repo: Repo, tree: dict, folder, workers: int = 0) -> list:
     """[(경로, 보고서)] — 로드맵 자리의 후보마다 상태 계산. 머리말을 못 읽은 후보는 읽기 실패(failed_report),
     로드맵인지 가리지 못한 후보는 검사 불가(unreadable_report) 보고서다 — 조용히 빼지 않는다.
-    상태 계산은 프로세서 수까지 동시에 돌고 시간 예산 하나를 나눠 쓴다. 하나라도 예외(시간 초과 · 취소 신호)면 나머지를 멈추고 올린다."""
+    상태 계산은 workers 개까지 동시에 돌고(0 이면 프로세서 수) 시간 예산 하나를 나눠 쓴다 — show · atlas · 수집기는 기본대로
+    동시에 돌고, 상태줄은 1 을 줘 하나씩 돈다(예산 3초 안에 못 끝나는 레포에서 프로세서만 태우지 않게).
+    하나라도 예외(시간 초과 · 취소 신호)면 나머지를 멈추고 올린다."""
     paths, unchecked, failed = candidates(repo, tree, folder)
     shared = Repo(repo.cwd, Deadline(repo.deadline.end - time.monotonic()))   # 끝 시각은 같다 — 멈춤이 부른 쪽의 예산에 남지 않게 따로 둔다
-    with ThreadPoolExecutor(os.cpu_count() or 1) as pool:
+    with ThreadPoolExecutor(workers or os.cpu_count() or 1) as pool:
         try:
             jobs = dict((p, pool.submit(run_status, shared, p)) for p in paths if p not in unchecked)
             for job in as_completed(jobs.values()):
@@ -1255,7 +1257,7 @@ def roadmap_reports(repo: Repo, tree: dict, folder) -> list:
             for p in paths]
 
 
-def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, focus=None):
+def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, focus=None, workers: int = 0):
     """화면에 필요한 것 전부. 받은 시각은 캐시 밖에서 매번 읽는다. ctx 에 레포 최상위 · 캐시 상태를 남긴다."""
     view = {"items": [], "interview": None, "notes": [], "role_notes": [], "minutes": None, "select_error": None}
     repo = open_repo(cwd, deadline)
@@ -1300,7 +1302,7 @@ def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, fo
         if arg:
             reports = [(arg, run_status(repo, arg))]
         else:
-            reports = roadmap_reports(repo, tree, folder)
+            reports = roadmap_reports(repo, tree, folder, workers)
         items = reports if arg else [(p, r) for p, r in reports if unfinished(r)]
         if key is None:
             view["notes"].append("캐시 키를 만들지 못했다(git 읽기 실패)")
@@ -1405,7 +1407,7 @@ def cmd_statusline() -> int:
     ctx = {}
     try:
         deadline = Deadline(STATUSLINE_BUDGET)
-        v = gather(stdin_dir() or os.getcwd(), None, deadline, ctx, detail=False)
+        v = gather(stdin_dir() or os.getcwd(), None, deadline, ctx, detail=False, workers=1)
         line = statusline_text(v["items"], v["interview"], v["minutes"], v["select_error"], v.get("default_name"),
                                pr_cache_segment(v["items"]))
         remember_line(ctx, line)
