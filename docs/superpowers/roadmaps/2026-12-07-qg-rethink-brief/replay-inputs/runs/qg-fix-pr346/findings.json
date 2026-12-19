@@ -1,0 +1,710 @@
+{
+ "meta": {
+  "cost": 59.40558719999997,
+  "ms": 957000,
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "is_error": false,
+  "denials": 0,
+  "verdict": "qg: defect · 막는 지적 8 · 선택 57 · 차등 새 실패 0 · e2e 안 함 · 9dc9b086"
+ },
+ "findings": [
+  {
+   "file": "plugins/quality-gates/scripts/qg_nonce.py",
+   "line": 273,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "Split review passes when a changed file was never sent (`check_reviewer`; also `split` at 178, and SKILL.md:440 and :463). Nothing checks that the bundles together cover all of `review-i1.diff`. The model copies each bundle's file list by hand; `split` only rejects paths that are not in the diff, so it never reports diff files left out of every bundle. `check-reviewer` builds its bundle list from the slot copies it finds in the session folder, so a file nobody listed, or a bundle nobody launched, leaves no trace. Reproduced: with a two-file diff (`a.py`, `b.py`) and one bundle holding only `a.py`, `check-reviewer --reviewer security` printed `b1: ok` / `security: ok` with rc 0. The angle table then marks `security: filled`, so the run can end `clean` with `b.py` unseen by the security reviewer. This defeats §1 「나눠 돌림」, which wants a review that read only the earlier bundles not to count as a review. SKILL.md:463 also claims no bundle silently drops out of the check. Related gap: slots come from the directory listing, so a missing `-diff.txt` copy also passes; with only the intent copy present I got `security: ok`. (docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md AC27)"
+  },
+  {
+   "file": "plugins/quality-gates/skills/quality-pipeline/SKILL.md",
+   "line": 1485,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "security-reviewer",
+   "text": "리뷰 대상 테스트가 세션 폴더에 파일 하나를 심으면 게시가 여전히 막힌다. 이 변경은 `## 게시` 줄 검사만 없앴고, 게시 펜스는 sink 를 부르기 전에 리뷰 대상 코드가 쓸 수 있는 세션 파일로 게시 여부를 정한다. 차등 테스트는 `<top>/.claude/worktrees/qg-head-<sid8>` 에서 돌아 `../../quality-gates/<sid>/` 에 바로 닿고, P2 의 지우기는 그보다 앞서 끝난다. 막히는 길은 셋이다. (1) 빈 `range-scope.txt` 를 만들면 1485행의 `[ -f \"$D/range-scope.txt\" ]` 가 참이 되어, 열린 PR 이 있는 보통 실행도 「범위 모드라 달지 않는다」 로 끝나고 sink 를 부르지 않는다. (2) `publish.out` 이나 `publish.err` 를 폴더로 만들면 1510행의 리다이렉션이 실패해 sink 가 실행되지 않는다. (3) `result.md` 에 `qg: ` 줄이 없는 `## 판정` 절을 먼저 덧붙이면 1498행의 awk 가 첫 절만 읽어 vline 이 비고 「게시 안 함」 이 된다. 어느 길이든 defect 판정이 PR 에 달리지 않는다. 의도 출처는 세션 폴더 위협에서 「게시가 막히지 않는 것」 까지 닫는다고 적었으므로 그 요구를 어긴다 (의도 출처 G2 · §2 「보이는 변화」)."
+  },
+  {
+   "file": "plugins/quality-gates/skills/quality-pipeline/SKILL.md",
+   "line": 1485,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "security-reviewer",
+   "text": "리뷰 대상 코드가 세션 폴더에 파일을 심어 PR 게시를 막을 수 있다. 게시 펜스는 `[ -f \"$D/range-scope.txt\" ]` 만으로 범위 모드라고 보고 sink 를 부르지 않는다. 이 파일을 지우는 자리는 시작 단계 P2(99행)뿐이라, 그 뒤 차등 테스트가 호스트에서 돌리는 리뷰 대상 테스트가 `.claude/quality-gates/<세션>/range-scope.txt` 를 빈 파일로라도 만들면 열린 PR 에 판정 댓글이 달리지 않는다. 같은 폴더에 `comment.md` 를 디렉토리로 심거나(본문 쓰기 실패 뒤 sink exit 2), `qg: ` 줄이 없는 `## 판정` 절을 result.md 에 먼저 심어도(1498행의 vline 이 빈다) 막힌다. 이 변경은 `## 게시` 줄 검사만 없앴다. 의도 출처 G2 · §2 는 리뷰받는 코드가 세션 폴더에 무엇을 심든 게시 단계가 돈다고 요구한다. 새 test_publish_pipeline_wiring.sh 는 이 경로를 공격으로 재지 않고, 빈 range-scope.txt 로 게시가 빠지는 것을 정상 범위 모드로 단언한다. (docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md AC7)"
+  },
+  {
+   "file": "plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md",
+   "line": 118,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "comment-analyzer",
+   "text": "문서는 `artifact-critique/` 몫 폴더를 「같은 세션의 다음 qg 시작이 폴더째 지운다」, 「다음 qg 시작과 수명이 같다」고 적지만(같은 주장이 plugins/quality-gates/skills/artifact-critique/SKILL.md:205 에도 있다), 문서 비평만 돈 세션에서는 지워지지 않는다. P2 는 `setup-qg.sh --ensure` 를 부르는데 이 호출은 `result.md` 가 있으면 폴더를 그대로 둔다. 폴더를 다시 만드는 갈래는 `result.md` 에 `## 판정` 이 있을 때만 탄다. 문서 비평이 만든 뼈대에는 그 절이 없다. P2 의 `rm -f` 목록과 `find` 두 줄도 이 폴더를 건드리지 않는다. 임시 리포에서 그대로 돌려 보니 `merged-t1-r1-slot.txt` 가 남았다. 남은 파일은 정리 기한(기본 24시간)이 지나야 지워진다. 설계 §8 은 이 폴더가 다른 칸 파일과 「같은 수명」(세션 시작 때 지움)을 얻는다고 요구한다. 실제 피해는 앞 비평의 지적과 응답이 세션 폴더에 남는 정도다. (docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md AC32 · §8)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 417,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "In a repo with no test_command, the pre-merge suite comparison now hides failures this branch causes. `assign` used to claim unittest files by their text. It now imports them in the merged copy and marks them `unclaimed` if the import, the environment setup, the env-folder-ignored check or the kill switch fails. `assignment()` drops every `unclaimed` row (lines 417 and 422) and uses assign's stderr only when rc != 0, so the reason is lost. If a branch removes a function a test imports, that test goes red on the merged copy, but it is never run or named. When other units still run and pass, the check ends with \"판정: 새 실패 없음\" and rc 0. Before this change the file was claimed and run, giving a new failure (rc 1), or SILENT_DROP (rc 4) when setup failed. The only trace left is the generic \"N개 중 M개만 러너가 맡았다\" note, which gives the wrong cause. This also breaks the requirement to announce the reason when a file is not claimed (docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md AC28)."
+  },
+  {
+   "file": "shared/suite-lock/suite_lock.py",
+   "line": 149,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "정상 잠금이 풀리는 순간을 「잠금이 아닌 것」 으로 잘못 읽어, 기다리던 쪽이 rc 3 으로 끝난다. lock_shaped 는 listdir 로 [\"owner\"] 를 본 뒤 owner 를 lstat 한다(:100-110). 그 사이 주인의 drop()(rmtree)이 owner 를 지우면 FileNotFoundError 가 나고, `except OSError` 가 이것을 False 로 돌려준다. 폴더가 아직 남아 있으면(:150 의 lexists) take 는 stuck=True 로 Busy 를 올린다. 그래서 `run --wait <초>` 가 기다리지 않고 NO_LOCK_RC 로 끝나고, merge_check 는 Stop(3) 으로 멈춘다. 삭제된 옛 코드에는 이 검사가 없어 같은 순간에 다시 보거나 기다렸다. 재현: 두 프로세스가 같은 잠금을 잡고 풀기를 되풀이하자 80,049번 가운데 2,753번이 이 거짓 rc 3 이었다. 실제로는 15초 간격으로 다시 보므로 드물다. 다만 qg 가 테스트 명령마다 잠금을 풀어 그 순간이 잦아진다. (docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md AC14 · AC16)"
+  },
+  {
+   "file": "shared/test-selection/run-test-selection.sh",
+   "line": 217,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "unittest 맡기 판정이 「test 로 시작하는 메서드」 가 아니라 test 로 시작하는 모든 이름을 본다. `any(n.startswith(\"test\") for n in dir(val))` 는 호출할 수 없는 속성도 센다. 그래서 정상 TestCase 파일에 `class Case: tests_dir = \"x\"` 나 `test_count: int = 0` 필드를 가진 dataclass 같은 도우미가 있으면 파일 전체를 맡지 않는다. 그 파일의 테스트는 돌지 않고 silent-drop(인증 못 함)이 된다. 옛 글자 검사(unittest_can_judge)는 이런 파일을 맡았으므로 이 변경이 만든 퇴행이다. 재현: 두 꼴 모두 UT_PROBE 가 「TestCase 자손이 아닌 테스트 클래스」 로 거절했다. 지금 이 레포의 테스트 파일에는 이 꼴이 없고, qg 를 쓰는 다른 레포에서 걸린다. (docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md AC20)"
+  },
+  {
+   "file": "shared/test-selection/run-test-selection.sh",
+   "line": 217,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "unittest 불러 보기가 「test 로 시작하는 메서드」 가 아니라 「test 로 시작하는 이름」 을 본다 (`any(n.startswith(\"test\") for n in dir(val))`). 그래서 테스트가 아닌 도우미 클래스의 데이터 속성 · 필드도 테스트 클래스로 읽는다. 예: 테스트 파일에 `class Row(NamedTuple): test_name: str` 이나 `class Case: tests_dir = \"x\"` 가 있는 경우다. 이런 파일은 정상 TestCase 가 있어도 맡겨지지 않고, 흡수 러너가 없는 레포에서는 unclaimed → silent-drop → not-certified 가 된다. 같은 파일을 옛 규칙(f9fe5ecc 의 unittest_can_judge)은 unittest 로 맡았으므로 회귀다. test_run_test_selection.sh 의 새 케이스는 모두 `def test…` 메서드만 써서 이 경계를 잡지 못한다. (docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md AC20)"
+  },
+  {
+   "file": "shared/test-selection/run-test-selection.sh",
+   "line": 217,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "unittest 맡기 판정이 메서드가 아닌 `test…` 이름까지 센다. AC20 은 이름이 `Test` 로 시작하는 클래스와 `test` 로 시작하는 메서드를 가진 클래스만 `TestCase` 자손인지 보라고 한다. 코드는 `any(n.startswith(\"test\") for n in dir(val))` 라서 필드와 클래스 속성도 센다. 정상 `TestCase` 옆에 `class Case(NamedTuple): test_id: str`, `class Paths: tests_dir = \"x\"`, `unittest.TestLoader` 를 물려받은 클래스(`testMethodPrefix` 속성) 같은 도우미 클래스가 있으면 파일 전체가 `unclaimed` 가 되고 `silent-drop` 으로 이어진다. 세 꼴 모두 새 판정은 거절했고 기준선의 `unittest_can_judge` 는 맡았다. 회귀이고, 없애려던 「인증 못 함」 꼬리가 다시 생긴다(G5). test_run_test_selection.sh 의 새 케이스에는 이 양성 대조가 없다. 지금 레포의 `test_*.py` 에서 클래스 몸에 직접 `test…` 속성을 둔 예는 찾지 못했다. (docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md AC20)"
+  },
+  {
+   "file": "shared/test-selection/run-test-selection.sh",
+   "line": 239,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "`sys.exit(5 if res.testsRun == 0 …)` treats a deliberately skipped file as an error. When `setUpClass` or `setUpModule` raises `unittest.SkipTest` (for example, a tool is missing), unittest reports testsRun=0 with skipped>=1. `python -m unittest` exits 0 for a `setUpClass` skip on 3.9, 3.11, 3.12.13, 3.13 and 3.14; the new runner exits 5 on all of them. Row status `error` maps to F, so a newly added file of this kind becomes NEW_TEST_RED with `confirmed_product_defect: true` and `new_failures: 1`, a false blocking defect. If the file is skipped on both sides it adds `error-axis`. A class skipped with `@unittest.skip` still exits 0, so two equivalent skips get opposite verdicts. AC20's wording (\"테스트 0개로 끝나면 오류\") literally covers this case, but its rationale, that Python versions disagree, does not hold for skips. No test covers it, and I found no file in this repo that hits it today."
+  },
+  {
+   "file": "shared/test-selection/run-test-selection.sh",
+   "line": 239,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "Skipped test files are reported as newly broken tests. `UT_RUN` (`sys.exit(5 if res.testsRun == 0 else ...)`) looks only at `testsRun == 0` and ignores `res.skipped`. If `setUpClass` raises `unittest.SkipTest`, `testsRun` is 0 and the file exits 5. Measured: the old `-m unittest` command returned 0 on both Python 3.9.6 and 3.12.13; the new code returns 5 on both, so this is not just evening out Python versions. Exit 5 becomes `error`, which attribution treats as a failure: a newly added file of this kind becomes `NEW_TEST_RED`, a file that passed on the baseline and is skipped on HEAD becomes `NEW_REGRESSION` (both give `confirmed_product_defect: true`), and if skipped on both sides `error-axis` is added. A class skipped with `@unittest.skip` still exits 0, so the same intent gives opposite results. The zero-test cases in test_run_test_selection.sh only use files with no test classes. AC20 literally says a run that ends with zero tests is an error; the design only measured an empty test file and does not mention skips. (docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md AC20)"
+  },
+  {
+   "file": "shared/test-selection/run-test-selection.sh",
+   "line": 239,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "A test file that skips itself entirely is now reported as an error (prescribed at docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md:628). The zero-test rule `sys.exit(5 if res.testsRun == 0 ...)` treats \"no tests found\" and \"everything was deliberately skipped\" as the same thing. A file whose `setUpClass` raises `unittest.SkipTest` has `testsRun == 0` and `skipped == 1` (confirmed on Python 3.9.6 and 3.12.13, where plain `python -m unittest` exits 0). The design's reason for the rule is that Python 3.12 exits non-zero when no tests ran; that does not hold for this skipped case. `error` is folded into the fail axis: a PR that adds such a skip to a passing file becomes `NEW_REGRESSION`, a new file that skips itself becomes `NEW_TEST_RED`, and a file skipped on both sides adds the `error-axis` degrade cause. Task 17 of the plan has no case for skipped tests, and neither test_run_test_selection.sh nor test_runner_adapters.sh mentions them."
+  },
+  {
+   "file": "shared/test-selection/run-test-selection.sh",
+   "line": 403,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "security-reviewer",
+   "text": "support_split 이 이름만 보고 지원 파일을 가르므로, shell 어댑터가 이름과 무관하게 실행 비트로 맡던 테스트(예: tests/check_auth.sh)를 변경이 chmod -x 하거나 지우면 맡는 러너가 없어진 그 파일이 unclaimed(→ silent-drop) 대신 support 로 적히고, 같은 폴더의 다른 테스트 하나만 맡겨져도 diff-test-results.py 가 unit 전체와 silent-drop 에서 빼 실제로 꺼진 테스트가 판정을 막지 않는다 — 이 변경이 고친 silent-drop 통제가 뚫리는 경로다(흡수 러너 make · npm-script · cargo 가 없는 레포. 변경 전에는 같은 입력이 unclaimed 로 막혔다)."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md",
+   "line": 141,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The `check-reviewer` contract says a bundle passes if any try matched (\"맞은 시도가 하나라도 있으면 맞음\"). The pre-merge review recorded that rule as a blocking defect, and cf41997c fixed it. In the shipped `qg_nonce.py` the highest-numbered try decides, so a failed retry fails the bundle even if an earlier try was ok. Line 140 is also out of date: an empty response now returns `응답 없음` too, not only a missing or unreadable file."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md",
+   "line": 141,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "The plan says a bundle passes if any one attempt passed. Under that rule, a bundle whose re-dispatched attempt fails would still count as reviewed. The pre-merge review flagged this rule as blocking and it was fixed. The shipped `check_reviewer` in plugins/quality-gates/scripts/qg_nonce.py lets the highest-numbered attempt decide, and test_qg_nonce.py covers ok-then-failed and ok-then-dead retries. The plan still states the old rule."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md",
+   "line": 141,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "The `check-reviewer` contract says a bundle passes if any attempt matched. The pre-merge review flagged that rule as blocking. The code now uses the highest-numbered attempt, so a failed retry fails the bundle even if an earlier attempt passed (qg_nonce.py `check_reviewer`, SKILL.md:540). The same plan line also omits that an empty response now counts as `응답 없음`."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md",
+   "line": 352,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "Task 7 neutralizes origin markers by escaping only lines that match four listed marker forms. The design document's `## 판정` section records that this list could be bypassed, and that the fix was to escape every `<!` in untrusted text. The shipped `neutralize_markers` in `intent_origin.py` does that and says it does not pick out marker forms. This is the stale statement most worth correcting, because it describes the weaker version of a security control."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md",
+   "line": 419,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The `kill_switch_no_gh_calls` case requires zero gh calls under `DEVBREW_QUALITY_GATES_DISABLE=1` as well and cites AC30. D67 removed that retired variable from AC30. `publish-comment.sh` reads only `..._DISABLE_PUBLISH`, and `test_publish_comment_sink.sh` (lines 199-200) asserts that the global variable does not stop the sink. A reader could believe the old variable still prevents publishing."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md",
+   "line": 419,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "The `kill_switch_no_gh_calls` case expects `DEVBREW_QUALITY_GATES_DISABLE=1` to stop all gh calls. That variable was retired (D67) and AC30 now names only `DEVBREW_QUALITY_GATES_DISABLE_PUBLISH=1`. The shipped sink ignores the retired variable, and test_publish_comment_sink.sh asserts that it still posts. A reader relying on this line would think publishing is off when it is not."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md",
+   "line": 419,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "`kill_switch_no_gh_calls` expects zero gh calls with `DEVBREW_QUALITY_GATES_DISABLE=1` as well. D67 removed that variable from AC30. The sink no longer reads it, and test_publish_comment_sink.sh:199-200 asserts that it still posts. (docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md AC30)"
+  },
+  {
+   "file": "docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md",
+   "line": 419,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "Other plan lines were overtaken by later decisions (lines 419, 141 and 52). Line 419 expects `DEVBREW_QUALITY_GATES_DISABLE=1` to stop all `gh` calls; D67 retired that variable and the current test asserts the opposite. Line 141 says a bundle passes if any attempt matched; the code now lets the last attempt decide. Line 52 gives all external reviewers the single name `external`; the code uses `ext-<name>`, so two external reviewers do not collide."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md",
+   "line": 553,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "The plan treats a missing exit-code file as \"the lock was not taken\" and re-runs the command without the lock. A command that started under the lock and was killed also leaves no exit-code file. Following the plan would silently run it a second time and record it as `unusable`, hiding the interruption. The shipped with-suite-lock.sh looks for the \"잡았다\" line in the log and exits with the lock runner's code instead of re-running. The plan omits this third case."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md",
+   "line": 599,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "Task 16 defines the path folders as everything from the file's folder up to the test folder, \"둘 다 포함\", with no spike/fixtures exception. Line 604 then expects `tests/fixtures/test_a.sh` and the tests directly in `shared/tests/fixtures/` as candidates. The final design (§5, AC19, D65) says the opposite. The shipped `compute-test-scope-candidates.sh` (lines 94-102) and its test assert that those files are not candidates."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md",
+   "line": 599,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "Task 16 (lines 599, 604) says to widen every folder on the path, and expects `tests/fixtures/test_a.sh` and the tests directly in `shared/tests/fixtures/` as candidates. D65 and AC19 exclude folders under a `spike` or `fixtures` component. The code and test_compute_test_scope_candidates.sh:162,178,230 assert the opposite of the plan, which is correct. (docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md AC19)"
+  },
+  {
+   "file": "docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md",
+   "line": 604,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "The `support_expands_path_dirs` case expects `tests/fixtures/test_a.sh` to become a candidate, and line 599 widens every folder on the path. The final design (D65, D66, AC19) excludes folders with a `spike` or `fixtures` component, because widening there could run a test that calls the real codex and overwrites a tracked golden file. The shipped compute-test-scope-candidates.sh follows the design. The plan states the opposite expectation. The `shared_tests_fixture` case on the same line has the same problem with `shared/tests/fixtures/`."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md",
+   "line": 604,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "The plan's support-file tests (lines 599, 604) contradict the final AC19. The plan expects a change to `tests/fixtures/x.tsv` to add `tests/fixtures/test_a.sh`, and `shared/tests/fixtures/` to be widened. Design decisions D65 and D66, and AC19, say folders under `spike` or `fixtures` are not widened. The code and test_compute_test_scope_candidates.sh follow the design, so only the plan text is wrong."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-11-26-qg-planted-text-suite-lock.md",
+   "line": 671,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "Task 19 tells the final reviewer to attach the \"열두 행\" of the design's `## 있는 것 검토` table, but that table has 13 data rows. A reviewer working to the count could leave one out."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 5,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "The frontmatter uses the old key `source_interview:`. The bundle it points to (`R7.md` line 15) requires this epic's design doc to use `source_intent:`. Nothing breaks today, because `intent_origin.py` falls back to the old key and spec-distill's readers document the same fallback for old records."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 67,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "설계 본문에 지금 동작과 다른 글이 남아 있다(함께 173 · 516줄). 67 · 516줄은 §2 를 「게시 결과를 읽는 자리」 라고 한다. D53(492줄)이 스스로 틀린 말이라고 적었는데도 두 줄은 그대로다. 173줄은 「같은 꼴의 줄」 만 고쳐 싣는다고 한다. 실제 intent_origin.py 는 리뷰받는 글의 `<!` 를 모두 `&lt;!` 로 바꾼다."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 325,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "The handoff to R9 names `plugins/spec-distill/references/conducting.md` as the home of the \"잠금 대기는 멈춤이 아니라 줄이다\" line. After PR #341 was merged into this branch, that line is in `plugins/spec-distill/references/conducting-step-1.md:10` and still lists only two lock users. Line 400 and D48 carry the same old path. The 2026-11-29 conductor record (line 553) says the sentence moved to a step file but does not name it. R9's path reservation in the roadmap lists `conducting.md`, not the step file."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 325,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "R9 로 넘긴 항목이 없는 줄을 가리킨다(함께 400 · 487줄). 「잠금 대기는 멈춤이 아니라 줄이다」 줄은 이제 plugins/spec-distill/references/conducting-step-1.md:10 에 있고, conducting.md 에는 「잠금」 글자가 없다. 로드맵의 R9 경로 예약에는 conducting.md 만 있고 conducting-step-1.md 는 없다. 옮겨 간 줄은 아직 잠금을 쓰는 쪽을 둘로 적어, 이 변경 뒤로 사실과 다르다. 553줄은 옮겨 갔다고만 하고 새 경로를 적지 않는다."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 326,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "「되돌아오는 길」 은 모르는 인자를 빼고 「한 번 다시 부른다(§4)」 고 적는데, 가리키는 §4(233줄)와 AC17 · D18 은 「모르는 인자마다 한 번씩 많아야 두 번」 이다. 구현(qg-review.md 142줄)은 두 번 쪽이라 이 줄만 낡았다."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 347,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "잠금 정본의 실제 동작이 AC16 · AC26 · §4 의 글보다 넓다(함께 225 · 357줄). 문서는 달라지는 동작이 「주인 없는 잠금을 치울 때 잠금 꼴이 아닌 것을 치우지 않는 것 하나」 라고 한다. shared/suite-lock/suite_lock.py 의 `take` 는 `lock_shaped` 검사를 `busy` 갈래보다 먼저 한다. 그래서 주인이 살아 있는 잠금에 `.DS_Store` 같은 파일이 하나만 있어도, 전처럼 기다리거나 75 로 끝나지 않고 바로 3 으로 끝난다. 이 결정은 624줄의 Ruling 에만 있다. 의도한 변경으로 보여 선택 사항으로 둔다. (docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md AC16 · AC26)"
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 357,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "§4 (line 225) and AC26 limit the \"not lock-shaped, exit 3 without waiting\" rule to clearing an ownerless lock, and AC16 (line 347) calls not clearing such things the only behaviour change. The code goes further. In `shared/suite-lock/suite_lock.py`, `take()` checks `lock_shaped` before the busy branch. A lock held by a live owner that also contains a stray file (such as `.DS_Store`) therefore returns 3 at once, where a `--wait` caller used to queue and then get 75. The spec-distill CHANGELOG states this (\"바쁘든 아니든\"). In the spec it appears only in the Task 13 ruling (line 624)."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 523,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "「지휘자가 로드맵 후속 수정으로 1 에 이 확인을 더한다」 와 「5 의 낡은 말을 고치는 것도 후속 수정이다」(함께 524줄)는 이미 끝난 일이다. 같은 트리의 end-checks.md 1행에 게시 앞 확인이 있고 5행에서 게시 표지가 빠졌다. 로드맵의 2026-11-26 기록도 그렇게 적는다."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 527,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "The deferral row for a failed overlap-record write says a notice would violate AC24 \"새 줄 없음\". AC24 (line 355) only covers versions, CHANGELOG, README and \"새 kill switch 가 없다\". The \"새 줄\" wording is in AC4, AC35 and §1, and covers only reviewer-failure notices. It became a general rule in the plan's Global Constraints (plan line 29), which credits AC24. The ruling at line 613 repeats this (\"spec wins\") as the reason for reverting 108bc4b7. In this case the result file lacks the overlap line AC13 requires, yet line 632 reports \"미룸 0\". The gap itself is disclosed and assigned to R10, so it does not block."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 527,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "겹침 기록 쓰기 실패를 조용히 두는 근거가 사실과 다르다. 미룸 행은 \"AC24 의 「새 줄 없음」\" 을 들지만 AC24(355줄)에는 판 · CHANGELOG · README 와 \"새 kill switch 가 없다\" 만 있다. 「새 줄은 없다」 는 §1 · AC4 · AC35 의 리뷰어 실패 줄에만 걸린다. 반대로 AC13(344줄)은 한 번이라도 겹치면 화면에 한 번, 결과 파일에 한 줄을 요구한다. 쓸 수 없는 세션 폴더와 잡힌 잠금으로 with-suite-lock.sh 를 세 번 돌리니 기록이 남지 않았고 화면 겹침 줄은 세 번 나왔다(35줄의 쓰기 실패를 보지 않는다). 행이 적은 \"화면 줄은 나온다\" 는 되풀이도 빠뜨린다. bash 의 Permission denied 는 stderr 에 보인다. 드문 경로이고 R10 으로 미룬 것이라 막는 지적으로 올리지 않는다."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 527,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "미룸의 이유가 「AC24 의 「새 줄 없음」」 을 근거로 들지만 AC24(355줄)에는 그 말이 없다. AC24 는 판 · CHANGELOG · README 와 새 kill switch 만 말한다. 「새 줄이 없다」 는 AC4 · AC35 의 리뷰어 실패 공시에 관한 말이다. 설계에서 이 알림을 막는 조항은 찾지 못했다."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 528,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "옛 findings-pre-merge.yaml 이 남는 경로의 미룸 이유가 AC22 와 맞지 않는다. AC22(353줄)는 \"쓰기가 실패하면 옛 파일과 임시 파일이 남지 않는다\" 인데, 행은 옛 파일이 남는 것을 인정하면서 알림을 더하면 \"AC22 의 글이 바뀐다\" 고 한다. 읽기 전용 폴더에서 _write_pre_merge 를 부르니 옛 내용이 그대로 남았고 stderr 는 \"쓰지 못했다 — PermissionError\" 뿐이었다. synthesize_findings.py:883 의 `except OSError: pass` 가 지우기 실패를 삼킨다. 판정은 이 파일을 읽지 않으므로 막지 않는다."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 528,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "이 행의 이유가 부정확하고 구현 대조와도 맞지 않는다(함께 632줄). AC22 는 「쓰기가 실패하면 옛 파일과 임시 파일이 남지 않는다」 이므로, 옛 파일이 남는 경우는 AC22 의 예외다. 「알리는 줄을 더하면 AC22 의 글이 바뀐다」 는 이유가 되지 않는다. `_write_pre_merge` 는 옛 파일 지우기가 실패해도 「합치기 전 목록을 쓰지 못했다」 를 stderr 에 낸다. 빠진 것은 옛 파일이 남았다는 말뿐이다. 632줄은 예외 표시 없이 「구현됨 34 · 미룸 0」 이라고 적는다. (docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md AC22)"
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 529,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "탐침 한계가 \"모두 닫힌 쪽이거나 그 파일을 더 돌리는 쪽\" 이라는 이유가 두 항목에서 틀리다. (1) 위조한 결과 줄 + os._exit 는 \"그 파일이 돌기만 한다\" 가 아니다. TestCase 클래스 옆에 실패하는 TestOff(object) 를 둔 모듈이 claim 을 위조하니 UT_PROBE 결과가 claim, UT_RUN 은 rc 0 이었다. TestOff 는 돌지 않은 채 pass 가 되므로 AC20 이 막으려는 조용한 통과다. (2) 시간 한도가 없는 import 가 멈추면 배정(run-test-selection.sh:457)이 끝나지 않는다. 닫힌 쪽(맡지 않음)도, 더 돌리는 쪽도 아니다. (1)은 일부러 꾸민 모듈 코드가 있어야 하고 R10 으로 미뤄져 막지 않는다."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 584,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "`### Deferred to plan` 아래 표(584–599, 함께 582줄)의 항목 열넷은 D31 · D39 · D40 · D50 으로 모두 이미 반영됐는데 처리됐다는 표시가 없다. 없앤 「게시 표지 파일」 이 아직 남아 있다고 말하는 행도 있다. 582줄의 `91c65258#r2.1` 행은 표 머리 없이 목록 바로 뒤에 붙어 표로 보이지 않는다. 이 행은 계획이 정하도록 남긴 항목이라 묻히면 안 된다."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-11-24-qg-planted-text-suite-lock-design.md",
+   "line": 632,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "구현 대조의 \"AC 34개 중 구현됨 34 · 미룸 0 · 빠짐 0\" 이 같은 문서의 미룸 표와 어긋난다. 527줄은 AC13, 528줄은 AC22 를 일부 경로에서 지키지 못한다고 인정한다. 이 요약만 읽으면 두 실패 경로가 보이지 않는다."
+  },
+  {
+   "file": "plugins/quality-gates/agents/intent-critic.md",
+   "line": 75,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "새 문장 「`<doubts_file>` 은 둘째 호출에만 온다」는 `single` 경로를 빠뜨렸다. 입력이 상한을 넘으면 첫 호출 없이 호출 하나가 `K=2` 로 돌고, 그 호출에도 `<doubts_file>` 이 온다. 90줄의 기존 문장도 같은 꼴이다."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/publish-comment.sh",
+   "line": 217,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "\"Could not check existing comments\" hides the cause (also line 180). The inline Python catches every `Exception` and prints only `unreadable` to stdout. `cmp.err` stays empty, so the `tail -n 3 \"$check_err\"` diagnostic prints nothing. This could hide a `FileNotFoundError`, `PermissionError`, `MemoryError` or a plain coding bug; all appear as 「댓글 본문을 읽지 못했다」. The same happens when `gh api user` succeeds but the login fails the pattern check, because `login.err` is empty. Posting anyway is what the spec asks for. The gap is only in the diagnostic."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/qg_nonce.py",
+   "line": 12,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "docstring 의 종료 코드 표가 실제보다 좁다. `check-reviewer` 는 칸 사본이 하나도 없어도 2 를 내고, `split` 은 목록 경로가 리뷰 diff 에 없어도 4 를 낸다. SKILL.md 는 이 rc 2 「칸 사본이 없다」를 따로 해석한다."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/qg_nonce.py",
+   "line": 288,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "Mixed failure reasons across bundles report only the lowest bundle's reason. `check_reviewer` returns `failed[0]`. With b1 `응답 없음` and b2 `끝 값 없음`, I got `security: fail: 응답 없음`. SKILL.md lines 542-543 add the reason in parentheses only for `끝 값 없음` and `읽지 못함`, so the final line does not show that a bundle was not fully read. The reviewer still counts as failed, so the verdict is unaffected. test_qg_nonce.py has no mixed-reason case."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/run-test-selection.sh",
+   "line": 239,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "A test file skipped as a whole is now recorded as an error. `UT_RUN` exits 5 whenever `testsRun == 0`, including when `setUpClass` raises `SkipTest`. On Python 3.9.6, such a file exits 0 under `python3 -m unittest` (\"OK (skipped=1)\") but 5 under `UT_RUN`. From reading diff-test-results.py, an error on both sides adds the `error-axis` cause, so a deliberate skip would block certification. This follows the literal wording of AC20, so it is not a violation. I found no `setUpClass` or `setUpModule` skip in this repo's tests, but reviewed repos may have them."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/setup-qg.sh",
+   "line": 3,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "머리 주석은 「두 가지만 한다: 세션 폴더(SID 가드) · 인자 거부」인데, 이 변경으로 셋째 일이 생겼다. 시작마다 `suite-lock-path.txt` 를 지우고 다시 쓴다. 이 파일을 쓰는 곳은 이 스크립트뿐이라 머리에서 보여야 한다."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/synthesize_artifact_findings.py",
+   "line": 217,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "A failed adversary check with zero findings is not tested. Every end-value failure case in test_artifact_slots.sh uses a merged list that contains findings. With findings present, `had_findings and len(verdicts) == 0` (line 307) degrades the round anyway. With an empty list, only `adv_doc = None` (line 221) keeps an unread adversary response from counting as a clean, converged round. I ran that input and got the correct result (`converged: false`, `degraded_reason: adversarial`)."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/synthesize_artifact_findings.py",
+   "line": 373,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "The synthesizers skip the end-value check when the slot option is missing (same pattern in synthesize_findings.py `load_recritic`, `if slot_paths:`). `--slot` without `--adversarial-response` is rejected, but the reverse is accepted: with `--adversarial-response` alone, no check runs, the verdicts are used, and `adversarial_slot` is simply absent. `--recritic` without `--recritic-slot` also skips the check with no notice. The current fences pass every option, so this only matters if one is dropped later."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/with-suite-lock.sh",
+   "line": 12,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "머리 주석의 두 주장이 코드와 다르다. 「종료 코드는 언제나 명령의 것이다」 — 잠금 아래에서 `--child` 셸이 죽으면 suite_lock.py 의 종료 코드(`$lrc`)를 낸다(그 셸을 `kill -9` 로 죽여 보니 247). 「잠금 아래 돌았는지는 `--child` 가 남긴 파일로 가린다」 — 71줄은 파일이 없을 때 로그의 「잡았다」 줄로도 가린다."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/with-suite-lock.sh",
+   "line": 30,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "The lock wrapper silently runs unlocked when the session folder is wrong. `[ -e \"$LP\" ] || exec \"$@\"` treats \"no `--suite-lock` was given\" and \"the session folder does not exist\" as the same case. The model fills in `<session-id>` by hand in the D3, D4 and D5 fences. A typo runs the tests without the lock and leaves no overlap record. Reproduced with a nonexistent folder: the command ran with rc 0 and no message."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/with-suite-lock.sh",
+   "line": 56,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "Taking over an abandoned lock is not tested through the wrapper. When the lock's owner process is dead, suite_lock.py prints an extra `[suite-lock]` line before `잡았다`. The awk filter has to remove both. The free-lock tests only produce the `잡았다` line, so a filter that skips just one line would still pass them. I ran this with a dead owner, and the output was clean with no overlap record."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/with-suite-lock.sh",
+   "line": 59,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "Command output without a trailing newline is not tested. The awk code separates `[suite-lock] 풀었다 — ` when it is glued to the command's last line. No test uses output without a final newline. If this broke, lock text would leak into the last line of the test output. I ran `printf 'a\\nb'` through the wrapper and the output was correct."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/with-suite-lock.sh",
+   "line": 71,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "The \"do not rerun an interrupted command\" branch has no test. If the command starts under the lock and its `--child` wrapper is killed, no exit-code file is written; lines 71-74 then stop the command from running again. No case in test_with_suite_lock.sh reaches this branch. With that condition disabled in a temporary copy, the same command ran twice, the second time without the lock, wrote a false `unusable` overlap record and returned 0."
+  },
+  {
+   "file": "plugins/quality-gates/skills/quality-pipeline/SKILL.md",
+   "line": 114,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "P2 설명은 첫 `find` 줄이 Step 1c 의 리뷰 diff 파일(`review-i1.*`)을 지운다고만 적는다. 실제 패턴은 `review-i*` 이고, 이 변경으로 생긴 칸 사본(`review-i1-slot-*`)도 이 줄로만 지워진다. 설명대로 패턴을 `review-i1.*` 로 좁히면 AC32 가 조용히 깨진다."
+  },
+  {
+   "file": "plugins/quality-gates/skills/quality-pipeline/SKILL.md",
+   "line": 440,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "Nothing checks that split review bundles cover every changed file. When a review is split, the orchestrator copies paths from `review-i1.names` into each bundle by hand. The end-value check proves each bundle was read, but not that the bundles together cover the whole list. A file left out of every bundle goes unreviewed while the reviewer still counts as `ok`. I found this by reading only. The spec does not ask for this check, so it is extra hardening."
+  },
+  {
+   "file": "plugins/quality-gates/skills/quality-pipeline/SKILL.md",
+   "line": 1475,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "A failed write while re-running the publish fence can erase the verdict from `result.md` (also line 1459). The group `{ head …; printf …; tail …; } > tmp && mv` only sees the exit status of `tail`. If `head` or `printf` fails (disk full, I/O error) and `tail` succeeds, the truncated temp file replaces `result.md`. Reproduced with a stubbed failing `head`: the frontmatter and `## 판정` disappeared, and the fence still printed its normal result line without the \"not rewritten\" notice. Separately, at line 1459, if the append succeeds but writing `publish-at.txt` fails, the next run appends a second `## 게시` (reproduced a count of 2), which breaks the \"always one section\" rule."
+  },
+  {
+   "file": "plugins/quality-gates/skills/quality-pipeline/SKILL.md",
+   "line": 1479,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "In `put_section`, the else branch handles two different failures: the recorded position does not match result.md, and the rewrite itself failed (temp file write or `mv`, e.g. disk full or no permission). Both print \"게시 절 자리 기록이 결과 파일과 맞지 않는다\". For a write failure that message is wrong and sends the reader to the position file. The raw shell error still reaches stderr, so the failure is mislabeled rather than silent."
+  },
+  {
+   "file": "plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md",
+   "line": 118,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "The document says the next qg start in the same session deletes the `artifact-critique/` folder (same claim in plugins/quality-gates/skills/artifact-critique/SKILL.md:205). That is not true when only artifact-critique has run in the session. `setup-qg.sh --ensure` has created a `result.md` with no `## 판정` section; the next qg Preflight P2 calls `setup-qg.sh --ensure`, sees the existing `result.md`, and keeps the folder. P2 recreates the folder only when `## 판정` is present, and its delete list does not cover `artifact-critique/`. The old merged findings and adversary responses stay until a later start or the TTL cleanup. This also differs from the same-lifetime statement in design §8. It does not affect the verdict: the files for a given target and round are overwritten on each run, and an old response fails the new end-value check."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_artifact_slots.sh",
+   "line": 100,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "The round-commit check passes when no commit was made (lines 100-101). The `round_commit_excludes_merged` case sends all artifact_commit.sh output to `/dev/null` and ignores its exit code. It then checks that HEAD contains only `doc.md`. The repo's initial commit also contains only `doc.md`, so a failed commit looks the same as a correct one. Confirmed in a scratch copy: with artifact_commit.sh replaced by a script that only does `exit 1`, the file still reported 72/72 passing. The real script looks correct; only the test is weak."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_differential_procedure.sh",
+   "line": 192,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "새 함수 case_disclosure_suffix 를 기존 주석과 그 주석이 설명하던 case_one_pass_vocabulary(211줄) 사이에 끼워 넣었다. 「한 실행은 한 번 지난다 — 반복 · 다시 돌기 낱말이 없고…」 가 이제 지원 파일 공시 테스트의 설명으로 읽히고, 원래 함수에는 설명이 없다."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_differential_procedure.sh",
+   "line": 192,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "「한 실행은 한 번 지난다 …」 주석은 `case_one_pass_vocabulary`(211줄)의 설명이다. 그 사이에 `case_disclosure_suffix` 를 끼워 넣어 지금은 엉뚱한 함수를 설명한다."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_differential_procedure.sh",
+   "line": 192,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "A comment is now above the wrong test case. The comment \"한 실행은 한 번 지난다 — …\" describes `case_one_pass_vocabulary`, but the newly inserted `case_disclosure_suffix` now sits directly below it."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_differential_procedure.sh",
+   "line": 246,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "The new two-runner case fails when the differential-test kill switch is set (246-271, failing assertions at 265-266). `case_two_runners_sequential_no_overlap` runs the real runner but inherits `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST`. With the switch set to 1 the runner correctly refuses and writes `unrun` rows; the file then gives 126 of 128. The case sends the runner's stderr to a file and never prints it, so the failure shows only `unrun` and not the reason. test_e2e_state.sh:13 and test_e2e_fixture_app.sh:15 already unset this variable."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_entry_safety_e1_e6.sh",
+   "line": 139,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "주석은 「링크 자리 셋 × 인자 있음 · 없음」(여섯 조합)이라 적지만 159–162줄이 부르는 것은 넷이다. 「state root · 인자 없음」 과 「세션 폴더 · 인자 있음」 이 없다."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_heredoc_nonce.sh",
+   "line": 12,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "머리 글은 「변이 넷(반전 · 삭제 · 추가 · 형태)」 이라 하지만 case_mutations 는 여덟을 돌리고, 목록에 없는 다섯째 갈래 「끝 줄」(240줄)도 있다."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_intent_critic_wiring.sh",
+   "line": 5,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "머리 글과 539줄의 절 제목이 출처 표지 변이를 「넷」 이라 하지만 실제로는 n1–n5 다섯이다. n5 는 필드 안의 `-->` 를 그대로 두는 변이다."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_one_pipeline_surface.sh",
+   "line": 6,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "머리 글의 「코퍼스는 오케스트레이터가 읽는 세 파일이다」 가 이 변경으로 더 어긋났다. 옛 세션 파일 부재 락은 이제 skills · references · scripts 전체를 훑는다. 새로 쓴 11줄의 「추적 파일」 도 틀리다 — old_session_corpus 는 `--others --exclude-standard` 로 무시되지 않은 미추적 파일까지 싣는다."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_run_test_selection.sh",
+   "line": 7,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "이 변경으로 `assign` 도 DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST 를 읽는데, 이 스위트는 시작할 때 그 변수를 지우지 않는다. 변수를 켜 둔 셸에서 돌리면 새 불러 보기 케이스(claims_indirect_testcase · imported_testclient_ignored · support_after_probe · six_repo_files_claimed · kill_switch_no_probe 의 양성 대조 등)가 코드와 무관하게 실패한다. test_differential_procedure.sh 의 two_runners 케이스도 같다. test_e2e_state.sh · test_e2e_fixture_app.sh 는 이미 unset 한다."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_run_test_selection.sh",
+   "line": 543,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "주석 머리의 「P16」 은 R7 설계문서와 계획 어디에도 없는 번호라 따라갈 수 없다. 같은 꼴이 test_artifact_slots.sh:113 의 「판정 C-4」(역시 두 문서에 없음)와 test_intent_critic.py:1629 의 「Task 8 리뷰」(작업 과정의 이름)에도 있다."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_slot_files.sh",
+   "line": 295,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The pass message says \"글자가 아홉 파일에 같다\" (same in nine files), but unreadable() checks eight: four definitions, three documents and qg_nonce.py. The header's `mutations` entry (line 32) also describes only four mutations on the reviewer definitions. The block also mutates the external prompt, the transfer sentence, kind, the exempt key and the intent-critic exception."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_with_suite_lock.sh",
+   "line": 39,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "No test covers output without a trailing newline (`case_free_lock_held_during_command`). When a command's output has no final newline, the \"released\" lock line is joined to its last line, and the wrapper strips it. Breaking that stripping also left all 62 tests passing."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_with_suite_lock.sh",
+   "line": 93,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "잠금 아래 시작된 명령이 종료 코드를 남기지 못하고 끊겼을 때 다시 돌리지 않는 갈래(with-suite-lock.sh 71줄)를 재는 케이스가 없다. 직접 재니 지금 동작은 맞다(종료 코드 247, 실행 1번, 겹침 기록 없음). 이 갈래를 지우면 같은 테스트 명령이 잠금 없이 두 번 돌고 거짓 「잠금을 쓸 수 없었다」 가 남는데, 지금 케이스들은 이를 잡지 못한다(AC12 · AC13 의 빈틈)."
+  },
+  {
+   "file": "plugins/quality-gates/tests/test_with_suite_lock.sh",
+   "line": 185,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "No test covers a command interrupted while holding the lock. `with-suite-lock.sh` promises not to re-run a command that was cut off under the lock, and the current code keeps that promise. When I disabled that branch, all 62 tests still passed; the altered wrapper ran the command twice and printed a false \"could not use the lock\" overlap line."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 7,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The module docstring now says the shared lock \"막는다\" (prevents) concurrent runs with the quality-gates differential test. qg does not wait when the lock is held; it runs without the lock and reports the overlap. The comment at line 142 of the same file says exactly that, so the two contradict each other."
+  },
+  {
+   "file": "shared/suite-lock/suite_lock.py",
+   "line": 44,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The NO_LOCK_RC comment still gives only one cause, \"잠금 폴더에 쓰지 못했다\" (could not write to the lock folder). This change also returns 3 when something that is not lock-shaped sits at the lock path, and the module header (종료 코드) already says so. The constant's comment and the header disagree."
+  },
+  {
+   "file": "shared/suite-lock/suite_lock.py",
+   "line": 127,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The take() docstring says only \"wait 초 안에 못 잡으면 Busy(주인 · 잡은 시각)\" (Busy if not acquired within wait seconds). The new path raises Busy(stuck=True) at once, regardless of wait, when the lock path holds something that is not lock-shaped. That message carries no owner or time. A caller reading only the docstring would miss the stuck branch."
+  },
+  {
+   "file": "shared/suite-lock/suite_lock.py",
+   "line": 149,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "`lock_shaped` returns False for any OSError, including a lock that is being released at that moment. If the holder's `rmtree` deletes `owner` between `listdir` and `lstat(owner)` but has not yet removed the folder, the `lexists` check still sees it. `take` then raises Busy(stuck=True) instead of waiting. A caller using `--wait` gets rc 3 and \"잠금 자리에 잠금이 아닌 것이 있다\", and merge_check reports \"검사 불가\". I reproduced this only by forcing that interleaving. The real window is very short, but qg now takes and releases the lock for every test command."
+  },
+  {
+   "file": "shared/test-selection/run-test-selection.sh",
+   "line": 208,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "Module-level skips now count as tests that could not be run. The probe treats a module-level `raise unittest.SkipTest(...)` as an import failure. I got `no import SkipTest`, while the old command returned 0. The file becomes `unclaimed`, which leads to `silent-drop`. This matches AC20's \"files that cannot be imported are not claimed\", but no test or document records that skips are included."
+  },
+  {
+   "file": "shared/test-selection/run-test-selection.sh",
+   "line": 232,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The UT_RUN comment says \"실패 · 오류는 1\" (failures and errors give 1), but the code checks testsRun == 0 first. If setUpClass raises and no test runs, the exit code is 5 (measured: 5 on both 3.9.6 and 3.12.13; `-m unittest` gives 1 and 5). \"통과(3.12 미만)와 오류(3.12 부터)로 갈리지 않게\" (avoid splitting into pass below 3.12 and error from 3.12) also misses skips. A file skipped as a whole by SkipTest in setUpModule gives 0 from `-m unittest` on both versions, but 5 (error) under UT_RUN. shared/test-selection/README.md:27, \"3.12 부터는 5\", has the same gap. The behaviour itself follows the design's \"0 tests run is an error\" rule."
+  },
+  {
+   "file": "shared/test-selection/run-test-selection.sh",
+   "line": 239,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "setUpClass 에서 SkipTest 로 모두 건너뛴 파일이 통과에서 오류(종료 5)로 바뀐다. UT_RUN 은 testsRun == 0 만 보고 res.skipped 를 보지 않는다. 재현: 이 꼴은 `-m unittest` 로 3.9.6 · 3.12.13 모두 0 이었는데 UT_RUN 은 둘 다 5 다. `@unittest.skip` 클래스와 모듈 수준 SkipTest 는 여전히 0 이라, 같은 건너뛰기가 쓰는 꼴에 따라 갈린다. DB 나 도구가 없어 건너뛰는 파일은 두 축 모두 error 라 error-axis 가 붙고, HEAD 에서 이런 건너뛰기를 더하면 NEW_REGRESSION 으로 세어진다. AC20 의 「테스트 0개는 오류」 를 글자대로 읽으면 맞는 동작이라 막는 지적으로 올리지 않는다."
+  },
+  {
+   "file": "shared/test-selection/run-test-selection.sh",
+   "line": 239,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "`testsRun == 0` 이면 무조건 5(error)라, `setUpClass` 가 SkipTest 를 던져 파일 전체를 건너뛴 경우도 오류가 된다. 이때 testsRun 은 0, skipped 는 1 이고, `python -m unittest` 는 3.9.6 과 3.12.13 모두 종료 코드 0 이다. 두 축이 다 건너뛰면 error-axis 로 not-certified 가 되고, HEAD 에서만 건너뛰면 NEW_REGRESSION 이 된다. AC20 의 「테스트 0개」 를 글자대로 읽으면 맞는 동작이지만, zero_tests 케이스는 테스트가 아예 없는 파일만 재서 이 경계가 의도인지 드러나지 않는다."
+  },
+  {
+   "file": "shared/test-selection/run-test-selection.sh",
+   "line": 239,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "「테스트 0개 실행은 오류」 규칙이 setUpClass 에서 SkipTest 로 모두 건너뛴 파일까지 오류로 세는데, 이 경우를 재는 테스트도 설계의 언급도 없다. UT_RUN 은 testsRun == 0 만 보고 5 를 낸다. 임시 파일로 재니 파이썬 3.9.6 과 3.12.13 모두 `-m unittest` 는 0(OK, skipped=1)인데 UT_RUN 은 5 였다. 클래스 데코레이터 skip 은 UT_RUN 도 0 이라 건너뛰는 방식에 따라 결과가 갈린다. 코드상 5 는 error 행이 되어 error-axis 강등 사유로 이어진다. 설계 270줄의 「3.12 부터는 0 이 아닌 종료 코드」 도 이 경우에는 맞지 않는다. AC20 의 글자에는 맞고 지금 레포에서 이 꼴의 테스트 파일은 찾지 못해 막는 지적으로 두지 않았다."
+  },
+  {
+   "file": "shared/test-selection/run-test-selection.sh",
+   "line": 239,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "`sys.exit(5 if res.testsRun == 0 else …)` 가 실패 여부보다 0개를 먼저 봐서, setUpClass 예외로 하나도 못 돈 파일이 fail(1)에서 error(5)로 바뀐다. 같은 파일이 표준 `python -m unittest` 로는 rc 1, UT_RUN 으로는 rc 5 였다. 바로 위 주석(232줄)의 \"실패 · 오류는 1\" 과도 어긋난다. 두 축이 모두 이렇게 깨진 파일은 전에는 양측 red 로 공시만 됐지만(R10 규칙), 이제 diff-test-results.py 가 error-axis 를 붙여 인증을 막는다. 설계문서 270줄의 측정은 빈 테스트 파일만 다뤘다. AC20 의 \"0개면 오류\" 글자에는 맞고 닫힌 쪽이라 막지 않는다."
+  },
+  {
+   "file": "shared/test-selection/run-test-selection.sh",
+   "line": 239,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "준비 단계에서 건너뛴 테스트가 「오류」 로 바뀐다. `testsRun == 0` 이면 무조건 5 로 끝난다. `setUpModule` 이나 `setUpClass` 가 `SkipTest` 를 내면 `testsRun=0, skipped=1` 이라 여기에 걸린다. 파이썬 3.9.6 과 3.12.13 모두 원래 종료 코드는 0 이고, 이 식으로는 5 다. `@unittest.skip` 을 붙인 클래스는 여전히 0 이라 같은 건너뛰기가 둘로 갈린다. `diff-test-results.py` 는 error 를 실패로 접어, 도구가 없어 건너뛰는 새 테스트 파일은 `NEW_TEST_RED`(defect)가 되고, 이미 있던 파일은 `error-axis` 로 인증이 막힌다. AC20 의 「테스트 0개면 오류」 를 글자대로 읽으면 맞는 동작이라 막는 지적으로 올리지 않았다. 이 레포에는 지금 이 꼴의 테스트가 없다."
+  }
+ ]
+}
