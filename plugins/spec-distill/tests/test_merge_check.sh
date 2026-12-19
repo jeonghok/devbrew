@@ -94,6 +94,8 @@ if python3 -m pytest --version >/dev/null 2>&1; then
     out="$(mc --branch feature/sn --result "$bad")"; rc=$?
     assert_eq "$rc" "$plain_rc" "본 실패: 읽지 못해도 종료 코드는 같다(${bad})"
     assert_contains "$out" "- 알림: 결과 파일을 읽지 못해 담당자가 본 실패를 이 대조와 견주지 못했다: ${bad} — " "본 실패: 견주지 못했다고 사유와 함께 알린다(${bad})"
+    why="$(printf '%s\n' "$out" | sed -n "s|^- 알림: 결과 파일을 읽지 못해 담당자가 본 실패를 이 대조와 견주지 못했다: ${bad} — ||p")"
+    assert_grep "$why" '[^[:space:]]' "본 실패: 견주지 못한 사유가 비어 있지 않다(${bad})"
     assert_eq "$(core "$out")" "$(core "$plain")" "본 실패: 읽지 못해도 실패 줄과 판정 줄은 같다(${bad})"
   done
 else
