@@ -791,6 +791,9 @@ def cmd_job_sync(a, W) -> int:
         if (r.stage, r.plan, r.attempt) != parsed:
             raise W.Refused("결과 파일 머리의 단계 · 계획 · 시도 %s 가 이름 %s 와 다르다"
                             % ((r.stage, r.plan, r.attempt), path.name))
+        if r.end is None and a.role is not None and a.role != r.role:
+            raise W.Refused("이어 쓰는 결과 파일의 역할이 다르다: 머리 role 은 %s 인데 --role 은 %s 이다"
+                            " — 다른 역할로 다시 하는 일은 새 시도 번호다" % (r.role, a.role))
         text = old
     else:
         if not (a.role and a.bundle_at and a.job_at):
@@ -809,16 +812,22 @@ def cmd_job_sync(a, W) -> int:
             text = _drop_head(text, "rules_at")
         if text != old:
             done.append("묶은 커밋 고침")
-    # 계획의 task 절 수보다 큰 번호와 task 절이 없는 계획만 거절한다.
+    # task 절이 없는 계획만 거절하고, 계획의 task 절 수보다 큰 번호의 Task 줄은 쓰지 않고 알린다.
     # 전체가 앞 줄과 달라지는 것은 쓴다 — 읽는 쪽이 마지막 줄의 전체를 쓴다
+    notes, over, kept = [], [], []
     for line in new_lines:
         if line.startswith("Task "):
             n = int(line[len("Task "):].split("/", 1)[0])
             if total == 0:
                 raise W.Refused("계획 파일 %s 에 task 절이 없다 — 원장의 Task %d 의 끝을 진행 줄로 쓰지 않았다" % (a.plan_file, n))
             if n > total:
-                raise W.Refused("원장은 Task %d 의 끝을 말하는데 계획 파일 %s 의 task 절은 %d개다 — 진행 줄을 쓰지 않았다"
-                                % (n, a.plan_file, total))
+                over.append(n)
+                continue
+        kept.append(line)
+    new_lines = kept
+    if over:
+        notes.append(PREFIX + "알림: 원장의 Task 줄 %d개를 쓰지 않았다 — 계획 파일 %s 의 task 절은 %d개인데 원장은 Task %d 까지 말한다"
+                     % (len(over), a.plan_file, total, max(over)))
     have = set(line.rstrip("\r") for line in (r.machine_text.split("\n") if r else []))   # 펜스 밖 · 머리 아래의 줄만
     new_lines = [line for line in new_lines if line not in have]
     text = _appended(text, new_lines)
@@ -836,8 +845,16 @@ def cmd_job_sync(a, W) -> int:
             done.append("끝 줄")
     if closed and text != old:
         raise W.Refused("끝난 결과 파일은 고치지 않는다 — 다시 하는 일은 새 시도 번호다: %s" % rel_path)
+    for note in notes:
+        print(note)
     if old is not None and text == old:
-        print(PREFIX + "바뀐 것 없음: %s" % rel_path)
+        unwritten = [flag for flag, given, in_head in (("--role", a.role, r.role), ("--bundle-at", a.bundle_at, r.bundle_at),
+                                                    ("--job-at", a.job_at, r.job_at), ("--rules-at", a.rules_at, r.rules_at))
+                     if closed and given is not None and given != in_head]
+        if unwritten:
+            print(PREFIX + "머리 인자를 쓰지 않았다: %s — 끝난 결과 파일은 고치지 않는다(%s)" % (rel_path, " · ".join(unwritten)))
+        else:
+            print(PREFIX + "바뀐 것 없음: %s" % rel_path)
         return 0
     txn = W.Txn()
 
