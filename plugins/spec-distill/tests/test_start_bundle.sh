@@ -519,7 +519,7 @@ g checkout -q feature/tm-e1b && g push -q -f origin feature/tm-e1b && g fetch -q
 python3 -c 'import sys; p=sys.argv[1]; s=open(p, encoding="utf-8", newline="").read(); assert s.count("\n## 결정 기록\n") == 1; open(p, "w", encoding="utf-8", newline="").write(s.replace("\n## 결정 기록\n", "\n## 결정 메모\n"))' "$W/$KE1/INTENT.md"
 g add -- "$KE1/INTENT.md" && g commit -qm "결정 기록 절 제목을 깸" && push_br feature/tm-e1b && g checkout -q main
 assert_eq "$(bundle --job E1 --stage plan --plan 1)" "0" "AC16 · 시작 묶음: 둘째 브랜치의 결정 기록을 읽지 못해도 0"
-assert_contains "$(cat "$T/b.txt")" "알림: $(g rev-parse feature/tm-e1b | cut -c1-8) 의 결정 기록을 읽지 못했다" "AC16 · 시작 묶음: 읽지 못한 끝의 알림"
+assert_contains "$(cat "$T/b.txt")" "알림: feature/tm-e1b($(g rev-parse feature/tm-e1b | cut -c1-8)) 의 결정 기록을 읽지 못했다" "AC16 · AC43 · 시작 묶음: 읽지 못한 끝의 알림에 브랜치 이름이 나온다"
 mv "$T/sid3.away" "$REC3"
 T="$KT"
 

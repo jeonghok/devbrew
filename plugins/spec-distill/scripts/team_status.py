@@ -219,6 +219,7 @@ class Reader:
         self._notes = []        # 모인 알림 글(`알림:` 머리 없이) — take_notes 가 내고 비운다
         self._sessions = None   # 표지 세션 이력 — 처음 sessions() 를 부를 때 짓는다(읽기는 대조 판정이 처음 필요할 때)
         self._told = []         # 이미 낸 이력 알림
+        self.tip_names = {}     # 마지막 job_tips 가 고른 끝마다 그 브랜치 이름(같은 커밋이면 먼저 나온 이름) — 기본 브랜치 커밋은 없다
 
     def shallow(self):
         """얕은 클론이면 사유 한 줄, 아니면 None — 한 번만 묻는다. 묻지 못해도 셀 수 없음으로 본다."""
@@ -260,20 +261,22 @@ class Reader:
 
     def job_tips(self, branches: list) -> list:
         """그 과제 블록 브랜치들의 끝(read_tip 이 고른 것 — 끝이 없거나 갈라졌거나 조상 관계를 잴 수 없는 브랜치는 뺀다) 뒤에 기본 브랜치 커밋, 겹침 없이.
-        갈라져 뺀 브랜치는 알림으로 모은다(take_notes)."""
-        out = []
+        갈라져 뺀 브랜치는 알림으로 모은다(take_notes). 고른 끝마다 브랜치 이름을 tip_names 에 둔다(부를 때마다 새로)."""
+        out, self.tip_names = [], {}
         for name in branches:
             commit, _note, split = read_tip(self.git, name)
             if split:
                 self._note("%s 의 줄을 읽지 않았다 — %s" % (name, split))
             if commit and commit not in out:
                 out.append(commit)
+                self.tip_names[commit] = name
         if self.main and self.main not in out:
             out.append(self.main)
         return out
 
     def scope(self, tip: str, job: str, branches: list) -> human_lines.Scope:
-        lines, notes = human_lines.collect(self.git, self.team, job, [tip] + self.job_tips(branches))
+        tips = self.job_tips(branches)
+        lines, notes = human_lines.collect(self.git, self.team, job, [tip] + tips, names=self.tip_names)
         for text in notes:
             self._note(text)
         return human_lines.Scope(self.git, self.team, job, tip, lines, self.gate_on(), self.sessions())

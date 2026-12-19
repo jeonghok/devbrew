@@ -1489,15 +1489,16 @@ def c_ask_head(root, a) -> int:
 def _job_lines(root, t: Target) -> tuple:
     """(그 과제의 결정 기록 줄들, 알림들) — 쓸 브랜치를 뺀 그 과제의 브랜치 끝 · 기본 브랜치 · HEAD 와 작업 폴더 INTENT.md."""
     import team_status
-    tips, notes = [], []
+    tips, notes, names = [], [], {}
     for br in t.others:
         tip, _note, split = team_status.read_tip(t.git, br)
         if split:
             notes.append("%s 의 줄을 읽지 않았다 — %s" % (br, split))
         elif tip:
             tips.append(tip)
+            names.setdefault(tip, br)
     tips += [_default_sha(root), t.tip]
-    lines, more = HL.collect(t.git, t.team, t.job, tips)
+    lines, more = HL.collect(t.git, t.team, t.job, tips, names=names)
     intent = Path(root) / t.team.intent(t.job)
     try:
         working = team_files.decision_lines(_read(intent))
@@ -1729,7 +1730,7 @@ def c_human_check(root, a) -> int:
     team, rs, reader, main, branches, merged, plain, warns = _check_job(root, a)
     pick, open_tips, notes = _check_tips(rs, branches, merged, main)
     every = reader.job_tips(branches)
-    lines, more = HL.collect(rs, team, a.job, every)
+    lines, more = HL.collect(rs, team, a.job, every, names=reader.tip_names)
     gate_on = reader.gate_on()
     sessions = reader.sessions()
 
