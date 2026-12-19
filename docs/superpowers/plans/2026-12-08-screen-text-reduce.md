@@ -129,7 +129,7 @@
 | T19 | `test_framing_review_contract.sh` 108행 확인과 121행 변이 쌍 `hunk_sentences` | 지우기 — 문장이 사라진다 | 저자 편집 공시에 「바뀐 문장은 하나도 빼지 않는다」 가 있다 | 겹침 없음 — 화면 분량 규칙이다 | 아니오 |
 | T20 | `test_ask_material_wiring.sh` 57행 리터럴 · 55행 Ruling 주석 | 줄이기 — `'**줄일 때의 규칙 넷** — ① 리뷰어가 고치는 길을 둘 이상 냈으면'` | 절차서에 「줄일 때의 규칙 넷」 문단이 있다 | 같은 줄의 `'리뷰어가 낸 길이 아니다'` 가 규칙 ② 를 문다 | 아니오 |
 | T21 | `test_rereview_cap_consistency.sh` 66행 주석의 인용 | 고친다 — 주석만(단언 아님) | — | — | 아니오 |
-| T22 | `test_pr_confirm.py` 파일 전체(`OldRepo` 13 · `TeamCase` 6 — 19 케이스) | 지우기 — 스크립트가 사라진다 | `pr_confirm.py` 가 승인 기록을 절마다 모아 내고 읽기만 한다 | 겹침 없음 — 지키던 대상이 사라진다 | 예(236–245 `test_relay_symlink_is_refused` · 253–270 `test_does_not_write` · 353– `test_team_confirm_is_read_only`) — 스크립트째 없애기로 했다(사용자 2026-12-19 「스크립트까지 없앤다」 · 「표대로 승인」) |
+| T22 | `test_pr_confirm.py` 파일 전체(`OldRepo` 13 · `TeamCase` 5 — 18 케이스) | 지우기 — 스크립트가 사라진다 | `pr_confirm.py` 가 승인 기록을 절마다 모아 내고 읽기만 한다 | 겹침 없음 — 지키던 대상이 사라진다 | 예(236–245 `test_relay_symlink_is_refused` · 253–270 `test_does_not_write` · 353– `test_team_confirm_is_read_only`) — 스크립트째 없애기로 했다(사용자 2026-12-19 「스크립트까지 없앤다」 · 「표대로 승인」) |
 | T23 | `test_merge_prep.py` `test_same_refusal_as_pr_confirm`(324–334)과 274행 클래스 설명의 「(`pr_confirm.py` 와 같다)」 | 지우기(케이스) · 고친다(설명 글) — 견줄 상대가 사라진다 | 잘못된 대상 인자의 종료 코드와 사유 줄이 두 스크립트에서 같다 | 같은 클래스의 `test_team_refuses_pr` · `test_old_refuses_job_and_plan` 이 종료 코드 2 와 사유 글자를 직접 문다 — 열어 봤다 | 아니오 |
 | T24 | 같은 파일 `test_step5_sends_merge_prep_worker`(1246행)의 낱말 셋 | 줄이기 — `"pr_confirm.py"` 를 뺀 둘 | 걸음 5 가 머지 준비 명령 둘(`merge_prep.py fill` · `check`)을 든다 | 남는 두 낱말이 그대로 문다 | 아니오 |
 | T25 | `test_repo_literals.sh` 21행 대상 목록의 `scripts/pr_confirm.py` | 줄이기 — 목록에서 뺀다 | 그 스크립트에 레포 전용 글자가 없다 | 겹침 없음 — 대상이 사라진다 | 아니오 |

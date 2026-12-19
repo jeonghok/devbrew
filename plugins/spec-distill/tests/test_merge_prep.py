@@ -321,6 +321,7 @@ class FillTargetArgs(FillRepo):
             self.assertTrue(err.startswith(M.PREFIX + "--job: "), err)
             self.assertFalse((self.w / ".claude").exists(), job)
 
+
 class TemplateMatchesConstants(unittest.TestCase):
     def fence(self):
         return M.read_template().sections["결과 파일"]
