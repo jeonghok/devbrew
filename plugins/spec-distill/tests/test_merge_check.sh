@@ -63,6 +63,43 @@ else
   no "pytest 가 없어 1번 장면을 돌리지 못했다 — 이 기계에 pytest 를 깔고 다시 돈다"
 fi
 
+# 1b — 구현 결과 파일을 주면 담당자가 본 실패 가운데 대조에 나오지 않은 이름을 알린다(c6c — AC19)
+resfile() {  # resfile <레포 상대 경로> <본문 줄…> — 머리가 읽히는 결과 파일을 쓴다
+  local p="$1"; shift
+  mkdir -p "$(dirname "$W/$p")"
+  { printf -- '---\ntype: job-result\nstage: implement\nattempt: 1\nrole: worker\nhead: %040d\nbundle_at: %040d\njob_at: %040d\n---\n\n' 0 0 0; printf '%s\n' "$@"; } > "$W/$p"
+}
+core() { printf '%s\n' "$1" | grep -e '^판정: ' -e '^- 이 브랜치에만 있는 실패' -e '^- 기본 브랜치에만 있는 실패' -e '^- 양쪽 다 있는 실패' -e '^- 이름 대조 불가'; }   # 대조의 실패 줄과 판정 줄
+if python3 -m pytest --version >/dev/null 2>&1; then
+  mkrepo sn; put pytest.ini '[pytest]'
+  put tests/test_x.py $'def test_a():\n    assert 1 == 2\n\ndef test_b():\n    assert True'
+  push_base
+  put tests/test_x.py $'def test_a():\n    assert 1 == 2\n\ndef test_b():\n    assert True\n\ndef test_c():\n    assert 0'
+  resfile jobs/J1/results/implement-1.md "본 실패: tests/test_x.py::test_c" "본 실패: tests/test_x.py::test_gone" "글 한 줄"
+  resfile jobs/J1/results/implement-2.md "글뿐"
+  put jobs/J1/results/broken.md "머리가 없는 글"
+  branch_with feature/sn
+  plain="$(mc --branch feature/sn)"; plain_rc=$?
+  assert_eq "$plain_rc $(core "$plain" | wc -l | tr -d ' ')" "1 4" "본 실패: 바탕 — 결과 파일 없이 rc 1 · 실패 줄 셋과 판정 줄"
+  out="$(mc --branch feature/sn --result jobs/J1/results/implement-1.md)"; rc=$?
+  SEEN_LINE="- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조에 나오지 않은 이름 1개: tests/test_x.py::test_gone — 담당자가 적은 글이고 기계가 확인한 것이 아니다"
+  assert_eq "$rc" "$plain_rc" "본 실패: 종료 코드는 결과 파일을 주지 않았을 때와 같다"
+  assert_eq "$(printf '%s\n' "$out" | grep -c -F -x -- "$SEEN_LINE")" "1" "본 실패: 대조에 나오지 않은 이름만 한 줄로 알린다(test_c 는 대조에 나왔다)"
+  assert_eq "$(core "$out")" "$(core "$plain")" "본 실패: 실패 줄과 판정 줄은 결과 파일을 주지 않았을 때와 같다"
+  assert_eq "$(printf '%s\n' "$out" | grep -n -F -x -- "$SEEN_LINE" | cut -d: -f1)" "$(( $(printf '%s\n' "$out" | grep -n '^판정: ' | cut -d: -f1) - 1 ))" "본 실패: 알림 줄은 판정 줄 바로 앞이다"
+  assert_not_contains "$out" "경합" "본 실패: 알림에 「경합」 이 없다"
+  out="$(mc --branch feature/sn --result jobs/J1/results/implement-2.md)"; rc=$?
+  assert_eq "$rc $(printf '%s\n' "$out" | grep -c '^- 알림: 담당자가 결과 파일에 적은 실패')" "$plain_rc 0" "본 실패: 적은 실패가 없으면 알림 줄이 없다"
+  for bad in jobs/J1/results/none.md jobs/J1/results/broken.md; do
+    out="$(mc --branch feature/sn --result "$bad")"; rc=$?
+    assert_eq "$rc" "$plain_rc" "본 실패: 읽지 못해도 종료 코드는 같다(${bad})"
+    assert_contains "$out" "- 알림: 결과 파일을 읽지 못해 담당자가 본 실패를 이 대조와 견주지 못했다: ${bad} — " "본 실패: 견주지 못했다고 사유와 함께 알린다(${bad})"
+    assert_eq "$(core "$out")" "$(core "$plain")" "본 실패: 읽지 못해도 실패 줄과 판정 줄은 같다(${bad})"
+  done
+else
+  no "pytest 가 없어 1b 번 장면을 돌리지 못했다 — 이 기계에 pytest 를 깔고 다시 돈다"
+fi
+
 # 1a — pytest: 영어가 아닌 글자가 든 폴더의 테스트도 단위로 짝지어 돈다(git 의 core.quotePath 기본값은
 # 그런 경로를 따옴표 · 8진 이스케이프로 감싸 낸다 — 그 글자 그대로 넘기면 단위가 빠져 새 실패가 사라진다)
 if python3 -m pytest --version >/dev/null 2>&1; then

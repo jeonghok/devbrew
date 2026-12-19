@@ -8,11 +8,12 @@ quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(`suite_lock
 
 명령줄:
   merge_check.py run --roadmap <로드맵 레포 상대경로> --branch <브랜치|origin/브랜치> [--keep-merged] [--no-fetch] [--wait <초>] [--root <레포>]
-                    [--test-command <명령>] [--test-failure-pattern <정규식>]
+                    [--test-command <명령>] [--test-failure-pattern <정규식>] [--result <레포 상대경로>]
 
 무엇을 돌리나: 해결자(`repo_defaults.resolve`)가 낸 `test_command` 가 있으면 그것 — 실패 이름은 `test_failure_pattern`
 (정규식, 묶음이 있으면 첫 묶음) 또는 알려진 모양. 해결자는 기본 브랜치의 로드맵 · 레포 설정 파일 순으로 찾고 출처를 함께
-낸다 — 설정이 깨졌으면 검사 불가다. 기계 상태 파일은 읽지 않는다(검사받는 하위 agent 도 쓸 수 있다). 종료 코드 6 에
+낸다 — 설정이 깨졌으면 검사 불가다. 기계 상태 파일은 읽지 않는다(검사받는 하위 agent 도 쓸 수 있다).
+`--result` 로 받은 구현 결과 파일도 검사받는 쪽이 쓴 파일이다 — 알림에만 쓰고 판정에 쓰지 않는다. 종료 코드 6 에
 지휘자가 사용자에게 물어 얻은 답은 `--test-command` · `--test-failure-pattern` 으로 그 호출에만 넘긴다 — 출처는 「이 호출의
 인자(사용자 답)」 이고 설정 값보다 앞서며, 레포 설정 파일에 올리자고 알린다. 값이 없으면 이
 폴더의 공유본 링크로 러너 탐지 · 배정 · 단위 실행 · 귀속을 하고, 양쪽 다 빨간 단위는 그 단위의 러너 출력에서 그
@@ -24,6 +25,10 @@ quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(`suite_lock
 
 종료 코드: 0 새 실패 없음 · 1 새 실패 있음 · 3 검사 불가 · 4 새 실패는 없으나 이름 대조 불가 단위가 있다 ·
 5 다른 스위트가 도는 중(공유 잠금) · 6 테스트 명령을 모른다(사용자에게 묻는다) · 7 스위트 대조 없음(테스트 없음).
+
+본 실패 알림: `--result <레포 상대경로>` 를 주면 `--branch` 의 끝 커밋에서 그 파일을 읽어(작업 폴더의 파일이 아니다)
+담당자가 적은 「본 실패」 이름 가운데 이 대조의 실패 줄 어디에도 글자로 나오지 않는 이름을 `판정:` 줄 바로 위에 알린다.
+읽지 못하면 견주지 못했다고 사유와 함께 알린다. 어느 쪽이든 판정 줄 · 종료 코드는 주지 않았을 때와 같다.
 
 실패 출력: 작업 폴더는 대조가 끝나면 지워져 실패한 테스트의 출력도 함께 사라진다. 그래서 실패가 있던 쪽의 출력 전체를
 `merge-check/failed-output/<실행 이름>-<merged|base>.txt` 에 남기고, 그 경로를 `판정:` 줄 바로 위에 알린다. 최근 대조
@@ -49,6 +54,7 @@ import conductor_state as cs  # noqa: E402
 import owner_record  # noqa: E402
 import repo_defaults  # noqa: E402
 import suite_lock  # noqa: E402
+import team_files  # noqa: E402
 from roadmap_model import DEFAULT_REF, NO_DEFAULT  # noqa: E402
 from state_path import StateRootError, ensure_state_root, state_root  # noqa: E402
 
@@ -85,6 +91,10 @@ FAILED_OUTPUT_DIR = "failed-output"   # merge-check 폴더 안 — 작업 폴더
 OUTPUT_KEEP_RUNS = 5
 SIDE_LABELS = {"merged": "합친 사본", "base": "기본 브랜치 사본"}
 OUTPUT_FILE_RE = re.compile(r"^(run-.+)-(merged|base)\.txt$")
+SEEN_UNSHOWN = ("- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조에 나오지 않은 이름 %d개: %s"
+                " — 담당자가 적은 글이고 기계가 확인한 것이 아니다")
+SEEN_UNREAD = "- 알림: 결과 파일을 읽지 못해 담당자가 본 실패를 이 대조와 견주지 못했다: %s — %s"
+FAIL_KEYS = ("new", "fixed", "both", "unit_only")   # 대조의 실패 줄 — 이 브랜치에만 · 기본 브랜치에만 · 양쪽 다 · 이름 대조 불가
 TMP_FALLBACK_NOTE = ("[spec-distill] git 작업 트리 밖 임시 폴더를 찾지 못해 실행 폴더 안을 쓴다 — "
                      "임시 폴더가 git 밖이라고 가정한 테스트가 다르게 돌 수 있다")
 
@@ -644,7 +654,42 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
 
 # ── 보고 ─────────────────────────────────────────────────────────────────────
 
-def report(res: dict) -> int:
+def read_result(root: Path, tip: str, path: str):
+    """(결과 파일 글, None) 또는 (None, 사유). 끝 커밋 tip 의 블롭을 읽는다 — 작업 폴더의 파일이 아니다."""
+    if not path or path.startswith("/") or ".." in path.split("/"):
+        return None, "레포 상대 경로가 아니다(비었거나 절대 경로이거나 `..` 가 들었다)"
+    spec = "%s:%s" % (tip, path)
+    rc, kind, err = git(root, "cat-file", "-t", spec)
+    if rc:
+        return None, "끝 커밋 %s 에서 그 경로를 읽지 못했다(%s)" % (tip[:8], err.splitlines()[-1] if err else "git rc %d" % rc)
+    if kind != "blob":
+        return None, "끝 커밋 %s 에서 그 경로가 파일이 아니다(%s)" % (tip[:8], kind)
+    p = subprocess.run(["git", "show", spec], cwd=str(root), capture_output=True, encoding="utf-8", errors="replace")
+    if p.returncode:
+        return None, "git show 가 실패했다(%s)" % (p.stderr.strip()[-200:] or "rc %d" % p.returncode)
+    return p.stdout, None
+
+
+def seen_line(res: dict, root: Path, tip: str, path: str):
+    """`--result` 의 알림 한 줄 또는 None. 담당자가 적은 본 실패 이름이 대조의 실패 줄 항목과 같거나 그 항목 글자 안에
+    들어 있으면 나온 것이다. 기계 줄을 빠뜨린 결과 파일(team_files.lost_lines)은 견주지 못한 것으로 알린다."""
+    text, why = read_result(root, tip, path)
+    if text is None:
+        return SEEN_UNREAD % (path, why)
+    result = team_files.parse_result(text)
+    lost = team_files.lost_lines(result)
+    if lost:
+        return SEEN_UNREAD % (path, "결과 파일로 읽지 못했다: " + " · ".join(lost))
+    items = [item for key in FAIL_KEYS for item in res.get(key, [])]
+    unshown = []
+    for name in result.seen:
+        if name not in unshown and not any(name == item or name in item for item in items):
+            unshown.append(name)
+    return SEEN_UNSHOWN % (len(unshown), " · ".join(unshown)) if unshown else None
+
+
+def report(res: dict, before_verdict=None) -> int:
+    """before_verdict 는 `판정:` 줄 바로 위에 내는 알림 한 줄(없으면 None) — 판정과 종료 코드에 쓰지 않는다."""
     for note in res["notes"]:
         print("- " + note)
     for label, key in (("이 브랜치에만 있는 실패", "new"), ("기본 브랜치에만 있는 실패(고쳐짐)", "fixed"),
@@ -657,6 +702,8 @@ def report(res: dict) -> int:
         print("- 이름 대조 불가 — 단위 수준만 %d개: %s" % (len(res["unit_only"]), " · ".join(res["unit_only"])))
     for side, path in res.get("outputs", []):
         print("- 실패 출력 — %s: %s" % (SIDE_LABELS[side], path))
+    if before_verdict:
+        print(before_verdict)
     if res["new"]:
         print("판정: 새 실패 %d개 — 고치거나 이유를 적는다" % len(res["new"]))
         return 1
@@ -770,7 +817,7 @@ def run(root: Path, a) -> int:
             res = compare_detected(base, merged, base_sha, merged_sha, work, tmps)
         if a.keep_merged:
             keep = merged
-        rc = report(res)
+        rc = report(res, seen_line(res, root, tip, a.result) if a.result is not None else None)
         prune_outputs(mdir, work.name)
         if keep is not None:
             print("남긴 사본: %s" % keep)
@@ -802,6 +849,7 @@ def main(argv=None) -> int:
     r.add_argument("--root")
     r.add_argument("--test-command", help="종료 코드 6 에 사용자가 답한 테스트 명령 — 이 호출에만 쓴다")
     r.add_argument("--test-failure-pattern", help="종료 코드 6 에 사용자가 답한 실패 이름 정규식 — 이 호출에만 쓴다")
+    r.add_argument("--result", help="구현 결과 파일(레포 상대경로) — --branch 의 끝 커밋에서 읽어 담당자가 본 실패를 알림에만 쓴다")
     a = ap.parse_args(argv)
     try:
         top = a.root or git(os.getcwd(), "rev-parse", "--show-toplevel")[1]
