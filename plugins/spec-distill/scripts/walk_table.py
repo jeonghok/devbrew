@@ -83,8 +83,14 @@ def _row(cells: list, where: str, n: int) -> Step:
     return Step(name, who, stage, gate, cells[4], cells[5], cells[6], n)
 
 
+def _is_heading(line: str) -> bool:
+    """`#` 하나에서 여섯 개 뒤 공백으로 여는 줄 — 깊이를 가리지 않는다."""
+    depth = len(line) - len(line.lstrip("#"))
+    return 1 <= depth <= 6 and line[depth:depth + 1] == " "
+
+
 def _section(lines: list, flow: str, where: str) -> list:
-    """`## <흐름>` 제목 줄을 글자 그대로 찾아 그 절의 표를 읽는다. 다른 `## ` 제목이 절을 끝낸다."""
+    """`## <흐름>` 제목 줄을 글자 그대로 찾아 그 절의 표를 읽는다. 다음 제목 줄(어느 깊이든)이 절을 끝낸다."""
     starts = [i for i, line in enumerate(lines) if line == HEADING + flow]
     if not starts:
         raise TableError("%s: 절 `%s%s` 이 없다" % (where, HEADING, flow))
@@ -93,7 +99,7 @@ def _section(lines: list, flow: str, where: str) -> list:
     rows, seen = [], []
     for i in range(starts[0] + 1, len(lines)):
         line = lines[i]
-        if line.startswith(HEADING):
+        if _is_heading(line):
             break
         if not line.strip().startswith("|"):
             continue
@@ -138,17 +144,23 @@ def missing_anchors(tables: dict) -> list:
 def load(cwd: str) -> tuple:
     """(표, 출처 글). 설정이 가리키는 파일은 기본 브랜치의 커밋에서 읽고, 못 읽으면 기본 표로 넘어가지 않고 멈춘다."""
     try:
-        resolved = repo_defaults.resolve(cwd)
+        top = repo_defaults._toplevel(cwd)
+        answers = {}
+
+        def run(*args):   # 같은 git 물음은 한 번만 — 설정과 걸음표 파일을 같은 기본 브랜치 커밋에서 읽는다
+            if args not in answers:
+                answers[args] = repo_defaults._git(top, *args)
+            return answers[args]
+        resolved = repo_defaults.resolve(top, run=run)
         if resolved["errors"]:
             raise Unchecked(resolved["errors"][0])
         path = resolved["values"].get("walk_table")
         if path is None:
             return parse(DEFAULT_TABLE.read_text(encoding="utf-8"), DEFAULT_TABLE.name), DEFAULT_SOURCE
-        top = repo_defaults._toplevel(cwd)
-        commit = repo_defaults._default_commit(top)
+        commit = repo_defaults._default_commit(top, run)
         if commit is None:
             raise Unchecked("기본 브랜치를 알 수 없어 걸음표 파일(%s)을 읽지 못했다 — 기본 표로 넘어가지 않는다" % path)
-        text = repo_defaults._read_blob(top, commit, path, "repo")
+        text = repo_defaults._read_blob(top, commit, path, "repo", run)
     except repo_defaults.SettingsError as exc:
         raise Unchecked(str(exc))
     if text is None:

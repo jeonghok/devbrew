@@ -89,6 +89,20 @@ class Broken(unittest.TestCase):   # AC1 — 줄을 짚고 멈춘다
         self.assertIs(W.Usage, W.team_rules.Usage)
         self.assertIs(W.Unchecked, W.team_rules.Unchecked)
 
+    def test_any_heading_ends_the_section(self):   # a9 — 하위 제목 아래의 표는 걸음이 되지 않는다
+        row = "\n\n| 덤 | worker | — | — | — | — | — |\n"
+        for heading in ("### 메모", "# 다른 글", "#### 더 깊은 제목"):
+            t = W.parse(GOOD + "\n" + heading + row, "t.md")
+            self.assertEqual([s.name for s in t[W.team_status.PLAIN_FLOW]], ["방향 확인", "진행", "결과 확인"], heading)
+        t = W.parse(GOOD + row, "t.md")   # 양성 대조 — 제목 없이 이어진 행은 지금 절의 걸음이다
+        self.assertEqual([s.name for s in t[W.team_status.PLAIN_FLOW]][-1], "덤")
+        t = W.parse(GOOD + "\n#메모" + row, "t.md")   # 공백 없는 `#메모` 는 제목이 아니다
+        self.assertEqual([s.name for s in t[W.team_status.PLAIN_FLOW]][-1], "덤")
+
+    def test_pinned_reading_rules(self):   # a12.2a · a12.2c — 지금 동작을 못 박는다
+        self.bad(GOOD.replace("## 설계 흐름\n", "## 설계 흐름 \n"), "설계 흐름", "없다")   # 끝 공백이 붙은 제목은 그 절이 없는 것이다
+        self.bad(swap(GOOD, "| 회고 | leader | — |", "| 회고 \\| 끝 | leader | — |"), "칸")   # `\|` 는 칸을 가른다
+
 
 class ReadOnly(unittest.TestCase):   # Global Constraints — 읽기만 한다
     def test_no_writes_no_subprocess(self):
@@ -197,6 +211,19 @@ class Load(unittest.TestCase):   # AC1 — 설정이 가리키는 표는 기본 
             W.load(self.dir)
         self.assertIn("walk_table", str(cm.exception))
 
+    def test_l8_default_commit_is_asked_once(self):   # a12.2b — 고침(동작 같음)
+        sha = self.land({".devbrew.md": self.setting(), "docs/walk.md": GOOD})
+        real, asked = W.repo_defaults._git, []
+
+        def spy(top, *args, **kw):
+            if args[:3] == ("rev-parse", "--verify", "--quiet"):
+                asked.append(args)
+            return real(top, *args, **kw)
+        with mock.patch.object(W.repo_defaults, "_git", spy):
+            table, source = W.load(self.dir)
+        self.assertEqual((len(asked), source), (1, "레포 설정 walk_table: docs/walk.md@" + sha[:8]))
+        self.assertEqual(table, W.parse(GOOD, "docs/walk.md"))
+
     def run_check(self, *args):
         proc = subprocess.run([sys.executable, str(SCRIPTS / "walk_table.py"), *args], cwd=self.dir, env=self.env,
                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -218,6 +245,14 @@ class Load(unittest.TestCase):   # AC1 — 설정이 가리키는 표는 기본 
         rc, out, err = self.run_check("check", "a", "b")
         self.assertEqual((rc, out), (2, ""))
         self.assertTrue(err.startswith("[spec-distill] 사용법 오류 — "), err)
+        for args in ((), ("nope",)):   # a12.2d — 명령이 없거나 모르는 명령
+            rc, out, err = self.run_check(*args)
+            self.assertEqual((rc, out), (2, ""), args)
+            self.assertTrue(err.startswith("[spec-distill] 사용법 오류 — "), err)
+        self.land({".devbrew.md": self.setting(), "docs/walk.md": swap(GOOD, "| worker | plan |", "| worker | build |")})
+        rc, out, err = self.run_check("check")   # 레포 설정이 가리키는 깨진 표
+        self.assertEqual((rc, out), (3, ""))
+        self.assertIn("docs/walk.md:", err)
 
 
 if __name__ == "__main__":
