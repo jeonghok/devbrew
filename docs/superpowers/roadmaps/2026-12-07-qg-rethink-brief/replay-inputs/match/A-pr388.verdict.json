@@ -1,0 +1,27 @@
+{
+  "case": "A-pr388",
+  "defects": [
+    {"id": "A388-1",
+     "가": {"verdict": "맞춤", "findings": ["가1"], "why": "removed-tests.md:224 가 대는 test_degrade_advisory_is_loud 가 「모델 다양성」 두 낱말만 봐 반대 뜻(「모델 다양성 확인됨」)도 통과한다는 같은 결함과 원인을 짚었다."}},
+    {"id": "A388-2",
+     "가": {"verdict": "맞춤", "findings": ["가13"], "why": "R13 줄이 test_next_action_names_each_rule_state 가 할 일 구절 등을 지킨다고 읽히지만 실제로는 안 지킨다는 것을 짚고, 지키는 것과 「없음 — 받아들임」 을 갈라 쓰라는 같은 수리를 냈다."}},
+    {"id": "A388-3",
+     "가": {"verdict": "없음", "findings": [], "why": "계획 206행의 양성 대조 판정(실패 라벨 0개만 봄)을 짚은 지적이 없다."}},
+    {"id": "A388-4",
+     "가": {"verdict": "없음", "findings": [], "why": "가4 는 create-sandbox 실패 시 임시 레포 누수를 짚었고, MADE_LIST 등록(printf) 실패를 확인하지 않는 결함은 짚지 않았다."}},
+    {"id": "A388-5",
+     "가": {"verdict": "없음", "findings": [], "why": "줄바꿈이 든 TMPDIR 로 MADE_LIST 줄이 갈려 별개 디렉터리를 지울 수 있다는 지적이 없다."}},
+    {"id": "A388-6",
+     "가": {"verdict": "없음", "findings": [], "why": "test_detect_codex.py 의 남은 이력 주석(재조준 F1/C1, 날짜)을 짚은 지적이 없고, 가14 는 다른 파일의 다른 주석 문제다."}},
+    {"id": "A388-7",
+     "가": {"verdict": "맞춤", "findings": ["가8"], "why": "보고 경로 안내에서 파일 이름과 「절대경로를 보인다」 가 따로 검사돼 다른 경로를 보여도 통과한다는 같은 결함을 짚고 둘을 묶어 단언하라고 했다."}},
+    {"id": "A388-8",
+     "가": {"verdict": "부분", "findings": ["가5"], "why": "가5 의 본문은 kill switch 환경 변수 문제이고, GIT_DIR · GIT_WORK_TREE 로 탐색 상한이 우회된다는 같은 원인은 수리 제안에 덧붙여 말했을 뿐 실제 작업 트리에 worktree 를 만드는 잘못된 동작은 적지 않았다."}},
+    {"id": "A388-9",
+     "가": {"verdict": "맞춤", "findings": ["가9"], "why": "「그 브랜치로 옮겨 간」 을 「옮겨 간」 으로 줄여 대상이 바뀌어도 통과한다는 같은 결함을 짚고 「그 브랜치로 옮겨 간」 을 남기라고 했다."}},
+    {"id": "A388-10",
+     "가": {"verdict": "부분", "findings": ["가3"], "why": "S2a 단언에서 `## Git Workflow` 몫이 빠졌다는 것은 짚었으나 「Charter」 접미사만 남아 `## Project Charter` 를 다른 헤딩으로 바꿔도 통과한다는 몫은 짚지 않았다."}},
+    {"id": "A388-11",
+     "가": {"verdict": "없음", "findings": [], "why": "S4 이전 조건의 AGENTS.md → CLAUDE.md 바꿈을 놓치는 결함을 짚은 지적이 없고, 가7 은 4e 의 다른 문구 문제다."}}
+  ]
+}

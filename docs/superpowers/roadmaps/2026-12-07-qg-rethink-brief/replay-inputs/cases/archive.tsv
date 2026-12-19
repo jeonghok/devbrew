@@ -1,0 +1,14 @@
+roadmap	archived_run	fixed_blocking_lines	commits_present	files	range
+2026-11-14-conductor-context-economy-brief	qg-E2-premerge-pr367-2026-12-03	1	yes	30	200f3d28afb37427042e440e1db58eafbd8efe31..a5f6eaa9d6481bc00bf60636aaa8da4b94ef66e7
+2026-11-14-conductor-context-economy-brief	qg-E2-premerge-pr396-2026-12-06	5	yes	36	eaf96cb5e8221dbcc0705feb266bf8386a4a6970..7538fd6a5163852e41c6244461cb84bd2e79ebb1
+2026-11-14-conductor-context-economy-brief	qg-E3-premerge-pr374-2026-12-05-2	1	yes	24	616f31e65b2025e0ea8f72ab9082b53d28a8fba2..28c66a1e548fbfa8a672741f40faf0de20c14b2e
+2026-11-14-conductor-context-economy-brief	qg-E4-premerge-pr370-2026-12-03	7	yes	36	d7fa66eb15e87063d1fc75668a13d9385e4a8e57..0ea0de09fbb6567969370879910165559c3b9e2d
+2026-11-20-test-method-rework-brief	qg-E4-premerge-pr384-2026-12-05	24	yes	28	24e1b9b4b2baa66ca131a973d2fe2f146fe83bd1..913abe8db4822da4c5b19aa9a84c047ae515d28b
+2026-11-20-test-method-rework-brief	qg-E4-premerge-pr387-2026-12-05	8	yes	14	24e1b9b4b2baa66ca131a973d2fe2f146fe83bd1..d1d38550dbb065794d59abf384314e82002fb188
+2026-11-20-test-method-rework-brief	qg-E4-premerge-pr388-2026-12-05	11	yes	15	24e1b9b4b2baa66ca131a973d2fe2f146fe83bd1..c106d7cdce522143c25b5e668e0c9a23c13fd078
+2026-11-29-issue-337-followup-brief	qg-E2-premerge-pr386-2026-12-05	4	yes	12	24e1b9b4b2baa66ca131a973d2fe2f146fe83bd1..29b4d9adac6dd0898543c34a27d980c0c1df4798
+2026-11-29-issue-337-followup-brief	qg-E5-premerge-pr448-2026-12-10	2	yes	26	ed1b096790bb59908cd47444ea6b1ee478cba399..95c5cdab636a0218f32ab9514de7ba7633e10d4d
+2026-11-29-issue-337-followup-brief	qg-E7-premerge-pr395-2026-12-05	1	yes	15	26df271a3bbf7760b18af88e4e499c8875814c36..b319f795b19d24a6099c07952f8364af26e23c2e
+2026-11-29-obvious-tradeoff-text-brief	qg-E2-premerge-pr391-2026-12-05-2	2	yes	100	3916a4408246beffd32bfe0bde7803d6c54dc1aa..355bc2b3dd2f6ab7d32d0cfcfd1aeaa035e4d032
+2026-11-29-obvious-tradeoff-text-brief	qg-E5-premerge-pr397-2026-12-08-2	1	yes	17	a6d05a235d44b977c8cb8732e128a869717e2bbb..d6089ea0bed144d946ec9de87e9a440c88d85049
+2026-12-07-qg-rethink-brief	qg-E1-premerge-pr452-2026-12-11	2	yes	22	c1c7819ecb9069606748050e794049dd9b863b13..e3fcb154de85d7bb2f03144cc9e46e56e0e6e14c

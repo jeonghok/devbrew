@@ -1,0 +1,58 @@
+findings:
+  - agent: codex-reviewer
+    file: plugins/quality-gates/skills/quality-pipeline/SKILL.md
+    line: 524
+    severity: CRITICAL
+    summary: The new review-before-test ordering leaves findings.yaml, recritic.txt and recritic-map.json writable by repository-controlled differential tests before synthesis, allowing a test running under the same host account to replace the review results and obtain a false clean verdict.
+    proposed_fix: "Keep the review artifacts or their integrity digests in orchestrator-controlled state outside the test process's reach, and verify all inputs, including expected file absence, before synthesis."
+  - agent: codex-reviewer
+    file: plugins/quality-gates/skills/quality-pipeline/SKILL.md
+    line: 94
+    severity: CRITICAL
+    summary: "The new cleanup unconditionally deletes files under RD after setup --ensure, whose early return at setup-qg.sh:174 precedes the symlink checks, so a direct skill invocation with a linked session directory containing an unfinished result.md can delete files outside the repository."
+    proposed_fix: Run the root and session-directory safety checks before the --ensure early return, reject symlinked result.md files, and perform cleanup only after those checks succeed.
+  - agent: codex-reviewer
+    file: plugins/quality-gates/skills/quality-pipeline/SKILL.md
+    line: 740
+    severity: IMPORTANT
+    summary: "A synth.out truncated after 'verdict: not-certified' and its singular reason line passes the three mandatory-key checks but supplies neither --defect nor --reason to verdict.py, which silently renders clean."
+    proposed_fix: Validate the verdict vocabulary and required reason fields together, reject incomplete or inconsistent decisions with exit 4, and verify that the rendered verdict matches the synthesized verdict.
+  - agent: codex-reviewer
+    file: plugins/quality-gates/scripts/synthesize_findings.py
+    line: 669
+    severity: IMPORTANT
+    summary: "The suggested-fixes section interpolates the raw reviewer-supplied file name, so a value containing a newline followed by 'reasons: [trivia]' injects a reason that the new Final verdict parser reads from the entire report and changes a clean verdict to not-certified."
+    proposed_fix: Flatten CR and LF in every suggested-fix field and extract verdict data from a separate structured machine output that cannot contain reviewer-controlled report text.
+  - agent: codex-reviewer
+    file: plugins/quality-gates/scripts/synthesize_findings.py
+    line: 453
+    severity: IMPORTANT
+    summary: "Using 'or []' before container validation converts malformed re-critic responses such as 'verdicts: false' and 'added: {}' into valid empty lists, allowing an iteration with zero detections to claim successful re-critique and return clean."
+    proposed_fix: Require an explicit list-valued verdicts field, default added only when the key is absent, and route malformed supplied values through _dead.
+  - agent: codex-reviewer
+    file: plugins/quality-gates/scripts/discover-spec.sh
+    line: 79
+    severity: IMPORTANT
+    summary: Although discovery reads the spec from HEAD into the intent file, it returns the original working-tree path to test-scope-validator, so an uncommitted edit or subsequent symlink replacement lets that reviewer consume different or outside-repository content.
+    proposed_fix: Pass the validated object-store snapshot to test-scope-validator and retain the original spec path solely for provenance, preserving the disabled-conformance behavior.
+  - agent: codex-reviewer
+    file: plugins/quality-gates/scripts/discover-spec.sh
+    line: 88
+    severity: IMPORTANT
+    summary: Only the initial truncation of OUT is checked, so a failing git log or a disk-full error while writing commit messages or appending the PR body still produces successful intent metadata and exit 0 with incomplete content.
+    proposed_fix: Check the status of every intent-producing command and write, publish the completed file atomically, return a nonzero status on failure, and have callers discard partial output.
+  - agent: codex-reviewer
+    file: plugins/quality-gates/scripts/run_codex_reviewer.sh
+    line: 160
+    severity: IMPORTANT
+    summary: Codex independently rediscovers intent on every iteration even though P3 freezes and announces one source for all reviewers, so a PR edit or transient gh failure can give Codex different blocking requirements from the other reviewers and re-critic.
+    proposed_fix: Pass the frozen P3 intent artifact into the runner for pipeline invocations, retain discovery for standalone calls, and continue honoring the conformance kill switch.
+  - agent: codex-reviewer
+    file: plugins/quality-gates/skills/quality-pipeline/SKILL.md
+    line: 72
+    severity: IMPORTANT
+    summary: Subdirectory execution still freezes project_dir to pwd while setup and Git scope paths use the repository root, so starting in repo/pkg can resolve a finding for pkg/a.py as repo/pkg/pkg/a.py during Retry and place runtime evidence in a different session directory.
+    proposed_fix: Freeze project_dir to the Git top level, resolve repository-relative finding paths against that root explicitly, and use the same root for differential evidence and session artifacts.
+meta:
+  codex_failed: false
+  exit_code: 0

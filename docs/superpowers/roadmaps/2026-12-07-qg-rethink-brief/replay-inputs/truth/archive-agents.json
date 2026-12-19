@@ -1,0 +1,196 @@
+{
+ "A367-1": [
+  "silent-failure-hunter"
+ ],
+ "A396-1": [
+  "security-reviewer"
+ ],
+ "A396-2": [
+  "silent-failure-hunter"
+ ],
+ "A396-3": [
+  "type-design-analyzer"
+ ],
+ "A396-4": [
+  "code-reviewer",
+  "type-design-analyzer"
+ ],
+ "A374-1": [
+  "code-reviewer"
+ ],
+ "A370-1": [
+  "security-reviewer"
+ ],
+ "A370-2": [
+  "pr-test-analyzer"
+ ],
+ "A370-3": [
+  "code-reviewer",
+  "security-reviewer",
+  "silent-failure-hunter"
+ ],
+ "A370-4": [
+  "code-reviewer",
+  "pr-test-analyzer"
+ ],
+ "A370-5": [
+  "silent-failure-hunter"
+ ],
+ "A384-1": [
+  "pr-test-analyzer"
+ ],
+ "A384-2": [
+  "code-reviewer"
+ ],
+ "A384-3": [
+  "comment-analyzer"
+ ],
+ "A384-4": [
+  "codex-reviewer"
+ ],
+ "A384-5": [
+  "codex-reviewer",
+  "pr-test-analyzer"
+ ],
+ "A384-6": [
+  "code-reviewer"
+ ],
+ "A384-7": [
+  "codex-reviewer"
+ ],
+ "A384-8": [
+  "pr-test-analyzer"
+ ],
+ "A384-9": [
+  "comment-analyzer",
+  "silent-failure-hunter"
+ ],
+ "A384-10": [
+  "codex-reviewer",
+  "silent-failure-hunter"
+ ],
+ "A384-11": [
+  "code-reviewer"
+ ],
+ "A384-12": [
+  "code-reviewer",
+  "codex-reviewer"
+ ],
+ "A384-13": [
+  "codex-reviewer"
+ ],
+ "A384-14": [
+  "comment-analyzer"
+ ],
+ "A384-15": [
+  "codex-reviewer"
+ ],
+ "A384-16": [
+  "codex-reviewer"
+ ],
+ "A384-17": [
+  "codex-reviewer"
+ ],
+ "A384-18": [
+  "code-reviewer"
+ ],
+ "A384-19": [
+  "comment-analyzer",
+  "pr-test-analyzer"
+ ],
+ "A387-1": [
+  "silent-failure-hunter"
+ ],
+ "A387-2": [
+  "codex-reviewer",
+  "comment-analyzer",
+  "pr-test-analyzer"
+ ],
+ "A387-3": [
+  "codex-reviewer"
+ ],
+ "A387-4": [
+  "code-reviewer",
+  "codex-reviewer"
+ ],
+ "A387-5": [
+  "codex-reviewer"
+ ],
+ "A387-6": [
+  "codex-reviewer"
+ ],
+ "A387-7": [
+  "codex-reviewer"
+ ],
+ "A387-8": [
+  "codex-reviewer"
+ ],
+ "A388-1": [
+  "codex-reviewer"
+ ],
+ "A388-2": [
+  "pr-test-analyzer"
+ ],
+ "A388-3": [
+  "codex-reviewer"
+ ],
+ "A388-4": [
+  "codex-reviewer"
+ ],
+ "A388-5": [
+  "codex-reviewer"
+ ],
+ "A388-6": [
+  "code-reviewer"
+ ],
+ "A388-7": [
+  "codex-reviewer"
+ ],
+ "A388-8": [
+  "codex-reviewer"
+ ],
+ "A388-9": [
+  "codex-reviewer"
+ ],
+ "A388-10": [
+  "codex-reviewer"
+ ],
+ "A388-11": [
+  "codex-reviewer"
+ ],
+ "A386-1": [
+  "pr-test-analyzer"
+ ],
+ "A386-2": [
+  "pr-test-analyzer"
+ ],
+ "A386-3": [
+  "pr-test-analyzer"
+ ],
+ "A386-4": [
+  "pr-test-analyzer"
+ ],
+ "A448-1": [
+  "silent-failure-hunter"
+ ],
+ "A448-2": [
+  "codex-reviewer",
+  "silent-failure-hunter"
+ ],
+ "A395-1": [
+  "pr-test-analyzer"
+ ],
+ "A391-1": [
+  "code-reviewer"
+ ],
+ "A391-2": [
+  "silent-failure-hunter"
+ ],
+ "A397-1": [
+  "code-reviewer"
+ ],
+ "A452-1": [
+  "security-reviewer",
+  "type-design-analyzer"
+ ]
+}

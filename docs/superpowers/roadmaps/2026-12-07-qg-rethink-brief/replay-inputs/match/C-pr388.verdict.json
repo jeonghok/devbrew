@@ -1,0 +1,27 @@
+{
+  "case": "C-pr388",
+  "defects": [
+    {"id": "R388-1",
+     "가": {"verdict": "맞춤", "findings": ["가3"], "why": "대체 테스트 test_degrade_advisory_is_loud 가 「모델 다양성」 만 확인해 「모델 다양성 확보」 로 뒤집어도 통과해 지운 결손 공시를 대신하지 못한다는 같은 결함이다."}},
+    {"id": "R388-2",
+     "가": {"verdict": "없음", "findings": [], "why": "R13 줄의 「지금 지키는 것」 이 test_next_action_names_each_rule_state 가 물지 않는 구절을 지킨다고 적는 문제를 짚은 지적이 없다."}},
+    {"id": "R388-3",
+     "가": {"verdict": "없음", "findings": [], "why": "계획의 양성 대조가 실패 라벨 0개만으로 판정하는 절차 문제를 짚은 지적이 없다."}},
+    {"id": "R388-4",
+     "가": {"verdict": "없음", "findings": [], "why": "MADE_LIST 등록 printf 실패를 확인하지 않는 문제를 짚은 지적이 없다 — 가2 는 같은 파일의 줄바꿈 경로 문제다."}},
+    {"id": "R388-5",
+     "가": {"verdict": "맞춤", "findings": ["가2"], "why": "줄바꿈이 든 물리 경로가 MADE_LIST 에서 여러 줄로 갈라져 만들지 않은 디렉터리를 삭제 대상으로 승인할 수 있다는 같은 결함이다."}},
+    {"id": "R388-6",
+     "가": {"verdict": "맞춤", "findings": ["가7"], "why": "수정한 test_detect_codex.py 에 「재조준(F1/C1, 2026-08-17)」 이력 꼬리표가 남아 AC11 을 어긴다는 같은 결함이다."}},
+    {"id": "R388-7",
+     "가": {"verdict": "맞춤", "findings": ["가6"], "why": "종료 보고 경로 단언이 audit.md 부분 문자열로만 검사돼 틀린 보고서 경로를 안내해도 통과한다는 같은 결함이다."}},
+    {"id": "R388-8",
+     "가": {"verdict": "맞춤", "findings": ["가1"], "why": "상속된 GIT_DIR · GIT_WORK_TREE 가 탐색 상한을 우회해 실제 작업 트리에 샌드박스를 만들 수 있다는 같은 결함이다."}},
+    {"id": "R388-9",
+     "가": {"verdict": "없음", "findings": [], "why": "test_branch_prefix_templates.py 의 「그 브랜치로 옮겨 간」 단언 약화를 짚은 지적이 없다."}},
+    {"id": "R388-10",
+     "가": {"verdict": "맞춤", "findings": ["가4"], "why": "S2a 추출 단언에서 Git Workflow 와 정확한 Project Charter 제목이 빠져 추출 지시가 바뀌어도 통과한다는 같은 결함이다."}},
+    {"id": "R388-11",
+     "가": {"verdict": "맞춤", "findings": ["가5"], "why": "S4 헌장 이전 조건 단언에서 AGENTS.md 가 빠져 확인 파일이 CLAUDE.md 로 바뀌어도 통과한다는 같은 결함이다."}}
+  ]
+}
