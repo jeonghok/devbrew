@@ -16,6 +16,7 @@
 ### Removed
 - 의도 맞추기의 seed 압축 · 풀이 확인 질문 · seed 리뷰 라운드(문서 리뷰 엔진의 seed 자리)와 그 경고 원장.
 - 스크립트 `scripts/build_seed_inline_blob.py` · `scripts/seed_edit_diff.py` · `scripts/seed_edit_screen.py` · `scripts/check_seed.py`, seed 리뷰 프로필 `references/docreview-profiles/seed.md`, seed 템플릿 `templates/interview-seed-template.md`.
+
 ## [12.21.0] — 2026-12-19
 
 호출 이름(slash 명령 · skill 이름)은 그대로다.
