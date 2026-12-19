@@ -29,9 +29,9 @@ audit 을 못 읽으면 확인된 풀이와 원문 문장은 0 이다: marks 는
 사람과 모델도 왼쪽 첫 판정으로 읽는다. 그 밖의 나머지는 모양 어긋남이다.
 «(사용자 확인)» 의 근거는 `— 고름` 풀이 줄의 풀이 글자뿐이다 — 적은 말 꼬리 · `## seed 에서 덜어 낸 것`
 표(되살림 칸 포함)는 근거가 아니다. 되살린 문장은 `## 1` 원문과 글자가 같을 때만 사용자 원문(미확인)이다.
-seed 본문은 `seed_body.parse_seed` 하나로 읽는다 — 게이트(`check_seed.py`)와 같은 문법이다. 그 문법이
+seed 본문은 `seed_body.parse_seed` 하나로 읽는다. 그 문법이
 거부하는 줄(산문이 아닌 구조 · 보이지 않는 글자 · 정본이 아닌 확인 표시 · URL 등)이 하나라도 있으면 marks 와
-classify 는 판단하지 않는다(rc 2) — 게이트가 막는 seed 의 출처를 이 코드가 따로 매기지 않는다. 확인 표시는
+classify 는 판단하지 않는다(rc 2) — 문법이 받지 않는 seed 의 출처를 이 코드가 따로 매기지 않는다. 확인 표시는
 정본 글자 «(사용자 확인)» 하나뿐이다. 줄바꿈에 걸쳐 감싼 표시처럼 문법을 지난 뒤 정본 글자와 다른 표시는
 근거 없는 표시다(marks 위반 · `--fix` 가 뗀다 · classify 는 mark_invalid). 글자 하나씩 접은 자리와
 문자열 전체를 접은 수가 다르면 표시의 자리를 정할 수 없어 marks 는 판단을 거부한다(rc 2).
@@ -294,8 +294,8 @@ def main(argv=None) -> int:
     if parsed.rejected:
         for msg in rejected_lines_message(parsed.rejected):
             print("[seed_provenance] " + msg, file=sys.stderr)
-        print("[spec-distill] seed 문법이 거부한 줄이 있어 %s 를 매기지 않는다(위반이 아니다 — check_seed 게이트가 "
-              "같은 줄을 막는다)" % a.cmd, file=sys.stderr)
+        print("[spec-distill] seed 문법이 거부한 줄이 있어 %s 를 매기지 않는다(위반이 아니다 — 위 줄이 "
+              "그 줄을 댄다)" % a.cmd, file=sys.stderr)
         return 2
     audit_text, audit_state = _read_audit(a.audit)
     segs = with_mark_status(segments(parsed.paragraphs), confirmed_reading_sentences(audit_text))

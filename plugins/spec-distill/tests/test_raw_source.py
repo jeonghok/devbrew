@@ -149,6 +149,13 @@ class InterviewMode(RepoCase):
         self.assertEqual(self.run_("--interview", "docs/b.state.md"),
                          (3, "raw-source: LOST " + RS.R_SEED_UNRECORDED))
 
+    def test_record_started_state_is_no_framing(self):
+        # 의도 맞추기 기록에서 시작한 상태를 「원자료를 잃었다」 로 읽지 않는다
+        put(self.repo, "docs/b.state.md",
+            "---\ntype: context-state\nseed: 없음\nintent_record: docs/r-intent.md\n---\n\n## 풀린 입력\n\n~~~~\n"
+            "---\ntype: intent-record\n---\n\n## 원문\n~~~\n요청\n~~~\n~~~~\n")
+        self.assertEqual(self.run_("--interview", "docs/b.state.md"), (0, "raw-source: NO-FRAMING"))
+
     def _no_framing_for(self, text):
         put(self.repo, "docs/b.state.md", text)
         self.assertEqual(self.run_("--interview", "docs/b.state.md"), (0, "raw-source: NO-FRAMING"))
