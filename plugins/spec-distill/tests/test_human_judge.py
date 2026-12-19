@@ -721,6 +721,9 @@ class OtherSessions(SeededRepo):   # 설계 §2.2 · AC14 — 표지 세션 이�
         got = H.match(H.Scope(self.git, TEAM, JOB, self.tip, (real,), True, box), real)
         self.assertEqual((got.verdict, got.why), (H.UNCHECKED, "표지 세션 이력을 읽지 못했다 — 자리표시 사유"))
         self.assertEqual(box.notes(), [])
+        plan = self.approve(self.tip, H.KIND_PLAN, 1)                       # 계획 승인 줄은 계획 번호와 함께 가리킨다(§3.5 — AC43)
+        got, box = self.scoped(plan, [])
+        self.assertEqual((got.verdict, box.notes()), (H.PASS, [UNLISTED_HEAD + "계획 검토 E1 계획 1@%s)" % H.parse(plan).rev]))
 
     def test_history_loads_once(self):   # 처음 판정이 부를 때 한 번만 읽는다
         calls = []
