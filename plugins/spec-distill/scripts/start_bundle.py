@@ -46,6 +46,11 @@ PLAIN_NO_PLAN = "설계 없는 흐름의 결과 파일에는 계획 번호가 �
 SYNC_LINE = "맞추는 명령: python3 %s job sync --result %s --role %s --bundle-at %s --job-at %s"
 RULES_AT_TAIL = " --rules-at %s"
 MERGED_PLAN = "%s 는 이미 기본 브랜치에 머지됐다(%s) — 머지 뒤에 고칠 일은 새 계획이나 새 과제로 연다"
+NO_PLAN_BRANCH = ("블록 %s 의 브랜치 칸에 %d 번째 브랜치가 없다(브랜치 %d개) — 계획 %d 의 브랜치를 기본 브랜치의 "
+                  "로드맵 블록 `브랜치:` 칸에 먼저 올린 뒤 다시 부른다")
+WRITE_RULE_LINE = ("쓸 때: 결과 파일의 글 줄은 기계 줄 머리로 시작하지 않는다(들여 쓴 목록의 수용 기준 줄도 기계 줄로 "
+                   "읽힌다) · 글은 「끝」 줄 앞에 쓴다")
+BLOCKED_LINE = "막히면: 막힘 파일 %s 을 형식 정본의 꼴로 쓰고 과제 브랜치에 커밋 · push 한다"
 UNMERGED_UNKNOWN = "머지 여부를 확인하지 못했다: %s"
 
 
@@ -147,18 +152,19 @@ def result_number(plain: bool, stage: str, plan: Optional[int]) -> Optional[int]
     return plan
 
 
-def attempt_of(names: list, read, stage: str, number: Optional[int]) -> tuple:
+def attempt_of(names: list, read, stage: str, number: Optional[int], role: Optional[str] = None) -> tuple:
     """(시도 번호, 바로 앞 시도의 이름 | None). read(이름) 은 그 결과 파일의 글이나 None.
 
     그 단계 · 그 계획의 결과 파일이 없으면 (1, None). 가장 새 시도에 끝 줄이 없고 읽지 못한 것(parse_result 의 문제 —
-    머리 값의 꼴 포함)도 없으면 그 번호를 잇고(U2), 끝 줄이 있거나 읽지 못하면 다음 번호다(C6)."""
+    머리 값의 꼴 포함)도 없으면 그 번호를 잇고(U2), 끝 줄이 있거나 읽지 못하면 다음 번호다(C6). role 을 줬고 도는 중인
+    그 시도의 머리 role 이 다르면 다음 번호다(b11 — 다른 역할로 다시 하는 일은 새 시도다)."""
     latest = job_results.newest(names, stage, number)
     if latest is None:
         return 1, None
     attempt = team_layout.parse_result_name(latest)[2]
     text = read(latest)
     result = team_files.parse_result(text) if text is not None else None
-    if not job_results.in_progress(result):
+    if not job_results.in_progress(result) or (role is not None and result.role != role):
         attempt += 1
     earlier = [n for n in names if (team_layout.parse_result_name(n) or (None, None, attempt))[2] < attempt]
     return attempt, job_results.newest(earlier, stage, number)
@@ -225,7 +231,7 @@ def locate(git, base: Base, blocks: list, job: str, plan: Optional[int]) -> tupl
         raise Refused(NO_BRANCH_FIELD % job)
     n = plan or 1
     if n > len(branches):
-        raise Refused("블록 %s 의 브랜치 칸에 %d 번째 브랜치가 없다(브랜치 %d개)" % (job, n, len(branches)))
+        raise Refused(NO_PLAN_BRANCH % (job, n, len(branches), n))
     commit, notices = _branch_commit(git, base, branches[n - 1])
     return commit, plain, False, notices, list(branches)
 
@@ -381,21 +387,22 @@ def _job_bundle(a) -> str:
     body = ["과제: %s" % intent_path]
     if not simple:   # 단순 작업은 받은 말이 INTENT.md 에 있다(U5)
         body.append(_original_line(base, intent, intent_path, stage))
-    tail = []
+    number = result_number(plain, stage, a.plan)
+    role = team_layout.LEADER_ROLE if stage == REVIEW else a.role or team_layout.default_role(stage)   # 검수는 리더가 쓴다(c2d)
+    attempt, previous = attempt_of(results, lambda name: git.blob(commit, result_path(name)), stage, number, role)
+    if previous:
+        read.append(result_path(previous))
+    if stage == team_layout.STAGES[2]:
+        try:
+            _streak_stop(git, commit, team, job, scope, intent, number, attempt)
+        except Refused as exc:
+            raise Refused(_noted(str(exc), reader))
+    write = team.result(job, stage, attempt, number)
+    rules_at = base.rules_commit if base.rules_commit != base.commit else None   # 상태 브랜치에서 읽은 규칙만(H1)
+    tail = ["쓸 것: %s" % write, sync_line(write, role, base.commit, commit, rules_at)]
+    if stage == team_layout.STAGES[2]:   # 결과 파일의 글 줄 꼴(c7a) · 막힘 파일 자리(c7b)
+        tail += [WRITE_RULE_LINE, BLOCKED_LINE % team.blocked(job)]
     if stage != REVIEW:
-        number = result_number(plain, stage, a.plan)
-        attempt, previous = attempt_of(results, lambda name: git.blob(commit, result_path(name)), stage, number)
-        if previous:
-            read.append(result_path(previous))
-        if stage == team_layout.STAGES[2]:
-            try:
-                _streak_stop(git, commit, team, job, scope, intent, number, attempt)
-            except Refused as exc:
-                raise Refused(_noted(str(exc), reader))
-        write = team.result(job, stage, attempt, number)
-        role = a.role or team_layout.default_role(stage)
-        rules_at = base.rules_commit if base.rules_commit != base.commit else None   # 상태 브랜치에서 읽은 규칙만(H1)
-        tail = ["쓸 것: %s" % write, sync_line(write, role, base.commit, commit, rules_at)]
         if stage == DESIGN:
             tail.append("쓸 자리: %s" % place_sentence(team.design(job), stage))
         elif stage == PLAN:
