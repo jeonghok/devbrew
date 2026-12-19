@@ -472,4 +472,23 @@ assert_not_contains "$(cat "$T/led.txt")" "기록이 없어" "Review Focus 5: �
 mv "$T/sid3.away" "$REC3"
 use_repo "$T0"
 
+# ── 묶음 c — 계획 2 의 브랜치가 로드맵 사본에만 있다(b10 — AC25) ──
+repo_copy "$T0/c" new && ok "c: 새 팀 레포를 세웠다" || { no "c: 새 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; use_repo "$T0"; finish; exit 1; }
+python3 -c 'import sys; p=sys.argv[1]; s=open(p, encoding="utf-8", newline="").read(); old="- 브랜치: feature/tm-e1, feature/tm-e1b\n"; assert s.count(old) == 1; open(p, "w", encoding="utf-8", newline="").write(s.replace(old, "- 브랜치: feature/tm-e1\n"))' "$W/$RM" \
+  && g add -- "$RM" && g commit -qm "기본 브랜치 블록에는 계획 1 의 브랜치만" && push_main && ok "c: 준비 — 기본 브랜치 블록의 브랜치는 하나" || no "c: 준비 — 블록 고치기"
+g checkout -q -b feature/tm-e1 main && g commit -q --allow-empty -m "E1 계획 1" && push_br feature/tm-e1
+g checkout -q -b feature/tm-e1b feature/tm-e1
+python3 -c 'import sys; p=sys.argv[1]; s=open(p, encoding="utf-8", newline="").read(); old="- 브랜치: feature/tm-e1\n"; assert s.count(old) == 1; open(p, "w", encoding="utf-8", newline="").write(s.replace(old, "- 브랜치: feature/tm-e1, feature/tm-e1b\n"))' "$W/$RM"
+put "$E1/plan-2.md" "$(printf '# 계획 2\n\n### Task 1: 자리표시\n')"
+g add -- "$RM" && g commit -qm "사본에만 있는 계획 2 브랜치 · 계획 2 파일" && push_br feature/tm-e1b && g checkout -q main && ok "c: 준비 — 사본에만 있는 둘째 브랜치" || no "c: 준비 — 둘째 브랜치"
+g checkout -q feature/tm-e1b && hand_result E1 implement 2 1 && g checkout -q main || no "c: 준비 — 계획 2 결과 파일"
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "1" "b10: 사본에만 있는 브랜치의 흔적(계획 2 파일)을 보고 없는 줄을 드러낸다 — rc 1"
+assert_contains "$(out)" '줄 없음 — `계획 검토` 줄(계획 2)' "b10: 계획 2 의 계획 검토 줄이 없다고 말한다"
+g checkout -q feature/tm-e1b && decide E1 "- 계획 검토 · 2026-11-20 · 「손으로 적은 줄」 · plan-2.md@00000000 · 근거 없음" && g add -- "$E1/INTENT.md" \
+  && g commit -qm "계획 검토 줄(계획 2)" && push_br feature/tm-e1b && g checkout -q main || no "c: 준비 — 계획 검토 줄"
+led human-check --roadmap "$RM" --job E1 > /dev/null
+assert_contains "$(out)" " — - 계획 검토 · 2026-11-20 · 「손으로 적은 줄」" "b10: 사본에만 있는 브랜치에 적힌 줄을 모아 판정과 함께 보인다"
+assert_not_contains "$(out)" '줄 없음 — `계획 검토` 줄(계획 2)' "b10: 그 계획의 줄이 있으면 「줄 없음」 은 사라진다"
+use_repo "$T0"
+
 finish
