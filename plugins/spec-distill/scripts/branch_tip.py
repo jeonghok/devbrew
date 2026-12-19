@@ -6,7 +6,8 @@
 `tip(root, branch)` → (커밋 | None, 알릴 줄 | None):
   - `origin/<b>` 를 주면 그 원격 끝
   - 로컬과 origin 중 하나만 있거나 같으면 그것(알릴 줄 없음)
-  - 둘이 다르면 앞선 쪽을 쓰고 알릴 줄(두 끝 8자를 함께)을 낸다 — 갈라졌거나 조상 관계를 잴 수 없으면 TipError(부르는 쪽은 검사 불가 3)
+  - 둘이 다르면 앞선 쪽을 쓰고 알릴 줄(두 끝 8자를 함께)을 낸다 — 갈라졌으면 TipError, 조상 관계를 잴 수 없으면 그 갈래인
+    Unmeasured(부르는 쪽은 검사 불가 3 — TipError 를 잡으면 둘 다 잡는다)
 """
 from __future__ import annotations
 
@@ -30,6 +31,10 @@ class TipError(Exception):
     pass
 
 
+class Unmeasured(TipError):
+    """조상 관계를 재지 못했다(`merge-base --is-ancestor` 가 0 · 1 밖으로 끝났다) — 갈라졌는지 모른다."""
+
+
 def _git(root, *args):
     if args[0] not in GIT_ALLOWED:
         raise ValueError("허용하지 않는 git 명령: %s" % args[0])
@@ -46,7 +51,7 @@ def _is_ancestor(root, a: str, b: str) -> bool:
     rc, _o, err = _git(root, "merge-base", "--is-ancestor", a, b)
     if rc in (0, 1):
         return rc == 0
-    raise TipError("조상 관계를 잴 수 없다(%s · %s): %s" % (a[:8], b[:8], err[-200:]))
+    raise Unmeasured("조상 관계를 잴 수 없다(%s · %s): %s" % (a[:8], b[:8], err[-200:]))
 
 
 def _both(local: str, remote: str) -> str:
