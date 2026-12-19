@@ -255,5 +255,13 @@ class Load(unittest.TestCase):   # AC1 — 설정이 가리키는 표는 기본 
         self.assertIn("docs/walk.md:", err)
 
 
+class NextFolder(unittest.TestCase):   # a12.3a — 받은 폴더가 지금 폴더와 다르면 거절한다
+    def test_other_folder_is_refused_before_reading(self):
+        with tempfile.TemporaryDirectory() as other:
+            with self.assertRaises(W.Usage) as cm:
+                W.next_lines(os.path.realpath(other), "docs/x/roadmap.md", "E1")
+        self.assertIn("걸음 보기는 지금 폴더에서만 읽는다", str(cm.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

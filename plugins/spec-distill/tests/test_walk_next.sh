@@ -32,6 +32,7 @@ assert_eq "$(line '지금 걸음')" "방향 확인" "w1: 지금 걸음"
 assert_eq "$(line '다음 걸음')" "설계 대화 — 누가 사람 · leader · 작업 방식 superpowers:brainstorming · 상한 — · 도구 —" "w1: 다음 걸음과 그 칸"
 assert_eq "$(line '막는 것')" "없음" "w1: 막는 것 없음"
 case "$(sed -n 1p "$T/w.txt")" in "알림:"*) no "w1: 첫 줄이 알림이 아니다" ;; "") no "w1: 첫 줄이 있다" ;; *) ok "w1: 첫 줄이 알림이 아니다" ;; esac
+assert_eq "$(line '보낼 인자') · $(tail -n 1 "$T/w.txt" | cut -c1-7)" "--stage design · 보낼 인자: " "w1: 보낼 인자 — 설계 대화는 design · 마지막 줄이다(a8)"
 
 g checkout -q -b feature/tm-e1 main && g commit -q --allow-empty -m "E1 시작" && push_br feature/tm-e1
 assert_eq "$(wn --job E1)" "0" "w2: 0"
@@ -43,12 +44,16 @@ assert_eq "$(wn --job E1)" "0" "w3: 0"
 assert_eq "$(line '지금 걸음')" "설계 검토 · 설계 승인" "w3: 가를 수 없는 두 걸음을 묶는다"
 starts "$(line '다음 걸음')" "계획 — 누가 worker" "w3: 다음 걸음은 계획"
 assert_contains "$(line '막는 것')" '`spec 승인`' "w3: 막는 것은 spec 승인 줄"
+assert_eq "$(line '보낼 인자')" "--stage plan --plan 1" "w3: 막는 것이 있어도 보낼 인자는 다음 걸음의 값이다"
 
 approved "spec 승인" E1 && push_br feature/tm-e1
 assert_eq "$(wn --job E1)" "0" "w4: 0"
 assert_eq "$(line '지금 걸음')" "설계 승인 (끝남)" "w4: 관문을 지난 자리는 끝남"
 starts "$(line '다음 걸음')" "계획 — 누가 worker · 작업 방식 superpowers:writing-plans" "w4: 담당자 걸음은 다음 걸음"
 assert_eq "$(line '막는 것')" "없음" "w4: 막는 것 없음"
+assert_eq "$(line '보낼 인자')" "--stage plan --plan 1" "w4: 보낼 인자 — 계획"
+assert_eq "$(bundle --job E1 $(line '보낼 인자'))" "0" "w4: 그 값으로 시작 묶음이 0"
+assert_contains "$(cat "$T/b.txt")" "쓸 자리: 계획은 기본 자리 대신 ${E1}/plan-1.md 에 쓴다." "w4: 나온 묶음이 계획 걸음의 묶음이다"
 
 no_conf
 assert_eq "$(wn --job E1)" "0" "w4b: 세션 기록이 없어도 0"
@@ -67,6 +72,20 @@ assert_eq "$(wn --job E1)" "0" "w6: 0"
 assert_eq "$(line '지금 걸음')" "계획 확인 (끝남)" "w6: 관문을 지난 자리는 끝남"
 starts "$(line '다음 걸음')" "구현 — 누가 worker · 작업 방식 superpowers:subagent-driven-development" "w6: 담당자 걸음은 다음 걸음"
 assert_eq "$(line '막는 것')" "없음" "w6: 막는 것 없음"
+assert_eq "$(line '보낼 인자')" "--stage implement --plan 1" "w6: 보낼 인자 — 구현"
+cat > "$T/scope_spy.py" <<'PY'
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import team_status, walk_table
+calls, real = [], team_status.Reader.scope
+def spy(self, *a):
+    calls.append(os.path.basename(sys._getframe(1).f_code.co_filename))   # 부른 쪽 파일 — 상태 계산 안쪽의 읽기는 세지 않는다
+    return real(self, *a)
+team_status.Reader.scope = spy
+walk_table.next_lines(os.getcwd(), sys.argv[2], "E1")
+print(calls.count("walk_table.py"))
+PY
+assert_eq "$( (cd "$W" && python3 "$T/scope_spy.py" "$S" "$RM") 2>&1)" "1" "a12.3b: 걸음 보기가 제 손으로는 범위를 한 번만 읽는다"
 no_conf
 assert_eq "$(wn --job E1)" "0" "w6c: 세션 기록이 없어도 0"
 assert_eq "$(line '지금 걸음')" "계획 확인 (끝남)" "w6c: 계획 검토 줄의 지남은 꼴 판정 — 세션 기록을 읽지 않는다"
@@ -76,6 +95,7 @@ finish_attempt 1 "AC1: 구현됨 — 자리표시" && ok "w6b: 준비 — 시도
 assert_eq "$(wn --job E1)" "0" "w6b: 0"
 assert_eq "$(line '지금 걸음')" "구현" "w6b: 구현 중"
 assert_eq "$(line '다음 걸음')" "검수 — 누가 leader · 작업 방식 — · 상한 — · 도구 spec-distill:integration-reviewer · quality-gates:quality-pipeline" "w6b: 다음 걸음은 검수"
+assert_eq "$(line '보낼 인자')" "--stage review --plan 1" "w6b: 보낼 인자 — 검수"
 
 assert_eq "$(rcheck --job E1 --result implement-plan-1-1.md)" "0" "w7: 준비 — 결과 대조가 통과한다 $(cat "$T/c.txt")"
 RLINE="$(grep '^- 결과 받음 · ' "$T/c.txt")"
@@ -84,6 +104,7 @@ g add -- "$E1/INTENT.md" && g commit -qm "받음 줄 — 시도 1" && push_br fe
 assert_eq "$(wn --job E1)" "0" "w7: 0"
 assert_eq "$(line '지금 걸음')" "검수 · PR 전 확인" "w7: 구현 끝 · 열린 PR 없음"
 starts "$(line '다음 걸음')" "머지 — 누가 사람" "w7: 다음 걸음은 머지"
+assert_eq "$(line '보낼 인자')" "없음 — 머지" "w7: 다음 걸음이 머지면 없음과 그 걸음 이름"
 
 TIP1="$(g rev-parse feature/tm-e1)"
 assert_eq "$(led add --roadmap "$RM" --session "$SID" --section PR --cells "feature/tm-e1 · #1 · 열림 · 2026-11-20T00:00:00Z · ${TIP1} · 아니오 · main · - · ${SID}")" "0" \
@@ -91,6 +112,7 @@ assert_eq "$(led add --roadmap "$RM" --session "$SID" --section PR --cells "feat
 assert_eq "$(wn --job E1)" "0" "w8: 0"
 assert_eq "$(line '지금 걸음')" "머지" "w8: PR 이 열렸으면 머지"
 starts "$(line '다음 걸음')" "계획 (계획 2)" "w8: 다음 걸음은 다음 계획"
+assert_eq "$(line '보낼 인자')" "--stage plan --plan 2" "w8: 다음 계획의 번호가 실린다"
 MACHINE="$(find "$W/.claude" -name machine.md 2>/dev/null | head -1)"
 assert_eq "$([ -f "$MACHINE" ] && echo 있음)" "있음" "w8b: 준비 — 지휘 기계 상태 파일이 있다"
 cp "$MACHINE" "$T/machine.keep" && printf 'broken\n' >> "$MACHINE"
@@ -125,6 +147,7 @@ assert_eq "$(line 흐름)" "설계 없는 흐름" "w11: 설계 없는 흐름 · 
 assert_eq "$(line '지금 걸음')" "방향 확인" "w11: 지금 걸음"
 starts "$(line '다음 걸음')" "진행 — 누가 worker" "w11: 다음 걸음은 진행"
 assert_contains "$(line '막는 것')" '`흐름 승인`' "w11: 막는 것은 흐름 승인 줄"
+assert_eq "$(line '보낼 인자')" "--stage implement" "w11: 설계 없는 흐름의 진행은 implement · --plan 이 없다"
 
 g checkout -q -b feature/tm-e2 main && push_br feature/tm-e2
 approved "흐름 승인" E2 && push_br feature/tm-e2
@@ -136,6 +159,19 @@ no_conf
 assert_eq "$(wn --job E2)" "0" "w12b: 세션 기록이 없어도 0"
 assert_eq "$(line '지금 걸음')" "방향 확인 (끝남)" "w12b: 흐름 승인 줄의 지남은 꼴 판정 — 세션 기록을 읽지 않는다"
 back_conf
+# w12c · w12d — 설계 없는 흐름의 결과 있음 · 결과 받음(a12.3e)
+g checkout -q feature/tm-e2 && put "$TM/jobs/E2/survey.md" "조사 표" && g commit -qm "E2 조사" && E2_CODE="$(g rev-parse HEAD)" \
+  && [ "$(sync E2 implement-1.md --role worker --bundle-at "$(g rev-parse origin/main)" --job-at "$E2_CODE")" = "0" ] \
+  && g add -- "$TM/jobs/E2/results/implement-1.md" && g commit -qm "E2 결과 파일(도는 중)" && push_br feature/tm-e2 && ok "w12c: 준비 — 도는 중인 결과 파일" || no "w12c: 준비 — $(cat "$T/out.txt")"
+assert_eq "$(wn --job E2) · $(line '지금 걸음')" "0 · 진행" "w12c: 결과 파일이 있는 진행 중 — 지금 걸음은 진행"
+starts "$(line '다음 걸음')" "결과 확인 — 누가" "w12c: 다음 걸음은 결과 확인"
+assert_eq "$(line '보낼 인자')" "없음 — 결과 확인" "w12c: 결과 확인은 담당자를 보내는 걸음이 아니다"
+printf '산출물: %s/jobs/E2/survey.md\n' "$TM" >> "$W/$TM/jobs/E2/results/implement-1.md"
+[ "$(sync E2 implement-1.md --end "$E2_CODE")" = "0" ] && g add -- "$TM/jobs/E2/results/implement-1.md" && g commit -qm "E2 결과 끝" && push_br feature/tm-e2 || no "w12d: 준비 — 끝 줄 $(cat "$T/out.txt")"
+assert_eq "$(rcheck --job E2 --result implement-1.md)" "0" "w12d: 준비 — 결과 대조가 통과한다 $(cat "$T/c.txt")"
+assert_eq "$(led record --spec "$TM/jobs/E2/INTENT.md" --line "$(grep '^- 결과 받음 · ' "$T/c.txt")")" "0" "w12d: 준비 — 받음 줄을 적었다"
+g add -- "$TM/jobs/E2/INTENT.md" && g commit -qm "받음 줄 — E2" && push_br feature/tm-e2
+assert_eq "$(wn --job E2) · $(line '지금 걸음') · $(line '다음 걸음')" "0 · 결과 확인 · 없음" "w12d: 결과 받음 — 결과 확인 → 없음"
 
 g checkout -q main
 python3 -c 'import sys; p=sys.argv[1]; s=open(p, encoding="utf-8", newline="").read(); old="- 브랜치: feature/tm-e2\n"; assert s.count(old) == 1; open(p, "w", encoding="utf-8", newline="").write(s.replace(old, "- 브랜치: feature/tm-e2, feature/tm-e2b\n"))' "$W/$RM" \
@@ -144,6 +180,7 @@ status "$T/s.json" > /dev/null
 assert_eq "$(js "$T/s.json" "[b['stage'] for b in r['blocks'] if b['id'] == 'E2'][0]")" "일부 머지 1/2" "w13: 전제 — 상태 보고가 E2 를 일부 머지 1/2 로 센다"
 assert_eq "$(wn --job E2)" "3" "w13: 설계 없는 흐름의 일부 머지 · 다음 브랜치 없음은 3(가를 수 없다)"
 empty_out "w13"
+assert_contains "$(cat "$T/w.err")" "다음 브랜치가 없다 — 걸음을 가를 수 없다" "w13: 사유는 다음 브랜치 없음"
 
 # ── 줄 묶음 B — 레포 표 · 꺼짐 · 갈라짐 · 사용법 · 로드맵 밖 과제 ──
 repo_copy "$T0/b" new && ok "B: 팀 레포를 세웠다" || { no "B: 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; finish; exit 1; }
@@ -221,6 +258,8 @@ g checkout -q main
 assert_eq "$(wn --job fix-typo)" "0" "b10: 로드맵 밖 과제는 0 $(cat "$T/w.err")"
 assert_eq "$(line 흐름)" "설계 없는 흐름" "b10: 설계 없는 흐름"
 assert_eq "$(line '지금 걸음')" "방향 확인" "b10: 흐름 승인 줄이 없으면 방향 확인"
+g merge -q --no-ff -m "fix-typo 합침" fix/typo && push_main
+assert_eq "$(wn --job fix-typo) · $(line '지금 걸음') · $(line '다음 걸음')" "0 · 결과 확인 · 없음" "b11: 머지된 로드맵 밖 과제 — 결과 확인 → 없음 $(cat "$T/w.err")"
 
 # ── 줄 묶음 C — 모두 머지: 로드맵 결정 기록의 머지 줄이 블록을 머지됨으로 두면 브랜치 끝이 남아 있어도 끝 걸음이다 ──
 repo_copy "$T0/c" new && ok "C: 팀 레포를 세웠다" || { no "C: 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; finish; exit 1; }
@@ -239,6 +278,25 @@ assert_eq "$(line '지금 걸음') · $(line '다음 걸음')" "회고 · 없음
 assert_eq "$(line '막는 것')" "없음" "c1: 막는 것 없음"
 assert_eq "$(wn --job E2)" "0" "c2: 0"
 assert_eq "$(line '지금 걸음') · $(line '다음 걸음')" "결과 확인 · 없음" "c2: 설계 없는 흐름의 모두 머지 — 결과 확인 → 없음"
+for br in feature/tm-e1 feature/tm-e1b; do
+  g checkout -q -b "$br" main && g commit -q --allow-empty -m "$br 의 일" && push_br "$br" && g checkout -q main && g merge -q --no-ff -m "$br 합침" "$br" && push_main || no "c3: 준비 — $br 머지"
+done
+assert_eq "$(wn --job E1)" "0" "c3: 0"
+assert_eq "$(line 흐름)" "설계 흐름 · 계획 2/2" "c3: 모두 머지된 블록의 흐름 줄은 계획 m/m 이다(AC27)"
+assert_eq "$(line '지금 걸음') · $(line '보낼 인자')" "회고 · 없음 — 다음 걸음 없음" "c3: 다음 걸음이 없으면 보낼 인자는 없음"
+
+# ── 줄 묶음 D — 계획 차례를 건너 머지된 블록(a10) ──
+repo_copy "$T0/d" new && ok "D: 팀 레포를 세웠다" || { no "D: 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; finish; exit 1; }
+python3 -c 'import sys; p=sys.argv[1]; s=open(p, encoding="utf-8", newline="").read(); old="- 브랜치: feature/tm-e1, feature/tm-e1b\n"; assert s.count(old) == 1; open(p, "w", encoding="utf-8", newline="").write(s.replace(old, "- 브랜치: feature/tm-e1, feature/tm-e1b, feature/tm-e1c\n"))' "$W/$RM" \
+  && g add -- "$RM" && g commit -qm "E1 에 셋째 브랜치" && push_main && ok "d1: 준비 — 셋째 브랜치" || no "d1: 준비 — 셋째 브랜치"
+for br in feature/tm-e1 feature/tm-e1c; do
+  g checkout -q -b "$br" main && g commit -q --allow-empty -m "$br 의 일" && push_br "$br" && g checkout -q main && g merge -q --no-ff -m "$br 합침" "$br" && push_main || no "d1: 준비 — $br 머지"
+done
+status "$T/s.json" > /dev/null
+assert_eq "$(js "$T/s.json" "[bool(s.get('merged')) for b in r['blocks'] if b['id'] == 'E1' for s in b['branch_states']]")" "[True, False, True]" "d1: 전제 — 계획 1 · 3 이 머지되고 계획 2 는 아니다"
+assert_eq "$(wn --job E1)" "3" "d1: 차례를 건너 머지된 블록은 3(a10)"
+empty_out "d1"
+assert_contains "$(cat "$T/w.err")" "계획 차례를 건너 머지됐다 — 계획 1 · 3 은 머지됐는데 계획 2 의 브랜치는 머지되지 않았고 끝도 없다" "d1: 사유가 건너뛴 차례를 말한다"
 
 
 # ── 줄 묶음 S — 걸음 보기는 세션 기록을 읽지 않는다(AC14 아래 문장) · 갈라진 둘째 브랜치 알림(AC16) ──
