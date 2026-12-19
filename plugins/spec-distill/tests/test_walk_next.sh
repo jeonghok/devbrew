@@ -116,6 +116,7 @@ assert_eq "$(line '보낼 인자')" "--stage plan --plan 2" "w8: 다음 계획�
 MACHINE="$(find "$W/.claude" -name machine.md 2>/dev/null | head -1)"
 assert_eq "$([ -f "$MACHINE" ] && echo 있음)" "있음" "w8b: 준비 — 지휘 기계 상태 파일이 있다"
 cp "$MACHINE" "$T/machine.keep" && printf 'broken\n' >> "$MACHINE"
+# a12.3c: _pr_open 의 사유 갈래는 명령줄에서 닿지 않는다 — roadmap_status.build 가 같은 git · 같은 경로로 기계 상태를 먼저 읽어 실패하면 블록이 알 수 없음이 되고 걸음 보기는 UNKNOWN_STAGE 에서 멈춘다(두 읽기 사이의 경합만 그 갈래에 닿는다). 그 두 줄을 지운 변이에도 w8b 는 초록이었다
 assert_eq "$(wn --job E1)" "3" "w8b: PR 캐시를 읽지 못하면 3(K5 — 열리지 않은 것으로 보지 않는다)"
 empty_out "w8b"
 assert_contains "$(cat "$T/w.err")" "기계 상태를 읽지 못했다" "w8b: 사유는 상태 계산의 PR 캐시 사유"
