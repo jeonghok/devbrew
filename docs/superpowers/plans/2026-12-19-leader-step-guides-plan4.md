@@ -58,6 +58,7 @@
 | 14 | 받은 미룸 여덟 행 | 수리가 끝난 행을 표에서 지운다(Task 10) — 설계 고침 1 이 「구현이 끝나면 그 계획이 지운다」 로 정했다. 다른 절로 옮겨 적지 않는다(결정 기록 2026-12-19 줄과 git 이력에 남는다) | — |
 | 15 | CHANGELOG 새 항목 | 옛 낱말을 쓰지 않는다(AC30 이 세지 않는 것은 지난 판 항목뿐이다) | — |
 | 16 | 머지 뒤에도 AC30 을 무는 락 | 두지 않는다 — 설계 「테스트할 자리」 에 없다. 확인은 Task 11 의 세기다 | 부재 락을 더한다(설계 고침이 먼저다) |
+| 17 | 로드맵 틀의 나무 해시를 박은 테스트(`tests/test_roadmap_write.sh` — 낱말이 없는 파일) | 치환 커밋에서 기대값을 새 값으로 바꾸고 「기준 값 갱신」 주석 한 줄을 더한다 — 그 파일의 앞선 갱신 셋과 같은 꼴이다 | — |
 
 ## 다시 확인(계획을 쓰며 본 것 — 2026-12-19, HEAD 512ac007c · origin/main 13005d8a5)
 
@@ -119,12 +120,19 @@
 |---|---|---|---|
 | 테스트 폴더의 낱말이 든 53 파일(준비물 · 도우미 셋 포함) | 문서 · 스크립트 출력의 낱말을 박은 단언과 바늘 | 「지휘자」 → 「리더」 · 「지휘 세션」 → 「리더 세션」. 다른 글자는 바뀌지 않는다 | 3 |
 | `tests/test_conductor_status.py` | 계산 줄을 박은 단언 둘 | 「· 지휘 세션 aaaa1111」 → 「· 리더 세션 aaaa1111」 | 3 |
+| `tests/test_roadmap_write.sh`(낱말이 없는 파일이다) | 「R1 AC3: 옛 형식 create 의 나무가 변경 전과 바이트가 같다」 의 나무 해시 — 로드맵 틀(`templates/roadmap-template.md`)의 세 줄이 낱말로 바뀌어 만든 나무가 달라진다 | `4ad43b1a…` → 치환 뒤 그 단언이 내는 값(2026-12-19 의 사본에서 `666916b9…`) | 3 |
 | `tests/test_conductor_dispatch_reference.sh` | `## 마지막 보고` 의 `once` 행 하나 | `'경합으로 보고'` → `'까닭(경합 · 다른 범위 · 이름 바뀜)은 가리지 않는다'` | 9 |
 | `tests/test_model_routing_docs.py` | 있어야 하는 구절 목록 · 값 축 변이 | 「머지 준비 담당자는 센」 을 더한다(있던 것은 그대로) | 9 |
 | `tests/test_merge_prep.py` | `test_reviewer_down_key_form_is_refused_anywhere_in_section` | 단언을 더한다(있던 것은 그대로) | 6 |
 | `shared/tests/test_version_bump_merge.sh` | 준비물 레포의 기준 커밋 | `shared/` 파일 셋과 링크 둘을 더한다(있던 케이스의 기대값은 그대로) | 8 |
 
-계획을 쓰며 레포 밖 사본에서 치환을 모의로 돌렸다(2026-12-19). 치환 뒤 낱말이 든 테스트와 `shared/tests/` 의 테스트 가운데 붉은 것은 `tests/test_review_hook_removed.py` 와 `shared/tests/test_charter_citations.sh` 둘이고, 둘 다 git 이력을 읽는 테스트가 이력 없는 사본에서 돈 탓이다(치환 앞 사본에서도 붉다). 낱말 때문에 붉어진 테스트는 없었다.
+계획을 쓰며 레포 밖에서 모의로 돌렸다(2026-12-19 · 기준 `13005d8a5`):
+
+- 치환만 한 사본 — 낱말이 든 테스트와 `shared/tests/` 의 테스트 105개 가운데 치환 때문에 붉어진 것은 없다.
+- 계획의 끝 상태(수리 → 치환 → 글 고침)를 넣은 사본 — 테스트 파일 418개(`plugins/*/tests` · `shared/tests` · `tools` 의 `test_*.sh` · `test_*.py`) 가운데, 치환 앞에는 통과하고 끝 상태에서만 붉은 것은 위 표의 `tests/test_roadmap_write.sh` 하나다. 이 파일에는 옛 낱말이 없어 「바뀐 테스트」 목록에 들지 않는다 — Task 3 Step 4 가 따로 고친다.
+- git 이력을 읽는 테스트 여섯(`test_review_hook_removed.py` · `test_roadmap_migrate.py` · `test_roadmap_model.py` · `test_ledger_sweep.py` · `test_ledger_root.sh` · `shared/tests/test_charter_citations.sh`)은 이력 없는 사본에서는 치환과 상관없이 붉어, 이력이 있는 클론에서 끝 상태 앞뒤로 다시 돌렸다 — 앞뒤 모두 통과한다.
+- `plugins/quality-gates/tests/test_codex_runner_degrade_contract.sh` 의 한 단언은 사본과 클론에서 치환 앞에도 붉다(레포 밖 사본이라는 조건 탓으로 보이고 까닭은 가리지 않았다) — 이 계획이 바꾸는 것이 아니다.
+- 이 확인은 그날의 기본 브랜치까지다. 그 뒤 기본 브랜치에 들어온 테스트는 Task 3 Step 5 가 따로 돈다.
 
 ---
 
@@ -176,6 +184,7 @@ git grep -c -I -F -e 지휘자 -e '지휘 세션' -- 'plugins/' 'shared/' 'docs/
 
 **Files:**
 - Modify: 아래 Step 1 의 명령이 내는 파일 전부(2026-12-19 에 101개 — `## 다시 확인`). 링크 파일은 들지 않는다(가리키는 `shared/` 파일이 제 자리에서 든다).
+- Test: `tests/test_roadmap_write.sh`(낱말은 없고 로드맵 틀의 나무 해시를 박은 단언 하나 — Step 4)
 
 **Interfaces:**
 - Consumes: Task 2 의 `STAMP_LINE_RE`(두 낱말 읽기)와 `test_stamp_reads_both_words` 의 `old, new = …` 줄 — 그 한 줄은 치환하지 않는다.
@@ -200,15 +209,24 @@ git diff -U0 | grep '^+' | grep -v -E '^\+\+\+ (b/|/dev/null)' | grep -c -v -F �
 ```
 
 - [ ] **Step 3: 남은 옛 낱말을 센다.** Task 1 Step 2 의 명령에서 `-c` 를 `-n` 으로 바꿔 돌린다. 나오는 줄은 `plugins/spec-distill/tests/test_conductor_status.py` 의 `old, new = …` 한 줄뿐이어야 한다. 식별자가 그대로인지도 본다 — `git diff --name-status` 에 `R` · `A` · `D` 가 없다(AC31).
-- [ ] **Step 4: 테스트를 돈다.** 바뀐 테스트 파일 전부와 `shared/tests/` 의 테스트를 돈다(`.py` 는 `python3 -m unittest <파일>`, `.sh` 는 `bash <파일>`).
+- [ ] **Step 4: 로드맵 틀의 나무 해시를 따라 고친다.** `bash plugins/spec-distill/tests/test_roadmap_write.sh` 를 돌리면 「R1 AC3: 옛 형식 create 의 나무가 변경 전과 바이트가 같다」 한 줄만 붉고 `expected` · `actual` 두 값이 나온다. 달라진 것이 낱말뿐인지 본다 — `git diff -U0 -- plugins/spec-distill/templates/` 의 줄이 Step 2 의 두 확인을 지난 낱말 줄뿐이다(2026-12-19 에 `roadmap-template.md` 세 줄). 그 단언의 기대값을 `actual` 값으로 바꾸고, 단언 위의 「기준 값 갱신」 주석들 끝에 한 줄을 더한다 — 옛 낱말은 쓰지 않는다:
 
 ```bash
-{ git diff --name-only -- 'plugins/*/tests/test_*' 'shared/tests/test_*'; git ls-files 'shared/tests/test_*.sh' 'shared/tests/test_*.py'; } | sort -u
+# 기준 값 갱신(leader-step-guides 계획 4): 로드맵 템플릿에서 로드맵을 이끄는 세션을 가리키는 낱말 세 줄만 「리더」 · 「리더 세션」 으로 달라졌고 나무의 나머지는 그대로다.
 ```
 
-기대: 전부 통과. 붉은 것이 있으면 그 단언이 낱말을 박은 것인지 본다 — 낱말이 아닌 다른 것으로 붉으면(치환으로 같은 문장이 둘이 됐다 · 옛 문구가 없어야 한다는 락이 새 문구를 문다 등) 고치지 않고 멈춰 보고한다.
-- [ ] **Step 5: 과제 결과에 표를 적는다** — 테스트 파일마다 바뀐 줄 수(`git diff --numstat -- 'plugins/*/tests/' 'shared/tests/'`)와 「지휘자 → 리더」 · 「지휘 세션 → 리더 세션」. 줄 단위 앞뒤는 `git diff -U0 -- 'plugins/*/tests/' 'shared/tests/'` 의 출력을 보고 폴더의 파일로 남긴다.
-- [ ] **Step 6: 커밋** — 바뀐 파일 목록을 pathspec 으로 준다. `git diff --name-only | xargs git commit -m "refactor(leader): 사람에게 보이는 낱말을 「리더」 · 「리더 세션」 으로 바꾼다" --`. 커밋 뒤 `git status --short` 가 비었는지 본다.
+다시 돌려 전부 통과를 본다. 붉은 줄이 그 한 줄이 아니거나 틀의 다른 글자가 달라졌으면 고치지 않고 멈춰 보고한다.
+- [ ] **Step 5: 테스트를 돈다.** 바뀐 테스트 파일 전부 · `shared/tests/` 의 테스트 · 이 계획을 쓴 뒤(`13005d8a5`) 기본 브랜치에서 새로 들어오거나 바뀐 테스트를 돈다(`.py` 는 `python3 -m unittest <파일>`, `.sh` 는 `bash <파일>`).
+
+```bash
+{ git diff --name-only -- 'plugins/*/tests/test_*' 'shared/tests/test_*'
+  git ls-files 'shared/tests/test_*.sh' 'shared/tests/test_*.py'
+  git diff --name-only --diff-filter=AM 13005d8a5 HEAD -- 'plugins/*/tests/test_*' 'shared/tests/test_*'; } | sort -u
+```
+
+기대: 전부 통과. 붉은 것이 있으면 그 단언이 낱말을 박은 것인지 본다 — 낱말이 아닌 다른 것으로 붉으면(치환으로 같은 문장이 둘이 됐다 · 옛 문구가 없어야 한다는 락이 새 문구를 문다 · 낱말 없는 테스트가 바뀐 글자에 묶여 있다 등) 고치지 않고 멈춰 보고한다. 낱말이 없는 테스트 가운데 여기서 돌지 않는 것은 계획을 쓸 때 모의 실행으로 봤고(`## 뒤집히는 테스트`), 머지 전 대조가 다시 본다.
+- [ ] **Step 6: 과제 결과에 표를 적는다** — 테스트 파일마다 바뀐 줄 수(`git diff --numstat -- 'plugins/*/tests/' 'shared/tests/'`)와 「지휘자 → 리더」 · 「지휘 세션 → 리더 세션」, 그리고 Step 4 의 해시 앞뒤 값. 줄 단위 앞뒤는 `git diff -U0 -- 'plugins/*/tests/' 'shared/tests/'` 의 출력을 보고 폴더의 파일로 남긴다.
+- [ ] **Step 7: 커밋** — 바뀐 파일 목록을 pathspec 으로 준다. `git diff --name-only | xargs git commit -m "refactor(leader): 사람에게 보이는 낱말을 「리더」 · 「리더 세션」 으로 바꾼다" --`. 커밋 뒤 `git status --short` 가 비었는지 본다.
 
 ### Task 4: 리더 역할 문서의 「리더」 한 줄 (AC33)
 
@@ -422,7 +440,7 @@ assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" "" "아: 링크가 �
 **Files:**
 - Modify: `.claude-plugin/plugin.json` · `CHANGELOG.md` · `README.md`(spec-distill) · `plugins/quality-gates/.claude-plugin/plugin.json` · `plugins/quality-gates/CHANGELOG.md`(레포 루트 기준)
 
-- [ ] **Step 1: 기본 브랜치를 한 번 더 합친다.** `git fetch origin` 뒤 `git merge origin/<기본 브랜치>`. 그 사이 머지된 글이 옛 낱말을 들여왔으면 Task 3 Step 1 의 명령을 다시 돌리고(Step 2 · Step 3 의 확인과 Step 4 의 테스트도) 따로 커밋한다 — 무엇이 들어왔는지 보고에 적는다.
+- [ ] **Step 1: 기본 브랜치를 한 번 더 합친다.** `git fetch origin` 뒤 `git merge origin/<기본 브랜치>`. 그 사이 머지된 글이 옛 낱말을 들여왔으면 Task 3 Step 1 의 명령을 다시 돌리고(Step 2 · Step 3 의 확인 · Step 4 의 해시 · Step 5 의 테스트도) 따로 커밋한다 — 무엇이 들어왔는지 보고에 적는다.
 - [ ] **Step 2: 판을 올린다** — `## 판 올림` 표대로. `git show origin/HEAD:plugins/spec-distill/.claude-plugin/plugin.json` 과 `git show origin/HEAD:plugins/quality-gates/.claude-plugin/plugin.json` 의 판에서 spec-distill 은 minor, quality-gates 는 patch 를 올린다. 올린 뒤 `git diff origin/HEAD -- 'plugins/*/.claude-plugin/plugin.json'` 로 기본 브랜치 쪽 판과 직접 견준다 — 두 판이 기본 브랜치의 판보다 올라가 있어야 한다(같은 번호로 올린 다른 PR 이 먼저 머지되면 충돌 없이 합쳐진다). project-init 은 올리지 않는다. `python3 plugins/spec-distill/scripts/check_deps.py measure` 가 판 칸을 바꾸면 그대로 둔다.
 - [ ] **Step 3: CHANGELOG · README.** 새 항목에는 옛 낱말을 쓰지 않는다.
   - spec-distill CHANGELOG 새 판 항목 — Changed: 로드맵을 이끄는 세션을 가리키는 낱말을 skill · reference · agent 정의 · 틀 · 스크립트 출력에서 「리더」 · 「리더 세션」 으로 통일했다(호출 이름 · 파일 이름 · `## 지휘 기록` 절 이름은 그대로) · spec 리뷰의 선택지 이름이 「승인 — 이어서 리더」 다 · 옮김 표시가 「리더가 만든 질문」 · 「리더 의견:」 이다(앞서 쓴 옮김 기록의 표시는 고치지 않는다) · STATUS 의 계산 줄을 「리더 세션」 으로 쓰고 앞 낱말로 쓰인 줄도 읽는다 — 이 판보다 앞선 판의 세션은 새 줄을 읽지 못해 STATUS 를 새로 쓰고, 다른 로드맵의 현황에는 읽지 못한 로드맵으로 나온다 · 이미 깐 레포의 리더 역할 문서(`<로드맵 폴더>/leader/CLAUDE.md`)에는 「리더는 로드맵을 이끄는 세션이다 — …」 줄을 손으로 더한다. Fixed: 옮김 기록의 번호 차례(Task 5 를 했을 때만) · 결과 대조 거절 줄의 안내 · 주인 모를 worktree 목록의 스위트 대조 사본 · 지시서와 머지 준비 틀의 글(Task 9 의 열 곳).
@@ -434,7 +452,7 @@ assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" "" "아: 링크가 �
 
 ## 마지막 전체 리뷰에 싣는 것
 
-- 치환 커밋(Task 3)이 치환만 했는가 — Task 3 Step 2 의 네 명령을 그 커밋에 다시 돌린다(`git diff -U0 <커밋>~1 <커밋>`).
+- 치환 커밋(Task 3)이 치환만 했는가 — Task 3 Step 2 의 네 명령을 그 커밋에 다시 돌린다(`git diff -U0 <커밋>~1 <커밋>`). 치환이 아닌 줄은 `tests/test_roadmap_write.sh` 의 해시 단언(뺀 줄 하나 · 더한 줄 하나)과 그 위 주석 한 줄뿐이어야 한다.
 - 식별자 · 파일 이름 · `## 지휘 기록` 절 이름이 그대로인가(AC31) — `git diff --name-status <갈라진 자리>..HEAD` 에 이름이 바뀐 파일이 없고, 치환 커밋 앞뒤로 「지휘 기록」 · 「지휘 순환」 · 「지휘 절차」 가 든 줄의 수가 같다(`git grep -c -F` 를 두 커밋에서 견준다).
 - 끝에서 끝: 옛 낱말로 쓰인 STATUS 가 있는 상태 브랜치에서 `conductor_status.py sync` 가 읽고 새 낱말로 다시 쓰는가(Task 2 의 테스트가 무는 것은 읽기다 — 쓰기의 낱말은 같은 파일의 계산 줄을 박은 단언이 문다).
 - 이 계획이 손대지 않기로 한 것이 그대로인가 — `merge-prep.md` 의 경합 문장 · `agents/relay-checker.md` 에 더한 문장 없음 · 기록 문서(`docs/removed-tests.md` · `docs/qg-intent-answers/` · `docs/superpowers/` 의 기록).
