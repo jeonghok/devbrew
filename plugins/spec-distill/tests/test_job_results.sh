@@ -75,6 +75,15 @@ elif kind == "no-output":
     t = "\n".join(l for l in lines if not l.startswith("산출물:"))
 elif kind == "ghost-output":
     t = re.sub(r"(?m)^산출물: .*$", "산출물: src/e2/none.md", t)
+elif kind == "seen":
+    t = t.replace("끝 — ", "본 실패: tests/test_x.py::test_a\n미리 받은 답: Task 1 의 이름 — 옛 이름을 쓴다\n끝 — ")
+elif kind == "rulings":
+    long = "Ruling: R-9 — " + "가" * 60
+    t = t.replace("끝 — ", "Ruling: 이 줄은 메모로 쓴 글이다\n" + "".join("Ruling: R-%d — 판정 %d\n" % (i, i) for i in range(1, 8)) + long + "\n끝 — ")
+elif kind == "drop-plan":
+    t = re.sub(r"(?m)^plan: .*\n", "", t)
+elif kind == "add-plan":
+    t = re.sub(r"(?m)^(stage: .*)$", r"\1\nplan: 1", t)
 else:
     sys.exit("모르는 변이: " + kind)
 open(path, "w", encoding="utf-8", newline="").write(t)
@@ -181,6 +190,25 @@ assert_contains "$(cat "$T/out.txt")" "검사 불가 사유: 설계문서에 수
 assert_not_contains "$(cat "$T/out.txt")" "- 결과 받음 · " "대조: 검사 불가면 받음 줄을 내지 않는다"
 assert_eq "$(jr feature/tm-e1 implement-plan-1-7.md)" "1" "대조: 그 끝에 없는 결과 파일 — rc 1"
 assert_contains "$(cat "$T/out.txt")" "결과 파일이 없다" "대조: 없는 결과 파일의 사유"
+# ── 담당자가 적은 줄 · 읽은 줄 첫머리 알림 (c6 · c7a — AC19 · AC23) ─────────────
+variant "$GOOD" seen mutate "$W/$R1" seen || no "변이 브랜치 seen 을 만들지 못했다"
+assert_eq "$(jr v/seen implement-plan-1-1.md)" "0" "알림: 본 실패 · 미리 받은 답 줄이 있어도 rc 0"
+assert_eq "$(sed -n 1p "$T/out.txt")" "$FIRST" "알림: 첫 줄은 그 줄이 없을 때와 같다"
+assert_contains "$(cat "$T/out.txt")" "- 결과 받음 · 2026-11-20 · 「implement-plan-1-1.md · $CODE · ${FIRST}」" "알림: 받음 줄도 같다"
+assert_eq "$(grep -c '^알림: 담당자가 적은 본 실패(기계가 확인한 것이 아니다): tests/test_x.py::test_a$' "$T/out.txt")" "1" "알림: 본 실패 줄을 그대로 보이고 담당자가 적은 글임을 밝힌다"
+assert_eq "$(grep -c '^알림: 담당자가 적은 미리 받은 답(기계가 확인한 것이 아니다): Task 1 의 이름 — 옛 이름을 쓴다$' "$T/out.txt")" "1" "알림: 미리 받은 답 줄"
+assert_eq "$(jr feature/tm-e1 implement-plan-1-1.md)" "0" "알림: 양성 대조 — 그 줄이 없는 결과 파일"
+assert_not_contains "$(cat "$T/out.txt")" "담당자가 적은" "알림: 그 줄이 없으면 알림도 없다"
+variant "$GOOD" rulings mutate "$W/$R1" rulings || no "변이 브랜치 rulings 를 만들지 못했다"
+assert_eq "$(jr v/rulings implement-plan-1-1.md)" "0" "첫머리: 판정 줄이 많아도 rc 0"
+assert_eq "$(sed -n 1p "$T/out.txt")" "$FIRST" "첫머리: 첫 줄은 판정 줄이 없을 때와 같다"
+assert_eq "$(grep -c '^알림: 판정 줄로 읽었다: ' "$T/out.txt")" "9" "첫머리: 읽은 판정 줄 아홉 · 알림 아홉(접지 않는다)"
+assert_contains "$(cat "$T/out.txt")" "알림: 판정 줄로 읽었다: Ruling: 이 줄은 메모로 쓴 글이다" "첫머리: 판정 줄 머리로 시작한 글 한 줄의 첫머리가 나온다"
+assert_contains "$(cat "$T/out.txt")" "알림: 판정 줄로 읽었다: Ruling: R-9 — $(printf '가%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26)…" "첫머리: 40자에서 자르고 … 를 붙인다"
+# ── 이름의 계획 번호와 흐름 (b7 — AC20) ─────────────────────────────────────
+unnumbered() { g mv -- "$R1" "$TM/jobs/E1/results/implement-1.md" && mutate "$W/$TM/jobs/E1/results/implement-1.md" drop-plan; }
+variant "$GOOD" unnumbered unnumbered || no "변이 브랜치 unnumbered 를 만들지 못했다"
+reject unnumbered "결과 파일 이름에 계획 번호가 없다: implement-1.md — 설계 흐름의 implement 결과 파일은" "설계 흐름에 번호 없는 이름(unnumbered)" implement-1.md
 
 # ── 설계 없는 흐름 (E2 — 블록에 산출물 칸) ───────────────────────────────────
 R2="$TM/jobs/E2/results/implement-1.md"
@@ -201,6 +229,11 @@ variant "$GOOD2" no-output mutate "$W/$R2" no-output || no "변이 브랜치 no-
 variant "$GOOD2" ghost-output mutate "$W/$R2" ghost-output || no "변이 브랜치 ghost-output 을 만들지 못했다"
 reject no-output "산출물 줄이 없다" "산출물 줄 없음(no-output)" implement-1.md
 reject ghost-output "head 커밋에 없다" "산출물 경로가 head 에 없음(ghost-output)" implement-1.md
+numbered() { g mv -- "$R2" "$TM/jobs/E2/results/implement-plan-1-1.md" && mutate "$W/$TM/jobs/E2/results/implement-plan-1-1.md" add-plan; }
+variant "$GOOD2" numbered numbered || no "변이 브랜치 numbered 를 만들지 못했다"
+reject numbered "결과 파일 이름에 계획 번호가 있다: implement-plan-1-1.md — 설계 없는 흐름의 implement 결과 파일은" "설계 없는 흐름에 번호 붙은 이름(numbered)" implement-plan-1-1.md
+assert_eq "$(jr feature/tm-e2 implement-1.md)" "0" "산출물 첫머리: 설계 없는 흐름 통과 rc 0"
+assert_eq "$(grep -c '^알림: 산출물 줄로 읽었다: 산출물: ' "$T/out.txt")" "1" "산출물 첫머리: 읽은 산출물 줄 하나 · 알림 하나"
 g branch -q -D feature/tm-e2
 assert_eq "$(jr feature/tm-e2 implement-1.md)" "0" "대조: 로컬 브랜치가 없으면 origin 끝을 읽는다"
 JOB=E1
@@ -336,6 +369,29 @@ assert_eq "$(rcpt v/design-after "$LINE_GOOD" | cut -d'|' -f1,2)" "낡음|받은
 plan_more() { printf '\n받은 뒤 계획에 더한 문단\n' >> "$W/$TM/jobs/E1/plan-1.md"; }
 variant "$GOOD" plan-after plan_more || no "변이 브랜치 plan-after 를 만들지 못했다"
 assert_eq "$(rcpt v/plan-after "$LINE_GOOD" | cut -d'|' -f1,2)" "낡음|받은 뒤 바뀜: implement-plan-1-1.md — $TM/jobs/E1/plan-1.md" "받음: 계획 파일 변경 — 낡음"
+# 받음 견줌의 빈 행 (a12.6a – c — AC29)
+code_gone() { g rm -q -- src/e1/a.txt; }
+variant "$GOOD" code-gone code_gone || no "변이 브랜치 code-gone 을 만들지 못했다"
+assert_eq "$(rcpt v/code-gone "$LINE_GOOD")" "낡음|받은 뒤 바뀜: implement-plan-1-1.md — src/e1/a.txt|implement-plan-1-1.md" "받음: 받은 head 에 있던 고칠 자리 파일이 지금 끝에 없다 — 낡음(한쪽만 없음)"
+g checkout -q -b v/bin-a "$GOOD" && printf '\000\001\002' > "$W/src/e1/bin.dat" && g add -- src/e1/bin.dat && g commit -qm "바이너리" \
+  && g checkout -q -b v/bin-b && printf '\000\001\003' > "$W/src/e1/bin.dat" && g add -- src/e1/bin.dat && g commit -qm "바이너리 바뀜" && g checkout -q main \
+  || no "변이 브랜치 bin-a · bin-b 를 만들지 못했다"
+g checkout -q -b v/link-a "$GOOD" && g update-index --add --cacheinfo "160000,$CODE,src/e1/sub" && g commit -qm "깃링크" \
+  && g checkout -q -b v/link-b && g update-index --cacheinfo "160000,$OTHER,src/e1/sub" && g commit -qm "깃링크 바뀜" && g checkout -q main \
+  || no "변이 브랜치 link-a · link-b 를 만들지 못했다"
+same() { pyq "JR._same_since(git, '$1', '$2', '$3', '$TM/jobs/E1/', '$TM/jobs/E1/design.md')"; }   # same <받은 쪽> <지금 쪽> <경로>
+assert_eq "$(same v/bin-a v/bin-b src/e1/bin.dat) $(same v/bin-a v/bin-a src/e1/bin.dat)" "False True" "_same_since: 바이너리는 객체 번호로 견준다(바뀜 · 같음)"
+assert_eq "$(same v/link-a v/link-b src/e1/sub) $(same v/link-a v/link-a src/e1/sub)" "False True" "_same_since: 깃링크는 객체 번호로 견준다(바뀜 · 같음)"
+assert_eq "$(same "$GOOD" v/bin-a src/e1/bin.dat) $(same v/bin-a "$GOOD" src/e1/bin.dat)" "False False" "_same_since: 한쪽에만 있으면 다르다(양쪽 방향)"
+plan_tail() { printf '\n\n' >> "$W/$TM/jobs/E1/plan-1.md"; }
+design_tail() { printf '\n' >> "$W/$TM/jobs/E1/design.md"; }
+variant "$GOOD" plan-tail plan_tail || no "변이 브랜치 plan-tail 을 만들지 못했다"
+variant "$GOOD" design-tail design_tail || no "변이 브랜치 design-tail 을 만들지 못했다"
+assert_eq "$(rcpt v/plan-tail "$LINE_GOOD")" "받음||implement-plan-1-1.md" "받음: 계획 파일의 끝 빈 줄만 다르면 받음 그대로"
+assert_eq "$(rcpt v/design-tail "$LINE_GOOD")" "받음||implement-plan-1-1.md" "받음: 설계 파일의 끝 빈 줄만 다르면 받음 그대로"
+design_defer() { printf '| 새로 미룬 것 | 이유 하나 | #1 |\n' >> "$W/$TM/jobs/E1/design.md"; }
+variant "$GOOD" design-defer design_defer || no "변이 브랜치 design-defer 를 만들지 못했다"
+assert_eq "$(rcpt v/design-defer "$LINE_GOOD")" "받음||implement-plan-1-1.md" "받음: 설계 파일의 본문 밖(미룸 절)만 바뀌면 받음 그대로"
 variant "$GOOD" intent-after decide E1 "- 결정 · 2026-11-21 · 「받은 뒤 결정 한 줄」" || no "변이 브랜치 intent-after 를 만들지 못했다"
 variant v/intent-after review-after put "$TM/jobs/E1/results/review-1.md" "검수 결과" || no "변이 브랜치 review-after 를 만들지 못했다"
 assert_eq "$(rcpt v/review-after "$LINE_GOOD")" "받음||implement-plan-1-1.md" "받음: INTENT.md · 결과 파일만 바뀌면 받음 그대로"

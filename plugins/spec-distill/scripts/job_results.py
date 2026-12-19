@@ -37,6 +37,8 @@ NOT_A_FILE = "파일이 아닌 경로다(블롭이 아니다): %s"
 UNFINISHED = "대조를 끝내지 못했다 — 첫 줄에 실을 수를 얻지 못했다"
 PREFIX = "[spec-distill] "
 NOT_COUNTED_HEAD, STALE_HEAD = "받음 줄을 세지 않았다", "받은 뒤 바뀜"
+HEAD_CHARS = 40   # 읽은 기계 줄 알림에 싣는 첫머리 글자 수
+WORKER_WROTE = "(기계가 확인한 것이 아니다)"
 
 
 def file_note(head: str, name: str, why: str) -> str:
@@ -414,6 +416,35 @@ def _gate_reasons(scope, result: str, plain: bool) -> list:
         human_lines.missing(scope, "plan", None, plain, deep=True) + out
 
 
+def _name_flow_reasons(result: str, plain: bool) -> list:
+    """implement 결과 파일 이름의 계획 번호가 흐름과 맞는가(b7). 흐름은 로드맵에서 정한 plain 이다."""
+    parsed = team_layout.parse_result_name(result)
+    if parsed is None or parsed[0] != team_layout.STAGES[2]:
+        return []
+    if not plain and parsed[1] is None:
+        return ["결과 파일 이름에 계획 번호가 없다: %s — 설계 흐름의 implement 결과 파일은 `implement-plan-<n>-<시도>.md` 꼴이다"
+                % result]
+    if plain and parsed[1] is not None:
+        return ["결과 파일 이름에 계획 번호가 있다: %s — 설계 없는 흐름의 implement 결과 파일은 `implement-<시도>.md` 꼴이다"
+                % result]
+    return []
+
+
+def _head_of(line: str) -> str:
+    return line if len(line) <= HEAD_CHARS else line[:HEAD_CHARS] + "…"
+
+
+def read_notes(r) -> list:
+    """읽은 결과 파일의 알림 줄들(머리 `알림: ` 없이) — 판정 · 규칙 반증 · 산출물 줄마다 첫머리(c7a, 접지 않는다), 그다음
+    담당자가 적은 본 실패 · 미리 받은 답(c6). 뒤의 둘은 담당자의 글을 옮길 뿐 기계가 확인한 것이 아니다."""
+    out = []
+    for kind, lines in (("판정", r.rulings), ("규칙 반증", r.refutes), ("산출물", ["산출물: %s" % v for v in r.outputs])):
+        out += ["%s 줄로 읽었다: %s" % (kind, _head_of(line)) for line in lines]
+    out += ["담당자가 적은 본 실패%s: %s" % (WORKER_WROTE, s) for s in r.seen]
+    out += ["담당자가 적은 미리 받은 답%s: %s" % (WORKER_WROTE, a) for a in r.answers]
+    return out
+
+
 def _check(a) -> int:
     import repo_defaults
     import roadmap_status
@@ -462,7 +493,8 @@ def _check(a) -> int:
     g = job_guard.guard(git, main, tip, team, a.job)
     if g.unknown:
         raise Unchecked(g.unknown[0])
-    c = check_result(git, tip, team, a.job, a.result, extra=_gate_reasons(scope, a.result, plain) + g.problems)
+    c = check_result(git, tip, team, a.job, a.result,
+                     extra=_gate_reasons(scope, a.result, plain) + _name_flow_reasons(a.result, plain) + g.problems)
     print(c.first)
     if not scope.gate_on:
         print("알림: %s" % human_lines.GATE_OFF)
@@ -473,6 +505,9 @@ def _check(a) -> int:
     if tip_note:
         print(tip_note)
     print("브랜치: %s · 끝 %s" % (branch, tip[:8]))
+    if c.result is not None:   # 결과 파일을 읽었을 때만 — 통과 · 거절 모두
+        for n in read_notes(c.result):
+            print("알림: %s" % n)
     for p in c.problems:
         print("거절 사유: %s" % p)
     for u in c.unknown:
