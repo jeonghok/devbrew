@@ -2,7 +2,7 @@
 # guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/scripts/interview_state.py plugins/spec-distill/scripts/repo_defaults.py
 # 의도 맞추기 다시 짜기 AC4 · AC5 · AC7 — 의도 맞추기 글의 실행 블록 둘(기록 경로 · 넘기기 전 커밋)을 표지로 뽑아
 # 임시 git 레포에서 실제로 돌린다. 경로는 의도 폴더 안의 `<오늘>-<주제>-intent.md` 이고 진입 판정이 그 이름에서 주제를 뗀다 ·
-# 있는 기록은 덮어쓰지 않는다 · 커밋은 그 기록 하나만 넣는다. 블록을 부르는 순서는 재지 못한다.
+# 있는 기록은 덮어쓰지 않는다 · 커밋은 그 기록 하나만 넣고 기본 브랜치 · detached HEAD 에서는 하지 않는다(#467). 블록을 부르는 순서는 재지 못한다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_intent_sync_blocks.sh
 set -u
 ROOT_REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -27,9 +27,16 @@ for m in record-path record-commit; do
   [ -n "$(fence "$S" "$m")" ] && ok "블록(양성 대조): ${m} 블록을 뽑았다" || no "블록: ${m} 표지 사이에 bash 블록이 없다 — 아래 단언이 공허하다"
 done
 
+# with_origin <레포> — 기본 브랜치 main 을 origin(맨 레포)으로 정한다. 커밋 블록은 기본 브랜치 · detached HEAD 에서
+# 커밋하지 않으므로(#467) 커밋하는 칸은 기능 브랜치에서 돈다 — 기능 브랜치로 옮기는 것은 부르는 쪽이 한다.
+with_origin() {
+  git -C "$1" branch -M main; git init -q --bare -b main "$1.git"; git -C "$1" remote add origin "$1.git"
+  git -C "$1" push -q origin main; git -C "$1" remote set-head origin --auto >/dev/null
+}
 repo="$T/repo"; mkdir -p "$repo" && git -C "$repo" init -q
 git -C "$repo" config user.email t@t.t; git -C "$repo" config user.name t
 git -C "$repo" commit -q --allow-empty -m init
+with_origin "$repo"; git -C "$repo" checkout -q -b fix/t
 run_block() { ( cd "$repo" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$1
 $(fence "$S" "$2")" 2>&1 ); }   # run_block <앞에 붙일 대입 줄> <표지 이름>
 o="$(run_block "TOPIC_ARG='doc-search'" record-path)"; rc=$?
@@ -88,6 +95,38 @@ assert_contains "$o" "미커밋 — 위 사유를 고친 뒤 다시 돌린다" "
 assert_contains "$o" "부모 폴더가 다르다" "커밋: 거절 사유가 check-path 의 폴더 판정이다"
 assert_eq "$(git -C "$repo" diff --cached --name-only)" "staged.txt" "커밋: 거부되면 아무것도 새로 올리지 않는다"
 
+# 커밋 기준(#467) — 기본 브랜치 · detached HEAD 위면 커밋하지 않는다(기본 브랜치면 이미 커밋돼 있어도) · git add 가 실패해도 미커밋.
+# 거절 칸은 rc · 사유 · HEAD · stage 를 함께 문다(다른 까닭으로 죽어도 통과하지 않게). 한 레포를 옮겨 가며 쓴다.
+drepo="$T/drepo"; mkdir -p "$drepo/docs/superpowers/intent" && git -C "$drepo" init -q
+git -C "$drepo" config user.email t@t.t; git -C "$drepo" config user.name t
+git -C "$drepo" commit -q --allow-empty -m init
+with_origin "$drepo"
+drec="${drepo}/docs/superpowers/intent/${today}-dflt-intent.md"; printf -- '---\ntype: intent-record\n---\n' > "$drec"
+run_d() { ( cd "$drepo" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "RECORD='$1'
+$(fence "$S" record-commit)" 2>&1 ); }   # run_d <기록 절대경로>
+refused() {   # refused <라벨> <기록 절대경로> <사유>
+  local before o rc; before="$(git -C "$drepo" rev-parse HEAD)"
+  o="$(run_d "$2")"; rc=$?
+  assert_eq "$rc" "1" "${1}: rc 1"
+  assert_contains "$o" "$3" "${1}: 사유 「${3}」"
+  assert_not_contains "$o" "record-commit: COMMITTED" "${1}: 커밋했다는 줄을 내지 않는다"
+  assert_eq "$(git -C "$drepo" rev-parse HEAD)" "$before" "${1}: 커밋이 생기지 않는다(HEAD 그대로)"
+  assert_eq "$(git -C "$drepo" diff --cached --name-only)" "" "${1}: 아무것도 stage 하지 않는다"
+}
+refused "기준: 기본 브랜치" "$drec" "[spec-distill] 미커밋 — 기본 브랜치(main)에 있다"
+git -C "$drepo" add -- "$drec"; git -C "$drepo" commit -q -m manual
+dman="$(git -C "$drepo" rev-parse --short HEAD)"
+refused "기준: 기본 브랜치(이미 커밋돼 있음)" "$drec" "[spec-distill] 미커밋 — 기본 브랜치(main)에 있다"
+git -C "$drepo" checkout -q --detach
+refused "기준: detached HEAD" "$drec" "[spec-distill] 미커밋 — 브랜치 위가 아니다(detached HEAD)"
+git -C "$drepo" checkout -q -b fix/d
+# 양성 짝 — 같은 기록을 기능 브랜치에서 돌리면 이미 커밋된 것으로 본다(위 거절이 기록 때문이 아니라 브랜치 때문이다)
+o="$(run_d "$drec")"; rc=$?
+assert_eq "$rc|$(printf '%s\n' "$o" | tail -n 1)" "0|record-commit: COMMITTED ${dman}" "기준(양성 짝): 기능 브랜치에서는 이미 커밋된 기록을 커밋한 것으로 본다"
+printf '*-ign-intent.md\n' > "$drepo/.gitignore"
+irec="${drepo}/docs/superpowers/intent/${today}-ign-intent.md"; printf -- '---\ntype: intent-record\n---\n' > "$irec"
+refused "기준: git add 실패(무시 목록에 든 기록)" "$irec" "[spec-distill] 미커밋 — git add 가 실패했다"
+
 # 하위 폴더에서 연 세션 — 두 블록을 레포의 하위 폴더(cwd)에서 돌려도 기록은 레포 꼭대기의 의도 폴더에 있고 꼭대기 기준으로 커밋된다.
 # 날짜는 블록이 낸 줄에서 읽는다(자정을 넘겨도 흔들리지 않게).
 srepo="$T/srepo"; ssub="$srepo/pkg/deep"; mkdir -p "$ssub" && git init -q "$srepo"
@@ -96,6 +135,7 @@ if [ "$(git -C "$srepo" rev-parse --show-toplevel 2>/dev/null)" = "$srepo" ]; th
   ok "하위 폴더(전제): 임시 폴더가 그 레포의 꼭대기다"
   git -C "$srepo" config user.email t@t.t; git -C "$srepo" config user.name t
   git -C "$srepo" commit -q --allow-empty -m init
+  with_origin "$srepo"; git -C "$srepo" checkout -q -b fix/sub
   run_sub() { ( cd "$ssub" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$1
 $(fence "$S" "$2")" 2>&1 ); }   # run_sub <앞에 붙일 대입 줄> <표지 이름> — cwd 는 하위 폴더
   o="$(run_sub "TOPIC_ARG='sub-probe'" record-path)"; rc=$?
@@ -141,6 +181,9 @@ $(fence "$S" "$2")" 2>&1 ); }   # run_ng <앞에 붙일 대입 줄> <표지 이�
   assert_eq "$ent" "context-state: NEW-RECORD ng-probe-brief record=${nname}" "git 아님: 진입 판정이 블록이 낸 자리의 기록을 받는다"
   o="$(cd "$ng" && python3 "$SD/scripts/record_source.py" check --record "${ent##*record=}" 2>&1)"; rc=$?
   assert_eq "$rc|$(printf '%s\n' "$o" | tail -n 1)" "0|record-source: LOADABLE" "git 아님: 진입이 낸 record= 값으로 기록 검사가 같은 기록을 찾는다"
+  # 커밋 블록 — git 저장소가 아니면 그 사유로 멈춘다(둘째 질문의 다른 단계는 이 사유일 때 부른다 — #467)
+  o="$(run_ng "RECORD='${nrec}'" record-commit)"; rc=$?
+  assert_eq "$rc|$(printf '%s\n' "$o" | tail -n 1)" "1|[spec-distill] 미커밋 — git 저장소가 아니다" "git 아님: 커밋 블록이 rc 1 · 「git 저장소가 아니다」 로 멈춘다"
 else
   no "git 아님(전제): 임시 폴더가 git 안에 있다 — 아래 단언을 건너뛴다"
 fi
