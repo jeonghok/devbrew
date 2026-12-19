@@ -1,0 +1,7 @@
+{
+  "case": "A-pr374",
+  "defects": [
+    {"id": "A374-1",
+     "가": {"verdict": "없음", "findings": [], "why": "project-init 판 올림이 origin/main 과 같은 6.0.2 로 겹쳐 조용히 합쳐지는 문제나 판 올림 규칙을 다룬 지적이 없다."}}
+  ]
+}

@@ -1,0 +1,154 @@
+{
+ "meta": {
+  "minutes": 3.1,
+  "codex_failed": false,
+  "reason": null,
+  "exit_code": 0
+ },
+ "findings": [
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 36,
+   "severity": "CRITICAL",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "The generated shell commands interpolate branch names and filesystem paths without shell escaping, allowing valid Git branch names containing command substitutions to execute unintended commands. / A branch name can make the worker run an unintended command, and a repository path containing spaces can break the suite run."
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 36,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "Redirecting suite output with `>` bypasses the required state-folder writer and follows an existing merge-prep suite-file symlink, potentially truncating a file outside the report directory. / A link at the expected output filename can redirect the suite output into an unrelated file."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 552,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "The checker compares the reported commit against the caller-supplied origin branch without verifying that this branch or commit belongs to the requested PR, so evidence for another branch can pass AC24. / The checker can approve tests from one branch while preparing a different PR for merge."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 404,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "current_ends trusts the cached origin/HEAD symbolic reference without checking the remote default branch, so a default-branch switch that leaves the old branch available can make stale results pass AC24. / After the repository changes its default branch, the checker can still approve results tested against the previous default."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 454,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "An exit-7 marker anywhere in the suite output overrides every verdict, allowing a concatenated log ending in a new test failure to be accepted as a no-tests result. / An earlier no-tests message can hide a later failed test run."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 528,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "Reviewer evidence is accepted solely by nonzero stat size, so a directory named merge-prep-pr7-review-1.md satisfies the required nonempty reviewer-file check without containing a review (AC24). / An empty directory with the expected filename can count as a completed review."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 564,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "Legacy PR validation trusts the worker's section list entirely, so reporting only `요약` passes when both required integration-handoff and post-review sections are missing. / A worker can omit both required PR sections and still receive an accepted result."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 577,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "The raw line membership check treats `##` lines inside Markdown code fences as real PR sections, allowing a pasted template to satisfy AC24. / An example of the required headings inside a code block can pass the check even when the actual PR sections are absent."
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 40,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "The exit-7 path requires integration review using the retained merged copy, but merge_check.py raises Stop(7) before assigning keep and deletes that copy in finally. / Repositories without tests cannot complete the required integration review because its input directory has already been deleted."
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 37,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "Both first-run and recheck instructions authorize fixing new suite failures even for team jobs, contradicting the team requirement that fixes return to the next implementation attempt (§4.1 and AC23). / A team review worker is told both to avoid changes and to fix failed tests."
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 62,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "The no-hc dispatch omits the existing isolated-agent branch checkout and synchronization instructions, leaving a worker that can commit and push fixes on its initial worktree branch instead of the intended epic branch. / A fallback worker can make its fixes on the wrong branch and push an unchanged epic branch."
+  },
+  {
+   "file": "plugins/spec-distill/references/conducting-step-5.md",
+   "line": 9,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "When a new suite failure and a repairable mismatch coexist, the instruction to return only the first mismatch repeatedly sends the new-failure notice and never communicates later reviewer or PR-body errors. / A worker that has already explained a failed test can be sent the same message forever while the actual missing evidence remains hidden."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/pr_confirm.py",
+   "line": 203,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "The approval wrapper cannot forward --no-qg to the existing renderer, replacing the explicit quality-gates-unavailable disclosure with a missing-state message when quality-gates is absent. / Users cannot tell whether the quality review was intentionally unavailable or its records disappeared."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/pr_confirm.py",
+   "line": 152,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "roadmap_model.section_lines retains fenced code contents, so approval, parallel-answer and worker-heard examples inside record-section code blocks are presented as actual user records. / An example approval copied into a document can be shown to the user as a real approval."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/pr_confirm.py",
+   "line": 226,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "The team confirmation wrapper supplies the marker owner's session ID regardless of the caller and returns success when confirmation is skipped because the marker is missing or changes, allowing merge preparation to continue without the required state-branch review. / The confirmation command can report success without completing the check that exposes potentially unauthorized state-branch changes."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 298,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "Team merge-prep results are written to the machine report folder while the existing resume checker directs every team worker to the job's results directory, so an interrupted merge-prep dispatch can be mistaken for an unfinished job. / After restarting, the leader can look in the wrong folder and resend completed merge preparation."
+  },
+  {
+   "file": "shared/tests/test_version_bump_merge.sh",
+   "line": 47,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "Excluding every merge commit misses a version bump made solely in a feature-branch merge resolution, so a later identical default-branch bump can merge silently despite satisfying AC27. / A version increase committed while resolving a merge can escape the duplicate-version check."
+  },
+  {
+   "file": "shared/tests/test_conducting_lock_targets.sh",
+   "line": 108,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "The floor mutation assumes removing one entry always leaves fewer than twelve files, so adding a thirteenth correctly guarded guide makes the test fail despite AC7 requiring the check to follow newly added guides. / Adding a valid guide breaks the test even when all four checks cover it."
+  }
+ ]
+}
