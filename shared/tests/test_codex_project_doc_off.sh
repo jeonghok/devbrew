@@ -176,7 +176,7 @@ SELF="shared/tests/test_codex_project_doc_off.sh"
 sel_has_self() {   # <바뀐 파일(리포 상대)> → 이 락이 후보에 들면 0
   local R="$T/sel"
   rm -rf "$R" && mkdir -p "$R/${SELF%/*}" "$R/$(dirname "$1")" || return 2
-  cp "$SEL" "$R/sut.sh" && cp "${SEL%/*}/resolve-baseline.sh" "$R/" && cp "$ROOT/$SELF" "$R/$SELF" || return 2
+  cp "$SEL" "$R/sut.sh" && cp "${SEL%.sh}.py" "${SEL%/*}/resolve-baseline.sh" "$R/" && cp "$ROOT/$SELF" "$R/$SELF" || return 2
   printf 'x\n' > "$R/$1"
   ( cd "$R" && git init -q -b main && git config user.email t@t && git config user.name t \
     && git add -A && git commit -qm init \
