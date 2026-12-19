@@ -70,7 +70,7 @@
 
 - `roadmaps[]` — `key`(로드맵 폴더 이름) · `title` · `path` · `layout`(상태 계산 보고서의 값 그대로 — team 형식이면 `team`, 보고서에 없으면 null) · `source_brief` · `conductor_session` · `issues`(`[{number,title,state,url}]`) · `epics`.
 - `epics[]` — `id` · `title` · `stage` · `reason` · `deps` · `branches`(`[{branch, tip}]`) · `spec`(`{path, first_commit_at, approved_at}` 또는 null) · `plans`(`[{path, first_commit_at, tasks:[{n,title}]}]`) · `bundle` · `intent` · `does` · `does_not` · `receives` · `gives` · `prs`(`[{number, state, opened_at, merged_at, url, branch}]`, `state` 는 `open|merged|closed|unknown`) · `merged` · `total`.
-- `sessions[]` — `pid` · `session_id` · `cwd` · `kind` · `model` · `effort` · `context_tokens` · `cost_usd` · `last_line` · `last_activity_at` · `question`(`{asked_at, questions:[{multi_select, options:[{label, description}]}]}` 또는 null). 읽지 못한 칸은 null 이다.
+- `sessions[]` — `pid` · `session_id` · `cwd` · `kind` · `model` · `effort` · `context_tokens` · `last_line` · `last_activity_at` · `question`(`{asked_at, questions:[{multi_select, options:[{label, description}]}]}` 또는 null). 읽지 못한 칸은 null 이다.
 - `github` — `login` · `open_issues` · `prs` · `prs_more`. PR 마다 `number` · `title` · `url` · `author` · `draft` · `branch` · `base` · `cross_repo` · `additions` · `deletions` · `updated_at` · `ci` · `merge_state` · `mergeable` · `review_decision` · `review_requests`(사람의 로그인 이름) · `review_request_teams`(팀 이름) · `auto_merge` · `queue_position` · `threads_unresolved` · `threads_more` · `closes` · `labels`. GitHub 이 준 낱말(`CLEAN` · `APPROVED` …)은 그대로 싣는다.
 - `problems[]` — `repo` 는 `top` — 모르면 받은 폴더, 특정 레포의 문제가 아니면 null.
 - `merged` 는 귀속한 PR 가운데 머지된 수, `total` 은 그 에픽 블록의 브랜치 수다.
