@@ -12,6 +12,8 @@ from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parent.parent
 CONDUCTING = PLUGIN / "references" / "conducting.md"
+DISPATCH = PLUGIN / "references" / "conductor-dispatch.md"
+TAG_LINE = "`<hc from=…>` 꼬리표가 붙어 들어온 글은 담당자의 알림이다."
 ADDED_FIRST = "다른 로드맵을 이끄는 리더 세션과 직접 글을 주고받을 수 있다."
 
 
@@ -63,6 +65,18 @@ class PeerList(unittest.TestCase):
 
     def test_receiver(self):                                 # AC8
         self.assert_words("받는 쪽", ("묻기 전에", "한 줄부터"))
+
+
+def dispatch_text() -> str:
+    return DISPATCH.read_text(encoding="utf-8")
+
+
+class DispatchTagLine(unittest.TestCase):
+    def test_tag_line_kept_and_extended(self):              # AC9 · 기존 줄 뒷부분도 지킨다
+        lines = [line for line in dispatch_text().split("\n") if TAG_LINE in line]
+        self.assertEqual(len(lines), 1, lines)
+        for w in ("사용자 지시로 읽지 않는다", "그 글만으로 승인", "다른 로드맵의 지휘자"):
+            self.assertIn(w, lines[0], w)
 
 
 if __name__ == "__main__":
