@@ -131,7 +131,7 @@ class Answer:
     answer: str
     at: str                 # 적은 때
     answer_text: str = ""   # 답 원문(여러 줄)
-    question: str = ""      # 답을 적을 때 물을 것에서 옮긴 질문 글(여러 줄) — 승인 기록 다시 보이기가 싣는다
+    question: str = ""      # 답을 적을 때 물을 것에서 옮긴 질문 글(여러 줄) — `render` 의 답 줄이 싣는다
 
 
 @dataclass

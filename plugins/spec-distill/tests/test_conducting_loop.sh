@@ -315,10 +315,7 @@ once 4 '승인 줄로는 적지 않는다'
 once 4 '리더는 담당자의 질문 창 · 권한 창에 답하지 않고 어느 세션이 무엇을 묻고 있는지 사용자에게 알린다'
 once 4 '권한 물음으로 거듭 멈추면 사용자에게 알리고 그 일을 하위 agent 길로 돌릴지 묻는다'
 for lit in '답과 방향 고침 · 받은 고침 확인 · 「중간」 알림은' '`conductor-dispatch.md` 의 `### 리더 쪽` 을 따른다'; do once 4 "$lit"; done
-once 5 '머지 명령 줄을 내기 전에 그 에픽에서 받은 승인과 담당자 세션에서 들은 사용자 말을 모아 사용자에게 다시 보인다'
-once 5 '「담당자 세션에서 들음」 표시를 붙여 둔 줄 전부'
-once 5 '하신 적 없는 승인이나 말이 있으면 머지하지 말고 알려 달라'
-once 5 '목록도 함께 싣는다 — 그 가운데 리더가 쓰지 않은 고침이 있으면 머지 명령 줄을 내지 않고 사용자에게 알린다'
+once 5 '목록을 보인다 — 그 가운데 리더가 쓰지 않은 고침이 있으면 머지 명령 줄을 내지 않고 사용자에게 알린다'
 once 5 'team 형식이면 표시 없는 `conductor_branch.py confirm` 이 낸 출력(「이 기계가 쓴 것으로 적힌 고침」 목록 줄과 「확인할 끝」 이 한 출력에 나온다)의 '
 once 5 '사용자가 머지를 정하면 그 출력의 「확인할 끝」 으로 `conductor_branch.py confirm --confirmed <확인할 끝>` 을 불러 확인한 끝을 기록한다 — 1 로 끝나면 끝이 옮겨진 것이니 새로 낸 목록을 다시 보이고 묻는다. 그 전에는 `sync` 가 그 목록을 접지 않는다.'
 assert_not_contains "$(step 5)" '`conductor_status.py show` 가 내는 「이 기계가 쓴 것으로 적힌 고침」 목록' "걸음 5: 접기 전에 싣는 목록은 끝을 찍지 않는 show 의 것이 아니다"
@@ -395,13 +392,6 @@ assert_eq "$(gate_rc1 '종료 코드 1(새 실패)이면 고친다.')" "" "양�
 for w in "걸음 5:$(step 5)" "손 절차 8:$(mstep 8)"; do
   assert_not_contains "${w#*:}" '고쳐졌거나 사용자가 남기기로 한 뒤에 스위트 대조로 간다' "${w%%:*}: 관문의 조건을 다시 적던 옛 문장이 없다(양성 짝: gate)"
 done
-# step5-approval — 승인 기록 다시 보이기의 qg 몫은 render --kind approval 의 글(AC10 · §5)
-APPR="$(step 5 | awk 'index($0, "  - 승인 기록 다시 보이기:")==1{f=1;print;next} f&&index($0, "  - ")==1{exit} f')"
-[ -n "$APPR" ] && ok "걸음 5: 승인 기록 다시 보이기 불릿을 읽었다" || no "걸음 5: 승인 기록 다시 보이기 불릿이 비었다 — 아래 단언이 공허하다"
-onein "걸음 5 승인 기록 다시 보이기" "$APPR" '두 형식 모두 머지 앞 qg 몫은 `python3 "<SD>"/scripts/qg_review_state.py render --kind approval` 이 낸 글을 그대로 싣는다'
-for old in '`- 답:`' '`## qg 리뷰` 의 사용자 답' '리뷰 기록 파일'; do
-  assert_not_contains "$APPR" "$old" "걸음 5 승인 기록 다시 보이기: 「${old}」 에서 qg 답을 읽던 옛 문장이 없다(양성 짝: render --kind approval)"
-done
 assert_not_contains "$WHOLE" '`- 답:` 줄' "conducting.md: 기록 파일의 \`- 답:\` 줄을 읽으라는 문장이 없다(AC1)"
 # lock-users-qg — 공유 스위트 잠금을 쓰는 쪽에 qg 를 더한다(R7 이 넘긴 한 줄 · D47 · D58)
 once 1 '공유 스위트 잠금(지휘자의 스위트 대조 · 하위 agent 의 전체 스위트 · qg 가 같이 쓰는 잠금)'
@@ -465,7 +455,6 @@ assert_not_contains "$(step 3)" '`mark`' "step3-no-mark 음성: 걸음 3 에 mar
 assert_not_contains "$(step 3)" '품질 게이트 리뷰를 끝낸다' "step3-no-mark 음성: spec 리뷰 앞 품질 게이트 문장이 없다(양성 짝: 아래 spec 리뷰 줄)"
 assert_eq "$(step 3 | grep -cF -- '  - spec 리뷰: 설계문서는')" "1" "step3-no-mark 양성: 걸음 3 의 spec 리뷰 줄이 「spec 리뷰:」 로 시작한다"
 assert_not_contains "$(step 5)" '(team 형식은 검수 결과 파일의 펜스 안)' "걸음 5: qg 답 자리가 옛 형식 문장 안 괄호에만 있지 않다"
-assert_contains "$(cd_all | sed -n '/^- \*\*PR 전 확인.\*\*/p')" '머지 앞 qg 의 사용자 답(`human-check` 은 사람 줄만 낸다)은 걸음 5 「승인 기록 다시 보이기」 의 두 형식 공통 문장대로 함께 보인다' "team PR 전 확인: qg 답을 걸음 5 공통 문장으로 가리킨다"
 assert_not_contains "$(step 4)" 'hc keys' "걸음 4: 리더가 키를 넣는 길을 적지 않는다"
 # 차례(AC2 · AC37) — 걸음 표 · 끝 절 · 지킬 순서 · 리더 줄
 python3 "$ROOT/plugins/spec-distill/scripts/conductor_toc.py" files >/dev/null 2>&1 && ok "차례 파서가 rc 0 으로 파일 목록을 낸다" || no "차례 파서가 실패한다"

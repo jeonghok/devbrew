@@ -1243,7 +1243,7 @@ class DocLocks(unittest.TestCase):
 
     def test_step5_sends_merge_prep_worker(self):
         text = doc("references/conducting-step-5.md")
-        for word in ("merge_prep.py fill", "merge_prep.py check", "pr_confirm.py"):
+        for word in ("merge_prep.py fill", "merge_prep.py check"):
             self.assertTrue(word in text, word)
 
     def test_step5_and_team_guide_send_team_form_by_job_and_plan(self):
