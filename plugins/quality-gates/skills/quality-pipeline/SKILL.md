@@ -857,10 +857,10 @@ Step 4.5 를 잇는다(리뷰가 이미 끝난 실행을 잘못 친 번호 하�
 The verdict is the **one** `verdict:` line at the tail of `$RV/synth.out` (with `scope:` ·
 `angles:` · `reason:` · `reasons:`). You do not choose or edit it (V1).
 
-- 꼬리의 `scope:` 블록을 **그대로** 보인다(요약 금지) — 본 커밋 · 끝점 · 경계 · 합친 트리가 이 판정의 대상이다.
-- **범위 모드면** 판정 꼬리 뒤에 `$RD/range-scope.txt` 를 그대로(요약 없이) 보인다 — 시작 · 끝 두 커밋이 이 판정의 대상이다.
-- Show the output **verbatim**, preceded by `## qg 판정 — <verdict>` (`not-certified` →
-  `## qg 판정 — not-certified (<reason>)`). If `verdict:` does not appear exactly once, the
+- 꼬리의 `scope:` 블록을 보인다 — 본 커밋 · 끝점 · 경계 · 합친 트리가 이 판정의 대상이다. 범위 상태 줄(`status:`)과 `angles:` 블록의 빠진 리뷰어 줄(`absent(…)`)은 글자 그대로 보인다.
+- **범위 모드면** 판정 꼬리 뒤에 `$RD/range-scope.txt` 를 보인다 — 시작 · 끝 두 커밋이 이 판정의 대상이다.
+- Show the output, preceded by `## qg 판정 — <verdict>` (`not-certified` →
+  `## qg 판정 — not-certified (<reason>)`): 여러 줄짜리 본문(지적 표 · 낮춘 지적 절 · 고칠 방법)은 정리해 보이고, 스크립트가 낸 그 밖의 줄 단위 출력은 글자 그대로 보인다. If `verdict:` does not appear exactly once, the
   run is not clean — report and stop.
 - 본 보고서의 `판정 degrade` 줄은 **그대로 보인다** — 차단이면 `**이 실행은 clean이 아니다**`,
   아니면 `공시(판정을 막지 않음)`. 판정은 바꾸지 않는다(그 사실은 이미 `verdict:` 에
@@ -874,8 +874,8 @@ The verdict is the **one** `verdict:` line at the tail of `$RV/synth.out` (with 
   - 그 파일의 `per_adapter[].attributions` 항목 중 `verdict:` 가 `STILL_GREEN` 이 **아닌** 것을 `<unit> · <verdict>` 한 줄씩 나열한다(예: `tests/test_foo.py::test_x · NEW_REGRESSION`). 0개면 이 항목을 생략한다.
 
 **낮춘 지적 게이트 (표면화 뒤 · 고칠 목록 앞).** `$RV/synth.out` 의 `lowered:` 값 n 이 1 이상이면 아래 「그다음」 전에 이 게이트를 띄운다 —
-판정이 clean 이어도, 범위 모드에서도(코드를 고치지 않고 판정만 바꾼다). 「낮춘 지적」 절은 위 원문 표면화로
-이미 보였다. `lowered: 0` 이면 게이트 없이 「그다음」 으로 간다.
+판정이 clean 이어도, 범위 모드에서도(코드를 고치지 않고 판정만 바꾼다).
+`lowered: 0` 이면 게이트 없이 「그다음」 으로 간다.
 
 ```text
 AskUserQuestion({ questions: [<낮춘 지적을 표의 순서로 셋씩 묶어 묶음마다 질문 하나 — 한 호출에 넷까지, 넘으면 다음 호출> {
@@ -1432,7 +1432,6 @@ QG_FIX_LIST_<8 hex>
 } >> "$RD/result.md"
 ```
 
-Then print the last synthesizer output's `scope:` block and `angles:` block verbatim if any (the trivia escape and an empty-filtered-diff run have none).
 Print the verdict line (the last line of `$RD/verdict.out`) on its own line, and `> 로컬 결과: <$RD/result.md 경로>`.
 막는 지적이나 차등 defect 가 있으면(고칠 목록의 `### 막는 지적` · `### 차등 회귀` 에 줄이 하나라도 있으면) 그 뒤에 이 한 줄을 낸다 — 묻지 않는다. 두 절이 모두 `(없음)` 이면(clean 실행 · 제안만 남은 실행 포함) 내지 않는다:
 

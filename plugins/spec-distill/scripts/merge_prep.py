@@ -171,7 +171,7 @@ class Team(NamedTuple):
 
 
 def stem(who) -> str:
-    """파일 이름의 대상 부분 — 옛 형식 `pr<N>`, team 형식 `<과제>-plan<n>`(`pr_confirm.py` 가 qg 대상으로 쓰는 이름과 같다)."""
+    """파일 이름의 대상 부분 — 옛 형식 `pr<N>`, team 형식 `<과제>-plan<n>`(머지 앞 qg 리뷰의 대상 이름과 같다)."""
     return "%s-plan%s" % who if isinstance(who, Team) else "pr%s" % who
 
 
