@@ -40,16 +40,22 @@
 AC 없음 — 구현 시작 조건이다. 설계 Verification Plan 3.
 
 **Files:**
-- 읽기만: 옛 두 문서 · 설계문서 §2 · §3 · `gh pr view`
+- 읽기만: 옛 두 문서 · 설계문서 §2 · §3 · §4 · `gh pr view` · 근거 대조에 드는 `plugins/` 의 파일
 - 쓰기(git 밖): `$REPORT/impl-recheck.md`
 
 **Interfaces:**
-- Produces: `impl-recheck.md` — 「어긋남 없음」 또는 어긋난 행 목록. 어긋남이 있으면 Task 2 이후를 하지 않는다.
+- Produces: `impl-recheck.md` — 「어긋남 없음」 또는 어긋난 행 목록, 그리고 Step 4 의 근거 대조 결과. 어긋남이 있으면 Task 2 이후를 하지 않는다.
 
 - [ ] **Step 1: 두 문서가 기준 뒤로 바뀌었는지 본다.** Run: `git diff --stat e3f3d726f HEAD -- docs/superpowers/specs/2026-11-20-front-stage-restructure-design.md docs/superpowers/specs/2026-11-18-official-switches-state-design.md` — Expected: 출력 없음(바뀌지 않음). 출력이 있으면 어긋남이다.
 - [ ] **Step 2: 줄 번호 · 첫 구절 · `|` 를 본다.** 일회용 `$TMPDIR/recheck.py` 를 쓴다 — 설계문서 §2 · §3 의 표에서 행(앞단 29 + 스위치 10 + §3 의 다섯)을 읽어 옛 표의 같은 줄 번호 행이 칸 셋이고, 항목 칸이 그 첫 구절을 담으며, 덧붙이는 글에 `|` 가 없고, 앞단 29행의 받는 곳이 `#337` 인지 단언한다. Expected: 마흔네 행 모두 통과.
 - [ ] **Step 3: 「고침」 행의 PR 이 머지됐는지 읽기 명령으로 본다.** Run: `gh pr view <번호> --json state,mergedAt` — 번호는 366 · 380 · 386 · 395 · 433 · 448 · 472 와 근거로 든 341 · 359 · 368 · 372 · 390 · 403 · 440. Expected: 모두 `MERGED`. 379 는 머지 없이 닫혔다(489행의 글과 같다). #454 는 PR 이 아니라 이슈다 — `gh issue view 454 --json state` 가 `CLOSED`.
-- [ ] **Step 4: 결과를 `impl-recheck.md` 에 적는다.** 어긋난 행이 있으면 표의 글을 스스로 고치지 않고 `$REPORT/impl-question-1.md` 로 돌려보내고 멈춘다.
+- [ ] **Step 4: 설계 전 조사가 직접 보지 못한 근거를 실제 변경 내용과 대조한다**(설계 Verification Plan 3 · Handoff Context 「확인하지 못한 것」). PR 이 머지됐다는 것만으로는 그 항목이 풀렸다고 할 수 없다 — 변경 내용을 읽기 명령(`gh pr view <번호> --json files` · `git show` · `git grep`)으로 본다. 적어도 아래를 본다.
+  - 앞단 491행: 커밋 `0a3135b16` 이 PR #368 에 들어 있고 번호 스캐너(`plugins/spec-distill/tests/test_stage_words.sh` 와 그 스캐너 코드)의 끝 표지 짝 문제를 실제로 풀었는가 · PR #359 뒤로 금지 글자 `G1` · `G2` 와 겹치던 갈래 이름이 지금 코퍼스에 없는가.
+  - 앞단 495행: 첫 갈래의 고침이 지금 `plugins/spec-distill/scripts/roadmap_draft_entry.py` 의 멈춤 줄 앞머리와 `plugins/spec-distill/skills/roadmap-draft/SKILL.md` 의 `roadmap-entry: STOP` 행에 실제로 있는가 · 둘째 갈래(링크를 거쳐 거절된 경로)가 지금도 같은 두 길로 가는가(「하지 않음」 이 사실인가).
+  - §4 의 C15 · C16: 268-7(실패한 조사도 조사 목록에 올린다고 밝힌다)과 268-11(`codex_jsonl.py` 세 파일의 docstring)이 PR #440 의 변경에 실제로 들어 있고 지금 글에도 남아 있는가.
+  - 조사 기록이 「글자 일부만 봤다」 고 적은 것: 505행의 `reviewing-brief/SKILL.md` 쪽 차례(코드의 `--raw-audit` 세 조건 차례와 같은가) · 409행 project-init README 의 문장(훅 동작과 같은가).
+  - 그 밖에 Handoff Context 「확인하지 못한 것」 의 나머지 항목은 확인했는지 못 했는지를 항목마다 적는다.
+- [ ] **Step 5: 결과를 `impl-recheck.md` 에 적는다.** 항목마다 「맞음 · 어긋남 · 확인 못 함」 과 근거(파일 · 줄 · 글자 · 커밋)를 적는다. 어긋난 행이 하나라도 있으면 표의 글을 스스로 고치지 않고 `$REPORT/impl-question-1.md` 로 돌려보내고 멈춘다. Task 2 이후는 어긋남이 없을 때만 한다.
 
 ---
 
