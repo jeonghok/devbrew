@@ -479,11 +479,15 @@ python3 -c 'import sys; p=sys.argv[1]; s=open(p, encoding="utf-8", newline="").r
 g checkout -q -b feature/tm-e1 main && g commit -q --allow-empty -m "E1 계획 1" && push_br feature/tm-e1
 g checkout -q -b feature/tm-e1b feature/tm-e1
 python3 -c 'import sys; p=sys.argv[1]; s=open(p, encoding="utf-8", newline="").read(); old="- 브랜치: feature/tm-e1\n"; assert s.count(old) == 1; open(p, "w", encoding="utf-8", newline="").write(s.replace(old, "- 브랜치: feature/tm-e1, feature/tm-e1b\n"))' "$W/$RM"
+python3 -c 'import sys; p=sys.argv[1]; s=open(p, encoding="utf-8", newline="").read(); old="- 브랜치: feature/tm-e2\n"; assert s.count(old) == 1; open(p, "w", encoding="utf-8", newline="").write(s.replace(old, "- 브랜치: feature/tm-e2, feature/tm-e2b\n"))' "$W/$RM" \
+  || no "c: 준비 — E2 블록 고치기"   # 같은 사본이 다른 에픽(E2) 블록에도 브랜치를 더한다
 put "$E1/plan-2.md" "$(printf '# 계획 2\n\n### Task 1: 자리표시\n')"
 g add -- "$RM" && g commit -qm "사본에만 있는 계획 2 브랜치 · 계획 2 파일" && push_br feature/tm-e1b && g checkout -q main && ok "c: 준비 — 사본에만 있는 둘째 브랜치" || no "c: 준비 — 둘째 브랜치"
 g checkout -q feature/tm-e1b && hand_result E1 implement 2 1 && g checkout -q main || no "c: 준비 — 계획 2 결과 파일"
 assert_eq "$(led human-check --roadmap "$RM" --job E1)" "1" "b10: 사본에만 있는 브랜치의 흔적(계획 2 파일)을 보고 없는 줄을 드러낸다 — rc 1"
 assert_contains "$(out)" '줄 없음 — `계획 검토` 줄(계획 2)' "b10: 계획 2 의 계획 검토 줄이 없다고 말한다"
+assert_contains "$(out)" '알림: E1: 블록 `브랜치:` 에 없는 feature/tm-e1b 도 열린 브랜치로 셌다' "b10: 사본이 이 과제 블록에 더한 브랜치를 알림 줄로 밝힌다"
+assert_not_contains "$(out)" "feature/tm-e2b" "b10: 사본이 다른 에픽(E2) 블록에 더한 브랜치는 이 과제의 확인에 알리지 않는다"
 g checkout -q feature/tm-e1b && decide E1 "- 계획 검토 · 2026-11-20 · 「손으로 적은 줄」 · plan-2.md@00000000 · 근거 없음" && g add -- "$E1/INTENT.md" \
   && g commit -qm "계획 검토 줄(계획 2)" && push_br feature/tm-e1b && g checkout -q main || no "c: 준비 — 계획 검토 줄"
 led human-check --roadmap "$RM" --job E1 > /dev/null

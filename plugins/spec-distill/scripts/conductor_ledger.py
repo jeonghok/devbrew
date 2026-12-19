@@ -1645,10 +1645,10 @@ def _check_job(root, a) -> tuple:
     rs = roadmap_status.Git(str(root))
     main = _default_sha(root)
     reader = team_status.Reader(rs, main, team, lambda path: rs.blob(main, path), lambda path: rs.absent(main, path))
-    warns = []
-    blocks = _with_copy_branches(root, roadmap, _roadmap_blocks(root, roadmap), warns)
-    block = next((b for b in blocks if b.get("id") == a.job and b.get("kind") != "decision"), None)
+    block = next((b for b in _roadmap_blocks(root, roadmap) if b.get("id") == a.job and b.get("kind") != "decision"), None)
     if block is not None:
+        warns = []   # 이 과제 블록만 넓힌다 — 다른 에픽 블록에 사본이 더한 브랜치의 알림은 이 과제의 확인과 상관없다
+        _with_copy_branches(root, roadmap, [block], warns)
         mine = next((x for x in report.get("blocks") or [] if x.get("id") == a.job), None)
         states = {s.get("branch"): s for s in (mine or {}).get("branch_states") or []}
         branches = list(block.get("branches") or [])
@@ -1660,7 +1660,7 @@ def _check_job(root, a) -> tuple:
     if len(found) > 1:
         raise Fail(1, "같은 이름의 로드맵 밖 과제가 둘이다: %s — %s" % (a.job, " · ".join(j.get("branch", "") for j in found)))
     branch = found[0].get("branch")
-    return team, rs, reader, main, [branch] if branch else [], [found[0].get("stage") == team_status.MERGED], True, warns
+    return team, rs, reader, main, [branch] if branch else [], [found[0].get("stage") == team_status.MERGED], True, []
 
 
 def _check_traces(rs, team, job: str, tips: list) -> tuple:
