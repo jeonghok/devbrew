@@ -293,6 +293,13 @@ class ResultArg(FillRepo):   # AC19 — 채운 과제 글의 스위트 대조 �
             self.assertNotIn("{{", text, mode)
             self.assertNotIn("알림: 구현 결과 파일", out, mode)
 
+    def test_team_fill_falls_back_to_the_planless_implement_result(self):   # 설계 없는 흐름 — 계획 번호 없는 이름
+        self.branch("implement-1.md", "implement-3.md", "review-4.md")
+        rc, out, err = self.fill("--via", "session")
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("--keep-merged --result %simplement-3.md > " % self.RES, self.sent(out).read_text(encoding="utf-8"))
+        self.assertNotIn("알림: 구현 결과 파일", out)
+
     def test_team_fill_without_a_result_file_says_so(self):
         self.branch()
         rc, out, err = self.fill("--via", "session")
