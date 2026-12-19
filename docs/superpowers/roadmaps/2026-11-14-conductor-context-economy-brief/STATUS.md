@@ -1,10 +1,10 @@
 # STATUS — 지휘 맥락 경제 — my-team 구조로 지휘 재설계 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md
-- 계산: 2026-12-19 09:15 +0900 · 기준 커밋 13005d8a · 지휘 세션 c1e94147
+- 계산: 2026-12-19 09:18 +0900 · 기준 커밋 13005d8a · 지휘 세션 c1e94147
 
 ## 에픽
-- E2 리더 덜기와 다시 띄우기 · 일부 머지 3/4 · 다음 브랜치 없음: feature/leader-wording
+- E2 리더 덜기와 다시 띄우기 · 일부 머지 3/4 · feature/leader-wording — 설계 중 · spec 승인됨(2026-11-25) · 계획 없음
 - E4 새 형식 켜기 전 수리 · 일부 머지 3/6 · feature/result-and-walk-repairs — 구현 중 · Spec: 트레일러 커밋 있음: docs/superpowers/plans/2026-12-19-team-layout-repairs-plan3.md
 - E5 새 형식 켜기와 받는 길 · 대기 · 의존 미완료: E4
 - R5 이전 · 재측정 · 대기 · 의존 미완료: E2 · E4 · E5
@@ -13,7 +13,7 @@
 - 없음
 
 ## 기다리는 질문
-- 없음
+- E2 · 설계 대화 · 2026-12-19 09:18 +0900
 
 ## 작업
 - 머지 뒤 · E2 계획 2 · 담당자 1 · -
