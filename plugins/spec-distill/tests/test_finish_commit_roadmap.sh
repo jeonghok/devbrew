@@ -313,6 +313,15 @@ c="$(mkb rec-dirty)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
 git -C "$c" add -- "$INTREL"; git -C "$c" commit -q -m rec; printf 'z\n' >> "$c/$INTREL"
 o="$(runb "$c" "$c/$S.md")"
 assert_eq "$(heads "$c")" "$(sorted "$S.md" "$S.audit.md" "$S.state.md" "$INTREL")" "기록 · 커밋 뒤 바뀜: 바뀐 기록이 결과물과 같은 커밋에 든다"
+# 결과물 · audit · 상태 파일은 이미 커밋돼 있고 기록만 바뀌었으면 「이미 커밋돼 있다」 로 끝내지 않고 기록을 커밋한다
+# (main 의 done_note 와 합칠 때 diff --cached 에서 기록이 빠지면 「커밋했다」 줄을 내면서 기록을 커밋하지 않는다)
+c="$(mkb rec-only)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
+git -C "$c" add -- "$S.md" "$S.audit.md" "$S.state.md" "$INTREL"; git -C "$c" commit -q -m all; printf 'z\n' >> "$c/$INTREL"
+o="$(runb "$c" "$c/$S.md")"
+assert_eq "$(nhead "$c")" "3" "기록만 바뀜: 커밋이 하나 더 생겼다"
+assert_eq "$(heads "$c")" "$(sorted "$INTREL")" "기록만 바뀜: 바뀐 기록이 커밋된다"
+assert_not_contains "$o" "새로 커밋할 변경이 없다" "기록만 바뀜: 「이미 커밋돼 있다」 로 끝내지 않는다(양성 짝: 위 커밋 단언)"
+assert_eq "$(git -C "$c" status --porcelain -- "$INTREL")" "" "기록만 바뀜: 기록에 커밋되지 않은 변경이 남지 않는다"
 c="$(mkb rec-clean)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
 git -C "$c" add -- "$INTREL"; git -C "$c" commit -q -m rec
 o="$(runb "$c" "$c/$S.md")"
