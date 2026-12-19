@@ -415,6 +415,17 @@ g checkout -q -b feature/tm-e1b feature/tm-e1 && put "$E1/side.md" "둘째 브�
 g commit --amend -qm "갈라짐" && g checkout -q feature/tm-e1
 assert_eq "$(export TZ=Asia/Seoul; rec)" "0" "K12: 형제 브랜치가 갈라져 있어도 첫째 브랜치의 record --human 은 0"
 assert_contains "$(out)" "알림: feature/tm-e1b 의 줄을 읽지 않았다" "K12: 갈라진 형제 브랜치의 줄을 읽지 않았다고 알린다"
+# d3 — 읽지 못한 끝의 알림에 브랜치 이름(AC43): 형제 브랜치를 올려 갈라짐을 풀고 그 INTENT.md 의 결정 기록 절 제목을 깬다(tests/test_start_bundle.sh 의 AC16 행과 같은 준비)
+break_intent() { python3 -c 'import sys; p=sys.argv[1]; s=open(p, encoding="utf-8", newline="").read(); assert s.count("\n## 결정 기록\n") == 1; open(p, "w", encoding="utf-8", newline="").write(s.replace("\n## 결정 기록\n", "\n## 결정 메모\n"))' "$W/$E1/INTENT.md"; }
+g checkout -q feature/tm-e1b && g push -q -f origin feature/tm-e1b && g fetch -q origin && break_intent && g add -- "$E1/INTENT.md" && g commit -qm "결정 기록 절 제목을 깸" \
+  && push_br feature/tm-e1b && g checkout -q feature/tm-e1 || no "d3: 준비 — 둘째 브랜치의 결정 기록 절 제목을 깨지 못했다"
+assert_eq "$(export TZ=Asia/Seoul; rec)" "0" "AC43 · record --human: 형제 브랜치의 결정 기록을 읽지 못해도 0"
+assert_contains "$(out)" "알림: feature/tm-e1b($(short "$(g rev-parse feature/tm-e1b)")) 의 결정 기록을 읽지 못했다" "AC43 · record --human: 읽지 못한 형제 브랜치 끝의 알림에 브랜치 이름이 나온다"
+# d4 — 쓸 브랜치(HEAD)의 끝: 커밋한 INTENT.md 만 깨고 작업 폴더는 앞 판으로 되돌린다(작업 폴더의 결정 기록은 읽힌다)
+break_intent && g add -- "$E1/INTENT.md" && g commit -qm "결정 기록 절 제목을 깸(쓸 브랜치)" && push_br feature/tm-e1 \
+  && g show "HEAD~1:$E1/INTENT.md" > "$W/$E1/INTENT.md" || no "d4: 준비 — 쓸 브랜치의 결정 기록 절 제목을 깨지 못했다"
+assert_eq "$(export TZ=Asia/Seoul; rec)" "0" "AC43 · record --human: 쓸 브랜치 끝의 결정 기록을 읽지 못해도 0"
+assert_contains "$(out)" "알림: feature/tm-e1($(short "$(g rev-parse feature/tm-e1)")) 의 결정 기록을 읽지 못했다" "AC43 · record --human: 읽지 못한 쓸 브랜치 끝의 알림에 브랜치 이름이 나온다"
 use_repo "$T0"
 
 # s1–s5 — 다른 표지 세션이 뒤에 고른 「수정 필요」(AC14 · 설계 §2.2) · 기록 없는 세션의 알림 · 꺼진 대조(Review Focus 5). 새 레포에서

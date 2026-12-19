@@ -1347,6 +1347,7 @@ class Target(NamedTuple):
     tip: str              # HEAD 커밋
     others: tuple         # 쓸 브랜치를 뺀 그 과제의 브랜치들
     gate: Optional[str]
+    branch: Optional[str] = None   # 쓸 브랜치 — HEAD 가 그 브랜치임을 symbolic-ref 로 확인했다
 
 
 def _human_args(a, record: bool) -> tuple:
@@ -1459,7 +1460,7 @@ def _human_target(root, a, record: bool = False) -> Target:
     rev = HL.version(rs, tip, path)
     if rev is None:
         raise Fail(3, "%s 의 판을 정하지 못했다%s" % (path, (" — " + rs.failures[-1]) if rs.failures else ""))
-    return Target(team, a.job, kind, head_plan, path, HL.head(a.job, rev, head_plan), rs, rev, tip, tuple(others), gate)
+    return Target(team, a.job, kind, head_plan, path, HL.head(a.job, rev, head_plan), rs, rev, tip, tuple(others), gate, write)
 
 
 def _with_human_tail(fn, root, a) -> int:
@@ -1497,6 +1498,8 @@ def _job_lines(root, t: Target) -> tuple:
         elif tip:
             tips.append(tip)
             names.setdefault(tip, br)
+    if t.branch:
+        names.setdefault(t.tip, t.branch)
     tips += [_default_sha(root), t.tip]
     lines, more = HL.collect(t.git, t.team, t.job, tips, names=names)
     intent = Path(root) / t.team.intent(t.job)
