@@ -18,7 +18,7 @@ SKILL 진입 단계 3.6 펜스의 마지막 줄이 판결이다(`REJECT` 는 SKI
 
 ### 처음 만들 때
 
-만들기 전에 `worktree-entry.md`(진입 단계 3.6 의 `Read` 줄)를 따른다 — 워크트리로 들어갔으면 아래 경로 펜스(`state_path.py context-state`)는 워크트리 안에서 돌고, 만든 직후 그 파일의 「만들고 시작」 6 대로 이어 가는 줄을 보인다.
+만들기 전에 `worktree-entry.md`(진입 단계 3.6 의 `Read` 줄)를 따른다 — 의도 맞추기 기록으로 시작한 진입(`NEW-RECORD` · 기록으로 부른 `ASK` 의 「새로 시작」 · 기록을 경로로 받은 `NEW`)은 따르지 않는다. 워크트리로 들어갔으면 아래 경로 펜스(`state_path.py context-state`)는 워크트리 안에서 돌고, 만든 직후 그 파일의 「만들고 시작」 6 대로 이어 가는 줄을 보인다.
 
 frontmatter 첫 두 키:
 
