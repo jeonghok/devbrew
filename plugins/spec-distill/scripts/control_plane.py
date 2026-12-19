@@ -554,8 +554,9 @@ def kill_group(proc):
         pass
 
 
-def run_bounded(argv, cwd, env, deadline: Deadline, what: str, data=None, err=False):
+def run_bounded(argv, cwd, env, deadline: Deadline, what: str, data=None, err=False, launch_raises=False):
     """(rc, 표준 출력 바이트) — err 면 (rc, 표준 출력 바이트, 표준 오류 바이트). data 가 있으면 표준 입력으로 준다.
+    프로세스를 띄우지 못하면 rc 127 — launch_raises 면 그 예외(OSError · SubprocessError)를 그대로 올린다.
     남은 시간을 넘기면 프로세스 묶음째 죽이고 TimedOut."""
     deadline.left(what)
     try:
@@ -563,6 +564,8 @@ def run_bounded(argv, cwd, env, deadline: Deadline, what: str, data=None, err=Fa
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE if err else subprocess.DEVNULL,
                                 start_new_session=True)
     except (OSError, subprocess.SubprocessError):
+        if launch_raises:
+            raise
         return (127, b"", b"") if err else (127, b"")
     try:
         deadline.procs.add(proc)

@@ -51,7 +51,8 @@ def _git(cwd: str, deadline, *args):
 
 class _DeadlineGit(RS.Git):
     """`roadmap_status.Git` 그대로이되 git 을 `control_plane.run_bounded` 로 받은 마감 안에서 부른다 — 넘기면
-    `control_plane.TimedOut`. 허용 하위 명령 · 명령줄 · 환경은 `roadmap_status.Git` 의 것이다."""
+    `control_plane.TimedOut`. 허용 하위 명령 · 명령줄 · 환경은 `roadmap_status.Git` 의 것이다. git 을 띄우지 못하면
+    `roadmap_status.Git` 처럼 RuntimeError 로 멈춘다 — rc 로 돌려주면 물려받은 `blob` 이 None(「없음」)으로 읽는다."""
 
     def __init__(self, cwd: str, deadline):
         super().__init__(cwd)
@@ -60,8 +61,12 @@ class _DeadlineGit(RS.Git):
     def run_err(self, *args, env=None):
         if not args or args[0] not in RS.GIT_ALLOWED:
             raise RuntimeError("허용하지 않은 git 하위 명령: %r" % (args[:1],))
-        rc, out, err = cp.run_bounded(["git", "-c", "core.quotePath=false", *args], self.cwd,
-                                      self.env if env is None else env, self.deadline, "git " + args[0], err=True)
+        try:
+            rc, out, err = cp.run_bounded(["git", "-c", "core.quotePath=false", *args], self.cwd,
+                                          self.env if env is None else env, self.deadline, "git " + args[0],
+                                          err=True, launch_raises=True)
+        except OSError as exc:
+            raise RuntimeError("git 을 실행하지 못했다: %s" % exc)
         return rc, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
 
 

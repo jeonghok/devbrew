@@ -308,6 +308,44 @@ class Epics(StateRepoCopy):
             with self.assertRaises(RuntimeError):
                 git.run_err("status", "--porcelain")
 
+    def test_plan_search_stops_when_cat_file_cannot_start(self):   # 띄우지 못한 git 은 「계획 없음」 이 아니다
+        self.merge_b1()
+        atlas = self.atlas()   # 지도는 진짜 git 으로 미리 — 아래 가짜는 이 프로세스의 수집기 몫만 탄다
+        real = subprocess.Popen
+
+        def popen(argv, *a, **k):   # 시스템 경계(프로세스 띄우기)만 가짜 — grep 은 띄우고 cat-file 은 띄우지 못한다
+            if "cat-file" in argv:
+                raise FileNotFoundError(2, "No such file or directory", "git")
+            return real(argv, *a, **k)
+
+        lc = importlib.import_module("lookout_collect")
+        commit, plans_dir = atlas["default_commit"], self.report(atlas)["settings"]["plans_dir"]
+        with mock.patch.object(subprocess, "Popen", popen):
+            self.assertIn(PLAN, RS.Git(str(self.w)).grep_files(commit, SPEC, plans_dir))   # 전제 — grep 은 된다
+            for git in (RS.Git(str(self.w)), le._DeadlineGit(str(self.w), cp.Deadline(30))):   # 물려받은 blob 도 같이
+                with self.assertRaisesRegex(RuntimeError, "git 을 실행하지 못했다", msg=type(git).__name__):
+                    git.blob(commit, PLAN)
+            with mock.patch.object(lc.cp, "atlas", return_value=atlas), \
+                    mock.patch.object(lc.ls, "list_sessions", return_value=[]):
+                out = lc.collect([str(self.w)], github=False)
+        self.assertEqual([r["path"] for r in out["repos"][0]["roadmaps"]], [rm(ALPHA)])   # 앞 로드맵은 그대로 나온다
+        beta = [p for p in out["problems"] if p["part"] == "roadmap" and p["ref"] == rm(BETA)]
+        self.assertEqual(len(beta), 1, out["problems"])
+        self.assertTrue(beta[0]["reason"].startswith("로드맵을 읽다가 멈췄다 — RuntimeError: git 을 실행하지 못했다"), beta)
+
+    def test_deadline_git_stops_like_roadmap_status_git_when_git_cannot_start(self):   # 띄우지 못하면 둘 다 같은 예외
+        def no_git(*_a, **_k):
+            raise FileNotFoundError(2, "No such file or directory", "git")
+
+        with mock.patch.object(subprocess, "Popen", no_git):
+            got = []
+            for git in (RS.Git(str(self.w)), le._DeadlineGit(str(self.w), cp.Deadline(30))):
+                with self.assertRaises(RuntimeError) as caught:
+                    git.grep_files("trunk", SPEC, "docs")
+                got.append((str(caught.exception), git.failures))
+        self.assertEqual(got[1], got[0])
+        self.assertTrue(got[0][0].startswith("git 을 실행하지 못했다"), got)
+
     def test_merged_epic_without_plans_folder_says_so(self):   # R13 — 계획 자리를 모르면 빈 목록과 사유
         self.merge_b1()
         atlas = self.atlas()
