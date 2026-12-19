@@ -137,13 +137,19 @@ origin 의 기본 브랜치를 못 찾는 환경(원격 미설정 · `origin/HEA
 `origin/<기본>` 은 마지막 fetch 시점의 값이다 — 여기서 fetch 하지 않는다(네트워크는 이 절의
 책임이 아니다).
 
-브랜치 이름의 `<접두>` 는 레포 설정의 브랜치 접두다 — 질문 전에 이 펜스로 얻는다. 펜스가 멈추면 그 사유를
-보이고 멈춘다(레포 설정을 고친 뒤 다시 돈다):
+브랜치 이름의 `<접두>` 는 레포 설정의 브랜치 접두다 — 질문 전에 이 펜스로 얻는다. `BR_TOPIC` 자리표를
+주제(`<kebab-topic>`)로 바꿔 돌린다. 펜스가 멈추면 그 사유를 보이고 멈춘다(사유를 고친 뒤 다시 돈다):
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 BP="$(python3 "$SD/scripts/repo_defaults.py" get branch_prefix)" || BP=""
 [ -n "$BP" ] || { echo "[spec-distill] 브랜치 접두를 정하지 못했다 — 위 줄의 사유를 고친 뒤 다시 돌린다" >&2; exit 1; }
+BR_TOPIC='<kebab-topic>'
+case "$BR_TOPIC" in ""|"<"*) echo "[spec-distill] BR_TOPIC 이 비었거나 자리표 그대로다 — 주제로 바꿔 다시 돌린다" >&2; exit 1 ;; esac
+bp_ok=1
+case "${BP}${BR_TOPIC}" in *"'"*) bp_ok=0 ;; esac
+git check-ref-format --branch "${BP}${BR_TOPIC}" >/dev/null 2>&1 || bp_ok=0
+[ "$bp_ok" -eq 1 ] || { echo "[spec-distill] 브랜치 이름 「${BP}${BR_TOPIC}」 은 쓸 수 없다(작은따옴표가 들었거나 git 이 받지 않는 이름) — 레포 설정의 branch_prefix 나 주제를 고친 뒤 다시 돌린다" >&2; exit 1; }
 echo "$BP"
 ```
 
@@ -160,10 +166,10 @@ AskUserQuestion({ questions: [{
   multiSelect: false }] })
 ```
 
-승낙 시 절차 — 순서 고정, **각 단계는 단순 명령 하나**(격리 세션의 git 가드가 복합 명령을 막는다):
+승낙 시 절차 — 순서 고정, **각 단계는 단순 명령 하나**(격리 세션의 git 가드가 복합 명령을 막는다). 1 이나 2 가 실패하면 다음으로 가지 않고 사유를 보이고 멈춘다 — 1 이 실패한 채 2 를 돌리면 지금 checkout 의 브랜치 이름이 바뀐다.
 
 1. `EnterWorktree(name=<kebab-topic>)` — native 도구 우선. 요청한 이름 그대로가 아니라 `worktree-` 접두가 붙은 브랜치가 된다 — 그래서 2단계의 rename 이 항상 필요하다.
-2. `git branch -m <접두><kebab-topic>` — `<접두>` 는 질문 앞 펜스가 낸 값.
+2. `git branch -m '<접두><kebab-topic>'` — `<접두>` 는 질문 앞 펜스가 낸 값. 이름을 따옴표로 묶어 한 인자로 넘긴다(접두에 공백이 섞여도 다른 브랜치의 이름을 바꾸지 않는다).
 3. `python3 "${CLAUDE_PLUGIN_ROOT}"/scripts/workspace.py own --worktree . --purpose intent-sync` — 1단계가 들어간 워크트리의 맨 위 폴더(지금 폴더)에서 부른다. 주인 기록이다(`${CLAUDE_PLUGIN_ROOT}/references/workspace-convention.md`). 실패해도 seed 작성을 막지 않고 다음 단계로 간다.
 4. audit·seed 를 그 워크트리 안의 의도 폴더(`intent_dir`)에 쓴다(`## 상태` 의 경로 그대로).
 5. 진행 게이트에서 「이어서 컨텍스트 쌓기」(둘째 질문이 뜨면 「이어서 다음 단계로」) 나 기타 칸 「/new 후」 를 고르면 **handoff 직전** 커밋 1회(`## 확정 — proceed 게이트` 의 절차).
@@ -312,7 +318,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/proceed-gate.md
 기타 칸 「`/new` 후」 가 노출하는 두 줄은 `/new` 와 `/spec-distill:context-build @<의도 폴더><날짜>-<주제>-intent.md`(또는 둘째 질문에서 고른 단계의 줄)입니다. `/new` 뒤 같은 줄에 붙인 텍스트는 세션 이름이 되므로, 두 줄을 따로 입력하라는 안내를 명령과 함께 냅니다.
 두 줄 명령의 공통 규칙(따로 입력 · 치환 · 위치 공시)은 `${CLAUDE_PLUGIN_ROOT}/references/proceed-gate.md` 의 `## 다음 단계 명령` 이 정본입니다.
 
-**handoff 직전 커밋(이어 가는 게이트의 「이어서」 · 기타 칸의 「/new 후」 에서만).** 워크트리 안이면 「이어서」 나 「/new 후」 를 고른 직후 handoff 직전
+**handoff 직전 커밋(이어 가는 게이트의 「이어서」 · 기타 칸의 「/new 후」 에서만).** 「이어서」 나 「/new 후」 를 고른 직후 handoff 직전
 커밋을 한 번 합니다 — 같은 턴 호출 또는 명령 노출(「/new 후」) 바로 앞입니다.
 수정 필요 · 멈춤에서는 커밋하지 않습니다. 블록 앞에 `RECORD='<기록 절대경로>'` 한 줄을 붙여 돌립니다 — 경로 지정 커밋이라
 이미 stage 된 다른 작업을 쓸어 담지 않습니다. 기록이 이미 커밋돼 있고 바뀌지 않았으면 새 커밋 없이 그 기록의 마지막 커밋 해시를 댑니다. 마지막 줄이 `record-commit: COMMITTED <해시>` 가 아니면 블록의 출력을 빠뜨리지 않고 «미커밋 — <사유>» 와 함께
@@ -332,13 +338,12 @@ echo "record-commit: COMMITTED $(git rev-parse --short HEAD)"
 ```
 <!-- record-commit:end -->
 
-워크트리가 아니면(거절·부재·스위치) 커밋하지 않고 «미커밋 — 현재 디렉토리» 를 게이트 앞 글에
-적습니다. 「/new 후」 의 «다음 세션 첫 턴» 안내에는 위치(워크트리면 그 워크트리의 절대경로)를 함께 냅니다 —
+「/new 후」 의 «다음 세션 첫 턴» 안내에는 위치(워크트리면 그 워크트리의 절대경로)를 함께 냅니다 —
 정본 `## 다음 단계 명령` 규칙 7.
 
 ### 두 가드
 
-- **polite stop 금지 (AP2)** — 이어 가는 게이트의 「이어서」 에서 polite stop 은 컨텍스트 쌓기를 부르지 않고 설명만 하고 끝내는 것입니다(둘째 질문이면 고른 다음 단계를 부르지 않는 것). 기타 칸 「/new 후」 에서 polite stop 은 두 줄 명령을
+- **polite stop 금지 (AP2)** — 이어 가는 게이트의 「이어서」 에서 polite stop 은 컨텍스트 쌓기를 부르지 않고 설명만 하고 끝내는 것입니다(둘째 질문이면 고른 다음 단계를 부르지 않는 것). 미커밋이라 고른 다음 단계를 부르지 않고 턴을 끝내는 갈래는 polite stop 이 아니다(`**다른 다음 단계(둘째 질문).**`). 기타 칸 「/new 후」 에서 polite stop 은 두 줄 명령을
   노출하지 않고 설명만 하고 끝내는 것입니다 — 명령을 노출하고 턴을 끝내는 것이 이 옵션의 완료입니다.
   게이트를 거치지 않는 예외 경로(경로 부재)면 명시적 advisory 단락을 동반해야 합니다 —
   게이트-less silent 종료 금지.

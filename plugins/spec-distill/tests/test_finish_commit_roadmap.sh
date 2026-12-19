@@ -105,6 +105,20 @@ ln -s "$T/outside-rm" "$c/$RREL"; brief7 "$c" "$DEC"
 o="$(runc "$c")"; only_three "$c" "$o" "보안: 로드맵 폴더가 링크"
 assert_eq "$(cat "$T/outside-rm/roadmap.md")" "밖" "보안: 링크 너머 파일은 그대로"
 
+# 3b. git 저장소 밖 — B-3 이 부르는 근거로 읽는 줄(「커밋하지 않았다 — git 저장소가 아니다」)을 펜스가 실제로 낸다(생산자 쪽 잠금)
+ng="$T/nogit"; mkdir -p "$ng/docs/superpowers/interview"; for s in .md .audit.md .state.md; do printf 'x\n' > "$ng/$STEM$s"; done
+if git -C "$ng" rev-parse --show-toplevel >/dev/null 2>&1; then no "전제: $ng 가 git 저장소 안이다 — 아래 칸이 공허하다"; else ok "전제: $ng 는 git 저장소 밖이다"; fi
+assert_contains "$(runc "$ng")" "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다" "git 밖: 펜스가 「커밋하지 않았다 — git 저장소가 아니다」 줄을 낸다(B-3 이 부르는 두 줄 중 하나)"
+# 3c. 잘못 채운 BRIEF — 파일이 없는 경로는 「git 저장소가 아니다」(부르는 근거) 가 아니라 「커밋 입력 부재」 다(양성 짝: 3b — 파일이 있는 git 밖)
+runp() { ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${cf//"$PH"/$2}" 2>&1 ); }   # runp <cwd> <BRIEF 값>
+c="$(mk badbrief)"; git -C "$c" switch -q main
+for bad in "$c/gone/$STEM.md" "$c/<wt>/$STEM.md" "~/$STEM.md" "$STEM.md.missing"; do
+  o="$(runp "$c" "$bad")"
+  assert_contains "$o" "[spec-distill] 커밋 입력 부재 — BRIEF 파일이 없다: $bad" "없는 BRIEF($bad): 「커밋 입력 부재」 로 다시 채우게 한다"
+  assert_not_contains "$o" "git 저장소가 아니다" "없는 BRIEF($bad): 부르는 근거 줄을 내지 않는다"
+done
+assert_eq "$(nhead "$c")" "1" "없는 BRIEF: 커밋하지 않는다"
+
 # 4. 거부 — 커밋 · stage 0, 사유 한 줄에 경로들
 refused() {   # refused <클론> <출력> <라벨> <사유 조각>
   assert_eq "$(nhead "$1")" "1" "$3: 커밋하지 않는다"

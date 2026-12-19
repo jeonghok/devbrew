@@ -94,6 +94,12 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/state-file.md
 
 그 파일의 플러그인 루트 변수(`CLAUDE_PLUGIN_ROOT`)는 치환되지 않은 채로 온다 — 읽거나 실행할 때 `${CLAUDE_PLUGIN_ROOT}` 로 바꿔 넣는다. 위 `Read` 줄의 경로가 절대 경로로 보이지 않으면 reference 를 cwd 에서 찾지 말고 멈춰 보고한다.
 
+판결이 `NEW-SEED` · `ASK` 의 「새로 시작」 · `NEW` 면 상태 파일을 만들기 직전에 아래 파일을 읽고 따른다 — 기본 브랜치나 detached HEAD 위면 워크트리를 한 번 묻는다. 루트 변수 · 절대 경로 확인은 위 `Read` 줄과 같다.
+
+```
+Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/worktree-entry.md
+```
+
 ### 3.7 의도 맞추기 기록을 받았을 때
 
 「풀린 입력」(이어 가면 상태 파일의 `## 풀린 입력` 블록)의 머리에 `type: intent-record` 가 있거나 상태 파일 머리에 `intent_record:` 칸이 있으면, 본 절차에 들어가기 전에 아래 파일을 읽고, 첫 라운드 질문 전에 그 파일의 「싣지 못할 줄 거르기」 절대로 기록을 검사한다 — 기록의 어느 줄이 사용자의 말이고 어느 줄이 모델의 글인지, 첫 라운드와 첫 조사에 무엇을 싣는지가 거기 있다.

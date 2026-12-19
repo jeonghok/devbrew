@@ -36,10 +36,10 @@ assert_not_contains "$ONE" "보다 이 순서가 우선한다" "에픽 넘김 �
 for n in '이 에픽 설계는 설계문서를 쓰는 크기다 — 질문을 건너뛰어도 설계문서를 쓰고 spec-review 를 거친다.' \
          '묶음의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다.' \
          'brainstorming 의 설계문서 점검(builder check)과 그 질문을 마치고 문서를 승인받는 자리에서' \
-         '사람에게 쓰는 글의 낱말 규칙(번호·해시는 내용을 문장으로 먼저 쓰고 괄호 안에)을 지키고, 메시지 모양(첫 메시지 · 질문 하나 · 되비춤)은 brainstorming 을 따른다.'; do
+         '메시지 모양(첫 메시지 · 질문 하나 · 되비춤)은 brainstorming 을 따른다.'; do
   assert_contains "$ONE" "$n" "지휘자 수리 2: 에픽 넘김 줄에 「${n}」"
 done
-for old in '사용자 리뷰 게이트' '첫 줄에 상태, 끝에 할 일 하나' '우선한다'; do
+for old in '사용자 리뷰 게이트' '우선한다'; do
   assert_not_contains "$ONE" "$old" "지휘자 수리 2: 에픽 넘김 줄에 「${old}」 가 없다(양성 짝: 위 단언)"
 done
 pos() { WIN="$ONE" A="$1" python3 -I -c 'import os; print(os.environ["WIN"].find(os.environ["A"]))'; }

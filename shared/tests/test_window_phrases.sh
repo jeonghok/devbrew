@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/*/skills/*.md plugins/*/references/*.md plugins/*/agents/*.md shared/*/references/*.md shared/style/plain-language.md tools/plain-language/window_phrases.txt
+# guards: plugins/*/skills/*.md plugins/*/references/*.md plugins/*/agents/*.md shared/*/references/*.md tools/plain-language/window_phrases.txt
 #
 # 질문 창 밖의 글을 가리키는 옛 문구가 모델이 읽는 글에 돌아오지 않는다(present-tradeoffs AC3).
 #   부재    — 문구 목록(tools/plain-language/window_phrases.txt)의 문구마다 코퍼스의 어느 파일에도 없다.
@@ -8,13 +8,11 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PHRASES="tools/plain-language/window_phrases.txt"
-RULE="shared/style/plain-language.md"
 derive_git() {
   git -C "$ROOT" ls-files --cached --others --exclude-standard -- \
     'plugins/*/skills/*.md' 'plugins/*/references/*.md' 'plugins/*/agents/*.md' 'shared/*/references/*.md' \
     | grep -v '/tests/' | LC_ALL=C sort -u \
     | while IFS= read -r f; do [ -L "$ROOT/$f" ] || printf '%s\n' "$f"; done
-  [ -L "$ROOT/$RULE" ] || printf '%s\n' "$RULE"
 }
 if [ "${1:-}" = "--emit-scanned" ]; then
   derive_git
@@ -28,7 +26,7 @@ derive_git > "$LIST"
 
 # 코퍼스 — 도출 둘(목록 도출 · find 도출)이 같은 수를 낸다. 0 이면 공허한 통과다.
 GIT_N="$(grep -c . "$LIST" || true)"
-FIND_N="$(cd "$ROOT" && { find plugins shared -type f \( -path 'plugins/*/skills/*.md' -o -path 'plugins/*/references/*.md' -o -path 'plugins/*/agents/*.md' -o -path 'shared/*/references/*.md' \) ! -path '*/tests/*'; [ -f "$RULE" ] && [ ! -L "$RULE" ] && echo "$RULE"; } | sort -u | grep -c .)"
+FIND_N="$(cd "$ROOT" && find plugins shared -type f \( -path 'plugins/*/skills/*.md' -o -path 'plugins/*/references/*.md' -o -path 'plugins/*/agents/*.md' -o -path 'shared/*/references/*.md' \) ! -path '*/tests/*' | sort -u | grep -c .)"
 if [ "${GIT_N:-0}" -gt 0 ]; then ok "코퍼스 ${GIT_N}개(0 이 아니다)"; else no "코퍼스가 0개다 — 공허한 통과"; fi
 assert_eq "$GIT_N" "$FIND_N" "코퍼스: 목록 도출과 find 도출이 같은 수를 낸다"
 
@@ -53,7 +51,6 @@ has() {   # has <파일> <글자>
 }
 BODY='질문 재료가 낸'
 FIN=plugins/spec-distill/skills/context-build/references/finishing.md
-has shared/style/plain-language.md '추천이 있는 질문은 질문 창만 보고 고를 수 있게 쓴다 — 질문 위 글은 안 보일 수 있다.'  # Ruling: 옛 문장 그대로 — 뒤 절반 「고를 수 있게 쓴다 — 질문 위 글은 안 보일 수 있다」 를 물던 test_plain_language_block.sh 의 REC 는 #391 이 지웠다
 has shared/docreview/references/reviewing-document.md '질문마다 엔진의 질문 재료(`docreview_state.py ask-material`) 한 묶음을 쓴다.'  # Ruling: 옛 문장 그대로 — 「한 묶음을 쓴다」 를 다른 테스트가 물지 않는다
 has plugins/spec-distill/references/proceed-gate.md '질문 본문에는 결정 하나, 경고 줄 하나, 「전문: <경로>」 한 줄을 둔다.'  # Ruling: 옛 문장 그대로 — 「질문 본문에는 · 한 줄을 둔다」 를 다른 테스트가 물지 않는다
 has "$FIN" '"신호 셋 — 덩어리 <n> · 파일 영역 <n> · 원문 갈래 <n>. 이 일을 어떻게 진행할까?"'  # Ruling: 옛 문장 그대로 — 「덩어리 · 파일 영역 · 어떻게 진행할까」 를 다른 테스트가 물지 않는다
