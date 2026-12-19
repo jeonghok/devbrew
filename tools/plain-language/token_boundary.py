@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""압축 뒤 다시 붙는 skill 앞 5,000토큰의 경계가 규칙 블록 때문에 어디로 옮겼는지 잰다(근사).
+"""압축 뒤 다시 붙는 skill 앞 5,000토큰의 경계가 기준 커밋과 지금 사이에 어디로 옮겼는지 잰다(근사).
 
 근사식(줄마다 누적): 한글 음절 × KH + 그 밖 비ASCII × KO + ASCII 글자 / CA (+ 개행).
   cons(보수): KH=1.0 · KO=1.0 · CA=3.0   ·  cent(중앙): KH=0.8 · KO=1.0 · CA=3.7
@@ -49,8 +49,6 @@ def main(argv=None):
     ap.add_argument("--body", action="store_true", help="frontmatter 를 빼고 잰다")
     a = ap.parse_args(argv)
     targets = git("ls-files", "--", "plugins/*/skills/*/SKILL.md", "plugins/*/commands/*.md").split()
-    canon = io.open("shared/style/plain-language.md", encoding="utf-8").read()
-    print("블록 근사 토큰: cons %.0f · cent %.0f" % (toks(canon, "cons"), toks(canon, "cent")))
     for rel in sorted(targets):
         old = git("show", "%s:%s" % (a.base, rel)).split("\n")
         new = io.open(rel, encoding="utf-8").read().split("\n")

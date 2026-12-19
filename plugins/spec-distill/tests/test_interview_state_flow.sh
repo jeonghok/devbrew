@@ -145,6 +145,36 @@ assert_eq "$(git -C "$c2" show --name-only --pretty=format: HEAD | sed '/^$/d' |
   "AC5: 기능 브랜치 — 세 경로만 한 커밋으로"
 assert_eq "$(git -C "$c2" log -1 --pretty=%s)" "docs(context): 2026-10-15-t-interview brief · audit · 상태 기록" "R-h: 끝내기 커밋 메시지 꼴"
 printf '%s\n' "$o" | grep -qF 'brief · audit · 상태 파일을 커밋했다' && ok "AC5: 커밋한 사실을 보인다" || no "AC5: 커밋 출력: $o"
+# 이미 커밋된 세 파일로 다시 돌면 실패가 아니다(qg 8차) — 손으로 커밋한 뒤 「이어서」 를 다시 고른 길. 다음 단계를 부르는 「커밋했다」 줄을 낸다
+c2_head="$(git -C "$c2" rev-parse HEAD)"
+o="$(runc "$c2")"
+assert_eq "$(git -C "$c2" rev-parse HEAD)" "$c2_head" "qg 8차: 이미 커밋된 세 파일이면 새 커밋을 만들지 않는다"
+assert_contains "$o" "[spec-distill] brief · audit · 상태 파일을 커밋했다 — 새로 커밋할 변경이 없다(이미 커밋돼 있다)" "qg 8차: 이미 커밋된 세 파일이면 「커밋했다」 줄로 끝난다"
+assert_not_contains "$o" "커밋이 실패했다" "qg 8차: 그때 「커밋이 실패했다」 를 내지 않는다(양성 짝: 위 단언)"
+# 짝 ① — 정말 실패한 커밋(훅 거절)은 그대로 실패다
+printf 'z\n' >> "$c2/docs/superpowers/interview/2026-10-15-t-interview.md"
+printf '#!/bin/sh\nexit 1\n' > "$c2/.git/hooks/pre-commit"; chmod +x "$c2/.git/hooks/pre-commit"
+o="$(runc "$c2")"
+assert_contains "$o" "커밋이 실패했다" "qg 8차 짝: 변경이 있는데 훅이 거절하면 「커밋이 실패했다」 다"
+assert_not_contains "$o" "상태 파일을 커밋했다" "qg 8차 짝: 그때 「커밋했다」 줄이 없다"
+# 짝 ② — 깨끗해도 기본 브랜치 위면 거절한다(다음 단계가 설계문서를 main 에 커밋하는 길)
+c2m="$(mk clean-main)"; git -C "$c2m" add docs; git -C "$c2m" commit -q -m manual
+o="$(runc "$c2m")"
+assert_contains "$o" "커밋하지 않았다 — 지금 기본 브랜치(main)에 있다" "qg 8차 짝: 이미 커밋돼 있어도 기본 브랜치 위면 거절한다"
+assert_not_contains "$o" "상태 파일을 커밋했다" "qg 8차 짝: 그때 「커밋했다」 줄이 없다"
+# 짝 ③ — 무시 목록에 든 파일은 「이미 커밋돼 있다」 가 아니다
+c2i="$(mk ignored-state)"; git -C "$c2i" switch -q -c feature/i; printf '*.state.md\n' > "$c2i/.gitignore"
+o="$(runc "$c2i")"
+assert_contains "$o" "커밋이 실패했다" "qg 8차 짝: 무시된 상태 파일을 깨끗하다고 읽지 않는다"
+# 나머지 둘이 이미 커밋돼 있어 stage 에 바뀐 것이 없어도, 커밋된 적 없는 무시된 상태 파일이 남아 있으면 실패다
+git -C "$c2i" reset -q; git -C "$c2i" add -- "docs/superpowers/interview/2026-10-15-t-interview.md" "docs/superpowers/interview/2026-10-15-t-interview.audit.md"; git -C "$c2i" commit -q -m manual
+o="$(runc "$c2i")"
+assert_contains "$o" "커밋이 실패했다" "qg 8차 짝: 무시된 상태 파일만 남았으면 「이미 커밋돼 있다」 가 아니라 실패다"
+assert_not_contains "$o" "상태 파일을 커밋했다" "qg 8차 짝: 그때 「커밋했다」 줄이 없다(무시된 파일)"
+# 폴더 이름에 `<` 가 든 경로는 채우지 않은 자리표가 아니다(qg 8차 — 판정 펜스 C14 의 짝)
+c2l="$(mk 'lt<dir')"; git -C "$c2l" switch -q -c feature/lt
+o="$(runc "$c2l")"
+assert_contains "$o" "brief · audit · 상태 파일을 커밋했다 — " "qg 8차: 경로에 < 가 있어도 커밋한다"
 git -C "$c2" diff --cached --name-only | grep -qx other.txt && ok "Review Focus: staged_other_stays_staged" || no "staged 다른 파일이 사라졌다"
 c3="$(mk no-head)"; git -C "$c3" switch -q -c feature/y; git -C "$c3" remote set-head origin -d >/dev/null 2>&1
 o="$(runc "$c3")"

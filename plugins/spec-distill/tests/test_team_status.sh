@@ -693,7 +693,7 @@ assert_contains "$(js "$T/s.json" "r['unknown_reasons']")" "E3 판정 읽기 불
 assert_eq "$(rc) · $(blk E3 rulings_archived)" "3 · None" "판정: 읽지 못하면 검사 불가(3) · 판정 칸은 None"
 back "$MAIN_AT"
 # 판정 줄을 다 읽지 못한 결과 파일 — 다른 단계의 파일(design-1.md)에 판정 줄 · 닫히지 않은 펜스 · 판정 줄, implement 파일은 깨끗한 판정 줄
-g checkout -q feature/tm-e1 && sync E1 design-1.md --role designer --bundle-at "$MAIN_AT" --job-at "$RECEIVED_AT" >/dev/null \
+g checkout -q feature/tm-e1 && sync E1 design-1.md --role leader --bundle-at "$MAIN_AT" --job-at "$RECEIVED_AT" >/dev/null \
   && printf 'Ruling: 앞의 판정 — 펜스 앞\n```text\nRuling: 뒤의 판정 — 펜스 안으로 사라진다\n' >> "$W/$J1/results/design-1.md" \
   && sub "$R1" "끝 — $CODE" $'Ruling: 새 시도의 판정 — 깨끗하다\n끝 — '"$CODE" && step "판정 줄을 다 읽지 못한 결과 파일" || fail_step "판정 줄을 다 읽지 못한 결과 파일"
 assert_eq "$(blk E1 rulings_archived)" "['- Ruling: 앞의 판정 — 펜스 앞', '- Ruling: 새 시도의 판정 — 깨끗하다']" "판정: 다 읽지 못한 결과 파일에서도 읽힌 판정 줄은 싣는다"

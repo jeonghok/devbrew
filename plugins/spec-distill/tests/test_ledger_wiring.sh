@@ -821,6 +821,9 @@ bash_with() {   # bash_with <파일> <고정 문자열> → 그 문자열을 담
 # RC119 — 레포의 하위 폴더에서 연 세션도 seed 를 다루는 셸 줄(상태 블록 · 구조 검사 · 커밋 블록)이 레포 꼭대기 기준으로 돈다
 rf9="$T/rf9"; sd9="$(rf_repo "$rf9")"; mkdir -p "$rf9/sub/deeper"
 git -C "$rf9" config user.email t@t.t; git -C "$rf9" config user.name t; git -C "$rf9" commit -q --allow-empty -m init
+# 커밋 블록은 기본 브랜치 · detached 에서 커밋하지 않는다(#401) — 기본 브랜치를 origin 으로 정하고 기능 브랜치에서 돈다
+git -C "$rf9" branch -M main; git init -q --bare -b main "$T/rf9.git"; git -C "$rf9" remote add origin "$T/rf9.git"
+git -C "$rf9" push -q origin main; git -C "$rf9" remote set-head origin --auto >/dev/null; git -C "$rf9" checkout -q -b fix/rf9
 printf -- '---\ntype: intent-seed-audit\nsession_id: sess-rf990009\n---\n' > "${sd9%.md}.audit.md"
 o="$(rf_run "$rf9/sub/deeper" sess-rf990009 'echo "SEED_ABS=[${SEED_ABS}]"; echo "AUDIT_ABS=[${AUDIT_ABS}]"')"
 assert_contains "$o" "SEED_ABS=[${sd9}]" "RC119: 하위 폴더에서 연 세션의 seed 절대경로가 레포 꼭대기의 의도 폴더다"
@@ -1084,7 +1087,8 @@ t = open(sys.argv[1], encoding="utf-8").read()
 SITES = [("bundle-entry", "spec_path bundle_arg repo_root"), ("ledger-open", "spec_path"), ("ledger-release", "spec_path"),
          ("codex-gate", "spec_path"), ("profile-content", "spec_path"), ("advice-display", "spec_path"),
          ("advice-all", "spec_path"), ("rejected-numbers", "spec_path repo_root"), ("roadmap-position", "bundle_path repo_root"),
-         ("decision-line", "spec_path"), ("uncommitted-check", "spec_path")]
+         ("decision-line", "spec_path"), ("uncommitted-check", "spec_path"),
+         ("roadmap-approval", "spec_path approval_choice")]
 STOP = re.compile(r"(?m)^(?:```[^\n]*|#{1,6} [^\n]*)$")
 bad = []
 for name, need in SITES:
