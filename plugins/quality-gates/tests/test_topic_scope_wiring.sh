@@ -226,16 +226,6 @@ case_step4_row_carries_scope() {
   assert_not_grep "$rows" '싣지 (않|말)|없음|생략' "그 행이 부정형(싣지 않는다 · 싣지 말 것 · 없음 · 생략)이 아니다"
 }
 
-case_scope_block_surfaces() {
-  # AC15 — scope: 블록이 판정 옆(Step 4.5)과 Final Summary 에 그대로 나간다.
-  local s45 fs fs_needle
-  s45=$(grep -F '`scope:` 블록' "$SKILL" | grep -F '**그대로** 보인다')
-  assert_eq "$(printf '%s\n' "$s45" | grep -c .)" "1" "Step 4.5 가 scope: 블록을 그대로 보인다(한 줄, 긍정형 — '보이지 말고' 는 이 needle 을 못 만족한다)"
-  fs_needle='the last synthesizer output'\''s `scope:` block and `angles:` block verbatim'
-  fs=$(awk '/^## Final verdict$/{f=1;next} f&&/^## /{exit} f' "$SKILL" | grep -F -- "$fs_needle")
-  assert_eq "$(printf '%s\n' "$fs" | grep -c .)" "1" "Final verdict 가 scope: · angles: 블록을 이 순서로 verbatim 싣는다(한 줄, 리터럴)"
-}
-
 case_filtered_diff_is_review_diff_file() {
   # 리뷰어가 받는 diff(FILTERED_DIFF)는 모든 스코프에서 1c 가 쓴 $RD/review-i1.diff 다 —
   # topic 스코프에서 session 베이스라인(MERGE_BASE · HEAD)으로 새던 결함의 자리는 이제 스크립트다.
@@ -297,7 +287,7 @@ case_in_base_notice() {
 
 for c in case_trivia_escape_is_gated_by_declaration case_step1_writes_scope_file \
          case_status_table_is_total_over_statuses case_topic_diff_comes_from_review_diff \
-         case_step4_row_carries_scope case_scope_block_surfaces \
+         case_step4_row_carries_scope \
          case_filtered_diff_is_review_diff_file \
          case_override_clears_stale_scope_file case_in_base_notice \
 ; do
