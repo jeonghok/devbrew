@@ -342,7 +342,7 @@ git commit -m "feat(qg)!: 판정 화면에서 통째 원문과 둘째 범위 블
 
 **Files:**
 - Modify: `shared/docreview/references/reviewing-document.md:31,46,48`(B40–B42)
-- Modify: `plugins/spec-distill/skills/intent-sync/SKILL.md:225,802,1007,1015,1198`(B23 · B24 · B27–B29) · `spec-review/SKILL.md:549,606,683,693`(B25 · B37–B39) · `reviewing-brief/SKILL.md:661`(B26) · `roadmap-status/SKILL.md:16,61`(B35 · B36)
+- Modify: `plugins/spec-distill/skills/intent-sync/SKILL.md:225,802,1007,1015,1198`(B23 · B24 · B27–B29) · `spec-review/SKILL.md:549,606,683,693`(B25 · B37–B39) · `reviewing-brief/SKILL.md:661`(B26) · `roadmap-status/SKILL.md:16`(B35 — B36 은 2026-12-19 에 「남긴다」 로 되돌렸다)
 - Test: `plugins/spec-distill/tests/test_plain_gate_templates.sh`(T17 · T18) · `test_framing_review_contract.sh`(T19) · `test_ask_material_wiring.sh`(T20) · `test_rereview_cap_consistency.sh`(T21) · `shared/tests/test_switch_tables.sh`(고치지 않고 돌린다)
 
 - [ ] **Step 1: 테스트를 표대로 고친다(T17–T21)**
