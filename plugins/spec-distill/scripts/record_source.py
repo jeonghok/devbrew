@@ -8,8 +8,9 @@ record_source.py place --interview <brief | 상태 파일>
     `READ_NOTE` 한 줄을 둔다. 글이 달라졌을 때만 쓴다.
 record_source.py check --record <기록 경로 — 상대 경로이거나 절대 경로>
     기록 하나를 `place` 와 같은 `problems` 로 검사만 한다. 아무것도 쓰지 않는다. 경로 안전 · 읽기 · type 확인도 같다.
-    상대 경로의 기준은 git 이면 cwd 의 작업 트리 루트다. git 이 아니면 의도 폴더 기준으로 먼저 찾고(진입의 `record=` ·
-    `intent_record:` 값은 그 폴더 기준 파일 이름이다), 거기에 없으면 작업 폴더(cwd) 기준으로 찾는다.
+    상대 경로의 기준은 git 이면 cwd 의 작업 트리 루트다. git 이 아니면 값을 의도 폴더 아래에 먼저 대어 보고(진입의
+    `record=` · `intent_record:` 값은 그 폴더 기준 파일 이름이다), 거기에 아무것도 없으면 작업 폴더(cwd) 아래에 댄다.
+    어느 자리든 경로 안전은 cwd 의 작업 트리 루트(git 이 아니면 cwd)에서 잰다.
 
 마지막 줄과 종료 코드(판결 줄은 stdout):
     record-source: PLACED <brief 경로 — 받은 글자에서 도출한 것>      0   (place)
@@ -31,7 +32,8 @@ UNLOADABLE 앞의 걸린 줄 한 줄 꼴: `기록 <k>째 줄 — <풀이>(<사�
 경로 안전 검사는 `state_path.inside_root` 하나를 진입(`interview_state.tree_rel`)과 함께 쓴다 — 링크인 기록 · 링크를
 거치는 기록 · 잰 루트 밖 기록은 따라가지 않고 거절한다. 재는 루트는 서로 다르다: 진입의 `tree_rel` 은 기록 자기 폴더가
 속한 트리(git 이 아니면 기록 자기 폴더), `place` 는 상태 파일 폴더가 속한 트리(git 이 아니면 상태 파일 폴더), `check` 는
-cwd 의 작업 트리(git 이 아니면 의도 폴더 다음 cwd)다. `place` 는 `raw_source.locate` 를 부르지 않는다.
+cwd 의 작업 트리(git 이 아니면 cwd — 의도 폴더 아래에 댄 값도 cwd 에서 잰다)다. `place` 는 `raw_source.locate` 를
+부르지 않는다.
 """
 from __future__ import annotations
 
@@ -96,9 +98,11 @@ def recorded(state_path: Path) -> "Path | None":
     return record_at(worktree_root(str(state_path.parent))[0], value, R_UNSAFE, R_MISSING)
 
 
-def record_at(root: Path, value: str, unsafe: str = R_UNSAFE_ARG, missing: str = R_MISSING_ARG) -> Path:
-    """작업 트리 루트 `root` 기준 `value`(절대 경로도 받는다)의 기록 파일 — 안전 · 있음 · 읽힘 · type 을 확인한다."""
-    path = Path(root) / value
+def record_at(root: Path, value: str, unsafe: str = R_UNSAFE_ARG, missing: str = R_MISSING_ARG,
+              path: "Path | None" = None) -> Path:
+    """작업 트리 루트 `root` 기준 `value`(절대 경로도 받는다)의 기록 파일 — 안전 · 있음 · 읽힘 · type 을 확인한다.
+    `path` 를 주면 `root/value` 대신 그 경로를 확인한다 — 안전은 여전히 `root` 에서 재고, 사유 줄에는 `value` 를 싣는다."""
+    path = Path(root) / value if path is None else Path(path)
     why = inside_root(path, root)
     if why:
         raise RecordRefused(unsafe % (value, why))
@@ -263,33 +267,28 @@ def _unloadable(text: str, found: "list[tuple[int, str]]") -> int:
     return 4
 
 
-def _lands_in(base: Path, value: str) -> bool:
-    """`base` 기준으로 푼 `value` 가 글자로 `base` 아래를 가리키는가(링크는 보지 않는다 — `record_at` 이 본다)."""
-    rel = os.path.relpath(os.path.abspath(str(Path(base) / value)), os.path.abspath(str(base)))
-    return not (rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel))
-
-
 def _check_target(record_arg: str) -> Path:
-    """check 가 검사할 기록 파일. git 이면 작업 트리 루트 기준이다. git 이 아니면 끝맺음(`recorded`)이 상태 파일 폴더
-    기준으로 푸는 것과 같은 파일을 가리키도록 의도 폴더 기준으로 먼저 풀고, 거기에 없을 때만(또는 값이 의도 폴더 밖을
-    가리키면) 작업 폴더(cwd) 기준으로 푼다. 링크 · 밖 · type 거절은 어느 기준에서 나든 그대로 거절이다."""
+    """check 가 검사할 기록 파일. 경로 안전(링크 · 밖 · `..`)은 늘 cwd 의 작업 트리 루트에서 잰다.
+    git 이면 그 루트 기준 `record_arg` 하나다. git 이 아니면(루트 = cwd) 값을 대어 볼 자리가 둘이다 — ① 의도 폴더 아래
+    (`<의도 폴더>/<값>` — 끝맺음 `recorded` 가 상태 파일 폴더 기준으로 푸는 것과 같은 파일) ② cwd 아래. ① 에 무엇이든
+    있으면(링크 포함) 그것을 확인하고, 없으면 ② 로 간다. 의도 폴더를 정하지 못했거나 두 자리가 같은 경로(절대 경로 값)면
+    ② 만 본다. 어느 자리에도 없으면 값이 루트 기준으로 안전하지 않을 때 그 거절 사유를, 안전하면 「없다」 를 낸다."""
     root, is_git = worktree_root(os.getcwd())
     if is_git:
         return record_at(root, record_arg)
     intent = intent_dirs(root, False)[0]
-    tried_intent = intent is not None and _lands_in(intent, record_arg)
-    if tried_intent:
-        try:
-            return record_at(intent, record_arg)
-        except RecordRefused as exc:
-            if str(exc) != R_MISSING_ARG % record_arg:
-                raise
-    try:
+    in_cwd = Path(root) / record_arg
+    in_intent = None if intent is None else Path(intent) / record_arg
+    if in_intent is not None and os.path.abspath(str(in_intent)) == os.path.abspath(str(in_cwd)):
+        in_intent = None
+    if in_intent is not None and os.path.lexists(str(in_intent)):     # ① — 안전은 cwd 루트에서 잰다
+        return record_at(root, record_arg, path=in_intent)
+    if in_intent is None or os.path.lexists(str(in_cwd)):              # ② — 옛 동작 그대로
         return record_at(root, record_arg)
-    except RecordRefused as exc:
-        if not tried_intent or str(exc) != R_MISSING_ARG % record_arg:
-            raise
-        raise RecordRefused(R_MISSING_NONGIT % (record_arg, intent)) from None
+    why = inside_root(in_cwd, root)                                    # 두 자리를 다 봤는데 없다
+    if why:
+        raise RecordRefused(R_UNSAFE_ARG % (record_arg, why))
+    raise RecordRefused(R_MISSING_NONGIT % (record_arg, intent))
 
 
 def _cmd_check(record_arg: str) -> int:

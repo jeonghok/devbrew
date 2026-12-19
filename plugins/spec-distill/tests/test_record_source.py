@@ -494,6 +494,56 @@ class NonGitCheckCli(unittest.TestCase):
         self.assertIn("2026-12-19-none-intent.md", cp.stderr)
         self.assertIn("의도 폴더", cp.stderr)          # 어디서 찾았는지를 싣는다
 
+    # 의도 폴더가 없는 git 아님 폴더 — 옛 코드가 받던 cwd 기준 값은 그대로 받고, 없는 이름에 「밖」 사유를 내지 않는다
+    def test_no_intent_dir_cwd_values_stay_loadable(self):
+        put(self.top, "x-intent.md", REC)
+        put(self.top, "notes/n-intent.md", REC)
+        self.assertFalse(os.path.lexists(os.path.join(self.top, "docs")))     # 전제: 의도 폴더(와 그 위)가 없다
+        for value in ("x-intent.md", "notes/n-intent.md"):
+            with self.subTest(value=value):
+                cp = run_check(self.top, "--record", value)
+                self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)
+
+    def test_no_intent_dir_missing_name_is_missing_not_outside(self):
+        cp = run_check(self.top, "--record", "none-intent.md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+        self.assertIn("기록 파일이 없다", cp.stderr)
+        self.assertNotIn("작업 트리 밖", cp.stderr)
+
+    # 경로 안전은 cwd 루트에서 잰다 — 의도 폴더 위나 의도 폴더 자신의 링크도 거절한다
+    def outside(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        return os.path.realpath(td.name)
+
+    def test_linked_docs_is_refused(self):
+        far = self.outside()
+        put(far, "superpowers/intent/l-intent.md", REC)
+        os.symlink(far, os.path.join(self.top, "docs"))
+        absolute = os.path.join(self.top, "docs/superpowers/intent/l-intent.md")
+        for value in ("l-intent.md", absolute):
+            with self.subTest(value=value):
+                cp = run_check(self.top, "--record", value)
+                self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+                self.assertIn("링크를 거친다", cp.stderr)
+
+    def test_linked_intent_dir_is_refused(self):
+        far = self.outside()
+        put(far, "k-intent.md", REC)
+        os.makedirs(os.path.join(self.top, "docs/superpowers"))
+        os.symlink(far, os.path.join(self.top, "docs/superpowers/intent"))
+        cp = run_check(self.top, "--record", "k-intent.md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+        self.assertIn("링크를 거친다", cp.stderr)
+
+    def test_linked_record_in_intent_dir_is_refused(self):
+        real = put(self.top, "notes/n-intent.md", REC)
+        os.makedirs(os.path.join(self.top, "docs/superpowers/intent"))
+        os.symlink(str(real), os.path.join(self.top, "docs/superpowers/intent/l-intent.md"))
+        cp = run_check(self.top, "--record", "l-intent.md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+        self.assertIn("링크를 거친다", cp.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
