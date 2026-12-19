@@ -390,7 +390,7 @@ def _job_bundle(a) -> str:
     number = result_number(plain, stage, a.plan)
     role = team_layout.LEADER_ROLE if stage == REVIEW else a.role or team_layout.default_role(stage)   # 검수는 리더가 쓴다(c2d)
     attempt, previous = attempt_of(results, lambda name: git.blob(commit, result_path(name)), stage, number, role)
-    if previous:
+    if previous and stage != REVIEW:   # 검수 묶음의 읽을 것은 가장 새 검수 결과 하나만(아래) — 앞 검수 시도를 더하지 않는다
         read.append(result_path(previous))
     if stage == team_layout.STAGES[2]:
         try:

@@ -278,6 +278,11 @@ assert_eq "$(job --job E1 --stage review --plan 1)" "0" "c2d: 도는 중인 검�
 assert_eq "$(grep '^쓸 것: ' "$T/job.txt")" "쓸 것: ${E1}/results/review-plan-1-1.md" "c2d: 도는 중인 검수 시도를 잇는다"
 job --job E1 --stage implement --plan 1 > /dev/null
 assert_eq "$(line 4)" "읽을 것: ${E1}/INTENT.md · ${E1}/design.md · ${E1}/plan-1.md · ${E1}/results/implement-plan-1-1.md · ${E1}/results/review-plan-1-1.md" "쓸 것: 가장 새 검수 결과도 읽을 것 끝에(U3)"
+attempt sync E1 review-plan-1-1.md --end "$J" > "$T/rc.txt"; assert_eq "$(cat "$T/rc.txt")" "0" "준비: 검수 시도 1 에 끝 줄(job sync 0)"
+attempt sync E1 review-plan-1-2.md --role leader --bundle-at "$B" --job-at "$J" > "$T/rc.txt"; assert_eq "$(cat "$T/rc.txt")" "0" "준비: 도는 중인 검수 시도 2(job sync 0)"
+assert_eq "$(job --job E1 --stage review --plan 1)" "0" "c2d: 도는 중인 검수 시도 2 가 있는 review 묶음"
+assert_eq "$(grep '^쓸 것: ' "$T/job.txt")" "쓸 것: ${E1}/results/review-plan-1-2.md" "c2d: 도는 중인 검수 시도 2 를 잇는다"
+assert_eq "$(grep '^읽을 것: ' "$T/job.txt")" "읽을 것: ${E1}/INTENT.md · ${E1}/design.md · ${E1}/plan-1.md · ${E1}/results/review-plan-1-2.md" "c2d: 검수 묶음의 읽을 것은 가장 새 검수 결과 하나뿐이다(앞 검수 시도를 더하지 않는다)"
 attempt put "$E1/results/plan-plan-1-1.md" "x"
 attempt put "$E1/results/implement-plan-2-4.md" "x"
 job --job E1 --stage implement --plan 1 > /dev/null
