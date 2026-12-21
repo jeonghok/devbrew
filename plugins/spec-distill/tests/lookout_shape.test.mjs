@@ -81,7 +81,7 @@ test("the space's machine wins over the address prefix", () => {                
 
 // herdr 0.1.21 에서 잰 꼴: agents() 는 pane 이 있는 터미널만 싣고, terminals() 는 모든 터미널에 status(core 의 낱말)와
 // status_ms 를 싣는다. 창은 본 done 을 idle 로 바꿔 agents() 에 낸다(herdr.d.ts). error 는 herdr 옆줄(mods/agents)이 blocked 로 읽는다.
-test("a terminal without a pane keeps the status herdr gives it", () => {      // 결정 B38 — hc 로 띄운 담당자 세션
+test("a terminal without a pane reads its own status the way herdr's sidebar does", () => {      // 결정 B38 — hc 로 띄운 담당자 세션
   const status = (t, agents = []) => {
     const [got] = terms({ terminals: [{ address: "t1", ...t }], agents, panes: [], spaces: [] });
     return [got.status, got.since];
