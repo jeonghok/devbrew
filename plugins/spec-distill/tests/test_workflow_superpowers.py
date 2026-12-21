@@ -38,6 +38,16 @@ class Plan(unittest.TestCase):
         self.assertNotIn("AC4", text)
         self.assertEqual(WS.task_total(PLAN), 3)          # 펜스 안의 제목 꼴은 세지 않는다
 
+    def test_task_heads(self):   # 계획이 정한 테스트(Lookout Task 5)
+        plan = ("# 계획\n\n**Spec:** `docs/s.md`\n\n### Task 1: 가\n\n```\n### Task 9: 가짜\n```\n\n### Task 2: 나\n")
+        self.assertEqual(WS.task_heads(plan), [(1, "가"), (2, "나")])
+
+    def test_task_heads_match_the_count(self):   # 머리를 세는 줄과 머리를 읽는 줄이 같다 · 번호 없는 머리는 None
+        self.assertEqual(WS.task_heads(PLAN), [(1, "하나 (AC2)"), (2, "둘"), (3, "셋")])
+        odd = "### Task 3: 가 나\n### Task: 번호 없음\n### Task 12 — 줄표\n"
+        self.assertEqual(WS.task_heads(odd), [(3, "가 나"), (None, "번호 없음"), (12, "줄표")])
+        self.assertEqual(len(WS.task_heads(odd)), WS.task_total(odd))
+
 
 class Ledger(unittest.TestCase):
     def test_lines_in_ledger_order(self):
