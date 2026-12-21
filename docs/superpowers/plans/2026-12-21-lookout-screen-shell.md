@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-10-lookout-status-board-design.md`
 
+**실행 방식:** Subagent-driven(사용자 결정 2026-12-21). 구현은 새 구현 담당자 세션이 한다.
+
 ## 계획 나누기
 
 계획 1(수집기)은 머지됐다(`docs/superpowers/plans/2026-12-12-lookout-collector.md`). 이 문서는 계획 2 다.
@@ -43,7 +45,9 @@
 | GitHub 조회는 5분에 한 번, 그 사이는 `--no-github` | 계획 1 문서 | Task 12 |
 | 판 표지 파일 | 결정 B33 | Task 5 |
 | 머지 수 표기 둘 | 결정 B34 · B35 | Task 11 |
-| 화면 글을 평소 쓰는 말로 · 화면 글 목록 | 리더가 옮긴 사용자 말(2026-12-21) | 아래 「화면 글 목록」 · Task 4(`words.js`) |
+| 화면 글을 평소 쓰는 말로 · 화면 글 목록 · 바꾼 글 여섯 | 리더가 옮긴 사용자 말(2026-12-21) · 결정 B36 | 아래 「화면 글 목록」 · Task 4(`words.js`) |
+| 화면을 여는 쪽이 수집기 경로를 주는 길을 배포하는 mod 에 두지 않는다 | 결정 B37 | Task 7 · Task 12(그 길이 없다) · Task 19 Step 2(개발하는 동안의 길) |
+| 세션 목록에 줄로 보이는 터미널 | 결정 B38 | Task 10 |
 
 `waitingFor` 재기(결정 B29)는 계획을 쓰며 끝냈다. 과제로 두지 않는다.
 
@@ -56,7 +60,7 @@
 ## Global Constraints
 
 - 화면은 세션에 입력을 보내지 않는다. 링크는 `https://github.com/` 로 시작하는 주소만 연다. 사용자의 `keys.json` 과 herdr 레이아웃 파일을 고치지 않는다(§11 · §5).
-- 화면이 실행하는 명령은 수집기(시작 글을 거쳐)와 herdr 의 명령 넷(`agent.focus` · `terminal.peek` · `mod.open` · `tab.new`)뿐이다. 화면은 git · gh · claude 를 부르지 않는다.
+- 화면이 밖으로 하는 일은 셋뿐이다. ① `main.js` 의 한 자리에서 `exec` 로 `python3` 를 부른다(시작 글을 거쳐 그 머신에 깔린 수집기) ② herdr 의 명령 넷(`agent.focus` · `terminal.peek` · `mod.open` · `tab.new`)을 `run` 으로 부른다 ③ 링크는 `ui.js` 의 `link()` 한 자리에서 gpui-kit 의 `Link` 부품(`href`)으로 연다. 화면은 git · gh · claude 를 부르지 않고, 화면을 여는 쪽이 수집기 경로를 주는 길을 두지 않는다(결정 B37).
 - mod 원본 폴더(`plugins/spec-distill/herdr/lookout/`)에는 직접 쓴 코드와 직접 그린 아이콘만 둔다(AC18). 남의 코드 · 남의 라이선스 고지 파일을 넣지 않고, 남이 만든 herdr mod 를 들여와 돌려 보지 않는다. 시안(`~/.claude/sdd-mirror/artifact-dashboard/herdr-mod/`)은 참고만 하고 코드 · 아이콘을 옮기지 않는다.
 - **원본 폴더에 대고 `herdr-app check` 를 돌리지 않는다.** 점검은 그 폴더에 `gpui-kit.d.ts` 와 `jsconfig.json` 을 써 넣는다(계획을 쓰며 확인 — herdr-app 0.1.21). 점검은 임시 사본에만 돌린다.
 - herdr mod 를 짓는 법은 `herdr-app --skill` 과 herdr 설치본의 `AGENTS.md` · `herdr.d.ts` · `gpui-kit.d.ts` 를, 터미널은 `hc --skill` 을 그때 읽는다. 기억으로 쓰지 않는다.
@@ -71,6 +75,7 @@
   「전체 스위트는 `python3 <spec-distill 설치본>/scripts/suite_lock.py run --lock <지휘자가 준 suite-lock 경로> --owner <이름> --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'` 으로만 돌린다. 과제 안에서는 돌리지 않는다.」
 - 구현 커밋마다 `Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md` 트레일러를 단다. 커밋 설명은 한국어, `type` · `scope` 는 영어다.
 - 새 테스트는 작업 트리 · `~/.claude` · herdr 홈(`~/.config/herdr-app`) · 고정 `/tmp` 경로를 건드리지 않는다. 임시 폴더는 `TMPDIR` 아래에 만들고 끝날 때 비운다.
+- 실제 herdr 홈에 쓰는 걸음은 Task 1 Step 4 와 Task 19 둘뿐이다. 띄우기 전에 리더에게 알린다. 띄운 덮개 · 탭은 그 걸음이 끝나면 바로 닫고, herdr 홈에 넣은 폴더는 무엇을 넣었는지 적어 치울지 남길지 리더에게 묻는다 — 답을 받기 전에는 지우지 않는다. 그 밖의 과제는 herdr 홈을 건드리지 않는다.
 - 테스트 픽스처에는 지어낸 값만 둔다. 실제 수집 출력(세션의 마지막 답 · 질문 글 · 경로 · 로그인 이름)을 옮기지 않는다.
 - 「계획이 정한 테스트」 로 표시한 테스트 코드는 이 계획이 적은 것이다. 리뷰어에게 그 표시를 함께 넘긴다 — 구현만큼 의심해서 본다.
 
@@ -123,7 +128,8 @@
 ```
 Term     = { address, machine, pid, cwd, branch, name, parent, role, epic,
              status, since, reason_kind, reason_text, records, space, tab }
-             machine      주소가 「머신/터미널」 꼴이면 머신 이름, 아니면 null(이 컴퓨터)
+             machine      그 터미널이 놓인 스페이스의 `machine`(설계 §2). 놓인 스페이스가 없으면(pane 이 없는 터미널)
+                          주소의 머신 이름(「머신/터미널」 꼴), 그것도 없으면 null(이 컴퓨터)
              pid · cwd    앞 프로세스의 번호와 폴더(없으면 null)
              branch       그 터미널이 놓인 pane 의 git 브랜치(없으면 null)
              role · epic  hc 꼬리표 `role` · `epic`(없으면 null)
@@ -132,8 +138,10 @@ Term     = { address, machine, pid, cwd, branch, name, parent, role, epic,
              reason_kind  herdr 가 알린 대기 사유의 종류(예: "question") | null
              reason_text  herdr 가 알린 글 | null
              records      [{ id, app, state, title }] — 서브에이전트 · 백그라운드 기록
+             space · tab  그 터미널이 놓인 스페이스와 탭의 이름(pane 이 없으면 둘 다 null)
 MachineState = { doc, at, github_at, schema, error, missing, github_notes }
-             doc          마지막으로 받은 수집기 출력(앞 값을 이은 것) | null
+             doc          마지막으로 받은 수집기 출력(앞 값을 이은 것) | null. 이으며 붙이는 표시는 둘이다 —
+                          로드맵의 `stale`(앞 값을 둔 로드맵) · 레포의 `sessions_unread`(이번에 세션을 싣지 못했다)
              at           화면이 그 출력을 받은 때(ms, 화면의 시계)
              github_at    GitHub 을 물은 수집을 마지막으로 받은 때(ms) | null
              schema       "same" | "newer" | "older"
@@ -153,7 +161,7 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 
 ## 화면 글 목록
 
-계획 2 가 만드는 화면에 보이는 글 전부다. 사용자가 계획 검토 때 읽고 고친다. 「출처」 가 「설계」 인 글은 설계문서의 글 그대로이고, 「계획」 인 글은 이 계획이 지은 것이다. `<…>` 는 자료에서 온 값이다.
+계획 2 가 만드는 화면에 보이는 글 전부다. 사용자가 계획 검토 때 읽었다(2026-12-21) — 아래 「바꾼 글 여섯」 을 모두 골랐고, 그 밖에 따로 짚은 글은 없다. 「출처」 가 「설계」 인 글은 설계문서의 글 그대로이고, 「계획」 인 글은 이 계획이 지은 것이다. `<…>` 는 자료에서 온 값이다.
 
 ### 틀
 
@@ -163,24 +171,24 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 | 맨 위 줄 | 입력 대기 `<n>` · 작업 중 `<n>` · 턴 종료 `<n>` · 열린 PR `<n>` | 늘 | 설계 |
 | 맨 위 줄 | 열린 PR `<n>` 이상 | 열린 PR 을 다 읽지 못한 레포가 있을 때 | 설계(「이상」) |
 | 맨 위 줄 | `<세션 이름>` · `<대기 사유>` · `<기다린 시간>` | 입력 대기 세션이 하나라도 있을 때 | 설계 |
-| 맨 위 줄 | 수집 `<n>`초 전 | 자료를 한 번이라도 받았을 때 | 설계 |
-| 맨 위 줄 | 수집 중 | 수집기가 도는 동안 | 설계 |
+| 맨 위 줄 | `<n>`초 전 갱신 | 자료를 한 번이라도 받았을 때 | 설계(결정 B36) |
+| 맨 위 줄 | 갱신 중 | 수집기가 도는 동안 | 설계(결정 B36) |
 | 맨 위 줄 | 새로 고침 | 늘(버튼) | 설계 |
-| 맨 위 줄 | 플러그인이 화면보다 새 판입니다 — /spec-distill:lookout | 화면이 아는 것보다 큰 출력 꼴 번호를 받았을 때 | 설계 |
+| 맨 위 줄 | Lookout 화면이 옛 버전입니다 — /spec-distill:lookout 을 다시 실행하세요 | 화면이 아는 것보다 큰 출력 꼴 번호를 받았을 때 | 설계(결정 B36) |
 | 옆줄 | 홈 · 입력 대기 `<n>` · 전체 보드 · 세션 `<n>` | 늘 | 설계 |
 | 옆줄 | `<레포 이름>` + 머신 표지(`<머신 이름>`, 이 컴퓨터면 「이 컴퓨터」) | 레포마다 | 설계(「이 컴퓨터」 는 계획) |
 | 옆줄 | `<로드맵 제목>` · `<에픽 번호>` `<에픽 제목>` | 로드맵 · 에픽마다 | 설계 |
 | 옆줄 | 지휘하던 세션이 지금은 없습니다 | 로드맵에 지휘 세션이 적혀 있는데 그 세션이 지금 없을 때 | 설계 |
 | 떠 있는 블록 | 입력 대기 `<n>` · 작업 중 `<n>` · 턴 종료 `<n>` | 레이아웃에 떠 있는 블록으로 놓였을 때 | 설계 |
 | 시간 | 방금 · `<n>`초 · `<n>`분 · `<n>`시간 · `<n>`일 | 기다린 시간 · 지난 시간 | 계획 |
-| 시간 | 시작 시각 모름 | herdr 가 상태가 바뀐 때를 주지 않은 세션 | 설계 |
+| 시간 | 언제부터인지 모름 | herdr 가 상태가 바뀐 때를 주지 않은 세션 | 설계(결정 B36) |
 
 ### 여러 화면에 함께 나오는 글
 
 | 어디 | 글 | 언제 보이나 | 출처 |
 |---|---|---|---|
-| 세션의 상태 | 작업 중 · 입력 대기 · 턴 종료 · 유휴 | herdr 가 알린 상태 | 설계 |
-| 세션의 상태 | 상태 모름 | 상태를 알리지 않는 터미널 | 설계 |
+| 세션의 상태 | 작업 중 · 입력 대기 · 턴 종료 · 쉬는 중 | herdr 가 알린 상태 | 설계(「쉬는 중」 은 결정 B36) |
+| 세션의 상태 | 상태 모름 | 수집기가 아는 Claude Code 세션인데 herdr 가 상태를 주지 않을 때 | 설계(결정 B38) |
 | 세션의 역할 | 지휘자 · 담당자 · 세션 | 세션마다 | 설계 |
 | 맡은 곳 | 브랜치로 짐작 | 브랜치 이름으로 에픽에 이었을 때 | 설계 |
 | 모델 · effort · 컨텍스트 | 확인할 수 없음 | 수집기가 그 값을 읽지 못했을 때 | 설계 |
@@ -188,8 +196,8 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 | 머신 | 이 머신에서 spec-distill 을 찾지 못했습니다 | 그 머신에서 수집기를 찾지 못했을 때. 아래에 그 머신의 터미널 폴더를 적는다 | 설계 |
 | 머신 | `<머신 이름>` 의 현황을 가져오지 못했습니다 — `<이유>` | 그 머신의 수집이 실패했을 때 | 계획 |
 | 머신 · 레포 · 로드맵 | 이전 내용을 보여 줍니다 | 이번에 읽지 못해 앞서 받은 자료를 그대로 보일 때 | 계획 |
-| 레포 | 이 머신의 플러그인이 화면보다 옛 판입니다 | 화면이 아는 것보다 작은 출력 꼴 번호를 받았을 때 | 설계 |
-| 레포 · 로드맵 | 일부를 읽지 못했습니다 — `<이유>` | 수집기가 그 레포 · 로드맵에 사유를 실었을 때 | 계획 |
+| 레포 | 이 머신의 spec-distill 이 옛 버전입니다 | 화면이 아는 것보다 작은 출력 꼴 번호를 받았을 때 | 설계(결정 B36) |
+| 머신 · 레포 · 로드맵 | 일부를 읽지 못했습니다 — `<이유>` | 수집기가 사유를 실었을 때. 그 레포 · 로드맵 아래에, 어느 레포의 것도 아닌 사유는 머신 아래에 | 계획 |
 | 빈 화면 | 불러오는 중 | 첫 수집이 끝나기 전 | 계획 |
 | 빈 화면 | git 레포에서 열린 터미널이 없습니다 | 레포가 하나도 없을 때 | 계획 |
 
@@ -206,7 +214,7 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 | 작업 중인 세션 | 작업 중인 세션이 없습니다 | 없을 때 | 계획 |
 | 절 제목 | GitHub | 레포마다 | 설계 |
 | GitHub 칸 머리 | 고칠 것 `<n>` · 리뷰할 것 `<n>` · 열린 이슈 `<n>` | GitHub 을 읽었을 때 | 설계 |
-| GitHub 칸 | 고칠 것 · 리뷰할 것 · 병합 준비 · 기다리는 중 · 초안 | 묶음 이름. PR 이 있는 묶음만 | 설계 |
+| GitHub 칸 | 고칠 것 · 리뷰할 것 · 머지 준비 · 기다리는 중 · 초안 | 묶음 이름. PR 이 있는 묶음만 | 설계(「머지 준비」 는 결정 B36) |
 | GitHub 칸 | 열린 PR 이 없습니다 | 열린 PR 이 0 일 때 | 계획 |
 | GitHub 칸 머리 | GitHub 을 읽지 못했습니다 — `<이유>` | GitHub 조회가 실패했을 때 | 계획 |
 | GitHub 칸 머리 | GitHub 에서 일부를 읽지 못했습니다 — `<이유>` | 조회가 중간에 실패했을 때(결정 B34) | 계획 |
@@ -220,7 +228,7 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 | 상태 | 열림 · 초안 · 머지됨 · 닫힘 | PR 의 상태 | 설계 |
 | 바뀐 줄 | +`<n>` −`<n>` | 값이 있을 때 | 계획 |
 | CI | 통과 · 진행 · 실패 | 검사가 있을 때 | 설계 |
-| 병합 | 충돌 · 뒤처짐 · 차단 · 준비 | 병합 상태를 읽었을 때 | 설계 |
+| 머지 상태 | 충돌 · 뒤처짐 · 차단 · 머지 가능 | 머지 상태를 읽었을 때 | 설계(「머지 가능」 은 결정 B36) |
 | 리뷰 | 승인 · 변경 요청 · 리뷰 필요 | 리뷰 결정이 있을 때 | 설계 |
 | 그 밖 | auto-merge · merge queue `<n>`번째 | 켜져 있을 때 | 설계(「`<n>`번째」 는 계획) |
 | 리뷰 스레드 | 해결 안 된 스레드 `<n>`개 · `<n>`개 이상 | 1 이상일 때 · 다 읽지 못했을 때 | 설계 |
@@ -252,6 +260,7 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 | 카드 | PR `<m>` 머지 · 브랜치 `<t>` | 머지 수가 전체 수를 넘을 때 | 설계(결정 B35) |
 | 카드 | PR `<m>` 이상 머지 · 브랜치 `<t>` | 위 둘이 함께일 때 | 계획 |
 | 카드 | `<맡은 세션의 상태>` · `<모델>` | 맡은 세션이 있을 때 | 설계 |
+| 카드 | 브랜치로 짐작 | 맡은 세션이 브랜치 이름으로 이어진 것일 때 | 설계(§7) |
 | 줄 아래 | 알 수 없음 — `<에픽 번호>` `<사유>` | 단계가 「알 수 없음」 이거나 모르는 낱말인 에픽 | 설계 |
 | 줄 | team 형식 로드맵은 아직 보드로 볼 수 없습니다 | team 형식 로드맵 | 계획 |
 | 빈 화면 | 로드맵이 없습니다 | 레포에 로드맵이 없을 때 | 계획 |
@@ -261,6 +270,7 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 | 어디 | 글 | 언제 보이나 | 출처 |
 |---|---|---|---|
 | 표 머리 | 상태 · 역할 · 세션 · 머신 · 맡은 곳 · 모델 · 컨텍스트 · 위치 · 미리보기 | 늘 | 설계(§8 의 칸) |
+| 위치 | `<스페이스 이름>` › `<탭 이름>` | 그 터미널이 pane 에 놓여 있을 때. 아니면 비운다 | 설계 |
 | 묶음 머리 | `<레포 이름>` › `<로드맵 제목>` | 로드맵마다 | 설계 |
 | 묶음 머리 | 로드맵에 속하지 않은 세션 | 그 레포의 세션 가운데 로드맵을 알 수 없는 것 | 계획 |
 | 묶음 머리 | 레포를 알 수 없는 세션 | 어느 레포에도 들지 않는 세션 | 계획 |
@@ -279,11 +289,11 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 | 넣는 스크립트 | 같은 이름의 폴더가 이미 있어 넣지 않았습니다 — `<경로>` | Lookout 이 넣은 폴더가 아닐 때 | 계획 |
 | 의존 확인 | (`check_deps.py` 가 내는 줄 그대로) | `herdr-app` 명령이 없을 때 | 있는 장치 |
 
-### 설계의 글 → 바꾼 안
+### 바꾼 글 여섯(결정 B36)
 
-설계문서에 적힌 화면 글 가운데 더 평범한 말로 바꾸자는 안이다. 정하는 것은 사용자다. 고르지 않은 줄은 설계의 글 그대로 쓴다.
+설계문서의 화면 글 가운데 여섯을 평소 쓰는 말로 바꿨다. 사용자가 계획 검토에서 여섯을 모두 골랐고, 설계문서 본문도 같은 글로 고쳤다. 위 목록에는 바꾼 글이 적혀 있다.
 
-| 설계의 글 | 바꾼 안 | 까닭 |
+| 앞 글 | 지금 글 | 까닭 |
 |---|---|---|
 | 수집 `<n>`초 전 · 수집 중 | `<n>`초 전 갱신 · 갱신 중 | 「수집」 은 이 레포 문서의 말이다. 사용자가 쓴 말은 「갱신」 이다(B28 「언제 갱신된건진」) |
 | 플러그인이 화면보다 새 판입니다 | Lookout 화면이 옛 버전입니다 — /spec-distill:lookout 을 다시 실행하세요 | 무엇을 하면 되는지가 글에 있다 |
@@ -314,19 +324,25 @@ Expected: 여덟 줄이 모두 나온다.
 
 - `herdr-app --skill` 과 `hc --skill` 을 읽는다.
 - `herdr-app commands` 에 `mod.open` · `tab.new` · `agent.focus` · `terminal.peek` · `overlay.close` 가 있다.
-- herdr 홈의 `herdr.d.ts` 에 `exec`(`on` · `timeout`) · `readTextFile` · `terminals` · `agents`(`since`) · `panes`(`cwd` · `branch`) · `spaces`(`machine`) · `run` · `setBadge` · `placement` · `checking` · `window` · `props` · `nextCommand` · `appHome` · `closeOverlay` 가 있다.
+- herdr 홈의 `herdr.d.ts` 에 `exec`(`on` · `timeout`) · `readTextFile` · `terminals` · `agents`(`since`) · `panes`(`terminal` · `tab` · `cwd` · `branch`) · `spaces`(`machine` · `name` · `tabs[].id` · `tabs[].name`) · `run` · `setBadge` · `placement` · `checking` · `window` · `props` · `nextCommand` · `appHome` · `closeOverlay` · `theme` 이 있다.
+- herdr 홈의 `gpui-kit.d.ts` 에 `Link` 부품과 `href`(「Sets the absolute HTTP(S) target opened by a `Link`」)가 있다 — 화면이 링크를 여는 길이다(Task 13 의 `link()`).
 - `node --version` 이 나온다. `plugins/spec-distill/tests/` 밖 임시 폴더에 `export` 가 든 `.js` 하나와 그것을 import 하는 `.test.mjs` 하나를 두고 `node --test` 가 통과하는지 본다(가까운 `package.json` 없이 — 이 계획은 mod 폴더에 `package.json` 을 두지 않는다).
 
 Expected: 모두 그렇다.
 
-- [ ] **Step 4: herdr 가 화면에 주는 터미널 정보 — 실제 창에서**
+- [ ] **Step 4: herdr 가 화면에 주는 것 — 실제 창에서**
 
-설계 §3 은 「herdr 는 터미널마다 앞 프로세스의 번호와 그 프로세스가 도는 폴더를 준다」 고 했다. `hc get <터미널> --json` 에는 `foreground.pid` · `foreground.cwd` 가 있다(계획을 쓰며 확인). mod 가 받는 `terminals()` 항목에도 있는지는 확인하지 못했다 — `herdr-app check` 안에서는 `terminals()` 가 빈 목록이고, 초점 없이 띄운 배경 탭에서는 mod 가 시작되지 않는다.
+herdr 의 점검 안에서는 `terminals()` 가 빈 목록이고, 초점 없이 띄운 배경 탭에서는 mod 가 시작되지 않는다(계획을 쓰며 확인). 그래서 아래 셋은 탐침 mod 를 실제 창에 한 번 띄워 본다. 실제 herdr 홈에 쓰는 걸음이다 — Global Constraints 의 그 줄을 따른다.
 
-- 칸 이름만 파일로 쓰는 탐침 mod 를 herdr 의 mod 폴더에 잠깐 넣고 `mod.open` 으로 한 번 띄웠다 닫은 뒤 폴더를 지운다. 창을 잠깐 덮으므로 띄우기 전에 리더에게 알린다. 값은 쓰지 않는다.
-- 볼 것: `terminals()` 항목의 `foreground.pid` · `foreground.cwd` · `labels` · `parent` · `report`(`kind` · `msg`) · `records`, `agents()` 항목의 `since`, `panes()` 항목의 `terminal` · `cwd` · `branch`.
+탐침: 이름이 `lookout-probe` 인 mod 를 herdr 의 mod 폴더에 넣는다. `mod.json` 은 Task 4 와 같은 덮개 크기이고, `main.js` 는 herdr 가 준 목록의 칸 이름만(값은 쓰지 않는다) 임시 폴더의 파일에 쓴다. `herdr-app do mod.open '{"name": "lookout-probe"}'` 로 띄운다.
 
-Expected: 모두 있다. `foreground.pid` 가 없으면 멈추고 보고한다 — 터미널과 세션을 잇는 길(AC4)이 서지 않는다.
+1. **칸 이름** — `terminals()` 항목의 `address` · `foreground.pid` · `foreground.cwd` · `labels` · `parent` · `report`(`kind` · `msg`) · `records`, `agents()` 항목의 `since`, `panes()` 항목의 `terminal` · `tab` · `cwd` · `branch`, `spaces()` 항목의 `machine` · `name` · `tabs[].id` · `tabs[].name`.
+2. **떠 있는 덮개가 `herdr-app status` 에 나오는 꼴** — 탐침이 떠 있는 동안 `herdr-app status` 의 덮개 항목을 보고 파일에 옮겨 적는다. Task 5 의 가짜 `herdr-app` 이 이 꼴을 낸다.
+3. **미리보기가 덮개 위에 뜨는가** — 탐침이 떠 있는 동안 `herdr-app ls` 에서 고른 터미널 하나로 `herdr-app do terminal.peek '{"terminal": "<주소>"}'` 을 부르고 `herdr-app shot <파일>` 로 찍어, 미리보기가 덮개 위에 보이는지 덮개에 가려지는지 본다. 미리보기는 `herdr-app commands` 에서 읽은 닫는 명령으로 닫는다.
+
+끝나면 탐침 덮개를 닫는다.
+
+Expected: 1 의 칸이 모두 있다. `foreground.pid` 가 없으면 멈추고 보고한다 — 터미널과 세션을 잇는 길(AC4)이 서지 않는다. 2 · 3 은 본 대로 적는다 — 3 의 결과가 Task 15 의 「미리보기」 동작을 정한다.
 
 - [ ] **Step 5: 결과를 보고 파일에 적는다** — 확인한 것마다 한 줄. 커밋하지 않는다.
 
@@ -407,7 +423,7 @@ git commit -m "feat(spec-distill): 수집기가 세션의 대기 사유를 싣�
 - Produces: `lookout_collect.TOTAL_BUDGET = 150.0`(초) — `status` 한 번 전체의 상한.
 - 동작
   - 몫(지도 · GitHub · 문서)의 시간은 「그 몫의 예산」 과 「전체에서 남은 시간」 가운데 작은 쪽이다.
-  - 전체 시간이 다 된 뒤에 차례가 온 레포는 `blank_repo` 그대로 내고 `problems` 에 한 줄을 싣는다: `repo` 는 받은 첫 폴더, `part` 는 `"roadmap"`, `ref` 는 `""`.
+  - 전체 시간이 다 된 뒤에 차례가 온 레포는 `blank_repo` 그대로 내고 `problems` 에 두 줄을 싣는다: 둘 다 `repo` 는 받은 첫 폴더 · `ref` 는 `""` 이고, `part` 는 `"roadmap"` 과 `"sessions"` 다. `"sessions"` 줄은 worktree 목록을 읽지 못한 레포에 수집기가 이미 싣는 줄과 같은 꼴이다 — 화면은 이 줄을 보고 그 레포의 세션을 앞 값으로 둔다(Task 9).
   - 세션 기록 읽기도 전체 시간 안에서만 한다. 시간이 다 되면 남은 세션은 목록의 칸(`pid` · `session_id` · `cwd` · `kind` · `waiting_for`)만 싣고 나머지 칸은 None, `problems` 에 `part` `"session"` 줄을 싣는다.
   - 종료 코드는 0 이다.
 
@@ -439,7 +455,8 @@ def test_a_repo_after_the_total_budget_is_blank_with_a_reason(self):
     self.assertEqual(len(seen), 1)                         # 둘째 레포는 읽기를 시작하지 않는다
     second = got["repos"][1]
     self.assertEqual((second["roadmaps"], second["top"], second["sessions"]), ([], None, []))
-    self.assertIn((str(w2), "roadmap", ""), [(p["repo"], p["part"], p["ref"]) for p in got["problems"]])
+    self.assertEqual({(p["part"], p["ref"]) for p in got["problems"] if p["repo"] == str(w2)},
+                     {("roadmap", ""), ("sessions", "")})   # 로드맵도 세션도 읽지 못했다고 싣는다
 
 def test_session_records_stop_at_the_total_budget(self):
     rows = [{"pid": i, "session_id": "s-%d" % i, "cwd": str(self.w), "kind": None, "waiting_for": "input needed"}
@@ -496,8 +513,9 @@ git commit -m "feat(spec-distill): 수집 한 번 전체에 시간 상한을 둔
 - Produces: `test_lookout_mod_check.py` 의 도우미 `check(seed: dict, start: str) -> (rc, 출력)` — mod 원본을 임시 폴더에 복사하고, 그 사본의 `seed.js` 를 `SEED` · `START` 로 바꿔 쓴 뒤 `herdr-app check <사본>` 을 돌린다. 뒤 과제가 화면마다 이 도우미로 시험을 더한다.
 - Produces: `fixtures/lookout/seed.json` — 위 「점검용 자료」 꼴. 지어낸 값으로 아래를 모두 담는다.
   - 머신 둘(이 컴퓨터와 이름 있는 머신 하나), 이 컴퓨터에 레포 둘.
+  - 놓인 자리: 터미널은 pane · 탭 · 스페이스에 놓여 있고(`panes[].tab` · `spaces[].tabs[]`), 이름 있는 머신의 스페이스는 `machine` 이 그 이름이다. pane 이 없는 터미널 하나.
   - 로드맵: 다섯 칸마다 에픽이 하나 이상 · 단계 「알 수 없음」 하나 · 단계 「일부 머지 1/3」 하나 · `merged` 가 `total` 보다 큰 에픽 하나 · team 형식(`layout: "team"`) 로드맵 하나 · 지휘 세션이 적혀 있는데 그 세션이 없는 로드맵 하나.
-  - 세션: 지휘자 하나 · 그 지휘자가 부모인 담당자 하나(`role=worker` · `epic`) · 부모가 없는 담당자 하나 · 브랜치가 에픽 브랜치와 같은 세션 하나 · 상태를 알리지 않는 터미널 하나 · 입력 대기 셋(질문 창이 열린 것 · `waiting_for` 만 있는 것 · 사유가 없고 `since` 가 null 인 것) · 서브에이전트 기록이 딸린 세션 하나 · 모델 · effort · 컨텍스트가 null 인 세션 하나.
+  - 세션: 지휘자 하나 · 그 지휘자가 부모인 담당자 하나(`role=worker` · `epic`) · 부모가 없는 담당자 하나 · 브랜치가 에픽 브랜치와 같은 세션 하나 · 수집기가 아는 세션인데 herdr 가 상태를 주지 않는 터미널 하나(「상태 모름」) · 일반 셸 하나(줄로 보이지 않는다) · 입력 대기 셋(질문 창이 열린 것 · `waiting_for` 만 있는 것 · 사유가 없고 `since` 가 null 인 것) · 서브에이전트 기록이 딸린 세션 하나 · 모델 · effort · 컨텍스트가 null 인 세션 하나.
   - GitHub: 다섯 묶음마다 PR 하나 이상 · `prs_more: true` 인 레포 하나 · `threads_more: true` 인 PR 하나 · 주소가 `https://github.com/` 로 시작하지 않는 PR 하나 · GitHub 사유(`part: "github"`)가 실린 레포 하나.
   - Review Focus 4: PR 제목 · 마지막 답의 첫 줄 · 선택지 설명에 `[글](https://example.com)` · `<b>` · 300자 넘는 줄.
 
@@ -613,9 +631,9 @@ git commit -m "feat(spec-distill): Lookout mod 의 뼈대와 화면 점검 길" 
 - `herdr-app` 명령이 없으면 종료 코드 3, herdr-app 이 실패하면 그 오류 글을 그대로 내고 종료 코드 5.
 - 출력: 한 일마다 한 줄(「화면 글 목록」 의 「여는 skill」).
 
-- [ ] **Step 1: 떠 있는 덮개가 `herdr-app status` 에 어떻게 나오는지 본다**
+- [ ] **Step 1: 떠 있는 덮개가 `herdr-app status` 에 나오는 꼴을 읽는다**
 
-Task 4 의 뼈대를 임시 herdr 홈이 아니라 실제 herdr 홈에 손으로 한 번 넣어 `herdr-app do mod.open '{"name": "lookout"}'` 으로 띄우고 `herdr-app status` 의 `overlays` 항목을 본 뒤 닫고 폴더를 지운다. 창을 덮으므로 띄우기 전에 리더에게 알린다. 본 꼴을 Step 2 의 가짜 `herdr-app` 이 그대로 낸다.
+Task 1 Step 4 의 보고 파일에 적힌 꼴을 읽는다(탐침의 이름 `lookout-probe` 자리가 `lookout` 이 된다). 이 과제는 실제 herdr 홈에 쓰지 않는다. Step 2 의 가짜 `herdr-app` 이 그 꼴을 그대로 낸다.
 
 - [ ] **Step 2: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
 
@@ -667,7 +685,7 @@ class Install(unittest.TestCase):
 
     def test_already_open_is_not_toggled(self):
         self.run_install()
-        self.status_says_open()                              # Step 1 에서 본 꼴
+        self.status_says_open()                              # Task 1 Step 4 에서 본 꼴
         self.clear_calls()
         self.assertEqual(self.run_install()[0], 0)
         self.assertEqual(self.calls("do"), [])
@@ -763,11 +781,11 @@ git commit -m "feat(spec-distill): Lookout 을 여는 skill" -m "Spec: docs/supe
 - Test: `plugins/spec-distill/tests/test_lookout_boot.py`
 
 **Interfaces:**
-- Produces: `python3 -c "<boot.py 의 글>" [--collector <경로>] <수집기 인자…>`
-  - `--collector` 가 없으면: Claude Code 설정 폴더(`CLAUDE_CONFIG_DIR`, 없으면 `~/.claude`)의 `plugins/installed_plugins.json` 에서 `plugins` 의 열쇠가 `spec-distill@` 로 시작하는 항목들을 읽는다. 항목의 `installPath` 아래 `scripts/lookout_collect.py` 가 파일인 것 가운데 `version` 이 가장 큰 것(점으로 나눈 수의 차례)을 고른다.
+- Produces: `python3 -c "<boot.py 의 글>" <수집기 인자…>`
+  - Claude Code 설정 폴더(`CLAUDE_CONFIG_DIR`, 없으면 `~/.claude`)의 `plugins/installed_plugins.json` 에서 `plugins` 의 열쇠가 `spec-distill@` 로 시작하는 항목들을 읽는다. 항목의 `installPath` 아래 `scripts/lookout_collect.py` 가 파일인 것 가운데 `version` 이 가장 큰 것(점으로 나눈 수의 차례)을 고른다.
   - 고른 수집기를 같은 파이썬으로 남은 인자와 함께 돌리고, 그 표준 출력과 종료 코드를 그대로 낸다.
   - 찾지 못하면 표준 출력에는 아무것도 내지 않고 표준 오류에 이유 한 줄, 종료 코드 3.
-  - `--collector <경로>` 가 있으면 찾지 않고 그 파일을 돌린다(개발하는 동안 작업 폴더의 수집기를 쓰는 길 — Task 12).
+  - 수집기를 고르는 인자를 받지 않는다(결정 B37). 받은 인자는 모두 고른 수집기에 그대로 넘긴다.
 - 표준 라이브러리만 쓴다. 파이썬 3.9 에서 돈다. 마켓플레이스 이름과 판을 글에 박지 않는다.
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
@@ -808,10 +826,11 @@ class Boot(unittest.TestCase):
         self.install("spec-distill@m", "1.0.0", collector=True, exit_code=2)
         self.assertEqual(self.boot("status")[0], 2)
 
-    def test_explicit_collector_wins(self):
+    def test_no_argument_picks_another_collector(self):     # 결정 B37 — 받은 인자는 모두 수집기의 것이다
         self.install("spec-distill@m", "1.0.0", collector=True)
         mine = self.fake_collector("dev")
-        self.assertEqual(json.loads(self.boot("--collector", str(mine), "status", "/w")[1])["version"], "dev")
+        got = json.loads(self.boot("--collector", str(mine), "status", "/w")[1])
+        self.assertEqual(got, {"version": "1.0.0", "argv": ["--collector", str(mine), "status", "/w"]})
 ```
 
 - [ ] **Step 2: 실패를 확인한다**
@@ -823,7 +842,7 @@ Expected: FAIL — `boot.py` 가 없다.
 
 - [ ] **Step 4: `dependencies.md` 에 한 줄을 더한다**
 
-Lookout 화면이 다른 머신에서 수집기를 찾을 때 Claude Code 의 플러그인 설치 기록(`plugins/installed_plugins.json` 의 `plugins.<이름@마켓플레이스>[].installPath` · `version`)에 기댄다 · 확인한 판(Claude Code 2.1.353) · 이 파일은 Claude Code 문서에 없고 판에 따라 바뀔 수 있으며, 읽지 못하면 화면이 그 머신에 「찾지 못했습니다」 를 보인다.
+Lookout 화면이 다른 머신에서 수집기를 찾을 때 Claude Code 의 플러그인 설치 기록(`plugins/installed_plugins.json` 의 `plugins.<이름@마켓플레이스>[].installPath` · `version`)에 기댄다 · 확인한 판(Claude Code 2.1.353) · 이 파일은 Claude Code 문서에 없고 판에 따라 바뀔 수 있으며, 읽지 못하면 화면이 그 머신에 「찾지 못했습니다」 를 보인다 · 공개된 `claude plugin list --json` 도 같은 값을 내지만, 그 머신의 비대화형 셸에 `claude` 가 없으면 수집기를 아예 찾지 못해 파일을 읽는다.
 
 - [ ] **Step 5: 통과를 확인한다**
 
@@ -849,7 +868,9 @@ git commit -m "feat(spec-distill): Lookout 이 그 머신의 수집기를 찾는
 
 **Interfaces:**
 - Produces: `machineOf(address: string) -> string | null` — `"mac2/t7"` 이면 `"mac2"`, `"t7"` 이면 null.
-- Produces: `terms(raw) -> Term[]` — `raw` 는 `{ terminals, agents, panes }`(herdr 가 준 그대로). 터미널 차례를 지킨다.
+- Produces: `terms(raw) -> Term[]` — `raw` 는 `{ terminals, agents, panes, spaces }`(herdr 가 준 그대로). 터미널 차례를 지킨다.
+  - 놓인 자리: `panes` 에서 `terminal` 이 그 주소인 항목의 `tab` 을 `tabs[].id` 로 가진 `spaces` 항목과 그 탭. `space` · `tab` 은 그 둘의 `name` 이고, pane 이 없으면 둘 다 null.
+  - `machine` 은 놓인 스페이스의 `machine`(설계 §2). 놓인 스페이스가 없을 때만 `machineOf(address)`.
   - `pid` 는 `foreground.pid` 가 정수일 때만, `cwd` 는 `foreground.cwd`(없으면 그 터미널 pane 의 `cwd`, 그것도 없으면 터미널의 `cwd`).
   - `status` · `since` 는 `agents` 에서 주소가 같은 항목의 것. 없으면 둘 다 null.
   - `branch` 는 `panes` 에서 `terminal` 이 그 주소인 항목의 것.
@@ -873,9 +894,13 @@ const raw = {
     { address: "mac2/t4", name: "remote", parent: "mac2/t1", labels: {}, foreground: { pid: 501, cwd: "/srv/repo" } },
     { address: "t3", name: "shell", labels: {}, foreground: { cwd: "/w/repo a" } },
     { address: "t5", name: "bare", labels: {} },
+    { address: "mac2/t9", name: "parked", labels: {}, foreground: { pid: 77, cwd: "/srv/other" } },
   ],
   agents: [{ address: "t1", status: "blocked", since: 1000 }, { address: "mac2/t4", status: "working", since: null }],
-  panes: [{ terminal: "t1", cwd: "/w/repo a", branch: "feature/x" }, { terminal: "t5", cwd: "/w/other", branch: null }],
+  panes: [{ terminal: "t1", tab: "tab1", cwd: "/w/repo a", branch: "feature/x" }, { terminal: "t5", tab: "tab1", cwd: "/w/other", branch: null },
+          { terminal: "mac2/t4", tab: "mac2/tab1", cwd: "/srv/repo", branch: "main" }, { terminal: null, mod: "lookout", tab: "tab2" }],
+  spaces: [{ id: "s1", name: "work", machine: null, tabs: [{ id: "tab1", name: "main" }, { id: "tab2", name: "2" }] },
+           { id: "mac2/s1", name: "far", machine: "mac2", tabs: [{ id: "mac2/tab1", name: "1" }] }],
 };
 
 test("machineOf", () => {
@@ -884,24 +909,32 @@ test("machineOf", () => {
 });
 
 test("terms picks what the screen uses", () => {
-  const [a, b, c, d] = terms(raw);
+  const [a, b, c, d, e] = terms(raw);
   assert.deepEqual([a.machine, a.pid, a.cwd, a.branch, a.role, a.epic], [null, 501, "/w/repo a", "feature/x", "worker", "E2"]);
   assert.deepEqual([a.status, a.since, a.reason_kind, a.reason_text], ["blocked", 1000, "question", "어느 쪽? (가 · 나)"]);
   assert.deepEqual(a.records, [{ id: "r9", app: "claude-code", state: "working", title: "Task 3" }]);
-  assert.deepEqual([b.machine, b.pid, b.parent, b.status, b.since], ["mac2", 501, "mac2/t1", "working", null]);
-  assert.deepEqual([c.pid, c.status, c.name], [null, null, "shell"]);          // 상태를 알리지 않는 터미널
+  assert.deepEqual([a.space, a.tab], ["work", "main"]);                        // 놓인 스페이스와 탭
+  assert.deepEqual([b.machine, b.pid, b.parent, b.status, b.since, b.space, b.tab],
+    ["mac2", 501, "mac2/t1", "working", null, "far", "1"]);
+  assert.deepEqual([c.pid, c.status, c.name, c.space, c.tab], [null, null, "shell", null, null]);   // 상태도 pane 도 없다
   assert.deepEqual([d.cwd, d.branch], ["/w/other", null]);                     // 폴더는 pane 에서
+  assert.deepEqual([e.machine, e.space], ["mac2", null]);                      // pane 이 없으면 머신은 주소에서
+});
+
+test("the machine comes from the space the terminal sits in", () => {           // 설계 §2
+  const moved = { ...raw, spaces: [{ ...raw.spaces[0], machine: "mac3" }, raw.spaces[1]] };
+  assert.equal(terms(moved)[0].machine, "mac3");
 });
 
 test("folders are grouped by machine without repeats", () => {
   const got = foldersByMachine(terms(raw));
   assert.deepEqual(got.get(null), ["/w/repo a", "/w/other"]);
-  assert.deepEqual(got.get("mac2"), ["/srv/repo"]);
+  assert.deepEqual(got.get("mac2"), ["/srv/repo", "/srv/other"]);
 });
 
 test("missing lists do not throw", () => {
-  assert.deepEqual(terms({ terminals: [], agents: [], panes: [] }), []);
-  assert.equal(terms({ terminals: [{ address: "t9" }], agents: [], panes: [] })[0].records.length, 0);
+  assert.deepEqual(terms({ terminals: [], agents: [], panes: [], spaces: [] }), []);
+  assert.equal(terms({ terminals: [{ address: "t9" }], agents: [], panes: [], spaces: [] })[0].records.length, 0);
 });
 ```
 
@@ -928,7 +961,7 @@ git commit -m "feat(spec-distill): Lookout 이 herdr 의 터미널 정보에서 
 
 ### Task 9: `store.js` — 받은 수집 결과 간직하기
 
-**AC:** AC17 · AC8 의 「찾지 못한 머신」 · 넘김 글 1 · 2 · 3 · 5(판정 R17 · R28 · R30).
+**AC:** AC17 · AC8 의 「찾지 못한 머신」 · 넘김 글 1 · 2 · 3 · 5(판정 R17 · R28 · R30) · 넘김 글 4 의 화면 몫(빈 채로 온 레포).
 
 **Files:**
 - Create: `plugins/spec-distill/herdr/lookout/store.js`
@@ -938,17 +971,19 @@ git commit -m "feat(spec-distill): Lookout 이 herdr 의 터미널 정보에서 
 - Produces: `KNOWN_SCHEMA = 2`.
 - Produces: `accept(prev: MachineState | null, doc, { github: boolean, at: number }) -> MachineState` — 수집기 출력 하나를 받는다. `github` 은 이번 수집이 GitHub 을 물었는지다.
   - `schema`: `doc.schema` 가 `KNOWN_SCHEMA` 보다 크면 `"newer"`, 작으면 `"older"`, 같으면 `"same"`.
-  - GitHub 을 묻지 않은 수집(`github: false`)이면 레포마다(`common` 으로 맞춘다) 앞 값을 잇는다: `github` · `github_state` 는 앞의 것, `github_url` 은 새 값이 null 일 때 앞의 것, 로드맵(`key`)의 `issues` 는 앞의 것, 에픽(`id`)의 PR(`number`)마다 `opened_at` · `merged_at` · `url` 이 null 이면 앞의 것. `github_at` · `github_notes` 는 그대로 둔다.
+  - GitHub 을 묻지 않은 수집(`github: false`)이면 레포마다(`common` 으로 맞춘다) 앞 값을 잇는다: `github` · `github_state` 는 앞의 것, 로드맵(`key`)의 `issues` 는 앞의 것, 에픽(`id`)의 PR(`number`)마다 `opened_at` · `merged_at` · `url` 이 null 이면 앞의 것. `github_at` · `github_notes` 는 그대로 둔다.
   - GitHub 을 물은 수집이면 `github_at` 은 `at`, `github_notes` 는 레포마다 그 레포의 `part: "github"` 사유 글들. 그 레포의 `github_state` 가 `"failed"` 이고 앞 값의 `github` 이 있으면 앞의 `github` 을 둔다.
   - 사유가 실린 로드맵은 앞 값을 둔다: 앞 자료에 있던 로드맵이 새 자료에 없고, 그 레포의 `problems` 에 `part: "roadmap"` 이고 `ref` 가 그 로드맵의 `path` 이거나 `""` 인 줄이 있으면, 앞의 로드맵 항목을 `stale: true` 와 함께 넣는다. 사유 없이 사라진 로드맵은 넣지 않는다.
+  - 세션을 싣지 못한 레포: 그 레포에 걸린 `part: "sessions"` 줄이 있으면(`repo` 가 null 인 줄은 모든 레포에 걸린다 — 세션 목록 자체를 받지 못했다) 그 레포에 `sessions_unread: true` 를 붙이고, 앞 자료에 같은 `common` 의 레포가 있으면 `sessions` 는 앞의 것을 둔다.
+  - 레포의 `name` · `top` · `github_url` 이 null 이면 앞 자료의 같은 레포 값을 쓴다(읽기를 시작하지 못한 레포는 이 칸들이 비어 온다 — Task 3 · 넘김 글 2).
   - `problems` 의 줄이 어느 레포의 것인지는 `repo` 가 그 레포의 `top` 이거나 `folders` 에 있는지로 가른다.
 - Produces: `failed(prev, why: string, at) -> MachineState` — 명령이 실패했거나 출력을 읽지 못했다. `doc` · `github_at` · `github_notes` 는 앞의 것, `error` 는 `why`.
 - Produces: `notFound(folders: string[], why: string, at) -> MachineState` — `doc` 은 null, `missing` 은 `{ folders, why }`.
-- Produces: `problemsOf(state, repo) -> [{ part, ref, reason }]` — 그 레포의 사유 줄.
+- Produces: `problemsOf(state, repo | null) -> [{ part, ref, reason }]` — 그 레포의 사유 줄. `repo` 가 null 이면 어느 레포의 것도 아닌 줄(`repo` 가 null 이거나 어느 레포의 `top` · `folders` 에도 없는 폴더) — 화면이 머신 아래에 보인다.
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
 
-`doc(…)` 은 시험 파일의 도우미다 — 레포 하나(`common: "/w/.git"` · `top: "/w"` · `folders: ["/w", "/w/sub"]`)와 로드맵 둘(`alpha` · `beta`), `alpha` 에 에픽 `E1`(PR #7)을 가진 출력을 만들고 인자로 받은 것만 덮어쓴다.
+`doc(…)` 은 시험 파일의 도우미다 — 레포 하나(`name: "w"` · `common: "/w/.git"` · `top: "/w"` · `folders: ["/w", "/w/sub"]` · `sessions: []`)와 로드맵 둘(`alpha` · `beta`), `alpha` 에 에픽 `E1`(PR #7)을 가진 출력을 만들고 인자로 받은 것만 덮어쓴다.
 
 ```js
 test("schema newer, older, same", () => {
@@ -998,6 +1033,32 @@ test("a repo-wide reason keeps every roadmap, matched by a received folder too",
   const empty = doc({ roadmaps: [], problems: [{ repo: "/w/sub", part: "roadmap", ref: "", reason: "전체 시간" }] });
   const got = accept(first, empty, { github: false, at: 2 }).doc.repos[0].roadmaps;
   assert.deepEqual(got.map((r) => [r.key, r.stale]), [["alpha", true], ["beta", true]]);
+});
+
+test("a repo that came back blank keeps its last sessions and name", () => {      // 넘김 글 4 — 전체 시간이 다 된 레포
+  const first = accept(null, doc({ sessions: [{ pid: 10, session_id: "s-cond" }] }), { github: true, at: 1 });
+  const blank = doc({ name: null, top: null, roadmaps: [], sessions: [],
+    problems: [{ repo: "/w/sub", part: "roadmap", ref: "", reason: "전체 시간" }, { repo: "/w/sub", part: "sessions", ref: "", reason: "전체 시간" }] });
+  const repo = accept(first, blank, { github: false, at: 2 }).doc.repos[0];
+  assert.deepEqual([repo.name, repo.top, repo.sessions_unread], ["w", "/w", true]);
+  assert.deepEqual(repo.sessions.map((s) => s.session_id), ["s-cond"]);
+  assert.deepEqual(repo.roadmaps.map((r) => [r.key, r.stale]), [["alpha", true], ["beta", true]]);
+});
+
+test("sessions that could not be listed at all are marked on every repo", () => {
+  const none = accept(null, doc({ problems: [{ repo: null, part: "sessions", ref: "", reason: "claude 없음" }] }), { github: true, at: 1 });
+  assert.deepEqual([none.doc.repos[0].sessions_unread, none.doc.repos[0].sessions], [true, []]);     // 앞 값이 없으면 빈 채로
+  const fine = accept(none, doc({ sessions: [{ pid: 1, session_id: "s" }] }), { github: true, at: 2 });
+  assert.equal(Boolean(fine.doc.repos[0].sessions_unread), false);
+  const again = accept(fine, doc({ problems: [{ repo: null, part: "sessions", ref: "", reason: "claude 없음" }] }), { github: true, at: 3 });
+  assert.deepEqual(again.doc.repos[0].sessions.map((s) => s.session_id), ["s"]);
+});
+
+test("reasons no repo owns belong to the machine", () => {
+  const got = accept(null, doc({ problems: [{ repo: null, part: "sessions", ref: "", reason: "가" },
+    { repo: "/nowhere", part: "roadmap", ref: "", reason: "나" }, { repo: "/w/sub", part: "epic", ref: "E1", reason: "다" }] }), { github: true, at: 1 });
+  assert.deepEqual(problemsOf(got, null).map((p) => p.reason), ["가", "나"]);
+  assert.deepEqual(problemsOf(got, got.doc.repos[0]).map((p) => p.reason), ["다"]);
 });
 
 test("github notes come from the last collection that asked", () => {
@@ -1078,7 +1139,7 @@ git commit -m "feat(spec-distill): Lookout 이 받은 수집 결과를 간직한
 | 3 | 그 밖 | `session` | `branch` 가 그 레포의 에픽 브랜치(`epics[].branches[].branch`)와 같은 에픽이 정확히 하나면 그 로드맵과 에픽, `guessed: true`. 아니면 둘 다 null |
 
 - Produces: `counts(list: Session[]) -> { blocked, working, done }` — `status` 가 null 인 줄은 세지 않는다(§7).
-- Produces: `conductorGone(roadmap, list: Session[]) -> boolean` — `conductor_session` 이 적혀 있는데 그 번호의 `record` 를 가진 세션이 없다.
+- Produces: `conductorGone(repo, roadmap, list: Session[]) -> boolean` — `conductor_session` 이 적혀 있는데 그 번호의 `record` 를 가진 세션이 없다. 그 레포의 세션을 이번에 싣지 못했으면(`repo.sessions_unread`) 거짓이다 — 읽지 못한 것을 「없다」 고 말하지 않는다.
 - Produces: `waiting(list: Session[]) -> Session[]` — `status` 가 `blocked` 인 것만. `since` 가 작은 것부터, `since` 가 null 인 것은 그 뒤에 받은 차례로.
 - Produces: `reason(s: Session) -> { from: "herdr" | "claude" | "none", text: string | null, question: boolean }` — herdr 가 알린 글이 있으면 그것, 없으면 `record.waiting_for`, 둘 다 없으면 `from: "none"`. `question` 은 `record.question` 이 있는지다.
 - Produces: `options(s: Session, collectedAt: string | null) -> questions[] | null` — 질문이고, `since` 가 null 이 아니고, `collectedAt` 을 시각으로 읽을 수 있고, 그 시각이 `since` 보다 뒤일 때만 `record.question.questions`. 아니면 null.
@@ -1129,11 +1190,13 @@ test("counts leave out sessions with no reported status", () => {               
   assert.deepEqual(got, { blocked: 1, working: 1, done: 1 });
 });
 
-test("conductorGone", () => {
+test("conductorGone — and never when the sessions could not be read", () => {
   const alpha = { key: "alpha", conductor_session: "s-cond" };
-  assert.equal(conductorGone(alpha, sessions([term("t3", { pid: 12 })], states())), true);
-  assert.equal(conductorGone(alpha, sessions([term("t1", { pid: 10 })], states())), false);
-  assert.equal(conductorGone({ key: "x", conductor_session: null }, []), false);
+  const repo = { common: "/w/.git" };
+  assert.equal(conductorGone(repo, alpha, sessions([term("t3", { pid: 12 })], states())), true);
+  assert.equal(conductorGone(repo, alpha, sessions([term("t1", { pid: 10 })], states())), false);
+  assert.equal(conductorGone(repo, { key: "x", conductor_session: null }, []), false);
+  assert.equal(conductorGone({ ...repo, sessions_unread: true }, alpha, []), false);
 });
 ```
 
@@ -1197,7 +1260,7 @@ git commit -m "feat(spec-distill): Lookout 의 세션 잇기 · 역할 · 입력
 - Test: `plugins/spec-distill/tests/lookout_github.test.mjs` · `plugins/spec-distill/tests/lookout_board.test.mjs`
 
 **Interfaces:**
-- Produces: `GROUPS = ["fix", "review", "ready", "waiting", "draft"]` — 보이는 차례(고칠 것 · 리뷰할 것 · 병합 준비 · 기다리는 중 · 초안).
+- Produces: `GROUPS = ["fix", "review", "ready", "waiting", "draft"]` — 보이는 차례(고칠 것 · 리뷰할 것 · 머지 준비 · 기다리는 중 · 초안).
 - Produces: `groupOf(pr, login: string | null) -> string` — 아래 차례로 먼저 맞는 곳(§8). GitHub 의 낱말은 수집기가 실은 그대로다.
 
 | 차례 | 조건 | 묶음 |
@@ -1335,7 +1398,7 @@ git commit -m "feat(spec-distill): Lookout 의 PR 묶기 · 단계 칸 · 머지
   - `due(clock: { running, finished_at, visible }, now) -> boolean` — 돌고 있지 않고, 창이 보이고, 한 번도 끝난 적이 없거나 끝난 뒤 `EVERY` 가 지났을 때 참.
   - `wantsGithub(state: MachineState | null, now, manual: boolean) -> boolean` — 사용자가 「새로 고침」 을 눌렀거나, GitHub 을 물은 적이 없거나, 물은 뒤 `GITHUB_EVERY` 가 지났을 때 참.
 - Produces: `collector.js`(herdr 를 부르지 않는다)
-  - `argv(boot: string, folders: string[], opts: { github: boolean, collector: string | null }) -> string[]` — `python3` 에 넘길 인자: `["-c", boot, ...(collector ? ["--collector", collector] : []), "status", ...(github ? [] : ["--no-github"]), ...folders]`.
+  - `argv(boot: string, folders: string[], opts: { github: boolean }) -> string[]` — `python3` 에 넘길 인자: `["-c", boot, "status", ...(github ? [] : ["--no-github"]), ...folders]`. 그 밖의 인자는 없다(결정 B37).
   - `parse(result: { code, stdout, stderr }) -> { kind: "ok", doc } | { kind: "not-found", why } | { kind: "failed", why }` — 종료 코드 3 이면 `not-found`(이유는 표준 오류의 첫 줄), 0 이고 표준 출력이 `repos` 목록을 가진 JSON 객체면 `ok`, 그 밖은 `failed`(이유는 종료 코드와 표준 오류의 첫 줄, JSON 이 아니면 그 사실).
 - Produces: `main.js` 의 주기
   - 시작 글은 처음 한 번 `readTextFile(<herdr 홈>/mods/lookout/boot.py)` 로 읽는다.
@@ -1345,7 +1408,7 @@ git commit -m "feat(spec-distill): Lookout 의 PR 묶기 · 단계 칸 · 머지
   - 창이 보이는지는 `window()?.visible` 로 본다.
   - 「새로 고침」 은 돌고 있지 않을 때만 바로 한 번 시작하고 GitHub 도 다시 묻는다.
   - `checking()` 이거나 떠 있는 블록(`placement()` 이 null 이 아님)이면 수집기를 부르지 않는다.
-  - 화면을 연 쪽이 `props` 에 `collector`(글)를 줬으면 이 컴퓨터의 수집에만 `opts.collector` 로 넘긴다 — 개발하는 동안 작업 폴더의 수집기를 쓰는 길이다(`herdr-app do tab.new '{"mod": "lookout", "props": {"collector": "<경로>"}}'`).
+  - `exec` 는 이 한 자리에서만 부른다. 화면을 연 쪽이 준 값으로 수집기를 고르지 않는다 — 화면이 `props()` 에서 읽는 것은 `props().overlay` 하나다(결정 B37).
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
 
@@ -1371,9 +1434,9 @@ test("github is asked on the first run, on refresh, and every five minutes", () 
 ```js
 test("argv passes folders as they are, one argument each", () => {                 // Review Focus 1
   const folders = ["/w/repo a", "/w/한글 '폴더'", "/w/$HOME;rm"];
-  assert.deepEqual(argv("BOOT", folders, { github: true, collector: null }), ["-c", "BOOT", "status", ...folders]);
-  assert.deepEqual(argv("BOOT", ["/w"], { github: false, collector: null }), ["-c", "BOOT", "status", "--no-github", "/w"]);
-  assert.deepEqual(argv("BOOT", ["/w"], { github: true, collector: "/dev/c.py" }), ["-c", "BOOT", "--collector", "/dev/c.py", "status", "/w"]);
+  assert.deepEqual(argv("BOOT", folders, { github: true }), ["-c", "BOOT", "status", ...folders]);
+  assert.deepEqual(argv("BOOT", ["/w"], { github: false }), ["-c", "BOOT", "status", "--no-github", "/w"]);
+  assert.deepEqual(argv("BOOT", ["/w"], { github: true, collector: "/dev/c.py" }), ["-c", "BOOT", "status", "/w"]);   // 결정 B37 — 수집기를 고르는 길이 없다
 });
 
 test("parse tells a result, a missing collector and a failure apart", () => {      // AC8 · Review Focus 2
@@ -1424,11 +1487,11 @@ git commit -m "feat(spec-distill): Lookout 이 머신마다 수집기를 돌린�
 **Interfaces:**
 - Consumes: Task 9 – 12 의 모듈.
 - Produces: 화면의 길 — `this.route = { view: "home" | "inbox" | "board" | "sessions", pick: <터미널 주소> | null }`. `go(route, cx)` 가 바꾸고 다시 그린다. 뒤 과제의 화면은 `render(t, view)` 하나를 내보내고(`t` 는 `theme()`, `view` 는 `main.js` 의 화면 객체) `view.sessions` · `view.states` · `view.route` · `view.go` 를 쓴다.
-- Produces: `ui.js` 의 조각 — `machineMark(t, id, machine, path)`(아이콘과 머신 이름 · 이 컴퓨터가 아니면 테두리를 또렷하게 · 올리면 경로) · `section(t, scope, title, right, body)`(무엇의 것인지 표지와 제목) · `statusDot(t, status)` · `link(t, id, label, url)`(`safeUrl` 이 null 이면 링크가 아닌 글로 그린다) · `prChip(t, id, pr)`.
+- Produces: `ui.js` 의 조각 — `machineMark(t, id, machine, path)`(아이콘과 머신 이름 · 이 컴퓨터가 아니면 테두리를 또렷하게 · 올리면 경로) · `section(t, scope, title, right, body)`(무엇의 것인지 표지와 제목) · `statusDot(t, status)` · `link(t, id, label, url)`(gpui-kit 의 `Link` 부품에 `.href(safeUrl(url))` 을 준다 — 화면에서 `.href(` 를 쓰는 자리는 여기 하나다. `safeUrl` 이 null 이면 링크가 아닌 글로 그린다) · `prChip(t, id, pr)`.
 - 동작
   - 맨 위 줄: 수 넷 · 가장 오래 기다린 세션 한 줄(`waiting(list)[0]` — 누르면 `go({ view: "inbox", pick: 그 주소 })`) · 지난 시간과 「새로 고침」 · 출력 꼴 번호가 더 큰 머신이 있으면 알림 글.
-  - 옆줄: 화면 넷 · 그 아래 레포마다(이름 · 머신 표지) 로드맵과 에픽. 로드맵 · 에픽 항목은 누를 수 없다(계획 3). 「지휘하던 세션이 지금은 없습니다」 는 그 로드맵 아래에 보인다.
-  - 수집기를 찾지 못한 머신 · 수집이 실패한 머신은 옆줄 아래에 머신 이름과 글, 그 머신의 터미널 폴더를 보인다.
+  - 옆줄: 화면 넷 · 그 아래 레포마다(이름 · 머신 표지) 로드맵과 에픽. 로드맵 · 에픽 항목은 누를 수 없다(계획 3). 레포 이름을 읽지 못했으면(`name` null) 받은 첫 폴더의 마지막 이름을 보인다. 「지휘하던 세션이 지금은 없습니다」 는 `conductorGone(repo, roadmap, view.sessions)` 가 참인 로드맵 아래에 보인다.
+  - 수집기를 찾지 못한 머신 · 수집이 실패한 머신은 옆줄 아래에 머신 이름과 글, 그 머신의 터미널 폴더를 보인다. 어느 레포의 것도 아닌 사유(`problemsOf(state, null)`)도 그 머신 이름 아래에 보인다.
   - 떠 있는 블록(`placement()` 이 null 이 아니거나 `START === "float"`)이면 숫자 셋만 그리고, 누르면 `run("mod.open", { name: "lookout" })`.
   - Dock 배지: 입력 대기 수가 바뀔 때만 `setBadge` 를 부른다. 0 이면 null. `checking()` 이면 부르지 않는다.
   - 명령: `nextCommand()` 가 준 이름이 화면 넷 가운데 하나면 그 화면으로 간다(`herdr-app do lookout.<화면>`).
@@ -1436,7 +1499,7 @@ git commit -m "feat(spec-distill): Lookout 이 머신마다 수집기를 돌린�
 
 - [ ] **Step 1: 실패하는 점검 시험을 더한다(계획이 정한 테스트)**
 
-`test_lookout_mod_check.py` 의 `Check` 에 더한다. `only(…)` 는 픽스처에서 일부만 남긴 SEED 를 만드는 도우미다.
+`test_lookout_mod_check.py` 의 `Check` 에 더한다. `only(…)` 는 픽스처에서 일부만 남긴 SEED 를 만드는 도우미다. `unread_sessions` 는 첫 레포의 `sessions` 를 비우고 `part: "sessions"` 사유를 싣고, `blank_repo` 는 첫 레포를 수집기의 `blank_repo` 꼴(이름 · 맨 위 폴더 · 로드맵 · 세션 없음)로 바꾸고 사유 둘(`roadmap` · `sessions`)을 싣는다.
 
 ```python
 def test_frame_cases(self):
@@ -1444,7 +1507,8 @@ def test_frame_cases(self):
              "입력 대기 없음": only(FIXTURE, blocked=False),
              "수집기를 찾지 못한 머신": only(FIXTURE, missing=True),
              "출력 꼴 번호가 더 큼": only(FIXTURE, schema=3), "출력 꼴 번호가 더 작음": only(FIXTURE, schema=1),
-             "첫 수집 전": only(FIXTURE, docs=False)}
+             "첫 수집 전": only(FIXTURE, docs=False),
+             "세션을 싣지 못한 레포": only(FIXTURE, unread_sessions=True), "빈 채로 온 레포": only(FIXTURE, blank_repo=True)}
     for name, seed in cases.items():
         for start in ("home", "float"):
             with self.subTest(name=name, start=start):
@@ -1533,7 +1597,9 @@ git commit -m "feat(spec-distill): Lookout 홈 — 기다리는 세션 · 에픽
 - Produces: `render(t, view)` — 왼쪽에 `waiting(view.sessions)` 차례의 목록, 오른쪽에 고른 항목.
   - 고른 항목은 `view.route.pick` 의 주소, 없거나 목록에 없으면 첫 항목이다.
   - 고른 항목: 세션 이름 · 머신 표지 · 대기 사유 · 기다린 시간. `options` 가 목록을 주면 질문마다 선택지(이름과 설명)를 보이고, 여럿 고르는 질문이면 그 표시를 한다.
-  - 버튼 둘: 터미널로 이동 — `run("agent.focus", { terminal: 주소 })`. 미리보기 — `run("terminal.peek", { terminal: 주소 })`. 덮개로 떠 있으면(`props().overlay`) 둘 다 부른 뒤 덮개를 닫는다(`closeOverlay`).
+  - 버튼 둘은 `main.js` 의 두 함수를 부른다(Task 16 의 세션 화면도 같은 함수를 쓴다).
+    - `view.jump(주소)` — 터미널로 이동: `run("agent.focus", { terminal: 주소 })` 뒤, 덮개로 떠 있으면(`props().overlay`) 덮개를 닫는다(`closeOverlay`).
+    - `view.peek(주소)` — 미리보기: `run("terminal.peek", { terminal: 주소 })`. 덮개는 Task 1 Step 4 의 셋째 결과를 따른다 — 미리보기가 덮개 위에 보이면 닫지 않고(보던 자리가 남는다), 덮개에 가려지면 닫는다.
   - 선택지는 보이기만 한다 — 누를 수 없다. 화면은 세션에 입력을 보내지 않는다.
 
 - [ ] **Step 1: 실패하는 점검 시험을 더한다(계획이 정한 테스트)**
@@ -1555,26 +1621,49 @@ def test_inbox_cases(self):
 
 - [ ] **Step 3: 구현한다**
 
-- [ ] **Step 4: 세션에 입력을 보내는 길이 없는지 본다(계획이 정한 테스트)**
+- [ ] **Step 4: 화면이 밖으로 하는 일을 센다(계획이 정한 테스트)**
 
-`test_lookout_mod_files.py` 에 더한다 — herdr 명령 가운데 터미널에 글이나 글쇠를 넣는 것을 화면이 부르지 않는다(AC15 · §11).
+`test_lookout_mod_files.py` 에 더한다 — Global Constraints 의 「밖으로 하는 일은 셋뿐」 을 문다(AC15 · §11 · 결정 B37). 막을 이름을 늘어놓지 않고 쓰는 것을 센다: herdr 에서 가져다 쓰는 이름 · `run` 으로 부르는 명령 · `exec` 로 띄우는 프로그램 · 링크를 여는 자리 · `props()` 에서 읽는 칸. 터미널에 글이나 글쇠를 넣는 길(`terminal.send_key` · `terminal.paste` · `hc`)과 파일 쓰기(`writeTextFile`)는 이 목록들에 없어서 걸린다. herdr 에서 가져오는 것은 `import { … } from "herdr"` 꼴로만 쓰고, `props()` 는 `props().overlay` 꼴로만 읽는다.
 
 ```python
-def test_screen_never_sends_input_to_a_terminal(self):
-    for path in sorted((ROOT / MOD).glob("*.js")):
-        text = path.read_text(encoding="utf-8")
-        for name in ("terminal.send_key", "terminal.paste", "terminal.kill", "terminal.open"):
-            self.assertNotIn(name, text, path.name)
-        self.assertNotRegex(text, r'\bhc\(', path.name)             # hc send · hc run 으로 가는 길
-        self.assertNotIn("writeTextFile", text, path.name)
+ALLOWED_HERDR = {"exec", "readTextFile", "terminals", "agents", "panes", "spaces", "run", "setBadge", "placement",
+                 "checking", "window", "props", "nextCommand", "appHome", "closeOverlay", "theme"}
 
-def test_commands_the_screen_runs(self):                            # Global Constraints — 명령 넷
+def sources(self):
+    return {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / MOD).glob("*.js"))}
+
+def test_what_the_screen_takes_from_herdr(self):
+    names = set()
+    for name, text in self.sources().items():
+        self.assertNotRegex(text, r'import\s*\*\s*as\s+\w+\s+from\s*"herdr"', name)
+        for found in re.findall(r'import\s*\{([^}]*)\}\s*from\s*"herdr"', text):
+            names |= {part.split(" as ")[0].strip() for part in found.split(",") if part.strip()}
+    self.assertLessEqual(names, ALLOWED_HERDR)
+    self.assertLessEqual({"exec", "run", "terminals"}, names)       # 양성 대조 — 찾는 꼴이 실제 import 를 잡는다
+
+def test_commands_the_screen_runs(self):                            # 명령 넷
     used = set()
-    for path in sorted((ROOT / MOD).glob("*.js")):
-        used |= set(re.findall(r'run\(\s*"([a-z_.]+)"', path.read_text(encoding="utf-8")))
+    for text in self.sources().values():
+        used |= set(re.findall(r'run\(\s*"([a-z_.]+)"', text))
     self.assertLessEqual(used, {"agent.focus", "terminal.peek", "mod.open", "tab.new"})
-    self.assertIn("agent.focus", used)
-    self.assertIn("terminal.peek", used)
+    self.assertLessEqual({"agent.focus", "terminal.peek"}, used)
+
+def test_the_only_program_the_screen_starts_is_python(self):        # 링크나 그 밖의 것을 exec 로 띄우지 않는다
+    started = {name: found for name, text in self.sources().items()
+               if (found := re.findall(r'(?<![.\w])exec\(\s*([^,)\s]+)', text))}
+    self.assertEqual(started, {"main.js": ['"python3"']})
+
+def test_links_open_in_one_place(self):                             # 모든 링크가 link() 의 safeUrl 을 거친다
+    sites = {name: text.count(".href(") for name, text in self.sources().items() if ".href(" in text}
+    self.assertEqual(sites, {"ui.js": 1})
+    for name, text in self.sources().items():
+        self.assertNotIn("open_url", text, name)
+
+def test_props_carry_nothing_but_the_overlay(self):                 # 결정 B37 — 여는 쪽이 수집기를 고르지 못한다
+    read = set()
+    for text in self.sources().values():
+        read |= set(re.findall(r'props\(\)\??\.(\w+)', text))
+    self.assertEqual(read, {"overlay"})
 ```
 
 - [ ] **Step 5: 통과를 확인한다** — Run: `python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_check.py plugins/spec-distill/tests/test_lookout_mod_files.py` · Expected: PASS.
@@ -1603,9 +1692,9 @@ git commit -m "feat(spec-distill): Lookout 입력 대기 — 오래 기다린 �
   - 줄 차례: 지휘자(`depth` 0) 바로 아래에 그 지휘자가 부모인 담당자(`depth` 1), 그 뒤에 나머지.
   - 로드맵을 알 수 없는 담당자(`roadmap` null)는 그 레포의 「로드맵에 속하지 않은 세션」 묶음에만 든다(AC29).
 - Produces: `view_sessions.js` 의 `render(t, view)` — `grouped` 의 묶음마다 머리와 표.
-  - 칸: 상태와 그 상태가 된 뒤 지난 시간 · 역할 · 이름과 마지막 답의 첫 줄 · 머신 표지 · 맡은 곳(로드맵 › 에픽, 짐작이면 그 글) · 모델과 effort · 컨텍스트 · 스페이스와 탭 · 미리보기.
+  - 칸: 상태와 그 상태가 된 뒤 지난 시간 · 역할 · 이름과 마지막 답의 첫 줄 · 머신 표지 · 맡은 곳(로드맵 › 에픽, 짐작이면 그 글) · 모델과 effort · 컨텍스트 · 스페이스와 탭(`Term.space` › `Term.tab` — 둘 다 null 이면 비운다) · 미리보기.
   - 세션 줄 아래에 서브에이전트 · 백그라운드 기록을 들여 보인다(herdr 가 준 제목과 상태).
-  - 줄을 누르면 터미널로 이동, 「미리보기」 는 미리보기(Task 15 와 같은 명령).
+  - 줄을 누르면 `view.jump(주소)`, 「미리보기」 는 `view.peek(주소)`(Task 15 의 두 함수 — 덮개를 닫는 규칙도 같다).
   - 모델 · effort · 컨텍스트가 null 이면 「확인할 수 없음」.
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
@@ -1665,7 +1754,7 @@ git commit -m "feat(spec-distill): Lookout 세션 — 레포 › 로드맵으로
 **Interfaces:**
 - Produces: `board.js` 에 `lanes(states, list: Session[]) -> [{ machine, repo, roadmap, team, columns: { wait, design, plan, build, done }, unknown: [epic], … }]` — 레포(받은 차례) › 로드맵(받은 차례)마다 한 줄. 칸마다 그 칸의 에픽을 받은 차례로. 에픽마다 `count`(`mergeCount` — `cut` 은 그 레포의 `github_notes`)와 `owners`(`roadmap` 과 `epic_id` 가 그 에픽인 세션)를 붙인다. team 형식 로드맵은 `team: true` 이고 칸이 비어 있다.
 - Produces: `view_board.js` 의 `render(t, view)` — 레포마다 머리(이름 · 머신 표지), 로드맵마다 한 줄에 칸 다섯.
-  - 카드: 에픽 번호와 제목 · 단계 낱말(컨트롤 플레인이 낸 그대로) · 머지 수(「화면 글 목록」 의 네 꼴) · 맡은 세션의 상태 점과 모델.
+  - 카드: 에픽 번호와 제목 · 단계 낱말(컨트롤 플레인이 낸 그대로) · 머지 수(「화면 글 목록」 의 네 꼴) · 맡은 세션의 상태 점과 모델. 맡은 세션이 브랜치 이름으로 이어진 것이면(`guessed`) 그 세션 옆에 「브랜치로 짐작」 을 적는다(§7 · Anti-goals — 짐작을 사실처럼 보이지 않는다).
   - 줄 아래: 「알 수 없음」 에픽은 번호와 사유(`reason`)를 칸 밖에 따로 보인다(§3).
   - team 형식 로드맵은 이름과 글 한 줄만 보인다.
   - 카드는 누를 수 없다(계획 3).
@@ -1679,10 +1768,11 @@ test("lanes: one per roadmap, epics in their columns, unknown apart, owners atta
   const st = statesOf({ roadmaps: [
     { key: "alpha", layout: null, epics: [epic("E1", "머지됨", 1, 1), epic("E2", "구현 중", 3, 2), epic("E3", "알 수 없음", 0, 1)] },
     { key: "team-one", layout: "team", epics: [epic("T1", "구현 중", 0, 0)] }] });
-  const owner = { roadmap: "alpha", epic_id: "E2", repo: { machine: null, common: "/w/.git" }, address: "t2" };
+  const owner = { roadmap: "alpha", epic_id: "E2", repo: { machine: null, common: "/w/.git" }, address: "t2", guessed: true };
   const [alpha, team] = lanes(st, [owner]);
   assert.deepEqual(alpha.columns.done.map((e) => e.id), ["E1"]);
-  assert.deepEqual(alpha.columns.build.map((e) => [e.id, e.count.over, e.owners.map((s) => s.address)]), [["E2", true, ["t2"]]]);
+  assert.deepEqual(alpha.columns.build.map((e) => [e.id, e.count.over, e.owners.map((s) => [s.address, s.guessed])]),
+    [["E2", true, [["t2", true]]]]);                         // 짐작으로 이은 세션은 그 표시를 카드까지 들고 간다
   assert.deepEqual(alpha.unknown.map((e) => e.id), ["E3"]);
   assert.deepEqual([team.team, team.columns.build.length], [true, 0]);
 });
@@ -1760,20 +1850,20 @@ herdr 의 점검은 처음 그리는 한 화면만 본다. 누르기 · 올리�
 **Files:** 없음.
 
 - [ ] **Step 1: 넣고 열기** — 작업 폴더의 `lookout_install.py` 를 돌린다. 덮개가 뜬다. 한 번 더 돌리면 닫히지 않고 「이미 열려 있습니다」 가 나온다. `plugin.json` 의 판을 잠깐 바꿔(커밋하지 않는다) 다시 돌리면 폴더가 바뀐다. 끝나면 판을 되돌린다.
-- [ ] **Step 2: 개발 수집기로 탭 열기** — `herdr-app do tab.new '{"mod": "lookout", "name": "Lookout", "props": {"collector": "<작업 폴더>/plugins/spec-distill/scripts/lookout_collect.py"}}'`. 자료가 뜨고 「지난 시간」 이 흐르며 1분 뒤 다시 수집된다. `herdr-app shot` 으로 화면 넷을 찍어 보고 파일 옆에 둔다.
+- [ ] **Step 2: 작업 폴더의 수집기로 탭 열기** — 깔리는 파일에는 수집기를 고르는 길이 없다(결정 B37). 그래서 이 걸음에서만, Step 1 이 실제 herdr 홈에 깐 사본의 `boot.py`(`<herdr 홈>/mods/lookout/boot.py`)를 작업 폴더의 수집기를 바로 돌리는 세 줄로 손으로 바꿔 쓴다: `sys.argv` 의 첫 칸을 `<작업 폴더>/plugins/spec-distill/scripts/lookout_collect.py` 로 바꾸고 `runpy.run_path(그 경로, run_name="__main__")` 로 돌린다. 이 세 줄은 레포에 두지 않는다. 그다음 `herdr-app do tab.new '{"mod": "lookout", "name": "Lookout"}'`. 자료가 뜨고 지난 시간이 흐르며 1분 뒤 다시 갱신된다. `herdr-app shot` 으로 화면 넷을 찍어 보고 파일 옆에 둔다.
 - [ ] **Step 3: 명령 창 항목 둘** — herdr 명령 창에 두 항목이 있고 각각 덮개 · 탭으로 연다.
 - [ ] **Step 4: 떠 있는 블록** — 사용자의 레이아웃을 고치지 않는다. README 에 적은 넣는 법이 herdr 설치본의 안내와 맞는지만 확인하고, 실제로 놓아 보는 것은 「사람이 봐야 함」 으로 적는다.
-- [ ] **Step 5: 터미널로 이동 · 미리보기** — 세션 줄을 눌러 그 터미널로 가는지, 「미리보기」 가 herdr 의 미리보기를 띄우는지 본다(덮개가 닫힌 뒤에 보이는지 포함). 입력 대기 세션에는 아무 글도 가지 않는다.
+- [ ] **Step 5: 터미널로 이동 · 미리보기** — 세션 줄을 눌러 그 터미널로 가는지, 「미리보기」 가 herdr 의 미리보기를 띄우는지 본다(Task 1 Step 4 에서 본 대로 — 덮개 위에 뜨면 덮개가 그대로 남는지, 가려지면 덮개가 닫히고 미리보기가 보이는지). 입력 대기 세션에는 아무 글도 가지 않는다.
 - [ ] **Step 6: GitHub 링크 · 머신 표지 · Dock 배지** — PR 표지를 누르면 GitHub 주소가 열리고, 머신 표지에 올리면 경로가 뜨며, Dock 배지가 입력 대기 수와 같다.
 - [ ] **Step 7: 레포 둘** — 임시 레포 하나를 만들어 그 안에서 터미널을 하나 더 열고, 옆줄 · 보드 · 세션 · GitHub 칸이 레포마다 나뉘는지 본다(AC7). 끝나면 그 터미널과 임시 레포를 지운다.
-- [ ] **Step 8: 다른 머신** — `hc machine ls` 에 머신이 있으면 그 머신의 터미널이 있는 채로 열어, 그 머신에서 수집된 레포가 머신 표지와 함께 보이는지, spec-distill 이 없는 머신이면 머신 이름 · 폴더 · 글이 보이고 그 머신의 세션이 계속 보이는지 본다(AC8). 등록된 머신이 없으면 멈추고 리더에게 확인할 머신을 청한다 — 건너뛰지 않는다.
-- [ ] **Step 9: 정리** — 내가 띄운 탭 · 덮개 · 터미널을 닫는다. 실제 herdr 홈에 넣은 `mods/lookout` 은 판 표지가 있는 우리 폴더이므로 그대로 둘지 지울지를 리더에게 묻는다.
+- [ ] **Step 8: 다른 머신** — 먼저 Step 2 에서 바꿔 쓴 `boot.py` 를 원본과 같게 되돌린다(`cmp <원본> <깔린 것>` 이 같다고 나온다) — 다른 머신은 그 머신에 깔린 수집기를 찾아야 한다. 이 컴퓨터도 이때부터 깔린 spec-distill 의 수집기를 쓰므로, 그 판이 이 브랜치보다 옛 것이면 「이 머신의 spec-distill 이 옛 버전입니다」 가 보이는 것이 맞다(AC17). `hc machine ls` 에 머신이 있으면 그 머신의 터미널이 있는 채로 열어, 그 머신에서 수집된 레포가 머신 표지와 함께 보이는지, spec-distill 이 없는 머신이면 머신 이름 · 폴더 · 글이 보이고 그 머신의 세션이 계속 보이는지 본다(AC8). 등록된 머신이 없으면 멈추고 리더에게 확인할 머신을 청한다 — 건너뛰지 않는다.
+- [ ] **Step 9: 정리** — 내가 띄운 탭 · 덮개 · 터미널을 닫는다. 깔린 `boot.py` 가 원본과 같은지 `cmp` 로 다시 본다(Step 8 에서 멈췄어도 여기서 되돌린다). 실제 herdr 홈에 넣은 `mods/lookout` 은 판 표지가 있는 우리 폴더이므로 그대로 둘지 지울지를 리더에게 묻는다.
 
 ---
 
 ## 설계에 없던 결정
 
-계획이 정한 것이다. 계획 검토 때 사용자에게 보인다. 틀리면 어디를 고치는지를 함께 적는다.
+계획이 정한 것이다. 틀리면 어디를 고치는지를 함께 적는다. 1 – 20 은 계획 검토 때 사용자에게 보였다(2026-12-21) — 그 가운데 8 과 15 는 사용자가 정했다(결정 B38 · B37). 21 – 31 은 그 뒤 리더의 검토를 받아 표에 올린 것이다.
 
 | # | 정한 것 | 틀리면 |
 |---|---|---|
@@ -1784,19 +1874,30 @@ herdr 의 점검은 처음 그리는 한 화면만 본다. 누르기 · 올리�
 | 5 | GitHub 은 5분에 한 번 묻는다. 「새로 고침」 은 GitHub 도 다시 묻는다 | 상수 하나 |
 | 6 | 단계 낱말 「진행 중」 · 「결과 받음」 은 구현 칸, 모르는 낱말은 「알 수 없음」 처럼 칸 밖 | `columnOf` |
 | 7 | 계산은 `node --test`, 화면은 자료를 미리 넣은 사본에 `herdr-app check` 로 시험한다. herdr-app 이 없는 기기에서는 화면 점검을 건너뛴다 | — |
-| 8 | 세션 줄로 보이는 터미널은 herdr 가 상태를 알리는 것과, 수집기의 세션과 프로세스 번호가 맞는 것이다. 그 밖의 터미널(셸 등)은 폴더만 레포를 찾는 데 쓴다 | `sessions.js` 의 조건 |
+| 8 | 세션 줄로 보이는 터미널은 herdr 가 상태를 알리는 것과, 수집기의 세션과 프로세스 번호가 맞는 것이다. 일반 셸은 줄로 보이지 않고(폴더만 레포를 찾는 데 쓴다), tmux 안에서 도는 세션은 목록에 나오지 않을 수 있다 — 사용자 결정 B38 | `sessions.js` 의 조건 |
 | 9 | 「브랜치로 짐작」 은 그 브랜치의 에픽이 그 레포에 하나뿐일 때만 잇는다. 세션의 브랜치는 herdr 가 주는 pane 정보에서 읽는다 | `sessions.js` 의 조건 |
-| 10 | PR 묶기에서 「병합 준비」 는 GitHub 의 병합 상태가 `CLEAN` · `HAS_HOOKS` 이고 검사가 통과했거나 없을 때다 | `groupOf` 의 한 줄 |
+| 10 | PR 묶기에서 「머지 준비」 는 GitHub 의 병합 상태가 `CLEAN` · `HAS_HOOKS` 이고 검사가 통과했거나 없을 때다 | `groupOf` 의 한 줄 |
 | 11 | 결정 B34 의 「이상」 은 그 레포에 GitHub 사유가 하나라도 실렸으면 붙인다(조회가 통째로 실패했을 때와 GitHub 이 번호를 찾지 못했을 때도) | `mergeCount` 에 넘기는 값 |
 | 12 | 머지 수가 넘고 GitHub 도 일부 실패면 「PR 3 이상 머지 · 브랜치 2」 | `words.js` |
-| 13 | 수집이나 GitHub 조회가 실패하면 앞서 받은 값을 그대로 보이고 이유를 함께 보인다. 사유 없이 사라진 로드맵은 지운다 | `store.js` |
-| 14 | 시작 글은 Claude Code 의 플러그인 설치 기록(`plugins/installed_plugins.json`)에서 수집기를 찾는다. `dependencies.md` 에 적는다 | `boot.py` |
-| 15 | 개발하는 동안 화면을 연 쪽이 수집기 경로를 줄 수 있다(`props.collector` — 이 컴퓨터만) | 그 길을 뺀다 |
+| 13 | 읽지 못한 것은 앞서 받은 값을 그대로 보이고 이유를 함께 보인다 — 수집이 실패한 머신의 자료 전부 · GitHub 조회가 실패한 레포의 GitHub 칸 · 사유가 실린 로드맵 · 세션을 싣지 못한 레포의 세션 · 빈 채로 온 레포의 이름과 맨 위 폴더. 앞 값이 없으면 빈 채로 이유만 보인다. 세션을 싣지 못한 레포에는 「지휘하던 세션이 지금은 없습니다」 를 보이지 않는다. 사유 없이 사라진 로드맵은 지운다 | `store.js` · `sessions.js` 의 `conductorGone` |
+| 14 | 시작 글은 Claude Code 의 플러그인 설치 기록(`plugins/installed_plugins.json`)에서 수집기를 찾는다. 공개된 명령 `claude plugin list --json` 도 같은 값(`installPath` · `version`)을 내지만 쓰지 않았다 — 그 머신의 비대화형 셸에 `claude` 가 없으면 수집기를 아예 찾지 못해 로드맵 · GitHub 자료까지 잃고(파일을 읽으면 세션 칸만 빈다), 수집 때마다 `claude` 를 한 번 더 띄운다(잰 값 0.8초 — 2026-12-21 · Claude Code 2.1.353). 이 레포는 같은 파일을 README 의 상태줄 스크립트에서 이미 읽는다. 파일의 꼴이 바뀌면 그 머신에 「찾지 못했습니다」 가 보인다. `dependencies.md` 에 적는다 | `boot.py` 의 찾는 함수 하나를 명령으로 바꾼다 |
+| 15 | 깔리는 파일에는 수집기를 고르는 길이 없다(사용자 결정 B37). 개발하는 동안 작업 폴더의 수집기로 실제 창을 보는 길은 Task 19 Step 2 하나다 — 실제 herdr 홈에 깐 사본의 `boot.py` 를 손으로 세 줄로 바꿔 쓰고, 끝나면 원본과 같게 되돌려 `cmp` 로 확인한다. Task 2 – 18 은 실제 창 없이 테스트로만 확인한다 | Task 19 Step 2 |
 | 16 | 판이 다르면 깔린 폴더를 통째로 바꾼다(herdr 가 그 폴더에 써 넣은 파일 포함) | `lookout_install.py` |
 | 17 | 화면 글은 `words.js` 한 파일에 모으고, 테스트는 글을 글자로 물지 않는다 | — |
 | 18 | Dock 배지는 Lookout 이 떠 있는 동안만 바뀐다. 떠 있는 블록은 수집기를 부르지 않는다 | `frame.js` |
 | 19 | 명령 창 항목은 설계의 둘만 싣는다. 화면을 고르는 명령(`lookout.<화면>`)은 받지만 명령 창에는 싣지 않는다 | `mod.json` |
 | 20 | 답 없이 남은 옛 질문 창 호출의 대비를 넣지 않는다(잰 값 0건) | `waiting.js` 에 조건을 더한다 |
+| 21 | 덮개가 이미 떠 있으면 넣는 스크립트가 `mod.open` 을 부르지 않는다(설계 §6 은 「그다음 `mod.open` 을 부른다」 — 떠 있는 것을 다시 부르면 닫힌다). 떠 있는지는 `herdr-app status` 로 본다 | `lookout_install.py` 의 열기 |
+| 22 | 터미널의 폴더는 앞 프로세스의 폴더 → 그 pane 의 폴더 → 터미널의 폴더 차례로 처음 있는 것을 쓴다(설계 §4 는 「프로그램 쪽을 쓴다」 — 뒤의 둘은 프로그램 쪽이 없을 때만) | `shape.js` 의 한 줄 |
+| 23 | 머신 이름은 설계대로 그 터미널이 놓인 스페이스의 `machine` 에서 읽는다. pane 이 없는 터미널(치워 둔 것 · 서브에이전트)은 놓인 스페이스가 없어 주소의 머신 이름(「머신/터미널」)에서 읽는다 | `shape.js` |
+| 24 | 세션 화면의 「스페이스와 탭」 은 그 터미널이 놓인 스페이스와 탭의 이름이다. pane 이 없으면 비운다 | `shape.js` |
+| 25 | 머지된 수와 전체 수가 둘 다 0 이면 카드에 머지 수를 보이지 않는다 | `mergeCount` |
+| 26 | team 형식 로드맵의 에픽은 홈의 단계 막대에 세지 않는다(단계를 다섯 칸에 대응하는 것은 #450) | `stageBar` |
+| 27 | 다시 넣을 때 herdr 홈 안, `mods/` 밖에 임시 폴더를 만들어 다 쓴 뒤 이름을 바꿔 넣는다 | `lookout_install.py` |
+| 28 | 「미리보기」 를 누를 때 덮개는 Task 1 에서 실제 창으로 본 대로 한다 — 미리보기가 덮개 위에 뜨면 닫지 않고, 가려지면 닫는다. 「터미널로 이동」 은 늘 닫는다 | `main.js` 의 `peek` |
+| 29 | 링크는 gpui-kit 의 `Link` 부품(`href`)으로 연다. 화면에서 그것을 쓰는 자리는 `ui.js` 의 `link()` 하나다 | `ui.js` |
+| 30 | 보드 카드의 맡은 세션이 브랜치 이름으로 이어진 것이면 카드에도 「브랜치로 짐작」 을 적는다 | `view_board.js` |
+| 31 | 레포 이름을 읽지 못했으면 받은 첫 폴더의 마지막 이름을 보인다 | `frame.js` |
 
 ## 마지막 전체 리뷰에 싣는 것
 
