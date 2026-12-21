@@ -19,6 +19,7 @@ REPO = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO / "plugins" / "spec-distill" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import walk_table as W  # noqa: E402
+import conductor_state as CS  # noqa: E402
 
 GOOD = (W.DEFAULT_TABLE).read_text(encoding="utf-8")
 
@@ -264,21 +265,47 @@ class NextFolder(unittest.TestCase):   # a12.3a — 받은 폴더가 지금 폴�
 
 
 class PrCacheReason(unittest.TestCase):   # a12.3c — _pr_open 의 사유 갈래(명령줄에서는 닿지 않아 함수에서 문다)
-    OPEN = {"브랜치": "feature/tm-e1", "상태": W.PR_OPEN}
+    RM, BRANCH = "docs/x/roadmap.md", "feature/tm-e1"
 
-    def pr_open(self, rows, reason):
-        with mock.patch.object(W.roadmap_status, "read_pr_cache", return_value=(rows, [], reason)):
-            return W._pr_open(None, "docs/x/roadmap.md", "feature/tm-e1")
+    @classmethod
+    def setUpClass(cls):   # 레포 하나를 세워 케이스가 나눠 쓴다 — 기계 상태 파일만 케이스마다 쓴다
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.dir = os.path.realpath(cls.tmp.name)
+        subprocess.run(["git", "init", "-q", cls.dir], check=True, stdin=subprocess.DEVNULL)
+        cls.git = W.roadmap_status.Git(cls.dir)
+        cls.machine = W.roadmap_status.machine_path(
+            W.roadmap_status.state_root_for_common(Path(cls.dir, ".git")), cls.RM)
+        cls.machine.parent.mkdir(parents=True)
 
-    def test_unread_cache_stops_even_with_an_open_row(self):   # 열림으로도 닫힘으로도 보지 않는다(K5)
-        for rows in ([], [self.OPEN]):
-            with self.assertRaises(W.Unchecked) as cm:
-                self.pr_open(rows, "기계 상태를 읽지 못했다 — 깨짐")
-            self.assertEqual(str(cm.exception), "PR 캐시를 읽지 못했다 — 기계 상태를 읽지 못했다 — 깨짐", rows)
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
 
-    def test_read_cache_answers(self):   # 양성 대조 — 사유가 없으면 열림 줄로 답한다
-        self.assertEqual((self.pr_open([self.OPEN], None), self.pr_open([], None)), (True, False))
+    def put(self, text):
+        if text is None:
+            if self.machine.exists():
+                self.machine.unlink()
+        else:
+            self.machine.write_text(text, encoding="utf-8")
 
+    def pr_open(self, branch=BRANCH):
+        return W._pr_open(self.git, self.RM, branch)
+
+    def test_unread_cache_stops(self):   # 깨진 기계 상태 — 열리지 않은 것으로 보지 않고 멈춘다(K5)
+        self.put("broken\n")
+        with self.assertRaises(W.Unchecked) as cm:
+            self.pr_open()
+        self.assertEqual(str(cm.exception), "PR 캐시를 읽지 못했다 — 기계 상태를 읽지 못했다: %s — frontmatter 가 없다"
+                         " — 기계 상태 파일에서 그 자리를 고친다" % self.machine)
+
+    def test_read_cache_answers(self):   # 양성 대조 — 읽은 캐시면 열림 줄로 답한다
+        self.put(None)
+        self.assertFalse(self.pr_open())   # 기계 상태 파일이 없다 — 빈 캐시
+        data = CS.empty()
+        data["PR"].append(dict(zip(dict(CS.SECTIONS)["PR"], [self.BRANCH, "#1", W.PR_OPEN, "2026-11-20T00:00:00Z",
+                                                             "a" * 40, "아니오", "main", "-", "s1"])))
+        self.put(CS.render_machine(self.RM, data))
+        self.assertEqual((self.pr_open(), self.pr_open("feature/other")), (True, False))
 
 if __name__ == "__main__":
     unittest.main()
