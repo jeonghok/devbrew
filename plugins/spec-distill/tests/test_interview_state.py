@@ -293,6 +293,273 @@ class EntryTest(Base):
         rc, out, _ = run("entry", "--arg", str(seed), "--session", SID, cwd=self.tmp)
         self.assertEqual(last(out), "context-state: LEGACY %s" % legacy)
 
+    # ── 의도 맞추기 기록(`type: intent-record`) — seed 와 같은 진입 판정, 칸 이름만 `intent_record:` ──
+    def test_new_record_topic_and_path(self):
+        p = self.put("2026-12-09-doc-search-intent.md", "intent-record", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW-RECORD doc-search-brief "
+                                              "record=docs/superpowers/intent/2026-12-09-doc-search-intent.md"))
+
+    def test_record_outside_intent_folder_is_found_by_its_marker(self):
+        """기록은 폴더가 아니라 머리의 type 으로 알아본다 — seed 도 폴더를 요구하지 않는다(test_new_seed_topic_gets_brief_tail)."""
+        p = self.put("2026-12-09-t-intent.md", "intent-record")   # 옛 의도 폴더
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW-RECORD t-brief "
+                                              "record=docs/superpowers/interview/2026-12-09-t-intent.md"))
+
+    def test_ask_when_unfinished_state_points_at_record(self):
+        p = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        st = self.put("2026-12-09-t-brief-context.state.md", "context-state",
+                      "seed: 없음\nintent_record: docs/superpowers/intent/2026-12-09-t-intent.md\n", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: ASK"))
+        self.assertEqual([l for l in out.splitlines() if l.startswith("candidate: ")], ["candidate: %s" % st])
+
+    def test_state_of_other_record_is_not_a_candidate(self):
+        p = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        self.put("2026-12-09-u-brief-context.state.md", "context-state",
+                 "seed: 없음\nintent_record: docs/superpowers/intent/2026-12-08-u-intent.md\n", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW-RECORD t-brief "
+                                              "record=docs/superpowers/intent/2026-12-09-t-intent.md"))
+        self.assertNotIn("candidate:", out)
+
+    def test_seed_state_with_seed_none_is_not_a_record_candidate(self):
+        p = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        self.put("2026-12-09-t-brief-context.state.md", "context-state", "seed: 없음\n", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW-RECORD t-brief "
+                                              "record=docs/superpowers/intent/2026-12-09-t-intent.md"))
+        self.assertNotIn("candidate:", out)
+
+    def test_finished_state_is_not_a_record_candidate(self):
+        p = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        self.put("2026-12-09-t-brief-context.state.md", "context-state",
+                 "seed: 없음\nintent_record: docs/superpowers/intent/2026-12-09-t-intent.md\n", where=self.new)
+        self.put("2026-12-09-t-brief-context.md", "context-brief", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertTrue(last(out).startswith("context-state: NEW-RECORD t-brief "), out)
+        self.assertNotIn("candidate:", out)
+
+    def test_linked_record_is_rejected(self):
+        real = self._outside() / "2026-12-09-t-intent.md"
+        real.write_text("---\ntype: intent-record\n---\n밖\n", encoding="utf-8")
+        link = self.new / "2026-12-09-t-intent.md"
+        os.symlink(str(real), str(link))
+        rc, out, err = run("entry", "--arg", str(link), "--session", SID, cwd=self.tmp)
+        self.assertEqual(rc, 2)
+        self.assertTrue(last(out).startswith("context-state: REJECT %s (" % link), last(out))
+        self.assertIn("기록 파일이 링크이거나 작업 트리 밖이다", last(out))
+        self.assertNotIn("NEW-RECORD", out)
+        self.assertNotIn("seed 가 링크이거나 작업 트리 밖이다", err)   # seed 문구를 기록에 쓰지 않는다
+
+    def test_record_through_linked_folder_is_rejected(self):
+        """파일이 아니라 폴더가 링크인 경우 — 기록 파일은 보통 파일이어도 링크를 거치면 막는다(작업 트리 안 링크 폴더)."""
+        self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        os.symlink(str(self.new), str(self.tmp / "docs" / "linked-intent"))
+        arg = self.tmp / "docs" / "linked-intent" / "2026-12-09-t-intent.md"
+        rc, out, err = run("entry", "--arg", str(arg), "--session", SID, cwd=self.tmp)
+        self.assertEqual(rc, 2)
+        self.assertTrue(last(out).startswith("context-state: REJECT %s (" % arg), last(out))
+        self.assertIn("기록 파일이 링크이거나 작업 트리 밖이다 — 링크를 거친다", last(out))
+        self.assertNotIn("NEW-RECORD", out)
+        self.assertNotIn("seed 가 링크이거나 작업 트리 밖이다", err)
+
+    # ── 다른 작업 트리의 기록 — 상태 파일은 지금(cwd) 작업 트리에 생기므로 진입에서 막는다 ──
+    def _assert_foreign_rejected(self, rc, out, err, arg):
+        self.assertEqual(rc, 2, out)
+        self.assertTrue(last(out).startswith("context-state: REJECT %s (" % arg), last(out))
+        self.assertRegex(last(out), "작업 트리.*밖이다")
+        self.assertNotIn("NEW-RECORD", out)
+        self.assertNotIn("seed 가 링크이거나 작업 트리 밖이다", err)
+
+    def _git_repo_with_record(self, name="2026-12-09-t-intent.md"):
+        repo = self._outside()
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        d = repo / "docs" / "superpowers" / "intent"
+        d.mkdir(parents=True)
+        p = d / name
+        p.write_text("---\ntype: intent-record\n---\nbody\n", encoding="utf-8")
+        return repo, p
+
+    def test_record_in_other_git_repo_is_rejected(self):
+        _, p = self._git_repo_with_record()
+        rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self._assert_foreign_rejected(rc, out, err, p)
+        # 머리말은 확인한 사유 그대로 — 링크라고 말하지 않는다
+        self.assertIn("기록 파일이 다른 작업 트리에 있다 — ", last(out))
+        self.assertNotIn("링크이거나", last(out))
+
+    def test_record_in_non_git_folder_is_rejected_from_git_cwd(self):
+        d = self._outside() / "docs" / "superpowers" / "intent"
+        d.mkdir(parents=True)
+        p = d / "2026-12-09-t-intent.md"
+        p.write_text("---\ntype: intent-record\n---\nbody\n", encoding="utf-8")
+        rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self._assert_foreign_rejected(rc, out, err, p)
+
+    def test_record_via_dotdot_to_other_repo_is_rejected(self):
+        _, p = self._git_repo_with_record()
+        arg = os.path.relpath(str(p), str(self.tmp))
+        self.assertIn("..", arg.split(os.sep))
+        rc, out, err = run("entry", "--arg", arg, "--session", SID, cwd=self.tmp)
+        self._assert_foreign_rejected(rc, out, err, arg)
+
+    def _linked_worktree(self):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"],
+                       cwd=self.tmp, check=True)
+        w = self.tmp / ".claude" / "worktrees" / "w"
+        subprocess.run(["git", "worktree", "add", "-q", str(w), "-b", "w"], cwd=self.tmp, check=True)
+        d = w / "docs" / "superpowers" / "intent"
+        d.mkdir(parents=True)
+        p = d / "2026-12-09-t-intent.md"
+        p.write_text("---\ntype: intent-record\n---\nbody\n", encoding="utf-8")
+        return w, p
+
+    def test_record_in_linked_worktree_is_rejected_from_main_root(self):
+        """링크된 worktree 는 본 checkout 아래에 있어 경로로는 «안» 이다 — 루트가 같은지로 가른다."""
+        _, p = self._linked_worktree()
+        rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self._assert_foreign_rejected(rc, out, err, p)
+        self.assertIn("기록 파일이 다른 작업 트리에 있다 — ", last(out))
+        self.assertNotIn("링크이거나", last(out))
+
+    def test_unreadable_entry_argument_head_is_reported_not_silent_new(self):
+        # 머리를 읽지 못한 진입 인자(UTF-8 아님) — 판결은 NEW 그대로이고, 기록 · seed 인지 확인하지 못했다는 사실을 표준 오류로 낸다
+        p = self.new / "2026-12-09-t-intent.md"
+        p.write_bytes(b"---\ntype: intent-record\n---\n\xff\xfe\n")
+        rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW"))
+        self.assertIn("진입 인자의 머리를 읽지 못했다", err)
+
+    def test_plain_text_entry_argument_has_no_unreadable_line(self):
+        # 양성 대조 — 읽히는 머리 없는 글은 지금처럼 조용히 NEW
+        p = self.tmp / "notes.md"
+        p.write_text("그냥 글\n", encoding="utf-8")
+        rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW"))
+        self.assertNotIn("머리를 읽지 못했다", err)
+
+    def test_record_in_linked_worktree_is_allowed_from_that_worktree(self):
+        w, p = self._linked_worktree()
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=w)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW-RECORD t-brief "
+                                              "record=docs/superpowers/intent/2026-12-09-t-intent.md"))
+
+    def test_record_in_same_tree_from_subdirectory_cwd_is_allowed(self):
+        p = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.new)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW-RECORD t-brief "
+                                              "record=docs/superpowers/intent/2026-12-09-t-intent.md"))
+
+    def test_record_under_non_git_cwd_is_allowed(self):
+        """양성 대조 — git 이 아닌 폴더에서 의도 폴더 바로 아래의 기록은 진입한다(결정 기록 B13)."""
+        top = self._outside()
+        d = top / "docs" / "superpowers" / "intent"
+        d.mkdir(parents=True)
+        p = d / "2026-12-09-t-intent.md"
+        p.write_text("---\ntype: intent-record\n---\nbody\n", encoding="utf-8")
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=top)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(last(out), "context-state: NEW-RECORD t-brief record=2026-12-09-t-intent.md")
+        # 끝에서 끝 — 그 record= 값을 적은 상태 파일(의도 폴더 안)로 끝맺음이 같은 파일을 찾는다
+        self.assertEqual(self._recorded_from(d, "2026-12-09-t-intent.md"), p.resolve())
+
+    def _recorded_from(self, state_dir, value):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import record_source
+        st = Path(state_dir) / "2026-12-09-t-brief-context.state.md"
+        st.write_text("---\ntype: context-state\nseed: 없음\nintent_record: %s\n---\n" % value, encoding="utf-8")
+        got = record_source.recorded(st)
+        return None if got is None else Path(got).resolve()
+
+    def test_record_in_non_intent_subfolder_of_non_git_cwd_is_rejected(self):
+        """git 이 아닌 cwd 에서 의도 폴더 밖 하위 폴더의 기록 — 끝맺음이 같은 파일로 찾지 못하므로 진입에서 거절한다.
+        같은 이름의 다른 기록이 의도 폴더에 있어도 그쪽으로 넘어가지 않는다."""
+        top = self._outside()
+        notes = top / "notes"
+        notes.mkdir()
+        p = notes / "2026-12-09-t-intent.md"
+        p.write_text("---\ntype: intent-record\n---\nnotes 쪽\n", encoding="utf-8")
+        d = top / "docs" / "superpowers" / "intent"
+        d.mkdir(parents=True)
+        other = d / "2026-12-09-t-intent.md"
+        other.write_text("---\ntype: intent-record\n---\n의도 폴더 쪽\n", encoding="utf-8")
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=top)
+        self.assertEqual(rc, 2, out)
+        self.assertTrue(last(out).startswith("context-state: REJECT %s (기록 파일이 의도 폴더 바로 아래에 있지 않다 — " % p),
+                        last(out))
+        self.assertNotIn("NEW-RECORD", out)
+        # 앞 판의 진입이 냈을 값(record=<파일 이름>)을 끝맺음이 풀면 다른 파일(의도 폴더 쪽)이 나온다 — 거절이 막는 소실
+        self.assertEqual(self._recorded_from(d, "2026-12-09-t-intent.md"), other.resolve())
+        self.assertNotEqual(other.resolve(), p.resolve())
+
+    def test_record_not_directly_under_intent_folder_of_non_git_cwd_is_rejected(self):
+        """git 이 아닌 cwd 에서 의도 폴더 바로 아래가 아닌 다른 자리 셋 — 옛 의도 폴더 · 의도 폴더의 하위 폴더 · cwd 바로 아래.
+        위 notes/ 와 같은 축의 다른 값이다. 셋 모두 진입에서 같은 머리말로 거절한다."""
+        places = {
+            "옛 의도 폴더": ("docs", "superpowers", "interview"),
+            "의도 폴더의 하위 폴더": ("docs", "superpowers", "intent", "sub"),
+            "cwd 바로 아래": (),
+        }
+        for label, parts in places.items():
+            with self.subTest(place=label):
+                top = self._outside()
+                d = top.joinpath(*parts)
+                d.mkdir(parents=True, exist_ok=True)
+                p = d / "2026-12-09-t-intent.md"
+                p.write_text("---\ntype: intent-record\n---\nbody\n", encoding="utf-8")
+                rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=top)
+                self.assertEqual(rc, 2, out)
+                self.assertTrue(last(out).startswith(
+                    "context-state: REJECT %s (기록 파일이 의도 폴더 바로 아래에 있지 않다 — " % p), last(out))
+                self.assertNotIn("NEW-RECORD", out)
+
+    def test_record_outside_non_git_cwd_is_rejected(self):
+        top = self._outside()
+        elsewhere = self._outside() / "docs" / "superpowers" / "intent"
+        elsewhere.mkdir(parents=True)
+        p = elsewhere / "2026-12-09-t-intent.md"
+        p.write_text("---\ntype: intent-record\n---\nbody\n", encoding="utf-8")
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=top)
+        self.assertEqual(rc, 2, out)
+        self.assertTrue(last(out).startswith("context-state: REJECT %s (" % p), last(out))
+        self.assertNotIn("NEW-RECORD", out)
+
+    def test_seed_started_state_at_same_path_is_not_a_record_candidate(self):
+        """seed 로 시작한 상태 파일(`seed:` 만 있고 기록 칸이 없다)은 같은 경로의 기록에도 후보가 아니다."""
+        p = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        self.put("2026-12-09-t-brief-context.state.md", "context-state",
+                 "seed: docs/superpowers/intent/2026-12-09-t-intent.md\n", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW-RECORD t-brief "
+                                              "record=docs/superpowers/intent/2026-12-09-t-intent.md"))
+        self.assertNotIn("candidate:", out)
+
+    def test_record_with_odd_name_is_new(self):
+        p = self.put("notes.md", "intent-record", where=self.new)
+        rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW"))
+        self.assertIn("[spec-distill] 기록 이름에서 주제를 떼지 못했다 — 첫 라운드에서 정한다: %s "
+                      "(record=docs/superpowers/intent/notes.md)" % p, err)
+        self.assertNotIn("Traceback", err)
+
+    def test_seed_entry_is_unchanged(self):
+        """회귀 — 기록 갈래가 seed 를 가로채지 않는다."""
+        p = self.put("2026-12-09-t-intent.md", "intent-seed", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)),
+                         (0, "context-state: NEW-SEED t-brief seed=docs/superpowers/intent/2026-12-09-t-intent.md"))
+
+    def test_state_with_record_key_is_not_a_seed_candidate(self):
+        """회귀 — seed 의 후보 찾기는 `seed:` 칸만 본다. `intent_record:` 가 같은 경로여도 seed 후보가 아니다."""
+        seed = self.put("2026-12-09-t-intent.md", "intent-seed", where=self.new)
+        self.put("2026-12-09-t-brief-context.state.md", "context-state",
+                 "seed: 없음\nintent_record: docs/superpowers/intent/2026-12-09-t-intent.md\n", where=self.new)
+        rc, out, _ = run("entry", "--arg", str(seed), "--session", SID, cwd=self.tmp)
+        self.assertTrue(last(out).startswith("context-state: NEW-SEED t-brief "), out)
+        self.assertNotIn("candidate:", out)
+
 
 class MigrateTest(Base):
     def legacy(self):

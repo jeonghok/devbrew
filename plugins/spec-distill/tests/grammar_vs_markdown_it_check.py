@@ -387,7 +387,6 @@ class RealBriefs(unittest.TestCase):
                                     % (num, sorted(got - any_items)))
 
 
-SEED_TEMPLATE = REPO / "plugins" / "spec-distill" / "templates" / "interview-seed-template.md"
 STRUCT_BLOCKS = {"heading_open", "bullet_list_open", "ordered_list_open", "fence", "code_block", "blockquote_open",
                  "html_block", "hr", "table_open"}
 SEED_CASES = [
@@ -450,14 +449,6 @@ class SeedGrammar(unittest.TestCase):
             with self.subTest(p):
                 missing, _rej = self.check(text)
                 self.assertEqual(missing, [], "파서는 구조로 보는데 우리는 거부하지 않은 seed 본문 줄(번호): %s" % missing)
-
-    def test_template_example_is_plain_prose(self):
-        m = re.search(r"```markdown\n(.*?)\n```", SEED_TEMPLATE.read_text(encoding="utf-8"), re.S)
-        self.assertIsNotNone(m, "seed 템플릿에 예시 펜스가 없다 — 코퍼스가 비면 이 락은 공허하다")
-        text = m.group(1) + "\n"
-        missing, rejected = self.check(text)
-        self.assertEqual((missing, rejected), ([], set()), "템플릿 예시는 우리도 거부하지 않아야 한다")
-        self.assertEqual(seed_structure_lines(S.parse_seed(text).body), (set(), []), "템플릿 예시는 파서 눈에도 구조가 없어야 한다")
 
     def test_structure_classes(self):
         for name, body in SEED_CASES:

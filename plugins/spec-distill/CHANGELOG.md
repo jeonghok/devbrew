@@ -1,5 +1,22 @@
 # Changelog
 
+## [13.0.0] — 2026-12-11
+
+의도 맞추기(`/spec-distill:intent-sync`)를 쓰려면 mattpocock-skills 플러그인이 있어야 한다 — `/plugin install mattpocock-skills@claude-plugins-official` 로 깐다. 없으면 의도 맞추기는 워크트리를 만들기 전에 이 설치 명령을 알리고 멈춘다. 다른 진입은 이 플러그인 없이 돈다. 호출 이름(slash 명령 · skill 이름)은 그대로다.
+
+### Changed
+- **의도 맞추기** — 질문 라운드를 mattpocock-skills 의 `grilling` skill 에 맡기고, 그 위에 규칙 넷(조사가 드는 결정은 뒤 단계로 넘긴다 · 추천마다 내주는 것과 근거를 밝힌다 · 지금 답이 필요한 것만 묻는다 · 읽어서 아는 사실은 묻지 않는다)을 얹는다. 질문은 번호 매긴 글로 묻고 답도 글로 받는다.
+- **의도 맞추기의 산출물** — 줄여 쓴 글(seed)과 그 옆 기록(audit) 대신 기록 파일 하나(`<의도 폴더>/<날짜>-<주제>-intent.md`, 머리 `type: intent-record`)를 남긴다. 원문과 라운드마다 받은 답을 글자 그대로 싣고, 모델의 글(질문 · 추천 · 넘김 · 메모)과는 절 제목 · 펜스 · 답 표시로 가른다. 끝 질문(「이어서 컨텍스트 쌓기」 · 「수정 필요」 · 「멈춤」) 하나로 닫고, 「이어서」 면 같은 턴에 `/spec-distill:context-build @<기록 경로>` 를 부른다 — 기본 브랜치도 detached HEAD 도 아닌 브랜치 위면 의도 맞추기가 그 파일을 먼저 커밋하고, 커밋하지 못했으면 컨텍스트 쌓기의 끝내기 커밋이 결과물과 함께 넣는다(기본 브랜치 위면 그 커밋도 하지 않고 손으로 커밋할 목록에 싣는다). 둘째 질문에서 컨텍스트 쌓기가 아닌 단계를 골랐으면 기록을 커밋했거나 git 저장소가 아닐 때만 그 단계를 부른다.
+- **컨텍스트 쌓기가 기록을 받는다** — 기록의 어느 줄이 사용자의 말인지 읽는 규칙은 `skills/context-build/references/record-input.md` 에 있다. 들어설 때 `record_source.py check` 로 brief 첫 칸에 싣지 못할 줄(목록 머리가 S 와 숫자로 시작하는 줄 · 줄을 나누는 다른 글자가 든 줄 등)을 걸러, 모델의 글이면 모델이 고치고 사용자의 글이면 바꿔 적을 말을 사용자에게 받는다 — 끝맺음에서 같은 판결이 나도 멈추지 않고 같은 길로 고친 뒤 다시 싣는다. 끝맺음은 싣기 전에 기록 전체에서 비밀값으로 보이는 값을 한 번 더 보고, 기록 전문을 brief 의 사용자 원문 첫 칸에 싣고 그 바로 위에 읽는 법 한 줄을 둔다. brief 리뷰 · 설계문서 리뷰 · coverage-mapper 도 그 줄대로 읽는다. 옛 seed(`type: intent-seed`)로 시작하는 길은 그대로 돈다.
+- 의도 맞추기 기록으로 시작한 컨텍스트 쌓기는 진입의 워크트리 질문(12.21.0)을 따르지 않는다 — 의도 맞추기가 이미 워크트리를 물었다.
+- git 저장소가 아닌 폴더에서는 의도 폴더 바로 아래에 있는 기록만 받는다 — 그 밖의 기록은 시작할 때 사유를 내고 멈춘다. git 저장소 안에서는 같은 작업 트리 안이고 링크를 거치지 않으면 어느 폴더의 기록이든 받는다.
+- codex 공동 리뷰 · 끄기 변수 `DEVBREW_SPEC_DISTILL_DISABLE_CODEX` 의 적용 자리가 둘(설계문서 리뷰 · brief 리뷰)이다. `DEVBREW_SPEC_DISTILL_DISABLE_WEB` 은 의도 맞추기의 이름 조회를 그대로 끈다.
+- `dependencies.md` 에 「부르는 바깥 skill」 절을 두고 `mattpocock-skills:grilling` 의 본 판(1.3.1)과 없을 때의 동작을 적는다. 의존 표에는 넣지 않는다 — 이 절의 칸은 스크립트가 재지 않는다. `plugin.json` 의 `dependencies` 로도 선언하지 않는다(선언하면 그 플러그인이 없을 때 spec-distill 전체가 꺼진다).
+
+### Removed
+- 의도 맞추기의 seed 압축 · 풀이 확인 질문 · seed 리뷰 라운드(문서 리뷰 엔진의 seed 자리)와 그 경고 원장.
+- 스크립트 `scripts/build_seed_inline_blob.py` · `scripts/seed_edit_diff.py` · `scripts/seed_edit_screen.py` · `scripts/check_seed.py`, seed 리뷰 프로필 `references/docreview-profiles/seed.md`, seed 템플릿 `templates/interview-seed-template.md`.
+
 ## [12.22.0] — 2026-12-19
 
 호출 이름(slash 명령 · skill 이름)은 그대로다. 기존 명령의 종료 코드의 뜻도 그대로다.
