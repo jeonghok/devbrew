@@ -332,7 +332,7 @@ TEAM_LAYOUT = "---\ntype: roadmap\nlayout: team\n---\n# r\n"
 
 
 class FillTargetArgs(FillRepo):
-    """대상 인자는 로드맵 형식이 정한다 — 맞지 않으면 2 와 사유 한 줄이고 아무것도 쓰지 않는다(`pr_confirm.py` 와 같다)."""
+    """대상 인자는 로드맵 형식이 정한다 — 맞지 않으면 2 와 사유 한 줄이고 아무것도 쓰지 않는다."""
 
     def refused(self, layout, target, why):
         self.roadmap.write_text(layout, encoding="utf-8")
@@ -381,18 +381,6 @@ class FillTargetArgs(FillRepo):
             self.assertEqual((rc, out), (2, ""), (job, out, err))
             self.assertTrue(err.startswith(M.PREFIX + "--job: "), err)
             self.assertFalse((self.w / ".claude").exists(), job)
-
-    def test_same_refusal_as_pr_confirm(self):
-        """같은 로드맵 · 같은 잘못된 인자에서 종료 코드와 사유 줄이 `pr_confirm.py` 와 같다."""
-        for layout, target in ((TEAM_LAYOUT, ("--pr", "7")), (OLD_LAYOUT, ("--job", "J1", "--plan", "2")),
-                               (TEAM_LAYOUT, ("--pr", "7", "--job", "J1", "--plan", "2"))):
-            self.roadmap.write_text(layout, encoding="utf-8")
-            rc, out, err = self.fill("--via", "session", target=target)
-            q = subprocess.run([sys.executable, str(SCRIPTS / "pr_confirm.py"), "--root", str(self.w), "--roadmap", RM,
-                                "--epic", "A1", "--spec", str(self.w / "none.md"), *target], env=env(),
-                               capture_output=True, encoding="utf-8")
-            self.assertEqual((rc, err), (q.returncode, q.stderr), (target, err, q.stderr))
-            self.assertEqual(rc, 2)
 
 
 class TemplateMatchesConstants(unittest.TestCase):
@@ -1304,7 +1292,7 @@ class DocLocks(unittest.TestCase):
 
     def test_step5_sends_merge_prep_worker(self):
         text = doc("references/conducting-step-5.md")
-        for word in ("merge_prep.py fill", "merge_prep.py check", "pr_confirm.py"):
+        for word in ("merge_prep.py fill", "merge_prep.py check"):
             self.assertTrue(word in text, word)
 
     def test_step5_and_team_guide_send_team_form_by_job_and_plan(self):
