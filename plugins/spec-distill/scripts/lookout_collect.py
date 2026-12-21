@@ -24,6 +24,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -42,6 +43,9 @@ MAP_BUDGET = 60.0            # worktree 목록과 지도 — 로드맵마다 상
 GH_BUDGET = 30.0             # GitHub — 물을 것 모으기와 질의 전부. 별칭이 많으면 질의가 여럿이다
 GH_TIMEOUT = 20.0            # GitHub 질의 하나 — 멈춘 질의 하나가 GitHub 몫을 다 쓰지 않게
 DOCS_BUDGET = 30.0           # 로드맵 문서 전부 — 로드맵 · 스펙 · 계획의 글과 커밋 시각, 끝난 에픽의 계획 찾기까지
+# `status` 한 번 전체의 상한(초) — 화면이 수집기를 180초 제한으로 부른다. 몫의 시간은 그 몫의 예산과 전체에서 남은 시간
+# 가운데 작은 쪽이고, 전체가 다 된 뒤에 차례가 온 레포와 세션 기록은 읽지 않는다(폴더 확인 · 세션 목록은 이 상한 밖이다).
+TOTAL_BUDGET = 150.0
 GH_KEYS = ("login", "open_issues", "prs", "prs_more")
 NOT_A_REPO_RC, NOT_A_REPO = 128, "not a git repository"   # git 이 레포 밖에서 내는 종료 코드와 오류 글(LC_ALL=C)
 
@@ -52,6 +56,19 @@ def _why(exc) -> str:
 
 def _problem(repo, part: str, ref: str, reason: str) -> dict:
     return {"repo": repo, "part": part, "ref": ref, "reason": reason}
+
+
+def _left(total) -> float:
+    """전체 시한에서 남은 초 — 다 됐으면 0."""
+    return max(0.0, total.end - time.monotonic())
+
+
+def _share(total, budget: float):
+    """몫의 시한 — 그 몫의 예산과 전체에서 남은 시간 가운데 작은 쪽."""
+    return cp.Deadline(min(budget, _left(total)))
+
+
+OUT_OF_TIME = "수집 전체의 시간(%d초)이 다 되어 %%s 읽지 못했다" % TOTAL_BUDGET
 
 
 def _git(folder: str, deadline, *args):
@@ -123,10 +140,10 @@ def blank_repo(common: str, folders: list, github: bool) -> dict:
             "github_state": "failed" if github else "skipped"}
 
 
-def read_github(repo: dict, folder: str, atlas: dict, add):
+def read_github(repo: dict, folder: str, atlas: dict, add, total):
     """GitHub 질의 — 성공이면 그 결과(roadmap_entry 에 넘길 것), 첫 질의가 실패하면 None 이고 사유를 problems 에. 일부만
     받았으면 받은 것을 돌려주고 나머지의 수와 까닭을 problems 에."""
-    deadline = cp.Deadline(GH_BUDGET)
+    deadline = _share(total, GH_BUDGET)
     try:
         branches, numbers, issues = le.wanted(folder, atlas, deadline)
         gh = lg.read(folder, branches, numbers, issues, timeout=GH_TIMEOUT, budget=deadline.left("gh"))
@@ -146,15 +163,15 @@ def read_github(repo: dict, folder: str, atlas: dict, add):
     return gh
 
 
-def fill_repo(repo: dict, trees: list, github: bool, problems: list):
+def fill_repo(repo: dict, trees: list, github: bool, problems: list, total):
     """repo 를 채운다 — 칸마다 읽는 대로 넣어서, 중간에 예외가 올라가도 읽힌 칸은 남는다. trees 에 worktree 경로를 더한다.
-    problems 줄의 repo 는 top, worktree 목록을 읽지 못해 top 이 없으면 받은 첫 폴더 글자다."""
+    problems 줄의 repo 는 top, worktree 목록을 읽지 못해 top 이 없으면 받은 첫 폴더 글자다. total 은 수집 전체의 시한이다."""
     first = repo["folders"][0]
 
     def add(part, ref, reason):
         problems.append(_problem(repo["top"] or first, part, ref, reason))
 
-    deadline = cp.Deadline(MAP_BUDGET)
+    deadline = _share(total, MAP_BUDGET)
     atlas = cp.atlas_empty(None)
     try:
         trees.extend(worktrees(first, deadline))
@@ -174,9 +191,9 @@ def fill_repo(repo: dict, trees: list, github: bool, problems: list):
         if why:
             add("roadmap", "", why)
     repo["github_url"] = github_url(first)
-    gh = read_github(repo, first, atlas, add) if github else None
+    gh = read_github(repo, first, atlas, add, total) if github else None
     state_root = state_root_for_common(Path(repo["common"]))
-    deadline = cp.Deadline(DOCS_BUDGET)
+    deadline = _share(total, DOCS_BUDGET)
     for rel, report in atlas.get("items") or []:
         try:
             item, found = le.roadmap_entry(first, rel, report, atlas, state_root, gh, deadline)
@@ -194,9 +211,20 @@ def _inside(path: str, top: str) -> bool:
     return os.path.commonpath([path, top]) == top
 
 
-def attach_sessions(entries: list, problems: list):
+def _record(session_id: str, total) -> tuple:
+    """(세션 기록의 칸, [(칸, 사유)]) — 전체 시간이 다 됐거나 읽다가 멈추면 칸은 모두 None 이고 사유가 하나 붙는다."""
+    if not _left(total):
+        return dict.fromkeys(ls.FIELDS), [("record", OUT_OF_TIME % "세션 기록을")]
+    try:
+        return ls.read_record(session_id)
+    except Exception as exc:  # noqa: BLE001 — 그 세션의 칸만 비운다
+        return dict.fromkeys(ls.FIELDS), [("record", "세션 기록을 읽다가 멈췄다 — %s" % _why(exc))]
+
+
+def attach_sessions(entries: list, problems: list, total):
     """세션 목록을 한 번 받아, 작업 폴더의 실제 경로가 어느 레포의 worktree 안인 세션을 그 레포에 싣는다. worktree 가
-    겹치면(한 레포가 다른 레포의 폴더 안) 가장 깊은 worktree 의 레포다. entries 는 [(repo, worktree 경로들)]."""
+    겹치면(한 레포가 다른 레포의 폴더 안) 가장 깊은 worktree 의 레포다. entries 는 [(repo, worktree 경로들)]. 세션 기록은
+    전체 시한(total) 안에서만 읽고, 다 된 뒤의 세션은 목록의 칸만 싣는다."""
     try:
         rows = ls.list_sessions()
     except ls.SessionsStop as exc:
@@ -210,10 +238,7 @@ def attach_sessions(entries: list, problems: list):
         if hit is None:
             continue
         repo = entries[hit][0]
-        try:
-            fields, why = ls.read_record(row["session_id"])
-        except Exception as exc:  # noqa: BLE001 — 그 세션의 칸만 비운다
-            fields, why = dict.fromkeys(ls.FIELDS), [("record", "세션 기록을 읽다가 멈췄다 — %s" % _why(exc))]
+        fields, why = _record(row["session_id"], total)
         repo["sessions"].append(dict(row, **fields))
         for field, reason in why:
             problems.append(_problem(repo["top"], "session", "%s %s" % (row["session_id"], field), reason))
@@ -226,17 +251,23 @@ def collect(folders: list, github: bool = True) -> dict:
     싣는다 — 다른 레포는 그대로다."""
     collected_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     groups, skipped, problems = group(folders)
+    total = cp.Deadline(TOTAL_BUDGET)
     entries = []
     for common, mine in groups:
         repo, trees = blank_repo(common, mine, github), []
+        if not _left(total):   # 전체 시간이 다 됐다 — 이 레포는 빈 채로 두고 읽지 못한 칸마다 사유를 싣는다
+            for part in ("roadmap", "sessions") + (("github",) if github else ()):
+                problems.append(_problem(mine[0], part, "", OUT_OF_TIME % "이 레포를"))
+            entries.append((repo, trees))
+            continue
         try:
-            fill_repo(repo, trees, github, problems)
+            fill_repo(repo, trees, github, problems, total)
         except Exception as exc:  # noqa: BLE001 — 이 레포만 멈춘다
             problems.append(_problem(repo["top"] or mine[0], "roadmap", "", "레포를 읽다가 멈췄다 — %s" % _why(exc)))
         entries.append((repo, trees))
     if entries:
         try:
-            attach_sessions(entries, problems)
+            attach_sessions(entries, problems, total)
         except Exception as exc:  # noqa: BLE001 — 세션은 그때까지 실은 것만 두고, 나머지 자료는 그대로 낸다
             problems.append(_problem(None, "sessions", "", "세션을 싣다가 멈췄다 — %s" % _why(exc)))
     return {"schema": SCHEMA, "collected_at": collected_at, "skipped": skipped,

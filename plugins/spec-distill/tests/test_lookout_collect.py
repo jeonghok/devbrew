@@ -615,6 +615,62 @@ class Budgets(InProcessRepo):
         self.assertEqual(self.paths(got), [rm(ALPHA)])
         self.assertEqual((got["repos"][0]["github_state"], got["repos"][0]["default_branch"]), ("ok", "trunk"))
 
+    def slow_trees(self, spend, seen):
+        """worktree 목록을 읽을 때마다 남은 시간을 seen 에 적고 spend 초를 쓴다."""
+        real = self.lc.worktrees
+
+        def trees(*args):
+            seen.append(args[-1].left("worktrees"))
+            self.now += spend
+            return real(*args)
+        return mock.patch.object(self.lc, "worktrees", trees)
+
+    def test_a_later_repo_gets_only_what_is_left_of_the_total(self):
+        self.assertEqual(self.lc.TOTAL_BUDGET, 150)
+        w2, seen = self.clone("w2"), []
+        with self.slow_trees(130, seen):                       # 첫 레포가 130초를 쓴다
+            self.lc.collect([str(self.w), str(w2)], github=False)
+        self.assertEqual(seen, [60, 20])                       # 둘째 레포의 지도 몫은 60초가 아니라 남은 20초다
+
+    def test_a_repo_after_the_total_budget_is_blank_with_a_reason(self):
+        w2, seen = self.clone("w2"), []
+        with self.slow_trees(150, seen):                       # 첫 레포가 전체 시간을 다 쓴다
+            got = self.lc.collect([str(self.w), str(w2)], github=False)
+        self.assertEqual(len(seen), 1)                         # 둘째 레포는 읽기를 시작하지 않는다
+        second = got["repos"][1]
+        self.assertEqual((second["roadmaps"], second["top"], second["sessions"]), ([], None, []))
+        self.assertEqual({(p["part"], p["ref"]) for p in got["problems"] if p["repo"] == str(w2)},
+                         {("roadmap", ""), ("sessions", "")})   # 로드맵도 세션도 읽지 못했다고 싣는다
+
+    def test_a_repo_after_the_total_budget_says_github_was_not_read(self):
+        w2, seen = self.clone("w2"), []
+        ok_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_branch": {}, "by_number": {},
+                 "issues": {}, "missing": [], "cut": 0}
+        with self.slow_trees(150, seen), mock.patch.object(self.lc.lg, "read", return_value=ok_gh):
+            got = self.lc.collect([str(self.w), str(w2)], github=True)
+        self.assertEqual(len(seen), 1)
+        second = got["repos"][1]
+        self.assertEqual((second["github_state"], second["github"]), ("failed", None))
+        mine = [p for p in got["problems"] if p["repo"] == str(w2)]
+        self.assertEqual({(p["part"], p["ref"]) for p in mine},
+                         {("roadmap", ""), ("sessions", ""), ("github", "")})   # GitHub 도 묻지 못했다고 싣는다
+        self.assertEqual(len({p["reason"] for p in mine}), 1, mine)            # 세 줄 모두 같은 「전체 시간」 사유다
+
+    def test_session_records_stop_at_the_total_budget(self):
+        rows = [{"pid": i, "session_id": "s-%d" % i, "cwd": str(self.w), "kind": None, "waiting_for": "input needed"}
+                for i in (1, 2)]
+
+        def slow_record(sid, *rest):
+            self.now += 150
+            return dict(dict.fromkeys(self.lc.ls.FIELDS), model="m-x"), []
+        with mock.patch.object(self.lc.ls, "list_sessions", return_value=rows), \
+                mock.patch.object(self.lc.ls, "read_record", slow_record):
+            got = self.lc.collect([str(self.w)], github=False)
+        sessions = got["repos"][0]["sessions"]
+        self.assertEqual([(s["pid"], s["model"], s["waiting_for"]) for s in sessions],
+                         [(1, "m-x", "input needed"), (2, None, "input needed")])   # 둘째는 목록의 칸만 실린다
+        self.assertEqual([p["ref"].split()[0] for p in got["problems"] if p["part"] == "session"], ["s-2"])
+
 
 if __name__ == "__main__":
     unittest.main()
