@@ -656,6 +656,17 @@ class Budgets(InProcessRepo):
                          {("roadmap", ""), ("sessions", ""), ("github", "")})   # GitHub 도 묻지 못했다고 싣는다
         self.assertEqual(len({p["reason"] for p in mine}), 1, mine)            # 세 줄 모두 같은 「전체 시간」 사유다
 
+    def test_github_gets_only_what_is_left_of_the_total(self):
+        _got, left = self.collect(worktrees=130)              # 지도 몫에서 130초를 쓴다 — 전체에서 20초가 남는다
+        self.assertEqual(left["wanted"], 20)                  # GitHub 몫은 30초가 아니라 남은 20초다
+        self.assertEqual(left["read"], (20, 20))
+
+    def test_documents_get_only_what_is_left_of_the_total(self):
+        got, left = self.collect(worktrees=55, read=80)       # 지도 55초 · GitHub 80초 — 전체에서 15초가 남는다
+        self.assertEqual(got["repos"][0]["github_state"], "ok")
+        self.assertEqual(left["roadmap_entry"], 15)           # 문서 몫은 30초가 아니라 남은 15초다
+        self.assertEqual(self.paths(got), [rm(ALPHA), rm(BETA)])
+
     def test_session_records_stop_at_the_total_budget(self):
         rows = [{"pid": i, "session_id": "s-%d" % i, "cwd": str(self.w), "kind": None, "waiting_for": "input needed"}
                 for i in (1, 2)]
