@@ -1,16 +1,16 @@
 # STATUS — 지휘 맥락 경제 — my-team 구조로 지휘 재설계 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md
-- 계산: 2026-12-21 18:18 +0900 · 기준 커밋 dac61ab3 · 지휘 세션 c1e94147
+- 계산: 2026-12-21 21:45 +0900 · 기준 커밋 57e72e38 · 지휘 세션 c1e94147
 
 ## 에픽
 - E2 리더 덜기와 다시 띄우기 · 일부 머지 3/4 · feature/leader-wording — 계획 · 계획 있음
-- E4 새 형식 켜기 전 수리 · 일부 머지 3/6 · feature/result-and-walk-repairs — 구현 중 · Spec: 트레일러 커밋 있음: docs/superpowers/plans/2026-12-19-team-layout-repairs-plan3.md
+- E4 새 형식 켜기 전 수리 · 일부 머지 3/6 · feature/result-and-walk-repairs — 구현 끝 · 구현 대조 절 있음: docs/superpowers/plans/2026-12-19-team-layout-repairs-plan3.md
 - E5 새 형식 켜기와 받는 길 · 대기 · 의존 미완료: E4
 - R5 이전 · 재측정 · 대기 · 의존 미완료: E2 · E4 · E5
 
 ## 열린 PR
-- 없음
+- E4 · #486 · feature/result-and-walk-repairs
 
 ## 기다리는 질문
 - 없음
@@ -23,9 +23,9 @@
 - 머지 뒤 · E2 계획 3 · 담당자 1 · -
 - 그 밖 · 이슈 445 회의 결과와 E4 의 겹침 · 담당자 1 · -
 - 그 밖 · 다른 로드맵(사람에게 쓰는 글, 리더 t4d)의 겹침 알림 · 담당자 1 · -
-- 구현 · E4 계획 3 결과 파일과 시작 묶음과 걸음 보기 · 담당자 1 · 2026-12-19 08:54 +0900
 - 구현 · E2 계획 4 낱말 · 담당자 1 · -
-- 그 밖 · 이슈 445 설계 세션의 청(HANDBOOK 락) · 담당자 1 · -
+- 설계 · E4 계획 4 앞 설계 고침 — HANDBOOK 락을 머리말만 견주게(b19와 AC34) · 담당자 1 · -
+- qg 리뷰 · recheck-pr486 · 담당자 1 · 2026-12-21 21:12 +0900
 
 ## 안 올린 규칙 고침
 - 0줄
