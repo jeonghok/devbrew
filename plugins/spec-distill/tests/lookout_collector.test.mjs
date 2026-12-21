@@ -10,6 +10,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { argv, parse, settle } from "../herdr/lookout/collector.js";
 import { accept } from "../herdr/lookout/store.js";
+import { W } from "../herdr/lookout/words.js";
 
 // ── 계획이 정한 테스트 ──
 
@@ -93,5 +94,13 @@ test("settle: a document that breaks accept ends as a failure that keeps the las
     const got = settle(first, ["/w"], { kind: "ok", doc: broken }, { github, at: 20 });
     assert.deepEqual([got.doc === first.doc, got.at, got.github_at], [true, 10, 10]);
     assert.ok(typeof got.error === "string" && got.error.length > 0, String(got.error));
+  }
+});
+
+// 마지막 리뷰 「화면 글」 — JSON 이 아닌 출력과 레포 목록이 없는 출력은 사용자에게 같은 일이다(받은 내용을 읽지 못했다).
+test("parse: output that is not JSON and output with no repos list give the same reason word (더한 시험)", () => {
+  for (const stdout of ["oops", '{"repos": null}']) {
+    const got = parse({ code: 0, stdout, stderr: "" });
+    assert.equal(got.why, W.unreadable, stdout);
   }
 });

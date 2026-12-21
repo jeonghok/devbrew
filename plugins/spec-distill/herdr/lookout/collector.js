@@ -26,9 +26,9 @@ export function parse({ code, stdout, stderr }) {
   try {
     doc = JSON.parse(stdout);
   } catch {
-    return { kind: "failed", why: W.line(W.notJson, err) };
+    return { kind: "failed", why: W.line(W.unreadable, err) };
   }
-  if (!isObject(doc) || !Array.isArray(doc.repos)) return { kind: "failed", why: W.line(W.noReposInOutput, err) };
+  if (!isObject(doc) || !Array.isArray(doc.repos)) return { kind: "failed", why: W.line(W.unreadable, err) };
   return { kind: "ok", doc };
 }
 
