@@ -55,8 +55,11 @@ function repoHead(t, g) {
   return headTitle(t, W.groupHead(repoName(g.repo), W.noRoadmapGroup));
 }
 
-function strayHead(t) {
-  return headTitle(t, W.noRepoGroup);
+// 그 세션의 머신에서 첫 수집이 아직 끝나지 않았다 — 레포 · 기록은 「불러오는 중」.
+const pending = (view, s) => !view.states.has(s.machine);
+
+function strayHead(t, view, g) {
+  return headTitle(t, g.rows.every((r) => pending(view, r.session)) ? W.loading : W.noRepoGroup);
 }
 
 function headRow(t) {
@@ -99,15 +102,17 @@ function placeCell(t, view, s) {
     .when(s.guessed === true, (el) => el.child(aside(t, W.guessed)));
 }
 
-// 모델과 effort — 수집기가 읽지 못한 값은 「확인할 수 없음」.
-function modelCell(t, s) {
+// 모델과 effort — 수집기가 읽지 못한 값은 「확인할 수 없음」. 그 머신의 첫 수집 전이면 「불러오는 중」.
+function modelCell(t, view, s) {
+  if (s.record == null && pending(view, s)) return textOf(t, W.loading, t.muted);
   const model = s.record?.model ?? null;
   const effort = s.record?.effort ?? null;
   const text = model === null && effort === null ? W.cannotTell : W.modelEffort(model ?? W.cannotTell, effort ?? W.cannotTell);
   return textOf(t, text);
 }
 
-function contextCell(t, s) {
+function contextCell(t, view, s) {
+  if (s.record == null && pending(view, s)) return textOf(t, W.loading, t.muted);
   const n = s.record?.context_tokens;
   return textOf(t, Number.isFinite(n) ? W.tokens(Math.round(n / 1000)) : W.cannotTell);
 }
@@ -147,8 +152,8 @@ function row(t, view, { session: s, depth }) {
     .child(cell("session", nameCell(t, s, depth)))
     .child(cell("machine", machineMark(t, `sessions-mark-${s.address}`, s.machine, s.cwd)))
     .child(cell("place", placeCell(t, view, s)))
-    .child(cell("model", modelCell(t, s)))
-    .child(cell("context", contextCell(t, s)))
+    .child(cell("model", modelCell(t, view, s)))
+    .child(cell("context", contextCell(t, view, s)))
     .child(cell("where", whereCell(t, s)))
     .child(cell("preview", previewButton(t, view, s)));
   return v_flex().child(line).children(recordRows(t, s, depth));
@@ -156,7 +161,7 @@ function row(t, view, { session: s, depth }) {
 
 // 묶음 — 머리 · 표 머리 · 줄. 머신은 줄마다 머신 표지로 보인다. 표는 칸의 최소 폭보다 좁으면 옆으로 스크롤된다.
 function groupBlock(t, view, g) {
-  const head = g.repo === null ? strayHead(t) : g.roadmap === null ? repoHead(t, g) : roadmapHead(t, g);
+  const head = g.repo === null ? strayHead(t, view, g) : g.roadmap === null ? repoHead(t, g) : roadmapHead(t, g);
   const key = `${g.machine ?? ""}|${g.repo?.common ?? ""}|${g.roadmap ?? ""}`;
   return v_flex().gap(4).child(head)
     .child(v_flex().id(`sessions-table-${key}`).overflow_x_scrollbar()

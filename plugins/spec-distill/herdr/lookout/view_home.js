@@ -4,6 +4,7 @@ import { div } from "gpui-kit";
 import { HoverCard, h_flex, v_flex } from "gpui-base";
 import { COLUMNS, columnOf, mergeCount, stageBar } from "./board.js";
 import { todo } from "./github.js";
+import { anyDoc, firstPending } from "./store.js";
 import { options, reason, waiting } from "./waiting.js";
 import { W } from "./words.js";
 import { SIZE, icon, machineMark, mergeText, prChip, repoName, section, stageColor, statusDot, waited } from "./ui.js";
@@ -109,9 +110,14 @@ function progressBlock(t, entry) {
     .children(roadmaps.map((roadmap) => roadmapRow(t, `home-epic-${entry.key}|${roadmap.key}`, roadmap, cut)));
 }
 
-function progressSection(t, repos) {
+// 로드맵이 하나도 없으면 — 첫 수집이 끝나지 않은 머신이 있으면 「불러오는 중」, 자료를 받은 머신이 있으면 「로드맵이
+// 없습니다」, 받은 자료가 없으면 아무것도 쓰지 않는다(옆줄의 머신 알림이 까닭을 보인다 — 확인하지 못한 것을 없다고 하지 않는다).
+function progressSection(t, view, repos) {
   const withRoadmaps = repos.filter((entry) => list(entry.repo.roadmaps).some(isObject));
-  const body = withRoadmaps.length === 0 ? aside(t, W.noRoadmaps) : withRoadmaps.map((entry) => progressBlock(t, entry));
+  let body = withRoadmaps.map((entry) => progressBlock(t, entry));
+  if (withRoadmaps.length === 0) {
+    body = firstPending(view.folders, view.states) ? aside(t, W.loading) : anyDoc(view.states) ? aside(t, W.noRoadmaps) : [];
+  }
   return section(t, icon("epic"), W.epicProgress, null, body);
 }
 
@@ -153,11 +159,17 @@ function githubSection(t, view, entry) {
     [div().text_size(SIZE.body).text_color(t.foreground).child(head), ...notes, ...body]);
 }
 
+// 레포를 하나도 받지 못했고 첫 수집이 끝나지 않은 머신이 있으면 — GitHub 칸 자리에 「불러오는 중」.
+function githubLoading(t) {
+  return section(t, null, W.github, null, aside(t, W.loading));
+}
+
 export function render(t, view) {
   const repos = reposOf(view);
   return v_flex().gap(24).p(16)
     .child(waitingSection(t, view))
-    .child(progressSection(t, repos))
+    .child(progressSection(t, view, repos))
     .child(workingSection(t, view))
-    .children(repos.map((entry) => githubSection(t, view, entry)));
+    .children(repos.length === 0 && firstPending(view.folders, view.states)
+      ? [githubLoading(t)] : repos.map((entry) => githubSection(t, view, entry)));
 }

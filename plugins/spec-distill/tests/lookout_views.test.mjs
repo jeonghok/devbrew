@@ -1,5 +1,6 @@
 // Lookout 화면 파일(view_*.js)의 누르기가 어디로 가는지 — 화면 껍데기 계획 Task 16(설계 §8 · AC15).
 // 전체 보드(Task 17)는 누를 곳이 없는지와 카드마다 무엇을 그렸는지(자료에서 온 값 — 번호 · 단계 낱말 · 모델 · 상태 색)를 본다.
+// 첫 수집 전(마지막 리뷰 I4)에는 맨 위 줄의 가장 오래 기다린 세션을 눌러 간 입력 대기 화면이 그 세션을 고른 항목으로 그리는지 본다.
 //
 // herdr 점검(test_lookout_mod_check.py)은 그리기가 터지는지만 보고 누르지는 못한다. 여기서는 node 가 화면 파일을 그대로
 // 읽게 `gpui-kit` · `gpui-base` 를 가짜 부품으로 바꿔 끼운다(node:module 의 registerHooks). 가짜 부품은 부른 메서드를
@@ -44,24 +45,29 @@ globalThis.LOOKOUT_FAKE_UI = {
   div: () => el("div"), svg: () => el("svg"), h_flex: () => el("h_flex"), v_flex: () => el("v_flex"),
   Link: { new: (id) => el("link").id(id) }, HoverCard: { new: (id) => el("hover").id(id) },
 };
-const FAKE = { "gpui-kit": ["div", "svg"], "gpui-base": ["h_flex", "v_flex", "Link", "HoverCard"] };
+// frame.js 는 herdr 의 run 을 떠 있는 블록의 누르기에만 쓴다 — 가짜는 부르지 않는다.
+globalThis.LOOKOUT_FAKE_HERDR = { run: () => { throw new Error("시험에서 herdr 의 run 을 불렀다"); } };
+const FAKE = { "gpui-kit": ["div", "svg"], "gpui-base": ["h_flex", "v_flex", "Link", "HoverCard"], herdr: ["run"] };
 registerHooks({
   resolve(spec, context, next) {
     if (!Object.hasOwn(FAKE, spec)) return next(spec, context);
-    const body = FAKE[spec].map((n) => `export const ${n} = globalThis.LOOKOUT_FAKE_UI.${n};`).join("\n");
+    const from = spec === "herdr" ? "LOOKOUT_FAKE_HERDR" : "LOOKOUT_FAKE_UI";
+    const body = FAKE[spec].map((n) => `export const ${n} = globalThis.${from}.${n};`).join("\n");
     return { url: `data:text/javascript,${encodeURIComponent(body)}`, shortCircuit: true };
   },
 });
 const { render: sessionsView } = await import("../herdr/lookout/view_sessions.js");
 const { render: homeView } = await import("../herdr/lookout/view_home.js");
 const { render: boardView } = await import("../herdr/lookout/view_board.js");
+const { render: inboxView } = await import("../herdr/lookout/view_inbox.js");
+const { emptyNote, frame } = await import("../herdr/lookout/frame.js");
 
 const FIXTURE = JSON.parse(readFileSync(new URL("./fixtures/lookout/seed.json", import.meta.url), "utf-8"));
 const THEME = new Proxy({}, { get: (_t, k) => String(k) });
 
 // 픽스처를 화면 객체로 — main.js 의 seeded() 와 view() 를 줄인 것. jump · peek 은 부른 주소를 calls 에 적는다.
 function viewOf(seed) {
-  const states = new Map(Object.entries(seed.docs).map(([k, doc]) =>
+  const states = new Map(Object.entries(seed.docs ?? {}).map(([k, doc]) =>
     [k === "" ? null : k, accept(null, doc, { github: true, at: seed.now })]));
   const list = terms(seed.raw);
   const calls = [];
@@ -180,4 +186,19 @@ test("board: each card draws number, title, stage word as given, then its owners
   // 짐작 표시는 짐작한 세션의 카드에만 하나 더 — 글 수로 본다(글자는 보지 않는다).
   const extra = (name) => cards[want.findIndex((w) => w[1] === name)].texts.length;
   assert.equal(extra("가져오기") - extra("화면 뼈대"), 1);
+});
+
+// 리뷰 I4 — 첫 수집 전에도 입력 대기 화면은 herdr 가 알린 세션을 그린다. 맨 위 줄의 가장 오래 기다린 세션을 누르면
+// 입력 대기 화면에서 그 세션이 고른 항목이다.
+test("first collection pending: the top bar's oldest waiting session lands on that inbox item", () => {
+  const { view, calls } = viewOf({ ...FIXTURE, docs: {} });
+  assert.equal(view.states.size, 0);                            // 전제: 받은 자료가 없다
+  assert.equal(emptyNote(view), null);                          // 화면 몸을 「불러오는 중」 한 줄로 바꾸지 않는다
+  press(byId(frame(THEME, view, null), "top-waiting"));
+  const [[kind, route]] = calls;
+  assert.deepEqual([kind, route.view], ["go", "inbox"]);
+  const root = inboxView(THEME, { ...view, route });
+  const picked = byId(root, `inbox-${route.pick}`);
+  assert.ok(picked.calls.some((c) => c[0] === "bg" && c[1] === "selected"), route.pick);
+  assert.ok(byId(root, "inbox-jump"));                          // 고른 항목의 버튼이 그려졌다
 });

@@ -9,7 +9,7 @@
 
 `Check` 의 시험은 계획이 정한 테스트다(Lookout 화면 껍데기 계획 Task 4 · Task 13 의 `test_frame_cases` · Task 14 의
 `test_home_cases` · Task 15 의 `test_inbox_cases` · Task 16 의 `test_sessions_cases` · Task 17 의 `test_board_cases`). 도우미 · `EMPTY` · `test_collected_data_reaches_the_frame` ·
-`test_repo_and_roadmap_notes_are_drawn` · `test_home_draws_each_section` · `test_home_sections_keep_their_order` ·
+`test_repo_and_roadmap_notes_are_drawn` · `test_top_bar_and_machine_notes_are_drawn`(마지막 리뷰 I6) · `test_home_draws_each_section` · `test_home_sections_keep_their_order` ·
 `test_inbox_draws_the_waiting_sessions` · `test_inbox_list_keeps_the_waiting_order` · `test_sessions_draw_each_column` ·
 `test_sessions_keep_their_order` · `test_board_draws_each_part` · `test_board_keeps_its_order` 은 구현이 더했다.
 SEED 의 선택 칸 `pick`(주소)은 main.js 가 첫 길의 `pick` 으로 쓴다(점검에서만 — 계획 Task 15).
@@ -35,6 +35,8 @@ SEED 의 선택 칸 `pick`(주소)은 main.js 가 첫 길의 `pick` 으로 쓴�
 - `sessions=None`        0 이면 herdr 가 알린 상태와 수집기의 세션 기록을 모두 뺀다(세션 줄이 하나도 없다 — 터미널 · 폴더 ·
                          레포는 그대로). 그 밖의 수는 받지 않는다.
 사유 글은 지어낸 값이다.
+
+`PENDING` — 첫 수집 전(수집 결과 없음). `NO_DATA` — 두 머신 모두 수집기를 찾지 못했다(수집은 끝났고 받은 자료가 없다).
 
 `check(..., stub_views=True)` 는 사본의 화면 파일(`view_*.js`)을 빈 화면으로 바꾼다 — 틀(frame.js)의 시험이 고른 화면이
 같은 값을 먼저 그리다 터지는 것과 섞이지 않게 한다.
@@ -143,6 +145,12 @@ def only(seed: dict, *, blocked: bool = True, missing: bool = False, schema: int
     return out
 
 
+def _no_data(seed: dict) -> dict:
+    out = _copy.deepcopy(seed)
+    out["docs"], out["missing"] = {}, ["", "lab"]
+    return out
+
+
 def changed(seed: dict, change) -> dict:
     """seed 의 깊은 사본에 change(사본)를 적용해 돌려준다."""
     out = _copy.deepcopy(seed)
@@ -193,6 +201,10 @@ def check(seed: dict, start: str, break_main: bool = False, poison_words: tuple 
         return done.returncode, done.stdout + done.stderr
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+PENDING = only(FIXTURE, docs=False)
+NO_DATA = _no_data(FIXTURE)
 
 
 @unittest.skipUnless(shutil.which("herdr-app"), "herdr-app 명령이 없어 화면 점검을 돌리지 못한다")
@@ -334,7 +346,8 @@ class Check(unittest.TestCase):
     def test_home_cases(self):                              # Task 14 — 계획이 정한 테스트
         cases = {"자료 전부": FIXTURE, "레포 하나": only(FIXTURE, repos=1), "레포 없음": only(FIXTURE, repos=0),
                  "GitHub 을 읽지 못함": only(FIXTURE, github="failed"), "GitHub 을 아직 묻지 않음": only(FIXTURE, github=None),
-                 "열린 PR 없음": only(FIXTURE, prs=0), "로드맵 없음": only(FIXTURE, roadmaps=0)}
+                 "열린 PR 없음": only(FIXTURE, prs=0), "로드맵 없음": only(FIXTURE, roadmaps=0),
+                 "첫 수집 전": PENDING, "받은 자료 없음": NO_DATA}
         for name, seed in cases.items():
             with self.subTest(name):
                 rc, out = check(seed, "home")
@@ -391,6 +404,18 @@ class Check(unittest.TestCase):
             ("짝 — 사유 없음", changed(FIXTURE, no_github_note("beta", "gamma")), ("prsAtLeast",), None),
             ("로드맵 없음", only(FIXTURE, roadmaps=0), ("noRoadmaps",), "progressSection"),
             ("짝 — 로드맵 있음", FIXTURE, ("noRoadmaps",), None),
+            ("짝 — 받은 자료가 없음(리뷰 I5)", NO_DATA, ("noRoadmaps",), None),
+            ("짝 — 첫 수집 전", PENDING, ("noRoadmaps",), None),
+            # 첫 수집 전(리뷰 I4) — herdr 가 알린 세션은 바로, 수집기 자료가 드는 자리만 「불러오는 중」
+            ("첫 수집 전의 기다리는 세션", changed(PENDING, lambda s: terminal_of(s, "t7").update(name=POISON)), (),
+             "waitingSection"),
+            ("첫 수집 전의 작업 중인 세션", changed(PENDING, lambda s: terminal_of(s, "t1").update(name=POISON)), (),
+             "workingSection"),
+            ("첫 수집 전의 에픽 진행", PENDING, ("loading",), "progressSection"),
+            ("첫 수집 전의 GitHub 칸", PENDING, ("github",), "githubLoading"),
+            ("짝 — 받은 자료가 없으면 GitHub 칸이 없다", NO_DATA, ("github",), None),
+            ("짝 — 자료를 받음", FIXTURE, ("loading",), None),
+            ("짝 — 받은 자료가 없음", NO_DATA, ("loading",), None),
             # 3 작업 중인 세션
             ("작업 중인 세션의 이름", changed(FIXTURE, lambda s: terminal_of(s, "t1").update(name=POISON)), (),
              "workingSection"),
@@ -456,7 +481,7 @@ class Check(unittest.TestCase):
     def test_inbox_cases(self):                             # Task 15 — 계획이 정한 테스트
         cases = {"자료 전부": FIXTURE, "입력 대기 없음": only(FIXTURE, blocked=False),
                  "질문이 아닌 것만": only(FIXTURE, questions=False), "기다린 때를 모르는 것만": only(FIXTURE, since=None),
-                 "고른 항목이 목록에 없음": dict(FIXTURE, pick="t-none")}
+                 "고른 항목이 목록에 없음": dict(FIXTURE, pick="t-none"), "첫 수집 전": PENDING, "받은 자료 없음": NO_DATA}
         for name, seed in cases.items():
             with self.subTest(name):
                 rc, out = check(seed, "inbox")
@@ -526,6 +551,10 @@ class Check(unittest.TestCase):
             ("짝 — 질문이지만 선택지를 붙이지 않음", changed(picked(FIXTURE, "t2"), t2_options_older_than(None)),
              ("answerInPreview",), None),
             ("터미널로 이동", FIXTURE, ("goToTerminal",), "detail"),
+            # 첫 수집 전(리뷰 I4) — herdr 가 알린 입력 대기를 바로 그린다
+            ("첫 수집 전의 목록", changed(PENDING, lambda s: terminal_of(s, "lab/t8").update(name=POISON)), (), "row"),
+            ("첫 수집 전의 고른 항목(맨 위 줄이 고르는 t7)", picked(PENDING, "t7"), ("goToTerminal",), "detail"),
+            ("짝 — 첫 수집 전에도 「불러오는 중」 이 없다", PENDING, ("loading",), None),
         ]
         for name, seed, words, where in cases:
             with self.subTest(name):
@@ -571,7 +600,8 @@ class Check(unittest.TestCase):
 
     def test_sessions_cases(self):                          # Task 16 — 계획이 정한 테스트
         cases = {"자료 전부": FIXTURE, "세션 없음": only(FIXTURE, sessions=0), "레포 하나": only(FIXTURE, repos=1),
-                 "수집 전(세션만 있음)": only(FIXTURE, docs=False), "수집기를 찾지 못한 머신": only(FIXTURE, missing=True)}
+                 "수집 전(세션만 있음)": only(FIXTURE, docs=False), "수집기를 찾지 못한 머신": only(FIXTURE, missing=True),
+                 "받은 자료 없음": NO_DATA}
         for name, seed in cases.items():
             with self.subTest(name):
                 rc, out = check(seed, "sessions")
@@ -680,6 +710,15 @@ class Check(unittest.TestCase):
             # 서브에이전트 · 백그라운드 기록
             ("기록", changed(FIXTURE, lambda s: terminal_of(s, "t4")["records"]["r2"].update(title=STRICT)), (),
              "recordRows"),
+            # 첫 수집 전(리뷰 I4) — 세션 줄은 바로, 레포 · 기록이 드는 자리만 「불러오는 중」
+            ("첫 수집 전의 세션 이름", changed(PENDING, lambda s: terminal_of(s, "t4").update(name=POISON)), (), "nameCell"),
+            ("첫 수집 전의 묶음 머리", PENDING, ("loading",), "strayHead"),
+            ("짝 — 첫 수집 전에는 「레포를 알 수 없는 세션」 이 아니다", PENDING, ("noRepoGroup",), None),
+            ("첫 수집이 끝나지 않은 머신의 모델", self.stray(changed(FIXTURE, lambda s: s["docs"].pop("lab"))), ("loading",),
+             "modelCell"),
+            ("짝 — 자료를 받음", FIXTURE, ("loading",), None),
+            ("짝 — 받은 자료가 없음", NO_DATA, ("loading",), None),
+            ("받은 자료가 없는 세션은 「레포를 알 수 없는 세션」", NO_DATA, ("noRepoGroup",), "strayHead"),
             ("짝 — 줄이 없는 터미널의 기록",
              changed(FIXTURE, lambda s: terminal_of(s, "t6").update(records={"r9": {"app": "claude-code", "state": "working",
                                                                                      "title": STRICT}})), (), None),
@@ -736,7 +775,7 @@ class Check(unittest.TestCase):
 
     def test_board_cases(self):                             # Task 17 — 계획이 정한 테스트
         cases = {"자료 전부": FIXTURE, "로드맵 없음": only(FIXTURE, roadmaps=0), "레포 하나": only(FIXTURE, repos=1),
-                 "team 형식만": only(FIXTURE, layout="team"), "수집 전": only(FIXTURE, docs=False)}
+                 "team 형식만": only(FIXTURE, layout="team"), "수집 전": only(FIXTURE, docs=False), "받은 자료 없음": NO_DATA}
         for name, seed in cases.items():
             with self.subTest(name):
                 rc, out = check(seed, "board")
@@ -784,6 +823,11 @@ class Check(unittest.TestCase):
             # 빈 화면
             ("로드맵 없음", only(FIXTURE, roadmaps=0), ("noRoadmaps",), "render"),
             ("짝 — 로드맵 있음", FIXTURE, ("noRoadmaps",), None),
+            ("짝 — 받은 자료가 없음(리뷰 I5)", NO_DATA, ("noRoadmaps",), None),
+            ("짝 — 첫 수집 전", PENDING, ("noRoadmaps",), None),
+            ("첫 수집 전(리뷰 I4)", PENDING, ("loading",), "render"),
+            ("짝 — 자료를 받음", FIXTURE, ("loading",), None),
+            ("짝 — 받은 자료가 없음", NO_DATA, ("loading",), None),
             # 레포 머리
             ("레포 이름", changed(FIXTURE, lambda s: repo_of(s, "beta").update(name=STRICT)), (), "repoHead"),
             ("머신 표지", FIXTURE, ("thisComputer",), ("machineMark", "repoHead")),

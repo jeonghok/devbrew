@@ -3,6 +3,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { COLUMNS, lanes } from "./board.js";
+import { anyDoc, firstPending } from "./store.js";
 import { W } from "./words.js";
 import { SIZE, icon, machineMark, mergeText, repoName, stageColor, statusDot } from "./ui.js";
 
@@ -118,6 +119,11 @@ export function render(t, view) {
     if (last && last.machine === it.machine && last.repo.common === it.repo.common) last.lanes.push(it);
     else groups.push({ machine: it.machine, repo: it.repo, lanes: [it] });
   }
-  if (groups.length === 0) return v_flex().p(16).child(aside(t, W.noRoadmaps));
+  // 줄이 없으면 — 첫 수집 전이면 「불러오는 중」, 자료를 받았으면 「로드맵이 없습니다」, 받은 자료가 없으면 빈 화면(옆줄의
+  // 머신 알림이 까닭을 보인다).
+  if (groups.length === 0) {
+    const note = firstPending(view.folders, view.states) ? W.loading : anyDoc(view.states) ? W.noRoadmaps : null;
+    return v_flex().p(16).when(note !== null, (el) => el.child(aside(t, note)));
+  }
   return v_flex().gap(32).p(16).children(groups.map((g) => repoBlock(t, g)));
 }

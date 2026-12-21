@@ -120,6 +120,18 @@ export function notFound(prev, folders, why) {
   return { doc: null, at: prev?.at ?? null, github_at: null, schema: "same", error: null, missing: { folders, why }, github_notes: {} };
 }
 
+// 첫 수집이 아직 끝나지 않은 머신이 있는가 — folders: 폴더가 있는 머신(Map 의 열쇠), states: 받은 MachineState.
+export function firstPending(folders, states) {
+  for (const machine of folders?.keys() ?? []) if (!states?.has(machine)) return true;
+  return false;
+}
+
+// 자료(doc)를 가진 머신이 있는가.
+export function anyDoc(states) {
+  for (const state of states?.values() ?? []) if (state?.doc != null) return true;
+  return false;
+}
+
 // 자료를 마지막으로 받은 때(ms) | null — 자료(doc)가 있는 머신만 본다.
 export function receivedAt(states) {
   let at = null;
