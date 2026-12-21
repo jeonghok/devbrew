@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""lookout_install.py — Lookout mod 를 herdr 의 mod 폴더에 넣고(필요하면) 연다. 인자는 받지 않는다.
+
+원본은 이 스크립트 옆 `../herdr/lookout`, 판은 `../.claude-plugin/plugin.json` 의 `version` 이다. 깔 자리는
+`<herdr 홈>/mods/lookout` — herdr 홈은 환경 변수 `HERDR_APP_HOME`, 없으면 `repo_defaults.HERDR_HOME`.
+깔린 폴더의 판 표지 `.lookout-install.json` 은 `{"installed_by": <플러그인 이름>, "version": <판>}` 이다.
+
+- 깔 자리가 없다 → 넣는다. 판 표지가 없거나 깨졌거나 `installed_by` 가 다르다 → 아무것도 바꾸지 않는다(rc 4).
+  판 표지의 판이 다르다 → 폴더를 통째로 새 것으로 바꾼다(herdr 가 써 넣은 파일 포함). 판이 같다 → 그대로 둔다.
+- 넣거나 바꿀 때는 herdr 홈 안, `mods/` 밖의 임시 폴더에 다 쓰고 판 표지까지 쓴 뒤 이름을 바꿔 넣는다 — 반쯤 복사된
+  폴더가 `lookout` 이라는 이름으로 보이지 않는다.
+- 연다: `herdr-app status` 의 `overlays` 에 `lookout` 이 없을 때만 `herdr-app do mod.open` 을 부른다 — 떠 있는 것을
+  다시 부르면 닫힌다.
+
+rc: 0 = 넣었거나 그대로 두고, 열었거나 이미 열려 있다 · 3 = `herdr-app` 명령이 없다(check_deps.py 의 줄을 낸다) ·
+4 = Lookout 이 넣지 않은 같은 이름의 폴더가 있다 · 5 = herdr-app 이 실패했다(그 오류 글을 그대로 낸다).
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import check_deps  # noqa: E402
+import repo_defaults  # noqa: E402
+
+PLUGIN_ROOT = HERE.parent
+NAME = "lookout"
+SOURCE = PLUGIN_ROOT / "herdr" / NAME
+MARKER = ".lookout-install.json"
+HERDR = "herdr-app"
+
+INSTALLED = "Lookout 을 넣었습니다 — %s"
+REPLACED = "Lookout 을 새 버전으로 바꿨습니다 — %s → %s"
+OPENED = "Lookout 을 열었습니다"
+ALREADY_OPEN = "Lookout 이 이미 열려 있습니다"
+FOREIGN = "같은 이름의 폴더가 이미 있어 넣지 않았습니다 — %s"
+
+
+class HerdrFailed(Exception):
+    """herdr-app 이 0 이 아닌 종료 코드로 끝났다. 값은 그 오류 글."""
+
+
+def herdr(exe: str, *args: str) -> str:
+    done = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if done.returncode != 0:
+        raise HerdrFailed(done.stderr or done.stdout)
+    return done.stdout
+
+
+def read_marker(target: Path):
+    """깔린 폴더의 판 표지(dict). 없거나 읽지 못하거나 깨졌으면 None."""
+    try:
+        value = json.loads((target / MARKER).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def place(home: Path, target: Path, marker: dict) -> None:
+    """원본을 herdr 홈 안 임시 폴더에 복사하고 판 표지를 쓴 뒤 깔 자리로 옮긴다. 깔린 폴더가 있으면 통째로 바꾼다."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=".lookout-install-", dir=str(home)))
+    try:
+        new = work / NAME
+        shutil.copytree(str(SOURCE), str(new))
+        (new / MARKER).write_text(json.dumps(marker, ensure_ascii=False) + "\n", encoding="utf-8")
+        if os.path.lexists(str(target)):
+            os.rename(str(target), str(work / "old"))
+        os.rename(str(new), str(target))
+    finally:
+        shutil.rmtree(str(work), ignore_errors=True)
+
+
+def main() -> int:
+    try:
+        getattr(sys.stdout, "reconfigure")(encoding="utf-8", errors="backslashreplace")
+    except (AttributeError, ValueError):
+        pass
+    exe = shutil.which(HERDR)
+    if exe is None:
+        return check_deps.main(["entry", "--plugin-root", str(PLUGIN_ROOT), "--need", HERDR])
+    manifest = json.loads((PLUGIN_ROOT / ".claude-plugin" / repo_defaults.VERSION_FILE).read_text(encoding="utf-8"))
+    mine = {"installed_by": manifest["name"], "version": manifest["version"]}
+    home = Path(os.environ.get("HERDR_APP_HOME") or os.path.expanduser(repo_defaults.HERDR_HOME))
+    target = home / "mods" / NAME
+    if not os.path.lexists(str(target)):
+        place(home, target, mine)
+        print(INSTALLED % mine["version"], flush=True)
+    else:
+        found = read_marker(target)
+        if found is None or found.get("installed_by") != mine["installed_by"]:
+            print(FOREIGN % target)
+            return 4
+        if found.get("version") != mine["version"]:
+            place(home, target, mine)
+            print(REPLACED % (found.get("version"), mine["version"]), flush=True)
+    try:
+        if NAME in json.loads(herdr(exe, "status")).get("overlays", []):
+            print(ALREADY_OPEN)
+        else:
+            herdr(exe, "do", "mod.open", json.dumps({"name": NAME}))
+            print(OPENED)
+    except HerdrFailed as exc:
+        sys.stderr.write(str(exc))
+        return 5
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
