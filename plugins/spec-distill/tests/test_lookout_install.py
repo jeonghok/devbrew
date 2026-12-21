@@ -6,6 +6,7 @@
 가짜다 — `PATH` 는 그 `bin/` 하나뿐이라 실제 `herdr-app` 은 불리지 않는다. 가짜는 받은 인자를 로그 파일에 한 줄씩 적고,
 `status` 에는 환경 변수 `FAKE_HERDR_STATUS` 가 가리키는 파일의 글을 낸다(꼴은 Task 1 Step 4 에서 실제 창으로 본 것).
 `FAKE_HERDR_LATE=<n>` 이면 `do` 를 처음 n 번 거절한다 — herdr 는 새 mod 폴더를 몇 초 뒤에야 알아본다.
+`FAKE_HERDR_TOGGLE=1` 이면 `do` 가 `status` 의 덮개를 여닫고, 열 때는 열고도 실패로 답한다.
 
 `Install` 의 시험 가운데 아홉은 계획이 정한 테스트다(Lookout 화면 껍데기 계획 Task 5). 도우미와 `More` 의 시험은 구현이
 더했다.
@@ -43,6 +44,16 @@ if sys.argv[1:2] == ["do"] and int(os.environ.get("FAKE_HERDR_LATE", "0")) > 0:
         asked = sum(json.loads(line)[:1] == ["do"] for line in f)
     if asked <= int(os.environ["FAKE_HERDR_LATE"]):
         json.dump({"error": 'no mod folder "lookout"'}, sys.stdout)
+        sys.exit(1)
+if sys.argv[1:2] == ["do"] and os.environ.get("FAKE_HERDR_TOGGLE"):
+    with open(os.environ["FAKE_HERDR_STATUS"], encoding="utf-8") as f:
+        now = json.load(f)
+    was_open = "lookout" in now["overlays"]
+    now["overlays"] = [] if was_open else ["lookout"]
+    with open(os.environ["FAKE_HERDR_STATUS"], "w", encoding="utf-8") as f:
+        json.dump(now, f)
+    if not was_open:
+        sys.stderr.write("the window did not answer\\n")
         sys.exit(1)
 if sys.argv[1:2] == ["status"]:
     with open(os.environ["FAKE_HERDR_STATUS"], encoding="utf-8") as f:
@@ -229,10 +240,10 @@ class More(Base):
 class Late(Base):
     """herdr 가 방금 놓은 폴더를 아직 모른다 — `mod.open` 이 「no mod folder」 로 거절한다(실제 창 · 떼어 낸 창에서 봄)."""
 
-    def run_with_wait(self, seconds, late):
+    def run_with_wait(self, seconds, late=0, **extra):
         code = ("import sys; sys.path.insert(0, %r); import lookout_install as m; m.NOTICE_WAIT = %r; m.NOTICE_PAUSE = 0.01; "
                 "sys.exit(m.main())" % (str(SCRIPT.parent), seconds))
-        done = subprocess.run([sys.executable, "-c", code], env=self.env(FAKE_HERDR_LATE=str(late)),
+        done = subprocess.run([sys.executable, "-c", code], env=self.env(FAKE_HERDR_LATE=str(late), **extra),
                               capture_output=True, text=True, encoding="utf-8", timeout=60)
         return done.returncode, done.stdout + done.stderr
 
@@ -248,6 +259,12 @@ class Late(Base):
         self.clear_calls()
         self.assertEqual(self.run_with_wait(30, late=2)[0], 0)
         self.assertEqual(len(self.calls("do")), 3)
+
+    def test_a_retry_never_closes_an_open_overlay(self):    # mod.open 은 토글이다 — 실패로 답했어도 떠 있으면 다시 부르지 않는다
+        rc, out = self.run_with_wait(30, FAKE_HERDR_TOGGLE="1")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(len(self.calls("do")), 1)
+        self.assertEqual(json.loads(self.status.read_text(encoding="utf-8"))["overlays"], ["lookout"])
 
     def test_gives_up_with_herdrs_own_error(self):
         rc, out = self.run_with_wait(0.2, late=10 ** 6)

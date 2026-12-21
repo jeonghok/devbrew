@@ -75,7 +75,7 @@ def only(seed: dict, *, blocked: bool = True, missing: bool = False, schema: int
     """머리 주석의 「only」 를 보라. 넘긴 seed 는 고치지 않는다."""
     out = _copy.deepcopy(seed)
     if not blocked:
-        for a in out["raw"]["agents"]:
+        for a in out["raw"]["agents"] + out["raw"]["terminals"]:
             if a.get("status") == "blocked":
                 a["status"] = "working"
     if missing:

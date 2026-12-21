@@ -13,7 +13,8 @@
 - 연다: `herdr-app status` 의 `overlays` 에 `lookout` 이 없을 때만 `herdr-app do mod.open` 을 부른다 — 떠 있는 것을
   다시 부르면 닫힌다.
 - herdr 는 `mods/` 에 새로 생긴 폴더를 바로 알아보지 못한다 — 그동안 `mod.open` 은 「no mod folder」 로 실패한다(herdr-app
-  0.1.21 에서 재니 1초 안부터 12초까지였다). 그래서 이번에 폴더를 놓았으면 열릴 때까지 `NOTICE_WAIT` 초 동안 다시 부른다.
+  0.1.21 에서 재니 1초 안부터 13초까지였다). 그래서 이번에 폴더를 놓았으면 열릴 때까지 `NOTICE_WAIT` 초 동안 다시 부른다.
+  다시 부르기 전에도 매번 `status` 를 본다.
 
 rc: 0 = 넣었거나 그대로 두고, 열었거나 이미 열려 있다 · 3 = `herdr-app` 명령이 없다(check_deps.py 의 줄을 낸다) ·
 4 = Lookout 이 넣지 않은 같은 이름의 폴더가 있다 · 5 = herdr-app 이 실패했다(그 오류 글을 그대로 낸다).
@@ -60,13 +61,16 @@ def herdr(exe: str, *args: str) -> str:
     return done.stdout
 
 
-def open_mod(exe: str, wait: float) -> None:
-    """`mod.open` 을 부른다. 실패하면 `wait` 초가 지날 때까지 다시 부르고, 그래도 안 되면 마지막 오류를 올린다."""
+def open_mod(exe: str, wait: float) -> str:
+    """덮개가 떠 있지 않으면 `mod.open` 을 부르고, 낼 글을 돌려준다. 실패하면 `wait` 초가 지날 때까지 처음부터 다시 하고,
+    그래도 안 되면 마지막 오류를 올린다."""
     until = time.monotonic() + wait
     while True:
+        if NAME in json.loads(herdr(exe, "status")).get("overlays", []):
+            return ALREADY_OPEN
         try:
             herdr(exe, "do", "mod.open", json.dumps({"name": NAME}))
-            return
+            return OPENED
         except HerdrFailed:
             if time.monotonic() >= until:
                 raise
@@ -124,11 +128,7 @@ def main() -> int:
             placed = True
             print(REPLACED % (found.get("version"), mine["version"]), flush=True)
     try:
-        if NAME in json.loads(herdr(exe, "status")).get("overlays", []):
-            print(ALREADY_OPEN)
-        else:
-            open_mod(exe, NOTICE_WAIT if placed else 0)
-            print(OPENED)
+        print(open_mod(exe, NOTICE_WAIT if placed else 0))
     except HerdrFailed as exc:
         sys.stderr.write(str(exc))
         return 5

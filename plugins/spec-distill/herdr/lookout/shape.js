@@ -16,7 +16,7 @@ export function machineOf(address) {
 const reasonText = (msg) => (typeof msg === "string" ? msg.replace(/^\s*answer:\s*/, "") : null);
 
 // 그 터미널의 상태와 그 상태가 된 때. agents() 는 pane 이 있는 터미널만 싣는다 — 그 값을 먼저 쓰고, 거기 없으면(hc 로
-// 띄워 pane 이 없는 담당자 세션) 터미널의 것을 쓴다. error 는 herdr 가 agents() 에서 하듯 blocked 로 읽는다.
+// 띄워 pane 이 없는 담당자 세션) 터미널의 것을 쓴다. error 는 herdr 옆줄(mods/agents)이 그런 터미널에 하듯 blocked 로 읽는다.
 function statusOf(agent, t) {
   if (agent) return { status: orNull(agent.status), since: orNull(agent.since) };
   return { status: t.status === "error" ? "blocked" : orNull(t.status), since: orNull(t.status_ms) };
