@@ -1,5 +1,20 @@
 # Changelog
 
+## [12.22.0] — 2026-12-19
+
+호출 이름(slash 명령 · skill 이름)은 그대로다. 기존 명령의 종료 코드의 뜻도 그대로다.
+
+### Added
+- **Lookout 수집기** — `scripts/lookout_collect.py status [--no-github] <폴더>…` 는 폴더마다 레포의 현황(브랜치 · 워크트리 · 로드맵 에픽의 단계 · PR · 세션)을 JSON 으로 낸다. 읽기만 하고 fetch 하지 않는다. `--no-github` 는 GitHub 조회를 건너뛴다. 읽지 못한 부분은 `problems` 에 사유를 싣고 종료 코드는 0 이다(인자가 틀렸을 때만 2). `scripts/lookout_collect.py doc …` 는 문서 본문을 읽어 낸다.
+  - GitHub 은 PR · 이슈 번호와 브랜치를 60개씩 나눠 묻는다. 뒤 질의가 실패하면 그때까지 받은 것을 싣고 까닭을 `problems` 에 싣는다.
+  - 레포마다 지도(worktree 목록 포함) 60초 · GitHub 30초 · 로드맵 문서 30초를 따로 쓴다. 한 몫이 늦어도 다른 몫의 시간은 줄지 않는다.
+- `scripts/control_plane.py show --json` — 끝난 로드맵까지 모든 로드맵의 보고서(atlas)를 JSON 으로 낸다(캐시를 읽지도 쓰지도 않는다). 수집기는 단계를 다시 계산하지 않고 이 낱말을 그대로 싣는다.
+- **세션 기록의 새로 기대는 칸** — 수집기가 세션 기록에서 모델 · effort · 컨텍스트 토큰 · 마지막 답의 첫 줄 · 열린 질문 창의 선택지를 읽는다(`message.model` · `usage` · `params.output_config.effort` · `tool_use` · `tool_result`). 옮기는 글은 마지막 답의 첫 줄과 열려 있는 질문 창의 선택지 이름 · 설명뿐이다. 칸 목록과 확인한 판(Claude Code 2.1.346)은 `dependencies.md` 「세션 기록」 에 있다.
+- 세션 목록은 `claude agents --json`(`pid` · `sessionId` · `cwd` · `kind`)에서 읽는다. 이 명령이 없거나 실패하면 세션 칸을 비우고 사유를 싣는다.
+
+### Changed
+- **로드맵 상태 계산을 동시에** — 로드맵이 여럿이면 컨트롤 플레인(`show` · 수집기)이 상태 계산을 프로세서 수까지 동시에 돌린다. 상태줄은 하나씩 돈다(3초 안에 못 끝나는 레포에서 프로세서만 태우지 않게). 결과의 차례 · 내용은 그대로고, 컨트롤 플레인의 시간 예산(`show` 30초 · 상태줄 3초)도 그대로다.
+
 ## [12.21.0] — 2026-12-19
 
 호출 이름(slash 명령 · skill 이름)은 그대로다.
