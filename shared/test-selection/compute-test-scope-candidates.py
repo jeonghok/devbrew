@@ -184,19 +184,21 @@ def read_heads_tree(locks):
     try:
         res = subprocess.run(GIT + ["cat-file", "--batch"], input=req, stdout=subprocess.PIPE)
     except OSError as e:
-        die4("`# guards:` 락을 읽을 git 을 실행하지 못했다(" + str(e) + ")")
+        die4("`# guards:` 락을 읽을 git 을 실행하지 못했다(" + reason(e) + ")")
     if res.returncode != 0:
         die4("`# guards:` 락의 내용을 git 에서 읽지 못했다")
     out, pos = res.stdout, 0
     for n, oid in blobs:
         nl = out.find(b"\n", pos)
-        header = out[pos:nl].split(b" ") if nl >= 0 else []
+        line = out[pos:nl] if nl >= 0 else out[pos:]
+        header = line.split(b" ") if nl >= 0 else []
         if len(header) != 3 or header[0] != oid.encode("ascii") or header[1] != b"blob":
-            unreadable_lock(n)
+            got = line.decode("utf-8", "replace").strip()
+            unreadable_lock(n, "git 의 답: " + show(got) if got else "git 이 답하지 않았다")
         size = int(header[2])
         body = out[nl + 1:nl + 1 + size]
         if len(body) != size:
-            unreadable_lock(n)
+            unreadable_lock(n, "git 이 준 내용이 선언한 크기보다 짧다")
         heads[n] = body.split(b"\n")[:30]
         pos = nl + 1 + size + 1
     return heads
