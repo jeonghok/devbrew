@@ -108,20 +108,23 @@ if python3 -m pytest --version >/dev/null 2>&1; then
   mkrepo sx; put pytest.ini '[pytest]'
   put tests/test_x.py $'def test_b():\n    assert True'
   put tests/test_y.py $'def test_y():\n    assert 0'
+  put tests/t.sh $'#!/usr/bin/env bash\nexit 0'; chmod +x "$W/tests/t.sh"
   push_base
   put tests/test_x.py $'import pytest\n\ndef test_b():\n    assert True\n\ndef test_ab():\n    assert 0\n\n@pytest.mark.parametrize("v", [1])\ndef test_p(v):\n    assert v == 0'
   put tests/test_y.py $'def test_y():\n    assert True'
+  put tests/t.sh $'#!/usr/bin/env bash\nexit 1'
   resfile jobs/J1/results/implement-1.md "본 실패: tests/test_x.py::test_a" "본 실패: tests/test_x.py::test_ab" \
     "본 실패: tests/test_x.py: tests/test_x.py::test_ab" "본 실패: tests/test_x.py::test_p" "본 실패: tests/test_x.py::test_p[1]" \
-    "본 실패: test_ab" "본 실패: tests/test_y.py" "본 실패: tests/test_x.py"
+    "본 실패: test_ab" "본 실패: tests/test_y.py" "본 실패: tests/test_x.py" "본 실패: tests/t.sh"
   branch_with feature/sx
   plain="$(mc --branch feature/sx)"; plain_rc=$?
-  assert_contains "$plain" "이 브랜치에만 있는 실패 2개: tests/test_x.py: tests/test_x.py::test_ab · tests/test_x.py: tests/test_x.py::test_p[1]" "이름 견주기: 바탕 — 새 실패 둘이 <단위>: <이름> 꼴이다"
+  assert_contains "$plain" "이 브랜치에만 있는 실패 3개: tests/test_x.py: tests/test_x.py::test_ab · tests/test_x.py: tests/test_x.py::test_p[1]" "이름 견주기: 바탕 — 새 실패 둘이 <단위>: <이름> 꼴이다"
   assert_contains "$plain" "기본 브랜치에만 있는 실패(고쳐짐) 1개: tests/test_y.py" "이름 견주기: 바탕 — 고쳐진 단위는 단위만 나온다"
+  assert_contains "$plain" " · tests/t.sh — 이름 대조 불가 — 단위 수준만" "이름 견주기: 바탕 — 이름을 뽑지 못한 셸 단위는 <단위> — <사유> 꼴이다"
   out="$(mc --branch feature/sx --result jobs/J1/results/implement-1.md)"; rc=$?
   assert_eq "$(printf '%s\n' "$out" | grep '^- 알림: 담당자가 결과 파일에 적은 실패')" \
     "- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조에 나오지 않은 이름 4개: tests/test_x.py::test_a · tests/test_x.py::test_p · test_ab · tests/test_x.py — 담당자가 적은 글이고 기계가 확인한 것이 아니다" \
-    "이름 견주기: test_ab 만 실패하면 test_a 를 알리고, 단위를 뗀 이름 · 항목 글자 · 매개변수 붙은 이름 · 단위만인 항목은 나온 것으로 센다"
+    "이름 견주기: test_ab 만 실패하면 test_a 를 알리고, 단위를 뗀 이름 · 항목 글자 · 매개변수 붙은 이름 · 이름 없는 항목의 단위는 나온 것으로 센다"
   assert_eq "$rc $(core "$out")" "$plain_rc $(core "$plain")" "이름 견주기: 판정 · 종료 코드 · 실패 줄은 결과 파일을 주지 않았을 때와 같다"
 else
   no "pytest 가 없어 1c 번 장면을 돌리지 못했다 — 이 기계에 pytest 를 깔고 다시 돈다"
