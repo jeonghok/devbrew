@@ -17,7 +17,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GROUPS, groupOf, grouped, ciOf, mergeOf, reviewOf, safeUrl, openCount } from "../herdr/lookout/github.js";
+import { GROUPS, groupOf, grouped, ciOf, mergeOf, reviewOf, safeUrl, openCount, todo } from "../herdr/lookout/github.js";
 import { W } from "../herdr/lookout/words.js";
 
 const pr = (over) => ({ number: 1, author: "me", draft: false, ci: "SUCCESS", merge_state: "BLOCKED", mergeable: "MERGEABLE",
@@ -155,4 +155,22 @@ test("every mark and group these functions give has a word on screen (더한 시
   for (const v of values((m) => mergeOf(pr({ merge_state: m })), ["DIRTY", "BEHIND", "BLOCKED", "CLEAN", "HAS_HOOKS"])) assert.equal(typeof W.merge[v], "string", v);
   for (const v of values((r) => reviewOf(pr({ review_decision: r })), ["APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"])) assert.equal(typeof W.review[v], "string", v);
   for (const g of GROUPS) assert.equal(typeof W.groups[g], "string", g);
+});
+
+test("todo: groups with PRs only, in GROUPS order; head counts are the fix and review groups (더한 시험 · Task 14)", () => {
+  // 받은 차례는 GROUPS 와 거꾸로다 — 묶음 차례가 받은 차례를 따르면 실패한다. 리뷰할 것 · 머지 준비는 비어 있다.
+  const prs = [
+    pr({ number: 1, draft: true }),                                         // 초안
+    pr({ number: 2 }),                                                      // 기다리는 중
+    pr({ number: 3, ci: "FAILURE" }),                                       // 고칠 것
+    pr({ number: 4, merge_state: "DIRTY" }),                                // 고칠 것
+  ];
+  const box = todo(prs, "me");
+  assert.deepEqual(box.groups.map((g) => g.group), ["fix", "waiting", "draft"]);
+  assert.deepEqual(box.groups.map((g) => g.prs.map((x) => x.number)), [[3, 4], [2], [1]]);
+  assert.equal(box.fix, 2);                                                 // 열린 PR 넷 가운데 둘
+  assert.equal(box.review, 0);
+  const asked = todo([pr({ number: 5, author: "you", review_requests: ["me"] }), pr({ number: 6, author: "you" })], "me");
+  assert.deepEqual([asked.fix, asked.review], [0, 1]);
+  assert.deepEqual(todo([], "me"), { fix: 0, review: 0, groups: [] });
 });

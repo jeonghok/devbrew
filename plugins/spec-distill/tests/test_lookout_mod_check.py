@@ -9,7 +9,7 @@
 
 `Check` 의 시험은 계획이 정한 테스트다(Lookout 화면 껍데기 계획 Task 4 · Task 13 의 `test_frame_cases` · Task 14 의
 `test_home_cases`). 도우미 · `EMPTY` · `test_collected_data_reaches_the_frame` · `test_repo_and_roadmap_notes_are_drawn` ·
-`test_home_draws_each_section` 은 구현이 더했다.
+`test_home_draws_each_section` · `test_home_sections_keep_their_order` 은 구현이 더했다.
 
 `only(seed, **바꿀 것)` — 픽스처의 깊은 사본에서 일부만 바꾼 SEED(판정 C20 — 기본값은 모두 「바꾸지 않음」):
 - `blocked=True`         False 면 herdr 가 알린 `blocked` 상태를 모두 `working` 으로 바꾼다(입력 대기 없음).
@@ -353,6 +353,34 @@ class Check(unittest.TestCase):
                     self.assertNotEqual(rc, 0)
                     self.assertIn(f"at {where} (", out)
                     self.assertIn("view_home.js", out)
+
+
+    def test_home_sections_keep_their_order(self):          # 절 차례 1 › 2 › 3 › 4(Task 14 리뷰 I1)
+        # 두 절의 값을 함께 오염시키면 화면은 먼저 만드는 절에서 터진다 — 앞 절의 함수 이름은 있고 뒤 절의 이름은 없다.
+        # 혼자 오염시켰을 때 뒤 절이 터지는 짝은 `test_home_draws_each_section` 에 있다.
+        def t7(s):
+            terminal_of(s, "t7").update(name=POISON)
+
+        def e1(s):
+            next(e for e in repo_of(s, "alpha")["roadmaps"][0]["epics"] if e["id"] == "E1").update(title=POISON)
+
+        def t1(s):
+            terminal_of(s, "t1").update(name=POISON)
+
+        def both(a, b):
+            return changed(FIXTURE, lambda s: (a(s), b(s)))
+        cases = [  # (이름, SEED, 바꾼 글, 앞 절, 뒤 절)
+            ("1 › 2", both(t7, e1), (), "waitingSection", "epicCard"),
+            ("1 › 3", both(t7, t1), (), "waitingSection", "workingSection"),
+            ("2 › 3", both(e1, t1), (), "epicCard", "workingSection"),
+            ("3 › 4", changed(FIXTURE, t1), ("withCountAtLeast",), "workingSection", "githubSection"),
+        ]
+        for name, seed, words, first, later in cases:
+            with self.subTest(name):
+                rc, out = check(seed, "home", poison_words=words)
+                self.assertNotEqual(rc, 0)
+                self.assertIn(f"at {first} (", out)
+                self.assertNotIn(f"at {later} (", out)
 
 
 if __name__ == "__main__":

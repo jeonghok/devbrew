@@ -46,6 +46,16 @@ export function grouped(prs, login) {
   return out;
 }
 
+// 레포의 GitHub 칸 — 머리의 고칠 것 · 리뷰할 것 수와, PR 이 있는 묶음만 GROUPS 차례로({ group, prs }).
+export function todo(prs, login) {
+  const g = grouped(prs, login);
+  return {
+    fix: g.fix.length,
+    review: g.review.length,
+    groups: GROUPS.filter((k) => g[k].length > 0).map((k) => ({ group: k, prs: g[k] })),
+  };
+}
+
 // 링크로 열 주소 — 글이고 `https://github.com/` 로 시작할 때만.
 export function safeUrl(url) {
   return typeof url === "string" && url.startsWith("https://github.com/") ? url : null;

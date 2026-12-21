@@ -3,7 +3,7 @@
 import { div } from "gpui-kit";
 import { HoverCard, h_flex, v_flex } from "gpui-base";
 import { COLUMNS, columnOf, mergeCount, stageBar } from "./board.js";
-import { GROUPS, grouped } from "./github.js";
+import { todo } from "./github.js";
 import { options, reason, waiting } from "./waiting.js";
 import { W } from "./words.js";
 import { SIZE, icon, machineMark, mergeText, prChip, repoName, section, stageColor, statusDot, waited } from "./ui.js";
@@ -140,14 +140,14 @@ function githubSection(t, view, entry) {
   const gh = isObject(repo.github) ? repo.github : null;
   if (gh === null) return section(t, scope, W.github, null, notes);
   const prs = list(gh.prs).filter(isObject);
-  const groups = grouped(prs, typeof gh.login === "string" ? gh.login : null);
+  const box = todo(prs, typeof gh.login === "string" ? gh.login : null);
   const count = (label, n) => (gh.prs_more === true ? W.withCountAtLeast(label, n) : W.withCount(label, n));
-  const head = W.line(count(W.groups.fix, groups.fix.length), count(W.groups.review, groups.review.length),
+  const head = W.line(count(W.groups.fix, box.fix), count(W.groups.review, box.review),
     Number.isInteger(gh.open_issues) ? W.withCount(W.openIssues, gh.open_issues) : null);
-  const body = prs.length === 0 ? [aside(t, W.noOpenPrs)] : GROUPS.filter((g) => groups[g].length > 0).map((g) =>
+  const body = prs.length === 0 ? [aside(t, W.noOpenPrs)] : box.groups.map(({ group, prs: items }) =>
     v_flex().gap(4)
-      .child(div().text_size(SIZE.aside).font_semibold().text_color(t.muted).child(W.withCount(W.groups[g], groups[g].length)))
-      .child(h_flex().flex_wrap().gap(6).children(groups[g].map((pr) => prChip(t, `home-pr-${key}|${pr.number}`, pr)))));
+      .child(div().text_size(SIZE.aside).font_semibold().text_color(t.muted).child(W.withCount(W.groups[group], items.length)))
+      .child(h_flex().flex_wrap().gap(6).children(items.map((pr) => prChip(t, `home-pr-${key}|${pr.number}`, pr)))));
   return section(t, scope, W.github, null,
     [div().text_size(SIZE.body).text_color(t.foreground).child(head), ...notes, ...body]);
 }
