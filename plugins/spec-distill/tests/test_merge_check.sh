@@ -102,6 +102,31 @@ else
   no "pytest 가 없어 1b 번 장면을 돌리지 못했다 — 이 기계에 pytest 를 깔고 다시 돈다"
 fi
 
+# 1c — 본 실패 이름은 대조 항목이 가리키는 이름과 글자가 같을 때만 나온 것이다(탐지 경로 — 항목은 `<단위>: <이름>` · 단위만).
+#   앞머리가 같은 다른 테스트(test_a · test_ab) · 매개변수를 뗀 이름 · 짧은 이름 · 이름이 있는 항목의 단위는 가를 수 없어 알린다.
+if python3 -m pytest --version >/dev/null 2>&1; then
+  mkrepo sx; put pytest.ini '[pytest]'
+  put tests/test_x.py $'def test_b():\n    assert True'
+  put tests/test_y.py $'def test_y():\n    assert 0'
+  push_base
+  put tests/test_x.py $'import pytest\n\ndef test_b():\n    assert True\n\ndef test_ab():\n    assert 0\n\n@pytest.mark.parametrize("v", [1])\ndef test_p(v):\n    assert v == 0'
+  put tests/test_y.py $'def test_y():\n    assert True'
+  resfile jobs/J1/results/implement-1.md "본 실패: tests/test_x.py::test_a" "본 실패: tests/test_x.py::test_ab" \
+    "본 실패: tests/test_x.py: tests/test_x.py::test_ab" "본 실패: tests/test_x.py::test_p" "본 실패: tests/test_x.py::test_p[1]" \
+    "본 실패: test_ab" "본 실패: tests/test_y.py" "본 실패: tests/test_x.py"
+  branch_with feature/sx
+  plain="$(mc --branch feature/sx)"; plain_rc=$?
+  assert_contains "$plain" "이 브랜치에만 있는 실패 2개: tests/test_x.py: tests/test_x.py::test_ab · tests/test_x.py: tests/test_x.py::test_p[1]" "이름 견주기: 바탕 — 새 실패 둘이 <단위>: <이름> 꼴이다"
+  assert_contains "$plain" "기본 브랜치에만 있는 실패(고쳐짐) 1개: tests/test_y.py" "이름 견주기: 바탕 — 고쳐진 단위는 단위만 나온다"
+  out="$(mc --branch feature/sx --result jobs/J1/results/implement-1.md)"; rc=$?
+  assert_eq "$(printf '%s\n' "$out" | grep '^- 알림: 담당자가 결과 파일에 적은 실패')" \
+    "- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조에 나오지 않은 이름 4개: tests/test_x.py::test_a · tests/test_x.py::test_p · test_ab · tests/test_x.py — 담당자가 적은 글이고 기계가 확인한 것이 아니다" \
+    "이름 견주기: test_ab 만 실패하면 test_a 를 알리고, 단위를 뗀 이름 · 항목 글자 · 매개변수 붙은 이름 · 단위만인 항목은 나온 것으로 센다"
+  assert_eq "$rc $(core "$out")" "$plain_rc $(core "$plain")" "이름 견주기: 판정 · 종료 코드 · 실패 줄은 결과 파일을 주지 않았을 때와 같다"
+else
+  no "pytest 가 없어 1c 번 장면을 돌리지 못했다 — 이 기계에 pytest 를 깔고 다시 돈다"
+fi
+
 # 1a — pytest: 영어가 아닌 글자가 든 폴더의 테스트도 단위로 짝지어 돈다(git 의 core.quotePath 기본값은
 # 그런 경로를 따옴표 · 8진 이스케이프로 감싸 낸다 — 그 글자 그대로 넘기면 단위가 빠져 새 실패가 사라진다)
 if python3 -m pytest --version >/dev/null 2>&1; then
@@ -656,6 +681,37 @@ sys.exit(m.main(["run", "--roadmap", sys.argv[2], "--no-fetch", "--branch", "fea
 assert_eq "$rc" "3" "목록 파일을 쓰지 못함 → 내부 오류 rc 3"
 assert_contains "$out" "내부 오류: IsADirectoryError" "목록 파일을 쓰지 못함: 내부 오류 줄"
 assert_eq "$(headline "$out" feature/nl "을 돌렸다 — 기본 브랜치 사본은 돌리지 않았다")" "1" "목록 파일을 쓰지 못함: 머리 줄을 내고 기본 브랜치 사본은 돌리지 않았다고 말한다"
+# 14c — 목록을 받고도 전부 도는 명령: 기준 사본에만 있는 실패는 「재지 않았다」 로 가려지므로 본 실패를 견주는 데서도 뺀다.
+#   테스트 명령 경로의 항목은 이름 그대로다 — 앞머리가 같은 다른 이름(b.sh: new · b.sh: newer)은 나온 것이 아니다
+mkrepo fu 'test_command: bash run.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+put run.sh $'echo "FAILED a.sh: old"\necho "FAILED c.sh: gone"\nexit 1'; push_base
+put run.sh $'echo "FAILED a.sh: old"\necho "FAILED b.sh: newer"\nexit 1'
+resfile jobs/J1/results/implement-1.md "본 실패: c.sh: gone" "본 실패: b.sh: new" "본 실패: b.sh: newer" "본 실패: a.sh: old"
+resfile jobs/J1/results/huge.md "본 실패: c.sh: gone"
+sed -i.bak "s/^attempt: 1\$/attempt: $(printf '9%.0s' $(seq 1 5000))/" "$W/jobs/J1/results/huge.md" && rm -f "$W/jobs/J1/results/huge.md.bak"
+branch_with feature/fu
+plain="$(mc --branch feature/fu)"; plain_rc=$?
+assert_contains "$plain" "- 기본 브랜치에만 있는 실패(고쳐짐) — 재지 않았다(기준 사본을 실패 목록으로만 돌렸다)" "가린 고쳐짐: 바탕 — 고쳐짐 줄은 재지 않았다로 가려진다"
+out="$(mc --branch feature/fu --result jobs/J1/results/implement-1.md)"; rc=$?
+assert_eq "$(printf '%s\n' "$out" | grep '^- 알림: 담당자가 결과 파일에 적은 실패')" \
+  "- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조에 나오지 않은 이름 2개: c.sh: gone · b.sh: new — 담당자가 적은 글이고 기계가 확인한 것이 아니다" \
+  "가린 고쳐짐: 보고에 없는 기준 사본의 실패와 앞머리만 같은 이름을 알린다(b.sh: newer · a.sh: old 는 나왔다)"
+assert_eq "$rc $(core "$out")" "$plain_rc $(core "$plain")" "가린 고쳐짐: 판정 · 종료 코드 · 실패 줄은 결과 파일을 주지 않았을 때와 같다"
+# 14d — 결과 파일을 풀다 예외가 나도(3.11 부터 4300 자리 넘는 수는 int 가 ValueError) 판정 줄 · 종료 코드는 그대로이고 견주지 못했다고 알린다
+assert_eq "$(g show feature/fu:jobs/J1/results/huge.md | sed -n 's/^attempt: //p' | wc -c | tr -d ' ')" "5001" "큰 수: 준비 — attempt 가 5000 자리다"
+PY_DIGITS=""
+for py in python3 python3.13 python3.12 python3.11; do
+  if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; sys.exit(0 if hasattr(sys, "get_int_max_str_digits") else 1)' 2>/dev/null; then PY_DIGITS="$py"; break; fi
+done
+if [ -n "$PY_DIGITS" ]; then
+  out="$(cd "$W" && "$PY_DIGITS" "$MC" run --roadmap "$RM" --no-fetch --branch feature/fu --result jobs/J1/results/huge.md 2>&1)"; rc=$?
+  assert_eq "$rc $(core "$out")" "$plain_rc $(core "$plain")" "큰 수(${PY_DIGITS}): 판정 · 종료 코드 · 실패 줄은 결과 파일을 주지 않았을 때와 같다"
+  assert_contains "$out" "- 알림: 결과 파일을 읽지 못해 담당자가 본 실패를 이 대조와 견주지 못했다: jobs/J1/results/huge.md — " "큰 수(${PY_DIGITS}): 견주지 못했다고 알린다"
+  assert_contains "$out" "ValueError" "큰 수(${PY_DIGITS}): 사유에 멈춘 예외의 종류가 있다"
+  assert_not_contains "$out" "내부 오류" "큰 수(${PY_DIGITS}): 내부 오류로 멈추지 않는다"
+else
+  no "수 글자 길이 제한이 있는 python(3.11 이상)이 없어 14d 장면을 돌리지 못했다 — 그런 python 을 깔고 다시 돈다"
+fi
 
 # 15 — AC17 · AC30: 합친 사본이 이름 없이 실패 → 기준 사본을 목록 변수 없이 전부 돈다
 mkrepo nf 'test_command: bash run.sh\n'

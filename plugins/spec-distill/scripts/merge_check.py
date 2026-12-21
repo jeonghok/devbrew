@@ -27,8 +27,8 @@ quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(`suite_lock
 5 다른 스위트가 도는 중(공유 잠금) · 6 테스트 명령을 모른다(사용자에게 묻는다) · 7 스위트 대조 없음(테스트 없음).
 
 본 실패 알림: `--result <레포 상대경로>` 를 주면 `--branch` 의 끝 커밋에서 그 파일을 읽어(작업 폴더의 파일이 아니다)
-담당자가 적은 「본 실패」 이름 가운데 이 대조의 실패 줄 어디에도 글자로 나오지 않는 이름을 `판정:` 줄 바로 위에 알린다.
-읽지 못하면 견주지 못했다고 사유와 함께 알린다. 어느 쪽이든 판정 줄 · 종료 코드는 주지 않았을 때와 같다.
+담당자가 적은 「본 실패」 이름 가운데 보고가 보이는 실패 줄 항목이 가리키는 이름(탐지 경로는 `<단위>: ` 를 뗀 이름)과
+글자가 같지 않은 이름을 `판정:` 줄 바로 위에 알린다. 읽지 못하거나 풀다 멈추면 견주지 못했다고 사유와 함께 알린다. 어느 쪽이든 판정 줄 · 종료 코드는 주지 않았을 때와 같다.
 
 실패 출력: 작업 폴더는 대조가 끝나면 지워져 실패한 테스트의 출력도 함께 사라진다. 그래서 실패가 있던 쪽의 출력 전체를
 `merge-check/failed-output/<실행 이름>-<merged|base>.txt` 에 남기고, 그 경로를 `판정:` 줄 바로 위에 알린다. 최근 대조
@@ -597,7 +597,7 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
                           % (count, repo_defaults.SETTINGS_FILE))
         raise Stop(7, "스위트 대조 없음 — 이 레포에서 테스트를 찾지 못했다. 통합 리뷰만 한다")
     res = {"new": [], "fixed": [], "both": [], "unit_only": [],
-           "outputs": [],
+           "outputs": [], "names": {},
            "notes": ["무엇을 돌렸나: 탐지한 러너 %s" % " · ".join(sorted({r for _u, r, _g in rows}))]}
     files = [u for u, _r, g in rows if g == "file"]
     if count is not None and len(files) < count and not any(g == "bulk" for _u, _r, g in rows):
@@ -634,25 +634,43 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
         m_names, _s = side_names(m_logs.get((runner, unit), ""), merged, tmps["merged"], shapes=shapes)
         if verdict in NEW:
             fresh = sorted(m_names - b_names)
-            res["new"] += ["%s: %s" % (unit, n) for n in fresh] or ["%s — 이름 대조 불가 — 단위 수준만" % unit]
+            res["new"] += [_item(res, unit, n) for n in fresh] or [_item(res, unit, why="이름 대조 불가 — 단위 수준만")]
         elif verdict in FIXED:
-            res["fixed"].append(unit)
+            res["fixed"].append(_item(res, unit))
         elif verdict == "PRE_EXISTING":
             if b_names and m_names:
-                res["new"] += ["%s: %s" % (unit, n) for n in sorted(m_names - b_names)]
-                res["fixed"] += ["%s: %s" % (unit, n) for n in sorted(b_names - m_names)]
-                res["both"] += ["%s: %s" % (unit, n) for n in sorted(b_names & m_names)]
+                res["new"] += [_item(res, unit, n) for n in sorted(m_names - b_names)]
+                res["fixed"] += [_item(res, unit, n) for n in sorted(b_names - m_names)]
+                res["both"] += [_item(res, unit, n) for n in sorted(b_names & m_names)]
             else:
-                res["unit_only"].append("%s — 양쪽 다 빨강, 이름을 뽑지 못했다" % unit)
+                res["unit_only"].append(_item(res, unit, why="양쪽 다 빨강, 이름을 뽑지 못했다"))
         elif verdict in ("SILENT_DROP", "BASELINE_UNRUNNABLE"):
-            res["unit_only"].append("%s — %s" % (unit, verdict))
+            res["unit_only"].append(_item(res, unit, why=verdict))
     for side, logs in (("merged", m_logs), ("base", b_logs)):
         if red[side]:
             _keep_into(res, work, side, "".join("== %s %s ==\n%s\n" % (r, u, logs.get((r, u), "")) for r, u in red[side]))
     return res
 
 
+def _item(res: dict, unit: str, name=None, why=None) -> str:
+    """탐지 경로의 대조 항목 글자 — `<단위>: <이름>` · `<단위> — <사유>` · `<단위>`. 그 항목이 가리키는 이름(이름이 없으면
+    단위)을 res["names"] 에 둔다 — 본 실패는 표시용 단위 접두사 · 사유 꼬리를 뗀 그 이름과 견준다(seen_line)."""
+    text = "%s: %s" % (unit, name) if name is not None else ("%s — %s" % (unit, why) if why else unit)
+    res["names"][text] = unit if name is None else name
+    return text
+
+
 # ── 보고 ─────────────────────────────────────────────────────────────────────
+
+def _hidden(res: dict, key: str) -> bool:
+    """보고가 그 실패 줄의 항목을 보이지 않는가 — 고쳐짐을 재지 않았으면(기준 사본을 돌지 않았거나 목록으로만 돌았다)
+    고쳐짐 줄은 「재지 않았다」 로만 나온다. report 와 seen_line 이 같은 규칙을 쓴다."""
+    return key == "fixed" and bool(res.get("fixed_unmeasured"))
+
+
+def shown_items(res: dict) -> list:
+    """보고가 실패 줄로 보이는 항목 전부 — 이 브랜치에만 · 고쳐짐(가리지 않았을 때) · 양쪽 다 · 이름 대조 불가."""
+    return [item for key in FAIL_KEYS if not _hidden(res, key) for item in res.get(key, [])]
 
 def read_result(root: Path, tip: str, path: str):
     """(결과 파일 글, None) 또는 (None, 사유). 끝 커밋 tip 의 블롭을 읽는다 — 작업 폴더의 파일이 아니다."""
@@ -671,19 +689,25 @@ def read_result(root: Path, tip: str, path: str):
 
 
 def seen_line(res: dict, root: Path, tip: str, path: str):
-    """`--result` 의 알림 한 줄 또는 None. 담당자가 적은 본 실패 이름이 대조의 실패 줄 항목과 같거나 그 항목 글자 안에
-    들어 있으면 나온 것이다. 기계 줄을 빠뜨린 결과 파일(team_files.lost_lines)은 견주지 못한 것으로 알린다."""
-    text, why = read_result(root, tip, path)
-    if text is None:
-        return SEEN_UNREAD % (path, why)
-    result = team_files.parse_result(text)
-    lost = team_files.lost_lines(result)
+    """`--result` 의 알림 한 줄 또는 None. 담당자가 적은 본 실패 이름이 보고가 보이는 실패 줄 항목(shown_items)의 글자나
+    그 항목이 가리키는 이름(탐지 경로는 `<단위>: ` 를 뗀 이름, 이름 없는 항목은 단위 — res["names"])과 같을 때만 나온 것이다.
+    앞머리 · 일부만 같은 이름(test_a 와 test_ab)은 나온 것이 아니다 — 가를 수 없으면 알린다. 기계 줄을 빠뜨린 결과 파일
+    (team_files.lost_lines)과 읽기 · 풀이가 예외로 멈춘 결과 파일은 견주지 못한 것으로 알린다 — 판정 줄을 막지 않는다."""
+    try:
+        text, why = read_result(root, tip, path)
+        if text is None:
+            return SEEN_UNREAD % (path, why)
+        result = team_files.parse_result(text)
+        lost = team_files.lost_lines(result)
+    except Exception as exc:   # 멈춤 신호(KeyboardInterrupt · SystemExit)는 잡지 않는다
+        return SEEN_UNREAD % (path, "결과 파일을 읽다 멈췄다(%s: %s)" % (type(exc).__name__, " ".join(str(exc).split())[:200]))
     if lost:
         return SEEN_UNREAD % (path, "결과 파일로 읽지 못했다: " + " · ".join(lost))
-    items = [item for key in FAIL_KEYS for item in res.get(key, [])]
+    items, names = shown_items(res), res.get("names", {})
+    present = set(items) | set(names.get(item, item) for item in items)
     unshown = []
     for name in result.seen:
-        if name not in unshown and not any(name == item or name in item for item in items):
+        if name not in unshown and name not in present:
             unshown.append(name)
     return SEEN_UNSHOWN % (len(unshown), " · ".join(unshown)) if unshown else None
 
@@ -694,7 +718,7 @@ def report(res: dict, before_verdict=None) -> int:
         print("- " + note)
     for label, key in (("이 브랜치에만 있는 실패", "new"), ("기본 브랜치에만 있는 실패(고쳐짐)", "fixed"),
                        ("양쪽 다 있는 실패", "both")):
-        if key == "fixed" and res.get("fixed_unmeasured"):   # 기준 사본을 돌지 않았거나 목록으로만 돌았다
+        if _hidden(res, key):   # 기준 사본을 돌지 않았거나 목록으로만 돌았다
             print("- %s — 재지 않았다(%s)" % (label, res["fixed_unmeasured"]))
             continue
         print("- %s %d개%s" % (label, len(res[key]), (": " + " · ".join(res[key])) if res[key] else ""))
