@@ -17,7 +17,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GROUPS, groupOf, grouped, ciOf, mergeOf, reviewOf, safeUrl, openCount, todo } from "../herdr/lookout/github.js";
+import { GROUPS, groupOf, grouped, ciOf, mergeOf, reviewOf, safeUrl, openCount, stateOf, todo } from "../herdr/lookout/github.js";
 import { W } from "../herdr/lookout/words.js";
 
 const pr = (over) => ({ number: 1, author: "me", draft: false, ci: "SUCCESS", merge_state: "BLOCKED", mergeable: "MERGEABLE",
@@ -173,4 +173,15 @@ test("todo: groups with PRs only, in GROUPS order; head counts are the fix and r
   const asked = todo([pr({ number: 5, author: "you", review_requests: ["me"] }), pr({ number: 6, author: "you" })], "me");
   assert.deepEqual([asked.fix, asked.review], [0, 1]);
   assert.deepEqual(todo([], "me"), { fix: 0, review: 0, groups: [] });
+});
+
+// 마지막 리뷰 I2 — PR 표지의 상태 낱말. 열린 PR 목록의 PR 에는 state 칸이 없다(열린 PR 이다).
+test("stateOf: draft first, then GitHub's state; an open-list PR is open; unknown words give no word (더한 시험)", () => {
+  assert.equal(stateOf(pr({})), "open");
+  assert.equal(stateOf(pr({ draft: true })), "draft");
+  assert.equal(stateOf(pr({ state: "merged" })), "merged");
+  assert.equal(stateOf(pr({ state: "CLOSED" })), "closed");
+  assert.equal(stateOf(pr({ state: "OPEN" })), "open");
+  assert.equal(stateOf(pr({ state: "unknown" })), null);
+  for (const k of ["open", "draft", "merged", "closed"]) assert.equal(typeof W.prState[k], "string", k);
 });

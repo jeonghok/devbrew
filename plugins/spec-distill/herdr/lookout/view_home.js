@@ -154,7 +154,7 @@ function githubSection(t, view, entry) {
   const body = prs.length === 0 ? [aside(t, W.noOpenPrs)] : box.groups.map(({ group, prs: items }) =>
     v_flex().gap(4)
       .child(div().text_size(SIZE.aside).font_semibold().text_color(t.muted).child(W.withCount(W.groups[group], items.length)))
-      .child(h_flex().flex_wrap().gap(6).children(items.map((pr) => prChip(t, `home-pr-${key}|${pr.number}`, pr)))));
+      .child(h_flex().flex_wrap().gap(6).children(items.map((pr) => prChip(t, `home-pr-${key}|${pr.number}`, pr, view.now)))));
   return section(t, scope, W.github, null,
     [div().text_size(SIZE.body).text_color(t.foreground).child(head), ...notes, ...body]);
 }

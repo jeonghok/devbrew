@@ -1,7 +1,7 @@
 // 여러 화면이 함께 쓰는 조각.
 import { div, svg } from "gpui-kit";
-import { Link, h_flex, v_flex } from "gpui-base";
-import { ciOf, mergeOf, reviewOf, safeUrl } from "./github.js";
+import { HoverCard, Link, h_flex, v_flex } from "gpui-base";
+import { ciOf, mergeOf, reviewOf, safeUrl, stateOf } from "./github.js";
 import { W } from "./words.js";
 
 // 글자 크기는 여섯 단계만 쓴다(설계 §5).
@@ -82,14 +82,46 @@ export function link(t, id, label, url) {
   return Link.new(id).href(safe).flex_none().text_color(t.accent).child(label);
 }
 
-// PR 표지 — 번호(링크) · 제목 · 검사 · 병합 · 리뷰 · 늘고 준 줄 수. GitHub 이 준 글은 글자 그대로 한 줄로 자른다.
-export function prChip(t, id, pr) {
-  const marks = [W.ci[ciOf(pr)], W.merge[mergeOf(pr)], W.review[reviewOf(pr)]].filter((x) => x != null);
-  return h_flex().flex_none().items_center().gap(6).px(8).py(2).rounded(10).border(1).border_color(t.border)
+// 해결 안 된 리뷰 스레드 — 1 이상이면 그 수, 다 읽지 못했으면 「이상」. 그 밖은 null.
+function threadsText(pr) {
+  const n = Number.isInteger(pr.threads_unresolved) ? pr.threads_unresolved : 0;
+  if (pr.threads_more === true) return W.threadsAtLeast(n);
+  return n > 0 ? W.threads(n) : null;
+}
+
+// 마지막 갱신 뒤 지난 시간 — 갱신 시각을 읽을 수 없으면 null.
+function agoText(pr, now) {
+  const at = typeof pr.updated_at === "string" ? Date.parse(pr.updated_at) : NaN;
+  return Number.isFinite(at) && Number.isFinite(now) ? W.ago(elapsed(now - at)) : null;
+}
+
+// 올리면 뜨는 카드 — 닫는 이슈와 라벨. 둘 다 없으면 null.
+function prCard(t, pr) {
+  const closes = (Array.isArray(pr.closes) ? pr.closes : []).filter(Number.isInteger);
+  const labels = (Array.isArray(pr.labels) ? pr.labels : []).filter((x) => x != null && x !== "");
+  if (closes.length === 0 && labels.length === 0) return null;
+  return v_flex().gap(4).p(10).max_w(320).rounded(6).border(1).border_color(t.border).bg(t.popover)
+    .text_size(SIZE.aside).text_color(t.foreground)
+    .children(closes.map((n) => div().child(W.closes(n))))
+    .when(labels.length > 0, (el) => el.child(div().truncate().text_color(t.muted).child(W.line(...labels))));
+}
+
+// PR 표지 — 번호(링크) · 제목 · 상태 · 검사 · 병합 · 리뷰 · auto-merge · merge queue 위치 · 해결 안 된 스레드 ·
+// 늘고 준 줄 수 · 갱신 뒤 지난 시간(설계 §8 「PR 표지」). 닫는 이슈와 라벨은 올리면 뜨는 카드에. GitHub 이 준 글은 글자
+// 그대로 한 줄로 자른다. now: 화면의 시계(ms).
+export function prChip(t, id, pr, now) {
+  const queued = Number.isInteger(pr.queue_position) ? W.queue(pr.queue_position) : null;
+  const marks = [W.prState[stateOf(pr)], W.ci[ciOf(pr)], W.merge[mergeOf(pr)], W.review[reviewOf(pr)],
+    pr.auto_merge === true ? W.autoMerge : null, queued, threadsText(pr)].filter((x) => x != null);
+  const ago = agoText(pr, now);
+  const chip = h_flex().flex_none().items_center().gap(6).px(8).py(2).rounded(10).border(1).border_color(t.border)
     .text_size(SIZE.aside).text_color(t.foreground)
     .child(link(t, id, W.prNumber(pr.number), pr.url))
     .child(div().max_w(320).truncate().child(typeof pr.title === "string" ? pr.title : ""))
     .children(marks.map((m) => div().flex_none().text_color(t.muted).child(m)))
     .when(Number.isInteger(pr.additions) && Number.isInteger(pr.deletions),
-      (el) => el.child(div().flex_none().text_color(t.dim).child(W.lines(pr.additions, pr.deletions))));
+      (el) => el.child(div().flex_none().text_color(t.dim).child(W.lines(pr.additions, pr.deletions))))
+    .when(ago !== null, (el) => el.child(div().flex_none().text_color(t.dim).child(ago)));
+  const card = prCard(t, pr);
+  return card === null ? chip : HoverCard.new(`${id}|card`).open_delay(250).trigger(chip).content(card);
 }

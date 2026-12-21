@@ -10,6 +10,7 @@ export const GROUPS = ["fix", "review", "ready", "waiting", "draft"];
 const CI = { SUCCESS: "pass", PENDING: "running", EXPECTED: "running", FAILURE: "fail", ERROR: "fail" };
 const MERGE = { DIRTY: "conflict", BEHIND: "behind", BLOCKED: "blocked", CLEAN: "ready", HAS_HOOKS: "ready" };
 const REVIEW = { APPROVED: "approved", CHANGES_REQUESTED: "changes", REVIEW_REQUIRED: "required" };
+const STATE = { OPEN: "open", MERGED: "merged", CLOSED: "closed" };
 
 const word = (table, key) => (typeof key === "string" && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null);
 
@@ -24,6 +25,13 @@ export function mergeOf(pr) {
 
 export function reviewOf(pr) {
   return word(REVIEW, pr.review_decision);
+}
+
+// PR 의 상태 — 초안이면 draft, 아니면 GitHub 의 상태. 열린 PR 목록의 PR 에는 state 칸이 없다(열린 PR 이다).
+export function stateOf(pr) {
+  if (pr.draft === true) return "draft";
+  if (pr.state == null) return "open";
+  return word(STATE, typeof pr.state === "string" ? pr.state.toUpperCase() : null);
 }
 
 // 설계 §8 의 차례로 먼저 맞는 곳. login 이 null 이면(누가 조회했는지 모른다) 2 · 3 은 맞지 않는다.

@@ -9,7 +9,8 @@
 
 `Check` 의 시험은 계획이 정한 테스트다(Lookout 화면 껍데기 계획 Task 4 · Task 13 의 `test_frame_cases` · Task 14 의
 `test_home_cases` · Task 15 의 `test_inbox_cases` · Task 16 의 `test_sessions_cases` · Task 17 의 `test_board_cases`). 도우미 · `EMPTY` · `test_collected_data_reaches_the_frame` ·
-`test_repo_and_roadmap_notes_are_drawn` · `test_top_bar_and_machine_notes_are_drawn`(마지막 리뷰 I6) · `test_home_draws_each_section` · `test_home_sections_keep_their_order` ·
+`test_repo_and_roadmap_notes_are_drawn` · `test_top_bar_and_machine_notes_are_drawn`(마지막 리뷰 I6) ·
+`test_pr_chip_draws_each_part`(마지막 리뷰 I2) · `test_home_draws_each_section` · `test_home_sections_keep_their_order` ·
 `test_inbox_draws_the_waiting_sessions` · `test_inbox_list_keeps_the_waiting_order` · `test_sessions_draw_each_column` ·
 `test_sessions_keep_their_order` · `test_board_draws_each_part` · `test_board_keeps_its_order` 은 구현이 더했다.
 SEED 의 선택 칸 `pick`(주소)은 main.js 가 첫 길의 `pick` 으로 쓴다(점검에서만 — 계획 Task 15).
@@ -449,6 +450,53 @@ class Check(unittest.TestCase):
                     self.assertIn(f"at {where} (", out)
                     self.assertIn("view_home.js", out)
 
+
+    def test_pr_chip_draws_each_part(self):                # 양성 대조 — PR 표지(설계 §8 「PR 표지」 · AC21 · 마지막 리뷰 I2)
+        # 그 글이나 값을 글이 아닌 값으로 바꾼 사본에서, 그것을 그려야 하는 자료는 PR 표지(ui.js 의 prChip, 올리면 뜨는
+        # 카드는 prCard)에서 터지고, 그리지 않아야 하는 짝은 통과한다. 픽스처의 열린 PR: #101 은 해결 안 된 스레드 2개와
+        # 다 읽지 못함 · #103 은 auto-merge · merge queue 2번째 · 닫는 이슈 #31 · 라벨 ui · #105 는 초안. 모두 갱신 시각이 있다.
+        def alpha_pr(number, **values):
+            def change(s):
+                next(p for p in repo_of(s, "alpha")["github"]["prs"] if p["number"] == number).update(values)
+            return change
+
+        def every_pr(**values):
+            def change(s):
+                for doc in s["docs"].values():
+                    for repo in doc["repos"]:
+                        for p in (repo.get("github") or {}).get("prs", []):
+                            p.update(values)
+            return change
+
+        cases = [  # (이름, SEED, 바꾼 글, 터져야 하는 함수 | None)
+            ("상태 — 열림", FIXTURE, ("prState.open",), "prChip"),
+            ("상태 — 초안", FIXTURE, ("prState.draft",), "prChip"),
+            ("짝 — 초안 없음", changed(FIXTURE, alpha_pr(105, draft=False)), ("prState.draft",), None),
+            ("auto-merge", FIXTURE, ("autoMerge",), "prChip"),
+            ("짝 — auto-merge 없음", changed(FIXTURE, every_pr(auto_merge=False)), ("autoMerge",), None),
+            ("merge queue 위치", FIXTURE, ("queue",), "prChip"),
+            ("짝 — merge queue 에 없음", changed(FIXTURE, every_pr(queue_position=None)), ("queue",), None),
+            ("해결 안 된 스레드 — 다 읽지 못함", FIXTURE, ("threadsAtLeast",), "prChip"),
+            ("짝 — 다 읽음", changed(FIXTURE, alpha_pr(101, threads_more=False)), ("threadsAtLeast",), None),
+            ("해결 안 된 스레드", changed(FIXTURE, alpha_pr(101, threads_more=False)), ("threads",), "prChip"),
+            ("짝 — 다 읽지 못한 것만", FIXTURE, ("threads",), None),
+            ("짝 — 해결 안 된 스레드 없음", changed(FIXTURE, every_pr(threads_unresolved=0)), ("threads",), None),
+            ("마지막 갱신 뒤 지난 시간", FIXTURE, ("ago",), "prChip"),
+            ("짝 — 갱신 시각 없음", changed(FIXTURE, every_pr(updated_at=None)), ("ago",), None),
+            ("올리면 뜨는 카드 — 닫는 이슈", FIXTURE, ("closes",), "prCard"),
+            ("짝 — 닫는 이슈 없음", changed(FIXTURE, every_pr(closes=[])), ("closes",), None),
+            ("올리면 뜨는 카드 — 라벨", changed(FIXTURE, alpha_pr(103, labels=[STRICT])), (), "prCard"),
+            ("짝 — 카드가 없는 PR 의 라벨", changed(FIXTURE, alpha_pr(103, labels=[], closes=[])), ("closes",), None),
+        ]
+        for name, seed, words, where in cases:
+            with self.subTest(name):
+                rc, out = check(seed, "home", poison_words=words)
+                if where is None:
+                    self.assertEqual(rc, 0, out)
+                else:
+                    self.assertNotEqual(rc, 0)
+                    self.assertIn(f"at {where} (", out)
+                    self.assertIn("ui.js", out)
 
     def test_home_sections_keep_their_order(self):          # 절 차례 1 › 2 › 3 › 4(Task 14 리뷰 I1)
         # 두 절의 값을 함께 오염시키면 화면은 먼저 만드는 절에서 터진다 — 앞 절의 함수 이름은 있고 뒤 절의 이름은 없다.
