@@ -142,9 +142,13 @@ assert_file_grep "$CAP" 'empty is NOT a deletion proposal' \
 
 # ── 프로필 코퍼스 전수 — 손으로 고른 둘(design-doc·brief)이 아니라
 #    references/docreview-profiles/*.md 전부(리뷰 F-5: "네 실재 프로필이 전부
-#    덮이지 않는다"). seed(web:false, layer2 빔)·generic(quality-gates 호스트)
-#    을 이 락에서 처음 태운다 — truncated 없이 정상 변환되는지만 본다(형태별
-#    회귀는 아래 절이 딴다) ────────────────────────────────────────────────
+#    덮이지 않는다"). generic(quality-gates 호스트)을 이 락에서 처음 태운다 —
+#    truncated 없이 정상 변환되는지만 본다(형태별 회귀는 아래 절이 딴다).
+#    층 2 가 빈 프로필(web:false)은 배포 프로필에 없다 — 플러그인이 싣지 않게 된
+#    seed 프로필의 사본(`$FX/seed.md`)을 같은 루프에 태우되 배포 코퍼스 하한에는
+#    세지 않는다 ─────────────────────────────────────────────────────────────
+# 플러그인이 싣지 않게 된 seed 프로필의 사본 — 층 2 가 빈 모양과 아래 프로필 변이의 재료(배포 코퍼스가 아니다)
+SEED_PROF="$FX/seed.md"
 GT_PREFIX='Ground truth (the source the document is judged against): '
 L1_PREFIX='Layer 1 (big-picture coherence) — categories: '
 AD_PREFIX='For each finding assign a disposition from: '
@@ -273,7 +277,7 @@ web_effect() {  # web_effect <argv-file> <gate.json> <msg> — 러너가 실제�
 n_corpus=0
 while IFS= read -r p; do
   [ -n "$p" ] || continue
-  n_corpus=$((n_corpus + 1))
+  case "$p" in "$REPO_ROOT"/plugins/*) n_corpus=$((n_corpus + 1)) ;; esac
   cbase="$(basename "$(dirname "$(dirname "$(dirname "$p")")")")-$(basename "$p" .md)"
   CCAP="$TMPD/corpus-$cbase.txt"
   env -u DEVBREW_SPEC_DISTILL_DISABLE_WEB -u DEVBREW_QUALITY_GATES_DISABLE_WEB \
@@ -324,11 +328,11 @@ while IFS= read -r p; do
     "러너: 프로필 코퍼스 — $cbase 에서 러너가 읽은 필드 전부(_read 도출)가 게이트 값과 같다(R38 a)"
   web_effect "$TMPD/corpus-$cbase.argv" "$pj" \
     "러너: 프로필 코퍼스 — $cbase 의 codex 웹 인자가 게이트의 web 과 같다(두 kill switch 꺼짐, R38 a)"
-done < <(find "$REPO_ROOT"/plugins/*/references/docreview-profiles -name '*.md' | sort)
-if [ "$n_corpus" -ge 4 ]; then
-  ok "프로필 코퍼스 $n_corpus 개 전수(design-doc·brief·seed·generic) — 둘만 보던 것에서 확장"
+done < <(find "$REPO_ROOT"/plugins/*/references/docreview-profiles -name '*.md' | sort; printf '%s\n' "$SEED_PROF")
+if [ "$n_corpus" -ge 3 ]; then
+  ok "프로필 코퍼스 $n_corpus 개 전수(design-doc·brief·generic) — 둘만 보던 것에서 확장"
 else
-  no "프로필 코퍼스가 $n_corpus 개뿐이다 — references/docreview-profiles/*.md 도출이 깨졌다(하한 4)"
+  no "프로필 코퍼스가 $n_corpus 개뿐이다 — references/docreview-profiles/*.md 도출이 깨졌다(하한 3)"
 fi
 COV="$(PYTHONDONTWRITEBYTECODE=1 python3 "$TMPD/parsed_check.py" points "$RUNNER" "$SCRIPTS" "$TMPD"/corpus-*.json 2>&1)"
 assert_contains "$COV" "FLOOR=ok" "R38 a 도출 전제: _read 지점과 읽기 지점이 둘 다 비지 않다 ($(printf '%s' "$COV" | tr '\n' ' '))"
@@ -499,12 +503,12 @@ variant() {  # variant <shape> <src-profile> <gate accept|reject> <runner ambigu
 }
 SD_PROF="$REPO_ROOT/plugins/spec-distill/references/docreview-profiles"
 QG_PROF="$REPO_ROOT/plugins/quality-gates/references/docreview-profiles"
-# I1 — 따옴표·flow 연속줄의 컬럼-0 키. 셋째·넷째가 리뷰의 배포 seed·generic 편집(게이트 web=False
+# I1 — 따옴표·flow 연속줄의 컬럼-0 키. 셋째·넷째가 리뷰의 seed(지금은 테스트 사본)·generic 편집(게이트 web=False
 # 인데 러너가 codex 웹을 켰다 — 락 전부 GREEN 이던 자리).
 variant qcont-gt "$SD_PROF/design-doc.md" accept ambiguous "I1: immutable 항목 큰따옴표 연속줄에 숨긴 ground_truth(design-doc)"
 variant qcont-all "$SD_PROF/design-doc.md" accept ambiguous "I1: decision_log.heading 연속줄에 숨긴 네 필드(design-doc)"
-variant qcont-all "$SD_PROF/seed.md" accept ambiguous "I1: decision_log.heading 연속줄에 숨긴 네 필드(seed)"
-variant flow-web "$SD_PROF/seed.md" accept ambiguous "I1 리뷰 재현: seed 의 defer_target flow 연속줄 컬럼-0 web: true"
+variant qcont-all "$SEED_PROF" accept ambiguous "I1: decision_log.heading 연속줄에 숨긴 네 필드(seed)"
+variant flow-web "$SEED_PROF" accept ambiguous "I1 리뷰 재현: seed 의 defer_target flow 연속줄 컬럼-0 web: true"
 variant flow-web "$QG_PROF/generic.md" accept ambiguous "I1 리뷰 재현: generic 의 defer_target flow 연속줄 컬럼-0 web: true"
 # M3 — 게이트는 받는데 러너가 틀린 사유(ground_truth_empty)를 내던 모양.
 variant gt-spacecolon "$SD_PROF/design-doc.md" accept ambiguous "M3: ground_truth : (콜론 앞 공백)"
@@ -525,41 +529,41 @@ variant 'gt-value= >-\n  para one\n\n  para two' "$SD_PROF/design-doc.md" accept
 # fix round 1 에서 충실히 읽던 두 모양도 이제 멈춘다.
 variant "gt-value= 'it''s'" "$SD_PROF/design-doc.md" accept ambiguous "M2: 작은따옴표(R42 — 줄 문법 밖)"
 variant 'gt-value= |\n  para one\n\n  para two' "$SD_PROF/design-doc.md" accept ambiguous "M2: literal block scalar(R42 — 줄 문법 밖)"
-# R42 — 재리뷰 1 의 I1(b) 일곱 모양과 대조군(`t3c-rr1/mkv.py`). 배포 seed 에 게이트가 받는 편집
+# R42 — 재리뷰 1 의 I1(b) 일곱 모양과 대조군(`t3c-rr1/mkv.py`). seed 프로필(지금은 테스트 사본 `$FX/seed.md`)에 게이트가 받는 편집
 # (defer_target 은 여분 키를 검사하지 않는다)으로 옛 스캐너를 지나 codex 웹이 켜지던 자리다(게이트
 # web=False). 줄 문법은 이 모양들을 모양째 받지 않는다 — 탐지가 아니라 허용 목록이다.
-variant rr-qkey "$SD_PROF/seed.md" accept ambiguous "R42 재리뷰 I1b: 따옴표 키 + 디코이 web"
-variant rr-hashkey "$SD_PROF/seed.md" accept ambiguous "R42 재리뷰 I1b: # 든 평문 키 + 디코이 web"
-variant rr-qmark "$SD_PROF/seed.md" accept ambiguous "R42 재리뷰 I1b: 명시 키(?) + 디코이 web"
-variant rr-nestseq "$SD_PROF/seed.md" accept ambiguous "R42 재리뷰 I1b: 중첩 시퀀스(- -) + 디코이 web"
-variant rr-blockseq "$SD_PROF/seed.md" accept ambiguous "R42 재리뷰 I1b: - k: | 아래 형제 키 + 디코이 web"
-variant rr-phantom "$SD_PROF/seed.md" accept ambiguous "R42 재리뷰 I1b: flow 평문 속 유령 큰따옴표 + 디코이 web"
-variant rr-phantom1 "$SD_PROF/seed.md" accept ambiguous "R42 재리뷰 I1b: flow 평문 속 유령 작은따옴표 + 디코이 web"
-variant rr-qkey-gt "$SD_PROF/seed.md" accept ambiguous "R42 재리뷰 I1b: 따옴표 키 + 디코이 ground_truth(DECOY_GT)"
-variant rr-control "$SD_PROF/seed.md" accept ambiguous "R42 재리뷰 대조군: 열린 큰따옴표 값 + 디코이 web"
-variant dup-web-live "$SD_PROF/seed.md" reject ambiguous "R42 재리뷰: 러너 단독 중복 web(false 먼저, true 나중)"
+variant rr-qkey "$SEED_PROF" accept ambiguous "R42 재리뷰 I1b: 따옴표 키 + 디코이 web"
+variant rr-hashkey "$SEED_PROF" accept ambiguous "R42 재리뷰 I1b: # 든 평문 키 + 디코이 web"
+variant rr-qmark "$SEED_PROF" accept ambiguous "R42 재리뷰 I1b: 명시 키(?) + 디코이 web"
+variant rr-nestseq "$SEED_PROF" accept ambiguous "R42 재리뷰 I1b: 중첩 시퀀스(- -) + 디코이 web"
+variant rr-blockseq "$SEED_PROF" accept ambiguous "R42 재리뷰 I1b: - k: | 아래 형제 키 + 디코이 web"
+variant rr-phantom "$SEED_PROF" accept ambiguous "R42 재리뷰 I1b: flow 평문 속 유령 큰따옴표 + 디코이 web"
+variant rr-phantom1 "$SEED_PROF" accept ambiguous "R42 재리뷰 I1b: flow 평문 속 유령 작은따옴표 + 디코이 web"
+variant rr-qkey-gt "$SEED_PROF" accept ambiguous "R42 재리뷰 I1b: 따옴표 키 + 디코이 ground_truth(DECOY_GT)"
+variant rr-control "$SEED_PROF" accept ambiguous "R42 재리뷰 대조군: 열린 큰따옴표 값 + 디코이 web"
+variant dup-web-live "$SEED_PROF" reject ambiguous "R42 재리뷰: 러너 단독 중복 web(false 먼저, true 나중)"
 # R42 — 규칙 하나씩. 문법의 각 규칙을 **하나만** 어기는 모양(나머지 줄은 전부 문법 안)이라, 변이로 한
 # 규칙을 풀면 그 규칙의 셀이 RED 가 된다. 위 일곱 모양은 규칙 여럿을 한꺼번에 어겨 규칙 하나를 풀어도
 # 여전히 멈추므로 규칙별 이빨은 이 셀들이 잰다.
-variant g-qkey "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 따옴표 키"
-variant g-hashkey "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 식별자 밖 키(#)"
-variant g-qmark "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 명시 키(?)"
-variant g-comment "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 주석 줄"
-variant g-tailcomment "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 꼬리 주석"
-variant g-sq "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 작은따옴표"
-variant g-esc "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 백슬래시 둘 밖의 escape"
-variant g-nestflow "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 중첩 flow"
-variant g-plainquote "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 따옴표 든 평문 토큰"
-variant g-indent4 "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 2칸 밖 들여쓰기(평문 연속줄)"
-variant g-blockscalar "$SD_PROF/seed.md" accept ambiguous "R42 규칙: block scalar"
-variant g-anchor "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 앵커"
-variant g-unclosed "$SD_PROF/seed.md" reject ambiguous "R42 규칙: 줄에서 안 닫힌 큰따옴표"
-variant g-tab "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 탭 문자"
+variant g-qkey "$SEED_PROF" accept ambiguous "R42 규칙: 따옴표 키"
+variant g-hashkey "$SEED_PROF" accept ambiguous "R42 규칙: 식별자 밖 키(#)"
+variant g-qmark "$SEED_PROF" accept ambiguous "R42 규칙: 명시 키(?)"
+variant g-comment "$SEED_PROF" accept ambiguous "R42 규칙: 주석 줄"
+variant g-tailcomment "$SEED_PROF" accept ambiguous "R42 규칙: 꼬리 주석"
+variant g-sq "$SEED_PROF" accept ambiguous "R42 규칙: 작은따옴표"
+variant g-esc "$SEED_PROF" accept ambiguous "R42 규칙: 백슬래시 둘 밖의 escape"
+variant g-nestflow "$SEED_PROF" accept ambiguous "R42 규칙: 중첩 flow"
+variant g-plainquote "$SEED_PROF" accept ambiguous "R42 규칙: 따옴표 든 평문 토큰"
+variant g-indent4 "$SEED_PROF" accept ambiguous "R42 규칙: 2칸 밖 들여쓰기(평문 연속줄)"
+variant g-blockscalar "$SEED_PROF" accept ambiguous "R42 규칙: block scalar"
+variant g-anchor "$SEED_PROF" accept ambiguous "R42 규칙: 앵커"
+variant g-unclosed "$SEED_PROF" reject ambiguous "R42 규칙: 줄에서 안 닫힌 큰따옴표"
+variant g-tab "$SEED_PROF" accept ambiguous "R42 규칙: 탭 문자"
 # 풀어도 이 절이 GREEN 이던 규칙 넷(재리뷰 2 Minor 3 — mutcov)의 단일 위반 셀.
-variant g-nel "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 큰따옴표 안 NEL(U+0085) — PyYAML 은 공백으로 접는다"
-variant g-seqtail "$SD_PROF/seed.md" reject ambiguous "R42 규칙: 시퀀스 항목 뒤 텍스트"
-variant g-boolkey "$SD_PROF/seed.md" accept ambiguous "R42 규칙: bool 낱말 키(on)"
-variant g-topqkey "$SD_PROF/seed.md" accept ambiguous "R42 규칙: 최상위 따옴표 키"
+variant g-nel "$SEED_PROF" accept ambiguous "R42 규칙: 큰따옴표 안 NEL(U+0085) — PyYAML 은 공백으로 접는다"
+variant g-seqtail "$SEED_PROF" reject ambiguous "R42 규칙: 시퀀스 항목 뒤 텍스트"
+variant g-boolkey "$SEED_PROF" accept ambiguous "R42 규칙: bool 낱말 키(on)"
+variant g-topqkey "$SEED_PROF" accept ambiguous "R42 규칙: 최상위 따옴표 키"
 # 경로 중간의 키가 있지만 매핑이 아니면 부재(rc 6)가 아니라 모양(rc 5)이다(재리뷰 2 Minor 4). 양의 짝은
 # 위 「읽는 필드가 없음」 루프의 lr-absent(키 자체가 없으면 profile_field_missing).
 variant lr-list "$SD_PROF/design-doc.md" reject ambiguous "rc 5: layer_rubric 이 목록(매핑 아님)"

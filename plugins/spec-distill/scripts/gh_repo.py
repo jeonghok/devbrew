@@ -3,7 +3,8 @@
 """gh_repo.py — spec-distill 의 스크립트와 문서 bash 펜스가 gh 를 부르는 한 곳.
 
 모든 호출은 `-R <host>/<owner>/<repo>`(origin URL 에서 호스트까지 도출)를 붙인다 — `-R` 을 받지 않는
-`repo view` 만 같은 값을 인자로 준다. 멈춤은 `GhStop` 하나로 내고, 그 메시지가 사람에게 보일 한 줄이다:
+`repo view` 만 같은 값을 인자로 준다. `gh_graphql`(`gh api graphql`)은 `-R` 대신 `--hostname <host>` 와 owner · name
+변수로 같은 레포를 가리킨다. 멈춤은 `GhStop` 하나로 내고, 그 메시지가 사람에게 보일 한 줄이다:
   - gh 없음 → 설치 주소
   - origin 이 없거나 URL 을 못 읽음 → `git remote get-url origin` 확인
   - SSH 꼴 origin 의 호스트를 `ssh -G` 로 풀지 못함(ssh 없음 포함) → 확인할 명령
@@ -264,6 +265,65 @@ def gh_json(cwd: str, args: list, timeout: float = 15.0, repo_arg: bool = False)
     except ValueError:
         first = next((ln.strip() for ln in out.splitlines() if ln.strip()), "")
         raise GhStop("gh 출력이 JSON 이 아니다(%s): %s" % (slug, first[:160]))
+
+
+def _only_missing(stdout: str, missing_ok) -> dict:
+    """gh 가 rc≠0 으로 끝났을 때, 오류가 모두 `missing_ok` 자리의 NOT_FOUND 뿐이면 응답의 `data`, 아니면 None.
+    GitHub 은 못 찾은 자리를 null 로 두고 `errors` 에 `{"type": "NOT_FOUND", "path": ["repository", "n0"], …}` 를 싣는다."""
+    try:
+        got = json.loads(stdout)
+    except ValueError:
+        return None
+    data = got.get("data") if isinstance(got, dict) else None
+    errors = got.get("errors") if isinstance(got, dict) else None
+    if not isinstance(data, dict) or not isinstance(errors, list) or not errors:
+        return None
+    for err in errors:
+        if not (isinstance(err, dict) and err.get("type") == "NOT_FOUND" and isinstance(err.get("path"), list)
+                and tuple(err["path"]) in missing_ok):
+            return None
+    return data
+
+
+def gh_graphql(cwd: str, query: str, variables: dict, timeout: float = 20.0, missing_ok=()) -> dict:
+    """`gh api graphql --hostname <host> -f query=… -f owner=<owner> -f name=<repo>` 의 응답 `data`. 변수는 문자열이면
+    `-f k=v`, 정수면 `-F k=v` 로 붙인다 — 값이 질의 글에 들어가지 않는다. `api` 는 `-R` 을 받지 않아 붙이지 않는다.
+    실패(종료 코드 · 시간 초과 · JSON 아님 · `data` 없음)는 GhStop. 예외 하나: `missing_ok`(응답 경로 튜플의 모음, 예
+    `("repository", "n0")`)를 주면, 오류가 모두 그 자리들의 NOT_FOUND 뿐일 때는 종료 코드가 0 이 아니어도 `data` 를
+    돌려준다 — 못 찾은 자리는 `data` 안에서 null 이다. 다른 오류가 하나라도 섞이면 GhStop."""
+    exe = gh_exe()
+    host, owner, repo = gh_slug(cwd)
+    slug = "%s/%s/%s" % (host, owner, repo)
+    argv = [exe, "api", "graphql", "--hostname", host, "-f", "query=" + query, "-f", "owner=" + owner,
+            "-f", "name=" + repo]
+    for key, value in variables.items():
+        if isinstance(value, bool) or not isinstance(value, (str, int)):
+            raise TypeError("GraphQL 변수 %s 는 문자열이나 정수여야 한다: %r" % (key, value))
+        argv += ["-f" if isinstance(value, str) else "-F", "%s=%s" % (key, value)]
+    try:
+        p = subprocess.run(argv, cwd=str(cwd), capture_output=True, encoding="utf-8", errors="replace",
+                           env=gh_env(), timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise GhStop("gh 가 %g초 안에 끝나지 않았다(%s) — 네트워크를 확인하고 다시 돈다" % (timeout, slug))
+    except OSError as exc:
+        raise GhStop("gh 를 실행하지 못했다(%s) — gh 설치를 확인한다" % exc)
+    if p.returncode != 0:
+        partial = _only_missing(p.stdout, frozenset(tuple(x) for x in missing_ok)) if missing_ok else None
+        if partial is not None:
+            return partial
+        raise GhStop(stop_for(p.returncode, p.stderr, host, slug))
+    try:
+        got = json.loads(p.stdout)
+    except ValueError:
+        first = next((ln.strip() for ln in p.stdout.splitlines() if ln.strip()), "")
+        raise GhStop("gh 출력이 JSON 이 아니다(%s): %s" % (slug, first[:160]))
+    data = got.get("data") if isinstance(got, dict) else None
+    if not isinstance(data, dict):
+        errors = got.get("errors") if isinstance(got, dict) else None
+        first = errors[0] if isinstance(errors, list) and errors else {}
+        first = first.get("message", "") if isinstance(first, dict) else ""
+        raise GhStop("gh GraphQL 응답에 data 가 없다(%s): %s" % (slug, str(first)[:160]))
+    return data
 
 
 def gh_exec(cwd: str, args: list):

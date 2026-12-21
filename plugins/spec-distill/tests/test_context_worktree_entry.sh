@@ -161,6 +161,14 @@ SF="$CB/references/state-file.md"
 FIRST="$(awk '/^### 처음 만들 때/{f=1;next} f&&NF{print;exit}' "$SF")"
 assert_contains "$FIRST" 'worktree-entry.md' "AC1: 상태 파일 「처음 만들 때」 첫 줄이 워크트리 절차를 먼저 따르게 한다"
 assert_contains "$(awk '/^### 상태 파일 본문의 절/{f=1;next} /^### /{f=0} f' "$SF")" '`## 워크트리 대기 줄`' "AC4: 상태 파일 본문 절 목록에 워크트리 대기 줄이 있다"
+# 의도 맞추기 기록으로 시작한 진입은 워크트리를 다시 묻지 않는다(사용자 결정 2026-12-19) — 진입 3.6 · 「언제」 표 · 「처음 만들 때」
+# 첫 줄 세 자리가 같은 줄에서 기록 진입 셋을 「따르지 않는다」 로 말한다. 한 자리라도 빠지면 그 자리를 읽은 모델이 다시 묻는다.
+REC_SKIP='`NEW-RECORD` · 기록으로 부른 `ASK` 의 「새로 시작」 · 기록을 경로로 받은 `NEW`'
+rs_n=0
+for rs_sc in "$(awk '/^### 3.6 /{f=1;next} /^### 4\. /{f=0} f' "$CB/SKILL.md")" "$(awk '/^## 언제/{f=1;next} f&&/^## /{exit} f' "$WE")" "$FIRST"; do
+  printf '%s\n' "$rs_sc" | grep -F -- "$REC_SKIP" | grep -qF '따르지 않는다' && rs_n=$((rs_n + 1))
+done
+assert_eq "$rs_n" "3" "기록 진입: 진입 3.6 · 「언제」 표 · 「처음 만들 때」 첫 줄이 모두 기록으로 시작한 진입은 워크트리 절차를 따르지 않는다고 말한다"
 WEF="$(tr '\n' ' ' < "$WE" | tr -s ' ')"
 assert_contains "$WEF" '| `RESUME` · `LEGACY` | 따르지 않는다' "AC2: RESUME · LEGACY 는 워크트리를 묻지 않는다"
 assert_contains "$WEF" '`EnterWorktree` 도구가 없어도 아래 판정 펜스는 돈다 — 판결이 `ASK` 인데 도구가 없으면 질문을 띄우지 않고 맨 아래 「현재 디렉토리에서 · 도구 없음」 으로 간다.' "AC2 · 2차 F: 도구가 없어도 판정을 먼저 돌고, ASK 일 때만 도구 없음 갈래로 간다"

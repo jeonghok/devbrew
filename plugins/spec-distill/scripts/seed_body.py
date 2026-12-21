@@ -1,6 +1,5 @@
-"""seed_body.py — intent-seed 본문의 문법. seed 본문을 읽는 곳(`check_seed.py` 게이트 ·
-`seed_provenance.py` marks/classify)은 모두 이 파일의 `parse_seed` 하나로 읽는다 — 게이트와 출처
-판정이 seed 에 무엇이 들었는지를 두고 어긋날 수 없게.
+"""seed_body.py — intent-seed 본문의 문법. seed 본문을 읽는 곳(`seed_provenance.py` marks/classify)은
+모두 이 파일의 `parse_seed` 하나로 읽는다 — 읽는 쪽마다 seed 에 무엇이 들었는지를 두고 어긋날 수 없게.
 
 **받는 문법(허용 목록)을 적고, 그 밖은 전부 거부한다** — 막을 표기를 하나씩 열거하지 않는다.
 seed 는 다음 단계에 보내는 메시지이지 문서가 아니다: frontmatter 다음은 빈 줄로 나뉜 문단이고, 문단의 줄은

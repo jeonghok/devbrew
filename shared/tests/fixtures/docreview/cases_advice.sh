@@ -3,6 +3,8 @@
 # 계약: cases.sh 를 먼저 source 한다(헬퍼 r1 · route_r1 · next_round · critic_now · codex_now · st_yaml · gsum · jget · fsum ·
 #       $PROF_QG). cases.sh 의 케이스는 must_catch 를 뺀 사본($PROF_SD)으로 돌고, 여기 케이스는 실제 프로필($PROF_MC)로 돈다.
 PROF_MC="$REPO_ROOT/plugins/spec-distill/references/docreview-profiles"
+# 참고 축이 없는 프로필 — 플러그인이 싣지 않게 된 seed 프로필의 사본(이 폴더의 seed.md, must_catch 지목 그대로)
+PROF_SEED="$FX/seed.md"
 
 adv_py() {   # adv_py <프로필> <식> — docreview_advice 를 a, 적재한 프로필을 p 로 놓고 식을 평가해 찍는다
   python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import docreview_advice as a, docreview_state as s
@@ -16,7 +18,7 @@ case_advice_axes_per_profile() {
   assert_eq "$(adv_py "$PROF_MC/design-doc.md" 'sorted(a.advisory_axes(p))')" \
     "['ambiguity', 'approaches_comparison', 'component_relations', 'data_flow', 'feasibility', 'handoff_incomplete', 'isolation', 'overdesign', 'placeholder', 'scope_creep', 'testing', 'tradeoffs']" \
     "§A: design-doc 의 advisory 축은 층 1 나머지 다섯 + 층 2 일곱"
-  assert_eq "$(adv_py "$PROF_MC/seed.md" 'sorted(a.advisory_axes(p)), a.has_must_catch(p)')" "([], True)" \
+  assert_eq "$(adv_py "$PROF_SEED" 'sorted(a.advisory_axes(p)), a.has_must_catch(p)')" "([], True)" \
     "§A: seed 는 advisory 축이 없고 지목은 있다(계수 키는 선다 · 게이트 참고 줄은 없다)"
   assert_eq "$(adv_py "$PROF_QG/generic.md" 'sorted(a.advisory_axes(p)), a.has_must_catch(p)')" "([], False)" \
     "§A: 필드 없는 프로필(qg generic)은 advisory 축이 공집합 — 라우팅 현행"
@@ -651,7 +653,7 @@ s.save_state(sys.argv[2], st, "fixture: 준비에 surrogate")' "$SCRIPTS" "$d"
   rm -rf "$d"
 }
 case_advice_seed_gate_no_reference_line() {   # advisory 축이 공집합인 seed — 게이트 렌더에 참고 줄이 없고 gate JSON 의 advice 키는 선다
-  local d e; d="$(route_r1 "$PROF_MC/seed.md" "$FX/design-sample.md" "$FX/critic-mc-empty.txt" "$FX/codex-failed.yaml" "$FX/recritic-empty.txt")"
+  local d e; d="$(route_r1 "$PROF_SEED" "$FX/design-sample.md" "$FX/critic-mc-empty.txt" "$FX/codex-failed.yaml" "$FX/recritic-empty.txt")"
   e="$(route_r1 "$PROF_MC/design-doc.md" "$FX/design-sample.md" "$FX/critic-mc-empty.txt" "$FX/codex-failed.yaml" "$FX/recritic-empty.txt")"
   assert_eq "$(py docreview_state.py gate --state-dir "$d" --render | grep -c '^참고 ') $(py docreview_state.py gate --state-dir "$d" --render | grep -c '^다음: ')" "0 1" \
     "seed 게이트: 렌더에 참고 줄이 없다(렌더는 「다음:」 줄까지 끝났다)"
@@ -694,7 +696,7 @@ for mc in (2, 0):
   rm -rf "$d"
 }
 case_advice_seed_gate_profile_yaml_broken() {   # 원장 프로필의 YAML 이 깨져도 게이트 렌더는 rc 0 으로 참고 줄을 낸다(판정 불가 → 줄을 낸다)
-  local d t rc; t="$(mktemp -d "${TMPDIR:-/tmp}/brokenprof.XXXXXX")"; cp "$PROF_MC/seed.md" "$t/seed.md"
+  local d t rc; t="$(mktemp -d "${TMPDIR:-/tmp}/brokenprof.XXXXXX")"; cp "$PROF_SEED" "$t/seed.md"
   d="$(route_r1 "$t/seed.md" "$FX/design-sample.md" "$FX/critic-mc-empty.txt" "$FX/codex-failed.yaml" "$FX/recritic-empty.txt")"
   printf -- '---\nlayer_rubric: [unclosed\n---\n' > "$t/seed.md"
   py docreview_state.py gate --state-dir "$d" --render >"$d/out" 2>"$d/err"; rc=$?

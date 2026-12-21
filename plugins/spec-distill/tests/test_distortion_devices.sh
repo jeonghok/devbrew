@@ -11,9 +11,8 @@ has()   { assert_contains "$(flat "$1")" "$2" "$3"; }
 hasnt() { assert_not_contains "$(flat "$1")" "$2" "$3"; }
 fm_line() { awk -v k="$2" 'NR==1&&/^---$/{f=1;next} f&&/^---$/{exit} f&&index($0,k)==1{print;exit}' "$1"; }
 
-# ── 압축 규약 · intent-sync · seed 템플릿 · seed 프로필 ──
+# ── 압축 규약 · intent-sync ──
 C="$SD/references/compression.md"; RF="$SD/skills/intent-sync/SKILL.md"
-ST="$SD/templates/interview-seed-template.md"; SP="$SD/references/docreview-profiles/seed.md"
 # AC2 — 세 물음은 「빼면 표에 남긴다」, 고정점 문면은 그대로
 has   "$C" '빼면 표에 남긴다' "AC2: 압축 규약의 세 물음이 「빼면 표에 남긴다」를 말한다"
 n_keep="$(flat "$C" | grep -o '빼면 표에 남긴다' | wc -l | tr -d ' ')"
@@ -25,29 +24,9 @@ has   "$C" '## 상한을 두지 않는다' "AC2(고정점): 「상한을 두지 
 has   "$C" '확인은 저자가 다시 쓸 수 없는 고정점이다' "AC2(고정점): 확정 표시 고정점 문장이 그대로다"  # Ruling: 옛 문장 그대로 — 「확인은」 을 다른 테스트가 물지 않는다
 has   "$C" '링크를 근거로 세우지 말라' "AC2(고정점): URL 비권위화 문장이 그대로다"
 has   "$C" '## seed 에서 덜어 낸 것' "§1-1: 압축 규약이 덜어 낸 것 표 자리를 이름으로 댄다"
-# AC1 · AC4 — intent-sync 게이트 앞 공시와 되살리기
-has   "$RF" 'seed 에서 덜어 낸 것 <N>개 — <번호 · 한 줄 이유>' "AC1: seed 게이트 앞에 덜어 낸 것 공시 줄이 있다"  # Ruling: 옛 문장 그대로 — 「<번호 · 한 줄 이유>」 을 다른 테스트가 물지 않는다
-has   "$RF" '「되살리기」' "AC1: 되살리기 선택이 있다"
-has   "$RF" '「되살림」 칸' "AC1: 되살린 항목이 표의 「되살림」 칸에 표시된다"
-# 되살린 링크 · 문법 밖 글자는 말로 옮기고, 옮긴 문장은 원문이 아니라고 게이트 앞 줄이 밝힌다
-has   "$RF" '`<` 는 「미만」, `[긴급]` 은 「긴급:」, 목록은 한 문장으로 옮깁니다' "I2: 되살린 항목의 문법 밖 글자를 말로 옮기는 규칙이 있다"  # Ruling: 옛 문장 그대로 — 「`[긴급]` 은 「긴급:」, 목록은 한 문장으로」 을 다른 테스트가 물지 않는다
-has   "$RF" '`되살림 — 말로 옮김 · 링크는 이 표에`' "I2: 되살린 링크 행의 「되살림」 칸이 링크가 표에 남는다고 적는다"
-has   "$RF" '`말로 옮겨 되살림 — 원문 아님` 을 싣습니다' "I2: 다시 띄우는 공시 줄이 옮긴 문장을 원문 아님으로 밝힌다"  # Ruling: 옛 문장 그대로 — 「을 싣습니다」 을 다른 테스트가 물지 않는다
+# 되살린 링크 · 문법 밖 글자는 말로 옮기고, 옮긴 문장은 원문이 아니라고 밝힌다 — 압축 규약의 덜어 낸 것 절
 has   "$C"  '`말로 옮겨 되살림 — 원문 아님` 으로 밝힌다' "I2: 압축 규약의 덜어 낸 것 절이 같은 규칙을 한 줄로 비춘다"  # Ruling: 옛 문장 그대로 — 「으로 밝힌다」 을 다른 테스트가 물지 않는다
-hasnt "$RF" '링크를 seed 에 되살' "I2(부재): 되살린 링크를 seed 에 그대로 넣으라는 문면이 없다"
 hasnt "$C"  '링크를 seed 에 되살' "I2(부재): 압축 규약도 링크를 seed 에 되살리라고 하지 않는다"
-has   "$RF" '확인받지 못한 풀이 <N>개 — <seed 문장 위치>' "AC4: seed 게이트 앞에 확인받지 못한 풀이 공시 줄이 있다"  # Ruling: 옛 문장 그대로 — 「<seed 문장 위치>」 을 다른 테스트가 물지 않는다
-has   "$RF" '사용자가 적은 말' "§1-9: 확인 질문 기록이 사용자가 적은 말 칸을 말한다"
-hasnt "$RF" 'seed 로 나가는 것은 깎은 것뿐' "RC31(부재): 「seed 로 나가는 것은 깎은 것뿐」이 없다"
-# N9 — seed 템플릿 「쓰지 말 것」도 표를 거친다
-has   "$ST" '## seed 에서 덜어 낸 것' "N9: seed 템플릿 「쓰지 말 것」이 덜어 낸 것 표를 가리킨다"
-has   "$ST" '## 쓰지 말 것' "N9(양성 짝): 「쓰지 말 것」 절이 남아 있다"
-# AC6(seed) — layer1 · must_catch 에 omission, ground_truth 에 사용자가 적은 말
-assert_eq "$(fm_line "$SP" '  layer1:')" "  layer1: [unfounded_addition, example_as_requirement, premature_closure, inference_as_decision, omission]" "AC6: seed layer1 에 omission 이 있다"
-assert_eq "$(fm_line "$SP" 'must_catch:')" "must_catch: [unfounded_addition, example_as_requirement, premature_closure, inference_as_decision, omission]" "AC6: seed must_catch 에 omission 이 있다(참고 축이 없는 프로필)"
-assert_contains "$(fm_line "$SP" 'ground_truth:')" '사용자가 적은 말' "§1-9: seed ground_truth 가 사용자가 적은 말 칸을 정답으로 싣는다"
-has   "$SP" '- `omission` —' "§2-4: seed 프로필 본문에 omission 범주 정의 줄이 있다"
-has   "$SP" '덜어 낸 것 표' "§2-4: seed 층 1 머리 · 판정 관계가 덜어 낸 것 표를 대조 자리로 댄다"
 
 # ── trivia 우회 앞 질문 (N11 · AC16a) ──
 TE="$SD/references/trivia-escape.md"; SI="$SD/skills/context-build/SKILL.md"
