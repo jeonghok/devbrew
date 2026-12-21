@@ -14,6 +14,7 @@ plugin: spec-distill
 | superpowers | 없으면 컨텍스트 쌓기는 brief 까지 만들고 끝 질문으로 끝내며(「확정하고 끝낸다」 는 확정한 뒤 커밋하고 하나짜리 일이면 끝에 superpowers 를 설치한 뒤 새 세션에서 이을 줄을 보이며 「brief만 종료」 는 확정하지 않고 커밋한다 — 어느 쪽도 설계(brainstorming)로 넘기지 않고, 나눈 일이면 커밋한 뒤 같은 턴에 로드맵 잡기를 부른다), 지휘자는 진입에서 멈춘다 — 로드맵 잡기는 superpowers 없이도 돈다(「spec 하나로」 의 다음 단계 줄만 superpowers 를 부른다) |
 | quality-gates | 지휘자의 품질 게이트 자리 둘(머지 앞 · 이름으로 청한 리뷰)이 자리마다 「품질 게이트 없이 간다」를 알리고 진행한다 |
 | herdr-core | 하위 agent 길로 돈다 |
+| herdr-app | `/spec-distill:lookout-open` 이 진입에서 멈추고 herdr 앱이 필요하다고 보인다. 다른 진입은 그대로 돈다 |
 
 ## 부르는 바깥 skill
 
@@ -47,3 +48,5 @@ Lookout 화면의 시작 글(`herdr/lookout/boot.py`)이 그 머신에 깔린 �
 ## 권장 도구
 
 herdr-core(`hc`) — 권장. 있으면 지휘자가 계획 · 구현 담당자를 따로 띄운 세션으로 돌린다. 없을 때는 하위 agent 길 그대로 돈다.
+
+Lookout 화면은 herdr 앱 안에서 뜬다 — herdr 앱(`herdr-app`)이 있어야 `/spec-distill:lookout-open` 이 돈다.

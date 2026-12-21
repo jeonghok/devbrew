@@ -3,6 +3,13 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.9.1] — 2026-12-22
+
+호출 이름(slash 명령 · skill 이름)은 그대로다.
+
+### Changed
+- 같이 싣는 `repo_defaults.py` 에 외부 도구 기본값 `HERDR_HOME`(herdr 의 홈 폴더)이 더해졌다. quality-gates 의 동작은 그대로다.
+
 ## [19.9.0] — 2026-12-19
 
 ### Removed

@@ -1,5 +1,25 @@
 # Changelog
 
+## [13.2.0] — 2026-12-22
+
+herdr 앱 안에서 레포 · 에픽 · 세션의 지금 상태를 보는 Lookout 화면이 생겼다. 부르는 이름이 하나 늘었다.
+
+### Added
+- **호출 이름** — `/spec-distill:lookout-open`. Lookout 을 herdr 의 mod 폴더에 넣고 연다. 이미 떠 있으면 그대로 두고, 깔린 판이 플러그인 판과 다르면 새 판으로 바꾼다. Lookout 이 넣지 않은 같은 이름의 폴더가 있으면 건드리지 않고 멈춘다. herdr 앱이 없으면 진입에서 멈춘다.
+- **Lookout 화면** — herdr 앱 안에서 뜬다(`herdr/lookout`). 화면은 넷이다.
+  - 홈 — 가장 오래 기다린 세션 · 에픽 진행 · 작업 중인 세션 · 레포마다 GitHub 의 열린 PR.
+  - 입력 대기 — 사람을 기다리는 세션을 오래 기다린 차례로. 질문의 선택지는 보이기만 하고 세션에 입력을 보내지 않는다.
+  - 전체 보드 — 로드맵마다 한 줄, 단계 다섯 칸(대기 · 설계 · 계획 · 구현 · 완료)에 에픽 카드.
+  - 세션 — 레포 › 로드맵으로 나눈 표에 상태 · 역할 · 모델과 effort · 컨텍스트 · 마지막 답의 첫 줄.
+  - 레포가 여럿이거나 다른 머신에 있어도 같은 화면에 보인다.
+- **넣는 스크립트와 판 표지** — `scripts/lookout_install.py` 가 `<herdr 홈>/mods/lookout` 에 넣는다. 깔린 폴더의 `.lookout-install.json` 에 넣은 플러그인 이름과 판을 적고, 이 표지로 Lookout 이 넣은 폴더인지 · 판이 같은지 가른다. herdr 홈은 환경 변수 `HERDR_APP_HOME`, 없으면 `~/.config/herdr-app`.
+- **herdr 앱 의존** — `dependencies.md` 의 의존 표에 `herdr-app` 줄이 늘었다. 없으면 `/spec-distill:lookout-open` 만 멈추고 다른 진입은 그대로 돈다.
+
+### Changed
+- **수집기 출력 꼴이 2 가 된다** — `lookout_collect.py status` 의 `schema` 가 1 에서 2 로 바뀌고, 세션마다 `waiting_for`(입력을 기다리는 사유 글 — 글이 아니거나 칸이 없으면 빈 값)가 더해진다.
+- **수집 한 번 전체에 시간 상한** — `status` 한 번은 150초를 넘기지 않는다. 몫마다 제 예산과 전체에서 남은 시간 가운데 작은 쪽을 쓰고, 전체가 다 된 뒤에 차례가 온 레포와 세션 기록은 읽지 않는다(그 사유가 `problems` 에 실린다).
+- **새로 기대는 것** — herdr 앱 · Claude Code 의 플러그인 설치 기록(`plugins/installed_plugins.json` 의 `installPath` · `version`) · `claude agents --json` 의 `waitingFor`. 칸과 확인한 판은 `dependencies.md` 의 「세션 기록」 · 「플러그인 설치 기록」 에 있다.
+
 ## [13.0.0] — 2026-12-11
 
 의도 맞추기(`/spec-distill:intent-sync`)를 쓰려면 mattpocock-skills 플러그인이 있어야 한다 — `/plugin install mattpocock-skills@claude-plugins-official` 로 깐다. 없으면 의도 맞추기는 워크트리를 만들기 전에 이 설치 명령을 알리고 멈춘다. 다른 진입은 이 플러그인 없이 돈다. 호출 이름(slash 명령 · skill 이름)은 그대로다.
