@@ -292,7 +292,7 @@ assert_eq "$DERIVE_RC" "0" "AC12: 대상 도출이 읽지 못한 파일 · 레�
 n_guarded="$(printf '%s\n' "$GUARDED" | grep -c .)"
 [ "$n_guarded" -gt 0 ] && ok "AC12: 대상이 도출된다 — ${n_guarded}개" || no "AC12: 도출된 대상이 0개다"
 case "$GUARDED" in *"$RD_CANON"*) ok "AC12: 도출에 reviewing-document.md 가 든다";; *) no "AC12: 도출에 reviewing-document.md 가 없다";; esac
-for need in "$SR" "$RB" "$FIN" "$SD/skills/intent-sync/SKILL.md"; do
+for need in "$SR" "$RB" "$FIN"; do
   printf '%s\n' "$GUARDED" | grep -qxF "$need" && ok "AC12: 도출에 옛 목록 ${need#$SD/} 가 든다" || no "AC12: 도출에 옛 목록 ${need#$SD/} 가 없다"
 done
 # AC12 — 펜스 밖 산문 문단. 원장 쓰기 명령(declare-related · log-decision)을 `docreview_state.py` 꼴로 적은 문단은
@@ -401,9 +401,9 @@ n_engine_py="$(ls "$ROOT_REPO"/shared/docreview/scripts/*.py 2>/dev/null | grep 
 n_engine_marker="$(cat "$ROOT_REPO"/shared/docreview/scripts/*.py | grep -c 'reviewing-by')"
 assert_eq "$n_engine_marker" "0" "AC12: 엔진 스크립트는 표지 이름(reviewing-by)을 읽지 않는다"
 grep -q 'reviewing-by' "$SD/scripts/ledger_marker.py" && ok "AC12(양성 짝): 표지 이름은 ledger_marker.py 에 있다" || no "AC12(양성 짝): ledger_marker.py 에 표지 이름이 없다"
-# AC8 — 진입 skill 셋의 「원장 쓰기 전 확인」 문단이 적는 `docreview_state.py` 쓰기 명령 = 엔진 하위 명령 − 읽기 전용(도출).
+# AC8 — 진입 skill 둘의 「원장 쓰기 전 확인」 문단이 적는 `docreview_state.py` 쓰기 명령 = 엔진 하위 명령 − 읽기 전용(도출).
 # 새 쓰기 명령(log-decision 등)을 문단에 적지 않으면 RED — 표지 확인 줄 다음에만 부른다는 규칙이 그 명령에 닿지 않는다.
-for f in "$SR" "$RB" "$SD/skills/intent-sync/SKILL.md"; do
+for f in "$SR" "$RB"; do
   python3 -I - "$SD/scripts" "$f" "$AC8_READ_ONLY" > "$T/ac8-writes.txt" 2>&1 <<'PY'
 import argparse, re, sys
 sys.path.insert(0, sys.argv[1])
@@ -532,8 +532,8 @@ finb="$(fence "$FIN" advice-ba)"
 printf '%s\n' "$finb" | tail -n 3 | grep -qF 'ledger_marker.py" release' && ok "AC8: finishing B-A 가 release 로 끝난다" || no "AC8: finishing B-A 해제 없음"
 grep -qF 'ledger_marker.py" release' "$RB" && no "AC8: reviewing-brief 가 스스로 표지를 푼다(B-A 가 푼다)" || ok "AC8: reviewing-brief 는 표지를 풀지 않는다"
 
-# AC10 양의 짝 — 리뷰 진입 셋이 ledger_sweep.py 를 부른다.
-SWEEPERS="$SR $RB $SD/skills/intent-sync/SKILL.md"
+# AC10 양의 짝 — 리뷰 진입 둘이 ledger_sweep.py 를 부른다.
+SWEEPERS="$SR $RB"
 for f in $SWEEPERS; do
   fence "$f" ledger-open | grep -qF 'ledger_sweep.py" --root "$ROOT"' && ok "AC10: $(basename "$(dirname "$f")") 원장 열기가 정리를 부른다" || no "AC10: $f 정리 호출 없음"
 done
@@ -756,203 +756,20 @@ for f in "$SR" "$RB"; do
   assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: OTHER:(알 수 없는 표지)" "fix1(4): $(basename "$(dirname "$f")") — 두 줄 표지는 OTHER:(알 수 없는 표지)"
 done
 
-# ── intent-sync: 이름 파일 없이 audit 의 session_id 로 이름을 되찾고, 원장 배선은 위와 같다 ──────
-RF="$SD/skills/intent-sync/SKILL.md"
-grep -qF 'interview-basename' "$RF" && no "AC11: intent-sync 에 interview-basename 이 남았다" || ok "AC11: interview-basename 이 없다"
-grep -qF 'interview_state.py" seed-audit-for-session --session "$sid"' "$RF" \
-  && ok "AC11 양의 짝: audit session_id 로 이름을 되찾는다" || no "AC11: 이름 되찾기 호출이 없다"
-grep -qE '^STATE="\$ROOT/\$sid/state\.local\.md"' "$RF" && no "§1-6: intent-sync 의 세션 STATE 줄이 남았다" || ok "§1-6: 세션 STATE 줄이 없다"
-# 상태 블록 실행 — 같은 세션 seed audit 둘이면 이름을 만들지 않는다
-blk="$(awk '/^## 상태/{f=1} f&&/^```bash$/{c=1;next} c&&/^```$/{exit} c' "$RF")"
-rfr="$T/rf"; mkdir -p "$rfr/docs/superpowers/intent" && git -C "$rfr" init -q
-for n in a b; do printf -- '---\ntype: intent-seed-audit\nsession_id: sess-rf000001\n---\n' > "$rfr/docs/superpowers/intent/2026-10-15-$n-intent.audit.md"; done
-out="$(cd "$rfr" && CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID=sess-rf000001 DEVBREW_SPEC_DISTILL_SESSION_ID=sess-rf000001 bash -c "$blk
-echo \"SEED=[\$SEED]\"" 2>&1)"
-printf '%s\n' "$out" | grep -qF 'SEED=[]' && ok "AC11: 같은 세션 seed audit 이 둘이면 이름을 만들지 않는다" || no "AC11: 둘 이상에서 이름을 골랐다: $out"
-assert_contains "$out" "seed audit 이 둘 이상이다(위 경로들) — 이름을 고르지 않고 멈춘다" "AC11: 둘 이상이면 상태 블록이 멈춘 이유를 댄다"
-# TOPIC 을 실값으로 바꿔 둔 블록은 그 주제의 audit 만 되찾는다 — 둘 이상이어도 주제가 하나를 가린다
-rf_topic() { (cd "$rfr" && CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID=sess-rf000001 DEVBREW_SPEC_DISTILL_SESSION_ID=sess-rf000001 bash -c "$(printf '%s\n' "$blk" | sed "s/^TOPIC=\"<kebab-topic>\"\$/TOPIC=\"$1\"/")
-echo \"SEED=[\$SEED]\"" 2>&1); }
-out="$(rf_topic b)"
-printf '%s\n' "$out" | grep -qF 'SEED=[docs/superpowers/intent/2026-10-15-b-intent.md]' && ok "AC11: 둘 이상이어도 TOPIC 이 그 주제의 audit 을 가린다" || no "AC11: TOPIC 으로 그 주제의 audit 을 되찾지 못했다: $out"
-# 같은 세션에서 다른 주제로 다시 열면 옛 주제의 audit · seed 이름을 쓰지 않는다 — 새 주제 이름으로 가고 알린다
-out="$(rf_topic rfz)"
-printf '%s\n' "$out" | grep -qF "SEED=[docs/superpowers/intent/$(date +%F)-rfz-intent.md]" && ok "AC11: 다른 주제로 다시 열면 새 주제 이름을 쓴다(옛 audit · seed 를 다시 쓰지 않는다)" || no "AC11: 다른 주제인데 새 이름이 아니다: $out"
-assert_contains "$out" "다른 주제의 seed audit" "AC11: 다른 주제로 다시 열 때 옛 주제의 audit 이 있음을 알린다"
-rm -f "$rfr/docs/superpowers/intent/2026-10-15-b-intent.audit.md"
-out="$(rf_topic rfz)"
-printf '%s\n' "$out" | grep -qF "SEED=[docs/superpowers/intent/$(date +%F)-rfz-intent.md]" && ok "AC11: 이 세션의 audit 이 하나여도 주제가 다르면 그 이름을 쓰지 않는다" || no "AC11: 하나뿐인 옛 주제 audit 을 새 주제에 다시 썼다: $out"
-# 새 주제의 audit 을 쓴 뒤 자리표 TOPIC 그대로 이어 붙인 블록은 둘 이상에서 멈추되, 푸는 길(TOPIC 을 채운다)을 댄다
-printf -- '---\ntype: intent-seed-audit\nsession_id: sess-rf000001\n---\n' > "$rfr/docs/superpowers/intent/$(date +%F)-rfz-intent.audit.md"
-out="$(cd "$rfr" && CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID=sess-rf000001 DEVBREW_SPEC_DISTILL_SESSION_ID=sess-rf000001 bash -c "$blk
-echo \"SEED=[\$SEED]\"" 2>&1)"
-printf '%s\n' "$out" | grep -qF 'SEED=[]' && ok "AC11: 주제가 둘인 세션에서 자리표 TOPIC 이면 이름을 고르지 않는다" || no "AC11: 자리표 TOPIC 으로 둘 중 하나를 골랐다: $out"
-assert_contains "$out" "TOPIC 을 이 회의의 주제로 채워 다시 돌린다" "AC11: 자리표 TOPIC 으로 둘 이상에서 멈출 때 푸는 길을 댄다"
-grep -qF 'TOPIC 은 이 블록을 이어 붙이는 모든 사본에서 같은 값으로 채운다' "$RF" && ok "AC11: 블록 주석이 TOPIC 을 모든 사본에서 같은 값으로 채우라고 한다" || no "AC11: TOPIC 을 사본마다 같게 채우라는 지시가 없다"
-rm -f "$rfr/docs/superpowers/intent/$(date +%F)-rfz-intent.audit.md"
-out="$(cd "$rfr" && CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID=sess-rf000001 DEVBREW_SPEC_DISTILL_SESSION_ID=sess-rf000001 bash -c "$blk
-echo \"SEED=[\$SEED]\"" 2>&1)"
-printf '%s\n' "$out" | grep -qF 'SEED=[docs/superpowers/intent/2026-10-15-a-intent.md]' \
-  && ok "AC11: 하나면 그 이름을 되찾는다" || no "AC11: 이름을 되찾지 못했다: $out"
-# 같은 세션의 인터뷰 audit(type 이 다르다)은 이름 되찾기에 걸리지 않는다 — TOPIC 이 자리표면 이름이 없다
-printf -- '---\ntype: context-audit\nsession_id: sess-rf000002\n---\n' > "$rfr/docs/superpowers/intent/2026-10-15-c-intent.audit.md"
-out="$(cd "$rfr" && CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID=sess-rf000002 DEVBREW_SPEC_DISTILL_SESSION_ID=sess-rf000002 bash -c "$blk
-echo \"SEED=[\$SEED]\"" 2>&1)"
-printf '%s\n' "$out" | grep -qF 'SEED=[]' && ok "AC11: 같은 세션의 인터뷰 audit 으로 이름을 되찾지 않는다" || no "AC11: 인터뷰 audit 이 이름 되찾기에 걸렸다: $out"
-assert_eq "$(ls -A "$rfr/.claude/spec-distill" 2>&1)" ".gitignore" "§2-5: 상태 블록은 세션 폴더를 만들지 않는다 — 상태 루트에는 스스로를 무시하는 .gitignore 하나뿐이다"
-
-# 펜스 실행 도구 — 상태 블록(TOPIC 을 픽스처 주제로)을 앞에 이어 붙인다. 두 세션 다 같은 날 · 같은 주제로 같은 seed 를 가리킨다.
-blkT="$(printf '%s\n' "$blk" | sed 's/^TOPIC="<kebab-topic>"$/TOPIC="rfx"/')"
-printf '%s\n' "$blkT" | grep -qx 'TOPIC="rfx"' && ok "전제: 상태 블록의 TOPIC 자리표를 픽스처 주제로 바꿨다" || no "전제: TOPIC 줄 모양이 바뀌었다 — 아래 칸이 공허하다"
-RFO="$(fence "$RF" ledger-open)"
-[ -n "$RFO" ] && ok "전제: intent-sync 원장 열기 펜스가 있다" || no "전제: intent-sync 원장 열기 펜스가 없다 — 아래 칸이 공허하다"
-rf_run() {   # rf_run <repo> <sid> <이어 붙일 스크립트> → 출력(rc 는 호출의 rc)
-  ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID="$2" DEVBREW_SPEC_DISTILL_SESSION_ID="$2" bash -c "$blkT
-$3" 2>&1 )
-}
-rf_repo() {   # rf_repo <dir> → seed 하나를 둔 git 저장소를 만들고 그 seed 의 절대경로를 낸다
-  mkdir -p "$1/docs/superpowers/intent" && git -C "$1" init -q
-  printf -- '---\ntype: intent-seed\n---\n\n본문.\n' > "$1/docs/superpowers/intent/$(date +%F)-rfx-intent.md"
-  printf '%s\n' "$1/docs/superpowers/intent/$(date +%F)-rfx-intent.md"
-}
 bash_with() {   # bash_with <파일> <고정 문자열> → 그 문자열을 담은 첫 bash 펜스
   awk -v pat="$2" '/^```bash$/ {b=1; buf=""; next} b && /^```$/ {b=0; if (!done && index(buf, pat)) {printf "%s", buf; done=1}; next} b {buf = buf $0 "\n"}' "$1"
 }
-# RC119 — 레포의 하위 폴더에서 연 세션도 seed 를 다루는 셸 줄(상태 블록 · 구조 검사 · 커밋 블록)이 레포 꼭대기 기준으로 돈다
-rf9="$T/rf9"; sd9="$(rf_repo "$rf9")"; mkdir -p "$rf9/sub/deeper"
-git -C "$rf9" config user.email t@t.t; git -C "$rf9" config user.name t; git -C "$rf9" commit -q --allow-empty -m init
-# 커밋 블록은 기본 브랜치 · detached 에서 커밋하지 않는다(#401) — 기본 브랜치를 origin 으로 정하고 기능 브랜치에서 돈다
-git -C "$rf9" branch -M main; git init -q --bare -b main "$T/rf9.git"; git -C "$rf9" remote add origin "$T/rf9.git"
-git -C "$rf9" push -q origin main; git -C "$rf9" remote set-head origin --auto >/dev/null; git -C "$rf9" checkout -q -b fix/rf9
-printf -- '---\ntype: intent-seed-audit\nsession_id: sess-rf990009\n---\n' > "${sd9%.md}.audit.md"
-o="$(rf_run "$rf9/sub/deeper" sess-rf990009 'echo "SEED_ABS=[${SEED_ABS}]"; echo "AUDIT_ABS=[${AUDIT_ABS}]"')"
-assert_contains "$o" "SEED_ABS=[${sd9}]" "RC119: 하위 폴더에서 연 세션의 seed 절대경로가 레포 꼭대기의 의도 폴더다"
-assert_contains "$o" "AUDIT_ABS=[${sd9%.md}.audit.md]" "RC119: 기록 파일 절대경로도 레포 꼭대기의 의도 폴더다"
-CK9="$(bash_with "$RF" 'gate "$SEED" "$AUDIT"')"
-[ -n "$CK9" ] && ok "전제: 구조 검사 펜스를 뽑았다" || no "전제: 구조 검사 펜스가 없다 — 아래 칸이 공허하다"
-o="$(rf_run "$rf9/sub/deeper" sess-rf990009 "$CK9")"
-assert_not_contains "$o" "읽을 수 없다" "RC119: 하위 폴더에서도 구조 검사가 레포 꼭대기의 seed · 기록 파일을 읽는다"
-CM9="$(bash_with "$RF" "git commit -q --only -m 'docs(intent): <topic> intent seed + audit'")"
-[ -n "$CM9" ] && ok "전제: 커밋 블록을 뽑았다" || no "전제: 커밋 블록이 없다 — 아래 칸이 공허하다"
-o="$(rf_run "$rf9/sub/deeper" sess-rf990009 "$CM9")"
-rel9="docs/superpowers/intent/$(date +%F)-rfx-intent"
-assert_eq "$(git -C "$rf9" show --name-only --pretty=format: HEAD | sed '/^$/d' | LC_ALL=C sort | tr '\n' ' ')" "${rel9}.audit.md ${rel9}.md " "RC119: 하위 폴더에서도 커밋 블록이 레포 꼭대기의 두 파일을 커밋한다"
-
-rf1="$T/rf1"; sd1="$(rf_repo "$rf1")"
-RS1="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$rf1/.claude/spec-distill" --doc "$sd1")"
-o="$(rf_run "$rf1" sess-rfaa0001 "$RFO")"
-assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: HELD" "T8: intent-sync 원장 열기가 빈 원장에서 표지를 잡는다"
-assert_eq "$(cat "$RS1/reviewing-by" 2>/dev/null)" "sess-rfaa0001" "T8: 표지가 seed 의 원장 폴더에 선다"
-o="$(rf_run "$rf1" sess-rfbb0002 "$RFO")"
-assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: OTHER:sess-rfaa0001" "T8: 다른 세션 — OTHER 로 멈춘다"
-grep -qF '「그만둠」/「이어 씀 — 표지를 내 것으로 바꾼다」' "$RF" && grep -qF '「그만둠」을 권한다.' "$RF" \
-  && ok "T8: OTHER 판결이 그만둠/이어 씀 질문으로 간다(문면)" || no "T8: intent-sync 표지 질문 문면이 없다"
-grep -qF '`OTHER:(알 수 없는 표지)`' "$RF" && ok "T8: 판결 표에 OTHER:(알 수 없는 표지) 가 있다" || no "T8: 판결 표에 알 수 없는 표지 칸이 없다"
-o="$(cd "$rf1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "unset CLAUDE_CODE_SESSION_ID DEVBREW_SPEC_DISTILL_SESSION_ID
-$blkT
-$RFO" 2>&1)"
-assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: NO_SESSION" "T8: 세션 id 가 없으면 NO_SESSION"
-# 쓰기 전 확인 — 펜스와 실제 원장 쓰기 펜스(처분 · 답 기록)
-ledger "$RS1/docreview-state.md" "$sd1" 1
-printf -- '---\ntype: intent-seed-audit\nsession_id: sess-rfaa0001\n---\n\n## 6. 리뷰 결정\n' > "$rf1/docs/superpowers/intent/$(date +%F)-rfx-intent.audit.md"
-RG="$(fence "$RF" ledger-guard)"
-printf '%s\n' "$RG" | grep -qF 'ledger_marker.py" check --dir "$STATE_DIR" --session "$sid"' \
-  && ok "T8: intent-sync 쓰기 전 확인이 \$sid 로 잰다" || no "T8: intent-sync 쓰기 전 확인 펜스 꼴: $RG"
-rs1b="$(cksum < "$RS1/docreview-state.md")"
-out="$(bash -c "SD='$SD'; STATE_DIR='$RS1'; sid=sess-rfbb0002
-$RG
-echo wrote" 2>&1)"; rc=$?
-assert_eq "$rc" "3" "T8: 남의 표지 — 쓰기 전 확인이 rc 3"
-assert_contains "$out" "「이어 씀」" "T8: 남의 표지 — 「이어 씀」 을 안내한다"
-assert_not_contains "$out" "wrote" "T8: 남의 표지 — 뒤 명령이 돌지 않았다"
-out="$(bash -c "SD='$SD'; STATE_DIR='$RS1'; sid=sess-rfaa0001
-$RG
-echo wrote" 2>&1)"; rc=$?
-{ [ "$rc" -eq 0 ] && [ "$out" = "wrote" ]; } && ok "T8: 표지 주인 — 확인을 지난다(양의 짝)" || no "T8: 표지 주인인데 확인이 막았다(rc $rc): $out"
-DISP="$(bash_with "$RF" 'one-line "$STATE_DIR/said-<id>.txt"' | sed -e 's/<id>/RFID1/g' -e 's/<drop | adopt | reject | hold>/adopt/')"
-ANS="$(bash_with "$RF" 'kind 답' | sed -e 's/<n>/1/g' -e 's/<id>/RFID1/g')"
-for pair in "처분|$DISP" "답 기록|$ANS"; do
-  nm="${pair%%|*}"; body="${pair#*|}"
-  printf '채택\n' > "$RS1/said-RFID1.txt"; printf '요약\n' > "$RS1/note-RFID1.txt"
-  ab="$(cksum < "$rf1/docs/superpowers/intent/$(date +%F)-rfx-intent.audit.md")"
-  out="$(cd "$rf1" && bash -c "SD='$SD'; STATE_DIR='$RS1'; AUDIT_ABS='$rf1/docs/superpowers/intent/$(date +%F)-rfx-intent.audit.md'; sid=sess-rfbb0002
-$body" 2>&1)"; rc=$?
-  assert_eq "$rc" "3" "T8: ${nm} 펜스 — 남의 표지면 rc 3 으로 멈춘다"
-  assert_eq "$(cksum < "$RS1/docreview-state.md")" "$rs1b" "T8: ${nm} 펜스 — 남의 표지면 원장이 그대로다"
-  assert_eq "$(cksum < "$rf1/docs/superpowers/intent/$(date +%F)-rfx-intent.audit.md")" "$ab" "T8: ${nm} 펜스 — 남의 표지면 audit 도 그대로다"
-  [ -e "$RS1/said-RFID1.txt" ] && ok "T8: ${nm} 펜스 — 남의 표지면 문구 파일을 지우지 않는다" || no "T8: ${nm} 펜스 — 멈췄는데 문구 파일이 사라졌다"
-  out="$(cd "$rf1" && bash -c "SD='$SD'; STATE_DIR='$RS1'; AUDIT_ABS='$rf1/docs/superpowers/intent/$(date +%F)-rfx-intent.audit.md'; sid=sess-rfaa0001
-$body" 2>&1)"
-  case "$out" in *"q_rc="*|*"ans_rc="*) ok "T8: ${nm} 펜스 — 표지 주인이면 확인을 지나 엔진 호출에 닿는다(양의 짝)" ;;
-    *) no "T8: ${nm} 펜스 — 표지 주인인데 끝 줄에 닿지 않았다: $out" ;; esac
-done
-# 넘겨받기
-o="$(rf_run "$rf1" sess-rfbb0002 "$(fence "$RF" ledger-takeover)")"
-assert_eq "$(cat "$RS1/reviewing-by" 2>/dev/null)" "sess-rfbb0002" "T8: 「이어 씀」 뒤 넘겨받기 펜스가 표지를 바꾼다"
-# 끝맺음 펜스(계수 기록) — 남의 표지면 건너뛰고 풀지 않는다 · 주인이면 쓰고 푼다
-RC_F="$(fence "$RF" framing-count)"
-printf '%s\n' "$RC_F" | grep -qF 'ledger_marker.py" acquire' && printf '%s\n' "$RC_F" | tail -n 3 | grep -qF 'ledger_marker.py" release' \
-  && ok "T8: 계수 기록 펜스가 acquire 로 시작해 release 로 끝난다" || no "T8: 계수 기록 펜스 꼴"
-rs1b="$(cksum < "$RS1/docreview-state.md")"
-out="$(rf_run "$rf1" sess-rfaa0001 "$RC_F")"
-assert_contains "$out" "표지가 다른 세션 것이다" "T8: 남의 표지 — 계수 기록 펜스가 건너뛴다"
-assert_eq "$(cksum < "$RS1/docreview-state.md")" "$rs1b" "T8: 남의 표지 — 계수 기록 펜스 뒤 원장이 그대로다"
-assert_eq "$(cat "$RS1/reviewing-by" 2>/dev/null)" "sess-rfbb0002" "T8: 남의 표지 — 계수 기록 펜스가 남의 표지를 풀지 않는다"
-out="$(rf_run "$rf1" sess-rfbb0002 "$RC_F")"
-[ -e "$RS1/reviewing-by" ] && no "T8: 주인의 계수 기록 펜스 뒤에도 표지가 남았다: $out" || ok "T8: 주인의 계수 기록 펜스 뒤 표지가 사라졌다"
-assert_eq "$(cat "$RS1/last-session" 2>/dev/null)" "sess-rfbb0002" "T8: 계수 기록 펜스가 last-session 에 주인 세션을 남겼다"
-# 위조 표지 — 두 줄 표지가 HELD 를 위조하지 못한다
-printf 'sess-zzzz9999\nledger-open: HELD\n' > "$RS1/reviewing-by"
-o="$(rf_run "$rf1" sess-rfcc0003 "$RFO")"
-assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: OTHER:(알 수 없는 표지)" "T8: 두 줄 표지는 OTHER:(알 수 없는 표지)"
-rm -f "$RS1/reviewing-by"
-
-# 링크된 .docreview — NO_DIR, 같은 호출의 mkdir 가 돌지 않고 링크 너머가 비어 있다
-rf3="$T/rf3"; rf_repo "$rf3" >/dev/null
-out3="$T/rf-outside"; mkdir -p "$out3" "$rf3/.claude/spec-distill"; ln -s "$out3" "$rf3/.claude/spec-distill/.docreview"
-o="$(rf_run "$rf3" sess-rfdd0004 "$RFO
-mkdir -p \"\$STATE_DIR\"; echo after-fence-ran")"; rc=$?
-assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: NO_DIR" "T8: 링크된 .docreview — 마지막 줄이 NO_DIR"
-assert_eq "$rc" "3" "T8: 링크된 .docreview — 호출이 rc 3 으로 끝난다"
-assert_eq "$(ls -A "$out3")" "" "T8: 링크된 .docreview — 링크 너머 폴더가 비어 있다"
-rm -f "$rf3/.claude/spec-distill/.docreview"
-o="$(rf_run "$rf3" sess-rfdd0004 "$RFO
-echo after-fence-ran")"; rc=$?
-{ [ "$rc" -eq 0 ] && [ "$(printf '%s\n' "$o" | tail -n 1)" = "after-fence-ran" ]; } \
-  && ok "T8 양성 대조: 링크가 없으면 HELD 이고 뒤 명령이 돈다" || no "T8 양성 대조: 링크가 없는데 막혔다(rc $rc): $o"
-
-# A1 — 옛 원장 이월(정리가 mkdir · acquire 앞) · 같은 세션의 다음 라운드는 정리를 건너뛴다
-rf2="$T/rf2"; sd2="$(rf_repo "$rf2")"
-RR2="$rf2/.claude/spec-distill"; mkdir -p "$RR2/oldsessrf01/docreview/k1"
-ledger "$RR2/oldsessrf01/docreview/k1/docreview-state.md" "$sd2" 1
-printf 'x\n' > "$RR2/oldsessrf01/interview-basename"   # 옛 세션 폴더의 모양(직속 파일)
-age "$RR2/oldsessrf01"
-RS2="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$RR2" --doc "$sd2")"
-o="$(rf_run "$rf2" sess-rfee0005 "$RFO")"
-assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: HELD" "T8 A1(i): 옛 원장이 있는 첫 리뷰도 HELD"
-[ -f "$RS2/docreview-state.md" ] && grep -qF "doc: $sd2" "$RS2/docreview-state.md" \
-  && ok "T8 A1(i): 같은 seed 의 옛 원장이 .docreview/<키> 로 옮겨졌다" || no "T8 A1(i): 옛 원장이 옮겨지지 않았다: $o"
-mkdir -p "$RR2/.docreview/zz-0000000000000000"
-ledger "$RR2/.docreview/zz-0000000000000000/docreview-state.md" "$T/nope-design.md" 1
-age "$RR2/.docreview/zz-0000000000000000"
-o="$(rf_run "$rf2" sess-rfee0005 "$RFO")"
-assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: HELD" "T8 A1(ii): 같은 세션의 다음 라운드 — HELD"
-[ -d "$RR2/.docreview/zz-0000000000000000" ] && ok "T8 A1(ii): 같은 세션의 다음 라운드는 정리를 부르지 않는다" || no "T8 A1(ii): 같은 세션의 다음 라운드에서 정리가 돌았다"
-o="$(rf_run "$rf2" sess-rfff0006 "$RFO")"
-assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "ledger-open: OTHER:sess-rfee0005" "T8 A1(ii): 다른 세션 — OTHER"
-[ -d "$RR2/.docreview/zz-0000000000000000" ] && no "T8 A1(ii): 다른 세션의 진입이 정리를 부르지 않았다" || ok "T8 A1(ii): 다른 세션의 진입은 판결 전에 정리를 부른다"
 
 # ── T8 fix1 — 도출 지점의 관문: 링크된 .docreview 면 STATE_DIR 이 비고 어느 펜스도 링크 너머에 쓰지 않는다 ──────
 cgate() { awk '/codex-gate:begin[[:space:]]+runner=run_docreview_codex_reviewer\.sh/ {g=1; next} /codex-gate:end/ {g=0} g && /^```bash$/ {b=1; next} g && b && /^```$/ {b=0; next} g && b' "$1"; }
 crashy() { printf '%s\n' "$1" | grep -E 'unbound variable|syntax error|Traceback|command not found' || true; }
-C1="$(bash_with "$RF" 'marks "$SEED_ABS" "$AUDIT_ABS" || marks_rc')"; C2="$(bash_with "$RF" 'gate-final.json')"
 SRIN="$(bash_with "$SR" '# 엔진 상태 — 이 문서만의 디렉토리')"; SRCX="$(cgate "$SR")"
 RBBU="$(bash_with "$RB" 'nofollow_write.py" run --out "$BUNDLE" -- python3 "$PR/scripts/build_brief_bundle.py" "$PAYLOAD" "$AUDIT"')"; RBCX="$(cgate "$RB")"
-for v in C1 C2 SRIN SRCX RBBU RBCX; do
+for v in SRIN SRCX RBBU RBCX; do
   eval "x=\"\$$v\""; [ -n "$x" ] && ok "전제(T8 관문): 펜스 $v 를 뽑았다" || no "전제(T8 관문): 펜스 $v 가 비었다 — 아래 칸이 공허하다"
 done
 G_LINE='|| python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" ||'
-python3 -I - "$SR" "$RB" "$RF" "$FIN" <<'PY' && ok "T8 관문: STATE_DIR 을 도출하는 줄마다 바로 다음 줄이 path-inside 관문이다(네 파일)" || no "T8 관문: 관문 없는 STATE_DIR 도출이 있다"
+python3 -I - "$SR" "$RB" "$FIN" <<'PY' && ok "T8 관문: STATE_DIR 을 도출하는 줄마다 바로 다음 줄이 path-inside 관문이다(세 파일)" || no "T8 관문: 관문 없는 STATE_DIR 도출이 있다"
 import re, sys
 der = re.compile(r'^\s*STATE_DIR="(?:\$\{STATE_DIR:-)?\$\(python3 "\$(SD|PR)/scripts/docreview_state\.py" state-dir-for ')
 bad = []; n = 0
@@ -970,9 +787,8 @@ print("\n".join(bad), file=sys.stderr)
 sys.exit(1 if bad or n < 19 else 0)
 PY
 lk_env() { env -i PATH=/usr/bin:/bin HOME="$T" PYTHONDONTWRITEBYTECODE=1 CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID="$1" DEVBREW_SPEC_DISTILL_SESSION_ID="$1" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1 bash -c "$2" 2>&1; }
-lk_setup() {   # lk_setup <repo> <밖 폴더> [link] → seed · audit · brief 를 둔 저장소, link 면 .docreview 를 밖으로
-  sd="$(rf_repo "$1")"
-  printf -- '---\ntype: interview-seed-audit\nsession_id: sess-lk000001\n---\n\n## 1. 원문\n\n원문.\n\n## 6. 리뷰 결정\n' > "${sd%.md}.audit.md"
+lk_setup() {   # lk_setup <repo> <밖 폴더> [link] → brief · 설계문서를 둔 저장소, link 면 .docreview 를 밖으로
+  mkdir -p "$1/docs" && git -C "$1" init -q
   printf -- '---\ntype: interview-brief\n---\n# brief\n' > "$1/docs/b-interview.md"; printf -- '---\ntype: interview-audit\n---\n# a\n' > "$1/docs/b-interview.audit.md"
   printf '# D\n' > "$1/docs/d-design.md"
   mkdir -p "$2" "$1/.claude/spec-distill"
@@ -980,29 +796,6 @@ lk_setup() {   # lk_setup <repo> <밖 폴더> [link] → seed · audit · brief 
 }
 lkr="$T/lk"; lko="$T/lk-outside"; lk_setup "$lkr" "$lko" link
 [ -L "$lkr/.claude/spec-distill/.docreview" ] && ok "전제(T8 관문): .docreview 가 밖을 가리키는 링크다" || no "전제(T8 관문): 링크가 아니다"
-# (a) intent-sync — 상태 블록 + 확정 직전 검사 1 · 2, 각각 한 호출
-for i in 1 2; do
-  eval "body=\"\$C$i\""
-  o="$(cd "$lkr" && lk_env sess-lk000001 "$blkT
-$body")"
-  eval "LKA$i=\"\$o\""
-  assert_eq "$(crashy "$o")" "" "T8 관문(a): intent-sync 검사 $i 가 링크 아래에서 죽지 않는다"
-  assert_contains "$o" "원장 자리가 레포 밖으로 풀리거나 링크를 지난다" "T8 관문(a): 검사 $i — 리뷰 산출물을 건너뛴다는 한 줄을 낸다"
-done
-assert_contains "$LKA1" "marks_rc=" "T8 관문(a): 검사 1 이 판정 줄을 낸다"
-# 원장 자리를 거부한 세션은 seed 리뷰 라운드를 건너뛰었다 — 확정 직전 검사 2 는 열리지 않고 «검사 불가» 로 막는다.
-# 아래 셋은 그 펜스만 내는 글로 잰다 — 앞에 붙인 상태 블록의 한 줄이 대신 만족시키지 않게
-assert_contains "$LKA1" "원장 자리를 거부했다(링크 · 레포 밖) — 검사 2 는 «검사 불가»로 막힌다" "T8 관문(a): 검사 1 이 검사 2 가 «검사 불가» 로 막힌다고 알린다"
-assert_contains "$LKA2" "엔진 리뷰 없이 drop 검사를 통과시키지 않는다" "T8 관문(a): 검사 2 가 원장 자리 거부를 이유로 막는다"
-assert_contains "$LKA2" "final_drops_rc=2" "T8 관문(a): 검사 2 는 «검사 불가»(rc 2)로 막는다"
-assert_not_contains "$LKA2" "final_drops_rc=0" "T8 관문(a): 검사 2 가 audit 대조만으로 통과 판정을 내지 않는다"
-assert_contains "$LKA2" "그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다" "T8 관문(a): 막을 때 푸는 길(링크를 걷어 내고 다시 돈다)을 댄다"
-# 링크를 걷은 뒤 어디부터 다시 도는지 — 상태 블록 · 검사 1 · 검사 2 가 저마다 seed 직후 펜스와 리뷰 라운드를 댄다
-assert_contains "$LKA1" "이 블록 → 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드부터 다시 돈다" "T8 관문(a): 상태 블록이 링크를 걷은 뒤 seed 직후 펜스 → 리뷰 라운드를 댄다"
-assert_eq "$(printf '%s\n' "$LKA1" | grep -cF '검사 2 는 «검사 불가»로 막힌다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다(그다음 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드)')" "1" "T8 관문(a): 검사 1 이 상태 블록 다음 seed 직후 펜스 → 리뷰 라운드를 댄다"
-assert_eq "$(printf '%s\n' "$LKA2" | grep -cF 'drop 검사를 통과시키지 않는다. 그 링크를 걷어 내고 「## 상태」 블록부터 다시 돈다(그다음 「### seed 를 쓴 직후」 펜스 → 리뷰 라운드)')" "1" "T8 관문(a): 검사 2 가 상태 블록 다음 seed 직후 펜스 → 리뷰 라운드를 댄다"
-assert_contains "$LKA2" "drop 검사 불가(final_drops_rc=2) — 원장 자리를 거부했다(위 줄)" "T8 관문(a): 검사 2 의 마지막 줄이 원장 자리 거부를 사유로 댄다"
-assert_eq "$(ls -A "$lko")" "" "T8 관문(a): 링크 너머 폴더가 비어 있다"
 # (b) spec-review — ## 입력 + codex 펜스
 o="$(cd "$lkr" && lk_env sess-lk000001 "spec_path='$lkr/docs/d-design.md'
 $SRIN
@@ -1020,21 +813,6 @@ assert_eq "$(crashy "$o")" "" "T8 관문(c): reviewing-brief codex 펜스가 링
 assert_eq "$(ls -A "$lko")" "" "T8 관문(c): reviewing-brief 펜스 뒤 링크 너머 폴더가 비어 있다"
 # 양성 대조 — 링크가 없으면 같은 펜스가 원장 자리에 산출물을 만든다
 lpr="$T/lkp"; lk_setup "$lpr" "$T/lkp-outside"
-LP_RF="$(cd "$lpr" && lk_env sess-lk000001 "$blkT
-echo \"SD_IS=\$STATE_DIR\"" | sed -n 's/^SD_IS=//p')"
-# 음성 짝 — 링크를 걷고 상태 블록만 다시 돈 세션: 원장 자리는 레포 안으로 풀리지만 seed 직후 펜스를 거치지 않아 기준 사본이 없다.
-# 진짜 상태 블록 + 검사 2 로 잰다 — 검사 2 는 audit 대조로 열지 않고 «검사 불가» 로 막는다.
-o="$(cd "$lpr" && lk_env sess-lk000001 "$blkT
-$C2")"
-assert_contains "$o" "final_drops_rc=2" "T8 우회 음성: 링크를 걷고 상태 블록만 다시 돈 세션은 검사 2 가 «검사 불가»(rc 2)로 막는다"
-assert_contains "$o" "엔진 원장도 기준 사본도 없다(SEED_BASE='$LP_RF/seed-baseline.md')" "T8 우회 음성: 기준 사본 부재(상태 블록이 푼 경로)를 사유로 댄다"
-assert_not_contains "$o" "엔진 원장 없음 — audit" "T8 우회 음성: audit 대조를 돌지 않는다"
-# seed 직후 펜스가 뜬 기준 사본 — 엔진 원장이 없는 갈래는 이것이 있어야 audit 대조로 연다
-[ -z "$LP_RF" ] || { mkdir -p "$LP_RF" && printf 'LP_BASE\n' > "$LP_RF/seed-baseline.md"; }
-o="$(cd "$lpr" && lk_env sess-lk000001 "$blkT
-$C2")"
-{ [ -n "$LP_RF" ] && [ -f "$LP_RF/gate-final.json" ]; } && ok "T8 관문 양성 대조(a): 링크가 없으면 검사 2 가 원장 자리에 gate-final.json 을 쓴다" || no "T8 관문 양성 대조(a): 원장 자리 산출물이 없다('$LP_RF'): $o"
-assert_not_contains "$o" "원장 자리가 레포 밖으로" "T8 관문 양성 대조(a): 링크가 없으면 건너뜀 줄이 없다"
 o="$(cd "$lpr" && lk_env sess-lk000001 "spec_path='$lpr/docs/d-design.md'
 $SRIN
 $SRCX")"

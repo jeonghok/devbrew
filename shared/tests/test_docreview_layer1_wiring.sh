@@ -96,13 +96,13 @@ for f in $AGENTS; do
   fi
 done
 
-# ── 축 B : 프로필 넷이 각자 자기 자리의 판정 관계를 소유한다 ─────────────────
+# ── 축 B : 프로필 셋이 각자 자기 자리의 판정 관계를 소유한다 ─────────────────
 PROFILES="$(git ls-files -- 'plugins/*/references/docreview-profiles/*.md')"
 n_prof="$(printf '%s\n' "$PROFILES" | grep -c . || true)"
-if [ "$n_prof" -ge 4 ]; then
+if [ "$n_prof" -ge 3 ]; then
   ok "B0 양의 짝: 프로필 ${n_prof}개를 글롭으로 도출했다 (열거가 아니다)"
 else
-  no "B0: 프로필이 ${n_prof}개다 — 넷 이상이어야 한다. 아래 전부가 공허하다"
+  no "B0: 프로필이 ${n_prof}개다 — 셋 이상이어야 한다. 아래 전부가 공허하다"
 fi
 
 RELS=""
@@ -117,10 +117,10 @@ $(grep -F "$MARKER" "$p" | head -1)"
   fi
 done
 
-# B2 — 넷이 서로 «다른» 문장이다. 한쪽을 다른 쪽에 베껴 넣으면 자리 경계가 무너진다.
+# B2 — 셋이 서로 «다른» 문장이다. 한쪽을 다른 쪽에 베껴 넣으면 자리 경계가 무너진다.
 n_rel_lines="$(printf '%s' "$RELS" | grep -c . || true)"
 n_uniq="$(printf '%s' "$RELS" | grep . | sort -u | grep -c . || true)"
-if [ "${n_rel_lines:-0}" -ge 4 ] && [ "$n_uniq" -eq "$n_rel_lines" ]; then
+if [ "${n_rel_lines:-0}" -ge 3 ] && [ "$n_uniq" -eq "$n_rel_lines" ]; then
   ok "B2: 판정 관계 ${n_rel_lines}줄이 전부 서로 다르다 (자리마다 다른 관계를 잰다)"
 else
   no "B2: 판정 관계가 ${n_rel_lines}줄인데 서로 다른 것은 ${n_uniq}줄이다 — 자리 경계가 무너졌다"

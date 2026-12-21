@@ -18,7 +18,8 @@ OLD_FLAG="--snap""shot"
 # 불변 절(원칙)과 결정 기록 · 미룸 절을 가진 프로필 — 설계문서 프로필에 불변 패턴 하나만 더한다
 PROF="$T/profile.md"
 sed 's/^immutable: \[\]$/immutable: ["^원칙$"]/' "$SD/references/docreview-profiles/design-doc.md" > "$PROF"
-SEED_PROF="$SD/references/docreview-profiles/seed.md"
+# 헤딩 없는 문서용 프로필 — 플러그인이 싣지 않게 된 seed 프로필의 사본(공용 리뷰 엔진 테스트의 픽스처)
+SEED_PROF="$ROOT/shared/tests/fixtures/docreview/seed.md"
 
 write_doc() {   # write_doc <경로> <원칙 끝에 더할 줄(빈 값이면 없음)> <배경 본문>
   {
@@ -230,9 +231,9 @@ for b in bad:
 n_bad="$(printf '%s\n' "$LOCK_OUT" | grep -c '^BAD ')"
 assert_eq "$n_bad" "0" "음의 락: begin-round 호출 뒤에 스냅숏 인자가 붙은 줄 0"
 [ "$n_bad" = 0 ] || printf '%s\n' "$LOCK_OUT" | grep '^BAD ' | head -20
-for f in plugins/spec-distill/tests/test_framing_review_contract.sh plugins/spec-distill/tests/test_ledger_wiring.sh \
+for f in plugins/spec-distill/tests/test_ledger_wiring.sh \
   plugins/spec-distill/tests/test_reviewing_brief_residue.sh plugins/spec-distill/tests/test_reviewing_spec_residue.sh \
-  plugins/spec-distill/tests/test_seed_review_log.sh plugins/spec-distill/tests/test_seed_review_profile.sh \
+  plugins/spec-distill/tests/test_seed_review_log.sh \
   plugins/spec-distill/tests/test_state_storage_e2e.sh plugins/spec-distill/tests/test_state_dir_writes.sh \
   plugins/spec-distill/tests/test_ledger_root.sh shared/tests/fixtures/docreview/cases.sh \
   shared/tests/fixtures/docreview/cases_advice.sh shared/tests/test_docreview_gate_visibility.sh \

@@ -1,0 +1,549 @@
+"""record_source.py — 의도 맞추기 기록(intent-record)을 brief 첫 칸(S1)에 싣는 모듈."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+_SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+sys.path.insert(0, str(_SCRIPTS))
+RECORD = str(_SCRIPTS / "record_source.py")
+
+import brief_body  # noqa: E402
+import raw_source as RS  # noqa: E402
+import record_source as RS2  # noqa: E402
+import section6  # noqa: E402
+
+REC = ("---\ntype: intent-record\n---\n\n## 원문\n~~~~~~\n## 6. 사용자 원문\n`열린 백틱\n~~~~~\n"
+       "의미 검색을 붙이려고 해.\n~~~~~~\n\n"
+       "## 문답\n\n### 라운드 1\n- Q1 물은 것: 관계는?\n"
+       "  - 추천: 합친다 · 근거: 모델 짐작 · 내줌: 커진다\n  - 답: [추천 수락]\n\n"
+       "받은 답:\n~~~\n1 yes\n~~~\n\n## 뒤 단계로 넘김\n- 벡터 DB 고르기\n\n"
+       "## 모델의 메모\n이 절은 모델이 쓴 것이고 사용자의 말이 아니다.\n- 확인 못 함: 문서 수\n")
+BRIEF = ("# b\n\n## 6. 사용자 원문\n- **S1** 🗣 최초 요청:\n- **S2** ☑ 선택:\n  > \"가\"\n"
+         "## 7. Next Action\n\n- 없음\n")
+REC_REL = "docs/i/2026-12-09-t-intent.md"
+STATE = ("---\ntype: context-state\nseed: 없음\nintent_record: %s\n---\n\n## 풀린 입력\n" % REC_REL)
+STATE_NO_KEY = "---\ntype: context-state\nseed: 없음\n---\n\n## 풀린 입력\n"
+
+
+def state_with(value):
+    return "---\ntype: context-state\nseed: 없음\nintent_record:%s\n---\n\n## 풀린 입력\n" % value
+
+
+def put(root, rel, text):
+    p = Path(root) / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+    return p
+
+
+def run_place(cwd, *args):
+    return subprocess.run([sys.executable, RECORD, "place"] + list(args), cwd=cwd,
+                          capture_output=True, text=True, encoding="utf-8",
+                          env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+
+
+def last(cp):
+    lines = cp.stdout.splitlines()
+    return lines[-1] if lines else ""
+
+
+class RepoCase(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.addCleanup(self._td.cleanup)
+        self.root = os.path.realpath(self._td.name)
+        subprocess.run(["git", "init", "-q", self.root], check=True)
+
+    def outside_dir(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        return os.path.realpath(td.name)
+
+
+class Shape(unittest.TestCase):
+    def test_item_uses_plain_label_and_indented_fence(self):
+        item = RS2.first_cell_item(RS2._strip(REC))          # _strip = record_text 가 파일에 하는 일의 글자판
+        lines = item.split("\n")
+        self.assertEqual(lines[0], "- **S1** 🗣 최초 요청:")
+        self.assertEqual(lines[1], "~~~~~~~")                 # 기록의 가장 긴 물결표 줄(6)보다 하나 길다
+        self.assertTrue(all(l.startswith("    ") for l in lines[2:-1]))
+        self.assertEqual(lines[-1], "~~~~~~~")
+        self.assertEqual(RS.label_kind(lines[0][len("- **S1** "):]), None)
+
+    def test_item_passes_section_and_anchor_grammar(self):
+        placed = RS.placed_text(BRIEF, RS2.first_cell_item(RS2._strip(REC)))
+        self.assertEqual(section6.ambiguities(placed), [])
+        ok, bad = brief_body.anchor_lines(section6.body(placed))
+        self.assertEqual(([s for _, s, _ in ok], bad), (["S1", "S2"], []))
+
+    def test_col0_fence_without_indent_is_the_failure_we_avoid(self):   # 「있을 때 잡힌다」 짝
+        raw = "- **S1** 🗣 최초 요청:\n~~~~~~~\n" + REC + "~~~~~~~"
+        self.assertNotEqual(section6.ambiguities(RS.placed_text(BRIEF, raw)), [])
+
+    def test_anchor_like_line_is_reported_not_rewritten(self):
+        self.assertEqual(RS2.problems("## 원문\n~~~\n- S2 는 빼자\n~~~"), [(3, "anchor_in_body")])
+        self.assertEqual(RS2.problems(RS2._strip(REC)), [])
+
+    def test_refused_lines_in_indented_fence(self):
+        cases = (
+            ("- S2 가짜", "anchor_in_body"),
+            ("- **S2** 🗣 x:", "anchor_indented"),
+            ("**S2**", "anchor_indented"),
+            ("\t- **S2** 🗣 x:", "anchor_indented"),
+            ("앞 - **S2** 🗣 x:", "anchor_line_separator"),
+        )
+        for line, why in cases:
+            with self.subTest(line=line):
+                # 줄 나눔 글자가 든 줄은 그 사유(line_separator)가 앵커 사유 뒤에 함께 나온다
+                extra = [(2, "line_separator")] if "\u2028" in line else []
+                self.assertEqual(RS2.problems("## 원문\n" + line + "\n끝"), [(2, why)] + extra)
+
+    def test_passing_lines_in_indented_fence(self):
+        for line in ("S2: 가짜", "<div>", "&amp;", "`열린 백틱", "## 6. 사용자 원문",
+                     "## 7. Next Action", "~" * 40):
+            with self.subTest(line=line):
+                self.assertEqual(RS2.problems("## 원문\n" + line + "\n끝"), [])
+
+    def test_strip_turns_crlf_to_lf_and_drops_trailing_blank_lines(self):
+        self.assertEqual(RS2._strip("가\r\n나\r\n\r\n  \n"), "가\n나")
+
+    def test_crlf_is_read_as_lf(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        p = put(td.name, "docs/i/r.md", REC.replace("\n", "\r\n"))
+        self.assertEqual(RS2.record_text(p), RS2._strip(REC))
+
+    def test_note_is_added_once_above_s1(self):
+        once = RS2.with_note(BRIEF)
+        self.assertIn(RS2.READ_NOTE + "\n- **S1** ", once)
+        self.assertEqual(RS2.with_note(once), once)
+
+    def test_note_keeps_grammar(self):
+        placed = RS2.with_note(RS.placed_text(BRIEF, RS2.first_cell_item(RS2._strip(REC))))
+        self.assertEqual(section6.ambiguities(placed), [])
+        ok, bad = brief_body.anchor_lines(section6.body(placed))
+        self.assertEqual(([s for _, s, _ in ok], bad), (["S1", "S2"], []))
+
+
+class IsRecord(RepoCase):
+    def test_true_only_for_record_type(self):
+        self.assertTrue(RS2.is_record(str(put(self.root, "r.md", REC))))
+        self.assertFalse(RS2.is_record(str(put(self.root, "s.md", "---\ntype: intent-seed\n---\n"))))
+        self.assertFalse(RS2.is_record(os.path.join(self.root, "none.md")))
+
+
+class Recorded(RepoCase):
+    def test_none_when_key_missing_or_none(self):
+        for text in (STATE_NO_KEY, state_with(""), state_with(" 없음")):
+            with self.subTest(text=text):
+                st = put(self.root, "docs/i/b.state.md", text)
+                self.assertIsNone(RS2.recorded(st))
+
+    def test_path_when_regular_record(self):
+        put(self.root, REC_REL, REC)
+        st = put(self.root, "docs/i/b.state.md", STATE)
+        self.assertEqual(RS2.recorded(st), Path(self.root) / REC_REL)
+
+    def test_refuses_link_outside_missing_wrong_type(self):
+        st = Path(self.root) / "docs/i/b.state.md"
+        real = put(self.root, "docs/real.md", REC)
+        os.makedirs(os.path.join(self.root, "docs/i"), exist_ok=True)
+        os.symlink(str(real), os.path.join(self.root, "docs/i/link.md"))
+        os.symlink(os.path.join(self.root, "docs"), os.path.join(self.root, "via"))
+        outside = put(self.outside_dir(), "o.md", REC)
+        put(self.root, "docs/i/seed.md", "---\ntype: intent-seed\n---\n")
+        for value in ("docs/i/link.md", "via/real.md", str(outside), "../o.md",
+                      "docs/i/none.md", "docs/i/seed.md"):
+            with self.subTest(value=value):
+                st.write_text(state_with(" " + value), encoding="utf-8")
+                with self.assertRaises(RS2.RecordRefused):
+                    RS2.recorded(st)
+
+    def test_unreadable_record_is_reported_as_unreadable_not_wrong_type(self):
+        st = put(self.root, "docs/i/b.state.md", STATE)
+        p = Path(self.root) / REC_REL
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"---\ntype: intent-record\n---\n\n\xff\xfe\n")   # 머리는 기록인데 UTF-8 이 아니다
+        with self.assertRaises(RS2.RecordRefused) as cm:
+            RS2.recorded(st)
+        self.assertIn("읽지 못했다", str(cm.exception))
+        self.assertNotIn("type", str(cm.exception))
+
+
+class PlaceCli(RepoCase):
+    def lay(self, state=STATE, record=REC):
+        brief = put(self.root, "docs/i/b.md", BRIEF)
+        put(self.root, "docs/i/b.state.md", state)
+        if record is not None:
+            put(self.root, REC_REL, record)
+        return brief
+
+    def test_places_and_is_idempotent(self):
+        brief = self.lay()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: PLACED docs/i/b.md"))
+        after_first = brief.read_bytes()
+        self.assertIn(RS2.first_cell_item(RS2._strip(REC)), brief.read_text(encoding="utf-8"))
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: PLACED docs/i/b.md"))
+        self.assertEqual(brief.read_bytes(), after_first)     # 두 번째 호출은 바이트를 바꾸지 않는다
+        self.assertEqual(brief.read_text(encoding="utf-8").count(RS2.READ_NOTE), 1)
+
+    def test_accepts_state_path(self):
+        brief = self.lay()
+        cp = run_place(self.root, "--interview", "docs/i/b.state.md")
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: PLACED docs/i/b.md"))
+        self.assertIn(RS2.READ_NOTE, brief.read_text(encoding="utf-8"))
+
+    def test_none_without_key(self):
+        brief = self.lay(state=STATE_NO_KEY, record=None)
+        before = brief.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: NONE"))
+        self.assertEqual(brief.read_bytes(), before)
+
+    def test_line_separator_record_is_not_placed(self):
+        brief = self.lay(record=rec_with("가 나\r다"))
+        before = brief.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual((cp.returncode, last(cp)), (4, "record-source: UNLOADABLE 1줄 — 첫 줄 기록 6째 줄(line_separator)"))
+        self.assertEqual(brief.read_bytes(), before)
+
+    def test_unloadable_stops_without_writing(self):
+        rec = "---\ntype: intent-record\n---\n\n## 원문\n- S2 는 빼자\n"
+        brief = self.lay(record=rec)
+        before = brief.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual(cp.returncode, 4)
+        self.assertTrue(last(cp).startswith("record-source: UNLOADABLE 1줄 — 첫 줄 기록 "), last(cp))
+        self.assertEqual(last(cp), "record-source: UNLOADABLE 1줄 — 첫 줄 기록 6째 줄(anchor_in_body)")
+        self.assertEqual(brief.read_bytes(), before)
+        # 판결 줄 앞에 검사 명령과 같은 걸린 줄 줄 — 줄 번호 · 풀이 글 · 그 줄의 글자
+        self.assertEqual(cp.stdout.splitlines()[:-1], ["기록 6째 줄 — %s(anchor_in_body): - S2 는 빼자" % ANCHOR_IN_BODY])
+
+    def test_refused_record_is_rc2(self):
+        brief = self.lay(record=None)
+        real = put(self.root, "docs/real.md", REC)
+        os.symlink(str(real), os.path.join(self.root, REC_REL))
+        before = brief.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual(cp.returncode, 2)
+        self.assertIn("[record_source] ", cp.stderr)
+        self.assertEqual(brief.read_bytes(), before)
+
+    def test_linked_brief_is_rc2(self):
+        real = put(self.root, "docs/real-brief.md", BRIEF)
+        put(self.root, "docs/i/b.state.md", STATE)
+        put(self.root, REC_REL, REC)
+        os.symlink(str(real), os.path.join(self.root, "docs/i/b.md"))
+        before = real.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual(cp.returncode, 2)
+        self.assertIn("[record_source] ", cp.stderr)
+        self.assertEqual(real.read_bytes(), before)
+
+    def test_brief_without_s1_anchor_is_rc2_refusal(self):
+        # PlaceRefused(결과물에 S1 앵커가 없다)는 의도한 거절이라 main 이 거절 줄로 낸다 — traceback 없음 · 결과물 그대로
+        brief = put(self.root, "docs/i/b.md", "# b\n\n## 6. 사용자 원문\n- **S2** ☑ 선택:\n  > \"가\"\n## 7. Next Action\n\n- 없음\n")
+        put(self.root, "docs/i/b.state.md", STATE)
+        put(self.root, REC_REL, REC)
+        before = brief.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+        self.assertIn("[record_source] ", cp.stderr)
+        self.assertNotIn("Traceback", cp.stderr)
+        self.assertEqual(brief.read_bytes(), before)
+
+    def test_audit_path_argument_is_rc2_refusal(self):
+        put(self.root, "docs/i/b.audit.md", "x\n")
+        cp = run_place(self.root, "--interview", "docs/i/b.audit.md")
+        self.assertEqual(cp.returncode, 2)
+        self.assertIn("[record_source] --interview 는", cp.stderr)
+        self.assertNotIn("Traceback", cp.stderr)
+
+    def test_missing_interview_file_is_rc2_without_traceback(self):
+        cp = run_place(self.root, "--interview", "docs/i/none.md")
+        self.assertEqual(cp.returncode, 2)
+        self.assertIn("[record_source] ", cp.stderr)
+        self.assertNotIn("Traceback", cp.stderr)
+
+    def test_non_utf8_record_is_rc2_without_traceback(self):
+        brief = self.lay(record=None)
+        p = Path(self.root) / REC_REL
+        p.write_bytes(b"---\ntype: intent-record\n---\n\n\xff\xfe\n")
+        before = brief.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual(cp.returncode, 2)
+        self.assertIn("[record_source] ", cp.stderr)
+        self.assertNotIn("Traceback", cp.stderr)
+        self.assertEqual(brief.read_bytes(), before)
+
+
+ANCHOR_IN_BODY = brief_body.ANCHOR_REASON_TEXT["anchor_in_body"]
+
+
+def run_check(cwd, *args):
+    return subprocess.run([sys.executable, RECORD, "check"] + list(args), cwd=cwd,
+                          capture_output=True, text=True, encoding="utf-8",
+                          env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+
+
+def rec_with(*lines):
+    """기록 머리 · 원문 절 뒤에 줄들 — 첫 줄이 기록의 6째 줄이다."""
+    return "---\ntype: intent-record\n---\n\n## 원문\n" + "".join(l + "\n" for l in lines)
+
+
+class CheckCli(RepoCase):
+    """check --record — place 와 같은 problems 로 검사만 한다(쓰지 않는다)."""
+
+    def check(self, text, rel=REC_REL):
+        p = put(self.root, rel, text)
+        before = p.read_bytes()
+        cp = run_check(self.root, "--record", rel)
+        self.assertEqual(p.read_bytes(), before)            # 검사는 기록을 쓰지 않는다
+        return cp
+
+    def test_loadable_record_is_rc0_with_one_verdict_line(self):
+        cp = self.check(REC)
+        self.assertEqual((cp.returncode, cp.stdout), (0, "record-source: LOADABLE\n"))
+        self.assertEqual(cp.stderr, "")
+
+    def test_absolute_path_is_accepted(self):
+        put(self.root, REC_REL, REC)
+        cp = run_check(self.root, "--record", os.path.join(self.root, REC_REL))
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"))
+
+    def test_caught_shapes_each_named_with_line_number_text_and_plain_reason(self):
+        shapes = ("- S3 버킷에 올린다", "1. S3 버킷", "* S3", "- S3: 정적 파일", "- S10 은 뒤로", "**S2** 강조")
+        for line in shapes:
+            with self.subTest(line=line):
+                cp = self.check(rec_with("앞 줄", line))
+                self.assertEqual(cp.returncode, 4, cp.stdout)
+                body = cp.stdout.splitlines()
+                self.assertEqual(len(body), 2, body)
+                self.assertTrue(body[0].startswith("기록 7째 줄 — "), body[0])
+                self.assertTrue(body[0].endswith("): " + line), body[0])
+                why = body[0][len("기록 7째 줄 — "):-len("): " + line)].rsplit("(", 1)
+                self.assertIn(why[1], brief_body.ANCHOR_REASON_TEXT)
+                self.assertEqual(why[0], brief_body.ANCHOR_REASON_TEXT[why[1]])     # 코드 이름만이 아니라 풀이 글
+                self.assertEqual(body[1], "record-source: UNLOADABLE 1줄 — 첫 줄 기록 7째 줄(%s)" % why[1])
+
+    def test_handoff_list_line_is_caught(self):
+        cp = self.check(rec_with("찾기", "", "## 뒤 단계로 넘김", "- S3 · R2 가운데 저장소 고르기"))
+        self.assertEqual(cp.returncode, 4)
+        self.assertEqual(cp.stdout.splitlines()[0],
+                         "기록 9째 줄 — %s(anchor_in_body): - S3 · R2 가운데 저장소 고르기" % ANCHOR_IN_BODY)
+
+    def test_neighbour_shapes_are_not_caught(self):
+        cp = self.check(rec_with("- AWS S3 에 올린다", "문장 가운데 S3 는 괜찮다", "1. 버킷은 S3", "- 저장소 고르기 — S3 · R2 가운데"))
+        self.assertEqual((cp.returncode, cp.stdout), (0, "record-source: LOADABLE\n"))
+
+    def test_several_lines_one_line_each_then_verdict(self):
+        cp = self.check(rec_with("- S3 하나", "괜찮은 줄", "- S4 둘", "**S5** 셋"))
+        self.assertEqual(cp.returncode, 4)
+        lines = cp.stdout.splitlines()
+        self.assertEqual([l.split(" — ")[0] for l in lines[:-1]], ["기록 6째 줄", "기록 8째 줄", "기록 9째 줄"])
+        self.assertEqual(lines[-1].split(" — ")[0], "record-source: UNLOADABLE 3줄")
+        # 판결 줄의 꼬리는 걸린 줄 가운데 첫 줄이다(마지막 줄이 아니다)
+        self.assertEqual(lines[-1], "record-source: UNLOADABLE 3줄 — 첫 줄 기록 6째 줄(anchor_in_body)")
+
+    def test_line_break_characters_are_caught_as_line_separator(self):
+        # 축은 글자 종류 — seed_review_log.separator_lines 가 잡는 것 가운데 여럿. 보이는 줄에는 그 글자를 드러낸다.
+        for ch, shown in (("\r", "\\u000d"), ("\u2028", "\\u2028"), ("\x85", "\\u0085"), ("\x0b", "\\u000b")):
+            with self.subTest(ch=repr(ch)):
+                cp = self.check(rec_with("앞 줄", "가 나" + ch + "다"))
+                self.assertEqual(cp.returncode, 4, cp.stdout)
+                lines = cp.stdout.splitlines()
+                self.assertEqual(lines, ["기록 7째 줄 — %s(line_separator): 가 나%s다" % (RS2.reason_text("line_separator"), shown),
+                                         "record-source: UNLOADABLE 1줄 — 첫 줄 기록 7째 줄(line_separator)"])
+                self.assertNotEqual(RS2.reason_text("line_separator"), "line_separator")     # 코드 이름만이 아니라 풀이 글
+
+    def test_two_reasons_on_one_line_count_as_one_line(self):
+        cp = self.check(rec_with("앞\u2028- **S2** 🗣 x:"))
+        self.assertEqual(cp.returncode, 4, cp.stdout)
+        lines = cp.stdout.splitlines()
+        self.assertEqual(len(lines), 2, lines)                       # 걸린 줄 한 줄에 사유 둘이 ` · ` 로 이어진다
+        self.assertIn("(anchor_line_separator) · ", lines[0])
+        self.assertIn("(line_separator): ", lines[0])
+        self.assertEqual(lines[1], "record-source: UNLOADABLE 1줄 — 첫 줄 기록 6째 줄(anchor_line_separator)")
+
+    def test_crlf_line_ends_are_not_caught(self):
+        cp = self.check(rec_with("가 나 다", "라 마").replace("\n", "\r\n"))
+        self.assertEqual((cp.returncode, cp.stdout), (0, "record-source: LOADABLE\n"))
+
+    def test_anchor_token_anywhere_in_line_is_caught(self):
+        for line in ("앞 **S2** 뒤", "앞 __S3__ 뒤"):
+            with self.subTest(line=line):
+                cp = self.check(rec_with(line))
+                self.assertEqual(cp.returncode, 4, cp.stdout)
+                self.assertTrue(cp.stdout.splitlines()[0].startswith("기록 6째 줄 — "), cp.stdout)
+
+    def test_invisible_characters_are_shown_escaped(self):
+        cp = self.check(rec_with("- S5 nbsp"))
+        self.assertEqual(cp.returncode, 4)
+        self.assertTrue(cp.stdout.splitlines()[0].endswith(": - S5\\u00a0nbsp"), cp.stdout)
+
+    def test_unreadable_record_is_rc2_not_loadable(self):
+        p = Path(self.root) / REC_REL
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"---\ntype: intent-record\n---\n\n\xff\xfe\n")
+        cp = run_check(self.root, "--record", REC_REL)
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+        self.assertIn("[record_source] ", cp.stderr)
+        self.assertIn("읽지 못했다", cp.stderr)
+        self.assertNotIn("Traceback", cp.stderr)
+
+    def test_body_read_failure_after_head_check_is_rc2_not_loadable(self):
+        # 머리 확인은 지났는데 본문을 읽다 실패하는 갈래(파일이 그 사이 바뀜 등) — 걸리는 줄 없음으로 내지 않는다
+        put(self.root, REC_REL, REC)
+        import contextlib
+        import io
+        from unittest import mock
+        out, err = io.StringIO(), io.StringIO()
+        cwd = os.getcwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, cwd)
+        with mock.patch.object(RS2, "record_text", side_effect=UnicodeDecodeError("utf-8", b"\xff", 0, 1, "x")), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = RS2.main(["check", "--record", REC_REL])
+        self.assertEqual((rc, out.getvalue()), (2, ""))
+        self.assertIn("읽지 못했다", err.getvalue())
+
+    def test_directory_at_record_path_is_not_called_missing(self):
+        (Path(self.root) / "docs/i/dir-intent.md").mkdir(parents=True)
+        cp = run_check(self.root, "--record", "docs/i/dir-intent.md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+        self.assertIn("일반 파일이 아니다", cp.stderr)
+        self.assertNotIn("없다", cp.stderr)
+
+    def test_unexpected_error_is_not_shown_as_refusal(self):
+        # 의도한 거절(RecordRefused · PlaceRefused)이 아닌 ValueError 는 잡지 않는다 — 결함이 입력 판정처럼 보이지 않게
+        put(self.root, REC_REL, REC)
+        from unittest import mock
+        cwd = os.getcwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, cwd)
+        with mock.patch.object(RS2, "problems", side_effect=ValueError("결함")):
+            with self.assertRaises(ValueError):
+                RS2.main(["check", "--record", REC_REL])
+
+    def test_refusals_are_rc2_without_verdict(self):
+        put(self.root, "docs/i/not.md", "---\ntype: context-state\n---\n")
+        real = put(self.root, "docs/real.md", REC)
+        os.symlink(str(real), os.path.join(self.root, "docs/i/link-intent.md"))
+        out = put(self.outside_dir(), "o-intent.md", REC)
+        for arg, word in (("docs/i/not.md", "type"), ("docs/i/none.md", "없다"),
+                          ("docs/i/link-intent.md", "링크"), ("../o.md", "'..'"), (str(out), "작업 트리 밖")):
+            with self.subTest(arg=arg):
+                cp = run_check(self.root, "--record", arg)
+                self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+                self.assertIn("[record_source] ", cp.stderr)
+                self.assertIn(word, cp.stderr)
+
+    def test_missing_argument_is_rc2(self):
+        cp = run_check(self.root)
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+
+
+INTERVIEW_STATE = str(_SCRIPTS / "interview_state.py")
+NG_REC = "docs/superpowers/intent/2026-12-19-ng-intent.md"
+
+
+class NonGitCheckCli(unittest.TestCase):
+    """git 이 아닌 폴더 — 진입이 낸 `record=` 값(의도 폴더 기준 파일 이름)으로 check 가 같은 기록을 찾는다(결정 기록 B13)."""
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()        # 시스템 임시 자리 — 레포 안이면 git 폴더가 된다
+        self.addCleanup(td.cleanup)
+        self.top = os.path.realpath(td.name)
+        probe = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=self.top,
+                               capture_output=True, text=True)
+        self.assertNotEqual(probe.returncode, 0, "전제: 임시 폴더가 git 이 아니어야 한다 — %s" % probe.stdout)
+
+    def entry_value(self):
+        cp = subprocess.run([sys.executable, INTERVIEW_STATE, "entry", "--arg", NG_REC, "--cwd", self.top],
+                            cwd=self.top, capture_output=True, text=True, encoding="utf-8",
+                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
+        verdict = last(cp)
+        self.assertTrue(verdict.startswith("context-state: NEW-RECORD ng-brief record="), verdict)
+        return verdict.split("record=", 1)[1]
+
+    def test_entry_record_value_is_loadable(self):
+        put(self.top, NG_REC, REC)
+        value = self.entry_value()
+        self.assertEqual(value, "2026-12-19-ng-intent.md")      # 진입은 의도 폴더 기준 값(파일 이름)을 낸다
+        cp = run_check(self.top, "--record", value)
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)
+
+    def test_cwd_relative_path_stays_loadable(self):
+        put(self.top, NG_REC, REC)
+        cp = run_check(self.top, "--record", NG_REC)
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)
+
+    def test_missing_everywhere_is_rc2_with_value(self):
+        put(self.top, NG_REC, REC)
+        cp = run_check(self.top, "--record", "2026-12-19-none-intent.md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+        self.assertIn("[record_source] 기록 파일이 없다", cp.stderr)
+        self.assertIn("2026-12-19-none-intent.md", cp.stderr)
+        self.assertIn("의도 폴더", cp.stderr)          # 어디서 찾았는지를 싣는다
+
+    # 의도 폴더가 없는 git 아님 폴더 — 옛 코드가 받던 cwd 기준 값은 그대로 받고, 없는 이름에 「밖」 사유를 내지 않는다
+    def test_no_intent_dir_cwd_values_stay_loadable(self):
+        put(self.top, "x-intent.md", REC)
+        put(self.top, "notes/n-intent.md", REC)
+        self.assertFalse(os.path.lexists(os.path.join(self.top, "docs")))     # 전제: 의도 폴더(와 그 위)가 없다
+        for value in ("x-intent.md", "notes/n-intent.md"):
+            with self.subTest(value=value):
+                cp = run_check(self.top, "--record", value)
+                self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)
+
+    def test_no_intent_dir_missing_name_is_missing_not_outside(self):
+        cp = run_check(self.top, "--record", "none-intent.md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+        self.assertIn("기록 파일이 없다", cp.stderr)
+        self.assertNotIn("작업 트리 밖", cp.stderr)
+
+    # 경로 안전은 cwd 루트에서 잰다 — 의도 폴더 위나 의도 폴더 자신의 링크도 거절한다
+    def outside(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        return os.path.realpath(td.name)
+
+    def test_linked_docs_is_refused(self):
+        far = self.outside()
+        put(far, "superpowers/intent/l-intent.md", REC)
+        os.symlink(far, os.path.join(self.top, "docs"))
+        absolute = os.path.join(self.top, "docs/superpowers/intent/l-intent.md")
+        for value in ("l-intent.md", absolute):
+            with self.subTest(value=value):
+                cp = run_check(self.top, "--record", value)
+                self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+                self.assertIn("링크를 거친다", cp.stderr)
+
+    def test_linked_intent_dir_is_refused(self):
+        far = self.outside()
+        put(far, "k-intent.md", REC)
+        os.makedirs(os.path.join(self.top, "docs/superpowers"))
+        os.symlink(far, os.path.join(self.top, "docs/superpowers/intent"))
+        cp = run_check(self.top, "--record", "k-intent.md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+        self.assertIn("링크를 거친다", cp.stderr)
+
+    def test_linked_record_in_intent_dir_is_refused(self):
+        real = put(self.top, "notes/n-intent.md", REC)
+        os.makedirs(os.path.join(self.top, "docs/superpowers/intent"))
+        os.symlink(str(real), os.path.join(self.top, "docs/superpowers/intent/l-intent.md"))
+        cp = run_check(self.top, "--record", "l-intent.md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+        self.assertIn("링크를 거친다", cp.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
