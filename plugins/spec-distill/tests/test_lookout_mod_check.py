@@ -295,6 +295,41 @@ class Check(unittest.TestCase):
                 else:
                     self.assertEqual(rc, 0, out)
 
+    def test_top_bar_and_machine_notes_are_drawn(self):    # 양성 대조 — 맨 위 줄 · 머신 알림(마지막 리뷰 I6)
+        # `test_repo_and_roadmap_notes_are_drawn` 과 같은 꼴이다. 그 글이나 값을 글이 아닌 값으로 바꾼 사본에서, 나와야
+        # 하는 자료는 틀(frame.js)에서 터지고, 나오지 않아야 하는 짝은 통과한다. 화면 몸은 비운 사본이다(stub_views).
+        def t7_name(seed):                                  # 가장 오래 기다린 세션(t7 · 12분)의 이름 — 맨 위 줄은 엮어 그린다
+            return changed(seed, lambda s: terminal_of(s, "t7").update(name=STRICT))
+
+        all_prs_read = changed(FIXTURE, lambda s: repo_of(s, "alpha")["github"].update(prs_more=False))
+        conductor_here = changed(FIXTURE, lambda s: repo_of(s, "beta")["roadmaps"][0].update(conductor_session=None))
+        cases = [  # (바꾼 글, 이름, SEED, 터져야 하나)
+            ((), "가장 오래 기다린 세션의 이름(AC27)", t7_name(FIXTURE), True),
+            ((), "짝 — 입력 대기 없음", t7_name(only(FIXTURE, blocked=False)), False),
+            (("screenOld",), "출력 꼴 번호가 더 큼(AC17)", only(FIXTURE, schema=3), True),
+            (("screenOld",), "짝 — 같은 번호", FIXTURE, False),
+            (("screenOld",), "짝 — 더 작은 번호", only(FIXTURE, schema=1), False),
+            (("openPrsAtLeast",), "열린 PR 을 다 읽지 못한 레포가 있음", FIXTURE, True),
+            (("openPrsAtLeast",), "짝 — 모두 읽음", all_prs_read, False),
+            (("openPrs",), "열린 PR 을 모두 읽음", all_prs_read, True),
+            (("openPrs",), "짝 — 다 읽지 못한 레포가 있음", FIXTURE, False),
+            (("updatedAgo",), "자료를 받음", FIXTURE, True),
+            (("updatedAgo",), "짝 — 첫 수집 전", only(FIXTURE, docs=False), False),
+            (("updatedAgo",), "짝 — 수집기를 찾지 못한 머신뿐(리뷰 I3)", only(FIXTURE, missing=True, docs=False), False),
+            (("collectorMissing",), "수집기를 찾지 못한 머신(AC8)", only(FIXTURE, missing=True), True),
+            (("collectorMissing",), "짝 — 모두 찾음", FIXTURE, False),
+            (("conductorGone",), "지휘하던 세션이 없음", FIXTURE, True),
+            (("conductorGone",), "짝 — 지휘 표지가 없음", conductor_here, False),
+        ]
+        for words, name, seed, breaks in cases:
+            with self.subTest(words=words, name=name):
+                rc, out = check(seed, "home", poison_words=words, stub_views=True)
+                if breaks:
+                    self.assertNotEqual(rc, 0)
+                    self.assertIn("frame.js", out)
+                else:
+                    self.assertEqual(rc, 0, out)
+
 
     def test_home_cases(self):                              # Task 14 — 계획이 정한 테스트
         cases = {"자료 전부": FIXTURE, "레포 하나": only(FIXTURE, repos=1), "레포 없음": only(FIXTURE, repos=0),
