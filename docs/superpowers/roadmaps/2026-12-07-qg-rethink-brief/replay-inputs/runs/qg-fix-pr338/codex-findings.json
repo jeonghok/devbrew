@@ -1,0 +1,58 @@
+{
+ "meta": {
+  "minutes": 1.2,
+  "codex_failed": false,
+  "reason": null,
+  "exit_code": 0
+ },
+ "findings": [
+  {
+   "file": "tools/plugin-evals/run_evals.py",
+   "line": 135,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "심볼릭 링크 뒤에 `..`가 포함된 경로를 `abspath()`로 정규화하면 사용자가 지정한 폴더와 다른 플러그인을 복사해 `--trust-plugin`으로 실행할 수 있다. / 사용자가 선택한 폴더와 다른 폴더의 준비 스크립트가 확인 없이 실행될 수 있다."
+  },
+  {
+   "file": "tools/plugin-evals/run_evals.py",
+   "line": 97,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "`arms.with`의 원소를 검증하지 않아 `[null]`처럼 유효한 실행이 하나도 없는 결과도 평가 명령이 0을 반환하면 `통과 · 실행 1회`로 표시한다. / 깨진 결과 파일에 빈 실행 항목만 있어도 평가가 통과한 것으로 보고된다."
+  },
+  {
+   "file": "tools/plugin-evals/run_evals.py",
+   "line": 125,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "결과 JSON의 `suite`가 비어 있지 않은 문자열이나 배열이면 `.get()`에서 `AttributeError`가 발생해 AC6의 요약 줄과 평가 명령의 종료 코드를 잃는다. / 결과 파일의 모델 정보 형식이 잘못되면 오류 설명 대신 파이썬 예외가 출력된다."
+  },
+  {
+   "file": "tools/plugin-evals/run_evals.py",
+   "line": 197,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "임시 폴더 생성 실패와 `shutil.which()` 통과 후의 프로세스 시작 실패에서 `OSError`가 그대로 전파되어 §4와 AC6이 요구하는 `돌지 못함` 요약이 출력되지 않는다. / 디스크가 가득 찼거나 평가 프로그램을 실행할 수 없으면 정해진 실패 보고가 사라진다."
+  },
+  {
+   "file": "plugins/spec-distill/tests/evals/roadmap-status-arg-accept/graders/map-run.md",
+   "line": 4,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "채점기가 `control_plane.py`라는 문자열만 검사하므로 `test -f \"$SD/scripts/control_plane.py\"`나 `control_plane.py statusline`만 실행해도 지도 호출을 확인하는 짝 케이스가 통과한다. / 모델이 지도 스크립트의 존재만 확인하고 실제 지도를 요청하지 않아도 정상 동작으로 채점된다."
+  },
+  {
+   "file": "plugins/spec-distill/tests/evals/roadmap-status-arg-reject/fixture",
+   "line": 3,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "codex-reviewer",
+   "text": "현재 폴더에 `.git`이 없다는 조건만으로 `docs/roadmap.md`를 덮어쓰고 `git add -A`를 실행하므로 기존 저장소의 하위 폴더에서 실수로 호출하면 사용자 파일을 변경하고 중첩 저장소에 커밋할 수 있다. / 준비 스크립트를 잘못된 위치에서 실행하면 기존 파일을 덮어쓰고 주변 파일까지 커밋할 수 있다."
+  }
+ ]
+}

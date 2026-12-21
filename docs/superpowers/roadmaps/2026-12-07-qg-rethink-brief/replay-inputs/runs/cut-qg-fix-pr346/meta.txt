@@ -1,0 +1,8 @@
+range: f9fe5ecc87f5355cec226972e4bec5d7168fbc87..9dc9b08635352e364d2698c20e8254a4a417c00d
+files: 89
+claude: 2.1.351 (Claude Code)
+quality-gates: 19.7.1
+codex: codex-cli 0.177.3
+start_at: 2026-12-17 20:44:02
+rc: 0
+end_at: 2026-12-17 21:06:21

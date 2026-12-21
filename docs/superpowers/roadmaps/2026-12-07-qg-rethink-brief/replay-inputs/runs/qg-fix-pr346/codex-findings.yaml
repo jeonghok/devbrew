@@ -1,0 +1,7 @@
+findings: []
+meta:
+  codex_failed: true
+  reason: exit_nonzero
+  exit_code: 1
+  raw_text_preview: I’ll trace the changed paths against the supplied acceptance criteria and check the surrounding code for failure cases. I’ll keep the review read-only.
+  stderr_kind: quota

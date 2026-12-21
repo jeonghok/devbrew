@@ -1,0 +1,734 @@
+{
+ "meta": {
+  "cost": 45.381428199999995,
+  "ms": 839000,
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "is_error": false,
+  "denials": 0,
+  "verdict": "qg: defect · 막는 지적 20 · 선택 36 · 차등 새 실패 0 · e2e 안 함 · b1a6d5d8"
+ },
+ "findings": [
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 496,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "security-reviewer",
+   "text": "Outsiders can inject forged handoff records into the integration review. _prs() runs `gh pr list --state all --head <branch> --json number,state,body`. `--head` matches only the branch name, so pull requests from forks that use the same branch name are included, and neither isCrossRepository nor the author is fetched or checked. On a public repository, anyone can open a fork PR named after an epic branch with a `## 통합 리뷰 인계` section in its body. review-pack copies that section into handoffs.md as an earlier handoff, and pr-handoffs and audit print text from the same PR bodies. integration-reviewer.md item 5 uses the earlier handoffs as the evidence that a user decided to weaken a reviewer rule, and that agent has no rule to treat its input files as data. Forged text can therefore suppress a finding or steer the reviewer."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 496,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "security-reviewer",
+   "text": "`_prs` collects handoff notes with `gh pr list --state all --head <branch> --json number,state,body`, which matches on head branch name only and also returns pull requests from forks. Neither the code nor the plan it came from (docs/superpowers/plans/2026-10-18-epic-conductor-3-loop.md, Task 7) requests or checks `isCrossRepository`. In a repo that accepts fork PRs, an outsider can read an epic's branch name from the committed roadmap, open a fork PR from a same-named branch, and put a `## 통합 리뷰 인계` section in its body. That text is copied verbatim into `handoffs.md` (review-pack) and into the `pr-handoffs` output, and \"리뷰 뒤 반영\" lines reach `audit`. The new integration-reviewer (agents/integration-reviewer.md:47) is told to look in those handoffs for the user decision that justifies removing a reviewer rule or loosening a standard, so a forged note can suppress that finding. Its prompt does not say the files are untrusted data, and the same text reaches the conductor session, which has Bash and write access. The same unfiltered query with `--limit 1` in control_plane.py:709 lets a newer fork PR replace the epic's real PR number and state."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 551,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "`c_roadmaps` scans every tracked `.md` on the default branch for frontmatter `type: roadmap`, and prints anything whose count is not `\"0\"`, including 「검사 불가」.\n  - After this merges, devbrew itself has two false matches.\n  - The fixture's `source_brief: plan/br/b.md` does not exist at the repo root, so its status exits 3. The template's `{{EPICS}}` body is a format error, so it exits 3 too.\n  - A no-argument `/spec-distill:epic-conductor` therefore always asks the user to choose among a test fixture, a template and the real roadmap.\n  - Once the real roadmap is finished, the \"none left\" result (rc 2) can never appear; only the two false entries remain.\n  - This breaks design §2, which says to find roadmaps with unfinished blocks. The new fallback text in `finishing.md` and the spec-review `SKILL.md` sends users to exactly this no-argument path."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 794,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "- `ledger rulings`는 판정이 없으면 rc 3으로 끝나고 `--out` 파일을 만들지 않습니다.\n  - 다음 단계인 `ledger write-sections`는 그 파일을 요구하고, 빈 파일도 rc 3으로 거부합니다.\n  - 그래서 `## 구현 대조 — <계획>` 절이 쓰이지 않습니다. 상태 계산은 이 절만 보고 「구현 끝」을 정하므로, 그 에픽은 「구현 중」에 남습니다.\n  - AC22는 판정이 없는 경우를 정상 결과(「셀 수 없음」)로 정합니다. 그런데 걸음 4에는 그때 구현 대조 절을 쓰는 길이 없습니다.\n  - `test_write_sections_refuses_empty_or_stray_rulings`는 거부만 확인합니다. 이 결과는 설계문서의 판정이나 미룸에도 적혀 있지 않습니다.\n  - (`docs/superpowers/specs/2026-10-17-epic-conductor-design.md` AC22)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 794,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "보고와 원장에 `Ruling:` 줄이 없으면 `rulings` 는 「셀 수 없음」(종료 코드 3)을 내고 `--out` 파일을 만들지 않는다. 이어지는 `write-sections` 는 `--rulings` 가 필수다. 파일이 없으면 읽기 실패, 비었으면 「쓰지 않았다」(종료 코드 3)로 거절한다.\n  - 그러면 `## 구현 대조 — <계획>` 절이 안 써지는데, 이 절이 상태 계산이 「구현 끝」을 정하는 유일한 근거다(AC7). 에픽은 「구현 중」에 머문다.\n  - 판정 없이 끝난 SDD 나 판정 목록을 내지 않는 `executing-plans` 는 정상 경로다.\n  - AC22 와 `conducting.md` 걸음 4 는 이 경우 「셀 수 없음」을 보이고 계속 가라고 적지만, 도구에는 그 길이 없다. `test_write_sections_refuses_empty_or_stray_rulings` 가 이 거절을 고정하고 있다. (AC7 · AC22)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 794,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "When neither the report nor the ledger has a ruling, `rulings` returns 3 without creating the `--out` file. The next documented command, `write-sections --rulings <판정 파일>`, then fails because the file is missing, and it also refuses a file with no rulings.\n  - **Effect:** `write-sections` also writes `## 구현 대조 — <계획>`, so the AC comparison is lost along with the rulings. `roadmap_status.py:321` uses that section to report 「구현 끝」.\n  - **No way out:** `conducting.md:40` says to show 「판정 줄 — 셀 수 없음」 but gives no way to continue. The conductor must stall, skip the record or invent a ruling line.\n  - **Intent:** AC22 treats this as a normal state to report, not a blocker.\n  - (`docs/superpowers/specs/2026-10-17-epic-conductor-design.md` AC22)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 1146,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "`main` 은 `Fail` 과 `MachineError` 만 잡는다. 그 밖의 예외는 파이썬 기본 종료 코드 1 로 끝나는데, `live-agent` 에서 1 은 「없음」이고 `conducting.md` 걸음 1 · 3 은 1 이면 계획 agent 를 보내라고 한다.\n  - 구체 경로 (가): 셸의 작업 폴더였던 worktree 가 지워지면 `top()` 의 `os.getcwd()` 가 `FileNotFoundError` 를 낸다.\n  - 구체 경로 (나): 기계 상태 폴더를 읽을 권한이 없으면 `cs.load` 의 `path.is_symlink()` 가 try 밖에서 `PermissionError` 를 낸다(Python 3.9).\n  - 둘 다 종료 코드 1 이 되어 같은 worktree 에 쓰는 agent 가 둘이 된다. 이 변경이 막으려던 바로 그 사고다(R39 · R42).\n  - 같은 변경의 `merge_check.py` 는 이 이유로 `except Exception` 에서 3 을 돌려주는데 여기에는 없다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 44,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "정규식 `^(?:FAILED|ERROR) (?!\\()(\\S+)`는 첫 공백에서 끊는다.\n  - `test_a[foo bar]`와 `test_a[foo baz]`가 둘 다 `…::test_a[foo`가 된다.\n  - 파일이 이미 빨간 상태에서 두 번째 매개변수만 새로 깨지면 이름 집합이 같아 종료 코드 0이다. 양쪽 다 빨간 단위를 이름으로 가른다는 요구가 이 경우 깨진다. (docs/superpowers/specs/2026-10-17-epic-conductor-design.md AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 44,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "The pytest shape `^(?:FAILED|ERROR) (?!\\()(\\S+)` cuts the test name at the first space.\n  - `FAILED tests/test_x.py::test_p[hello world] - …` and `…::test_p[hello there] - …` both become `tests/test_x.py::test_p[hello`.\n  - Suppose the base already fails one of them and the branch newly breaks the other. Both name sets are then equal, `new` is empty, and the script prints 「판정: 새 실패 없음」 with rc 0.\n  - This is the case AC18 exists for: a new failure inside a unit that is red on both sides. `tests/test_merge_check.sh` scenes 1, 1b and 10 use only names without spaces, so they do not catch it."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 44,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "- pytest 모양 `^(?:FAILED|ERROR) (?!\\()(\\S+)`는 첫 공백에서 이름을 끊습니다.\n  - `FAILED t.py::test_x[a b] - …`와 `FAILED t.py::test_x[a c] - …`가 둘 다 `t.py::test_x[a`가 됩니다.\n  - 기준선에서 `[a b]`가 실패하고 브랜치가 `[a c]`를 새로 깨면, 이름 집합이 같아 rc 0이 나옵니다.\n  - 이 모양은 `test_command` 경로와 pytest 탐지 경로에서 모두 쓰입니다.\n  - (`docs/superpowers/specs/2026-10-17-epic-conductor-design.md` AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 44,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "- pytest 모양 `^(?:FAILED|ERROR) (?!\\()(\\S+)` 이 이름을 첫 공백에서 자른다. 매개변수 값에 공백이 있으면 `test_x[a b]` 와 `test_x[a c]` 가 모두 `test_x[a` 가 된다.\n  - 기준선에서 `[a b]` 만 실패하고 합친 사본에서 `[a c]` 도 실패하면 두 집합이 같아져 종료 코드 0이 나온다. 이 모양은 탐지 경로와 `test_command` 경로가 함께 쓴다.\n  - 장면 1·1b·10 에는 공백 없는 이름만 있다. (`docs/superpowers/specs/2026-10-17-epic-conductor-design.md` AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 44,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "- pytest 이름 정규식이 `(\\S+)` 라서 매개변수에 공백이 있는 테스트 이름이 첫 공백에서 잘린다.\n  - 기준선에서 `t.py::test_p[a b]` 가 빨갛고 합친 사본에서 `t.py::test_p[a c]` 가 새로 빨개지면, 둘 다 `t.py::test_p[a` 가 된다. 결과는 「새 실패 없음」 rc 0 이다.\n  - 양쪽 다 빨간 파일을 이름으로 가르는 것이 이 정규식의 목적인데 거기서 틀린다. `names_in` 테스트(10 · 10b)에는 공백 없는 이름만 있다 (AC18)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 44,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "- pytest 모양이 `(\\S+)` 라서 `test_x[a b]` 와 `test_x[a c]` 가 둘 다 `test_x[a` 가 된다. 같은 정규식을 예시 글에 돌려 확인했다.\n  - 기준선에서 `[a b]` 가 실패하던 파일에 `[a c]` 가 새로 실패하면 이름 집합이 같아 종료 코드 0이 된다.\n  - `test_merge_check.sh` 10번 장면에는 공백이 든 이름이 없어 잡지 못한다. (같은 설계문서 AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 89,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "security-reviewer",
+   "text": "The pre-merge suite comparison can report 「새 실패 없음」 with exit code 0 while a new failure is in the output. When `test_command` is used without `test_failure_pattern`, names_in() returns at the first KNOWN_SHAPES entry that matches and ignores all other shapes. Example: the suite runs pytest and then node, and the base branch already has one pytest failure. Both sides yield only that pytest name, so a new `not ok 3 - foo` or `✗ foo` in the merged copy is never compared. compare_command() sees equal name sets with both exit codes non-zero, and report() returns 0. A log line starting with `ERROR word` on both sides hides later unittest, tap or shell failures the same way. The RUNNER_SHAPES fix covers only the detection path."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 89,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "`test_failure_pattern`이 없으면 `names_in`은 처음 맞는 모양 하나의 이름만 돌려주고 나머지 모양의 실패는 버린다.\n  - 예: 기준선이 `FAILED a.py::t`와 `✗ x`를 내고, 합친 사본이 거기에 `✗ y`를 더 낸다. 양쪽 다 pytest 모양에서 멈춰 `{a.py::t}`로 같다고 보고 `✗ y`는 언급 없이 종료 코드 0이 된다.\n  - 양쪽이 다른 모양을 고르면 실제로는 남아 있는 실패가 「고쳐짐」으로 나온다.\n  - `test_command`는 탐지가 못 잡는 셸 · node 테스트까지 묶으려고 쓰는 길이라 러너가 섞이는 것이 정상 용례다. 탐지 경로는 같은 문제를 러너별 모양의 합집합으로 이미 피한다. (docs/superpowers/specs/2026-10-17-epic-conductor-design.md AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 89,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "Without `test_failure_pattern`, `names_in` returns on the first known shape that matches anything.\n  - Take a `test_command` that runs pytest and node together. The base has one old pytest failure, and the branch adds a node `not ok` failure.\n  - Both sides yield only the pytest name, so the result is 「새 실패 없음」 with rc 0.\n  - The detection path already avoids this by taking the union of a runner's shapes. The design does say to try the shapes in turn, but stopping at the first match hides a real new failure (AC18)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 89,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "- `test_failure_pattern`이 없으면 `names_in`은 알려진 모양 가운데 처음 맞은 하나의 이름만 돌려줍니다.\n  - 예를 들어 `test_command`가 pytest와 `node --test`를 차례로 돌리고, 기준선에 pytest 실패가 하나 있다고 합시다.\n  - 브랜치가 node 테스트를 새로 깨도 양쪽 다 pytest 이름만 뽑혀 같은 집합이 됩니다. `not ok` 줄은 버려지고 「새 실패 없음」과 rc 0이 나옵니다.\n  - 이름을 못 뽑았다는 알림도 없습니다. 러너 탐지 경로는 이미 러너별 모양의 합집합을 쓰므로, 이 문제는 `test_command` 경로에만 있습니다.\n  - 이 레포의 로드맵은 `test_failure_pattern`을 적어 두어 해당하지 않습니다. 그 선택 값을 비운 레포가 해당합니다.\n  - (`docs/superpowers/specs/2026-10-17-epic-conductor-design.md` AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 89,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "- `test_command` 는 있고 `test_failure_pattern` 은 없으면, `names_in` 이 `KNOWN_SHAPES` 가운데 처음 맞는 모양 하나의 이름만 돌려준다. 다른 모양의 실패는 버려진다.\n  - 예 1: 기준선 출력이 `ERROR: could not reach cache` 와 `  ✗ a` 이고, 합친 사본이 거기에 `  ✗ b` 를 더한 경우다. 양쪽 다 unittest 모양의 진단 줄만 이름으로 잡혀 집합이 같아지고 종료 코드 0이 나온다.\n  - 예 2: pytest 와 셸을 함께 도는 명령에서 기준선에 pytest 실패가 하나 있으면, 새 `✗` 실패가 보이지 않는다.\n  - 같은 문제를 탐지 경로에서는 R32 로 고쳤고 장면 3b 가 잰다. `test_command` 경로에는 고침도 장면도 없다. 장면 4·5·6·6b 는 모두 한 가지 모양만 쓴다. (`docs/superpowers/specs/2026-10-17-epic-conductor-design.md` AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 89,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "- `test_failure_pattern` 없이 `test_command` 를 쓰면, 알려진 모양 가운데 처음 맞은 하나로만 이름을 뽑고 나머지 실패 줄은 버린다.\n  - 양쪽 출력에 `ERROR: could not reach cache` 가 있고 기준선은 `✗ a`, 합친 사본은 `✗ a` · `✗ b` 이면 이름 집합이 둘 다 진단 줄 하나가 된다. 새 실패 `b` 가 있는데도 rc 0 이다.\n  - 탐지 경로에서 고친 결함(장면 3b)과 같은 것이 명령 경로에 남았다. 설계의 「차례로 시도」와 판정 R32 는 이 방식을 유지했지만, 결과는 새 실패를 놓치는 것이다 (AC18)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 89,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "With no `test_failure_pattern`, `names_in` returns at the first known shape that matches anything (pytest, then unittest, TAP, `✗`) and ignores the rest.\n  - **One runner:** both sides print a diagnostic line `ERROR: could not reach cache` and fail. The base has `✗ a`; the merged copy has `✗ a` and `✗ b`. The unittest shape `^(?:FAIL|ERROR): (.+)$` matches the diagnostic first, so both name sets are equal. `new` is empty and the script prints \"판정: 새 실패 없음\" with rc 0.\n  - **Several runners:** in a command such as `pytest; node --test`, an existing pytest failure hides a new TAP failure in the same way.\n  - **Why it matters:** this breaks AC18 (units red on both sides are compared by failure name) and the Verification Plan item on new failures inside a unit that is red on both sides, in `docs/superpowers/specs/2026-10-17-epic-conductor-design.md`.\n  - **Already known in part:** Ruling R32 fixed this hijack only for auto-detected runners (test scene 3b). It kept \"pattern-or-known-shapes\" for `test_command`, and §2 says the shapes are tried \"차례로\". Neither mentions that this can produce a false pass.\n  - **Test gap:** scenes 4, 5, 6 and 6b in `plugins/spec-distill/tests/test_merge_check.sh` each use one shape or none. Scene 10 also checks shapes one at a time.\n  - **Not affected:** this repo's own roadmap sets `test_failure_pattern`."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 89,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "`test_failure_pattern` 이 없으면 `names_in` 은 `KNOWN_SHAPES` 가운데 처음 맞는 모양 하나의 이름만 돌려주고 나머지 모양의 실패는 버린다.\n  - 재현 경로: `test_command: pytest; node --test --test-reporter=tap`. 기준선에는 pytest 실패 A 가 있고, 합친 사본에는 A 와 새 node 실패 `not ok 1 - B` 가 있다.\n  - 양쪽 모두 pytest 모양만 잡혀 이름 집합이 `{A}` 로 같다. 그래서 `new` 가 비고 「판정: 새 실패 없음」, 종료 코드 0 이 된다.\n  - 209줄 근처의 「종료 코드만 실패」 보정은 기준선이 초록(`b_rc == 0`)일 때만 걸려 이 경우를 못 잡는다.\n  - 탐지 경로는 러너별 합집합으로 고쳤는데(R32) 명령 경로는 그대로 남았다. (AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 89,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "With `test_command` set and no `test_failure_pattern`, `names_in` stops at the first matching entry in `KNOWN_SHAPES` and ignores the rest.\n  - **Failure path:** both sides are red and both print a line like `ERROR Connection refused`. The pytest shape matches and yields the name `Connection` on both sides. A new `FAIL: …`, `not ok …` or `✗ …` in the merged copy is never extracted, so the result is 「판정: 새 실패 없음」 with rc 0.\n  - **No backstop:** the exit-code-only check at 214 needs `b_rc == 0`, so it does not apply when both sides are red.\n  - **Known hazard:** the comment at line 49 describes this problem, but only the detected-runner path was fixed. Ruling R32 deliberately kept \"pattern-or-known-shapes\" here, but its stated cost covers only over-reporting 「이름 대조 불가」, not a false pass.\n  - **Test gap:** scene 3b in `test_merge_check.sh` covers the detected path only.\n  - (`docs/superpowers/specs/2026-10-17-epic-conductor-design.md` AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 89,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "comment-analyzer",
+   "text": "`test_failure_pattern` 없이 `test_command` 만 있으면 `names_in` 은 `KNOWN_SHAPES` 가운데 처음 맞는 모양 하나의 이름만 돌려줍니다.\n  - **경로:** 명령 하나가 pytest 와 node(TAP)를 함께 돌리고, 기준선에 pytest 실패 X 가 있습니다. 합친 사본에서 X 와 새 TAP 실패 Y 가 나면 양쪽 모두 {X} 만 뽑힙니다. `named` 는 참이고 `new` 는 비어 있습니다.\n  - **보완 검사가 막지 못함:** 종료 코드로 잡는 214줄은 `b_rc == 0` 일 때만 동작해서, 기준선이 빨가면 Y 가 어디에도 나오지 않습니다.\n  - **실제로 밟는 길:** `conducting.md` 48줄은 종료 코드 6 일 때 `test_command` 만 물어 저장하게 하고 정규식은 언급하지 않습니다.\n  - **반론:** 설계 §2 는 「위 모양들을 차례로 시도한다」 고 하고 판정 R32 도 이 길을 유지했습니다. 그래도 양쪽 다 빨간 단위를 실패 이름으로 대조하라는 요구는 이 경로에서 깨집니다. (docs/superpowers/specs/2026-10-17-epic-conductor-design.md AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 252,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "- `git ls-files` 를 `core.quotePath=false` 없이 부르고 종료 코드도 버린다(`_rc`). git 기본값에서는 ASCII 밖 경로가 `\"tests/test_\\355…py\"` 로 따옴표에 싸여 나와, 러너 배정 패턴(`*/test_*.py`)에 맞지 않는다.\n  - 그 파일은 `unclaimed` 로 걸러져 돌지 않고, 거기서 난 새 실패는 종료 코드 0이 된다. 파일 수 안내가 뜰 수 있지만 「러너가 맡지 않았다」는 틀린 원인을 말하고, 묶음 러너가 있으면 그마저 없다.\n  - 같은 변경의 `conductor_ledger.py:137,538,991` 은 이 옵션을 준다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 254,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "- `cargo`·`make`·`npm-script` 가운데 둘 이상 있으면 공유본은 첫째만 돌리고, 표준 오류에 「미실행 러너: npm-script」를 낸다. `assignment` 는 성공하면 그 `err` 를 버린다.\n  - 313행의 「N개 중 M개만 맡았다」 안내도 묶음 러너가 있으면 꺼진다. 예를 들어 `Cargo.toml` 과 `package.json` 의 `scripts.test` 가 함께 있는 레포는 npm 테스트를 한 번도 돌리지 않고, 아무 말 없이 「새 실패 없음」이 된다.\n  - `detect` 의 「package.json 파싱 실패 — JS 감지를 건너뛴다」 경고도 같은 식으로 사라진다. (같은 설계문서 AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 257,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "- `assignment` 는 첫 배정의 unit 을 두 번째 배정의 입력으로 다시 넣는다. Go 의 unit 은 파일이 아니라 패키지 폴더(`pkg/foo`)라서 두 번째 배정의 `*_test.go` 조건에 걸리지 않고 `unclaimed` 로 빠진다. 그래서 Go 테스트는 한 번도 돌지 않는다.\n  - Go 만 있는 레포에서는 `compute-test-scope-candidates.sh` 의 정규식도 `foo_test.go` 를 세지 않는다. 결과는 rc 7 「이 레포에서 테스트를 찾지 못했다」이고, 절차는 통합 리뷰만 하고 넘어간다.\n  - Go 와 pytest 가 섞인 레포에서는 Go 의 새 실패가 있어도 rc 0 이 될 수 있다. `귀속 강등: [silent-drop]` 줄만 남는다.\n  - 설계 §2 는 「단위(파일 · 패키지) 실행」을 요구하는데 패키지 단위 장면이 테스트에 없다 (AC18)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 275,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "`run_side`는 `TMPDIR=<work>/tmp-base`와 `tmp-merged`를 넘기지만 그 폴더를 만들지 않는다.\n  - `test_command` 경로의 `run_command`만 `tmp.mkdir(...)`을 한다. `run_side`는 `rows`만 만들고, `select`와 공유본 `run-test-selection.sh`도 `TMPDIR`을 만들지 않는다.\n  - 그래서 `TMPDIR`을 그대로 믿는 테스트는 기준선과 합친 사본 양쪽에서 똑같이 실패한다. 예: GNU `mktemp -d`, `mktemp \"$TMPDIR/…\"`, node `mkdtemp(os.tmpdir())`, `go test`의 작업 폴더.\n  - 양쪽이 다 빨강이라 `PRE_EXISTING`이 된다. 두 쪽의 실패 줄이 같으면 종료 코드 0(「새 실패 없음」), 이름을 못 뽑으면 4가 나와 진짜 회귀가 가려진다.\n  - macOS의 인자 없는 `mktemp`나 Python `tempfile`은 다른 폴더로 넘어갈 수 있어 개발 기기에서는 안 보일 수 있다. `test_merge_check.sh`의 단위 테스트에도 임시 폴더를 쓰는 경우가 없다. (docs/superpowers/specs/2026-10-17-epic-conductor-design.md AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 275,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "- 러너 탐지 경로의 `run_side` 는 `TMPDIR=work/tmp-base` · `work/tmp-merged` 를 넘기지만 그 폴더를 만들지 않는다. `mkdir` 는 `test_command` 경로의 `run_command`(189줄)에만 있다.\n  - `mktemp \"${TMPDIR:-/tmp}/x.XXXXXX\"` 를 쓰는 셸 테스트나 `os.tmpdir()` 아래에 `mkdtemp` 하는 node 테스트는 양쪽 사본에서 똑같이 깨진다. 초록이던 테스트가 「양쪽 다 빨강」이 되어 새 회귀가 가려진다.\n  - `tests/test_merge_check.sh` 의 탐지 장면 1~3b 에는 임시 폴더를 쓰는 테스트가 없어 잡지 못한다 (AC18)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 276,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "공유 스크립트의 `run` 은 setup 실패 · 러너 없음 · kill switch 일 때 종료 코드 3 을 내고 사유를 표준 오류에 쓴다. `run_side` 는 종료 코드 2 만 멈추고 3 은 정상처럼 넘기며, 사유는 `logs` 에만 담기고 어디에도 나오지 않는다.\n  - 이 브랜치가 의존성 설치를 깨뜨려 합친 사본의 모든 단위가 안 돌면, 귀속은 `(P, U)` 로 `SILENT_DROP` 이 된다.\n  - 결과 문구는 「이름 대조 불가 — 단위 수준만 n개」와 「새 실패는 찾지 못했으나 …」(종료 코드 4)다. 실제로는 단위 수준 대조도 없었다.\n  - `conducting.md` 걸음 5 는 4 면 그 줄을 보이라고만 하고, 멈춤은 3 에만 건다. 스위트 전체를 깨뜨린 PR 이 머지 준비로 넘어갈 수 있다.\n  - 숨는 오류: `npm ci` · `uv sync` · `pip install` 실패, pytest 미설치, `.venv` 가 gitignore 되지 않음, `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1`. (AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 276,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "- `run_side` 는 종료 코드 2만 멈춘다. 공유본의 3은 「어댑터 사용 불가 — 실행하지 않음」인데 그냥 지나간다.\n  - 그 결과 모든 단위가 `BASELINE_UNRUNNABLE` 이나 `SILENT_DROP` 이 되고, 종료 코드 4와 「새 실패는 찾지 못했으나 이름으로 가르지 못한 단위가 있다」가 나온다. 테스트는 하나도 돌지 않았을 수 있다.\n  - 진짜 사유는 `logs` 에만 남고 출력되지 않는다.\n  - 가려지는 원인: `npm ci`·`uv sync` 설치 실패(이 PR 이 lock 파일을 깬 경우 포함), 러너 미설치, 무시되지 않는 `.venv`·`node_modules`, `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1`.\n  - `conducting.md:48` 은 4면 줄만 보이고 계속 가고, 3이면 머지 준비를 멈춘다. 그래서 멈춰야 할 때 멈추지 않는다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 276,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "`run-test-selection.sh run` exits 3 when the adapter is unusable and writes `unrun` rows. Causes include a failed setup, an environment folder that is not gitignored, or `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1`. `run_side` stops only on rc 2.\n  - **Reason lost:** the stderr explanation goes into `logs` and is never printed.\n  - **Wrong verdict:** those units become `BASELINE_UNRUNNABLE` or `SILENT_DROP`, land in `unit_only`, and `report` prints 「새 실패는 찾지 못했으나…」 with rc 4.\n  - **Real failures hidden too:** `BASELINE_UNRUNNABLE` also covers \"baseline did not run, merged copy failed\", so an observed failure gets the same wording.\n  - **Effect:** `conducting.md:48` stops merge preparation on rc 3, but on rc 4 it only shows the line to the user.\n  - (`docs/superpowers/specs/2026-10-17-epic-conductor-design.md` AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 309,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "`--keep-merged`를 줘도 종료 코드 7이면 합친 사본이 남지 않는다.\n  - `keep = merged`는 대조가 정상으로 돌아온 뒤에만 대입된다. 테스트가 없으면 그 전에 `Stop(7)`이 올라가 `finally`가 두 사본과 작업 폴더를 모두 지운다.\n  - `references/conducting.md` 걸음 5는 7이면 「통합 리뷰만 한다」고 한다. 그런데 통합 리뷰는 `--merged <합친 사본>`과 `MERGED_COPY`(「`merge_check.py --keep-merged`가 남긴 합친 사본」)를 요구한다.\n  - 따라서 테스트 없는 레포에서는 설계가 정한 유일한 머지 전 확인이 필수 입력 없이 돈다. 대신 쓸 길도 적혀 있지 않다. (docs/superpowers/specs/2026-10-17-epic-conductor-design.md AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 309,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "`keep` is set only after the comparison returns. When `compare_detected` raises `Stop(7)` (no tests), `keep` stays `None` and `finally` deletes the merged copy, even with `--keep-merged`.\n  - `references/conducting.md` step 5 runs exactly this command and, on rc 7, says to do the integration review only.\n  - That review needs `ledger review-pack --merged <합친 사본>`. The agent in `agents/integration-reviewer.md` defines `<merged_copy>` as an absolute path whose files it reads.\n  - I found no fallback in `conducting.md` or in `skills/epic-conductor/SKILL.md` section 6. The reviewer gets an empty or missing path.\n  - This contradicts design §3 step 5 (give the reviewer the merged copy) and §9 (no tests means integration review only).\n  - **Test gap:** scene 7 asserts rc 7 without `--keep-merged`. Scene 9 tests `--keep-merged` only in a repo that has tests."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 309,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "comment-analyzer",
+   "text": "- `conducting.md:48` 은 종료 코드 7(테스트 없음)이면 「통합 리뷰만 한다」고 적는다. `SKILL.md:143` 은 그 리뷰의 `MERGED_COPY` 를 「`merge_check.py --keep-merged` 가 남긴 합친 사본」이라고 적는다.\n    - 코드에서는 `keep = merged` 가 `compare_detected` 가 돌아온 뒤에야 대입된다. `Stop(7)` 은 그 안에서 던져지므로 `keep` 이 `None` 인 채 `finally` 가 두 사본과 작업 폴더를 모두 지운다.\n    - 그래서 테스트 없는 레포의 통합 리뷰어는 합친 사본 없이 불린다. 설계 §3 걸음 5 와 §9 는 이 경우에도 합친 사본을 주고 통합 리뷰를 하라고 한다.\n    - `test_merge_check.sh` 는 rc 7 과 `--keep-merged` 를 따로만 재서 이 조합을 잡지 못한다. (docs/superpowers/specs/2026-10-17-epic-conductor-design.md AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 342,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "- 기준선이 그 러너를 아직 선언하지 않았으면 공유본의 귀속은 합친 사본이 통과했든 실패했든 `BASELINE_UNRUNNABLE` 이다(`ATTR[(\"U\",\"F\")]`).\n  - 에픽이 `pytest.ini` 와 첫 테스트를 함께 들여왔는데 그 테스트가 실패하면 rc 4 「새 실패는 찾지 못했으나」가 나온다. 이미 받아 둔 `m_logs` 의 실패 이름은 버려지고, 합친 사본이 빨갛다는 사실도 출력에 없다.\n  - 이 장면의 테스트가 없다 (AC18)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 403,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "security-reviewer",
+   "text": "The agent whose branch is being checked can choose what the merge check runs. If the default-branch roadmap has no `test_command` or `test_failure_pattern`, merge_check takes them from `## 레포 설정` in `<state-root>/conductor/<roadmap>/machine.md`, where the last row wins, and passes the command to `bash -c`. That file is an untracked plain file in the main checkout. Implementation agents have Bash, and conductor-dispatch.md gives them a TMPDIR inside the same machine-state folder (`files/tmp/<name>`). Appending `- test_command · true` makes both copies exit 0, so the result is 「판정: 새 실패 없음」 with exit code 0. It also overrides a command the user supplied and never appears in the PR diff. The only trace is the 「(기계 상태 임시값)」 suffix on one output line."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 403,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "security-reviewer",
+   "text": "검증 대상인 구현 agent 가 머지 전 스위트 대조의 판정 기준을 바꿀 수 있다. 기본 브랜치 로드맵 frontmatter 에 `test_command` 나 `test_failure_pattern` 이 없으면 `run()` 은 git 이 추적하지 않는 기계 상태 `machine.md` 의 `## 레포 설정` 값을 `bash -c` 명령과 실패 이름 정규식으로 쓴다. `cs.load` 는 누가 썼는지 확인하지 않는다(심볼릭 링크와 형식만 본다). dispatch 는 하위 agent 에게 같은 기계 상태 폴더 아래의 `files/tmp/<이름>` 을 `TMPDIR` 로 주므로, Bash 가 있는 agent 는 파일 위치를 알고 쓸 수 있다. `- test_command · true` 한 줄이면 두 사본이 모두 rc 0 이라 「새 실패 없음」 rc 0 이 나온다. frontmatter 에 `test_command` 만 있어도 모든 실패를 같은 이름으로 뽑는 정규식을 심으면 새 실패가 가려진다. test_merge_check.sh 6b 장면이 이 읽기 경로를 정상 동작으로 고정한다. 출력에 붙는 「(기계 상태 임시값)」 표시는 알리기만 하고 막지 않는다. 두 키가 모두 frontmatter 에 있는 이 레포의 지금 로드맵은 해당하지 않는다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 403,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "security-reviewer",
+   "text": "The pre-merge suite comparison takes the command it runs from a file that the agent being checked can write. When the default-branch roadmap frontmatter lacks `test_command`, `run()` reads it from `## 레포 설정` in the conductor's `machine.md` and executes it with `bash -c`. `cs.load` checks only the file format, not who wrote it. The implementation agent has Bash, and its `TMPDIR` is `<machine dir>/files/tmp/<name>` (references/conductor-dispatch.md:11), so `machine.md` is three levels up from a path it is given. If it adds the line `- test_command · true`, both the baseline and merged copies exit 0 and the check prints \"판정: 새 실패 없음\" with rc 0, even when the branch breaks tests. The only trace is the \"(기계 상태 임시값)\" note in the output, and conducting.md step 5 gives no instruction to check that value on rc 0. Repos whose frontmatter sets `test_command` are not exposed to this command substitution."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 440,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "- 지휘 순환 걸음 5 는 늘 `--keep-merged` 로 부른다. 이때 `run-<시각>-<pid>` 폴더의 `tmp-base` · `tmp-merged` · `rows` · `*.assign` 이 남는다.\n  - 뒤의 `ledger cleanup` 은 그 안의 `merged` 만 지운다. `run-*` 폴더 자체는 `disposable_kind` 가 일회용으로 보지 않아 rc 2 로 거부된다. PR 을 확인할 때마다 지울 수 없는 임시 폴더가 쌓인다.\n  - `test_conductor_ledger.py` 의 `test_cleanup_removes_merge_copy_and_review_pack` 은 사본이 없어진 것만 보고 부모 폴더는 보지 않는다 (AC20 · 설계 §5 「임시 폴더」)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/roadmap_model.py",
+   "line": 557,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "security-reviewer",
+   "text": "The new spec-approval control fails open. approval_date() treats any free-form `- ` line in `## 지휘 기록` as a spec approval if it has a date, the substring \"spec\", a finished form such as 승인함/승인했, and no deny word. conducting.md steps 2 and 3 tell the conductor to write exactly such lines there (audit questions with answers, and the chosen flow with its approval). One example is `- 2026-10-20 · 조사 흐름(spec-review 대신 산출물) — 사용자가 승인함`. roadmap_status.progress() then reports 「spec 승인됨(2026-10-20) · 계획 없음」, and step 1 dispatches the plan agent although the user never approved the spec. The deferral row covers only odd endings on hand-written approval lines, not unrelated records."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/roadmap_model.py",
+   "line": 557,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "정해진 꼴이 아닌 줄도 날짜, 「spec」 글자, 「승인됨/승인함/승인받음…」이 한 줄에 있으면 spec 승인으로 친다. 무엇을 승인했는지는 보지 않는다.\n  - 그런데 같은 `## 지휘 기록` 절에는 흐름 승인이나 감사 답 같은 다른 기록도 들어간다(걸음 2 · 3).\n  - 예: `- 2026-10-20 · 설계 절별 승인됨 — 이제 spec-review 시작`, `- 2026-10-20 · 조사 흐름 승인받음 — spec 대신 산출물`. 둘 다 부정어 목록에 걸리지 않는다.\n  - 이때 상태는 「spec 승인됨(…) · 계획 없음」이 된다. 리뷰 도중 압축되거나 다시 부르면 걸음 1 이 그 상태를 보고 계획 agent 를 보낸다.\n  - `record --line` 도 이 부작용을 알리지 않는다. 설계문서에 미룬 빈틈(의문 · 조건 어미, 축약, 전각 숫자)과는 다른 경로다. (AC44)"
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_review_handoff_order.sh",
+   "line": 2,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "comment-analyzer",
+   "text": "This change moved the \"points to epic-handoff\" assertion from `finishing.md` to `references/conducting.md`. The `# guards:` line and the `--emit-scanned` output still list only the three old files.\n  - `shared/test-selection/compute-test-scope-candidates.sh` uses `# guards:` to pick shell locks for a diff. A later change that touches only `conducting.md` and drops the pointer will not select this lock.\n  - The meta-lock `plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh` compares the declaration with `--emit-scanned`. Both omit the file, so it passes silently.\n  - A full-suite run still catches a dropped pointer. The gap is in diff-based selection."
+  },
+  {
+   "file": "tools/suite/run-all.sh",
+   "line": 16,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "security-reviewer",
+   "text": "이미 실패가 있는 테스트 파일이 새로 중간에 죽으면 머지 전 대조가 그것을 놓친다. `emit` 은 실패 이름이 하나라도 있으면 `rc` 를 버리고, rc 줄은 이름이 없을 때만 낸다. 기준선에서 `✗ a` 로 빨간 셸 테스트가 합친 사본에서 `✗ a` 를 찍은 뒤 문법 오류나 unbound variable 로 멈추면, 뒤 검사가 돌지 않았는데도 양쪽 출력은 똑같이 `FAILED <파일>: a` 다. 이 스크립트는 이 로드맵의 `test_command` 이고 `test_failure_pattern` 은 `^FAILED (.+)$` 이다. 그래서 `merge_check.compare_command` 는 두 이름 집합이 같다고 보고 「새 실패 없음」 rc 0 을 낸다. 테스트 수를 남기지 않는 문제로 이미 미룬 항목과는 다른 경로다."
+  },
+  {
+   "file": "tools/suite/run-all.sh",
+   "line": 18,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "- 실패 표시 줄을 못 찾으면 `FAILED <파일>: rc 1(실패 표시 줄 없음)` 을 낸다. 이 줄이 로드맵의 `test_failure_pattern: \"^FAILED (.+)$\"` 에 걸려 `merge_check` 는 정상 이름으로 센다.\n  - 기준선에서 이미 빨간 파일에 새 실패가 더해져도 양쪽 글자가 같다. 그래서 「양쪽 다 있는 실패」로 묶이고 종료 코드 0 「새 실패 없음」이 나온다. 설계는 이때 「이름 대조 불가 — 단위 수준만」(종료 코드 4)을 요구한다.\n  - 실제 대상이 있다. `plugins/quality-gates/tests/test_agent_color.sh:12,18` 은 `FAIL AC53: …` 꼴(`FAIL` 뒤에 콜론 없음)이라 이름이 뽑히지 않는다.\n  - (`docs/superpowers/specs/2026-10-17-epic-conductor-design.md` AC18)"
+  },
+  {
+   "file": "tools/suite/run-all.sh",
+   "line": 22,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "- 찾은 테스트 수를 세지도 내지도 않는다. `find` 와 `git ls-files` 의 종료 코드는 프로세스 치환과 파이프에서 사라진다. `run_unittest_dir.py` 는 0개를 돌려도 `wasSuccessful()` 이 참이라 0을 낸다.\n  - 구체 경로: 에픽 브랜치가 `tests/` 를 옮기거나 `test_x.sh` 이름을 바꾸면, 합친 사본에서 그 테스트가 빠진 채 「새 실패 없음」이 된다. 탐지 경로에는 이를 잡는 `SILENT_DROP` 이 있지만 `test_command` 경로에는 없다.\n  - 설계문서 `## 미룸` 표가 이 빈틈을 이미 적어 두었지만, 이 변경이 새로 더한 통제의 구멍이라 보고한다. (같은 설계문서 AC18)"
+  },
+  {
+   "file": "docs/superpowers/plans/2026-10-18-epic-conductor-3-loop.md",
+   "line": 3,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "실제 파일과 다른데 그렇다는 표시가 없습니다.\n  - `drop_copy` 와 cleanup 이 `rmtree` + `worktree prune` 을 씁니다(R13 이전).\n  - 승인 게이트 문구가 「계획 agent 의 입력(치지 않는다)」 입니다. 실제 문구는 「…(지휘자가 넘긴다 — 지휘자 없이 이 세션에서 이어 갈 때만 친다)」 입니다(R20).\n  - ①/② 뒤 멈추기(R34), `resource-dir`, `live-agent`, `relay-checker` 가 없습니다."
+  },
+  {
+   "file": "docs/superpowers/roadmaps/2026-10-11-persistent-explore-pm-decompose/measurements.md",
+   "line": 3,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "머리 문장은 「M6~M9: 2026-10-18 · Claude Code 2.1.302」 까지만 적는데, 이 변경은 M10 행과 절도 더했습니다. M10 절에도 날짜와 버전이 없어서 머리 문장대로 읽으면 2026-10-11 측정이 됩니다."
+  },
+  {
+   "file": "plugins/spec-distill/references/conducting.md",
+   "line": 7,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "7줄은 `<설계문서>` 를 절대경로로 정의하지만 `<계획>` 은 정의하지 않습니다. 같은 명령에 절대경로 계획을 넘기면 `insert_sections` 가 막지 않고 `## 구현 대조 — /abs/…` 를 씁니다. `roadmap_model.impl_done` 은 머리가 레포 상대경로와 글자 그대로 같아야 하므로, 그 계획을 끝난 것으로 세지 않습니다. 계획 문서(1883줄)에는 「계획 레포 상대경로」 라고 되어 있습니다."
+  },
+  {
+   "file": "plugins/spec-distill/references/conducting.md",
+   "line": 13,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "- 걸음 1 은 「spec 승인됨(…) · 계획 없음」 인 에픽을 찾아 계획 agent 를 보내라고 한다. 그런데 걸음 1 이 돌리는 `control_plane.py show --tasks` 는 단계를 아는 에픽에 `<제목> — 설계 중` 만 내고 이 근거를 싣지 않는다.\n  - 지휘자 skill 로 다시 부르면 시작 승인 절의 `show` 출력에 근거가 보인다. 손 절차에는 그 명령이 없다.\n  - `test_conductor_e2e.sh` 는 이 근거를 `roadmap_status.py --json` 으로만 확인해서 이 틈을 잡지 못한다."
+  },
+  {
+   "file": "plugins/spec-distill/references/conducting.md",
+   "line": 20,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "- 걸음 2 는 받은 질문 원문을 `relay-<순번>.md` 로 두라고 한다. `SKILL.md:161` 은 받은 질문 원문을 옮긴 기록이 아닌 「다른 파일」로 보면서, `relay-*.md` 를 전부 대조 agent 에게 넘긴다.\n    - 같은 폴더의 옮김 기록 `relay-<번호>.md` 와 번호도 겹칠 수 있다.\n    - 설계문서 `## 미룸` 에 이미 올라 있는 항목이다."
+  },
+  {
+   "file": "plugins/spec-distill/references/conducting.md",
+   "line": 40,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "`--impl-line \"<대조 첫 줄>\"` 을 그대로 따르면 머리가 겹친다. `check_bundle_coverage.py --impl` 의 첫 줄은 이미 「구현 대조: 」로 시작하고, `insert_sections` 가 앞에 「- 구현 대조: 」를 또 붙인다. 테스트(`test_conductor_e2e.sh:74`)는 머리를 뗀 값을 넘겨서 드러나지 않는다."
+  },
+  {
+   "file": "plugins/spec-distill/references/conducting.md",
+   "line": 48,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "`measurements.md` M10은 이 레포의 스위트가 한 번에 약 19분이라고 적었고 `merge_check`는 이것을 두 번 돌린다. Bash 도구는 전경 실행과 기본 배경 실행 모두 10분에서 끊긴다. 끊기면 결과가 없고, SIGTERM에서는 `finally`가 돌지 않아 일회용 worktree와 잠금이 남는다."
+  },
+  {
+   "file": "plugins/spec-distill/references/proceed-gate.md",
+   "line": 83,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "「받는 쪽이 `root=` 기준 상대경로로 바꾼다」가 실제와 다르다. `epic-conductor` 의 `SKILL.md:51` 은 `root=` 가 아니라 그 경로를 품는 가장 깊은 worktree 루트를 기준으로 바꾼다. 에픽 worktree 의 절대경로를 메인 체크아웃에서 받을 때 두 기준이 갈린다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 14,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "종료 코드 목록에 `gh` 실패인 4 가 없고, 명령 목록은 「Task 5~7 이 … 더한다」라는 개발 중 문구로 남아 있다. 종료 코드로 갈래를 나누는 도구라 호출자가 4 를 알 수 없다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 14,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "- 모듈 docstring 이 구현 도중 상태로 남았다. 「(Task 5~7 이 자원 · 기록 절 · 감사 명령을 더한다)」고 하지만 그 명령들은 이미 있다. `cleanup` · `record` · `audit` · `review-pack` · `resource-dir` · `live-agent` 등이 목록에 없다.\n    - 종료 코드 목록에 4(`gh` 없음 · 실패)가 빠졌다.\n    - `--root` 는 하위 명령 앞에만 놓을 수 있는데 그 말이 없다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 14,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The module docstring still says \"(Task 5~7 이 … 명령을 더한다)\", although those commands are already there.\n  - The usage list omits `resources`, `cleanup-check`, `cleanup`, `orphans`, `record`, `rulings`, `write-sections`, `flush`, `pending`, `live-agent`, `pr-handoffs`, `audit`, `review-pack`, `worktree-path`, `resource-dir` and `version`.\n  - The exit-code line omits 4 (`gh` missing or failed), which `test_no_gh_degrades` asserts.\n  - It describes 2 as usage error only, but `roadmaps` returns 2 for \"none found\", and SKILL.md depends on that."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 14,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "모듈 docstring 에 `(Task 5~7 이 자원 · 기록 절 · 감사 명령을 더한다)` 가 남아 있습니다. 그 명령들은 이미 있지만(1102-1130줄) 목록에는 없습니다. 종료 코드 줄에는 4 가 없는데, `gh` 가 없거나 실패하면 4 를 냅니다(484 · 500 · 505 · 507줄)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 280,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "상태 계산은 `## 구현 대조 — <레포 상대경로>`가 글자 그대로 맞아야 「구현 끝」으로 본다. 그런데 같은 명령의 `<설계문서>`는 절대경로로 정의돼 있고 `<계획>`의 기준은 어디에도 없다. 절대경로를 넣어도 성공으로 나오고, 에픽은 「구현 끝」이 되지 않는다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 551,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "`-z`나 `core.quotePath=false`가 없어 ASCII가 아닌 경로는 따옴표와 8진수로 바뀌어 나온다. 뒤이은 `git show`의 실패도 버려서 「끝나지 않은 로드맵이 없다」로 끝난다. 읽지 못한 것과 없는 것이 섞인다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 551,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "`git grep` 을 `core.quotePath=false` 나 `-z` 없이 불러, ASCII 가 아닌 경로는 따옴표와 8진수로 바뀐다. 이어지는 `git show` 가 실패해도 종료 코드(`_r`)를 버리고 빈 글로 보아 건너뛴다. 결국 「끝나지 않은 로드맵이 없다」(종료 코드 2)가 된다. 플러그인이 만드는 폴더는 보통 ASCII 라 드물어 선택 사항으로 둔다. git 동작은 실행해 확인하지 않았다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 551,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "- `git show` 의 종료 코드를 버려(`_r`), 실패하면 빈 글이 되고 `type` 이 없다며 조용히 건너뛴다. 다른 로드맵이 없으면 「끝나지 않은 로드맵이 없다」(종료 코드 2)가 나온다.\n  - `git grep -l` 도 ASCII 밖 경로를 따옴표로 싸므로, 한글 폴더의 로드맵이 이 길로 간다. 플러그인이 만드는 폴더 이름은 ASCII 이고 skill 도 ASCII 경로만 받아서 선택 사항으로 둔다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 587,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "`c_claim` takes the marker, then `_drop_approval` fails on an unreadable `machine.md`. The command exits 3, but the marker stays.\n  - The skill stops on 3, yet another session then sees rc 5 (\"another session is conducting\").\n  - The later approval step still fails closed, so the effect is confusion rather than data loss.\n  - `test_broken_machine_state_is_not_overwritten` breaks the file only after a successful claim."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 605,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "기계 상태가 깨졌으면 `release` 는 승인 행을 지우다 rc 3 으로 끝나 표지를 풀지 못한다. SKILL 4절의 「기계 상태 읽기 불가 → 질문 → 멈춤 → release」 길에서 표지가 남아, 다음 세션이 「다른 세션이 지휘 중」으로 본다. 깨진 상태에서의 `release` 테스트가 없다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 693,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "`--keep-merged` 뒤 `ledger cleanup`은 `run-*/merged`만 지운다. `run-*` 안의 `rows`, `units.assign`, `tmp-*`는 남고, `run-*` 자체를 넘기면 worktree가 아니라며 거절한다. PR마다 하나씩 쌓인다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 693,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "- `--keep-merged` 로 돌면 `run-*` 폴더에 행 파일과 임시 폴더가 남는다. `cleanup` 은 그 안의 `merged` 만 지워서 PR 마다 `run-*` 폴더가 쌓인다.\n  - `test_cleanup_removes_merge_copy_and_review_pack` 은 사본이 사라졌는지만 본다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 801,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "칸 `절` 이 정확히 「지휘 기록」인 줄만 옮긴다. `add` 는 아무 값이나 받으므로 「## 지휘 기록」이나 「판정」으로 적힌 줄은 남는데, 출력은 「0줄을 옮겼고」뿐이고 종료 코드는 0 이다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 1031,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "리뷰 묶음 README 는 `open-*.diff` 를 「다른 에픽 브랜치의 diff」라고 설명한다. 코드(977)는 지금 리뷰하는 브랜치 하나만 건너뛰므로 같은 에픽의 뒤 계획 브랜치도 들어간다. 리뷰어가 같은 에픽의 다음 계획을 다른 에픽으로 읽을 수 있다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 1143,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "`main` catches only `Fail` and `MachineError`. Any other exception exits with Python's default rc 1, which `live-agent` defines as \"none\", the one code that permits sending a plan agent. `merge_check.py:465` already guards against this same collision. One possible source is `conductor_state.py:144-146`, where the `is_symlink()` and `exists()` checks sit outside the `try`. I kept this below IMPORTANT because I found no likely trigger: an unreadable state folder would probably fail earlier, when the session marker is claimed. (AC41)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 129,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "- 주인이 죽은 잠금을 두 프로세스가 동시에 보면 경합이 난다. 첫째가 잠금을 치우고 새로 잡은 뒤, 둘째의 `os.rename` 이 그 새 잠금을 옮겨 둘 다 돌 수 있다.\n  - 설계의 Verification Plan 은 「잠금 경합(동시 두 번)」 을 요구한다. 장면 8 은 미리 적어 둔 주인 파일만 쓰고 실제로 두 번을 동시에 돌리지 않는다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 154,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "`make_copies` uses the local branch and never compares it with `origin/<branch>`. If they differ, the commit tested may not be the one the PR merges. The output shows the tested SHA but not the mismatch. (AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 177,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "`drop_copy` docstring 의 「rmtree 뒤 prune」은 하지 않는 일이다. 코드는 prune 을 부르지 않고 「남은 기록은 사용자가 정리한다」고 출력한다. 판정 R13 도 레포 전체 prune 을 금지했다. 이 문장을 믿은 사람이 빠진 prune 을 되살릴 수 있다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 177,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The `drop_copy` docstring says \"rmtree 뒤 prune\", but nothing in the file prunes. The function removes the folder and prints that the user must clean up the leftover git record. The design record (Ruling R13) deliberately rules out a global prune, so the docstring could lead a maintainer to rely on it or \"restore\" it."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 177,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "`drop_copy` docstring 은 「rmtree 뒤 prune」 이라고 합니다. 코드는 `git worktree remove --force` 를 먼저 쓰고, 실패했을 때만 `rmtree` 하며, `prune` 은 부르지 않습니다. 판정 R13 이 전역 prune 을 금지했으므로, 이 설명을 믿고 고치면 금지한 동작이 되살아날 수 있습니다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 207,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "When both sides fail, the exit codes are not compared. If the merged run crashes after printing some of the old failure names, the missing names are listed as \"고쳐짐\" and the result is rc 0. No scene covers differing non-zero exit codes."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 302,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "Units are assigned from the merged copy only. A test file that exists only on the default branch is never run or listed, so deleting a failing test gives a clean result with no note. (AC18)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 314,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "- 러너가 테스트 파일 일부만 맡으면 「지휘자가 한 번 묻는다」 는 안내 줄만 내고 종료 코드는 0이 될 수 있다.\n  - `conducting.md` 걸음 5 는 종료 코드 6 일 때만 묻게 하므로 이 질문으로 가는 길이 없다.\n  - 이 안내 줄을 재는 테스트도 없다. 장면 7 은 러너가 하나도 없는 경우뿐이다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 440,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "The conducting loop always passes `--keep-merged`, which skips removing the whole `run-*` folder.\n  - `ledger cleanup` then deletes only `run-*/merged`. The suite's `TMPDIR` folders (`tmp-base`, `tmp-merged`), `rows/` and the assign files stay after every PR check.\n  - `disposable_kind` does not accept the `run-*` folder itself, so `ledger cleanup` refuses that path with rc 2. AC20 expects resources the conductor creates to be cleaned up."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 440,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "`--keep-merged` 면 `run-*` 폴더를 통째로 남기는데, `ledger cleanup` 은 그 안의 `merged` 만 지운다. `tmp-base` · `tmp-merged` · `rows` 는 자원 목록에도 없이 실행마다 쌓인다. 또 `drop_copy` 는 `rmtree(ignore_errors=True)` 뒤 확인 없이 「폴더만 지웠다」고 말한다."
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/SKILL.md",
+   "line": 64,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "security-reviewer",
+   "text": "The character check on the roadmap path applies only to a user-supplied argument. With no argument, the path comes from `conductor_ledger.py roadmaps`, which prints any tracked `.md` path with `type: roadmap` frontmatter, and the skill places it unchecked inside double quotes in later shell fences (`--roadmap \"<로드맵>\"`). In an untrusted repository, a folder name containing `$(…)` would run as a command at the claim step, before the start approval, if the model substitutes the path verbatim."
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/SKILL.md",
+   "line": 94,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "`control_plane.py show` 는 시간 초과나 내부 오류에도 「검사 불가 — …」를 출력하고 종료 코드 0 을 낸다. 본문에는 이 출력일 때의 동작이 없어, 근거 없는 규모 줄로 승인을 받을 수 있다."
+  },
+  {
+   "file": "plugins/spec-distill/skills/spec-interview/references/finishing.md",
+   "line": 483,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "Both still say the conducting session uses or fills in the epic handoff line. `epic-handoff.md:3` now says the conductor does not give that line to the user and uses its content as its own brainstorming input. The change updated the owner document and left these two descriptions behind. `test_entry_guidance.sh` checks only `epic-handoff.md`, so it does not catch this."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_conducting_loop.sh",
+   "line": 44,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The comment says the `root=` check comes before calling spec-review. The `root=` line is printed by spec-review's own entry pre-check, so it exists only after the call. The code actually checks that the `pwd`/`--show-toplevel` check appears before \"확인한 뒤 리뷰한다\". The comment also says \"같은 문장 안\", which nothing verifies."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_conductor_ledger.py",
+   "line": 3,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "Three headers describe less than the file covers.\n  - `plugins/spec-distill/tests/test_conductor_ledger.py:3` says it covers Task 4 and that \"뒤 Task 가 클래스를 더한다\". The file already covers resources, records, audit, PR handoffs, version and review pack.\n  - `plugins/spec-distill/tests/test_epic_conductor_skill.sh:2` names only the skill and the integration reviewer. It also locks `relay-checker` and the `CLAUDE.md` cost exception.\n  - `plugins/spec-distill/tests/test_repo_literals.sh:2` names the integration reviewer but not `relay-checker`. It says \"reference\" without noting that `roadmap-ontology.md` is not scanned."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_conductor_ledger.py",
+   "line": 216,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "`roadmaps` 의 핵심인 「끝나지 않은 것만 고르기」를 재는 테스트가 없다. 이 fixture 는 brief 파일이 없어 상태 계산이 늘 rc 3 이고, 둘째 칸은 언제나 「검사 불가」다. 테스트는 첫 칸(경로)만 본다. 그래서 남은 에픽 수, 모두 끝난 로드맵 제외, rc 2 「끝나지 않은 로드맵이 없다」가 깨져도 초록이다."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_conductor_ledger.py",
+   "line": 328,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "`test_orphans_unreadable_folder` asserts only that the branch name appears. If the code started reporting \"깨끗\" for a folder it could not read, the test would still pass, and that label informs what the user deletes."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_entry_guidance.sh",
+   "line": 3,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The header says the handoff line applies \"지휘자를 끈 경우에만\", and the line 26 label says the hand procedure is for \"지휘자를 끈 경우\". Lines 28-30 of the same file enforce the opposite: the switch turns off all of spec-distill, so the hand procedure is followed without turning it off. The header also omits the second allowed case, a user running an epic in their own session, which the line 39 label does state."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_epic_conductor_skill.sh",
+   "line": 11,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "`check_invocation_surface.py --print-head` 가 실패하면 `HEAD` 가 비고, 반복문이 빈 줄을 건너뛰어 검사가 하나도 돌지 않는다. 뒤에서 부르는 `test_invocation_surface.sh` 가 같은 면을 다시 재므로 영향은 작다."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_merge_check.sh",
+   "line": 34,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "Every scene passes `--no-fetch`, but the conductor runs without it. Neither picking up a moved default branch nor the \"fetch failed, using the received copy\" notice is covered."
+  },
+  {
+   "file": "tools/suite/run-all.sh",
+   "line": 16,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "The roadmap's `test_command` depends on `emit` producing `FAILED <target>: <name>`, or the rc fallback line. I found no test that references `run-all.sh` or `run_unittest_dir.py`. `measurements.md` also says its M10 measurement predates the current version of the script. The missing count of discovered tests is already listed in `## 미룸`, so I am not reporting that part."
+  },
+  {
+   "file": "tools/suite/run_unittest_dir.py",
+   "line": 5,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The docstring says the first `sys.path` entry is this script's folder. `TestLoader.discover()` then inserts the start directory at the front, so that is no longer true when the tests are imported. The actual reason for the file is missing: a script-file call keeps the current directory off the path, and avoiding `-I` keeps user site-packages (Ruling R31). Without that reason, someone may simplify it back to `python3 -m unittest discover`."
+  }
+ ]
+}
