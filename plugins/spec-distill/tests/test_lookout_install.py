@@ -5,6 +5,7 @@
 스크립트는 하위 프로세스로 부른다. herdr 홈은 TMPDIR 아래 임시 폴더(`HERDR_APP_HOME`)이고, `herdr-app` 은 임시 `bin/` 의
 가짜다 — `PATH` 는 그 `bin/` 하나뿐이라 실제 `herdr-app` 은 불리지 않는다. 가짜는 받은 인자를 로그 파일에 한 줄씩 적고,
 `status` 에는 환경 변수 `FAKE_HERDR_STATUS` 가 가리키는 파일의 글을 낸다(꼴은 Task 1 Step 4 에서 실제 창으로 본 것).
+`FAKE_HERDR_LATE=<n>` 이면 `do` 를 처음 n 번 거절한다 — herdr 는 새 mod 폴더를 몇 초 뒤에야 알아본다.
 
 `Install` 의 시험 가운데 아홉은 계획이 정한 테스트다(Lookout 화면 껍데기 계획 Task 5). 도우미와 `More` 의 시험은 구현이
 더했다.
@@ -37,6 +38,12 @@ fail = os.environ.get("FAKE_HERDR_FAIL")
 if fail:
     sys.stderr.write(fail + "\\n")
     sys.exit(1)
+if sys.argv[1:2] == ["do"] and int(os.environ.get("FAKE_HERDR_LATE", "0")) > 0:
+    with open(os.environ["FAKE_HERDR_LOG"], encoding="utf-8") as f:
+        asked = sum(json.loads(line)[:1] == ["do"] for line in f)
+    if asked <= int(os.environ["FAKE_HERDR_LATE"]):
+        json.dump({"error": 'no mod folder "lookout"'}, sys.stdout)
+        sys.exit(1)
 if sys.argv[1:2] == ["status"]:
     with open(os.environ["FAKE_HERDR_STATUS"], encoding="utf-8") as f:
         sys.stdout.write(f.read())
@@ -217,6 +224,44 @@ class More(Base):
         home = fake_user / repo_defaults.HERDR_HOME[2:]
         self.assertTrue((home / "mods" / "lookout" / MARKER).is_file())
         self.assertNotIn(repo_defaults.HERDR_HOME, SCRIPT.read_text(encoding="utf-8"))   # 기본 경로는 상수에만
+
+
+class Late(Base):
+    """herdr 가 방금 놓은 폴더를 아직 모른다 — `mod.open` 이 「no mod folder」 로 거절한다(실제 창 · 떼어 낸 창에서 봄)."""
+
+    def run_with_wait(self, seconds, late):
+        code = ("import sys; sys.path.insert(0, %r); import lookout_install as m; m.NOTICE_WAIT = %r; m.NOTICE_PAUSE = 0.01; "
+                "sys.exit(m.main())" % (str(SCRIPT.parent), seconds))
+        done = subprocess.run([sys.executable, "-c", code], env=self.env(FAKE_HERDR_LATE=str(late)),
+                              capture_output=True, text=True, encoding="utf-8", timeout=60)
+        return done.returncode, done.stdout + done.stderr
+
+    def test_opens_once_herdr_notices_the_new_folder(self):
+        rc, out = self.run_with_wait(30, late=3)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([c[1] for c in self.calls("do")], ["mod.open"] * 4)   # 열린 뒤에는 다시 부르지 않는다(닫힌다)
+        self.assertNotIn("no mod folder", out)
+
+    def test_waits_after_a_replacement_too(self):
+        self.run_install()
+        self.write_marker({"installed_by": "spec-distill", "version": "0.0.1-older"})
+        self.clear_calls()
+        self.assertEqual(self.run_with_wait(30, late=2)[0], 0)
+        self.assertEqual(len(self.calls("do")), 3)
+
+    def test_gives_up_with_herdrs_own_error(self):
+        rc, out = self.run_with_wait(0.2, late=10 ** 6)
+        self.assertEqual(rc, 5)
+        self.assertEqual(out.count("no mod folder"), 1)
+        self.assertGreater(len(self.calls("do")), 1)
+
+    def test_a_folder_left_alone_is_not_waited_for(self):
+        self.run_install()
+        self.clear_calls()
+        rc, out = self.run_with_wait(30, late=10 ** 6)
+        self.assertEqual(rc, 5)
+        self.assertIn("no mod folder", out)
+        self.assertEqual(len(self.calls("do")), 1)
 
 
 if __name__ == "__main__":

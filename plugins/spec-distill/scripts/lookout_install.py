@@ -12,6 +12,8 @@
   폴더가 `lookout` 이라는 이름으로 보이지 않는다.
 - 연다: `herdr-app status` 의 `overlays` 에 `lookout` 이 없을 때만 `herdr-app do mod.open` 을 부른다 — 떠 있는 것을
   다시 부르면 닫힌다.
+- herdr 는 `mods/` 에 새로 생긴 폴더를 바로 알아보지 못한다 — 그동안 `mod.open` 은 「no mod folder」 로 실패한다(herdr-app
+  0.1.21 에서 재니 1초 안부터 12초까지였다). 그래서 이번에 폴더를 놓았으면 열릴 때까지 `NOTICE_WAIT` 초 동안 다시 부른다.
 
 rc: 0 = 넣었거나 그대로 두고, 열었거나 이미 열려 있다 · 3 = `herdr-app` 명령이 없다(check_deps.py 의 줄을 낸다) ·
 4 = Lookout 이 넣지 않은 같은 이름의 폴더가 있다 · 5 = herdr-app 이 실패했다(그 오류 글을 그대로 낸다).
@@ -24,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -36,6 +39,8 @@ NAME = "lookout"
 SOURCE = PLUGIN_ROOT / "herdr" / NAME
 MARKER = ".lookout-install.json"
 HERDR = "herdr-app"
+NOTICE_WAIT = 30.0    # herdr 가 방금 놓은 폴더를 알아볼 때까지 기다리는 초
+NOTICE_PAUSE = 0.5    # 다시 부르기 사이의 초
 
 INSTALLED = "Lookout 을 넣었습니다 — %s"
 REPLACED = "Lookout 을 새 버전으로 바꿨습니다 — %s → %s"
@@ -53,6 +58,19 @@ def herdr(exe: str, *args: str) -> str:
     if done.returncode != 0:
         raise HerdrFailed(done.stderr or done.stdout)
     return done.stdout
+
+
+def open_mod(exe: str, wait: float) -> None:
+    """`mod.open` 을 부른다. 실패하면 `wait` 초가 지날 때까지 다시 부르고, 그래도 안 되면 마지막 오류를 올린다."""
+    until = time.monotonic() + wait
+    while True:
+        try:
+            herdr(exe, "do", "mod.open", json.dumps({"name": NAME}))
+            return
+        except HerdrFailed:
+            if time.monotonic() >= until:
+                raise
+        time.sleep(NOTICE_PAUSE)
 
 
 def read_marker(target: Path):
@@ -91,8 +109,10 @@ def main() -> int:
     mine = {"installed_by": manifest["name"], "version": manifest["version"]}
     home = Path(os.environ.get("HERDR_APP_HOME") or os.path.expanduser(repo_defaults.HERDR_HOME))
     target = home / "mods" / NAME
+    placed = False
     if not os.path.lexists(str(target)):
         place(home, target, mine)
+        placed = True
         print(INSTALLED % mine["version"], flush=True)
     else:
         found = read_marker(target)
@@ -101,12 +121,13 @@ def main() -> int:
             return 4
         if found.get("version") != mine["version"]:
             place(home, target, mine)
+            placed = True
             print(REPLACED % (found.get("version"), mine["version"]), flush=True)
     try:
         if NAME in json.loads(herdr(exe, "status")).get("overlays", []):
             print(ALREADY_OPEN)
         else:
-            herdr(exe, "do", "mod.open", json.dumps({"name": NAME}))
+            open_mod(exe, NOTICE_WAIT if placed else 0)
             print(OPENED)
     except HerdrFailed as exc:
         sys.stderr.write(str(exc))
