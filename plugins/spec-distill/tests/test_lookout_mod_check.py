@@ -7,12 +7,25 @@
 원본 폴더와 사용자의 herdr 홈은 읽지도 쓰지도 않는다 — 점검은 대상 폴더에 `gpui-kit.d.ts` · `jsconfig.json` 을 써
 넣는다. 뒤 과제가 화면마다 이 도우미로 시험을 더한다. `herdr-app` 이 없는 기기에서는 점검 시험을 건너뛴다.
 
-`Check` 의 시험은 계획이 정한 테스트다(Lookout 화면 껍데기 계획 Task 4). 도우미와 `EMPTY` 는 구현이 더했다.
+`Check` 의 시험은 계획이 정한 테스트다(Lookout 화면 껍데기 계획 Task 4 · Task 13 의 `test_frame_cases`). 도우미 ·
+`EMPTY` · `test_collected_data_reaches_the_frame` 은 구현이 더했다.
+
+`only(seed, **바꿀 것)` — 픽스처의 깊은 사본에서 일부만 바꾼 SEED(판정 C20 — 기본값은 모두 「바꾸지 않음」):
+- `blocked=True`         False 면 herdr 가 알린 `blocked` 상태를 모두 `working` 으로 바꾼다(입력 대기 없음).
+- `missing=False`        True 면 머신 `lab` 의 수집 결과를 빼고 `missing` 에 `lab` 을 싣는다(수집기를 찾지 못한 머신).
+- `schema=None`          수가 오면 모든 수집 결과의 `schema` 를 그 수로.
+- `docs=True`            False 면 수집 결과를 모두 뺀다(첫 수집 전).
+- `unread_sessions=False` True 면 이 컴퓨터의 첫 레포의 `sessions` 를 비우고 `part: "sessions"` 사유 한 줄을 싣는다.
+- `blank_repo=False`     True 면 이 컴퓨터의 첫 레포를 수집기의 `blank_repo` 꼴(이름 · 맨 위 폴더 · 로드맵 · 세션 · GitHub
+                         없음, 받은 폴더는 그대로)로 바꾸고 사유 둘(`roadmap` · `sessions`, `repo` 는 받은 첫 폴더 · `ref` 는 "")을 싣는다.
+                         GitHub 을 물은 수집이라 `github_state` 는 "failed" 이고 `github` 사유 한 줄도 싣는다(판정 C17 의 수집기 꼴).
+사유 글은 지어낸 값이다.
 
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_check.py
 """
 from __future__ import annotations
 
+import copy as _copy
 import json
 import os
 import shutil
@@ -27,6 +40,40 @@ FIXTURE = json.loads((Path(__file__).resolve().parent / "fixtures" / "lookout" /
 EMPTY = {"raw": {"terminals": [], "agents": [], "panes": [], "spaces": []}, "docs": {}, "missing": [],
          "now": FIXTURE["now"]}
 BREAK = '\nthrow new Error("점검 시험이 일부러 깨뜨린 화면");\n'
+POISON = {"점검 시험이 넣은 글이 아닌 값": True}       # 화면이 글로 그리면 그리기가 터지는 값
+
+
+def only(seed: dict, *, blocked: bool = True, missing: bool = False, schema: int | None = None, docs: bool = True,
+         unread_sessions: bool = False, blank_repo: bool = False) -> dict:
+    """머리 주석의 「only」 를 보라. 넘긴 seed 는 고치지 않는다."""
+    out = _copy.deepcopy(seed)
+    if not blocked:
+        for a in out["raw"]["agents"]:
+            if a.get("status") == "blocked":
+                a["status"] = "working"
+    if missing:
+        out["docs"].pop("lab", None)
+        out["missing"] = sorted(set(out["missing"]) | {"lab"})
+    if schema is not None:
+        for doc in out["docs"].values():
+            doc["schema"] = schema
+    if not docs:
+        out["docs"] = {}
+    here = out["docs"].get("")
+    if here and here["repos"] and unread_sessions:
+        repo = here["repos"][0]
+        repo["sessions"] = []
+        here["problems"].append({"repo": repo["folders"][0], "part": "sessions", "ref": "",
+                                 "reason": "worktree 목록을 읽지 못했다 — 시험이 지어낸 사유"})
+    if here and here["repos"] and blank_repo:
+        repo = here["repos"][0]
+        here["repos"][0] = {"name": None, "top": None, "common": repo["common"], "github_url": None,
+                            "folders": list(repo["folders"]), "default_branch": None, "default_commit": None,
+                            "roadmaps": [], "sessions": [], "github": None, "github_state": "failed"}
+        for part in ("roadmap", "sessions", "github"):
+            here["problems"].append({"repo": repo["folders"][0], "part": part, "ref": "",
+                                     "reason": "수집 전체의 시간이 다 되었다 — 시험이 지어낸 사유"})
+    return out
 
 
 def check(seed: dict, start: str, break_main: bool = False):
@@ -65,6 +112,45 @@ class Check(unittest.TestCase):
         rc, _out = check(FIXTURE, "home", break_main=True)  # 사본의 main.js 끝에 throw 한 줄을 더한다
         self.assertNotEqual(rc, 0)
 
+    def test_frame_cases(self):                             # Task 13 — 계획이 정한 테스트
+        cases = {"자료 전부": FIXTURE, "터미널 없음": EMPTY,
+                 "입력 대기 없음": only(FIXTURE, blocked=False),
+                 "수집기를 찾지 못한 머신": only(FIXTURE, missing=True),
+                 "출력 꼴 번호가 더 큼": only(FIXTURE, schema=3), "출력 꼴 번호가 더 작음": only(FIXTURE, schema=1),
+                 "첫 수집 전": only(FIXTURE, docs=False),
+                 "세션을 싣지 못한 레포": only(FIXTURE, unread_sessions=True), "빈 채로 온 레포": only(FIXTURE, blank_repo=True)}
+        for name, seed in cases.items():
+            for start in ("home", "float"):
+                with self.subTest(name=name, start=start):
+                    rc, out = check(seed, start)
+                    self.assertEqual(rc, 0, out)
+
+    def test_collected_data_reaches_the_frame(self):        # 양성 대조 — SEED 의 자료가 실제로 틀에 그려진다
+        # 그리는 값 하나를 글이 아닌 값으로 바꾸면 틀(frame.js)의 그리기가 터진다. 자료가 화면에 닿지 않으면(SEED 를
+        # 상태로 넣지 않거나 틀이 그것을 그리지 않으면) 이 시험이 실패한다. 바꾸지 않은 짝은 `test_frame_cases` 의
+        # 「자료 전부」 · 「수집기를 찾지 못한 머신」 이 통과시킨다. 에픽 줄은 번호와 제목을 한 글로 엮어 그려 글이 아닌
+        # 값도 글이 되므로 이 길로는 잡지 못한다.
+        def poisoned(path):
+            seed = _copy.deepcopy(FIXTURE)
+            node = seed["docs"][""]["repos"][0]
+            for key in path[:-1]:
+                node = node[key]
+            node[path[-1]] = POISON
+            return seed
+
+        def lab_folder_poisoned():                          # 수집기를 찾지 못한 머신 아래의 터미널 폴더
+            seed = only(FIXTURE, missing=True)
+            for term in seed["raw"]["terminals"]:
+                if term["address"].startswith("lab/"):
+                    term["foreground"]["cwd"] = POISON
+            return seed
+        cases = {"레포 이름": poisoned(("name",)), "로드맵 제목": poisoned(("roadmaps", 0, "title")),
+                 "찾지 못한 머신의 폴더": lab_folder_poisoned()}
+        for name, seed in cases.items():
+            with self.subTest(name):
+                rc, out = check(seed, "home")
+                self.assertNotEqual(rc, 0)
+                self.assertIn("frame.js", out)                 # 다른 데서 터진 것이 아니라 틀이 그 값을 그리다 터졌다
 
 if __name__ == "__main__":
     unittest.main()

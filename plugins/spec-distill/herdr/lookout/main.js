@@ -1,25 +1,87 @@
 import { View, div } from "gpui-kit";
-import { h_flex, v_flex } from "gpui-base";
-import { agents, appHome, checking, exec, panes, placement, readTextFile, spaces, terminals, theme, window } from "herdr";
+import { v_flex } from "gpui-base";
+import { agents, appHome, checking, exec, nextCommand, panes, placement, readTextFile, setBadge, spaces, terminals, theme, window } from "herdr";
 import { argv, parse, reasonOf, settle } from "./collector.js";
 import { EXEC_TIMEOUT, due, wantsGithub } from "./schedule.js";
 import { SEED, START } from "./seed.js";
 import { foldersByMachine, terms } from "./shape.js";
+import { accept, notFound } from "./store.js";
+import { sessions } from "./sessions.js";
+import { waiting } from "./waiting.js";
 import { W } from "./words.js";
-import { SIZE, icon } from "./ui.js";
+import { SIZE } from "./ui.js";
+import { SCREENS, emptyNote, floating, frame } from "./frame.js";
 
-const SCREENS = ["home", "inbox", "board", "sessions"];
+// 점검용 SEED 를 화면 상태로 — 수집 결과마다 accept(at = SEED.now), missing 마다 notFound. 열쇠 "" 는 이 컴퓨터(null).
+// `no_github: ["<머신>"]` 은 GitHub 을 묻지 않은 수집으로 넣는다(점검에서만 쓰는 꼴 — 지휘 판정 C3).
+function seeded(seed) {
+  const states = new Map();
+  const folders = foldersByMachine(terms(seed.raw));
+  const noGithub = Array.isArray(seed.no_github) ? seed.no_github : [];
+  const machineOf = (key) => (key === "" ? null : key);
+  for (const [key, doc] of Object.entries(seed.docs ?? {})) {
+    states.set(machineOf(key), accept(null, doc, { github: !noGithub.includes(key), at: seed.now }));
+  }
+  for (const key of seed.missing ?? []) {
+    states.set(machineOf(key), notFound(folders.get(machineOf(key)) ?? [], "", seed.now));
+  }
+  return states;
+}
 
 export default class Lookout extends View {
   init(_props, cx) {
-    if (START !== null && !SCREENS.includes(START)) throw new Error(`seed.js 의 START 를 모른다: ${START}`);
-    this.screen = START ?? "home";
-    this.states = new Map();                              // 머신(이 컴퓨터는 null) → MachineState
+    if (START !== null && START !== "float" && !SCREENS.includes(START)) throw new Error(`seed.js 의 START 를 모른다: ${START}`);
+    this.route = { view: SCREENS.includes(START) ? START : "home", pick: null };   // pick: 터미널 주소 | null
+    this.states = SEED ? seeded(SEED) : new Map();        // 머신(이 컴퓨터는 null) → MachineState
     this.clock = { running: false, finished_at: null };   // 「n초 전」 은 화면의 시계로 센다
     this.boot = null;
-    if (checking()) return;   // 점검 중에는 여기서 멈춘다 — 수집기 부르기와 타이머는 이 아래에서만 시작한다
+    this.badge = undefined;                               // 마지막으로 Dock 에 단 글(처음에는 아직 달지 않음)
+    if (checking()) return;   // 점검 중에는 여기서 멈춘다 — 수집기 부르기 · 타이머 · 명령 받기는 이 아래에서만 시작한다
     cx.timer.every(1000, (cx) => this.tick(cx));
     this.collect(cx, false);
+    // `herdr-app do lookout.<화면>` — 화면 넷의 이름만 그 화면으로 간다. 그 밖(「focus」 등)은 아무것도 하지 않는다.
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const name = await nextCommand();
+        if (SCREENS.includes(name)) this.go({ view: name, pick: null }, cx);
+      }
+    });
+  }
+
+  // 화면의 길을 바꾸고 다시 그린다.
+  go(route, cx) {
+    this.route = { view: route.view, pick: route.pick ?? null };
+    cx.notify();
+  }
+
+  // 화면의 시계 — 점검 때는 SEED.now.
+  now() {
+    return SEED ? SEED.now : Date.now();
+  }
+
+  // 뒤 과제의 화면이 받는 화면 객체 — 그릴 때마다 새로 만든다(cx 는 담지 않는다).
+  view() {
+    const list = terms(this.raw());
+    return {
+      sessions: sessions(list, this.states),
+      states: this.states,
+      route: this.route,
+      go: (route, cx) => this.go(route, cx),
+      refresh: (cx) => this.refresh(cx),
+      clock: this.clock,
+      now: this.now(),
+      folders: foldersByMachine(list),
+    };
+  }
+
+  // Dock 배지 — 입력 대기 수가 바뀔 때만 단다. 0 이면 지운다. 점검 때는 달지 않는다.
+  dock(view) {
+    if (checking()) return;
+    const n = waiting(view.sessions).length;
+    const text = n > 0 ? String(n) : null;
+    if (text === this.badge) return;
+    this.badge = text;
+    setBadge(text);
   }
 
   // herdr 가 준 정보를 읽는 한 자리. 점검 때는 seed.js 의 자료를 쓴다.
@@ -88,19 +150,14 @@ export default class Lookout extends View {
 
   render(_cx) {
     const t = theme();
-    const raw = this.raw();
-    const nav = v_flex().w(180).flex_none().gap(2).p(10).bg(t.chrome).children(SCREENS.map((name) =>
-      h_flex().gap(8).px(8).py(4).rounded(4).items_center().text_size(SIZE.body)
-        .text_color(name === this.screen ? t.foreground : t.muted)
-        .when(name === this.screen, (el) => el.bg(t.selected))
-        .child(icon(name)).child(W.screens[name])));
-    const body = v_flex().flex_1().gap(8).p(16)
-      .child(div().text_size(SIZE.section).font_semibold().text_color(t.foreground).child(W.screens[this.screen]))
-      .when(raw.terminals.length === 0, (el) =>
-        el.child(div().text_size(SIZE.body).text_color(t.muted).child(W.noRepos)));
-    return v_flex().size_full().bg(t.surface)
-      .child(h_flex().px(16).py(10).border_b(1).border_color(t.border)
-        .child(div().text_size(SIZE.page).font_semibold().text_color(t.foreground).child(W.title)))
-      .child(h_flex().flex_1().child(nav).child(body));
+    const view = this.view();
+    this.dock(view);
+    const place = placement();
+    if (place !== null || START === "float") return floating(t, view, place);
+    const note = emptyNote(view);
+    const body = v_flex().gap(8).p(16)
+      .child(div().text_size(SIZE.section).font_semibold().text_color(t.foreground).child(W.screens[this.route.view]))
+      .when(note !== null, (el) => el.child(div().text_size(SIZE.body).text_color(t.muted).child(note)));
+    return frame(t, view, body);
   }
 }
