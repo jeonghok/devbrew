@@ -271,3 +271,15 @@ test("sessionGroups: a worker sits under its own conductor only (더한 시험)"
     [null, "/w/.git", "beta", [["t3", 0], ["t9", 1]]],
   ]);
 });
+
+test("sessionGroups: repos of one machine in received order (더한 시험)", () => {
+  // 둘째 레포 /v 의 세션이 터미널 목록에서 먼저 와도 묶음은 받은 레포 차례(/w › /v)다.
+  const st = states();
+  const doc = st.get(null).doc;
+  doc.repos.push({ ...doc.repos[0], name: "v", common: "/v/.git", top: "/v", folders: ["/v"], roadmaps: [], sessions: [] });
+  const list = sessions([term("t8", { status: "working", cwd: "/v" }), term("t3", { pid: 12 })], st);
+  assert.deepEqual(shapeOf(sessionGroups(list, st)), [
+    [null, "/w/.git", null, [["t3", 0]]],
+    [null, "/v/.git", null, [["t8", 0]]],
+  ]);
+});
