@@ -381,6 +381,14 @@ class Check(unittest.TestCase):
         one_waiting = changed(FIXTURE, lambda s: [a.update(status="working") for a in s["raw"]["agents"]
                                                    if a["status"] == "blocked" and a["address"] != "t7"])
         question_first = changed(FIXTURE, lambda s: agent_of(s, "t7").update(since=None))   # 질문 세션(t2)이 가장 오래
+
+        def blank_descriptions(s):                          # t2 의 선택지 설명을 모두 빈 글로
+            for doc in s["docs"].values():
+                for repo in doc["repos"]:
+                    for record in repo["sessions"]:
+                        for q in ((record.get("question") or {}).get("questions") or []):
+                            for o in q["options"]:
+                                o["description"] = ""
         beta_name = changed(FIXTURE, lambda s: repo_of(s, "beta").update(name=POISON))
         beta_name_no_roadmaps = changed(FIXTURE, lambda s: repo_of(s, "beta").update(roadmaps=[], name=POISON))
         cases = [  # (이름, SEED, 바꾼 글, 터져야 하는 함수 | None)
@@ -394,6 +402,7 @@ class Check(unittest.TestCase):
             ("짝 — 기다리는 세션 있음", FIXTURE, ("noWaiting",), None),
             ("질문의 선택지", question_first, ("option",), "waitingSection"),
             ("짝 — 가장 오래 기다린 것이 질문이 아님", FIXTURE, ("option",), None),
+            ("짝 — 설명이 빈 선택지(리뷰 Minor 3)", changed(question_first, blank_descriptions), ("option",), None),
             # 2 에픽 진행
             ("레포마다 나뉜 에픽 진행(둘째 레포의 이름)", beta_name, (), "progressBlock"),
             ("에픽 카드의 제목", changed(FIXTURE, lambda s: epic(s, "alpha", 0, "E1").update(title=POISON)), (),

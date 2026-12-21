@@ -32,6 +32,11 @@ export function mergeText(m) {
   return m.atLeast ? W.prsAtLeast(m.merged, m.total) : W.prs(m.merged, m.total);
 }
 
+// 선택지 하나의 글 — 이름과 설명(설명이 없거나 빈 글이면 이름만).
+export function optionText(o) {
+  return typeof o.description === "string" && o.description !== "" ? W.option(o.label, o.description) : o.label ?? "";
+}
+
 // 지난 시간 — 방금 · n초 · n분 · n시간 · n일.
 export function elapsed(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));

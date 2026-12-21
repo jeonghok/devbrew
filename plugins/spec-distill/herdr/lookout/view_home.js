@@ -7,7 +7,7 @@ import { todo } from "./github.js";
 import { anyDoc, firstPending } from "./store.js";
 import { options, reason, waiting } from "./waiting.js";
 import { W } from "./words.js";
-import { SIZE, icon, machineMark, mergeText, prChip, repoName, section, stageColor, statusDot, waited } from "./ui.js";
+import { SIZE, icon, machineMark, mergeText, optionText, prChip, repoName, section, stageColor, statusDot, waited } from "./ui.js";
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -52,7 +52,7 @@ function waitingSection(t, view) {
     .child(div().flex_none().text_size(SIZE.aside).text_color(t.muted).child(waited(first, view.now)));
   const choices = questions.filter(isObject).map((q) => v_flex().gap(2).pl(24)
     .children(list(q.options).filter(isObject).map((o) => div().truncate().text_size(SIZE.aside).text_color(t.foreground)
-      .child(o.description == null ? o.label ?? "" : W.option(o.label, o.description))))
+      .child(optionText(o))))
     .when(q.multi_select === true, (el) => el.child(aside(t, W.multiSelect))));
   const more = all.length > 1 ? aside(t, W.andMore(all.length - 1)) : null;
   return section(t, icon("inbox"), W.waitingSection, more, [row, ...choices]);

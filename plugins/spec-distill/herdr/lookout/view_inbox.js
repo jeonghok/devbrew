@@ -4,7 +4,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { options, reason, waiting } from "./waiting.js";
 import { W } from "./words.js";
-import { SIZE, machineMark, statusDot, waited } from "./ui.js";
+import { SIZE, machineMark, optionText, statusDot, waited } from "./ui.js";
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -39,7 +39,7 @@ function row(t, view, s, here) {
 function question(t, q) {
   return v_flex().gap(4).p(10).rounded(6).border(1).border_color(t.border)
     .children(list(q.options).filter(isObject).map((o) => div().truncate().text_size(SIZE.body).text_color(t.foreground)
-      .child(typeof o.description === "string" && o.description !== "" ? W.option(o.label, o.description) : o.label ?? "")))
+      .child(optionText(o))))
     .when(q.multi_select === true, (el) => el.child(aside(t, W.multiSelect)));
 }
 
