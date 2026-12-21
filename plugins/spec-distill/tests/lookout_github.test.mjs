@@ -95,8 +95,9 @@ test("a conflicting PR is not ready even when the merge state says CLEAN (더한
 test("ready needs a passing check or none; a check still running waits (더한 시험)", () => {
   assert.equal(groupOf(pr({ author: "you", merge_state: "CLEAN", ci: "EXPECTED" }), "me"), "waiting");
   assert.equal(groupOf(pr({ author: "you", merge_state: "HAS_HOOKS", ci: "SUCCESS" }), "me"), "ready");
-  // C13: 4번은 ciOf 의 결과로 판정한다 — GitHub 이 처음 보는 검사 낱말은 표지가 없는 것(null)과 같다.
-  assert.equal(groupOf(pr({ author: "you", merge_state: "CLEAN", ci: "NEW_WORD" }), "me"), "ready");
+  // 설계 §8 4번 「검사가 통과했고」 — 처음 보는 검사 낱말은 검사가 없는 것(null)과 다르다(지휘 판정, C13 고침).
+  assert.equal(groupOf(pr({ author: "you", merge_state: "CLEAN", ci: "NEW_WORD" }), "me"), "waiting");
+  assert.equal(groupOf(pr({ author: "you", merge_state: "CLEAN", ci: null }), "me"), "ready");
   assert.equal(groupOf(pr({ author: "you", merge_state: "CLEAN", ci: "FAILURE" }), "me"), "waiting");
 });
 

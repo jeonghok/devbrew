@@ -34,8 +34,8 @@ export function groupOf(pr, login) {
     return "fix";
   }
   if (known && list(pr.review_requests).includes(login)) return "review";
-  const ci = ciOf(pr);
-  if (mergeOf(pr) === "ready" && (ci === "pass" || ci === null)) return "ready";
+  // 4번 — 검사가 통과했거나 검사가 없다(`ci` null). 처음 보는 검사 낱말은 「없음」 이 아니다.
+  if (mergeOf(pr) === "ready" && (ciOf(pr) === "pass" || pr.ci === null)) return "ready";
   return "waiting";
 }
 
