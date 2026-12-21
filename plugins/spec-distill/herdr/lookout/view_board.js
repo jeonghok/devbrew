@@ -90,8 +90,7 @@ function column(t, lane, name) {
 
 // 칸 밖의 에픽 — 번호와 사유. 사유가 없으면 받은 단계 낱말을 보인다.
 function unknownLine(t, epic) {
-  const why = typeof epic.reason === "string" ? epic.reason : typeof epic.stage === "string" ? epic.stage : "";
-  return div().text_size(SIZE.aside).text_color(t.muted).child(W.unknownStage(epic.id ?? "", why));
+  return div().text_size(SIZE.aside).text_color(t.muted).child(W.unknownStage(epic.id ?? "", epic.reason ?? epic.stage ?? ""));
 }
 
 // 로드맵 한 줄 — 머리, 칸 다섯(좁으면 옆으로 스크롤), 그 아래 칸 밖의 에픽.

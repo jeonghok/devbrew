@@ -11,7 +11,7 @@
 `test_home_cases` · Task 15 의 `test_inbox_cases` · Task 16 의 `test_sessions_cases` · Task 17 의 `test_board_cases`). 도우미 · `EMPTY` · `test_collected_data_reaches_the_frame` ·
 `test_repo_and_roadmap_notes_are_drawn` · `test_home_draws_each_section` · `test_home_sections_keep_their_order` ·
 `test_inbox_draws_the_waiting_sessions` · `test_inbox_list_keeps_the_waiting_order` · `test_sessions_draw_each_column` ·
-`test_sessions_keep_their_order` 은 구현이 더했다.
+`test_sessions_keep_their_order` · `test_board_draws_each_part` · `test_board_keeps_its_order` 은 구현이 더했다.
 SEED 의 선택 칸 `pick`(주소)은 main.js 가 첫 길의 `pick` 으로 쓴다(점검에서만 — 계획 Task 15).
 
 `only(seed, **바꿀 것)` — 픽스처의 깊은 사본에서 일부만 바꾼 SEED(판정 C20 — 기본값은 모두 「바꾸지 않음」):
@@ -706,6 +706,128 @@ class Check(unittest.TestCase):
             with self.subTest(name):
                 rc, out = check(seed, "board")
                 self.assertEqual(rc, 0, out)
+
+    # ---- Task 17 — 전체 보드(구현이 더한 시험) ----
+    # 픽스처의 전체 보드(lanes 차례 — 레포 › 로드맵, 칸 안은 받은 차례):
+    #   이 컴퓨터 alpha › 알파 정리   대기 E5 · 설계 E3 · 계획 E4 · 구현 E2(t2 — 입력 대기) · E7 · 완료 E1 · E8(머지 2 / 브랜치 1)
+    #                                 칸 밖 E6(사유 있음). GitHub 사유 없음 — 머지 수는 그대로.
+    #   이 컴퓨터 alpha › 알파 팀 작업  team 형식 — 이름과 글 한 줄
+    #   이 컴퓨터 beta › 베타 로드맵    대기 E3 · 구현 E1(t4 — 턴 종료 · 브랜치로 짐작) · E2. GitHub 사유 있음 — 「이상」
+    #   lab gamma › 감마 이전          대기 E2 · 구현 E1. GitHub 사유 있음 — 「이상」
+    # 함수 이름: render(빈 화면) · repoHead · laneHead · teamLine · columnHead · cardHead · stageLine · mergeLine ·
+    # ownerLine · unknownLine(머신 표지는 repoHead 가 ui.js 의 machineMark 로 그린다).
+
+    @staticmethod
+    def epic_of(s, repo, epic_id, roadmap=0):
+        return next(e for e in repo_of(s, repo)["roadmaps"][roadmap]["epics"] if e["id"] == epic_id)
+
+    @staticmethod
+    def no_github_notes(s):                                 # GitHub 사유를 모두 뺀다(어느 레포도 「이상」 이 아니다)
+        for doc in s["docs"].values():
+            doc["problems"] = [p for p in doc["problems"] if p["part"] != "github"]
+
+    def test_board_draws_each_part(self):                  # 양성 대조 — 전체 보드가 자료를 실제로 그린다(Task 17)
+        # 자료의 값이나 글 하나를 글이 아닌 값으로 바꾼 사본에서, 그것을 그리는 자리가 터지면(rc != 0) 그 함수 이름이
+        # 점검이 낸 호출 차례에 있다. 그것을 그리지 않아야 하는 짝은 통과한다(rc 0). 이 시험이 START "board" 로
+        # view_board.js 에서 터지는 것이 main.js 의 VIEWS 에 보드가 이어져 있다는 확인이기도 하다.
+        rec = self.record_of
+        ep = self.epic_of
+
+        def set_epic(repo, epic_id, roadmap=0, **values):
+            return changed(FIXTURE, lambda s: ep(s, repo, epic_id, roadmap).update(values))
+
+        over_cut = set_epic("beta", "E1", merged=2, total=1)          # beta 는 GitHub 사유가 있다 — 넘음 + 이상
+        t4_unguessed = changed(FIXTURE, lambda s: next(p for p in s["raw"]["panes"] if p["terminal"] == "t4")
+                               .update(branch="main"))
+        t2_silent = changed(FIXTURE, lambda s: s["raw"].update(agents=[a for a in s["raw"]["agents"] if a["address"] != "t2"]))
+        no_e6 = changed(FIXTURE, lambda s: repo_of(s, "alpha")["roadmaps"][0].update(
+            epics=[e for e in repo_of(s, "alpha")["roadmaps"][0]["epics"] if e["id"] != "E6"]))
+        # team 형식의 에픽이 칸 밖으로 그려지면 사유에서 터진다(제목 · 번호는 옆줄이 그리므로 오염시키지 않는다).
+        team_poisoned = changed(FIXTURE, lambda s: [e.update(stage="알 수 없음", reason=STRICT)
+                                                    for e in repo_of(s, "alpha")["roadmaps"][1]["epics"]])
+        cases = [  # (이름, SEED, 바꾼 글, 터져야 하는 함수(들) | None)
+            # 빈 화면
+            ("로드맵 없음", only(FIXTURE, roadmaps=0), ("noRoadmaps",), "render"),
+            ("짝 — 로드맵 있음", FIXTURE, ("noRoadmaps",), None),
+            # 레포 머리
+            ("레포 이름", changed(FIXTURE, lambda s: repo_of(s, "beta").update(name=STRICT)), (), "repoHead"),
+            ("머신 표지", FIXTURE, ("thisComputer",), ("machineMark", "repoHead")),
+            # 줄 머리 · team 형식
+            ("로드맵 제목", changed(FIXTURE, lambda s: repo_of(s, "gamma")["roadmaps"][0].update(title=POISON)), (),
+             "laneHead"),
+            ("team 형식 로드맵", FIXTURE, ("teamNotYet",), "teamLine"),
+            ("짝 — team 형식 없음", only(FIXTURE, roadmaps=1), ("teamNotYet",), None),
+            ("짝 — team 형식의 에픽은 그리지 않는다", team_poisoned, (), None),
+            # 칸 머리
+            ("칸 머리", FIXTURE, ("columns.plan",), "columnHead"),
+            # 카드
+            ("에픽 번호", set_epic("alpha", "E5", id=POISON), (), "cardHead"),
+            ("에픽 제목", set_epic("gamma", "E2", title=STRICT), (), "cardHead"),
+            ("머지 수", FIXTURE, ("prs",), "mergeLine"),
+            ("머지 수 — 넘음", FIXTURE, ("prsOver",), "mergeLine"),
+            ("머지 수 — 이상", FIXTURE, ("prsAtLeast",), "mergeLine"),
+            ("짝 — GitHub 사유 없음", changed(FIXTURE, self.no_github_notes), ("prsAtLeast",), None),
+            ("머지 수 — 넘음 + 이상", over_cut, ("prsOverAtLeast",), "mergeLine"),
+            ("짝 — 넘음 + 이상인 에픽 없음", FIXTURE, ("prsOverAtLeast",), None),
+            ("짝 — 넘음은 GitHub 사유가 없는 레포에만", over_cut, ("prsOver",), "mergeLine"),
+            # 맡은 세션
+            ("맡은 세션의 상태", FIXTURE, ("status.done",), "ownerLine"),
+            ("맡은 세션의 모델", changed(FIXTURE, lambda s: rec(s, 1002).update(model=STRICT)), (), "ownerLine"),
+            ("모델을 확인할 수 없음", changed(FIXTURE, lambda s: rec(s, 1004).update(model=None)), ("cannotTell",),
+             "ownerLine"),
+            ("짝 — 맡은 세션의 모델을 모두 읽음", FIXTURE, ("cannotTell",), None),
+            ("상태 모름", t2_silent, ("statusUnknown",), "ownerLine"),
+            ("짝 — 맡은 세션이 모두 상태를 알림", FIXTURE, ("statusUnknown",), None),
+            ("브랜치로 짐작", FIXTURE, ("guessed",), "ownerLine"),
+            ("짝 — 짐작한 세션 없음", t4_unguessed, ("guessed",), None),
+            ("짝 — 맡은 세션이 아닌 세션의 모델", changed(FIXTURE, lambda s: rec(s, 1001).update(model=STRICT)), (), None),
+            # 칸 밖의 에픽
+            ("알 수 없음", FIXTURE, ("unknownStage",), "unknownLine"),
+            ("알 수 없음의 사유", set_epic("alpha", "E6", reason=STRICT), (), "unknownLine"),
+            ("알 수 없음 — 사유가 없으면 받은 단계 낱말", set_epic("alpha", "E6", reason=None, stage=STRICT), (), "unknownLine"),
+            ("짝 — 칸 밖의 에픽 없음", no_e6, ("unknownStage",), None),
+        ]
+        for name, seed, words, where in cases:
+            with self.subTest(name):
+                rc, out = check(seed, "board", poison_words=words)
+                if where is None:
+                    self.assertEqual(rc, 0, out)
+                else:
+                    self.assertNotEqual(rc, 0)
+                    for fn in (where if isinstance(where, tuple) else (where,)):
+                        self.assertIn(f"at {fn} (", out)
+                    self.assertIn("view_board.js", out)
+
+    def test_board_keeps_its_order(self):                  # 레포 › 로드맵 · 칸 · 칸 안의 차례(AC7)
+        # 앞 자리와 뒤 자리를 함께 오염시키면 화면은 먼저 그리는 자리에서 터진다 — 앞 함수 이름은 있고 뒤 이름은 없다.
+        # 뒤 자리만 오염시켰을 때 터지는 짝은 `test_board_draws_each_part` 에 있다.
+        ep = self.epic_of
+
+        def both(*changes):
+            return changed(FIXTURE, lambda s: [c(s) for c in changes])
+
+        def title(repo, epic_id, roadmap=0):
+            return lambda s: ep(s, repo, epic_id, roadmap).update(title=STRICT)
+
+        cases = [  # (이름, SEED, 바꾼 글, 앞 자리, 뒤 자리)
+            ("레포 차례 alpha › beta", both(title("alpha", "E8"), lambda s: repo_of(s, "beta").update(name=STRICT)), (),
+             "cardHead", "repoHead"),
+            ("머신 차례 이 컴퓨터 › lab", both(title("beta", "E2"), lambda s: repo_of(s, "gamma").update(name=STRICT)), (),
+             "cardHead", "repoHead"),
+            ("로드맵은 받은 차례", both(title("alpha", "E1"), lambda s: repo_of(s, "alpha")["roadmaps"][1].update(title=STRICT)),
+             (), "cardHead", "laneHead"),
+            ("칸 차례 — 대기 › 완료", both(title("alpha", "E5")), ("columns.done",), "cardHead", "columnHead"),
+            ("칸 안은 받은 차례 — E2 › E7",
+             both(lambda s: self.record_of(s, 1002).update(model=STRICT), title("alpha", "E7")), (), "ownerLine", "cardHead"),
+            ("칸 밖의 에픽은 칸 다음", FIXTURE, ("columns.done", "unknownStage"), "columnHead", "unknownLine"),
+        ]
+        for name_, seed, words, first, later in cases:
+            with self.subTest(name_):
+                rc, out = check(seed, "board", poison_words=words)
+                self.assertNotEqual(rc, 0)
+                self.assertIn("view_board.js", out)
+                self.assertIn(f"at {first} (", out)
+                self.assertNotIn(f"at {later} (", out)
 
 
 if __name__ == "__main__":

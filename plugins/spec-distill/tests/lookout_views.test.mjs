@@ -1,4 +1,5 @@
 // Lookout 화면 파일(view_*.js)의 누르기가 어디로 가는지 — 화면 껍데기 계획 Task 16(설계 §8 · AC15).
+// 전체 보드(Task 17)는 누를 곳이 없는지와 카드마다 무엇을 그렸는지(자료에서 온 값 — 번호 · 단계 낱말 · 모델 · 상태 색)를 본다.
 //
 // herdr 점검(test_lookout_mod_check.py)은 그리기가 터지는지만 보고 누르지는 못한다. 여기서는 node 가 화면 파일을 그대로
 // 읽게 `gpui-kit` · `gpui-base` 를 가짜 부품으로 바꿔 끼운다(node:module 의 registerHooks). 가짜 부품은 부른 메서드를
@@ -53,6 +54,7 @@ registerHooks({
 });
 const { render: sessionsView } = await import("../herdr/lookout/view_sessions.js");
 const { render: homeView } = await import("../herdr/lookout/view_home.js");
+const { render: boardView } = await import("../herdr/lookout/view_board.js");
 
 const FIXTURE = JSON.parse(readFileSync(new URL("./fixtures/lookout/seed.json", import.meta.url), "utf-8"));
 const THEME = new Proxy({}, { get: (_t, k) => String(k) });
@@ -140,4 +142,42 @@ test("home: a working-session row goes to its terminal (design §8)", () => {   
     press(byId(root, `home-working-${s.address}`));
     assert.deepEqual(calls, [["jump", s.address]], s.address);
   }
+});
+
+// 그 부품 아래(자기 포함)에 child 로 넣은 글 — 그린 차례로.
+function textsOf(node) {
+  return [...walkNode(node)].flatMap((n) => n.kids.filter((k) => typeof k === "string"));
+}
+
+// 카드 — 카드만 popover 색 바탕을 쓴다(view_board.js 의 card).
+const cardsOf = (root) => [...walk(root)].filter((n) => n.calls.some((c) => c[0] === "bg" && c[1] === "popover"));
+
+test("board: nothing on the board can be pressed (plan 3 opens the epic)", () => {           // 결정 3 · 계획 3
+  const { view } = viewOf(FIXTURE);
+  const root = boardView(THEME, view);
+  assert.ok(cardsOf(root).length >= 10);                     // 전제: 픽스처의 카드가 그려졌다
+  assert.deepEqual([...walk(root)].filter((n) => n.click !== null).map((n) => n.id), []);
+});
+
+test("board: each card draws number, title, stage word as given, then its owners (status color · model)", () => {
+  const { view } = viewOf(FIXTURE);
+  const cards = cardsOf(boardView(THEME, view)).map((n) => ({
+    texts: textsOf(n),
+    dots: [...walkNode(n)].filter((k) => k.calls.some((c) => c[0] === "w" && c[1] === 8)).map((k) => k.calls.find((c) => c[0] === "bg")[1]),
+  }));
+  // 줄 차례 alpha › 알파 정리 · beta › 베타 로드맵 · lab gamma › 감마 이전, 칸 차례 대기 · 설계 · 계획 · 구현 · 완료.
+  const want = [["E5", "알림", "대기"], ["E3", "문서 보기", "설계 중"], ["E4", "보드", "계획"], ["E2", "화면 뼈대", "구현 중"],
+    ["E7", "세 갈래 작업", "일부 머지 1/3"], ["E1", "읽기 길", "머지됨"], ["E8", "다시 연 작업", "머지됨"],
+    ["E3", "정리", "준비"], ["E1", "가져오기", "구현 끝"], ["E2", "내보내기", "PR"], ["E2", "확인", "대기"], ["E1", "서버 옮기기", "구현 중"]];
+  assert.deepEqual(cards.map((c) => c.texts.slice(0, 3)), want);
+  // 맡은 세션 — alpha E2 는 t2(입력 대기), beta E1 은 t4(턴 종료 · 브랜치로 짐작). 나머지 카드에는 점이 없다.
+  const owned = cards.map((c, i) => [want[i][1], c.dots]).filter(([, dots]) => dots.length > 0);
+  assert.deepEqual(owned, [["화면 뼈대", ["blocked"]], ["가져오기", ["done"]]]);
+  for (const name of ["화면 뼈대", "가져오기"]) {
+    const card = cards[want.findIndex((w) => w[1] === name)];
+    assert.ok(card.texts.some((x) => x.includes("model-a")), name);
+  }
+  // 짐작 표시는 짐작한 세션의 카드에만 하나 더 — 글 수로 본다(글자는 보지 않는다).
+  const extra = (name) => cards[want.findIndex((w) => w[1] === name)].texts.length;
+  assert.equal(extra("가져오기") - extra("화면 뼈대"), 1);
 });
