@@ -62,7 +62,8 @@ E1 은 계획 셋 = PR 셋이다(결정 B26). 이 문서는 계획 3 이다.
 - mod 원본 폴더에는 직접 쓴 코드와 직접 그린 아이콘만 둔다(AC18). 그래프 배치와 시간축도 직접 쓴다. 시안(`~/.claude/sdd-mirror/artifact-dashboard/herdr-mod/`)은 참고만 하고 코드 · 아이콘을 옮기지 않는다. 남이 만든 herdr mod 를 들여와 돌려 보지 않는다.
 - **원본 폴더에 대고 `herdr-app check` 를 돌리지 않는다.** 점검은 임시 사본에만 돌린다(계획 2 의 도우미 `check`).
 - herdr mod 를 짓는 법은 `herdr-app --skill` 과 herdr 설치본의 `AGENTS.md` · `herdr.d.ts` · `gpui-kit.d.ts` 를, 터미널은 `hc --skill` 을 그때 읽는다. 기억으로 쓰지 않는다. 계획을 쓰며 확인한 것(herdr-app 0.1.21 · 2026-12-21):
-  - `TextView` · `ScrollHandle` 은 `gpui-base` 에서, `View` · `div` · `svg` · `PathBuilder` 는 `gpui-kit` 에서 온다.
+  - `TextView` · `ScrollHandle` · `Tabs` · `Tab` · `Accordion` · `AccordionItem` · `AccordionHeader` · `AccordionTrigger` · `AccordionPanel` 은 `gpui-base` 에서, `View` · `div` · `svg` · `PathBuilder` 는 `gpui-kit` 에서 온다.
+  - `Tabs` 와 `Accordion` 은 상태를 스스로 갖지 않는다. 고른 탭은 `Tab` 의 `selected(…)` 로 주고 `on_click` 으로 받으며, 펼침은 `AccordionItem` 의 `open(…)` 으로 주고 `AccordionTrigger` 의 `on_change((펼쳤는가, cx) => …)` 로 받는다. 둘 다 아무것도 그리지 않는다 — 모양은 화면이 입힌다.
   - 요소에 올리고 내리는 것은 `on_hover((올렸는가, cx) => …)` 로 받는다. 가로 · 세로로 미는 것은 `overflow_x_scroll()` · `overflow_y_scroll()` 이고 손잡이는 `track_scroll(handle)` 로 단다.
   - 선은 `PathBuilder.stroke(굵기)` 에 `move_to(x, y)` · `line_to(x, y)` 로 긋고 `globalThis.window.paint_path(path.build(), 색)` 으로 그린다(`paint_path` 는 `gpui-kit` 의 export 가 아니다).
   - `globalThis.window.open_dialog` 는 herdr mod 안에서 서지 않는다(「needs a ShellRoot as the window's first view」).
@@ -111,7 +112,7 @@ E1 은 계획 셋 = PR 셋이다(결정 B26). 이 문서는 계획 3 이다.
 | `main.js`(고침) | 길 둘을 더한다 · 문서 본문을 받아 간직한다 · 에픽 팝업 · 접고 펴기 | 예 |
 | `frame.js`(고침) | 옆줄의 로드맵 · 에픽 항목에 누르기 | 예(그리기) |
 | `view_board.js`(고침) | 로드맵 한 줄을 그리는 조각을 내보낸다 · 카드에 누르기 | 예(그리기) |
-| `ui.js`(고침) | 탭 줄 · 마크다운 한 자리 | 예(그리기) |
+| `ui.js`(고침) | 탭 줄 · 접는 줄 · 마크다운 한 자리 · 단계 색 · 세션 한 줄 | 예(그리기) |
 | `store.js`(고침) | 아는 출력 꼴 번호(Task 3) | 아니오 |
 | `words.js`(고침) | 화면 글 | 아니오 |
 | `icons/*.svg`(더함) | 탭 · 문서 · 닫기 · 확대 · 축소에 쓸 것 | — |
@@ -473,9 +474,9 @@ git commit -m "feat(spec-distill): Lookout 수집기가 에픽의 문서를 읽�
 - Produces: `main.js`
   - `this.route` 가 위 `Route` 가 된다. `go(route, cx)` 는 계획 2 그대로다.
   - `view.find(at) -> Found` — `find(this.states, at)`.
-  - `view.isOpen(key) -> boolean` · `view.toggle(key, cx)` — 접고 펴는 것의 상태. 처음에는 모두 접혀 있고 누를 때마다 뒤집힌다. 뒤 과제의 방향 묶음과 계획의 접는 줄이 쓴다.
+  - `view.isOpen(key) -> boolean` · `view.setOpen(key, open, cx)` — 접고 펴는 것의 상태. 처음에는 모두 접혀 있다. 뒤 과제의 방향 묶음과 계획의 접는 줄이 쓴다.
   - `START` 가 `"roadmap"` · `"epic"` · `"popup"` 이면 `startRoute(START, SEED.open)` 으로 시작한다.
-- Produces: `ui.js` 의 `tabs(t, id, names, labels, current, onPick)` — 탭 줄. 고른 탭을 간직하지 않는다(길이 간직한다).
+- Produces: `ui.js` 의 `tabs(t, id, names, labels, current, onPick)` — 탭 줄. herdr 의 `Tabs` · `Tab` 부품으로 그린다(설계 「있는 것 검토」). 고른 탭을 간직하지 않는다(길이 간직한다).
 - Produces: `view_roadmap.js` · `view_epic.js` 의 `render(t, view)` — 이 과제에서는 머리와 탭 줄, 「찾을 수 없습니다」 까지 만든다. 탭의 속은 뒤 과제가 채운다.
   - 로드맵 머리: 레포 이름 · 머신 표지 › 로드맵 제목. 그 로드맵이 앞 값을 둔 것이면(`stale`) 계획 2 의 「이전 내용을 보여 줍니다」.
   - 에픽 머리: 레포 이름 › 로드맵 제목(누르면 그 로드맵의 개요) › 에픽 번호와 제목 · 단계 낱말 · 머지 수(`mergeCount` 와 계획 2 의 글).
@@ -1013,14 +1014,15 @@ git commit -m "feat(spec-distill): Lookout 문서 보기 — 본문 · 목차 ·
 
 **Files:**
 - Create: `plugins/spec-distill/herdr/lookout/draw_direction.js`
-- Modify: `plugins/spec-distill/herdr/lookout/view_roadmap.js` · `view_epic.js` · `words.js`
+- Modify: `plugins/spec-distill/herdr/lookout/ui.js` · `view_roadmap.js` · `view_epic.js` · `words.js`
 - Test: `plugins/spec-distill/tests/test_lookout_mod_check.py`
 
 **Interfaces:**
-- Consumes: Task 6 의 `epicDirection` · `roadmapDirection` · `ALWAYS_OPEN`, Task 5 의 `view.bodyOf` · `requestOf`, Task 4 의 `view.isOpen` · `view.toggle`.
+- Consumes: Task 6 의 `epicDirection` · `roadmapDirection` · `ALWAYS_OPEN`, Task 5 의 `view.bodyOf` · `requestOf`, Task 4 의 `view.isOpen` · `view.setOpen`.
+- Produces: `ui.js` 의 `fold(t, id, open, head, body, onChange) -> 요소` — 접는 줄 하나. herdr 의 `Accordion` 부품 다섯으로 그린다(설계 「있는 것 검토」): `open` 을 주고, 머리(`head`)를 누르면 `onChange(펼쳤는가, cx)`.
 - Produces: `draw_direction.js` 의 `direction(t, view, id, dir: Direction, waiting: DocBody[], onSource) -> 요소`
   - 이끄는 글(`dir.lead`)이 있으면 맨 위에.
-  - 묶음마다 이름과 줄 수. `ALWAYS_OPEN` 의 둘은 늘 펼쳐 있고 접을 수 없다(§9). 나머지는 접힌 채로 시작하고 이름을 누르면 펴진다 — `view.isOpen(id + ":" + kind)` · `view.toggle`.
+  - 묶음마다 이름과 줄 수. `ALWAYS_OPEN` 의 둘은 늘 펼쳐 있고 접을 수 없다(§9). 나머지는 접힌 채로 시작하고 이름을 누르면 펴진다 — `fold` 에 `view.isOpen(id + ":" + kind)` 를 주고 `view.setOpen` 으로 받는다.
   - 줄마다: 번호(`id`)가 있으면 작은 표지로 앞에, 그 뒤에 `text`.
   - 맨 아래: `dir.sources` 마다 「에이전트가 읽는 문서 — <경로>」. 누르면 `onSource(source)`.
   - `waiting` 은 이 방향이 읽는 문서 가운데 아직 `ok` 가 아닌 것이다 — 그 글(불러오는 중 · 열 수 없습니다 — 사유 · 가져오지 못했습니다 — 이유)을 묶음 아래에 한 줄씩 보인다.
@@ -1528,7 +1530,7 @@ git commit -m "feat(spec-distill): Lookout 로드맵 보드와 team 형식 로�
 - Test: `plugins/spec-distill/tests/test_lookout_mod_check.py`
 
 **Interfaces:**
-- Consumes: Task 7 의 `docView`, Task 8 의 `overview` 와 `direction`, Task 9 · 10 의 `flowEdges` · `layout` · `graph`, Task 10 의 `sessionRow`, Task 5 의 `requestOf`, 계획 2 의 `mergeCount` · `prChip` · `link`.
+- Consumes: Task 7 의 `docView`, Task 8 의 `overview` · `direction` · `fold`, Task 9 · 10 의 `flowEdges` · `layout` · `graph`, Task 10 의 `sessionRow`, Task 5 의 `requestOf`, 계획 2 의 `mergeCount` · `prChip` · `link`.
 - Produces: `view_epic.js` 의 `overview(t, view, found, id)` 가 아래 일곱 절을 모두 그린다(Task 15 의 팝업이 같은 것을 쓴다).
   1. **방향**(Task 8).
   2. **로드맵에서의 자리**: 그 로드맵의 흐름 그림(`layout(에픽 번호 전부, flowEdges)`)을 `graph` 로 — `pin` 이 이 에픽이라 이 에픽과 앞뒤로 이어진 것만 또렷하다. 상자를 누르면 그 에픽으로 간다.
@@ -1537,7 +1539,7 @@ git commit -m "feat(spec-distill): Lookout 로드맵 보드와 team 형식 로�
   6. **아키텍처**: 「이 스펙에는 그림이 없습니다. 스펙에 그림이 실리면 이 자리에 보입니다」.
   7. **맡은 세션**: `view.sessions` 가운데 머신 · 레포가 같고 `roadmap` · `epic_id` 가 이 에픽인 것을 `sessionRow` 로. 브랜치 이름으로 이은 것(`guessed`)이면 계획 2 의 「브랜치로 짐작」 을 함께.
 - 동작
-  - 에픽 › 계획: 계획마다 접는 줄 — 파일 이름 · 태스크 수 · 쓴 날. 펴면(`view.isOpen("plan:" + path)`) 태스크 목록(「Task n 제목」). 고른 계획(`route.doc`, 없으면 첫 계획)은 표시가 다르고, 다른 계획에는 「본문 보기」 — 누르면 `go({ …route, doc: 그 경로 })`. 그 아래에 고른 계획의 `docView`. 계획이 없으면 「아직 계획이 없습니다」.
+  - 에픽 › 계획: 계획마다 접는 줄(Task 8 의 `fold`) — 파일 이름 · 태스크 수 · 쓴 날. 펴면(`view.isOpen("plan:" + path)`) 태스크 목록(「Task n 제목」). 고른 계획(`route.doc`, 없으면 첫 계획)은 표시가 다르고, 다른 계획에는 「본문 보기」 — 누르면 `go({ …route, doc: 그 경로 })`. 그 아래에 고른 계획의 `docView`. 계획이 없으면 「아직 계획이 없습니다」.
   - 에픽 › 세션: 맡은 세션(`sessionRow`) · 「이 단계로 본 근거」(`epic.reason`, 없으면 「적힌 근거가 없습니다」) · 브랜치(`branches` 마다 이름과 끝 커밋 앞 8자, 끝 커밋이 없으면 「아직 없음」) · PR(`epic.prs` 마다 — 레포의 GitHub 칸에 같은 번호가 있으면 `prChip`, 없으면 번호와 상태를 `link` 로. 없으면 「이 에픽에 연결된 PR 이 없습니다」).
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
@@ -1744,7 +1746,7 @@ herdr 의 점검은 처음 그리는 한 화면만 본다. 누르기 · 올리�
 ## 마지막 전체 리뷰에 싣는 것
 
 - 설계문서 `## Acceptance Criteria` 목록을 싣고, 이 계획의 AC 마다 `AC10: 구현됨 — <근거>` 꼴(구현됨 · 미룸 · 빠짐)로 git 이 추적하지 않는 파일에 보고하게 한다. 걸친 AC 는 「구현됨 — 계획 3 몫」 으로 적는다.
-- 설계문서 `## 있는 것 검토` 가 고른 것을 실제로 썼는지 묻는다 — 문서 본문은 수집기의 `doc` 명령으로 받았는가(화면이 파일을 읽지 않는가), 마크다운은 herdr 의 부품으로 HTML 없이 그렸는가, 그래프 배치 · 시간축 · 아이콘에 남의 것이 들어가지 않았는가(mod 폴더에 남의 라이선스 고지 파일이 없는가), 단계 칸과 머지 수는 계획 2 의 `columnOf` · `mergeCount` 를 그대로 썼는가.
+- 설계문서 `## 있는 것 검토` 가 고른 것을 실제로 썼는지 묻는다 — 문서 본문은 수집기의 `doc` 명령으로 받았는가(화면이 파일을 읽지 않는가), 마크다운은 herdr 의 부품(`TextView`)으로 HTML 없이 그렸는가, 탭 줄과 접는 줄은 herdr 의 `Tabs` · `Accordion` 으로 그렸는가, 그래프 배치 · 시간축 · 아이콘에 남의 것이 들어가지 않았는가(mod 폴더에 남의 라이선스 고지 파일이 없는가), 단계 칸과 머지 수는 계획 2 의 `columnOf` · `mergeCount` 를 그대로 썼는가.
 - 끝에서 끝 흐름을 따라가게 한다: 옆줄 · 보드 카드 → `route.js` 의 길 → `docs.js` 의 `needs` · `requestOf` → `main.js` 의 한 자리 → `boot.py` → 수집기 `doc` → `parseDoc` → `docsections.js` → `view_doc.js` · `draw_direction.js`. 그리고 수집기 출력 → `graph.js` · `timeline.js` → `draw_graph.js` · `draw_gantt.js`. 과제 사이에서 이름과 꼴이 어긋난 자리를 찾는다.
 - 수집기의 `docs_at` 이 실제로 수집기가 스펙 · 계획을 읽은 그 브랜치 · 커밋인지, 화면이 그 자리에 청했을 때 같은 본문이 오는지 본다.
 - 「계획이 정한 테스트」 표시가 붙은 시험을 구현만큼 의심해서 본다. 점검(`herdr-app check`) 시험은 처음 그릴 때 터지는지만 본다 — 그 시험이 통과한 것을 「그 화면이 맞게 보인다」 로 읽지 않는다.
