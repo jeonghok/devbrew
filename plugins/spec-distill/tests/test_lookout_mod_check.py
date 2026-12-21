@@ -288,6 +288,8 @@ class Check(unittest.TestCase):
 
         no_working = changed(FIXTURE, lambda s: [a.update(status="done") for a in s["raw"]["agents"]
                                                   if a["status"] == "working"])
+        one_waiting = changed(FIXTURE, lambda s: [a.update(status="working") for a in s["raw"]["agents"]
+                                                   if a["status"] == "blocked" and a["address"] != "t7"])
         question_first = changed(FIXTURE, lambda s: agent_of(s, "t7").update(since=None))   # 질문 세션(t2)이 가장 오래
         beta_name = changed(FIXTURE, lambda s: repo_of(s, "beta").update(name=POISON))
         beta_name_no_roadmaps = changed(FIXTURE, lambda s: repo_of(s, "beta").update(roadmaps=[], name=POISON))
@@ -297,6 +299,7 @@ class Check(unittest.TestCase):
              "waitingSection"),
             ("나머지 수", FIXTURE, ("andMore",), "waitingSection"),
             ("짝 — 기다리는 세션 없음", only(FIXTURE, blocked=False), ("andMore",), None),
+            ("짝 — 기다리는 세션 하나", one_waiting, ("andMore",), None),
             ("기다리는 세션 없음", only(FIXTURE, blocked=False), ("noWaiting",), "waitingSection"),
             ("짝 — 기다리는 세션 있음", FIXTURE, ("noWaiting",), None),
             ("질문의 선택지", question_first, ("option",), "waitingSection"),
