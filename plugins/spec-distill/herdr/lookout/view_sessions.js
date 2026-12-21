@@ -11,16 +11,28 @@ const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
 
 const aside = (t, text) => div().text_size(SIZE.aside).text_color(t.muted).child(text);
 
-// 칸의 폭 — 머리와 줄이 함께 쓴다. null 은 남은 폭을 모두 쓰는 칸.
+// 칸의 폭 — 머리와 줄이 함께 쓴다(gpui-kit 의 flex_basis · flex_grow · flex_shrink · min_w).
+//   fixed  그 폭 그대로 — 상태 · 역할 · 머신 · 컨텍스트 · 미리보기는 줄지 않는다.
+//   grow   남는 폭을 받는다. 그래도 min 아래로는 줄지 않는다 — 세션(이름과 마지막 답).
+//   shrink basis 에서 시작해 폭이 모자라면 min 까지 줄고 글은 말줄임으로 자른다 — 맡은 곳 · 모델 · 위치.
+// 모두 더한 최소 폭보다 화면이 좁으면 표가 옆으로 스크롤된다(groupBlock) — 미리보기가 잘려 사라지지 않는다.
 const COLUMNS = [
-  ["status", 140], ["role", 56], ["session", null], ["machine", 110], ["place", 190],
-  ["model", 160], ["context", 90], ["where", 150], ["preview", 84],
+  ["status", { fixed: 140 }], ["role", { fixed: 56 }], ["session", { grow: 1, min: 240 }],
+  ["machine", { fixed: 110 }], ["place", { basis: 190, min: 72 }], ["model", { basis: 160, min: 72 }],
+  ["context", { fixed: 90 }], ["where", { basis: 150, min: 56 }], ["preview", { fixed: 84 }],
 ];
-const WIDTH = Object.fromEntries(COLUMNS);
+const SPEC = Object.fromEntries(COLUMNS);
+const GAP = 8;
+const PAD = 8;
+// 줄 하나의 최소 폭 — 칸마다 줄 수 있는 끝까지 줄인 폭 · 칸 사이 · 양쪽 여백. 줄이 이보다 좁아지지 않아 표가 스크롤된다.
+const ROW_MIN = COLUMNS.reduce((n, [, c]) => n + (c.fixed ?? c.min), 0) + GAP * (COLUMNS.length - 1) + PAD * 2;
 const INDENT = 16;   // 담당자 줄 · 기록 줄을 들이는 폭
 
 function cell(name, content) {
-  const box = WIDTH[name] === null ? div().flex_1().min_w(0) : div().w(WIDTH[name]).flex_none().min_w(0);
+  const c = SPEC[name];
+  const box = c.fixed != null ? div().w(c.fixed).flex_none()
+    : c.grow != null ? div().flex_basis(0).flex_grow(c.grow).flex_shrink(0).min_w(c.min)
+    : div().flex_basis(c.basis).flex_grow(0).flex_shrink(1).min_w(c.min);
   return box.overflow_hidden().child(content);
 }
 
@@ -48,8 +60,8 @@ function strayHead(t) {
 }
 
 function headRow(t) {
-  return h_flex().items_center().gap(8).px(8).py(4).border_b(1).border_color(t.border)
-    .children(COLUMNS.map(([name]) => cell(name, aside(t, W.headers[name]))));
+  return h_flex().min_w(ROW_MIN).items_center().gap(GAP).px(PAD).py(4).border_b(1).border_color(t.border)
+    .children(COLUMNS.map(([name]) => cell(name, aside(t, W.headers[name]).truncate())));
 }
 
 // 상태와 그 상태가 된 뒤 지난 시간. herdr 가 상태를 주지 않은 세션은 「상태 모름」 만.
@@ -120,14 +132,14 @@ function previewButton(t, view, s) {
 // 세션 줄 아래의 서브에이전트 · 백그라운드 기록 — herdr 가 준 제목과 상태.
 function recordRows(t, s, depth) {
   return list(s.records).filter(isObject).map((r) =>
-    h_flex().items_center().gap(6).pl(WIDTH.status + WIDTH.role + 24 + (depth + 1) * INDENT).py(1)
+    h_flex().items_center().gap(6).pl(SPEC.status.fixed + SPEC.role.fixed + 24 + (depth + 1) * INDENT).py(1)
       .child(statusDot(t, r.state))
       .child(div().truncate().text_size(SIZE.aside).text_color(t.muted).child(W.line(r.title, r.state))));
 }
 
 // 한 줄 — 누르면 그 터미널로 간다.
 function row(t, view, { session: s, depth }) {
-  const line = h_flex().id(`sessions-${s.address}`).items_center().gap(8).px(8).py(4).rounded(4)
+  const line = h_flex().id(`sessions-${s.address}`).min_w(ROW_MIN).items_center().gap(GAP).px(PAD).py(4).rounded(4)
     .hover((st) => st.bg(t.hover))
     .on_click(() => view.jump(s.address))
     .child(cell("status", statusCell(t, view, s)))
@@ -142,10 +154,13 @@ function row(t, view, { session: s, depth }) {
   return v_flex().child(line).children(recordRows(t, s, depth));
 }
 
-// 묶음 — 머리 · 표 머리 · 줄. 머신은 줄마다 머신 표지로 보인다.
+// 묶음 — 머리 · 표 머리 · 줄. 머신은 줄마다 머신 표지로 보인다. 표는 칸의 최소 폭보다 좁으면 옆으로 스크롤된다.
 function groupBlock(t, view, g) {
   const head = g.repo === null ? strayHead(t) : g.roadmap === null ? repoHead(t, g) : roadmapHead(t, g);
-  return v_flex().gap(4).child(head).child(headRow(t)).children(g.rows.map((r) => row(t, view, r)));
+  const key = `${g.machine ?? ""}|${g.repo?.common ?? ""}|${g.roadmap ?? ""}`;
+  return v_flex().gap(4).child(head)
+    .child(v_flex().id(`sessions-table-${key}`).overflow_x_scrollbar()
+      .child(headRow(t)).children(g.rows.map((r) => row(t, view, r))));
 }
 
 export function render(t, view) {
