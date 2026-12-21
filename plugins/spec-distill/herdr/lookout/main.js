@@ -13,6 +13,7 @@ import { SIZE } from "./ui.js";
 import { SCREENS, emptyNote, floating, frame } from "./frame.js";
 import { render as home } from "./view_home.js";
 import { render as inbox } from "./view_inbox.js";
+import { render as sessionsView } from "./view_sessions.js";
 
 // 점검용 SEED 를 화면 상태로 — 수집 결과마다 accept(at = SEED.now), missing 마다 notFound. 열쇠 "" 는 이 컴퓨터(null).
 // `no_github: ["<머신>"]` 은 GitHub 을 묻지 않은 수집으로 넣는다(점검에서만 쓰는 꼴 — 지휘 판정 C3).
@@ -31,7 +32,7 @@ function seeded(seed) {
 }
 
 // 화면 이름 → 그 화면을 그리는 함수(t, view). 아직 없는 화면과 빈 화면의 글은 제목과 그 글만 그린다.
-const VIEWS = { home, inbox };
+const VIEWS = { home, inbox, sessions: sessionsView };
 
 export default class Lookout extends View {
   init(_props, cx) {

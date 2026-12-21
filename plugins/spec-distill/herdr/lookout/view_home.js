@@ -115,11 +115,12 @@ function progressSection(t, repos) {
   return section(t, icon("epic"), W.epicProgress, null, body);
 }
 
-// 3 작업 중인 세션 — 이름과 작업 중이 된 뒤 지난 시간.
+// 3 작업 중인 세션 — 이름과 작업 중이 된 뒤 지난 시간. 누르면 그 터미널로 간다(설계 §8 — view.jump).
 function workingSection(t, view) {
   const working = view.sessions.filter((s) => s.status === "working");
   const body = working.length === 0 ? aside(t, W.noWorking) : working.map((s) =>
-    h_flex().items_center().gap(8).px(8).py(2)
+    h_flex().id(`home-working-${s.address}`).items_center().gap(8).px(8).py(2).rounded(4).hover((st) => st.bg(t.hover))
+      .on_click(() => view.jump(s.address))
       .child(statusDot(t, "working"))
       .child(div().flex_1().min_w(0).truncate().text_size(SIZE.body).text_color(t.foreground).child(s.name))
       .child(div().flex_none().text_size(SIZE.aside).text_color(t.muted).child(waited(s, view.now))));

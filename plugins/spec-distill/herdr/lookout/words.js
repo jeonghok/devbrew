@@ -104,5 +104,6 @@ export const W = {
   noRoadmapGroup: "로드맵에 속하지 않은 세션",
   noRepoGroup: "레포를 알 수 없는 세션",
   modelEffort: (model, effort) => `${model} · effort ${effort}`,
+  place: (roadmap, epic) => `${roadmap} › ${epic}`,   // 맡은 곳의 「로드맵 › 에픽」 — 계획 Task 16 의 칸 설명에서 Task 16 이 지었다
   noSessions: "열린 세션이 없습니다",
 };

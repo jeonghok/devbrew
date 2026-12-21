@@ -94,3 +94,50 @@ export function conductorGone(repo, roadmap, list_) {
   if (id == null) return false;
   return !list(list_).some((s) => s.record?.session_id === id);
 }
+
+// 지휘자(depth 0) 바로 아래에 그 지휘자가 부모인 담당자(depth 1), 그 뒤에 나머지 — 각각 받은 차례.
+function rowsOf(list_) {
+  const rows = [];
+  const placed = new Set();
+  for (const lead of list_.filter((s) => s.role_kind === "conductor")) {
+    rows.push({ session: lead, depth: 0 });
+    placed.add(lead);
+    for (const s of list_) {
+      if (s.role_kind === "worker" && s.parent === lead.address && !placed.has(s)) {
+        rows.push({ session: s, depth: 1 });
+        placed.add(s);
+      }
+    }
+  }
+  for (const s of list_) if (!placed.has(s)) rows.push({ session: s, depth: 0 });
+  return rows;
+}
+
+// 세션 화면의 묶음 — 레포(받은 차례) › 그 레포의 로드맵(받은 차례) › 그 레포의 「로드맵에 속하지 않은 세션」 ›
+// 맨 끝에 「레포를 알 수 없는 세션」. 세션이 없는 묶음은 내지 않는다. 세션의 레포는 머신 · `common` 으로 찾는다
+// (Session 은 다시 만들지 않고 그대로 담는다).
+// list: Session[] · states: Map<머신 이름 | null, MachineState> → [{ machine, repo, roadmap, rows: [{ session, depth }] }]
+export function sessionGroups(list_, states) {
+  const all = list(list_);
+  const used = new Set();
+  const take = (keep) => {
+    const got = all.filter((s) => !used.has(s) && keep(s));
+    for (const s of got) used.add(s);
+    return got;
+  };
+  const out = [];
+  for (const [machine, state] of states ?? []) {
+    for (const repo of reposOf(state)) {
+      const here = (s) => s.repo != null && s.repo.machine === machine && s.repo.common === repo.common;
+      for (const roadmap of list(repo.roadmaps).filter(isObject)) {
+        const got = take((s) => here(s) && s.roadmap != null && s.roadmap === roadmap.key);
+        if (got.length > 0) out.push({ machine, repo, roadmap: roadmap.key, rows: rowsOf(got) });
+      }
+      const rest = take(here);
+      if (rest.length > 0) out.push({ machine, repo, roadmap: null, rows: rowsOf(rest) });
+    }
+  }
+  const stray = take(() => true);
+  if (stray.length > 0) out.push({ machine: null, repo: null, roadmap: null, rows: rowsOf(stray) });
+  return out;
+}

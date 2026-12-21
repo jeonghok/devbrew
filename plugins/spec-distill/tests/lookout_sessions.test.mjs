@@ -1,6 +1,7 @@
 // Lookout 화면이 터미널과 세션을 잇고 역할 · 맡은 곳 · 수를 내는 sessions.js 의 시험(화면 껍데기 계획 Task 10).
 //
-// 「계획이 정한 테스트」 는 계획 Task 10 Step 1 의 것이다(계획 글의 `state(…)` 는 여기서 `states(…)` 다).
+// 「계획이 정한 테스트」 는 계획 Task 10 Step 1 · Task 16 Step 1 의 것이다(계획 글의 `state(…)` 는 여기서 `states(…)` 다).
+// Task 16 의 시험은 계획 글의 `grouped` 를 `sessionGroups` 로 부른다(지휘 판정 C9 — github.js 의 `grouped` 와 겹친다).
 // 그 뒤의 시험(표시: 더한 시험)은 구현하며 변이로 빈 곳을 찾아 더했다.
 //
 // 도우미 term(address, over) 의 기본값 — 인자로 받은 칸만 덮어쓴다(판정 C20):
@@ -12,6 +13,7 @@
 //   로드맵 alpha conductor_session "s-cond" · 에픽 E1 브랜치 "feature/one" · E2 브랜치 "feature/two"
 //   로드맵 beta  conductor_session null · 에픽 E1 브랜치 "feature/b-one"(덮어쓰기: betaBranch)
 //   sessions    { pid: 10, session_id: "s-cond" } · { pid: 11, session_id: "s-w1" } · { pid: 12, session_id: "s-plain" }
+//               (덮어쓰기: extraSession — 그 pid 의 { session_id: "s-extra" } 를 하나 더)
 //               (그 밖의 칸 waiting_for · question 은 null)
 //   collected_at "2026-01-01T00:00:00Z" · problems [] · 그 밖의 MachineState 칸은 store.js 가 내는 빈 값
 // 도우미 machine(sessions, over) — 위 레포와 같은 꼴의 MachineState 하나(states 가 쓴다).
@@ -23,7 +25,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { machineOf } from "../herdr/lookout/shape.js";
 import { accept } from "../herdr/lookout/store.js";
-import { sessions, counts, conductorGone } from "../herdr/lookout/sessions.js";
+import { sessions, counts, conductorGone, sessionGroups } from "../herdr/lookout/sessions.js";
 import { options } from "../herdr/lookout/waiting.js";
 
 function term(address, over = {}) {
@@ -48,7 +50,8 @@ function docOf(sessionList, over = {}) {
         { key: "beta", conductor_session: null, epics: [
           { id: "E1", branches: [{ branch: over.betaBranch ?? "feature/b-one", tip: null }] }] },
       ],
-      sessions: sessionList.map((x) => ({ waiting_for: null, question: null, ...x })),
+      sessions: [...sessionList, ...(over.extraSession == null ? [] : [{ pid: over.extraSession, session_id: "s-extra" }])]
+        .map((x) => ({ waiting_for: null, question: null, ...x })),
     }],
   };
 }
@@ -111,6 +114,18 @@ test("conductorGone — and never when the sessions could not be read", () => {
   assert.equal(conductorGone(repo, alpha, sessions([term("t1", { pid: 10 })], states())), false);
   assert.equal(conductorGone(repo, { key: "x", conductor_session: null }, []), false);
   assert.equal(conductorGone({ ...repo, sessions_unread: true }, alpha, []), false);
+});
+
+test("grouped: repo › roadmap, conductors lead their workers, strays go last", () => {      // AC7 · AC29
+  const list = sessions([term("t3", { pid: 12 }), term("t2", { pid: 11, role: "worker", epic: "E2", parent: "t1" }),
+                         term("t1", { pid: 10 }), term("t5", { status: "working", cwd: "/elsewhere" }),
+                         term("t6", { pid: 13, role: "worker", epic: "E1", parent: "t9" })], states({ extraSession: 13 }));
+  const got = sessionGroups(list, states({ extraSession: 13 }));
+  assert.deepEqual(got.map((g) => [g.repo?.common ?? null, g.roadmap, g.rows.map((r) => [r.session.address, r.depth])]), [
+    ["/w/.git", "alpha", [["t1", 0], ["t2", 1]]],
+    ["/w/.git", null, [["t3", 0], ["t6", 0]]],              // 로드맵을 알 수 없는 담당자는 여기에만
+    [null, null, [["t5", 0]]],
+  ]);
 });
 
 // ---- 더한 시험 ----
@@ -202,4 +217,57 @@ test("options stay off for a repo whose sessions were not read this time (더한
     { github: false, at: 9 });
   const [read] = sessions([term("t3", { pid: 12, status: "blocked", since })], new Map([[null, fresh]]));
   assert.deepEqual(options(read, fresh.doc.collected_at), q.questions);
+});
+
+// ---- 더한 시험 — Task 16 의 sessionGroups ----
+
+const shapeOf = (groups) => groups.map((g) => [g.machine, g.repo?.common ?? null, g.roadmap,
+  g.rows.map((r) => [r.session.address, r.depth])]);
+
+test("sessionGroups: roadmaps in received order, a branch guess joins its roadmap, the rest follow the lead (더한 시험)", () => {
+  // beta 의 세션이 먼저 오고, alpha 에서는 짐작한 세션 · 담당자가 지휘자보다 먼저 온다.
+  const st = states();
+  const list = sessions([term("t4", { status: "working", branch: "feature/b-one" }),
+    term("t3", { pid: 12, branch: "feature/one" }), term("t2", { pid: 11, role: "worker", epic: "E2", parent: "t1" }),
+    term("t1", { pid: 10 })], st);
+  assert.deepEqual(shapeOf(sessionGroups(list, st)), [
+    [null, "/w/.git", "alpha", [["t1", 0], ["t2", 1], ["t3", 0]]],
+    [null, "/w/.git", "beta", [["t4", 0]]],
+  ]);
+});
+
+test("sessionGroups: repos by machine and common — the same path on two machines stays apart (더한 시험 — 판정 R-T10)", () => {
+  const both = new Map([...states(), ["mac2", machine([{ pid: 10, session_id: "s-far" }])]]);
+  const list = sessions([term("mac2/t1", { pid: 10 }), term("t1", { pid: 10 }), term("mac2/t2", { status: "done" })], both);
+  assert.deepEqual(shapeOf(sessionGroups(list, both)), [
+    [null, "/w/.git", "alpha", [["t1", 0]]],
+    ["mac2", "/w/.git", null, [["mac2/t1", 0], ["mac2/t2", 0]]],
+  ]);
+});
+
+test("sessionGroups: rows carry the Session objects as given and every session once (더한 시험 — 판정 R-T10)", () => {
+  const st = states();
+  const list = sessions([term("t1", { pid: 10 }), term("t2", { pid: 11, role: "worker", epic: "E2", parent: "t1" }),
+    term("t5", { status: "working", cwd: "/elsewhere" }), term("t3", { pid: 12 })], st);
+  const rows = sessionGroups(list, st).flatMap((g) => g.rows.map((r) => r.session));
+  assert.equal(rows.length, list.length);
+  for (const s of list) assert.equal(rows.filter((x) => x === s).length, 1, s.address);
+});
+
+test("sessionGroups: no sessions, no groups — and a repo with no session has none (더한 시험)", () => {
+  assert.deepEqual(sessionGroups([], states()), []);
+  const [only] = sessionGroups(sessions([term("t5", { status: "working", cwd: "/elsewhere" })], states()), states());
+  assert.deepEqual([only.machine, only.repo, only.roadmap], [null, null, null]);
+});
+
+test("sessionGroups: a worker sits under its own conductor only (더한 시험)", () => {
+  // 지휘자 둘(alpha · beta). beta 의 담당자는 alpha 의 지휘자 아래로 가지 않는다.
+  const st = states();
+  st.get(null).doc.repos[0].roadmaps[1].conductor_session = "s-plain";
+  const list = sessions([term("t9", { pid: 11, role: "worker", epic: "E1", parent: "t3" }), term("t1", { pid: 10 }),
+    term("t3", { pid: 12 })], st);
+  assert.deepEqual(shapeOf(sessionGroups(list, st)), [
+    [null, "/w/.git", "alpha", [["t1", 0]]],
+    [null, "/w/.git", "beta", [["t3", 0], ["t9", 1]]],
+  ]);
 });

@@ -8,9 +8,10 @@
 넣는다. 뒤 과제가 화면마다 이 도우미로 시험을 더한다. `herdr-app` 이 없는 기기에서는 점검 시험을 건너뛴다.
 
 `Check` 의 시험은 계획이 정한 테스트다(Lookout 화면 껍데기 계획 Task 4 · Task 13 의 `test_frame_cases` · Task 14 의
-`test_home_cases` · Task 15 의 `test_inbox_cases`). 도우미 · `EMPTY` · `test_collected_data_reaches_the_frame` ·
+`test_home_cases` · Task 15 의 `test_inbox_cases` · Task 16 의 `test_sessions_cases`). 도우미 · `EMPTY` · `test_collected_data_reaches_the_frame` ·
 `test_repo_and_roadmap_notes_are_drawn` · `test_home_draws_each_section` · `test_home_sections_keep_their_order` ·
-`test_inbox_draws_the_waiting_sessions` · `test_inbox_list_keeps_the_waiting_order` 은 구현이 더했다.
+`test_inbox_draws_the_waiting_sessions` · `test_inbox_list_keeps_the_waiting_order` · `test_sessions_draw_each_column` ·
+`test_sessions_keep_their_order` 은 구현이 더했다.
 SEED 의 선택 칸 `pick`(주소)은 main.js 가 첫 길의 `pick` 으로 쓴다(점검에서만 — 계획 Task 15).
 
 `only(seed, **바꿀 것)` — 픽스처의 깊은 사본에서 일부만 바꾼 SEED(판정 C20 — 기본값은 모두 「바꾸지 않음」):
@@ -30,6 +31,8 @@ SEED 의 선택 칸 `pick`(주소)은 main.js 가 첫 길의 `pick` 으로 쓴�
 - `roadmaps=None`        수가 오면 레포마다 로드맵을 앞의 그 수만큼만 남긴다.
 - `questions=True`       False 면 모든 세션 기록의 `question` 을 null 로, 터미널 보고의 `kind: "question"` 을 뺀다(질문이 아닌 대기만).
 - `since="as-is"`        None 이면 herdr 가 알린 모든 상태의 `since` 를 null 로(기다린 때를 모르는 것만).
+- `sessions=None`        0 이면 herdr 가 알린 상태와 수집기의 세션 기록을 모두 뺀다(세션 줄이 하나도 없다 — 터미널 · 폴더 ·
+                         레포는 그대로). 그 밖의 수는 받지 않는다.
 사유 글은 지어낸 값이다.
 
 `check(..., stub_views=True)` 는 사본의 화면 파일(`view_*.js`)을 빈 화면으로 바꾼다 — 틀(frame.js)의 시험이 고른 화면이
@@ -55,12 +58,15 @@ EMPTY = {"raw": {"terminals": [], "agents": [], "panes": [], "spaces": []}, "doc
          "now": FIXTURE["now"]}
 BREAK = '\nthrow new Error("점검 시험이 일부러 깨뜨린 화면");\n'
 POISON = {"점검 시험이 넣은 글이 아닌 값": True}       # 화면이 글로 그리면 그리기가 터지는 값
+# 다른 글에 엮어도(`${…}` · join) 터지는 값 — toString · valueOf 가 함수가 아니라 글로 바꾸지 못한다(Task 16).
+# POISON 은 엮으면 「[object Object]」 가 되어 터지지 않는다.
+STRICT = {"toString": 0, "valueOf": 0}
 
 
 def only(seed: dict, *, blocked: bool = True, missing: bool = False, schema: int | None = None, docs: bool = True,
          unread_sessions: bool = False, blank_repo: bool = False, repos: int | None = None,
          github: str | None = "as-is", prs: int | None = None, roadmaps: int | None = None,
-         questions: bool = True, since: str | None = "as-is") -> dict:
+         questions: bool = True, since: str | None = "as-is", sessions: int | None = None) -> dict:
     """머리 주석의 「only」 를 보라. 넘긴 seed 는 고치지 않는다."""
     out = _copy.deepcopy(seed)
     if not blocked:
@@ -123,6 +129,12 @@ def only(seed: dict, *, blocked: bool = True, missing: bool = False, schema: int
     if since is None:
         for a in out["raw"]["agents"]:
             a["since"] = None
+    if sessions is not None:
+        assert sessions == 0, "only(sessions=…) 은 0 만 받는다"
+        out["raw"]["agents"] = []
+        for doc in out["docs"].values():
+            for repo in doc["repos"]:
+                repo["sessions"] = []
     return out
 
 
@@ -148,7 +160,8 @@ def agent_of(seed: dict, address: str) -> dict:
 def check(seed: dict, start: str, break_main: bool = False, poison_words: tuple = (), stub_views: bool = False):
     """(종료 코드, 점검의 stdout + stderr). `poison_words` 에 든 `W` 의 열쇠는 사본의 words.js 에서 글이 아닌 값
     (함수면 그 값을 내는 함수)으로 바꾼다 — 그 값은 글로 바꾸려 하면 던진다. 그 글을 그리는 갈래를 타면 바로 그리든
-    `W.line` · `W.withCount` 처럼 다른 글에 엮든 점검이 터진다(글자는 보지 않는다)."""
+    `W.line` · `W.withCount` 처럼 다른 글에 엮든 점검이 터진다(글자는 보지 않는다). 열쇠가 `"role.worker"` 꼴이면
+    `W.role.worker` 처럼 묶음 안의 글 하나만 바꾼다(Task 16)."""
     tmp = tempfile.mkdtemp(prefix="lookout-check-")
     try:
         home = Path(tmp) / "home"
@@ -166,7 +179,9 @@ def check(seed: dict, start: str, break_main: bool = False, poison_words: tuple 
         if poison_words:
             with (copy / "words.js").open("a", encoding="utf-8") as f:
                 f.write("\nfor (const k of %s) { const p = Object.assign(Object.create({ toString() { throw new Error("
-                        "\"점검 시험이 바꾼 글\"); } }), %s); W[k] = typeof W[k] === \"function\" ? () => p : p; }\n"
+                        "\"점검 시험이 바꾼 글\"); } }), %s); const [a, b] = k.split(\".\"); const box = b === undefined ? W : W[a]; "
+                        "const key = b === undefined ? a : b; if (!(key in box)) throw new Error(\"words.js 에 없는 열쇠: \" + k); "
+                        "box[key] = typeof box[key] === \"function\" ? () => p : p; }\n"
                         % (json.dumps(list(poison_words)), json.dumps(POISON, ensure_ascii=False)))
         env = dict(os.environ, HERDR_APP_HOME=str(home))
         done = subprocess.run(["herdr-app", "check", str(copy)], env=env, capture_output=True, text=True, timeout=120)
@@ -512,6 +527,172 @@ class Check(unittest.TestCase):
                 self.assertIn("at row (", out)
                 self.assertIn(f"at {first} (", out)
                 self.assertNotIn(f"at {'waitLine' if first == 'sessionName' else 'sessionName'} (", out)
+
+
+    def test_sessions_cases(self):                          # Task 16 — 계획이 정한 테스트
+        cases = {"자료 전부": FIXTURE, "세션 없음": only(FIXTURE, sessions=0), "레포 하나": only(FIXTURE, repos=1),
+                 "수집 전(세션만 있음)": only(FIXTURE, docs=False), "수집기를 찾지 못한 머신": only(FIXTURE, missing=True)}
+        for name, seed in cases.items():
+            with self.subTest(name):
+                rc, out = check(seed, "sessions")
+                self.assertEqual(rc, 0, out)
+
+
+    # ---- Task 16 — 세션 화면(구현이 더한 시험) ----
+    # 픽스처의 세션 화면 묶음과 줄(sessionGroups 차례):
+    #   이 컴퓨터 alpha › 알파 정리   t1(지휘자, depth 0) · t2(t1 의 담당자 E2, depth 1)
+    #   이 컴퓨터 alpha · 로드맵 없음  t3(부모 없는 담당자 — 모델 · effort · 컨텍스트를 읽지 못함)
+    #   이 컴퓨터 beta › 베타 로드맵    t4(브랜치로 짐작한 E1 · 기록 둘)
+    #   이 컴퓨터 beta · 로드맵 없음   t5(herdr 가 상태를 주지 않음) · t7
+    #   lab gamma · 로드맵 없음        lab/t8(기다린 때 모름) · lab/t10(pane 이 없어 위치가 빈 칸)
+    # t6 은 herdr 가 상태를 주지 않고 수집기도 모르는 터미널이라 줄이 없다. 레포를 알 수 없는 세션은 없다.
+    # 함수 이름: render(빈 화면) · roadmapHead · repoHead · strayHead(묶음 머리) · statusCell · roleCell · nameCell ·
+    # placeCell · modelCell · contextCell · whereCell · previewButton · recordRows · row(머신 표지는 row 가 ui.js 의
+    # machineMark 로 그린다).
+
+    @staticmethod
+    def stray(seed):                                         # 레포를 알 수 없는 이 컴퓨터의 세션 하나를 더한다
+        def change(s):
+            s["raw"]["terminals"].append({"address": "t11", "foreground": {"pid": 1011, "cwd": "/elsewhere"},
+                                          "cwd": "/elsewhere", "labels": {}, "parent": None, "report": {}, "records": {}})
+            s["raw"]["agents"].append({"address": "t11", "status": "working", "since": FIXTURE["now"] - 60000})
+        return changed(seed, change)
+
+    @staticmethod
+    def record_of(s, pid):
+        return next(r for doc in s["docs"].values() for repo in doc["repos"] for r in repo["sessions"] if r["pid"] == pid)
+
+    def test_sessions_draw_each_column(self):              # 양성 대조 — 세션 화면이 자료를 실제로 그린다(Task 16)
+        # 자료의 값이나 글 하나를 글이 아닌 값으로 바꾼 사본에서, 그것을 그리는 자리가 터지면(rc != 0) 그 함수 이름이
+        # 점검이 낸 호출 차례에 있다. 그것을 그리지 않아야 하는 짝은 통과한다(rc 0).
+        rec = self.record_of
+
+        def fill_t3(context):                               # t3 의 모델 · effort(와 컨텍스트)를 읽은 것으로
+            def change(s):
+                rec(s, 1003).update(model="model-b", effort="low")
+                if context:
+                    rec(s, 1003)["context_tokens"] = 1000
+            return change
+
+        def epic_title(value):
+            def change(s):
+                next(e for e in repo_of(s, "alpha")["roadmaps"][0]["epics"] if e["id"] == "E2")["title"] = value
+            return change
+
+        no_labels = changed(FIXTURE, lambda s: [t["labels"].pop("role", None) for t in s["raw"]["terminals"]])
+        no_conductor = changed(FIXTURE, lambda s: repo_of(s, "alpha")["roadmaps"][0].update(conductor_session=None))
+        t5_reports = changed(FIXTURE, lambda s: s["raw"]["agents"].append({"address": "t5", "status": "working",
+                                                                          "since": FIXTURE["now"] - 60000}))
+        t8_since = changed(FIXTURE, lambda s: agent_of(s, "lab/t8").update(since=FIXTURE["now"] - 60000))
+        no_panes = changed(FIXTURE, lambda s: s["raw"].update(panes=[]))
+        t4_unguessed = changed(FIXTURE, lambda s: next(p for p in s["raw"]["panes"] if p["terminal"] == "t4")
+                               .update(branch="main"))
+        cases = [  # (이름, SEED, 바꾼 글, 터져야 하는 함수(들) | None)
+            # 빈 화면
+            ("세션 없음", only(FIXTURE, sessions=0), ("noSessions",), "render"),
+            ("짝 — 세션 있음", FIXTURE, ("noSessions",), None),
+            # 묶음 머리
+            ("로드맵 묶음 머리", FIXTURE, ("groupHead",), "roadmapHead"),
+            ("로드맵 묶음 머리의 레포 이름", changed(FIXTURE, lambda s: repo_of(s, "beta").update(name=STRICT)), (),
+             "roadmapHead"),
+            ("로드맵에 속하지 않은 세션", FIXTURE, ("noRoadmapGroup",), "repoHead"),
+            ("레포를 알 수 없는 세션", self.stray(FIXTURE), ("noRepoGroup",), "strayHead"),
+            ("짝 — 레포를 알 수 없는 세션 없음(이 컴퓨터의 열쇠 \"\" 가 null 로 이어진다)", FIXTURE, ("noRepoGroup",), None),
+            # 상태와 지난 시간
+            ("상태", FIXTURE, ("status.working",), "statusCell"),
+            ("지난 시간", FIXTURE, ("minutes",), "statusCell"),
+            ("상태 모름", FIXTURE, ("statusUnknown",), "statusCell"),
+            ("짝 — 모든 세션이 상태를 알림", t5_reports, ("statusUnknown",), None),
+            ("언제부터인지 모름", FIXTURE, ("sinceUnknown",), "statusCell"),
+            ("짝 — 기다린 때를 모두 앎", t8_since, ("sinceUnknown",), None),
+            # 역할
+            ("지휘자", FIXTURE, ("role.conductor",), "roleCell"),
+            ("짝 — 지휘 표지 없음", no_conductor, ("role.conductor",), None),
+            ("담당자", FIXTURE, ("role.worker",), "roleCell"),
+            ("짝 — 꼬리표 없음", no_labels, ("role.worker",), None),
+            ("세션", FIXTURE, ("role.session",), "roleCell"),
+            # 이름과 마지막 답의 첫 줄
+            ("이름", changed(FIXTURE, lambda s: terminal_of(s, "t4").update(name=POISON)), (), "nameCell"),
+            ("짝 — 줄이 없는 터미널의 이름", changed(FIXTURE, lambda s: terminal_of(s, "t6").update(name=POISON)), (), None),
+            ("마지막 답의 첫 줄", changed(FIXTURE, lambda s: rec(s, 1004).update(last_line=POISON)), (), "nameCell"),
+            # 머신 표지
+            ("머신 표지", FIXTURE, ("thisComputer",), ("machineMark", "row")),
+            # 맡은 곳
+            ("지휘자의 로드맵", changed(FIXTURE, lambda s: repo_of(s, "alpha")["roadmaps"][0].update(title=POISON)), (),
+             "placeCell"),
+            ("로드맵 › 에픽", FIXTURE, ("place",), "placeCell"),
+            ("짝 — 로드맵 없음", only(FIXTURE, roadmaps=0), ("place",), None),
+            ("에픽 제목", changed(FIXTURE, epic_title(STRICT)), (), "placeCell"),
+            ("브랜치로 짐작", FIXTURE, ("guessed",), "placeCell"),
+            ("짝 — 짐작한 세션 없음", t4_unguessed, ("guessed",), None),
+            # 모델과 effort · 컨텍스트
+            ("모델과 effort", FIXTURE, ("modelEffort",), "modelCell"),
+            ("모델 · effort 를 확인할 수 없음", FIXTURE, ("cannotTell",), "modelCell"),
+            ("컨텍스트를 확인할 수 없음", changed(FIXTURE, fill_t3(False)), ("cannotTell",), "contextCell"),
+            ("짝 — 모두 읽음", changed(FIXTURE, fill_t3(True)), ("cannotTell",), None),
+            ("컨텍스트", FIXTURE, ("tokens",), "contextCell"),
+            # 스페이스와 탭 — 둘 다 없으면 비운다
+            ("위치", FIXTURE, ("where",), "whereCell"),
+            ("짝 — pane 이 없음", no_panes, ("where",), None),
+            # 미리보기
+            ("미리보기", FIXTURE, ("preview",), "previewButton"),
+            ("짝 — 세션 없음", only(FIXTURE, sessions=0), ("preview",), None),
+            # 서브에이전트 · 백그라운드 기록
+            ("기록", changed(FIXTURE, lambda s: terminal_of(s, "t4")["records"]["r2"].update(title=STRICT)), (),
+             "recordRows"),
+            ("짝 — 줄이 없는 터미널의 기록",
+             changed(FIXTURE, lambda s: terminal_of(s, "t6").update(records={"r9": {"app": "claude-code", "state": "working",
+                                                                                     "title": STRICT}})), (), None),
+        ]
+        for name, seed, words, where in cases:
+            with self.subTest(name):
+                rc, out = check(seed, "sessions", poison_words=words)
+                if where is None:
+                    self.assertEqual(rc, 0, out)
+                else:
+                    self.assertNotEqual(rc, 0)
+                    for fn in (where if isinstance(where, tuple) else (where,)):
+                        self.assertIn(f"at {fn} (", out)
+                    self.assertIn("view_sessions.js", out)
+
+    def test_sessions_keep_their_order(self):              # 묶음 · 줄 차례(AC7 · §7)
+        # 앞 자리와 뒤 자리를 함께 오염시키면 화면은 먼저 그리는 자리에서 터진다 — 앞 함수 이름은 있고 뒤 이름은 없다.
+        # 뒤 자리만 오염시켰을 때 터지는 짝은 `test_sessions_draw_each_column` 에 있다.
+        def name(address):
+            return lambda s: terminal_of(s, address).update(name=POISON)
+
+        def both(*changes, seed=FIXTURE):
+            return changed(seed, lambda s: [c(s) for c in changes])
+
+        def worker_first(s):                                # 터미널 목록에서 담당자 t2 를 지휘자 t1 앞으로
+            terms = s["raw"]["terminals"]
+            terms.insert(0, terms.pop(next(i for i, t in enumerate(terms) if t["address"] == "t2")))
+
+        def team_conducted_by_t3(s):                       # alpha 의 둘째 로드맵(team)을 t3 이 지휘한다
+            repo_of(s, "alpha")["roadmaps"][1]["conductor_session"] = "s-work-0003"
+
+        def team_title(s):
+            repo_of(s, "alpha")["roadmaps"][1]["title"] = STRICT
+
+        cases = [  # (이름, SEED, 바꾼 글, 앞 자리, 뒤 자리)
+            ("로드맵 › 그 레포의 로드맵에 속하지 않은 세션", both(name("t1")), ("noRoadmapGroup",), "nameCell", "repoHead"),
+            ("레포 차례 alpha › beta", both(name("t3"), lambda s: repo_of(s, "beta").update(name=STRICT)), (),
+             "nameCell", "roadmapHead"),
+            ("머신 차례 이 컴퓨터 › lab", both(name("t7"), lambda s: repo_of(s, "gamma").update(name=STRICT)), (),
+             "nameCell", "repoHead"),
+            ("레포의 묶음 › 레포를 알 수 없는 세션", both(name("lab/t10"), seed=self.stray(FIXTURE)), ("noRepoGroup",),
+             "nameCell", "strayHead"),
+            ("로드맵은 받은 차례", both(team_conducted_by_t3, name("t1"), team_title), (), "nameCell", "roadmapHead"),
+            ("지휘자 › 그 담당자(터미널 차례가 거꾸로여도)", both(worker_first, name("t1")), ("place",), "nameCell",
+             "placeCell"),
+        ]
+        for name_, seed, words, first, later in cases:
+            with self.subTest(name_):
+                rc, out = check(seed, "sessions", poison_words=words)
+                self.assertNotEqual(rc, 0)
+                self.assertIn("view_sessions.js", out)
+                self.assertIn(f"at {first} (", out)
+                self.assertNotIn(f"at {later} (", out)
 
 
 if __name__ == "__main__":
