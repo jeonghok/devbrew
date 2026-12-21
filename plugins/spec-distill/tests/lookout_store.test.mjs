@@ -271,3 +271,42 @@ test("more: a name, top or link that came back is not replaced by the last one",
   const repo = accept(first, doc({ name: "w2", top: "/w2", github_url: "https://github.com/o/r2" }), { github: false, at: 2 }).doc.repos[0];
   assert.deepEqual([repo.name, repo.top, repo.github_url], ["w2", "/w2", "https://github.com/o/r2"]);
 });
+
+// ── 마지막 리뷰 뒤 더한 시험 ────────────────────────────────────────────────
+
+// 리뷰 I1 — GitHub 을 묻지 않은 수집은 PR 을 기계 상태의 PR 캐시에서만 찾는다. 캐시에 줄이 없는 에픽은 `prs: []` ·
+// `merged: 0` 으로 온다. 앞 수집이 GitHub 에서 읽은 PR 과 머지 수를 잇는다.
+test("more: a no-github collection keeps an epic's PRs and merge count the cache does not have", () => {
+  const asked = doc({ pr: { state: "merged", merged_at: "2026-02-03T00:00:00Z" } });
+  asked.repos[0].roadmaps[0].epics[0].merged = 1;
+  asked.repos[0].roadmaps[0].epics[0].total = 1;
+  const first = accept(null, asked, { github: true, at: 1 });
+  const cacheOnly = doc({ github: null, github_state: "skipped" });
+  Object.assign(cacheOnly.repos[0].roadmaps[0].epics[0], { prs: [], merged: 0, total: 1 });
+  const e1 = accept(first, cacheOnly, { github: false, at: 2 }).doc.repos[0].roadmaps[0].epics[0];
+  assert.deepEqual([e1.merged, e1.total, e1.prs.map((p) => [p.number, p.state])], [1, 1, [[7, "merged"]]]);
+});
+
+test("more: a no-github collection keeps a PR state it could not tell, and its own known state wins", () => {
+  const asked = doc({ pr: { state: "merged" } });
+  asked.repos[0].roadmaps[0].epics[0].merged = 1;
+  const first = accept(null, asked, { github: true, at: 1 });
+  const unknown = doc({ github: null, github_state: "skipped", pr: { state: "unknown", opened_at: null, url: null } });
+  unknown.repos[0].roadmaps[0].epics[0].merged = 0;
+  const kept = accept(first, unknown, { github: false, at: 2 }).doc.repos[0].roadmaps[0].epics[0];
+  assert.deepEqual([kept.merged, kept.prs[0].state], [1, "merged"]);
+  const closed = doc({ github: null, github_state: "skipped", pr: { state: "closed", opened_at: null, url: null } });
+  closed.repos[0].roadmaps[0].epics[0].merged = 0;
+  const own = accept(first, closed, { github: false, at: 2 }).doc.repos[0].roadmaps[0].epics[0];
+  assert.deepEqual([own.merged, own.prs[0].state], [0, "closed"]);
+});
+
+test("more: a github collection does not keep PRs the new answer left out", () => {
+  const asked = doc({ pr: { state: "merged" } });
+  asked.repos[0].roadmaps[0].epics[0].merged = 1;
+  const first = accept(null, asked, { github: true, at: 1 });
+  const again = doc({});
+  Object.assign(again.repos[0].roadmaps[0].epics[0], { prs: [], merged: 0 });
+  const e1 = accept(first, again, { github: true, at: 2 }).doc.repos[0].roadmaps[0].epics[0];
+  assert.deepEqual([e1.merged, e1.prs], [0, []]);
+});

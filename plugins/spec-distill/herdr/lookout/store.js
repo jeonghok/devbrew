@@ -19,19 +19,32 @@ function owns(repo, p) {
 }
 
 // GitHub 을 묻지 않은 수집 — 로드맵의 이슈와 에픽 PR 의 GitHub 칸을 앞 값으로.
+// 이 수집은 PR 을 PR 캐시에서만 찾는다. 캐시에 없는 PR 은 앞 값을 덧붙이고, 캐시가 상태를 모르는 PR(`unknown`)은
+// 앞 값의 상태를 쓴다. 그렇게 이은 것이 있으면 머지 수를 수집기와 같은 셈(상태가 merged 인 PR 의 수)으로 다시 센다.
 function keepRoadmapGithub(roadmap, before) {
   if (!before) return roadmap;
   const epicsBefore = byKey(before.epics, "id");
   const epics = list(roadmap.epics).map((epic) => {
-    const prsBefore = byKey(epicsBefore.get(epic.id)?.prs, "number");
+    if (!isObject(epic)) return epic;
+    const oldEpic = epicsBefore.get(epic.id);
+    const prsBefore = byKey(oldEpic?.prs, "number");
+    let kept = false;
     const prs = list(epic.prs).map((pr) => {
-      const old = prsBefore.get(pr.number);
+      const old = prsBefore.get(pr?.number);
       if (!old) return pr;
       const out = { ...pr };
       for (const k of ["opened_at", "merged_at", "url"]) if (out[k] == null) out[k] = old[k];
+      if ((out.state == null || out.state === "unknown") && old.state != null && old.state !== "unknown") {
+        out.state = old.state;
+        kept = true;
+      }
       return out;
     });
-    return { ...epic, prs };
+    const seen = new Set(prs.filter(isObject).map((pr) => pr.number));
+    const carried = list(oldEpic?.prs).filter((pr) => isObject(pr) && !seen.has(pr.number));
+    if (carried.length > 0) kept = true;
+    const all = [...prs, ...carried];
+    return kept ? { ...epic, prs: all, merged: all.filter((pr) => isObject(pr) && pr.state === "merged").length } : { ...epic, prs };
   });
   return { ...roadmap, issues: before.issues, epics };
 }
