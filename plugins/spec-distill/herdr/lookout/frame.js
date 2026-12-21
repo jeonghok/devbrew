@@ -79,22 +79,39 @@ function screens(t, view) {
   }));
 }
 
+// 그 로드맵의 사유 줄인가 — `ref` 가 로드맵의 경로이거나 「경로 에픽번호」 꼴로 그 경로에서 시작한다.
+function ofRoadmap(p, roadmap) {
+  const at = roadmap.path;
+  return typeof p.ref === "string" && typeof at === "string" && at !== "" && (p.ref === at || p.ref.startsWith(`${at} `));
+}
+
 // 옆줄의 레포 하나 — 이름과 머신 표지, 그 아래 로드맵과 에픽(누를 수 없다 — 결정 3).
-function repoBlock(t, view, machine, repo) {
+// 레포 · 로드맵 아래에 그 자리의 알림: 옛 버전(설계 §3) · 이전 내용 · 일부를 읽지 못한 사유(결정 13).
+// GitHub 사유는 홈의 GitHub 칸이 보이므로 여기서는 뺀다.
+function repoBlock(t, view, machine, state, repo) {
   const key = `${machine ?? ""}|${repo.common}`;
   const path = repo.top ?? list(repo.folders)[0] ?? null;
-  const roadmaps = list(repo.roadmaps).filter(isObject).map((roadmap) =>
+  const note = (text, color) => div().pl(20).text_size(SIZE.aside).text_color(color ?? t.muted).child(text);
+  const all = list(repo.roadmaps).filter(isObject);
+  const problems = problemsOf(state, repo).filter((p) => p.part !== "github");
+  const repoProblems = problems.filter((p) => !all.some((roadmap) => ofRoadmap(p, roadmap)));
+  const sessionsKept = repo.sessions_unread === true && list(repo.sessions).length > 0;   // 앞 수집의 세션을 이었다
+  const roadmaps = all.map((roadmap) =>
     v_flex().gap(1)
       .child(h_flex().gap(6).items_center().text_size(SIZE.body).text_color(t.foreground)
         .child(icon("roadmap", 14)).child(div().truncate().child(roadmap.title)))
-      .when(conductorGone(repo, roadmap, view.sessions), (el) =>
-        el.child(div().pl(20).text_size(SIZE.aside).text_color(t.blocked).child(W.conductorGone)))
+      .when(conductorGone(repo, roadmap, view.sessions), (el) => el.child(note(W.conductorGone, t.blocked)))
+      .when(roadmap.stale === true, (el) => el.child(note(W.showingPrevious)))
+      .children(problems.filter((p) => ofRoadmap(p, roadmap)).map((p) => note(W.partlyUnread(p.reason))))
       .children(list(roadmap.epics).filter(isObject).map((epic) =>
         div().pl(20).truncate().text_size(SIZE.aside).text_color(t.muted).child(W.roadmapEpic(epic.id, epic.title)))));
   return v_flex().gap(4)
     .child(h_flex().gap(6).items_center().text_size(SIZE.body).font_semibold().text_color(t.foreground)
       .child(icon("repo", 14)).child(div().truncate().child(repoName(repo)))
       .child(machineMark(t, `mark-${key}`, machine, path)))
+    .when(state?.schema === "older", (el) => el.child(note(W.pluginOld, t.blocked)))
+    .when(sessionsKept, (el) => el.child(note(W.showingPrevious)))
+    .children(repoProblems.map((p) => note(W.partlyUnread(p.reason))))
     .children(roadmaps);
 }
 
@@ -125,7 +142,7 @@ function machineNotes(t, view) {
 function sidebar(t, view) {
   const repos = [];
   for (const [machine, state] of view.states) {
-    for (const repo of reposOf(state)) repos.push(repoBlock(t, view, machine, repo));
+    for (const repo of reposOf(state)) repos.push(repoBlock(t, view, machine, state, repo));
   }
   const notes = machineNotes(t, view);
   return v_flex().id("side").w(240).flex_none().gap(12).p(10).bg(t.chrome).border_r(1).border_color(t.border)

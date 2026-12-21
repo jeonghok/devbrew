@@ -76,8 +76,9 @@ def only(seed: dict, *, blocked: bool = True, missing: bool = False, schema: int
     return out
 
 
-def check(seed: dict, start: str, break_main: bool = False):
-    """(종료 코드, 점검의 stdout + stderr)."""
+def check(seed: dict, start: str, break_main: bool = False, poison_words: tuple = ()):
+    """(종료 코드, 점검의 stdout + stderr). `poison_words` 에 든 `W` 의 열쇠는 사본의 words.js 에서 글이 아닌 값
+    (함수면 그 값을 내는 함수)으로 바꾼다 — 그 글을 그리는 갈래를 타면 점검이 터진다(글자는 보지 않는다)."""
     tmp = tempfile.mkdtemp(prefix="lookout-check-")
     try:
         home = Path(tmp) / "home"
@@ -88,6 +89,10 @@ def check(seed: dict, start: str, break_main: bool = False):
         if break_main:
             with (copy / "main.js").open("a", encoding="utf-8") as f:
                 f.write(BREAK)
+        if poison_words:
+            with (copy / "words.js").open("a", encoding="utf-8") as f:
+                f.write("\nfor (const k of %s) { const p = %s; W[k] = typeof W[k] === \"function\" ? () => p : p; }\n"
+                        % (json.dumps(list(poison_words)), json.dumps(POISON, ensure_ascii=False)))
         env = dict(os.environ, HERDR_APP_HOME=str(home))
         done = subprocess.run(["herdr-app", "check", str(copy)], env=env, capture_output=True, text=True, timeout=120)
         return done.returncode, done.stdout + done.stderr
@@ -154,6 +159,47 @@ class Check(unittest.TestCase):
         # 짝 — 떠 있는 블록은 숫자 셋만 그리므로 같은 자료로도 터지지 않는다(블록이 틀을 그리면 이 줄이 실패한다).
         rc, out = check(cases["레포 이름"], "float")
         self.assertEqual(rc, 0, out)
+
+    def test_repo_and_roadmap_notes_are_drawn(self):       # 양성 대조 — 옆줄의 레포 · 로드맵 알림(지휘 판정 R-T13a)
+        # 그 글을 글이 아닌 값으로 바꾼 사본에서, 그 알림이 나와야 하는 자료는 틀(frame.js)에서 터지고(rc != 0),
+        # 나오지 않아야 하는 짝은 통과한다(rc 0). 「앞 값을 이음」 두 자료는 store.accept 가 앞 수집을 이을 때 붙이는
+        # 표시(로드맵 `stale` · 레포의 `sessions_unread` 와 남은 세션)를 SEED 의 수집 결과에 바로 실은 시험 자료다
+        # — SEED 넣기는 앞 수집 없이 accept 하나라 그 표시가 저절로 생기지 않는다.
+        def edited(change):
+            seed = _copy.deepcopy(FIXTURE)
+            change(seed["docs"][""])
+            return seed
+
+        def stale_roadmap(doc):
+            doc["repos"][0]["roadmaps"][0]["stale"] = True
+
+        def kept_sessions(doc):                             # 세션을 싣지 못했는데 앞 수집의 세션이 남았다
+            repo = doc["repos"][0]
+            doc["problems"].append({"repo": repo["folders"][0], "part": "sessions", "ref": "",
+                                    "reason": "worktree 목록을 읽지 못했다 — 시험이 지어낸 사유"})
+
+        def github_only(doc):                               # GitHub 사유만 남긴다(옆줄은 그것을 그리지 않는다)
+            doc["problems"] = [p for p in doc["problems"] if p["part"] == "github"]
+
+        cases = [  # (글 열쇠, 이름, SEED, 터져야 하나)
+            ("pluginOld", "출력 꼴 번호가 더 작음", only(FIXTURE, schema=1), True),
+            ("pluginOld", "짝 — 같은 번호", FIXTURE, False),
+            ("partlyUnread", "로드맵의 사유(에픽 줄)", FIXTURE, True),
+            ("partlyUnread", "레포의 사유(빈 채로 온 레포)", only(FIXTURE, blank_repo=True), True),
+            ("partlyUnread", "짝 — GitHub 사유만", edited(github_only), False),
+            ("showingPrevious", "앞 값을 이은 로드맵", edited(stale_roadmap), True),
+            ("showingPrevious", "앞 값을 이은 세션", edited(kept_sessions), True),
+            ("showingPrevious", "짝 — 이은 것 없음", FIXTURE, False),
+        ]
+        for word, name, seed, breaks in cases:
+            with self.subTest(word=word, name=name):
+                rc, out = check(seed, "home", poison_words=(word,))
+                if breaks:
+                    self.assertNotEqual(rc, 0)
+                    self.assertIn("frame.js", out)
+                else:
+                    self.assertEqual(rc, 0, out)
+
 
 if __name__ == "__main__":
     unittest.main()
