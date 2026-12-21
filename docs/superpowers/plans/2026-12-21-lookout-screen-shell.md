@@ -114,7 +114,7 @@
 그 밖:
 
 - `plugins/spec-distill/scripts/lookout_install.py` — mod 를 herdr 폴더에 넣고 연다.
-- `plugins/spec-distill/skills/lookout/SKILL.md` — 여는 skill(`/spec-distill:lookout`).
+- `plugins/spec-distill/skills/lookout-open/SKILL.md` — 여는 skill(`/spec-distill:lookout-open`).
 - `plugins/spec-distill/scripts/lookout_collect.py` · `lookout_sessions.py` — 칸 하나와 전체 시간 상한.
 - `plugins/spec-distill/tests/` — `lookout_*.test.mjs`(node) · `test_lookout_install.py` · `test_lookout_boot.py` · `test_lookout_mod_files.py` · `test_lookout_mod_check.py` · `fixtures/lookout/seed.json`.
 - 로드맵 E1 블록의 경로 예약에 없는 파일: 위의 mod 폴더 · 새 skill · 새 스크립트 · 새 테스트 · `lookout_collect.py` · `lookout_sessions.py` · `CHANGELOG.md` · `plugin.json` · `shared/entry/check_invocation_surface.py` · `shared/tests/test_entry_dep_needs.sh` · `shared/tests/test_invocation_surface.sh` · `shared/tests/test_skill_cost_class_place.sh`. 예약에 있는 파일: `dependencies.md` · `README.md`.
@@ -174,7 +174,7 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 | 맨 위 줄 | `<n>`초 전 갱신 | 자료를 한 번이라도 받았을 때 | 설계(결정 B36) |
 | 맨 위 줄 | 갱신 중 | 수집기가 도는 동안 | 설계(결정 B36) |
 | 맨 위 줄 | 새로 고침 | 늘(버튼) | 설계 |
-| 맨 위 줄 | Lookout 화면이 옛 버전입니다 — /spec-distill:lookout 을 다시 실행하세요 | 화면이 아는 것보다 큰 출력 꼴 번호를 받았을 때 | 설계(결정 B36) |
+| 맨 위 줄 | Lookout 화면이 옛 버전입니다 — /spec-distill:lookout-open 을 다시 실행하세요 | 화면이 아는 것보다 큰 출력 꼴 번호를 받았을 때 | 설계(결정 B36) |
 | 옆줄 | 홈 · 입력 대기 `<n>` · 전체 보드 · 세션 `<n>` | 늘 | 설계 |
 | 옆줄 | `<레포 이름>` + 머신 표지(`<머신 이름>`, 이 컴퓨터면 「이 컴퓨터」) | 레포마다 | 설계(「이 컴퓨터」 는 계획) |
 | 옆줄 | `<로드맵 제목>` · `<에픽 번호>` `<에픽 제목>` | 로드맵 · 에픽마다 | 설계 |
@@ -296,7 +296,7 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 | 앞 글 | 지금 글 | 까닭 |
 |---|---|---|
 | 수집 `<n>`초 전 · 수집 중 | `<n>`초 전 갱신 · 갱신 중 | 「수집」 은 이 레포 문서의 말이다. 사용자가 쓴 말은 「갱신」 이다(B28 「언제 갱신된건진」) |
-| 플러그인이 화면보다 새 판입니다 | Lookout 화면이 옛 버전입니다 — /spec-distill:lookout 을 다시 실행하세요 | 무엇을 하면 되는지가 글에 있다 |
+| 플러그인이 화면보다 새 판입니다 | Lookout 화면이 옛 버전입니다 — /spec-distill:lookout-open 을 다시 실행하세요 | 무엇을 하면 되는지가 글에 있다 |
 | 이 머신의 플러그인이 화면보다 옛 판입니다 | 이 머신의 spec-distill 이 옛 버전입니다 | 「판」 보다 「버전」 이 흔한 말이다 |
 | 유휴 | 쉬는 중 | 「유휴」 는 평소 쓰지 않는 말이다 |
 | 병합 준비(묶음) · 준비(PR 표지의 병합 상태) | 머지 준비 · 머지 가능 | 화면의 다른 글이 「머지」 를 쓴다(머지됨 · PR 1/3 머지) |
@@ -722,12 +722,12 @@ git commit -m "feat(spec-distill): Lookout 을 herdr 에 넣고 여는 스크립
 
 ---
 
-### Task 6: 여는 skill — `/spec-distill:lookout`
+### Task 6: 여는 skill — `/spec-distill:lookout-open`
 
 **AC:** AC16 의 skill 몫 · AC9 의 「넣는 법」.
 
 **Files:**
-- Create: `plugins/spec-distill/skills/lookout/SKILL.md`
+- Create: `plugins/spec-distill/skills/lookout-open/SKILL.md`
 - Modify: `shared/entry/check_invocation_surface.py`(`ENTRY_SKILLS`) · `shared/tests/test_entry_dep_needs.sh`(`expected_need` · `shape` · 끝의 목록) · `shared/tests/test_invocation_surface.sh`(`ENTRY`) · `shared/tests/test_skill_cost_class_place.sh`(값 표)
 - Modify: `plugins/spec-distill/README.md`(「쓰는 법」 의 skill 수와 한 줄 · Lookout 절)
 
@@ -742,7 +742,7 @@ git commit -m "feat(spec-distill): Lookout 을 herdr 에 넣고 여는 스크립
 
 - `ENTRY_SKILLS` 와 `ENTRY` 에 `("spec-distill", "lookout")` 을 더한다.
 - `expected_need` 에 `spec-distill/lookout` → `python,herdr-app`, `shape` 에 `numbered`, 끝의 목록에 `spec-distill/lookout`.
-- 값 표에 `plugins/spec-distill/skills/lookout/SKILL.md low`.
+- 값 표에 `plugins/spec-distill/skills/lookout-open/SKILL.md low`.
 
 Run: `bash shared/tests/test_invocation_surface.sh; bash shared/tests/test_entry_dep_needs.sh; bash shared/tests/test_skill_cost_class_place.sh`
 Expected: FAIL — skill 파일이 없다.
@@ -765,7 +765,7 @@ Expected: 모두 PASS. README 의 skill 수를 무는 락이 있으면 그 테�
 - [ ] **Step 5: 커밋**
 
 ```bash
-git add plugins/spec-distill/skills/lookout shared/entry/check_invocation_surface.py shared/tests/test_entry_dep_needs.sh shared/tests/test_invocation_surface.sh shared/tests/test_skill_cost_class_place.sh plugins/spec-distill/README.md
+git add plugins/spec-distill/skills/lookout-open shared/entry/check_invocation_surface.py shared/tests/test_entry_dep_needs.sh shared/tests/test_invocation_surface.sh shared/tests/test_skill_cost_class_place.sh plugins/spec-distill/README.md
 git commit -m "feat(spec-distill): Lookout 을 여는 skill" -m "Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md"
 ```
 
@@ -1819,13 +1819,13 @@ git commit -m "feat(spec-distill): Lookout 전체 보드 — 로드맵마다 한
 
 - [ ] **Step 1: `dependencies.md` 의 의존 표에 herdr 앱 줄을 더한다**
 
-`herdr-app`(herdr 앱) — 없으면 `/spec-distill:lookout` 이 진입에서 멈추고 herdr 앱이 필요하다고 보인다. 다른 진입은 그대로 돈다. 「권장 도구」 절에 Lookout 화면은 herdr 앱 안에서 뜬다는 한 줄을 더한다. 설치 안내와 필수화는 E2 가 한다 — 여기서 정하지 않는다.
+`herdr-app`(herdr 앱) — 없으면 `/spec-distill:lookout-open` 이 진입에서 멈추고 herdr 앱이 필요하다고 보인다. 다른 진입은 그대로 돈다. 「권장 도구」 절에 Lookout 화면은 herdr 앱 안에서 뜬다는 한 줄을 더한다. 설치 안내와 필수화는 E2 가 한다 — 여기서 정하지 않는다.
 
 - [ ] **Step 2: README 의 Prerequisites 에 herdr 앱 줄을 더한다** — Task 6 의 Lookout 절이 가리키는 줄이다.
 
 - [ ] **Step 3: 판을 올리고 CHANGELOG 에 적는다**
 
-`git fetch origin` 뒤 기본 브랜치의 `plugin.json` 판을 읽어 그보다 minor 하나 위로 올린다. CHANGELOG 머리에 적는다: 호출 이름이 하나 는다(`/spec-distill:lookout`) · Lookout 화면(틀 · 홈 · 입력 대기 · 전체 보드 · 세션 · GitHub 칸) · 넣는 스크립트와 판 표지 · 수집기 출력 꼴이 2 가 되고 `sessions[].waiting_for` 가 더해진다 · 수집 한 번 전체의 시간 상한 · 새로 기대는 것(herdr 앱 · Claude Code 의 플러그인 설치 기록 · `claude agents --json` 의 `waitingFor`).
+`git fetch origin` 뒤 기본 브랜치의 `plugin.json` 판을 읽어 그보다 minor 하나 위로 올린다. CHANGELOG 머리에 적는다: 호출 이름이 하나 는다(`/spec-distill:lookout-open`) · Lookout 화면(틀 · 홈 · 입력 대기 · 전체 보드 · 세션 · GitHub 칸) · 넣는 스크립트와 판 표지 · 수집기 출력 꼴이 2 가 되고 `sessions[].waiting_for` 가 더해진다 · 수집 한 번 전체의 시간 상한 · 새로 기대는 것(herdr 앱 · Claude Code 의 플러그인 설치 기록 · `claude agents --json` 의 `waitingFor`).
 
 - [ ] **Step 4: 문서 락을 돌린다**
 
@@ -1867,7 +1867,7 @@ herdr 의 점검은 처음 그리는 한 화면만 본다. 누르기 · 올리�
 
 | # | 정한 것 | 틀리면 |
 |---|---|---|
-| 1 | 이름 — mod 원본 `plugins/spec-distill/herdr/lookout/` · 깔리는 이름 `lookout` · skill `/spec-distill:lookout` · 스크립트 `scripts/lookout_install.py` | 이름만 바꾼다(mod 이름은 아이콘 경로 · 명령 창 항목에 함께 있다) |
+| 1 | 이름 — mod 원본 `plugins/spec-distill/herdr/lookout/` · 깔리는 이름 `lookout` · skill `/spec-distill:lookout-open` · 스크립트 `scripts/lookout_install.py` | 이름만 바꾼다(mod 이름은 아이콘 경로 · 명령 창 항목에 함께 있다) |
 | 2 | 수집 한 번 전체는 150초, 화면이 수집기 명령에 주는 제한은 180초 | 상수 둘 |
 | 3 | 이 계획에서는 옆줄의 로드맵 · 에픽 항목과 보드 카드를 누를 수 없다(계획 3 이 잇는다) | — |
 | 4 | 「n초 전」 은 화면이 자료를 받은 때부터 화면의 시계로 센다. 선택지는 수집기의 `collected_at` 이 herdr 의 「상태가 바뀐 때」 보다 뒤일 때만 붙인다 | `waiting.js` 의 한 줄 |
