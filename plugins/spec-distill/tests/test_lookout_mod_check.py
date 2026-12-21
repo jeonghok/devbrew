@@ -8,7 +8,7 @@
 넣는다. 뒤 과제가 화면마다 이 도우미로 시험을 더한다. `herdr-app` 이 없는 기기에서는 점검 시험을 건너뛴다.
 
 `Check` 의 시험은 계획이 정한 테스트다(Lookout 화면 껍데기 계획 Task 4 · Task 13 의 `test_frame_cases` · Task 14 의
-`test_home_cases` · Task 15 의 `test_inbox_cases` · Task 16 의 `test_sessions_cases`). 도우미 · `EMPTY` · `test_collected_data_reaches_the_frame` ·
+`test_home_cases` · Task 15 의 `test_inbox_cases` · Task 16 의 `test_sessions_cases` · Task 17 의 `test_board_cases`). 도우미 · `EMPTY` · `test_collected_data_reaches_the_frame` ·
 `test_repo_and_roadmap_notes_are_drawn` · `test_home_draws_each_section` · `test_home_sections_keep_their_order` ·
 `test_inbox_draws_the_waiting_sessions` · `test_inbox_list_keeps_the_waiting_order` · `test_sessions_draw_each_column` ·
 `test_sessions_keep_their_order` 은 구현이 더했다.
@@ -31,6 +31,7 @@ SEED 의 선택 칸 `pick`(주소)은 main.js 가 첫 길의 `pick` 으로 쓴�
 - `roadmaps=None`        수가 오면 레포마다 로드맵을 앞의 그 수만큼만 남긴다.
 - `questions=True`       False 면 모든 세션 기록의 `question` 을 null 로, 터미널 보고의 `kind: "question"` 을 뺀다(질문이 아닌 대기만).
 - `since="as-is"`        None 이면 herdr 가 알린 모든 상태의 `since` 를 null 로(기다린 때를 모르는 것만).
+- `layout=None`          "team" 이면 모든 로드맵의 `layout` 을 "team" 으로(team 형식 로드맵만 — Task 17).
 - `sessions=None`        0 이면 herdr 가 알린 상태와 수집기의 세션 기록을 모두 뺀다(세션 줄이 하나도 없다 — 터미널 · 폴더 ·
                          레포는 그대로). 그 밖의 수는 받지 않는다.
 사유 글은 지어낸 값이다.
@@ -66,7 +67,8 @@ STRICT = {"toString": 0, "valueOf": 0}
 def only(seed: dict, *, blocked: bool = True, missing: bool = False, schema: int | None = None, docs: bool = True,
          unread_sessions: bool = False, blank_repo: bool = False, repos: int | None = None,
          github: str | None = "as-is", prs: int | None = None, roadmaps: int | None = None,
-         questions: bool = True, since: str | None = "as-is", sessions: int | None = None) -> dict:
+         questions: bool = True, since: str | None = "as-is", sessions: int | None = None,
+         layout: str | None = None) -> dict:
     """머리 주석의 「only」 를 보라. 넘긴 seed 는 고치지 않는다."""
     out = _copy.deepcopy(seed)
     if not blocked:
@@ -119,6 +121,9 @@ def only(seed: dict, *, blocked: bool = True, missing: bool = False, schema: int
                 repo["github"]["prs_more"] = False
             if roadmaps is not None:
                 repo["roadmaps"] = repo["roadmaps"][:roadmaps]
+            if layout is not None:
+                for roadmap in repo["roadmaps"]:
+                    roadmap["layout"] = layout
             if not questions:
                 for record in repo["sessions"]:
                     record["question"] = None
@@ -693,6 +698,14 @@ class Check(unittest.TestCase):
                 self.assertIn("view_sessions.js", out)
                 self.assertIn(f"at {first} (", out)
                 self.assertNotIn(f"at {later} (", out)
+
+    def test_board_cases(self):                             # Task 17 — 계획이 정한 테스트
+        cases = {"자료 전부": FIXTURE, "로드맵 없음": only(FIXTURE, roadmaps=0), "레포 하나": only(FIXTURE, repos=1),
+                 "team 형식만": only(FIXTURE, layout="team"), "수집 전": only(FIXTURE, docs=False)}
+        for name, seed in cases.items():
+            with self.subTest(name):
+                rc, out = check(seed, "board")
+                self.assertEqual(rc, 0, out)
 
 
 if __name__ == "__main__":
