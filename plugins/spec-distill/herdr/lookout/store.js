@@ -1,0 +1,116 @@
+// 머신마다 받은 수집기 출력을 간직한다 — 이번에 읽지 못한 것은 앞 값을 잇는다.
+// herdr 를 부르지 않는다(node 가 그대로 읽는다). 받은 출력은 고치지 않고 새 값을 만든다.
+
+export const KNOWN_SCHEMA = 2;
+
+const list = (v) => (Array.isArray(v) ? v : []);
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const byKey = (items, key) => new Map(list(items).filter(isObject).map((x) => [x[key], x]));
+
+function schemaOf(n) {
+  if (n > KNOWN_SCHEMA) return "newer";
+  if (n < KNOWN_SCHEMA) return "older";
+  return "same";
+}
+
+// 사유 줄이 그 레포의 것인가 — `repo` 가 레포의 `top` 이거나 받은 폴더 가운데 하나.
+function owns(repo, p) {
+  return typeof p.repo === "string" && (p.repo === repo.top || list(repo.folders).includes(p.repo));
+}
+
+// GitHub 을 묻지 않은 수집 — 로드맵의 이슈와 에픽 PR 의 GitHub 칸을 앞 값으로.
+function keepRoadmapGithub(roadmap, before) {
+  if (!before) return roadmap;
+  const epicsBefore = byKey(before.epics, "id");
+  const epics = list(roadmap.epics).map((epic) => {
+    const prsBefore = byKey(epicsBefore.get(epic.id)?.prs, "number");
+    const prs = list(epic.prs).map((pr) => {
+      const old = prsBefore.get(pr.number);
+      if (!old) return pr;
+      const out = { ...pr };
+      for (const k of ["opened_at", "merged_at", "url"]) if (out[k] == null) out[k] = old[k];
+      return out;
+    });
+    return { ...epic, prs };
+  });
+  return { ...roadmap, issues: before.issues, epics };
+}
+
+function acceptRepo(repo, before, problems, github) {
+  const out = { ...repo };
+  for (const k of ["name", "top", "github_url"]) if (out[k] == null && before) out[k] = before[k];
+  const mine = problems.filter((p) => owns(out, p));
+
+  let roadmaps = list(out.roadmaps);
+  if (before) {
+    const roadmapsBefore = byKey(before.roadmaps, "key");
+    if (!github) {
+      out.github = before.github;
+      out.github_state = before.github_state;
+      roadmaps = roadmaps.map((r) => keepRoadmapGithub(r, roadmapsBefore.get(r.key)));
+    } else if (out.github_state === "failed" && before.github) {
+      out.github = before.github;
+    }
+    const now = new Set(roadmaps.map((r) => r.key));
+    const why = mine.filter((p) => p.part === "roadmap");
+    for (const old of list(before.roadmaps)) {
+      if (now.has(old.key)) continue;
+      if (why.some((p) => p.ref === "" || p.ref === old.path)) roadmaps = [...roadmaps, { ...old, stale: true }];
+    }
+  }
+  out.roadmaps = roadmaps;
+
+  // 세션 줄 — `repo` 가 null 이면 세션 목록 자체를 받지 못했다(모든 레포에 걸린다).
+  if (problems.some((p) => p.part === "sessions" && (p.repo == null || owns(out, p)))) {
+    out.sessions_unread = true;
+    if (before) out.sessions = before.sessions;
+  }
+  return out;
+}
+
+// prev: MachineState | null. github: 이번 수집이 GitHub 을 물었는가. at: 받은 때(ms).
+export function accept(prev, doc, { github, at }) {
+  const problems = list(doc.problems).filter(isObject);
+  const reposBefore = byKey(prev?.doc?.repos, "common");
+  const repos = list(doc.repos).filter(isObject).map((r) => acceptRepo(r, reposBefore.get(r.common), problems, github));
+  let notes = prev?.github_notes ?? {};
+  if (github) {
+    notes = {};
+    for (const r of repos) notes[r.common] = problems.filter((p) => p.part === "github" && owns(r, p)).map((p) => p.reason);
+  }
+  return {
+    doc: { ...doc, repos, problems },
+    at,
+    github_at: github ? at : prev?.github_at ?? null,
+    schema: schemaOf(doc.schema),
+    error: null,
+    missing: null,
+    github_notes: notes,
+  };
+}
+
+// 명령이 실패했거나 출력을 읽지 못했다 — 앞 값을 두고 이유를 단다.
+export function failed(prev, why, at) {
+  return {
+    doc: prev?.doc ?? null,
+    at,
+    github_at: prev?.github_at ?? null,
+    schema: prev?.schema ?? "same",
+    error: why,
+    missing: null,
+    github_notes: prev?.github_notes ?? {},
+  };
+}
+
+// 그 머신에서 수집기를 찾지 못했다.
+export function notFound(folders, why, at) {
+  return { doc: null, at, github_at: null, schema: "same", error: null, missing: { folders, why }, github_notes: {} };
+}
+
+// 그 레포의 사유 줄. repo 가 null 이면 어느 레포의 것도 아닌 줄(머신 아래에 보인다).
+export function problemsOf(state, repo) {
+  const problems = list(state?.doc?.problems).filter(isObject);
+  const repos = list(state?.doc?.repos).filter(isObject);
+  const hit = repo ? problems.filter((p) => owns(repo, p)) : problems.filter((p) => !repos.some((r) => owns(r, p)));
+  return hit.map(({ part, ref, reason }) => ({ part, ref, reason }));
+}
