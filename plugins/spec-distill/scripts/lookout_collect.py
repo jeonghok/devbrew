@@ -7,7 +7,7 @@ git 과 파일을 바꾸지 않고 원격을 받아 오지(fetch) 않는다. 바
 
 명령:
   status [--no-github] <폴더>…
-      폴더마다 git 공용 폴더의 실제 경로로 같은 레포(worktree 포함)를 묶고, 레포마다의 현황을 「출력 꼴」(schema 1)의 JSON
+      폴더마다 git 공용 폴더의 실제 경로로 같은 레포(worktree 포함)를 묶고, 레포마다의 현황을 「출력 꼴」(schema 2)의 JSON
       한 덩어리로 stdout 에 낸다. git 레포가 아니거나 없는 폴더는 `skipped` 에 싣는다. `--no-github` 면 GitHub 을 묻지 않는다.
   doc --folder <폴더> --branch <브랜치> --path <레포 상대경로> [--commit <커밋>]
       문서 하나의 본문 — `lookout_doc.read_doc` 의 결과에 `schema` 를 더해 낸다.
@@ -35,7 +35,7 @@ import lookout_github as lg  # noqa: E402
 import lookout_sessions as ls  # noqa: E402
 from state_path import state_root_for_common  # noqa: E402
 
-SCHEMA = 1
+SCHEMA = 2
 BUDGET = cp.SHOW_BUDGET      # 폴더 하나의 확인 · `doc` 의 문서 하나(초) — 컨트롤 플레인 화면과 같은 값
 # 레포 하나의 현황은 몫마다 시간(초)을 따로 잰다 — 앞 몫이 제 시간을 다 써도 뒤 몫은 제 시간으로 시작한다.
 MAP_BUDGET = 60.0            # worktree 목록과 지도 — 로드맵마다 상태를 계산해서 가장 오래 걸린다
@@ -222,7 +222,7 @@ def attach_sessions(entries: list, problems: list):
 # ── 두 입구 ──────────────────────────────────────────────────────────────────
 
 def collect(folders: list, github: bool = True) -> dict:
-    """`status` 가 내는 dict(「출력 꼴」 schema 1). 한 레포를 읽다가 예외가 나면 그 레포의 읽힌 칸은 두고 사유를 problems 에
+    """`status` 가 내는 dict(「출력 꼴」 schema 2). 한 레포를 읽다가 예외가 나면 그 레포의 읽힌 칸은 두고 사유를 problems 에
     싣는다 — 다른 레포는 그대로다."""
     collected_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     groups, skipped, problems = group(folders)

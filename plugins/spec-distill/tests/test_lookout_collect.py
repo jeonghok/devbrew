@@ -135,7 +135,7 @@ class Collect(StateRepo):
         self.assertNotEqual(probe.returncode, 0, "양성 대조: plain 이 정말 git 레포 밖이어야 한다")
         gone = self.t / "gone"
         got = self.status(self.w, wt, two, plain, gone, github=False)
-        self.assertEqual(got["schema"], 1)
+        self.assertEqual(got["schema"], 2)
         self.assertEqual(len(got["repos"]), 2)
         first, second = got["repos"]
         self.assertEqual(first["folders"], [str(self.w), str(wt)])
@@ -291,16 +291,18 @@ class Collect(StateRepo):
                                        "cache_creation": {"ephemeral_5m_input_tokens": 20,
                                                           "ephemeral_1h_input_tokens": 0}, "speed": "standard"}}}]
         record.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
-        self.sessions([{"pid": 4242, "sessionId": SID_IN, "cwd": str(self.w), "kind": "interactive"}])
+        self.sessions([{"pid": 4242, "sessionId": SID_IN, "cwd": str(self.w), "kind": "interactive",
+                        "waitingFor": "permission prompt"}])
         got = self.status(self.w, github=False)
         entry = got["repos"][0]["sessions"][0]
-        self.assertEqual(set(entry), {"pid", "session_id", "cwd", "kind", "model", "effort", "context_tokens",
-                                      "last_line", "last_activity_at", "question"})
+        self.assertEqual(set(entry), {"pid", "session_id", "cwd", "kind", "waiting_for", "model", "effort",
+                                      "context_tokens", "last_line", "last_activity_at", "question"})
+        self.assertEqual(entry["waiting_for"], "permission prompt")
         self.assertEqual((entry["model"], entry["effort"], entry["context_tokens"], entry["last_line"],
                           entry["last_activity_at"], entry["question"]),
                          ("m-x", "high", 125, "첫 줄이다", "2026-12-12T01:05:00.000Z", None))
         self.assertEqual(self.parts(got, "session"), [])
-        self.assertEqual(got["schema"], 1)
+        self.assertEqual(got["schema"], 2)
 
     def test_unknown_default_branch(self):                # Review Focus 5
         self.g("remote", "set-head", "origin", "--delete")
@@ -347,12 +349,12 @@ class Collect(StateRepo):
         rc, got = self.out("doc", "--folder", str(self.w), "--branch", "trunk", "--path", rm(ALPHA))
         self.assertEqual(rc, 0)
         self.assertIs(got["ok"], True, got)
-        self.assertEqual(got["schema"], 1)
+        self.assertEqual(got["schema"], 2)
         self.assertIn("# 알파 — 로드맵", got["text"])
         rc, got = self.out("doc", "--folder", str(self.w), "--branch", "trunk", "--path", "../x")
         self.assertEqual(rc, 0)
         self.assertIs(got["ok"], False)
-        self.assertEqual(got["schema"], 1)
+        self.assertEqual(got["schema"], 2)
         self.assertTrue(got["reason"])
 
 
