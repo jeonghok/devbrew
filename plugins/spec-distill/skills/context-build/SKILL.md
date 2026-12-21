@@ -1,7 +1,7 @@
 ---
 name: context-build
 description: >
-  사용자가 `/spec-distill:context-build @<seed 경로>` 로 부른다.
+  사용자가 `/spec-distill:context-build @<기록 경로>` 로 부른다(옛 `@<seed 경로>` 도 받는다).
   Runs the spec-distill problem-space context-build stage and produces a terminal
   context-brief in the intent folder (`intent_dir`). 종료는 커버리지 원장의 floor
   5차원(root-problem/landscape/skepticism/blind-spot/open-questions)이 모두
@@ -10,7 +10,7 @@ description: >
   Optionally hands the brief to superpowers:brainstorming.
 metadata:
   cost_class: variable
-argument-hint: "[@<seed 경로> | rough request]"
+argument-hint: "[@<기록 경로> | @<옛 seed 경로> | rough request]"
 allowed-tools:
   - Bash(python3 "${CLAUDE_SKILL_DIR}/../../scripts/entry_preflight.py" spec-distill context-build)
 ---
@@ -55,7 +55,7 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git
 
 Read 가 끝내 실패하면(파일 부재 · 경로가 디렉토리 · 권한 등), 시도한 절대경로를 모두 담아 아래 문구를 내고 멈춘다.
 
-> `[spec-distill] '@<경로>' 를 읽지 못했다 — 시도: <절대경로들> (<관측한 사유>). seed 를 만든 워크트리 디렉토리에서 세션을 열었는지 확인하라. 컨텍스트 쌓기를 시작하지 않는다.`
+> `[spec-distill] '@<경로>' 를 읽지 못했다 — 시도: <절대경로들> (<관측한 사유>). 그 파일을 만든 워크트리 디렉토리에서 세션을 열었는지 확인하라. 컨텍스트 쌓기를 시작하지 않는다.`
 
 **seed 면 원문 기록의 경로를 한 줄로 낸다.** 「풀린 입력」의 frontmatter 에 `type: intent-seed`(옛 기록은 `interview-seed`)가 있으면, audit 경로는 글자를 직접 짓지 않고 `scripts/raw_source.py` 가 낸 판결 줄에서 받는다 — 3.6 의 판결을 처리한 뒤 `state-file.md` 의 「원자료 — 판결 뒤」 펜스가 낸다(모듈이 같은 디렉토리에서 파일명 끝의 `.md` 를 `.audit.md` 로 바꾼 자리를 찾고, seed frontmatter 의 `audit_file:` 은 따라가지 않는다). 그 판결로 컨텍스트 쌓기에 들어가기 전에 아래 한 줄을 그대로 낸다:
 
@@ -68,10 +68,12 @@ Read 가 끝내 실패하면(파일 부재 · 경로가 디렉토리 · 권한 �
 ### 3. trivia 판정
 
 「풀린 입력」의 frontmatter 에 `type: intent-seed`(옛 기록은 `interview-seed`)가 있으면 이 단계를 건너뛴다(`type: context-state`, 옛 `interview-state` 도 같다). 아니면 `${CLAUDE_PLUGIN_ROOT}/references/trivia-escape.md` 를 읽고, 「풀린 입력」을 그 파일의 기준과 예시로 판정한다. 해당하면 그 파일의 질문을 `<command>` = `spec-distill:context-build` 로 채워 띄웁니다 — 「그대로」면 안내 문면을 내고 컨텍스트 쌓기를 시작하지 않습니다. 「전체 과정으로」면 3.5 로 갑니다.
+「풀린 입력」의 머리에 `type: intent-record`(의도 맞추기 기록)가 있어도 이 단계를 건너뛴다.
 
 ### 3.5 seed 아닌 입력에 대한 조언
 
 「풀린 입력」의 frontmatter 에 `type: intent-seed` · `type: context-state`(옛 기록은 `interview-seed` · `interview-state`) 둘 다 없으면 한 줄 안내를 낸다. **막지 않는다.**
+「풀린 입력」의 머리에 `type: intent-record` 가 있으면 의도 맞추기를 거친 입력이다 — 아래 안내를 내지 않는다.
 
 > 💡 `/spec-distill:intent-sync` 을 먼저 거치면 첫 턴이 정리된 상태로 시작합니다. 지금 그대로 진행해도 됩니다.
 
@@ -93,10 +95,21 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/state-file.md
 그 파일의 플러그인 루트 변수(`CLAUDE_PLUGIN_ROOT`)는 치환되지 않은 채로 온다 — 읽거나 실행할 때 `${CLAUDE_PLUGIN_ROOT}` 로 바꿔 넣는다. 위 `Read` 줄의 경로가 절대 경로로 보이지 않으면 reference 를 cwd 에서 찾지 말고 멈춰 보고한다.
 
 판결이 `NEW-SEED` · `ASK` 의 「새로 시작」 · `NEW` 면 상태 파일을 만들기 직전에 아래 파일을 읽고 따른다 — 기본 브랜치나 detached HEAD 위면 워크트리를 한 번 묻는다. 루트 변수 · 절대 경로 확인은 위 `Read` 줄과 같다.
+의도 맞추기 기록으로 시작한 진입(`NEW-RECORD` · 기록으로 부른 `ASK` 의 「새로 시작」 · 기록을 경로로 받은 `NEW`)은 `worktree-entry.md` 를 따르지 않는다 — 의도 맞추기가 이미 워크트리를 물었다. 기록으로 시작했는지는 판결 줄(또는 그 stderr 줄)의 `record=` 나 풀린 입력 머리의 `type: intent-record` 로 안다.
 
 ```
 Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/worktree-entry.md
 ```
+
+### 3.7 의도 맞추기 기록을 받았을 때
+
+「풀린 입력」(이어 가면 상태 파일의 `## 풀린 입력` 블록)의 머리에 `type: intent-record` 가 있거나 상태 파일 머리에 `intent_record:` 칸이 있으면, 본 절차에 들어가기 전에 아래 파일을 읽고, 첫 라운드 질문 전에 그 파일의 「싣지 못할 줄 거르기」 절대로 기록을 검사한다 — 기록의 어느 줄이 사용자의 말이고 어느 줄이 모델의 글인지, 첫 라운드와 첫 조사에 무엇을 싣는지가 거기 있다.
+
+```
+Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/record-input.md
+```
+
+그 파일의 플러그인 루트 변수(`CLAUDE_PLUGIN_ROOT`)는 치환되지 않은 채로 온다 — 읽거나 실행할 때 `${CLAUDE_PLUGIN_ROOT}` 로 바꿔 넣는다. 위 `Read` 줄의 경로가 절대 경로로 보이지 않으면 reference 를 cwd 에서 찾지 말고 멈춰 보고한다.
 
 ### 4. 본 절차로
 
@@ -435,6 +448,8 @@ orchestrator). 첫 dispatch 는 필수이고(하한 — 작은 일의 건너뜀�
 2. **그 뒤는 결정에 닿을 수 있을 때마다.** 재개방 · 새 결정 · 포화 판정자의 빈 곳이 새 파생 차원을
    함의하면 다시 부른다.
 
+**기록으로 시작한 일의 두 칸** — 「풀린 입력」이 의도 맞추기 기록(`type: intent-record`)이면 아래 dispatch 의 칸 이름(`seed` · `reverify`)은 그대로 두고 싣는 것과 그 설명을 바꾼다. `seed` 칸에는 기록 전문을 싣고, 설명은 「원문 절과 `받은 답` 블록이 사용자의 말이고 그 밖의 줄은 모델의 글이다」 로 한다 — framing 기록 파일을 찾아 읽으라는 문장은 싣지 않는다(원자료가 이미 그 칸에 있다). `reverify` 칸에는 기록의 `## 뒤 단계로 넘김` 과 `## 모델의 메모` 두 절의 글을 싣고, 설명은 「모델이 조사로 넘긴 결정과 추론 · 미확인으로 적은 항목」 으로 한다.
+
 카운터 `orchestration.research_dispatches.coverage_mapper`. 종료 시 audit §2 에 `coverage-mapper <k>`
 를 쓰고 게이트가 k≥1 을 검사한다. dispatch 가 불가능한 환경(Agent 도구 부재)은
 `coverage-mapper 0 (unavailable: <이유>)` 로 적는다 — 게이트는 advisory 로 통과시키고 Step B 가
@@ -486,6 +501,7 @@ orchestrator가 원장에 admit할지 판정한다. `neglect_flag: true`면 다�
 `repo_claims` 를 산출해 V1 을 태운다(첫 산출이면 3-path routing 절의 internal_research admit 도). 「사용자만 답할 수 있는 것」과 「인과 추정」은 대상이 아니다.
 그 문단이 비어 있으면 이 의무는 미발동이고, 그 사실을
 audit §5 에 한 줄로 공시한다. Phase 0 은 건드리지 않는다 — 의무는 받는 쪽에 있다.
+기록으로 시작한 일에서는 이 의무가 `reverify` 칸의 항목 — 모델의 메모의 「확인 못 함」 과 넘김 목록 — 에 걸린다.
 
 ## 닫힘 · 재개방
 
@@ -558,7 +574,7 @@ brief 작성(+ optional brainstorming invoke)은 다음 5 의례를 **모두 통
 ### R2 — 웹 Landscape
 
 **탐색 경계** — `intent-sync` 은 **레포는 읽되 웹은 기본으로 보지 않는다** — 레포로 설명이 안 되는 이름만 짧게 조회해
-그 audit 에 남기고 seed 에는 싣지 않는다. framing 의 공백은 사용자에게 물어서 메운다. 바깥에서 찾는 것은 이 단계(context-build)의
+기록의 `## 모델의 메모` 에 한 줄로 남긴다(URL 은 싣지 않는다). framing 의 공백은 사용자에게 물어서 메운다. 바깥에서 찾는 것은 이 단계(context-build)의
 R&R 이다 — landscape · steelman · blind-spot premortem · coverage-mapper · `open-researcher` 다섯이 전부 그 장치다.
 
 **질문 라우팅** — 답을 사용자만 알 수 있으면 framing, 사용자 밖에서 찾아야 하면 context-build.

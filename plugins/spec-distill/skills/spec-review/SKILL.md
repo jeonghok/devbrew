@@ -425,7 +425,7 @@ fi
 if [[ "$codex_avail" == "true" ]]; then
   runner_rc=0
   bash "$SD/scripts/run_docreview_codex_reviewer.sh" "$PROFILE" "$spec_path" "$(pwd)" "$CODEX_YAML" || runner_rc=$?
-  # 껍데기 정리 — 형제 `intent-sync` 와 같은 `-eq 3` 이다. `-ne 0` 은 틀리다: EXIT 트랩은
+  # 껍데기 정리 — 형제 `reviewing-brief` 와 같은 `-eq 3` 이다. `-ne 0` 은 틀리다: EXIT 트랩은
   # «자기 rc 를 갖는 종료 지점»이 아니라 모든 종료에 얹혀 **원래 실패의 rc 를 그대로 두고**
   # 이번 라운드의 정직한 기록을 남긴다 — 실측: 트랩 무장 뒤 SIGTERM 이면 `rc 143` +
   # `reason: aborted_before_completion` 인 기록이 함께 나온다. `-ne 0` 은 바로 그 기록을 지운다.

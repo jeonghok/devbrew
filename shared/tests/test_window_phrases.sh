@@ -58,7 +58,6 @@ has "$FIN" '`proceed-gate.md`)의 본문'
 has plugins/spec-distill/references/redecompose.md '"다시 나눌 표의 신호 셋 — 덩어리 <n> · 파일 영역 <n> · 원문 갈래 <n>. 어떻게 할까?"'  # Ruling: 옛 문장 그대로 — 「다시 나눌 표의 · 덩어리 · 파일 영역」 을 다른 테스트가 물지 않는다
 has plugins/spec-distill/skills/spec-review/SKILL.md "$BODY"
 has plugins/spec-distill/skills/reviewing-brief/SKILL.md "$BODY"
-has plugins/spec-distill/skills/intent-sync/SKILL.md "$BODY"
 has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전부 되올리려면 기타 칸에 「전부」'
 has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전문: <$RV/synth.out'
 finish

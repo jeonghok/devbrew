@@ -73,18 +73,10 @@ names = set(re.findall(r"@<([^<>]+)>", m.group(1))) if m else set()
 rest = re.findall(r"<([^<>]+)>", l[m.end():]) if m else ["x"]
 print("ok" if m and all(x in names for x in rest) else "no")')" "ok" "Review Focus 4: spec-review 다음 단계 줄의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름만 쓴다"
 
-# ⑦ intent-sync 의 옛 채널 이름이 남지 않는다.
-FR_FLAT="$(tr '\n' ' ' < "$FR" | tr -s ' ')"
-assert_eq "$(printf '%s' "$FR_FLAT" | grep -oE '게이트 질문 텍스트|게이트 텍스트' | wc -l | tr -d ' ')" "0" "Q3: intent-sync 에 옛 채널 이름(「게이트 질문 텍스트」·「게이트 텍스트」)이 줄바꿈을 접어도 없다"
-assert_file_grep "$FR" '그 라운드 게이트 앞 글에 글자 그대로 싣고' "Q3 양의 짝: 채널을 새 이름(게이트 앞 글)으로 부른다"  # Ruling: 옛 문장 그대로 — 「글자 그대로 싣고」 을 다른 테스트가 물지 않는다
-
-# ⑧ 질문에 그대로 남는 예외가 명시돼 있다(Q4).
-assert_file_grep "$FR" '공시 펜스가 낸 화면 글은 게이트 앞 글에 한 번 싣는다' "Q4 양의 짝: 저자 편집 화면은 게이트 앞 글에 싣고 질문 본문에는 결정 한 줄만 둔다"  # Ruling: 옛 문장 그대로 — 「공시 펜스가 낸 … 한 번 싣는다」 을 다른 테스트가 물지 않는다
-
 # ⑨ 게이트 질문의 경고 줄은 엔진의 상태 줄을 잇는다 — 렌더 첫 줄은 같은 사실의 원문들을 한 줄로 합쳐 사실을 세므로
 #    앞 글에 `advisory[]` 원문을 다시 늘어놓으면 질문의 경고 줄과 앞 글의 줄 수가 갈린다(계획 Q9). 줄바꿈을 접어 잰다.
 #    Ruling: 「늘어놓지 않」 단언은 옛 글자 그대로 — 무엇을(`advisory[]` 원문) 늘어놓지 않는지를 다른 테스트가 물지 않는다.
-for f in "$RS" "$RB" "$FR" "$FIN"; do
+for f in "$RS" "$RB" "$FIN"; do
   flat="$(tr '\n' ' ' < "$f" | tr -s ' ')"
   assert_eq "$(printf '%s' "$flat" | grep -oF '짧은 줄을 이은 것이다' | wc -l | tr -d ' ')" "1" \
     "Q9: $(basename "$(dirname "$f")") 가 질문의 경고 줄을 엔진의 상태 줄과 다른 채널의 짧은 줄을 이은 것으로 정한다"
@@ -99,11 +91,11 @@ cnt() { printf '%s' "$1" | grep -oF -- "$2" | wc -l | tr -d ' '; }
 F_RS="$(flat "$RS")"; F_RB="$(flat "$RB")"; F_FR="$(flat "$FR")"; F_FIN="$(flat "$FIN")"; F_PG="$(flat "$PG")"; F_RD="$(flat "$RD")"
 
 # ⑩ 게이트 질문의 본문 규칙 — 라운드 게이트(8단계)와 승인(다음 단계) 게이트는 규칙이 다르다.
-# 라운드 게이트의 질문 본문은 엔진의 질문 재료가 정한다 — 진입 skill 셋은 S1, 절차서는 STEP8.
+# 라운드 게이트의 질문 본문은 엔진의 질문 재료가 정한다 — 진입 skill 둘은 S1, 절차서는 STEP8.
 # 승인 게이트의 본문 규칙은 정본(`proceed-gate.md`)이 정하고(PGBODY) 나머지 자리는 그 정본을 가리킨다(PGREF).
 S1='질문 본문은 엔진의 질문 재료가 낸 「본문」 · 「상태」 · 「덧줄」 · 「전문」 줄을 싣고(「상태」 · 「덧줄」 · 「전문」 줄은 글자 그대로), 선택지 설명 · 줄일 때의 규칙 넷 · 기타 칸의 「전문」은 절차서 8단계대로 한다 — 질문을 띄우기 직전마다 아래 질문 재료 펜스를 돈다.'  # Ruling: 옛 문장 그대로 — 「선택지 설명 · 줄일 때의 규칙 넷 · 기타 칸의 「전문」은 절차서 8단계대로」 을 다른 테스트가 물지 않는다
 STEP8='질문마다 엔진의 질문 재료'
-for v in F_RS F_RB F_FR; do
+for v in F_RS F_RB; do
   t="${!v}"
   assert_eq "$(cnt "$t" "$S1")" "1" "I1: ${v} 에 라운드 게이트(8단계) 질문 본문 문장이 한 번 있다"
   assert_eq "$(cnt "$t" "첫 호출 **앞 글**에 한 번 쓴다. ${S1}")" "1" "I1: ${v} 의 8단계 렌더 첫 줄 문장 바로 뒤에 그 문장이 있다"
@@ -116,7 +108,7 @@ assert_eq "$(cnt "$F_PG" "선택지 넷의 설명은")" "0" "I1: 정본에 지�
 assert_eq "$(cnt "$F_RS" "읽지 않은 채 쓰지 않는다. ${S1}")" "0" "I1: spec-review 승인 게이트 문단에 라운드 게이트 문장이 들어가지 않는다"
 assert_eq "$(cnt "$F_RS" "승인 게이트 질문의 본문은 ${PGREF} 싣는다.")" "1" "I1: spec-review 승인 게이트 문단이 정본의 본문 규칙을 가리킨다"
 assert_eq "$(cnt "$F_RB" "$PGREF")" "1" "I1: reviewing-brief Step B 문단이 정본의 본문 규칙을 가리킨다"
-assert_eq "$(cnt "$F_FR" "$PGREF")" "1" "I1: intent-sync 확정 게이트 문단이 정본의 본문 규칙을 가리킨다"
+assert_eq "$(cnt "$F_FR" "$PGREF")" "1" "I1: intent-sync 걸음 5 끝 질문 문단이 정본의 본문 규칙을 가리킨다"
 assert_eq "$(cnt "$F_FIN" "$PGREF")" "1" "I1: finishing B-2 가 정본의 본문 규칙을 가리킨다"
 
 # ⑪ 질문의 경고 줄은 엔진의 상태 줄과 다른 채널의 짧은 줄을 이은 것이다 — 개수를 더하지 않는다.
@@ -124,9 +116,8 @@ S2='렌더 첫 줄의 끝 문구(이상 없음 · 경고 없음 · 경고 K개)�
 S3='질문의 경고 줄은 엔진의 상태 줄과 다른 채널의 짧은 줄을 이은 것이다 — 개수를 더하지 않는다.'
 assert_eq "$(cnt "$F_FIN" "$S3 ${S2} 다른 채널에 경고가 있으면")" "1" "I2: finishing 이 이은 줄 문장 바로 뒤에 엔진 몫 문장을 둔다"
 assert_eq "$(cnt "$F_RB" "$S3 ${S2} 다른 채널에 경고가 있으면")" "1" "I2: reviewing-brief 가 이은 줄 문장 바로 뒤에 엔진 몫 문장을 둔다"
-assert_eq "$(cnt "$F_FR" "$S3 ${S2} 다른 채널에 경고가 있으면")" "1" "I2: intent-sync 이 이은 줄 문장 바로 뒤에 엔진 몫 문장을 둔다"
 assert_eq "$(cnt "$F_RS" "$S3")" "1" "I2: spec-review 가 이은 줄 문장을 한 번 둔다"
-for v in F_FIN F_RB F_FR F_RS; do
+for v in F_FIN F_RB F_RS; do
   t="${!v}"
   assert_eq "$(cnt "$t" "$S2")" "$([ "$v" = F_RS ] && echo 0 || echo 1)" "I2: ${v} 의 엔진 몫 문장 수"
   assert_eq "$(printf '%s' "$t" | grep -oE '그 위에 더|엔진 K \+ 그 밖의 M|경고 N개 — 위에 적었다|「경고 N개」에 (더|넣)' | wc -l | tr -d ' ')" "0" "I2: ${v} 에 개수를 더하라는 옛 문장이 없다"
@@ -148,7 +139,7 @@ assert_eq "$(cnt "$F_FR" '경고가 없을 때의 두 문구는 **채널을 실�
 assert_eq "$(cnt "$F_RD" "$STEP8")" "1" "질문 본문: F_RD 의 라운드 게이트 질문 규칙"
 assert_eq "$(cnt "$F_RS" "$PGREF")" "1" "질문 본문: spec-review 는 degrade 채널 끝 문단에서만 정본을 가리킨다"
 assert_eq "$(cnt "$F_FIN" '질문 본문에는 결정 하나와 경고 줄 · 「전문」 줄을 정본(`proceed-gate.md`)의 본문 규칙대로 싣습니다.')" "1" "질문 본문: finishing B-2"  # Ruling: 옛 문장 그대로 — 「질문 본문에는 … · 「전문」 줄을 정본(`proceed-gate.md`)의 본문 규칙대로」 을 다른 테스트가 물지 않는다
-for v in F_RS F_RB F_FR F_FIN F_PG F_RD; do
+for v in F_RS F_RB F_FIN F_PG F_RD; do
   t="${!v}"
   assert_eq "$(printf '%s' "$t" | grep -oE '질문[^.]*한 줄씩|한 줄씩[^.]*질문' | wc -l | tr -d ' ')" "0" \
     "질문 본문: ${v} 에 경고를 질문에 한 줄씩 싣는 문장이 없다(위 양의 짝과 함께)"
