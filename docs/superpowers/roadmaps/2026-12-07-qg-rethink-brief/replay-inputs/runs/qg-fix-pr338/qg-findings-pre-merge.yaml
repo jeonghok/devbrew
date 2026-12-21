@@ -1,0 +1,263 @@
+findings:
+- agent: code-reviewer
+  file: docs/superpowers/specs/2026-11-25-prose-guard-devices-design.md
+  line: 150
+  severity: SUGGESTION
+  summary: §4와 AC6이 드는 「돌지 못함」 조건에는 돈 실행이 하나도 없는 결과가 없습니다. 구현은 d2988c3a부터 이 경우를 「돌지
+    못함 — 돈 실행이 없다」로 냅니다. 종료 코드 2로 끝난 부분 실행도 돈 실행이 없으면 그렇게 보이므로, AC6의 「부분 실행은 「부분」으로」와
+    글자 그대로는 어긋납니다. 이 고침은 지휘 기록에만 적혀 있습니다. 「케이스 0/0」을 보이지 않게 한다는 §4의 뜻에는 구현이 맞습니다.
+  plain: 평가가 한 번도 돌지 않은 경우를 스크립트는 「돌지 못함」으로 알리는데, 설계문서의 규칙과 수용 기준에는 그 경우가 없습니다.
+  proposed_fix: §4와 AC6의 조건에 「돈 실행이 하나도 없으면(부분 실행이어도)」을 더합니다.
+- agent: pr-test-analyzer
+  file: docs/superpowers/specs/2026-11-25-prose-guard-devices-design.md
+  line: 150
+  severity: SUGGESTION
+  summary: 구현과 테스트(`test_no_runs_is_not_run`), `docs/testing.md` 는 「돈 실행이 없다」 도 「돌지
+    못함」 으로 다룹니다. 설계의 §4 · 「테스트할 자리」 · AC6 에는 이 갈래가 없고 지휘 기록에만 있습니다. 실행 없이 종료 코드 2
+    로 끝난 결과는 AC6 대로면 「부분」 이지만, 실제로는 「돌지 못함」 에 코드 2 입니다.
+  plain: 실행이 한 번도 없었을 때의 동작이 코드에는 있는데 수용 기준에는 빠져 있습니다.
+  proposed_fix: §4 · 「테스트할 자리」 둘째 줄 · AC6 의 「돌지 못함」 조건에 「돈 실행이 없거나(종료 코드 2 여도)」 를
+    더합니다.
+- agent: silent-failure-hunter
+  file: docs/superpowers/specs/2026-11-25-prose-guard-devices-design.md
+  line: 151
+  severity: SUGGESTION
+  summary: §4 와 AC6(339줄)의 「돌지 못함」 목록이 구현과 다르다. 구현은 「돈 실행이 없다」(run_evals.py:115)와
+    「종료 코드가 0 · 1 · 2 밖이다」(run_evals.py:121)도 「돌지 못함」 으로 낸다. 앞의 것은 지휘 기록(486줄)에만 있고
+    뒤의 것은 문서에 없다. §8 의 「스크립트가 읽는 칸」 표(282줄)에도 0턴 판정이 기대는 `turns` 가 빠져 있다. 동작은 맞고 문서가
+    뒤처졌다.
+  plain: 스크립트가 「돌지 못함」 으로 보는 경우 둘과 그 판정에 쓰는 칸 하나가 설계문서에 빠져 있다.
+  proposed_fix: §4 와 AC6 에 두 갈래를 더하고, §8 표의 `cases[].arms.with[]` 줄에 `turns` 를 더한다.
+- agent: silent-failure-hunter
+  file: docs/superpowers/specs/2026-11-25-prose-guard-devices-design.md
+  line: 151
+  severity: SUGGESTION
+  summary: 0턴 판정은 「모두 0턴」 일 때만 선다. 문장을 지운 사본에서 거절 케이스만 0턴이고 짝 케이스는 정상으로 돌면 요약 줄이 「실패
+    · 케이스 1/2」 로 나와 AC8 이 이빨의 증거로 치는 꼴과 같아진다. 한 케이스만 0턴인 결과로 재현했다. 「모두」 는 사용자가 정한
+    것이고(B10) 테스트도 그 동작을 지키므로 어긴 것은 아니다. Verification Plan 3 은 턴이 0 보다 큰지 보라고 적지만,
+    다음 사람이 읽는 `docs/testing.md` 에는 그 걸음이 없다.
+  plain: 거절 케이스가 시작도 못 한 실행이 「문장을 지우니 실패했다」 는 증거로 읽힐 수 있다.
+  proposed_fix: 판정은 그대로 두고, 0턴 실행이 섞였으면 stderr 에 「실행 n회 가운데 k회가 0턴이다」 를 낸다. 또는 `docs/testing.md`
+    101줄에 「결과 JSON 에서 거절 케이스의 턴이 0 보다 큰지 본다」 를 더한다.
+- agent: pr-test-analyzer
+  file: docs/superpowers/specs/2026-11-25-prose-guard-devices-design.md
+  line: 226
+  severity: SUGGESTION
+  summary: §8 은 따라 쓸 원본으로 실행 비트가 있는 `fixture.sh` 를 싣습니다. 실제 케이스는 `fixture` 로 이름을 바꿨고,
+    `docs/testing.md` 는 준비 스크립트 이름을 `.sh` 로 끝내지 말라고 합니다. 차등 테스트가 그것을 테스트로 잡아 돌리기 때문입니다.
+    §8 은 실측 기록이라 원문을 둘 수는 있지만, 루브릭과 달리 「레포에 둘 때는」 안내가 없습니다.
+  plain: 설계의 예시를 그대로 베끼면 이미 고친 문제가 다시 생깁니다.
+  proposed_fix: '`fixture.sh` 블록 아래에 한 줄을 더합니다. 「레포에 둘 때는 이름에서 `.sh` 를 빼고, 레포 꼭대기에서는
+    아무것도 하지 않게 한다」.'
+- agent: code-reviewer
+  file: docs/superpowers/specs/2026-11-25-prose-guard-devices-design.md
+  line: 229
+  severity: SUGGESTION
+  summary: §8은 준비 스크립트를 `fixture.sh`로 싣습니다. 레포에 둘 때 달라지는 것으로는 케이스의 이름 · 짜임과 루브릭 한
+    줄만 적습니다. 실제 파일은 `fixture`이고, 레포 꼭대기에서는 아무것도 하지 않는 줄이 더 있습니다. `docs/testing.md`는
+    `.sh` 이름을 쓰지 말라고 합니다. §8을 그대로 따라 케이스를 만들면 c77262f7이 고친 문제, 곧 차등 테스트가 준비 스크립트를
+    테스트로 돌리는 일이 되살아납니다.
+  plain: 설계문서의 예시를 그대로 베끼면 이미 고친 문제가 다시 생깁니다.
+  proposed_fix: §8의 「레포에 둘 때는」 줄에 「이름에서 `.sh`를 빼고 레포 꼭대기에서는 멈추는 줄을 둔다」를 더하고, §3의 자리
+    줄에도 이름 규칙을 적습니다.
+- agent: code-reviewer
+  file: docs/superpowers/specs/2026-11-25-prose-guard-devices-design.md
+  line: 416
+  severity: SUGGESTION
+  summary: 리뷰에서 사용자가 정한 것의 목록이 B10에서 끝납니다. 보안 문장을 지키는 평가 케이스는 글자 확인이 못 잡은 변이까지 본다는
+    B11 결정이 없습니다.
+  plain: 사용자가 마지막으로 정한 규칙이 인계 목록에 없어, 작성자가 정한 것으로 잘못 읽힐 수 있습니다.
+  proposed_fix: 목록 끝에 「보안 갈래 문장을 지키는 평가 케이스는 삭제에 더해 글자 확인이 못 잡은 변이를 본다(B11)」를 더합니다.
+- agent: code-reviewer
+  file: docs/superpowers/specs/2026-11-25-prose-guard-devices-design.md
+  line: 420
+  severity: SUGGESTION
+  summary: Handoff Context는 `run_evals.py`를 실제로 부르는 것은 「보지 않았다」고 적습니다. Constraints와
+    지휘 기록은 격리된 세션에서 불렀고 막히지 않았다고 적습니다.
+  plain: 같은 문서가 같은 사실을 한 곳에서는 확인 전으로, 다른 곳에서는 확인됨으로 적었습니다.
+  proposed_fix: Handoff Context의 그 문장을 「2026-11-25에 불러 봤고 막히지 않았다」로 바꿉니다.
+- agent: pr-test-analyzer
+  file: docs/superpowers/specs/2026-11-25-prose-guard-devices-design.md
+  line: 420
+  severity: SUGGESTION
+  summary: Handoff Context 는 `run_evals.py` 를 실제로 부르는 것을 「보지 않았다」 고 적습니다. Constraints
+    와 지휘 기록은 불렀고 막히지 않았다고 적습니다. 또 §8 의 「스크립트가 읽는 칸」 표에는 0턴 판정이 기대는 `turns` 가 없고, 읽지
+    않는 `partial` · `durationSeconds` 등이 있습니다.
+  plain: 한 문서 안에서 같은 사실을 다르게 말하고, 스크립트가 읽는 칸의 목록도 실제와 다릅니다.
+  proposed_fix: Handoff 문장을 「2026-11-25 에 불러 봤고 막히지 않았다」 로 고칩니다. §8 표에는 `cases[].arms.with[].turns`
+    를 더하고, 읽지 않는 칸은 빼거나 따로 표시합니다.
+- agent: silent-failure-hunter
+  file: docs/superpowers/specs/2026-11-25-prose-guard-devices-design.md
+  line: 421
+  severity: SUGGESTION
+  summary: 고침 뒤에 맞추지 않은 글이 둘 있다. (1) Handoff Context 는 `run_evals.py` 를 실제로 부르는 것은
+    「보지 않았다」 고 적는데, Constraints(59줄)와 지휘 기록(484줄)은 막히지 않은 것을 봤다고 적는다. (2) §8(227 ·
+    230줄)은 준비 스크립트를 `fixture.sh` 로 싣는데, 레포의 케이스는 `fixture` 이고 `docs/testing.md` 95줄은
+    `.sh` 로 끝내지 말라고 한다. §8 은 실측 기록이지만 레포에 둘 때 이름이 다르다는 말이 없어, 따라 쓰면 차등 테스트가 준비 스크립트를
+    테스트로 잡는 문제가 되살아난다.
+  plain: 설계문서에 이미 고친 일의 옛 설명이 남아 있어 그대로 따라 하면 같은 문제를 다시 만든다.
+  proposed_fix: 421줄의 「보지 않았다」 를 2026-11-25 에 본 결과로 바꾼다. §8 의 `fixture.sh` 옆에 「레포에
+    둘 때는 이름에서 `.sh` 를 뺀다」 를 한 줄 더한다.
+- agent: code-reviewer
+  file: docs/testing.md
+  line: 95
+  severity: SUGGESTION
+  summary: 새 절은 케이스를 이루는 파일 이름만 대고, `case.yaml` · `prompt.md` · `graders/*.md` 의 실제
+    꼴이나 본으로 볼 케이스를 가리키지 않는다. 표의 다른 장치 행에는 「본:」 경로가 있는데 평가 케이스 행에는 없다. AC1 이 요구한 목록은
+    다 실렸으므로 수용 기준 위반은 아니다. 다만 G2(「그 절만 읽고 케이스 하나를 쓰고 돌릴 수 있다」)에는 한 걸음 모자란다.
+  plain: 평가 케이스를 처음 쓰는 사람이 따라 쓸 예시가 어디 있는지 이 절에 나오지 않는다.
+  proposed_fix: '「자리」 줄이나 표의 평가 케이스 행에 `본: plugins/spec-distill/tests/evals/roadmap-status-arg-reject
+    · roadmap-status-arg-accept` 를 더한다.'
+- agent: silent-failure-hunter
+  file: plugins/spec-distill/tests/evals/roadmap-status-arg-reject/fixture
+  line: 2
+  severity: SUGGESTION
+  summary: '`.git` 이 이미 있으면 준비를 하나도 하지 않고 exit 0 으로 끝나, 부르는 쪽에는 준비가 성공한 것으로 보인다. 평가가
+    빈 폴더에서 시작하지 않는 날이 오면 docs/roadmap.md 없이 케이스가 돌고 종료 코드로는 드러나지 않는다. roadmap-status-arg-accept/fixture
+    의 2행도 같다. 지금은 빈 폴더에서 시작하므로(설계 §1 문턱 3) 실제로 걸리는 경로는 보지 못했다.'
+  plain: 준비를 건너뛰고도 「성공」 이라고 답하는 준비 스크립트다.
+  proposed_fix: 이름에서 .sh 를 뺀 뒤로 차등 테스트가 이 파일을 돌리지 않으므로, 두 파일 모두 건너뛸 때 exit 1 로 끝내
+    준비 실패로 드러나게 한다.
+- agent: silent-failure-hunter
+  file: tools/plugin-evals/run_evals.py
+  line: 70
+  severity: SUGGESTION
+  summary: read_result 가 OSError 를 모두 「결과 파일이 없다」 로 보인다. 결과 파일이 있는데 권한이 없어 못 읽는 경우에도
+    「없다」 고 나온다(chmod 000 으로 재현). 「돌지 못함」 과 0 이 아닌 종료 코드는 지켜지므로 AC6 위반은 아니고, 이유만 틀린다.
+  plain: 파일이 있는데 읽지 못한 것도 「없다」 고 말해, 고치는 사람이 엉뚱한 곳을 찾게 된다.
+  proposed_fix: FileNotFoundError 만 「결과 파일이 없다」 로 두고, 나머지 OSError 는 「결과 파일을 읽지 못했다
+    — %s」 로 오류 글을 싣는다.
+- agent: silent-failure-hunter
+  file: tools/plugin-evals/run_evals.py
+  line: 70
+  severity: SUGGESTION
+  summary: '`read_result` 가 모든 OSError 를 「결과 파일이 없다」 로 보인다. 결과 파일이 있는데 권한이나 I/O 오류로
+    읽지 못해도 같은 이유가 나온다. 권한을 뺀 결과 파일로 재현했다(`돌지 못함 — 결과 파일이 없다`, rc=1). 「돌지 못함」 과 종료
+    코드는 맞고 이유만 틀리다.'
+  plain: 파일이 있는데 못 읽은 경우에도 「없다」 고 알려 원인을 엉뚱한 데서 찾게 한다.
+  proposed_fix: '`except FileNotFoundError:` 는 「결과 파일이 없다」 로 두고, 그 밖의 `except OSError
+    as e:` 는 「결과 파일을 읽지 못했다 (%s)」 로 가른다.'
+- agent: code-reviewer
+  file: tools/plugin-evals/run_evals.py
+  line: 125
+  severity: SUGGESTION
+  summary: 결과 JSON 의 `suite` 가 객체가 아니면 `(result.get("suite") or {}).get(...)` 에서 AttributeError
+    가 난다. `_missing_field` 는 다른 칸의 꼴은 보지만 `suite` 는 보지 않는다. `suite` 에 "x" 와 [1] 을
+    넣어 재현했다. 요약 줄 대신 파이썬 오류가 나오고 종료 코드는 1 이라 거짓 통과는 아니다. 지금 판의 결과 꼴에서는 나지 않고, 꼴이 바뀐
+    새 판에서만 난다.
+  plain: 평가 결과 파일의 모델 칸 꼴이 바뀌면 「돌지 못함」 한 줄 대신 파이썬 오류가 그대로 보인다.
+  proposed_fix: '`suite = result.get("suite")` 로 받고, dict 이고 `modelOverride` 가 비지
+    않은 문자열일 때만 쓴다. 아니면 「기본」 으로 둔다.'
+- agent: pr-test-analyzer
+  file: tools/plugin-evals/run_evals.py
+  line: 125
+  severity: SUGGESTION
+  summary: '`_missing_field` 가 `suite` 를 검사하지 않는다. `"suite": "x"` 인 결과를 주니 `AttributeError`
+    로 끝나고 요약 줄이 나오지 않았다(종료 코드 1). 테스트는 `aggregates` 가 빠진 경우만 본다. 지금 판의 결과는 객체라서 당장
+    생기는 문제는 아니다.'
+  plain: 평가 도구의 새 판이 결과 파일의 꼴을 바꾸면, 「돌지 못함」 한 줄 대신 오류 덤프가 나올 수 있다.
+  proposed_fix: '`suite` 가 객체가 아니면 모델을 「기본」 으로 보이거나 `_missing_field` 에서 걸러 「결과 파일을
+    읽지 못했다」 로 낸다. 그 꼴의 결과를 `test_result_missing_key_is_not_run` 에 subTest 로 더한다.'
+- agent: silent-failure-hunter
+  file: tools/plugin-evals/run_evals.py
+  line: 125
+  severity: SUGGESTION
+  summary: _missing_field 가 suite 의 꼴을 검사하지 않는다. suite 가 객체가 아니면 AttributeError traceback
+    으로 끝나고 요약 줄이 없다(목록을 넣어 재현). costUsd 가 NaN 이면 검사를 통과해 「통과 · … · $nan」 · 종료 코드 0
+    이 나온다(재현). 지금 평가 명령이 이런 결과를 낸다는 증거는 없어 막는 지적으로 보지 않는다.
+  plain: 평가 명령의 새 판이 결과 파일의 꼴을 바꾸면 친절한 안내 대신 파이썬 오류가 나거나 값이 「$nan」 으로 찍힐 수 있다.
+  proposed_fix: _missing_field 에서 suite 가 있는데 dict 가 아니면 "suite" 를, costUsd 가 유한한
+    수가 아니면(math.isfinite) "costUsd" 를 돌려준다. modelOverride 는 비지 않은 문자열일 때만 쓴다.
+- agent: pr-test-analyzer
+  file: tools/plugin-evals/run_evals.py
+  line: 208
+  severity: SUGGESTION
+  summary: 이 PR 의 계획 「Review Focus 2」 는 「Ctrl-C 의 130 등」 이면 「돌지 못함」 을 기대한다. 프로세스 그룹에
+    SIGINT 를 보내 보니 스크립트도 신호를 받아 `KeyboardInterrupt` 오류로 끝났고 표준 출력은 비었다. `test_unknown_rc_is_not_run`
+    은 가짜 `claude` 가 130 을 돌려주는 경우만 재서 이것을 드러내지 못한다. 종료 코드가 0 은 아니라 통과로 보이지는 않는다.
+  plain: 평가를 손으로 중단하면 안내 한 줄 대신 오류 글이 쏟아진다.
+  proposed_fix: '`subprocess.run` 둘레에서 `KeyboardInterrupt` 를 받아 「돌지 못함 — 중단했다」 와 130
+    을 낸다. 고치지 않으면 계획의 「Ctrl-C」 예를 뺀다.'
+- agent: silent-failure-hunter
+  file: tools/plugin-evals/run_evals.py
+  line: 208
+  severity: SUGGESTION
+  summary: '평가 명령을 띄우다 나는 OSError 와 Ctrl-C 가 잡히지 않아 요약 줄 없이 traceback 으로 끝난다. 재현 1:
+    PATH 의 claude 가 없는 인터프리터를 가리키면 FileNotFoundError 가 그대로 올라온다. 파이썬의 기본 종료 코드 1 은
+    이 스크립트에서 「실패」 와 같은 값이다. 재현 2: 프로세스 그룹에 SIGINT 를 보내면 표준 출력이 비고 프로세스는 신호로 죽는다(returncode
+    -2). 계획의 Review Focus 2 는 Ctrl-C 를 「돌지 못함」 · 130 으로 기대한다. test_unknown_rc_is_not_run
+    은 가짜가 130 을 돌려주는 경우만 재서 이 갈래를 보지 못한다. 197행의 tempfile.mkdtemp 도 감싸여 있지 않아, 실패하면
+    같은 꼴이 된다(이것은 읽어서 봄).'
+  plain: 평가 명령이 실행되지 않거나 사람이 중간에 끊으면, 약속한 「돌지 못함 — 이유」 한 줄 대신 파이썬 오류가 쏟아진다.
+  proposed_fix: mkdtemp 와 subprocess.run 의 OSError 를 잡아 not_run("평가 명령을 띄우지 못했다 (%s)"
+    % e) 처럼 이유를 내고 1 을 돌려준다. KeyboardInterrupt 는 not_run("사람이 멈췄다") 를 내고 130 을 돌려준다.
+    사본을 지우는 finally 는 그대로 둔다.
+- agent: silent-failure-hunter
+  file: tools/plugin-evals/run_evals.py
+  line: 208
+  severity: SUGGESTION
+  summary: '`subprocess.run(cmd, env=env)` 의 OSError 를 잡지 않는다. `claude` 가 실행 비트는 있는데
+    실행할 수 없는 파일이면(깨진 설치 · 다른 아키텍처) 요약 줄 없이 traceback 으로 끝난다. 가짜 실행 파일로 재현했다 (`OSError:
+    [Errno 8] Exec format error`). 종료 코드는 0 이 아니라 통과로 보이지는 않는다. 드문 환경이고 AC6 이 이름으로
+    든 갈래도 아니라 막지 않는다.'
+  plain: 평가 명령이 깨져 있으면 「돌지 못함」 한 줄 대신 파이썬 오류가 쏟아진다.
+  proposed_fix: '`except OSError as e:` 를 더해 `not_run("평가 명령(claude)을 실행하지 못했다 (%s)"
+    % e)` 를 내고 1 을 돌려준다. 사본을 지우는 `finally` 는 그대로 둔다.'
+- agent: silent-failure-hunter
+  file: tools/plugin-evals/run_evals.py
+  line: 210
+  severity: SUGGESTION
+  summary: shutil.rmtree(copy, ignore_errors=True) 가 사본 지우기 실패를 말없이 삼킨다. docs/testing.md
+    는 「끝나면 사본을 지운다」 고 적는데, 지우지 못하면 플러그인 전체 사본이 임시 폴더에 남아도 알 길이 없다.
+  plain: 임시 사본을 지우지 못해도 아무 말이 없다.
+  proposed_fix: '지운 뒤 os.path.exists(copy) 이면 표준 오류에 「plugin-evals: 사본을 지우지 못했다 —
+    <경로>」 한 줄을 낸다. 요약 줄과 종료 코드는 바꾸지 않는다.'
+- agent: pr-test-analyzer
+  file: tools/plugin-evals/test_run_evals.py
+  line: 150
+  severity: SUGGESTION
+  summary: 설계 §4 의 「늘 붙이는 것」 가운데 `--scaffold` · `--trust-plugin` · `--allow-tools
+    Bash` · `--ablation none` 을 `run_evals.py` 에서 하나씩 지워도 17개가 모두 통과했다. AC5 가 요구한
+    셋(`--no-publish` · `--max-cost-usd` · `--eval-dir`)에는 단언이 있다. `--no-publish` 를
+    지운 변이는 잡혔다.
+  plain: 평가를 돌리는 데 꼭 필요한 옵션 몇 개는 실수로 빠져도 테스트가 알려 주지 않는다. 돈을 내고 실제로 돌려 봐야 드러난다.
+  proposed_fix: '`test_always_flags_without_cap` 에 `--scaffold` · `--trust-plugin`
+    이 있는지, `--ablation` 다음이 `none` 인지, `--allow-tools` 다음이 `Bash` 인지 보는 단언 네 줄을 더한다.'
+- agent: pr-test-analyzer
+  file: tools/plugin-evals/test_run_evals.py
+  line: 163
+  severity: SUGGESTION
+  summary: §4 는 「늘 붙이는 것」 을 일곱으로 적지만 테스트는 `--eval-dir` · `--no-publish` · `--max-cost-usd`
+    셋만 확인합니다. 사본에서 `--ablation none` · `--trust-plugin` · `--scaffold` · `--allow-tools
+    Bash` 를 하나씩 뺐을 때 네 번 모두 테스트가 통과했습니다. 대조로 `--no-publish` 를 빼면 2개가 실패합니다. AC5 가
+    요구하는 인자는 앞의 셋이라 수용 기준 위반은 아닙니다.
+  plain: 늘 붙어야 하는 인자 넷은 누가 실수로 지워도 테스트가 알려 주지 않습니다. 지워지면 평가가 확인 질문에서 멈추거나, 준비 스크립트나
+    Bash 없이 돌 수 있습니다.
+  proposed_fix: 같은 테스트에 단언을 더합니다. `--ablation` 다음 값이 `none`, `--allow-tools` 다음 값이
+    `Bash` 이고, `--trust-plugin` 과 `--scaffold` 가 있는지 봅니다.
+- agent: pr-test-analyzer
+  file: tools/plugin-evals/test_run_evals.py
+  line: 180
+  severity: SUGGESTION
+  summary: 설계 §4 는 사본은 지우고 결과 JSON 은 남긴다고 적는다. 결과를 읽은 뒤 출력 폴더를 통째로 지우는 변이와, 표준 오류의
+    결과 경로 줄을 없애는 변이가 모두 통과했다. 사본이 지워지는 쪽은 테스트가 잡는다.
+  plain: 돈을 내고 얻은 상세 결과가 사라지게 바뀌어도 테스트가 알려 주지 않는다.
+  proposed_fix: '`test_plugin_copy_resolves_links` 끝에 `--json` 다음 인자의 파일이 남아 있는지와
+    그 경로가 `p.stderr` 에 있는지 보는 단언 두 줄을 더한다.'
+- agent: pr-test-analyzer
+  file: tools/plugin-evals/test_run_evals.py
+  line: 201
+  severity: SUGGESTION
+  summary: '지금 동작은 맞다. 그러나 다음 변이가 모두 통과했다.
+
+    - `_BadArgs` 갈래(`run_evals.py:176`)가 종료 코드 2 를 내게 바꾸기. 2 는 「부분」 의 뜻이다.
+
+    - 폴더 확인(179)을 없애기.
+
+    - `--runs < 1` 확인(182)을 없애기.
+
+    - `valid_cap` 의 `nan` · `inf` 거절을 없애기. `inf` 가 새면 상한 없는 호출이 된다.'
+  plain: 옵션을 잘못 준 실행이 「일부만 돌았다」 로 보이거나, 상한이 무한대인 채로 돌게 바뀌어도 테스트가 잡지 못한다.
+  proposed_fix: '`test_bad_cap_does_not_call` 의 목록에 `nan` · `inf` 를 더한다. 같은 꼴의 subTest
+    로 `--runs 0` · `--runs x` · 모르는 인자 · 없는 폴더를 더해, 평가 명령을 부르지 않고 「돌지 못함」 · 종료 코드
+    1 인지 본다.'

@@ -1,0 +1,82 @@
+{
+ "meta": {
+  "minutes": 2.9,
+  "codex_failed": false,
+  "reason": null,
+  "exit_code": 0
+ },
+ "findings": [
+  {
+   "file": "plugins/quality-gates/skills/quality-pipeline/SKILL.md",
+   "line": 524,
+   "severity": "CRITICAL",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "The new review-before-test ordering leaves findings.yaml, recritic.txt and recritic-map.json writable by repository-controlled differential tests before synthesis, allowing a test running under the same host account to replace the review results and obtain a false clean verdict."
+  },
+  {
+   "file": "plugins/quality-gates/skills/quality-pipeline/SKILL.md",
+   "line": 94,
+   "severity": "CRITICAL",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "The new cleanup unconditionally deletes files under RD after setup --ensure, whose early return at setup-qg.sh:174 precedes the symlink checks, so a direct skill invocation with a linked session directory containing an unfinished result.md can delete files outside the repository."
+  },
+  {
+   "file": "plugins/quality-gates/skills/quality-pipeline/SKILL.md",
+   "line": 740,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "A synth.out truncated after 'verdict: not-certified' and its singular reason line passes the three mandatory-key checks but supplies neither --defect nor --reason to verdict.py, which silently renders clean."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/synthesize_findings.py",
+   "line": 669,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "The suggested-fixes section interpolates the raw reviewer-supplied file name, so a value containing a newline followed by 'reasons: [trivia]' injects a reason that the new Final verdict parser reads from the entire report and changes a clean verdict to not-certified."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/synthesize_findings.py",
+   "line": 453,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "Using 'or []' before container validation converts malformed re-critic responses such as 'verdicts: false' and 'added: {}' into valid empty lists, allowing an iteration with zero detections to claim successful re-critique and return clean."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/discover-spec.sh",
+   "line": 79,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "Although discovery reads the spec from HEAD into the intent file, it returns the original working-tree path to test-scope-validator, so an uncommitted edit or subsequent symlink replacement lets that reviewer consume different or outside-repository content."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/discover-spec.sh",
+   "line": 88,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "Only the initial truncation of OUT is checked, so a failing git log or a disk-full error while writing commit messages or appending the PR body still produces successful intent metadata and exit 0 with incomplete content."
+  },
+  {
+   "file": "plugins/quality-gates/scripts/run_codex_reviewer.sh",
+   "line": 160,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "Codex independently rediscovers intent on every iteration even though P3 freezes and announces one source for all reviewers, so a PR edit or transient gh failure can give Codex different blocking requirements from the other reviewers and re-critic."
+  },
+  {
+   "file": "plugins/quality-gates/skills/quality-pipeline/SKILL.md",
+   "line": 72,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "Subdirectory execution still freezes project_dir to pwd while setup and Git scope paths use the repository root, so starting in repo/pkg can resolve a finding for pkg/a.py as repo/pkg/pkg/a.py during Retry and place runtime evidence in a different session directory."
+  }
+ ]
+}

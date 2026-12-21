@@ -1,0 +1,11 @@
+mode: range
+status: ok
+reason: -
+spec: d4d9dbe87599318d80c0e33a22e6ca3f2dc7b167..b1a6d5d8203b7b0b59ca440c91efee5c7b440b9c
+start: d4d9dbe87599318d80c0e33a22e6ca3f2dc7b167
+end: b1a6d5d8203b7b0b59ca440c91efee5c7b440b9c
+end_from: given
+end_ref: -
+commits: 47
+files: 55
+head_is_end: yes

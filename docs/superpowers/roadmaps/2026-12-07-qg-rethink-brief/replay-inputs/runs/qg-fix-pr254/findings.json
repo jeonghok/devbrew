@@ -1,0 +1,446 @@
+{
+ "meta": {
+  "cost": 35.5317796,
+  "ms": 683000,
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "is_error": false,
+  "denials": 1,
+  "verdict": "qg: defect · 막는 지적 15 · 선택 27 · 차등 새 실패 0 · e2e 안 함 · e71544f1"
+ },
+ "findings": [
+  {
+   "file": "docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md",
+   "line": 137,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "걸음 7 정리를 문서대로 하면 번호가 적힌 머지된 에픽이 모두 「머지됨」에서 빠진다. 같은 문서의 두 규칙이 부딪친다. 137 · 372 · 390행은 「`## 에픽 PR` 만 남기면 정리 뒤에도 같은 번호로 머지됨」이라 약속한다. 그런데 144행은 「캐시(`## PR`)에 그 번호 줄이 없으면 판정 없음」이다. 구현도 둘을 그대로 따른다. conducting.md:78 은 「`## 에픽 PR` 은 남기고 나머지를 비운다」라서 `## PR` 도 비운다. 그러면 `conductor_state.recorded_cache_row` 가 (번호, None)을 내고, `roadmap_status.merged_by_number`(539-540행)가 근거 None 을 돌려준다. 적은 번호가 있으면 `judge`(731-744행)가 거기서 끝나므로 머지 커밋 · 머지 문면으로도 내려가지 않는다. 결과로 끝난 로드맵의 에픽이 구현 끝 · 준비 등으로 되돌아가고, `ledger roadmaps` 가 그 로드맵을 다시 미완료로 센다. 표지를 이미 푼 뒤라, 누가 다시 지휘해 `pr-refresh` 를 부르기 전에는 풀리지 않는다. 이 변경 전에는 `## PR` 을 비워도 머지 커밋으로 머지한 에픽은 머지됨으로 남았으니 회귀다. 테스트도 이 경로를 재지 않는다. AC19 테스트는 문장 락과, PR 줄을 다시 채우는 `pr-refresh --reset` 만 본다. test_roadmap_status.sh 의 X40(번호는 있고 캐시 줄은 없음)은 오히려 「머지됨 아님」을 기대값으로 단언한다. 593행의 「AC1–AC21 은 모두 구현됨」도 AC19 에서는 사실이 아니다. (docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md AC19)"
+  },
+  {
+   "file": "docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md",
+   "line": 446,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "예약 밖 테스트 파일 하나가 등록되지 않은 채 고쳐졌다. 설계 Constraints는 「R14 예약 밖 파일은 ## Files to Modify 에 적고 이 브랜치의 로드맵 커밋으로 등록한다」고 요구한다. 커밋 4c6cf946이 plugins/spec-distill/tests/test_roadmap_model.py를 고쳤다(ReadFailed 「짧게 읽음」 단언). 이 파일은 Files to Modify, 미룸 표, 로드맵 R14의 경로 예약 어디에도 없고 어느 에픽도 예약하지 않았다. 같은 종류의 누락인 test_coverage_scope.py는 미룸 표에 올리고 5e0f1490으로 등록했는데, 이 파일은 빠졌다. 실행 동작에는 영향이 없다. 다만 병렬로 가는 R9와의 겹침 계산이 이 파일을 보지 못한다."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md",
+   "line": 602,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "comment-analyzer",
+   "text": "The 미룸 table names only test_coverage_scope.py as a file edited outside the R14 reservation and Files to Modify. plugins/spec-distill/tests/test_roadmap_model.py was also edited (commit 4c6cf946, ReadFailed \"짧게 읽음\" assertions). It is in neither Files to Modify, nor the R14 경로 예약 in roadmap.md, nor any 미룸 row, and no other epic reserves it. This breaks the document's own constraint at line 94: files outside the reservation are listed in Files to Modify and registered by a roadmap commit. I compared every file changed in ad7efbb6..HEAD with the reservations. Apart from shared files and docs/superpowers documents, this is the only one missing. (docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md Constraints \"경로 예약\"; no AC number applies)"
+  },
+  {
+   "file": "plugins/spec-distill/references/conducting.md",
+   "line": 78,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "걸음 7 정리 문장이 `## 에픽 PR` 만 남기고 나머지를 비우라고 해서 `## PR` 캐시도 비워진다. 번호가 적힌 브랜치는 `merged_by_number` 만 타고, 캐시 줄이 없으면(row None) 근거 None 과 「PR #N 이 PR 캐시에 없다」만 낸다 (`roadmap_status.py` 의 `merged_by_number` · `judge`). 이름 · 머지 커밋 추정으로도 내려가지 않는다. 그래서 정리 직후 번호를 적은 머지된 에픽이 모두 「머지됨」에서 빠져 「준비」 · 「구현 끝」 등으로 돌아가고, `ledger roadmaps` 는 끝난 로드맵을 끝나지 않은 것으로 다시 보인다. 같은 줄의 「정리 뒤에도 상태 계산이 같은 번호로 머지를 판정한다」와 반대다. 변경 전에는 기계 상태를 비워도 머지 커밋 · 머지 문면으로 머지됨을 알아봤으므로 회귀다. 테스트는 문장의 존재와 캐시를 다시 채우는 `pr-refresh --reset` 경우만 재고, `## PR` 이 빈 정리 뒤 상태는 재지 않는다. 오히려 X40 픽스처가 「캐시에 번호가 없으면 머지됨 아님」을 고정한다 (AC19)."
+  },
+  {
+   "file": "plugins/spec-distill/references/conducting.md",
+   "line": 78,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "The step 7 cleanup (\"`## 에픽 PR` 은 남기고 나머지를 비운다\") also empties the `## PR` cache, so merged epics with a recorded number stop being judged as merged. That is the opposite of AC19, and no test covers it. For a recorded number, roadmap_status.judge uses only recorded_cache_row and never falls back to merged_by_git. With `## PR` empty it gets (number, None), and merged_by_number returns \"PR #N 이 PR 캐시에 없다\" with no merge verdict. The X40 fixture in test_roadmap_status.sh already pins this \"number recorded, no cache row → not merged\" result. Before this change step 7 emptied everything, and merge-commit epics were still found through merged_by_git, so this is a regression for them. After cleanup the finished epics fall back to an unfinished stage, and `ledger roadmaps` lists the completed roadmap as unfinished again. The only AC19 behaviour test (RecordThenStatus in test_conductor_ledger.py) covers `pr-refresh --reset`, which refills `## PR`. The step 7 tests check only the wording. The design doc repeats the wrong claim at lines 137 and 372, and line 593 says every AC is implemented. (docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md AC19)"
+  },
+  {
+   "file": "plugins/spec-distill/references/conducting.md",
+   "line": 78,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "걸음 7 은 「## 에픽 PR 은 남기고 나머지를 비운다」고 지시하므로 ## PR 캐시도 비워진다. 번호 판정은 ## PR 에 그 번호의 줄이 있어야만 머지됨을 낸다. conductor_state.recorded_cache_row 가 (번호, None) 을 돌려주고, roadmap_status.merged_by_number 는 「PR #N 이 PR 캐시에 없다」와 함께 판정 없음을 낸다. 적은 번호가 있으면 이름·이력 길로도 내려가지 않는다. 그래서 절차대로 정리하면 번호가 적힌 머지된 에픽이 모두 머지됨에서 빠져 「준비」나 「구현 끝」 같은 단계로 돌아간다. 같은 줄의 「정리 뒤에도 상태 계산이 같은 번호로 머지를 판정한다」와 AC19 의 정리 뒤 요구에 어긋난다. 테스트는 문장만 보거나(test_conducting_reference.sh 327-337행) ## PR 을 다시 채우는 --reset 만 재고, test_roadmap_status.sh 의 X40(1924행)은 「번호 있음 · 캐시 줄 없음 → 머지됨 아님」을 기대값으로 고정한다. (docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md AC19)"
+  },
+  {
+   "file": "plugins/spec-distill/references/conducting.md",
+   "line": 78,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "comment-analyzer",
+   "text": "이 줄은 「## 에픽 PR 은 남기고 나머지를 비운다 … 정리 뒤에도 상태 계산이 같은 번호로 머지를 판정한다」고 적었는데, 코드와 맞지 않는다. 「나머지」에는 ## PR 캐시가 든다. 번호 판정은 그 캐시 줄이 있어야만 머지됨을 낸다. 캐시 줄이 없으면 merged_by_number 는 RECORDED_MISSING 정보만 내고 끝나며, judge 는 번호가 있으면 머지 커밋 · 이력 길로 내려가지 않는다. 그래서 정리 직후 번호가 적힌 머지된 에픽이 모두 머지됨이 아니게 된다. 이 변경 전에는 캐시를 비워도 머지 커밋으로 판정했으니 이 변경이 만든 회귀다. AC19 의 「정리 뒤」 쪽은 테스트되지 않았다. (docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md AC19)"
+  },
+  {
+   "file": "plugins/spec-distill/references/conducting.md",
+   "line": 78,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "걸음 7에서 에픽 PR 번호만 남기고 PR 캐시를 비우면 merged_by_number가 판정 근거를 잃어 정리 직후 머지된 에픽이 다시 미완료로 바뀝니다(AC19)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 648,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "기계 상태를 못 읽는 로드맵에서 `ledger roadmaps` 가 사실과 다른 사유를 낸다. 보류된 블록은 「알 수 없음」이고 exit 은 3 이지만 `unknown_reasons` · `format_errors` 가 비어 있어, JSON 을 정상으로 읽었는데도 「검사 불가 — 상태 계산 출력을 읽지 못했다(rc 3)」 가 나온다. 실제 사유(머지 판정 보류 · `pr-refresh --reset` 등 할 일)는 사라진다. 이 변경 전에는 같은 입력이 rc 1 이라 남은 에픽 수가 나왔다. 설계문서가 이 레포의 지휘 기계 상태라고 적은 옛 4칸 PR 줄이 바로 이 입력이다. 테스트는 머리말 깨짐 · source_brief 없음 · JSON 아님 셋만 재고 깨진 기계 상태는 재지 않는다. (docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md AC13 · AC21)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 648,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "`ledger roadmaps` prints a false reason when merge judgement is held because of a broken machine state. In that case the status report is valid JSON with exit=3, but unknown_reasons and format_errors are both empty. `_one_line(reasons[0]) if reasons else unread` then prints \"검사 불가 — 상태 계산 출력을 읽지 못했다(rc 3)\". The output was read correctly; the real cause and its fix (for example `ledger pr-refresh … --reset`) sit in blocks[].reason and are dropped. Before this change a broken machine state gave exit 1, so this path was not reached, and the cell said only \"검사 불가\" with no false cause. The old 4-column PR rows the design records for this repo trigger it directly. The tests cover only an unreadable frontmatter, a format error and non-JSON output. (docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md AC13, AC21)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 648,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "같은 보류 상태에서 ledger roadmaps 가 틀린 사유를 낸다. 상태 계산의 JSON 은 정상으로 읽혔다. 하지만 unknown_reasons · format_errors 가 비어 있어 unread 문구로 떨어진다. 출력은 「검사 불가 — 상태 계산 출력을 읽지 못했다(rc 3)」 다. 실제 원인은 깨졌거나 옛 판인 기계 상태이고, 할 일은 --reset 이나 파일 고치기다. 이 사유 칸은 사람이 할 일을 알게 하려고 이 변경이 새로 넣은 것이다. 지금 테스트는 JSON 이 아닌 출력과 형식 오류만 재서 이 갈래를 놓친다. (docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md AC13 · AC21)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 648,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "기계 상태 오류로 블록만 알 수 없음이 된 경우 정상 JSON의 블록 reason에 복구 방법이 있어도 ledger roadmaps가 이를 무시하고 상태 계산 출력을 읽지 못했다고 잘못 안내합니다(AC13)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 694,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "새 에픽 PR 절이 일반 ledger add에도 노출되어 표지를 가진 세션이 --section \"에픽 PR\"으로 pr-record의 브랜치 소속·교차 레포·기본 브랜치 검증을 모두 건너뛰고 번호를 기록할 수 있습니다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 696,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "레포 설정의 마지막 칸에 실제 CR 문자를 포함한 `test_command · make test\\r- test_command · make check`를 주면 쓰기 검사는 한 행으로 통과하지만 파일을 다시 읽을 때 두 행으로 분리되어 중복 키가 만들어집니다(AC11)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 950,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "pr-handoffs와 audit은 일반 _status의 브랜치만 순회하므로 기본 블록의 기존 브랜치가 아직 머지되지 않은 동안 로드맵 사본이 추가한 브랜치에 정상 기록된 PR의 인계와 리뷰 반영 내역을 누락합니다(AC18)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 1037,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "두 에픽이 같은 브랜치에 서로 다른 PR 번호를 기록하면 epic_of가 첫 에픽만 보관하므로 목록 한도 밖에 있는 두 번째 에픽의 PR은 별도로 조회되지 않고 기존 캐시에서도 삭제됩니다(AC3·AC19)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 1050,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "PR 불일치 경고의 복구 명령에 실제 로드맵 경로를 셸 인용 없이 삽입하여 공백이 있는 경로에서는 명령이 실패하고 셸 메타문자가 있는 경로에서는 복사 실행 시 별도 명령이 실행될 수 있습니다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 1075,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "pr-record --drop이 URL의 origin 대조보다 먼저 실행되어 다른 저장소의 PR URL을 넘겨도 번호가 같으면 현재 저장소의 기록을 삭제하고 성공합니다(AC1)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/control_plane.py",
+   "line": 398,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "같은 보류 상태에서 `control_plane.py show --tasks` 가 복구 사유 없이 「검사 불가 — 상태 계산이 3 을 냈다」 만 내고 rc 3 으로 끝난다. `tasks_output` 은 exit 3 이면 `format_errors` · `unknown_reasons` 만 모으고 블록의 `reason` 은 보지 않는다. 이 명령은 지휘 순환 걸음 1 에서 `ledger claim` · `pr-refresh` 보다 먼저 돌고, 손 절차 1 은 이 표준 오류의 사유를 사용자에게 그대로 보이라고 한다. 이 변경 전에는 같은 입력이 rc 1 이라 작업 목록이 나왔다. `--tasks` 를 깨진 기계 상태로 돌리는 테스트는 찾지 못했다. (docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md AC21)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/control_plane.py",
+   "line": 398,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "`control_plane.py show --tasks` hides the recovery reason under the new hold. tasks_output joins only format_errors and unknown_reasons for exit 3. Both are empty for an AC21 hold, so stderr says only \"검사 불가 — 상태 계산이 3 을 냈다\". This change made the case reachable: a broken machine state used to exit 1 and still produced the task list. conducting.md step 1 tells the conductor to show this stderr reason to the user verbatim on rc 3, so the user sees neither which file is broken nor the `--reset` command. The existing code is outside the diff; the cause is the new exit-3 path in roadmap_status.compute. (docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md AC21)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/control_plane.py",
+   "line": 398,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "기계 상태를 못 읽어 머지 판정을 보류하면, 그 사유가 블록의 reason · warnings 에만 실리고 unknown_reasons 에는 들어가지 않는다. exit_code 는 「알 수 없음」 블록 때문에 3 을 낸다. tasks_output 은 rc 3 에서 format_errors 와 unknown_reasons 만 읽는다. 그래서 control_plane.py show --tasks 는 작업 목록 없이 「검사 불가 — 상태 계산이 3 을 냈다」 만 낸다. 기계 상태 경로도 --reset 안내도 없다. 이 변경 전에는 같은 상태가 경고(rc 1)였고 작업 목록이 나왔다. 이 명령은 지휘 걸음 1 에서 claim 보다 먼저 돈다. 손 절차 1 은 rc 3 이면 이 표준 오류 사유를 사용자에게 그대로 보이라고 한다. 옛 4칸 PR 줄이 남은 레포는 8.9.0 으로 올린 직후 이 상태가 된다. AC21 의 「복구 사유(그 사유의 할 일 포함)를 보인다」 를 어긴다. (docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md AC21)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_check.py",
+   "line": 80,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "pattern_error가 re.error만 처리하여 `x{4294967296}`처럼 컴파일 중 OverflowError가 발생하는 정규식을 ledger add에 넘기면 요구된 rc 2 대신 예외 추적으로 종료됩니다(AC11)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/roadmap_status.py",
+   "line": 1126,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "기계 상태를 못 읽어 판정을 보류할 때(`pr_reason`) 종료 코드는 3 이 되지만, 사유는 블록의 reason · warnings 에만 들어가고 `report[\"unknown_reasons\"]` 에는 들어가지 않는다. 종료 코드 3 의 사유를 `unknown_reasons` · `format_errors` 에서만 읽는 소비자들이 복구 사유를 잃는다. (1) `conductor_ledger.py` 641 · 648줄 `c_roadmaps` 는 JSON 을 정상으로 읽고도 「검사 불가 — 상태 계산 출력을 읽지 못했다(rc 3)」라는 틀린 사유를 낸다. (2) `control_plane.py` 398줄 `show --tasks` 는 작업 목록 없이 「검사 불가 — 상태 계산이 3 을 냈다」만 낸다. 지휘 걸음 1 은 이 사유를 사용자에게 그대로 보이라고 한다. (3) `roadmap_write.py` `stages` 는 「머지 여부를 알 수 없다 — A1 · A2」처럼 에픽 이름만 낸다. 변경 전에는 이 상태가 종료 코드 1 이라 (1)은 에픽 수를, (2)는 작업 목록을 냈다. 옛 4칸 PR 줄이 남은 기계 상태(설계문서가 이 레포의 현재 상태라고 적은 것)가 바로 이 길을 타는데, 해야 할 일인 `pr-refresh … --reset` 이 이 세 표면에 나오지 않는다 (AC21 의 복구 사유 보이기, AC13 의 검사 불가 행 사유)."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_repo_literals.sh",
+   "line": 194,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "codex-reviewer",
+   "text": "재대입 검사가 판정 줄과 첫 git add 줄 사이의 완전한 줄만 검사하므로 check-path의 실패 처리 블록 뒤 같은 줄에 `; SEED=other.md`를 붙이면 검증받지 않은 경로를 커밋하는 펜스가 새 검사를 통과합니다."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md",
+   "line": 451,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "Files to Modify says the implementation PR's reservation update changes both roadmap.md and R14.md. Line 603 of the same document says that is wrong: the reservation is drawn only in the roadmap block and R14.md stayed byte-identical. The known-wrong sentence was left in place and deferred to R14, the epic that is finishing, so nobody will pick it up."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md",
+   "line": 500,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "Line 500 still records as a live decision that the conductor writes the number of an open PR by itself at the next 걸음 1. U9 removed that behavior, and the README and conducting.md now say no such step exists. U9 (line 487) lists the judgements it replaces, but this README line is not among them, so it reads as still in force. Line 507 also cites \"(AC19)\" for the removed auto-fill rule, while AC19 now covers 걸음 7 cleanup."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md",
+   "line": 561,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The D21 row says §8 answers 「새로 여는 위험 셋」, but §8 lists four (lines 272-275). The fourth, PRs whose number was never recorded under U9, is the one the count misses."
+  },
+  {
+   "file": "docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md",
+   "line": 561,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "새 위험의 개수가 본문과 대조표에서 다르다. ## 번호 대조의 D21 행은 「새로 여는 위험 셋」이라 적었지만, §8의 「이 설계가 새로 여는 위험」 목록(272-275)은 넷이다. U9 반영 때 넷째(번호를 적지 않은 PR은 추정 길에 남음)가 늘었는데 대조표는 고치지 않은 것으로 보인다."
+  },
+  {
+   "file": "plugins/spec-distill/README.md",
+   "line": 150,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "새로 넣은 문장은 번호를 적은 에픽을 그 PR 로만 판정한다고 말한다. 그런데 바로 뒤의 기존 문장은 「다만 브랜치 끝이 기본 브랜치 머지 커밋의 둘째 부모면 PR 캐시와 상관없이 머지됨입니다」 라고 예외처럼 이어진다. judge 는 번호가 있으면 merged_by_tips 를 부르지 않으므로, 이 예외는 번호 없는 브랜치에만 맞다."
+  },
+  {
+   "file": "plugins/spec-distill/README.md",
+   "line": 150,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "「그 PR 로만 머지를 판정합니다」 바로 뒤에 「다만 브랜치 끝이 기본 브랜치 머지 커밋의 둘째 부모면 PR 캐시와 상관없이 머지됨입니다」가 범위 없이 이어진다. 뒤의 「머지 뒤 커밋이 더 붙은 브랜치는 머지됨이 아닙니다」 · 「캐시가 없으면 머지 커밋과 … 로 알아보고」도 같다. 번호가 적힌 브랜치에서는 셋 다 거짓이다. roadmap_status.py 51줄의 NOTICE 첫 문장도 같은 모호함이 있다."
+  },
+  {
+   "file": "plugins/spec-distill/references/roadmap-ontology.md",
+   "line": 38,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "이 변경이 다시 만들 수 없는 기록 ## 에픽 PR 을 기계 상태에 더했지만, 「기계 상태」 행은 그대로다. 담는 것 목록에 에픽 PR 번호가 없고, 다시 만들 수 없는 것이 쌓인 기록뿐이라고 적혀 있다. README 142줄과 conducting.md 14 · 78줄의 설명과도 어긋난다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 510,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "`pr-refresh` 가 「적은 PR #N 이 브랜치와 맞지 않는다」고 경고해도 번호 기록은 남는다(설계 §2). 그 뒤 `_prs` 는 `gh pr view <N> --json number,state,body` 만 물어 head · 교차 레포를 대조하지 않는다. 그래서 `pr-handoffs` · `audit` · `review-pack` 은 어긋난 PR 의 인계 절을 경고 없이 이 에픽 것으로 싣는다. 상태 계산은 같은 상황을 판정 없음으로 두므로 표면끼리 어긋난다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 705,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "함수 안 import 주석 「함수 안 — merge_check 는 이 모듈을 부르지 않는다」는 순환 import 가 없다는 뜻이다. 그러면 오히려 모듈 맨 위에 두어도 된다는 근거가 되어, 함수 안에 둔 까닭이 되지 않는다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/conductor_ledger.py",
+   "line": 1045,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "적은 번호 하나를 gh 가 찾지 못하면 pr-refresh 전체가 rc 3 으로 멈추고, 다른 브랜치의 캐시도 저장되지 않는다. 예: origin 을 다른 레포로 옮겨 그 번호가 없어진 경우다. 메시지는 「gh 실패(rc 1): …」 뿐이라, 어느 에픽 · 브랜치의 기록 때문인지와 --drop 으로 풀 수 있다는 것이 없다. 다시 돌려도 같은 자리에서 멈춘다. 번호가 어긋난 경우에는 멈추지 않고 안내하는데, 번호가 없는 경우만 안내가 없다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/roadmap_status.py",
+   "line": 551,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "정보 줄의 조건이 tip != head 뿐이다. 예를 들어 GitHub 의 「Update branch」 로 PR head 만 앞서고, 머지 뒤 원격 브랜치가 지워져 prune 됐다고 하자. 로컬 끝은 PR head 의 조상인데도 「머지 뒤 브랜치에 커밋이 더 붙었다」 가 나온다. 머지 판정은 바뀌지 않고, 조건 자체는 설계 §2 의 글자(「다르면」)와 같아서 막는 지적으로 올리지 않았다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/roadmap_status.py",
+   "line": 566,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "read_pr_cache docstring 의 「깨졌으면 빈 캐시로 가고」가 새 보류 동작을 가린다. 이제 사유가 있으면 compute 가 모든 브랜치의 머지 판정을 보류한다(AC21). docstring 은 빈 캐시로 계속 계산하는 옛 동작처럼 읽힌다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/roadmap_status.py",
+   "line": 587,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "기계 상태 폴더는 로드맵의 부모 폴더 이름만으로 정해진다(conductor_state.machine_dir). 부모 폴더 이름이 같은 로드맵 둘은 파일 하나를 함께 본다. 한쪽만 지휘했으면 다른 쪽은 「다른 로드맵의 기계 상태다」 오류를 받는다. 이제 이 오류가 판정 보류가 되어, 그 로드맵은 계속 「알 수 없음」 이다. 전에는 경고만 달고 판정했다. 붙는 할 일 「기계 상태 파일에서 그 자리를 고친다」 를 따르면 다른 로드맵의 멀쩡한 상태를 망가뜨린다. AC21 의 글자에는 맞는 동작이라 선택 사항으로 둔다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/roadmap_status.py",
+   "line": 850,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "조건은 in cached 에서 has_pr(...) 로 넓어졌는데 문구는 「PR 캐시에 그 브랜치의 PR 이 있어」 그대로다(860 도 같음). 번호만 적혀 있고 캐시 줄이 없으면 같은 블록에 「PR #N 이 PR 캐시에 없다」와 함께 나와 서로 모순된다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/state_path.py",
+   "line": 5,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "모듈 docstring 의 「a bare common dir keeps it inside: <common dir>/.claude/spec-distill」 이 이 변경이 지원하기 시작한 `.git` 이름 bare 레포에는 맞지 않는다. state_root_for_common 은 이름이 `.git` 이면 부모를 쓰고, 새 테스트 bare_dotgit 도 상태 폴더를 `$BD/.claude/spec-distill`(공용 디렉토리 밖)에서 확인한다. 이 변경은 ensure_state_root 의 docstring 만 고쳤다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/state_path.py",
+   "line": 142,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "ensure_state_root docstring 에서 옛 문장의 이유(「상태 루트가 그 안이라」)를 지우고 조건만 남겼다. .git 이름의 bare 레포에서 추적 검사를 건너뛰어도 안전한 이유를 알 수 없다."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_conductor_ledger.py",
+   "line": 2104,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "AC11 은 읽는 쪽 함수 둘(`merge_layers` · 정규식 검사)을 바꾸면 쓰는 쪽 판정도 바뀌는 테스트를 말하는데, `test_reader_function_drives_writer` 는 `pattern_error` 만 바꿔 본다. 빈 값 검사를 `c_add` 안에 따로 지어도 지금 테스트는 통과한다."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_conductor_ledger.py",
+   "line": 2122,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "test_end_to_end_merge_check_accepts never runs merge_check. It calls repo_settings_rows, merge_layers and pattern_error directly, so it would miss a later change in how suite_settings or run reads the machine state. AC11 asks for an end-to-end check. I found no current mismatch between the write side and the read side."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_repo_literals.sh",
+   "line": 154,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "새 재대입 탐지는 직접 판정받은 변수만 본다. AUDIT_F 처럼 판정받은 변수에서 나온 변수는 git add 전에 AUDIT_F=\"/다른/경로\" 나 AUDIT_F=\"$(head -1 목록)\" 으로 다시 대입해도 통과한다. covered_vars 가 변수를 쓰지 않는 대입 줄을 lines 에서 빼기 때문이다. 이 구멍은 변경 전부터 있었고, 지금 문서의 펜스에는 그런 줄이 없다."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_review_handoff_order.sh",
+   "line": 85,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "AC12 단언은 check_deps.py superpowers --plugin-root 와 「멈추지 않는다」만 본다. --base 와 기준 폴더 안내가 빠져도 GREEN 이다. 그러면 명령은 늘 「판을 확인하지 못했다」만 내고 종료 코드는 0 이라, 판 확인이 조용히 무력해진다. 결과를 첫 메시지에 보이라는 부분도 잠기지 않았다."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_roadmap_status.sh",
+   "line": 575,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "bindings() docstring 은 「모듈 어디서든 name 을 묶는 자리」 와 「match 의 이름」 을 모두 센다고 하고, str_constant_only() 는 「다른 바인딩이 하나라도 있으면 거짓」 이라고 한다. 코드는 MatchAs · MatchStar 의 name 만 보므로 `case {**NAME}`(ast.MatchMapping.rest)은 세지 않는다. 별표 import 도 세지 않는데, 이 한계는 설계문서 미룸에만 있고 docstring 에는 없다."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_roadmap_status.sh",
+   "line": 1057,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "`lock_rows` 의 대조 LOCKREV · LOCKNODEP 이 실제 로드맵의 R9 · R12 · R14 의존과 경로 예약에 기댄다. 재분해로 R9 가 R14 에 의존하게 되거나 예약이 바뀌면 함수가 맞아도 RED 가 된다."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_roadmap_status.sh",
+   "line": 1057,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "LOCKDEP·LOCKREV·LOCKNODEP 대조가 실제 로드맵의 R9·R12·R14 의존과 예약에 기댄다. 예를 들어 R9 에 R14 의존을 더하면 규칙은 그대로인데 LOCKNODEP 이 RED 가 된다."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_roadmap_status.sh",
+   "line": 1849,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "번호 길의 두 갈래에 단언이 없다(설계문서 `## 미룸` 도 적어 둔 빈칸). (1) 적은 PR 의 mergeCommit 이 되돌려졌을 때의 「머지 뒤 되돌림」 경고. (2) 적은 번호가 캐시에 없고 결정 기록에 머지 줄이 있을 때 그 줄을 적용하지 않는 것(`has_pr`). (2)에서 결정 기록 쪽 `has_pr` 가 `br in cached` 로 되돌아가면 캐시에 없는 번호의 에픽이 손 머지 줄로 거짓 머지됨이 되는데, 지금 X40 · Z40 픽스처에는 머지 줄이 없어 통과한다. 지금 코드는 맞다."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_roadmap_status.sh",
+   "line": 1949,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "The AC21 fixture breaks a `## PR` row, but AC21 describes a broken number record. Both go through parse_machine today, so the behaviour is correct. A later change that skipped bad `## 에픽 PR` rows could bring back the name-based false merge without failing this status-level test."
+  },
+  {
+   "file": "shared/tests/fixtures/docreview/cases.sh",
+   "line": 42,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "case_put_snap_failure_counted 머리 주석은 공유 픽스처 거절 한 경우만 말한다. 함수는 실패 셋(공유 픽스처 거절 · 원장 읽기 실패 · 문서 복사 실패)을 잰다. 41행의 「put_snap 의 거절은 `no` 로 실패를 센다」 도 나머지 둘을 빠뜨린다."
+  },
+  {
+   "file": "shared/tests/fixtures/docreview/cases.sh",
+   "line": 187,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "next_round 를 거치는 put_doc 실패는 여전히 서브셸에서 사라진다. 이 변경으로 put_doc 은 원장 읽기 · 복사 실패도 no 로 센다. 하지만 df=\"$(next_round …)\" 꼴 일곱 자리에서는 put_doc 이 $(…) 안에서 돌아 그 수가 바깥에 남지 않는다. AC14 는 put_snap 만 요구하므로 요구 위반은 아니다."
+  },
+  {
+   "file": "shared/tests/fixtures/docreview/cases.sh",
+   "line": 3830,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "put_snap is still called inside a subshell indirectly. ac2_diff calls it at lines 3830 and 3832, and case_AC2_append_new_item_only calls ac2_diff as \"$(ac2_diff …)\" at lines 3837-3839, so the failure count from `no` is lost there. The absence check in test_writer_trust_notice.sh looks only for the literal `$(put_snap` and cannot see this, which makes the comment at line 41 (\"`$(...)` 안에서 부르지 않는다\") inaccurate. It is not a silent pass: if put_snap refuses, round 2 does not open and the assert_eq on the output should still fail. Only the count and the named cause are affected. (docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md AC14)"
+  },
+  {
+   "file": "shared/tests/test_writer_trust_notice.sh",
+   "line": 74,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "새 주석의 「렌더 셋째 줄이 유일한 자리」 가 사실과 다르다. 같은 공시는 gate JSON 의 writer_trust_notice(docreview_state.py:2563)와 spec-distill README `## 한계` 첫 줄에도 있다. 이 파일의 바로 아래 단언과 docreview_state.py:2188 주석이 그것을 말한다."
+  },
+  {
+   "file": "shared/tests/test_writer_trust_notice.sh",
+   "line": 119,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "부재 단언은 글자 $(put_snap 만 찾는다. cases.sh 3827행의 ac2_diff 는 안에서 put_snap 을 부르고, 그 함수가 3837-3839행에서 $(ac2_diff …) 로 불린다. 그래서 거기서 난 실패 수는 여전히 서브셸에서 사라진다. $(next_round …) 안의 put_doc 도 같다. 바깥 단언이 결과를 비교하므로 조용한 통과로 이어질 가능성은 낮아 보인다."
+  }
+ ]
+}

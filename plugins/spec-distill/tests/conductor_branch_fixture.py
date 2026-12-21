@@ -98,6 +98,18 @@ class StateRepo(unittest.TestCase):
             self.g("remote", "set-head", "origin", "--auto", repo=d)
         return d
 
+    def partial_clone(self, label: str) -> Path:
+        """blob 없이 받은 클론(`--filter=blob:none`) — 체크아웃한 기본 브랜치의 blob 만 받고 나머지는 원격(promisor)에만 있다.
+        이 클론에서 빠진 blob 을 읽는 git 은 GIT_NO_LAZY_FETCH 가 없으면 원격에서 받아 온다."""
+        self.g("config", "uploadpack.allowFilter", "true", repo=self.o)
+        return self.clone(label, "--filter=blob:none")
+
+    @staticmethod
+    def has_object(repo: Path, oid: str, fetch: bool = False) -> bool:
+        """그 객체가 클론의 객체 저장소에 있는가. fetch 면 빠진 것을 원격에서 받아 와서라도 찾는다(양성 대조)."""
+        env = ENV if fetch else dict(ENV, GIT_NO_LAZY_FETCH="1")
+        return subprocess.run(["git", "cat-file", "-e", oid], cwd=str(repo), env=env, capture_output=True).returncode == 0
+
     def put(self, files: dict, repo=None, message: str = "files") -> None:
         """기본 브랜치에 파일을 커밋해 올린다."""
         repo = repo or self.w

@@ -1,0 +1,214 @@
+{
+ "meta": {
+  "cost": 22.878376999999993,
+  "ms": 1480000,
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "is_error": false,
+  "denials": 0,
+  "verdict": "qg: defect · 막는 지적 7 · 선택 8 · 차등 새 실패 0 · e2e 안 함 · c106d7cd"
+ },
+ "findings": [
+  {
+   "file": "docs/removed-tests.md",
+   "line": 224,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "The record says `test_skill_codex_gate.py` `test_degrade_advisory_is_loud` now guards the removed notice 「다른 모델의 확인이 없다 · 모델 다양성 없음(degraded)」, but that test only checks that 「모델 다양성」 appears somewhere in the gate block. Mutating SKILL.md (deleting 「이 감사에는 다른 모델의 확인이 없다.」; changing 「모델 다양성 없음(degraded)」 to 「모델 다양성 확보」) failed the old test both times, while the full plugin-audit unittest suite and test_codex_gate_observation.sh pass with this PR. The \"second line\" verdict is wrong: the check is gone but the record says it is still guarded. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC8)"
+  },
+  {
+   "file": "docs/removed-tests.md",
+   "line": 224,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "지운 「다른 모델의 확인이 없다 · 모델 다양성 없음(degraded)」 단언을 `test_degrade_advisory_is_loud`가 지킨다고 적었지만 사실이 아니다(원인: plugins/plugin-audit/tests/test_plain_audit_text.py:41-42). 그 테스트는 게이트 블록에 「모델 다양성」이라는 낱말이 있는지만 본다. SKILL의 공시를 「모델 다양성은 유지됐다.」로 뒤집으면 옛 테스트는 실패하고 새 테스트는 모두 통과한다. 둘째 줄(겹침) 판정이 서지 않고 「지금 지키는 것」이 틀렸다. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC8)"
+  },
+  {
+   "file": "docs/removed-tests.md",
+   "line": 224,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "The record says the removed assertion covered \"다른 모델의 확인이 없다 · 모델 다양성 없음(degraded)\" and that `test_degrade_advisory_is_loud` now guards it, but that test (test_skill_codex_gate.py:56-59) only checks that the words \"모델 다양성\" appear in the gate block. Changing the skip notice to \"다른 모델의 확인이 있다. 모델 다양성 정상.\" failed the old test and passes every Python test of both plugins plus test_codex_gate_observation.sh on this branch; deleting the sentence gave the same result. The approved table accepts losing these words (\"리뷰 몫\"), but the record does not say so, while other rows mark partial losses as \"없음 — 받아들임\". G3 requires the record to say who guards the removed check now. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC8)"
+  },
+  {
+   "file": "docs/superpowers/plans/2026-12-05-test-prune-audit-init.md",
+   "line": 164,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "R4 names a replacement test that does not guard what was deleted (also line 261, copied to docs/removed-tests.md:224). The deleted assertion pinned 「이 감사에는 다른 모델의 확인이 없다. 모델 다양성 없음(degraded).」; `test_degrade_advisory_is_loud` (plugins/plugin-audit/tests/test_skill_codex_gate.py:56-59) only checks that 「모델 다양성」 appears in the gate block, so dropping the sentence or flipping 「없음」 to 「있음」 at SKILL.md:192 would pass. The loss is not recorded, which the anti-goal 「잃은 줄 모르는 확인」 forbids, and plan Task 6 Step 4 mutates only the shortened assertions, not this receiving test. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC8, G3)"
+  },
+  {
+   "file": "docs/superpowers/plans/2026-12-05-test-prune-audit-init.md",
+   "line": 164,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "계획 R4(261행 6c-15 도 같은 원인)는 codex 건너뜀 줄의 단언 「이 감사에는 다른 모델의 확인이 없다. 모델 다양성 없음(degraded).」 을 둘째 줄(겹침)로 지우고 받는 쪽으로 `test_degrade_advisory_is_loud` 를 댄다. 그 테스트는 gate 블록에 「모델 다양성」 네 글자가 있는지만 봐서 「없다」 와 「degraded」 를 지키는 테스트가 남지 않는다. 버리는 클론에서 SKILL.md:192 를 「모델 다양성 확인을 마쳤다.」 로 바꿔도 HEAD 의 plugin-audit python 시험 355개가 모두 통과했고, 기준 커밋의 옛 테스트는 실패한다. 설계 §7 의 「이미 다 지켜 옮길 것이 없던 것」 조건에 맞지 않고 Anti-goal 「잃은 줄 모르는 확인」 에 해당한다. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC8)"
+  },
+  {
+   "file": "plugins/plugin-audit/tests/test_detect_codex.py",
+   "line": 67,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "The plan contradicts itself on history comments, so one was left in: Task 13 (plan line 346) uses the tag in `# 재조준(F1/C1, 2026-08-17):` as its example of history to remove, but Task 4's keep list (plan line 230) covers the same range. The tag was removed, then put back by e48a43fa. This PR edits the file, so §7 and AC11 require the tag to go; unlike test_run_audit_codex_reviewer.py it is not listed under 「미룸」 or in a Ruling. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC11)"
+  },
+  {
+   "file": "plugins/plugin-audit/tests/test_plain_audit_text.py",
+   "line": 42,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "The assertion for 「이 감사에는 다른 모델의 확인이 없다. 모델 다양성 없음(degraded).」 was deleted as \"covered by another test\" (cause: plan :164 R4 and :261; record docs/removed-tests.md:224), but the named receiver `test_degrade_advisory_is_loud` only checks that 「모델 다양성」 appears in the block. Three changes to SKILL.md:192 (「모델 다양성 있음(ok)」, the other-model sentence removed, 「이 감사는 다른 모델이 확인했다. 모델 다양성 확보」) failed the old tests and passed the new ones. No other test checks this line, so the record names a protector that does not protect it (anti-goal 「잃은 줄 모르는 확인」, §7). (docs/superpowers/specs/2026-11-26-test-prune-design.md AC8)"
+  },
+  {
+   "file": "plugins/project-init/tests/test_command_contract.py",
+   "line": 311,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "The old assertion checked 「`## Git Workflow` 섹션과 `## Project Charter` 섹션(있으면, 관리 섹션이다) 추출」; the new one checks only 「Charter` 섹션(있으면, 관리 섹션이다) 추출」. Removing 「`## Git Workflow` 섹션과」 from S2a (a) in SKILL.md failed the old test, while the project-init and plugin-audit suites and test_ask_recommendation.sh all pass with this PR. S2a (c) then replaces CLAUDE.md with a one-line pointer, so this extraction step is what saves the existing git rules; step (b) mentions moving them only for the \"keep git rules\" choice. The loss is not in docs/removed-tests.md, the deferral table or the rulings. (docs/superpowers/specs/2026-11-26-test-prune-design.md Anti-goals, §3 「잃는 확인」)"
+  },
+  {
+   "file": "plugins/project-init/tests/test_command_contract.py",
+   "line": 311,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "S2a 추출 걸음의 단언을 「Charter` 섹션(있으면, 관리 섹션이다) 추출」로 줄이면서 앞쪽의 「`## Git Workflow` 섹션과」가 빠졌다(원인: 계획 과제 11 Step 2, :324). SKILL.md:236 의 S2a (a)에서 Git Workflow 추출을 지우면 옛 테스트는 실패하고 새 테스트는 모두 통과한다. 바로 뒤 (c)에서 CLAUDE.md가 한 줄 포인터로 바뀌므로 이 걸음이 기존 git 규칙을 옮긴다. 이 손실은 docs/removed-tests.md 에 없고, 잃은 목적어는 되살린다는 Ruling 13 과도 어긋난다. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC8)"
+  },
+  {
+   "file": "plugins/project-init/tests/test_command_contract.py",
+   "line": 311,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "The assertion went from \"`## Git Workflow` 섹션과 `## Project Charter` 섹션(있으면, 관리 섹션이다) 추출\" to \"Charter` 섹션(있으면, 관리 섹션이다) 추출\". Removing `## Git Workflow` from S2a step (a) failed the old test and passed the new one; no shell test that mentions project-init newly failed. Step (c) then replaces CLAUDE.md with a single line, so a section that isn't extracted can be lost; step (b) mentions moving it in one branch, which lowers the risk but is not tested here. The approved table lists the loss as \"없음\" and docs/removed-tests.md has no entry: the \"잃은 줄 모르는 확인\" the Anti-goals rule out. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC8)"
+  },
+  {
+   "file": "plugins/project-init/tests/test_command_contract.py",
+   "line": 350,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-recritic",
+   "text": "S4 이전 조건의 단언이 「AGENTS.md 에 `## Project Charter` 가 없으면 …」에서 「`## Project Charter` 가 없으면 …」으로 줄어, 어느 파일에 없을 때인지를 정하는 「AGENTS.md 에」가 빠졌다. 341행의 `## Git Workflow` 조건도 같다(옛 글자 「S4 (i) 는 AGENTS.md 에 `## Git Workflow` 가 없으면」). 코드를 읽어 보면, SKILL.md:238 의 「단 AGENTS.md 에」나 :74 의 「S4 (i) 는 AGENTS.md 에」를 지우거나 CLAUDE.md 로 바꾸면 옛 단언은 실패하고 새 단언은 통과한다(실행해 보지는 않았다). 이 조건은 CLAUDE.md 를 포인터로 바꾸기 전에 절을 옮길지를 정한다. 이 PR 의 판정 13 은 옛 핀이 잡던 「자리」를 잃으면 되살린다고 했고, 같은 꼴인 343행은 「AGENTS.md 에」를 남겼다. 손실은 지운 기록에도 계획에도 없다. (docs/superpowers/specs/2026-11-26-test-prune-design.md Anti-goals 「잃은 줄 모르는 확인」)"
+  },
+  {
+   "file": "plugins/project-init/tests/test_command_contract.py",
+   "line": 362,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "The same shortening dropped the subject 「CLAUDE.md 의 관리 절은」 from the kept-CLAUDE.md report assertion. Changing it to 「AGENTS.md 의 관리 절은」 passes now and failed before. The loss is not recorded, and the run's Ruling 13 says lost objects must be restored. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC8)"
+  },
+  {
+   "file": "docs/removed-tests.md",
+   "line": 233,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "The 「지금 지키는 것」 field (same wording in the plan, :173 R13) names `test_next_action_names_each_rule_state`, then lists the action itself, the `origin/HEAD` sentence and others, with 「없음 — 받아들임」 only at the very end, so it reads as if that test protects the list. Removing 「커밋해 원격 기본 브랜치에 머지하고 받아 와라(`git fetch`)」 passes every test run. The loss was approved; only the wording misleads."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-12-05-test-prune-audit-init.md",
+   "line": 153,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "Lines 153 and 232 list `shared/tests/test_codex_copies_agree.sh`, which does not exist. The real file is `plugins/quality-gates/tests/test_codex_copies_agree.sh`. Ruling 4 in the design doc notes the typo, but the plan was not corrected."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-12-05-test-prune-audit-init.md",
+   "line": 153,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "받는 쪽 목록과 과제 4 Step 3(153, 232)이 `shared/tests/test_codex_copies_agree.sh` 를 댄다. 실제 파일은 `plugins/quality-gates/tests/test_codex_copies_agree.sh` 이다. 설계문서의 판정 4 가 이 오탈자를 적었지만 계획 글은 그대로라, 이 계획을 본으로 삼는 다음 세션은 받는 쪽 확인 하나를 빠뜨리거나 같은 곳에서 막힌다."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-12-05-test-prune-audit-init.md",
+   "line": 153,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "Lines 153 and 232 tell the reader to run `shared/tests/test_codex_copies_agree.sh`, which does not exist (the real file is under plugins/quality-gates/tests/). Line 384 cites 「과제 4 Step 5」 for the planned mutations, which are in Step 6 (line 235)."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-12-05-test-prune-audit-init.md",
+   "line": 384,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "The final-review checklist cites 「과제 4 Step 5」 for the planned mutations, but Step 5 is the record and commit step. The security mutations are in Step 6, as the AC7 row on line 67 correctly says."
+  },
+  {
+   "file": "plugins/plugin-audit/tests/test_detect_codex.py",
+   "line": 67,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "`# 재조준(F1/C1, 2026-08-17):` is the plan's own Task 13 example of what to remove for AC11; the sweep removed it and e48a43fa put it back because the line was on the keep list. The same kind of leftover in test_run_audit_codex_reviewer.py got a deferral row, but this one did not. test_skill_orchestration.py:34 also still has `(codex re-verify)`, although the PR removed that tag from the sibling `H R4` comment."
+  },
+  {
+   "file": "plugins/plugin-audit/tests/test_detect_codex.py",
+   "line": 67,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "이 PR이 고친 파일에 이력 꼬리표 「재조준(F1/C1, 2026-08-17)」과 「codex re-verify」(plugins/plugin-audit/tests/test_skill_orchestration.py:34)가 남았다. 앞의 것은 남길 글자 목록에 들어 일부러 되돌린 것으로 보이지만(e48a43fa), test_run_audit_codex_reviewer.py와 달리 미룸 표에는 없다."
+  },
+  {
+   "file": "plugins/plugin-audit/tests/test_detect_codex.py",
+   "line": 67,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "\"재조준(F1/C1, 2026-08-17)\" is still there. AC11 asks for history comments to be removed from edited files, and the plan's Task 13 uses this exact tag as an example. Commit e48a43fa restored it because the test is on the keep-as-is list, which is defensible, but the design's 미룸 table lists only the similar tags in test_run_audit_codex_reviewer.py."
+  },
+  {
+   "file": "plugins/plugin-audit/tests/test_plain_audit_text.py",
+   "line": 41,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "The assertion now stops at `reason: ${skip_reason`, so `:-unknown` can be removed without any test failing (confirmed by mutation). If the detector ever gives no reason, the notice would read \"(reason: )\". The approved table chose this shorter text."
+  },
+  {
+   "file": "plugins/plugin-audit/tests/test_plain_audit_text.py",
+   "line": 136,
+   "severity": "SUGGESTION(낮춤)",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "빈칸 채움 사유를 「(backfilled」까지만 물어 「— 검증 안 됨」 꼬리를 지키는 확인이 사라졌다(같은 꼴 164, 166). `assemble-audit-data.py`에서 그 꼬리 두 곳을 지우면 옛 테스트 둘이 실패하고 새 테스트는 모두 통과한다. 계획 264행은 이 손실을 알고 받아들였다고 적었지만 docs/removed-tests.md에는 줄이 없다. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC8)"
+  },
+  {
+   "file": "plugins/plugin-audit/tests/test_plain_audit_text.py",
+   "line": 136,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "The OQ1 check now stops at \"(backfilled\", so removing \"— 검증 안 됨\" from assemble-audit-data.py:149 passes every test (confirmed by mutation). The approved table accepted this loss explicitly."
+  },
+  {
+   "file": "plugins/project-init/tests/test_command_contract.py",
+   "line": 443,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "Squash merge의 얻음 · 내줌 글자를 더는 물지 않는다. 설명 개수는 test_ask_recommendation.sh가 잡지만 내용 변경은 잡지 못하고, 이 손실의 기록도 없다."
+  },
+  {
+   "file": "plugins/project-init/tests/test_plain_init_text.py",
+   "line": 31,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "첫 줄 등호를 낱말 둘로 나눠(31-32행), 첫 줄을 「… 전략 파일을 하나도 쓰지 않고 초기화했다.」로 바꿔도 통과한다."
+  }
+ ]
+}

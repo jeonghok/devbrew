@@ -1,0 +1,1175 @@
+{
+ "A-pr367": {
+  "sample": "보관",
+  "pr": "367",
+  "range": "200f3d28afb37427042e440e1db58eafbd8efe31..a5f6eaa9d6481bc00bf60636aaa8da4b94ef66e7",
+  "files": 30,
+  "archive": "qg-E2-premerge-pr367-2026-12-03",
+  "defects": [
+   {
+    "id": "A367-1",
+    "file": "plugins/spec-distill/scripts/conductor_sync.py",
+    "where": "479행",
+    "what": "이 변경은 `seg_workers` 에 표의 줄마다 `hc ls --json --all` 과 견주는 가르기를 더했다. 그런데 그 앞의 가드는 `hc` 명령이 있어도 `HC_TERMINAL_ID` 가 비면 `세션 담당자 — hc 없음 — 표의 줄 N 은 하니스 agent 목록과 견줄 줄` 한 줄(이상 표시 없음)만 내고 돌아간다. `hc ls` 는 부르지도 않는다. (docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md AC19) · 고칠 방법: 가드를 둘로 가른다. - `hc` 명령이 없을 때만 지금의 「hc 없음」 줄을 낸다. - 명령은 있고 주소만 비었으면 `hc ls --json --all` 을 그대로 읽고, 내 자식은 없는 것으로 두고(`mine = []` — 빈 주소가 `parent == \"\"` 인 터미널과 맞지 않게) `worker_line` 을 돈다. 같은 이름의 산 터미널은 「다른 터미널의 리더가 띄운 담당자」 로 나온다. - 머리 줄에 「이 터미널은 hc 터미널이 아니다」 를 밝힌다. - `hc` 는 있고 주소가 없는 경우의 테스트를 `test_session_workers` 옆에 더한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "40f9ce912",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "base": "base-qg-E2-premerge-pr367-2026-12-03"
+  }
+ },
+ "A-pr396": {
+  "sample": "보관",
+  "pr": "396",
+  "range": "eaf96cb5e8221dbcc0705feb266bf8386a4a6970..7538fd6a5163852e41c6244461cb84bd2e79ebb1",
+  "files": 36,
+  "archive": "qg-E2-premerge-pr396-2026-12-06",
+  "defects": [
+   {
+    "id": "A396-1",
+    "file": "plugins/spec-distill/scripts/merge_prep.py",
+    "where": "431행",
+    "what": "The new `merge_prep.py check` control treats the suite output file (`merge-prep-<stem>-suite.txt`) and the reviewer raw file (`merge-prep-<stem>-review-<m>.md`) as the \"원천\" to compare the result file against, but the merge-prep worker writes all three files itself — the template has it run `merge_check.py run ... > {{스위트 출력 파일}}` with its own Bash, and it writes the reviewer response to `{{리뷰어 원문 파일}}`. A worker holding Write/Bash can write a matching head line, `판정: 새 실패 없음` and any non-empty review text, and `check` returns 0 (\"받음\"). Step 5 then tells the leader to show those lines to the user as script output, word for word. This is a self-approval surface: the party being checked controls both sides of the comparison. Before this change the leader ran the suite and read its stdout directly. The repo already refuses this pattern for the same agent class (\"검사받는 하위 agent 도 쓸 수 있는 파일이라 스위트 대조가 읽지 않는다\", conducting-step-5.md). · 고칠 방법: Keep the ground truth out of the worker's reach. Option 1 — have `check` (or the leader) run `merge_check.py run --roadmap R --branch B` itself on the tips named in the result file, and compare against that stdout instead of the worker's suite file. Option 2 — have `merge_check.py` write a sealed record (head line, verdict, rc, merged-copy sha) that only the leader's process writes or can authenticate, and have `check` read that record instead of the redirect file. For the reviewer raw file, which the write-denied reviewer cannot produce itself, `check` cannot prove the reviewer ran. At the least, change step 5 and the `check` output to label the suite verdict and the review text as \"담당자가 적은 것\", not as script output word for word, so the leader does not present an unverified result as one it saw.",
+    "also": [],
+    "archived_severity": "CRITICAL",
+    "fixed_by": "4906249d8",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A396-2",
+    "file": "plugins/spec-distill/scripts/merge_prep.py",
+    "where": "228행",
+    "what": "리뷰 모델 해결자가 실패해도 리더와 사용자에게 알리지 않는다. `_review_model`(228–237행)이 해결자의 rc 1(값 없음)이나 rc 3(설정을 읽지 못함 + 사유 줄)을 받으면, 그 사실은 보내는 글 파일 속 `{{리뷰 모델}}` 자리(307행)에만 들어간다. `fill` 은 rc 0 으로 끝나고, 표준 출력 세 줄(첫 줄 · 결과 파일 · 물음 파일, 623–625행)과 표준 오류 어디에도 이 사실이 없다. 리더는 파일 경로만 넘기고 글을 읽지 않으니(§4.3), 「세션 모델로 바꿔 돈다」 는 사실을 사용자에게 알릴 사람이 없다. 옛 규칙은 리더가 직접 「3 이면 사유 줄을 보이고 … 세션 모델로 가며 그 사실을 알린다」 였다. 설계 §4.1 은 「통합 리뷰어의 모델 칸은 지금 규칙(리뷰 모델 해결자) 그대로다」 라고 한다. 옮긴 틀 `## 통합 리뷰어` 는 같은 「보이고 알린다」 를 담당자에게 시킨다. 그런데 담당자는 「사용자에게 묻기」 가 금지돼 있다(§4.2). 결과 파일에도 이 사실을 적을 키가 없고, `check` 도 이를 보지 않는다. 그래서 알림은 담당자가 `## 리더가 할 것` 에 스스로 적어 줄 때만 사용자에게 닿는다. 이 경로에서 숨을 수 있는 것: `.devbrew.md` 꼴이 깨짐, 기본 브랜치를 모름(origin/HEAD 없음), 해결자 쪽 git 실패. 셋 다 리뷰 모델이 세션 모델로 바뀌는 결과로만 남는다. · 고칠 방법: `_review_model` 이 (글에 넣을 값, 리더에게 알릴 줄 또는 None) 을 함께 내게 바꾼다. `main` 의 fill 길에서 알릴 줄이 있으면 출력에 한 줄을 더 낸다. 예: `리뷰 모델 — 설정을 읽지 못함: <사유> · 세션 모델로 간다` (rc 1 이면 `리뷰 모델 — 값 없음 · 세션 모델로 간다`). 걸음 5 의 「머지 준비 담당자 보내기」 에 「`fill` 이 `리뷰 모델 —` 줄을 내면 그 줄을 사용자에게 보인다」 를 더한다. 테스트: test_fill_review_model_unreadable / _absent 에 `self.assertIn(\"리뷰 모델 — \", out)` 을 더한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "4906249d8",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A396-3",
+    "file": "plugins/spec-distill/scripts/merge_prep.py",
+    "where": "501행",
+    "what": "리뷰 지적 안의 글자만으로 정상 결과가 거절된다. `check_review` 의 `down = [...]`(501행)에서 `REVIEWER_DOWN` 을 찾는 범위가 `## 통합 리뷰` 절의 모든 줄입니다. 여기에는 담당자가 리뷰 지적을 옮겨 적는 `### 이 PR 이 고침` · `### 뒤 에픽이 고침` 소절과 펜스 안 줄도 들어갑니다. 그래서 지적 글이 「통합 리뷰어가 돌지 못했다」 라는 글자를 인용하기만 해도 `down` 이 비지 않고, `check` 는 「이 결과는 받지 않는다. 담당자를 다시 보낸다」 를 냅니다. 담당자는 고칠 것이 없으니 다시 써도 같은 결과가 나오고, 걸음 5 의 「첫 어긋남 줄을 돌려보낸다」 가 끝없이 돕니다. 실제로 생길 경로: 같은 에픽의 계획 4 가 받은 미룸 행(「`- 통합 리뷰어가 돌지 못했다:` 줄에 여러 원문을 …」)이 바로 이 기능을 고칩니다. 그 PR 의 통합 리뷰 지적은 이 글자를 인용할 공산이 큽니다. 판정 「REVIEWER_DOWN 문구가 통합 리뷰 절 어디에든 있으면 받지 않음」 은 「어떤 꼴로 적든 잡는다」 를 노린 것입니다. 그런데 지적 소절까지 넓힌 것은 그 목적 밖입니다. · 고칠 방법: 찾는 범위를 `## 통합 리뷰` 의 첫 `### ` 소절 앞, 펜스 밖 줄로 좁힙니다. 그 범위 안에서는 지금처럼 어떤 꼴이든 잡습니다. 테스트 짝 두 개를 둡니다. `### 이 PR 이 고침` 아래 지적 글이 그 글자를 인용하면 받는다. 소절 앞의 대시 꼴, 키 꼴은 여전히 거절한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "4906249d8",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A396-4",
+    "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+    "where": "37행",
+    "what": "「맡는 일 — 처음」 1번의 종료 코드 1(새 실패) 지시 「원인을 찾아 고치거나 이유를 적는다」 와, 「맡는 일 — 다시 대조」 2번(54행)의 「고쳤으면 올린 뒤 다시 대조한다」 에 team 형식 예외가 없다. 같은 글의 3번 · 4번에는 「형식이 team 이면 하지 않는다」 가 붙어 있다. `{{형식}}` 의 FORMAT_TEAM(merge_prep.py 57행)은 「…부르기만 하며 지적을 고치지 않는다」 이고, 설계 §4.1 team 문단도 「team 형식에서는 담당자가 고치지 않는다」 이다. 새 실패가 「지적」 에 드는지 글이 정하지 않는다. 담당자가 1번을 글자대로 따라 고침을 올려도 `check` 는 막지 못한다. 그러면 반려와 다음 구현 걸음을 건너뛰게 된다. 확신도는 70 정도다 — FORMAT_TEAM 의 「만」 을 따르는 담당자라면 고치지 않는다. · 고칠 방법: 1번과 다시 대조 2번의 종료 코드 1 문장에 「(형식이 team 이면 고치지 않고 원인만 `- 원인과 고친 커밋:` 에 적는다 — 반려와 고침은 리더 · 다음 구현 걸음이 한다)」 를 붙인다.",
+    "also": [
+     "team 형식인데 틀이 담당자에게 새 실패를 고치라고 시킨다(37행 `## 맡는 일 — 처음` 1. 의 「종료 코드 1(새 실패)이면 … 고치거나」, 54행 `## 맡는 일 — 다시 대조` 2. 의 「고쳤으면 올린 뒤」). 설계 §4.1 의 team 문단은 「지적을 고치는 일은 걸음표대로 다음 시도의 구현 걸음으로 돌아간다 — team 형식에서는 담당자가 고치지 않는다」 입니다. 손 일은 「스위트 대조 · 통합 리뷰 묶음 · 통합 리뷰어 부르기」 만입니다. 틀은 3(리뷰 뒤 반영)과 4(PR 본문)에만 「형식이 team 이면 하지 않는다」 를 달았습니다. 1 과 「다시 대조」 2 는 형식과 상관없이 `systematic-debugging` 으로 고치고 커밋, push 하라고 합니다. `FORMAT_TEAM` 의 「…만 하며 지적을 고치지 않는다」 와 같은 보내는 글 안에서 부딪힙니다. 더구나 3 · 4 에는 예외가 있고 1 에는 없다는 대비가 「1 은 team 에서도 한다」 로 읽히게 만듭니다. · 고칠 방법: 1 과 「다시 대조」 2 의 「종료 코드 1」 문장에 3 · 4 와 같은 꼴로 「(형식이 team 이면 고치지 않고 실패 이름을 `- 새 실패:` 에 적고 멈춘다 — 반려는 리더가 검수 결과 파일에 쓴다)」 를 더합니다. `FORMAT_TEAM` 의 「지적」 도 「지적 · 새 실패」 로 넓힙니다. 글을 무는 확인은 `DocLocks` 에 한 줄로 둡니다."
+    ],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "4906249d8",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "base": "base-qg-E2-premerge-pr396-2026-12-06"
+  }
+ },
+ "A-pr374": {
+  "sample": "보관",
+  "pr": "374",
+  "range": "616f31e65b2025e0ea8f72ab9082b53d28a8fba2..28c66a1e548fbfa8a672741f40faf0de20c14b2e",
+  "files": 24,
+  "archive": "qg-E3-premerge-pr374-2026-12-05-2",
+  "defects": [
+   {
+    "id": "A374-1",
+    "file": "plugins/project-init/.claude-plugin/plugin.json",
+    "where": "4행",
+    "what": "이 브랜치는 project-init 을 6.0.1 → 6.0.2 로 올렸다. 그런데 지금 origin/main(5846c914e)도 b1d351ef7 에서 같은 6.0.1 → 6.0.2 로 올렸다. 양쪽 줄이 같으니 기본 브랜치를 합칠 때 plugin.json 은 충돌 없이 6.0.2 로 합쳐진다. 그러면 이 PR 은 공유 스크립트 `shared/deps/check_deps.py`(project-init 이 `scripts/check_deps.py` 링크로 싣는 파일)를 바꾸면서도 기본 브랜치 대비 판을 올리지 않게 된다. CLAUDE.md 「판 올림」 규칙(X 가 심볼릭 링크로 싣는 shared/ 파일을 바꾸는 PR 마다 한 번) 위반이다. CHANGELOG 는 두 쪽이 같은 자리에 `## [6.0.2] — 2026-12-01` 을 넣어 충돌이 나는데, 두 항목을 한 머리 아래에 합쳐 풀면 판이 오르지 않은 것이 그대로 묻힌다. 나머지 셋은 기본 브랜치와 글자가 달라 충돌로 드러난다 — spec-distill 11.2.0 vs 12.2.1, quality-gates 18.1.2 vs 19.0.1, plugin-audit 2.0.2 vs 2.0.3. 계획 Global Constraints 의 「같은 판 문자열로 올린 다른 PR 과는 충돌 없이 합쳐질 수 있으니 … 직접 견준다」 가 걱정한 경우가 project-init 에서 이미 생겼다. · 고칠 방법: 기본 브랜치를 합칠 때 판 넷을 origin/main 의 판에서 다시 잡는다(spec-distill 은 minor, 셋은 patch — project-init 은 6.0.3). 각 CHANGELOG 의 새 항목을 기본 브랜치 항목 위의 새 판 머리 아래에 둔다. 합친 뒤 `git diff origin/main -- 'plugins/*/.claude-plugin/plugin.json'` 로 판 넷이 모두 오른 것을 확인하고, `test_changelog_integrity.sh` 를 돌린다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "74496cf6f",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "base": "base-qg-E3-premerge-pr374-2026-12-05-2"
+  }
+ },
+ "A-pr370": {
+  "sample": "보관",
+  "pr": "370",
+  "range": "d7fa66eb15e87063d1fc75668a13d9385e4a8e57..0ea0de09fbb6567969370879910165559c3b9e2d",
+  "files": 36,
+  "archive": "qg-E4-premerge-pr370-2026-12-03",
+  "defects": [
+   {
+    "id": "A370-1",
+    "file": "plugins/spec-distill/scripts/job_guard.py",
+    "where": "413행",
+    "what": "기준 판(merge-base)에 과제 파일이 없을 때 `_own_intent` 가 견줄 기준(`creator`)을 `main..tip` 의 커밋 가운데 「부모에 그 파일이 없고 그 파일을 더한 첫 커밋」으로 고르는데, 이 후보는 검사받는 과제 브랜치의 커밋이라 담당자가 merge-base 에서 따로 갈라 목표를 바꾼 INTENT.md 를 더한 커밋 F 를 만들고 F 를 한쪽 부모로 둔 merge(충돌은 F 쪽으로 풀이)를 올리면 topo 차례(부모 차례)에 따라 F 가 기준이 되어 끝 판 == 기준 판으로 읽히고, 목표 · 지시 원문 · 하지 않을 것 · 머리 칸을 고친 브랜치가 거절 없이 `알림:` 두 줄(리더의 진짜 생성 커밋을 「고쳤으나 남은 변경이 없다」로 지목)만 내고 통과한다 — AC7 의 「처음 더한 커밋 뒤에 목표를 고치면 거절」이 뚫린다(단순 작업 `kind: task` 처럼 과제 파일이 과제 브랜치에서 태어나는 경우). · 고칠 방법: 기준을 검사받는 쪽이 고를 수 없게 한다 — 최소한 `main..tip` 에서 「부모에 그 파일이 없는데 그 파일을 더한 커밋」이 둘 이상이면(또는 creator 가 그 파일을 가진 모든 자기 커밋의 조상이 아니면) 받지 않고 거절/검사 불가로 닫는다. 근본적으로는 생성 커밋 번호를 과제 브랜치 밖(리더의 기계 상태 · 기본 브랜치)에 적어 그 값만 기준으로 쓴다.",
+    "also": [],
+    "archived_severity": "CRITICAL",
+    "fixed_by": "64c593bc7",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A370-2",
+    "file": "plugins/spec-distill/scripts/job_guard.py",
+    "where": "165행",
+    "what": "가드는 결정 기록을 `- ` 로 시작하는 줄의 목록으로만 견준다(`team_files.decision_lines` — 165-173행 `_split`, 173행 `return values, team_files.decision_lines(text)`). 그래서 앞선 기록 줄 바로 아래에 `- ` 로 시작하지 않는 글(들여 쓴 이어 쓰기 줄 등)을 끼운 과제 브랜치는 칸 값도 기록 줄 목록도 「같다」 로 읽혀 결과 대조가 rc 0 과 받음 줄을 낸다. 같은 글을 줄 끝에 붙이면 거절(`g-rec-tail`), 머리말 뒤에 끼우면 거절(`g-head-gap`, 789-791행)인데, 다음 줄에 끼우면 통과한다 — 이 변경이 더한 통제가 뚫리는 구체 경로다. 테스트가 빠진 자리는 `plugins/spec-distill/tests/test_job_results.sh` 532-533행(`g-rec-tail`) 옆이다. 실측(테스트의 E1 픽스처 위, 받아지는 기준 브랜치에서 갈라 한 커밋): 앞 기록 줄 아래에 들여 쓴 글 한 줄을 끼운 뒤 `job_results.py check` → rc 0, 첫 줄 `결과 대조: 통과 — …`, 받음 줄도 나온다. 대조: 같은 자리에 `- 결정 · 2026-11-20 · 「가운데 끼운 줄」` 을 끼우면 rc 1 (`결과 대조: 거절 1건`). 가드 단독 호출도 같다 — 가운데 끼움 · 끝에 붙인 맨 글 모두 `problems=[] unknown=[] notes=[]`. 판정에 쓸 반대 사정: 설계문서의 테스트 표는 「못 잡는 것: 지어 붙인 `결정` 줄」 을 공시한다 — 끝에 덧붙이는 줄은 원래 받는다. 그래서 «끝에 붙인 맨 글» 은 그 공시와 같은 급으로 볼 수 있다. 이 지적이 무는 것은 «가운데 끼움» 이다 — 앞선 승인 줄의 뜻을 바꾸는 모양이고, AC7 이 덧붙이기와 갈라 거절하라고 한 쪽이다. (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md AC7 — 「결정 기록 앞 줄을 고쳤으면 거절」 · 「결정 기록 끝에 덧붙이기만 한 브랜치는 통과」) · 고칠 방법: 코드: `_split` 이 결정 기록을 `- ` 줄 목록이 아니라 칸 본문 전체(`intent_sections(text)[\"결정 기록\"]` 의 줄들)로 견준다. 또는 기준 판에 없던 `- ` 밖 줄이 끝 판의 결정 기록에 있으면 거절한다. 테스트: `g-rec-tail` 옆에 두 행 — ① 앞 기록 줄 아래에 들여 쓴 글을 끼움 → `reject … \"결정 기록 앞 줄을 바꾸거나 지웠다\"` ② 양성 짝으로 지금의 덧붙이기 통과 행이 그대로 녹색인지. 고치기 전 코드에서 ① 이 실패(= 구멍이 열려 있음)하는 것을 먼저 본다(설계문서 「조용한 통과를 닫는 조각」 규칙).",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "534c9550f",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A370-3",
+    "file": "plugins/spec-distill/scripts/job_results.py",
+    "where": "281행",
+    "what": "새 지킬 파일 검사(`job_guard.guard`)는 `job_results.py check` 의 `_check`(459행)에서만 돌고, 단계 계산이 받음 줄을 다시 재는 `receipt()` 는 guard 없이 `check_result` 만 부르며 「받은 뒤 바뀜」 경로 집합(`reserved + outputs + design + job_dir`, `_kept` 가 자기 폴더의 INTENT.md 를 뺀다)에 팀 RULES.md · HANDBOOK 사본/틀 · 다른 과제 폴더 · 자기 INTENT.md 의 칸이 들어 있지 않아, 결과를 받은 뒤 과제 브랜치에 그 파일들을 고치는 커밋을 더해도 받음 줄이 그대로 「결과 받음」으로 세어져 검사를 한 번도 거치지 않은 변경이 머지로 넘어간다. · 고칠 방법: `receipt()` 가 받음 줄을 다시 셀 때 같은 `job_guard.guard(git, main, tip, team, job)` 를 돌려 problems 가 있으면 「세지 않음」(unknown 이면 읽지 못함)으로 내거나, 받은 `head` 뒤 커밋이 지킬 파일 셋(RULES.md · HANDBOOK 사본과 틀 · `jobs/<다른 과제>/` · 자기 INTENT.md 의 결정 기록 밖 칸)을 바꿨으면 낡음으로 세게 한다.",
+    "also": [
+     "지킬 파일 셋 검사(job_guard.guard)는 `job_results.py check`(_check, 459행)에서만 돈다. 단계 계산이 받음 줄을 다시 재는 receipt()(281행)는 guard 없이 check_result 만 부르고, 「받은 뒤 바뀜」 은 고칠 자리 · design · plan · 산출물만 센다. 그래서 받음 줄이 적힌 뒤 규칙 파일이나 자기 INTENT.md 의 목표 칸만 고친 커밋은 단계가 「구현 끝」 그대로다(rc 0). 같은 끝에서 `check` 를 다시 돌리면 거절(1)이다. 임시 픽스처 레포에서 두 경우를 재현했다. 규칙 파일 쪽은 「예약 밖 변경」 정보 줄만 나오고 막지 않는다. 형식 정본은 「받음 줄이 대조를 다시 통과하고 낡지 않았다」 · 「받음 줄을 다시 계산할 때도 결과 대조다」 라고 적는데 이 PR 이 §5 결과 대조에 지킬 파일 셋을 더했으므로 글과 코드가 갈린다. 설계의 「남는 것」 목록에도 이 길은 없다(§1.2 · G3 · AC7). · 고칠 방법: receipt() 가 받은 head 뒤의 커밋에 대해서도 지킬 파일을 보게 한다 — 가볍게는 그 팀의 RULES.md · HANDBOOK.md(틀 포함) · 다른 과제 폴더를 `touched(tip, [head, main], …)` 의 경로에 더해 바뀌었으면 받음 줄을 낡은 것으로 세고(다시 대조하면 guard 가 돈다), 자기 INTENT.md 는 head 와 끝 사이에서 결정 기록 밖 칸이 같은지만 견준다(받음 줄 자체가 결정 기록에 덧붙으므로 파일 전체를 세면 늘 낡는다). 의도적으로 받을 때만 보는 것이라면 형식 정본 §5 · §10 과 설계의 「남는 것」 에 「받은 뒤 고친 지킬 파일은 다시 대조할 때까지 막지 못한다」 를 공시한다.",
+     "After 받음, the stage calculation does not re-run the protected-file check. The new 「지킬 파일 셋」 guard runs only when the leader calls `job_results.py check` (it is passed as `extra=` there; `job_guard.guard` is only wired into `_check`, line 459). The stage calculation re-validates a 받음 line with plain `check_result(git, tip, team, job, last.name)`, so the guard does not run there. The \"changed after 받음\" set (`git.touched(tip, [head, main], reserved + outputs + [design, job_dir])`, line 292) does not include the team's `RULES.md`, the `HANDBOOK.md` copy or template, or other job folders. `_kept` also drops the task's own `INTENT.md`. Concrete path: the worker's result passes `check` → the leader records 받음 → a later commit on the task branch edits `RULES.md`, another job folder, or its own INTENT goal without a `결정` line → status and walk views still show 「결과 받음」 → the merge goes ahead and the guard never runs again. `team-files.md` says a 받음 line is not counted when the result 「지금 대조(§5)를 통과하지 않거나」. This diff adds the 지킬 파일 셋 paragraph to that same §5 section, so the doc now promises a check the stage code does not do. · 고칠 방법: Call `job_guard.guard(git, main, tip, team, job)` in the received-stage path. Treat guard problems as NOT_COUNTED (or STALE) and guard unknowns as NOT_COUNTED, with a reason. Add one test row: commit to `RULES.md` after 받음 → no longer counted as received. If that path is deliberately out of scope, narrow the team-files.md sentence and state the limit where the format doc lists what is shown only as an 알림 or not caught at all."
+    ],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "7558fad9f",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A370-4",
+    "file": "plugins/spec-distill/tests/test_start_bundle.sh",
+    "where": "382행",
+    "what": "In task_branch, the check labelled \"준비: 로드맵 밖 과제 $2 ($1)\" reads `$?` from the `[ \"$1\" = \"$3\" ] || python3 …` line added right after `job new`, so it no longer sees job new's exit code. When the two branch names are equal (the two dup calls), `$?` is always 0 from `[`, so this check can never fail. When they differ, a job new failure only shows up indirectly because python cannot find INTENT.md. Later checks on the error text would probably still catch a failed job new, but this preparation check has lost its teeth. · 고칠 방법: Save job new's exit code right away (`(… job new …) > \"$T/out.txt\" 2>&1; nrc=$?`). Then run the header-edit python only when `nrc` is 0 and the names differ, and pass the combined result to assert_eq — for example `[ \"$nrc\" = 0 ] && { [ \"$1\" = \"$3\" ] || python3 …; }; assert_eq \"$?\" \"0\" …`.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "60b247c73",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A370-5",
+    "file": "plugins/spec-distill/tests/test_team_write.sh",
+    "where": "857행",
+    "what": "`job new`가 커밋해도 P10 행이 통과한다(857-870행 `jobnew_on` · `jobnew`, 읽는 행 889 · 987). 이 변경이 `jobnew`를 「임시 브랜치로 옮겨 `job new`를 돌리고, 원래 브랜치로 돌아온 뒤 그 브랜치를 `branch -qD`로 지우는」 헬퍼로 바꿨다. P10 행 둘은 여전히 돌아온 뒤의 `g rev-parse HEAD`를 `head0`과 견준다. `job new`가 만든 커밋은 지워진 임시 브랜치에만 있었으므로 HEAD는 언제나 같다. 변경 전(200f3d28a): `jobnew`가 지금 브랜치에서 바로 돌아 HEAD 비교가 커밋을 잡았다. 863줄 주석은 「브랜치를 만들지 않는다」 행만 고려했고, 커밋 행은 빠졌다. 의도 출처 §1.3은 「커밋은 지금처럼 하지 않는다」를 요구한다. 그 요구를 지키는 락은 이 스위트에서 이 행들뿐이다(다른 테스트 파일에는 없다). 실측(스크래치 사본에서 `team_write.py`의 `cmd_job_new`만 바꿈, 프로젝트 파일은 건드리지 않음): 빈 커밋(`git commit --allow-empty`)을 더한 변이 — `test_team_write.sh` 전체가 1045/1045 통과, P10 세 행 모두 통과. 과제 폴더를 `git add` 후 커밋하는 변이 — P10 행은 통과, 대신 `AC7: 머리` 등 무관한 이름의 다섯 행이 실패한다(되돌아올 때 폴더가 작업 트리에서 사라져서). · 고칠 방법: `jobnew_on` 안에서 `job new` 앞뒤로 그 브랜치의 끝(`git -C \"$W\" rev-parse HEAD`)을 재고, 달라지면 `$T/jobnew-moved.txt`에 한 줄 남긴다. P10 행(889 · 987)에 `[ ! -s \"$T/jobnew-moved.txt\" ]` 단언을 더한다. `jobnew`는 `$(...)` 안에서 불리므로 헬퍼 안의 `no`는 집계에 닿지 않는다. 파일이나 echo 값으로 밖에 내보내야 한다. 고친 뒤 위 빈 커밋 변이로 빨갛게 되는지 확인한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "d2d22a30b",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "base": "base-qg-E4-premerge-pr370-2026-12-03"
+  }
+ },
+ "A-pr384": {
+  "sample": "보관",
+  "pr": "384",
+  "range": "24e1b9b4b2baa66ca131a973d2fe2f146fe83bd1..913abe8db4822da4c5b19aa9a84c047ae515d28b",
+  "files": 28,
+  "archive": "qg-E4-premerge-pr384-2026-12-05",
+  "defects": [
+   {
+    "id": "A384-1",
+    "file": "plugins/spec-distill/tests/test_ask_material_wiring.sh",
+    "where": "67행",
+    "what": "줄인 단언 넷이 조건이나 규칙 반쪽을 잃었고 Ruling 이 없다. :67 은 「Step B 로 돌아가기 직전에」를 잃었다. 라벨은 「돌아가기 직전의」를 주장한다. :68 은 「마지막 질문 재료 펜스에」를 잃었다. :74 는 행동 반쪽 「그 문구는 빼고」를 잃었다. :76 은 조건 「그 줄이 있으면(경고가 있으면)」을 잃었다. 조건 없이 읽으면 다른 규칙이 된다. 격리 사본에서 넷을 모두 변이했다(「돌아간 뒤에」, 「첫 질문 재료 펜스」, 「그 문구를 두고」, 조건절 지움). 75/75 녹색이다. 레포의 다른 테스트도 이 반쪽을 물지 않는다(grep 0건). (docs/superpowers/specs/2026-11-26-test-prune-design.md AC1) · 고칠 방법: 넷을 옛 글자 + Ruling 으로 되돌리거나, 한정어를 담은 조각으로 줄인다. 예: 'Step B 로 돌아가기 직전에', '마지막 질문 재료 펜스에 `channel_lines`', '그 문구는 빼고', '그 줄이 있으면(경고가 있으면)'.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "b645a6688",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-2",
+    "file": "plugins/spec-distill/tests/test_ask_material_wiring.sh",
+    "where": "592행",
+    "what": "`'그 줄이 있으면(경고가 있으면) 「상태」 줄의 「이상 없음」·「경고 없음」은 쓰지 않는다.'` became `'「이상 없음」·「경고 없음」은 쓰지 않는다'`. The trigger condition is gone. · 고칠 방법: keep the `'(경고가 있으면)'` fragment.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "b645a6688",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-3",
+    "file": "plugins/spec-distill/tests/test_conducting_interview_stage.sh",
+    "where": "106행",
+    "what": "이 PR 이 바꾼 파일에 버전이 찍힌 이력 주석이 남아 있다. AC11/설계 §7(바꾼 파일의 이력 주석 — 언제 · 어느 PR · 누가 — 를 지운다)과 4a 판정(판 꼬리는 이력이다)에 어긋난다. · 고칠 방법: - 「v0.xx.0:」 · 「v0.57.0 C2:」 꼬리를 떼고, 그 줄이 무엇을 지키는지만 지금 시제로 남긴다. 예: :755 → 「OQ 좌표는 §3 이다 — 부정은 은퇴 좌표 §8 · §6 을, 긍정은 §3 을 잡는다」. - 계획 Task 20 의 정규식에 판 꼬리(`v[0-9]+\\.[0-9]+\\.[0-9]+`)를 더해 다시 쓴다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "f7ddd6220",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-4",
+    "file": "plugins/spec-distill/tests/test_conducting_interview_stage.sh",
+    "where": "349행",
+    "what": "옛 세션 이월 규칙에서 `blind_spot_dispatched`를 다른 키로 바꾸거나 이월할 횟수를 `1`에서 `10`으로 바꿔도 새 검색 문자열이 일치한다. · 고칠 방법: 같은 이월 규칙에서 원본 키 `blind_spot_dispatched: true`와 대상 키 `research_dispatches.blind_spot_prober: 1`을 확인하고, 숫자 뒤의 닫는 백틱까지 검사한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "f7ddd6220",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-5",
+    "file": "plugins/spec-distill/tests/test_conducting_interview_stage.sh",
+    "where": "554행",
+    "what": "줄인 단언 다섯이 대상(절 · 키 · 칸)이나 조건절을 잃었다. 다른 테스트가 그 반쪽을 물지 않는데 Ruling 이 없다. (1) :561 '대상이고 출처가 아니다' — 주어 「§3 은 연결의」를 잃었다. (2) :554 '확인 줄 자리 양쪽에' — 「판정만 audit §3 `ST<N>` 과」를 잃었다. 같은 파일 :547 주석 「기록 «절» 까지 문다」와 어긋난다. (3) :645 'R1 답을 받은 뒤 R2 전에' — 조건 「인자 없이 부른 경로에서는」을 잃었다. (4) :349 'true` 가 있으면 …: 1' — 옛 키 이름 `blind_spot_dispatched` 를 잃었다. (5) :356 '칸만 없으면 그 칸만 `0` 으로 더한다' — 칸 이름 `open_researcher` 를 잃었다. 다섯 모두 격리 사본에서 변이해 봤다(§3→§5, audit §3→§5, 「모든 경로에서」, 키 · 칸 이름 바꾸기). 420/420 녹색이다. 같은 꼴이 :703(「landscape·premortem」)과 :526(「`references/steelman.md` 가」)에도 있다. 사용자가 받은 처리(지휘 기록 2026-12-05 물음 4b2-1 「그대로 받는다」 — 조건 · 규칙 반쪽을 잃으면 옛 글자 + Ruling)와 설계 Anti-goal 「잃은 줄 모르는 확인」 · AC1 의 「고치면 잃는 확인」 칸을 어긴다. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC1) · 고칠 방법: 다섯 단언을 옛 글자로 되돌리고, 같은 파일의 다른 것처럼 `# Ruling: 옛 문장 그대로 — 「…」 를 다른 테스트가 물지 않는다` 를 단다. 또는 잃은 한정어를 담은 더 짧은 조각으로 줄인다(예: '§3 은 연결의 대상이고', '`blind_spot_dispatched: true` 가 있으면'). :703 · :526 도 같이 본다.",
+    "also": [
+     "steelman 판정의 기록 위치를 `audit §3`에서 `audit §5`로 바꿔도 `확인 줄 자리 양쪽에`가 남고 별도로 금지한 옛 문구와도 일치하지 않아 통과한다. · 고칠 방법: 판정 기록 지시 안에서 `audit §3`의 `ST<N>` 항목과 확인 줄 자리를 두 기록 위치로 함께 검사한다."
+    ],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "f7ddd6220",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-6",
+    "file": "plugins/spec-distill/tests/test_conducting_interview_stage.sh",
+    "where": "597행",
+    "what": "six-cell rule cut to its last cell, with no record or Ruling — Old: `'후보마다 정보 여섯 칸(공식인가 · 널리 쓰임과 재는 단위 · 유지 · 안정 단계 · 실행하고 닿는 것과 알려진 보안 문제 · 라이선스와 의무)을 함께 싣는다.'` New: `'라이선스와 의무)을 함께 싣는다.'` (test_handover_repairs.sh:154 reduced the same way). Five of the six cells in `skills/context-build/SKILL.md:297` are now unguarded by any test. That includes 「실행하고 닿는 것과 알려진 보안 문제」. Deleting a cell, or the 「후보마다」 condition, now passes. `test_handoff_design_mode.sh:88` checks a different sentence (the reviewer profile), so it does not cover this. This is half of a rule lost with no table record and no Ruling. That contradicts the Anti-goal, design §3 (write lost checks in the table and get approval) and the relay-21 handling, which this PR applied to 30 similar assertions but not this one. · 고칠 방법: do one of these: keep the old literal and add `# Ruling: 옛 문장 그대로 — 여섯 칸을 다른 테스트가 물지 않는다`; or check each of the six cell words separately within the EF_PARA paragraph.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "f7ddd6220",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-7",
+    "file": "plugins/spec-distill/tests/test_conducting_interview_stage.sh",
+    "where": "599행",
+    "what": "후보별 조사 항목 여섯 개 중 마지막 `라이선스와 의무`만 검사해 `실행하고 닿는 것과 알려진 보안 문제`를 목록에서 삭제해도 통과한다. · 고칠 방법: `있는 것 먼저` 문단의 후보 정보 목록 안에서 필수 항목 여섯 개를 각각 짧은 표현으로 확인한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "f7ddd6220",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-8",
+    "file": "plugins/spec-distill/tests/test_conductor_dispatch_reference.sh",
+    "where": "35행",
+    "what": "줄인 단언의 라벨이 주장하는 확인이 사라졌고 Ruling 이 없다. :35 '지휘자가 답하지 않고' — 조건 「설계문서의 글자 · 수용 기준 · 사용자에게 보이는 동작을 더하거나 바꾸면」과 받는 곳 「사용자에게 옮긴다」를 잃었다. :121 '대화형 세션으로 띄운다' — 금지 「헤드리스(`claude -p`)로 띄우지 않는다」를 잃었다. :125 '담당자 세션을 하나만 띄운다' — 범위 「한 worktree 에」를 잃어 뜻이 바뀐다. :89 '코퍼스로 읽는 락까지' — 라벨의 「전체 스위트는 끝에 한 번 · 과제 구현 agent 에게도」를 잃었다. :92 '과제 사이 이음매' — 라벨의 「계획이 쓴 테스트 코드」를 잃었다. :46 — 「계획 agent 에 돌려주지 않고」를 잃었다. :35 · :121 · :125 는 격리 사본에서 하나씩 변이했다(「스스로 정한다」, 「띄워도 된다」, 「레포 전체에」). 셋 다 146/146 녹색이다. 여섯 반쪽 모두 레포의 다른 테스트가 물지 않는다(grep 0건). (docs/superpowers/specs/2026-11-26-test-prune-design.md AC1) · 고칠 방법: :35 · :121 · :125 · :46 은 옛 글자 + Ruling 으로 되돌린다. :89 · :92 는 라벨이 대는 반쪽마다 조각을 하나씩 더하거나('전체 스위트는 잠금 아래 끝에 한 번' · '계획이 쓴 테스트 코드도 묻게 한다'), 옛 글자로 되돌린다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "0b39c771a",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-9",
+    "file": "plugins/spec-distill/tests/test_conductor_dispatch_reference.sh",
+    "where": "89행",
+    "what": "The assertion was cut to `'코퍼스로 읽는 락까지'`, and no Ruling comment was added. The label still says 「전체 스위트는 끝에 한 번 · 과제 구현 agent 에게도」. The old literal also checked the second half of the template sentence (references/conductor-dispatch.md:163 and :190): 「전체 스위트는 잠금 아래 끝에 한 번. 네가 띄우는 과제 구현 agent 에게 보내는 글에도 이 줄을 싣는다」. A grep across plugins/spec-distill/tests finds no other check of either clause. So if someone deletes the rule that passes the line on to task implementer agents, the test stays green. That rule exists because a regression was measured (the comment at :88 says so). It is a check lost without any record, which is the design's Anti-goal 「잃은 줄 모르는 확인」 (design doc line 52). The PR also treats it as no loss, so there is no docs/removed-tests.md line (AC8). · 고칠 방법: Restore the old literal and add a `# Ruling:` comment like the ~30 other kept literals. Or add a second check, e.g. `assert_contains \"$IMPL0\" '네가 띄우는 과제 구현 agent 에게 보내는 글에도 이 줄을 싣는다'`, plus one for 「잠금 아래 끝에 한 번」.",
+    "also": [
+     "줄인 글자가 조건의 반을 잃었는데 Ruling 이 없다. 라벨과 주석은 여전히 전부를 확인한다고 말한다. 잃은 반을 무는 다른 테스트도 없다(grep 으로 확인). · 고칠 방법: 각 자리에 옛 글자를 되돌리고 `# Ruling:` 주석을 단다. 아니면 잃은 반마다 그 반을 무는 낱말을 따로 단언으로 더한다(예: '전체 스위트는 잠금 아래 끝에 한 번', '과제 구현 agent 에게 보내는 글에도', '계획이 쓴 테스트 코드도 묻게 한다', '하위 agent'). 라벨과 :90 주석은 실제로 무는 것만 말하게 맞춘다."
+    ],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "0b39c771a",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-10",
+    "file": "plugins/spec-distill/tests/test_conductor_dispatch_reference.sh",
+    "where": "92행",
+    "what": "The assertion was cut to `'과제 사이 이음매'`. The label (and the comment at :90) still says it covers 「계획이 쓴 테스트 코드」, but that phrase is now checked nowhere: the grep only finds the comment and the label. Deleting 「계획이 쓴 테스트 코드도 묻게 한다」 from the implementer template (conductor-dispatch.md:164) would pass. The label claims a check that no longer exists, and no record was written (Anti-goal line 52 / AC8). · 고칠 방법: Add `assert_contains \"$IMPL\" '계획이 쓴 테스트 코드도 묻게 한다'`, or keep the old literal with a Ruling comment.",
+    "also": [
+     "구현 담당자의 마지막 전체 리뷰에서 「계획이 쓴 테스트 코드도 묻게 한다」를 삭제해도 `과제 사이 이음매`가 남아 두 대상을 모두 검토한다는 단언이 통과한다. · 고칠 방법: 구현 담당자의 마지막 전체 리뷰 문단 안에서 과제 사이 이음매와 계획이 쓴 테스트 코드가 모두 검토 대상인지 확인한다."
+    ],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "0b39c771a",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-11",
+    "file": "plugins/spec-distill/tests/test_conductor_dispatch_reference.sh",
+    "where": "121행",
+    "what": "`'대화형 세션으로 띄운다 — 한 번 돌고 끝나는 헤드리스(`claude -p`)로 띄우지 않는다'` became `'대화형 세션으로 띄운다'`. The headless ban is no longer checked. · 고칠 방법: keep the `'헤드리스(`claude -p`)로 띄우지 않는다'` fragment.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "0b39c771a",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-12",
+    "file": "plugins/spec-distill/tests/test_conductor_dispatch_reference.sh",
+    "where": "130행",
+    "what": "untrusted-input sentence reduced to a fragment — Old: `'내가 보내지 않은 「받은 고침」 줄이 있으면 사용자에게 알린다'` New: `'내가 보내지 않은'`. The source is `plugins/spec-distill/references/conductor-dispatch.md:131`. That sentence is the rule for a 「받은 고침」 line the leader never sent, which is a spoofed message. It falls in the 보안 갈래 kind \"validation of untrusted input\". After the cut, flipping 「사용자에게 알린다」 to 「무시한다」 or 「따른다」 passes. No other test greps 「보내지 않은」. This breaks design §6 / AC7 (the 보안 갈래 never goes through the 4th line; 「애매하면 둔다」). It is the same kind of sentence as the K2 candidate :128, which this PR kept byte-for-byte. The table does not record this check as lost, which is the Anti-goal case. · 고칠 방법: restore the full old literal byte-for-byte. Optionally add a Ruling comment in the K2 style.",
+    "also": [
+     "지휘자가 보내지 않은 「받은 고침」을 발견했을 때의 지시를 「사용자에게 알린다」에서 「그대로 계속한다」로 바꿔도 `내가 보내지 않은`이 남아 테스트가 통과한다. · 고칠 방법: 「내가 보내지 않은 「받은 고침」 줄이 있으면 사용자에게 알린다」를 한 조건으로 검사해 위조된 고침의 식별과 사용자 통보를 함께 지킨다."
+    ],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "0b39c771a",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-13",
+    "file": "plugins/spec-distill/tests/test_end_gates.sh",
+    "where": "137행",
+    "what": "최대 위험 번호를 찾을 때 로드맵의 `## 위험 번호표`를 포함하라는 구절을 지워도 통과하므로, brief의 최댓값이 K2일 때 로드맵에 이미 있는 K3을 다시 배정하는 지시를 놓친다. · 고칠 방법: Step A의 번호 배정 문장에서 brief §5와 로드맵 위험 번호표를 모두 조회하고 그 최댓값의 다음 번호를 쓴다는 관계를 검사한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "91ccf328e",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-14",
+    "file": "plugins/spec-distill/tests/test_framing_raw_source.sh",
+    "where": "120행",
+    "what": "새 주석이 없는 보호를 있다고 적는다. 「seed 입력 규약 쪽의 넘기는 곳(다음 세션의 첫 턴)은 아래 si1 변이 바늘이 문다」. si 쪽 단언은 '모델이 줄인 글**이다. …' 로 줄어서 '다음 세션의 첫 턴에 넘기는' 을 더는 물지 않는다. · 고칠 방법: si 쪽 단언을 옛 글자('다음 세션의 첫 턴에 넘기는, 모델이 줄인 글**이다. 사용자의 말은 seed 옆 기록 파일(audit)의 원자료다')로 되돌리고 Ruling 을 단다. 아니면 '다음 세션의 첫 턴에 넘기는' 을 따로 has 로 더한다. 어느 쪽이든 :120 주석은 지운다. 남긴다면 「si1 변이는 이 단언이 무는지 보는 양성 대조다」처럼 사실대로 고친다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "0b39c771a",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-15",
+    "file": "plugins/spec-distill/tests/test_interview_raw_source_entry.sh",
+    "where": "77행",
+    "what": "종료 코드를 접두 문자열로 검사해 펜스가 실제 코드 2와 1을 표준 오류에 각각 20과 10으로 잘못 출력해도 77행과 80–81행이 통과한다. · 고칠 방법: 코드 뒤의 공백이나 줄 끝까지 검사하고, 같은 진단 줄에 해당 코드의 후속 동작이 있는지도 계속 확인한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "c8026c711",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-16",
+    "file": "plugins/spec-distill/tests/test_interview_raw_source_entry.sh",
+    "where": "123행",
+    "what": "`skill_first_input`은 파일 전체에서 경로와 절 제목 두 개만 찾으므로, 첫 dispatch 지시를 「두 절을 건너뛴다」로 바꾸거나 원자료를 찾았을 때만 경로를 넘기는 조건을 지워도 통과한다. · 고칠 방법: 첫 dispatch 입력에서 `찾음` 조건과 원자료 경로를 함께 확인하고, 담당자에게 보내는 지시에서 두 절을 `Read`로 읽으라고 하는지 확인한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "c8026c711",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-17",
+    "file": "plugins/spec-distill/tests/test_plain_gate_templates.sh",
+    "where": "154행",
+    "what": "reviewing-brief의 `전부 비었을 때만`만 세므로, 남은 항목이 있을 때 `이상 없음`을 표시하고 없을 때 `경고 없음`을 표시하도록 두 결과를 뒤집어도 통과한다. · 고칠 방법: 같은 게이트 문장에서 `남은 항목도 없으면 「이상 없음」`과 `있으면 「경고 없음」`이 각각 올바른 조건에 연결되는지 검사한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "b645a6688",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-18",
+    "file": "plugins/spec-distill/tests/test_review_handoff_order.sh",
+    "where": "0행",
+    "what": "③ loop: `'`roadmap:` 줄이 없는 문서의 세 갈래는 지금 그대로다'` became `'문서의 세 갈래는'`. The condition and the predicate are both gone, so flipping 없는 to 있는 passes. · 고칠 방법: keep `'줄이 없는 문서의 세 갈래는 지금 그대로다'`.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "0b39c771a",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A384-19",
+    "file": "plugins/spec-distill/tests/test_walk_docs.py",
+    "where": "178행",
+    "what": "NEW_CLAUDE 가 「결정론은 보안 · 」를 잃고 '정확성 게이트에만 — …' 로 줄었다. 규칙의 주어(결정론)와 두 갈래 가운데 하나(보안)가 빠졌는데 Ruling 이 없다. NEW_P8(:175)도 범위 한정어 「정석 흐름(brainstorming → 계획 → 구현)의」를 잃었다. · 고칠 방법: NEW_CLAUDE 를 「결정론은 보안 · 정확성 게이트에만 — 사람이 정하는 자리를 지키는 관문이 그 게이트다」로 되돌리고 Ruling 을 단다(최소한 「결정론은 보안 · 정확성 게이트에만」을 포함). NEW_P8 도 「정석 흐름(brainstorming → 계획 → 구현)의 걸음 안은」을 되살리거나 Ruling 으로 이유를 적는다.",
+    "also": [
+     "NEW_CLAUDE 가 「결정론은 보안 · 」을 잃고 「정확성 게이트에만 — …」만 문다. 격리 사본에서 CLAUDE.md 를 「결정론은 정확성 게이트에만」으로 바꿨는데 테스트가 OK 다. 「보안」이 빠져도 잡지 못한다. 레포의 다른 테스트도 이 반쪽을 물지 않는다. 남은 것은 OLD_CLAUDE 부재 단언뿐이다. NEW_P8 도 주어 「정석 흐름(brainstorming → 계획 → 구현)의」를 잃었다. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC1) · 고칠 방법: NEW_CLAUDE 를 '결정론은 보안 · 정확성 게이트에만 — 사람이 정하는 자리를 지키는 관문이 그 게이트다' 로 되돌리거나, 「보안 · 정확성 게이트」를 담는 조각으로 줄인다."
+    ],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "b645a6688",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "base": "base-qg-E4-premerge-pr384-2026-12-05"
+  }
+ },
+ "A-pr387": {
+  "sample": "보관",
+  "pr": "387",
+  "range": "24e1b9b4b2baa66ca131a973d2fe2f146fe83bd1..d1d38550dbb065794d59abf384314e82002fb188",
+  "files": 14,
+  "archive": "qg-E4-premerge-pr387-2026-12-05",
+  "defects": [
+   {
+    "id": "A387-1",
+    "file": "shared/tests/test_copy_of_contract.sh",
+    "where": "590행",
+    "what": "1b copy-of scan now drops files silently, so a drifted copy passes with rc=0. The plan's K13 change (from `head | grep` per file to one `xargs -0 awk` batch, lines 590–595, the `COPY_HITS=\"$(… | xargs -0 awk '…' 2>/dev/null)\" || true` block) breaks failure isolation in the 1b scan. macOS awk 20200816 runs in the user's UTF-8 locale (ko_KR.UTF-8). On the first corpus file with invalid UTF-8 in its first 20 lines, it prints `towc: multibyte conversion failure` and aborts the whole batch. `2>/dev/null` swallows the message and `|| true` swallows the exit code. Every file after that one in the batch is never scanned, so it is never byte-compared. Only the `n_copies -ge 1` floor is checked. The structural candidate loop does not catch it either (it checks for the marker with its own `head | grep` and prints `ok \"… (스캔 대상에 남아 있다)\"`, which is now false). The 미룸 row at `docs/superpowers/specs/2026-11-26-test-prune-design.md:286` says this only happens in a race between the check and the open; that is wrong: any non-UTF-8 content triggers it every time. Reproduced on an isolated copy: same drift + `plugins/quality-gates/assets/logo.bin` (bytes `\\xff\\xfe…`, staged) → new version rc 0, 물리 사본 2건, Total 216, Fail 0; old version (blob 650dd7ee4) rc 1, 13건. Precondition: the corpus has no non-UTF-8 file today (all 796 scanned), so current runs are green; the trigger is any tracked, or untracked-but-not-ignored, binary file under `plugins/*` or `shared/*` that sorts before a copy-of copy. · 고칠 방법: Run the scan awk byte-wise: `… | LC_ALL=C MRE=\"$MARKER_RE\" HW=\"$HEAD_WINDOW\" xargs -0 awk '…'`. `MARKER_RE` is pure ASCII and the output bytes pass through unchanged; I confirmed that `LC_ALL=C` scans past the binary file with rc 0. Stop discarding the status: replace `2>/dev/null)\" || true` with `)\" || no \"copy-of: 1b 스캔 awk 가 실패했다 — 스캔 결과가 잘렸을 수 있다\"`. xargs returns non-zero when awk fails, so this also makes the race case loud. Then delete the 미룸 row at design doc :286. If the row is kept instead, correct its rationale: the trigger is non-UTF-8 content, not only a race. Optional: make sure the PR body's 보안처럼 mutation table covers a \"non-UTF-8 file in corpus\" mutation.",
+    "also": [],
+    "archived_severity": "CRITICAL",
+    "fixed_by": "60bca9f8c",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A387-2",
+    "file": "docs/removed-tests.md",
+    "where": "221행",
+    "what": "B2 checks each plugin against its own expected value, so the removal record overstates its coverage of agreement between plugins. · 고칠 방법: Keep the cross-plugin state comparison while removing the redundant counts, or amend the removal record to identify the independent check that was lost.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "1ed119b34",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A387-3",
+    "file": "docs/removed-tests.md",
+    "where": "223행",
+    "what": "The replacement description test trims both strings, so the removal record incorrectly credits it with preserving exact equality. · 고칠 방법: Preserve exact equality for the quality-gates description in the receiving test, or record the loss of leading and trailing whitespace coverage explicitly if accepted.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "767d99523",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A387-4",
+    "file": "shared/tests/test_conducting_lock_targets.sh",
+    "where": "49행",
+    "what": "The tar fixture can recursively include untracked files when an indexed file has been replaced by a directory in the working tree. · 고칠 방법: Pass only regular, non-symlink files to tar, disable directory recursion, and stop fixture setup if archive creation or extraction fails.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "4af3eabd2",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A387-5",
+    "file": "shared/tests/test_copy_of_contract.sh",
+    "where": "382행",
+    "what": "A partially written prose cache is marked complete for every canonical basename. · 고칠 방법: Publish PROSE_BASES only after the complete cache-building pipeline succeeds. On error, discard the partial hits and use the existing per-basename scan.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "60bca9f8c",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A387-6",
+    "file": "shared/tests/test_copy_of_contract.sh",
+    "where": "595행",
+    "what": "The batched marker scan can pass after checking only part of the corpus. · 고칠 방법: Run the marker scan in a byte-safe locale and check the xargs/awk exit status. If a batch fails, retry its files individually or fail the test before consuming partial output.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "60bca9f8c",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A387-7",
+    "file": "shared/tests/test_invocation_surface.sh",
+    "where": "273행",
+    "what": "The reset guard rejects a valid clone whenever the caller’s TMPDIR contains a parent-directory component. · 고칠 방법: Resolve the existing temporary directory, clone, and repository root with pwd -P, then require the resolved clone to be the expected child of the temporary directory before running Git.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "982db7efe",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A387-8",
+    "file": "shared/tests/test_invocation_surface.sh",
+    "where": "285행",
+    "what": "A rejected reset does not stop subsequent mutations from writing through the rejected clone path. · 고칠 방법: Validate the clone before the first mutation and stop the mutation block on any reset failure. Check checkout, clean, and status exit codes explicitly, since a failed status can also produce the empty output that currently signals success.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "982db7efe",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "base": "base-qg-E4-premerge-pr387-2026-12-05"
+  }
+ },
+ "A-pr388": {
+  "sample": "보관",
+  "pr": "388",
+  "range": "24e1b9b4b2baa66ca131a973d2fe2f146fe83bd1..c106d7cdce522143c25b5e668e0c9a23c13fd078",
+  "files": 15,
+  "archive": "qg-E4-premerge-pr388-2026-12-05",
+  "defects": [
+   {
+    "id": "A388-1",
+    "file": "docs/removed-tests.md",
+    "where": "224행",
+    "what": "대체 테스트는 `모델 다양성`이라는 단어만 검사하므로 건너뜀 경고가 `모델 다양성 확보`라고 반대로 말해도 통과하지만, 기록은 결손 공시까지 계속 검사한다고 적고 있다. · 고칠 방법: 대체 테스트에 결손을 뜻하는 짧은 구절 `모델 다양성 없음`을 남기고, 삭제한 설명 문구는 기록에서 별도로 밝힌다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "0d1fc5d0b",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A388-2",
+    "file": "docs/removed-tests.md",
+    "where": "233행",
+    "what": "R13 줄(test_plain_init_text.py test_last_line_is_one_next_action)의 「지금 지키는 것」 이 같은 파일 test_next_action_names_each_rule_state 를 댄다. 그 뒤에 이 시험이 지킨다고 읽히는 구절 셋을 단다 — 할 일 자체(「커밋해 원격 기본 브랜치에 머지하고 받아 와라(`git fetch`)」) · 「훅은 브랜치 이름 규칙을 `origin/HEAD` 판에서 읽는다」 · 첫째 상태의 결과 구절. 그러나 그 시험(plugins/project-init/tests/test_plain_init_text.py:44–55)은 이 셋을 하나도 물지 않는다. 그 시험이 무는 것은 「새로 만들었거나 바꿨다면」 · 「옛 판이면 …」 · 「git 규칙을 그대로 뒀다면 …」 · 「있을 때만 훅이 바로 검사하고 …」 · 「`origin` 원격이 없으면」 이다. 레포의 plugins/*/tests · shared/tests 에서 세 구절을 찾아도 0건이다. 승인 표(table-pr6c-final.md:201)는 이 넷이 「:51–62 가 안 무는 몫」 이라 적었다. 그래서 넷을 「지키던 것」 칸에 적고 「받아들임」 으로 두라고 했다. 기록은 넷 가운데 `set-head` 안내만 「없음」 으로 적었다. 이 줄은 설계 G3 · §7 · AC8 에 맞지 않는다 (지운 것 기록은 누가 대신 지키는지를 바르게 남겨야 한다). Anti-goal 「잃은 줄 모르는 확인」 에도 걸린다. 같은 글이 계획 `## 지운 것 기록 줄` R13 행에서 왔다 — 계획이 쓴 글(plan-authored)이다. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC8) · 고칠 방법: 「지금 지키는 것」 을 둘로 나눠 다시 쓴다. 예:「같은 파일 test_next_action_names_each_rule_state — 세 상태의 조건 · 둘째 · 셋째 상태의 결과 · `origin` 원격 안내 · 할 일 자체(「커밋해 원격 기본 브랜치에 머지하고 받아 와라(`git fetch`)」) · `origin/HEAD` 판 구절 · 첫째 상태의 결과 구절 · `git remote set-head origin --auto` 안내는 없음 — 받아들임」. 남는 것과 없는 것이 갈리게 「없음」 을 넷 모두에 건다. 계획의 R13 행도 같이 고친다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "7796572c7",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A388-3",
+    "file": "docs/superpowers/plans/2026-12-05-test-prune-audit-init.md",
+    "where": "206행",
+    "what": "양성 대조를 실패 라벨 0개만으로 판정하는 절차는 테스트 명령이 시작 전에 비정상 종료하거나 테스트를 0개 실행해도 녹색으로 기록한다. · 고칠 방법: 양성 대조에는 종료 코드 0과 대상 테스트의 성공 라벨을 모두 요구하고, 명령 실행 실패와 테스트 0개는 계측 실패로 기록하도록 절차를 수정한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "59f98ab8e",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A388-4",
+    "file": "plugins/plugin-audit/tests/test_audit_sandbox_mutation_guard.sh",
+    "where": "30행",
+    "what": "`MADE_LIST`에 경로를 쓰지 못해도 테스트가 계속되어, 모든 동작 단언이 통과한 채 임시 레포를 남길 수 있다. · 고칠 방법: 세 등록 지점에서 `printf`의 종료 코드를 확인하고, 등록 실패 시 방금 `mktemp`로 만든 디렉터리를 정리한 뒤 해당 테스트를 실패시킨다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "943d2faca",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A388-5",
+    "file": "plugins/plugin-audit/tests/test_audit_sandbox_mutation_guard.sh",
+    "where": "55행",
+    "what": "줄바꿈이 든 `TMPDIR`에서는 등록한 물리 경로 하나가 목록의 여러 줄로 나뉘므로, 그중 한 줄과 같은 별개 디렉터리를 이 테스트가 만든 것으로 판정해 재귀 삭제할 수 있다. · 고칠 방법: 샌드박스 출력 자체도 줄 단위이므로 첫 임시 레포를 만들기 전에 줄바꿈이 든 물리 경로를 거부하고, 삭제 대상의 물리 경로에도 같은 검사를 적용한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "943d2faca",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A388-6",
+    "file": "plugins/plugin-audit/tests/test_detect_codex.py",
+    "where": "67행",
+    "what": "The PR edited this file (it deleted test_1 · 2 · 4a · 4b · 5 · 6 · 9 · 10 · 13 · 15 · 16 and rewrote the header). The comment above `test_11_kill_switch_var_name` still reads `# 재조준(F1/C1, 2026-08-17): PROBE 는 정본을 가리키는 심볼릭 링크라 …`. That breaks two requirements: AC11 and design §7 require removing history comments (when · which PR · who) from every file the PR changed. The plan's Task 13 Step 2 uses this exact comment as its example of what to remove: 「`# 재조준(F1/C1, 2026-08-17):` 의 날짜 · 꼬리표 부분」. Not covered by any exception: K5 (the one-line limit) applies only to `test_run_audit_codex_reviewer.py`, and the 미룸 table only lists that file's tags. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC11) · 고칠 방법: Delete only the date and tag, e.g. `# PROBE 는 정본을 가리키는 심볼릭 링크라 본문에 …`. Keep the sentences that say what the test guards. Then run the AST check from Task 13 Step 3 (same AST with docstrings and messages stripped).",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "74afa7ada",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A388-7",
+    "file": "plugins/plugin-audit/tests/test_plain_audit_text.py",
+    "where": "60행",
+    "what": "종료 보고가 실제 산출물 대신 `$RUN_DIR/archive/audit.md`를 열도록 안내해도 파일명과 절대경로 안내가 따로 검사되어 새 테스트가 통과한다. · 고칠 방법: 경고 줄 뒤의 보고 경로 안내에서 `$RUN_DIR/audit.md`와 절대경로를 보여 주는 동작을 함께 확인한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "c9e2a38dd",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A388-8",
+    "file": "plugins/plugin-audit/tests/test_run_own_tests.py",
+    "where": "125행",
+    "what": "부모 환경에 절대 경로인 `GIT_DIR`와 `GIT_WORK_TREE`가 있으면 Git이 탐색 상한을 무시하고 실제 작업 트리를 선택해, 이 테스트가 그곳에 `.claude/worktrees`를 만들 수 있다. · 고칠 방법: 자식 프로세스의 `GIT_DIR`를 임시 디렉터리 안의 존재하지 않는 경로로 고정하고 상속된 `GIT_WORK_TREE`를 제거한다. 두 변수가 바깥 테스트 저장소를 가리키는 조건에서도 그 저장소의 worktree 목록과 파일이 그대로인지 확인한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "5321416e5",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A388-9",
+    "file": "plugins/project-init/tests/test_branch_prefix_templates.py",
+    "where": "174행",
+    "what": "템플릿의 `그 브랜치로 옮겨 간`을 `다른 브랜치로 옮겨 간`으로 바꾸면 훅이 검사하는 범위가 달라지지만 새 단언은 통과한다. · 고칠 방법: 두 번째 단언에 `그 브랜치로 옮겨 간`을 남겨 이동 대상이 방금 만든 브랜치임을 확인한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "f561c9f30",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A388-10",
+    "file": "plugins/project-init/tests/test_command_contract.py",
+    "where": "311행",
+    "what": "S2a 추출 지시에서 `## Git Workflow`를 빼고 `## Project Charter`를 `## Team Charter`로 바꾼 경우에도 `Charter`라는 접미사가 남아 새 테스트가 통과한다. · 고칠 방법: S2a의 추출 지시에서 두 관리 절의 정확한 헤딩과 추출 동사를 확인하고, 사이의 설명 문구만 자유롭게 둔다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "ebe9c776c",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A388-11",
+    "file": "plugins/project-init/tests/test_command_contract.py",
+    "where": "350행",
+    "what": "S4의 이전 조건에서 헌장 부재를 확인할 파일을 `AGENTS.md`에서 `CLAUDE.md`로 바꿔도 새 테스트가 통과해, 포인터로 교체할 파일에만 있는 헌장을 잃는 지시를 놓친다. · 고칠 방법: S4 행 안에서 `AGENTS.md 에`를 부재 조건과 함께 확인한다. 같은 파일 구분을 잃은 헌장 감지 단언과 Git Workflow 이전 단언에도 원본 파일과 목적 파일을 남긴다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "ebe9c776c",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "base": "base-qg-E4-premerge-pr388-2026-12-05"
+  }
+ },
+ "A-pr386": {
+  "sample": "보관",
+  "pr": "386",
+  "range": "24e1b9b4b2baa66ca131a973d2fe2f146fe83bd1..29b4d9adac6dd0898543c34a27d980c0c1df4798",
+  "files": 12,
+  "archive": "qg-E2-premerge-pr386-2026-12-05",
+  "defects": [
+   {
+    "id": "A386-1",
+    "file": "plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md",
+    "where": "4행",
+    "what": "첫 갈래 끝의 「아래 부르지 않는 갈래에 들면 그 갈래가 먼저다.」 를 지워도 실패 0 이다(변이 실측). 다시 쓴 계획의 Review Focus 1 이 가장 먼저 든 위험(부르는 갈래가 앞서 읽혀도 부르지 않는 갈래가 이겨야 한다)을 글로 적은 하나뿐인 문장이고, 설계문서 `## 판정` 의 Final Ruling 도 이 문장에 기대어 겹침을 푼다. 이 문장이 사라지면 첫 갈래가 조건 없이 「부른다」 로 읽혀 Anti-goal(고르지 않은 지휘 시작) 쪽으로 기운다. proposed_fix: `after_has '그 갈래가 먼저다'` 한 줄을 더한다(깨지면: 「/new 후」 · 알 수 없음 · 그만두기 갈래와 첫 갈래가 부딪칠 때 부르는 쪽으로 읽힌다).",
+    "also": [],
+    "archived_severity": "SUGGESTION",
+    "fixed_by": "e58d252a9",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A386-2",
+    "file": "plugins/spec-distill/tests/test_finish_pr_merge.sh",
+    "where": "46행",
+    "what": "AC6 셋째 문장(바로 지휘하지 말라는 다른 말 → 부르지 않고 지휘자 줄과 위치)을 무는 것은 `ask_has '바로 지휘를 시작하지 말라는 뜻의 다른 말'` 이름 구절 하나다. `pr-merge.md:115` 의 그 문장 끝을 「…지휘자를 부른다」 로 바꿔도, `pr-merge.md:6` 의 「머지 뒤」 갈래를 통째로 지워도 실패 0 이다(변이 실측). 설계 `## 지휘 기록`(2026-12-05 판단)이 「머지 뒤」 갈래 셋에 확인을 더하지 않기로 한 자리와 겹친다 — 그 판단은 지휘자 것이고 사용자 결정은 아니다. `NONE` · 「직접 머지」 와 건너뜀 갈래도 지워도 통과하지만, 첫 갈래 조건이 `MERGED` 라 호출로 새지 않아 위험이 낮다. proposed_fix: `after_has '다른 말 — 부르지 않는다'` 한 줄을 더한다. 더하지 않기로 한 판단을 유지하려면 그대로 둬도 된다 — 같은 규칙이 115줄 · 6줄 · 기다림 줄 셋째 값 세 곳에 겹쳐 있다.",
+    "also": [],
+    "archived_severity": "SUGGESTION",
+    "fixed_by": "e58d252a9",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A386-3",
+    "file": "plugins/spec-distill/tests/test_finish_pr_merge.sh",
+    "where": "47행",
+    "what": "AC1 의 부재 확인은 「꼴」 낱말만 본다. 「머지 뒤」 머리의 「대화가 긴지 · 앞 단계가 들어 있는지는 보지 않는다.」 를 지워도 통과하고, 「머지 묻기」 에 「대화가 길면 머지 뒤 지휘자를 부르지 않는다.」 를 넣어도 통과한다(둘 다 변이 실측). 뒤쪽은 글 락의 한계라 어쩔 수 없지만, 앞쪽은 2026-12-03 재결정을 적은 금지 문장이라 `docs/testing.md` 「글을 무는 확인」 의 대상(금지 문장)에 든다. proposed_fix: `after_has '앞 단계가 들어 있는지는 보지 않는다'` 를 더한다. 95–96줄의 `압축 꼴` · `이어 가는 꼴` 부재 확인과 짝이 된다.",
+    "also": [],
+    "archived_severity": "SUGGESTION",
+    "fixed_by": "e58d252a9",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A386-4",
+    "file": "plugins/spec-distill/tests/test_finish_pr_merge.sh",
+    "where": "81행",
+    "what": "`after_has '같은 턴에 Skill 도구로 지휘자를'` 는 설계 5절 표 2행(AC3)을 지킨다고 주석에 적혀 있지만 리터럴이 「부른다」 앞에서 끝난다. `pr-merge.md:4` 를 「…지휘자를 로드맵 절대경로 인자로 부르지 않는다.」 로 뒤집어도 실패 0 이다(변이 실측). 같은 블록에서 부르지 않는 갈래를 무는 락은 모두 「부르지 않는다」 까지 물고 있어, 동사를 빼고 무는 것은 이 PR 의 중심 동작 하나뿐이다. 107줄 `'원격을 받은 턴에는 이 줄을 보이지 않고'` 도 `SKILL.md:231` 을 「…같은 인자로 지휘자를 부르지 않는다」 로 바꿔도 통과한다. `docs/removed-tests.md` 의 뒤집기 줄이 「옛 동작으로 돌아가는 것을 막는다」 고 적은 것은 옛 문장 글자의 부재까지만 참이다. proposed_fix: 리터럴이 동사까지 물게 한다. 예: `after_has '절대경로 인자로 부른다.'` 를 더하거나, 문장을 「…같은 턴에 Skill 도구로 지휘자를 부른다(인자는 로드맵 절대경로)」 로 다듬고 `'같은 턴에 Skill 도구로 지휘자를 부른다'` 를 문다. 107줄은 `'같은 인자로 지휘자를 부른다 —'` 로.",
+    "also": [],
+    "archived_severity": "SUGGESTION",
+    "fixed_by": "e58d252a9",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "base": "base-qg-E2-premerge-pr386-2026-12-05"
+  }
+ },
+ "A-pr448": {
+  "sample": "보관",
+  "pr": "448",
+  "range": "ed1b096790bb59908cd47444ea6b1ee478cba399..95c5cdab636a0218f32ab9514de7ba7633e10d4d",
+  "files": 26,
+  "archive": "qg-E5-premerge-pr448-2026-12-10",
+  "defects": [
+   {
+    "id": "A448-1",
+    "file": "plugins/spec-distill/skills/intent-sync/SKILL.md",
+    "where": "353행",
+    "what": "RC119 는 모델에게 쓸 자리를 가리키는 「상태 절의 표」 를 레포 꼭대기 기준 절대경로로 바꾸라고 한다. 그런데 바뀐 것은 audit 행과 seed 행뿐이다. 같은 표의 「긴 초안」 행(353)과 「덜어 낸 것 표」 행(355)은 여전히 상대경로 `$AUDIT` 의 절에 쓰라고 한다. 라운드마다 쓰는 `## 2. 질문 전체` 기록 지시(280)도 같다(70줄도). 설계가 든 자리 `:346-348` 을 기준 커밋 `25ebb0df1` 에서 열어 보면 그 안에 「긴 초안」 행이 들어 있다. 하위 폴더에서 연 세션이라면, 모델이 이 상대경로를 자기 작업 폴더 기준으로 풀어 Write 할 수 있다. 그러면 `sub/…/docs/superpowers/intent/<이름>.audit.md` 가 오류 없이 하나 더 생긴다. 진짜 기록 파일에는 `## 3` 절 · 덜어 낸 것 표가 빠지고, 이 일은 구조 검사에 가서야 드러난다. (docs/superpowers/specs/2026-12-05-issue-337-prose-repairs-design.md AC7 · §3 RC119) · 고칠 방법: 353 · 355 행의 「어디에」 칸을 「`$AUDIT_ABS` 의 `## 3. 긴 초안` 절」 · 「`$AUDIT_ABS` 의 `## seed 에서 덜어 낸 것` 절」 로 바꾼다. 280줄(그리고 70줄)의 「`$AUDIT` 의 `## …`」 도 `$AUDIT_ABS` 로 바꾼다. 셸 펜스와 커밋 블록의 `$AUDIT` 은 블록이 이미 `cd \"$TOP\"` 하므로 그대로 둔다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "a6bf33617",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A448-2",
+    "file": "plugins/spec-distill/skills/intent-sync/SKILL.md",
+    "where": "375행",
+    "what": "레포 밖에서 시작하면 상태 블록을 실행할 때마다 Git의 `fatal` 오류가 출력되고, 레포 안에서 `cd`가 실패하면 원래 하위 폴더를 기준으로 seed와 audit 경로를 계속 만든다. · 고칠 방법: 레포 밖에서는 현재 폴더를 쓰는 기존 동작을 유지하고, 작업 트리 루트를 찾은 경우에는 그곳으로 이동해야만 경로 계산을 계속하도록 한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "6c7c5b727",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "base": "base-qg-E5-premerge-pr448-2026-12-10"
+  }
+ },
+ "A-pr395": {
+  "sample": "보관",
+  "pr": "395",
+  "range": "26df271a3bbf7760b18af88e4e499c8875814c36..b319f795b19d24a6099c07952f8364af26e23c2e",
+  "files": 15,
+  "archive": "qg-E7-premerge-pr395-2026-12-05",
+  "defects": [
+   {
+    "id": "A395-1",
+    "file": "plugins/quality-gates/tests/test_governance_no_capability_caps.sh",
+    "where": "143행",
+    "what": "266-6 의 고친 확인은 걸음 8(종료 보고)을 기준으로 삼지 않는다. 그 문장 자체의 앞부분(「이 감사의 compounding 은」)을 grep 해 찾은 물리적 한 줄만 본다. 그래서 문장 전체를 걸음 8 밖으로 옮기면(예: 「## kill switch」 절 아래로) 그대로 통과한다. 설계 §1 266-6 의 빈틈 「문장을 다른 문단으로 옮겨도 통과」 와 고치는 꼴 「그 문장이 든 걸음 줄로 좁힌다」 가 닫히지 않았다. 계획의 변이 266-6 은 문장을 반으로 가르는 꼴만 재서 이 경로를 못 봤다. 사본 SKILL.md 에서 문장 전체를 kill switch 절로 옮겨 재현했다. 옮긴 뒤 걸음 8 안의 compounding 은 0회인데 새 확인 식은 통과했다. 반대 방향의 문제도 있다. 걸음 8 은 여섯 물리 줄에 걸쳐 끊어 쓴 목록 항목이다. 줄 바꿈 자리만 옮겨 앞부분과 대상 구절이 다른 줄로 갈리면, 뜻이 그대로여도 실패한다. 옛 확인이 `tr '\\n' ' '` 로 피하던 것이고, Anti-goals 의 「동작이 같은데도 … 깨지는 확인」 에 해당한다. · 고칠 방법: 걸음 8 블록을 뽑아 줄을 이은 뒤 그 안에서 문다. 예: `S8=\"$(awk '/^8\\. \\*\\*종료 보고\\*\\*/{f=1} f&&/^(## |[0-9]+\\. \\*\\*)/&&!/^8\\./{f=0} f' \"$PA_SKILL\" | tr '\\n' ' ' | tr -s ' ')\"` · `assert_contains \"$S8\" '이 감사의 compounding 은' …` · `assert_contains \"$S8\" '락 · 스크립트 · skill 이면 그것을 고친다' …`. 블록이 비지 않았다는 양성 짝도 둔다. 변이에 「문장 전체를 kill switch 절로 옮긴다」 와 「같은 문장 안에서 줄 바꿈 자리만 바꾼다」(통과해야 한다)를 더해 PR 본문에 기록한다. (docs/superpowers/specs/2026-12-05-issue-337-test-locks-design.md §1 266-6 · AC2)",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "6594bde14",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "base": "base-qg-E7-premerge-pr395-2026-12-05"
+  }
+ },
+ "A-pr391": {
+  "sample": "보관",
+  "pr": "391",
+  "range": "3916a4408246beffd32bfe0bde7803d6c54dc1aa..355bc2b3dd2f6ab7d32d0cfcfd1aeaa035e4d032",
+  "files": 100,
+  "archive": "qg-E2-premerge-pr391-2026-12-05-2",
+  "defects": [
+   {
+    "id": "A391-1",
+    "file": "docs/superpowers/plans/2026-12-03-choice-description-cleanup-tables.md",
+    "where": "355행",
+    "what": "부록은 proceed-gate.md 둘째 질문을 스스로 「차례가 정해진 질문」(「모델의 제안이 첫 자리, 기본 다음 단계가 둘째」)으로 가렸다. 그래 놓고 「첫 자리가 권하는 쪽이라 질문 도구의 안내와 부딪치지 않는다 — 문장을 더하지 않는다」 는 이유로 「추천을 첫 자리로 옮기지 않는다」 를 빼 주었다. 이 이유는 사용자 답(2026-12-05 Q2 ② — 「<모델의 제안>」 은 꼬리만 떼고 권하는 문장을 남기지 않는다) 뒤에는 맞지 않는다. 같은 부록의 339행 · 1273행이 그 답을 반영했고, 지금 첫 자리는 늘 권하는 쪽이 아니다. 모델이 기본 다음 단계를 권하면 질문 도구의 기본 안내가 그 선택지를 첫 자리로 옮긴다. 그러면 정해 둔 차례 「모델의 제안이 첫 자리」 와 부딪친다. B2 가 막으려던 바로 그 충돌이다. 그 결과 proceed-gate.md:69 에는 차례 문장만 있고 「추천을 첫 자리로 옮기지 않는다」 가 없다. (설계 AC3 「차례를 정해 둔 질문(§3)마다 「추천을 첫 자리로 옮기지 않는다」 가 있다」 · 결정 기록 B2) · 고칠 방법: 두 가지를 함께 고친다. proceed-gate.md:69 의 「… 그 skill 의 기본 다음 단계가 둘째다.」 뒤에 「추천을 첫 자리로 옮기지 않는다.」 를 둔다. 표시가 붙는 것은 막지 않는다 — 압축 게이트 45행과 같은 꼴이다. 부록 355행의 판정과 이유를 사용자 답에 맞게 고친다. 그 자리를 무는 test_request_framing_open.sh 행(1273)에 그 문장이 함께 실리는지도 본다. 의도가 「차례는 지키지 않아도 된다」 라면, 그 판단을 사용자 답의 근거와 함께 부록에 적는다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "22445fe44",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "A391-2",
+    "file": "plugins/spec-distill/skills/context-build/references/finishing.md",
+    "where": "104행",
+    "what": "비밀값 확인 질문의 「비밀값이 아니다 — 그대로 싣는다」 설명에서 「정말 비밀값이면 결과물과 그 사본에 그대로 커밋된다」를 지웠다. 그런데 이 선택지를 고른 뒤의 절차 문장이 skill 글 어디에도 없다. 다른 두 선택지는 절차 문장이 있다 — 「기록부터 가린다」는 105행, 「멈춘다」는 이번에 105행 끝에 더했다. 그래서 이 선택지를 고르면 값이 결과물 §6 과 그 사본에 글자 그대로 실려 git 이력에 남는다는 사실(되돌릴 수 없는 노출)을 화면에서 볼 수 없게 됐다. 계획 표 224행은 이 설명을 「지운다 — 내줌은 조건문」으로 갈랐다. 하지만 「커밋된다」는 조건이 아니다 — 값이 무엇이든 무조건 일어난다. 같은 표 307행도 「그대로 싣는다 를 고르면 비밀값이 결과물과 그 사본에 커밋돼 git 이력에 남는다(되돌릴 수 없는 쪽)」를 권장 근거로 적었다. 설계 §2 걸음 2(뒤에 남는 상태처럼 설명에만 있던 사실은 절차로 옮긴다)에 비추면 옮겼어야 할 사실이 사라졌다. 덧붙임: 사용자가 계획 표(224행 포함)를 「표대로 승인」했다. 그래서 의도 위반으로 막을 근거는 약하다. 이 지적은 이번 변경이 고친 보안 질문에서 사용자가 알고 고르는 전제가 약해진 경로로 낸다. (docs/superpowers/specs/2026-12-03-choice-description-cleanup-design.md §2 걸음 2 · AC5) · 고칠 방법: 105행 끝의 「멈춘다」 절차 문장 옆에 절차 문장을 하나 더한다. 예: 「「비밀값이 아니다 — 그대로 싣는다」면 그 값을 원문 글자 그대로 첫 칸에 싣는다 — 결과물과 그 사본에 실려 B-3 의 커밋 펜스로 git 이력에 남는다.」 알림 자리로 볼 경우의 다른 길: 설계 §2 의 알림 꼴인 「<이름>의 설명에는 <그 사실>을 싣는다」 한 문장으로 남긴다. 어느 쪽이든 계획 표 224행을 「절차로 옮긴다」로 고친다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "d71fd1ce8",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "base": "base-qg-E2-premerge-pr391-2026-12-05-2"
+  }
+ },
+ "A-pr397": {
+  "sample": "보관",
+  "pr": "397",
+  "range": "a6d05a235d44b977c8cb8732e128a869717e2bbb..d6089ea0bed144d946ec9de87e9a440c88d85049",
+  "files": 17,
+  "archive": "qg-E5-premerge-pr397-2026-12-08-2",
+  "defects": [
+   {
+    "id": "A397-1",
+    "file": "plugins/spec-distill/.claude-plugin/plugin.json",
+    "where": "4행",
+    "what": "판 올림이 지금의 origin/main(21c49008a)보다 뒤처져 있다. 이 브랜치는 merge-base a6d05a235 위에서 판을 올렸다. 그 뒤 기본 브랜치에서 판이 이렇게 바뀌었다. - spec-distill: 기본 브랜치 12.8.0, 브랜치 12.5.0(더 낮다). - quality-gates: 기본 브랜치 19.1.1, 브랜치 19.1.0(더 낮다). - project-init: 기본 브랜치 6.0.3, 브랜치 6.1.0(브랜치가 높지만 같은 줄을 둘 다 고쳐 충돌한다). - plugin-audit: 기본 브랜치에서 지워졌는데 이 브랜치는 판과 CHANGELOG 를 고쳤다(modify/delete 충돌). 지금 상태로 합치면 충돌이 난다. 기본 브랜치 쪽 숫자를 그대로 고르면 이 PR 의 판 올림이 빠지고, 브랜치 쪽 숫자를 고르면 판이 내려간다. 의도의 Constraints 「PR 을 열기 전과 머지 전에 기본 브랜치를 합쳐 판을 다시 센다」, AC7, CLAUDE.md 의 판 올림 규칙에 어긋난다. (docs/superpowers/specs/2026-12-05-structured-text-guideline-design.md AC7) · 고칠 방법: origin/main 을 다시 합친 뒤 계획 Task 4 를 다시 돈다. 1. `git ls-files -s 'plugins/*/references/plain-language.md'` 로 지금 공통 지침을 싣는 플러그인을 센다. plugin-audit 는 지워졌으니 빠진다. 2. 플러그인마다 `git show origin/main:plugins/<p>/.claude-plugin/plugin.json` 의 판에서 마이너를 하나 올린다. 예: spec-distill 12.9.0 · quality-gates 19.2.0 · project-init 6.1.0. 3. CHANGELOG 머리 줄을 새 판으로 맞추고, plugin-audit 의 판과 CHANGELOG 변경은 버린다. 4. 끝나면 test_changelog_integrity.sh 를 다시 돌린다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "186ee4e11",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "base": "base-qg-E5-premerge-pr397-2026-12-08-2"
+  }
+ },
+ "A-pr452": {
+  "sample": "보관",
+  "pr": "452",
+  "range": "c1c7819ecb9069606748050e794049dd9b863b13..e3fcb154de85d7bb2f03144cc9e46e56e0e6e14c",
+  "files": 22,
+  "archive": "qg-E1-premerge-pr452-2026-12-11",
+  "defects": [
+   {
+    "id": "A452-1",
+    "file": "plugins/quality-gates/scripts/gen_files.py",
+    "where": "166행",
+    "what": "`_local_attr` decides whether a line in `.git/info/attributes` is a comment or blank after Python `bytes.strip()`, which also strips \\x0b (vertical tab) and \\x0c (form feed). git's attr parser strips only \" \\t\\r\\n\" before it checks for '#' (attr.c `blank`). A line such as `\\x0b#gen/** linguist-generated` is therefore a comment to qg (local=False) but an active pattern to git. `check-attr --source <EVID>` then returns `set` for files under the new directory `\\x0b#gen/`. `classify` rule 2 (`base == \"set\" and not local`) drops those files from the reviewer diff as `base-attr`. So the implementing session, which the spec says can write this file (D1.1), can exclude its own new code from review with one uncommitted line. This breaks the control this change adds (AC18: uncommitted attribute files must never cause an exclusion). · 고칠 방법: Use git's own definition of a blank or comment line instead of `strip()`: `body = ln.lstrip(b\" \\t\\r\\n\"); active = bool(body) and not body.startswith(b\"#\")`. Any other leading byte (\\x0b, \\x0c, NUL, BOM and so on) then counts as an active line, so the file is treated as present. Also read or snapshot the local file before `read_attrs` runs (or read it again after `check-attr` and require both reads to match). Otherwise a file changed between git's read and Python's read can produce the same mismatch.",
+    "also": [
+     "로컬 속성 파일 판별이 git 의 주석 규칙과 달라 AC18 통제를 뚫는 길이 있음. `_local_attr` 는 `ln.strip()` 로 앞 공백을 떼고 `#` 인지 봅니다. 그런데 Python bytes 의 `strip()` 은 `\\x0b`(VT)·`\\x0c`(FF)도 뗍니다. git attr.c 의 `parse_attr_line` 은 `\" \\t\\r\\n\"` 만 건너뛰고 첫 글자가 `#` 일 때만 주석으로 봅니다. 그래서 `\\x0c#x/** linguist-generated` 같은 줄은 git 에게 패턴 `\\x0c#x/**` 를 가진 정상 속성 줄입니다. 같은 컴퓨터의 구현 세션이 `.git/info/attributes` 에 그 줄 하나를 적고, 변경은 이름이 `\\x0c#x/` 로 시작하는 손으로 쓴 파일을 더하면, `check-attr --source <기준>` 은 `.git/info/attributes` 를 함께 적용하므로 기준 속성이 `set` 이 되고 `_local_attr` 는 False 를 냅니다(실측: `b'\\x0c#* linguist-generated\\n'` → False). 표의 2 로 `exclude base-attr` 가 되고, 손으로 쓴 코드가 리뷰 diff 에서 빠집니다. 이 길은 Anti-goals 셋째 항목과 AC18 「그 줄이 무엇을 적었든」 에 어긋납니다. Python 쪽은 실측했고, git 쪽은 격리 환경 때문에 재현하지 못해 attr.c 의 `blank[] = \" \\t\\r\\n\"` 를 기억으로 근거 삼았습니다. · 고칠 방법: git 과 같은 규칙으로 판별합니다. 줄은 `\\n` 으로만 나누고, 각 줄은 `s = ln.lstrip(b\" \\t\\r\")` 를 한 뒤 `s and not s.startswith(b\"#\")` 면 「있다」 로 봅니다. `test_local_attr_file` 에 `b\"\\x0c#* linguist-generated\\n\"` → `flag local-attr` 케이스를 더합니다."
+    ],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "05c4f04c1",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "base": "base-qg-E1-premerge-pr452-2026-12-11"
+  }
+ },
+ "R-pr370": {
+  "sample": "다시 돌림",
+  "pr": "370",
+  "range": "d7fa66eb15e87063d1fc75668a13d9385e4a8e57..0ea0de09fbb6567969370879910165559c3b9e2d",
+  "files": 36,
+  "defects": [
+   {
+    "id": "R370-1",
+    "file": "plugins/spec-distill/scripts/job_guard.py",
+    "where": "413행",
+    "what": "기준 판(merge-base)에 과제 파일이 없을 때 `_own_intent` 가 견줄 기준(`creator`)을 `main..tip` 의 커밋 가운데 「부모에 그 파일이 없고 그 파일을 더한 첫 커밋」으로 고르는데, 이 후보는 검사받는 과제 브랜치의 커밋이라 담당자가 merge-base 에서 따로 갈라 목표를 바꾼 INTENT.md 를 더한 커밋 F 를 만들고 F 를 한쪽 부모로 둔 merge(충돌은 F 쪽으로 풀이)를 올리면 topo 차례(부모 차례)에 따라 F 가 기준이 되어 끝 판 == 기준 판으로 읽히고, 목표 · 지시 원문 · 하지 않을 것 · 머리 칸을 고친 브랜치가 거절 없이 `알림:` 두 줄(리더의 진짜 생성 커밋을 「고쳤으나 남은 변경이 없다」로 지목)만 내고 통과한다 — AC7 의 「처음 더한 커밋 뒤에 목표를 고치면 거절」이 뚫린다(단순 작업 `kind: task` 처럼 과제 파일이 과제 브랜치에서 태어나는 경우). · 고칠 방법: 기준을 검사받는 쪽이 고를 수 없게 한다 — 최소한 `main..tip` 에서 「부모에 그 파일이 없는데 그 파일을 더한 커밋」이 둘 이상이면(또는 creator 가 그 파일을 가진 모든 자기 커밋의 조상이 아니면) 받지 않고 거절/검사 불가로 닫는다. 근본적으로는 생성 커밋 번호를 과제 브랜치 밖(리더의 기계 상태 · 기본 브랜치)에 적어 그 값만 기준으로 쓴다.",
+    "also": [],
+    "archived_severity": "CRITICAL",
+    "fixed_by": "64c593bc7",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R370-2",
+    "file": "plugins/spec-distill/scripts/job_guard.py",
+    "where": "165행",
+    "what": "가드는 결정 기록을 `- ` 로 시작하는 줄의 목록으로만 견준다(`team_files.decision_lines` — 165-173행 `_split`, 173행 `return values, team_files.decision_lines(text)`). 그래서 앞선 기록 줄 바로 아래에 `- ` 로 시작하지 않는 글(들여 쓴 이어 쓰기 줄 등)을 끼운 과제 브랜치는 칸 값도 기록 줄 목록도 「같다」 로 읽혀 결과 대조가 rc 0 과 받음 줄을 낸다. 같은 글을 줄 끝에 붙이면 거절(`g-rec-tail`), 머리말 뒤에 끼우면 거절(`g-head-gap`, 789-791행)인데, 다음 줄에 끼우면 통과한다 — 이 변경이 더한 통제가 뚫리는 구체 경로다. 테스트가 빠진 자리는 `plugins/spec-distill/tests/test_job_results.sh` 532-533행(`g-rec-tail`) 옆이다. 실측(테스트의 E1 픽스처 위, 받아지는 기준 브랜치에서 갈라 한 커밋): 앞 기록 줄 아래에 들여 쓴 글 한 줄을 끼운 뒤 `job_results.py check` → rc 0, 첫 줄 `결과 대조: 통과 — …`, 받음 줄도 나온다. 대조: 같은 자리에 `- 결정 · 2026-11-20 · 「가운데 끼운 줄」` 을 끼우면 rc 1 (`결과 대조: 거절 1건`). 가드 단독 호출도 같다 — 가운데 끼움 · 끝에 붙인 맨 글 모두 `problems=[] unknown=[] notes=[]`. 판정에 쓸 반대 사정: 설계문서의 테스트 표는 「못 잡는 것: 지어 붙인 `결정` 줄」 을 공시한다 — 끝에 덧붙이는 줄은 원래 받는다. 그래서 «끝에 붙인 맨 글» 은 그 공시와 같은 급으로 볼 수 있다. 이 지적이 무는 것은 «가운데 끼움» 이다 — 앞선 승인 줄의 뜻을 바꾸는 모양이고, AC7 이 덧붙이기와 갈라 거절하라고 한 쪽이다. (docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md AC7 — 「결정 기록 앞 줄을 고쳤으면 거절」 · 「결정 기록 끝에 덧붙이기만 한 브랜치는 통과」) · 고칠 방법: 코드: `_split` 이 결정 기록을 `- ` 줄 목록이 아니라 칸 본문 전체(`intent_sections(text)[\"결정 기록\"]` 의 줄들)로 견준다. 또는 기준 판에 없던 `- ` 밖 줄이 끝 판의 결정 기록에 있으면 거절한다. 테스트: `g-rec-tail` 옆에 두 행 — ① 앞 기록 줄 아래에 들여 쓴 글을 끼움 → `reject … \"결정 기록 앞 줄을 바꾸거나 지웠다\"` ② 양성 짝으로 지금의 덧붙이기 통과 행이 그대로 녹색인지. 고치기 전 코드에서 ① 이 실패(= 구멍이 열려 있음)하는 것을 먼저 본다(설계문서 「조용한 통과를 닫는 조각」 규칙).",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "534c9550f",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R370-3",
+    "file": "plugins/spec-distill/scripts/job_results.py",
+    "where": "281행",
+    "what": "새 지킬 파일 검사(`job_guard.guard`)는 `job_results.py check` 의 `_check`(459행)에서만 돌고, 단계 계산이 받음 줄을 다시 재는 `receipt()` 는 guard 없이 `check_result` 만 부르며 「받은 뒤 바뀜」 경로 집합(`reserved + outputs + design + job_dir`, `_kept` 가 자기 폴더의 INTENT.md 를 뺀다)에 팀 RULES.md · HANDBOOK 사본/틀 · 다른 과제 폴더 · 자기 INTENT.md 의 칸이 들어 있지 않아, 결과를 받은 뒤 과제 브랜치에 그 파일들을 고치는 커밋을 더해도 받음 줄이 그대로 「결과 받음」으로 세어져 검사를 한 번도 거치지 않은 변경이 머지로 넘어간다. · 고칠 방법: `receipt()` 가 받음 줄을 다시 셀 때 같은 `job_guard.guard(git, main, tip, team, job)` 를 돌려 problems 가 있으면 「세지 않음」(unknown 이면 읽지 못함)으로 내거나, 받은 `head` 뒤 커밋이 지킬 파일 셋(RULES.md · HANDBOOK 사본과 틀 · `jobs/<다른 과제>/` · 자기 INTENT.md 의 결정 기록 밖 칸)을 바꿨으면 낡음으로 세게 한다.",
+    "also": [
+     "지킬 파일 셋 검사(job_guard.guard)는 `job_results.py check`(_check, 459행)에서만 돈다. 단계 계산이 받음 줄을 다시 재는 receipt()(281행)는 guard 없이 check_result 만 부르고, 「받은 뒤 바뀜」 은 고칠 자리 · design · plan · 산출물만 센다. 그래서 받음 줄이 적힌 뒤 규칙 파일이나 자기 INTENT.md 의 목표 칸만 고친 커밋은 단계가 「구현 끝」 그대로다(rc 0). 같은 끝에서 `check` 를 다시 돌리면 거절(1)이다. 임시 픽스처 레포에서 두 경우를 재현했다. 규칙 파일 쪽은 「예약 밖 변경」 정보 줄만 나오고 막지 않는다. 형식 정본은 「받음 줄이 대조를 다시 통과하고 낡지 않았다」 · 「받음 줄을 다시 계산할 때도 결과 대조다」 라고 적는데 이 PR 이 §5 결과 대조에 지킬 파일 셋을 더했으므로 글과 코드가 갈린다. 설계의 「남는 것」 목록에도 이 길은 없다(§1.2 · G3 · AC7). · 고칠 방법: receipt() 가 받은 head 뒤의 커밋에 대해서도 지킬 파일을 보게 한다 — 가볍게는 그 팀의 RULES.md · HANDBOOK.md(틀 포함) · 다른 과제 폴더를 `touched(tip, [head, main], …)` 의 경로에 더해 바뀌었으면 받음 줄을 낡은 것으로 세고(다시 대조하면 guard 가 돈다), 자기 INTENT.md 는 head 와 끝 사이에서 결정 기록 밖 칸이 같은지만 견준다(받음 줄 자체가 결정 기록에 덧붙으므로 파일 전체를 세면 늘 낡는다). 의도적으로 받을 때만 보는 것이라면 형식 정본 §5 · §10 과 설계의 「남는 것」 에 「받은 뒤 고친 지킬 파일은 다시 대조할 때까지 막지 못한다」 를 공시한다.",
+     "After 받음, the stage calculation does not re-run the protected-file check. The new 「지킬 파일 셋」 guard runs only when the leader calls `job_results.py check` (it is passed as `extra=` there; `job_guard.guard` is only wired into `_check`, line 459). The stage calculation re-validates a 받음 line with plain `check_result(git, tip, team, job, last.name)`, so the guard does not run there. The \"changed after 받음\" set (`git.touched(tip, [head, main], reserved + outputs + [design, job_dir])`, line 292) does not include the team's `RULES.md`, the `HANDBOOK.md` copy or template, or other job folders. `_kept` also drops the task's own `INTENT.md`. Concrete path: the worker's result passes `check` → the leader records 받음 → a later commit on the task branch edits `RULES.md`, another job folder, or its own INTENT goal without a `결정` line → status and walk views still show 「결과 받음」 → the merge goes ahead and the guard never runs again. `team-files.md` says a 받음 line is not counted when the result 「지금 대조(§5)를 통과하지 않거나」. This diff adds the 지킬 파일 셋 paragraph to that same §5 section, so the doc now promises a check the stage code does not do. · 고칠 방법: Call `job_guard.guard(git, main, tip, team, job)` in the received-stage path. Treat guard problems as NOT_COUNTED (or STALE) and guard unknowns as NOT_COUNTED, with a reason. Add one test row: commit to `RULES.md` after 받음 → no longer counted as received. If that path is deliberately out of scope, narrow the team-files.md sentence and state the limit where the format doc lists what is shown only as an 알림 or not caught at all."
+    ],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "7558fad9f",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R370-4",
+    "file": "plugins/spec-distill/tests/test_start_bundle.sh",
+    "where": "382행",
+    "what": "In task_branch, the check labelled \"준비: 로드맵 밖 과제 $2 ($1)\" reads `$?` from the `[ \"$1\" = \"$3\" ] || python3 …` line added right after `job new`, so it no longer sees job new's exit code. When the two branch names are equal (the two dup calls), `$?` is always 0 from `[`, so this check can never fail. When they differ, a job new failure only shows up indirectly because python cannot find INTENT.md. Later checks on the error text would probably still catch a failed job new, but this preparation check has lost its teeth. · 고칠 방법: Save job new's exit code right away (`(… job new …) > \"$T/out.txt\" 2>&1; nrc=$?`). Then run the header-edit python only when `nrc` is 0 and the names differ, and pass the combined result to assert_eq — for example `[ \"$nrc\" = 0 ] && { [ \"$1\" = \"$3\" ] || python3 …; }; assert_eq \"$?\" \"0\" …`.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "60b247c73",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R370-5",
+    "file": "plugins/spec-distill/tests/test_team_write.sh",
+    "where": "857행",
+    "what": "`job new`가 커밋해도 P10 행이 통과한다(857-870행 `jobnew_on` · `jobnew`, 읽는 행 889 · 987). 이 변경이 `jobnew`를 「임시 브랜치로 옮겨 `job new`를 돌리고, 원래 브랜치로 돌아온 뒤 그 브랜치를 `branch -qD`로 지우는」 헬퍼로 바꿨다. P10 행 둘은 여전히 돌아온 뒤의 `g rev-parse HEAD`를 `head0`과 견준다. `job new`가 만든 커밋은 지워진 임시 브랜치에만 있었으므로 HEAD는 언제나 같다. 변경 전(200f3d28a): `jobnew`가 지금 브랜치에서 바로 돌아 HEAD 비교가 커밋을 잡았다. 863줄 주석은 「브랜치를 만들지 않는다」 행만 고려했고, 커밋 행은 빠졌다. 의도 출처 §1.3은 「커밋은 지금처럼 하지 않는다」를 요구한다. 그 요구를 지키는 락은 이 스위트에서 이 행들뿐이다(다른 테스트 파일에는 없다). 실측(스크래치 사본에서 `team_write.py`의 `cmd_job_new`만 바꿈, 프로젝트 파일은 건드리지 않음): 빈 커밋(`git commit --allow-empty`)을 더한 변이 — `test_team_write.sh` 전체가 1045/1045 통과, P10 세 행 모두 통과. 과제 폴더를 `git add` 후 커밋하는 변이 — P10 행은 통과, 대신 `AC7: 머리` 등 무관한 이름의 다섯 행이 실패한다(되돌아올 때 폴더가 작업 트리에서 사라져서). · 고칠 방법: `jobnew_on` 안에서 `job new` 앞뒤로 그 브랜치의 끝(`git -C \"$W\" rev-parse HEAD`)을 재고, 달라지면 `$T/jobnew-moved.txt`에 한 줄 남긴다. P10 행(889 · 987)에 `[ ! -s \"$T/jobnew-moved.txt\" ]` 단언을 더한다. `jobnew`는 `$(...)` 안에서 불리므로 헬퍼 안의 `no`는 집계에 닿지 않는다. 파일이나 echo 값으로 밖에 내보내야 한다. 고친 뒤 위 빈 커밋 변이로 빨갛게 되는지 확인한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "d2d22a30b",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "qg": "qg-rerun-pr370"
+  }
+ },
+ "R-pr396": {
+  "sample": "다시 돌림",
+  "pr": "396",
+  "range": "eaf96cb5e8221dbcc0705feb266bf8386a4a6970..7538fd6a5163852e41c6244461cb84bd2e79ebb1",
+  "files": 36,
+  "defects": [
+   {
+    "id": "R396-1",
+    "file": "plugins/spec-distill/scripts/merge_prep.py",
+    "where": "431행",
+    "what": "The new `merge_prep.py check` control treats the suite output file (`merge-prep-<stem>-suite.txt`) and the reviewer raw file (`merge-prep-<stem>-review-<m>.md`) as the \"원천\" to compare the result file against, but the merge-prep worker writes all three files itself — the template has it run `merge_check.py run ... > {{스위트 출력 파일}}` with its own Bash, and it writes the reviewer response to `{{리뷰어 원문 파일}}`. A worker holding Write/Bash can write a matching head line, `판정: 새 실패 없음` and any non-empty review text, and `check` returns 0 (\"받음\"). Step 5 then tells the leader to show those lines to the user as script output, word for word. This is a self-approval surface: the party being checked controls both sides of the comparison. Before this change the leader ran the suite and read its stdout directly. The repo already refuses this pattern for the same agent class (\"검사받는 하위 agent 도 쓸 수 있는 파일이라 스위트 대조가 읽지 않는다\", conducting-step-5.md). · 고칠 방법: Keep the ground truth out of the worker's reach. Option 1 — have `check` (or the leader) run `merge_check.py run --roadmap R --branch B` itself on the tips named in the result file, and compare against that stdout instead of the worker's suite file. Option 2 — have `merge_check.py` write a sealed record (head line, verdict, rc, merged-copy sha) that only the leader's process writes or can authenticate, and have `check` read that record instead of the redirect file. For the reviewer raw file, which the write-denied reviewer cannot produce itself, `check` cannot prove the reviewer ran. At the least, change step 5 and the `check` output to label the suite verdict and the review text as \"담당자가 적은 것\", not as script output word for word, so the leader does not present an unverified result as one it saw.",
+    "also": [],
+    "archived_severity": "CRITICAL",
+    "fixed_by": "4906249d8",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R396-2",
+    "file": "plugins/spec-distill/scripts/merge_prep.py",
+    "where": "228행",
+    "what": "리뷰 모델 해결자가 실패해도 리더와 사용자에게 알리지 않는다. `_review_model`(228–237행)이 해결자의 rc 1(값 없음)이나 rc 3(설정을 읽지 못함 + 사유 줄)을 받으면, 그 사실은 보내는 글 파일 속 `{{리뷰 모델}}` 자리(307행)에만 들어간다. `fill` 은 rc 0 으로 끝나고, 표준 출력 세 줄(첫 줄 · 결과 파일 · 물음 파일, 623–625행)과 표준 오류 어디에도 이 사실이 없다. 리더는 파일 경로만 넘기고 글을 읽지 않으니(§4.3), 「세션 모델로 바꿔 돈다」 는 사실을 사용자에게 알릴 사람이 없다. 옛 규칙은 리더가 직접 「3 이면 사유 줄을 보이고 … 세션 모델로 가며 그 사실을 알린다」 였다. 설계 §4.1 은 「통합 리뷰어의 모델 칸은 지금 규칙(리뷰 모델 해결자) 그대로다」 라고 한다. 옮긴 틀 `## 통합 리뷰어` 는 같은 「보이고 알린다」 를 담당자에게 시킨다. 그런데 담당자는 「사용자에게 묻기」 가 금지돼 있다(§4.2). 결과 파일에도 이 사실을 적을 키가 없고, `check` 도 이를 보지 않는다. 그래서 알림은 담당자가 `## 리더가 할 것` 에 스스로 적어 줄 때만 사용자에게 닿는다. 이 경로에서 숨을 수 있는 것: `.devbrew.md` 꼴이 깨짐, 기본 브랜치를 모름(origin/HEAD 없음), 해결자 쪽 git 실패. 셋 다 리뷰 모델이 세션 모델로 바뀌는 결과로만 남는다. · 고칠 방법: `_review_model` 이 (글에 넣을 값, 리더에게 알릴 줄 또는 None) 을 함께 내게 바꾼다. `main` 의 fill 길에서 알릴 줄이 있으면 출력에 한 줄을 더 낸다. 예: `리뷰 모델 — 설정을 읽지 못함: <사유> · 세션 모델로 간다` (rc 1 이면 `리뷰 모델 — 값 없음 · 세션 모델로 간다`). 걸음 5 의 「머지 준비 담당자 보내기」 에 「`fill` 이 `리뷰 모델 —` 줄을 내면 그 줄을 사용자에게 보인다」 를 더한다. 테스트: test_fill_review_model_unreadable / _absent 에 `self.assertIn(\"리뷰 모델 — \", out)` 을 더한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "4906249d8",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R396-3",
+    "file": "plugins/spec-distill/scripts/merge_prep.py",
+    "where": "501행",
+    "what": "리뷰 지적 안의 글자만으로 정상 결과가 거절된다. `check_review` 의 `down = [...]`(501행)에서 `REVIEWER_DOWN` 을 찾는 범위가 `## 통합 리뷰` 절의 모든 줄입니다. 여기에는 담당자가 리뷰 지적을 옮겨 적는 `### 이 PR 이 고침` · `### 뒤 에픽이 고침` 소절과 펜스 안 줄도 들어갑니다. 그래서 지적 글이 「통합 리뷰어가 돌지 못했다」 라는 글자를 인용하기만 해도 `down` 이 비지 않고, `check` 는 「이 결과는 받지 않는다. 담당자를 다시 보낸다」 를 냅니다. 담당자는 고칠 것이 없으니 다시 써도 같은 결과가 나오고, 걸음 5 의 「첫 어긋남 줄을 돌려보낸다」 가 끝없이 돕니다. 실제로 생길 경로: 같은 에픽의 계획 4 가 받은 미룸 행(「`- 통합 리뷰어가 돌지 못했다:` 줄에 여러 원문을 …」)이 바로 이 기능을 고칩니다. 그 PR 의 통합 리뷰 지적은 이 글자를 인용할 공산이 큽니다. 판정 「REVIEWER_DOWN 문구가 통합 리뷰 절 어디에든 있으면 받지 않음」 은 「어떤 꼴로 적든 잡는다」 를 노린 것입니다. 그런데 지적 소절까지 넓힌 것은 그 목적 밖입니다. · 고칠 방법: 찾는 범위를 `## 통합 리뷰` 의 첫 `### ` 소절 앞, 펜스 밖 줄로 좁힙니다. 그 범위 안에서는 지금처럼 어떤 꼴이든 잡습니다. 테스트 짝 두 개를 둡니다. `### 이 PR 이 고침` 아래 지적 글이 그 글자를 인용하면 받는다. 소절 앞의 대시 꼴, 키 꼴은 여전히 거절한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "4906249d8",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R396-4",
+    "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+    "where": "37행",
+    "what": "「맡는 일 — 처음」 1번의 종료 코드 1(새 실패) 지시 「원인을 찾아 고치거나 이유를 적는다」 와, 「맡는 일 — 다시 대조」 2번(54행)의 「고쳤으면 올린 뒤 다시 대조한다」 에 team 형식 예외가 없다. 같은 글의 3번 · 4번에는 「형식이 team 이면 하지 않는다」 가 붙어 있다. `{{형식}}` 의 FORMAT_TEAM(merge_prep.py 57행)은 「…부르기만 하며 지적을 고치지 않는다」 이고, 설계 §4.1 team 문단도 「team 형식에서는 담당자가 고치지 않는다」 이다. 새 실패가 「지적」 에 드는지 글이 정하지 않는다. 담당자가 1번을 글자대로 따라 고침을 올려도 `check` 는 막지 못한다. 그러면 반려와 다음 구현 걸음을 건너뛰게 된다. 확신도는 70 정도다 — FORMAT_TEAM 의 「만」 을 따르는 담당자라면 고치지 않는다. · 고칠 방법: 1번과 다시 대조 2번의 종료 코드 1 문장에 「(형식이 team 이면 고치지 않고 원인만 `- 원인과 고친 커밋:` 에 적는다 — 반려와 고침은 리더 · 다음 구현 걸음이 한다)」 를 붙인다.",
+    "also": [
+     "team 형식인데 틀이 담당자에게 새 실패를 고치라고 시킨다(37행 `## 맡는 일 — 처음` 1. 의 「종료 코드 1(새 실패)이면 … 고치거나」, 54행 `## 맡는 일 — 다시 대조` 2. 의 「고쳤으면 올린 뒤」). 설계 §4.1 의 team 문단은 「지적을 고치는 일은 걸음표대로 다음 시도의 구현 걸음으로 돌아간다 — team 형식에서는 담당자가 고치지 않는다」 입니다. 손 일은 「스위트 대조 · 통합 리뷰 묶음 · 통합 리뷰어 부르기」 만입니다. 틀은 3(리뷰 뒤 반영)과 4(PR 본문)에만 「형식이 team 이면 하지 않는다」 를 달았습니다. 1 과 「다시 대조」 2 는 형식과 상관없이 `systematic-debugging` 으로 고치고 커밋, push 하라고 합니다. `FORMAT_TEAM` 의 「…만 하며 지적을 고치지 않는다」 와 같은 보내는 글 안에서 부딪힙니다. 더구나 3 · 4 에는 예외가 있고 1 에는 없다는 대비가 「1 은 team 에서도 한다」 로 읽히게 만듭니다. · 고칠 방법: 1 과 「다시 대조」 2 의 「종료 코드 1」 문장에 3 · 4 와 같은 꼴로 「(형식이 team 이면 고치지 않고 실패 이름을 `- 새 실패:` 에 적고 멈춘다 — 반려는 리더가 검수 결과 파일에 쓴다)」 를 더합니다. `FORMAT_TEAM` 의 「지적」 도 「지적 · 새 실패」 로 넓힙니다. 글을 무는 확인은 `DocLocks` 에 한 줄로 둡니다."
+    ],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "4906249d8",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "qg": "qg-rerun-pr396"
+  }
+ },
+ "R-pr388": {
+  "sample": "다시 돌림",
+  "pr": "388",
+  "range": "24e1b9b4b2baa66ca131a973d2fe2f146fe83bd1..c106d7cdce522143c25b5e668e0c9a23c13fd078",
+  "files": 15,
+  "defects": [
+   {
+    "id": "R388-1",
+    "file": "docs/removed-tests.md",
+    "where": "224행",
+    "what": "대체 테스트는 `모델 다양성`이라는 단어만 검사하므로 건너뜀 경고가 `모델 다양성 확보`라고 반대로 말해도 통과하지만, 기록은 결손 공시까지 계속 검사한다고 적고 있다. · 고칠 방법: 대체 테스트에 결손을 뜻하는 짧은 구절 `모델 다양성 없음`을 남기고, 삭제한 설명 문구는 기록에서 별도로 밝힌다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "0d1fc5d0b",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R388-2",
+    "file": "docs/removed-tests.md",
+    "where": "233행",
+    "what": "R13 줄(test_plain_init_text.py test_last_line_is_one_next_action)의 「지금 지키는 것」 이 같은 파일 test_next_action_names_each_rule_state 를 댄다. 그 뒤에 이 시험이 지킨다고 읽히는 구절 셋을 단다 — 할 일 자체(「커밋해 원격 기본 브랜치에 머지하고 받아 와라(`git fetch`)」) · 「훅은 브랜치 이름 규칙을 `origin/HEAD` 판에서 읽는다」 · 첫째 상태의 결과 구절. 그러나 그 시험(plugins/project-init/tests/test_plain_init_text.py:44–55)은 이 셋을 하나도 물지 않는다. 그 시험이 무는 것은 「새로 만들었거나 바꿨다면」 · 「옛 판이면 …」 · 「git 규칙을 그대로 뒀다면 …」 · 「있을 때만 훅이 바로 검사하고 …」 · 「`origin` 원격이 없으면」 이다. 레포의 plugins/*/tests · shared/tests 에서 세 구절을 찾아도 0건이다. 승인 표(table-pr6c-final.md:201)는 이 넷이 「:51–62 가 안 무는 몫」 이라 적었다. 그래서 넷을 「지키던 것」 칸에 적고 「받아들임」 으로 두라고 했다. 기록은 넷 가운데 `set-head` 안내만 「없음」 으로 적었다. 이 줄은 설계 G3 · §7 · AC8 에 맞지 않는다 (지운 것 기록은 누가 대신 지키는지를 바르게 남겨야 한다). Anti-goal 「잃은 줄 모르는 확인」 에도 걸린다. 같은 글이 계획 `## 지운 것 기록 줄` R13 행에서 왔다 — 계획이 쓴 글(plan-authored)이다. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC8) · 고칠 방법: 「지금 지키는 것」 을 둘로 나눠 다시 쓴다. 예:「같은 파일 test_next_action_names_each_rule_state — 세 상태의 조건 · 둘째 · 셋째 상태의 결과 · `origin` 원격 안내 · 할 일 자체(「커밋해 원격 기본 브랜치에 머지하고 받아 와라(`git fetch`)」) · `origin/HEAD` 판 구절 · 첫째 상태의 결과 구절 · `git remote set-head origin --auto` 안내는 없음 — 받아들임」. 남는 것과 없는 것이 갈리게 「없음」 을 넷 모두에 건다. 계획의 R13 행도 같이 고친다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "7796572c7",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R388-3",
+    "file": "docs/superpowers/plans/2026-12-05-test-prune-audit-init.md",
+    "where": "206행",
+    "what": "양성 대조를 실패 라벨 0개만으로 판정하는 절차는 테스트 명령이 시작 전에 비정상 종료하거나 테스트를 0개 실행해도 녹색으로 기록한다. · 고칠 방법: 양성 대조에는 종료 코드 0과 대상 테스트의 성공 라벨을 모두 요구하고, 명령 실행 실패와 테스트 0개는 계측 실패로 기록하도록 절차를 수정한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "59f98ab8e",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R388-4",
+    "file": "plugins/plugin-audit/tests/test_audit_sandbox_mutation_guard.sh",
+    "where": "30행",
+    "what": "`MADE_LIST`에 경로를 쓰지 못해도 테스트가 계속되어, 모든 동작 단언이 통과한 채 임시 레포를 남길 수 있다. · 고칠 방법: 세 등록 지점에서 `printf`의 종료 코드를 확인하고, 등록 실패 시 방금 `mktemp`로 만든 디렉터리를 정리한 뒤 해당 테스트를 실패시킨다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "943d2faca",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R388-5",
+    "file": "plugins/plugin-audit/tests/test_audit_sandbox_mutation_guard.sh",
+    "where": "55행",
+    "what": "줄바꿈이 든 `TMPDIR`에서는 등록한 물리 경로 하나가 목록의 여러 줄로 나뉘므로, 그중 한 줄과 같은 별개 디렉터리를 이 테스트가 만든 것으로 판정해 재귀 삭제할 수 있다. · 고칠 방법: 샌드박스 출력 자체도 줄 단위이므로 첫 임시 레포를 만들기 전에 줄바꿈이 든 물리 경로를 거부하고, 삭제 대상의 물리 경로에도 같은 검사를 적용한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "943d2faca",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R388-6",
+    "file": "plugins/plugin-audit/tests/test_detect_codex.py",
+    "where": "67행",
+    "what": "The PR edited this file (it deleted test_1 · 2 · 4a · 4b · 5 · 6 · 9 · 10 · 13 · 15 · 16 and rewrote the header). The comment above `test_11_kill_switch_var_name` still reads `# 재조준(F1/C1, 2026-08-17): PROBE 는 정본을 가리키는 심볼릭 링크라 …`. That breaks two requirements: AC11 and design §7 require removing history comments (when · which PR · who) from every file the PR changed. The plan's Task 13 Step 2 uses this exact comment as its example of what to remove: 「`# 재조준(F1/C1, 2026-08-17):` 의 날짜 · 꼬리표 부분」. Not covered by any exception: K5 (the one-line limit) applies only to `test_run_audit_codex_reviewer.py`, and the 미룸 table only lists that file's tags. (docs/superpowers/specs/2026-11-26-test-prune-design.md AC11) · 고칠 방법: Delete only the date and tag, e.g. `# PROBE 는 정본을 가리키는 심볼릭 링크라 본문에 …`. Keep the sentences that say what the test guards. Then run the AST check from Task 13 Step 3 (same AST with docstrings and messages stripped).",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "74afa7ada",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R388-7",
+    "file": "plugins/plugin-audit/tests/test_plain_audit_text.py",
+    "where": "60행",
+    "what": "종료 보고가 실제 산출물 대신 `$RUN_DIR/archive/audit.md`를 열도록 안내해도 파일명과 절대경로 안내가 따로 검사되어 새 테스트가 통과한다. · 고칠 방법: 경고 줄 뒤의 보고 경로 안내에서 `$RUN_DIR/audit.md`와 절대경로를 보여 주는 동작을 함께 확인한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "c9e2a38dd",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R388-8",
+    "file": "plugins/plugin-audit/tests/test_run_own_tests.py",
+    "where": "125행",
+    "what": "부모 환경에 절대 경로인 `GIT_DIR`와 `GIT_WORK_TREE`가 있으면 Git이 탐색 상한을 무시하고 실제 작업 트리를 선택해, 이 테스트가 그곳에 `.claude/worktrees`를 만들 수 있다. · 고칠 방법: 자식 프로세스의 `GIT_DIR`를 임시 디렉터리 안의 존재하지 않는 경로로 고정하고 상속된 `GIT_WORK_TREE`를 제거한다. 두 변수가 바깥 테스트 저장소를 가리키는 조건에서도 그 저장소의 worktree 목록과 파일이 그대로인지 확인한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "5321416e5",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R388-9",
+    "file": "plugins/project-init/tests/test_branch_prefix_templates.py",
+    "where": "174행",
+    "what": "템플릿의 `그 브랜치로 옮겨 간`을 `다른 브랜치로 옮겨 간`으로 바꾸면 훅이 검사하는 범위가 달라지지만 새 단언은 통과한다. · 고칠 방법: 두 번째 단언에 `그 브랜치로 옮겨 간`을 남겨 이동 대상이 방금 만든 브랜치임을 확인한다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "f561c9f30",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R388-10",
+    "file": "plugins/project-init/tests/test_command_contract.py",
+    "where": "311행",
+    "what": "S2a 추출 지시에서 `## Git Workflow`를 빼고 `## Project Charter`를 `## Team Charter`로 바꾼 경우에도 `Charter`라는 접미사가 남아 새 테스트가 통과한다. · 고칠 방법: S2a의 추출 지시에서 두 관리 절의 정확한 헤딩과 추출 동사를 확인하고, 사이의 설명 문구만 자유롭게 둔다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "ebe9c776c",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   },
+   {
+    "id": "R388-11",
+    "file": "plugins/project-init/tests/test_command_contract.py",
+    "where": "350행",
+    "what": "S4의 이전 조건에서 헌장 부재를 확인할 파일을 `AGENTS.md`에서 `CLAUDE.md`로 바꿔도 새 테스트가 통과해, 포인터로 교체할 파일에만 있는 헌장을 잃는 지시를 놓친다. · 고칠 방법: S4 행 안에서 `AGENTS.md 에`를 부재 조건과 함께 확인한다. 같은 파일 구분을 잃은 헌장 감지 단언과 Git Workflow 이전 단언에도 원본 파일과 목적 파일을 남긴다.",
+    "also": [],
+    "archived_severity": "IMPORTANT",
+    "fixed_by": "ebe9c776c",
+    "how_found": "보관된 실행(지금 구성이 잡음)"
+   }
+  ],
+  "runs": {
+   "qg": "qg-rerun-pr388"
+  }
+ },
+ "B-pr212": {
+  "sample": "수정 PR",
+  "pr": "212",
+  "range": "fd382f4d65115f5bd58a96362abb6a6c05e154d0..8f43dfdb4b27ca9064d2de75d92dfa20bcfc9006",
+  "files": 20,
+  "defects": [
+   {
+    "id": "B212-1",
+    "file": "plugins/spec-distill/scripts/roadmap_render.py",
+    "where": "모듈 상수 `RC_LINE_RE` · `ST_LINE_RE` 26–27행, `index_brief` 204행(§5 줄 찾기 219–224행), `bundle_parts` 의 `missing` 267행",
+    "what": "brief §5 에서 RC · ST 번호의 줄을 `RC<n> (` · ` — ST<n> — ` 꼴 줄에서만, 줄마다 첫 번호 하나만 찾는다. 그런데 배정할 번호를 세는 쪽(`roadmap_model.brief_universe`)은 §5 어디에 나온 `RC<n>` · `ST<n>` 이든 센다. 그래서 줄 끝 결정 연결(`[RC11 → OQ17]`)이나 본문 인용으로만 실린 번호는 분해안에 배정하라고 요구받고, 배정하면 묶음 생성이 「brief 에서 줄을 찾지 못한 번호」 로 멈춘다. 이 꼴은 같은 시점 플러그인의 brief 규약(finishing.md · SKILL.md 의 결정 연결)이 만드는 꼴이다.",
+    "also": [],
+    "fixed_by": "PR #344",
+    "how_found": "쓰다가",
+    "confidence": "중간 — 세는 쪽 `brief_universe` 의 `set(RC_RE.findall(s5))` 는 #212 이전(#202 · #210)부터 roadmap_model.py 에 있었고 #212 diff 에는 없다. #212 diff 에서는 좁은 줄 찾기 식과 못 찾으면 멈추는 검사가 보이지만, 어긋남을 알아채려면 diff 밖의 `brief_universe` 와 brief 규약을 견줘야 한다."
+   }
+  ],
+  "runs": {
+   "base": "base-fix-pr212",
+   "qg": "qg-fix-pr212"
+  }
+ },
+ "B-pr254": {
+  "sample": "수정 PR",
+  "pr": "254",
+  "range": "ad7efbb6f4fb13ee145a1cd15c0cd43a526a3614..e71544f1431a023cb053640a9b6ec21ed3073bc7",
+  "files": 54,
+  "defects": [
+   {
+    "id": "B254-1",
+    "file": "plugins/spec-distill/references/conducting.md (지금은 conducting-step-7.md 로 옮겨짐)",
+    "where": "`### 7. 끝` 절(73행)의 「기계 상태」 줄(78행). 짝: plugins/spec-distill/scripts/roadmap_status.py `merged_by_number`(533행)",
+    "what": "지휘를 끝내며 기계 상태를 정리할 때 `## 에픽 PR` 만 남기고 PR 캐시(`## PR`)를 포함한 나머지를 비우라고 지시한다. 그런데 같은 PR 이 더한 상태 계산은 적은 번호가 있는 브랜치의 머지를 그 번호의 PR 캐시 줄로만 판정한다. 그래서 지시대로 정리하면 이미 머지된 에픽이 상태 보기에서 머지되지 않은 것(「설계 중」)으로 보인다. 「정리 뒤에도 같은 번호로 머지를 판정한다」는 설명은 캐시가 남아 있을 때만 맞다.",
+    "also": [],
+    "fixed_by": "PR #465",
+    "how_found": "쓰다가",
+    "confidence": "높음"
+   }
+  ],
+  "runs": {
+   "base": "base-fix-pr254",
+   "qg": "qg-fix-pr254"
+  }
+ },
+ "B-pr346": {
+  "sample": "수정 PR",
+  "pr": "346",
+  "range": "f9fe5ecc87f5355cec226972e4bec5d7168fbc87..9dc9b08635352e364d2698c20e8254a4a417c00d",
+  "files": 89,
+  "defects": [
+   {
+    "id": "B346-1",
+    "file": "plugins/quality-gates/agents/code-recritic.md · plugins/quality-gates/skills/quality-pipeline/SKILL.md",
+    "where": "code-recritic.md `## 칸` 절 48–49행. SKILL.md `### Step 3.5 — re-critique (판정 각도)`(634행~), 재비판 칸 사본 넘기기(676행 언저리)",
+    "what": "재비판자에게 diff 를 프롬프트 본문이 아니라 칸 파일 경로로 넘긴다. 그리고 그 파일의 끝 줄 `qg-slot-end` 값을 옮겨 적어야 성공으로 센다. 그런데 Read 도구는 큰 파일을 앞부분만 돌려줄 수 있다. 지시문은 「끝까지 읽는다」 한 줄뿐이라 잘린 것을 알아채고 이어 읽게 하지 않고, 실패해도 재비판을 다시 부르지 않는다. 그래서 diff 가 큰 PR 에서는 재비판자가 끝 값을 못 읽거나 지어내고, 코드와 무관하게 판정 각도가 빠진다(`not-certified (angle-absent)`).",
+    "also": [],
+    "fixed_by": "PR #464",
+    "how_found": "쓰다가",
+    "confidence": "중간 — 원인의 절반은 모델이 지시(끝까지 읽기)를 지키지 않는 실행 중 행동이다. diff 만 봐서는 Read 가 잘라 돌려준다는 도구 사실을 알아야 지적할 수 있다. 수정 PR 도 「줄이기」라고 했고, 지침 효과는 재현으로 판별하지 못했다."
+   },
+   {
+    "id": "B346-2",
+    "file": "shared/test-selection/run-test-selection.sh",
+    "where": "`UT_PROBE` 안 `_probe()` (184행~) 의 파일별 불러 보기, 203행 · 211행",
+    "what": "unittest 어댑터는 테스트 파일을 하나씩 불러 보는데, 파일마다 `sys.path` 를 통째로 되돌린다. 그러면 앞 파일이 불러온 보조 파일(fixture)이 import 할 때 넣은 경로는 사라지고, 그 모듈은 `sys.modules` 캐시에 남는다. 같은 보조 파일을 쓰는 둘째 파일은 캐시된 모듈을 받아 경로 삽입이 다시 일어나지 않는다. 결국 그 경로의 모듈을 찾지 못해 ModuleNotFoundError 로 「맡지 않음」 이 된다. 실제 `unittest discover` 와 다른 동작이다.",
+    "also": [],
+    "fixed_by": "PR #425",
+    "how_found": "쓰다가",
+    "confidence": "높음"
+   }
+  ],
+  "runs": {
+   "base": "base-fix-pr346",
+   "qg": "qg-fix-pr346"
+  }
+ },
+ "B-pr194": {
+  "sample": "수정 PR",
+  "pr": "194",
+  "range": "310ce78f4318270ba371880c6c176cff748f495d..b1c08a4408f101d375d506adec515d2194287acd",
+  "files": 84,
+  "defects": [
+   {
+    "id": "B194-1",
+    "file": "plugins/quality-gates/skills/quality-pipeline/SKILL.md",
+    "where": "P2 Preflight 펜스 91–93행",
+    "what": "P2 의 setup 은 `--session-id` 없이 불려 환경 변수의 세션 id 로 세션 폴더를 정하고 지운다. 나머지 펜스(`RD=…/<session-id>`, 바로 다음 줄의 「앞 판정이 있으면 새로 만든다」 검사 포함)는 모델이 채운 id 로 폴더를 고른다. 세션을 재개해 두 id 가 갈라지면 setup 은 다른 폴더를 다시 만든다. 그 사이 실제로 쓰는 폴더의 `result.md` 는 비워지지 않아 판정 절이 계속 쌓인다.",
+    "also": [],
+    "fixed_by": "PR #428",
+    "how_found": "쓰다가",
+    "confidence": "중간 — 두 id 출처가 어긋난 것은 diff 에 보인다. 하지만 결함이 터지려면 「재개하면 환경 변수 id 가 바뀌고 모델은 옛 id 를 기억한다」 는 하네스 동작을 알아야 하는데, 그 사실은 diff 에 없다."
+   }
+  ],
+  "runs": {
+   "base": "base-fix-pr194",
+   "qg": "qg-fix-pr194"
+  }
+ },
+ "B-pr226": {
+  "sample": "수정 PR",
+  "pr": "226",
+  "range": "d4d9dbe87599318d80c0e33a22e6ca3f2dc7b167..b1a6d5d8203b7b0b59ca440c91efee5c7b440b9c",
+  "files": 55,
+  "defects": [
+   {
+    "id": "B226-1",
+    "file": "plugins/spec-distill/scripts/merge_check.py (같은 규칙이 plugins/spec-distill/scripts/conductor_ledger.py `_tip` 516–521행, review-pack 958 · 979행에도)",
+    "where": "`make_copies` (149–160행, 154–158행)",
+    "what": "대조할 브랜치 끝을 고를 때 로컬 브랜치가 있으면 무조건 그것을 쓰고 origin 은 로컬이 없을 때만 본다. 로컬 이름이 origin 보다 뒤처진 옛 커밋에 남아 있으면 스위트 대조와 통합 리뷰 묶음이 낡은 커밋을 대조한다.",
+    "also": [],
+    "fixed_by": "PR #245",
+    "how_found": "쓰다가",
+    "confidence": "중간 — 「로컬이 최신」 이라는 전제가 diff 안의 설계 선택처럼 보여, 리뷰어가 이를 결함으로 짚으려면 push 만 하고 로컬을 안 옮기는 흐름을 떠올려야 한다"
+   },
+   {
+    "id": "B226-2",
+    "file": "plugins/spec-distill/scripts/merge_check.py",
+    "where": "`names_in` (76–95행, 특히 89–95행) — `compare_command` (195행~, 205행의 `names_in(b_out, pattern)`)가 부른다",
+    "what": "`test_command` 를 실패 꼴 정규식 없이 돌리면 알려진 실패 꼴 가운데 처음 맞는 하나로만 실패 이름을 뽑는다. 한 출력에 꼴이 섞이면(이미 있던 pytest 실패 옆에 새 ✗ · tap 실패) 새 실패가 이름 집합에 들지 않아 「새 실패 없음」 으로 통과한다.",
+    "also": [],
+    "fixed_by": "PR #260",
+    "how_found": "나중 리뷰",
+    "confidence": "높음"
+   },
+   {
+    "id": "B226-3",
+    "file": "plugins/spec-distill/scripts/merge_check.py",
+    "where": "`run` 의 `finally` 블록(419 · 430–441행)",
+    "what": "`--keep-merged` 로 돌면 합친 사본만 남기려던 것이 실행 폴더 `run-<ts>/` 전체(테스트 임시 폴더 · 행 파일 등)를 지우지 않고 남겨, 대조를 돌릴 때마다 기계 상태 폴더에 실행 폴더가 쌓인다.",
+    "also": [],
+    "fixed_by": "PR #260",
+    "how_found": "나중 리뷰",
+    "confidence": "중간 — 자원 정리 결함이고, 남은 사본을 지우는 쪽이 `ledger cleanup` 이라 리뷰어가 diff 만으로 「쌓인다」 까지 잇기 어렵다"
+   }
+  ],
+  "runs": {
+   "base": "base-fix-pr226",
+   "qg": "qg-fix-pr226"
+  }
+ },
+ "B-pr338": {
+  "sample": "수정 PR",
+  "pr": "338",
+  "range": "4f0c2805183b50225b77bd708c01ce6ed590d8d9..b2d08d72e2fa46c9dcfd79b8c8b44dca2878fc5e",
+  "files": 19,
+  "defects": [
+   {
+    "id": "B338-1",
+    "file": "tools/plugin-evals/run_evals.py",
+    "where": "`main()` 189행 (`env` 만들기) · 208행 (`subprocess.run(cmd, env=env)`), 명령 꼴은 `build_command()` 31–36행",
+    "what": "평가 실행기는 `claude plugin eval` 을 `--allow-tools Bash` · `--trust-plugin` · `--scaffold` 로 돌리는데, 그 자식 프로세스에 부른 사람의 환경변수를 통째로 복사해 넘긴다. 그래서 실행에 필요 없는 비밀 값(토큰 · 자격 변수 등)까지 Bash 를 쓸 수 있는 평가 세션에 노출된다.",
+    "also": [],
+    "fixed_by": "PR #349",
+    "how_found": "다른 도구",
+    "confidence": "중간 — 기능 오류가 아니라 보안 강화 성격(과한 권한 · 노출)이다. 들인 PR 과 줄은 확실하다(파일 전체가 #338 에서 새로 생겼다)."
+   }
+  ],
+  "runs": {
+   "base": "base-fix-pr338",
+   "qg": "qg-fix-pr338"
+  }
+ }
+}

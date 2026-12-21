@@ -1,0 +1,130 @@
+findings:
+  - agent: codex-reviewer
+    file: plugins/spec-distill/skills/epic-conductor/references/merge-prep.md
+    line: 36
+    severity: CRITICAL
+    summary: The generated shell commands interpolate branch names and filesystem paths without shell escaping, allowing valid Git branch names containing command substitutions to execute unintended commands.
+    proposed_fix: Generate shell-specific placeholders using shlex.quote for every interpolated argument and redirection target in both modes, keeping the original values for descriptive text.
+    plain: A branch name can make the worker run an unintended command, and a repository path containing spaces can break the suite run.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/skills/epic-conductor/references/merge-prep.md
+    line: 36
+    severity: IMPORTANT
+    summary: Redirecting suite output with `>` bypasses the required state-folder writer and follows an existing merge-prep suite-file symlink, potentially truncating a file outside the report directory.
+    proposed_fix: Use the existing nofollow_write.py run --out command for suite output in both modes and preserve the underlying suite exit code.
+    plain: A link at the expected output filename can redirect the suite output into an unrelated file.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/scripts/merge_prep.py
+    line: 552
+    severity: IMPORTANT
+    summary: The checker compares the reported commit against the caller-supplied origin branch without verifying that this branch or commit belongs to the requested PR, so evidence for another branch can pass AC24.
+    proposed_fix: For legacy PR targets, retrieve headRefOid and headRefName alongside the GitHub PR body and verify the reported commit and expected branch against that PR.
+    plain: The checker can approve tests from one branch while preparing a different PR for merge.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/scripts/merge_prep.py
+    line: 404
+    severity: IMPORTANT
+    summary: current_ends trusts the cached origin/HEAD symbolic reference without checking the remote default branch, so a default-branch switch that leaves the old branch available can make stale results pass AC24.
+    proposed_fix: Reuse repo_defaults.default_branch and check_remote_head on the fetching path, refusing the result when the remote default differs or cannot be established.
+    plain: After the repository changes its default branch, the checker can still approve results tested against the previous default.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/scripts/merge_prep.py
+    line: 454
+    severity: IMPORTANT
+    summary: An exit-7 marker anywhere in the suite output overrides every verdict, allowing a concatenated log ending in a new test failure to be accepted as a no-tests result.
+    proposed_fix: Validate one complete suite run, require the exit-7 marker to be its matching termination record, and reject multiple or contradictory run headers and verdicts.
+    plain: An earlier no-tests message can hide a later failed test run.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/scripts/merge_prep.py
+    line: 528
+    severity: IMPORTANT
+    summary: Reviewer evidence is accepted solely by nonzero stat size, so a directory named merge-prep-pr7-review-1.md satisfies the required nonempty reviewer-file check without containing a review (AC24).
+    proposed_fix: Require a regular, non-symlink file with positive size using lstat and stat.S_ISREG, and add a directory-shaped evidence regression test.
+    plain: An empty directory with the expected filename can count as a completed review.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/scripts/merge_prep.py
+    line: 564
+    severity: IMPORTANT
+    summary: "Legacy PR validation trusts the worker's section list entirely, so reporting only `요약` passes when both required integration-handoff and post-review sections are missing."
+    proposed_fix: Require the legacy result to declare both `통합 리뷰 인계` and `리뷰 뒤 반영`, then verify those sections and any additional declared sections against the PR body.
+    plain: A worker can omit both required PR sections and still receive an accepted result.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/scripts/merge_prep.py
+    line: 577
+    severity: IMPORTANT
+    summary: "The raw line membership check treats `##` lines inside Markdown code fences as real PR sections, allowing a pasted template to satisfy AC24."
+    proposed_fix: Extract real level-two Markdown headings outside fenced code blocks before comparing section names, with regression cases for backtick and tilde fences.
+    plain: An example of the required headings inside a code block can pass the check even when the actual PR sections are absent.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/skills/epic-conductor/references/merge-prep.md
+    line: 40
+    severity: IMPORTANT
+    summary: The exit-7 path requires integration review using the retained merged copy, but merge_check.py raises Stop(7) before assigning keep and deletes that copy in finally.
+    proposed_fix: Retain and report the merged worktree on exit 7 when --keep-merged is supplied, and exercise the complete no-tests workflow through reviewer dispatch and cleanup.
+    plain: Repositories without tests cannot complete the required integration review because its input directory has already been deleted.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/skills/epic-conductor/references/merge-prep.md
+    line: 37
+    severity: IMPORTANT
+    summary: Both first-run and recheck instructions authorize fixing new suite failures even for team jobs, contradicting the team requirement that fixes return to the next implementation attempt (§4.1 and AC23).
+    proposed_fix: Make the exit-1 handling layout-specific in both modes, limiting team workers to diagnosing and reporting failures while the leader records rejection and dispatches the next implementation attempt.
+    plain: A team review worker is told both to avoid changes and to fix failed tests.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/skills/epic-conductor/references/merge-prep.md
+    line: 62
+    severity: IMPORTANT
+    summary: The no-hc dispatch omits the existing isolated-agent branch checkout and synchronization instructions, leaving a worker that can commit and push fixes on its initial worktree branch instead of the intended epic branch.
+    proposed_fix: Apply the existing step-3 worktree placement protocol when dispatching merge-prep agents and include the appropriate branch checkout, verification and fast-forward instructions in the generated agent text.
+    plain: A fallback worker can make its fixes on the wrong branch and push an unchanged epic branch.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/references/conducting-step-5.md
+    line: 9
+    severity: IMPORTANT
+    summary: When a new suite failure and a repairable mismatch coexist, the instruction to return only the first mismatch repeatedly sends the new-failure notice and never communicates later reviewer or PR-body errors.
+    proposed_fix: Separate new-failure rejection from repairable validation errors and return the first repairable error until only the rejection remains, retaining the existing blocked-result handling.
+    plain: A worker that has already explained a failed test can be sent the same message forever while the actual missing evidence remains hidden.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/scripts/pr_confirm.py
+    line: 203
+    severity: IMPORTANT
+    summary: The approval wrapper cannot forward --no-qg to the existing renderer, replacing the explicit quality-gates-unavailable disclosure with a missing-state message when quality-gates is absent.
+    proposed_fix: "Expose --no-qg on pr_confirm.py, forward it to render --kind approval when the leader has established that quality-gates is absent, and preserve the renderer's disclosure and warnings."
+    plain: Users cannot tell whether the quality review was intentionally unavailable or its records disappeared.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/scripts/pr_confirm.py
+    line: 152
+    severity: IMPORTANT
+    summary: roadmap_model.section_lines retains fenced code contents, so approval, parallel-answer and worker-heard examples inside record-section code blocks are presented as actual user records.
+    proposed_fix: Filter fenced content before selecting record lines, reusing the fence handling already implemented for relay records, and test real and example approvals in the same section.
+    plain: An example approval copied into a document can be shown to the user as a real approval.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/scripts/pr_confirm.py
+    line: 226
+    severity: IMPORTANT
+    summary: "The team confirmation wrapper supplies the marker owner's session ID regardless of the caller and returns success when confirmation is skipped because the marker is missing or changes, allowing merge preparation to continue without the required state-branch review."
+    proposed_fix: "Use the calling session's resolved identity for confirm, propagate marker failures as a nonzero result, and direct the leader to reacquire or reconcile ownership before preparing the merge command."
+    plain: The confirmation command can report success without completing the check that exposes potentially unauthorized state-branch changes.
+  - agent: codex-reviewer
+    file: plugins/spec-distill/scripts/merge_prep.py
+    line: 298
+    severity: IMPORTANT
+    summary: "Team merge-prep results are written to the machine report folder while the existing resume checker directs every team worker to the job's results directory, so an interrupted merge-prep dispatch can be mistaken for an unfinished job."
+    proposed_fix: Teach conductor_sync.worker_line to recognize the merge-prep work type and report its machine-folder result location for team jobs, preserving the existing location for implementation and review results.
+    plain: After restarting, the leader can look in the wrong folder and resend completed merge preparation.
+  - agent: codex-reviewer
+    file: shared/tests/test_version_bump_merge.sh
+    line: 47
+    severity: IMPORTANT
+    summary: Excluding every merge commit misses a version bump made solely in a feature-branch merge resolution, so a later identical default-branch bump can merge silently despite satisfying AC27.
+    proposed_fix: "Include merge commits that introduce a plugin.json change relative to both parents while excluding merges that merely inherit the default branch's version, and add a fixture for that history."
+    plain: A version increase committed while resolving a merge can escape the duplicate-version check.
+  - agent: codex-reviewer
+    file: shared/tests/test_conducting_lock_targets.sh
+    line: 108
+    severity: IMPORTANT
+    summary: The floor mutation assumes removing one entry always leaves fewer than twelve files, so adding a thirteenth correctly guarded guide makes the test fail despite AC7 requiring the check to follow newly added guides.
+    proposed_fix: Construct the mutation fixture with exactly FLOOR minus one entries independently of the current guide count, and keep the merge-prep membership mutation separate.
+    plain: Adding a valid guide breaks the test even when all four checks cover it.
+meta:
+  codex_failed: false
+  exit_code: 0
