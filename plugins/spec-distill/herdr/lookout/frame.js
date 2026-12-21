@@ -81,7 +81,7 @@ function repoBlock(t, view, machine, state, repo) {
   const all = list(repo.roadmaps).filter(isObject);
   const problems = problemsOf(state, repo).filter((p) => p.part !== "github");
   const repoProblems = problems.filter((p) => !all.some((roadmap) => ofRoadmap(p, roadmap)));
-  const sessionsKept = repo.sessions_unread === true && list(repo.sessions).length > 0;   // 앞 수집의 세션을 이었다
+  const sessionsKept = repo.sessions_kept === true && list(repo.sessions).length > 0;   // 앞 수집의 세션을 이었다
   const roadmaps = all.map((roadmap) =>
     v_flex().gap(1)
       .child(h_flex().gap(6).items_center().text_size(SIZE.body).text_color(t.foreground)

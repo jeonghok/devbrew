@@ -73,10 +73,14 @@ function acceptRepo(repo, before, problems, github) {
   }
   out.roadmaps = roadmaps;
 
-  // 세션 줄 — `repo` 가 null 이면 세션 목록 자체를 받지 못했다(모든 레포에 걸린다).
+  // 세션 줄 — `repo` 가 null 이면 세션 목록 자체를 받지 못했다(모든 레포에 걸린다). 앞 값을 이었으면 `sessions_kept`
+  // 를 붙인다 — 앞 값이 없으면 이번에 실은 세션이 그대로 남고, 그것은 이은 것이 아니다.
   if (problems.some((p) => p.part === "sessions" && (p.repo == null || owns(out, p)))) {
     out.sessions_unread = true;
-    if (before) out.sessions = before.sessions;
+    if (before) {
+      out.sessions = before.sessions;
+      out.sessions_kept = true;
+    }
   }
   return out;
 }

@@ -271,8 +271,9 @@ class Check(unittest.TestCase):
     def test_repo_and_roadmap_notes_are_drawn(self):       # 양성 대조 — 옆줄의 레포 · 로드맵 알림(지휘 판정 R-T13a)
         # 그 글을 글이 아닌 값으로 바꾼 사본에서, 그 알림이 나와야 하는 자료는 틀(frame.js)에서 터지고(rc != 0),
         # 나오지 않아야 하는 짝은 통과한다(rc 0). 「앞 값을 이음」 두 자료는 store.accept 가 앞 수집을 이을 때 붙이는
-        # 표시(로드맵 `stale` · 레포의 `sessions_unread` 와 남은 세션)를 SEED 의 수집 결과에 바로 실은 시험 자료다
-        # — SEED 넣기는 앞 수집 없이 accept 하나라 그 표시가 저절로 생기지 않는다.
+        # 표시(로드맵 `stale` · 레포의 `sessions_kept` 와 남은 세션)를 SEED 의 수집 결과에 바로 실은 시험 자료다
+        # — SEED 넣기는 앞 수집 없이 accept 하나라 그 표시가 저절로 생기지 않는다. 세션 사유만 실은 자료는 첫 수집에서
+        # 세션을 싣다 멈춘 꼴이다 — 이은 것이 없으니 「이전 내용」 이 아니다(마지막 리뷰 Minor 2).
         def edited(change):
             seed = _copy.deepcopy(FIXTURE)
             change(seed["docs"][""])
@@ -281,10 +282,14 @@ class Check(unittest.TestCase):
         def stale_roadmap(doc):
             doc["repos"][0]["roadmaps"][0]["stale"] = True
 
-        def kept_sessions(doc):                             # 세션을 싣지 못했는데 앞 수집의 세션이 남았다
+        def cut_sessions(doc):                              # 세션을 싣다 멈췄다(이번에 실은 세션은 남는다)
             repo = doc["repos"][0]
             doc["problems"].append({"repo": repo["folders"][0], "part": "sessions", "ref": "",
                                     "reason": "worktree 목록을 읽지 못했다 — 시험이 지어낸 사유"})
+
+        def kept_sessions(doc):                             # 세션을 싣지 못해 앞 수집의 세션을 이었다
+            cut_sessions(doc)
+            doc["repos"][0]["sessions_kept"] = True
 
         def github_only(doc):                               # GitHub 사유만 남긴다(옆줄은 그것을 그리지 않는다)
             doc["problems"] = [p for p in doc["problems"] if p["part"] == "github"]
@@ -297,6 +302,7 @@ class Check(unittest.TestCase):
             ("partlyUnread", "짝 — GitHub 사유만", edited(github_only), False),
             ("showingPrevious", "앞 값을 이은 로드맵", edited(stale_roadmap), True),
             ("showingPrevious", "앞 값을 이은 세션", edited(kept_sessions), True),
+            ("showingPrevious", "짝 — 첫 수집에서 세션을 싣다 멈춤", edited(cut_sessions), False),
             ("showingPrevious", "짝 — 이은 것 없음", FIXTURE, False),
         ]
         for word, name, seed, breaks in cases:

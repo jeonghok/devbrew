@@ -346,3 +346,16 @@ test("more: anyDoc is a machine holding a document", () => {
   assert.equal(anyDoc(new Map([[null, failed(null, "x")], ["lab", notFound(null, [], "y")]])), false);
   assert.equal(anyDoc(new Map([[null, failed(got, "x")]])), true);
 });
+
+// 리뷰 Minor 2 — 「이전 내용을 보여 줍니다」 는 앞 수집의 세션을 실제로 이었을 때만. 첫 수집에서 세션을 싣다 멈추면
+// 이번에 실은 세션이 남지만 이은 것이 아니다.
+test("more: sessions_kept marks only sessions carried over from the last collection", () => {
+  const cut = [{ repo: "/w", part: "sessions", ref: "", reason: "멈춤" }];
+  const firstTime = accept(null, doc({ sessions: [{ pid: 1, session_id: "s" }], problems: cut }), { github: true, at: 1 }).doc.repos[0];
+  assert.deepEqual([firstTime.sessions_unread, Boolean(firstTime.sessions_kept), firstTime.sessions.length], [true, false, 1]);
+  const before = accept(null, doc({ sessions: [{ pid: 2, session_id: "t" }] }), { github: true, at: 1 });
+  const carried = accept(before, doc({ sessions: [], problems: cut }), { github: false, at: 2 }).doc.repos[0];
+  assert.deepEqual([carried.sessions_unread, carried.sessions_kept, carried.sessions.map((x) => x.session_id)], [true, true, ["t"]]);
+  const fine = accept(before, doc({ sessions: [] }), { github: false, at: 3 }).doc.repos[0];
+  assert.equal(Boolean(fine.sessions_kept), false);
+});
