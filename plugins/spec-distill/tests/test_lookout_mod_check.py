@@ -151,6 +151,9 @@ class Check(unittest.TestCase):
                 rc, out = check(seed, "home")
                 self.assertNotEqual(rc, 0)
                 self.assertIn("frame.js", out)                 # 다른 데서 터진 것이 아니라 틀이 그 값을 그리다 터졌다
+        # 짝 — 떠 있는 블록은 숫자 셋만 그리므로 같은 자료로도 터지지 않는다(블록이 틀을 그리면 이 줄이 실패한다).
+        rc, out = check(cases["레포 이름"], "float")
+        self.assertEqual(rc, 0, out)
 
 if __name__ == "__main__":
     unittest.main()
