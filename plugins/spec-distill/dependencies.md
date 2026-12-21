@@ -35,6 +35,15 @@ team 형식 로드맵의 사람 줄(`references/team-files.md` §2)은 Claude Co
 - Lookout 수집기(`scripts/lookout_sessions.py`)가 기대는 칸 — 항목의 `type`(`assistant` · `api-request`) · `isSidechain` · `timestamp` · 응답의 `message`(`model` · `content` 의 `text` 블록 · `usage` 의 `input_tokens` · `output_tokens` · `cache_read_input_tokens` · `cache_creation_input_tokens`) · `api-request` 항목의 `params.output_config.effort` · 질문 창 호출(`tool_use` 의 `name` · `id` · `input.questions`(없으면 `input.__unparsedToolInput.raw`) 의 `multiSelect` · `options` 의 `label` · `description`)과 결과(`tool_result` 의 `tool_use_id`). 확인한 판 — Claude Code 2.1.346. 옮기는 글은 마지막 답의 첫 줄(길이를 자른다)과 지금 열려 있는 질문 창의 선택지 이름 · 설명뿐이다.
 - Claude Code 의 세션 목록 명령 `claude agents --json` 에서 읽는 칸 — `pid` · `sessionId` · `cwd` · `kind` · `waitingFor`(입력을 기다리는 사유 글 — 글이 아니거나 칸이 없으면 비운다). 확인한 판 — Claude Code 2.1.346 · 2.1.353(`waitingFor` 는 2.1.353 의 대화형 세션에서 질문 창이 열렸을 때 `input needed` 를 봤다 — 2026-12-21). 권한 승인 · 인증을 기다릴 때의 `waitingFor` 값은 재지 못했다. 이 명령이 없거나 실패하면 수집기는 세션 목록을 비우고 사유를 싣는다.
 
+## 플러그인 설치 기록
+
+Lookout 화면의 시작 글(`herdr/lookout/boot.py`)이 그 머신에 깔린 수집기를 찾을 때 Claude Code 의 플러그인 설치 기록에 기댄다. 읽기만 한다. 이 절의 칸은 스크립트가 재지 않는다.
+
+- 기대는 칸 — Claude Code 설정 폴더(`CLAUDE_CONFIG_DIR`, 없으면 `~/.claude`)의 `plugins/installed_plugins.json` 에서 `plugins.<이름@마켓플레이스>[].installPath` · `version`.
+- 확인한 판 — Claude Code 2.1.353.
+- 이 파일은 Claude Code 문서에 없고 판에 따라 바뀔 수 있다. 읽지 못하면 화면이 그 머신에 「찾지 못했습니다」 를 보인다.
+- 공개된 `claude plugin list --json` 도 같은 값을 내지만, 그 머신의 비대화형 셸에 `claude` 가 없으면 수집기를 아예 찾지 못해 파일을 읽는다.
+
 ## 권장 도구
 
 herdr-core(`hc`) — 권장. 있으면 지휘자가 계획 · 구현 담당자를 따로 띄운 세션으로 돌린다. 없을 때는 하위 agent 길 그대로 돈다.
