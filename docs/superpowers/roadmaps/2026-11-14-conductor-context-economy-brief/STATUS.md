@@ -1,7 +1,7 @@
 # STATUS — 지휘 맥락 경제 — my-team 구조로 지휘 재설계 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md
-- 계산: 2026-12-19 13:18 +0900 · 기준 커밋 bc666637 · 지휘 세션 c1e94147
+- 계산: 2026-12-21 18:11 +0900 · 기준 커밋 bc666637 · 지휘 세션 c1e94147
 
 ## 에픽
 - E2 리더 덜기와 다시 띄우기 · 일부 머지 3/4 · feature/leader-wording — 계획 · 계획 있음
