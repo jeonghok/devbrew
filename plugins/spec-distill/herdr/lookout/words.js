@@ -35,6 +35,11 @@ export const W = {
   tokens: (k) => `${k}k 토큰`,
   collectorMissing: "이 머신에서 spec-distill 을 찾지 못했습니다",
   machineFailed: (machine, why) => `${machine} 의 현황을 가져오지 못했습니다 — ${why}`,
+  // machineFailed 의 <이유> — 계획에 없어 Task 12 가 지었다
+  exitCode: (code) => `종료 코드 ${code}`,
+  notJson: "출력이 JSON 이 아닙니다",
+  noReposInOutput: "출력에 레포 목록이 없습니다",
+  bootMissing: "Lookout 의 boot.py 가 없습니다 — /spec-distill:lookout 을 다시 실행하세요",
   showingPrevious: "이전 내용을 보여 줍니다",
   pluginOld: "이 머신의 spec-distill 이 옛 버전입니다",
   partlyUnread: (why) => `일부를 읽지 못했습니다 — ${why}`,

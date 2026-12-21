@@ -5,8 +5,8 @@
 `ModFiles` 의 시험은 계획이 정한 테스트다(Lookout 화면 껍데기 계획 Task 4). 구현이 고친 두 곳:
 - `test_manifest` 는 명령 창 항목의 인자를 `mod` → `name` 차례로 읽는다. 계획 글(`name` → `mod`)대로면
   `tab.new {mod: "lookout", name: "Lookout"}` 이 `"Lookout"` 을 내 늘 실패한다(지휘 세션 판정 C1).
-- `test_pure_modules_do_not_import_herdr` 의 import 꼴은 큰 · 작은따옴표를 모두 받는다(판정 C12). 아직 없는 모듈은
-  건너뛴다 — 뒤 과제가 모듈을 만든 뒤 단언으로 바꾼다.
+- `test_pure_modules_do_not_import_herdr` 의 import 꼴은 큰 · 작은따옴표를 모두 받는다(판정 C12). 아홉 모듈이 모두
+  있다고 먼저 단언한다(Task 12 — 대상이 사라지면 부재 검사가 공허하게 통과하지 않게).
 
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_files.py
 """
@@ -49,10 +49,11 @@ class ModFiles(unittest.TestCase):
         self.assertRegex(text, r"START\s*=\s*null")
 
     def test_pure_modules_do_not_import_herdr(self):
-        for name in ("shape", "store", "sessions", "waiting", "github", "board", "schedule", "collector", "words"):
-            path = ROOT / MOD / (name + ".js")
-            if path.exists():
-                self.assertNotRegex(path.read_text(encoding="utf-8"), r'from\s+["\'](herdr|gpui-kit|gpui-base)["\']', name)
+        names = ("shape", "store", "sessions", "waiting", "github", "board", "schedule", "collector", "words")
+        self.assertEqual([n for n in names if not (ROOT / MOD / (n + ".js")).is_file()], [])   # 양의 짝 — 아홉이 모두 있다
+        for name in names:
+            text = (ROOT / MOD / (name + ".js")).read_text(encoding="utf-8")
+            self.assertNotRegex(text, r'from\s+["\'](herdr|gpui-kit|gpui-base)["\']', name)
 
 
 if __name__ == "__main__":
