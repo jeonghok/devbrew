@@ -63,7 +63,7 @@ export default class Lookout extends View {
   // 「터미널로 이동」 — 그 세션의 터미널로 간다. 덮개로 떠 있으면 덮개를 닫는다(덮개가 그 터미널을 가린다).
   jump(address) {
     run("agent.focus", { terminal: address });
-    const overlay = props().overlay;
+    const overlay = props()?.overlay;   // 탭으로 열면 받은 값이 없을 수 있다
     if (overlay) closeOverlay(overlay);
   }
 
