@@ -1,0 +1,1260 @@
+{
+ "raw": {
+  "terminals": [
+   {
+    "address": "t1",
+    "foreground": {
+     "pid": 1001,
+     "cwd": "/work/alpha"
+    },
+    "cwd": "/work/alpha",
+    "labels": {
+     "where": "alpha"
+    },
+    "parent": null,
+    "status": "working",
+    "report": {
+     "app": "claude-code",
+     "state": "working",
+     "msg": "작업 중"
+    },
+    "records": {}
+   },
+   {
+    "address": "t2",
+    "foreground": {
+     "pid": 1002,
+     "cwd": "/work/alpha-e2"
+    },
+    "cwd": "/work/alpha-e2",
+    "labels": {
+     "where": "alpha",
+     "role": "worker",
+     "epic": "E2"
+    },
+    "parent": "t1",
+    "status": "blocked",
+    "report": {
+     "app": "claude-code",
+     "state": "blocked",
+     "kind": "question",
+     "msg": "answer: 어느 쪽으로 나눌까요? (작게 나누기 · 한 번에)"
+    },
+    "records": {}
+   },
+   {
+    "address": "t3",
+    "foreground": {
+     "pid": 1003,
+     "cwd": "/work/alpha"
+    },
+    "cwd": "/work/alpha",
+    "labels": {
+     "where": "alpha",
+     "role": "worker",
+     "epic": "E4"
+    },
+    "parent": null,
+    "status": "working",
+    "report": {
+     "app": "claude-code",
+     "state": "working",
+     "msg": "작업 중"
+    },
+    "records": {}
+   },
+   {
+    "address": "t4",
+    "foreground": {
+     "pid": 1004,
+     "cwd": "/work/beta"
+    },
+    "cwd": "/work/beta",
+    "labels": {
+     "where": "beta"
+    },
+    "parent": null,
+    "status": "done",
+    "report": {
+     "app": "claude-code",
+     "state": "done",
+     "msg": "끝"
+    },
+    "records": {
+     "r1": {
+      "app": "claude-code",
+      "state": "working",
+      "title": "테스트 고치기"
+     },
+     "r2": {
+      "app": "claude-code",
+      "state": "done",
+      "title": "문서 읽기"
+     }
+    }
+   },
+   {
+    "address": "t5",
+    "foreground": {
+     "pid": 1005,
+     "cwd": "/work/beta"
+    },
+    "cwd": "/work/beta",
+    "labels": {
+     "where": "beta"
+    },
+    "parent": null,
+    "status": "running",
+    "report": {},
+    "records": {}
+   },
+   {
+    "address": "t6",
+    "foreground": {
+     "pid": 2006,
+     "cwd": "/work/beta"
+    },
+    "cwd": "/work/beta",
+    "labels": {
+     "where": "beta"
+    },
+    "parent": null,
+    "status": "running",
+    "report": {},
+    "records": {}
+   },
+   {
+    "address": "t7",
+    "foreground": {
+     "pid": 1007,
+     "cwd": "/work/beta"
+    },
+    "cwd": "/work/beta",
+    "labels": {
+     "where": "beta"
+    },
+    "parent": null,
+    "status": "blocked",
+    "report": {
+     "app": "claude-code",
+     "state": "blocked"
+    },
+    "records": {}
+   },
+   {
+    "address": "lab/t8",
+    "foreground": {
+     "pid": 1008,
+     "cwd": "/srv/gamma"
+    },
+    "cwd": "/srv/gamma",
+    "labels": {
+     "where": "gamma"
+    },
+    "parent": null,
+    "status": "blocked",
+    "report": {
+     "app": "claude-code",
+     "state": "blocked"
+    },
+    "records": {}
+   },
+   {
+    "address": "lab/t10",
+    "foreground": {
+     "pid": 1010,
+     "cwd": "/srv/gamma"
+    },
+    "cwd": "/srv/gamma",
+    "labels": {},
+    "parent": null,
+    "status": "idle",
+    "report": {
+     "app": "claude-code",
+     "state": "idle",
+     "msg": "쉬는 중"
+    },
+    "records": {}
+   }
+  ],
+  "agents": [
+   {
+    "address": "t1",
+    "status": "working",
+    "since": 1797997200000
+   },
+   {
+    "address": "t2",
+    "status": "blocked",
+    "since": 1797998100000
+   },
+   {
+    "address": "t3",
+    "status": "working",
+    "since": 1797998280000
+   },
+   {
+    "address": "t4",
+    "status": "done",
+    "since": 1797994800000
+   },
+   {
+    "address": "t7",
+    "status": "blocked",
+    "since": 1797997680000
+   },
+   {
+    "address": "lab/t8",
+    "status": "blocked",
+    "since": null
+   },
+   {
+    "address": "lab/t10",
+    "status": "idle",
+    "since": 1797987600000
+   }
+  ],
+  "panes": [
+   {
+    "terminal": "t1",
+    "tab": "tb1",
+    "cwd": "/work/alpha",
+    "branch": "main"
+   },
+   {
+    "terminal": "t2",
+    "tab": "tb2",
+    "cwd": "/work/alpha-e2",
+    "branch": "feature/alpha-e2"
+   },
+   {
+    "terminal": "t3",
+    "tab": "tb2",
+    "cwd": "/work/alpha",
+    "branch": "main"
+   },
+   {
+    "terminal": "t4",
+    "tab": "tb3",
+    "cwd": "/work/beta",
+    "branch": "feature/beta-e1"
+   },
+   {
+    "terminal": "t5",
+    "tab": "tb3",
+    "cwd": "/work/beta",
+    "branch": "main"
+   },
+   {
+    "terminal": "t6",
+    "tab": "tb4",
+    "cwd": "/work/beta",
+    "branch": "main"
+   },
+   {
+    "terminal": "t7",
+    "tab": "tb4",
+    "cwd": "/work/beta",
+    "branch": "main"
+   },
+   {
+    "terminal": "lab/t8",
+    "tab": "lab/tb5",
+    "cwd": "/srv/gamma",
+    "branch": "main"
+   }
+  ],
+  "spaces": [
+   {
+    "machine": null,
+    "name": "alpha",
+    "tabs": [
+     {
+      "id": "tb1",
+      "name": "지휘"
+     },
+     {
+      "id": "tb2",
+      "name": "구현"
+     }
+    ]
+   },
+   {
+    "machine": null,
+    "name": "beta",
+    "tabs": [
+     {
+      "id": "tb3",
+      "name": "작업"
+     },
+     {
+      "id": "tb4",
+      "name": "셸"
+     }
+    ]
+   },
+   {
+    "machine": "lab",
+    "name": "gamma",
+    "tabs": [
+     {
+      "id": "lab/tb5",
+      "name": "서버"
+     }
+    ]
+   }
+  ]
+ },
+ "docs": {
+  "": {
+   "schema": 2,
+   "collected_at": "2026-12-23T03:59:30Z",
+   "skipped": [
+    "/work/notes"
+   ],
+   "repos": [
+    {
+     "name": "alpha",
+     "top": "/work/alpha",
+     "common": "/work/alpha/.git",
+     "github_url": "https://github.com/team-a/alpha",
+     "folders": [
+      "/work/alpha",
+      "/work/alpha-e2"
+     ],
+     "default_branch": "main",
+     "default_commit": "a1b2c3d4e5",
+     "roadmaps": [
+      {
+       "key": "2026-11-01-alpha",
+       "title": "알파 정리",
+       "path": "roadmaps/2026-11-01-alpha/roadmap.md",
+       "layout": null,
+       "source_brief": "intent/alpha-brief.md",
+       "conductor_session": "s-cond-0001",
+       "issues": [
+        {
+         "number": 31,
+         "title": "알파 정리 묶음",
+         "state": "OPEN",
+         "url": "https://github.com/team-a/alpha/issues/31"
+        }
+       ],
+       "epics": [
+        {
+         "id": "E1",
+         "title": "읽기 길",
+         "stage": "머지됨",
+         "reason": null,
+         "deps": [],
+         "branches": [
+          {
+           "branch": "feature/alpha-e1",
+           "tip": "c0ffee00"
+          }
+         ],
+         "spec": {
+          "path": "docs/specs/alpha-e1-design.md",
+          "first_commit_at": "2026-11-02T10:00:00Z",
+          "approved_at": "2026-11-03T10:00:00Z"
+         },
+         "plans": [
+          {
+           "path": "docs/plans/alpha-e1.md",
+           "first_commit_at": "2026-11-04T10:00:00Z",
+           "tasks": [
+            {
+             "n": 1,
+             "title": "뼈대"
+            },
+            {
+             "n": 2,
+             "title": "화면"
+            }
+           ]
+          }
+         ],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [
+          {
+           "number": 90,
+           "state": "merged",
+           "opened_at": "2026-12-01T09:00:00Z",
+           "merged_at": "2026-11-10T09:00:00Z",
+           "url": "https://github.com/team-a/alpha/pull/90",
+           "branch": "feature/alpha-e1"
+          }
+         ],
+         "merged": 1,
+         "total": 1
+        },
+        {
+         "id": "E2",
+         "title": "화면 뼈대",
+         "stage": "구현 중",
+         "reason": null,
+         "deps": [
+          "E1"
+         ],
+         "branches": [
+          {
+           "branch": "feature/alpha-e2",
+           "tip": "c0ffee00"
+          }
+         ],
+         "spec": null,
+         "plans": [],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [
+          {
+           "number": 104,
+           "state": "open",
+           "opened_at": "2026-12-01T09:00:00Z",
+           "merged_at": null,
+           "url": "https://github.com/team-a/alpha/pull/104",
+           "branch": "feature/alpha-e2"
+          }
+         ],
+         "merged": 0,
+         "total": 1
+        },
+        {
+         "id": "E3",
+         "title": "문서 보기",
+         "stage": "설계 중",
+         "reason": null,
+         "deps": [],
+         "branches": [],
+         "spec": null,
+         "plans": [],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [],
+         "merged": 0,
+         "total": 0
+        },
+        {
+         "id": "E4",
+         "title": "보드",
+         "stage": "계획",
+         "reason": null,
+         "deps": [],
+         "branches": [
+          {
+           "branch": "feature/alpha-e4",
+           "tip": "c0ffee00"
+          }
+         ],
+         "spec": null,
+         "plans": [],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [],
+         "merged": 0,
+         "total": 1
+        },
+        {
+         "id": "E5",
+         "title": "알림",
+         "stage": "대기",
+         "reason": null,
+         "deps": [
+          "E3"
+         ],
+         "branches": [],
+         "spec": null,
+         "plans": [],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [],
+         "merged": 0,
+         "total": 0
+        },
+        {
+         "id": "E6",
+         "title": "옛 자료 옮기기",
+         "stage": "알 수 없음",
+         "reason": "상태 계산이 이 블록의 브랜치를 찾지 못했다",
+         "deps": [],
+         "branches": [],
+         "spec": null,
+         "plans": [],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [],
+         "merged": 0,
+         "total": 0
+        },
+        {
+         "id": "E7",
+         "title": "세 갈래 작업",
+         "stage": "일부 머지 1/3",
+         "reason": null,
+         "deps": [],
+         "branches": [
+          {
+           "branch": "feature/alpha-e7a",
+           "tip": "c0ffee00"
+          },
+          {
+           "branch": "feature/alpha-e7b",
+           "tip": "c0ffee01"
+          },
+          {
+           "branch": "feature/alpha-e7c",
+           "tip": "c0ffee02"
+          }
+         ],
+         "spec": null,
+         "plans": [],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [
+          {
+           "number": 95,
+           "state": "merged",
+           "opened_at": "2026-12-01T09:00:00Z",
+           "merged_at": "2026-12-05T09:00:00Z",
+           "url": "https://github.com/team-a/alpha/pull/95",
+           "branch": "feature/alpha-e7a"
+          },
+          {
+           "number": 96,
+           "state": "open",
+           "opened_at": "2026-12-01T09:00:00Z",
+           "merged_at": null,
+           "url": "https://github.com/team-a/alpha/pull/96",
+           "branch": "feature/alpha-e7b"
+          }
+         ],
+         "merged": 1,
+         "total": 3
+        },
+        {
+         "id": "E8",
+         "title": "다시 연 작업",
+         "stage": "머지됨",
+         "reason": null,
+         "deps": [],
+         "branches": [
+          {
+           "branch": "feature/alpha-e8",
+           "tip": "c0ffee00"
+          }
+         ],
+         "spec": null,
+         "plans": [],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [
+          {
+           "number": 97,
+           "state": "merged",
+           "opened_at": "2026-12-01T09:00:00Z",
+           "merged_at": "2026-12-06T09:00:00Z",
+           "url": "https://github.com/team-a/alpha/pull/97",
+           "branch": "feature/alpha-e8"
+          },
+          {
+           "number": 98,
+           "state": "merged",
+           "opened_at": "2026-12-01T09:00:00Z",
+           "merged_at": "2026-12-08T09:00:00Z",
+           "url": "https://github.com/team-a/alpha/pull/98",
+           "branch": "feature/alpha-e8"
+          }
+         ],
+         "merged": 2,
+         "total": 1
+        }
+       ]
+      },
+      {
+       "key": "2026-12-01-alpha-team",
+       "title": "알파 팀 작업",
+       "path": "roadmaps/2026-12-01-alpha-team/roadmap.md",
+       "layout": "team",
+       "source_brief": null,
+       "conductor_session": null,
+       "issues": [],
+       "epics": [
+        {
+         "id": "T1",
+         "title": "조사",
+         "stage": "진행 중",
+         "reason": null,
+         "deps": [],
+         "branches": [
+          {
+           "branch": "team/alpha-t1",
+           "tip": "c0ffee00"
+          }
+         ],
+         "spec": null,
+         "plans": [],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [],
+         "merged": 0,
+         "total": 1
+        },
+        {
+         "id": "T2",
+         "title": "정리",
+         "stage": "결과 받음",
+         "reason": null,
+         "deps": [],
+         "branches": [],
+         "spec": null,
+         "plans": [],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [],
+         "merged": 0,
+         "total": 0
+        }
+       ]
+      }
+     ],
+     "sessions": [
+      {
+       "pid": 1001,
+       "session_id": "s-cond-0001",
+       "cwd": "/work/alpha",
+       "kind": "interactive",
+       "waiting_for": null,
+       "model": "model-a",
+       "effort": "high",
+       "context_tokens": 84000,
+       "last_line": "[글](https://example.com) 과 <b>굵은 글</b> — 마지막 답의 첫 줄 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. ",
+       "last_activity_at": "2026-12-23T03:58:00Z",
+       "question": null
+      },
+      {
+       "pid": 1002,
+       "session_id": "s-work-0002",
+       "cwd": "/work/alpha-e2",
+       "kind": "interactive",
+       "waiting_for": null,
+       "model": "model-a",
+       "effort": "high",
+       "context_tokens": 120500,
+       "last_line": "어느 쪽으로 나눌지 묻는다",
+       "last_activity_at": "2026-12-23T03:58:00Z",
+       "question": {
+        "asked_at": "2026-12-23T03:54:58Z",
+        "questions": [
+         {
+          "multi_select": false,
+          "options": [
+           {
+            "label": "작게 나누기",
+            "description": "[글](https://example.com) 과 <b>굵은 글</b> — 선택지 설명 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. "
+           },
+           {
+            "label": "한 번에",
+            "description": "한 PR 로 낸다"
+           }
+          ]
+         },
+         {
+          "multi_select": true,
+          "options": [
+           {
+            "label": "테스트",
+            "description": null
+           },
+           {
+            "label": "문서",
+            "description": "README 를 고친다"
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "pid": 1003,
+       "session_id": "s-work-0003",
+       "cwd": "/work/alpha",
+       "kind": "interactive",
+       "waiting_for": null,
+       "model": null,
+       "effort": null,
+       "context_tokens": null,
+       "last_line": null,
+       "last_activity_at": null,
+       "question": null
+      }
+     ],
+     "github": {
+      "login": "dev-a",
+      "open_issues": 7,
+      "prs": [
+       {
+        "number": 101,
+        "title": "수집기 시간 상한",
+        "url": "https://github.com/team-a/alpha/pull/101",
+        "author": "dev-a",
+        "draft": false,
+        "branch": "feature/pr-101",
+        "base": "main",
+        "cross_repo": false,
+        "additions": 12,
+        "deletions": 3,
+        "updated_at": "2026-12-23T03:10:00Z",
+        "ci": "FAILURE",
+        "merge_state": "BLOCKED",
+        "mergeable": "MERGEABLE",
+        "review_decision": null,
+        "review_requests": [],
+        "review_request_teams": [],
+        "auto_merge": false,
+        "queue_position": null,
+        "threads_unresolved": 2,
+        "threads_more": true,
+        "closes": [],
+        "labels": []
+       },
+       {
+        "number": 102,
+        "title": "옆줄 글 다듬기",
+        "url": "https://github.com/team-a/alpha/pull/102",
+        "author": "dev-b",
+        "draft": false,
+        "branch": "feature/pr-102",
+        "base": "main",
+        "cross_repo": false,
+        "additions": 12,
+        "deletions": 3,
+        "updated_at": "2026-12-23T03:10:00Z",
+        "ci": "SUCCESS",
+        "merge_state": "BLOCKED",
+        "mergeable": "MERGEABLE",
+        "review_decision": "REVIEW_REQUIRED",
+        "review_requests": [
+         "dev-a"
+        ],
+        "review_request_teams": [
+         "front"
+        ],
+        "auto_merge": false,
+        "queue_position": null,
+        "threads_unresolved": 0,
+        "threads_more": false,
+        "closes": [],
+        "labels": []
+       },
+       {
+        "number": 103,
+        "title": "머신 표지",
+        "url": "https://github.com/team-a/alpha/pull/103",
+        "author": "dev-a",
+        "draft": false,
+        "branch": "feature/pr-103",
+        "base": "main",
+        "cross_repo": false,
+        "additions": 12,
+        "deletions": 3,
+        "updated_at": "2026-12-23T03:10:00Z",
+        "ci": "SUCCESS",
+        "merge_state": "CLEAN",
+        "mergeable": "MERGEABLE",
+        "review_decision": "APPROVED",
+        "review_requests": [],
+        "review_request_teams": [],
+        "auto_merge": true,
+        "queue_position": 2,
+        "threads_unresolved": 0,
+        "threads_more": false,
+        "closes": [
+         31
+        ],
+        "labels": [
+         "ui"
+        ]
+       },
+       {
+        "number": 104,
+        "title": "화면 뼈대",
+        "url": "https://github.com/team-a/alpha/pull/104",
+        "author": "dev-a",
+        "draft": false,
+        "branch": "feature/alpha-e2",
+        "base": "main",
+        "cross_repo": false,
+        "additions": 12,
+        "deletions": 3,
+        "updated_at": "2026-12-23T03:10:00Z",
+        "ci": "PENDING",
+        "merge_state": "BLOCKED",
+        "mergeable": "MERGEABLE",
+        "review_decision": "REVIEW_REQUIRED",
+        "review_requests": [
+         "dev-c"
+        ],
+        "review_request_teams": [],
+        "auto_merge": false,
+        "queue_position": null,
+        "threads_unresolved": 0,
+        "threads_more": false,
+        "closes": [],
+        "labels": []
+       },
+       {
+        "number": 105,
+        "title": "보드 초안",
+        "url": "https://github.com/team-a/alpha/pull/105",
+        "author": "dev-a",
+        "draft": true,
+        "branch": "feature/pr-105",
+        "base": "main",
+        "cross_repo": false,
+        "additions": 12,
+        "deletions": 3,
+        "updated_at": "2026-12-23T03:10:00Z",
+        "ci": null,
+        "merge_state": "DRAFT",
+        "mergeable": "MERGEABLE",
+        "review_decision": null,
+        "review_requests": [],
+        "review_request_teams": [],
+        "auto_merge": false,
+        "queue_position": null,
+        "threads_unresolved": 0,
+        "threads_more": false,
+        "closes": [],
+        "labels": []
+       },
+       {
+        "number": 106,
+        "title": "다른 곳에 있는 PR",
+        "url": "https://github.example.com/team-a/alpha/pull/106",
+        "author": "dev-b",
+        "draft": false,
+        "branch": "feature/pr-106",
+        "base": "main",
+        "cross_repo": false,
+        "additions": 12,
+        "deletions": 3,
+        "updated_at": "2026-12-23T03:10:00Z",
+        "ci": "SUCCESS",
+        "merge_state": "BLOCKED",
+        "mergeable": "MERGEABLE",
+        "review_decision": null,
+        "review_requests": [
+         "dev-a"
+        ],
+        "review_request_teams": [],
+        "auto_merge": false,
+        "queue_position": null,
+        "threads_unresolved": 0,
+        "threads_more": false,
+        "closes": [],
+        "labels": []
+       },
+       {
+        "number": 107,
+        "title": "[글](https://example.com) 과 <b>굵은 글</b> — PR 제목 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. 설명이 길게 이어지는 줄이다. ",
+        "url": "https://github.com/team-a/alpha/pull/107",
+        "author": "dev-a",
+        "draft": false,
+        "branch": "feature/pr-107",
+        "base": "main",
+        "cross_repo": false,
+        "additions": 420,
+        "deletions": 96,
+        "updated_at": "2026-12-23T03:10:00Z",
+        "ci": "SUCCESS",
+        "merge_state": "DIRTY",
+        "mergeable": "CONFLICTING",
+        "review_decision": "CHANGES_REQUESTED",
+        "review_requests": [],
+        "review_request_teams": [],
+        "auto_merge": false,
+        "queue_position": null,
+        "threads_unresolved": 0,
+        "threads_more": false,
+        "closes": [],
+        "labels": []
+       },
+       {
+        "number": 108,
+        "title": "뒤처진 브랜치",
+        "url": "https://github.com/team-a/alpha/pull/108",
+        "author": "dev-a",
+        "draft": false,
+        "branch": "feature/pr-108",
+        "base": "main",
+        "cross_repo": false,
+        "additions": 12,
+        "deletions": 3,
+        "updated_at": "2026-12-23T03:10:00Z",
+        "ci": "SUCCESS",
+        "merge_state": "BEHIND",
+        "mergeable": "MERGEABLE",
+        "review_decision": "APPROVED",
+        "review_requests": [],
+        "review_request_teams": [],
+        "auto_merge": false,
+        "queue_position": null,
+        "threads_unresolved": 0,
+        "threads_more": false,
+        "closes": [],
+        "labels": []
+       }
+      ],
+      "prs_more": true
+     },
+     "github_state": "ok"
+    },
+    {
+     "name": "beta",
+     "top": "/work/beta",
+     "common": "/work/beta/.git",
+     "github_url": "https://github.com/team-a/beta",
+     "folders": [
+      "/work/beta"
+     ],
+     "default_branch": "main",
+     "default_commit": "b1c2d3e4f5",
+     "roadmaps": [
+      {
+       "key": "2026-10-10-beta",
+       "title": "베타 로드맵",
+       "path": "roadmaps/2026-10-10-beta/roadmap.md",
+       "layout": null,
+       "source_brief": null,
+       "conductor_session": "s-gone-0099",
+       "issues": [],
+       "epics": [
+        {
+         "id": "E1",
+         "title": "가져오기",
+         "stage": "구현 끝",
+         "reason": null,
+         "deps": [],
+         "branches": [
+          {
+           "branch": "feature/beta-e1",
+           "tip": "c0ffee00"
+          }
+         ],
+         "spec": null,
+         "plans": [],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [],
+         "merged": 0,
+         "total": 1
+        },
+        {
+         "id": "E2",
+         "title": "내보내기",
+         "stage": "PR",
+         "reason": null,
+         "deps": [],
+         "branches": [
+          {
+           "branch": "feature/beta-e2",
+           "tip": "c0ffee00"
+          }
+         ],
+         "spec": null,
+         "plans": [],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [
+          {
+           "number": 12,
+           "state": "open",
+           "opened_at": "2026-12-01T09:00:00Z",
+           "merged_at": null,
+           "url": "https://github.com/team-a/beta/pull/12",
+           "branch": "feature/beta-e2"
+          }
+         ],
+         "merged": 0,
+         "total": 1
+        },
+        {
+         "id": "E3",
+         "title": "정리",
+         "stage": "준비",
+         "reason": null,
+         "deps": [],
+         "branches": [],
+         "spec": null,
+         "plans": [],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [],
+         "merged": 0,
+         "total": 0
+        }
+       ]
+      }
+     ],
+     "sessions": [
+      {
+       "pid": 1004,
+       "session_id": "s-plain-0004",
+       "cwd": "/work/beta",
+       "kind": "interactive",
+       "waiting_for": null,
+       "model": "model-a",
+       "effort": "high",
+       "context_tokens": 84000,
+       "last_line": "테스트를 고쳤다",
+       "last_activity_at": "2026-12-23T03:58:00Z",
+       "question": null
+      },
+      {
+       "pid": 1005,
+       "session_id": "s-unk-0005",
+       "cwd": "/work/beta",
+       "kind": "interactive",
+       "waiting_for": null,
+       "model": "model-a",
+       "effort": "medium",
+       "context_tokens": 30200,
+       "last_line": "테스트를 돌렸다",
+       "last_activity_at": "2026-12-23T03:58:00Z",
+       "question": null
+      },
+      {
+       "pid": 1007,
+       "session_id": "s-wait-0007",
+       "cwd": "/work/beta",
+       "kind": "interactive",
+       "waiting_for": "permission prompt",
+       "model": "model-a",
+       "effort": "high",
+       "context_tokens": 84000,
+       "last_line": "파일을 지워도 될지 묻는다",
+       "last_activity_at": "2026-12-23T03:58:00Z",
+       "question": null
+      }
+     ],
+     "github": {
+      "login": "dev-a",
+      "open_issues": 3,
+      "prs_more": false,
+      "prs": [
+       {
+        "number": 12,
+        "title": "내보내기",
+        "url": "https://github.com/team-a/beta/pull/12",
+        "author": "dev-a",
+        "draft": false,
+        "branch": "feature/beta-e2",
+        "base": "main",
+        "cross_repo": false,
+        "additions": 12,
+        "deletions": 3,
+        "updated_at": "2026-12-23T03:10:00Z",
+        "ci": "SUCCESS",
+        "merge_state": "BLOCKED",
+        "mergeable": "MERGEABLE",
+        "review_decision": null,
+        "review_requests": [
+         "dev-b"
+        ],
+        "review_request_teams": [],
+        "auto_merge": false,
+        "queue_position": null,
+        "threads_unresolved": 0,
+        "threads_more": false,
+        "closes": [],
+        "labels": []
+       }
+      ]
+     },
+     "github_state": "ok"
+    }
+   ],
+   "problems": [
+    {
+     "repo": "/work/beta",
+     "part": "github",
+     "ref": "",
+     "reason": "GitHub 이 찾지 못한 PR · 이슈 번호: #7"
+    },
+    {
+     "repo": "/work/alpha",
+     "part": "epic",
+     "ref": "roadmaps/2026-11-01-alpha/roadmap.md E6",
+     "reason": "묶음을 읽지 못했다: roadmaps/2026-11-01-alpha/epics/E6.md"
+    }
+   ]
+  },
+  "lab": {
+   "schema": 2,
+   "collected_at": "2026-12-23T03:59:40Z",
+   "skipped": [],
+   "repos": [
+    {
+     "name": "gamma",
+     "top": "/srv/gamma",
+     "common": "/srv/gamma/.git",
+     "github_url": "https://github.com/team-a/gamma",
+     "folders": [
+      "/srv/gamma"
+     ],
+     "default_branch": "main",
+     "default_commit": "c1d2e3f4a5",
+     "roadmaps": [
+      {
+       "key": "2026-12-10-gamma",
+       "title": "감마 이전",
+       "path": "roadmaps/2026-12-10-gamma/roadmap.md",
+       "layout": null,
+       "source_brief": null,
+       "conductor_session": null,
+       "issues": [],
+       "epics": [
+        {
+         "id": "E1",
+         "title": "서버 옮기기",
+         "stage": "구현 중",
+         "reason": null,
+         "deps": [],
+         "branches": [
+          {
+           "branch": "feature/gamma-e1",
+           "tip": "c0ffee00"
+          }
+         ],
+         "spec": null,
+         "plans": [],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [],
+         "merged": 0,
+         "total": 1
+        },
+        {
+         "id": "E2",
+         "title": "확인",
+         "stage": "대기",
+         "reason": null,
+         "deps": [],
+         "branches": [],
+         "spec": null,
+         "plans": [],
+         "bundle": null,
+         "intent": null,
+         "does": [],
+         "does_not": [],
+         "receives": [],
+         "gives": [],
+         "prs": [],
+         "merged": 0,
+         "total": 0
+        }
+       ]
+      }
+     ],
+     "sessions": [
+      {
+       "pid": 1008,
+       "session_id": "s-lab-0008",
+       "cwd": "/srv/gamma",
+       "kind": "interactive",
+       "waiting_for": null,
+       "model": "model-a",
+       "effort": "high",
+       "context_tokens": 84000,
+       "last_line": "다음 할 일을 기다린다",
+       "last_activity_at": "2026-12-23T03:58:00Z",
+       "question": null
+      },
+      {
+       "pid": 1010,
+       "session_id": "s-lab-0010",
+       "cwd": "/srv/gamma",
+       "kind": "interactive",
+       "waiting_for": null,
+       "model": "model-a",
+       "effort": "high",
+       "context_tokens": 84000,
+       "last_line": "끝났다",
+       "last_activity_at": "2026-12-23T03:58:00Z",
+       "question": null
+      }
+     ],
+     "github": null,
+     "github_state": "failed"
+    }
+   ],
+   "problems": [
+    {
+     "repo": "/srv/gamma",
+     "part": "github",
+     "ref": "",
+     "reason": "GitHub 을 읽지 못했다 — 시간 초과"
+    }
+   ]
+  }
+ },
+ "missing": [],
+ "now": 1797998400000
+}
