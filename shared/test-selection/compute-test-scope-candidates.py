@@ -185,8 +185,9 @@ def read_heads_tree(locks):
         res = subprocess.run(GIT + ["cat-file", "--batch"], input=req, stdout=subprocess.PIPE)
     except OSError as e:
         die4("`# guards:` 락을 읽을 git 을 실행하지 못했다(" + reason(e) + ")")
-    if res.returncode != 0:
-        die4("`# guards:` 락의 내용을 git 에서 읽지 못했다")
+    # git 이 실패해도 받은 답을 먼저 읽어, 어느 락에서 멈췄는지와 까닭을 종료 코드와 함께 싣는다.
+    rc = res.returncode
+    failed = " · git 이 종료 코드 " + str(rc) + " 로 끝났다" if rc != 0 else ""
     out, pos = res.stdout, 0
     for n, oid in blobs:
         nl = out.find(b"\n", pos)
@@ -194,13 +195,15 @@ def read_heads_tree(locks):
         header = line.split(b" ") if nl >= 0 else []
         if len(header) != 3 or header[0] != oid.encode("ascii") or header[1] != b"blob":
             got = line.decode("utf-8", "replace").strip()
-            unreadable_lock(n, "git 의 답: " + show(got) if got else "git 이 답하지 않았다")
+            unreadable_lock(n, ("git 의 답: " + show(got) if got else "git 이 답하지 않았다") + failed)
         size = int(header[2])
         body = out[nl + 1:nl + 1 + size]
         if len(body) != size:
-            unreadable_lock(n, "git 이 준 내용이 선언한 크기보다 짧다")
+            unreadable_lock(n, "git 이 준 내용이 선언한 크기보다 짧다" + failed)
         heads[n] = body.split(b"\n")[:30]
         pos = nl + 1 + size + 1
+    if rc != 0:
+        die4("`# guards:` 락의 내용을 git 에서 읽지 못했다(종료 코드 " + str(rc) + ")")
     return heads
 
 

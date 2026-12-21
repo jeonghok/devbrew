@@ -578,17 +578,21 @@ case_topic_unreadable_guards_lock_is_exit_4() {
   assert_contains "$err" "$oid missing" "topic_lock: 읽지 못한 까닭으로 git 의 답을 싣는다"
   rmrepo
 }
+# short_body_git <폴더> <종료 코드> — `git cat-file --batch` 의 답에서 머리 줄은 통째로 내고 본문은 5바이트만 낸 뒤
+# <종료 코드> 로 끝나는 git 대역을 <폴더>/git 에 둔다. 머리 줄 길이는 객체 id 형식(SHA-1 · SHA-256)과 상관없다.
+short_body_git() {
+  local g; g=$(command -v git)
+  { printf '#!/bin/bash\n'
+    printf 'case " $* " in *" cat-file --batch "*) "%s" "$@" | { IFS= read -r h; printf "%%s\\n" "$h"; head -c 5; }; exit %s ;; esac\n' "$g" "$2"
+    printf 'exec "%s" "$@"\n' "$g"; } > "$1/git"
+  chmod +x "$1/git"
+}
 # 토픽 모드에서 git 이 락의 내용을 선언한 크기보다 짧게 주면 그 락을 읽지 못한 것이다 — exit 4 이고 까닭을 싣는다.
 case_topic_short_guards_lock_body_is_exit_4() {
   mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py && git add -A && git commit -qm c )
-  local S g tree out rc err; tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  local S tree out rc err; tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
   S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_short: mktemp 실패"; rmrepo; return; }
-  g=$(command -v git)
-  printf '#!/bin/bash
-case " $* " in *" cat-file --batch "*) "%s" "$@" | head -c 60; exit 0 ;; esac
-exec "%s" "$@"
-' "$g" "$g" > "$S/git"
-  chmod +x "$S/git"
+  short_body_git "$S" 0
   out=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
   err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null )
   rm -rf "$S"
@@ -598,6 +602,31 @@ exec "%s" "$@"
   out=$(cands --topic main "$tree"); rc=$?
   assert_eq "$rc" "0" "topic_short: git 이 멀쩡하면 exit 0(짝)"
   want "$out" "lib/tests/test_lock.sh" "topic_short: git 이 멀쩡하면 걸린 락이 후보다(짝)"
+  rmrepo
+}
+# 토픽 모드에서 git 이 락의 내용을 일부만 주고 0 이 아닌 코드로 끝나도 어느 락을 왜 읽지 못했는지와 git 의 종료 코드를 싣는다.
+case_topic_git_failure_names_the_lock() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py && git add -A && git commit -qm c )
+  local S tree out rc err; tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_fail: mktemp 실패"; rmrepo; return; }
+  short_body_git "$S" 1
+  out=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null )
+  rm -rf "$S"
+  assert_eq "$rc:$out" "4:" "topic_git_fail: git 이 실패하면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "lib/tests/test_lock.sh" "topic_git_fail: 읽지 못한 락의 경로를 싣는다"
+  assert_contains "$err" "선언한 크기보다 짧다" "topic_git_fail: 내용이 잘렸다는 까닭을 싣는다"
+  assert_contains "$err" "종료 코드 1" "topic_git_fail: git 의 종료 코드를 싣는다"
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_fail: mktemp 실패"; rmrepo; return; }
+  printf '#!/bin/bash\ncase " $* " in *" cat-file --batch "*) "%s" "$@"; exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v git)" "$(command -v git)" > "$S/git"
+  chmod +x "$S/git"
+  out=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null )
+  rm -rf "$S"
+  assert_eq "$rc:$out" "4:" "topic_git_fail: 답을 다 주고도 실패로 끝나면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "읽지 못했다(종료 코드 1)" "topic_git_fail: 답을 다 주고도 실패로 끝나면 git 의 종료 코드를 싣는다"
+  out=$(cands --topic main "$tree"); rc=$?
+  assert_eq "$rc" "0" "topic_git_fail: git 이 멀쩡하면 exit 0(짝)"
   rmrepo
 }
 
@@ -901,7 +930,7 @@ for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration
          case_broken_link_test_is_a_candidate case_file_in_place_of_dir_not_candidate case_topic_mode_ignores_disk \
          case_glob_name_is_not_expanded case_test_word_inside_a_name_is_not_a_test \
          case_control_byte_name_is_a_candidate case_dangling_sh_link_is_not_exit_4 case_deleted_newline_test_is_not_exit_4 \
-         case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 case_topic_short_guards_lock_body_is_exit_4 case_repo_module_is_not_imported \
+         case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 case_topic_short_guards_lock_body_is_exit_4 case_topic_git_failure_names_the_lock case_repo_module_is_not_imported \
          case_guards_any_glob_matches case_missing_python_part_is_exit_4 \
          case_baseline_failure_states_reason case_nul_guards_declaration_names_the_lock \
          case_guards_bash_failure_is_exit_4 case_missing_python3_is_exit_4 \
