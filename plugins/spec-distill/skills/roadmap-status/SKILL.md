@@ -13,7 +13,7 @@ allowed-tools:
 
 # roadmap-status — 에픽 지도
 
-지도는 `scripts/control_plane.py show` 가 만든다. 이 skill 은 그것을 한 번 돌려 그대로 보인다.
+지도는 `scripts/control_plane.py show` 가 만든다. 이 skill 은 그것을 한 번 돌려 보인다.
 
 !`python3 "${CLAUDE_SKILL_DIR}/../../scripts/entry_preflight.py" spec-distill roadmap-status`
 

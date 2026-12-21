@@ -477,7 +477,7 @@ for n in 6; do
   assert_eq "$(cnt "$(mstep "$n")" '머지 앞 리뷰를 보낸 뒤 그 PR 의 되돌리기가 끝나지 않은 브랜치는 끝난 뒤로 미룬다')" "1" "AC11: 손 절차 ${n} — 되돌리기가 끝나지 않은 브랜치는 합치기를 미룬다"
 done
 assert_eq "$(cnt "$CDALL0" '에픽 머지 뒤')" "0" "AC9 음성: conducting.md 에 「에픽 머지 뒤」 자리 이름이 없다(양성 짝: 머지 앞 들어가는 문장)"
-assert_eq "$(cnt "$(lstep 5)" '머지 앞 qg 리뷰와 되돌리기 → 관문(`gate`) → 스위트 대조 · 통합 리뷰 · 리뷰 뒤 반영(에픽 PR 은 머지 준비 담당자를 보내 맡기고, 리더가 스스로 연 PR 은 리더가 한다) → 결과 대조 → 승인 기록 다시 보이기 → 머지 큐 · 보호 규칙 → 완료 전 확인')" "1" "AC9: 걸음 5 기본값의 차례 — 머지 앞 qg 리뷰 → 관문이 스위트 대조 앞(R9 §3)"
+assert_eq "$(cnt "$(lstep 5)" '머지 앞 qg 리뷰와 되돌리기 → 관문(`gate`) → 스위트 대조 · 통합 리뷰 · 리뷰 뒤 반영(에픽 PR 은 머지 준비 담당자를 보내 맡기고, 리더가 스스로 연 PR 은 리더가 한다) → 결과 대조 → 머지 큐 · 보호 규칙 → 완료 전 확인')" "1" "AC9: 걸음 5 기본값의 차례 — 머지 앞 qg 리뷰 → 관문이 스위트 대조 앞(R9 §3)"
 assert_not_contains "$(lstep 5)" '새로 채운 뒤 스위트 대조 → 통합 리뷰' "AC9 음성: qg 없이 스위트 대조부터 하던 옛 차례가 없다(양성 짝: 새 차례)"
 S6J="$(lstep 6 | awk 'index($0, "- 판단:")==1')"
 assert_eq "$(cnt "$S6J" '되돌리기가 끝나지 않은 브랜치에는 전하지 않는다')" "1" "fix 2: 걸음 6 판단 — 되돌리기 중인 브랜치에는 task 경계 merge 를 전하지 않는다"
@@ -555,7 +555,7 @@ done
 assert_not_contains "$QGL" '걸음 7 이 범위 입력을 받으면' "AC18 음성 짝: quality-gates 줄에 걸음 7 범위 입력 문구가 없다"
 assert_contains "$(awk 'index($0, "| quality-gates |")==1' "$DEPS")" '자리 둘' "AC18 dependencies.md: quality-gates 행 「없을 때」 칸에 자리 둘"
 
-# 세션 담당자 되돌리기 · 걸음 4 대응 · P18 실례 (승인 기록의 qg 답은 test_conducting_loop.sh)
+# 세션 담당자 되돌리기 · 걸음 4 대응 · P18 실례
 RETX="$(sec '## 되돌리기')"
 once "$RETX" '구현 담당자가 세션 담당자였으면 그 세션은 돌아왔을 때 이미 거둬 닫혔으니 이어 부를 수 없다' "IR1: 되돌리기에 세션 담당자였던 구현 담당자는 이어 부를 수 없다"
 once "$RETX" '`<SD>/references/conductor-dispatch.md` 의 `## 세션 담당자` 대로 새 세션을 같은 브랜치로 보내고, 지적마다의 처리는 그 세션의 결과 파일에서 읽는다' "IR1: 새 세션을 보내고 처리는 결과 파일에서 읽는다"
@@ -624,15 +624,14 @@ $TODO_KINDS
 EOF
 # mf-no-pr-body-read (AC1) — 음: `PR 본문` 이 든 줄(spec 승인 앞 · 로드맵 끝 절은 뺀다)에 읽 · 센다 · 세어 · 세는 · 싣는다 · 찾 이 없고(맨 「세」 는 세션 · 세운다에 맞아 쓰지 않는다),
 # 펜스 밖 `- 답:` 이 든 줄에 읽 · 찾 이 없다. 한계 — 동사를 다른 말로 바꾼 문장(「거기서 가져온다」)은 지나간다. 그 몫은 양의 짝과
-# 스크립트 테스트(test_back_moves_originals_without_pr_body · test_approval_has_every_answer_left_and_reason)가 잰다.
+# 스크립트 테스트(test_back_moves_originals_without_pr_body)가 잰다.
 PBL="$(awk '/^```/{q=!q} !q && /^#+ /{skip=($0=="### spec 승인 앞" || $0=="### 로드맵 끝")} !skip && index($0, "PR 본문")' "$QR")"
 [ -n "$PBL" ] && ok "mf-no-pr-body-read: PR 본문 이 든 줄을 읽었다" || no "mf-no-pr-body-read: PR 본문 이 든 줄이 없다 — 아래 음 단언이 공허하다"
 for v in 읽 센다 세어 세는 싣는다 찾; do
   assert_eq "$(printf '%s\n' "$PBL" | grep -F -- "$v")" "" "mf-no-pr-body-read 음: PR 본문 이 든 줄에 「${v}」 가 없다"
 done
-assert_not_contains "$ALL" '- 답:' "mf-no-pr-body-read · AC5 음: 기록 파일의 - 답: 줄을 읽는 자리가 없다 — 리뷰 기록 파일이 없다(양성 짝: render --kind approval)"
+assert_not_contains "$ALL" '- 답:' "mf-no-pr-body-read · AC5 음: 기록 파일의 - 답: 줄을 읽는 자리가 없다 — 리뷰 기록 파일이 없다(양성 짝: render --kind pr-body)"
 assert_contains "$ALL" '`## qg 리뷰` 절은 `render --kind pr-body` 의 글을 올린다' "mf-no-pr-body-read 양: PR 본문 절은 render --kind pr-body 의 글을 올린다"
-assert_contains "$MF" '승인 기록 다시 보이기의 qg 몫은 `render --kind approval` 이 상태 파일에서 짓는다.' "mf-no-pr-body-read 양: 승인 기록 다시 보이기는 render --kind approval"
 # failed-review-question (AC7) — 선택지 셋의 글자 · 차례 · 얻음 · 내줌(설계 §3 그대로)
 FQ="$(para "$MF" '- **리뷰가 지적 목록을 얻지 못했을 때.**')"
 [ -n "$FQ" ] && ok "failed-review-question: 질문 문단을 읽었다" || no "failed-review-question: 질문 문단이 없다 — 아래 단언이 공허하다"
