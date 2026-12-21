@@ -27,7 +27,7 @@ function seeded(seed) {
     states.set(machineOf(key), accept(null, doc, { github: !noGithub.includes(key), at: seed.now }));
   }
   for (const key of seed.missing ?? []) {
-    states.set(machineOf(key), notFound(folders.get(machineOf(key)) ?? [], "", seed.now));
+    states.set(machineOf(key), notFound(null, folders.get(machineOf(key)) ?? [], ""));
   }
   return states;
 }

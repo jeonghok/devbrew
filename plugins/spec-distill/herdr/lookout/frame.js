@@ -5,7 +5,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { run } from "herdr";
 import { openCount } from "./github.js";
 import { conductorGone, counts } from "./sessions.js";
-import { problemsOf } from "./store.js";
+import { problemsOf, receivedAt } from "./store.js";
 import { reason, waiting } from "./waiting.js";
 import { W } from "./words.js";
 import { SIZE, icon, machineMark, repoName, statusDot, waited } from "./ui.js";
@@ -17,20 +17,13 @@ const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
 const reposOf = (state) => list(state?.doc?.repos).filter(isObject);
 const machineName = (machine) => machine ?? W.thisComputer;
 
-// 자료를 마지막으로 받은 때(ms) | null.
-function lastAt(states) {
-  let at = null;
-  for (const state of states.values()) if (state?.at != null && (at === null || state.at > at)) at = state.at;
-  return at;
-}
-
 // 맨 위 줄 — 제목 · 수 넷 · 가장 오래 기다린 세션 · 알림 · 지난 시간과 「새로 고침」.
 function topBar(t, view) {
   const c = counts(view.sessions);
   const prs = openCount(view.states);
   const first = waiting(view.sessions)[0] ?? null;
   const newer = [...view.states.values()].some((s) => s?.schema === "newer");
-  const at = lastAt(view.states);
+  const at = receivedAt(view.states);   // 자료를 한 번이라도 받았을 때만 「n초 전 갱신」
   const nums = W.line(W.withCount(W.status.blocked, c.blocked), W.withCount(W.status.working, c.working),
     W.withCount(W.status.done, c.done), prs.more ? W.openPrsAtLeast(prs.n) : W.openPrs(prs.n));
   const oldest = first === null ? div().flex_1() : h_flex().id("top-waiting").flex_1().min_w(0).items_center().gap(6)

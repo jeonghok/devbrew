@@ -102,11 +102,11 @@ export function accept(prev, doc, { github, at }) {
   };
 }
 
-// 명령이 실패했거나 출력을 읽지 못했다 — 앞 값을 두고 이유를 단다.
-export function failed(prev, why, at) {
+// 명령이 실패했거나 출력을 읽지 못했다 — 앞 값을 두고 이유를 단다. 받은 때(at)도 앞 값의 것이다(없으면 null).
+export function failed(prev, why) {
   return {
     doc: prev?.doc ?? null,
-    at,
+    at: prev?.at ?? null,
     github_at: prev?.github_at ?? null,
     schema: prev?.schema ?? "same",
     error: why,
@@ -115,9 +115,18 @@ export function failed(prev, why, at) {
   };
 }
 
-// 그 머신에서 수집기를 찾지 못했다.
-export function notFound(folders, why, at) {
-  return { doc: null, at, github_at: null, schema: "same", error: null, missing: { folders, why }, github_notes: {} };
+// 그 머신에서 수집기를 찾지 못했다. 받은 때(at)는 앞 값의 것이다(없으면 null).
+export function notFound(prev, folders, why) {
+  return { doc: null, at: prev?.at ?? null, github_at: null, schema: "same", error: null, missing: { folders, why }, github_notes: {} };
+}
+
+// 자료를 마지막으로 받은 때(ms) | null — 자료(doc)가 있는 머신만 본다.
+export function receivedAt(states) {
+  let at = null;
+  for (const state of states?.values() ?? []) {
+    if (state?.doc != null && state.at != null && (at === null || state.at > at)) at = state.at;
+  }
+  return at;
 }
 
 // 그 레포의 사유 줄. repo 가 null 이면 어느 레포의 것도 아닌 줄(머신 아래에 보인다).

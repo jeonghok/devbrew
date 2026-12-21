@@ -42,9 +42,9 @@ export function settle(prev, folders, got, { github, at }) {
     try {
       return accept(prev, got.doc, { github, at });
     } catch (e) {
-      return failed(prev, reasonOf(e), at);
+      return failed(prev, reasonOf(e));
     }
   }
-  if (got.kind === "not-found") return notFound(folders, got.why, at);
-  return failed(prev, got.why, at);
+  if (got.kind === "not-found") return notFound(prev, folders, got.why);
+  return failed(prev, got.why);
 }

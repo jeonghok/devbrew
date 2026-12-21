@@ -23,7 +23,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { KNOWN_SCHEMA, accept, failed, notFound, problemsOf } from "../herdr/lookout/store.js";
+import { KNOWN_SCHEMA, accept, failed, notFound, problemsOf, receivedAt } from "../herdr/lookout/store.js";
 
 function doc(over) {
   const has = (k) => Object.prototype.hasOwnProperty.call(over, k);
@@ -153,10 +153,10 @@ test("a failed github read keeps the last github block", () => {
 
 test("failed keeps the document and says why; notFound has no document", () => {   // Review Focus 2
   const first = accept(null, doc({}), { github: true, at: 1 });
-  const bad = failed(first, "출력이 JSON 이 아니다", 9);
+  const bad = failed(first, "출력이 JSON 이 아니다");
   assert.deepEqual([bad.doc === first.doc, bad.error, bad.github_at], [true, "출력이 JSON 이 아니다", 1]);
-  assert.equal(failed(null, "x", 9).doc, null);
-  const none = notFound(["/a", "/b"], "설치 기록 없음", 9);
+  assert.equal(failed(null, "x").doc, null);
+  const none = notFound(null, ["/a", "/b"], "설치 기록 없음");
   assert.deepEqual([none.doc, none.missing.folders], [null, ["/a", "/b"]]);
 });
 
@@ -255,8 +255,8 @@ test("more: github notes hold only this collection's github reasons, per repo", 
 
 test("more: failed keeps the github notes; notFound says why", () => {
   const asked = accept(null, doc({ problems: [{ repo: "/w", part: "github", ref: "", reason: "가" }] }), { github: true, at: 1 });
-  assert.deepEqual(failed(asked, "x", 2).github_notes["/w/.git"], ["가"]);
-  assert.equal(notFound(["/a"], "설치 기록 없음", 9).missing.why, "설치 기록 없음");
+  assert.deepEqual(failed(asked, "x").github_notes["/w/.git"], ["가"]);
+  assert.equal(notFound(null, ["/a"], "설치 기록 없음").missing.why, "설치 기록 없음");
 });
 
 test("more: a repo-wide reason does not double a roadmap that came back", () => {
@@ -309,4 +309,22 @@ test("more: a github collection does not keep PRs the new answer left out", () =
   Object.assign(again.repos[0].roadmaps[0].epics[0], { prs: [], merged: 0 });
   const e1 = accept(first, again, { github: true, at: 2 }).doc.repos[0].roadmaps[0].epics[0];
   assert.deepEqual([e1.merged, e1.prs], [0, []]);
+});
+
+// 리뷰 I3 — 「n초 전 갱신」 은 자료를 받은 때부터 센다. 실패 · 찾지 못함은 받은 때를 바꾸지 않는다.
+test("more: failed and notFound keep when the last document came, null if none came", () => {
+  const first = accept(null, doc({}), { github: true, at: 1000 });
+  assert.deepEqual([failed(first, "x").at, failed(null, "x").at], [1000, null]);
+  assert.deepEqual([notFound(first, ["/a"], "y").at, notFound(null, ["/a"], "y").at], [1000, null]);
+});
+
+test("more: receivedAt is the latest time a machine holding a document got it", () => {
+  const got = accept(null, doc({}), { github: true, at: 1000 });
+  const later = accept(null, doc({}), { github: true, at: 3000 });
+  assert.equal(receivedAt(new Map()), null);
+  assert.equal(receivedAt(new Map([[null, failed(null, "x")], ["lab", notFound(null, [], "y")]])), null);
+  assert.equal(receivedAt(new Map([[null, failed(got, "x")], ["lab", notFound(null, [], "y")]])), 1000);
+  assert.equal(receivedAt(new Map([[null, got], ["lab", later]])), 3000);
+  // 자료가 없는 상태의 때는 보지 않는다 — 앞 자료가 있던 머신이 찾지 못함이 된 경우도
+  assert.equal(receivedAt(new Map([[null, got], ["lab", { ...notFound(later, [], "y"), at: 9000 }]])), 1000);
 });
