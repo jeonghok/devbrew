@@ -17,7 +17,7 @@ const START = [["설계", "design"], ["계획", "plan"], ["일부 머지", "buil
 // 칸 이름 | null(「알 수 없음」 과 처음 보는 낱말은 칸 밖).
 export function columnOf(stage) {
   if (typeof stage !== "string") return null;
-  if (Object.hasOwn(WHOLE, stage)) return WHOLE[stage];
+  if (Object.prototype.hasOwnProperty.call(WHOLE, stage)) return WHOLE[stage];
   const hit = START.find(([head]) => stage.startsWith(head));
   return hit ? hit[1] : null;
 }

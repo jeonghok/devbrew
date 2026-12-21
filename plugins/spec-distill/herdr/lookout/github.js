@@ -11,7 +11,7 @@ const CI = { SUCCESS: "pass", PENDING: "running", EXPECTED: "running", FAILURE: 
 const MERGE = { DIRTY: "conflict", BEHIND: "behind", BLOCKED: "blocked", CLEAN: "ready", HAS_HOOKS: "ready" };
 const REVIEW = { APPROVED: "approved", CHANGES_REQUESTED: "changes", REVIEW_REQUIRED: "required" };
 
-const word = (table, key) => (typeof key === "string" && Object.hasOwn(table, key) ? table[key] : null);
+const word = (table, key) => (typeof key === "string" && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null);
 
 export function ciOf(pr) {
   return word(CI, pr.ci);
