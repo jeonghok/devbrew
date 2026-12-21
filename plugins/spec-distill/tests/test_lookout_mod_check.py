@@ -7,8 +7,9 @@
 원본 폴더와 사용자의 herdr 홈은 읽지도 쓰지도 않는다 — 점검은 대상 폴더에 `gpui-kit.d.ts` · `jsconfig.json` 을 써
 넣는다. 뒤 과제가 화면마다 이 도우미로 시험을 더한다. `herdr-app` 이 없는 기기에서는 점검 시험을 건너뛴다.
 
-`Check` 의 시험은 계획이 정한 테스트다(Lookout 화면 껍데기 계획 Task 4 · Task 13 의 `test_frame_cases`). 도우미 ·
-`EMPTY` · `test_collected_data_reaches_the_frame` 은 구현이 더했다.
+`Check` 의 시험은 계획이 정한 테스트다(Lookout 화면 껍데기 계획 Task 4 · Task 13 의 `test_frame_cases` · Task 14 의
+`test_home_cases`). 도우미 · `EMPTY` · `test_collected_data_reaches_the_frame` · `test_repo_and_roadmap_notes_are_drawn` ·
+`test_home_draws_each_section` 은 구현이 더했다.
 
 `only(seed, **바꿀 것)` — 픽스처의 깊은 사본에서 일부만 바꾼 SEED(판정 C20 — 기본값은 모두 「바꾸지 않음」):
 - `blocked=True`         False 면 herdr 가 알린 `blocked` 상태를 모두 `working` 으로 바꾼다(입력 대기 없음).
@@ -19,7 +20,16 @@
 - `blank_repo=False`     True 면 이 컴퓨터의 첫 레포를 수집기의 `blank_repo` 꼴(이름 · 맨 위 폴더 · 로드맵 · 세션 · GitHub
                          없음, 받은 폴더는 그대로)로 바꾸고 사유 둘(`roadmap` · `sessions`, `repo` 는 받은 첫 폴더 · `ref` 는 "")을 싣는다.
                          GitHub 을 물은 수집이라 `github_state` 는 "failed" 이고 `github` 사유 한 줄도 싣는다(판정 C17 의 수집기 꼴).
+- `repos=None`           수가 오면 머신 차례(이 컴퓨터 먼저)로 앞의 그 수만큼의 레포만 남긴다. 뺀 레포의 사유 줄도 뺀다.
+- `github="as-is"`       "failed" 면 모든 레포를 GitHub 조회가 실패한 꼴(`github` null · `github_state` "failed")로 바꾸고
+                         `github` 사유를 레포마다 한 줄로 바꿔 싣는다. None 이면 모든 머신을 `no_github` 에 싣는다(GitHub 을
+                         아직 묻지 않은 수집 — 지휘 판정 C3).
+- `prs=None`             수가 오면 레포마다 열린 PR 을 앞의 그 수만큼만 남기고 `prs_more` 를 false 로.
+- `roadmaps=None`        수가 오면 레포마다 로드맵을 앞의 그 수만큼만 남긴다.
 사유 글은 지어낸 값이다.
+
+`check(..., stub_views=True)` 는 사본의 화면 파일(`view_*.js`)을 빈 화면으로 바꾼다 — 틀(frame.js)의 시험이 고른 화면이
+같은 값을 먼저 그리다 터지는 것과 섞이지 않게 한다.
 
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_check.py
 """
@@ -44,7 +54,8 @@ POISON = {"점검 시험이 넣은 글이 아닌 값": True}       # 화면이 �
 
 
 def only(seed: dict, *, blocked: bool = True, missing: bool = False, schema: int | None = None, docs: bool = True,
-         unread_sessions: bool = False, blank_repo: bool = False) -> dict:
+         unread_sessions: bool = False, blank_repo: bool = False, repos: int | None = None,
+         github: str | None = "as-is", prs: int | None = None, roadmaps: int | None = None) -> dict:
     """머리 주석의 「only」 를 보라. 넘긴 seed 는 고치지 않는다."""
     out = _copy.deepcopy(seed)
     if not blocked:
@@ -73,12 +84,56 @@ def only(seed: dict, *, blocked: bool = True, missing: bool = False, schema: int
         for part in ("roadmap", "sessions", "github"):
             here["problems"].append({"repo": repo["folders"][0], "part": part, "ref": "",
                                      "reason": "수집 전체의 시간이 다 되었다 — 시험이 지어낸 사유"})
+    if repos is not None:
+        left = repos
+        for doc in out["docs"].values():
+            kept, gone = doc["repos"][:left], doc["repos"][left:]
+            left -= len(kept)
+            places = {x for r in gone for x in [r["top"], *r["folders"]] if x}
+            doc["repos"] = kept
+            doc["problems"] = [p for p in doc["problems"] if p.get("repo") not in places]
+    if github == "failed":
+        for doc in out["docs"].values():
+            doc["problems"] = [p for p in doc["problems"] if p["part"] != "github"]
+            for repo in doc["repos"]:
+                repo["github"], repo["github_state"] = None, "failed"
+                doc["problems"].append({"repo": repo["folders"][0], "part": "github", "ref": "",
+                                        "reason": "gh 가 1 로 끝났다 — 시험이 지어낸 사유"})
+    elif github is None:
+        out["no_github"] = list(out["docs"])
+    for doc in out["docs"].values():
+        for repo in doc["repos"]:
+            if prs is not None and isinstance(repo.get("github"), dict):
+                repo["github"]["prs"] = repo["github"]["prs"][:prs]
+                repo["github"]["prs_more"] = False
+            if roadmaps is not None:
+                repo["roadmaps"] = repo["roadmaps"][:roadmaps]
     return out
 
 
-def check(seed: dict, start: str, break_main: bool = False, poison_words: tuple = ()):
+def changed(seed: dict, change) -> dict:
+    """seed 의 깊은 사본에 change(사본)를 적용해 돌려준다."""
+    out = _copy.deepcopy(seed)
+    change(out)
+    return out
+
+
+def repo_of(seed: dict, name: str) -> dict:
+    return next(r for doc in seed["docs"].values() for r in doc["repos"] if r["name"] == name)
+
+
+def terminal_of(seed: dict, address: str) -> dict:
+    return next(t for t in seed["raw"]["terminals"] if t["address"] == address)
+
+
+def agent_of(seed: dict, address: str) -> dict:
+    return next(a for a in seed["raw"]["agents"] if a["address"] == address)
+
+
+def check(seed: dict, start: str, break_main: bool = False, poison_words: tuple = (), stub_views: bool = False):
     """(종료 코드, 점검의 stdout + stderr). `poison_words` 에 든 `W` 의 열쇠는 사본의 words.js 에서 글이 아닌 값
-    (함수면 그 값을 내는 함수)으로 바꾼다 — 그 글을 그리는 갈래를 타면 점검이 터진다(글자는 보지 않는다)."""
+    (함수면 그 값을 내는 함수)으로 바꾼다 — 그 값은 글로 바꾸려 하면 던진다. 그 글을 그리는 갈래를 타면 바로 그리든
+    `W.line` · `W.withCount` 처럼 다른 글에 엮든 점검이 터진다(글자는 보지 않는다)."""
     tmp = tempfile.mkdtemp(prefix="lookout-check-")
     try:
         home = Path(tmp) / "home"
@@ -86,12 +141,17 @@ def check(seed: dict, start: str, break_main: bool = False, poison_words: tuple 
         shutil.copytree(ROOT / MOD, copy)
         (copy / "seed.js").write_text("export const SEED = %s;\nexport const START = %s;\n"
                                       % (json.dumps(seed, ensure_ascii=False), json.dumps(start)), encoding="utf-8")
+        if stub_views:
+            for view in copy.glob("view_*.js"):
+                view.write_text('import { div } from "gpui-kit";\nexport function render() { return div(); }\n',
+                                encoding="utf-8")
         if break_main:
             with (copy / "main.js").open("a", encoding="utf-8") as f:
                 f.write(BREAK)
         if poison_words:
             with (copy / "words.js").open("a", encoding="utf-8") as f:
-                f.write("\nfor (const k of %s) { const p = %s; W[k] = typeof W[k] === \"function\" ? () => p : p; }\n"
+                f.write("\nfor (const k of %s) { const p = Object.assign(Object.create({ toString() { throw new Error("
+                        "\"점검 시험이 바꾼 글\"); } }), %s); W[k] = typeof W[k] === \"function\" ? () => p : p; }\n"
                         % (json.dumps(list(poison_words)), json.dumps(POISON, ensure_ascii=False)))
         env = dict(os.environ, HERDR_APP_HOME=str(home))
         done = subprocess.run(["herdr-app", "check", str(copy)], env=env, capture_output=True, text=True, timeout=120)
@@ -153,7 +213,7 @@ class Check(unittest.TestCase):
                  "찾지 못한 머신의 폴더": lab_folder_poisoned()}
         for name, seed in cases.items():
             with self.subTest(name):
-                rc, out = check(seed, "home")
+                rc, out = check(seed, "home", stub_views=True)   # 홈도 레포 이름 · 로드맵 제목을 그린다 — 홈을 비운 사본
                 self.assertNotEqual(rc, 0)
                 self.assertIn("frame.js", out)                 # 다른 데서 터진 것이 아니라 틀이 그 값을 그리다 터졌다
         # 짝 — 떠 있는 블록은 숫자 셋만 그리므로 같은 자료로도 터지지 않는다(블록이 틀을 그리면 이 줄이 실패한다).
@@ -199,6 +259,97 @@ class Check(unittest.TestCase):
                     self.assertIn("frame.js", out)
                 else:
                     self.assertEqual(rc, 0, out)
+
+
+    def test_home_cases(self):                              # Task 14 — 계획이 정한 테스트
+        cases = {"자료 전부": FIXTURE, "레포 하나": only(FIXTURE, repos=1), "레포 없음": only(FIXTURE, repos=0),
+                 "GitHub 을 읽지 못함": only(FIXTURE, github="failed"), "GitHub 을 아직 묻지 않음": only(FIXTURE, github=None),
+                 "열린 PR 없음": only(FIXTURE, prs=0), "로드맵 없음": only(FIXTURE, roadmaps=0)}
+        for name, seed in cases.items():
+            with self.subTest(name):
+                rc, out = check(seed, "home")
+                self.assertEqual(rc, 0, out)
+
+    def test_home_draws_each_section(self):                 # 양성 대조 — 홈의 절 넷이 자료를 실제로 그린다(Task 14)
+        # 자료의 값 하나나 글 하나를 글이 아닌 값으로 바꾼 사본에서, 그 값을 그리는 절이 터지면(rc != 0) 그 절의 함수 이름이
+        # 점검이 낸 호출 차례에 있다. 그것을 그리지 않아야 하는 짝은 통과한다(rc 0). 레포 이름은 옆줄(frame.js)도 그리지만
+        # 화면 몸이 먼저 그려져 홈에서 먼저 터진다. 함수 이름: waitingSection(1) · progressBlock · roadmapRow · epicCard ·
+        # stageLegend(2) · workingSection(3) · githubSection(4).
+        def no_github_note(*names):                         # 그 레포들의 GitHub 사유 줄을 뺀다
+            def change(seed):
+                folders = {f for name in names for f in repo_of(seed, name)["folders"]}
+                for doc in seed["docs"].values():
+                    doc["problems"] = [p for p in doc["problems"] if not (p["part"] == "github" and p["repo"] in folders)]
+            return change
+
+        def epic(seed, repo, roadmap, epic_id):
+            rm = repo_of(seed, repo)["roadmaps"][roadmap]
+            return next(e for e in rm["epics"] if e["id"] == epic_id)
+
+        no_working = changed(FIXTURE, lambda s: [a.update(status="done") for a in s["raw"]["agents"]
+                                                  if a["status"] == "working"])
+        question_first = changed(FIXTURE, lambda s: agent_of(s, "t7").update(since=None))   # 질문 세션(t2)이 가장 오래
+        beta_name = changed(FIXTURE, lambda s: repo_of(s, "beta").update(name=POISON))
+        beta_name_no_roadmaps = changed(FIXTURE, lambda s: repo_of(s, "beta").update(roadmaps=[], name=POISON))
+        cases = [  # (이름, SEED, 바꾼 글, 터져야 하는 함수 | None)
+            # 1 기다리는 세션
+            ("가장 오래 기다린 세션의 이름", changed(FIXTURE, lambda s: terminal_of(s, "t7").update(name=POISON)), (),
+             "waitingSection"),
+            ("나머지 수", FIXTURE, ("andMore",), "waitingSection"),
+            ("짝 — 기다리는 세션 없음", only(FIXTURE, blocked=False), ("andMore",), None),
+            ("기다리는 세션 없음", only(FIXTURE, blocked=False), ("noWaiting",), "waitingSection"),
+            ("짝 — 기다리는 세션 있음", FIXTURE, ("noWaiting",), None),
+            ("질문의 선택지", question_first, ("option",), "waitingSection"),
+            ("짝 — 가장 오래 기다린 것이 질문이 아님", FIXTURE, ("option",), None),
+            # 2 에픽 진행
+            ("레포마다 나뉜 에픽 진행(둘째 레포의 이름)", beta_name, (), "progressBlock"),
+            ("에픽 카드의 제목", changed(FIXTURE, lambda s: epic(s, "alpha", 0, "E1").update(title=POISON)), (),
+             "epicCard"),
+            ("짝 — team 로드맵의 에픽은 점이 없다", changed(FIXTURE, lambda s: epic(s, "alpha", 1, "T1").update(title=POISON)),
+             (), None),
+            ("team 로드맵의 이름", changed(FIXTURE, lambda s: repo_of(s, "alpha")["roadmaps"][1].update(title=POISON)),
+             (), "roadmapRow"),
+            ("단계를 알 수 없는 에픽", FIXTURE, ("stageUnknown",), "stageLegend"),
+            ("짝 — 모든 에픽의 단계를 앎", changed(FIXTURE, lambda s: epic(s, "alpha", 0, "E6").update(stage="대기")),
+             ("stageUnknown",), None),
+            ("머지 수가 전체를 넘음", FIXTURE, ("prsOver",), "epicCard"),
+            ("짝 — 넘지 않음", changed(FIXTURE, lambda s: epic(s, "alpha", 0, "E8").update(merged=1)), ("prsOver",), None),
+            ("GitHub 을 일부 읽지 못한 레포의 머지 수", FIXTURE, ("prsAtLeast",), "epicCard"),
+            ("짝 — 사유 없음", changed(FIXTURE, no_github_note("beta", "gamma")), ("prsAtLeast",), None),
+            ("로드맵 없음", only(FIXTURE, roadmaps=0), ("noRoadmaps",), "progressSection"),
+            ("짝 — 로드맵 있음", FIXTURE, ("noRoadmaps",), None),
+            # 3 작업 중인 세션
+            ("작업 중인 세션의 이름", changed(FIXTURE, lambda s: terminal_of(s, "t1").update(name=POISON)), (),
+             "workingSection"),
+            ("작업 중인 세션 없음", no_working, ("noWorking",), "workingSection"),
+            ("짝 — 작업 중인 세션 있음", FIXTURE, ("noWorking",), None),
+            # 4 레포마다 GitHub 칸
+            ("레포마다 나뉜 GitHub 칸(둘째 레포의 이름)", beta_name_no_roadmaps, (), "githubSection"),
+            ("열린 PR 수가 다 읽지 못한 수", FIXTURE, ("withCountAtLeast",), "githubSection"),
+            ("짝 — 다 읽음", changed(FIXTURE, lambda s: repo_of(s, "alpha")["github"].update(prs_more=False)),
+             ("withCountAtLeast",), None),
+            ("열린 이슈 수", FIXTURE, ("openIssues",), "githubSection"),
+            ("짝 — GitHub 을 읽지 못함", only(FIXTURE, github="failed"), ("openIssues",), None),
+            ("GitHub 조회가 실패한 레포의 사유", FIXTURE, ("githubFailed",), "githubSection"),
+            ("짝 — 실패 사유 없음", changed(FIXTURE, no_github_note("gamma")), ("githubFailed",), None),
+            ("GitHub 을 일부 읽지 못한 사유", FIXTURE, ("githubPartly",), "githubSection"),
+            ("짝 — 일부 사유 없음", changed(FIXTURE, no_github_note("beta")), ("githubPartly",), None),
+            ("GitHub 을 아직 묻지 않음", only(FIXTURE, github=None), ("githubChecking",), "githubSection"),
+            ("짝 — 물었음", FIXTURE, ("githubChecking",), None),
+            ("열린 PR 없음", only(FIXTURE, prs=0), ("noOpenPrs",), "githubSection"),
+            ("짝 — 열린 PR 있음", FIXTURE, ("noOpenPrs",), None),
+            ("PR 표지", FIXTURE, ("prNumber",), "githubSection"),
+            ("짝 — PR 없음", only(FIXTURE, prs=0), ("prNumber",), None),
+        ]
+        for name, seed, words, where in cases:
+            with self.subTest(name):
+                rc, out = check(seed, "home", poison_words=words)
+                if where is None:
+                    self.assertEqual(rc, 0, out)
+                else:
+                    self.assertNotEqual(rc, 0)
+                    self.assertIn(f"at {where} (", out)
+                    self.assertIn("view_home.js", out)
 
 
 if __name__ == "__main__":

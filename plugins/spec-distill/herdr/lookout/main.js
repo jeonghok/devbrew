@@ -11,6 +11,7 @@ import { waiting } from "./waiting.js";
 import { W } from "./words.js";
 import { SIZE } from "./ui.js";
 import { SCREENS, emptyNote, floating, frame } from "./frame.js";
+import { render as home } from "./view_home.js";
 
 // 점검용 SEED 를 화면 상태로 — 수집 결과마다 accept(at = SEED.now), missing 마다 notFound. 열쇠 "" 는 이 컴퓨터(null).
 // `no_github: ["<머신>"]` 은 GitHub 을 묻지 않은 수집으로 넣는다(점검에서만 쓰는 꼴 — 지휘 판정 C3).
@@ -27,6 +28,9 @@ function seeded(seed) {
   }
   return states;
 }
+
+// 화면 이름 → 그 화면을 그리는 함수(t, view). 아직 없는 화면과 빈 화면의 글은 제목과 그 글만 그린다.
+const VIEWS = { home };
 
 export default class Lookout extends View {
   init(_props, cx) {
@@ -155,7 +159,8 @@ export default class Lookout extends View {
     const place = placement();
     if (place !== null || START === "float") return floating(t, view, place);
     const note = emptyNote(view);
-    const body = v_flex().gap(8).p(16)
+    const draw = VIEWS[this.route.view];
+    const body = note === null && draw ? draw(t, view) : v_flex().gap(8).p(16)
       .child(div().text_size(SIZE.section).font_semibold().text_color(t.foreground).child(W.screens[this.route.view]))
       .when(note !== null, (el) => el.child(div().text_size(SIZE.body).text_color(t.muted).child(note)));
     return frame(t, view, body);

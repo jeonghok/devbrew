@@ -52,11 +52,13 @@ export const W = {
   noWaiting: "기다리는 세션이 없습니다",
   epicProgress: "에픽 진행",
   columns: { wait: "대기", design: "설계", plan: "계획", build: "구현", done: "완료" },
+  stageUnknown: "알 수 없음",   // 칸 밖 단계의 범례 — 전체 보드의 「알 수 없음 — …」 과 같은 말
   workingSection: "작업 중인 세션",
   noWorking: "작업 중인 세션이 없습니다",
   github: "GitHub",
   groups: { fix: "고칠 것", review: "리뷰할 것", ready: "머지 준비", waiting: "기다리는 중", draft: "초안" },
   openIssues: "열린 이슈",
+  withCountAtLeast: (label, n) => `${label} ${n} 이상`,   // 열린 PR 을 다 읽지 못한 레포의 묶음 수
   noOpenPrs: "열린 PR 이 없습니다",
   githubFailed: (why) => `GitHub 을 읽지 못했습니다 — ${why}`,
   githubPartly: (why) => `GitHub 에서 일부를 읽지 못했습니다 — ${why}`,

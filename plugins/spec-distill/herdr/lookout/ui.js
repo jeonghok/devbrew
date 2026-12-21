@@ -12,6 +12,26 @@ export function icon(name, size = 16) {
   return svg(`mods/lookout/icons/${name}.svg`).size(size).flex_none();
 }
 
+// 레포 이름 — 읽지 못했으면(null) 받은 첫 폴더의 마지막 이름(결정 31).
+export function repoName(repo) {
+  if (repo.name != null) return repo.name;
+  const first = Array.isArray(repo.folders) ? repo.folders[0] : undefined;
+  return typeof first === "string" ? first.split("/").filter((x) => x !== "").pop() ?? first : "";
+}
+
+// 단계 칸(board.js 의 COLUMNS 와 칸 밖 "unknown")의 색.
+export function stageColor(t, column) {
+  const color = { wait: t.idle, design: t.ansi5, plan: t.ansi4, build: t.working, done: t.done }[column];
+  return color ?? t.unknown;
+}
+
+// 에픽의 머지 수 글 — board.js 의 mergeCount 가 낸 값(null 이면 null).
+export function mergeText(m) {
+  if (m === null) return null;
+  if (m.over) return m.atLeast ? W.prsOverAtLeast(m.merged, m.total) : W.prsOver(m.merged, m.total);
+  return m.atLeast ? W.prsAtLeast(m.merged, m.total) : W.prs(m.merged, m.total);
+}
+
 // 지난 시간 — 방금 · n초 · n분 · n시간 · n일.
 export function elapsed(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));

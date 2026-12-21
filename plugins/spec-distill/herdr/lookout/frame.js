@@ -8,7 +8,7 @@ import { conductorGone, counts } from "./sessions.js";
 import { problemsOf } from "./store.js";
 import { reason, waiting } from "./waiting.js";
 import { W } from "./words.js";
-import { SIZE, icon, machineMark, statusDot, waited } from "./ui.js";
+import { SIZE, icon, machineMark, repoName, statusDot, waited } from "./ui.js";
 
 export const SCREENS = ["home", "inbox", "board", "sessions"];
 
@@ -16,13 +16,6 @@ const list = (v) => (Array.isArray(v) ? v : []);
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const reposOf = (state) => list(state?.doc?.repos).filter(isObject);
 const machineName = (machine) => machine ?? W.thisComputer;
-
-// 레포 이름 — 읽지 못했으면(null) 받은 첫 폴더의 마지막 이름(결정 31).
-function repoName(repo) {
-  if (repo.name != null) return repo.name;
-  const first = list(repo.folders)[0];
-  return typeof first === "string" ? first.split("/").filter((x) => x !== "").pop() ?? first : "";
-}
 
 // 자료를 마지막으로 받은 때(ms) | null.
 function lastAt(states) {
