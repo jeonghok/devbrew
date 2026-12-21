@@ -218,8 +218,8 @@ entries = []
 for f in sorted(glob.glob(os.path.join(root, "plugins", "*", "skills", "*", "SKILL.md"))):
     with open(f, "rb") as fh: txt = fh.read().decode("utf-8")
     if any(ln.startswith(PRE_LINE) for ln in txt.split("\n")): entries.append((f, txt))
-if len(entries) == 9: ok("사전 검사 줄이 있는 진입 skill 이 아홉이다")
-else: no("사전 검사 줄이 있는 진입 skill 이 %d 개다(기대 9)" % len(entries))
+if len(entries) == 10: ok("사전 검사 줄이 있는 진입 skill 이 열이다")
+else: no("사전 검사 줄이 있는 진입 skill 이 %d 개다(기대 10)" % len(entries))
 for f, txt in entries:
     name = os.path.relpath(f, root)
     lines = txt.split("\n")
@@ -250,8 +250,8 @@ entries = []
 for f in sorted(glob.glob(os.path.join(root, "plugins", "*", "skills", "*", "SKILL.md"))):
     with open(f, "rb") as fh: txt = fh.read().decode("utf-8")
     if any(ln.startswith(PRE_LINE) for ln in txt.split("\n")): entries.append((f, txt))
-if len(entries) == 9: ok("사전 검사 줄이 있는 진입 skill 이 아홉이다")
-else: no("사전 검사 줄이 있는 진입 skill 이 %d 개다(기대 9)" % len(entries))
+if len(entries) == 10: ok("사전 검사 줄이 있는 진입 skill 이 열이다")
+else: no("사전 검사 줄이 있는 진입 skill 이 %d 개다(기대 10)" % len(entries))
 nine = 0
 for f, txt in entries:
     name = os.path.relpath(f, root)
@@ -290,8 +290,8 @@ for f, txt in entries:
     hit = [r for r in rows if r["names"][0] == n]
     if len(hit) == 1 and hit[0]["what"] == plug + " 전체": ok(plug + " G1 의 이름이 표의 통째 끄기 행 「끄는 것」 과 같다")
     else: no(plug + " G1 의 이름과 표의 통째 끄기 행 「끄는 것」 이 다르다")
-if nine == 8: ok("G1 을 달아야 하는 진입 skill 이 여덟이다")
-else: no("G1 을 달아야 하는 진입 skill 이 %d 개다(기대 8)" % nine)
+if nine == 9: ok("G1 을 달아야 하는 진입 skill 이 아홉이다")
+else: no("G1 을 달아야 하는 진입 skill 이 %d 개다(기대 9)" % nine)
 '
 
 note "F. retired_names_absent"

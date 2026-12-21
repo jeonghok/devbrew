@@ -95,6 +95,7 @@ plugins/spec-distill/skills/roadmap-draft/SKILL.md medium
 plugins/spec-distill/skills/intent-sync/SKILL.md variable
 plugins/spec-distill/skills/reviewing-brief/SKILL.md medium
 plugins/spec-distill/skills/roadmap-status/SKILL.md low
+plugins/spec-distill/skills/lookout-open/SKILL.md low
 plugins/spec-distill/skills/spec-review/SKILL.md medium
 EOF
 
