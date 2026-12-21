@@ -624,9 +624,48 @@ case_topic_git_failure_names_the_lock() {
   err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null )
   rm -rf "$S"
   assert_eq "$rc:$out" "4:" "topic_git_fail: 답을 다 주고도 실패로 끝나면 exit 4 · stdout 비어 있음"
-  assert_contains "$err" "읽지 못했다(종료 코드 1)" "topic_git_fail: 답을 다 주고도 실패로 끝나면 git 의 종료 코드를 싣는다"
+  assert_contains "$err" "다 받았지만 git 이 종료 코드 1 로 끝나" "topic_git_fail: 답을 다 주고도 실패로 끝나면 내용은 받았다는 것과 git 의 종료 코드를 싣는다"
+  assert_not_contains "$err" "읽지 못했다" "topic_git_fail: 답을 다 받았으면 읽지 못했다고 하지 않는다"
   out=$(cands --topic main "$tree"); rc=$?
   assert_eq "$rc" "0" "topic_git_fail: git 이 멀쩡하면 exit 0(짝)"
+  rmrepo
+}
+
+# batch_git <폴더> <종료 코드> <명령> — `git cat-file --batch` 자리에서 <명령>을 돌리고(진짜 git 은 "$G") <종료 코드> 로
+# 끝나는 git 대역을 <폴더>/git 에 둔다.
+batch_git() {
+  { printf '#!/bin/bash\nG=%q\n' "$(command -v git)"
+    printf 'case " $* " in *" cat-file --batch "*) %s; exit %s ;; esac\n' "$3" "$2"
+    printf 'exec "$G" "$@"\n'; } > "$1/git"
+  chmod +x "$1/git"
+}
+# 토픽 모드에서 git 의 답 머리 줄이 꼴 밖이거나(크기 칸이 숫자가 아님) 답이 아예 없어도, 어느 락인지와 git 의 답 · 종료 코드를 싣는다.
+case_topic_git_answer_names_the_lock() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py && git add -A && git commit -qm c )
+  local S tree out rc err oid; tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  oid=$(git -C "$R" rev-parse HEAD:lib/tests/test_lock.sh)
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_answer: mktemp 실패"; rmrepo; return; }
+  batch_git "$S" 1 '"$G" "$@" | { IFS= read -r h; printf "%s abc\n" "${h% *}"; cat; }'
+  out=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null )
+  rm -rf "$S"
+  assert_eq "$rc:$out" "4:" "topic_git_answer: 크기 칸이 숫자가 아니면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "lib/tests/test_lock.sh" "topic_git_answer: 크기 칸이 숫자가 아니면 그 락의 경로를 싣는다"
+  assert_contains "$err" "$oid blob abc" "topic_git_answer: 크기 칸이 숫자가 아니면 git 의 답 줄을 싣는다"
+  assert_contains "$err" "종료 코드 1" "topic_git_answer: 크기 칸이 숫자가 아니면 git 의 종료 코드를 싣는다"
+  assert_not_contains "$err" "Traceback" "topic_git_answer: 크기 칸이 숫자가 아니어도 예외로 죽지 않는다"
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_answer: mktemp 실패"; rmrepo; return; }
+  batch_git "$S" 128 'cat >/dev/null'
+  out=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null )
+  rm -rf "$S"
+  assert_eq "$rc:$out" "4:" "topic_git_answer: git 이 답 없이 끝나면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "lib/tests/test_lock.sh" "topic_git_answer: git 이 답 없이 끝나면 그 락의 경로를 싣는다"
+  assert_contains "$err" "git 이 답하지 않았다" "topic_git_answer: git 이 답 없이 끝나면 답하지 않았다고 싣는다"
+  assert_contains "$err" "종료 코드 128" "topic_git_answer: git 이 답 없이 끝나면 git 의 종료 코드를 싣는다"
+  out=$(cands --topic main "$tree"); rc=$?
+  assert_eq "$rc" "0" "topic_git_answer: git 이 멀쩡하면 exit 0(짝)"
+  want "$out" "lib/tests/test_lock.sh" "topic_git_answer: git 이 멀쩡하면 걸린 락이 후보다(짝)"
   rmrepo
 }
 
@@ -930,7 +969,7 @@ for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration
          case_broken_link_test_is_a_candidate case_file_in_place_of_dir_not_candidate case_topic_mode_ignores_disk \
          case_glob_name_is_not_expanded case_test_word_inside_a_name_is_not_a_test \
          case_control_byte_name_is_a_candidate case_dangling_sh_link_is_not_exit_4 case_deleted_newline_test_is_not_exit_4 \
-         case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 case_topic_short_guards_lock_body_is_exit_4 case_topic_git_failure_names_the_lock case_repo_module_is_not_imported \
+         case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 case_topic_short_guards_lock_body_is_exit_4 case_topic_git_failure_names_the_lock case_topic_git_answer_names_the_lock case_repo_module_is_not_imported \
          case_guards_any_glob_matches case_missing_python_part_is_exit_4 \
          case_baseline_failure_states_reason case_nul_guards_declaration_names_the_lock \
          case_guards_bash_failure_is_exit_4 case_missing_python3_is_exit_4 \

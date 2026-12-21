@@ -193,7 +193,8 @@ def read_heads_tree(locks):
         nl = out.find(b"\n", pos)
         line = out[pos:nl] if nl >= 0 else out[pos:]
         header = line.split(b" ") if nl >= 0 else []
-        if len(header) != 3 or header[0] != oid.encode("ascii") or header[1] != b"blob":
+        if (len(header) != 3 or header[0] != oid.encode("ascii") or header[1] != b"blob"
+                or not header[2].isdigit()):
             got = line.decode("utf-8", "replace").strip()
             unreadable_lock(n, ("git 의 답: " + show(got) if got else "git 이 답하지 않았다") + failed)
         size = int(header[2])
@@ -203,7 +204,7 @@ def read_heads_tree(locks):
         heads[n] = body.split(b"\n")[:30]
         pos = nl + 1 + size + 1
     if rc != 0:
-        die4("`# guards:` 락의 내용을 git 에서 읽지 못했다(종료 코드 " + str(rc) + ")")
+        die4("`# guards:` 락의 내용은 다 받았지만 git 이 종료 코드 " + str(rc) + " 로 끝나 그 내용을 믿지 않는다")
     return heads
 
 
