@@ -8,6 +8,10 @@
 - `test_pure_modules_do_not_import_herdr` 의 import 꼴은 큰 · 작은따옴표를 모두 받는다(판정 C12). 아홉 모듈이 모두
   있다고 먼저 단언한다(Task 12 — 대상이 사라지면 부재 검사가 공허하게 통과하지 않게).
 
+`test_what_the_screen_takes_from_herdr` 부터 `test_props_carry_nothing_but_the_overlay` 까지 다섯은 계획이 정한 테스트다
+(Task 15 — 화면이 밖으로 하는 일). 구현이 고친 곳: `test_commands_the_screen_runs` 의 허용 집합에서 `tab.new` 를 뺐다.
+`tab.new` 는 `mod.json` 의 명령 창 항목에만 있고 JS 는 부르지 않는다(지휘 판정 C15 — 실제로 쓰는 명령만).
+
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_files.py
 """
 from __future__ import annotations
@@ -21,6 +25,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 MOD = "plugins/spec-distill/herdr/lookout"
 ALLOWED = re.compile(r"^(mod\.json|boot\.py|[a-z_]+\.js|icons/[a-z-]+\.svg)$")
+ALLOWED_HERDR = {"exec", "readTextFile", "terminals", "agents", "panes", "spaces", "run", "setBadge", "placement",
+                 "checking", "window", "props", "nextCommand", "appHome", "closeOverlay", "theme"}
 
 
 class ModFiles(unittest.TestCase):
@@ -54,6 +60,43 @@ class ModFiles(unittest.TestCase):
         for name in names:
             text = (ROOT / MOD / (name + ".js")).read_text(encoding="utf-8")
             self.assertNotRegex(text, r'from\s+["\'](herdr|gpui-kit|gpui-base)["\']', name)
+
+
+    def sources(self):
+        return {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / MOD).glob("*.js"))}
+
+    def test_what_the_screen_takes_from_herdr(self):        # Task 15 — 계획이 정한 테스트(AC15 · §11 · 결정 B37)
+        names = set()
+        for name, text in self.sources().items():
+            self.assertNotRegex(text, r'import\s*\*\s*as\s+\w+\s+from\s*"herdr"', name)
+            for found in re.findall(r'import\s*\{([^}]*)\}\s*from\s*"herdr"', text):
+                names |= {part.split(" as ")[0].strip() for part in found.split(",") if part.strip()}
+        self.assertLessEqual(names, ALLOWED_HERDR)
+        self.assertLessEqual({"exec", "run", "terminals"}, names)       # 양성 대조 — 찾는 꼴이 실제 import 를 잡는다
+
+    def test_commands_the_screen_runs(self):                # 명령 셋 — tab.new 는 mod.json 에만 있다(판정 C15)
+        used = set()
+        for text in self.sources().values():
+            used |= set(re.findall(r'run\(\s*"([a-z_.]+)"', text))
+        self.assertLessEqual(used, {"agent.focus", "terminal.peek", "mod.open"})
+        self.assertLessEqual({"agent.focus", "terminal.peek"}, used)
+
+    def test_the_only_program_the_screen_starts_is_python(self):        # 링크나 그 밖의 것을 exec 로 띄우지 않는다
+        started = {name: found for name, text in self.sources().items()
+                   if (found := re.findall(r'(?<![.\w])exec\(\s*([^,)\s]+)', text))}
+        self.assertEqual(started, {"main.js": ['"python3"']})
+
+    def test_links_open_in_one_place(self):                 # 모든 링크가 link() 의 safeUrl 을 거친다
+        sites = {name: text.count(".href(") for name, text in self.sources().items() if ".href(" in text}
+        self.assertEqual(sites, {"ui.js": 1})
+        for name, text in self.sources().items():
+            self.assertNotIn("open_url", text, name)
+
+    def test_props_carry_nothing_but_the_overlay(self):     # 결정 B37 — 여는 쪽이 수집기를 고르지 못한다
+        read = set()
+        for text in self.sources().values():
+            read |= set(re.findall(r'props\(\)\??\.(\w+)', text))
+        self.assertEqual(read, {"overlay"})
 
 
 if __name__ == "__main__":

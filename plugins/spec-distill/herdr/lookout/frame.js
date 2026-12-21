@@ -1,5 +1,5 @@
 // 틀 — 맨 위 줄 · 옆줄 · 떠 있는 블록(설계 §5). 고른 화면(body)은 main.js 가 넘긴다.
-// view = main.js 의 화면 객체: { sessions, states, route, go, refresh, clock, now, folders }.
+// view = main.js 의 화면 객체: { sessions, states, route, go, refresh, jump, peek, clock, now, folders }.
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { run } from "herdr";

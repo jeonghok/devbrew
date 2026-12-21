@@ -1,6 +1,6 @@
 import { View, div } from "gpui-kit";
 import { v_flex } from "gpui-base";
-import { agents, appHome, checking, exec, nextCommand, panes, placement, readTextFile, setBadge, spaces, terminals, theme, window } from "herdr";
+import { agents, appHome, checking, closeOverlay, exec, nextCommand, panes, placement, props, readTextFile, run, setBadge, spaces, terminals, theme, window } from "herdr";
 import { argv, parse, reasonOf, settle } from "./collector.js";
 import { EXEC_TIMEOUT, due, wantsGithub } from "./schedule.js";
 import { SEED, START } from "./seed.js";
@@ -12,6 +12,7 @@ import { W } from "./words.js";
 import { SIZE } from "./ui.js";
 import { SCREENS, emptyNote, floating, frame } from "./frame.js";
 import { render as home } from "./view_home.js";
+import { render as inbox } from "./view_inbox.js";
 
 // 점검용 SEED 를 화면 상태로 — 수집 결과마다 accept(at = SEED.now), missing 마다 notFound. 열쇠 "" 는 이 컴퓨터(null).
 // `no_github: ["<머신>"]` 은 GitHub 을 묻지 않은 수집으로 넣는다(점검에서만 쓰는 꼴 — 지휘 판정 C3).
@@ -30,12 +31,13 @@ function seeded(seed) {
 }
 
 // 화면 이름 → 그 화면을 그리는 함수(t, view). 아직 없는 화면과 빈 화면의 글은 제목과 그 글만 그린다.
-const VIEWS = { home };
+const VIEWS = { home, inbox };
 
 export default class Lookout extends View {
   init(_props, cx) {
     if (START !== null && START !== "float" && !SCREENS.includes(START)) throw new Error(`seed.js 의 START 를 모른다: ${START}`);
-    this.route = { view: SCREENS.includes(START) ? START : "home", pick: null };   // pick: 터미널 주소 | null
+    // pick: 터미널 주소 | null. 점검에서는 SEED.pick 이 있으면 첫 길의 pick 으로 쓴다.
+    this.route = { view: SCREENS.includes(START) ? START : "home", pick: SEED?.pick ?? null };
     this.states = SEED ? seeded(SEED) : new Map();        // 머신(이 컴퓨터는 null) → MachineState
     this.clock = { running: false, finished_at: null };   // 「n초 전」 은 화면의 시계로 센다
     this.boot = null;
@@ -58,6 +60,20 @@ export default class Lookout extends View {
     cx.notify();
   }
 
+  // 「터미널로 이동」 — 그 세션의 터미널로 간다. 덮개로 떠 있으면 덮개를 닫는다(덮개가 그 터미널을 가린다).
+  jump(address) {
+    run("agent.focus", { terminal: address });
+    const overlay = props().overlay;
+    if (overlay) closeOverlay(overlay);
+  }
+
+  // 「미리보기」 — 그 터미널을 미리보기로 띄운다. 덮개는 닫지 않는다: 실제 창에서 덮개를 띄운 채 terminal.peek 을
+  // 불렀더니 미리보기가 덮개 위에 가려지지 않고 그려졌다(계획 Task 1 Step 4 의 셋째 결과 — 지휘 판정 28).
+  // 미리보기를 닫으면 보던 자리로 돌아온다.
+  peek(address) {
+    run("terminal.peek", { terminal: address });
+  }
+
   // 화면의 시계 — 점검 때는 SEED.now.
   now() {
     return SEED ? SEED.now : Date.now();
@@ -72,6 +88,8 @@ export default class Lookout extends View {
       route: this.route,
       go: (route, cx) => this.go(route, cx),
       refresh: (cx) => this.refresh(cx),
+      jump: (address) => this.jump(address),
+      peek: (address) => this.peek(address),
       clock: this.clock,
       now: this.now(),
       folders: foldersByMachine(list),

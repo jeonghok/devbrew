@@ -8,8 +8,10 @@
 넣는다. 뒤 과제가 화면마다 이 도우미로 시험을 더한다. `herdr-app` 이 없는 기기에서는 점검 시험을 건너뛴다.
 
 `Check` 의 시험은 계획이 정한 테스트다(Lookout 화면 껍데기 계획 Task 4 · Task 13 의 `test_frame_cases` · Task 14 의
-`test_home_cases`). 도우미 · `EMPTY` · `test_collected_data_reaches_the_frame` · `test_repo_and_roadmap_notes_are_drawn` ·
-`test_home_draws_each_section` · `test_home_sections_keep_their_order` 은 구현이 더했다.
+`test_home_cases` · Task 15 의 `test_inbox_cases`). 도우미 · `EMPTY` · `test_collected_data_reaches_the_frame` ·
+`test_repo_and_roadmap_notes_are_drawn` · `test_home_draws_each_section` · `test_home_sections_keep_their_order` ·
+`test_inbox_draws_the_waiting_sessions` · `test_inbox_list_keeps_the_waiting_order` 은 구현이 더했다.
+SEED 의 선택 칸 `pick`(주소)은 main.js 가 첫 길의 `pick` 으로 쓴다(점검에서만 — 계획 Task 15).
 
 `only(seed, **바꿀 것)` — 픽스처의 깊은 사본에서 일부만 바꾼 SEED(판정 C20 — 기본값은 모두 「바꾸지 않음」):
 - `blocked=True`         False 면 herdr 가 알린 `blocked` 상태를 모두 `working` 으로 바꾼다(입력 대기 없음).
@@ -26,6 +28,8 @@
                          아직 묻지 않은 수집 — 지휘 판정 C3).
 - `prs=None`             수가 오면 레포마다 열린 PR 을 앞의 그 수만큼만 남기고 `prs_more` 를 false 로.
 - `roadmaps=None`        수가 오면 레포마다 로드맵을 앞의 그 수만큼만 남긴다.
+- `questions=True`       False 면 모든 세션 기록의 `question` 을 null 로, 터미널 보고의 `kind: "question"` 을 뺀다(질문이 아닌 대기만).
+- `since="as-is"`        None 이면 herdr 가 알린 모든 상태의 `since` 를 null 로(기다린 때를 모르는 것만).
 사유 글은 지어낸 값이다.
 
 `check(..., stub_views=True)` 는 사본의 화면 파일(`view_*.js`)을 빈 화면으로 바꾼다 — 틀(frame.js)의 시험이 고른 화면이
@@ -55,7 +59,8 @@ POISON = {"점검 시험이 넣은 글이 아닌 값": True}       # 화면이 �
 
 def only(seed: dict, *, blocked: bool = True, missing: bool = False, schema: int | None = None, docs: bool = True,
          unread_sessions: bool = False, blank_repo: bool = False, repos: int | None = None,
-         github: str | None = "as-is", prs: int | None = None, roadmaps: int | None = None) -> dict:
+         github: str | None = "as-is", prs: int | None = None, roadmaps: int | None = None,
+         questions: bool = True, since: str | None = "as-is") -> dict:
     """머리 주석의 「only」 를 보라. 넘긴 seed 는 고치지 않는다."""
     out = _copy.deepcopy(seed)
     if not blocked:
@@ -108,6 +113,16 @@ def only(seed: dict, *, blocked: bool = True, missing: bool = False, schema: int
                 repo["github"]["prs_more"] = False
             if roadmaps is not None:
                 repo["roadmaps"] = repo["roadmaps"][:roadmaps]
+            if not questions:
+                for record in repo["sessions"]:
+                    record["question"] = None
+    if not questions:
+        for term in out["raw"]["terminals"]:
+            if isinstance(term.get("report"), dict) and term["report"].get("kind") == "question":
+                del term["report"]["kind"]
+    if since is None:
+        for a in out["raw"]["agents"]:
+            a["since"] = None
     return out
 
 
@@ -381,6 +396,122 @@ class Check(unittest.TestCase):
                 self.assertNotEqual(rc, 0)
                 self.assertIn(f"at {first} (", out)
                 self.assertNotIn(f"at {later} (", out)
+
+
+    def test_inbox_cases(self):                             # Task 15 — 계획이 정한 테스트
+        cases = {"자료 전부": FIXTURE, "입력 대기 없음": only(FIXTURE, blocked=False),
+                 "질문이 아닌 것만": only(FIXTURE, questions=False), "기다린 때를 모르는 것만": only(FIXTURE, since=None),
+                 "고른 항목이 목록에 없음": dict(FIXTURE, pick="t-none")}
+        for name, seed in cases.items():
+            with self.subTest(name):
+                rc, out = check(seed, "inbox")
+                self.assertEqual(rc, 0, out)
+
+
+    def test_inbox_draws_the_waiting_sessions(self):        # 양성 대조 — 입력 대기 화면이 자료를 실제로 그린다(Task 15)
+        # 자료의 값이나 글 하나를 글이 아닌 값으로 바꾼 사본에서, 그것을 그리는 자리가 터지면(rc != 0) 그 함수 이름이 점검이
+        # 낸 호출 차례에 있다. 그것을 그리지 않아야 하는 짝은 통과한다(rc 0). 픽스처의 입력 대기는 waiting() 차례로
+        # t7(12분) › t2(5분 · 질문) › lab/t8(기다린 때 모름)이고, 터미널 목록 차례(t2 › t7)와 다르다. 선택지가 붙는 것은 t2 뿐이다.
+        # 함수 이름: row(목록) · detail(고른 항목) · question(선택지) · render(빈 목록) · machineMark(머신 표지).
+        def picked(seed, address):
+            return dict(seed, pick=address)
+
+        def t2_options_older_than(machine_at):             # 이 컴퓨터의 수집 시각을 t2 가 기다리기 시작한 때보다 앞으로
+            def change(s):
+                s["docs"][""]["collected_at"] = "2026-12-23T03:54:00Z"
+                if machine_at:
+                    s["docs"]["lab"]["collected_at"] = machine_at
+            return change
+
+        def unread_alpha(s):                                # 앞 수집의 세션을 이은 레포(판정 C2)
+            repo_of(s, "alpha")["sessions_unread"] = True
+
+        def t2_question(s, i):
+            return next(r for r in repo_of(s, "alpha")["sessions"] if r["pid"] == 1002)["question"]["questions"][i]
+
+        def poison_second_question_label(s):                # 둘째 질문의 설명 없는 선택지 이름
+            t2_question(s, 1)["options"][0]["label"] = POISON
+
+        def single_select(s):
+            t2_question(s, 1)["multi_select"] = False
+
+        t2_first = changed(FIXTURE, lambda s: agent_of(s, "t7").update(since=None))   # t2 가 가장 오래 기다린 것이 된다
+        cases = [  # (이름, SEED, 바꾼 글, 터져야 하는 함수 | None)
+            # 목록 — 기다리는 세션 모두
+            ("목록의 마지막(기다린 때 모름)", changed(FIXTURE, lambda s: terminal_of(s, "lab/t8").update(name=POISON)), (),
+             "row"),
+            ("짝 — 입력 대기 아님", changed(only(FIXTURE, blocked=False), lambda s: terminal_of(s, "lab/t8").update(name=POISON)),
+             (), None),
+            ("입력 대기 없음", only(FIXTURE, blocked=False), ("noWaiting",), "render"),
+            ("짝 — 입력 대기 있음", FIXTURE, ("noWaiting",), None),
+            # 고른 항목 — route.pick, 없거나 목록에 없으면 waiting() 의 첫 항목
+            ("고른 항목의 선택지(pick = t2)", picked(FIXTURE, "t2"), ("option",), "question"),
+            ("짝 — 고르지 않음(첫 항목 t7)", FIXTURE, ("option",), None),
+            ("짝 — 목록에 없는 주소(첫 항목 t7)", picked(FIXTURE, "t-none"), ("option",), None),
+            ("짝 — 입력 대기가 아닌 세션(첫 항목 t7)", picked(FIXTURE, "t1"), ("option",), None),
+            ("첫 항목이 t2", t2_first, ("option",), "question"),
+            ("고른 항목의 머신 표지(이 컴퓨터)", FIXTURE, ("thisComputer",), "detail"),
+            # 선택지 — 질문마다, 여럿 고르는 질문이면 그 표시
+            ("둘째 질문의 선택지", changed(picked(FIXTURE, "t2"), poison_second_question_label), (), "question"),
+            ("짝 — 다른 항목을 고름", changed(FIXTURE, poison_second_question_label), (), None),
+            ("여럿 고르는 질문", picked(FIXTURE, "t2"), ("multiSelect",), "question"),
+            ("짝 — 하나만 고르는 질문뿐", changed(picked(FIXTURE, "t2"), single_select), ("multiSelect",), None),
+            ("짝 — 수집이 입력 대기보다 앞", changed(picked(FIXTURE, "t2"), t2_options_older_than(None)), ("option",), None),
+            ("짝 — 다른 머신의 수집만 뒤", changed(picked(FIXTURE, "t2"), t2_options_older_than("2026-12-23T03:59:50Z")),
+             ("option",), None),
+            ("짝 — 앞 수집의 세션을 이은 레포", changed(picked(FIXTURE, "t2"), unread_alpha), ("option",), None),
+            ("짝 — 기다린 때 모름", picked(only(FIXTURE, since=None), "t2"), ("option",), None),
+            # 버튼 — 선택지를 붙였을 때만 「미리보기에서 답하기」(판정 C18)
+            ("선택지를 붙임", picked(FIXTURE, "t2"), ("answerInPreview",), "detail"),
+            ("짝 — 선택지를 붙임", picked(FIXTURE, "t2"), ("preview",), None),
+            ("질문이 아님", FIXTURE, ("preview",), "detail"),
+            ("짝 — 질문이 아님", FIXTURE, ("answerInPreview",), None),
+            ("질문이지만 선택지를 붙이지 않음", changed(picked(FIXTURE, "t2"), t2_options_older_than(None)), ("preview",),
+             "detail"),
+            ("짝 — 질문이지만 선택지를 붙이지 않음", changed(picked(FIXTURE, "t2"), t2_options_older_than(None)),
+             ("answerInPreview",), None),
+            ("터미널로 이동", FIXTURE, ("goToTerminal",), "detail"),
+        ]
+        for name, seed, words, where in cases:
+            with self.subTest(name):
+                rc, out = check(seed, "inbox", poison_words=words)
+                if where is None:
+                    self.assertEqual(rc, 0, out)
+                else:
+                    self.assertNotEqual(rc, 0)
+                    self.assertIn(f"at {where} (", out)
+                    self.assertIn("view_inbox.js", out)
+
+    def test_inbox_list_keeps_the_waiting_order(self):      # 목록은 waiting() 차례 — 오래 기다린 순, 기다린 때 모름은 뒤(AC22)
+        # 앞 항목의 이름(sessionName 에서 터짐)과 뒤 항목의 대기 사유(「입력 대기」 글 — waitLine 에서 터짐)를 함께 바꾸면
+        # 목록은 앞 항목에서 먼저 터진다. 두 자리를 맞바꾼 짝으로 「이름이 사유보다 먼저 그려져서」 가 아님을 보인다.
+        # 대기 사유를 없애려면 herdr 의 글(report.msg)과 수집기의 waiting_for 를 함께 비운다.
+        def no_reason(s, address):
+            term = terminal_of(s, address)
+            term["report"].pop("msg", None)
+            for doc in s["docs"].values():
+                for repo in doc["repos"]:
+                    for record in repo["sessions"]:
+                        if record["pid"] == term["foreground"]["pid"]:
+                            record["waiting_for"] = None
+
+        def name_and_reason(named, reasonless):
+            def change(s):
+                terminal_of(s, named).update(name=POISON)
+                if reasonless != "lab/t8":                  # lab/t8 은 본디 사유가 없다
+                    no_reason(s, reasonless)
+            return changed(FIXTURE, change)
+        cases = [  # (이름, 이름을 바꾼 항목, 사유를 없앤 항목, 먼저 터지는 자리)
+            ("t7 › t2", "t7", "t2", "sessionName"), ("t7 › t2 (맞바꿈)", "t2", "t7", "waitLine"),
+            ("t2 › lab/t8", "t2", "lab/t8", "sessionName"), ("t2 › lab/t8 (맞바꿈)", "lab/t8", "t2", "waitLine"),
+        ]
+        for name, named, reasonless, first in cases:
+            with self.subTest(name):
+                rc, out = check(name_and_reason(named, reasonless), "inbox", poison_words=("reasonNone",))
+                self.assertNotEqual(rc, 0)
+                self.assertIn("at row (", out)
+                self.assertIn(f"at {first} (", out)
+                self.assertNotIn(f"at {'waitLine' if first == 'sessionName' else 'sessionName'} (", out)
 
 
 if __name__ == "__main__":
