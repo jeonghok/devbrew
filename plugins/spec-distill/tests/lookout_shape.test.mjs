@@ -52,3 +52,29 @@ test("missing lists do not throw", () => {
   assert.deepEqual(terms({ terminals: [], agents: [], panes: [], spaces: [] }), []);
   assert.equal(terms({ terminals: [{ address: "t9" }], agents: [], panes: [], spaces: [] })[0].records.length, 0);
 });
+
+test("the folder comes from the foreground process, then the pane, then the terminal", () => {   // 결정 22
+  const r = {
+    terminals: [
+      { address: "t1", cwd: "/term", foreground: { cwd: "/fg" } },
+      { address: "t2", cwd: "/term", foreground: {} },
+      { address: "t3", cwd: "/term" },
+      { address: "t4", cwd: "/term", foreground: { cwd: "/fg" } },
+    ],
+    agents: [],
+    panes: [{ terminal: "t1", tab: "x", cwd: "/pane" }, { terminal: "t2", tab: "x", cwd: "/pane" }, { terminal: "t3", tab: "x" }],
+    spaces: [],
+  };
+  assert.deepEqual(terms(r).map((t) => t.cwd), ["/fg", "/pane", "/term", "/fg"]);
+});
+
+test("the space's machine wins over the address prefix", () => {                // 결정 23
+  const r = {
+    terminals: [{ address: "mac2/t1" }, { address: "mac2/t2" }, { address: "mac2/t3" }],
+    agents: [],
+    panes: [{ terminal: "mac2/t1", tab: "a" }, { terminal: "mac2/t2", tab: "b" }],
+    spaces: [{ id: "s1", name: "x", machine: "mac5", tabs: [{ id: "a", name: "1" }] },
+             { id: "s2", name: "y", machine: null, tabs: [{ id: "b", name: "2" }] }],
+  };
+  assert.deepEqual(terms(r).map((t) => t.machine), ["mac5", null, "mac2"]);   // 스페이스 값 · 스페이스가 이 컴퓨터면 null · 스페이스 없음은 주소
+});
