@@ -43,6 +43,9 @@ frontmatter에서 유도하지 않는다. `check_brief.py`의 `resolve_audit()`�
       LOST·raw|unloadable 은 `label_raw_but_lost` · NO-FRAMING·셋 가운데 하나는 `label_on_no_framing` → red(`first_cell`).
       FOUND · LOST 에서 라벨이 셋 밖이면 알림(옛 꼴) · LOST·lost 와 NO-FRAMING·셋 밖은 통과. 기록 파일이나 두 절을 읽지
       못하면 검사 불가(exit 3). 빈 원장 조기 반환보다 먼저 돈다. 고치지 않는다 — 위반으로 보이기만 한다.
+      NO-FRAMING·셋 밖에서 상태 파일에 의도 맞추기 기록 칸(`record_source.recorded`)이 있으면 S1 항목의 글을
+      `record_source.first_cell_item(record_text(기록))` 의 앵커 줄 뒤와 정규화 없이 글자로 견준다(`record_mismatch`).
+      칸이 없으면 견주지 않는다. 기록을 따라가지 못하거나 읽지 못하면 검사 불가(exit 3).
   L5: 표시 — 원장 기록마다(그 S 가 payload §6 에 있을 때) 앵커 본문 첫 낱말(U+FE0F 를 뗀 것)이 `chosen` ↔ ☑ ·
       `verbatim` ↔ 🗣 인가. 어긋나면 첫 칸 라벨이 셋 가운데 하나일 때 red(`source_mismatch`), 아니면 알림.
       `source` 가 둘 밖(없음 · 빈 값 · 다른 값)이면 알림(표시 대조 불가). 원장에 없는 `S1` 은 돌지 않는다.
@@ -85,6 +88,7 @@ import section6  # noqa: E402
 import brief_body  # noqa: E402
 import check_brief  # noqa: E402
 import raw_source  # noqa: E402
+import record_source  # noqa: E402
 import seed_review_log  # noqa: E402
 
 EXIT_OK = 0
@@ -119,6 +123,9 @@ FIRST_CELL_TEXT = {
 FIRST_CELL_UNREADABLE = ("검사 불가 — framing 기록의 원문 절 · 질문 전체 절을 읽지 못해 "
                          "첫 칸을 견주지 못했다(%s)")
 FIRST_CELL_NO_VERDICT = "검사 불가 — 원자료 판결을 내지 못해 첫 칸을 견주지 못했다(%s)"
+FIRST_CELL_RECORD = ("첫 칸 위반 — 첫 칸의 글자가 의도 맞추기 기록 파일과 다르다. "
+                     "기록을 손으로 옮기지 않고 record_source.py place 로 다시 싣는다")
+FIRST_CELL_RECORD_UNREADABLE = "검사 불가 — 의도 맞추기 기록을 읽지 못해 첫 칸을 견주지 못했다(%s)"
 # L5 — 상태 파일 `source` ↔ 결과물 앵커의 표시 낱말.
 SOURCE_MARK = {"chosen": "☑", "verbatim": raw_source.ANCHOR_MARK}
 
@@ -325,6 +332,30 @@ def section6_heads(text: str) -> dict[str, tuple[str, list[str]]]:
     return {sid: (rest or "", following) for sid, rest, following in brief_body.anchor_items(body)[0]}
 
 
+def _cell_body(s1: "tuple[str, list[str]] | None") -> str:
+    """S1 항목의 글 — 앵커 줄 다음 줄부터, 끝의 빈 줄을 뗀 것. S1 항목이 없으면 빈 글."""
+    lines = list(s1[1]) if s1 is not None else []
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return "\n".join(lines)
+
+
+def record_cell(state_path: Path, s1: "tuple[str, list[str]] | None") -> tuple[None, list[str], list[str], bool]:
+    """L4 의 NO-FRAMING · 보통 라벨 갈래. 상태 파일에 의도 맞추기 기록 칸(`intent_record:`)이 있으면 첫 칸의 글을
+    `record_source.first_cell_item` 이 싣는 꼴(앵커 줄 뒤)과 정규화 없이 글자로 견준다. 칸이 없으면 견주지 않는다.
+    기록을 읽지 못하면 위반이 아니라 검사 불가다."""
+    try:
+        path = record_source.recorded(state_path)
+        if path is None:
+            return None, [], [], False
+        want = record_source.first_cell_item(record_source.record_text(path)).split("\n", 1)[1]
+    except (record_source.RecordRefused, OSError, UnicodeDecodeError) as exc:
+        return None, [], [FIRST_CELL_RECORD_UNREADABLE % exc], True
+    if _cell_body(s1) == want:
+        return None, [], [], False
+    return None, ["record_mismatch"], [FIRST_CELL_RECORD], False
+
+
 def first_cell(state_path: Path, s1: "tuple[str, list[str]] | None") -> tuple[str | None, list[str], list[str], bool]:
     """L4 -> (첫 칸 라벨 종류, 위반 이름, advisories, 검사 불가인가). 읽기만 한다 — 결과물도 기록 파일도 고치지 않는다."""
     kind = raw_source.label_kind(s1[0]) if s1 is not None else None
@@ -334,7 +365,7 @@ def first_cell(state_path: Path, s1: "tuple[str, list[str]] | None") -> tuple[st
         return kind, [], [FIRST_CELL_NO_VERDICT % exc], True
     if v.kind == "NO-FRAMING":
         if kind is None:
-            return kind, [], [], False
+            return record_cell(state_path, s1)
         return kind, ["label_on_no_framing"], [FIRST_CELL_TEXT["label_on_no_framing"]], False
     if kind is None:
         return kind, [], [FIRST_CELL_OLD], False
@@ -353,10 +384,7 @@ def first_cell(state_path: Path, s1: "tuple[str, list[str]] | None") -> tuple[st
         b1, b2 = raw_source.load_blocks(audit_text)
     except (OSError, UnicodeDecodeError, raw_source.SectionsUnreadable) as exc:
         return kind, [], [FIRST_CELL_UNREADABLE % exc], True
-    lines = list(s1[1])
-    while lines and not lines[-1].strip():
-        lines.pop()
-    got = "\n".join(lines)
+    got = _cell_body(s1)
     if got == b1 + "\n" + b2:
         return kind, [], [], False
     names = raw_source.SECTION_NAMES

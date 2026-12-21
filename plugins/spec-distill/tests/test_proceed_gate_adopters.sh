@@ -187,7 +187,10 @@ while IFS= read -r skill_dir; do
   # 둘에 과적합한 정규식이 된다 — 그 검증은 세 번째 채택자가 나와야 형태가 생긴다.
   # 여기서 잡는 것은 정확히 하나, 계약이 두려워한
   # 실패다: 새 채택자가 이 의무를 **해당 없음으로 넘기는 것**. 그때 이 줄이 RED 다.
-  dc="$(cat "${files[@]}" | grep -cF 'degrade 채널')"
+  # intent-sync 는 원장도 엔진도 없어 채널을 「이 skill 의 채널은」 으로 시작하는 걸음 5 의 한 문장으로 댄다 — 그 몫만 그 글자로 잰다.
+  ch='degrade 채널'
+  [ "$name" = intent-sync ] && ch='이 skill 의 채널은'
+  dc="$(cat "${files[@]}" | grep -cF "$ch")"
   [ "$dc" -ge 1 ] \
     && ok "$name: Step B degrade 채널을 이름으로 댔다 — ${dc}줄" \
     || no "$name: Step B 가 요구하는 degrade 채널 절이 자기 표면에 없다 — 채널이 없다는 사실 자체가 degrade 이므로 '해당 없음'으로 넘길 수 없다"

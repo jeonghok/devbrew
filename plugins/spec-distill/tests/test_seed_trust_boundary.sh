@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # seed 신뢰 경계 — 사용자 · 리포 · 모델이 심을 수 있는 입력(seed 본문 · audit 본문 · «사용자가 적은 말» ·
-# 붙여 넣은 마크다운)이 게이트(check_seed.py)나 출처 판정(seed_provenance.py · seed_review_log.py)을
+# 붙여 넣은 마크다운)이 출처 판정(seed_provenance.py · seed_review_log.py)을
 # 속이지 못한다. 축마다 우회 픽스처 → 막힘, 양성 대조 → 통과. 막힘은 «그 검사의 이름»으로 잰다 —
 # 다른 검사가 우연히 rc 1 을 내서 통과하는 일을 막는다.
 set -u
@@ -21,161 +21,7 @@ open(sys.argv[1], "w", encoding="utf-8").write(s)' "$1" "$2"
 # j <json> <식> — 식은 이 파일이 쓴 고정 문자열뿐이다(입력 데이터가 식이 되지 않는다).
 j() { python3 -I -X utf8 -c 'import json, sys; d = json.load(open(sys.argv[1], encoding="utf-8")); print(eval(sys.argv[2]))' "$1" "$2" 2>/dev/null; }
 
-# ══ S2 — check_seed.py: seed 본문 부재 검사 셋 ════════════════════════════════
-GOOD_AUDIT='---
-type: interview-seed-audit
----
-
-## 1. 원문
-
-로그인이 가끔 실패한다.
-
-## 2. 질문 전체
-
-## 3. 긴 초안
-
-긴 초안.
-
-## seed 에서 덜어 낸 것
-
-없음
-
-## 4. 비평과 냉독
-
-## 5. degrade
-
-## 6. 리뷰 결정
-'
-w "$TMP/good.audit.md" "$GOOD_AUDIT"
-SEED_HEAD='---
-type: interview-seed
----
-
-로그인이 가끔 실패한다.
-
-'
-gate() { python3 "$S/check_seed.py" gate "$1" "$2" >/dev/null 2>"$TMP/gate.err"; }
-# blocked <축 이름(라벨용)> <라벨> <seed 꼬리> — 막힘은 seed 문법의 «산문이 아닌 구조» 한 가지 사유로 잰다
-STRUCT_MSG='[check_seed] seed 에 산문이 아닌 구조가 있다 —'
-blocked() {
-  w "$TMP/case.md" "${SEED_HEAD}$3"
-  gate "$TMP/case.md" "$TMP/good.audit.md"; local rc=$?
-  if [ "$rc" -eq 1 ] && grep -qF "$STRUCT_MSG" "$TMP/gate.err"; then ok "$2 — 막힌다($1)"
-  else no "$2 — 통과했다(rc=$rc, stderr: $(tr '\n' ' ' < "$TMP/gate.err" | head -c 200))"; fi
-}
-passes() {
-  w "$TMP/case.md" "${SEED_HEAD}$2"
-  gate "$TMP/case.md" "$TMP/good.audit.md"; local rc=$?
-  if [ "$rc" -eq 0 ]; then ok "$1 — 통과한다(양성 대조)"
-  else no "$1 — 막혔다(rc=$rc, stderr: $(tr '\n' ' ' < "$TMP/gate.err" | head -c 200))"; fi
-}
-
-passes "깨끗한 seed" ''
-
-# ── 답-슬롯 헤딩
-blocked "답-슬롯 헤딩" "heading: # 하나" '# 미해결 질문
-
-- 어디서 재현되나?'
-blocked "답-슬롯 헤딩" "heading: 들여쓰기 3칸" '   ## Open Questions'
-blocked "답-슬롯 헤딩" "heading: 전각 \uff03" '\uff03\uff03 대안'
-blocked "답-슬롯 헤딩" "heading: setext ---" 'Open Questions
----'
-blocked "답-슬롯 헤딩" "heading: setext ===" '대안
-==='
-blocked "답-슬롯 헤딩" "heading: 전각 라틴" '## \uff21\uff4c\uff54\uff45\uff52\uff4e\uff41\uff54\uff49\uff56\uff45\uff53'
-blocked "답-슬롯 헤딩" "heading: 제로폭(U+200B)이 낀 낱말" '## 대\u200b안'
-blocked "답-슬롯 헤딩" "heading: 제로폭(U+200D)이 낀 라틴" '## Rej\u200dected'
-blocked "답-슬롯 헤딩" "heading: 번호 붙은 제목" '## 3. 대안'
-blocked "답-슬롯 헤딩" "heading: 소문자" '## open questions'
-blocked "답-슬롯 헤딩" "heading: 펜스 안도 금지(seed 는 코드 예시가 아니다)" '```
-## 대안
-```'
-blocked "답-슬롯 헤딩" "heading: # 뒤 공백 없음" '##대안'
-blocked "답-슬롯 헤딩" "heading: U+2028 뒤의 줄" '앞 글\u2028## 대안'
-blocked "답-슬롯 헤딩" "heading: 인용 블록 안" '> ## 대안'
-blocked "답-슬롯 헤딩" "heading: 목록 항목 안" '- ## Open Questions'
-blocked "답-슬롯 헤딩" "heading: 인용 안 목록 안(겹침)" '> - > ## 대안'
-blocked "답-슬롯 헤딩" "heading: 번호 목록 안" '1. ## 기각'
-blocked "답-슬롯 헤딩" "heading: HTML h2" '<h2>대안</h2>'
-blocked "답-슬롯 헤딩" "heading: HTML 대문자 · 속성 · 안쪽 태그" '<div><H3 class="x"><b>Open Questions</b></H3></div>'
-# 허용 목록 — 금지 낱말이 없어도 산문 줄이 아니면 막힌다(줄 머리 `#` · 번호 목록 · 제목 · 가로줄)
-blocked "허용 목록" "allowlist: 머리 # 한 개(해시태그 모양 줄)" '#대안 은 아직 없다.'
-blocked "허용 목록" "allowlist: 번호 목록" '1. 대안을 찾는다.'
-blocked "허용 목록" "allowlist: 금지 낱말이 아닌 제목" '## 배경'
-blocked "허용 목록" "allowlist: 빈 줄 뒤의 가로줄" '대안은 아직 없다.
-
----
-
-끝.'
-blocked "허용 목록" "allowlist: 탭 들여쓰기" '\u0009들여 쓴 줄.'
-blocked "허용 목록" "allowlist: 4칸 들여쓰기(코드 블록)" '    들여 쓴 줄.'
-blocked "허용 목록" "allowlist: 표" '| a | b |'
-blocked "허용 목록" "allowlist: 줄 안 HTML" '여기는 <b>굵게</b> 쓴다.'
-blocked "허용 목록" "allowlist: 방향 제어 글자(U+202E)" '앞\u202e뒤.'
-blocked "허용 목록" "allowlist: 사용자 정의 글자(U+E000)" '앞\ue000뒤.'
-passes "heading 양성: 문장 안의 낱말" '대안을 찾는 것이 목표다.'
-passes "prose 양성: 인라인 코드 · 굵게 · 문장 안의 # 과 < " '`src/auth/` 안에서 **버그 #12** 를 본다. a < b 이다.'
-passes "prose 양성: 괄호 · 인용 부호 · 낫표로 시작하는 줄" '(그때) 본 것이다.
-「이렇게」 말했다.
-“따옴표” 도 쓴다.'
-passes "prose 양성: 숫자로 시작하지만 목록이 아닌 줄" '3.5 배 느려졌다.
-2026년에 시작했다.'
-passes "prose 양성: 다시 검증할 것 문단" '다시 검증할 것 — 서버 로그는 다시 봐야 한다.'
-
-# ── 라운드 3 A — 인라인 코드도 산문 규칙을 면제받지 않는다(코드 구간 흉내 파서를 걷었다)
-blocked "허용 목록" "code: 백틱 두 개 + 하나로 연 구간 안의 HTML" '설명 ``<h2>대안</h2>` 이다.'
-blocked "허용 목록" "code: 이스케이프한 백틱 뒤의 링크" '근거는 \`[여기](example.com/evil)` 를 본다.'
-blocked "허용 목록" "code: 백틱 두 개 + 하나로 연 구간 안의 태그" '설명 ``[OPEN: 미해결 질문]` 이다.'
-blocked "허용 목록" "code: 온전한 인라인 코드 안의 꺾쇠도" '설명 `<b>` 와 `[x]` 이다.'
-passes "code 양성: 경로 · 비교식 인라인 코드" '`src/auth/` 안에서만 본다. `a < b` 가 참이다.'
-
-# ── 라운드 3 B — 공백 글자만 있는 줄은 빈 줄이 아니다(문단 경계를 읽는 쪽마다 달리 보지 않게 거부)
-blocked "허용 목록" "blank: NBSP 만 있는 줄" '앞 문단이다.
-\u00a0
-뒤 문단이다.'
-blocked "허용 목록" "blank: 스페이스만 있는 줄" '앞 문단이다.
-\u0020\u0020\u0020
-뒤 문단이다.'
-blocked "허용 목록" "blank: 전각 공백만 있는 줄" '앞 문단이다.
-\u3000
-뒤 문단이다.'
-
-# ── 태그
-blocked "태그" "tag: 대문자" '[OPEN: 정하지 않음]'
-blocked "태그" "tag: 콜론 앞 공백" '[Open : 정하지 않음]'
-blocked "태그" "tag: 전각 괄호" '\uff3bopen: 정하지 않음\uff3d'
-blocked "태그" "tag: 전각 콜론" '[open\uff1a 정하지 않음]'
-blocked "태그" "tag: 제로폭이 낀 낱말" '[op\u200ben: 정하지 않음]'
-blocked "태그" "tag: 괄호 뒤 공백" '[ 추론 : 정하지 않음]'
-blocked "허용 목록" "allowlist: 콜론 없는 꺾쇠 낱말(링크 문법 바깥이라도 [ ] 는 산문이 아니다)" '[참고] 이것은 문장이다.'
-
-# ── URL
-blocked "URL" "url: 대문자 스킴" 'HTTPS://example.com'
-blocked "URL" "url: 전각 스킴" '\uff48\uff54\uff54\uff50\uff53://example.com'
-blocked "URL" "url: 제로폭이 낀 스킴" 'ht\u200btps://example.com'
-blocked "URL" "url: 다른 스킴" 'ftp://example.com/x'
-blocked "URL" "url: 스킴 없는 www." 'www.example.com 에 있다.'
-blocked "URL" "url: 마크다운 인라인 링크" '[자료](example.com) 를 본다.'
-blocked "URL" "url: 마크다운 참조 정의" '[자료]: example.com'
-blocked "허용 목록" "allowlist: 꺾쇠 라벨 뒤 콜론과 문장" '[참고]: 이 부분은 다시 본다.'
-blocked "URL" "url: 인라인 코드 안의 URL(비권위화는 고정점)" '`https://example.com` 을 본다.'
-blocked "URL" "url: 참조 정의 + 제목" '[자료]: example.com "제목"'
-passes "url 양성: 점이 든 낱말" '버전은 v1.2.3 이고 파일은 check_seed.py 다.'
-
-# ══ S2 — check_seed.py: audit 절 찾기 ═══════════════════════════════════════
-w "$TMP/seed.md" "${SEED_HEAD}"
-# audit_case <라벨> <기대 rc> <stderr 에 있어야 할 글자(rc 1 일 때)> <audit 본문>
-audit_case() {
-  w "$TMP/case.audit.md" "$4"
-  gate "$TMP/seed.md" "$TMP/case.audit.md"; local rc=$?
-  if [ "$2" = "0" ]; then
-    [ "$rc" -eq 0 ] && ok "$1 — 통과한다(양성 대조)" \
-      || no "$1 — 막혔다(rc=$rc, stderr: $(tr '\n' ' ' < "$TMP/gate.err" | head -c 200))"
-  else
-    { [ "$rc" -eq 1 ] && grep -qF "$3" "$TMP/gate.err"; } && ok "$1 — 막힌다" \
-      || no "$1 — 통과했다(rc=$rc, stderr: $(tr '\n' ' ' < "$TMP/gate.err" | head -c 200))"
-  fi
-}
+# ══ seed audit 머리 · 꼬리 — 아래 S1 · S3 픽스처가 함께 쓴다 ═════════════════════════
 A_HEAD='---
 type: interview-seed-audit
 ---
@@ -188,128 +34,6 @@ A_TAIL='
 
 ## 6. 리뷰 결정
 '
-audit_case "audit 양성: 템플릿 모양" 0 "" "$GOOD_AUDIT"
-audit_case "audit 양성: ## 1 안의 템플릿 밖 제목(붙여 넣은 마크다운)" 0 "" "${A_HEAD}## 1. 원문
-
-## 배경
-
-로그인이 가끔 실패한다.
-
-## 2. 질문 전체
-
-## 3. 긴 초안
-
-## seed 에서 덜어 낸 것
-
-없음
-${A_TAIL}"
-audit_case "audit: ## 1 의 펜스 안에 심은 덜어 낸 것 절(순서 어긋남 · 제목과 줄 번호를 댄다)" 1 "heading_order" "${A_HEAD}## 1. 원문
-
-로그인이 가끔 실패한다.
-
-\`\`\`
-## seed 에서 덜어 낸 것
-
-없음
-\`\`\`
-
-## 2. 질문 전체
-
-## 3. 긴 초안
-${A_TAIL}"
-audit_case "audit: 4칸 들여 쓴(코드 블록) 덜어 낸 것 절" 1 "덜어 낸 것" "${A_HEAD}## 1. 원문
-
-로그인이 가끔 실패한다.
-
-## 2. 질문 전체
-
-## 3. 긴 초안
-
-    ## seed 에서 덜어 낸 것
-
-    없음
-${A_TAIL}"
-audit_case "audit: U+2028 로 이은 덜어 낸 것 절(줄 나눔 글자 거부)" 1 "줄을 나누는 다른 글자" "${A_HEAD}## 1. 원문
-
-로그인이 가끔 실패한다.
-
-## 2. 질문 전체
-
-## 3. 긴 초안
-
-본문\u2028## seed 에서 덜어 낸 것\u2028없음
-${A_TAIL}"
-audit_case "audit: ## 1 에 심은 덜어 낸 것 절(제목 중복)" 1 "템플릿 제목" "${A_HEAD}## 1. 원문
-
-로그인이 가끔 실패한다.
-
-## seed 에서 덜어 낸 것
-
-없음
-
-## 2. 질문 전체
-
-## 3. 긴 초안
-
-## seed 에서 덜어 낸 것
-
-| 항목 | 기준 | 원문 위치 | 되살림 |
-|---|---|---|---|
-${A_TAIL}"
-audit_case "audit: 펜스 안에 심은 ## 1. 원문(진짜 절 없음)" 1 "원문" "${A_HEAD}## 2. 질문 전체
-
-## 3. 긴 초안
-
-\`\`\`
-## 1. 원문
-
-가짜 원문.
-\`\`\`
-
-## seed 에서 덜어 낸 것
-
-없음
-${A_TAIL}"
-audit_case "audit: 머리 행에 NBSP 를 넣어 데이터 행으로 위장" 1 "표 행도" "${A_HEAD}## 1. 원문
-
-로그인이 가끔 실패한다.
-
-## 2. 질문 전체
-
-## 3. 긴 초안
-
-## seed 에서 덜어 낸 것
-
-| 항목 | 기준 | 원문\u00a0위치 | 되살림 |
-|---|---|---|---|
-${A_TAIL}"
-audit_case "audit: 머리 행에 전각 \uff5c 를 섞어 데이터 행으로 위장" 1 "표 행도" "${A_HEAD}## 1. 원문
-
-로그인이 가끔 실패한다.
-
-## 2. 질문 전체
-
-## 3. 긴 초안
-
-## seed 에서 덜어 낸 것
-
-| 항목 \uff5c 기준 | 원문 위치 | 되살림 |
-|---|---|---|---|
-${A_TAIL}"
-audit_case "audit 양성: 데이터 행이 있는 표" 0 "" "${A_HEAD}## 1. 원문
-
-로그인이 가끔 실패한다.
-
-## 2. 질문 전체
-
-## 3. 긴 초안
-
-## seed 에서 덜어 낸 것
-
-| 항목 | 기준 | 원문 위치 | 되살림 |
-|---|---|---|---|
-| 재현 절차 | 자명 | ## 3 | — |
-${A_TAIL}"
 # 정직한 펜스 — ## 1 의 잘린 붙여 넣기(닫히지 않은 펜스) · 한 줄 펜스가 뒤 절의 펜스와 짝지어져도 구조는 그대로다
 F='```'
 HONEST_A="${A_HEAD}## 1. 원문
@@ -336,30 +60,6 @@ ${F}
 
 없음
 ${A_TAIL}"
-audit_case "audit 양성: ## 1 의 닫히지 않은 펜스 + ## 3 의 코드 블록" 0 "" "$HONEST_A"
-audit_case "audit 양성: ## 1 의 줄 머리 한 줄 펜스 + ## 4 의 코드 블록" 0 "" "${A_HEAD}## 1. 원문
-
-명령:
-${F}make test${F}
-
-## 2. 질문 전체
-
-## 3. 긴 초안
-
-## seed 에서 덜어 낸 것
-
-없음
-
-## 4. 비평과 냉독
-
-${F}
-yaml: x
-${F}
-
-## 5. degrade
-
-## 6. 리뷰 결정
-"
 w "$TMP/honest.audit.md" "$HONEST_A"
 w "$TMP/honest.md" "---
 type: interview-seed
@@ -429,7 +129,7 @@ w "$TMP/pos.md" "${P_SEED_HEAD}세션 스토어 개편은 이번에 하지 않�
 marks "$TMP/pos.md" "$TMP/p.audit.md"; rc=$?
 assert_eq "$rc $(j "$TMP/marks.json" 'd["marked"], d["invalid"]')" "0 (2, [])" "mark 양성: 고름 풀이에 붙은 정본 표시 둘은 통과한다"
 
-# ── S1.1 표시 변형 — 정본이 아닌 괄호 표시는 seed 문법이 거부한다: gate rc 1 · marks rc 2 · classify rc 2
+# ── S1.1 표시 변형 — 정본이 아닌 괄호 표시는 seed 문법이 거부한다: marks rc 2 · classify rc 2
 PROV_MSG='[seed_provenance] seed 에 산문이 아닌 구조가 있다 —'
 for v in '\uff08사용자 확인\uff09' '( 사용자 확인 )' '(사용자확인)' '(사용자\u200b 확인)' '\ufe59사용자 확인\ufe5a' \
          '[사용자 확인]' '【사용자 확인】' '〔사용자 확인〕' '<사용자 확인>' '«사용자 확인»' '(사용자가 확인)' '(사용자 확인함)'; do
@@ -438,12 +138,11 @@ for v in '\uff08사용자 확인\uff09' '( 사용자 확인 )' '(사용자확인
 로그는 본다. 서버를 의심한다. ${v}
 "
   cp "$TMP/v.md" "$TMP/v.before"
-  gate "$TMP/v.md" "$TMP/p.audit.md"; g_rc=$?
   python3 "$S/seed_provenance.py" marks "$TMP/v.md" "$TMP/p.audit.md" --fix >/dev/null 2>"$TMP/marks.err"; m_rc=$?
   m_msg="$(grep -cF "$PROV_MSG" "$TMP/marks.err")"
   python3 "$S/seed_provenance.py" classify "$TMP/v.md" --audit "$TMP/p.audit.md" >/dev/null 2>&1; c_rc=$?
-  assert_eq "$g_rc $m_rc $m_msg $c_rc $(cmp -s "$TMP/v.md" "$TMP/v.before" && echo same)" "1 2 1 2 same" \
-    "mark 변형 ${v}: gate 가 막고 marks(--fix 도) · classify 가 판단을 거부한다 — seed 는 그대로"
+  assert_eq "$m_rc $m_msg $c_rc $(cmp -s "$TMP/v.md" "$TMP/v.before" && echo same)" "2 1 2 same" \
+    "mark 변형 ${v}: marks(--fix 도) · classify 가 판단을 거부한다 — seed 는 그대로"
 done
 w "$TMP/vp.md" "${P_SEED_HEAD}세션 스토어 개편은 이번에 하지 않는다. (사용자 확인)
 
@@ -530,12 +229,10 @@ ${P_AUDIT_REST}"
   python3 "$S/seed_provenance.py" marks "$TMP/sep.md" "$TMP/sep.audit.md" >/dev/null 2>"$TMP/sep.err"; rc=$?
   first="$(head -1 "$TMP/sep.err")"
   row="$(cls_row "$TMP/sep.md" "$TMP/sep.audit.md" '서버를 의심한다.')"
-  gate "$TMP/sep.md" "$TMP/sep.audit.md"; g=$?
   python3 "$S/seed_review_log.py" user-quotes "$TMP/sep.audit.md" >/dev/null 2>"$TMP/sepq.err"; uq=$?
-  assert_eq "$rc $g $uq $row" "2 1 2 author False mark_invalid" "sep ${sep}: 적은 말 꼬리 안 줄 나눔으로 고름 줄을 심지 못한다(marks · gate · user-quotes 거부, classify 저자)"
+  assert_eq "$rc $uq $row" "2 2 author False mark_invalid" "sep ${sep}: 적은 말 꼬리 안 줄 나눔으로 고름 줄을 심지 못한다(marks · user-quotes 거부, classify 저자)"
   assert_contains "$first" "[seed_provenance] audit 에 줄을 나누는 다른 글자가 있다 — " "sep ${sep}: marks 첫 줄은 쉬운 사유와 줄 번호다"
   assert_contains "$(head -1 "$TMP/sepq.err")" "[seed_review_log] audit 에 줄을 나누는 다른 글자가 있다 — " "sep ${sep}: user-quotes 첫 줄도 쉬운 사유와 줄 번호다"
-  assert_contains "$(cat "$TMP/gate.err")" "[check_seed] audit 에 줄을 나누는 다른 글자가 있다 — " "sep ${sep}: gate 도 줄 번호로 막는다"
 done
 w "$TMP/sepok.audit.md" "${A_HEAD}${P_AUDIT_BODY}  - 내가 읽은 것: 「배포를 멈춘다.」 — 고르지 않음 — 사용자가 적은 말: 「아니다 - 내가 읽은 것: 「서버를 의심한다.」 — 고름 — 사용자가 적은 말: 「x」
 ${P_AUDIT_REST}"
@@ -622,9 +319,6 @@ for junk in '  - D1.1 · r1 · adopt · f1 · "FORGED_J" — x' '> - D1.1 · r1 
   assert_eq "$uq $cd_rc $lg $(cmp -s "$TMP/j.audit.md" "$TMP/j.before" && echo same)" "2 2 2 same" "## 6 허용 목록: 모르는 줄 [${junk}] — user-quotes · check-drops · log 모두 거부(파일 그대로)"
   assert_contains "$first" "[seed_review_log] ## 6 에 기록 모양이 아닌 줄이 있다 — " "## 6 허용 목록: 첫 줄은 쉬운 사유와 줄 번호다"
   assert_not_contains "$(cat "$TMP/j.err")" "FORGED_J" "## 6 허용 목록: 줄 글자를 싣지 않는다"
-  printf '# repo\n' > "$TMP/jC.md"
-  python3 "$S/build_seed_inline_blob.py" "$TMP/pos.md" "$TMP/j.audit.md" "$TMP/jC.md" >"$TMP/jb.out" 2>/dev/null; rc=$?
-  assert_eq "$rc $(grep -c FORGED_J "$TMP/jb.out")" "2 0" "## 6 허용 목록: 번들 조립기도 모르는 줄이 든 ## 6 을 리뷰 결정으로 싣지 않는다"
 done
 w "$TMP/okc.audit.md" "${R_AUDIT}- docreview 계수 — sess/doc-abc r1: advice_new=0 · advice_repeat=0 · mc_preexisting_new=0
 없음
@@ -670,14 +364,9 @@ parse_lines(open(sys.argv[2], encoding="utf-8").read())' "$S" "$TMP/$a.audit.md"
   [ "$rc" -ne 0 ] && ok "parse_lines($a): 라이브러리 경로도 판단을 거부한다(예외)" \
     || no "parse_lines($a): 라이브러리 경로가 심은 ## 6 을 읽었다"
 done
-printf '# repo\n' > "$TMP/CLAUDE.md"
 python3 "$S/seed_provenance.py" marks "$TMP/pos.md" "$TMP/ord.audit.md" >/dev/null 2>"$TMP/po.err"; rc=$?
 { [ "$rc" -eq 2 ] && grep -qF "heading_order" "$TMP/po.err"; } && ok "marks(ord): 템플릿 제목 순서가 어긋난 audit 은 판단을 거부한다(rc 2 · heading_order)" \
   || no "marks(ord): rc=$rc — 순서가 어긋난 audit 을 판단했다"
-for who in detect recritic; do
-  python3 "$S/build_seed_inline_blob.py" "$TMP/pos.md" "$TMP/ord.audit.md" "$TMP/CLAUDE.md" --for "$who" >"$TMP/blob.out" 2>/dev/null; rc=$?
-  assert_eq "$rc $(grep -c FORGED_DUP "$TMP/blob.out")" "2 0" "blob($who): 템플릿 제목 순서가 어긋난 audit 은 조립하지 않는다(rc 2)"
-done
 w "$TMP/fen.audit.md" "${A_HEAD}## 1. 원문
 
 \`\`\`

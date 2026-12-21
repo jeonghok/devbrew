@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import legacy_names  # noqa: E402
+import record_source  # noqa: E402
 from legacy_names import CONTEXT_STATE, INTENT_SEED, INTENT_SEED_AUDIT, kind_matches  # noqa: E402
 from state_path import (  # noqa: E402
     SESSION_PATTERN, frontmatter_scalars, inside_root, intent_dirs, interview_state_path, physical_cwd_prefix,
@@ -64,16 +65,62 @@ def sibling_reason(state, root) -> str | None:
     return None
 
 
+def tree_rel(path: str, cwd: str | None) -> tuple[str | None, str | None]:
+    """(작업 트리 루트 기준 상대 경로, None) — 경로가 링크를 거치거나 작업 트리 밖이면 (None, 사유).
+    «작업 트리» 는 경로 자기 폴더가 속한 트리다 — 호출한 쪽(cwd)의 트리와 견주지 않는다. seed 와 기록이 같은 기준을 쓴다."""
+    cwd = cwd or os.getcwd()
+    abs_path = physical_cwd_prefix(os.path.abspath(os.path.join(cwd, path)), cwd)
+    root, _ = worktree_root(os.path.dirname(abs_path))
+    why = inside_root(abs_path, root)
+    rel = None if why else seed_rel(abs_path)
+    if rel is None or rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
+        return None, why or "작업 트리 밖이다"
+    return rel, None
+
+
+def nongit_record_reason(path: str, cwd: str | None) -> str | None:
+    """git 이 아닌 cwd 에서 기록이 끝맺음이 찾을 자리에 없으면 사유, 있으면(또는 git 이면) None. 기록 갈래만 쓴다.
+    git 이 아니면 진입의 `record=` 는 기록 자기 폴더 기준(파일 이름)이고, 끝맺음(`record_source.recorded`)은 그 값을
+    상태 파일이 있는 폴더 기준으로 푼다. 상태 파일은 cwd 아래 의도 폴더에 생기므로, 기록이 그 폴더 바로 아래에 있을 때만
+    두 쪽이 같은 파일을 가리킨다 — 다른 폴더의 기록을 받으면 끝맺음이 그 파일을 못 찾거나 같은 이름의 다른 기록을 싣는다."""
+    cwd = cwd or os.getcwd()
+    root, is_git = worktree_root(cwd)
+    if is_git:
+        return None
+    new_d, _old_d, why = intent_dirs(root, False)
+    if new_d is None:
+        return why
+    abs_path = physical_cwd_prefix(os.path.abspath(os.path.join(cwd, path)), cwd)
+    if os.path.realpath(os.path.dirname(abs_path)) != os.path.realpath(str(new_d)):
+        return "git 이 아닌 폴더에서는 의도 폴더 {0} 바로 아래의 기록만 끝맺음이 상태 파일 옆에서 같은 파일로 찾는다".format(new_d)
+    return None
+
+
+def foreign_tree_reason(path: str, cwd: str | None) -> str | None:
+    """경로의 작업 트리가 지금(cwd) 작업 트리와 다르면 사유, 같으면 None. 기록 갈래만 쓴다 — seed 는 견주지 않는다.
+    상태 파일은 cwd 의 작업 트리에 만들어지고 `intent_record:` 도 그 트리 루트 기준으로 풀리므로, 다른 트리의 기록은 못 싣는다.
+    git 이면 두 루트의 실제 경로가 같아야 한다(링크된 worktree · 하위 폴더 cwd 를 갈라 본다). git 이 아니면(루트가 cwd 자신)
+    기록도 git 이 아니고 cwd 아래에 있어야 한다."""
+    cwd = cwd or os.getcwd()
+    abs_path = physical_cwd_prefix(os.path.abspath(os.path.join(cwd, path)), cwd)
+    cwd_root, cwd_git = worktree_root(cwd)
+    rec_root, rec_git = worktree_root(os.path.dirname(abs_path))
+    real_cwd_root = os.path.realpath(str(cwd_root))
+    if cwd_git and rec_git:
+        same = os.path.realpath(str(rec_root)) == real_cwd_root
+    elif not cwd_git and not rec_git:
+        same = os.path.realpath(abs_path).startswith(real_cwd_root + os.sep)
+    else:
+        same = False
+    return None if same else "지금 작업 트리 {0} 밖이다".format(real_cwd_root)
+
+
 def seed_value(seed: str, cwd: str | None) -> str:
     """상태 파일 `seed:` 값 — seed 가 링크이거나 그 작업 트리 밖이면 `없음`(사유 한 줄은 stderr)."""
-    cwd = cwd or os.getcwd()
-    abs_seed = physical_cwd_prefix(os.path.abspath(os.path.join(cwd, seed)), cwd)
-    root, _ = worktree_root(os.path.dirname(abs_seed))
-    why = inside_root(abs_seed, root)
-    rel = None if why else seed_rel(abs_seed)
-    if rel is None or rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
+    rel, why = tree_rel(seed, cwd)
+    if rel is None:
         print("[spec-distill] seed 가 링크이거나 작업 트리 밖이다 — seed 를 없음으로 적는다: {0} ({1})".format(
-            seed, why or "작업 트리 밖이다"), file=sys.stderr)
+            seed, why), file=sys.stderr)
         return "없음"
     return rel
 
@@ -90,7 +137,8 @@ def _candidate_dirs(real_dir: str, root, is_git: bool) -> list[Path]:
     return out
 
 
-def resume_candidates(seed: str, want: str) -> list[Path]:
+def resume_candidates(seed: str, want: str, key: str = "seed") -> list[Path]:
+    """`key` 칸(seed 는 `seed`, 기록은 `record_source.STATE_KEY`)이 `want` 인 끝나지 않은 상태 파일."""
     real_dir = os.path.dirname(os.path.realpath(seed))
     root, is_git = worktree_root(real_dir)
     found = sorted(p for d in _candidate_dirs(real_dir, root, is_git)
@@ -108,7 +156,7 @@ def resume_candidates(seed: str, want: str) -> list[Path]:
             print("[spec-distill] 이어 갈 후보에서 뺐다 — {0} ({1})".format(p, why), file=sys.stderr)
             continue
         fm = frontmatter_scalars(p) or {}
-        if not kind_matches(fm.get("type"), CONTEXT_STATE) or fm.get("seed") != want:
+        if not kind_matches(fm.get("type"), CONTEXT_STATE) or fm.get(key) != want:
             continue
         if p.with_name(p.name[:-len(".state.md")] + ".md").exists():
             continue
@@ -148,6 +196,33 @@ def cmd_entry(a) -> int:
     if leg is not None:
         print("context-state: LEGACY {0}".format(leg))
         return 0
+    if arg and record_source.is_record(arg):
+        rel, why = tree_rel(arg, a.cwd)
+        if rel is None:   # seed 는 `없음` 으로 적고 이어 가지만, 기록은 판결로 멈춘다
+            print("context-state: REJECT {0} (기록 파일이 링크이거나 작업 트리 밖이다 — {1})".format(arg, why))
+            return 2
+        why = foreign_tree_reason(arg, a.cwd)
+        if why:   # 다른 작업 트리의 기록 — 상태 파일은 이 트리에 생겨 끝낼 때 그 기록을 못 찾거나 엉뚱한 기록을 싣는다
+            print("context-state: REJECT {0} (기록 파일이 다른 작업 트리에 있다 — {1})".format(arg, why))
+            return 2
+        why = nongit_record_reason(arg, a.cwd)
+        if why:   # 진입이 받은 기록은 끝맺음이 같은 파일로 찾아야 한다
+            print("context-state: REJECT {0} (기록 파일이 의도 폴더 바로 아래에 있지 않다 — {1})".format(arg, why))
+            return 2
+        cands = resume_candidates(arg, rel, record_source.STATE_KEY)
+        if cands:
+            for c in cands:
+                print("candidate: {0}".format(c))
+            print("context-state: ASK")
+            return 0
+        topic = legacy_names.seed_topic(os.path.basename(arg))
+        if topic:
+            print("context-state: NEW-RECORD {0}-brief record={1}".format(topic, rel))
+            return 0
+        print("[spec-distill] 기록 이름에서 주제를 떼지 못했다 — 첫 라운드에서 정한다: {0} (record={1})".format(arg, rel),
+              file=sys.stderr)
+        print("context-state: NEW")
+        return 0
     if arg and kind_matches((frontmatter_scalars(arg) or {}).get("type"), INTENT_SEED):
         sv = seed_value(arg, a.cwd)
         cands = [] if sv == "없음" else resume_candidates(arg, sv)
@@ -161,6 +236,10 @@ def cmd_entry(a) -> int:
             print("context-state: NEW-SEED {0}-brief seed={1}".format(topic, sv))
             return 0
         print("[spec-distill] seed 이름에서 주제를 떼지 못했다 — 첫 라운드에서 정한다: {0}".format(arg),
+              file=sys.stderr)
+    if arg and os.path.isfile(arg) and frontmatter_scalars(arg) is None:
+        # 머리를 읽지 못했다(권한 · UTF-8 아님) — 기록 · seed 가 아니라고 확인한 것이 아니다. 판결은 그대로 두고 사실을 알린다.
+        print("[spec-distill] 진입 인자의 머리를 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — 기록 · seed 인지 확인하지 못했다: {0}".format(arg),
               file=sys.stderr)
     print("context-state: NEW")
     return 0

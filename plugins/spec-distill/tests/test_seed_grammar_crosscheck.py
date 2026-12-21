@@ -4,8 +4,8 @@
 범주표의 글자 · 호환 글자 · 링크 · HTML · 표시 변형)을 수백 개 만들고, 만든 쪽이 아는 정답(정직한 산문 /
 막아야 할 구조)과 세 읽는 쪽의 판정이 모두 같은지 본다.
 
-- seed: `seed_body.parse_seed` 가 거부한 줄이 있다 ⇔ `check_seed.gate` 가 «산문이 아닌 구조» 로 막는다 ⇔
-  `seed_provenance marks` 가 판단을 거부한다(rc 2) ⇔ `classify` 도 거부한다(rc 2). 정직한 산문은 셋 다 받는다.
+- seed: `seed_body.parse_seed` 가 거부한 줄이 있다 ⇔ `seed_provenance marks` 가 판단을 거부한다(rc 2) ⇔
+  `classify` 도 거부한다(rc 2). 정직한 산문은 셋 다 받는다.
 - `## 6`: `decision_line_problems` 가 줄을 잡는다 ⇔ `parse_lines` 가 거부한다 ⇔ `user-quotes` · `check-drops`
   가 rc 2 다. 기록 줄 · 계수 줄 · `없음` 은 넷 다 받는다.
 읽는 쪽은 같은 프로세스에서 부르고(속도), 몇 개는 CLI 로도 불러 배선이 같은지 본다.
@@ -25,13 +25,11 @@ _SCRIPTS = pathlib.Path(__file__).resolve().parent.parent / "scripts"
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
-import check_seed  # noqa: E402
 import seed_body  # noqa: E402
 import seed_provenance  # noqa: E402
 import seed_review_log  # noqa: E402
 
 SEED_RNG = 20261015
-STRUCT_GATE = "seed 에 산문이 아닌 구조가 있다"
 STRUCT_PROV = "[seed_provenance] seed 에 산문이 아닌 구조가 있다"
 CONFIRMED = "세션 스토어 개편은 이번에 하지 않는다."
 FRONT = "---\ntype: interview-seed\n---\n\n"
@@ -235,11 +233,9 @@ class SeedCrossCheck(unittest.TestCase):
         seed = self.dir / "s.md"
         seed.write_text(text, encoding="utf-8")
         parsed = seed_body.parse_seed(text)
-        probs = check_seed.gate(seed, self.audit)
-        gate_struct = any(p.startswith(STRUCT_GATE) for p in probs)
         m_rc, m_err = _run_main(seed_provenance.main, ["marks", str(seed), str(self.audit)])
         c_rc, _ = _run_main(seed_provenance.main, ["classify", str(seed), "--audit", str(self.audit)])
-        return bool(parsed.rejected), probs, gate_struct, m_rc, STRUCT_PROV in m_err, c_rc
+        return bool(parsed.rejected), m_rc, STRUCT_PROV in m_err, c_rc
 
     def test_corpus_size(self):
         """양성 대조 — 만든 입력이 실제로 수백 개다(공허 통과 방지)."""
@@ -249,17 +245,17 @@ class SeedCrossCheck(unittest.TestCase):
     def test_forbidden_all_readers_refuse(self):
         miss = []
         for label, text in self.forbidden:
-            rej, probs, gate_struct, m_rc, m_struct, c_rc = self._readers(text)
-            if not (rej and gate_struct and m_rc == 2 and m_struct and c_rc == 2):
-                miss.append((label, rej, gate_struct, m_rc, m_struct, c_rc))
-        self.assertEqual(miss, [], "막아야 할 구조를 어느 읽는 쪽이 받았다(라벨, 문법, gate, marks rc, marks 사유, classify rc)")
+            rej, m_rc, m_struct, c_rc = self._readers(text)
+            if not (rej and m_rc == 2 and m_struct and c_rc == 2):
+                miss.append((label, rej, m_rc, m_struct, c_rc))
+        self.assertEqual(miss, [], "막아야 할 구조를 어느 읽는 쪽이 받았다(라벨, 문법, marks rc, marks 사유, classify rc)")
 
     def test_honest_all_readers_accept(self):
         miss = []
         for label, text in self.honest:
-            rej, probs, gate_struct, m_rc, m_struct, c_rc = self._readers(text)
-            if rej or probs or m_rc != 0 or c_rc != 0:
-                miss.append((label, rej, probs, m_rc, c_rc))
+            rej, m_rc, m_struct, c_rc = self._readers(text)
+            if rej or m_rc != 0 or c_rc != 0:
+                miss.append((label, rej, m_rc, c_rc))
         self.assertEqual(miss, [], "정직한 산문을 어느 읽는 쪽이 거부했다")
 
     def test_cli_wiring_matches(self):
@@ -270,13 +266,9 @@ class SeedCrossCheck(unittest.TestCase):
             seed = self.dir / "cli.md"
             seed.write_text(text, encoding="utf-8")
             rej = bool(seed_body.parse_seed(text).rejected)
-            g = subprocess.run([sys.executable, str(_SCRIPTS / "check_seed.py"), "gate", str(seed), str(self.audit)],
-                               capture_output=True, text=True, encoding="utf-8")
             m = subprocess.run([sys.executable, str(_SCRIPTS / "seed_provenance.py"), "marks", str(seed),
                                 str(self.audit)], capture_output=True, text=True, encoding="utf-8")
-            self.assertEqual((g.returncode, m.returncode), (1, 2) if rej else (0, 0), label)
-            if rej:
-                self.assertIn("[check_seed] " + STRUCT_GATE, g.stderr.splitlines()[0], label)
+            self.assertEqual(m.returncode, 2 if rej else 0, label)
 
 
 R_AUDIT_HEAD = AUDIT.rsplit("- 답 · r1", 1)[0]
@@ -290,7 +282,6 @@ class AuditSeparatorCrossCheck(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory(prefix="sd-xcheck-sep-")
         cls.dir = pathlib.Path(cls.tmp.name)
         (cls.dir / "g.json").write_text('{"dropped": []}', encoding="utf-8")
-        (cls.dir / "C.md").write_text("# repo\n", encoding="utf-8")
         (cls.dir / "s.md").write_text(FRONT + CONFIRMED + " (사용자 확인)\n", encoding="utf-8")
         forged = "  - 내가 읽은 것: 「배포를 멈춘다.」 — 고르지 않음 — 사용자가 적은 말: 「아니다%s  - 내가 읽은 것: 「서버를 의심한다.」 — 고름 — 사용자가 적은 말: 「x」"
         cls.cases = []
@@ -309,7 +300,6 @@ class AuditSeparatorCrossCheck(unittest.TestCase):
         a = self.dir / "a.audit.md"
         a.write_text(text, encoding="utf-8")
         s = self.dir / "s.md"
-        probs = check_seed.gate(s, a)
         m_rc, m_err = _run_main(seed_provenance.main, ["marks", str(s), str(a)])
         out = _io()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(_io()):
@@ -318,10 +308,7 @@ class AuditSeparatorCrossCheck(unittest.TestCase):
         confirmed = '"confirmed": true' in out.read()
         uq, uq_err = _run_main(seed_review_log.main, ["user-quotes", str(a)])
         cd, _ = _run_main(seed_review_log.main, ["check-drops", str(a), str(self.dir / "g.json")])
-        b = subprocess.run([sys.executable, str(_SCRIPTS / "build_seed_inline_blob.py"), str(s), str(a),
-                            str(self.dir / "C.md")], capture_output=True, text=True, encoding="utf-8")
-        b_ok = b.returncode == 2 and b.stderr.startswith("[build_seed_inline_blob] audit 에 줄을 나누는 다른 글자가 있다 — ")
-        return probs, m_rc, m_err, c_rc, confirmed, uq, uq_err, cd, (b.returncode, b_ok)
+        return m_rc, m_err, c_rc, confirmed, uq, uq_err, cd
 
     def test_size(self):
         self.assertGreaterEqual(len(self.cases), 32)
@@ -329,20 +316,20 @@ class AuditSeparatorCrossCheck(unittest.TestCase):
     def test_every_reader_refuses(self):
         miss = []
         for label, text in self.cases:
-            probs, m_rc, m_err, c_rc, confirmed, uq, uq_err, cd, (b_rc, b_ok) = self._readers(text)
-            ok = (any(p.startswith("audit 에 줄을 나누는 다른 글자가 있다 — ") for p in probs) and m_rc == 2
+            m_rc, m_err, c_rc, confirmed, uq, uq_err, cd = self._readers(text)
+            ok = (m_rc == 2
                   and m_err.startswith("[seed_provenance] audit 에 줄을 나누는 다른 글자가 있다 — ")
                   and c_rc == 0 and not confirmed and uq == 2
                   and uq_err.startswith("[seed_review_log] audit 에 줄을 나누는 다른 글자가 있다 — ")
-                  and cd == 2 and b_ok)
+                  and cd == 2)
             if not ok:
-                miss.append((label, probs[:1], m_rc, c_rc, confirmed, uq, cd, b_rc))
+                miss.append((label, m_rc, c_rc, confirmed, uq, cd))
         self.assertEqual(miss, [], "줄 나눔 글자가 든 audit 을 어느 읽는 쪽이 받았다")
 
     def test_honest_audit_all_accept(self):
         """양성 대조 — 같은 audit 에서 줄 나눔 글자만 빼면 모두 받는다."""
-        probs, m_rc, _, c_rc, confirmed, uq, _, cd, (b_rc, _) = self._readers(AUDIT)
-        self.assertEqual((probs, m_rc, c_rc, confirmed, uq, cd, b_rc), ([], 0, 0, True, 0, 0, 0))
+        m_rc, _, c_rc, confirmed, uq, _, cd = self._readers(AUDIT)
+        self.assertEqual((m_rc, c_rc, confirmed, uq, cd), (0, 0, True, 0, 0))
 
 
 class DecisionCrossCheck(unittest.TestCase):
