@@ -62,8 +62,8 @@ def herdr(exe: str, *args: str) -> str:
 
 
 def open_mod(exe: str, wait: float) -> str:
-    """덮개가 떠 있지 않으면 `mod.open` 을 부르고, 낼 글을 돌려준다. 실패하면 `wait` 초가 지날 때까지 처음부터 다시 하고,
-    그래도 안 되면 마지막 오류를 올린다."""
+    """덮개가 떠 있지 않으면 `mod.open` 을 부르고, 낼 글을 돌려준다. `mod.open` 이 실패하면 `wait` 초가 지날 때까지
+    처음부터 다시 하고, 그래도 안 되면 마지막 오류를 올린다. `status` 가 실패하면 기다리지 않고 바로 올린다."""
     until = time.monotonic() + wait
     while True:
         if NAME in json.loads(herdr(exe, "status")).get("overlays", []):
