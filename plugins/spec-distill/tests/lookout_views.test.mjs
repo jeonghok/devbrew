@@ -202,3 +202,18 @@ test("first collection pending: the top bar's oldest waiting session lands on th
   assert.ok(picked.calls.some((c) => c[0] === "bg" && c[1] === "selected"), route.pick);
   assert.ok(byId(root, "inbox-jump"));                          // 고른 항목의 버튼이 그려졌다
 });
+
+// 리뷰 I2 — PR 표지의 올리면 뜨는 카드. 닫는 이슈나 라벨이 있는 PR(#103)만 표지를 카드의 trigger 로 감싸고
+// content 에 카드를 단다. 없는 PR(#101)은 표지 그대로다.
+test("home: a PR chip with closing issues or labels opens a card on hover; others do not", () => {
+  const { view } = viewOf(FIXTURE);
+  const root = homeView(THEME, view);
+  const hovers = [...walk(root)].filter((n) => n.kind === "hover" && String(n.id).startsWith("home-pr-"));
+  assert.deepEqual(hovers.map((n) => n.id), ["home-pr-|/work/alpha/.git|103|card"]);
+  const [card] = hovers;
+  const trigger = card.calls.find((c) => c[0] === "trigger")?.[1]?.[NODE];
+  const content = card.calls.find((c) => c[0] === "content")?.[1]?.[NODE];
+  assert.ok(trigger && content, "trigger 와 content 가 부품이어야 한다");
+  assert.ok([...walkNode(trigger)].some((n) => n.id === "home-pr-|/work/alpha/.git|103"), "trigger 는 그 PR 의 표지");
+  assert.ok(textsOf(content).length >= 2, "카드에 닫는 이슈와 라벨");
+});
