@@ -26,7 +26,7 @@ export function reason(s) {
 export function options(s, collectedAt) {
   const question = s.record?.question;
   if (question == null || s.since == null || s.repo?.sessions_unread) return null;
-  const read = typeof collectedAt === "string" ? Date.parse(collectedAt) : NaN;
-  if (Number.isNaN(read) || !(read > s.since)) return null;
+  const read = typeof collectedAt === "string" ? Date.parse(collectedAt) : NaN;   // 읽을 수 없으면 NaN — 아래 비교가 거짓
+  if (!(read > s.since)) return null;
   return question.questions ?? null;
 }
