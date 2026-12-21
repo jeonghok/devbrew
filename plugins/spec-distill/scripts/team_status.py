@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import branch_tip  # noqa: E402
@@ -274,9 +275,14 @@ class Reader:
             out.append(self.main)
         return out
 
-    def scope(self, tip: str, job: str, branches: list) -> human_lines.Scope:
+    def scope(self, tip: str, job: str, branches: list, tip_name: Optional[str] = None) -> human_lines.Scope:
+        """tip_name 은 블록 브랜치 칸 밖에서 고른 끝(결과 대조의 `--branch`)의 브랜치 이름 — 읽지 못한 끝의 알림이 그 이름을
+        싣는다. 블록 브랜치가 같은 커밋을 가리키면 그 이름이 앞선다. tip_names(job_tips 가 고른 끝)는 바꾸지 않는다."""
         tips = self.job_tips(branches)
-        lines, notes = human_lines.collect(self.git, self.team, job, [tip] + tips, names=self.tip_names)
+        names = dict(self.tip_names)
+        if tip_name and tip not in names:
+            names[tip] = tip_name
+        lines, notes = human_lines.collect(self.git, self.team, job, [tip] + tips, names=names)
         for text in notes:
             self._note(text)
         return human_lines.Scope(self.git, self.team, job, tip, lines, self.gate_on(), self.sessions())

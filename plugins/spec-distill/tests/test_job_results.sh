@@ -1051,6 +1051,15 @@ g commit --amend -qm "갈라짐" && g checkout -q feature/tm-e1
 assert_eq "$(rcheck --job E1 --result plan-plan-1-1.md)" "0" "AC16 · 결과 대조: 둘째 브랜치가 갈라져도 0"
 assert_contains "$(cat "$T/c.txt")" "알림: feature/tm-e1b 의 줄을 읽지 않았다 — 갈라짐" "AC16 · 결과 대조"
 mv "$T/sid3.away" "$REC3"
+# AC43 · --branch 로 고른 끝 — 블록 브랜치 칸에 없는 브랜치라도 대조한 과제 브랜치라 읽지 못한 끝의 알림에 그 이름이 나온다
+g checkout -q -b copy/tm-e1-only feature/tm-e1 \
+  && python3 -c 'import sys; p=sys.argv[1]; s=open(p, encoding="utf-8", newline="").read(); assert s.count("\n## 결정 기록\n") == 1; open(p, "w", encoding="utf-8", newline="").write(s.replace("\n## 결정 기록\n", "\n## 결정 메모\n"))' "$W/$KE1/INTENT.md" \
+  && g add -- "$KE1/INTENT.md" && g commit -qm "결정 기록 절 제목을 깸" && push_br copy/tm-e1-only && g checkout -q feature/tm-e1 \
+  || no "k: 준비 — 블록에 없는 브랜치의 결정 기록 절 제목을 깨지 못했다"
+rcheck --job E1 --branch copy/tm-e1-only --result plan-plan-1-1.md > /dev/null
+CO="$(g rev-parse copy/tm-e1-only | cut -c1-8)"
+assert_contains "$(cat "$T/c.txt")" "알림: copy/tm-e1-only(${CO}) 의 결정 기록을 읽지 못했다" "AC43 · 결과 대조: --branch 로 고른 블록 밖 브랜치의 읽지 못한 끝 알림에 브랜치 이름이 나온다"
+assert_not_contains "$(cat "$T/c.txt")" "알림: ${CO} 의 결정 기록을 읽지 못했다" "AC43 · 결과 대조: --branch 로 고른 끝의 알림이 커밋 앞자리만 내지 않는다"
 use_repo "$JT0"
 
 finish

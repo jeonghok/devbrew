@@ -489,7 +489,7 @@ def _check(a) -> int:
         raise Unchecked("브랜치 %s 가 로컬에도 origin 에도 없다" % branch)
     reader = team_status.Reader(git, main, team, lambda path: git.blob(main, path), lambda path: git.absent(main, path))
     plain = block is None or reader.flow(block) == team_status.PLAIN_FLOW   # 흐름은 로드맵에서만 정한다(J32) — --branch 는 읽을 브랜치만 정한다
-    scope = reader.scope(tip, a.job, (block.get("branches") or []) if block is not None else [branch])
+    scope = reader.scope(tip, a.job, (block.get("branches") or []) if block is not None else [branch], tip_name=branch)
     g = job_guard.guard(git, main, tip, team, a.job)
     if g.unknown:
         raise Unchecked(g.unknown[0])
