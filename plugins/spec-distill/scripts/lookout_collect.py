@@ -44,7 +44,8 @@ GH_BUDGET = 30.0             # GitHub — 물을 것 모으기와 질의 전부.
 GH_TIMEOUT = 20.0            # GitHub 질의 하나 — 멈춘 질의 하나가 GitHub 몫을 다 쓰지 않게
 DOCS_BUDGET = 30.0           # 로드맵 문서 전부 — 로드맵 · 스펙 · 계획의 글과 커밋 시각, 끝난 에픽의 계획 찾기까지
 # `status` 한 번 전체의 상한(초) — 화면이 수집기를 180초 제한으로 부른다. 몫의 시간은 그 몫의 예산과 전체에서 남은 시간
-# 가운데 작은 쪽이고, 전체가 다 된 뒤에 차례가 온 레포와 세션 기록은 읽지 않는다(폴더 확인 · 세션 목록은 이 상한 밖이다).
+# 가운데 작은 쪽이고, 전체가 다 된 뒤에 차례가 온 레포와 세션 기록은 읽지 않는다(폴더 확인 · GitHub 주소 찾기(`git remote` ·
+# `ssh -G`) · 세션 목록은 이 상한 밖이다. 세션 기록은 읽기 시작할 때만 남은 시간을 본다).
 TOTAL_BUDGET = 150.0
 GH_KEYS = ("login", "open_issues", "prs", "prs_more")
 NOT_A_REPO_RC, NOT_A_REPO = 128, "not a git repository"   # git 이 레포 밖에서 내는 종료 코드와 오류 글(LC_ALL=C)

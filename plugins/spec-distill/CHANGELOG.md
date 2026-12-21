@@ -17,7 +17,7 @@ herdr 앱 안에서 레포 · 에픽 · 세션의 지금 상태를 보는 Lookou
 
 ### Changed
 - **수집기 출력 꼴이 2 가 된다** — `lookout_collect.py status` 의 `schema` 가 1 에서 2 로 바뀌고, 세션마다 `waiting_for`(입력을 기다리는 사유 글 — 글이 아니거나 칸이 없으면 빈 값)가 더해진다.
-- **수집 한 번 전체에 시간 상한** — `status` 한 번에서 레포 읽기(지도 · GitHub · 로드맵 문서)와 세션 기록 읽기가 합쳐 150초 안에 든다. 몫마다 제 예산과 전체에서 남은 시간 가운데 작은 쪽을 쓰고, 전체가 다 된 뒤에 차례가 온 레포와 세션 기록은 읽지 않는다(그 사유가 `problems` 에 실린다). 폴더 확인과 세션 목록(`claude agents --json`)은 이 상한 밖이다.
+- **수집 한 번 전체에 시간 상한** — `status` 한 번에서 레포 읽기(지도 · GitHub 질의 · 로드맵 문서)는 150초 안에 든다. 몫마다 제 예산과 전체에서 남은 시간 가운데 작은 쪽을 쓰고, 전체가 다 된 뒤에 차례가 온 레포와 세션 기록은 읽지 않는다(그 사유가 `problems` 에 실린다). 세션 기록은 읽기 시작할 때 시간이 남았는지만 본다. 폴더 확인 · GitHub 주소 찾기(`git remote` · `ssh -G`) · 세션 목록(`claude agents --json`)은 이 상한 밖이다.
 - **새로 기대는 것** — herdr 앱 · Claude Code 의 플러그인 설치 기록(`plugins/installed_plugins.json` 의 `installPath` · `version`) · `claude agents --json` 의 `waitingFor`. 칸과 확인한 판은 `dependencies.md` 의 「세션 기록」 · 「플러그인 설치 기록」 에 있다.
 
 ## [13.0.0] — 2026-12-11
