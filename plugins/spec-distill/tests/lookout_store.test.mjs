@@ -5,7 +5,7 @@
 //
 // 도우미 doc(over) 의 기본값 — 인자로 받은 칸만 덮어쓴다(판정 C20: 도우미를 시험에 맞춰 통과시키지 않게 적어 둔다):
 //   schema        2(KNOWN_SCHEMA)
-//   레포 하나      name "w" · common "/w/.git" · top "/w" · folders ["/w", "/w/sub"] · sessions []
+//   레포 하나      name "w" · common "/w/.git" · top "/w" · folders ["/w", "/w/sub"](덮어쓰기: folders) · sessions []
 //   github        { login: "me", open_issues: 1, prs: [], prs_more: false }
 //   github_state  "ok"
 //   github_url    "https://github.com/o/r"
@@ -46,7 +46,7 @@ function doc(over) {
     skipped: [],
     repos: [{
       name: pick("name", "w"), top: pick("top", "/w"), common: pick("common", "/w/.git"),
-      github_url: pick("github_url", "https://github.com/o/r"), folders: ["/w", "/w/sub"],
+      github_url: pick("github_url", "https://github.com/o/r"), folders: pick("folders", ["/w", "/w/sub"]),
       default_branch: "main", default_commit: "c0ffee",
       roadmaps: pick("roadmaps", ["alpha", "beta"]).map((k) => roadmaps[k]),
       sessions: pick("sessions", []),
@@ -210,9 +210,64 @@ test("more: a github collection does not carry github values over", () => {
 
 test("more: accept leaves the received document as it was", () => {
   const first = accept(null, doc({ sessions: [{ pid: 1, session_id: "s" }] }), { github: true, at: 1 });
-  const blank = doc({ name: null, top: null, roadmaps: [], github: null, github_state: "skipped",
+  const blank = doc({ name: null, top: null, roadmaps: ["alpha"], github: null, github_state: "skipped", github_url: null,
+    pr: { opened_at: null, merged_at: null, url: null },
     problems: [{ repo: "/w/sub", part: "roadmap", ref: "", reason: "가" }, { repo: null, part: "sessions", ref: "", reason: "나" }] });
   const before = JSON.stringify(blank);
   accept(first, blank, { github: false, at: 2 });
   assert.equal(JSON.stringify(blank), before);
+});
+
+test("more: the top and a received folder that is not the top both own a reason", () => {
+  const got = accept(null, doc({ folders: ["/w/sub"], problems: [{ repo: "/w", part: "epic", ref: "E1", reason: "가" },
+    { repo: "/w/sub", part: "epic", ref: "E1", reason: "나" }] }), { github: true, at: 1 });
+  assert.deepEqual(problemsOf(got, got.doc.repos[0]).map((p) => p.reason), ["가", "나"]);
+  assert.deepEqual(problemsOf(got, null), []);
+});
+
+test("more: a blank repo with no last value does not own reasons of no repo", () => {
+  const got = accept(null, doc({ name: null, top: null, problems: [{ repo: null, part: "sessions", ref: "", reason: "가" }] }),
+    { github: true, at: 1 });
+  assert.deepEqual(problemsOf(got, null).map((p) => p.reason), ["가"]);
+  assert.deepEqual(problemsOf(got, got.doc.repos[0]), []);
+});
+
+test("more: epics and PRs are matched by id and number inside a roadmap", () => {
+  const first = accept(null, doc({}), { github: true, at: 1 });
+  const next = doc({ pr: { opened_at: null, url: null } });
+  const alpha = next.repos[0].roadmaps[0];
+  const fresh = { number: 8, state: "open", opened_at: null, merged_at: null, url: null, branch: "feature/new" };
+  alpha.epics = [{ id: "E0", title: "zero", stage: "PR", prs: [{ ...alpha.epics[0].prs[0] }] },
+    { ...alpha.epics[0], prs: [fresh, alpha.epics[0].prs[0]] }];
+  const [e0, e1] = accept(first, next, { github: false, at: 2 }).doc.repos[0].roadmaps[0].epics;
+  assert.deepEqual([e0.id, e0.prs[0].opened_at, e0.prs[0].url], ["E0", null, null]);
+  assert.deepEqual(e1.prs.map((p) => [p.number, p.opened_at, p.url]),
+    [[8, null, null], [7, "2026-02-02T00:00:00Z", "https://github.com/o/r/pull/7"]]);
+});
+
+test("more: github notes hold only this collection's github reasons, per repo", () => {
+  const asked = accept(null, doc({ problems: [{ repo: "/w", part: "github", ref: "", reason: "가" },
+    { repo: "/w", part: "epic", ref: "", reason: "나" }, { repo: "/nowhere", part: "github", ref: "", reason: "다" }] }), { github: true, at: 1 });
+  assert.deepEqual(asked.github_notes["/w/.git"], ["가"]);
+  const elsewhere = accept(asked, doc({ common: "/elsewhere/.git", top: "/e", folders: ["/e"] }), { github: true, at: 2 });
+  assert.deepEqual(Object.keys(elsewhere.github_notes), ["/elsewhere/.git"]);
+});
+
+test("more: failed keeps the github notes; notFound says why", () => {
+  const asked = accept(null, doc({ problems: [{ repo: "/w", part: "github", ref: "", reason: "가" }] }), { github: true, at: 1 });
+  assert.deepEqual(failed(asked, "x", 2).github_notes["/w/.git"], ["가"]);
+  assert.equal(notFound(["/a"], "설치 기록 없음", 9).missing.why, "설치 기록 없음");
+});
+
+test("more: a repo-wide reason does not double a roadmap that came back", () => {
+  const first = accept(null, doc({}), { github: true, at: 1 });
+  const got = accept(first, doc({ roadmaps: ["alpha"], problems: [{ repo: "/w", part: "roadmap", ref: "", reason: "기본 브랜치 없음" }] }),
+    { github: false, at: 2 }).doc.repos[0].roadmaps;
+  assert.deepEqual(got.map((r) => [r.key, Boolean(r.stale)]), [["alpha", false], ["beta", true]]);
+});
+
+test("more: a name, top or link that came back is not replaced by the last one", () => {
+  const first = accept(null, doc({}), { github: true, at: 1 });
+  const repo = accept(first, doc({ name: "w2", top: "/w2", github_url: "https://github.com/o/r2" }), { github: false, at: 2 }).doc.repos[0];
+  assert.deepEqual([repo.name, repo.top, repo.github_url], ["w2", "/w2", "https://github.com/o/r2"]);
 });
