@@ -91,8 +91,8 @@ FAILED_OUTPUT_DIR = "failed-output"   # merge-check 폴더 안 — 작업 폴더
 OUTPUT_KEEP_RUNS = 5
 SIDE_LABELS = {"merged": "합친 사본", "base": "기본 브랜치 사본"}
 OUTPUT_FILE_RE = re.compile(r"^(run-.+)-(merged|base)\.txt$")
-SEEN_UNSHOWN = ("- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조에 나오지 않은 이름 %d개: %s"
-                " — 담당자가 적은 글이고 기계가 확인한 것이 아니다")
+SEEN_UNSHOWN = ("- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조의 실패 항목과 글자가 같지 않은 이름 %d개: %s"
+                " — 담당자가 적은 글이고, 기계는 글자만 견줬다(줄여 적은 이름은 위 실패 줄에 있어도 여기 든다)")
 SEEN_UNREAD = "- 알림: 결과 파일을 읽지 못해 담당자가 본 실패를 이 대조와 견주지 못했다: %s — %s"
 FAIL_KEYS = ("new", "fixed", "both", "unit_only")   # 대조의 실패 줄 — 이 브랜치에만 · 기본 브랜치에만 · 양쪽 다 · 이름 대조 불가
 TMP_FALLBACK_NOTE = ("[spec-distill] git 작업 트리 밖 임시 폴더를 찾지 못해 실행 폴더 안을 쓴다 — "

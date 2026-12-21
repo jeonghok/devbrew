@@ -63,7 +63,7 @@ else
   no "pytest 가 없어 1번 장면을 돌리지 못했다 — 이 기계에 pytest 를 깔고 다시 돈다"
 fi
 
-# 1b — 구현 결과 파일을 주면 담당자가 본 실패 가운데 대조에 나오지 않은 이름을 알린다(c6c — AC19)
+# 1b — 구현 결과 파일을 주면 담당자가 본 실패 가운데 대조의 실패 항목과 글자가 같지 않은 이름을 알린다(c6c — AC19)
 resfile() {  # resfile <레포 상대 경로> <본문 줄…> — 머리가 읽히는 결과 파일을 쓴다
   local p="$1"; shift
   mkdir -p "$(dirname "$W/$p")"
@@ -82,9 +82,9 @@ if python3 -m pytest --version >/dev/null 2>&1; then
   plain="$(mc --branch feature/sn)"; plain_rc=$?
   assert_eq "$plain_rc $(core "$plain" | wc -l | tr -d ' ')" "1 4" "본 실패: 바탕 — 결과 파일 없이 rc 1 · 실패 줄 셋과 판정 줄"
   out="$(mc --branch feature/sn --result jobs/J1/results/implement-1.md)"; rc=$?
-  SEEN_LINE="- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조에 나오지 않은 이름 1개: tests/test_x.py::test_gone — 담당자가 적은 글이고 기계가 확인한 것이 아니다"
+  SEEN_LINE="- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조의 실패 항목과 글자가 같지 않은 이름 1개: tests/test_x.py::test_gone — 담당자가 적은 글이고, 기계는 글자만 견줬다(줄여 적은 이름은 위 실패 줄에 있어도 여기 든다)"
   assert_eq "$rc" "$plain_rc" "본 실패: 종료 코드는 결과 파일을 주지 않았을 때와 같다"
-  assert_eq "$(printf '%s\n' "$out" | grep -c -F -x -- "$SEEN_LINE")" "1" "본 실패: 대조에 나오지 않은 이름만 한 줄로 알린다(test_c 는 대조에 나왔다)"
+  assert_eq "$(printf '%s\n' "$out" | grep -c -F -x -- "$SEEN_LINE")" "1" "본 실패: 대조의 실패 항목과 글자가 같지 않은 이름만 한 줄로 알린다(test_c 는 대조에 나왔다)"
   assert_eq "$(core "$out")" "$(core "$plain")" "본 실패: 실패 줄과 판정 줄은 결과 파일을 주지 않았을 때와 같다"
   assert_eq "$(printf '%s\n' "$out" | grep -n -F -x -- "$SEEN_LINE" | cut -d: -f1)" "$(( $(printf '%s\n' "$out" | grep -n '^판정: ' | cut -d: -f1) - 1 ))" "본 실패: 알림 줄은 판정 줄 바로 앞이다"
   assert_not_contains "$out" "경합" "본 실패: 알림에 「경합」 이 없다"
@@ -123,7 +123,7 @@ if python3 -m pytest --version >/dev/null 2>&1; then
   assert_contains "$plain" " · tests/t.sh — 이름 대조 불가 — 단위 수준만" "이름 견주기: 바탕 — 이름을 뽑지 못한 셸 단위는 <단위> — <사유> 꼴이다"
   out="$(mc --branch feature/sx --result jobs/J1/results/implement-1.md)"; rc=$?
   assert_eq "$(printf '%s\n' "$out" | grep '^- 알림: 담당자가 결과 파일에 적은 실패')" \
-    "- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조에 나오지 않은 이름 4개: tests/test_x.py::test_a · tests/test_x.py::test_p · test_ab · tests/test_x.py — 담당자가 적은 글이고 기계가 확인한 것이 아니다" \
+    "- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조의 실패 항목과 글자가 같지 않은 이름 4개: tests/test_x.py::test_a · tests/test_x.py::test_p · test_ab · tests/test_x.py — 담당자가 적은 글이고, 기계는 글자만 견줬다(줄여 적은 이름은 위 실패 줄에 있어도 여기 든다)" \
     "이름 견주기: test_ab 만 실패하면 test_a 를 알리고, 단위를 뗀 이름 · 항목 글자 · 매개변수 붙은 이름 · 이름 없는 항목의 단위는 나온 것으로 센다"
   assert_eq "$rc $(core "$out")" "$plain_rc $(core "$plain")" "이름 견주기: 판정 · 종료 코드 · 실패 줄은 결과 파일을 주지 않았을 때와 같다"
 else
@@ -697,7 +697,7 @@ plain="$(mc --branch feature/fu)"; plain_rc=$?
 assert_contains "$plain" "- 기본 브랜치에만 있는 실패(고쳐짐) — 재지 않았다(기준 사본을 실패 목록으로만 돌렸다)" "가린 고쳐짐: 바탕 — 고쳐짐 줄은 재지 않았다로 가려진다"
 out="$(mc --branch feature/fu --result jobs/J1/results/implement-1.md)"; rc=$?
 assert_eq "$(printf '%s\n' "$out" | grep '^- 알림: 담당자가 결과 파일에 적은 실패')" \
-  "- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조에 나오지 않은 이름 2개: c.sh: gone · b.sh: new — 담당자가 적은 글이고 기계가 확인한 것이 아니다" \
+  "- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조의 실패 항목과 글자가 같지 않은 이름 2개: c.sh: gone · b.sh: new — 담당자가 적은 글이고, 기계는 글자만 견줬다(줄여 적은 이름은 위 실패 줄에 있어도 여기 든다)" \
   "가린 고쳐짐: 보고에 없는 기준 사본의 실패와 앞머리만 같은 이름을 알린다(b.sh: newer · a.sh: old 는 나왔다)"
 assert_eq "$rc $(core "$out")" "$plain_rc $(core "$plain")" "가린 고쳐짐: 판정 · 종료 코드 · 실패 줄은 결과 파일을 주지 않았을 때와 같다"
 # 14d — 결과 파일을 풀다 예외가 나도(3.11 부터 4300 자리 넘는 수는 int 가 ValueError) 판정 줄 · 종료 코드는 그대로이고 견주지 못했다고 알린다
