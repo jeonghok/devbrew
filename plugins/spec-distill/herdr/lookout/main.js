@@ -1,7 +1,7 @@
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, appHome, checking, exec, panes, placement, readTextFile, spaces, terminals, theme, window } from "herdr";
-import { argv, parse, settle } from "./collector.js";
+import { argv, parse, reasonOf, settle } from "./collector.js";
 import { EXEC_TIMEOUT, due, wantsGithub } from "./schedule.js";
 import { SEED, START } from "./seed.js";
 import { foldersByMachine, terms } from "./shape.js";
@@ -41,6 +41,7 @@ export default class Lookout extends View {
   }
 
   // 한 번의 수집 — 폴더가 있는 머신마다 함께 부르고, 끝난 머신부터 간직한다. 모두 끝나야 다음 수집이 돈다.
+  // 머신마다 기다리는 allSettled 라서 한 머신이 던져도 running 은 모든 머신이 끝난 뒤에야 꺼진다.
   collect(cx, manual) {
     if (checking() || placement() !== null) return;
     const now = Date.now();
@@ -51,7 +52,7 @@ export default class Lookout extends View {
     cx.spawn(async (cx) => {
       try {
         const boot = await this.bootText();
-        await Promise.all(machines.map(async ([machine, folders]) => {
+        await Promise.allSettled(machines.map(async ([machine, folders]) => {
           const github = wantsGithub(this.states.get(machine) ?? null, now, manual);
           const got = boot.text === null ? { kind: "failed", why: boot.why } : await this.ask(boot.text, machine, folders, github);
           this.states.set(machine, settle(this.states.get(machine) ?? null, folders, got, { github, at: Date.now() }));
@@ -70,7 +71,7 @@ export default class Lookout extends View {
       try {
         this.boot = await readTextFile(`${appHome()}/mods/lookout/boot.py`);
       } catch (e) {
-        return { text: null, why: e instanceof Error ? e.message : String(e) };
+        return { text: null, why: reasonOf(e) };
       }
     }
     return this.boot === null ? { text: null, why: W.bootMissing } : { text: this.boot, why: null };
@@ -81,7 +82,7 @@ export default class Lookout extends View {
     try {
       return parse(await exec("python3", argv(boot, folders, { github }), { on: machine, timeout: EXEC_TIMEOUT }));
     } catch (e) {
-      return { kind: "failed", why: e instanceof Error ? e.message : String(e) };
+      return { kind: "failed", why: reasonOf(e) };
     }
   }
 

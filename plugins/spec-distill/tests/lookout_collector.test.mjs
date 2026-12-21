@@ -83,3 +83,15 @@ test("settle: a result is accepted, a missing collector keeps its folders, a fai
   const again = settle(first, ["/w"], { kind: "ok", doc }, { github: false, at: 40 });
   assert.equal(again.github_at, 10);                            // GitHub 을 묻지 않은 수집은 앞의 때를 잇는다
 });
+
+test("settle: a document that breaks accept ends as a failure that keeps the last document", () => {   // 더한 시험 — 리뷰 fix
+  const doc = { schema: 2, repos: [{ common: "/w/.git", name: "w", top: "/w", folders: ["/w"], sessions: [], roadmaps: [{ key: "a" }] }], problems: [] };
+  const first = settle(null, ["/w"], { kind: "ok", doc }, { github: true, at: 10 });
+  const broken = { schema: 2, repos: [{ common: "/w/.git", roadmaps: [null] }], problems: [] };   // 앞 값이 있는 레포의 로드맵이 null
+  assert.throws(() => accept(first, broken, { github: true, at: 20 }));                          // 전제 — accept 는 던진다
+  for (const github of [true, false]) {
+    const got = settle(first, ["/w"], { kind: "ok", doc: broken }, { github, at: 20 });
+    assert.deepEqual([got.doc === first.doc, got.at, got.github_at], [true, 20, 10]);
+    assert.ok(typeof got.error === "string" && got.error.length > 0, String(got.error));
+  }
+});

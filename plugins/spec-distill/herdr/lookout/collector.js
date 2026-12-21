@@ -32,9 +32,19 @@ export function parse({ code, stdout, stderr }) {
   return { kind: "ok", doc };
 }
 
+// 던져진 것의 이유 글.
+export const reasonOf = (e) => (e instanceof Error ? e.message : String(e));
+
 // 한 머신의 결과로 그 머신의 새 MachineState 를 만든다. got 은 parse 가 낸 꼴.
+// 받은 문서가 accept 를 깨뜨려도 던지지 않고 실패로 끝낸다 — 한 머신이 수집 전체를 먼저 끝내지 않게.
 export function settle(prev, folders, got, { github, at }) {
-  if (got.kind === "ok") return accept(prev, got.doc, { github, at });
+  if (got.kind === "ok") {
+    try {
+      return accept(prev, got.doc, { github, at });
+    } catch (e) {
+      return failed(prev, reasonOf(e), at);
+    }
+  }
   if (got.kind === "not-found") return notFound(folders, got.why, at);
   return failed(prev, got.why, at);
 }
