@@ -16,10 +16,12 @@ export function machineOf(address) {
 const reasonText = (msg) => (typeof msg === "string" ? msg.replace(/^\s*answer:\s*/, "") : null);
 
 // 그 터미널의 상태와 그 상태가 된 때. agents() 는 pane 이 있는 터미널만 싣는다 — 그 값을 먼저 쓰고, 거기 없으면(hc 로
-// 띄워 pane 이 없는 담당자 세션) 터미널의 것을 쓴다. error 는 herdr 옆줄(mods/agents)이 그런 터미널에 하듯 blocked 로 읽는다.
+// 띄워 pane 이 없는 담당자 세션) 터미널의 것을 쓴다. 그런 터미널은 herdr 옆줄(mods/agents)처럼
+// error 를 blocked 로, done 을 idle 로 읽는다(결정 B45).
 function statusOf(agent, t) {
   if (agent) return { status: orNull(agent.status), since: orNull(agent.since) };
-  return { status: t.status === "error" ? "blocked" : orNull(t.status), since: orNull(t.status_ms) };
+  const status = { error: "blocked", done: "idle" }[t.status] ?? orNull(t.status);
+  return { status, since: orNull(t.status_ms) };
 }
 
 // 서브에이전트 · 백그라운드 기록 — 열쇠를 id 로 붙인 목록.

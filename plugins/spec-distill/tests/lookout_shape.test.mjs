@@ -86,9 +86,12 @@ test("a terminal without a pane keeps the status herdr gives it", () => {      /
     const [got] = terms({ terminals: [{ address: "t1", ...t }], agents, panes: [], spaces: [] });
     return [got.status, got.since];
   };
-  for (const word of ["working", "blocked", "done", "idle"]) {
+  for (const word of ["working", "blocked", "idle"]) {
     assert.deepEqual(status({ status: word, status_ms: 700 }), [word, 700]);
   }
+  assert.deepEqual(status({ status: "done", status_ms: 700 }), ["idle", 700]);       // 결정 B45 — pane 이 없으면 쉬는 중
+  assert.deepEqual(status({ status: "done", status_ms: 700 }, [{ address: "t1", status: "done", since: 900 }]),
+    ["done", 900]);                                                                  // pane 이 있으면 턴 종료 그대로
   assert.deepEqual(status({ status: "error", status_ms: 700 }), ["blocked", 700]);   // herdr 옆줄과 같은 규칙
   assert.deepEqual(status({ status: "working", status_ms: null }), ["working", null]);
   assert.deepEqual(status({ status: null, status_ms: null }), [null, null]);         // 상태를 알리지 않는 프로그램

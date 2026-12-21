@@ -872,7 +872,7 @@ git commit -m "feat(spec-distill): Lookout 이 그 머신의 수집기를 찾는
   - 놓인 자리: `panes` 에서 `terminal` 이 그 주소인 항목의 `tab` 을 `tabs[].id` 로 가진 `spaces` 항목과 그 탭. `space` · `tab` 은 그 둘의 `name` 이고, pane 이 없으면 둘 다 null.
   - `machine` 은 놓인 스페이스의 `machine`(설계 §2). 놓인 스페이스가 없을 때만 `machineOf(address)`.
   - `pid` 는 `foreground.pid` 가 정수일 때만, `cwd` 는 `foreground.cwd`(없으면 그 터미널 pane 의 `cwd`, 그것도 없으면 터미널의 `cwd`).
-  - `status` · `since` 는 `agents` 에서 주소가 같은 항목의 것. 없으면(`agents` 는 pane 이 있는 터미널만 싣는다) 그 터미널의 `status`(`error` 는 `blocked` 로) · `status_ms`. 그것도 없으면 null.
+  - `status` · `since` 는 `agents` 에서 주소가 같은 항목의 것. 없으면(`agents` 는 pane 이 있는 터미널만 싣는다) 그 터미널의 `status`(`error` 는 `blocked` 로, `done` 은 `idle` 로 — 결정 B45) · `status_ms`. 그것도 없으면 null.
   - `branch` 는 `panes` 에서 `terminal` 이 그 주소인 항목의 것.
   - `reason_kind` · `reason_text` 는 `report.kind` · `report.msg`. 글 앞의 `answer:` 는 뗀다.
   - `records` 는 `records`(없으면 `report.records`)의 값들에 열쇠를 `id` 로 붙인 목록.
