@@ -78,3 +78,28 @@ test("the space's machine wins over the address prefix", () => {                
   };
   assert.deepEqual(terms(r).map((t) => t.machine), ["mac5", null, "mac2"]);   // 스페이스 값 · 스페이스가 이 컴퓨터면 null · 스페이스 없음은 주소
 });
+
+// herdr 0.1.21 에서 잰 꼴: agents() 는 pane 이 있는 터미널만 싣고, terminals() 는 모든 터미널에 status(core 의 낱말)와
+// status_ms 를 싣는다. 창은 본 done 을 idle 로, error 를 blocked 로 바꿔 agents() 에 낸다.
+test("a terminal without a pane keeps the status herdr gives it", () => {      // 결정 B38 — hc 로 띄운 담당자 세션
+  const status = (t, agents = []) => {
+    const [got] = terms({ terminals: [{ address: "t1", ...t }], agents, panes: [], spaces: [] });
+    return [got.status, got.since];
+  };
+  for (const word of ["working", "blocked", "done", "idle"]) {
+    assert.deepEqual(status({ status: word, status_ms: 700 }), [word, 700]);
+  }
+  assert.deepEqual(status({ status: "error", status_ms: 700 }), ["blocked", 700]);   // agents() 와 같은 규칙
+  assert.deepEqual(status({ status: "working", status_ms: null }), ["working", null]);
+  assert.deepEqual(status({ status: null, status_ms: null }), [null, null]);         // 상태를 알리지 않는 프로그램
+});
+
+test("the window's own status wins for a terminal with a pane", () => {
+  const [a, b] = terms({
+    terminals: [{ address: "t1", status: "done", status_ms: 700 }, { address: "t2", status: "working", status_ms: 700 }],
+    agents: [{ address: "t1", status: "idle", since: 900 }, { address: "t2", status: "working", since: null }],
+    panes: [], spaces: [],
+  });
+  assert.deepEqual([a.status, a.since], ["idle", 900]);
+  assert.deepEqual([b.status, b.since], ["working", null]);   // 두 출처의 값을 섞지 않는다
+});

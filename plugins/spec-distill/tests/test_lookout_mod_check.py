@@ -137,13 +137,22 @@ def only(seed: dict, *, blocked: bool = True, missing: bool = False, schema: int
     if since is None:
         for a in out["raw"]["agents"]:
             a["since"] = None
+        for term in out["raw"]["terminals"]:
+            term["status_ms"] = None
     if sessions is not None:
         assert sessions == 0, "only(sessions=…) 은 0 만 받는다"
-        out["raw"]["agents"] = []
+        for term in out["raw"]["terminals"]:
+            silence(out, term["address"])
         for doc in out["docs"].values():
             for repo in doc["repos"]:
                 repo["sessions"] = []
     return out
+
+
+def silence(seed: dict, address: str) -> None:
+    """그 터미널을 herdr 가 상태를 주지 않는 것으로(seed 를 고친다) — agents() 에 없고 terminals() 의 status 가 null."""
+    seed["raw"]["agents"] = [a for a in seed["raw"]["agents"] if a["address"] != address]
+    terminal_of(seed, address)["status"] = None
 
 
 def _no_data(seed: dict) -> dict:
@@ -677,7 +686,7 @@ class Check(unittest.TestCase):
     #   이 컴퓨터 alpha · 로드맵 없음  t3(부모 없는 담당자 — 모델 · effort · 컨텍스트를 읽지 못함)
     #   이 컴퓨터 beta › 베타 로드맵    t4(브랜치로 짐작한 E1 · 기록 둘)
     #   이 컴퓨터 beta · 로드맵 없음   t5(herdr 가 상태를 주지 않음) · t7
-    #   lab gamma · 로드맵 없음        lab/t8(기다린 때 모름) · lab/t10(pane 이 없어 위치가 빈 칸)
+    #   lab gamma · 로드맵 없음        lab/t8(기다린 때 모름) · lab/t10(pane 이 없어 위치가 빈 칸이고 상태는 터미널의 것)
     # t6 은 herdr 가 상태를 주지 않고 수집기도 모르는 터미널이라 줄이 없다. 레포를 알 수 없는 세션은 없다.
     # 함수 이름: render(빈 화면) · roadmapHead · repoHead · strayHead(묶음 머리) · statusCell · roleCell · nameCell ·
     # placeCell · modelCell · contextCell · whereCell · previewButton · recordRows · row(머신 표지는 row 가 ui.js 의
@@ -733,6 +742,7 @@ class Check(unittest.TestCase):
             ("짝 — 레포를 알 수 없는 세션 없음(이 컴퓨터의 열쇠 \"\" 가 null 로 이어진다)", FIXTURE, ("noRepoGroup",), None),
             # 상태와 지난 시간
             ("상태", FIXTURE, ("status.working",), "statusCell"),
+            ("상태 — pane 이 없는 세션(lab/t10 — 쉬는 중은 이 줄뿐)", FIXTURE, ("status.idle",), "statusCell"),
             ("지난 시간", FIXTURE, ("minutes",), "statusCell"),
             ("상태 모름", FIXTURE, ("statusUnknown",), "statusCell"),
             ("짝 — 모든 세션이 상태를 알림", t5_reports, ("statusUnknown",), None),
@@ -876,7 +886,7 @@ class Check(unittest.TestCase):
         over_cut = set_epic("beta", "E1", merged=2, total=1)          # beta 는 GitHub 사유가 있다 — 넘음 + 이상
         t4_unguessed = changed(FIXTURE, lambda s: next(p for p in s["raw"]["panes"] if p["terminal"] == "t4")
                                .update(branch="main"))
-        t2_silent = changed(FIXTURE, lambda s: s["raw"].update(agents=[a for a in s["raw"]["agents"] if a["address"] != "t2"]))
+        t2_silent = changed(FIXTURE, lambda s: silence(s, "t2"))
         no_e6 = changed(FIXTURE, lambda s: repo_of(s, "alpha")["roadmaps"][0].update(
             epics=[e for e in repo_of(s, "alpha")["roadmaps"][0]["epics"] if e["id"] != "E6"]))
         # team 형식의 에픽이 칸 밖으로 그려지면 사유에서 터진다(제목 · 번호는 옆줄이 그리므로 오염시키지 않는다).
