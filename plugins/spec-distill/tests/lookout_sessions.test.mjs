@@ -161,6 +161,29 @@ test("a worker takes its parent's roadmap, not one its epic label could point to
   assert.deepEqual(got.map((s) => [s.role_kind, s.roadmap, s.epic_id]), [["conductor", "beta", null], ["worker", "beta", "E2"]]);
 });
 
+test("counts take only blocked · working · done — idle is not done (더한 시험)", () => {   // §7 · K11
+  const got = counts(sessions([term("t4", { status: "idle" }), term("t5", { status: "done" }), term("t6", { status: "idle" })], states()));
+  assert.deepEqual(got, { blocked: 0, working: 0, done: 1 });
+});
+
+test("a record whose pid could not be read joins no terminal (더한 시험)", () => {
+  // 수집기는 읽지 못한 칸을 null 로 낸다. pid 가 없는 터미널과 null 끼리 이으면 안 된다.
+  const st = new Map([[null, machine([...SESSIONS, { pid: null, session_id: "s-cond" }])]]);
+  const [s] = sessions([term("t4", { status: "working", cwd: "/elsewhere" })], st);
+  assert.deepEqual([s.record, s.role_kind, s.repo], [null, "session", null]);
+});
+
+test("the record's repo comes before the folder's repo (더한 시험)", () => {
+  // 둘째 레포 /v 가 pid 20 의 세션을 싣는다. 터미널 폴더는 첫 레포 /w 의 것이다.
+  const st = states();
+  const doc = st.get(null).doc;
+  doc.repos.push({ ...doc.repos[0], name: "v", common: "/v/.git", top: "/v", folders: ["/v"], roadmaps: [],
+                   sessions: [{ pid: 20, session_id: "s-v", waiting_for: null, question: null }] });
+  const [joined, byFolder] = sessions([term("t1", { pid: 20, cwd: "/w" }), term("t2", { status: "working", cwd: "/v" })], st);
+  assert.deepEqual([joined.record.session_id, joined.repo], ["s-v", { machine: null, common: "/v/.git" }]);
+  assert.deepEqual([byFolder.record, byFolder.repo], [null, { machine: null, common: "/v/.git" }]);
+});
+
 test("options stay off for a repo whose sessions were not read this time (더한 시험 — 판정 C2)", () => {  // AC28
   // 앞 수집은 질문을 읽었다. 이번 수집은 세션을 싣지 못해 앞 sessions 를 잇지만 collected_at 은 이번 시각이다.
   const q = { asked_at: "2026-01-01T00:00:00Z", questions: [{ multi_select: false, options: [{ label: "가", description: "" }] }] };
