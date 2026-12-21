@@ -263,5 +263,22 @@ class NextFolder(unittest.TestCase):   # a12.3a — 받은 폴더가 지금 폴�
         self.assertIn("걸음 보기는 지금 폴더에서만 읽는다", str(cm.exception))
 
 
+class PrCacheReason(unittest.TestCase):   # a12.3c — _pr_open 의 사유 갈래(명령줄에서는 닿지 않아 함수에서 문다)
+    OPEN = {"브랜치": "feature/tm-e1", "상태": W.PR_OPEN}
+
+    def pr_open(self, rows, reason):
+        with mock.patch.object(W.roadmap_status, "read_pr_cache", return_value=(rows, [], reason)):
+            return W._pr_open(None, "docs/x/roadmap.md", "feature/tm-e1")
+
+    def test_unread_cache_stops_even_with_an_open_row(self):   # 열림으로도 닫힘으로도 보지 않는다(K5)
+        for rows in ([], [self.OPEN]):
+            with self.assertRaises(W.Unchecked) as cm:
+                self.pr_open(rows, "기계 상태를 읽지 못했다 — 깨짐")
+            self.assertEqual(str(cm.exception), "PR 캐시를 읽지 못했다 — 기계 상태를 읽지 못했다 — 깨짐", rows)
+
+    def test_read_cache_answers(self):   # 양성 대조 — 사유가 없으면 열림 줄로 답한다
+        self.assertEqual((self.pr_open([self.OPEN], None), self.pr_open([], None)), (True, False))
+
+
 if __name__ == "__main__":
     unittest.main()
