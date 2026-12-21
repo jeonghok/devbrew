@@ -1282,7 +1282,7 @@ assert_eq "$(fa_heads ke)" "$(fa_want ke-seed.audit.md)" "푸는 길: seed 파�
 # 표지 「framing audit 없음」 을 적는 갈래 넷 — seed 가 「없음」 · seed 값이 비었다 · seed 키가 없다 · 상태 파일이 없다 — 에서
 # original · create --layout team 이 화면에 한 줄을 낸다(rc 는 0 그대로). 그 뒤 original --framing-audit 로 framing 구간을 덧붙일 수 있다.
 FN_LINE='[spec-distill] framing 원문 · 질문 전체 없이 brief 쪽 사용자 원문만 옮겼다 — 출처 줄 끝에 `framing audit 없음` 을 적었다. framing 을 거친 컨텍스트 쌓기라면 `original --brief <brief> --out <로드맵 폴더> --framing-audit <경로>` 로 덧붙인다'
-fn_fix() {  # fn_fix <줄기> <none|empty|nokey|nostate|found> — docs/fa/<줄기>-brief.* 짝과 그 갈래의 상태 파일
+fn_fix() {  # fn_fix <줄기> <none|empty|nokey|nostate|found|record|recgone> — docs/fa/<줄기>-brief.* 짝과 그 갈래의 상태 파일
   local st="$FA/docs/fa/$1-brief.state.md"
   cp "$FA/docs/iv/t-brief-interview.md" "$FA/docs/fa/$1-brief.md"
   cp "$FA/docs/iv/t-brief-interview.audit.md" "$FA/docs/fa/$1-brief.audit.md"
@@ -1292,11 +1292,14 @@ fn_fix() {  # fn_fix <줄기> <none|empty|nokey|nostate|found> — docs/fa/<줄�
     nokey)   printf -- '---\ntype: interview-state\nphase: 2\n---\n' > "$st" ;;
     nostate) rm -f "$st" ;;
     found)   printf -- '---\ntype: interview-state\nseed: docs/fa/ka-seed.md\nphase: 2\n---\n' > "$st" ;;
+    record)  printf -- '---\ntype: interview-state\nseed: 없음\nintent_record: docs/fa/rec-intent.md\nphase: 2\n---\n' > "$st" ;;
+    recgone) printf -- '---\ntype: interview-state\nseed: 없음\nintent_record: docs/fa/rec-gone-intent.md\nphase: 2\n---\n' > "$st" ;;
   esac
 }
 fn_said() { grep -cF -- "$FN_LINE" "$T/out.txt"; }   # fn_said — 방금 명령의 화면에 그 한 줄이 몇 번 나왔나
 fn_marked() { grep -c '^<!-- 출처: .* · 사용자 원문 · .* · framing audit 없음 -->$' "$(fa_o "$1")"; }   # fn_marked <줄기> — 표지가 붙은 출처 줄 수
-for kind in none empty nokey nostate found; do fn_fix "n-$kind" "$kind"; fn_fix "o-$kind" "$kind"; done
+for kind in none empty nokey nostate found record recgone; do fn_fix "n-$kind" "$kind"; fn_fix "o-$kind" "$kind"; done
+printf -- '---\ntype: intent-record\n---\n\n# 기록 픽스처\n' > "$FA/docs/fa/rec-intent.md"   # record 갈래의 기록 칸이 가리키는 파일 — recgone 의 rec-gone-intent.md 는 일부러 없다
 gx "$FA" add -- docs/fa && gx "$FA" commit -qm fn-fixtures
 assert_eq "$(grep -c '^seed:$' "$FA/docs/fa/n-empty-brief.state.md")" "1" "픽스처: 상태 파일의 seed 값이 비었다"
 assert_eq "$(grep -c '^seed' "$FA/docs/fa/n-nokey-brief.state.md")" "0" "픽스처: 상태 파일에 seed 키가 없다"
@@ -1317,6 +1320,18 @@ assert_eq "$(fn_said)" "0" "framing 을 찾았다 · original: 그 줄이 없다
 assert_eq "$(fn_marked n-found)" "0" "framing 을 찾았다 · original: 표지도 없다"
 assert_eq "$(fa_create o-found)" "0" "framing 을 찾았다 · create --layout team: rc 0"
 assert_eq "$(fn_said)" "0" "framing 을 찾았다 · create --layout team: 그 줄이 없다"
+# 기록으로 시작한 brief 는 framing audit 이 처음부터 없다 — 알림이 없고 출처 줄의 표지는 그대로다. 기록 칸이 가리키는 파일이 없으면 지금처럼 알린다
+[ -f "$FA/docs/fa/rec-intent.md" ] && [ ! -e "$FA/docs/fa/rec-gone-intent.md" ] && ok "픽스처: 기록 파일은 있고 recgone 이 가리키는 파일은 없다" || no "픽스처: 기록 파일 갈래가 섞였다"
+assert_eq "$(fa_orig n-record)" "0" "기록으로 시작 · original: rc 0"
+assert_eq "$(fn_said)" "0" "기록으로 시작 · original: framing 을 덧붙이라는 알림이 없다"
+assert_eq "$(fn_marked n-record)" "2" "기록으로 시작 · original: 출처 줄의 표지는 그대로다"
+assert_eq "$(fa_create o-record)" "0" "기록으로 시작 · create --layout team: rc 0"
+assert_eq "$(fn_said)" "0" "기록으로 시작 · create --layout team: framing 을 덧붙이라는 알림이 없다"
+assert_eq "$(fn_marked o-record)" "2" "기록으로 시작 · create --layout team: 출처 줄의 표지는 그대로다"
+assert_eq "$(fa_orig n-recgone)" "0" "기록 칸이 가리키는 파일이 없다 · original: rc 0"
+assert_eq "$(fn_said)" "1" "기록 칸이 가리키는 파일이 없다 · original: 지금처럼 알림을 낸다"
+assert_eq "$(fa_create o-recgone)" "0" "기록 칸이 가리키는 파일이 없다 · create --layout team: rc 0"
+assert_eq "$(fn_said)" "1" "기록 칸이 가리키는 파일이 없다 · create --layout team: 지금처럼 알림을 낸다"
 assert_eq "$(fa_orig n-none)" "0" "framing 없이 · original 다시: rc 0"
 assert_contains "$(cat "$T/out.txt")" "이미 출처와 같다" "framing 없이 · original 다시: 붙이지 않았다"
 assert_eq "$(fn_said)" "0" "framing 없이 · original 다시: 표지를 새로 적지 않았으니 그 줄도 없다"

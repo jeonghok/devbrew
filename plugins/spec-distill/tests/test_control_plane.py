@@ -614,8 +614,8 @@ class Overlay(unittest.TestCase):
         seen = {}
         orig = (cp.gather, cp.stdin_dir)
 
-        def fake(cwd, arg, deadline, ctx, detail=True):
-            seen["detail"] = detail
+        def fake(cwd, arg, deadline, ctx, detail=True, workers=0):
+            seen["detail"], seen["workers"] = detail, workers
             return {"items": [], "interview": None, "notes": [], "minutes": None, "select_error": None}
         cp.gather, cp.stdin_dir = fake, lambda: str(self.tmp)
         try:
@@ -624,6 +624,7 @@ class Overlay(unittest.TestCase):
         finally:
             cp.gather, cp.stdin_dir = orig
         self.assertIs(seen.get("detail"), False)
+        self.assertEqual(seen.get("workers"), 1)    # 상태줄은 로드맵을 하나씩 계산한다
 
     def test_relative_ledger_path_is_unreadable_not_resolved(self):
         (self.tmp / "rel.md").write_text("Task 1: Ruling: 가\n", encoding="utf-8")

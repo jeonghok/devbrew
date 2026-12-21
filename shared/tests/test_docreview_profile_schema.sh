@@ -10,7 +10,7 @@
 #
 # 넷: ① 셋째 키(foo, 블록 스칼라 미끼) 거부(음) ② layer1·layer2 만 있는 정상 프로필은
 # 통과(양성 짝 — 이게 없으면 「전부 거부」로 구현해도 ①이 통과한다) ③ 실사용 프로필
-# 넷(design-doc·brief·seed·generic)이 전부 통과(배포 회귀 방지) ④(컨트롤러 결의) 함수
+# 셋(design-doc·brief·generic)이 전부 통과(배포 회귀 방지) ④(컨트롤러 결의) 함수
 # 단위 검증만으로는 codex 러너 앞에 게이트가 실제로 서는지 증명하지 않으므로,
 # `docreview_state.py init`(reviewing-document.md 「선결」의 라운드 진입 실경로)도 같은
 # 익스플로잇 프로필을 거부하는지 잰다.
@@ -57,7 +57,7 @@ else
   no "양성 짝: design-doc 프로필이 거부됐다 — $(cat "$TMPD/err2")"
 fi
 
-# ③ 실사용 프로필 넷이 전부 통과한다(이 변경이 배포된 프로필을 깨지 않는다는 회귀 방지).
+# ③ 실사용 프로필 셋이 전부 통과한다(이 변경이 배포된 프로필을 깨지 않는다는 회귀 방지).
 n=0
 for p in "$REPO_ROOT"/plugins/*/references/docreview-profiles/*.md; do
   n=$((n+1))
@@ -67,7 +67,7 @@ for p in "$REPO_ROOT"/plugins/*/references/docreview-profiles/*.md; do
     no "배포 프로필 거부됨: ${p#"$REPO_ROOT"/} — $(cat "$TMPD/err3")"
   fi
 done
-assert_eq "$n" "4" "배포 프로필은 정확히 넷(design-doc·brief·seed·generic)"
+assert_eq "$n" "3" "배포 프로필은 정확히 셋(design-doc·brief·generic)"
 
 # ④ (컨트롤러 결의) 라운드 진입 실경로 — `docreview_state.py init` 이 reviewing-document.md
 # 「선결(1단계 앞, 매 라운드)」에 적힌 그대로다: `init --state-dir D --doc <doc> --profile
@@ -128,7 +128,7 @@ fi
 
 # ⑥ (Task 3c R34) 본문 — 탐지·재비판 agent 와 codex 러너가 함께 읽는 루브릭. 공백뿐이면
 # 러너가 `profile_body_empty` 로 fail-closed 하고 게이트도 같은 판정을 낸다. 양의 짝은 ③
-# (본문이 있는 배포 프로필 넷 통과).
+# (본문이 있는 배포 프로필 셋 통과).
 python3 - "$DD" "$TMPD/body-empty.md" <<'PY'
 import sys
 t = open(sys.argv[1], encoding="utf-8").read()
@@ -141,7 +141,7 @@ assert_eq "$rc" "2" "빈 본문(공백뿐) → profile-check rc 2"
 assert_file_grep "$TMPD/err6" 'profile_body_empty' "빈 본문 → 사유가 profile_body_empty 다"
 
 # ⑦ (Task 3c R43) 층 항목의 타입 — 러너는 문자열 목록이 아니면 멈춘다. 게이트도 같은 판정을 낸다
-# (`_str_list`). 양의 짝은 ③(배포 프로필 넷의 문자열 층 목록 통과).
+# (`_str_list`). 양의 짝은 ③(배포 프로필 셋의 문자열 층 목록 통과).
 for lk in layer1 layer2; do
   python3 - "$DD" "$TMPD/l-$lk.md" "$lk" <<'PY'
 import re, sys
@@ -186,7 +186,7 @@ assert_eq "$rc" "2" "양의 짝: 정규식 필드 fix_anchors 에 못 여는 괄
 assert_file_grep "$TMPD/err8b" 'bad_regex:fix_anchors' "양의 짝: 사유가 bad_regex:fix_anchors 다"
 
 # ── category 사람말 사상 커버리지 (AC19') ──────────────────────────────────
-# 렌더는 프로필별이 아니라 «엔진 하나»다. 그래서 사상 코퍼스는 네 프로필의 층 1·2 축
+# 렌더는 프로필별이 아니라 «엔진 하나»다. 그래서 사상 코퍼스는 세 배포 프로필의 층 1·2 축
 # 전부 + 엔진이 직접 만드는 category(frozen_change 등)다. 두 프로필로 좁히면 가장 흔한
 # 항목(얼림 검사가 잡은 변경)이 상시 advisory 경로가 된다.
 #
@@ -215,7 +215,8 @@ PY
 head_line="$(printf '%s\n' "$MISSING" | head -1)"
 n_prof_seen="$(printf '%s' "$head_line" | cut -d' ' -f1)"
 n_names="$(printf '%s' "$head_line" | cut -d' ' -f2)"
-if [ "${n_prof_seen:-0}" -ge 4 ] && [ "${n_names:-0}" -ge 25 ]; then
+# 배포 프로필은 셋이다(design-doc · brief · generic) — seed 프로필은 플러그인이 더는 싣지 않는다.
+if [ "${n_prof_seen:-0}" -ge 3 ] && [ "${n_names:-0}" -ge 25 ]; then
   ok "사상: 프로필 ${n_prof_seen}개에서 category ${n_names}개를 도출했다 (양의 짝 — 아래 판정이 공허하지 않다)"
 else
   no "사상: 프로필 ${n_prof_seen}개 · category ${n_names}개 — 도출이 무너졌다. 아래 판정이 공허하다"
