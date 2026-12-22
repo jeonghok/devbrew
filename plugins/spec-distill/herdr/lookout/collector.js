@@ -11,15 +11,16 @@ export function argv(boot, folders, { github }) {
   return ["-c", boot, "status", ...(github ? [] : ["--no-github"]), ...folders];
 }
 
-// 빈 줄을 건너뛴 첫 줄.
-function firstLine(text) {
-  const lines = typeof text === "string" ? text.split(/\r?\n/) : [];
-  return (lines.find((l) => l.trim() !== "") ?? "").trim();
+// 표준 오류에서 까닭이 든 한 줄 — 파이썬 오류(Traceback)와 인자 오류(usage)는 마지막 줄, 그 밖은 첫 줄. 빈 줄은 뺀다.
+function causeLine(text) {
+  const lines = (typeof text === "string" ? text.split(/\r?\n/) : []).map((l) => l.trim()).filter((l) => l !== "");
+  const last = lines.some((l) => l.startsWith("Traceback (")) || lines[0]?.startsWith("usage:");
+  return (last ? lines.at(-1) : lines[0]) ?? "";
 }
 
 // result = { code, stdout, stderr } — 끝난 명령의 것.
 export function parse({ code, stdout, stderr }) {
-  const err = firstLine(stderr);
+  const err = causeLine(stderr);
   if (code === 3) return { kind: "not-found", why: err };
   if (code !== 0) return { kind: "failed", why: W.line(W.exitCode(code), err) };
   let doc;
@@ -28,7 +29,7 @@ export function parse({ code, stdout, stderr }) {
   } catch {
     return { kind: "failed", why: W.line(W.unreadable, err) };
   }
-  if (!isObject(doc) || !Array.isArray(doc.repos)) return { kind: "failed", why: W.line(W.unreadable, err) };
+  if (!isObject(doc) || !Array.isArray(doc.repos) || !Number.isInteger(doc.schema)) return { kind: "failed", why: W.line(W.unreadable, err) };
   return { kind: "ok", doc };
 }
 

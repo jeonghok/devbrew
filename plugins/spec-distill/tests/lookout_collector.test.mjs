@@ -61,11 +61,15 @@ test("parse: JSON that is not an object with a repos list fails", () => {       
   }
 });
 
-test("parse: a failure's reason carries the exit code and the first line of stderr", () => {   // 더한 시험
-  const got = parse({ code: 1, stdout: "", stderr: "Traceback (most recent call last):\n  File x\n" });
-  assert.ok(got.why.includes("1"), got.why);
-  assert.ok(got.why.includes("Traceback (most recent call last):"), got.why);
-  assert.ok(!got.why.includes("File x"), got.why);              // 첫 줄만
+test("parse: a failure's reason carries the exit code and the line that holds the cause", () => {   // 더한 시험
+  const trace = "Traceback (most recent call last):\n  File x\nPermissionError: [Errno 13] /w\n\n";
+  for (const stderr of [trace, `warn: 먼저 나온 줄\n${trace}`]) {                                // 파이썬 오류 — 마지막 줄
+    assert.equal(parse({ code: 1, stdout: "", stderr }).why, W.line(W.exitCode(1), "PermissionError: [Errno 13] /w"));
+  }
+  const usage = "usage: lookout_collect.py [-h]\nlookout_collect.py: error: unrecognized arguments: --x\n";
+  assert.equal(parse({ code: 2, stdout: "", stderr: usage }).why, W.line(W.exitCode(2), "lookout_collect.py: error: unrecognized arguments: --x"));
+  const plain = parse({ code: 1, stdout: "", stderr: "python3: 없음\n덧붙인 줄" });               // 그 밖은 첫 줄
+  assert.equal(plain.why, W.line(W.exitCode(1), "python3: 없음"));
   const killed = parse({ code: 137, stdout: '{"repos": []}', stderr: "" });   // 0 이 아니면 출력이 맞아도 실패
   assert.equal(killed.kind, "failed");
   assert.ok(killed.why.includes("137"), killed.why);
@@ -95,6 +99,13 @@ test("settle: a document that breaks accept ends as a failure that keeps the las
     assert.deepEqual([got.doc === first.doc, got.at, got.github_at], [true, 10, 10]);
     assert.ok(typeof got.error === "string" && got.error.length > 0, String(got.error));
   }
+});
+
+test("parse: a document without a schema number is not the collector's output (더한 시험)", () => {   // 설계 §3
+  for (const schema of [undefined, null, "2", 2.5]) {
+    assert.deepEqual(parse({ code: 0, stdout: JSON.stringify({ schema, repos: [] }), stderr: "" }), { kind: "failed", why: W.unreadable });
+  }
+  for (const schema of [1, 9]) assert.equal(parse({ code: 0, stdout: JSON.stringify({ schema, repos: [] }), stderr: "" }).kind, "ok");
 });
 
 // 마지막 리뷰 「화면 글」 — JSON 이 아닌 출력과 레포 목록이 없는 출력은 사용자에게 같은 일이다(받은 내용을 읽지 못했다).
