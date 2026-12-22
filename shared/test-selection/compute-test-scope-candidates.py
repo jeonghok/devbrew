@@ -95,7 +95,7 @@ def git_out(args, what):
     try:
         res = subprocess.run(GIT + args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
     except OSError as e:
-        die4(what + " — git 을 실행하지 못했다(" + str(e) + ")")
+        die4(what + " — git 을 실행하지 못했다(" + reason(e) + ")")
     if res.returncode != 0:
         die4(what)
     return res.stdout
@@ -190,14 +190,16 @@ def read_heads_tree(locks):
     failed = " · git 이 종료 코드 " + str(rc) + " 로 끝났다" if rc != 0 else ""
     out, pos = res.stdout, 0
     for n, oid in blobs:
+        # 머리 줄은 「<oid> blob <크기>」 한 꼴과 통째로 맞춘다 — 크기는 ASCII 숫자 1–20자리. 맞지 않으면 모두 같은 길이다.
         nl = out.find(b"\n", pos)
         line = out[pos:nl] if nl >= 0 else out[pos:]
-        header = line.split(b" ") if nl >= 0 else []
-        if (len(header) != 3 or header[0] != oid.encode("ascii") or header[1] != b"blob"
-                or not header[2].isdigit()):
-            got = line.decode("utf-8", "replace").strip()
-            unreadable_lock(n, ("git 의 답: " + show(got) if got else "git 이 답하지 않았다") + failed)
-        size = int(header[2])
+        prefix = oid.encode("ascii") + b" blob "
+        digits = line[len(prefix):]
+        if (nl < 0 or not line.startswith(prefix) or not 1 <= len(digits) <= 20
+                or not digits.isdigit()):
+            got = "git 의 답: 「" + show(line.decode("utf-8", "replace")) + "」" if pos < len(out) else "git 이 답하지 않았다"
+            unreadable_lock(n, got + failed)
+        size = int(digits)
         body = out[nl + 1:nl + 1 + size]
         if len(body) != size:
             unreadable_lock(n, "git 이 준 내용이 선언한 크기보다 짧다" + failed)

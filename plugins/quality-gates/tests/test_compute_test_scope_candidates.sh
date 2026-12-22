@@ -655,6 +655,35 @@ case_topic_git_answer_names_the_lock() {
   assert_contains "$err" "종료 코드 1" "topic_git_answer: 크기 칸이 숫자가 아니면 git 의 종료 코드를 싣는다"
   assert_not_contains "$err" "Traceback" "topic_git_answer: 크기 칸이 숫자가 아니어도 예외로 죽지 않는다"
   S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_answer: mktemp 실패"; rmrepo; return; }
+  batch_git "$S" 0 '"$G" "$@" | { IFS= read -r h; printf "%s abc\n" "${h% *}"; cat; }'
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null ); rc=$?
+  rm -rf "$S"
+  assert_eq "$rc" "4" "topic_git_answer: git 이 0 으로 끝나도 답 줄이 꼴 밖이면 exit 4"
+  assert_contains "$err" "$oid blob abc" "topic_git_answer: git 이 0 으로 끝나도 git 의 답 줄을 싣는다"
+  assert_not_contains "$err" "종료 코드" "topic_git_answer: git 이 0 으로 끝나면 종료 코드를 싣지 않는다"
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_answer: mktemp 실패"; rmrepo; return; }
+  batch_git "$S" 1 '"$G" "$@" | { IFS= read -r h; printf "%s\t\n" "$h"; cat; }'
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null ); rc=$?
+  rm -rf "$S"
+  assert_eq "$rc" "4" "topic_git_answer: 크기 뒤에 탭이 붙으면 exit 4"
+  assert_contains "$err" "lib/tests/test_lock.sh" "topic_git_answer: 크기 뒤에 탭이 붙으면 그 락의 경로를 싣는다"
+  assert_contains "$err" '\t」' "topic_git_answer: 크기 뒤의 탭을 지우지 않고 보이게 싣는다"
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_answer: mktemp 실패"; rmrepo; return; }
+  batch_git "$S" 1 '"$G" "$@" | { IFS= read -r h; printf "%s %04301d\n" "${h% *}" 7; cat; }'
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null ); rc=$?
+  rm -rf "$S"
+  assert_eq "$rc" "4" "topic_git_answer: 크기 칸이 아주 긴 숫자면 exit 4"
+  assert_contains "$err" "lib/tests/test_lock.sh" "topic_git_answer: 크기 칸이 아주 긴 숫자여도 그 락의 경로를 싣는다"
+  assert_contains "$err" "$oid blob 0000" "topic_git_answer: 크기 칸이 아주 긴 숫자여도 git 의 답 줄을 싣는다"
+  assert_not_contains "$err" "Traceback" "topic_git_answer: 크기 칸이 아주 긴 숫자여도 예외로 죽지 않는다"
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_answer: mktemp 실패"; rmrepo; return; }
+  batch_git "$S" 1 'cat >/dev/null; printf "   \n"'
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null ); rc=$?
+  rm -rf "$S"
+  assert_eq "$rc" "4" "topic_git_answer: 답 줄이 공백뿐이면 exit 4"
+  assert_contains "$err" "「   」" "topic_git_answer: 답 줄이 공백뿐이면 그 공백을 지우지 않고 싣는다"
+  assert_not_contains "$err" "git 이 답하지 않았다" "topic_git_answer: 공백뿐인 답을 답하지 않았다고 하지 않는다"
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_answer: mktemp 실패"; rmrepo; return; }
   batch_git "$S" 128 'cat >/dev/null'
   out=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
   err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null )
@@ -905,6 +934,11 @@ case_baseline_failure_states_reason() {
   assert_contains "$err" "종료 코드 3" "baseline_reason: 기준선 스크립트의 종료 코드를 싣는다"
   assert_contains "$err" "baseline-boom" "baseline_reason: 기준선 스크립트의 stderr 마지막(빈 줄 아닌) 줄을 싣는다"
   assert_not_contains "$err" "baseline-first" "baseline_reason: 그 앞 줄은 싣지 않는다"
+  printf '#!/bin/bash\nexit 3\n' > "$W/resolve-baseline.sh"; chmod +x "$W/resolve-baseline.sh"
+  err=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>&1 >/dev/null ); rc=$?
+  assert_eq "$rc" "4" "baseline_reason: 기준선 스크립트가 stderr 없이 실패해도 exit 4"
+  assert_contains "$err" "종료 코드 3 로 끝났다" "baseline_reason: stderr 가 없어도 종료 코드를 싣는다"
+  assert_not_contains "$err" "끝났다 —" "baseline_reason: stderr 가 없으면 덧붙일 줄을 지어내지 않는다"
   rm -rf "$W"; rmrepo
 }
 # `# guards:` 선언 줄에 NUL 이 든 락은 선언을 글롭으로 나눌 수 없다 — exit 4 이고, bash 탓이 아니라 그 락의 이름을 댄다.
