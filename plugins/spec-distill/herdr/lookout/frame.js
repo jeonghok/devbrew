@@ -20,12 +20,13 @@ const machineName = (machine) => machine ?? W.thisComputer;
 // 맨 위 줄 — 제목 · 수 넷 · 가장 오래 기다린 세션 · 알림 · 지난 시간과 「새로 고침」.
 function topBar(t, view) {
   const c = counts(view.sessions);
-  const prs = openCount(view.states);
+  const prs = openCount(view.states, view.folders);
   const first = waiting(view.sessions)[0] ?? null;
   const newer = [...view.states.values()].some((s) => s?.schema === "newer");
   const at = receivedAt(view.states);   // 자료를 한 번이라도 받았을 때만 「n초 전 갱신」
   const nums = W.line(W.withCount(W.status.blocked, c.blocked), W.withCount(W.status.working, c.working),
-    W.withCount(W.status.done, c.done), prs.more ? W.openPrsAtLeast(prs.n) : W.openPrs(prs.n));
+    W.withCount(W.status.done, c.done),
+    prs.n === null ? W.openPrsUnknown : prs.more ? W.openPrsAtLeast(prs.n) : W.openPrs(prs.n));
   const oldest = first === null ? div().flex_1() : h_flex().id("top-waiting").flex_1().min_w(0).items_center().gap(6)
     .px(8).py(2).rounded(4).hover((s) => s.bg(t.hover))
     .on_click((_e, cx) => view.go({ view: "inbox", pick: first.address }, cx))
@@ -109,6 +110,7 @@ function machineNotes(t, view) {
     let folders = [];
     if (state?.missing) {
       lines.push(W.collectorMissing);
+      if (state.missing.why) lines.push(state.missing.why);
       folders = list(state.missing.folders);
     } else if (state?.error != null) {
       lines.push(W.machineFailed(machineName(machine), state.error));

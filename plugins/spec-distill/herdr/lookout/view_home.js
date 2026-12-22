@@ -3,7 +3,7 @@
 import { div } from "gpui-kit";
 import { HoverCard, h_flex, v_flex } from "gpui-base";
 import { COLUMNS, columnOf, mergeCount, stageBar } from "./board.js";
-import { todo } from "./github.js";
+import { received, todo } from "./github.js";
 import { firstPending, noRoadmapsNote } from "./store.js";
 import { options, reason, waiting } from "./waiting.js";
 import { W } from "./words.js";
@@ -75,8 +75,8 @@ function stageBarOf(t, counts) {
 }
 
 // 에픽 카드 — 번호 · 제목 · 단계 낱말 · 머지 수. 올리면 뜬다.
-function epicCard(t, epic, cut) {
-  const merge = mergeText(mergeCount(epic, cut));
+function epicCard(t, epic, cut, known) {
+  const merge = mergeText(mergeCount(epic, cut, known));
   return v_flex().gap(4).p(10).w(280).rounded(6).border(1).border_color(t.border).bg(t.popover)
     .child(h_flex().gap(6).text_size(SIZE.body).text_color(t.foreground)
       .child(div().flex_none().font_semibold().child(epic.id ?? ""))
@@ -86,7 +86,7 @@ function epicCard(t, epic, cut) {
 }
 
 // 로드맵 한 줄 — 제목과 점 줄(점 하나가 에픽 하나). team 형식은 이름만.
-function roadmapRow(t, id, roadmap, cut) {
+function roadmapRow(t, id, roadmap, cut, known) {
   const epics = roadmap.layout === "team" ? [] : list(roadmap.epics).filter(isObject);
   return h_flex().items_center().gap(10)
     .child(h_flex().w(200).flex_none().items_center().gap(6)
@@ -95,7 +95,7 @@ function roadmapRow(t, id, roadmap, cut) {
     .child(h_flex().flex_wrap().items_center().gap(6).children(epics.map((epic) =>
       HoverCard.new(`${id}|${epic.id}`).open_delay(250)
         .trigger(div().w(12).h(12).rounded(6).bg(stageColor(t, columnOf(epic.stage) ?? "unknown")))
-        .content(epicCard(t, epic, cut)))));
+        .content(epicCard(t, epic, cut, known)))));
 }
 
 function progressBlock(t, entry) {
@@ -107,7 +107,7 @@ function progressBlock(t, entry) {
     .child(repoMark(t, `home-progress-${entry.key}`, entry))
     .when(bar !== null, (el) => el.child(bar))
     .child(stageLegend(t, counts))
-    .children(roadmaps.map((roadmap) => roadmapRow(t, `home-epic-${entry.key}|${roadmap.key}`, roadmap, cut)));
+    .children(roadmaps.map((roadmap) => roadmapRow(t, `home-epic-${entry.key}|${roadmap.key}`, roadmap, cut, received(entry.repo))));
 }
 
 // 로드맵이 하나도 없으면 noRoadmapsNote 가 고른 글만 — 확인하지 못했으면 아무것도 쓰지 않는다.

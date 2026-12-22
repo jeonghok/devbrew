@@ -9,6 +9,7 @@ export const W = {
   line: (...parts) => parts.filter((p) => p !== null && p !== undefined && p !== "").join(" · "),
   openPrs: (n) => `열린 PR ${n}`,
   openPrsAtLeast: (n) => `열린 PR ${n} 이상`,
+  openPrsUnknown: "열린 PR 모름",
   updatedAgo: (n) => `${n}초 전 갱신`,
   updating: "갱신 중",
   refresh: "새로 고침",
@@ -88,6 +89,7 @@ export const W = {
   // 전체 보드
   prs: (m, t) => `PR ${m}/${t} 머지`,
   prsAtLeast: (m, t) => `PR ${m} 이상 / ${t} 머지`,
+  prsUnknown: "PR 머지 수 모름",
   prsOver: (m, t) => `PR ${m} 머지 · 브랜치 ${t}`,
   prsOverAtLeast: (m, t) => `PR ${m} 이상 머지 · 브랜치 ${t}`,
   unknownStage: (id, why) => `알 수 없음 — ${id} ${why}`,

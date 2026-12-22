@@ -28,6 +28,7 @@ export function stageColor(t, column) {
 // 에픽의 머지 수 글 — board.js 의 mergeCount 가 낸 값(null 이면 null).
 export function mergeText(m) {
   if (m === null) return null;
+  if (m.merged === null) return W.prsUnknown;
   if (m.over) return m.atLeast ? W.prsOverAtLeast(m.merged, m.total) : W.prsOver(m.merged, m.total);
   return m.atLeast ? W.prsAtLeast(m.merged, m.total) : W.prs(m.merged, m.total);
 }

@@ -1,6 +1,8 @@
 // 열린 PR 을 할 일로 묶고 PR 표지의 상태 · 링크 · 열린 PR 수를 낸다(설계 §8 · AC21 · AC26 · AC15).
 // herdr 를 부르지 않는다(node 가 그대로 읽는다). GitHub 의 낱말은 수집기(lookout_github.py)가 실은 그대로다.
 
+import { problemsOf } from "./store.js";
+
 const list = (v) => (Array.isArray(v) ? v : []);
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -69,16 +71,29 @@ export function safeUrl(url) {
   return typeof url === "string" && url.startsWith("https://github.com/") ? url : null;
 }
 
-// states: Map<머신 이름 | null, MachineState>. 모든 레포의 열린 PR 수와, 열린 PR 을 다 읽지 못한 레포(`prs_more`)가 있는지.
-export function openCount(states) {
+// 그 레포의 GitHub 자료를 한 번이라도 받았는가(조회가 실패하면 store.js 가 앞 값을 둔다).
+export const received = (repo) => isObject(repo?.github);
+
+// 모든 레포의 열린 PR 수 { n, more } — more 는 다 읽지 못한 레포(`prs_more`)나 아직 받지 못한 것이 있는지.
+// 받은 레포가 하나도 없고 받지 못한 것이 있으면 n 은 null 이다 — 0 이라 하지 않는다(결정 B48).
+// states: Map<머신 이름 | null, MachineState> · folders: 폴더가 있는 머신(Map 의 열쇠).
+export function openCount(states, folders = new Map()) {
   let n = 0;
+  let any = false;
   let more = false;
-  for (const state of states?.values() ?? []) {
-    for (const repo of list(state?.doc?.repos).filter(isObject)) {
-      if (!isObject(repo.github)) continue;
+  let missing = [...folders.keys()].some((machine) => !states.has(machine));   // 첫 수집이 끝나지 않은 머신
+  for (const state of states.values()) {
+    // 문서를 받지 못한 머신 · 레포인지 확인하지 못한 폴더가 있는 머신
+    if (state.doc == null || problemsOf(state, null).some((p) => p.part === "roadmap")) missing = true;
+    for (const repo of list(state.doc?.repos).filter(isObject)) {
+      if (!received(repo)) {
+        missing = true;
+        continue;
+      }
+      any = true;
       n += list(repo.github.prs).length;
       if (repo.github.prs_more === true) more = true;
     }
   }
-  return { n, more };
+  return !any && missing ? { n: null, more: false } : { n, more: more || missing };
 }

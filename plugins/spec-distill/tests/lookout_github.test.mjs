@@ -77,7 +77,7 @@ test("only github.com links are links", () => {                                 
                      " https://github.com/o/r", "", null, undefined, 7]) assert.equal(safeUrl(bad), null, String(bad));
 });
 
-test("openCount adds repos and remembers an unfinished list", () => {               // AC26
+test("openCount adds repos and remembers an unfinished list", () => {               // AC26 · B48
   assert.deepEqual(openCount(statesWith([{ prs: [1, 2], prs_more: false }, { prs: [3], prs_more: true }, null])), { n: 3, more: true });
   assert.deepEqual(openCount(statesWith([])), { n: 0, more: false });
 });
@@ -137,14 +137,29 @@ test("reviewOf gives no mark for words it does not know (더한 시험)", () => 
   assert.equal(mergeOf(pr({ mergeable: "MERGEABLE", merge_state: "DIRTY" })), "conflict");
 });
 
-test("openCount adds every machine; a repo with no GitHub adds nothing (더한 시험)", () => {   // AC26
+test("openCount: never received is not zero, and part of it is a lower bound (더한 시험)", () => {   // 결정 B48
+  const zero = { prs: [], prs_more: false };
+  const unknown = { n: null, more: false };
+  const lost = { doc: null, at: null, github_at: null, schema: "same", error: "꺼져 있음", missing: null, github_notes: {} };
+  assert.deepEqual(openCount(statesWith([zero])), { n: 0, more: false });                     // 받은 결과가 정말 0
+  assert.deepEqual(openCount(statesWith([null])), unknown);
+  assert.deepEqual(openCount(new Map([["lab", lost]])), unknown);                              // 문서를 받지 못한 머신뿐
+  assert.deepEqual(openCount(new Map(), new Map([[null, ["/w"]]])), unknown);                  // 첫 수집이 끝나지 않았다
+  assert.deepEqual(openCount(statesWith([zero, null])), { n: 0, more: true });
+  assert.deepEqual(openCount(statesWith([zero]), new Map([[null, ["/w"]], ["lab", ["/far"]]])), { n: 0, more: true });
+  const unread = statesWith([]);                                                               // 레포인지 확인하지 못한 폴더뿐
+  unread.get(null).doc.problems = [{ repo: "/w", part: "roadmap", ref: "", reason: "git 확인 실패" }];
+  assert.deepEqual(openCount(unread), unknown);
+  assert.deepEqual(openCount(new Map([[null, { ...machineState([zero]), error: "이번 수집 실패" }]])), { n: 0, more: false });   // 앞서 받은 자료가 있다
+});
+
+test("openCount adds every machine; a repo with no GitHub makes it a lower bound (더한 시험)", () => {   // AC26
   const states = new Map([
     [null, machineState([{ prs: [1], prs_more: false }])],
     ["mac2", machineState([{ prs: [2, 3, 4], prs_more: false }, null])],
     ["mac3", { doc: null, at: 0, github_at: null, schema: "same", error: "꺼져 있음", missing: null, github_notes: {} }],
   ]);
-  assert.deepEqual(openCount(states), { n: 4, more: false });
-  assert.deepEqual(openCount(statesWith([null])), { n: 0, more: false });
+  assert.deepEqual(openCount(states), { n: 4, more: true });
   assert.deepEqual(openCount(statesWith([{ prs: [], prs_more: true }], "mac2")), { n: 0, more: true });
   assert.deepEqual(openCount(new Map()), { n: 0, more: false });
 });

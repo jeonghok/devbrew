@@ -169,7 +169,8 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 |---|---|---|---|
 | 제목 | Lookout | 늘 | 설계 |
 | 맨 위 줄 | 입력 대기 `<n>` · 작업 중 `<n>` · 턴 종료 `<n>` · 열린 PR `<n>` | 늘 | 설계 |
-| 맨 위 줄 | 열린 PR `<n>` 이상 | 열린 PR 을 다 읽지 못한 레포가 있을 때 | 설계(「이상」) |
+| 맨 위 줄 | 열린 PR `<n>` 이상 | 열린 PR 을 다 읽지 못한 레포가 있거나, 일부 머신 · 레포의 GitHub 자료를 한 번도 받지 못했을 때 | 설계(「이상」 · 결정 B48) |
+| 맨 위 줄 | 열린 PR 모름 | GitHub 자료를 한 번도 받지 못했을 때 | 설계(결정 B48) |
 | 맨 위 줄 | `<세션 이름>` · `<대기 사유>` · `<기다린 시간>` | 입력 대기 세션이 하나라도 있을 때 | 설계 |
 | 맨 위 줄 | `<n>`초 전 갱신 | 자료를 한 번이라도 받았을 때 | 설계(결정 B36) |
 | 맨 위 줄 | 갱신 중 | 수집기가 도는 동안 | 설계(결정 B36) |
@@ -193,7 +194,7 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 | 맡은 곳 | 브랜치로 짐작 | 브랜치 이름으로 에픽에 이었을 때 | 설계 |
 | 모델 · effort · 컨텍스트 | 확인할 수 없음 | 수집기가 그 값을 읽지 못했을 때 | 설계 |
 | 컨텍스트 | `<n>`k 토큰 | 값이 있을 때 | 계획 |
-| 머신 | 이 머신에서 spec-distill 을 찾지 못했습니다 | 그 머신에서 수집기를 찾지 못했을 때. 아래에 그 머신의 터미널 폴더를 적는다 | 설계 |
+| 머신 | 이 머신에서 spec-distill 을 찾지 못했습니다 | 그 머신에서 수집기를 찾지 못했을 때. 아래에 수집기가 준 까닭과 그 머신의 터미널 폴더를 적는다 | 설계 |
 | 머신 | `<머신 이름>` 의 현황을 가져오지 못했습니다 — `<이유>` | 그 머신의 수집이 실패했을 때 | 계획 |
 | 머신 · 레포 · 로드맵 | 이전 내용을 보여 줍니다 | 이번에 읽지 못해 앞서 받은 자료를 그대로 보일 때 | 계획 |
 | 레포 | 이 머신의 spec-distill 이 옛 버전입니다 | 화면이 아는 것보다 작은 출력 꼴 번호를 받았을 때 | 설계(결정 B36) |
@@ -257,6 +258,7 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 | 카드 | `<에픽 번호>` `<제목>` · `<단계 낱말 그대로>` | 에픽마다 | 설계 |
 | 카드 | PR `<m>`/`<t>` 머지 | 보통 | 설계 |
 | 카드 | PR `<m>` 이상 / `<t>` 머지 | 그 레포의 GitHub 조회가 중간에 실패했을 때 | 설계(결정 B34) |
+| 카드 | PR 머지 수 모름 | 그 레포의 GitHub 자료를 한 번도 받지 못했고 머지된 것으로 적힌 PR 도 없을 때 | 설계(결정 B48) |
 | 카드 | PR `<m>` 머지 · 브랜치 `<t>` | 머지 수가 전체 수를 넘을 때 | 설계(결정 B35) |
 | 카드 | PR `<m>` 이상 머지 · 브랜치 `<t>` | 위 둘이 함께일 때 | 계획 |
 | 카드 | `<맡은 세션의 상태>` · `<모델>` | 맡은 세션이 있을 때 | 설계 |
@@ -972,7 +974,7 @@ git commit -m "feat(spec-distill): Lookout 이 herdr 의 터미널 정보에서 
 - Produces: `accept(prev: MachineState | null, doc, { github: boolean, at: number }) -> MachineState` — 수집기 출력 하나를 받는다. `github` 은 이번 수집이 GitHub 을 물었는지다.
   - `schema`: `doc.schema` 가 `KNOWN_SCHEMA` 보다 크면 `"newer"`, 작으면 `"older"`, 같으면 `"same"`.
   - GitHub 을 묻지 않은 수집(`github: false`)이면 레포마다(`common` 으로 맞춘다) 앞 값을 잇는다: `github` · `github_state` 는 앞의 것, 로드맵(`key`)의 `issues` 는 앞의 것, 에픽(`id`)의 PR(`number`)마다 `opened_at` · `merged_at` · `url` 이 null 이면 앞의 것. `github_at` · `github_notes` 는 그대로 둔다.
-  - GitHub 을 물은 수집이면 `github_at` 은 `at`, `github_notes` 는 레포마다 그 레포의 `part: "github"` 사유 글들. 그 레포의 `github_state` 가 `"failed"` 이고 앞 값의 `github` 이 있으면 앞의 `github` 을 둔다.
+  - GitHub 을 물은 수집이면 `github_at` 은 `at`, `github_notes` 는 레포마다 그 레포의 `part: "github"` 사유 글들. 그 레포의 `github_state` 가 `"failed"` 이고 앞 값의 `github` 이 있으면 앞의 `github` 을 두고, 로드맵의 `issues` 와 에픽의 PR · 머지 수도 위의 GitHub 을 묻지 않은 수집처럼 앞 값을 잇는다.
   - 사유가 실린 로드맵은 앞 값을 둔다: 앞 자료에 있던 로드맵이 새 자료에 없고, 그 레포의 `problems` 에 `part: "roadmap"` 이고 `ref` 가 그 로드맵의 `path` 이거나 `""` 인 줄이 있으면, 앞의 로드맵 항목을 `stale: true` 와 함께 넣는다. 사유 없이 사라진 로드맵은 넣지 않는다.
   - 세션을 싣지 못한 레포: 그 레포에 걸린 `part: "sessions"` 줄이 있으면(`repo` 가 null 인 줄은 모든 레포에 걸린다 — 세션 목록 자체를 받지 못했다) 그 레포에 `sessions_unread: true` 를 붙이고, 앞 자료에 같은 `common` 의 레포가 있으면 `sessions` 는 앞의 것을 둔다.
   - 레포의 `name` · `top` · `github_url` 이 null 이면 앞 자료의 같은 레포 값을 쓴다(읽기를 시작하지 못한 레포는 이 칸들이 비어 온다 — Task 3 · 넘김 글 2).
@@ -1280,10 +1282,10 @@ git commit -m "feat(spec-distill): Lookout 의 세션 잇기 · 역할 · 입력
 - Produces: `mergeOf(pr) -> "conflict" | "behind" | "blocked" | "ready" | null` — `mergeable` `CONFLICTING` 또는 `merge_state` `DIRTY` → conflict · `BEHIND` → behind · `BLOCKED` → blocked · `CLEAN` · `HAS_HOOKS` → ready · 그 밖 null.
 - Produces: `reviewOf(pr) -> "approved" | "changes" | "required" | null`.
 - Produces: `safeUrl(url) -> string | null` — 글이고 `https://github.com/` 로 시작할 때만 그 글.
-- Produces: `openCount(states) -> { n, more }` — 모든 레포의 열린 PR 수와, 다 읽지 못한 레포가 있는지.
+- Produces: `openCount(states, folders) -> { n, more }` — 모든 레포의 열린 PR 수와, 다 읽지 못했거나 아직 받지 못한 레포 · 머신이 있는지. GitHub 자료를 받은 레포가 하나도 없고 받지 못한 것이 있으면 `n` 은 null 이다(결정 B48).
 - Produces: `COLUMNS = ["wait", "design", "plan", "build", "done"]`.
 - Produces: `columnOf(stage: string | null) -> string | null` — 대기 · 준비 → wait · 「설계」 로 시작 → design · 「계획」 으로 시작 → plan · 구현 중 · 구현 끝 · PR · 「일부 머지」 로 시작 · 진행 중 · 결과 받음 → build · 머지됨 · 끝남 → done · 「알 수 없음」 과 그 밖의 낱말 → null.
-- Produces: `mergeCount(epic, cut: boolean) -> { merged, total, over, atLeast } | null` — `over` 는 `merged > total`, `atLeast` 는 `cut`. `merged` 와 `total` 이 둘 다 0 이면 null(보이지 않는다). `cut` 은 그 레포의 `github_notes` 가 하나라도 있는지다.
+- Produces: `mergeCount(epic, cut: boolean, known = true) -> { merged, total, over, atLeast } | null` — `over` 는 `merged > total`, `atLeast` 는 `cut` 이거나 `known` 이 거짓. `known` 은 그 레포의 GitHub 자료를 한 번이라도 받았는지이고, 거짓인데 `merged` 가 0 이면 `merged` 를 null 로 낸다(결정 B48). `merged` 와 `total` 이 둘 다 0 이면 null(보이지 않는다). `cut` 은 그 레포의 `github_notes` 가 하나라도 있는지다.
 - Produces: `stageBar(roadmaps) -> { wait, design, plan, build, done, unknown }` — team 형식 로드맵은 세지 않는다.
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
@@ -1402,7 +1404,7 @@ git commit -m "feat(spec-distill): Lookout 의 PR 묶기 · 단계 칸 · 머지
   - `wantsGithub(state: MachineState | null, now, manual: boolean) -> boolean` — 사용자가 「새로 고침」 을 눌렀거나, GitHub 을 물은 적이 없거나, 물은 뒤 `GITHUB_EVERY` 가 지났을 때 참.
 - Produces: `collector.js`(herdr 를 부르지 않는다)
   - `argv(boot: string, folders: string[], opts: { github: boolean }) -> string[]` — `python3` 에 넘길 인자: `["-c", boot, "status", ...(github ? [] : ["--no-github"]), ...folders]`. 그 밖의 인자는 없다(결정 B37).
-  - `parse(result: { code, stdout, stderr }) -> { kind: "ok", doc } | { kind: "not-found", why } | { kind: "failed", why }` — 종료 코드 3 이면 `not-found`(이유는 표준 오류의 첫 줄), 0 이고 표준 출력이 `repos` 목록을 가진 JSON 객체면 `ok`, 그 밖은 `failed`(이유는 종료 코드와 표준 오류의 첫 줄, JSON 이 아니면 그 사실).
+  - `parse(result: { code, stdout, stderr }) -> { kind: "ok", doc } | { kind: "not-found", why } | { kind: "failed", why }` — 종료 코드 3 이면 `not-found`(이유는 표준 오류의 첫 줄), 0 이고 표준 출력이 `repos` 목록과 정수 `schema` 를 가진 JSON 객체면 `ok`, 그 밖은 `failed`(이유는 종료 코드와 표준 오류에서 까닭이 든 줄 — 파이썬 오류와 인자 오류는 마지막 줄, 그 밖은 첫 줄. 받은 내용을 읽지 못했으면 그 사실).
 - Produces: `main.js` 의 주기
   - 시작 글은 처음 한 번 `readTextFile(<herdr 홈>/mods/lookout/boot.py)` 로 읽는다.
   - 머신 하나의 수집: `exec("python3", argv(…), { on: <머신>, timeout: EXEC_TIMEOUT })` 를 부르고 `parse` 한다. `exec` 가 거절하면(머신에 닿지 못함 · `python3` 없음) 그 이유로 `failed`.
@@ -1758,7 +1760,7 @@ git commit -m "feat(spec-distill): Lookout 세션 — 레포 › 로드맵으로
 **Interfaces:**
 - Produces: `board.js` 에 `lanes(states, list: Session[]) -> [{ machine, repo, roadmap, team, columns: { wait, design, plan, build, done }, unknown: [epic], … }]` — 레포(받은 차례) › 로드맵(받은 차례)마다 한 줄. 칸마다 그 칸의 에픽을 받은 차례로. 에픽마다 `count`(`mergeCount` — `cut` 은 그 레포의 `github_notes`)와 `owners`(`roadmap` 과 `epic_id` 가 그 에픽인 세션)를 붙인다. team 형식 로드맵은 `team: true` 이고 칸이 비어 있다.
 - Produces: `view_board.js` 의 `render(t, view)` — 레포마다 머리(이름 · 머신 표지), 로드맵마다 한 줄에 칸 다섯.
-  - 카드: 에픽 번호와 제목 · 단계 낱말(컨트롤 플레인이 낸 그대로) · 머지 수(「화면 글 목록」 의 네 꼴) · 맡은 세션의 상태 점과 모델. 맡은 세션이 브랜치 이름으로 이어진 것이면(`guessed`) 그 세션 옆에 「브랜치로 짐작」 을 적는다(§7 · Anti-goals — 짐작을 사실처럼 보이지 않는다).
+  - 카드: 에픽 번호와 제목 · 단계 낱말(컨트롤 플레인이 낸 그대로) · 머지 수(「화면 글 목록」 의 다섯 꼴) · 맡은 세션의 상태 점과 모델. 맡은 세션이 브랜치 이름으로 이어진 것이면(`guessed`) 그 세션 옆에 「브랜치로 짐작」 을 적는다(§7 · Anti-goals — 짐작을 사실처럼 보이지 않는다).
   - 줄 아래: 「알 수 없음」 에픽은 번호와 사유(`reason`)를 칸 밖에 따로 보인다(§3).
   - team 형식 로드맵은 이름과 글 한 줄만 보인다.
   - 카드는 누를 수 없다(계획 3).

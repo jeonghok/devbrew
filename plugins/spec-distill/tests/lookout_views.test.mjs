@@ -275,6 +275,33 @@ test("repos without a roadmap: the note needs every machine read, and every road
   assert.deepEqual(says(bare([{ repo: "/w", part: "roadmap", ref: "", reason: "지도를 읽지 못했다" }]), empty), [false, false]);
 });
 
+test("GitHub never received: the top bar and every epic card say so instead of zero", () => {            // 결정 B48
+  const shown = (github) => {
+    const { [""]: here } = structuredClone(FIXTURE.docs);
+    here.repos = here.repos.slice(0, 1);
+    here.problems = [];
+    Object.assign(here.repos[0], github);
+    here.repos[0].roadmaps = here.repos[0].roadmaps.slice(0, 1);
+    here.repos[0].roadmaps[0].epics = [{ ...here.repos[0].roadmaps[0].epics[0], prs: [], merged: 0, total: 2 }];
+    const { view } = viewOf({ ...FIXTURE, docs: { "": here } });
+    view.folders = new Map([[null, ["/w"]]]);
+    const cards = [...walk(homeView(THEME, view))].flatMap((n) => n.calls.filter(([name]) => name === "content").map(([, card]) => textsOf(card[NODE])));
+    return [textsOf(frame(THEME, view, null)[NODE]).join("|"), textsOf(boardView(THEME, view)[NODE]), cards.flat()];
+  };
+  const [bar, board, cards] = shown({ github: null, github_state: "failed" });
+  assert.ok(bar.includes(W.openPrsUnknown) && !bar.includes(W.openPrs(0)), bar);
+  for (const texts of [board, cards]) assert.ok(texts.includes(W.prsUnknown) && !texts.includes(W.prs(0, 2)), String(texts));
+  const [zero, zeroBoard, zeroCards] = shown({ github: { login: "me", open_issues: 0, prs: [], prs_more: false }, github_state: "ok" });
+  assert.ok(zero.includes(W.openPrs(0)), zero);                  // 양성 대조 — 받은 결과가 0
+  for (const texts of [zeroBoard, zeroCards]) assert.ok(texts.includes(W.prs(0, 2)), String(texts));
+});
+
+test("a machine whose collector was not found shows the reason it gave", () => {                         // §4 — 받은 까닭 그대로
+  const texts = (why) => textsOf(frame(THEME, withoutRepos({ lab: notFound(null, ["/far"], why) }).view, null)[NODE]);
+  assert.ok(texts("설치 기록이 없다: /x").includes("설치 기록이 없다: /x"));
+  assert.ok(!texts("").includes(""));                            // 까닭이 비었으면 빈 줄을 그리지 않는다
+});
+
 // 열린 PR 을 다 읽지 못한 레포는 묶음 머리의 수에도 「이상」 이 붙는다(AC26).
 test("home: each PR group count is a lower bound when more PRs were not read", () => {
   const labels = Object.values(W.groups);

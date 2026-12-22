@@ -329,7 +329,11 @@ class Check(unittest.TestCase):
         def t7_name(seed):                                  # 가장 오래 기다린 세션(t7 · 12분)의 이름 — 맨 위 줄은 엮어 그린다
             return changed(seed, lambda s: terminal_of(s, "t7").update(name=STRICT))
 
-        all_prs_read = changed(FIXTURE, lambda s: repo_of(s, "alpha")["github"].update(prs_more=False))
+        def read_all(s):                                    # alpha 는 끝까지 읽었고, 받은 적이 없던 gamma 도 받았다(B48)
+            repo_of(s, "alpha")["github"].update(prs_more=False)
+            repo_of(s, "gamma").update(github=dict(repo_of(s, "beta")["github"]), github_state="ok")
+
+        all_prs_read = changed(FIXTURE, read_all)
         conductor_here = changed(FIXTURE, lambda s: repo_of(s, "beta")["roadmaps"][0].update(conductor_session=None))
         cases = [  # (바꾼 글, 이름, SEED, 터져야 하나)
             ((), "가장 오래 기다린 세션의 이름(AC27)", t7_name(FIXTURE), True),
