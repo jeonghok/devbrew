@@ -1277,6 +1277,44 @@ g checkout -q -b v/st-del-edit "$SG" && g rm -q -- "$SI" && g commit -qm "과제
 assert_eq "$(gd st-del-edit st-ok)" "거절" "AC40: 단순 작업 — 되살리며 결정 줄 없이 목표를 고침 — 거절"
 assert_contains "$(cat "$T/gd.txt")" "목표 칸을 커밋 $(g rev-parse --short=8 v/st-del-edit) 가 \`결정\` 줄 없이 고쳤다" "AC40: 단순 작업 — 되살리며 결정 줄 없이 목표를 고침 — 사유가 그 커밋을 댄다"
 g checkout -q main
+# 지운 뒤 되살리기 전에 merge · 다른 커밋이 낀 꼴. 기본 브랜치는 옮기지 않고 갈라진 자리에서 낸 옆 ref(v/<k>-gap-main)를 GMAIN 으로 준다
+for c in "g|E1|$I1|$DG|에픽" "st|st-ok|$SI|$SG|단순 작업"; do
+  IFS='|' read -r k J F G L <<< "$c"
+  GM="v/$k-gap-main"
+  gb() { g checkout -q -b "v/$k-gap-$1" "$2"; }   # gb <이름> <바탕>
+  gm() { g merge -q --no-ff --no-commit "$1" > /dev/null 2>&1; }   # gm <ref> — 합치되 커밋하지 않는다
+  gr() { mkdir -p "$W/$(dirname "$F")" && g show "$G:$F" > "$W/$F" && g add -- "$F"; }   # 지우기 직전 판을 되살려 add 한다
+  gv() { GMAIN="$GM" gd "$k-gap-$1" "$J"; }   # gv <이름> — 판정 한 낱말
+  g checkout -q -b "$GM" "$(g merge-base "$G" main)" && put "docs/$k-gap-main.txt" "기본 브랜치의 다른 일" && g commit -qm "기본 브랜치의 다른 일" \
+    && gb del "$G" && g rm -q -- "$F" && g commit -qm "과제 파일 지움" \
+    && gb merged "v/$k-gap-del" && gm "$GM" && g commit -qm "지운 채 기본 브랜치를 합침" || no "변이 브랜치 $k-gap-merged 를 만들지 못했다"
+  gb back "v/$k-gap-merged" && gr && g commit -qm "글자 그대로 되살림" || no "변이 브랜치 $k-gap-back 을 만들지 못했다"
+  assert_eq "$(gv back)" "받음" "AC40: $L — 지운 채 기본 브랜치를 합친 뒤 글자 그대로 되살림 — 받음"
+  assert_contains "$(cat "$T/gd.txt")" "목표 칸을 커밋 ${G:0:8} 가 같은 커밋의 \`결정\` 줄과 함께 고쳤다" "AC40: $L — 합친 뒤 되살림 — 알림은 목표를 고친 커밋을 댄다"
+  gb edit "v/$k-gap-merged" && gr && goal_to "$J" "되살리며 고친 목표" && g commit -qm "되살리며 목표 고침" || no "변이 브랜치 $k-gap-edit 를 만들지 못했다"
+  assert_eq "$(gv edit)" "거절" "AC40: $L — 지운 채 합친 뒤 되살리며 결정 줄 없이 목표를 고침 — 거절"
+  assert_contains "$(cat "$T/gd.txt")" "목표 칸을 커밋 $(g rev-parse --short=8 "v/$k-gap-edit") 가 \`결정\` 줄 없이 고쳤다" "AC40: $L — 합친 뒤 결정 줄 없이 고침 — 사유가 그 커밋을 댄다"
+  gb dec "v/$k-gap-merged" && gr && goal_to "$J" "되살리며 고친 목표" && decide "$J" "- 결정 · 2026-12-01 · 「되살리며 목표 고침」" && g add -- "$F" \
+    && g commit -qm "되살리며 목표 고침 + 결정 줄" || no "변이 브랜치 $k-gap-dec 를 만들지 못했다"
+  assert_eq "$(gv dec)" "받음" "AC40: $L — 지운 채 합친 뒤 되살리며 결정 줄과 함께 목표를 고침 — 받음"
+  assert_contains "$(cat "$T/gd.txt")" "목표 칸을 커밋 $(g rev-parse --short=8 "v/$k-gap-dec") 가 같은 커밋의 \`결정\` 줄과 함께 고쳤다" "AC40: $L — 합친 뒤 결정 줄과 함께 고침 — 알림은 되살린 커밋을 댄다"
+  gb apart "v/$k-gap-del" && put "docs/$k-gap-apart.txt" "사이의 다른 일" && g commit -qm "사이의 다른 일" && gr && g commit -qm "글자 그대로 되살림" || no "변이 브랜치 $k-gap-apart 를 만들지 못했다"
+  assert_eq "$(gv apart)" "받음" "AC40: $L — 지움과 되살림 사이에 다른 커밋 — 받음"
+  gb inm "v/$k-gap-del" && gm "$GM" && gr && g commit -qm "merge 안에서 글자 그대로 되살림" || no "변이 브랜치 $k-gap-inm 을 만들지 못했다"
+  assert_eq "$(gv inm)" "받음" "AC40: $L — merge 커밋 안에서 지우기 직전 글자로 되살림 — 받음"
+  gb inm-edit "v/$k-gap-del" && gm "$GM" && gr && goal_to "$J" "merge 안에서 고친 목표" && g commit -qm "merge 안에서 되살리며 목표 고침" || no "변이 브랜치 $k-gap-inm-edit 를 만들지 못했다"
+  assert_eq "$(gv inm-edit)" "거절" "AC40: $L — merge 커밋 안에서 되살리며 목표를 고침 — 거절"
+  assert_contains "$(cat "$T/gd.txt")" "목표 칸을 merge 커밋 $(g rev-parse --short=8 "v/$k-gap-inm-edit") 안에서 손으로 고쳤다" "AC40: $L — merge 안 되살림 + 고침 — 사유가 그 merge 를 댄다"
+  # 두 갈래가 서로 다른 판에서 지움 — 어느 판을 이었는지 정할 수 없어 한쪽 글자로 되살려도 받지 않는다
+  gb other "$G~1" && goal_to "$J" "다른 갈래의 목표" && decide "$J" "- 결정 · 2026-12-01 · 「다른 갈래의 목표 고침」" && g add -- "$F" && g commit -qm "다른 갈래의 목표 고침" \
+    && g rm -q -- "$F" && g commit -qm "다른 갈래도 지움" && gb two "v/$k-gap-del" && gm "v/$k-gap-other" && g commit -qm "지운 두 갈래를 합침" \
+    && gr && g commit -qm "한쪽 글자로 되살림" || no "변이 브랜치 $k-gap-two 를 만들지 못했다"
+  assert_eq "$(gv two)" "거절" "AC40: $L — 서로 다른 판에서 지운 두 갈래를 합친 뒤 한쪽 글자로 되살림 — 거절"
+  # merge 자신이 지움 — 지우기 직전 판을 잇지 않는다
+  gb own "$G" && gm "$GM" && g rm -q -- "$F" && g commit -qm "merge 안에서 과제 파일 지움" && gr && g commit -qm "글자 그대로 되살림" || no "변이 브랜치 $k-gap-own 을 만들지 못했다"
+  assert_eq "$(gv own)" "거절" "AC40: $L — merge 커밋이 스스로 지운 뒤 되살림 — 거절"
+done
+g checkout -q main
 
 # ── 결과 대조의 표지 세션 이력(AC14) · 갈라진 둘째 브랜치 알림(AC16) — 새 레포 ──
 JT0="$T"

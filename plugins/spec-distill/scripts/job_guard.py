@@ -195,6 +195,7 @@ class _Versions:
 
     def __init__(self, git, path: str):
         self.git, self.path, self.cache = git, path, {}
+        self.gone, self.kept = {}, {}   # 판마다 한 번 — 과제 파일이 없다고 확인됐나 · 이어받은 판(carried)
 
     def at(self, rev: str):
         if rev not in self.cache:
@@ -209,11 +210,31 @@ class _Versions:
         got = self.at(rev)
         return None if got is None else got[0][name]
 
+    def lacks(self, rev: str) -> bool:
+        """그 판에 과제 파일이 없다고 확인됐나 — 읽지 못한 것은 없는 것이 아니다."""
+        if rev not in self.gone:
+            self.gone[rev] = self.at(rev) is None and self.git.absent(rev, self.path)
+        return self.gone[rev]
+
     def carried(self, rev: str, parents: dict):
-        """그 커밋의 판 — 과제 파일을 지운 merge 아닌 자기 커밋이면 지우기 직전 판(§8.2)."""
-        while self.at(rev) is None and len(parents.get(rev, ())) == 1 and self.git.absent(rev, self.path):
-            rev = parents[rev][0]
-        return self.at(rev)
+        """그 커밋의 판 — 과제 파일이 없는 자기 커밋이면 지우기 직전 판(§8.2). merge 는 파일이 없는 자기 커밋 부모들로만
+        거슬러 가고 그 갈래들이 모두 같은 판에 닿을 때만 그 판이다 — merge 자신이 지웠으면 그런 부모가 없어 판도 없다."""
+        stack = [rev]
+        while stack:   # 재귀를 쓰지 않는다 — 지움과 되살림 사이의 이력이 길 수 있다
+            commit = stack[-1]
+            back = []
+            if commit not in self.kept and parents.get(commit) and self.lacks(commit):
+                ps = parents[commit]
+                back = ps if len(ps) == 1 else [p for p in ps if p in parents and self.lacks(p)]
+            todo = [p for p in back if p not in self.kept]
+            if todo:
+                stack.extend(todo)
+                continue
+            if commit not in self.kept:
+                found = [self.kept[p] for p in back] or [self.at(commit)]
+                self.kept[commit] = found[0] if all(v == found[0] for v in found) else None
+            stack.pop()
+        return self.kept[rev]
 
     def fieldc(self, rev: str, name: str, parents: dict):
         got = self.carried(rev, parents)
