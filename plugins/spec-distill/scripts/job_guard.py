@@ -36,6 +36,7 @@ RECORD_MAIN = ("과제 파일 %s 의 결정 기록에서 기본 브랜치 쪽 �
                "끝 판에 글자 그대로, 서로의 차례대로 있어야 한다. 그 줄을 바꾸거나 지웠거나 차례를 바꿨으면 그 변경을 되돌리는 커밋을 더한다")
 AT_FORK = "과제 브랜치가 갈라진 자리(커밋 %s)"
 AT_CREATOR = "과제 파일을 처음 더한 커밋 %s"
+NO_PARENT = "과제 브랜치가 갈라진 자리 — 이 레포에서 커밋 %s 에 부모가 없어 정하지 못했다"
 MERGE_INTENT = ("과제 파일 %s 의 %s 칸을 merge 커밋 %s 안에서 손으로 고쳤다 — `결정` 줄이 있어도 받지 않는다. "
                 "merge 가 아닌 커밋으로 고치거나 그 변경을 되돌리는 커밋을 더한다")
 MERGE_RULES = "(merge 커밋 안의 손 고침 포함)"
@@ -251,21 +252,21 @@ class _Versions:
         return hand, made, lost
 
 
-def _record_break(forks: list, main_at: Optional[str], main_record: Optional[list], tip: list) -> Optional[tuple]:
+def _record_break(forks: list, mains: list, tip: list) -> Optional[tuple]:
     """끝 판의 결정 기록 tip 이 §8.1 을 어긴 자리 — (문구 틀, 인자들), 어긴 것이 없으면 None.
-    forks 는 [(자리 이름, 그 판의 기록)], main_record 는 과제 브랜치에 들어와 있는 기본 브랜치 쪽 판의 기록(없으면 None)."""
+    forks 는 [(자리 이름, 그 판의 기록)], mains 는 과제 브랜치에 들어와 있는 기본 브랜치 쪽 판마다 (커밋, 그 판의 기록) —
+    서로 합친 이력에서는 둘 이상이다."""
     for where, rec in forks:
-        keep = len(rec)
-        if main_record is not None:   # 기본 브랜치가 스스로 고친 줄부터는 기본 브랜치 쪽 판의 줄로 본다
-            keep = next((i for i, line in enumerate(rec) if i >= len(main_record) or main_record[i] != line), len(rec))
+        # 기본 브랜치가 스스로 고친 줄부터는 기본 브랜치 쪽 판의 줄로 본다 — 어느 한 판이라도 달라지는 줄 앞까지만 자리의 줄이다
+        keep = next((i for i, line in enumerate(rec) if any(i >= len(m) or m[i] != line for _at, m in mains)), len(rec))
         for i, line in enumerate(rec[:keep]):
             if i >= len(tip) or tip[i] != line:
                 return RECORD_FORK, (where, i + 1, line)
-    if main_record is not None:
+    for at, record in mains:
         rest = iter(tip)
-        for line in main_record:
+        for line in record:
             if line not in rest:
-                return RECORD_MAIN, (_short(main_at), line)
+                return RECORD_MAIN, (_short(at), line)
     return None
 
 
@@ -441,6 +442,65 @@ def _ancestors(commit: str, parents: dict) -> set:
     return seen
 
 
+def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, creator: Optional[str], start: list, out: Guard):
+    """자기 과제 파일의 결정 기록을 §8.1 로 본다 — 갈라진 자리들(creator 가 있으면 그 커밋의 기록 start) · 기본 브랜치 쪽
+    판들 · 끝 판을 견준다. 어겼으면 거절, 끝 판은 어기지 않았는데 어긴 커밋이 있었으면 알림, 견줄 판을 정하지 못하면 검사 불가다."""
+    path = versions.path
+    fork_roots, forks = [], {}   # 부모가 모두 자기 커밋 밖인 자기 커밋 · 갈라진 자리 → 그 판의 기록(과제 파일이 없던 자리는 들지 않는다)
+    if creator is None:
+        rootless = [c for c, _names, ps in reversed(rows) if not ps]   # 고아 뿌리이거나 얕은 복제의 끝 — 여기서는 가르지 않는다
+        if rootless:
+            out.unknown.append(UNREAD % (NO_PARENT % " · ".join(_short(c) for c in rootless)))
+            return
+        fork_roots = [c for c, _names, ps in rows if all(p not in parents for p in ps)]
+        for f in sorted({p for r in fork_roots for p in parents[r]}):
+            got = versions.at(f)
+            if got is not None:
+                forks[f] = got[1]
+            elif not git.absent(f, path):
+                out.unknown.append(UNREAD % ("갈라진 자리 %s 의 %s" % (_short(f), path)))
+                return
+
+    def broke(commit: str, record: list, bases: list) -> Optional[tuple]:
+        if creator is not None:
+            return _record_break([(AT_CREATOR % _short(creator), start)], [], record)
+        up = _ancestors(commit, parents) | {commit}
+        at = sorted({p for r in fork_roots if r in up for p in parents[r]})
+        return _record_break([(AT_FORK % _short(f), forks[f]) for f in at if f in forks],
+                             [(b, versions.at(b)[1]) for b in bases if versions.at(b) is not None], record)
+
+    bases = [] if creator is not None else git.merge_bases(tip, main)
+    if bases is None:
+        return   # 사유는 git.failures 에 있다 — guard 가 검사 불가로 옮긴다
+    unread = next((b for b in bases if versions.at(b) is None and not git.absent(b, path)), None)
+    if unread is not None:
+        out.unknown.append(UNREAD % ("기본 브랜치 쪽 판 %s 의 %s" % (_short(unread), path)))
+        return
+    got = broke(tip, versions.at(tip)[1], bases)
+    if got:
+        out.problems.append(got[0] % ((path,) + got[1]))
+        return
+    bad, first, last = {}, None, None   # 본 커밋 → 어겼나 · 처음 어긴 커밋 · 어긴 부모를 두고 어기지 않은 마지막 커밋(오래된 것부터 본다)
+    for c, names, ps in reversed(rows):
+        if creator is not None and c != creator and not any(p in bad for p in ps):
+            continue   # 처음 더한 커밋의 자손이 아니다 — 견줄 기록이 없던 갈래다
+        was_bad = any(bad.get(p, False) for p in ps)
+        if len(ps) < 2 and path not in names:
+            bad[c] = was_bad   # 과제 파일을 건드리지 않은 커밋은 부모 그대로다
+            continue
+        bases = [] if creator is not None else git.merge_bases(c, main)
+        if bases is None:
+            return
+        got = versions.at(c)   # 과제 파일이 없거나 읽지 못한 판은 기록이 빈 것으로 센다(지금 알림과 같다)
+        bad[c] = broke(c, [] if got is None else got[1], bases) is not None
+        if bad[c] and first is None:
+            first = c
+        elif was_bad and not bad[c]:
+            last = c
+    if first is not None:
+        out.notes.append(RECORD_REVERTED % (path, _short(first), _short(last)))
+
+
 def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list, out: Guard):
     path = team.intent(job)
     parents = {commit: ps for commit, _names, ps in rows}
@@ -479,45 +539,8 @@ def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list,
     if was is None:
         out.unknown.append(INTENT_BROKEN % (path, "기준 판 %s" % _short(start), "기준을 읽지 못했다"))
         return
-    every = {commit for commit, _names, _ps in rows}
-    fork_roots = [c for c, _n, ps in rows if ps and all(p not in every for p in ps)]   # 부모가 모두 자기 커밋 밖인 자기 커밋
-
-    def judge(commit: str, record: list, base_at: Optional[str]):
-        """(어긴 것 또는 None, 읽지 못한 것 또는 None)."""
-        if creator is not None:
-            return _record_break([(AT_CREATOR % _short(creator), was[1])], None, None, record), None
-        up = _ancestors(commit, parents) | {commit}
-        forks = []
-        for f in sorted({p for r in fork_roots if r in up for p in parents[r]}):
-            got = versions.at(f)
-            if got is None:
-                if git.absent(f, path):
-                    continue
-                return None, "갈라진 자리 %s 의 %s" % (_short(f), path)
-            forks.append((AT_FORK % _short(f), got[1]))
-        got = versions.at(base_at) if base_at else None
-        return _record_break(forks, base_at, None if got is None else got[1], record), None
-
-    broke, unread = judge(tip, now[1], base)
-    if unread:
-        out.unknown.append(UNREAD % unread)
-        return
-    if broke:
-        out.problems.append(broke[0] % ((path,) + broke[1]))
-    else:
-        first = last = None   # 처음 어긴 커밋 · 어김이 끝난 커밋(오래된 것부터 본다)
-        was_bad = False
-        for c in reversed(mine):
-            got = versions.at(c)   # 과제 파일이 없거나 읽지 못한 판은 기록이 빈 것으로 센다(지금 알림과 같다)
-            b, _u = judge(c, [] if got is None else got[1], base if creator is not None else git.merge_base(c, main))
-            if b and first is None:
-                first = c
-            if was_bad and not b:
-                last = c
-            was_bad = bool(b)
-        if first is not None:
-            out.notes.append(RECORD_REVERTED % (path, _short(first), _short(last or tip)))
-    own = every - {start}
+    _own_record(git, main, tip, versions, rows, parents, creator, was[1], out)
+    own = {commit for commit, _names, _ps in rows} - {start}
     for name in FIELDS:
         if now[0][name] == was[0][name]:
             hits = [c for c in mine if versions.changed(c, name, parents[c])]
