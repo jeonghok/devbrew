@@ -205,7 +205,7 @@ qg 가 모르는 인자라고 멈추면 멈춘 줄이 이름으로 든 인자와
 ### 보내기
 
 ```bash
-tier_line="$(python3 "<SD>"/scripts/model_tier.py tier strong)" || tier_line=""
+tier_line="$(python3 "<SD>"/scripts/model_tier.py tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 

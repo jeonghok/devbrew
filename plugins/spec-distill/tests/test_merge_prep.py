@@ -138,7 +138,7 @@ class FillTests(FillRepo):
         self.assertEqual(len(out.splitlines()), 3, out)
         self.assertNotIn("리뷰 모델 — ", out)
         # 통합 리뷰어 자리의 등급 줄 — `<SD>` 가 플러그인 절대경로로 바뀌어 담당자 셸에서 돈다
-        self.assertIn('tier_line="$(python3 "%s"/scripts/model_tier.py tier strong)"' % M.PLUGIN, text)
+        self.assertIn('tier_line="$(python3 "%s"/scripts/model_tier.py tier strong --leader "<리더 모델>")"' % M.PLUGIN, text)
         self.assertIn('model: "<tier_line 의 첫 낱말>",', text)
         # 읽지 못함 · 등급을 옮김 줄은 담당자가 결과 파일로 옮겨 적는다(리더는 보내는 글을 읽지 않는다)
         self.assertIn("`[모델 등급]` 으로 시작하는 줄(읽지 못함 · 등급을 옮김)이 나왔으면 그 줄을 결과 파일의 `## 리더가 할 것` 에 글자 그대로 옮겨 적는다", text)
