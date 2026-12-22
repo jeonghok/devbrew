@@ -1254,6 +1254,30 @@ for d in 2 3; do
   else no "픽스처: 깊이 $d 의 얕은 복제(n-job-cut)를 만들지 못했다"; fi
 done
 
+# ── 지웠다 되살린 과제 파일은 지우기 직전 판에서 이어 본다 (d2 — §8.2 · AC40) ─────────────────────────
+JOB=E1
+g checkout -q -b v/g-del-back "$GOOD" && goal_decided && g commit -qm "목표 고침 + 결정 줄" && DG="$(g rev-parse HEAD)" && g rm -q -- "$I1" && g commit -qm "과제 파일 지움" \
+  && g checkout -q HEAD~1 -- "$I1" && g commit -qm "글자 그대로 되살림" && g checkout -q main || no "변이 브랜치 g-del-back 을 만들지 못했다"
+assert_eq "$(jr v/g-del-back implement-plan-1-1.md)" "0" "AC40: 에픽 — 목표를 결정 줄과 함께 고친 뒤 과제 파일을 지웠다 글자 그대로 되살림 — rc 0"
+assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 목표 칸을 커밋 ${DG:0:8} 가 같은 커밋의 \`결정\` 줄과 함께 고쳤다" "AC40: 에픽 — 알림은 목표를 고친 커밋을 댄다(되살린 커밋이 아니다)"
+g checkout -q -b v/g-del-edit "$DG" && g rm -q -- "$I1" && g commit -qm "과제 파일 지움" && g show "$DG:$I1" > "$W/$I1" && goal_to E1 "되살리며 고친 목표" \
+  && g commit -qm "되살리며 목표 고침" && g checkout -q main || no "변이 브랜치 g-del-edit 를 만들지 못했다"
+reject g-del-edit "과제 파일 $I1 의 목표 칸을 커밋 $(g rev-parse --short=8 v/g-del-edit) 가 \`결정\` 줄 없이 고쳤다" "AC40: 에픽 — 되살리며 결정 줄 없이 목표를 고침"
+g checkout -q -b v/g-del-dec "$GOOD" && g rm -q -- "$I1" && g commit -qm "과제 파일 지움" && g show "$GOOD:$I1" > "$W/$I1" && goal_decided \
+  && g commit -qm "되살리며 목표 고침 + 결정 줄" && g checkout -q main || no "변이 브랜치 g-del-dec 를 만들지 못했다"
+assert_eq "$(jr v/g-del-dec implement-plan-1-1.md)" "0" "AC40: 에픽 — 되살리며 목표를 결정 줄과 함께 고침(지우기 직전 판에 견줘 덧붙였다) — rc 0"
+# 단순 작업은 목표를 고치면 `흐름 승인` 이 낡아 결과 대조가 다른 까닭으로 거절한다 — 과제 파일 판정만 재려고 판정 함수를 바로 부른다
+g checkout -q -b v/st-del-back fix/st-ok && goal_to st-ok "결정 줄과 함께 고친 목표" && decide st-ok "- 결정 · 2026-11-30 · 「단순 작업 목표 고침」" && g add -- "$SI" \
+  && g commit -qm "목표 고침 + 결정 줄" && SG="$(g rev-parse HEAD)" && g rm -q -- "$SI" && g commit -qm "과제 파일 지움" && g checkout -q HEAD~1 -- "$SI" \
+  && g commit -qm "글자 그대로 되살림" && g checkout -q main || no "변이 브랜치 st-del-back 을 만들지 못했다"
+assert_eq "$(gd st-del-back st-ok)" "받음" "AC40: 단순 작업 — 목표를 결정 줄과 함께 고친 뒤 과제 파일을 지웠다 글자 그대로 되살림 — 받음"
+assert_contains "$(cat "$T/gd.txt")" "목표 칸을 커밋 ${SG:0:8} 가 같은 커밋의 \`결정\` 줄과 함께 고쳤다" "AC40: 단순 작업 — 알림은 목표를 고친 커밋을 댄다"
+g checkout -q -b v/st-del-edit "$SG" && g rm -q -- "$SI" && g commit -qm "과제 파일 지움" && g show "$SG:$SI" > "$W/$SI" && goal_to st-ok "되살리며 고친 목표" \
+  && g commit -qm "되살리며 목표 고침" && g checkout -q main || no "변이 브랜치 st-del-edit 를 만들지 못했다"
+assert_eq "$(gd st-del-edit st-ok)" "거절" "AC40: 단순 작업 — 되살리며 결정 줄 없이 목표를 고침 — 거절"
+assert_contains "$(cat "$T/gd.txt")" "목표 칸을 커밋 $(g rev-parse --short=8 v/st-del-edit) 가 \`결정\` 줄 없이 고쳤다" "AC40: 단순 작업 — 되살리며 결정 줄 없이 목표를 고침 — 사유가 그 커밋을 댄다"
+g checkout -q main
+
 # ── 결과 대조의 표지 세션 이력(AC14) · 갈라진 둘째 브랜치 알림(AC16) — 새 레포 ──
 JT0="$T"
 repo_copy "$JT0/k" new && ok "k: 새 팀 레포를 세웠다" || { no "k: 새 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; use_repo "$JT0"; finish; exit 1; }

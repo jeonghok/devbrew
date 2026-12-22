@@ -209,14 +209,24 @@ class _Versions:
         got = self.at(rev)
         return None if got is None else got[0][name]
 
+    def carried(self, rev: str, parents: dict):
+        """그 커밋의 판 — 과제 파일을 지운 merge 아닌 자기 커밋이면 지우기 직전 판(§8.2)."""
+        while self.at(rev) is None and len(parents.get(rev, ())) == 1 and self.git.absent(rev, self.path):
+            rev = parents[rev][0]
+        return self.at(rev)
+
+    def fieldc(self, rev: str, name: str, parents: dict):
+        got = self.carried(rev, parents)
+        return None if got is None else got[0][name]
+
     def changed(self, commit: str, name: str, parents: list) -> bool:
         """그 커밋이 그 칸을 고쳤나 — merge 는 부모 어느 쪽과도 다를 때만 고친 것이다."""
         now = self.field(commit, name)
         return not parents or all(now != self.field(p, name) for p in parents)
 
-    def decided(self, commit: str, parents: list, tip_record: list) -> bool:
+    def decided(self, commit: str, parents: list, tip_record: list, pmap: dict) -> bool:
         """그 커밋이 결정 기록 끝에 받을 수 있는 `- 결정 · ` 줄을 덧붙였고 그 줄이 끝 판에도 있나."""
-        before, now = (self.at(parents[0]) if parents else None), self.at(commit)
+        before, now = (self.carried(parents[0], pmap) if parents else None), self.at(commit)
         if before is None or now is None or not _appended(before[1], now[1]):
             return False
         return any(line.startswith(DECISION_HEAD) and team_files.decision_problem(line) is None and line in tip_record
@@ -234,8 +244,8 @@ class _Versions:
             if commit not in own:
                 lost = True
                 continue
-            value, ps = self.field(commit, name), parents[commit]
-            same = [p for p in ps if self.field(p, name) == value]
+            value, ps = self.fieldc(commit, name, parents), parents[commit]
+            same = [p for p in ps if self.fieldc(p, name, parents) == value]
             if len(ps) >= 2 and not same:
                 hand.append(commit)
             elif same:
@@ -426,7 +436,7 @@ def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list,
         hand, made, lost = versions.producers(tip, name, own, parents)
         order = {c: i for i, c in enumerate(mine)}
         made.sort(key=order.get)
-        loose = [c for c in made if not versions.decided(c, parents[c], now[1])]
+        loose = [c for c in made if not versions.decided(c, parents[c], now[1], parents)]
         if hand:
             out.problems.append(MERGE_INTENT % (path, name, _short(sorted(hand, key=order.get)[0])))
         elif loose:
