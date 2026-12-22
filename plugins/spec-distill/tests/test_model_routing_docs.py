@@ -205,7 +205,7 @@ class ConductorModelSection(unittest.TestCase):
             self.assertTrue(lit in mutated, "양성 대조: 「%s」 를 넣으면 잡힌다" % lit)
 
     def test_wrong_tier_is_caught(self):
-        """값 축: 계획 · 구현 담당자의 등급을 바꾸면 존재 검사가 RED."""
+        """값 축: 계획 · 구현 · 머지 준비 담당자의 등급을 바꾸면 존재 검사가 RED."""
         for old, new in (("계획 담당자는 최상", "계획 담당자는 센"), ("구현 담당자는 센", "구현 담당자는 표준"),
                          ("머지 준비 담당자는 센", "머지 준비 담당자는 표준")):
             self.assertEqual(self.block.count(old), 1, "바꾸기 전 글에 「%s」 가 있어야 대조가 뜻이 있다" % old)
