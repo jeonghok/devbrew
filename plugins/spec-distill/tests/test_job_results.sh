@@ -1138,11 +1138,11 @@ g checkout -q main
 nb f-gap "$P0" && rset "$FA 고침" "$FB" && nc "고침" && FX="$(g rev-parse HEAD)" && put docs/gap.txt "다른 일" && nc "과제 파일과 무관한 커밋" && rset "$FA" "$FB" && nc "되돌림" && FY="$(g rev-parse HEAD)"; took f-gap "갈라진 자리 줄을 고치고 무관한 커밋 뒤에 되돌림"
 assert_contains "$(cat "$T/gd.txt")" "결정 기록 앞 줄을 커밋 ${FX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${FY:0:8})" "AC39: 사이에 무관한 커밋이 있어도 고친 커밋과 되돌린 커밋이 알림 줄로 나온다"
 # 기본 브랜치와 서로 합친 이력 — 합친 자리(merge-base)가 둘이다. 어느 쪽 커밋 시각이 늦어도 두 판의 줄을 모두 본다
-cross() {  # cross <이름> <과제 쪽 시각> <기본 브랜치 쪽 시각> <과제 쪽 merge 의 줄…> — P0 에서 갈라 각각 한 줄을 덧붙이고 서로 합친다. 그 기본 브랜치는 v/n-<이름>-main, 덧붙인 커밋은 $CJ(과제 쪽) · $CX(기본 브랜치 쪽)
-  local n="$1" a b; local da="$2" db="$3"; shift 3
+cross() {  # cross <이름> <과제 쪽 시각> <기본 브랜치 쪽 시각> <과제 쪽 merge 의 줄…> — P0 에서 갈라 각각 한 줄을 덧붙이고 서로 합친다. 그 기본 브랜치는 v/n-<이름>-main, 덧붙인 커밋은 $CJ(과제 쪽) · $CX(기본 브랜치 쪽). XFA · XFB 를 주면 기본 브랜치가 덧붙이며 갈라진 자리의 첫 줄 · 둘째 줄도 그 글자로 고친다
+  local n="$1" a b; local da="$2" db="$3" fa="${XFA:-$FA}" fb="${XFB:-$FB}"; shift 3
   nb "$n" "$P0" && rset "$FA" "$FB" "$J1" && GIT_AUTHOR_DATE="$da" GIT_COMMITTER_DATE="$da" nc "과제 쪽 덧붙임" && a="$(g rev-parse HEAD)" \
-    && nb "$n-main" "$P0" && rset "$FA" "$FB" "$MA" && GIT_AUTHOR_DATE="$db" GIT_COMMITTER_DATE="$db" nc "기본 브랜치 쪽 덧붙임" && b="$(g rev-parse HEAD)" \
-    && { g merge -q --no-ff --no-commit "$a" > /dev/null 2>&1; rset "$FA" "$FB" "$J1" "$MA" && nc "기본 브랜치가 과제 쪽을 합침"; } \
+    && nb "$n-main" "$P0" && rset "$fa" "$fb" "$MA" && GIT_AUTHOR_DATE="$db" GIT_COMMITTER_DATE="$db" nc "기본 브랜치 쪽 덧붙임" && b="$(g rev-parse HEAD)" \
+    && { g merge -q --no-ff --no-commit "$a" > /dev/null 2>&1; rset "$fa" "$fb" "$J1" "$MA" && nc "기본 브랜치가 과제 쪽을 합침"; } \
     && g checkout -q "v/n-$n" && { g merge -q --no-ff --no-commit "$b" > /dev/null 2>&1; rset "$@" && nc "과제 쪽이 기본 브랜치 쪽을 합침"; } || no "변이 브랜치 n-$n 을 만들지 못했다"
   CJ="$a"; CX="$b"
   assert_eq "$(g merge-base --all "v/n-$n" "v/n-$n-main" | sort)" "$(printf '%s\n%s\n' "$a" "$b" | sort)" "픽스처: $n — 합친 자리가 둘이다"
@@ -1158,6 +1158,24 @@ for late in "과제 쪽" "기본 브랜치 쪽"; do
   GMAIN="v/n-x-lose-$k-main" refused "x-lose-$k" "합친 자리가 둘(${late} 커밋이 늦음) — 기본 브랜치가 이미 합친 과제 쪽 줄을 버림" "기본 브랜치 쪽 판(커밋 ${CJ:0:8})의 줄 「${J1}」 이 끝 판에 그 차례로 없다"
   cross "x-flip-$k" "$da" "$db" "$FA" "$FB" "$MA" "$J1"
   GMAIN="v/n-x-flip-$k-main" took "x-flip-$k" "합친 자리가 둘(${late} 커밋이 늦음) — 두 판의 줄을 기본 브랜치와 다른 차례로 이음"
+  # 기본 브랜치가 갈라진 자리의 둘째 줄을 고쳤다 — 과제 쪽 판에 남은 옛 글자는 요구하지 않고 고친 글자는 요구한다
+  XFB="$FB 를 리더가 고침" cross "x-edit-$k" "$da" "$db" "$FA" "$FB 를 리더가 고침" "$J1" "$MA"
+  GMAIN="v/n-x-edit-$k-main" took "x-edit-$k" "합친 자리가 둘(${late} 커밋이 늦음) · 기본 브랜치가 갈라진 자리 줄을 고침 — 끝 판의 기록이 기본 브랜치의 것과 같다"
+  XFB="$FB 를 리더가 고침" cross "x-edit-drop-$k" "$da" "$db" "$FA" "$J1" "$MA"
+  GMAIN="v/n-x-edit-drop-$k-main" refused "x-edit-drop-$k" "합친 자리가 둘(${late} 커밋이 늦음) · 기본 브랜치가 갈라진 자리 줄을 고침 — 그 고친 줄을 버림" "기본 브랜치 쪽 판(커밋 ${CX:0:8})의 줄 「${FB} 를 리더가 고침」 이 끝 판에 그 차례로 없다"
+  XFA="$FA 를 리더가 고침" cross "x-edit-lose-$k" "$da" "$db" "$FA 를 리더가 고침" "$J1" "$MA"
+  GMAIN="v/n-x-edit-lose-$k-main" refused "x-edit-lose-$k" "합친 자리가 둘(${late} 커밋이 늦음) · 기본 브랜치가 갈라진 자리의 첫 줄을 고침 — 아무도 고치지 않은 둘째 줄을 버림" "의 줄 「${FB}」 이 끝 판에 그 차례로 없다"
+done
+# 합친 자리가 둘이고 그 하나에만 과제 파일이 있다 — 파일이 없는 자리가 뽑혀도 지웠다 다시 더한 커밋을 기준으로 삼지 않는다
+for late in "과제 쪽" "기본 브랜치 쪽"; do
+  if [ "$late" = "과제 쪽" ]; then k=a; da="2030-03-01T00:00:20Z"; db="2030-03-01T00:00:10Z"; else k=b; da="2030-03-01T00:00:10Z"; db="2030-03-01T00:00:20Z"; fi
+  nb "x-readd-$k" "$P0" && put docs/readd.txt "과제 쪽 일" && GIT_AUTHOR_DATE="$da" GIT_COMMITTER_DATE="$da" nc "과제 쪽 일" && RA="$(g rev-parse HEAD)" \
+    && nb "x-readd-$k-main" "$P0" && mkdir -p "$W/$TM/jobs/E7" && g show "$P0:$I1" > "$W/$I7" && g add -- "$I7" && GIT_AUTHOR_DATE="$db" GIT_COMMITTER_DATE="$db" nc "기본 브랜치가 과제 E7 을 만듦" && RX="$(g rev-parse HEAD)" \
+    && g merge -q --no-ff --no-edit "$RA" > /dev/null 2>&1 && g checkout -q "v/n-x-readd-$k" && g merge -q --no-ff --no-edit "$RX" > /dev/null 2>&1 \
+    && g rm -q -- "$I7" && nc "과제 파일 지움" && mkdir -p "$W/$TM/jobs/E7" && g show "$RX:$I7" > "$W/$I7" && late "$FA" && nc "기본 브랜치 줄을 버리고 다시 더함" || no "변이 브랜치 n-x-readd-$k 를 만들지 못했다"
+  assert_eq "$(g merge-base --all "v/n-x-readd-$k" "v/n-x-readd-$k-main" | sort)" "$(printf '%s\n%s\n' "$RA" "$RX" | sort)" "픽스처: x-readd-$k — 합친 자리가 둘이다"
+  assert_eq "$(GMAIN="v/n-x-readd-$k-main" gd "n-x-readd-$k" E7)" "거절" "AC39: 합친 자리 하나에만 과제 파일이 있음(${late} 커밋이 늦음) — 지웠다 다시 더하며 기본 브랜치의 줄을 버림 — 거절"
+  assert_contains "$(cat "$T/gd.txt")" "과제 브랜치가 갈라진 자리(커밋 ${RX:0:8}) 의 2번째 줄 「${FB}」 이 끝 판의 같은 자리에 없다" "AC39: 합친 자리 하나에만 과제 파일이 있음(${late} 커밋이 늦음) — 사유가 버린 줄을 댄다"
 done
 # 부모 없는 자기 커밋 — 갈라진 자리를 정하지 못하므로 받지도 거절하지도 않고 검사 불가다
 g checkout -q --orphan v/n-orphan && g rm -rqf . && put docs/orphan.txt "이어지지 않은 뿌리" && nc "고아 뿌리" && OR="$(g rev-parse HEAD)" \
