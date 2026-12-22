@@ -296,6 +296,12 @@ test("GitHub never received: the top bar and every epic card say so instead of z
   for (const texts of [zeroBoard, zeroCards]) assert.ok(texts.includes(W.prs(0, 2)), String(texts));
 });
 
+test("first collection pending: the top bar does not count open PRs yet", () => {                       // 결정 B48
+  const { view } = viewOf({ ...FIXTURE, docs: {} });
+  const bar = textsOf(frame(THEME, view, null)[NODE]).join("|");
+  assert.ok(bar.includes(W.openPrsUnknown), bar);
+});
+
 test("a machine whose collector was not found shows the reason it gave", () => {                         // §4 — 받은 까닭 그대로
   const texts = (why) => textsOf(frame(THEME, withoutRepos({ lab: notFound(null, ["/far"], why) }).view, null)[NODE]);
   assert.ok(texts("설치 기록이 없다: /x").includes("설치 기록이 없다: /x"));

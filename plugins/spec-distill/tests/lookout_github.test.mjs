@@ -150,6 +150,9 @@ test("openCount: never received is not zero, and part of it is a lower bound (�
   const unread = statesWith([]);                                                               // 레포인지 확인하지 못한 폴더뿐
   unread.get(null).doc.problems = [{ repo: "/w", part: "roadmap", ref: "", reason: "git 확인 실패" }];
   assert.deepEqual(openCount(unread), unknown);
+  const noSessions = statesWith([zero]);                                                       // 세션 목록만 받지 못했다 — PR 과 무관하다
+  noSessions.get(null).doc.problems = [{ repo: null, part: "sessions", ref: "", reason: "claude 없음" }];
+  assert.deepEqual(openCount(noSessions), { n: 0, more: false });
   assert.deepEqual(openCount(new Map([[null, { ...machineState([zero]), error: "이번 수집 실패" }]])), { n: 0, more: false });   // 앞서 받은 자료가 있다
 });
 

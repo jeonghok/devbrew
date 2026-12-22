@@ -37,7 +37,7 @@ registerHooks({
   },
 });
 const { default: Lookout } = await import("../herdr/lookout/main.js");
-const { EVERY, GITHUB_EVERY } = await import("../herdr/lookout/schedule.js");
+const { EVERY, EXEC_TIMEOUT, GITHUB_EVERY } = await import("../herdr/lookout/schedule.js");
 
 const cx = { notify() {}, timer: { every() {} }, spawn: (fn) => { fn(cx); } };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -55,7 +55,7 @@ beforeEach(() => {
     readTextFile: async () => "BOOT", run: (...args) => host.did.push(["run", ...args]),
     setBadge: (text) => host.did.push(["badge", text]), spaces: () => host.spaceList, terminals: () => host.terms,
     theme: () => ({}), window: () => ({ visible: host.visible }),
-    exec: (program, args, { on }) => new Promise((resolve, reject) => host.calls.push({ program, args, on, resolve, reject })),
+    exec: (program, args, { on, timeout }) => new Promise((resolve, reject) => host.calls.push({ program, args, on, timeout, resolve, reject })),
   });
 });
 
@@ -101,6 +101,7 @@ test("each machine is asked once, on that machine, with its own folders", async 
   const copy = await open();
   assert.deepEqual(host.calls.map((c) => [c.program, c.on, c.args]), [
     ["python3", null, ["-c", "BOOT", "status", "/here", "/here two"]], ["python3", "lab", ["-c", "BOOT", "status", "/far"]]]);
+  assert.deepEqual(host.calls.map((c) => c.timeout), [EXEC_TIMEOUT, EXEC_TIMEOUT]);             // §4 — 기본 제한(30초)은 짧다
   await finish(BOTH);
   assert.deepEqual([null, "lab"].map((m) => copy.states.get(m).doc.repos[0].name), ["here", "far"]);
 });
@@ -121,6 +122,42 @@ test("GitHub is asked every five minutes, and at once by the refresh button", as
   mock.timers.tick(GITHUB_EVERY);
   await tick(copy);
   assert.deepEqual(silent(), [false, false]);
+  await finish(BOTH);
+});
+
+test("what GitHub gave stays while it is not asked, and it is asked again after five minutes", async () => {   // B28
+  const asks = { github: { login: "me", open_issues: 0, prs: [{ number: 7 }], prs_more: false }, github_state: "ok" };
+  const silent = { github: null, github_state: "skipped" };
+  const answer = async () => {
+    const quiet = host.calls[0].args.includes("--no-github");
+    const out = doc("here");
+    Object.assign(out.repos[0], quiet ? silent : asks);
+    await finish({ "": out });
+    return quiet;
+  };
+  host.terms = [term("t1", "/here")];
+  const copy = await open();
+  const quiet = [await answer()];
+  for (let minute = 1; minute <= 5; minute += 1) {
+    mock.timers.tick(EVERY);
+    await tick(copy);
+    quiet.push(await answer());
+    assert.deepEqual(copy.states.get(null).doc.repos[0].github.prs, [{ number: 7 }], `${minute}분`);
+  }
+  assert.deepEqual(quiet, [false, true, true, true, true, false]);
+});
+
+test("the screen wakes itself every second", async () => {
+  const every = [];
+  const copy = new Lookout();
+  copy.init(null, { ...cx, timer: { every: (ms, fn) => every.push([ms, fn]) } });
+  await settle();
+  await finish(BOTH);
+  mock.timers.tick(EVERY);
+  assert.deepEqual(every.map(([ms]) => ms), [1000]);
+  every[0][1](cx);
+  await settle();
+  assert.deepEqual(asked(), [null, "lab"]);
   await finish(BOTH);
 });
 
