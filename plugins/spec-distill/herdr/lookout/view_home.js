@@ -4,7 +4,7 @@ import { div } from "gpui-kit";
 import { HoverCard, h_flex, v_flex } from "gpui-base";
 import { COLUMNS, columnOf, mergeCount, stageBar } from "./board.js";
 import { todo } from "./github.js";
-import { anyDoc, firstPending } from "./store.js";
+import { firstPending, noRoadmapsNote } from "./store.js";
 import { options, reason, waiting } from "./waiting.js";
 import { W } from "./words.js";
 import { SIZE, icon, machineMark, mergeText, optionText, prChip, repoName, section, stageColor, statusDot, waited } from "./ui.js";
@@ -110,13 +110,13 @@ function progressBlock(t, entry) {
     .children(roadmaps.map((roadmap) => roadmapRow(t, `home-epic-${entry.key}|${roadmap.key}`, roadmap, cut)));
 }
 
-// 로드맵이 하나도 없으면 — 첫 수집이 끝나지 않은 머신이 있으면 「불러오는 중」, 자료를 받은 머신이 있으면 「로드맵이
-// 없습니다」, 받은 자료가 없으면 아무것도 쓰지 않는다(옆줄의 머신 알림이 까닭을 보인다 — 확인하지 못한 것을 없다고 하지 않는다).
+// 로드맵이 하나도 없으면 noRoadmapsNote 가 고른 글만 — 확인하지 못했으면 아무것도 쓰지 않는다.
 function progressSection(t, view, repos) {
   const withRoadmaps = repos.filter((entry) => list(entry.repo.roadmaps).some(isObject));
   let body = withRoadmaps.map((entry) => progressBlock(t, entry));
   if (withRoadmaps.length === 0) {
-    body = firstPending(view.folders, view.states) ? aside(t, W.loading) : anyDoc(view.states) ? aside(t, W.noRoadmaps) : [];
+    const note = noRoadmapsNote(view.folders, view.states);
+    body = note === null ? [] : aside(t, W[note]);
   }
   return section(t, icon("epic"), W.epicProgress, null, body);
 }
@@ -153,7 +153,7 @@ function githubSection(t, view, entry) {
     Number.isInteger(gh.open_issues) ? W.withCount(W.openIssues, gh.open_issues) : null);
   const body = prs.length === 0 ? [aside(t, W.noOpenPrs)] : box.groups.map(({ group, prs: items }) =>
     v_flex().gap(4)
-      .child(div().text_size(SIZE.aside).font_semibold().text_color(t.muted).child(W.withCount(W.groups[group], items.length)))
+      .child(div().text_size(SIZE.aside).font_semibold().text_color(t.muted).child(count(W.groups[group], items.length)))
       .child(h_flex().flex_wrap().gap(6).children(items.map((pr) => prChip(t, `home-pr-${key}|${pr.number}`, pr, view.now)))));
   return section(t, scope, W.github, null,
     [div().text_size(SIZE.body).text_color(t.foreground).child(head), ...notes, ...body]);

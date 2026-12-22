@@ -5,7 +5,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { run } from "herdr";
 import { openCount } from "./github.js";
 import { conductorGone, counts } from "./sessions.js";
-import { anyDoc, problemsOf, receivedAt } from "./store.js";
+import { noRepos, problemsOf, receivedAt } from "./store.js";
 import { reason, waiting } from "./waiting.js";
 import { W } from "./words.js";
 import { SIZE, icon, machineMark, repoName, statusDot, waited } from "./ui.js";
@@ -138,13 +138,12 @@ function sidebar(t, view) {
     .when(notes.length > 0, (el) => el.child(div().h(1).bg(t.border)).children(notes));
 }
 
-// 빈 화면의 글 — 레포가 하나도 없으면 「git 레포에서 열린 터미널이 없습니다」. 그 밖은 null.
+// 화면 몸을 통째로 대신하는 글 — 보일 세션이 없고 레포도 없다고 확인했으면 「git 레포에서 열린 터미널이 없습니다」.
+// 그 밖은 null. 세션이 있으면 레포가 없어도 화면을 그린다 — 입력 대기 · 세션 화면이 그 세션을 보인다(AC8 · AC27).
 // 첫 수집 전에도 화면은 그린다 — herdr 가 알린 세션은 수집기를 기다리지 않는다(설계 §4 · G2). 「불러오는 중」 은
 // 수집기 자료가 드는 자리(홈의 에픽 진행 · GitHub 칸, 전체 보드, 세션의 레포 · 기록)가 따로 보인다.
 export function emptyNote(view) {
-  if (view.folders.size === 0) return W.noRepos;
-  if (anyDoc(view.states) && [...view.states.values()].every((s) => reposOf(s).length === 0)) return W.noRepos;
-  return null;
+  return view.sessions.length === 0 && noRepos(view.folders, view.states) ? W.noRepos : null;
 }
 
 // 틀 전체 — 맨 위 줄, 옆줄과 고른 화면.

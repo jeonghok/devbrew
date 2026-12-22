@@ -130,10 +130,20 @@ export function firstPending(folders, states) {
   return false;
 }
 
-// 자료(doc)를 가진 머신이 있는가.
-export function anyDoc(states) {
-  for (const state of states?.values() ?? []) if (state?.doc != null) return true;
-  return false;
+// git 레포가 하나도 없다고 확인했는가 — 폴더가 있는 머신을 모두 읽었고, 받은 레포도 확인하지 못했다는 사유도 없다.
+export function noRepos(folders, states) {
+  if (folders.size === 0) return true;
+  if (firstPending(folders, states)) return false;
+  return [...states.values()].every((s) =>
+    s.doc != null && s.error == null && list(s.doc.repos).length === 0 && problemsOf(s, null).length === 0);
+}
+
+// 보일 로드맵이 없는 자리(홈의 에픽 진행 · 전체 보드)에 쓸 글의 이름(words.js 의 열쇠) | null.
+// 확인하지 못했으면 null — 옆줄의 머신 알림이 까닭을 보인다.
+export function noRoadmapsNote(folders, states) {
+  if (firstPending(folders, states)) return "loading";
+  if (noRepos(folders, states)) return "noRepos";
+  return [...states.values()].some((s) => list(s.doc?.repos).length > 0) ? "noRoadmaps" : null;
 }
 
 // 자료를 마지막으로 받은 때(ms) | null — 자료(doc)가 있는 머신만 본다.

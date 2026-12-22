@@ -16,8 +16,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { foldersByMachine, terms } from "../herdr/lookout/shape.js";
-import { accept } from "../herdr/lookout/store.js";
+import { accept, failed, notFound } from "../herdr/lookout/store.js";
 import { sessions } from "../herdr/lookout/sessions.js";
+import { W } from "../herdr/lookout/words.js";
 
 const NODE = Symbol("node");
 
@@ -216,4 +217,61 @@ test("home: a PR chip with closing issues or labels opens a card on hover; other
   assert.ok(trigger && content, "trigger 와 content 가 부품이어야 한다");
   assert.ok([...walkNode(trigger)].some((n) => n.id === "home-pr-|/work/alpha/.git|103"), "trigger 는 그 PR 의 표지");
   assert.ok(textsOf(content).length >= 2, "카드에 닫는 이슈와 라벨");
+});
+
+// 막는 지적 3 – 5 · 17 — git 레포가 없다는 글은 확인했을 때만, 세션을 가리지 않는 자리에만.
+// lab 을 바꿔 가며 이 컴퓨터는 레포 0 개로 수집이 끝난 화면을 만든다.
+function withoutRepos({ lab, problems = [], quiet = false } = {}) {
+  const none = { schema: 2, collected_at: FIXTURE.docs[""].collected_at, skipped: [], repos: [], problems };
+  const { view, calls } = viewOf({ ...FIXTURE, docs: { "": none } });
+  if (lab) view.states.set("lab", lab);
+  if (quiet) view.sessions = [];
+  return { view, calls };
+}
+const empty = accept(null, { schema: 2, repos: [], problems: [] }, { github: true, at: 1 });
+
+test("no repos: waiting sessions stay on the inbox, and the top bar still opens them", () => {          // AC27 · §4
+  for (const lab of [empty, notFound(null, ["/far"], "x"), failed(null, "x"), undefined]) {
+    const { view, calls } = withoutRepos({ lab });
+    assert.equal(emptyNote(view), null);
+    press(byId(frame(THEME, view, null), "top-waiting"));
+    const [[, route]] = calls;
+    assert.ok(byId(inboxView(THEME, { ...view, route }), `inbox-${route.pick}`));
+    assert.ok(byId(sessionsView(THEME, view), `sessions-${route.pick}`));
+  }
+});
+
+test("no repos: the note needs every machine read, with nothing left unchecked", () => {                // AC8
+  const says = (opts) => emptyNote(withoutRepos({ quiet: true, ...opts }).view) === W.noRepos;
+  assert.equal(says({ lab: empty }), true);                     // 양성 대조 — 두 머신 모두 다 읽었고 레포가 없다
+  assert.equal(says({ lab: undefined }), false);                // 첫 수집이 아직이다
+  assert.equal(says({ lab: notFound(null, ["/far"], "x") }), false);
+  assert.equal(says({ lab: failed(empty, "x") }), false);
+  assert.equal(says({ lab: empty, problems: [{ repo: "/w", part: "roadmap", ref: "", reason: "git 확인 실패" }] }), false);
+});
+
+test("no repos: home and board name what is missing only when it was checked", () => {
+  const notes = (opts) => {
+    const { view } = withoutRepos(opts);
+    return [homeView, boardView].map((draw) => textsOf(draw(THEME, view)[NODE])
+      .filter((x) => [W.noRepos, W.noRoadmaps, W.loading].includes(x)));
+  };
+  assert.deepEqual(notes({ lab: empty }), [[W.noRepos], [W.noRepos]]);
+  assert.deepEqual(notes({ lab: notFound(null, ["/far"], "x") }), [[], []]);
+  assert.deepEqual(notes({ lab: undefined }), [[W.loading, W.loading], [W.loading]]);
+});
+
+// 막는 지적 30 — 열린 PR 을 다 읽지 못한 레포는 묶음 머리의 수에도 「이상」 이 붙는다(AC26).
+test("home: each PR group count is a lower bound when more PRs were not read", () => {
+  const labels = Object.values(W.groups);
+  const heads = (more) => {
+    const docs = structuredClone(FIXTURE.docs);
+    for (const doc of Object.values(docs)) for (const repo of doc.repos) if (repo.github) repo.github.prs_more = more;
+    const texts = textsOf(homeView(THEME, viewOf({ ...FIXTURE, docs }).view)[NODE]);
+    return texts.filter((x) => labels.some((l) => x.startsWith(`${l} `)) && !x.includes(" · "));
+  };
+  const forms = (form) => heads(form === W.withCountAtLeast).map((x) => labels.some((l) => [...Array(20).keys()].some((n) => form(l, n) === x)));
+  assert.ok(heads(false).length >= 2);                          // 전제: 묶음이 여럿 그려진다
+  assert.ok(forms(W.withCountAtLeast).every(Boolean), String(heads(true)));
+  assert.ok(forms(W.withCount).every(Boolean), String(heads(false)));
 });

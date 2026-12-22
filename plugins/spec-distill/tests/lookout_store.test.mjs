@@ -23,7 +23,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { KNOWN_SCHEMA, accept, anyDoc, failed, firstPending, notFound, problemsOf, receivedAt } from "../herdr/lookout/store.js";
+import { KNOWN_SCHEMA, accept, failed, firstPending, notFound, problemsOf, receivedAt } from "../herdr/lookout/store.js";
 
 function doc(over) {
   const has = (k) => Object.prototype.hasOwnProperty.call(over, k);
@@ -329,8 +329,7 @@ test("more: receivedAt is the latest time a machine holding a document got it", 
   assert.equal(receivedAt(new Map([[null, got], ["lab", { ...notFound(later, [], "y"), at: 9000 }]])), 1000);
 });
 
-// 리뷰 I4 · I5 — 「불러오는 중」 은 첫 수집이 아직 끝나지 않은 머신이 있을 때, 「로드맵이 없습니다」 는 자료를 받은
-// 머신이 있을 때만.
+// 리뷰 I4 — 「불러오는 중」 은 첫 수집이 아직 끝나지 않은 머신이 있을 때.
 test("more: firstPending is a machine with folders whose first collection has not finished", () => {
   const got = accept(null, doc({}), { github: true, at: 1 });
   const folders = new Map([[null, ["/w"]], ["lab", ["/s"]]]);
@@ -338,13 +337,6 @@ test("more: firstPending is a machine with folders whose first collection has no
   assert.equal(firstPending(folders, new Map([[null, got]])), true);
   assert.equal(firstPending(folders, new Map([[null, got], ["lab", notFound(null, ["/s"], "y")]])), false);
   assert.equal(firstPending(new Map(), new Map()), false);
-});
-
-test("more: anyDoc is a machine holding a document", () => {
-  const got = accept(null, doc({}), { github: true, at: 1 });
-  assert.equal(anyDoc(new Map()), false);
-  assert.equal(anyDoc(new Map([[null, failed(null, "x")], ["lab", notFound(null, [], "y")]])), false);
-  assert.equal(anyDoc(new Map([[null, failed(got, "x")]])), true);
 });
 
 // 리뷰 Minor 2 — 「이전 내용을 보여 줍니다」 는 앞 수집의 세션을 실제로 이었을 때만. 첫 수집에서 세션을 싣다 멈추면
