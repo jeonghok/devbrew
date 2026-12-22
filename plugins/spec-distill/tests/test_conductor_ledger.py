@@ -1180,6 +1180,18 @@ class Resources(Repo):
         self.assertNotIn(str(self.w.resolve()) + "\t", out)
         self.assertIn("feature/stray", out)
 
+    def test_orphans_skips_merge_check_copies(self):   # AC38 — 스위트 대조가 남긴 사본은 주인 모를 것이 아니다
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        run = self._mdir() / "merge-check" / "run-z"
+        run.mkdir(parents=True)
+        for name in ("base", "merged", "extra"):
+            sh(self.w, "worktree", "add", "-q", "--detach", str(run / name), "trunk")
+        stray = self.add_wt("stray", "feature/stray")
+        rc, out = self.cli("orphans", "--roadmap", RM)
+        self.assertEqual(rc, 0)
+        listed = [ln.split("\t")[0] for ln in out.splitlines() if "\t" in ln]
+        self.assertEqual(sorted(listed), sorted([str(stray.resolve()), str((run / "extra").resolve())]))
+
 
 SPEC_DOC = "---\nroadmap: plan/rm/roadmap.md\n---\n\n# 설계\n\n## Acceptance Criteria\n\n- AC1 가\n"
 

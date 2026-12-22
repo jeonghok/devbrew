@@ -1277,7 +1277,8 @@ def c_cleanup(root, a) -> int:
 def c_orphans(root, a) -> int:
     known = {str(Path(r["경로"]).resolve()) for r in load(root, a.roadmap)["자원"]}
     items = worktrees(root)
-    stray = [w for w in items[1:] if w["path"] not in known]
+    stray = [w for w in items[1:] if w["path"] not in known
+             and disposable_kind(root, a.roadmap, Path(w["path"])) != "merge"]   # 스위트 대조 사본은 리더가 만든 일회용이다
     for w in stray:
         try:
             if not Path(w["path"]).is_dir():
