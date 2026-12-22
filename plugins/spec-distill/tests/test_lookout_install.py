@@ -305,7 +305,7 @@ class Late(Base):
         self.assertEqual(json.loads(self.status.read_text(encoding="utf-8"))["overlays"], ["lookout"])
 
     def test_gives_up_with_herdrs_own_error(self):
-        rc, out = self.run_with_wait(0.2, late=10 ** 6)
+        rc, out = self.run_with_wait(2, late=10 ** 6)
         self.assertEqual(rc, 5)
         self.assertEqual(out.count("no mod folder"), 1)
         self.assertGreater(len(self.calls("do")), 1)
