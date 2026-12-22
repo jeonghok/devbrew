@@ -73,6 +73,11 @@ def cap_to_leader(model: str, leader) -> tuple:
     return model, None
 
 
+# 낮췄을 때만 알림 줄 뒤에 낸다 — 띄우는 자리마다 예외 문장을 두지 않는다. 화면에 옮기는 펜스가 고르지 않게 「리더 모델」 로 시작하지 않는다.
+AFTER_CAP = ("낮췄다는 줄을 사용자에게 보인다(담당자 · 하위 agent 면 보고에 글자 그대로 싣는다). "
+             "사용자가 이 일에 더 높은 모델을 쓰라고 말했으면 그 모델을 싣는다")
+
+
 def main(argv=None) -> int:
     try:
         ap = argparse.ArgumentParser(prog="model_tier.py")
@@ -109,6 +114,8 @@ def main(argv=None) -> int:
         model, note = cap_to_leader(result["values"][key], args.leader)
         if note:
             _say(note)
+        if model != result["values"][key]:
+            _say(AFTER_CAP)
         print("%s %s" % (model, result["values"][ek]))
         return 0
     except SettingsError as exc:

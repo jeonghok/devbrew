@@ -364,7 +364,7 @@ tier_src="$(printf '%s\n' "$tier_note" | grep '^값의 출처: ' | head -1)"; ti
 if [ -n "$tier_line" ]; then echo "> [quality-gates] 리뷰어 모델: ${tier_line%% *} · 추론 강도 ${tier_line#* }(등급 센(strong) · ${tier_src})"; else echo "> [quality-gates] 리뷰어 모델: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — ${tier_why:-사유를 받지 못했다})"; fi; if [ -n "$tier_cap" ]; then echo "> [quality-gates] ${tier_cap}"; fi
 ```
 
-- 리뷰어 모델 알림 줄은 늘 찍는다 — 사람이 리뷰어가 실제로 도는 모델 · 추론 강도를 이 줄로 본다. 아래 자리에서 등급을 옮기면 그 자리의 `[모델 등급]` 줄이 따로 알린다.
+- 리뷰어 모델 알림 줄은 늘 찍는다 — 사람이 리뷰어가 실제로 도는 모델 · 추론 강도를 이 줄로 본다. 아래 자리에서 등급을 옮기면 그 자리의 `[모델 등급]` 줄이 따로 알린다. 옮긴 등급을 물을 때 등급 모듈이 「리더 모델보다 높아 낮췄다」 줄을 내면 그 줄도 그대로 보인다 — 실제로 도는 모델은 낮춘 쪽이다.
 
 - `CRITERIA` = the criteria block's **content** (reviewers cannot read the plugin cache path).
 - `INTENT` = the `intent:` line from P3, then the intent file's content.

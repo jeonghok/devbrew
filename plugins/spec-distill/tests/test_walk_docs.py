@@ -20,18 +20,27 @@ REPO = PLUGIN.parents[1]
 TAIL_SENTENCES = ("시작 묶음 명령이 0 이 아닌 종료 코드로 끝나면 일하지 않고 그 사유를 돌려보낸다",
                   "설계의 글자 · 수용 기준 · 사용자에게 보이는 동작에 닿는 물음은 스스로 정하지 않고 멈춰 돌려보낸다")
 ALLOWED = {"<SD>", "<로드맵>", "<과제>", "<단계>", "<n>", "<역할>", "<작업 방식>", "<브랜치>", "<백업 경로 | 없음>",
-           "<에픽 worktree 절대경로>", "<스위트 잠금 경로>", "<이 agent 이름>", "<초>", "<스위트 명령>", "<이 agent 폴더>", "<설계 파일>"}
+           "<에픽 worktree 절대경로>", "<스위트 잠금 경로>", "<이 agent 이름>", "<초>", "<스위트 명령>", "<이 agent 폴더>", "<설계 파일>",
+           "<리더 모델>"}   # leader-model-cap — 일의 설명이 아니라 맨 위 리더의 모델 이름
 BASE = "3b4e582a"   # 옛 틀의 견줌 기준이 되는 기본 브랜치 커밋
 # 모델 등급(설계 §6 · AC12) — 옛 두 틀의 금지 줄 바로 앞에 끼운 superpowers 낱말 읽기 줄(같은 글자: test_model_routing_docs.py)
 MODEL_LINE = ("superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센"
               "(superpowers 의 standard 는 등급 키 standard 가 아니라 strong 이다), "
               "most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다. "
               "하위 agent 를 띄울 때마다 python3 \"<SD>\"/scripts/model_tier.py tier 뒤에 "
-              "등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)를 붙여 읽어 "
+              "등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)와 "
+              "--leader 리더 모델(보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름)을 붙여 읽어 "
               "그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다). "
               "기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 "
               "옮겼을 때만 고른 등급과 이유를 한 줄 알린다. "
-              "가벼운 등급은 사람이 명시한 일에만 쓴다.")
+              "가벼운 등급은 사람이 명시한 일에만 쓴다. "
+              "리더 모델보다 높아 낮췄다는 줄이 나오면 낮춘 값을 쓰고 그 줄을 사용자에게 보인다. "
+              "리더 모델보다 높은 모델은 사용자가 쓰라고 말한 일에만 싣고, 막혀서 올릴 한 칸 위가 리더 모델보다 높으면 "
+              "올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.")
+# 리더 모델(설계 2026-12-23-leader-model-cap AC6) — 옛 두 틀의 첫 줄 뒤에 끼운 줄과, 구현 틀의 보고 목록에 더한 구절
+LEADER_LINE = "리더 모델: <리더 모델> — 네가 다시 보내는 글에도 이 줄을 그대로 싣는다."
+REPORT_WAS = "본 테스트 실패 이름을 싣는다."
+REPORT_NOW = "본 테스트 실패 이름 · 등급 모듈이 낸 「리더 모델보다 높아 낮췄다」 줄(나왔으면 글자 그대로)을 싣는다."
 
 
 def fence_under(text, heading):
@@ -88,6 +97,9 @@ class DispatchTemplate(unittest.TestCase):   # R2 AC16 · AC21
                 want = then.replace("HEAD 뒤로 옮기기.", "HEAD 뒤로 옮기기 · 기계 상태의 확인한 끝 절과 상태 브랜치 쓰기.", 1)
                 self.assertEqual(want.count("\n금지: "), 1, heading)   # 그리고 금지 줄 바로 앞에 모델 등급 줄 하나
                 want = want.replace("\n금지: ", "\n" + MODEL_LINE + "\n금지: ", 1)
+                want = want.replace("\n", "\n" + LEADER_LINE + "\n", 1)   # 첫 줄 바로 뒤에 리더 모델 줄 하나
+                self.assertEqual(want.count(REPORT_WAS), 1 if heading == "### 구현 agent" else 0, heading)
+                want = want.replace(REPORT_WAS, REPORT_NOW)
             self.assertEqual(fence_under(self.TEXT, heading), want, heading)
 
 

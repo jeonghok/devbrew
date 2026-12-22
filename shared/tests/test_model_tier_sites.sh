@@ -414,6 +414,8 @@ printf '%s\n' "$TMPD/cd-no-leader.md" > "$TMPD/scan-one.txt"
 ld_rc=0; PYTHONDONTWRITEBYTECODE=1 python3 "$TMPD/leader.py" "$TMPD/scan-one.txt" > "$TMPD/ld.txt" || ld_rc=$?
 assert_eq "$ld_rc" "4" "대조: 글 속의 명령에서 --leader 를 지우면 RED"
 
+assert_contains "$(grep -F '리뷰어 모델 알림 줄은 늘 찍는다' "$qg_file")" '「리더 모델보다 높아 낮췄다」' "등급을 옮긴 자리에서 낮췄을 때도 그 줄을 보이라고 한다"
+
 note "── 규칙 문서: 리더보다 높은 모델(leader-model-cap AC8)"
 assert_contains "$(cat docs/plugin-authoring.md)" '리더의 모델보다 높으면 리더의 모델로 낮춘다' "plugin-authoring 이 리더보다 높은 모델을 낮추라고 한다"
 assert_contains "$(cat docs/plugin-authoring.md)" '`--leader`' "plugin-authoring 이 띄우는 자리에 --leader 를 넘기라고 한다"

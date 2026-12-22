@@ -431,6 +431,24 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
             self.assertEqual(body.split("\n").count(line), 1, name)
             self.assertEqual(body.replace(line + "\n", "").count("리더 모델: " + slot), 0, "양성 대조: %s — 줄을 지우면 남지 않는다" % name)
 
+    def test_lowered_line_comes_back_to_the_user(self):
+        """담당자가 띄운 agent 의 낮춤이 담당자 쪽에서 끝나지 않는다 — 보고에 싣고, 리더가 받아 보인다."""
+        cd, step4, team = (read("plugins/spec-distill/references/" + f) for f in ("conductor-dispatch.md", "conducting-step-4.md", "conducting-team.md"))
+        low = "「리더 모델보다 높아 낮췄다」"
+        report = cd.split("\n## 마지막 보고\n", 1)[1].split("\n## ", 1)[0]
+        letters = {n: b for n, (b, _r) in places().items() if n.startswith("지휘 틀")}
+        got = {n: low in b for n, b in letters.items()}
+        self.assertIn(low, report)
+        self.assertEqual(sorted(got.values()), [False, True, True], got)   # 계획 틀은 붙는 「마지막 보고」 절이 싣는다
+        for name, text in (("걸음 4", step4), ("team", team)):
+            self.assertTrue(any(low in ln and "사용자에게 보인다" in ln for ln in text.split("\n")), name)
+
+    def test_user_named_higher_model_has_a_place_in_every_letter(self):
+        cd, step5 = (read("plugins/spec-distill/references/" + f) for f in ("conductor-dispatch.md", "conducting-step-5.md"))
+        fills = next(ln for ln in cd.split("\n") if "채우는 것은 걸음 보기" in ln)
+        self.assertIn("`더 높은 모델:` 줄", fills)
+        self.assertIn("`더 높은 모델: <일> — <모델>(사용자가 말함)`", next(ln for ln in step5.split("\n") if "merge_prep.py fill" in ln))
+
     def test_no_superpowers_copy_in_repo(self):
         """superpowers 설치본은 이 레포가 고치지 않는다 — 레포에 그 skill 파일 사본이 없다(경로 · 머리말 이름 둘 다)."""
         files = ls_files()
