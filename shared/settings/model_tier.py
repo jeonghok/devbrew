@@ -3,13 +3,17 @@
 """model_tier.py — 등급 이름(top · strong · standard · light)을 모델 · 추론 강도로 바꾼다. 읽기만 한다.
 
 값은 repo_defaults 의 해결자가 낸다(로드맵 · 레포 설정 · 사용자 설정 · 기본값). 이 모듈은 층을 다시 읽지 않는다.
-  python3 model_tier.py tier <등급> [--root DIR]     → stdout `<모델> <강도>` · stderr 값의 출처 · rc 0 | 3(못 읽음) | 2(등급 이름 틀림)
+  python3 model_tier.py tier <등급> [--leader 모델] [--root DIR]
+                                                     → stdout `<모델> <강도>` · stderr 값의 출처 · rc 0 | 3(못 읽음) | 2(등급 이름 틀림)
+      --leader 는 맨 위 리더(사용자가 직접 연 세션)의 모델이다. 표의 모델이 그보다 높으면 리더 모델을 낸다 — 지금은 리더가
+      opus 일 때만 낮춘다(설계 docs/superpowers/specs/2026-12-23-leader-model-cap-design.md). 모르는 값이면 표 그대로 내고 stderr 로 알린다.
   python3 model_tier.py codex-profile [--root DIR]   → 있으면 stdout 이름 · rc 0 | 없으면 rc 1(stderr 는 레포 설정 파일을 못 읽은 알림 · 출처 줄만 — 레포 밖이면 출처 줄만) | 못 읽으면 rc 3
 """
 from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -17,7 +21,7 @@ INTERNAL_ERROR = "내부 오류로 판정하지 못했다(%s: %s) — 이 줄을
 
 sys.path.insert(0, str(Path(__file__).parent))  # bare .parent — 풀지 않는다: 링크로 배포된 자리(플러그인 scripts/)의 형제를 읽는다
 try:
-    from repo_defaults import CODEX_PROFILE_KEY, OUTSIDE_LABEL, TIER_NAMES, SettingsError, _say, _say_or_stop, resolve_anywhere  # noqa: E402
+    from repo_defaults import CODEX_PROFILE_KEY, MODEL_NAMES, OUTSIDE_LABEL, TIER_NAMES, SettingsError, _say, _say_or_stop, resolve_anywhere  # noqa: E402
 except Exception as _exc:  # 해결자를 싣지 못함도 깨짐(rc 3)이다 — 잡지 않으면 rc 1(값 없음)로 읽힌다. 모듈로 불러 쓸 때는 그대로 올린다
     if __name__ != "__main__":
         raise
@@ -52,6 +56,23 @@ def tier_values(cwd: str, tier: str) -> tuple:
     return result["values"][mk], result["values"][ek], source
 
 
+def leader_family(text) -> str | None:
+    """리더 모델 글(`opus` · `claude-opus-5-6` · `Opus 5.6`)의 계열 이름. 계열 낱말이 정확히 한 가지가 아니면 None."""
+    found = set(re.split(r"[^a-z]+", (text or "").lower())) & set(MODEL_NAMES)
+    return found.pop() if len(found) == 1 else None
+
+
+def cap_to_leader(model: str, leader) -> tuple:
+    """(낼 모델, 알림 줄 | None). 알림 줄은 늘 「리더 모델」 로 시작한다 — 부르는 펜스가 그 머리로 고른다."""
+    family = leader_family(leader)
+    if family is None:
+        why = "알아볼 수 없는 값 「%s」" % leader if leader else "--leader 를 받지 않았다"
+        return model, "리더 모델과 비교하지 못했다: %s — 표의 모델을 그대로 낸다" % why
+    if family == "opus" and model == "fable":
+        return family, "리더 모델보다 높아 낮췄다: %s → %s(리더 모델 %s)" % (model, family, family)
+    return model, None
+
+
 def main(argv=None) -> int:
     try:
         ap = argparse.ArgumentParser(prog="model_tier.py")
@@ -59,6 +80,7 @@ def main(argv=None) -> int:
         p_tier = sub.add_parser("tier")
         p_tier.add_argument("name", choices=TIER_NAMES)
         p_tier.add_argument("--root")
+        p_tier.add_argument("--leader")
         p_cx = sub.add_parser("codex-profile")
         p_cx.add_argument("--root")
         args = ap.parse_args(sys.argv[1:] if argv is None else list(argv))
@@ -84,7 +106,10 @@ def main(argv=None) -> int:
             return 3
         ek = "effort_" + args.name
         _say("값의 출처: %s(%s) · %s(%s)" % (result["sources"][key], key, result["sources"][ek], ek))
-        print("%s %s" % (result["values"][key], result["values"][ek]))
+        model, note = cap_to_leader(result["values"][key], args.leader)
+        if note:
+            _say(note)
+        print("%s %s" % (model, result["values"][ek]))
         return 0
     except SettingsError as exc:
         _say(str(exc))
