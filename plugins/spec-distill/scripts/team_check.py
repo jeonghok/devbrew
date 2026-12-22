@@ -139,8 +139,8 @@ GIVEN_BASE = "알림: 기준 %s 는 사람이 준 것이다 — 원자료 출처
 FRAMING_TYPE = legacy_names.INTENT_SEED_AUDIT
 SOURCE_NOT_ALLOWED = ("출처가 로드맵 source_brief(%s) · 그 audit · framing audit 가운데 하나가 아니다"
                       " — team 로드맵의 결과물(brief)은 옮기지 않는다(옮겼으면 그 경로로 되돌린다)")
-GONE_FRAMING = ("출처 %s 가 지금 HEAD 에 없고 출처 커밋 %s 가 기준 %s 의 조상이 아니다 — 같은 브랜치에서 넣었다 지운 기록은 출처로 받지 않는다. "
-                "기록을 되살리거나 기본 브랜치에 먼저 머지한다")
+GONE_FRAMING = ("출처 %s 가 지금 HEAD 에 없고 출처 커밋 %s 가 기준 %s 의 조상이 아니다 — 기준 이력 밖의 출처는 지금 HEAD 에도 있어야 받는다. "
+                "그 파일을 되살리거나 기본 브랜치에 먼저 머지한다")
 MOVED_ON = ("옮긴 줄이 지금 HEAD 의 출처 %s 에 같은 글자로 없고 출처 커밋 %s 가 기준 %s 의 조상이 아니다 — 기준 이력 밖의 출처는 "
             "지금 HEAD 의 파일에도 그 줄이 있어야 받는다. 사본의 그 구간을 다시 만들거나 출처의 그 줄을 옮긴 때의 글자로 되돌린다")
 HISTORY_SHALLOW = "얕은 복제라 기준 %s 의 이력을 읽을 수 없어 출처 커밋 %s 가 기준의 조상인지 보지 못했다"
