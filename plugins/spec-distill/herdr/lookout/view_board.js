@@ -56,7 +56,7 @@ function stageLine(t, epic) {
   return aside(t, epic.stage ?? "").truncate();
 }
 
-// 머지 수 — 「화면 글 목록」 의 네 꼴(ui.js 의 mergeText). 둘 다 0 이면 그리지 않는다.
+// 머지 수 — 「화면 글 목록」 의 다섯 꼴(ui.js 의 mergeText). 둘 다 0 이면 그리지 않는다.
 function mergeLine(t, epic) {
   const text = mergeText(epic.count);
   return text === null ? null : aside(t, text).truncate();

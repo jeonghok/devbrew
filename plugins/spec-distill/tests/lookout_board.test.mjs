@@ -8,8 +8,8 @@
 // Task 17 의 도우미(판정 C20 — 기본값):
 // - `epic(id, stage, merged, total)` → { id, title: `<id> 제목`, stage, reason: null, merged, total }.
 // - `statesOf(...repos)` → main.js 의 화면 상태 Map(머신 → { doc: { repos }, github_notes }). 인자 하나가 레포 하나이고
-//   { machine = null(이 컴퓨터), common = "/w/.git", roadmaps, notes = [](그 레포의 GitHub 사유),
-//   github = { prs: [] }(받은 GitHub 자료 — 받은 적이 없으면 null) }. 같은 머신의 레포는 준 차례로 그 머신 아래에, 머신은 처음 나온 차례로 놓는다.
+//   { machine = null(이 컴퓨터), common = "/w/.git", roadmaps, notes = [](그 레포의 GitHub 사유) }. 같은 머신의 레포는
+//   준 차례로 그 머신 아래에, 머신은 처음 나온 차례로 놓는다.
 // - 세션은 sessions.js 가 내는 Session 의 칸 가운데 lanes 가 읽는 것만 쓴다(roadmap · epic_id · repo · address · guessed).
 // 단계 낱말은 roadmap_status 가 내는 낱말이고, 처음 보는 낱말 · 사유 · 제목은 지어낸 것이다.
 //
@@ -27,10 +27,10 @@ function epic(id, stage, merged, total) {
 
 function statesOf(...repos) {
   const out = new Map();
-  for (const { machine = null, common = "/w/.git", roadmaps, notes = [], github = { prs: [] } } of repos) {
+  for (const { machine = null, common = "/w/.git", roadmaps, notes = [] } of repos) {
     if (!out.has(machine)) out.set(machine, { doc: { repos: [] }, github_notes: {} });
     const state = out.get(machine);
-    state.doc.repos.push({ name: null, common, folders: [], roadmaps, github });
+    state.doc.repos.push({ name: null, common, folders: [], roadmaps });
     state.github_notes[common] = notes;
   }
   return out;
@@ -91,15 +91,13 @@ test("design · plan · partial merge match by their start; the other words matc
   for (const stage of ["대기 중", "준비 끝", "구현", "PR 열림", "머지됨 뒤", " 설계 중", 7]) assert.equal(columnOf(stage), null, String(stage));
 });
 
-test("merge count: with GitHub never received zero is unknown, and a recorded merge is a lower bound (더한 시험)", () => {   // 결정 B48
-  assert.deepEqual(mergeCount({ merged: 0, total: 2 }, true, false), { merged: null, total: 2, over: false, atLeast: false });
-  assert.deepEqual(mergeCount({ merged: 1, total: 3 }, false, false), { merged: 1, total: 3, over: false, atLeast: true });
-  assert.equal(mergeCount({ merged: 0, total: 0 }, true, false), null);
-  const st = statesOf({ roadmaps: [{ key: "alpha", layout: null, epics: [epic("E1", "구현 중", 0, 2)] }], notes: ["인증"], github: null });
-  const shown = () => lanes(st, [])[0].columns.build[0].count.merged;
-  assert.equal(shown(), null);
-  st.get(null).doc.repos[0].github = { prs: [] };
-  assert.equal(shown(), 0);                                      // 받았으면 0 은 0 이다
+test("merge count: when the PRs were never read zero is unknown, and a recorded merge is a lower bound (더한 시험)", () => {   // 결정 B48
+  const unread = (merged, total) => ({ merged, total, prs_unread: true });
+  for (const cut of [true, false]) {
+    assert.deepEqual(mergeCount(unread(0, 2), cut), { merged: null, total: 2, over: false, atLeast: false });
+    assert.deepEqual(mergeCount(unread(1, 3), cut), { merged: 1, total: 3, over: false, atLeast: true });
+    assert.equal(mergeCount(unread(0, 0), cut), null);
+  }
 });
 
 test("merge count shows when only one side is zero (더한 시험)", () => {               // 결정 25 — 둘 다 0 일 때만 숨긴다

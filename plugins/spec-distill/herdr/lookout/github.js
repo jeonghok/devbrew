@@ -72,7 +72,7 @@ export function safeUrl(url) {
 }
 
 // 그 레포의 GitHub 자료를 한 번이라도 받았는가(조회가 실패하면 store.js 가 앞 값을 둔다).
-export const received = (repo) => isObject(repo?.github);
+const received = (repo) => isObject(repo?.github);
 
 // 모든 레포의 열린 PR 수 { n, more } — more 는 다 읽지 못한 레포(`prs_more`)나 아직 받지 못한 것이 있는지.
 // 받은 레포가 하나도 없고 받지 못한 것이 있으면 n 은 null 이다 — 0 이라 하지 않는다(결정 B48).

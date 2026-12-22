@@ -174,6 +174,26 @@ test("a failed github read keeps each epic's PRs, merge count and issues too (�
   assert.deepEqual(seen(accept(null, none(), { github: true, at: 1 })), [0, [], []]);                 // 앞 값이 없으면 빈 채로
 });
 
+test("an epic whose PRs were never read is marked until a GitHub read covers it (더한 시험)", () => {     // 결정 B48
+  const noMap = [{ repo: "/w", part: "roadmap", ref: "", reason: "지도 시간 초과" }];
+  const unread = (state) => state.doc.repos[0].roadmaps.map((r) => [r.key, r.epics[0].prs_unread === true]);
+  const quiet = { github: null, github_state: "skipped" };
+  // 지도를 읽지 못한 수집은 GitHub 을 읽었어도 에픽의 PR 을 묻지 않았다
+  const first = accept(null, doc({ roadmaps: [], problems: noMap }), { github: true, at: 1 });
+  const second = accept(first, doc(quiet), { github: false, at: 2 });
+  assert.deepEqual(unread(second), [["alpha", true], ["beta", true]]);
+  assert.deepEqual(unread(accept(second, doc(quiet), { github: false, at: 3 })), [["alpha", true], ["beta", true]]);
+  const read = accept(second, doc({}), { github: true, at: 4 });
+  assert.deepEqual(unread(read), [["alpha", false], ["beta", false]]);
+  assert.deepEqual(unread(accept(read, doc(quiet), { github: false, at: 5 })), [["alpha", false], ["beta", false]]);
+  assert.deepEqual(unread(accept(read, doc({ github: null, github_state: "failed" }), { github: true, at: 5 })), [["alpha", false], ["beta", false]]);
+  assert.deepEqual(unread(accept(null, doc({ github: null, github_state: "failed" }), { github: true, at: 1 })), [["alpha", true], ["beta", true]]);
+  // 지휘자의 기록을 읽지 못한 로드맵 — 수집기는 PR 을 잇지 않고 그 로드맵에 사유를 싣는다
+  const lost = doc({ problems: [{ repo: "/w", part: "roadmap", ref: "docs/roadmaps/alpha/roadmap.md", reason: "기계 상태" }] });
+  lost.repos[0].roadmaps[0].epics[0].prs = [];
+  assert.deepEqual(unread(accept(read, lost, { github: true, at: 6 })), [["alpha", true], ["beta", false]]);
+});
+
 test("failed keeps the document and says why; notFound has no document", () => {   // Review Focus 2
   const first = accept(null, doc({}), { github: true, at: 1 });
   const bad = failed(first, "출력이 JSON 이 아니다");
@@ -310,7 +330,7 @@ test("more: a no-github collection keeps an epic's PRs and merge count the cache
   assert.deepEqual([e1.merged, e1.total, e1.prs.map((p) => [p.number, p.state])], [1, 1, [[7, "merged"]]]);
 });
 
-test("more: a no-github collection keeps a PR state it could not tell, and its own known state wins", () => {
+test("more: a no-github collection keeps a PR state it could not tell; a known one wins, but a merge is never undone", () => {
   const asked = doc({ pr: { state: "merged" } });
   asked.repos[0].roadmaps[0].epics[0].merged = 1;
   const first = accept(null, asked, { github: true, at: 1 });
@@ -318,10 +338,18 @@ test("more: a no-github collection keeps a PR state it could not tell, and its o
   unknown.repos[0].roadmaps[0].epics[0].merged = 0;
   const kept = accept(first, unknown, { github: false, at: 2 }).doc.repos[0].roadmaps[0].epics[0];
   assert.deepEqual([kept.merged, kept.prs[0].state], [1, "merged"]);
-  const closed = doc({ github: null, github_state: "skipped", pr: { state: "closed", opened_at: null, url: null } });
-  closed.repos[0].roadmaps[0].epics[0].merged = 0;
-  const own = accept(first, closed, { github: false, at: 2 }).doc.repos[0].roadmaps[0].epics[0];
-  assert.deepEqual([own.merged, own.prs[0].state], [0, "closed"]);
+  const later = (state, github_state) => {                      // 지휘자의 PR 기록이 아는 상태만 온 수집
+    const out = doc({ github: null, github_state, pr: { state, opened_at: null, url: null } });
+    out.repos[0].roadmaps[0].epics[0].merged = 0;
+    return out;
+  };
+  const open = accept(null, doc({ pr: { state: "open" } }), { github: true, at: 1 });
+  const own = accept(open, later("closed", "skipped"), { github: false, at: 2 }).doc.repos[0].roadmaps[0].epics[0];
+  assert.equal(own.prs[0].state, "closed");
+  for (const [github, state] of [[false, "skipped"], [true, "failed"]]) {                          // 기록이 낡아 아직 「열림」 이다
+    const e1 = accept(first, later("open", state), { github, at: 2 }).doc.repos[0].roadmaps[0].epics[0];
+    assert.deepEqual([e1.merged, e1.prs[0].state], [1, "merged"], state);
+  }
 });
 
 test("more: a github collection does not keep PRs the new answer left out", () => {

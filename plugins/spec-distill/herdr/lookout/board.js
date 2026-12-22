@@ -1,8 +1,6 @@
 // 단계 낱말을 보드 칸으로 옮기고 에픽 카드의 머지 수 · 홈의 단계 막대 · 전체 보드의 줄을 낸다(설계 §3 · 결정 B34 · B35).
 // herdr 를 부르지 않는다(node 가 그대로 읽는다). 단계 낱말은 roadmap_status 가 낸 그대로다.
 
-import { received } from "./github.js";
-
 const list = (v) => (Array.isArray(v) ? v : []);
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -25,13 +23,14 @@ export function columnOf(stage) {
 }
 
 // cut: 그 레포의 `github_notes` 가 하나라도 있는가(결정 B34 — 「이상」). 머지된 수와 전체 수가 둘 다 0 이면 null(보이지 않는다).
-// known: 그 레포의 GitHub 자료를 한 번이라도 받았는가. 받지 못했으면 머지된 수는 지휘자의 PR 기록에서만 온다 — 0 이면
+// GitHub 에서 PR 을 한 번도 읽지 못한 에픽(store.js 의 `prs_unread`)의 머지된 수는 지휘자의 PR 기록에서만 온다 — 0 이면
 // 모르는 것이라 merged 를 null 로(결정 B48), 아니면 「이상」 이다.
-export function mergeCount(epic, cut, known = true) {
+export function mergeCount(epic, cut) {
   const { merged, total } = epic;
+  const unread = epic.prs_unread === true;
   if (merged === 0 && total === 0) return null;
-  if (!known && merged === 0) return { merged: null, total, over: false, atLeast: false };
-  return { merged, total, over: merged > total, atLeast: cut === true || !known };
+  if (unread && merged === 0) return { merged: null, total, over: false, atLeast: false };
+  return { merged, total, over: merged > total, atLeast: cut === true || unread };
 }
 
 // 홈의 단계 막대 — 에픽 하나를 한 번씩 센다. team 형식 로드맵은 세지 않는다(결정 26).
@@ -65,7 +64,7 @@ export function lanes(states, list_) {
         if (!team) {
           for (const epic of list(roadmap.epics).filter(isObject)) {
             const owners = all.filter((s) => here(s) && s.roadmap === roadmap.key && s.epic_id === epic.id);
-            const card = { ...epic, count: mergeCount(epic, cut, received(repo)), owners };
+            const card = { ...epic, count: mergeCount(epic, cut), owners };
             const column = columnOf(epic.stage);
             (column === null ? unknown : columns[column]).push(card);
           }
