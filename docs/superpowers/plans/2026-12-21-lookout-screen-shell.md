@@ -199,7 +199,7 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 | 레포 | 이 머신의 spec-distill 이 옛 버전입니다 | 화면이 아는 것보다 작은 출력 꼴 번호를 받았을 때 | 설계(결정 B36) |
 | 머신 · 레포 · 로드맵 | 일부를 읽지 못했습니다 — `<이유>` | 수집기가 사유를 실었을 때. 그 레포 · 로드맵 아래에, 어느 레포의 것도 아닌 사유는 머신 아래에 | 계획 |
 | 빈 화면 | 불러오는 중 | 첫 수집이 끝나기 전 | 계획 |
-| 빈 화면 | git 레포에서 열린 터미널이 없습니다 | 레포가 하나도 없을 때 | 계획 |
+| 빈 화면 | git 레포에서 열린 터미널이 없습니다 | 모든 머신을 읽었고 레포가 하나도 없을 때. 세션이 있으면 화면은 그대로 그리고 이 글은 홈의 에픽 진행 · 전체 보드에만 | 계획 |
 
 ### 홈
 
@@ -1135,11 +1135,11 @@ git commit -m "feat(spec-distill): Lookout 이 받은 수집 결과를 간직한
 | 차례 | 조건 | `role_kind` | `roadmap` · `epic_id` |
 |---|---|---|---|
 | 1 | `record.session_id` 가 그 레포 어느 로드맵의 `conductor_session` 과 같다 | `conductor` | 그 로드맵 · null |
-| 2 | 꼬리표 `role` 이 `worker` | `worker` | 부모 터미널이 지휘자면 그 지휘자의 로드맵과 꼬리표 `epic`. 아니면 둘 다 null(결정 B24 — 꼬리표만으로 로드맵을 짐작하지 않는다) |
+| 2 | 꼬리표 `role` 이 `worker` | `worker` | 부모 터미널이 지휘자이고 그 지휘자와 머신 · 레포(`common`)가 같으면 그 지휘자의 로드맵과 꼬리표 `epic`. 아니면 둘 다 null(결정 B24 — 꼬리표만으로 로드맵을 짐작하지 않는다 · 로드맵 열쇠는 「레포/로드맵」 이다 — 설계 §2) |
 | 3 | 그 밖 | `session` | `branch` 가 그 레포의 에픽 브랜치(`epics[].branches[].branch`)와 같은 에픽이 정확히 하나면 그 로드맵과 에픽, `guessed: true`. 아니면 둘 다 null |
 
 - Produces: `counts(list: Session[]) -> { blocked, working, done }` — `status` 가 null 인 줄은 세지 않는다(§7).
-- Produces: `conductorGone(repo, roadmap, list: Session[]) -> boolean` — `conductor_session` 이 적혀 있는데 그 번호의 `record` 를 가진 세션이 없다. 그 레포의 세션을 이번에 싣지 못했으면(`repo.sessions_unread`) 거짓이다 — 읽지 못한 것을 「없다」 고 말하지 않는다.
+- Produces: `conductorGone(repo, roadmap, list: Session[]) -> boolean` — `conductor_session` 이 적혀 있는데 그 번호의 `record` 를 가진 세션도, 수집기가 낸 그 레포의 `sessions` 에 그 번호도 없다(herdr 밖이나 tmux 안에서 도는 세션은 수집기만 안다). 그 레포의 세션을 이번에 싣지 못했으면(`repo.sessions_unread`) 거짓이다 — 읽지 못한 것을 「없다」 고 말하지 않는다.
 - Produces: `waiting(list: Session[]) -> Session[]` — `status` 가 `blocked` 인 것만. `since` 가 작은 것부터, `since` 가 null 인 것은 그 뒤에 받은 차례로.
 - Produces: `reason(s: Session) -> { from: "herdr" | "claude" | "none", text: string | null, question: boolean }` — herdr 가 알린 글이 있으면 그것, 없으면 `record.waiting_for`, 둘 다 없으면 `from: "none"`. `question` 은 `record.question` 이 있는지다.
 - Produces: `options(s: Session, collectedAt: string | null) -> questions[] | null` — 질문이고, `since` 가 null 이 아니고, `collectedAt` 을 시각으로 읽을 수 있고, 그 시각이 `since` 보다 뒤일 때만 `record.question.questions`. 아니면 null.
@@ -1191,12 +1191,15 @@ test("counts leave out sessions with no reported status", () => {               
 });
 
 test("conductorGone — and never when the sessions could not be read", () => {
-  const alpha = { key: "alpha", conductor_session: "s-cond" };
-  const repo = { common: "/w/.git" };
-  assert.equal(conductorGone(repo, alpha, sessions([term("t3", { pid: 12 })], states())), true);
-  assert.equal(conductorGone(repo, alpha, sessions([term("t1", { pid: 10 })], states())), false);
-  assert.equal(conductorGone(repo, { key: "x", conductor_session: null }, []), false);
-  assert.equal(conductorGone({ ...repo, sessions_unread: true }, alpha, []), false);
+  const alive = states();
+  const gone = new Map([[null, machine(SESSIONS.filter((x) => x.session_id !== "s-cond"))]]);
+  const [repo, left] = [alive, gone].map((m) => m.get(null).doc.repos[0]);
+  const alpha = repo.roadmaps[0];
+  assert.equal(conductorGone(left, alpha, sessions([term("t3", { pid: 12 })], gone)), true);
+  assert.equal(conductorGone(repo, alpha, sessions([term("t1", { pid: 10 })], alive)), false);
+  assert.equal(conductorGone(repo, alpha, sessions([term("t3", { pid: 12 })], alive)), false);   // herdr 터미널에 없어도 수집기는 안다
+  assert.equal(conductorGone(left, { key: "x", conductor_session: null }, []), false);
+  assert.equal(conductorGone({ ...left, sessions_unread: true }, alpha, []), false);
 });
 ```
 
@@ -1404,8 +1407,9 @@ git commit -m "feat(spec-distill): Lookout 의 PR 묶기 · 단계 칸 · 머지
   - 시작 글은 처음 한 번 `readTextFile(<herdr 홈>/mods/lookout/boot.py)` 로 읽는다.
   - 머신 하나의 수집: `exec("python3", argv(…), { on: <머신>, timeout: EXEC_TIMEOUT })` 를 부르고 `parse` 한다. `exec` 가 거절하면(머신에 닿지 못함 · `python3` 없음) 그 이유로 `failed`.
   - 1초 타이머가 「지난 시간」 글을 다시 그리고, `due` 가 참이면 한 번의 수집을 시작한다: `foldersByMachine` 의 머신마다 위 수집을 함께 부르고, 끝난 머신부터 `accept` · `notFound` · `failed` 로 `this.states` 를 바꾼 뒤 다시 그린다. 모든 머신이 끝나야 다음 수집을 시작할 수 있다(겹쳐 돌지 않는다).
-  - 폴더가 하나도 없는 머신에는 수집기를 부르지 않는다.
-  - 창이 보이는지는 `window()?.visible` 로 본다.
+  - 폴더가 하나도 없는 머신에는 수집기를 부르지 않고, 수집을 시작할 때 그 머신의 앞 자료를 지운다(설계 Non-goals). 연결이 끊긴 머신은 터미널이 목록에 남으므로 여기 들지 않는다 — 실패한 수집으로 앞 값을 둔다(결정 13).
+  - 화면이 보이는지는 `window()?.visible` 과, 탭이면 `panes()` · `spaces()` 로 Lookout 탭이 앞에 있는지로 본다. 덮개는 창만 본다.
+  - 떠 있는 사본(탭 · 덮개)이 둘 이상이어도 수집은 한 번에 하나만 돈다.
   - 「새로 고침」 은 돌고 있지 않을 때만 바로 한 번 시작하고 GitHub 도 다시 묻는다.
   - `checking()` 이거나 떠 있는 블록(`placement()` 이 null 이 아님)이면 수집기를 부르지 않는다.
   - `exec` 는 이 한 자리에서만 부른다. 화면을 연 쪽이 준 값으로 수집기를 고르지 않는다 — 화면이 `props()` 에서 읽는 것은 `props().overlay` 하나다(결정 B37).
