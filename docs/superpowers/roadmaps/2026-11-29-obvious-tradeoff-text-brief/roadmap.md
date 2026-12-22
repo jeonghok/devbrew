@@ -59,11 +59,11 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 
 ### E7 — 나아졌는지 확인하는 수단
 - 의도: 바뀐 뒤 화면 글과 선택지 설명이 실제로 나아졌는지 잰다
-- 범위: 한다: 확인 수단 정하기(걷은 뒤 실제 질문과 보고를 뽑아 사용자가 보기 · 화면 글의 양 재기 · skill 없이 대표 과제를 돌려 보기가 후보), 기준선과 견줄 세션 기록 목록 정하기, 남기기로 한 알림(실패 · 빠진 검사 · 경고)이 걷은 뒤에도 나오는지 보기, 추천 쪽 단점이 빠지는지 보는 길 정하기, 공통 글쓰기 규칙을 재던 측정 도구 가운데 쓸모가 없어진 것 정리하기, 바뀐 뒤 다시 재서 결과 남기기 / 안 한다: 글자가 있는지만 세는 검사 되살리기
+- 범위: 한다: 확인 수단 정하기(걷은 뒤 실제 질문과 보고를 뽑아 사용자가 보기 · 화면 글의 양 재기 · skill 없이 대표 과제를 돌려 보기가 후보), 기준선과 견줄 세션 기록 목록 정하기, 남기기로 한 알림(실패 · 빠진 검사 · 경고)이 걷은 뒤에도 나오는지 보기, 추천 쪽 단점이 빠지는지 보는 길 정하기, 공통 글쓰기 규칙을 재던 측정 도구 가운데 쓸모가 없어진 것 정리하기, 바뀐 뒤 다시 재서 결과 남기기, 앞 에픽의 설계문서 미룸 표가 넘긴 손 확인과 테스트 정리 받기(걷은 뒤 실제 화면에서 볼 것 — E3 의 넷 · E4 의 셋 · E5 의 하나, E2 가 넘긴 테스트 단언 둘, 나머지 skill 폴더에 네이티브 점검 돌려 보기) / 안 한다: 글자가 있는지만 세는 검사 되살리기
 - 의존: E2, E3, E4, E5, E6, E8, E9, E10, E11
 - 브랜치: feature/output-improvement-check
 - 묶음: E7.md
-- 경로 예약: tools/plain-language/
+- 경로 예약: tools/plain-language/, shared/tests/test_window_phrases.sh, plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh, plugins/spec-distill/tests/test_ledger_wiring.sh, plugins/spec-distill/tests/test_finish_pr_merge.sh, plugins/spec-distill/tests/test_epic_conductor_skill.sh, docs/removed-tests.md
 
 ### E8 — 지휘 문서의 화면 글 지시 걷기
 - 의도: 지휘 절차 문서가 지휘자의 질문 · 보고 · 옮긴 질문의 글자와 모양을 정하지 않게 한다
@@ -71,7 +71,7 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 의존: E3, E4
 - 브랜치: feature/conductor-text-strip
 - 묶음: E8.md
-- 경로 예약: plugins/spec-distill/skills/epic-conductor/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/scripts/, plugins/spec-distill/tests/, shared/tests/, docs/removed-tests.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json
+- 경로 예약: plugins/spec-distill/skills/epic-conductor/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/templates/team/, plugins/spec-distill/scripts/, plugins/spec-distill/tests/, shared/tests/, docs/removed-tests.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json
 
 ### E9 — 앞단 skill 의 화면 글 지시 걷기
 - 의도: intent-sync · context-build · reviewing-brief 가 질문과 안내의 글자와 모양을 정하지 않게 한다
@@ -95,7 +95,7 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 의존: E3, E4
 - 브랜치: feature/qg-text-strip
 - 묶음: E11.md
-- 경로 예약: plugins/quality-gates/skills/, plugins/quality-gates/references/, plugins/quality-gates/agents/, plugins/quality-gates/scripts/, plugins/quality-gates/tests/, plugins/project-init/, shared/tests/, docs/removed-tests.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
+- 경로 예약: plugins/quality-gates/skills/, plugins/quality-gates/references/, plugins/quality-gates/agents/, plugins/quality-gates/scripts/, plugins/quality-gates/tests/, plugins/project-init/, shared/codex/, shared/adjudication/, shared/tests/, docs/removed-tests.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
 
 ## 지휘 절차
 
@@ -144,6 +144,11 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
   - 「좋아 그러면 방향을 다 걷어내는 쪽으로 하고 다른 모든 세션에 이 방향으로 간다고 알려줘 우리가 잘 걷어 냈는데 다시 머지 되어 퍼지면 안되자나 추가로 깃허브 이슈에도 이런거 없는지 보고」
   - 「그래 그리고 다시 쓴다는거는 오해가 있을거 같아 다시 덧붙이는거 같자나」
   - 「이대로 바꾼다 (권장)」
+
+### 2026-12-22 · E7 범위와 경로 예약에 앞 에픽이 넘긴 손 확인 · 테스트 파일을 더하고, E8 · E11 경로 예약에 조사에서 나온 폴더를 더하고, E8 – E11 이 E4 를 합친 트리로 다시 센 조사 결과를 받는다
+- 바뀜: 바뀐 에픽 E7 · E8 · E9 · E10 · E11 「이대로 다시 나눈다 (권장)」
+- 원문:
+  - 「이대로 다시 나눈다 (권장)」
 
 ## 위험 번호표
 
