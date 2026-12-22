@@ -294,6 +294,7 @@ next_phase: superpowers:writing-plans
 - **받는 곳:** E3 의 방향 한 줄(`CLAUDE.md` `## 글`), E4 의 가르는 기준, 조사 표.
 - **넘기는 곳:** E9 · E10 · E11 — §1 의 기준과 §2 의 꼴, 느슨해진 공통 테스트. E6 · E7 — 걷은 뒤의 지휘 문서.
 - **같은 글을 읽는 다른 표면:** 다른 로드맵을 지휘하는 세션. 설치본의 판을 읽으므로 새 세션부터 바뀐다. 지금 도는 세션의 기록과 상태 파일은 꼴이 그대로라 이어진다.
+- **같은 파일을 고칠 다른 로드맵:** conductor-context-economy 의 E6(원칙이 내려가고 올라가는 길)이 `conductor-dispatch.md` · `conducting-team.md` · 걸음 6 · 7 · `merge-prep.md` · `conductor-state-branch.md` · `README.md` · `docs/plugin-authoring.md` 를 예약했다. 그 에픽은 자기 로드맵의 앞 에픽을 기다린다. 먼저 머지된 쪽을 뒤쪽이 합쳐 맞추고, 계획을 보내기 전에 그 로드맵의 리더에게 겹치는 파일을 알린다.
 - **되돌아오는 길:** 걷은 뒤 알림이 빠지는 일이 보이면 그 자리의 「무엇을 언제」 문장을 고친다. 틀을 되살리지 않는다.
 
 ## Acceptance Criteria
