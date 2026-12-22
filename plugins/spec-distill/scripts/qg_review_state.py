@@ -1345,8 +1345,7 @@ def c_gate(ctx: Ctx) -> int:
 
 # ---------------------------------------------------------------- 글 짓기
 
-RENDER_KINDS = ("pr-body", "approval", "return-list", "team-fence")
-NO_QG_LINE = "qg 리뷰 없음(quality-gates 가 설치돼 있지 않다)"
+RENDER_KINDS = ("pr-body", "return-list", "team-fence")
 NO_REVIEW_LINE = "qg 리뷰 없이 감 — 사용자 결정(%s)"
 NO_QUESTION_TEXT = "질문 글이 상태 파일에 없다"
 HANDLING_FILE_LINE = "처리 파일: %s"
@@ -1402,9 +1401,8 @@ def _finding_head(n: int, f: F.Finding) -> str:
     return " · ".join(parts)
 
 
-def _answer_lines(review: F.Review, a: F.Answer, order: Optional[int] = None) -> List[str]:
-    where = "" if order is None else "차례 %d · " % order
-    lines = ["- 질문 · %s%s · %s" % (where, a.kind, _question_line(review, a)), "  답 · " + a.answer]
+def _answer_lines(review: F.Review, a: F.Answer) -> List[str]:
+    lines = ["- 질문 · %s · %s" % (a.kind, _question_line(review, a)), "  답 · " + a.answer]
     if a.answer_text != "":
         lines += ["  답 원문"] + _indented(a.answer_text, 2)
     return lines
@@ -1430,42 +1428,6 @@ def pr_body_lines(reviews: List[F.Review]) -> List[str]:
     left = ["- 남긴 지적 · 차례 %d 막는 지적 %d" % (rv.order, n)
             for rv in reviews for n, f in enumerate(rv.blocking, 1) if f.handling == F.USER_LEFT]
     return out + ([""] + left if left else [])
-
-
-def _kept_lines(rv: F.Review, n: int, f: F.Finding) -> List[str]:
-    head = "- %s · 차례 %d · 막는 지적 %d · %s" % (f.handling, rv.order, n, f.kind)
-    if f.from_review:
-        head += " · 낸 리뷰 " + f.from_review
-    return [head] + _indented(f.text)
-
-
-def approval_lines(reviews: List[F.Review]) -> List[str]:
-    """승인 기록 다시 보이기의 qg 몫 — 맨 위 「qg 리뷰 없이 감」 과 그 아래 「리뷰 없이 가기로 함」 지적 · 「사용자가 남김」 지적,
-    그다음 리뷰마다 사용자 답 전부, 끝에 리뷰마다 닫힘 사유 한 줄. 상태 파일이 없으면 qg 없음 줄."""
-    if not reviews:
-        return [NO_QG_LINE]
-    out: List[str] = []
-    shown = set()
-    no_review = [(i, rv, n, f) for i, rv in enumerate(reviews) for n, f in enumerate(rv.blocking, 1)
-                 if f.handling == F.NO_REVIEW]
-    for j, rv in enumerate(reviews):
-        if rv.close_reason != "리뷰 없이 감":
-            continue
-        out.append(NO_REVIEW_LINE % rv.result.reason)
-        for i, owner, n, f in no_review:
-            if i <= j and (i, n) not in shown:
-                shown.add((i, n))
-                out += _kept_lines(owner, n, f)
-    for i, owner, n, f in no_review:            # 「리뷰 없이 감」 리뷰 없이 남은 것도 빠뜨리지 않는다
-        if (i, n) not in shown:
-            out += _kept_lines(owner, n, f)
-    for rv in reviews:
-        out += [x for n, f in enumerate(rv.blocking, 1) if f.handling == F.USER_LEFT for x in _kept_lines(rv, n, f)]
-    for rv in reviews:
-        for a in rv.answers:
-            out += _answer_lines(rv, a, rv.order)
-    out += ["- 닫힘 · 차례 %d · %s · %s" % (rv.order, rv.site_tag, _closing(rv)) for rv in reviews]
-    return out
 
 
 def return_list_lines(review: F.Review, handling_file: str) -> List[str]:
@@ -1509,15 +1471,12 @@ def c_render(ctx: Ctx) -> int:
         reviews, _path = ctx.last()
     else:
         reviews = ctx.reviews()
-        if not reviews and not (a.no_qg and a.kind == "approval"):
-            raise Stop(RC_REFUSED, ["까닭 · 대상 %s 의 상태 파일이 없다%s" % (
-                a.target, " — qg 없음이면 승인 기록 다시 보이기(--kind approval)만 짓는다" if a.no_qg else "")])
+        if not reviews:
+            raise Stop(RC_REFUSED, ["까닭 · 대상 %s 의 상태 파일이 없다" % a.target])
     if reviews and a.no_qg:
         print(NO_QG_IGNORED, file=sys.stderr)      # 표시 글에 섞지 않는다
     if a.kind == "return-list":
         lines = return_list_lines(reviews[-1], a.handling_file)
-    elif a.kind == "approval":
-        lines = approval_lines(reviews)
     else:
         lines = pr_body_lines(reviews)
         if a.kind == "team-fence":
