@@ -78,7 +78,7 @@ const BOTH = { "": doc("here"), lab: doc("far") };
 const asked = () => host.calls.map((c) => c.on);
 const machines = (copy) => [...copy.states.keys()];
 
-// 탭 셋 — tb1 에 Lookout, tb2 에 터미널. shown 이 지금 보이는 탭이다.
+// 탭 둘 — tb1 에 Lookout 과 터미널, tb2 에 터미널. shown 이 지금 보이는 탭이다.
 function tabs(shown, { zoomed = false } = {}) {
   host.paneList = [{ pane: "p1", mod: "lookout", terminal: null, tab: "tb1", zoomed: false },
     { pane: "p2", terminal: "t1", tab: "tb1", zoomed }, { pane: "p3", terminal: "t9", tab: "tb2", zoomed: false }];
@@ -123,6 +123,26 @@ test("a Lookout tab behind a zoomed pane does not collect", async () => {
   assert.deepEqual(asked(), []);
 });
 
+test("a zoomed Lookout pane is shown", async () => {
+  tabs("tb1", { zoomed: true });
+  Object.assign(host.paneList[0], { zoomed: true });
+  host.paneList[1].zoomed = false;
+  await open();
+  assert.deepEqual(asked(), [null, "lab"]);
+  await finish(BOTH);
+});
+
+test("nothing collects while the window is hidden", async () => {
+  host.overlay = "mod-lookout";
+  host.visible = false;
+  const copy = await open();
+  assert.deepEqual(asked(), []);
+  host.visible = true;
+  await tick(copy);
+  assert.deepEqual(asked(), [null, "lab"]);
+  await finish(BOTH);
+});
+
 test("the overlay collects even when a Lookout tab sits behind another tab", async () => {
   tabs("tb2");
   host.overlay = "mod-lookout";
@@ -143,7 +163,9 @@ test("two shown copies never collect at the same time", async () => {
   overlay.refresh(cx);                                          // 「새로 고침」 도 겹치지 않는다
   await settle();
   assert.equal(host.calls.length, 2);
+  assert.deepEqual([tab, overlay].map((c) => c.view().clock.running), [true, true]);   // 둘 다 「갱신 중」 이다
   await finish(BOTH);
+  assert.deepEqual([tab, overlay].map((c) => c.view().clock.running), [false, false]);
   assert.deepEqual(machines(tab), [null, "lab"]);
   await tick(overlay);                                          // 앞의 것이 끝나면 다음 tick 에 돈다
   assert.equal(host.calls.length, 2);

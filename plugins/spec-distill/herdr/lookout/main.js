@@ -44,7 +44,7 @@ export default class Lookout extends View {
     // pick: 터미널 주소 | null. 점검에서는 SEED.pick 이 있으면 첫 길의 pick 으로 쓴다.
     this.route = { view: SCREENS.includes(START) ? START : "home", pick: SEED?.pick ?? null };
     this.states = SEED ? seeded(SEED) : new Map();        // 머신(이 컴퓨터는 null) → MachineState
-    this.clock = { running: false, finished_at: null };   // 「n초 전」 은 화면의 시계로 센다
+    this.finished_at = null;                              // 이 사본의 앞 수집이 끝난 때(ms)
     this.boot = null;
     this.badge = undefined;                               // 마지막으로 Dock 에 단 글(처음에는 아직 달지 않음)
     if (checking()) return;   // 점검 중에는 여기서 멈춘다 — 수집기 부르기 · 타이머 · 명령 받기는 이 아래에서만 시작한다
@@ -59,7 +59,7 @@ export default class Lookout extends View {
     });
   }
 
-  // 닫힌 사본의 수집은 끝을 알 수 없다 — 다른 사본이 수집할 수 있게 자리를 비운다.
+  // 닫힌 사본의 수집은 끝을 알 수 없다 — 다른 사본이 수집할 수 있게 자리를 비운다. 이미 띄운 수집기는 끝까지 돈다.
   async close(_cx) {
     this.release();
   }
@@ -104,7 +104,7 @@ export default class Lookout extends View {
       refresh: (cx) => this.refresh(cx),
       jump: (address) => this.jump(address),
       peek: (address) => this.peek(address),
-      clock: this.clock,
+      clock: { running: collecting.by !== null, finished_at: this.finished_at },   // 다른 사본의 수집도 「갱신 중」 이다
       now: this.now(),
       folders: foldersByMachine(list),
     };
@@ -146,18 +146,17 @@ export default class Lookout extends View {
 
   // 한 번의 수집 — 폴더가 있는 머신마다 함께 부르고, 끝난 머신부터 간직한다. 모두 끝나야 다음 수집이 돈다.
   // 터미널이 하나도 남지 않은 머신의 자료는 버린다(설계 Non-goals). 연결이 끊긴 머신은 터미널이 목록에 남아 여기 들지 않는다.
-  // 머신마다 기다리는 allSettled 라서 한 머신이 던져도 running 은 모든 머신이 끝난 뒤에야 꺼진다.
+  // 머신마다 기다리는 allSettled 라서 한 머신이 던져도 자리는 모든 머신이 끝난 뒤에야 빈다.
   collect(cx, manual) {
     if (checking() || placement() !== null) return;
     const now = Date.now();
     const running = collecting.by !== null;
-    if (manual ? running : !due({ running, finished_at: this.clock.finished_at, visible: this.shown() }, now)) return;
+    if (manual ? running : !due({ running, finished_at: this.finished_at, visible: this.shown() }, now)) return;
     const live = foldersByMachine(terms(this.raw()));
     for (const machine of [...this.states.keys()]) if (!live.has(machine)) this.states.delete(machine);
     const machines = [...live];
     if (machines.length === 0) return;
     collecting.by = this;
-    this.clock = { ...this.clock, running: true };
     cx.spawn(async (cx) => {
       try {
         const boot = await this.bootText();
@@ -169,7 +168,7 @@ export default class Lookout extends View {
         }));
       } finally {
         this.release();
-        this.clock = { running: false, finished_at: Date.now() };
+        this.finished_at = Date.now();
         cx.notify();
       }
     });

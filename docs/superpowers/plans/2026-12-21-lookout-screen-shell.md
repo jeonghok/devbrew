@@ -263,7 +263,7 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 | 카드 | 브랜치로 짐작 | 맡은 세션이 브랜치 이름으로 이어진 것일 때 | 설계(§7) |
 | 줄 아래 | 알 수 없음 — `<에픽 번호>` `<사유>` | 단계가 「알 수 없음」 이거나 모르는 낱말인 에픽 | 설계 |
 | 줄 | team 형식 로드맵은 아직 보드로 볼 수 없습니다 | team 형식 로드맵 | 계획 |
-| 빈 화면 | 로드맵이 없습니다 | 레포에 로드맵이 없을 때 | 계획 |
+| 빈 화면 | 로드맵이 없습니다 | 모든 머신과 로드맵을 읽었고 로드맵이 하나도 없을 때 | 계획 |
 
 ### 세션
 
@@ -1398,7 +1398,7 @@ git commit -m "feat(spec-distill): Lookout 의 PR 묶기 · 단계 칸 · 머지
 - Consumes: Task 7 의 `boot.py`, Task 8 의 `foldersByMachine`, Task 9 의 `accept` · `failed` · `notFound`.
 - Produces: `schedule.js`
   - `EVERY = 60000` · `GITHUB_EVERY = 300000` · `EXEC_TIMEOUT = 180000`(ms).
-  - `due(clock: { running, finished_at, visible }, now) -> boolean` — 돌고 있지 않고, 창이 보이고, 한 번도 끝난 적이 없거나 끝난 뒤 `EVERY` 가 지났을 때 참.
+  - `due(clock: { running, finished_at, visible }, now) -> boolean` — 돌고 있지 않고, 화면이 보이고(창 · 탭), 한 번도 끝난 적이 없거나 끝난 뒤 `EVERY` 가 지났을 때 참.
   - `wantsGithub(state: MachineState | null, now, manual: boolean) -> boolean` — 사용자가 「새로 고침」 을 눌렀거나, GitHub 을 물은 적이 없거나, 물은 뒤 `GITHUB_EVERY` 가 지났을 때 참.
 - Produces: `collector.js`(herdr 를 부르지 않는다)
   - `argv(boot: string, folders: string[], opts: { github: boolean }) -> string[]` — `python3` 에 넘길 인자: `["-c", boot, "status", ...(github ? [] : ["--no-github"]), ...folders]`. 그 밖의 인자는 없다(결정 B37).
@@ -1409,7 +1409,7 @@ git commit -m "feat(spec-distill): Lookout 의 PR 묶기 · 단계 칸 · 머지
   - 1초 타이머가 「지난 시간」 글을 다시 그리고, `due` 가 참이면 한 번의 수집을 시작한다: `foldersByMachine` 의 머신마다 위 수집을 함께 부르고, 끝난 머신부터 `accept` · `notFound` · `failed` 로 `this.states` 를 바꾼 뒤 다시 그린다. 모든 머신이 끝나야 다음 수집을 시작할 수 있다(겹쳐 돌지 않는다).
   - 폴더가 하나도 없는 머신에는 수집기를 부르지 않고, 수집을 시작할 때 그 머신의 앞 자료를 지운다(설계 Non-goals). 연결이 끊긴 머신은 터미널이 목록에 남으므로 여기 들지 않는다 — 실패한 수집으로 앞 값을 둔다(결정 13).
   - 화면이 보이는지는 `window()?.visible` 과, 탭이면 `panes()` · `spaces()` 로 Lookout 탭이 앞에 있는지로 본다. 덮개는 창만 본다.
-  - 떠 있는 사본(탭 · 덮개)이 둘 이상이어도 수집은 한 번에 하나만 돈다.
+  - 떠 있는 사본(탭 · 덮개)이 둘 이상이어도 수집은 한 번에 하나만 돈다. 그동안 모든 사본이 「갱신 중」 을 보인다. 수집 중에 닫은 사본은 자리를 비우지만 이미 띄운 수집기는 끝까지 돈다 — 바로 다시 열면 그 수집기와 새 수집기가 함께 돌 수 있다.
   - 「새로 고침」 은 돌고 있지 않을 때만 바로 한 번 시작하고 GitHub 도 다시 묻는다.
   - `checking()` 이거나 떠 있는 블록(`placement()` 이 null 이 아님)이면 수집기를 부르지 않는다.
   - `exec` 는 이 한 자리에서만 부른다. 화면을 연 쪽이 준 값으로 수집기를 고르지 않는다 — 화면이 `props()` 에서 읽는 것은 `props().overlay` 하나다(결정 B37).

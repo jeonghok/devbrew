@@ -5,7 +5,7 @@ export const EVERY = 60000;
 export const GITHUB_EVERY = 300000;
 export const EXEC_TIMEOUT = 180000;   // 수집기의 전체 상한보다 길다
 
-// clock = { running, finished_at, visible } — 돌고 있지 않고, 창이 보이고, 처음이거나 끝난 뒤 1분이 지났다.
+// clock = { running, finished_at, visible } — 돌고 있지 않고, 화면이 보이고(창 · 탭), 처음이거나 끝난 뒤 1분이 지났다.
 export function due(clock, now) {
   if (clock.running || clock.visible !== true) return false;
   return clock.finished_at == null || now - clock.finished_at >= EVERY;

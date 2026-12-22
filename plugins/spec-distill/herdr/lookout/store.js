@@ -139,11 +139,13 @@ export function noRepos(folders, states) {
 }
 
 // 보일 로드맵이 없는 자리(홈의 에픽 진행 · 전체 보드)에 쓸 글의 이름(words.js 의 열쇠) | null.
-// 확인하지 못했으면 null — 옆줄의 머신 알림이 까닭을 보인다.
+// 읽지 못한 머신이나 로드맵이 있으면 null — 옆줄의 알림이 까닭을 보인다.
 export function noRoadmapsNote(folders, states) {
   if (firstPending(folders, states)) return "loading";
   if (noRepos(folders, states)) return "noRepos";
-  return [...states.values()].some((s) => list(s.doc?.repos).length > 0) ? "noRoadmaps" : null;
+  const all = [...states.values()];
+  const read = all.every((s) => s.doc != null && s.error == null && !list(s.doc.problems).some((p) => p.part === "roadmap"));
+  return read && all.some((s) => list(s.doc.repos).length > 0) ? "noRoadmaps" : null;
 }
 
 // 자료를 마지막으로 받은 때(ms) | null — 자료(doc)가 있는 머신만 본다.

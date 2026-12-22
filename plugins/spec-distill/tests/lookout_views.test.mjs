@@ -219,7 +219,7 @@ test("home: a PR chip with closing issues or labels opens a card on hover; other
   assert.ok(textsOf(content).length >= 2, "카드에 닫는 이슈와 라벨");
 });
 
-// 막는 지적 3 – 5 · 17 — git 레포가 없다는 글은 확인했을 때만, 세션을 가리지 않는 자리에만.
+// AC8 · AC27 — git 레포가 없다는 글은 확인했을 때만, 세션을 가리지 않는 자리에만.
 // lab 을 바꿔 가며 이 컴퓨터는 레포 0 개로 수집이 끝난 화면을 만든다.
 function withoutRepos({ lab, problems = [], quiet = false } = {}) {
   const none = { schema: 2, collected_at: FIXTURE.docs[""].collected_at, skipped: [], repos: [], problems };
@@ -261,7 +261,21 @@ test("no repos: home and board name what is missing only when it was checked", (
   assert.deepEqual(notes({ lab: undefined }), [[W.loading, W.loading], [W.loading]]);
 });
 
-// 막는 지적 30 — 열린 PR 을 다 읽지 못한 레포는 묶음 머리의 수에도 「이상」 이 붙는다(AC26).
+test("repos without a roadmap: the note needs every machine read, and every roadmap map read", () => {   // 결정 13
+  const bare = (problems = []) => ({ schema: 2, problems, repos: [{ name: "w", common: "/w/.git", top: "/w", folders: ["/w"], roadmaps: [], sessions: [] }] });
+  const says = (here, lab) => {
+    const { view } = withoutRepos({ lab });
+    view.states.set(null, accept(null, here, { github: true, at: 1 }));
+    return [homeView, boardView].map((draw) => textsOf(draw(THEME, view)[NODE]).includes(W.noRoadmaps));
+  };
+  assert.deepEqual(says(bare(), empty), [true, true]);          // 양성 대조
+  assert.deepEqual(says(bare([{ repo: "/w", part: "github", ref: "", reason: "x" }]), empty), [true, true]);
+  assert.deepEqual(says(bare(), notFound(null, ["/far"], "x")), [false, false]);
+  assert.deepEqual(says(bare(), failed(null, "x")), [false, false]);
+  assert.deepEqual(says(bare([{ repo: "/w", part: "roadmap", ref: "", reason: "지도를 읽지 못했다" }]), empty), [false, false]);
+});
+
+// 열린 PR 을 다 읽지 못한 레포는 묶음 머리의 수에도 「이상」 이 붙는다(AC26).
 test("home: each PR group count is a lower bound when more PRs were not read", () => {
   const labels = Object.values(W.groups);
   const heads = (more) => {

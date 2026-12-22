@@ -107,7 +107,7 @@ test("the window's own status wins for a terminal with a pane", () => {
   assert.deepEqual([b.status, b.since], ["working", null]);   // 두 출처의 값을 섞지 않는다
 });
 
-test("behindTab: one shown tab is enough, and no tab at all is not hidden", () => {           // 막는 지적 6 — 구현이 더한 시험
+test("behindTab: one shown tab is enough, and no tab at all is not hidden", () => {           // 설계 §4 — 구현이 더한 시험
   const spaces = [{ active: true, tabs: [{ id: "a", active: false }, { id: "b", active: true }] }];
   const pane = (tab, mod = "lookout") => ({ mod, tab, zoomed: false });
   assert.equal(behindTab("lookout", [pane("a"), pane("b")], spaces), false);
