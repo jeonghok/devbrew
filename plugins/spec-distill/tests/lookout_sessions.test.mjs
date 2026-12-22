@@ -108,12 +108,15 @@ test("counts leave out sessions with no reported status", () => {               
 });
 
 test("conductorGone — and never when the sessions could not be read", () => {
-  const alpha = { key: "alpha", conductor_session: "s-cond" };
-  const repo = { common: "/w/.git" };
-  assert.equal(conductorGone(repo, alpha, sessions([term("t3", { pid: 12 })], states())), true);
-  assert.equal(conductorGone(repo, alpha, sessions([term("t1", { pid: 10 })], states())), false);
-  assert.equal(conductorGone(repo, { key: "x", conductor_session: null }, []), false);
-  assert.equal(conductorGone({ ...repo, sessions_unread: true }, alpha, []), false);
+  const alive = states();
+  const gone = new Map([[null, machine(SESSIONS.filter((x) => x.session_id !== "s-cond"))]]);
+  const [repo, left] = [alive, gone].map((m) => m.get(null).doc.repos[0]);
+  const alpha = repo.roadmaps[0];
+  assert.equal(conductorGone(left, alpha, sessions([term("t3", { pid: 12 })], gone)), true);
+  assert.equal(conductorGone(repo, alpha, sessions([term("t1", { pid: 10 })], alive)), false);
+  assert.equal(conductorGone(repo, alpha, sessions([term("t3", { pid: 12 })], alive)), false);   // herdr 터미널에 없어도 수집기는 안다
+  assert.equal(conductorGone(left, { key: "x", conductor_session: null }, []), false);
+  assert.equal(conductorGone({ ...left, sessions_unread: true }, alpha, []), false);
 });
 
 test("grouped: repo › roadmap, conductors lead their workers, strays go last", () => {      // AC7 · AC29
@@ -129,6 +132,23 @@ test("grouped: repo › roadmap, conductors lead their workers, strays go last",
 });
 
 // ---- 더한 시험 ----
+
+test("a worker in another repo is not tied to that repo's roadmap of the same name (더한 시험)", () => {   // AC7 · AC29 · §2
+  // 이 컴퓨터의 두 레포 · 다른 머신의 레포에 모두 로드맵 alpha 와 에픽 E2 가 있다. 지휘자는 /w 의 alpha 를 맡는다.
+  const other = machine([{ pid: 21, session_id: "s-o" }]);
+  Object.assign(other.doc.repos[0], { common: "/o/.git", top: "/o", folders: ["/o"] });
+  const here = machine(SESSIONS);
+  here.doc.repos.push(other.doc.repos[0]);
+  const all = new Map([[null, here], ["mac2", machine([{ pid: 31, session_id: "s-far" }])]]);
+  const worker = { role: "worker", epic: "E2", parent: "t1" };
+  const list = sessions([term("t1", { pid: 10 }), term("t2", { pid: 11, ...worker }), term("t3", { pid: 21, cwd: "/o", ...worker }),
+                         term("mac2/t4", { pid: 31, ...worker })], all);
+  assert.deepEqual(list.map((s) => [s.address, s.repo.common, s.role_kind, s.roadmap, s.epic_id]), [
+    ["t1", "/w/.git", "conductor", "alpha", null], ["t2", "/w/.git", "worker", "alpha", "E2"],
+    ["t3", "/o/.git", "worker", null, null], ["mac2/t4", "/w/.git", "worker", null, null]]);
+  assert.deepEqual(sessionGroups(list, all).map((g) => [g.machine, g.repo.common, g.roadmap, g.rows.map((r) => r.session.address)]), [
+    [null, "/w/.git", "alpha", ["t1", "t2"]], [null, "/o/.git", null, ["t3"]], ["mac2", "/w/.git", null, ["mac2/t4"]]]);
+});
 
 test("same pid on two machines joins each machine's own record (더한 시험)", () => {       // Review Focus 3
   // mac2 에도 pid 10 이 있고 거기서는 지휘자 번호가 아니다 — 이 컴퓨터의 지휘자 기록이 넘어가면 안 된다.

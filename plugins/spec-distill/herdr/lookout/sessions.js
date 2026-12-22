@@ -52,7 +52,8 @@ export function sessions(list_, states) {
     const repo = joined ? joined.repo : repos.find((r) => t.cwd != null && list(r.folders).includes(t.cwd)) ?? null;
     base.push({ t, repo, record: joined ? joined.record : null, conducts: joined ? conductedRoadmap(repo, joined.record) : null });
   }
-  const conductorAt = new Map(base.filter((b) => b.conducts != null).map((b) => [b.t.address, b.conducts]));
+  // 지휘자의 주소 → 그 줄(base). 로드맵 이름은 레포마다 따로라(설계 §2 「레포/로드맵」) 레포까지 같아야 잇는다.
+  const conductorAt = new Map(base.filter((b) => b.conducts != null).map((b) => [b.t.address, b]));
 
   return base.map(({ t, repo, record, conducts }) => {
     let role_kind = "session";
@@ -64,8 +65,9 @@ export function sessions(list_, states) {
       roadmap = conducts;
     } else if (t.role === "worker") {
       role_kind = "worker";
-      if (t.parent != null && conductorAt.has(t.parent)) {
-        roadmap = conductorAt.get(t.parent);
+      const lead = conductorAt.get(t.parent);
+      if (lead && repo && lead.t.machine === t.machine && lead.repo.common === repo.common) {
+        roadmap = lead.conducts;
         epic_id = t.epic;
       }
     } else {
@@ -87,11 +89,13 @@ export function counts(list_) {
   return out;
 }
 
-// 지휘 표지에 적힌 세션이 지금 없다. 그 레포의 세션을 이번에 읽지 못했으면 「없다」 고 하지 않는다.
+// 지휘 표지에 적힌 세션이 지금 없다 — herdr 의 터미널에도, 수집기가 읽은 그 레포의 세션에도 없다(herdr 밖이나 tmux 안에서
+// 도는 세션은 수집기만 안다). 그 레포의 세션을 이번에 읽지 못했으면 「없다」 고 하지 않는다.
 export function conductorGone(repo, roadmap, list_) {
   if (repo?.sessions_unread) return false;
   const id = roadmap?.conductor_session;
   if (id == null) return false;
+  if (list(repo?.sessions).some((x) => isObject(x) && x.session_id === id)) return false;
   return !list(list_).some((s) => s.record?.session_id === id);
 }
 
