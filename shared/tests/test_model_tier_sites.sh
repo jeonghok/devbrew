@@ -414,6 +414,10 @@ printf '%s\n' "$TMPD/cd-no-leader.md" > "$TMPD/scan-one.txt"
 ld_rc=0; PYTHONDONTWRITEBYTECODE=1 python3 "$TMPD/leader.py" "$TMPD/scan-one.txt" > "$TMPD/ld.txt" || ld_rc=$?
 assert_eq "$ld_rc" "4" "대조: 글 속의 명령에서 --leader 를 지우면 RED"
 
+note "── 규칙 문서: 리더보다 높은 모델(leader-model-cap AC8)"
+assert_contains "$(cat docs/plugin-authoring.md)" '리더의 모델보다 높으면 리더의 모델로 낮춘다' "plugin-authoring 이 리더보다 높은 모델을 낮추라고 한다"
+assert_contains "$(cat docs/plugin-authoring.md)" '`--leader`' "plugin-authoring 이 띄우는 자리에 --leader 를 넘기라고 한다"
+
 note "── qg: 외부 리뷰어 문장 · README"
 assert_not_contains "$(cat "$qg_file")" 'Do not thread a' "외부 dispatch 에 모델을 싣지 말라는 옛 문장이 없다"
 assert_contains "$(cat "$qg_file")" '외부 리뷰어에도 등급 모듈의 모델 · 추론 강도를 싣는다 — 그 플러그인 정의의 `model:` 을 호출 인자가 덮는다' "외부 리뷰어에도 등급 모듈의 값을 싣는다"
