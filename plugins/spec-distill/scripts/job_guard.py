@@ -193,6 +193,8 @@ def _appended(old: list, new: list) -> bool:
 class _Versions:
     """판마다 과제 파일을 한 번 읽어 가른다 — 없거나 가르지 못하면 None."""
 
+    NEVER = object()   # carried 의 갈래가 자기 커밋 밖이나 부모 없는 커밋까지 과제 파일 없이 나갔다 — 있던 적 없는 갈래
+
     def __init__(self, git, path: str):
         self.git, self.path, self.cache = git, path, {}
         self.gone, self.kept = {}, {}   # 판마다 한 번 — 과제 파일이 없다고 확인됐나 · 이어받은 판(carried)
@@ -217,24 +219,30 @@ class _Versions:
         return self.gone[rev]
 
     def carried(self, rev: str, parents: dict):
-        """그 커밋의 판 — 과제 파일이 없는 자기 커밋이면 지우기 직전 판(§8.2). merge 는 파일이 없는 자기 커밋 부모들로만
-        거슬러 가고 그 갈래들이 모두 같은 판에 닿을 때만 그 판이다 — merge 자신이 지웠으면 그런 부모가 없어 판도 없다."""
+        """그 커밋의 판 — 과제 파일이 없는 자기 커밋이면 지우기 직전 판(§8.2), 정하지 못하면 None. merge 는 파일이 없는
+        부모들로만 거슬러 가고, 파일이 있던 적 없는 갈래를 뺀 나머지가 모두 같은 판에 닿을 때만 그 판이다 — merge 자신이
+        지운 것과 읽지 못한 갈래는 정하지 못한 것이다."""
         stack = [rev]
         while stack:   # 재귀를 쓰지 않는다 — 지움과 되살림 사이의 이력이 길 수 있다
             commit = stack[-1]
-            back = []
-            if commit not in self.kept and parents.get(commit) and self.lacks(commit):
-                ps = parents[commit]
-                back = ps if len(ps) == 1 else [p for p in ps if p in parents and self.lacks(p)]
+            ps, back = parents.get(commit, []), []   # 자기 커밋 밖은 부모를 보지 않는다
+            if commit not in self.kept and ps and self.lacks(commit):
+                back = ps if len(ps) == 1 else [p for p in ps if self.lacks(p)]
             todo = [p for p in back if p not in self.kept]
             if todo:
                 stack.extend(todo)
                 continue
             if commit not in self.kept:
-                found = [self.kept[p] for p in back] or [self.at(commit)]
-                self.kept[commit] = found[0] if all(v == found[0] for v in found) else None
+                found = [self.kept[p] for p in back if self.kept[p] is not self.NEVER]
+                if found:
+                    self.kept[commit] = found[0] if all(v == found[0] for v in found) else None
+                elif len(back) == len(ps) and self.lacks(commit):   # 부모가 없거나, 부모가 모두 파일이 있던 적 없는 갈래다
+                    self.kept[commit] = self.NEVER
+                else:   # 파일이 있는 커밋 · 읽지 못한 판 · merge 자신이 지움
+                    self.kept[commit] = self.at(commit)
             stack.pop()
-        return self.kept[rev]
+        got = self.kept[rev]
+        return None if got is self.NEVER else got
 
     def fieldc(self, rev: str, name: str, parents: dict):
         got = self.carried(rev, parents)

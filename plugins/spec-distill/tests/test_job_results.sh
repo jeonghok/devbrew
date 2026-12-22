@@ -1313,6 +1313,23 @@ for c in "g|E1|$I1|$DG|에픽" "st|st-ok|$SI|$SG|단순 작업"; do
   # merge 자신이 지움 — 지우기 직전 판을 잇지 않는다
   gb own "$G" && gm "$GM" && g rm -q -- "$F" && g commit -qm "merge 안에서 과제 파일 지움" && gr && g commit -qm "글자 그대로 되살림" || no "변이 브랜치 $k-gap-own 을 만들지 못했다"
   assert_eq "$(gv own)" "거절" "AC40: $L — merge 커밋이 스스로 지운 뒤 되살림 — 거절"
+  # 과제 파일이 있던 적 없는 자기 옆 갈래(기본 브랜치의 첫 커밋에서 냄)는 지우기 직전 판을 고르는 데 세지 않는다
+  gb old "$(g rev-list --max-parents=0 main)" && put "docs/$k-gap-old.txt" "과제 파일이 생기기 전의 일" && g commit -qm "과제 파일이 생기기 전의 일" \
+    && gb old-merged "v/$k-gap-del" && gm "v/$k-gap-old" && g commit -qm "지운 채 옛 갈래를 합침" || no "변이 브랜치 $k-gap-old-merged 를 만들지 못했다"
+  ! g cat-file -e "v/$k-gap-old:$F" 2> /dev/null || no "픽스처: $k-gap-old 에 과제 파일이 있다"
+  gb old-back "v/$k-gap-old-merged" && gr && g commit -qm "글자 그대로 되살림" || no "변이 브랜치 $k-gap-old-back 을 만들지 못했다"
+  assert_eq "$(gv old-back)" "받음" "AC40: $L — 지운 채 과제 파일이 있던 적 없는 갈래를 합친 뒤 글자 그대로 되살림 — 받음"
+  assert_contains "$(cat "$T/gd.txt")" "목표 칸을 커밋 ${G:0:8} 가 같은 커밋의 \`결정\` 줄과 함께 고쳤다" "AC40: $L — 있던 적 없는 갈래를 합친 뒤 되살림 — 알림은 목표를 고친 커밋을 댄다"
+  gb old-edit "v/$k-gap-old-merged" && gr && goal_to "$J" "되살리며 고친 목표" && g commit -qm "되살리며 목표 고침" || no "변이 브랜치 $k-gap-old-edit 를 만들지 못했다"
+  assert_eq "$(gv old-edit)" "거절" "AC40: $L — 있던 적 없는 갈래를 합친 뒤 되살리며 결정 줄 없이 목표를 고침 — 거절"
+  assert_contains "$(cat "$T/gd.txt")" "목표 칸을 커밋 $(g rev-parse --short=8 "v/$k-gap-old-edit") 가 \`결정\` 줄 없이 고쳤다" "AC40: $L — 있던 적 없는 갈래 뒤 결정 줄 없이 고침 — 사유가 그 커밋을 댄다"
+  gb old2 "$(g rev-list --max-parents=0 main)" && put "docs/$k-gap-old2.txt" "옛 갈래 둘" && g commit -qm "옛 갈래 둘" && gm "v/$k-gap-old" && g commit -qm "옛 갈래 둘을 합침" \
+    && gb old-two "v/$k-gap-del" && gm "v/$k-gap-old2" && g commit -qm "지운 채 합침" && gr && g commit -qm "글자 그대로 되살림" || no "변이 브랜치 $k-gap-old-two 를 만들지 못했다"
+  assert_eq "$(gv old-two)" "받음" "AC40: $L — 있던 적 없는 갈래 안에 merge 가 있어도 되살림 — 받음"
+  # merge 가 스스로 지운 갈래는 「있던 적 없음」 이 아니다 — 정하지 못한 갈래라 받지 않는다
+  gb cut-side "$G" && gm "v/$k-gap-old" && g rm -q -- "$F" && g commit -qm "옛 갈래를 합치며 과제 파일 지움" \
+    && gb cut "v/$k-gap-del" && gm "v/$k-gap-cut-side" && g commit -qm "지운 두 갈래를 합침" && gr && g commit -qm "글자 그대로 되살림" || no "변이 브랜치 $k-gap-cut 을 만들지 못했다"
+  assert_eq "$(gv cut)" "거절" "AC40: $L — 옆 갈래의 merge 가 스스로 지운 파일을 되살림 — 거절"
 done
 g checkout -q main
 
