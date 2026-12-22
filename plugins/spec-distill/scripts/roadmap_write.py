@@ -717,16 +717,19 @@ COMMANDS = {"check": cmd_check, "create": cmd_create, "update": cmd_update, "ext
 def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     a = build_parser().parse_args(argv)   # 사용법 오류는 argparse 가 rc 2 로 끝낸다
+    # 거절 머리는 명령이 정한다 — 거절한 쪽은 머리를 모른다
+    head = ("[spec-distill] 결과 파일을 맞추지 않았다 — " if (a.cmd, getattr(a, "job_cmd", None)) == ("job", "sync")
+            else "[spec-distill] 로드맵을 쓰지 않았다 — ")
     try:
         return COMMANDS[a.cmd](a)
     except Usage as exc:
         print("[spec-distill] 사용법 오류 — %s" % exc, file=sys.stderr)
         return 2
     except (Refused, R.TableError, FormatError) as exc:
-        print("[spec-distill] 로드맵을 쓰지 않았다 — %s" % exc)
+        print(head + "%s" % exc)
         return 1
     except Exception as exc:  # 쓰다 죽어도 성공(0)으로 내지 않는다 — 쓴 것은 run_txn 이 되돌렸다
-        print("[spec-distill] 로드맵을 쓰지 않았다 — 내부 오류 %s: %s" % (type(exc).__name__, exc))
+        print(head + "내부 오류 %s: %s" % (type(exc).__name__, exc))
         return 1
 
 

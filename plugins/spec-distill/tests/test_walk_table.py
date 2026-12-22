@@ -19,6 +19,7 @@ REPO = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO / "plugins" / "spec-distill" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import walk_table as W  # noqa: E402
+import conductor_state as CS  # noqa: E402
 
 GOOD = (W.DEFAULT_TABLE).read_text(encoding="utf-8")
 
@@ -88,6 +89,20 @@ class Broken(unittest.TestCase):   # AC1 — 줄을 짚고 멈춘다
                 self.assertEqual(W.ANCHOR_STAGES.get((flow, s.name), "—"), s.stage, (flow, s.name))
         self.assertIs(W.Usage, W.team_rules.Usage)
         self.assertIs(W.Unchecked, W.team_rules.Unchecked)
+
+    def test_any_heading_ends_the_section(self):   # a9 — 하위 제목 아래의 표는 걸음이 되지 않는다
+        row = "\n\n| 덤 | worker | — | — | — | — | — |\n"
+        for heading in ("### 메모", "# 다른 글", "#### 더 깊은 제목"):
+            t = W.parse(GOOD + "\n" + heading + row, "t.md")
+            self.assertEqual([s.name for s in t[W.team_status.PLAIN_FLOW]], ["방향 확인", "진행", "결과 확인"], heading)
+        t = W.parse(GOOD + row, "t.md")   # 양성 대조 — 제목 없이 이어진 행은 지금 절의 걸음이다
+        self.assertEqual([s.name for s in t[W.team_status.PLAIN_FLOW]][-1], "덤")
+        t = W.parse(GOOD + "\n#메모" + row, "t.md")   # 공백 없는 `#메모` 는 제목이 아니다
+        self.assertEqual([s.name for s in t[W.team_status.PLAIN_FLOW]][-1], "덤")
+
+    def test_pinned_reading_rules(self):   # a12.2a · a12.2c — 지금 동작을 못 박는다
+        self.bad(GOOD.replace("## 설계 흐름\n", "## 설계 흐름 \n"), "설계 흐름", "없다")   # 끝 공백이 붙은 제목은 그 절이 없는 것이다
+        self.bad(swap(GOOD, "| 회고 | leader | — |", "| 회고 \\| 끝 | leader | — |"), "칸")   # `\|` 는 칸을 가른다
 
 
 class ReadOnly(unittest.TestCase):   # Global Constraints — 읽기만 한다
@@ -197,6 +212,19 @@ class Load(unittest.TestCase):   # AC1 — 설정이 가리키는 표는 기본 
             W.load(self.dir)
         self.assertIn("walk_table", str(cm.exception))
 
+    def test_l8_default_commit_is_asked_once(self):   # a12.2b — 고침(동작 같음)
+        sha = self.land({".devbrew.md": self.setting(), "docs/walk.md": GOOD})
+        real, asked = W.repo_defaults._git, []
+
+        def spy(top, *args, **kw):
+            if args[:3] == ("rev-parse", "--verify", "--quiet"):
+                asked.append(args)
+            return real(top, *args, **kw)
+        with mock.patch.object(W.repo_defaults, "_git", spy):
+            table, source = W.load(self.dir)
+        self.assertEqual((len(asked), source), (1, "레포 설정 walk_table: docs/walk.md@" + sha[:8]))
+        self.assertEqual(table, W.parse(GOOD, "docs/walk.md"))
+
     def run_check(self, *args):
         proc = subprocess.run([sys.executable, str(SCRIPTS / "walk_table.py"), *args], cwd=self.dir, env=self.env,
                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -218,7 +246,66 @@ class Load(unittest.TestCase):   # AC1 — 설정이 가리키는 표는 기본 
         rc, out, err = self.run_check("check", "a", "b")
         self.assertEqual((rc, out), (2, ""))
         self.assertTrue(err.startswith("[spec-distill] 사용법 오류 — "), err)
+        for args in ((), ("nope",)):   # a12.2d — 명령이 없거나 모르는 명령
+            rc, out, err = self.run_check(*args)
+            self.assertEqual((rc, out), (2, ""), args)
+            self.assertTrue(err.startswith("[spec-distill] 사용법 오류 — "), err)
+        self.land({".devbrew.md": self.setting(), "docs/walk.md": swap(GOOD, "| worker | plan |", "| worker | build |")})
+        rc, out, err = self.run_check("check")   # 레포 설정이 가리키는 깨진 표
+        self.assertEqual((rc, out), (3, ""))
+        self.assertIn("docs/walk.md:", err)
 
+
+class NextFolder(unittest.TestCase):   # a12.3a — 받은 폴더가 지금 폴더와 다르면 거절한다
+    def test_other_folder_is_refused_before_reading(self):
+        with tempfile.TemporaryDirectory() as other:
+            with self.assertRaises(W.Usage) as cm:
+                W.next_lines(os.path.realpath(other), "docs/x/roadmap.md", "E1")
+        self.assertIn("걸음 보기는 지금 폴더에서만 읽는다", str(cm.exception))
+
+
+class PrCacheReason(unittest.TestCase):   # a12.3c — _pr_open 의 사유 갈래(명령줄에서는 닿지 않아 함수에서 문다)
+    RM, BRANCH = "docs/x/roadmap.md", "feature/tm-e1"
+
+    @classmethod
+    def setUpClass(cls):   # 레포 하나를 세워 케이스가 나눠 쓴다 — 기계 상태 파일만 케이스마다 쓴다
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.dir = os.path.realpath(cls.tmp.name)
+        subprocess.run(["git", "init", "-q", cls.dir], check=True, stdin=subprocess.DEVNULL)
+        cls.git = W.roadmap_status.Git(cls.dir)
+        cls.machine = W.roadmap_status.machine_path(
+            W.roadmap_status.state_root_for_common(Path(cls.dir, ".git")), cls.RM)
+        cls.machine.parent.mkdir(parents=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def put(self, text):
+        if text is None:
+            if self.machine.exists():
+                self.machine.unlink()
+        else:
+            self.machine.write_text(text, encoding="utf-8")
+
+    def pr_open(self, branch=BRANCH):
+        return W._pr_open(self.git, self.RM, branch)
+
+    def test_unread_cache_stops(self):   # 깨진 기계 상태 — 열리지 않은 것으로 보지 않고 멈춘다(K5)
+        self.put("broken\n")
+        with self.assertRaises(W.Unchecked) as cm:
+            self.pr_open()
+        self.assertEqual(str(cm.exception), "PR 캐시를 읽지 못했다 — 기계 상태를 읽지 못했다: %s — frontmatter 가 없다"
+                         " — 기계 상태 파일에서 그 자리를 고친다" % self.machine)
+
+    def test_read_cache_answers(self):   # 양성 대조 — 읽은 캐시면 열림 줄로 답한다
+        self.put(None)
+        self.assertFalse(self.pr_open())   # 기계 상태 파일이 없다 — 빈 캐시
+        data = CS.empty()
+        data["PR"].append(dict(zip(dict(CS.SECTIONS)["PR"], [self.BRANCH, "#1", W.PR_OPEN, "2026-11-20T00:00:00Z",
+                                                             "a" * 40, "아니오", "main", "-", "s1"])))
+        self.put(CS.render_machine(self.RM, data))
+        self.assertEqual((self.pr_open(), self.pr_open("feature/other")), (True, False))
 
 if __name__ == "__main__":
     unittest.main()

@@ -1347,6 +1347,7 @@ class Target(NamedTuple):
     tip: str              # HEAD 커밋
     others: tuple         # 쓸 브랜치를 뺀 그 과제의 브랜치들
     gate: Optional[str]
+    branch: Optional[str] = None   # 쓸 브랜치 — HEAD 가 그 브랜치임을 symbolic-ref 로 확인했다
 
 
 def _human_args(a, record: bool) -> tuple:
@@ -1459,7 +1460,7 @@ def _human_target(root, a, record: bool = False) -> Target:
     rev = HL.version(rs, tip, path)
     if rev is None:
         raise Fail(3, "%s 의 판을 정하지 못했다%s" % (path, (" — " + rs.failures[-1]) if rs.failures else ""))
-    return Target(team, a.job, kind, head_plan, path, HL.head(a.job, rev, head_plan), rs, rev, tip, tuple(others), gate)
+    return Target(team, a.job, kind, head_plan, path, HL.head(a.job, rev, head_plan), rs, rev, tip, tuple(others), gate, write)
 
 
 def _with_human_tail(fn, root, a) -> int:
@@ -1489,15 +1490,18 @@ def c_ask_head(root, a) -> int:
 def _job_lines(root, t: Target) -> tuple:
     """(그 과제의 결정 기록 줄들, 알림들) — 쓸 브랜치를 뺀 그 과제의 브랜치 끝 · 기본 브랜치 · HEAD 와 작업 폴더 INTENT.md."""
     import team_status
-    tips, notes = [], []
+    tips, notes, names = [], [], {}
     for br in t.others:
         tip, _note, split = team_status.read_tip(t.git, br)
         if split:
             notes.append("%s 의 줄을 읽지 않았다 — %s" % (br, split))
         elif tip:
             tips.append(tip)
+            names.setdefault(tip, br)
+    if t.branch:
+        names.setdefault(t.tip, t.branch)
     tips += [_default_sha(root), t.tip]
-    lines, more = HL.collect(t.git, t.team, t.job, tips)
+    lines, more = HL.collect(t.git, t.team, t.job, tips, names=names)
     intent = Path(root) / t.team.intent(t.job)
     try:
         working = team_files.decision_lines(_read(intent))
@@ -1626,7 +1630,9 @@ def _match_unplanned(scope_at, open_tips: list, fallback: str, raw: str):
 
 
 def _check_job(root, a) -> tuple:
-    """(team, git, reader, 기본 브랜치 커밋, 과제 브랜치 이름들, 머지 여부들, 설계 없는 흐름인가) — 로드맵 블록이면 블록의 브랜치들, 로드맵 밖 과제면 그 브랜치."""
+    """(team, git, reader, 기본 브랜치 커밋, 과제 브랜치 이름들, 머지 여부들, 설계 없는 흐름인가, 사본 경고들) — 로드맵 블록이면 블록의
+    브랜치들(상태 계산과 같은 사본 규칙으로 — 기본 브랜치 블록의 브랜치 뒤에 로드맵 사본이 더한 브랜치), 로드맵 밖 과제면 그 브랜치.
+    머지 여부는 상태 보고의 같은 이름 브랜치에서 찾는다 — 보고에 없는 이름(사본이 더했는데 상태 계산이 세지 않은 브랜치)은 머지 안 됨."""
     import roadmap_status
     import team_status
     roadmap = a.roadmap.strip("/")
@@ -1645,19 +1651,20 @@ def _check_job(root, a) -> tuple:
     reader = team_status.Reader(rs, main, team, lambda path: rs.blob(main, path), lambda path: rs.absent(main, path))
     block = next((b for b in _roadmap_blocks(root, roadmap) if b.get("id") == a.job and b.get("kind") != "decision"), None)
     if block is not None:
+        warns = []   # 이 과제 블록만 넓힌다 — 다른 에픽 블록에 사본이 더한 브랜치의 알림은 이 과제의 확인과 상관없다
+        _with_copy_branches(root, roadmap, [block], warns)
         mine = next((x for x in report.get("blocks") or [] if x.get("id") == a.job), None)
-        states = (mine or {}).get("branch_states") or []
+        states = {s.get("branch"): s for s in (mine or {}).get("branch_states") or []}
         branches = list(block.get("branches") or [])
-        merged = [bool(i < len(states) and states[i].get("merged") and not states[i].get("uncountable"))
-                  for i in range(len(branches))]
-        return team, rs, reader, main, branches, merged, reader.flow(block) == team_status.PLAIN_FLOW
+        merged = [bool(states.get(br, {}).get("merged") and not states.get(br, {}).get("uncountable")) for br in branches]
+        return team, rs, reader, main, branches, merged, reader.flow(block) == team_status.PLAIN_FLOW, warns
     found = [j for j in report.get("jobs") or [] if j.get("id") == a.job]
     if not found:
         raise Fail(2, "과제 %s 가 로드맵의 과제 블록에도 로드맵 밖 과제에도 없다" % a.job)
     if len(found) > 1:
         raise Fail(1, "같은 이름의 로드맵 밖 과제가 둘이다: %s — %s" % (a.job, " · ".join(j.get("branch", "") for j in found)))
     branch = found[0].get("branch")
-    return team, rs, reader, main, [branch] if branch else [], [found[0].get("stage") == team_status.MERGED], True
+    return team, rs, reader, main, [branch] if branch else [], [found[0].get("stage") == team_status.MERGED], True, []
 
 
 def _check_traces(rs, team, job: str, tips: list) -> tuple:
@@ -1723,10 +1730,10 @@ def _has_kind(scope, kind: str, plan: Optional[int]) -> bool:
 def c_human_check(root, a) -> int:
     """human-check — 그 과제의 사람 줄마다 대조 판정을 보이고, 관문 표로 있어야 하는데 줄이 하나도 없는 자리를 드러낸다(J24).
     아무것도 쓰지 않는다. 0 모두 지남 · 1 지나지 못한 줄이나 없는 줄 · 2 사용법 · 3 읽지 못함."""
-    team, rs, reader, main, branches, merged, plain = _check_job(root, a)
+    team, rs, reader, main, branches, merged, plain, warns = _check_job(root, a)
     pick, open_tips, notes = _check_tips(rs, branches, merged, main)
     every = reader.job_tips(branches)
-    lines, more = HL.collect(rs, team, a.job, every)
+    lines, more = HL.collect(rs, team, a.job, every, names=reader.tip_names)
     gate_on = reader.gate_on()
     sessions = reader.sessions()
 
@@ -1735,7 +1742,7 @@ def c_human_check(root, a) -> int:
     out, ok = [], True
     if not gate_on:
         out.append(HL.GATE_OFF)
-    for note in notes + list(more):
+    for note in warns + notes + list(more):
         out.append("알림: %s" % note)
     told = len(out)   # 이력 알림은 판정이 끝난 뒤 지금의 알림 줄들 바로 뒤에 넣는다
     shown = 0
