@@ -98,6 +98,9 @@ PRESENT = (
     # 지휘의 담당자 대체 틀(설계 §5 스물한째 자리) — hc 가 없을 때의 하위 agent 도 두 칸에 싣는다
     "하위 agent 는 Agent 호출의 `model` · `effort` 칸에 싣는다",
     "hc 가 없어 하위 agent 로 보낼 때도 같다",
+    # 2026-12-23 leader-model-cap — 바로 위 세션이 아니라 맨 위 리더와 비교하고, 예외는 사용자가 말한 일뿐이다
+    "맨 위 리더의 모델과 비교한다",
+    "리더 모델보다 높은 모델은 사용자가 쓰라고 말한 일에만 싣는다",
 )
 ABSENT_CD = (
     "모델 이름은 문서에 박지 않는다",
@@ -238,8 +241,8 @@ class ConductorModelSection(unittest.TestCase):
 SKILL_SR = "plugins/spec-distill/skills/spec-review/SKILL.md"
 BH = "plugins/spec-distill/references/brief-handoff.md"
 EH = "plugins/spec-distill/references/epic-handoff.md"
-# 넘김 글의 superpowers 낱말 읽기(설계 §6 · AC11 · AC12 · 610572c4#r1.1). 네 자리가 같은 문장 넷을 이 차례로 싣는다 —
-# 낱말 읽기 → 등급 모듈 두 칸(못 읽으면 사유 줄) → 등급 옮기기 규칙 → 가벼운 등급.
+# 넘김 글의 superpowers 낱말 읽기(설계 §6 · AC11 · AC12 · 610572c4#r1.1). 네 자리가 같은 문장 다섯을 이 차례로 싣는다 —
+# 낱말 읽기 → 등급 모듈 두 칸(못 읽으면 사유 줄) → 등급 옮기기 규칙 → 가벼운 등급 → 리더 모델보다 높은 모델.
 # 둘째 문장의 플러그인 루트만 자리마다 다르다 — 넘김 줄 · 지시 파일은 `${CLAUDE_PLUGIN_ROOT}`, 지휘 틀은 `"<SD>"`.
 # 한 줄 인라인 코드(다음 단계 줄 · 에픽 넘김 줄)에 실리므로 역따옴표가 없고, 꺾쇠 자리표도 없다
 # (다음 단계 줄 · 에픽 넘김 줄 · 지휘 틀은 꺾쇠를 치환할 자리표로 읽는다 — 등급 키는 괄호에 풀어 둔다).
@@ -249,13 +252,19 @@ READ_WORDS = ("superpowers 의 cheapest · fast, cheap model 은 표준, standar
 # 첫 문장 안의 구절 — superpowers 의 「standard model」 을 등급 키 standard(표준)로 읽어 SDD 리뷰어를 센 아래로 내리지 않게 한다
 STD_NOT_KEY = "(superpowers 의 standard 는 등급 키 standard 가 아니라 strong 이다)"
 LOAD_TIER = ("하위 agent 를 띄울 때마다 python3 {root}/scripts/model_tier.py tier 뒤에 "
-             "등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)를 붙여 읽어 "
+             "등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)와 "
+             "--leader 리더 모델(보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름)을 붙여 읽어 "
              "그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다).")
 # AC11 — 등급 고르기 규칙(기본 등급 · 모델이 옮기고 이유 한 줄). 지휘 「모델 고르기」 절의 비슷한 문장과 글자가 다르고,
 # 그 절의 count == 1 락(PRESENT)은 절 범위 안에서만 센다 — 틀 펜스의 이 문장과 겹치지 않는다.
 TIER_MOVE = ("기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 "
              "옮겼을 때만 고른 등급과 이유를 한 줄 알린다.")
 LIGHT_ONLY = "가벼운 등급은 사람이 명시한 일에만 쓴다."
+# 2026-12-23 leader-model-cap AC7 — 낮춘 값을 쓴다 · 사용자가 말한 일만 예외 · 막히면 올리지 않고 묻는다
+LEADER_CAP = ("리더 모델보다 높아 낮췄다는 줄이 나오면 낮춘 값을 쓰고 그 줄을 사용자에게 보인다. "
+              "리더 모델보다 높은 모델은 사용자가 쓰라고 말한 일에만 싣고, 막혀서 올릴 한 칸 위가 리더 모델보다 높으면 "
+              "올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.")
+LEADER_LINE = "리더 모델: %s — 네가 다시 보내는 글에도 이 줄을 그대로 싣는다."   # 보내는 글마다 한 줄(AC6)
 ROOT_TOKEN = "${CLAUDE_PLUGIN_ROOT}"
 SD_TOKEN = '"<SD>"'
 # superpowers 의 skill 이름 — 레포에 그 SKILL.md 사본이 있으면 안 된다(설치본은 이 레포가 고치지 않는다)
@@ -266,8 +275,8 @@ SP_SKILLS = ("brainstorming", "writing-plans", "executing-plans", "subagent-driv
              "diagnosing-superpowers")
 
 
-def four(root: str) -> tuple:
-    return (READ_WORDS, LOAD_TIER.format(root=root), TIER_MOVE, LIGHT_ONLY)
+def five(root: str) -> tuple:
+    return (READ_WORDS, LOAD_TIER.format(root=root), TIER_MOVE, LIGHT_ONLY, LEADER_CAP)
 
 
 def marked_line(text: str, mark: str) -> str:
@@ -317,10 +326,10 @@ def places(over: dict | None = None) -> dict:
 
 
 def missing(over: dict | None = None) -> list:
-    """네 문장이 정확히 한 번씩, 그 차례로 있지 않은 자리 목록."""
+    """다섯 문장이 정확히 한 번씩, 그 차례로 있지 않은 자리 목록."""
     bad = []
     for name, (body, root) in places(over).items():
-        sents = four(root)
+        sents = five(root)
         if not body or any(body.count(s) != 1 for s in sents):
             bad.append(name)
             continue
@@ -347,8 +356,8 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
         for name, (body, _root) in places().items():
             self.assertGreater(len(body), 200, "%s 를 찾지 못했다 — 아래 단언이 공허하다" % name)
 
-    def test_four_sentences_everywhere(self):
-        self.assertEqual(missing(), [], "네 문장이 정확히 한 번씩 차례로 있어야 하는 자리")
+    def test_five_sentences_everywhere(self):
+        self.assertEqual(missing(), [], "다섯 문장이 정확히 한 번씩 차례로 있어야 하는 자리")
 
     def test_inline_lines_have_no_backtick_or_new_slot(self):
         """한 줄 인라인 코드에 역따옴표가 들면 코드 칸이 거기서 끊기고, 꺾쇠는 치환 자리표로 읽힌다."""
@@ -356,20 +365,20 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
         for name in ("spec-review 다음 단계 줄", "에픽 넘김 줄", "team 형식 넘김 줄"):
             body = p[name][0]
             self.assertNotIn("`", body, name)
-        for s in four(ROOT_TOKEN) + four(SD_TOKEN):
+        for s in five(ROOT_TOKEN) + five(SD_TOKEN):
             self.assertNotIn("`", s)
             self.assertIsNone(re.search(r"<(?!SD>)[^<>]+>", s), s)
 
     def test_no_model_names(self):
-        for s in four(ROOT_TOKEN):
+        for s in five(ROOT_TOKEN):
             self.assertIsNone(re.search(r"(?i)opus|sonnet|haiku|fable|claude-[a-z]+-\d", s), s)
 
     def test_mutations_are_caught(self):
         """삭제 · 값 · 차례 · 위치 · 중복 · 루트 토큰 축으로 바꾼 사본이 RED — 넷째 문장(등급 옮기기) · 사유 줄 꼬리 · 첫 문장의 standard 구절 포함."""
         sr, bh, eh, cd = read(SKILL_SR), read(BH), read(EH), read(CD)
-        s1, s2r, s4, s3 = four(ROOT_TOKEN)
+        s1, s2r, s4, s3, s5 = five(ROOT_TOKEN)
         s2d = LOAD_TIER.format(root=SD_TOKEN)
-        line_d = " ".join(four(SD_TOKEN)) + "\n"
+        line_d = " ".join(five(SD_TOKEN)) + "\n"
         reason = "(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다)"
         cases = {
             "삭제(spec-review 가벼운 등급)": ({SKILL_SR: sr.replace(s3, "", 1)}, "spec-review 다음 단계 줄"),
@@ -395,6 +404,10 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
             "삭제(team 줄: standard 구절)": ({EH: replace_nth(eh, STD_NOT_KEY, "", 2)}, "team 형식 넘김 줄"),
             "값(구현 틀: 구절의 strong → standard)": ({CD: replace_nth(cd, "아니라 strong 이다", "아니라 standard 다", 2)},
                                                "지휘 틀 — 구현 agent"),
+            # 리더 모델보다 높은 모델(leader-model-cap AC7)
+            "삭제(spec-review: 리더 모델 문장)": ({SKILL_SR: sr.replace(" " + s5, "", 1)}, "spec-review 다음 단계 줄"),
+            "값(구현 틀: 사용자가 말한 일 → 필요한 일)": ({CD: replace_nth(cd, "사용자가 쓰라고 말한 일에만 싣고", "필요한 일에 싣고", 2)},
+                                                "지휘 틀 — 구현 agent"),
             # 사유 줄 꼬리(설정을 읽지 못하면 두 칸을 빼고 사유 줄을 보인다)
             "값(에픽: 사유 줄 빠짐)": ({EH: eh.replace(reason, "(읽지 못하면 두 칸을 뺀다)", 1)}, "에픽 넘김 줄"),
             "값(team 틀: 사유 줄 → 기본 모델로 띄움)": ({CD: replace_nth(cd, reason, "(읽지 못하면 세션 모델로 띄운다)", 3)},
@@ -404,6 +417,19 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
             (rel, new), = over.items()
             self.assertTrue(new != read(rel), "변이가 글을 바꾸지 못했다 — %s" % label)
             self.assertEqual(missing(over), [place], "양성 대조: %s — 그 자리 하나만 RED" % label)
+
+    def test_letters_carry_leader_model(self):
+        """담당자에게 보내는 글마다 리더 모델 줄이 한 번 있다(leader-model-cap AC6) — 없으면 담당자가 자기 모델을 리더로 읽는다."""
+        qg, mp = (read("plugins/spec-distill/skills/epic-conductor/references/" + f) for f in ("qg-review.md", "merge-prep.md"))
+        p = places()
+        letters = {n: (b, "<리더 모델>") for n, (b, _r) in p.items() if n.startswith("지휘 틀")}
+        letters["qg 담당자"] = (fence_after(qg, "### 보내는 글"), "<리더 모델>")
+        letters["머지 준비 담당자"] = (fence_after(mp, "## 보내는 글"), "{{리더 모델}}")
+        self.assertEqual(len(letters), 5)
+        for name, (body, slot) in letters.items():
+            line = LEADER_LINE % slot
+            self.assertEqual(body.split("\n").count(line), 1, name)
+            self.assertEqual(body.replace(line + "\n", "").count("리더 모델: " + slot), 0, "양성 대조: %s — 줄을 지우면 남지 않는다" % name)
 
     def test_no_superpowers_copy_in_repo(self):
         """superpowers 설치본은 이 레포가 고치지 않는다 — 레포에 그 skill 파일 사본이 없다(경로 · 머리말 이름 둘 다)."""

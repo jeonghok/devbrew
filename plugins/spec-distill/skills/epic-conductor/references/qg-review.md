@@ -191,6 +191,7 @@ PR 본문 `## qg 리뷰` 절은 `render --kind pr-body` 의 글을 올린다 —
 
 ```text
 너는 qg 리뷰 담당자다. 자리: 네 격리 worktree 에서 `git fetch origin` 뒤 `git switch --detach origin/HEAD` 로 기본 브랜치 끝에 선다(브랜치를 쥐지 않는다).
+리더 모델: <리더 모델> — 네가 다시 보내는 글에도 이 줄을 그대로 싣는다.
 아래 호출 줄을 글자 그대로 한 번만 부른다 — 두 번 부르지 않는다(둘째 호출이 첫 결과를 지운다):
 <호출 줄>
 부르는 길은 Skill 도구다 — skill 은 `quality-gates:quality-pipeline`, args 는 위 호출 줄에서 skill 이름 뒤의 글 전부(`range` 부터 끝까지)다.

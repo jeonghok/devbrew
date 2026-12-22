@@ -387,6 +387,33 @@ full_line="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-ok" CLAUDE_PLUGIN_ROOT="$TM
 assert_contains "$full_line" "리뷰어 모델: ${want%% *}" "대조: 형제가 갖춰진 설치본의 알림 줄은 등급 모듈의 모델을 보인다"
 assert_not_contains "$full_line" "다시 설치" "대조: 그 줄에 다시 설치가 없다"
 
+note "── 등급 모듈을 부르는 모든 자리가 리더 모델을 넘긴다(leader-model-cap AC5)"
+# 펜스만이 아니라 글 속의 명령(넘김 글 · 지휘 지침)도 센다. 부르는 말 뒤 같은 줄 90자 안에 --leader 가 있어야 한다.
+cat > "$TMPD/leader.py" <<'PY'
+import re
+import sys
+n = 0
+bad = []
+for path in open(sys.argv[1], encoding="utf-8").read().split():
+    for i, line in enumerate(open(path, encoding="utf-8"), 1):
+        for m in re.finditer(r'model_tier\.py"? tier', line):
+            n += 1
+            if "--leader" not in line[m.end():m.end() + 90]:
+                bad.append("%s:%d" % (path, i))
+print("calls=%d" % n)
+for b in bad:
+    print("  ✗ 리더 모델을 넘기지 않는다 — " + b)
+sys.exit(4 if bad else 0)
+PY
+ld_rc=0; ld_out="$(PYTHONDONTWRITEBYTECODE=1 python3 "$TMPD/leader.py" "$TMPD/scan.txt")" || ld_rc=$?
+note "$ld_out"
+assert_eq "$ld_rc" "0" "등급 모듈을 부르는 자리가 모두 --leader 를 넘긴다"
+[ "$(printf '%s\n' "$ld_out" | sed -n 's/^calls=//p')" -gt "$n_rows" ] && ok "센 자리가 dispatch 펜스보다 많다(글 속의 명령도 셌다)" || no "글 속의 명령을 세지 못했다 — 위 판정이 공허하다"
+sed 's/ --leader "<리더 모델>"//' plugins/spec-distill/references/conductor-dispatch.md > "$TMPD/cd-no-leader.md"
+printf '%s\n' "$TMPD/cd-no-leader.md" > "$TMPD/scan-one.txt"
+ld_rc=0; PYTHONDONTWRITEBYTECODE=1 python3 "$TMPD/leader.py" "$TMPD/scan-one.txt" > "$TMPD/ld.txt" || ld_rc=$?
+assert_eq "$ld_rc" "4" "대조: 글 속의 명령에서 --leader 를 지우면 RED"
+
 note "── qg: 외부 리뷰어 문장 · README"
 assert_not_contains "$(cat "$qg_file")" 'Do not thread a' "외부 dispatch 에 모델을 싣지 말라는 옛 문장이 없다"
 assert_contains "$(cat "$qg_file")" '외부 리뷰어에도 등급 모듈의 모델 · 추론 강도를 싣는다 — 그 플러그인 정의의 `model:` 을 호출 인자가 덮는다' "외부 리뷰어에도 등급 모듈의 값을 싣는다"
