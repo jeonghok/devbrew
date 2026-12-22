@@ -957,6 +957,17 @@ class CheckTests(CheckRepo):
                 with self.subTest(where=where, form=label):
                     out = self.assert_down_case(where, label, 1, mark)
                     self.assertTrue(any(mark in ln and "사용 한도" in ln for ln in out.splitlines()), out)
+                    line = next(ln for ln in out.splitlines() if ln.startswith("- 통합 리뷰: ") and "사용 한도" in ln)
+                    quoted, real = "옮겨 적은 지적이면", "리뷰어가 정말 돌지 못했으면"
+                    if where == "소절 앞":   # 자리가 맞는 보고 — 안내를 붙이지 않는다
+                        self.assertIn("첫 소절 앞에 있다", line)
+                        self.assertNotIn(quoted, line)
+                        self.assertNotIn(real, line)
+                    else:                    # 소절 머리 뒤 — 두 경우를 다 말하고, 소절 안이라고 단정하지 않는다
+                        self.assertIn(mark + " 머리 뒤에 있다", line)
+                        self.assertIn(quoted, line)
+                        self.assertIn(real, line)
+                        self.assertNotIn("소절 안", line)
 
     def test_reviewer_down_case_table_by_place_and_form(self):
         """자리 × 꼴의 칸마다 — 소절 앞은 그 글자면 받지 않고(값 없음 · 빈 값은 받음), 소절 안은 키 꼴 값 있음만 받지 않고,
