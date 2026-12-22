@@ -121,6 +121,7 @@
 | 테스트 폴더의 낱말이 든 53 파일(준비물 · 도우미 셋 포함) | 문서 · 스크립트 출력의 낱말을 박은 단언과 바늘 | 「지휘자」 → 「리더」 · 「지휘 세션」 → 「리더 세션」. 다른 글자는 바뀌지 않는다 | 3 |
 | `tests/test_conductor_status.py` | 계산 줄을 박은 단언 둘 | 「· 지휘 세션 aaaa1111」 → 「· 리더 세션 aaaa1111」 | 3 |
 | `tests/test_roadmap_write.sh`(낱말이 없는 파일이다) | 「R1 AC3: 옛 형식 create 의 나무가 변경 전과 바이트가 같다」 의 나무 해시 — 로드맵 틀(`templates/roadmap-template.md`)의 세 줄이 낱말로 바뀌어 만든 나무가 달라진다 | `4ad43b1a…` → 치환 뒤 그 단언이 내는 값(2026-12-19 의 사본에서 `666916b9…`) | 3 |
+| `tests/test_walk_docs.py` | `test_old_templates_do_not_change` 의 기준 글 — 고정한 커밋 `3b4e582a` 의 옛 틀은 옛 낱말로 쓰였다 | 기준 글에 같은 낱말 치환을 얹어 견준다(견주는 틀의 수와 바이트 견줌은 그대로) | 3 |
 | `tests/test_conductor_dispatch_reference.sh` | `## 마지막 보고` 의 `once` 행 하나 | `'경합으로 보고'` → `'까닭(경합 · 다른 범위 · 이름 바뀜)은 가리지 않는다'` | 9 |
 | `tests/test_model_routing_docs.py` | 있어야 하는 구절 목록 · 값 축 변이 | 「머지 준비 담당자는 센」 을 더한다(있던 것은 그대로) | 9 |
 | `tests/test_merge_prep.py` | `test_reviewer_down_key_form_is_refused_anywhere_in_section` | 단언을 더한다(있던 것은 그대로) | 6 |
@@ -452,7 +453,7 @@ assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" "" "아: 링크가 �
 
 ## 마지막 전체 리뷰에 싣는 것
 
-- 치환 커밋(Task 3)이 치환만 했는가 — Task 3 Step 2 의 네 명령을 그 커밋에 다시 돌린다(`git diff -U0 <커밋>~1 <커밋>`). 치환이 아닌 줄은 `tests/test_roadmap_write.sh` 의 해시 단언(뺀 줄 하나 · 더한 줄 하나)과 그 위 주석 한 줄뿐이어야 한다.
+- 치환 커밋(Task 3)이 치환만 했는가 — Task 3 Step 2 의 네 명령을 그 커밋에 다시 돌린다(`git diff -U0 <커밋>~1 <커밋>`). 치환이 아닌 줄은 `tests/test_roadmap_write.sh` 의 해시 단언(뺀 줄 하나 · 더한 줄 하나)과 그 위 주석 한 줄, `tests/test_walk_docs.py` 의 기준 글에 치환을 얹는 줄과 그 위 주석 한 줄뿐이어야 한다.
 - 식별자 · 파일 이름 · `## 지휘 기록` 절 이름이 그대로인가(AC31) — `git diff --name-status <갈라진 자리>..HEAD` 에 이름이 바뀐 파일이 없고, 치환 커밋 앞뒤로 「지휘 기록」 · 「지휘 순환」 · 「지휘 절차」 가 든 줄의 수가 같다(`git grep -c -F` 를 두 커밋에서 견준다).
 - 끝에서 끝: 옛 낱말로 쓰인 STATUS 가 있는 상태 브랜치에서 `conductor_status.py sync` 가 읽고 새 낱말로 다시 쓰는가(Task 2 의 테스트가 무는 것은 읽기다 — 쓰기의 낱말은 같은 파일의 계산 줄을 박은 단언이 문다).
 - 이 계획이 손대지 않기로 한 것이 그대로인가 — `merge-prep.md` 의 경합 문장 · `agents/relay-checker.md` 에 더한 문장 없음 · 기록 문서(`docs/removed-tests.md` · `docs/qg-intent-answers/` · `docs/superpowers/` 의 기록).
