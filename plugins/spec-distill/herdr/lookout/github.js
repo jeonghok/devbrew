@@ -74,8 +74,8 @@ export function safeUrl(url) {
 // 그 레포의 GitHub 자료를 한 번이라도 받았는가(조회가 실패하면 store.js 가 앞 값을 둔다).
 const received = (repo) => isObject(repo?.github);
 
-// 받은 문서가 보지 않은 폴더가 있는가 — 어느 레포의 것도 아니고 레포가 아니라고 확인한 것(`skipped`)도 아니면 무엇인지
-// 모른다. 첫 수집이 끝나지 않은 머신도, 그 뒤 새로 생긴 폴더도 여기 든다.
+// 앞서 받은 문서가 보지 않은 폴더가 있는가 — 어느 레포의 것도 아니고 레포가 아니라고 확인한 것(`skipped`)도 아니면 무엇인지
+// 모른다.
 function unseen(state, open) {
   const seen = new Set([...list(state?.doc?.repos).filter(isObject).flatMap((repo) => list(repo.folders)), ...list(state?.doc?.skipped)]);
   return open.some((folder) => !seen.has(folder));
@@ -88,7 +88,11 @@ export function openCount(states, folders = new Map()) {
   let n = 0;
   let any = false;
   let more = false;
-  let missing = [...folders].some(([machine, open]) => unseen(states.get(machine), open));
+  // 첫 수집이 끝나지 않은 머신 · 마지막 수집이 실패했고 그 앞 문서가 보지 않은 폴더가 있는 머신
+  let missing = [...folders].some(([machine, open]) => {
+    const state = states.get(machine);
+    return !state || (state.error != null && unseen(state, open));
+  });
   for (const state of states.values()) {
     // 문서를 받지 못한 머신 · 레포인지 확인하지 못한 폴더가 있는 머신
     if (state.doc == null || problemsOf(state, null).some((p) => p.part === "roadmap")) missing = true;

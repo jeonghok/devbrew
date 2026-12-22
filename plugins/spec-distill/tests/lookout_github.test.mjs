@@ -156,7 +156,7 @@ test("openCount: never received is not zero, and part of it is a lower bound (�
   assert.deepEqual(openCount(new Map([[null, { ...machineState([zero]), error: "이번 수집 실패" }]])), { n: 0, more: false });   // 앞서 받은 자료가 있다
 });
 
-test("openCount: a folder the last document did not look at is not zero (더한 시험)", () => {   // 결정 B48 · 막는 지적 1
+test("openCount: after a failed collection a folder the last document did not look at is not zero (더한 시험)", () => {   // 결정 B48 · 막는 지적 1
   const zero = { prs: [], prs_more: false };
   const seen = (githubs, over = {}) => {                       // 받은 문서가 본 폴더 — /r0 …(레포)와 /notes(레포가 아니라고 확인)
     const state = machineState(githubs);
@@ -171,7 +171,8 @@ test("openCount: a folder the last document did not look at is not zero (더한 
   assert.deepEqual(openCount(seen([], broken), at("/notes", "/new")), { n: null, more: false });      // 새 폴더는 무엇인지 모른다
   assert.deepEqual(openCount(seen([zero], broken), at("/r0", "/notes")), { n: 0, more: false });
   assert.deepEqual(openCount(seen([{ prs: [1, 2], prs_more: false }], broken), at("/r0", "/new")), { n: 2, more: true });
-  assert.deepEqual(openCount(seen([zero]), at("/new")), { n: 0, more: true });                        // 다음 수집이 끝나기 전도 같다
+  assert.deepEqual(openCount(seen([zero]), at("/r0", "/new")), { n: 0, more: false });                // 실패하지 않았으면 다음 수집이 가른다
+  assert.deepEqual(openCount(seen([]), at("/notes", "/new")), { n: 0, more: false });
 });
 
 test("openCount adds every machine; a repo with no GitHub makes it a lower bound (더한 시험)", () => {   // AC26

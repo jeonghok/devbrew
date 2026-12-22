@@ -393,7 +393,10 @@ class Epics(StateRepoCopy):
         both = dict(machine, **{cs.EPIC_PR: [epic_row("#7", branch="a"), epic_row("#8", branch="b")]})
         self.assertIs(read({7: seven, 8: eight}, {}, None, both), True)   # 적힌 번호는 기본 브랜치를 몰라도 귀속한다
         self.assertIs(le.epic_prs("B1", ["a", "b"], machine, None, "trunk")[1], False)   # GitHub 을 묻지 않았다
+        later = {"by_number": {7: seven}, "by_branch": {}}
+        self.assertIs(le.epic_prs("B1", ["b", "a"], machine, later, "trunk")[1], False)   # 뒤 브랜치의 답이 앞의 빈 답을 덮지 않는다
         self.assertIs(le.epic_prs("B1", [], machine, {"by_number": {}, "by_branch": {}}, "trunk")[1], True)   # 물을 브랜치가 없다
+        self.assertIs(le.epic_prs("B1", [], machine, None, "trunk")[1], False)
 
     def test_prs_read_ignores_reasons_that_are_not_about_prs(self):
         gh = {"by_number": {}, "issues": {}, "by_branch": {"feature/b1": [gh_pr(3, "merged")]}}
