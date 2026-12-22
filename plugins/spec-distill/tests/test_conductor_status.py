@@ -152,6 +152,14 @@ class Sync(StatusRepo):
         self.assertEqual([i for i, (x, y) in enumerate(zip(la, lb)) if x != y], [3])
         self.assertTrue(la[3].startswith("- 계산: "))
 
+    def test_stamp_reads_both_words(self):   # 설계 §5 — 옛 기록의 낱말로 쓰인 계산 줄도 읽는다
+        CS.sync(self.w, rm(ALPHA), SID, now=T0)
+        text = self.status_text()
+        old, new = "· 지휘 세션 aaaa1111\n", "· 리더 세션 aaaa1111\n"
+        self.assertEqual(text.count(old) + text.count(new), 1)
+        as_old = text.replace(new, old)
+        self.assertEqual(CS.parse_status(as_old), CS.parse_status(as_old.replace(old, new)))
+
     def test_no_commit_when_nothing_but_the_stamp_changed_until_an_hour_passes(self):
         first = CS.sync(self.w, rm(ALPHA), SID, now=T0)
         tip = CB.local_tip(self.w, ALPHA)
