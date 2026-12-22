@@ -1112,12 +1112,17 @@ took own-append "기본 브랜치를 합치지 않은 옛 브랜치는 기본 �
 nb l-unmerged v/n-own-append && rset "$FA" "$FB 고침" "$J1" && nc "합치지 않고 둘째 줄을 고침"; refused l-unmerged "합치지 않은 브랜치가 갈라진 자리 줄을 바꿈(기본 브랜치의 고침과 상관없다)" "$at_fork 2번째 줄 「${FB}」 이 끝 판의 같은 자리에 없다"
 # 첫 커밋이 기본 브랜치를 합친 merge 인 브랜치 — 갈라진 자리 후보가 둘(P0 · 그때의 기본 브랜치)이고 자리마다 그 기록이 맨 앞에 있어야 한다
 nb m-root-add "$P0" && { g merge -q --no-ff --no-commit "$P1" > /dev/null 2>&1; rset "$FA" "$FB" "$MA" "$MB" "$JM" && nc "merge — 첫 커밋에서 끝에 덧붙임"; }; took m-root-add "첫 커밋이 merge 인 브랜치가 그 안에서 끝에 줄을 덧붙임"
+nb m-root-bad "$P0" && { g merge -q --no-ff --no-commit "$P1" > /dev/null 2>&1; rset "$FA" "$FB" "$JM" "$MA" "$MB" && nc "merge — 첫 커밋에서 가운데에 끼움"; }
+refused m-root-bad "첫 커밋이 merge 인 브랜치가 그 안에서 뒤쪽 자리의 기록 사이에 줄을 끼움" "과제 브랜치가 갈라진 자리(커밋 ${P1:0:8}) 의 3번째 줄 「${MA}」 이 끝 판의 같은 자리에 없다"
 # 갈라진 자리가 둘인 브랜치(다른 자리에서 가른 옆 갈래를 합침) — 자리마다 그 판의 기록이 끝 판 맨 앞에 있어야 한다
 nb two-a "$P0" && rset "$FA" "$FB" "$J1" && nc "옆 갈래의 덧붙임"
 nb two-ok "$P1" && rset "$FA" "$FB" "$MA" "$MB" "$J2" && nc "본 갈래의 덧붙임" && { g merge -q --no-ff --no-commit v/n-two-a > /dev/null 2>&1; rset "$FA" "$FB" "$MA" "$MB" "$J2" "$J1" && nc "merge — 옆 갈래 줄을 끝에"; }
 took two-ok "갈라진 자리가 둘 — 두 자리의 기록이 모두 맨 앞에 있다"
 nb two-bad "$P1" && rset "$FA" "$FB" "$MA" "$MB" "$J2" && nc "본 갈래의 덧붙임" && { g merge -q --no-ff --no-commit v/n-two-a > /dev/null 2>&1; rset "$FA" "$FB" "$J1" "$MA" "$MB" "$J2" && nc "merge — 옆 갈래 줄을 가운데에"; }
 refused two-bad "갈라진 자리가 둘 — 뒤쪽 자리의 기록 사이에 옆 갈래 줄을 둠" "과제 브랜치가 갈라진 자리(커밋 ${P1:0:8}) 의 3번째 줄 「${MA}」 이 끝 판의 같은 자리에 없다"
+nb two-b "$P1" && rset "$FA" "$FB" "$MA" "$MB" "$J2" && nc "본 갈래의 덧붙임"
+nb two-bad-swap v/n-two-a && { g merge -q --no-ff --no-commit v/n-two-b > /dev/null 2>&1; rset "$FA" "$FB" "$J1" "$MA" "$MB" "$J2" && nc "merge — 본 갈래를 옆 갈래에 합치며 옆 갈래 줄을 가운데에"; }
+refused two-bad-swap "갈라진 자리가 둘 — 부모 차례를 바꿔도 뒤쪽 자리의 기록 사이에 옆 갈래 줄을 둔 것" "과제 브랜치가 갈라진 자리(커밋 ${P1:0:8}) 의 3번째 줄 「${MA}」 이 끝 판의 같은 자리에 없다"
 # 과제 파일을 지웠다 글자 그대로 되살림 — 갈라진 자리의 줄을 지웠다 되돌린 것이라 받고 지금처럼 알린다
 nb f-gone "$P0" && g rm -q -- "$I1" && nc "과제 파일 지움" && GX="$(g rev-parse HEAD)" && g checkout -q HEAD~1 -- "$I1" && nc "되살림" && GY="$(g rev-parse HEAD)"; took f-gone "갈라진 자리에 기록이 있는 과제 파일을 지웠다 글자 그대로 되살림"
 assert_contains "$(cat "$T/gd.txt")" "결정 기록 앞 줄을 커밋 ${GX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${GY:0:8})" "AC39: 과제 파일을 지웠다 되살림 — 지운 커밋과 되살린 커밋이 알림 줄로 나온다"
