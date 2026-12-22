@@ -1836,8 +1836,9 @@ p, old, new = sys.argv[1:4]
 t = open(p, encoding="utf-8", newline="").read()
 open(p, "w", encoding="utf-8", newline="").write(t.replace(old + "\n", new + "\n", 1))
 PY
-  gx "$SRC" add -- "$1" && gx "$SRC" commit -qm "고쳐 옮길 줄 — $1" && EPR="$(gx "$SRC" rev-parse HEAD)" || return 1
-  gx "$SRC" revert --no-edit HEAD > /dev/null && plant "$SRC" "$SRCO" "$1" "$EPR" "$n" "$n"
+  gx "$SRC" add -- "$1" && gx "$SRC" commit -qm "고쳐 옮길 줄 — $1" && EPR="$(gx "$SRC" rev-parse HEAD)" || { no "픽스처: $1 의 고친 줄을 커밋하지 못했다"; return 1; }
+  gx "$SRC" revert --no-edit HEAD > /dev/null || { no "픽스처: $1 의 고친 커밋을 되돌리지 못했다"; return 1; }
+  plant "$SRC" "$SRCO" "$1" "$EPR" "$n" "$n"
 }
 # 덮어쓴 framing 꼴 파일 — 새로 넣고 옮긴 뒤 다른 내용으로 덮어쓰면 옮긴 줄이 지금 파일에 없다(계획 6 앞에는 지나가던 공시 행이다)
 mkdir -p "$SRC/docs/x"
@@ -1899,6 +1900,78 @@ moved_reason docs/x/over-seed.audit.md "$over_commit" "AC41 줄바꿈 변환: �
 cp "$T/src.o" "$SRCO"
 gx "$SRC" config --unset core.autocrlf && gx "$SRC" rm -r -q --cached . && gx "$SRC" reset -q --hard
 assert_eq "$(srccheck)" "0" "AC41 줄바꿈 변환: 끈 뒤 만든 그대로의 사본은 rc 0"
+# 조상이라고 확인되는 출처는 얕은 복제에서도 지금 HEAD 의 파일을 보지 않는다 — 옮긴 뒤 brief 를 고쳐도 판정이 앞과 같다
+fresh sh1
+assert_eq "$(ttc "$T/sh1" "$T/sh1.md" "${RD}sh1")" "0" "AC41 얕은 복제 픽스처: create --layout team rc 0"
+gx "$T/sh1" add -- "${RD}sh1" && gx "$T/sh1" commit -qm sh1-team
+git clone -q --no-local --depth 2 "file://$T/sh1" "$T/sh1s"
+assert_eq "$(git -C "$T/sh1s" rev-parse --is-shallow-repository)" "true" "픽스처: 조상 확인용 복제가 얕다"
+# 얕은 복제에 든 기준의 커밋을 출처로 구간 하나를 더 붙인다(create 가 적은 출처 커밋은 이 얕은 복제에 없다)
+SHO="$T/sh1s/${RD}sh1/intent/original.md"
+sh_at="$(git -C "$T/sh1s" rev-parse refs/remotes/origin/HEAD)"
+sh_line="$(grep -n '^  > 팀 폴더를 만들어 달라$' "$T/sh1s/docs/iv/t-brief-interview.md" | cut -d: -f1)"
+plant "$T/sh1s" "$SHO" docs/iv/t-brief-interview.md "$sh_at" "$sh_line" "$sh_line"
+gx "$T/sh1s" merge-base --is-ancestor "$sh_at" refs/remotes/origin/HEAD && ok "픽스처: 얕은 복제에서도 그 출처 커밋이 기준의 조상이다" || no "픽스처: 얕은 복제에서 그 출처 커밋이 기준의 조상이라고 확인되지 않는다"
+python3 - "$T/sh1s/docs/iv/t-brief-interview.md" <<'PY'
+import sys
+p = sys.argv[1]
+t = open(p, encoding="utf-8", newline="").read()
+open(p, "w", encoding="utf-8", newline="").write(t.replace("  > 팀 폴더를 만들어 달라\n", "  > 팀 폴더를 뒤에 고쳤다\n", 1))
+PY
+gx "$T/sh1s" add -- docs/iv/t-brief-interview.md && gx "$T/sh1s" commit -qm sh1-brief-edit || no "픽스처: 얕은 복제에서 brief 를 고쳐 커밋하지 못했다"
+assert_eq "$( (cd "$T/sh1s" && python3 "$S/team_layout.py" check --roadmap "${RD}sh1/roadmap.md") > "$T/chk.txt" 2>&1; echo $?)" "0" "AC41 얕은 복제 · 조상인 출처: 옮긴 뒤 brief 를 고쳐도 rc 0"
+# 조상이라고 확인되지 않는 얕은 복제 — 복제 뒤에 만든 커밋에서 옮기고 brief 를 다시 고치면 지금 HEAD 에 파일은 있어도 그 줄이 없다
+sh_local="$(gx "$T/sh1s" rev-parse HEAD)"
+plant "$T/sh1s" "$SHO" docs/iv/t-brief-interview.md "$sh_local" "$sh_line" "$sh_line"
+python3 - "$T/sh1s/docs/iv/t-brief-interview.md" <<'PY'
+import sys
+p = sys.argv[1]
+t = open(p, encoding="utf-8", newline="").read()
+open(p, "w", encoding="utf-8", newline="").write(t.replace("  > 팀 폴더를 뒤에 고쳤다\n", "  > 팀 폴더를 또 고쳤다\n", 1))
+PY
+gx "$T/sh1s" add -- docs/iv/t-brief-interview.md && gx "$T/sh1s" commit -qm sh1-brief-edit-again || no "픽스처: 얕은 복제에서 brief 를 다시 고쳐 커밋하지 못했다"
+gx "$T/sh1s" merge-base --is-ancestor "$sh_local" refs/remotes/origin/HEAD && no "픽스처: 그 출처 커밋이 기준의 조상이다" || ok "픽스처: 복제 뒤에 만든 출처 커밋은 기준의 조상이 아니다"
+assert_eq "$( (cd "$T/sh1s" && python3 "$S/team_layout.py" check --roadmap "${RD}sh1/roadmap.md") > "$T/chk.txt" 2>&1; echo $?)" "3" "AC41 얕은 복제 · 조상이 확인되지 않는 출처: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "얕은 복제라 기준 refs/remotes/origin/HEAD 의 이력을 읽을 수 없어 출처 커밋 ${sh_local:0:12} 가 기준의 조상인지 보지 못했다" "AC41 얕은 복제 · 조상이 확인되지 않는 출처: 사유"
+# 지금 HEAD 의 트리에는 있는데 블롭을 읽지 못하는 출처 — 「없다」 가 아니라 검사 불가다
+seed_file miss-seed.audit.md "블롭을 잃을 말"
+miss_commit="$(gx "$SRC" rev-parse HEAD)"
+printf '> 뒤에 더한 줄\n' >> "$SRC/docs/x/miss-seed.audit.md"
+gx "$SRC" add -- docs/x/miss-seed.audit.md && gx "$SRC" commit -qm miss-seed-grown
+plant "$SRC" "$SRCO" docs/x/miss-seed.audit.md "$miss_commit" 7 7
+miss_oid="$(gx "$SRC" rev-parse HEAD:docs/x/miss-seed.audit.md)"
+miss_obj="$SRC/.git/objects/${miss_oid:0:2}/${miss_oid:2}"
+mv "$miss_obj" "$T/miss.obj" || no "픽스처: 지울 블롭 객체가 낱개 파일이 아니다"
+gx "$SRC" rev-parse -q --verify HEAD:docs/x/miss-seed.audit.md > /dev/null && ok "픽스처: 지금 HEAD 의 트리에 그 경로가 있다" || no "픽스처: 지금 HEAD 의 트리에 그 경로가 없다"
+gx "$SRC" cat-file blob HEAD:docs/x/miss-seed.audit.md > /dev/null 2>&1 && no "픽스처: 지운 블롭이 읽힌다" || ok "픽스처: 지금 HEAD 의 그 블롭은 읽히지 않는다"
+assert_eq "$(srccheck)" "3" "AC41 읽지 못한 지금 출처: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "(출처 docs/x/miss-seed.audit.md · 사용자 원문 7–7행): 지금 HEAD 에서 그 파일을 읽지 못했다" "AC41 읽지 못한 지금 출처: 사유"
+assert_not_contains "$(cat "$T/chk.txt")" "지금 HEAD 에 없고" "AC41 읽지 못한 지금 출처: 없다고 말하지 않는다"
+mv "$T/miss.obj" "$miss_obj"
+cp "$T/src.o" "$SRCO"
+# 지금 HEAD 의 출처 파일도 출처 꼴이어야 한다 — 보통 문서의 머리 type 만 뒤집어 옮긴 뒤 되돌리면 옮긴 줄은 그대로다
+printf -- '---\ntype: note\n---\n\n## 1. 원문\n\n> 보통 문서의 말\n' > "$SRC/docs/x/note-doc.md"
+gx "$SRC" add -- docs/x/note-doc.md && gx "$SRC" commit -qm note-doc || no "픽스처: 보통 문서를 커밋하지 못했다"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 보통 문서의 말\n' > "$SRC/docs/x/note-doc.md"
+gx "$SRC" add -- docs/x/note-doc.md && gx "$SRC" commit -qm note-doc-flip || no "픽스처: type 을 뒤집어 커밋하지 못했다"
+flip_commit="$(gx "$SRC" rev-parse HEAD)"
+plant "$SRC" "$SRCO" docs/x/note-doc.md "$flip_commit" 7 7
+gx "$SRC" revert --no-edit HEAD > /dev/null || no "픽스처: type 뒤집기를 되돌리지 못했다"
+assert_eq "$(sed -n 2p "$SRC/docs/x/note-doc.md")" "type: note" "픽스처: 지금 HEAD 의 문서는 보통 문서다"
+assert_eq "$(srccheck)" "1" "AC41 type 만 뒤집었다 되돌린 문서: rc 1"
+assert_contains "$(cat "$T/chk.txt")" "(출처 docs/x/note-doc.md · 사용자 원문 7–7행): 출처가 로드맵 source_brief(docs/iv/t-brief-interview.md) · 그 audit · framing audit 가운데 하나가 아니다" "AC41 type 만 뒤집었다 되돌린 문서: 사유"
+assert_eq "$(srccheck --base no-such-ref)" "3" "AC41 type 뒤집기 · 기준 모름: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "(출처 docs/x/note-doc.md · 사용자 원문 7–7행): 기준(no-such-ref)을 몰라 출처 커밋 ${flip_commit:0:12} 가 기준의 조상인지 보지 못했다" "AC41 type 뒤집기 · 기준 모름: 그 구간은 검사 불가"
+cp "$T/src.o" "$SRCO"
+# 조상이 아닌 커밋에서 옮긴 뒤 brief 를 브랜치에서 지운다
+brief_before="$(gx "$SRC" rev-parse HEAD)"
+edit_plant_revert docs/iv/t-brief-interview.md "  > 팀 폴더를 만들어 달라" "  > 팀 폴더를 지우기 전에 고쳤다"
+gx "$SRC" rm -q -- docs/iv/t-brief-interview.md && gx "$SRC" commit -qm brief-removed || no "픽스처: brief 를 지워 커밋하지 못했다"
+assert_eq "$(srccheck)" "1" "AC41 조상이 아닌 커밋에서 옮긴 뒤 brief 를 지움: rc 1"
+cp "$T/chk.txt" "$T/brief-removed.txt"
+gx "$SRC" checkout -q "$brief_before" -- docs/iv/t-brief-interview.md && gx "$SRC" commit -qm brief-back || no "픽스처: 지운 brief 를 되살리지 못했다"
+cp "$T/src.o" "$SRCO"
+assert_eq "$(srccheck)" "0" "AC41 brief 를 되살린 뒤의 사본은 rc 0(양성 짝)"
 # 양성 짝 — 넣었다 지운 브랜치가 머지 커밋으로 기준에 들어간 뒤에는 그 기록의 커밋이 기준 이력에 있어 지나간다(이력 줄이기가 그 커밋을 가리면 안 된다)
 gx "$SRC" checkout -q -b merged-side refs/remotes/origin/HEAD
 mkdir -p "$SRC/docs/x"
