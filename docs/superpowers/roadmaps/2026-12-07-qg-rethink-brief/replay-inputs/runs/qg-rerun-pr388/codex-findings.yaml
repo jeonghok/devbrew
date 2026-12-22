@@ -1,0 +1,53 @@
+findings:
+  - agent: codex-reviewer
+    file: plugins/plugin-audit/tests/test_run_own_tests.py
+    line: 125
+    severity: IMPORTANT
+    summary: 상속된 GIT_DIR과 GIT_WORK_TREE가 있으면 GIT_CEILING_DIRECTORIES를 우회해 실제 작업 트리에 샌드박스를 만들고 Git 설정을 변경할 수 있어 AC16을 위반한다.
+    proposed_fix: 자식 프로세스 환경에서 Git 저장소를 지정하는 변수를 제거한 뒤 천장을 설정하고, 외부 저장소를 가리키는 환경변수를 주입한 대조 시험으로 격리를 확인한다.
+    plain: Git 저장소를 환경변수로 지정한 상태에서 테스트를 돌리면 사용자의 실제 저장소를 건드릴 수 있다.
+  - agent: codex-reviewer
+    file: plugins/plugin-audit/tests/test_audit_sandbox_mutation_guard.sh
+    line: 55
+    severity: IMPORTANT
+    summary: 줄바꿈이 포함된 물리 경로는 MADE_LIST에서 여러 항목으로 갈라지고 grep도 여러 패턴으로 해석하므로, 테스트가 만들지 않은 디렉터리도 삭제 대상으로 승인될 수 있다.
+    proposed_fix: 목록에 기록하는 세 곳과 삭제 직전에 줄바꿈이 포함된 물리 경로를 거절하거나, NUL로 구분한 경로를 완전 일치로 비교한다.
+    plain: 폴더 이름에 줄바꿈이 들어가면 삭제 허용 목록이 다른 폴더까지 허용할 수 있다.
+  - agent: codex-reviewer
+    file: plugins/plugin-audit/tests/test_plain_audit_text.py
+    line: 42
+    severity: IMPORTANT
+    summary: 삭제한 독립 검증 부재 공시를 대신한다는 test_degrade_advisory_is_loud는 ‘모델 다양성’만 확인해, 건너뜀 경고를 ‘모델 다양성 확보’로 뒤집어도 통과한다.
+    proposed_fix: 게이트 블록에서 ‘다른 모델의 확인이 없다’와 ‘모델 다양성 없음’의 부정 의미를 확인하는 단언을 유지하거나 받는 테스트로 옮기고, docs/removed-tests.md의 기록도 실제 보호 범위에 맞춘다.
+    plain: 다른 모델이 검토하지 않았는데도 검토했다고 잘못 안내하는 회귀를 놓친다.
+  - agent: codex-reviewer
+    file: plugins/project-init/tests/test_command_contract.py
+    line: 311
+    severity: IMPORTANT
+    summary: S2a 추출 단언에서 Git Workflow와 정확한 Project Charter 제목을 제거해, Git Workflow 추출 지시를 삭제한 변이도 계약 테스트 42개가 모두 통과한다.
+    proposed_fix: S2a 추출 절에서 두 관리 섹션의 정확한 이름과 추출 동작을 함께 확인하도록 짧은 단언을 구성한다.
+    plain: 이전 과정에서 기존 Git 규칙을 가져오라는 지시가 사라져도 테스트가 알아채지 못한다.
+  - agent: codex-reviewer
+    file: plugins/project-init/tests/test_command_contract.py
+    line: 350
+    severity: IMPORTANT
+    summary: S4 헌장 이전 조건에서 AGENTS.md를 제거해, ‘CLAUDE.md에 헌장이 없으면 CLAUDE.md의 헌장을 이전한다’라는 모순된 규칙으로 바꿔도 계약 테스트 42개가 모두 통과한다.
+    proposed_fix: 헌장 부재 조건에 AGENTS.md를 복원하고, 같은 방식으로 줄인 281·290·341행에서도 조건의 대상 파일과 관리 절을 식별하는 낱말을 유지한다.
+    plain: 헌장을 옮기기 전에 어느 파일을 확인해야 하는지가 뒤바뀌어도 테스트가 통과한다.
+  - agent: codex-reviewer
+    file: plugins/plugin-audit/tests/test_plain_audit_text.py
+    line: 60
+    severity: IMPORTANT
+    summary: 종료 보고의 경로 단언을 audit.md 부분 문자열로 줄여 실제 안내 경로를 `$RUN_DIR/not-audit.md`로 바꿔도 통과한다.
+    proposed_fix: 종료 보고 범위에서 `$RUN_DIR/audit.md` 코드 스팬과 절대경로를 보이는 동작을 함께 확인하고 설명 문구만 제외한다.
+    plain: 감사가 끝난 뒤 사용자에게 존재하지 않는 보고서 경로를 안내해도 테스트가 통과한다.
+  - agent: codex-reviewer
+    file: plugins/plugin-audit/tests/test_detect_codex.py
+    line: 67
+    severity: IMPORTANT
+    summary: 수정한 테스트 파일에 ‘재조준(F1/C1, 2026-08-17)’이라는 이력 꼬리표가 그대로 남아 있어 AC11의 이력 주석 정리 요구를 충족하지 않는다.
+    proposed_fix: 날짜와 작업 번호만 제거하고 심볼릭 링크 때문에 형제 설정 파일을 확인해야 한다는 근거는 유지한다.
+    plain: 수정한 테스트에 과거 작업 번호와 날짜가 남아 있다.
+meta:
+  codex_failed: false
+  exit_code: 0

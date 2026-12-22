@@ -1,0 +1,7 @@
+findings: []
+meta:
+  codex_failed: true
+  reason: exit_nonzero
+  exit_code: 1
+  raw_text_preview: I’ll trace the changed checks through their callers and compare the edge cases with the acceptance criteria. I’ll keep the review read-only.
+  stderr_kind: quota

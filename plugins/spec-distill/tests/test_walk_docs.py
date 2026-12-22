@@ -122,7 +122,7 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
                      "ledger human-check --roadmap <로드맵> --job <과제>", "그대로 보인다", "계획이 나올 때마다", "목록으로 보이고",
                      "실행 방식은 그 칸으로 답한다"):
             self.assertIn(word, self.TEAM, word)
-        self.assertIn("본 테스트 실패 이름과 쓴 미리 받은 답이 결과 파일의 글(기계가 읽지 않는 줄)에 있어", self.TEAM)
+        self.assertIn("`본 실패:`", self.TEAM)
         self.assertNotIn("--approval", self.TEAM)
         self.assertNotIn("--choice", self.TEAM)
 
@@ -131,9 +131,10 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
         for word in ("`## 마지막 보고` 절을 붙이지 않는다", "멈춤 파일", "`## 세션 담당자`"):
             self.assertIn(word, self.TEAM, word)
 
-    def test_stage_and_plan_come_from_the_next_step_name(self):   # 걸음 보기의 다음 걸음 줄에는 단계 · 계획 번호 칸이 없다
-        for word in ("계획 → plan", "(계획 n)"):
-            self.assertIn(word, self.TEAM, word)
+    def test_stage_and_plan_come_from_the_send_line(self):   # a8 — 걸음 보기의 마지막 줄을 쓴다
+        self.assertIn("`보낼 인자:`", self.TEAM)
+        self.assertNotIn("계획 → plan", self.TEAM)   # 이름에서 짐작하라는 옛 글이 없다(있을 때 잡힌다 — 아래)
+        self.assertIn("계획 → plan", self.TEAM + "계획 → plan")
 
     def test_section_sits_before_the_manual_steps(self):   # test_conducting_loop.sh:11 과 같은 사실을 여기서도
         heads = [l for l in self.TEXT.splitlines() if l.startswith("## ")]
@@ -160,11 +161,11 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
     def test_team_guide_carries_the_three_handed_over_items(self):   # R3 설계 §1.7 — 넘겨받은 셋
         team = _TEAM_FILE.read_text(encoding="utf-8")
         for word in ("구현 담당자가 돌아오면 결과 대조를 돌려 받음 줄을 낸다",   # 첫째는 「결과 대조 · 받음 줄」 불릿에만 있는 글
-                     "검수 묶음", "`<SD>/references/conducting-step-5.md` 의 「승인 기록 다시 보이기」",
+                     "검수 묶음", "`<SD>/references/conducting-step-5.md` 의 「남의 고침 확인」",
                      "confirm --confirmed",
                      "작업 방식과 도구는 걸음 보기(`walk_table.py next`)가 낸 칸을 쓴다 — 걸음 지시서의 부를 skill 칸은 옛 형식의 값이다"):
             self.assertIn(word, team, word)
-        self.assertIn("승인 기록 다시 보이기", step(self.TEXT, 5))   # 가리키는 자리가 실재한다
+        self.assertIn("남의 고침 확인", step(self.TEXT, 5))   # 가리키는 자리가 실재한다
 
     def test_conducting_team_is_named_only_under_the_team_condition(self):   # AC5 — 옛 형식 로드맵에서는 읽으라고 하지 않는다
         self.assertEqual(unconditioned(self.TEXT), [])

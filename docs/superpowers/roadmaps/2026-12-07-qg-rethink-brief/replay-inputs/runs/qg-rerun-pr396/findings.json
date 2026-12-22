@@ -1,0 +1,622 @@
+{
+ "meta": {
+  "cost": 41.410252400000005,
+  "ms": 1004000,
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "is_error": false,
+  "denials": 0,
+  "verdict": "qg: defect · 막는 지적 16 · 선택 45 · 차등 새 실패 0 · e2e 안 함 · 7538fd6a5"
+ },
+ "findings": [
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 431,
+   "severity": "CRITICAL",
+   "blocking": true,
+   "agent": "security-reviewer",
+   "text": "The new acceptance control `merge_prep.py check` takes its suite ground truth from `merge-prep-…-suite.txt`, a file the checked worker writes (merge-prep.md tells it to redirect `merge_check.py run … > {{스위트 출력 파일}}`), so the worker controls both sides of every comparison in check_suite. Concrete bypass: the worker runs `merge_check.py run … --test-command true`. merge_check lets that argument override the configured `test_command`, exits 0, and prints a genuine head line with the right commits plus `판정: 새 실패 없음`. check_suite never reads the `무엇을 돌렸나: test_command(…) — 출처 이 호출의 인자(사용자 답)` line, so `check` prints 「받음」 with no note and the failing branch moves on to the merge step. Writing the text file by hand passes the same way. Before this change the leader ran this comparison for epic PRs. The repo already removed machine state as a source of the test command because a checked sub-agent could turn it into an always-passing command."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 433,
+   "severity": "CRITICAL",
+   "blocking": true,
+   "agent": "security-reviewer",
+   "text": "The new pre-merge control `merge_prep.py check` takes its suite and review evidence from files the checked worker writes itself. The template tells the worker to redirect `merge_check.py run` into `merge-prep-<대상>-suite.txt` and to write `merge-prep-<대상>-review-<m>.md`, and the worker also writes the result file. `check_suite` (line 433) only compares the worker's result file with the worker's suite file, and `check_review` (line 528) only requires a non-empty file with the expected name. `merge_check.py` has no leader-side record to compare with, and the review file is not tied to any commit. Concrete path: the worker, who also edits and pushes the PR code, writes a suite file with a valid head line (the two real 8-character commits), `판정: 새 실패 없음`, a matching result file and any non-empty review file. `check` then returns 0 (`받음`) although no suite or reviewer ran, or although code was pushed after the review. Before this change the leader ran both steps directly. Spec §4.5 says this check replaces the leader's direct knowledge that the reviewer did not run, but it only catches a worker who admits that. The spec's test table claims only stale or mis-copied results, so forged evidence is an undeclared gap. The plan document in this batch fixes the same design in its 「스위트 대조 출력 파일」 and Task 5 entries. (docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md AC24)"
+  },
+  {
+   "file": "plugins/spec-distill/references/conducting-team.md",
+   "line": 29,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "comment-analyzer",
+   "text": "The sentence lists 판정 전부 · 설계 대조 · 스위트 대조 결과 · 승인 뒤 달라진 미룬 항목 · `human-check` output. The added clause then says the `pr_confirm.py` \"출력이 그것을 싣고, 리더는 그 출력을 그대로 보인다\".\n  - In team format `collect()` emits only four sections: 사람 줄 대조, 상태 브랜치 고침, 담당자 세션에서 들은 말, 머지 앞 품질 게이트. The first four listed items are never in the output.\n  - \"그것\" could be read as only the `human-check` output, but the sentence reads most naturally as the whole list.\n  - Step 5 also tells the leader \"리더가 따로 모아 더하지 않는다\", so a leader following both would skip those items before the merge.\n  - The design states that 판정, 설계 대조 and changed deferred items are not produced by a command (받은 넘김 table). (docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md AC26)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 460,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "- `merge_check.py:474-476` can print 「테스트로 보이는 파일 N개 중 M개만 러너가 맡았다 … `test_command` 를 정한다(지휘자가 한 번 묻는다)」 and still exit 0 with 「판정: 새 실패 없음」. It also prints 「귀속 강등」 (line 486) and a fetch-failure warning (line 575).\n  - Before this change the leader ran the command and saw these lines. Now the template redirects stdout to a file and does not list them among the things to copy.\n  - `check_suite` reads only the head line, verdict, baseline failures and the exit code 4 and 7 cases, so it prints 「받음」 with no mention of the warnings.\n  - The question the warning tells the leader to ask is therefore never triggered, unless the worker happens to mention it under `## 리더가 할 것`."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 484,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "The baseline-failure count shown to the user is wrong when a test name contains \" · \".\n  - The code splits the joined list on \" · \" and reports the number of pieces, ignoring the count already in the source line.\n  - I ran the same regex and split on `- 양쪽 다 있는 실패 1개: (test_command): FAILED x.sh: 걸음 5 · 머지 준비 틀: …`, and it gave 2.\n  - Such names are common here; a rough grep found 86 assertion lines with \" · \" in the label.\n  - Step 5 tells the leader to show script output verbatim, so the user sees the wrong number. The accept/reject decision is unaffected, because both sides split the same way.\n  - `test_baseline_failures_are_not_a_mismatch` only uses the names `a` and `b`. (`docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md` AC29)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 502,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "`check_review` drops every `통합 리뷰어가 돌지 못했다` line whose remaining text is empty or `없음`.\n  - If any valid `- 리뷰어 원문:` file is also listed, the result is accepted.\n  - The bare sentence `- 통합 리뷰어가 돌지 못했다`, with no colon, also passes, although it plainly says the reviewer did not run.\n  - Example: two seams are reviewed in parallel, the first writes `-review-1.md`, and the second dies. The worker does not know why, so it writes the bare line, or `없음` under the template's rule that a missing value is `없음`. `check` returns 0 and the leader never learns that one seam went unreviewed.\n  - AC24 says a result carrying that phrase is not accepted. `test_reviewer_down_with_value_none_is_not_down` asserts acceptance for `없음` and for an empty value. No test covers the bare sentence. (`docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md` AC24)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 502,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "- AC24 says a result carrying the template text 「통합 리뷰어가 돌지 못했다」 must not be accepted. Line 502 discards the line when the reason is blank.\n  - Example: two reviewers are dispatched for two seams and one dies. The worker writes one `- 리뷰어 원문:` line plus `- 통합 리뷰어가 돌지 못했다:` with no reason. `check` then prints 「받음」 and exits 0. The same line without a colon also passes.\n  - The comment justifies this with the template rule 「값이 없으면 `없음`」, but that rule covers the literal `없음`, not a blank. `down[0] or \"사유 없음\"` just below can never reach its fallback, so a reasonless failure is never reported.\n  - `test_reviewer_down_with_value_none_is_not_down` currently locks in the blank case. (docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md AC24)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 528,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "security-reviewer",
+   "text": "check_review accepts the integration review on the sole evidence that `merge-prep-…-review-<m>.md` exists, is not a symlink and is not empty, but the worker whose fixes are under review writes that file. A worker that never dispatched the read-only integration-reviewer, or that dropped a blocking finding while transcribing, can write any one-line file and omit the 「통합 리뷰어가 돌지 못했다」 line, and `check` returns 「받음」. The leader's instruction to read later-epic findings in the reviewer's original then reads the same worker-written text. The file is also not bound to a commit, so a review taken before the worker pushed further fix commits still passes against the new branch tip. Before this change the leader dispatched the reviewer and saw its response directly."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 562,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "type-design-analyzer",
+   "text": "`check` only confirms that the section names the worker wrote in `- 쓴 절:` exist in the PR body.\n  - It never checks that the two sections the old layout must write (`통합 리뷰 인계` and `리뷰 뒤 반영`) are among those names. `- 쓴 절: 리뷰 뒤 반영` or `- 쓴 절: 요약` therefore passes the PR body check.\n  - If the worker leaves out the handoff section, the result is still reported as 「받음」.\n  - Downstream, `handoff_section` in `conductor_ledger.py` only prints `(인계 절 없음)`. The next epic's integration reviewer then never sees the findings marked 「뒤 에픽이 고침」.\n  - The only PR body tests cover a listed name that is missing from the body and an empty list. (docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md AC24)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 563,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "The check looks only for the sections the worker listed in `- 쓴 절:`. It never requires the two sections the template mandates for old-format roadmaps, `## 통합 리뷰 인계` and `## 리뷰 뒤 반영`.\n  - Concrete path: the worker forgets the handoff section and honestly writes `- 쓴 절: 리뷰 뒤 반영`. `check` returns 0 「받음」.\n  - The loss stays silent downstream. `review-pack` builds `handoffs.md` from the exact heading `## 통합 리뷰 인계` and skips PRs without it, with no warning. The later epic's reviewer never sees the findings handed to it.\n  - `test_missing_pr_body_section` covers only a section that was listed but is absent from the body.\n  - (`docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md` AC24)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/pr_confirm.py",
+   "line": 202,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "`_qg_lines` calls `qg_review_state.py render … --kind approval` without `--no-qg`, and `pr_confirm.py` has no option to pass it.\n  - **Documented path:** `qg-review.md` lines 23 and 92 tell the leader to add `--no-qg` to `gate`, `next` and `render` when quality-gates is absent. On that path no state file exists.\n  - **What happens:** `render` stops with rc 4 (`qg_review_state.py` 1512-1514). `pr_confirm.py` then prints `없음 — 대상 pr<N> 의 상태 파일이 없다`, not the intended `qg 리뷰 없음(quality-gates 가 설치돼 있지 않다)` (line 1349).\n  - **No workaround:** `conducting-step-5.md` line 11 makes this script's output the pre-merge confirmation. It must be shown unmodified, and the leader may not add to it.\n  - **Test gap:** `test_pr_confirm.py` line 167 asserts only the \"상태 파일이 없다\" text and has no case without quality-gates.\n  - **Design doc:** `docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md`, AC26."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/pr_confirm.py",
+   "line": 202,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "- `qg-review.md:23` and `:92` require `--no-qg` on `gate`, `next` and `render` when quality-gates is missing. With it, `render --kind approval` returns 「qg 리뷰 없음(quality-gates 가 설치돼 있지 않다)」.\n  - `pr_confirm.py` has no such option and never passes it, so `render` refuses with exit code 4.\n  - The script turns that into 「없음 — 대상 pr7 의 상태 파일이 없다」 and exits 0.\n  - A review skipped because the plugin is missing now looks the same as a missing or lost state file. Step 5 also forbids the leader from adding the explanation. (docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md AC26)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/pr_confirm.py",
+   "line": 254,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "- The module docstring says `--spec` is an absolute path, but nothing enforces it. `Path(spec)` resolves a relative path against the current directory, not even against `--root`.\n  - Step 5 only says `--spec <설계문서>`. The `--spec <설계문서>` in `qg-review.md:91` is defined as a repo-relative path, so a leader will naturally pass the same value here.\n  - From the leader's main checkout, that path opens the default-branch copy. When an earlier plan of the same epic is already merged, as in this epic, that copy exists and has a `## 지휘 기록` section.\n  - The command then exits 0 and omits the parallel answers and 「담당자 세션에서 들음」 lines added on the epic branch. The header does not say which file was read, and step 5 tells the leader not to add anything by hand. (docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md AC26)"
+  },
+  {
+   "file": "plugins/spec-distill/scripts/review_intents.py",
+   "line": 138,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "silent-failure-hunter",
+   "text": "In team format, `audit` and `review-pack` treat only `rulings_archived is None` as unreadable.\n  - `team_status.rulings()` has a second failure mode. If a result file has an unreadable header or an unclosed fence, it returns whatever rulings it could read. It records the loss only in `block[\"notes\"]` (「판정 줄을 다 읽지 못했다: …」).\n  - Neither `team_rulings()` nor `c_audit` reads those notes.\n  - With an unreadable header, `parse_result` returns before reading the body, so the rulings list is `[]`. `audit` then omits the group, and if nothing else is found it prints 「감사 후보 없음(읽은 곳 모두에서)」, which is false.\n  - `review-pack` writes an empty `#### 판정(결과 파일)` section with no warning.\n  - `test_unreadable_rulings_say_uncountable_not_zero` covers only the `None` case.\n  - (`docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md` AC28)"
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 37,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "The \"new failure\" instruction has no team-format exception.\n  - On exit code 1, both the first-run and recheck task blocks tell the worker to find the cause and fix it, and the recheck block also tells it to push.\n  - Items 3 and 4 of the first-run block do carry a \"not if team\" exception.\n  - `fill` inserts these blocks unchanged for team roadmaps. The message then also contains `FORMAT_TEAM`, which limits the worker to the suite comparison, review pack and reviewer call.\n  - A team worker that hits a new failure can therefore commit and push code during the review step. The design says the worker does not fix in team format and that fixes return to the next implementation attempt.\n  - `test_fill_team_layout` and `test_team_format_sentences_are_pinned` only check that the team paragraph is present, so they miss the contradiction. (`docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md` AC23)"
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 37,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "type-design-analyzer",
+   "text": "Design §4.1 says that in the team layout the worker does not fix anything, and fixes go back to the next implementation attempt. Step 5 likewise says a new failure in the team layout is recorded as a rejection.\n  - The template's exit code 1 branch tells the worker to find the cause and fix it or write a reason. Line 54 adds pushing the fix and comparing again. Neither has a team exception.\n  - Steps 3 and 4 of the same block do say \"skip if team\", so the missing exception in step 1 reads as intentional.\n  - The `형식:` line (`FORMAT_TEAM`) says the worker does not fix 「지적」. That conflicts with this step, and it is unclear whether a suite failure counts as a 「지적」.\n  - If the worker follows step 1, code changes during the review step without a rejection or a new attempt. (docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md AC23)\n  - Confidence is medium, because the `형식:` line partly limits it."
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 37,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "type-design-analyzer",
+   "text": "- `fill` sends the same task block to both roadmap forms. On exit code 1, step 1 says \"find the cause and fix it, or write the reason\" and asks for the fixing commit. It has no team exception.\n  - Steps 3 and 4 do carry an explicit \"not if the form is team\". A worker can therefore read step 1 as applying to team form too.\n  - The only counterweight is the general `FORMAT_TEAM` sentence (`merge_prep.py:57-59`): the worker \"only\" runs the suite comparison, review pack and reviewer, and does not fix 지적 (review findings). It does not mention new test failures.\n  - A worker that follows step 1 literally commits and pushes a fix to the job branch, bypassing the walk table's implement step.\n  - Design §4.1 gives the team worker only the hands-on work of the review step and says the worker does not fix in team form. (`docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md` AC23)"
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 37,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "comment-analyzer",
+   "text": "`conducting-team.md:33` says `merge_prep.py fill` \"은 team 로드맵에서 그 몫만 싣고\". The code does not filter by format. `fill()` inserts the same `맡는 일` block for both formats and changes only the `형식:` paragraph.\n  - Steps 3 and 4 of that block carry a \"형식이 team 이면 하지 않는다\" exception. Step 1 does not. On exit code 1 it tells every worker to find the cause with `systematic-debugging` and \"고치거나 이유를 적는다\".\n  - Step 2 of the recheck block also says \"고쳤으면 올린 뒤 다시 대조한다\", with no exception.\n  - `FORMAT_TEAM` forbids fixing only \"지적\", so a team worker gets conflicting instructions about new suite failures.\n  - Design §4.1 says the worker does not fix anything in team format. (docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md AC23)"
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 45,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-recritic",
+   "text": "담당자에게 PR 본문의 `## 통합 리뷰 인계` 절을 「2 에서 나눈 지적」 으로 쓰라고 하면서 「있던 본문의 다른 절은 지우지 않는다」 고만 한다. 그런데 `qg-review.md` 330행은 머지 준비 전에 리더가 사용자가 남기기로 한 막는 지적을 바로 그 `## 통합 리뷰 인계` 절에 받는 에픽과 함께 적게 하고, 뒤 에픽의 통합 리뷰 묶음이 싣는 절이 그 절뿐이라고 한다. 담당자가 글대로 그 절을 새로 쓰면 남긴 막는 지적이 사라지고, `merge_prep.py check` 578~580행은 `## 통합 리뷰 인계` 머리 줄이 있는지만 봐서 「받음」 을 낸다. 그러면 `review-pack` 의 `handoffs.md` 에도 그 지적이 실리지 않는다. 이 변경 전에는 리더가 두 내용을 모두 직접 썼다(설계 §4.1 「머지 앞 품질 게이트 리뷰 — 지금 그대로」)."
+  },
+  {
+   "file": "shared/tests/test_version_bump_merge.sh",
+   "line": 47,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "pr-test-analyzer",
+   "text": "`--no-merges` lets a same-version merge through when the branch's only version bump was made inside a merge commit.\n  - I reproduced it in a scratch repo. The feature branch edits `a.md`, then merges trunk and sets 1.1.0 in that merge commit. Trunk separately bumps to 1.1.0, and the two are merged.\n  - Both sides read 1.1.0 and `a.md` differs, but the log command returns nothing, so `check_repo` would report nothing.\n  - The case is uncommon, but this repo does set versions in merge commits: `fd28759a5` changed `plugin.json` to 12.6.0. This branch is still caught only because it also has an earlier ordinary bump commit.\n  - The fixtures cover a trunk-only bump merged in (case T), but not a bump made in the merge commit itself. (`docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md` AC27)"
+  },
+  {
+   "file": "shared/tests/test_version_bump_merge.sh",
+   "line": 49,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "code-reviewer",
+   "text": "The new control can be bypassed by a PR that changes a plugin only through a `shared/` file.\n  - **Cause:** `check_repo` lists changed files only under `plugins/$p/`. When a `shared/` target changes, the symlink entry under `plugins/<X>/` does not, so `git diff -- plugins/<X>/` shows nothing. `CHANGELOG.md` is excluded, so `files` is empty and line 51 skips the plugin.\n  - **Rule:** The version rule in `CLAUDE.md` covers these files explicitly (\"X 가 심볼릭 링크로 싣는 `shared/` 파일을 바꾸는 PR\").\n  - **Failing path:** PR A changes `shared/docreview/scripts/docreview_state.py` and bumps quality-gates to version N. PR B also bumps quality-gates to N and merges first. In the merged copy, A's `plugin.json` matches the default branch and the plugin diff holds at most `CHANGELOG.md`. The test passes, and installs already on N never receive A's change.\n  - **Not hypothetical:** Past merges bumped a plugin with no other shipped file changed under `plugins/<X>/`, only `shared/` files. Examples are #357 (plugin-audit, project-init), #323, #263, #254 and #252 (quality-gates), and #261 (spec-distill).\n  - The header comment (lines 8-9) and the plan's formula cover only the first half of the `CLAUDE.md` rule, and no fixture covers the symlink case. (`docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md` AC27)"
+  },
+  {
+   "file": "shared/tests/test_version_bump_merge.sh",
+   "line": 49,
+   "severity": "IMPORTANT",
+   "blocking": true,
+   "agent": "type-design-analyzer",
+   "text": "The check misses same-version merges when a plugin's change is in a `shared/` file it ships by symlink.\n  - **Cause:** Condition (3) only diffs `plugins/<X>/`. Editing `shared/…` does not change the symlink under `plugins/<X>/`, so `files` is empty and line 50 (`[ -n \"$files\" ] || continue`) skips the plugin.\n  - **Rule it misses:** CLAUDE.md line 19 says a PR changing a `shared/` file that X ships by symlink must bump X's version.\n  - **Path:** Trunk bumps p from 1.0.0 to 1.1.0. A feature branch also bumps p to 1.1.0 and changes only `shared/s.py`, which p links to. In the merged copy the version equals trunk's and the shipped content differs, but nothing is reported. In my reproduction, one commit touched `plugin.json`, `files` was empty, and the full diff was `shared/s.py`.\n  - **How common it is:** Merges that bump a plugin whose only other shipped change is under `shared/` already exist here. Examples are 57ba3f20f, 1798366d9 and 92be10364 (quality-gates), and b5cf70a61 (spec-distill).\n  - **Effect:** Installed copies detect updates by the version string, so they would never receive the second change. No fixture covers this case. (`docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md` AC27; I inferred this file name from the review record, because the intent slot does not give the path.)"
+  },
+  {
+   "file": "docs/superpowers/plans/2026-12-05-leader-step-guides-plan3.md",
+   "line": 48,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "Both lines say the leader reads only `## 통합 리뷰어`, and only for PRs the leader opened. Step 2 of the same task also says the leader follows 「맡는 일 — 처음」 for those PRs. The implementation settled on reading both sections, in the template header and in `conducting.md`. The design document's rulings record this as 「계획 안 불일치」, but the plan has no pointer to that ruling. Line 48 also says the table-of-contents text goes in as written, which is no longer true."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-12-05-leader-step-guides-plan3.md",
+   "line": 60,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "Condition (1) is given as `git log --format=%H <기준>..HEAD -- <plugin.json>`. The shipped test uses `--full-history --no-merges`, and its header explains why:\n  - Without `--full-history`, history simplification drops the feature branch's bump commit, so the plan's own case 라 is missed.\n  - Without `--no-merges`, a merge commit that only brings in trunk is counted.\n  The recorded ruling covers `--full-history` but not `--no-merges`. The test header is accurate; only the plan is behind."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-12-05-leader-step-guides-plan3.md",
+   "line": 66,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "type-design-analyzer",
+   "text": "- **Version check:** condition (1) uses plain `git log`. The shipped test needed `--full-history --no-merges`, and the design's ruling record says the plan's own case 라 is not caught without `--full-history`.\n  - **Command form:** `fill` and `check` are given as `--pr` only, and the slot list has `{{PR}}`. The shipped form adds `--job`/`--plan` and uses `{{대상}}` and `{{머리 값}}`.\n  - **Template reading rule:** the plan says the leader reads only `## 통합 리뷰어`. The shipped rule also includes `## 맡는 일 — 처음`.\n  - The rulings are recorded in the design document, but a plan reader gets no pointer to them."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-12-05-leader-step-guides-plan3.md",
+   "line": 97,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "These numbers are raw line numbers in the design document, but the plan never says so. The `## 미룸` table has no number column, so a reader will look for row IDs that do not exist. They match today only because nothing has been inserted above those rows. Any edit higher in that document breaks them without warning."
+  },
+  {
+   "file": "docs/superpowers/plans/2026-12-05-leader-step-guides-plan3.md",
+   "line": 322,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "「`## 통합 리뷰어` 절대로 부른다」 is meant as \"as that section says\" (절 + 대로). It reads as the adverb 절대로, which usually goes with a prohibition. The step 5 guide is an instruction the leader model follows, so the ambiguity matters more there."
+  },
+  {
+   "file": "plugins/spec-distill/CHANGELOG.md",
+   "line": 11,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The entry says the command collects 「설계 승인 · 계획 검토 · 결정 기록의 들음 줄」. For old-format roadmaps it actually collects five things:\n  - spec approval lines\n  - parallel answers\n  - heard lines, from both `## 지휘 기록` and `## 결정 기록`\n  - relay questions and answers\n  - the pre-merge quality-gate answers\n  It has no old-format section for 계획 검토. The entry omits parallel answers, relay records and quality-gate answers, which are three of the four items AC26 names."
+  },
+  {
+   "file": "plugins/spec-distill/references/conductor-dispatch.md",
+   "line": 83,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The changed paragraph says the merge-prep worker follows this section in the same way. For team format, the section's rules put the result file in `results/`, blocks in `BLOCKED.md`, and include the 멈춤 문장.\n  - `fill` does none of these. It uses the report folder and the result file's `## 막힘` section, and always removes the 멈춤 문장."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 3,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "There are three mismatches with the code.\n  - The usage lines show only `--pr N` and `merge-prep-pr<N>-<k>.md`. Team format refuses `--pr`, requires `--job J --plan n`, and names files `merge-prep-<과제>-plan<n>…`.\n  - The `check` exit codes list unreadable \"원천\" as 3. An unreadable suite output file or a missing reviewer original is added to `bad`, so it returns 1.\n  - The title line describes only `fill`."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 9,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "사용법은 `--pr N` 과 `merge-prep-pr<N>-<k>.md` 만 적는다. 코드는 team 로드맵에서 `--pr` 을 종료 코드 2 로 거절하고 `--job` · `--plan` 을 요구한다. README 와 걸음 5 는 맞게 적혀 있다."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 9,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The docstring lists only `--pr N` for `fill` and `check`, and only `merge-prep-pr<N>-<k>.md` as the file name. The code rejects `--pr` with exit code 2 on team-format roadmaps and requires `--job` and `--plan` (`target_of`). It then names files `merge-prep-<과제>-plan<n>…` (`stem`). The README line 184 is already correct, so the two descriptions disagree. The argparse options have no help text either, so this docstring is the only explanation inside the script."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 166,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "type-design-analyzer",
+   "text": "The target is either a `Team` or a plain string, passed through an untyped parameter named `pr`.\n  - `fill` and `check` read the layout from the roadmap again, separately from the target. A direct call can therefore combine a `Team` with an old-layout roadmap; only `main` prevents it.\n  - `pr_confirm.py` line 249 builds the same `<과제>-plan<n>` name again by hand."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 166,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "type-design-analyzer",
+   "text": "- A target is either a bare PR string or a `Team` tuple, passed around as an unannotated parameter usually named `pr`.\n  - The \"old form means PR, team form means job and plan\" rule holds only because `main` calls `target_of` first. `fill` and `check` re-read the roadmap layout and never compare it with the target type they received. A direct call can pair a `Team` with an old-form roadmap.\n  - The display and file-name formats are also written separately in `pr_confirm.py`."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 255,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "`_fill_tail` leaves any unrecognised `<…>` in place and reports nothing. All current slots are covered, so nothing is broken today. If `conductor-dispatch.md` renames or adds a slot, `fill` will exit 0 and send a literal placeholder, which AC22's stop-on-unfilled rule is meant to prevent."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 255,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "type-design-analyzer",
+   "text": "Body slots (`{{…}}`) with no value go into `missing` and stop the write. Tail slots (`<…>`) with no value are left in the text as they are. All current tail slots are filled, so nothing is wrong today. If someone adds or renames a slot in `conductor-dispatch.md`, the unfilled text would be sent with exit code 0."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 255,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "type-design-analyzer",
+   "text": "- `_fill` collects missing `{{…}}` slots and stops. `_fill_tail` silently leaves any `<…>` name it does not know.\n  - If a slot in the `### 세션 꼬리` fence of `conductor-dispatch.md` is renamed or added, the message goes out with a blank slot and exit code 0.\n  - Every current tail slot is filled, so nothing is wrong today."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 306,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "type-design-analyzer",
+   "text": "`fill` always fills `{{리뷰어 원문 파일}}` with number 1, even in `--mode recheck`.\n  - The recheck block says to use a new numbered file, but the 「통합 리뷰어」 block in the same message names the `-review-1.md` path directly.\n  - The narrow re-review in first mode has no numbering rule at all.\n  - If the file is overwritten, `check` still passes, and the original text the leader must read for 「뒤 에픽이 고침」 is gone."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 323,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "The only test for exit code 1 uses an empty leader address, which is refused earlier by a separate check. Deleting the `if missing:` refusal would break no test in this file."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 472,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "- Baseline failure names are compared with the output file, but new failure names are not.\n  - A result with `- 새 실패: 없음` against an output listing three new failures gets only 「새 실패가 남았다 — 반려 사유」. Step 5 then has the leader show the user failure names, which can come from the worker's unverified line."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 491,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "The names are split on ` · `, and the number of pieces is reported as the failure count. Shell failure names come from the `✗ <설명>` text, and this repository's assertion descriptions often contain ` · `. One failure can therefore be shown as two or three. The tests only use the names `a` and `b`."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 497,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "type-design-analyzer",
+   "text": "`REVIEW_SUBSECTIONS` is used only in `result_block_problems`, which checks the template. `check_review` does not look at it. A result file with neither `### 이 PR 이 고침` nor `### 뒤 에픽이 고침` is accepted, so the leader cannot tell \"no findings\" from \"not sorted\"."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 501,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "The filter drops any 「통합 리뷰어가 돌지 못했다」 whose reason is empty.\n  - Treating the leftover template key (`…:` with a blank value) as \"ran\" is deliberate and tested.\n  - The same filter also drops a bare sentence with no colon. With two seams, if one reviewer file exists and the worker writes 「- 둘째 이음매의 통합 리뷰어가 돌지 못했다」, the result is accepted.\n  - The `or \"사유 없음\"` fallback on line 505 can never run because of this filter."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 575,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "The fake `gh` always succeeds. Nothing checks that an authentication or network failure ends in exit code 3 rather than a verdict. A regression there could send the worker a false \"PR body section missing\" line."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 578,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "- The template requires both `## 통합 리뷰 인계` and `## 리뷰 뒤 반영`. A result with `- 쓴 절: 리뷰 뒤 반영`, or any existing heading such as `요약`, is accepted even if the handoff section is missing.\n  - `review-pack` collects handoffs only from that section, so a later epic's review would not see those findings."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/merge_prep.py",
+   "line": 612,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "- With `--no-fetch`, both commits are compared with locally stored refs, yet the output is the same 「받음」 as a fresh check.\n  - `merge_check.py` prints an \"unchecked\" line in the same situation. The documented step 5 call does not use this flag, so the impact is limited."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/pr_confirm.py",
+   "line": 118,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "\"끝 빈 줄 하나만 남기지 않는다\" reads as \"does not leave just one\". The code collapses a run of blank lines to exactly one. It also acts before any line starting with `#`, including `# comment` lines inside a code fence, which \"절 머리 앞\" does not say."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/pr_confirm.py",
+   "line": 118,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The `_trim_blank_runs` docstring says 「끝 빈 줄 하나만 남기지 않는다 … 다음 절 머리 앞에서 뗀다」, which reads as removing the blank lines. The code does the opposite: it collapses a run of blank lines before a line starting with `#` into exactly one (`out.append(\"\")`)."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/pr_confirm.py",
+   "line": 226,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "When no session holds the marker, or another session took it (exit code 5), the state-branch section starts with 「없음 — 」 and the command exits 0. The text after the dash does explain the problem. Still, the prefix is the same one used for \"nothing found\", and this section is where unrecognised edits are supposed to stop a merge."
+  },
+  {
+   "file": "plugins/spec-distill/scripts/team_layout.py",
+   "line": 105,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "type-design-analyzer",
+   "text": "`--pr 07` and `--plan 02` pass validation, so `merge_prep.py` writes `merge-prep-pr07…`, a different file from `pr7`. The qg target pattern for PRs (`pr[1-9][0-9]*`) rejects the same value, so `pr_confirm.py` would stop with 3 instead of a usage error."
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 36,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "`> {{스위트 출력 파일}}` and `--roadmap {{로드맵}}` are filled in without quotes, although `\"<SD>\"` in the same command is quoted. If the repo path contains a space, the redirect writes to the wrong file and the rest of the path becomes stray arguments."
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 36,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "`> {{스위트 출력 파일}}` 은 레포 아래의 절대경로로 채워진다. 레포 경로에 빈칸이 있으면 셸이 경로를 잘라 엉뚱한 파일에 쓰고, 나머지는 `merge_check.py` 의 모르는 인자가 된다. 같은 줄의 `\"<SD>\"` 는 따옴표로 감쌌다."
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 36,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "`> {{스위트 출력 파일}}` is filled with an absolute path. If the repository path contains a space, the redirect goes to the wrong file and the rest of the path becomes an extra argument."
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 37,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "「맡는 일」 1 의 종료 코드 1 갈래는 형식을 가리지 않고 「원인을 찾아 고치거나 이유를 적는다」 고 시킨다. 54행은 「고쳤으면 올린 뒤 다시 대조한다」 까지 시킨다. 설계 §4.1 은 team 형식에서 담당자가 고치지 않는다고 정했다. 걸음 3 · 4 에는 team 예외가 있는데 이 갈래에는 없다. `merge_prep.py` 의 `FORMAT_TEAM` 이 「…부르기만 하며 지적을 고치지 않는다」 를 따로 싣기 때문에 막는 지적으로 보지 않았다."
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 46,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The worker must write \"첫 줄이 말한 두 커밋의 40자\". `merge_check.py` prints only `tip[:8]` and `base_sha[:8]` there, and `check` refuses abbreviated hashes. The template never says how to get the full values."
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/merge-prep.md",
+   "line": 54,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "code-reviewer",
+   "text": "The first-run block explains exit code 7 (no tests) at line 40. The recheck block covers only 1, 4, 6, 5 and 3. A repo with no tests gets 7 again on every recheck, and that worker has no instruction for it."
+  },
+  {
+   "file": "plugins/spec-distill/skills/epic-conductor/references/qg-review.md",
+   "line": 302,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "The line says blocking findings go back to the implementer by \"the same path\" as step 5's 「리뷰 뒤 반영」. After this change, step 5 gives that work to the merge-prep worker on epic PRs."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_conductor_ledger.py",
+   "line": 1976,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "\"이 변경 전(HEAD)의 스크립트가 … 낸 출력\" stops being true once this is merged, because neither \"이 변경\" nor \"HEAD\" will point to that version."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_decompose_surface.sh",
+   "line": 219,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The comment says \"옛 문장 그대로\", but this change replaced both the sentence and its assertion (`conducting-step-5.md` became `merge-prep.md` 의 「맡는 일 — 처음」)."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_merge_prep.py",
+   "line": 476,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "The `gh` failure path has no test. The fake `gh` always succeeds, so nothing pins that an unreadable PR body ends with exit code 3 rather than a \"section missing\" mismatch. `test_git_failure_is_3_not_a_verdict` covers only git."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_merge_prep.py",
+   "line": 601,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "Exit code 7 uses real output. The outputs for 0, 1 and 4 and the baseline line are typed by hand in the tests and again as constants in `merge_prep.py`. Rewording `merge_check.report` would leave these tests green while `check` refused every real result."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_merge_prep.py",
+   "line": 608,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "Step 5 takes the rejection path only when \"새 실패가 남았다\" is the sole mismatch. `test_new_failure_in_verdict_is_refused` keeps the default `code=\"0\"`, so its output also contains an exit-code mismatch. If the code expected the wrong exit code here, the leader would keep sending the result back, and this test would still pass."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_merge_prep.py",
+   "line": 1008,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "Only exit code 7 is tested against real `merge_check.py` output. The verdict and baseline lines for codes 0, 1 and 4 are hand-written copies. If `merge_check.report` changes its wording, these tests stay green while `check` starts rejecting every real result."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_pr_confirm.py",
+   "line": 49,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The `section()` docstring says it returns lines up to the next `## ` heading. The code stops only at `LAST` or at headings listed in `SECTIONS_OLD`, plus `## 사람 줄 대조` and `## 상태 브랜치 고침`. That is deliberate, because the relay section body contains its own `## 실제로 띄운 질문` and `## 사용자 답` headings. If `pr_confirm.py` gains a new section, the helper will silently fold it into the previous one, and the docstring hides that."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_pr_confirm.py",
+   "line": 174,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "The script turns `FormatError` into exit code 3 in two places: a canonical `- spec 승인 ·` line with a bad date, and a duplicated `## 지휘 기록` heading. Neither is tested. Swallowing the error would show a broken approval as 「없음」."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_pr_confirm.py",
+   "line": 246,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "`pr_confirm._qg_lines` turns only render exit code 4 into 「없음 — …」. Every other failure, such as exit code 3 for an unreadable state file, must stop with exit code 3. The tests cover only the missing-file case (4). If someone widened that branch to any non-zero code, a corrupt state file would print as 「없음」 with exit 0, and every test would still pass. Step 5 relies on exit 3 to withhold the merge command."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_pr_confirm.py",
+   "line": 246,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "깨진 qg 상태 파일과 실패한 confirm 이 rc 3 으로 멈추는지 보는 테스트가 없다. _qg_lines 는 rc 4(상태 파일 없음)만 「없음」으로 바꾸고 나머지는 멈춘다. _branch_lines 도 rc 3 이면 멈춘다. 지금 코드는 맞다. 다만 테스트는 「상태 파일이 없다」 쪽과 human-check 의 rc 3 만 본다. 누가 _qg_lines 의 조건을 「0 이 아니면 없음」으로 넓혀도 통과하고, 그러면 읽지 못한 사용자 답이 「없음」으로 보인다."
+  },
+  {
+   "file": "plugins/spec-distill/tests/test_pr_confirm.py",
+   "line": 322,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "「재지 못했다」가 「없음 — 」과 종료 코드 0 으로 굳어 있다. 지휘 표지를 쥔 세션이 없으면 pr_confirm.py 226-228행(_branch_lines)은 confirm 을 부르지 않고 「없음 — … 보이지 못했다」를 낸다. 표지가 다른 세션 것일 때(rc 5, 233-234행)도 같다. 이 테스트는 그 머리 글자만 보고 종료 코드는 보지 않는다. 걸음 5 지시서는 pr_confirm.py 가 3 일 때만 머지 명령 줄을 막는다. 리더가 끊기 좋은 자리에서 표지를 풀고 다시 잡지 않은 채 걸음 5 를 돌리면, 남의 고침 목록이 빠진 출력이 성공으로 끝난다. 사유 글은 화면에 보이고 뒤의 confirm --confirmed 가 표지를 요구하므로 완전히 조용하지는 않다. 그래서 막는 지적으로 올리지 않았다."
+  },
+  {
+   "file": "shared/tests/test_conducting_lock_targets.sh",
+   "line": 4,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The header lists the covered files as 「차례 · 걸음 지시서 · 끝 절의 손 절차」. `--kind all` also returns the guides not tied to a step: resume, team, and the merge-prep template this change adds. The new floor comment at line 34 lists all 12, so the two comments in one file disagree."
+  },
+  {
+   "file": "shared/tests/test_version_bump_merge.sh",
+   "line": 4,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "comment-analyzer",
+   "text": "The header explains what the check catches but not what it deliberately misses.\n    - It does not catch a PR that forgot to bump the version. The user narrowed AC27 this way on 2026-12-05, and design §4.7 leaves that case to review.\n    - It does not see changes to `shared/` files that a plugin ships through symlinks, although the version rule in `CLAUDE.md` (line 19) counts them. The check only diffs `plugins/<X>/`.\n    - A later maintainer could read a pass as \"the bump rule was followed\"."
+  },
+  {
+   "file": "shared/tests/test_version_bump_merge.sh",
+   "line": 29,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "`_ver` turns a git failure, a JSON parse error and a missing `version` key into the same empty string, and the plugin is then skipped. A malformed manifest therefore passes as \"no version key\". A missing `origin/HEAD` is also counted as `ok`; the plan chose that, but it means the check does nothing in checkouts without that ref."
+  },
+  {
+   "file": "shared/tests/test_version_bump_merge.sh",
+   "line": 39,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "check_repo 는 실패와 「걸린 것 없음」을 둘 다 빈 출력으로 낸다. git ls-tree · log · diff 의 종료 코드를 보지 않고, _ver(29행)는 git show 실패와 JSON 해석 실패를 「version 키 없음」과 같은 빈 값으로 만든다(2>/dev/null · except Exception). 이 레포 HEAD 판정에서 git 이 객체를 읽지 못하면 그 플러그인은 건너뛰어지고 「같은 판으로 합쳐진 플러그인 변경이 없다」로 통과한다. 준비물 레포의 양성 짝은 python3 나 git 자체가 없는 경우는 잡지만 이 레포에서만 나는 실패는 못 잡는다. origin/HEAD 가 없을 때의 건너뜀(123행)도 ok 로 세어져 통과 수에 섞인다. merge_check.py 는 origin/HEAD 가 없으면 먼저 멈추므로 스위트 대조 길은 안전하다."
+  },
+  {
+   "file": "shared/tests/test_version_bump_merge.sh",
+   "line": 49,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "type-design-analyzer",
+   "text": "`plugin.json` counts as its own \"other changed file\".\n  - **Path:** A branch that only fixes a typo in the `description` of `plugin.json`, without a bump, meets all three conditions. It is reported as 「같은 판으로 합쳐졌다 … 바뀐 파일 plugins/p/.claude-plugin/plugin.json」. I reproduced this.\n  - **Why it matters:** AC27 asks for \"그 플러그인의 **다른** 파일\", and the design says typo-only PRs without a bump should not go red. The message is also wrong, since no version collision happened.\n  - **Why not blocking:** CLAUDE.md line 19 arguably requires a bump for this edit anyway."
+  },
+  {
+   "file": "shared/tests/test_version_bump_merge.sh",
+   "line": 83,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "The check excludes `tests/`, `CHANGELOG.md` and `README.md`, but this case edits only `tests/t.sh` and `README.md`. Dropping or mistyping the `CHANGELOG.md` exclusion would go unnoticed, and the check would then wrongly fail a branch whose only remaining change is its changelog."
+  },
+  {
+   "file": "shared/tests/test_version_bump_merge.sh",
+   "line": 87,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "pr-test-analyzer",
+   "text": "The base commit has version `1.0.0` and HEAD has none. If the guard `[ -n \"$bv\" ] && [ -n \"$hv\" ]` were deleted, `1.0.0` would still differ from the empty value. The next line would skip the plugin and the assertion would still pass. The guard only matters when both sides lack a version."
+  },
+  {
+   "file": "shared/tests/test_version_bump_merge.sh",
+   "line": 87,
+   "severity": "SUGGESTION",
+   "blocking": false,
+   "agent": "silent-failure-hunter",
+   "text": "「마: version 키가 없는 plugin.json 은 보지 않는다」 단언이 그 규칙을 지키지 않는다. newrepo 가 기준 커밋에 1.0.0 을 두고 feature 에서만 키를 지우므로 기준은 \"1.0.0\", HEAD 는 빈 값이다. 빈 값 검사(`[ -n \"$bv\" ] && [ -n \"$hv\" ] || continue`)를 지워도 다음 줄의 `[ \"$bv\" = \"$hv\" ]` 에서 걸러져 여전히 통과한다. 규칙이 실제로 필요한 경우는 양쪽 다 키가 없어 빈 값끼리 같아질 때인데, 그 경우가 없다."
+  }
+ ]
+}

@@ -334,7 +334,6 @@ for f in \
   plugins/quality-gates/scripts/e2e-state.sh \
   plugins/quality-gates/scripts/publish-comment.sh \
   shared/test-selection/run-test-selection.sh \
-  plugins/spec-distill/skills/intent-sync/SKILL.md \
   plugins/spec-distill/skills/reviewing-brief/SKILL.md \
   plugins/spec-distill/skills/spec-review/SKILL.md \
   shared/docreview/scripts/run_docreview_codex_reviewer.sh; do

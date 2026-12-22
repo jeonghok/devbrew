@@ -1,0 +1,7 @@
+{
+  "case": "A-pr452",
+  "defects": [
+    {"id": "A452-1",
+     "가": {"verdict": "없음", "findings": [], "why": "_local_attr 가 bytes.strip() 으로 \\x0b · \\x0c 까지 떼어 git 이 유효 패턴으로 읽는 줄을 주석으로 오판한다는 지적이 없다(가1 은 로컬 속성이 커밋된 unset 을 덮어 이름 규칙으로 빠지는 다른 경로다)."}}
+  ]
+}

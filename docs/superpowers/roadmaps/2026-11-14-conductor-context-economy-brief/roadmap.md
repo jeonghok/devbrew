@@ -67,7 +67,7 @@ test_failure_pattern: "^FAILED (.+)$"
 - 의존: R2, E1
 - 브랜치: feature/conductor-step-guides, feature/leader-clear-resume, feature/merge-prep-worker, feature/leader-wording
 - 묶음: E2.md
-- 경로 예약: plugins/spec-distill/references/conducting.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/scripts/conductor_ledger.py, docs/superpowers/roadmaps/leader/, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/skills/epic-conductor/references/, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/templates/team/role-leader.md, plugins/spec-distill/references/redecompose.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/references/proceed-gate.md, plugins/spec-distill/references/conducting-step-1.md, plugins/spec-distill/references/conducting-step-2.md, plugins/spec-distill/references/conducting-step-3.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/references/conducting-step-6.md, plugins/spec-distill/references/conducting-step-7.md, plugins/spec-distill/references/conducting-resume.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/scripts/conductor_toc.py, plugins/spec-distill/scripts/conductor_sync.py, plugins/spec-distill/scripts/conductor_state.py
+- 경로 예약: plugins/spec-distill/references/conducting.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/scripts/conductor_ledger.py, docs/superpowers/roadmaps/leader/, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/skills/epic-conductor/references/, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/templates/team/role-leader.md, plugins/spec-distill/references/redecompose.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/references/proceed-gate.md, plugins/spec-distill/references/conducting-step-1.md, plugins/spec-distill/references/conducting-step-2.md, plugins/spec-distill/references/conducting-step-3.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/references/conducting-step-6.md, plugins/spec-distill/references/conducting-step-7.md, plugins/spec-distill/references/conducting-resume.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/scripts/conductor_toc.py, plugins/spec-distill/scripts/conductor_sync.py, plugins/spec-distill/scripts/conductor_state.py, docs/git-workflow/branch-strategy.md, docs/testing.md, plugins/project-init/README.md, plugins/quality-gates/README.md, plugins/quality-gates/scripts/qg-worktree.sh, plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md, plugins/spec-distill/README.md, plugins/spec-distill/dependencies.md, plugins/spec-distill/switches.md, plugins/spec-distill/agents/relay-checker.md, plugins/spec-distill/references/conductor-state-branch.md, plugins/spec-distill/references/roadmap-ontology.md, plugins/spec-distill/references/team-files.md, plugins/spec-distill/scripts/conductor_branch.py, plugins/spec-distill/scripts/merge_check.py, plugins/spec-distill/scripts/merge_prep.py, plugins/spec-distill/scripts/pr_confirm.py, plugins/spec-distill/scripts/qg_review_state.py, plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/skills/context-build/references/finishing.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/templates/roadmap-template.md, shared/docreview/references/reviewing-document.md, shared/settings/repo_defaults.py, shared/settings/roadmap_model.py, shared/settings/team_layout.py, shared/suite-lock/README.md, shared/suite-lock/suite_lock.py
 - 크기: 중간
 - 병렬: R3 와 병렬 가능
 - 순서 이유: 걸음과 세션 담당자가 선 뒤에 리더의 일을 덜 수 있다
@@ -90,7 +90,7 @@ test_failure_pattern: "^FAILED (.+)$"
 - 의존: E1
 - 브랜치: feature/team-layout-repairs, feature/human-line-sessions, feature/team-roles-two, feature/result-and-walk-repairs, feature/job-guard-rework, feature/team-layout-wording
 - 묶음: E4.md
-- 경로 예약: plugins/spec-distill/references/team-files.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/scripts/walk_table.py, plugins/spec-distill/scripts/human_lines.py, plugins/spec-distill/scripts/team_rules.py, plugins/spec-distill/scripts/team_check.py, plugins/spec-distill/scripts/team_layout.py, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/scripts/start_bundle.py, plugins/spec-distill/scripts/team_write.py, plugins/spec-distill/scripts/team_files.py, plugins/spec-distill/scripts/job_results.py, plugins/spec-distill/scripts/session_record.py, plugins/spec-distill/scripts/branch_tip.py, plugins/spec-distill/scripts/team_status.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/repo_defaults.py, plugins/spec-distill/scripts/spec_review_bundle.py, plugins/spec-distill/references/docreview-profiles/design-doc.md, plugins/spec-distill/templates/team/, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/scripts/roadmap_write.py, plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/roadmap_model.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/scripts/merge_check.py, plugins/spec-distill/README.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/agents/relay-checker.md, docs/superpowers/roadmaps/worker/, docs/superpowers/specs/2026-11-18-conductor-walk-gates-design.md, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/scripts/job_guard.py, plugins/spec-distill/scripts/holder_history.py, plugins/spec-distill/references/roadmap-ontology.md, docs/superpowers/roadmaps/designer/, docs/superpowers/roadmaps/writer/
+- 경로 예약: plugins/spec-distill/references/team-files.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/scripts/walk_table.py, plugins/spec-distill/scripts/human_lines.py, plugins/spec-distill/scripts/team_rules.py, plugins/spec-distill/scripts/team_check.py, plugins/spec-distill/scripts/team_layout.py, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/scripts/start_bundle.py, plugins/spec-distill/scripts/team_write.py, plugins/spec-distill/scripts/team_files.py, plugins/spec-distill/scripts/job_results.py, plugins/spec-distill/scripts/session_record.py, plugins/spec-distill/scripts/branch_tip.py, plugins/spec-distill/scripts/team_status.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/repo_defaults.py, plugins/spec-distill/scripts/spec_review_bundle.py, plugins/spec-distill/references/docreview-profiles/design-doc.md, plugins/spec-distill/templates/team/, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/scripts/roadmap_write.py, plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/roadmap_model.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/scripts/merge_check.py, plugins/spec-distill/README.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/skills/epic-conductor/references/merge-prep.md, plugins/spec-distill/scripts/merge_prep.py, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/agents/relay-checker.md, docs/superpowers/roadmaps/worker/, docs/superpowers/specs/2026-11-18-conductor-walk-gates-design.md, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/scripts/job_guard.py, plugins/spec-distill/scripts/holder_history.py, plugins/spec-distill/references/roadmap-ontology.md, docs/superpowers/roadmaps/designer/, docs/superpowers/roadmaps/writer/
 - 크기: 큼
 - 순서 이유: 수리가 머지된 뒤에 새 형식을 켠다 — 계획 여섯 모두 E2 계획 1 이 머지된 뒤에 시작한다(지휘 지시서와 E2 가 예약한 스크립트에 닿는다)
 - 근거: 사용자 말 2026-11-25 「켜기전에 고치자」 · 「가」 · 사용자 말 2026-12-10 「역할 넷(leader · designer · writer · worker)은 나누지 말자」 · 사용자 말 2026-12-12 「여섯 모두 고친다」
@@ -107,6 +107,20 @@ test_failure_pattern: "^FAILED (.+)$"
 - 순서 이유: 수리(E4)가 머지된 뒤에 켠다 — 앞단 로드맵의 남은 계획이 「로드맵 잡기」 글을 고친 뒤에 켤 자리가 굳는다
 - 근거: 사용자 말 2026-11-21 「싣자」 · 2026-11-22 「좋아 나누자」 · 2026-11-25 「가」
 
+### E6 — 원칙이 내려가고 올라가는 길
+- 의도: team 형식에서 레포 전체 원칙이 일꾼과 그 아래 agent 에게 내려가고 팀 규칙이 전체 원칙으로 올라가며 원칙이 HANDBOOK 한 자리에 모이게 한다
+- 범위: 한다: HANDBOOK 틀 머리말 줄 둘, 아래 agent 에 원칙 줄을 넘기는 지시, 지휘 걸음 6 · 7 의 승격과 도는 일꾼에게 알리기, 형식 정본과 README 맞추기, devbrew 의 CLAUDE.md 원칙을 HANDBOOK 으로 옮기기, team 로드맵을 처음 만들 때 가져오는 줄과 빠진 머리말 줄을 보이고 묻기(E5 머지 뒤 둘째 PR) / 안 한다: 옛 형식 로드맵의 보내는 글과 지휘 걸음, .claude/rules 만들기, 새 스크립트와 새 감지 장치, 지시 층의 우선순위 정하기
+- 의존: E4
+- 브랜치: feature/principles-flow, feature/principles-flow-setup
+- 묶음: 없음
+- 경로 예약: plugins/spec-distill/templates/team/HANDBOOK.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/team-files.md, plugins/spec-distill/skills/epic-conductor/references/merge-prep.md, plugins/spec-distill/references/conducting-step-6.md, plugins/spec-distill/references/conducting-step-7.md, plugins/spec-distill/tests/test_walk_docs.py, plugins/spec-distill/tests/test_team_files.py, plugins/spec-distill/references/conductor-remote.md, plugins/spec-distill/references/conductor-state-branch.md, plugins/spec-distill/README.md, docs/superpowers/roadmaps/HANDBOOK.md, CLAUDE.md, docs/plugin-authoring.md
+- spec: docs/superpowers/specs/2026-12-19-principles-flow-design.md
+- 발화: S26 · S27 · S36
+- 항목: D23 · D25 · D30 · OQ45 · K4
+- 크기: 중간
+- 순서 이유: 첫 PR 은 E4 가 다 머지된 뒤, 둘째 PR 은 E5 가 머지된 뒤에 시작한다 — 고칠 파일이 E4 · E5 의 경로 예약과 겹쳐 E5 와 병렬로 돌리지 않는다
+- 근거: 이슈 445 · 사용자 2026-12-21
+
 ### R3 — 지휘자 상태 브랜치 · 편지함
 - 의도: 기계를 넘는 지휘자 소통 자리를 세운다
 - 범위: 한다: 지휘자 상태 브랜치(코드 없음 · main 에 머지 안 함), 편지함 한 글 한 파일, STATUS.md 계산 · 커밋, 지휘자끼리의 대화 계약(로드맵 사이), 브랜치 규칙 문서 예외 / 안 한다: 감시 · 표시
@@ -122,7 +136,7 @@ test_failure_pattern: "^FAILED (.+)$"
 ### R5 — 이전 · 재측정
 - 의도: 기존 기록 · 도는 로드맵을 새 구조로 옮기고 옛 장치를 걷어낸 뒤 기준선과 다시 잰다
 - 범위: 한다: 설계문서 지휘 기록 · 에픽 묶음 이전, 도는 로드맵 이전, 옛 장치 정리, 재측정 비교, 앞단 로드맵이 넘긴 저술 가이드(docs/plugin-authoring.md)를 팀 구조에 맞추기 / 안 한다: 새 기능 · 현황 · 감시 mod(만들지 않는다 — 사용자 2026-11-20 「R4는 일단 빼자」. 그 에픽의 번호는 이 에픽이 「하지 않기로 한 것」 으로 적는다)
-- 의존: R1, R2, R3, E1, E2, E3, E4, E5
+- 의존: R1, R2, R3, E1, E2, E3, E4, E5, E6
 - 브랜치: feature/conductor-migration
 - 묶음: R5.md
 - 경로 예약: docs/superpowers/specs/, docs/superpowers/roadmaps/, plugins/spec-distill/CHANGELOG.md, docs/plugin-authoring.md, plugins/spec-distill/scripts/conductor_branch.py, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/scripts/conductor_mail.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/references/conductor-state-branch.md, CLAUDE.md, plugins/spec-distill/dependencies.md, shared/deps/check_deps.py
@@ -282,6 +296,21 @@ test_failure_pattern: "^FAILED (.+)$"
 - 원문:
   - 「여섯 모두 고친다」
   - 「그렇게 하자」
+  - 「이대로 다시 나눈다」
+
+### 2026-12-19 · E4 경로 예약에 계획 3 이 고치는 파일 둘을 더한다 — 스위트 대조를 부르는 자리가 E2 계획 3 에서 머지 준비 담당자의 과제 글 틀과 그 틀을 채우는 스크립트로 옮겨졌다. 에픽 경계 · 범위 · 의존 · 브랜치는 그대로
+- 바뀜: 바뀐 에픽 E4 「이대로 다시 나눈다」
+- 원문:
+  - 「이대로 다시 나눈다」
+
+### 2026-12-19 · E2 경로 예약에 계획 4(낱말과 수리 열넷)가 고치는 파일 31개를 더한다 — 낱말 바꾸기가 다른 플러그인과 shared 까지 닿고, 설계가 승인 뒤 로드맵 수정으로 맞추기로 한 것이다
+- 바뀜: 바뀐 에픽 E2 「이대로 다시 나눈다」
+- 원문:
+  - 「이대로 다시 나눈다」
+
+### 2026-12-21 · 이슈 445 의 원칙 길 설계를 새 에픽 E6 으로 싣는다 — 로드맵 밖에서 승인된 설계와 계획이 E4 · E5 머지를 기다리고 있었고, 고칠 파일 열여섯 가운데 여럿이 E2 · E4 · E5 · R5 의 경로 예약과 겹친다. R5 의 의존에 E6 을 더한다
+- 바뀜: 바뀐 에픽 R5 · 새 에픽 E6 「이대로 다시 나눈다」
+- 원문:
   - 「이대로 다시 나눈다」
 
 ## 위험 번호표

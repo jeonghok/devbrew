@@ -54,12 +54,14 @@ class Templates(unittest.TestCase):   # AC18 — 두 칸뿐, 문서의 성격을
             self.assertNotIn("계획 걸음", todo[other], other)
 
     WORKER_AC = "- 구현을 끝낼 때 수용 기준마다 `AC<번호>: 구현됨 | 미룸 | 빠짐 — 근거` 줄을 결과 파일에 쓴다."
-    WORKER_PROSE = "- 본 테스트 실패 이름과 쓴 미리 받은 답은 결과 파일에 기계가 읽지 않는 글로 적는다."
+    WORKER_PROSE = "- 본 테스트 실패 이름은 결과 파일에 `본 실패: <이름>` 줄로, 쓴 미리 받은 답은 `미리 받은 답: <자리> — <답>` 줄로 「끝」 줄 앞에 적는다."
+    WORKER_HEADS = "- 결과 파일의 글 줄은 기계 줄 머리로 시작하지 않게 쓰고(들여 쓴 목록의 수용 기준 줄도 기계 줄로 읽힌다) 글은 「끝」 줄 앞에 쓴다."
+    WORKER_BLOCKED = "- 막히면 막힘 파일을 형식 정본의 꼴로 쓰고 과제 브랜치에 커밋 · push 한다."
 
     def test_worker_writes_ac_lines_and_prose(self):
         for role in L.ROLES:
             todo = F.role_template(role).read_text(encoding="utf-8").split("## 하지 않을 일")[0]
-            for line in (self.WORKER_AC, self.WORKER_PROSE):
+            for line in (self.WORKER_AC, self.WORKER_PROSE, self.WORKER_HEADS, self.WORKER_BLOCKED):
                 if role == "worker":
                     self.assertIn(line + "\n", todo, role)
                 else:
