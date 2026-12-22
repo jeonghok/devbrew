@@ -282,7 +282,8 @@ test("GitHub never received: the top bar and every epic card say so instead of z
     here.problems = [];
     Object.assign(here.repos[0], github);
     here.repos[0].roadmaps = here.repos[0].roadmaps.slice(0, 1);
-    here.repos[0].roadmaps[0].epics = [{ ...here.repos[0].roadmaps[0].epics[0], prs: [], merged: 0, total: 2 }];
+    here.repos[0].roadmaps[0].epics = [{ ...here.repos[0].roadmaps[0].epics[0], prs: [], merged: 0, total: 2,
+      prs_read: github.github_state === "ok" }];
     const { view } = viewOf({ ...FIXTURE, docs: { "": here } });
     view.folders = new Map([[null, ["/w"]]]);
     const cards = [...walk(homeView(THEME, view))].flatMap((n) => n.calls.filter(([name]) => name === "content").map(([, card]) => textsOf(card[NODE])));

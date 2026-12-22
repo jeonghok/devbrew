@@ -18,50 +18,34 @@ function owns(repo, p) {
   return typeof p.repo === "string" && (p.repo === repo.top || list(repo.folders).includes(p.repo));
 }
 
-// GitHub 을 묻지 않았거나 조회가 실패한 수집 — 로드맵의 이슈와 에픽 PR 의 GitHub 칸을 앞 값으로.
-// 이 수집은 PR 을 PR 캐시에서만 찾는다. 캐시에 없는 PR 은 앞 값을 덧붙이고, 캐시가 상태를 모르는 PR(`unknown`)은
-// 앞 값의 상태를 쓴다. GitHub 이 머지됐다고 한 PR 은 되돌아가지 않는다 — 캐시가 낡아 「열림」 이어도 앞 값을 쓴다. 그렇게 이은 것이 있으면 머지 수를 수집기와 같은 셈(상태가 merged 인 PR 의 수)으로 다시 센다.
-function keepRoadmapGithub(roadmap, before) {
-  if (!before) return roadmap;
-  const epicsBefore = byKey(before.epics, "id");
-  const epics = list(roadmap.epics).map((epic) => {
-    if (!isObject(epic)) return epic;
-    const oldEpic = epicsBefore.get(epic.id);
-    const prsBefore = byKey(oldEpic?.prs, "number");
-    let kept = false;
-    const prs = list(epic.prs).map((pr) => {
-      const old = prsBefore.get(pr?.number);
-      if (!old) return pr;
-      const out = { ...pr };
-      for (const k of ["opened_at", "merged_at", "url"]) if (out[k] == null) out[k] = old[k];
-      const unsure = out.state == null || out.state === "unknown";
-      if (old.state !== out.state && (old.state === "merged" || (unsure && old.state != null && old.state !== "unknown"))) {
-        out.state = old.state;
-        kept = true;
-      }
-      return out;
-    });
-    const seen = new Set(prs.filter(isObject).map((pr) => pr.number));
-    const carried = list(oldEpic?.prs).filter((pr) => isObject(pr) && !seen.has(pr.number));
-    if (carried.length > 0) kept = true;
-    const all = [...prs, ...carried];
-    return kept ? { ...epic, prs: all, merged: all.filter((pr) => isObject(pr) && pr.state === "merged").length } : { ...epic, prs };
+// 에픽의 PR 과 머지 수. 수집기가 이번에 이 에픽의 답을 모두 받았으면(`prs_read` 가 참) 이번 값 그대로다(결정 B49).
+// 아니면 이번 PR(대개 지휘자의 PR 기록에서 온 것)에 앞 값의 PR 을 잇는다: 이번에 없는 PR 은 덧붙이고, 비어 있는 시각 ·
+// 주소와 모르는 상태(`unknown`)는 앞의 것을 쓴다. 머지됐다고 알던 PR 은 기록이 낡아 다른 상태를 내도 되돌리지 않는다.
+// 이은 것이 있으면 머지 수를 수집기와 같은 셈(상태가 merged 인 PR 의 수)으로 다시 센다. 앞에서도 답을 받은 적이 없으면
+// `prs_unread` 를 붙인다 — 그 에픽의 머지 수 0 은 모르는 것이다(결정 B48).
+function carryPrs(epic, old) {
+  if (epic.prs_read === true) return epic;
+  const prsBefore = byKey(old?.prs, "number");
+  let kept = false;
+  const prs = list(epic.prs).map((pr) => {
+    const was = prsBefore.get(pr?.number);
+    if (!was) return pr;
+    const out = { ...pr };
+    for (const k of ["opened_at", "merged_at", "url"]) if (out[k] == null) out[k] = was[k];
+    const unsure = out.state == null || out.state === "unknown";
+    if (was.state !== out.state && (was.state === "merged" || (unsure && was.state != null && was.state !== "unknown"))) {
+      out.state = was.state;
+      kept = true;
+    }
+    return out;
   });
-  return { ...roadmap, issues: before.issues, epics };
-}
-
-// GitHub 에서 PR 을 한 번도 읽지 못한 에픽에 `prs_unread` 를 붙인다 — 그 에픽의 머지 수 0 은 모르는 것이다(결정 B48).
-// 이번에 GitHub 을 읽었으면 읽은 것이다. 다만 지휘자의 기록을 읽지 못한 로드맵(그 로드맵의 사유가 있고 PR 이 비었다)은
-// 수집기가 PR 을 잇지 않은 것이라 읽지 못한 것으로 본다. GitHub 을 읽지 않은 수집이면 앞 값을 따른다.
-function markUnread(roadmap, before, read, why) {
-  const epicsBefore = byKey(before?.epics, "id");
-  const cut = why.some((p) => p.ref === roadmap.path);
-  return { ...roadmap, epics: list(roadmap.epics).map((epic) => {
-    if (!isObject(epic)) return epic;
-    const old = epicsBefore.get(epic.id);
-    const unread = read ? cut && list(epic.prs).length === 0 : !old || old.prs_unread === true;
-    return unread ? { ...epic, prs_unread: true } : epic;
-  }) };
+  const seen = new Set(prs.filter(isObject).map((pr) => pr.number));
+  const carried = list(old?.prs).filter((pr) => isObject(pr) && !seen.has(pr.number));
+  const all = [...prs, ...carried];
+  const out = { ...epic, prs: all };
+  if (kept || carried.length > 0) out.merged = all.filter((pr) => isObject(pr) && pr.state === "merged").length;
+  if (!old || old.prs_unread === true) out.prs_unread = true;
+  return out;
 }
 
 function acceptRepo(repo, before, problems, github) {
@@ -71,17 +55,17 @@ function acceptRepo(repo, before, problems, github) {
 
   const why = mine.filter((p) => p.part === "roadmap");
   const roadmapsBefore = byKey(before?.roadmaps, "key");
-  let roadmaps = list(out.roadmaps).map((r) =>
-    markUnread(r, roadmapsBefore.get(r.key), github && out.github_state === "ok", why));
+  // GitHub 칸과 로드맵의 이슈 — 묻지 않았거나 조회가 실패했으면 앞 값.
+  const lost = before && (!github || (out.github_state === "failed" && before.github));
+  if (lost) out.github = before.github;
+  if (before && !github) out.github_state = before.github_state;
+  let roadmaps = list(out.roadmaps).map((r) => {
+    const old = roadmapsBefore.get(r.key);
+    const epicsBefore = byKey(old?.epics, "id");
+    const epics = list(r.epics).map((epic) => (isObject(epic) ? carryPrs(epic, epicsBefore.get(epic.id)) : epic));
+    return { ...r, epics, issues: lost && old ? old.issues : r.issues };
+  });
   if (before) {
-    if (!github) {
-      out.github = before.github;
-      out.github_state = before.github_state;
-      roadmaps = roadmaps.map((r) => keepRoadmapGithub(r, roadmapsBefore.get(r.key)));
-    } else if (out.github_state === "failed" && before.github) {
-      out.github = before.github;
-      roadmaps = roadmaps.map((r) => keepRoadmapGithub(r, roadmapsBefore.get(r.key)));
-    }
     const now = new Set(roadmaps.map((r) => r.key));
     for (const old of list(before.roadmaps)) {
       if (now.has(old.key)) continue;

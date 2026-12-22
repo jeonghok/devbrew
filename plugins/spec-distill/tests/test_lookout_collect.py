@@ -544,6 +544,53 @@ class InProcess(InProcessRepo):
             got = self.lc.collect([str(self.w)], github=True)
         self.assertEqual([p for p in got["problems"] if p["part"] == "github"], [])
 
+    def test_prs_read_table(self):   # 결정 B49 — 표의 행. 화면 몫은 lookout_store.test.mjs 의 같은 이름 행이다
+        """gh 의 답만 가짜이고 질의를 나누는 일부터 출력까지는 진짜다. 별칭을 하나씩 물어 뒤 질의가 끊기게 한다."""
+        lc, stop = self.lc, self.lc.gh_repo.GhStop("gh 가 멈췄다")
+        self.g("remote", "set-url", "origin", ORIGIN)
+        real_atlas = cp.atlas
+
+        def graphql(fail_at):
+            asked = []
+
+            def answer(_cwd, _query, variables, _timeout, missing_ok=()):
+                asked.append(variables)
+                if fail_at is not None and len(asked) > fail_at:
+                    raise stop
+                repo = {k: {"nodes": []} for k in variables if k.startswith("b")}
+                if len(asked) == 1:
+                    repo.update(issues={"totalCount": 0}, pullRequests={"pageInfo": {"hasNextPage": False}, "nodes": []})
+                return {"viewer": {"login": "me"}, "repository": repo}
+            return answer
+
+        def broken(cwd, deadline):                          # BETA 의 지휘자 기록만 읽지 못한다
+            atlas = real_atlas(cwd, deadline)
+            for rel, report in atlas["items"]:
+                if rel == rm(BETA):
+                    report["machine"], report["machine_error"] = None, "읽지 못한 줄"
+            return atlas
+
+        def read(github=True, fail_at=None, atlas=real_atlas, holder=None):
+            with mock.patch.object(lc.lg, "ALIAS_MAX", 1), mock.patch.object(lc.cp, "atlas", atlas), \
+                    mock.patch.object(lc.lg.gh_repo, "gh_graphql", side_effect=graphql(fail_at)), \
+                    mock.patch.object(lc.le.cs, "holder", side_effect=holder, return_value=None):
+                got = lc.collect([str(self.w)], github=github)
+            repo = got["repos"][0]
+            return repo["github_state"], {e["id"]: e["prs_read"] for r in repo["roadmaps"] for e in r["epics"]}, got["problems"]
+
+        rows = [
+            ("GitHub 묻지 않음", {"github": False}, "skipped", {"A1": False, "A2": False, "B1": False}),
+            ("첫 질의 실패", {"fail_at": 0}, "failed", {"A1": False, "A2": False, "B1": False}),
+            ("뒤 질의 끊김", {"fail_at": 1}, "ok", {"A1": True, "A2": False, "B1": False}),
+            ("성공", {}, "ok", {"A1": True, "A2": True, "B1": True}),
+            ("machine_error", {"atlas": broken}, "ok", {"A1": True, "A2": True, "B1": False}),
+            ("지휘 표지만 못 읽음", {"holder": lc.le.cs.MachineError("표지가 깨졌다")}, "ok", {"A1": True, "A2": True, "B1": True}),
+        ]
+        for name, how, state, want in rows:
+            with self.subTest(name):
+                got_state, got, problems = read(**how)
+                self.assertEqual((got_state, got), (state, want), problems)
+
 
 class Budgets(InProcessRepo):
     """지도 · GitHub · 로드맵 문서가 시간 예산을 따로 받는다. 시계는 멈춘 대역이고 몫마다 쓴 시간을 시험이 더한다."""

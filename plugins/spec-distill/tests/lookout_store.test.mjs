@@ -16,6 +16,7 @@
 //   beta          path "docs/roadmaps/beta/roadmap.md" · issues [{ number: 21 }] ·
 //                 에픽 E2 의 PR #9 { opened_at: "2026-03-03T00:00:00Z", merged_at: "2026-03-04T00:00:00Z",
 //                 url: "https://github.com/o/r/pull/9" }(덮어쓰기: beta_pr)
+//   prs_read      두 에픽 모두 — github_state 가 "ok" 면 참, 아니면 거짓(수집기가 내는 꼴)
 //   problems      []
 // 지어낸 값만 쓴다.
 //
@@ -23,20 +24,22 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mergeCount } from "../herdr/lookout/board.js";
 import { KNOWN_SCHEMA, accept, failed, firstPending, notFound, problemsOf, receivedAt } from "../herdr/lookout/store.js";
 
 function doc(over) {
   const has = (k) => Object.prototype.hasOwnProperty.call(over, k);
   const pick = (k, d) => (has(k) ? over[k] : d);
+  const prs_read = pick("prs_read", pick("github_state", "ok") === "ok");
   const roadmaps = {
     alpha: {
       key: "alpha", title: "Alpha", path: "docs/roadmaps/alpha/roadmap.md", issues: pick("issues", [{ number: 5 }]),
-      epics: [{ id: "E1", title: "one", stage: "PR", prs: [{ number: 7, state: "open", opened_at: "2026-02-02T00:00:00Z",
+      epics: [{ id: "E1", title: "one", stage: "PR", prs_read, prs: [{ number: 7, state: "open", opened_at: "2026-02-02T00:00:00Z",
         merged_at: null, url: "https://github.com/o/r/pull/7", branch: "feature/one", ...pick("pr", {}) }] }],
     },
     beta: {
       key: "beta", title: "Beta", path: "docs/roadmaps/beta/roadmap.md", issues: [{ number: 21 }],
-      epics: [{ id: "E2", title: "two", stage: "머지", prs: [{ number: 9, state: "merged", opened_at: "2026-03-03T00:00:00Z",
+      epics: [{ id: "E2", title: "two", stage: "머지", prs_read, prs: [{ number: 9, state: "merged", opened_at: "2026-03-03T00:00:00Z",
         merged_at: "2026-03-04T00:00:00Z", url: "https://github.com/o/r/pull/9", branch: "feature/two", ...pick("beta_pr", {}) }] }],
     },
   };
@@ -170,6 +173,7 @@ test("a failed github read keeps each epic's PRs, merge count and issues too (�
   assert.deepEqual(seen(back), [1, [7], [{ number: 5 }]]);       // 거듭 실패해도 이어진다
   const read = none();
   Object.assign(read.repos[0], { github: { login: "me", open_issues: 0, prs: [], prs_more: false }, github_state: "ok" });
+  read.repos[0].roadmaps[0].epics[0].prs_read = true;
   assert.deepEqual(seen(accept(back, read, { github: true, at: 5 })), [0, [], []]);                   // 읽히면 읽은 대로
   assert.deepEqual(seen(accept(null, none(), { github: true, at: 1 })), [0, [], []]);                 // 앞 값이 없으면 빈 채로
 });
@@ -188,10 +192,74 @@ test("an epic whose PRs were never read is marked until a GitHub read covers it 
   assert.deepEqual(unread(accept(read, doc(quiet), { github: false, at: 5 })), [["alpha", false], ["beta", false]]);
   assert.deepEqual(unread(accept(read, doc({ github: null, github_state: "failed" }), { github: true, at: 5 })), [["alpha", false], ["beta", false]]);
   assert.deepEqual(unread(accept(null, doc({ github: null, github_state: "failed" }), { github: true, at: 1 })), [["alpha", true], ["beta", true]]);
-  // 지휘자의 기록을 읽지 못한 로드맵 — 수집기는 PR 을 잇지 않고 그 로드맵에 사유를 싣는다
+  // 지휘자의 기록을 읽지 못한 로드맵 — 이미 읽은 에픽은 앞에서 받은 PR 을 잇고, 읽은 적이 없으면 모르는 것이다
   const lost = doc({ problems: [{ repo: "/w", part: "roadmap", ref: "docs/roadmaps/alpha/roadmap.md", reason: "기계 상태" }] });
-  lost.repos[0].roadmaps[0].epics[0].prs = [];
-  assert.deepEqual(unread(accept(read, lost, { github: true, at: 6 })), [["alpha", true], ["beta", false]]);
+  Object.assign(lost.repos[0].roadmaps[0].epics[0], { prs: [], merged: 0, prs_read: false });
+  const kept = accept(read, lost, { github: true, at: 6 });
+  assert.deepEqual(unread(kept), [["alpha", false], ["beta", false]]);
+  assert.deepEqual(kept.doc.repos[0].roadmaps[0].epics[0].prs.map((p) => p.number), [7]);
+  assert.deepEqual(unread(accept(null, lost, { github: true, at: 1 })), [["alpha", true], ["beta", false]]);
+});
+
+// 결정 B49 의 표 — 행은 이번 수집, 열은 앞 값과 사실. 수집기가 행마다 prs_read 를 어떻게 내는지는 test_lookout_collect.py 의
+// test_prs_read_table 이 같은 이름의 행으로 본다. 칸은 카드의 머지 수 [머지된 수 | null(모름), 전체, 「이상」].
+test("what this collection read of an epic's PRs decides its merge count — the whole table (더한 시험)", () => {   // 결정 B34 · B48 · B49
+  const two = [1, 2].map((number) => ({ number, state: "merged", opened_at: "A", merged_at: "B", url: null, branch: `b${number}` }));
+  const cutNote = [{ repo: "/w", part: "github", ref: "", reason: "일부를 읽지 못했다" }];
+  const onRoadmap = [{ repo: "/w", part: "roadmap", ref: "docs/roadmaps/alpha/roadmap.md", reason: "사유" }];
+  // truth: GitHub 에 있는 이 에픽의 PR. 답을 받지 못한 행은 PR 캐시(비어 있다)에서만 찾아 빈 목록으로 온다.
+  const collected = ({ state, read, problems = [] }, truth) => {
+    const out = doc({ github_state: state, problems, ...(state === "ok" ? {} : { github: null }) });
+    const prs = read ? truth : [];
+    Object.assign(out.repos[0].roadmaps[0].epics[0], { prs, prs_read: read, merged: prs.length, total: 3 });
+    return out;
+  };
+  const OK = { state: "ok", read: true };
+  const SKIPPED = { state: "skipped", read: false };
+  const count = (state) => {
+    const got = mergeCount(state.doc.repos[0].roadmaps[0].epics[0], (state.github_notes["/w/.git"] ?? []).length > 0);
+    return [got.merged, got.total, got.atLeast];
+  };
+  const unknown = [null, 3, false];
+  const rows = [
+    // 이번 수집, 수집기의 꼴, [앞 값 없음, 앞 값 2/3, 정말 PR 없음 · 앞 값 없음, 정말 PR 없음 · 앞 값 2/3]
+    ["GitHub 묻지 않음", SKIPPED, [unknown, [2, 3, false], unknown, [2, 3, false]]],
+    ["첫 질의 실패", { state: "failed", read: false, problems: cutNote }, [unknown, [2, 3, true], unknown, [2, 3, true]]],
+    ["뒤 질의 끊김 — 이 에픽의 답이 없다", { state: "ok", read: false, problems: cutNote }, [unknown, [2, 3, true], unknown, [2, 3, true]]],
+    ["뒤 질의 끊김 — 이 에픽의 답은 받았다", { ...OK, problems: cutNote }, [[2, 3, true], [2, 3, true], [0, 3, true], [0, 3, true]]],
+    ["성공", OK, [[2, 3, false], [2, 3, false], [0, 3, false], [0, 3, false]]],
+    ["machine_error", { state: "ok", read: false, problems: onRoadmap }, [unknown, [2, 3, false], unknown, [2, 3, false]]],
+    ["지휘 표지만 못 읽음", { ...OK, problems: onRoadmap }, [[2, 3, false], [2, 3, false], [0, 3, false], [0, 3, false]]],
+  ];
+  for (const [name, how, want] of rows) {
+    const github = how.state !== "skipped";
+    const before = accept(null, collected(OK, two), { github: true, at: 1 });
+    for (const [i, [prev, truth]] of [[null, two], [before, two], [null, []], [before, []]].entries()) {
+      const got = accept(prev, collected(how, truth), { github, at: 2 });
+      assert.deepEqual(count(got), want[i], `${name} · 열 ${i + 1}`);
+      const quiet = accept(got, collected(SKIPPED, truth), { github: false, at: 3 });       // 그다음 --no-github 수집에도 그대로다
+      assert.deepEqual(count(quiet), want[i], `${name} 뒤 묻지 않음 · 열 ${i + 1}`);
+    }
+  }
+});
+
+test("a merge only the conductor's record knows is never dropped, and an old collector reads as not answered (더한 시험)", () => {
+  const merged = (number) => ({ number, state: "merged", opened_at: null, merged_at: null, url: null, branch: `b${number}` });
+  const with_ = (prs, over = {}) => {
+    const out = doc({ github: null, github_state: "skipped", ...over });
+    Object.assign(out.repos[0].roadmaps[0].epics[0], { prs, merged: prs.length, total: 3 });
+    return out;
+  };
+  const epic = (state) => state.doc.repos[0].roadmaps[0].epics[0];
+  const first = accept(null, with_([merged(1)]), { github: false, at: 1 });
+  assert.deepEqual(mergeCount(epic(first), false), { merged: 1, total: 3, over: false, atLeast: true });
+  const read = accept(null, with_([merged(1)], { github_state: "ok", prs_read: true }), { github: true, at: 1 });
+  const more = epic(accept(read, with_([merged(2)]), { github: false, at: 2 }));                 // 그 뒤 지휘자가 하나 더 적었다
+  assert.deepEqual([more.merged, more.prs.map((p) => p.number)], [2, [2, 1]]);
+  const old = with_([], { schema: 1, github_state: "ok" });                                      // 옛 수집기 — 칸이 없다
+  for (const roadmap of old.repos[0].roadmaps) for (const e of roadmap.epics) delete e.prs_read;
+  assert.equal(mergeCount(epic(accept(null, old, { github: true, at: 1 })), false).merged, null);
+  assert.equal(epic(accept(read, old, { github: true, at: 2 })).merged, 1);
 });
 
 test("failed keeps the document and says why; notFound has no document", () => {   // Review Focus 2
@@ -231,7 +299,7 @@ test("more: reasons of no repo or of another part keep nothing", () => {
 
 test("more: a no-github collection keeps each roadmap's issues and each epic's PR by key", () => {
   const first = accept(null, doc({ issues: [{ number: 12 }], beta_pr: { url: "https://github.com/o/r/pull/99" } }), { github: true, at: 1 });
-  const next = accept(first, doc({ roadmaps: ["beta", "alpha"], issues: [],
+  const next = accept(first, doc({ roadmaps: ["beta", "alpha"], github: null, github_state: "skipped", issues: [],
     pr: { opened_at: null, merged_at: "2026-05-05T00:00:00Z", url: null }, beta_pr: { opened_at: null, merged_at: null, url: null } }),
     { github: false, at: 2 }).doc.repos[0].roadmaps;
   const [beta, alpha] = next;
@@ -244,10 +312,10 @@ test("more: a no-github collection keeps each roadmap's issues and each epic's P
 
 test("more: a github collection does not carry github values over", () => {
   const first = accept(null, doc({ github: { login: "me", open_issues: 3, prs: [], prs_more: false }, issues: [{ number: 12 }] }), { github: true, at: 1 });
-  const next = accept(first, doc({ github: null, github_state: "skipped", issues: [], pr: { opened_at: null } }), { github: true, at: 2 });
+  const next = accept(first, doc({ issues: [], pr: { opened_at: null } }), { github: true, at: 2 });
   const repo = next.doc.repos[0];
-  assert.deepEqual([repo.github, repo.github_state, repo.roadmaps[0].issues, repo.roadmaps[0].epics[0].prs[0].opened_at],
-    [null, "skipped", [], null]);
+  assert.deepEqual([repo.github.open_issues, repo.github_state, repo.roadmaps[0].issues, repo.roadmaps[0].epics[0].prs[0].opened_at],
+    [1, "ok", [], null]);
   assert.equal(next.github_at, 2);
 });
 
@@ -277,7 +345,7 @@ test("more: a blank repo with no last value does not own reasons of no repo", ()
 
 test("more: epics and PRs are matched by id and number inside a roadmap", () => {
   const first = accept(null, doc({}), { github: true, at: 1 });
-  const next = doc({ pr: { opened_at: null, url: null } });
+  const next = doc({ github: null, github_state: "skipped", pr: { opened_at: null, url: null } });
   const alpha = next.repos[0].roadmaps[0];
   const fresh = { number: 8, state: "open", opened_at: null, merged_at: null, url: null, branch: "feature/new" };
   alpha.epics = [{ id: "E0", title: "zero", stage: "PR", prs: [{ ...alpha.epics[0].prs[0] }] },

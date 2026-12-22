@@ -121,7 +121,7 @@
 
 ## 자료의 꼴
 
-**수집기 출력(`schema` 2)** — 계획 1 문서의 「출력 꼴」 에서 둘만 달라진다(결정 B32): `schema` 가 2 이고, `sessions[]` 에 `waiting_for`(`claude agents --json` 의 `waitingFor` 글 그대로, 없으면 null)가 더해진다. `doc` 명령의 `schema` 도 같은 상수라 2 가 된다.
+**수집기 출력(`schema` 2)** — 계획 1 문서의 「출력 꼴」 에서 셋만 달라진다: `schema` 가 2 이고, `sessions[]` 에 `waiting_for`(`claude agents --json` 의 `waitingFor` 글 그대로, 없으면 null)가 더해지고(결정 B32), `epics[]` 에 `prs_read`(참 · 거짓)가 더해진다(결정 B49). `prs_read` 는 이번 수집에서 이 에픽의 모든 브랜치에 대해 GitHub 의 PR 답을 받아 귀속까지 했는지다. GitHub 을 묻지 않은 수집 · 첫 질의의 실패 · 뒤 질의가 끊겨 그 에픽의 브랜치나 적힌 번호의 답이 없는 때 · 기본 브랜치를 몰라 귀속하지 못한 때 · 지휘자의 기록을 읽지 못한 때는 거짓이다. 답이 「그런 PR 없음」 이면 받은 것이다. `doc` 명령의 `schema` 도 같은 상수라 2 가 된다.
 
 **화면 안의 값** — 아래 이름은 모듈 사이의 약속이다. 과제의 Interfaces 가 이 이름을 쓴다.
 
@@ -973,9 +973,9 @@ git commit -m "feat(spec-distill): Lookout 이 herdr 의 터미널 정보에서 
 - Produces: `KNOWN_SCHEMA = 2`.
 - Produces: `accept(prev: MachineState | null, doc, { github: boolean, at: number }) -> MachineState` — 수집기 출력 하나를 받는다. `github` 은 이번 수집이 GitHub 을 물었는지다.
   - `schema`: `doc.schema` 가 `KNOWN_SCHEMA` 보다 크면 `"newer"`, 작으면 `"older"`, 같으면 `"same"`.
-  - GitHub 을 묻지 않은 수집(`github: false`)이면 레포마다(`common` 으로 맞춘다) 앞 값을 잇는다: `github` · `github_state` 는 앞의 것, 로드맵(`key`)의 `issues` 는 앞의 것, 에픽(`id`)의 PR(`number`)마다 `opened_at` · `merged_at` · `url` 이 null 이면 앞의 것. `github_at` · `github_notes` 는 그대로 둔다.
-  - GitHub 을 물은 수집이면 `github_at` 은 `at`, `github_notes` 는 레포마다 그 레포의 `part: "github"` 사유 글들. 그 레포의 `github_state` 가 `"failed"` 이고 앞 값의 `github` 이 있으면 앞의 `github` 을 두고, 로드맵의 `issues` 와 에픽의 PR · 머지 수도 위의 GitHub 을 묻지 않은 수집처럼 앞 값을 잇는다. 앞에서 GitHub 이 머지됐다고 한 PR 은 PR 캐시가 다른 상태를 내도 머지된 것으로 둔다.
-  - GitHub 에서 PR 을 한 번도 읽지 못한 에픽에 `prs_unread: true` 를 붙인다(화면 안의 칸 — 수집기 출력에는 없다). GitHub 을 읽은 수집이면 읽은 것으로 보되, 그 로드맵에 사유가 실렸고 에픽의 PR 이 비었으면 읽지 못한 것이다. 그 밖의 수집은 앞 값을 따른다.
+  - GitHub 을 묻지 않은 수집(`github: false`)이면 레포마다(`common` 으로 맞춘다) 앞 값을 잇는다: `github` · `github_state` 는 앞의 것, 로드맵(`key`)의 `issues` 는 앞의 것. `github_at` · `github_notes` 는 그대로 둔다.
+  - GitHub 을 물은 수집이면 `github_at` 은 `at`, `github_notes` 는 레포마다 그 레포의 `part: "github"` 사유 글들. 그 레포의 `github_state` 가 `"failed"` 이고 앞 값의 `github` 이 있으면 앞의 `github` 을 두고, 로드맵의 `issues` 도 앞의 것을 둔다.
+  - 에픽(`id`)의 PR 과 머지 수는 수집기가 낸 `prs_read` 만 보고 가른다(결정 B49). 참이면 이번 값 그대로다. 참이 아니면(칸이 없는 옛 수집기도) 이번 PR 에 앞 값을 잇는다: 이번에 없는 PR(`number`)은 덧붙이고, `opened_at` · `merged_at` · `url` 이 null 이거나 상태가 `unknown` 이면 앞의 것을 쓰고, 머지됐다고 알던 PR 은 PR 캐시가 다른 상태를 내도 머지된 것으로 둔다. 이은 것이 있으면 `merged` 를 다시 센다. 앞에서도 답을 받은 적이 없으면 `prs_unread: true` 를 붙인다(화면 안의 칸 — 수집기 출력에는 없다).
   - 사유가 실린 로드맵은 앞 값을 둔다: 앞 자료에 있던 로드맵이 새 자료에 없고, 그 레포의 `problems` 에 `part: "roadmap"` 이고 `ref` 가 그 로드맵의 `path` 이거나 `""` 인 줄이 있으면, 앞의 로드맵 항목을 `stale: true` 와 함께 넣는다. 사유 없이 사라진 로드맵은 넣지 않는다.
   - 세션을 싣지 못한 레포: 그 레포에 걸린 `part: "sessions"` 줄이 있으면(`repo` 가 null 인 줄은 모든 레포에 걸린다 — 세션 목록 자체를 받지 못했다) 그 레포에 `sessions_unread: true` 를 붙이고, 앞 자료에 같은 `common` 의 레포가 있으면 `sessions` 는 앞의 것을 둔다.
   - 레포의 `name` · `top` · `github_url` 이 null 이면 앞 자료의 같은 레포 값을 쓴다(읽기를 시작하지 못한 레포는 이 칸들이 비어 온다 — Task 3 · 넘김 글 2).
@@ -986,7 +986,7 @@ git commit -m "feat(spec-distill): Lookout 이 herdr 의 터미널 정보에서 
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
 
-`doc(…)` 은 시험 파일의 도우미다 — 레포 하나(`name: "w"` · `common: "/w/.git"` · `top: "/w"` · `folders: ["/w", "/w/sub"]` · `sessions: []`)와 로드맵 둘(`alpha` · `beta`), `alpha` 에 에픽 `E1`(PR #7)을 가진 출력을 만들고 인자로 받은 것만 덮어쓴다.
+`doc(…)` 은 시험 파일의 도우미다 — 레포 하나(`name: "w"` · `common: "/w/.git"` · `top: "/w"` · `folders: ["/w", "/w/sub"]` · `sessions: []`)와 로드맵 둘(`alpha` · `beta`), `alpha` 에 에픽 `E1`(PR #7)을 가진 출력을 만들고 인자로 받은 것만 덮어쓴다. 에픽의 `prs_read` 는 `github_state` 가 `"ok"` 면 참이다.
 
 ```js
 test("schema newer, older, same", () => {
@@ -1412,7 +1412,7 @@ git commit -m "feat(spec-distill): Lookout 의 PR 묶기 · 단계 칸 · 머지
   - 1초 타이머가 「지난 시간」 글을 다시 그리고, `due` 가 참이면 한 번의 수집을 시작한다: `foldersByMachine` 의 머신마다 위 수집을 함께 부르고, 끝난 머신부터 `accept` · `notFound` · `failed` 로 `this.states` 를 바꾼 뒤 다시 그린다. 모든 머신이 끝나야 다음 수집을 시작할 수 있다(겹쳐 돌지 않는다).
   - 폴더가 하나도 없는 머신에는 수집기를 부르지 않고, 수집을 시작할 때 그 머신의 앞 자료를 지운다(설계 Non-goals). 연결이 끊긴 머신은 터미널이 목록에 남으므로 여기 들지 않는다 — 실패한 수집으로 앞 값을 둔다(결정 13).
   - 화면이 보이는지는 `window()?.visible` 과, 탭이면 `panes()` · `spaces()` 로 Lookout 탭이 앞에 있는지로 본다. 덮개는 창만 본다.
-  - 떠 있는 사본(탭 · 덮개)이 둘 이상이어도 수집은 한 번에 하나만 돈다. 그동안 모든 사본이 「갱신 중」 을 보인다. 수집 중에 닫은 사본은 자리를 비우지만 이미 띄운 수집기는 끝까지 돈다 — 바로 다시 열면 그 수집기와 새 수집기가 함께 돌 수 있다.
+  - 떠 있는 사본(탭 · 덮개)이 둘 이상이어도 수집은 한 번에 하나만 돈다. 그동안 모든 사본이 「갱신 중」 을 보인다. 수집 중에 닫은 사본은 자리를 비우지만 이미 띄운 수집기는 끝까지 돈다 — 바로 다시 열면 그 수집기와 새 수집기가 함께 돌 수 있다(사용자 결정 B50).
   - 「새로 고침」 은 돌고 있지 않을 때만 바로 한 번 시작하고 GitHub 도 다시 묻는다.
   - `checking()` 이거나 떠 있는 블록(`placement()` 이 null 이 아님)이면 수집기를 부르지 않는다.
   - `exec` 는 이 한 자리에서만 부른다. 화면을 연 쪽이 준 값으로 수집기를 고르지 않는다 — 화면이 `props()` 에서 읽는 것은 `props().overlay` 하나다(결정 B37).
@@ -1886,7 +1886,7 @@ herdr 의 점검은 처음 그리는 한 화면만 본다. 누르기 · 올리�
 | 10 | PR 묶기에서 「머지 준비」 는 GitHub 의 병합 상태가 `CLEAN` · `HAS_HOOKS` 이고 검사가 통과했거나 없을 때다 | `groupOf` 의 한 줄 |
 | 11 | 결정 B34 의 「이상」 은 그 레포에 GitHub 사유가 하나라도 실렸으면 붙인다(조회가 통째로 실패했을 때와 GitHub 이 번호를 찾지 못했을 때도) | `mergeCount` 에 넘기는 값 |
 | 12 | 머지 수가 넘고 GitHub 도 일부 실패면 「PR 3 이상 머지 · 브랜치 2」 | `words.js` |
-| 13 | 읽지 못한 것은 앞서 받은 값을 그대로 보이고 이유를 함께 보인다 — 수집이 실패한 머신의 자료 전부 · GitHub 조회가 실패한 레포의 GitHub 칸과 에픽의 PR · 머지 수 · 로드맵의 이슈 · 사유가 실린 로드맵 · 세션을 싣지 못한 레포의 세션 · 빈 채로 온 레포의 이름과 맨 위 폴더. 앞 값이 없으면 빈 채로 이유만 보인다. 세션을 싣지 못한 레포에는 「지휘하던 세션이 지금은 없습니다」 를 보이지 않는다. 사유 없이 사라진 로드맵은 지운다 | `store.js` · `sessions.js` 의 `conductorGone` |
+| 13 | 읽지 못한 것은 앞서 받은 값을 그대로 보이고 이유를 함께 보인다 — 수집이 실패한 머신의 자료 전부 · GitHub 조회가 실패한 레포의 GitHub 칸과 로드맵의 이슈 · 이번에 GitHub 의 PR 답을 받지 못한 에픽(`prs_read` 가 거짓)의 PR · 머지 수 · 사유가 실린 로드맵 · 세션을 싣지 못한 레포의 세션 · 빈 채로 온 레포의 이름과 맨 위 폴더. 앞 값이 없으면 빈 채로 이유만 보인다. 세션을 싣지 못한 레포에는 「지휘하던 세션이 지금은 없습니다」 를 보이지 않는다. 사유 없이 사라진 로드맵은 지운다 | `store.js` · `sessions.js` 의 `conductorGone` |
 | 14 | 시작 글은 Claude Code 의 플러그인 설치 기록(`plugins/installed_plugins.json`)에서 수집기를 찾는다. 공개된 명령 `claude plugin list --json` 도 같은 값(`installPath` · `version`)을 내지만 쓰지 않았다 — 그 머신의 비대화형 셸에 `claude` 가 없으면 수집기를 아예 찾지 못해 로드맵 · GitHub 자료까지 잃고(파일을 읽으면 세션 칸만 빈다), 수집 때마다 `claude` 를 한 번 더 띄운다(잰 값 0.8초 — 2026-12-21 · Claude Code 2.1.353). 이 레포는 같은 파일을 README 의 상태줄 스크립트에서 이미 읽는다. 파일의 꼴이 바뀌면 그 머신에 「찾지 못했습니다」 가 보인다. `dependencies.md` 에 적는다 | `boot.py` 의 찾는 함수 하나를 명령으로 바꾼다 |
 | 15 | 깔리는 파일에는 수집기를 고르는 길이 없다(사용자 결정 B37). 개발하는 동안 작업 폴더의 수집기로 실제 창을 보는 길은 Task 19 Step 2 하나다 — 실제 herdr 홈에 깐 사본의 `boot.py` 를 손으로 세 줄로 바꿔 쓰고, 끝나면 원본과 같게 되돌려 `cmp` 로 확인한다. Task 2 – 18 은 실제 창 없이 테스트로만 확인한다 | Task 19 Step 2 |
 | 16 | 판이 다르면 깔린 폴더를 통째로 바꾼다(herdr 가 그 폴더에 써 넣은 파일 포함) | `lookout_install.py` |

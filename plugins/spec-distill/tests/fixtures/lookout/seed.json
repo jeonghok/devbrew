@@ -386,6 +386,7 @@
            "branch": "feature/alpha-e1"
           }
          ],
+         "prs_read": true,
          "merged": 1,
          "total": 1
         },
@@ -421,6 +422,7 @@
            "branch": "feature/alpha-e2"
           }
          ],
+         "prs_read": true,
          "merged": 0,
          "total": 1
         },
@@ -440,6 +442,7 @@
          "receives": [],
          "gives": [],
          "prs": [],
+         "prs_read": true,
          "merged": 0,
          "total": 0
         },
@@ -464,6 +467,7 @@
          "receives": [],
          "gives": [],
          "prs": [],
+         "prs_read": true,
          "merged": 0,
          "total": 1
         },
@@ -485,6 +489,7 @@
          "receives": [],
          "gives": [],
          "prs": [],
+         "prs_read": true,
          "merged": 0,
          "total": 0
         },
@@ -504,6 +509,7 @@
          "receives": [],
          "gives": [],
          "prs": [],
+         "prs_read": true,
          "merged": 0,
          "total": 0
         },
@@ -553,6 +559,7 @@
            "branch": "feature/alpha-e7b"
           }
          ],
+         "prs_read": true,
          "merged": 1,
          "total": 3
         },
@@ -594,6 +601,7 @@
            "branch": "feature/alpha-e8"
           }
          ],
+         "prs_read": true,
          "merged": 2,
          "total": 1
         }
@@ -629,6 +637,7 @@
          "receives": [],
          "gives": [],
          "prs": [],
+         "prs_read": true,
          "merged": 0,
          "total": 1
         },
@@ -648,6 +657,7 @@
          "receives": [],
          "gives": [],
          "prs": [],
+         "prs_read": true,
          "merged": 0,
          "total": 0
         }
@@ -987,6 +997,7 @@
          "receives": [],
          "gives": [],
          "prs": [],
+         "prs_read": true,
          "merged": 0,
          "total": 1
         },
@@ -1020,6 +1031,7 @@
            "branch": "feature/beta-e2"
           }
          ],
+         "prs_read": true,
          "merged": 0,
          "total": 1
         },
@@ -1039,6 +1051,7 @@
          "receives": [],
          "gives": [],
          "prs": [],
+         "prs_read": true,
          "merged": 0,
          "total": 0
         }
@@ -1184,6 +1197,7 @@
          "receives": [],
          "gives": [],
          "prs": [],
+         "prs_read": false,
          "merged": 0,
          "total": 1
         },
@@ -1203,6 +1217,7 @@
          "receives": [],
          "gives": [],
          "prs": [],
+         "prs_read": false,
          "merged": 0,
          "total": 0
         }

@@ -367,6 +367,45 @@ class Epics(StateRepoCopy):
         self.assertEqual([p["number"] for p in item["epics"][0]["prs"]], [3])
         self.assertFalse([p for p in problems if "기계 상태" in p[2]])
 
+    # ── `prs_read` — 이번 수집에서 그 에픽의 모든 브랜치의 PR 답을 받아 귀속까지 했는가(결정 B49) ──
+
+    def test_prs_read_needs_an_answer_for_every_branch(self):
+        """두 브랜치 에픽 하나 — a 는 적힌 번호(#7), b 는 브랜치 규칙. 답이 「그런 PR 없음」 이어도 받은 것이다."""
+        machine = {"PR": [cache_row("#7", "머지됨", branch="a"), cache_row("#8", "머지됨", branch="b")],
+                   cs.EPIC_PR: [epic_row("#7", branch="a")]}
+
+        def read(by_number, by_branch, base="trunk", rows=machine):
+            gh = {"by_number": by_number, "by_branch": by_branch, "issues": {}}
+            return le.epic_prs("B1", ["a", "b"], rows, gh, base)[1]
+
+        seven, eight = gh_pr(7, "merged", branch="a"), gh_pr(8, "merged", branch="b")
+        cases = [
+            ("모두 받음", ({7: seven}, {"a": [], "b": [eight]}), True),
+            ("번호를 찾지 못했다는 답 · 빈 목록", ({7: None}, {"b": []}), True),
+            ("적힌 번호의 답이 없다", ({}, {"a": [seven], "b": [eight]}), False),
+            ("한 브랜치의 답이 없다", ({7: seven}, {"a": []}), False),
+            ("아무 답도 없다", ({}, {}), False),
+            ("기본 브랜치를 모르면 귀속하지 못한다", ({7: seven}, {"a": [], "b": [eight]}, None), False),
+        ]
+        for name, args, want in cases:
+            with self.subTest(name):
+                self.assertIs(read(*args), want)
+        both = dict(machine, **{cs.EPIC_PR: [epic_row("#7", branch="a"), epic_row("#8", branch="b")]})
+        self.assertIs(read({7: seven, 8: eight}, {}, None, both), True)   # 적힌 번호는 기본 브랜치를 몰라도 귀속한다
+        self.assertIs(le.epic_prs("B1", ["a", "b"], machine, None, "trunk")[1], False)   # GitHub 을 묻지 않았다
+        self.assertIs(le.epic_prs("B1", [], machine, {"by_number": {}, "by_branch": {}}, "trunk")[1], True)   # 물을 브랜치가 없다
+
+    def test_prs_read_ignores_reasons_that_are_not_about_prs(self):
+        gh = {"by_number": {}, "issues": {}, "by_branch": {"feature/b1": [gh_pr(3, "merged")]}}
+        with mock.patch.object(le.cs, "holder", side_effect=cs.MachineError("표지가 깨졌다")):
+            item, problems = self.entry(gh=gh, machine={"PR": [], cs.EPIC_PR: []})
+        self.assertTrue([p for p in problems if "지휘 표지" in p[2]], problems)   # 양성 대조 — 표지를 읽지 못했다
+        self.assertIs(item["epics"][0]["prs_read"], True)
+        atlas = self.atlas()
+        report = self.report(atlas)
+        report["machine"], report["machine_error"] = None, "3줄: 읽지 못한 줄 'x'"   # 짝 — 지휘자의 기록이면 거짓이다
+        self.assertIs(self.entry(atlas=atlas, gh=gh)[0]["epics"][0]["prs_read"], False)
+
     # ── 마지막 리뷰의 고침 ──
 
     def lose(self, commit: str, path: str):

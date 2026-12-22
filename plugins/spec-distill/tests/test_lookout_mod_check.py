@@ -27,7 +27,7 @@ SEED 의 선택 칸 `pick`(주소)은 main.js 가 첫 길의 `pick` 으로 쓴�
 - `repos=None`           수가 오면 머신 차례(이 컴퓨터 먼저)로 앞의 그 수만큼의 레포만 남긴다. 뺀 레포의 사유 줄도 뺀다.
 - `github="as-is"`       "failed" 면 모든 레포를 GitHub 조회가 실패한 꼴(`github` null · `github_state` "failed")로 바꾸고
                          `github` 사유를 레포마다 한 줄로 바꿔 싣는다. None 이면 모든 머신을 `no_github` 에 싣는다(GitHub 을
-                         아직 묻지 않은 수집 — 지휘 판정 C3).
+                         아직 묻지 않은 수집 — 지휘 판정 C3). 두 경우 모두 에픽의 `prs_read` 는 거짓이다.
 - `prs=None`             수가 오면 레포마다 열린 PR 을 앞의 그 수만큼만 남기고 `prs_more` 를 false 로.
 - `roadmaps=None`        수가 오면 레포마다 로드맵을 앞의 그 수만큼만 남긴다.
 - `questions=True`       False 면 모든 세션 기록의 `question` 을 null 로, 터미널 보고의 `kind: "question"` 을 뺀다(질문이 아닌 대기만).
@@ -117,6 +117,12 @@ def only(seed: dict, *, blocked: bool = True, missing: bool = False, schema: int
                                         "reason": "gh 가 1 로 끝났다 — 시험이 지어낸 사유"})
     elif github is None:
         out["no_github"] = list(out["docs"])
+    for doc in out["docs"].values():                    # 묻지 않았거나 실패했으면 거짓이고, 옛 수집기(꼴 1)에는 칸이 없다
+        for epic in (e for repo in doc["repos"] for r in repo["roadmaps"] for e in r["epics"]):
+            if github in ("failed", None):
+                epic["prs_read"] = False
+            if doc["schema"] < 2:
+                epic.pop("prs_read", None)
     for doc in out["docs"].values():
         for repo in doc["repos"]:
             if prs is not None and isinstance(repo.get("github"), dict):
