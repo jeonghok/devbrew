@@ -740,7 +740,21 @@ now = open(path, encoding="utf-8", newline="").read()
 record = before[before.rindex("## 결정 기록"):]
 open(path, "w", encoding="utf-8", newline="").write(now[:now.rindex("## 결정 기록")] + record)
 PY
-reject g-dec-gone "과제 파일 $I1 의 목표 칸을 커밋 ${DG:0:8} 가 \`결정\` 줄 없이 고쳤다" "AC7 지킬: 목표 고침 + 결정 줄 뒤에 그 결정 줄만 지움(받은 근거가 끝 판에 없다)"
+LG="- 결정 · 2026-11-29 · 「재분해 뒤 목표 고침」"   # goal_decided 가 덧붙이는 줄
+reject g-dec-gone "과제 파일 $I1 의 목표 칸을 커밋 ${DG:0:8} 가 고치며 덧붙인 \`결정\` 줄 「${LG}」 이 끝 판에 글자 그대로 없다" "AC7 지킬: 목표 고침 + 결정 줄 뒤에 그 결정 줄만 지움(받은 근거가 끝 판에 없다)"
+# 칸을 고친 커밋이 `결정` 줄을 덧붙였는데도 거절일 때 — 사유가 실제로 어긋난 것을 댄다
+g checkout -q -b v/g-dec-rewrite "$GOOD" && decide E1 "$LX" && g add -- "$I1" && g commit -qm "결정 덧붙임" && goal_decided \
+  && swap "$I1" "범위를 X 로 좁힌다" "범위를 Y 로 넓힌다" && g commit -qm "목표 고침 + 결정 줄 + 앞 줄 고쳐 씀" && g checkout -q main || no "변이 브랜치 g-dec-rewrite 를 만들지 못했다"
+reject g-dec-rewrite "과제 파일 $I1 의 목표 칸을 커밋 $(g rev-parse --short=8 v/g-dec-rewrite) 가 고치면서 결정 기록의 앞 줄도 바꾸거나 지웠거나 그 앞에 줄을 끼웠다" "AC7 지킬: 한 커밋이 목표를 결정 줄과 함께 고치며 자기 앞 줄도 고쳐 씀"
+assert_not_contains "$(cat "$T/out.txt")" '`결정` 줄 없이' "AC7 지킬: 결정 줄 + 앞 줄 고쳐 씀 — 결정 줄이 없다고 말하지 않는다"
+g checkout -q -b v/g-dec-reword "$GOOD" && goal_decided && g commit -qm "목표 고침 + 결정 줄" && DW="$(g rev-parse HEAD)" \
+  && swap "$I1" "「재분해 뒤 목표 고침」" "「재분해 뒤 목표를 고쳤다」" && g commit -qm "그 결정 줄을 고쳐 씀" && g checkout -q main || no "변이 브랜치 g-dec-reword 를 만들지 못했다"
+reject g-dec-reword "과제 파일 $I1 의 목표 칸을 커밋 ${DW:0:8} 가 고치며 덧붙인 \`결정\` 줄 「${LG}」 이 끝 판에 글자 그대로 없다" "AC7 지킬: 목표 고침 + 결정 줄 뒤에 뒤 커밋이 그 결정 줄을 고쳐 씀"
+assert_not_contains "$(cat "$T/out.txt")" '`결정` 줄 없이' "AC7 지킬: 결정 줄을 뒤 커밋이 고쳐 씀 — 결정 줄이 없었다고 말하지 않는다"
+g checkout -q -b v/g-dec-restore v/g-dec-reword && swap "$I1" "「재분해 뒤 목표를 고쳤다」" "「재분해 뒤 목표 고침」" && g commit -qm "그 결정 줄을 글자 그대로 되살림" \
+  && g checkout -q main || no "변이 브랜치 g-dec-restore 를 만들지 못했다"
+calm v/g-dec-restore "고쳐 쓴 결정 줄을 글자 그대로 되살림(사유가 말한 길)"
+assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 목표 칸을 커밋 ${DW:0:8} 가 같은 커밋의 \`결정\` 줄과 함께 고쳤다" "AC7 지킬: 결정 줄을 되살림 — 알림은 목표를 고친 커밋을 댄다"
 
 
 # 과제 브랜치가 덧붙인 결정 줄을 고쳤다가 되돌린 브랜치 — 모두 되돌리든 일부만 되돌리든 받고 알리지 않는다
@@ -1313,6 +1327,8 @@ for c in "g|E1|$I1|$DG|에픽" "st|st-ok|$SI|$SG|단순 작업"; do
   # merge 자신이 지움 — 지우기 직전 판을 잇지 않는다
   gb own "$G" && gm "$GM" && g rm -q -- "$F" && g commit -qm "merge 안에서 과제 파일 지움" && gr && g commit -qm "글자 그대로 되살림" || no "변이 브랜치 $k-gap-own 을 만들지 못했다"
   assert_eq "$(gv own)" "거절" "AC40: $L — merge 커밋이 스스로 지운 뒤 되살림 — 거절"
+  assert_contains "$(cat "$T/gd.txt")" "목표 칸을 커밋 $(g rev-parse --short=8 "v/$k-gap-own") 의 앞 판과 견주지 못했다" "AC40: $L — merge 커밋이 스스로 지운 뒤 되살림 — 사유가 앞 판과 견주지 못했다고 말한다"
+  assert_not_contains "$(cat "$T/gd.txt")" '`결정` 줄 없이' "AC40: $L — merge 커밋이 스스로 지운 뒤 되살림 — 결정 줄이 없었다고 말하지 않는다"
   # 과제 파일이 있던 적 없는 자기 옆 갈래(기본 브랜치의 첫 커밋에서 냄)는 지우기 직전 판을 고르는 데 세지 않는다
   gb old "$(g rev-list --max-parents=0 main)" && put "docs/$k-gap-old.txt" "과제 파일이 생기기 전의 일" && g commit -qm "과제 파일이 생기기 전의 일" \
     && gb old-merged "v/$k-gap-del" && gm "v/$k-gap-old" && g commit -qm "지운 채 옛 갈래를 합침" || no "변이 브랜치 $k-gap-old-merged 를 만들지 못했다"

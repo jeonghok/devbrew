@@ -29,6 +29,13 @@ OTHER_JOB_CHANGED = ("다른 과제 폴더의 %s 를 과제 브랜치에서 바�
                      "그 변경을 되돌리는 커밋을 더한 뒤 다시 대조한다")
 FIELD_CHANGED = ("과제 파일 %s 의 %s 칸을 커밋 %s 가 `결정` 줄 없이 고쳤다 — 재분해 뒤 손 고침이면 같은 커밋에 결정 기록 끝 "
                  "`- 결정 · <날짜> · 「…」` 줄을 함께 커밋하고, 아니면 그 변경을 되돌리는 커밋을 더한다")
+FIELD_REWROTE = ("과제 파일 %s 의 %s 칸을 커밋 %s 가 고치면서 결정 기록의 앞 줄도 바꾸거나 지웠거나 그 앞에 줄을 끼웠다 — 칸을 고친 커밋은 앞 줄을 그대로 두고 "
+                 "끝에 `결정` 줄을 덧붙여야 받는다. 그 칸을 기준 판의 글로 되돌리는 커밋을 더하고, 재분해 뒤 손 고침이면 이어서 칸을 다시 고치며 결정 기록 끝에 "
+                 "`- 결정 · <날짜> · 「…」` 줄을 덧붙이는 커밋을 더한다")
+FIELD_UNBACKED = ("과제 파일 %s 의 %s 칸을 커밋 %s 가 고치며 덧붙인 `결정` 줄 「%s」 이 끝 판에 글자 그대로 없다 — 재분해 뒤 손 고침이면 그 줄을 "
+                  "글자 그대로 되살리는 커밋을 더하고, 아니면 그 칸을 기준 판의 글로 되돌리는 커밋을 더한다")
+FIELD_UNPAIRED = ("과제 파일 %s 의 %s 칸을 커밋 %s 의 앞 판과 견주지 못했다(앞 판에 과제 파일이 없거나 그 판을 읽지 못했거나 정하지 못했다) — 그 커밋이 `결정` 줄을 "
+                  "덧붙였는지 알 수 없어 받지 않는다. 그 칸을 기준 판의 글로 되돌리는 커밋을 더한다")
 RECORD_FORK = ("과제 파일 %s 의 결정 기록에서 %s 의 %d번째 줄 「%s」 이 끝 판의 같은 자리에 없다 — 그 판의 기록은 기본 브랜치가 스스로 고친 줄 앞까지 끝 판 맨 앞에 "
                "글자 그대로 있어야 한다. 그 줄을 바꾸거나 지웠거나 그 앞에 줄을 끼웠으면 그 변경을 되돌리는 커밋을 더한다")
 RECORD_MAIN = ("과제 파일 %s 의 결정 기록에서 기본 브랜치 쪽 판(커밋 %s)의 줄 「%s」 이 끝 판에 그 차례로 없다 — 기본 브랜치 쪽 판의 줄은 "
@@ -190,6 +197,11 @@ def _appended(old: list, new: list) -> bool:
     return team_check.appended_only(_record(old), _record(new))
 
 
+def _decisions(lines: list) -> list:
+    """결정 기록 줄 가운데 받을 수 있는 `- 결정 · ` 줄."""
+    return [line for line in lines if line.startswith(DECISION_HEAD) and team_files.decision_problem(line) is None]
+
+
 class _Versions:
     """판마다 과제 파일을 한 번 읽어 가른다 — 없거나 가르지 못하면 None."""
 
@@ -253,13 +265,18 @@ class _Versions:
         now = self.field(commit, name)
         return not parents or all(now != self.field(p, name) for p in parents)
 
-    def decided(self, commit: str, parents: list, tip_record: list, pmap: dict) -> bool:
-        """그 커밋이 결정 기록 끝에 받을 수 있는 `- 결정 · ` 줄을 덧붙였고 그 줄이 끝 판에도 있나."""
+    def undecided(self, commit: str, parents: list, tip_record: list, pmap: dict) -> Optional[tuple]:
+        """그 커밋이 결정 기록 끝에 받을 수 있는 `- 결정 · ` 줄을 덧붙였고 그 줄이 끝 판에도 있으면 None, 아니면 어긋난 까닭 —
+        (문구 틀, 경로 · 칸 · 커밋 뒤에 넣을 인자들). 가르지 못하는 까닭은 하나로 말하지 않는다."""
         before, now = (self.carried(parents[0], pmap) if parents else None), self.at(commit)
-        if before is None or now is None or not _appended(before[1], now[1]):
-            return False
-        return any(line.startswith(DECISION_HEAD) and team_files.decision_problem(line) is None and line in tip_record
-                   for line in now[1][len(before[1]):])
+        if before is None or now is None:
+            return (FIELD_CHANGED if now is not None and not _decisions(now[1]) else FIELD_UNPAIRED), ()
+        if not _appended(before[1], now[1]):   # 새로 생긴 `결정` 줄이 있으면 덧붙인 것인지 앞 줄을 고쳐 쓴 것인지 가르지 않는다
+            return (FIELD_REWROTE if Counter(_decisions(now[1])) - Counter(before[1]) else FIELD_CHANGED), ()
+        added = _decisions(now[1][len(before[1]):])
+        if any(line in tip_record for line in added):
+            return None
+        return (FIELD_UNBACKED, (added[0],)) if added else (FIELD_CHANGED, ())
 
     def producers(self, tip: str, name: str, own: set, parents: dict) -> tuple:
         """(손 고친 merge 들, 끝 값을 낸 merge 아닌 커밋들, 자기 커밋 밖에 닿았나) — 끝에서 조상 쪽으로 그 칸의 값이 같은
@@ -465,11 +482,13 @@ def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list,
         hand, made, lost = versions.producers(tip, name, own, parents)
         order = {c: i for i, c in enumerate(mine)}
         made.sort(key=order.get)
-        loose = [c for c in made if not versions.decided(c, parents[c], now[1], parents)]
+        why = {c: versions.undecided(c, parents[c], now[1], parents) for c in made}
+        loose = [c for c in made if why[c] is not None]
         if hand:
             out.problems.append(MERGE_INTENT % (path, name, _short(sorted(hand, key=order.get)[0])))
         elif loose:
-            out.problems.append(FIELD_CHANGED % (path, name, _short(loose[0])))
+            say, more = why[loose[0]]
+            out.problems.append(say % ((path, name, _short(loose[0])) + more))
         elif made and not lost:
             out.notes.append(FIELD_DECIDED % (path, name, " · ".join(_short(c) for c in made)))
         else:
