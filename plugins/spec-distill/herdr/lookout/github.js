@@ -74,14 +74,21 @@ export function safeUrl(url) {
 // 그 레포의 GitHub 자료를 한 번이라도 받았는가(조회가 실패하면 store.js 가 앞 값을 둔다).
 const received = (repo) => isObject(repo?.github);
 
+// 받은 문서가 보지 않은 폴더가 있는가 — 어느 레포의 것도 아니고 레포가 아니라고 확인한 것(`skipped`)도 아니면 무엇인지
+// 모른다. 첫 수집이 끝나지 않은 머신도, 그 뒤 새로 생긴 폴더도 여기 든다.
+function unseen(state, open) {
+  const seen = new Set([...list(state?.doc?.repos).filter(isObject).flatMap((repo) => list(repo.folders)), ...list(state?.doc?.skipped)]);
+  return open.some((folder) => !seen.has(folder));
+}
+
 // 모든 레포의 열린 PR 수 { n, more } — more 는 다 읽지 못한 레포(`prs_more`)나 아직 받지 못한 것이 있는지.
 // 받은 레포가 하나도 없고 받지 못한 것이 있으면 n 은 null 이다 — 0 이라 하지 않는다(결정 B48).
-// states: Map<머신 이름 | null, MachineState> · folders: 폴더가 있는 머신(Map 의 열쇠).
+// states: Map<머신 이름 | null, MachineState> · folders: Map<머신, 지금 터미널이 열린 폴더들>.
 export function openCount(states, folders = new Map()) {
   let n = 0;
   let any = false;
   let more = false;
-  let missing = [...folders.keys()].some((machine) => !states.has(machine));   // 첫 수집이 끝나지 않은 머신
+  let missing = [...folders].some(([machine, open]) => unseen(states.get(machine), open));
   for (const state of states.values()) {
     // 문서를 받지 못한 머신 · 레포인지 확인하지 못한 폴더가 있는 머신
     if (state.doc == null || problemsOf(state, null).some((p) => p.part === "roadmap")) missing = true;

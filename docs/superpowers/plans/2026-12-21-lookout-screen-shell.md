@@ -169,8 +169,8 @@ Session  = Term + { repo, record, role_kind, roadmap, epic_id, guessed }
 |---|---|---|---|
 | 제목 | Lookout | 늘 | 설계 |
 | 맨 위 줄 | 입력 대기 `<n>` · 작업 중 `<n>` · 턴 종료 `<n>` · 열린 PR `<n>` | 늘 | 설계 |
-| 맨 위 줄 | 열린 PR `<n>` 이상 | 열린 PR 을 다 읽지 못한 레포가 있거나, 일부 머신 · 레포의 GitHub 자료를 한 번도 받지 못했을 때 | 설계(「이상」 · 결정 B48) |
-| 맨 위 줄 | 열린 PR 모름 | GitHub 자료를 한 번도 받지 못했을 때 | 설계(결정 B48) |
+| 맨 위 줄 | 열린 PR `<n>` 이상 | 열린 PR 을 다 읽지 못한 레포가 있거나, 일부 머신 · 레포의 GitHub 자료를 한 번도 받지 못했거나, 받은 문서가 보지 않은 폴더가 있을 때 | 설계(「이상」 · 결정 B48) |
+| 맨 위 줄 | 열린 PR 모름 | GitHub 자료를 한 번도 받지 못했을 때. git 레포가 아니라고 확인한 폴더만 열려 있으면 0 이다 | 설계(결정 B48) |
 | 맨 위 줄 | `<세션 이름>` · `<대기 사유>` · `<기다린 시간>` | 입력 대기 세션이 하나라도 있을 때 | 설계 |
 | 맨 위 줄 | `<n>`초 전 갱신 | 자료를 한 번이라도 받았을 때 | 설계(결정 B36) |
 | 맨 위 줄 | 갱신 중 | 수집기가 도는 동안 | 설계(결정 B36) |
@@ -1283,7 +1283,7 @@ git commit -m "feat(spec-distill): Lookout 의 세션 잇기 · 역할 · 입력
 - Produces: `mergeOf(pr) -> "conflict" | "behind" | "blocked" | "ready" | null` — `mergeable` `CONFLICTING` 또는 `merge_state` `DIRTY` → conflict · `BEHIND` → behind · `BLOCKED` → blocked · `CLEAN` · `HAS_HOOKS` → ready · 그 밖 null.
 - Produces: `reviewOf(pr) -> "approved" | "changes" | "required" | null`.
 - Produces: `safeUrl(url) -> string | null` — 글이고 `https://github.com/` 로 시작할 때만 그 글.
-- Produces: `openCount(states, folders) -> { n, more }` — 모든 레포의 열린 PR 수와, 다 읽지 못했거나 아직 받지 못한 레포 · 머신이 있는지. GitHub 자료를 받은 레포가 하나도 없고 받지 못한 것이 있으면 `n` 은 null 이다(결정 B48).
+- Produces: `openCount(states, folders) -> { n, more }` — 모든 레포의 열린 PR 수와, 다 읽지 못했거나 아직 받지 못한 레포 · 머신이 있는지. `folders`(머신 → 지금 터미널이 열린 폴더들) 가운데 그 머신의 받은 문서에서 레포의 `folders` 에도 `skipped` 에도 없는 것은 아직 받지 못한 것이다. GitHub 자료를 받은 레포가 하나도 없고 받지 못한 것이 있으면 `n` 은 null 이다(결정 B48).
 - Produces: `COLUMNS = ["wait", "design", "plan", "build", "done"]`.
 - Produces: `columnOf(stage: string | null) -> string | null` — 대기 · 준비 → wait · 「설계」 로 시작 → design · 「계획」 으로 시작 → plan · 구현 중 · 구현 끝 · PR · 「일부 머지」 로 시작 · 진행 중 · 결과 받음 → build · 머지됨 · 끝남 → done · 「알 수 없음」 과 그 밖의 낱말 → null.
 - Produces: `mergeCount(epic, cut: boolean) -> { merged, total, over, atLeast } | null` — `over` 는 `merged > total`, `atLeast` 는 `cut` 이거나 에픽에 `prs_unread`(Task 9)가 있을 때 참. `prs_unread` 인데 `merged` 가 0 이면 `merged` 를 null 로 낸다(결정 B48). `merged` 와 `total` 이 둘 다 0 이면 null(보이지 않는다). `cut` 은 그 레포의 `github_notes` 가 하나라도 있는지다.
