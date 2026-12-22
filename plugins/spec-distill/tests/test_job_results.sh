@@ -1029,6 +1029,116 @@ assert_not_contains "$(cat "$T/out.txt")" "- 결과 받음 · " "AC7 지킬: 읽
 rw_objects
 
 
+# ── 결정 기록은 브랜치의 순 변경으로 본다 (d1 — §8.1 · AC39) ──────────────────────────────────────
+JOB=E1
+# §8.1 · AC39 — 줄의 출처(갈라진 자리 F · 기본 브랜치가 더한 M · 과제 브랜치가 더한 J) × 한 일 × 합친 꼴.
+# 이 픽스처의 E1 은 갈라진 자리의 결정 기록이 비어 있어, 기본 브랜치의 기록을 새로 쓰고 거기서 가른 브랜치로 잰다. 결과 파일이 없는
+# 브랜치라 판정 함수(job_guard.guard)를 바로 부른다 — 결과 대조에서 이 판정으로 가는 길은 위 행들(g-rec-own · g-rec-first · rec-s* …)이 문다.
+gd() {  # gd <v/ 뒤 이름> [과제] — 그 과제(기본 E1)의 판정 한 낱말(받음 · 거절 · 검사 불가)을 echo 하고 사유 · 알림 줄을 $T/gd.txt 에 쓴다
+  (cd "$W" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import roadmap_status as rs, job_guard as G, team_layout as L
+git = rs.Git(sys.argv[2]); team = L.team_from_roadmap(sys.argv[3], sys.argv[4])
+r = G.guard(git, git.default_branch()[0], git.commit(sys.argv[5]), team, sys.argv[6])
+print("거절" if r.problems else ("검사 불가" if r.unknown else "받음"))
+for k, v in (("거절", r.problems), ("검사 불가", r.unknown), ("알림", r.notes)):
+    for x in v: print(k, "·", x)' "$S" "$W" "$RD" "$RM" "v/$1" "${2:-E1}") > "$T/gd.txt" 2>&1
+  sed -n 1p "$T/gd.txt"
+}
+rec_set() {  # rec_set <레포 안 경로> <줄…> — 그 과제 파일의 결정 기록을 주어진 줄로 통째로 바꾸고 add 한다
+  local path="$1"; shift
+  python3 - "$W/$path" "$@" <<'PY' && g add -- "$path"
+import sys
+p, lines = sys.argv[1], sys.argv[2:]
+t = open(p, encoding="utf-8", newline="").read()
+open(p, "w", encoding="utf-8", newline="").write(t[:t.rindex("## 결정 기록\n")] + "## 결정 기록\n\n" + "".join(l + "\n" for l in lines))
+PY
+}
+rset() { rec_set "$I1" "$@"; }   # rset <줄…> — E1 결정 기록을 그 줄들로
+nd() { printf -- '- 결정 · 2026-12-0%s · 「%s」' "$2" "$1"; }   # nd <글> <날> — 결정 줄 하나
+FA="$(nd "갈라진 자리 첫 줄" 1)"; FB="$(nd "갈라진 자리 둘째 줄" 1)"; MA="$(nd "기본 브랜치 첫 줄" 2)"; MB="$(nd "기본 브랜치 둘째 줄" 2)"
+J0="$(nd "과제 줄 영" 3)"; J1="$(nd "과제 줄 하나" 3)"; J2="$(nd "과제 줄 둘" 3)"; JM="$(nd "merge 안에서 쓴 줄" 3)"
+nb() { g checkout -q -b "v/n-$1" "${2:-$P0}"; }   # nb <이름> [바탕] — 바탕(기본은 갈라진 자리 P0)에서 v/n-<이름> 을 가른다
+nc() { g commit -qm "$1"; }
+nm() { g merge -q --no-ff --no-commit main > /dev/null 2>&1; rset "$@" && g commit -qm "merge — 결정 기록을 손으로 풂"; }   # nm <줄…> — 기본 브랜치를 합치며 기록을 그 줄들로 푼다
+took() { assert_eq "$(gd "n-$1")" "받음" "AC39: $2 — 받음"; }   # took <이름> <라벨>
+refused() {  # refused <이름> <라벨> <사유의 말>
+  assert_eq "$(gd "n-$1")" "거절" "AC39: $2 — 거절"
+  assert_contains "$(cat "$T/gd.txt")" "$3" "AC39: $2 — 사유가 그 줄을 댄다"
+  assert_contains "$(cat "$T/gd.txt")" "그 변경을 되돌리는 커밋을 더한다" "AC39: $2 — 되돌릴 일을 말한다"
+}
+g checkout -q main && rset "$FA" "$FB" && nc "기본 브랜치 — 갈라진 자리의 기록" && push_main && P0="$(g rev-parse HEAD)" || no "갈라진 자리 P0 을 만들지 못했다"
+at_fork="과제 브랜치가 갈라진 자리(커밋 ${P0:0:8}) 의"
+# 합침 없음 — J
+nb own-append && rset "$FA" "$FB" "$J1" && nc "덧붙임"; took own-append "자기 줄을 끝에 덧붙임"
+nb own-rewrite && rset "$FA" "$FB" "$J1" && nc "덧붙임" && rset "$FA" "$FB" "$J1 고침" && nc "고쳐 씀"; took own-rewrite "덧붙인 줄을 뒤 커밋이 그 자리에서 고쳐 씀"
+nb own-swap && rset "$FA" "$FB" "$J1" "$J2" && nc "둘 덧붙임" && rset "$FA" "$FB" "$J2" "$J1" && nc "차례 바꿈"; took own-swap "자기 줄 둘의 차례를 바꿈"
+nb own-ins && rset "$FA" "$FB" "$J1" && nc "덧붙임" && rset "$FA" "$FB" "$J0" "$J1" && nc "앞에 끼움"; took own-ins "자기 줄 앞에 새 줄을 끼움"
+nb own-blank && rset "$FA" "$FB" "" "$J1" "  들여 쓴 설명" && nc "빈 줄 · 설명 줄"; took own-blank "갈라진 자리 기록 뒤에 빈 줄 · 자기 줄 · 들여 쓴 글"
+nb own-back && rset "$FA" "$FB" "$J1" && nc "덧붙임" && rset "$FA" "$FB" && nc "되돌림"; took own-back "자기 줄을 덧붙였다 되돌림"
+assert_not_contains "$(cat "$T/gd.txt")" "결정 기록 앞 줄을 커밋" "AC39: 자기 줄을 덧붙였다 되돌림 — 되돌림 알림이 없다"
+# 합침 없음 — F
+nb f-mod && rset "$FA 고침" "$FB" && nc "고침"; refused f-mod "갈라진 자리 줄을 바꿈" "$at_fork 1번째 줄 「${FA}」 이 끝 판의 같은 자리에 없다"
+nb f-del && rset "$FA" && nc "지움"; refused f-del "갈라진 자리 줄을 지움" "$at_fork 2번째 줄 「${FB}」 이 끝 판의 같은 자리에 없다"
+nb f-mid && rset "$FA" "$J1" "$FB" && nc "끼움"; refused f-mid "갈라진 자리 줄 사이에 줄을 끼움" "$at_fork 2번째 줄 「${FB}」 이 끝 판의 같은 자리에 없다"
+nb f-head && rset "$J1" "$FA" "$FB" && nc "끼움"; refused f-head "갈라진 자리 줄 앞에 줄을 끼움" "$at_fork 1번째 줄 「${FA}」 이 끝 판의 같은 자리에 없다"
+nb f-blank && rset "$FA" "" "$FB" && nc "빈 줄"; refused f-blank "갈라진 자리 줄 사이에 빈 줄을 끼움" "$at_fork 2번째 줄 「${FB}」 이 끝 판의 같은 자리에 없다"
+nb f-text && rset "$FA" "  들여 쓴 설명" "$FB" && nc "설명 줄"; refused f-text "갈라진 자리 줄 사이에 들여 쓴 글을 끼움" "$at_fork 2번째 줄 「${FB}」 이 끝 판의 같은 자리에 없다"
+nb f-dup && rset "$FA" "$FB" "$FA" && nc "같은 글자 줄"; took f-dup "갈라진 자리 줄과 같은 글자의 줄을 끝에 덧붙임"
+nb f-dup-cut v/n-f-dup && rset "$FB" "$FA" && nc "앞의 줄을 지움"; refused f-dup-cut "같은 글자를 끝에 둔 채 갈라진 자리의 그 줄을 지움" "$at_fork 1번째 줄 「${FA}」 이 끝 판의 같은 자리에 없다"
+nb f-back && rset "$FA 고침" "$FB" && nc "고침" && FX="$(g rev-parse HEAD)" && rset "$FA" "$FB" && nc "되돌림" && FY="$(g rev-parse HEAD)"; took f-back "갈라진 자리 줄을 고쳤다 되돌림"
+assert_contains "$(cat "$T/gd.txt")" "알림 · 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${FX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${FY:0:8}) — 받았다" "AC39: 갈라진 자리 줄을 고쳤다 되돌림 — 고친 커밋과 되돌린 커밋이 알림 줄로 나온다"
+# 기본 브랜치가 두 줄을 덧붙인 뒤 — M
+g checkout -q main && rset "$FA" "$FB" "$MA" "$MB" && nc "기본 브랜치 — 두 줄 덧붙임" && push_main && P1="$(g rev-parse HEAD)" || no "기본 브랜치 쪽 판 P1 을 만들지 못했다"
+at_main="기본 브랜치 쪽 판(커밋 ${P1:0:8})의 줄"
+nb m-clean && { g merge -q --no-ff --no-edit main > /dev/null 2>&1 || no "픽스처: 기록을 안 건드린 브랜치의 merge 가 충돌했다"; }; took m-clean "기록을 안 건드린 브랜치가 기본 브랜치를 합침"
+nb m-ours && rset "$FA" "$FB" "$J1" && nc "덧붙임" && nm "$FA" "$FB" "$J1" "$MA" "$MB"; took m-ours "각각 덧붙인 충돌을 과제 쪽 줄을 먼저 두고 풂"
+nb m-theirs && rset "$FA" "$FB" "$J1" && nc "덧붙임" && nm "$FA" "$FB" "$MA" "$MB" "$J1"; took m-theirs "각각 덧붙인 충돌을 기본 브랜치 줄을 먼저 두고 풂"
+nb m-add && rset "$FA" "$FB" "$J1" && nc "덧붙임" && nm "$FA" "$FB" "$MA" "$MB" "$J1" "$JM"; took m-add "merge 커밋 안에서 끝에 결정 줄을 덧붙임"
+nb m-drop && rset "$FA" "$FB" "$J1" && nc "덧붙임" && nm "$FA" "$FB" "$MA" "$MB"; took m-drop "merge 가 과제 브랜치의 줄을 버림"
+nb m-between v/n-m-theirs && rset "$FA" "$FB" "$MA" "$J1" "$MB" && nc "사이로 옮김"; took m-between "기본 브랜치가 더한 줄 사이에 자기 줄을 둠"
+nb m-mod v/n-m-theirs && rset "$FA" "$FB" "$MA 고침" "$MB" "$J1" && nc "고침"; refused m-mod "기본 브랜치가 더한 줄을 바꿈" "$at_main 「${MA}」 이 끝 판에 그 차례로 없다"
+nb m-del v/n-m-theirs && rset "$FA" "$FB" "$MA" "$J1" && nc "지움"; refused m-del "기본 브랜치가 더한 줄을 지움" "$at_main 「${MB}」 이 끝 판에 그 차례로 없다"
+nb m-swap v/n-m-theirs && rset "$FA" "$FB" "$MB" "$MA" "$J1" && nc "차례 바꿈"; refused m-swap "기본 브랜치가 더한 줄 둘의 차례를 바꿈" "$at_main 「${MB}」 이 끝 판에 그 차례로 없다"
+nb m-mod-in && nm "$FA" "$FB" "$MA 고침" "$MB"; assert_eq "$(gd n-m-mod-in)" "거절" "AC39: merge 커밋 안에서 기본 브랜치가 더한 줄을 바꿈 — 거절"
+assert_contains "$(cat "$T/gd.txt")" "「${MA}」" "AC39: merge 커밋 안에서 기본 브랜치가 더한 줄을 바꿈 — 사유가 그 줄을 댄다"
+nb m-back v/n-m-theirs && rset "$FA" "$FB" "$MA 고침" "$MB" "$J1" && nc "고침" && MX="$(g rev-parse HEAD)" && rset "$FA" "$FB" "$MA" "$MB" "$J1" && nc "되돌림" && MY="$(g rev-parse HEAD)"; took m-back "기본 브랜치가 더한 줄을 고쳤다 되돌림"
+assert_contains "$(cat "$T/gd.txt")" "알림 · 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${MX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${MY:0:8}) — 받았다" "AC39: 기본 브랜치가 더한 줄을 고쳤다 되돌림 — 알림 줄이 두 커밋을 댄다"
+# 기본 브랜치가 갈라진 자리의 줄을 스스로 고친 뒤(§8.1 첫 글머리의 끝 문장) — 고친 줄부터는 기본 브랜치가 더한 줄로 본다
+g checkout -q main && rset "$FA" "$FB 를 리더가 고침" "$MA" "$MB" && nc "기본 브랜치 — 갈라진 자리의 둘째 줄을 고침" && push_main && P2="$(g rev-parse HEAD)" || no "기본 브랜치 쪽 판 P2 를 만들지 못했다"
+nb l-clean && { g merge -q --no-ff --no-edit main > /dev/null 2>&1 || no "픽스처: 기록을 안 건드린 브랜치의 merge 가 충돌했다"; }; took l-clean "기본 브랜치가 갈라진 자리 줄을 고친 뒤 — 기록을 안 건드린 브랜치가 합침"
+nb l-own && rset "$FA" "$FB" "$J1" && nc "덧붙임" && nm "$FA" "$FB 를 리더가 고침" "$MA" "$MB" "$J1"; took l-own "기본 브랜치가 갈라진 자리 줄을 고친 뒤 — 자기 줄이 있는 브랜치가 합침"
+nb l-head v/n-l-own && rset "$FA 고침" "$FB 를 리더가 고침" "$MA" "$MB" "$J1" && nc "앞 줄 고침"; refused l-head "기본 브랜치가 고치지 않은 앞쪽 갈라진 자리 줄을 바꿈" "$at_fork 1번째 줄 「${FA}」 이 끝 판의 같은 자리에 없다"
+nb l-keep v/n-l-own && rset "$FA" "$FB" "$MA" "$MB" "$J1" && nc "리더의 고침을 되돌림"; refused l-keep "기본 브랜치가 고친 줄을 과제 브랜치가 옛 글자로 되돌림" "기본 브랜치 쪽 판(커밋 ${P2:0:8})의 줄 「${FB} 를 리더가 고침」 이 끝 판에 그 차례로 없다"
+took own-append "기본 브랜치를 합치지 않은 옛 브랜치는 기본 브랜치가 그 줄을 고친 뒤에도 그대로"
+nb l-unmerged v/n-own-append && rset "$FA" "$FB 고침" "$J1" && nc "합치지 않고 둘째 줄을 고침"; refused l-unmerged "합치지 않은 브랜치가 갈라진 자리 줄을 바꿈(기본 브랜치의 고침과 상관없다)" "$at_fork 2번째 줄 「${FB}」 이 끝 판의 같은 자리에 없다"
+# 첫 커밋이 기본 브랜치를 합친 merge 인 브랜치 — 갈라진 자리 후보가 둘(P0 · 그때의 기본 브랜치)이고 자리마다 그 기록이 맨 앞에 있어야 한다
+nb m-root-add "$P0" && { g merge -q --no-ff --no-commit "$P1" > /dev/null 2>&1; rset "$FA" "$FB" "$MA" "$MB" "$JM" && nc "merge — 첫 커밋에서 끝에 덧붙임"; }; took m-root-add "첫 커밋이 merge 인 브랜치가 그 안에서 끝에 줄을 덧붙임"
+# 갈라진 자리가 둘인 브랜치(다른 자리에서 가른 옆 갈래를 합침) — 자리마다 그 판의 기록이 끝 판 맨 앞에 있어야 한다
+nb two-a "$P0" && rset "$FA" "$FB" "$J1" && nc "옆 갈래의 덧붙임"
+nb two-ok "$P1" && rset "$FA" "$FB" "$MA" "$MB" "$J2" && nc "본 갈래의 덧붙임" && { g merge -q --no-ff --no-commit v/n-two-a > /dev/null 2>&1; rset "$FA" "$FB" "$MA" "$MB" "$J2" "$J1" && nc "merge — 옆 갈래 줄을 끝에"; }
+took two-ok "갈라진 자리가 둘 — 두 자리의 기록이 모두 맨 앞에 있다"
+nb two-bad "$P1" && rset "$FA" "$FB" "$MA" "$MB" "$J2" && nc "본 갈래의 덧붙임" && { g merge -q --no-ff --no-commit v/n-two-a > /dev/null 2>&1; rset "$FA" "$FB" "$J1" "$MA" "$MB" "$J2" && nc "merge — 옆 갈래 줄을 가운데에"; }
+refused two-bad "갈라진 자리가 둘 — 뒤쪽 자리의 기록 사이에 옆 갈래 줄을 둠" "과제 브랜치가 갈라진 자리(커밋 ${P1:0:8}) 의 3번째 줄 「${MA}」 이 끝 판의 같은 자리에 없다"
+# 과제 파일을 지웠다 글자 그대로 되살림 — 갈라진 자리의 줄을 지웠다 되돌린 것이라 받고 지금처럼 알린다
+nb f-gone "$P0" && g rm -q -- "$I1" && nc "과제 파일 지움" && GX="$(g rev-parse HEAD)" && g checkout -q HEAD~1 -- "$I1" && nc "되살림" && GY="$(g rev-parse HEAD)"; took f-gone "갈라진 자리에 기록이 있는 과제 파일을 지웠다 글자 그대로 되살림"
+assert_contains "$(cat "$T/gd.txt")" "결정 기록 앞 줄을 커밋 ${GX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${GY:0:8})" "AC39: 과제 파일을 지웠다 되살림 — 지운 커밋과 되살린 커밋이 알림 줄로 나온다"
+# 갈라진 자리에 과제 파일이 없고 기본 브랜치가 그 뒤에 만든 과제 — 갈라진 자리의 기록은 없고 기본 브랜치 쪽 판의 줄만 지킨다
+I7="$TM/jobs/E7/INTENT.md"
+g checkout -q main && mkdir -p "$W/$TM/jobs/E7" && g show "$P0:$I1" > "$W/$I7" && g add -- "$I7" && nc "기본 브랜치 — 뒤에 생긴 과제 E7" && push_main && P3="$(g rev-parse HEAD)" || no "기본 브랜치 쪽 판 P3 을 만들지 못했다"
+late() { rec_set "$I7" "$@"; }   # late <줄…> — 뒤에 생긴 과제 E7 의 결정 기록을 그 줄들로
+nb late-ok "$P0" && put docs/late.txt "뒤에 생긴 과제의 일" && nc "일" && { g merge -q --no-ff --no-edit main > /dev/null 2>&1 || no "픽스처: 뒤에 생긴 과제를 합치는 merge 가 충돌했다"; } && late "$FA" "$FB" "$J1" && nc "덧붙임"
+assert_eq "$(gd n-late-ok E7)" "받음" "AC39: 기본 브랜치가 뒤에 만든 과제 — 합친 뒤 끝에 덧붙임 — 받음"
+nb late-bad v/n-late-ok && late "$FA" "$J1" && nc "기본 브랜치 줄을 지움"
+assert_eq "$(gd n-late-bad E7)" "거절" "AC39: 기본 브랜치가 뒤에 만든 과제 — 기본 브랜치 쪽 판의 줄을 지움 — 거절"
+assert_contains "$(cat "$T/gd.txt")" "기본 브랜치 쪽 판(커밋 ${P3:0:8})의 줄 「${FB}」 이 끝 판에 그 차례로 없다" "AC39: 기본 브랜치가 뒤에 만든 과제 — 사유가 그 줄을 댄다"
+g checkout -q main
+# 얕은 복제 — 기본 브랜치와 합친 자리를 읽지 못하면 받지 않고 검사 불가다(file:// 로 복제해야 깊이가 듣는다)
+if git clone -q --depth 2 --no-single-branch "file://$W" "$T/shallow" 2> /dev/null \
+   && git -C "$T/shallow" fetch -q --depth 2 origin 'refs/heads/v/n-own-append:refs/heads/v/n-own-append' 2> /dev/null; then
+  ( W="$T/shallow"; gd n-own-append > "$T/shallow.txt"; sed -n 2p "$T/gd.txt" >> "$T/shallow.txt" )
+  assert_eq "$(sed -n 1p "$T/shallow.txt")" "검사 불가" "AC39: 얕은 복제 — 합친 자리를 읽지 못하면 받지 않고 검사 불가"
+  assert_contains "$(sed -n 2p "$T/shallow.txt")" "기본 브랜치와 합친 자리(merge-base)를 읽지 못해" "AC39: 얕은 복제 — 읽지 못한 것을 말한다"
+else no "픽스처: 얕은 복제를 만들지 못했다"; fi
+
 # ── 결과 대조의 표지 세션 이력(AC14) · 갈라진 둘째 브랜치 알림(AC16) — 새 레포 ──
 JT0="$T"
 repo_copy "$JT0/k" new && ok "k: 새 팀 레포를 세웠다" || { no "k: 새 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; use_repo "$JT0"; finish; exit 1; }
