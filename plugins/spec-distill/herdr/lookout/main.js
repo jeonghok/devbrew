@@ -4,7 +4,7 @@ import { agents, appHome, checking, closeOverlay, exec, nextCommand, panes, plac
 import { argv, parse, reasonOf, settle } from "./collector.js";
 import { EXEC_TIMEOUT, due, wantsGithub } from "./schedule.js";
 import { SEED, START } from "./seed.js";
-import { foldersByMachine, terms } from "./shape.js";
+import { behindTab, foldersByMachine, terms } from "./shape.js";
 import { accept, notFound } from "./store.js";
 import { sessions } from "./sessions.js";
 import { waiting } from "./waiting.js";
@@ -35,6 +35,9 @@ function seeded(seed) {
 // 화면 이름 → 그 화면을 그리는 함수(t, view). 아직 없는 화면과 빈 화면의 글은 제목과 그 글만 그린다.
 const VIEWS = { home, inbox, board, sessions: sessionsView };
 
+// 지금 수집 중인 사본 | null. 모듈의 값은 떠 있는 사본(탭 · 덮개)이 함께 쓴다 — 두 사본의 수집이 겹쳐 돌지 않는다(설계 §4).
+const collecting = { by: null };
+
 export default class Lookout extends View {
   init(_props, cx) {
     if (START !== null && START !== "float" && !SCREENS.includes(START)) throw new Error(`seed.js 의 START 를 모른다: ${START}`);
@@ -54,6 +57,15 @@ export default class Lookout extends View {
         if (SCREENS.includes(name)) this.go({ view: name, pick: null }, cx);
       }
     });
+  }
+
+  // 닫힌 사본의 수집은 끝을 알 수 없다 — 다른 사본이 수집할 수 있게 자리를 비운다.
+  async close(_cx) {
+    this.release();
+  }
+
+  release() {
+    if (collecting.by === this) collecting.by = null;
   }
 
   // 화면의 길을 바꾸고 다시 그린다.
@@ -114,9 +126,15 @@ export default class Lookout extends View {
     return { terminals: terminals(), agents: agents(), panes: panes(), spaces: spaces() };
   }
 
-  // 1초마다 — 지난 시간을 다시 그리고, 때가 되었으면 수집을 시작한다. 떠 있는 블록 · 가린 창은 그리지 않는다.
+  // 이 사본이 지금 보이는가 — 창이 보이고, 덮개이거나 Lookout 탭이 앞에 있다.
+  shown() {
+    if (window()?.visible !== true) return false;
+    return props()?.overlay != null || !behindTab("lookout", panes(), spaces());
+  }
+
+  // 1초마다 — 지난 시간을 다시 그리고, 때가 되었으면 수집을 시작한다. 떠 있는 블록 · 가려진 화면은 그리지 않는다.
   tick(cx) {
-    if (placement() !== null || window()?.visible !== true) return;
+    if (placement() !== null || !this.shown()) return;
     this.collect(cx, false);
     cx.notify();
   }
@@ -127,13 +145,18 @@ export default class Lookout extends View {
   }
 
   // 한 번의 수집 — 폴더가 있는 머신마다 함께 부르고, 끝난 머신부터 간직한다. 모두 끝나야 다음 수집이 돈다.
+  // 터미널이 하나도 남지 않은 머신의 자료는 버린다(설계 Non-goals). 연결이 끊긴 머신은 터미널이 목록에 남아 여기 들지 않는다.
   // 머신마다 기다리는 allSettled 라서 한 머신이 던져도 running 은 모든 머신이 끝난 뒤에야 꺼진다.
   collect(cx, manual) {
     if (checking() || placement() !== null) return;
     const now = Date.now();
-    if (manual ? this.clock.running : !due({ ...this.clock, visible: window()?.visible === true }, now)) return;
-    const machines = [...foldersByMachine(terms(this.raw()))];
+    const running = collecting.by !== null;
+    if (manual ? running : !due({ running, finished_at: this.clock.finished_at, visible: this.shown() }, now)) return;
+    const live = foldersByMachine(terms(this.raw()));
+    for (const machine of [...this.states.keys()]) if (!live.has(machine)) this.states.delete(machine);
+    const machines = [...live];
     if (machines.length === 0) return;
+    collecting.by = this;
     this.clock = { ...this.clock, running: true };
     cx.spawn(async (cx) => {
       try {
@@ -145,6 +168,7 @@ export default class Lookout extends View {
           cx.notify();
         }));
       } finally {
+        this.release();
         this.clock = { running: false, finished_at: Date.now() };
         cx.notify();
       }

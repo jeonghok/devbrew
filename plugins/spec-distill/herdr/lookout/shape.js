@@ -68,6 +68,14 @@ export function terms(raw) {
   });
 }
 
+// 그 mod 의 탭이 모두 가려져 있는가 — 다른 탭 · 다른 스페이스 · 크게 띄운 pane 의 뒤. 탭으로 띄운 것이 없으면 false.
+// herdr 는 탭의 mod 에게 제 pane 을 알려 주지 않는다. 탭이 여럿이면 하나라도 앞에 있을 때 가려지지 않은 것으로 본다.
+export function behindTab(mod, panes, spaces) {
+  const mine = list(panes).filter((p) => p.mod === mod);
+  const front = list(spaces).filter((s) => s.active).flatMap((s) => list(s.tabs)).filter((t) => t.active);
+  return mine.length > 0 && !mine.some((p) => front.some((t) => t.id === p.tab && (!t.zoomed || p.zoomed)));
+}
+
 // 머신마다 cwd 가 있는 터미널의 폴더 — 겹침 없이 처음 본 차례. 이 컴퓨터의 열쇠는 null.
 export function foldersByMachine(list_) {
   const out = new Map();

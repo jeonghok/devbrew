@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { machineOf, terms, foldersByMachine } from "../herdr/lookout/shape.js";
+import { behindTab, machineOf, terms, foldersByMachine } from "../herdr/lookout/shape.js";
 
 const raw = {
   terminals: [
@@ -105,4 +105,12 @@ test("the window's own status wins for a terminal with a pane", () => {
   });
   assert.deepEqual([a.status, a.since], ["idle", 900]);
   assert.deepEqual([b.status, b.since], ["working", null]);   // 두 출처의 값을 섞지 않는다
+});
+
+test("behindTab: one shown tab is enough, and no tab at all is not hidden", () => {           // 막는 지적 6 — 구현이 더한 시험
+  const spaces = [{ active: true, tabs: [{ id: "a", active: false }, { id: "b", active: true }] }];
+  const pane = (tab, mod = "lookout") => ({ mod, tab, zoomed: false });
+  assert.equal(behindTab("lookout", [pane("a"), pane("b")], spaces), false);
+  assert.equal(behindTab("lookout", [pane("a"), pane("b", "files")], spaces), true);
+  assert.equal(behindTab("lookout", [pane("b", "files")], spaces), false);
 });

@@ -1,0 +1,200 @@
+// Lookout 화면의 흐름(main.js) — 언제 수집하고, 받은 자료를 언제 버리는가(설계 §4 · Non-goals · AC8).
+//
+// herdr 점검(test_lookout_mod_check.py)은 checking() 에서 멈춰 수집 주기에 닿지 않는다. 여기서는 node 가 main.js 를 그대로
+// 읽게 `herdr` · `gpui-kit` · `gpui-base` 를 가짜로 바꿔 끼우고, 1초 타이머 대신 tick 을 손으로 부른다. 시계는 시험의 것이다.
+// 가짜 herdr 의 값은 host 하나에 있다. exec 는 부른 머신을 host.calls 에 적고, 시험이 finish · fail 로 끝낸다.
+// 가짜의 꼴은 떼어 낸 herdr-app 0.1.21 에서 본 것이다(2026-12-22):
+//   - 탭의 Lookout 은 props() 가 null 이고 덮개는 `{ overlay }` 다. panes() 에 `{ mod, tab, zoomed }` 로 나온다.
+//   - 연결이 끊긴 머신의 터미널은 terminals() 에 그대로 남는다. 터미널이 끝나야 빠진다.
+//   - 덮개를 닫으면 그 사본의 close() 가 불린다. 모듈의 값은 사본이 함께 쓴다.
+// 지어낸 값만 쓴다. 이 파일의 시험은 모두 구현이 더한 것이다.
+//
+// Run (리포 루트에서): node --test plugins/spec-distill/tests/lookout_main.test.mjs
+
+import test, { beforeEach, mock } from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+
+const host = globalThis.LOOKOUT_HOST = { View: class {} };
+const names = {
+  herdr: ["agents", "appHome", "checking", "closeOverlay", "exec", "nextCommand", "panes", "placement", "props", "readTextFile",
+    "run", "setBadge", "spaces", "terminals", "theme", "window"],
+  "gpui-kit": ["View", "div", "svg"], "gpui-base": ["h_flex", "v_flex", "Link", "HoverCard"],
+};
+registerHooks({
+  resolve(spec, context, next) {
+    if (!Object.hasOwn(names, spec)) return next(spec, context);
+    const body = names[spec].map((n) => (n === "View" ? "export const View = globalThis.LOOKOUT_HOST.View;"
+      : `export const ${n} = (...args) => globalThis.LOOKOUT_HOST.${n}(...args);`)).join("\n");
+    return { url: `data:text/javascript,${encodeURIComponent(body)}`, shortCircuit: true };
+  },
+});
+const { default: Lookout } = await import("../herdr/lookout/main.js");
+const { EVERY } = await import("../herdr/lookout/schedule.js");
+
+const cx = { notify() {}, timer: { every() {} }, spawn: (fn) => { fn(cx); } };
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+const term = (address, cwd) => ({ address, foreground: { pid: 1, cwd } });
+const doc = (name) => ({ schema: 2, collected_at: "2026-01-01T00:00:00Z", problems: [],
+  repos: [{ name, common: `/${name}/.git`, top: `/${name}`, folders: [`/${name}`], roadmaps: [], sessions: [] }] });
+
+beforeEach(() => {
+  mock.timers.reset();
+  mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  Object.assign(host, {
+    calls: [], overlay: null, visible: true, paneList: [], spaceList: [], terms: [term("t1", "/here"), term("lab/t1", "/far")],
+    agents: () => [], appHome: () => "/home", checking: () => false, closeOverlay() {}, nextCommand: () => new Promise(() => {}),
+    panes: () => host.paneList, placement: () => null, props: () => (host.overlay ? { overlay: host.overlay } : null),
+    readTextFile: async () => "BOOT", run() {}, setBadge() {}, spaces: () => host.spaceList, terminals: () => host.terms,
+    theme: () => ({}), window: () => ({ visible: host.visible }),
+    exec: (_program, _args, { on }) => new Promise((resolve, reject) => host.calls.push({ on, resolve, reject })),
+  });
+});
+
+// 새 사본 하나 — herdr 가 하듯 init 을 부른다. tick 은 시험이 부른다.
+async function open() {
+  const copy = new Lookout();
+  copy.init(null, cx);
+  await settle();
+  return copy;
+}
+
+async function tick(copy) {
+  copy.tick(cx);
+  await settle();
+}
+
+// 아직 끝나지 않은 부르기를 모두 끝낸다 — answers 는 머신 이름(이 컴퓨터는 "") → 출력 | Error.
+async function finish(answers) {
+  for (const { on, resolve, reject } of host.calls.splice(0)) {
+    const got = answers[on ?? ""];
+    if (got instanceof Error) reject(got);
+    else resolve({ code: 0, stdout: JSON.stringify(got), stderr: "" });
+  }
+  await settle();
+}
+
+const BOTH = { "": doc("here"), lab: doc("far") };
+const asked = () => host.calls.map((c) => c.on);
+const machines = (copy) => [...copy.states.keys()];
+
+// 탭 셋 — tb1 에 Lookout, tb2 에 터미널. shown 이 지금 보이는 탭이다.
+function tabs(shown, { zoomed = false } = {}) {
+  host.paneList = [{ pane: "p1", mod: "lookout", terminal: null, tab: "tb1", zoomed: false },
+    { pane: "p2", terminal: "t1", tab: "tb1", zoomed }, { pane: "p3", terminal: "t9", tab: "tb2", zoomed: false }];
+  host.spaceList = [{ name: "s", machine: null, active: true, tabs: [
+    { id: "tb1", name: "1", active: shown === "tb1", zoomed }, { id: "tb2", name: "2", active: shown === "tb2", zoomed: false }] }];
+}
+
+// ── 보이는 동안만 ────────────────────────────────────────────────────────────
+
+test("a Lookout tab collects while its tab is shown, not behind another tab, and again once it is back", async () => {
+  tabs("tb1");
+  const copy = await open();
+  assert.deepEqual(asked(), [null, "lab"]);                    // 양성 대조 — 보이는 탭은 수집한다
+  await finish(BOTH);
+  tabs("tb2");
+  mock.timers.tick(EVERY);
+  await tick(copy);
+  assert.deepEqual(asked(), []);
+  tabs("tb1");
+  await tick(copy);
+  assert.deepEqual(asked(), [null, "lab"]);
+  await finish(BOTH);
+});
+
+test("a Lookout tab in a space that is not shown does not collect", async () => {
+  tabs("tb1");
+  const copy = await open();
+  await finish(BOTH);
+  host.spaceList[0].active = false;                             // 스페이스마다 제 active 탭이 있다
+  mock.timers.tick(EVERY);
+  await tick(copy);
+  assert.deepEqual(asked(), []);
+});
+
+test("a Lookout tab behind a zoomed pane does not collect", async () => {
+  tabs("tb1");
+  const copy = await open();
+  await finish(BOTH);
+  tabs("tb1", { zoomed: true });
+  mock.timers.tick(EVERY);
+  await tick(copy);
+  assert.deepEqual(asked(), []);
+});
+
+test("the overlay collects even when a Lookout tab sits behind another tab", async () => {
+  tabs("tb2");
+  host.overlay = "mod-lookout";
+  await open();
+  assert.deepEqual(asked(), [null, "lab"]);
+  await finish(BOTH);
+});
+
+// ── 겹쳐 돌지 않는다 ─────────────────────────────────────────────────────────
+
+test("two shown copies never collect at the same time", async () => {
+  tabs("tb1");
+  const tab = await open();
+  assert.equal(host.calls.length, 2);
+  host.overlay = "mod-lookout";
+  const overlay = await open();
+  await tick(overlay);
+  overlay.refresh(cx);                                          // 「새로 고침」 도 겹치지 않는다
+  await settle();
+  assert.equal(host.calls.length, 2);
+  await finish(BOTH);
+  assert.deepEqual(machines(tab), [null, "lab"]);
+  await tick(overlay);                                          // 앞의 것이 끝나면 다음 tick 에 돈다
+  assert.equal(host.calls.length, 2);
+  await finish(BOTH);
+  assert.deepEqual(machines(overlay), [null, "lab"]);
+});
+
+test("closing a copy in the middle of a collection lets the others collect", async () => {
+  host.overlay = "mod-lookout";
+  const first = await open();
+  const cut = host.calls.splice(0);                             // 닫힌 사본의 부르기 — herdr 가 끝을 알리지 않는다
+  await first.close(cx);
+  const second = await open();
+  assert.deepEqual(asked(), [null, "lab"]);
+  for (const c of cut) c.resolve({ code: 0, stdout: JSON.stringify(doc("here")), stderr: "" });   // 늦게 끝나도
+  await settle();
+  second.refresh(cx);
+  await settle();
+  assert.equal(host.calls.length, 2);                           // 둘째의 자리를 풀지 않는다
+  await finish(BOTH);
+});
+
+// ── 터미널이 없어진 머신 ─────────────────────────────────────────────────────
+
+test("a machine whose terminals are all gone drops out at the next collection", async () => {
+  const copy = await open();
+  await finish(BOTH);
+  assert.deepEqual(machines(copy), [null, "lab"]);
+  host.terms = [term("t1", "/here")];
+  mock.timers.tick(EVERY);
+  await tick(copy);
+  assert.deepEqual(asked(), [null]);
+  await finish(BOTH);
+  assert.deepEqual(machines(copy), [null]);
+});
+
+test("with no terminals left nothing is kept", async () => {
+  const copy = await open();
+  await finish(BOTH);
+  host.terms = [];
+  mock.timers.tick(EVERY);
+  await tick(copy);
+  assert.deepEqual([asked(), machines(copy)], [[], []]);
+});
+
+test("a machine that cannot be reached keeps its last document and says why", async () => {      // 결정 13
+  const copy = await open();
+  await finish(BOTH);
+  mock.timers.tick(EVERY);
+  await tick(copy);
+  await finish({ ...BOTH, lab: new Error("lab is unreachable") });
+  const lab = copy.states.get("lab");
+  assert.deepEqual([lab.error, lab.doc.repos[0].name], ["lab is unreachable", "far"]);
+});
