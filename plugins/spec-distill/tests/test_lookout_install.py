@@ -237,6 +237,44 @@ class More(Base):
         self.assertNotIn(repo_defaults.HERDR_HOME, SCRIPT.read_text(encoding="utf-8"))   # 기본 경로는 상수에만
 
 
+class Race(Base):
+    """원본을 복사하는 동안 깔 자리에 다른 폴더가 생긴다 — 옮기기 직전에 다시 본다(AC16)."""
+
+    def run_while_copying(self, marker):
+        code = ("import json, sys; from pathlib import Path; sys.path.insert(0, %r); import lookout_install as m\n"
+                "copy, target, marker = m.shutil.copytree, Path(%r), json.loads(%r)\n"
+                "def late(*args, **kw):\n"
+                "    out = copy(*args, **kw)\n"
+                "    m.shutil.rmtree(str(target), ignore_errors=True)\n"
+                "    target.mkdir(parents=True)\n"
+                "    (target / 'theirs.js').write_text('x', encoding='utf-8')\n"
+                "    if marker: (target / m.MARKER).write_text(json.dumps(marker), encoding='utf-8')\n"
+                "    return out\n"
+                "m.shutil.copytree = late\n"
+                "sys.exit(m.main())" % (str(SCRIPT.parent), str(self.target), json.dumps(marker)))
+        done = subprocess.run([sys.executable, "-c", code], env=self.env(), capture_output=True, text=True, encoding="utf-8", timeout=60)
+        return done.returncode, done.stdout + done.stderr
+
+    def test_a_foreign_folder_that_appears_is_left_alone(self):
+        rc, out = self.run_while_copying(None)
+        self.assertEqual(rc, 4, out)
+        self.assertEqual(sorted(p.name for p in self.target.iterdir()), ["theirs.js"])
+        self.assertEqual(sorted(p.name for p in self.home.iterdir()), ["mods"])       # 임시 폴더도 남지 않는다
+        self.assertEqual(self.calls("do"), [])
+
+    def test_a_foreign_folder_that_replaces_ours_is_left_alone(self):
+        self.run_install()
+        self.write_marker({"installed_by": "spec-distill", "version": "0.0.1-older"})
+        self.clear_calls()
+        self.assertEqual(self.run_while_copying({"installed_by": "other", "version": "1"})[0], 4)
+        self.assertTrue((self.target / "theirs.js").is_file())
+
+    def test_our_own_folder_that_appears_is_replaced(self):   # 두 세션이 함께 넣었다 — 남의 것이 아니다
+        rc, out = self.run_while_copying({"installed_by": "spec-distill", "version": VERSION})
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.shipped(), self.source_files())
+
+
 class Late(Base):
     """herdr 가 방금 놓은 폴더를 아직 모른다 — `mod.open` 이 「no mod folder」 로 거절한다(실제 창 · 떼어 낸 창에서 봄)."""
 

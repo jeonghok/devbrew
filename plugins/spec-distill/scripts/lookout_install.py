@@ -50,6 +50,10 @@ ALREADY_OPEN = "Lookout 이 이미 열려 있습니다"
 FOREIGN = "같은 이름의 폴더가 이미 있어 넣지 않았습니다 — %s"
 
 
+class ForeignFolder(Exception):
+    """깔 자리에 Lookout 이 넣지 않은 같은 이름의 폴더가 있다."""
+
+
 class HerdrFailed(Exception):
     """herdr-app 이 0 이 아닌 종료 코드로 끝났다. 값은 그 오류 글."""
 
@@ -86,15 +90,26 @@ def read_marker(target: Path):
     return value if isinstance(value, dict) else None
 
 
+def installed(target: Path, mine: dict):
+    """깔린 우리 폴더의 판 표지. 아무것도 없으면 None, 우리가 넣지 않은 것이 있으면 ForeignFolder."""
+    if not os.path.lexists(str(target)):
+        return None
+    found = read_marker(target)
+    if found is None or found.get("installed_by") != mine["installed_by"]:
+        raise ForeignFolder(str(target))
+    return found
+
+
 def place(home: Path, target: Path, marker: dict) -> None:
-    """원본을 herdr 홈 안 임시 폴더에 복사하고 판 표지를 쓴 뒤 깔 자리로 옮긴다. 깔린 폴더가 있으면 통째로 바꾼다."""
+    """원본을 herdr 홈 안 임시 폴더에 복사하고 판 표지를 쓴 뒤 깔 자리로 옮긴다. 깔린 폴더가 있으면 통째로 바꾼다.
+    누구의 폴더인지는 옮기기 직전에 다시 본다 — 복사하는 동안 남의 폴더가 생겼으면 ForeignFolder."""
     target.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".lookout-install-", dir=str(home)))
     try:
         new = work / NAME
         shutil.copytree(str(SOURCE), str(new))
         (new / MARKER).write_text(json.dumps(marker, ensure_ascii=False) + "\n", encoding="utf-8")
-        if os.path.lexists(str(target)):
+        if installed(target, marker) is not None:
             os.rename(str(target), str(work / "old"))
         os.rename(str(new), str(target))
     finally:
@@ -114,19 +129,15 @@ def main() -> int:
     home = Path(os.environ.get("HERDR_APP_HOME") or os.path.expanduser(repo_defaults.HERDR_HOME))
     target = home / "mods" / NAME
     placed = False
-    if not os.path.lexists(str(target)):
-        place(home, target, mine)
-        placed = True
-        print(INSTALLED % mine["version"], flush=True)
-    else:
-        found = read_marker(target)
-        if found is None or found.get("installed_by") != mine["installed_by"]:
-            print(FOREIGN % target)
-            return 4
-        if found.get("version") != mine["version"]:
+    try:
+        found = installed(target, mine)
+        if found is None or found.get("version") != mine["version"]:
             place(home, target, mine)
             placed = True
-            print(REPLACED % (found.get("version"), mine["version"]), flush=True)
+            print(INSTALLED % mine["version"] if found is None else REPLACED % (found.get("version"), mine["version"]), flush=True)
+    except ForeignFolder as exc:
+        print(FOREIGN % exc)
+        return 4
     try:
         print(open_mod(exe, NOTICE_WAIT if placed else 0))
     except HerdrFailed as exc:
