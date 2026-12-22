@@ -1192,6 +1192,19 @@ class Resources(Repo):
         listed = [ln.split("\t")[0] for ln in out.splitlines() if "\t" in ln]
         self.assertEqual(sorted(listed), sorted([str(stray.resolve()), str((run / "extra").resolve())]))
 
+    def test_orphans_skips_other_roadmaps_merge_copies(self):   # AC38 — 사본 빼기는 로드맵을 가르지 않는다
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        other = self._mdir().parent / "other" / "merge-check" / "run-y"
+        outside = self.t / "merge-check" / "run-x"
+        for run in (other, outside):
+            run.mkdir(parents=True)
+        for p in (other / "base", other / "merged", other / "extra", outside / "base"):
+            sh(self.w, "worktree", "add", "-q", "--detach", str(p), "trunk")
+        rc, out = self.cli("orphans", "--roadmap", RM)
+        self.assertEqual(rc, 0)
+        listed = [ln.split("\t")[0] for ln in out.splitlines() if "\t" in ln]
+        self.assertEqual(sorted(listed), sorted([str((other / "extra").resolve()), str((outside / "base").resolve())]))
+
 
 SPEC_DOC = "---\nroadmap: plan/rm/roadmap.md\n---\n\n# 설계\n\n## Acceptance Criteria\n\n- AC1 가\n"
 

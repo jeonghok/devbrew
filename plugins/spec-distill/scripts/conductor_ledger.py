@@ -1274,11 +1274,19 @@ def c_cleanup(root, a) -> int:
     return 0
 
 
+def _merge_copy(conductor: Path, path: Path) -> bool:
+    """어느 로드맵의 것이든 스위트 대조 사본인가 — `<conductor>/<로드맵 폴더>/merge-check/run-*/` 의 `base` · `merged`.
+    둘 다 링크를 푼 경로로 받는다. 주인 모를 목록에서만 쓴다 — 확인 없이 지워도 되는지는 `disposable_kind` 가 정한다."""
+    run = path.parent
+    return (path.name in ("base", "merged") and run.name.startswith("run-")
+            and run.parent.name == repo_defaults.MERGE_CHECK_DIR and run.parent.parent.parent == conductor)
+
+
 def c_orphans(root, a) -> int:
     known = {str(Path(r["경로"]).resolve()) for r in load(root, a.roadmap)["자원"]}
     items = worktrees(root)
-    stray = [w for w in items[1:] if w["path"] not in known
-             and disposable_kind(root, a.roadmap, Path(w["path"])) != "merge"]   # 스위트 대조 사본은 리더가 만든 일회용이다
+    conductor = mpath(root, a.roadmap).parent.parent.resolve()   # 지휘 상태 폴더 — 바로 아래가 로드맵마다의 폴더
+    stray = [w for w in items[1:] if w["path"] not in known and not _merge_copy(conductor, Path(w["path"]))]
     for w in stray:
         try:
             if not Path(w["path"]).is_dir():
