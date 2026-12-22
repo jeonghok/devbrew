@@ -1824,8 +1824,8 @@ cp "$T/src.o" "$SRCO"
 seed_file() { printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> %s\n' "$2" > "$SRC/docs/x/$1" && gx "$SRC" add -- "docs/x/$1" && gx "$SRC" commit -qm "$1 — $2"; }
 moved_reason() {  # moved_reason <출처> <출처 커밋> <라벨> — 어긋남 1 과 사유 · 할 일
   assert_eq "$(srccheck)" "1" "$3: rc 1"
-  assert_contains "$(cat "$T/chk.txt")" "옮긴 줄이 지금 HEAD 의 출처 $1 에 같은 글자로 없고 출처 커밋 ${2:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "$3: 사유"
-  assert_contains "$(cat "$T/chk.txt")" "사본의 그 구간을 다시 만들" "$3: 할 일"
+  assert_contains "$(cat "$T/chk.txt")" "옮긴 줄이 지금 HEAD 의 출처 $1 에 같은 글자로 이어져 있지 않고 출처 커밋 ${2:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "$3: 사유"
+  assert_contains "$(cat "$T/chk.txt")" "출처의 그 줄을 옮긴 때의 글자로 되돌린다. 사본이 아직 기준에 없으면 사본 파일을 지우고 처음 만들 때와 같은 인자로(framing 기록을 \`--framing-audit\` 로 주었으면 그것도) 다시 만들어도 된다" "$3: 할 일"
 }
 edit_plant_revert() {  # edit_plant_revert <출처> <옛 줄> <새 줄> — 그 줄을 고쳐 커밋하고 그 줄을 옮긴 뒤 되돌린다. EPR 에 고친 커밋
   local n
@@ -1880,7 +1880,33 @@ printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 묶음 첫 
 gx "$SRC" add -- docs/x/pair-seed.audit.md && gx "$SRC" commit -qm pair-seed-split
 plant "$SRC" "$SRCO" docs/x/pair-seed.audit.md "$pair_commit" 7 8
 moved_reason docs/x/pair-seed.audit.md "$pair_commit" "AC41 두 줄 구간 사이에 줄이 낌"
+gx "$SRC" checkout -q "$pair_commit" -- docs/x/pair-seed.audit.md && gx "$SRC" commit -qm pair-seed-back || no "픽스처: pair-seed 를 옮긴 때의 글자로 되돌리지 못했다"
+assert_eq "$(srccheck)" "0" "AC41 출처의 그 줄을 옮긴 때의 글자로 되돌림: rc 0(사유가 말한 첫째 길)"
 cp "$T/src.o" "$SRCO"
+# 사본을 지우고 같은 인자로 다시 만드는 길 — 진짜 생성기로, framing 구간을 --framing-audit 로 덧붙인 사본(기준에 없다)에서
+fn_fix mk none
+gx "$FA" add -- docs/fa && gx "$FA" commit -qm mk-fixture || no "픽스처: mk 를 커밋하지 못했다"
+mkcheck() { (cd "$FA" && python3 "$S/team_layout.py" check --roadmap "${RD}fa-mk/roadmap.md") > "$T/chk.txt" 2>&1; echo $?; }
+assert_eq "$(fa_orig mk) $(fa_orig mk --framing-audit docs/fa/ka-other.audit.md) $(fa_create mk)" "0 0 0" "픽스처 mk: original · --framing-audit 로 덧붙임 · create 가 모두 rc 0"
+gx "$FA" add -- "${RD}fa-mk" && gx "$FA" commit -qm mk-team || no "픽스처: mk 팀 폴더를 커밋하지 못했다"
+# 구간의 출처 경로 · 절 이름만 견준다 — 출처 줄 끝의 framing 표시(없음 · 어느 파일)는 한 번에 만들었는지에 따라 다르다
+MKO="$(fa_o mk)"; mk_heads="$(marker_heads "$MKO" | sed 's/ · framing .* -->$/ -->/' | sort)"
+assert_eq "$(markers "$MKO") $(mkcheck)" "4 0" "픽스처 mk: 구간 넷이고 고치기 전 검사는 rc 0"
+gx "$FA" cat-file -e "refs/remotes/origin/HEAD:${RD}fa-mk/intent/original.md" 2> /dev/null && no "픽스처: mk 의 사본이 기준에 있다" || ok "픽스처: mk 의 사본이 아직 기준에 없다"
+mk_commit="$(gx "$FA" log -1 --format=%H -- docs/fa/mk-brief.md)"
+sed 's/^  > 팀 폴더를 만들어 달라$/  > 팀 폴더를 고쳐 달라/' "$FA/docs/fa/mk-brief.md" > "$T/mk.brief" && cp "$T/mk.brief" "$FA/docs/fa/mk-brief.md" \
+  && gx "$FA" commit -qm mk-edited -- docs/fa/mk-brief.md || no "픽스처: mk 의 옮긴 줄을 고치지 못했다"
+MK_SAID="옮긴 줄이 지금 HEAD 의 출처 docs/fa/mk-brief.md 에 같은 글자로 이어져 있지 않고 출처 커밋 ${mk_commit:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다"
+assert_eq "$(mkcheck)" "1" "AC41 진짜 생성기의 사본 · 옮긴 줄을 고침: rc 1"
+assert_contains "$(cat "$T/chk.txt")" "$MK_SAID" "AC41 진짜 생성기의 사본 · 옮긴 줄을 고침: 사유"
+cp "$MKO" "$T/mk.o"
+assert_eq "$(fa_orig mk --framing-audit docs/fa/ka-other.audit.md)" "1" "AC41 지우지 않고 다시 만듦: rc 1"
+assert_contains "$(cat "$T/out.txt")" "$MK_SAID" "AC41 지우지 않고 다시 만듦: 옛 구간이 남아 같은 사유로 다시 거절된다"
+cmp -s "$MKO" "$T/mk.o" && ok "AC41 지우지 않고 다시 만듦: 사본은 바이트 그대로" || no "AC41 지우지 않고 다시 만듦: 사본이 바뀌었다"
+rm -- "$MKO"
+assert_eq "$(fa_orig mk --framing-audit docs/fa/ka-other.audit.md)" "0" "AC41 지우고 같은 인자로 다시 만듦: original rc 0"
+assert_eq "$(marker_heads "$MKO" | sed 's/ · framing .* -->$/ -->/' | sort)" "$mk_heads" "AC41 지우고 같은 인자로 다시 만듦: framing 구간까지 구간 넷이 모두 돌아온다"
+assert_eq "$(fa_match mk) $(mkcheck)" "ok 0" "AC41 지우고 같은 인자로 다시 만듦: 구간이 출처와 바이트가 같고 검사는 rc 0(사유가 말한 둘째 길)"
 # 옮긴 뒤 출처의 뒤 줄을 지워 옮긴 줄이 끝 줄바꿈 없는 끝 줄이 됐다 — 그 줄의 글자는 그대로라 받는다
 printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 끝에 남을 말\n> 지울 말\n' > "$SRC/docs/x/tail-seed.audit.md"
 gx "$SRC" add -- docs/x/tail-seed.audit.md && gx "$SRC" commit -qm tail-seed && tail_commit="$(gx "$SRC" rev-parse HEAD)"
