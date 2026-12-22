@@ -51,7 +51,7 @@
 | 7 | 「리더」 한 줄의 자리(AC33) | 리더 역할 문서(사본과 틀) `## 할 일` 의 「- 과제를 받으면 바로 시작하지 않고 방향을 사용자에게 먼저 보인다.」 바로 앞 불릿. 글자는 차례의 줄과 같다. 틀을 무는 테스트가 머리를 둘로 · 머리 아닌 줄을 모두 불릿으로 · 앞 세 불릿과 끝 불릿을 고정해서다. 새 문구 테스트는 더하지 않는다 | — |
 | 8 | 머지 준비 담당자의 기본 등급(미룸 행 — 설계에 값이 없다) | 센(`strong`) — 구현 담당자와 같다. 기본 브랜치를 합쳐 올리고, 통합 리뷰어를 띄우고, 리뷰 뒤 고침을 받아 코드를 고치는 자리다 | 최상(계획 담당자와 같게) · 표준 |
 | 9 | 결과 대조 거절 줄의 안내(AC38) | 자리 표시를 「<소절 머리> 소절 안에 있다」 에서 「<소절 머리> 머리 뒤에 있다」 로(절 끝의 줄도 같은 소절로 찍히므로 「소절 안」 이라고 단정하지 않는다), 안내를 「옮겨 적은 지적이면 그 줄을 「- 키: 값」 꼴이 아니게 고쳐 쓰고, 리뷰어가 정말 돌지 못했으면 리뷰어를 다시 돌리거나 그 줄을 첫 소절 앞에 둔다」 로. 미룸 행의 「같은 함수의 여러 원문을 다루는 일」 은 닫힌 행이라 하지 않는다 | — |
-| 10 | 주인 모를 worktree 목록(AC38) | 이 로드맵의 스위트 대조 사본(`disposable_kind` 가 「merge」 로 가르는 것)만 뺀다. 지시서(걸음 1)는 고치지 않는다 | 지시서에 「고르지 말라」 한 문장 |
+| 10 | 주인 모를 worktree 목록(AC38) | 어느 로드맵의 것이든 스위트 대조 사본(지휘 상태 폴더 아래 `merge-check/run-*/` 의 `base` · `merged`)을 뺀다 — AC38 의 글자가 로드맵을 가르지 않는다(2026-12-23 리더가 고침). `disposable_kind` 는 넓히지 않는다. 지시서(걸음 1)는 고치지 않는다 | 지시서에 「고르지 말라」 한 문장 |
 | 11 | 판 겹침 확인(AC38) | 플러그인 폴더 안의 링크(`tests/` 아래 것은 빼고)가 가리키는 `shared/` 경로가 기준과 HEAD 사이에 바뀌었으면 바뀐 파일로 센다. `shared/` 밖을 가리키는 링크는 세지 않는다 | — |
 | 12 | 옮김 기록의 차례(AC38) | `relay-<번호>` 는 번호 차례(같은 번호는 이름 차례), 번호가 없는 이름은 그 뒤에 이름 차례 | — |
 | 13 | 글 고침의 새 문장(AC39) | Task 9 · Task 10 의 표 — 지시서와 틀 일곱 곳 · 보내는 글 한 문장 · 설계문서의 편지 글자 다섯 곳 · `## 받은 넘김` 여섯 칸 | — |
@@ -325,7 +325,7 @@ Task 1 Step 4 에서 그 스크립트가 기본 브랜치에 없으면 이 과�
 ```
 
 - [ ] **Step 2: 실패를 본다** — `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -k test_orphans plugins/spec-distill/tests/test_conductor_ledger.py` → 목록에 `base` · `merged` 가 함께 나와 FAIL.
-- [ ] **Step 3: `c_orphans` 의 `stray` 에서 `disposable_kind(root, a.roadmap, Path(w["path"])) == "merge"` 인 worktree 를 뺀다.** 그 밖의 줄(상태 글 · 「주인 모름 worktree 없음」)은 그대로다.
+- [ ] **Step 3: `c_orphans` 의 `stray` 에서 어느 로드맵의 것이든 스위트 대조 사본인 worktree 를 뺀다(`disposable_kind` 는 넓히지 않는다).** 그 밖의 줄(상태 글 · 「주인 모름 worktree 없음」)은 그대로다.
 - [ ] **Step 4: 통과를 본다** — 같은 명령이 OK(있던 `test_orphans` 셋 포함), 이어 `python3 -m unittest plugins/spec-distill/tests/test_conductor_sync.py` 가 OK(맞추기의 「주인 모를 worktree」 구간이 이 명령의 출력을 읽는다).
 - [ ] **Step 5: 커밋** — `git commit -m "fix(spec-distill): 스위트 대조 사본을 주인 모를 worktree 로 내지 않는다" -- plugins/spec-distill/scripts/conductor_ledger.py plugins/spec-distill/tests/test_conductor_ledger.py`
 
