@@ -67,7 +67,7 @@ def build_query(branches: list, numbers: list, issues: list, first: bool = True)
     variables = {}
     for i, branch in enumerate(branches):
         decls.append("$b%d:String!" % i)
-        parts.append("b%d: pullRequests(headRefName:$b%d, first:10, states:[OPEN,MERGED,CLOSED]){nodes{%s}}"
+        parts.append("b%d: pullRequests(headRefName:$b%d, first:10, states:[OPEN,MERGED,CLOSED]){pageInfo{hasNextPage} nodes{%s}}"
                      % (i, i, EPIC_FIELDS))
         variables["b%d" % i] = str(branch)
     for i, number in enumerate(numbers):
@@ -125,15 +125,18 @@ def _shape(data: dict, branches, numbers, issues, first: bool) -> dict:
     repo = data.get("repository")
     if not isinstance(repo, dict):
         raise gh_repo.GhStop("GitHub 이 레포를 돌려주지 않았다 — origin 이 가리키는 레포에 접근할 수 있는지 확인한다")
-    out = {"by_branch": {}, "by_number": {}, "issues": {}, "missing": []}
+    out = {"by_branch": {}, "branch_more": [], "by_number": {}, "issues": {}, "missing": []}
     if first:
         pulls = repo["pullRequests"]
         out.update(login=(data.get("viewer") or {}).get("login"), open_issues=repo["issues"]["totalCount"],
                    prs=[_open_pr(n) for n in _nodes(pulls)],
                    prs_more=bool((pulls.get("pageInfo") or {}).get("hasNextPage")))
     for i, branch in enumerate(branches):
-        if repo.get("b%d" % i) is not None:
-            out["by_branch"][branch] = [_epic_pr(n) for n in _nodes(repo["b%d" % i])]
+        conn = repo.get("b%d" % i)
+        if conn is not None:
+            out["by_branch"][branch] = [_epic_pr(n) for n in _nodes(conn)]
+            if (conn.get("pageInfo") or {}).get("hasNextPage"):
+                out["branch_more"].append(branch)
     for i, number in enumerate(numbers):
         if "n%d" % i in repo:
             node = repo["n%d" % i]
@@ -164,8 +167,8 @@ def _ask(cwd: str, batch: tuple, timeout: float, first: bool) -> dict:
 
 def read(cwd: str, branches: list, numbers: list, issues: list, timeout: float = 20.0, budget=None) -> dict:
     """모든 질의를 합친 결과: `login` · `open_issues` · `prs` · `prs_more` · `by_branch`(브랜치 → 에픽 PR 목록) ·
-    `by_number`(번호(int) → 에픽 PR 또는 None) · `issues`(번호(int) → {number, title, state, url}) · `missing`(GitHub 이
-    찾지 못한 PR · 이슈 번호, 정렬한 int 목록) · `cut`(답을 받지 못한 별칭 수) · `cut_reason`(그 까닭 한 줄, 없으면 None).
+    `branch_more`(PR 이 한 쪽에 다 들어오지 않은 브랜치) · `by_number`(번호(int) → 에픽 PR 또는 None) ·
+    `issues`(번호(int) → {number, title, state, url}) · `missing`(GitHub 이 찾지 못한 PR · 이슈 번호, 정렬한 int 목록) · `cut`(답을 받지 못한 별칭 수) · `cut_reason`(그 까닭 한 줄, 없으면 None).
     응답에 없는 별칭과 답을 받지 못한 별칭은 싣지 않는다 — PR 이 없는 브랜치는 빈 목록이다.
     `timeout` 은 질의 하나의 한도(초), `budget` 은 모든 질의를 합친 한도(초, None 이면 `timeout`)다.
     번호 · 이슈 별칭의 NOT_FOUND 만은 질의를 멈추지 않는다 — 그 번호는 `by_number` 에서 None, `issues` 에서 빠지고
@@ -189,6 +192,7 @@ def read(cwd: str, branches: list, numbers: list, issues: list, timeout: float =
             break
         for key in ("by_branch", "by_number", "issues"):
             out[key].update(got[key])
-        out["missing"] += got["missing"]
+        for key in ("missing", "branch_more"):
+            out[key] += got[key]
     out["missing"] = sorted(set(out["missing"]))
     return out

@@ -625,6 +625,8 @@ class InProcess(InProcessRepo):
             ("로드맵 형식 깨짐", {rm(ALPHA): good.replace("- 의존: 없음", "- 의존: 없는것", 1)}, only_alpha),
             ("로드맵 형식 깨짐 — 브랜치 칸이 비었다", {rm(ALPHA): good.replace("- 브랜치: feature/a1", "- 브랜치:", 1)}, only_alpha),
             ("로드맵 형식 깨짐 — 브랜치 칸이 없다", {rm(ALPHA): good.replace("- 브랜치: feature/a1\n", "", 1)}, only_alpha),
+            # 제목이 깨지면 그 에픽이 실리지 않는다 — 앞 값은 화면이 간직한다(lookout_store.test.mjs 의 같은 이름 행)
+            ("에픽 제목 깨짐", {rm(ALPHA): good.replace("### A1 — ", "### A1 ", 1)}, {k: v for k, v in only_alpha.items() if k != "A1"}),
             ("모르는 형식", {rm(ALPHA): good.replace("type: roadmap\n", "type: roadmap\nlayout: 처음보는것\n", 1)}, only_alpha),
             ("설정 오류 — 로드맵 머리말", {rm(ALPHA): good.replace("type: roadmap\n", "type: roadmap\nhuman_gate: 아무거나\n", 1)},
              only_alpha),

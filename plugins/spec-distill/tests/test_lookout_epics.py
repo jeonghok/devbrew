@@ -395,6 +395,10 @@ class Epics(StateRepoCopy):
         self.assertIs(le.epic_prs("B1", ["a", "b"], machine, None, "trunk")[1], False)   # GitHub 을 묻지 않았다
         later = {"by_number": {7: seven}, "by_branch": {}}
         self.assertIs(le.epic_prs("B1", ["b", "a"], machine, later, "trunk")[1], False)   # 뒤 브랜치의 답이 앞의 빈 답을 덮지 않는다
+        cut = {"by_number": {7: seven}, "by_branch": {"b": [eight]}, "branch_more": ["b"]}   # b 의 PR 이 한 쪽에 다 들어오지 않았다
+        prs, got = le.epic_prs("B1", ["a", "b"], machine, cut, "trunk")
+        self.assertEqual(([p["number"] for p in prs], got), ([7, 8], False))
+        self.assertIs(le.epic_prs("B1", ["a", "b"], machine, dict(cut, branch_more=["a"]), "trunk")[1], True)   # a 는 적힌 번호로 읽었다
         self.assertIs(le.epic_prs("B1", [], machine, {"by_number": {}, "by_branch": {}}, "trunk")[1], True)   # 물을 브랜치가 없다
         self.assertIs(le.epic_prs("B1", [], machine, None, "trunk")[1], False)
 

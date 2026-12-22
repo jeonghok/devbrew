@@ -217,6 +217,7 @@ def epic_prs(epic: str, branches: list, machine, gh, default_branch) -> tuple:
     epic_rows = (machine or {}).get(cs.EPIC_PR) or []
     by_number = (gh or {}).get("by_number") or {}
     by_branch = (gh or {}).get("by_branch") or {}
+    more = (gh or {}).get("branch_more") or []   # PR 이 많아 일부만 온 브랜치 — 온 것은 귀속하되 다 읽은 것이 아니다
     out, read = [], gh is not None
     for br in branches:
         number, row = cs.recorded_cache_row(epic_rows, rows, epic, br)
@@ -230,7 +231,7 @@ def epic_prs(epic: str, branches: list, machine, gh, default_branch) -> tuple:
             else:
                 out.append(dict(dict.fromkeys(PR_KEYS), number=_number(number), state="unknown", branch=br))
             continue
-        read = read and bool(default_branch) and br in by_branch
+        read = read and bool(default_branch) and br in by_branch and br not in more
         if not default_branch:
             continue
         if gh is not None and br in by_branch:

@@ -24,7 +24,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mergeCount } from "../herdr/lookout/board.js";
+import { lanes, mergeCount } from "../herdr/lookout/board.js";
 import { KNOWN_SCHEMA, accept, failed, firstPending, notFound, problemsOf, receivedAt } from "../herdr/lookout/store.js";
 
 function doc(over) {
@@ -247,7 +247,7 @@ test("what this collection read of an epic's PRs decides its merge count — the
 // prs_read 거짓, 레포 설정이 깨지면 로드맵 없음)을 내는지는 test_lookout_collect.py 의
 // test_prs_read_when_the_roadmap_cannot_be_read 가 같은 이름의 행으로 본다.
 // 칸은 카드의 머지 수 [머지된 수 | null(모름), 전체, 「이상」] — 그리지 않으면 null.
-test("an epic whose branches could not be computed keeps what was read, and its card shows no count until then (더한 시험)", () => {
+test("an epic whose branches could not be computed keeps what was read, and its card shows no count until then (더한 시험)", () => {   // 결정 B51
   const two = [1, 2].map((number) => ({ number, state: "merged", opened_at: "A", merged_at: "B", url: null, branch: `b${number}` }));
   const why = (ref) => [{ repo: "/w", part: "roadmap", ref, reason: "사유" }];
   const collected = (epic, over = {}) => {
@@ -261,6 +261,12 @@ test("an epic whose branches could not be computed keeps what was read, and its 
   const unknown = (over = {}) => collected({ stage: "알 수 없음", prs: [], prs_read: false, merged: 0, total: 0 },
     { problems: why("docs/roadmaps/alpha/roadmap.md"), ...over });
   const noMap = (over = {}) => collected({}, { roadmaps: [], problems: why(""), ...over });
+  const gone = (problems) => (over = {}) => {                                            // 로드맵은 왔는데 그 에픽이 없다
+    const out = doc({ problems, ...over });
+    out.repos[0].roadmaps[0].epics = [];
+    return out;
+  };
+  const lost = gone(why("docs/roadmaps/alpha/roadmap.md"));
   const count = (state) => {
     const epic = state.doc.repos[0].roadmaps[0]?.epics[0];
     const got = epic ? mergeCount(epic, (state.github_notes["/w/.git"] ?? []).length > 0) : null;
@@ -273,12 +279,21 @@ test("an epic whose branches could not be computed keeps what was read, and its 
     ["로드맵 형식 깨짐 · 앞 값 2/3", unknown, read, null, [2, 3, false]],
     ["로드맵 형식 깨짐 · 정말 PR 없음(0/3)", unknown, none, null, [0, 3, false]],
     ["로드맵 형식 깨짐 · 앞 값 없음", unknown, null, null, [null, 3, false]],
+    ["에픽 제목 깨짐 · 앞 값 2/3", lost, read, null, [2, 3, false]],
+    ["에픽 제목 깨짐 · 정말 PR 없음(0/3)", lost, none, null, [0, 3, false]],
+    ["에픽 제목 깨짐 · 앞 값 없음", lost, null, null, [null, 3, false]],
+    ["짝 — 사유 없이 사라진 에픽은 지운 것이다", gone([]), read, null, [null, 3, false]],
+    ["짝 — 다른 로드맵의 사유", gone(why("docs/roadmaps/beta/roadmap.md")), read, null, [null, 3, false]],
     ["설정 오류 — 레포 설정 · 앞 값 2/3", noMap, read, [2, 3, false], [2, 3, false]],
     ["설정 오류 — 레포 설정 · 앞 값 없음", noMap, null, null, [null, 3, false]],
   ];
   for (const [name, broken, before, during, after] of rows) {
     const bad = accept(before, broken(), { github: true, at: 2 });
     assert.deepEqual(count(bad), during, `${name} · 깨진 동안`);
+    if (broken === unknown) {                                                             // 보드가 붙이는 머지 수도 같다
+      const [alpha] = lanes(new Map([[null, bad]]), []);
+      assert.deepEqual(alpha.unknown.map((e) => [e.id, e.count]), [["E1", null]], `${name} · 보드`);
+    }
     const still = accept(bad, broken(QUIET), { github: false, at: 3 });                  // 깨진 채 거듭 수집해도 그대로다
     assert.deepEqual(count(still), during, `${name} · 깨진 채 묻지 않음`);
     for (const [from, state] of [["바로", bad], ["거듭 깨진 뒤", still]]) {
