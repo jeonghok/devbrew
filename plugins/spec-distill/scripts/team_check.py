@@ -144,6 +144,7 @@ GONE_FRAMING = ("출처 %s 가 지금 HEAD 에 없고 출처 커밋 %s 가 기�
 MOVED_ON = ("옮긴 줄이 지금 HEAD 의 출처 %s 에 같은 글자로 없고 출처 커밋 %s 가 기준 %s 의 조상이 아니다 — 기준 이력 밖의 출처는 "
             "지금 HEAD 의 파일에도 그 줄이 있어야 받는다. 사본의 그 구간을 다시 만들거나 출처의 그 줄을 옮긴 때의 글자로 되돌린다")
 HISTORY_SHALLOW = "얕은 복제라 기준 %s 의 이력을 읽을 수 없어 출처 커밋 %s 가 기준의 조상인지 보지 못했다"
+SHALLOW_GONE = "얕은 복제라 기준 %s 의 이력이 다 있는지 알 수 없다 — 지금 HEAD 에 없는 출처 %s 는 온전한 복제에서만 판정한다"
 
 
 def audit_of(brief_rel: str) -> Optional[str]:
@@ -368,7 +369,7 @@ def check_tree(top: Path, team, base=None) -> tuple:
                 elif (s.source not in (brief_rel, audit_of(brief_rel) if brief_rel else None) and _is_shallow(top)
                       and not _has_file(top, head, s.source)):
                     # HEAD 에 파일이 없는 framing 꼴 출처는 얕은 복제면 조상이라고 확인돼도 검사 불가다(AC1)
-                    unknown.append("%s: %s" % (where, HISTORY_SHALLOW % (ref, s.commit[:12])))
+                    unknown.append("%s: %s" % (where, SHALLOW_GONE % (ref, s.source)))
                     continue
                 if _span(blob, s) != s.body:
                     errors.append("%s: 출처의 그 줄들과 바이트가 다르다" % where)

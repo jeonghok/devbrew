@@ -1769,6 +1769,7 @@ assert_eq "$(shalcheck)" "0" "AC1 얕은 복제: 만든 그대로의 사본은 r
 plant "$T/shal" "$SHALO" docs/x/gone-seed.audit.md "$gone_commit" 7 7
 assert_eq "$(shalcheck)" "3" "AC1 얕은 복제 · 지운 기록: rc 3"
 assert_contains "$(cat "$T/chk.txt")" "얕은 복제라 기준" "AC1 얕은 복제: 사유"
+assert_contains "$(cat "$T/chk.txt")" "의 이력이 다 있는지 알 수 없다 — 지금 HEAD 에 없는 출처 docs/x/gone-seed.audit.md 는 온전한 복제에서만 판정한다" "AC1 얕은 복제: 조상이 확인된 때는 조상을 못 봤다고 말하지 않는다"
 cp "$T/shal.o" "$SHALO"
 plant "$T/shal" "$SHALO" docs/x/fake-seed.audit.md "$(git -C "$T/shal" rev-parse HEAD)" 7 7
 assert_eq "$(shalcheck)" "0" "AC1 얕은 복제 · 지금 HEAD 에 있는 framing 꼴 파일의 구간: rc 0"
