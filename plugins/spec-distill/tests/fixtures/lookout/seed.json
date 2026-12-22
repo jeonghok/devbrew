@@ -509,7 +509,7 @@
          "receives": [],
          "gives": [],
          "prs": [],
-         "prs_read": true,
+         "prs_read": false,
          "merged": 0,
          "total": 0
         },

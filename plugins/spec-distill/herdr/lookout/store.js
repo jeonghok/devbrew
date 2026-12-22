@@ -21,8 +21,9 @@ function owns(repo, p) {
 // 에픽의 PR 과 머지 수. 수집기가 이번에 이 에픽의 답을 모두 받았으면(`prs_read` 가 참) 이번 값 그대로다(결정 B49).
 // 아니면 이번 PR(대개 지휘자의 PR 기록에서 온 것)에 앞 값의 PR 을 잇는다: 이번에 없는 PR 은 덧붙이고, 비어 있는 시각 ·
 // 주소와 모르는 상태(`unknown`)는 앞의 것을 쓴다. 머지됐다고 알던 PR 은 기록이 낡아 다른 상태를 내도 되돌리지 않는다.
-// 이은 것이 있으면 머지 수를 수집기와 같은 셈(상태가 merged 인 PR 의 수)으로 다시 센다. 앞에서도 답을 받은 적이 없으면
-// `prs_unread` 를 붙인다 — 그 에픽의 머지 수 0 은 모르는 것이다(결정 B48).
+// 이은 것이 있으면 머지 수를 수집기와 같은 셈(상태가 merged 인 PR 의 수)으로 다시 센다. 다만 전체 수가 0 이면(로드맵이 깨져
+// 브랜치를 모른다) PR 만 잇고 세지 않는다 — 견줄 전체 수가 없어 카드에 그리지 않고, 고쳐진 뒤의 수집이 이은 PR 로 센다.
+// 앞에서도 답을 받은 적이 없으면 `prs_unread` 를 붙인다 — 그 에픽의 머지 수 0 은 모르는 것이다(결정 B48).
 function carryPrs(epic, old) {
   if (epic.prs_read === true) return epic;
   const prsBefore = byKey(old?.prs, "number");
@@ -43,7 +44,7 @@ function carryPrs(epic, old) {
   const carried = list(old?.prs).filter((pr) => isObject(pr) && !seen.has(pr.number));
   const all = [...prs, ...carried];
   const out = { ...epic, prs: all };
-  if (kept || carried.length > 0) out.merged = all.filter((pr) => isObject(pr) && pr.state === "merged").length;
+  if ((kept || carried.length > 0) && epic.total !== 0) out.merged = all.filter((pr) => isObject(pr) && pr.state === "merged").length;
   if (!old || old.prs_unread === true) out.prs_unread = true;
   return out;
 }

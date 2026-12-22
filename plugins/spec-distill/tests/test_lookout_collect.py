@@ -26,7 +26,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conductor_branch_fixture import ALPHA, BETA, ENV, StateRepo, rm  # noqa: E402
+from conductor_branch_fixture import ALPHA, BETA, ENV, StateRepo, rm, roadmap_text  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import control_plane as cp  # noqa: E402
 
@@ -590,6 +590,59 @@ class InProcess(InProcessRepo):
             with self.subTest(name):
                 got_state, got, problems = read(**how)
                 self.assertEqual((got_state, got), (state, want), problems)
+
+    def test_prs_read_when_the_roadmap_cannot_be_read(self):   # 결정 B49 — 위 표의 이어지는 행. gh 의 답만 가짜다
+        """브랜치를 모르는 블록은 빈 목록으로 온다. 그 블록을 손으로 만들지 않고 로드맵 · 설정을 깨뜨려 진짜 상태 계산이
+        내게 한다. 깨진 동안 거짓이고, 고친 뒤 묻지 않은 수집에서도 거짓이다. 정말 브랜치가 없는 블록(확인 · 결정)은 참이다."""
+        lc = self.lc
+        ok_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_number": {}, "issues": {},
+                 "missing": [], "cut": 0,
+                 "by_branch": {b: [{"number": n, "state": "merged", "opened_at": "A", "merged_at": "B", "url": None, "branch": b,
+                                    "base": "trunk", "cross_repo": False}]
+                               for n, b in ((1, "feature/a1"), (2, "feature/a2"), (3, "feature/b1"))}}
+        decision = ("### A3 — 정하기\n- 의도: 가\n- 범위:\n  - 한다: x\n  - 안 한다: y\n- 의존: 없음\n- 완료: 결정 기록\n"
+                    "- 묶음: 없음\n- 경로 예약: 없음\n- 발화: S1\n- 항목: K1\n\n")
+        good = roadmap_text("알파 — 로드맵", self.ALPHA_BLOCKS + decision)
+
+        def put(files):                                     # 원격은 file:// 일 때만 받는다
+            self.g("remote", "set-url", "origin", "file://%s" % self.o)
+            self.put(files)
+            self.g("remote", "set-url", "origin", ORIGIN)
+
+        def read(github=True):
+            """{에픽: (단계가 「알 수 없음」 인가, prs_read, 머지된 수, 전체 수)}"""
+            with mock.patch.object(lc.lg, "read", return_value=ok_gh):
+                got = lc.collect([str(self.w)], github=github)
+            return {e["id"]: (e["stage"] == "알 수 없음", e["prs_read"], e["merged"], e["total"])
+                    for r in got["repos"][0]["roadmaps"] for e in r["epics"]}, got["problems"]
+
+        put({rm(ALPHA): good})
+        answered = {"A1": (False, True, 1, 1), "A2": (False, True, 1, 1), "A3": (False, True, 0, 0), "B1": (False, True, 1, 1)}
+        quiet = {"A1": (False, False, 0, 1), "A2": (False, False, 0, 1), "A3": (False, False, 0, 0), "B1": (False, False, 0, 1)}
+        lost = (True, False, 0, 0)
+        only_alpha = {"A1": lost, "A2": lost, "A3": lost, "B1": answered["B1"]}
+        rows = [
+            ("로드맵 형식 깨짐", {rm(ALPHA): good.replace("- 의존: 없음", "- 의존: 없는것", 1)}, only_alpha),
+            ("로드맵 형식 깨짐 — 브랜치 칸이 비었다", {rm(ALPHA): good.replace("- 브랜치: feature/a1", "- 브랜치:", 1)}, only_alpha),
+            ("로드맵 형식 깨짐 — 브랜치 칸이 없다", {rm(ALPHA): good.replace("- 브랜치: feature/a1\n", "", 1)}, only_alpha),
+            ("모르는 형식", {rm(ALPHA): good.replace("type: roadmap\n", "type: roadmap\nlayout: 처음보는것\n", 1)}, only_alpha),
+            ("설정 오류 — 로드맵 머리말", {rm(ALPHA): good.replace("type: roadmap\n", "type: roadmap\nhuman_gate: 아무거나\n", 1)},
+             only_alpha),
+            # 레포 설정이 깨지면 지도가 없다 — 로드맵을 하나도 싣지 않으므로 참이 나갈 에픽도 없다
+            ("설정 오류 — 레포 설정", {".devbrew.md": "---\nstate_branch: 아무거나\n---\n"}, {}),
+        ]
+        fixed = {rm(ALPHA): good, ".devbrew.md": "---\nparallel_default: 3\n---\n"}
+        for name, files, want in rows:
+            with self.subTest(name):
+                put(dict(fixed, **{"note.md": name}))
+                got, problems = read()
+                self.assertEqual(got, answered, problems)   # 양성 대조 — 깨지기 전에는 모두 받았다
+                put(files)
+                got, problems = read()
+                self.assertEqual(got, want, problems)
+                put(fixed)
+                got, problems = read(github=False)
+                self.assertEqual(got, quiet, problems)
 
 
 class Budgets(InProcessRepo):

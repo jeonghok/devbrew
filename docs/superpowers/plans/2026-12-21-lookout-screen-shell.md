@@ -121,7 +121,7 @@
 
 ## 자료의 꼴
 
-**수집기 출력(`schema` 2)** — 계획 1 문서의 「출력 꼴」 에서 셋만 달라진다: `schema` 가 2 이고, `sessions[]` 에 `waiting_for`(`claude agents --json` 의 `waitingFor` 글 그대로, 없으면 null)가 더해지고(결정 B32), `epics[]` 에 `prs_read`(참 · 거짓)가 더해진다(결정 B49). `prs_read` 는 이번 수집에서 이 에픽의 모든 브랜치에 대해 GitHub 의 PR 답을 받아 귀속까지 했는지다. GitHub 을 묻지 않은 수집 · 첫 질의의 실패 · 뒤 질의가 끊겨 그 에픽의 브랜치나 적힌 번호의 답이 없는 때 · 기본 브랜치를 몰라 귀속하지 못한 때 · 지휘자의 기록을 읽지 못한 때는 거짓이다. 답이 「그런 PR 없음」 이면 받은 것이다. `doc` 명령의 `schema` 도 같은 상수라 2 가 된다.
+**수집기 출력(`schema` 2)** — 계획 1 문서의 「출력 꼴」 에서 셋만 달라진다: `schema` 가 2 이고, `sessions[]` 에 `waiting_for`(`claude agents --json` 의 `waitingFor` 글 그대로, 없으면 null)가 더해지고(결정 B32), `epics[]` 에 `prs_read`(참 · 거짓)가 더해진다(결정 B49). `prs_read` 는 이번 수집에서 이 에픽의 모든 브랜치에 대해 GitHub 의 PR 답을 받아 귀속까지 했는지다. GitHub 을 묻지 않은 수집 · 첫 질의의 실패 · 뒤 질의가 끊겨 그 에픽의 브랜치나 적힌 번호의 답이 없는 때 · 기본 브랜치를 몰라 귀속하지 못한 때 · 지휘자의 기록을 읽지 못한 때 · 로드맵이나 설정이 깨져 에픽의 브랜치를 모르는 때는 거짓이다. 답이 「그런 PR 없음」 이면 받은 것이다. `doc` 명령의 `schema` 도 같은 상수라 2 가 된다.
 
 **화면 안의 값** — 아래 이름은 모듈 사이의 약속이다. 과제의 Interfaces 가 이 이름을 쓴다.
 
@@ -975,7 +975,7 @@ git commit -m "feat(spec-distill): Lookout 이 herdr 의 터미널 정보에서 
   - `schema`: `doc.schema` 가 `KNOWN_SCHEMA` 보다 크면 `"newer"`, 작으면 `"older"`, 같으면 `"same"`.
   - GitHub 을 묻지 않은 수집(`github: false`)이면 레포마다(`common` 으로 맞춘다) 앞 값을 잇는다: `github` · `github_state` 는 앞의 것, 로드맵(`key`)의 `issues` 는 앞의 것. `github_at` · `github_notes` 는 그대로 둔다.
   - GitHub 을 물은 수집이면 `github_at` 은 `at`, `github_notes` 는 레포마다 그 레포의 `part: "github"` 사유 글들. 그 레포의 `github_state` 가 `"failed"` 이고 앞 값의 `github` 이 있으면 앞의 `github` 을 두고, 로드맵의 `issues` 도 앞의 것을 둔다.
-  - 에픽(`id`)의 PR 과 머지 수는 수집기가 낸 `prs_read` 만 보고 가른다(결정 B49). 참이면 이번 값 그대로다. 참이 아니면(칸이 없는 옛 수집기도) 이번 PR 에 앞 값을 잇는다: 이번에 없는 PR(`number`)은 덧붙이고, `opened_at` · `merged_at` · `url` 이 null 이거나 상태가 `unknown` 이면 앞의 것을 쓰고, 머지됐다고 알던 PR 은 PR 캐시가 다른 상태를 내도 머지된 것으로 둔다. 이은 것이 있으면 `merged` 를 다시 센다. 앞에서도 답을 받은 적이 없으면 `prs_unread: true` 를 붙인다(화면 안의 칸 — 수집기 출력에는 없다).
+  - 에픽(`id`)의 PR 과 머지 수는 수집기가 낸 `prs_read` 만 보고 가른다(결정 B49). 참이면 이번 값 그대로다. 참이 아니면(칸이 없는 옛 수집기도) 이번 PR 에 앞 값을 잇는다: 이번에 없는 PR(`number`)은 덧붙이고, `opened_at` · `merged_at` · `url` 이 null 이거나 상태가 `unknown` 이면 앞의 것을 쓰고, 머지됐다고 알던 PR 은 PR 캐시가 다른 상태를 내도 머지된 것으로 둔다. 이은 것이 있으면 `merged` 를 다시 센다(`total` 이 0 이면 PR 만 잇고 세지 않는다). 앞에서도 답을 받은 적이 없으면 `prs_unread: true` 를 붙인다(화면 안의 칸 — 수집기 출력에는 없다).
   - 사유가 실린 로드맵은 앞 값을 둔다: 앞 자료에 있던 로드맵이 새 자료에 없고, 그 레포의 `problems` 에 `part: "roadmap"` 이고 `ref` 가 그 로드맵의 `path` 이거나 `""` 인 줄이 있으면, 앞의 로드맵 항목을 `stale: true` 와 함께 넣는다. 사유 없이 사라진 로드맵은 넣지 않는다.
   - 세션을 싣지 못한 레포: 그 레포에 걸린 `part: "sessions"` 줄이 있으면(`repo` 가 null 인 줄은 모든 레포에 걸린다 — 세션 목록 자체를 받지 못했다) 그 레포에 `sessions_unread: true` 를 붙이고, 앞 자료에 같은 `common` 의 레포가 있으면 `sessions` 는 앞의 것을 둔다.
   - 레포의 `name` · `top` · `github_url` 이 null 이면 앞 자료의 같은 레포 값을 쓴다(읽기를 시작하지 못한 레포는 이 칸들이 비어 온다 — Task 3 · 넘김 글 2).

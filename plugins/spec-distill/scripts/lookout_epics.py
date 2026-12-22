@@ -316,7 +316,9 @@ def _epic(cwd, deadline, b, fields, atlas, report, gh, rel, problems) -> dict:
         if bundle_text is None and not _absent(cwd, deadline, atlas.get("default_commit"), b["bundle"]):
             problems.append(("epic", ref, "묶음을 읽지 못했다: %s" % b["bundle"]))
     branches = b.get("branches") or []
-    if report.get("machine_error"):   # 적힌 번호를 확인하지 못했다 — 귀속하지 않는다(사유는 로드맵 줄)
+    # 상태 계산이 풀지 못한 블록(로드맵 형식 깨짐 · 모르는 형식 · 설정 오류)의 빈 목록은 「브랜치 없음」 이 아니라 「모름」 이다
+    branches_unknown = not branches and b.get("stage") == RS.team_status.UNKNOWN
+    if report.get("machine_error") or branches_unknown:   # 적힌 번호나 브랜치를 모른다 — 귀속하지 않는다(사유는 로드맵 줄)
         prs, read = [], False
     else:
         prs, read = epic_prs(b.get("id"), branches, report.get("machine"), gh, atlas.get("default_branch"))

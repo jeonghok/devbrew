@@ -243,6 +243,53 @@ test("what this collection read of an epic's PRs decides its merge count — the
   }
 });
 
+// 위 표의 이어지는 행 — 상태 계산이 에픽의 브랜치를 알아내지 못한 수집. 수집기가 이 꼴(단계 「알 수 없음」 · 브랜치 없음 ·
+// prs_read 거짓, 레포 설정이 깨지면 로드맵 없음)을 내는지는 test_lookout_collect.py 의
+// test_prs_read_when_the_roadmap_cannot_be_read 가 같은 이름의 행으로 본다.
+// 칸은 카드의 머지 수 [머지된 수 | null(모름), 전체, 「이상」] — 그리지 않으면 null.
+test("an epic whose branches could not be computed keeps what was read, and its card shows no count until then (더한 시험)", () => {
+  const two = [1, 2].map((number) => ({ number, state: "merged", opened_at: "A", merged_at: "B", url: null, branch: `b${number}` }));
+  const why = (ref) => [{ repo: "/w", part: "roadmap", ref, reason: "사유" }];
+  const collected = (epic, over = {}) => {
+    const out = doc(over);
+    if (out.repos[0].roadmaps[0]) Object.assign(out.repos[0].roadmaps[0].epics[0], epic);
+    return out;
+  };
+  const QUIET = { github: null, github_state: "skipped" };
+  const answered = (prs) => collected({ prs, prs_read: true, merged: prs.length, total: 3 });
+  const quiet = () => collected({ prs: [], prs_read: false, merged: 0, total: 3 }, QUIET);
+  const unknown = (over = {}) => collected({ stage: "알 수 없음", prs: [], prs_read: false, merged: 0, total: 0 },
+    { problems: why("docs/roadmaps/alpha/roadmap.md"), ...over });
+  const noMap = (over = {}) => collected({}, { roadmaps: [], problems: why(""), ...over });
+  const count = (state) => {
+    const epic = state.doc.repos[0].roadmaps[0]?.epics[0];
+    const got = epic ? mergeCount(epic, (state.github_notes["/w/.git"] ?? []).length > 0) : null;
+    return got && [got.merged, got.total, got.atLeast];
+  };
+  const read = accept(null, answered(two), { github: true, at: 1 });
+  const none = accept(null, answered([]), { github: true, at: 1 });
+  const rows = [
+    // 깨진 수집, 앞 값, 깨진 동안, 고친 뒤 묻지 않은 수집
+    ["로드맵 형식 깨짐 · 앞 값 2/3", unknown, read, null, [2, 3, false]],
+    ["로드맵 형식 깨짐 · 정말 PR 없음(0/3)", unknown, none, null, [0, 3, false]],
+    ["로드맵 형식 깨짐 · 앞 값 없음", unknown, null, null, [null, 3, false]],
+    ["설정 오류 — 레포 설정 · 앞 값 2/3", noMap, read, [2, 3, false], [2, 3, false]],
+    ["설정 오류 — 레포 설정 · 앞 값 없음", noMap, null, null, [null, 3, false]],
+  ];
+  for (const [name, broken, before, during, after] of rows) {
+    const bad = accept(before, broken(), { github: true, at: 2 });
+    assert.deepEqual(count(bad), during, `${name} · 깨진 동안`);
+    const still = accept(bad, broken(QUIET), { github: false, at: 3 });                  // 깨진 채 거듭 수집해도 그대로다
+    assert.deepEqual(count(still), during, `${name} · 깨진 채 묻지 않음`);
+    for (const [from, state] of [["바로", bad], ["거듭 깨진 뒤", still]]) {
+      const fixed = accept(state, quiet(), { github: false, at: 4 });
+      assert.deepEqual(count(fixed), after, `${name} · 고친 뒤 묻지 않음 · ${from}`);
+      assert.deepEqual(count(accept(fixed, quiet(), { github: false, at: 5 })), after, `${name} · 그다음 묻지 않음 · ${from}`);
+      assert.deepEqual(count(accept(fixed, answered(two), { github: true, at: 6 })), [2, 3, false], `${name} · 다시 읽음 · ${from}`);
+    }
+  }
+});
+
 test("a merge only the conductor's record knows is never dropped, and an old collector reads as not answered (더한 시험)", () => {
   const merged = (number) => ({ number, state: "merged", opened_at: null, merged_at: null, url: null, branch: `b${number}` });
   const with_ = (prs, over = {}) => {

@@ -409,6 +409,18 @@ class Epics(StateRepoCopy):
         report["machine"], report["machine_error"] = None, "3줄: 읽지 못한 줄 'x'"   # 짝 — 지휘자의 기록이면 거짓이다
         self.assertIs(self.entry(atlas=atlas, gh=gh)[0]["epics"][0]["prs_read"], False)
 
+    def test_prs_read_of_an_unknown_stage_follows_its_branches(self):
+        """단계가 「알 수 없음」 이어도 브랜치를 아는 블록은 답을 받은 대로다 — 모르는 것은 브랜치 목록까지 빈 블록뿐이다."""
+        gh = {"by_number": {}, "issues": {}, "by_branch": {"feature/b1": [gh_pr(3, "merged")]}}
+        atlas = self.atlas()
+        block = self.report(atlas)["blocks"][0]
+        for stage, branches, want in (("알 수 없음", ["feature/b1"], (True, 1, 1)), ("알 수 없음", [], (False, 0, 0)),
+                                      ("준비", [], (True, 0, 0))):
+            with self.subTest(stage=stage, branches=branches):
+                block.update(stage=stage, branches=branches)
+                got = self.entry(atlas=atlas, gh=gh, machine={"PR": [], cs.EPIC_PR: []})[0]["epics"][0]
+                self.assertEqual((got["prs_read"], got["merged"], got["total"]), want)
+
     # ── 마지막 리뷰의 고침 ──
 
     def lose(self, commit: str, path: str):
