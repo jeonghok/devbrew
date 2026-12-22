@@ -18,7 +18,7 @@ function owns(repo, p) {
   return typeof p.repo === "string" && (p.repo === repo.top || list(repo.folders).includes(p.repo));
 }
 
-// GitHub 을 묻지 않은 수집 — 로드맵의 이슈와 에픽 PR 의 GitHub 칸을 앞 값으로.
+// GitHub 을 묻지 않았거나 조회가 실패한 수집 — 로드맵의 이슈와 에픽 PR 의 GitHub 칸을 앞 값으로.
 // 이 수집은 PR 을 PR 캐시에서만 찾는다. 캐시에 없는 PR 은 앞 값을 덧붙이고, 캐시가 상태를 모르는 PR(`unknown`)은
 // 앞 값의 상태를 쓴다. 그렇게 이은 것이 있으면 머지 수를 수집기와 같은 셈(상태가 merged 인 PR 의 수)으로 다시 센다.
 function keepRoadmapGithub(roadmap, before) {
@@ -63,6 +63,7 @@ function acceptRepo(repo, before, problems, github) {
       roadmaps = roadmaps.map((r) => keepRoadmapGithub(r, roadmapsBefore.get(r.key)));
     } else if (out.github_state === "failed" && before.github) {
       out.github = before.github;
+      roadmaps = roadmaps.map((r) => keepRoadmapGithub(r, roadmapsBefore.get(r.key)));
     }
     const now = new Set(roadmaps.map((r) => r.key));
     const why = mine.filter((p) => p.part === "roadmap");

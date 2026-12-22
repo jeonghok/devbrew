@@ -151,6 +151,29 @@ test("a failed github read keeps the last github block", () => {
   assert.deepEqual(bad.github_notes["/w/.git"], ["인증"]);
 });
 
+test("a failed github read keeps each epic's PRs, merge count and issues too (더한 시험)", () => {      // 결정 13 · B34
+  const merged = { state: "merged", merged_at: "2026-05-05T00:00:00Z" };
+  const lost = { github: null, github_state: "failed", issues: [], problems: [{ repo: "/w", part: "github", ref: "", reason: "인증" }] };
+  const none = () => {                                          // 조회가 실패한 수집 — PR 캐시도 비어 있다
+    const out = doc(lost);
+    for (const epic of out.repos[0].roadmaps[0].epics) Object.assign(epic, { prs: [], merged: 0 });
+    return out;
+  };
+  const alpha = (state) => state.doc.repos[0].roadmaps[0];
+  const seen = (state) => [alpha(state).epics[0].merged, alpha(state).epics[0].prs.map((p) => p.number), alpha(state).issues];
+  const first = accept(null, doc({ pr: merged }), { github: true, at: 1 });
+  const bad = accept(first, none(), { github: true, at: 2 });
+  assert.deepEqual(seen(bad), [1, [7], [{ number: 5 }]]);
+  assert.deepEqual(bad.github_notes["/w/.git"], ["인증"]);       // 「이상」 이 붙는 근거는 그대로다
+  assert.deepEqual(seen(accept(bad, none(), { github: false, at: 3 })), [1, [7], [{ number: 5 }]]);   // 그다음 수집에도 이어진다
+  const back = accept(bad, none(), { github: true, at: 4 });
+  assert.deepEqual(seen(back), [1, [7], [{ number: 5 }]]);       // 거듭 실패해도 이어진다
+  const read = none();
+  Object.assign(read.repos[0], { github: { login: "me", open_issues: 0, prs: [], prs_more: false }, github_state: "ok" });
+  assert.deepEqual(seen(accept(back, read, { github: true, at: 5 })), [0, [], []]);                   // 읽히면 읽은 대로
+  assert.deepEqual(seen(accept(null, none(), { github: true, at: 1 })), [0, [], []]);                 // 앞 값이 없으면 빈 채로
+});
+
 test("failed keeps the document and says why; notFound has no document", () => {   // Review Focus 2
   const first = accept(null, doc({}), { github: true, at: 1 });
   const bad = failed(first, "출력이 JSON 이 아니다");
