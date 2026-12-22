@@ -723,7 +723,7 @@ def impl_done(doc_text: str, plan_rel: str) -> bool:
     return any(h == want for h in _headings(doc_text))
 
 
-# 에픽 설계문서(또는 산출물)의 절 — 지휘자가 쓰고 상태 계산 · 화면이 읽는다.
+# 에픽 설계문서(또는 산출물)의 절 — 리더가 쓰고 상태 계산 · 화면이 읽는다.
 RULINGS_HEADING = "## 판정"
 RECORD_HEADING = "## 지휘 기록"
 # 기본 브랜치 참조 — 상태 계산 · 화면 · 스위트 대조가 이 한 곳을 쓴다(계획 1 미룸: 두 스크립트에 겹쳤다).
@@ -731,7 +731,7 @@ DEFAULT_REF = "refs/remotes/origin/HEAD"
 NO_DEFAULT = ("기본 브랜치를 알 수 없다 — origin/HEAD 가 없다. `git remote set-head origin --auto` 로 만든 뒤 "
               "다시 계산한다")
 NO_ORIGIN = "기본 브랜치를 알 수 없다 — origin 원격이 없다. git remote add origin <URL> 로 더한 뒤 git remote set-head origin --auto 를 돈다"
-# `## 지휘 기록` 의 spec 승인 줄 — 지휘자가 `- spec 승인 · <YYYY-MM-DD> · 「<고른 선택지 원문>」` 로 쓴다.
+# `## 지휘 기록` 의 spec 승인 줄 — 리더가 `- spec 승인 · <YYYY-MM-DD> · 「<고른 선택지 원문>」` 로 쓴다.
 APPROVAL_PREFIX = "- spec 승인 · "
 APPROVAL_DENY = ("승인 대기", "승인 전", "승인 거절", "승인하지 않", "승인 안", "미승인", "않", "철회", "취소", "보류",
                  "요청", "필요", "기다", "아니", "못", "아님", "아닌", "무효", "예정")

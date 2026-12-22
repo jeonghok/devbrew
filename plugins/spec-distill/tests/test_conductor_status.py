@@ -56,7 +56,7 @@ class Shape(StatusRepo):
         CS.sync(self.w, rm(ALPHA), SID, now=T0)
         base = self.g("rev-parse", "origin/trunk")[:8]
         self.assertEqual(self.status_text(), (
-            "# STATUS — 알파 — 로드맵\n\n- 로드맵: %s\n- 계산: 2026-11-19 02:30 +0900 · 기준 커밋 %s · 지휘 세션 aaaa1111\n\n"
+            "# STATUS — 알파 — 로드맵\n\n- 로드맵: %s\n- 계산: 2026-11-19 02:30 +0900 · 기준 커밋 %s · 리더 세션 aaaa1111\n\n"
             "## 에픽\n- A1 가 · 나 · 준비 · 의존 완료 · 브랜치 없음\n- A2 다 · 준비 · 의존 완료 · 브랜치 없음\n\n"
             "## 열린 PR\n- 없음\n\n## 기다리는 질문\n- 없음\n\n## 작업\n- 없음\n\n"
             "## 안 올린 규칙 고침\n- 0줄\n") % (rm(ALPHA), base))
@@ -179,7 +179,7 @@ class Sync(StatusRepo):
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.snap(), before)
         self.assertEqual(self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o), CB.local_tip(self.w, ALPHA))
-        self.assertRegex(self.status_text(), r"- 계산: \d{4}-\d{2}-\d{2} \d{2}:\d{2} [+-]\d{4} · 기준 커밋 [0-9a-f]{8} · 지휘 세션 aaaa1111\n")
+        self.assertRegex(self.status_text(), r"- 계산: \d{4}-\d{2}-\d{2} \d{2}:\d{2} [+-]\d{4} · 기준 커밋 [0-9a-f]{8} · 리더 세션 aaaa1111\n")
         rc, out = cli(self.w, "sync", "--roadmap", rm(ALPHA), "--session", OTHER)
         self.assertEqual(rc, 5, out)
 

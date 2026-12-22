@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""conductor_ledger.py — 지휘자의 쓰기 · 자원 · 기록 절 · 감사 후보(R5 설계 §2 · §5).
+"""conductor_ledger.py — 리더의 쓰기 · 자원 · 기록 절 · 감사 후보(R5 설계 §2 · §5).
 
 기계 상태(`conductor_state.py` 형식) 쓰기는 세션 표지를 쥔 세션만 한다. 이어 가기에 필요한 기록은 에픽 설계문서의
-절(`## 판정` · `## 구현 대조 — <계획>` · `## 지휘 기록`)에 쓰고, 커밋은 지휘자가 한다(이 스크립트는 커밋하지 않는다).
+절(`## 판정` · `## 구현 대조 — <계획>` · `## 지휘 기록`)에 쓰고, 커밋은 리더가 한다(이 스크립트는 커밋하지 않는다).
 team 형식(머리말 `layout: team`) 로드맵의 과제 폴더 안 문서를 `--spec` 으로 받으면 `record` · `flush` 는 그 과제
 INTENT.md 의 `## 결정 기록` 에 쓰고 `write-sections` 는 쓰지 않고 알린다 — 커밋은 리더가 한다.
 team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --section "쌓인 기록"` · `drop` · `pending` · `flush`)은 상태 브랜치의
@@ -18,7 +18,7 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
   pr-record  --roadmap R [--session S] --epic E --pr <PR> [--drop]   대조한 에픽 PR 번호 줄과 PR 캐시 줄을 쓴다(--drop 은 지운다)
   (Task 5~7 이 자원 · 기록 절 · 감사 명령을 더한다)
   ask-head --human K --roadmap R --job J [--plan n]    사람 줄 질문 머리 한 줄(team 형식). 0 · 1 · 2 · 3
-  record --human K --roadmap R --job J [--plan n] [--gate G]   지휘 세션 기록의 질문 창 답에서만 사람 줄을 적는다.
+  record --human K --roadmap R --job J [--plan n] [--gate G]   리더 세션 기록의 질문 창 답에서만 사람 줄을 적는다.
                                                        0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 확인 못 함
   human-check --roadmap R --job J                      그 과제의 사람 줄마다 대조 판정 · 있어야 하는데 없는 줄(team 형식). 아무것도 쓰지 않는다.
                                                        0 모두 지남 · 1 그 밖 · 2 사용법 · 3 읽지 못함
@@ -208,7 +208,7 @@ def pid_alive(pid: int) -> bool:
 def may_unlock(reason: Optional[str], alive: Callable[[int], bool], explicit: bool = False,
                own: bool = True) -> Tuple[bool, str]:
     """잠금을 풀어도 되나. Claude agent 잠금이 아니면 어떤 경우에도 풀지 않는다. 주인이 죽었으면 푼다. 살아 있으면
-    explicit(지휘자가 agent 가 돌아온 것을 알고 --unlock 을 준 것)일 때만 푼다. alive 가 예외를 내면 풀지 않는다.
+    explicit(리더가 agent 가 돌아온 것을 알고 --unlock 을 준 것)일 때만 푼다. alive 가 예외를 내면 풀지 않는다.
     own 이 False(중첩 worktree 의 잠금 — --unlock 이 닿지 않는다)면 사유에 --unlock 을 권하지 않는다."""
     if reason is None:
         return True, "잠기지 않음"
@@ -286,7 +286,7 @@ REVIEW_PACK_DIR = "review"
 FILES_DIR = "files"                      # 기계 상태 자원 폴더 — <기계 상태 폴더>/files/<종류>/<이름>
 FILE_KINDS = ("tmp", "relay", "report")  # agent 몫 임시 폴더 · 옮김 기록 · 하위 보고
 def disposable_kind(root, roadmap: str, path: Path, follow: bool = True):
-    """지휘자가 직접 만든 일회용만 「merge」(스위트 대조 사본) · 「pack」(리뷰 묶음) · 「file」(자원 폴더의 바로 아래
+    """리더가 직접 만든 일회용만 「merge」(스위트 대조 사본) · 「pack」(리뷰 묶음) · 「file」(자원 폴더의 바로 아래
     항목 — `resource-dir` 이 만든 것) — 그 밖은 None. follow=False 면 마지막 이름의 링크를 따라가지 않고 링크 자리로 판정한다."""
     mdir = mpath(root, roadmap).parent.resolve()
     rp = path.resolve() if follow else path.parent.resolve() / path.name
@@ -1090,7 +1090,7 @@ def c_cleanup_check(root, a) -> int:
         print("worktree 가 아니다: %s" % path)
         return 2
     if a.roadmap and not path.is_symlink() and disposable_kind(root, a.roadmap, path):
-        print("일회용(지휘자가 만든 사본 · 묶음 · 자원 폴더 항목) — 확인 없이 지운다: %s" % path)
+        print("일회용(리더가 만든 사본 · 묶음 · 자원 폴더 항목) — 확인 없이 지운다: %s" % path)
         return 0
     try:
         require_user_worktree(root, path)
@@ -1108,7 +1108,7 @@ def c_cleanup_check(root, a) -> int:
 
 def _remove_worktree(root, w: dict, done: list, force: bool = False) -> None:
     """worktree 하나를 지운다 — 잠겼으면 풀고 `git worktree remove`. 한 일은 done 에 (경로, 푼 잠금) 으로 남긴다.
-    force 는 지휘자가 직접 만든 스위트 대조 사본만 준다 — 사용자 · agent worktree 는 주지 않는다."""
+    force 는 리더가 직접 만든 스위트 대조 사본만 준다 — 사용자 · agent worktree 는 주지 않는다."""
     unlocked = False
     if w["locked"] is not None:
         rc, _o, err = git(root, "worktree", "unlock", w["path"])
@@ -1322,7 +1322,7 @@ def c_record(root, a) -> int:
         print("적었다(커밋은 리더가) — %s 의 결정 기록: %s" % (intent, _bullet(line)))
         return 0
     write_atomic(path, insert_record(_read(path), line))
-    print("적었다(커밋은 지휘자가) — %s: %s" % (path, line))
+    print("적었다(커밋은 리더가) — %s: %s" % (path, line))
     return 0
 
 
@@ -1330,7 +1330,7 @@ def c_record(root, a) -> int:
 
 HUMAN_ONLY = "team 형식 로드맵에서만 쓴다"
 HUMAN_TAIL = " — 세션 기록의 꼴이 바뀐 것이면 레포 설정 human_gate: 끔 으로 연다"
-NO_ANSWER = "쓰지 않았다 — 머리 %s 로 시작하는 질문 창 답이 지휘 세션 기록에 없다"
+NO_ANSWER = "쓰지 않았다 — 머리 %s 로 시작하는 질문 창 답이 리더 세션 기록에 없다"
 DUP_QUESTION = " — 같은 글의 질문이 둘인 호출이 있어 쓰지 않았다"
 _PLAN_ARG = re.compile(r"[1-9][0-9]*")
 
@@ -1814,7 +1814,7 @@ def c_write_sections(root, a) -> int:
     if not [l for l in rulings if l[2:].strip()]:
         raise Fail(3, "판정 줄 — 셀 수 없음(판정 파일에 판정이 없다) — 쓰지 않았다")
     write_atomic(path, insert_sections(_read(path), a.plan, rulings, a.impl_line, a.counts))
-    print("판정 %d줄과 구현 대조 절을 썼다(커밋 · push 는 지휘자가) — %s" % (len(rulings), path))
+    print("판정 %d줄과 구현 대조 절을 썼다(커밋 · push 는 리더가) — %s" % (len(rulings), path))
     return 0
 
 
@@ -1851,7 +1851,7 @@ def c_flush(root, a) -> int:
     write_atomic(path, text)
     update(root, a.roadmap, a.session, lambda d: d.__setitem__(
         "쌓인 기록", [r for r in d["쌓인 기록"] if not (r["에픽"] == a.epic and r["절"] == "지휘 기록")]))
-    print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 지휘자가) — %s"
+    print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 리더가) — %s"
           % (moved, len(rows) - moved, path))
     return 0
 
@@ -2359,7 +2359,7 @@ def c_review_pack(root, a) -> int:
     except OSError:
         inside = False
     if not inside:
-        print("이 묶음은 지휘자의 review 폴더 밖에 있다 — `ledger cleanup` 이 지우지 않는다")
+        print("이 묶음은 리더의 review 폴더 밖에 있다 — `ledger cleanup` 이 지우지 않는다")
     return 0
 
 
@@ -2501,7 +2501,7 @@ COMMANDS = {
 def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    ap = argparse.ArgumentParser(prog="conductor_ledger.py", description="지휘자 기록 · 자원 · 감사")
+    ap = argparse.ArgumentParser(prog="conductor_ledger.py", description="리더 기록 · 자원 · 감사")
     ap.add_argument("--root")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, (_fn, define) in COMMANDS.items():

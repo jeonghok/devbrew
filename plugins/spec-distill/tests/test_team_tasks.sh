@@ -544,11 +544,11 @@ path.parent.mkdir(parents=True, exist_ok=True)
 data = cs.load(path, rm)
 row = lambda kind, name, epic, stage="진행": {"종류": kind, "이름": name, "에픽": epic, "단계": stage, "담당": "없음", "근거": "-"}
 data["작업"] += [row("구현", "E1 계획 1", "E1"), row("구현", "E2 계획 1", "E2"), row("구현", "E2 계획 0", "E2", stage="끝"),
-                 row("수리", "solo 마무리", "로드맵 밖"), row("수리", "지휘자 수리", "로드맵 밖")]
+                 row("수리", "solo 마무리", "로드맵 밖"), row("수리", "리더 수리", "로드맵 밖")]
 path.write_text(cs.render_machine(rm, data), encoding="utf-8")
 PY
 (cd "$W" && python3 "$S/control_plane.py" show "$RM") > "$T/fresh-show.txt" 2>&1
-assert_eq "$(grep -F " · 과제 폴더 없음" "$T/fresh-show.txt" | sed 's/ — .*//')" "$(printf '    구현 E2 계획 1\n    수리 지휘자 수리')" \
+assert_eq "$(grep -F " · 과제 폴더 없음" "$T/fresh-show.txt" | sed 's/ — .*//')" "$(printf '    구현 E2 계획 1\n    수리 리더 수리')" \
   "AC18: 상태 보기가 과제 폴더를 지운 블록의 작업 줄과 어디에도 과제가 없는 로드맵 밖 작업 줄만 「과제 폴더 없음」 으로 알린다"
 assert_contains "$(cat "$T/fresh-show.txt")" "    구현 E1 계획 1 — E1 · 진행 · 담당 없음 · -" "AC18: 과제 폴더가 있는 블록의 작업 줄은 그대로(양의 짝 — 작업 줄이 화면에 있다)"
 

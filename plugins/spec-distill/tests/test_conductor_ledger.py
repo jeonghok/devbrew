@@ -952,7 +952,7 @@ class Resources(Repo):
     def test_cleanup_refuses_lock_and_live_lock_copy(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
         mc = self._mdir() / "merge-check"
-        lock = suite_lock.lock_path(self._mdir())  # 담당자 스위트와 같은 공유 잠금(지휘자 수리 2)
+        lock = suite_lock.lock_path(self._mdir())  # 담당자 스위트와 같은 공유 잠금(리더 수리 2)
         lock.mkdir(parents=True)
         mc.mkdir(parents=True)
         (lock / "owner").write_text("%d t\n" % os.getpid(), encoding="utf-8")
@@ -1378,7 +1378,7 @@ class LiveAgent(Repo):
 
     def test_unexpected_error_is_rc3_not_none(self):
         """예상 밖 예외(여기서는 기계 상태 폴더를 못 여는 PermissionError)는 파이썬 기본 rc 1(「없음」)이 아니라 rc 3 이다 —
-        rc 1 이면 지휘자가 같은 계획 agent 를 한 번 더 보낸다."""
+        rc 1 이면 리더가 같은 계획 agent 를 한 번 더 보낸다."""
         self._add("plan-a1 · A1 · 계획 · /w/a1 · 2026-10-18")
         d = L.mpath(self.w, RM).parent
         os.chmod(str(d), 0)
@@ -2774,7 +2774,7 @@ class ReviewPack(Repo):
         sh(self.w, "checkout", "-q", "trunk")
 
     def test_open_branch_added_only_on_a_copy_is_found(self):
-        """지휘자 수리 2 — 열린 에픽 찾기도 상태 계산과 같은 규칙(블록을 잇는 사본 읽기)."""
+        """리더 수리 2 — 열린 에픽 찾기도 상태 계산과 같은 규칙(블록을 잇는 사본 읽기)."""
         self.branch("feature/a1", "x.txt", "a1\n")
         self.branch("feature/a2", "y.txt", "a2\n")
         self.copy_branch("feature/a2-next", BLOCK.replace("- 브랜치: feature/a2\n", "- 브랜치: feature/a2 · feature/a2-next\n"),
@@ -2820,7 +2820,7 @@ class ReviewPack(Repo):
 
 
 class ParallelTruth(Repo):
-    """지휘자 수리 2 — 공유 스위트 잠금 경로 · 원장 진행 · 「작업」 표(로드맵 밖 일 포함)."""
+    """리더 수리 2 — 공유 스위트 잠금 경로 · 원장 진행 · 「작업」 표(로드맵 밖 일 포함)."""
     def test_suite_lock_path_and_state(self):
         rc, out = self.cli("suite-lock", "--roadmap", RM)
         self.assertEqual(rc, 0, out)
@@ -3126,13 +3126,13 @@ class TeamRecords(Repo):   # R1 AC16
         rc, out = self.cli("record", "--spec", str(design), "--line", "- 메모 한 줄")
         self.assertEqual(rc, 0, out)
         self.assertIn("## 지휘 기록\n\n- 메모 한 줄\n", design.read_text(encoding="utf-8"))
-        self.assertTrue(out.startswith("적었다(커밋은 지휘자가) — "), out)   # 옛 글 그대로
+        self.assertTrue(out.startswith("적었다(커밋은 리더가) — "), out)   # 옛 글 그대로
         self.assertEqual(intent.read_bytes(), before)
         notes = self.w / "notes.md"                                 # 로드맵 폴더 밖의 문서
         rc, out = self.cli("record", "--spec", str(notes), "--line", "- 메모 한 줄")
         self.assertEqual(rc, 0, out)
         self.assertEqual(notes.read_text(encoding="utf-8"), "---\ntype: note\n---\n\n## 지휘 기록\n\n- 메모 한 줄\n")
-        self.assertTrue(out.startswith("적었다(커밋은 지휘자가) — %s: - 메모 한 줄" % notes), out)
+        self.assertTrue(out.startswith("적었다(커밋은 리더가) — %s: - 메모 한 줄" % notes), out)
 
     def test_team_job_path_without_roadmap_stops(self):   # 로드맵 파일이 없으면 team 인지 모르지만 설계문서에 쓰지도 않는다 — 옛 형식 로드맵(RM)만 있는 레포에서도 같다
         intent, design = team_tree(self)

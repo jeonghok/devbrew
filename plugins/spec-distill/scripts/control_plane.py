@@ -17,7 +17,7 @@
 단계 · 경고는 `roadmap_status.py <경로> --json`(기본 브랜치 사본)을 하위 프로세스로 불러 읽기만 한다.
 레포 파일과 git 상태를 바꾸지 않는다 — 쓰는 것은 `<git 공용 디렉토리>/devbrew/control-plane.json` 캐시 하나다.
 받은 지 N분은 캐시 밖에서 매번 FETCH_HEAD 수정 시각으로 읽는다.
-gh 를 부르지 않는다 — PR 은 기계 상태의 PR 캐시(지휘자가 채운다)만 읽고, 상태줄은 그 캐시의 나이를 보인다.
+gh 를 부르지 않는다 — PR 은 기계 상태의 PR 캐시(리더가 채운다)만 읽고, 상태줄은 그 캐시의 나이를 보인다.
 """
 from __future__ import annotations
 
@@ -329,7 +329,7 @@ def no_job_folder(report: dict, w: dict) -> bool:
 
 def works_lines(report: dict) -> list:
     """기계 상태의 「작업」 표(로드맵 밖 일 포함) · 돌고 있는 큰 작업 수와 권장 수 · 공유 스위트 잠금. 기계 상태 사본이다 —
-    지휘자는 사용자에게 말하기 전에 하니스 agent 목록으로 맞춘다."""
+    리더는 사용자에게 말하기 전에 하니스 agent 목록으로 맞춘다."""
     machine = report.get("machine")
     lines = []
     lock = report.get("suite_lock") or ""
@@ -481,7 +481,7 @@ def task_line(title: str, item: dict) -> str:
 
 
 def tasks_output(items, select_error=None):
-    """(표준 출력 줄들, 표준 오류 글, rc). rc 가 0 이 아니면 지휘자는 작업 목록을 바꾸지 않는다."""
+    """(표준 출력 줄들, 표준 오류 글, rc). rc 가 0 이 아니면 리더는 작업 목록을 바꾸지 않는다."""
     if select_error:
         return [], clean("검사 불가 — %s" % select_error), 3
     if not items:
@@ -1119,11 +1119,11 @@ def suite_lock_for(repo, roadmap_rel: str) -> str:
     return suite_lock.describe(suite_lock.lock_path(mdir))
 
 
-PR_MISSING = "PR 캐시에 없다 — 지휘자가 채운다"
-PR_MISSING_DONE = ("PR 캐시에 없다 — 끝난 에픽의 줄은 지휘자가 다시 채우지 않는다"
+PR_MISSING = "PR 캐시에 없다 — 리더가 채운다"
+PR_MISSING_DONE = ("PR 캐시에 없다 — 끝난 에픽의 줄은 리더가 다시 채우지 않는다"
                    "(ledger pr-refresh --roadmap <로드맵> --session <세션> --epic %s 로 채운다)")
 PR_NO_DEFAULT = "기본 브랜치를 몰라 PR 캐시에서 이 레포의 PR 을 고르지 못했다"
-PR_RECORDED_MISSING = "PR %s 캐시에 없음 — 지휘자를 돌려 캐시를 채운다"
+PR_RECORDED_MISSING = "PR %s 캐시에 없음 — 리더를 돌려 캐시를 채운다"
 
 
 def _pr_order(row: dict, first: str = "열림"):

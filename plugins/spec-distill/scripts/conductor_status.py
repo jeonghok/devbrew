@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""conductor_status.py — 지휘자 현황(STATUS)의 꼴 · 계산 · `sync`.
+"""conductor_status.py — 리더 현황(STATUS)의 꼴 · 계산 · `sync`.
 
 STATUS 는 이 스크립트가 계산해 상태 브랜치에 쓴다. 손으로 고치지 않는다. 재료는 상태 계산(`roadmap_status.py --json`) ·
 기계 상태이고, 글에 싣는 칸은 모두 `scrub` 를 거친다(질문 본문 · 기계 이름 · 절대경로는 나가지 않는다).
@@ -82,7 +82,7 @@ class Synced(NamedTuple):
 
 def render_status(status: Status) -> str:
     out = [TITLE_HEAD + status.title, "", ROADMAP_HEAD + status.roadmap,
-           "%s%s · 기준 커밋 %s · 지휘 세션 %s" % (STAMP_HEAD, status.computed, status.base, status.session)]
+           "%s%s · 기준 커밋 %s · 리더 세션 %s" % (STAMP_HEAD, status.computed, status.base, status.session)]
     for name in STATUS_SECTIONS:
         out += ["", "## " + name] + ["- " + line for line in status.sections[name]]
     return "\n".join(out) + "\n"
@@ -599,7 +599,7 @@ def suites(root, table: list, me: str, unread: Optional[list] = None) -> list:
 
 
 def cross_view(root, roadmap_rel: str, now=None) -> dict:
-    """내 로드맵과 다른 로드맵 사이의 계산 — 자료만 돌려준다. 다른 지휘자의 STATUS 는 읽지 않는다(J35)."""
+    """내 로드맵과 다른 로드맵 사이의 계산 — 자료만 돌려준다. 다른 리더의 STATUS 는 읽지 않는다(J35)."""
     now = now or datetime.datetime.now().astimezone()
     me = CB.team_of(root, roadmap_rel).name
     table = CB.roadmaps(root)
@@ -832,7 +832,7 @@ def render_view(view: dict, now=None) -> str:
 def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    ap = argparse.ArgumentParser(prog="conductor_status.py", description="지휘자 현황")
+    ap = argparse.ArgumentParser(prog="conductor_status.py", description="리더 현황")
     ap.add_argument("--root", default=".")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sy = sub.add_parser("sync", help="현황을 계산해 상태 브랜치에 쓴다")
