@@ -1138,9 +1138,10 @@ g checkout -q main
 nb f-gap "$P0" && rset "$FA 고침" "$FB" && nc "고침" && FX="$(g rev-parse HEAD)" && put docs/gap.txt "다른 일" && nc "과제 파일과 무관한 커밋" && rset "$FA" "$FB" && nc "되돌림" && FY="$(g rev-parse HEAD)"; took f-gap "갈라진 자리 줄을 고치고 무관한 커밋 뒤에 되돌림"
 assert_contains "$(cat "$T/gd.txt")" "결정 기록 앞 줄을 커밋 ${FX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${FY:0:8})" "AC39: 사이에 무관한 커밋이 있어도 고친 커밋과 되돌린 커밋이 알림 줄로 나온다"
 # 기본 브랜치와 서로 합친 이력 — 합친 자리(merge-base)가 둘이다. 어느 쪽 커밋 시각이 늦어도 두 판의 줄을 모두 본다
-cross() {  # cross <이름> <과제 쪽 시각> <기본 브랜치 쪽 시각> <과제 쪽 merge 의 줄…> — P0 에서 갈라 각각 한 줄을 덧붙이고 서로 합친다. 그 기본 브랜치는 v/n-<이름>-main, 덧붙인 커밋은 $CJ(과제 쪽) · $CX(기본 브랜치 쪽). XFA · XFB 를 주면 기본 브랜치가 덧붙이며 갈라진 자리의 첫 줄 · 둘째 줄도 그 글자로 고친다
-  local n="$1" a b; local da="$2" db="$3" fa="${XFA:-$FA}" fb="${XFB:-$FB}"; shift 3
-  nb "$n" "$P0" && rset "$FA" "$FB" "$J1" && GIT_AUTHOR_DATE="$da" GIT_COMMITTER_DATE="$da" nc "과제 쪽 덧붙임" && a="$(g rev-parse HEAD)" \
+cross() {  # cross <이름> <과제 쪽 시각> <기본 브랜치 쪽 시각> <과제 쪽 merge 의 줄…> — P0 에서 갈라 각각 한 줄을 덧붙이고 서로 합친다. 그 기본 브랜치는 v/n-<이름>-main, 덧붙인 커밋은 $CJ(과제 쪽) · $CX(기본 브랜치 쪽). XFA · XFB 를 주면 기본 브랜치가 덧붙이며 갈라진 자리의 첫 줄 · 둘째 줄도 그 글자로 고친다. XCUT 를 주면 과제 쪽이 덧붙이며 갈라진 자리의 둘째 줄을 지운다
+  local n="$1" a b; local da="$2" db="$3" fa="${XFA:-$FA}" fb="${XFB:-$FB}" own=("$FA" "$FB" "$J1"); shift 3
+  [ -z "${XCUT:-}" ] || own=("$FA" "$J1")
+  nb "$n" "$P0" && rset "${own[@]}" && GIT_AUTHOR_DATE="$da" GIT_COMMITTER_DATE="$da" nc "과제 쪽 덧붙임" && a="$(g rev-parse HEAD)" \
     && nb "$n-main" "$P0" && rset "$fa" "$fb" "$MA" && GIT_AUTHOR_DATE="$db" GIT_COMMITTER_DATE="$db" nc "기본 브랜치 쪽 덧붙임" && b="$(g rev-parse HEAD)" \
     && { g merge -q --no-ff --no-commit "$a" > /dev/null 2>&1; rset "$fa" "$fb" "$J1" "$MA" && nc "기본 브랜치가 과제 쪽을 합침"; } \
     && g checkout -q "v/n-$n" && { g merge -q --no-ff --no-commit "$b" > /dev/null 2>&1; rset "$@" && nc "과제 쪽이 기본 브랜치 쪽을 합침"; } || no "변이 브랜치 n-$n 을 만들지 못했다"
@@ -1165,6 +1166,12 @@ for late in "과제 쪽" "기본 브랜치 쪽"; do
   GMAIN="v/n-x-edit-drop-$k-main" refused "x-edit-drop-$k" "합친 자리가 둘(${late} 커밋이 늦음) · 기본 브랜치가 갈라진 자리 줄을 고침 — 그 고친 줄을 버림" "기본 브랜치 쪽 판(커밋 ${CX:0:8})의 줄 「${FB} 를 리더가 고침」 이 끝 판에 그 차례로 없다"
   XFA="$FA 를 리더가 고침" cross "x-edit-lose-$k" "$da" "$db" "$FA 를 리더가 고침" "$J1" "$MA"
   GMAIN="v/n-x-edit-lose-$k-main" refused "x-edit-lose-$k" "합친 자리가 둘(${late} 커밋이 늦음) · 기본 브랜치가 갈라진 자리의 첫 줄을 고침 — 아무도 고치지 않은 둘째 줄을 버림" "의 줄 「${FB}」 이 끝 판에 그 차례로 없다"
+  # 기본 브랜치가 그 뒤 둘째 줄을 지워도, 합친 판 둘에 모두 있던 줄이라 과제 쪽이 먼저 버린 것은 그대로 거절이다
+  g checkout -q "v/n-x-edit-lose-$k-main" && rset "$FA 를 리더가 고침" "$J1" "$MA" && nc "기본 브랜치가 뒤에 둘째 줄을 지움" || no "n-x-edit-lose-$k-main 에 뒤 커밋을 더하지 못했다"
+  GMAIN="v/n-x-edit-lose-$k-main" refused "x-edit-lose-$k" "합친 자리가 둘(${late} 커밋이 늦음) · 기본 브랜치가 합친 뒤에 지운 줄을 과제 쪽이 먼저 버림" "의 줄 「${FB}」 이 끝 판에 그 차례로 없다"
+  # 과제 쪽이 지운 줄을 기본 브랜치가 합치며 지켰다 — 과제 쪽 판에 없다는 것만으로 빼 주지 않는다
+  XCUT=1 cross "x-cut-$k" "$da" "$db" "$FA" "$J1" "$MA"
+  GMAIN="v/n-x-cut-$k-main" refused "x-cut-$k" "합친 자리가 둘(${late} 커밋이 늦음) · 과제 쪽이 지운 갈라진 자리 줄을 기본 브랜치가 지킴 — 그 줄을 계속 버림" "기본 브랜치 쪽 판(커밋 ${CX:0:8})의 줄 「${FB}」 이 끝 판에 그 차례로 없다"
 done
 # 합친 자리가 둘이고 그 하나에만 과제 파일이 있다 — 파일이 없는 자리가 뽑혀도 지웠다 다시 더한 커밋을 기준으로 삼지 않는다
 for late in "과제 쪽" "기본 브랜치 쪽"; do
@@ -1213,6 +1220,12 @@ done
 nb cut "$P0" && g rm -q -- "$I1" && nc "과제 파일 지움" && CC="$(g rev-parse HEAD)" && { g merge -q --no-ff --no-commit main > /dev/null 2>&1; g show "main:$I1" > "$W/$I1"; rset "$J1" "$FA" "$FB 를 리더가 고침" "$MA" "$MB" && nc "merge — 되살리며 앞에 끼움"; } || no "변이 브랜치 n-cut 을 만들지 못했다"
 refused cut "과제 파일을 지웠다 merge 가 되살리며 갈라진 자리 줄 앞에 끼움" "$at_fork 1번째 줄 「${FA}」 이 끝 판의 같은 자리에 없다"
 g checkout -q main
+# 과제 브랜치가 과제 파일을 처음 더한 단순 작업 꼴 — 처음 더한 커밋의 줄을 고쳤다. 아래 얕은 복제가 그 커밋 뒤에서 잘린다
+nb job-cut "$P2" && mkdir -p "$W/$TM/jobs/E8" && g show "$P0:$I1" > "$W/$I8" && g add -- "$I8" && nc "과제 파일을 처음 더함" && JC="$(g rev-parse HEAD)" \
+  && rec_set "$I8" "$FA 고침" "$FB" && nc "처음 더한 줄을 고침" && put docs/job-cut.txt "일" && nc "일" && g merge -q --no-ff --no-edit main > /dev/null 2>&1 || no "변이 브랜치 n-job-cut 을 만들지 못했다"
+assert_eq "$(gd n-job-cut E8)" "거절" "AC39: 과제 파일을 처음 더한 브랜치가 그 줄을 고침(온전한 복제) — 거절"
+assert_contains "$(cat "$T/gd.txt")" "과제 파일을 처음 더한 커밋 ${JC:0:8} 의 1번째 줄 「${FA}」 이 끝 판의 같은 자리에 없다" "AC39: 과제 파일을 처음 더한 브랜치가 그 줄을 고침(온전한 복제) — 사유가 그 줄을 댄다"
+g checkout -q main
 # 얕은 복제 — 기본 브랜치와 합친 자리를 읽지 못하면 받지 않고 검사 불가다(file:// 로 복제해야 깊이가 듣는다)
 if git clone -q --depth 2 --no-single-branch "file://$W" "$T/shallow" 2> /dev/null \
    && git -C "$T/shallow" fetch -q --depth 2 origin 'refs/heads/v/n-own-append:refs/heads/v/n-own-append' 2> /dev/null; then
@@ -1229,6 +1242,17 @@ if git clone -q --depth 2 --no-single-branch "file://$W" "$T/shallow-cut" 2> /de
   assert_eq "$(sed -n 1p "$T/shallow-cut.txt")" "검사 불가" "AC39: 얕은 복제 — 처음 갈라진 자리가 잘렸으면 받지 않고 검사 불가"
   assert_contains "$(cat "$T/gd.txt")" "이 레포에서 커밋 ${CC:0:8} 에 부모가 없어 정하지 못했다" "AC39: 얕은 복제 — 부모 없는 커밋을 댄다"
 else no "픽스처: 처음 갈라진 자리가 잘린 얕은 복제를 만들지 못했다"; fi
+# 얕은 복제 — 잘린 자기 커밋이 과제 파일을 갖고 있어 처음 더한 커밋으로 보인다(깊이 2 는 그 줄을 고친 뒤의 커밋, 3 은 고친 커밋에서 잘린다)
+for d in 2 3; do
+  if git clone -q --depth "$d" --no-single-branch "file://$W" "$T/shallow-job-$d" 2> /dev/null \
+     && git -C "$T/shallow-job-$d" fetch -q --depth "$d" origin 'refs/heads/v/n-job-cut:refs/heads/v/n-job-cut' 2> /dev/null; then
+    JD="$(g rev-parse "v/n-job-cut~$((d - 1))")"
+    assert_eq "$(git -C "$T/shallow-job-$d" log -1 --format=%P "$JD")" "" "픽스처: 깊이 $d 의 얕은 복제에서 과제 파일을 가진 자기 커밋에 부모가 없다"
+    ( W="$T/shallow-job-$d"; gd n-job-cut E8 > "$T/shallow-job.txt" )
+    assert_eq "$(sed -n 1p "$T/shallow-job.txt")" "검사 불가" "AC39: 깊이 $d 의 얕은 복제 — 잘린 커밋을 처음 더한 커밋으로 삼지 않고 검사 불가"
+    assert_contains "$(cat "$T/gd.txt")" "이 레포에서 커밋 ${JD:0:8} 에 부모가 없어 정하지 못했다" "AC39: 깊이 $d 의 얕은 복제 — 부모 없는 커밋을 댄다"
+  else no "픽스처: 깊이 $d 의 얕은 복제(n-job-cut)를 만들지 못했다"; fi
+done
 
 # ── 결과 대조의 표지 세션 이력(AC14) · 갈라진 둘째 브랜치 알림(AC16) — 새 레포 ──
 JT0="$T"

@@ -456,12 +456,12 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
         return
     if any(versions.at(b) is not None for b in bases):
         creator = None   # 기본 브랜치 쪽 판 가운데 과제 파일이 있는 것이 있다 — 처음 더한 커밋을 기준으로 삼지 않는다
+    rootless = [c for c, _names, ps in reversed(rows) if not ps]   # 고아 뿌리이거나 얕은 복제의 끝 — 여기서는 가르지 않는다
+    if rootless:   # 잘린 커밋이 과제 파일을 처음 더한 커밋으로 보일 수 있어 creator 가 있어도 견줄 판을 정하지 못한다
+        out.unknown.append(UNREAD % (NO_PARENT % " · ".join(_short(c) for c in rootless)))
+        return
     fork_roots, forks = [], {}   # 부모가 모두 자기 커밋 밖인 자기 커밋 · 갈라진 자리 → 그 판의 기록(과제 파일이 없던 자리는 들지 않는다)
     if creator is None:
-        rootless = [c for c, _names, ps in reversed(rows) if not ps]   # 고아 뿌리이거나 얕은 복제의 끝 — 여기서는 가르지 않는다
-        if rootless:
-            out.unknown.append(UNREAD % (NO_PARENT % " · ".join(_short(c) for c in rootless)))
-            return
         fork_roots = [c for c, _names, ps in rows if all(p not in parents for p in ps)]
         for f in sorted({p for r in fork_roots for p in parents[r]}):
             got = versions.at(f)
@@ -472,10 +472,17 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
                 return
 
     def sides(bases: list) -> Optional[list]:
-        """기본 브랜치 쪽 판마다 (커밋, 끝 판에 있어야 하는 줄) — 판이 둘 이상이면, 두 판의 공통 조상에 있던 줄 가운데 다른 판에
-        없는 것은 기본 브랜치가 그쪽에서 고치거나 지운 줄이라 뺀다(같은 글자의 줄은 줄어든 수만큼). 공통 조상을 읽지 못하면 None 이고
-        사유는 out.unknown 이나 git.failures 에 있다."""
+        """기본 브랜치 쪽 판마다 (커밋, 끝 판에 있어야 하는 줄) — 판이 둘 이상이면, 두 판의 공통 조상에 있던 줄 가운데 다른 판에도
+        기본 브랜치의 지금 판에도 없는 것은 기본 브랜치가 고치거나 지운 줄이라 뺀다(같은 글자의 줄은 둘 다에서 줄어든 수만큼).
+        공통 조상이나 지금 판을 읽지 못하면 None 이고 사유는 out.unknown 이나 git.failures 에 있다."""
         read = [(b, versions.at(b)[1]) for b in bases if versions.at(b) is not None]
+        if len(read) < 2:
+            return read
+        latest = versions.at(main)
+        if latest is None and not git.absent(main, path):
+            out.unknown.append(UNREAD % ("기본 브랜치의 지금 판 %s 의 %s" % (_short(main), path)))
+            return None
+        held = Counter([] if latest is None else latest[1])
         kept = []
         for a, record in read:
             gone = Counter()
@@ -488,7 +495,8 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
                 for up in ups:
                     got = versions.at(up)
                     if got is not None:
-                        gone |= Counter(got[1]) - Counter(other)
+                        was = Counter(got[1])
+                        gone |= (was - Counter(other)) & (was - held)
                     elif not git.absent(up, path):
                         out.unknown.append(UNREAD % ("기본 브랜치 쪽 판 %s 의 %s" % (_short(up), path)))
                         return None
