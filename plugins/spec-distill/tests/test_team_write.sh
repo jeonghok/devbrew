@@ -1960,7 +1960,7 @@ plant "$SRC" "$SRCO" docs/x/note-doc.md "$flip_commit" 7 7
 gx "$SRC" revert --no-edit HEAD > /dev/null || no "픽스처: type 뒤집기를 되돌리지 못했다"
 assert_eq "$(sed -n 2p "$SRC/docs/x/note-doc.md")" "type: note" "픽스처: 지금 HEAD 의 문서는 보통 문서다"
 assert_eq "$(srccheck)" "1" "AC41 type 만 뒤집었다 되돌린 문서: rc 1"
-assert_contains "$(cat "$T/chk.txt")" "(출처 docs/x/note-doc.md · 사용자 원문 7–7행): 출처가 로드맵 source_brief(docs/iv/t-brief-interview.md) · 그 audit · framing audit 가운데 하나가 아니다" "AC41 type 만 뒤집었다 되돌린 문서: 사유"
+assert_contains "$(cat "$T/chk.txt")" "(출처 docs/x/note-doc.md · 사용자 원문 7–7행): 지금 HEAD 의 출처가 로드맵 source_brief(docs/iv/t-brief-interview.md) · 그 audit · framing audit 가운데 하나가 아니다" "AC41 type 만 뒤집었다 되돌린 문서: 사유"
 assert_eq "$(srccheck --base no-such-ref)" "3" "AC41 type 뒤집기 · 기준 모름: rc 3"
 assert_contains "$(cat "$T/chk.txt")" "(출처 docs/x/note-doc.md · 사용자 원문 7–7행): 기준(no-such-ref)을 몰라 출처 커밋 ${flip_commit:0:12} 가 기준의 조상인지 보지 못했다" "AC41 type 뒤집기 · 기준 모름: 그 구간은 검사 불가"
 cp "$T/src.o" "$SRCO"

@@ -1113,6 +1113,7 @@ nb m-del v/n-m-theirs && rset "$FA" "$FB" "$MA" "$J1" && nc "지움"; refused m-
 nb m-swap v/n-m-theirs && rset "$FA" "$FB" "$MB" "$MA" "$J1" && nc "차례 바꿈"; refused m-swap "기본 브랜치가 더한 줄 둘의 차례를 바꿈" "$at_main 「${MB}」 이 끝 판에 그 차례로 없다"
 nb m-mod-in && nm "$FA" "$FB" "$MA 고침" "$MB"; assert_eq "$(gd n-m-mod-in)" "거절" "AC39: merge 커밋 안에서 기본 브랜치가 더한 줄을 바꿈 — 거절"
 assert_contains "$(cat "$T/gd.txt")" "「${MA}」" "AC39: merge 커밋 안에서 기본 브랜치가 더한 줄을 바꿈 — 사유가 그 줄을 댄다"
+assert_contains "$(cat "$T/gd.txt")" "거절 · 과제 파일 $I1 의 결정 기록에서 과제 브랜치가 갈라진 자리(커밋 ${P1:0:8}) 의 3번째 줄 「${MA}」 이 끝 판의 같은 자리에 없다" "AC39: merge 커밋 안에서 기본 브랜치가 더한 줄을 바꿈 — 첫 커밋이 merge 라 합친 기본 브랜치 커밋이 갈라진 자리인 문구다"
 nb m-back v/n-m-theirs && rset "$FA" "$FB" "$MA 고침" "$MB" "$J1" && nc "고침" && MX="$(g rev-parse HEAD)" && rset "$FA" "$FB" "$MA" "$MB" "$J1" && nc "되돌림" && MY="$(g rev-parse HEAD)"; took m-back "기본 브랜치가 더한 줄을 고쳤다 되돌림"
 assert_contains "$(cat "$T/gd.txt")" "알림 · 과제 파일 $I1 의 결정 기록 앞 줄을 커밋 ${MX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${MY:0:8}) — 받았다" "AC39: 기본 브랜치가 더한 줄을 고쳤다 되돌림 — 알림 줄이 두 커밋을 댄다"
 # 기본 브랜치가 갈라진 자리의 줄을 스스로 고친 뒤(§8.1 첫 글머리의 끝 문장) — 고친 줄부터는 기본 브랜치가 더한 줄로 본다

@@ -364,7 +364,7 @@ def check_tree(top: Path, team, base=None) -> tuple:
                         elif _is_shallow(top):
                             unknown.append("%s: %s" % (where, HISTORY_SHALLOW % (ref, s.commit[:12])))
                         else:
-                            errors.append("%s: %s" % (where, problem or (GONE_FRAMING if now is None else MOVED_ON) % (s.source, s.commit[:12], ref)))
+                            errors.append("%s: %s" % (where, "지금 HEAD 의 " + problem if problem else (GONE_FRAMING if now is None else MOVED_ON) % (s.source, s.commit[:12], ref)))
                         continue
                 elif (s.source not in (brief_rel, audit_of(brief_rel) if brief_rel else None) and _is_shallow(top)
                       and not _has_file(top, head, s.source)):
