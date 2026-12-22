@@ -3,18 +3,18 @@
 """job_guard.py — 결과 대조의 지킬 파일 셋: 과제 브랜치가 담당자가 고치면 안 되는 파일을 고쳤는지 본다.
 
 지키는 것은 그 과제가 속한 팀의 규칙 파일 · 공통 규칙 파일 사본과 레포 안의 그 틀(`<플러그인 이름>/<틀 폴더>/<공통
-규칙 파일 이름>` 꼴) · 같은 팀의 다른 과제 폴더 · 자기 과제 파일(INTENT.md)의 결정 기록
-밖 칸(머리 · 목표 · 지시 원문 · 하지 않을 것)과 결정 기록 앞 줄이다. 남은 변경은 과제 브랜치가 기본 브랜치와 마지막으로
-합친 자리(merge-base)의 판과 끝 판을 견준다 — 기본 브랜치를 합쳐 들어온 변경은 세지 않는다. 지킬 파일을 건드린 커밋 ·
-merge 안 손 고침 · 남은 변경은 받음 뒤 변경과 같은 `roadmap_status.Git` 의 함수(`touched` · `diff_names`)로 세고, 자기 커밋과
-그 경로는 `log` · `show` 로 읽는다. 다른 팀 폴더는 보지 않는다. 읽기만 한다 — 받은 `git` 객체만 쓴다.
+규칙 파일 이름>` 꼴) · 같은 팀의 다른 과제 폴더 · 자기 과제 파일(INTENT.md)의 결정 기록 밖 칸(머리 · 목표 · 지시 원문 ·
+하지 않을 것)과 결정 기록이다. 결정 기록을 받을지는 끝 판으로 정한다 — 갈라진 자리의 기록(기본 브랜치가 스스로 고친 줄
+앞까지)이 맨 앞에 그대로 있고, 기본 브랜치 쪽 판의 줄이 글자 그대로 서로의 차례대로 있어야 한다. 그 밖의 남은 변경은 과제
+브랜치가 기본 브랜치와 마지막으로 합친 자리(merge-base)의 판과 끝 판을 견준다 — 기본 브랜치를 합쳐 들어온 변경은 세지 않는다.
+지킬 파일을 건드린 커밋 · merge 안 손 고침 · 남은 변경은 받음 뒤 변경과 같은 `roadmap_status.Git` 의 함수(`touched` ·
+`diff_names`)로 세고, 자기 커밋과 그 경로는 `log` · `show` 로 읽는다. 다른 팀 폴더는 보지 않는다. 읽기만 한다 — 받은 `git` 객체만 쓴다.
 """
 from __future__ import annotations
 
 import json
 import sys
 from collections import Counter
-from difflib import SequenceMatcher
 from pathlib import Path
 from typing import NamedTuple, Optional
 
@@ -29,7 +29,6 @@ OTHER_JOB_CHANGED = ("다른 과제 폴더의 %s 를 과제 브랜치에서 바�
                      "그 변경을 되돌리는 커밋을 더한 뒤 다시 대조한다")
 FIELD_CHANGED = ("과제 파일 %s 의 %s 칸을 커밋 %s 가 `결정` 줄 없이 고쳤다 — 재분해 뒤 손 고침이면 같은 커밋에 결정 기록 끝 "
                  "`- 결정 · <날짜> · 「…」` 줄을 함께 커밋하고, 아니면 그 변경을 되돌리는 커밋을 더한다")
-RECORD_CHANGED = "과제 파일 %s 의 결정 기록 앞 줄을 바꾸거나 지웠다 — 결정 기록은 끝에 덧붙이기만 받는다. 그 변경을 되돌리는 커밋을 더한다"
 RECORD_FORK = ("과제 파일 %s 의 결정 기록에서 %s 의 %d번째 줄 「%s」 이 끝 판의 같은 자리에 없다 — 그 판의 기록은 끝 판 맨 앞에 "
                "글자 그대로 있어야 한다. 그 줄을 바꾸거나 지웠거나 그 앞에 줄을 끼웠으면 그 변경을 되돌리는 커밋을 더한다")
 RECORD_MAIN = ("과제 파일 %s 의 결정 기록에서 기본 브랜치 쪽 판(커밋 %s)의 줄 「%s」 이 끝 판에 그 차례로 없다 — 기본 브랜치 쪽 판의 줄은 "
@@ -170,8 +169,8 @@ def _protected(git, main: str, tip: str, team, job: str, base: str, rows: list, 
 
 
 def _split(text: str) -> tuple:
-    """(칸 이름 → 글, 결정 기록 줄들). 결정 기록 줄은 `- ` 줄만이 아니라 칸 본문의 모든 줄이다 — 앞 줄 사이에 끼운 맨 글도
-    앞 줄 고침으로 센다. 가르지 못하면 ValueError(FormatError)."""
+    """(칸 이름 → 글, 결정 기록 줄들). 결정 기록 줄은 `- ` 줄만이 아니라 칸 본문의 모든 줄이다 — 빈 줄 · 맨 글도
+    한 줄로 센다. 가르지 못하면 ValueError(FormatError)."""
     sections = team_files.intent_sections(text)
     lines = text.split("\n")
     goal = lines.index("## " + FIELDS[1], lines.index("---", 1) + 1)   # 머리 = 첫 목표 칸 머리 앞 전부(머리말 뒤 글도 든다)
@@ -189,12 +188,6 @@ def _record(lines: list) -> bytes:
 
 def _appended(old: list, new: list) -> bool:
     return team_check.appended_only(_record(old), _record(new))
-
-
-def _kept(old: list, new: list) -> bool:
-    """old 의 줄이 모두 같은 차례로 new 에 있다(사이에 다른 줄이 끼어도 된다)."""
-    rest = iter(new)
-    return all(line in rest for line in old)
 
 
 class _Versions:
@@ -268,167 +261,6 @@ def _record_break(forks: list, mains: list, tip: list) -> Optional[tuple]:
             if line not in rest:
                 return RECORD_MAIN, (_short(at), line)
     return None
-
-
-def _dropped_own(before: list, now: list, start: list, tip: list) -> Optional[Counter]:
-    """커밋이 줄을 지우기만 했고(before 에서 now) 지운 줄이 모두 기준에 없던 자기 줄이면 지운 줄들(Counter), 아니면 None —
-    덧붙였다 지운 것이다. 정당한 기록에서는 그 안에 있는 만큼만 빠진다(`_without`).
-    `- ` 줄은 글자가 정체다 — 기준에 없고 끝에도 없어야 한다(끝에 다시 있으면 지운 줄을 다른 자리에 다시 덧붙인 것이다).
-    빈 줄 · 맨 글은 정체가 없는 구분 글이라 같은 글자가 기준 · 끝 판에 있어도 된다 — 지운 수가 부모 판의 수에서 기준 판의
-    수를 뺀 것(자기가 덧붙인 수)을 넘지 않으면 된다."""
-    if not _kept(now, before):
-        return None
-    gone, have, base = Counter(before) - Counter(now), Counter(before), Counter(start)
-    if all((line not in start and line not in tip) if line.startswith("- ") else k <= have[line] - base[line]
-           for line, k in gone.items()):
-        return gone
-    return None
-
-
-def _without(lines: list, gone: Counter) -> list:
-    """lines 에서 gone 의 줄을 그 수만큼 뒤에서부터 뺀 것."""
-    left, kept = Counter(gone), []
-    for line in reversed(lines):
-        if left[line] > 0:
-            left[line] -= 1
-        else:
-            kept.append(line)
-    return kept[::-1]
-
-
-def _embed(old: list, new: list) -> list:
-    """old 의 줄마다 new 안의 자리 — 앞에서부터 차례대로 맞추고, 맞출 자리가 없는 줄은 None."""
-    pos, at = [], 0
-    for line in old:
-        k = next((i for i in range(at, len(new)) if new[i] == line), None)
-        pos.append(k)
-        if k is not None:
-            at = k + 1
-    return pos
-
-
-def _legit_merge(now: list, sides: list) -> list:
-    """merge 의 정당한 기록. sides 는 정당한 기록이 있는 부모마다 (그 판의 결정 기록 — 없거나 깨졌으면 None, 그 부모의 L).
-    1) 부모마다 그 판이 L 과 다른 줄(위반이 들인 줄) 가운데 merge 판에 놓인 것을 빼고 그 자리에 대신 L 줄을 둔다 — 위반이
-       지운 L 줄은 그 앞 줄이 놓인 자리 뒤에 둔다. 자리는 merge 판의 자리라 부모 차례에 기대지 않는다. merge 판에 이미 남은
-       줄 · 이미 둔 줄은 다시 두지 않는다(여러 부모가 같은 줄을 두면 한 번). 어느 부모의 L 에도 없는 줄(merge 가 새로 쓴 줄 ·
-       정당한 기록이 없는 부모에게서 온 줄)도 뺀다 — 기본 브랜치에서 들어온 줄은 그 부모의 L 에 있다.
-    2) 부모마다 그 L 이 같은 차례로 들어 있게 아직 빠진 줄을 채운다 — 다음 L 줄이 놓인 자리 앞, 없으면 끝. 이미 든 줄은 다시
-       넣지 않는다(두 부모가 함께 가진 조상 줄은 한 번). 판이 없거나 깨진 부모의 L 은 여기서만 채운다.
-    정당한 기록이 없는 부모는 줄을 내지 않는다."""
-    instead, after = {}, {}   # instead: merge 판의 자리 → 그 줄 대신 둘 L 줄들 · after: 자리(-1 = 맨 앞) → 그 뒤에 둘 L 줄들
-    for record, legit in sides:
-        if record is None:
-            continue
-        pos = _embed(record, now)
-        for tag, i1, i2, j1, j2 in SequenceMatcher(None, record, legit, autojunk=False).get_opcodes():
-            if tag == "equal":
-                continue
-            here = [p for p in pos[i1:i2] if p is not None]
-            for p in here:
-                instead.setdefault(p, [])
-            if here:
-                instead[here[0]].extend(legit[j1:j2])
-            else:
-                after.setdefault(max([p for p in pos[:i1] if p is not None], default=-1), []).extend(legit[j1:j2])
-    known = {line for _record, legit in sides for line in legit}
-    left = [line if k not in instead and line in known else None for k, line in enumerate(now)]
-    placed = set(line for line in left if line is not None)
-    out = []
-
-    def put(lines: list):
-        for line in lines:
-            if line not in placed:
-                placed.add(line)
-                out.append(line)
-
-    put(after.get(-1, []))
-    for k, line in enumerate(left):
-        put(instead.get(k, []))
-        if line is not None:
-            out.append(line)
-        put(after.get(k, []))
-    for _record, legit in sides:
-        out = _fill(out, legit)
-    return out
-
-
-def _fill(lines: list, legit: list) -> list:
-    """legit 이 같은 차례로 lines 에 들게 빠진 줄을 채운 것 — 빠진 줄은 legit 의 다음 줄이 놓인 자리 앞, 없으면 끝에."""
-    out, at = list(lines), 0
-    for j, line in enumerate(legit):
-        k = next((i for i in range(at, len(out)) if out[i] == line), None)
-        if k is None:
-            rest = legit[j + 1:]
-            k = next((i for i in range(at, len(out)) if out[i] in rest), len(out))
-            out = out[:k] + [line] + out[k:]
-        at = k + 1
-    return out
-
-
-def _record_problem(versions, path: str, rows: list, creator: Optional[str], start: list, tip: list,
-                    out: Guard):
-    """결정 기록을 정당한 기록 L 로 본다 — 커밋마다 부모의 L 에서 센다(조상 관계로 · rows 는 위상 차례). 자기 커밋이 아닌
-    판(기준 쪽)과 과제 파일을 처음 더한 커밋(creator)의 L 은 그 판의 결정 기록이다. 그 밖에 결정 기록이 없던 줄기에서 생긴
-    기록의 L 은 비어 있고 위반이다. merge 아닌 커밋은: 판이 부모의 L 과 같으면 L 그대로
-    (되돌림) · 덧붙이기만이면 덧붙인 줄을 L 에 잇는다 · 덧붙였던 자기 줄을 지우기만 했으면 그 줄을 L 에서 뺀다 · 그 밖은
-    위반이고 L 을 바꾸지 않는다(부모 판이 없거나 깨졌어도). merge 는 부모들의 L 을 merge 의 판 위에 잇고(`_legit_merge`), 부모
-    줄을 버렸으면 위반이다.
-    끝 판 == 끝의 L 이면 받고(덧붙이기만이 아닌 커밋이 있었으면 알린다), 다르면 거절."""
-    if not _appended(start, tip):
-        out.problems.append(RECORD_CHANGED % path)
-        return
-    own = {commit for commit, _names, _ps in rows}
-    legit, bad = {}, []   # legit: 커밋 → L(None = 그 줄기에 과제 파일이 없다) · bad: 덧붙이기만이 아닌 커밋, 오래된 것부터
-
-    def record(rev: str):
-        got = versions.at(rev)
-        return None if got is None else got[1]
-
-    for commit, names, ps in reversed(rows):
-        if any(p in own and p not in legit for p in ps):
-            out.unknown.append(UNREAD % ("%s 의 부모 차례" % _short(commit)))
-            return
-        lps = [legit[p] if p in own else record(p) for p in ps]
-        if len(ps) < 2 and ps and path not in names:
-            versions.cache[commit] = versions.at(ps[0])   # 과제 파일을 건드리지 않은 커밋 — 판은 부모 그대로
-            legit[commit] = lps[0]
-            continue
-        cur = record(commit)
-        known = [(p, lp) for p, lp in zip(ps, lps) if lp is not None]
-        if not known:   # 부모 줄기에 결정 기록이 없다 — 과제 파일을 처음 더한 커밋만 그 판이 L 이고, 그 밖에 생긴 기록은 정당하지 않다
-            fresh = cur is None or commit == creator
-            legit[commit] = cur if fresh else []
-            if not fresh:
-                bad.append(commit)
-            continue
-        if len(ps) >= 2:
-            sides = [(record(p), lp) for p, lp in known]
-            if cur is None:
-                legit[commit] = sides[0][1]
-                bad.append(commit)
-                continue
-            legit[commit] = _legit_merge(cur, sides)
-            anyone = {line for _r, lg in sides for line in lg}
-            if not all(_kept(r, cur) for r, _l in sides if r is not None) or any(line not in anyone for line in cur):
-                bad.append(commit)
-            continue
-        before, was = record(ps[0]), lps[0]
-        if cur is not None and cur == was:
-            legit[commit] = was
-            if before is None or not _appended(before, cur):
-                bad.append(commit)
-        elif cur is not None and before is not None and _appended(before, cur):
-            legit[commit] = was + cur[len(before):]
-        else:
-            gone = None if cur is None or before is None else _dropped_own(before, cur, start, tip)
-            legit[commit] = was if gone is None else _without(was, gone)
-            bad.append(commit)
-    last = rows[0][0] if rows else None
-    if last is not None and legit.get(last) is not None and legit[last] != tip:
-        out.problems.append(RECORD_CHANGED % path)
-    elif bad:
-        out.notes.append(RECORD_REVERTED % (path, _short(bad[0]), _short(bad[-1])))
 
 
 def _ancestors(commit: str, parents: dict) -> set:
@@ -535,7 +367,7 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
         mains = None if bases is None else sides(bases)
         if mains is None:
             return
-        got = versions.at(c)   # 과제 파일이 없거나 읽지 못한 판은 기록이 빈 것으로 센다(지금 알림과 같다)
+        got = versions.at(c)   # 과제 파일이 없거나 읽지 못한 판은 기록이 빈 것으로 센다
         bad[c] = broke(c, [] if got is None else got[1], mains) is not None
         if bad[c] and first is None:
             first = c
