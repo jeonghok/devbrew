@@ -1819,7 +1819,27 @@ gx "$SRC" merge-base --is-ancestor "$folder_commit" refs/remotes/origin/HEAD && 
 assert_eq "$(srccheck)" "1" "AC1 지운 파일 자리의 같은 이름 폴더: rc 1"
 assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${folder_commit:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "AC1 지운 파일 자리의 같은 이름 폴더: 사유"
 cp "$T/src.o" "$SRCO"
-# 남는 것 — 지금 HEAD 에 그 경로의 파일이 있기만 하면 내용은 견주지 않는다: 새로 넣고 옮긴 뒤 다른 내용으로 덮어써도 지나간다(형식 정본이 공시하는 성질 — 닫으면 이 행이 붉어진다)
+# ── §8.4 · AC41 — 출처 커밋이 기준의 조상이 아니면 옮긴 줄이 지금 HEAD 의 출처 파일에도 같은 글자로 있어야 한다
+seed_file() { printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> %s\n' "$2" > "$SRC/docs/x/$1" && gx "$SRC" add -- "docs/x/$1" && gx "$SRC" commit -qm "$1 — $2"; }
+moved_reason() {  # moved_reason <출처> <출처 커밋> <라벨> — 어긋남 1 과 사유 · 할 일
+  assert_eq "$(srccheck)" "1" "$3: rc 1"
+  assert_contains "$(cat "$T/chk.txt")" "옮긴 줄이 지금 HEAD 의 출처 $1 에 같은 글자로 없고 출처 커밋 ${2:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "$3: 사유"
+  assert_contains "$(cat "$T/chk.txt")" "사본의 그 구간을 다시 만들" "$3: 할 일"
+}
+edit_plant_revert() {  # edit_plant_revert <출처> <옛 줄> <새 줄> — 그 줄을 고쳐 커밋하고 그 줄을 옮긴 뒤 되돌린다. EPR 에 고친 커밋
+  local n
+  n="$(grep -n -F -x -- "$2" "$SRC/$1" | head -n 1 | cut -d: -f1)"
+  [ -n "$n" ] || { no "픽스처: $1 에 「${2}」 줄이 없다"; return 1; }
+  python3 - "$SRC/$1" "$2" "$3" <<'PY'
+import sys
+p, old, new = sys.argv[1:4]
+t = open(p, encoding="utf-8", newline="").read()
+open(p, "w", encoding="utf-8", newline="").write(t.replace(old + "\n", new + "\n", 1))
+PY
+  gx "$SRC" add -- "$1" && gx "$SRC" commit -qm "고쳐 옮길 줄 — $1" && EPR="$(gx "$SRC" rev-parse HEAD)" || return 1
+  gx "$SRC" revert --no-edit HEAD > /dev/null && plant "$SRC" "$SRCO" "$1" "$EPR" "$n" "$n"
+}
+# 덮어쓴 framing 꼴 파일 — 새로 넣고 옮긴 뒤 다른 내용으로 덮어쓰면 옮긴 줄이 지금 파일에 없다(계획 6 앞에는 지나가던 공시 행이다)
 mkdir -p "$SRC/docs/x"
 printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 덮어쓸 framing 말\n' > "$SRC/docs/x/over-seed.audit.md"
 gx "$SRC" add -- docs/x/over-seed.audit.md && gx "$SRC" commit -qm over-seed
@@ -1829,8 +1849,56 @@ gx "$SRC" add -- docs/x/over-seed.audit.md && gx "$SRC" commit -qm over-seed-ove
 assert_eq "$(gx "$SRC" cat-file -t "HEAD:docs/x/over-seed.audit.md")" "blob" "픽스처: 지금 HEAD 에 그 경로는 파일이다"
 gx "$SRC" merge-base --is-ancestor "$over_commit" refs/remotes/origin/HEAD && no "픽스처: 그 출처 커밋이 기준의 조상이다" || ok "픽스처: 그 출처 커밋은 기준의 조상이 아니다"
 plant "$SRC" "$SRCO" docs/x/over-seed.audit.md "$over_commit" 7 7
-assert_eq "$(srccheck)" "0" "남는 것(덮어쓴 파일): 지금 HEAD 에 그 경로의 파일이 있으면 내용이 달라도 rc 0"
+moved_reason docs/x/over-seed.audit.md "$over_commit" "AC41 덮어쓴 framing 꼴 파일"
 cp "$T/src.o" "$SRCO"
+# 고쳐 옮긴 뒤 되돌린 출처 — framing 꼴의 새 파일 · 기준에 있던 framing audit · 결과물 · 그 audit
+seed_file back-seed.audit.md "처음 framing 말"
+edit_plant_revert docs/x/back-seed.audit.md "> 처음 framing 말" "> 고쳐 옮긴 framing 말" && moved_reason docs/x/back-seed.audit.md "$EPR" "AC41 고쳐 옮긴 뒤 되돌린 framing 꼴 파일"
+cp "$T/src.o" "$SRCO"
+edit_plant_revert docs/iv/t-seed-interview.audit.md "> 팀 폴더를 하나 두고 역할마다 문서를 둔다." "> 팀 폴더를 고쳐 옮긴 말." && moved_reason docs/iv/t-seed-interview.audit.md "$EPR" "AC41 고쳐 옮긴 뒤 되돌린 framing audit(기준에 있던 파일)"
+cp "$T/src.o" "$SRCO"
+edit_plant_revert docs/iv/t-brief-interview.md "  > 팀 폴더를 만들어 달라" "  > 팀 폴더를 고쳐 달라" && moved_reason docs/iv/t-brief-interview.md "$EPR" "AC41 고쳐 옮긴 뒤 되돌린 결과물"
+cp "$T/src.o" "$SRCO"
+edit_plant_revert docs/iv/t-brief-interview.audit.md "  > 둘째 말" "  > 고쳐 옮긴 둘째 말" && moved_reason docs/iv/t-brief-interview.audit.md "$EPR" "AC41 고쳐 옮긴 뒤 되돌린 결과물의 audit"
+cp "$T/src.o" "$SRCO"
+assert_eq "$(srccheck)" "0" "AC41: 되돌린 사본은 rc 0(양성 짝 — 출처 파일은 모두 고치기 전 글자다)"
+# 줄 번호 밀림 — 옮긴 줄 위에 줄이 늘어도 같은 글자의 줄 묶음이 지금 파일에 있으면 받는다
+seed_file shift-seed.audit.md "밀릴 framing 말"
+shift_commit="$(gx "$SRC" rev-parse HEAD)"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 위에 는 줄 하나\n> 위에 는 줄 둘\n> 밀릴 framing 말\n' > "$SRC/docs/x/shift-seed.audit.md"
+gx "$SRC" add -- docs/x/shift-seed.audit.md && gx "$SRC" commit -qm shift-seed-grown
+assert_eq "$(sed -n 9p "$SRC/docs/x/shift-seed.audit.md")" "> 밀릴 framing 말" "픽스처: 옮긴 줄이 7행에서 9행으로 밀렸다"
+plant "$SRC" "$SRCO" docs/x/shift-seed.audit.md "$shift_commit" 7 7
+assert_eq "$(srccheck)" "0" "AC41 줄 번호 밀림: 옮긴 줄 위에 줄이 늘어도 rc 0"
+cp "$T/src.o" "$SRCO"
+# 두 줄 구간 — 줄 묶음은 이어져 있어야 한다(사이에 다른 줄이 끼면 같은 묶음이 아니다)
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 묶음 첫 줄\n> 묶음 둘째 줄\n' > "$SRC/docs/x/pair-seed.audit.md"
+gx "$SRC" add -- docs/x/pair-seed.audit.md && gx "$SRC" commit -qm pair-seed && pair_commit="$(gx "$SRC" rev-parse HEAD)"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 묶음 첫 줄\n> 사이에 낀 줄\n> 묶음 둘째 줄\n' > "$SRC/docs/x/pair-seed.audit.md"
+gx "$SRC" add -- docs/x/pair-seed.audit.md && gx "$SRC" commit -qm pair-seed-split
+plant "$SRC" "$SRCO" docs/x/pair-seed.audit.md "$pair_commit" 7 8
+moved_reason docs/x/pair-seed.audit.md "$pair_commit" "AC41 두 줄 구간 사이에 줄이 낌"
+cp "$T/src.o" "$SRCO"
+# 옮긴 뒤 출처의 뒤 줄을 지워 옮긴 줄이 끝 줄바꿈 없는 끝 줄이 됐다 — 그 줄의 글자는 그대로라 받는다
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 끝에 남을 말\n> 지울 말\n' > "$SRC/docs/x/tail-seed.audit.md"
+gx "$SRC" add -- docs/x/tail-seed.audit.md && gx "$SRC" commit -qm tail-seed && tail_commit="$(gx "$SRC" rev-parse HEAD)"
+plant "$SRC" "$SRCO" docs/x/tail-seed.audit.md "$tail_commit" 7 7
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 끝에 남을 말' > "$SRC/docs/x/tail-seed.audit.md"
+gx "$SRC" add -- docs/x/tail-seed.audit.md && gx "$SRC" commit -qm tail-seed-cut
+assert_eq "$(srccheck)" "0" "AC41 끝 줄바꿈 없는 끝 줄: 옮긴 줄이 출처의 끝 줄(줄바꿈 없음)이 돼도 rc 0"
+cp "$T/src.o" "$SRCO"
+# 줄바꿈 변환 — core.autocrlf=true 로 작업 폴더의 글자가 CRLF 여도 판정이 같다(지금 HEAD 의 출처는 git 객체에서 읽는다)
+gx "$SRC" config core.autocrlf true && gx "$SRC" rm -r -q --cached . && gx "$SRC" reset -q --hard
+assert_eq "$(tr -cd '\r' < "$SRC/docs/x/shift-seed.audit.md" | wc -c | tr -d ' ')" "9" "픽스처: 작업 폴더의 출처 파일이 CRLF 다"
+assert_eq "$(gx "$SRC" status --porcelain)" "" "픽스처: 줄바꿈 변환을 켠 뒤에도 작업 트리가 깨끗하다"
+plant "$SRC" "$SRCO" docs/x/shift-seed.audit.md "$shift_commit" 7 7
+assert_eq "$(srccheck)" "0" "AC41 줄바꿈 변환: 줄 번호가 밀린 출처는 rc 0 그대로"
+cp "$T/src.o" "$SRCO"
+plant "$SRC" "$SRCO" docs/x/over-seed.audit.md "$over_commit" 7 7
+moved_reason docs/x/over-seed.audit.md "$over_commit" "AC41 줄바꿈 변환: 덮어쓴 출처"
+cp "$T/src.o" "$SRCO"
+gx "$SRC" config --unset core.autocrlf && gx "$SRC" rm -r -q --cached . && gx "$SRC" reset -q --hard
+assert_eq "$(srccheck)" "0" "AC41 줄바꿈 변환: 끈 뒤 만든 그대로의 사본은 rc 0"
 # 양성 짝 — 넣었다 지운 브랜치가 머지 커밋으로 기준에 들어간 뒤에는 그 기록의 커밋이 기준 이력에 있어 지나간다(이력 줄이기가 그 커밋을 가리면 안 된다)
 gx "$SRC" checkout -q -b merged-side refs/remotes/origin/HEAD
 mkdir -p "$SRC/docs/x"

@@ -97,6 +97,13 @@ def _span(data: bytes, s) -> bytes:
     return b"".join(F.byte_lines(data)[s.first - 1:s.last])
 
 
+def _holds(data: bytes, body: bytes) -> bool:
+    """data 에 body 의 줄들이 같은 글자로 이어져 있다 — 줄 번호와 끝 줄바꿈의 있고 없음은 보지 않는다(`\r` 은 줄 안의 글자다)."""
+    want = body[:-1].split(b"\n") if body.endswith(b"\n") else body.split(b"\n")
+    lines = data.split(b"\n")
+    return any(lines[i:i + len(want)] == want for i in range(len(lines) - len(want) + 1))
+
+
 def _history_match(top, commit: str, s, brief_rel) -> Optional[str]:
     """기준 이력에서 s.source 의 판을 새것부터 읽어 같은 줄이 사본(s.body)과 바이트로 같고 출처 문제가 없는 첫 커밋. 없거나 git 이 실패하면 None.
     git 출력은 믿지 않는다 — 서명 줄이 섞이지 않게 하고(--no-show-signature), 커밋 번호 꼴이고 기준의 조상인 줄만 읽는다."""
@@ -128,6 +135,8 @@ SOURCE_NOT_ALLOWED = ("출처가 로드맵 source_brief(%s) · 그 audit · fram
                       " — team 로드맵의 결과물(brief)은 옮기지 않는다(옮겼으면 그 경로로 되돌린다)")
 GONE_FRAMING = ("출처 %s 가 지금 HEAD 에 없고 출처 커밋 %s 가 기준 %s 의 조상이 아니다 — 같은 브랜치에서 넣었다 지운 기록은 출처로 받지 않는다. "
                 "기록을 되살리거나 기본 브랜치에 먼저 머지한다")
+MOVED_ON = ("옮긴 줄이 지금 HEAD 의 출처 %s 에 같은 글자로 없고 출처 커밋 %s 가 기준 %s 의 조상이 아니다 — 기준 이력 밖의 출처는 "
+            "지금 HEAD 의 파일에도 그 줄이 있어야 받는다. 사본의 그 구간을 다시 만들거나 출처의 그 줄을 옮긴 때의 글자로 되돌린다")
 HISTORY_SHALLOW = "얕은 복제라 기준 %s 의 이력을 읽을 수 없어 출처 커밋 %s 가 기준의 조상인지 보지 못했다"
 
 
@@ -335,8 +344,9 @@ def check_tree(top: Path, team, base=None) -> tuple:
             if problem:
                 errors.append("%s: %s" % (where, problem))
             else:
-                if s.source not in (brief_rel, audit_of(brief_rel) if brief_rel else None) and not _has_file(top, head, s.source):
-                    # framing 꼴로 받은 구간 — 지금 HEAD 에 없으면 출처 커밋이 기준의 조상이어야 한다
+                now = show(top, head, s.source) if head is not None and _has_file(top, head, s.source) else None   # git 객체에서 읽는다
+                if now is None or not _holds(now, s.body):
+                    # 지금 HEAD 의 출처 파일에 옮긴 줄이 없다(파일이 없어도) — 출처 커밋이 기준의 조상이어야 한다
                     if commit is None:
                         unknown.append("%s: 기준(%s)을 몰라 출처 커밋 %s 가 기준의 조상인지 보지 못했다" % (where, ref, s.commit[:12]))
                         continue
@@ -344,7 +354,7 @@ def check_tree(top: Path, team, base=None) -> tuple:
                         unknown.append("%s: %s" % (where, HISTORY_SHALLOW % (ref, s.commit[:12])))
                         continue
                     if not is_ancestor(top, s.commit, commit):
-                        errors.append("%s: %s" % (where, GONE_FRAMING % (s.source, s.commit[:12], ref)))
+                        errors.append("%s: %s" % (where, (GONE_FRAMING if now is None else MOVED_ON) % (s.source, s.commit[:12], ref)))
                         continue
                 if _span(blob, s) != s.body:
                     errors.append("%s: 출처의 그 줄들과 바이트가 다르다" % where)
