@@ -63,7 +63,7 @@ def _roadmaps_dir(top: Path) -> str:
         raise Stop(3, str(exc))
     if result["errors"]:
         raise Stop(3, "레포 설정을 읽지 못해 로드맵 폴더를 정하지 못했다 — %s" % result["errors"][0])
-    for line in result["warnings"]:
+    for line in result["notices"] + result["warnings"]:
         print("[spec-distill] " + line, file=sys.stderr)
     return result["values"]["roadmaps_dir"]
 

@@ -192,6 +192,15 @@ class Make(unittest.TestCase):
         foreign.write_text("남의 글\n", encoding="utf-8")
         self.assertIn(RM, self.refused())
 
+    def test_unread_settings_are_said_on_stderr(self):
+        # 기본 브랜치(origin/HEAD)가 없어 레포 설정을 읽지 못하고 기본 폴더에 만든다 — 그 사실을 삼키지 않는다.
+        settings = self.root / ".devbrew.md"
+        settings.write_text("---\nroadmaps_dir: docs/rm/\n---\n", encoding="utf-8")
+        self.addCleanup(settings.unlink)
+        rc, out = self.make(*self.SAY)
+        self.assertEqual((rc, out.splitlines()[:1]), (0, ["single-roadmap: CREATED " + RM]), out + self.err)
+        self.assertIn("origin/HEAD", self.err)
+
 
 if __name__ == "__main__":
     unittest.main()
