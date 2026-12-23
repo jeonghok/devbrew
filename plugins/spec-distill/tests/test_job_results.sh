@@ -1211,6 +1211,39 @@ into t-both-mend v/n-t-both-edit v/n-t-both-y "$FA 고침" "$MA" "$FB"
 into t-both-back v/n-t-both-mend v/n-t-both-main "$FA" "$MA" "$FB"; TY="$(g rev-parse HEAD)"
 GMAIN=v/n-t-both-main took t-both-back "엇갈려 합치기 앞에 고친 줄을 기본 브랜치를 한 번 더 합치며 되돌림"
 assert_contains "$(cat "$T/gd.txt")" "결정 기록 앞 줄을 커밋 ${TX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${TY:0:8})" "AC39: 사이의 커밋을 판정하지 않아도 고친 커밋과 되돌린 커밋이 알림 줄로 나온다"
+# 끝 판이 과제 파일을 지우거나 깨뜨렸다 — 합친 자리들의 기록이 서로 다르면 그것을 먼저 말하고 거절하지 않는다
+nb t-both-gone v/n-t-both-same && g rm -q -- "$I1" && nc "과제 파일 지움" || no "변이 브랜치 n-t-both-gone 을 만들지 못했다"
+unsure t-both-gone t-both "합친 자리가 둘이고 기록이 다름 — 끝 판이 과제 파일을 지움"
+nb t-both-torn v/n-t-both-same && put "$I1" "칸이 없는 글" && nc "과제 파일을 깨뜨림" || no "변이 브랜치 n-t-both-torn 을 만들지 못했다"
+unsure t-both-torn t-both "합친 자리가 둘이고 기록이 다름 — 끝 판의 과제 파일을 칸으로 가르지 못함"
+# 합친 자리가 셋이고 하나에는 과제 파일이 없다 — git 이 어느 자리를 먼저 고르든 답이 같다
+for z in "2001-01-01T00:00:00Z" "2031-01-01T00:00:00Z"; do
+  n="t-tri-${z%%-*}"
+  trio "$n" "$FA" -- "$FA" "$FB" -- "$FA" "$MA" -- "$FA" "$MA" "$FB"
+  nb "$n-z" "v/n-$n-o" && g rm -q -- "$I1" && GIT_AUTHOR_DATE="$z" GIT_COMMITTER_DATE="$z" nc "과제 파일이 없는 갈래" || no "변이 브랜치 n-$n-z 를 만들지 못했다"
+  into "$n-own" "v/n-$n-x" "v/n-$n-y" "$FA" "$MA" "$FB"; into "$n-keep" "v/n-$n-own" "v/n-$n-z" "$FA" "$MA" "$FB"
+  g checkout -q "v/n-$n-main" && { g merge -q --no-ff --no-commit "v/n-$n-z" > /dev/null 2>&1 || :; } && rset "$FA" "$MA" "$FB" && nc "$n — 셋째 갈래를 합침" || no "변이 브랜치 n-$n-main 에 셋째 갈래를 합치지 못했다"
+  assert_eq "$(g merge-base --all "v/n-$n-keep" "v/n-$n-main" | sort)" "$(g rev-parse "v/n-$n-x" "v/n-$n-y" "v/n-$n-z" | sort)" "픽스처: $n — 합친 자리가 세 갈래의 끝이다"
+  nb "$n-gone" "v/n-$n-keep" && g rm -q -- "$I1" && nc "과제 파일 지움" || no "변이 브랜치 n-$n-gone 을 만들지 못했다"
+  unsure "$n-gone" "$n" "합친 자리가 셋이고 하나에 과제 파일이 없음(그 갈래의 해 ${z%%-*}) — 끝 판이 과제 파일을 지움"
+done
+assert_eq "$(g merge-base v/n-t-tri-2031-gone v/n-t-tri-2031-main)" "$(g rev-parse v/n-t-tri-2031-z)" "픽스처: 합친 자리가 셋 — git 이 과제 파일이 없는 자리를 고르는 이력이 있다"
+assert_eq "$(g merge-base v/n-t-tri-2001-gone v/n-t-tri-2001-main | grep -c "$(g rev-parse v/n-t-tri-2001-z)")" "0" "픽스처: 합친 자리가 셋 — git 이 과제 파일이 있는 자리를 고르는 이력이 있다"
+# 처음 더한 커밋이 기준인 과제(E9) — 기본 브랜치가 과제 파일을 지웠고, 그 앞에 엇갈려 합친 중간 커밋은 판정하지 않는다
+I9="$TM/jobs/E9/INTENT.md"
+nine() { mkdir -p "$W/$TM/jobs/E9" && g show "$P0:$I1" > "$W/$I9" && rec_set "$I9" "$@"; }   # nine <줄…> — E9 과제 파일을 그 기록으로 쓴다
+nb c-x "$P0" && nine "$FA" && nc "갈래 하나" && nb c-y "$P0" && nine "$MA" && nc "갈래 둘" || no "변이 브랜치 n-c-x · n-c-y 를 만들지 못했다"
+nb c-main v/n-c-x && { g merge -q --no-ff --no-commit v/n-c-y > /dev/null 2>&1 || :; } && nine "$FA" "$MA" && nc "두 갈래를 합침" && g rm -q -- "$I9" && nc "기본 브랜치가 과제 파일을 지움" || no "변이 브랜치 n-c-main 을 만들지 못했다"
+nb c-one "$P0" && nine "$FB" && nc "과제 파일을 처음 더함" && { g merge -q --no-ff --no-commit v/n-c-x > /dev/null 2>&1 || :; } && nine "$FB" "$FA" && nc "갈래 하나를 합침" || no "변이 브랜치 n-c-one 을 만들지 못했다"
+nb c-two v/n-c-one && { g merge -q --no-ff --no-commit v/n-c-y > /dev/null 2>&1 || :; } && nine "$FA" "$MA" && nc "갈래 둘을 합치며 처음 더한 줄을 뺌" || no "변이 브랜치 n-c-two 를 만들지 못했다"
+nb c-back v/n-c-two && { g merge -q --no-ff --no-commit v/n-c-main > /dev/null 2>&1 || :; } && nine "$FB" && nc "기본 브랜치를 합치며 처음 더한 기록으로 되돌림" || no "변이 브랜치 n-c-back 을 만들지 못했다"
+assert_eq "$(g merge-base --all v/n-c-two v/n-c-main | sort)" "$(g rev-parse v/n-c-x v/n-c-y | sort)" "픽스처: c-two — 중간 커밋의 합친 자리가 둘이다"
+assert_eq "$(GMAIN=v/n-c-main gd n-c-back E9)" "받음" "AC39: 처음 더한 커밋이 기준이고 중간 커밋이 엇갈려 합침 — 받음"
+assert_not_contains "$(cat "$T/gd.txt")" "$back_note" "AC39: 처음 더한 커밋이 기준이어도 판정하지 않은 중간 커밋을 고쳤다 되돌린 것으로 세지 않는다"
+nb c-cut v/n-c-one && nine "$FA" && nc "처음 더한 줄을 뺌" && CX="$(g rev-parse HEAD)" && nine "$FB" "$FA" && nc "되돌림" && CY="$(g rev-parse HEAD)" \
+  && { g merge -q --no-ff --no-commit v/n-c-main > /dev/null 2>&1 || :; } && nine "$FB" "$FA" && nc "기본 브랜치를 합침" || no "변이 브랜치 n-c-cut 을 만들지 못했다"
+assert_eq "$(GMAIN=v/n-c-main gd n-c-cut E9)" "받음" "AC39: 처음 더한 커밋이 기준 — 합친 자리가 하나인 커밋이 줄을 뺐다 되돌림 — 받음"
+assert_contains "$(cat "$T/gd.txt")" "$back_note ${CX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${CY:0:8})" "AC39: 처음 더한 커밋이 기준 — 판정한 중간 커밋은 고친 커밋과 되돌린 커밋이 알림 줄로 나온다"
 # 같은 글자의 줄이 겹친다 — 기본 브랜치가 남긴 줄의 차례를 바꾼 끝 판도 판정하지 않는다
 trio t-one "$FA" "$FA" -- "$FA" "$FA" "$J1" -- "$MA" -- "$FA" "$J1" "$MA"
 joined t-one-turn t-one "$J1" "$MA" "$FA"

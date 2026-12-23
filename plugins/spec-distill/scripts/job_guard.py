@@ -337,11 +337,18 @@ def _ancestors(commit: str, parents: dict) -> set:
     return seen
 
 
+def _sides(versions, bases: list) -> list:
+    """기본 브랜치 쪽 판의 (커밋, 기록) — 과제 파일이 있는 판만. 기록이 모두 같으면 견줄 글이 하나라 하나만 준다. 둘 이상이면
+    기록이 서로 다른 것이고, 어느 줄이 기본 브랜치의 것인지 정하지 못한다."""
+    read = [(b, versions.at(b)[1]) for b in bases if versions.at(b) is not None]
+    return read if any(rec != read[0][1] for _b, rec in read) else read[:1]
+
+
 def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, creator: Optional[str], start: list, out: Guard):
     """자기 과제 파일의 결정 기록을 §8.1 로 본다 — 갈라진 자리들 · 기본 브랜치 쪽 판 · 끝 판을 견준다. creator(과제
     파일을 처음 더한 커밋)는 기본 브랜치 쪽 판 모두에 그 파일이 없을 때만 갈라진 자리를 대신한다(그 기록이 start). 어겼으면
-    거절, 끝 판은 어기지 않았는데 어긴 커밋이 있었으면 알림, 견줄 판을 정하지 못하면(기본 브랜치 쪽 판이 여럿이고 기록이
-    서로 다른 것 포함) 검사 불가다."""
+    거절, 끝 판은 어기지 않았는데 어긴 커밋이 있었으면 알림, 견줄 판을 정하지 못하면 검사 불가다. 끝 판과 합친 자리들의 기록이
+    서로 다른 이력은 부르는 쪽이 먼저 걸러 여기에 오지 않는다."""
     path = versions.path
     bases = git.merge_bases(tip, main)
     if bases is None:
@@ -367,12 +374,6 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
                 out.unknown.append(UNREAD % ("갈라진 자리 %s 의 %s" % (_short(f), path)))
                 return
 
-    def sides(bases: list) -> list:
-        """기본 브랜치 쪽 판의 (커밋, 기록) — 과제 파일이 있는 판만. 기록이 모두 같으면 견줄 글이 하나라 하나만 준다. 둘 이상이면
-        기록이 서로 다른 것이고, 어느 줄이 기본 브랜치의 것인지 정하지 못한다."""
-        read = [(b, versions.at(b)[1]) for b in bases if versions.at(b) is not None]
-        return read if any(rec != read[0][1] for _b, rec in read) else read[:1]
-
     def broke(commit: str, record: list, mains: list) -> Optional[tuple]:
         if creator is not None:
             return _record_break([(AT_CREATOR % _short(creator), start)], None, record)
@@ -380,11 +381,7 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
         at = sorted({p for r in fork_roots if r in up for p in parents[r]})
         return _record_break([(AT_FORK % _short(f), forks[f]) for f in at if f in forks], mains[0] if mains else None, record)
 
-    mains = sides(bases)
-    if len(mains) > 1:
-        out.unknown.append(RECORD_UNSURE % (path, len(mains), " · ".join(_short(b) for b, _rec in mains)))
-        return
-    got = broke(tip, versions.at(tip)[1], mains)
+    got = broke(tip, versions.at(tip)[1], _sides(versions, bases))
     if got:
         out.problems.append(got[0] % ((path,) + got[1]))
         return
@@ -396,10 +393,10 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
         if len(ps) < 2 and path not in names:
             bad[c] = was_bad   # 과제 파일을 건드리지 않은 커밋은 부모 그대로다
             continue
-        bases = [] if creator is not None else git.merge_bases(c, main)
+        bases = git.merge_bases(c, main)
         if bases is None:
             return
-        mains = sides(bases)
+        mains = _sides(versions, bases)
         if len(mains) > 1:   # 판정하지 못한다 — 기본 브랜치를 한 번 더 합쳐도 이 커밋의 합친 자리는 그대로라, 세지 않고 부모를 잇는다
             bad[c] = was_bad
             continue
@@ -418,6 +415,11 @@ def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list,
     parents = {commit: ps for commit, _names, ps in rows}
     mine = [commit for commit, names, ps in rows if len(ps) >= 2 or path in names]   # 새 것부터
     versions = _Versions(git, path)
+    mains = _sides(versions, git.merge_bases(tip, main) or [])
+    if len(mains) > 1:   # 끝 판과 기준보다 먼저 본다 — 뒤에 보면 과제 파일을 지운 끝 판의 답이 git 이 고른 합친 자리에 따라 갈린다
+        out.unknown.append(RECORD_UNSURE % (path, len(mains), " · ".join(_short(b) for b, _rec in mains)))
+        if versions.at(tip) is None:
+            return   # 읽을 끝 판이 있으면 결정 기록 밖 칸은 이어서 본다
     start, creator = base, None
     if git.blob(base, path) is None:
         if not git.absent(base, path):
@@ -451,7 +453,8 @@ def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list,
     if was is None:
         out.unknown.append(INTENT_BROKEN % (path, "기준 판 %s" % _short(start), "기준을 읽지 못했다"))
         return
-    _own_record(git, main, tip, versions, rows, parents, creator, was[1], out)
+    if len(mains) < 2:
+        _own_record(git, main, tip, versions, rows, parents, creator, was[1], out)
     own = {commit for commit, _names, _ps in rows} - {start}
     for name in FIELDS:
         if now[0][name] == was[0][name]:
