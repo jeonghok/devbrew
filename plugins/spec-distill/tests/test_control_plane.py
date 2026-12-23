@@ -225,7 +225,7 @@ class Show(unittest.TestCase):
 
 
 class Works(unittest.TestCase):
-    """지휘자 수리 2 — 상태 보기의 「작업」 표(로드맵 밖 일 포함) · 돌고 있는 수와 권장 수 · 공유 스위트 잠금."""
+    """리더 수리 2 — 상태 보기의 「작업」 표(로드맵 밖 일 포함) · 돌고 있는 수와 권장 수 · 공유 스위트 잠금."""
     def machine(self, agents=0, works=()):
         data = cs.empty()
         for i in range(agents):
@@ -593,7 +593,7 @@ class Overlay(unittest.TestCase):
         r = report([impl_done_block()])
         cp.overlay([(RM, r)], self.machine(), True, default_short="main")
         self.assertEqual(r["blocks"][0]["stage"], "구현 끝")
-        self.assertIn("    PR: 알 수 없음 — PR 캐시에 없다 — 지휘자가 채운다", self.show_lines(r))
+        self.assertIn("    PR: 알 수 없음 — PR 캐시에 없다 — 리더가 채운다", self.show_lines(r))
 
     def test_statusline_mode_reads_the_pr_cache(self):
         r = report([impl_done_block()])
@@ -841,7 +841,7 @@ class PrCache(unittest.TestCase):
 
     def test_other_branch_rows_are_not_this_branch(self):
         b = self.overlaid([pr_row("#3", "열림", branch="feature/b")])
-        self.assertEqual(cp.pr_text(b["pr"]), "알 수 없음 — PR 캐시에 없다 — 지휘자가 채운다")
+        self.assertEqual(cp.pr_text(b["pr"]), "알 수 없음 — PR 캐시에 없다 — 리더가 채운다")
 
     def test_fingerprint_ignores_order_and_sees_one_cell(self):
         a, b = pr_row("#1", "열림"), pr_row("#2", "닫힘")
@@ -1368,7 +1368,7 @@ class NoJobFolder(unittest.TestCase):   # R3 AC18 — 과제 폴더 없는 작�
                  row("구현", "E9 계획 1", "E9"),                                            # 로드맵에 없는 에픽
                  row("수리", "fix-x 마무리", "로드맵 밖"),                                 # 이름 칸의 낱말
                  row("정리", "정리 일", "로드맵 밖", basis="docs/r/a/jobs/tidy/INTENT.md"),   # 근거 칸의 경로
-                 row("수리", "지휘자 수리", "로드맵 밖"),                                   # 어디에도 과제가 없다
+                 row("수리", "리더 수리", "로드맵 밖"),                                   # 어디에도 과제가 없다
                  row("수리", "끝난 일", "로드맵 밖", stage="끝")]}}
         if layout:
             r["layout"] = layout
@@ -1378,7 +1378,7 @@ class NoJobFolder(unittest.TestCase):   # R3 AC18 — 과제 폴더 없는 작�
     def test_team_marks_only_rows_without_a_job(self):
         text = "\n".join(CP.works_lines(self.report("team")))
         marked = [l for l in text.splitlines() if l.endswith(" · " + CP.NO_JOB_FOLDER)]
-        self.assertEqual([l.split(" — ")[0].strip() for l in marked], ["구현 E2 계획 1", "구현 E9 계획 1", "수리 지휘자 수리"])
+        self.assertEqual([l.split(" — ")[0].strip() for l in marked], ["구현 E2 계획 1", "구현 E9 계획 1", "수리 리더 수리"])
 
     def test_old_format_is_unchanged(self):   # AC20
         self.assertNotIn(CP.NO_JOB_FOLDER, "\n".join(CP.works_lines(self.report(None))))

@@ -92,7 +92,7 @@ class Computed(CrossRepo):
         hit = [r for r in self.view()["reserve"] if r["roadmap"] == twin]
         self.assertEqual([(r["path"], r["theirs"][0], r["mine"][0]) for r in hit], [("src/a.py", "A1", "A1")])
 
-    def test_unchecked_mark_follows_the_pr_cache_not_a_status_file(self):   # J35 · AC7 — 다른 지휘자의 STATUS 를 읽지 않는다
+    def test_unchecked_mark_follows_the_pr_cache_not_a_status_file(self):   # J35 · AC7 — 다른 리더의 STATUS 를 읽지 않는다
         plain = self.view()
         self.claim(BETA)
         CB.ensure(self.w, rm(BETA), SID)

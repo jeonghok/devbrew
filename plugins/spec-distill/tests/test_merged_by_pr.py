@@ -302,11 +302,11 @@ class MergedByNumber(unittest.TestCase):
 
     def test_missing_from_cache(self):
         self.assertEqual(self.judge(None, [row(num="#13")]),
-                         (None, ["PR #12 이 PR 캐시에 없다 — 지휘자를 돌려 캐시를 채운다"], []))
+                         (None, ["PR #12 이 PR 캐시에 없다 — 리더를 돌려 캐시를 채운다"], []))
 
     def test_missing_merge_commit(self):
         self.assertEqual(self.judge(row(num="#12", merge="-")),
-                         (None, ["PR #12 은 머지됐지만 캐시에 mergeCommit 이 없어 머지됨으로 세지 않았다 — 지휘자를 돌려 "
+                         (None, ["PR #12 은 머지됐지만 캐시에 mergeCommit 이 없어 머지됨으로 세지 않았다 — 리더를 돌려 "
                                  "PR 캐시를 다시 채운다"], []))
 
     def test_reachable_same_tip_no_info(self):

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""지휘자 상태 브랜치 테스트의 임시 레포 — 원격(bare) 하나 · 클론 하나 · 로드맵 둘. 테스트 파일이 가져다 쓴다."""
+"""리더 상태 브랜치 테스트의 임시 레포 — 원격(bare) 하나 · 클론 하나 · 로드맵 둘. 테스트 파일이 가져다 쓴다."""
 from __future__ import annotations
 
 import copy

@@ -832,7 +832,7 @@ class ThisRepoBranchStrategyTest(_RepoTestCase):
 
     def test_document_has_the_prefix_row_and_the_exception_section(self):
         text = self.DOC.read_text(encoding="utf-8")
-        self.assertIn("| `conductor/<로드맵 이름>` | 지휘자 상태 브랜치", text)
+        self.assertIn("| `conductor/<로드맵 이름>` | 리더 상태 브랜치", text)
         section = text.split("## Conductor State Branch", 1)[1].split("\n## ", 1)[0]
         for phrase in ("코드가 없다", "PR 로 머지하지 않는다", "스크립트만 쓴다", "체크아웃하지 않는다", "2–4 단어", "로드맵이 끝나면 지운다", "force-push"):
             self.assertIn(phrase, section, phrase)

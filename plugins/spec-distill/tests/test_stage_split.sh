@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/skills/context-build/* plugins/spec-distill/skills/roadmap-draft/*
-# 앞단 가르기(AC3 · AC4 · AC9 · AC15) — 표 짜기 · 생성 · PR 과 머지 · 지휘자 줄은 로드맵 잡기에만 있고,
+# 앞단 가르기(AC3 · AC4 · AC9 · AC15) — 표 짜기 · 생성 · PR 과 머지 · 리더 줄은 로드맵 잡기에만 있고,
 # 컨텍스트 쌓기는 「나눌 것인가」 질문과 §7 분해됨 줄까지만 갖는다.
 # 정적 락이다 — 모델이 이 글을 실제로 따르는지는 재지 못한다. 헤더 글자가 아니라 본문 토큰으로 문다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_stage_split.sh
@@ -45,7 +45,7 @@ order() {  # order <파일> <앞 줄 리터럴> <뒤 줄 리터럴> — 둘 다 
   else no "${1#"$ROOT"/}: 「$2」(${a:-없음}) 가 「$3」(${b:-없음}) 앞이 아니다"; fi
 }
 
-# AC3 — 표 짜기 · 승인 · 고친 횟수 · 생성 · PR 과 머지 펜스 · 지휘자 줄은 context-build 에 없고 roadmap-draft 에 있다.
+# AC3 — 표 짜기 · 승인 · 고친 횟수 · 생성 · PR 과 머지 펜스 · 리더 줄은 context-build 에 없고 roadmap-draft 에 있다.
 # 펜스 표지는 옛 이름(interview-*)과 새 이름(roadmap-*)을 둘 다 적는다 — 이름을 바꾸는 과제 전후 모두 이빨이 있게.
 for tok in '3. **분해안 표.**' '4. **고치기 · 승인.**' 'roadmap_write.py" create' \
            'interview-''pr:begin' 'interview-''merge:begin' 'roadmap-pr:begin' 'roadmap-merge:begin' \

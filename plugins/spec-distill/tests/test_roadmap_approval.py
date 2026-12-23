@@ -185,7 +185,7 @@ class MergedPrs(unittest.TestCase):
         got = cp.merged_prs(self.b(), [], "main")
         self.assertEqual([p["state"] for _b, p in got], ["알 수 없음", "알 수 없음"])
         why = got[0][1]["source"]
-        self.assertIn("PR 캐시에 없다 — 끝난 에픽의 줄은 지휘자가 다시 채우지 않는다", why)
+        self.assertIn("PR 캐시에 없다 — 끝난 에픽의 줄은 리더가 다시 채우지 않는다", why)
         self.assertIn("ledger pr-refresh --roadmap <로드맵> --session <세션> --epic R1 로 채운다", why)
         self.assertNotIn("gh", why.replace("pr-refresh", ""))
 

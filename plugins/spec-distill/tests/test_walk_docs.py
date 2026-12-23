@@ -88,6 +88,8 @@ class DispatchTemplate(unittest.TestCase):   # R2 AC16 · AC21
                 want = then.replace("HEAD 뒤로 옮기기.", "HEAD 뒤로 옮기기 · 기계 상태의 확인한 끝 절과 상태 브랜치 쓰기.", 1)
                 self.assertEqual(want.count("\n금지: "), 1, heading)   # 그리고 금지 줄 바로 앞에 모델 등급 줄 하나
                 want = want.replace("\n금지: ", "\n" + MODEL_LINE + "\n금지: ", 1)
+            # 기준 커밋의 글은 「리더」 로 바꾸기 전의 낱말로 쓰였다 — 기준 글에만 같은 치환을 얹는다(지금 글에 옛 낱말이 돌아오면 붉다)
+            want = re.sub(r"지휘(?:자|(?= 세션))", "리더", want)
             self.assertEqual(fence_under(self.TEXT, heading), want, heading)
 
 

@@ -350,7 +350,7 @@ assert_eq "$(js "$OUT" "[o['blocks'] for o in r['overlaps']]")" "[['E1', 'W1']]"
 assert_eq "$(js "$OUT" "next(b['task_status'] for b in r['blocks'] if b['id']=='H1')")" "in_progress" "작업 목록 대응: 계획 → in_progress"
 txt="$(cd "$W" && python3 "$RS" docs/rm/roadmap.md)"
 assert_grep "$txt" "^로드맵 상태 — 블록 22개 · " "사람용 글 첫 줄이 상태"
-assert_contains "$txt" "머지됨은 PR 상태로 판정한다(지휘자가 채운 PR 캐시) — 캐시가 없으면 머지 커밋과 이 레포 소유자의 머지 메시지로 알아보고 「PR 상태 미확인」을 보인다." "판정 공시 줄(양의 짝)"
+assert_contains "$txt" "머지됨은 PR 상태로 판정한다(리더가 채운 PR 캐시) — 캐시가 없으면 머지 커밋과 이 레포 소유자의 머지 메시지로 알아보고 「PR 상태 미확인」을 보인다." "판정 공시 줄(양의 짝)"
 assert_contains "$txt" "이 기계에만 있다. 결정 기록의 머지 줄은 PR 없이 로컬에서 머지한 경우에만 쓴다" "판정 공시 줄(양의 짝): 번호 판정 문장 뒤에도 결정 기록 문장이 이어진다"
 assert_not_contains "$txt" "merge commit 방식에서만" "옛 공시 「merge commit 방식에서만」 이 없다"
 assert_not_contains "$txt" "squash · rebase 로 머지했거나" "옛 공시 「squash · rebase 로 머지했거나 … 머지 줄을 적는다」 가 없다"
@@ -360,7 +360,7 @@ assert_not_contains "$(cat "$SDR/README.md")" "squash · rebase 로 머지했거
 assert_not_contains "$(cat "$SDR/README.md")" "merge commit 방식에서만" "README: 옛 「merge commit 방식에서만」 이 없다"
 assert_contains "$(cat "$SDR/templates/roadmap-template.md")" "「머지」 줄은 PR 없이 로컬에서 머지한 에픽에만 적는다" "템플릿 머지 줄 안내: 새 규칙(양의 짝)"
 assert_not_contains "$(cat "$SDR/templates/roadmap-template.md")" "머지 커밋이 없는 에픽은 「머지」 줄로 적는다" "템플릿: 옛 「squash · rebase 로 머지해 … 「머지」 줄로 적는다」 가 없다"
-assert_contains "$(notes "$OUT" A1)" "PR 상태 미확인 — 지휘자를 돌려라(feature/a1)" "캐시 없음: 블록마다 「PR 상태 미확인」 정보 줄"
+assert_contains "$(notes "$OUT" A1)" "PR 상태 미확인 — 리더를 돌려라(feature/a1)" "캐시 없음: 블록마다 「PR 상태 미확인」 정보 줄"
 assert_not_contains "$(warns "$OUT" A1)" "PR 상태 미확인" "캐시 없음: 「PR 상태 미확인」 은 경고가 아니다"
 assert_contains "$txt" "경로 예약 겹침과 다른 에픽이 예약한 파일의 편집은 경고가 아니라 정보다" "공시: 겹침 · 위반은 정보"
 assert_contains "$txt" "경로 예약 겹침(정보): 1개" "사람용 글: 겹침은 정보 머리 아래"
@@ -911,8 +911,8 @@ ctl_own() {  # ctl_own <이름> <own_version 첫 줄에 넣을 문장> <기대 �
 }
 ctl_reader cls conductor_state.py "$PM" 'class _W:\n    def __init__(self):\n        Path("x").write_text("y", encoding="utf-8")\n\n\n'"${PM}"'    _W()\n'
 ctl_reader async conductor_state.py "$PM" 'async def _a():\n    pass\n\n\n'"${PM}"'    _a()\n'
-ctl_reader const conductor_state.py 'RECORDED_MISSING = "PR %s 이 PR 캐시에 없다 — 지휘자를 돌려 캐시를 채운다"\n' 'RECORDED_MISSING = MARKER\n'
-RMS='RECORDED_MISSING = "PR %s 이 PR 캐시에 없다 — 지휘자를 돌려 캐시를 채운다"\n'
+ctl_reader const conductor_state.py 'RECORDED_MISSING = "PR %s 이 PR 캐시에 없다 — 리더를 돌려 캐시를 채운다"\n' 'RECORDED_MISSING = MARKER\n'
+RMS='RECORDED_MISSING = "PR %s 이 PR 캐시에 없다 — 리더를 돌려 캐시를 채운다"\n'
 ctl_reader const2 conductor_state.py "$RMS" "${RMS}"'RECORDED_MISSING = os.remove\n'
 ctl_reader const3 conductor_state.py "$RMS" "${RMS}"'from shutil import rmtree as RECORDED_MISSING\n'
 ctl_reader const4 conductor_state.py "$RMS" "${RMS}"'for RECORDED_MISSING in (os.remove,):\n    pass\n'
@@ -1572,7 +1572,7 @@ assert_contains "$(js "$T/rm3f.json" "' | '.join(r['unknown_reasons'])")" "K3 �
 assert_eq "$(js "$T/rm3f.json" "[h['state'] for h in r['handoffs'] if h['receiver']!='K3']")" "['이슈', '처리됨']" "다른 받는 곳의 넘김은 그대로"
 assert_eq "$(js "$T/rm3f.json" "len(r['blocks'])")" "$(js "$T/rm3e.json" "len(r['blocks'])")" "다른 블록은 그대로 나온다"
 
-# ── 지휘자 수리 4 — 계획이 남은 에픽은 첫 계획 머지 뒤 「머지됨」이 아니다 ─────────────────────
+# ── 리더 수리 4 — 계획이 남은 에픽은 첫 계획 머지 뒤 「머지됨」이 아니다 ─────────────────────
 # 기본 브랜치 블록의 `브랜치:` 에는 계획 1 만 있고, 계획 2 의 브랜치는 자기 브랜치의 로드맵 사본에서만 블록에 자신을 더한다.
 g checkout -q main
 mkdir -p "$W/docs/rm6"
@@ -1599,7 +1599,7 @@ assert_eq "$(grep -c '^- 브랜치: feature/e6a$' "$W/docs/rm6/roadmap.md")" "1"
 assert_eq "$(stage "$T/rm6.json" E6)" "일부 머지 1/2" "수리 4: 다른 브랜치의 로드맵 사본이 더한 계획 브랜치가 남았으면 머지됨이 아니다"
 assert_contains "$(js "$T/rm6.json" "next(b['reason'] for b in r['blocks'] if b['id']=='E6')")" "feature/e6b — 계획" "수리 4: 남은 계획 브랜치의 단계를 보인다"
 assert_contains "$(notes "$T/rm6.json" E6)" "feature/e6b" "수리 4: 블록 밖에서 센 브랜치를 정보로 밝힌다"
-assert_contains "$(notes "$T/rm6.json" E6)" "PR 상태 미확인 — 지휘자를 돌려라(feature/e6b)" "사본이 더한 브랜치도 캐시 줄이 없으면 「PR 상태 미확인」"
+assert_contains "$(notes "$T/rm6.json" E6)" "PR 상태 미확인 — 리더를 돌려라(feature/e6b)" "사본이 더한 브랜치도 캐시 줄이 없으면 「PR 상태 미확인」"
 assert_eq "$(js "$T/rm6.json" "next(b['branches'] for b in r['blocks'] if b['id']=='E6')")" "['feature/e6a', 'feature/e6b']" "수리 4: 보고서 branches 에 더한 브랜치가 실린다(PR 인계 · 통합 리뷰 묶음이 읽는다)"
 assert_eq "$(js "$T/rm6.json" "next(b['task_status'] for b in r['blocks'] if b['id']=='E6')")" "in_progress" "수리 4: 작업 목록은 진행 중"
 # 양성 짝 — 그 브랜치가 없으면(지웠거나 아직 안 만든 이름) 머지됨 그대로
@@ -1750,10 +1750,10 @@ assert_contains "$(warns "$T/rm30.json" R30)" "머지 뒤 되돌림 — ${R30_RE
 assert_eq "$(stage "$T/rm30.json" M30)" "준비" "PR 캐시에 줄이 있으면 결정 기록의 머지 줄을 쓰지 않는다"
 assert_contains "$(warns "$T/rm30.json" M30)" "결정 기록의 머지 줄을 feature/m30 에 적용하지 않았다 — PR 캐시에 그 브랜치의 PR 이 있어" "적용하지 않은 머지 줄은 경고로 밝힌다"
 assert_eq "$(stage "$T/rm30.json" G30)" "준비" "캐시 없음: 남의 owner 머지 메시지(other/feature/g30)는 세지 않는다"
-assert_contains "$(notes "$T/rm30.json" G30)" "PR 상태 미확인 — 지휘자를 돌려라(feature/g30)" "캐시 없음: 「PR 상태 미확인」"
+assert_contains "$(notes "$T/rm30.json" G30)" "PR 상태 미확인 — 리더를 돌려라(feature/g30)" "캐시 없음: 「PR 상태 미확인」"
 assert_eq "$(stage "$T/rm30.json" H30)" "머지됨" "캐시 없음 양의 짝: 이 레포 owner 머지 메시지(o/feature/h30)는 센다"
 assert_eq "$rc" "1" "PR 캐시 로드맵: 경고(받기 전 · 되돌림 · 머지 줄)만 있으면 rc 1"
-# 「PR 0개」 줄(지휘자가 PR 이 없다고 확인함) — 미확인을 달지 않고, 로컬 머지 판정은 그대로
+# 「PR 0개」 줄(리더가 PR 이 없다고 확인함) — 미확인을 달지 않고, 로컬 머지 판정은 그대로
 { cat "$T/rows30"; printf 'feature/g30|-|PR 0개|-|-|-|-\nfeature/h30|-|PR 0개|-|-|-|-\n'; } > "$T/rows30m"
 write_machine "$MD30/machine.md" docs/rm30/roadmap.md "$T/rows30m"
 (cd "$W" && python3 "$RS" --json --roadmap-file docs/rm30/roadmap.md > "$T/rm30m.json")
@@ -1946,7 +1946,7 @@ assert_eq "$(stage "$T/rm30-noowner.json" H30)" "준비" "origin 소유자를 �
 assert_contains "$(notes "$T/rm30-noowner.json" H30)" "머지 메시지는 세지 않았다 — origin URL 에서 호스트 · owner · repo 를 뽑지 못했다" "origin 소유자를 못 읽은 사유를 싣는다"
 assert_eq "$(stage "$T/rm30-noowner.json" S30)" "머지됨" "origin 소유자를 못 읽어도 PR 캐시 판정은 그대로"
 
-# ── 읽기 전용 행동 — 지휘자 · 상태줄이 쓰는 CLI 를 읽기 전용 픽스처(작업 트리 · .git · 상태 폴더)에서 돌린다 ─────
+# ── 읽기 전용 행동 — 리더 · 상태줄이 쓰는 CLI 를 읽기 전용 픽스처(작업 트리 · .git · 상태 폴더)에서 돌린다 ─────
 # git · gh 를 PATH 앞의 기록기로 받고: gh 는 한 번도 부르지 않는다 · git 은 모듈의 허용 목록(roadmap_status · repo_defaults 의
 # GIT_ALLOWED, config 는 --get 꼴) 과 `remote get-url origin` 만 · 픽스처 파일은 앞뒤 해시가 같다 · rc 는 1(경고 있음).
 g checkout -q main; g add -- docs/rm30 && g commit -qm "rm30" && g push -q origin main && g fetch -q origin
@@ -2090,7 +2090,7 @@ assert_contains "$(notes "$T/rm40.json" R40)" "feature/r40: 머지 뒤 브랜치
 assert_eq "$(stage "$T/rm40.json" Q40)" "머지됨" "AC4 (라) 대조: rebase 머지(끝은 기본 브랜치의 조상 아님)도 머지됨"
 assert_not_contains "$(notes "$T/rm40.json" Q40)" "커밋이 더 붙었다" "AC4 (라) 대조: 끝 == headRefOid 면 「커밋이 더 붙었다」 없음"
 assert_not_contains "$(stage "$T/rm40.json" X40)" "머지됨" "AC4: 캐시에 적은 번호가 없으면 판정 없음"
-assert_contains "$(notes "$T/rm40.json" X40)" "feature/x40: PR #408 이 PR 캐시에 없다 — 지휘자를 돌려 캐시를 채운다" "AC4: 캐시에 없는 번호를 이름 붙인 정보 줄"
+assert_contains "$(notes "$T/rm40.json" X40)" "feature/x40: PR #408 이 PR 캐시에 없다 — 리더를 돌려 캐시를 채운다" "AC4: 캐시에 없는 번호를 이름 붙인 정보 줄"
 assert_not_contains "$(notes "$T/rm40.json" X40)" "PR 상태 미확인" "AC4: 번호가 있는 브랜치에는 「PR 상태 미확인」 을 달지 않는다"
 assert_contains "$(notes "$T/rm40.json" Z40)" "feature/z40: PR #409 이 PR 캐시에 없다" "AC4: 「PR 0개」 줄만 있어도 적은 번호가 먼저 — 캐시에 없다고 알린다"
 assert_not_contains "$(notes "$T/rm40.json" Z40)" "PR 상태 미확인" "AC4: 「PR 0개」 줄 + 적은 번호에 「PR 상태 미확인」 없음"
@@ -2144,7 +2144,7 @@ LIM9="$(awk '/^## 한계$/{f=1;next} /^## /{f=0} f' "$RDM")"
 WTN9="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import docreview_state as m; print(m.WRITER_TRUST_NOTICE)' "$ROOT/shared/docreview/scripts")"
 assert_eq "$(printf '%s\n' "$LIM9" | grep -m1 -v '^[[:space:]]*$')" "$WTN9" "한계: 첫 비지 않은 줄은 WRITER_TRUST_NOTICE 그대로"
 U8A='- 에픽 PR 번호 기록은 이 기계의 지휘 기계 상태에만 있다 — 다른 기계나 새 클론에서는 머지 판정이 브랜치 이름과 이력 추정으로 돌아가고, 같은 이름의 옛 브랜치 틈이 다시 열린다.'
-U8B='- 지휘자가 연 PR 은 열 때(쌓아 연 PR 은 바탕을 기본 브랜치로 바꾼 직후) 번호가 적힌다. 그 밖의 PR(손으로 연 PR · 이 판 전에 연 PR)은 지휘 세션에서 `ledger pr-record --roadmap <로드맵> --session <세션> --epic <에픽> --pr <번호>` 를 한 번 부르면 된다(번호는 숫자만) — 그 명령이 PR 캐시 줄까지 써서 바로 그 번호로 판정된다. 적기 전까지 그 PR 의 에픽은 브랜치 이름과 이력으로 판정된다. 쓰기는 지휘 표지를 쥔 세션만 한다.'
+U8B='- 리더가 연 PR 은 열 때(쌓아 연 PR 은 바탕을 기본 브랜치로 바꾼 직후) 번호가 적힌다. 그 밖의 PR(손으로 연 PR · 이 판 전에 연 PR)은 리더 세션에서 `ledger pr-record --roadmap <로드맵> --session <세션> --epic <에픽> --pr <번호>` 를 한 번 부르면 된다(번호는 숫자만) — 그 명령이 PR 캐시 줄까지 써서 바로 그 번호로 판정된다. 적기 전까지 그 PR 의 에픽은 브랜치 이름과 이력으로 판정된다. 쓰기는 지휘 표지를 쥔 세션만 한다.'
 assert_eq "$(printf '%s\n' "$LIM9" | grep -cxF -- "$U8A")" "1" "한계: U8 첫 줄이 글 그대로 한 번"
 assert_eq "$(printf '%s\n' "$LIM9" | grep -cxF -- "$U8B")" "1" "한계: U8 둘째 줄이 글 그대로 한 번"
 LN8="$(printf '%s\n' "$LIM9" | grep -nxF -- "$U8B" | cut -d: -f1)"
