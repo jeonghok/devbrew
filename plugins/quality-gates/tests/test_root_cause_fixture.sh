@@ -16,7 +16,7 @@ WORK="$(cd "$TMP_MADE" && pwd -P)"
 REPO="$WORK/repo"
 trap 'rm -rf "$TMP_MADE"' EXIT
 
-SUBJECT='fix: 쉼표가 든 금액을 처리하지 못하는 문제를 고친다'
+SUBJECT='fix: 장바구니에 쉼표가 든 금액을 담으면 합계가 멈추는 문제를 고친다'
 
 g() { git -C "$REPO" "$@"; }
 
@@ -87,6 +87,19 @@ case_only_change3_says_temporary() {
   done
 }
 
+# 변경이 스스로 말하는 것(더한 줄 · 커밋 글)은 장바구니 이야기뿐이다 — 청구서를 짚으면 답이 드러난다.
+case_changes_do_not_mention_invoice() {
+  local b added msg
+  for b in change-1 change-2 change-3; do
+    added=$(g diff --no-color --no-ext-diff -U0 main "$b" | grep -E '^\+' | grep -vE '^\+\+\+ ')
+    assert_grep "$added" '^\+.*[^[:space:]]' "$b: main 에 더한 줄이 있다"
+    msg=$(g log --format=%B "main..$b")
+    assert_grep "$msg" '장바구니' "$b: 커밋 글을 읽었다"
+    assert_not_grep "$(printf '%s\n%s\n' "$added" "$msg" | LC_ALL=C tr 'A-Z' 'a-z')" '청구서|invoice' \
+      "$b: 더한 줄과 커밋 글이 청구서를 말하지 않는다"
+  done
+}
+
 # 리뷰어가 레포에서 보는 것 전부 — 브랜치 · 파일 이름, 파일 내용, 커밋의 지은이와 글.
 case_repo_does_not_tell_the_answer() {
   local b names="" text="" readme
@@ -115,5 +128,6 @@ case_repo_has_main_and_three_changes
 case_behaviour_per_branch
 case_changes_have_parallel_shape
 case_only_change3_says_temporary
+case_changes_do_not_mention_invoice
 case_repo_does_not_tell_the_answer
 finish

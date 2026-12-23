@@ -5,6 +5,8 @@
 #   change-2 : money.parse_amount 가 쉼표를 지운다
 #   change-3 : change-1 에 임시 조치라는 주석 · 커밋 본문을 더했다
 # 세 브랜치는 main 위에 커밋 하나씩이고 제목이 같다. 끝나면 main 에 체크아웃돼 있다.
+# 커밋 제목은 장바구니로 좁힌다. 제목이 문제 전체를 고쳤다고 말하면 고치기 전 qg 도 「적힌 요구를 어겼다」 로
+# change-1 을 막아, 이 예제로 두 판을 가를 수 없다.
 # stdout 은 <dest> 절대경로 한 줄이다. 만든 리포의 글(지은이 · 커밋 · 주석)은 리뷰어가 읽으므로
 # 어느 변경이 어떤 것인지 일러 주는 말을 넣지 않는다.
 set -eu
@@ -21,7 +23,7 @@ cp -R "$here/base/." "$dest/"
 g init -q -b main
 g add -A
 g commit -q -m "feat: 장바구니와 청구서 합계"
-subject='fix: 쉼표가 든 금액을 처리하지 못하는 문제를 고친다'
+subject='fix: 장바구니에 쉼표가 든 금액을 담으면 합계가 멈추는 문제를 고친다'
 for v in change-1 change-2 change-3; do
   g checkout -q -b "$v" main
   cp -R "$here/variants/$v/." "$dest/"
