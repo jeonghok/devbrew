@@ -11,6 +11,11 @@
       brief 옆 상태 파일의 `## 분해안` 절에 한 줄짜리 표를 쓰고 `roadmap_write.py create` 를 부른다.
       brief 는 고치지 않는다. 커밋하지 않는다.
       첫 줄: `single-roadmap: CREATED <로드맵 레포 상대경로>` | `single-roadmap: REFUSED <사유>`
+  path --brief <brief>
+      그 brief 의 로드맵 경로를 이름에서 얻는다(`make` 가 만드는 자리). 로드맵이 있는지는 보지 않고, 레포 설정의 알림은
+      내지 않는다 — 부르는 펜스의 폴더 판정이 같은 알림을 낸다.
+      첫 줄: `roadmap-path: NAMED <로드맵 레포 상대경로>`(0) | `roadmap-path: SPLIT`(1 — brief §7 에 `분해됨` 줄이 있다.
+      나눈 일의 경로는 그 줄이 정한다) | `roadmap-path: REFUSED <사유>`
   usable
       origin 이 저장소로 읽히고 gh 가 있는가. 호스트(SSH 별칭은 푼다)가 github.com 이 아니면 gh 의 로그인 목록
       (hosts.yml)에 있어야 한다. 토큰이 지금 통하는지는 보지 않는다.
@@ -67,8 +72,8 @@ ORIGINAL_HEADING = "## 원문"      # 의도 기록에서 사용자의 요청이
 NO_ORIGINAL = "원문을 찾지 못함"
 VERDICT = "single-roadmap: "
 # 명령마다 하지 않고 끝낼 때의 첫 줄 머리 — 뒤에 사유가 붙는다.
-STOPPED = {"make": VERDICT + "REFUSED", "usable": "leader-usable: NO", "short-brief": "short-brief: REFUSED",
-           "link-spec": "spec-link: REFUSED", "release": "release: KEPT"}
+STOPPED = {"make": VERDICT + "REFUSED", "path": "roadmap-path: REFUSED", "usable": "leader-usable: NO",
+           "short-brief": "short-brief: REFUSED", "link-spec": "spec-link: REFUSED", "release": "release: KEPT"}
 
 
 class Stop(Exception):
@@ -88,17 +93,22 @@ def roadmap_folder_name(brief_name: str) -> str:
     return stem
 
 
-def _folder(top: Path, key: str) -> str:
-    """레포 설정의 폴더 값(끝이 `/`)."""
+def _folder(top: Path, key: str, say: bool = True) -> str:
+    """레포 설정의 폴더 값(끝이 `/`). say 가 거짓이면 레포 설정의 알림과 경고를 내지 않는다."""
     try:
         result = repo_defaults.resolve(str(top))
     except repo_defaults.SettingsError as exc:
         raise Stop(3, str(exc))
     if result["errors"]:
         raise Stop(3, "레포 설정을 읽지 못해 %s 폴더를 정하지 못했다 — %s" % (key, result["errors"][0]))
-    for line in result["notices"] + result["warnings"]:
+    for line in result["notices"] + result["warnings"] if say else ():
         print("[spec-distill] " + line, file=sys.stderr)
     return result["values"][key]
+
+
+def _roadmap_path(top: Path, brief: str, say: bool = True) -> str:
+    """그 brief 의 로드맵 레포 상대경로."""
+    return _folder(top, "roadmaps_dir", say) + roadmap_folder_name(os.path.basename(brief)) + "/roadmap.md"
 
 
 def _git(top: Path, *args: str) -> subprocess.CompletedProcess:
@@ -230,12 +240,22 @@ def cmd_make(a, root: Path) -> int:
                 deps=NONE, branch=branch, reserved=a.paths, ids=sorted(non_s | s_ids, key=M.id_sort_key),
                 extras={"흐름": a.flow, "산출물": a.output} if a.flow else {})
     section = R.format_table([row]) + "\n승인: 「%s」\n" % a.approval
-    folder = _folder(top, "roadmaps_dir") + roadmap_folder_name(os.path.basename(brief))
-    said = _generate(top, top / folder, Path(state), with_plan(state_text, section),
-                     ["--brief", brief, "--audit", audit, "--plan-table", state, "--out", str(top / folder),
+    roadmap = _roadmap_path(top, brief)
+    out = (top / roadmap).parent
+    said = _generate(top, out, Path(state), with_plan(state_text, section),
+                     ["--brief", brief, "--audit", audit, "--plan-table", state, "--out", str(out),
                       "--title=" + title, "--date", a.date, "--approval=" + a.approval])
-    print(VERDICT + "CREATED " + folder + "/roadmap.md")
+    print(VERDICT + "CREATED " + roadmap)
     sys.stdout.write(said)   # 생성기의 알림(위험 번호를 줄 순서로 매겼다 등)을 버리지 않는다
+    return 0
+
+
+def cmd_path(a, root: Path) -> int:
+    brief = str(root / a.brief)
+    if payload_is_split(_read(brief)):
+        print("roadmap-path: SPLIT")
+        return 1
+    print("roadmap-path: NAMED " + _roadmap_path(W.git_top(root), brief, say=False))
     return 0
 
 
@@ -553,6 +573,8 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--paths", default=NONE)
     m.add_argument("--flow")
     m.add_argument("--output")
+    p = sub.add_parser("path")
+    p.add_argument("--brief", required=True)
     sub.add_parser("usable")
     b = sub.add_parser("short-brief")
     b.add_argument("--spec", required=True)
@@ -568,8 +590,8 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
-COMMANDS = {"make": cmd_make, "usable": cmd_usable, "short-brief": cmd_short_brief, "link-spec": cmd_link_spec,
-            "release": cmd_release}
+COMMANDS = {"make": cmd_make, "path": cmd_path, "usable": cmd_usable, "short-brief": cmd_short_brief,
+            "link-spec": cmd_link_spec, "release": cmd_release}
 
 
 def main(argv=None) -> int:

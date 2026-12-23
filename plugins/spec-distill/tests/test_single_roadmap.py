@@ -111,6 +111,16 @@ class Make(unittest.TestCase):
         self.assertEqual(self.status(RM)["blocks"][0]["branch"], "feature/work")
         self.assertFalse((self.root / RM).parent.joinpath("E1.md").exists())
 
+    def test_path_names_where_make_puts_the_roadmap(self):
+        got = run(self.root, "path", "--brief", str(self.brief))
+        self.assertEqual((got.returncode, got.stdout, got.stderr), (0, "roadmap-path: NAMED %s\n" % RM, ""))
+        self.brief.write_bytes(BRIEF_BYTES + "\n## 7. Next Action\n\n분해됨 — \n".encode("utf-8"))   # 경로가 빈 줄도 나눈 일이다
+        got = run(self.root, "path", "--brief", str(self.brief))
+        self.assertEqual((got.returncode, got.stdout), (1, "roadmap-path: SPLIT\n"))
+        self.brief.unlink()
+        got = run(self.root, "path", "--brief", str(self.brief))
+        self.assertEqual((got.returncode, got.stdout[:len("roadmap-path: REFUSED ")]), (3, "roadmap-path: REFUSED "))
+
     def test_spec_without_branch_is_usage(self):
         rc, out = self.make(*self.SAY, "--spec", self.SPEC)
         self.assertEqual((rc, out), (2, ""))

@@ -241,10 +241,26 @@ mknew() {   # mknew <owner> → mk 와 같되 견본 tpl-new(옛 seed 로 새로
   git -C "$T/$1" update-index -q --refresh || return 1
   printf '%s' "$T/$1"
 }
+one_of() {   # one_of <owner> → 나누지 않은 일의 클론: 기능 브랜치가 기본 브랜치보다 앞선 것은 온전한 brief · audit · 상태 파일(ONE_B)뿐이다
+  local c; c="$(mk "$1")" || return 1
+  git -C "$c" rm -rq docs; mkdir -p "$c/$(dirname "$ONE_B")"
+  cp "$T/one.md" "$c/$ONE_B"; cp "$T/one.audit.md" "$c/${ONE_B%.md}.audit.md"
+  printf -- '---\ntype: context-state\n---\n\n# 상태\n' > "$c/${ONE_B%.md}.state.md"
+  git -C "$c" add -- docs; git -C "$c" commit -q -m "docs(context): 하나짜리" || return 1
+  printf '%s' "$c"
+}
+single() {   # single <작업 트리> <single_roadmap.py 의 인자들…> → 그 출력
+  local at="$1"; shift
+  python3 "$SD/scripts/single_roadmap.py" --root "$at" "$@" 2>&1
+}
+js() {   # js <json 파일> <파이썬 식 — r 이 보고서>. 식은 이 테스트가 쓴 고정 문자열뿐이다.
+  python3 -I -c 'import json,sys; r=json.load(open(sys.argv[1],encoding="utf-8")); print(eval(sys.argv[2]))' "$1" "$2"
+}
+status_of() { ( cd "$1" && git fetch -q origin && python3 "$SD/scripts/roadmap_status.py" --json "$ONE_RM" ) > "$T/single.json"; }   # status_of <작업 트리> → 받은 뒤의 상태 계산을 $T/single.json 에
 SHELL_ARGV=()
 run() {   # run <owner> <펜스 본문> [<PR 주소> [<끝 커밋>]] → 자리표를 바꿔 지금 셸(SHELL_ARGV)로 돈 출력. gh 호출은 $T/gh-<owner>/log 에 쌓인다
-  # BRIEF_REL 을 주면 brief 자리를 그 레포 상대 경로로 바꾼다.
-  local c="$T/$1" body="${2//"$PH"/$T/$1/${BRIEF_REL:-$STEM.md}}"
+  # BRIEF_REL 을 주면 brief 자리를 그 레포 상대 경로로 바꾼다. RUN_AT 을 주면 클론 대신 그 worktree 에서 돈다.
+  local c="${RUN_AT:-$T/$1}"; local body="${2//"$PH"/$c/${BRIEF_REL:-$STEM.md}}"
   body="${body//"$UPH"/${3:-$UPH}}"
   body="${body//"$HPH"/${4:-$HPH}}"
   : > "$T/gh-$1/log"; : > "$T/gh-$1/sleeps"; : > "$T/gh-$1/mktemps"; rm -f "$T/gh-$1/views"
@@ -253,8 +269,8 @@ run() {   # run <owner> <펜스 본문> [<PR 주소> [<끝 커밋>]] → 자리�
 }
 ghlog() { cat "$T/gh-$1/log"; }
 sleeps() { tr '\n' ' ' < "$T/gh-$1/sleeps"; }   # 그 실행이 부른 sleep 의 인자들(간격)
-remote_merge() {   # remote_merge <owner> [nostate] → 원격의 main 을 feature/x 로(머지됨). nostate 가 아니면 가짜 gh 의 상태도 MERGED 로
-  git --git-dir="$T/remotes/$1/r.git" update-ref refs/heads/main refs/heads/feature/x || return 1
+remote_merge() {   # remote_merge <owner> [nostate] [브랜치] → 원격의 main 을 그 브랜치(없으면 feature/x)로(머지됨). nostate 가 아니면 가짜 gh 의 상태도 MERGED 로
+  git --git-dir="$T/remotes/$1/r.git" update-ref refs/heads/main "refs/heads/${3:-feature/x}" || return 1
   [ "${2:-}" = nostate ] || printf 'MERGED\n' > "$T/gh-$1/state"
 }
 omain() { git -C "$T/$1" rev-parse refs/remotes/origin/main; }   # 로컬이 아는 origin 기본 브랜치
@@ -264,6 +280,11 @@ CUT='echo $$ > "$FAKE_GH_DIR/fence.pid"'   # 테스트만의 한 줄 — 가짜 
 ERRF='exec 2> "$FAKE_GH_DIR/stderr"'       # 테스트만의 한 줄 — 펜스의 stderr 를 파일로 갈라 받는다(run 의 출력에는 stdout 만 남는다)
 head_of() { printf '%s\n' "$1" | sed -n 's/^roadmap-pr-head: //p'; }   # PR 펜스 출력에서 끝 커밋
 remote_ref() { git --git-dir="$T/remotes/$1/r.git" rev-parse -q --verify "refs/heads/$2" 2>/dev/null || true; }
+ONE_B=docs/superpowers/intent/2026-01-02-topic-context.md
+ONE_RM=docs/superpowers/roadmaps/2026-01-02-topic/roadmap.md
+# 번호를 셀 수 있는 온전한 brief · audit 견본 — 생성기 테스트의 것을 쓴다(분해됨 줄이 없다)
+python3 -B -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import test_roadmap_write_check as F
+open(sys.argv[2] + "/one.md", "w", encoding="utf-8").write(F.brief()); open(sys.argv[2] + "/one.audit.md", "w", encoding="utf-8").write(F.AUDIT)' "$SD/tests" "$T" || no "픽스처 온전한 brief"
 mk_tpl old || no "픽스처 견본 old"
 mk_tpl new || no "픽스처 견본 new"
 tpl_print() {   # tpl_print → 견본 둘(클론 · 원격)의 참조 · 작업 트리 상태 · 파일 내용 지문. 셸 루프 앞 · 뒤에 같아야 한다
@@ -762,6 +783,49 @@ $mf" "$URL" "$H" 2>/dev/null)"
   assert_eq "$(printf '%s\n' "$o" | grep -c "동시 작업 권장 수는 1 이상의 정수다(parallel_default: 'x')")" "2" "값의 출처: 해결자의 경고 줄은 그대로 보인다(판정 둘)"
   assert_not_contains "$o" "$SRC" "값의 출처: 경고가 있어도 그 줄은 없다"
   assert_contains "$o" "roadmap-pr-files: ONLY" "값의 출처: 경고가 있어도 판정은 통과로 읽힌다"
+
+  note "=== ${sh_name}: 에픽 하나짜리 로드맵 — 만들기 → 커밋 펜스 → PR 펜스 → 머지 → 상태 계산 ==="
+  # 15. 컨텍스트 쌓기를 거친 일(하나짜리 로드맵 설계 AC1 · AC6 · AC7)
+  n="${P}one"; c="$(one_of "$n")" || { no "픽스처 $n"; continue; }
+  o="$(single "$c" make --brief "$c/$ONE_B" --name "한 에픽" --intent "뜻" --scope "한다 x / 안 한다 y" --approval "확정하고 이어서 리더 — 로드맵 PR 머지까지" --date 2026-01-03)"
+  assert_eq "$(printf '%s\n' "$o" | head -n 1)" "single-roadmap: CREATED $ONE_RM" "하나짜리: 로드맵을 만들었다"
+  o="$(BRIEF_REL="$ONE_B" run "$n" "$cf")"
+  assert_contains "$o" "로드맵 폴더 · 상태 파일을 커밋했다" "하나짜리: 커밋 펜스를 지난다"
+  o="$(BRIEF_REL="$ONE_B" run "$n" "$pf")"
+  assert_contains "$o" "roadmap-pr-files: ONLY" "하나짜리: 의도 폴더와 로드맵 폴더의 파일만 바꾸는 PR 은 ONLY"
+  assert_eq "$(last "$o")" "roadmap-pr: OPEN https://github.com/$n/r/pull/7" "하나짜리: PR 펜스의 판결 OPEN"
+  remote_merge "$n"; status_of "$c"
+  assert_eq "$(js "$T/single.json" "[(b['id'], b['stage']) for b in r['blocks']]")" "[('E1', '준비')]" "AC1: 머지 직후 에픽이 준비다(머지됨이 아니다)"
+  assert_eq "$(js "$T/single.json" "r['blocks'][0]['branch']")" "feature/x-e1" "AC6: 에픽 브랜치가 로드맵을 실은 브랜치와 다르다"
+  # 15b. 폴더 밖 파일이 하나 더 있으면 MIXED — 로드맵 폴더의 파일은 그 목록에 없다
+  n="${P}onemixed"; c="$(one_of "$n")" || { no "픽스처 $n"; continue; }
+  mkdir -p "$c/$(dirname "$ONE_RM")" "$c/src"; printf -- '---\ntype: roadmap\n---\n' > "$c/$ONE_RM"; printf 'x\n' > "$c/src/app.py"
+  git -C "$c" add -- docs src; git -C "$c" commit -q -m "feat: code"
+  o="$(BRIEF_REL="$ONE_B" run "$n" "$pf")"
+  assert_contains "$o" "roadmap-pr-files: MIXED" "하나짜리: 폴더 밖 파일이 있으면 MIXED"
+  assert_eq "$(printf '%s\n' "$o" | grep '^  - ')" "  - src/app.py" "하나짜리: 목록은 폴더 밖 파일 하나뿐이다"
+  # 16. 바로 설계한 일(AC2) — 설계문서는 작업 브랜치에, 짧은 brief 와 로드맵은 기본 브랜치에서 만든 worktree 에 있다
+  n="${P}spec"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
+  SPEC=docs/superpowers/specs/2026-01-02-topic-design.md; w="$T/$n-rm"
+  git -C "$c" switch -q -c feature/work main
+  mkdir -p "$c/$(dirname "$SPEC")"; printf -- '---\ntitle: x\n---\n\n# 주제 — 설계\n\n## 목표\n\n가\n' > "$c/$SPEC"
+  git -C "$c" add -- docs; git -C "$c" commit -q -m "docs(spec): 설계"
+  git -C "$c" worktree add -q -b feature/roadmap-x "$w" origin/main 2>/dev/null
+  assert_eq "$(single "$w" short-brief --spec "$c/$SPEC" --from feature/work)" "short-brief: CREATED $ONE_B" "바로 설계한 일: 짧은 brief 를 만들었다"
+  o="$(single "$w" make --brief "$w/$ONE_B" --spec "$SPEC" --branch feature/work --name "한 에픽" --intent "뜻" --scope "한다 x / 안 한다 y" --approval "승인 — 이어서 리더, 로드맵 PR 머지까지" --date 2026-12-23)"
+  assert_eq "$(printf '%s\n' "$o" | head -n 1)" "single-roadmap: CREATED $ONE_RM" "바로 설계한 일: 로드맵을 만들었다"
+  o="$(RUN_AT="$w" BRIEF_REL="$ONE_B" run "$n" "$cf")"
+  assert_contains "$o" "로드맵 폴더 · 상태 파일을 커밋했다" "바로 설계한 일: 커밋 펜스를 지난다"
+  assert_eq "$(git -C "$w" diff --name-only origin/main HEAD | tr '\n' ' ')" "${ONE_B%.md}.audit.md $ONE_B ${ONE_B%.md}.state.md $ONE_RM " "바로 설계한 일: 짧은 brief 셋과 로드맵이 그 커밋에 있다"
+  o="$(RUN_AT="$w" BRIEF_REL="$ONE_B" run "$n" "$pf")"
+  assert_contains "$o" "roadmap-pr-files: ONLY" "AC2: PR 펜스가 ONLY 를 낸다"
+  assert_eq "$(single "$c" link-spec --spec "$SPEC" --roadmap "$ONE_RM")" "spec-link: ADDED" "바로 설계한 일: 설계문서가 로드맵을 가리킨다"
+  o="$(cd "$c" && python3 "$SD/scripts/conductor_ledger.py" record --spec "$SPEC" --approval --date 2026-12-23 --choice "승인 — 이어서 리더, 로드맵 PR 머지까지" 2>&1)" \
+    || nob "바로 설계한 일: 승인 줄을 적지 못했다" "$o"
+  git -C "$c" commit -q -m "docs(spec): 승인" -- "$SPEC"; git -C "$c" push -q origin feature/work 2>/dev/null
+  remote_merge "$n" "" feature/roadmap-x; status_of "$c"
+  assert_eq "$(js "$T/single.json" "[(b['id'], b['stage'], b['reason'][:len('spec 승인됨')]) for b in r['blocks']]")" "[('E1', '설계 중', 'spec 승인됨')]" "AC2: 에픽이 승인된 설계 중이다 — 리더가 승인을 다시 묻지 않는 상태다"
+  assert_eq "$(grep -c '^- spec 승인 · ' "$c/$SPEC")" "1" "AC2: 설계문서의 승인 줄이 하나다"
 done
 
 # 사본 격리 — 견본에서 복사한 클론은 제 origin 만 가리키고, index 가 새것이며, 견본 경로를 품지 않고, push 가 다른 사본 · 견본에 닿지 않는다. mk(tpl-old) · mknew(tpl-new) 둘 다
