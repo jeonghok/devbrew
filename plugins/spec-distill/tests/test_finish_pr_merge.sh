@@ -804,6 +804,33 @@ $mf" "$URL" "$H" 2>/dev/null)"
   o="$(BRIEF_REL="$ONE_B" run "$n" "$pf")"
   assert_contains "$o" "roadmap-pr-files: MIXED" "하나짜리: 폴더 밖 파일이 있으면 MIXED"
   assert_eq "$(printf '%s\n' "$o" | grep '^  - ')" "  - src/app.py" "하나짜리: 목록은 폴더 밖 파일 하나뿐이다"
+  # 15c. 로드맵 폴더가 이 브랜치의 커밋에 없으면 push 도 PR 도 하지 않는다 — 아예 없을 때와 작업 트리에만 있을 때
+  no_pr() {   # no_pr <owner> <출력> <라벨>
+    assert_eq "$(last "$2")" "roadmap-pr: NONE" "$3: 판결 NONE"
+    assert_eq "$(remote_ref "$1" feature/x)" "" "$3: push 하지 않았다"
+    assert_not_contains "$(ghlog "$1")" "pr create" "$3: PR 을 만들지 않았다"
+  }
+  n="${P}onegone"; c="$(one_of "$n")" || { no "픽스처 $n"; continue; }
+  for where in "없음" "작업 트리에만"; do
+    [ "$where" = "없음" ] || { mkdir -p "$c/$(dirname "$ONE_RM")"; printf -- '---\ntype: roadmap\n---\n' > "$c/$ONE_RM"; }
+    o="$(BRIEF_REL="$ONE_B" run "$n" "$pf")"
+    no_pr "$n" "$o" "하나짜리 · 로드맵 폴더 ${where}"
+    assert_contains "$o" "로드맵 폴더가 없거나 폴더가 아니다($(dirname "$ONE_RM"))" "하나짜리 · 로드맵 폴더 ${where}: 사유와 폴더를 보인다"
+  done
+  # 15d. §7 의 분해됨 줄이 정해진 꼴이 아니면 나눈 일인지 가르지 못한다 — 로드맵이 있어도 두 펜스가 거절한다
+  git -C "$c" add -- docs; git -C "$c" commit -q -m "docs(roadmap): 로드맵"
+  for bad in "분해됨 —" "분해됨 - $ONE_RM"; do
+    printf -- '---\ntype: context-brief\n---\n## 7. Next Action\n\n%s\n' "$bad" > "$c/$ONE_B"
+    git -C "$c" commit -q -m "docs(context): 꼴이 틀린 줄" -- "$ONE_B"; printf 'y\n' >> "$c/${ONE_B%.md}.state.md"
+    before="$(git -C "$c" rev-parse HEAD)"
+    o="$(BRIEF_REL="$ONE_B" run "$n" "$cf")"
+    assert_eq "$(git -C "$c" rev-parse HEAD) $(git -C "$c" diff --cached --name-only)" "$before " "꼴이 틀린 줄(${bad}): 커밋 펜스가 커밋도 stage 도 하지 않는다"
+    assert_contains "$o" "커밋하지 않았다" "꼴이 틀린 줄(${bad}): 커밋 펜스의 거절 줄"
+    assert_contains "$o" "「${bad}」" "꼴이 틀린 줄(${bad}): 커밋 펜스가 그 줄을 보인다"
+    o="$(BRIEF_REL="$ONE_B" run "$n" "$pf")"
+    no_pr "$n" "$o" "꼴이 틀린 줄(${bad})"
+    assert_contains "$o" "「${bad}」" "꼴이 틀린 줄(${bad}): PR 펜스가 그 줄을 보인다"
+  done
   # 16. 바로 설계한 일(AC2) — 설계문서는 작업 브랜치에, 짧은 brief 와 로드맵은 기본 브랜치에서 만든 worktree 에 있다
   n="${P}spec"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
   SPEC=docs/superpowers/specs/2026-01-02-topic-design.md; w="$T/$n-rm"

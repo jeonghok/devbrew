@@ -121,6 +121,15 @@ class Make(unittest.TestCase):
         got = run(self.root, "path", "--brief", str(self.brief))
         self.assertEqual((got.returncode, got.stdout[:len("roadmap-path: REFUSED ")]), (3, "roadmap-path: REFUSED "))
 
+    def test_malformed_split_line_is_neither_single_nor_split(self):
+        for bad in ("분해됨 —", "분해됨 - %s" % RM, "* 분해됨 — %s" % RM):
+            with self.subTest(bad):
+                self.brief.write_bytes(BRIEF_BYTES + ("\n## 7. Next Action\n\n%s\n" % bad).encode("utf-8"))
+                self.assertIn("「%s」" % bad, self.refused(rc=3))
+                got = run(self.root, "path", "--brief", str(self.brief))
+                self.assertEqual((got.returncode, got.stdout[:len("roadmap-path: REFUSED ")]), (3, "roadmap-path: REFUSED "))
+                self.assertIn("「%s」" % bad, got.stdout)
+
     def test_spec_without_branch_is_usage(self):
         rc, out = self.make(*self.SAY, "--spec", self.SPEC)
         self.assertEqual((rc, out), (2, ""))

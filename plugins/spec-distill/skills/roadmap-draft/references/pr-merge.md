@@ -14,13 +14,13 @@
 - 판결만 물은 턴은 다른 일이 아니다(「머지 됐어?」 같은 말) — 판결에 맞는 갈래대로 간다.
 - 리더를 부르지 못하면 사유 한 줄 · 리더 줄(만들 수 있으면) · 위치를 보이고 턴을 끝낸다(skill 을 찾지 못함 · 거부 · 로드맵 경로를 치환하지 못함). 조용히 멈추지 않는다.
 
-1. **PR 열기.** 아래 펜스의 `BRIEF` 자리표를 결과물 절대경로로 바꿔 돌리고 나온 `[spec-distill]` 줄을(그 아래 파일 줄까지) 그대로 보인다. 펜스는 그 브랜치에서 기본 브랜치로 가는 이 레포 안 브랜치의 열린 PR 을 찾고, 브랜치를 push 한 뒤, 찾은 PR 이 있으면 그것을, 없으면 새 PR 을 연다. 이어서 그 PR 이 바꾸는 파일 가운데 의도 폴더 바로 아래(결과물이 옛 의도 폴더에 있으면 그 결과물 · audit · 상태 파일만 — 옛 폴더는 통째로 빼지 않는다)도 로드맵 폴더(brief §7 의 `분해됨` 줄이 가리키는 폴더, 그 줄이 없으면 brief 이름에서 얻은 폴더)도 원자료(framing 기록 · seed — 옛 의도 폴더에 있어도)도 아닌 것을 세어 `roadmap-pr-files:` 줄로 낸다 — `ONLY`(그런 파일이 없다) · `MIXED`(있다 — 목록을 보인다) · `UNKNOWN`(세지 못했다). 두 폴더와 원자료 두 파일은 커밋 펜스와 같은 판정(`check-path`)을 통과한 것만 빼고 센다 — 통과하지 못한 폴더 · 파일은 밖의 파일로 센다. push 한 끝 커밋은 `roadmap-pr-head: <커밋>` 줄로 낸다 — 3 의 머지가 이 커밋에 묶인다. `roadmap-pr: OPEN <PR 주소>` 면 2 로, `roadmap-pr: NONE` 이면 리더 줄 앞에 리더 세션을 이 커밋이 기본 브랜치에 머지된 뒤 열라고 한 줄로 알린다.
+1. **PR 열기.** 아래 펜스의 `BRIEF` 자리표를 결과물 절대경로로 바꿔 돌리고 나온 `[spec-distill]` 줄을(그 아래 파일 줄까지) 그대로 보인다. 펜스는 그 브랜치에서 기본 브랜치로 가는 이 레포 안 브랜치의 열린 PR 을 찾고, 브랜치를 push 한 뒤, 찾은 PR 이 있으면 그것을, 없으면 새 PR 을 연다. brief §7 에 `분해됨` 줄이 없으면(에픽 하나짜리) brief 이름에서 로드맵 폴더를 얻고, 그 폴더가 이 브랜치의 커밋에 없거나 §7 의 `분해됨` 줄이 정해진 꼴이 아니면 push 하지 않고 `roadmap-pr: NONE` 으로 끝낸다 — 그때는 PR 을 직접 열라고 하지 않고 펜스가 낸 줄대로 고친 뒤 다시 돌린다. 이어서 그 PR 이 바꾸는 파일 가운데 의도 폴더 바로 아래(결과물이 옛 의도 폴더에 있으면 그 결과물 · audit · 상태 파일만 — 옛 폴더는 통째로 빼지 않는다)도 로드맵 폴더(brief §7 의 `분해됨` 줄이 가리키는 폴더, 그 줄이 없으면 brief 이름에서 얻은 폴더)도 원자료(framing 기록 · seed — 옛 의도 폴더에 있어도)도 아닌 것을 세어 `roadmap-pr-files:` 줄로 낸다 — `ONLY`(그런 파일이 없다) · `MIXED`(있다 — 목록을 보인다) · `UNKNOWN`(세지 못했다). 두 폴더와 원자료 두 파일은 커밋 펜스와 같은 판정(`check-path`)을 통과한 것만 빼고 센다 — 통과하지 못한 폴더 · 파일은 밖의 파일로 센다. push 한 끝 커밋은 `roadmap-pr-head: <커밋>` 줄로 낸다 — 3 의 머지가 이 커밋에 묶인다. `roadmap-pr: OPEN <PR 주소>` 면 2 로, `roadmap-pr: NONE` 이면 리더 줄 앞에 리더 세션을 이 커밋이 기본 브랜치에 머지된 뒤 열라고 한 줄로 알린다.
 
 <!-- roadmap-pr:begin -->
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 BRIEF="<결과물 절대경로>"
-none() { echo "[spec-distill] PR 을 열지 않았다 — $1. 브랜치를 push 하고 PR 을 직접 열어 머지한 뒤 리더를 부른다."; echo "roadmap-pr: NONE"; exit 0; }
+none() { echo "[spec-distill] PR 을 열지 않았다 — $1. ${2:-브랜치를 push 하고 PR 을 직접 열어 머지한 뒤 리더를 부른다.}"; echo "roadmap-pr: NONE"; exit 0; }
 case "$BRIEF" in ""|*"<"*) none "BRIEF 가 비었거나 자리표 그대로다(결과물 절대경로로 바꿔 다시 돌려라)" ;; esac
 cwd_l="$(pwd -L)"
 case "$BRIEF" in "$cwd_l"/*) BRIEF="$(pwd -P)/${BRIEF#"$cwd_l"/}" ;; esac
@@ -29,6 +29,20 @@ top="$(git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>/dev/null)" |
 cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || def=""
 [ -n "$cur" ] && [ -n "$def" ] && [ "$cur" != "$def" ] || none "지금 브랜치(${cur:-없음})나 기본 브랜치(${def:-없음})를 가르지 못했다"
+# 로드맵 폴더 — brief §7 의 분해됨 줄. 그 줄이 없는 brief(에픽 하나짜리)는 커밋 펜스와 같이 brief 이름에서 얻고, 그 폴더가 PR 에 실릴 커밋에 없으면 push 앞에서 멈춘다.
+r7="$(awk -v p='분해됨 — ' 'index($0,"## 7.")==1{f=1;next} f&&/^## /{exit} f{l=$0; sub(/^[ \t]*(- )?`?/,"",l); if(index(l,p)==1){l=substr(l,length(p)+1); sub(/`.*$/,"",l); sub(/[ \t]+$/,"",l); print l; exit}}' "$BRIEF" 2>/dev/null)" || r7=""
+r7_of="brief §7 의"
+if [ -z "$r7" ]; then
+  pv="$(python3 "$SD/scripts/single_roadmap.py" --root "$top" path --brief "$BRIEF")" || :
+  case "$pv" in
+    "roadmap-path: NAMED "*)
+      r7="${pv#roadmap-path: NAMED }"
+      r7_of="brief 이름에서 얻은"
+      [ "$(git -C "$top" cat-file -t "HEAD:${r7%/*}" 2>/dev/null)" = tree ] || none "이 브랜치의 커밋에 ${r7_of} 로드맵 폴더가 없거나 폴더가 아니다(${r7%/*})" "로드맵을 커밋한 뒤 이 펜스를 다시 돌린다." ;;
+    "roadmap-path: SPLIT") ;;
+    *) [ -z "$pv" ] || printf '%s\n' "$pv"; none "로드맵 폴더를 얻지 못했다(위 사유)" "사유를 고친 뒤 이 펜스를 다시 돌린다." ;;
+  esac
+fi
 url="$(python3 "$SD/scripts/gh_repo.py" pr-open --head "$cur" --base "$def" --root "$top")" || none "열린 PR 을 찾지 못했다(위 사유)"
 head_sha="$(git -C "$top" rev-parse --verify -q "refs/heads/${cur}^{commit}")" || head_sha=""
 [ -n "$head_sha" ] || none "지금 브랜치의 끝 커밋을 읽지 못했다"
@@ -87,18 +101,7 @@ xa=""
 xs=""
 if [ -n "$RAW_A" ] && [ "$(dirname -- "$RAW_A")" != "$idir" ]; then nosrc python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_A" --root "$top" && xa="$RAW_A" || echo "[spec-distill] framing 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유) — 그 파일도 밖의 파일로 센다."; fi
 if [ -n "$RAW_S" ] && [ "$(dirname -- "$RAW_S")" != "$idir" ]; then nosrc python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_S" --root "$top" && xs="$RAW_S" || echo "[spec-distill] seed 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유) — 그 파일도 밖의 파일로 센다."; fi
-r7="$(awk -v p='분해됨 — ' 'index($0,"## 7.")==1{f=1;next} f&&/^## /{exit} f{l=$0; sub(/^[ \t]*(- )?`?/,"",l); if(index(l,p)==1){l=substr(l,length(p)+1); sub(/`.*$/,"",l); sub(/[ \t]+$/,"",l); print l; exit}}' "$BRIEF" 2>/dev/null)" || r7=""
 rdir=""
-r7_of="brief §7 의"
-# 분해됨 줄이 없는 brief(에픽 하나짜리)의 로드맵 폴더는 커밋 펜스와 같이 brief 이름에서 얻는다.
-if [ -z "$r7" ]; then
-  pv="$(python3 "$SD/scripts/single_roadmap.py" --root "$top" path --brief "$BRIEF")" || :
-  case "$pv" in
-    "roadmap-path: NAMED "*) r7="${pv#roadmap-path: NAMED }"; r7_of="brief 이름에서 얻은" ;;
-    "roadmap-path: SPLIT") ;;
-    *) [ -z "$pv" ] || printf '%s\n' "$pv"; echo "[spec-distill] brief 이름에서 로드맵 폴더를 얻지 못했다(위 사유) — 로드맵 폴더의 파일도 밖의 파일로 센다." ;;
-  esac
-fi
 if [ -n "$r7" ]; then
   case "$r7" in "$cwd_l"/*) r7="$(pwd -P)/${r7#"$cwd_l"/}" ;; esac
   case "$r7" in /*) ;; *) r7="${top}/${r7}" ;; esac

@@ -16,6 +16,7 @@
       내지 않는다 — 부르는 펜스의 폴더 판정이 같은 알림을 낸다.
       첫 줄: `roadmap-path: NAMED <로드맵 레포 상대경로>`(0) | `roadmap-path: SPLIT`(1 — brief §7 에 `분해됨` 줄이 있다.
       나눈 일의 경로는 그 줄이 정한다) | `roadmap-path: REFUSED <사유>`
+      `make` 와 `path` 는 §7 의 `분해됨` 줄이 정해진 꼴이 아니면 나눈 일인지 가르지 못했다고 거절한다(3).
   usable
       origin 이 저장소로 읽히고 gh 가 있는가. 호스트(SSH 별칭은 푼다)가 github.com 이 아니면 gh 의 로그인 목록
       (hosts.yml)에 있어야 한다. 토큰이 지금 통하는지는 보지 않는다.
@@ -58,7 +59,7 @@ import roadmap_model as M  # noqa: E402
 import roadmap_render as R  # noqa: E402
 import roadmap_write as W  # noqa: E402
 import section6  # noqa: E402
-from check_brief import payload_is_split  # noqa: E402
+from check_brief import SPLIT_LINE_PREFIX, payload_is_split  # noqa: E402
 from lookout_epics import doc_title  # noqa: E402
 
 GENERATOR = Path(__file__).resolve().parent / "roadmap_write.py"
@@ -70,6 +71,7 @@ ROADMAP_KEY = "roadmap"          # 설계문서 머리에서 로드맵을 가리
 ALIGN_MESSAGE = "docs(roadmap): 상태 파일을 기본 브랜치의 것으로 맞춘다"
 ORIGINAL_HEADING = "## 원문"      # 의도 기록에서 사용자의 요청이 사는 절
 NO_ORIGINAL = "원문을 찾지 못함"
+SPLIT_WORD = SPLIT_LINE_PREFIX.split(" ")[0]
 VERDICT = "single-roadmap: "
 # 명령마다 하지 않고 끝낼 때의 첫 줄 머리 — 뒤에 사유가 붙는다.
 STOPPED = {"make": VERDICT + "REFUSED", "path": "roadmap-path: REFUSED", "usable": "leader-usable: NO",
@@ -91,6 +93,22 @@ def roadmap_folder_name(brief_name: str) -> str:
         if stem.endswith(tail):
             return stem[:-len(tail)]
     return stem
+
+
+def _is_split(brief_text: str) -> bool:
+    """나눈 일인가. brief §7 에 정해진 꼴이 아닌 `분해됨` 줄만 있으면 어느 쪽인지 가르지 못한 것이다."""
+    if payload_is_split(brief_text):
+        return True
+    in7 = False
+    for line in brief_text.split("\n"):   # §7 의 범위는 payload_is_split 과 같다
+        if line.startswith("## 7."):
+            in7 = True
+        elif in7 and line.startswith("## "):
+            break
+        elif in7 and line.lstrip(" \t-*+>_`").startswith(SPLIT_WORD):
+            raise Stop(3, "나눈 일인지 가르지 못했다 — brief §7 의 `%s` 줄이 정해진 꼴(`%s<로드맵 경로>`)이 아니다: 「%s」"
+                       % (SPLIT_WORD, SPLIT_LINE_PREFIX, line.strip()))
+    return False
 
 
 def _folder(top: Path, key: str, say: bool = True) -> str:
@@ -225,7 +243,7 @@ def cmd_make(a, root: Path) -> int:
     except ValueError:
         raise W.Usage("--brief 는 .md 파일이다: %s" % a.brief)
     brief_text, audit_text, state_text = _read(brief), _read(audit), _read(state, keep_newlines=True)
-    if payload_is_split(brief_text):
+    if _is_split(brief_text):
         raise Stop(1, "brief §7 에 `분해됨` 줄이 있다 — 나눈 일이다: %s" % a.brief)
     _check_record(top, state_text)
     title = doc_title(brief_text, "")
@@ -252,7 +270,7 @@ def cmd_make(a, root: Path) -> int:
 
 def cmd_path(a, root: Path) -> int:
     brief = str(root / a.brief)
-    if payload_is_split(_read(brief)):
+    if _is_split(_read(brief)):
         print("roadmap-path: SPLIT")
         return 1
     print("roadmap-path: NAMED " + _roadmap_path(W.git_top(root), brief, say=False))
