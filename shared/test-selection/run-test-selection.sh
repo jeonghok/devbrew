@@ -103,7 +103,7 @@ setup_env_dir_of() {
         poetry)  poetry_in_project "$1" && echo .venv || echo "" ;;
         *)       echo "" ;;
       esac ;;
-    jest|vitest|npm-script) echo node_modules ;;
+    jest|vitest|node|npm-script) echo node_modules ;;
     *) echo "" ;;
   esac
 }
@@ -127,9 +127,9 @@ py_argv() {
 
 granularity_of() {
   case "$1" in
-    pytest|unittest|shell|jest|vitest) echo file ;;
-    go)                                echo package ;;
-    cargo|make|npm-script)             echo bulk ;;
+    pytest|unittest|shell|jest|vitest|node) echo file ;;
+    go)                                     echo package ;;
+    cargo|make|npm-script)                  echo bulk ;;
     *) die "unknown runner: $1" ;;
   esac
 }
@@ -260,8 +260,20 @@ has_exec_shell_tests() {
        -print 2>/dev/null | head -1 | grep -q .
 }
 
+# node 가 맡는 파일 — 이름이 `*.test.mjs` 이고 `node:test` 를 불러온다. 같은 이름을 vitest 도 쓰므로 이름만으로 맡지 않는다.
+NODE_TEST_RE="(from|import|import[[:space:]]*\\(|require[[:space:]]*\\()[[:space:]]*[\"']node:test[\"']"
+is_node_test() { grep -qE "$NODE_TEST_RE" "$1/$2" 2>/dev/null; }
+has_node_tests() {
+  find "$1" \( -name .git -o -name node_modules \) -prune -o -type f -name '*.test.mjs' \
+       -exec grep -lE "$NODE_TEST_RE" {} + 2>/dev/null | head -1 | grep -q .
+}
+
 setup_cmd_of() {
   local w=$1
+  # node:test 는 node 에 들어 있다 — 의존성을 선언하지 않은 레포는 설치할 것이 없다.
+  if [[ "$2" == "node" ]] && ! pkg_field "$w" dependencies >/dev/null && ! pkg_field "$w" devDependencies >/dev/null; then
+    echo '-'; return 0
+  fi
   case "$2" in
     pytest|unittest)
       case "$(python_env_of "$w")" in
@@ -270,7 +282,7 @@ setup_cmd_of() {
         venv)   echo 'python3 -m venv .venv && .venv/bin/python -m pip install -q -r requirements.txt' ;;
         *)      echo '-' ;;
       esac ;;
-    jest|vitest|npm-script)
+    jest|vitest|node|npm-script)
       if   [[ -f "$w/pnpm-lock.yaml"    ]]; then echo 'pnpm install --frozen-lockfile'
       elif [[ -f "$w/yarn.lock"         ]]; then echo 'yarn install --frozen-lockfile'
       elif [[ -f "$w/package-lock.json" ]]; then echo 'npm ci'
@@ -292,11 +304,13 @@ detect_set() {
 
   has_exec_shell_tests "$w" && out="$out shell"
 
-  local has_jest=0 has_vitest=0 js_pick="" test_script=""
+  local has_jest=0 has_vitest=0 js_pick="" test_script="" pkg_unread=0
   PKG_JSON_REASON=""
   if pkg_json_malformed "$w"; then
-    echo "run-test-selection: package.json 이 있으나 파싱에 실패했다 — JS 어댑터(jest·vitest·npm-script) 감지를 건너뛴다 (in $w). 'JS 어댑터 없음' 과 다른 사건이다." >&2
+    pkg_unread=1
+    echo "run-test-selection: package.json 이 있으나 파싱에 실패했다 — JS 어댑터(jest·vitest·node·npm-script) 감지를 건너뛴다 (in $w). 'JS 어댑터 없음' 과 다른 사건이다." >&2
   elif [[ "$PKG_JSON_REASON" == "no_parser" ]]; then
+    pkg_unread=1
     echo "run-test-selection: python3 가 없어 package.json 을 읽지 못했다 — JS 어댑터 감지를 건너뛴다 (in $w)." >&2
   fi
   pkg_field "$w" devDependencies.jest   >/dev/null 2>&1 && has_jest=1
@@ -313,6 +327,12 @@ detect_set() {
   elif [[ $has_vitest -eq 1 ]]; then js_pick=vitest
   fi
   [[ -n "$js_pick" ]] && out="$out $js_pick"
+
+  # scripts.test 가 있으면 npm-script 가 맡는다 — 실행에 필요한 node 인자를 그 스크립트가 안다. package.json 을 읽지 못했으면
+  # scripts.test 가 있는지 모르므로 감지하지 않는다.
+  if [[ $pkg_unread -eq 0 ]] && { [[ -n "$js_pick" ]] || ! pkg_field "$w" scripts.test >/dev/null 2>&1; } && has_node_tests "$w"; then
+    out="$out node"
+  fi
 
   [[ -f "$w/go.mod"     ]] && out="$out go"
   [[ -f "$w/Cargo.toml" ]] && out="$out cargo"
@@ -333,6 +353,7 @@ runner_available() {
     cargo)       command -v cargo >/dev/null 2>&1 ;;
     make)        command -v make  >/dev/null 2>&1 ;;
     npm-script)  command -v npm   >/dev/null 2>&1 ;;
+    node)        node -e 'require("node:test")' >/dev/null 2>&1 ;;
     jest|vitest) command -v npx >/dev/null 2>&1 \
                    && ( cd "$w" && npx --no-install "$2" --version ) >/dev/null 2>&1 ;;
     pytest)      ( cd "$w" && "${PY_ARGV[@]}" -m pytest --version ) >/dev/null 2>&1 ;;
@@ -643,6 +664,9 @@ $1"
           *.test.ts|*.test.tsx|*.test.js|*.test.jsx|*.spec.*) claimed="$js" ;;
         esac
       fi
+      if [[ -z "$claimed" ]] && has_adapter node; then
+        case "$f" in *.test.mjs) is_node_test "$w" "$f" && claimed=node ;; esac
+      fi
       IN_R[n_in - 1]=$claimed
     done
     unittest_probe
@@ -763,6 +787,8 @@ $u"
           ( cd "$w" && npx --no-install jest --cache=false --ci "$@" ) >&2 || rc=$? ;;
         vitest)
           ( cd "$w" && npx --no-install vitest run "$@" ) >&2 || rc=$? ;;
+        node)
+          ( cd "$w" && node --test "$@" ) >&2 || rc=$? ;;
         go)
           # 모듈 모드에서 `./` 없는 패턴은 import 경로로 풀린다 — 디렉토리 패턴으로 넘긴다.
           go_args=()

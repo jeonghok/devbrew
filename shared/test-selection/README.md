@@ -27,6 +27,12 @@ qg 차등 테스트가 쓰는 스크립트 다섯의 정본이다. 플러그인�
 - unittest 실행은 테스트 0개로 끝나면 종료 코드 5(행 상태 `error`)다 — 파이썬 판(3.12 미만은 0, 3.12 부터는 5)에 따라 갈리지 않는다.
 - 비용: 불러 보기는 준비(`uv sync` 등)를 먼저 한 번 돈다. 불러 보기에는 시간 상한이 없다 — 불러올 때 멈추는 모듈은 배정을 멈춰 세운다. 스위트 대조의 대체 경로(spec-distill `merge_check.assignment`)는 `assign` 을 두 번 부르므로 준비와 불러 보기도 두 번 돈다.
 
+## node 맡기(`run-test-selection.sh`)
+
+- 이름이 `*.test.mjs` 이고 `node:test` 를 불러오는 파일을 `node --test` 로 돌린다. 같은 이름을 vitest 도 쓰므로 `node:test` 를 불러오지 않는 파일은 맡지 않는다.
+- `package.json` 에 `scripts.test` 가 있고 jest · vitest 를 고르지 않은 레포에서는 `npm-script` 가 맡는다 — 실행에 필요한 node 인자를 그 스크립트가 안다.
+- `package.json` 이 의존성을 선언했을 때만 설치부터 한다. 선언이 없으면 준비 명령이 없다.
+
 ## 기준선(`resolve-baseline.sh`)
 
 - 기준 브랜치는 `origin/HEAD` 가 가리키는 브랜치 하나다. `origin/main` · `origin/master` · 로컬 `main` · `master` 로 대신하지 않는다.

@@ -135,6 +135,35 @@ case_bulk_absorbs_residual() {
   rmrepo
 }
 
+# node — node:test 를 불러오는 *.test.mjs 를 맡아 파일마다 통과 · 실패를 가른다. 불러오지 않는 것은 맡지 않는다.
+case_node_claims_and_runs() {
+  mkrepo
+  printf 'import test from "node:test";\ntest("a", () => {});\n' > "$REPO/main/tests/ok.test.mjs"
+  printf "import { test } from 'node:test';\ntest('a', () => { throw new Error('x'); });\n" > "$REPO/main/tests/bad.test.mjs"
+  printf 'import { test } from "vitest";\n' > "$REPO/main/tests/other.test.mjs"
+  mktree || { rmrepo; return; }
+  assign tests/ok.test.mjs tests/bad.test.mjs tests/other.test.mjs
+  assert_eq "$(arow tests/ok.test.mjs)" "node	file" "node: node:test 파일을 맡는다"
+  assert_eq "$(arow tests/bad.test.mjs)" "node	file" "node: 작은따옴표 import 도 맡는다"
+  assert_eq "$(arow tests/other.test.mjs)" "unclaimed	file" "node: node:test 를 불러오지 않으면 맡지 않는다"
+  if command -v node >/dev/null 2>&1; then
+    bash "$RTS" run "$TREE" node per-unit "$REPO/rows.tsv" tests/ok.test.mjs tests/bad.test.mjs tests/gone.test.mjs 2>/dev/null
+    assert_eq "$(row_of "$REPO/rows.tsv" tests/ok.test.mjs)" "pass	0	per-unit" "node: 통과"
+    assert_eq "$(row_of "$REPO/rows.tsv" tests/bad.test.mjs)" "fail	1	per-unit" "node: 실패"
+    assert_eq "$(row_of "$REPO/rows.tsv" tests/gone.test.mjs)" "absent	-	per-unit" "node: 없는 파일은 absent"
+    bash "$RTS" run "$TREE" node bulk "$REPO/bulk.tsv" tests/ok.test.mjs tests/bad.test.mjs 2>/dev/null
+    assert_eq "$(row_of "$REPO/bulk.tsv" tests/bad.test.mjs)" "fail	1	bulk" "node: 묶어 돌려도 실패가 보인다"
+  else
+    note "  - node 가 없어 실행 확인을 건너뛴다"
+  fi
+  # node 가 PATH 에 없으면 돌지 못한 것(unrun)이다 — 실패로 적지 않는다.
+  PATH=/usr/bin:/bin bash "$RTS" run "$TREE" node per-unit "$REPO/none.tsv" tests/ok.test.mjs 2>/dev/null; local rc=$?
+  if ! PATH=/usr/bin:/bin command -v node >/dev/null 2>&1; then
+    assert_eq "$rc:$(row_of "$REPO/none.tsv" tests/ok.test.mjs)" "3:unrun	-	per-unit" "node: 도구가 없으면 unrun"
+  fi
+  rmrepo
+}
+
 # R11 — 브랜치에 붙은 트리 · 주 작업 트리에서는 돌리지 않는다.
 case_R11_run_refuses_live_tree() {
   mkrepo; shtest tests/a.sh 0; mktree || { rmrepo; return; }
@@ -792,7 +821,7 @@ for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_R17_failed_assign_removes_stale_file case_R17_output_path_is_directory_fails \
          case_R20_assign_refuses_units_outside_tree case_R20_shell_scope \
          case_R21_unittest_refuses_unjudgeable_files case_R21_go_unit_is_package \
-         case_R16_unhandled_candidate_is_unclaimed case_bulk_absorbs_residual \
+         case_R16_unhandled_candidate_is_unclaimed case_bulk_absorbs_residual case_node_claims_and_runs \
          case_R11_run_refuses_live_tree case_R5_rows_carry_their_tree_commit case_R7_rerun_replaces_rows \
          case_R15_flaky_rerun_once_and_keeps_unobserved case_R15_flaky_rerun_unobserved_exit_keeps_row \
          case_R15_flaky_rerun_replaces_observed_row \
