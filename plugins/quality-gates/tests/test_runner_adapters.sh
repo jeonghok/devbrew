@@ -85,7 +85,15 @@ case_detect_node_skips_projects_with_setup() {
   mkw; nodetest pkg/tests/a.test.mjs; ln -s nowhere "$W/pkg/package.json"
   local err; err=$(bash "$RTS" detect "$W" 2>&1 >/dev/null)
   assert_eq "$(runners "$W")" "" "끊어진 링크인 package.json 은 없는 것으로 치지 않는다"
-  assert_contains "$err" "pkg/package.json" "읽지 못한 package.json 을 알린다"; rmw
+  assert_contains "$err" "pkg/package.json 을 읽지 못했다(끊어진 링크)" "읽지 못한 package.json 과 그 이유를 알린다"; rmw
+  mkw; nodetest pkg/a.test.mjs; nodetest pkg/b.test.mjs; printf '{not json' > "$W/pkg/package.json"
+  err=$(bash "$RTS" detect "$W" 2>&1 >/dev/null)
+  assert_eq "$(grep -c 'pkg/package.json' <<<"$err")" "1" "같은 package.json 의 알림은 한 번만 낸다"; rmw
+  # 장치 파일이나 FIFO 는 열면 끝나지 않을 수 있다 — 열지 않는다. 연다면 5초 뒤 쓰는 쪽이 풀어 줘 이유 글자로 드러난다.
+  mkw; nodetest pkg/a.test.mjs; mkfifo "$W/pkg/package.json"
+  ( sleep 5; : > "$W/pkg/package.json" ) 2>/dev/null & local writer=$!
+  err=$(bash "$RTS" detect "$W" 2>&1 >/dev/null); kill "$writer" 2>/dev/null; wait "$writer" 2>/dev/null
+  assert_contains "$err" "pkg/package.json 을 읽지 못했다(일반 파일이 아니다)" "일반 파일이 아닌 package.json 은 열지 않는다"; rmw
   mkw; nodetest pkg/a.test.mjs; printf '{"dependencies":{"x":"1"}}' > "$W/pkg/package.json"; mkdir -p "$W/tests"; ln -s ../pkg/a.test.mjs "$W/tests/a.test.mjs"
   assert_eq "$(runners "$W")" "" "링크로 가리킨 파일은 맡지 않는다"; rmw; }
 case_detect_node_yields_to_bulk() { mkw; nodetest a.test.mjs

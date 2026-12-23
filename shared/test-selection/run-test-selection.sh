@@ -276,18 +276,28 @@ def keep(m):
     t = m.group(0)
     return t if t[1:-1] == "node:test" else " " if t[0] == "/" else '""'
 
+seen = {}   # 폴더 → plain 의 답. 같은 package.json 을 두 번 읽지 않고, 읽지 못했다는 알림도 한 번만 낸다
+
 def plain(folder):
-    path = os.path.join(root, folder, "package.json")
+    if folder not in seen:
+        seen[folder] = read_plain(os.path.join(folder, "package.json"))
+    return seen[folder]
+
+def read_plain(rel):
+    path = os.path.join(root, rel)
     if not os.path.lexists(path):
         return True
-    try:
-        with open(path, encoding="utf-8") as fh:
-            d = json.load(fh)
-        return not (any(d.get(k) for k in KEYS) or (d.get("scripts") or {}).get("test"))
-    except (OSError, ValueError, AttributeError):
-        print("run-test-selection: %s 을 읽지 못했다 — 그 아래 *.test.mjs 는 node 가 맡지 않는다"
-              % os.path.normpath(os.path.join(folder, "package.json")), file=sys.stderr)
-        return False
+    if not os.path.isfile(path):   # 장치 파일 · FIFO 는 열면 끝나지 않을 수 있다
+        why = "일반 파일이 아니다" if os.path.exists(path) else "끊어진 링크"
+    else:
+        try:
+            with open(path, encoding="utf-8") as fh:
+                d = json.load(fh)
+            return not (any(d.get(k) for k in KEYS) or (d.get("scripts") or {}).get("test"))
+        except (OSError, ValueError, AttributeError, RecursionError) as exc:
+            why = "%s: %s" % (type(exc).__name__, exc)
+    print("run-test-selection: %s 을 읽지 못했다(%s) — 그 아래 *.test.mjs 는 node 가 맡지 않는다" % (rel, why), file=sys.stderr)
+    return False
 
 def ours(rel):
     rel = os.path.normpath(rel)
