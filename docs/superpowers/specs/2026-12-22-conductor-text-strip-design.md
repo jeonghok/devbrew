@@ -298,10 +298,12 @@ next_phase: superpowers:writing-plans
 | `test_qg_review_reference.sh` | 세 질문 자리의 문장, 셀 수 없음 문장 | 모양만 줄이기. 선택지 이름 확인은 남긴다 |
 | `test_conducting_loop.sh` · `test_conducting_reference.sh` · `test_conductor_dispatch_reference.sh` | 에픽 이름 머리, HH:MM, 옮긴 질문의 순서 · 표시 | 걷는 구절만 빼기. 어느 에픽인지 · 조회한 때 · 배경 · 원문의 추천을 알리는 것은 남은 문장에 맞춰 계속 확인한다 |
 | `test_model_routing_docs.py` · `test_end_gates.sh` | 등급을 옮겼을 때 「한 줄 알린다」 는 같은 문장이 넘김 줄 · 담당자 틀 · 앞단 지시 파일 · 문서 리뷰의 다음 단계 줄에 있다 | 「모델 고르기」 절과 넘김 줄 둘의 기대값만 고친다. 고른 등급과 이유를 알린다는 것은 모든 자리에서 계속 확인한다 |
-| `test_parallel_recommend_docs.sh` · `test_epic_handoff.sh` · `test_review_handoff_order.sh` · `test_decompose_surface.sh` | 병렬 질문 문장, 메시지 모양, 재분해 라벨 | 걷는 구절만 빼기 |
+| `test_parallel_recommend_docs.sh` · `test_epic_handoff.sh` · `test_decompose_surface.sh` | 병렬 질문 문장, 메시지 모양, 재분해 라벨 | 걷는 구절만 빼기 |
+| `test_review_handoff_order.sh` | 문서 리뷰의 다음 단계 줄과 앞단 지시 파일의 문장 차례 | 구현 결과 고칠 것 없음 — 그 줄들은 E9 · E10 몫이라 글자가 그대로다 |
 | `test_superpowers_presence.sh` | 멈춤 문장 전체 | 지휘자와 손 절차 쪽만 「없으면 알리고 멈춘다」 로 줄이기. 앞단 쪽은 E9 몫이라 그대로 |
 | `test_walk_docs.py` | 계획 · 구현 담당자에게 보내는 글을 옛 커밋의 글과 통째로 견준다 | 승인받은 문구 변경만 기대값에 반영하고 나머지 견줌은 그대로 둔다 |
-| `test_merge_prep.py` · `test_walk_table.py` · `test_repo_literals.sh` | 등급 줄을 그대로 보인다, 회고 걸음의 도구, 파일 목록 | 새 값으로 고치기 |
+| `test_walk_table.py` · `test_repo_literals.sh` | 회고 걸음의 도구, 파일 목록 | 새 값으로 고치기 |
+| `test_merge_prep.py` | 등급 줄을 그대로 보인다 | 구현 결과 고칠 것 없음 — 무는 문장이 바뀌지 않았다 |
 | `shared/tests/test_model_tier_sites.sh` | dispatch 자리마다 등급 알림 줄의 글자 꼴 | 알림 줄의 꼴 확인을 뺀다. 통합 리뷰어 자리(`merge-prep.md`)만 `[모델 등급]` 머리가 있는지 계속 확인한다 — 담당자와 리더가 그 머리로 줄을 찾는다. 모델 · 추론 강도 칸, 기본 등급, 센 바닥, 설정을 못 읽었을 때의 줄은 그대로 확인한다 |
 | `shared/tests/test_window_phrases.sh` | 재분해 질문 문장 | 그 행만 빼기 |
 | `shared/tests/test_cost_disclosure.sh` · `test_conductor_peer_notice.py` | 규모 줄 설명의 「엔진의 재리뷰 상한까지」, 주고받기의 보고 문장 | 걷는 구절만 빼기. 「지출 승인을 묻지 않는다」 와 받음 · 다시 보내기 규칙은 남긴다 |
@@ -371,11 +373,11 @@ next_phase: superpowers:writing-plans
 | `skills/epic-conductor/references/qg-review.md` | 고침 — 가장 많이 바뀐다 | §4 · §5 · §6 |
 | `skills/epic-conductor/references/merge-prep.md` | 고침 — 담당자가 돌려줄 요약의 말투 구절 | §4 |
 | `references/conducting.md` | 고침 | §6 · §7 |
-| `references/conducting-step-1.md` – `conducting-step-5.md` | 고침 | §6 · §7 |
+| `references/conducting-step-1.md` – `conducting-step-4.md` | 고침 | §6 · §7 |
 | `references/conducting-resume.md` · `conducting-team.md` · `conducting-manual.md` | 고침 | §4 · §6 · §7 |
 | `references/conductor-dispatch.md` | 고침 | §3 · §4 |
 | `references/conductor-state-branch.md` | 고침 | §6 |
-| `references/redecompose.md` · `epic-handoff.md` · `team-files.md` | 고침 | §2 · §7 |
+| `references/redecompose.md` · `epic-handoff.md` | 고침 | §2 · §7 |
 | `references/walk-table.md` | 고침 — 도구 칸 하나 | §3 |
 | `templates/team/role-leader.md` | 고침 | §1 |
 | `docs/superpowers/roadmaps/leader/CLAUDE.md` | 고침 — 틀의 사본(바이트까지 같아야 한다) | §1 |
@@ -383,7 +385,7 @@ next_phase: superpowers:writing-plans
 | `tests/` 와 `shared/tests/` · `plugins/quality-gates/tests/` 의 테스트 | 고침 · 케이스 지움 | 테스트 |
 | `docs/plugin-authoring.md` · `docs/removed-tests.md` | 고침 | §9 · 테스트 |
 
-조사가 훑었지만 바꿀 자리가 없는 파일: `conducting-step-6.md` · `conducting-step-7.md` · `conductor-remote.md` · `roadmap-ontology.md` · `role-worker.md` · `integration-reviewer.md` · 지휘 스크립트. 계획이 자리를 다시 읽다가 여기서 걷을 문장을 찾으면 이 표와 자리 표에 행을 더한다.
+조사가 훑었지만 바꿀 자리가 없는 파일: `conducting-step-5.md` · `conducting-step-6.md` · `conducting-step-7.md` · `conductor-remote.md` · `roadmap-ontology.md` · `team-files.md` · `role-worker.md` · `integration-reviewer.md` · 지휘 스크립트. 계획이 자리를 다시 읽다가 여기서 걷을 문장을 찾으면 이 표와 자리 표에 행을 더한다.
 
 ## Verification Plan
 
@@ -410,7 +412,7 @@ next_phase: superpowers:writing-plans
 | `qg-review.md` 의 쓰임 없는 `render --no-qg` 문장 두 곳 | 화면 글이 아니라 낡은 절차 문장이다. 작성자의 제안이고, 이 에픽의 로드맵 수정 PR 은 E6 의 범위를 바꾸지 않는다. 정리할지는 E6 의 설계에서 명령의 두 동작(상태 파일이 없으면 거부 · 있으면 인자를 쓰지 않았다는 알림)과 테스트를 보고 따로 정한다 | E6 |
 | 손 확인에서 보지 못한 항목 | 머지 뒤에야 볼 수 있다 | E7 |
 | 전체 테스트와 기본 브랜치의 대조(AC11) | 머지 준비가 한 번 돈다. 과제 안에서는 고친 파일을 읽는 테스트만 돌았다 | E8 |
-| 머지 앞 보안 리뷰 · PR 본문의 역할 파일 삭제와 승인받은 테스트 표 · `docs/removed-tests.md` 의 PR 번호(AC10 · AC12) | PR 이 있어야 한다 | E8 |
+| 머지 앞 보안 리뷰 · PR 본문의 역할 파일 삭제와 승인받은 테스트 표(AC10 · AC12) | PR 이 있어야 한다 | E8 |
 
 ## 번호 대조
 
