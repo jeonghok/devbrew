@@ -275,7 +275,7 @@ else
       cont_pairs="${cont_pairs}${owner}	${next}
 "
       printf '%s' "$surf" | grep -E '같은 턴에' | grep -qF '부른다' || miss="${miss} 「같은 턴에 … 부른다」"
-      printf '%s' "$surf" | grep -qF '부르지 않고 사유' || miss="${miss} 「부르지 않고 사유」"
+      printf '%s' "$surf" | grep -qE '부르지 않고 사유( 한 줄)? · ' || miss="${miss} 「부르지 않고 사유( 한 줄)? · 」"
       [ -z "$miss" ] \
         && ok "${owner}: 넘김 표의 이어 가는 게이트 앵커가 표면에 있다" \
         || no "${owner}: 넘김 표가 이어 가는 게이트라는데 표면에 없다 —${miss}"
