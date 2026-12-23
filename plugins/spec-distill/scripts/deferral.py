@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""deferral.py — 미룸 답 줄 · 넘김 확인 줄 · 끝내기 관문. 옛 형식 로드맵에만 쓴다.
+
+`conductor_ledger.py` 의 `defer-answer` · `handoff-confirm` · `finish-check` 가 이 모듈을 부른다. 받는 `L` 은 그 원장
+모듈이다(문서 읽기 · 쓰기와 멈춤을 원장의 것으로 한다). 줄의 꼴과 키는 `roadmap_model` 이, 미룸 표 읽기는
+`check_bundle_coverage` 가 정본이다.
+"""
+from __future__ import annotations
+
+import collections
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_bundle_coverage import deferred_rows  # noqa: E402
+from conductor_state import confirm_line  # noqa: E402
+from roadmap_model import (RECEIVER_DROP, RECEIVER_NEW, RECORD_HEADING, SAME_TEXT, FormatError,  # noqa: E402
+                           answer_line, answers, confirmed_keys, handoff_key, section_lines)
+from team_layout import LAYOUT_TEAM  # noqa: E402
+
+
+def _old_layout(L, root, *paths) -> None:
+    for path in paths:
+        if L.team_intent(root, path) is not None:
+            raise L.Fail(3, "쓰지 않았다 — 새 형식(layout: team)의 과제 폴더 안 문서다. 이 명령은 옛 형식 로드맵에만 쓴다: %s" % path)
+
+
+def _giver_doc(L, root, path: Path) -> tuple:
+    """준 에픽 설계문서의 (글, 키에 넣는 경로). 경로는 레포 상대경로다 — 상태 계산이 블록의 설계문서를 적는 꼴."""
+    text = L._read(path)
+    real, base = os.path.realpath(str(path)), os.path.realpath(str(root))
+    if os.path.realpath(str(L.top(os.path.dirname(real)))) != base:   # 다른 worktree 의 문서면 키의 경로가 어긋난다
+        raise L.Fail(2, "%s 는 %s 의 문서가 아니다 — --root 에 그 문서의 worktree 를 준다" % (path, root))
+    return text, os.path.relpath(real, base).replace(os.sep, "/")
+
+
+def _receiver(L, path: Path, text: str, item: str) -> str:
+    """미룸 표에서 글자가 같은 항목 하나의 받는 곳 칸. 없거나 둘 이상이면 Fail(1)."""
+    try:
+        rows = deferred_rows(text)
+    except FormatError as exc:
+        raise L.Fail(3, "미룸 표를 읽지 못했다(%s): %s" % (path, exc))
+    hits = [recv for name, _why, recv in rows if name == item]
+    if not hits:
+        raise L.Fail(1, "쓰지 않았다 — %s 의 미룸 표에 글자가 같은 항목이 없다: %s" % (path, item))
+    if len(hits) > 1:
+        raise L.Fail(1, "쓰지 않았다 — %s: %s" % (SAME_TEXT, item))
+    return hits[0]
+
+
+def _write(L, path: Path, line: str) -> int:
+    """`## 지휘 기록` 에 한 줄. 같은 줄이 이미 있으면 쓰지 않는다."""
+    text = L._read(path)
+    new = L.insert_record(text, line)
+    if line in (section_lines(text, RECORD_HEADING) or []):
+        print("이미 있어 쓰지 않았다 — %s: %s" % (path, line))
+        return 0
+    L.write_atomic(path, new)
+    print("적었다(커밋은 리더가) — %s: %s" % (path, line))
+    return 0
+
+
+def _one_lines(L, a, *names) -> None:
+    for name in names:
+        L._one_line(getattr(a, name) or "", "--" + name.replace("_", "-"))
+
+
+def answer(L, root, a) -> int:
+    """defer-answer — 사용자가 고른 답을 준 에픽 설계문서의 지휘 기록에 적는다."""
+    _one_lines(L, a, "giver", "item", "bundle", "choice")
+    if not L._date_shape(a.date):
+        raise L.Fail(2, "--date 는 YYYY-MM-DD 꼴이어야 한다: %s" % a.date)
+    if not a.choice.strip():
+        raise L.Fail(2, "--choice 가 비었다 — 사용자가 고른 글을 준다")
+    if a.to == RECEIVER_NEW and not a.bundle:
+        raise L.Fail(2, "--to 「%s」 에는 --bundle 이 필요하다" % RECEIVER_NEW)
+    if a.to == RECEIVER_DROP and a.bundle is not None:
+        raise L.Fail(2, "--bundle 은 --to 「%s」 과 함께만 준다" % RECEIVER_NEW)
+    if a.bundle == RECEIVER_DROP:
+        raise L.Fail(2, "묶음 이름으로 「%s」 을 쓰지 않는다" % RECEIVER_DROP)
+    path = Path(a.spec)
+    _old_layout(L, root, path)
+    text, rel = _giver_doc(L, root, path)
+    to = "%s %s" % (a.to, a.bundle) if a.bundle else a.to
+    key = handoff_key(a.giver, rel, a.item)
+    line = answer_line(a.date, key, to, a.choice)
+    if answers(line) != {key: [to]}:
+        raise L.Fail(2, "답 줄에서 묶음 이름이 그대로 읽히지 않는다(` · 「` 가 들었거나 빈칸으로 시작한다) — 이름을 바꾼다: %s"
+                     % a.bundle)
+    cell = _receiver(L, path, text, a.item)
+    if cell != a.to:
+        raise L.Fail(1, "쓰지 않았다 — 받는 곳 칸이 「%s」 인데 --to 는 「%s」 이다: %s" % (cell, a.to, a.item))
+    return _write(L, path, line)
+
+
+def confirm(L, root, a) -> int:
+    """handoff-confirm — 넘겨받은 항목을 했다는 근거를 받는 에픽 설계문서의 지휘 기록에 적는다."""
+    _one_lines(L, a, "giver", "item", "basis")
+    path, giver_path = Path(a.spec), Path(a.giver_spec)
+    _old_layout(L, root, path, giver_path)
+    text, rel = _giver_doc(L, root, giver_path)
+    line = confirm_line(a.giver, rel, a.item, a.basis)
+    if (a.giver, handoff_key(a.giver, rel, a.item)) not in confirmed_keys(line):
+        raise L.Fail(2, "넘김 확인 줄로 읽히지 않는다 — --giver 는 에픽 번호, --basis 는 비지 않은 글이어야 한다: %s" % line)
+    _receiver(L, giver_path, text, a.item)
+    return _write(L, path, line)
+
+
+BLOCKING = ("받는 곳 없음", "새 에픽 기다림", "열림", "처리됨")   # 끝내기를 막는 상태
+UNCOUNTED = "셀 수 없음"
+UNCOUNTED_STAGE = "알 수 없음"
+
+
+def _line(h: dict) -> str:
+    return "%s · %s → %s · %s · %s" % (h["state"], h["giver"], h["receiver"], h["item"], h["basis"])
+
+
+def _unread(report: dict) -> list:
+    """끝났는지 말할 수 없는 사유들."""
+    out = ["새 형식(layout: team) 로드맵은 아직 지원하지 않는다"] if report.get("layout") == LAYOUT_TEAM else []
+    out += list(report["unknown_reasons"]) + list(report["format_errors"])
+    if report["handoffs"] is None and not out:
+        out.append("상태 계산에 넘김 목록이 없다")
+    # 단계를 세지 못한 에픽은 상태 계산이 그 미룸 표를 읽지 않는다 — 목록에 없다는 것이 넘김이 없다는 뜻이 아니다
+    out += ["%s 의 넘김을 읽지 못했다 — %s" % (b["id"], b["reason"]) for b in report["blocks"] if b["stage"] == UNCOUNTED_STAGE]
+    return out + [_line(h) for h in report["handoffs"] or [] if h["state"] == UNCOUNTED]
+
+
+def finish_verdict(report: dict) -> tuple:
+    """상태 계산의 JSON 으로 (종료 코드, 줄 목록). 읽지 못한 것이 있으면 막는 행이 있어도 3 이다."""
+    rows = report["handoffs"] or []
+    unread = _unread(report)
+    old = collections.Counter(h["receiver"] for h in rows if h["old"])
+    blocking = [h for h in rows if h["state"] in BLOCKING and not h["old"]]
+    head = "UNKNOWN " + unread[0] if unread else "OPEN %d" % len(blocking) if blocking else "DONE"
+    lines = ["finish-check: " + head] + ["읽지 못함 · " + why for why in unread[1:]] + [_line(h) for h in blocking]
+    lines += ["옛 처리됨(unconfirmed_before) · %s · %d개" % kv for kv in old.items()]
+    lines += ["%s · %s · %s" % (h["state"], h["item"], h["reason"]) for h in rows if h["state"] == RECEIVER_DROP]
+    return (3 if unread else 1 if blocking else 0), lines
+
+
+def finish(L, root, a) -> int:
+    """finish-check — 로드맵을 끝내도 되는지 넘김으로 본다."""
+    rc, lines = finish_verdict(L._status(root, a.roadmap))
+    print("\n".join(lines))
+    return rc

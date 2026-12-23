@@ -91,6 +91,9 @@ class NewEpic(unittest.TestCase):
     def test_no_answer_line(self):
         self.assertEqual(states(self.TABLE), [(SPEC, ITEM, "받는 곳 없음")])
 
+    def test_cell_says_new_epic_but_answer_says_drop(self):
+        self.assertEqual(states(self.TABLE, DROP), [(SPEC, ITEM, "받는 곳 없음")])
+
 
 class Other(unittest.TestCase):
     def test_epic_not_in_roadmap(self):
@@ -99,7 +102,10 @@ class Other(unittest.TestCase):
     def test_malformed_answer_lines_are_not_answers(self):
         record = ("- 미룸 답 · 2e6f29cc · 버림\n"
                   "- 미룸 답 · 2026-12-23 · 2e6f29cc · 버림 · 「버린다")
-        self.assertEqual(states([(ITEM, "이유", "버림")], record), [(SPEC, ITEM, "받는 곳 없음")])
+        row = rows_of([(ITEM, "이유", "버림")], record)[0]
+        self.assertEqual(row["state"], "받는 곳 없음")
+        self.assertNotIn("답 줄이 없다", row["basis"])   # 줄은 있다 — 읽히는 것이 없을 뿐이다
+        self.assertIn("읽히는", row["basis"])
 
     def test_confirm_line_does_not_attach_to_a_duplicated_item(self):
         table = [(ITEM, "가", "E2"), (ITEM, "나", "E2")]
