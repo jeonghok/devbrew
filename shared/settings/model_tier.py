@@ -7,6 +7,7 @@
                                                      → stdout `<모델> <강도>` · stderr 값의 출처 · rc 0 | 3(못 읽음) | 2(등급 이름 틀림)
       --leader 는 맨 위 리더(사용자가 직접 연 세션)의 모델이다. 표의 모델이 그보다 높으면 리더 모델을 낸다 — 지금은 리더가
       opus 일 때만 낮춘다(설계 docs/superpowers/specs/2026-12-23-leader-model-cap-design.md). 모르는 값이면 표 그대로 내고 stderr 로 알린다.
+      설정을 읽지 못했는데 리더가 opus 면 rc 3 대신 `opus <기본 강도>` 를 낸다 — 모델 칸을 비우면 하위 agent 기본 모델이 더 높을 수 있다.
   python3 model_tier.py codex-profile [--root DIR]   → 있으면 stdout 이름 · rc 0 | 없으면 rc 1(stderr 는 레포 설정 파일을 못 읽은 알림 · 출처 줄만 — 레포 밖이면 출처 줄만) | 못 읽으면 rc 3
 """
 from __future__ import annotations
@@ -21,7 +22,7 @@ INTERNAL_ERROR = "내부 오류로 판정하지 못했다(%s: %s) — 이 줄을
 
 sys.path.insert(0, str(Path(__file__).parent))  # bare .parent — 풀지 않는다: 링크로 배포된 자리(플러그인 scripts/)의 형제를 읽는다
 try:
-    from repo_defaults import CODEX_PROFILE_KEY, MODEL_NAMES, OUTSIDE_LABEL, TIER_NAMES, SettingsError, _say, _say_or_stop, resolve_anywhere  # noqa: E402
+    from repo_defaults import CODEX_PROFILE_KEY, _DEFAULTS, MODEL_NAMES, OUTSIDE_LABEL, TIER_NAMES, SettingsError, _say, _say_or_stop, resolve_anywhere  # noqa: E402
 except Exception as _exc:  # 해결자를 싣지 못함도 깨짐(rc 3)이다 — 잡지 않으면 rc 1(값 없음)로 읽힌다. 모듈로 불러 쓸 때는 그대로 올린다
     if __name__ != "__main__":
         raise
@@ -65,6 +66,7 @@ def leader_family(text) -> str | None:
 def cap_to_leader(model: str, leader) -> tuple:
     """(낼 모델, 알림 줄 | None). 알림 줄은 늘 「리더 모델」 로 시작한다 — 부르는 펜스가 그 머리로 고른다."""
     family = leader_family(leader)
+    leader = " ".join((leader or "").split())   # 줄바꿈이 든 값도 알림은 한 줄이다
     if family is None:
         why = "알아볼 수 없는 값 「%s」" % leader if leader else "--leader 를 받지 않았다"
         return model, "리더 모델과 비교하지 못했다: %s — 표의 모델을 그대로 낸다" % why
@@ -73,12 +75,26 @@ def cap_to_leader(model: str, leader) -> tuple:
     return model, None
 
 
-# 낮췄을 때만 알림 줄 뒤에 낸다 — 띄우는 자리마다 예외 문장을 두지 않는다. 화면에 옮기는 펜스가 고르지 않게 「리더 모델」 로 시작하지 않는다.
-AFTER_CAP = ("낮췄다는 줄을 사용자에게 보인다(담당자 · 하위 agent 면 보고에 글자 그대로 싣는다). "
-             "사용자가 이 일에 더 높은 모델을 쓰라고 말했으면 그 모델을 싣는다")
+# 「리더 모델」 알림 줄 뒤에 낸다 — 띄우는 자리마다 문장을 두지 않는다. 화면에 옮기는 펜스가 고르지 않게 「리더 모델」 로 시작하지 않는다.
+SHOW = "위 알림 줄을 사용자에게 보인다(담당자 · 하위 agent 면 보고에 글자 그대로 싣는다)"
+EXCEPT = ". 사용자가 이 일에 더 높은 모델을 쓰라고 말했으면 그 모델을 싣는다"
+
+
+def _unread(args, why: str) -> int:
+    """설정을 읽지 못했다 — 리더가 opus 인 등급 물음이면 opus 와 기본 강도를 내고 0, 그 밖은 3. 까닭 줄은 부른 쪽이 이미 냈고,
+    담당자 보고로 옮겨지는 것은 「리더 모델」 줄이라 까닭을 거기에도 싣는다."""
+    if args is None or args.cmd != "tier" or leader_family(args.leader) != "opus":
+        return 3
+    effort = _DEFAULTS["effort_" + args.name]
+    _say("값의 출처: 리더 모델 · 기본 추론 강도(설정을 읽지 못함)")
+    _say("리더 모델로 띄운다: 설정을 읽지 못해 등급 표 대신 opus 를 낸다(추론 강도는 기본값 %s) — %s" % (effort, " ".join(why.split())))
+    _say(SHOW + EXCEPT)
+    print("opus %s" % effort)
+    return 0
 
 
 def main(argv=None) -> int:
+    args = None
     try:
         ap = argparse.ArgumentParser(prog="model_tier.py")
         sub = ap.add_subparsers(dest="cmd", required=True)
@@ -108,22 +124,22 @@ def main(argv=None) -> int:
             print(value)
             return 0
         if _say_or_stop(result, key):
-            return 3
+            return _unread(args, " / ".join(_stop_lines(result)))
         ek = "effort_" + args.name
         _say("값의 출처: %s(%s) · %s(%s)" % (result["sources"][key], key, result["sources"][ek], ek))
         model, note = cap_to_leader(result["values"][key], args.leader)
         if note:
             _say(note)
-        if model != result["values"][key]:
-            _say(AFTER_CAP)
+            _say(SHOW + (EXCEPT if model != result["values"][key] else ""))
         print("%s %s" % (model, result["values"][ek]))
         return 0
     except SettingsError as exc:
         _say(str(exc))
-        return 3
+        return _unread(args, str(exc))
     except Exception as exc:   # 어떤 내부 오류도 깨짐(rc 3)이다 — 값 없음으로 읽히지 않게
-        _say(INTERNAL_ERROR % (type(exc).__name__, exc))
-        return 3
+        why = INTERNAL_ERROR % (type(exc).__name__, exc)
+        _say(why)
+        return _unread(args, why)
 
 
 if __name__ == "__main__":

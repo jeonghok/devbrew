@@ -101,7 +101,9 @@ PRESENT = (
     "hc 가 없어 하위 agent 로 보낼 때도 같다",
     # 2026-12-23 leader-model-cap — 바로 위 세션이 아니라 맨 위 리더와 비교하고, 예외는 사용자가 말한 일뿐이다
     "맨 위 리더의 모델과 비교한다",
-    "리더 모델보다 높은 모델은 사용자가 쓰라고 말한 일에만 싣는다",
+    "모듈이 낮춘 일에 더 높은 모델은 사용자가 쓰라고 말했을 때만 싣는다",
+    "올리지 않고 사용자에게 묻는다(담당자는 멈춰 돌려보낸다)",
+    "모듈이 낮추지 않으면 등급 표와 한 칸 위 올리기가 그대로다",
 )
 ABSENT_CD = (
     "모델 이름은 문서에 박지 않는다",
@@ -263,8 +265,10 @@ TIER_MOVE = ("기본은 그 자리의 기본 등급이고, 일의 모양이 다�
              "옮겼을 때만 고른 등급과 이유를 한 줄 알린다.")
 LIGHT_ONLY = "가벼운 등급은 사람이 명시한 일에만 쓴다."
 # 2026-12-23 leader-model-cap AC7 — 낮춘 값을 쓴다 · 사용자가 말한 일만 예외 · 막히면 올리지 않고 묻는다
-LEADER_CAP = ("리더 모델보다 높아 낮췄다는 줄이 나오면 낮춘 값을 쓰고 그 줄을 사용자에게 보인다. "
-              "리더 모델보다 높은 모델은 사용자가 쓰라고 말한 일에만 싣고, 막혀서 올릴 한 칸 위가 리더 모델보다 높으면 "
+NOTICE = "리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)"
+LEADER_CAP = ("등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 "
+              "모듈이 낸 값을 쓰고 그 줄을 사용자에게 보인다. "
+              "모듈이 낮춘 일에 더 높은 모델은 사용자가 쓰라고 말했을 때만 싣고, 막혀서 올릴 한 칸 위를 모듈이 낮추면 "
               "올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.")
 LEADER_LINE = "리더 모델: %s — 네가 다시 보내는 글에도 이 줄을 그대로 싣는다."   # 보내는 글마다 한 줄(AC6)
 ROOT_TOKEN = "${CLAUDE_PLUGIN_ROOT}"
@@ -408,7 +412,7 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
                                                "지휘 틀 — 구현 agent"),
             # 리더 모델보다 높은 모델(leader-model-cap AC7)
             "삭제(spec-review: 리더 모델 문장)": ({SKILL_SR: sr.replace(" " + s5, "", 1)}, "spec-review 다음 단계 줄"),
-            "값(구현 틀: 사용자가 말한 일 → 필요한 일)": ({CD: replace_nth(cd, "사용자가 쓰라고 말한 일에만 싣고", "필요한 일에 싣고", 2)},
+            "값(구현 틀: 사용자가 말한 일 → 필요한 일)": ({CD: replace_nth(cd, "사용자가 쓰라고 말했을 때만 싣고", "필요할 때 싣고", 2)},
                                                 "지휘 틀 — 구현 agent"),
             # 사유 줄 꼬리(설정을 읽지 못하면 두 칸을 빼고 사유 줄을 보인다)
             "값(에픽: 사유 줄 빠짐)": ({EH: eh.replace(reason, "(읽지 못하면 두 칸을 뺀다)", 1)}, "에픽 넘김 줄"),
@@ -435,21 +439,35 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
 
     def test_lowered_line_comes_back_to_the_user(self):
         """담당자가 띄운 agent 의 낮춤이 담당자 쪽에서 끝나지 않는다 — 보고에 싣고, 리더가 받아 보인다."""
-        cd, step4, team = (read("plugins/spec-distill/references/" + f) for f in ("conductor-dispatch.md", "conducting-step-4.md", "conducting-team.md"))
-        low = "「리더 모델보다 높아 낮췄다」"
+        cd, step4, step5, team = (read("plugins/spec-distill/references/" + f) for f in (
+            "conductor-dispatch.md", "conducting-step-4.md", "conducting-step-5.md", "conducting-team.md"))
+        qg = read("plugins/spec-distill/skills/epic-conductor/references/qg-review.md")
+        low = "등급 모듈이 낸 " + NOTICE
         report = cd.split("\n## 마지막 보고\n", 1)[1].split("\n## ", 1)[0]
         letters = {n: b for n, (b, _r) in places().items() if n.startswith("지휘 틀")}
         got = {n: low in b for n, b in letters.items()}
         self.assertIn(low, report)
         self.assertEqual(sorted(got.values()), [False, True, True], got)   # 계획 틀은 붙는 「마지막 보고」 절이 싣는다
-        for name, text in (("걸음 4", step4), ("team", team)):
-            self.assertTrue(any(low in ln and "사용자에게 보인다" in ln for ln in text.split("\n")), name)
+        self.assertIn(low, next(ln for ln in fence_after(qg, "### 보내는 글").split("\n") if ln.startswith("마지막 보고: ")))
+        # 받는 쪽 — 담당자마다 그 줄을 화면에 보이라는 자리가 있다
+        for name, text, head in (("계획", step4, "- 판단: 계획 agent 가 돌아오면"), ("구현", step4, "  - 구현 agent 가 돌아오면"),
+                                 ("머지 준비", step5, "  - 머지 준비 담당자 보내기"), ("team", team, "- **보내기.**"),
+                                 ("qg", qg, "돌아오면 담당자가 돌려준 판정 결과")):
+            line = next(ln for ln in text.split("\n") if ln.startswith(head))
+            self.assertIn(NOTICE, line, name)
 
-    def test_user_named_higher_model_has_a_place_in_every_letter(self):
+    def test_pickup_sentence_does_not_split_the_step4_procedure(self):
+        """거둘 것을 말한 콜론 뒤에 절차가 바로 이어진다 — 사이에 조건문이 끼면 늘 할 절차가 조건부로 읽힌다."""
+        step4 = read("plugins/spec-distill/references/conducting-step-4.md")
+        self.assertIn("경로에 기대지 않는다): 보고를 `ledger resource-dir", step4)
+
+    def test_user_named_higher_model_has_a_place_in_team_and_merge_prep_letters(self):
         cd, step5 = (read("plugins/spec-distill/references/" + f) for f in ("conductor-dispatch.md", "conducting-step-5.md"))
         fills = next(ln for ln in cd.split("\n") if "채우는 것은 걸음 보기" in ln)
         self.assertIn("`더 높은 모델:` 줄", fills)
-        self.assertIn("`더 높은 모델: <일> — <모델>(사용자가 말함)`", next(ln for ln in step5.split("\n") if "merge_prep.py fill" in ln))
+        fill = next(ln for ln in step5.split("\n") if "merge_prep.py fill" in ln)
+        self.assertIn("`더 높은 모델: <일> — <모델>(사용자가 말함)`", fill)
+        self.assertIn('--leader-model "<리더 모델>"', fill)   # 빠지면 담당자가 비교하지 못한다
 
     def test_no_superpowers_copy_in_repo(self):
         """superpowers 설치본은 이 레포가 고치지 않는다 — 레포에 그 skill 파일 사본이 없다(경로 · 머리말 이름 둘 다)."""

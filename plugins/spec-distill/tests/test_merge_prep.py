@@ -107,11 +107,13 @@ class FillTests(FillRepo):
         rc, out, err = self.fill("--via", "session", "--leader-model", "opus")
         self.assertEqual(rc, 0, out + err)
         self.assertEqual(self.sent(out).read_text(encoding="utf-8").count("리더 모델: opus — "), 1)
+        self.assertNotIn("--leader-model", out)
 
     def test_fill_without_leader_model_says_unknown_and_goes_on(self):
         rc, out, err = self.fill("--via", "agent")
         self.assertEqual(rc, 0, out + err)
         self.assertEqual(self.sent(out).read_text(encoding="utf-8").count("리더 모델: 모름 — "), 1)
+        self.assertEqual(sum("--leader-model" in ln for ln in out.splitlines()), 1, out)   # 고칠 수 있는 쪽(리더)이 그 자리에서 안다
 
     def test_fill_refuses_multiline_leader_model(self):
         rc, out, err = self.fill("--via", "session", "--leader-model", "a\nb")
@@ -146,7 +148,7 @@ class FillTests(FillRepo):
     def test_fill_has_no_model_slot(self):
         """리뷰 모델 자리는 걷혔다(PR #411 — 모델 등급). 통합 리뷰어 자리는 담당자가 등급 모듈로 읽고, fill 은 세 줄만 낸다."""
         self.with_origin()
-        rc, out, err = self.fill("--via", "session")
+        rc, out, err = self.fill("--via", "session", "--leader-model", "opus")
         self.assertEqual(rc, 0, err)
         text = self.sent(out).read_text(encoding="utf-8")
         self.assertNotIn("리뷰 모델", text)
@@ -156,12 +158,12 @@ class FillTests(FillRepo):
         self.assertIn('tier_line="$(python3 "%s"/scripts/model_tier.py tier strong --leader "<리더 모델>")"' % M.PLUGIN, text)
         self.assertIn('model: "<tier_line 의 첫 낱말>",', text)
         # 읽지 못함 · 등급을 옮김 줄은 담당자가 결과 파일로 옮겨 적는다(리더는 보내는 글을 읽지 않는다)
-        self.assertIn("`[모델 등급]` 으로 시작하는 줄(읽지 못함 · 등급을 옮김)이나 「리더 모델보다 높아 낮췄다」 가 든 줄이 나왔으면 그 줄을 결과 파일의 `## 리더가 할 것` 에 글자 그대로 옮겨 적는다", text)
+        self.assertIn("`[모델 등급]` 으로 시작하는 줄(읽지 못함 · 등급을 옮김)이나 등급 모듈의 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)이 나왔으면 그 줄을 결과 파일의 `## 리더가 할 것` 에 글자 그대로 옮겨 적는다", text)
         # 읽지 못함 줄은 「위 사유」만 가리킨다 — 사유를 붙이지 않으면 사용자가 왜 못 읽었는지 못 본다
         self.assertIn("사유 줄을 같은 줄 끝에", text)
 
     def test_fill_does_not_read_settings(self):
-        rc, out, err = self.fill("--via", "session")   # origin 이 없어 해결자라면 기본 브랜치를 모른다 — fill 은 해결자를 부르지 않는다
+        rc, out, err = self.fill("--via", "session", "--leader-model", "opus")   # origin 이 없어 해결자라면 기본 브랜치를 모른다 — fill 은 해결자를 부르지 않는다
         self.assertEqual(rc, 0, err)
         self.assertEqual(len(out.splitlines()), 3, out)
         self.assertEqual(err, "", err)
@@ -1377,7 +1379,7 @@ class DocLocks(unittest.TestCase):
     def test_step5_shows_model_tier_line_from_result(self):
         text = doc("references/conducting-step-5.md")
         line = next(ln for ln in text.split("\n") if "merge_prep.py fill" in ln)
-        self.assertIn("`[모델 등급]` 으로 시작하는 줄이나 「리더 모델보다 높아 낮췄다」 가 든 줄이 있으면 그 줄을 그대로 사용자에게 보인다", line)
+        self.assertIn("`[모델 등급]` 으로 시작하는 줄이나 등급 모듈의 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)이 있으면 그 줄을 그대로 사용자에게 보인다", line)
         self.assertNotIn("리뷰 모델", text)
 
     def test_step5_merge_prep_worker_stays_on_this_machine(self):

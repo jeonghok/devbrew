@@ -78,6 +78,7 @@ SD_MARK = "<SD>"
 _SLOT_OR_SD_RE = re.compile(r"\{\{([^{}]+)\}\}|" + re.escape(SD_MARK))
 _NAME_FIELDS = ("roadmap", "epic", "branch", "worktree", "leader_model")
 LEADER_MODEL_UNKNOWN = "모름"   # 등급 모듈이 이 값을 「알아볼 수 없는 값」 으로 알리고 표의 모델을 낸다
+NO_LEADER_NOTE = "알림: --leader-model 을 받지 않아 보내는 글의 리더 모델이 「모름」 이다 — 머지 준비 담당자가 띄우는 agent 의 모델을 리더 모델과 비교하지 못한다"
 
 
 class Template(NamedTuple):
@@ -323,6 +324,8 @@ def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: st
     found, why = implement_result(root, roadmap, branch, pr)
     if why is not None and notes is not None:
         notes.append(NO_RESULT_NOTE % why)
+    if leader_model == LEADER_MODEL_UNKNOWN and notes is not None:
+        notes.append(NO_LEADER_NOTE)
     relay = L.resource_dir(root, roadmap, "relay", epic)
     result = result_path(root, roadmap, epic, pr)
     send = _next_send(relay, pr)

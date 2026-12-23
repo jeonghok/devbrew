@@ -374,6 +374,15 @@ assert_contains "$cap_out" "> [quality-gates] 리더 모델보다 높아 낮췄�
 same_out="$(s3_opus "$TMPD/cfg-ok")"
 assert_contains "$same_out" "리뷰어 모델: ${want%% *}" "대조: 낮출 것이 없어도 알림 줄은 나온다"
 assert_not_contains "$same_out" "리더 모델보다 높아" "대조: 낮추지 않았으면 그 줄이 없다"
+bad_opus="$(s3_opus "$TMPD/cfg-bad")"
+assert_contains "$bad_opus" "> [quality-gates] 리뷰어 모델: opus · 추론 강도 high(등급 센(strong) · 값의 출처: " "설정을 읽지 못해도 리더가 Opus 면 알림 줄이 Opus 를 보인다"
+assert_contains "$(printf '%s\n' "$bad_opus" | grep -F '> [quality-gates] 리더 모델로 띄운다: ')" "zz-not-a-model" "그 줄이 설정의 무엇이 틀렸는지 함께 보인다"
+# 사용자가 말한 모델 — 실제로 띄우는 모델을 알리고, 낮췄다고 하지 않는다
+sed 's/^named=""/named="fable"/' "$TMPD/s3-opus.sh" > "$TMPD/s3-named.sh"
+cmp -s "$TMPD/s3-opus.sh" "$TMPD/s3-named.sh" && no "펜스에 named 칸이 없다 — 아래 판정이 공허하다" || ok "펜스의 named 칸을 채웠다"
+named_out="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-high" CLAUDE_PLUGIN_ROOT="$ROOT/plugins/quality-gates" PYTHONDONTWRITEBYTECODE=1 bash "$TMPD/s3-named.sh" 2>/dev/null)"
+assert_contains "$named_out" "> [quality-gates] 리뷰어 모델: fable · 추론 강도 high(사용자가 말함" "사용자가 말한 모델을 알린다"
+assert_not_contains "$named_out" "낮췄다" "사용자가 말한 모델로 띄우면 낮췄다고 하지 않는다"
 
 # #416-12 — 해결자가 없는 설치본(등급 모듈만 있는 폴더)은 알림 줄에 「다시 설치」 를 싣고, 형제가 갖춰진 폴더는 싣지 않는다.
 mkdir -p "$TMPD/qg-broken/scripts" "$TMPD/qg-full/scripts"
@@ -414,7 +423,7 @@ printf '%s\n' "$TMPD/cd-no-leader.md" > "$TMPD/scan-one.txt"
 ld_rc=0; PYTHONDONTWRITEBYTECODE=1 python3 "$TMPD/leader.py" "$TMPD/scan-one.txt" > "$TMPD/ld.txt" || ld_rc=$?
 assert_eq "$ld_rc" "4" "대조: 글 속의 명령에서 --leader 를 지우면 RED"
 
-assert_contains "$(grep -F '리뷰어 모델 알림 줄은 늘 찍는다' "$qg_file")" '「리더 모델보다 높아 낮췄다」' "등급을 옮긴 자리에서 낮췄을 때도 그 줄을 보이라고 한다"
+assert_contains "$(grep -F '리뷰어 모델 알림 줄은 늘 찍는다' "$qg_file")" '리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)' "등급을 옮긴 자리에서 낮췄을 때도 그 줄을 보이라고 한다"
 
 note "── 규칙 문서: 리더보다 높은 모델(leader-model-cap AC8)"
 assert_contains "$(cat docs/plugin-authoring.md)" '리더의 모델보다 높으면 리더의 모델로 낮춘다' "plugin-authoring 이 리더보다 높은 모델을 낮추라고 한다"
