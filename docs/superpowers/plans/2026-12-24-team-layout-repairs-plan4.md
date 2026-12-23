@@ -264,7 +264,7 @@
 +            out.notes.append(RECORD_REVERTED % (path, _short(first), _short(last)))
 ```
 
-- [ ] **Step 4: GREEN 과 앞뒤 견줌** — 같은 파일을 `after.log` 로 다시 돌려 `Fail: 0`. `diff <(grep -E '^  [✓✗]' before.log) <(grep -E '^  [✓✗]' after.log)` 에 Step 2 의 붉은 행 말고 다른 줄이 없다 — 보통 이력 · 엇갈린 이력의 판정과 종료 코드가 고치기 앞뒤로 같다는 근거다. 고친 자리는 거절 · 검사 불가가 정해진 뒤의 알림 순회뿐이다.
+- [ ] **Step 4: GREEN 과 앞뒤 견줌** — 같은 파일을 `after.log` 로 다시 돌려 `Fail: 0`. 두 로그의 `^  [✓✗]` 줄을 `sed -E 's/[0-9a-f]{8,40}/H/g'` 로 커밋 번호를 지운 뒤 `diff` 하면 Step 2 의 붉은 행 말고 다른 줄이 없다 — 보통 이력 · 엇갈린 이력의 판정과 종료 코드가 고치기 앞뒤로 같다는 근거다. 고친 자리는 거절 · 검사 불가가 정해진 뒤의 알림 순회뿐이다.
 - [ ] **Step 5: 변이** — 커밋한 뒤 레포 밖 사본에서 하나씩: ① `and not versions.lacks(c)` 를 뗀다 → `f-gone` 의 알림 행이 붉다 ② `across` 줄을 뗀다 → `u-blur` 행이 붉다 ③ 고침 전체를 되돌린다 → `u-head` 행이 붉다. ③ 은 Step 2 가 양성 대조다.
 - [ ] **Step 6: 커밋** — `fix(spec-distill): 읽지 못한 중간 커밋을 결정 기록의 되돌림으로 세지 않는다`
 
