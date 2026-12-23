@@ -47,7 +47,7 @@ assert_not_contains "$B2" '확정하고 /new 후 brainstorming' "AC5: 옛 「확
 assert_contains "$B2" '**나눈 일 — 이어 가는 게이트(선택지 셋).**' "AC5: 나눈 일은 이어 가는 게이트 문단으로 묻는다"
 assert_contains "$B2" '「확정하고 이어서 로드맵 잡기」' "AC5: 나눈 일의 첫 선택지는 확정하고 이어서 로드맵 잡기"
 assert_not_contains "$B2" '확정하고 /compact 후 로드맵 잡기로' "AC5: 옛 「확정하고 /compact 후 로드맵 잡기로」 이름이 없다(양성 짝: 위 단언)"
-assert_not_contains "$B2" '후 지휘자로' "AC5: 이름 표에 옛 「지휘자로」 이름이 없다(양성 짝: 위 단언)"
+assert_not_contains "$B2" '후 리더로' "AC5: 이름 표에 옛 「리더로」 이름이 없다(양성 짝: 위 단언)"
 # AC23 — 둘째 질문이 있으면 단계 안 가리키는 이름 · 정본을 가리킴 · 제안 없으면 없음 · 분해된 일엔 없음
 assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 있음 | 확정하고 이어서 다음 단계로 |' "AC23: 둘째 질문이 있으면 단계를 가리키지 않는 이름"
 assert_not_contains "$B2" '확정하고 /compact 후 다음 단계로' "AC23: 옛 「확정하고 /compact 후 다음 단계로」 이름이 없다(양성 짝: 위 단언)"
@@ -179,11 +179,11 @@ for old in '충돌 중 하나.' ', 2-4줄>'; do
   grep -qF "$old" "$SB" && no "AC20: steelman-builder 옛 «${old}» 잔존" || ok "AC20: 옛 «${old}» 없음(양성 짝: 위 단언)"
 done
 assert_contains "$(flat "$SM")" '**trigger** — 기본은 셋이다: landscape 모순 / 알려진 anti-pattern / 기존 사용자 제약과의 충돌. 다른 이유로 방향이 의심되면 모델이 판단해 띄우고 그 이유를 trigger 로 적는다.' "AC20: 인터뷰 쪽 trigger 도 예시"  # Ruling: 옛 문장 그대로 — 「기본은 셋이다 · 그 이유를 trigger 로 적는다」 을 다른 테스트가 물지 않는다
-# 정본 둘째 질문 문단 — 지휘자 아래 승인 질문에는 둘째 질문이 없다(문단 한정: 「기타 칸」 문단의 비슷한 문장과 가른다)
+# 정본 둘째 질문 문단 — 리더 아래 승인 질문에는 둘째 질문이 없다(문단 한정: 「기타 칸」 문단의 비슷한 문장과 가른다)
 PG2="$(awk 'index($0,"**둘째 질문(선택) — 다음 단계 갈래.**")==1{f=1} f&&!NF{exit} f{print}' "$PG" | tr '\n' ' ')"
 [ -n "$PG2" ] && ok "AC17(양성 대조): 정본 둘째 질문 문단을 떴다" || no "AC17: 정본 둘째 질문 문단 부재"
-assert_contains "$PG2" '지휘자 아래 승인 질문에는 다음 단계 갈래 질문이 없다' "AC17: 둘째 질문 문단이 지휘자 아래엔 없다고 말한다"  # Ruling: 뒤 「(에픽의 흐름은 …) — 둘째 질문으로는 … 병렬 질문만 붙을 수 있다(`conducting.md`).」 는 test_parallel_recommend_docs.sh 의 「PG: 56행 새 문장」 단언이 문다
-assert_not_contains "$PG2" '지휘자 아래 승인 질문에는 둘째 질문이 없다(' "AC17: 옛 둘째 질문 문장은 사라졌다"
+assert_contains "$PG2" '리더 아래 승인 질문에는 다음 단계 갈래 질문이 없다' "AC17: 둘째 질문 문단이 리더 아래엔 없다고 말한다"  # Ruling: 뒤 「(에픽의 흐름은 …) — 둘째 질문으로는 … 병렬 질문만 붙을 수 있다(`conducting.md`).」 는 test_parallel_recommend_docs.sh 의 「PG: 56행 새 문장」 단언이 문다
+assert_not_contains "$PG2" '리더 아래 승인 질문에는 둘째 질문이 없다(' "AC17: 옛 둘째 질문 문장은 사라졌다"
 # AC25 — 위험 번호를 brief §5 줄에 박는다
 DJ="$(win "$FIN" '^### 분해 판단' '^### ')"; SA="$(win "$FIN" '^### Step A ' '^### ')"
 BA="$(win "$FIN" '^#### B-A' '^#### ')"; BR="$(win "$RDS" '^## 5[.] 생성' '^## ')"; RDJ="$(win "$RDS" '^## 3[.] 분해안 표' '^## 5[.]')"

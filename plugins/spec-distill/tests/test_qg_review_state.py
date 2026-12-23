@@ -610,7 +610,7 @@ class TestQgReviewState(unittest.TestCase):
                          "too-large\tstart: deadbeef\t1100000\n")
 
     def test_back_same_with_generated_section(self):
-        # qg 결과 파일의 `## 생성 파일` 절(quality-gates 설계 §7)이 있어도 지휘자가 판정 · 범위 · 고칠 목록을
+        # qg 결과 파일의 `## 생성 파일` 절(quality-gates 설계 §7)이 있어도 리더가 판정 · 범위 · 고칠 목록을
         # 절이 없을 때와 같게 읽는다(AC11). 경로 칸에 판정 · 범위 줄처럼 보이는 글자를 넣었다.
         fix = "IMPORTANT src/a.py:1 — 값이 틀렸다 · 고칠 방법: 1 로 되돌린다"
         broken = "tests/test_a.py::test_x · NEW_REGRESSION — 고칠 방법: 값을 맞춘다"
@@ -1206,7 +1206,7 @@ class TestQgReviewState(unittest.TestCase):
         self.assertEqual((self.row(lines), self.kind(lines)), ("R1b", "보냄"))
         self.assertIn("send --phase done --worker", lines[0])
         self.assertNotIn("send --phase start", lines[0])  # 보내는 중에서는 start 가 거절된다
-        chooser = [x for x in lines if x.startswith("지휘자가 가린다 · ")]
+        chooser = [x for x in lines if x.startswith("리더가 가린다 · ")]
         self.assertEqual(len(chooser), 1, lines)
         self.assertIn("qg premerge-%s 1" % TARGET, chooser[0])
 
@@ -1298,7 +1298,7 @@ class TestQgReviewState(unittest.TestCase):
                 self.rig.write_handling(result, ["1 · 반박 — 설계가 그렇게 정했다"], header=header)
                 lines = self.next(target=JOB_TARGET, exclude=team)
                 self.assertEqual((self.row(lines), self.kind(lines)), (want, "답 적기"))
-                self.assertEqual(any(x.startswith("지휘자가 가린다 · ") for x in lines), not header, lines)
+                self.assertEqual(any(x.startswith("리더가 가린다 · ") for x in lines), not header, lines)
 
     def test_worker_question_not_failed(self):
         moved = ask("담당자가 옮긴 질문", "w1", "담당자가 멈춘 질문 — 이 파일을 지워도 되나")
@@ -1387,7 +1387,7 @@ class TestQgReviewState(unittest.TestCase):
                     self.rig.write_handling(path, ["1 · 반박"], header=False)
                 lines = self.next()
                 self.assertEqual((self.row(lines), self.kind(lines)), ("R7c", "답 적기"))
-                self.assertTrue(any(x.startswith("지휘자가 가린다 · ") for x in lines), lines)
+                self.assertTrue(any(x.startswith("리더가 가린다 · ") for x in lines), lines)
                 self.assertIn("처리 파일 없이 끝남", lines[0])
 
     def test_reverted_commit_notice(self):

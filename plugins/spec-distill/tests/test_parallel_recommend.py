@@ -147,7 +147,7 @@ class RoadmapRepo(unittest.TestCase):
             self.write(self.w, "plan/rm/%s.md" % eid,
                        "---\ntype: epic-bundle\nepic: %s\nroadmap: plan/rm/roadmap.md\nsource_brief: plan/br/b.md\n"
                        "ids: [%s]\n---\n\n# %s\n" % (eid, ", ".join(ids), eid))
-        tail = ("## 지휘 절차\n\n이 로드맵은 지휘자가 이끈다.\n\n## 결정 기록\n\n## 재분해 이력\n\n- 없음\n\n"
+        tail = ("## 지휘 절차\n\n이 로드맵은 리더가 이끈다.\n\n## 결정 기록\n\n## 재분해 이력\n\n- 없음\n\n"
                 "## 위험 번호표\n\n- K1 — 위험 — 숨은 가정: 버릴 가정 — 근거 없음\n")
         self.write(self.w, "plan/rm/roadmap.md", head + body + tail)
         if settings is not None:
