@@ -12,7 +12,8 @@
       brief 는 고치지 않는다. 커밋하지 않는다.
       첫 줄: `single-roadmap: CREATED <로드맵 레포 상대경로>` | `single-roadmap: REFUSED <사유>`
   usable
-      origin 이 저장소로 읽히고 gh 가 있는가. origin 의 호스트가 정말 GitHub 인지와 gh 인증은 보지 않는다.
+      origin 이 저장소로 읽히고 gh 가 있는가. 호스트(SSH 별칭은 푼다)가 github.com 이 아니면 gh 의 로그인 목록
+      (hosts.yml)에 있어야 한다. 토큰이 지금 통하는지는 보지 않는다.
       첫 줄: `leader-usable: YES`(0) | `leader-usable: NO <이유>`(1)
   short-brief --spec <설계문서 절대경로> [--origin <첫 요청 글 파일>] [--from <작업 브랜치>]
       설계문서만 있는 일의 짧은 brief · audit · 상태 파일을 --root 의 의도 폴더에 쓴다. 커밋하지 않는다.
@@ -58,6 +59,7 @@ from lookout_epics import doc_title  # noqa: E402
 GENERATOR = Path(__file__).resolve().parent / "roadmap_write.py"
 EPIC = "E1"
 NONE = "없음"
+GITHUB = "github.com"
 DESIGN_TAIL = "-design"
 ROADMAP_KEY = "roadmap"          # 설계문서 머리에서 로드맵을 가리키는 칸
 ALIGN_MESSAGE = "docs(roadmap): 상태 파일을 기본 브랜치의 것으로 맞춘다"
@@ -485,8 +487,11 @@ def _drop_worktree(top: Path, path: Path) -> Optional[str]:
     try:
         L.require_user_worktree(top, path)
         plan, held = L._plan_and_held(top, path, False)
-        for w in [] if held else plan:
-            L._remove_worktree(top, w, [])
+        inner = [w["path"] for w in plan if w["path"] != str(path.resolve())]
+        if inner:   # 받은 경로 하나만 지운다 — 안의 것은 남의 자리일 수 있다
+            held.insert(0, "안에 다른 worktree 가 있다: %s" % " · ".join(inner))
+        if not held:
+            L._remove_worktree(top, plan[0], [])
     except Exception as exc:   # 브랜치는 이미 놓았다 — 여기서 무엇이 실패해도 「놓지 않았다」 가 되지 않는다
         return str(exc) if isinstance(exc, L.Fail) else "%s: %s" % (type(exc).__name__, exc)
     return " / ".join(held) or None
@@ -525,10 +530,13 @@ def cmd_release(a, root: Path) -> int:
 
 def cmd_usable(a, root: Path) -> int:
     try:
-        gh_repo.origin_slug(str(root))
+        host = gh_repo.gh_slug(str(root))[0]
         gh_repo.gh_exe()
     except gh_repo.GhStop as exc:
         raise Stop(1, str(exc))
+    if host != GITHUB and not gh_repo.gh_knows_host(host):   # 못 읽은 목록도 「찾지 못했다」 다 — GitHub 이 아니라고 단정하지 않는다
+        raise Stop(1, "origin 의 호스트 %s 를 gh 의 로그인 목록(hosts.yml)에서 찾지 못했다 — GitHub Enterprise 면 "
+                      "gh auth login --hostname %s 뒤 다시 부른다" % (host, host))
     print("leader-usable: YES")
     return 0
 

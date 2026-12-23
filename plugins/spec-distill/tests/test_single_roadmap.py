@@ -216,7 +216,8 @@ class Make(unittest.TestCase):
 
 
 class Usable(unittest.TestCase):
-    """리더로 갈 수 있는 레포인가 — git 만 있는 PATH 에 가짜 gh 를 더하거나 뺀다."""
+    """리더로 갈 수 있는 레포인가 — git 만 있는 PATH 에 가짜 gh 를 더하거나 뺀다. gh 의 로그인 목록은 임시 설정 폴더의
+    hosts.yml 이고, SSH 별칭을 푸는 ssh 도 가짜다. 진짜 gh · ssh · 네트워크는 부르지 않는다."""
 
     @classmethod
     def setUpClass(cls):
@@ -228,11 +229,20 @@ class Usable(unittest.TestCase):
         cls.bare_path.mkdir()
         (cls.bare_path / "git").symlink_to(shutil.which("git"))
         cls.gh_path.mkdir()
-        (cls.gh_path / "gh").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
-        (cls.gh_path / "gh").chmod(0o755)
+        cls.config = t / "ghconfig"
+        cls.config.mkdir()
+        # `ssh -G -l git -- <호스트>` — 별칭 work-gh 만 github.com 으로 풀고 나머지는 그대로 답한다.
+        for name, body in (("gh", "exit 1"), ("ssh", 'for h; do :; done; [ "$h" = work-gh ] && h=github.com; echo "hostname $h"')):
+            (cls.gh_path / name).write_text("#!/bin/sh\n%s\n" % body, encoding="utf-8")
+            (cls.gh_path / name).chmod(0o755)
+
+    def setUp(self):
+        subprocess.run(["git", "remote", "remove", "origin"], cwd=str(self.root), env=ENV, capture_output=True)
+        (self.config / "hosts.yml").write_text("github.com:\n    user: t\n", encoding="utf-8")
 
     def usable(self, *folders):
-        p = run(self.root, "usable", env=dict(ENV, PATH=os.pathsep.join(str(f) for f in folders)))
+        p = run(self.root, "usable", env=dict(ENV, PATH=os.pathsep.join(str(f) for f in folders),
+                                             GH_CONFIG_DIR=str(self.config)))
         return p.returncode, p.stdout.splitlines()[0] if p.stdout else p.stderr
 
     def test_needs_a_github_origin_and_gh(self):
@@ -243,6 +253,20 @@ class Usable(unittest.TestCase):
         rc, line = self.usable(self.bare_path)
         self.assertEqual((rc, line[:len("leader-usable: NO ")]), (1, "leader-usable: NO "), line)
         self.assertIn("gh", line)
+        self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))
+
+    def test_another_host_needs_a_gh_login(self):
+        for url, host in (("https://gitlab.com/o/r.git", "gitlab.com"), ("git@code.example.com:o/r.git", "code.example.com")):
+            with self.subTest(url):
+                self.setUp()
+                git(self.root, "remote", "add", "origin", url)
+                rc, line = self.usable(self.gh_path, self.bare_path)
+                self.assertEqual((rc, line[:len("leader-usable: NO ")], host in line), (1, "leader-usable: NO ", True), line)
+                (self.config / "hosts.yml").write_text("%s:\n    user: t\n" % host, encoding="utf-8")
+                self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))
+
+    def test_an_ssh_alias_of_github_is_usable(self):
+        git(self.root, "remote", "add", "origin", "git@work-gh:o/r.git")
         self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))
 
 
@@ -555,6 +579,20 @@ class Release(unittest.TestCase):
         self.assertNotIn("worktree %s\n" % self.rm, git(self.main, "worktree", "list", "--porcelain"))
         self.assertIn("feature/roadmap-x", git(self.main, "branch"))
         self.assertEqual(self.release("--roadmap-worktree", str(self.rm)), (0, "release: DONE"), self.err)
+
+    def test_a_roadmap_worktree_holding_another_worktree_stays(self):
+        exclude = self.main / ".git/info/exclude"
+        exclude.parent.mkdir(exist_ok=True)
+        self.addCleanup(exclude.write_text, exclude.read_text(encoding="utf-8") if exclude.exists() else "", encoding="utf-8")
+        exclude.write_text("inner/\n*.keep\n", encoding="utf-8")     # 두 worktree 모두 git 이 보기에 깨끗하다
+        inner = self.rm / "inner"
+        git(self.main, "worktree", "add", "-q", "--detach", str(inner), "trunk")
+        self.addCleanup(self.drop, inner)
+        (inner / "log.keep").write_text("x\n", encoding="utf-8")
+        rc, out = self.release("--roadmap-worktree", str(self.rm))
+        self.assertEqual((rc, out[:len("release: DONE ")], str(inner) in out), (0, "release: DONE ", True), out)
+        self.assertEqual((self.head(), (inner / "log.keep").exists()), ("", True))
+        self.assertIn("worktree %s\n" % self.rm, git(self.main, "worktree", "list", "--porcelain"))
 
     def test_a_roadmap_worktree_that_cannot_go_is_named(self):
         (self.rm / "left.txt").write_text("x\n", encoding="utf-8")
