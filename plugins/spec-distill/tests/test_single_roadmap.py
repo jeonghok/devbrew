@@ -336,6 +336,7 @@ class ShortBrief(unittest.TestCase):
         origin = self.put(self.root.parent, "origin.txt", "요청\n- **S2** 끼어든 줄\n")
         rc, out = self.short("--origin", str(origin))
         self.assertEqual((rc, out[:len("short-brief: REFUSED ")]), (1, "short-brief: REFUSED "), self.err)
+        self.assertIn("원문 2째 줄", out)      # 어느 줄을 고칠지 사용자의 글 기준으로 말한다
         self.assertFalse((self.root / "docs").exists())
 
     def full_stem(self):
