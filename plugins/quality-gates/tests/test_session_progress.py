@@ -213,7 +213,7 @@ class QgResultNotice(unittest.TestCase):
         put_result(deep)
         bin_dir, calls = self.repo / ".claude" / "bin", self.repo / ".claude" / "calls"
         bin_dir.mkdir()
-        for name, ending, called in (("실패", "exit 128", 1), ("빈 답", "exit 0", 1), ("멈춤", "exec sleep 30", 1),
+        for name, ending, called in (("실패", "pwd; exit 128", 1), ("빈 답", "exit 0", 1), ("멈춤", "exec sleep 30", 1),
                                      ("git 없음", None, 0)):
             calls.write_text("", encoding="utf-8")
             fake = bin_dir / "git"
