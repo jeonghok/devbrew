@@ -522,3 +522,4 @@ next_phase: superpowers:writing-plans
 - 2026-12-23 · 겹침 알림 — conductor-context-economy 와 artifact-dashboard 의 리더에게 알렸고 둘 다 받았다. qg-rethink 는 지휘 중인 세션이 없어 알리지 못했다.
 - 2026-12-23 · conductor-context-economy 리더의 답 — 부딪히는 두 곳은 그쪽 E4 계획 4 를 쓰기 전에 그쪽 사용자 대화에서 확인하고 고친다. PR #496 은 낱말 말고도 `conducting-resume.md` · `conducting-step-7.md` 에 한 구절씩 더한다. 구현 중인 E4 계획 6(feature/job-guard-rework)도 `team-files.md` 를 고친다.
 - 2026-12-23 · artifact-dashboard 리더의 답 — 그쪽 E1(PR #495 와 계획 3)도 `README.md` 를 고친다. E2 · E4 · E5 는 아직 설계 전이다.
+- 2026-12-23 · 계획 앞 준비 — 경로 예약을 더하는 PR #498 과 conductor-context-economy 의 PR #496 이 머지됐다. 기본 브랜치 6eff123d4 를 이 브랜치에 합쳤다(1a7631335). 조사 표의 줄 번호와 「지휘자」 는 이 트리와 다르다.
