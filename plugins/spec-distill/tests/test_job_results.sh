@@ -1248,6 +1248,14 @@ JLAST=1 joined t-blank-same t-blank "$FA" "" "$MA" "" "$FB"
 GMAIN=v/n-t-blank-main took t-blank-same "두 갈래가 저마다 빈 줄과 결정을 덧붙임 — 끝 판의 기록이 기본 브랜치의 것과 같다"
 JLAST=1 joined t-blank-mid t-blank "$FA" "" "$J1" "" "$MA" "" "$FB"
 GMAIN=v/n-t-blank-main refused t-blank-mid "두 갈래가 저마다 빈 줄과 결정을 덧붙임 — 그 사이에 과제 브랜치의 줄을 끼움" "과제 브랜치가 갈라진 자리(커밋 $(g rev-parse --short=8 v/n-t-blank-x)) 의 3번째 줄 「${FB}」 이 끝 판의 같은 자리에 없다"
+# 갈라지기 앞에서 가른 과제 브랜치 — 두 갈래가 모두 갈라진 자리의 후손이고 한 갈래가 그 자리의 둘째 줄을 고쳤다
+trio t-desc "$FA" "$FB" -- "$FA" "$FB 를 리더가 고침" -- "$FA" "$FB" "$MA" -- "$FA" "$FB 를 리더가 고침" "$MA"
+nb t-desc-same v/n-t-desc-o && put docs/n-t-desc-same.txt "과제의 일" && nc "과제의 일" && for k in x y; do g merge -q --no-ff --no-edit "v/n-t-desc-$k" > /dev/null 2>&1 || { rset "$FA" "$FB 를 리더가 고침" "$MA" && nc "두 갈래를 차례로 합침"; }; done || no "변이 브랜치 n-t-desc-same 을 만들지 못했다"
+assert_eq "$(g merge-base --all v/n-t-desc-same v/n-t-desc-main | sort)" "$(g rev-parse v/n-t-desc-x v/n-t-desc-y | sort)" "픽스처: t-desc-same — 합친 자리가 두 갈래의 끝이다"
+assert_eq "$(g show "v/n-t-desc-same:$I1" | tail -n 3)" "$(printf '%s\n' "$FA" "$FB 를 리더가 고침" "$MA")" "픽스처: t-desc-same — 끝 판의 기록이 기본 브랜치의 것과 같다"
+GMAIN=v/n-t-desc-main took t-desc-same "두 갈래의 앞에서 가름 · 한 갈래가 갈라진 자리의 줄을 고침 — 끝 판의 기록이 기본 브랜치의 것과 같다"
+nb t-desc-head v/n-t-desc-same && rset "$J1" "$FA" "$FB 를 리더가 고침" "$MA" && nc "앞에 끼움"
+GMAIN=v/n-t-desc-main refused t-desc-head "두 갈래의 앞에서 가름 · 한 갈래가 갈라진 자리의 줄을 고침 — 고치지 않은 첫 줄 앞에 끼움" "과제 브랜치가 갈라진 자리(커밋 $(g rev-parse --short=8 v/n-t-desc-o)) 의 1번째 줄 「${FA}」 이 끝 판의 같은 자리에 없다"
 # 부모 없는 자기 커밋 — 갈라진 자리를 정하지 못하므로 받지도 거절하지도 않고 검사 불가다
 g checkout -q --orphan v/n-orphan && g rm -rqf . && put docs/orphan.txt "이어지지 않은 뿌리" && nc "고아 뿌리" && OR="$(g rev-parse HEAD)" \
   && g merge -q --no-ff --no-edit --allow-unrelated-histories "$P0" > /dev/null 2>&1 && rset "$FA" "$J1" "$FB" && nc "끼움" || no "변이 브랜치 n-orphan 을 만들지 못했다"

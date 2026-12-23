@@ -314,7 +314,7 @@ def _kept(old: list, new: list) -> dict:
         if old[i] == new[j]:
             out[i] = j
             i, j = i + 1, j + 1
-        elif best[i][j + 1] >= best[i + 1][j]:   # 둘 다 같은 길이면 old 의 앞줄을 살린다 — new 가 달라도 같은 줄을 고른다
+        elif best[i][j + 1] > best[i + 1][j]:
             j += 1
         else:
             i += 1
