@@ -311,20 +311,17 @@ roadmap: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md
 | `defer-answer` 만 커밋하고 끊기면 같은 항목을 다시 물을 수 있는 것 | 에픽이 두 번 더해지지는 않고 질문이 한 번 더 나온다 | 버림 |
 | 머지 준비 담당자가 `## 통합 리뷰 인계` 의 남긴 막는 지적을 덮어쓰지 않게 하는 글 | 이 일 전부터 약했다. 머지 준비 담당자의 글은 고치지 않기로 했다 | #510 |
 | 걸음 6 의 넘김 확인 자리 글(3줄 · 11줄)을 `deferrals.md` 만큼 좁히기 | 준 에픽이 머지 전이면 준 에픽의 PR 에 적는데 「로드맵 수정 PR 에서」 만 말한다. 같은 줄이 `deferrals.md` 를 가리켜 막히지는 않는다 | #510 |
-| 리뷰 작은 지적 — spec-commit 펜스: 논리 경로(/var) 경우가 없다(status 실패 · ignore 된 문서가 CLEAN 으로 읽히던 것은 qg 막는 지적으로 올라 이 PR 에서 고쳤다 — 같은 턴 호출이라 앞선 경고가 묻힌다) | 드문 입력. 온 곳: `docs/superpowers/specs/2026-11-30-handoff-compact-placement-design.md` | 없음 |
-| 리뷰 작은 지적 — 기본 브랜치 위에서 spec 리뷰 승인은 문서가 커밋 전이면 늘 REFUSED(손 커밋 안내) | 기본 브랜치 직접 커밋을 막는 계획의 판단(context-commit 과 같은 꼴). 온 곳: `docs/superpowers/specs/2026-11-30-handoff-compact-placement-design.md` | 없음 |
-| 뿌리 키가 절대경로인지 확인 — 손으로 적은 `~` · 상대경로를 거르거나 풀기(`workspace.py` `get_root`) | qg 제안(막지 않음). `set-root` 는 늘 절대경로를 쓴다. 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | 없음 |
-| 관리 이름을 못 읽은 것(git 읽기 실패)을 「맨 위 아님」 과 갈라 경고하기(`workspace.py` `admin_name` · `owner_record.admin_name`) · 그 경고가 「지우지 못했다」 로 읽히지 않게 문구 고치기 | qg 제안(막지 않음). 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | 없음 |
-| 합치기 검사 사본 지우기에서 폴더까지 못 지웠을 때 남았다고 알리고 prune 안내는 지웠을 때만 · docstring 의 「rmtree 뒤 prune」 고치기(`merge_check.py` `drop_copy`) | qg 제안(막지 않음). 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | 없음 |
-| 원격 지시서가 서버 접속 실패를 「레포 없음」 으로 읽지 않게 하기(`conductor-remote.md` 2단계) · qg 경고에 사유가 비면 rc 싣기(`qg-worktree.sh` `ws_record`) · 지금 폴더를 못 읽으면 목록 사유에 적기(`workspace.py` `collect`) | qg 제안(막지 않음). 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | 없음 |
-| 시험 빈 곳 — 서버 `_path_kind` 실패 갈래 · `hc_sessions` 알아볼 수 없는 출력 · known + 사유 owner 칸 · 사본 git 지우기 실패 갈래의 disown | qg 제안(막지 않음). 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | 없음 |
-| 시험 품질 — AC5 실패를 레포 함수 가짜 대신 `config.lock` 으로 만들기 · `test_sessions_from_process` 원천 좁히기 · `test_workspace.py` 머리에 레포를 새로 세우는 이유 한 줄 | qg 제안(막지 않음). 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | 없음 |
-| 주석 · 약속 문서 사실 맞추기 — 다른 레포 안에 둔 worktree 의 `disown --repo` 조건 · 「빈 출력과 rc 0 으로 없음을 내지 않는다」 의 범위 · 지금 레포를 함께 보는 조건 · `_repos_under` 의 뿌리 폴더 없음 갈래 · 오류 난 레포의 `path` · `_dirty_cell` 의 「(리뷰 재현)」 · `disown` docstring 나누기 · 전체 목록 시간(7–9초) | qg 제안(막지 않음). 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | 없음 |
-| 락의 틈 — 줄 중간 `model:` 키 · 변수로 준 `subagent_type` · 거리 락(25 · 30) · 구성상 늘 참인 양성 대조(`test_model_routing_docs.py` 의 ConductorModelSection 둘 포함) · 옛 키 부재 검사의 범위 · 링크를 건너뛰는 단일 정의 락 · 옛 낱말 이중 계수 | 지금 글에는 이 틈으로 빠져나간 자리가 없다. 온 곳: `docs/superpowers/specs/2026-12-06-model-routing-design.md` | 없음 |
-| 사용자 설정 파일을 열 수 없을 때(자리에 폴더 · 권한 없음)의 갈래와 단독 실행 셸 테스트의 `CLAUDE_CONFIG_DIR` 고정이 테스트에 없다 | 지금 동작은 맞다 — 뒤에 갈래를 좁히거나 테스트를 따로 돌릴 때 드러난다. 온 곳: `docs/superpowers/specs/2026-12-06-model-routing-design.md` | 없음 |
-| 떨어진 HEAD 에서 바로 설계한 일도 만들기 전에 멈추기(`single-roadmap.md` 「바로 설계한 일」 의 앞 확인) | 로드맵 worktree · 짧은 brief · 설계문서 수정을 남긴 채 커밋 펜스가 거절한다. 브랜치를 만들면 이어지고 잃는 것은 없다. 작업 브랜치를 놓은 자리에서 다음 일을 설계하면 만난다. 계획 2 의 마지막 재리뷰 | 없음 |
-| 기본 브랜치에서 멈춘 뒤 보이는 이을 줄 — 이미 있는 브랜치 이름이면 `git switch -c` 가 실패하고, 게이트에서 고른 글이 빠져 있다(`single-roadmap.md` 「되지 않을 때」) | 새 세션에서 이으면 승인 줄에 적을 글을 다시 알려야 한다. 계획 2 의 마지막 재리뷰 | 없음 |
-| `test_single_roadmap_reference.py` 가 못 무는 뒤집기 둘 — 기본 브랜치 앞 확인의 조건 · 「둘째 줄은 언제나 리더 줄이다」 | 지금 글은 맞다. 뒤에 글이 뒤집혀도 테스트가 통과한다. 계획 2 의 마지막 재리뷰 | 없음 |
+| 리뷰 작은 지적 — spec-commit 펜스: 논리 경로(/var) 경우가 없다(status 실패 · ignore 된 문서가 CLEAN 으로 읽히던 것은 qg 막는 지적으로 올라 이 PR 에서 고쳤다 — 같은 턴 호출이라 앞선 경고가 묻힌다) | 드문 입력. 온 곳: `docs/superpowers/specs/2026-11-30-handoff-compact-placement-design.md` | 새 에픽 |
+| 리뷰 작은 지적 — 기본 브랜치 위에서 spec 리뷰 승인은 문서가 커밋 전이면 늘 REFUSED(손 커밋 안내) | 기본 브랜치 직접 커밋을 막는 계획의 판단(context-commit 과 같은 꼴). 기본 브랜치에 바로 커밋되지 않게 막은 의도된 동작. 온 곳: `docs/superpowers/specs/2026-11-30-handoff-compact-placement-design.md` | 버림 |
+| 뿌리 키가 절대경로인지 확인 — 손으로 적은 `~` · 상대경로를 거르거나 풀기(`workspace.py` `get_root`) | qg 제안(막지 않음). `set-root` 는 늘 절대경로를 쓴다. 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | 새 에픽 |
+| 관리 이름을 못 읽은 것(git 읽기 실패)을 「맨 위 아님」 과 갈라 경고하기(`workspace.py` `admin_name` · `owner_record.admin_name`) · 그 경고가 「지우지 못했다」 로 읽히지 않게 문구 고치기 | qg 제안(막지 않음). 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | 새 에픽 |
+| 합치기 검사 사본 지우기에서 폴더까지 못 지웠을 때 남았다고 알리고 prune 안내는 지웠을 때만 · docstring 의 「rmtree 뒤 prune」 고치기(`merge_check.py` `drop_copy`) | qg 제안(막지 않음). 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | 새 에픽 |
+| 원격 지시서가 서버 접속 실패를 「레포 없음」 으로 읽지 않게 하기(`conductor-remote.md` 2단계) · qg 경고에 사유가 비면 rc 싣기(`qg-worktree.sh` `ws_record`) · 지금 폴더를 못 읽으면 목록 사유에 적기(`workspace.py` `collect`) | qg 제안(막지 않음). 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | 새 에픽 |
+| 시험 빈 곳 — 서버 `_path_kind` 실패 갈래 · `hc_sessions` 알아볼 수 없는 출력 · known + 사유 owner 칸 · 사본 git 지우기 실패 갈래의 disown | qg 제안(막지 않음). 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | #513 |
+| 시험 품질 — AC5 실패를 레포 함수 가짜 대신 `config.lock` 으로 만들기 · `test_sessions_from_process` 원천 좁히기 · `test_workspace.py` 머리에 레포를 새로 세우는 이유 한 줄 | qg 제안(막지 않음). 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | #513 |
+| 주석 · 약속 문서 사실 맞추기 — 다른 레포 안에 둔 worktree 의 `disown --repo` 조건 · 「빈 출력과 rc 0 으로 없음을 내지 않는다」 의 범위 · 지금 레포를 함께 보는 조건 · `_repos_under` 의 뿌리 폴더 없음 갈래 · 오류 난 레포의 `path` · `_dirty_cell` 의 「(리뷰 재현)」 · `disown` docstring 나누기 · 전체 목록 시간(7–9초) | qg 제안(막지 않음). 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | #513 |
+| 락의 틈 — 줄 중간 `model:` 키 · 변수로 준 `subagent_type` · 거리 락(25 · 30) · 구성상 늘 참인 양성 대조(`test_model_routing_docs.py` 의 ConductorModelSection 둘 포함) · 옛 키 부재 검사의 범위 · 링크를 건너뛰는 단일 정의 락 · 옛 낱말 이중 계수 | 지금 글에는 이 틈으로 빠져나간 자리가 없다. 온 곳: `docs/superpowers/specs/2026-12-06-model-routing-design.md` | #513 |
+| 사용자 설정 파일을 열 수 없을 때(자리에 폴더 · 권한 없음)의 갈래와 단독 실행 셸 테스트의 `CLAUDE_CONFIG_DIR` 고정이 테스트에 없다 | 지금 동작은 맞다 — 뒤에 갈래를 좁히거나 테스트를 따로 돌릴 때 드러난다. 온 곳: `docs/superpowers/specs/2026-12-06-model-routing-design.md` | #513 |
 | 하나짜리 길을 실제 세션과 실제 GitHub 에서 끝까지 걸어 보기(AC3 · AC4 · AC5 · AC17 · AC19) | 스크립트와 펜스는 임시 저장소와 가짜 `gh` 로만 이어 돌렸다. 모델이 글을 따르는지는 머지 뒤 새 판을 설치한 세션에서 볼 수 있다 | 없음 |
 
 ## 지휘 기록
@@ -338,6 +335,12 @@ roadmap: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md
 - 미룬 것 정하기 · 2026-12-23 · 사용자 「전부 yes」: 구현에서 미룬 9개 — 계획 2 에서 고침 2(구현 대조의 설계문서 경로 기준 · `spec-review` 넘김 줄의 받는 곳 값) · #499 2 · #510 4 · 버림 1
 - 머지 미리 허락 · 2026-12-23 · 사용자 「전부 yes」: PR #507 은 리뷰의 막는 지적이 모두 해결되고 · 전체 테스트에 새 실패가 없고 · 미룬 것이 모두 갈 곳이 정해지면 다시 묻지 않고 머지한다. 하나라도 어긋나면 멈추고 묻는다
 - 미룸 답 · 2026-12-23 · 607ea718 · 버림 · 「전부 yes」
+- 미룸 답 · 2026-12-23 · 456e0804 · 새 에픽 틀린 알림과 드문 실패 고치기 · 「그래」
+- 미룸 답 · 2026-12-23 · 36eeeb10 · 버림 · 「그래」
+- 미룸 답 · 2026-12-23 · 2aec9b2f · 새 에픽 틀린 알림과 드문 실패 고치기 · 「그래」
+- 미룸 답 · 2026-12-23 · 228bd4ab · 새 에픽 틀린 알림과 드문 실패 고치기 · 「그래」
+- 미룸 답 · 2026-12-23 · abbbc10f · 새 에픽 틀린 알림과 드문 실패 고치기 · 「그래」
+- 미룸 답 · 2026-12-23 · 6923cc27 · 새 에픽 틀린 알림과 드문 실패 고치기 · 「그래」
 
 ## 결정 기록
 
