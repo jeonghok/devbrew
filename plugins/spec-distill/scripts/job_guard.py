@@ -416,10 +416,12 @@ def _record_break(forks: list, mains: list, twins: dict, now: list, tip: list) -
     lost = None
     for at, record, loose, (spare, most) in mains:
         rest, short = iter(tip), Counter(record) - Counter(tip)
-        if sum(short.values()) > most:   # 글자마다는 없어도 되는 수 안이어도 함께 없을 수 있는 수를 넘었다
-            spare = Counter()
-        lost = lost or next(((RECORD_MAIN, (_short(at), line)) for i, line in enumerate(record)
-                             if (short[line] > spare[line] if i in loose else line not in rest)), None)
+        bad = next((i for i, line in enumerate(record) if (short[line] > spare[line] if i in loose else line not in rest)), None)
+        if bad is None and sum(short.values()) > most:   # 글자마다는 없어도 되는 수 안이어도 함께 없을 수 있는 수를 넘었다
+            away = Counter(record) - Counter(now)   # 기본 브랜치에도 없는 줄보다 아직 있는 줄을 먼저 댄다
+            bad = min((i for i, line in enumerate(record) if short[line]), key=lambda i: short[record[i]] <= away[record[i]])
+        if bad is not None:
+            lost = lost or (RECORD_MAIN, (_short(at), record[bad]))
     for where, rec, kids in forks:
         # 기본 브랜치가 스스로 고친 줄부터는 기본 브랜치 쪽 판의 줄로 본다 — 어느 한 판이라도 달라지는 줄 앞까지만 이 자리에서 본다
         keep = min([len(rec)] + [_same_head(rec, m[1]) for m in mains])
@@ -427,9 +429,11 @@ def _record_break(forks: list, mains: list, twins: dict, now: list, tip: list) -
         stuck = None
         if len(mains) > 1 and kids and not lost:   # 다른 갈래의 판에 없을 뿐인 줄도 지킨다 — 그 사이에는 기본 브랜치의 줄만 온다
             upto, free = min(_same_head(rec, mains[k][1]) for k in kids), _same_head(tip, now)
-            stuck = _stuck(mains, twins, kids[0], upto, tip)
-            if not stuck or (free and not _stuck(mains, twins, kids[0], upto, tip, free)):
+            # 자리의 후손인 판이 여럿이면 어느 판으로 보아도 되는 길이 하나는 있나 — 판을 읽는 차례에 기대지 않는다
+            tries = [_stuck(mains, twins, k, upto, tip) for k in kids]
+            if None in tries or (free and any(not _stuck(mains, twins, k, upto, tip, free) for k in kids)):
                 continue   # 기본 브랜치의 지금 기록과 글자까지 같은 머리 안에 끼운 줄은 묻지 않는다
+            stuck = max(tries)
         if i < keep:
             return RECORD_FORK, (where, i + 1, rec[i])
         if stuck:

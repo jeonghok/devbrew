@@ -1305,6 +1305,22 @@ GMAIN=v/n-t-swap1-main refused t-swap1-cut "두 갈래 · 기본 브랜치가 �
 trio t-turn "$FA" "$FB" -- "$MA" -- "$FA" "$FB" -- "$MA" "$FB" "$FA"
 JLAST=1 joined t-turn-cut t-turn "$MA"
 GMAIN=v/n-t-turn-main refused t-turn-cut "두 갈래 · 기본 브랜치가 차례를 바꿔 남긴 두 줄을 과제 쪽이 모두 지움" "기본 브랜치 쪽 판(커밋 $(g rev-parse --short=8 v/n-t-turn-y))의 줄 「${FA}」 이 끝 판에 그 차례로 없다"
+# 갈라진 자리의 후손인 판이 둘이고 한 판만 이어진 같은 글자의 줄 하나를 지웠다 — 어느 것을 지웠는지 정해지지 않아 앞에 더한 줄을 받는다. 판은 커밋 번호 차례로 읽으므로 줄을 지운 판이 앞에 오게 맞춘다
+trio t-pick "$FA" "$FA" -- "$FA" -- "$FA" "$FA" -- "$FA"
+g checkout -q v/n-t-pick-y; i=0
+until [[ "$(g rev-parse v/n-t-pick-x)" < "$(g rev-parse v/n-t-pick-y)" ]] || [ "$i" -ge 64 ]; do i=$((i+1)); g commit -q --amend -m "t-pick — y $i"; done
+assert_eq "$(g rev-parse v/n-t-pick-x v/n-t-pick-y | sort | head -1)" "$(g rev-parse v/n-t-pick-x)" "픽스처: t-pick — 줄을 지운 판이 앞에 온다"
+nb t-pick-main2 v/n-t-pick-x && { g merge -q --no-ff --no-commit v/n-t-pick-y > /dev/null 2>&1 || :; } && rset "$FA" && nc "기본 브랜치가 둘을 합침" \
+  && nb t-pick-own v/n-t-pick-o && put docs/t-pick-own.txt "과제의 일" && nc "과제의 일" || no "변이 브랜치 n-t-pick-own 을 만들지 못했다"
+for k in x y; do g merge -q --no-ff --no-commit "v/n-t-pick-$k" > /dev/null 2>&1 || :; rset "$J1" "$FA" && nc "$k 를 합침" || no "n-t-pick-own 에 $k 를 합치지 못했다"; done
+GMAIN=v/n-t-pick-main2 took t-pick-own "두 갈래의 앞에서 가름 · 한 갈래가 이어진 같은 글자의 줄 하나를 지움 — 그 앞에 과제 브랜치의 줄을 더함"
+# 사유는 기본 브랜치가 지운 줄이 아니라 되돌려야 할 줄을 댄다 — 한 판에서 둘이 함께 빠진 꼴이라 판을 보는 차례와 상관없다
+trio t-name-own "$FA" -- "$MA" -- "$FA" "$J1" -- "$J1" "$MA"
+JLAST=1 joined t-name-own-cut t-name-own "$MA"
+GMAIN=v/n-t-name-own-main refused t-name-own-cut "두 갈래 · 기본 브랜치가 지운 줄과 남긴 줄이 함께 없음 — 다른 갈래가 더한 줄을 버림" "기본 브랜치 쪽 판(커밋 $(g rev-parse --short=8 v/n-t-name-own-y))의 줄 「${J1}」 이 끝 판에 그 차례로 없다"
+trio t-name-turn "$J1" "$FA" "$FB" -- "$MA" -- "$J1" "$FA" "$FB" -- "$MA" "$FB" "$FA"
+JLAST=1 joined t-name-turn-cut t-name-turn "$MA"
+GMAIN=v/n-t-name-turn-main refused t-name-turn-cut "두 갈래 · 기본 브랜치가 한 줄을 지우고 두 줄은 차례를 바꿔 남김 — 셋을 모두 지움" "기본 브랜치 쪽 판(커밋 $(g rev-parse --short=8 v/n-t-name-turn-y))의 줄 「${FA}」 이 끝 판에 그 차례로 없다"
 # 기본 브랜치가 빈 줄을 지운 갈래를 합친 뒤 끝에 빈 줄과 결정을 덧붙였다 — 뒤에 더한 빈 줄은 지운 그 줄이 남은 것이 아니다
 trio t-later "$FA" "" "$FB" -- "$FA" "" "$FB" -- "$FA" "$FB" -- "$FA" "$FB" "" "$MA"
 JLAST=1 joined t-later-own t-later "$FA" "$FB" "$J1"
