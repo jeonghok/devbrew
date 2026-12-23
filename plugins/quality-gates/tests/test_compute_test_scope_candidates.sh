@@ -369,7 +369,6 @@ case_sparse_absent_test_not_candidate() {
   want "$out" "web/bar.test.ts" "sparse: 남은 바뀐 테스트는 후보다(짝)"
   rmrepo
 }
-# 끝 쪽으로 거르는 단계가 실패하면 「후보 없음」이 아니라 exit 4 다(R17).
 # 이름에 큰따옴표 · 역슬래시가 든 테스트도 보통 이름처럼 후보다 — git 이 따옴표로 감싼 글자가 아니라 디스크의 이름이 나간다.
 quoted_layout() { printf 'x\n' > 'lib/tests/test_a"b.py'; printf 'x\n' > 'lib/tests/test_c\d.py'; }
 case_quoted_name_is_a_candidate() {
@@ -460,6 +459,7 @@ case_unreadable_guards_lock_is_exit_4() {
   chmod 644 "$R/lib/tests/test_lock.sh"; trap - EXIT
   assert_eq "$rc:$out" "4:" "guards_unreadable: 읽지 못한 락이 있으면 exit 4 · stdout 비어 있음"
   assert_contains "$err" "lib/tests/test_lock.sh" "guards_unreadable: 읽지 못한 락의 경로를 싣는다"
+  assert_contains "$err" "EACCES" "guards_unreadable: 읽지 못한 까닭(오류 이름)을 싣는다"
   out=$(cands); rc=$?
   assert_eq "$rc" "0" "guards_unreadable: 권한을 되돌리면 exit 0(짝)"
   want "$out" "lib/tests/test_lock.sh" "guards_unreadable: 권한을 되돌리면 락이 후보다(짝)"
@@ -575,6 +575,126 @@ case_topic_unreadable_guards_lock_is_exit_4() {
   out=$(cands --topic main "$tree"); rc=$?; err=$( (cd "$R" && bash "$SUT" --topic main "$tree") 2>&1 >/dev/null )
   assert_eq "$rc:$out" "4:" "topic_lock: 락 내용을 읽지 못하면 exit 4 · stdout 비어 있음"
   assert_contains "$err" "lib/tests/test_lock.sh" "topic_lock: 읽지 못한 락의 경로를 싣는다"
+  assert_contains "$err" "$oid missing" "topic_lock: 읽지 못한 까닭으로 git 의 답을 싣는다"
+  rmrepo
+}
+# short_body_git <폴더> <종료 코드> — `git cat-file --batch` 의 답에서 머리 줄은 통째로 내고 본문은 5바이트만 낸 뒤
+# <종료 코드> 로 끝나는 git 대역을 <폴더>/git 에 둔다. 머리 줄 길이는 객체 id 형식(SHA-1 · SHA-256)과 상관없다.
+short_body_git() {
+  local g; g=$(command -v git)
+  { printf '#!/bin/bash\n'
+    printf 'case " $* " in *" cat-file --batch "*) "%s" "$@" | { IFS= read -r h; printf "%%s\\n" "$h"; head -c 5; }; exit %s ;; esac\n' "$g" "$2"
+    printf 'exec "%s" "$@"\n' "$g"; } > "$1/git"
+  chmod +x "$1/git"
+}
+# 토픽 모드에서 git 이 락의 내용을 선언한 크기보다 짧게 주면 그 락을 읽지 못한 것이다 — exit 4 이고 까닭을 싣는다.
+case_topic_short_guards_lock_body_is_exit_4() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py && git add -A && git commit -qm c )
+  local S tree out rc err; tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_short: mktemp 실패"; rmrepo; return; }
+  short_body_git "$S" 0
+  out=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null )
+  rm -rf "$S"
+  assert_eq "$rc:$out" "4:" "topic_short: 락 내용이 잘려 오면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "lib/tests/test_lock.sh" "topic_short: 그 락의 경로를 싣는다"
+  assert_contains "$err" "선언한 크기보다 짧다" "topic_short: 내용이 잘렸다는 까닭을 싣는다"
+  out=$(cands --topic main "$tree"); rc=$?
+  assert_eq "$rc" "0" "topic_short: git 이 멀쩡하면 exit 0(짝)"
+  want "$out" "lib/tests/test_lock.sh" "topic_short: git 이 멀쩡하면 걸린 락이 후보다(짝)"
+  rmrepo
+}
+# 토픽 모드에서 git 이 락의 내용을 일부만 주고 0 이 아닌 코드로 끝나도 어느 락을 왜 읽지 못했는지와 git 의 종료 코드를 싣는다.
+case_topic_git_failure_names_the_lock() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py && git add -A && git commit -qm c )
+  local S tree out rc err; tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_fail: mktemp 실패"; rmrepo; return; }
+  short_body_git "$S" 1
+  out=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null )
+  rm -rf "$S"
+  assert_eq "$rc:$out" "4:" "topic_git_fail: git 이 실패하면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "lib/tests/test_lock.sh" "topic_git_fail: 읽지 못한 락의 경로를 싣는다"
+  assert_contains "$err" "선언한 크기보다 짧다" "topic_git_fail: 내용이 잘렸다는 까닭을 싣는다"
+  assert_contains "$err" "종료 코드 1" "topic_git_fail: git 의 종료 코드를 싣는다"
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_fail: mktemp 실패"; rmrepo; return; }
+  printf '#!/bin/bash\ncase " $* " in *" cat-file --batch "*) "%s" "$@"; exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v git)" "$(command -v git)" > "$S/git"
+  chmod +x "$S/git"
+  out=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null )
+  rm -rf "$S"
+  assert_eq "$rc:$out" "4:" "topic_git_fail: 답을 다 주고도 실패로 끝나면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "다 받았지만 git 이 종료 코드 1 로 끝나" "topic_git_fail: 답을 다 주고도 실패로 끝나면 내용은 받았다는 것과 git 의 종료 코드를 싣는다"
+  assert_not_contains "$err" "읽지 못했다" "topic_git_fail: 답을 다 받았으면 읽지 못했다고 하지 않는다"
+  out=$(cands --topic main "$tree"); rc=$?
+  assert_eq "$rc" "0" "topic_git_fail: git 이 멀쩡하면 exit 0(짝)"
+  rmrepo
+}
+
+# batch_git <폴더> <종료 코드> <명령> — `git cat-file --batch` 자리에서 <명령>을 돌리고(진짜 git 은 "$G") <종료 코드> 로
+# 끝나는 git 대역을 <폴더>/git 에 둔다.
+batch_git() {
+  { printf '#!/bin/bash\nG=%q\n' "$(command -v git)"
+    printf 'case " $* " in *" cat-file --batch "*) %s; exit %s ;; esac\n' "$3" "$2"
+    printf 'exec "$G" "$@"\n'; } > "$1/git"
+  chmod +x "$1/git"
+}
+# 토픽 모드에서 git 의 답 머리 줄이 꼴 밖이거나(크기 칸이 숫자가 아님) 답이 아예 없어도, 어느 락인지와 git 의 답 · 종료 코드를 싣는다.
+case_topic_git_answer_names_the_lock() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py && git add -A && git commit -qm c )
+  local S tree out rc err oid; tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+  oid=$(git -C "$R" rev-parse HEAD:lib/tests/test_lock.sh)
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_answer: mktemp 실패"; rmrepo; return; }
+  batch_git "$S" 1 '"$G" "$@" | { IFS= read -r h; printf "%s abc\n" "${h% *}"; cat; }'
+  out=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null )
+  rm -rf "$S"
+  assert_eq "$rc:$out" "4:" "topic_git_answer: 크기 칸이 숫자가 아니면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "lib/tests/test_lock.sh" "topic_git_answer: 크기 칸이 숫자가 아니면 그 락의 경로를 싣는다"
+  assert_contains "$err" "$oid blob abc" "topic_git_answer: 크기 칸이 숫자가 아니면 git 의 답 줄을 싣는다"
+  assert_contains "$err" "종료 코드 1" "topic_git_answer: 크기 칸이 숫자가 아니면 git 의 종료 코드를 싣는다"
+  assert_not_contains "$err" "Traceback" "topic_git_answer: 크기 칸이 숫자가 아니어도 예외로 죽지 않는다"
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_answer: mktemp 실패"; rmrepo; return; }
+  batch_git "$S" 0 '"$G" "$@" | { IFS= read -r h; printf "%s abc\n" "${h% *}"; cat; }'
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null ); rc=$?
+  rm -rf "$S"
+  assert_eq "$rc" "4" "topic_git_answer: git 이 0 으로 끝나도 답 줄이 꼴 밖이면 exit 4"
+  assert_contains "$err" "$oid blob abc" "topic_git_answer: git 이 0 으로 끝나도 git 의 답 줄을 싣는다"
+  assert_not_contains "$err" "종료 코드" "topic_git_answer: git 이 0 으로 끝나면 종료 코드를 싣지 않는다"
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_answer: mktemp 실패"; rmrepo; return; }
+  batch_git "$S" 1 '"$G" "$@" | { IFS= read -r h; printf "%s\t\n" "$h"; cat; }'
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null ); rc=$?
+  rm -rf "$S"
+  assert_eq "$rc" "4" "topic_git_answer: 크기 뒤에 탭이 붙으면 exit 4"
+  assert_contains "$err" "lib/tests/test_lock.sh" "topic_git_answer: 크기 뒤에 탭이 붙으면 그 락의 경로를 싣는다"
+  assert_contains "$err" '\t」' "topic_git_answer: 크기 뒤의 탭을 지우지 않고 보이게 싣는다"
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_answer: mktemp 실패"; rmrepo; return; }
+  batch_git "$S" 1 '"$G" "$@" | { IFS= read -r h; printf "%s %04301d\n" "${h% *}" 7; cat; }'
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null ); rc=$?
+  rm -rf "$S"
+  assert_eq "$rc" "4" "topic_git_answer: 크기 칸이 아주 긴 숫자면 exit 4"
+  assert_contains "$err" "lib/tests/test_lock.sh" "topic_git_answer: 크기 칸이 아주 긴 숫자여도 그 락의 경로를 싣는다"
+  assert_contains "$err" "$oid blob 0000" "topic_git_answer: 크기 칸이 아주 긴 숫자여도 git 의 답 줄을 싣는다"
+  assert_not_contains "$err" "Traceback" "topic_git_answer: 크기 칸이 아주 긴 숫자여도 예외로 죽지 않는다"
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_answer: mktemp 실패"; rmrepo; return; }
+  batch_git "$S" 1 'cat >/dev/null; printf "   \n"'
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null ); rc=$?
+  rm -rf "$S"
+  assert_eq "$rc" "4" "topic_git_answer: 답 줄이 공백뿐이면 exit 4"
+  assert_contains "$err" "「   」" "topic_git_answer: 답 줄이 공백뿐이면 그 공백을 지우지 않고 싣는다"
+  assert_not_contains "$err" "git 이 답하지 않았다" "topic_git_answer: 공백뿐인 답을 답하지 않았다고 하지 않는다"
+  S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "topic_git_answer: mktemp 실패"; rmrepo; return; }
+  batch_git "$S" 128 'cat >/dev/null'
+  out=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && PATH="$S:$PATH" bash "$SUT" --topic main "$tree" 2>&1 >/dev/null )
+  rm -rf "$S"
+  assert_eq "$rc:$out" "4:" "topic_git_answer: git 이 답 없이 끝나면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "lib/tests/test_lock.sh" "topic_git_answer: git 이 답 없이 끝나면 그 락의 경로를 싣는다"
+  assert_contains "$err" "git 이 답하지 않았다" "topic_git_answer: git 이 답 없이 끝나면 답하지 않았다고 싣는다"
+  assert_contains "$err" "종료 코드 128" "topic_git_answer: git 이 답 없이 끝나면 git 의 종료 코드를 싣는다"
+  out=$(cands --topic main "$tree"); rc=$?
+  assert_eq "$rc" "0" "topic_git_answer: git 이 멀쩡하면 exit 0(짝)"
+  want "$out" "lib/tests/test_lock.sh" "topic_git_answer: git 이 멀쩡하면 걸린 락이 후보다(짝)"
   rmrepo
 }
 
@@ -794,6 +914,81 @@ case_missing_python_part_is_exit_4() {
   want "$out" "tests/test_foo.py" "missing_py: 계산 부분을 두면 이름 일치 테스트가 후보다(짝)"
   rm -rf "$W"; rmrepo
 }
+# 기준선 스크립트(resolve-baseline.sh)를 실행하지 못하거나 그것이 실패하면 exit 4 이고, 왜 못 했는지를 싣는다 —
+# 실행하지 못한 오류 이름, 또는 그 스크립트의 종료 코드와 stderr 마지막 줄.
+case_baseline_failure_states_reason() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local W out rc err; W=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$W" ] || { no "baseline_reason: mktemp 실패"; rmrepo; return; }
+  cp -L "$SUT" "$SCRIPTS/compute-test-scope-candidates.py" "$SCRIPTS/resolve-baseline.sh" "$W/"
+  out=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>/dev/null ); rc=$?
+  assert_eq "$rc" "0" "baseline_reason: 멀쩡한 사본은 exit 0(짝)"
+  chmod 644 "$W/resolve-baseline.sh"
+  out=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>&1 >/dev/null )
+  assert_eq "$rc:$out" "4:" "baseline_reason: 실행 비트가 없으면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "EACCES" "baseline_reason: 실행하지 못한 까닭(오류 이름)을 싣는다"
+  printf '#!/bin/bash\necho "baseline-first" >&2\necho "baseline-boom" >&2\necho "   " >&2\nexit 3\n' > "$W/resolve-baseline.sh"; chmod +x "$W/resolve-baseline.sh"
+  out=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>&1 >/dev/null )
+  assert_eq "$rc:$out" "4:" "baseline_reason: 기준선 스크립트가 실패하면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "종료 코드 3" "baseline_reason: 기준선 스크립트의 종료 코드를 싣는다"
+  assert_contains "$err" "baseline-boom" "baseline_reason: 기준선 스크립트의 stderr 마지막(빈 줄 아닌) 줄을 싣는다"
+  assert_not_contains "$err" "baseline-first" "baseline_reason: 그 앞 줄은 싣지 않는다"
+  printf '#!/bin/bash\nexit 3\n' > "$W/resolve-baseline.sh"; chmod +x "$W/resolve-baseline.sh"
+  err=$( cd "$R" && bash "$W/compute-test-scope-candidates.sh" 2>&1 >/dev/null ); rc=$?
+  assert_eq "$rc" "4" "baseline_reason: 기준선 스크립트가 stderr 없이 실패해도 exit 4"
+  assert_contains "$err" "종료 코드 3 로 끝났다" "baseline_reason: stderr 가 없어도 종료 코드를 싣는다"
+  assert_not_contains "$err" "끝났다 —" "baseline_reason: stderr 가 없으면 덧붙일 줄을 지어내지 않는다"
+  rm -rf "$W"; rmrepo
+}
+# `# guards:` 선언 줄에 NUL 이 든 락은 선언을 글롭으로 나눌 수 없다 — exit 4 이고, bash 탓이 아니라 그 락의 이름을 댄다.
+nul_lock_layout() { { printf '#!/bin/bash\n'; printf '# %s: src/**\000x\n' guards; } > lib/tests/test_nul.sh; }
+case_nul_guards_declaration_names_the_lock() {
+  mkrepo nul_lock_layout; ( cd "$R" && echo y > web/bar.ts )
+  local out rc err; out=$(cands); rc=$?; err=$( (cd "$R" && bash "$SUT") 2>&1 >/dev/null )
+  assert_eq "$rc:$out" "4:" "nul_decl: 선언에 NUL 이 든 락이 있으면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "lib/tests/test_nul.sh" "nul_decl: 그 락의 경로를 싣는다"
+  assert_not_contains "$err" "bash 를 실행하지 못했다" "nul_decl: bash 를 실행하지 못한 것으로 말하지 않는다"
+  ( cd "$R" && rm lib/tests/test_nul.sh ); out=$(cands); rc=$?
+  assert_eq "$rc" "0" "nul_decl: 그 락을 지우면 exit 0(짝)"
+  want "$out" "web/bar.test.ts" "nul_decl: 그 락을 지우면 이름 일치 테스트가 후보다(짝)"
+  rmrepo
+}
+# 글롭을 맞추는 bash 가 실패하면 걸린 락을 모르는 것이다 — 「걸린 락 없음」으로 넘어가지 않고 exit 4 다.
+case_guards_bash_failure_is_exit_4() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local S out rc err; S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "guards_bash_fail: mktemp 실패"; rmrepo; return; }
+  cat > "$S/bash" <<'SHIM'
+#!/bin/bash
+[ "${1:-}" = -c ] || exec /bin/bash "$@"
+case "$2" in *'case "$p" in'*) exit 3 ;; esac
+exec /bin/bash "$@"
+SHIM
+  chmod +x "$S/bash"
+  out=$( cd "$R" && PATH="$S:$PATH" /bin/bash "$SUT" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && PATH="$S:$PATH" /bin/bash "$SUT" 2>&1 >/dev/null )
+  rm -rf "$S"
+  assert_eq "$rc:$out" "4:" "guards_bash_fail: 글롭을 맞추는 bash 가 실패하면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "종료 코드 3" "guards_bash_fail: bash 의 종료 코드를 싣는다"
+  out=$(cands); rc=$?
+  assert_eq "$rc" "0" "guards_bash_fail: bash 가 멀쩡하면 exit 0(짝)"
+  want "$out" "lib/tests/test_lock.sh" "guards_bash_fail: bash 가 멀쩡하면 걸린 락이 후보다(짝)"
+  rmrepo
+}
+# python3 이 없으면 계산하지 못한다 — 「후보 없음」이 아니라 exit 4 다.
+case_missing_python3_is_exit_4() {
+  mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
+  local S out rc err g; S=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$S" ] || { no "no_python3: mktemp 실패"; rmrepo; return; }
+  g=$(command -v git); ln -s "$g" "$S/git"; ln -s "$(command -v dirname)" "$S/dirname"
+  out=$( cd "$R" && PATH="$S" /bin/bash "$SUT" 2>/dev/null ); rc=$?
+  err=$( cd "$R" && PATH="$S" /bin/bash "$SUT" 2>&1 >/dev/null )
+  rm -rf "$S"
+  assert_eq "$rc:$out" "4:" "no_python3: python3 이 없으면 exit 4 · stdout 비어 있음"
+  assert_contains "$err" "compute-test-scope-candidates: python3 이 없다" "no_python3: python3 이 없어서 멈췄다고 자기 이름으로 싣는다"
+  out=$(cands); rc=$?
+  assert_eq "$rc" "0" "no_python3: python3 이 있으면 exit 0(짝)"
+  rmrepo
+}
 
 for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration case_gitlink_in_place_of_test_not_candidate case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
@@ -808,8 +1003,10 @@ for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration
          case_broken_link_test_is_a_candidate case_file_in_place_of_dir_not_candidate case_topic_mode_ignores_disk \
          case_glob_name_is_not_expanded case_test_word_inside_a_name_is_not_a_test \
          case_control_byte_name_is_a_candidate case_dangling_sh_link_is_not_exit_4 case_deleted_newline_test_is_not_exit_4 \
-         case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 case_repo_module_is_not_imported \
+         case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 case_topic_short_guards_lock_body_is_exit_4 case_topic_git_failure_names_the_lock case_topic_git_answer_names_the_lock case_repo_module_is_not_imported \
          case_guards_any_glob_matches case_missing_python_part_is_exit_4 \
+         case_baseline_failure_states_reason case_nul_guards_declaration_names_the_lock \
+         case_guards_bash_failure_is_exit_4 case_missing_python3_is_exit_4 \
          case_guards_glob_uses_bash_case case_line_splitting_name_is_exit_4 case_non_utf8_topic_name_is_exit_4 \
          case_looped_parent_is_exit_4 case_looped_guards_lock_is_exit_4 case_unreadable_python_part_is_exit_4 \
          case_guards_split_needs_no_temp_file case_guards_glob_is_not_expanded_on_disk \

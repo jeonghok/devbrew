@@ -381,7 +381,7 @@ n_disp="$(section 'dispatch 블록' | grep -c '^```bash$' || true)"
 # 예외는 Agent 펜스 바로 앞의 등급 펜스 하나뿐이다(test_model_tier_sites.sh 가 그 자리를 잰다) — 상태를 읽지도
 # 쓰지도 않아 머리가 필요 없다. 꼴을 통째로 본다: 비지 않은 줄이 정확히 셋이고, 첫 줄은 `## 입력` 머리의 첫 줄(루트
 # 가드), 둘째는 등급 모듈 한 줄, 셋째는 알림 · 대체 줄. 다른 줄이 하나라도 붙으면 예외가 아니다 — 머리 대조로 간다.
-TIER_L2_RE='^tier_line="\$\(python3 "\$PR/scripts/model_tier\.py" tier [a-z]+\)" \|\| tier_line=""$'
+TIER_L2_RE='^tier_line="\$\(python3 "\$PR/scripts/model_tier\.py" tier [a-z]+ --leader "<리더 모델>"\)" \|\| tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름$'
 is_tier_block() {   # is_tier_block <블록 글> → 0 이면 등급 펜스
   local body n l1 l2 l3
   body="$(printf '%s\n' "$1" | grep -v '^[[:space:]]*$')"
