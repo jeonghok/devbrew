@@ -121,6 +121,16 @@ class Reference(unittest.TestCase):
         # 깨지면: 넘기지 못한 일이 말없이 brainstorming 이나 writing-plans 로 간다
         self.assertIn("이어 가지 않는다", paragraph_with(section(DOC, "## 되지 않을 때"), "brainstorming"))
 
+    def test_the_default_branch_is_checked_before_anything_is_made(self):
+        # 깨지면: 기본 브랜치에서 설계한 일이 worktree · brief 를 만들고 설계문서를 고친 뒤에야 멈춘다
+        made = section(DOC, "## 만들기")
+        direct = made[made.index("### 바로 설계한 일"):]
+        check = paragraph_with(direct, "기본 브랜치면")
+        self.assertIn("하나도 하지 않고", check)
+        self.assertIn("「되지 않을 때」", check)
+        self.assertLess(direct.index(check), direct.index("git worktree add"))
+        self.assertIn("작업 브랜치", paragraph_with(section(DOC, "## 되지 않을 때"), "| 지금 브랜치가 기본 브랜치라"))
+
     def test_step_three_reuses_an_existing_branch(self):
         # 깨지면: 놓은 작업 브랜치로 에픽 worktree 를 만들지 못한다
         item = item_with(STEP3, "- 에픽 worktree:")
