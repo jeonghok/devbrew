@@ -1,1 +1,11 @@
-{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"python3 /private/tmp/claude-501/s/192049659977/scratchpad/probeplug/hook.py"}]}]}}
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hook.py\""}
+        ]
+      }
+    ]
+  }
+}
