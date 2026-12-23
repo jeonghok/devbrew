@@ -9,6 +9,6 @@
 - 부를 skill: 없음.
 - 기록: 넘김 확인 줄과 로드맵 수정 PR 본문에 싣는 줄이다.
   - 넘김 확인(옛 형식): `ledger handoff-confirm` 으로 받는 에픽 설계문서 `## 지휘 기록` 에 적는다. 받는 에픽이 이미 머지됐으면 로드맵 수정 PR 에서 그 설계문서의 같은 절에 적는다(`<SD>/references/deferrals.md`). `## 쌓인 기록` 이나 PR 본문에는 적지 않는다.
-  - 넘김 확인(team 형식): `- 넘김 확인 · <준 에픽> · <키> · <근거>` 꼴(키는 `conductor_state.confirm_line` 이 만든다)로 — 받는 에픽이 아직 머지 전이면 그 설계문서 `## 지휘 기록` 에, 이미 머지됐으면 `ledger add --section "쌓인 기록"` 으로 쌓아 다음 로드맵 수정 PR 본문 `## 지휘 기록` 절에 싣는다.
+  - 넘김 확인(team 형식): `- 넘김 확인 · <준 에픽> · <키> · <근거>` 꼴(키는 `conductor_state.confirm_line` 이 준 에픽 · 설계문서의 레포 상대경로 · 항목 글 · 근거를 받아 만든다)로 — 받는 에픽이 아직 머지 전이면 그 설계문서 `## 지휘 기록` 에, 이미 머지됐으면 `ledger add --section "쌓인 기록"` 으로 쌓아 다음 로드맵 수정 PR 본문 `## 지휘 기록` 절에 싣는다.
   - 쌓인 기록은 `ledger pending` 으로 본다. PR 본문에 실은 줄은 `ledger drop --roadmap <로드맵> --session <세션> --section "쌓인 기록" --where "글=<실은 글>"` 로 한 줄씩 뺀다 — 아직 설계문서로 옮길(`ledger flush`) 줄은 두고, 절이 `qg 리뷰` 인 줄은 싣지 않고 둔다(걸음 7 의 로드맵 수정 PR 이 싣고 뺀다). 절이 `unconfirmed_before` 인 줄도 싣지 않는다 — `<SD>/references/deferrals.md` 의 「이미 쌓인 것」 대로 로드맵 머리로 옮기고 뺀다.
 - 기계 상태: `## 쌓인 기록` · `## 자원`(지운 worktree 빼기). 그 에픽의 `## 살아 있는 agent` 줄 · 끝나지 않은 `## 작업` 줄은 `<SD>/references/conducting-step-1.md` 의 맞추기 순서(① 과 그 밑 「원천」)대로 거둔다.

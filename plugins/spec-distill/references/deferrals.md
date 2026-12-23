@@ -15,7 +15,7 @@
 
 - `<SD>` 는 spec-distill 플러그인 폴더의 절대경로, `<로드맵>` 은 로드맵 파일의 레포 루트 기준 경로, `<세션>` 은 `python3 "<SD>"/scripts/state_path.py session-id` 의 값이다. 에픽 worktree 는 그 에픽 브랜치가 지금 서 있는 worktree 이고, `<설계문서>` 는 그 안에 있는 그 에픽 설계문서의 절대경로다.
 - 준 에픽은 일을 넘기는 쪽, 받는 에픽은 넘겨받는 쪽이다. 「이 에픽」 은 지금 머지하려는 PR 의 에픽이다.
-- 명령은 에픽 worktree 에서 부른다. 「머지 뒤 — 새 에픽 더하기」 의 명령은 로드맵 수정 PR 의 worktree 에서 부른다.
+- 명령은 에픽 worktree 에서 부른다. 다른 폴더에서 부를 때는 `conductor_ledger.py --root <에픽 worktree> defer-answer …` 처럼 `--root` 를 하위 명령 앞에 준다. 「머지 뒤 — 새 에픽 더하기」 의 명령은 로드맵 수정 PR 의 worktree 에서 부른다.
 
 **상태 계산.** 어느 행이 어떤 상태인지는 아래 명령이 내는 JSON 의 `handoffs` 로 본다.
 

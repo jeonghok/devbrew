@@ -747,6 +747,7 @@ RECEIVER_NEW = "새 에픽"     # 받는 곳 칸의 값 — 답 줄이 묶음 �
 ANSWER_PREFIX = "- 미룸 답 · "
 ANSWER_RE = re.compile(re.escape(ANSWER_PREFIX) + r"[0-9]{4}-[0-9]{2}-[0-9]{2} · ([0-9a-f]{8}) · "
                        r"(%s|%s \S.*?) · 「.*」" % (RECEIVER_DROP, RECEIVER_NEW))
+NOT_RECEIVER = "받는 곳 %r 이 로드맵의 에픽도 `#<n>` 도 아니다"
 SAME_TEXT = "항목 글이 같은 행이 이 표에 둘 이상이다 — 항목 글을 다르게 고친다"
 
 
@@ -884,7 +885,9 @@ def handoff_rows(givers, stages: dict, records: dict, record_label=None, before=
                 row.update(state="이슈", basis="GitHub 이슈 %s — 처리 여부는 GitHub 이 안다" % recv)
             elif recv in (RECEIVER_DROP, RECEIVER_NEW):   # 사용자의 답 줄이 있어야 받는 곳이다
                 got = answered((giver,), spec, item, items, records.get(giver, ""), recv)
-                if got is None:
+                if got is None and record_label:   # team 문서에는 답 줄을 적는 길이 없다
+                    row.update(state="받는 곳 없음", basis=NOT_RECEIVER % recv)
+                elif got is None:
                     row.update(state="받는 곳 없음", basis="%s에 이 항목의 %s 답 줄로 읽히는 줄이 없다"
                                % (record_of(giver), recv) if _sole(items, item) else SAME_TEXT)
                 elif recv == RECEIVER_DROP:
@@ -892,7 +895,7 @@ def handoff_rows(givers, stages: dict, records: dict, record_label=None, before=
                 else:
                     row.update(state="새 에픽 기다림", bundle=got[len(RECEIVER_NEW) + 1:], basis=record_of(giver))
             elif not receiver_ok(recv, set(stages)):
-                row.update(state="받는 곳 없음", basis="받는 곳 %r 이 로드맵의 에픽도 `#<n>` 도 아니다" % recv)
+                row.update(state="받는 곳 없음", basis=NOT_RECEIVER % recv)
             elif _sole(items, item) and (giver, handoff_key(giver, spec, item)) in confirmed_keys(records.get(recv, "")):
                 row.update(state="확인됨", basis=record_of(recv))
             elif stages[recv] in RECEIVED:
