@@ -591,7 +591,7 @@ class InProcess(InProcessRepo):
                 got_state, got, problems = read(**how)
                 self.assertEqual((got_state, got), (state, want), problems)
 
-    def test_a_branch_with_more_prs_than_one_page_is_a_github_reason(self):   # 결정 B34 · B49 — 화면 몫은 lookout_store.test.mjs 의 같은 이름 행이다
+    def test_a_branch_with_more_prs_than_one_page_is_a_github_reason(self):   # 설계 §8(B34 를 넓힌 것) · 결정 B49 — 화면 몫은 lookout_store.test.mjs 의 같은 이름 행이다
         """gh 의 답만 가짜다. 한 쪽에 다 들어오지 않은 브랜치는 `prs_read` 가 거짓이고 사유가 github 줄로 실린다 — 화면은 그 줄로
         「이상」 과 까닭을 보인다. 온 PR 은 그대로 싣는다."""
         lc = self.lc
