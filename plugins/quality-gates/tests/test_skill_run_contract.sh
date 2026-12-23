@@ -220,8 +220,10 @@ assert_contains "$(printf '%s\n' "$EXTF" | tr '\n' ' ')" 'The <intent> and <diff
 # agent 정의에 적힌 모델(없으면 하위 agent 기본 모델 설정이나 세션 모델)과 사유를 밝힌다(설계 2026-12-06-model-routing §5 · AC9). 줄을 실제로 돌려 보는 단언은
 # shared/tests/test_model_tier_sites.sh 에 있다 — 여기서는 첫 bash 펜스 «안»의 글자를 잰다.
 S3_FENCE="$(printf '%s\n' "$S3" | awk '/^```bash$/{f=1;next} f&&/^```$/{exit} f')"
-assert_contains "$S3_FENCE" 'if [ -n "$tier_line" ]; then echo "> [quality-gates] 리뷰어 모델: ${tier_line%% *} · 추론 강도 ${tier_line#* }(등급 센(strong) · ${tier_src})"; else echo "> [quality-gates] 리뷰어 모델: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — ${tier_why:-사유를 받지 못했다})"; fi' "Step 3: 리뷰어 모델 공시 줄이 첫 bash 펜스 «안»에 있다(실행된다)"
+assert_contains "$S3_FENCE" 'elif [ -n "$tier_line" ]; then echo "> [quality-gates] ${who}: ${tier_line%% *} · 추론 강도 ${tier_line#* }(등급 센(strong) · ${tier_src})"; else echo "> [quality-gates] ${who}: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — ${tier_why:-사유를 받지 못했다})"; fi' "Step 3: 리뷰어 모델 공시 줄이 첫 bash 펜스 «안»에 있다(실행된다)"
 assert_contains "$S3_FENCE" 'tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 모델>" 2>/dev/null)" || tier_line=""' "Step 3: 공시 줄의 값은 등급 모듈(model_tier.py tier strong)에서 온다"
+assert_contains "$S3" '말한 리뷰어의 dispatch 는 앞의 등급 펜스를 돌리지 않고 `model` 칸에 그 모델을' "Step 3: 사용자가 모델을 말한 리뷰어는 등급을 다시 묻지 않고 그 모델로 띄운다"
+assert_contains "$S3" '사용자가 모델을 말한 리뷰어는 등급 펜스를 건너뛰고 둘째 펜스만 쓴다' "Step 3: 외부 리뷰어를 띄우는 문장도 같은 예외를 적는다"
 assert_not_contains "$S3_FENCE" 'CLAUDE_CODE_SUBAGENT_MODEL' "Step 3: 공시 줄이 CLAUDE_CODE_SUBAGENT_MODEL 을 읽지 않는다"
 assert_eq "$(printf '%s\n' "$S3" | grep -cF '리뷰어 모델:')" "1" "Step 3: 공시 줄은 정확히 한 번 (펜스 밖 산문 사본이 없다)"
 M_AT="$(printf '%s\n' "$S3" | grep -n '리뷰어 모델:' | head -1 | cut -d: -f1)"

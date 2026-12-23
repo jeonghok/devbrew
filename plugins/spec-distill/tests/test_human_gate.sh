@@ -333,7 +333,7 @@ g commit -qm "E1 계획 1 셋째 판" && push_br feature/tm-e1
 edit_intent "plan-1.md@${OLD_REV}" "plan-1.md@$(g rev-parse HEAD | cut -c1-8)"
 assert_eq "$(rcheck --job E1 --result implement-plan-1-1.md)" "1" "46: 옛 답에 판만 새것인 줄은 받지 않는다(AC11)"
 assert_contains "$(reasons)" "어긋남" "46: 어긋남"
-# 결정 기록은 끝에 덧붙이기만 받는다 — 「계획 검토 줄이 없는 상태」 는 줄을 지워 만들지 않고, 그 줄을 적은 적 없는 견본 T2 에서 새로 뜬다
+# 「계획 검토 줄이 없는 상태」 는 줄을 지워 만들지 않고, 그 줄을 적은 적 없는 견본 T2 에서 새로 뜬다(결과 대조는 과제 브랜치가 더한 줄을 지운 것을 그것만으로 거절하지 않는다)
 repo_copy "$T0/h2" "$T0/t2" && ok "47: 준비 — 계획 검토 줄을 적은 적 없는 사본(T2)을 떴다" || { no "47: 준비 — T2 사본을 뜨지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; finish; exit 1; }
 assert_eq "$(grep -c '^- 계획 검토 · ' "$W/$E1/INTENT.md")" "0" "47: 준비 — 이 사본에는 계획 검토 줄이 없다"
 assert_eq "$(rcheck --job E1 --result implement-plan-1-1.md)" "1" "47: 건너뜀 줄 전에는 받지 않는다(양성 대조)"
