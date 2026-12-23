@@ -113,6 +113,14 @@ class Reference(unittest.TestCase):
         self.assertIn("부르지 않", paragraph_with(section(DOC, "## 리더로 넘기기"), "그 파일의 「머지 뒤」"))
         self.assertIn("게이트", paragraph_with(section(DOC, "## 올리기와 머지"), "`머지 뒤 할 일:`"))
 
+    def test_work_asked_for_in_the_merge_turn_is_done_on_a_branch(self):
+        # 깨지면: 정리로 브랜치를 놓은 자리에서 시킨 일을 해 커밋이 어느 브랜치에도 남지 않거나, NONE 인 턴이 시킨 일을 하지 않고 끝난다
+        hand = section(DOC, "## 리더로 넘기기")
+        self.assertRegex(sentence_with(hand, "1 만 한다"), r"다른 일을 시켰으면 1 만 한다")
+        para = paragraph_with(hand, "- 그 턴에 사용자가 다른 일을 시켰으면")
+        self.assertIn("`NONE`", para)
+        self.assertIn("그 일을 한다", para)
+
     def test_new_session_second_line_is_the_leader(self):
         # 깨지면: 새 세션이 리더를 거치지 않고 옛 길로 간다
         self.assertIn("/spec-distill:epic-conductor", section(DOC, "## 기타 칸"))
@@ -147,9 +155,11 @@ class Reference(unittest.TestCase):
         item = item_with(STEP3, "- 에픽 worktree:")
         shown = only(re.findall(r'workspace\.py (list[^`]*)`', item), "주인 기록을 읽는 명령")
         self.assertEqual(workspace.build_parser().parse_args(shlex.split(shown)).command, "list")
-        for seen in ("- `epic=`", "- `알 수 없음`"):        # 리더가 만든 자리 · 읽지 못한 자리
+        for seen in ("- `epic=<이 로드맵>/", "- `알 수 없음`"):        # 이 로드맵의 리더가 만든 자리 · 읽지 못한 자리
             self.assertIn("놓지 않", item_with(item, seen))
-        self.assertNotIn("놓지 않", item_with(item, "- `기록 없음`"))
+        let_go = item_with(item, "- `기록 없음`")
+        self.assertNotIn("놓지 않", let_go)
+        self.assertIn("다른 로드맵", let_go)
 
     def test_roadmap_worktree_falls_back_inside_when_git_is_blocked(self):
         # 깨지면: 격리된 worktree 안의 세션이 만들기는 됐는데 git 이 막힌 자리에서 그대로 멈춘다
