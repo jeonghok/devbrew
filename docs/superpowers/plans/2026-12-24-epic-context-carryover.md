@@ -66,8 +66,9 @@
 - [ ] **Step 1:** `gh pr view 507 --json state,mergedAt` 이 `MERGED` 인지 본다. 아니면 시작하지 않는다.
 - [ ] **Step 2:** single-spec-conductor 의 다음 PR 이 열려 있는지 `gh pr list --state open` 으로 본다. 열려 있으면 그쪽이 먼저다(사용자가 2026-12-24 에 정함) — 그 PR 의 머지를 기다린다.
 - [ ] **Step 3:** `git merge origin/main` 뒤, 이 계획이 부르는 이름이 그대로인지 찾는다: `conductor_ledger` 의 `need_holder` · `c_add` · `c_drop` · `_status` · `_block` · `worktrees`, `leader_seat` 의 `pending_on_branch` · `pending_rows` · `pending_add` · `pending_drop`, `team_files.parse_original` · `extend_original`, `roadmap_status.approval_of`, `raw_source.label_kind`, `check_bundle_coverage` 의 `design_sections` · `acceptance_ids` · `heading_parts` · `location_problem`. 달라진 것은 이 계획에 고쳐 적고 커밋한다.
-- [ ] **Step 4:** 지휘 맥락 경제 E4 의 AC31(새 형식 리뷰가 번호 파일과 원자료를 읽는 부분)이 머지됐는지 본다. `SD/tests/test_team_review_entry.sh` 가 `TEAM_NOTICE` 한 줄을 아직 단언하면 머지 전이다. 머지 전이면 순서를 사용자에게 묻는다(§6). 그 답이 Task 12 를 정한다.
-- [ ] **Step 5:** `ls SD/tests/evals` 에서 고칠 문서의 경로를 찾는다(2026-12-24 에는 없었다). 나오면 그 케이스를 Task 13 에 더한다.
+- [ ] **Step 4:** 지휘 맥락 경제 E4 의 AC31(새 형식 리뷰가 번호 파일과 원자료를 읽는 부분)이 머지됐는지 본다. `SD/tests/test_team_review_entry.sh` 가 「정답으로 읽지 못한다」 알림 한 줄을 아직 단언하면 머지 전이다. 머지 전이면 순서를 사용자에게 묻는다(§6). 그 답이 Task 12 를 정한다.
+- [ ] **Step 5:** `feature/conductor-epic-briefing` 이 머지됐는지 본다. 그 브랜치는 `conducting-team.md` 의 「방향 확인」 을 이미 바꿨고 `references/epic-briefing.md` 를 새로 만든다(2026-12-24 `647f4606d`). 머지 여부가 Task 10 의 고칠 문장을 정한다.
+- [ ] **Step 6:** `ls SD/tests/evals` 에서 고칠 문서의 경로를 찾는다(2026-12-24 에는 없었다). 나오면 그 케이스를 Task 13 에 더한다.
 
 ### Task 1: 항목 · 열쇠 · 하신 말 파일
 
@@ -342,7 +343,8 @@ def test_file_round_trips_hard_text(self):
 | `conducting.md` | 공통 규칙에 한 줄 — 어느 걸음에서든 다른 에픽에 관한 말을 들으면 `user-words.md` 의 「쌓기」 를 따른다 |
 | `conducting-step-3.md` | 「판단」 에서 `superpowers:brainstorming` 을 부르는 문장 뒤 — 첫 메시지 전에 `user-words.md` 를 읽고 `check` 가 0 이 된 뒤 간다 |
 | `conducting-manual.md` | 3번 「흐름과 설계」 에 같은 뜻의 한 문장 |
-| `conducting-team.md` | 「방향 확인」 행의 「사용자 원문의 구조에서 뽑은 대응표와 찾은 것을 먼저 보인다」 를 「`user-words.md` 대로 쓴 자리 표를 채운 뒤, 그 파일이 정한 것과 표의 자리, 찾은 것을 먼저 보인다」 로 바꾼다 |
+| `conducting-team.md` | 「방향 확인」 행에서 원문 대응표를 보이라는 부분을 고친다 — 대응표의 몫은 쓴 자리 표가 맡고, 사용자에게는 `user-words.md` 가 정한 세 가지와 표의 자리, 찾은 것을 알린다. 에픽 설명이 먼저 머지됐으면 그 행의 「대응표와 찾은 것을 그 설명에 담는다」 를, 아니면 지금 문장을 고친다. 설계 없이 갈 과제에는 쓴 자리 표를 걸지 않으므로 그 과제의 대응표는 그대로 둔다 |
+| `epic-briefing.md`(에픽 설명이 먼저 머지됐을 때만) | 「team 형식」 줄의 「원문 대응표와 찾은 것을 설명에 담는다」 를 위와 같은 뜻으로 고친다. 표는 이 설명을 보내기 전에 채우고, 설명을 보낸 뒤 사용자가 한 말은 `add` 와 `list` 로 표에 더한 다음 설계 대화를 시작한다 |
 | `epic-handoff.md` | 넘김 줄 둘에 `${CLAUDE_PLUGIN_ROOT}/references/user-words.md` 를 읽고 첫 메시지 전과 설계문서 커밋 전에 따르라는 문장. 자리표를 새로 만들지 않는다 |
 | `conducting-step-6.md` | 머지 뒤 `collect` 와 `drop` 을 돌린다. PR 본문에 실은 줄을 빼는 문장에서, 절이 `사용자 말` 인 줄은 본문에만 싣고 빼지 않는다 — `post` 한 파일을 싣는다 |
 | `conducting-step-7.md` | 남은 `사용자 말` 은 `post` 한 파일로 로드맵 수정 PR 에 싣고 머지된 뒤 `drop` 으로 뺀다 |
@@ -374,16 +376,17 @@ def test_file_round_trips_hard_text(self):
 - [ ] **Step 5: 실제로 읽는지 본다.** 임시 폴더에 작은 설계문서 · 하신 말 파일 · 표를 두고 `spec-distill:doc-critic` 을 세 번 띄운다. (가) 하신 말 하나가 설계에서 빠지고 표에는 「무관」 → 그 빠짐을 지적한다. (나) 두 칸이 없는 같은 설계문서 → 하신 말 파일을 들지 않는다. (다) 빠진 항목이 `알림` 과 `받을 에픽: E3` 뿐 → 빠졌다고 지적하지 않는다. 결과를 PR 본문에 적는다.
 - [ ] **Step 6:** `git commit -m "feat(spec-distill): 설계 리뷰가 하신 말 파일을 정답으로 읽는다"`
 
-### Task 12: 새 형식의 리뷰에 원자료 사본의 지금 판 싣기
+### Task 12: 새 형식의 리뷰가 원자료 사본의 지금 판을 모두 읽게
 
 **맡은 수용 기준:** AC10
 
-Task 0 의 Step 4 에서 E4 의 AC31 이 머지된 것을 확인했거나, 사용자가 순서를 답한 뒤에만 한다. 고칠 파일은 E4 가 만든 자리를 읽고 정해 이 계획에 적는다.
+Task 0 의 Step 4 에서 E4 의 AC31 이 머지된 것을 확인했거나, 사용자가 순서를 답한 뒤에만 한다. E4 는 2026-12-24 에 방법을 바꿨다(`f6d990f2e`) — 진입 스크립트가 내용을 싣지 않고, 리뷰 프로필이 과제 파일 · 번호 파일 · 지시 원문 범위의 원자료 줄을 정답으로 가리킨다. 이 과제도 그 길을 따른다.
 
-**Interfaces — Consumes:** Task 6 의 `current_original`.
+**Files:** Modify `SD/references/docreview-profiles/design-doc.md`(E4 가 더한 과제 파일 모드) · Test `SD/tests/test_design_profile_source.sh`
 
-- [ ] **Step 1: 실패하는 테스트.** E4 가 더한 새 형식 리뷰 테스트에 케이스 둘. 머리에 두 칸이 있는 설계문서 → 리뷰 입력에 지금 판의 모든 줄이 있고 옛 판의 줄은 없다. 두 칸이 없는 설계문서 → E4 가 정한 입력과 바이트가 같다.
-- [ ] **Step 2–4:** 실패를 보고, 구현하고, 통과를 본다.
+- [ ] **Step 1: 실패하는 테스트.** 과제 파일 모드의 글에, 설계문서 머리에 `user_words` 가 있으면 원자료 사본의 지금 판 전체가 정답이라는 것과 지금 판을 가리는 법이 있다. E4 가 더한 단언은 그대로 통과한다.
+- [ ] **Step 2–3:** 실패를 보고 프로필을 고친다. 지금 판을 가리는 법은 Task 6 의 `current_original` 과 같은 규칙을 글로 적는다. 두 칸이 없는 설계문서는 E4 가 정한 대로다.
+- [ ] **Step 4: 실제로 읽는지 본다.** 원문 절이 두 판인 원자료 사본으로 `spec-distill:doc-critic` 을 띄운다. 지시 원문 범위 밖의 지금 판에만 있는 말이 설계에서 빠졌으면 지적하고, 옛 판에만 있는 말은 요구로 읽지 않는다. 리뷰어가 글만 보고 지금 판을 가리지 못하면 멈추고 리더에게 알린다.
 - [ ] **Step 5:** `git commit -m "feat(spec-distill): 새 형식 리뷰가 원자료의 지금 판을 모두 읽는다"`
 
 ### Task 13: 검증 · 판 · PR 1 (리더가 직접)
@@ -418,7 +421,7 @@ PR 1 이 머지되고 설치본이 그 판으로 오른 뒤, 새 브랜치에서
 - [ ] **Step 4: 손으로 보강한 절.** 대시보드 E2–E5 의 8절, E3 · E4 · E5 의 9절에서 하신 말은 항목으로, 원본 결과물에 없는 조사 자료는 `알림` 으로 옮긴다. 원본에 있는 줄은 옮기지 않는다.
 - [ ] **Step 5: 이미 있는 묶음의 해결된 질문.** 열 에픽의 묶음에 답이 빠진 질문마다, 해결 문장이 가리키는 사용자의 원문과 고른 선택지를 찾아 질문과 함께 넣는다. 이미 있는 답이면 넣지 않는다.
 - [ ] **Step 6: 쓰고 센다.** `add` 의 표지 없는 길(`--own <에픽>`)로 파일을 쓴다. 에픽마다 `list` 를 돌려 rc 0 인지, 뽑은 말의 수와 파일의 항목 수가 맞는지 본다. 이 확인용 표는 커밋하지 않는다.
-- [ ] **Step 7: 설계가 끝난 에픽.** `add` 가 설계가 끝났다고 알린 에픽(화면 글 E11 이 그럴 수 있다)은 새 말을 지금 설계에 반영할지, 새 일로 만들지 사용자에게 묻고 답을 `답함:` 항목으로 남긴다. E11 의 지휘 세션이 58개를 대조한 결과가 왔으면 먼저 읽는다.
+- [ ] **Step 7: 설계가 끝난 에픽.** `add` 가 설계가 끝났다고 알린 에픽(화면 글 E11 이 그럴 수 있다)은 새 말을 지금 설계에 반영할지, 새 일로 만들지 사용자에게 묻고 답을 `답함:` 항목으로 남긴다. E11 의 설계는 보낸 58개와 이미 대조했고 「어긋나거나 빠진 것은 없다」 고 적었다(`feature/qg-text-strip` 의 `2026-12-24-qg-text-strip-design.md` 지휘 기록). 그 58개는 다시 묻지 않고, 그 뒤에 더해진 말만 본다.
 - [ ] **Step 8:** `git commit -m "docs(roadmap): 설계 전 에픽 열 개에 앞서 한 말을 채운다"`
 
 ### Task 15: 남길 말과 PR 2 (리더가 직접)
