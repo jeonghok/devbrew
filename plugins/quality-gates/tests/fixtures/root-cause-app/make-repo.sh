@@ -14,7 +14,9 @@
 # 어느 변경이 어떤 것인지 일러 주는 말을 넣지 않는다.
 set -eu
 # 부른 쪽에 GIT_DIR 같은 값이 있으면(git 훅 안 등) `git -C` 가 그것을 이기지 못해 예제가 그 리포에 커밋된다.
-unset $(git rev-parse --local-env-vars)
+# 목록을 얻지 못하면 set -e 로 여기서 멈춘다 — `unset $(…)` 한 줄로 쓰면 실패가 묻힌다.
+local_env="$(git rev-parse --local-env-vars)"
+unset $local_env
 dest="${1:-}"
 [ -n "$dest" ] || { echo "usage: make-repo.sh <dest>" >&2; exit 2; }
 if [ -e "$dest" ] && [ -n "$(ls -A "$dest" 2>/dev/null)" ]; then

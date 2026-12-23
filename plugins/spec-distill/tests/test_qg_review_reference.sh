@@ -470,6 +470,12 @@ for lit in '`superpowers:systematic-debugging`' '결정 기록' '`손대지 않�
   assert_contains "$TEAMQ" "$lit" "team: ${lit}"
 done
 once "$TEAMQ" '처리를 쓸 번호도 같은 기록에 적는다 — 검수 결과 펜스의 번호 전부가 아니라 `render --kind return-list` 가 낸 번호만이다.' "team: 처리를 쓸 번호는 돌려보낸 지적만이다"
+# 담당자에게 실제로 가는 결정 기록 문구는 conducting-team.md 에 있다 — 두 문서가 같은 번호를 말해야 한다
+CTQ="$(grep -F -- '- **검수 걸음의 qg.**' "$ROOT/plugins/spec-distill/references/conducting-team.md")"
+once "$CTQ" '`막는 지적 <n>`(<돌려보낸 번호들>)마다 `고친 커밋 <해시>`' "team: 결정 기록 문구가 돌려보낸 번호만 말한다"
+once "$CTQ" '번호는 `render --kind return-list` 가 낸 것만 적는다' "team: 번호의 출처가 return-list 다"
+assert_not_contains "$CTQ" '펜스가 보인 `막는 지적 <n>` 번호마다' "team 음성: 펜스의 모든 번호에 처리를 쓰라는 옛 문구가 없다"
+once "$CTQ" '사용자가 남긴 지적은 지적 목록에만 적고 반려로 세지 않는다' "team: 남긴 지적만으로 반려하지 않는다"
 assert_not_contains "$TEAMQ" '거기서 세며' "team 형식 단락(R9) 음성: 펜스에 적고 거기서 세던 옛 문장이 없다(양성 짝: team-fence 표시)"
 # 계획마다 PR 이 따로라 team 자리 글자에 계획 번호가 든다(둘째 계획의 리뷰가 첫 계획 폴더에 막히지 않게)
 once "$TEAMQ" '계획마다 브랜치와 PR 이 따로라' "fix 1: team 자리 글자에 계획 번호를 넣는 까닭"

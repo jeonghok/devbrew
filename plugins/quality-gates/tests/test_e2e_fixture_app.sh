@@ -12,7 +12,8 @@ ES="$PLUGIN_ROOT/scripts/e2e-state.sh"
 MK="$PLUGIN_ROOT/tests/fixtures/e2e-app/make-repo.sh"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-unset $(git rev-parse --local-env-vars)
+LOCAL_ENV="$(git rev-parse --local-env-vars)" || exit 1
+unset $LOCAL_ENV
 unset DEVBREW_QUALITY_GATES_DISABLE DEVBREW_QUALITY_GATES_DISABLE_E2E DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST
 WORK="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" && pwd -P)"
 REPO="$WORK/repo"
@@ -79,6 +80,13 @@ case_leaves_the_callers_repo_alone() {
   after="$(snap)"
   assert_eq "$rc" "0" "GIT_DIR 이 설정돼도 make-repo.sh exit 0"
   assert_eq "$after" "$before" "GIT_DIR 이 가리킨 리포가 그대로다"
+  # 환경 변수 목록만 얻지 못하는 git — 지울 것을 모르면 아무것도 만들지 않고 멈춘다
+  mkdir "$WORK/fake-bin"
+  printf '#!/bin/sh\n[ "$*" = "rev-parse --local-env-vars" ] && exit 1\nexec "%s" "$@"\n' "$(command -v git)" > "$WORK/fake-bin/git"
+  chmod +x "$WORK/fake-bin/git"; rc=0
+  GIT_DIR="$real/.git" PATH="$WORK/fake-bin:$PATH" bash "$MK" "$WORK/no-list" >/dev/null 2>&1 || rc=$?
+  assert_eq "$rc" "1" "변수 목록을 얻지 못하면 make-repo.sh 가 멈춘다"
+  assert_eq "$(snap)" "$before" "그때도 GIT_DIR 이 가리킨 리포가 그대로다"
   assert_eq "$(git -C "$WORK/from-hook" rev-parse --absolute-git-dir 2>/dev/null)" "$WORK/from-hook/.git" "예제는 자기 리포를 가진다"
 }
 
