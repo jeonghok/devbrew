@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# conductor_ledger.py ask-head · record --human — 사람 줄은 지휘 세션 기록의 질문 창 답에서만 적고(AC5 · AC7), 머리는 커밋된 본문의
+# conductor_ledger.py ask-head · record --human — 사람 줄은 리더 세션 기록의 질문 창 답에서만 적고(AC5 · AC7), 머리는 커밋된 본문의
 # 판으로 내며(AC4), 세션 기록을 가를 수 없으면 3 과 끄는 길을 낸다(AC6). 옛 인자(--approval · --line · flush)로는 사람 줄을 적지 못한다(AC3).
 # 기록은 뒤에서부터 읽으므로 아래 차례에 뜻이 있다 — 뒤에 덧붙인 답이 앞의 답을 가린다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_human_record.sh
@@ -39,7 +39,7 @@ PASSL="승인 — 계획 담당자에게"
 g checkout -q -b feature/tm-e1 main
 put "$E1/design.md" "$(printf '# 설계\n\n본문 하나\n\n## 지휘 기록\n')" && g commit -qm "E1 설계"; C1="$(g rev-parse HEAD)"
 HEAD1="E1 @$(short "$C1")"
-answer "준비 — 머리 없는 질문" "아무 글"   # 지휘 세션의 기록 파일이 있게 한다(없으면 3 — 「확인 못 함」)
+answer "준비 — 머리 없는 질문" "아무 글"   # 리더 세션의 기록 파일이 있게 한다(없으면 3 — 「확인 못 함」)
 
 # 1 — 머리
 assert_eq "$(led ask-head --human "spec 승인" --roadmap "$RM" --job E1)" "0" "AC4: ask-head 종료 코드 0"

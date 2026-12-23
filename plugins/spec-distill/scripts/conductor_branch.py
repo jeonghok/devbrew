@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""conductor_branch.py — 지휘자 상태 브랜치(`conductor/<로드맵 폴더 이름>`)의 이름 · 쓸 수 있는지 판정 · 읽기.
+"""conductor_branch.py — 리더 상태 브랜치(`conductor/<로드맵 폴더 이름>`)의 이름 · 쓸 수 있는지 판정 · 읽기.
 
 작업 폴더 · index · HEAD 를 쓰지 않는다 — 읽기는 읽기 하위 명령으로, 쓰기는 임시 index 위의 배관 명령(`GIT_ALLOWED`)으로
 커밋 하나를 만들어 ref 를 옮기고 올린다. 올리기가 거절되면 받아 와 원격 끝 위에 다시 만든다(덮어 올리지 않는다).
@@ -519,7 +519,7 @@ def _need_marker(root, roadmap_rel: str, session: str) -> None:
         raise BranchError(2, str(exc))
     owner = cs.holder(d)
     if owner is None:
-        raise BranchError(5, "이 로드맵의 지휘 표지를 잡지 않았다 — 지휘 세션만 상태 브랜치에 쓴다")
+        raise BranchError(5, "이 로드맵의 지휘 표지를 잡지 않았다 — 리더 세션만 상태 브랜치에 쓴다")
     if owner != session:
         raise BranchError(5, "다른 세션(%s)이 이 로드맵을 지휘하고 있다 — 그 세션만 상태 브랜치에 쓴다" % visible(owner[:8]))
 
@@ -1047,7 +1047,7 @@ def delete(root, roadmap_rel: str, session: str, confirmed: Optional[str] = None
 # ── 명령줄 ───────────────────────────────────────────────────────────────────
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="conductor_branch.py", description="지휘자 상태 브랜치")
+    ap = argparse.ArgumentParser(prog="conductor_branch.py", description="리더 상태 브랜치")
     ap.add_argument("--root", default=".")
     sub = ap.add_subparsers(dest="cmd", required=True)
     en = sub.add_parser("ensure", help="상태 브랜치가 없으면 만든다")

@@ -3,6 +3,11 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.10.1] — 2026-12-23
+
+### Changed
+- 문서 · 주석과 함께 싣는 공유 스크립트에서 spec-distill 의 로드맵을 이끄는 세션을 가리키는 낱말을 「리더」 · 「리더 세션」 으로 맞췄다. 동작은 같다.
+
 ## [19.10.0] — 2026-12-19
 
 ### Removed

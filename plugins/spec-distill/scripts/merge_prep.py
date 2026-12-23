@@ -565,7 +565,9 @@ def check_review(root, roadmap: str, epic: str, pr, sections, bad: List[str]) ->
     if down:
         place, why = down[0]
         where, hint = (place, "") if place == "첫 소절 앞" else (
-            place + " 소절 안", " — 옮겨 적은 지적이면 그 줄을 「- 키: 값」 꼴이 아니게 고쳐 쓴다")
+            place + " 머리 뒤",
+            " — 옮겨 적은 지적이면 그 줄을 「- 키: 값」 꼴이 아니게 고쳐 쓰고, "
+            "리뷰어가 정말 돌지 못했으면 리뷰어를 다시 돌리거나 그 줄을 첫 소절 앞에 둔다")
         bad.append("- 통합 리뷰: %s(%s) — %s에 있다. 이 결과는 받지 않는다. 담당자를 다시 보낸다%s" % (REVIEWER_DOWN, why, where, hint))
     if open_fence:
         bad.append("- 통합 리뷰: ``` 펜스가 닫히지 않았다 — 그 뒤 줄을 읽지 않았다. 이 결과는 받지 않는다. 담당자를 다시 보낸다")

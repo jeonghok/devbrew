@@ -77,13 +77,13 @@ AFTER="$(awk 'index($0,"**머지 뒤.**")==1{f=1} f&&/^$/{exit} f' "$PR")"
 assert_contains "$AFTER" '**머지 뒤.**' "전제: 「머지 뒤」 블록을 뽑았다 — 아래 칸이 공허하지 않다"
 after_has() { assert_contains "$AFTER" "$1" "머지 뒤: ${1}"; }
 after_has '다시 확인 펜스의 `MERGED` 도 같다'
-after_has '같은 턴에 Skill 도구로 지휘자를'                          # 5절 표 2행(AC3)
+after_has '같은 턴에 Skill 도구로 리더를'                          # 5절 표 2행(AC3)
 after_has '로드맵 절대경로 인자로 부른다.'                            # 같음 — 동사까지 물어 「…부르지 않는다」 로 뒤집으면 깨진다
 after_has '아래 부르지 않는 갈래에 들면 그 갈래가 먼저다'              # 부르는 갈래가 앞서 읽혀도 부르지 않는 갈래가 이긴다(깨지면 겹칠 때 부르는 쪽으로 읽힌다)
 after_has '앞 단계가 들어 있는지는 보지 않는다'                       # AC1 — 머리의 금지 문장(양성 짝: 아래 「압축 꼴」 · 「이어 가는 꼴」 부재)
 after_has '바로 지휘를 시작하지 말라는 다른 말 — 부르지 않는다'        # AC6 셋째 문장 — 머지 묻기의 이름 구절과 따로 「머지 뒤」 갈래를 문다
 after_has '진입 단계를 건너뛰지 않고'
-after_has '「`/new` 후」 면 같은 턴에 지휘자를 부르지 않는다'          # 5절 표 4행(AC4) — 아래 /compact 부재의 양성 짝
+after_has '「`/new` 후」 면 같은 턴에 리더를 부르지 않는다'          # 5절 표 4행(AC4) — 아래 /compact 부재의 양성 짝
 after_has '받지 못했다」 줄이 있으면 부르지 않는다'                   # 5절 표 5행(AC5)
 after_has '골랐는지 알 수 없으면 부르지 않는다'                       # 5절 표 6행(AC7)
 after_has '그만두라고 한 턴과 다른 일을 시킨 턴에는 부르지 않는다'      # 5절 표 8행(AC14)
@@ -93,27 +93,27 @@ after_has '답의 맨 끝에 보이고 턴을 끝낸다'                        
 after_has '판결만 물은 턴은 다른 일이 아니다'
 after_has '부르지 못하면 사유 한 줄'
 after_has '위치(git 작업 트리 루트의 절대경로)'   # 로드맵 잡기 표면에서 「위치」 의 뜻(정본 위치 공시)
-lacks '언제나 지휘자를 부르는 명령 줄'      # 옛 「언제나 멈춘다」 로 돌아가지 않는다(양성 짝: 위 after_has)
+lacks '언제나 리더를 부르는 명령 줄'      # 옛 「언제나 멈춘다」 로 돌아가지 않는다(양성 짝: 위 after_has)
 lacks '/compact'                     # AC18 — 양성 짝: 위 「/new 후」 갈래
 lacks '압축 꼴'                      # AC1 — 걷힌 꼴 낱말(양성 짝: 위 머지 묻기의 ask_has)
 lacks '이어 가는 꼴'                 # AC1 — 같음
 # 3 걸음 — 기다림 줄에 머지 뒤 할 일을 남기고, 판결은 「머지 뒤」 대로 잇는다
 assert_contains "$STEP3" '머지 뒤 할 일:' "3 걸음: 기다림 줄에 머지 뒤 할 일을 남긴다(5절 표 7행)"
 assert_contains "$STEP3" '「머지 뒤」 대로' "3 걸음: 판결을 「머지 뒤」 의 갈래대로 잇는다(아래 부재의 양성 짝)"
-assert_contains "$STEP3" '이미 처리한 판결은 늦게 온 알림에 다시 잇지 않는다' "3 걸음: 앞선 턴에 처리한 판결은 뒤에 온 알림 턴에 지휘자를 다시 부르지 않는다"
-assert_not_contains "$STEP3" '지휘자 줄을 보이고 턴을 끝내며(머지 안내 없이)' "3 걸음(부재): 옛 끝 문장 — MERGED 면 언제나 줄을 보이고 끝낸다"
-assert_not_contains "$STEP3" '지휘자 줄을 보이고 턴을 끝내는 완료 동작은' "3 걸음(부재): 옛 완료 동작 문장"
+assert_contains "$STEP3" '이미 처리한 판결은 늦게 온 알림에 다시 잇지 않는다' "3 걸음: 앞선 턴에 처리한 판결은 뒤에 온 알림 턴에 리더를 다시 부르지 않는다"
+assert_not_contains "$STEP3" '리더 줄을 보이고 턴을 끝내며(머지 안내 없이)' "3 걸음(부재): 옛 끝 문장 — MERGED 면 언제나 줄을 보이고 끝낸다"
+assert_not_contains "$STEP3" '리더 줄을 보이고 턴을 끝내는 완료 동작은' "3 걸음(부재): 옛 완료 동작 문장"
 assert_not_contains "$STEP3" '판결 줄이 이미 있으면 그 판결대로 잇는다' "3 걸음(부재): 그만둔 턴이 「머지 뒤」 를 거치지 않고 잇는 옛 문장"
-# 지휘자 줄 블록 — 같은 턴에 부를 때는 줄을 보이지 않고 같은 인자로 부른다
+# 리더 줄 블록 — 같은 턴에 부를 때는 줄을 보이지 않고 같은 인자로 부른다
 SKP="$(awk '$0=="`/spec-distill:epic-conductor <roadmap-path>`"{f=1;next} f&&NF{print;exit}' "$RDS")"
-assert_contains "$SKP" '치환하지 못하면 줄을 노출하지 않는다' "지휘자 줄 블록: 부르지 못하는 갈래 문장이 그대로다(아래 칸의 양성 짝)"
-assert_contains "$SKP" '원격을 받은 턴에는 이 줄을 보이지 않고' "지휘자 줄 블록: 머지가 확인되고 원격을 받은 턴에는 줄 대신 지휘자를 부른다"
-assert_contains "$SKP" '같은 인자로 지휘자를 부른다 —' "지휘자 줄 블록: 그 턴에는 같은 인자로 지휘자를 «부른다»(동사까지 문다)"
-assert_contains "$SKP" '그 턴에도 부르지 않는다' "지휘자 줄 블록: 경로를 치환하지 못하면 그 턴에도 부르지 않는다"
+assert_contains "$SKP" '치환하지 못하면 줄을 노출하지 않는다' "리더 줄 블록: 부르지 못하는 갈래 문장이 그대로다(아래 칸의 양성 짝)"
+assert_contains "$SKP" '원격을 받은 턴에는 이 줄을 보이지 않고' "리더 줄 블록: 머지가 확인되고 원격을 받은 턴에는 줄 대신 리더를 부른다"
+assert_contains "$SKP" '같은 인자로 리더를 부른다 —' "리더 줄 블록: 그 턴에는 같은 인자로 리더를 «부른다»(동사까지 문다)"
+assert_contains "$SKP" '그 턴에도 부르지 않는다' "리더 줄 블록: 경로를 치환하지 못하면 그 턴에도 부르지 않는다"
 # 로드맵 잡기 글에 정본 경로가 없다 — 있으면 채택자 도출이 로드맵 잡기를 채택자로 끌어들인다(양성 짝: 위 AFTER · SKP 단언)
 assert_not_contains "$(cat "$PR")" 'proceed-gate' "pr-merge.md: 정본 파일 경로가 없다"
 assert_not_contains "$(cat "$RDS")" 'proceed-gate' "roadmap-draft SKILL.md: 정본 파일 경로가 없다"
-assert_file_grep "$RDS" '/spec-distill:epic-conductor <roadmap-path>' "AC10: /spec-distill:epic-conductor <roadmap-path>(지휘자 줄은 SKILL.md 에 남는다)"
+assert_file_grep "$RDS" '/spec-distill:epic-conductor <roadmap-path>' "AC10: /spec-distill:epic-conductor <roadmap-path>(리더 줄은 SKILL.md 에 남는다)"
 # AC16 — PR 본문 펜스는 seed 경로를 상태 파일의 seed 값에서 읽고, framing 기록 경로에서 거꾸로 짓지 않는다.
 # (기록은 seed 이름에서 도출되므로 동작 픽스처로는 두 값을 가를 수 없다 — 펜스 글로 문다.)
 case "$pf" in *'RAW_A%.audit.md'*) no "AC16(부재): PR 펜스가 seed 경로를 기록 경로에서 짓는다" ;; *) ok "AC16(부재): PR 펜스가 seed 경로를 기록 경로에서 짓지 않는다" ;; esac
@@ -502,7 +502,7 @@ $pf")"; e="$(cat "$T/gh-$n/stderr")"
   o="$(run "$n" "$pf")"; URL="https://github.com/$n/r/pull/7"; H="$(head_of "$o")"
   o="$(FAKE_SSH_FAIL=1 run "$n" "$mf" "$URL" "$H")"
   assert_eq "$(last "$o")" "roadmap-merge: MERGED" "fetch 실패: 판결은 MERGED 그대로"
-  assert_contains "$o" "머지 뒤 origin 을 받지 못했다(위 사유) — 지휘자를 부르기 전에 git fetch origin 을 돌린다." "fetch 실패: 알린다"
+  assert_contains "$o" "머지 뒤 origin 을 받지 못했다(위 사유) — 리더를 부르기 전에 git fetch origin 을 돌린다." "fetch 실패: 알린다"
   assert_contains "$o" "PR 을 머지했다(merge)" "fetch 실패: 머지한 사실은 보인다"
 
   # 9. 신원 불일치 · 검사 실패 · 검사 통과 · 방식 거절
@@ -598,7 +598,7 @@ $pf")"; e="$(cat "$T/gh-$n/stderr")"
   # 11c. 이미 머지됐는데 origin 을 받지 못함 — 알리고 판결은 MERGED
   o="$(FAKE_SSH_FAIL=1 run "$n" "$mf" "$URL" "$H")"
   assert_eq "$(last "$o")" "roadmap-merge: MERGED" "이미 머지됨(fetch 실패): 판결은 MERGED 그대로"
-  assert_contains "$o" "머지 뒤 origin 을 받지 못했다(위 사유) — 지휘자를 부르기 전에 git fetch origin 을 돌린다." "이미 머지됨(fetch 실패): 알린다"
+  assert_contains "$o" "머지 뒤 origin 을 받지 못했다(위 사유) — 리더를 부르기 전에 git fetch origin 을 돌린다." "이미 머지됨(fetch 실패): 알린다"
 
   # 12. gh 의 머지 명령이 실패로 끝났는데 다시 읽으니 머지됨 — 머지됨으로 읽고 다음 방식을 시도하지 않는다
   n="${P}failmerged"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
@@ -651,7 +651,7 @@ $mf" "$URL" "$H" 2>/dev/null)"
   [ "$before" != "$after" ] && [ "$after" = "$H" ] && ok "다시 확인(머지됨): 로컬의 origin 기본 브랜치 ref 가 머지된 끝으로 왔다(fetch)" || nob "다시 확인(머지됨): origin 을 받지 않았다" "$before → $after"
   o="$(FAKE_SSH_FAIL=1 run "$n" "$rf" "$URL")"
   assert_eq "$(last "$o")" "roadmap-merge: MERGED" "다시 확인(fetch 실패): 판결은 MERGED 그대로"
-  assert_contains "$o" "머지 뒤 origin 을 받지 못했다(위 사유) — 지휘자를 부르기 전에 git fetch origin 을 돌린다." "다시 확인(fetch 실패): 알린다"
+  assert_contains "$o" "머지 뒤 origin 을 받지 못했다(위 사유) — 리더를 부르기 전에 git fetch origin 을 돌린다." "다시 확인(fetch 실패): 알린다"
 
   # 13b. 요청 직후에는 아직 열림 → 뒤 읽기에서 머지됨. 한 번 읽고 끝내지 않는다
   n="${P}late"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
@@ -678,7 +678,7 @@ $mf" "$URL" "$H" 2>/dev/null)"
   before="$(omain "$n")"
   o="$(run "$n" "$rf" "$URL")"
   assert_eq "$(last "$o")" "roadmap-merge: NONE" "다시 확인(끝까지 열림): 마지막 줄이 판결(NONE)"
-  assert_contains "$o" "[spec-distill] 머지 요청은 나갔지만 PR 이 아직 머지되지 않았다(읽은 상태: OPEN) — 머지 대기열이나 자동 머지를 쓰는 레포면 조건이 채워진 뒤 머지된다. 머지된 것을 확인한 뒤 지휘자를 부른다: $URL" "다시 확인(끝까지 열림): 요청이 나간 사실 · 읽은 상태 · PR 주소가 한 줄에"
+  assert_contains "$o" "[spec-distill] 머지 요청은 나갔지만 PR 이 아직 머지되지 않았다(읽은 상태: OPEN) — 머지 대기열이나 자동 머지를 쓰는 레포면 조건이 채워진 뒤 머지된다. 머지된 것을 확인한 뒤 리더를 부른다: $URL" "다시 확인(끝까지 열림): 요청이 나간 사실 · 읽은 상태 · PR 주소가 한 줄에"
   assert_not_contains "$o" "머지돼 있다" "다시 확인(끝까지 열림): 머지돼 있다고 말하지 않는다"
   L="$(ghlog "$n")"
   assert_eq "$(printf '%s\n' "$L" | grep -c "^pr view 7 ")" "4" "다시 확인(끝까지 열림): PR 을 네 번 읽는다"
@@ -698,13 +698,13 @@ $mf" "$URL" "$H" 2>/dev/null)"
   o="$(run "$n" "$rf" "https://github.com/someone-else/r/pull/7")"
   assert_eq "$(last "$o")" "roadmap-merge: NONE" "다시 확인(다른 레포 주소): 판결 NONE"
   assert_contains "$o" "PR 주소의 레포(github.com/someone-else/r)가 origin(github.com/$n/r)이 아니다" "다시 확인(다른 레포 주소): gh_repo.py 의 사유"
-  assert_contains "$o" "머지됐는지 다시 확인하지 못했다 — PR 주소가 이 레포(origin)의 PR 이 아니다(위 사유). 머지 요청은 나갔을 수 있다 — PR 에서 머지된 것을 확인한 뒤 지휘자를 부른다: https://github.com/someone-else/r/pull/7" "다시 확인(다른 레포 주소): 사람 줄에 그 주소"
+  assert_contains "$o" "머지됐는지 다시 확인하지 못했다 — PR 주소가 이 레포(origin)의 PR 이 아니다(위 사유). 머지 요청은 나갔을 수 있다 — PR 에서 머지된 것을 확인한 뒤 리더를 부른다: https://github.com/someone-else/r/pull/7" "다시 확인(다른 레포 주소): 사람 줄에 그 주소"
   assert_eq "$(ghlog "$n")" "" "다시 확인(다른 레포 주소): gh 를 한 번도 부르지 않는다"
   # 13e. PR 을 읽지 못함(gh 인증 실패) — 원격이 머지돼 있어도 머지됨으로 읽지 않는다. 「끝까지 열림」 과 다른 줄로 알린다
   remote_merge "$n"
   o="$(FAKE_VIEW_AUTH=1 run "$n" "$rf" "$URL")"
   assert_eq "$(last "$o")" "roadmap-merge: NONE" "다시 확인(읽지 못함): 마지막 줄이 판결(NONE)"
-  assert_contains "$o" "[spec-distill] 머지 요청은 나갔지만 PR 상태를 읽지 못했다(위 사유) — 머지됐는지 확인한 뒤 지휘자를 부른다: $URL" "다시 확인(읽지 못함): 요청이 나간 사실 · 읽지 못한 사실 · PR 주소가 한 줄에"
+  assert_contains "$o" "[spec-distill] 머지 요청은 나갔지만 PR 상태를 읽지 못했다(위 사유) — 머지됐는지 확인한 뒤 리더를 부른다: $URL" "다시 확인(읽지 못함): 요청이 나간 사실 · 읽지 못한 사실 · PR 주소가 한 줄에"
   assert_contains "$o" "gh 인증이 안 됐다 — gh auth login --hostname github.com 를 돈다" "다시 확인(읽지 못함): gh_repo.py 의 사유가 위에 보인다"
   assert_not_contains "$o" "아직 머지되지 않았다" "다시 확인(읽지 못함): 「끝까지 열림」 의 줄을 내지 않는다(열림으로 읽은 것이 아니다)"
   assert_not_contains "$o" "머지돼 있다" "다시 확인(읽지 못함): 머지돼 있다고 말하지 않는다"
@@ -720,7 +720,7 @@ $mf" "$URL" "$H" 2>/dev/null)"
     o="$(export "$kv"; run "$n" "$rf" "$URL")"
     assert_eq "$(last "$o")" "roadmap-merge: NONE" "다시 확인(대조 ${kv}): 판결 NONE"
     assert_contains "$o" "[spec-distill] 머지 요청은 나갔지만 읽은 PR 이 이 레포의 feature/x → main PR 이 아니다(읽은 것: MERGED " "다시 확인(대조 ${kv}): 읽은 것을 보인다"
-    assert_contains "$o" "PR 에서 직접 확인한 뒤 지휘자를 부른다: $URL" "다시 확인(대조 ${kv}): PR 주소를 싣는다"
+    assert_contains "$o" "PR 에서 직접 확인한 뒤 리더를 부른다: $URL" "다시 확인(대조 ${kv}): PR 주소를 싣는다"
     assert_eq "$(omain "$n")" "$before" "다시 확인(대조 ${kv}): origin 을 받지 않는다"
   done
   o="$(run "$n" "$rf" "$URL")"
