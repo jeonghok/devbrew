@@ -118,6 +118,8 @@ python3 tools/compaction-check/compaction_check.py \
 
 권한 확인을 끄는 옵션은 쓰지 않는다. 사용자 설정의 플러그인과 훅은 싣지 않는다. `--workdir` 의 프로젝트 설정과 그 위 폴더의 `CLAUDE.md` 는 실린다.
 
+`--tools` 에 `Skill` 이 있는지에 따라 압축 뒤 모델이 받는 글이 다르다. `Skill` 을 쓸 수 있는 세션에서는 본문이 잘려 다시 붙으면 Claude Code 가 `Skill` 도구를 불러 본문을 되찾으라는 글을 하나 더 붙인다. 기본값인 `--tools Read` 로 돌린 실행에는 그 글이 없었다(2.1.357).
+
 **압축을 일으키는 두 방법.** 다시 붙는 한도가 방법에 따라 달라, 방법이 다른 실행끼리는 견주지 않는다.
 
 | `--compact` | 하는 일 | 쓰는 때 | 70,000자 시험용 skill 이 같은 프로세스에서 다시 붙은 길이 |
@@ -152,7 +154,7 @@ python3 tools/compaction-check/compaction_check.py \
 
 | 경우 | 있어야 하는 기록 |
 |---|---|
-| 본문이 빠진 압축 | 그 skill 이 `dropped_skills` 에 있다. `--case resume` 으로 노린다 |
+| 본문이 빠진 압축 | 압축 전에 부른 skill 이 다시 붙은 목록에 없다. `--skill` 로 불렀으면 `dropped_skills` 에 나온다. 모델이 `Skill` 도구로 부른 skill(`user-invocable: false` 인 것이 그렇다)은 `dropped_skills` 와 `observed.body_dropped` 에 잡히지 않으므로, `session_id` 의 대화 기록에서 압축 전의 `Skill` 호출을 찾아 그 이름이 `reattached` 에 없는지 본다. `--case resume` 으로 노린다 |
 | 하위 agent 의 압축 | `observed.subagent_compacted` 가 참이다 |
 | 단계 한가운데의 압축 | `mid_turn` 이 참이고, 돌린 쪽이 `before` 를 보고 단계 도중이었음을 확인했다. 도구는 skill 의 단계를 모르므로 `mid_turn` 만으로는 세지 않는다 |
 
