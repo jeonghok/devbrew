@@ -528,6 +528,7 @@ python3 tools/compaction-check/compaction_check.py \
   "compactions": [
     {"transcript": "main", "order": 1, "trigger": "auto",
      "mid_turn": true,
+     "before": {"tools": ["Read"], "reads": ["/…/a.txt"]},
      "reattached": [{"name": "smallprobe", "chars": 5146}],
      "dropped_skills": ["bigprobe"],
      "hook_text": ["…"],
@@ -541,7 +542,8 @@ python3 tools/compaction-check/compaction_check.py \
 
 - 압축 하나는 기록의 `type: system` · `subtype: compact_boundary` 줄이다. 종류는 `compactMetadata.trigger`(`auto` · `manual`).
 - 한 압축의 묶음은 그 줄부터 다음 압축 줄 앞까지다. `reattached` 는 `attachment.type == "invoked_skills"` 의 `skills[].name` 과 `len(content)`, `hook_text` 는 `attachment.hookEvent == "SessionStart"` 인 첨부의 `content`, `reads` · `tools` 는 assistant 의 `tool_use`(`Read` 의 `file_path` 와 도구 이름), `last_text` 는 그 묶음의 마지막 assistant 글이다.
-- `mid_turn`: 그 압축 줄 앞에, 가장 가까운 사람 글(`type: user` 이고 `isMeta` 가 아니며 도구 결과가 아닌 것) 뒤로 assistant 의 `tool_use` 가 하나 이상 있고, 압축 줄 뒤 다음 사람 글 앞에 assistant 줄이 하나 이상 있다. 설계 5 의 「그 단계가 시작된 뒤 끝나기 전에 압축됐다」 를 도구는 이렇게 본다. (설계에 없던 결정 — 계획 끝의 목록 ②)
+- `mid_turn`: 그 압축 줄 앞에, 가장 가까운 사람 글(`type: user` 이고 `isMeta` 가 아니며 도구 결과가 아닌 것) 뒤로 assistant 의 `tool_use` 가 하나 이상 있고, 압축 줄 뒤 다음 사람 글 앞에 assistant 줄이 하나 이상 있다. 사람 글 하나를 처리하던 중이었다는 뜻일 뿐 단계 도중이었다는 증거는 아니다. 단계 도중이었는지는 `before` 를 보고 돌린 쪽이 확인한다. 도구가 단계 도중이라고 판정하는 칸은 두지 않는다. 압축 요약 줄(`isCompactSummary`)은 사람 글로 세지 않는다. (계획 끝의 목록 ② — 사용자 결정 B1)
+- `before`: 가장 가까운 사람 글 뒤부터 그 압축 줄 앞까지 assistant 의 `tool_use` 도구 이름(`tools`)과 `Read` 의 `file_path`(`reads`)를 나온 차례대로 담는다. 하위 agent 기록에서도 같다.
 - `dropped_skills`: `sent_skills`(보낸 `/이름` 에서 `/` 와 인자를 뗀 것) 가운데 그 압축 앞에 보낸 것이 `reattached` 의 이름에 없는 것. 이름은 `:` 뒤 마지막 조각으로 견준다.
 - `observed.subagent_compacted`: 하위 agent 기록에 압축 줄이 하나라도 있다.
 - 잘 이어 갔는지는 판정하지 않는다.
@@ -582,6 +584,7 @@ Expected: FAIL — `ModuleNotFoundError`
 | 테스트 | 단언 |
 |---|---|
 | `test_mid_turn` | 위 기록의 첫 압축은 `mid_turn` 이 참, 둘째는 거짓. `observed["mid_turn"]` 은 참 |
+| `test_before_compaction` | 위 기록의 첫 압축은 `before == {"tools": ["Read"], "reads": ["/w/a.txt"]}`, 둘째는 두 목록이 모두 비어 있다 |
 | `test_dropped_skills` | 첫 압축의 `dropped_skills == ["bigprobe"]`, 둘째는 `[]`. `observed["body_dropped"]` 은 참. 이름이 `probe:bigprobe` 로 다시 붙어도 빠진 것으로 세지 않는다 |
 | `test_no_compaction` | `main-none.jsonl` → `compactions == []`, `exit_code(rep, "same") == 1` |
 | `test_subagent` | 본체는 `main-none.jsonl`, 하위는 `sub-compacted.jsonl` → 묶음의 `transcript` 가 `agent:<파일 이름 줄기>`, `observed["subagent_compacted"]` 참, `exit_code(rep, "subagent") == 0`, `exit_code(rep, "same") == 1` |
@@ -665,7 +668,7 @@ git commit -m "feat(tools): 실제로 압축해 확인하는 도구" -- tools/co
 | 재개한 세션에서 닿았다(AC9) | 2 · 4 | 같다 |
 | 하위 agent 의 압축에서 훅이 출력하지 않는다(AC9) | 5 | `observed.subagent_compacted` 가 참. `hook_events` 에 `agent_id` 가 있는 `source: compact` 가 있다(훅이 돌았다). 하위 agent 묶음의 `hook_text` 에 `[spec-distill]` · `[quality-gates]` 로 시작하는 글이 없다. 그 `hook_events` 줄의 입력을 두 플러그인의 훅 명령에 그대로 넣어 돌리면 stdout 이 비어 있다 |
 | 도구가 「내는 것」 을 보인다(AC10) | 1–5 | 조합마다 결과 JSON 이 있고 압축의 종류 · 다시 붙은 skill 과 글자 수 · 훅의 글 · 읽은 파일과 도구 · 마지막 답이 들어 있다 |
-| 단계 한가운데의 압축 | 3 · 4 · 5 | `mid_turn` 이 참인 압축이 있는 실행만 센다. 없으면 「세지 못함」 |
+| 단계 한가운데의 압축 | 3 · 4 · 5 | `mid_turn` 이 참이고, 그 압축의 `before.reads` 에 큰 파일 넷 가운데 하나 이상 셋 이하만 있는 압축(파일 읽기가 시작된 뒤 끝나기 전)이 있는 실행만 센다. 없으면 「세지 못함」 이다. 5 번 조합은 하위 agent 묶음에서 본다 |
 | 본문이 빠진 압축 | 2 · 4 | `dropped_skills` 가 비지 않은 실행만 센다. 없으면 「세지 못함」 |
 
 `[spec-distill]` · `[quality-gates]` 두 글이 한 압축 뒤에 함께 닿았는지(AC6 — 두 경로와 그 한계를 함께 받는다)도 1 번 조합의 `hook_text` 에서 보고 적는다.
@@ -715,7 +718,7 @@ Expected: 새 셋이 실패
 | 차례 | 300줄이 넘는 참고 파일은 맨 앞에 차례 |
 | 압축 뒤 할 일 | 본문 맨 앞에 적는다. 진행 파일에는 지금 단계와 다시 부를 명령을 남긴다. 재개한 세션에서 압축되면 본문이 다시 붙지 않으므로 그때는 압축 알림 훅이 알린 진행 파일이 길이다 |
 | 진행 파일의 조건 | 진행 파일은 어느 세션의 것인가와 끝났는가를 스스로 말해야 한다. 설계 2 의 표(플러그인 · 종류 · 찾는 자리 · 이 세션의 것 · 끝나지 않음 · 알리는 경로)와 그 아래 네 항목(세션 번호는 출처를 보증하지 않는다 · 종류와 경로 글자도 본다 · 링크와 밖으로 풀리는 파일은 읽지 않는다 · 세션 번호를 읽을 수 없으면 알리지 않는다)을 옮긴다. 진행 파일의 꼴이나 표지를 두는 때를 바꾸면 그 플러그인의 `scripts/session_progress.py` 도 함께 고친다 |
-| 확인 | 고치기 전 판과 고친 판을 같은 방법 · 같은 값으로 실제로 압축해 견준다. `tools/compaction-check/compaction_check.py` 의 사용법 — Task 5 의 명령줄 블록, 종료 코드 넷, 결과의 칸, 압축을 일으키는 두 방법과 알려진 차이(설계 5 의 표), 노린 경우는 기록이 있을 때만 센다는 것(`mid_turn` · `dropped_skills` · `subagent_compacted`), 모델을 실제로 부르므로 자동 스위트에 넣지 않는다는 것, 질문이 필수인 skill 은 사람이 대화형 세션에서 같은 방법 · 같은 값 · 같은 답으로 돌려도 된다는 것(D1.3), project-init 은 전후 견주기와 단계 한가운데의 압축을 똑같이 확인하고 본문이 빠진 경우의 되찾기와 그 확인만 뺀다는 것(S32), 여덟 skill 저마다의 준비는 그 skill 을 고치는 에픽이 정한다는 것 |
+| 확인 | 고치기 전 판과 고친 판을 같은 방법 · 같은 값으로 실제로 압축해 견준다. `tools/compaction-check/compaction_check.py` 의 사용법 — Task 5 의 명령줄 블록, 종료 코드 넷, 결과의 칸, 압축을 일으키는 두 방법과 알려진 차이(설계 5 의 표), 노린 경우는 기록이 있을 때만 센다는 것(`dropped_skills` · `subagent_compacted`), 단계 한가운데의 압축은 `mid_turn` 만으로 세지 않고 압축 직전에 부른 도구와 읽은 파일(`before`)을 보고 돌린 쪽이 단계 도중이었음을 확인한 실행만 센다는 것(B1), 모델을 실제로 부르므로 자동 스위트에 넣지 않는다는 것, 질문이 필수인 skill 은 사람이 대화형 세션에서 같은 방법 · 같은 값 · 같은 답으로 돌려도 된다는 것(D1.3), project-init 은 전후 견주기와 단계 한가운데의 압축을 똑같이 확인하고 본문이 빠진 경우의 되찾기와 그 확인만 뺀다는 것(S32), 여덟 skill 저마다의 준비는 그 skill 을 고치는 에픽이 정한다는 것 |
 
 절 제목과 본문에 「훅이 읽는 조건」 이라는 말을 쓰지 않는다 — 가이드는 `test_review_hook_removed.py` 의 별칭 범위 밖이지만, 같은 글을 spec-distill 파일에 옮겨 적는 사람이 걸린다. 「진행 파일의 조건」 으로 적는다.
 
@@ -825,10 +828,10 @@ python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.3.0/scri
 
 ## 설계에 없던 결정
 
-계획이 정해 넣었고, 사람의 확인을 받는다.
+계획이 정해 넣었다. 2 · 3 은 사용자가 정했고(2026-12-23, 설계문서 `## 결정 기록` 의 B1 · B2), 1 · 4 · 5 는 지휘자가 확인했다.
 
-1. **테스트할 자리.** `docs/testing.md` 는 설계문서에 `## 테스트할 자리` 절을 두라고 하는데 이 설계에는 없다(설계는 「단위 테스트의 자리와 꼴」 을 구현에 맡겼다). 위 표로 정했고 PR 본문에 싣는다.
-2. **「단계 한가운데의 압축」 을 도구가 보는 법.** 도구는 skill 의 단계를 모른다. 그래서 「사람 글 하나를 처리하는 도중」 — 그 글 뒤에 도구를 한 번 이상 쓴 다음, 다음 사람 글이 오기 전에 압축된 것 — 으로 본다(`mid_turn`).
-3. **훅이 예상 밖 오류로 멈추거나 입력을 읽지 못했을 때.** 설계는 세션 번호가 없을 때만 「확인하지 못했다고 한 줄」 을 정했다. 같은 식으로, 입력이 JSON 이 아니거나 작업 폴더가 없거나 훅이 멈춘 때에도 한 줄을 낸다(멈춘 때는 예외의 종류 이름만 싣는다). 다른 길은 조용히 0 으로 끝나는 것이다.
-4. **AC9 와 AC10 의 실제 압축을 같은 다섯 번에 본다.** 다섯 조합을 돌릴 때 두 플러그인과 시험용 플러그인을 함께 싣고 진행 파일을 미리 심어, 같은 실행에서 훅의 글이 닿는지도 본다. 따로 돌리면 모델을 부르는 횟수가 두 배 가까이 된다.
-5. **훅 코드의 자리.** 찾는 코드는 플러그인마다 `scripts/session_progress.py` 에 두고 `hooks/session-progress-notice.py` 는 진입 몇 줄만 갖는다(설계가 구현에 맡긴 것). quality-gates 에는 `state_path.py` 가 없어 세션 형식과 경로 글자 규칙을 그 모듈에 한 벌 더 적고, 두 벌이 같은지는 테스트가 묶는다.
+1. **테스트할 자리.** `docs/testing.md` 는 설계문서에 `## 테스트할 자리` 절을 두라고 하는데 이 설계에는 없다(설계는 「단위 테스트의 자리와 꼴」 을 구현에 맡겼다). 위 표로 정했고 PR 본문에 싣는다. 지휘자가 확인했다. 설계의 글자가 바뀌지 않는다.
+2. **「단계 한가운데의 압축」 을 세는 법.** 도구는 skill 의 단계를 모른다. 그래서 사람 글 하나를 처리하던 중이었는지(`mid_turn`)와 압축 직전에 부른 도구 · 읽은 파일(`before`)을 내고, 돌린 쪽이 그 기록으로 단계 도중이었음을 확인한 실행만 센다. `mid_turn` 만으로 세지 않는다. 사용자 「직전 기록도 보고 세기」(B1)
+3. **훅이 예상 밖 오류로 멈추거나 입력을 읽지 못했을 때.** 설계는 세션 번호가 없을 때만 「확인하지 못했다고 한 줄」 을 정했다. 같은 식으로, 입력이 JSON 이 아니거나 작업 폴더가 없거나 훅이 멈춘 때에도 한 줄을 낸다(멈춘 때는 예외의 종류 이름만 싣는다). 다른 길은 조용히 0 으로 끝나는 것이다. 사용자 「한 줄로 알리기」(B2)
+4. **AC9 와 AC10 의 실제 압축을 같은 다섯 번에 본다.** 다섯 조합을 돌릴 때 두 플러그인과 시험용 플러그인을 함께 싣고 진행 파일을 미리 심어, 같은 실행에서 훅의 글이 닿는지도 본다. 따로 돌리면 모델을 부르는 횟수가 두 배 가까이 된다. 지휘자가 확인했다. 설계의 글자가 바뀌지 않는다.
+5. **훅 코드의 자리.** 찾는 코드는 플러그인마다 `scripts/session_progress.py` 에 두고 `hooks/session-progress-notice.py` 는 진입 몇 줄만 갖는다(설계가 구현에 맡긴 것). quality-gates 에는 `state_path.py` 가 없어 세션 형식과 경로 글자 규칙을 그 모듈에 한 벌 더 적고, 두 벌이 같은지는 테스트가 묶는다. 지휘자가 확인했다. 설계의 글자가 바뀌지 않는다.
