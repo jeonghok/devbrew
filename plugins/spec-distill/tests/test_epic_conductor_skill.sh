@@ -240,7 +240,8 @@ assert_eq "$others" "" "예외를 주장하는 skill 이 없다(epic-conductor �
 # 보이기: 리더 질문은 어느 에픽의 것인지 알린다 · 상태는 다시 조회하고 조회한 때를 알린다
 SHOW="$(awk '$0=="## 보이기"{f=1;next} f&&/^## /{exit} f' "$SK")"
 assert_contains "$SHOW" '`AskUserQuestion` 으로 묻고 어느 에픽의 질문인지 알린다' "보이기: 리더가 정할 질문은 어느 에픽의 것인지 알린다"
-assert_contains "$SHOW" '다시 조회하고 언제 조회한 것인지 알린다' "보이기: 진행 상황은 원천에서 다시 세고 조회한 때를 알린다"
+# Ruling: 「같은 턴에」 와 원천 셋의 목록 — 언제 무엇에서 다시 세는가
+assert_contains "$SHOW" '같은 턴에 원천(하니스 agent 목록 · 상태 계산 · 실행 원장)을 다시 조회하고 언제 조회한 것인지 알린다' "보이기: 진행 상황은 같은 턴에 원천 셋에서 다시 세고 조회한 때를 알린다"
 SKILL="$ROOT/plugins/spec-distill/skills/epic-conductor/SKILL.md"
 assert_contains "$(sed -n '1,8p' "$SKILL")" '따로 띄운 담당자 세션(herdr-core 가 없으면 하위 agent)' "설명: 계획 · 구현은 담당자 세션으로"  # Ruling: 옛 문장 그대로 — 「따로 띄운」 을 다른 테스트가 물지 않는다
 assert_not_contains "$(sed -n '1,8p' "$SKILL")" '계획 · 구현 · 머지 전 확인은 하위 agent 와 스크립트로' "설명: 옛 줄 없음"

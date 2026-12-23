@@ -118,12 +118,13 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
     TEAM = team_section(_TEAM_FILE.read_text(encoding="utf-8"))
 
     def test_five_seats_and_the_walk_first(self):
+        # Ruling: 「문서를 쓰기 전에 보이고」 — 리더가 혼자 정한 것은 답을 받기 전에 먼저 보인다
         for seat in ("방향 확인", "설계 대화와 승인", "계획 확인", "구현 중 물음", "PR 전 확인"):
             self.assertIn("| %s |" % seat, self.TEAM, seat)
         for word in ("scripts/walk_table.py next --roadmap <로드맵> --job <과제>", "걸음표를 따른다", "다음 걸음의 칸으로",
                      "conductor-dispatch.md` 의 `### team 형식 — 계획 · 구현 담당자",
                      "ledger ask-head --human <종류> --roadmap <로드맵> --job <과제>", "ledger record --human <종류> --roadmap <로드맵> --job <과제>",
-                     "ledger human-check --roadmap <로드맵> --job <과제>", "그대로 보인다", "계획이 나올 때마다", "하나씩 답을 받는다",
+                     "ledger human-check --roadmap <로드맵> --job <과제>", "그대로 보인다", "계획이 나올 때마다", "문서를 쓰기 전에 보이고 하나씩 답을 받는다",
                      "실행 방식은 그 칸으로 답한다"):
             self.assertIn(word, self.TEAM, word)
         self.assertIn("`본 실패:`", self.TEAM)

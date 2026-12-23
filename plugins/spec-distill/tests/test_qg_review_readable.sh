@@ -124,7 +124,8 @@ for lit in '이제 무엇을 하는지 사용자에게 보인다' '새로 깨진
 done
 one "$LIST" '그때 `### 제안` 의 `(lowered)` 줄은 제안 묶음에 싣지 않는다' "result-text(Q3): 고칠 목록에서 실을 때도 낮춘 줄을 제안 묶음에 싣지 않는다"
 # lowered-left-line (D35) — 낮춘 지적을 그대로 뒀다는 것을 알린다
-one "$RES" '낮춘 대로 뒀고 되올릴 수 있다고 알린다' "lowered-left-line(D35): 낮춘 대로 뒀고 되올릴 수 있다고 알린다"
+# Ruling: 「낮춘 지적이 있으면」 — 낮춘 지적이 있을 때만 알린다는 조건
+one "$RES" '낮춘 지적이 있으면 낮춘 대로 뒀고 되올릴 수 있다고 알린다' "lowered-left-line(D35): 낮춘 지적이 있으면 낮춘 대로 뒀고 되올릴 수 있다고 알린다"
 one "$RET" '- **낮춘 지적은 리뷰 결과와 함께 보이고**(위 `### 결과 글`)' "result-text: 되돌리기가 낮춘 지적을 보이는 결과 글 절을 가리킨다"
 one "$(part '### 보내기')" '보이는 내용은 아래 `### 결과 글` 이다.' "result-text: 돌아오면 보이는 문단이 결과 글을 가리킨다"
 
@@ -132,6 +133,9 @@ one "$(part '### 보내기')" '보이는 내용은 아래 `### 결과 글` 이�
 one "$RES" '인증하지 못했다는 것과 그 사유를 받은 글자 그대로 보인다' "result-line-cases: not-certified 면 인증하지 못한 사유를 그대로 보인다"
 zero "$WHOLE" '의도 점검은 셀 수 없음' "result-line-cases(AC6) 음성: 의도 점검만 셀 수 없다는 꼬리가 없다(양성 짝: 아래 개수를 쓰지 않고 사유를 보인다)"
 one "$RES" '개수를 쓰지 않고 사유를 보인다' "result-line-cases(AC6): 얻지 못한 리뷰는 개수를 쓰지 않고 사유를 보인다"
+# Ruling: 얻지 못한 리뷰의 범위 — 머지 앞 자리의 `back` 갈래와 「리뷰할 것 없음 밖의 사유로」
+one "$RES" '머지 앞 자리는 `back` 이 얻지 못함으로 가른 리뷰 모두이고' "result-line-cases(AC6): 머지 앞은 back 이 얻지 못함으로 가른 리뷰가 모두 얻지 못한 리뷰다"
+one "$RES" '리뷰할 것 없음 밖의 사유로 인증하지 못한 판정도 든다' "result-line-cases(AC6): 리뷰할 것 없음 밖의 사유로 인증하지 못한 판정도 얻지 못한 리뷰다"
 one "$RES" '머지 앞 자리의 사유는 `back` 이 낸 사유다.' "result-line-cases(AC6): 머지 앞에서 얻지 못한 사유는 back 의 사유 — next 의 질문과 같다"
 one "$RES" '- 머지 앞 밖의 자리에서 판정 줄이 `qg: not-certified (<사유>)` 로 시작하면' "result-line-cases(AC6): 인증하지 못한 사유를 따로 보이는 것은 머지 앞 밖의 자리에만 — 머지 앞의 not-certified 는 back 이 얻지 못함으로 가른다"
 one "$RES" '보고 첫머리에 「지적 목록 없음 — …」 줄이 있는 리뷰(qg 가 끝까지 돌지 못함)도 같다' "result-line-cases(D30): 보고에 지적 목록이 없는 리뷰도 얻지 못한 리뷰와 같다"
@@ -243,7 +247,8 @@ one "$RLW" '넣는 글은 제안과 같이 그 항목의 원문을 보관 폴더
 SKD="$ROOT/plugins/spec-distill/skills/epic-conductor/SKILL.md"
 SHOW="$(awk '$0 == "## 보이기" { on = 1; next } on && /^## / { exit } on' "$SKD")"
 [ -n "$SHOW" ] && ok "skill-show-line: SKILL.md 보이기 절을 읽었다" || no "skill-show-line: SKILL.md 보이기 절이 없다 — 아래 단언이 공허하다"
-one "$SHOW" 'qg 담당자가 돌려준 리뷰 결과는 `references/qg-review.md` 의 `### 결과 글` 대로 보인 뒤 묻고' "skill-show-line(AC5): 보이기의 qg 문장이 결과 글 절을 가리킨다"
+# Ruling: 「묻고, 어느 에픽의 질문인지 알린다」 — 리뷰 결과 뒤의 질문이 어느 에픽의 것인지(AC5)
+one "$SHOW" 'qg 담당자가 돌려준 리뷰 결과는 `references/qg-review.md` 의 `### 결과 글` 대로 보인 뒤 묻고, 어느 에픽의 질문인지 알린다' "skill-show-line(AC5): 보이기의 qg 문장이 결과 글 절을 가리키고 어느 에픽의 질문인지 알린다"
 zero "$SHOW" '## 묻기' "skill-show-line(AC5) 음성: 지운 ## 묻기 절을 가리키지 않는다(양성 짝: 위 줄)"
 zero "$SHOW" '따로 된 앞 글 뒤에 묻고' "skill-show-line 음성: 옛 앞 글 문장이 없다(양성 짝: 위 결과 글 문장)"
 
