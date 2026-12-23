@@ -425,7 +425,6 @@ next_phase: superpowers:writing-plans
 - Ruling: 18 — docs/removed-tests.md:215 의 T18 줄도 이번에 고친다(계획의 파일 목록 밖) — 이 변경이 틀리게 만든 글이다
 - Ruling: 19 — 전체 스위트는 셸 기본 TMPDIR 로 돌린다 — 과제 TMPDIR 은 git 트리 안이라 「git 아닌 폴더」 를 전제한 기존 테스트 열 안팎이 헛되이 실패한다(판정 6) — 스위트가 자기 임시 폴더를 스스로 치운다. 출력은 과제 TMPDIR 아래 suite.out 에 둔다
 - Ruling: 20 — 마지막 고침 묶음에 싣는 것: 리뷰가 권한 둘(_answered_after 테스트 · removed-tests.md:215) + 무는 테스트가 없는 계약 둘(권한 확인을 끄는 옵션과 --setting-sources project · 문서 비평 폴더와 판정이 함께 있을 때 조용함) + 가이드 두 구(:99 · :128). 판 올림은 싣지 않는다 — AC4 · AC5 · AC10 이 약속한 동작이고 값이 싸다 — 틀리면 테스트 셋이 더 있는 것뿐
-- 원장의 `Ruling:` 줄 그대로다(20개). 판정 12 는 17 이 거뒀다.
 
 ## 구현 대조 — docs/superpowers/plans/2026-12-23-compaction-notice-hook.md
 
