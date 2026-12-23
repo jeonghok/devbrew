@@ -410,7 +410,7 @@ class Epics(StateRepoCopy):
         self.assertIs(item["epics"][0]["prs_read"], True)
         atlas = self.atlas()
         report = self.report(atlas)
-        report["machine"], report["machine_error"] = None, "3줄: 읽지 못한 줄 'x'"   # 짝 — 지휘자의 기록이면 거짓이다
+        report["machine"], report["machine_error"] = None, "3줄: 읽지 못한 줄 'x'"   # 짝 — 리더의 기록이면 거짓이다
         self.assertIs(self.entry(atlas=atlas, gh=gh)[0]["epics"][0]["prs_read"], False)
 
     def test_prs_read_of_an_unknown_stage_follows_its_branches(self):

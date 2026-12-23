@@ -134,7 +134,7 @@ test("grouped: repo › roadmap, conductors lead their workers, strays go last",
 // ---- 더한 시험 ----
 
 test("a worker in another repo is not tied to that repo's roadmap of the same name (더한 시험)", () => {   // AC7 · AC29 · §2
-  // 이 컴퓨터의 두 레포 · 다른 머신의 레포에 모두 로드맵 alpha 와 에픽 E2 가 있다. 지휘자는 /w 의 alpha 를 맡는다.
+  // 이 컴퓨터의 두 레포 · 다른 머신의 레포에 모두 로드맵 alpha 와 에픽 E2 가 있다. 리더는 /w 의 alpha 를 맡는다.
   const other = machine([{ pid: 21, session_id: "s-o" }]);
   Object.assign(other.doc.repos[0], { common: "/o/.git", top: "/o", folders: ["/o"] });
   const here = machine(SESSIONS);
@@ -151,7 +151,7 @@ test("a worker in another repo is not tied to that repo's roadmap of the same na
 });
 
 test("same pid on two machines joins each machine's own record (더한 시험)", () => {       // Review Focus 3
-  // mac2 에도 pid 10 이 있고 거기서는 지휘자 번호가 아니다 — 이 컴퓨터의 지휘자 기록이 넘어가면 안 된다.
+  // mac2 에도 pid 10 이 있고 거기서는 리더 번호가 아니다 — 이 컴퓨터의 리더 기록이 넘어가면 안 된다.
   const both = new Map([...states(), ["mac2", machine([{ pid: 10, session_id: "s-far" }])]]);
   const [here, far] = sessions([term("t1", { pid: 10 }), term("mac2/t1", { pid: 10 })], both);
   assert.deepEqual([here.record.session_id, here.role_kind, here.repo], ["s-cond", "conductor", { machine: null, common: "/w/.git" }]);
@@ -177,7 +177,7 @@ test("a branch guess needs a repo and only applies to plain sessions (더한 시
   // 레포를 모르는 세션은 브랜치가 같아도 잇지 않는다.
   const [loose] = sessions([term("t6", { status: "working", cwd: "/elsewhere", branch: "feature/two" })], states());
   assert.deepEqual([loose.roadmap, loose.epic_id, loose.guessed], [null, null, false]);
-  // 지휘자와 담당자는 브랜치로 짐작하지 않는다.
+  // 리더와 담당자는 브랜치로 짐작하지 않는다.
   const [cond, worker] = sessions([term("t1", { pid: 10, branch: "feature/two" }),
     term("t2", { pid: 11, role: "worker", epic: "E1", parent: "t9", branch: "feature/two" })], states());
   assert.deepEqual([cond.epic_id, cond.guessed, worker.roadmap, worker.epic_id, worker.guessed], [null, false, null, null, false]);
@@ -189,7 +189,7 @@ test("the conductor wins over a worker label (더한 시험)", () => {          
 });
 
 test("a worker takes its parent's roadmap, not one its epic label could point to (더한 시험)", () => {  // B24
-  // beta 의 지휘자가 부모다. 꼬리표 E2 는 alpha 에만 있지만 로드맵은 부모의 것(beta)이다.
+  // beta 의 리더가 부모다. 꼬리표 E2 는 alpha 에만 있지만 로드맵은 부모의 것(beta)이다.
   const st = states();
   st.get(null).doc.repos[0].roadmaps[1].conductor_session = "s-plain";
   const got = sessions([term("t3", { pid: 12 }), term("t2", { pid: 11, role: "worker", epic: "E2", parent: "t3" })], st);
@@ -245,7 +245,7 @@ const shapeOf = (groups) => groups.map((g) => [g.machine, g.repo?.common ?? null
   g.rows.map((r) => [r.session.address, r.depth])]);
 
 test("sessionGroups: roadmaps in received order, a branch guess joins its roadmap, the rest follow the lead (더한 시험)", () => {
-  // beta 의 세션이 먼저 오고, alpha 에서는 짐작한 세션 · 담당자가 지휘자보다 먼저 온다.
+  // beta 의 세션이 먼저 오고, alpha 에서는 짐작한 세션 · 담당자가 리더보다 먼저 온다.
   const st = states();
   const list = sessions([term("t4", { status: "working", branch: "feature/b-one" }),
     term("t3", { pid: 12, branch: "feature/one" }), term("t2", { pid: 11, role: "worker", epic: "E2", parent: "t1" }),
@@ -281,7 +281,7 @@ test("sessionGroups: no sessions, no groups — and a repo with no session has n
 });
 
 test("sessionGroups: a worker sits under its own conductor only (더한 시험)", () => {
-  // 지휘자 둘(alpha · beta). beta 의 담당자는 alpha 의 지휘자 아래로 가지 않는다.
+  // 리더 둘(alpha · beta). beta 의 담당자는 alpha 의 리더 아래로 가지 않는다.
   const st = states();
   st.get(null).doc.repos[0].roadmaps[1].conductor_session = "s-plain";
   const list = sessions([term("t9", { pid: 11, role: "worker", epic: "E1", parent: "t3" }), term("t1", { pid: 10 }),

@@ -30,7 +30,7 @@ export const W = {
   // 여러 화면에 함께 나오는 글
   status: { working: "작업 중", blocked: "입력 대기", done: "턴 종료", idle: "쉬는 중" },
   statusUnknown: "상태 모름",
-  role: { conductor: "지휘자", worker: "담당자", session: "세션" },
+  role: { conductor: "리더", worker: "담당자", session: "세션" },
   guessed: "브랜치로 짐작",
   cannotTell: "확인할 수 없음",
   tokens: (k) => `${k}k 토큰`,

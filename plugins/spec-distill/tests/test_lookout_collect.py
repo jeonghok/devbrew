@@ -563,7 +563,7 @@ class InProcess(InProcessRepo):
                 return {"viewer": {"login": "me"}, "repository": repo}
             return answer
 
-        def broken(cwd, deadline):                          # BETA 의 지휘자 기록만 읽지 못한다
+        def broken(cwd, deadline):                          # BETA 의 리더 기록만 읽지 못한다
             atlas = real_atlas(cwd, deadline)
             for rel, report in atlas["items"]:
                 if rel == rm(BETA):

@@ -692,7 +692,7 @@ class Check(unittest.TestCase):
 
     # ---- Task 16 — 세션 화면(구현이 더한 시험) ----
     # 픽스처의 세션 화면 묶음과 줄(sessionGroups 차례):
-    #   이 컴퓨터 alpha › 알파 정리   t1(지휘자, depth 0) · t2(t1 의 담당자 E2, depth 1)
+    #   이 컴퓨터 alpha › 알파 정리   t1(리더, depth 0) · t2(t1 의 담당자 E2, depth 1)
     #   이 컴퓨터 alpha · 로드맵 없음  t3(부모 없는 담당자 — 모델 · effort · 컨텍스트를 읽지 못함)
     #   이 컴퓨터 beta › 베타 로드맵    t4(브랜치로 짐작한 E1 · 기록 둘)
     #   이 컴퓨터 beta · 로드맵 없음   t5(herdr 가 상태를 주지 않음) · t7
@@ -759,7 +759,7 @@ class Check(unittest.TestCase):
             ("언제부터인지 모름", FIXTURE, ("sinceUnknown",), "statusCell"),
             ("짝 — 기다린 때를 모두 앎", t8_since, ("sinceUnknown",), None),
             # 역할
-            ("지휘자", FIXTURE, ("role.conductor",), "roleCell"),
+            ("리더", FIXTURE, ("role.conductor",), "roleCell"),
             ("짝 — 지휘 표지 없음", no_conductor, ("role.conductor",), None),
             ("담당자", FIXTURE, ("role.worker",), "roleCell"),
             ("짝 — 꼬리표 없음", no_labels, ("role.worker",), None),
@@ -771,7 +771,7 @@ class Check(unittest.TestCase):
             # 머신 표지
             ("머신 표지", FIXTURE, ("thisComputer",), ("machineMark", "row")),
             # 맡은 곳
-            ("지휘자의 로드맵", changed(FIXTURE, lambda s: repo_of(s, "alpha")["roadmaps"][0].update(title=POISON)), (),
+            ("리더의 로드맵", changed(FIXTURE, lambda s: repo_of(s, "alpha")["roadmaps"][0].update(title=POISON)), (),
              "placeCell"),
             ("로드맵 › 에픽", FIXTURE, ("place",), "placeCell"),
             ("짝 — 로드맵 없음", only(FIXTURE, roadmaps=0), ("place",), None),
@@ -826,7 +826,7 @@ class Check(unittest.TestCase):
         def both(*changes, seed=FIXTURE):
             return changed(seed, lambda s: [c(s) for c in changes])
 
-        def worker_first(s):                                # 터미널 목록에서 담당자 t2 를 지휘자 t1 앞으로
+        def worker_first(s):                                # 터미널 목록에서 담당자 t2 를 리더 t1 앞으로
             terms = s["raw"]["terminals"]
             terms.insert(0, terms.pop(next(i for i, t in enumerate(terms) if t["address"] == "t2")))
 
@@ -845,7 +845,7 @@ class Check(unittest.TestCase):
             ("레포의 묶음 › 레포를 알 수 없는 세션", both(name("lab/t10"), seed=self.stray(FIXTURE)), ("noRepoGroup",),
              "nameCell", "strayHead"),
             ("로드맵은 받은 차례", both(team_conducted_by_t3, name("t1"), team_title), (), "nameCell", "roadmapHead"),
-            ("지휘자 › 그 담당자(터미널 차례가 거꾸로여도)", both(worker_first, name("t1")), ("place",), "nameCell",
+            ("리더 › 그 담당자(터미널 차례가 거꾸로여도)", both(worker_first, name("t1")), ("place",), "nameCell",
              "placeCell"),
         ]
         for name_, seed, words, first, later in cases:

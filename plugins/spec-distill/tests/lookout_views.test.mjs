@@ -129,7 +129,7 @@ test("sessions: 「미리보기」 peeks that terminal and stops the press there
 });
 
 test("sessions: a worker row is set in under its conductor", () => {                          // §7 · depth
-  // 픽스처의 t1 은 지휘자, t2 는 t1 이 부모인 담당자다. 줄 안에서 들이는 폭(pl)이 담당자 쪽이 더 크다.
+  // 픽스처의 t1 은 리더, t2 는 t1 이 부모인 담당자다. 줄 안에서 들이는 폭(pl)이 담당자 쪽이 더 크다.
   const { view } = viewOf(FIXTURE);
   const root = sessionsView(THEME, view);
   const indent = (address) => Math.max(0, ...[...walkNode(byId(root, `sessions-${address}`))]

@@ -192,7 +192,7 @@ test("an epic whose PRs were never read is marked until a GitHub read covers it 
   assert.deepEqual(unread(accept(read, doc(quiet), { github: false, at: 5 })), [["alpha", false], ["beta", false]]);
   assert.deepEqual(unread(accept(read, doc({ github: null, github_state: "failed" }), { github: true, at: 5 })), [["alpha", false], ["beta", false]]);
   assert.deepEqual(unread(accept(null, doc({ github: null, github_state: "failed" }), { github: true, at: 1 })), [["alpha", true], ["beta", true]]);
-  // 지휘자의 기록을 읽지 못한 로드맵 — 이미 읽은 에픽은 앞에서 받은 PR 을 잇고, 읽은 적이 없으면 모르는 것이다
+  // 리더의 기록을 읽지 못한 로드맵 — 이미 읽은 에픽은 앞에서 받은 PR 을 잇고, 읽은 적이 없으면 모르는 것이다
   const lost = doc({ problems: [{ repo: "/w", part: "roadmap", ref: "docs/roadmaps/alpha/roadmap.md", reason: "기계 상태" }] });
   Object.assign(lost.repos[0].roadmaps[0].epics[0], { prs: [], merged: 0, prs_read: false });
   const kept = accept(read, lost, { github: true, at: 6 });
@@ -354,7 +354,7 @@ test("a merge only the conductor's record knows is never dropped, and an old col
   const first = accept(null, with_([merged(1)]), { github: false, at: 1 });
   assert.deepEqual(mergeCount(epic(first), false), { merged: 1, total: 3, over: false, atLeast: true });
   const read = accept(null, with_([merged(1)], { github_state: "ok", prs_read: true }), { github: true, at: 1 });
-  const more = epic(accept(read, with_([merged(2)]), { github: false, at: 2 }));                 // 그 뒤 지휘자가 하나 더 적었다
+  const more = epic(accept(read, with_([merged(2)]), { github: false, at: 2 }));                 // 그 뒤 리더가 하나 더 적었다
   assert.deepEqual([more.merged, more.prs.map((p) => p.number)], [2, [2, 1]]);
   const old = with_([], { schema: 1, github_state: "ok" });                                      // 옛 수집기 — 칸이 없다
   for (const roadmap of old.repos[0].roadmaps) for (const e of roadmap.epics) delete e.prs_read;
@@ -506,7 +506,7 @@ test("more: a no-github collection keeps a PR state it could not tell; a known o
   unknown.repos[0].roadmaps[0].epics[0].merged = 0;
   const kept = accept(first, unknown, { github: false, at: 2 }).doc.repos[0].roadmaps[0].epics[0];
   assert.deepEqual([kept.merged, kept.prs[0].state], [1, "merged"]);
-  const later = (state, github_state) => {                      // 지휘자의 PR 기록이 아는 상태만 온 수집
+  const later = (state, github_state) => {                      // 리더의 PR 기록이 아는 상태만 온 수집
     const out = doc({ github: null, github_state, pr: { state, opened_at: null, url: null } });
     out.repos[0].roadmaps[0].epics[0].merged = 0;
     return out;

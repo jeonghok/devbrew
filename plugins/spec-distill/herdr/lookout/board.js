@@ -23,7 +23,7 @@ export function columnOf(stage) {
 }
 
 // cut: 그 레포의 `github_notes` 가 하나라도 있는가(결정 B34 — 「이상」). 머지된 수와 전체 수가 둘 다 0 이면 null(보이지 않는다).
-// GitHub 의 PR 답을 다 받은 적이 없는 에픽(store.js 의 `prs_unread`)의 머지된 수는 지휘자의 PR 기록과 일부 답에서 온 것이다 —
+// GitHub 의 PR 답을 다 받은 적이 없는 에픽(store.js 의 `prs_unread`)의 머지된 수는 리더의 PR 기록과 일부 답에서 온 것이다 —
 // 0 이면 모르는 것이라 merged 를 null 로(결정 B48), 아니면 「이상」 이다.
 export function mergeCount(epic, cut) {
   const { merged, total } = epic;

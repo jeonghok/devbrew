@@ -74,7 +74,7 @@ function statusCell(t, view, s) {
   return h_flex().items_center().gap(6).child(statusDot(t, s.status)).child(textOf(t, text));
 }
 
-// 역할 — 지휘자 · 담당자 · 세션(설계 §7).
+// 역할 — 리더 · 담당자 · 세션(설계 §7).
 function roleCell(t, s) {
   return textOf(t, W.role[s.role_kind] ?? W.role.session, t.muted);
 }
@@ -87,7 +87,7 @@ function nameCell(t, s, depth) {
     .when(last !== null, (el) => el.child(div().truncate().text_size(SIZE.aside).text_color(t.muted).child(last)));
 }
 
-// 맡은 곳 — 로드맵(지휘자) 또는 로드맵 › 에픽. 브랜치 이름으로 이었으면 「브랜치로 짐작」 을 함께.
+// 맡은 곳 — 로드맵(리더) 또는 로드맵 › 에픽. 브랜치 이름으로 이었으면 「브랜치로 짐작」 을 함께.
 function placeCell(t, view, s) {
   if (s.roadmap == null) return div();
   const repo = list(view.states.get(s.repo?.machine ?? null)?.doc?.repos).find((r) => isObject(r) && r.common === s.repo?.common);

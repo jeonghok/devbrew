@@ -52,7 +52,7 @@ export function sessions(list_, states) {
     const repo = joined ? joined.repo : repos.find((r) => t.cwd != null && list(r.folders).includes(t.cwd)) ?? null;
     base.push({ t, repo, record: joined ? joined.record : null, conducts: joined ? conductedRoadmap(repo, joined.record) : null });
   }
-  // 지휘자의 주소 → 그 줄(base). 로드맵 이름은 레포마다 따로라(설계 §2 「레포/로드맵」) 레포까지 같아야 잇는다.
+  // 리더의 주소 → 그 줄(base). 로드맵 이름은 레포마다 따로라(설계 §2 「레포/로드맵」) 레포까지 같아야 잇는다.
   const conductorAt = new Map(base.filter((b) => b.conducts != null).map((b) => [b.t.address, b]));
 
   return base.map(({ t, repo, record, conducts }) => {
@@ -99,7 +99,7 @@ export function conductorGone(repo, roadmap, list_) {
   return !list(list_).some((s) => s.record?.session_id === id);
 }
 
-// 지휘자(depth 0) 바로 아래에 그 지휘자가 부모인 담당자(depth 1), 그 뒤에 나머지 — 각각 받은 차례.
+// 리더(depth 0) 바로 아래에 그 리더가 부모인 담당자(depth 1), 그 뒤에 나머지 — 각각 받은 차례.
 function rowsOf(list_) {
   const rows = [];
   const placed = new Set();
