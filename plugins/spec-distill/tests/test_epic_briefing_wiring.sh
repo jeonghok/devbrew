@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/references/epic-briefing.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-manual.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/epic-handoff.md
+# guards: plugins/spec-distill/references/epic-briefing.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-manual.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/references/redecompose.md plugins/spec-distill/references/conducting.md plugins/spec-distill/references/conducting-resume.md plugins/spec-distill/references/conducting-step-5.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/skills/context-build/SKILL.md
 #
 # 배경을 설명하는 자리마다 공용 문서 `references/epic-briefing.md` 를 가리키는가. 가리키는 자리와 경로만 잰다 —
 # 설명의 글자도, 지휘자가 실제로 설명하고 기다리는지도 재지 않는다.
@@ -12,7 +12,14 @@ SITES='지휘 skill|references/conducting-step-3.md|설계를 시작하는 에�
 손 지휘|references/conducting-manual.md|설계를 시작하는 에픽마다
 팀 형식|references/conducting-team.md|| 방향 확인 |
 시작 줄(기본)|references/epic-handoff.md|> `@<bundle-abs> 
-시작 줄(팀)|references/epic-handoff.md|> `@<intent-abs> '
+시작 줄(팀)|references/epic-handoff.md|> `@<intent-abs> 
+로드맵 승인|skills/roadmap-draft/SKILL.md|4. **고치기 · 승인.**
+다시 나누기 승인|references/redecompose.md|그대로 다시 나눌지
+돌아온 첫 턴|references/conducting.md|돌아온 첫 턴 — 
+끊고 잇기|references/conducting-resume.md|그 첫 턴에는
+머지|references/conducting-step-5.md|머지 명령 줄만 준비하고
+머지(손 지휘)|references/conducting-manual.md|머지 명령 줄만 준비하고
+컨텍스트 쌓기의 첫 질문|skills/context-build/SKILL.md|- question 본문은'
 if [ "${1:-}" = "--emit-scanned" ]; then
   { printf '%s\n' "$P/references/epic-briefing.md"; printf '%s\n' "$SITES" | cut -d'|' -f2 | sed "s#^#$P/#"; } | sort -u
   exit 0

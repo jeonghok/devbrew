@@ -46,7 +46,7 @@ python3 "$SD/scripts/roadmap_write.py" extract --roadmap="$roadmap_path"
 
 지금 표를 고쳐 새 표를 만들고, 에픽마다 바뀌는 것 · 옮겨 가는 번호 · 새 의존 · 진행 중인 브랜치 · 설계문서를 보인다.
 
-진행 중인 브랜치 · 설계문서는 `roadmap_status.py <로드맵 경로>` 의 단계 · spec 에서 읽는다. 이어서 `AskUserQuestion` 하나로 새 표에서 센 덩어리 수 · 파일 영역 수 · 원문 갈래 수를 알리고, 그대로 다시 나눌지 · 표를 고칠지 · 그만둘지 묻는다 — 컨텍스트 쌓기 끝의 분해 판단과 같은 세 신호다.
+진행 중인 브랜치 · 설계문서는 `roadmap_status.py <로드맵 경로>` 의 단계 · spec 에서 읽는다. 이어서 이 결정에 필요한 배경을 보이고(${CLAUDE_PLUGIN_ROOT}/references/epic-briefing.md 「다른 다섯 자리」) `AskUserQuestion` 하나로 새 표에서 센 덩어리 수 · 파일 영역 수 · 원문 갈래 수를 알리고, 그대로 다시 나눌지 · 표를 고칠지 · 그만둘지 묻는다 — 컨텍스트 쌓기 끝의 분해 판단과 같은 세 신호다.
 
 표를 고치기로 했으면 사용자가 말한 고칠 곳대로 새 표를 고쳐 바뀌는 것과 이 질문을 다시 보인다.
 
