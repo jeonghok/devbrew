@@ -119,6 +119,33 @@ class Reference(unittest.TestCase):
         # 깨지면: 중간에 끊긴 뒤 다시 들어온 세션이 같은 묶음의 에픽을 한 번 더 더한다
         self.assertIn("재분해 이력", steps)
 
+        # 깨지면: 사용자가 이미 고른 새 에픽을 두고 다시 나눌지 또 묻는다
+        answered = only_line(doc("references/redecompose.md"), "미룸 답으로 갈음하는 문단",
+                             lambda line: line.startswith("**미룸 답에서 온 새 에픽.**"))
+        self.assertIn("질문을 하지 않는다", answered)
+        self.assertIn("--approval", answered)
+
+    def test_manual_steps_point_here(self):
+        # 깨지면: 리더 없이 손으로 진행할 때 미룬 일을 묻지도 대조하지도 않고 머지하거나 끝낸다
+        for head in ("6. **머지 뒤.**", "8. **머지 전 확인.**", "9. **끝.**"):
+            with self.subTest(head):
+                line = only_line(doc("references/conducting-manual.md"), "손 절차의 걸음 " + head,
+                                 lambda line: line.startswith(head))
+                self.assertTrue("deferrals.md" in line, "%s 이 deferrals.md 를 가리키지 않는다" % head)
+
+    def test_values_with_a_quote_are_escaped(self):
+        # 깨지면: 리뷰어가 쓴 항목 글의 작은따옴표가 인용을 끊어, 뒤의 글이 셸 명령으로 돈다
+        line = only_line(section(deferrals(), "## 묻기"), "작은따옴표를 적는 법", lambda line: "'\\''" in line)
+        self.assertIn("`'\\''` 로 적는다", line)
+        for flag in ("--item", "--bundle", "--choice", "--basis"):
+            self.assertIn(flag, line)
+
+    def test_confirm_is_checked_in_the_status(self):
+        # 깨지면: 틀린 --giver 나 --spec 으로 적힌 확인 줄을 끝난 것으로 알고 머지한다
+        line = only_line(section(deferrals(), "## 넘겨받은 일 대조"), "적은 뒤 상태를 다시 보는 줄",
+                         lambda line: "상태 계산을 다시 돌려" in line)
+        self.assertIn("`확인됨` 인지 본다", line)
+
     def test_old_rows_wait_for_the_header_line(self):
         # 깨지면: 도는 로드맵의 첫 머지 뒤에 규칙 전의 넘김을 모두 코드와 대조하고 묻는다
         row = only_line(section(deferrals(), "## 머지 뒤 — 새 에픽 더하기"), "둘 다 머지된 `처리됨` 줄",
