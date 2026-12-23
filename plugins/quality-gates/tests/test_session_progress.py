@@ -75,6 +75,9 @@ class QgResultNotice(unittest.TestCase):
         with self.subTest("판정이 있다"):
             put_result(self.repo, text=SKELETON.format(SID) + "\n## 판정\n\nverdict: pass\n")
             self.assertIsNone(self.ask())
+        with self.subTest("판정과 문서 비평 폴더가 함께 있다"):
+            (self.result.parent / "artifact-critique").mkdir()
+            self.assertIsNone(self.ask())
         with self.subTest("다른 세션의 것만 있다"):
             shutil.rmtree(str(self.result.parent))
             put_result(self.repo, OTHER)

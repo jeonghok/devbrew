@@ -49,6 +49,25 @@ class Report(unittest.TestCase):
         self.assertEqual([c["mid_turn"] for c in rep["compactions"]], [True, False])
         self.assertIs(rep["observed"]["mid_turn"], True)
 
+    def test_compaction_after_the_answer_is_not_mid_turn(self):
+        # 도구를 쓴 턴이 답까지 낸 뒤의 수동 압축이다. 압축 뒤 첫 사람 글이 /compact 줄이다.
+        got = lines("main-none.jsonl") + [
+            '{"type":"user","message":{"content":"read it"}}',
+            '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Read",'
+            '"input":{"file_path":"/w/a.txt"}}]}}',
+            '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"1"}]}}',
+            '{"type":"assistant","message":{"content":[{"type":"text","text":"done"}]}}',
+            '{"type":"system","subtype":"compact_boundary","compactMetadata":{"trigger":"manual"}}',
+            '{"type":"user","isCompactSummary":true,"message":{"content":"summary"}}',
+            '{"type":"user","message":{"content":"<command-name>/compact</command-name>"}}',
+            '{"type":"assistant","message":{"content":[{"type":"text","text":"next"}]}}',
+        ]
+        rep = summarize(got, {}, [])
+        (one,) = rep["compactions"]
+        self.assertEqual(one["before"]["tools"], ["Read"])
+        self.assertIs(one["mid_turn"], False)
+        self.assertIs(rep["observed"]["mid_turn"], False)
+
 
     def test_before_compaction(self):
         one, two = summarize(lines("main-two-compactions.jsonl"), {}, [])["compactions"]

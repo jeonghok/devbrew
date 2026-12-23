@@ -112,6 +112,16 @@ class Cli(unittest.TestCase):
         self.assertEqual(first["argv"][-2:], ["--session-id", SID])
         self.assertEqual(second["argv"][-2:], ["--resume", SID])
 
+    def test_keeps_permission_checks_and_leaves_user_settings_out(self):
+        self.check("--skill", "/a", "--then", "b", "--case", "resume", "--compact", "manual")
+        calls = self.calls()
+        self.assertEqual(len(calls), 2)
+        for argv in (call["argv"] for call in calls):
+            with self.subTest(argv=argv):
+                # claude --help 에서 권한 확인을 끄는 옵션은 셋이고 이름마다 이 낱말이 있다.
+                self.assertEqual([a for a in argv if "permission" in a.lower()], [])
+                self.assertEqual(argv[argv.index("--setting-sources") + 1], "project")
+
     def test_auto_lowers_the_window(self):
         self.assertEqual(self.check("--skill", "/a", "--then", "b", "--case", "resume",
                                     "--compact", "auto").returncode, 0)
