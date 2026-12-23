@@ -1,46 +1,76 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""single_roadmap.py — 나누지 않은 일로 에픽 하나(E1)짜리 로드맵을 만든다. 옛 형식 로드맵에만 쓴다.
+"""single_roadmap.py — 나누지 않은 일을 에픽 하나(E1)짜리 로드맵으로 리더에게 넘기는 명령들. 옛 형식 로드맵에만 쓴다.
 
-명령줄:
-  single_roadmap.py [--root <레포>] make --brief <brief> [--spec <설계문서 레포 상대경로>]
-                    --name <에픽 이름> --intent <한 줄> --scope <한 줄> [--paths <경로 예약>]
-                    [--branch <에픽 브랜치>] [--flow <흐름> --output <산출물>]
-                    --approval <고른 글> --date <YYYY-MM-DD>
+명령줄(모두 앞에 `[--root <레포>]` 를 받는다 — 없으면 지금 폴더이고, 상대 경로는 그 기준이다):
+  make --brief <brief> [--spec <설계문서 레포 상대경로>] --name <에픽 이름> --intent <한 줄> --scope <한 줄>
+       [--paths <경로 예약>] [--branch <에픽 브랜치>] [--flow <흐름> --output <산출물>]
+       --approval <고른 글> --date <YYYY-MM-DD>
       --spec 이 있으면 설계문서를 가리키는 브랜치 에픽(--branch 가 있어야 한다), 없으면 묶음 에픽이다.
       묶음 에픽의 브랜치는 --branch 가 없으면 `<지금 브랜치>-e1` 이다.
       brief 옆 상태 파일의 `## 분해안` 절에 한 줄짜리 표를 쓰고 `roadmap_write.py create` 를 부른다.
-      상대 경로는 --root(없으면 지금 폴더) 기준이다. brief 는 고치지 않는다. 커밋하지 않는다.
+      brief 는 고치지 않는다. 커밋하지 않는다.
+      첫 줄: `single-roadmap: CREATED <로드맵 레포 상대경로>` | `single-roadmap: REFUSED <사유>`
+  usable
+      origin 이 저장소로 읽히고 gh 가 있는가. origin 의 호스트가 정말 GitHub 인지와 gh 인증은 보지 않는다.
+      첫 줄: `leader-usable: YES`(0) | `leader-usable: NO <이유>`(1)
+  short-brief --spec <설계문서 절대경로> [--origin <첫 요청 글 파일>] [--from <작업 브랜치>]
+      설계문서만 있는 일의 짧은 brief · audit · 상태 파일을 --root 의 의도 폴더에 쓴다. 커밋하지 않는다.
+      설계문서의 `source_intent` 가 온전한 brief 면 새로 만들지 않는다. 그것이 가리키는 파일은 --root 에서 찾고,
+      없으면 --from 의 로컬 브랜치 끝 커밋에서 읽는다(온전한 brief 셋은 --root 로 옮긴다).
+      원문은 받은 글자 그대로 싣는다 — 비밀값은 부르기 전에 가려져 있어야 한다.
+      첫 줄: `short-brief: CREATED|EXISTING <brief 레포 상대경로>` | `short-brief: REFUSED <사유>`
+  link-spec --spec <설계문서> --roadmap <로드맵 레포 상대경로>
+      설계문서 머리에 `roadmap:` 줄을 더한다(머리가 없으면 만든다). 다른 값이 있으면 고치지 않는다.
+      첫 줄: `spec-link: ADDED|PRESENT` | `spec-link: REFUSED <사유>`
+  release --branch <에픽 브랜치> [--state <상태 파일 레포 상대경로>] [--roadmap-worktree <경로>]
+      --root 의 worktree 가 쥔 그 브랜치를 놓는다(떨어진 HEAD). 브랜치는 지우지 않고 원격에 쓰지 않는다.
+      --state 가 기본 브랜치(로컬에 받아 둔 `origin` 의 것 — 여기서 받아 오지 않는다)의 것과 다르면 그것으로 맞춰
+      그 파일만 커밋한 뒤 놓는다. 놓은 뒤 --roadmap-worktree 를 지운다. 놓지 않았으면 건드리지 않는다.
+      첫 줄: `release: DONE`(로드맵 worktree 를 지우지 않았으면 ` — ` 뒤에 그 경로와 이유) | `release: KEPT <사유>`
 
-종료 코드: 0 만들었다 · 1 만들지 않았다 · 2 사용법 · 3 읽지 못함(사유에 「되돌리지 못했다」 가 있으면
-          만들다 실패했고 그 파일이 남았다)
-첫 줄: `single-roadmap: CREATED <로드맵 레포 상대경로>` | `single-roadmap: REFUSED <사유>`
+종료 코드: 0 했다 · 1 하지 않았다 · 2 사용법 · 3 읽지 못함(사유에 「되돌리지 못했다」 가 있으면 하다가 실패했고
+          그 파일이 남았다). 레포 설정의 알림과 경고는 stderr 로 낸다.
 """
 from __future__ import annotations
 
 import argparse
 import os
+import posixpath
 import subprocess
 import sys
 from pathlib import Path
+from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import conductor_ledger as L  # noqa: E402
+import gh_repo  # noqa: E402
 import legacy_names  # noqa: E402
+import record_source  # noqa: E402
 import repo_defaults  # noqa: E402
 import roadmap_model as M  # noqa: E402
 import roadmap_render as R  # noqa: E402
 import roadmap_write as W  # noqa: E402
+import section6  # noqa: E402
 from check_brief import payload_is_split  # noqa: E402
 from lookout_epics import doc_title  # noqa: E402
 
 GENERATOR = Path(__file__).resolve().parent / "roadmap_write.py"
 EPIC = "E1"
 NONE = "없음"
+DESIGN_TAIL = "-design"
+ROADMAP_KEY = "roadmap"          # 설계문서 머리에서 로드맵을 가리키는 칸
+ALIGN_MESSAGE = "docs(roadmap): 상태 파일을 기본 브랜치의 것으로 맞춘다"
+ORIGINAL_HEADING = "## 원문"      # 의도 기록에서 사용자의 요청이 사는 절
+NO_ORIGINAL = "원문을 찾지 못함"
 VERDICT = "single-roadmap: "
+# 명령마다 하지 않고 끝낼 때의 첫 줄 머리 — 뒤에 사유가 붙는다.
+STOPPED = {"make": VERDICT + "REFUSED", "usable": "leader-usable: NO", "short-brief": "short-brief: REFUSED",
+           "link-spec": "spec-link: REFUSED", "release": "release: KEPT"}
 
 
 class Stop(Exception):
-    """만들지 않고 끝낸다 — 종료 코드와 사유."""
+    """하지 않고 끝낸다 — 종료 코드와 사유."""
 
     def __init__(self, rc: int, why: str):
         super().__init__(why)
@@ -56,23 +86,33 @@ def roadmap_folder_name(brief_name: str) -> str:
     return stem
 
 
-def _roadmaps_dir(top: Path) -> str:
+def _folder(top: Path, key: str) -> str:
+    """레포 설정의 폴더 값(끝이 `/`)."""
     try:
         result = repo_defaults.resolve(str(top))
     except repo_defaults.SettingsError as exc:
         raise Stop(3, str(exc))
     if result["errors"]:
-        raise Stop(3, "레포 설정을 읽지 못해 로드맵 폴더를 정하지 못했다 — %s" % result["errors"][0])
+        raise Stop(3, "레포 설정을 읽지 못해 %s 폴더를 정하지 못했다 — %s" % (key, result["errors"][0]))
     for line in result["notices"] + result["warnings"]:
         print("[spec-distill] " + line, file=sys.stderr)
-    return result["values"]["roadmaps_dir"]
+    return result["values"][key]
+
+
+def _git(top: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(top), *args], stdin=subprocess.DEVNULL, capture_output=True)
+
+
+def _said(p: subprocess.CompletedProcess) -> str:
+    """git 이 댄 사유 한 줄."""
+    return " / ".join((p.stderr or p.stdout).decode("utf-8", "replace").split("\n")).strip(" /") or "사유를 내지 않았다"
 
 
 def _current_branch(top: Path) -> str:
     """지금 브랜치 이름. 브랜치 위가 아니면(detached HEAD) 빈 글자."""
-    p = subprocess.run(["git", "-C", str(top), "symbolic-ref", "--short", "-q", "HEAD"], capture_output=True)
+    p = _git(top, "symbolic-ref", "--short", "-q", "HEAD")
     if p.returncode not in (0, 1):   # 1 은 브랜치 위가 아니라는 답이다
-        raise Stop(3, "지금 브랜치를 읽지 못했다: %s" % p.stderr.decode("utf-8", "replace").strip())
+        raise Stop(3, "지금 브랜치를 읽지 못했다: %s" % _said(p))
     return p.stdout.decode("utf-8", "replace").strip()
 
 
@@ -109,6 +149,15 @@ def _tail(p: subprocess.CompletedProcess) -> str:
     return " / ".join(line for end in ends for line in end) or "사유를 내지 않았다"
 
 
+def _transact(txn: W.Txn, body) -> None:
+    try:
+        W.run_txn(txn, body)
+    except OSError as exc:
+        raise Stop(1, "쓰지 못했다: %s" % exc)
+    except W.Refused as exc:   # 되돌리기가 다 되지 않았다 — 「만들지 않았다」(1)가 사실이 아니다
+        raise Stop(3, str(exc))
+
+
 def _generate(top: Path, out: Path, state: Path, new_state: str, args: list) -> str:
     """상태 파일에 표를 쓰고 생성기를 불러 그 화면 글을 돌려준다. 실패하면 상태 파일은 원래 바이트로, 새 폴더와 새 파일은 없던 대로 되돌린다."""
     txn = W.Txn()
@@ -125,12 +174,7 @@ def _generate(top: Path, out: Path, state: Path, new_state: str, args: list) -> 
             raise Stop(1, "생성기가 실패했다(rc %d) — %s" % (p.returncode, _tail(p)))
         said.append(p.stdout.decode("utf-8", "replace"))
 
-    try:
-        W.run_txn(txn, body)
-    except OSError as exc:
-        raise Stop(1, "쓰지 못했다: %s" % exc)
-    except W.Refused as exc:   # 되돌리기가 다 되지 않았다 — 「만들지 않았다」(1)가 사실이 아니다
-        raise Stop(3, str(exc))
+    _transact(txn, body)
     return "".join(said)
 
 
@@ -184,7 +228,7 @@ def cmd_make(a, root: Path) -> int:
                 deps=NONE, branch=branch, reserved=a.paths, ids=sorted(non_s | s_ids, key=M.id_sort_key),
                 extras={"흐름": a.flow, "산출물": a.output} if a.flow else {})
     section = R.format_table([row]) + "\n승인: 「%s」\n" % a.approval
-    folder = _roadmaps_dir(top) + roadmap_folder_name(os.path.basename(brief))
+    folder = _folder(top, "roadmaps_dir") + roadmap_folder_name(os.path.basename(brief))
     said = _generate(top, top / folder, Path(state), with_plan(state_text, section),
                      ["--brief", brief, "--audit", audit, "--plan-table", state, "--out", str(top / folder),
                       "--title=" + title, "--date", a.date, "--approval=" + a.approval])
@@ -193,8 +237,304 @@ def cmd_make(a, root: Path) -> int:
     return 0
 
 
+# ── 짧은 brief ───────────────────────────────────────────────────────────────
+
+def _inside(value: str) -> Optional[str]:
+    """레포 상대경로를 다듬은 글. 절대경로 · 레포 밖 · 비었거나 여러 줄이면 None."""
+    norm = posixpath.normpath(value)
+    if not value.strip() or len(value.splitlines()) != 1 or norm.startswith("/") or norm.split("/")[0] in (".", ".."):
+        return None
+    return norm
+
+
+def _head_end(lines: list, what: str) -> Optional[int]:
+    """머리를 닫는 `---` 줄의 자리. 머리가 없으면 None, 닫히지 않았으면 읽지 못한 것이다."""
+    if lines[0].rstrip("\r") != "---":
+        return None
+    for i, line in enumerate(lines[1:], 1):
+        if line.rstrip("\r") == "---":
+            return i
+    raise Stop(3, "머리의 `---` 가 닫히지 않았다: %s" % what)
+
+
+def _blob(top: Path, commit: str, path: str) -> Optional[str]:
+    """그 커밋에 있는 일반 파일의 blob 번호. 없으면 None."""
+    p = _git(top, "ls-tree", "-z", "--full-tree", commit, "--", path)
+    if p.returncode != 0:
+        raise Stop(3, "커밋 %s 의 파일 목록을 읽지 못했다: %s" % (commit[:8], _said(p)))
+    entry = p.stdout.split(b"\0")[0].decode("utf-8", "replace")
+    if not entry:
+        return None
+    mode, _kind, sha = entry.split("\t", 1)[0].split(" ")
+    if not mode.startswith("100"):
+        raise Stop(3, "커밋 %s 의 %s 는 일반 파일이 아니다" % (commit[:8], path))
+    return sha
+
+
+def _committed(top: Path, branch: str, path: str) -> Optional[str]:
+    """로컬 브랜치 끝 커밋에 있는 그 파일의 글(줄바꿈 그대로). 없으면 None."""
+    tip = _git(top, "rev-parse", "--verify", "--quiet", "refs/heads/%s^{commit}" % branch)
+    if tip.returncode != 0:
+        raise Stop(3, "브랜치 %s 를 찾지 못했다" % branch)
+    sha = _blob(top, tip.stdout.decode("ascii").strip(), path)
+    if sha is None:
+        return None
+    p = _git(top, "cat-file", "blob", sha)
+    if p.returncode != 0:
+        raise Stop(3, "브랜치 %s 의 %s 를 읽지 못했다: %s" % (branch, path, _said(p)))
+    try:
+        return p.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        raise Stop(3, "브랜치 %s 의 %s 가 UTF-8 글이 아니다" % (branch, path))
+
+
+def _here_or_committed(top: Path, path: str, branch: Optional[str]) -> tuple:
+    """(글, 이 worktree 에 있나) — 이 worktree 의 파일이 먼저고, 없으면 그 브랜치에 커밋된 것이다."""
+    if os.path.lexists(str(top / path)):
+        return _read(str(top / path), keep_newlines=True), True
+    if branch is None:
+        raise Stop(3, "이 worktree 에 없다: %s (--from 을 주지 않아 다른 브랜치는 보지 않았다)" % path)
+    text = _committed(top, branch, path)
+    if text is None:
+        raise Stop(3, "이 worktree 에도 브랜치 %s 에도 없다: %s" % (branch, path))
+    return text, False
+
+
+def _original_section(record: str, what: str) -> Optional[str]:
+    """의도 기록의 `## 원문` 절에 있는 사용자의 글 — 절 전체가 펜스 하나면 그 안의 글이다. 절이 없거나 비었으면 None."""
+    text = record.replace("\r\n", "\n")
+    fences = section6.fence_spans(text)
+    heads, pos = [], 0
+    for line in text.split("\n"):
+        if line.startswith("## ") and not any(a <= pos < b for a, b in fences):   # 요청 속의 제목 줄에서 끊지 않는다
+            heads.append((pos, line.rstrip(), pos + len(line) + 1))
+        pos += len(line) + 1
+    hits = [i for i, (_at, line, _next) in enumerate(heads) if line == ORIGINAL_HEADING]
+    if len(hits) > 1:
+        raise Stop(3, "의도 기록에 `%s` 절이 %d개다: %s" % (ORIGINAL_HEADING, len(hits), what))
+    if not hits:
+        return None
+    end = heads[hits[0] + 1][0] if hits[0] + 1 < len(heads) else len(text)
+    body = text[heads[hits[0]][2]:end].strip("\n")
+    if section6.fence_spans_in(body) == [(0, len(body))]:
+        lines = body.split("\n")
+        if len(lines) < 2 or set(lines[-1].strip()) != {lines[0].lstrip()[0]}:
+            raise Stop(3, "의도 기록의 `%s` 절 펜스가 닫히지 않았다: %s" % (ORIGINAL_HEADING, what))
+        body = "\n".join(lines[1:-1])
+    return body if body.strip() else None
+
+
+def _s1_item(original: Optional[str]) -> str:
+    if original is None:
+        return record_source.rs.anchor_line(record_source.FIRST_LABEL) + " " + NO_ORIGINAL
+    found = record_source.problems(original)
+    if found:
+        raise Stop(1, "원문에 brief 문법이 받지 않는 줄이 있어 그대로 싣지 못한다 — 원문 %s" % " · ".join(
+            "%d째 줄(%s)" % (n, record_source.reason_text(why)) for n, why in found))
+    return record_source.first_cell_item(original)
+
+
+def _short_texts(spec: str, title: str, stem: str, original: Optional[str]) -> tuple:
+    """(brief, audit, 상태 파일) 의 글. 설계문서에 있는 내용은 옮기지 않고 가리킨다."""
+    follow = "설계문서 %s 대로 한다" % spec
+    made = "> 설계문서 %s 에서 만든 짧은 brief 다. 설계문서의 내용은 옮기지 않았다.\n" % spec
+    seen = "여기 옮기지 않았다 — 설계문서를 본다."
+    brief = ("---\nname: %s\ntype: %s\naudit_file: %s.audit.md\nuser_sourced_items:\n  - id: C1\n    source: chosen\n"
+             "    status: confirmed\n    statement: \"%s\"\n---\n\n# %s\n\n%s"
+             % (stem, legacy_names.CONTEXT_BRIEF, stem, follow, title, made))
+    for head, body in (("0. 한눈에", follow + "."), ("1. Goal · Non-goal", seen),
+                       ("2. 제약", "- ☑ confirmed **C1** — " + follow), ("3. Open Questions", seen),
+                       ("4. External Landscape", seen), ("5. 기각 · Blind Spots", seen),
+                       ("6. 사용자 원문", _s1_item(original)), ("7. Next Action", "로드맵의 에픽 하나로 이어 간다.")):
+        brief += "\n## %s\n\n%s\n" % (head, body)
+    audit = ("---\ntype: %s\n---\n\n# %s — audit\n\n%s\n## 6. 사용자 원문\n\nbrief 의 같은 절이 전부다.\n"
+             % (legacy_names.CONTEXT_AUDIT, title, made))
+    state = "---\ntype: %s\n---\n\n# %s — 상태\n\n%s" % (legacy_names.CONTEXT_STATE, title, made)
+    try:
+        non_s, s_ids, _k = M.brief_universe(brief, audit)
+    except M.FormatError as exc:
+        raise Stop(1, "만들 brief 의 번호를 셀 수 없다: %s" % exc)
+    if (non_s, s_ids) != ({"C1"}, {"S1"}):
+        raise Stop(1, "만들 brief 의 번호가 C1 · S1 만이 아니다: %s" % " · ".join(sorted(non_s | s_ids, key=M.id_sort_key)))
+    return brief, audit, state
+
+
+def _existing(top: Path, brief: str, branch: Optional[str]) -> int:
+    """온전한 brief 가 있다 — 새로 만들지 않고, 셋 가운데 이 worktree 에 없는 것만 그 브랜치에서 옮긴다."""
+    if not brief.endswith(".md"):
+        raise Stop(3, "설계문서가 가리키는 brief 가 .md 파일이 아니다: %s" % brief)
+    missing = {}
+    for path in (brief,) + legacy_names.siblings(brief):
+        text, here = _here_or_committed(top, path, branch)
+        if not here:
+            missing[top / path] = text
+    _write_all(missing)
+    print("short-brief: EXISTING " + brief)
+    return 0
+
+
+def cmd_short_brief(a, root: Path) -> int:
+    top, spec_path = W.git_top(root), root / a.spec
+    if spec_path.suffix != ".md":
+        raise W.Usage("--spec 은 .md 파일이다: %s" % a.spec)
+    spec_text = _read(str(spec_path))
+    spec = W.rel(W.git_top(spec_path), spec_path)   # 설계문서는 다른 worktree 에 있을 수 있다
+    _head_end(spec_text.split("\n"), spec)
+    source = M.unquote(legacy_names.source_of(M.frontmatter(spec_text)))
+    original = None
+    if source:
+        path = _inside(source)
+        if path is None:
+            raise Stop(3, "설계문서의 %s 가 레포 상대경로가 아니다: %s" % (legacy_names.HEAD_KEY, source))
+        text, _here = _here_or_committed(top, path, a.from_branch)
+        kind = M.unquote(M.frontmatter(text).get("type", ""))
+        if legacy_names.kind_matches(kind, legacy_names.CONTEXT_BRIEF):
+            return _existing(top, path, a.from_branch)
+        if kind == record_source.INTENT_RECORD:
+            original = _original_section(text, path)
+            if original is None:
+                print("[spec-distill] 의도 기록에 `%s` 절이 없거나 비었다: %s" % (ORIGINAL_HEADING, path), file=sys.stderr)
+    if original is None and a.origin is not None:
+        original = _read(str(root / a.origin)).strip("\n")
+        original = original if original.strip() else None
+    stem = spec_path.stem
+    stem = (stem[:-len(DESIGN_TAIL)] if stem.endswith(DESIGN_TAIL) else stem) + legacy_names.CONTEXT_TAIL
+    brief = _folder(top, legacy_names.SETTING_KEY) + stem + ".md"
+    audit, state = legacy_names.siblings(brief)
+    taken = [p for p in (brief, audit, state) if os.path.lexists(str(top / p))]
+    if taken:
+        raise Stop(1, "같은 이름의 파일이 이미 있다 — %s" % " · ".join(taken))
+    texts = _short_texts(spec, doc_title(spec_text, spec_path.stem), stem, original)
+    _write_all({top / audit: texts[1], top / state: texts[2], top / brief: texts[0]})
+    print("short-brief: CREATED " + brief)
+    return 0
+
+
+def _write_all(files: dict) -> None:
+    """파일들을 모두 쓰거나, 실패하면 모두 쓰기 전대로 되돌린다."""
+    txn = W.Txn()
+
+    def body():
+        for path, text in files.items():
+            txn.ensure_dir(path.parent)
+            txn.write(path, text)
+
+    _transact(txn, body)
+
+
+# ── 설계문서 머리 ────────────────────────────────────────────────────────────
+
+def cmd_link_spec(a, root: Path) -> int:
+    roadmap, spec = _inside(a.roadmap), Path(os.path.realpath(str(root / a.spec)))
+    if roadmap is None:
+        raise W.Usage("--roadmap 은 레포 상대경로다: %r" % a.roadmap)
+    text = _read(str(spec), keep_newlines=True)
+    lines = text.split("\n")   # M.frontmatter 와 같은 줄 나눔
+    end, have = _head_end(lines, a.spec), M.frontmatter(text).get(ROADMAP_KEY)
+    if have is not None:
+        if M.unquote(have) != roadmap:
+            raise Stop(1, "`%s:` 줄에 다른 값이 있다: %s" % (ROADMAP_KEY, have or "빈 값"))
+        print("spec-link: PRESENT")
+        return 0
+    cr = "\r" if lines[0].endswith("\r") else ""
+    line = "%s: %s%s" % (ROADMAP_KEY, roadmap, cr)
+    new = ["---" + cr, line, "---" + cr, cr] + lines if end is None else lines[:end] + [line] + lines[end:]
+    _write_all({spec: "\n".join(new)})
+    print("spec-link: ADDED")
+    return 0
+
+
+# ── 작업 브랜치 놓기 ─────────────────────────────────────────────────────────
+
+def _changes(top: Path) -> list:
+    """커밋하지 않은 변경 — 추적하지 않는 파일도 센다."""
+    p = _git(top, "-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=normal")
+    if p.returncode != 0:
+        raise Stop(3, "커밋하지 않은 변경이 있는지 읽지 못했다: %s" % _said(p))
+    return [line[3:] for line in p.stdout.decode("utf-8", "replace").split("\n") if line]
+
+
+def _align_state(top: Path, state: str) -> None:
+    """상태 파일이 기본 브랜치의 것과 다르면 그것으로 맞춰 그 파일만 커밋한다. 실패하면 파일을 되돌리고 멈춘다."""
+    try:
+        default, _short, why = repo_defaults.default_branch(str(top))
+    except repo_defaults.SettingsError as exc:
+        raise Stop(3, str(exc))
+    if default is None:
+        raise Stop(3, why)
+    want, have = _blob(top, default, state), _blob(top, "HEAD", state)
+    if want is None:
+        print("[spec-distill] 기본 브랜치(커밋 %s)에 상태 파일이 없어 맞추지 않았다: %s" % (default[:8], state), file=sys.stderr)
+    if want is None or have is None or want == have:   # 작업 브랜치에 없으면 합칠 때 부딪칠 것도 없다
+        return
+    done = _git(top, "--literal-pathspecs", "checkout", "--quiet", default, "--", state)
+    if done.returncode == 0:
+        done = _git(top, "--literal-pathspecs", "commit", "--quiet", "--only", "-m", ALIGN_MESSAGE, "--", state)
+    if done.returncode != 0:
+        why = "상태 파일을 맞춘 커밋이 실패했다: %s" % _said(done)
+        back = _git(top, "--literal-pathspecs", "checkout", "--quiet", "HEAD", "--", state)
+        if back.returncode != 0:
+            raise Stop(3, "%s / %s 를 되돌리지 못했다: %s" % (why, state, _said(back)))
+        raise Stop(1, why)
+
+
+def _drop_worktree(top: Path, path: Path) -> Optional[str]:
+    """그 worktree 를 지우고 None, 지우지 않았으면 그 사유. 살피고 지우는 일은 리더의 정리와 같은 함수가 한다."""
+    if not os.path.lexists(str(path)):
+        return None
+    try:
+        L.require_user_worktree(top, path)
+        plan, held = L._plan_and_held(top, path, False)
+        for w in [] if held else plan:
+            L._remove_worktree(top, w, [])
+    except Exception as exc:   # 브랜치는 이미 놓았다 — 여기서 무엇이 실패해도 「놓지 않았다」 가 되지 않는다
+        return str(exc) if isinstance(exc, L.Fail) else "%s: %s" % (type(exc).__name__, exc)
+    return " / ".join(held) or None
+
+
+def cmd_release(a, root: Path) -> int:
+    top, state = W.git_top(root), None
+    if a.state is not None:
+        state = _inside(a.state)
+        if state is None:
+            raise W.Usage("--state 는 레포 상대경로다: %r" % a.state)
+    current = _current_branch(top)
+    if current != a.branch:
+        print("[spec-distill] 이 worktree 는 %s 를 쥐고 있지 않다(지금 %s) — 놓을 것이 없다"
+              % (a.branch, current or "브랜치 위가 아니다"), file=sys.stderr)
+    else:
+        changes = _changes(top)
+        if changes:
+            raise Stop(1, "커밋하지 않은 변경이 있다 — %s" % " · ".join(changes))
+        if state is not None:
+            _align_state(top, state)
+        done = _git(top, "switch", "--detach")
+        if _current_branch(top) == a.branch:
+            raise Stop(1, "브랜치를 놓지 못했다: %s" % _said(done))
+    line = "release: DONE"
+    if a.roadmap_worktree is not None:
+        path = root / a.roadmap_worktree
+        why = _drop_worktree(top, path)
+        if why:
+            line += " — 로드맵 worktree 를 지우지 않았다: %s (%s)" % (path, " / ".join(why.splitlines()))
+    print(line)
+    return 0
+
+
+# ── 갈 수 있는 레포 ──────────────────────────────────────────────────────────
+
+def cmd_usable(a, root: Path) -> int:
+    try:
+        gh_repo.origin_slug(str(root))
+        gh_repo.gh_exe()
+    except gh_repo.GhStop as exc:
+        raise Stop(1, str(exc))
+    print("leader-usable: YES")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="single_roadmap.py", description="에픽 하나짜리 로드맵을 만든다.")
+    ap = argparse.ArgumentParser(prog="single_roadmap.py", description="나누지 않은 일을 에픽 하나짜리 로드맵으로 넘긴다.")
     ap.add_argument("--root")
     sub = ap.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("make")
@@ -205,10 +545,23 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--paths", default=NONE)
     m.add_argument("--flow")
     m.add_argument("--output")
+    sub.add_parser("usable")
+    b = sub.add_parser("short-brief")
+    b.add_argument("--spec", required=True)
+    b.add_argument("--origin")
+    b.add_argument("--from", dest="from_branch")
+    k = sub.add_parser("link-spec")
+    k.add_argument("--spec", required=True)
+    k.add_argument("--roadmap", required=True)
+    e = sub.add_parser("release")
+    e.add_argument("--branch", required=True)
+    e.add_argument("--state")
+    e.add_argument("--roadmap-worktree")
     return ap
 
 
-COMMANDS = {"make": cmd_make}
+COMMANDS = {"make": cmd_make, "usable": cmd_usable, "short-brief": cmd_short_brief, "link-spec": cmd_link_spec,
+            "release": cmd_release}
 
 
 def main(argv=None) -> int:
@@ -220,10 +573,10 @@ def main(argv=None) -> int:
         print("[spec-distill] 사용법 오류 — %s" % exc, file=sys.stderr)
         return 2
     except Stop as exc:
-        print(VERDICT + "REFUSED %s" % exc)
+        print(STOPPED[a.cmd] + " " + " / ".join(str(exc).splitlines()))   # 사유가 여러 줄이어도 판결은 첫 줄 하나다
         return exc.rc
     except Exception as exc:   # 어떤 오류도 만든 것으로 내지 않는다 — 쓴 것은 run_txn 이 되돌렸다
-        print(VERDICT + "REFUSED 내부 오류 %s: %s" % (type(exc).__name__, exc))
+        print(STOPPED[a.cmd] + " 내부 오류 %s: %s" % (type(exc).__name__, exc))
         return 1
 
 
