@@ -1233,6 +1233,11 @@ nb t-both-gone v/n-t-both-same && g rm -q -- "$I1" && nc "과제 파일 지움" 
 unsure t-both-gone t-both "합친 자리가 둘이고 기록이 다름 — 끝 판이 과제 파일을 지움"
 nb t-both-torn v/n-t-both-same && put "$I1" "칸이 없는 글" && nc "과제 파일을 깨뜨림" || no "변이 브랜치 n-t-both-torn 을 만들지 못했다"
 unsure t-both-torn t-both "합친 자리가 둘이고 기록이 다름 — 끝 판의 과제 파일을 칸으로 가르지 못함"
+# 끝 판을 읽을 수 있으면 결정 기록을 판정하지 못해도 결정 기록 밖 칸은 이어서 본다
+nb t-both-goal v/n-t-both-same && goal_to E1 "결정 줄 없이 고친 목표" && nc "목표 고침" && TG="$(g rev-parse HEAD)" || no "변이 브랜치 n-t-both-goal 을 만들지 못했다"
+GMAIN=v/n-t-both-main gd n-t-both-goal > /dev/null
+assert_contains "$(cat "$T/gd.txt")" "거절 · 과제 파일 $I1 의 목표 칸을 커밋 ${TG:0:8} 가 \`결정\` 줄 없이 고쳤다" "AC42: 합친 자리가 둘이고 기록이 달라도 결정 줄 없이 고친 목표는 거절 사유로 나온다"
+assert_contains "$(cat "$T/gd.txt")" "$again" "AC42: 그때 결정 기록의 다시 합치라는 줄도 함께 나온다"
 # 합친 자리가 셋이고 하나에는 과제 파일이 없다 — git 이 어느 자리를 먼저 고르든 답이 같다
 for z in "2001-01-01T00:00:00Z" "2031-01-01T00:00:00Z"; do
   n="t-tri-${z%%-*}"
