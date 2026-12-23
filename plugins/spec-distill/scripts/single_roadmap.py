@@ -487,11 +487,18 @@ def cmd_link_spec(a, root: Path) -> int:
 # ── 작업 브랜치 놓기 ─────────────────────────────────────────────────────────
 
 def _changes(top: Path) -> list:
-    """커밋하지 않은 변경 — 추적하지 않는 파일도 센다."""
-    p = _git(top, "-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=normal")
+    """커밋하지 않은 변경 — 추적하지 않는 파일도 하나씩 센다. 이 레포에 등록된 다른 worktree 의 자리는 변경이 아니다."""
+    p = _git(top, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
     if p.returncode != 0:
         raise Stop(3, "커밋하지 않은 변경이 있는지 읽지 못했다: %s" % _said(p))
-    return [line[3:] for line in p.stdout.decode("utf-8", "replace").split("\n") if line]
+    entries = [e for e in p.stdout.decode("utf-8", "replace").split("\0") if e]
+    try:
+        others = {w["path"] for w in L.worktrees(top)}
+    except L.Fail:   # 목록을 모르면 거르지 않는다 — 안쪽 worktree 도 변경으로 보인다
+        others = set()
+    # git 은 안쪽 저장소를 펼치지 않고 `?? <경로>/` 한 줄로 낸다
+    return [e[3:] for e in entries
+            if not (e.startswith("?? ") and e.endswith("/") and str((top / e[3:]).resolve()) in others)]
 
 
 def _align_state(top: Path, state: str) -> None:

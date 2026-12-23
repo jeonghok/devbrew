@@ -599,6 +599,29 @@ class Release(unittest.TestCase):
         self.assertIn("feature/roadmap-x", git(self.main, "branch"))
         self.assertEqual(self.release("--roadmap-worktree", str(self.rm)), (0, "release: DONE"), self.err)
 
+    def inside(self):
+        """작업 worktree 안쪽에 단 로드맵용 worktree. 이 레포는 `.claude/` 를 무시하지 않는다."""
+        path = self.work / ".claude/worktrees/roadmap y"
+        git(self.main, "worktree", "add", "-q", "-B", "feature/roadmap-y", str(path), "trunk")
+        self.addCleanup(self.drop, path)
+        return path
+
+    def test_a_roadmap_worktree_inside_this_one_is_not_a_change(self):
+        path = self.inside()
+        self.assertEqual(self.release("--roadmap-worktree", str(path)), (0, "release: DONE"), self.err)
+        self.assertEqual((self.head(), path.exists()), ("", False))
+
+    def test_what_lies_beside_an_inner_worktree_is_still_a_change(self):
+        path = self.inside()
+        beside = path.parent
+        (beside / "left.txt").write_text("x\n", encoding="utf-8")
+        git(beside, "init", "-q", "other")                       # 등록되지 않은 안쪽 저장소
+        git(beside / "other", "commit", "-q", "--allow-empty", "-m", "x")
+        rc, out = self.release("--roadmap-worktree", str(path))
+        self.assertEqual((rc, out[:len("release: KEPT ")]), (1, "release: KEPT "), self.err)
+        self.assertEqual(("worktrees/left.txt" in out, "worktrees/other/" in out, path.name in out), (True, True, False), out)
+        self.assertEqual((self.head(), path.exists()), ("refs/heads/feature/work", True))
+
     def test_a_roadmap_worktree_holding_another_worktree_stays(self):
         exclude = self.main / ".git/info/exclude"
         exclude.parent.mkdir(exist_ok=True)
