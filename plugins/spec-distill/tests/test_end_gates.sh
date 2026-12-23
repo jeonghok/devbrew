@@ -41,7 +41,8 @@ assert_not_contains "$STEPB" '①/② 의 이름과 설명은' "AC17(정본): �
 B2="$(win "$FIN" '^#### B-2' '^#### ')"; B3="$(win "$FIN" '^#### B-3' '^#### ')"
 [ -n "$B2" ] && [ -n "$B3" ] && ok "양성 대조: B-2 · B-3 를 떴다" || no "B-2 · B-3 부재"
 # AC5 — 분해된 일의 이름 · 하나짜리 이름: 첫 이름이 「확정하고 이어서 …」 하나다
-assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 없음 | 확정하고 이어서 brainstorming |' "AC5: 하나짜리 brief · 둘째 질문 없음 행의 이름"
+assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 없음 · `leader-usable: YES` | 확정하고 이어서 리더 — 로드맵 PR 머지까지 |' "AC5: 하나짜리 brief · 둘째 질문 없음 행의 이름 — 리더로 넘길 수 있는 레포"
+assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 없음 · `YES` 가 아님 | 확정하고 이어서 brainstorming |' "AC5: 하나짜리 brief · 둘째 질문 없음 행의 이름 — 리더로 넘길 수 없는 레포"
 assert_not_contains "$B2" '확정하고 /compact 후 brainstorming' "AC5: 옛 「확정하고 /compact 후 brainstorming」 이름이 없다(양성 짝: 위 단언)"
 assert_not_contains "$B2" '확정하고 /new 후 brainstorming' "AC5: 옛 「확정하고 /new 후 brainstorming」 이름이 없다 — 「/new 후」 는 기타 칸이다(양성 짝: 위 단언)"
 assert_contains "$B2" '**나눈 일 — 이어 가는 게이트(선택지 셋).**' "AC5: 나눈 일은 이어 가는 게이트 문단으로 묻는다"

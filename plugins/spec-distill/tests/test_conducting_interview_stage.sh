@@ -115,14 +115,15 @@ b2_block="$(awk '/^#### B-2/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
 { [[ -n "$b2_block" ]] && grep -qF 'AskUserQuestion(' <<<"$b2_block"; } \
   && ok "AC20: Step B proceed 게이트가 AskUserQuestion 호출 (B-2 스코프)" \
   || no "AC20: B-2 블록에 AskUserQuestion( 호출이 없다"
-grep -qF '{label: "확정하고 이어서 brainstorming"' <<<"$b2_block" \
-  && ok "AC5: 첫 선택지 라벨 (확정하고 이어서 brainstorming, B-2 스코프)" \
-  || no "AC5: 「확정하고 이어서 brainstorming」 라벨이 B-2 게이트에 없다"
-# 순서와 개수: 첫 선택지가 「확정하고 이어서 brainstorming」 이고 선택지는 셋이다 — 이어서 라벨이 둘째 자리로 밀려도 위 grep 은 통과한다.
+grep -qF '{label: "확정하고 이어서 리더 — 로드맵 PR 머지까지"' <<<"$b2_block" \
+  && ok "AC5: 첫 선택지 라벨 (확정하고 이어서 리더 — 로드맵 PR 머지까지, B-2 스코프)" \
+  || no "AC5: 「확정하고 이어서 리더 — 로드맵 PR 머지까지」 라벨이 B-2 게이트에 없다"
+# 리더로 넘길 수 없는 레포의 첫 이름(확정하고 이어서 brainstorming)은 이름 표에 있다 — test_end_gates.sh 가 본다.
+# 순서와 개수: 첫 선택지가 「확정하고 이어서 리더 — 로드맵 PR 머지까지」 이고 선택지는 셋이다 — 이어서 라벨이 둘째 자리로 밀려도 위 grep 은 통과한다.
 lab_first="$(grep -F '{label:' <<<"$b2_block" | head -1)"
-grep -qF '확정하고 이어서 brainstorming"' <<<"$lab_first" \
-  && ok "AC5: 「확정하고 이어서 brainstorming」 이 첫 선택지다 (B-2 스코프)" \
-  || no "AC5: 첫 선택지가 「확정하고 이어서 brainstorming」 이 아니다 (${lab_first:-없음})"
+grep -qF '확정하고 이어서 리더 — 로드맵 PR 머지까지"' <<<"$lab_first" \
+  && ok "AC5: 「확정하고 이어서 리더 — 로드맵 PR 머지까지」 가 첫 선택지다 (B-2 스코프)" \
+  || no "AC5: 첫 선택지가 「확정하고 이어서 리더 — 로드맵 PR 머지까지」 가 아니다 (${lab_first:-없음})"
 assert_eq "$(grep -cF '{label:' <<<"$b2_block")" "3" "AC5: B-2 게이트의 선택지가 셋이다 (확정하고 이어서 · 확정 목록 수정 · brief만 종료)"
 grep -qF '{label: "확정하고 /compact 후' <<<"$b2_block" \
   && no "AC5: 옛 「확정하고 /compact 후 …」 라벨이 B-2 게이트에 남았다" \

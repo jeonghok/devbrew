@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# guards: plugins/spec-distill/references/single-roadmap.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md plugins/spec-distill/skills/spec-review/SKILL.md
+# guards: plugins/spec-distill/references/single-roadmap.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md
 """하나짜리 일을 리더로 넘기는 절차 글 — 이름 댄 명령과 펜스가 있는가, 행동을 정하는 문장이 남아 있는가."""
 import contextlib
 import io
@@ -22,8 +22,13 @@ def text(rel):
 DOC = text("references/single-roadmap.md")
 STEP3 = text("references/conducting-step-3.md")
 PR_MERGE = text("skills/roadmap-draft/references/pr-merge.md")
-FENCES = text("skills/roadmap-draft/SKILL.md") + PR_MERGE + text("skills/spec-review/SKILL.md")
+FINISHING = text("skills/context-build/references/finishing.md")
+SPEC_REVIEW = text("skills/spec-review/SKILL.md")
+DRAFT_SKILL = text("skills/roadmap-draft/SKILL.md")
+FENCES = DRAFT_SKILL + PR_MERGE + SPEC_REVIEW
 COMMAND = 'python3 "<SD>/scripts/single_roadmap.py" '
+NAMES = ("확정하고 이어서 리더 — 로드맵 PR 머지까지", "승인 — 이어서 리더, 로드맵 PR 머지까지")
+OLD = ("확정하고 이어서 brainstorming", "승인 — 이어서 계획 작성")
 
 
 # 아래 도우미는 찾는 것이 없거나 여럿이면 실패한다 — 빈 글이나 엉뚱한 자리가 단언을 통과시키지 않게.
@@ -146,6 +151,29 @@ class PrRefusal(unittest.TestCase):
         # 깨지면: 로드맵이 없는 커밋을 머지한 뒤 리더를 부르라고 안내한다
         self.assertIn("머지를 안내하지", paragraph_with(PR_MERGE, "- 이 절을 건너뜀 · `roadmap-pr: NONE`"))
         self.assertIn("머지를 안내하지", paragraph_with(PR_MERGE, "1. **PR 열기.**"))
+
+
+class Adopters(unittest.TestCase):
+    def test_both_gates_name_the_merge_and_keep_the_fallback_name(self):
+        # 깨지면: 사용자가 머지에 동의한 줄 모르고 고르거나, 리더를 쓸 수 없는 레포에서 갈 길이 없다
+        for doc, new, old in ((FINISHING, NAMES[0], OLD[0]), (SPEC_REVIEW, NAMES[1], OLD[1])):
+            with self.subTest(name=new):
+                self.assertIn(new, doc)
+                self.assertIn(old, doc)
+                self.assertIn("single-roadmap.md", doc)
+                self.assertIn("single_roadmap.py\" usable", doc)
+
+    def test_free_text_answers_follow_the_reference(self):
+        # 깨지면: 리더로 갈 일에서 「/new 후」 를 적은 사용자가 brainstorming 이나 writing-plans 줄을 받는다
+        for doc, start in ((FINISHING, "- **%s**" % NAMES[0]), (SPEC_REVIEW, "- `leader-usable: YES`")):
+            with self.subTest(start=start):
+                self.assertIn("그 파일의 「기타 칸」", item_with(doc, start))
+
+    def test_coming_back_from_roadmap_draft_goes_to_a_single_roadmap(self):
+        # 깨지면: 「spec 하나로」 로 돌아온 일이 brainstorming 줄로 끝나 미룬 것이 다시 묻힌다
+        back = section(DRAFT_SKILL, "## 되돌아가는 길")
+        self.assertIn("single-roadmap.md", back)
+        self.assertIn("single_roadmap.py\" usable", back)
 
 
 if __name__ == "__main__":

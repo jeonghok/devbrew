@@ -275,7 +275,21 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/roadmap-draft/references/pr-merge.md
      ```
 
   4. 한 커밋에 넣는다 — 결과물과, 바뀌었으면 상태 파일과 지운 파일(커밋돼 있던 것). 로드맵을 커밋한 뒤의 취소면 생성 기록의 파일 지우기 · 상태 파일의 두 절 비우기 · `분해됨` 줄 지우기를 한 커밋에 넣는다. 제목은 `docs(roadmap): <로드맵 폴더 이름> 나누지 않기로` 다. 경로를 정해 `git add -- <경로들>` 과 `git commit -q --only -m "<제목>" -- <같은 경로들>` 로 커밋한다 — 이미 stage 된 다른 파일을 끌어들이지 않는다. 지금 기본 브랜치 위거나 detached HEAD 면 커밋하지 않고 「커밋하지 않았다 — <사유>. 확인한 뒤 직접 커밋하라: <경로들>」 을 보인다.
-  5. 나누지 않은 일의 다음 단계 줄을 낸다 — 컨텍스트 쌓기가 나누지 않은 일에 내는 줄과 같은 글이다:
+  5. 리더로 넘길 수 있는 레포인지 본다.
+
+     ```bash
+     SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+     python3 "$SD/scripts/single_roadmap.py" usable
+     ```
+
+     - `leader-usable: YES` — 같은 턴에 아래 파일을 Read 로 읽고, 같은 결과물로 「컨텍스트 쌓기를 거친 일」 의 「만들기」 부터 따른다. 로드맵 PR 의 머지는 늘 묻는다. 4 에서 커밋하지 못했으면 만들지 않고 그 파일의 「되지 않을 때」 로 간다. 6 은 하지 않는다.
+     - `leader-usable: NO <이유>` 거나 그 줄이 없으면 — 로드맵을 만들지 않는다. 그 이유(줄이 없으면 받은 출력)를 한 줄로 보이고 6 으로 간다.
+
+     ```
+     Read ${CLAUDE_PLUGIN_ROOT}/references/single-roadmap.md
+     ```
+
+  6. 나누지 않은 일의 다음 단계 줄을 낸다 — 컨텍스트 쌓기가 리더로 넘기지 않는 일에 내는 줄과 같은 글이다:
 
      > `@<brief-path> 이 context brief 로 Skill superpowers:brainstorming 을 시작하라. 시작하기 전에 ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md 의 ## brainstorming 지시 절을 읽고 그 지시를 따른다 — 그 파일의 플러그인 루트 변수는 ${CLAUDE_PLUGIN_ROOT} 로 읽는다. 읽지 못하면 추측하지 말고 멈춰 보고한다.`
 
