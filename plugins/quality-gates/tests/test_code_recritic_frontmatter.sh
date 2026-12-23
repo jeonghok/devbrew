@@ -80,6 +80,8 @@ assert_file_grep "$A" '목적지는 `SUGGESTION` 하나뿐이다' "lower 의 목
 assert_file_grep "$A" '반드시 `evidence` 에 의도 출처나 diff 를 인용' "lower 에는 근거가 필요하다"
 # 고침 라운드 2 — 재비판자의 읽기 범위: 이 변경이 원인이라며 인용한 범위 밖 파일도 읽는다(AC27 이음매).
 assert_fixed "$body" '읽는 곳은 `<scope>` 의 파일이지만, finding 이 이 변경이 원인이라고 하면서 범위 밖 파일(예: 변경이 깬 호출자)을 인용하면 그 파일도 읽어 확인한다.' "본문: 범위 밖 인용 파일도 읽는다"
-assert_fixed "$(printf '%s\n' "$fm" | tr '\n' ' ' | tr -s ' ')" '이 변경이 원인이라며 범위 밖 파일을 인용하면 그 파일도 읽는다. 파일을 고치지 않는다(Law 2).' "frontmatter description 도 같은 읽기 범위를 말한다"
+assert_fixed "$(printf '%s\n' "$fm" | tr '\n' ' ' | tr -s ' ')" '이 변경이 원인이라며 범위 밖 파일을 인용하면 그 파일도 읽는다. 문제를 고친다는 변경의 남은 실패가 범위 밖 파일에 있다는 finding 도 그 파일을 읽어 그 입력이나 경로를 따라가 본다. 파일을 고치지 않는다(Law 2).' "frontmatter description 도 같은 읽기 범위를 말한다"
+assert_fixed "$body" '문제를 고친다는 변경의 남은 실패가 범위 밖 파일에 있다는 finding 도 그 파일을 읽어 그 입력이나 경로를 따라가 본다' "본문: 남은 실패의 파일도 읽는다"
+assert_fixed "$body" '같은 원인으로 아직 실패하는 입력이나 경로를 댄 finding 은 낮추지 않는다' "본문: 남은 실패를 댄 finding 은 낮추지 않는다"
 
 finish

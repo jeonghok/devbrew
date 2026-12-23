@@ -219,4 +219,11 @@ assert_fixed "$(gate_b_window)" '원인이 diff 의 hunk 인 범위 밖 finding(
   "관문 B — 원인이 hunk 인 범위 밖 finding 은 선재 결함이 아니다"
 assert_fixed "$(awk 'NR<=4' "$PROFILE")" 'finding 이 이 변경이 원인이라며 범위 밖 파일을 인용하면 그 파일도 읽는다.' "프로필 머리 — 범위 밖 인용 파일도 읽는다"
 
+# 증상만 막은 수정 — 남은 실패를 구체로 댄 finding 은 기각하지도 낮추지도 않는다.
+assert_fixed "$(gate_b_window)" '문제를 고친다는 변경에서, 같은 원인으로 아직 실패하는 입력이나 경로를 구체로 댄 finding 은 선재 결함이 아니다' "관문 B — 남은 실패는 선재 결함이 아니다"
+assert_fixed "$(gate_b_window)" '원인이 hunk 밖이나 변경 전 코드에 있다는 이유만으로 `reject` 하지 않는다' "관문 B — 원인의 자리로 기각하지 않는다"
+assert_fixed "$(gate_e_window)" '증상만 막았다는 finding 이 그런 입력이나 경로를 대지 못하면 `lower` 한다' "관문 E — 대지 못하면 낮춘다"
+assert_fixed "$(gate_e_window)" '근본 해결의 처방이 이 변경보다 크다는 것은 `lower` 의 근거가 아니다' "관문 E — 처방의 크기로 낮추지 않는다"
+assert_fixed "$(awk 'NR<=4' "$PROFILE")" '문제를 고친다는 변경의 남은 실패가 범위 밖 파일에 있다는 finding 도 그 파일을 읽어 그 입력이나 경로를 따라가 본다' "프로필 머리 — 남은 실패의 파일도 읽는다"
+
 finish
