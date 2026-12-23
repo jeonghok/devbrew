@@ -198,11 +198,11 @@ class Cli(unittest.TestCase):
         r = json.loads(out)
         self.assertEqual((rc, r["no_receiver"], r["receiver_unknown"]), (1, ["다"], []))   # 답 줄 없는 버림만 남는다
 
-    def test_impl_without_a_worktree_does_not_judge_drop_or_new_epic(self):   # 답 줄의 경로를 모른다 — 있다고도 없다고도 하지 않는다
+    def test_impl_without_a_worktree_does_not_judge_drop(self):   # 답 줄의 경로를 모른다 — 있다고도 없다고도 하지 않는다. 새 에픽 은 답 줄을 보지 않는다
         (self.tmp / "one.md").write_text("AC1: 구현됨 — x\n", encoding="utf-8")
         spec = self.tmp / "s.md"
         line = M.answer_line("2026-12-23", M.handoff_key("R5", "s.md", "나"), "버림", "버린다")
-        for rows, unknown in (([("나", "버림"), ("다", "E9")], 1), ([("가", "새 에픽"), ("다", "E9")], 1), ([("다", "E9")], 0)):
+        for rows, unknown in (([("나", "버림"), ("다", "E9")], 1), ([("가", "새 에픽"), ("다", "E9")], 0)):
             with self.subTest(rows):
                 spec.write_text("---\nroadmap: rm/roadmap.md\n---\n\n" + spec_with(rows, line), encoding="utf-8")
                 rc, out, _err = self.run_cbc("--impl", str(spec), str(self.tmp / "one.md"), "--json")

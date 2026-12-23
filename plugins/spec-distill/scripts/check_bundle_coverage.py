@@ -9,7 +9,7 @@
 `--acs` 는 그 AC 만 대조한다(`AC1~AC14 · AC39` 꼴). `--impl` 은 설계문서 frontmatter `roadmap:` 의 로드맵에서
 받는 곳 규칙(로드맵의 에픽 · `#<n>` · `새 에픽` · 답 줄 있는 `버림`)을 쓴다. `roadmap:` 이 없으면 `#<n>` 만 받는 곳이고,
 team 형식의 로드맵이면 `새 에픽` · `버림` 은 받는 곳이 아니다. 답 줄은 설계문서가 있는 worktree 기준 경로로 찾고, 그
-worktree 를 찾지 못하면 `새 에픽` · `버림` 은 「받는 곳 검사 불가」 다.
+worktree 를 찾지 못하면 `버림` 은 「받는 곳 검사 불가」 다.
 종료 코드 — 리뷰 전에 막을 것만 말한다: 0 빠진 번호 없음 · 1 빠진 번호 있음 · 2 사용법 오류 ·
 3 검사 불가(`ids:` 없음 · 표 깨짐 · `## 번호 대조` 절 없음 · 파일이나 brief · audit 을 못 읽음 · 내부 오류).
 얕은 답 · 받드는 에픽 없는 발화 · 셀 수 없음(로드맵을 못 읽음)은 종료 코드를 바꾸지 않는다 — 첫 줄의 개수와
@@ -738,10 +738,9 @@ def _without_receiver(spec_text: str, deferred: list, epic_ids, problem, spec_re
     if spec_rel is None and not spec_problem:
         return left(), "로드맵의 에픽 또는 PR 번호(#숫자) — 작업 트리의 로드맵으로 쟀다", []
     rule = "로드맵의 에픽 · #<번호> · 새 에픽 · 답 줄 있는 버림 — 작업 트리의 로드맵으로 쟀다"
-    if spec_problem:   # 답 줄이 이 문서의 것인지 모른다 — 버림 · 새 에픽 행을 정해졌다고도 받는 곳 없음으로도 단정하지 않는다
-        asked = any(recv in (RECEIVER_NEW, RECEIVER_DROP) for _item, _why, recv in deferred)
-        return left(RECEIVER_NEW, RECEIVER_DROP), rule, [spec_problem] if asked else []
     dropped = [item for item, _why, recv in deferred if recv == RECEIVER_DROP]
+    if spec_problem:   # 답 줄이 이 문서의 것인지 모른다 — 버림 행을 정해졌다고도 받는 곳 없음으로도 단정하지 않는다
+        return left(RECEIVER_NEW, RECEIVER_DROP), rule, [spec_problem] if dropped else []
     try:
         record = "\n".join(section_lines(spec_text, RECORD_HEADING) or []) if dropped else ""
     except FormatError as exc:   # 답 줄이 있는지 모른다 — 버림 행을 받는 곳 없음으로 단정하지 않는다
@@ -793,7 +792,7 @@ def _answer_path(spec_path: str) -> tuple:
     try:
         top = _toplevel(os.path.dirname(real))
     except SettingsError as exc:   # 「 — 」 뒤는 이 명령에 없는 --root 를 권하는 글이라 뗀다
-        return None, "설계문서의 worktree 를 찾지 못해 버림 · 새 에픽 의 답 줄을 맞추지 못했다: %s" % str(exc).partition(" — ")[0]
+        return None, "설계문서의 worktree 를 찾지 못해 버림 의 답 줄을 맞추지 못했다: %s" % str(exc).partition(" — ")[0]
     return Path(os.path.relpath(real, os.path.realpath(top))).as_posix(), None
 
 
