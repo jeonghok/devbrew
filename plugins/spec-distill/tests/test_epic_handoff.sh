@@ -22,7 +22,7 @@ case "$LINE" in
 esac
 ONE="$(printf '%s' "$LINE" | sed -e 's/^> `//' -e 's/`$//')"
 case "$ONE" in
-  "@<bundle-abs> 이 에픽 묶음으로 Skill superpowers:brainstorming 을 시작하라."*) ok "AC2: 줄이 @<bundle-abs> 첨부로 시작해 brainstorming 을 부른다" ;;
+  '@<bundle-abs> 이 에픽 묶음을 읽고 ${CLAUDE_PLUGIN_ROOT}/references/epic-briefing.md 대로 에픽을 먼저 설명하고, 사용자가 시작하자고 하면 Skill superpowers:brainstorming 을 시작하라(흐름: 칸의 흐름을 따르는 에픽이면 설명하고 기다리지 않는다).'*) ok "AC2: 줄이 @<bundle-abs> 첨부로 시작해 설명을 먼저 하고 brainstorming 을 부른다" ;;
   *) no "AC2: 줄의 머리가 다르다: $ONE" ;;
 esac
 for n in '승인된 로드맵 <roadmap-rel> 의 에픽 <epic-id> 다' '번호째' '## 번호 대조 표' 'source_intent 에 <bundle-rel>' \
@@ -74,7 +74,7 @@ assert_not_contains "$ONE" '묶음을 다시 나누지 않는다' "AC31: 나누�
 assert_contains "$ONE" '모델이 판단해 맞추거나 건너뛰고 그 이유를 보고한다' "AC31: 흐름에 없는 단계는 모델이 판단하고 이유를 보고한다"
 assert_not_contains "$ONE" '그 흐름이 정한 대로 한다' "AC31: 순환 문구가 없다(양성 짝: 위 줄)"
 # 계획 2 AC17 — team 형식의 넘김 줄(설계 §12 의 지시 넷). 「있는 넘김 줄은 하나 그대로」 는 위 인용 줄 수 단언이 잰다.
-assert_eq "$(grep -c '^> `@<intent-abs> 이 과제 파일로 Skill superpowers:brainstorming 을 시작하라' "$EH")" "1" "AC17: team 형식의 넘김 줄이 하나 있다"
+assert_eq "$(grep -cF '> `@<intent-abs> 이 과제 파일을 읽고 ${CLAUDE_PLUGIN_ROOT}/references/epic-briefing.md 대로 에픽을 먼저 설명하고, 사용자가 시작하자고 하면 Skill superpowers:brainstorming 을 시작하라(흐름: 칸의 흐름을 따르는 에픽이면 설명하고 기다리지 않는다).' "$EH")" "1" "AC17: team 형식의 넘김 줄이 하나 있다"
 TEAM_LINE="$(grep -m1 '^> `@<intent-abs> ' "$EH")"
 for lit in '원자료 <original-rel> 전체와 번호 파일 <sources-rel> 을 읽는다' '설계문서에 ## 원문 대조 표(칸: 원문 요소 · 설계 요소 · 그대로/바꿈 · 근거)를 두어' \
            '바꾼 것은 근거를 적거나 「작성자 제안」 으로 표시한다' 'source_intent 에 <intent-rel> 을' '--bundle <intent-rel>' '<place-sentence>' \
@@ -100,7 +100,7 @@ team_expected() { OLD="$LINE" python3 -I -c '
 import os, sys
 line = os.environ["OLD"]
 subs = [
-    ("@<bundle-abs> 이 에픽 묶음으로", "@<intent-abs> 이 과제 파일로"),
+    ("@<bundle-abs> 이 에픽 묶음을 읽고", "@<intent-abs> 이 과제 파일을 읽고"),
     ("이 묶음은 승인된 로드맵 <roadmap-rel> 의 에픽 <epic-id> 다",
      "이 과제 파일은 승인된 로드맵 <roadmap-rel>(team 형식)의 에픽 <epic-id> 다"),
     ("묶음을 다시 나눌 근거가 보이면", "과제를 다시 나눌 근거가 보이면"),

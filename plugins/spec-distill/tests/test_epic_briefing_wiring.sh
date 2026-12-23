@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# guards: plugins/spec-distill/references/epic-briefing.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-manual.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/epic-handoff.md
+#
+# 배경을 설명하는 자리마다 공용 문서 `references/epic-briefing.md` 를 가리키는가. 가리키는 자리와 경로만 잰다 —
+# 설명의 글자도, 지휘자가 실제로 설명하고 기다리는지도 재지 않는다.
+# Run (리포 루트에서): bash plugins/spec-distill/tests/test_epic_briefing_wiring.sh
+set -u
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+P=plugins/spec-distill
+# <자리>|<파일>|<그 줄에만 있는 글> — 그 글이 있는 줄이 정확히 하나이고, 그 줄이 공용 문서를 가리켜야 한다
+SITES='지휘 skill|references/conducting-step-3.md|설계를 시작하는 에픽마다
+손 지휘|references/conducting-manual.md|설계를 시작하는 에픽마다
+팀 형식|references/conducting-team.md|| 방향 확인 |
+시작 줄(기본)|references/epic-handoff.md|> `@<bundle-abs> 
+시작 줄(팀)|references/epic-handoff.md|> `@<intent-abs> '
+if [ "${1:-}" = "--emit-scanned" ]; then
+  { printf '%s\n' "$P/references/epic-briefing.md"; printf '%s\n' "$SITES" | cut -d'|' -f2 | sed "s#^#$P/#"; } | sort -u
+  exit 0
+fi
+. "$ROOT/shared/tests/assert.sh"
+[ -s "$ROOT/$P/references/epic-briefing.md" ] && ok "공용 문서가 있다" || no "공용 문서가 없다: references/epic-briefing.md"
+POINTER='(<SD>/references/|\$\{CLAUDE_PLUGIN_ROOT\}/references/|같은 폴더 `)epic-briefing\.md'
+while IFS= read -r row; do
+  name="${row%%|*}"; rest="${row#*|}"; file="${rest%%|*}"; key="${rest#*|}"
+  hit="$(grep -F -- "$key" "$ROOT/$P/$file" || true)"
+  assert_eq "$(printf '%s' "$hit" | grep -c '')" "1" "${name}: 자리가 ${file} 에 정확히 하나"
+  printf '%s\n' "$hit" | grep -qE "$POINTER" && ok "${name}: 공용 문서를 가리킨다" || no "${name}: ${file} 의 그 줄에 공용 문서 경로가 없다"
+done <<<"$SITES"
+finish
