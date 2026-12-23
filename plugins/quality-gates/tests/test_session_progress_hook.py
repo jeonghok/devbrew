@@ -87,13 +87,14 @@ class RegisteredHook(unittest.TestCase):
                 self.assertIn("확인하지 못했다", said)
 
     def test_hook_command_writes_no_bytecode(self):
-        """모듈을 가져와도 `.pyc` 를 남기지 않는다. 빈 PYTHONPYCACHEPREFIX 에 이 레포의 것이 생기는지로 본다."""
+        """모듈을 가져와도 `.pyc` 를 남기지 않는다. 빈 PYTHONPYCACHEPREFIX 에 이 플러그인의
+        hooks/ · scripts/ 것이 생기는지로 본다 — 레포 안 가상환경은 Python 이 켜질 때 제 .pyc 를 쓴다."""
         with tempfile.TemporaryDirectory() as empty, unittest.mock.patch.dict(os.environ):
             os.environ.pop("PYTHONDONTWRITEBYTECODE", None)   # 부모가 준 값으로 통과하지 않게
             rc, out = self.run_hook({"session_id": SID, "cwd": str(self.repo)}, PYTHONPYCACHEPREFIX=empty)
-            repo_side = Path(empty, *ROOT.parents[1].parts[1:])
+            ours = [Path(empty, *(ROOT / part).parts[1:]) for part in ("hooks", "scripts")]
             self.assertTrue(os.listdir(empty), "표준 라이브러리 것도 없다 — 환경변수가 훅까지 가지 않았다")
-            self.assertEqual(sorted(p.name for p in repo_side.rglob("*.pyc")), [])
+            self.assertEqual([p.name for side in ours for p in side.rglob("*.pyc")], [])
         self.assertEqual((rc, str(self.own_path) in out), (0, True))
 
     def test_hook_command_runs_from_path_with_space(self):

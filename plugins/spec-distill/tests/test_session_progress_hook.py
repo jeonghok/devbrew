@@ -84,7 +84,8 @@ class HookCommand(unittest.TestCase):
                 self.assertIn(why, self.context(out))
 
     def test_hook_command_writes_no_bytecode(self):
-        """`.pyc` 자리를 빈 폴더로 돌려 본다 — Python 마다 다른 기본 자리를 안 봐도 된다."""
+        """`.pyc` 자리를 빈 폴더로 돌려 본다 — Python 마다 다른 기본 자리를 안 봐도 된다.
+        이 플러그인의 hooks/ · scripts/ 것만 센다 — 레포 안 가상환경은 Python 이 켜질 때 제 것을 쓴다."""
         pycache = self.tmp / "pycache"
         pycache.mkdir()
         rc, out = self.run_hook({"session_id": SID, "cwd": str(self.repo)}, pycache=pycache)
@@ -92,7 +93,7 @@ class HookCommand(unittest.TestCase):
         self.assertIn(str(self.own_path), self.context(out))
         written = [str(p.relative_to(pycache)) for p in pycache.rglob("*.pyc")]
         self.assertTrue(written, "Python 이 켜지며 쓰는 표준 라이브러리 것도 없다 — 이 폴더가 훅에 전해지지 않았다")
-        ours = str(PLUGIN.parents[1]).lstrip("/") + "/"
+        ours = tuple(str(PLUGIN / part).lstrip("/") + "/" for part in ("hooks", "scripts"))
         self.assertEqual([name for name in written if name.startswith(ours)], [])
 
     def test_hook_command_runs_from_path_with_space(self):
