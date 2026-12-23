@@ -225,9 +225,9 @@ class Adopters(unittest.TestCase):
                 self.assertIn("그 파일의 「기타 칸」", item_with(doc, start))
 
     def test_second_question_answers_in_a_leader_repo_have_a_destination(self):
-        # 깨지면: 「brainstorming」 을 고른 일이 갈 곳을 모르거나, 머지를 밝히지 않은 이름으로 온 일이 묻지 않고 머지된다
+        # 깨지면: 둘째 질문에서 기본 설계 흐름을 고른 일이 갈 곳을 모르거나, 머지를 밝히지 않은 이름으로 온 일이 묻지 않고 머지된다
         item = item_with(FINISHING, "- **%s**" % NAMES[0])
-        plain = sentence_with(item, "「brainstorming」")
+        plain = sentence_with(item, "「리더 — 기본 설계 흐름으로」")
         self.assertIn("`--flow` 없이", plain)
         self.assertIn("「만들기」", plain)
         self.assertRegex(sentence_with(item, "「확정하고 이어서 다음 단계로」"), r"머지를 묻는다")

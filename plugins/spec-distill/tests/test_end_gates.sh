@@ -55,7 +55,7 @@ assert_not_contains "$B2" '확정하고 /compact 후 다음 단계로' "AC23: �
 assert_not_contains "$B2" '확정하고 /new 후 다음 단계로' "AC23: 옛 「확정하고 /new 후 다음 단계로」 이름이 없다(양성 짝: 위 단언)"
 for lit in '선택지 셋의 개수 · 순서는 어느 경우든 그대로' \
            '`${CLAUDE_PLUGIN_ROOT}/references/proceed-gate.md` 의 「둘째 질문(선택)」 대로' \
-           '「<모델의 제안>」 · 「brainstorming」' \
+           '판결이 `YES` 면 「리더 — 기본 설계 흐름으로」' '아니면 「brainstorming」' \
            '제안이 없으면 둘째 질문도 없다' '분해된 일에는 둘째 질문을 두지 않는다'; do
   assert_contains "$B2" "$lit" "AC23: B-2 «${lit}»"
 done
