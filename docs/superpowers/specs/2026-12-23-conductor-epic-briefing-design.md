@@ -28,6 +28,7 @@ source_intent: docs/superpowers/intent/2026-12-23-conductor-epic-briefing-brief-
 - 설명의 제목 · 틀 · 고정 문구, 설명의 글자를 확인하는 테스트.
 - brainstorming 처럼 다른 곳에서 만든 skill 고치기.
 - 설계 없는 흐름의 승인 바꾸기.
+- 설계 리뷰에서 「이 에픽 다시 설계」 를 골랐을 때 다시 설명하고 멈추기. 이미 설명을 들었고 지적을 막 본 뒤라 바로 설계 대화로 간다(D1.1).
 - 지휘자를 거치지 않고 컨텍스트 쌓기에서 brainstorming 으로 바로 가는 길(`references/brief-handoff.md`) 바꾸기(작성자 제안). 사용자가 방금 그 일의 배경을 함께 정리한 뒤이고, PR #507 이 머지되면 spec 하나짜리 일도 지휘자를 거친다.
 
 **이렇게 되면 실패다**
@@ -55,6 +56,8 @@ source_intent: docs/superpowers/intent/2026-12-23-conductor-epic-briefing-brief-
 ### 1. 공용 문서 `references/epic-briefing.md`
 
 아래 내용을 담는다. 문장은 구현 때 다듬을 수 있고 뜻은 바꾸지 않는다.
+
+제약의 넷은 설명 자체에 대한 지시다. 넘기기 · 팀 형식 · 섞지 않기 · 다른 다섯 자리는 설명을 어디서 하고 어디로 넘기는지를 정하는 줄이라 함께 담는다. 말하는 방식(§설계 5)은 여기에도 적지 않는다.
 
 **에픽 설계를 시작할 때**
 
@@ -85,9 +88,13 @@ source_intent: docs/superpowers/intent/2026-12-23-conductor-epic-briefing-brief-
 | 손 지휘 | `references/conducting-manual.md` 걸음 3 | 같은 한 줄 |
 | 팀 형식 | `references/conducting-team.md` 「방향 확인」 행 | 설계 대화 전에 설명으로 보내고 기다린다. 「남는 것」 칸에서 「설계 대화의 첫 메시지」 를 뺀다. 설계 없는 흐름의 `흐름 승인` 줄은 그대로다 |
 | 팀 형식의 걸음표 | `references/walk-table.md` 설계 흐름의 「방향 확인」 행 | 작업 방식 칸을 `superpowers:brainstorming` 에서 `—` 로. 걸음 이름과 차례는 그대로다 |
-| 직접 연 세션 | `references/epic-handoff.md` 의 줄 둘(기본 · 팀) | 첫 문장 「… 을 시작하라.」 바로 뒤에, 부르기 전에 설명하고 기다리라는 문장. 첫 문장의 글자는 테스트가 재므로 그대로 둔다 |
+| 직접 연 세션 | `references/epic-handoff.md` 의 줄 둘(기본 · 팀) | 첫 문장의 순서를 바꾼다 — 이 에픽을 먼저 설명하고, 사용자가 시작하자고 하면 brainstorming 을 시작한다. 줄 맨 앞의 첨부 표시는 그대로 둔다. `흐름:` 칸으로 brainstorming 대신 다른 흐름을 가는 에픽에는 걸리지 않는다고 그 문장에 적는다 |
 
 자리마다 적는 한 줄의 뜻은 이것이다 — 설계 대화를 시작하기 전에 `epic-briefing.md` 대로 에픽을 먼저 설명하고, 사용자가 시작하자고 할 때까지 기다린다.
+
+`tests/test_epic_handoff.sh` 가 시작 줄 둘의 첫 문장을 글자로 재므로 그 두 곳을 새 순서에 맞춰 함께 고친다. 첫 문장을 두고 뒤에 덧붙이지 않는 까닭은 접근 3 을 버린 까닭과 같다 — 「시작하라」 를 먼저 읽으면 설명이 설계 대화 안으로 들어간다.
+
+설계 리뷰에서 「이 에픽 다시 설계」 를 고른 길에는 걸지 않는다(D1.1). 공용 문서의 「때」 에 이 예외를 적는다.
 
 시작 줄은 붙여 넣는 글이라 공용 문서를 플러그인 절대경로 자리표(`${CLAUDE_PLUGIN_ROOT}`)로 가리킨다. 같은 줄이 이미 다른 reference 를 그렇게 가리킨다.
 
@@ -97,11 +104,13 @@ source_intent: docs/superpowers/intent/2026-12-23-conductor-epic-briefing-brief-
 |---|---|
 | 로드맵 승인 | `skills/roadmap-draft/SKILL.md` `## 4.` 의 승인 걸음 |
 | 다시 나누기 승인 | `references/redecompose.md` `## 3.` |
-| 쉬었다 이어 가는 설계 대화 | `references/conducting-resume.md` 「설계 대화 기록」 |
-| 머지 | `references/conducting-step-5.md` 의 머지 명령 줄 |
-| 컨텍스트 쌓기의 첫 질문 | `skills/context-build/SKILL.md` 라운드 규약 |
+| 쉬었다 이어 가는 설계 대화 | 이어 갈지 새로 시작할지를 말하라는 문장 둘 — `references/conducting.md` 「돌아온 첫 턴」 과 `references/conducting-resume.md` 「끊기 좋은 자리」. 두 곳에 같은 한 줄을 더한다 |
+| 머지 | `references/conducting-step-5.md` 의 머지 명령 줄과, 손 지휘의 `references/conducting-manual.md` 머지 명령 줄(D1.2) |
+| 컨텍스트 쌓기의 첫 질문 | `skills/context-build/SKILL.md` 라운드 규약의 질문 본문 설명 줄 |
 
 자리마다 배경을 붙이라는 한 줄과 공용 문서의 경로를 더한다.
+
+컨텍스트 쌓기의 배경은 첫 라운드의 질문 본문에 들어간다. 「지금 이해」 는 그대로다 — 한두 문장이라는 제한도, 사용자 문제 서술을 다시 쓰지 않는다는 규칙도 바꾸지 않고, 그 글자를 재는 테스트도 그대로 둔다. 배경은 사용자가 준 이슈나 문서가 무엇을 다루고 지금 어떻게 되어 있는지이지, 사용자의 말을 고쳐 쓴 것이 아니다.
 
 ### 4. 함께 맞출 것
 
@@ -250,3 +259,8 @@ source_intent: docs/superpowers/intent/2026-12-23-conductor-epic-briefing-brief-
 | «레포:conducting-team» | 반영 | §설계 2 |
 | «레포:epic-handoff» | 반영 | §설계 2 |
 | «레포:walk-table» | 반영 | §설계 2 |
+
+## 결정 기록
+
+- D1.1 · r1 · adopt · 00ba3d01#r1.1 · "고친다 — 다시 설계는 빼기" — 설계 리뷰에서 「이 에픽 다시 설계」 를 고르면 brainstorming 이 다시 시작되는데, 이때도 먼저 설명하고 기다리는지 문서가 정하지 않았다
+- D1.2 · r1 · adopt · 2afba20d#r1.1 · "고친다 — 손 지휘에도 넣기" — 머지할 때의 배경 설명은 지휘 skill 의 지시서에만 들어가고, 손으로 지휘하는 절차의 머지 안내는 빠져 있는데 빠졌다는 말이 없다
