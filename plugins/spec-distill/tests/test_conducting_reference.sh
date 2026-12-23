@@ -125,7 +125,8 @@ assert_not_contains "$(cat "$CDALL")" '/compact' "conducting*.md: /compact 가 �
 assert_not_contains "$(cat "$CDALL")" '압축을 권' "conducting*.md: 「압축을 권」 이 없다"
 assert_not_contains "$(cat "$CDALL")" 'spec 리뷰가 끝나 계획 agent 를 보낸 직후처럼 끊기 좋은 자리' "conducting*.md: 「끊기 좋은 자리는 spec 리뷰가 끝나 계획 agent 를 보낸 직후」 문장이 없다"
 assert_contains "$(cat "$CDALL")" '압축이나 비우기 뒤에는 읽은 것으로 치지 않는다' "conducting*.md: 압축 · 비우기 뒤 회복 규칙은 남는다(양성 짝)"
-for lit in '(a) 사람에게 보일 요약' 'writing-plans 가 끝에 묻는 계획 검토' '선택지를 빠뜨리지 않고' '원문의 추천임을 알리며' '「고르면 무엇이 달라지나」(그대로 두면 · 고치면)' '원문의 선택지와 섞지 않는다' '사용자 답은 원문 라벨 글자 그대로' '같은 agent 에 돌려보내 이어 가게 한다' '이유를 설계문서 `## 지휘 기록` 에 적는다'; do
+for lit in '(a) 사람에게 보일 요약' 'writing-plans 가 끝에 묻는 계획 검토' '선택지를 빠뜨리지 않고' '원문의 추천임을 알리며' '「고르면 무엇이 달라지나」(그대로 두면 · 고치면)' '원문의 선택지와 섞지 않는다' '사용자 답은 원문 라벨 글자 그대로' '같은 agent 에 돌려보내 이어 가게 한다' '이유를 설계문서 `## 지휘 기록` 에 적는다' \
+           '결정에 필요한 배경과 선택지에 붙은 조건을 함께 전한다' '원문에 선택지가 없어' '질문이나 선택지를 만들었으면 돌려줄 원문 라벨이 없으니 사용자가 정한 내용을 돌려준다'; do
   once 4 "$lit"
 done
 for lit in '라벨(돌려줄 값) · skill 자신의 「(권장)」 표시와 사용자 답은 글자 그대로' '사용자 답은 글자 그대로 같은 agent 에 돌려보내'; do
