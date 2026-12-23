@@ -298,7 +298,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/roadmap-draft/references/pr-merge.md
        ```
        Read ${CLAUDE_PLUGIN_ROOT}/references/single-roadmap.md
        ```
-     - `leader-usable: NO <이유>` 거나 그 줄이 없으면 — 로드맵을 만들지 않는다. 그 이유(줄이 없으면 받은 출력)를 한 줄로 보이고 7 로 간다.
+     - `leader-usable: NO <이유>` 거나 그 줄이 없으면 — 로드맵을 만들지 않는다. 그 이유(줄이 없으면 받은 출력)를 보이고 7 로 간다.
 
   7. 나누지 않은 일의 다음 단계 줄을 낸다 — 컨텍스트 쌓기가 리더로 넘기지 않는 일에 내는 줄과 같은 글이다:
 
