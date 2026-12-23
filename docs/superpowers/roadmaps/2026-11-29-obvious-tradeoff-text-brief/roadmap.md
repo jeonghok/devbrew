@@ -89,13 +89,13 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 묶음: E10.md
 - 경로 예약: plugins/spec-distill/skills/spec-review/, plugins/spec-distill/skills/roadmap-draft/, plugins/spec-distill/skills/roadmap-status/, shared/docreview/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/scripts/, plugins/quality-gates/scripts/, plugins/spec-distill/tests/, plugins/quality-gates/tests/, shared/tests/, docs/testing.md, docs/removed-tests.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json
 
-### E11 — quality-gates 와 project-init 의 화면 글 지시 걷기
-- 의도: quality-gates 와 project-init 이 판정 보고 · 질문 · 알림의 글자와 모양을 정하지 않게 한다
-- 범위: 한다: quality-gates 의 skill · 참고 문서 · agent 정의 · 스크립트와 project-init 의 skill 에서 E4 가 걷고 남은 화면 글 지시(빠지거나 실패했을 때 내는 고정 문장 · 「그대로 보인다」 · 질문 틀 · 리뷰어가 쉬운 한 문장을 따로 쓰게 하는 장치)를 걷기 — 걷기 전에 알릴 사실의 목록을 뽑아 남기고 글자만 뗀다, 남길 것의 기준(보안과 동의에 닿는 질문 · 스크립트가 글자로 읽는 이름과 줄 · 실패와 경고를 빠뜨리지 않는 것 · 무엇을 언제 묻고 알리는지)을 설계에 적고 자리마다 가르기, 조사에서 가르지 못한 자리(실행 승인과 낮춘 지적 되올리기 질문의 「추천을 달지 않는다」 · 리뷰어 수와 모델 등급을 알리는 줄 · project-init 이 사용자 레포에 심는 PR 과 커밋 글 규칙 등)는 실제 문장을 보이고 사용자가 정하기, 걷는 문장을 글자로 무는 테스트는 표를 보여 승인받고 정리하기, 리뷰어 역할 파일의 문장은 따로 갈라 승인받고 보안 리뷰 거치기 / 안 한다: 걷어낸 자리에 새 문장 · 틀 · 검사를 넣기, 스크립트가 글자로 읽는 이름과 줄 바꾸기, 동작(무엇을 언제 하는가) 바꾸기
+### E11 — quality-gates 의 화면 글 지시 걷기
+- 의도: quality-gates 가 판정 보고 · 질문 · 알림의 글자와 모양을 정하지 않게 한다
+- 범위: 한다: quality-gates 의 skill · 참고 문서 · agent 정의 · 스크립트에서 E4 가 걷고 남은 화면 글 지시(빠지거나 실패했을 때 내는 고정 문장 · 「그대로 보인다」 · 질문 틀 · 리뷰어가 쉬운 한 문장을 따로 쓰게 하는 장치)를 걷기 — 걷기 전에 알릴 사실의 목록을 뽑아 남기고 글자만 뗀다, 남길 것의 기준(보안과 동의에 닿는 질문 · 스크립트가 글자로 읽는 이름과 줄 · 실패와 경고를 빠뜨리지 않는 것 · 무엇을 언제 묻고 알리는지)을 설계에 적고 자리마다 가르기, 조사에서 가르지 못한 자리(실행 승인과 낮춘 지적 되올리기 질문의 「추천을 달지 않는다」 · 리뷰어 수와 모델 등급을 알리는 줄 등)는 실제 문장을 보이고 사용자가 정하기, 걷는 문장을 글자로 무는 테스트는 표를 보여 승인받고 정리하기, 리뷰어 역할 파일의 문장은 따로 갈라 승인받고 보안 리뷰 거치기 / 안 한다: project-init 의 화면 글 지시 걷기(사용자가 2026-12-24 에 이 에픽에서 뺐다), 걷어낸 자리에 새 문장 · 틀 · 검사를 넣기, 스크립트가 글자로 읽는 이름과 줄 바꾸기, 동작(무엇을 언제 하는가) 바꾸기
 - 의존: E3, E4
 - 브랜치: feature/qg-text-strip
 - 묶음: E11.md
-- 경로 예약: plugins/quality-gates/skills/, plugins/quality-gates/references/, plugins/quality-gates/agents/, plugins/quality-gates/scripts/, plugins/quality-gates/tests/, plugins/project-init/, shared/codex/, shared/adjudication/, shared/tests/, docs/removed-tests.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
+- 경로 예약: plugins/quality-gates/skills/, plugins/quality-gates/references/, plugins/quality-gates/agents/, plugins/quality-gates/scripts/, plugins/quality-gates/tests/, shared/codex/, shared/adjudication/, shared/tests/, docs/removed-tests.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/tests/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json
 
 ## 지휘 절차
 
@@ -154,6 +154,11 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 바뀜: 바뀐 에픽 E8 「승인 — 계획 담당자에게」
 - 원문:
   - 「승인 — 계획 담당자에게」
+
+### 2026-12-24 · E11 에서 project-init 을 빼고(그 플러그인을 없애기로 했다), 걷는 칸을 읽는 지휘 문서와 spec-distill 의 테스트 · 판 파일을 경로 예약에 더한다
+- 바뀜: 바뀐 에픽 E11 「뺀다 (권장)」
+- 원문:
+  - 「뺀다 (권장)」
 
 ## 위험 번호표
 

@@ -6,9 +6,8 @@
 # 자리 하나(= `subagent_type` 을 담은 펜스 하나)에 대해:
 #  - 펜스 안 `Agent(` 뒤에 `model:` 로 시작하는 줄 · `effort:` 로 시작하는 줄이 정확히 하나씩이고(값이 무엇이든 센다 —
 #    둘째 `model:` 줄도 RED), 그 값은 tier_line 의 첫째 · 둘째 낱말 자리표다.
-#  - 펜스 안에 그 자리의 기본 등급 주석(한국어 이름 + 키)과 옮겼을 때의 알림 줄 · 두 칸을 빼는 경우.
-#    알림 줄은 `[모델 등급] <agent>: <기본> → <고른 등급> — <이유>` 이고 <agent> 는 행의 subagent_type 에서
-#    만든다(마지막 `:` 뒤 · `general-purpose` 는 「qg 담당자」). `[모델 등급] ` 은 펜스에 한 번만 있다.
+#  - 펜스 안에 그 자리의 기본 등급 주석(한국어 이름 + 키)과 두 칸을 빼는 경우. merge-prep.md 행이면
+#    `[모델 등급] ` 머리도 있다 — 머지 준비 담당자가 그 머리로 결과 파일에 적고 리더가 그 머리로 찾는다.
 #  - 판정 행이면 바닥 문장이 있고, 판정이 아닌 행이면 없다(뒤집힌 표지도 RED).
 #  - 바로 앞 펜스가 bash 펜스이고, 첫 줄이 루트 가드, 그 가드 변수로 같은 등급 키를 묻는 tier_line 줄과
 #    알림 · 대체 줄이 있다. 예외 하나: 루트를 `<SD>` 자리표로 정의한 지휘 reference(qg-review.md)는 그
@@ -24,7 +23,7 @@
 #
 # 양성 대조는 같은 판정기를 바꾼 사본에 돌려 RED 가 나는지 본다(effort 줄 삭제 · tsv 밖 펜스 ·
 # 틀린 등급 · 뒤집힌 판정 표지 · 앞 bash 펜스의 등급 불일치 · 둘째 model 줄 · 따옴표 없는 tsv 밖 펜스 ·
-# 알림 줄의 다른 agent 이름 · qg 자리의 effort 줄 삭제).
+# qg 자리의 effort 줄 삭제 · merge-prep.md 자리의 `[모델 등급] ` 머리 삭제).
 #
 # qg 쪽 단언 셋(설계 §5 · AC9): quality-pipeline Step 3 첫 펜스를 실제로 돌려 리뷰어 모델 알림 줄이 등급 모듈의
 # 출력을 보이는지(읽지 못하면 agent 정의에 적힌 모델 · 없으면 하위 agent 기본 모델 설정이나 세션 모델 + 사유) · 외부 리뷰어 문장 · README 의 설정 안내.
@@ -110,14 +109,10 @@ def check_site(path, sub, tier, judge, fl, idx, text, bad):
     others = [t for t in KO if t != tier and "등급: %s(%s)." % (KO[t], t) in joined]
     if others:
         bad.append("%s — 다른 기본 등급 주석이 함께 있다: %s" % (where, others))
-    short = "qg 담당자" if sub == "general-purpose" else sub.rsplit(":", 1)[-1]
-    notice = "`[모델 등급] %s: %s → <고른 등급> — <이유>`" % (short, KO[tier])
-    if notice not in joined:
-        bad.append("%s — 알림 줄의 agent 이름 · 기본 등급이 행과 다르다: 「%s」 가 없다" % (where, notice))
-    n_notice = joined.count("[모델 등급] ")
-    if n_notice != 1:
-        bad.append("%s — 펜스에 `[모델 등급] ` 이 %d번(정확히 1)" % (where, n_notice))
-    for need in ("[모델 등급] ", "→ <고른 등급> — <이유>", "등급 모듈이 값을 내지 못했으면 두 칸을 뺀다"):
+    needs = ["등급 모듈이 값을 내지 못했으면 두 칸을 뺀다"]
+    if path.endswith("/merge-prep.md"):
+        needs.append("[모델 등급] ")
+    for need in needs:
         if need not in joined:
             bad.append("%s — 「%s」 가 없다" % (where, need))
     if judge == "판정" and FLOOR not in joined:
@@ -307,10 +302,9 @@ elif mode == "literal-model":  # 자리표 대신 글자 값
     lines[model_at] = ind + 'model: "<글자 값>",'
 elif mode == "no-effort":
     del lines[next(i for i in range(at, end) if lines[i].strip().startswith("effort:"))]
-elif mode == "other-name":     # 알림 줄의 agent 이름만 다른 이름으로
-    short = sub.rsplit(":", 1)[-1]
-    k = next(i for i in range(at, end) if "[모델 등급] %s: " % short in lines[i])
-    lines[k] = lines[k].replace("[모델 등급] %s: " % short, "[모델 등급] zz-other: ")
+elif mode == "no-mark":        # 펜스에서 `[모델 등급] ` 머리만
+    k = next(i for i in range(at, end) if "[모델 등급] " in lines[i])
+    lines[k] = lines[k].replace("[모델 등급] ", "")
 with open(out, "w", encoding="utf-8") as fh:
     fh.write("\n".join(lines))
 PY
@@ -332,11 +326,12 @@ run_check "$TSV" "$first_file" "$TMPD/bare.md"
 assert_eq "$chk_rc" "4" "대조: 따옴표 없는 tsv 밖 subagent_type 펜스도 RED"
 assert_contains "$(cat "$TMPD/out.txt")" "spec-distill:zz-bare — tsv 에 없는" "대조: 그 RED 의 사유가 따옴표 없는 그 펜스다"
 
-# 8) 틈 3 — 알림 줄의 agent 이름만 다른 이름으로 바꾼 사본
-mutate "$first_file" "$first_sub" other-name "$TMPD/other-name.md"
-run_check "$TSV" "$first_file" "$TMPD/other-name.md"
-assert_eq "$chk_rc" "4" "대조: 알림 줄의 agent 이름이 행과 다르면 RED"
-assert_contains "$(cat "$TMPD/out.txt")" "알림 줄의 agent 이름 · 기본 등급이 행과 다르다" "대조: 그 RED 의 사유가 알림 줄의 이름이다"
+# 8) 통합 리뷰어 자리 — merge-prep.md 펜스에서 `[모델 등급] ` 머리만 지운 사본
+mp_file="plugins/spec-distill/skills/epic-conductor/references/merge-prep.md"
+mutate "$mp_file" "spec-distill:integration-reviewer" no-mark "$TMPD/no-mark.md"
+run_check "$TSV" "$mp_file" "$TMPD/no-mark.md"
+assert_eq "$chk_rc" "4" "대조: merge-prep.md 펜스에서 [모델 등급] 머리를 지운 사본은 RED"
+assert_contains "$(cat "$TMPD/out.txt")" "「[모델 등급] 」 가 없다" "대조: 그 RED 의 사유가 [모델 등급] 머리다"
 
 # 9) qg 자리 — 보안 리뷰어 펜스의 effort 줄을 지운 사본
 qg_file="plugins/quality-gates/skills/quality-pipeline/SKILL.md"
