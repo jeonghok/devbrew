@@ -30,6 +30,10 @@ def row(state, giver="E1", recv="E2", old=False, item="항목 하나", reason="�
             "basis": "근거", "spec": "docs/s.md", "old": old, "bundle": None}
 
 
+def block(**more):
+    return dict({"id": "E2", "kind": "bundle", "stage": "머지됨", "reason": "", "specs": [], "extras": {}}, **more)
+
+
 def verdict(handoffs, **more):
     rep = {"handoffs": handoffs, "unknown_reasons": [], "format_errors": [], "blocks": []}
     rep.update(more)
@@ -78,7 +82,7 @@ class Verdict(unittest.TestCase):
                  ("사유가 넘김 없음보다 앞", dict(handoffs=None, unknown_reasons=[gone]), gone),
                  ("형식 깨짐", dict(handoffs=[], format_errors=["머리 없음"]), "머리 없음"),
                  ("셀 수 없음 + 열림", dict(handoffs=[row("열림"), row("셀 수 없음")]), "셀 수 없음"),
-                 ("단계를 못 센 에픽", dict(handoffs=[], blocks=[{"id": "E2", "stage": "알 수 없음", "reason": "ref 를 읽지 못했다"}]),
+                 ("단계를 못 센 에픽", dict(handoffs=[], blocks=[block(stage="알 수 없음", reason="ref 를 읽지 못했다")]),
                   "ref 를 읽지 못했다"),
                  ("새 형식", dict(handoffs=[], layout="team"), "아직 지원하지 않는다"))
         for name, rep, why in cases:
@@ -88,8 +92,33 @@ class Verdict(unittest.TestCase):
                 self.assertTrue(lines[0].startswith("finish-check: UNKNOWN "), lines)
                 self.assertIn(why, lines[0])
 
+    def test_merged_epic_without_its_documents_is_unknown(self):   # 못 찾은 문서의 미룸 표에 무엇이 있었는지 모른다
+        gone, kept = "docs/gone.md", "docs/kept.md"
+        cases = (("묶음", block(), "E2 의 설계문서"),
+                 ("브랜치", block(kind="branch"), "E2 의 설계문서"),
+                 ("일부 머지", block(stage="일부 머지 1/2"), "E2 의 설계문서"),
+                 ("산출물 하나도 없음", block(extras={"산출물": gone}), gone),
+                 ("산출물 일부만 있음", block(specs=[kept], extras={"산출물": "%s · `%s`" % (kept, gone)}), gone))
+        for name, b, why in cases:
+            with self.subTest(name):
+                rc, lines = verdict([], blocks=[b])
+                self.assertEqual(rc, 3, lines)
+                self.assertEqual(len(lines), 1, lines)
+                self.assertIn("E2", lines[0])
+                self.assertIn(why, lines[0])
+                self.assertNotIn(kept, lines[0])
+
+    def test_epics_with_nothing_missing_are_not_unknown(self):
+        kept = ["docs/a.md", "docs/b.md"]
+        for name, b in (("결정 에픽은 설계문서가 없다", block(kind="decision", stage="끝남")),
+                        ("설계문서가 있다", block(specs=["docs/s.md"])),
+                        ("산출물이 모두 있다", block(specs=kept, extras={"산출물": "docs/a.md, `docs/b.md`"})),
+                        ("머지 전", block(stage="준비"))):
+            with self.subTest(name):
+                self.assertEqual(verdict([], blocks=[b]), (0, ["finish-check: DONE"]))
+
     def test_uncounted_stage_says_the_stage_was_not_read(self):   # 넘김을 못 읽었다고 말하지 않는다 — 못 센 것은 단계다
-        _rc, lines = verdict([], blocks=[{"id": "E2", "stage": "알 수 없음", "reason": "ref 를 읽지 못했다"}])
+        _rc, lines = verdict([], blocks=[block(stage="알 수 없음", reason="ref 를 읽지 못했다")])
         self.assertIn("E2 의 단계", lines[0])
         self.assertNotIn("넘김", lines[0])
 

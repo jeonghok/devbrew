@@ -1606,6 +1606,8 @@ assert_not_contains "$(warns "$T/rm3h.json" K2)" "받는 곳 없는 미룸" "답
 sub_file docs/rm3/roadmap.md 'source_brief: docs/br/b.md\n' 'source_brief: docs/br/b.md\nunconfirmed_before: M2\n'
 g add -- docs && g commit -qm "rm3 받는 에픽만"; rm3_status "$T/rm3i.json"
 assert_eq "$(hstate "$T/rm3i.json" "머지 일" "(h['state'], h['old'])")" "('처리됨', False)" "받는 에픽만 unconfirmed_before 에 있으면 옛 처리됨이 아니다"
+M2SPEC=docs/superpowers/specs/m2-design.md   # M2 는 이미 머지됐다 — 설계문서가 없으면 finish-check 가 rc 3 이다
+spec_doc docs/rm3/M2.md "C1 · S1" > "$W/$M2SPEC"; g add -- docs && g commit -qm "m2 설계"
 sub_file docs/rm3/roadmap.md 'unconfirmed_before: M2\n' 'unconfirmed_before: K2, M2\n'
 g add -- docs && g commit -qm "rm3 둘 다"; rm3_status "$T/rm3j.json"
 assert_eq "$(hstate "$T/rm3j.json" "머지 일" "(h['state'], h['old'])")" "('처리됨', True)" "준 에픽 · 받는 에픽이 둘 다 있으면 옛 처리됨이다"
@@ -1613,8 +1615,6 @@ assert_eq "$(hstate "$T/rm3j.json" "머지 일" "(h['state'], h['old'])")" "('�
 out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
 assert_eq "$rc:$(printf '%s\n' "$out" | head -n 1)" "1:finish-check: OPEN 1" "새 에픽 기다림이 남으면 finish-check 는 OPEN"
 assert_contains "$out" "새 에픽 기다림 · K2" "OPEN 의 줄이 남은 행을 보인다"
-M2SPEC=docs/superpowers/specs/m2-design.md
-spec_doc docs/rm3/M2.md "C1 · S1" > "$W/$M2SPEC"; g add -- docs && g commit -qm "m2 설계"
 pr_merge 31 feature/k2
 sub_file "$K2SPEC" '| 새로 할 일 | 이유 | 새 에픽 |' '| 새로 할 일 | 이유 | M2 |'
 ledger handoff-confirm --spec "$W/$M2SPEC" --giver K2 --giver-spec "$W/$K2SPEC" --item "새로 할 일" --basis "src/m2a.txt" >/dev/null 2>&1; rc=$?
@@ -1624,6 +1624,22 @@ assert_eq "$(hstate "$T/rm3k.json" "새로 할 일" "h['state']")" "확인됨" "
 out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
 assert_eq "$rc:$(printf '%s\n' "$out" | head -n 1)" "0:finish-check: DONE" "남은 처리됨이 옛 쌍뿐이면 finish-check 는 DONE"
 assert_contains "$out" "버릴 일 · 값이 작다" "DONE 이 버린 항목과 이유를 보인다"
+# 머지된 에픽의 문서를 기본 브랜치에서 찾지 못하면 그 미룸 표를 읽지 못한 것이다 — 끝난 것으로 치지 않는다
+sub_file docs/rm3/roadmap.md '산출물: docs/research/o1.md\n' '산출물: docs/research/o1.md · docs/research/o2.md\n'
+g add -- docs && g commit -qm "o1 산출물 둘"; pr_merge 32 feature/o1; rm3_status "$T/rm3m.json"
+assert_eq "$(stage "$T/rm3m.json" O1):$(js "$T/rm3m.json" "r['unknown_reasons']")" "머지됨:[]" "픽스처: O1 은 머지됐고 상태 계산에는 읽지 못한 사유가 없다"
+out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
+assert_eq "$rc" "3" "산출물 가운데 일부만 있으면 finish-check 는 UNKNOWN(rc 3)"
+assert_contains "$out" "docs/research/o2.md" "없는 산출물의 경로를 보인다"
+sub_file docs/rm3/roadmap.md ' · docs/research/o2.md\n' '\n'
+g add -- docs && g commit -qm "o1 산출물 하나"; rm3_status "$T/rm3m.json"
+out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
+assert_eq "$rc:$(printf '%s\n' "$out" | head -n 1)" "0:finish-check: DONE" "산출물이 모두 있으면 finish-check 는 DONE"
+mkdir -p "$W/docs/archive"; g mv "$K2SPEC" docs/archive/k2-design.md; g commit -qm "k2 설계문서 옮김"; rm3_status "$T/rm3m.json"
+out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
+assert_eq "$rc" "3" "머지된 에픽의 설계문서를 옮겨 찾지 못하면 finish-check 는 UNKNOWN(rc 3)"
+assert_contains "$out" "K2 의 설계문서" "설계문서를 찾지 못한 에픽을 보인다"
+g revert --no-edit HEAD >/dev/null
 # 준 에픽의 지휘 기록을 읽지 못하면 답 줄이 있는지 모른다 — 받는 곳 없음이 아니라 셀 수 없음이다
 printf '\n## 지휘 기록\n\n- 메모\n' >> "$W/$K2SPEC"
 g add -- docs && g commit -qm "k2 지휘 기록 머리 둘"; rm3_status "$T/rm3l.json"; rc=$?
