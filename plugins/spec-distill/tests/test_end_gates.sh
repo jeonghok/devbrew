@@ -152,8 +152,8 @@ grep -qxF 'next_phase: superpowers:brainstorming   # 기본 다음 단계 — �
   && ok "AC18: 템플릿 next_phase 가 기본 다음 단계라고 말한다" || no "AC18: 템플릿 next_phase 주석 부재"
 assert_contains "$(flat "$TPL")" '§7 대로 기본 다음 단계(brainstorming 해답공간)로' "AC18: 템플릿 정의 문장"  # Ruling: 옛 문장 그대로 — 「(brainstorming 해답공간)」 을 다른 테스트가 물지 않는다
 assert_contains "$(win "$TPL" '^## 7[.]' '^## ')" '(기본 다음 단계 — superpowers 있으면:' "AC18: §7 이 기본 다음 단계를 말한다"  # Ruling: 옛 문장 그대로 — 「superpowers 있으면」 을 다른 테스트가 물지 않는다
-assert_contains "$(flat "$FIN")" '`next_phase: superpowers:brainstorming`(기본 다음 단계 — 끝 게이트의 둘째 질문에서 다른 단계를 고르면 B-3 이 그 skill 의 완전명으로 바꾼다)' "AC18: Step A 의 next_phase"  # Ruling: 옛 문장 그대로 — 「다른 단계를 고르면 B-3 이 그 skill 의 완전명으로 바꾼다」 을 다른 테스트가 물지 않는다
-assert_contains "$(flat "$SKI")" 'context brief**(기본 다음 단계가 brainstorming 인 meta-prompt)' "AC18: SKILL 정의 문장"  # Ruling: 옛 문장 그대로 — 「context brief · meta-prompt」 을 다른 테스트가 물지 않는다
+assert_contains "$(flat "$FIN")" '`next_phase: superpowers:brainstorming`(기본 다음 단계 — 끝 게이트의 둘째 질문에서 다른 단계를 고르면 B-3 이 그 skill 의 완전명으로 바꾼다' "AC18: Step A 의 next_phase"  # Ruling: 옛 문장 그대로 — 「다른 단계를 고르면 B-3 이 그 skill 의 완전명으로 바꾼다」 을 다른 테스트가 물지 않는다
+assert_contains "$(flat "$SKI")" 'context brief**(다음 단계에 넘기는 meta-prompt)' "AC18: SKILL 정의 문장"  # Ruling: 옛 문장 그대로 — 「context brief · meta-prompt」 을 다른 테스트가 물지 않는다
 grep -qF 'brainstorming용 meta-prompt' "$SKI" && no "AC18: 옛 「brainstorming용」 정의 잔존" || ok "AC18: 옛 정의 없음(양성 짝: 위 단언)"
 # AC19 · AC20
 TE="$SD/references/trivia-escape.md"; SB="$SD/agents/steelman-builder.md"; SM="$SD/skills/context-build/references/steelman.md"
@@ -344,7 +344,7 @@ assert_not_contains "$(cat "$FIN")" 'B-1 부재 advisory와 같은 톤' "F4 AC10
 assert_contains "$B3" '설계(brainstorming)로 넘기지 않는다' "F4 AC10: 「brief만 종료」 의 남은 글은 그대로다(양성 짝: 위 부재 단언)"
 assert_contains "$B3" '「확정하고 이어서 …」 나 기타 칸 「/new 후」 나 B-1 끝 질문의 「확정하고 끝낸다」 를 통해서만 바뀐다' "F4 AC10: 「확정 목록 수정」 의 status 변경 경로에 B-1 끝 질문이 든다"
 assert_not_contains "$B3" '게이트(①/②)' "F4 AC10: status 변경 경로에 옛 ①/② 번호가 없다(양성 짝: 위 단언)"
-assert_contains "$B3" '**끝내기 커밋 — 「확정하고 이어서 …」 · 기타 칸 「/new 후」 는 확정 반영 · 게이트 재실행 통과 · 나눈 일이면 위험 번호 검사 통과 뒤 다음 skill 을 부르거나 두 줄을 노출하기 전, B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 · 나눈 일이면 위험 번호 검사 통과 뒤 끝 안내 전, 「brief만 종료」 와 B-1 의 「brief만 종료」 는 (나눈 일이면 위험 번호 검사 통과 뒤) 종료 안내 직전, 한 번.**' "F4 AC10 · AC39: 끝내기 커밋 문장이 B-1 의 때와 커밋 전 위험 번호 검사를 말한다"
+assert_contains "$B3" '**끝내기 커밋 — 「확정하고 이어서 …」 · 기타 칸 「/new 후」 는 확정 반영 · 게이트 재실행 통과 · Step A 8 의 대상이면 위험 번호 검사 통과 뒤 다음 skill 을 부르거나 두 줄을 노출하기 전, B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 · Step A 8 의 대상이면 위험 번호 검사 통과 뒤 끝 안내 전, 「brief만 종료」 와 B-1 의 「brief만 종료」 는 (Step A 8 의 대상이면 위험 번호 검사 통과 뒤) 종료 안내 직전, 한 번.**' "F4 AC10 · AC39: 끝내기 커밋 문장이 B-1 의 때와 커밋 전 위험 번호 검사를 말한다"
 # 컨텍스트 쌓기는 확정 · 커밋까지(AC5 · AC15 · AC39). 나눈 일의 끝 줄은 로드맵 잡기 줄이다.
 CB_SKILL="$SKI"
 FINT="$(cat "$FIN")"
@@ -367,8 +367,8 @@ CF_N="$(grep -nF '<!-- context-commit:begin -->' "$FIN" | head -n 1 | cut -d: -f
 if [ -n "$AC39_N" ] && [ -n "$GATE_N" ] && [ -n "$CF_N" ] && [ "$GATE_N" -lt "$AC39_N" ] && [ "$AC39_N" -lt "$CF_N" ]; then
   ok "AC39: 위험 번호 검사(${AC39_N})가 구조 게이트(${GATE_N}) 뒤 · 커밋 펜스(${CF_N}) 앞"
 else no "AC39: 위험 번호 검사의 자리가 틀렸다(게이트 ${GATE_N:-없음} · 검사 ${AC39_N:-없음} · 커밋 펜스 ${CF_N:-없음})"; fi
-assert_contains "$SA" '8. **위험 번호 검사 — 「나눈다」 를 고른 결과물만, 커밋 전에.**' "AC39: 위험 번호 검사는 Step A 의 걸음 8"  # Ruling: 옛 문장 그대로 — 「「나눈다」 를 고른 결과물만, 커밋 전에」 을 다른 테스트가 물지 않는다
-assert_contains "$(flat "$FIN")" '그다음 Step A 의 3 · 4 · 7 · 8 을 다시 돈 뒤 Step A.5 로 돌아간다(8 은 「나눈다」 를 고른 결과물만)' "AC39: 되묻기 갈래가 위험 번호 검사도 다시 돈다"  # Ruling: 옛 문장 그대로 — 「그다음 Step A 의」 을 다른 테스트가 물지 않는다
+assert_contains "$SA" '8. **위험 번호 검사 — 「나눈다」 를 고른 결과물과 리더로 넘길 수 있는 하나짜리 일, 커밋 전에.**' "AC39: 위험 번호 검사는 Step A 의 걸음 8"  # Ruling: 문장 그대로 — 검사의 대상 둘을 다른 테스트가 함께 물지 않는다
+assert_contains "$(flat "$FIN")" '그다음 Step A 의 3 · 4 · 7 · 8 을 다시 돈 뒤 Step A.5 로 돌아간다(8 은 그 걸음의 대상만)' "AC39: 되묻기 갈래가 위험 번호 검사도 다시 돈다"  # Ruling: 옛 문장 그대로 — 「그다음 Step A 의」 을 다른 테스트가 물지 않는다
 assert_not_contains "$FINT" '8 은 로드맵이 있을 때만' "AC39: 옛 「8 은 로드맵이 있을 때만」 이 없다(양성 짝: 위 단언)"
 # 넘김 지시 파일 읽기 조건 — 같은 턴에 이어 가는 권장 갈래(「확정하고 이어서 …」)도 이 세션이 읽는다
 BHREAD="$(grep -F '둘째 줄(`brief-handoff.md`)은' "$SKI")"
