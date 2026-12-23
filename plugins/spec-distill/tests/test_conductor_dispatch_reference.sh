@@ -112,7 +112,7 @@ RUN="$(sec '## 무엇으로 돌리나')"
 # Ruling: 옛 문장 그대로 — 「`subagent-driven-development` skill」 을 다른 테스트가 물지 않는다
 for lit in '쓰기 권한 없는 리뷰어(통합 리뷰어)' '품질 게이트 담당자' '다른 모델(codex)' '있는 codex 러너로만' '스크립트 걸음' \
            '`$HC_TERMINAL_ID`' '둘 중 하나라도 없으면 하위 agent 길로 간다' '「herdr 가 없어 하위 agent 로 보낸다」' \
-           '문서에는 등급 이름만 쓰고 모델 이름은 설정에 둔다' '`python3 "<SD>"/scripts/model_tier.py tier <등급 키>`' \
+           '문서에는 등급 이름만 쓰고 모델 이름은 설정에 둔다' '`python3 "<SD>"/scripts/model_tier.py tier <등급 키> --leader "<리더 모델>"`' \
            '크기 · 위험에 따라 옮겨도 센 아래로 고르지 않는다(센 바닥 — `docs/plugin-authoring.md`)' '걸음표에는 칸을 더하지 않는다'; do
   once '## 무엇으로 돌리나' "$lit"
 done

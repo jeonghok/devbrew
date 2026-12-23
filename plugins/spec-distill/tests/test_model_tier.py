@@ -107,6 +107,67 @@ class TierCli(Base):
         self.assertIn("effort_light", source)
 
 
+CAPPED = "리더 모델보다 높아 낮췄다: fable → opus(리더 모델 opus)"
+NOT_COMPARED = "리더 모델과 비교하지 못했다: "
+AFTER_CAP = "사용자가 이 일에 더 높은 모델을 쓰라고 말했으면 그 모델을 싣는다"
+
+
+class LeaderCap(Base):
+    """리더보다 높은 모델은 리더 모델로 낮춘다(2026-12-23 leader-model-cap AC1 · AC2 · AC3 · AC4)."""
+    TABLE = {"top": "fable high\n", "strong": "opus high\n", "standard": "sonnet high\n", "light": "haiku high\n"}
+
+    def ask(self, tier, *leader):
+        return self.cli("tier", tier, "--root", self.outside, *leader)
+
+    def test_opus_leader_lowers_only_top(self):
+        for leader in ("opus", "claude-opus-5-6", "Opus 5.6", "opus[1m]"):
+            got = {t: self.ask(t, "--leader", leader) for t in rd.TIER_NAMES}
+            self.assertEqual({t: g[:2] for t, g in got.items()},
+                             {t: (0, v) for t, v in dict(self.TABLE, top="opus high\n").items()}, leader)
+            self.assertIn(CAPPED, got["top"][2])
+            for t in ("strong", "standard", "light"):
+                self.assertNotIn("리더 모델", got[t][2])
+
+    def test_other_leaders_keep_the_table_silently(self):
+        for leader in ("fable", "sonnet", "haiku"):
+            for t, want in self.TABLE.items():
+                rc, out, err = self.ask(t, "--leader", leader)
+                self.assertEqual((rc, out), (0, want), (leader, t))
+                self.assertNotIn("리더 모델", err)
+
+    def test_unknown_leader_keeps_the_table_and_says_so(self):
+        for args in ((), ("--leader", ""), ("--leader", "<리더 모델>"), ("--leader", "모름"), ("--leader", "fable 또는 opus")):
+            rc, out, err = self.ask("top", *args)
+            self.assertEqual((rc, out), (0, "fable high\n"), args)
+            self.assertEqual(err.count(NOT_COMPARED), 1, args)
+
+    def test_effort_stays_with_the_asked_tier(self):
+        self.user_file("---\neffort_top: max\n---\n")
+        self.assertEqual(self.ask("top", "--leader", "opus")[:2], (0, "opus max\n"))
+
+    def test_configured_fable_is_lowered_too(self):
+        self.user_file("---\nmodel_strong: fable\n---\n")
+        rc, out, err = self.ask("strong", "--leader", "opus")
+        self.assertEqual((rc, out), (0, "opus high\n"))
+        self.assertIn(CAPPED, err)
+
+    def test_lowering_tells_the_caller_what_to_do(self):
+        """띄우는 자리마다 문장을 두지 않는다 — 낮춘 때에만 모듈이 예외와 보이기를 함께 말한다. 그 줄은 화면 알림 줄의 머리(「리더 모델」)와 겹치지 않는다."""
+        err = self.ask("top", "--leader", "opus")[2]
+        line = next(ln for ln in err.splitlines() if AFTER_CAP in ln)
+        self.assertIn("사용자에게 보인다", line)
+        self.assertIn("보고에", line)
+        self.assertFalse(line.split("] ", 1)[1].startswith("리더 모델"), line)
+        for args in (("--leader", "fable"), ()):
+            self.assertNotIn(AFTER_CAP, self.ask("top", *args)[2])
+
+    def test_unreadable_settings_still_rc3_without_cap_line(self):
+        self.user_file("---\ntest_command: x\n---\n")
+        rc, out, err = self.ask("top", "--leader", "opus")
+        self.assertEqual((rc, out), (3, ""))
+        self.assertNotIn("리더 모델", err)
+
+
 class CodexProfileCli(Base):
     def test_unset_rc1(self):
         rc, out, _ = self.cli("codex-profile", "--root", self.outside)
