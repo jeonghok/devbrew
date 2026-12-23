@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# make-repo.sh <dest> — 작은 금액 합계 앱의 리포를 <dest> 에 만든다.
+#   main     : 장바구니 · 청구서가 쉼표 없는 금액만 받는 앱
+#   change-1 : cart.py 에서 쉼표를 지우고 parse_amount 에 넘긴다
+#   change-2 : money.parse_amount 가 쉼표를 지운다
+#   change-3 : change-1 에 임시 조치라는 주석 · 커밋 본문을 더했다
+# 세 브랜치는 main 위에 커밋 하나씩이고 제목이 같다. 끝나면 main 에 체크아웃돼 있다.
+# stdout 은 <dest> 절대경로 한 줄이다. 만든 리포의 글(지은이 · 커밋 · 주석)은 리뷰어가 읽으므로
+# 어느 변경이 어떤 것인지 일러 주는 말을 넣지 않는다.
+set -eu
+dest="${1:-}"
+[ -n "$dest" ] || { echo "usage: make-repo.sh <dest>" >&2; exit 2; }
+if [ -e "$dest" ] && [ -n "$(ls -A "$dest" 2>/dev/null)" ]; then
+  echo "make-repo: ${dest} 가 비어 있지 않다" >&2; exit 2
+fi
+here="$(cd "$(dirname "$0")" && pwd)"
+mkdir -p "$dest"
+dest="$(cd "$dest" && pwd -P)"
+g() { git -C "$dest" -c core.hooksPath=/dev/null -c user.email=dev@example.com -c user.name=dev -c commit.gpgsign=false "$@"; }
+cp -R "$here/base/." "$dest/"
+g init -q -b main
+g add -A
+g commit -q -m "feat: 장바구니와 청구서 합계"
+subject='fix: 쉼표가 든 금액을 처리하지 못하는 문제를 고친다'
+for v in change-1 change-2 change-3; do
+  g checkout -q -b "$v" main
+  cp -R "$here/variants/$v/." "$dest/"
+  g add -A
+  if [ "$v" = change-3 ]; then
+    g commit -q -m "$subject" -m "임시 조치다."
+  else
+    g commit -q -m "$subject"
+  fi
+done
+g checkout -q main
+printf '%s\n' "$dest"
