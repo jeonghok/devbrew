@@ -69,10 +69,10 @@ cmp_block="$(awk '/^## 확정 표시와 마지막 문단/{f=1;print;next} /^## /
 # --- v0.57.0 AC12: 워크트리 (블록 스코프) -------------------------------------------------
 wt_block="$(awk '/^## 워크트리 — 진입 직후/{f=1;print;next} /^## /{f=0} f' "$SK")"
 wt_flat="$(tr '\n' ' ' <<<"$wt_block" | tr -s ' ')"
-{ [[ -n "$wt_block" ]] && grep -qF 'AskUserQuestion(' <<<"$wt_block"; } && ok "AC12: 워크트리 절 + 단독 AskUserQuestion" || no "AC12: 워크트리 절/질문 부재"
+{ [[ -n "$wt_block" ]] && grep -qF '단독 `AskUserQuestion` 하나를 띄워' <<<"$wt_block"; } && ok "AC12: 워크트리 절 + 단독 AskUserQuestion" || no "AC12: 워크트리 절/질문 부재"
 grep -qE 'audit[^.]{0,20}첫 write[^.]{0,10}전|첫 write 전' <<<"$wt_flat" && ok "AC12: audit 첫 write 전에 묻는다" || no "AC12: 시점(첫 write 전) 부재"
 grep -qF '<접두><kebab-topic>' <<<"$wt_block" && ok "AC12: <접두><kebab-topic> 이름" || no "AC12: 브랜치 이름 규약 부재"
-grep -qF 'repo_defaults.py" get branch_prefix' <<<"${wt_block%%AskUserQuestion(*}" && ok "AC12: 브랜치 접두는 질문 앞에 레포 설정에서 얻는다" || no "AC12: 질문 앞에 브랜치 접두를 얻는 줄이 없다"
+grep -qF 'repo_defaults.py" get branch_prefix' <<<"${wt_block%%하나를 띄워 하나를 고르게 한다*}" && ok "AC12: 브랜치 접두는 질문 앞에 레포 설정에서 얻는다" || no "AC12: 질문 앞에 브랜치 접두를 얻는 줄이 없다"
 grep -qF 'feature/' <<<"$wt_block" && no "AC12: 워크트리 절에 브랜치 접두 글자(feature/)가 남았다" || ok "AC12: 워크트리 절에 브랜치 접두 글자가 없다"
 [[ "$(grep -cE '^[1-5]\. ' <<<"$wt_block")" -eq 5 ]] && ok "AC12: 5단계 절차" || no "AC12: 5단계가 아니다 ($(grep -cE '^[1-5]\. ' <<<"$wt_block"))"
 # 수정 라운드 1: base-ref 풋건이 질문 «앞»에서 확인되고 질문 본문에 실리는가(질문 뒤에만
@@ -80,17 +80,17 @@ grep -qF 'feature/' <<<"$wt_block" && no "AC12: 워크트리 절에 브랜치 �
 # 것으로 좁힌다 — bare 'rev-list'/'확인 못함' 은 같은 구간의 설명 산문(주석·caveat 문단)에도
 # 다시 등장해, 규칙 줄(실제 명령/대입)을 지워도 그 산문이 대신 만족시켜 GREEN 이 유지된다
 # (AC11 에서 실측된 것과 같은 결함 — 삭제-방향 뮤테이션으로 직접 확인 후 좁혔다).
-pre_q="${wt_block%%AskUserQuestion(*}"
+pre_q="${wt_block%%하나를 띄워 하나를 고르게 한다*}"
 grep -qF 'git rev-list --count' <<<"$pre_q" && ok "AC12: 로컬 전용 커밋 확인이 질문 앞에 있다" || no "AC12: 로컬 전용 커밋 확인이 질문 앞에 없다"
 # v1.0.1: 빈 요청에는 워크트리 이름을 댈 주제가 없다. 주제 질문이 워크트리 질문 «앞»에 있는지
 # (위치 축 — 절 안 어딘가가 아니라 pre_q), 그 답이 audit 원문으로 가는지, 진입 단계가 순서를
 # 다시 정하지 않고 이 절을 가리키는지.
-grep -qF '무엇을 맡기려' <<<"$pre_q" && ok "AC12: 빈 요청의 주제 질문이 워크트리 질문 앞에 있다" || no "AC12: 빈 요청의 주제 질문이 워크트리 질문 앞에 없다"
+grep -qF '무엇을 맡길지' <<<"$pre_q" && ok "AC12: 빈 요청의 주제 질문이 워크트리 질문 앞에 있다" || no "AC12: 빈 요청의 주제 질문이 워크트리 질문 앞에 없다"
 grep -qF '건너뛰는 경우도 같다' <<<"$(tr '\n' ' ' <<<"$pre_q" | tr -s ' ')" && ok "AC12: 워크트리를 건너뛰어도 주제 질문이 먼저다" || no "AC12: 워크트리를 건너뛰는 경로에서 주제 질문 순서가 빠졌다"
 grep -qF '첫 행동**이다(빈 요청일 때만' <<<"$wt_flat" && ok "AC12: «첫 행동» 문장이 빈 요청 예외를 스스로 밝힌다" || no "AC12: «첫 행동» 문장이 빈 요청 예외 없이 단정한다 — 절 안에서 모순"
 grep -qE '1\. 원문[^.]{0,20}첫 항목' <<<"$wt_flat" && ok "AC12: 주제 질문의 답이 audit 원문 첫 항목으로 간다" || no "AC12: 주제 질문의 답이 audit 원문으로 가는 규칙 부재"
-{ grep -qF '무엇을 맡기려' <<<"$ENTRY" && grep -qF '워크트리 — 진입 직후' <<<"$ENTRY"; } && ok "AC12: 진입 단계가 빈 요청 순서의 정본으로 워크트리 절을 가리킨다" || no "AC12: 진입 단계의 빈 요청 안내가 워크트리 절을 안 가리킨다"
-askq_block="$(awk '/^```javascript$/{f=1;next} f&&/^```$/{exit} f' <<<"$wt_block")"
+{ grep -qF '무엇을 맡길지' <<<"$ENTRY" && grep -qF '워크트리 — 진입 직후' <<<"$ENTRY"; } && ok "AC12: 진입 단계가 빈 요청 순서의 정본으로 워크트리 절을 가리킨다" || no "AC12: 진입 단계의 빈 요청 안내가 워크트리 절을 안 가리킨다"
+askq_block="$(awk -v h='단독 `AskUserQuestion`' 'index($0,h)==1{f=1} f&&/^$/{exit} f' <<<"$wt_block")"
 grep -qF 'LOCAL_ONLY_NOTE' <<<"$askq_block" && ok "AC12: 질문 본문에 로컬 전용 커밋 안내가 실린다" || no "AC12: 질문 본문에 로컬 전용 커밋 안내 부재"
 grep -qF 'LOCAL_ONLY_NOTE="확인 못함' <<<"$wt_block" && ok "AC12: base 부재/확인 실패가 «확인 못함» 으로 드러난다" || no "AC12: 확인 불가 상태가 침묵(또는 0건 오독)으로 떨어진다"
 # 위 셋은 「확인이 있는가·앞에 있는가·실패가 드러나는가」만 재고 **무엇을 기준으로 재는가**는
@@ -147,8 +147,8 @@ assert_contains "$NOSUG" 'handoff 직전 커밋 펜스가 «미커밋 — <사�
 assert_not_contains "$NOSUG" '커밋 판정이 멈춰 커밋하지 못했어도' "AC6b · qg 3차: 판정 멈춤만 가리키던 옛 예외 문장이 없다(양성 짝: 위 단언)"
 assert_contains "$NOSUG" '이 예외는 컨텍스트 쌓기에만 선다' "AC6b: 미커밋이어도 부르는 예외가 컨텍스트 쌓기에만 선다"
 assert_contains "$NOSUG" '커밋되지 않은 기록은 컨텍스트 쌓기의 끝내기 커밋이 결과물과 같은 커밋에 넣고' "2차 H(기록 꼴): 미커밋 기록은 컨텍스트 쌓기의 끝내기 커밋이 결과물과 함께 넣는다"
-assert_contains "$SECOND" '컨텍스트 쌓기가 아닌 단계를 부르는 것은 커밋했을 때(이미 커밋돼 있을 때 포함)와 «미커밋 — git 저장소가 아니다» 일 때뿐이다 — 그 밖의 결과는 모두 부르지 않고 사유 한 줄 · 손으로 커밋할 파일 목록 · 다음 단계 줄 · 위치를 보이고, 브랜치에서 커밋한 뒤 다음 단계 줄을 입력하라고 알린 뒤 턴을 끝낸다(polite stop 이 아니다).' "AC6b · 2차 A: 다른 단계를 부르는 경우만 적고, 그 밖은 모두 멈춘다(문장 전체)"
-assert_contains "$SECOND" '기타 칸 「/new 후」 도 같은 결과면 두 줄과 함께 사유 한 줄 · 손으로 커밋할 파일 목록 · 위치를 보이고, 브랜치에서 커밋한 뒤 두 줄을 입력하라고 알린다.' "2차 B: 의도 맞추기 「/new 후」 도 미커밋이면 커밋 안내를 낸다"
+assert_contains "$SECOND" '컨텍스트 쌓기가 아닌 단계를 부르는 것은 커밋했을 때(이미 커밋돼 있을 때 포함)와 «미커밋 — git 저장소가 아니다» 일 때뿐이다 — 그 밖의 결과는 모두 부르지 않고 사유 · 손으로 커밋할 파일 목록 · 다음 단계 줄 · 위치를 보이고, 브랜치에서 커밋한 뒤 다음 단계 줄을 입력하라고 알린 뒤 턴을 끝낸다(polite stop 이 아니다).' "AC6b · 2차 A: 다른 단계를 부르는 경우만 적고, 그 밖은 모두 멈춘다(문장 전체)"
+assert_contains "$SECOND" '기타 칸 「/new 후」 도 같은 결과면 두 줄과 함께 사유 · 손으로 커밋할 파일 목록 · 위치를 보이고, 브랜치에서 커밋한 뒤 두 줄을 입력하라고 알린다.' "2차 B: 의도 맞추기 「/new 후」 도 미커밋이면 커밋 안내를 낸다"
 assert_not_contains "$SECOND" '미커밋이면 컨텍스트 쌓기가 아닌 단계는 git 저장소가 아닐 때만 부른다' "2차 A: 옛 꼴 문장이 없다(양성 짝: 위 문장 전체 단언)"
 # 최종 리뷰(재등급 Important) — AP2 가드가 미커밋 멈춤 갈래를 polite stop 으로 부르면 모델이 그래도 부를 수 있다
 AP2I="$(awk 'index($0,"- **polite stop 금지 (AP2)**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$SK" | tr '\n' ' ' | tr -s ' ')"
