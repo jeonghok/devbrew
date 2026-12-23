@@ -5,7 +5,7 @@
 호출 이름(slash 명령 · skill 이름)은 그대로다.
 
 ### Added
-- 스위트 대조가 레포의 테스트 명령 없이 러너를 스스로 찾을 때, 이름이 `*.test.mjs` 이고 `node:test` 를 불러오는 파일도 `node --test` 로 돌린다(quality-gates 와 함께 싣는 `run-test-selection.sh`). 실패는 파일 단위로 보인다.
+- 스위트 대조가 레포의 테스트 명령 없이 러너를 스스로 찾을 때, 이름이 `*.test.mjs` 이고 `node:test` 를 불러오며 설치가 필요 없는 파일도 `node` 로 돌린다(quality-gates 와 함께 싣는 `run-test-selection.sh`). 실패는 파일 단위로 보인다.
 
 ## [13.4.0] — 2026-12-23
 

@@ -6,7 +6,7 @@
 ## [19.11.0] — 2026-12-23
 
 ### Added
-- **차등 테스트가 `node:test` 파일을 돌린다** — 이름이 `*.test.mjs` 이고 `node:test` 를 불러오는 파일을 `node --test` 로 파일마다 돌린다. 전에는 맡을 러너가 없어, 막는 지적이 없어도 판정이 `not-certified`(`silent-drop`)로 끝났다. `package.json` 에 `scripts.test` 가 있고 jest · vitest 를 고르지 않은 레포는 지금처럼 `npm test` 로 돌린다.
+- **차등 테스트가 `node:test` 파일을 돌린다** — 이름이 `*.test.mjs` 이고 `node:test` 를 불러오는 파일을 `node` 로 파일마다 돌린다. 전에는 맡을 러너가 없어, 막는 지적이 없어도 판정이 `not-certified`(`silent-drop`)로 끝났다. 설치가 필요하거나(의존성 · `workspaces`) 테스트 실행 방법을 `package.json` 에 정해 둔 프로젝트의 파일은 맡지 않고, `npm test` · `make test` · cargo 가 맡던 레포는 그대로다.
 
 ## [19.10.1] — 2026-12-23
 

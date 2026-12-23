@@ -141,18 +141,23 @@ case_node_claims_and_runs() {
   printf 'import test from "node:test";\ntest("a", () => {});\n' > "$REPO/main/tests/ok.test.mjs"
   printf "import { test } from 'node:test';\ntest('a', () => { throw new Error('x'); });\n" > "$REPO/main/tests/bad.test.mjs"
   printf 'import { test } from "vitest";\n' > "$REPO/main/tests/other.test.mjs"
+  mkdir -p "$REPO/main/app/[id]"; cp "$REPO/main/tests/bad.test.mjs" "$REPO/main/app/[id]/x.test.mjs"
+  mkdir -p "$REPO/main/pkg"; printf '{"dependencies":{"x":"1"}}' > "$REPO/main/pkg/package.json"; cp "$REPO/main/tests/ok.test.mjs" "$REPO/main/pkg/dep.test.mjs"
   mktree || { rmrepo; return; }
-  assign tests/ok.test.mjs tests/bad.test.mjs tests/other.test.mjs
+  assign tests/ok.test.mjs tests/bad.test.mjs tests/other.test.mjs pkg/dep.test.mjs
   assert_eq "$(arow tests/ok.test.mjs)" "node	file" "node: node:test 파일을 맡는다"
   assert_eq "$(arow tests/bad.test.mjs)" "node	file" "node: 작은따옴표 import 도 맡는다"
   assert_eq "$(arow tests/other.test.mjs)" "unclaimed	file" "node: node:test 를 불러오지 않으면 맡지 않는다"
+  assert_eq "$(arow pkg/dep.test.mjs)" "unclaimed	file" "node: 설치가 필요한 패키지의 파일은 맡지 않는다"
   if command -v node >/dev/null 2>&1; then
-    bash "$RTS" run "$TREE" node per-unit "$REPO/rows.tsv" tests/ok.test.mjs tests/bad.test.mjs tests/gone.test.mjs 2>/dev/null
+    bash "$RTS" run "$TREE" node per-unit "$REPO/rows.tsv" tests/ok.test.mjs tests/bad.test.mjs tests/gone.test.mjs 'app/[id]/x.test.mjs' tests/other.test.mjs 2>/dev/null
     assert_eq "$(row_of "$REPO/rows.tsv" tests/ok.test.mjs)" "pass	0	per-unit" "node: 통과"
     assert_eq "$(row_of "$REPO/rows.tsv" tests/bad.test.mjs)" "fail	1	per-unit" "node: 실패"
     assert_eq "$(row_of "$REPO/rows.tsv" tests/gone.test.mjs)" "absent	-	per-unit" "node: 없는 파일은 absent"
-    bash "$RTS" run "$TREE" node bulk "$REPO/bulk.tsv" tests/ok.test.mjs tests/bad.test.mjs 2>/dev/null
-    assert_eq "$(row_of "$REPO/bulk.tsv" tests/bad.test.mjs)" "fail	1	bulk" "node: 묶어 돌려도 실패가 보인다"
+    assert_eq "$(row_of "$REPO/rows.tsv" 'app/[id]/x.test.mjs')" "fail	1	per-unit" "node: 대괄호 경로도 실제로 돌린다"
+    assert_eq "$(row_of "$REPO/rows.tsv" tests/other.test.mjs)" "unrun	-	per-unit" "node: 맡지 않는 파일(기준선의 vitest 판)은 실패가 아니라 unrun"
+    bash "$RTS" run "$TREE" node bulk "$REPO/bulk.tsv" 'app/[id]/x.test.mjs' tests/ok.test.mjs 2>/dev/null
+    assert_eq "$(row_of "$REPO/bulk.tsv" 'app/[id]/x.test.mjs')" "fail	1	bulk" "node: 묶어 돌려도 앞 파일의 실패가 남는다"
   else
     note "  - node 가 없어 실행 확인을 건너뛴다"
   fi

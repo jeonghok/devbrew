@@ -51,22 +51,33 @@ case_detect_cargo()  { mkw; : > "$W/Cargo.toml"; assert_eq "$(runners "$W")" "ca
 case_detect_make()   { mkw; printf 'test:\n\ttrue\n' > "$W/Makefile"; assert_eq "$(runners "$W")" "make" "Makefile test: → make"; rmw; }
 case_detect_npm_script() { mkw; printf '{"scripts":{"test":"node t.js"}}' > "$W/package.json"
   assert_eq "$(runners "$W")" "npm-script" "scripts.test → npm-script"; rmw; }
-# node — 이름이 *.test.mjs 이고 node:test 를 불러오는 파일이 있는 트리만이다. 같은 이름을 vitest 도 쓴다.
-case_detect_node() { mkw; mkdir -p "$W/tests"; printf 'import test from "node:test";\n' > "$W/tests/a.test.mjs"
+# node — 이름이 *.test.mjs 이고 node:test 를 불러오며, 설치나 정해 둔 실행 방법이 필요 없는 파일만이다.
+nodetest() { mkdir -p "$W/$(dirname "$1")"; printf 'import test from "node:test";\n' > "$W/$1"; }
+case_detect_node() { mkw; nodetest tests/a.test.mjs
   assert_eq "$(runners "$W")" "node" "node:test 를 불러오는 *.test.mjs → node"
-  assert_eq "$(bash "$RTS" detect "$W" | awk '$1=="setup_cmd:"{print $2}')" "-" "package.json 이 없으면 준비 명령도 없다"
-  printf '{"name":"x"}' > "$W/package.json"
-  assert_eq "$(bash "$RTS" detect "$W" | awk '$1=="setup_cmd:"{print $2}')" "-" "의존성을 선언하지 않은 package.json → 준비 명령 없음"
-  printf '{"dependencies":{"x":"1"}}' > "$W/package.json"; : > "$W/package-lock.json"
-  assert_eq "$(bash "$RTS" detect "$W" | sed -n 's/^setup_cmd: //p')" "npm ci" "의존성을 선언하면 설치부터 한다"; rmw; }
-case_detect_node_needs_node_test_import() { mkw; mkdir -p "$W/tests" "$W/node_modules/x"
-  printf 'import { test } from "vitest";\n' > "$W/tests/a.test.mjs"; printf 'import test from "node:test";\n' > "$W/node_modules/x/b.test.mjs"
-  assert_eq "$(runners "$W")" "" "node:test 를 불러오지 않거나 node_modules 안이면 node 가 아니다"; rmw; }
-case_detect_node_yields_to_npm_script() { mkw; printf 'import test from "node:test";\n' > "$W/a.test.mjs"
-  printf '{"scripts":{"test":"node --import ./setup.mjs --test"}}' > "$W/package.json"
+  assert_eq "$(bash "$RTS" detect "$W" | sed -n 's/^setup_cmd: //p')" "-" "준비 명령이 없다"
+  printf '{"type":"module","scripts":{"build":"x"},"dependencies":{}}' > "$W/package.json"
+  assert_eq "$(runners "$W")" "node" "설치할 것이 없는 package.json(빈 의존성 목록 포함)이면 그대로 node"; rmw; }
+case_detect_node_needs_node_test_import() { mkw; nodetest node_modules/x/b.test.mjs; mkdir -p "$W/tests"
+  printf '// was: import test from "node:test"\nimport { test } from "vitest"; // not "node:test"\n' > "$W/tests/a.test.mjs"
+  assert_eq "$(runners "$W")" "" "node:test 가 주석에만 있거나 node_modules 안이면 node 가 아니다"
+  printf 'import {\n  test,\n} from "node:test";\n' > "$W/tests/a.test.mjs"
+  assert_eq "$(runners "$W")" "node" "여러 줄 import 도 알아본다"; rmw; }
+case_detect_node_skips_projects_with_setup() {
+  local body
+  for body in '{"dependencies":{"x":"1"}}' '{"devDependencies":{"x":"1"}}' '{"workspaces":["packages/*"]}' '{not json'; do
+    mkw; nodetest packages/a/tests/a.test.mjs; printf '%s' "$body" > "$W/package.json"
+    assert_eq "$(runners "$W")" "" "루트 package.json 이 $body 면 node 가 맡지 않는다"; rmw
+  done
+  mkw; nodetest pkg/tests/a.test.mjs; printf '{"scripts":{"test":"node --import ./setup.mjs --test"}}' > "$W/pkg/package.json"
+  assert_eq "$(runners "$W")" "" "하위 패키지가 실행 방법을 정해 두었으면 node 가 맡지 않는다"
+  nodetest tests/b.test.mjs
+  assert_eq "$(runners "$W")" "node" "그 패키지 밖의 파일이 있으면 node 다"; rmw; }
+case_detect_node_yields_to_bulk() { mkw; nodetest a.test.mjs
+  printf '{"scripts":{"test":"node --test"}}' > "$W/package.json"
   assert_eq "$(runners "$W")" "npm-script" "scripts.test 가 있으면 npm-script 가 맡는다"
-  printf '{"devDependencies":{"jest":"29"},"scripts":{"test":"jest"}}' > "$W/package.json"
-  assert_eq "$(runners "$W" | tr '\n' ' ')" "jest node " "jest 가 맡지 않는 node:test 파일은 node 가 맡는다"; rmw; }
+  rm "$W/package.json"; printf 'test:\n\tnode --import ./s.mjs --test\n' > "$W/Makefile"
+  assert_eq "$(runners "$W")" "make" "Makefile test: 가 있으면 make 가 맡는다"; rmw; }
 case_detect_zero() { mkw; local out rc; out=$(bash "$RTS" detect "$W"); rc=$?
   assert_eq "$rc:$out" "0:" "어댑터 0개는 빈 출력 + exit 0"; rmw; }
 case_detect_polyglot() { mkw; : > "$W/go.mod"; : > "$W/Cargo.toml"; mkdir -p "$W/tests"; : > "$W/tests/test_a.py"
@@ -200,7 +211,7 @@ case_cargo_target_dir_is_per_tree() {
 for c in case_detect_pytest case_detect_unittest case_detect_pytest_declared case_detect_shell \
          case_detect_jest case_detect_vitest case_detect_go case_detect_cargo case_detect_make \
          case_detect_npm_script case_detect_node case_detect_node_needs_node_test_import \
-         case_detect_node_yields_to_npm_script case_detect_zero case_detect_polyglot case_detect_js_ambiguous_is_loud \
+         case_detect_node_skips_projects_with_setup case_detect_node_yields_to_bulk case_detect_zero case_detect_polyglot case_detect_js_ambiguous_is_loud \
          case_detect_malformed_package_json_is_loud case_R22_detect_imports_no_repo_module case_granularity_table case_adapter_count_claims_match \
          case_R14_tree_without_adapter_is_unrun case_R3_missing_toolchain_is_unrun \
          case_R3_setup_failure_is_unrun case_R3_exit_127_is_unrun case_R4_other_exit_is_error_not_unrun \

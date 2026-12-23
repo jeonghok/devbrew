@@ -103,7 +103,7 @@ setup_env_dir_of() {
         poetry)  poetry_in_project "$1" && echo .venv || echo "" ;;
         *)       echo "" ;;
       esac ;;
-    jest|vitest|node|npm-script) echo node_modules ;;
+    jest|vitest|npm-script) echo node_modules ;;
     *) echo "" ;;
   esac
 }
@@ -260,20 +260,44 @@ has_exec_shell_tests() {
        -print 2>/dev/null | head -1 | grep -q .
 }
 
-# node 가 맡는 파일 — 이름이 `*.test.mjs` 이고 `node:test` 를 불러온다. 같은 이름을 vitest 도 쓰므로 이름만으로 맡지 않는다.
-NODE_TEST_RE="(from|import|import[[:space:]]*\\(|require[[:space:]]*\\()[[:space:]]*[\"']node:test[\"']"
-is_node_test() { grep -qE "$NODE_TEST_RE" "$1/$2" 2>/dev/null; }
+# node 가 맡는 파일 — 이름이 `*.test.mjs` 이고 `node:test` 를 불러오며(같은 이름을 vitest 도 쓴다), 파일의 폴더부터 트리
+# 최상위까지의 package.json 이 모두 pkg_is_plain 인 것. 설치하거나 정해 둔 방법으로 돌려야 하는 파일을 그냥 돌리면 틀린 실패가
+# 나온다 — 맡지 않고 전처럼 unclaimed 로 남긴다. 주석 속 글자는 세지 않는다.
+NODE_TEST_RE="^[[:space:]]*(import|\\}|const|let|var)[^/]*[\"']node:test[\"']"
+# 설치할 것도 정해 둔 테스트 실행 방법도 없는 package.json 인가. 읽지 못하면 아니다.
+pkg_is_plain() {
+  [[ -f "$1/package.json" ]] || return 0
+  python3 -I -X utf8 - "$1/package.json" <<'PY' 2>/dev/null
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    d = json.load(fh)
+keys = ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "workspaces")
+sys.exit(1 if any(d.get(k) for k in keys) or (d.get("scripts") or {}).get("test") else 0)
+PY
+}
+is_node_unit() {
+  local w=$1 d
+  case "$2" in node_modules/*|*/node_modules/*) return 1 ;; *.test.mjs) ;; *) return 1 ;; esac
+  grep -qE "$NODE_TEST_RE" "$w/$2" 2>/dev/null || return 1
+  d=$(dirname -- "$2")
+  while :; do
+    pkg_is_plain "$w/$d" || return 1
+    [[ "$d" == "." ]] && return 0
+    d=$(dirname -- "$d")
+  done
+}
 has_node_tests() {
-  find "$1" \( -name .git -o -name node_modules \) -prune -o -type f -name '*.test.mjs' \
-       -exec grep -lE "$NODE_TEST_RE" {} + 2>/dev/null | head -1 | grep -q .
+  local w=$1 f
+  pkg_is_plain "$w" || return 1
+  while IFS= read -r f; do
+    is_node_unit "$w" "${f#"$w"/}" && return 0
+  done < <(find "$w" \( -name .git -o -name node_modules \) -prune -o -type f -name '*.test.mjs' \
+             -exec grep -lE "$NODE_TEST_RE" {} + 2>/dev/null)
+  return 1
 }
 
 setup_cmd_of() {
   local w=$1
-  # node:test 는 node 에 들어 있다 — 의존성을 선언하지 않은 레포는 설치할 것이 없다.
-  if [[ "$2" == "node" ]] && ! pkg_field "$w" dependencies >/dev/null && ! pkg_field "$w" devDependencies >/dev/null; then
-    echo '-'; return 0
-  fi
   case "$2" in
     pytest|unittest)
       case "$(python_env_of "$w")" in
@@ -282,12 +306,12 @@ setup_cmd_of() {
         venv)   echo 'python3 -m venv .venv && .venv/bin/python -m pip install -q -r requirements.txt' ;;
         *)      echo '-' ;;
       esac ;;
-    jest|vitest|node|npm-script)
+    jest|vitest|npm-script)
       if   [[ -f "$w/pnpm-lock.yaml"    ]]; then echo 'pnpm install --frozen-lockfile'
       elif [[ -f "$w/yarn.lock"         ]]; then echo 'yarn install --frozen-lockfile'
       elif [[ -f "$w/package-lock.json" ]]; then echo 'npm ci'
       else echo 'npm install --no-audit --no-fund --no-package-lock'; fi ;;
-    shell|go|cargo|make) echo '-' ;;
+    shell|node|go|cargo|make) echo '-' ;;
     *) die "unknown runner: $2" ;;
   esac
 }
@@ -304,13 +328,11 @@ detect_set() {
 
   has_exec_shell_tests "$w" && out="$out shell"
 
-  local has_jest=0 has_vitest=0 js_pick="" test_script="" pkg_unread=0
+  local has_jest=0 has_vitest=0 js_pick="" test_script=""
   PKG_JSON_REASON=""
   if pkg_json_malformed "$w"; then
-    pkg_unread=1
-    echo "run-test-selection: package.json 이 있으나 파싱에 실패했다 — JS 어댑터(jest·vitest·node·npm-script) 감지를 건너뛴다 (in $w). 'JS 어댑터 없음' 과 다른 사건이다." >&2
+    echo "run-test-selection: package.json 이 있으나 파싱에 실패했다 — JS 어댑터(jest·vitest·npm-script) 감지를 건너뛴다 (in $w). 'JS 어댑터 없음' 과 다른 사건이다." >&2
   elif [[ "$PKG_JSON_REASON" == "no_parser" ]]; then
-    pkg_unread=1
     echo "run-test-selection: python3 가 없어 package.json 을 읽지 못했다 — JS 어댑터 감지를 건너뛴다 (in $w)." >&2
   fi
   pkg_field "$w" devDependencies.jest   >/dev/null 2>&1 && has_jest=1
@@ -328,18 +350,17 @@ detect_set() {
   fi
   [[ -n "$js_pick" ]] && out="$out $js_pick"
 
-  # scripts.test 가 있으면 npm-script 가 맡는다 — 실행에 필요한 node 인자를 그 스크립트가 안다. package.json 을 읽지 못했으면
-  # scripts.test 가 있는지 모르므로 감지하지 않는다.
-  if [[ $pkg_unread -eq 0 ]] && { [[ -n "$js_pick" ]] || ! pkg_field "$w" scripts.test >/dev/null 2>&1; } && has_node_tests "$w"; then
-    out="$out node"
-  fi
-
   [[ -f "$w/go.mod"     ]] && out="$out go"
   [[ -f "$w/Cargo.toml" ]] && out="$out cargo"
   [[ -f "$w/Makefile"   ]] && grep -qE '^test:' "$w/Makefile" 2>/dev/null && out="$out make"
   if [[ -z "$js_pick" ]] && pkg_field "$w" scripts.test >/dev/null 2>&1; then
     out="$out npm-script"
   fi
+  # 흡수 러너가 있으면 이 파일들은 그 러너의 몫이다 — 실행에 필요한 node 인자를 그쪽이 안다.
+  case " $out " in
+    *" cargo "*|*" make "*|*" npm-script "*) ;;
+    *) has_node_tests "$w" && out="$out node" ;;
+  esac
 
   local r
   for r in $out; do echo "$r"; done
@@ -665,7 +686,7 @@ $1"
         esac
       fi
       if [[ -z "$claimed" ]] && has_adapter node; then
-        case "$f" in *.test.mjs) is_node_test "$w" "$f" && claimed=node ;; esac
+        is_node_unit "$w" "$f" && claimed=node
       fi
       IN_R[n_in - 1]=$claimed
     done
@@ -788,7 +809,17 @@ $u"
         vitest)
           ( cd "$w" && npx --no-install vitest run "$@" ) >&2 || rc=$? ;;
         node)
-          ( cd "$w" && node --test "$@" ) >&2 || rc=$? ;;
+          # `node --test <경로>` 는 경로를 글롭으로 읽어 `[id]` 같은 폴더의 파일을 0개 돌리고 통과로 끝낸다 — 파일을 바로 돌린다.
+          # 기준선에서는 같은 이름의 파일이 다른 러너의 것일 수 있다 — 맡지 않는 파일은 돌리지 않는다(unrun).
+          for u in "$@"; do
+            if ! is_node_unit "$w" "$u"; then
+              echo "run-test-selection: 실행 거부: $u — 이 트리에서 node 어댑터가 맡는 파일이 아니다" >&2
+              refused="$refused
+$u"
+              continue
+            fi
+            ( cd "$w" && node "./$u" ) >&2 || rc=$?
+          done ;;
         go)
           # 모듈 모드에서 `./` 없는 패턴은 import 경로로 풀린다 — 디렉토리 패턴으로 넘긴다.
           go_args=()

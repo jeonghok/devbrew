@@ -29,9 +29,11 @@ qg 차등 테스트가 쓰는 스크립트 다섯의 정본이다. 플러그인�
 
 ## node 맡기(`run-test-selection.sh`)
 
-- 이름이 `*.test.mjs` 이고 `node:test` 를 불러오는 파일을 `node --test` 로 돌린다. 같은 이름을 vitest 도 쓰므로 `node:test` 를 불러오지 않는 파일은 맡지 않는다.
-- `package.json` 에 `scripts.test` 가 있고 jest · vitest 를 고르지 않은 레포에서는 `npm-script` 가 맡는다 — 실행에 필요한 node 인자를 그 스크립트가 안다.
-- `package.json` 이 의존성을 선언했을 때만 설치부터 한다. 선언이 없으면 준비 명령이 없다.
+- 이름이 `*.test.mjs` 이고 `node:test` 를 불러오는 파일을 파일마다 `node <파일>` 로 돌린다. 같은 이름을 vitest 도 쓰므로 이름만으로 맡지 않는다. `node --test` 는 경로를 글롭으로 읽어, 이름에 `[ ]` 가 든 파일을 돌리지 않고 통과로 끝낸다 — 쓰지 않는다.
+- 설치하지 않는다. 그 파일의 폴더부터 트리 최상위까지의 `package.json` 가운데 하나라도 의존성 · `workspaces` · `scripts.test` 를 선언했거나 읽을 수 없으면 맡지 않는다(`unclaimed`) — 그냥 돌리면 틀린 실패가 나온다.
+- 흡수 러너(cargo · make · npm-script)가 있는 레포에서는 감지하지 않는다 — 전처럼 `BULK` 가 흡수한다.
+- `run` 은 트리마다 다시 확인한다. 기준선의 같은 파일이 다른 러너의 것이면 `unrun` 이다.
+- 테스트가 하나도 없는 파일은 node 가 0 으로 끝내므로 통과로 적힌다.
 
 ## 기준선(`resolve-baseline.sh`)
 
