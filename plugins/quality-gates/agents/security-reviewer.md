@@ -81,6 +81,8 @@ Trace untrusted input → dangerous sink for each category. Verify each finding 
 
 Set `severity` by the `criteria` block. A finding is `CRITICAL` or `IMPORTANT` only when it is one of the blocking conditions there — for this reviewer that is usually the third: a concrete path that breaks a control this change itself added or modified, or an exploitable path the change itself introduces. Report a finding located outside the diff when its cause is this change (for example, a caller or a control the change broke). Do not report hardening for code whose behavior this change did not affect (see `## Forbidden`). A finding this change caused that is not one of the blocking conditions is `SUGGESTION`.
 
+When this change claims to fix a security problem, also report a concrete path that is still exploitable from the same cause, even when that cause predates this change and even when the change calls itself temporary or narrows its scope. That is the first blocking condition — a fixed behavior that is still wrong — so it applies to an entry point this change did not touch. An older defect with a different cause is still not reported.
+
 Input-driven resource exhaustion (see `## Hunt categories`) is behavior this change made wrong — the first blocking condition, not only the third. When the finding names the input and the regex, loop, or read the change added that takes it past a time or memory limit, it is `IMPORTANT`; when crossing that limit makes a control fail open (a hook or gate that times out and lets the action through, a check skipped on timeout or crash), it is `CRITICAL`.
 
 Use `CRITICAL` when the path is traceable from the diff to a severe impact (data breach, RCE, auth bypass) — including when the input *looks* user-controlled but its validation is not shown in the diff. Do not report a finding whose attack needs conditions you have no evidence for.
@@ -114,7 +116,7 @@ An empty list is the correct output when the diff has no security surface. Do no
 ## Forbidden
 
 - Do not re-resolve cwd via `git rev-parse`, `Path.cwd()`, `os.getcwd()`, or any shell `pwd` invocation — use `project_dir` from your input verbatim. Re-resolution at agent runtime defeats the pipeline-wide coordinate contract.
-- No findings whose cause is not this change — a location outside the diff is fine when the cause is this change.
+- No findings whose cause is not this change — a location outside the diff is fine when the cause is this change. The one exception is a concrete path still exploitable from the cause this change claims to fix (see `## Severity`).
 - No defense-in-depth recommendations on already-protected paths.
 - No generic hardening advice without a specific exploitable finding.
 - No padding or forced findings — empty list is the right answer when surface is absent.
