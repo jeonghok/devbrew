@@ -61,7 +61,7 @@
 - **C4 — 차등 테스트는 항상** — 기준선 축(`create-baseline`)과 봉인된 HEAD 축(`seal-worktree.sh` → `create-head`)에서 오케스트레이터가 직접 돌린다. 판정을 내는 경로 안에서 차등 테스트가 빠지는 길은 trivia escape 와 `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 둘뿐이고 둘 다 `not-certified` 다. 부팅되는 앱의 런타임 행위는 차등 테스트가 아니라 e2e 걷기가 본다(아래 P4 줄).
 - **P4 — runtime tier 는 사람이 승인하는 e2e 걷기 (v10 ④)** — 오케스트레이터가 승인된 명령으로 앱을 띄워 걷고, 증거표에서 코드가 판정안을 낸다(`scripts/e2e-state.sh propose`). reviewer 는 걷기 직후 게이트의 사람이다. runtime tier 는 사람이 승인하면 e2e 걷기로 확인한다 — 걷지 않은 실행은 판정 줄의 e2e 칸이 그 사실을 보인다. 걷는 동안 코드 상태가 바뀌면 판정안은 무효다(지문 비교). regression: `tests/test_e2e_state.sh` · `tests/test_e2e_verdict.sh` · `tests/test_e2e_docs.sh`.
 - **P21 (Untrusted input) — 리뷰받는 글은 칸에 경로로 · 끝 값 대조** (v18.1.0) — 리뷰받는 쪽에서 온 글(diff · 의도 출처 · 지적 목록)은 리뷰어 칸에 글 대신 세션 폴더 안 사본의 경로로 싣고, 사본마다 호출마다 새 끝 값(`qg-slot-end: <16진수 16자>`, `scripts/qg_nonce.py`)을 붙인다. 응답에 끝 값이 없으면 그 리뷰어의 실패로 센다 — 글이 칸을 닫는 태그를 흉내 내 칸 밖 지시로 읽히는 길과 칸을 끝까지 읽지 않은 응답을 함께 막는다. 모델이 몸을 채우는 here-doc 의 끝 표지도 스크립트가 낸 값이다. regression: `tests/test_slot_files.sh` · `tests/test_heredoc_nonce.sh` · `shared/tests/test_agent_input_slots.sh`.
-- **P23 (상류 · 하류 연계) — 공유 스위트 잠금 `--suite-lock`** (v18.1.0) — 지휘하는 쪽(spec-distill 지휘자)이 넘긴 잠금 자리를 차등 테스트의 테스트 명령마다 쥔다. 정본은 `shared/suite-lock/suite_lock.py` 하나이고 지휘자의 스위트 대조 · 하위 agent 의 전체 스위트와 같은 잠금이다. 겹치면 알리되 판정을 바꾸지 않는다.
+- **P23 (상류 · 하류 연계) — 공유 스위트 잠금 `--suite-lock`** (v18.1.0) — 지휘하는 쪽(spec-distill 리더)이 넘긴 잠금 자리를 차등 테스트의 테스트 명령마다 쥔다. 정본은 `shared/suite-lock/suite_lock.py` 하나이고 리더의 스위트 대조 · 하위 agent 의 전체 스위트와 같은 잠금이다. 겹치면 알리되 판정을 바꾸지 않는다.
 - **LD7 · P21 — 「이미 게시함」 과 맡음은 실제로 묻고 불러 본 것으로** (v18.1.0) — 게시를 건너뛸지는 결과 파일의 줄이 아니라 GitHub 에 같은 본문의 댓글이 있는지로 정한다. unittest 가 파일을 맡을지는 클래스 줄의 글자가 아니라 불러 본 상속으로 정하고, 테스트 0개로 끝난 실행은 통과가 아니라 오류다. 테스트 폴더의 테스트 아닌 파일은 `silent-drop` 대신 그 폴더의 테스트를 부른다(지원 파일).
 
 ## 구조
@@ -154,6 +154,8 @@ run — 끝 값이 맞지 않으면 한 번 다시 부른다. 파이프라인은
 | `codex_profile` | codex 리뷰를 돌릴 codex 프로필 이름 — 적었을 때만 codex 에 `-p <이름>` 을 넘긴다. 이름은 영문 글자 · 숫자 · `-` · `_` 로 64자까지이고 첫 글자는 영문 글자 · 숫자 | 없음(`-p` 없이 codex 자기 설정으로 돈다) |
 
 머리말 꼴과 값 검사(모델은 계열 이름 `fable` · `opus` · `sonnet` · `haiku`, 추론 강도는 `low` · `medium` · `high` · `xhigh` · `max`)는 spec-distill README 의 「레포 설정 파일(`.devbrew.md`)」 절과 같다. 값이 틀리면 qg 는 칸을 빼고 띄우며(모델은 위 대체 줄대로 정해진다) 위 알림 줄에 사유를 싣는다. `codex_profile` 이 틀렸거나 읽지 못하면 codex 리뷰는 `-p` 없이 돌고 그 사유를 보인다. 이름을 읽으면 러너는 codex 설정 폴더(`CODEX_HOME`, 없으면 홈의 `.codex`)도 본다 — 같은 이름이 아직 `config.toml` 의 옛 `[profiles.<이름>]` 칸에 있으면 `-p` 없이 돌고, `<이름>.config.toml` 이 없으면 그렇다고 알린다.
+
+등급의 모델이 리더의 모델보다 높으면 리더의 모델로 낮춘다. 리더는 사용자가 직접 연 맨 위 세션이다 — 리더가 Opus 면 표의 Fable 이 Opus 로 바뀌고, 낮췄다는 줄이 보인다. 예외는 사용자가 대화에서 쓰라고 말한 일뿐이고, 설정 파일에 적은 값은 예외가 아니다. 추론 강도는 원래 등급의 값 그대로다. 리더가 Sonnet · Haiku 면 표 그대로 띄운다. 리더 모델을 모르면 표대로 띄우고 비교하지 못했다고 알린다.
 
 사용자 설정 파일은 agent 도 고칠 수 있다 — 실제 리뷰어 모델은 위 알림 줄과 대시보드로 본다.
 
@@ -405,7 +407,7 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 - **Python 3** — 스킬이 부르는 `scripts/*.py` 는 사용자의 `python3` 로 돈다. 이 플러그인에는 훅이 없어
   훅의 Python 해석기(루트 README 「Python」)를 거치지 않는다.
 - **e2e** — `curl`(API 시나리오를 걸을 때 오케스트레이터가 쓴다) · `pgrep` / `ps`(남은 앱 정리)가 필요하다. 웹 화면을 걸으려면 브라우저 자동화 MCP 가 있으면 좋고, 없으면 그 시나리오는 걸을 도구가 없다고 판정 줄에 남는다.
-- **spec-distill 과 함께 쓰는 경우** — 두 플러그인을 함께 올린다 — 새 qg 와 옛 지휘자면 지휘자 qg 리뷰가 셀 수 없음으로 끝난다.
+- **spec-distill 과 함께 쓰는 경우** — 두 플러그인을 함께 올린다 — 새 qg 와 옛 리더면 리더 qg 리뷰가 셀 수 없음으로 끝난다.
 
 | 플러그인 | 필수 | 사용처 | 목적 |
 |---------|------|-------|------|

@@ -107,7 +107,7 @@ way P2 does (`TOP` from `git rev-parse --show-toplevel`, stop when that fails, t
 `RD="${TOP}/.claude/quality-gates/<session-id>"`). Outside a git repository P2 stops the run.
 
 Arguments: `branch` · `--paths <glob>...` · `range <시작>[..<끝>]` override the review scope (Review Step 1). `range` 의 끝을 생략하면 `origin/HEAD` 다.
-`--suite-lock <경로>` 는 부른 쪽(지휘자)이 넘기는 공유 스위트 잠금 폴더의 절대 경로이고 범위 인자가 아니다. setup 이 값을 검사하고(값 없음 · `-` 로 시작 · 절대경로 아님 · 부모 폴더 없음이면 멈춘다) 세션 폴더의 `suite-lock-path.txt` 에 남긴다. 차등 테스트가 테스트 명령마다 그 잠금을 쥔다(`references/differential-test.md` 의 D3). 인자가 없으면 잠금을 쓰지 않는다.
+`--suite-lock <경로>` 는 부른 쪽(리더)이 넘기는 공유 스위트 잠금 폴더의 절대 경로이고 범위 인자가 아니다. setup 이 값을 검사하고(값 없음 · `-` 로 시작 · 절대경로 아님 · 부모 폴더 없음이면 멈춘다) 세션 폴더의 `suite-lock-path.txt` 에 남긴다. 차등 테스트가 테스트 명령마다 그 잠금을 쥔다(`references/differential-test.md` 의 D3). 인자가 없으면 잠금을 쓰지 않는다.
 
 **P2b — 범위 (range 인자일 때만 · 실행에 한 번).** 인자에 `range` 가 없으면 건너뛴다(앞 실행의 범위 파일은 P2 가 지웠다). 돌려도 해는 없다 — 그때 스크립트는 범위 파일을 지우고 `range: none` 만 낸다:
 
@@ -358,13 +358,13 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 cat "${CLAUDE_PLUGIN_ROOT}/references/review-criteria.md"
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
 cat "${TOP}/.claude/quality-gates/<session-id>/intent.md"
-tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong 2>/dev/null)" || tier_line=""
-tier_note="$(python3 "$QG/scripts/model_tier.py" tier strong 2>&1 >/dev/null | sed 's/^\[[a-z-]*\] //')"
-tier_src="$(printf '%s\n' "$tier_note" | grep '^값의 출처: ' | head -1)"; tier_why="$(printf '%s\n' "$tier_note" | paste -sd ' ' -)"
-if [ -n "$tier_line" ]; then echo "> [quality-gates] 리뷰어 모델: ${tier_line%% *} · 추론 강도 ${tier_line#* }(등급 센(strong) · ${tier_src})"; else echo "> [quality-gates] 리뷰어 모델: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — ${tier_why:-사유를 받지 못했다})"; fi
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 모델>" 2>/dev/null)" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
+tier_note="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 모델>" 2>&1 >/dev/null | sed 's/^\[[a-z-]*\] //')"
+tier_src="$(printf '%s\n' "$tier_note" | grep '^값의 출처: ' | head -1)"; tier_why="$(printf '%s\n' "$tier_note" | paste -sd ' ' -)"; tier_cap="$(printf '%s\n' "$tier_note" | grep '^리더 모델' | head -1)"
+if [ -n "$tier_line" ]; then echo "> [quality-gates] 리뷰어 모델: ${tier_line%% *} · 추론 강도 ${tier_line#* }(등급 센(strong) · ${tier_src})"; else echo "> [quality-gates] 리뷰어 모델: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — ${tier_why:-사유를 받지 못했다})"; fi; if [ -n "$tier_cap" ]; then echo "> [quality-gates] ${tier_cap}"; fi
 ```
 
-- 리뷰어 모델 알림 줄은 늘 찍는다 — 사람이 리뷰어가 실제로 도는 모델 · 추론 강도를 이 줄로 본다. 아래 자리에서 등급을 옮기면 그 자리의 `[모델 등급]` 줄이 따로 알린다.
+- 리뷰어 모델 알림 줄은 늘 찍는다 — 사람이 리뷰어가 실제로 도는 모델 · 추론 강도를 이 줄로 본다. 아래 자리에서 등급을 옮기면 그 자리의 `[모델 등급]` 줄이 따로 알린다. 옮긴 등급을 물을 때 등급 모듈이 「리더 모델보다 높아 낮췄다」 줄을 내면 그 줄도 그대로 보인다 — 실제로 도는 모델은 낮춘 쪽이다.
 
 - `CRITERIA` = the criteria block's **content** (reviewers cannot read the plugin cache path).
 - `INTENT` = the `intent:` line from P3, then the intent file's content.
@@ -464,7 +464,7 @@ python3 "$QG/scripts/review_batches.py" paths "$RD/review-i1.batches" "<계획 �
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 
@@ -520,7 +520,7 @@ Step 1c 의 `generated_excluded:` 가 0 보다 크면 위 보안 dispatch 의 `p
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 
@@ -713,7 +713,7 @@ Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 

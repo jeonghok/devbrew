@@ -354,7 +354,7 @@ assert_eq "$rc" "6" "실행 비트 없는 셸 테스트만 → rc 6(묻는 자�
 assert_contains "$out" "test_command" "묻는 자리: 로드맵 frontmatter 키를 말한다"
 assert_contains "$out" "레포 설정 파일(.devbrew.md)에 올린다" "묻는 자리: 정한 값은 레포 설정 파일에 올린다"
 
-# 7a — 종료 코드 6 의 답: 지휘자가 사용자 답을 이 호출의 인자로만 넘긴다(기계 상태에 적지 않는다)
+# 7a — 종료 코드 6 의 답: 리더가 사용자 답을 이 호출의 인자로만 넘긴다(기계 상태에 적지 않는다)
 mkrepo an; put tests/t.sh $'echo "not ok 1 - alpha"\nexit 1'; push_base
 put tests/t.sh $'echo "not ok 1 - alpha"\necho "not ok 2 - gamma"\nexit 1'; branch_with feature/an
 out="$(mc --branch feature/an)"; rc=$?
@@ -413,7 +413,7 @@ sys.exit(m.main(["run", "--roadmap", sys.argv[2], "--no-fetch", "--branch", "fea
 assert_eq "$rc" "3" "내부 오류 → rc 3"
 assert_contains "$out" "내부 오류: ValueError: x" "내부 오류 줄"
 
-# 8 — 잠금: 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(지휘자 수리 2). 살아 있는 주인이면 5, 죽은 주인이면 풀고 간다
+# 8 — 잠금: 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(리더 수리 2). 살아 있는 주인이면 5, 죽은 주인이면 풀고 간다
 LOCKD="$(cd "$T/ut" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import conductor_state as cs, suite_lock as sl, state_path as s; print(sl.lock_path(cs.machine_dir(s.state_root(), sys.argv[2])))' "$ROOT/plugins/spec-distill/scripts" "$RM")"
 LEDGER_LOCK="$(cd "$T/ut" && python3 "$ROOT/plugins/spec-distill/scripts/conductor_ledger.py" suite-lock --roadmap "$RM" | head -1)"
 assert_eq "$LEDGER_LOCK" "$LOCKD" "스위트 대조와 담당자에게 싣는 경로(ledger suite-lock)가 같은 잠금이다"

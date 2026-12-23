@@ -145,7 +145,7 @@ clear_stale_copy() {   # <path> <expected-parent>
 }
 
 # 주어진 커밋에 detached 된 일회용 워크트리를 `<top>/.claude/worktrees/qg-<prefix>-<sid8>` 에 만든다.
-# 그 폴더는 사용자 · 지휘자의 worktree 와 함께 쓰므로 자기 이름 꼴만 다룬다.
+# 그 폴더는 사용자 · 리더의 worktree 와 함께 쓰므로 자기 이름 꼴만 다룬다.
 # 두 소비자가 공유한다: `create-baseline`(기준선 축 = merge_base, 선언 경로는 경계) 과
 # `create-head`(HEAD 축 = seal-worktree.sh 가 봉인한 커밋, 선언 경로(`--topic`)는
 # topic-head.sh 가 합친 커밋).

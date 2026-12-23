@@ -4,7 +4,7 @@
 
 수집기는 하위 프로세스(`[sys.executable, lookout_collect.py, …]`)로 부른다. 가짜 `claude` · 가짜 `gh` 는 임시 `bin/` 에 두고
 `PATH` 앞에 끼우며, `CLAUDE_CONFIG_DIR` 는 임시 폴더다 — 진짜 `gh` · `claude` 는 부르지 않는다. 임시 폴더가 어느 git 레포
-안에 있어도(지휘자 TMPDIR 이 레포 안이다) 「git 레포가 아닌 폴더」 가 성립하게 하위 프로세스에 `GIT_CEILING_DIRECTORIES` 를
+안에 있어도(리더 TMPDIR 이 레포 안이다) 「git 레포가 아닌 폴더」 가 성립하게 하위 프로세스에 `GIT_CEILING_DIRECTORIES` 를
 임시 폴더로 준다.
 
 `Collect` 의 시험 이름과 단언은 계획이 정한 테스트다(Lookout 수집기 계획 Task 7). 도우미 · 가짜 명령 · 짝 단언과

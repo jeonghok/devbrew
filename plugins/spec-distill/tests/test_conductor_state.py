@@ -409,7 +409,7 @@ class DocSections(unittest.TestCase):
 
 
 class OptionalWorks(unittest.TestCase):
-    """지휘자 수리 2 — 빈 「작업」 절은 머리를 쓰지 않아 옛 판(그 절을 모르는)도 파일을 읽는다."""
+    """리더 수리 2 — 빈 「작업」 절은 머리를 쓰지 않아 옛 판(그 절을 모르는)도 파일을 읽는다."""
     def test_empty_works_section_is_not_rendered(self):
         import conductor_state as C
         text = C.render_machine("a/rm/roadmap.md", C.empty())

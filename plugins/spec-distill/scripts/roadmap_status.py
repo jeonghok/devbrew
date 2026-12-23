@@ -15,7 +15,7 @@
 
 읽기만 한다 — 파일을 쓰지 않고 네트워크에 나가지 않는다. git 은 `GIT_ALLOWED` 의 하위 명령만
 부르고 fetch 하지 않는다(지휘 절차가 계산 전에 fetch 한다) — 밖의 git 은 origin 소유자를 읽는
-`gh_repo.origin_slug` 의 `git remote get-url` 하나다. 머지됨은 기계 상태의 PR 캐시(지휘자가 채운다)로
+`gh_repo.origin_slug` 의 `git remote get-url` 하나다. 머지됨은 기계 상태의 PR 캐시(리더가 채운다)로
 판정하되 브랜치 끝이 기본 브랜치 머지 커밋의 둘째 부모면 캐시보다 먼저 머지됨이다(로컬 끝, 로컬이 원격의 조상이면
 원격 끝 — 로컬이 없거나 기본 브랜치 안에서 원격보다 앞이면 그 머지가 이 에픽의 문서를 처음 더한 커밋보다 먼저가
 아닐 때만 원격 끝. 로컬이 없을 때의 PR 판정도 같다). 그 브랜치의 줄이 캐시에 없으면 머지 커밋 · 이 레포 소유자의 머지 메시지 · 결정 기록의
@@ -54,9 +54,9 @@ import team_status  # noqa: E402
 GIT_ALLOWED = frozenset({"show", "rev-parse", "log", "diff", "merge-base", "cat-file", "grep", "ls-tree"})
 # `:(top,literal)<경로>` 를 글자 그대로 읽지 못하게 바꾸는 환경 — 앞의 것은 빈 목록을, 뒤의 것은 대소문자가 다른 경로를 낸다
 LITERAL_PATHSPEC_OFF = ("GIT_LITERAL_PATHSPECS", "GIT_ICASE_PATHSPECS")
-NOTICE = ("머지됨은 PR 상태로 판정한다(지휘자가 채운 PR 캐시) — 캐시가 없으면 머지 커밋과 이 레포 소유자의 머지 "
+NOTICE = ("머지됨은 PR 상태로 판정한다(리더가 채운 PR 캐시) — 캐시가 없으면 머지 커밋과 이 레포 소유자의 머지 "
           "메시지로 알아보고 「PR 상태 미확인」을 보인다. "
-          "지휘자가 PR 을 열 때 번호를 적은 에픽은 그 PR 로만 머지를 판정한다. 번호가 없는 에픽(이 판 전에 연 PR · 지휘자 밖에서 연 PR · "
+          "리더가 PR 을 열 때 번호를 적은 에픽은 그 PR 로만 머지를 판정한다. 번호가 없는 에픽(이 판 전에 연 PR · 리더 밖에서 연 PR · "
           "번호 기록이 없는 다른 기계)은 브랜치 이름과 이력으로 알아보며, 같은 이름의 옛 브랜치가 머지됨으로 보이거나 머지된 에픽이 "
           "빠지는 틈이 남는다. 번호 기록은 기계 상태라 이 기계에만 있다. 결정 기록의 머지 줄은 PR 없이 로컬에서 머지한 경우에만 쓴다"
           "(여러 브랜치 블록이면 머지한 브랜치 이름만 적는다 — 줄은 쌓이고 머지한 브랜치마다 한 줄이면 된다). 경로 예약 겹침과 다른 에픽이 "
@@ -87,7 +87,7 @@ PARTIAL_UNCOUNTED = "일부 머지 뒤 지금 브랜치를 세지 못했다"   #
 MERGE_MSG_RE = re.compile(r"Merge pull request #\d+ from ([^/\s]+)/(\S+)")
 PR_MERGED, PR_NOT_FETCHED, PR_UNCOUNTABLE = "머지됨", "머지됨(받기 전)", "셀 수 없음"
 FETCH_HINT = "git fetch 뒤 다시 계산한다"
-PR_UNCHECKED = "PR 상태 미확인 — 지휘자를 돌려라"
+PR_UNCHECKED = "PR 상태 미확인 — 리더를 돌려라"
 HOLD = "머지 판정 보류 — 기계 상태를 읽지 못해 PR 번호 기록이 있는지 모른다"
 BACKTICK_RE = re.compile(r"`([^`]+)`")
 PATH_NOT_IN_TREE_RE = re.compile(r"^fatal: path '.*' (?:does not exist in|exists on disk, but not in) '", re.M)   # LC_ALL=C
@@ -601,7 +601,7 @@ def _judge_pr(rows: list, branch: str, tip_local, tip_remote, default_short, rea
         return None, notes, None
     known = [r for r in cands if r.get("mergeCommit") not in (None, "", "-")]
     if not known:
-        notes.append("PR %s 은 머지됐지만 캐시에 mergeCommit 이 없어 머지됨으로 세지 않았다 — 지휘자를 돌려 PR 캐시를 "
+        notes.append("PR %s 은 머지됐지만 캐시에 mergeCommit 이 없어 머지됨으로 세지 않았다 — 리더를 돌려 PR 캐시를 "
                      "다시 채운다" % " · ".join(r.get("번호", "?") for r in cands))
         return None, notes, None
     hit = next((r for r in known if reachable(r["mergeCommit"])), None)
@@ -633,7 +633,7 @@ def merged_by_number(number: str, row, branch_rows: list, tip, default_short, re
     if row.get("상태") == "머지됨" and row.get("교차 레포") == "아니오" and row.get("baseRefName") == default_short:
         mc = row.get("mergeCommit")
         if mc in (None, "", "-"):
-            return None, ["PR %s 은 머지됐지만 캐시에 mergeCommit 이 없어 머지됨으로 세지 않았다 — 지휘자를 돌려 PR 캐시를 "
+            return None, ["PR %s 은 머지됐지만 캐시에 mergeCommit 이 없어 머지됨으로 세지 않았다 — 리더를 돌려 PR 캐시를 "
                           "다시 채운다" % number], []
         if not reachable(mc):
             return None, [], ["%s — %s(PR %s)" % (PR_NOT_FETCHED, FETCH_HINT, number)]
@@ -782,7 +782,7 @@ def compute(git: Git, main, blocks: list, records: list, bundles: dict, roadmap_
     roadmap_rel 을 주면 블록에 적힌 브랜치가 모두 머지된 에픽에서 다른 브랜치의 로드맵 사본이 더한 브랜치도 센다.
     머지됨은 브랜치마다 — (블록, 브랜치)에 적은 번호(epic_pr_rows)가 있으면 그 번호의 캐시 줄로만(merged_by_number)
     판정한다. 없으면 PR 캐시(pr_rows)에 그 브랜치의 PR 줄이 하나라도 있으면 merged_by_tips(머지 커밋) 다음 merged_by_pr, 없으면 merged_by_git ·
-    결정 기록의 머지 줄로 판정하고, 「PR 0개」 줄(번호 `-` — 지휘자가 PR 이 없다고 확인함)도 없으면 블록에 「PR 상태
+    결정 기록의 머지 줄로 판정하고, 「PR 0개」 줄(번호 `-` — 리더가 PR 이 없다고 확인함)도 없으면 블록에 「PR 상태
     미확인」을 단다. pr_reason(기계 상태 파일이 있는데 못 읽은 사유)이 있으면 번호 기록이 있는지 모르므로 모든 브랜치의
     머지 판정을 보류한다 — 블록은 「알 수 없음」이고 사유에 pr_reason(그 할 일 포함)을 싣는다.
     team(team_status.Reader)을 주면 설계문서 · 시작 흔적 · 진행 중인 브랜치의 끝과 단계를 과제 폴더에서 센다."""
