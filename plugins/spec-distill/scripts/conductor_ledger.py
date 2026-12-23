@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""conductor_ledger.py — 지휘자의 쓰기 · 자원 · 기록 절 · 감사 후보(R5 설계 §2 · §5).
+"""conductor_ledger.py — 리더의 쓰기 · 자원 · 기록 절 · 감사 후보(R5 설계 §2 · §5).
 
 기계 상태(`conductor_state.py` 형식) 쓰기는 세션 표지를 쥔 세션만 한다. 이어 가기에 필요한 기록은 에픽 설계문서의
-절(`## 판정` · `## 구현 대조 — <계획>` · `## 지휘 기록`)에 쓰고, 커밋은 지휘자가 한다(이 스크립트는 커밋하지 않는다).
+절(`## 판정` · `## 구현 대조 — <계획>` · `## 지휘 기록`)에 쓰고, 커밋은 리더가 한다(이 스크립트는 커밋하지 않는다).
 team 형식(머리말 `layout: team`) 로드맵의 과제 폴더 안 문서를 `--spec` 으로 받으면 `record` · `flush` 는 그 과제
 INTENT.md 의 `## 결정 기록` 에 쓰고 `write-sections` 는 쓰지 않고 알린다 — 커밋은 리더가 한다.
 team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --section "쌓인 기록"` · `drop` · `pending` · `flush`)은 상태 브랜치의
@@ -18,7 +18,7 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
   pr-record  --roadmap R [--session S] --epic E --pr <PR> [--drop]   대조한 에픽 PR 번호 줄과 PR 캐시 줄을 쓴다(--drop 은 지운다)
   (Task 5~7 이 자원 · 기록 절 · 감사 명령을 더한다)
   ask-head --human K --roadmap R --job J [--plan n]    사람 줄 질문 머리 한 줄(team 형식). 0 · 1 · 2 · 3
-  record --human K --roadmap R --job J [--plan n] [--gate G]   지휘 세션 기록의 질문 창 답에서만 사람 줄을 적는다.
+  record --human K --roadmap R --job J [--plan n] [--gate G]   리더 세션 기록의 질문 창 답에서만 사람 줄을 적는다.
                                                        0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 확인 못 함
   human-check --roadmap R --job J                      그 과제의 사람 줄마다 대조 판정 · 있어야 하는데 없는 줄(team 형식). 아무것도 쓰지 않는다.
                                                        0 모두 지남 · 1 그 밖 · 2 사용법 · 3 읽지 못함
@@ -208,7 +208,7 @@ def pid_alive(pid: int) -> bool:
 def may_unlock(reason: Optional[str], alive: Callable[[int], bool], explicit: bool = False,
                own: bool = True) -> Tuple[bool, str]:
     """잠금을 풀어도 되나. Claude agent 잠금이 아니면 어떤 경우에도 풀지 않는다. 주인이 죽었으면 푼다. 살아 있으면
-    explicit(지휘자가 agent 가 돌아온 것을 알고 --unlock 을 준 것)일 때만 푼다. alive 가 예외를 내면 풀지 않는다.
+    explicit(리더가 agent 가 돌아온 것을 알고 --unlock 을 준 것)일 때만 푼다. alive 가 예외를 내면 풀지 않는다.
     own 이 False(중첩 worktree 의 잠금 — --unlock 이 닿지 않는다)면 사유에 --unlock 을 권하지 않는다."""
     if reason is None:
         return True, "잠기지 않음"
@@ -286,7 +286,7 @@ REVIEW_PACK_DIR = "review"
 FILES_DIR = "files"                      # 기계 상태 자원 폴더 — <기계 상태 폴더>/files/<종류>/<이름>
 FILE_KINDS = ("tmp", "relay", "report")  # agent 몫 임시 폴더 · 옮김 기록 · 하위 보고
 def disposable_kind(root, roadmap: str, path: Path, follow: bool = True):
-    """지휘자가 직접 만든 일회용만 「merge」(스위트 대조 사본) · 「pack」(리뷰 묶음) · 「file」(자원 폴더의 바로 아래
+    """리더가 직접 만든 일회용만 「merge」(스위트 대조 사본) · 「pack」(리뷰 묶음) · 「file」(자원 폴더의 바로 아래
     항목 — `resource-dir` 이 만든 것) — 그 밖은 None. follow=False 면 마지막 이름의 링크를 따라가지 않고 링크 자리로 판정한다."""
     mdir = mpath(root, roadmap).parent.resolve()
     rp = path.resolve() if follow else path.parent.resolve() / path.name
@@ -1090,7 +1090,7 @@ def c_cleanup_check(root, a) -> int:
         print("worktree 가 아니다: %s" % path)
         return 2
     if a.roadmap and not path.is_symlink() and disposable_kind(root, a.roadmap, path):
-        print("일회용(지휘자가 만든 사본 · 묶음 · 자원 폴더 항목) — 확인 없이 지운다: %s" % path)
+        print("일회용(리더가 만든 사본 · 묶음 · 자원 폴더 항목) — 확인 없이 지운다: %s" % path)
         return 0
     try:
         require_user_worktree(root, path)
@@ -1108,7 +1108,7 @@ def c_cleanup_check(root, a) -> int:
 
 def _remove_worktree(root, w: dict, done: list, force: bool = False) -> None:
     """worktree 하나를 지운다 — 잠겼으면 풀고 `git worktree remove`. 한 일은 done 에 (경로, 푼 잠금) 으로 남긴다.
-    force 는 지휘자가 직접 만든 스위트 대조 사본만 준다 — 사용자 · agent worktree 는 주지 않는다."""
+    force 는 리더가 직접 만든 스위트 대조 사본만 준다 — 사용자 · agent worktree 는 주지 않는다."""
     unlocked = False
     if w["locked"] is not None:
         rc, _o, err = git(root, "worktree", "unlock", w["path"])
@@ -1274,10 +1274,19 @@ def c_cleanup(root, a) -> int:
     return 0
 
 
+def _merge_copy(conductor: Path, path: Path) -> bool:
+    """어느 로드맵의 것이든 스위트 대조 사본인가 — `<conductor>/<로드맵 폴더>/merge-check/run-*/` 의 `base` · `merged`.
+    둘 다 링크를 푼 경로로 받는다. 주인 모를 목록에서만 쓴다 — 확인 없이 지워도 되는지는 `disposable_kind` 가 정한다."""
+    run = path.parent
+    return (path.name in ("base", "merged") and run.name.startswith("run-")
+            and run.parent.name == repo_defaults.MERGE_CHECK_DIR and run.parent.parent.parent == conductor)
+
+
 def c_orphans(root, a) -> int:
     known = {str(Path(r["경로"]).resolve()) for r in load(root, a.roadmap)["자원"]}
     items = worktrees(root)
-    stray = [w for w in items[1:] if w["path"] not in known]
+    conductor = mpath(root, a.roadmap).parent.parent.resolve()   # 지휘 상태 폴더 — 바로 아래가 로드맵마다의 폴더
+    stray = [w for w in items[1:] if w["path"] not in known and not _merge_copy(conductor, Path(w["path"]))]
     for w in stray:
         try:
             if not Path(w["path"]).is_dir():
@@ -1322,7 +1331,7 @@ def c_record(root, a) -> int:
         print("적었다(커밋은 리더가) — %s 의 결정 기록: %s" % (intent, _bullet(line)))
         return 0
     write_atomic(path, insert_record(_read(path), line))
-    print("적었다(커밋은 지휘자가) — %s: %s" % (path, line))
+    print("적었다(커밋은 리더가) — %s: %s" % (path, line))
     return 0
 
 
@@ -1330,7 +1339,7 @@ def c_record(root, a) -> int:
 
 HUMAN_ONLY = "team 형식 로드맵에서만 쓴다"
 HUMAN_TAIL = " — 세션 기록의 꼴이 바뀐 것이면 레포 설정 human_gate: 끔 으로 연다"
-NO_ANSWER = "쓰지 않았다 — 머리 %s 로 시작하는 질문 창 답이 지휘 세션 기록에 없다"
+NO_ANSWER = "쓰지 않았다 — 머리 %s 로 시작하는 질문 창 답이 리더 세션 기록에 없다"
 DUP_QUESTION = " — 같은 글의 질문이 둘인 호출이 있어 쓰지 않았다"
 _PLAN_ARG = re.compile(r"[1-9][0-9]*")
 
@@ -1347,6 +1356,7 @@ class Target(NamedTuple):
     tip: str              # HEAD 커밋
     others: tuple         # 쓸 브랜치를 뺀 그 과제의 브랜치들
     gate: Optional[str]
+    branch: Optional[str] = None   # 쓸 브랜치 — HEAD 가 그 브랜치임을 symbolic-ref 로 확인했다
 
 
 def _human_args(a, record: bool) -> tuple:
@@ -1459,7 +1469,7 @@ def _human_target(root, a, record: bool = False) -> Target:
     rev = HL.version(rs, tip, path)
     if rev is None:
         raise Fail(3, "%s 의 판을 정하지 못했다%s" % (path, (" — " + rs.failures[-1]) if rs.failures else ""))
-    return Target(team, a.job, kind, head_plan, path, HL.head(a.job, rev, head_plan), rs, rev, tip, tuple(others), gate)
+    return Target(team, a.job, kind, head_plan, path, HL.head(a.job, rev, head_plan), rs, rev, tip, tuple(others), gate, write)
 
 
 def _with_human_tail(fn, root, a) -> int:
@@ -1489,15 +1499,18 @@ def c_ask_head(root, a) -> int:
 def _job_lines(root, t: Target) -> tuple:
     """(그 과제의 결정 기록 줄들, 알림들) — 쓸 브랜치를 뺀 그 과제의 브랜치 끝 · 기본 브랜치 · HEAD 와 작업 폴더 INTENT.md."""
     import team_status
-    tips, notes = [], []
+    tips, notes, names = [], [], {}
     for br in t.others:
         tip, _note, split = team_status.read_tip(t.git, br)
         if split:
             notes.append("%s 의 줄을 읽지 않았다 — %s" % (br, split))
         elif tip:
             tips.append(tip)
+            names.setdefault(tip, br)
+    if t.branch:
+        names.setdefault(t.tip, t.branch)
     tips += [_default_sha(root), t.tip]
-    lines, more = HL.collect(t.git, t.team, t.job, tips)
+    lines, more = HL.collect(t.git, t.team, t.job, tips, names=names)
     intent = Path(root) / t.team.intent(t.job)
     try:
         working = team_files.decision_lines(_read(intent))
@@ -1626,7 +1639,9 @@ def _match_unplanned(scope_at, open_tips: list, fallback: str, raw: str):
 
 
 def _check_job(root, a) -> tuple:
-    """(team, git, reader, 기본 브랜치 커밋, 과제 브랜치 이름들, 머지 여부들, 설계 없는 흐름인가) — 로드맵 블록이면 블록의 브랜치들, 로드맵 밖 과제면 그 브랜치."""
+    """(team, git, reader, 기본 브랜치 커밋, 과제 브랜치 이름들, 머지 여부들, 설계 없는 흐름인가, 사본 경고들) — 로드맵 블록이면 블록의
+    브랜치들(상태 계산과 같은 사본 규칙으로 — 기본 브랜치 블록의 브랜치 뒤에 로드맵 사본이 더한 브랜치), 로드맵 밖 과제면 그 브랜치.
+    머지 여부는 상태 보고의 같은 이름 브랜치에서 찾는다 — 보고에 없는 이름(사본이 더했는데 상태 계산이 세지 않은 브랜치)은 머지 안 됨."""
     import roadmap_status
     import team_status
     roadmap = a.roadmap.strip("/")
@@ -1645,19 +1660,20 @@ def _check_job(root, a) -> tuple:
     reader = team_status.Reader(rs, main, team, lambda path: rs.blob(main, path), lambda path: rs.absent(main, path))
     block = next((b for b in _roadmap_blocks(root, roadmap) if b.get("id") == a.job and b.get("kind") != "decision"), None)
     if block is not None:
+        warns = []   # 이 과제 블록만 넓힌다 — 다른 에픽 블록에 사본이 더한 브랜치의 알림은 이 과제의 확인과 상관없다
+        _with_copy_branches(root, roadmap, [block], warns)
         mine = next((x for x in report.get("blocks") or [] if x.get("id") == a.job), None)
-        states = (mine or {}).get("branch_states") or []
+        states = {s.get("branch"): s for s in (mine or {}).get("branch_states") or []}
         branches = list(block.get("branches") or [])
-        merged = [bool(i < len(states) and states[i].get("merged") and not states[i].get("uncountable"))
-                  for i in range(len(branches))]
-        return team, rs, reader, main, branches, merged, reader.flow(block) == team_status.PLAIN_FLOW
+        merged = [bool(states.get(br, {}).get("merged") and not states.get(br, {}).get("uncountable")) for br in branches]
+        return team, rs, reader, main, branches, merged, reader.flow(block) == team_status.PLAIN_FLOW, warns
     found = [j for j in report.get("jobs") or [] if j.get("id") == a.job]
     if not found:
         raise Fail(2, "과제 %s 가 로드맵의 과제 블록에도 로드맵 밖 과제에도 없다" % a.job)
     if len(found) > 1:
         raise Fail(1, "같은 이름의 로드맵 밖 과제가 둘이다: %s — %s" % (a.job, " · ".join(j.get("branch", "") for j in found)))
     branch = found[0].get("branch")
-    return team, rs, reader, main, [branch] if branch else [], [found[0].get("stage") == team_status.MERGED], True
+    return team, rs, reader, main, [branch] if branch else [], [found[0].get("stage") == team_status.MERGED], True, []
 
 
 def _check_traces(rs, team, job: str, tips: list) -> tuple:
@@ -1723,10 +1739,10 @@ def _has_kind(scope, kind: str, plan: Optional[int]) -> bool:
 def c_human_check(root, a) -> int:
     """human-check — 그 과제의 사람 줄마다 대조 판정을 보이고, 관문 표로 있어야 하는데 줄이 하나도 없는 자리를 드러낸다(J24).
     아무것도 쓰지 않는다. 0 모두 지남 · 1 지나지 못한 줄이나 없는 줄 · 2 사용법 · 3 읽지 못함."""
-    team, rs, reader, main, branches, merged, plain = _check_job(root, a)
+    team, rs, reader, main, branches, merged, plain, warns = _check_job(root, a)
     pick, open_tips, notes = _check_tips(rs, branches, merged, main)
     every = reader.job_tips(branches)
-    lines, more = HL.collect(rs, team, a.job, every)
+    lines, more = HL.collect(rs, team, a.job, every, names=reader.tip_names)
     gate_on = reader.gate_on()
     sessions = reader.sessions()
 
@@ -1735,7 +1751,7 @@ def c_human_check(root, a) -> int:
     out, ok = [], True
     if not gate_on:
         out.append(HL.GATE_OFF)
-    for note in notes + list(more):
+    for note in warns + notes + list(more):
         out.append("알림: %s" % note)
     told = len(out)   # 이력 알림은 판정이 끝난 뒤 지금의 알림 줄들 바로 뒤에 넣는다
     shown = 0
@@ -1807,7 +1823,7 @@ def c_write_sections(root, a) -> int:
     if not [l for l in rulings if l[2:].strip()]:
         raise Fail(3, "판정 줄 — 셀 수 없음(판정 파일에 판정이 없다) — 쓰지 않았다")
     write_atomic(path, insert_sections(_read(path), a.plan, rulings, a.impl_line, a.counts))
-    print("판정 %d줄과 구현 대조 절을 썼다(커밋 · push 는 지휘자가) — %s" % (len(rulings), path))
+    print("판정 %d줄과 구현 대조 절을 썼다(커밋 · push 는 리더가) — %s" % (len(rulings), path))
     return 0
 
 
@@ -1844,7 +1860,7 @@ def c_flush(root, a) -> int:
     write_atomic(path, text)
     update(root, a.roadmap, a.session, lambda d: d.__setitem__(
         "쌓인 기록", [r for r in d["쌓인 기록"] if not (r["에픽"] == a.epic and r["절"] == "지휘 기록")]))
-    print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 지휘자가) — %s"
+    print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 리더가) — %s"
           % (moved, len(rows) - moved, path))
     return 0
 
@@ -2352,7 +2368,7 @@ def c_review_pack(root, a) -> int:
     except OSError:
         inside = False
     if not inside:
-        print("이 묶음은 지휘자의 review 폴더 밖에 있다 — `ledger cleanup` 이 지우지 않는다")
+        print("이 묶음은 리더의 review 폴더 밖에 있다 — `ledger cleanup` 이 지우지 않는다")
     return 0
 
 
@@ -2494,7 +2510,7 @@ COMMANDS = {
 def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    ap = argparse.ArgumentParser(prog="conductor_ledger.py", description="지휘자 기록 · 자원 · 감사")
+    ap = argparse.ArgumentParser(prog="conductor_ledger.py", description="리더 기록 · 자원 · 감사")
     ap.add_argument("--root")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, (_fn, define) in COMMANDS.items():

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""지휘자 상태 브랜치의 절차 문서 · 지휘 절차서의 문장 · 닫힘 락.
+"""리더 상태 브랜치의 절차 문서 · 지휘 절차서의 문장 · 닫힘 락.
 
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_conductor_state_branch_docs.py
 """

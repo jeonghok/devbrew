@@ -36,7 +36,7 @@ build() {
   mkdir -p "$d"
   W="$d/repo"
   python3 -I -B "$FX" make "$W" > "$d/make.txt" 2>&1 || { echo "픽스처 실패: $(cat "$d/make.txt")"; return 1; }
-  # 결과물 셋을 작은 §0–§7 brief 로 다시 쓴다(make_repo 는 그대로 — 지휘자 판정 R-F2)
+  # 결과물 셋을 작은 §0–§7 brief 로 다시 쓴다(make_repo 는 그대로 — 리더 판정 R-F2)
   cat > "$W/docs/iv/t-brief-interview.md" <<'MD'
 ---
 type: interview-brief

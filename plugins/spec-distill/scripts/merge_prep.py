@@ -8,6 +8,8 @@
 명령줄(`--root <레포>` 선택):
   fill --roadmap R --epic E --branch B --pr N --worktree W [--mode first|recheck] [--via session|agent]
       보내는 글을 `<옮김 폴더>/merge-prep-pr<N>-<k>.md` 에 쓴다. 첫 줄 `머지 준비 보내는 글 — <경로>`, 다음 줄에 결과 파일 · 물음 파일.
+      team 형식이면 스위트 대조 명령에 `--branch` 끝 커밋의 그 과제 · 그 계획의 가장 새 implement 결과 파일을
+      ` --result <레포 상대 경로>` 로 싣는다 — 찾지 못하면 싣지 않고 그 사유를 `알림:` 한 줄로 낸다(종료 코드는 그대로).
       종료 코드 0 씀 · 1 채우지 못한 자리(파일을 쓰지 않는다) · 2 사용법 · 3 읽지 못함(틀 · 꼬리 · 로드맵 · 링크 자리)
   check --roadmap R --epic E --branch B --pr N [--no-fetch]
       담당자가 쓴 결과 파일을 원천(스위트 출력 · 리뷰어 원문 · 브랜치 끝 · PR 본문)과 견준다. 어긋남은 한 줄씩 낸다.
@@ -31,6 +33,10 @@ import gh_repo  # noqa: E402
 import conductor_note  # noqa: E402
 import nofollow_write  # noqa: E402
 import team_layout  # noqa: E402
+import job_results  # noqa: E402
+import repo_defaults  # noqa: E402
+import roadmap_status  # noqa: E402 — 읽기 전용 Git
+import team_status  # noqa: E402
 
 PREFIX = "[spec-distill] "
 TEMPLATE = PLUGIN / "skills" / "epic-conductor" / "references" / "merge-prep.md"
@@ -63,6 +69,8 @@ FORMAT_TEAM = ("team 형식이다 — 반려 여부와 검수 결과 파일은 �
 FORMAT_OLD = "옛 형식이다 — 맡는 일의 걸음을 모두 한다."
 NO_LEADER = "없음(하위 agent 로 띄운다)"
 LEADER_SLOT = "리더 주소"
+RESULT_ARG_SLOT = "구현 결과 인자"
+NO_RESULT_NOTE = "알림: 구현 결과 파일을 찾지 못해 스위트 대조 명령에 --result 를 싣지 않았다 — %s"
 
 _SLOT_RE = re.compile(r"\{\{([^{}]+)\}\}")
 _ANGLE_RE = re.compile(r"<([^<>]+)>")
@@ -274,16 +282,46 @@ def target_of(root, a):
     return Team(a.job, a.plan)
 
 
+def implement_result(root, roadmap: str, branch: str, target) -> tuple:
+    """(구현 결과 파일의 레포 상대 경로 | None, 못 찾은 사유 | None). 옛 형식 대상(Team 이 아님)이면 (None, None).
+    `--branch` 의 끝 커밋(team_status.read_tip 이 고른다)의 그 과제 결과 폴더에서 그 계획의 가장 새 implement 시도를
+    고르고, 그 계획 번호의 이름이 없으면 계획 번호 없는 implement 이름(설계 없는 흐름)에서 고른다. 읽기만 한다."""
+    if not isinstance(target, Team):
+        return None, None
+    git = roadmap_status.Git(str(root))
+    try:
+        resolved = repo_defaults.resolve(str(root))
+        if resolved["errors"]:
+            return None, "팀 폴더를 정하지 못했다: %s" % resolved["errors"][0]
+        team = team_layout.team_from_roadmap(resolved["values"]["roadmaps_dir"], roadmap.strip("/"))
+    except ValueError as exc:   # repo_defaults.SettingsError 도 ValueError 다
+        return None, "팀 폴더를 정하지 못했다: %s" % exc
+    tip, _note, split = team_status.read_tip(git, branch)
+    if tip is None:
+        return None, "브랜치 %s 의 끝을 읽지 못했다 — %s" % (branch, split or "로컬에도 origin 에도 없다")
+    names = job_results.result_names(git, tip, team, target.job)
+    if names is None:
+        return None, "과제 %s 의 결과 폴더를 읽지 못했다 — %s" % (target.job, (git.failures or ["?"])[-1])
+    stage = team_layout.STAGES[2]   # implement
+    name = job_results.newest(names, stage, int(target.plan)) or job_results.newest(names, stage, None)
+    if name is None:
+        return None, "과제 %s 의 결과 폴더에 계획 %s 의 implement 결과 파일이 없다" % (target.job, target.plan)
+    return team.results(target.job) + "/" + name, None
+
+
 def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: str = "first",
-         via: str = "session"):
+         via: str = "session", notes: Optional[List[str]] = None):
     """보내는 글을 채워 옮김 폴더에 쓴다. (보내는 글 경로, 결과 파일 경로, 물음 파일 경로)를 낸다.
-    못 채우면 L.Fail(1)."""
+    `notes` 목록을 주면 표준 출력에 낼 알림 줄(구현 결과 파일을 찾지 못함)을 거기에 담는다. 못 채우면 L.Fail(1)."""
     tpl = read_template()
     tail = read_tail() if via == "session" else None
     layout = L._known_layout(L.frontmatter(L._read(Path(root) / roadmap)), roadmap)
     leader = conductor_note.terminal_here() if via == "session" else NO_LEADER
     if not leader:   # 폴더를 만들기 전에 거절한다 — 거절이 부작용을 남기지 않게
         raise L.Fail(1, "채우지 못한 자리: " + LEADER_SLOT)
+    found, why = implement_result(root, roadmap, branch, pr)
+    if why is not None and notes is not None:
+        notes.append(NO_RESULT_NOTE % why)
     relay = L.resource_dir(root, roadmap, "relay", epic)
     result = result_path(root, roadmap, epic, pr)
     send = _next_send(relay, pr)
@@ -296,6 +334,7 @@ def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: st
         "리뷰어 원문 파일": str(review_path(root, roadmap, epic, pr, 1)),
         LEADER_SLOT: leader,
         "형식": FORMAT_TEAM if layout == team_layout.LAYOUT_TEAM else FORMAT_OLD,
+        RESULT_ARG_SLOT: " --result %s" % found if found else "",
     }
     blocks = dict(BLOCK_SLOTS, **{"맡는 일": MODES[mode]})
     main = _SLOT_RE.sub(lambda m: tpl.sections[blocks[m.group(1)]] if m.group(1) in blocks else m.group(0),
@@ -526,7 +565,9 @@ def check_review(root, roadmap: str, epic: str, pr, sections, bad: List[str]) ->
     if down:
         place, why = down[0]
         where, hint = (place, "") if place == "첫 소절 앞" else (
-            place + " 소절 안", " — 옮겨 적은 지적이면 그 줄을 「- 키: 값」 꼴이 아니게 고쳐 쓴다")
+            place + " 머리 뒤",
+            " — 옮겨 적은 지적이면 그 줄을 「- 키: 값」 꼴이 아니게 고쳐 쓰고, "
+            "리뷰어가 정말 돌지 못했으면 리뷰어를 다시 돌리거나 그 줄을 첫 소절 앞에 둔다")
         bad.append("- 통합 리뷰: %s(%s) — %s에 있다. 이 결과는 받지 않는다. 담당자를 다시 보낸다%s" % (REVIEWER_DOWN, why, where, hint))
     if open_fence:
         bad.append("- 통합 리뷰: ``` 펜스가 닫히지 않았다 — 그 뒤 줄을 읽지 않았다. 이 결과는 받지 않는다. 담당자를 다시 보낸다")
@@ -648,10 +689,13 @@ def main(argv=None) -> int:
             for line in bad:
                 print(line)
             return 1
-        send, result, ask = fill(root, a.roadmap, a.epic, a.branch, who, a.worktree, a.mode, a.via)
+        fill_notes: List[str] = []
+        send, result, ask = fill(root, a.roadmap, a.epic, a.branch, who, a.worktree, a.mode, a.via, fill_notes)
         print("머지 준비 보내는 글 — %s" % send)
         print("결과 파일 — %s" % result)
         print("물음 파일 — %s" % ask)
+        for line in fill_notes:
+            print(line)
         return 0
     except L.Fail as exc:
         print(PREFIX + str(exc), file=sys.stderr)

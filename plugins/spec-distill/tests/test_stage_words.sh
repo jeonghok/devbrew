@@ -66,7 +66,7 @@ GONE = re.compile(
     r"|intent-critic|intent_critic|intent-slot|other-teams|other_teams|qg-intent-answers"
     r"|DEVBREW_QUALITY_GATES_(?:INTENT_ANSWERS_DIR|INTENT_CRITIC_MAX_BYTES|OTHER_TEAMS_MAX_BYTES|INTENT_DOC_MARKERS)"
 )
-# 지운 qg 인자 둘 — quality-gates 자기 파일과 지휘자 qg-review.md 에서만 본다. 다른 도구의 같은 이름 인자는 무관하다
+# 지운 qg 인자 둘 — quality-gates 자기 파일과 리더 qg-review.md 에서만 본다. 다른 도구의 같은 이름 인자는 무관하다
 # (심볼릭 링크로 실린 shared 파일 — docreview_state.py 의 `ask --answered` — 은 그 도구의 인자라 건너뛴다).
 GONE_ARGS = re.compile(r"--origin(?![-\w])|--answered(?![-\w])")
 GONE_ARGS_FILES = ("plugins/spec-distill/skills/epic-conductor/references/qg-review.md",)

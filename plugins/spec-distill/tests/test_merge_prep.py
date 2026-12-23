@@ -264,6 +264,67 @@ class TeamLayout(FillRepo):
         self.assertEqual(rc, 3, out + err)
 
 
+class ResultArg(FillRepo):   # AC19 — 채운 과제 글의 스위트 대조 명령에 구현 결과 파일 경로가 들어 있다
+    LAYOUT = "layout: team\n"
+    TARGET = ("--job", "J1", "--plan", "2")
+    RES = "docs/r/rm/jobs/J1/results/"
+
+    def setUp(self):
+        super().setUp()
+        self.with_origin("---\nroadmaps_dir: docs/r/\n---\n")   # 로드맵 폴더 설정 — 팀 폴더가 docs/r/rm 이다
+
+    def branch(self, *names):
+        git(self.w, "checkout", "-q", "-b", "feature/a1")
+        for name in names:
+            path = self.w / self.RES / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("x\n", encoding="utf-8")
+        git(self.w, "add", "-A")
+        git(self.w, "commit", "-q", "--allow-empty", "-m", "결과 파일")
+        git(self.w, "checkout", "-q", "main")
+
+    def test_team_fill_carries_the_newest_implement_result(self):
+        self.branch("implement-plan-2-1.md", "implement-plan-2-2.md", "implement-plan-1-5.md", "review-plan-2-9.md")
+        for mode in ("first", "recheck"):
+            rc, out, err = self.fill("--via", "session", "--mode", mode)
+            self.assertEqual(rc, 0, out + err)
+            text = self.sent(out).read_text(encoding="utf-8")
+            self.assertIn("--keep-merged --result %simplement-plan-2-2.md > " % self.RES, text, mode)
+            self.assertNotIn("{{", text, mode)
+            self.assertNotIn("알림: 구현 결과 파일", out, mode)
+
+    def test_team_fill_falls_back_to_the_planless_implement_result(self):   # 설계 없는 흐름 — 계획 번호 없는 이름
+        self.branch("implement-1.md", "implement-3.md", "review-4.md")
+        rc, out, err = self.fill("--via", "session")
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("--keep-merged --result %simplement-3.md > " % self.RES, self.sent(out).read_text(encoding="utf-8"))
+        self.assertNotIn("알림: 구현 결과 파일", out)
+
+    def test_team_fill_without_a_result_file_says_so(self):
+        self.branch()
+        rc, out, err = self.fill("--via", "session")
+        self.assertEqual(rc, 0, out + err)
+        text = self.sent(out).read_text(encoding="utf-8")
+        self.assertIn("--keep-merged > ", text)
+        self.assertNotIn("--result", text.split("merge_check.py run", 1)[1].split("`", 1)[0])   # 명령 글(코드 자리)만 — 같은 줄의 더한 문장은 `--result` 를 말한다
+        self.assertIn("알림: 구현 결과 파일을 찾지 못해 스위트 대조 명령에 --result 를 싣지 않았다 — ", out)
+
+    def test_old_layout_has_no_result_argument_and_no_notice(self):
+        self.roadmap.write_text("---\ntype: roadmap\n---\n", encoding="utf-8")
+        rc, out, err = self.fill("--via", "session", target=("--pr", "7"))
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("--keep-merged > ", self.sent(out).read_text(encoding="utf-8"))
+        self.assertNotIn("알림: 구현 결과 파일", out)
+
+    def test_first_fill_does_not_call_an_unseen_failure_a_race(self):   # 설계 §3.1 — 까닭은 가리지 않는다
+        self.branch("implement-plan-2-1.md")
+        rc, out, err = self.fill("--via", "session", "--mode", "first")
+        self.assertEqual(rc, 0, out + err)
+        text = self.sent(out).read_text(encoding="utf-8")
+        self.assertIn("가리지 않는다", text)
+        self.assertNotIn("경합으로 보고", text)
+
+
 TEAM_ARGS_MSG = "team 형식은 --job 과 --plan 을 받고 --pr 은 받지 않는다"
 OLD_ARGS_MSG = "옛 형식은 --pr 을 받고 --job · --plan 은 받지 않는다"
 OLD_LAYOUT = "---\ntype: roadmap\n---\n# r\n"
@@ -896,6 +957,17 @@ class CheckTests(CheckRepo):
                 with self.subTest(where=where, form=label):
                     out = self.assert_down_case(where, label, 1, mark)
                     self.assertTrue(any(mark in ln and "사용 한도" in ln for ln in out.splitlines()), out)
+                    line = next(ln for ln in out.splitlines() if ln.startswith("- 통합 리뷰: ") and "사용 한도" in ln)
+                    quoted, real = "옮겨 적은 지적이면", "리뷰어가 정말 돌지 못했으면"
+                    if where == "소절 앞":   # 자리가 맞는 보고 — 안내를 붙이지 않는다
+                        self.assertIn("첫 소절 앞에 있다", line)
+                        self.assertNotIn(quoted, line)
+                        self.assertNotIn(real, line)
+                    else:                    # 소절 머리 뒤 — 두 경우를 다 말하고, 소절 안이라고 단정하지 않는다
+                        self.assertIn(mark + " 머리 뒤에 있다", line)
+                        self.assertIn(quoted, line)
+                        self.assertIn(real, line)
+                        self.assertNotIn("소절 안", line)
 
     def test_reviewer_down_case_table_by_place_and_form(self):
         """자리 × 꼴의 칸마다 — 소절 앞은 그 글자면 받지 않고(값 없음 · 빈 값은 받음), 소절 안은 키 꼴 값 있음만 받지 않고,

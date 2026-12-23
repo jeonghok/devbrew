@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""suite_lock.py — 공유 스위트 잠금. 지휘자의 스위트 대조(`merge_check.py`) · 하위 agent 의 전체 스위트 · qg(차등 테스트의
+"""suite_lock.py — 공유 스위트 잠금. 리더의 스위트 대조(`merge_check.py`) · 하위 agent 의 전체 스위트 · qg(차등 테스트의
 테스트 명령마다)가 같은 잠금 하나를 쓴다. 정본은 `shared/suite-lock/` 이고 spec-distill · quality-gates 가 링크로 싣는다.
 
-잠금은 폴더 하나(`mkdir`)이고 안의 `owner` 파일 첫 낱말이 주인 프로세스 번호다. 경로는 지휘자 기계 상태 폴더에서
-도출한다(`lock_path`) — 지휘자가 `conductor_ledger.py suite-lock` 으로 얻어 하위에게 보내는 글에 싣는다.
+잠금은 폴더 하나(`mkdir`)이고 안의 `owner` 파일 첫 낱말이 주인 프로세스 번호다. 경로는 리더 기계 상태 폴더에서
+도출한다(`lock_path`) — 리더가 `conductor_ledger.py suite-lock` 으로 얻어 하위에게 보내는 글에 싣는다.
 
 판정(`state`):
   - 주인 기록 없음: 잡은 지 LOCK_YOUNG 초 안이면 바쁨, 그 뒤면 주인 없는 잠금

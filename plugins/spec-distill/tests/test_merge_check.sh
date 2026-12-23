@@ -63,6 +63,73 @@ else
   no "pytest 가 없어 1번 장면을 돌리지 못했다 — 이 기계에 pytest 를 깔고 다시 돈다"
 fi
 
+# 1b — 구현 결과 파일을 주면 담당자가 본 실패 가운데 대조의 실패 항목과 글자가 같지 않은 이름을 알린다(c6c — AC19)
+resfile() {  # resfile <레포 상대 경로> <본문 줄…> — 머리가 읽히는 결과 파일을 쓴다
+  local p="$1"; shift
+  mkdir -p "$(dirname "$W/$p")"
+  { printf -- '---\ntype: job-result\nstage: implement\nattempt: 1\nrole: worker\nhead: %040d\nbundle_at: %040d\njob_at: %040d\n---\n\n' 0 0 0; printf '%s\n' "$@"; } > "$W/$p"
+}
+core() { printf '%s\n' "$1" | grep -e '^판정: ' -e '^- 이 브랜치에만 있는 실패' -e '^- 기본 브랜치에만 있는 실패' -e '^- 양쪽 다 있는 실패' -e '^- 이름 대조 불가'; }   # 대조의 실패 줄과 판정 줄
+if python3 -m pytest --version >/dev/null 2>&1; then
+  mkrepo sn; put pytest.ini '[pytest]'
+  put tests/test_x.py $'def test_a():\n    assert 1 == 2\n\ndef test_b():\n    assert True'
+  push_base
+  put tests/test_x.py $'def test_a():\n    assert 1 == 2\n\ndef test_b():\n    assert True\n\ndef test_c():\n    assert 0'
+  resfile jobs/J1/results/implement-1.md "본 실패: tests/test_x.py::test_c" "본 실패: tests/test_x.py::test_gone" "글 한 줄"
+  resfile jobs/J1/results/implement-2.md "글뿐"
+  put jobs/J1/results/broken.md "머리가 없는 글"
+  branch_with feature/sn
+  plain="$(mc --branch feature/sn)"; plain_rc=$?
+  assert_eq "$plain_rc $(core "$plain" | wc -l | tr -d ' ')" "1 4" "본 실패: 바탕 — 결과 파일 없이 rc 1 · 실패 줄 셋과 판정 줄"
+  out="$(mc --branch feature/sn --result jobs/J1/results/implement-1.md)"; rc=$?
+  SEEN_LINE="- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조의 실패 항목과 글자가 같지 않은 이름 1개: tests/test_x.py::test_gone — 담당자가 적은 글이고, 기계는 글자만 견줬다(줄여 적은 이름은 위 실패 줄에 있어도 여기 든다)"
+  assert_eq "$rc" "$plain_rc" "본 실패: 종료 코드는 결과 파일을 주지 않았을 때와 같다"
+  assert_eq "$(printf '%s\n' "$out" | grep -c -F -x -- "$SEEN_LINE")" "1" "본 실패: 대조의 실패 항목과 글자가 같지 않은 이름만 한 줄로 알린다(test_c 는 대조에 나왔다)"
+  assert_eq "$(core "$out")" "$(core "$plain")" "본 실패: 실패 줄과 판정 줄은 결과 파일을 주지 않았을 때와 같다"
+  assert_eq "$(printf '%s\n' "$out" | grep -n -F -x -- "$SEEN_LINE" | cut -d: -f1)" "$(( $(printf '%s\n' "$out" | grep -n '^판정: ' | cut -d: -f1) - 1 ))" "본 실패: 알림 줄은 판정 줄 바로 앞이다"
+  assert_not_contains "$out" "경합" "본 실패: 알림에 「경합」 이 없다"
+  out="$(mc --branch feature/sn --result jobs/J1/results/implement-2.md)"; rc=$?
+  assert_eq "$rc $(printf '%s\n' "$out" | grep -c '^- 알림: 담당자가 결과 파일에 적은 실패')" "$plain_rc 0" "본 실패: 적은 실패가 없으면 알림 줄이 없다"
+  for bad in jobs/J1/results/none.md jobs/J1/results/broken.md; do
+    out="$(mc --branch feature/sn --result "$bad")"; rc=$?
+    assert_eq "$rc" "$plain_rc" "본 실패: 읽지 못해도 종료 코드는 같다(${bad})"
+    assert_contains "$out" "- 알림: 결과 파일을 읽지 못해 담당자가 본 실패를 이 대조와 견주지 못했다: ${bad} — " "본 실패: 견주지 못했다고 사유와 함께 알린다(${bad})"
+    why="$(printf '%s\n' "$out" | sed -n "s|^- 알림: 결과 파일을 읽지 못해 담당자가 본 실패를 이 대조와 견주지 못했다: ${bad} — ||p")"
+    assert_grep "$why" '[^[:space:]]' "본 실패: 견주지 못한 사유가 비어 있지 않다(${bad})"
+    assert_eq "$(core "$out")" "$(core "$plain")" "본 실패: 읽지 못해도 실패 줄과 판정 줄은 같다(${bad})"
+  done
+else
+  no "pytest 가 없어 1b 번 장면을 돌리지 못했다 — 이 기계에 pytest 를 깔고 다시 돈다"
+fi
+
+# 1c — 본 실패 이름은 대조 항목이 가리키는 이름과 글자가 같을 때만 나온 것이다(탐지 경로 — 항목은 `<단위>: <이름>` · 단위만).
+#   앞머리가 같은 다른 테스트(test_a · test_ab) · 매개변수를 뗀 이름 · 짧은 이름 · 이름이 있는 항목의 단위는 가를 수 없어 알린다.
+if python3 -m pytest --version >/dev/null 2>&1; then
+  mkrepo sx; put pytest.ini '[pytest]'
+  put tests/test_x.py $'def test_b():\n    assert True'
+  put tests/test_y.py $'def test_y():\n    assert 0'
+  put tests/t.sh $'#!/usr/bin/env bash\nexit 0'; chmod +x "$W/tests/t.sh"
+  push_base
+  put tests/test_x.py $'import pytest\n\ndef test_b():\n    assert True\n\ndef test_ab():\n    assert 0\n\n@pytest.mark.parametrize("v", [1])\ndef test_p(v):\n    assert v == 0'
+  put tests/test_y.py $'def test_y():\n    assert True'
+  put tests/t.sh $'#!/usr/bin/env bash\nexit 1'
+  resfile jobs/J1/results/implement-1.md "본 실패: tests/test_x.py::test_a" "본 실패: tests/test_x.py::test_ab" \
+    "본 실패: tests/test_x.py: tests/test_x.py::test_ab" "본 실패: tests/test_x.py::test_p" "본 실패: tests/test_x.py::test_p[1]" \
+    "본 실패: test_ab" "본 실패: tests/test_y.py" "본 실패: tests/test_x.py" "본 실패: tests/t.sh"
+  branch_with feature/sx
+  plain="$(mc --branch feature/sx)"; plain_rc=$?
+  assert_contains "$plain" "이 브랜치에만 있는 실패 3개: tests/test_x.py: tests/test_x.py::test_ab · tests/test_x.py: tests/test_x.py::test_p[1]" "이름 견주기: 바탕 — 새 실패 둘이 <단위>: <이름> 꼴이다"
+  assert_contains "$plain" "기본 브랜치에만 있는 실패(고쳐짐) 1개: tests/test_y.py" "이름 견주기: 바탕 — 고쳐진 단위는 단위만 나온다"
+  assert_contains "$plain" " · tests/t.sh — 이름 대조 불가 — 단위 수준만" "이름 견주기: 바탕 — 이름을 뽑지 못한 셸 단위는 <단위> — <사유> 꼴이다"
+  out="$(mc --branch feature/sx --result jobs/J1/results/implement-1.md)"; rc=$?
+  assert_eq "$(printf '%s\n' "$out" | grep '^- 알림: 담당자가 결과 파일에 적은 실패')" \
+    "- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조의 실패 항목과 글자가 같지 않은 이름 4개: tests/test_x.py::test_a · tests/test_x.py::test_p · test_ab · tests/test_x.py — 담당자가 적은 글이고, 기계는 글자만 견줬다(줄여 적은 이름은 위 실패 줄에 있어도 여기 든다)" \
+    "이름 견주기: test_ab 만 실패하면 test_a 를 알리고, 단위를 뗀 이름 · 항목 글자 · 매개변수 붙은 이름 · 이름 없는 항목의 단위는 나온 것으로 센다"
+  assert_eq "$rc $(core "$out")" "$plain_rc $(core "$plain")" "이름 견주기: 판정 · 종료 코드 · 실패 줄은 결과 파일을 주지 않았을 때와 같다"
+else
+  no "pytest 가 없어 1c 번 장면을 돌리지 못했다 — 이 기계에 pytest 를 깔고 다시 돈다"
+fi
+
 # 1a — pytest: 영어가 아닌 글자가 든 폴더의 테스트도 단위로 짝지어 돈다(git 의 core.quotePath 기본값은
 # 그런 경로를 따옴표 · 8진 이스케이프로 감싸 낸다 — 그 글자 그대로 넘기면 단위가 빠져 새 실패가 사라진다)
 if python3 -m pytest --version >/dev/null 2>&1; then
@@ -287,7 +354,7 @@ assert_eq "$rc" "6" "실행 비트 없는 셸 테스트만 → rc 6(묻는 자�
 assert_contains "$out" "test_command" "묻는 자리: 로드맵 frontmatter 키를 말한다"
 assert_contains "$out" "레포 설정 파일(.devbrew.md)에 올린다" "묻는 자리: 정한 값은 레포 설정 파일에 올린다"
 
-# 7a — 종료 코드 6 의 답: 지휘자가 사용자 답을 이 호출의 인자로만 넘긴다(기계 상태에 적지 않는다)
+# 7a — 종료 코드 6 의 답: 리더가 사용자 답을 이 호출의 인자로만 넘긴다(기계 상태에 적지 않는다)
 mkrepo an; put tests/t.sh $'echo "not ok 1 - alpha"\nexit 1'; push_base
 put tests/t.sh $'echo "not ok 1 - alpha"\necho "not ok 2 - gamma"\nexit 1'; branch_with feature/an
 out="$(mc --branch feature/an)"; rc=$?
@@ -346,7 +413,7 @@ sys.exit(m.main(["run", "--roadmap", sys.argv[2], "--no-fetch", "--branch", "fea
 assert_eq "$rc" "3" "내부 오류 → rc 3"
 assert_contains "$out" "내부 오류: ValueError: x" "내부 오류 줄"
 
-# 8 — 잠금: 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(지휘자 수리 2). 살아 있는 주인이면 5, 죽은 주인이면 풀고 간다
+# 8 — 잠금: 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(리더 수리 2). 살아 있는 주인이면 5, 죽은 주인이면 풀고 간다
 LOCKD="$(cd "$T/ut" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import conductor_state as cs, suite_lock as sl, state_path as s; print(sl.lock_path(cs.machine_dir(s.state_root(), sys.argv[2])))' "$ROOT/plugins/spec-distill/scripts" "$RM")"
 LEDGER_LOCK="$(cd "$T/ut" && python3 "$ROOT/plugins/spec-distill/scripts/conductor_ledger.py" suite-lock --roadmap "$RM" | head -1)"
 assert_eq "$LEDGER_LOCK" "$LOCKD" "스위트 대조와 담당자에게 싣는 경로(ledger suite-lock)가 같은 잠금이다"
@@ -617,6 +684,37 @@ sys.exit(m.main(["run", "--roadmap", sys.argv[2], "--no-fetch", "--branch", "fea
 assert_eq "$rc" "3" "목록 파일을 쓰지 못함 → 내부 오류 rc 3"
 assert_contains "$out" "내부 오류: IsADirectoryError" "목록 파일을 쓰지 못함: 내부 오류 줄"
 assert_eq "$(headline "$out" feature/nl "을 돌렸다 — 기본 브랜치 사본은 돌리지 않았다")" "1" "목록 파일을 쓰지 못함: 머리 줄을 내고 기본 브랜치 사본은 돌리지 않았다고 말한다"
+# 14c — 목록을 받고도 전부 도는 명령: 기준 사본에만 있는 실패는 「재지 않았다」 로 가려지므로 본 실패를 견주는 데서도 뺀다.
+#   테스트 명령 경로의 항목은 이름 그대로다 — 앞머리가 같은 다른 이름(b.sh: new · b.sh: newer)은 나온 것이 아니다
+mkrepo fu 'test_command: bash run.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+put run.sh $'echo "FAILED a.sh: old"\necho "FAILED c.sh: gone"\nexit 1'; push_base
+put run.sh $'echo "FAILED a.sh: old"\necho "FAILED b.sh: newer"\nexit 1'
+resfile jobs/J1/results/implement-1.md "본 실패: c.sh: gone" "본 실패: b.sh: new" "본 실패: b.sh: newer" "본 실패: a.sh: old"
+resfile jobs/J1/results/huge.md "본 실패: c.sh: gone"
+sed -i.bak "s/^attempt: 1\$/attempt: $(printf '9%.0s' $(seq 1 5000))/" "$W/jobs/J1/results/huge.md" && rm -f "$W/jobs/J1/results/huge.md.bak"
+branch_with feature/fu
+plain="$(mc --branch feature/fu)"; plain_rc=$?
+assert_contains "$plain" "- 기본 브랜치에만 있는 실패(고쳐짐) — 재지 않았다(기준 사본을 실패 목록으로만 돌렸다)" "가린 고쳐짐: 바탕 — 고쳐짐 줄은 재지 않았다로 가려진다"
+out="$(mc --branch feature/fu --result jobs/J1/results/implement-1.md)"; rc=$?
+assert_eq "$(printf '%s\n' "$out" | grep '^- 알림: 담당자가 결과 파일에 적은 실패')" \
+  "- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조의 실패 항목과 글자가 같지 않은 이름 2개: c.sh: gone · b.sh: new — 담당자가 적은 글이고, 기계는 글자만 견줬다(줄여 적은 이름은 위 실패 줄에 있어도 여기 든다)" \
+  "가린 고쳐짐: 보고에 없는 기준 사본의 실패와 앞머리만 같은 이름을 알린다(b.sh: newer · a.sh: old 는 나왔다)"
+assert_eq "$rc $(core "$out")" "$plain_rc $(core "$plain")" "가린 고쳐짐: 판정 · 종료 코드 · 실패 줄은 결과 파일을 주지 않았을 때와 같다"
+# 14d — 결과 파일을 풀다 예외가 나도(3.11 부터 4300 자리 넘는 수는 int 가 ValueError) 판정 줄 · 종료 코드는 그대로이고 견주지 못했다고 알린다
+assert_eq "$(g show feature/fu:jobs/J1/results/huge.md | sed -n 's/^attempt: //p' | wc -c | tr -d ' ')" "5001" "큰 수: 준비 — attempt 가 5000 자리다"
+PY_DIGITS=""
+for py in python3 python3.13 python3.12 python3.11; do
+  if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; sys.exit(0 if hasattr(sys, "get_int_max_str_digits") else 1)' 2>/dev/null; then PY_DIGITS="$py"; break; fi
+done
+if [ -n "$PY_DIGITS" ]; then
+  out="$(cd "$W" && "$PY_DIGITS" "$MC" run --roadmap "$RM" --no-fetch --branch feature/fu --result jobs/J1/results/huge.md 2>&1)"; rc=$?
+  assert_eq "$rc $(core "$out")" "$plain_rc $(core "$plain")" "큰 수(${PY_DIGITS}): 판정 · 종료 코드 · 실패 줄은 결과 파일을 주지 않았을 때와 같다"
+  assert_contains "$out" "- 알림: 결과 파일을 읽지 못해 담당자가 본 실패를 이 대조와 견주지 못했다: jobs/J1/results/huge.md — " "큰 수(${PY_DIGITS}): 견주지 못했다고 알린다"
+  assert_contains "$out" "ValueError" "큰 수(${PY_DIGITS}): 사유에 멈춘 예외의 종류가 있다"
+  assert_not_contains "$out" "내부 오류" "큰 수(${PY_DIGITS}): 내부 오류로 멈추지 않는다"
+else
+  no "수 글자 길이 제한이 있는 python(3.11 이상)이 없어 14d 장면을 돌리지 못했다 — 그런 python 을 깔고 다시 돈다"
+fi
 
 # 15 — AC17 · AC30: 합친 사본이 이름 없이 실패 → 기준 사본을 목록 변수 없이 전부 돈다
 mkrepo nf 'test_command: bash run.sh\n'

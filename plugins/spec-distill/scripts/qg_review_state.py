@@ -885,7 +885,7 @@ GATE_CLOSED = "관문 · 닫힘"
 NO_QG_IGNORED = "알림 · qg 없음 인자를 쓰지 않았다 — 이 PR 에 상태 파일이 있다"
 UNREADABLE = "읽지 못함"
 MISMATCH = "칸끼리 맞지 않음"
-# 보관 폴더에서 지휘자가 보내기 전에 만드는 파일 — 이 밖의 것은 담당자가 옮긴 파일이다(설계 §4 · D75).
+# 보관 폴더에서 리더가 보내기 전에 만드는 파일 — 이 밖의 것은 담당자가 옮긴 파일이다(설계 §4 · D75).
 PRE_SEND_FILES = (F.STATE_NAME,)
 HANDLING_HEAD = "## 지적마다의 처리"
 HANDLING_READ_LIMIT = 1 << 20
@@ -945,7 +945,7 @@ def _worker_name(review: F.Review) -> str:
 
 
 def _moved_files(folder: Optional[Path]) -> List[str]:
-    """보관 폴더에서 지휘자가 보내기 전에 만든 파일 밖의 보통 파일 이름 — 담당자가 옮긴 파일(폴더 · 링크 · `.` 으로 시작하는 이름은 세지 않는다)."""
+    """보관 폴더에서 리더가 보내기 전에 만든 파일 밖의 보통 파일 이름 — 담당자가 옮긴 파일(폴더 · 링크 · `.` 으로 시작하는 이름은 세지 않는다)."""
     if folder is None or not folder.is_dir():
         return []
     return sorted(p.name for p in folder.iterdir()
@@ -1010,7 +1010,7 @@ class View:
 
 
 class Todo:
-    """줄 하나가 내는 할 일 — 꼴 낱말 · 글 · 지휘자가 가리는 글 · 물을 것 · 알림."""
+    """줄 하나가 내는 할 일 — 꼴 낱말 · 글 · 리더가 가리는 글 · 물을 것 · 알림."""
 
     def __init__(self, kind: str, text: str, choose: str = "", ask: Optional[Tuple[str, str]] = None,
                  notices: Optional[List[str]] = None):
@@ -1204,7 +1204,7 @@ def _reason_line(reason: Optional[int]) -> str:
 def _todo_lines(row: Row, todo: Todo, notices: List[str]) -> List[str]:
     lines = ["할 일 · %s · %s" % (todo.kind, todo.text), "줄 · " + row.id, _reason_line(row.reason)]
     if todo.choose:
-        lines.append("지휘자가 가린다 · " + todo.choose)
+        lines.append("리더가 가린다 · " + todo.choose)
     lines += todo.notices + notices
     if todo.ask:
         lines.append("물을 것 · %s · %s" % todo.ask)

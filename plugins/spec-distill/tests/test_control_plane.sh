@@ -555,7 +555,7 @@ d["orphans"] = []; d["exit"] = 0
 json.dump(d, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False)' "$S/report.json" "$S/stub-rm.json"
 rm -f "$CACHE" "$MPATH"
 out="$(show)"
-assert_contains "$out" "    PR: 알 수 없음 — PR 캐시에 없다 — 지휘자가 채운다" "PR 캐시에 그 브랜치 줄이 없으면 지휘자가 채운다고 밝힌다(gh 를 부르지 않는다)"
+assert_contains "$out" "    PR: 알 수 없음 — PR 캐시에 없다 — 리더가 채운다" "PR 캐시에 그 브랜치 줄이 없으면 리더가 채운다고 밝힌다(gh 를 부르지 않는다)"
 assert_contains "$(sl)" "· PR 캐시 없음" "상태줄: 기계 상태가 없으면 PR 캐시 없음"
 write_machine 열림 "$LEDGER"
 CALLS_BEFORE="$(calls)"
@@ -617,7 +617,7 @@ assert_contains "$out" "rm 외 1 · 설계" "gh 없음: 상태줄이 정상 줄�
 assert_not_grep "$out" '(^|[^A-Za-z0-9_])gh([^A-Za-z0-9_]|$)' "gh 없음: 상태줄에 「gh」 낱말이 없다"
 out="$(cd "$W" && PATH="$NOGH" "$PYBIN" "$S/control_plane.py" show </dev/null)"; rc=$?
 assert_eq "$rc" "0" "gh 없음: 상태 보기 rc 0"
-assert_contains "$out" "    PR: 알 수 없음 — PR 캐시에 없다 — 지휘자가 채운다" "gh 없음: PR 칸은 PR 캐시만 읽는다"
+assert_contains "$out" "    PR: 알 수 없음 — PR 캐시에 없다 — 리더가 채운다" "gh 없음: PR 칸은 PR 캐시만 읽는다"
 assert_not_grep "$out" '(^|[^A-Za-z0-9_])gh([^A-Za-z0-9_]|$)' "gh 없음: 상태 보기에 「gh」 낱말이 없다"
 out="$(cd "$W" && PATH="$NOGH" "$PYBIN" "$S/control_plane.py" show "$RM" R5 </dev/null)"; rc=$?
 assert_eq "$rc" "0" "gh 없음: 에픽 보기 rc 0"

@@ -88,6 +88,8 @@ class DispatchTemplate(unittest.TestCase):   # R2 AC16 · AC21
                 want = then.replace("HEAD 뒤로 옮기기.", "HEAD 뒤로 옮기기 · 기계 상태의 확인한 끝 절과 상태 브랜치 쓰기.", 1)
                 self.assertEqual(want.count("\n금지: "), 1, heading)   # 그리고 금지 줄 바로 앞에 모델 등급 줄 하나
                 want = want.replace("\n금지: ", "\n" + MODEL_LINE + "\n금지: ", 1)
+            # 기준 커밋의 글은 「리더」 로 바꾸기 전의 낱말로 쓰였다 — 기준 글에만 같은 치환을 얹는다(지금 글에 옛 낱말이 돌아오면 붉다)
+            want = re.sub(r"지휘(?:자|(?= 세션))", "리더", want)
             self.assertEqual(fence_under(self.TEXT, heading), want, heading)
 
 
@@ -122,7 +124,7 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
                      "ledger human-check --roadmap <로드맵> --job <과제>", "그대로 보인다", "계획이 나올 때마다", "목록으로 보이고",
                      "실행 방식은 그 칸으로 답한다"):
             self.assertIn(word, self.TEAM, word)
-        self.assertIn("본 테스트 실패 이름과 쓴 미리 받은 답이 결과 파일의 글(기계가 읽지 않는 줄)에 있어", self.TEAM)
+        self.assertIn("`본 실패:`", self.TEAM)
         self.assertNotIn("--approval", self.TEAM)
         self.assertNotIn("--choice", self.TEAM)
 
@@ -131,9 +133,10 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
         for word in ("`## 마지막 보고` 절을 붙이지 않는다", "멈춤 파일", "`## 세션 담당자`"):
             self.assertIn(word, self.TEAM, word)
 
-    def test_stage_and_plan_come_from_the_next_step_name(self):   # 걸음 보기의 다음 걸음 줄에는 단계 · 계획 번호 칸이 없다
-        for word in ("계획 → plan", "(계획 n)"):
-            self.assertIn(word, self.TEAM, word)
+    def test_stage_and_plan_come_from_the_send_line(self):   # a8 — 걸음 보기의 마지막 줄을 쓴다
+        self.assertIn("`보낼 인자:`", self.TEAM)
+        self.assertNotIn("계획 → plan", self.TEAM)   # 이름에서 짐작하라는 옛 글이 없다(있을 때 잡힌다 — 아래)
+        self.assertIn("계획 → plan", self.TEAM + "계획 → plan")
 
     def test_section_sits_before_the_manual_steps(self):   # test_conducting_loop.sh:11 과 같은 사실을 여기서도
         heads = [l for l in self.TEXT.splitlines() if l.startswith("## ")]
