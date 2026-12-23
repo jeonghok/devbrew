@@ -143,7 +143,7 @@ def blank_repo(common: str, folders: list, github: bool) -> dict:
 
 def read_github(repo: dict, folder: str, atlas: dict, add, total):
     """GitHub 질의 — 성공이면 그 결과(roadmap_entry 에 넘길 것), 첫 질의가 실패하면 None 이고 사유를 problems 에. 일부만
-    받았으면 받은 것을 돌려주고 나머지의 수와 까닭을, PR 이 한 쪽에 다 들어오지 않은 브랜치가 있으면 그 이름을 problems 에."""
+    받았으면 받은 것을 돌려주고 나머지의 수와 까닭을, PR 이 한 쪽에 다 들어오지 않아 일부만 읽은 브랜치가 있으면 그 이름을 problems 에."""
     deadline = _share(total, GH_BUDGET)
     try:
         branches, numbers, issues = le.wanted(folder, atlas, deadline)
@@ -161,8 +161,9 @@ def read_github(repo: dict, folder: str, atlas: dict, add, total):
     if gh.get("cut"):
         add("github", "", "GitHub 에서 일부를 읽지 못했다 — %s. 읽지 못한 브랜치 · PR 번호 · 이슈: %d개"
             % (gh["cut_reason"], gh["cut"]))
-    if gh.get("branch_more"):
-        add("github", "", "PR 이 많아 일부만 읽은 브랜치: %s" % ", ".join(gh["branch_more"]))
+    partly = le.partly_read(atlas, gh)
+    if partly:
+        add("github", "", "PR 이 많아 일부만 읽은 브랜치: %s" % ", ".join(partly))
     return gh
 
 

@@ -72,7 +72,7 @@ function acceptRepo(repo, before, problems, github) {
     if (gone.length > 0 && why.some((p) => p.ref === r.path)) next.epics_lost = gone;
     return next;
   });
-  // 레포 설정이 깨지는 등으로 로드맵을 하나도 받지 못했으면 앞 로드맵을 머지 수까지 그대로 둔다(결정 B52).
+  // 이번에 받지 못한 로드맵은 그 사유가 있으면 앞 로드맵을 머지 수까지 그대로 둔다 — 레포 설정이 깨져 하나도 받지 못했을 때도(결정 B52).
   if (before) {
     const now = new Set(roadmaps.map((r) => r.key));
     for (const old of list(before.roadmaps)) {
@@ -99,7 +99,7 @@ export function accept(prev, doc, { github, at }) {
   const problems = list(doc.problems).filter(isObject);
   const reposBefore = byKey(prev?.doc?.repos, "common");
   const repos = list(doc.repos).filter(isObject).map((r) => acceptRepo(r, reposBefore.get(r.common), problems, github));
-  // GitHub 을 물은 수집의 사유로 통째로 바꾼다. 그 수집이 어느 에픽의 PR 을 묻지 못했으면 앞의 「이상」 도 사라진다(결정 B53).
+  // GitHub 을 물은 수집의 사유로 통째로 바꾼다. 그 수집이 어느 에픽의 PR 을 읽지 못했어도 GitHub 사유가 없으면 앞의 「이상」 은 사라진다(결정 B53).
   let notes = prev?.github_notes ?? {};
   if (github) {
     notes = {};

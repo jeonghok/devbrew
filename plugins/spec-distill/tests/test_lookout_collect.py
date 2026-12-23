@@ -597,8 +597,14 @@ class InProcess(InProcessRepo):
         lc = self.lc
         self.g("remote", "set-url", "origin", ORIGIN)
 
-        def read(cut, github=True):
+        def read(cut, github=True, recorded=None, stop=False):
+            """recorded: 에픽 PR 절에 (에픽, 브랜치)의 번호를 적어 둔다. stop: 첫 질의 뒤에 끊긴다."""
+            asked = []
+
             def answer(_cwd, _query, variables, _timeout, missing_ok=()):
+                asked.append(variables)
+                if stop and len(asked) > 1:
+                    raise lc.gh_repo.GhStop("끊김")
                 repo = {"issues": {"totalCount": 0}, "pullRequests": {"pageInfo": {"hasNextPage": False}, "nodes": []}}
                 for alias, branch in variables.items():
                     if alias.startswith("b"):
@@ -606,9 +612,21 @@ class InProcess(InProcessRepo):
                         repo[alias] = {"pageInfo": {"hasNextPage": branch in cut}, "nodes": [
                             {"number": n, "state": state, "createdAt": "A", "mergedAt": None, "url": "u", "headRefName": branch,
                              "baseRefName": "trunk", "isCrossRepository": False} for n in range(1, 11)]}
+                    elif alias.startswith("n"):
+                        repo[alias] = {"__typename": "PullRequest", "number": branch, "state": "MERGED", "createdAt": "A", "mergedAt": "B",
+                                       "url": "u", "headRefName": recorded[1], "baseRefName": "trunk", "isCrossRepository": False}
                 return {"viewer": {"login": "me"}, "repository": repo}
 
-            with mock.patch.object(lc.lg.gh_repo, "gh_graphql", side_effect=answer):
+            def atlas(cwd, deadline):
+                out = real(cwd, deadline)
+                for _rel, report in out["items"]:
+                    if recorded and any(b["id"] == recorded[0] for b in report["blocks"]):
+                        report["machine"] = {"PR": [], lc.le.cs.EPIC_PR: [{"에픽": recorded[0], "브랜치": recorded[1], "번호": "#20"}]}
+                return out
+
+            real = cp.atlas
+            with mock.patch.object(lc.lg.gh_repo, "gh_graphql", side_effect=answer), mock.patch.object(lc.cp, "atlas", atlas), \
+                    mock.patch.object(lc.lg, "ALIAS_MAX", 1 if stop else lc.lg.ALIAS_MAX):
                 got = lc.collect([str(self.w)], github=github)
             repo = got["repos"][0]
             return (repo["github_state"], {e["id"]: (e["prs_read"], len(e["prs"]), e["merged"]) for r in repo["roadmaps"] for e in r["epics"]},
@@ -622,6 +640,13 @@ class InProcess(InProcessRepo):
         self.assertEqual((epics["A1"], reasons), ((True, 10, 10), []))
         state, epics, reasons, _top = read({"feature/a1"}, github=False)   # 묻지 않은 수집은 사유를 내지 않는다 — 앞 사유는 화면이 간직한다
         self.assertEqual((state, epics["A1"], reasons), ("skipped", (False, 0, 0), []))
+        # 적힌 번호로 읽는 에픽은 그 목록에 기대지 않는다 — 잘려도 다 읽은 것이라 사유가 없다. 기대는 브랜치의 이름만 실린다
+        _state, epics, reasons, _top = read({"feature/a1"}, recorded=("A1", "feature/a1"))
+        self.assertEqual((epics["A1"], reasons), ((True, 1, 1), []))
+        _state, epics, reasons, _top = read({"feature/a1", "feature/a2"}, recorded=("A1", "feature/a1"))
+        self.assertEqual(([b in reasons[0][2] for b in ("feature/a1", "feature/a2")], len(reasons)), ([False, True], 1), reasons)
+        _state, _epics, reasons, _top = read({"feature/a1"}, stop=True)    # 뒤 질의까지 끊기면 사유가 둘 다 실린다
+        self.assertEqual((len(reasons), "끊김" in reasons[0][2], "feature/a1" in reasons[1][2]), (2, True, True), reasons)
 
     def test_prs_read_when_the_roadmap_cannot_be_read(self):   # 결정 B49 — 위 표의 이어지는 행. gh 의 답만 가짜다
         """브랜치를 모르는 블록은 빈 목록으로 온다. 그 블록을 손으로 만들지 않고 로드맵 · 설정을 깨뜨려 진짜 상태 계산이

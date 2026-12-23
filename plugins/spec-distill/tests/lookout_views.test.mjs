@@ -299,7 +299,8 @@ test("GitHub never received: the top bar and every epic card say so instead of z
 
 test("a branch with more PRs than one page: both cards and the GitHub block say it was partly read", () => {   // 결정 B34 · B48
   const why = "PR 이 많아 일부만 읽은 브랜치: feature/x";
-  const shown = (merged, problems) => {
+  // before: 앞에서 다 읽은 적이 있는 에픽(10/12) — 이때의 「이상」 은 사유 줄에서만 나온다.
+  const shown = (merged, problems, before = false) => {
     const { [""]: here } = structuredClone(FIXTURE.docs);
     here.repos = here.repos.slice(0, 1);
     here.problems = problems;
@@ -307,17 +308,25 @@ test("a branch with more PRs than one page: both cards and the GitHub block say 
     const prs = Array.from({ length: 10 }, (_x, i) => ({ number: i + 1, state: merged ? "merged" : "closed" }));
     here.repos[0].roadmaps[0].epics = [{ ...here.repos[0].roadmaps[0].epics[0], prs, merged: merged ? 10 : 0, total: 12, prs_read: false }];
     const { view } = viewOf({ ...FIXTURE, docs: { "": here } });
+    if (before) {
+      const whole = structuredClone(here);
+      whole.problems = [];
+      whole.repos[0].roadmaps[0].epics[0].prs_read = true;
+      view.states.set(null, accept(accept(null, whole, { github: true, at: 1 }), here, { github: true, at: FIXTURE.now }));
+    }
     const home = homeView(THEME, view);
     const cards = [...walk(home)].flatMap((n) => n.calls.filter(([name]) => name === "content").map(([, card]) => textsOf(card[NODE])));
     return [textsOf(home[NODE]), textsOf(boardView(THEME, view)[NODE]), cards.flat()];
   };
   const reason = [{ repo: FIXTURE.docs[""].repos[0].top, part: "github", ref: "", reason: why }];
-  for (const [merged, text] of [[true, W.prsAtLeast(10, 12)], [false, W.prsUnknown]]) {
-    const [home, board, cards] = shown(merged, reason);
+  for (const [merged, text, before] of [[true, W.prsAtLeast(10, 12), false], [false, W.prsUnknown, false], [true, W.prsAtLeast(10, 12), true]]) {
+    const [home, board, cards] = shown(merged, reason, before);
     assert.ok(home.includes(W.githubPartly(why)), String(home));
     for (const texts of [board, cards]) assert.ok(texts.includes(text), String(texts));
   }
-  assert.ok(!shown(true, [])[0].includes(W.githubPartly(why)));   // 짝 — 사유가 없으면 까닭도 없다
+  const [home, board, cards] = shown(true, [], true);             // 짝 — 사유가 없으면 까닭도 「이상」 도 없다
+  assert.ok(!home.includes(W.githubPartly(why)));
+  for (const texts of [board, cards]) assert.ok(!texts.includes(W.prsAtLeast(10, 12)) && texts.includes(W.prs(10, 12)), String(texts));
 });
 
 test("first collection pending: the top bar does not count open PRs yet", () => {                       // 결정 B48

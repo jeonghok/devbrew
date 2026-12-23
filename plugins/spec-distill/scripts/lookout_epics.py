@@ -260,6 +260,17 @@ def wanted(cwd: str, atlas: dict, deadline) -> tuple:
     return branches, numbers, sorted(issues)
 
 
+def partly_read(atlas: dict, gh: dict) -> list:
+    """PR 이 많아 일부만 온 브랜치(`branch_more`) 가운데 그 목록으로 PR 을 읽는 에픽이 있는 것. 적힌 번호로 읽는 에픽뿐이면
+    그 PR 은 다 읽은 것이라 뺀다(`epic_prs` 의 귀속과 같은 가름)."""
+    leaning = set()
+    for _rel, report in atlas.get("items") or []:
+        recorded = (report.get("machine") or {}).get(cs.EPIC_PR) or []
+        for b in report.get("blocks") or []:
+            leaning.update(br for br in b.get("branches") or [] if cs.recorded_number(recorded, b.get("id"), br) is None)
+    return [br for br in gh.get("branch_more") or [] if br in leaning]
+
+
 def _spec(cwd, deadline, tree, path, ref, problems):
     first, why = first_commit_at(cwd, deadline, tree, path)
     if why:
