@@ -7,6 +7,8 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_s
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import shutil
 import subprocess
@@ -245,6 +247,38 @@ class SessionProgress(unittest.TestCase):
         text = self.notice()
         self.assertEqual(len(self.lines_for(text, "컨텍스트 쌓기")), 1)
         self.assertNotIn("끝났다는 표시가 없는", text)
+
+    def test_git_gives_no_answer(self):
+        """레포 안인데 git 이 실패하면 하위 폴더를 레포 자리로 여겨 조용히 넘기지 않는다."""
+        self.put_three_kinds()
+        self.review("SECRETNAME-design", SID)
+        fake = self.repo / "bin" / "git"
+        calls = self.repo / "calls"
+        write(fake, "#!/bin/sh\necho x >> '{0}'\nexit 128\n".format(calls)).chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": str(fake.parent) + os.pathsep + os.environ["PATH"]}):
+            text = self.notice(cwd=str(self.repo / "docs" / "superpowers"))
+        self.assertIsNotNone(text)
+        for label in ("컨텍스트 쌓기", "문서 리뷰", "로드맵 지휘"):
+            [line] = self.lines_for(text, label)
+            self.assertIn("확인하지 못했다", line)
+            self.assertIn("git", line)
+        self.assertNotIn("끝났다는 표시가 없는", text)
+        self.assertNotIn("SECRETNAME", text)
+        self.assertNotIn(str(self.repo), text)
+        self.assertEqual(calls.read_text(encoding="utf-8").count("x"), 1)   # 멈춘 git 을 거듭 기다리지 않는다
+
+    def test_plain_folder_outside_git(self):
+        # TMPDIR 이 레포 안일 수 있어 `/tmp` 아래에 이름이 겹치지 않는 폴더를 만든다.
+        plain = Path(os.path.realpath(tempfile.mkdtemp(dir="/tmp")))
+        self.addCleanup(shutil.rmtree, str(plain), True)
+        self.assertFalse([d for d in (plain, *plain.parents) if (d / ".git").exists()], "준비물이 git 안이다")
+        self.root = plain / ".claude" / "spec-distill"
+        state = write(plain / NEW_DIR / "2026-12-23-t-context.state.md", head(SID))
+        ledger, machine = self.review("t-design", SID), self.conducting("t-roadmap", SID)
+        with contextlib.redirect_stderr(io.StringIO()):
+            text = self.notice(cwd=str(plain))
+        self.assertEqual(text.splitlines()[1:], ["- 로드맵 지휘: {0}".format(machine), "- 문서 리뷰: {0}".format(ledger),
+                                                 "- 컨텍스트 쌓기: {0}".format(state)])
 
     def test_same_folder_reported_once(self):
         """레포 설정이 새 의도 폴더를 옛 기본 폴더로 정하면 두 자리가 한 폴더다."""

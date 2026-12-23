@@ -85,6 +85,12 @@ def _marked(root: Path, sub: str, marker: str, ledger: str, session: str) -> lis
     return found
 
 
+def _has_dot_git(cwd: str) -> bool:
+    """cwd 나 그 조상에 `.git` 이 있는가 — git 이 답하지 않은 레포를 git 밖의 폴더와 가른다."""
+    here = Path(os.path.realpath(cwd))
+    return any(os.path.lexists(str(d / ".git")) for d in (here, *here.parents))
+
+
 def find_unfinished(cwd: str, session: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     """(알릴 것 [(종류 이름, 절대경로)], 확인하지 못한 자리 [(종류 이름, 이유)]) — 저마다 정렬한다."""
     found, unread = [], []
@@ -96,6 +102,8 @@ def find_unfinished(cwd: str, session: str) -> tuple[list[tuple[str, str]], list
             unread.append((label, errno.errorcode.get(exc.errno, type(exc).__name__)))
 
     top, is_git = worktree_root(cwd)
+    if not is_git and _has_dot_git(cwd):   # top 이 레포 자리가 아니다. 멈춘 git 일 수 있어 더 부르지 않는다
+        return [], [(label, "git 으로 레포 자리를 찾지 못했다") for label in sorted((CONTEXT, REVIEW, CONDUCT))]
     new, old, why = intent_dirs(top, is_git)
     if why:   # 사유 글에는 레포 안 이름이 들 수 있어 옮기지 않는다
         unread.append((CONTEXT, "레포 설정을 읽지 못했다"))
