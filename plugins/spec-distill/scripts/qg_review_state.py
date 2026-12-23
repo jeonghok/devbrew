@@ -215,7 +215,7 @@ def _one_more(review: F.Review) -> bool:
 
 
 def cap(reviews: List[F.Review]) -> int:
-    """상한 — 처음 2, 한 번 더 허용하는 답(`_one_more`)이 있는 리뷰마다 그 리뷰까지의 세는 수 + 1. 줄지 않는다."""
+    """상한 — 처음 2, 한 번 더 허용하는 답(`_one_more`)이 있는 리뷰마다 그 리뷰까지의 세는 수 + 1. 뒤 리뷰가 앞 상한을 줄이지 않는다."""
     limit, seen = FIRST_CAP, 0
     for review in reviews:
         if _counted(review):
