@@ -96,6 +96,14 @@ class RegisteredHook(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in repo_side.rglob("*.pyc")), [])
         self.assertEqual((rc, str(self.own_path) in out), (0, True))
 
+    def test_hook_command_runs_from_path_with_space(self):
+        """설치 경로에 공백이 있어도 해석기와 진입 파일이 한 인자씩으로 간다."""
+        spaced = self.tmp / "설치 폴더" / "quality-gates"
+        for part in ("hooks", "scripts"):
+            shutil.copytree(str(ROOT / part), str(spaced / part), ignore=shutil.ignore_patterns("__pycache__"))
+        rc, out = self.run_hook({"session_id": SID, "cwd": str(self.repo)}, root=spaced)
+        self.assertEqual((rc, str(self.own_path) in out), (0, True))
+
     def test_hook_command_when_module_breaks(self):
         """모듈 파일이 빠진 설치본. 예외의 글이 아니라 종류 이름만 나온다."""
         partial = self.tmp / "partial"

@@ -525,16 +525,24 @@ for hj in $HOOKS_JSONS; do   # 축 B 머리에서 git ls-files 로 도출했다
     n_cmd=$((n_cmd+1))
     case "$cmd" in
       "python3 "*) n_bare=$((n_bare+1)); no "C/AC1: bare python3 로 시작하는 자리가 남아 있다: $hj — $cmd" ;;
-      "/bin/sh \${CLAUDE_PLUGIN_ROOT}/scripts/devbrew-python.sh "*)
+      "/bin/sh \${CLAUDE_PLUGIN_ROOT}/scripts/devbrew-python.sh "*|\
+      "/bin/sh \"\${CLAUDE_PLUGIN_ROOT}/scripts/devbrew-python.sh\" "*)
         ok "C/AC9: $hj 의 자리가 /bin/sh <해석기> 를 경유한다" ;;
       *) no "C/AC9: $hj 의 command 가 기대 형태(/bin/sh <해석기>)가 아니다: $cmd" ;;
+    esac
+    # 따옴표 없는 경로는 설치 경로에 공백이 있으면 여러 인자로 갈라져 훅이 rc 127 로 죽는다.
+    # project-init 의 자리는 아직 따옴표가 없다 — 그 자리만 받는다.
+    case "$plugin_dir:$cmd" in
+      plugins/project-init:*) ;;
+      *" \${CLAUDE_PLUGIN_ROOT}"*) no "C: $hj 의 command 에 따옴표 없는 \${CLAUDE_PLUGIN_ROOT} 경로가 있다: $cmd" ;;
+      *) ok "C: $hj 의 command 가 경로를 따옴표로 감싼다" ;;
     esac
     # 훅 .py 는 «마지막 토큰» 이어야 한다 — project-init 의 test_command_contract.py:125 가
     # `h["command"].split()[-1]` 로 훅 스크립트를 뽑는다. 순서를 바꾸면 그 락이 조용히
     # 엉뚱한 파일명을 본다.
     last="${cmd##* }"
     case "$last" in
-      *.py) ok "C/AC1: 마지막 토큰이 훅 .py 다 ($last)" ;;
+      *.py|*.py\") ok "C/AC1: 마지막 토큰이 훅 .py 다 ($last)" ;;
       *)    no "C/AC1: 마지막 토큰이 훅 .py 가 아니다 ($last) — test_command_contract.py 가 깨진다" ;;
     esac
     # --event / --plugin / --hook 셋이 다 있다(해석기는 --plugin · --hook 을 받되 쓰지 않고 --event 는 Python 을 못 찾았다는 안내에만 쓴다 — 훅 등록 파일과의 호환)

@@ -95,6 +95,15 @@ class HookCommand(unittest.TestCase):
         ours = str(PLUGIN.parents[1]).lstrip("/") + "/"
         self.assertEqual([name for name in written if name.startswith(ours)], [])
 
+    def test_hook_command_runs_from_path_with_space(self):
+        """설치 경로에 공백이 있어도 해석기와 진입 파일이 한 인자씩으로 간다."""
+        spaced = self.tmp / "설치 폴더" / "spec-distill"
+        for part in ("hooks", "scripts"):
+            shutil.copytree(str(PLUGIN / part), str(spaced / part), ignore=shutil.ignore_patterns("__pycache__"))
+        rc, out = self.run_hook({"session_id": SID, "cwd": str(self.repo)}, plugin=spaced)
+        self.assertEqual(rc, 0)
+        self.assertIn(str(self.own_path), self.context(out))
+
     def test_hook_command_when_module_breaks(self):
         """모듈이 빠진 설치본 — 멈춘 까닭은 예외의 종류 이름만 싣는다."""
         broken = self.tmp / "broken"

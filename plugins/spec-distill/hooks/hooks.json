@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/bin/sh ${CLAUDE_PLUGIN_ROOT}/scripts/devbrew-python.sh --event SessionStart --plugin spec-distill --hook session-progress-notice ${CLAUDE_PLUGIN_ROOT}/hooks/session-progress-notice.py",
+            "command": "/bin/sh \"${CLAUDE_PLUGIN_ROOT}/scripts/devbrew-python.sh\" --event SessionStart --plugin spec-distill --hook session-progress-notice \"${CLAUDE_PLUGIN_ROOT}/hooks/session-progress-notice.py\"",
             "timeout": 10
           }
         ]
