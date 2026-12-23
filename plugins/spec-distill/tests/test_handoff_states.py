@@ -119,6 +119,7 @@ class Before(unittest.TestCase):
         old = lambda before: M.handoff_rows([("E1", SPEC, table)], STAGES, {}, before=before)[0]["old"]
         self.assertIs(old(frozenset({"E1", "E2"})), True)
         self.assertIs(old(frozenset({"E2"})), False)      # 받은 에픽만 적혀 있으면 확인 대상이다
+        self.assertIs(old(frozenset({"E1"})), False)      # 준 에픽만 적혀 있어도 확인 대상이다
         self.assertIs(old(frozenset()), False)
 
     def test_confirmed_row_is_never_old(self):
