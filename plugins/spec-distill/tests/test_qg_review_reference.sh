@@ -357,6 +357,13 @@ once "$URG" '사용자가 이 변경의 긴급 배포를 요청한 말이 있을
 once "$URG" '조사나 수정을 서두르라는 말은 들지 않는다' "urgent: 서두르라는 말은 아니다"
 once "$URG" '구현 길로 돌려보내기 전에' "urgent: 돌려보내기 전에 묻는다"
 order3 "$URG" '남은 지적을 적고 머지 준비로 간다' '고친 뒤 간다' '이 에픽을 멈춘다' "urgent"
+once "$URG" '선택지는 아래 셋을 이 차례로 쓴다' "urgent: 선택지의 차례(아래 두 음성의 양성 짝)"
+for gone in '질문 문장 앞머리에 에픽 이름' '추천을 첫 자리로'; do   # 두 글자가 살아 있는지는 고치지 않은 막는 지적 문단이 보인다
+  assert_not_contains "$URG" "$gone" "urgent 음성: 화면 글의 모양을 정하지 않는다 — ${gone}"
+  assert_contains "$UB" "$gone" "urgent 음성의 양성 짝: 옆 문단에는 그 글자가 있다 — ${gone}"
+done
+once "$URG" '「돌려보낸다」 에서는 같은 리뷰에서 다시 묻지 않는다' "urgent: 같은 리뷰에서 다시 묻지 않는 것은 돌려보낸다 에서다"
+once "$URG" '사용자가 마음을 바꾸면 새 답을 같은 법으로 적는다' "urgent: 보내기 전에 바뀐 답"
 once "$URG" '`q-urgent`' "urgent: 정체"
 once "$URG" '`original` 에 긴급 배포를 요청한 말을 글자 그대로' "urgent: 요청한 말을 글자 그대로"
 once "$URG" '새로 깨진 테스트는 남기지 못한다' "urgent: 새로 깨진 테스트"
@@ -393,11 +400,13 @@ once "$UB" '질문 문장 앞머리에 에픽 이름' "unfixed-blocking-ask: 질
 assert_contains "$UB" '답은 `record` 로 적는다 — 사유와 답은 상태 파일이 쥔다' "unfixed-blocking-ask(R9): 답은 record 로 — 상태 파일이 쥔다(잇는 테스트: test_return_line_and_empty_return_count)"
 assert_not_contains "$UB" 'PR 본문' "unfixed-blocking-ask(R9) 음성: 사유와 답을 PR 본문에 적던 옛 문장이 없다(양성 짝: record)"
 # unfixed-scope(AC10) — 사유가 범위 때문이면 넓힐지를 함께 묻고, 넓힌 답은 다시 보내는 글에 실린다
-once "$UB" '범위를 넓힐지' "unfixed: 범위 때문이면 넓힐지도 묻는다"
-once "$UB" '다시 보내기 전에' "unfixed: 넓힌다는 말이 없으면 확인한다"
+once "$UB" '사유가 범위인 지적이 있으면 그 사실과, 다시 돌려보내려면 범위를 넓힐지도' "unfixed: 범위 때문인 지적이 있을 때만 넓힐지도 묻는다"
+once "$UB" '범위 때문인 지적이 없으면 범위는 묻지 않는다' "unfixed: 반박 · 쓸 처리 없음뿐이면 범위를 묻지 않는다"
+once "$UB" '다시 보내기 전에' "unfixed: 넓힐지 말이 없으면 확인한다"
 once "$UB" '`record` 로 적기 전에 한 번 확인한다' "unfixed: 확인은 답을 적기 전 — 적은 답은 그 리뷰에서 바꾸지 못한다"
-once "$UB" '나머지 두 선택지로 답을 받는다' "unfixed: 넓히지 않으면 나머지 두 선택지"
-once "$UB" '그 답을 글자 그대로 다음 보내는 글의 범위에 싣는다' "unfixed: 넓힌 답은 다음 보내는 글의 범위로"
+once "$UB" '글자 그대로 그 답의 `original` 과 다음 보내는 글의 범위에 싣는다' "unfixed: 넓힌 말은 상태 파일과 다음 보내는 글로"
+once "$UB" '고치지 않은 지적이 모두 범위 때문이면 다시 보내도 결과가 같으니 나머지 두 선택지로 답을 받고' "unfixed: 넓히지 않고 모두 범위 때문이면 나머지 두 선택지"
+once "$UB" '다른 사유(반박 · 쓸 처리 없음)의 지적이 섞였으면 같은 범위로 다시 돌려보낸다' "unfixed: 다른 사유가 섞였으면 다시 돌려보내기가 선다"
 # 좁은 재리뷰 — 범위 · 여는 조건은 open 이 정한다.
 # (잇는 테스트: test_recheck_start_is_last_obtained_end · test_display_has_no_paths(호출 줄 꼴) · test_qg_review_state 의 merge 커밋 케이스)
 RC="$(para "$RET" '- **좁은 재리뷰.**')"
@@ -624,6 +633,7 @@ for lit in '보내기 직전에 `send --phase start` 를 부른다' '보낸 뒤�
            '구현 길로 돌려보내면 보낸 즉시 `record` 의 `return` 을 적는다'; do
   once "$MF" "$lit" "mf-calls-script: 명령마다 부르는 때 — ${lit}"
 done
+once "$MF" '그 사실이 맞으면 그 줄이 말하는 대로 한다' "urgent: 리더가 가린다 줄은 그 줄이 말하는 대로 한다"
 once "$MF" '사용자가 이 변경의 긴급 배포를 요청했는지' "urgent: 리더가 가리는 사실에 긴급 배포 요청이 든다"
 once "$(line_of "$MF" '| `answer` |')" '「급한 배포」 는 띄운 질문 없이 적고' "urgent: answer 는 급한 배포를 띄운 질문 없이 받는다"
 once "$(line_of "$MF" '| `answer` |')" '`original` 이 비면 받지 않는다' "urgent: 요청한 말이 비면 받지 않는다"
