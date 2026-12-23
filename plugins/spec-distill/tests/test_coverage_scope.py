@@ -160,6 +160,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(rc, 1)
 
     def test_impl_drop_and_new_epic_count_only_in_the_old_layout(self):
+        self.git("init", "-q")   # 답 줄의 경로는 설계문서의 worktree 에서 잰다
         line = M.answer_line("2026-12-23", M.handoff_key("R5", "docs/s.md", "나"), "버림", "버린다")
         (self.tmp / "docs").mkdir()
         spec = self.tmp / "docs" / "s.md"
@@ -173,6 +174,41 @@ class Cli(unittest.TestCase):
             r = json.loads(out)
             self.assertEqual((rc, r["no_receiver"], r["receiver_unknown"]), (1, want, []))
             self.assertEqual("새 에픽" in r["receiver_rule"], text is ROADMAP)
+
+    def git(self, *args):
+        subprocess.run(["git", "-c", "user.email=x@y", "-c", "user.name=x", *args], cwd=str(self.tmp), check=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def test_impl_reads_the_answer_of_a_design_in_a_worktree_without_the_roadmap(self):   # 로드맵은 바깥 checkout 에만 있다
+        self.git("init", "-q")
+        self.git("commit", "-q", "--allow-empty", "-m", "i")
+        wt = self.tmp / ".claude" / "worktrees" / "a"
+        self.git("worktree", "add", "-q", "-b", "feature/a", str(wt))
+        self.assertFalse((wt / "rm").exists())
+        (wt / "docs").mkdir()
+        spec = wt / "docs" / "s.md"
+        spec.write_text("---\nroadmap: rm/roadmap.md\n---\n\n" + spec_with([("가", "새 에픽"), ("나", "버림"), ("다", "버림")]),
+                        encoding="utf-8")
+        for item, to in (("가", ["새 에픽", "--bundle", "정리"]), ("나", ["버림"])):
+            subprocess.run([sys.executable, str(SCRIPTS / "conductor_ledger.py"), "defer-answer", "--spec", str(spec),
+                            "--giver", "R5", "--item", item, "--to", *to, "--date", "2026-12-23", "--choice", "고른 글"],
+                           cwd=str(wt), check=True, stdout=subprocess.PIPE)
+        (self.tmp / "one.md").write_text("AC1: 구현됨 — x\n", encoding="utf-8")
+        rc, out, _err = self.run_cbc("--impl", str(spec), str(self.tmp / "one.md"), "--json")
+        r = json.loads(out)
+        self.assertEqual((rc, r["no_receiver"], r["receiver_unknown"]), (1, ["다"], []))   # 답 줄 없는 버림만 남는다
+
+    def test_impl_without_a_worktree_does_not_judge_drop_or_new_epic(self):   # 답 줄의 경로를 모른다 — 있다고도 없다고도 하지 않는다
+        (self.tmp / "one.md").write_text("AC1: 구현됨 — x\n", encoding="utf-8")
+        spec = self.tmp / "s.md"
+        line = M.answer_line("2026-12-23", M.handoff_key("R5", "s.md", "나"), "버림", "버린다")
+        for rows, unknown in (([("나", "버림"), ("다", "E9")], 1), ([("가", "새 에픽"), ("다", "E9")], 1), ([("다", "E9")], 0)):
+            with self.subTest(rows):
+                spec.write_text("---\nroadmap: rm/roadmap.md\n---\n\n" + spec_with(rows, line), encoding="utf-8")
+                rc, out, _err = self.run_cbc("--impl", str(spec), str(self.tmp / "one.md"), "--json")
+                r = json.loads(out)
+                self.assertEqual((rc, r["no_receiver"], len(r["receiver_unknown"])), (1, ["다"], unknown), r)
+                self.assertTrue(all("worktree" in why for why in r["receiver_unknown"]), r)
 
     def test_impl_with_acs_scopes_the_report(self):
         spec, rep = str(self.tmp / "spec.md"), str(self.tmp / "report3.md")
