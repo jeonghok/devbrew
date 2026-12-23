@@ -36,7 +36,7 @@
 - **Law 1/2/3 + P8/P18 (산출물 비평 루프, v2.11.0)** — `/quality-gates:artifact-critique` 가 비-코드 산출물에 대해 모델을 설정한 등급(기본 센)으로 고르고 센보다 낮게 고르지 않는 `artifact-critic`+`artifact-adversarial`(+조건부 codex)의 read-only 비평 → 오케스트레이터 수정 → 라운드별 커밋 루프를 돈다. Law 1=E3 범위 고르기 · 규모 공시; Law 2=read-only 리뷰어(`tools:` allowlist)+매 라운드 독립 critic 게이트; Law 3=라운드별 커밋 감사추적; P18=max-rounds+stagnation predicate; P8=NL 라우팅 모델-소유, 결정론은 `/quality-gates:artifact-critique <path>`+§10 스키마. 별도 skill `artifact-critique`로 위임(코드 파이프라인 무변경).
 - **LD3 (floor 는 실행이다) — 영향분 테스트의 실제 실행** (v3.0.0) — ② 차등 테스트의 floor
   가 "전체 앱 부팅"이 아니라 *"레포에 이미 있는 테스트 중 영향분을 실제로 돌리는 것"*이다.
-  `run-test-selection.sh` 가 러너 어댑터 9종을 **집합으로** 감지해 전부 실행한다 — 폴리글랏
+  `run-test-selection.sh` 가 러너 어댑터 10종을 **집합으로** 감지해 전부 실행한다 — 폴리글랏
   레포에서 우선순위 밖 러너를 버리면 floor 가 의미를 잃는다. 부팅되는 앱의 런타임 행위는 e2e 걷기가 본다(아래 P4 줄).
 - **LD5 (결정론은 모델 주장과 독립인 백스톱) — 호출 주체 분리 (Law 2)** (v3.0.0) — 영향 스코프
   판정은 모델이 하되, `run-test-selection.sh` 는 기준선 측·HEAD 측 **둘 다 오케스트레이터가
@@ -92,7 +92,7 @@ quality-gates/
 │   ├── topic-head.sh                         # ① 토픽 해소 — 선언 → 봉인 → 경계 · 끝점 → 합친 트리 튜플
 │   ├── seal-worktree.sh                      # `seal <session-id>` — HEAD 트리를 `.git` 안 임시 인덱스로 봉인, 봉인 커밋 SHA 출력
 │   ├── qg-worktree.sh                        # `create-baseline`/`create-head`/`remove` — 기준선·봉인 HEAD 두 축의 워크트리 생성(`create-head`는 봉인을 다시 떠 대조) · `memo-init`/`memo-drop` — 한 번의 `/quality-gates:quality-pipeline` 동안만 사는 리포 밖 실행 안 메모
-│   ├── run-test-selection.sh                 # 차등 — 러너 어댑터 9종 detect/assign/run/unrun/pending · 꼬리 줄 달린 행 파일 (어댑터 표의 유일 소유자, 오케스트레이터가 직접 호출)
+│   ├── run-test-selection.sh                 # 차등 — 러너 어댑터 10종 detect/assign/run/unrun/pending · 꼬리 줄 달린 행 파일 (어댑터 표의 유일 소유자, 오케스트레이터가 직접 호출)
 │   ├── diff-test-results.py                  # 차등 — 배정 파일 + 두 축 행 파일 → 귀속 8종 + 판정 입력 한 파일 (verdict.py 가 그대로 읽음)
 │   ├── detect_codex.sh                       # symlink → ../../../shared/codex/detect_codex.sh — Codex CLI probe (killswitch-conf/kill-switch/sandbox/install/auth)
 │   ├── build_codex_prompt.py                 # ① 다른 모델 계열(codex-reviewer)용 prompt builder — 기준 블록 + 의도 출처
@@ -147,7 +147,7 @@ qg 의 리뷰 agent(`security-reviewer` · `code-recritic` · `artifact-critic` 
 그 뒤의 synthesizer 는 결정론적 스크립트이므로, 사용자가 보는 모든 finding 은 재비판자의 판정을
 거친다. 판정 관문 A–E 는 `references/recritic-code-profile.md` 가 싣는다. Runs once per pipeline
 run — 끝 값이 맞지 않으면 한 번 다시 부른다. 파이프라인은 리뷰어를 부르기 전에 실행마다 알림 줄 하나로 어느 모델이 도는지 알린다 —
-`리뷰어 모델: <모델> · 추론 강도 <강도>(등급 센(strong) · <값의 출처>)`, 설정을 읽지 못하면 `리뷰어 모델: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — <사유>)` 이고 그때는 모델 · 추론 강도 칸을 빼고 띄운다 — 호출 인자가 없으면 agent 정의의 `model:`(외부 리뷰어는 그 플러그인이 적은 값), 그것도 없으면 Claude Code 의 하위 agent 기본 모델 설정이나 세션 모델이 정한다.
+`리뷰어 모델: <모델> · 추론 강도 <강도>(등급 센(strong) · <값의 출처>)`, 설정을 읽지 못하면 `리뷰어 모델: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — <사유>)` 이고 그때는 모델 · 추론 강도 칸을 빼고 띄운다(리더가 Opus 면 아래처럼 Opus 로 띄운다) — 호출 인자가 없으면 agent 정의의 `model:`(외부 리뷰어는 그 플러그인이 적은 값), 그것도 없으면 Claude Code 의 하위 agent 기본 모델 설정이나 세션 모델이 정한다.
 
 등급의 모델 · 추론 강도와 codex 프로필은 설정 파일 두 자리에 적는다(둘 다 없어도 된다 — 없으면 기본값):
 
@@ -162,9 +162,9 @@ run — 끝 값이 맞지 않으면 한 번 다시 부른다. 파이프라인은
 | `model_light` · `effort_light` | 가벼운 등급 | `haiku` · `high` |
 | `codex_profile` | codex 리뷰를 돌릴 codex 프로필 이름 — 적었을 때만 codex 에 `-p <이름>` 을 넘긴다. 이름은 영문 글자 · 숫자 · `-` · `_` 로 64자까지이고 첫 글자는 영문 글자 · 숫자 | 없음(`-p` 없이 codex 자기 설정으로 돈다) |
 
-머리말 꼴과 값 검사(모델은 계열 이름 `fable` · `opus` · `sonnet` · `haiku`, 추론 강도는 `low` · `medium` · `high` · `xhigh` · `max`)는 spec-distill README 의 「레포 설정 파일(`.devbrew.md`)」 절과 같다. 값이 틀리면 qg 는 칸을 빼고 띄우며(모델은 위 대체 줄대로 정해진다) 위 알림 줄에 사유를 싣는다. `codex_profile` 이 틀렸거나 읽지 못하면 codex 리뷰는 `-p` 없이 돌고 그 사유를 보인다. 이름을 읽으면 러너는 codex 설정 폴더(`CODEX_HOME`, 없으면 홈의 `.codex`)도 본다 — 같은 이름이 아직 `config.toml` 의 옛 `[profiles.<이름>]` 칸에 있으면 `-p` 없이 돌고, `<이름>.config.toml` 이 없으면 그렇다고 알린다.
+머리말 꼴과 값 검사(모델은 계열 이름 `fable` · `opus` · `sonnet` · `haiku`, 추론 강도는 `low` · `medium` · `high` · `xhigh` · `max`)는 spec-distill README 의 「레포 설정 파일(`.devbrew.md`)」 절과 같다. 값이 틀리면 qg 는 칸을 빼고 띄우며(모델은 위 대체 줄대로 정해진다 — 리더가 Opus 면 Opus 다) 위 알림 줄에 사유를 싣는다. `codex_profile` 이 틀렸거나 읽지 못하면 codex 리뷰는 `-p` 없이 돌고 그 사유를 보인다. 이름을 읽으면 러너는 codex 설정 폴더(`CODEX_HOME`, 없으면 홈의 `.codex`)도 본다 — 같은 이름이 아직 `config.toml` 의 옛 `[profiles.<이름>]` 칸에 있으면 `-p` 없이 돌고, `<이름>.config.toml` 이 없으면 그렇다고 알린다.
 
-등급의 모델이 리더의 모델보다 높으면 리더의 모델로 낮춘다. 리더는 사용자가 직접 연 맨 위 세션이다 — 리더가 Opus 면 표의 Fable 이 Opus 로 바뀌고, 낮췄다는 줄이 보인다. 예외는 사용자가 대화에서 쓰라고 말한 일뿐이고, 설정 파일에 적은 값은 예외가 아니다. 추론 강도는 원래 등급의 값 그대로다. 리더가 Sonnet · Haiku 면 표 그대로 띄운다. 리더 모델을 모르면 표대로 띄우고 비교하지 못했다고 알린다.
+등급의 모델이 리더의 모델보다 높으면 리더의 모델로 낮춘다. 리더는 사용자가 직접 연 맨 위 세션이다 — 리더가 Opus 면 표의 Fable 이 Opus 로 바뀌고, 낮췄다는 줄이 보인다. 예외는 사용자가 대화에서 쓰라고 말한 일뿐이고, 설정 파일에 적은 값은 예외가 아니다. 추론 강도는 원래 등급의 값 그대로다. 리더가 Sonnet · Haiku 면 표 그대로 띄운다. 리더 모델을 모르면 표대로 띄우고 비교하지 못했다고 알린다. 설정을 읽지 못했을 때 리더가 Opus 면 모델 칸을 비우지 않고 Opus 와 기본 추론 강도로 띄우고 그렇다고 알린다. 사용자가 리뷰에 쓰라고 말한 모델이 있으면 알림 줄은 `리뷰어 모델: <모델> · 추론 강도 <강도>(사용자가 말함 — <리뷰어 이름 또는 모든 리뷰어>)` 이고, 일부 리뷰어에만 말했으면 나머지는 `그 밖의 리뷰어 모델:` 줄에 따로 나온다.
 
 사용자 설정 파일은 agent 도 고칠 수 있다 — 실제 리뷰어 모델은 위 알림 줄과 대시보드로 본다.
 

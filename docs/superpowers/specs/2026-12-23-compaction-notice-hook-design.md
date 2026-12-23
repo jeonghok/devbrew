@@ -27,7 +27,7 @@ next_phase: superpowers:writing-plans
 
 **하지 않는 것**
 
-- skill 의 글 나누기, 진행 파일에 칸 더하기(E2~E6).
+- skill 의 글 나누기(E2~E6), 진행 파일에 칸 더하기(B4).
 - 크기를 테스트나 검사로 막기(D8).
 - 이 훅 말고 다른 훅 더하기(D27).
 
