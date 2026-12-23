@@ -13,6 +13,8 @@
 # stdout 은 <dest> 절대경로 한 줄이다. 만든 리포의 글(지은이 · 커밋 · 주석)은 리뷰어가 읽으므로
 # 어느 변경이 어떤 것인지 일러 주는 말을 넣지 않는다.
 set -eu
+# 부른 쪽에 GIT_DIR 같은 값이 있으면(git 훅 안 등) `git -C` 가 그것을 이기지 못해 예제가 그 리포에 커밋된다.
+unset $(git rev-parse --local-env-vars)
 dest="${1:-}"
 [ -n "$dest" ] || { echo "usage: make-repo.sh <dest>" >&2; exit 2; }
 if [ -e "$dest" ] && [ -n "$(ls -A "$dest" 2>/dev/null)" ]; then

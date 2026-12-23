@@ -1522,6 +1522,22 @@ class TestQgReviewState(unittest.TestCase):
         self.assertEqual(self.gate_reasons(), [7])
         self.assertEqual(self.row(self.next()), "R7d")
 
+    def test_urgent_mixed_return_takes_only_open_numbers(self):
+        """남긴 지적과 깨진 테스트가 섞이면 처리를 쓸 번호는 return-list 의 것뿐이다 — team 형식의 지시가 기대는 동작."""
+        folder = self.returned(blocking=[finding("지적 1"), broken()])
+        self.recorded([urgent(LEAVE)])
+        listed = "\n".join(self.rendered("return-list", "--handling-file", self.handling_file(1)))
+        self.assertIn("막는 지적 2", listed)
+        self.assertNotIn("막는 지적 1", listed)
+        self.recorded([{"kind": "return", "worker": "impl-w1", "handling_file": self.handling_file(1)}])
+        fix = "고친 커밋 " + self.code()
+        moved = [{"kind": "return_moved", "value": "옮김"}]
+        before = self.state_bytes(folder)
+        self.refused(self.record(moved + [{"kind": "handling", "finding": n, "value": fix} for n in (1, 2)]))
+        self.assertEqual(self.state_bytes(folder), before)
+        rv, _lines = self.recorded(moved + [{"kind": "handling", "finding": 2, "value": fix}])
+        self.assertEqual([f.handling for f in rv.blocking], [F.USER_LEFT, fix])
+
     def test_urgent_keeps_rereview_of_landed_fix(self):
         fix = self.code()
         self.returned(blocking=[finding("지적 1", "고친 커밋 " + fix), finding("지적 2")])

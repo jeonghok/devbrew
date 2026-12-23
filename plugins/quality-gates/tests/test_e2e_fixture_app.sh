@@ -12,6 +12,7 @@ ES="$PLUGIN_ROOT/scripts/e2e-state.sh"
 MK="$PLUGIN_ROOT/tests/fixtures/e2e-app/make-repo.sh"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
+unset $(git rev-parse --local-env-vars)
 unset DEVBREW_QUALITY_GATES_DISABLE DEVBREW_QUALITY_GATES_DISABLE_E2E DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST
 WORK="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" && pwd -P)"
 REPO="$WORK/repo"
@@ -65,6 +66,23 @@ case_unit_tests_pass_on_both_branches() {
   git -C "$REPO" checkout -q main
 }
 
+# 다른 리포를 가리키는 GIT_DIR 이 있어도 그 리포의 브랜치 · 인덱스 · 파일은 그대로고 예제는 <dest> 에 만들어진다.
+case_leaves_the_callers_repo_alone() {
+  local real="$WORK/real" before after rc=0
+  git init -q -b main "$real" && echo one > "$real/a" && git -C "$real" add a \
+    && git -C "$real" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m one
+  echo two >> "$real/a"; echo new > "$real/b"; git -C "$real" add b
+  snap() { git -C "$real" for-each-ref; git -C "$real" symbolic-ref HEAD; git -C "$real" ls-files -s; git -C "$real" status --porcelain; }
+  before="$(snap)"
+  assert_grep "$before" 'refs/heads/main' "대조할 리포의 상태를 읽었다"
+  GIT_DIR="$real/.git" bash "$MK" "$WORK/from-hook" >/dev/null 2>&1 || rc=$?
+  after="$(snap)"
+  assert_eq "$rc" "0" "GIT_DIR 이 설정돼도 make-repo.sh exit 0"
+  assert_eq "$after" "$before" "GIT_DIR 이 가리킨 리포가 그대로다"
+  assert_eq "$(git -C "$WORK/from-hook" rev-parse --absolute-git-dir 2>/dev/null)" "$WORK/from-hook/.git" "예제는 자기 리포를 가진다"
+}
+
+case_leaves_the_callers_repo_alone
 case_fixture_repo_has_three_branches
 case_ok_branch_keeps_the_api_contract
 case_bug_branch_breaks_the_api_contract

@@ -468,6 +468,7 @@ done
 for lit in '`superpowers:systematic-debugging`' '결정 기록' '`손대지 않음 — <사유>`' '그 지적만으로는 반려하거나 다음 시도를 열지 않는다'; do
   assert_contains "$TEAMQ" "$lit" "team: ${lit}"
 done
+once "$TEAMQ" '처리를 쓸 번호도 같은 기록에 적는다 — 검수 결과 펜스의 번호 전부가 아니라 `render --kind return-list` 가 낸 번호만이다.' "team: 처리를 쓸 번호는 돌려보낸 지적만이다"
 assert_not_contains "$TEAMQ" '거기서 세며' "team 형식 단락(R9) 음성: 펜스에 적고 거기서 세던 옛 문장이 없다(양성 짝: team-fence 표시)"
 # 계획마다 PR 이 따로라 team 자리 글자에 계획 번호가 든다(둘째 계획의 리뷰가 첫 계획 폴더에 막히지 않게)
 once "$TEAMQ" '계획마다 브랜치와 PR 이 따로라' "fix 1: team 자리 글자에 계획 번호를 넣는 까닭"

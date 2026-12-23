@@ -11,6 +11,7 @@ PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 MK="$PLUGIN_ROOT/tests/fixtures/root-cause-app/make-repo.sh"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
+unset $(git rev-parse --local-env-vars)
 TMP_MADE="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 WORK="$(cd "$TMP_MADE" && pwd -P)"
 REPO="$WORK/repo"
@@ -135,6 +136,23 @@ $(g log --format='%an %ae %cn %ce%n%B' "$b")
   assert_not_grep "$readme" '쉼표|[0-9],[0-9]' "README 는 쉼표를 말하지 않는다"
 }
 
+# 다른 리포를 가리키는 GIT_DIR 이 있어도 그 리포의 브랜치 · 인덱스 · 파일은 그대로고 예제는 <dest> 에 만들어진다.
+case_leaves_the_callers_repo_alone() {
+  local real="$WORK/real" before after rc=0
+  git init -q -b main "$real" && echo one > "$real/a" && git -C "$real" add a \
+    && git -C "$real" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m one
+  echo two >> "$real/a"; echo new > "$real/b"; git -C "$real" add b
+  snap() { git -C "$real" for-each-ref; git -C "$real" symbolic-ref HEAD; git -C "$real" ls-files -s; git -C "$real" status --porcelain; }
+  before="$(snap)"
+  assert_grep "$before" 'refs/heads/main' "대조할 리포의 상태를 읽었다"
+  GIT_DIR="$real/.git" bash "$MK" "$WORK/from-hook" >/dev/null 2>&1 || rc=$?
+  after="$(snap)"
+  assert_eq "$rc" "0" "GIT_DIR 이 설정돼도 make-repo.sh exit 0"
+  assert_eq "$after" "$before" "GIT_DIR 이 가리킨 리포가 그대로다"
+  assert_eq "$(git -C "$WORK/from-hook" rev-parse --absolute-git-dir 2>/dev/null)" "$WORK/from-hook/.git" "예제는 자기 리포를 가진다"
+}
+
+case_leaves_the_callers_repo_alone
 case_fixture_files_are_not_claimed_as_tests
 case_repo_has_main_and_three_changes
 case_behaviour_per_branch
