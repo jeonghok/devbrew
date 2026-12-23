@@ -686,7 +686,7 @@ Expected: 열네 줄 모두 `있음`.
 
 **Interfaces:**
 - Consumes: 자리 표 #26 – #30 · 새-1 · #147 · 새-9 · 새-10 · #194 · #326 – #336, 테스트 표 「과제 2」.
-- Produces: `relay-checker` 와 「옮김 대조」 라는 낱말이 `CHANGELOG.md` · `docs/` 말고는 레포에 없다(AC2). `conductor-dispatch.md` 60행의 나머지(§4)는 과제 4 가 고친다 — 이 과제는 「, 에픽이 끝나면 … dispatch 자리)」 구절만 뗀다.
+- Produces: `relay-checker` 와 「옮김 대조」 라는 낱말이 `CHANGELOG.md` · `docs/` 말고는 레포에 없다(AC2). `conductor-dispatch.md` 60행의 나머지(§4)는 과제 4 가 고친다 — 이 과제는 「, 에픽이 끝나면 … dispatch 자리)」 구절만 뗀다. 리뷰어 역할 파일의 변경은 이 삭제 하나다(AC12) — PR 본문이 그 삭제를 밝힌다.
 
 - [ ] **Step 1: 테스트 표 「과제 2」 의 열 행대로 테스트를 고친다**
 
@@ -694,8 +694,8 @@ Expected: 열네 줄 모두 `있음`.
 
 - [ ] **Step 2: 돌려서 붉은 것을 본다**
 
-Run: `python3 -m unittest plugins/spec-distill/tests/test_walk_table.py 2>&1 | tail -5; bash plugins/spec-distill/tests/test_conductor_dispatch_reference.sh 2>&1 | grep -c -E '^(FAIL|not ok|NO)' `
-Expected: `test_walk_table.py` 가 회고 행에서 실패하고(문서가 아직 `relay-checker` 다), dispatch 테스트의 113행 낱말이 실패한다.
+Run: `python3 -m unittest plugins/spec-distill/tests/test_walk_table.py 2>&1 | tail -5; bash plugins/spec-distill/tests/test_conductor_dispatch_reference.sh >"$TMPDIR/e8-dispatch.out" 2>&1; echo "rc=$?"`
+Expected: `test_walk_table.py` 가 회고 행에서 실패하고(문서가 아직 `relay-checker` 다), dispatch 테스트는 `rc` 가 0 이 아니며 출력 파일에 113행 낱말의 실패가 있다.
 
 - [ ] **Step 3: 문서와 파일을 고친다**
 
@@ -751,7 +751,7 @@ git commit -m "feat(spec-distill): 옮긴 질문을 검사하던 agent 를 없�
 
 **Interfaces:**
 - Consumes: 자리 표 `Q` 묶음(#235 – #290 · 새-2 – 새-5)과 #38, 테스트 표 「과제 3」.
-- Produces: `### 결과 글` 이라는 절 제목은 그대로다 — 다른 문서와 같은 파일의 여섯 곳(141 · 229 · 293 · 303 · 322행과 `SKILL.md`)이 그 이름으로 가리킨다. 그 절의 「보인 지적을 받는 길」 부터 절 끝까지는 한 글자도 고치지 않는다.
+- Produces: `### 결과 글` 이라는 절 제목은 그대로다 — 다른 문서와 같은 파일의 여섯 곳(141 · 229 · 293 · 303 · 322행과 `SKILL.md`)이 그 이름으로 가리킨다. 그 절의 「보인 지적을 받는 길」 부터 절 끝까지는 한 글자도 고치지 않는다. 고친 절이 설계 §5 의 남는 사실을 모두 싣는다(AC4). #236(규모 알림) · #266(등급 알림)은 설계 §6 의 행이고, 세 질문 자리는 어느 에픽의 질문인지 알린다(AC5).
 
 - [ ] **Step 1: 테스트 표 「과제 3」 대로 테스트 셋을 고친다**
 
@@ -788,6 +788,7 @@ Expected: 새 낱말을 무는 단언들이 실패한다(문서가 아직 옛 �
 
 - 179 · 325 · 332행의 선택지 셋(180 – 182 · 326 – 328 · 333 – 335행)은 글자 하나도 건드리지 않는다(#259 · #287 · #290 — `qg_review_state.py` 가 읽는다).
 - 197 · 200 · 201행(담당자에게 보내는 글)은 고치지 않는다(#260 · #262 – #264).
+- 66 · 74행의 알림 문장 둘(#243 · #245)은 고치지 않는다 — 아래 「끝의 물음」 1 의 답이 오면 그 답대로 한다.
 - 216행의 처분 줄은 `disclosure=` 값 안의 「결과 글의 틀로」 만 바꾼다. `model` · `effort` 칸과 `tier_line` 줄은 건드리지 않는다.
 
 - [ ] **Step 5: `SKILL.md` `## 보이기` 의 qg 문장을 고친다**
@@ -805,9 +806,16 @@ bash shared/tests/test_model_tier_sites.sh 2>&1 | tail -3; bash shared/tests/tes
 Expected: 종료 코드가 모두 0.
 `test_epic_conductor_skill.sh` 의 `## 보이기` 단언(280 – 288행)은 과제 4 가 고친다 — 이 과제에서는 #38 이 물리는 단언이 그 파일에 없어 그대로 통과해야 한다. 붉으면 그 단언이 #38 의 옛 글자를 물던 것인지 보고 테스트 표 「과제 4」 의 그 행을 이 과제에서 먼저 적용한다.
 
-- [ ] **Step 7: 줄인 단언이 여전히 무는지 한 번 본다(`docs/testing.md` — 단언의 글자를 줄일 때)**
+- [ ] **Step 7: 커밋**
 
-`qg-review.md` 를 임시 폴더에 복사한 사본에서 아래 셋을 하나씩 바꾸고, 그 사본을 읽게 한 `test_qg_review_readable.sh` 가 붉어지는지 본다(테스트가 파일 경로를 변수로 받지 않으면 레포 사본 전체를 `git worktree` 없이 `cp -R` 로 임시 폴더에 떠서 그 안에서 돈다 — 작업 트리는 건드리지 않는다).
+```bash
+git add -- plugins/spec-distill/skills/epic-conductor/references/qg-review.md plugins/spec-distill/skills/epic-conductor/SKILL.md plugins/spec-distill/tests/test_qg_review_readable.sh plugins/spec-distill/tests/test_qg_review_reference.sh shared/tests/test_model_tier_sites.sh
+git commit -m "feat(spec-distill): 리뷰 결과를 보이는 글의 틀을 걷는다"
+```
+
+- [ ] **Step 8: 줄인 단언이 여전히 무는지 한 번 본다(`docs/testing.md` — 단언의 글자를 줄일 때)**
+
+커밋한 뒤에 본다 — 사본은 `git clone -q --no-hardlinks . "$TMPDIR/e8-copy"` 로 뜨고(작업 트리는 건드리지 않는다), 그 사본의 `qg-review.md` 에서 아래 조각을 하나씩 바꿔 사본 안에서 `bash plugins/spec-distill/tests/test_qg_review_readable.sh` 를 돈다. 한 조각을 본 뒤에는 사본에서 `git checkout -- .` 로 되돌린다. 먼저 바꾸지 않은 사본에서 그 테스트가 통과하는 것을 본다(양성 대조).
 
 | 바꿀 조각 | 바꾼 글 | 붉어져야 하는 단언 |
 |---|---|---|
@@ -815,19 +823,12 @@ Expected: 종료 코드가 모두 0.
 | 「지적 목록 없이 「막는 지적 없음」 으로 말하지 않는다」 | 「지적 목록이 없으면 「막는 지적 없음」 으로 말한다」 | `result-line-cases` |
 | 「개수를 쓰지 않고 사유를 보인다」 | 「개수를 쓰고 사유는 보이지 않는다」 | `result-line-cases` |
 
-Expected: 셋 다 붉다. 붉지 않은 것이 있으면 그 단언의 낱말을 바꾼 조각이 걸리게 넓히고 다시 본다.
+Expected: 바꾸지 않은 사본은 통과하고, 셋은 다 붉다. 붉지 않은 것이 있으면 작업 트리에서 그 단언의 낱말을 바꾼 조각이 걸리게 넓혀 다시 보고, 고친 테스트를 따로 커밋한다(`test(spec-distill): …`).
 
-- [ ] **Step 8: `model:` 칸을 지운 사본에서 공통 등급 테스트가 실패하는지 본다(AC10 · Review Focus 5)**
+- [ ] **Step 9: `model:` 칸을 지운 사본에서 공통 등급 테스트가 실패하는지 본다(AC10 · Review Focus 5)**
 
-같은 임시 사본에서 `qg-review.md` 의 dispatch 펜스의 `model:` 줄을 지우고 `bash shared/tests/test_model_tier_sites.sh` 를 그 사본에서 돈다.
-Expected: 실패하고, 실패 줄이 `qg-review.md` 를 가리킨다. 사본을 지운다.
-
-- [ ] **Step 9: 커밋**
-
-```bash
-git add -- plugins/spec-distill/skills/epic-conductor/references/qg-review.md plugins/spec-distill/skills/epic-conductor/SKILL.md plugins/spec-distill/tests/test_qg_review_readable.sh plugins/spec-distill/tests/test_qg_review_reference.sh shared/tests/test_model_tier_sites.sh
-git commit -m "feat(spec-distill): 리뷰 결과를 보이는 글의 틀을 걷는다"
-```
+같은 사본에서 `qg-review.md` 의 dispatch 펜스의 `model:` 줄을 지우고 사본 안에서 `bash shared/tests/test_model_tier_sites.sh` 를 돈다.
+Expected: 실패하고, 실패 줄이 `qg-review.md` 를 가리킨다. 끝나면 `rm -rf "$TMPDIR/e8-copy"` 로 사본을 지운다.
 
 ### Task 4: 나머지 자리(커밋 3)
 
@@ -840,7 +841,7 @@ git commit -m "feat(spec-distill): 리뷰 결과를 보이는 글의 틀을 걷�
 
 **Interfaces:**
 - Consumes: 자리 표에서 과제 2 · 3 이 고친 행을 뺀 줄임 · 지움 행 전부, 테스트 표 「과제 4」.
-- Produces: 자리 표의 줄임 · 지움 행이 모두 적용된 트리. 남김 행의 줄은 그대로다.
+- Produces: 자리 표의 줄임 · 지움 행이 모두 적용된 트리. 남김 행의 줄은 그대로다. `## 사람 자리` 와 손 절차가 설계 §4 의 표대로이고 옮김 기록 파일 규칙은 `## 사람 자리` 에만 있다(AC3). 설계 §6 의 행이 지켜지고, 리더 질문마다 어느 에픽의 것인지 · 다른 리더에게 보낸 메시지의 다섯 결과 · 재분해 질문 앞의 세 수치를 알리게 적혀 있다(AC5).
 
 - [ ] **Step 1: 테스트 표 「과제 4」 대로 테스트를 고친다**
 
@@ -894,9 +895,30 @@ for t in test_model_tier_sites.sh test_window_phrases.sh test_cost_disclosure.sh
 Expected: 종료 코드가 모두 0 · `unittest` 는 `OK`.
 붉은 단언마다: 자리 표의 줄임 · 지움 행이 걷은 글자를 물던 것이면 테스트 표의 판정대로(표에 없으면 `docs/testing.md` 로 갈라 표에 행을 더하고 리더에게 알린 뒤) 고친다. 걷은 글자와 무관하면 문서를 잘못 고친 것이다 — 문서를 되돌려 다시 본다. 어느 사실을 무는 확인이 하나도 남지 않게 되면 고치기 전에 멈춰 리더에게 묻는다.
 
-- [ ] **Step 5: 줄인 단언이 여전히 무는지 한 번 본다**
+- [ ] **Step 5: 스크립트가 읽는 이름과 스크립트 폴더가 그대로인지 본다(AC7)**
 
-과제 3 의 Step 7 과 같은 방법(임시 사본)으로 아래를 본다.
+Run:
+```bash
+git diff --stat efafd91fe -- plugins/spec-distill/scripts plugins/spec-distill/skills/epic-conductor/scripts
+for f in plugins/spec-distill/skills/epic-conductor/SKILL.md plugins/spec-distill/skills/epic-conductor/references/qg-review.md plugins/spec-distill/references/conducting-step-1.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md; do
+  for w in '[devbrew-switch]' '추천을 달지 않는다' 'ask-head' '「병렬」' '「차례로」' '승인 — 계획 담당자에게' '「다시 보낸다」' '「리뷰 없이 머지 준비로 간다」' '「이 에픽을 멈춘다」' '「다시 돌려보낸다」' '「반박을 받아들이고 남긴 지적으로 적는다」' '「한 번 더 돌려보낸다」' '「남은 지적을 적고 머지 준비로 간다」'; do
+    a=$(git show "efafd91fe:$f" | grep -c -F -- "$w"); b=$(grep -c -F -- "$w" "$f"); [ "$a" = "$b" ] || echo "달라짐 $f :: $w ($a → $b)"
+  done
+done
+python3 -m unittest plugins/spec-distill/tests/test_qg_review_state.py plugins/spec-distill/tests/test_human_lines.py 2>&1 | tail -3
+```
+Expected: 첫 명령은 출력 없음. 루프는 `달라짐` 줄을 내지 않는다(그 이름이 든 줄의 수가 고치기 전과 같다). `unittest` 는 `OK`. `달라짐` 이 나오면 그 줄을 `git diff` 로 읽어 이름이 든 줄을 되돌린다.
+
+- [ ] **Step 6: 커밋**
+
+```bash
+git add -- plugins/spec-distill/skills/epic-conductor plugins/spec-distill/references plugins/spec-distill/templates/team/role-leader.md plugins/spec-distill/tests shared/tests
+git commit -m "feat(spec-distill): 지휘 문서에서 화면 글의 모양 지시를 걷는다"
+```
+
+- [ ] **Step 7: 줄인 단언이 여전히 무는지 한 번 본다**
+
+커밋한 뒤에, 과제 3 의 Step 8 과 같은 방법(커밋에서 뜬 사본 · 양성 대조 먼저)으로 아래를 본다.
 
 | 파일 | 바꿀 조각 | 바꾼 글 | 붉어져야 하는 테스트 |
 |---|---|---|---|
@@ -907,19 +929,7 @@ Expected: 종료 코드가 모두 0 · `unittest` 는 `OK`.
 | `conducting.md` | 「받았는지 확인하지 못했다고」(보내기 문단) | 「받았다고」 | `test_conductor_peer_notice.py` |
 | `redecompose.md` | 「그대로 다시 나눌지 · 표를 고칠지 · 그만둘지 묻는다」 | 「그대로 다시 나눈다」 | `test_decompose_surface.sh` |
 
-Expected: 여섯 다 붉다. 붉지 않으면 그 단언의 낱말을 넓혀 다시 본다. 사본을 지운다.
-
-- [ ] **Step 6: 스크립트가 읽는 이름과 스크립트 폴더가 그대로인지 본다(AC7)**
-
-Run: `git diff --stat efafd91fe -- plugins/spec-distill/scripts plugins/spec-distill/skills/epic-conductor/scripts; git diff efafd91fe -- plugins/spec-distill | grep -E '^[-+]' | grep -E 'devbrew-switch|추천을 달지 않는다|ask-head|「병렬」|「차례로」|승인 — 계획 담당자에게|다시 보낸다|리뷰 없이 머지 준비로 간다|이 에픽을 멈춘다|다시 돌려보낸다|반박을 받아들이고|한 번 더 돌려보낸다|남은 지적을 적고' `
-Expected: 첫 명령은 출력 없음. 둘째 명령에 나온 줄은 `-` 와 `+` 가 같은 글자를 품은 짝이어야 한다(문장의 다른 조각만 바뀌었다). 그 이름 자체가 바뀌었거나 `-` 만 있으면 되돌린다. `### 7. 옮김 대조` 를 지우며 사라진 줄은 예외다.
-
-- [ ] **Step 7: 커밋**
-
-```bash
-git add -- plugins/spec-distill/skills/epic-conductor plugins/spec-distill/references plugins/spec-distill/templates/team/role-leader.md plugins/spec-distill/tests shared/tests
-git commit -m "feat(spec-distill): 지휘 문서에서 화면 글의 모양 지시를 걷는다"
-```
+Expected: 여섯 다 붉다. 붉지 않으면 작업 트리에서 그 단언의 낱말을 넓혀 다시 보고 고친 테스트를 따로 커밋한다. 사본을 지운다.
 
 ### Task 5: 판 · 기록 · 훑기(커밋 4)
 
@@ -931,7 +941,7 @@ git commit -m "feat(spec-distill): 지휘 문서에서 화면 글의 모양 지�
 - Consumes: 과제 2 – 4 의 커밋, 승인받은 테스트 표.
 - Produces: PR 을 열 수 있는 브랜치. PR 본문에 실을 것 — 승인받은 테스트 표 전체 · 역할 파일 삭제(`agents/relay-checker.md`) · 자리 표의 판정별 행 수.
 
-- [ ] **Step 1: 없어진 것을 가리키는 말이 남았는지 훑는다(Review Focus 2)**
+- [ ] **Step 1: 없어진 것을 가리키는 말과 걷은 옛 글자가 남았는지 훑는다(Review Focus 2 · AC6)**
 
 Run: `git grep -n -E '맥락 머리|결과 줄|결과 글의 틀|틀대로|`자세히`|리더가 만든 질문|리더 의견:|질문 문장 앞머리|HH:MM 기준|기준 시각 붙여|쉬운 요약|내부 기호는 괄호|메시지 모양' -- plugins/spec-distill/skills/epic-conductor plugins/spec-distill/references/conduct*.md plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/references/redecompose.md plugins/spec-distill/templates/team plugins/spec-distill/README.md`
 Expected: 출력 없음. 나온 줄이 있으면 자리 표에 그 줄이 남김으로 있는지 본다 — 남김이면 둔다(예: `qg-review.md` 의 담당자에게 보내는 글 안의 「쉬운 한 문장」 은 이 낱말들에 걸리지 않는다). 표에 없는 줄이면 고치지 않고 리더에게 알린다.
@@ -946,7 +956,7 @@ Expected: 출력 없음. 나온 줄이 있으면 자리 표에 그 줄이 남김
 
 - [ ] **Step 4: `docs/removed-tests.md` 에 사라진 확인을 적는다**
 
-테스트 표에서 판정이 「1 지움」 인 행마다 한 줄, 그 파일의 줄 꼴로 적는다(같은 파일 · 같은 까닭의 이웃 행은 한 줄로 묶어도 된다). 「지금 지키는 것」 은 표의 셋째 칸에 적은 상대(있으면 파일 이름과 라벨)나 「없음 — 받아들임(…)」 이다. PR 번호는 PR 을 연 뒤 채운다 — 그 전에는 `PR #<번호>` 자리를 비워 두지 말고 PR 을 연 직후 같은 브랜치에 고쳐 커밋한다.
+테스트 표에서 판정이 「1 지움」 인 행마다 한 줄, 그 파일의 줄 꼴로 적는다(같은 파일 · 같은 까닭의 이웃 행은 한 줄로 묶어도 된다). 「지금 지키는 것」 은 표의 셋째 칸에 적은 상대(있으면 파일 이름과 라벨)나 「없음 — 받아들임(…)」 이다. PR 번호는 PR 을 열어야 안다 — 이 과제에서는 `PR #(열면 채움)` 으로 적고, 끝 보고에 「`docs/removed-tests.md` 의 PR 번호를 채워야 한다」 를 적는다. PR 을 연 쪽이 번호를 채워 같은 브랜치에 커밋한다.
 
 - [ ] **Step 5: 판과 `CHANGELOG.md`**
 
@@ -1033,10 +1043,17 @@ Expected: 경고 없이 끝난다. 경고가 나오면 고치지 않고 그 줄�
 | AC4 결과 글 | 과제 3 의 Step 3 · 4 |
 | AC5 §6 의 행 · 어느 에픽 · 다섯 결과 · 재분해 세 수치 | 과제 3 의 Step 4(#236 · #266) · 과제 4 의 Step 3(3 · 9) · 과제 6 의 리뷰 |
 | AC6 옛 글자가 없다 | 과제 5 의 Step 1(훑기 — 테스트를 새로 만들지 않는다) |
-| AC7 스크립트가 읽는 이름 · 스크립트 폴더 | 과제 4 의 Step 6 |
+| AC7 스크립트가 읽는 이름 · 스크립트 폴더 | 과제 4 의 Step 5 |
 | AC8 바뀐 줄마다 자리 표 행 | 과제 4 의 Step 3 끝 · 과제 6 의 리뷰 |
 | AC9 새 모양 문장 · 부재 테스트가 없다 | Global Constraints · 과제 6 의 리뷰 |
-| AC10 테스트 표 선승인 · 기록 · 등급 칸 | 과제 1 의 Step 2 · 과제 5 의 Step 4 · 과제 3 의 Step 8 |
+| AC10 테스트 표 선승인 · 기록 · 등급 칸 | 과제 1 의 Step 2 · 과제 5 의 Step 4 · 과제 3 의 Step 9 |
 | AC11 전체 테스트 대조 · 플러그인 검증 | 머지 준비(전체 대조) · 과제 5 의 Step 7 |
 | AC12 역할 파일 변경은 삭제 하나 · PR 본문 | 과제 2 의 Step 3 · 과제 5 의 Interfaces · 머지 앞 qg 의 보안 리뷰 |
 | AC13 판 한 번 · CHANGELOG · README | 과제 5 의 Step 2 · 5 |
+
+## 끝의 물음
+
+다섯 줄(설계 §1)로 가르지 못해 남김으로 두고 묻는 자리다. 답이 오기 전에는 고치지 않는다.
+
+1. **`qg-review.md` 66 · 74행(#243 · #245)** — 「로드맵 단위 qg 리뷰는 없다 — 에픽 이름으로 청한다」 와 「설계는 spec 리뷰가 본다 — qg 로 볼 코드가 없다」 를 알리고 리뷰를 보내지 않는 자리다. 조사는 줄임(글자를 정하지 않고 사실만)으로 봤다. 리뷰가 돌지 않는다는 것을 알리는 짧은 문장이라 설계 §1 의 「빠진 검사를 알리는 짧은 문장은 글자까지 남긴다」 에 드는지, 고정 문장을 사실로 바꾸는 쪽(§2)인지 가르지 못했다.
+2. **`team-files.md` 477행(#200)** — 「사용자에게 보이는 이름은 「리더」 다」. 조사는 걷음(낱말 지시)으로 봤다. PR #496 이 넣은 이름 대응이고 `team-files.md` 는 다른 로드맵(conductor-context-economy)도 고치는 파일이라 걷을지 묻는다.
