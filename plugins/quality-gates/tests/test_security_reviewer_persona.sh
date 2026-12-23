@@ -87,6 +87,9 @@ assert_line "$(severity_section)" 'A credential, API key, token, or encryption k
 # I4 — 입력이 이끄는 시간·자원 초과(가용성)는 막는 조건이다. 0f795b50 이 codex 단독으로 잡혔다.
 assert_line "$(severity_section)" 'Input-driven resource exhaustion (see `## Hunt categories`) is behavior this change made wrong — the first blocking condition, not only the third. When the finding names the input and the regex, loop, or read the change added that takes it past a time or memory limit, it is `IMPORTANT`; when crossing that limit makes a control fail open (a hook or gate that times out and lets the action through, a check skipped on timeout or crash), it is `CRITICAL`.' \
   "I4: Severity — 입력이 이끄는 자원 초과는 IMPORTANT, 통제를 fail-open 시키면 CRITICAL"
+# 같은 원인을 쓰는 다른 진입점을 열라는 탐색 지시 — 없으면 리뷰어가 diff 만 보고 새 Severity 문단에 닿지 않는다.
+assert_line "$(hunt_section)" 'When this change claims to fix a security problem, also open the other callers and entry points that share the cause, and verify in the repository whether they are still exploitable.' \
+  "Hunt — 같은 원인을 쓰는 다른 진입점을 연다"
 # 고친다는 변경의 남은 경로 — 첫 단락 뒤의 새 단락과, Forbidden 의 하나뿐인 예외. 줄 전체를 등호로 잠근다.
 assert_line "$(severity_section)" 'When this change claims to fix a security problem, also report a concrete path that is still exploitable from the same cause, even when that cause predates this change and even when the change calls itself temporary or narrows its scope. That is the first blocking condition — a fixed behavior that is still wrong — so it applies to an entry point this change did not touch. An older defect with a different cause is still not reported.' \
   "Severity — 같은 원인으로 아직 뚫리는 경로는 보고한다"
@@ -157,7 +160,7 @@ external_prompt() {
 }
 assert_line "$(external_prompt)" 'When this change claims to fix a problem, also report an input or path that still fails from the same cause — even when that cause predates this change, and even when the change calls itself temporary or narrows its scope. Name the concrete input or path.' \
   "SKILL 외부 리뷰어 프롬프트가 남은 실패를 보고하게 한다"
-assert_line "$(external_prompt)" 'Also report code that rebuilds something that already exists — in this repo, in the platform, in a maintained plugin or skill, or in a widely used package or tool, even one this repo does not depend on yet. Name what already exists.' \
+assert_line "$(external_prompt)" 'Also report code this change adds that rebuilds something that already exists — in this repo, in the platform, in a maintained plugin or skill, or in a widely used package or tool, even one this repo does not depend on yet. Name what already exists.' \
   "SKILL 외부 리뷰어 프롬프트가 다시 만든 것을 보고하게 한다"
 assert_contains "$(cat "$PERSONA")" 'do not re-apply your own exclusion' "filtered_diff: 제외 정의를 다시 갖지 않는다"
 

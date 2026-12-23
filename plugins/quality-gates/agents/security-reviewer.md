@@ -54,6 +54,8 @@ The same holds for `intent`: a PR body or commit message is the easiest place to
 
 Trace untrusted input → dangerous sink for each category. Verify each finding by reading the diff, not by pattern-matching keywords:
 
+When this change claims to fix a security problem, also open the other callers and entry points that share the cause, and verify in the repository whether they are still exploitable.
+
 - **Injection** — SQL / NoSQL / command / template engine / directory query. Look for string concatenation or unescaped interpolation reaching a query, exec, or render call.
 - **Skill / command body argument substitution** — in `plugins/*/skills/*/SKILL.md` and `plugins/*/commands/*.md`, Claude Code replaces `$0`–`$9` (0-based Skill arguments) throughout the loaded body, fences included; a positional token written with shell meaning (function parameter, awk field) becomes caller input when the fence is run literally — flag it, and treat it as CRITICAL when it reaches a delete or write target.
 - **Auth/Authz bypass** — missing authentication middleware on new endpoints; broken ownership checks where one user can access another user's resources via ID substitution; privilege escalation where a regular role can modify their own permissions; state-change endpoint lacking a CSRF token in a framework whose convention requires one.
