@@ -12,6 +12,7 @@ from pathlib import Path
 PLUGIN = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN / "scripts"))
 import single_roadmap  # noqa: E402
+import workspace  # noqa: E402
 
 
 def text(rel):
@@ -48,6 +49,15 @@ def paragraph_with(doc, words):
 
 def sentence_with(doc, words):
     return only([s for s in re.split(r"(?<=다\.)\s|\n", doc) if words in s], words)
+
+
+def item_with(doc, start):
+    """그 글로 시작하는 목록 항목과 그 아래 하위 항목."""
+    lines = doc.split("\n")
+    top = only([i for i, line in enumerate(lines) if line.lstrip().startswith(start)], start)
+    depth = len(lines[top]) - len(lines[top].lstrip())
+    end = next((i for i in range(top + 1, len(lines)) if len(lines[i]) - len(lines[i].lstrip()) <= depth), len(lines))
+    return "\n".join(lines[top:end])
 
 
 def commands(doc):
@@ -93,6 +103,11 @@ class Reference(unittest.TestCase):
         self.assertIn("roadmap-pr-files: ONLY", para)
         self.assertIn("둘 다", para)
 
+    def test_after_the_merge_the_users_answer_still_decides(self):
+        # 깨지면: 「지금 시작하지 말라」 고 답한 사용자의 세션이 머지되자마자 지휘를 시작한다
+        self.assertIn("부르지 않", paragraph_with(section(DOC, "## 리더로 넘기기"), "그 파일의 「머지 뒤」"))
+        self.assertIn("게이트", paragraph_with(section(DOC, "## 올리기와 머지"), "`머지 뒤 할 일:`"))
+
     def test_new_session_second_line_is_the_leader(self):
         # 깨지면: 새 세션이 리더를 거치지 않고 옛 길로 간다
         self.assertIn("/spec-distill:epic-conductor", section(DOC, "## 기타 칸"))
@@ -103,13 +118,23 @@ class Reference(unittest.TestCase):
 
     def test_step_three_reuses_an_existing_branch(self):
         # 깨지면: 놓은 작업 브랜치로 에픽 worktree 를 만들지 못한다
-        item = paragraph_with(STEP3, "- 에픽 worktree:")
+        item = item_with(STEP3, "- 에픽 worktree:")
         self.assertIn("`-b` 없이", item)
         self.assertIn("single_roadmap.py", item)
 
     def test_release_at_step_three_is_only_for_single_roadmaps(self):
         # 깨지면: 나눈 일의 리더가 쓰던 에픽 worktree 를 놓아 버린다(나눈 일의 동작이 바뀐다)
-        self.assertIn("분해됨", sentence_with(STEP3, "single_roadmap.py"))
+        split = sentence_with(item_with(STEP3, "- 에픽 worktree:"), "`분해됨` 줄이 있는")
+        self.assertIn("놓지 않", split)
+
+    def test_step_three_keeps_a_worktree_the_leader_made(self):
+        # 깨지면: 압축 뒤 걸음 3 을 다시 읽은 리더가 자기 에픽 worktree 의 브랜치를 놓고, 같은 자리에 다시 만들지 못한다
+        item = item_with(STEP3, "- 에픽 worktree:")
+        shown = only(re.findall(r'workspace\.py (list[^`]*)`', item), "주인 기록을 읽는 명령")
+        self.assertEqual(workspace.build_parser().parse_args(shlex.split(shown)).command, "list")
+        for seen in ("- `epic=`", "- `알 수 없음`"):        # 리더가 만든 자리 · 읽지 못한 자리
+            self.assertIn("놓지 않", item_with(item, seen))
+        self.assertNotIn("놓지 않", item_with(item, "- `기록 없음`"))
 
     def test_roadmap_worktree_falls_back_inside_when_git_is_blocked(self):
         # 깨지면: 격리된 worktree 안의 세션이 만들기는 됐는데 git 이 막힌 자리에서 그대로 멈춘다
