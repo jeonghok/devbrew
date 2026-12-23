@@ -7,7 +7,8 @@
        [--paths <경로 예약>] [--branch <에픽 브랜치>] [--flow <흐름> --output <산출물>]
        --approval <고른 글> --date <YYYY-MM-DD>
       --spec 이 있으면 설계문서를 가리키는 브랜치 에픽(--branch 가 있어야 한다), 없으면 묶음 에픽이다.
-      묶음 에픽의 브랜치는 --branch 가 없으면 `<지금 브랜치>-e1` 이다.
+      묶음 에픽의 브랜치는 --branch 가 없으면 `<지금 브랜치>-e1` 이다. 에픽 브랜치가 기본 브랜치면 거절하고,
+      기본 브랜치를 알 수 없으면 확인하지 못했다고 stderr 로 내고 만든다.
       brief 옆 상태 파일의 `## 분해안` 절에 한 줄짜리 표를 쓰고 `roadmap_write.py create` 를 부른다.
       brief 는 고치지 않는다. 커밋하지 않는다.
       첫 줄: `single-roadmap: CREATED <로드맵 레포 상대경로>` | `single-roadmap: REFUSED <사유>`
@@ -233,6 +234,18 @@ def _epic_branch(a, current: str) -> str:
     return branch
 
 
+def _refuse_default_branch(top: Path, branch: str) -> None:
+    """에픽 브랜치가 기본 브랜치면 멈춘다 — 리더가 지금 자리에서 그 브랜치를 놓고, 에픽의 커밋이 기본 브랜치에 쌓인다."""
+    try:
+        _sha, default, why = repo_defaults.default_branch(str(top))
+    except repo_defaults.SettingsError as exc:
+        default, why = None, str(exc)
+    if default is None:
+        print("[spec-distill] 에픽 브랜치 %s 가 기본 브랜치인지 확인하지 못했다 — %s" % (branch, why), file=sys.stderr)
+    elif branch == default:
+        raise Stop(1, "에픽 브랜치가 기본 브랜치다: %s" % branch)
+
+
 def cmd_make(a, root: Path) -> int:
     _check_args(a)
     top = W.git_top(root)
@@ -250,6 +263,7 @@ def cmd_make(a, root: Path) -> int:
     if not title:
         raise Stop(3, "brief 에 제목(`# `) 줄이 없다: %s" % a.brief)
     branch = _epic_branch(a, _current_branch(top))
+    _refuse_default_branch(top, branch)
     try:
         non_s, s_ids, _k = M.brief_universe(brief_text, audit_text)
     except M.FormatError as exc:

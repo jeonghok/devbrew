@@ -108,6 +108,7 @@ class Make(unittest.TestCase):
         rc, out = self.make(*self.SAY, "--spec", self.SPEC, "--branch", "feature/work")
         self.assertEqual(rc, 0, out + self.err)
         self.assertIn("- spec: " + self.SPEC, self.block())
+        self.assertIn("기본 브랜치인지 확인하지 못했다", self.err)   # origin 이 없는 레포 — 모른다고 막지 않고 그 사실을 말한다
         self.assertEqual(self.status(RM)["blocks"][0]["branch"], "feature/work")
         self.assertFalse((self.root / RM).parent.joinpath("E1.md").exists())
 
@@ -157,6 +158,16 @@ class Make(unittest.TestCase):
 
     def test_bundle_epic_cannot_use_the_current_branch(self):
         self.refused("--branch", "feature/topic")
+
+    def test_the_default_branch_cannot_be_the_epic_branch(self):
+        # 설계문서가 기본 브랜치에 커밋된 일 — 만들면 리더가 그 checkout 에서 기본 브랜치를 놓는다.
+        tree = git(self.root, "hash-object", "-t", "tree", "-w", "/dev/null").strip()
+        git(self.root, "update-ref", "refs/remotes/origin/trunk", git(self.root, "commit-tree", "-m", "x", tree).strip())
+        self.addCleanup(git, self.root, "update-ref", "-d", "refs/remotes/origin/trunk")
+        git(self.root, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+        self.addCleanup(git, self.root, "symbolic-ref", "-d", "refs/remotes/origin/HEAD")
+        self.assertIn("trunk", self.refused("--spec", self.SPEC, "--branch", "trunk"))
+        self.assertEqual(self.make(*self.SAY)[0], 0, self.err)      # 지금 브랜치에서 지은 이름은 걸리지 않는다
 
     def test_unreadable_inputs(self):
         for name in ("brief", "audit", "state"):
