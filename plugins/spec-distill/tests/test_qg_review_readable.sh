@@ -138,7 +138,7 @@ one "$RES" '개수를 쓰지 않고 사유를 보인다' "result-line-cases(AC6)
 # Ruling: 얻지 못한 리뷰의 범위 — 머지 앞 자리의 `back` 갈래와 「리뷰할 것 없음 밖의 사유로」
 one "$RES" '머지 앞 자리는 `back` 이 얻지 못함으로 가른 리뷰 모두이고' "result-line-cases(AC6): 머지 앞은 back 이 얻지 못함으로 가른 리뷰가 모두 얻지 못한 리뷰다"
 one "$RES" '리뷰할 것 없음 밖의 사유로 인증하지 못한 판정도 든다' "result-line-cases(AC6): 리뷰할 것 없음 밖의 사유로 인증하지 못한 판정도 얻지 못한 리뷰다"
-one "$RES" '머지 앞 자리의 사유는 `back` 이 낸 사유다.' "result-line-cases(AC6): 머지 앞에서 얻지 못한 사유는 back 의 사유 — next 의 질문과 같다"
+one "$RES" '머지 앞 자리의 사유는 `back` 이 낸 글자 그대로 보인다.' "result-line-cases(AC6): 머지 앞에서 얻지 못한 사유는 back 이 낸 글자 그대로 — next 의 질문과 같다"
 one "$RES" '- 머지 앞 밖의 자리에서 판정 줄이 `qg: not-certified (<사유>)` 로 시작하면' "result-line-cases(AC6): 인증하지 못한 사유를 따로 보이는 것은 머지 앞 밖의 자리에만 — 머지 앞의 not-certified 는 back 이 얻지 못함으로 가른다"
 one "$RES" '보고 첫머리에 「지적 목록 없음 — …」 줄이 있는 리뷰(qg 가 끝까지 돌지 못함)도 같다' "result-line-cases(D30): 보고에 지적 목록이 없는 리뷰도 얻지 못한 리뷰와 같다"
 zero "$WHOLE" '다시 실을 파일도 없거나' "result-line-cases(D39) 음성: 파일이 있기만 하면 다시 싣는다고 읽히던 옛 조건이 없다"
