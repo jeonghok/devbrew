@@ -1291,6 +1291,12 @@ GMAIN=v/n-t-half-main took t-half-own "두 갈래가 빈 줄 둘을 하나씩 �
 trio t-keep "$FA" "" "$FB" "" "$MA" -- "$FA" "" "$MA" -- "$FA" "" "$FB" "$MA" -- "$FA" "" "$MA"
 JLAST=1 joined t-keep-cut t-keep "$FA" "$MA"
 GMAIN=v/n-t-keep-main refused t-keep-cut "두 갈래가 저마다 빈 줄을 하나 지우고 기본 브랜치는 하나를 남김 — 과제 쪽이 남은 것도 지움" "과제 브랜치가 갈라진 자리(커밋 $(g rev-parse --short=8 v/n-t-keep-x)) 의 2번째 줄 「」 이 끝 판의 같은 자리에 없다"
+# 같은 글자의 줄 둘을 한 갈래가 모두 지웠고 기본 브랜치는 하나를 남겼다 — 어느 것인지는 몰라도 하나는 끝 판에 있어야 한다
+trio t-one "$FA" "$FA" -- "$FA" "$FA" "$J1" -- "$MA" -- "$FA" "$J1" "$MA"
+JLAST=1 joined t-one-cut t-one "$J1" "$MA"
+GMAIN=v/n-t-one-main refused t-one-cut "두 갈래 · 같은 글자의 줄 둘 가운데 기본 브랜치가 남긴 하나를 과제 쪽이 지움" "기본 브랜치 쪽 판(커밋 $(g rev-parse --short=8 v/n-t-one-x))의 줄 「${FA}」 이 끝 판에 그 차례로 없다"
+JLAST=1 joined t-one-same t-one "$FA" "$J1" "$MA"
+GMAIN=v/n-t-one-main took t-one-same "두 갈래 · 같은 글자의 줄 둘 가운데 기본 브랜치가 하나를 남김 — 끝 판의 기록이 기본 브랜치의 것과 같다"
 # 기본 브랜치가 두 갈래를 합치며 어느 판에도 없던 빈 줄을 사이에 더했고 과제 쪽도 같은 글자로 합쳤다
 trio t-weld "$FA" -- "$FA" "$FB" -- "$FA" "$MA" -- "$FA" "$MA" "" "$FB"
 JLAST=1 joined t-weld-own t-weld "$FA" "$MA" "" "$FB" "$J1"
