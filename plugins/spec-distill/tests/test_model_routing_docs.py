@@ -463,7 +463,7 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
                                  ("머지 준비", step5, "  - 머지 준비 담당자 보내기"), ("team", team, "- **보내기.**"),
                                  ("qg", qg, "돌아오면 담당자가 돌려준 판정 결과")):
             line = next(ln for ln in text.split("\n") if ln.startswith(head))
-            self.assertRegex(line, re.escape(NOTICE) + (r"도 같은 자리에 글자 그대로 보인다" if name == "qg" else
+            self.assertRegex(line, re.escape(NOTICE) + (r"도 글자 그대로 보인다" if name == "qg" else
                                                       r"이 있으면 (결정이 있든 없든 )?그 줄을 그대로 사용자에게 보인다"), name)
 
     def test_pickup_sentence_does_not_split_the_step4_procedure(self):
