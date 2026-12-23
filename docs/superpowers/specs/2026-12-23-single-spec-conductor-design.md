@@ -322,6 +322,10 @@ roadmap: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md
 | 주석 · 약속 문서 사실 맞추기 — 다른 레포 안에 둔 worktree 의 `disown --repo` 조건 · 「빈 출력과 rc 0 으로 없음을 내지 않는다」 의 범위 · 지금 레포를 함께 보는 조건 · `_repos_under` 의 뿌리 폴더 없음 갈래 · 오류 난 레포의 `path` · `_dirty_cell` 의 「(리뷰 재현)」 · `disown` docstring 나누기 · 전체 목록 시간(7–9초) | qg 제안(막지 않음). 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | 없음 |
 | 락의 틈 — 줄 중간 `model:` 키 · 변수로 준 `subagent_type` · 거리 락(25 · 30) · 구성상 늘 참인 양성 대조(`test_model_routing_docs.py` 의 ConductorModelSection 둘 포함) · 옛 키 부재 검사의 범위 · 링크를 건너뛰는 단일 정의 락 · 옛 낱말 이중 계수 | 지금 글에는 이 틈으로 빠져나간 자리가 없다. 온 곳: `docs/superpowers/specs/2026-12-06-model-routing-design.md` | 없음 |
 | 사용자 설정 파일을 열 수 없을 때(자리에 폴더 · 권한 없음)의 갈래와 단독 실행 셸 테스트의 `CLAUDE_CONFIG_DIR` 고정이 테스트에 없다 | 지금 동작은 맞다 — 뒤에 갈래를 좁히거나 테스트를 따로 돌릴 때 드러난다. 온 곳: `docs/superpowers/specs/2026-12-06-model-routing-design.md` | 없음 |
+| 떨어진 HEAD 에서 바로 설계한 일도 만들기 전에 멈추기(`single-roadmap.md` 「바로 설계한 일」 의 앞 확인) | 로드맵 worktree · 짧은 brief · 설계문서 수정을 남긴 채 커밋 펜스가 거절한다. 브랜치를 만들면 이어지고 잃는 것은 없다. 작업 브랜치를 놓은 자리에서 다음 일을 설계하면 만난다. 계획 2 의 마지막 재리뷰 | 없음 |
+| 기본 브랜치에서 멈춘 뒤 보이는 이을 줄 — 이미 있는 브랜치 이름이면 `git switch -c` 가 실패하고, 게이트에서 고른 글이 빠져 있다(`single-roadmap.md` 「되지 않을 때」) | 새 세션에서 이으면 승인 줄에 적을 글을 다시 알려야 한다. 계획 2 의 마지막 재리뷰 | 없음 |
+| `test_single_roadmap_reference.py` 가 못 무는 뒤집기 둘 — 기본 브랜치 앞 확인의 조건 · 「둘째 줄은 언제나 리더 줄이다」 | 지금 글은 맞다. 뒤에 글이 뒤집혀도 테스트가 통과한다. 계획 2 의 마지막 재리뷰 | 없음 |
+| 하나짜리 길을 실제 세션과 실제 GitHub 에서 끝까지 걸어 보기(AC3 · AC4 · AC5 · AC17 · AC19) | 스크립트와 펜스는 임시 저장소와 가짜 `gh` 로만 이어 돌렸다. 모델이 글을 따르는지는 머지 뒤 새 판을 설치한 세션에서 볼 수 있다 | 없음 |
 
 ## 지휘 기록
 
