@@ -218,6 +218,18 @@ class Git:
         self.fail("merge-base", rc, err)
         return None
 
+    def merge_bases(self, a: str, b: str):
+        """갈라진 곳 전부 — 둘 이상일 수 있다(서로 합친 이력). 커밋 번호 차례라 커밋 시각에 기대지 않는다. 공통 조상이 정말
+        없으면 [], 셀 수 없으면 실패로 세고 None(merge_base 와 같은 가름)."""
+        before = len(self.failures)
+        if self.merge_base(a, b) is None:
+            return None if len(self.failures) > before else []
+        rc, out, err = self.run_err("merge-base", "--all", a, b)
+        if rc != 0:
+            self.fail("merge-base", rc, err)
+            return None
+        return sorted(out.split())
+
     def changed(self, base: str, tip: str, pathspec=None):
         args = ["diff", "--name-only", "-z", "%s...%s" % (base, tip)]
         if pathspec:

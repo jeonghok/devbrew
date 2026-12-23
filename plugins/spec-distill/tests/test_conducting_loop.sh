@@ -33,17 +33,15 @@ print("yes")' "$@"
 }
 for lit in 'control_plane.py show --tasks <로드맵>' 'conductor_sync.py --roadmap <로드맵>' '읽기 전용으로 보이며' \
            '덮어쓰지 않는다' '주인을 믿고 캐시를 고친 뒤 알린다' '놀고 있는 agent 는 내린다' '기억에 기대지 않는다' \
-           'ledger orphans' 'ledger version' '처음일 때만 주인 모를 worktree · 판 차이' '같은 명령에 `--takeover` 를 붙여 다시 부른다'; do once 1 "$lit"; done
-for lit in '「지금 답할 수 있나」' '배경과 함께 하나씩' '질문 문장 앞머리에 에픽 이름' '그 답에 기대는 일' '무관하다고 본 이유를 적는다' \
+           'ledger orphans' '처음일 때만 주인 모를 worktree · 판 차이' '같은 명령에 `--takeover` 를 붙여 다시 부른다'; do once 1 "$lit"; done
+for lit in '「지금 답할 수 있나」' '배경과 함께 하나씩' '어느 에픽의 질문인지 알린다' '그 답에 기대는 일' '무관하다고 본 이유를 적는다' \
            '그 리뷰 게이트의 질문 호출에 섞지 않고' 'ledger audit' 'brainstorming 을 거친다' \
-           'brainstorming 대화의 질문은 brainstorming 이 정한 모양 그대로다' '그 대화의 메시지와' '따로 된 메시지로' \
-           'brainstorming 의 첫 메시지부터 spec 리뷰의 승인 게이트까지' '선택지는 막혔을 때만'; do once 2 "$lit"; done
-assert_not_contains "$(step 2)" '첫 줄에 에픽 이름' "걸음 2: 에픽 이름을 따로 된 첫 줄로 쓰던 옛 문장이 없다(양성 짝: 질문 문장 앞머리)"
+           '그 대화의 메시지와' '따로 된 메시지로' 'brainstorming 의 첫 메시지부터 spec 리뷰의 승인 게이트까지'; do once 2 "$lit"; done
 for lit in '한 번에 한 에픽씩' '다른 세션을 열라는 줄을 주지 않는다' '`AskUserQuestion` 으로 승인받는다' '같은 폴더 `epic-handoff.md` 의 에픽 넘김 줄' \
            'worktree-path --name <이름>' '하니스의 새 worktree 만들기를 쓸 수 없어서' '옮기기 전에 지금 자리의 쓰기(커밋 포함)를 끝낸다' \
            '진입 사전 검사 줄의 `root=` 가 그 worktree 인지 확인한 뒤 리뷰한다' '리뷰 원장이 라운드 · 상한을 잇는다' \
            'ledger record --spec <설계문서> --approval' '규모(몇 agent · 무엇)를 알린다' '「승인 — 계획 담당자에게」' \
-           '같은 턴에 아래 보내기대로 계획 agent 를 보낸다' '지휘 소식(상태 · 목록 · 다른 에픽 소식)' '그 메시지에 얹지 않는다' \
+           '같은 턴에 아래 보내기대로 계획 agent 를 보낸다' \
            '묶음의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다' '설계를 시작하는 에픽마다 `superpowers:brainstorming` 을 다시 부른다' '같은 세션에서 앞 에픽 때 부른 것으로 갈음하지 않는다' \
            '설계문서는 사용자가 접근을 고른 뒤에 쓴다' '묶음의 확정 항목에 대한 되비춤만으로' '조사 결과에 대한 한마디 수락만으로 쓰지 않는다' \
            '답이 추천 수락으로만 이어지면' '사용자만 답할 수 있는 물음(무엇을 왜)을 물었는지 다시 본다' '`isolation: "worktree"`' 'git switch --ignore-other-worktrees <에픽 브랜치>' \
@@ -83,28 +81,28 @@ assert_not_contains "$(step 4)" '권장 수는 기본 3' "걸음 4: 걸음 1 과
 # cap_hits 허용 표본 — 글을 무는 확인이 아니다(아래 양성 짝에만 쓴다)
 PAR_SAMPLE='agent 를 보내거나 거둘 때마다 상태 계산의 동시 가능 목록과 승인된 설계의 남은 계획을 훑어, 의존 · 같은 파일 겹침 · 기다리는 답이 없는 일은 규모를 알리고 바로 보낸다 — 동시에 돌리는 큰 작업의 권장 수는 기본 3(레포 설정 파일이나 로드맵 머리말의 `parallel_default` 로 바꾼다)이고 상한이 아니다(사용자가 늘린다).'
 # 리더 수리 2 — 원천에서 다시 세기 · 맞추기 순서 · 완료 표시는 끝이 아님 · 잠금 대기는 줄 · 권장 수 · 채우기 · 로드맵 밖 일
-for lit in '맞추기 순서(보낼 때 · 돌아올 때 · 진행 상황을 말할 때마다 같은 턴에)' '하니스 agent 목록(`ListAgents`)' '「HH:MM 기준」' \
+for lit in '맞추기 순서(보낼 때 · 돌아올 때 · 진행 상황을 말할 때마다 같은 턴에)' '하니스 agent 목록(`ListAgents`)' '언제 조회했는지 알리며 보고' \
            '조회하지 않은 숫자는 말하지 않는다' '이름 없는 agent(하위 agent 가 띄운 agent)는 세지 않는다' 'ledger progress --roadmap <로드맵>' \
            'completed 만으로 멈춤을 단정하지 않는다' '「waiting on its own background work」' '판단이 모호하면 그 agent 에 한 줄 묻는다' \
            '잠금 대기는 멈춤이 아니라 줄이다' 'ledger suite-lock --roadmap <로드맵>' '짧은 리뷰어와 하위 agent 가 띄운 agent 는 세지 않는다' \
            '권장 수는 기본값이지 상한이 아니다 — 사용자가 늘리고' '리더가 이유와 함께 늘리자고 제안한다' '모자라면 채우기:' \
            '에픽 또는 「로드맵 밖」' '--section "작업"' '표에만 있고 원천에 없는 줄은 지우고'; do once 1 "$lit"; done
-recon_order() {  # recon_order <글> — 맞추기 순서 문장 안에서 agent 목록 → 상태 계산 → 권장 수 → 채우기 → 기준 시각이면 yes
+recon_order() {  # recon_order <글> — 맞추기 순서 문장 안에서 agent 목록 → 상태 계산 → 권장 수 → 채우기 → 조회한 때 알리기면 yes(「조회」 는 ① 에도 있어 마지막 자리로 본다)
   PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
 t = sys.argv[1]
 s = t.find("맞추기 순서(")
 e = t.find("\n", s)
 seg = (t[s:e] if e >= 0 else t[s:]) if s >= 0 else ""
-ks = ["agent 목록", "상태 계산", "권장 수", "채우기", "기준"]
-ix = [seg.find(k) for k in ks]
+ks = ["agent 목록", "상태 계산", "권장 수", "채우기"]
+ix = [seg.find(k) for k in ks] + [seg.rfind("조회")]
 print("yes" if s >= 0 and min(ix) >= 0 and ix == sorted(ix) else "no")' "$1"
 }
-assert_eq "$(recon_order "$(step 1)")" "yes" "걸음 1: 맞추기 순서는 agent 목록 → 상태 계산 → 권장 수 → 채우기 → 기준 시각"
-assert_eq "$(recon_order '맞추기 순서(x): ① 상태 계산 ② agent 목록 ③ 권장 수 ④ 채우기 ⑤ 기준')" "no" "양성 대조: 상태 계산이 agent 목록보다 앞이면 no"
-assert_eq "$(recon_order '맞추기 순서(x): ① agent 목록 ② 상태 계산 ③ 권장 수 ④ 채우기')" "no" "양성 대조: 기준 시각이 빠지면 no"
-assert_eq "$(recon_order '맞추기 순서(x): ① agent 목록 ② 상태 계산 ③ 권장 수 ④ 채우기 ⑤ 기준')" "yes" "양성 짝: 규칙대로면 yes"
-assert_eq "$(recon_order "$(step 4)")" "yes" "걸음 4: 돌아오면 맞추기 순서(agent 목록 → 상태 계산 → 권장 수 → 채우기 → 기준 시각)로 다시 센다"
-for lit in '③ 돌고 있는 수 대 권장 수' '⑤ 기준 시각 붙여 보고'; do once 4 "$lit"; done
+assert_eq "$(recon_order "$(step 1)")" "yes" "걸음 1: 맞추기 순서는 agent 목록 → 상태 계산 → 권장 수 → 채우기 → 조회한 때"
+assert_eq "$(recon_order '맞추기 순서(x): ① 상태 계산 ② agent 목록 ③ 권장 수 ④ 채우기 ⑤ 조회한 때')" "no" "양성 대조: 상태 계산이 agent 목록보다 앞이면 no"
+assert_eq "$(recon_order '맞추기 순서(x): ① agent 목록을 조회하고 ② 상태 계산 ③ 권장 수 ④ 채우기')" "no" "양성 대조: 조회한 때가 빠지면 no"
+assert_eq "$(recon_order '맞추기 순서(x): ① agent 목록 ② 상태 계산 ③ 권장 수 ④ 채우기 ⑤ 조회한 때')" "yes" "양성 짝: 규칙대로면 yes"
+assert_eq "$(recon_order "$(step 4)")" "yes" "걸음 4: 돌아오면 맞추기 순서(agent 목록 → 상태 계산 → 권장 수 → 채우기 → 조회한 때)로 다시 센다"
+for lit in '③ 돌고 있는 수 대 권장 수' '⑤ 조회한 때를 알리며 보고'; do once 4 "$lit"; done
 once 3 '하위에게 보내는 글에는 `ledger suite-lock --roadmap <로드맵>` 의 첫 줄(공유 스위트 잠금 경로)을 싣는다'
 once_mp '하위 agent 의 전체 스위트 · qg 의 차등 테스트와 같은 잠금이다'
 assert_not_contains "$(step 5)$(mp_first)" '하위 agent 의 전체 스위트와 같은 잠금이다' "걸음 5 · 머지 준비 틀: 쓰는 쪽을 둘로 적던 옛 잠금 문장이 없다(양성 짝: 셋)"

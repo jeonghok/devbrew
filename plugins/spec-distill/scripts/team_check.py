@@ -66,12 +66,12 @@ def _commit_of(top, ref: str):
     return sha if rc == 0 and COMMIT_RE.fullmatch(sha) else None
 
 
-def is_ancestor(top, commit: str, of: Optional[str]) -> bool:
-    """commit 이 of 의 조상(같은 커밋 포함)이다. of 가 None 이면 False."""
+def is_ancestor(top, commit: str, of: Optional[str]) -> Optional[bool]:
+    """commit 이 of 의 조상(같은 커밋 포함)이다. 확인하지 못했으면 None — of 를 모르거나(None) git 이 실패했다(종료 코드 0 · 1 밖)."""
     if of is None:
-        return False
+        return None
     rc, _out = git_bytes(top, "merge-base", "--is-ancestor", commit, of)
-    return rc == 0
+    return {0: True, 1: False}.get(rc)
 
 
 def _has_path(top, commit: str, rel: str) -> bool:
@@ -86,6 +86,12 @@ def _has_file(top, commit: str, rel: str) -> bool:
     return rc == 0 and out.strip() == b"blob"
 
 
+def _is_dir(top, commit: str, rel: str) -> bool:
+    """그 커밋의 그 경로가 폴더(tree)다."""
+    rc, out = git_bytes(top, "cat-file", "-t", "%s:%s" % (commit, rel))
+    return rc == 0 and out.strip() == b"tree"
+
+
 def _is_shallow(top) -> bool:
     """얕은 복제다 — 이력이 잘려 있어 「이력에 없다」 를 믿을 수 없다."""
     rc, out = git_bytes(top, "rev-parse", "--is-shallow-repository")
@@ -95,6 +101,12 @@ def _is_shallow(top) -> bool:
 def _span(data: bytes, s) -> bytes:
     """구간 s 의 출처 줄 범위(first–last)를 data 에서 잘라 이은 바이트 — 「같은 줄」 의 뜻."""
     return b"".join(F.byte_lines(data)[s.first - 1:s.last])
+
+
+def _holds(data: bytes, body: bytes) -> bool:
+    """data 에 body 의 줄들이 같은 글자로 이어져 있다 — 줄 번호와 끝 줄바꿈의 있고 없음은 보지 않는다(`\\r` 은 줄 안의 글자다)."""
+    want, lines = ([line[:-1] if line.endswith(b"\n") else line for line in F.byte_lines(x)] for x in (body, data))
+    return any(lines[i:i + len(want)] == want for i in range(len(lines) - len(want) + 1))
 
 
 def _history_match(top, commit: str, s, brief_rel) -> Optional[str]:
@@ -117,6 +129,7 @@ _SRC_UNREAD = ("를 읽지 못해", "의 파일을 읽지 못했고", "의 파�
 _SRC_ABSENT = ("에 그 파일이 없어", "에 그 파일이 없고", "에 그 파일이 없다")                # 커밋은 있고 경로가 없음
 _SRC_BROKEN = ("에서 그 파일을 읽지 못해", "에서 그 파일을 읽지 못했고", "에서 그 파일을 읽지 못했다")  # 경로는 있고 읽지 못함
 _SRC_FOREIGN = ("가 기준 · HEAD 의 조상이 아니어서", "가 기준 · HEAD 의 조상이 아니고", "가 기준 · HEAD 의 조상이 아니다")  # 읽히나 기준 · HEAD 밖
+_SRC_UNSURE = ("가 기준 · HEAD 의 조상인지 확인하지 못해", "가 기준 · HEAD 의 조상인지 확인하지 못했고", "가 기준 · HEAD 의 조상인지 확인하지 못했다")  # 읽히나 조상 검사를 못 함
 
 # 원자료 사본 구간의 출처가 될 수 있는 파일 — 로드맵 source_brief · 그 audit · framing audit(머리 type 이 FRAMING_TYPE · 옛 기록은 옛 글자)
 DEFAULT_UNKNOWN = ("%s: 기본 브랜치(%s)를 몰라 덧붙이기 검사를 하지 못했다 — `--base <ref>` 로 기준을 주거나 "
@@ -126,9 +139,16 @@ GIVEN_BASE = "알림: 기준 %s 는 사람이 준 것이다 — 원자료 출처
 FRAMING_TYPE = legacy_names.INTENT_SEED_AUDIT
 SOURCE_NOT_ALLOWED = ("출처가 로드맵 source_brief(%s) · 그 audit · framing audit 가운데 하나가 아니다"
                       " — team 로드맵의 결과물(brief)은 옮기지 않는다(옮겼으면 그 경로로 되돌린다)")
-GONE_FRAMING = ("출처 %s 가 지금 HEAD 에 없고 출처 커밋 %s 가 기준 %s 의 조상이 아니다 — 같은 브랜치에서 넣었다 지운 기록은 출처로 받지 않는다. "
-                "기록을 되살리거나 기본 브랜치에 먼저 머지한다")
+COPY_DIFFERS = "%s: 출처의 그 줄들과 바이트가 다르다"
+GONE_FRAMING = ("출처 %s 가 지금 HEAD 에 없고 출처 커밋 %s 가 기준 %s 의 조상이 아니다 — 기준 이력 밖의 출처는 지금 HEAD 에도 있어야 받는다. "
+                "그 파일을 되살리거나 기본 브랜치에 먼저 머지한다")
+MOVED_ON = ("옮긴 줄이 지금 HEAD 의 출처 %s 에 같은 글자로 이어져 있지 않고 출처 커밋 %s 가 기준 %s 의 조상이 아니다 — 기준 이력 밖의 출처는 "
+            "지금 HEAD 의 파일에도 그 줄이 있어야 받는다. 출처의 그 줄을 옮긴 때의 글자로 되돌린다. 사본이 아직 기준에 없으면 사본 파일을 지우고 "
+            "처음 만들 때와 같은 인자로(framing 기록을 `--framing-audit` 로 주었으면 그것도) 다시 만들어도 된다 — 그때는 과제 파일이 가리키는 사본의 "
+            "줄 범위도 다시 맞춘다")
+HISTORY_UNREAD = "git 의 조상 검사(merge-base --is-ancestor)가 실패해 출처 커밋 %s 가 기준 %s 의 조상인지 보지 못했다"
 HISTORY_SHALLOW = "얕은 복제라 기준 %s 의 이력을 읽을 수 없어 출처 커밋 %s 가 기준의 조상인지 보지 못했다"
+SHALLOW_GONE = "얕은 복제라 기준 %s 의 이력이 다 있는지 알 수 없다 — 지금 HEAD 에 없는 출처 %s 는 온전한 복제에서만 판정한다"
 
 
 def audit_of(brief_rel: str) -> Optional[str]:
@@ -323,35 +343,51 @@ def check_tree(top: Path, team, base=None) -> tuple:
     commit = _commit_of(top, ref)
     head = _commit_of(top, "HEAD")
 
-    # 8. 옮긴 구간이 출처와 바이트가 같다 — 출처 커밋의 파일을 읽지 못하거나 그 커밋이 기준 · HEAD 의 조상이 아니면
+    # 8. 옮긴 구간이 출처와 바이트가 같다 — 출처 커밋의 파일을 읽지 못하거나 그 커밋이 기준 · HEAD 의 조상이라고 확인되지 않으면
     #    기준의 같은 파일 · 같은 줄과 견준다
     for s in sections:
         where = "%s %d–%d행(출처 %s · %s %d–%d행)" % (team.original, s.start, s.start + s.last - s.first,
                                                    s.source, s.label, s.first, s.last)
         blob = show(top, s.commit, s.source)
-        reached = blob is not None and (is_ancestor(top, s.commit, commit) or is_ancestor(top, s.commit, head))
-        if reached:
+        in_base = is_ancestor(top, s.commit, commit) if blob is not None else False
+        in_head = is_ancestor(top, s.commit, head) if blob is not None and not in_base else False
+        if in_base or in_head:
             problem = source_problem(s.source, brief_rel, blob)
             if problem:
                 errors.append("%s: %s" % (where, problem))
             else:
-                if s.source not in (brief_rel, audit_of(brief_rel) if brief_rel else None) and not _has_file(top, head, s.source):
-                    # framing 꼴로 받은 구간 — 지금 HEAD 에 없으면 출처 커밋이 기준의 조상이어야 한다
-                    if commit is None:
-                        unknown.append("%s: 기준(%s)을 몰라 출처 커밋 %s 가 기준의 조상인지 보지 못했다" % (where, ref, s.commit[:12]))
+                if not in_base:
+                    # 기준의 조상이라고 확인되지 않은 출처 — 사본이 출처 커밋과 같고, 지금 HEAD 의 출처 파일이 출처 꼴이고 옮긴 줄이 있어야 받는다
+                    if _span(blob, s) != s.body:   # 출처가 아니라 사본이 다르다 — 기준을 몰라도 확인된 사실이다
+                        errors.append(COPY_DIFFERS % where)
                         continue
-                    if _is_shallow(top):
-                        unknown.append("%s: %s" % (where, HISTORY_SHALLOW % (ref, s.commit[:12])))
+                    now = show(top, head, s.source) if head is not None else None   # git 객체에서 읽는다
+                    if now is None and head is not None and _has_path(top, head, s.source) and not _is_dir(top, head, s.source):
+                        unknown.append("%s: 지금 HEAD %s" % (where, _SRC_BROKEN[2]))
                         continue
-                    if not is_ancestor(top, s.commit, commit):
-                        errors.append("%s: %s" % (where, GONE_FRAMING % (s.source, s.commit[:12], ref)))
+                    problem = source_problem(s.source, brief_rel, now)
+                    if now is None or problem or not _holds(now, s.body):
+                        if commit is None:
+                            unknown.append("%s: 기준(%s)을 몰라 출처 커밋 %s 가 기준의 조상인지 보지 못했다" % (where, ref, s.commit[:12]))
+                        elif in_base is None:
+                            unknown.append("%s: %s" % (where, HISTORY_UNREAD % (s.commit[:12], ref)))
+                        elif _is_shallow(top):
+                            unknown.append("%s: %s" % (where, HISTORY_SHALLOW % (ref, s.commit[:12])))
+                        else:
+                            errors.append("%s: %s" % (where, "지금 HEAD 의 " + problem if problem else (GONE_FRAMING if now is None else MOVED_ON) % (s.source, s.commit[:12], ref)))
                         continue
+                elif (s.source not in (brief_rel, audit_of(brief_rel) if brief_rel else None) and _is_shallow(top)
+                      and not _has_file(top, head, s.source)):
+                    # HEAD 에 파일이 없는 framing 꼴 출처는 얕은 복제면 조상이라고 확인돼도 검사 불가다(AC1)
+                    unknown.append("%s: %s" % (where, SHALLOW_GONE % (ref, s.source)))
+                    continue
                 if _span(blob, s) != s.body:
-                    errors.append("%s: 출처의 그 줄들과 바이트가 다르다" % where)
+                    errors.append(COPY_DIFFERS % where)
             continue
         lead = "%s: 출처 커밋 %s" % (where, s.commit[:12])
+        unsure = in_base is None or in_head is None
         if blob is not None:
-            say = _SRC_FOREIGN
+            say = _SRC_UNSURE if unsure else _SRC_FOREIGN
         elif _commit_of(top, s.commit) is None:
             say = _SRC_UNREAD
         elif not _has_path(top, s.commit, s.source):
@@ -363,6 +399,9 @@ def check_tree(top: Path, team, base=None) -> tuple:
             continue
         at_base = show(top, commit, s.source)
         problem = source_problem(s.source, brief_rel, at_base)
+        if problem and unsure:   # 조상이면 출처 커밋의 판으로 판정한다 — 기준의 판만으로 어긋났다고 정하지 않는다
+            unknown.append("%s %s 기준 %s 의 %s" % (lead, say[1], ref, problem))
+            continue
         if problem:
             errors.append("%s: %s" % (where, problem))
             continue
