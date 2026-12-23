@@ -88,7 +88,7 @@ source_intent: docs/superpowers/intent/2026-12-23-conductor-epic-briefing-brief-
 |---|---|---|
 | 지휘 skill | `references/conducting-step-3.md` | brainstorming 을 부르라는 문장 앞에 한 줄 |
 | 손 지휘 | `references/conducting-manual.md` 걸음 3 | 같은 한 줄 |
-| 팀 형식 | `references/conducting-team.md` 「방향 확인」 행 | 설계 대화 전에 설명으로 보내고 기다린다. 「남는 것」 칸에서 「설계 대화의 첫 메시지」 를 뺀다. 설계 없는 흐름의 `흐름 승인` 줄은 그대로다 |
+| 팀 형식 | `references/conducting-team.md` 「방향 확인」 행 | 설계 대화 전에 설명으로 보내고 기다린다. 「남는 것」 칸에서 「설계 대화의 첫 메시지」 를 뺀다. 설계 없는 흐름의 `흐름 승인` 줄은 그대로다. 설계 흐름에서는 걸음표의 작업 방식 칸이 brainstorming 이어도 설명하고 기다리는 것이 먼저라고 적는다(D3.4) |
 | 팀 형식의 걸음표 | `references/walk-table.md` 설계 흐름의 「방향 확인」 행 | 작업 방식 칸을 `superpowers:brainstorming` 에서 `—` 로. 걸음 이름과 차례는 그대로다 |
 | 직접 연 세션 | `references/epic-handoff.md` 의 줄 둘(기본 · 팀) | 첫 문장의 순서를 바꾼다 — 이 에픽을 먼저 설명하고, 사용자가 시작하자고 하면 brainstorming 을 시작한다. 줄 맨 앞의 첨부 표시는 그대로 둔다. `흐름:` 칸으로 brainstorming 대신 다른 흐름을 가는 에픽에는 걸리지 않는다고 그 문장에 적는다 |
 
@@ -97,6 +97,8 @@ source_intent: docs/superpowers/intent/2026-12-23-conductor-epic-briefing-brief-
 `tests/test_epic_handoff.sh` 가 시작 줄 둘의 첫 문장을 글자로 재므로 그 두 곳을 새 순서에 맞춰 함께 고친다. 첫 문장을 두고 뒤에 덧붙이지 않는 까닭은 접근 3 을 버린 까닭과 같다 — 「시작하라」 를 먼저 읽으면 설명이 설계 대화 안으로 들어간다.
 
 설계 리뷰에서 「이 에픽 다시 설계」 를 고른 길에는 걸지 않는다(D1.1). 공용 문서의 「때」 에 이 예외를 적는다.
+
+자기 걸음표를 따로 쓰는 레포의 표는 바꾸지 않는다. 팀 지시서는 걸음표와 문장이 다르면 걸음표를 따르라고 하므로, 옛 값(`superpowers:brainstorming`)을 옮겨 둔 레포에서도 설명이 나오도록 위 팀 형식 행의 예외를 그 규칙 옆에서 읽히게 적는다(D3.4).
 
 시작 줄은 붙여 넣는 글이라 공용 문서를 플러그인 절대경로 자리표(`${CLAUDE_PLUGIN_ROOT}`)로 가리킨다. 같은 줄이 이미 다른 reference 를 그렇게 가리킨다.
 
@@ -117,6 +119,7 @@ source_intent: docs/superpowers/intent/2026-12-23-conductor-epic-briefing-brief-
 ### 4. 함께 맞출 것
 
 - `references/conducting.md` 의 걸음 표에서 걸음 3 · 5 의 「함께 읽는 것」 칸과 두 지시서의 「읽을 것」 줄에 공용 문서를 더한다. 두 글자가 같은지 `tests/test_conducting_loop.sh` 가 잰다.
+- `references/conducting-resume.md` 머리의 「읽을 것: 없음」 도 고친다 — 쉬었다 이어 가는 설계 대화일 때 공용 문서를 읽는다.
 - 판을 올리고 `CHANGELOG.md` 에 적는다. 번호는 구현할 때의 기본 브랜치에서 정한다.
 
 ### 5. 사용자의 바람 — 말하는 방식
@@ -132,7 +135,7 @@ source_intent: docs/superpowers/intent/2026-12-23-conductor-epic-briefing-brief-
 ## Acceptance Criteria
 
 - AC1: `references/epic-briefing.md` 가 있고 §설계 1 의 때 · 다섯 가지 · 기다리기 · 되풀이하지 않기와 다른 다섯 자리의 규칙을 담는다. 제목 · 틀 · 길이 · 고정 문구를 시키는 문장이 없다.
-- AC2: 에픽 설계로 가는 네 길의 문서(걸음 3 지시서 · 손 절차 · 팀 지시서 · 시작 줄 둘)가 모두 설계 대화 전에 설명하고 기다리라고 적고 공용 문서를 가리킨다.
+- AC2: 에픽 설계로 가는 네 길의 문서(걸음 3 지시서 · 손 절차 · 팀 지시서 · 시작 줄 둘)가 모두 설계 대화 전에 설명하고 기다리라고 적고 공용 문서를 가리킨다. 팀 지시서는 걸음표의 작업 방식 칸이 brainstorming 이어도 설명이 먼저라고 적는다.
 - AC3: 기본 걸음표의 설계 흐름 「방향 확인」 작업 방식 칸이 `—` 이고 걸음 이름과 차례가 그대로다. `walk_table.py` 의 있는 테스트가 통과한다.
 - AC4: 다른 다섯 자리의 문서가 필요한 배경을 기존 질문이나 안내에 붙이라고 적고 공용 문서를 가리킨다. 새 질문이나 멈춤을 만들지 않는다.
 - AC5: 공용 문서를 가리키는 자리와 그 경로가 실제로 있는지를 테스트 하나가 잰다. 한 자리에서 경로를 지우면 실패한다. 설명의 글자는 재지 않는다.
@@ -192,7 +195,7 @@ source_intent: docs/superpowers/intent/2026-12-23-conductor-epic-briefing-brief-
 | D17 | 반영 | §설계 2 「팀 형식」, AC2 |
 | D18 | 반영 | 제약 · §설계 1 「넘기기」, AC1 |
 | D19 | 반영 | §설계 1 「넘기기」 — 질문을 만들지 않는 것은 brainstorming 의 규칙에 이미 있다 |
-| D20 | 반영 | §설계 2 「팀 형식의 걸음표」, AC3 |
+| D20 | 반영 | §설계 2 「팀 형식의 걸음표」 · 자기 걸음표 문단, AC2, AC3 |
 | OQ1 | 반영 | §설계 1 의 다섯 가지, AC1 |
 | OQ2 | 반영 | 제약 |
 | OQ3 | 반영 | 있는 것 검토 |
@@ -267,3 +270,17 @@ source_intent: docs/superpowers/intent/2026-12-23-conductor-epic-briefing-brief-
 - D1.1 · r1 · adopt · 00ba3d01#r1.1 · "고친다 — 다시 설계는 빼기" — 설계 리뷰에서 「이 에픽 다시 설계」 를 고르면 brainstorming 이 다시 시작되는데, 이때도 먼저 설명하고 기다리는지 문서가 정하지 않았다
 - D1.2 · r1 · adopt · 2afba20d#r1.1 · "고친다 — 손 지휘에도 넣기" — 머지할 때의 배경 설명은 지휘 skill 의 지시서에만 들어가고, 손으로 지휘하는 절차의 머지 안내는 빠져 있는데 빠졌다는 말이 없다
 - D2.3 · r2 · adopt · b58d27ae#r2.1 · "고친다 — 예외로 두고 이유 적기" — 의도 맞추기 기록으로 시작한 컨텍스트 쌓기에서는 첫 질문에 배경을 붙이지 않는다고 정했는데, 사용자가 정한 것인지 작성자가 정한 것인지 표시가 없다
+- D3.4 · r3 · adopt · 00ba3d01#r3.1 · "고친다 — 설명이 먼저라고 적기" — 자기 걸음표를 따로 쓰는 레포에서는 팀 형식의 에픽 설명이 건너뛰어질 수 있는데, 설계문서가 이 경우를 말하지 않는다
+- D3.5 · r3 · adopt · 5b2b32f2#r3.1 · "현재 변경 유지" — finding 없이 바뀜: 있는 것 검토 (modified)
+- docreview 계수 — spec-distill-59ec298a/2026-12-23-conductor-epic-briefing-desig-9bfcdc72dd65c30a r1: advice_new=1 · advice_repeat=0 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-12-23-conductor-epic-briefing-desig-9bfcdc72dd65c30a r2: advice_new=2 · advice_repeat=0 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-12-23-conductor-epic-briefing-desig-9bfcdc72dd65c30a r3: advice_new=1 · advice_repeat=0 · mc_preexisting_new=1
+
+### Deferred to plan
+
+| # | 항목 |
+|---|---|
+| b7de6a8d#r1.1 | 참고(tradeoffs) #2-에픽-설계로-가는-네-길 — 사용자가 에픽을 직접 연 세션의 시작 줄은 「brainstorming 을 시작하라」 바로 뒤에 「그 전에 설명하라」 를 붙이는데, 이 문서가 다른 안을 기각한 이유가 바로 그 구조다 — 고치면: 시작 줄의 첫 문장을 「먼저 설명하고, 사용자가 시작하자고 하면 brainstorming 을 시작하라」 는 순서로 바꾸고 그 글자를 재는 테스트 두 곳도 함께 고친다. 첫 문장을 그대로 두겠다면, 이 길에서는 설명이 설계 대화 안으로 들어가지 않는다고 보는 이유를 적는다 |
+| 2913e282#r2.1 | 참고(handoff_incomplete) #1-공용-문서-referencesepic-briefingmd — 언제 다시 설명하고 언제 설명을 건너뛰는지 정한 규칙 둘이 공용 문서에 담을 내용 목록에 빠져 있다 — 고치면: 설계 1 절의 「때」 항목에 두 문장을 더한다 — 설명을 보낸 뒤 세션이 끊기고 설계 대화가 아직 시작되지 않았으면 다시 설명한다(작성자 제안). 설계 리뷰에서 「이 에픽 다시 설계」 를 고른 길에서는 설명하고 기다리지 않는다(D1.1). |
+| e192b44d#r2.1 | 참고(ambiguity) #있는-것-검토 — 시작 줄을 어떻게 고치는지가 두 곳에서 다르다 — 한 곳은 첫 문장의 순서를 바꾼다고 하고, 다른 곳은 한 문장만 더한다고 한다 — 고치면: 있는 것 검토 표의 그 행 결론을 「첫 문장의 순서를 바꾼다(설계 2 절)」 로 고친다. |
+| de8bb640#r3.1 | 참고(handoff_incomplete) #4-함께-맞출-것 — 이어 가는 설계 대화의 지시서에도 공용 문서를 가리키는 줄을 더하는데, 그 지시서 머리의 「읽을 것: 없음」 을 함께 고친다는 말이 빠져 있다 — 고치면: §4 의 첫 항목에 conducting-resume.md 의 「읽을 것」 줄에도 공용 문서를 읽는 때(쉬었다 이어 가는 설계 대화일 때)와 함께 더한다고 적는다. |
