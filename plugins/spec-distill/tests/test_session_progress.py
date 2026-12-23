@@ -139,6 +139,18 @@ class SessionProgress(unittest.TestCase):
         self.root.symlink_to(self.repo / "away")
         self.assertIsNone(self.notice())
 
+    @unittest.skipIf(os.geteuid() == 0, "root 는 권한에 막히지 않는다")
+    def test_linked_places_are_not_opened(self):
+        """찾는 자리 자체가 링크면 열지 않는다 — 열었다면 읽지 못한 자리로 알렸을 폴더를 가리키게 둔다."""
+        closed = self.repo / "away"
+        closed.mkdir()
+        closed.chmod(0)
+        self.addCleanup(closed.chmod, 0o755)
+        for place in (self.repo / OLD_DIR, self.root / ".docreview", self.root / "conductor"):
+            place.parent.mkdir(parents=True, exist_ok=True)
+            place.symlink_to(closed)
+        self.assertIsNone(self.notice())
+
     def test_wrong_kind_or_unreadable_session(self):
         folder = self.repo / NEW_DIR
         write(folder / "2026-12-23-seed-context.state.md", head(SID, "intent-seed"))
@@ -200,7 +212,7 @@ class SessionProgress(unittest.TestCase):
         self.git("update-ref", "refs/remotes/origin/trunk", "HEAD")
 
     def break_repo_settings(self):
-        self.put_repo_settings("---\nintent_dir: SECRETNAME/\n")   # 머리말이 닫히지 않았다
+        self.put_repo_settings("---\nSECRETNAME\n---\n")   # `키: 값` 꼴이 아닌 줄 — 해결자의 사유 글이 그 줄을 옮긴다
 
     @unittest.skipIf(os.geteuid() == 0, "root 는 권한에 막히지 않는다")
     def test_unreadable_place(self):
