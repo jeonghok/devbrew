@@ -95,7 +95,7 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 의존: E3, E4
 - 브랜치: feature/qg-text-strip
 - 묶음: E11.md
-- 경로 예약: plugins/quality-gates/skills/, plugins/quality-gates/references/, plugins/quality-gates/agents/, plugins/quality-gates/scripts/, plugins/quality-gates/tests/, shared/codex/, shared/adjudication/, shared/tests/, docs/removed-tests.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/tests/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json
+- 경로 예약: plugins/quality-gates/skills/, plugins/quality-gates/references/, plugins/quality-gates/agents/, plugins/quality-gates/scripts/, plugins/quality-gates/tests/, shared/codex/, shared/adjudication/, shared/tests/, docs/removed-tests.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/tests/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, tools/plain-language/test_measure_output.py
 
 ## 지휘 절차
 
@@ -155,7 +155,7 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 원문:
   - 「승인 — 계획 담당자에게」
 
-### 2026-12-24 · E11 에서 project-init 을 빼고(그 플러그인을 없애기로 했다), 걷는 칸을 읽는 지휘 문서와 spec-distill 의 테스트 · 판 파일을 경로 예약에 더한다
+### 2026-12-24 · E11 에서 project-init 을 빼고(그 플러그인을 없애기로 했다), 걷는 글을 읽는 지휘 문서와 spec-distill 의 테스트 · 판 파일, 쉬운 말 측정 도구의 테스트를 경로 예약에 더한다
 - 바뀜: 바뀐 에픽 E11 「뺀다 (권장)」
 - 원문:
   - 「뺀다 (권장)」
