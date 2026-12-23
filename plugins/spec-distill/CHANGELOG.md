@@ -1,5 +1,12 @@
 # Changelog
 
+## [13.5.1] — 2026-12-23
+
+호출 이름(slash 명령 · skill 이름)은 그대로다.
+
+### Changed
+- 같이 싣는 차등 후보 계산 파일(`compute-test-scope-candidates.py`)이 멈출 때 까닭을 싣는다 — 동작과 종료 코드는 그대로다(quality-gates 19.11.1).
+
 ## [13.5.0] — 2026-12-23
 
 ### Added
