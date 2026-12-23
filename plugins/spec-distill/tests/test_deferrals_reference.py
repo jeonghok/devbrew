@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""references/deferrals.md — 리더가 미룬 것을 모으고 묻고 대조하는 글과, 그 글로 가는 자리(single-spec-conductor AC8 · AC9 · AC11 · AC18).
+"""references/deferrals.md — 리더가 미룬 것을 모으고 묻고 대조하는 글과, 그 글로 가는 자리(single-spec-conductor AC8 · AC9 · AC11 · AC12 · AC18).
 
 글이 있는지만 본다 — 리더가 그대로 따르는지는 재지 못한다.
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_deferrals_reference.py
@@ -45,6 +45,11 @@ def only_line(text: str, what: str, pick) -> str:
     return hits[0]
 
 
+def confirm_sentence(step: str) -> str:
+    """걸음 6 「기록」 의 옛 형식 넘김 확인 줄 하나."""
+    return only_line(step, "걸음 6 의 옛 형식 넘김 확인 줄", lambda line: line.startswith("  - 넘김 확인(옛 형식)"))
+
+
 def examples(text: str) -> list:
     """코드 펜스 안의 conductor_ledger.py 명령 줄들 — [(하위 명령, 인자 목록)]."""
     out, fenced = [], False
@@ -62,13 +67,13 @@ class Reference(unittest.TestCase):
     def test_commands_named_in_the_reference_exist(self):
         # 깨지면: 리더가 없는 하위 명령을 부르고 답 줄을 손으로 적는다
         named = set(COMMAND_RE.findall(deferrals()))
-        self.assertTrue({"defer-answer", "handoff-confirm"} <= named, named)
+        self.assertTrue({"defer-answer", "handoff-confirm", "finish-check"} <= named, named)
         self.assertEqual(named - set(L.COMMANDS), set())
 
     def test_command_examples_take_the_real_arguments(self):
         # 깨지면: 리더가 글대로 친 명령이 사용법 오류로 끝나 답 줄 · 확인 줄이 적히지 않는다
         shown = examples(deferrals())
-        self.assertTrue({"defer-answer", "handoff-confirm"} <= {name for name, _args in shown}, shown)
+        self.assertTrue({"defer-answer", "handoff-confirm", "finish-check"} <= {name for name, _args in shown}, shown)
         for name, args in shown:
             with self.subTest(name, args=args):
                 parser = argparse.ArgumentParser(prog=name)
@@ -94,6 +99,25 @@ class Reference(unittest.TestCase):
         line = only_line(section(deferrals(), "## 묻기"), "「묻기」 의 AC<n> 항목", lambda line: "AC<n>" in line)
         self.assertIn("묶지 않는다", line)
         self.assertIn("권하지 않는다", line)
+
+    def test_step_six_adds_the_new_epic(self):
+        # 깨지면: 사용자가 「새 에픽」 을 골랐는데 머지 뒤 아무도 에픽을 더하지 않는다
+        line = only_line(doc("references/conducting-step-6.md"), "걸음 6 의 옛 형식 넘김 줄",
+                         lambda line: line.startswith("  - 넘김(옛 형식)"))
+        self.assertIn("deferrals.md", line)
+        self.assertIn("redecompose.md", section(deferrals(), "## 머지 뒤 — 새 에픽 더하기"))
+
+    def test_step_seven_runs_the_finish_gate(self):
+        # 깨지면: 받는 곳이 정해지지 않은 넘김이 남은 채 로드맵이 끝난다
+        line = only_line(doc("references/conducting-step-7.md"), "걸음 7 의 판단 줄", lambda line: line.startswith("- 판단:"))
+        self.assertTrue("deferrals.md" in line, "걸음 7 의 판단이 deferrals.md 를 가리키지 않는다")
+        self.assertIn("finish-check", section(deferrals(), "## 끝내기 관문"))
+
+    def test_confirm_lines_no_longer_go_to_pr_bodies(self):
+        # 깨지면: 확인 줄이 상태 계산이 읽지 못하는 자리에 적혀 「처리됨」 이 풀리지 않는다
+        line = confirm_sentence(doc("references/conducting-step-6.md"))
+        self.assertNotIn("다음 로드맵 수정 PR 본문 `## 지휘 기록` 절에 싣는다", line)
+        self.assertIn("handoff-confirm", line)   # 양의 짝
 
 
 if __name__ == "__main__":
