@@ -255,7 +255,12 @@ class Usable(unittest.TestCase):
         cls.addClassCleanup(tmp.cleanup)
         t = Path(os.path.realpath(tmp.name))
         cls.root, cls.bare_path, cls.gh_path = t / "repo", t / "bin", t / "ghbin"
-        git(t, "init", "-q", "repo")
+        git(t, "init", "-q", "-b", "trunk", "repo")
+        (cls.root / "s-design.md").write_text("# 일\n", encoding="utf-8")
+        git(cls.root, "add", "s-design.md")
+        git(cls.root, "commit", "-q", "-m", "설계")
+        cls.work = t / "work"
+        git(cls.root, "worktree", "add", "-q", "-b", "feature/work", str(cls.work))
         cls.bare_path.mkdir()
         (cls.bare_path / "git").symlink_to(shutil.which("git"))
         cls.gh_path.mkdir()
@@ -270,10 +275,20 @@ class Usable(unittest.TestCase):
         subprocess.run(["git", "remote", "remove", "origin"], cwd=str(self.root), env=ENV, capture_output=True)
         (self.config / "hosts.yml").write_text("github.com:\n    user: t\n", encoding="utf-8")
 
-    def usable(self, *folders):
-        p = run(self.root, "usable", env=dict(ENV, PATH=os.pathsep.join(str(f) for f in folders),
-                                             GH_CONFIG_DIR=str(self.config)))
+    def usable(self, *folders, root=None, spec=None):
+        p = run(root or self.root, "usable", *(() if spec is None else ("--spec", str(spec))),
+                env=dict(ENV, PATH=os.pathsep.join(str(f) for f in folders), GH_CONFIG_DIR=str(self.config)))
+        self.err = p.stderr
         return p.returncode, p.stdout.splitlines()[0] if p.stdout else p.stderr
+
+    def of_spec(self, spec, root=None):
+        return self.usable(self.gh_path, self.bare_path, root=root, spec=spec)
+
+    def github_origin(self, default=True):
+        git(self.root, "remote", "add", "origin", "https://github.com/o/r.git")
+        if default:
+            git(self.root, "update-ref", "refs/remotes/origin/trunk", "trunk")
+            git(self.root, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
 
     def test_needs_a_github_origin_and_gh(self):
         rc, line = self.usable(self.gh_path, self.bare_path)
@@ -303,6 +318,38 @@ class Usable(unittest.TestCase):
     def test_an_ssh_alias_of_github_is_usable(self):
         git(self.root, "remote", "add", "origin", "git@work-gh:o/r.git")
         self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))
+
+    def test_a_design_on_the_default_branch_does_not_go_to_the_leader(self):
+        self.github_origin()
+        # 재는 것은 설계문서가 있는 작업 트리의 브랜치다 — 부른 자리(--root)의 것이 아니다.
+        rc, line = self.of_spec(self.root / "s-design.md", root=self.work)
+        self.assertEqual((rc, line[:len("leader-usable: NO ")]), (1, "leader-usable: NO "), line)
+        self.assertIn("trunk", line)
+        self.assertEqual(self.of_spec(self.work / "s-design.md"), (0, "leader-usable: YES"))
+        self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))    # 설계문서가 없는 두 자리
+
+    def test_a_design_without_a_branch_is_not_called_the_default_branch(self):
+        self.github_origin()
+        git(self.work, "switch", "-q", "--detach", "trunk")
+        self.addCleanup(git, self.work, "switch", "-q", "feature/work")
+        self.assertEqual(self.of_spec(self.work / "s-design.md"), (0, "leader-usable: YES"))
+
+    def test_an_unknown_default_branch_is_said_not_guessed(self):
+        self.github_origin(default=False)
+        self.assertEqual(self.of_spec(self.root / "s-design.md"), (0, "leader-usable: YES"))
+        self.assertIn("확인하지 못했다", self.err)
+
+    def test_a_design_that_cannot_be_placed_is_not_usable(self):
+        self.github_origin()
+        outside = self.root.parent / "outside-design.md"
+        outside.write_text("# 일\n", encoding="utf-8")
+        for spec in (outside, self.root / "none-design.md"):
+            with self.subTest(spec.name):
+                rc, line = self.of_spec(spec)
+                self.assertEqual((rc, line[:len("leader-usable: NO ")]), (3, "leader-usable: NO "), line)
+                self.assertIn(str(spec), line)
+                self.assertNotIn("기본 브랜치", line)
+        self.assertEqual(self.of_spec("")[0], 2)      # 펜스에 경로를 대입하지 않았다 — 레포의 사정이 아니다
 
 
 class ShortBrief(unittest.TestCase):

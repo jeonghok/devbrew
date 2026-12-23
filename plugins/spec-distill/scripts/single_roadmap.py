@@ -18,10 +18,12 @@
       첫 줄: `roadmap-path: NAMED <로드맵 레포 상대경로>`(0) | `roadmap-path: SPLIT`(1 — brief §7 에 `분해됨` 줄이 있다.
       나눈 일의 경로는 그 줄이 정한다) | `roadmap-path: REFUSED <사유>`
       `make` 와 `path` 는 §7 의 `분해됨` 줄이 정해진 꼴이 아니면 나눈 일인지 가르지 못했다고 거절한다(3).
-  usable
+  usable [--spec <설계문서 절대경로>]
       origin 이 저장소로 읽히고 gh 가 있는가. 호스트(SSH 별칭은 푼다)가 github.com 이 아니면 gh 의 로그인 목록
       (hosts.yml)에 있어야 한다. 토큰이 지금 통하는지는 보지 않는다.
-      첫 줄: `leader-usable: YES`(0) | `leader-usable: NO <이유>`(1)
+      --spec 이 있으면 그 설계문서가 있는 작업 트리의 지금 브랜치도 본다 — 기본 브랜치면 NO 다. 브랜치 위가 아니면
+      (detached HEAD) 거르지 않고, 기본 브랜치를 알 수 없으면 확인하지 못했다고 stderr 로 내고 거르지 않는다.
+      첫 줄: `leader-usable: YES`(0) | `leader-usable: NO <이유>`(1 — 설계문서나 그 브랜치를 읽지 못했으면 3)
   short-brief --spec <설계문서 절대경로> [--origin <첫 요청 글 파일>] [--from <작업 브랜치>]
       설계문서만 있는 일의 짧은 brief · audit · 상태 파일을 --root 의 의도 폴더에 쓴다. 커밋하지 않는다.
       설계문서의 `source_intent` 가 온전한 brief 면 새로 만들지 않는다. 그것이 가리키는 파일은 --root 에서 찾고,
@@ -234,16 +236,15 @@ def _epic_branch(a, current: str) -> str:
     return branch
 
 
-def _refuse_default_branch(top: Path, branch: str) -> None:
-    """에픽 브랜치가 기본 브랜치면 멈춘다 — 리더가 지금 자리에서 그 브랜치를 놓고, 에픽의 커밋이 기본 브랜치에 쌓인다."""
+def _is_default_branch(top: Path, branch: str, what: str) -> bool:
+    """branch 가 기본 브랜치인가. 기본 브랜치를 알 수 없으면 확인하지 못했다고 stderr 로 내고 거짓."""
     try:
         _sha, default, why = repo_defaults.default_branch(str(top))
     except repo_defaults.SettingsError as exc:
         default, why = None, str(exc)
     if default is None:
-        print("[spec-distill] 에픽 브랜치 %s 가 기본 브랜치인지 확인하지 못했다 — %s" % (branch, why), file=sys.stderr)
-    elif branch == default:
-        raise Stop(1, "에픽 브랜치가 기본 브랜치다: %s" % branch)
+        print("[spec-distill] %s %s 가 기본 브랜치인지 확인하지 못했다 — %s" % (what, branch, why), file=sys.stderr)
+    return branch == default
 
 
 def cmd_make(a, root: Path) -> int:
@@ -263,7 +264,8 @@ def cmd_make(a, root: Path) -> int:
     if not title:
         raise Stop(3, "brief 에 제목(`# `) 줄이 없다: %s" % a.brief)
     branch = _epic_branch(a, _current_branch(top))
-    _refuse_default_branch(top, branch)
+    if _is_default_branch(top, branch, "에픽 브랜치"):   # 리더가 지금 자리에서 그 브랜치를 놓고, 에픽의 커밋이 기본 브랜치에 쌓인다
+        raise Stop(1, "에픽 브랜치가 기본 브랜치다: %s" % branch)
     try:
         non_s, s_ids, _k = M.brief_universe(brief_text, audit_text)
     except M.FormatError as exc:
@@ -585,9 +587,25 @@ def cmd_release(a, root: Path) -> int:
     return 0
 
 
-# ── 갈 수 있는 레포 ──────────────────────────────────────────────────────────
+# ── 갈 수 있는 일 ────────────────────────────────────────────────────────────
+
+def _check_spec_branch(spec: Path) -> None:
+    """설계문서가 있는 작업 트리가 기본 브랜치 위면 멈춘다."""
+    if not spec.is_file():
+        raise Stop(3, "설계문서를 찾지 못했다: %s" % spec)
+    try:
+        top = W.git_top(spec.parent)
+    except W.Usage:
+        raise Stop(3, "설계문서가 있는 git 작업 트리를 찾지 못했다: %s" % spec)
+    branch = _current_branch(top)
+    if branch and _is_default_branch(top, branch, "설계문서의 브랜치"):
+        raise Stop(1, "설계문서가 있는 작업 트리가 기본 브랜치 %s 위다 — 리더로 넘기려면 설계문서를 고쳐 커밋해야 하는데 "
+                      "기본 브랜치에는 직접 커밋하지 않는다" % branch)
+
 
 def cmd_usable(a, root: Path) -> int:
+    if a.spec is not None and not a.spec.strip():
+        raise W.Usage("--spec 이 비었다 — 설계문서의 절대경로를 넣어 다시 부른다")
     try:
         host = gh_repo.gh_slug(str(root))[0]
         gh_repo.gh_exe()
@@ -596,6 +614,8 @@ def cmd_usable(a, root: Path) -> int:
     if host != GITHUB and not gh_repo.gh_knows_host(host):   # 못 읽은 목록도 「찾지 못했다」 다 — GitHub 이 아니라고 단정하지 않는다
         raise Stop(1, "origin 의 호스트 %s 를 gh 의 로그인 목록(hosts.yml)에서 찾지 못했다 — GitHub Enterprise 면 "
                       "gh auth login --hostname %s 뒤 다시 부른다" % (host, host))
+    if a.spec is not None:
+        _check_spec_branch(root / a.spec)
     print("leader-usable: YES")
     return 0
 
@@ -614,7 +634,8 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--output")
     p = sub.add_parser("path")
     p.add_argument("--brief", required=True)
-    sub.add_parser("usable")
+    u = sub.add_parser("usable")
+    u.add_argument("--spec")
     b = sub.add_parser("short-brief")
     b.add_argument("--spec", required=True)
     b.add_argument("--origin")
