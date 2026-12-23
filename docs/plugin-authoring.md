@@ -74,7 +74,7 @@ skill 이 도는 도중에 대화가 압축되면 본문이 잘려서 다시 붙
 
 ### 진행 파일의 조건
 
-spec-distill 과 quality-gates 의 압축 알림 훅(`hooks/session-progress-notice.py`)은 압축 직후 이 세션의 끝나지 않은 진행 파일을 종류와 절대경로로 모델에게 알린다. 그러려면 진행 파일이 **어느 세션의 것인가**와 **끝났는가**를 스스로 말해야 한다.
+spec-distill 과 quality-gates 의 압축 알림 훅(`hooks/session-progress-notice.py`)은 압축 직후 이 세션의 끝나지 않은 진행 파일을 종류와 절대경로로 모델에게 알린다. 하위 agent 의 대화가 압축될 때는 아무것도 내지 않는다. 알리려면 진행 파일이 **어느 세션의 것인가**와 **끝났는가**를 스스로 말해야 한다.
 
 | 플러그인 | 종류 | 찾는 자리 | 이 세션의 것 | 끝나지 않음 | 알리는 경로 |
 |---|---|---|---|---|---|
@@ -96,12 +96,12 @@ spec-distill 과 quality-gates 의 압축 알림 훅(`hooks/session-progress-not
 
 ### 확인
 
-고치기 전 판과 고친 판을 같은 방법 · 같은 값으로 실제로 압축해 견준다. 도구는 `tools/compaction-check/compaction_check.py` 다. 모델을 실제로 부르므로 자동 스위트에 넣지 않고 사람이나 담당자가 부른다.
+고치기 전 판과 고친 판을 같은 방법 · 같은 값으로 실제로 압축해 견준다. 도구는 `tools/compaction-check/compaction_check.py` 다. 판마다 새 시험 폴더에서 따로 한 번씩 돌리고, 다른 옵션은 그대로 둔 채 견줄 플러그인의 `--plugin-dir` 만 바꾼다. 한 실행에 두 판을 함께 주지 않는다. 고치기 전 판은 그 커밋의 체크아웃에 있는 `plugins/<이름>` 을 준다. 플러그인 폴더는 `shared/` 로 링크하므로 폴더만 복사하면 링크가 깨진다. 모델을 실제로 부르므로 자동 스위트에 넣지 않고 사람이나 담당자가 부른다.
 
 ```
 python3 tools/compaction-check/compaction_check.py \
-  --plugin-dir <폴더> [--plugin-dir <폴더> …]   # 하나 이상. 고치기 전 판 · 함께 필요한 플러그인도 여기에
-  --skill "<부를 skill 명령>" [--skill …]         # 차례로 보낸다
+  --plugin-dir <폴더> [--plugin-dir <폴더> …]   # 하나 이상. 견줄 판 하나와, 함께 필요한 다른 플러그인
+  --skill "/<이름> [인자]" [--skill …]            # / 로 시작한다. 차례로 보낸다
   --then "<이어서 보낼 글>" [--then …]            # skill 뒤에 차례로 보낸다
   --case same|resume|subagent                   # 같은 프로세스 · 재개한 프로세스 · 하위 agent. subagent 는 auto 와만
   --compact manual|auto
@@ -116,7 +116,7 @@ python3 tools/compaction-check/compaction_check.py \
   [--out <결과 json 경로>]      # 없으면 표준 출력
 ```
 
-권한 확인을 끄는 옵션은 쓰지 않는다. 사용자 설정의 플러그인과 훅은 싣지 않는다.
+권한 확인을 끄는 옵션은 쓰지 않는다. 사용자 설정의 플러그인과 훅은 싣지 않는다. `--workdir` 의 프로젝트 설정과 그 위 폴더의 `CLAUDE.md` 는 실린다.
 
 **압축을 일으키는 두 방법.** 다시 붙는 한도가 방법에 따라 달라, 방법이 다른 실행끼리는 견주지 않는다.
 
@@ -125,14 +125,14 @@ python3 tools/compaction-check/compaction_check.py \
 | `manual` | 글과 글 사이에 `/compact` 를 보낸다 | 단계 사이의 압축 | 60,000자 |
 | `auto` | 압축 창을 낮춰(`CLAUDE_CODE_AUTO_COMPACT_WINDOW` · `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`) 저절로 일어나게 한다 | 단계 한가운데의 압축, 하위 agent 의 압축 | 20,000자 |
 
-창 100000 · 45% 에서 skill 에게 한 턴에 큰 파일 여럿을 읽히면 Claude Code 가 「Autocompact is thrashing」 이라며 그 턴을 멈출 수 있다(시험용 실행에서 두 번 봤다).
+창 100000 · 45% 에서 skill 이 한 턴에 큰 파일 여럿을 읽으면 Claude Code 가 「Autocompact is thrashing」 이라며 그 턴을 멈출 수 있다. 파일을 차례로 읽으라는 글을 보낸 시험용 실행에서 두 번 봤다. 그래도 종료 코드는 0 이고 그 메시지가 `last_text` 에 나오므로, 고친 판이 잇지 못한 것으로 읽지 말고 `--window` 를 올리거나 파일을 줄여 다시 돌린다.
 
 **종료 코드.**
 
 | 코드 | 뜻 |
 |---|---|
-| 0 | 노린 대화에 압축이 있다. `same` · `resume` 은 본체, `subagent` 는 하위 agent 의 대화다 |
-| 1 | 압축이 일어나지 않았다 |
+| 0 | 노린 대화에 압축이 있다. `same` · `resume` 은 본체, `subagent` 는 하위 agent 의 대화다. 답이 모두 성공했다는 뜻은 아니다. 오류로 끝난 답은 도구가 표준 오류에 적는다 |
+| 1 | 노린 대화에 압축이 없다 |
 | 2 | 사용법이 틀렸다 |
 | 3 | claude 를 띄우지 못했다, 답을 다 내기 전에 끝났다, `--turn-timeout` 을 넘겼다, 대화 기록을 찾지 못했다, 또는 도구가 오류로 멈췄다 |
 
@@ -152,7 +152,7 @@ python3 tools/compaction-check/compaction_check.py \
 
 | 경우 | 있어야 하는 기록 |
 |---|---|
-| 본문이 빠진 압축 | 그 skill 이 `dropped_skills` 에 있다 |
+| 본문이 빠진 압축 | 그 skill 이 `dropped_skills` 에 있다. `--case resume` 으로 노린다 |
 | 하위 agent 의 압축 | `observed.subagent_compacted` 가 참이다 |
 | 단계 한가운데의 압축 | `mid_turn` 이 참이고, 돌린 쪽이 `before` 를 보고 단계 도중이었음을 확인했다. 도구는 skill 의 단계를 모르므로 `mid_turn` 만으로는 세지 않는다 |
 
