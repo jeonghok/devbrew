@@ -261,39 +261,61 @@ has_exec_shell_tests() {
 }
 
 # node 가 맡는 파일 — 이름이 `*.test.mjs` 이고 `node:test` 를 불러오며(같은 이름을 vitest 도 쓴다), 파일의 폴더부터 트리
-# 최상위까지의 package.json 이 모두 pkg_is_plain 인 것. 설치하거나 정해 둔 방법으로 돌려야 하는 파일을 그냥 돌리면 틀린 실패가
-# 나온다 — 맡지 않고 전처럼 unclaimed 로 남긴다. 주석 속 글자는 세지 않는다.
-NODE_TEST_RE="^[[:space:]]*(import|\\}|const|let|var)[^/]*[\"']node:test[\"']"
-# 설치할 것도 정해 둔 테스트 실행 방법도 없는 package.json 인가. 읽지 못하면 아니다.
-pkg_is_plain() {
-  [[ -f "$1/package.json" ]] || return 0
-  python3 -I -X utf8 - "$1/package.json" <<'PY' 2>/dev/null
-import json, sys
-with open(sys.argv[1], encoding="utf-8") as fh:
-    d = json.load(fh)
-keys = ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "workspaces")
-sys.exit(1 if any(d.get(k) for k in keys) or (d.get("scripts") or {}).get("test") else 0)
+# 최상위까지의 package.json 이 모두 설치할 것도 정해 둔 테스트 실행 방법도 두지 않은 것. 그런 것이 있는 파일을 그냥 돌리면 틀린
+# 실패가 나온다 — 맡지 않고 전처럼 unclaimed 로 남긴다. 주석과 다른 문자열 속 글자는 세지 않는다. 링크로 닿는 파일은 맡지 않는다.
+# node_unit <tree> <path> — 맡으면 0. node_unit <tree> — 트리에 맡을 파일이 하나라도 있으면 0.
+node_unit() {
+  python3 -I -X utf8 - "$@" <<'PY'
+import json, os, re, sys
+root = os.path.realpath(sys.argv[1])
+TOKEN = re.compile(r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""", re.S)
+LOADS = re.compile(r"""(?:\bfrom|\bimport|\bimport\s*\(|\brequire\s*\()\s*["']node:test["']""")
+KEYS = ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "workspaces")
+
+def keep(m):
+    t = m.group(0)
+    return t if t[1:-1] == "node:test" else " " if t[0] == "/" else '""'
+
+def plain(folder):
+    path = os.path.join(root, folder, "package.json")
+    if not os.path.lexists(path):
+        return True
+    try:
+        with open(path, encoding="utf-8") as fh:
+            d = json.load(fh)
+        return not (any(d.get(k) for k in KEYS) or (d.get("scripts") or {}).get("test"))
+    except (OSError, ValueError, AttributeError):
+        print("run-test-selection: %s 을 읽지 못했다 — 그 아래 *.test.mjs 는 node 가 맡지 않는다"
+              % os.path.normpath(os.path.join(folder, "package.json")), file=sys.stderr)
+        return False
+
+def ours(rel):
+    rel = os.path.normpath(rel)
+    path = os.path.join(root, rel)
+    if not rel.endswith(".test.mjs") or "node_modules" in rel.split(os.sep) or os.path.realpath(path) != path:
+        return False
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except OSError:
+        return False
+    if not LOADS.search(TOKEN.sub(keep, text)):
+        return False
+    folder = os.path.dirname(rel)
+    while plain(folder):
+        if not folder:
+            return True
+        folder = os.path.dirname(folder)
+    return False
+
+if len(sys.argv) > 2:
+    sys.exit(0 if ours(sys.argv[2]) else 1)
+for base, dirs, files in os.walk(root):
+    dirs[:] = [d for d in dirs if d not in (".git", "node_modules")]
+    if any(ours(os.path.relpath(os.path.join(base, f), root)) for f in files if f.endswith(".test.mjs")):
+        sys.exit(0)
+sys.exit(1)
 PY
-}
-is_node_unit() {
-  local w=$1 d
-  case "$2" in node_modules/*|*/node_modules/*) return 1 ;; *.test.mjs) ;; *) return 1 ;; esac
-  grep -qE "$NODE_TEST_RE" "$w/$2" 2>/dev/null || return 1
-  d=$(dirname -- "$2")
-  while :; do
-    pkg_is_plain "$w/$d" || return 1
-    [[ "$d" == "." ]] && return 0
-    d=$(dirname -- "$d")
-  done
-}
-has_node_tests() {
-  local w=$1 f
-  pkg_is_plain "$w" || return 1
-  while IFS= read -r f; do
-    is_node_unit "$w" "${f#"$w"/}" && return 0
-  done < <(find "$w" \( -name .git -o -name node_modules \) -prune -o -type f -name '*.test.mjs' \
-             -exec grep -lE "$NODE_TEST_RE" {} + 2>/dev/null)
-  return 1
 }
 
 setup_cmd_of() {
@@ -359,7 +381,7 @@ detect_set() {
   # 흡수 러너가 있으면 이 파일들은 그 러너의 몫이다 — 실행에 필요한 node 인자를 그쪽이 안다.
   case " $out " in
     *" cargo "*|*" make "*|*" npm-script "*) ;;
-    *) has_node_tests "$w" && out="$out node" ;;
+    *) node_unit "$w" && out="$out node" ;;
   esac
 
   local r
@@ -686,7 +708,7 @@ $1"
         esac
       fi
       if [[ -z "$claimed" ]] && has_adapter node; then
-        is_node_unit "$w" "$f" && claimed=node
+        case "$f" in *.test.mjs) node_unit "$w" "$f" && claimed=node ;; esac
       fi
       IN_R[n_in - 1]=$claimed
     done
@@ -812,7 +834,7 @@ $u"
           # `node --test <경로>` 는 경로를 글롭으로 읽어 `[id]` 같은 폴더의 파일을 0개 돌리고 통과로 끝낸다 — 파일을 바로 돌린다.
           # 기준선에서는 같은 이름의 파일이 다른 러너의 것일 수 있다 — 맡지 않는 파일은 돌리지 않는다(unrun).
           for u in "$@"; do
-            if ! is_node_unit "$w" "$u"; then
+            if ! node_unit "$w" "$u"; then
               echo "run-test-selection: 실행 거부: $u — 이 트리에서 node 어댑터가 맡는 파일이 아니다" >&2
               refused="$refused
 $u"

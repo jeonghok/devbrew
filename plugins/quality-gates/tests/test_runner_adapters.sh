@@ -59,25 +59,42 @@ case_detect_node() { mkw; nodetest tests/a.test.mjs
   printf '{"type":"module","scripts":{"build":"x"},"dependencies":{}}' > "$W/package.json"
   assert_eq "$(runners "$W")" "node" "설치할 것이 없는 package.json(빈 의존성 목록 포함)이면 그대로 node"; rmw; }
 case_detect_node_needs_node_test_import() { mkw; nodetest node_modules/x/b.test.mjs; mkdir -p "$W/tests"
-  printf '// was: import test from "node:test"\nimport { test } from "vitest"; // not "node:test"\n' > "$W/tests/a.test.mjs"
-  assert_eq "$(runners "$W")" "" "node:test 가 주석에만 있거나 node_modules 안이면 node 가 아니다"
-  printf 'import {\n  test,\n} from "node:test";\n' > "$W/tests/a.test.mjs"
-  assert_eq "$(runners "$W")" "node" "여러 줄 import 도 알아본다"; rmw; }
+  local body
+  for body in '// was: import test from "node:test"' '/*\nimport test from "node:test";\n*/' 'const KIND = "node:test";' \
+              'const src = `import test from "node:test";`;' 'import { test } from "vitest"; // not "node:test"'; do
+    printf "$body\n" > "$W/tests/a.test.mjs"
+    assert_eq "$(runners "$W")" "" "불러오지 않는다: $body"
+  done
+  for body in 'import {\n  test,\n} from "node:test";' 'import { test }\n  from "node:test";' 'import { test,\n  it } from "node:test";' \
+              'import a from "node:assert/strict"; import test from "node:test";' 'import /* x */ test from "node:test";' \
+              "const { test } = await import('node:test');" '"use strict"; const t = require("node:test");' 'const u = "http://x"; import "node:test";'; do
+    printf "$body\n" > "$W/tests/a.test.mjs"
+    assert_eq "$(runners "$W")" "node" "불러온다: $body"
+  done
+  assert_eq "$(runners "$W/")" "node" "트리 경로 끝에 / 가 붙어도 같다"; rmw; }
 case_detect_node_skips_projects_with_setup() {
   local body
-  for body in '{"dependencies":{"x":"1"}}' '{"devDependencies":{"x":"1"}}' '{"workspaces":["packages/*"]}' '{not json'; do
+  for body in '{"dependencies":{"x":"1"}}' '{"devDependencies":{"x":"1"}}' '{"peerDependencies":{"x":"1"}}' '{"optionalDependencies":{"x":"1"}}' '{"workspaces":["packages/*"]}' '{not json'; do
     mkw; nodetest packages/a/tests/a.test.mjs; printf '%s' "$body" > "$W/package.json"
     assert_eq "$(runners "$W")" "" "루트 package.json 이 $body 면 node 가 맡지 않는다"; rmw
   done
   mkw; nodetest pkg/tests/a.test.mjs; printf '{"scripts":{"test":"node --import ./setup.mjs --test"}}' > "$W/pkg/package.json"
   assert_eq "$(runners "$W")" "" "하위 패키지가 실행 방법을 정해 두었으면 node 가 맡지 않는다"
   nodetest tests/b.test.mjs
-  assert_eq "$(runners "$W")" "node" "그 패키지 밖의 파일이 있으면 node 다"; rmw; }
+  assert_eq "$(runners "$W")" "node" "그 패키지 밖의 파일이 있으면 node 다"; rmw
+  mkw; nodetest pkg/tests/a.test.mjs; ln -s nowhere "$W/pkg/package.json"
+  local err; err=$(bash "$RTS" detect "$W" 2>&1 >/dev/null)
+  assert_eq "$(runners "$W")" "" "끊어진 링크인 package.json 은 없는 것으로 치지 않는다"
+  assert_contains "$err" "pkg/package.json" "읽지 못한 package.json 을 알린다"; rmw
+  mkw; nodetest pkg/a.test.mjs; printf '{"dependencies":{"x":"1"}}' > "$W/pkg/package.json"; mkdir -p "$W/tests"; ln -s ../pkg/a.test.mjs "$W/tests/a.test.mjs"
+  assert_eq "$(runners "$W")" "" "링크로 가리킨 파일은 맡지 않는다"; rmw; }
 case_detect_node_yields_to_bulk() { mkw; nodetest a.test.mjs
   printf '{"scripts":{"test":"node --test"}}' > "$W/package.json"
   assert_eq "$(runners "$W")" "npm-script" "scripts.test 가 있으면 npm-script 가 맡는다"
   rm "$W/package.json"; printf 'test:\n\tnode --import ./s.mjs --test\n' > "$W/Makefile"
-  assert_eq "$(runners "$W")" "make" "Makefile test: 가 있으면 make 가 맡는다"; rmw; }
+  assert_eq "$(runners "$W")" "make" "Makefile test: 가 있으면 make 가 맡는다"
+  rm "$W/Makefile"; : > "$W/Cargo.toml"
+  assert_eq "$(runners "$W")" "cargo" "Cargo.toml 이 있으면 cargo 가 맡는다"; rmw; }
 case_detect_zero() { mkw; local out rc; out=$(bash "$RTS" detect "$W"); rc=$?
   assert_eq "$rc:$out" "0:" "어댑터 0개는 빈 출력 + exit 0"; rmw; }
 case_detect_polyglot() { mkw; : > "$W/go.mod"; : > "$W/Cargo.toml"; mkdir -p "$W/tests"; : > "$W/tests/test_a.py"

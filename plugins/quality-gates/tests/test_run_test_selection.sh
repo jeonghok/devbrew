@@ -156,8 +156,9 @@ case_node_claims_and_runs() {
     assert_eq "$(row_of "$REPO/rows.tsv" tests/gone.test.mjs)" "absent	-	per-unit" "node: 없는 파일은 absent"
     assert_eq "$(row_of "$REPO/rows.tsv" 'app/[id]/x.test.mjs')" "fail	1	per-unit" "node: 대괄호 경로도 실제로 돌린다"
     assert_eq "$(row_of "$REPO/rows.tsv" tests/other.test.mjs)" "unrun	-	per-unit" "node: 맡지 않는 파일(기준선의 vitest 판)은 실패가 아니라 unrun"
-    bash "$RTS" run "$TREE" node bulk "$REPO/bulk.tsv" 'app/[id]/x.test.mjs' tests/ok.test.mjs 2>/dev/null
+    bash "$RTS" run "$TREE" node bulk "$REPO/bulk.tsv" 'app/[id]/x.test.mjs' tests/ok.test.mjs tests/other.test.mjs 2>/dev/null
     assert_eq "$(row_of "$REPO/bulk.tsv" 'app/[id]/x.test.mjs')" "fail	1	bulk" "node: 묶어 돌려도 앞 파일의 실패가 남는다"
+    assert_eq "$(row_of "$REPO/bulk.tsv" tests/other.test.mjs)" "unrun	-	bulk" "node: 묶어 돌릴 때도 맡지 않는 파일은 unrun"
   else
     note "  - node 가 없어 실행 확인을 건너뛴다"
   fi
