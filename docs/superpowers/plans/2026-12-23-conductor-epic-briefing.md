@@ -291,7 +291,7 @@ git add plugins/spec-distill && git commit -m "chore(spec-distill): 판을 올�
 
 - [ ] **Step 3: AC 를 하나씩 확인한다**
 
-마지막 전체 리뷰가 AC1–AC8 마다 `AC1: 구현됨 — 근거` 꼴로 답하게 하고, 설계문서 「있는 것 검토」 가 고른 것(팀 형식 「방향 확인」 · brainstorming 의 첫 메시지 · 시작 줄) 위에서 만들었는지도 묻는다. 보고는 git 이 추적하지 않는 파일에 둔다. AC8 은 `미룸` 이다 — 설계문서 `## 미룸` 표에 항목 · 이유 · 받는 곳을 올린 뒤 아래를 돌린다. 이 스크립트는 `roadmap:` 이 없는 설계문서의 받는 곳으로 `#<번호>` 만 받는다. 경고가 나면 사용자에게 그대로 보인다.
+마지막 전체 리뷰가 AC1–AC8 마다 `AC1: 구현됨 — 근거` 꼴로 답하게 하고, 설계문서 「있는 것 검토」 가 고른 것(팀 형식 「방향 확인」 · brainstorming 의 첫 메시지 · 시작 줄) 위에서 만들었는지도 묻는다. 보고는 git 이 추적하지 않는 파일에 둔다. AC8 은 `미룸` 이고 받는 곳은 #511 이다(설계문서 `## 미룸` 표에 올렸다). 아래를 돌린다. 이 스크립트는 `roadmap:` 이 없는 설계문서의 받는 곳으로 `#<번호>` 만 받는다. 경고가 나면 사용자에게 그대로 보인다.
 
 ```bash
 python3 plugins/spec-distill/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-23-conductor-epic-briefing-design.md <보고 파일>
@@ -299,9 +299,9 @@ python3 plugins/spec-distill/scripts/check_bundle_coverage.py --impl docs/superp
 
 - [ ] **Step 4: PR 을 준비한다**
 
-push 와 PR 만들기는 사용자가 정한다. PR 본문에 싣는 것:
+사용자가 2026-12-23 에 미리 승인했다 — 새로 실패하는 테스트가 없으면 push 하고 PR 을 열고, 그 PR 에 `/quality-gates:quality-pipeline` 을 한 번 돌린다. 머지는 사용자가 한다. 구현은 이 세션이 직접 하고 마지막에 새 리뷰어 하나가 전체를 본다(executing-plans). PR 본문에 싣는 것:
 
 - 「테스트할 자리」 표
-- AC8 을 아직 보지 않았다는 것 — 머지된 판으로 다음 에픽을 시작할 때 본다
+- AC8 을 아직 보지 않았다는 것 — 머지된 판으로 다음 에픽을 시작할 때 본다(#511)
 - `plugins/spec-distill/tests/evals` 에 이번에 고친 파일을 지키는 케이스가 있는지 찾아본 결과
 - `skills/context-build` · `skills/roadmap-draft` 를 고칠 다른 로드맵(E9 · E10)이 배경을 붙이라는 줄을 남겨 두어야 한다는 것. 두 세션이 열려 있으면 PR 을 열 때 알린다
