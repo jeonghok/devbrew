@@ -565,7 +565,7 @@ echo "CRITIC_AGENT=$CRITIC_AGENT"
 
 ```bash
 PR="${CLAUDE_PLUGIN_ROOT}"; [ -n "$PR" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$PR/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$PR/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 
@@ -575,7 +575,7 @@ Agent({
   subagent_type: "spec-distill:doc-critic-web",
   // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-closed
   // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] doc-critic-web: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
   prompt: "<document>${DOCUMENT}</document>
@@ -589,7 +589,7 @@ Agent({
 
 ```bash
 PR="${CLAUDE_PLUGIN_ROOT}"; [ -n "$PR" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$PR/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$PR/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 
@@ -599,7 +599,7 @@ Agent({
   subagent_type: "spec-distill:doc-critic",
   // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-closed
   // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] doc-critic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
   prompt: "<document>${DOCUMENT}</document>
@@ -617,7 +617,7 @@ Agent({
 
 ```bash
 PR="${CLAUDE_PLUGIN_ROOT}"; [ -n "$PR" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$PR/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$PR/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 
@@ -627,7 +627,7 @@ Agent({
   subagent_type: "spec-distill:doc-recritic",
   // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-open
   // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] doc-recritic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
   prompt: "<document>${DOCUMENT}</document>

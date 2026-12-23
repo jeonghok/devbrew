@@ -127,18 +127,19 @@ USED='설계문서 ## 있는 것 검토 절이 고른 것을 실제로 썼는지
 assert_contains "$BSS" "$USED" "있는 것 먼저: brief 지시 파일의 마지막 전체 리뷰가 고른 것을 썼는지 묻는다"
 assert_not_contains "$BL" "$USED" "있는 것 먼저: 그 묻는 구절은 brief 줄에 글자로 없다(양성 짝: 위 단언)"
 assert_contains "$EL" "$USED" "있는 것 먼저: 에픽 넘김 줄의 마지막 전체 리뷰가 고른 것을 썼는지 묻는다"
-# 모델 등급(설계 §6 · AC12) — superpowers 낱말 읽기 · 등급 두 칸 · 등급 옮기기 · 가벼운 등급 문장 넷은 brief 지시 파일과 에픽 넘김 줄이 같은 글자로 싣는다(네 자리 전부 · 차례 · 개수: test_model_routing_docs.py)
+# 모델 등급(설계 §6 · AC12) — superpowers 낱말 읽기 · 등급 두 칸 · 등급 옮기기 · 가벼운 등급 · 리더 모델 문장 다섯은 brief 지시 파일과 에픽 넘김 줄이 같은 글자로 싣는다(네 자리 전부 · 차례 · 개수: test_model_routing_docs.py)
 n_mt=0
 for lit in 'superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센(superpowers 의 standard 는 등급 키 standard 가 아니라 strong 이다), most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다.' \
-           '하위 agent 를 띄울 때마다 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/model_tier.py tier 뒤에 등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)를 붙여 읽어 그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다).' \
+           '하위 agent 를 띄울 때마다 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/model_tier.py tier 뒤에 등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)와 --leader 리더 모델(보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름)을 붙여 읽어 그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(모듈이 값을 내지 못하면 두 칸을 빼고 그 사유 줄을 보인다).' \
            '기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 고른 등급과 이유를 한 줄 알린다.' \
-           '가벼운 등급은 사람이 명시한 일에만 쓴다.'; do
+           '가벼운 등급은 사람이 명시한 일에만 쓴다.' \
+           '등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 모듈이 낸 값을 쓰고 그 줄을 사용자에게 보인다. 모듈이 낮춘 일에 더 높은 모델은 사용자가 쓰라고 말했을 때만 싣고, 막혀서 올릴 한 칸 위를 모듈이 낮추면 올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.'; do
   n_mt=$((n_mt + 1))
   assert_contains "$BSS" "$lit" "모델 등급: brief 지시 파일의 문장 ${n_mt}"
   assert_contains "$EL" "$lit" "모델 등급: 에픽 넘김 줄이 brief 지시 파일과 같은 글자 — 문장 ${n_mt}"
   assert_not_contains "$BL" "$lit" "모델 등급: brief 줄은 지시 파일을 가리킬 뿐 문장 ${n_mt} 을 글자로 싣지 않는다(양성 짝: 위 단언)"
 done
-assert_eq "$n_mt" "4" "모델 등급(양성 대조): 문장 넷을 대조했다"
+assert_eq "$n_mt" "5" "모델 등급(양성 대조): 문장 다섯을 대조했다"
 # 설계 3 — 상태 파일 reference · 템플릿은 확정이 일어나는 자리를 선택지 이름으로 적는다(번호 ①/② 없음)
 SF="$SD/skills/context-build/references/state-file.md"
 assert_contains "$(flat "$SF")" '(「확정하고 이어서 …」 · 기타 칸 「/new 후」 · 「나눈 일 ①」 와 B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 뒤, 「brief만 종료」 와 B-1 의 「brief만 종료」 는 종료 안내 직전)' "설계 3: 상태 파일 reference 의 끝낼 때가 선택지 이름으로 적힌다"

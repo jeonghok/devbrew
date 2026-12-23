@@ -58,6 +58,8 @@ MODEL_LINE = 'model: "<tier_line 의 첫 낱말>",'
 EFFORT_LINE = 'effort: "<tier_line 의 둘째 낱말>",'
 FALLBACK = ('echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 '
             '띄운다(위 사유)."')
+# 맨 위 리더의 모델을 어디서 얻는지 — 부르는 줄 끝에 함께 둔다(설계 2026-12-23-leader-model-cap)
+LEADER_NOTE = "  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름"
 OPEN = re.compile(r"^\s*(`{3,})([A-Za-z0-9_-]*)\s*$")
 # 값의 따옴표는 없어도 된다(`subagent_type: spec-distill:foo`). `<…>` 자리표가 든 이름도 센다.
 SUBAGENT = re.compile(r"""subagent_type["']?\s*[:=]\s*["']?([\w:.<>-]+)["']?""")
@@ -115,7 +117,7 @@ def check_site(path, sub, tier, judge, fl, idx, text, bad):
     n_notice = joined.count("[모델 등급] ")
     if n_notice != 1:
         bad.append("%s — 펜스에 `[모델 등급] ` 이 %d번(정확히 1)" % (where, n_notice))
-    for need in ("[모델 등급] ", "→ <고른 등급> — <이유>", "설정을 읽지 못했으면 두 칸을 뺀다"):
+    for need in ("[모델 등급] ", "→ <고른 등급> — <이유>", "등급 모듈이 값을 내지 못했으면 두 칸을 뺀다"):
         if need not in joined:
             bad.append("%s — 「%s」 가 없다" % (where, need))
     if judge == "판정" and FLOOR not in joined:
@@ -128,14 +130,14 @@ def check_site(path, sub, tier, judge, fl, idx, text, bad):
     prev = [l.strip() for l in fl[idx - 1][2] if l.strip()]
     g = GUARD.match(prev[0]) if prev else None
     if SD_DEF.search(text) and not g:
-        tl = ('tier_line="$(python3 "<SD>"/scripts/model_tier.py tier %s)" '
-              '|| tier_line=""' % tier)
+        tl = ('tier_line="$(python3 "<SD>"/scripts/model_tier.py tier %s --leader "<리더 모델>")" '
+              '|| tier_line=""%s' % (tier, LEADER_NOTE))
     elif not g or g.group(1) != g.group(2):
         bad.append("%s — 앞 bash 펜스의 첫 줄이 루트 가드가 아니다" % where)
         return
     else:
-        tl = ('tier_line="$(python3 "$%s/scripts/model_tier.py" tier %s)" '
-              '|| tier_line=""' % (g.group(1), tier))
+        tl = ('tier_line="$(python3 "$%s/scripts/model_tier.py" tier %s --leader "<리더 모델>")" '
+              '|| tier_line=""%s' % (g.group(1), tier, LEADER_NOTE))
     note = ('[ -n "$tier_line" ] && echo "등급 %s: $tier_line" || %s'
             % (tier, FALLBACK))
     if tl not in prev:
@@ -240,14 +242,30 @@ with open(path, encoding="utf-8") as fh:
     lines = fh.read().split("\n")
 at = next(i for i, l in enumerate(lines) if '"%s"' % sub in l)
 k = next(i for i in range(at, -1, -1) if 'model_tier.py" tier ' in lines[i])
-lines[k] = re.sub(r"tier (top|strong|standard|light)\)",
-                  lambda m: "tier %s)" % ("standard" if m.group(1) != "standard" else "top"), lines[k])
+lines[k] = re.sub(r"tier (top|strong|standard|light) --leader",
+                  lambda m: "tier %s --leader" % ("standard" if m.group(1) != "standard" else "top"), lines[k])
 with open(out, "w", encoding="utf-8") as fh:
     fh.write("\n".join(lines))
 PY
 run_check "$TSV" "$first_file" "$TMPD/bash-tier.md"
 assert_eq "$chk_rc" "4" "대조: 앞 bash 펜스가 다른 등급을 물으면 RED"
 assert_contains "$(cat "$TMPD/out.txt")" "앞 bash 펜스에 줄이 없다" "대조: 그 RED 의 사유가 bash 펜스의 등급 줄이다"
+
+# 1c) 그 자리 바로 앞 bash 펜스가 리더 모델을 넘기지 않는 사본
+PYTHONDONTWRITEBYTECODE=1 python3 - "$first_file" "$first_sub" "$TMPD/no-leader.md" <<'PY'
+import sys
+path, sub, out = sys.argv[1:4]
+with open(path, encoding="utf-8") as fh:
+    lines = fh.read().split("\n")
+at = next(i for i, l in enumerate(lines) if '"%s"' % sub in l)
+k = next(i for i in range(at, -1, -1) if 'model_tier.py" tier ' in lines[i])
+lines[k] = lines[k].replace(' --leader "<리더 모델>"', "", 1)
+with open(out, "w", encoding="utf-8") as fh:
+    fh.write("\n".join(lines))
+PY
+run_check "$TSV" "$first_file" "$TMPD/no-leader.md"
+assert_eq "$chk_rc" "4" "대조: 앞 bash 펜스가 리더 모델을 넘기지 않으면 RED"
+assert_contains "$(cat "$TMPD/out.txt")" "앞 bash 펜스에 줄이 없다" "대조: 그 RED 의 사유가 등급 줄이다"
 
 # 2) tsv 에 없는 subagent_type 펜스를 더한 사본
 { cat "$first_file"; printf '\n```\nAgent({ subagent_type: "spec-distill:zz-probe" })\n```\n'; } > "$TMPD/extra.md"
@@ -331,7 +349,7 @@ assert_grep "$(cat "$TMPD/out.txt")" 'security-reviewer — Agent\( 뒤 `effort`
 note "── qg: 리뷰어 모델 알림 줄 (Step 3 첫 펜스를 실제로 돌린다)"
 S3F="$TMPD/s3-fence.sh"
 awk '/^### Step 3 — reviewers$/{s=1;next} s&&/^```bash$/{f=1;next} f&&/^```$/{exit} f' "$qg_file" > "$S3F"
-assert_grep "$(cat "$S3F")" 'tier_line="\$\(python3 "\$QG/scripts/model_tier\.py" tier strong 2>/dev/null\)"' "Step 3 첫 펜스가 등급 모듈로 센 등급을 묻는다"
+assert_grep "$(cat "$S3F")" 'tier_line="\$\(python3 "\$QG/scripts/model_tier\.py" tier strong --leader "<리더 모델>" 2>/dev/null\)"' "Step 3 첫 펜스가 등급 모듈로 센 등급을 묻는다"
 assert_not_grep "$(cat "$qg_file")" 'CLAUDE_CODE_SUBAGENT_MODEL' "quality-pipeline 이 CLAUDE_CODE_SUBAGENT_MODEL 을 읽지 않는다"
 G="$TMPD/repo"; mkdir -p "$G" "$TMPD/cfg-ok" "$TMPD/cfg-bad"
 git init -q "$G"
@@ -345,6 +363,43 @@ bad_line="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-bad" CLAUDE_PLUGIN_ROOT="$RO
 assert_contains "$bad_line" "> [quality-gates] 리뷰어 모델: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — " "설정을 읽지 못하면 agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델이라고 알린다"
 assert_contains "$bad_line" "zz-not-a-model" "그 알림 줄이 등급 모듈의 사유를 싣는다"
 
+# 리더 모델보다 높아 낮춘 값과 그 줄이 알림에 보인다(leader-model-cap AC4). 자리표는 모델이 채우는 자리라 여기서 opus 로 채운다.
+mkdir -p "$TMPD/cfg-high"
+printf -- '---\nmodel_strong: fable\n---\n' > "$TMPD/cfg-high/devbrew.md"
+sed 's/<리더 모델>/opus/g' "$S3F" > "$TMPD/s3-opus.sh"
+s3_opus() { (cd "$G" && CLAUDE_CONFIG_DIR="$1" CLAUDE_PLUGIN_ROOT="$ROOT/plugins/quality-gates" PYTHONDONTWRITEBYTECODE=1 bash "$TMPD/s3-opus.sh" 2>/dev/null); }
+cap_out="$(s3_opus "$TMPD/cfg-high")"
+assert_contains "$cap_out" "> [quality-gates] 리뷰어 모델: opus · " "리더 모델보다 높으면 알림 줄이 낮춘 모델을 보인다"
+assert_contains "$cap_out" "> [quality-gates] 리더 모델보다 높아 낮췄다: fable → opus(리더 모델 opus)" "낮췄다는 줄을 사용자에게 보인다"
+same_out="$(s3_opus "$TMPD/cfg-ok")"
+assert_contains "$same_out" "리뷰어 모델: ${want%% *}" "대조: 낮출 것이 없어도 알림 줄은 나온다"
+assert_not_contains "$same_out" "리더 모델보다 높아" "대조: 낮추지 않았으면 그 줄이 없다"
+bad_opus="$(s3_opus "$TMPD/cfg-bad")"
+assert_contains "$bad_opus" "> [quality-gates] 리뷰어 모델: opus · 추론 강도 high(등급 센(strong) · 값의 출처: " "설정을 읽지 못해도 리더가 Opus 면 알림 줄이 Opus 를 보인다"
+assert_contains "$(printf '%s\n' "$bad_opus" | grep -F '> [quality-gates] 리더 모델로 띄운다: ')" "zz-not-a-model" "그 줄이 설정의 무엇이 틀렸는지 함께 보인다"
+# 사용자가 말한 모델 — 실제로 띄우는 모델을 알리고, 낮췄다고 하지 않는다
+sed 's/^named=""/named="fable"/' "$TMPD/s3-opus.sh" > "$TMPD/s3-named.sh"
+cmp -s "$TMPD/s3-opus.sh" "$TMPD/s3-named.sh" && no "펜스에 named 칸이 없다 — 아래 판정이 공허하다" || ok "펜스의 named 칸을 채웠다"
+s3_run() { (cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/$2" CLAUDE_PLUGIN_ROOT="$ROOT/plugins/quality-gates" PYTHONDONTWRITEBYTECODE=1 bash "$TMPD/$1" 2>/dev/null | grep '^> '); }
+named_out="$(s3_run s3-named.sh cfg-high)"
+assert_contains "$named_out" "> [quality-gates] 리뷰어 모델: fable · 추론 강도 high(사용자가 말함" "사용자가 말한 모델을 알린다"
+assert_not_contains "$named_out" "낮췄다" "사용자가 말한 모델로 띄우면 낮췄다고 하지 않는다"
+assert_not_contains "$named_out" "그 밖의 리뷰어" "모든 리뷰어에 말했으면 나머지 줄이 없다"
+# 일부 리뷰어에만 말했다 — 나머지는 등급 표대로 돌고, 그 모델과 낮춘 줄이 그대로 보인다
+sed 's/^named_for=""/named_for="security-reviewer"/' "$TMPD/s3-named.sh" > "$TMPD/s3-some.sh"
+cmp -s "$TMPD/s3-named.sh" "$TMPD/s3-some.sh" && no "펜스에 named_for 칸이 없다 — 아래 판정이 공허하다" || ok "펜스의 named_for 칸을 채웠다"
+some_out="$(s3_run s3-some.sh cfg-high)"
+assert_contains "$some_out" "리뷰어 모델: fable · 추론 강도 high(사용자가 말함 — security-reviewer)" "말한 모델을 그 리뷰어 이름과 함께 알린다"
+assert_contains "$some_out" "> [quality-gates] 그 밖의 리뷰어 모델: opus · " "나머지 리뷰어가 도는 모델을 따로 알린다"
+assert_contains "$some_out" "> [quality-gates] 리더 모델보다 높아 낮췄다: fable → opus" "나머지 리뷰어를 낮췄다는 줄이 남는다"
+# 설정을 읽지 못한 까닭은 말한 모델이 있어도 사라지지 않는다 — 리더가 Opus(모듈이 값을 냄) · Fable(내지 못함)
+sed 's/tier strong --leader "opus"/tier strong --leader "fable"/g' "$TMPD/s3-named.sh" > "$TMPD/s3-named-fable.sh"
+cmp -s "$TMPD/s3-named.sh" "$TMPD/s3-named-fable.sh" && no "리더를 fable 로 바꾸지 못했다 — 아래 판정이 공허하다" || ok "리더를 fable 로 바꿨다"
+for s in s3-named.sh s3-named-fable.sh s3-some.sh; do
+  assert_contains "$(s3_run "$s" cfg-bad)" "zz-not-a-model" "$s: 설정의 무엇이 틀렸는지 보인다"
+done
+assert_not_contains "$(s3_run s3-named.sh cfg-bad)" "opus 를 낸다" "모든 리뷰어에 말했으면 opus 로 띄운다고 하지 않는다"
+
 # #416-12 — 해결자가 없는 설치본(등급 모듈만 있는 폴더)은 알림 줄에 「다시 설치」 를 싣고, 형제가 갖춰진 폴더는 싣지 않는다.
 mkdir -p "$TMPD/qg-broken/scripts" "$TMPD/qg-full/scripts"
 cp -L "$ROOT/plugins/quality-gates/scripts/model_tier.py" "$TMPD/qg-broken/scripts/"
@@ -356,6 +411,39 @@ assert_contains "$broken_line" "플러그인을 다시 설치하면 고쳐진다
 full_line="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-ok" CLAUDE_PLUGIN_ROOT="$TMPD/qg-full" PYTHONDONTWRITEBYTECODE=1 bash "$S3F" 2>/dev/null | grep '리뷰어 모델:')"
 assert_contains "$full_line" "리뷰어 모델: ${want%% *}" "대조: 형제가 갖춰진 설치본의 알림 줄은 등급 모듈의 모델을 보인다"
 assert_not_contains "$full_line" "다시 설치" "대조: 그 줄에 다시 설치가 없다"
+
+note "── 등급 모듈을 부르는 모든 자리가 리더 모델을 넘긴다(leader-model-cap AC5)"
+# 펜스만이 아니라 글 속의 명령(넘김 글 · 지휘 지침)도 센다. 부르는 말 뒤 같은 줄 90자 안에 --leader 가 있어야 한다.
+cat > "$TMPD/leader.py" <<'PY'
+import re
+import sys
+n = 0
+bad = []
+for path in open(sys.argv[1], encoding="utf-8").read().split():
+    for i, line in enumerate(open(path, encoding="utf-8"), 1):
+        for m in re.finditer(r'model_tier\.py"? tier', line):
+            n += 1
+            if "--leader" not in line[m.end():m.end() + 90]:
+                bad.append("%s:%d" % (path, i))
+print("calls=%d" % n)
+for b in bad:
+    print("  ✗ 리더 모델을 넘기지 않는다 — " + b)
+sys.exit(4 if bad else 0)
+PY
+ld_rc=0; ld_out="$(PYTHONDONTWRITEBYTECODE=1 python3 "$TMPD/leader.py" "$TMPD/scan.txt")" || ld_rc=$?
+note "$ld_out"
+assert_eq "$ld_rc" "0" "등급 모듈을 부르는 자리가 모두 --leader 를 넘긴다"
+[ "$(printf '%s\n' "$ld_out" | sed -n 's/^calls=//p')" -gt "$n_rows" ] && ok "센 자리가 dispatch 펜스보다 많다(글 속의 명령도 셌다)" || no "글 속의 명령을 세지 못했다 — 위 판정이 공허하다"
+sed 's/ --leader "<리더 모델>"//' plugins/spec-distill/references/conductor-dispatch.md > "$TMPD/cd-no-leader.md"
+printf '%s\n' "$TMPD/cd-no-leader.md" > "$TMPD/scan-one.txt"
+ld_rc=0; PYTHONDONTWRITEBYTECODE=1 python3 "$TMPD/leader.py" "$TMPD/scan-one.txt" > "$TMPD/ld.txt" || ld_rc=$?
+assert_eq "$ld_rc" "4" "대조: 글 속의 명령에서 --leader 를 지우면 RED"
+
+assert_contains "$(grep -F '리뷰어 모델 알림 줄은 늘 찍는다' "$qg_file")" '리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)' "등급을 옮긴 자리에서 낮췄을 때도 그 줄을 보이라고 한다"
+
+note "── 규칙 문서: 리더보다 높은 모델(leader-model-cap AC8)"
+assert_contains "$(cat docs/plugin-authoring.md)" '리더의 모델보다 높으면 리더의 모델로 낮춘다' "plugin-authoring 이 리더보다 높은 모델을 낮추라고 한다"
+assert_contains "$(cat docs/plugin-authoring.md)" '`--leader`' "plugin-authoring 이 띄우는 자리에 --leader 를 넘기라고 한다"
 
 note "── qg: 외부 리뷰어 문장 · README"
 assert_not_contains "$(cat "$qg_file")" 'Do not thread a' "외부 dispatch 에 모델을 싣지 말라는 옛 문장이 없다"
