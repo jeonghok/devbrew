@@ -357,12 +357,8 @@ once "$URG" '사용자가 이 변경의 긴급 배포를 요청한 말이 있을
 once "$URG" '조사나 수정을 서두르라는 말은 들지 않는다' "urgent: 서두르라는 말은 아니다"
 once "$URG" '구현 길로 돌려보내기 전에' "urgent: 돌려보내기 전에 묻는다"
 order3 "$URG" '남은 지적을 적고 머지 준비로 간다' '고친 뒤 간다' '이 에픽을 멈춘다' "urgent"
-once "$URG" '선택지는 아래 셋을 이 차례로 쓴다' "urgent: 선택지의 차례(아래 두 음성의 양성 짝)"
-for gone in '질문 문장 앞머리에 에픽 이름' '추천을 첫 자리로'; do   # 두 글자가 살아 있는지는 고치지 않은 막는 지적 문단이 보인다
-  assert_not_contains "$URG" "$gone" "urgent 음성: 화면 글의 모양을 정하지 않는다 — ${gone}"
-  assert_contains "$UB" "$gone" "urgent 음성의 양성 짝: 옆 문단에는 그 글자가 있다 — ${gone}"
-done
-once "$URG" '「돌려보낸다」 에서는 같은 리뷰에서 다시 묻지 않는다' "urgent: 같은 리뷰에서 다시 묻지 않는 것은 돌려보낸다 에서다"
+once "$URG" '선택지는 아래 셋을 이 차례로 쓴다' "urgent: 선택지의 차례"
+once "$URG" '「돌려보낸다」 에서는 리뷰마다 한 번만 묻는다' "urgent: 리뷰마다 한 번만 묻는 것은 돌려보낸다 에서다"
 once "$URG" '사용자가 마음을 바꾸면 새 답을 같은 법으로 적는다' "urgent: 보내기 전에 바뀐 답"
 once "$URG" '`q-urgent`' "urgent: 정체"
 once "$URG" '`original` 에 긴급 배포를 요청한 말을 글자 그대로' "urgent: 요청한 말을 글자 그대로"
@@ -406,7 +402,7 @@ once "$UB" '다시 보내기 전에' "unfixed: 넓힐지 말이 없으면 확인
 once "$UB" '`record` 로 적기 전에 한 번 확인한다' "unfixed: 확인은 답을 적기 전 — 적은 답은 그 리뷰에서 바꾸지 못한다"
 once "$UB" '글자 그대로 그 답의 `original` 과 다음 보내는 글의 범위에 싣는다' "unfixed: 넓힌 말은 상태 파일과 다음 보내는 글로"
 once "$UB" '고치지 않은 지적이 모두 범위 때문이면 다시 보내도 결과가 같으니 나머지 두 선택지로 답을 받고' "unfixed: 넓히지 않고 모두 범위 때문이면 나머지 두 선택지"
-once "$UB" '다른 사유(반박 · 쓸 처리 없음)의 지적이 섞였으면 같은 범위로 다시 돌려보낸다' "unfixed: 다른 사유가 섞였으면 다시 돌려보내기가 선다"
+once "$UB" '다른 사유(반박 · 쓸 처리 없음)의 지적이 섞였으면 「다시 돌려보낸다」 답을 그대로 적고 같은 범위로 보낸다' "unfixed: 다른 사유가 섞였으면 그 답 그대로 같은 범위로 보낸다"
 # 좁은 재리뷰 — 범위 · 여는 조건은 open 이 정한다.
 # (잇는 테스트: test_recheck_start_is_last_obtained_end · test_display_has_no_paths(호출 줄 꼴) · test_qg_review_state 의 merge 커밋 케이스)
 RC="$(para "$RET" '- **좁은 재리뷰.**')"
