@@ -386,7 +386,10 @@ AC3 · AC4 · AC16 · AC19 를 맡는다. 모델이 따르는 글이다.
 - 표를 화면에 보여 승인받지 않는다.
 - 의도와 범위 칸은 brief 의 Goal · Non-goal, 또는 설계문서의 제목과 목표에서 한 줄로 쓴다. 경로 예약은 brief 의 조사 근거나 설계문서가 고친다고 적은 경로이고, 모르면 `없음` 이다.
 - 끝 게이트의 둘째 질문에서 다른 다음 단계를 골랐으면 그 흐름과 산출물을 `--flow` · `--output` 으로 넘긴다.
-- 전용 worktree 의 자리는 걸음 3 의 에픽 worktree 와 같은 규칙으로 정한다(`conductor_ledger.py worktree-path`, 거절되면 자기 worktree 안쪽).
+- 전용 worktree 의 자리는 걸음 3 의 에픽 worktree 와 같은 규칙으로 정한다 — 먼저 `conductor_ledger.py worktree-path` 가 낸 자리다.
+  - 만들기가 거절되거나, 만든 자리에서 git 이 막히면(2026-12-23 실측 — 리더 worktree 바깥에 `git worktree add` 는 됐고 그 뒤 그 자리의 git 명령이 막혔다) 자기 worktree 안쪽에 다시 만든다.
+  - 다시 만들기 전에 앞서 만든 빈 worktree 와 브랜치를 치운다. 그 자리에 커밋하지 않은 변경이 있으면 치우지 않고 경로를 보인다.
+  - 안쪽에서도 막히면 사유와 다음에 칠 줄을 보이고 멈춘다(「되지 않을 때」).
 - `--origin` 에 넘기는 첫 요청 글은 비밀값으로 보이는 값을 지금 규칙(`<REDACTED…>`)으로 가린 뒤 쓴다.
 - 설계문서의 승인 줄은 지금 있는 승인 줄 펜스(`roadmap-approval`)로 적는다. `roadmap:` 줄이 있어야 그 펜스가 돌므로 `link-spec` 이 먼저다.
 
@@ -409,7 +412,7 @@ AC3 · AC4 · AC16 · AC19 를 맡는다. 모델이 따르는 글이다.
 - 「여기서 계속」: 첫 선택지처럼 가되 로드맵 PR 의 머지는 묻는다. 기타 칸에 머지해도 된다고 함께 적었으면 묻지 않는다(위 (나)도 맞을 때).
 - 「/new 후」: 문서 커밋 · 만들기 · PR 열기까지 한다. 머지는 기타 칸에 동의가 없으면 묻는다.
   - 머지됐으면 「리더로 넘기기」 의 정리(`release`)를 한 뒤, 리더를 부르는 대신 `/new` 와 `/spec-distill:epic-conductor <로드맵 절대경로>` 두 줄을 보이고 멈춘다.
-  - 머지되지 않았으면 머지한 뒤에 그 두 줄을 치라고 알린다. 정리는 리더가 걸음 3 에서 잇는다(아래 `conducting-step-3.md`).
+  - 머지되지 않았으면 머지한 뒤에 그 두 줄을 치라고 알린다. 정리는 리더가 걸음 3 에서 잇는다(아래 `conducting-step-3.md` — 하나짜리 로드맵에만 거는 문장).
   - 둘째 줄은 brainstorming 줄이나 writing-plans 줄이 아니다.
 
 `## 되지 않을 때`
@@ -429,7 +432,7 @@ AC3 · AC4 · AC16 · AC19 를 맡는다. 모델이 따르는 글이다.
 | `proceed-gate.md` | `## 넘김 표` 의 「컨텍스트 쌓기 → brainstorming (하나짜리 brief)」 행 | 넘김을 「컨텍스트 쌓기 → 리더 (하나짜리 brief)」 로, 게이트 꼴에 하나짜리 로드맵을 거친다는 것과 `single-roadmap.md` 를 적는다. 리더를 쓸 수 없는 레포는 brainstorming 이다 |
 | `proceed-gate.md` | 「spec 리뷰 → 계획 (로드맵 에픽 아님 · 리더 세션 없음)」 행 | 넘김을 「spec 리뷰 → 리더 (로드맵 에픽 아님 · 리더 세션 없음)」 로. 같은 예외 |
 | `proceed-gate.md` | 「이어 가는 게이트 — 선택지 셋」 문단 | 첫 선택지가 머지까지 밝히는 게이트에서는 「여기서 계속」 이 이어 가되 머지는 묻는다는 예외 한 문장 |
-| `conducting-step-3.md` | 「에픽 worktree」 항목 | 브랜치만 있고 그 브랜치를 쥔 worktree 가 없으면 `-b` 없이 그 브랜치로 만든다. 그 브랜치를 쥔 worktree 가 이 세션이 지금 선 자리면 `single_roadmap.py release` 로 놓은 뒤 새로 만든다 — `KEPT` 면 멈춰 보인다. 그때 이 로드맵을 실었던 브랜치(`<접두>roadmap-<주제>`)를 쥔 worktree 가 남아 있으면 `--roadmap-worktree` 로 함께 넘긴다(사용자가 직접 머지했거나 새 세션에서 이어 온 경우) |
+| `conducting-step-3.md` | 「에픽 worktree」 항목 | 브랜치만 있고 그 브랜치를 쥔 worktree 가 없으면 `-b` 없이 그 브랜치로 만든다(모든 로드맵). 하나짜리 로드맵에서만 — 로드맵 머리의 `source_brief` 가 가리키는 brief 에 `분해됨` 줄이 없을 때만 — 그 브랜치를 쥔 worktree 가 이 세션이 지금 선 자리면 `single_roadmap.py release` 로 놓은 뒤 새로 만든다(`KEPT` 면 멈춰 보인다). 나눈 일은 지금 글 그대로 이미 있는 worktree 를 쓴다. 놓을 때 이 로드맵을 실었던 브랜치(`<접두>roadmap-<주제>`)를 쥔 worktree 가 남아 있으면 `--roadmap-worktree` 로 함께 넘긴다(사용자가 직접 머지했거나 새 세션에서 이어 온 경우) |
 | `pr-merge.md` | 「2. 머지 묻기」 | 하나짜리 일은 `single-roadmap.md` 「올리기와 머지」 의 조건이 맞으면 이 질문을 건너뛴다. 나눈 일은 지금 그대로다 |
 
 - [ ] **Step 1: 글을 지키는 확인을 쓴다**
@@ -458,6 +461,14 @@ class Reference(unittest.TestCase):
         # 깨지면: 놓은 작업 브랜치로 에픽 worktree 를 만들지 못한다
         self.assertIn("`-b` 없이", STEP3)
         self.assertIn("single_roadmap.py", STEP3)
+
+    def test_release_at_step_three_is_only_for_single_roadmaps(self):
+        # 깨지면: 나눈 일의 리더가 쓰던 에픽 worktree 를 놓아 버린다(나눈 일의 동작이 바뀐다)
+        self.assertIn("분해됨", sentence_with(STEP3, "single_roadmap.py"))
+
+    def test_roadmap_worktree_falls_back_inside_when_git_is_blocked(self):
+        # 깨지면: 격리된 worktree 안의 세션이 만들기는 됐는데 git 이 막힌 자리에서 그대로 멈춘다
+        self.assertIn("안쪽", paragraph_with(section(DOC, "## 만들기"), "git 이 막히면"))
 ```
 
 - [ ] **Step 2: 실패를 보고, 위 규칙대로 글을 쓴다**
@@ -689,6 +700,6 @@ Expected: 첫 줄과 경고를 그대로 리더에게 돌려준다. 설계문서
 | AC6 | 단위 테스트(같은 브랜치 거절) + 임시 저장소에서 머지 직후 단계 | Task 2 Step 3 · Task 4 Step 4 |
 | AC7 | 임시 저장소에서 두 펜스(건너뛴 brief 포함) + 나눈 일의 있던 단언이 그대로 | Task 4 Step 1 · Step 3 |
 | AC14 | 고친 문서를 읽는다 + 구현 대조 명령 | Task 8 Step 4 · 리더의 질문 |
-| AC16 | 임시 저장소에서 놓기 → `-b` 없이 만들기 → 정리 | Task 3 Step 4 · Task 5(걸음 3) |
+| AC16 | 임시 저장소에서 놓기 → `-b` 없이 만들기 → 정리. 걸음 3 의 놓기는 하나짜리 로드맵에만 걸린다(글 확인) | Task 3 Step 4 · Task 5(걸음 3) |
 | AC17 | 단위 테스트(옛 표 · 옛 파일) + 글 확인 + 걸어 본다 | Task 2 Step 3 · Task 6 Step 1 |
 | AC19 | 글 확인 + 걸어 본다 | Task 5 Step 1 |
