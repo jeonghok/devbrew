@@ -5,15 +5,14 @@
 지키는 것은 그 과제가 속한 팀의 규칙 파일 · 공통 규칙 파일 사본과 레포 안의 그 틀(`<플러그인 이름>/<틀 폴더>/<공통
 규칙 파일 이름>` 꼴) · 같은 팀의 다른 과제 폴더 · 자기 과제 파일(INTENT.md)의 결정 기록 밖 칸(머리 · 목표 · 지시 원문 ·
 하지 않을 것)과 결정 기록이다. 결정 기록을 받을지는 끝 판으로 정한다 — 갈라진 자리의 기록(기본 브랜치가 스스로 고친 줄
-앞까지)이 맨 앞에 그대로 있고, 기본 브랜치 쪽 판의 줄이 글자 그대로 서로의 차례대로 있어야 한다. 그 밖의 남은 변경은 과제
-브랜치가 기본 브랜치와 마지막으로 합친 자리(merge-base)의 판과 끝 판을 견준다 — 기본 브랜치를 합쳐 들어온 변경은 세지 않는다.
+앞까지)이 맨 앞에 그대로 있고, 기본 브랜치 쪽 판의 줄이 글자 그대로 서로의 차례대로 있어야 한다. 기본 브랜치 쪽 판이 여럿이고
+그 기록이 서로 다르면 판정하지 않고 검사 불가로 낸다. 그 밖의 남은 변경은 과제 브랜치가 기본 브랜치와 마지막으로 합친
+자리(merge-base)의 판과 끝 판을 견준다 — 기본 브랜치를 합쳐 들어온 변경은 세지 않는다.
 지킬 파일을 건드린 커밋 · merge 안 손 고침 · 남은 변경은 받음 뒤 변경과 같은 `roadmap_status.Git` 의 함수(`touched` ·
 `diff_names`)로 세고, 자기 커밋과 그 경로는 `log` · `show` 로 읽는다. 다른 팀 폴더는 보지 않는다. 읽기만 한다 — 받은 `git` 객체만 쓴다.
 """
 from __future__ import annotations
 
-import functools
-import itertools
 import json
 import sys
 from collections import Counter
@@ -42,8 +41,8 @@ RECORD_FORK = ("과제 파일 %s 의 결정 기록에서 %s 의 %d번째 줄 「
                "글자 그대로 있어야 한다. 그 줄을 바꾸거나 지웠거나 그 앞에 줄을 끼웠으면 그 변경을 되돌리는 커밋을 더한다")
 RECORD_MAIN = ("과제 파일 %s 의 결정 기록에서 기본 브랜치 쪽 판(커밋 %s)의 줄 「%s」 이 끝 판에 그 차례로 없다 — 기본 브랜치 쪽 판의 줄은 "
                "끝 판에 글자 그대로, 서로의 차례대로 있어야 한다. 그 줄을 바꾸거나 지웠거나 차례를 바꿨으면 그 변경을 되돌리는 커밋을 더한다")
-RECORD_BETWEEN = ("과제 파일 %s 의 결정 기록에서 %s 의 %d번째 줄 「%s」 앞에 과제 브랜치에 들어와 있는 기본 브랜치 쪽 판의 줄로 맞춰지지 않는 줄이 있다 — "
-                  "끝 판 결정 기록의 %d번째 줄 「%s」 이다. 그 줄을 갈라진 자리의 기록 뒤로 옮기거나 그 변경을 되돌리는 커밋을 더한다")
+RECORD_UNSURE = ("과제 파일 %s 의 결정 기록을 판정하지 못했다 — 과제 브랜치와 기본 브랜치의 합친 자리(merge-base) 가운데 과제 파일이 있는 %d곳의 결정 기록이 "
+                 "서로 같지 않다(커밋 %s). 기본 브랜치의 지금 끝을 과제 브랜치에 한 번 더 합친 뒤 다시 돌린다")
 AT_FORK = "과제 브랜치가 갈라진 자리(커밋 %s)"
 AT_CREATOR = "과제 파일을 처음 더한 커밋 %s"
 NO_PARENT = "과제 브랜치가 갈라진 자리 — 이 레포에서 커밋 %s 에 부모가 없어 정하지 못했다"
@@ -305,141 +304,26 @@ class _Versions:
         return hand, made, lost
 
 
-def _common(old: list, new: list) -> list:
-    """best[i][j] — old[i:] 와 new[j:] 의 가장 긴 공통 부분 차례의 길이."""
-    return _table(tuple(old), tuple(new))
-
-
-@functools.lru_cache(maxsize=64)
-def _table(old: tuple, new: tuple) -> list:
-    best = [[0] * (len(new) + 1) for _ in range(len(old) + 1)]
-    for i in range(len(old) - 1, -1, -1):
-        for j in range(len(new) - 1, -1, -1):
-            best[i][j] = best[i + 1][j + 1] + 1 if old[i] == new[j] else max(best[i + 1][j], best[i][j + 1])
-    return best
-
-
-def _missing(old: list, new: list) -> tuple:
-    """(new 에 남지 않았을 수 있는 old 의 자리, 글자마다 많으면 몇 줄이 남지 않았나, 남지 않은 줄 수, 서로 맞춰질 수 있는 자리의
-    짝을 내는 함수) — 가장 길게 맞추는 길이 여럿이면 그 모두를 본다."""
-    after = _common(old, new)
-    most = after[0][0]
-    before = [row[::-1] for row in _common(old[::-1], new[::-1])[::-1]]   # before[i][j] — old[:i] 와 new[:j]
-    lost = {i for i in range(len(old)) if any(b + a == most for b, a in zip(before[i], after[i + 1]))} if most < len(old) else set()
-    counts = Counter(old[i] for i in lost)
-    for line in [line for line, n in counts.items() if n > 1]:
-        counts[line] = old.count(line) - _fewest(old, new, line)
-    return lost, counts, len(old) - most, lambda: {(i, j) for i, line in enumerate(old) for j, other in enumerate(new)
-                                                   if line == other and before[i][j] + 1 + after[i + 1][j + 1] == most}
-
-
-def _fewest(old: list, new: list, line: str) -> int:
-    """가장 길게 맞추는 길 가운데 글자가 line 인 줄을 가장 적게 쓰는 길에서 그 줄의 수."""
-    row = [(0, 0)] * (len(new) + 1)   # (맞춘 줄 수, 그 가운데 line 이 아닌 것) — 큰 것이 앞선다
-    for mine in reversed(old):
-        last, row = row, [(0, 0)] * (len(new) + 1)
-        for j in range(len(new) - 1, -1, -1):
-            row[j] = max(last[j], row[j + 1])
-            if mine == new[j]:
-                row[j] = max(row[j], (last[j + 1][0] + 1, last[j + 1][1] + (mine != line)))
-    return row[0][0] - row[0][1]
-
-
-def _kept(old: list, new: list) -> dict:
-    """old 의 줄 가운데 new 에 남은 것 — {old 의 자리: new 의 자리}. 가장 길게 맞추는 길 가운데 앞에서부터 맞추는 하나다."""
-    best = _common(old, new)
-    out, i, j = {}, 0, 0
-    while i < len(old) and j < len(new):
-        if old[i] == new[j]:
-            out[i] = j
-            i, j = i + 1, j + 1
-        elif best[i][j + 1] > best[i + 1][j]:
-            j += 1
-        else:
-            i += 1
-    return out
-
-
 def _same_head(old: list, new: list) -> int:
     """old 의 맨 앞에서 new 와 같은 자리에 같은 글자로 있는 줄 수."""
     return next((i for i, line in enumerate(old) if i >= len(new) or new[i] != line), len(old))
 
 
-def _latest(record: list, loose: set, tip: list) -> list:
-    """record 의 자리마다, 거기서부터의 줄(loose 에 든 자리는 빼고)이 tip 에 차례대로 다 있으려면 늦어도 tip 의 어느 자리부터
-    보아야 하나 — 처음부터 보아도 다 있지 않으면 -1."""
-    out = [len(tip)]
-    for i in range(len(record) - 1, -1, -1):
-        out.append(out[-1] if i in loose else next((n for n in range(out[-1] - 1, -1, -1) if tip[n] == record[i]), -1))
-    return out[::-1]
-
-
-def _stuck(mains: list, twins: dict, fork: int, upto: int, tip: list, free: int = 0) -> Optional[tuple]:
-    """갈라진 자리의 줄(판 fork 의 앞 upto 줄)을 다 지날 때까지 tip 의 줄마다 아직 쓰지 않은 기본 브랜치 쪽 판의 줄이 하나는
-    맞춰지나 — 맞추는 길이 하나라도 있으면 None, 없으면 막힌 자리(tip 의 자리, 그때 기다리던 갈라진 자리의 줄). 같은 글자의
-    줄이 여럿이면 어느 것인지 고르지 않고 길을 모두 본다. 판의 줄 가운데 건너뛸 수 있는 것은 끝 판에 없어도 되는 줄뿐이고,
-    갈라진 자리의 줄이 그런 줄이면 그 앞까지만 갈라진 자리의 줄이다. free 를 주면 tip 의 앞 free 줄은 맞춰지지 않아도 되고,
-    갈라진 자리의 줄을 그 안에서 다 지나야 한다. 부르는 쪽이 판마다의 줄이 tip 에 차례대로 있는 것을 먼저 본다."""
-    latest = [_latest(rec, loose, tip) for _at, rec, loose, _spare in mains]
-    states = {(0,) * len(mains)}   # 판마다 다음에 맞출 줄의 자리
-    for n, line in enumerate(tip):
-        if any(ptrs[fork] >= upto or ptrs[fork] in mains[fork][2] for ptrs in states):
-            return None
-        new = set()
-        for ptrs in states if not free or n < free else ():
-            ways = []
-            for (_at, rec, loose, _spare), at in zip(mains, ptrs):
-                ways.append([None])   # 이 판의 줄로는 쓰지 않는다
-                while at < len(rec):
-                    if rec[at] == line:
-                        ways[-1].append(at)
-                    if at not in loose:
-                        break
-                    at += 1
-            for way in itertools.product(*ways):
-                # 다른 판에도 함께 남은 줄을 그 판이 이미 지났으면 같은 줄을 두 번 쓰는 것이다
-                if free or any(at is not None and all(ptrs[j] <= k for j, k in twins.get((i, at), ())) for i, at in enumerate(way)):
-                    then = tuple(p if at is None else at + 1 for p, at in zip(ptrs, way))
-                    if all(n < late[p] for late, p in zip(latest, then)):
-                        new.add(then)
-        if not new:
-            return n, max(ptrs[fork] for ptrs in states)
-        states = new
-    return None
-
-
-def _record_break(forks: list, mains: list, twins: dict, now: list, tip: list) -> Optional[tuple]:
+def _record_break(forks: list, main: Optional[tuple], tip: list) -> Optional[tuple]:
     """끝 판의 결정 기록 tip 이 §8.1 을 어긴 자리 — (문구 틀, 인자들), 어긴 것이 없으면 None. forks 는 [(자리 이름, 그 판의
-    기록, mains 가운데 그 자리의 후손인 판의 차례)], mains 는 과제 브랜치에 들어와 있는 기본 브랜치 쪽 판마다 (커밋, 기록, 끝 판에
-    없어도 되는 줄일 수 있는 자리, (글자마다 없어도 되는 개수, 모두 합쳐 없어도 되는 개수)) — 서로 합친 이력에서는 둘 이상이다. twins 는 두 판에
-    함께 남은 줄의 짝, now 는 견줄 기본 브랜치의 지금 기록이다."""
-    lost = None
-    for at, record, loose, (spare, most) in mains:
-        rest, short = iter(tip), Counter(record) - Counter(tip)
-        bad = next((i for i, line in enumerate(record) if (short[line] > spare[line] if i in loose else line not in rest)), None)
-        if bad is None and sum(short.values()) > most:   # 글자마다는 없어도 되는 수 안이어도 함께 없을 수 있는 수를 넘었다
-            away = Counter(record) - Counter(now)   # 기본 브랜치에도 없는 줄보다 아직 있는 줄을 먼저 댄다
-            bad = min((i for i, line in enumerate(record) if short[line]), key=lambda i: short[record[i]] <= away[record[i]])
-        if bad is not None:
-            lost = lost or (RECORD_MAIN, (_short(at), record[bad]))
-    for where, rec, kids in forks:
-        # 기본 브랜치가 스스로 고친 줄부터는 기본 브랜치 쪽 판의 줄로 본다 — 어느 한 판이라도 달라지는 줄 앞까지만 이 자리에서 본다
-        keep = min([len(rec)] + [_same_head(rec, m[1]) for m in mains])
+    기록)], main 은 과제 브랜치에 들어와 있는 기본 브랜치 쪽 판의 (커밋, 기록)이고 그 판에 과제 파일이 없으면 None 이다."""
+    for where, rec in forks:
+        # 기본 브랜치가 스스로 고친 줄부터는 기본 브랜치 쪽 판의 줄로 본다 — 달라지는 줄 앞까지만 자리의 줄이다
+        keep = len(rec) if main is None else _same_head(rec, main[1])
         i = _same_head(rec[:keep], tip)
-        stuck = None
-        if len(mains) > 1 and kids and not lost:   # 다른 갈래의 판에 없을 뿐인 줄도 지킨다 — 그 사이에는 기본 브랜치의 줄만 온다
-            upto, free = min(_same_head(rec, mains[k][1]) for k in kids), _same_head(tip, now)
-            # 자리의 후손인 판이 여럿이면 어느 판으로 보아도 되는 길이 하나는 있나 — 판을 읽는 차례에 기대지 않는다
-            tries = [_stuck(mains, twins, k, upto, tip) for k in kids]
-            if None in tries or (free and any(not _stuck(mains, twins, k, upto, tip, free) for k in kids)):
-                continue   # 기본 브랜치의 지금 기록과 글자까지 같은 머리 안에 끼운 줄은 묻지 않는다
-            stuck = max(tries)
         if i < keep:
             return RECORD_FORK, (where, i + 1, rec[i])
-        if stuck:
-            n, i = stuck
-            return RECORD_BETWEEN, (where, i + 1, rec[i], n + 1, tip[n])
-    return lost
+    if main is not None:
+        rest = iter(tip)
+        for line in main[1]:
+            if line not in rest:
+                return RECORD_MAIN, (_short(main[0]), line)
+    return None
 
 
 def _ancestors(commit: str, parents: dict) -> set:
@@ -454,9 +338,10 @@ def _ancestors(commit: str, parents: dict) -> set:
 
 
 def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, creator: Optional[str], start: list, out: Guard):
-    """자기 과제 파일의 결정 기록을 §8.1 로 본다 — 갈라진 자리들 · 기본 브랜치 쪽 판들 · 끝 판을 견준다. creator(과제
+    """자기 과제 파일의 결정 기록을 §8.1 로 본다 — 갈라진 자리들 · 기본 브랜치 쪽 판 · 끝 판을 견준다. creator(과제
     파일을 처음 더한 커밋)는 기본 브랜치 쪽 판 모두에 그 파일이 없을 때만 갈라진 자리를 대신한다(그 기록이 start). 어겼으면
-    거절, 끝 판은 어기지 않았는데 어긴 커밋이 있었으면 알림, 견줄 판을 정하지 못하면 검사 불가다."""
+    거절, 끝 판은 어기지 않았는데 어긴 커밋이 있었으면 알림, 견줄 판을 정하지 못하면(기본 브랜치 쪽 판이 여럿이고 기록이
+    서로 다른 것 포함) 검사 불가다."""
     path = versions.path
     bases = git.merge_bases(tip, main)
     if bases is None:
@@ -482,80 +367,24 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
                 out.unknown.append(UNREAD % ("갈라진 자리 %s 의 %s" % (_short(f), path)))
                 return
 
-    @functools.lru_cache(maxsize=None)
-    def met(a: str, b: str) -> Optional[list]:
-        """두 판 a · b 의 공통 조상마다 그 판의 기록 — 과제 파일이 없던 판은 빈 기록이다. 읽지 못하면 None 이고 사유는
-        out.unknown 이나 git.failures 에 있다."""
-        ups = git.merge_bases(a, b)
-        if ups is None:
-            return None
-        found = []
-        for up in ups:
-            got = versions.at(up)
-            if got is None and not git.absent(up, path):
-                out.unknown.append(UNREAD % ("기본 브랜치 쪽 판 %s 의 %s" % (_short(up), path)))
-                return None
-            found.append([] if got is None else got[1])
-        return found
-
-    @functools.lru_cache(maxsize=None)
-    def sides(bases: tuple) -> Optional[tuple]:
-        """_record_break 의 (mains, twins, now) — 끝 판에 없어도 되는 줄은 공통 조상에 있었는데 다른 판이 고치거나 지웠고 기본
-        브랜치의 지금 기록에도 남지 않은 것이다. 같은 글자의 줄이 여럿이면 없어진 것이 어느 것인지 이력에서 하나로 정해지지 않아
-        그럴 수 있는 자리를 모두 두고, 몇 개까지 없어도 되는지는 개수로 본다. 공통 조상이나 지금 판을 읽지 못하면
-        None 이고 사유는 met 과 같은 자리에 있다."""
+    def sides(bases: list) -> list:
+        """기본 브랜치 쪽 판의 (커밋, 기록) — 과제 파일이 있는 판만. 기록이 모두 같으면 견줄 글이 하나라 하나만 준다. 둘 이상이면
+        기록이 서로 다른 것이고, 어느 줄이 기본 브랜치의 것인지 정하지 못한다."""
         read = [(b, versions.at(b)[1]) for b in bases if versions.at(b) is not None]
-        if len(read) < 2:
-            return [(b, rec, set(), (Counter(), 0)) for b, rec in read], {}, []
-        latest = versions.at(main)
-        if latest is None and not git.absent(main, path):
-            out.unknown.append(UNREAD % ("기본 브랜치의 지금 판 %s 의 %s" % (_short(main), path)))
-            return None
-        now, mains, twins = [] if latest is None else latest[1], [], {}
-        for i, (a, rec) in enumerate(read):
-            gone, loose, most = Counter(), set(), 0
-            for j, (b, other) in enumerate(read):
-                ups = [] if i == j else met(a, b)
-                if ups is None:
-                    return None
-                cut, some = Counter(), 0
-                for was in ups:
-                    lost, counts, n, _pairs = _missing(was, other)
-                    if lost:
-                        cut, some = cut | counts, max(some, n)
-                        loose |= {p for k, p in _missing(was, rec)[3]() if k in lost}
-                    here, there = _kept(was, rec), _kept(was, other)
-                    for k in here.keys() & there.keys():
-                        twins.setdefault((i, here[k]), []).append((j, there[k]))
-                gone, most = gone + cut, most + some   # 판마다 지운 것이 서로 다른 줄일 수 있다
-            lost, counts, n, _pairs = _missing(rec, now) if loose else (set(), Counter(), 0, None)
-            loose &= lost
-            mains.append((a, rec, loose, (gone & counts, min(most, n))))
-        return mains, twins, now
+        return read if any(rec != read[0][1] for _b, rec in read) else read[:1]
 
-    def against(commit: str, bases: list) -> Optional[tuple]:
-        """그 커밋의 기록과 견줄 것 — _record_break 의 tip 앞 인자들. 읽지 못하면 None."""
+    def broke(commit: str, record: list, mains: list) -> Optional[tuple]:
         if creator is not None:
-            return [(AT_CREATOR % _short(creator), start, [])], [], {}, []
-        got = sides(tuple(bases))
-        if got is None:
-            return None
-        up, at = _ancestors(commit, parents) | {commit}, []
-        for f in sorted({p for r in fork_roots if r in up for p in parents[r]} & set(forks)):
-            kids = []
-            for i, (b, _rec, _loose, _spare) in enumerate(got[0]):
-                ups = git.merge_bases(f, b) if len(got[0]) > 1 else []
-                if ups is None:
-                    return None
-                if f in ups:
-                    kids.append(i)
-            at.append((AT_FORK % _short(f), forks[f], kids))
-        return (at,) + got
+            return _record_break([(AT_CREATOR % _short(creator), start)], None, record)
+        up = _ancestors(commit, parents) | {commit}
+        at = sorted({p for r in fork_roots if r in up for p in parents[r]})
+        return _record_break([(AT_FORK % _short(f), forks[f]) for f in at if f in forks], mains[0] if mains else None, record)
 
-    seen = against(tip, bases)
-    if seen is None:
+    mains = sides(bases)
+    if len(mains) > 1:
+        out.unknown.append(RECORD_UNSURE % (path, len(mains), " · ".join(_short(b) for b, _rec in mains)))
         return
-    got = _record_break(*seen, versions.at(tip)[1])
+    got = broke(tip, versions.at(tip)[1], mains)
     if got:
         out.problems.append(got[0] % ((path,) + got[1]))
         return
@@ -568,11 +397,14 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
             bad[c] = was_bad   # 과제 파일을 건드리지 않은 커밋은 부모 그대로다
             continue
         bases = [] if creator is not None else git.merge_bases(c, main)
-        seen = None if bases is None else against(c, bases)
-        if seen is None:
+        if bases is None:
             return
+        mains = sides(bases)
+        if len(mains) > 1:   # 판정하지 못한다 — 기본 브랜치를 한 번 더 합쳐도 이 커밋의 합친 자리는 그대로라, 세지 않고 부모를 잇는다
+            bad[c] = was_bad
+            continue
         got = versions.at(c)   # 과제 파일이 없거나 읽지 못한 판은 기록이 빈 것으로 센다
-        bad[c] = _record_break(*seen, [] if got is None else got[1]) is not None
+        bad[c] = broke(c, [] if got is None else got[1], mains) is not None
         if bad[c] and first is None:
             first = c
         elif was_bad and not bad[c]:
