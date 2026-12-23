@@ -109,7 +109,8 @@ class TierCli(Base):
 
 CAPPED = "리더 모델보다 높아 낮췄다: fable → opus(리더 모델 opus)"
 NOT_COMPARED = "리더 모델과 비교하지 못했다: "
-AFTER_CAP = "사용자가 이 일에 더 높은 모델을 쓰라고 말했으면 그 모델을 싣는다"
+SHOW = "알림 줄을 사용자에게 보인다(담당자 · 하위 agent 면 보고에 글자 그대로 싣는다)"
+AFTER_CAP = "사용자가 이 일에 더 높은 모델을 쓰라고 말했으면 그 모델을 싣"
 
 
 class LeaderCap(Base):
@@ -140,6 +141,13 @@ class LeaderCap(Base):
             rc, out, err = self.ask("top", *args)
             self.assertEqual((rc, out), (0, "fable high\n"), args)
             self.assertEqual(err.count(NOT_COMPARED), 1, args)
+            self.assertEqual(err.count(SHOW), 1, args)   # 담당자 쪽에서 나온 줄도 사용자까지 간다
+
+    def test_unknown_value_is_told_in_one_line(self):
+        for leader in ("a\nb", "a\r\nb", "a\u2028b"):
+            rc, out, err = self.ask("top", "--leader", leader)
+            self.assertEqual((rc, out), (0, "fable high\n"))
+            self.assertIn(NOT_COMPARED + "알아볼 수 없는 값 「a b」 — 표의 모델을 그대로 낸다", err)
 
     def test_effort_stays_with_the_asked_tier(self):
         self.user_file("---\neffort_top: max\n---\n")
@@ -155,17 +163,41 @@ class LeaderCap(Base):
         """띄우는 자리마다 문장을 두지 않는다 — 낮춘 때에만 모듈이 예외와 보이기를 함께 말한다. 그 줄은 화면 알림 줄의 머리(「리더 모델」)와 겹치지 않는다."""
         err = self.ask("top", "--leader", "opus")[2]
         line = next(ln for ln in err.splitlines() if AFTER_CAP in ln)
-        self.assertIn("사용자에게 보인다", line)
-        self.assertIn("보고에", line)
+        self.assertIn(SHOW, line)
         self.assertFalse(line.split("] ", 1)[1].startswith("리더 모델"), line)
+        self.assertIn("싣고 낮췄다고 알리지 않는다", line)   # 말한 모델로 띄우면서 낮췄다고 하면 틀린 알림이다
         for args in (("--leader", "fable"), ()):
             self.assertNotIn(AFTER_CAP, self.ask("top", *args)[2])
 
-    def test_unreadable_settings_still_rc3_without_cap_line(self):
+    def test_unreadable_settings_fall_back_to_an_opus_leader(self):
+        """모델 칸을 비우면 하위 agent 기본 모델이 Fable 일 때 허락 없이 뜬다 — 리더가 Opus 면 Opus 를 낸다."""
         self.user_file("---\ntest_command: x\n---\n")
-        rc, out, err = self.ask("top", "--leader", "opus")
-        self.assertEqual((rc, out), (3, ""))
-        self.assertNotIn("리더 모델", err)
+        for tier in rd.TIER_NAMES:
+            rc, out, err = self.ask(tier, "--leader", "claude-opus-5-6")
+            self.assertEqual((rc, out), (0, "opus high\n"), tier)
+            line = next(ln for ln in err.splitlines() if "리더 모델로 띄운다: " in ln)
+            self.assertIn("test_command", line)           # 읽지 못한 까닭이 같은 줄에 있다 — 옮겨지는 것은 이 줄이다
+            self.assertIn(SHOW, err)
+            self.assertIn(AFTER_CAP + "고 리더 모델로 띄운다고 알리지 않는다", err)
+
+    def test_other_read_failures_fall_back_to_an_opus_leader(self):
+        """설정 값이 틀린 것 말고 읽는 일 자체가 실패해도 같다 — 두 예외 갈래."""
+        for exc in (rd.SettingsError("bad_value", "repo", "까닭-가"), RuntimeError("까닭-가")):
+            for leader, want in (("opus", (0, "opus high\n")), ("fable", (3, ""))):
+                out, err = io.StringIO(), io.StringIO()
+                with unittest.mock.patch.object(mt, "resolve_anywhere", side_effect=exc), \
+                        contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    rc = mt.main(["tier", "top", "--root", self.outside, "--leader", leader])
+                self.assertEqual((rc, out.getvalue()), want, (exc, leader))
+                self.assertIn("까닭-가", err.getvalue())
+                self.assertEqual(any("리더 모델로 띄운다: " in ln and "까닭-가" in ln for ln in err.getvalue().splitlines()), rc == 0)
+
+    def test_unreadable_settings_stay_rc3_for_other_leaders(self):
+        self.user_file("---\ntest_command: x\n---\n")
+        for args in (("--leader", "fable"), ("--leader", "sonnet"), ("--leader", "모름"), ()):
+            rc, out, err = self.ask("top", *args)
+            self.assertEqual((rc, out), (3, ""), args)
+            self.assertNotIn("리더 모델", err)
 
 
 class CodexProfileCli(Base):

@@ -127,9 +127,9 @@ py_argv() {
 
 granularity_of() {
   case "$1" in
-    pytest|unittest|shell|jest|vitest) echo file ;;
-    go)                                echo package ;;
-    cargo|make|npm-script)             echo bulk ;;
+    pytest|unittest|shell|jest|vitest|node) echo file ;;
+    go)                                     echo package ;;
+    cargo|make|npm-script)                  echo bulk ;;
     *) die "unknown runner: $1" ;;
   esac
 }
@@ -260,6 +260,74 @@ has_exec_shell_tests() {
        -print 2>/dev/null | head -1 | grep -q .
 }
 
+# node 가 맡는 파일 — 이름이 `*.test.mjs` 이고 `node:test` 를 불러오며(같은 이름을 vitest 도 쓴다), 파일의 폴더부터 트리
+# 최상위까지의 package.json 이 모두 설치할 것도 정해 둔 테스트 실행 방법도 두지 않은 것. 그런 것이 있는 파일을 그냥 돌리면 틀린
+# 실패가 나온다 — 맡지 않고 전처럼 unclaimed 로 남긴다. 주석과 다른 문자열 속 글자는 세지 않는다. 링크로 닿는 파일은 맡지 않는다.
+# node_unit <tree> <path> — 맡으면 0. node_unit <tree> — 트리에 맡을 파일이 하나라도 있으면 0.
+node_unit() {
+  python3 -I -X utf8 - "$@" <<'PY'
+import json, os, re, sys
+root = os.path.realpath(sys.argv[1])
+TOKEN = re.compile(r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""", re.S)
+LOADS = re.compile(r"""(?:\bfrom|\bimport|\bimport\s*\(|\brequire\s*\()\s*["']node:test["']""")
+KEYS = ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "workspaces")
+
+def keep(m):
+    t = m.group(0)
+    return t if t[1:-1] == "node:test" else " " if t[0] == "/" else '""'
+
+seen = {}   # 폴더 → plain 의 답. 같은 package.json 을 두 번 읽지 않고, 읽지 못했다는 알림도 한 번만 낸다
+
+def plain(folder):
+    if folder not in seen:
+        seen[folder] = read_plain(os.path.join(folder, "package.json"))
+    return seen[folder]
+
+def read_plain(rel):
+    path = os.path.join(root, rel)
+    if not os.path.lexists(path):
+        return True
+    if not os.path.isfile(path):   # 장치 파일 · FIFO 는 열면 끝나지 않을 수 있다
+        why = "일반 파일이 아니다" if os.path.exists(path) else "끊어진 링크"
+    else:
+        try:
+            with open(path, encoding="utf-8") as fh:
+                d = json.load(fh)
+            return not (any(d.get(k) for k in KEYS) or (d.get("scripts") or {}).get("test"))
+        except (OSError, ValueError, AttributeError, RecursionError) as exc:
+            why = "%s: %s" % (type(exc).__name__, exc)
+    print("run-test-selection: %s 을 읽지 못했다(%s) — 그 아래 *.test.mjs 는 node 가 맡지 않는다" % (rel, why), file=sys.stderr)
+    return False
+
+def ours(rel):
+    rel = os.path.normpath(rel)
+    path = os.path.join(root, rel)
+    if not rel.endswith(".test.mjs") or "node_modules" in rel.split(os.sep) or os.path.realpath(path) != path:
+        return False
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except OSError:
+        return False
+    if not LOADS.search(TOKEN.sub(keep, text)):
+        return False
+    folder = os.path.dirname(rel)
+    while plain(folder):
+        if not folder:
+            return True
+        folder = os.path.dirname(folder)
+    return False
+
+if len(sys.argv) > 2:
+    sys.exit(0 if ours(sys.argv[2]) else 1)
+for base, dirs, files in os.walk(root):
+    dirs[:] = [d for d in dirs if d not in (".git", "node_modules")]
+    if any(ours(os.path.relpath(os.path.join(base, f), root)) for f in files if f.endswith(".test.mjs")):
+        sys.exit(0)
+sys.exit(1)
+PY
+}
+
 setup_cmd_of() {
   local w=$1
   case "$2" in
@@ -275,7 +343,7 @@ setup_cmd_of() {
       elif [[ -f "$w/yarn.lock"         ]]; then echo 'yarn install --frozen-lockfile'
       elif [[ -f "$w/package-lock.json" ]]; then echo 'npm ci'
       else echo 'npm install --no-audit --no-fund --no-package-lock'; fi ;;
-    shell|go|cargo|make) echo '-' ;;
+    shell|node|go|cargo|make) echo '-' ;;
     *) die "unknown runner: $2" ;;
   esac
 }
@@ -320,6 +388,11 @@ detect_set() {
   if [[ -z "$js_pick" ]] && pkg_field "$w" scripts.test >/dev/null 2>&1; then
     out="$out npm-script"
   fi
+  # 흡수 러너가 있으면 이 파일들은 그 러너의 몫이다 — 실행에 필요한 node 인자를 그쪽이 안다.
+  case " $out " in
+    *" cargo "*|*" make "*|*" npm-script "*) ;;
+    *) node_unit "$w" && out="$out node" ;;
+  esac
 
   local r
   for r in $out; do echo "$r"; done
@@ -333,6 +406,7 @@ runner_available() {
     cargo)       command -v cargo >/dev/null 2>&1 ;;
     make)        command -v make  >/dev/null 2>&1 ;;
     npm-script)  command -v npm   >/dev/null 2>&1 ;;
+    node)        node -e 'require("node:test")' >/dev/null 2>&1 ;;
     jest|vitest) command -v npx >/dev/null 2>&1 \
                    && ( cd "$w" && npx --no-install "$2" --version ) >/dev/null 2>&1 ;;
     pytest)      ( cd "$w" && "${PY_ARGV[@]}" -m pytest --version ) >/dev/null 2>&1 ;;
@@ -643,6 +717,9 @@ $1"
           *.test.ts|*.test.tsx|*.test.js|*.test.jsx|*.spec.*) claimed="$js" ;;
         esac
       fi
+      if [[ -z "$claimed" ]] && has_adapter node; then
+        case "$f" in *.test.mjs) node_unit "$w" "$f" && claimed=node ;; esac
+      fi
       IN_R[n_in - 1]=$claimed
     done
     unittest_probe
@@ -763,6 +840,18 @@ $u"
           ( cd "$w" && npx --no-install jest --cache=false --ci "$@" ) >&2 || rc=$? ;;
         vitest)
           ( cd "$w" && npx --no-install vitest run "$@" ) >&2 || rc=$? ;;
+        node)
+          # `node --test <경로>` 는 경로를 글롭으로 읽어 `[id]` 같은 폴더의 파일을 0개 돌리고 통과로 끝낸다 — 파일을 바로 돌린다.
+          # 기준선에서는 같은 이름의 파일이 다른 러너의 것일 수 있다 — 맡지 않는 파일은 돌리지 않는다(unrun).
+          for u in "$@"; do
+            if ! node_unit "$w" "$u"; then
+              echo "run-test-selection: 실행 거부: $u — 이 트리에서 node 어댑터가 맡는 파일이 아니다" >&2
+              refused="$refused
+$u"
+              continue
+            fi
+            ( cd "$w" && node "./$u" ) >&2 || rc=$?
+          done ;;
         go)
           # 모듈 모드에서 `./` 없는 패턴은 import 경로로 풀린다 — 디렉토리 패턴으로 넘긴다.
           go_args=()
