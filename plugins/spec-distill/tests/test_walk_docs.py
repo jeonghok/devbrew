@@ -93,11 +93,13 @@ class DispatchTemplate(unittest.TestCase):   # R2 AC16 · AC21
             then = fence_under(old, heading)
             if heading == "### 이어 부르기":
                 want = then
-            else:   # 기준 틀에 금지 줄의 그 한 구절과 그 앞 모델 등급 줄만 끼운 것과 바이트로 같다 — 양성 대조: 옛 블록에 그 구절이 정확히 한 번 있다
+            else:   # 기준 틀에 금지 줄의 그 한 구절과 그 앞 모델 등급 줄만 끼우고 요약의 말투 낱말 하나를 뗀 것과 바이트로 같다 — 양성 대조: 옛 블록에 그 구절이 정확히 한 번 있다
                 self.assertEqual(then.count("HEAD 뒤로 옮기기."), 1, heading)
                 want = then.replace("HEAD 뒤로 옮기기.", "HEAD 뒤로 옮기기 · 기계 상태의 확인한 끝 절과 상태 브랜치 쓰기.", 1)
                 self.assertEqual(want.count("\n금지: "), 1, heading)   # 그리고 금지 줄 바로 앞에 모델 등급 줄 하나
                 want = want.replace("\n금지: ", "\n" + MODEL_LINE + "\n금지: ", 1)
+                self.assertEqual(want.count("쉬운 요약"), 1, heading)   # 돌려줄 요약에 붙던 말투 낱말 하나만 뗀다
+                want = want.replace("쉬운 요약", "요약", 1)
                 want = want.replace("\n", "\n" + LEADER_LINE + "\n", 1)   # 첫 줄 바로 뒤에 리더 모델 줄 하나
                 self.assertEqual(want.count(REPORT_WAS), 1 if heading == "### 구현 agent" else 0, heading)
                 want = want.replace(REPORT_WAS, REPORT_NOW)
@@ -129,12 +131,13 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
     TEAM = team_section(_TEAM_FILE.read_text(encoding="utf-8"))
 
     def test_five_seats_and_the_walk_first(self):
+        # Ruling: 「문서를 쓰기 전에 보이고」 — 리더가 혼자 정한 것은 답을 받기 전에 먼저 보인다
         for seat in ("방향 확인", "설계 대화와 승인", "계획 확인", "구현 중 물음", "PR 전 확인"):
             self.assertIn("| %s |" % seat, self.TEAM, seat)
         for word in ("scripts/walk_table.py next --roadmap <로드맵> --job <과제>", "걸음표를 따른다", "다음 걸음의 칸으로",
                      "conductor-dispatch.md` 의 `### team 형식 — 계획 · 구현 담당자",
                      "ledger ask-head --human <종류> --roadmap <로드맵> --job <과제>", "ledger record --human <종류> --roadmap <로드맵> --job <과제>",
-                     "ledger human-check --roadmap <로드맵> --job <과제>", "그대로 보인다", "계획이 나올 때마다", "목록으로 보이고",
+                     "ledger human-check --roadmap <로드맵> --job <과제>", "그대로 보인다", "계획이 나올 때마다", "문서를 쓰기 전에 보이고 하나씩 답을 받는다",
                      "실행 방식은 그 칸으로 답한다"):
             self.assertIn(word, self.TEAM, word)
         self.assertIn("`본 실패:`", self.TEAM)

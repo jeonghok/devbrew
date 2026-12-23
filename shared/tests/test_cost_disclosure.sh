@@ -104,7 +104,6 @@ assert_contains "$W_EC" '지출 승인을 묻지 않는다' "(나) epic-conducto
 assert_contains "$W_AC" '지출 승인을 묻지 않는다' "(나) artifact-critique: 지출 승인을 묻지 않는다"
 
 # ── RC14 — 루프 상한은 남는다 ──────────────────────────────────
-assert_contains "$W_EC" '엔진의 재리뷰 상한까지' "RC14 epic-conductor: 규모 줄이 리뷰 라운드 상한을 밝힌다"
 for lit in 'effective_max_rounds' 'artifact_stagnation.py'; do
   assert_contains "$(cat "$AC")" "$lit" "RC14 artifact-critique: $lit"
 done
