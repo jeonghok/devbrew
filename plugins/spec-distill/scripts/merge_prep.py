@@ -6,7 +6,7 @@
 이 파일은 결과 파일의 절 이름 · 키 글자와 파일 이름 규칙(상수 · `*_path` 함수)이 나오는 한 곳이다.
 
 명령줄(`--root <레포>` 선택):
-  fill --roadmap R --epic E --branch B --pr N --worktree W [--mode first|recheck] [--via session|agent]
+  fill --roadmap R --epic E --branch B --pr N --worktree W [--leader-model M] [--mode first|recheck] [--via session|agent]
       보내는 글을 `<옮김 폴더>/merge-prep-pr<N>-<k>.md` 에 쓴다. 첫 줄 `머지 준비 보내는 글 — <경로>`, 다음 줄에 결과 파일 · 물음 파일.
       team 형식이면 스위트 대조 명령에 `--branch` 끝 커밋의 그 과제 · 그 계획의 가장 새 implement 결과 파일을
       ` --result <레포 상대 경로>` 로 싣는다 — 찾지 못하면 싣지 않고 그 사유를 `알림:` 한 줄로 낸다(종료 코드는 그대로).
@@ -30,6 +30,7 @@ PLUGIN = HERE.parent
 sys.path.insert(0, str(HERE))
 import conductor_ledger as L  # noqa: E402
 import gh_repo  # noqa: E402
+import model_tier  # noqa: E402
 import conductor_note  # noqa: E402
 import nofollow_write  # noqa: E402
 import team_layout  # noqa: E402
@@ -76,7 +77,9 @@ _SLOT_RE = re.compile(r"\{\{([^{}]+)\}\}")
 _ANGLE_RE = re.compile(r"<([^<>]+)>")
 SD_MARK = "<SD>"
 _SLOT_OR_SD_RE = re.compile(r"\{\{([^{}]+)\}\}|" + re.escape(SD_MARK))
-_NAME_FIELDS = ("roadmap", "epic", "branch", "worktree")
+_NAME_FIELDS = ("roadmap", "epic", "branch", "worktree", "leader_model")
+LEADER_MODEL_UNKNOWN = "모름"   # 등급 모듈이 이 값을 「알아볼 수 없는 값」 으로 알리고 표의 모델을 낸다
+NO_LEADER_NOTE = "알림: 보내는 글의 리더 모델 「%s」 에서 모델 계열을 알아보지 못했다(--leader-model 로 준다) — 머지 준비 담당자가 띄우는 agent 의 모델을 리더 모델과 비교하지 못한다"
 
 
 class Template(NamedTuple):
@@ -260,7 +263,7 @@ def check_args(a) -> None:
             continue
         val = getattr(a, name)
         if not val or "\n" in val or "\r" in val:
-            raise L.Fail(2, "--%s 는 비지 않은 한 줄이어야 한다" % name)
+            raise L.Fail(2, "--%s 는 비지 않은 한 줄이어야 한다" % name.replace("_", "-"))
     for name in ("pr", "plan"):
         problem = team_layout.count_arg_problem(name, getattr(a, name))
         if problem:
@@ -310,7 +313,7 @@ def implement_result(root, roadmap: str, branch: str, target) -> tuple:
 
 
 def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: str = "first",
-         via: str = "session", notes: Optional[List[str]] = None):
+         via: str = "session", notes: Optional[List[str]] = None, leader_model: str = LEADER_MODEL_UNKNOWN):
     """보내는 글을 채워 옮김 폴더에 쓴다. (보내는 글 경로, 결과 파일 경로, 물음 파일 경로)를 낸다.
     `notes` 목록을 주면 표준 출력에 낼 알림 줄(구현 결과 파일을 찾지 못함)을 거기에 담는다. 못 채우면 L.Fail(1)."""
     tpl = read_template()
@@ -322,6 +325,8 @@ def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: st
     found, why = implement_result(root, roadmap, branch, pr)
     if why is not None and notes is not None:
         notes.append(NO_RESULT_NOTE % why)
+    if model_tier.leader_family(leader_model) is None and notes is not None:
+        notes.append(NO_LEADER_NOTE % leader_model)
     relay = L.resource_dir(root, roadmap, "relay", epic)
     result = result_path(root, roadmap, epic, pr)
     send = _next_send(relay, pr)
@@ -332,7 +337,7 @@ def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: st
         "머리 값": head_value(pr), "worktree": worktree,
         "결과 파일": str(result), "스위트 출력 파일": str(suite_path(root, roadmap, epic, pr)),
         "리뷰어 원문 파일": str(review_path(root, roadmap, epic, pr, 1)),
-        LEADER_SLOT: leader,
+        LEADER_SLOT: leader, "리더 모델": leader_model,
         "형식": FORMAT_TEAM if layout == team_layout.LAYOUT_TEAM else FORMAT_OLD,
         RESULT_ARG_SLOT: " --result %s" % found if found else "",
     }
@@ -565,7 +570,9 @@ def check_review(root, roadmap: str, epic: str, pr, sections, bad: List[str]) ->
     if down:
         place, why = down[0]
         where, hint = (place, "") if place == "첫 소절 앞" else (
-            place + " 소절 안", " — 옮겨 적은 지적이면 그 줄을 「- 키: 값」 꼴이 아니게 고쳐 쓴다")
+            place + " 머리 뒤",
+            " — 옮겨 적은 지적이면 그 줄을 「- 키: 값」 꼴이 아니게 고쳐 쓰고, "
+            "리뷰어가 정말 돌지 못했으면 리뷰어를 다시 돌리거나 그 줄을 첫 소절 앞에 둔다")
         bad.append("- 통합 리뷰: %s(%s) — %s에 있다. 이 결과는 받지 않는다. 담당자를 다시 보낸다%s" % (REVIEWER_DOWN, why, where, hint))
     if open_fence:
         bad.append("- 통합 리뷰: ``` 펜스가 닫히지 않았다 — 그 뒤 줄을 읽지 않았다. 이 결과는 받지 않는다. 담당자를 다시 보낸다")
@@ -661,6 +668,7 @@ def main(argv=None) -> int:
     for name in ("pr", "job", "plan"):
         f.add_argument("--" + name)
     f.add_argument("--worktree", required=True)
+    f.add_argument("--leader-model", default=LEADER_MODEL_UNKNOWN)
     f.add_argument("--mode", choices=sorted(MODES), default="first")
     f.add_argument("--via", choices=("session", "agent"), default="session")
     c = sub.add_parser("check", help="결과 파일을 원천과 견준다")
@@ -688,7 +696,7 @@ def main(argv=None) -> int:
                 print(line)
             return 1
         fill_notes: List[str] = []
-        send, result, ask = fill(root, a.roadmap, a.epic, a.branch, who, a.worktree, a.mode, a.via, fill_notes)
+        send, result, ask = fill(root, a.roadmap, a.epic, a.branch, who, a.worktree, a.mode, a.via, fill_notes, a.leader_model)
         print("머지 준비 보내는 글 — %s" % send)
         print("결과 파일 — %s" % result)
         print("물음 파일 — %s" % ask)

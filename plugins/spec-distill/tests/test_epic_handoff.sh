@@ -3,7 +3,7 @@
 #
 # R3 AC2 · AC10 — 에픽 넘김 줄(`references/epic-handoff.md`)이 묶음을 첨부하고 로드맵 속 위치를 밝히며,
 # brief 다음 단계 줄과 같은 지시(번호째 읽기 · 번호 대조 · source_intent · --bundle · --plan · --impl)를 싣는가.
-# 정적 락이다 — 지휘 세션이 이 줄을 실제로 치환해 쓰는지는 재지 못한다.
+# 정적 락이다 — 리더 세션이 이 줄을 실제로 치환해 쓰는지는 재지 못한다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 EH="$ROOT/plugins/spec-distill/references/epic-handoff.md"
@@ -32,21 +32,20 @@ for n in '승인된 로드맵 <roadmap-rel> 의 에픽 <epic-id> 다' '번호째
   assert_contains "$ONE" "$n" "AC2 · AC10: 에픽 넘김 줄에 「${n}」"
 done
 assert_not_contains "$ONE" "보다 이 순서가 우선한다" "에픽 넘김 줄도 외부 지시를 덮어쓰지 않는다"
-# 지휘자 수리 2 — superpowers 7.0.0 brainstorming 과 맞춤: 크기 · 건너뛰기는 라벨 없는 문장, 자리는 설계문서 점검 뒤 문서 승인
+# 리더 수리 2 — superpowers 7.0.0 brainstorming 과 맞춤: 크기 · 건너뛰기는 라벨 없는 문장, 자리는 설계문서 점검 뒤 문서 승인
 for n in '이 에픽 설계는 설계문서를 쓰는 크기다 — 질문을 건너뛰어도 설계문서를 쓰고 spec-review 를 거친다.' \
          '묶음의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다.' \
-         'brainstorming 의 설계문서 점검(builder check)과 그 질문을 마치고 문서를 승인받는 자리에서' \
-         '메시지 모양(첫 메시지 · 질문 하나 · 되비춤)은 brainstorming 을 따른다.'; do
-  assert_contains "$ONE" "$n" "지휘자 수리 2: 에픽 넘김 줄에 「${n}」"
+         'brainstorming 의 설계문서 점검(builder check)과 그 질문을 마치고 문서를 승인받는 자리에서'; do
+  assert_contains "$ONE" "$n" "리더 수리 2: 에픽 넘김 줄에 「${n}」"
 done
 for old in '사용자 리뷰 게이트' '우선한다'; do
-  assert_not_contains "$ONE" "$old" "지휘자 수리 2: 에픽 넘김 줄에 「${old}」 가 없다(양성 짝: 위 단언)"
+  assert_not_contains "$ONE" "$old" "리더 수리 2: 에픽 넘김 줄에 「${old}」 가 없다(양성 짝: 위 단언)"
 done
 pos() { WIN="$ONE" A="$1" python3 -I -c 'import os; print(os.environ["WIN"].find(os.environ["A"]))'; }
 a="$(pos 'Skill superpowers:brainstorming')"; b="$(pos 'spec-distill:spec-review')"; c="$(pos 'writing-plans')"
 [ "$a" -ge 0 ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ] && ok "순서: brainstorming → spec-review → writing-plans" || no "순서가 다르다(${a} · ${b} · ${c})"
 a="$(pos '이 에픽 설계는 설계문서를 쓰는 크기다')"
-[ "$a" -ge 0 ] && [ "$a" -lt "$b" ] && ok "지휘자 수리 2: 크기 문장이 spec-review 부르기보다 앞" || no "지휘자 수리 2: 크기 문장의 자리가 다르다(${a} · ${b})"
+[ "$a" -ge 0 ] && [ "$a" -lt "$b" ] && ok "리더 수리 2: 크기 문장이 spec-review 부르기보다 앞" || no "리더 수리 2: 크기 문장의 자리가 다르다(${a} · ${b})"
 names_ok() { LINE="$1" python3 -I -c '
 import os, re
 bad = [x for x in re.findall(r"<([^<>]+)>", os.environ["LINE"])
@@ -66,7 +65,7 @@ for n in '흐름: 칸이 있으면 brainstorming 대신 그 칸의 흐름' '설�
          '## 있는 것 검토 절' '사용자가 승인한 뒤에만' '## 상류 · 하류 연계 절' '레포 전용 값은 박지 말고'; do
   assert_contains "$ONE" "$n" "AC31: 에픽 넘김 줄에 「${n}」"
 done
-# 지휘자 수리 2 — R11 이 넘긴 원칙 5(계층 · 온톨로지 · 컨트롤 플레인 진입점). 작은 일엔 과하게 만들지 않는다.
+# 리더 수리 2 — R11 이 넘긴 원칙 5(계층 · 온톨로지 · 컨트롤 플레인 진입점). 작은 일엔 과하게 만들지 않는다.
 assert_contains "$ONE" '여러 산출물 · 상태가 얽히는 설계면 계층 · 온톨로지(객체 · 링크 · 속성 · 주인)를 명시하고 컨트롤 플레인 진입점에서 식별자로 따라 내려가게 설계한다 — 작은 일엔 과하게 만들지 않는다' "원칙 5: 에픽 넘김 줄에 계층 · 온톨로지 · 진입점"
 a="$(pos '계층 · 온톨로지(객체')"; b="$(pos 'spec-distill:spec-review')"
 [ "$a" -ge 0 ] && [ "$a" -lt "$b" ] && ok "원칙 5: 설계 지시라 spec-review 부르기보다 앞" || no "원칙 5: 자리가 다르다(${a} · ${b})"

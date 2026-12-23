@@ -284,14 +284,14 @@ printf '%s\n' "$CLAIMS_CONTRACT"
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 
 ```
 Agent({ description: "Research the repo", subagent_type: "spec-distill:repo-researcher",
         // 등급: 센(strong). 레포에서 하나만 찾는 조회면 표준(standard)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] repo-researcher: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-        // 설정을 읽지 못했으면 두 칸을 뺀다.
+        // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
         prompt: "조사 질문(찾을 것 한 줄 — 기대 결론 없이): <question>${RESEARCH_QUESTION}</question>. 조사 주장 계약(내용 전문): <claims_contract>${CLAIMS_CONTRACT}</claims_contract>. 지금 열린 결정: <open_decisions>${OPEN_DECISIONS}</open_decisions>. 구현을 읽고 계약 모양의 repo_claims 로." })
@@ -367,14 +367,14 @@ printf '%s\n' "$FRESH_EVIDENCE"
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 
 ```
 Agent({ description: "Run an open research order", subagent_type: "spec-distill:open-researcher",
         // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] open-researcher: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-        // 설정을 읽지 못했으면 두 칸을 뺀다.
+        // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
         prompt: "조사 주문(본체가 이 자리에서 쓴 것 — 찾을 것 · 닿는 열린 결정 · 확인할 것, 기대 결론 없이): <order>${RESEARCH_ORDER}</order>. 신선한 근거 요약(내용): <fresh_evidence>${FRESH_EVIDENCE}</fresh_evidence>. 조사 주장 계약(내용 전문): <claims_contract>${CLAIMS_CONTRACT}</claims_contract>. 지금 열린 결정: <open_decisions>${OPEN_DECISIONS}</open_decisions>. 주문만 조사하고 계약 모양의 evidence · repo_claims 로." })
@@ -473,14 +473,14 @@ fi
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 
 ```
 Agent({ description: "Map coverage dimensions", subagent_type: "spec-distill:coverage-mapper",
         // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] coverage-mapper: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-        // 설정을 읽지 못했으면 두 칸을 뺀다.
+        // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
         prompt: "seed 전문(모델이 줄인 글이다 — 사용자의 말이 아니다. 사용자의 말은 framing 기록 파일의 원자료이고 그 경로는 «진입 단계의 원자료 판결이 찾음이면 그 경로, 아니면 '찾지 못함'»다. 경로가 있으면 그 파일의 `## 1. 원문` 절과 `## 2. 질문 전체` 절을 Read 로 읽는다): <seed>${SEED_TEXT}</seed>. seed 의 «다시 검증할 것 —» 문단(Phase 0 이 추론·외부·열린 것으로 아는 항목. 규약 위반 seed 면 빈 값): <reverify>${SEED_REVERIFY}</reverify>. coverage 원장 상태(열린/닫힌 차원 요약 · focused_dimension · 재개방이면 reopen_log 마지막 항목): <ledger_state>${LEDGER_STATE}</ledger_state>. web_disabled(true면 WebSearch/WebFetch 사용 금지, codebase 근거만): <web_disabled>${WEB_DISABLED}</web_disabled>. 조사 주장 계약(내용 전문): <claims_contract>${CLAIMS_CONTRACT}</claims_contract>. 지금 열린 결정: <open_decisions>${OPEN_DECISIONS}</open_decisions>. 이 주제가 요구하는 derived 차원과 neglect를 제안." })
@@ -530,14 +530,14 @@ codebase 근거·사용자 판단으로 기록).
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 
 ```
 Agent({ description: "Adversarial premortem", subagent_type: "spec-distill:blind-spot-prober",
         // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] blind-spot-prober: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-        // 설정을 읽지 못했으면 두 칸을 뺀다.
+        // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
         prompt: "지금까지의 framing(사용자의 말 — 원자료와 문제를 서술한 발화. seed 는 모델이 줄인 글이라 사용자의 말로 싣지 않는다 — 과 확인한 사실 · 사용자 제약 요지): <framing>${FRAMING}</framing>. 조사 주장 계약(내용 전문): <claims_contract>${CLAIMS_CONTRACT}</claims_contract>. 지금 열린 결정: <open_decisions>${OPEN_DECISIONS}</open_decisions>. 이 framing의 hidden assumption과 failure mode를 웹근거와 함께." })

@@ -457,7 +457,7 @@ ac9_opts=(
   '1|skills/context-build/references/finishing.md|첫 선택지를 「확정하고 이어서 로드맵 잡기」로 바꿔 띄운다'
   '1|skills/context-build/references/finishing.md|「확정하고 이어서 로드맵 잡기」 · 「확정 목록 수정」'
   '1|skills/spec-review/SKILL.md|「승인 — 이어서 계획 작성」 · 「수정 필요」'
-  '1|skills/spec-review/SKILL.md|「승인 — 이어서 지휘자」 · 「수정 필요」'
+  '1|skills/spec-review/SKILL.md|「승인 — 이어서 리더」 · 「수정 필요」'
 )
 # ac9_row_ok <루트> <행> — 행의 기대 횟수와 그 루트 아래 파일의 실제 횟수가 같으면 참. 실제 횟수는 AC9_GOT 에 둔다.
 # 아래 실제 확인과 양성 대조가 같은 함수를 쓴다 — 대조가 비교 논리까지 함께 증명한다.
@@ -494,7 +494,7 @@ if [[ -n "$AC9_PROBE" && -d "$AC9_PROBE" ]]; then
     if ac9_row_ok "$AC9_PROBE" "$row"; then probe_ok=$((probe_ok + 1)); else probe_bad="${probe_bad}${row#*|}"$'\n'; fi
   done
   if [[ "$(printf '%s' "$probe_bad" | grep -c .)" == "1" && "$probe_bad" == *'승인 — 이어서 계획 작성'* && $probe_ok -eq $(( ${#ac9_opts[@]} - 1 )) ]]; then
-    ok "V15/AC9 양성 대조: 계획 작성 게이트의 첫 이름만 바꾼 사본은 그 행 하나만 걸린다(지휘자 게이트가 남아도)"
+    ok "V15/AC9 양성 대조: 계획 작성 게이트의 첫 이름만 바꾼 사본은 그 행 하나만 걸린다(리더 게이트가 남아도)"
   else
     no "V15/AC9 양성 대조: 첫 이름만 바꾼 사본에서 걸린 행이 기대(계획 작성 하나)와 다르다 — 걸린 행: ${probe_bad:-없음}"
   fi

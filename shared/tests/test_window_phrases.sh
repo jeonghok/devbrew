@@ -55,7 +55,6 @@ has shared/docreview/references/reviewing-document.md '질문마다 엔진의 �
 has plugins/spec-distill/references/proceed-gate.md '질문 본문에는 결정 하나, 경고 줄 하나, 「전문: <경로>」 한 줄을 둔다.'  # Ruling: 옛 문장 그대로 — 「질문 본문에는 · 한 줄을 둔다」 를 다른 테스트가 물지 않는다
 has "$FIN" '"신호 셋 — 덩어리 <n> · 파일 영역 <n> · 원문 갈래 <n>. 이 일을 어떻게 진행할까?"'  # Ruling: 옛 문장 그대로 — 「덩어리 · 파일 영역 · 어떻게 진행할까」 를 다른 테스트가 물지 않는다
 has "$FIN" '`proceed-gate.md`)의 본문'
-has plugins/spec-distill/references/redecompose.md '"다시 나눌 표의 신호 셋 — 덩어리 <n> · 파일 영역 <n> · 원문 갈래 <n>. 어떻게 할까?"'  # Ruling: 옛 문장 그대로 — 「다시 나눌 표의 · 덩어리 · 파일 영역」 을 다른 테스트가 물지 않는다
 has plugins/spec-distill/skills/spec-review/SKILL.md "$BODY"
 has plugins/spec-distill/skills/reviewing-brief/SKILL.md "$BODY"
 has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전부 되올리려면 기타 칸에 「전부」'

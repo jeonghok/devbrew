@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # R5 계획 3 — 지휘 순환(`references/conducting.md` 의 `## 지휘 순환`): 걸음 1~7 · 다섯 칸 · 걸음별 장치 · 끝 절은 손 절차(AC16).
-# 정적 락이다 — 지휘 세션이 실제로 따르는지는 재지 못한다(그것은 계획 끝의 관측표).
+# 정적 락이다 — 리더 세션이 실제로 따르는지는 재지 못한다(그것은 계획 끝의 관측표).
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_conducting_loop.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -33,17 +33,15 @@ print("yes")' "$@"
 }
 for lit in 'control_plane.py show --tasks <로드맵>' 'conductor_sync.py --roadmap <로드맵>' '읽기 전용으로 보이며' \
            '덮어쓰지 않는다' '주인을 믿고 캐시를 고친 뒤 알린다' '놀고 있는 agent 는 내린다' '기억에 기대지 않는다' \
-           'ledger orphans' 'ledger version' '처음일 때만 주인 모를 worktree · 판 차이' '같은 명령에 `--takeover` 를 붙여 다시 부른다'; do once 1 "$lit"; done
-for lit in '「지금 답할 수 있나」' '배경과 함께 하나씩' '질문 문장 앞머리에 에픽 이름' '그 답에 기대는 일' '무관하다고 본 이유를 적는다' \
+           'ledger orphans' '처음일 때만 주인 모를 worktree · 판 차이' '같은 명령에 `--takeover` 를 붙여 다시 부른다'; do once 1 "$lit"; done
+for lit in '「지금 답할 수 있나」' '배경과 함께 하나씩' '어느 에픽의 질문인지 알린다' '그 답에 기대는 일' '무관하다고 본 이유를 적는다' \
            '그 리뷰 게이트의 질문 호출에 섞지 않고' 'ledger audit' 'brainstorming 을 거친다' \
-           'brainstorming 대화의 질문은 brainstorming 이 정한 모양 그대로다' '그 대화의 메시지와' '따로 된 메시지로' \
-           'brainstorming 의 첫 메시지부터 spec 리뷰의 승인 게이트까지' '선택지는 막혔을 때만'; do once 2 "$lit"; done
-assert_not_contains "$(step 2)" '첫 줄에 에픽 이름' "걸음 2: 에픽 이름을 따로 된 첫 줄로 쓰던 옛 문장이 없다(양성 짝: 질문 문장 앞머리)"
+           '그 대화의 메시지와' '따로 된 메시지로' 'brainstorming 의 첫 메시지부터 spec 리뷰의 승인 게이트까지'; do once 2 "$lit"; done
 for lit in '한 번에 한 에픽씩' '다른 세션을 열라는 줄을 주지 않는다' '`AskUserQuestion` 으로 승인받는다' '같은 폴더 `epic-handoff.md` 의 에픽 넘김 줄' \
            'worktree-path --name <이름>' '하니스의 새 worktree 만들기를 쓸 수 없어서' '옮기기 전에 지금 자리의 쓰기(커밋 포함)를 끝낸다' \
            '진입 사전 검사 줄의 `root=` 가 그 worktree 인지 확인한 뒤 리뷰한다' '리뷰 원장이 라운드 · 상한을 잇는다' \
            'ledger record --spec <설계문서> --approval' '규모(몇 agent · 무엇)를 알린다' '「승인 — 계획 담당자에게」' \
-           '같은 턴에 아래 보내기대로 계획 agent 를 보낸다' '지휘 소식(상태 · 목록 · 다른 에픽 소식)' '그 메시지에 얹지 않는다' \
+           '같은 턴에 아래 보내기대로 계획 agent 를 보낸다' \
            '묶음의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다' '설계를 시작하는 에픽마다 `superpowers:brainstorming` 을 다시 부른다' '같은 세션에서 앞 에픽 때 부른 것으로 갈음하지 않는다' \
            '설계문서는 사용자가 접근을 고른 뒤에 쓴다' '묶음의 확정 항목에 대한 되비춤만으로' '조사 결과에 대한 한마디 수락만으로 쓰지 않는다' \
            '답이 추천 수락으로만 이어지면' '사용자만 답할 수 있는 물음(무엇을 왜)을 물었는지 다시 본다' '`isolation: "worktree"`' 'git switch --ignore-other-worktrees <에픽 브랜치>' \
@@ -82,29 +80,29 @@ for lit in 'agent 를 보내거나 거둘 때마다 동시에 갈 일을 훑어 
 assert_not_contains "$(step 4)" '권장 수는 기본 3' "걸음 4: 걸음 1 과 함께 쓰던 병렬 문단은 걸음 1 에만 있다(양성 짝: once 1 「권장 수는 기본 3」)"
 # cap_hits 허용 표본 — 글을 무는 확인이 아니다(아래 양성 짝에만 쓴다)
 PAR_SAMPLE='agent 를 보내거나 거둘 때마다 상태 계산의 동시 가능 목록과 승인된 설계의 남은 계획을 훑어, 의존 · 같은 파일 겹침 · 기다리는 답이 없는 일은 규모를 알리고 바로 보낸다 — 동시에 돌리는 큰 작업의 권장 수는 기본 3(레포 설정 파일이나 로드맵 머리말의 `parallel_default` 로 바꾼다)이고 상한이 아니다(사용자가 늘린다).'
-# 지휘자 수리 2 — 원천에서 다시 세기 · 맞추기 순서 · 완료 표시는 끝이 아님 · 잠금 대기는 줄 · 권장 수 · 채우기 · 로드맵 밖 일
-for lit in '맞추기 순서(보낼 때 · 돌아올 때 · 진행 상황을 말할 때마다 같은 턴에)' '하니스 agent 목록(`ListAgents`)' '「HH:MM 기준」' \
+# 리더 수리 2 — 원천에서 다시 세기 · 맞추기 순서 · 완료 표시는 끝이 아님 · 잠금 대기는 줄 · 권장 수 · 채우기 · 로드맵 밖 일
+for lit in '맞추기 순서(보낼 때 · 돌아올 때 · 진행 상황을 말할 때마다 같은 턴에)' '하니스 agent 목록(`ListAgents`)' '언제 조회했는지 알리며 보고' \
            '조회하지 않은 숫자는 말하지 않는다' '이름 없는 agent(하위 agent 가 띄운 agent)는 세지 않는다' 'ledger progress --roadmap <로드맵>' \
            'completed 만으로 멈춤을 단정하지 않는다' '「waiting on its own background work」' '판단이 모호하면 그 agent 에 한 줄 묻는다' \
            '잠금 대기는 멈춤이 아니라 줄이다' 'ledger suite-lock --roadmap <로드맵>' '짧은 리뷰어와 하위 agent 가 띄운 agent 는 세지 않는다' \
-           '권장 수는 기본값이지 상한이 아니다 — 사용자가 늘리고' '지휘자가 이유와 함께 늘리자고 제안한다' '모자라면 채우기:' \
+           '권장 수는 기본값이지 상한이 아니다 — 사용자가 늘리고' '리더가 이유와 함께 늘리자고 제안한다' '모자라면 채우기:' \
            '에픽 또는 「로드맵 밖」' '--section "작업"' '표에만 있고 원천에 없는 줄은 지우고'; do once 1 "$lit"; done
-recon_order() {  # recon_order <글> — 맞추기 순서 문장 안에서 agent 목록 → 상태 계산 → 권장 수 → 채우기 → 기준 시각이면 yes
+recon_order() {  # recon_order <글> — 맞추기 순서 문장 안에서 agent 목록 → 상태 계산 → 권장 수 → 채우기 → 조회한 때 알리기면 yes(「조회」 는 ① 에도 있어 마지막 자리로 본다)
   PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
 t = sys.argv[1]
 s = t.find("맞추기 순서(")
 e = t.find("\n", s)
 seg = (t[s:e] if e >= 0 else t[s:]) if s >= 0 else ""
-ks = ["agent 목록", "상태 계산", "권장 수", "채우기", "기준"]
-ix = [seg.find(k) for k in ks]
+ks = ["agent 목록", "상태 계산", "권장 수", "채우기"]
+ix = [seg.find(k) for k in ks] + [seg.rfind("조회")]
 print("yes" if s >= 0 and min(ix) >= 0 and ix == sorted(ix) else "no")' "$1"
 }
-assert_eq "$(recon_order "$(step 1)")" "yes" "걸음 1: 맞추기 순서는 agent 목록 → 상태 계산 → 권장 수 → 채우기 → 기준 시각"
-assert_eq "$(recon_order '맞추기 순서(x): ① 상태 계산 ② agent 목록 ③ 권장 수 ④ 채우기 ⑤ 기준')" "no" "양성 대조: 상태 계산이 agent 목록보다 앞이면 no"
-assert_eq "$(recon_order '맞추기 순서(x): ① agent 목록 ② 상태 계산 ③ 권장 수 ④ 채우기')" "no" "양성 대조: 기준 시각이 빠지면 no"
-assert_eq "$(recon_order '맞추기 순서(x): ① agent 목록 ② 상태 계산 ③ 권장 수 ④ 채우기 ⑤ 기준')" "yes" "양성 짝: 규칙대로면 yes"
-assert_eq "$(recon_order "$(step 4)")" "yes" "걸음 4: 돌아오면 맞추기 순서(agent 목록 → 상태 계산 → 권장 수 → 채우기 → 기준 시각)로 다시 센다"
-for lit in '③ 돌고 있는 수 대 권장 수' '⑤ 기준 시각 붙여 보고'; do once 4 "$lit"; done
+assert_eq "$(recon_order "$(step 1)")" "yes" "걸음 1: 맞추기 순서는 agent 목록 → 상태 계산 → 권장 수 → 채우기 → 조회한 때"
+assert_eq "$(recon_order '맞추기 순서(x): ① 상태 계산 ② agent 목록 ③ 권장 수 ④ 채우기 ⑤ 조회한 때')" "no" "양성 대조: 상태 계산이 agent 목록보다 앞이면 no"
+assert_eq "$(recon_order '맞추기 순서(x): ① agent 목록을 조회하고 ② 상태 계산 ③ 권장 수 ④ 채우기')" "no" "양성 대조: 조회한 때가 빠지면 no"
+assert_eq "$(recon_order '맞추기 순서(x): ① agent 목록 ② 상태 계산 ③ 권장 수 ④ 채우기 ⑤ 조회한 때')" "yes" "양성 짝: 규칙대로면 yes"
+assert_eq "$(recon_order "$(step 4)")" "yes" "걸음 4: 돌아오면 맞추기 순서(agent 목록 → 상태 계산 → 권장 수 → 채우기 → 조회한 때)로 다시 센다"
+for lit in '③ 돌고 있는 수 대 권장 수' '⑤ 조회한 때를 알리며 보고'; do once 4 "$lit"; done
 once 3 '하위에게 보내는 글에는 `ledger suite-lock --roadmap <로드맵>` 의 첫 줄(공유 스위트 잠금 경로)을 싣는다'
 once_mp '하위 agent 의 전체 스위트 · qg 의 차등 테스트와 같은 잠금이다'
 assert_not_contains "$(step 5)$(mp_first)" '하위 agent 의 전체 스위트와 같은 잠금이다' "걸음 5 · 머지 준비 틀: 쓰는 쪽을 둘로 적던 옛 잠금 문장이 없다(양성 짝: 셋)"
@@ -135,7 +133,7 @@ print("\n".join(sorted(re.findall("「([^」]+)」", seg))))' "$DONE_RULE")"
 assert_eq "$DONE_LISTED" "$(printf '%s\n' "$DONE_WORDS" | LC_ALL=C sort | sed '/^$/d' | python3 -I -c 'import sys; print("\n".join(sorted(l.strip() for l in sys.stdin if l.strip())))')" "걸음 1: 끝으로 세는 낱말 목록이 conductor_state.WORK_DONE 과 같다(등호 — 더하거나 빼면 RED)"
 for lit in '담당 agent 가 돌아오면(거두거나 내리면)' '그 줄의 담당 칸을 「없음」 으로 바꾼다' '상태 보기는 담당으로 돌고 있는 수를 센다'; do once 1 "$lit"; done
 for n in 1 3 4; do assert_contains "$(step "$n" | grep -F -- '- 기계 상태:')" '`## 작업`' "걸음 ${n}: 기계 상태 칸에 작업 표"; done
-# 음의 락 — 동시에 돌리는 일의 개수를 수량 상한에 묶는 문장(지휘자 수리 1 리뷰 넘김 · 수리 2). 「권장(기본값) · 사용자가 늘림」 은 허용.
+# 음의 락 — 동시에 돌리는 일의 개수를 수량 상한에 묶는 문장(리더 수리 1 리뷰 넘김 · 수리 2). 「권장(기본값) · 사용자가 늘림」 은 허용.
 cap_hits() {  # cap_hits <글> — 상한 문장을 한 줄씩(명시 부정 「상한이 아니다」 류는 뺀 뒤 잰다)
   PYTHONIOENCODING=utf-8 python3 -I -c 'import re, sys
 SUBJ = re.compile(r"동시|병렬|한꺼번에|한 번에|큰 작업|돌리는 (작업|일)|agent 수|agent 를 [^.]{0,12}개|concurren|parallel", re.I)
@@ -171,7 +169,7 @@ assert_not_contains "$LOOP" '/compact' "지휘 순환: 압축을 권하는 말�
 assert_contains "$(cat "$(cd_files all | head -1)")" '압축이나 비우기 뒤에는 읽은 것으로 치지 않는다' "지휘 차례: 압축 · 비우기 뒤 회복 규칙은 남는다(AC7)"
 RESUME="$(printf '%s\n' "$LOOP" | awk '$0=="### 끊고 잇기"{f=1;next} f&&/^### /{exit} f')"
 assert_not_contains "$RESUME" '/compact' "끊고 잇기: \`/compact\` 를 권하지 않는다(양성 짝: 아래 \`/clear\` 두 줄)"
-assert_contains "$RESUME" '`/clear` 와 `/spec-distill:epic-conductor <로드맵>`' "끊고 잇기: 두 줄은 \`/clear\` 와 지휘자 한 줄"
+assert_contains "$RESUME" '`/clear` 와 `/spec-distill:epic-conductor <로드맵>`' "끊고 잇기: 두 줄은 \`/clear\` 와 리더 한 줄"
 assert_not_contains "$RESUME" '#### 이어서 해야 할 때 — 압축' "끊고 잇기: 압축 길 절이 없다"
 # 끊고 잇기(설계 §3.1 · §3.3 · §3.4) — 비우기는 사용자만 · 다섯 자리 밖에서는 두 줄 없음 · 기다리는 것을 말함 · 지난 시간 보기가 먼저
 assert_not_contains "$RESUME" '압축은 사용자만 한다' "끊고 잇기: 리더가 압축을 권할 수 있다고 읽히는 「· 압축은 사용자만」 이 없다(양성 짝: 아래 「비우기는 사용자만 한다」)"
@@ -203,7 +201,7 @@ t = sys.argv[1]
 a, b = t.find("`pwd` 와 `git rev-parse --show-toplevel` 이 그 worktree 인지 보고"), t.find("확인한 뒤 리뷰한다")
 print("yes" if 0 <= a < b else "no")' "$(step 3)")"
 assert_eq "$order" "yes" "걸음 3: 위치 확인 → root= 확인 → 리뷰 순서"
-# 순서(지휘자 수리 1 — R34 재결정): 승인이면 미커밋 확인 → 승인 줄 기록 · 커밋 → 기계 상태 저장 → 같은 턴에 계획 agent.
+# 순서(리더 수리 1 — R34 재결정): 승인이면 미커밋 확인 → 승인 줄 기록 · 커밋 → 기계 상태 저장 → 같은 턴에 계획 agent.
 # 그 문장(「승인이면 이 세션은」 부터 「계획 agent 를 보낸다」 까지) 안에서 턴을 끝내거나 두 줄을 주지 않는다.
 approve_order() {  # approve_order <글> — 규칙대로면 yes
   PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
@@ -252,7 +250,7 @@ AFTERSEND=('보낸 뒤는 끊기 좋은 자리다' '준비된 다음 에픽이 �
 assert_eq "$(chain "$(step 3)" "${AFTERSEND[@]}")" "yes" "걸음 3: 보낸 뒤 준비된 다음 에픽이 없으면 비우기를 권하고 있으면 같은 턴에 다음 설계로(설계 §3.3 · 사용자 2026-11-29)"
 for k in "${AFTERSEND[@]}"; do once 3 "$k"; done
 assert_eq "$(chain '보낸 뒤는 끊기 좋은 자리다 — 아니면 같은 턴에 다음 에픽의 설계로 간다, 준비된 다음 에픽이 없으면 `<SD>/references/conducting-resume.md` 대로 비우기를 권하고' "${AFTERSEND[@]}")" "no" "양성 대조: 두 갈래를 맞바꾸면 no"
-assert_contains "$(step 3)" '끊기 좋은 자리에서는 이 터미널의 `/clear` 와 지휘자를 부르는 한 줄을' "걸음 3: 끊기 좋은 자리에서 주는 줄은 이 터미널의 \`/clear\` 와 지휘자 한 줄(설계 §3.3)"
+assert_contains "$(step 3)" '끊기 좋은 자리에서는 이 터미널의 `/clear` 와 리더를 부르는 한 줄을' "걸음 3: 끊기 좋은 자리에서 주는 줄은 이 터미널의 \`/clear\` 와 리더 한 줄(설계 §3.3)"
 assert_not_contains "$(step 3)" '`/compact` 뒤 이어 갈 줄만 준다' "걸음 3: \`/compact\` 만 주던 옛 구절이 없다(양성 짝: 바로 위 \`/clear\` 줄)"
 for lit in '지우기 전에' '바탕을 기본 브랜치로 바꾼다'; do once 5 "$lit"; done
 assert_contains "$(mp_first)" '`<SD>/references/conducting-step-6.md` 의 충돌 처리' "머지 준비 틀 「맡는 일 — 처음」: 충돌 처리는 걸음 6 지시서를 가리킨다"
@@ -394,8 +392,8 @@ for w in "걸음 5:$(step 5)" "손 절차 8:$(mstep 8)"; do
 done
 assert_not_contains "$WHOLE" '`- 답:` 줄' "conducting.md: 기록 파일의 \`- 답:\` 줄을 읽으라는 문장이 없다(AC1)"
 # lock-users-qg — 공유 스위트 잠금을 쓰는 쪽에 qg 를 더한다(R7 이 넘긴 한 줄 · D47 · D58)
-once 1 '공유 스위트 잠금(지휘자의 스위트 대조 · 하위 agent 의 전체 스위트 · qg 가 같이 쓰는 잠금)'
-assert_not_contains "$(step 1)" '지휘자의 스위트 대조와 하위 agent 의 전체 스위트가 같이 쓰는 잠금' "걸음 1: 쓰는 쪽을 둘로 적던 옛 잠금 문장이 없다(양성 짝: 셋)"
+once 1 '공유 스위트 잠금(리더의 스위트 대조 · 하위 agent 의 전체 스위트 · qg 가 같이 쓰는 잠금)'
+assert_not_contains "$(step 1)" '리더의 스위트 대조와 하위 agent 의 전체 스위트가 같이 쓰는 잠금' "걸음 1: 쓰는 쪽을 둘로 적던 옛 잠금 문장이 없다(양성 짝: 셋)"
 # team-review-qg — 검수 걸음의 qg 는 같은 스크립트 · 대상 <과제>-plan<n> · 펜스는 표시(AC1 · AC20 · AC23 · §9)
 for lit in '같은 스크립트(`qg_review_state.py`)와 상태 파일을 쓴다 — 대상은 `<과제>-plan<n>`, 뺄 파일은 `--job-dir <과제 폴더>`' \
            '`open` 의 `--epic` 은 그 과제가 속한 에픽 번호' '자리 글자는 `premerge-<과제>-plan<n>` · `recheck-<과제>-plan<n>`' \

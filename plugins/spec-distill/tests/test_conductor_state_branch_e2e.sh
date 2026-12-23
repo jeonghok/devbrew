@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 지휘자 상태 브랜치의 끝에서 끝 — 원격 하나 · 클론 둘(서로 다른 기계) · 로드맵 둘. 모든 걸음은 명령줄로만 한다.
+# 리더 상태 브랜치의 끝에서 끝 — 원격 하나 · 클론 둘(서로 다른 기계) · 로드맵 둘. 모든 걸음은 명령줄로만 한다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_conductor_state_branch_e2e.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"

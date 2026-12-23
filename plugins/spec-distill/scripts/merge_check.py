@@ -14,7 +14,7 @@ quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(`suite_lock
 (정규식, 묶음이 있으면 첫 묶음) 또는 알려진 모양. 해결자는 기본 브랜치의 로드맵 · 레포 설정 파일 순으로 찾고 출처를 함께
 낸다 — 설정이 깨졌으면 검사 불가다. 기계 상태 파일은 읽지 않는다(검사받는 하위 agent 도 쓸 수 있다).
 `--result` 로 받은 구현 결과 파일도 검사받는 쪽이 쓴 파일이다 — 알림에만 쓰고 판정에 쓰지 않는다. 종료 코드 6 에
-지휘자가 사용자에게 물어 얻은 답은 `--test-command` · `--test-failure-pattern` 으로 그 호출에만 넘긴다 — 출처는 「이 호출의
+리더가 사용자에게 물어 얻은 답은 `--test-command` · `--test-failure-pattern` 으로 그 호출에만 넘긴다 — 출처는 「이 호출의
 인자(사용자 답)」 이고 설정 값보다 앞서며, 레포 설정 파일에 올리자고 알린다. 값이 없으면 이
 폴더의 공유본 링크로 러너 탐지 · 배정 · 단위 실행 · 귀속을 하고, 양쪽 다 빨간 단위는 그 단위의 러너 출력에서 그
 러너의 실패 모양으로만 이름을 뽑아 대조한다(모양을 모르는 러너는 단위 수준만).
@@ -157,7 +157,7 @@ def side_names(text: str, tree: Path, tmp: Path, pattern=None, shapes=None):
 
 
 # ── 잠금 ─────────────────────────────────────────────────────────────────────
-# 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트와 같은 잠금 하나(`suite_lock.py`) — 지휘자 대조와 담당자 스위트가
+# 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트와 같은 잠금 하나(`suite_lock.py`) — 리더 대조와 담당자 스위트가
 # 같은 시각에 돌지 않는다. qg 는 잠금이 잡혀 있으면 기다리지 않고 겹침 줄을 내며 잠금 없이 돈다.
 
 def take_lock(d: Path, branch: str, wait: float = 0) -> None:
@@ -602,7 +602,7 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
     files = [u for u, _r, g in rows if g == "file"]
     if count is not None and len(files) < count and not any(g == "bulk" for _u, _r, g in rows):
         res["notes"].append("테스트로 보이는 파일 %d개 중 %d개만 러너가 맡았다 — 나머지까지 돌리려면 "
-                            "`test_command` 를 정한다(지휘자가 한 번 묻는다)" % (count, len(files)))
+                            "`test_command` 를 정한다(리더가 한 번 묻는다)" % (count, len(files)))
     b_logs = run_side(base, "base", rows, work, tmps["base"])
     m_logs = run_side(merged, "merged", rows, work, tmps["merged"])
     p = subprocess.run([sys.executable, str(DIFF), "--assign", str(final), "--rows", str(work / "rows"),

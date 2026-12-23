@@ -63,7 +63,7 @@ assert_eq "$n_model_all" "2" "Step 3 의 model: 줄은 보안 · 외부 리뷰�
 assert_eq "$n_model_tier" "$n_model_all" "Step 3 의 model: 줄은 모두 model_tier.py 출력(tier_line 첫 낱말)에서 온다"
 assert_eq "$n_effort_all" "2" "Step 3 의 effort: 줄은 보안 · 외부 리뷰어 dispatch 에 하나씩 둘이다"
 assert_eq "$n_effort_tier" "$n_effort_all" "Step 3 의 effort: 줄은 모두 model_tier.py 출력(tier_line 둘째 낱말)에서 온다"
-assert_eq "$(printf '%s\n' "$S3" | grep -cF 'tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong)" || tier_line=""')" "2" \
+assert_eq "$(printf '%s\n' "$S3" | grep -cF 'tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""')" "2" \
   "Step 3 의 두 dispatch 앞 bash 펜스가 등급 모듈로 tier_line 을 얻는다"
 
 # AC23 — 리뷰 diff 는 Step 1 의 review-diff.sh 한 펜스가 만들고, 모든 리뷰어가 같은 파일을 받는다.

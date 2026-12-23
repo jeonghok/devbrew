@@ -111,7 +111,7 @@ SPLIT1="$(awk 'index($0,"- **나눈 일 ① ")==1{f=1; print; next} f&&index($0,
 for lit in '같은 턴에 Skill 도구로 `spec-distill:roadmap-draft` 를' '커밋하지 않았으면(「커밋하지 않았다」 · 「커밋이 실패했다」 줄) 부르지 않고' '손으로 커밋할 파일 목록'; do
   has "$SPLIT1" "$lit" "B-3 나눈 일 ①: $lit"
 done
-assert_not_contains "$B1" '지휘 세션' "B-1: 나눈 일의 끝 안내가 지휘 세션을 말하지 않는다(양성 짝: 위 단언)"
+assert_not_contains "$B1" '리더 세션' "B-1: 나눈 일의 끝 안내가 리더 세션을 말하지 않는다(양성 짝: 위 단언)"
 assert_not_contains "$B1" 'PR 과 머지' "B-1: 「PR 과 머지」 를 가리키지 않는다(그 절은 로드맵 잡기에 있다)"
 # AC11 — 「spec 하나로」 의 되돌아가는 길: 생성 기록의 파일 지우기 · §7 분해됨 줄 지우기. 표로 고칠 수 없는 사유는 멈춘다.
 # Ruling: 옛 문장 그대로 — 「결과물 §7 의」 을 다른 테스트가 물지 않는다
@@ -121,10 +121,10 @@ done
 assert_file_absent "$FIN" '항목이 바뀌면 확정 직후' "옛 「항목이 바뀌면」 재생성 조건이 없다"
 
 # ── AC7 — 분해된 일의 다음 단계 줄 ──────────────────────────────────────────
-MARK='**지휘자 줄 — 로드맵 PR 이 머지된 뒤**'
+MARK='**리더 줄 — 로드맵 PR 이 머지된 뒤**'
 DLINE="$(awk -v m="$MARK" '$0==m{f=1;next} f&&NF{print;exit}' "$RD")"
 case "$DLINE" in
-  '`/spec-distill:epic-conductor <roadmap-path>`') ok "분해된 일: 다음 단계 줄이 지휘자 호출" ;;
+  '`/spec-distill:epic-conductor <roadmap-path>`') ok "분해된 일: 다음 단계 줄이 리더 호출" ;;
   *) no "분해된 일: 다음 단계 줄이 다르다: $DLINE" ;;
 esac
 n_brief="$(grep -cE '^[[:space:]]*> `(@<[^<>]+> )+이 context brief 로' "$FIN" || true)"
@@ -138,10 +138,11 @@ assert_file_has "$TPL" "분해됨 — <로드맵 경로>" "brief 템플릿 §7: 
 RED="$SD/references/redecompose.md"
 if [ -f "$RED" ]; then ok "redecompose.md 실재"; else no "redecompose.md 없음"; fi
 RTXT="$(cat "$RED" 2>/dev/null)"
-for lit in '빠짐 · 축소 · 여러 spec' 'spec-review 게이트의 「수정 필요」' '「로드맵 다시 잡기」' '지휘 세션' \
+for lit in '빠짐 · 축소 · 여러 spec' 'spec-review 게이트의 「수정 필요」' '「로드맵 다시 잡기」' '리더 세션' \
            'roadmap_write.py" extract' '`## 분해안`' \
-           '| 에픽 | 바뀌는 것 | 옮겨 가는 번호 | 새 의존 | 진행 중인 브랜치 · 설계문서 |' \
-           '"이대로 다시 나눈다"' '"고치기"' '"그만둔다"' \
+           '에픽마다 바뀌는 것 · 옮겨 가는 번호 · 새 의존 · 진행 중인 브랜치 · 설계문서를 보인다' \
+           '덩어리 수 · 파일 영역 수 · 원문 갈래 수를 알리고' \
+           '그대로 다시 나눌지 · 표를 고칠지 · 그만둘지 묻는다' \
            'R<max+1>' '사라지는 번호는 재사용하지 않는다' '머지되거나 끝난 에픽은 건드리지 않는다' '## 미룸' \
            'roadmap_write.py" update' '재분해 이력' '원래 바이트'; do
   has "$RTXT" "$lit" "redecompose: $lit"
