@@ -45,6 +45,15 @@ def only_line(text: str, what: str, pick) -> str:
     return hits[0]
 
 
+def between(text: str, start: str, end: str) -> str:
+    """start 로 시작하는 줄부터 end 로 시작하는 줄 앞까지. 둘 가운데 하나라도 하나가 아니면 실패다."""
+    lines = text.splitlines()
+    a, b = ([i for i, line in enumerate(lines) if line.startswith(mark)] for mark in (start, end))
+    if len(a) != 1 or len(b) != 1 or a[0] >= b[0]:
+        raise AssertionError("토막을 찾지 못했다: %s(%s) → %s(%s)" % (start, a, end, b))
+    return "\n".join(lines[a[0]:b[0]])
+
+
 def confirm_sentence(step: str) -> str:
     """걸음 6 「기록」 의 옛 형식 넘김 확인 줄 하나."""
     return only_line(step, "걸음 6 의 옛 형식 넘김 확인 줄", lambda line: line.startswith("  - 넘김 확인(옛 형식)"))
@@ -105,7 +114,23 @@ class Reference(unittest.TestCase):
         line = only_line(doc("references/conducting-step-6.md"), "걸음 6 의 옛 형식 넘김 줄",
                          lambda line: line.startswith("  - 넘김(옛 형식)"))
         self.assertIn("deferrals.md", line)
-        self.assertIn("redecompose.md", section(deferrals(), "## 머지 뒤 — 새 에픽 더하기"))
+        steps = between(section(deferrals(), "## 머지 뒤 — 새 에픽 더하기"), "**에픽을 더하는 차례.**", "**같은 PR 에 싣는 것.**")
+        self.assertIn("redecompose.md", steps)
+        # 깨지면: 중간에 끊긴 뒤 다시 들어온 세션이 같은 묶음의 에픽을 한 번 더 더한다
+        self.assertIn("재분해 이력", steps)
+
+    def test_old_rows_wait_for_the_header_line(self):
+        # 깨지면: 도는 로드맵의 첫 머지 뒤에 규칙 전의 넘김을 모두 코드와 대조하고 묻는다
+        row = only_line(section(deferrals(), "## 머지 뒤 — 새 에픽 더하기"), "둘 다 머지된 `처리됨` 줄",
+                        lambda line: line.startswith("| `giver` 와 `receiver` 가 둘 다"))
+        self.assertIn("unconfirmed_before", row)
+
+    def test_steps_do_not_drop_the_old_epic_line(self):
+        # 깨지면: 머리로 옮기기 전에 그 줄이 PR 본문에 실리고 빠져, 규칙 전의 넘김이 모두 관문을 막는다
+        for rel in ("references/conducting-step-6.md", "references/conducting-step-7.md"):
+            with self.subTest(rel):
+                line = only_line(doc(rel), "쌓인 기록을 싣고 빼는 줄", lambda line: "절이 `qg 리뷰` 인 줄" in line)
+                self.assertIn("unconfirmed_before", line)
 
     def test_step_seven_runs_the_finish_gate(self):
         # 깨지면: 받는 곳이 정해지지 않은 넘김이 남은 채 로드맵이 끝난다
