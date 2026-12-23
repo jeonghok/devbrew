@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_bundle_coverage import deferred_rows  # noqa: E402
 from conductor_state import confirm_line  # noqa: E402
 from roadmap_model import (BLOCK_ID_RE, RECEIVER_DROP, RECEIVER_NEW, RECORD_HEADING, SAME_TEXT, FormatError,  # noqa: E402
-                           answer_line, answers, confirmed_keys, handoff_key, section_lines)
+                           answer_line, answers, confirmed_keys, field_list, handoff_key, section_lines)
 from team_layout import LAYOUT_TEAM  # noqa: E402
 
 
@@ -124,6 +124,17 @@ def _line(h: dict) -> str:
     return "%s · %s → %s · %s · %s" % (h["state"], h["giver"], h["receiver"], h["item"], h["basis"])
 
 
+def _lost_documents(b: dict) -> list:
+    """머지된(일부 머지 포함) 에픽인데 찾지 못한 문서의 사유. 결정 에픽은 설계문서 없이 끝나므로 보지 않는다."""
+    if b["kind"] == "decision" or not (b["stage"] in ("머지됨", "끝남") or b["stage"].startswith("일부 머지")):
+        return []
+    listed = field_list(b["extras"].get("산출물", ""))   # 이 칸이 있으면 specs 는 그 가운데 찾은 경로다
+    lost = [p for p in listed if p not in b["specs"]]
+    if lost:
+        return ["%s 의 산출물을 찾지 못해 미룸 표를 읽지 못했다 — %s" % (b["id"], " · ".join(lost))]
+    return [] if b["specs"] else ["%s 의 설계문서를 찾지 못해 미룸 표를 읽지 못했다" % b["id"]]
+
+
 def _unread(report: dict) -> list:
     """끝났는지 말할 수 없는 사유들."""
     out = ["새 형식(layout: team) 로드맵은 아직 지원하지 않는다"] if report.get("layout") == LAYOUT_TEAM else []
@@ -132,6 +143,7 @@ def _unread(report: dict) -> list:
         out.append("상태 계산에 넘김 목록이 없다")
     # 단계를 세지 못한 에픽은 상태 계산이 그 미룸 표를 읽지 않는다 — 목록에 없다는 것이 넘김이 없다는 뜻이 아니다
     out += ["%s 의 단계를 세지 못했다 — %s" % (b["id"], b["reason"]) for b in report["blocks"] if b["stage"] == UNCOUNTED_STAGE]
+    out += [why for b in report["blocks"] for why in _lost_documents(b)]   # 상태 계산은 없는 문서를 말없이 뺀다
     return out + [_line(h) for h in report["handoffs"] or [] if h["state"] == UNCOUNTED]
 
 
