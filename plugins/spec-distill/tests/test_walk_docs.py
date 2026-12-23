@@ -100,6 +100,8 @@ class DispatchTemplate(unittest.TestCase):   # R2 AC16 · AC21
                 want = want.replace("\n", "\n" + LEADER_LINE + "\n", 1)   # 첫 줄 바로 뒤에 리더 모델 줄 하나
                 self.assertEqual(want.count(REPORT_WAS), 1 if heading == "### 구현 agent" else 0, heading)
                 want = want.replace(REPORT_WAS, REPORT_NOW)
+            # 기준 커밋의 글은 「리더」 로 바꾸기 전의 낱말로 쓰였다 — 기준 글에만 같은 치환을 얹는다(지금 글에 옛 낱말이 돌아오면 붉다)
+            want = re.sub(r"지휘(?:자|(?= 세션))", "리더", want)
             self.assertEqual(fence_under(self.TEXT, heading), want, heading)
 
 

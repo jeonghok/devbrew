@@ -90,6 +90,7 @@ PRESENT = (
     "등급 모듈을 읽어 모델과 추론 강도를 싣는다",
     "계획 담당자는 최상",
     "구현 담당자는 센",
+    "머지 준비 담당자는 센",
     "기본 등급에서 옮겼을 때만 고른 등급과 이유를 한 줄 알린다",
     "가벼운 등급은 사람이 명시한 일에만 쓴다",
     "한도에 걸렸을 때 등급을 내리는 규칙은 두지 않는다",
@@ -207,8 +208,9 @@ class ConductorModelSection(unittest.TestCase):
             self.assertTrue(lit in mutated, "양성 대조: 「%s」 를 넣으면 잡힌다" % lit)
 
     def test_wrong_tier_is_caught(self):
-        """값 축: 계획 · 구현 담당자의 등급을 바꾸면 존재 검사가 RED."""
-        for old, new in (("계획 담당자는 최상", "계획 담당자는 센"), ("구현 담당자는 센", "구현 담당자는 표준")):
+        """값 축: 계획 · 구현 · 머지 준비 담당자의 등급을 바꾸면 존재 검사가 RED."""
+        for old, new in (("계획 담당자는 최상", "계획 담당자는 센"), ("구현 담당자는 센", "구현 담당자는 표준"),
+                         ("머지 준비 담당자는 센", "머지 준비 담당자는 표준")):
             self.assertEqual(self.block.count(old), 1, "바꾸기 전 글에 「%s」 가 있어야 대조가 뜻이 있다" % old)
             mutated = model_block(self.text.replace(old, new))
             self.assertEqual(mutated.count(old), 0, "양성 대조: %s → %s" % (old, new))

@@ -10,7 +10,7 @@ Run: cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unitt
   - `reason` — 「까닭」 칸의 번호(1 · 2 · 3 · 4 · 7 · 8, int). 번호가 아닌 칸(R0 · R9 「없음 — 관문 열림」, RX 「—」)은 None.
   - `kind` — 「할 일」 의 꼴 낱말(아래 KINDS 가운데 하나). 보관 폴더에 따라 꼴이 갈리는 줄(R1b)만
     꼴 낱말의 tuple 이다.
-  - `conductor_choices` — 「지휘자가 가린다」 줄(R1b · R1c · R7c)에서 지휘자가 대신 부를 수 있는 명령의
+  - `conductor_choices` — 「리더가 가린다」 줄(R1b · R1c · R7c)에서 리더가 대신 부를 수 있는 명령의
     꼴 글(예: `send --phase done --worker <이름>`)의 tuple. 첫 낱말이 하위 명령 이름이다. 그 밖의 줄은 빈 tuple.
 - `next` 출력 — 1행 `할 일 · <꼴> · <글>`, 2행 `줄 · <id>`, 3행 `까닭 · <번호|없음>`(관문 열림이면 없음).
   사용자 차례면 `물을 것 · <종류> · <정체>` 줄을 함께 낸다.
@@ -107,7 +107,7 @@ AFTER = {
     "R7f": {"R7d", "R4"},                               # 돌아옴 — 처리 없음 줄(두 번째면 까닭 4)
     "R8b": {"R1a"},                                     # 열림
 }
-# 「지휘자가 가린다」 줄에서 지휘자가 대신 부른 명령 뒤의 줄. R7c 의 대신 명령은 「위 줄처럼」 처리를 옮긴다 —
+# 「리더가 가린다」 줄에서 리더가 대신 부른 명령 뒤의 줄. R7c 의 대신 명령은 「위 줄처럼」 처리를 옮긴다 —
 # R7b 의 뒤 상태다(§4 R7c 칸에는 적혀 있지 않다 — DO 길의 AFTER[R7c] 에는 넣지 않는다).
 CHOICE_AFTER = {"R1b": AFTER["R1b"], "R1c": AFTER["R1c"], "R7c": set(_AFTER_R7B)}
 
@@ -583,7 +583,7 @@ DO = {
 }
 
 
-# 「지휘자가 가린다」 줄에서 지휘자가 대신 부르는 명령 — (하위 명령 이름, 하는 함수)
+# 「리더가 가린다」 줄에서 리더가 대신 부르는 명령 — (하위 명령 이름, 하는 함수)
 def choose_r1b(rig):
     ok(rig, run_send(rig, "done", "qg-w9"), "send --phase done (하니스 목록에서 찾은 담당자)")
 

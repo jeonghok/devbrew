@@ -107,7 +107,7 @@ way P2 does (`TOP` from `git rev-parse --show-toplevel`, stop when that fails, t
 `RD="${TOP}/.claude/quality-gates/<session-id>"`). Outside a git repository P2 stops the run.
 
 Arguments: `branch` · `--paths <glob>...` · `range <시작>[..<끝>]` override the review scope (Review Step 1). `range` 의 끝을 생략하면 `origin/HEAD` 다.
-`--suite-lock <경로>` 는 부른 쪽(지휘자)이 넘기는 공유 스위트 잠금 폴더의 절대 경로이고 범위 인자가 아니다. setup 이 값을 검사하고(값 없음 · `-` 로 시작 · 절대경로 아님 · 부모 폴더 없음이면 멈춘다) 세션 폴더의 `suite-lock-path.txt` 에 남긴다. 차등 테스트가 테스트 명령마다 그 잠금을 쥔다(`references/differential-test.md` 의 D3). 인자가 없으면 잠금을 쓰지 않는다.
+`--suite-lock <경로>` 는 부른 쪽(리더)이 넘기는 공유 스위트 잠금 폴더의 절대 경로이고 범위 인자가 아니다. setup 이 값을 검사하고(값 없음 · `-` 로 시작 · 절대경로 아님 · 부모 폴더 없음이면 멈춘다) 세션 폴더의 `suite-lock-path.txt` 에 남긴다. 차등 테스트가 테스트 명령마다 그 잠금을 쥔다(`references/differential-test.md` 의 D3). 인자가 없으면 잠금을 쓰지 않는다.
 
 **P2b — 범위 (range 인자일 때만 · 실행에 한 번).** 인자에 `range` 가 없으면 건너뛴다(앞 실행의 범위 파일은 P2 가 지웠다). 돌려도 해는 없다 — 그때 스크립트는 범위 파일을 지우고 `range: none` 만 낸다:
 

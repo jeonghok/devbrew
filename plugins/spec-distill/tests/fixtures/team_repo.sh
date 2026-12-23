@@ -47,7 +47,7 @@ sync() {  # sync <과제> <결과 파일 이름> <job sync 인자…> — 그 �
 
 led() { (cd "$W" && python3 "$CL" "$@") > "$T/led.txt" 2>&1; echo $?; }   # 지휘 원장 명령 — rc 를 echo, 출력은 $T/led.txt
 claim() { [ "$(led claim --roadmap "$RM" --session "$SID")" = "0" ]; }
-answer() {  # answer <질문 글> <고른 글> [session_fixture answer 의 나머지 인자…] — 지휘 세션 기록에 질문 창 답 하나를 덧붙인다. 답 항목의 uuid 는 $T/entry.txt
+answer() {  # answer <질문 글> <고른 글> [session_fixture answer 의 나머지 인자…] — 리더 세션 기록에 질문 창 답 하나를 덧붙인다. 답 항목의 uuid 는 $T/entry.txt
   local q="$1" a="$2"; shift 2
   python3 "$SFX" answer --config "$CLAUDE_CONFIG_DIR" --session "$SID" --question "$q" --label "$a" "$@" > "$T/entry.txt"
 }
