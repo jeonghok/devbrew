@@ -7,6 +7,13 @@
 ### Added
 - 스위트 대조가 레포의 테스트 명령 없이 러너를 스스로 찾을 때, 이름이 `*.test.mjs` 이고 `node:test` 를 불러오며 설치가 필요 없는 파일도 `node` 로 돌린다(quality-gates 와 함께 싣는 `run-test-selection.sh`). 실패는 파일 단위로 보인다.
 
+## [13.5.1] — 2026-12-23
+
+호출 이름(slash 명령 · skill 이름)은 그대로다.
+
+### Changed
+- 같이 싣는 차등 후보 계산 파일(`compute-test-scope-candidates.py`)이 멈출 때 까닭을 싣는다 — 동작과 종료 코드는 그대로다(quality-gates 19.11.1).
+
 ## [13.5.0] — 2026-12-23
 
 ### Added
