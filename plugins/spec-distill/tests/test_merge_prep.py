@@ -107,13 +107,19 @@ class FillTests(FillRepo):
         rc, out, err = self.fill("--via", "session", "--leader-model", "opus")
         self.assertEqual(rc, 0, out + err)
         self.assertEqual(self.sent(out).read_text(encoding="utf-8").count("리더 모델: opus — "), 1)
-        self.assertNotIn("--leader-model", out)
+        self.assertNotIn("리더 모델", out)
+
+    def test_fill_says_when_the_leader_model_is_not_recognised(self):
+        for value in ("<리더 모델>", "gpt-9", "opus fable"):
+            rc, out, err = self.fill("--via", "session", "--leader-model", value)
+            self.assertEqual(rc, 0, out + err)
+            self.assertEqual([value in ln for ln in out.splitlines() if ln.startswith("알림: ") and "리더 모델" in ln], [True], out)
 
     def test_fill_without_leader_model_says_unknown_and_goes_on(self):
         rc, out, err = self.fill("--via", "agent")
         self.assertEqual(rc, 0, out + err)
         self.assertEqual(self.sent(out).read_text(encoding="utf-8").count("리더 모델: 모름 — "), 1)
-        self.assertEqual(sum("--leader-model" in ln for ln in out.splitlines()), 1, out)   # 고칠 수 있는 쪽(리더)이 그 자리에서 안다
+        self.assertEqual(sum(ln.startswith("알림: ") and "리더 모델" in ln for ln in out.splitlines()), 1, out)   # 고칠 수 있는 쪽(리더)이 그 자리에서 안다
 
     def test_fill_refuses_multiline_leader_model(self):
         rc, out, err = self.fill("--via", "session", "--leader-model", "a\nb")

@@ -117,7 +117,7 @@ def check_site(path, sub, tier, judge, fl, idx, text, bad):
     n_notice = joined.count("[모델 등급] ")
     if n_notice != 1:
         bad.append("%s — 펜스에 `[모델 등급] ` 이 %d번(정확히 1)" % (where, n_notice))
-    for need in ("[모델 등급] ", "→ <고른 등급> — <이유>", "설정을 읽지 못했으면 두 칸을 뺀다"):
+    for need in ("[모델 등급] ", "→ <고른 등급> — <이유>", "등급 모듈이 값을 내지 못했으면 두 칸을 뺀다"):
         if need not in joined:
             bad.append("%s — 「%s」 가 없다" % (where, need))
     if judge == "판정" and FLOOR not in joined:
@@ -380,9 +380,25 @@ assert_contains "$(printf '%s\n' "$bad_opus" | grep -F '> [quality-gates] 리더
 # 사용자가 말한 모델 — 실제로 띄우는 모델을 알리고, 낮췄다고 하지 않는다
 sed 's/^named=""/named="fable"/' "$TMPD/s3-opus.sh" > "$TMPD/s3-named.sh"
 cmp -s "$TMPD/s3-opus.sh" "$TMPD/s3-named.sh" && no "펜스에 named 칸이 없다 — 아래 판정이 공허하다" || ok "펜스의 named 칸을 채웠다"
-named_out="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-high" CLAUDE_PLUGIN_ROOT="$ROOT/plugins/quality-gates" PYTHONDONTWRITEBYTECODE=1 bash "$TMPD/s3-named.sh" 2>/dev/null)"
+s3_run() { (cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/$2" CLAUDE_PLUGIN_ROOT="$ROOT/plugins/quality-gates" PYTHONDONTWRITEBYTECODE=1 bash "$TMPD/$1" 2>/dev/null | grep '^> '); }
+named_out="$(s3_run s3-named.sh cfg-high)"
 assert_contains "$named_out" "> [quality-gates] 리뷰어 모델: fable · 추론 강도 high(사용자가 말함" "사용자가 말한 모델을 알린다"
 assert_not_contains "$named_out" "낮췄다" "사용자가 말한 모델로 띄우면 낮췄다고 하지 않는다"
+assert_not_contains "$named_out" "그 밖의 리뷰어" "모든 리뷰어에 말했으면 나머지 줄이 없다"
+# 일부 리뷰어에만 말했다 — 나머지는 등급 표대로 돌고, 그 모델과 낮춘 줄이 그대로 보인다
+sed 's/^named_for=""/named_for="security-reviewer"/' "$TMPD/s3-named.sh" > "$TMPD/s3-some.sh"
+cmp -s "$TMPD/s3-named.sh" "$TMPD/s3-some.sh" && no "펜스에 named_for 칸이 없다 — 아래 판정이 공허하다" || ok "펜스의 named_for 칸을 채웠다"
+some_out="$(s3_run s3-some.sh cfg-high)"
+assert_contains "$some_out" "리뷰어 모델: fable · 추론 강도 high(사용자가 말함 — security-reviewer)" "말한 모델을 그 리뷰어 이름과 함께 알린다"
+assert_contains "$some_out" "> [quality-gates] 그 밖의 리뷰어 모델: opus · " "나머지 리뷰어가 도는 모델을 따로 알린다"
+assert_contains "$some_out" "> [quality-gates] 리더 모델보다 높아 낮췄다: fable → opus" "나머지 리뷰어를 낮췄다는 줄이 남는다"
+# 설정을 읽지 못한 까닭은 말한 모델이 있어도 사라지지 않는다 — 리더가 Opus(모듈이 값을 냄) · Fable(내지 못함)
+sed 's/tier strong --leader "opus"/tier strong --leader "fable"/g' "$TMPD/s3-named.sh" > "$TMPD/s3-named-fable.sh"
+cmp -s "$TMPD/s3-named.sh" "$TMPD/s3-named-fable.sh" && no "리더를 fable 로 바꾸지 못했다 — 아래 판정이 공허하다" || ok "리더를 fable 로 바꿨다"
+for s in s3-named.sh s3-named-fable.sh s3-some.sh; do
+  assert_contains "$(s3_run "$s" cfg-bad)" "zz-not-a-model" "$s: 설정의 무엇이 틀렸는지 보인다"
+done
+assert_not_contains "$(s3_run s3-named.sh cfg-bad)" "opus 를 낸다" "모든 리뷰어에 말했으면 opus 로 띄운다고 하지 않는다"
 
 # #416-12 — 해결자가 없는 설치본(등급 모듈만 있는 폴더)은 알림 줄에 「다시 설치」 를 싣고, 형제가 갖춰진 폴더는 싣지 않는다.
 mkdir -p "$TMPD/qg-broken/scripts" "$TMPD/qg-full/scripts"

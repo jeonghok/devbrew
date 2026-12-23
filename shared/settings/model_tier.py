@@ -78,6 +78,7 @@ def cap_to_leader(model: str, leader) -> tuple:
 # 「리더 모델」 알림 줄 뒤에 낸다 — 띄우는 자리마다 문장을 두지 않는다. 화면에 옮기는 펜스가 고르지 않게 「리더 모델」 로 시작하지 않는다.
 SHOW = "위 알림 줄을 사용자에게 보인다(담당자 · 하위 agent 면 보고에 글자 그대로 싣는다)"
 EXCEPT = ". 사용자가 이 일에 더 높은 모델을 쓰라고 말했으면 그 모델을 싣는다"
+EXCEPT_CAP = ". 사용자가 이 일에 더 높은 모델을 쓰라고 말했으면 그 모델을 싣고 낮췄다고 알리지 않는다"
 
 
 def _unread(args, why: str) -> int:
@@ -130,7 +131,7 @@ def main(argv=None) -> int:
         model, note = cap_to_leader(result["values"][key], args.leader)
         if note:
             _say(note)
-            _say(SHOW + (EXCEPT if model != result["values"][key] else ""))
+            _say(SHOW + (EXCEPT_CAP if model != result["values"][key] else ""))
         print("%s %s" % (model, result["values"][ek]))
         return 0
     except SettingsError as exc:

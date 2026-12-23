@@ -258,7 +258,7 @@ STD_NOT_KEY = "(superpowers 의 standard 는 등급 키 standard 가 아니라 s
 LOAD_TIER = ("하위 agent 를 띄울 때마다 python3 {root}/scripts/model_tier.py tier 뒤에 "
              "등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)와 "
              "--leader 리더 모델(보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름)을 붙여 읽어 "
-             "그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다).")
+             "그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(모듈이 값을 내지 못하면 두 칸을 빼고 그 사유 줄을 보인다).")
 # AC11 — 등급 고르기 규칙(기본 등급 · 모델이 옮기고 이유 한 줄). 지휘 「모델 고르기」 절의 비슷한 문장과 글자가 다르고,
 # 그 절의 count == 1 락(PRESENT)은 절 범위 안에서만 센다 — 틀 펜스의 이 문장과 겹치지 않는다.
 TIER_MOVE = ("기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 "
@@ -385,7 +385,7 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
         s1, s2r, s4, s3, s5 = five(ROOT_TOKEN)
         s2d = LOAD_TIER.format(root=SD_TOKEN)
         line_d = " ".join(five(SD_TOKEN)) + "\n"
-        reason = "(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다)"
+        reason = "(모듈이 값을 내지 못하면 두 칸을 빼고 그 사유 줄을 보인다)"
         cases = {
             "삭제(spec-review 가벼운 등급)": ({SKILL_SR: sr.replace(s3, "", 1)}, "spec-review 다음 단계 줄"),
             "값(brief: 표준 → 가벼운)": ({BH: bh.replace("cheap model 은 표준", "cheap model 은 가벼운", 1)},
@@ -415,7 +415,7 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
             "값(구현 틀: 사용자가 말한 일 → 필요한 일)": ({CD: replace_nth(cd, "사용자가 쓰라고 말했을 때만 싣고", "필요할 때 싣고", 2)},
                                                 "지휘 틀 — 구현 agent"),
             # 사유 줄 꼬리(설정을 읽지 못하면 두 칸을 빼고 사유 줄을 보인다)
-            "값(에픽: 사유 줄 빠짐)": ({EH: eh.replace(reason, "(읽지 못하면 두 칸을 뺀다)", 1)}, "에픽 넘김 줄"),
+            "값(에픽: 사유 줄 빠짐)": ({EH: eh.replace(reason, "(모듈이 값을 내지 못하면 두 칸을 뺀다)", 1)}, "에픽 넘김 줄"),
             "값(team 틀: 사유 줄 → 기본 모델로 띄움)": ({CD: replace_nth(cd, reason, "(읽지 못하면 세션 모델로 띄운다)", 3)},
                                                 "지휘 틀 — team 형식"),
         }
@@ -449,24 +449,33 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
         self.assertIn(low, report)
         self.assertEqual(sorted(got.values()), [False, True, True], got)   # 계획 틀은 붙는 「마지막 보고」 절이 싣는다
         self.assertIn(low, next(ln for ln in fence_after(qg, "### 보내는 글").split("\n") if ln.startswith("마지막 보고: ")))
-        # 받는 쪽 — 담당자마다 그 줄을 화면에 보이라는 자리가 있다
+        # team 틀은 한 글이 계획 · 구현 두 걸음에 간다 — 한 걸음에만 걸리는 문단에 있으면 다른 걸음이 놓친다
+        steps = [ln for ln in letters["지휘 틀 — team 형식"].split("\n") if low in ln]
+        self.assertEqual(len(steps), 1)
+        self.assertNotIn("걸음이면:", steps[0])
+        # 받는 쪽 — 담당자마다 그 줄을 화면에 보이라는 자리가 있다. 이름만 재면 「버린다」 로 뒤집혀도 통과한다
         for name, text, head in (("계획", step4, "- 판단: 계획 agent 가 돌아오면"), ("구현", step4, "  - 구현 agent 가 돌아오면"),
                                  ("머지 준비", step5, "  - 머지 준비 담당자 보내기"), ("team", team, "- **보내기.**"),
                                  ("qg", qg, "돌아오면 담당자가 돌려준 판정 결과")):
             line = next(ln for ln in text.split("\n") if ln.startswith(head))
-            self.assertIn(NOTICE, line, name)
+            self.assertRegex(line, re.escape(NOTICE) + (r"도 같은 자리에 글자 그대로 보인다" if name == "qg" else
+                                                      r"이 있으면 (결정이 있든 없든 )?그 줄을 그대로 사용자에게 보인다"), name)
 
     def test_pickup_sentence_does_not_split_the_step4_procedure(self):
         """거둘 것을 말한 콜론 뒤에 절차가 바로 이어진다 — 사이에 조건문이 끼면 늘 할 절차가 조건부로 읽힌다."""
         step4 = read("plugins/spec-distill/references/conducting-step-4.md")
         self.assertIn("경로에 기대지 않는다): 보고를 `ledger resource-dir", step4)
 
-    def test_user_named_higher_model_has_a_place_in_team_and_merge_prep_letters(self):
+    def test_user_named_higher_model_has_a_place_in_every_letter(self):
         cd, step5 = (read("plugins/spec-distill/references/" + f) for f in ("conductor-dispatch.md", "conducting-step-5.md"))
         fills = next(ln for ln in cd.split("\n") if "채우는 것은 걸음 보기" in ln)
         self.assertIn("`더 높은 모델:` 줄", fills)
         fill = next(ln for ln in step5.split("\n") if "merge_prep.py fill" in ln)
         self.assertIn("`더 높은 모델: <일> — <모델>(사용자가 말함)`", fill)
+        self.assertIn("`알림:` 줄이 리더 모델을 말하면", fill)
+        qg = read("plugins/spec-distill/skills/epic-conductor/references/qg-review.md")
+        intro = qg.split("\n### 보내는 글\n", 1)[1].split("```", 1)[0]
+        self.assertIn("`더 높은 모델: <일> — <모델>(사용자가 말함)`", intro)
         self.assertIn('--leader-model "<리더 모델>"', fill)   # 빠지면 담당자가 비교하지 못한다
 
     def test_no_superpowers_copy_in_repo(self):

@@ -30,7 +30,7 @@ MODEL_LINE = ("superpowers 의 cheapest · fast, cheap model 은 표준, standar
               "하위 agent 를 띄울 때마다 python3 \"<SD>\"/scripts/model_tier.py tier 뒤에 "
               "등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)와 "
               "--leader 리더 모델(보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름)을 붙여 읽어 "
-              "그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다). "
+              "그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(모듈이 값을 내지 못하면 두 칸을 빼고 그 사유 줄을 보인다). "
               "기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 "
               "옮겼을 때만 고른 등급과 이유를 한 줄 알린다. "
               "가벼운 등급은 사람이 명시한 일에만 쓴다. "
