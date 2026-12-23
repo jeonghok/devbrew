@@ -264,6 +264,7 @@ class CarriedRulings(unittest.TestCase):   # 정해진 것 — 문서에 남아�
         self.assertIn("지금 HEAD 의 출처 파일은 작업 폴더가 아니라 git 객체에서 읽는다 — 줄바꿈 변환(`core.autocrlf`)을 켠 레포에서도 판정이 같다.", s3)
         # 종료 코드 3 의 사유 열거
         self.assertIn("얕은 복제라 출처 커밋이 기준의 조상인지 모름)", s3)
+        self.assertIn(" · git 의 조상 검사가 실패함 · ", s3)
         self.assertIn("team 로드맵의 결과물(brief)과 그 audit 는 옮기지 않는다", s3)
         # 남는 것 셋째 — 견줄 기준의 사본이 없을 때 바꾼 source_brief
         self.assertIn("\n  - 덧붙이기 검사가 견줄 기준의 사본이 없으면 — 기준에 그 팀 폴더가 아직 없는 브랜치(로드맵을 처음 만드는 PR)다 — "
@@ -274,7 +275,7 @@ class CarriedRulings(unittest.TestCase):   # 정해진 것 — 문서에 남아�
         self.assertIn("기본 기준을 모르면(`origin/HEAD` 가 없다) 검사 불가다", s3)
         self.assertIn("기준 <ref> 는 사람이 준 것이다", s3)
         # 대체 대조의 사유 글 — 출처 쪽 말머리는 코드의 상수, 기준 쪽 글은 코드에 있는 글과 같은지 함께 본다
-        for say in (TC._SRC_UNREAD, TC._SRC_ABSENT, TC._SRC_BROKEN, TC._SRC_FOREIGN):
+        for say in (TC._SRC_UNREAD, TC._SRC_ABSENT, TC._SRC_BROKEN, TC._SRC_FOREIGN, TC._SRC_UNSURE):
             self.assertIn("`%s`" % say[0], s3, say)
         source = (SCRIPTS / "team_check.py").read_text(encoding="utf-8")
         for words in ("의 같은 줄과 견줬다 — 같다", "의 같은 줄과도 다르다", "에도 그 파일이 없다", "의 그 파일도 읽지 못했다",
