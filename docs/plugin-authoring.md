@@ -96,7 +96,7 @@ spec-distill 과 quality-gates 의 압축 알림 훅(`hooks/session-progress-not
 
 ### 확인
 
-고치기 전 판과 고친 판을 같은 방법 · 같은 값으로 실제로 압축해 견준다. 도구는 `tools/compaction-check/compaction_check.py` 다. 판마다 새 시험 폴더에서 따로 한 번씩 돌리고, 다른 옵션은 그대로 둔 채 견줄 플러그인의 `--plugin-dir` 만 바꾼다. 한 실행에 두 판을 함께 주지 않는다. 고치기 전 판은 그 커밋의 체크아웃에 있는 `plugins/<이름>` 을 준다. 플러그인 폴더는 `shared/` 로 링크하므로 폴더만 복사하면 링크가 깨진다. 모델을 실제로 부르므로 자동 스위트에 넣지 않고 사람이나 담당자가 부른다.
+고치기 전 판과 고친 판을 같은 방법 · 같은 값으로 실제로 압축해 견준다. 도구는 `tools/compaction-check/compaction_check.py` 다. 판마다 새 시험 폴더에서 따로 한 번씩 돌리고, 실행마다 따로 주는 `--workdir` · `--out` · `--session-id` 말고는 견줄 플러그인의 `--plugin-dir` 만 바꾼다. 한 실행에 두 판을 함께 주지 않는다. 고치기 전 판은 그 커밋의 체크아웃에 있는 `plugins/<이름>` 을 준다. 플러그인 폴더는 `shared/` 로 링크하므로 폴더만 복사하면 링크가 깨진다. 모델을 실제로 부르므로 자동 스위트에 넣지 않고 사람이나 담당자가 부른다.
 
 ```
 python3 tools/compaction-check/compaction_check.py \
@@ -125,7 +125,7 @@ python3 tools/compaction-check/compaction_check.py \
 | `manual` | 글과 글 사이에 `/compact` 를 보낸다 | 단계 사이의 압축 | 60,000자 |
 | `auto` | 압축 창을 낮춰(`CLAUDE_CODE_AUTO_COMPACT_WINDOW` · `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`) 저절로 일어나게 한다 | 단계 한가운데의 압축, 하위 agent 의 압축 | 20,000자 |
 
-창 100000 · 45% 에서 skill 이 한 턴에 큰 파일 여럿을 읽으면 Claude Code 가 「Autocompact is thrashing」 이라며 그 턴을 멈출 수 있다. 파일을 차례로 읽으라는 글을 보낸 시험용 실행에서 두 번 봤다. 그래도 종료 코드는 0 이고 그 메시지가 `last_text` 에 나오므로, 고친 판이 잇지 못한 것으로 읽지 말고 `--window` 를 올리거나 파일을 줄여 다시 돌린다.
+창 100000 · 45% 에서 skill 이 한 턴에 큰 파일 여럿을 읽으면 Claude Code 가 「Autocompact is thrashing」 이라며 그 턴을 멈출 수 있다. 파일을 차례로 읽으라는 글을 보낸 시험용 실행에서 두 번 봤다. 그래도 종료 코드는 0 이고 그 메시지가 `last_text` 에 나오므로, 고친 판이 잇지 못한 것으로 읽지 말고 `--window` 를 올리거나 파일을 줄여 다시 돌리되, 두 판 모두 같은 값과 같은 파일로 돌린다.
 
 **종료 코드.**
 
