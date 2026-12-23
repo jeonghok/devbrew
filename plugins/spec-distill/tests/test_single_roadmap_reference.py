@@ -213,7 +213,8 @@ class Adopters(unittest.TestCase):
         self.assertIn("늘 묻는다", sentence_with(yes, "로드맵 PR 의 머지"))
         self.assertNotIn("single-roadmap.md", no)
         step = only(re.findall(r"(\d+) 로 간다", no), "NO 가 가는 걸음")
-        self.assertIn("Skill superpowers:brainstorming", first[first.index("\n  %s. " % step):])
+        steps = re.split(r"\n  (?=\d+\. )", first)
+        self.assertIn("Skill superpowers:brainstorming", only([t for t in steps if t.startswith(step + ". ")], step))
 
     def test_coming_back_checks_risk_numbers_before_anything_is_removed(self):
         # 깨지면: `분해됨` 줄을 지우고 커밋한 뒤에야 make 가 거절해, 고칠 수 없는 결과물만 남는다
