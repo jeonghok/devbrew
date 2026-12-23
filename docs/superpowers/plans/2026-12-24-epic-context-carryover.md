@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - `SD` = `plugins/spec-distill`. 따로 적지 않은 경로는 레포 루트 기준이다.
-- 구현은 PR #507 이 머지된 뒤 시작한다(Task 0). 이 계획의 레포 사실은 2026-12-24 의 main(`ceabeaf0f` 로 합친 것)에서 읽었다. #507 이 같은 파일을 고치므로 줄 번호가 아니라 글자로 자리를 찾는다.
+- 구현은 PR #507 과 single-spec-conductor 의 다음 PR(`feature/single-spec-conductor-entry`)이 모두 머지된 뒤 시작한다(Task 0). 이 계획의 레포 사실은 2026-12-24 의 main(`ceabeaf0f` 로 합친 것)에서 읽었다. 두 PR 이 같은 파일을 고치므로 줄 번호가 아니라 글자로 자리를 찾는다.
 - PR 은 둘이다. PR 1 은 Task 0–13, PR 2 는 Task 14–15.
 - `conductor_ledger.py` · `team_files.py` · `team_status.py` · `section6.py` · `brief_body.py` 는 고치지 않고 부르기만 한다. 막히면 멈추고 리더에게 알린다.
 - 스크립트 출력에는 확인한 사실만 담는다. 읽지 못한 것은 자리와 이유를 함께 낸다.
@@ -64,7 +64,7 @@
 ### Task 0: 시작 조건 (리더가 직접)
 
 - [ ] **Step 1:** `gh pr view 507 --json state,mergedAt` 이 `MERGED` 인지 본다. 아니면 시작하지 않는다.
-- [ ] **Step 2:** single-spec-conductor 의 다음 PR 이 열려 있는지 `gh pr list --state open` 으로 본다. 열려 있으면 그쪽이 먼저다(사용자가 2026-12-24 에 정함) — 그 PR 의 머지를 기다린다.
+- [ ] **Step 2:** `gh pr list --state all --head feature/single-spec-conductor-entry --json number,state` 가 `MERGED` 인지 본다. 아직이거나 PR 이 열리지 않았으면 기다린다(사용자가 2026-12-24 에 그쪽을 먼저로 정함). 머지 없이 닫혔으면 사용자에게 묻는다.
 - [ ] **Step 3:** `git merge origin/main` 뒤, 이 계획이 부르는 이름이 그대로인지 찾는다: `conductor_ledger` 의 `need_holder` · `c_add` · `c_drop` · `_status` · `_block` · `worktrees`, `leader_seat` 의 `pending_on_branch` · `pending_rows` · `pending_add` · `pending_drop`, `team_files.parse_original` · `extend_original`, `roadmap_status.approval_of`, `raw_source.label_kind`, `check_bundle_coverage` 의 `design_sections` · `acceptance_ids` · `heading_parts` · `location_problem`. 달라진 것은 이 계획에 고쳐 적고 커밋한다.
 - [ ] **Step 4:** 지휘 맥락 경제 E4 의 AC31(새 형식 리뷰가 번호 파일과 원자료를 읽는 부분)이 머지됐는지 본다. `SD/tests/test_team_review_entry.sh` 가 「정답으로 읽지 못한다」 알림 한 줄을 아직 단언하면 머지 전이다. 머지 전이면 순서를 사용자에게 묻는다(§6). 그 답이 Task 12 를 정한다.
 - [ ] **Step 5:** `feature/conductor-epic-briefing` 이 머지됐는지 본다. 그 브랜치는 `conducting-team.md` 의 「방향 확인」 을 이미 바꿨고 `references/epic-briefing.md` 를 새로 만든다(2026-12-24 `647f4606d`). 머지 여부가 Task 10 의 고칠 문장을 정한다.
