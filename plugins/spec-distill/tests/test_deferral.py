@@ -131,6 +131,13 @@ class DeferAnswer(Docs):
         self.assertIn(" · 새 에픽 정리 묶음 · 「새 에픽으로」\n", text)
         self.assertEqual(M.answers(text), {M.handoff_key("E1", "docs/s.md", ODD): ["새 에픽 정리 묶음"]})
 
+    def test_going_back_to_an_earlier_bundle_is_read_as_the_last_answer(self):
+        for name in ("가 묶음", "나 묶음", "가 묶음", "가 묶음"):   # 끝의 되풀이는 줄을 더하지 않는다
+            rc, out = self.answer("--bundle", name, item=ODD, to="새 에픽", choice="새 에픽으로")
+            self.assertEqual(rc, 0, out)
+        got = M.answers(self.spec.read_text(encoding="utf-8"))[M.handoff_key("E1", "docs/s.md", ODD)]
+        self.assertEqual(got, ["새 에픽 가 묶음", "새 에픽 나 묶음", "새 에픽 가 묶음"])
+
     def test_not_written_when_the_table_disagrees(self):
         self.refused(1, self.answer(item="항목 하나."))
         out = self.refused(1, self.answer(item="넘길 일"))
@@ -174,6 +181,16 @@ class DeferAnswer(Docs):
             with self.subTest(line):
                 out = self.refused(2, self.cli("record", "--spec", str(self.spec), "--line", line))
                 self.assertIn("defer-answer", out)
+
+    def test_pending_rows_cannot_carry_an_answer(self):   # flush 가 쌓인 기록의 글을 지휘 기록에 그대로 옮긴다
+        self.cli("claim", "--roadmap", TCL.RM, "--session", TCL.SID)
+        for line in (DROP_LINE, DROP_LINE[2:]):
+            with self.subTest(line):
+                rc, out = self.cli("add", "--roadmap", TCL.RM, "--session", TCL.SID, "--section", "쌓인 기록",
+                                   "--cells", "A1 · 지휘 기록 · " + line)
+                self.assertEqual(rc, 2, out)
+                self.assertIn("defer-answer", out)
+        self.assertEqual(TCL.cs.load(TCL.L.mpath(self.w, TCL.RM), TCL.RM)["쌓인 기록"], [])
 
 
 class HandoffConfirm(Docs):

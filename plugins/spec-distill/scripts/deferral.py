@@ -50,11 +50,11 @@ def _receiver(L, path: Path, text: str, item: str) -> str:
     return hits[0]
 
 
-def _write(L, path: Path, line: str) -> int:
-    """`## 지휘 기록` 에 한 줄. 같은 줄이 이미 있으면 쓰지 않는다."""
+def _write(L, path: Path, line: str, same_kind) -> int:
+    """`## 지휘 기록` 에 한 줄. same_kind 가 고른 줄들의 마지막이 이미 이 줄이면 쓰지 않는다."""
     text = L._read(path)
     new = L.insert_record(text, line)
-    if line in (section_lines(text, RECORD_HEADING) or []):
+    if [l for l in section_lines(text, RECORD_HEADING) or [] if same_kind(l)][-1:] == [line]:
         print("이미 있어 쓰지 않았다 — %s: %s" % (path, line))
         return 0
     L.write_atomic(path, new)
@@ -92,7 +92,7 @@ def answer(L, root, a) -> int:
     cell = _receiver(L, path, text, a.item)
     if cell != a.to:
         raise L.Fail(1, "쓰지 않았다 — 받는 곳 칸이 「%s」 인데 --to 는 「%s」 이다: %s" % (cell, a.to, a.item))
-    return _write(L, path, line)
+    return _write(L, path, line, lambda l: key in answers(l))   # 마지막 답이 읽히므로 앞의 같은 답은 세지 않는다
 
 
 def confirm(L, root, a) -> int:
@@ -105,7 +105,7 @@ def confirm(L, root, a) -> int:
     if (a.giver, handoff_key(a.giver, rel, a.item)) not in confirmed_keys(line):
         raise L.Fail(2, "넘김 확인 줄로 읽히지 않는다 — --giver 는 에픽 번호, --basis 는 비지 않은 글이어야 한다: %s" % line)
     _receiver(L, giver_path, text, a.item)
-    return _write(L, path, line)
+    return _write(L, path, line, lambda l: l == line)
 
 
 BLOCKING = ("받는 곳 없음", "새 에픽 기다림", "열림", "처리됨")   # 끝내기를 막는 상태

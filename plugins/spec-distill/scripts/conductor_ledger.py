@@ -358,6 +358,12 @@ def _bullet(line: str) -> str:
     return line if line.startswith("- ") else "- " + line
 
 
+def _refuse_answer(line: str) -> None:
+    """미룸 답 줄이면 Fail(2) — 표와 맞춰 보고 쓰는 defer-answer 만 적는다."""
+    if _bullet(line).startswith(ANSWER_PREFIX):
+        raise Fail(2, "미룸 답 줄은 defer-answer 로만 적는다 — 쓰지 않았다")
+
+
 def insert_record(text: str, line: str) -> str:
     _one_line(line, "기록 한 줄")
     line = _bullet(line)
@@ -995,6 +1001,8 @@ def c_add(root, a) -> int:
             return 0
         if LS.pending_team(root, a.roadmap):
             told = (LS.PENDING_NO_BRANCH,)
+        else:
+            _refuse_answer(row["글"])
 
     def change(d):
         d[a.section].append(row)
@@ -1334,8 +1342,7 @@ def c_record(root, a) -> int:
         write_atomic(intent, text)
         print("적었다(커밋은 리더가) — %s 의 결정 기록: %s" % (intent, _bullet(line)))
         return 0
-    if _bullet(line).startswith(ANSWER_PREFIX):
-        raise Fail(2, "미룸 답 줄은 defer-answer 로만 적는다 — 쓰지 않았다")
+    _refuse_answer(line)
     write_atomic(path, insert_record(_read(path), line))
     print("적었다(커밋은 리더가) — %s: %s" % (path, line))
     return 0
