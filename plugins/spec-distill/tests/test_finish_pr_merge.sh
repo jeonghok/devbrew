@@ -24,6 +24,7 @@ last() { printf '%s\n' "$1" | tail -n 1; }
 FIN="$SD/skills/context-build/references/finishing.md"
 PR="$SD/skills/roadmap-draft/references/pr-merge.md"   # PR 과 머지 글이 사는 곳(로드맵 잡기의 skill 안 reference)
 RDS="$SD/skills/roadmap-draft/SKILL.md"   # 커밋 펜스가 사는 곳
+SPR="$SD/skills/spec-review/SKILL.md"   # 승인 줄 펜스와 설계문서 커밋 펜스가 사는 곳
 PH='<결과물 절대경로>'
 UPH='<roadmap-pr 이 낸 PR 주소>'
 HPH='<roadmap-pr 이 낸 끝 커밋>'
@@ -32,6 +33,7 @@ mf="$(fence "$PR" roadmap-merge)"
 rf="$(fence "$PR" roadmap-merge-recheck)"
 # 두 키(intent_dir · roadmaps_dir)를 판정하는 커밋 펜스는 로드맵 잡기의 것이다 — 끝내기 커밋 펜스는 로드맵 폴더를 넣지 않는다(AC5).
 cf="$(fence "$RDS" roadmap-commit)"; cf="${cf//<결과물 절대경로>/$PH}"
+af="$(fence "$SPR" roadmap-approval)"; sf="$(fence "$SPR" spec-commit)"
 case "$pf" in *"BRIEF=\"$PH\""*'gh_repo.py" pr-open '*'gh_repo.py" pr-create '*) ok "전제: PR 펜스에 BRIEF 자리표와 gh_repo.py 호출 둘" ;; *) no "전제: PR 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
 # 권하는 조건은 본문이 정한다 — ONLY 일 때만 「머지」를 권하고 MIXED · UNKNOWN 이면 권하지 않는다
 ASK="$(grep -F '2. **머지 묻기.**' "$PR")"
@@ -831,28 +833,39 @@ $mf" "$URL" "$H" 2>/dev/null)"
     no_pr "$n" "$o" "꼴이 틀린 줄(${bad})"
     assert_contains "$o" "「${bad}」" "꼴이 틀린 줄(${bad}): PR 펜스가 그 줄을 보인다"
   done
-  # 16. 바로 설계한 일(AC2) — 설계문서는 작업 브랜치에, 짧은 brief 와 로드맵은 기본 브랜치에서 만든 worktree 에 있다
+  # 16. 바로 설계한 일(AC2 · AC16) — references/single-roadmap.md 의 차례 그대로다. 설계문서는 작업 브랜치에, 짧은 brief 와 로드맵은
+  # 기본 브랜치에서 만든 안쪽 worktree 에 있고, 작업 브랜치는 push 하지 않는다
   n="${P}spec"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
-  SPEC=docs/superpowers/specs/2026-01-02-topic-design.md; w="$T/$n-rm"
+  SPEC=docs/superpowers/specs/2026-01-02-topic-design.md; CHOICE="승인 — 이어서 리더, 로드맵 PR 머지까지"
   git -C "$c" switch -q -c feature/work main
   mkdir -p "$c/$(dirname "$SPEC")"; printf -- '---\ntitle: x\n---\n\n# 주제 — 설계\n\n## 목표\n\n가\n' > "$c/$SPEC"
   git -C "$c" add -- docs; git -C "$c" commit -q -m "docs(spec): 설계"
-  git -C "$c" worktree add -q -b feature/roadmap-x "$w" origin/main 2>/dev/null
+  w="$(cd "$c" && python3 "$SD/scripts/conductor_ledger.py" worktree-path --name roadmap-topic)"
+  assert_eq "$w" "$c/.claude/worktrees/roadmap-topic" "바로 설계한 일(전제): 로드맵 worktree 는 작업 트리 안쪽이다"
+  git -C "$c" worktree add -q "$w" -b feature/roadmap-topic origin/main 2>/dev/null
   assert_eq "$(single "$w" short-brief --spec "$c/$SPEC" --from feature/work)" "short-brief: CREATED $ONE_B" "바로 설계한 일: 짧은 brief 를 만들었다"
-  o="$(single "$w" make --brief "$w/$ONE_B" --spec "$SPEC" --branch feature/work --name "한 에픽" --intent "뜻" --scope "한다 x / 안 한다 y" --approval "승인 — 이어서 리더, 로드맵 PR 머지까지" --date 2026-12-23)"
+  assert_eq "$(single "$w" path --brief "$ONE_B")" "roadmap-path: NAMED $ONE_RM" "바로 설계한 일: 아직 없는 로드맵의 경로를 얻는다"
+  assert_eq "$(single "$c" link-spec --spec "$c/$SPEC" --roadmap "$ONE_RM")" "spec-link: ADDED" "바로 설계한 일: 설계문서가 로드맵을 가리킨다"
+  o="$(run "$n" "spec_path='$c/$SPEC'; approval_choice='$CHOICE'
+$af")"
+  assert_eq "$(last "$o")" "approval-line: WRITTEN" "바로 설계한 일: 로드맵이 아직 없어도 승인 줄 펜스가 적는다"
+  o="$(run "$n" "spec_path='$c/$SPEC'
+$sf")"
+  assert_eq "$(last "$o")" "spec-commit: COMMITTED $(git -C "$c" rev-parse --short HEAD)" "바로 설계한 일: 설계문서를 작업 브랜치에 커밋했다"
+  o="$(single "$w" make --brief "$ONE_B" --spec "$SPEC" --branch feature/work --name "한 에픽" --intent "뜻" --scope "한다 x / 안 한다 y" --approval "$CHOICE" --date 2026-12-23)"
   assert_eq "$(printf '%s\n' "$o" | head -n 1)" "single-roadmap: CREATED $ONE_RM" "바로 설계한 일: 로드맵을 만들었다"
   o="$(RUN_AT="$w" BRIEF_REL="$ONE_B" run "$n" "$cf")"
   assert_contains "$o" "로드맵 폴더 · 상태 파일을 커밋했다" "바로 설계한 일: 커밋 펜스를 지난다"
   assert_eq "$(git -C "$w" diff --name-only origin/main HEAD | tr '\n' ' ')" "${ONE_B%.md}.audit.md $ONE_B ${ONE_B%.md}.state.md $ONE_RM " "바로 설계한 일: 짧은 brief 셋과 로드맵이 그 커밋에 있다"
   o="$(RUN_AT="$w" BRIEF_REL="$ONE_B" run "$n" "$pf")"
   assert_contains "$o" "roadmap-pr-files: ONLY" "AC2: PR 펜스가 ONLY 를 낸다"
-  assert_eq "$(single "$c" link-spec --spec "$SPEC" --roadmap "$ONE_RM")" "spec-link: ADDED" "바로 설계한 일: 설계문서가 로드맵을 가리킨다"
-  o="$(cd "$c" && python3 "$SD/scripts/conductor_ledger.py" record --spec "$SPEC" --approval --date 2026-12-23 --choice "승인 — 이어서 리더, 로드맵 PR 머지까지" 2>&1)" \
-    || nob "바로 설계한 일: 승인 줄을 적지 못했다" "$o"
-  git -C "$c" commit -q -m "docs(spec): 승인" -- "$SPEC"; git -C "$c" push -q origin feature/work 2>/dev/null
-  remote_merge "$n" "" feature/roadmap-x; status_of "$c"
+  remote_merge "$n" "" feature/roadmap-topic; git -C "$c" fetch -q origin 2>/dev/null
+  assert_eq "$(single "$c" release --branch feature/work --state "${ONE_B%.md}.state.md" --roadmap-worktree "$w")" "release: DONE" "AC16: 작업 브랜치를 놓고 로드맵 worktree 를 지웠다"
+  assert_eq "$(git -C "$c" branch --show-current)|$([ -e "$w" ] && echo 남음)" "|" "AC16: 지금 자리는 브랜치를 쥐지 않고 로드맵 worktree 가 없다"
+  status_of "$c"
   assert_eq "$(js "$T/single.json" "[(b['id'], b['stage'], b['reason'][:len('spec 승인됨')]) for b in r['blocks']]")" "[('E1', '설계 중', 'spec 승인됨')]" "AC2: 에픽이 승인된 설계 중이다 — 리더가 승인을 다시 묻지 않는 상태다"
-  assert_eq "$(grep -c '^- spec 승인 · ' "$c/$SPEC")" "1" "AC2: 설계문서의 승인 줄이 하나다"
+  assert_eq "$(git -C "$c" show "feature/work:$SPEC" | grep -c '^- spec 승인 · ')" "1" "AC2: 작업 브랜치의 설계문서에 승인 줄이 하나다"
+  assert_eq "$(remote_ref "$n" feature/work)" "" "바로 설계한 일(전제): 작업 브랜치를 push 하지 않았다 — 상태 계산이 로컬 브랜치를 읽었다"
 done
 
 # 사본 격리 — 견본에서 복사한 클론은 제 origin 만 가리키고, index 가 새것이며, 견본 경로를 품지 않고, push 가 다른 사본 · 견본에 닿지 않는다. mk(tpl-old) · mknew(tpl-new) 둘 다
