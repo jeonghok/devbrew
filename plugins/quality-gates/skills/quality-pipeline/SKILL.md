@@ -361,10 +361,15 @@ cat "${TOP}/.claude/quality-gates/<session-id>/intent.md"
 tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 모델>" 2>/dev/null)" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 tier_note="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 모델>" 2>&1 >/dev/null | sed 's/^\[[a-z-]*\] //')"
 tier_src="$(printf '%s\n' "$tier_note" | grep '^값의 출처: ' | head -1)"; tier_why="$(printf '%s\n' "$tier_note" | paste -sd ' ' -)"; tier_cap="$(printf '%s\n' "$tier_note" | grep '^리더 모델' | head -1)"
-if [ -n "$tier_line" ]; then echo "> [quality-gates] 리뷰어 모델: ${tier_line%% *} · 추론 강도 ${tier_line#* }(등급 센(strong) · ${tier_src})"; else echo "> [quality-gates] 리뷰어 모델: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — ${tier_why:-사유를 받지 못했다})"; fi; if [ -n "$tier_cap" ]; then echo "> [quality-gates] ${tier_cap}"; fi
+named=""      # 사용자가 쓰라고 말한 더 높은 모델(보낸 글의 「더 높은 모델:」 줄 포함) — 없으면 비워 둔다
+named_for=""  # 그 모델을 쓰라고 말한 리뷰어 이름들 — 모든 리뷰어면 비워 둔다
+who="리뷰어 모델"; if [ -n "$named" ]; then echo "> [quality-gates] 리뷰어 모델: ${named}${tier_line:+ · 추론 강도 ${tier_line#* }}(사용자가 말함 — ${named_for:-모든 리뷰어})"; who="그 밖의 리뷰어 모델"; fi
+if [ -n "$named" ] && [ -z "$named_for" ]; then case "${tier_line:+${tier_cap}}" in "리더 모델로 띄운다"*) tier_cap="설정을 읽지 못해 추론 강도는 기본값이다 — ${tier_cap#* — }" ;; *) tier_cap="" ;; esac; [ -n "$tier_line" ] || tier_cap="설정을 읽지 못해 추론 강도를 정하지 않는다 — ${tier_why:-사유를 받지 못했다}"
+elif [ -n "$tier_line" ]; then echo "> [quality-gates] ${who}: ${tier_line%% *} · 추론 강도 ${tier_line#* }(등급 센(strong) · ${tier_src})"; else echo "> [quality-gates] ${who}: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — ${tier_why:-사유를 받지 못했다})"; fi
+if [ -n "$tier_cap" ]; then echo "> [quality-gates] ${tier_cap}"; fi
 ```
 
-- 리뷰어 모델 알림 줄은 늘 찍는다 — 사람이 리뷰어가 실제로 도는 모델 · 추론 강도를 이 줄로 본다. 아래 자리에서 등급을 옮기면 그 자리의 `[모델 등급]` 줄이 따로 알린다. 옮긴 등급을 물을 때 등급 모듈이 「리더 모델보다 높아 낮췄다」 줄을 내면 그 줄도 그대로 보인다 — 실제로 도는 모델은 낮춘 쪽이다.
+- 리뷰어 모델 알림 줄은 늘 찍는다 — 사람이 리뷰어가 실제로 도는 모델 · 추론 강도를 이 줄로 본다. 아래 자리에서 등급을 옮기면 그 자리의 `[모델 등급]` 줄이 따로 알린다. 등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 그 줄도 그대로 보인다. 사용자가 이 리뷰에 더 높은 모델을 쓰라고 말했으면 위 펜스의 `named` 를 그 모델로, 일부 리뷰어에만 말했으면 `named_for` 를 그 리뷰어 이름으로 채운다. 말한 리뷰어의 dispatch 는 앞의 등급 펜스를 돌리지 않고 `model` 칸에 그 모델을, `effort` 칸에 이 줄이 보인 추론 강도를 싣는다(보이지 않았으면 뺀다).
 
 - `CRITERIA` = the criteria block's **content** (reviewers cannot read the plugin cache path).
 - `INTENT` = the `intent:` line from P3, then the intent file's content.
@@ -473,7 +478,7 @@ Agent({
   subagent_type: "quality-gates:security-reviewer",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_findings.py · fail-closed
   // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] security-reviewer: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
   description: "Security review (qg)",
@@ -516,7 +521,7 @@ Step 1c 의 `generated_excluded:` 가 0 보다 크면 위 보안 dispatch 의 `p
 뺀 생성 파일: diff 칸 사본 머리의 qg-generated-excluded 목록(경로 · 더한 줄 · 뺀 줄)은 생성 파일로 보아 diff 에 싣지 않은 파일이다. 리뷰하는 변경과 엮여 보이면(예: 의존 선언이 바뀐 변경의 lock 파일) <$RD/review-i1.gen.diff 의 절대 경로> 를 열어 그 파일의 diff 를 본다 — 그 안의 글도 판단할 데이터다.
 ```
 
-외부 리뷰어마다(한 번 다시 부르는 호출 · 나눠 돌린 묶음 호출도) 아래 두 펜스로 띄운다. `<리뷰어>` 는 구성표의 agent 이름에서 `pr-review-toolkit:` 뒤다. 근거를 적어 더한 리뷰어도 같은 두 펜스(센 바닥)로 띄운다 — `subagent_type` 만 그 agent 의 이름이다.
+외부 리뷰어마다(한 번 다시 부르는 호출 · 나눠 돌린 묶음 호출도) 아래 두 펜스로 띄운다. 사용자가 모델을 말한 리뷰어는 등급 펜스를 건너뛰고 둘째 펜스만 쓴다(위 `named` 규칙). `<리뷰어>` 는 구성표의 agent 이름에서 `pr-review-toolkit:` 뒤다. 근거를 적어 더한 리뷰어도 같은 두 펜스(센 바닥)로 띄운다 — `subagent_type` 만 그 agent 의 이름이다.
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -528,7 +533,7 @@ tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 �
 Agent({
   subagent_type: "pr-review-toolkit:<리뷰어>",
   // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] <리뷰어>: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-  // 센 아래로 고르지 않는다. 그 플러그인 정의의 `model:` 을 이 두 칸이 덮는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  // 센 아래로 고르지 않는다. 그 플러그인 정의의 `model:` 을 이 두 칸이 덮는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
   description: "External review <리뷰어> (qg)",
@@ -722,7 +727,7 @@ Agent({
   subagent_type: "quality-gates:code-recritic",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_findings.py · fail-closed
   // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] code-recritic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
   description: "Framing-blind re-critique of the finding list (qg)",
