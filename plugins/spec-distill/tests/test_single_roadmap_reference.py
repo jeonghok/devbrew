@@ -137,7 +137,7 @@ class Reference(unittest.TestCase):
         other = section(DOC, "## 기타 칸")
         self.assertIn("/spec-distill:epic-conductor", other)
         second = paragraph_with(other, "둘째 줄은")
-        self.assertIn("언제나 리더 줄", second)
+        self.assertIn("언제나 리더 줄이다", second)
         self.assertIn("줄을 보이지 않는다", second)
 
     def test_a_stopped_handover_does_not_go_back_to_the_old_path(self):
@@ -146,15 +146,27 @@ class Reference(unittest.TestCase):
         self.assertIn("이어 가지 않는다", paragraph_with(stopped, "brainstorming"))
         self.assertIn("턴을 끝낸다", paragraph_with(stopped, "하나라도 되지 않으면"))
 
-    def test_the_default_branch_is_checked_before_anything_is_made(self):
-        # 깨지면: 기본 브랜치에서 설계한 일이 worktree · brief 를 만들고 설계문서를 고친 뒤에야 멈춘다
+    def test_the_current_branch_is_checked_before_anything_is_made(self):
+        # 깨지면: 기본 브랜치나 떨어진 HEAD 에서 설계한 일이 worktree · brief 를 만들고 설계문서를 고친 뒤에야 멈춘다
         made = section(DOC, "## 만들기")
         direct = made[made.index("### 바로 설계한 일"):]
         check = paragraph_with(direct, "기본 브랜치면")
+        self.assertIn("아무것도 내지 않거나", check)      # 떨어진 HEAD
+        self.assertIn("두 이름이 같아", check)
         self.assertIn("하나도 하지 않고", check)
         self.assertIn("「되지 않을 때」", check)
         self.assertLess(direct.index(check), direct.index("git worktree add"))
-        self.assertIn("작업 브랜치", paragraph_with(section(DOC, "## 되지 않을 때"), "| 지금 브랜치가 기본 브랜치라"))
+        row = paragraph_with(section(DOC, "## 되지 않을 때"), "기본 브랜치라 시작하지 않았다 |")
+        self.assertIn("떨어진 HEAD", row.split("|")[1])
+        self.assertIn("작업 브랜치", row)
+        self.assertRegex(row, r"이미 있으면 .*없는 이름")
+
+    def test_a_stopped_handover_carries_the_chosen_answer(self):
+        # 깨지면: 새 세션에서 이은 일이 승인 줄과 `make --approval` 에 넣을 글을 몰라 멈추거나 지어낸다
+        stopped = section(DOC, "## 되지 않을 때")
+        for row in ("기본 브랜치라 시작하지 않았다 |", "| 그 밖에 로드맵 PR 이 열리기 전 |"):
+            with self.subTest(row=row):
+                self.assertIn("고른 글", paragraph_with(stopped, row))
 
     def test_step_three_reuses_an_existing_branch(self):
         # 깨지면: 놓은 작업 브랜치로 에픽 worktree 를 만들지 못한다
