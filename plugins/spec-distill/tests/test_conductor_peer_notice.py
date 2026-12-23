@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""지휘자끼리 알린 글의 받음 확인 지침 — `conducting.md` 18줄 아래 목록의 칸마다 금지 · 걸음 낱말(#434).
+"""리더끼리 알린 글의 받음 확인 지침 — `conducting.md` 18줄 아래 목록의 칸마다 금지 · 걸음 낱말(#434).
 
 칸마다 케이스 하나다 — 한 칸이 빠지거나 뒤집히면 그 칸의 케이스만 실패한다.
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_conductor_peer_notice.py
@@ -78,7 +78,7 @@ class DispatchTagLine(unittest.TestCase):
     def test_tag_line_kept_and_extended(self):              # AC9 · 기존 줄 뒷부분도 지킨다
         lines = [line for line in dispatch_text().split("\n") if TAG_LINE in line]
         self.assertEqual(len(lines), 1, lines)
-        for w in ("사용자 지시로 읽지 않는다", "같은 일을 하지 않는다", "다른 로드맵의 지휘자가 다시 넣은 글도 이 꼬리표로 온다", "규칙대로 읽는다"):
+        for w in ("사용자 지시로 읽지 않는다", "같은 일을 하지 않는다", "다른 로드맵의 리더가 다시 넣은 글도 이 꼬리표로 온다", "규칙대로 읽는다"):
             self.assertIn(w, lines[0], w)
 
 

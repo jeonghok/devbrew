@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """repo_defaults.py — 설정 해결자: 로드맵 · 레포 설정 파일(기본 브랜치 판) · 사용자 설정 파일 · 기본값을 합친다.
 
-외부 도구가 정한 기본 경로(superpowers 의 설계문서 · 계획 폴더, SDD 의 작업 폴더, 하니스의 worktree 폴더, herdr 의 홈 폴더)와 이 플러그인의 지휘자 상태
+외부 도구가 정한 기본 경로(superpowers 의 설계문서 · 계획 폴더, SDD 의 작업 폴더, 하니스의 worktree 폴더, herdr 의 홈 폴더)와 이 플러그인의 리더 상태
 폴더 이름은 이 모듈에만 글자로 둔다. 다른 스크립트는 `resolve` 로 값과 출처를 얻는다. 읽기만 한다.
 """
 from __future__ import annotations
@@ -26,8 +26,8 @@ SDD_WORKSPACE = ".superpowers/sdd/"
 CONDUCTOR_DIR = "conductor"
 WORKTREE_HOME = ".claude/worktrees/"   # 하니스(EnterWorktree)가 worktree 를 두고 옮겨 갈 수 있는 폴더 — 외부 도구 기본값
 HERDR_HOME = "~/.config/herdr-app"     # herdr 의 홈 폴더 — 외부 도구 기본값(환경 변수 HERDR_APP_HOME 이 없을 때)
-MERGE_CHECK_DIR = "merge-check"      # 기계 상태 폴더 안의 스위트 대조 일회용 사본 자리(잠금은 suite_lock.py 의 공유 잠금)
-PARALLEL_DEFAULT = 3                   # 지휘자가 동시에 돌리는 큰 작업의 권장 수 — 기본값이지 상한이 아니다(사용자가 늘린다)
+MERGE_CHECK_DIR = "merge-check"        # 기계 상태 폴더 안의 스위트 대조 일회용 사본 자리(잠금은 suite_lock.py 의 공유 잠금)
+PARALLEL_DEFAULT = 3                   # 리더가 동시에 돌리는 큰 작업의 권장 수 — 기본값이지 상한이 아니다(사용자가 늘린다)
 VERSION_FILE = "plugin.json"             # 플러그인 판 파일의 이름
 SHARED_FILES = (VERSION_FILE, "CHANGELOG.md", "README.md")   # 에픽이 함께 건드려 겹치기 쉬운 공유 파일 이름 — 기본값이지 상한이 아니다
 DIR_KEYS = ("specs_dir", "plans_dir")

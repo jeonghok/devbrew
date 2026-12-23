@@ -153,8 +153,10 @@ assert_eq "$(line 3)" "원자료: ${B}:${TM}/intent/original.md 2–4행" "과�
 assert_eq "$(line 4)" "읽을 것: ${E1}/INTENT.md · ${E1}/design.md · ${E1}/plan-1.md" "과제: 읽을 것"
 assert_eq "$(line 5)" "쓸 것: ${E1}/results/implement-plan-1-1.md" "과제: 쓸 것은 시도 1"
 assert_eq "$(line 6)" "맞추는 명령: python3 ${S}/roadmap_write.py job sync --result ${E1}/results/implement-plan-1-1.md --role worker --bundle-at ${B} --job-at ${J}" "과제: 맞추는 명령(U8)"
-assert_eq "$(line 7)" "역할 문서 (${B}):" "과제: implement 의 기본 역할은 worker"
-assert_eq "$(sed -n '8,$p' "$T/job.txt" | head -n "$(g show "$B:${RD}worker/CLAUDE.md" | wc -l | tr -d ' ')")" "$(g show "$B:${RD}worker/CLAUDE.md")" "과제: 역할 문서의 글"
+assert_eq "$(line 7)" "쓸 때: 결과 파일의 글 줄은 기계 줄 머리로 시작하지 않는다(들여 쓴 목록의 수용 기준 줄도 기계 줄로 읽힌다) · 글은 「끝」 줄 앞에 쓴다" "c7a: 쓸 것 아래 기계 줄 머리 줄"
+assert_eq "$(line 8)" "막히면: 막힘 파일 ${E1}/results/BLOCKED.md 을 형식 정본의 꼴로 쓰고 과제 브랜치에 커밋 · push 한다" "c7b: 쓸 것 아래 막힘 파일 줄"
+assert_eq "$(line 9)" "역할 문서 (${B}):" "과제: implement 의 기본 역할은 worker"
+assert_eq "$(sed -n '10,$p' "$T/job.txt" | head -n "$(g show "$B:${RD}worker/CLAUDE.md" | wc -l | tr -d ' ')")" "$(g show "$B:${RD}worker/CLAUDE.md")" "과제: 역할 문서의 글"
 assert_eq "$(grep -c "^규칙 (${B}):$" "$T/job.txt")" "1" "과제: 규칙 머리"
 assert_eq "$(grep -c 'sources.md' "$T/job.txt")" "0" "AC21: design 밖의 단계에는 번호 파일이 없다"
 assert_eq "$(grep -c '^쓸 자리: ' "$T/job.txt")" "0" "과제: implement 에는 쓸 자리 줄이 없다"
@@ -163,6 +165,7 @@ cmp -s "$T/job.first" "$T/job.second" && ok "AC24: 두 번 실행의 바이트�
 
 # plan — 쓸 자리 문장
 assert_eq "$(job --job E1 --stage plan --plan 1)" "0" "과제: plan 묶음"
+assert_eq "$(grep -c -e '^쓸 때: ' -e '^막히면: ' "$T/job.txt")" "0" "c7: plan 묶음에는 두 줄이 없다"
 assert_eq "$(line 3)" "원자료: ${B}:${TM}/intent/original.md 2–4행" "과제: plan 의 원자료에 범위가 있다"
 assert_eq "$(line 5)" "쓸 것: ${E1}/results/plan-plan-1-1.md" "과제: plan 의 쓸 것"
 assert_eq "$(line 6)" "맞추는 명령: python3 ${S}/roadmap_write.py job sync --result ${E1}/results/plan-plan-1-1.md --role worker --bundle-at ${B} --job-at ${J}" "과제: plan 의 기본 역할은 worker"
@@ -180,6 +183,7 @@ assert_eq "$(grep '^쓸 자리: ' "$T/job.txt")" "쓸 자리: 계획은 기본 �
 # design — 과제 브랜치가 아직 없다(U4) · 원자료 전체 · 번호 파일(I5)
 E3="$TM/jobs/E3"
 assert_eq "$(job --job E3 --stage design)" "0" "과제: 브랜치 없는 design 묶음(U4)"
+assert_eq "$(grep -c -e '^쓸 때: ' -e '^막히면: ' "$T/job.txt")" "0" "c7: design 묶음에는 두 줄이 없다"
 assert_eq "$(line 1)" "기준 커밋: ${B} · 과제 브랜치 ${B}" "과제: 브랜치가 없으면 둘째 커밋은 기준 커밋"
 assert_eq "$(line 2)" "알림: 과제 브랜치 feature/tm-e3 가 아직 없다 — 과제 폴더를 기준 커밋에서 읽었다" "과제: 브랜치 없음 알림"
 assert_eq "$(line 3)" "과제: ${E3}/INTENT.md" "과제: E3 의 INTENT.md"
@@ -190,24 +194,35 @@ assert_eq "$(line 7)" "맞추는 명령: python3 ${S}/roadmap_write.py job sync 
 assert_eq "$(line 8)" "쓸 자리: 설계문서는 기본 자리 대신 ${E3}/design.md 에 쓴다." "과제: design 의 쓸 자리"
 assert_eq "$(line 9)" "역할 문서 (${B}):" "과제: design 의 역할 문서 머리"
 assert_eq "$(job --job E3 --stage design --role leader)" "0" "AC15: design 과제 묶음은 --role leader 를 받는다"
-assert_contains "$(cat "$T/job.txt")" "$(show "${RD}leader/CLAUDE.md" | sed -n 1p)" "AC15: design 묶음의 역할 문서는 leader 것이다"
+LONLY="$(show "${RD}leader/CLAUDE.md" | grep -m1 '설계 걸음')"   # leader 틀에만 있는 줄 — 첫 줄은 worker 틀과 같아 가르지 못한다
+if [ -n "$LONLY" ]; then assert_contains "$(cat "$T/job.txt")" "$LONLY" "AC15: design 묶음의 역할 문서는 leader 것이다"
+else no "AC15: design 묶음의 역할 문서는 leader 것이다 — 기준 커밋의 leader 문서에 「설계 걸음」 줄이 없어 견줄 글이 비었다"; fi
+assert_eq "$(show "${RD}worker/CLAUDE.md" | grep -c -F -x -- "$LONLY")" "0" "AC15: 그 줄은 worker 틀에 없다(양성 대조)"
 assert_eq "$(job --job E3 --stage design --role worker)" "0" "AC15: design 에 다른 역할을 주면 그 역할이다"
 assert_contains "$(grep '^맞추는 명령: ' "$T/job.txt")" "--role worker " "AC15: 준 역할이 맞추는 명령에 실린다"
 WONLY="$(show "${RD}worker/CLAUDE.md" | grep -m1 '계획 걸음')"   # worker 틀에만 있는 줄 — 첫 줄은 leader 틀과 같아 가르지 못한다
 if [ -n "$WONLY" ]; then assert_contains "$(cat "$T/job.txt")" "$WONLY" "AC15: 준 역할의 역할 문서가 실린다"
 else no "AC15: 준 역할의 역할 문서가 실린다 — 기준 커밋의 worker 문서에 「계획 걸음」 줄이 없어 견줄 글이 비었다"; fi
 assert_not_contains "$(cat "$T/job.txt")" "$(show "${RD}leader/CLAUDE.md" | grep -m1 '설계 걸음')" "AC15: 기본 역할(leader)의 줄은 없다"
+# b11 — 도는 중인 시도의 역할이 다르면 다음 시도 번호다(역할을 고를 수 있는 단계는 design 뿐이다)
+g checkout -q -b feature/tm-e3 main && [ "$(sync E3 design-1.md --role leader --bundle-at "$B" --job-at "$B")" = "0" ] \
+  && g add -- "$E3/results" && g commit -qm "E3 설계 결과 파일(도는 중)" && push_br feature/tm-e3 && g checkout -q main && ok "b11: 준비 — 도는 중인 leader 시도" || no "b11: 준비 — $(cat "$T/out.txt")"
+assert_eq "$(job --job E3 --stage design)" "0" "b11: 같은 역할(기본 leader)로 다시 청한다"
+assert_eq "$(grep '^쓸 것: ' "$T/job.txt")" "쓸 것: ${E3}/results/design-1.md" "b11: 같은 역할이면 그 시도를 잇는다(양성 대조)"
+assert_eq "$(job --job E3 --stage design --role worker)" "0" "b11: 다른 역할로 청한다"
+assert_eq "$(grep '^쓸 것: ' "$T/job.txt")" "쓸 것: ${E3}/results/design-2.md" "b11: 도는 중인 시도의 역할이 다르면 다음 시도 번호다"
+g push -q origin --delete feature/tm-e3 && g branch -q -D feature/tm-e3 && g fetch -q -p origin || no "b11: 정리 — E3 브랜치를 걷지 못했다"
 for gone in designer writer; do
   assert_eq "$(job --job E1 --stage implement --plan 1 --role "$gone")" "2" "AC38: 걷은 역할 --role ${gone} 은 사용법 2"
 done
 assert_eq "$(job --job E1 --stage plan --plan 1 --role leader)" "2" "AC15: plan 과제 묶음에 --role leader 는 2"
 assert_eq "$(job --job E1 --stage implement --plan 1 --role leader)" "2" "AC15: implement 과제 묶음에 --role leader 는 2"
 
-# review — 역할 문서 · 쓸 것 · 맞추는 명령이 없고 검수 기준이 끝에 온다
+# review — 역할 문서가 없고 검수 결과 파일의 쓸 것 · 맞추는 명령(c2d)과 규칙 · 검수 기준이 끝에 온다
 assert_eq "$(job --job E1 --stage review --plan 1)" "0" "과제: review 묶음"
 assert_eq "$(grep -c '^역할 문서 (' "$T/job.txt")" "0" "과제: review 에는 역할 문서가 없다"
-assert_eq "$(grep -c '^쓸 것: ' "$T/job.txt")" "0" "과제: review 에는 쓸 것이 없다"
-assert_eq "$(grep -c '^맞추는 명령: ' "$T/job.txt")" "0" "과제: review 에는 맞추는 명령이 없다"
+assert_eq "$(grep -c "^쓸 것: ${E1}/results/review-plan-1-1.md\$" "$T/job.txt")" "1" "c2d: 검수 묶음이 검수 결과 파일의 쓸 것을 낸다"
+assert_eq "$(grep -c "^맞추는 명령: .* job sync --result ${E1}/results/review-plan-1-1.md --role leader " "$T/job.txt")" "1" "c2d: 검수 묶음의 맞추는 명령은 그 파일과 leader 역할이다"
 assert_eq "$(grep -c "^규칙 (${B}):$" "$T/job.txt")" "1" "과제: review 에도 규칙"
 assert_eq "$(tail -n 1 "$T/job.txt")" "검수 기준: 없음 — REVIEW.md 가 없다" "과제: 검수 기준 파일이 없으면 한 줄"
 printf '%s\n' '- 반려 하나' '- 반려 둘' > "$W/REVIEW.md"
@@ -259,8 +274,15 @@ assert_eq "$(job --job E1 --stage implement --plan 1)" "0" "쓸 것: 끝난 시�
 assert_eq "$(line 5)" "쓸 것: ${E1}/results/implement-plan-1-2.md" "쓸 것: 끝 줄이 있으면 다음 번호"
 assert_eq "$(line 4)" "읽을 것: ${E1}/INTENT.md · ${E1}/design.md · ${E1}/plan-1.md · ${E1}/results/implement-plan-1-1.md" "쓸 것: 앞 시도가 읽을 것 끝에(U3)"
 attempt sync E1 review-plan-1-1.md --role leader --bundle-at "$B" --job-at "$J" > "$T/rc.txt"; assert_eq "$(cat "$T/rc.txt")" "0" "준비: 검수 결과 파일(job sync 0)"
+assert_eq "$(job --job E1 --stage review --plan 1)" "0" "c2d: 도는 중인 검수 시도가 있는 review 묶음"
+assert_eq "$(grep '^쓸 것: ' "$T/job.txt")" "쓸 것: ${E1}/results/review-plan-1-1.md" "c2d: 도는 중인 검수 시도를 잇는다"
 job --job E1 --stage implement --plan 1 > /dev/null
 assert_eq "$(line 4)" "읽을 것: ${E1}/INTENT.md · ${E1}/design.md · ${E1}/plan-1.md · ${E1}/results/implement-plan-1-1.md · ${E1}/results/review-plan-1-1.md" "쓸 것: 가장 새 검수 결과도 읽을 것 끝에(U3)"
+attempt sync E1 review-plan-1-1.md --end "$J" > "$T/rc.txt"; assert_eq "$(cat "$T/rc.txt")" "0" "준비: 검수 시도 1 에 끝 줄(job sync 0)"
+attempt sync E1 review-plan-1-2.md --role leader --bundle-at "$B" --job-at "$J" > "$T/rc.txt"; assert_eq "$(cat "$T/rc.txt")" "0" "준비: 도는 중인 검수 시도 2(job sync 0)"
+assert_eq "$(job --job E1 --stage review --plan 1)" "0" "c2d: 도는 중인 검수 시도 2 가 있는 review 묶음"
+assert_eq "$(grep '^쓸 것: ' "$T/job.txt")" "쓸 것: ${E1}/results/review-plan-1-2.md" "c2d: 도는 중인 검수 시도 2 를 잇는다"
+assert_eq "$(grep '^읽을 것: ' "$T/job.txt")" "읽을 것: ${E1}/INTENT.md · ${E1}/design.md · ${E1}/plan-1.md · ${E1}/results/review-plan-1-2.md" "c2d: 검수 묶음의 읽을 것은 가장 새 검수 결과 하나뿐이다(앞 검수 시도를 더하지 않는다)"
 attempt put "$E1/results/plan-plan-1-1.md" "x"
 attempt put "$E1/results/implement-plan-2-4.md" "x"
 job --job E1 --stage implement --plan 1 > /dev/null
@@ -291,6 +313,7 @@ assert_eq "$(run --roadmap "/${RM}" --role leader)" "2" "사용법: 절대 경�
 assert_eq "$(run --roadmap "/${RM}" --job E1 --stage design)" "2" "사용법: 절대 경로 --roadmap(과제)"
 assert_eq "$(wc -c < "$T/out.txt" | tr -d ' ')" "0" "사용법: 절대 경로 --roadmap — 표준 출력이 비었다"
 assert_eq "$(job --job E1 --stage implement --plan 3)" "1" "과제: 블록 브랜치 칸에 그 계획 번째가 없으면 1"
+assert_contains "$(cat "$T/job.err")" "블록 E1 의 브랜치 칸에 3 번째 브랜치가 없다(브랜치 2개) — 계획 3 의 브랜치를 기본 브랜치의 로드맵 블록 \`브랜치:\` 칸에 먼저 올린 뒤 다시 부른다" "b10: 멈춤 문구가 할 일을 말한다"
 assert_eq "$(wc -c < "$T/job.txt" | tr -d ' ')" "0" "과제: 그 계획의 브랜치 없음 — 표준 출력이 비었다"
 
 # 과제 브랜치의 INTENT.md 머리 job 이 인자와 다르다 — 거절(1), 되돌려 올려 뒤 걸음에 흘리지 않는다
@@ -496,7 +519,7 @@ g checkout -q feature/tm-e1b && g push -q -f origin feature/tm-e1b && g fetch -q
 python3 -c 'import sys; p=sys.argv[1]; s=open(p, encoding="utf-8", newline="").read(); assert s.count("\n## 결정 기록\n") == 1; open(p, "w", encoding="utf-8", newline="").write(s.replace("\n## 결정 기록\n", "\n## 결정 메모\n"))' "$W/$KE1/INTENT.md"
 g add -- "$KE1/INTENT.md" && g commit -qm "결정 기록 절 제목을 깸" && push_br feature/tm-e1b && g checkout -q main
 assert_eq "$(bundle --job E1 --stage plan --plan 1)" "0" "AC16 · 시작 묶음: 둘째 브랜치의 결정 기록을 읽지 못해도 0"
-assert_contains "$(cat "$T/b.txt")" "알림: $(g rev-parse feature/tm-e1b | cut -c1-8) 의 결정 기록을 읽지 못했다" "AC16 · 시작 묶음: 읽지 못한 끝의 알림"
+assert_contains "$(cat "$T/b.txt")" "알림: feature/tm-e1b($(g rev-parse feature/tm-e1b | cut -c1-8)) 의 결정 기록을 읽지 못했다" "AC16 · AC43 · 시작 묶음: 읽지 못한 끝의 알림에 브랜치 이름이 나온다"
 mv "$T/sid3.away" "$REC3"
 T="$KT"
 

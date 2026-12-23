@@ -103,6 +103,21 @@ class FillTests(FillRepo):
         self.assertIn("결과 파일 — " + result, out.splitlines())
         self.assertIn("물음 파일 — " + str(self.relay / "merge-prep-pr7-1-ask-1.md"), out.splitlines())
 
+    def test_fill_carries_leader_model(self):
+        rc, out, err = self.fill("--via", "session", "--leader-model", "opus")
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(self.sent(out).read_text(encoding="utf-8").count("리더 모델: opus — "), 1)
+
+    def test_fill_without_leader_model_says_unknown_and_goes_on(self):
+        rc, out, err = self.fill("--via", "agent")
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(self.sent(out).read_text(encoding="utf-8").count("리더 모델: 모름 — "), 1)
+
+    def test_fill_refuses_multiline_leader_model(self):
+        rc, out, err = self.fill("--via", "session", "--leader-model", "a\nb")
+        self.assertEqual(rc, 2, out + err)
+        self.assertIn("--leader-model 는 비지 않은 한 줄이어야 한다", out + err)
+
     def test_fill_numbers_each_dispatch(self):
         rc, out1, err = self.fill("--via", "session")
         self.assertEqual(rc, 0, err)
@@ -138,10 +153,10 @@ class FillTests(FillRepo):
         self.assertEqual(len(out.splitlines()), 3, out)
         self.assertNotIn("리뷰 모델 — ", out)
         # 통합 리뷰어 자리의 등급 줄 — `<SD>` 가 플러그인 절대경로로 바뀌어 담당자 셸에서 돈다
-        self.assertIn('tier_line="$(python3 "%s"/scripts/model_tier.py tier strong)"' % M.PLUGIN, text)
+        self.assertIn('tier_line="$(python3 "%s"/scripts/model_tier.py tier strong --leader "<리더 모델>")"' % M.PLUGIN, text)
         self.assertIn('model: "<tier_line 의 첫 낱말>",', text)
         # 읽지 못함 · 등급을 옮김 줄은 담당자가 결과 파일로 옮겨 적는다(리더는 보내는 글을 읽지 않는다)
-        self.assertIn("`[모델 등급]` 으로 시작하는 줄(읽지 못함 · 등급을 옮김)이 나왔으면 그 줄을 결과 파일의 `## 리더가 할 것` 에 글자 그대로 옮겨 적는다", text)
+        self.assertIn("`[모델 등급]` 으로 시작하는 줄(읽지 못함 · 등급을 옮김)이나 「리더 모델보다 높아 낮췄다」 가 든 줄이 나왔으면 그 줄을 결과 파일의 `## 리더가 할 것` 에 글자 그대로 옮겨 적는다", text)
         # 읽지 못함 줄은 「위 사유」만 가리킨다 — 사유를 붙이지 않으면 사용자가 왜 못 읽었는지 못 본다
         self.assertIn("사유 줄을 같은 줄 끝에", text)
 
@@ -262,6 +277,67 @@ class TeamLayout(FillRepo):
         self.roadmap.write_text("---\ntype: roadmap\nlayout: weird\n---\n", encoding="utf-8")
         rc, out, err = self.fill("--via", "session")
         self.assertEqual(rc, 3, out + err)
+
+
+class ResultArg(FillRepo):   # AC19 — 채운 과제 글의 스위트 대조 명령에 구현 결과 파일 경로가 들어 있다
+    LAYOUT = "layout: team\n"
+    TARGET = ("--job", "J1", "--plan", "2")
+    RES = "docs/r/rm/jobs/J1/results/"
+
+    def setUp(self):
+        super().setUp()
+        self.with_origin("---\nroadmaps_dir: docs/r/\n---\n")   # 로드맵 폴더 설정 — 팀 폴더가 docs/r/rm 이다
+
+    def branch(self, *names):
+        git(self.w, "checkout", "-q", "-b", "feature/a1")
+        for name in names:
+            path = self.w / self.RES / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("x\n", encoding="utf-8")
+        git(self.w, "add", "-A")
+        git(self.w, "commit", "-q", "--allow-empty", "-m", "결과 파일")
+        git(self.w, "checkout", "-q", "main")
+
+    def test_team_fill_carries_the_newest_implement_result(self):
+        self.branch("implement-plan-2-1.md", "implement-plan-2-2.md", "implement-plan-1-5.md", "review-plan-2-9.md")
+        for mode in ("first", "recheck"):
+            rc, out, err = self.fill("--via", "session", "--mode", mode)
+            self.assertEqual(rc, 0, out + err)
+            text = self.sent(out).read_text(encoding="utf-8")
+            self.assertIn("--keep-merged --result %simplement-plan-2-2.md > " % self.RES, text, mode)
+            self.assertNotIn("{{", text, mode)
+            self.assertNotIn("알림: 구현 결과 파일", out, mode)
+
+    def test_team_fill_falls_back_to_the_planless_implement_result(self):   # 설계 없는 흐름 — 계획 번호 없는 이름
+        self.branch("implement-1.md", "implement-3.md", "review-4.md")
+        rc, out, err = self.fill("--via", "session")
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("--keep-merged --result %simplement-3.md > " % self.RES, self.sent(out).read_text(encoding="utf-8"))
+        self.assertNotIn("알림: 구현 결과 파일", out)
+
+    def test_team_fill_without_a_result_file_says_so(self):
+        self.branch()
+        rc, out, err = self.fill("--via", "session")
+        self.assertEqual(rc, 0, out + err)
+        text = self.sent(out).read_text(encoding="utf-8")
+        self.assertIn("--keep-merged > ", text)
+        self.assertNotIn("--result", text.split("merge_check.py run", 1)[1].split("`", 1)[0])   # 명령 글(코드 자리)만 — 같은 줄의 더한 문장은 `--result` 를 말한다
+        self.assertIn("알림: 구현 결과 파일을 찾지 못해 스위트 대조 명령에 --result 를 싣지 않았다 — ", out)
+
+    def test_old_layout_has_no_result_argument_and_no_notice(self):
+        self.roadmap.write_text("---\ntype: roadmap\n---\n", encoding="utf-8")
+        rc, out, err = self.fill("--via", "session", target=("--pr", "7"))
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("--keep-merged > ", self.sent(out).read_text(encoding="utf-8"))
+        self.assertNotIn("알림: 구현 결과 파일", out)
+
+    def test_first_fill_does_not_call_an_unseen_failure_a_race(self):   # 설계 §3.1 — 까닭은 가리지 않는다
+        self.branch("implement-plan-2-1.md")
+        rc, out, err = self.fill("--via", "session", "--mode", "first")
+        self.assertEqual(rc, 0, out + err)
+        text = self.sent(out).read_text(encoding="utf-8")
+        self.assertIn("가리지 않는다", text)
+        self.assertNotIn("경합으로 보고", text)
 
 
 TEAM_ARGS_MSG = "team 형식은 --job 과 --plan 을 받고 --pr 은 받지 않는다"
@@ -896,6 +972,17 @@ class CheckTests(CheckRepo):
                 with self.subTest(where=where, form=label):
                     out = self.assert_down_case(where, label, 1, mark)
                     self.assertTrue(any(mark in ln and "사용 한도" in ln for ln in out.splitlines()), out)
+                    line = next(ln for ln in out.splitlines() if ln.startswith("- 통합 리뷰: ") and "사용 한도" in ln)
+                    quoted, real = "옮겨 적은 지적이면", "리뷰어가 정말 돌지 못했으면"
+                    if where == "소절 앞":   # 자리가 맞는 보고 — 안내를 붙이지 않는다
+                        self.assertIn("첫 소절 앞에 있다", line)
+                        self.assertNotIn(quoted, line)
+                        self.assertNotIn(real, line)
+                    else:                    # 소절 머리 뒤 — 두 경우를 다 말하고, 소절 안이라고 단정하지 않는다
+                        self.assertIn(mark + " 머리 뒤에 있다", line)
+                        self.assertIn(quoted, line)
+                        self.assertIn(real, line)
+                        self.assertNotIn("소절 안", line)
 
     def test_reviewer_down_case_table_by_place_and_form(self):
         """자리 × 꼴의 칸마다 — 소절 앞은 그 글자면 받지 않고(값 없음 · 빈 값은 받음), 소절 안은 키 꼴 값 있음만 받지 않고,
@@ -1290,7 +1377,7 @@ class DocLocks(unittest.TestCase):
     def test_step5_shows_model_tier_line_from_result(self):
         text = doc("references/conducting-step-5.md")
         line = next(ln for ln in text.split("\n") if "merge_prep.py fill" in ln)
-        self.assertIn("`[모델 등급]` 으로 시작하는 줄이 있으면 그 줄을 그대로 사용자에게 보인다", line)
+        self.assertIn("`[모델 등급]` 으로 시작하는 줄이나 「리더 모델보다 높아 낮췄다」 가 든 줄이 있으면 그 줄을 그대로 사용자에게 보인다", line)
         self.assertNotIn("리뷰 모델", text)
 
     def test_step5_merge_prep_worker_stays_on_this_machine(self):

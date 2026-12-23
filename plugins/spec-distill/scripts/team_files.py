@@ -238,7 +238,9 @@ _END_PREFIX = "끝 — "
 END_EMPTY = "「끝」 줄에 커밋 글이 없다"   # 이 사유가 있으면 「끝」 줄은 있되 읽을 커밋이 없다(job_results 가 「끝 줄이 없다」 를 덧내지 않는다)
 END_PREFIX = _END_PREFIX
 _TASK_BLOCKED = "막힘"
-_MACHINE_PREFIXES = (workflow_superpowers.RULING_MARK, "규칙 반증:", "산출물:")
+SEEN_PREFIX = "본 실패:"   # 담당자가 적은 줄이다 — 기계가 확인한 것이 아니다
+ANSWER_PREFIX = "미리 받은 답:"   # `미리 받은 답: <자리> — <답>`
+_MACHINE_PREFIXES = (workflow_superpowers.RULING_MARK, "규칙 반증:", "산출물:", SEEN_PREFIX, ANSWER_PREFIX)
 NO_HEAD = "머리(첫 줄 `---`)가 없다"
 OPEN_HEAD = "머리가 닫히지 않았다(`---` 줄이 하나뿐이다)"
 TASK_SHAPE = "Task 줄 꼴이 아니다(Task <n>/<전체>: 끝|막힘 — <커밋>)"
@@ -259,6 +261,8 @@ class Result:
     rulings: list = field(default_factory=list)
     refutes: list = field(default_factory=list)
     outputs: list = field(default_factory=list)
+    seen: list = field(default_factory=list)      # 「본 실패」 줄마다 머리 뒤의 글
+    answers: list = field(default_factory=list)   # 「미리 받은 답」 줄마다 머리 뒤의 글(`<자리> — <답>` 전체)
     end: Optional[str] = None
     machine_text: str = ""
     problems: list = field(default_factory=list)
@@ -395,6 +399,19 @@ def parse_result(text: str) -> Result:
                 r.outputs.append(value)
             else:
                 r.problems.append("산출물 줄의 경로가 비었다")
+        elif line.startswith(SEEN_PREFIX):
+            value = line[len(SEEN_PREFIX):].strip()
+            if value:
+                r.seen.append(value)
+            else:
+                r.problems.append("「본 실패」 줄에 이름이 없다")
+        elif line.startswith(ANSWER_PREFIX):
+            value = line[len(ANSWER_PREFIX):].strip()
+            place, sep, answer = value.partition(" — ")
+            if sep and place.strip() and answer.strip():
+                r.answers.append(value)
+            else:
+                r.problems.append("「미리 받은 답」 줄 꼴이 아니다(`미리 받은 답: <자리> — <답>`): %s" % line)
     return r
 
 

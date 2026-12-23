@@ -436,7 +436,7 @@ OUTSIDE="$SCRATCH/not-a-repo/doc-design.md"
 mkdir -p "$(dirname "$OUTSIDE")"
 echo x > "$OUTSIDE"
 assert_contains "$(run_unc "$SCRATCH" "$OUTSIDE")" "확인하지 못했다" "AC9: 작업 트리 밖 — rc≠0 을 깨끗함으로 읽지 않는다"
-# 다음 단계가 writing-plans 만은 아니다(로드맵 에픽은 지휘자) — 두 안내 줄은 「다음 단계 전에」 를 쓴다.
+# 다음 단계가 writing-plans 만은 아니다(로드맵 에픽은 리더) — 두 안내 줄은 「다음 단계 전에」 를 쓴다.
 echo "v2" >> "$DOC"
 out="$(run_unc "$SCRATCH" "$DOC")"
 assert_contains "$out" "— 다음 단계 전에 커밋하라." "미커밋 안내: 「다음 단계 전에 커밋하라」"

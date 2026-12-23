@@ -150,8 +150,8 @@ lacks "$IS" '**frontmatter 를 떼지 않는 이유**' "AC31 ③: 이유 머리�
 
 # ── 로드맵 잡기 (과제 5) ─────────────────────────────────────────────────────────────
 RD=plugins/spec-distill/skills/roadmap-draft/SKILL.md
-lacks "$RD" '**다음 세션 줄 — 분해된 일 ①/② 공통**' "글 일곱 ④: 지휘자 줄 제목이 옛 「①/② 공통」 이 아니다"
-has   "$RD" '**지휘자 줄 — 로드맵 PR 이 머지된 뒤**' "글 일곱 ④(양의 짝): 지휘자 줄 제목"
+lacks "$RD" '**다음 세션 줄 — 분해된 일 ①/② 공통**' "글 일곱 ④: 리더 줄 제목이 옛 「①/② 공통」 이 아니다"
+has   "$RD" '**리더 줄 — 로드맵 PR 이 머지된 뒤**' "글 일곱 ④(양의 짝): 리더 줄 제목"
 has   "$RD" '를 바꾸지 못하면 새 `/spec-distill:context-build` 줄을 보이지 않고' "글 일곱 ③: 되돌아가는 길의 새 컨텍스트 쌓기 줄은 자리표를 바꾸지 못하면 보이지 않는다"
 
 # ── 공용 글 (과제 6) ─────────────────────────────────────────────────────────────────
@@ -163,7 +163,7 @@ has   plugins/spec-distill/skills/reviewing-brief/SKILL.md '첫 칸 대조 · �
 has   plugins/spec-distill/templates/interview-brief-template.md '🗣 사용자 발화 · ☑ 사용자 선택 · ✎ 모델 추론' "§6 범례: 결과물 템플릿에 표시 규칙 범례가 있다"
 lacks plugins/spec-distill/README.md '확정 · 커밋까지 간 뒤' "「확정 · 커밋한 뒤 끝」: README 가 기본 선택지에만 맞는 말을 하지 않는다"
 has   plugins/spec-distill/README.md '「brief만 종료」 는 확정하지 않고 커밋' "「확정 · 커밋한 뒤 끝」(양의 짝): README"
-lacks plugins/spec-distill/dependencies.md '지휘자 · 로드맵 흐름은 진입에서 멈춘다' "글 일곱 ①: 로드맵 잡기도 멈추는 것처럼 읽히지 않는다"
+lacks plugins/spec-distill/dependencies.md '리더 · 로드맵 흐름은 진입에서 멈춘다' "글 일곱 ①: 로드맵 잡기도 멈추는 것처럼 읽히지 않는다"
 has   plugins/spec-distill/dependencies.md '로드맵 잡기는 superpowers 없이도 돈다' "글 일곱 ①(양의 짝): 의존 표"
 has   plugins/spec-distill/dependencies.md '「brief만 종료」 는 확정하지 않고 커밋' "「확정 · 커밋한 뒤 끝」(양의 짝): 의존 표"
 

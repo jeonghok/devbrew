@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # superpowers 가 없을 때 · quality-gates 가 없을 때의 문면(AC22 · AC23).
-#  · 지휘자 진입(`### 1.5 의존 확인`) — superpowers 가 없으면 멈추는 문장
+#  · 리더 진입(`### 1.5 의존 확인`) — superpowers 가 없으면 멈추는 문장
 #  · 인터뷰 끝(finishing.md B-1) — superpowers 없음 갈래(brief 까지 만들고 알린 뒤 멈춤)가 그대로 · 있으면 B-2 로 간다
 #  · 손 절차 머리 — superpowers 없으면 멈춤 · 걸음 5 — quality-gates 없음 문장
 #  · spec-distill plugin.json 에 `dependencies` 키가 없다(음) — 양의 짝: dependencies.md 의 superpowers 행
@@ -43,7 +43,7 @@ for f in "$EC" "$FIN" "$CD" "$README"; do
   [ -f "$f" ] && ok "읽는다: ${f#$ROOT/}" || no "없다: ${f#$ROOT/}"
 done
 
-# ── 1. 지휘자 진입 — superpowers 가 없으면 멈춘다 ─────────────────
+# ── 1. 리더 진입 — superpowers 가 없으면 멈춘다 ─────────────────
 E15="$(section "$EC" '^### 1\.5 의존 확인$' '^##+ ')"
 [ -n "$E15" ] && ok "epic-conductor: 「### 1.5 의존 확인」 절을 읽었다" || no "epic-conductor: 「### 1.5 의존 확인」 절이 없다"
 stopline="$(printf '%s\n' "$E15" | grep -F -- "$STOP" | head -1)"
@@ -118,8 +118,8 @@ assert_not_contains "$rline" "멈춘다" "qg-review.md 호출 줄: quality-gates
 # ── 4. README Prerequisites ─────────────────────────────────────────────────
 PRE="$(section "$README" '^## Prerequisites$' '^## ')"
 spl="$(printf '%s\n' "$PRE" | grep -F -- '- **superpowers**' | head -1)"
-assert_contains "$spl" "지휘자" "README Prerequisites: superpowers 줄이 지휘자 흐름을 말한다"
-assert_contains "$spl" "진입에서 멈춘다" "README Prerequisites: superpowers 가 없으면 지휘자 흐름은 진입에서 멈춘다"
+assert_contains "$spl" "리더" "README Prerequisites: superpowers 줄이 리더 흐름을 말한다"
+assert_contains "$spl" "진입에서 멈춘다" "README Prerequisites: superpowers 가 없으면 리더 흐름은 진입에서 멈춘다"
 qgl="$(printf '%s\n' "$PRE" | grep -F -- '- **quality-gates**' | head -1)"
 assert_contains "$qgl" "$QG_ABSENT" "README Prerequisites: quality-gates 가 없을 때의 문장"
 
@@ -131,7 +131,7 @@ print("has-dependencies" if "dependencies" in d else "no-dependencies")' "$SD/.c
 assert_eq "$(printf '%s\n' "$pj" | sed -n 1p)" "spec-distill" "plugin.json 을 읽었다(이름 spec-distill)"
 assert_eq "$(printf '%s\n' "$pj" | sed -n 2p)" "no-dependencies" "plugin.json 에 dependencies 키가 없다 — 없으면 플러그인 전체가 꺼진다"
 sprow="$(grep -E '^\| superpowers \|' "$SD/dependencies.md")"
-assert_contains "$sprow" "진입에서 멈춘다" "dependencies.md: superpowers 행의 없을 때 칸이 지휘자 흐름의 멈춤을 말한다"
+assert_contains "$sprow" "진입에서 멈춘다" "dependencies.md: superpowers 행의 없을 때 칸이 리더 흐름의 멈춤을 말한다"
 
 # ── 6. check_deps.py 하위 명령은 entry 하나만 부른다(음) · entry 호출(양) ──
 CORPUS="$TMP/corpus.txt"

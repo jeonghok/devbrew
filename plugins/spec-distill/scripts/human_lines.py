@@ -489,6 +489,12 @@ def _by_time(ans) -> tuple:
     return (when is None, when or 0)
 
 
+def _shown(job: str, line: Line) -> str:
+    """알림에 싣는 줄의 꼴 — 계획 승인 줄은 계획 번호와 함께(판이 같은 두 계획의 줄을 가른다), 번호를 읽지 못한 줄과 그 밖은 `<종류> <과제>@<판>`."""
+    n = line.plan if line.kind == KIND_PLAN else None
+    return "%s %s%s@%s" % (line.kind, job, " 계획 %d" % n if n is not None else "", line.rev)
+
+
 def _other_sessions(scope: Scope, line: Line, raw: str, found: list, at: int, plan: Optional[int]) -> Optional[Verdict]:
     """표지 세션 이력의 다른 세션 기록에서 줄의 답보다 시각이 뒤인 같은 물음의 답을 함께 센다(설계 §2.2)."""
     box = scope.sessions
@@ -496,7 +502,7 @@ def _other_sessions(scope: Scope, line: Line, raw: str, found: list, at: int, pl
         holders = box.holders()
     except HistoryUnreadable as exc:
         return Verdict(UNCHECKED, "표지 세션 이력을 읽지 못했다 — %s" % exc, line, raw)
-    shown = "%s %s@%s" % (line.kind, scope.job, line.rev)
+    shown = _shown(scope.job, line)
     if all(h.session != line.session for h in holders):
         box.unlisted(shown)
     when = session_record.epoch(found[at].when)
@@ -694,23 +700,26 @@ def retry_open(scope: Scope, plan: Optional[int], attempt: int, deep: bool) -> b
     return False
 
 
-def collect(git, team, job: str, tips) -> tuple:
-    """(겹침 없는 결정 기록 줄들 — 처음 나온 차례, 알림 줄들). 끝마다 그 과제 INTENT.md 의 결정 기록 줄을 한 번씩 읽는다."""
+def collect(git, team, job: str, tips, names: Optional[dict] = None) -> tuple:
+    """(겹침 없는 결정 기록 줄들 — 처음 나온 차례, 알림 줄들). 끝마다 그 과제 INTENT.md 의 결정 기록 줄을 한 번씩 읽는다.
+    names 는 {커밋: 브랜치 이름} — 이름을 아는 끝의 알림은 `<브랜치 이름>(<커밋 앞 여덟 자>)` 로, 모르는 끝은 커밋 앞 여덟 자로 가리킨다."""
     path = team.intent(job)
     lines, seen, notes, done = [], set(), [], set()
     for tip in tips:
         if tip in done:
             continue
         done.add(tip)
+        name = (names or {}).get(tip)
+        where = "%s(%s)" % (name, tip[:8]) if name else tip[:8]
         text = git.blob(tip, path)
         if text is None:
             if not git.absent(tip, path):
-                notes.append("%s 의 결정 기록을 읽지 못했다 — git 이 %s 를 읽지 못했다" % (tip[:8], team_layout.INTENT_FILE))
+                notes.append("%s 의 결정 기록을 읽지 못했다 — git 이 %s 를 읽지 못했다" % (where, team_layout.INTENT_FILE))
             continue
         try:
             found = team_files.decision_lines(text)
         except roadmap_model.FormatError as exc:
-            notes.append("%s 의 결정 기록을 읽지 못했다 — %s" % (tip[:8], exc))
+            notes.append("%s 의 결정 기록을 읽지 못했다 — %s" % (where, exc))
             continue
         for one in found:
             if one not in seen:

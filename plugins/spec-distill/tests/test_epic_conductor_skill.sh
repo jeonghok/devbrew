@@ -89,7 +89,7 @@ mutated="$(python3 -I -c 'import sys
 t = sys.stdin.read()
 print(t.replace("### 4. ", "`" * 3 + "bash\npython3 \"$SD/scripts/state_path.py\" session-id\n" + "`" * 3 + "\n\n### 4. ", 1))' < "$SK")"
 assert_eq "$(printf '%s\n' "$mutated" | python3 -I -c "$ENTRY_FENCES")" "7 1 1 0 1 0 2" "양성 대조: 진입에 세션 id 펜스가 생기면 AC13 락이 잡는다"
-assert_contains "$BODY" '손 절차 파일은 지휘자를 부르지 않고 진행할 때의 것이다' "손 절차 파일은 이 skill 안에서 따르지 않는다고 적는다"
+assert_contains "$BODY" '손 절차 파일은 리더를 부르지 않고 진행할 때의 것이다' "손 절차 파일은 이 skill 안에서 따르지 않는다고 적는다"
 # 통합 리뷰어 dispatch 자리는 머지 준비 담당자 틀의 `## 통합 리뷰어` 절에 있다(설계 §4.4)
 MP="$ROOT/plugins/spec-distill/skills/epic-conductor/references/merge-prep.md"
 mpsec() { [ -f "$MP" ] && awk -v h="$1" '$0==h{f=1;next} f&&/^## /{exit} f' "$MP"; }
@@ -108,8 +108,8 @@ for s in 'merge-prep.md ## 통합 리뷰어' '### 7. 옮김 대조'; do
 done
 # 두 펜스는 등급 모듈의 센 등급을 묻는다 — 머지 준비 틀은 지휘 reference 라 루트를 `<SD>` 자리표로 쓴다(fill 이 절대경로로 바꾼다).
 # 지휘 skill · 지휘 문서에 옛 키 이름이 없다는 확인은 test_model_routing_docs.py 의 ReviewModelGone.test_absent_everywhere 가 한다.
-assert_contains "$(sec '### 7. 옮김 대조')" 'tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)"' "### 7. 옮김 대조: 펜스가 등급 모듈의 센 등급을 묻는다"
-assert_contains "$(mpsec '## 통합 리뷰어')" 'tier_line="$(python3 "<SD>"/scripts/model_tier.py tier strong)"' "merge-prep.md ## 통합 리뷰어: 펜스가 등급 모듈의 센 등급을 묻는다"
+assert_contains "$(sec '### 7. 옮김 대조')" 'tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 모델>")"' "### 7. 옮김 대조: 펜스가 등급 모듈의 센 등급을 묻는다"
+assert_contains "$(mpsec '## 통합 리뷰어')" 'tier_line="$(python3 "<SD>"/scripts/model_tier.py tier strong --leader "<리더 모델>")"' "merge-prep.md ## 통합 리뷰어: 펜스가 등급 모듈의 센 등급을 묻는다"
 assert_contains "$(mpsec '## 통합 리뷰어')" '그 줄을 결과 파일의 `## 리더가 할 것` 에 글자 그대로 옮겨 적는다' "merge-prep.md ## 통합 리뷰어: [모델 등급] 줄은 담당자가 결과 파일로 옮긴다(리더는 보내는 글을 읽지 않는다)"
 assert_contains "$(mpsec '## 통합 리뷰어')" '사유 줄을 같은 줄 끝에' "merge-prep.md ## 통합 리뷰어: 읽지 못한 사유를 [모델 등급] 줄에 붙여 옮긴다"
 RC="$ROOT/plugins/spec-distill/agents/relay-checker.md"
@@ -119,33 +119,33 @@ for lit in 'You are the relay checker' 'You are responsible for' 'You are NOT re
   assert_file_grep "$RC" "$lit" "relay-checker: $lit"
 done
 assert_eq "$(fm "$RC" | grep -c 'tag: relay_files$')" "1" "relay-checker 입력 칸 relay_files"
-for lit in '「문장 권장이 라벨 꼬리로 옮겨짐」' '「지휘자가 만든 질문의 라벨에 (권장)」' '라벨이 아니라 문장으로 냈는데 띄운 질문의 라벨에 「(권장)」 꼬리가 붙었으면 어긋남이다' \
-           '선택지(라벨이든 설명이든)에 「(권장)」 이 있으면 어긋남이다' 'skill 이 붙인 자리에만, 그 자리에 그대로 있는가' '지휘자 권장은 선택지 밖 의견 줄에만 쓴다' \
+for lit in '「문장 권장이 라벨 꼬리로 옮겨짐」' '「리더가 만든 질문의 라벨에 (권장)」' '라벨이 아니라 문장으로 냈는데 띄운 질문의 라벨에 「(권장)」 꼬리가 붙었으면 어긋남이다' \
+           '선택지(라벨이든 설명이든)에 「(권장)」 이 있으면 어긋남이다' 'skill 이 붙인 자리에만, 그 자리에 그대로 있는가' '리더 권장은 선택지 밖 의견 줄에만 쓴다' \
            '돌려줄 값이 글자 그대로 같은가' '하위에게 돌려보낸 글에 글자 그대로 있는가' \
            '꼬리를 뗀 라벨' '출처 없는 꼬리' '꼬리를 더해도 되는 두 경우' '둘 중 하나일 때만 일치' '꼬리는 일치이고'; do
   assert_not_contains "$(cat "$RC")" "$lit" "옮김 대조: 옛 문장 없음 — $lit"
 done
 for lit in '3. 라벨 — 라벨이 글자 그대로 같은가 — 원문이 라벨에 붙인 추천 표시도 라벨의 일부다. 빠졌거나 원문에 없던 표시가 붙었으면 어긋남이다.' \
-           '4. 지휘자 의견이 선택지 설명 안으로 들어갔으면 어긋남이다(「지휘자 의견:」 은 선택지 밖 한 줄이다).' \
+           '4. 리더 의견이 선택지 설명 안으로 들어갔으면 어긋남이다(「리더 의견:」 은 선택지 밖 한 줄이다).' \
            '5. 사용자 답 — 하위에게 돌려보낸 글에 원문 라벨 글자 그대로 있는가.' \
-           '지휘자 의견이 선택지 설명 안에 들어간 것만 어긋남이다.' \
+           '리더 의견이 선택지 설명 안에 들어간 것만 어긋남이다.' \
            '표시 없이 원문에 없는 선택지가 띄운 질문에 있어도 어긋남이다(원문에 없는 표시가 라벨에 붙은 것은 3 대로 본다)' \
            'compares choices (count · order · labels verbatim, recommendation marks included)' \
            '2. 순서 — 같은 차례인가.' '1. 선택지 수 — skill 원문과 띄운 질문의 선택지 수가 같은가.' \
-           '근거 없는 「지휘자가 만든 질문」 표시'; do
+           '근거 없는 「리더가 만든 질문」 표시'; do
   assert_contains "$(cat "$RC")" "$lit" "옮김 대조(양): $lit"
 done
-# 볼 것 1 · 2 · 「지휘자가 만든 질문」 문단 · 설명 줄도 줄 전체로 문다(부분 문자열은 끝 뒤에 덧붙인 부정을 통과시킨다).
+# 볼 것 1 · 2 · 「리더가 만든 질문」 문단 · 설명 줄도 줄 전체로 문다(부분 문자열은 끝 뒤에 덧붙인 부정을 통과시킨다).
 for line in '1. 선택지 수 — skill 원문과 띄운 질문의 선택지 수가 같은가.' \
             '2. 순서 — 같은 차례인가.' \
-            'relay 파일에 「지휘자가 만든 질문」 으로 표시된 질문은 그 항목의 하위 원문에 질문도 선택지도 정말 없는지(보고만 있는지) 먼저 원문에서 확인하고, 확인될 때만 1–4 를 「지휘자가 만든 질문 — 대조 대상 아님」 으로 적고 5 는 그대로 본다. 지휘자 의견이 선택지 설명 안에 들어간 것만 어긋남이다. 원문에 질문이나 선택지가 있는데 그 표시가 붙었으면 1–4 를 그대로 대조하고 판정을 어긋남으로 내며 「근거 없는 「지휘자가 만든 질문」 표시」 라고 적는다 — 표시 없이 원문에 없는 선택지가 띄운 질문에 있어도 어긋남이다(원문에 없는 표시가 라벨에 붙은 것은 3 대로 본다).' \
+            'relay 파일에 「리더가 만든 질문」 으로 표시된 질문은 그 항목의 하위 원문에 질문도 선택지도 정말 없는지(보고만 있는지) 먼저 원문에서 확인하고, 확인될 때만 1–4 를 「리더가 만든 질문 — 대조 대상 아님」 으로 적고 5 는 그대로 본다. 리더 의견이 선택지 설명 안에 들어간 것만 어긋남이다. 원문에 질문이나 선택지가 있는데 그 표시가 붙었으면 1–4 를 그대로 대조하고 판정을 어긋남으로 내며 「근거 없는 「리더가 만든 질문」 표시」 라고 적는다 — 표시 없이 원문에 없는 선택지가 띄운 질문에 있어도 어긋남이다(원문에 없는 표시가 라벨에 붙은 것은 3 대로 본다).' \
             '  compares choices (count · order · labels verbatim, recommendation marks included)' \
             '3. 라벨 — 라벨이 글자 그대로 같은가 — 원문이 라벨에 붙인 추천 표시도 라벨의 일부다. 빠졌거나 원문에 없던 표시가 붙었으면 어긋남이다.' \
-            '4. 지휘자 의견이 선택지 설명 안으로 들어갔으면 어긋남이다(「지휘자 의견:」 은 선택지 밖 한 줄이다).' \
+            '4. 리더 의견이 선택지 설명 안으로 들어갔으면 어긋남이다(「리더 의견:」 은 선택지 밖 한 줄이다).' \
             '5. 사용자 답 — 하위에게 돌려보낸 글에 원문 라벨 글자 그대로 있는가.'; do
   grep -qxF -- "$line" "$RC" && ok "옮김 대조(줄 전체): $line" || no "옮김 대조 줄이 그대로가 아니다: $line"
 done
-assert_not_contains "$(cat "$RC")" '지휘자 것이라고 밝혀 두었는지' "AC9: 옛 문장 없음"
+assert_not_contains "$(cat "$RC")" '리더 것이라고 밝혀 두었는지' "AC9: 옛 문장 없음"
 assert_not_contains "$BODY" '다른 세션을 열어' "다른 세션을 열라는 말이 없다"
 # agent — 쓰기 도구 없음(Law 2) · 역할 문장 · 입력 칸
 assert_eq "$(fm "$AG" | grep -E '^tools:' )" "tools: Read, Grep, Glob" "agent tools 는 Read, Grep, Glob 뿐"
@@ -277,7 +277,7 @@ for f in "${SKILL_FILES[@]}"; do [ -f "$f" ] && n_sk=$((n_sk+1)); [ "$f" = "$SK"
 grc=0; others="$(grep -l '이름 붙인 예외' "${SKILL_FILES[@]}")" || grc=$?
 assert_eq "$grc" "1" "예외 검색: grep 이 찾지 못함(rc 1)으로 끝났다 — 오류(rc 2)가 아니다"
 assert_eq "$others" "" "예외를 주장하는 skill 이 없다(epic-conductor 포함)"
-# 보이기: 지휘자 질문과 brainstorming 대화의 모양을 나눈다 · 에픽 이름은 질문 문장 앞머리
+# 보이기: 리더 질문과 brainstorming 대화의 모양을 나눈다 · 에픽 이름은 질문 문장 앞머리
 SHOW="$(awk '$0=="## 보이기"{f=1;next} f&&/^## /{exit} f' "$SK")"
 # Ruling: 옛 문장 그대로 — 「을 따른다」 · 「따로 된 메시지로 보인다」 을 다른 테스트가 물지 않는다
 for lit in '질문 문장 앞머리에 에픽 이름을 쓴다' 'brainstorming 대화는 brainstorming 이 정한 메시지 모양(첫 메시지 · 열린 문장 질문 하나 · 되비춤)을 따른다' \

@@ -97,7 +97,7 @@ test_failure_pattern: "^FAILED (.+)$"
 
 ### E5 — 새 형식 켜기와 받는 길
 - 의도: 새 형식을 로드맵 만들기의 기본으로 켜고 나누지 않는 작은 일을 리더가 받는 길을 낸다
-- 범위: 한다: 새 형식을 기본으로 켜기(생성기 기본값 · 표 검사가 새 표를 읽기 · 옛 형식으로 만들 길), 「로드맵 잡기」 글의 켤 자리 넷(나누기 전에 원자료 파일 만들기 · 승인 화면에 지시 원문 범위 보이기 · 생성 호출의 형식 값 · 커밋 범위와 PR 파일 세기에 역할 문서 둘과 HANDBOOK.md 넣기), 나누지 않는 일을 리더로 넘기기(로드맵 없이 과제 폴더 하나로 받는 길과 보내는 쪽의 끝), 넘김 지시 파일을 읽으라는 문장 대신 첨부로 넘길지, 임시 레포에서 새 형식 로드맵 하나를 끝까지 걸어 보기, E2 설계의 미룸 표에서 받는 곳이 「새 형식을 켜는 에픽」 이던 행 일곱(재분해 절차가 새 형식 표를 다루기 · 작업 목록과 상태줄의 로드맵 밖 과제 알림 · 「나를 기다리는 리더」 줄 · 현황 캐시의 열쇠 · 「끝나지 않은 로드맵」 을 가르는 술어 모으기 · 「과제 폴더 없음」 표시 · 새 형식 지시서의 검수 묶음 줄) / 안 한다: 켜기 전 수리(E4), 옛 형식 로드맵을 새 형식으로 옮기기(R5)
+- 범위: 한다: 새 형식을 기본으로 켜기(생성기 기본값 · 표 검사가 새 표를 읽기 · 옛 형식으로 만들 길), 「로드맵 잡기」 글의 켤 자리 넷(나누기 전에 원자료 파일 만들기 · 승인 화면에 지시 원문 범위 보이기 · 생성 호출의 형식 값 · 커밋 범위와 PR 파일 세기에 역할 문서 둘과 HANDBOOK.md 넣기), 나누지 않는 일을 로드맵 없이 과제 폴더 하나로 받는 길, 하나짜리 일의 리더 길과 미룬 것 정하기를 새 형식으로 옮기기(#499), 넘김 지시 파일을 읽으라는 문장 대신 첨부로 넘길지, 임시 레포에서 새 형식 로드맵 하나를 끝까지 걸어 보기, E2 설계의 미룸 표에서 받는 곳이 「새 형식을 켜는 에픽」 이던 행 일곱(재분해 절차가 새 형식 표를 다루기 · 작업 목록과 상태줄의 로드맵 밖 과제 알림 · 「나를 기다리는 리더」 줄 · 현황 캐시의 열쇠 · 「끝나지 않은 로드맵」 을 가르는 술어 모으기 · 「과제 폴더 없음」 표시 · 새 형식 지시서의 검수 묶음 줄) / 안 한다: 켜기 전 수리(E4), 옛 형식에서 나누지 않는 일을 리더로 넘기기(로드맵 2026-12-23-single-spec-conductor 의 E1), 옛 형식 로드맵을 새 형식으로 옮기기(R5)
 - 의존: E1, E4
 - 브랜치: feature/team-layout-default
 - 묶음: E5.md
@@ -106,6 +106,20 @@ test_failure_pattern: "^FAILED (.+)$"
 - 병렬: E3 와 병렬 가능
 - 순서 이유: 수리(E4)가 머지된 뒤에 켠다 — 앞단 로드맵의 남은 계획이 「로드맵 잡기」 글을 고친 뒤에 켤 자리가 굳는다
 - 근거: 사용자 말 2026-11-21 「싣자」 · 2026-11-22 「좋아 나누자」 · 2026-11-25 「가」
+
+### E6 — 원칙이 내려가고 올라가는 길
+- 의도: team 형식에서 레포 전체 원칙이 일꾼과 그 아래 agent 에게 내려가고 팀 규칙이 전체 원칙으로 올라가며 원칙이 HANDBOOK 한 자리에 모이게 한다
+- 범위: 한다: HANDBOOK 틀 머리말 줄 둘, 아래 agent 에 원칙 줄을 넘기는 지시, 지휘 걸음 6 · 7 의 승격과 도는 일꾼에게 알리기, 형식 정본과 README 맞추기, devbrew 의 CLAUDE.md 원칙을 HANDBOOK 으로 옮기기, team 로드맵을 처음 만들 때 가져오는 줄과 빠진 머리말 줄을 보이고 묻기(E5 머지 뒤 둘째 PR) / 안 한다: 옛 형식 로드맵의 보내는 글과 지휘 걸음, .claude/rules 만들기, 새 스크립트와 새 감지 장치, 지시 층의 우선순위 정하기
+- 의존: E4
+- 브랜치: feature/principles-flow, feature/principles-flow-setup
+- 묶음: 없음
+- 경로 예약: plugins/spec-distill/templates/team/HANDBOOK.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/team-files.md, plugins/spec-distill/skills/epic-conductor/references/merge-prep.md, plugins/spec-distill/references/conducting-step-6.md, plugins/spec-distill/references/conducting-step-7.md, plugins/spec-distill/tests/test_walk_docs.py, plugins/spec-distill/tests/test_team_files.py, plugins/spec-distill/references/conductor-remote.md, plugins/spec-distill/references/conductor-state-branch.md, plugins/spec-distill/README.md, docs/superpowers/roadmaps/HANDBOOK.md, CLAUDE.md, docs/plugin-authoring.md
+- spec: docs/superpowers/specs/2026-12-19-principles-flow-design.md
+- 발화: S26 · S27 · S36
+- 항목: D23 · D25 · D30 · OQ45 · K4
+- 크기: 중간
+- 순서 이유: 첫 PR 은 E4 가 다 머지된 뒤, 둘째 PR 은 E5 가 머지된 뒤에 시작한다 — 고칠 파일이 E4 · E5 의 경로 예약과 겹쳐 E5 와 병렬로 돌리지 않는다
+- 근거: 이슈 445 · 사용자 2026-12-21
 
 ### R3 — 지휘자 상태 브랜치 · 편지함
 - 의도: 기계를 넘는 지휘자 소통 자리를 세운다
@@ -122,7 +136,7 @@ test_failure_pattern: "^FAILED (.+)$"
 ### R5 — 이전 · 재측정
 - 의도: 기존 기록 · 도는 로드맵을 새 구조로 옮기고 옛 장치를 걷어낸 뒤 기준선과 다시 잰다
 - 범위: 한다: 설계문서 지휘 기록 · 에픽 묶음 이전, 도는 로드맵 이전, 옛 장치 정리, 재측정 비교, 앞단 로드맵이 넘긴 저술 가이드(docs/plugin-authoring.md)를 팀 구조에 맞추기 / 안 한다: 새 기능 · 현황 · 감시 mod(만들지 않는다 — 사용자 2026-11-20 「R4는 일단 빼자」. 그 에픽의 번호는 이 에픽이 「하지 않기로 한 것」 으로 적는다)
-- 의존: R1, R2, R3, E1, E2, E3, E4, E5
+- 의존: R1, R2, R3, E1, E2, E3, E4, E5, E6
 - 브랜치: feature/conductor-migration
 - 묶음: R5.md
 - 경로 예약: docs/superpowers/specs/, docs/superpowers/roadmaps/, plugins/spec-distill/CHANGELOG.md, docs/plugin-authoring.md, plugins/spec-distill/scripts/conductor_branch.py, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/scripts/conductor_mail.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/references/conductor-state-branch.md, CLAUDE.md, plugins/spec-distill/dependencies.md, shared/deps/check_deps.py
@@ -293,6 +307,17 @@ test_failure_pattern: "^FAILED (.+)$"
 - 바뀜: 바뀐 에픽 E2 「이대로 다시 나눈다」
 - 원문:
   - 「이대로 다시 나눈다」
+
+### 2026-12-21 · 이슈 445 의 원칙 길 설계를 새 에픽 E6 으로 싣는다 — 로드맵 밖에서 승인된 설계와 계획이 E4 · E5 머지를 기다리고 있었고, 고칠 파일 열여섯 가운데 여럿이 E2 · E4 · E5 · R5 의 경로 예약과 겹친다. R5 의 의존에 E6 을 더한다
+- 바뀜: 바뀐 에픽 R5 · 새 에픽 E6 「이대로 다시 나눈다」
+- 원문:
+  - 「이대로 다시 나눈다」
+
+### 2026-12-23 · E5 범위에서 옛 형식으로 넘기는 보내는 쪽을 빼고 새 형식으로 옮길 몫(#499)을 넣는다 — 로드맵 2026-12-23-single-spec-conductor 가 옛 형식에 그 길을 먼저 만든다. 로드맵 없이 과제 폴더 하나로 받는 길은 E5 에 남는다. 에픽 경계 · 의존 · 브랜치 · 경로 예약은 그대로
+- 바뀜: 바뀐 에픽 E5 「열린 지적 4개를 두고 진행」 · 「고친다 — 이슈 번호로 적기」
+- 원문:
+  - 「열린 지적 4개를 두고 진행」
+  - 「고친다 — 이슈 번호로 적기」
 
 ## 위험 번호표
 

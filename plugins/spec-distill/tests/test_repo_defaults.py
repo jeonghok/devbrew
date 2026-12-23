@@ -499,11 +499,16 @@ class WalkTable(unittest.TestCase):   # R2 AC20 — 계획 2 몫
         self.assertEqual((out["values"]["walk_table"], out["errors"]), ("docs/walk.md", []))
         self.assertEqual(self.merged(repo={"walk_table": '"docs/a #1.md"'})["values"]["walk_table"], "docs/a #1.md")
 
-    def test_bad_paths_are_errors(self):
-        for raw in ("/abs/walk.md", "~/walk.md", "docs/", "a/../walk.md", "./walk.md", ".git/walk.md", "docs/*.md", ":walk.md", ""):
+    def test_bad_paths_are_errors(self):   # a12.1a · 1b — 사유 글과 가운데 `.git`
+        for raw, why in (("/abs/walk.md", "레포 상대경로여야 한다"), ("~/walk.md", "레포 상대경로여야 한다"),
+                         ("a/../walk.md", "빈 조각 · . · .. 를 쓰지 않는다"), ("./walk.md", "빈 조각 · . · .. 를 쓰지 않는다"),
+                         (".git/walk.md", ".git 아래를 가리킬 수 없다"), ("a/.git/b.md", ".git 아래를 가리킬 수 없다"),
+                         ("A/.GIT/walk.md", ".git 아래를 가리킬 수 없다"), ("docs/", None), ("docs/*.md", None), (":walk.md", None), ("", None)):
             out = self.merged(repo={"walk_table": raw})
             self.assertIsNone(out["values"]["walk_table"], raw)
             self.assertTrue(out["errors"] and "walk_table" in out["errors"][0], raw)
+            if why is not None:
+                self.assertIn(why, out["errors"][0], raw)
 
     def test_roadmap_layer_does_not_take_it(self):
         out = self.merged(roadmap={"type": "roadmap", "walk_table": "docs/walk.md"})

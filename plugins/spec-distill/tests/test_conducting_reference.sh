@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # R5 계획 2 — 손으로 따르는 지휘 절차(`references/conducting.md`)의 걸음 · 레포 전용 값 없음 · 가리킴.
-# 정적 락이다 — 지휘 세션이 이 절차를 실제로 따르는지는 재지 못한다.
+# 정적 락이다 — 리더 세션이 이 절차를 실제로 따르는지는 재지 못한다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_conducting_reference.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -52,21 +52,21 @@ for lit in 'check_bundle_coverage.py --plan' '--acs' '그 에픽만 멈추고' '
 done
 assert_contains "$(step 6)" '`redecompose.md`' "걸음 6(머지 뒤): 재분해 절차를 가리킨다"
 assert_contains "$(step 7)" 'Spec: <에픽 설계문서 레포 상대경로>' "걸음 7: Spec 트레일러"
-for lit in '실패 «이름»' '`test_command`' '등급 모듈이 센 등급으로 낸 모델 · 추론 강도로' '`python3 "<SD>"/scripts/model_tier.py tier strong`' '값을 내지 못하면 두 칸을 빼고 사유 줄을 보인다' '같은 시각에 돌리지 않는다' '`## 통합 리뷰 인계`' '**리뷰 뒤 반영.**' '머지 직전' '스위트 대조 없음'; do
+for lit in '실패 «이름»' '`test_command`' '등급 모듈이 센 등급으로 낸 모델 · 추론 강도로' '`python3 "<SD>"/scripts/model_tier.py tier strong --leader "<리더 모델>"`' '값을 내지 못하면 두 칸을 빼고 사유 줄을 보인다' '같은 시각에 돌리지 않는다' '`## 통합 리뷰 인계`' '**리뷰 뒤 반영.**' '머지 직전' '스위트 대조 없음'; do
   assert_contains "$(step 8)" "$lit" "걸음 8(머지 전 확인): $lit"
 done
 for lit in '끝에서 끝' '브랜치는 지우지 않는다'; do
   assert_contains "$(step 9)" "$lit" "걸음 9(끝): $lit"
 done
-# spec 리뷰는 지휘 세션이 직접(걸음 3) · 경유 자리는 두 부분 반환(걸음 4) · 메인 체크아웃 · 경유 질문 보호(걸음 2).
+# spec 리뷰는 리더 세션이 직접(걸음 3) · 경유 자리는 두 부분 반환(걸음 4) · 메인 체크아웃 · 경유 질문 보호(걸음 2).
 # 2026-10-18 재결정 — 한 번뿐인 문장으로 잰다.
 once() {  # once <걸음> <문장> — 그 걸음 글에 문장이 정확히 한 번
   assert_eq "$(printf '%s\n' "$(step "$1")" | grep -oF -- "$2" | wc -l | tr -d ' ')" "1" "걸음 $1: 「${2}」 는 정확히 한 번이다"
 }
-for lit in 'spec-review 도 지휘 세션이 직접 돌린다' '`--bundle` 값이 설계문서 frontmatter `source_intent`(옛 문서는 `source_interview`) 와 다르거나 읽을 수 없으면 리뷰하지 않고 끝나고' '`root=` 가 그 worktree 가 아니면 멈춘다' '다음 단계 줄의 writing-plans 를 직접 따르지 않고' '`## 지휘 기록` 에 한 줄로 커밋한다' '리뷰 원장이 라운드 · 상한을 잇는다' \
+for lit in 'spec-review 도 리더 세션이 직접 돌린다' '`--bundle` 값이 설계문서 frontmatter `source_intent`(옛 문서는 `source_interview`) 와 다르거나 읽을 수 없으면 리뷰하지 않고 끝나고' '`root=` 가 그 worktree 가 아니면 멈춘다' '다음 단계 줄의 writing-plans 를 직접 따르지 않고' '`## 지휘 기록` 에 한 줄로 커밋한다' '리뷰 원장이 라운드 · 상한을 잇는다' \
            '그다음 메인 체크아웃으로 돌아온다' '「승인 — 계획 담당자에게」' '그리고 같은 턴에 계획 agent 를 보낸다' \
            '승인 줄은 있고 계획은 없는 에픽' '`<SD>`(이 세션이 쓰는 spec-distill 플러그인 폴더의 절대경로)로' \
-           'git switch --ignore-other-worktrees <에픽 브랜치>' '지휘 세션이 그 에픽 worktree 에 머문 채 격리 없이' '보내고 agent 가 돌아올 때까지 떠나지 않는' \
+           'git switch --ignore-other-worktrees <에픽 브랜치>' '리더 세션이 그 에픽 worktree 에 머문 채 격리 없이' '보내고 agent 가 돌아올 때까지 떠나지 않는' \
            '지휘 소식은 brainstorming 메시지에 얹지 않는다' '설계를 시작하는 에픽마다 `superpowers:brainstorming` 을 다시 부른다' '같은 세션에서 앞 에픽 때 부른 것으로 갈음하지 않는다' \
            '설계문서는 사용자가 접근을 고른 뒤에 쓴다' '묶음의 확정 항목에 대한 되비춤만으로' '조사 결과에 대한 한마디 수락만으로 쓰지 않는다' '답이 추천 수락으로만 이어지면' '사용자만 답할 수 있는 물음(무엇을 왜)을 물었는지 다시 본다'; do
   once 3 "$lit"
@@ -82,7 +82,7 @@ for lit in 'agent 를 보내거나 거둘 때마다 상태 계산의 동시 가�
            '동시에 돌리는 큰 작업의 권장 수는 기본 3' '(레포 설정 파일이나 로드맵 머리말의 `parallel_default` 로 바꾼다)' '이고 상한이 아니다(사용자가 늘린다)'; do once 1 "$lit"; done
 once 2 '그 브랜치를 체크아웃한 worktree 가 둘 이상이면 쓰지 않고 멈춰 보인다'
 once 3 '레포 전용 값 · 계층 · 온톨로지 · 크기 선호'
-# 지휘자가 가른 결과 · 판정은 리뷰 엔진의 얼림 울타리 밖(`## 지휘 기록`)에 — 열린 리뷰의 `## 결정 기록` 에 손으로 쓰면 「허가 없이 바뀜」 으로 돌아온다(R2a 계획 2 통합 재리뷰 · R12 §4)
+# 리더가 가른 결과 · 판정은 리뷰 엔진의 얼림 울타리 밖(`## 지휘 기록`)에 — 열린 리뷰의 `## 결정 기록` 에 손으로 쓰면 「허가 없이 바뀜」 으로 돌아온다(R2a 계획 2 통합 재리뷰 · R12 §4)
 once 4 '가른 결과와 이유는 그 에픽 설계문서 `## 지휘 기록` 에 적는다'
 for lit in '사용자 결정 원문을 설계문서 `## 결정 기록` 에 남겨야 하면 갈래가 셋이다' '그 문서의 리뷰가 열려 있으면 그 리뷰의 결정 줄 펜스(`decision-line` — 엔진 `log-decision`)로 쓴다' \
            '리뷰 원장이 없으면(리뷰 전) 손으로 쓴다' '첫 라운드가 기준선으로 받는다' \
@@ -107,7 +107,7 @@ for lit in '「HH:MM 기준」 을 붙인다' '조회하지 않은 숫자는 말
 once 8 '백그라운드 agent 의 전체 스위트와 같은 잠금 하나'
 once 3 '다른 길로 그 에픽 worktree 에 머문 채 보낼 때는 돌아오지 않는다'
 once 3 '보내기 전에 에픽 worktree 는 그 브랜치를 놓는다'
-# 승인 뒤 차례: 승인 줄 커밋 → 메인 체크아웃으로 → 같은 턴에 계획 agent(지휘자 수리 1). 첫 출현 위치로 잰다.
+# 승인 뒤 차례: 승인 줄 커밋 → 메인 체크아웃으로 → 같은 턴에 계획 agent(리더 수리 1). 첫 출현 위치로 잰다.
 approval_order() {  # approval_order <글> — 셋이 이 순서로 있으면 yes
   PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
 t = sys.argv[1]
@@ -125,7 +125,7 @@ assert_not_contains "$(cat "$CDALL")" '/compact' "conducting*.md: /compact 가 �
 assert_not_contains "$(cat "$CDALL")" '압축을 권' "conducting*.md: 「압축을 권」 이 없다"
 assert_not_contains "$(cat "$CDALL")" 'spec 리뷰가 끝나 계획 agent 를 보낸 직후처럼 끊기 좋은 자리' "conducting*.md: 「끊기 좋은 자리는 spec 리뷰가 끝나 계획 agent 를 보낸 직후」 문장이 없다"
 assert_contains "$(cat "$CDALL")" '압축이나 비우기 뒤에는 읽은 것으로 치지 않는다' "conducting*.md: 압축 · 비우기 뒤 회복 규칙은 남는다(양성 짝)"
-for lit in '(a) 사람에게 보일 쉬운 요약' '내부 기호는 괄호에만' 'writing-plans 가 끝에 묻는 계획 검토' '선택지의 수 · 순서 · 라벨 글자는 그대로 두고' '원문이 라벨에 붙인 표시도 라벨의 일부다' '지휘 세션은 라벨에 표시를 더하지 않는다' '「고르면 무엇이 달라지나」(그대로 두면 · 고치면)' '「지휘자 의견:」 한 줄' '한 줄로만' '사용자 답은 원문 라벨 글자 그대로' '같은 agent 에 돌려보내 이어 가게 한다' '이유를 설계문서 `## 지휘 기록` 에 적는다'; do
+for lit in '(a) 사람에게 보일 쉬운 요약' '내부 기호는 괄호에만' 'writing-plans 가 끝에 묻는 계획 검토' '선택지의 수 · 순서 · 라벨 글자는 그대로 두고' '원문이 라벨에 붙인 표시도 라벨의 일부다' '리더 세션은 라벨에 표시를 더하지 않는다' '「고르면 무엇이 달라지나」(그대로 두면 · 고치면)' '「리더 의견:」 한 줄' '한 줄로만' '사용자 답은 원문 라벨 글자 그대로' '같은 agent 에 돌려보내 이어 가게 한다' '이유를 설계문서 `## 지휘 기록` 에 적는다'; do
   once 4 "$lit"
 done
 for lit in '라벨(돌려줄 값) · skill 자신의 「(권장)」 표시와 사용자 답은 글자 그대로' '사용자 답은 글자 그대로 같은 agent 에 돌려보내'; do
@@ -149,7 +149,7 @@ forbid_23() {  # 걸음 2~3 글: 세션을 새로 열게 하는 말(명시 부�
   printf '%s\n' "$t" | hit '세션[^\n]{0,6}[열연]|다음 세션에서|/new|새 세션|세션을 따로'
 }
 forbid_4() {  # 걸음 4 글: 계획 검토 무대기 · Push/PR 의 다른 주체 · 실행 방식 고정
-  local t="${1//Push 와 PR 은 지휘 세션이 구현 대조(5) 뒤에 한다/}"
+  local t="${1//Push 와 PR 은 리더 세션이 구현 대조(5) 뒤에 한다/}"
   printf '%s\n' "$t" | hit '기다리지 않|Push|푸시|subagent-driven|executing-plans'
 }
 forbid_always_method() {  # 줄에 «언제나/항상» 과 실행 방식 이름이 함께
@@ -186,7 +186,7 @@ assert_eq "$(forbid_2_main "$(step 2)")" "" "걸음 2: 메인 체크아웃에서
 for lit in '/new 로 에픽 worktree 세션을 연다' '에픽마다 세션을 따로 열어' '새 세션에서 이어 간다' '사용자가 다른 세션을 열어 진행' '다음 세션에서 이어 간다' '에픽마다 세션을 연다'; do
   [ -n "$(forbid_23 "$S23 $lit")" ] && ok "양성 대조(2~3): 「${lit}」 를 잡는다" || no "양성 대조(2~3): 「${lit}」 를 못 잡는다"
 done
-for lit in '계획 검토는 기다리지 않는다' 'Push 하고 PR 만들기' '푸시 후 PR' 'Push 와 PR 은 지휘 세션이 아니라 담당 agent 가 한다' '실행 방식은 subagent-driven 이다' '실행 방식은 executing-plans 다'; do
+for lit in '계획 검토는 기다리지 않는다' 'Push 하고 PR 만들기' '푸시 후 PR' 'Push 와 PR 은 리더 세션이 아니라 담당 agent 가 한다' '실행 방식은 subagent-driven 이다' '실행 방식은 executing-plans 다'; do
   [ -n "$(forbid_4 "$(step 4) $lit")" ] && ok "양성 대조(4): 「${lit}」 를 잡는다" || no "양성 대조(4): 「${lit}」 를 못 잡는다"
 done
 for lit in '실행 방식은 언제나 subagent-driven 이다' '항상 인라인으로 실행한다'; do
@@ -204,13 +204,13 @@ done
 for lit in '메인 체크아웃에서 부르기를 권한다.' '메인 체크아웃으로 옮기기를 권한다.'; do
   [ -n "$(forbid_2_main "$(step 2) $lit")" ] && ok "양성 대조(2 메인): 「${lit}」 를 잡는다" || no "양성 대조(2 메인): 「${lit}」 를 못 잡는다"
 done
-# 대조 변이(실파일 사본): 지휘 세션 문장을 옛 담당 agent 문장으로 되돌린 걸음 3
-sed 's/spec-review 도 지휘 세션이 직접 돌린다/spec-review 부터는 그 에픽의 담당 agent 가 그 에픽 worktree 에서 맡는다/' "$CD" > "$T/m3.md"
+# 대조 변이(실파일 사본): 리더 세션 문장을 옛 담당 agent 문장으로 되돌린 걸음 3
+sed 's/spec-review 도 리더 세션이 직접 돌린다/spec-review 부터는 그 에픽의 담당 agent 가 그 에픽 worktree 에서 맡는다/' "$CD" > "$T/m3.md"
 cmp -s "$CD" "$T/m3.md" && no "변이 사본(3)이 원문과 같다 — 아래 대조가 공허하다" || ok "변이 사본(3)이 원문과 달라졌다"
 M3="$(step 3 "$T/m3.md")"
 [ -n "$M3" ] && ok "변이 사본(3)의 걸음 3 을 읽었다" || no "변이 사본(3)의 걸음 3 이 비었다 — 아래 대조가 공허하다"
 [ -n "$(forbid_agent_review "$M3")" ] && ok "변이(3): 옛 담당 agent 문장으로 되돌리면 부재 락이 잡는다" || no "변이(3): 되돌려도 부재 락이 못 잡는다"
-assert_eq "$(printf '%s\n' "$M3" | grep -oF -- 'spec-review 도 지휘 세션이 직접 돌린다' | wc -l | tr -d ' ')" "0" "변이(3): 되돌리면 지휘 세션 문장이 사라진다(위 정확히 한 번 단언이 잡는다)"
+assert_eq "$(printf '%s\n' "$M3" | grep -oF -- 'spec-review 도 리더 세션이 직접 돌린다' | wc -l | tr -d ' ')" "0" "변이(3): 되돌리면 리더 세션 문장이 사라진다(위 정확히 한 번 단언이 잡는다)"
 
 # 판정 절 잇기: `### <계획 경로>` 가 쓰라는 말이어야 한다 — 같은 문장에 부정이 없다.
 assert_eq "$(step 5 | hit '### <계획 경로>`(?:(?!\. )[^\n])*(않|쓰지|말고|금지|안 )')" "" "걸음 5: ### <계획 경로> 로 잇는 문장에 부정이 없다"
