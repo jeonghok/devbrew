@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# guards: plugins/spec-distill/references/single-roadmap.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md
+# guards: plugins/spec-distill/references/single-roadmap.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md plugins/spec-distill/skills/spec-review/SKILL.md
 """하나짜리 일을 리더로 넘기는 절차 글 — 이름 댄 명령과 펜스가 있는가, 행동을 정하는 문장이 남아 있는가."""
 import contextlib
 import io
@@ -20,8 +20,8 @@ def text(rel):
 
 DOC = text("references/single-roadmap.md")
 STEP3 = text("references/conducting-step-3.md")
-DRAFT_SKILL = text("skills/roadmap-draft/SKILL.md")
 PR_MERGE = text("skills/roadmap-draft/references/pr-merge.md")
+FENCES = text("skills/roadmap-draft/SKILL.md") + PR_MERGE + text("skills/spec-review/SKILL.md")
 COMMAND = 'python3 "<SD>/scripts/single_roadmap.py" '
 
 
@@ -71,9 +71,10 @@ class Reference(unittest.TestCase):
         for sub in ("usable", "short-brief", "link-spec", "make", "release"):
             self.assertRegex(DOC, r'single_roadmap\.py"( --root \'[^\']+\')? ' + sub)
             self.assertEqual(run_help(sub), 0)
-        for marker in ("roadmap-commit", "roadmap-pr", "roadmap-merge"):
-            self.assertIn("`%s`" % marker, DOC)
-            self.assertIn("<!-- %s:begin -->" % marker, DRAFT_SKILL + PR_MERGE)
+        named = set(re.findall(r"`([a-z-]+)` 펜스", DOC))
+        self.assertLessEqual({"roadmap-commit", "roadmap-pr", "roadmap-merge"}, named)
+        for marker in named:
+            self.assertIn("<!-- %s:begin -->" % marker, FENCES)
 
     def test_shown_commands_are_accepted(self):
         # 깨지면: 글대로 친 명령이 사용법 오류로 끝난다
