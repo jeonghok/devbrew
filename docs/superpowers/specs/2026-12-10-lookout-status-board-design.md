@@ -142,8 +142,8 @@ flowchart LR
 | 칸 | 내용 | 읽는 곳 |
 |---|---|---|
 | `schema` | 출력 꼴의 번호 — 2(사용자 결정 B32) | 수집기 |
-| `collected_at` · `skipped` | 수집을 시작한 때(UTC) · git 레포가 아니라 건너뛴 폴더 | 수집기 |
-| `repos[]` | 레포마다: 이름 · 레포 맨 위 폴더 · 공용 폴더가 놓인 자리 · GitHub 주소 · 받은 폴더 가운데 이 레포의 것 · 기본 브랜치의 이름과 커밋(`default_branch` · `default_commit` — 알아내지 못하면 null) · 이번에 GitHub 을 읽었는가(`github_state` — `ok` · `failed` · 묻지 않았으면 `skipped`). 아래 `roadmaps` · `sessions` · `github` 칸은 레포마다 있다 | git |
+| `collected_at` · `skipped` | 수집을 시작한 때(UTC) · 없거나 git 레포가 아니라 건너뛴 폴더 | 수집기 |
+| `repos[]` | 레포마다: 이름 · 레포 맨 위 폴더 · 공용 폴더가 놓인 자리 · GitHub 주소 · 받은 폴더 가운데 이 레포의 것 · 기본 브랜치의 이름과 커밋(`default_branch` · `default_commit` — 알아내지 못하면 null) · 이번에 GitHub 을 읽었는가(`github_state` — `ok` · `failed` · GitHub 을 묻지 말라고 불렀으면(`--no-github`) `skipped`. 전체 시간이 다 되어 묻지 못한 레포는 `failed` 다). 아래 `roadmaps` · `sessions` · `github` 칸은 레포마다 있다 | git |
 | `roadmaps[]` | 열쇠 · 제목 · 문서 경로 · 목표가 적힌 문서 경로(`source_brief`) · 지휘 중인 세션 번호 · 형식(`layout` — team 형식이면 컨트롤 플레인이 낸 값, 아니면 빈 값 · 사용자 결정 B30) · 로드맵 문서가 가리키는 이슈 · 에픽 목록 | 컨트롤 플레인 · 로드맵 문서 · 지휘 표지 · GitHub |
 | `roadmaps[].epics[]` | 번호 · 제목 · 단계(낱말 그대로)와 그 근거 · 의존 · 브랜치 · 스펙(경로 · 처음 커밋된 때 · 승인된 때) · 계획(경로 · 처음 커밋된 때 · 태스크 번호와 제목) · 묶음 경로 · 의도 · 하는 것 · 하지 않는 것 · 받는 것 · 넘기는 것 · PR 목록 · 이번 수집에서 이 에픽의 모든 브랜치의 PR 답을 GitHub 에서 받아 귀속까지 했는가(`prs_read` — 「그런 PR 없음」 도 받은 답이고, 로드맵 문서가 깨졌거나 상태 계산이 설정을 읽지 못해 브랜치를 모르거나 한 브랜치의 PR 이 다 들어오지 않았으면 받지 못한 것이다 · 사용자 결정 B49) · 머지된 수 / 전체 수 | 컨트롤 플레인 · 로드맵 블록 · 묶음 · git 기록 · GitHub |
 | `sessions[]` | 프로세스 번호 · 세션 번호 · 작업 폴더 · 모델 · effort · 컨텍스트 토큰 · 마지막 답의 첫 줄 · 마지막 활동 · 열려 있는 질문 창(선택지 이름과 설명 · 여럿 고르기 여부) · 대기 사유(`waiting_for` — 세션 목록 명령의 `waitingFor` 값 그대로, 없으면 null · 사용자 결정 B32) | Claude Code 의 세션 목록 명령과 세션 기록 |
