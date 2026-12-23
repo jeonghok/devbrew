@@ -3,7 +3,7 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [19.13.0] — 2026-12-24
+## [19.12.0] — 2026-12-24
 
 ### Added
 - **압축 직후 알림 훅**(`SessionStart` · `compact`) — 대화가 압축되면 이 세션의 `result.md` 에 판정이 없을 때 그 절대경로를 모델에게 알린다. 판정이 있거나 하위 agent 의 대화가 압축된 때는 아무것도 내지 않는다. 파일은 읽기만 한다.
