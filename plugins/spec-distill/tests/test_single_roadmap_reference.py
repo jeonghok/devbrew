@@ -3,9 +3,12 @@
 """하나짜리 일을 리더로 넘기는 절차 글 — 이름 댄 명령과 펜스가 있는가, 행동을 정하는 문장이 남아 있는가."""
 import contextlib
 import io
+import os
 import re
 import shlex
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -159,14 +162,37 @@ class Reference(unittest.TestCase):
         row = paragraph_with(section(DOC, "## 되지 않을 때"), "기본 브랜치라 시작하지 않았다 |")
         self.assertIn("떨어진 HEAD", row.split("|")[1])
         self.assertIn("작업 브랜치", row)
-        self.assertRegex(row, r"이미 있으면 .*없는 이름")
+        self.assertRegex(sentence_with(row, "이미 있으면"), r"이미 있으면 .*없는 이름")
+        self.assertIn("적지 않는다", sentence_with(row, "있는 브랜치로 옮기는 줄"))    # 설계문서 커밋을 두고 옮긴다
+
+    def test_a_branch_name_taken_only_on_the_remote_is_seen(self):
+        # 깨지면: 새로 지은 에픽 브랜치가 원격의 남의 브랜치와 이름이 같아, push 가 거절되거나 그 위에 얹힌다
+        row = paragraph_with(section(DOC, "## 되지 않을 때"), "기본 브랜치라 시작하지 않았다 |")
+        look = shlex.split(only(re.findall(r"`(git branch [^`]*)`", row), "이름을 보는 명령")
+                           .replace("<접두>", "feature/").replace("<주제>", "taken"))
+        env = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
+        with tempfile.TemporaryDirectory() as repo:
+            def git(*args):
+                return subprocess.run(args, cwd=repo, env=env, capture_output=True, encoding="utf-8", check=True).stdout.strip()
+            git("git", "init", "-q", "-b", "trunk")
+            commit = git("git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit-tree", "-m", "x",
+                         git("git", "hash-object", "-t", "tree", "-w", "/dev/null"))
+            git("git", "update-ref", "refs/heads/trunk", commit)
+            self.assertEqual(git(*look), "")
+            git("git", "update-ref", "refs/remotes/origin/feature/taken", commit)
+            self.assertIn("feature/taken", git(*look))
 
     def test_a_stopped_handover_carries_the_chosen_answer(self):
         # 깨지면: 새 세션에서 이은 일이 승인 줄과 `make --approval` 에 넣을 글을 몰라 멈추거나 지어낸다
         stopped = section(DOC, "## 되지 않을 때")
         for row in ("기본 브랜치라 시작하지 않았다 |", "| 그 밖에 로드맵 PR 이 열리기 전 |"):
             with self.subTest(row=row):
-                self.assertIn("고른 글", paragraph_with(stopped, row))
+                self.assertRegex(sentence_with(paragraph_with(stopped, row), "고른 글"), r"고른 글과 .*담는다")
+        self.assertIn("고른 글을 넣는다", paragraph_with(stopped, "- `approval_choice` 와 `make --approval`"))
+
+    def test_an_answer_carried_into_a_new_session_does_not_agree_to_the_merge(self):
+        # 깨지면: 새 세션이 받은 줄에 적힌 「… 로드맵 PR 머지까지」 를 이 대화의 동의로 읽어 묻지 않고 머지한다
+        self.assertRegex(sentence_with(section(DOC, "## 올리기와 머지"), "새 세션에서 이은 일"), r"고른 글이 .*있어도 묻는다")
 
     def test_step_three_reuses_an_existing_branch(self):
         # 깨지면: 놓은 작업 브랜치로 에픽 worktree 를 만들지 못한다
