@@ -3,6 +3,7 @@ title: spec 하나짜리 일도 지휘자로 — 미룬 것이 사라지지 않�
 date: 2026-12-23
 status: draft
 source_intent: docs/superpowers/intent/2026-12-23-single-spec-conductor-intent.md
+roadmap: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md
 ---
 
 # spec 하나짜리 일도 지휘자로 — 설계
@@ -305,6 +306,8 @@ source_intent: docs/superpowers/intent/2026-12-23-single-spec-conductor-intent.m
 | 하나짜리 길과 미룬 것 정하기를 새 형식(`layout: team`)으로 옮기기 | 지금 있는 로드맵은 모두 옛 형식이다. 지휘 로드맵의 E5 가 새 형식을 켤 때 함께 한다 | #499 |
 
 ## 지휘 기록
+
+- spec 승인 · 2026-12-23 · 「열린 지적 4개를 두고 진행 · 리더로 — 로드맵 PR 머지까지」
 
 ## 결정 기록
 
