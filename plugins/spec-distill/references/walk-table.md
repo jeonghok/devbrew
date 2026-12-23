@@ -14,7 +14,7 @@
 | 검수 | leader | review | — | — | — | spec-distill:integration-reviewer · quality-gates:quality-pipeline |
 | PR 전 확인 | 사람 · leader | — | — | — | — | — |
 | 머지 | 사람 | — | — | — | — | — |
-| 회고 | leader | — | — | — | — | spec-distill:relay-checker |
+| 회고 | leader | — | — | — | — | — |
 
 ## 설계 없는 흐름
 

@@ -6,9 +6,8 @@
 # 자리 하나(= `subagent_type` 을 담은 펜스 하나)에 대해:
 #  - 펜스 안 `Agent(` 뒤에 `model:` 로 시작하는 줄 · `effort:` 로 시작하는 줄이 정확히 하나씩이고(값이 무엇이든 센다 —
 #    둘째 `model:` 줄도 RED), 그 값은 tier_line 의 첫째 · 둘째 낱말 자리표다.
-#  - 펜스 안에 그 자리의 기본 등급 주석(한국어 이름 + 키)과 옮겼을 때의 알림 줄 · 두 칸을 빼는 경우.
-#    알림 줄은 `[모델 등급] <agent>: <기본> → <고른 등급> — <이유>` 이고 <agent> 는 행의 subagent_type 에서
-#    만든다(마지막 `:` 뒤 · `general-purpose` 는 「qg 담당자」). `[모델 등급] ` 은 펜스에 한 번만 있다.
+#  - 펜스 안에 그 자리의 기본 등급 주석(한국어 이름 + 키)과 두 칸을 빼는 경우. merge-prep.md 행이면
+#    `[모델 등급] ` 머리도 있다 — 머지 준비 담당자가 그 머리로 결과 파일에 적고 리더가 그 머리로 찾는다.
 #  - 판정 행이면 바닥 문장이 있고, 판정이 아닌 행이면 없다(뒤집힌 표지도 RED).
 #  - 바로 앞 펜스가 bash 펜스이고, 첫 줄이 루트 가드, 그 가드 변수로 같은 등급 키를 묻는 tier_line 줄과
 #    알림 · 대체 줄이 있다. 예외 하나: 루트를 `<SD>` 자리표로 정의한 지휘 reference(qg-review.md)는 그
@@ -24,7 +23,7 @@
 #
 # 양성 대조는 같은 판정기를 바꾼 사본에 돌려 RED 가 나는지 본다(effort 줄 삭제 · tsv 밖 펜스 ·
 # 틀린 등급 · 뒤집힌 판정 표지 · 앞 bash 펜스의 등급 불일치 · 둘째 model 줄 · 따옴표 없는 tsv 밖 펜스 ·
-# 알림 줄의 다른 agent 이름 · qg 자리의 effort 줄 삭제).
+# qg 자리의 effort 줄 삭제 · merge-prep.md 자리의 `[모델 등급] ` 머리 삭제).
 #
 # qg 쪽 단언 셋(설계 §5 · AC9): quality-pipeline Step 3 첫 펜스를 실제로 돌려 리뷰어 모델 알림 줄이 등급 모듈의
 # 출력을 보이는지(읽지 못하면 agent 정의에 적힌 모델 · 없으면 하위 agent 기본 모델 설정이나 세션 모델 + 사유) · 외부 리뷰어 문장 · README 의 설정 안내.
@@ -110,14 +109,10 @@ def check_site(path, sub, tier, judge, fl, idx, text, bad):
     others = [t for t in KO if t != tier and "등급: %s(%s)." % (KO[t], t) in joined]
     if others:
         bad.append("%s — 다른 기본 등급 주석이 함께 있다: %s" % (where, others))
-    short = "qg 담당자" if sub == "general-purpose" else sub.rsplit(":", 1)[-1]
-    notice = "`[모델 등급] %s: %s → <고른 등급> — <이유>`" % (short, KO[tier])
-    if notice not in joined:
-        bad.append("%s — 알림 줄의 agent 이름 · 기본 등급이 행과 다르다: 「%s」 가 없다" % (where, notice))
-    n_notice = joined.count("[모델 등급] ")
-    if n_notice != 1:
-        bad.append("%s — 펜스에 `[모델 등급] ` 이 %d번(정확히 1)" % (where, n_notice))
-    for need in ("[모델 등급] ", "→ <고른 등급> — <이유>", "설정을 읽지 못했으면 두 칸을 뺀다"):
+    needs = ["등급 모듈이 값을 내지 못했으면 두 칸을 뺀다"]
+    if path.endswith("/merge-prep.md"):
+        needs.append("[모델 등급] ")
+    for need in needs:
         if need not in joined:
             bad.append("%s — 「%s」 가 없다" % (where, need))
     if judge == "판정" and FLOOR not in joined:
@@ -307,10 +302,9 @@ elif mode == "literal-model":  # 자리표 대신 글자 값
     lines[model_at] = ind + 'model: "<글자 값>",'
 elif mode == "no-effort":
     del lines[next(i for i in range(at, end) if lines[i].strip().startswith("effort:"))]
-elif mode == "other-name":     # 알림 줄의 agent 이름만 다른 이름으로
-    short = sub.rsplit(":", 1)[-1]
-    k = next(i for i in range(at, end) if "[모델 등급] %s: " % short in lines[i])
-    lines[k] = lines[k].replace("[모델 등급] %s: " % short, "[모델 등급] zz-other: ")
+elif mode == "no-mark":        # 펜스에서 `[모델 등급] ` 머리만
+    k = next(i for i in range(at, end) if "[모델 등급] " in lines[i])
+    lines[k] = lines[k].replace("[모델 등급] ", "")
 with open(out, "w", encoding="utf-8") as fh:
     fh.write("\n".join(lines))
 PY
@@ -332,11 +326,12 @@ run_check "$TSV" "$first_file" "$TMPD/bare.md"
 assert_eq "$chk_rc" "4" "대조: 따옴표 없는 tsv 밖 subagent_type 펜스도 RED"
 assert_contains "$(cat "$TMPD/out.txt")" "spec-distill:zz-bare — tsv 에 없는" "대조: 그 RED 의 사유가 따옴표 없는 그 펜스다"
 
-# 8) 틈 3 — 알림 줄의 agent 이름만 다른 이름으로 바꾼 사본
-mutate "$first_file" "$first_sub" other-name "$TMPD/other-name.md"
-run_check "$TSV" "$first_file" "$TMPD/other-name.md"
-assert_eq "$chk_rc" "4" "대조: 알림 줄의 agent 이름이 행과 다르면 RED"
-assert_contains "$(cat "$TMPD/out.txt")" "알림 줄의 agent 이름 · 기본 등급이 행과 다르다" "대조: 그 RED 의 사유가 알림 줄의 이름이다"
+# 8) 통합 리뷰어 자리 — merge-prep.md 펜스에서 `[모델 등급] ` 머리만 지운 사본
+mp_file="plugins/spec-distill/skills/epic-conductor/references/merge-prep.md"
+mutate "$mp_file" "spec-distill:integration-reviewer" no-mark "$TMPD/no-mark.md"
+run_check "$TSV" "$mp_file" "$TMPD/no-mark.md"
+assert_eq "$chk_rc" "4" "대조: merge-prep.md 펜스에서 [모델 등급] 머리를 지운 사본은 RED"
+assert_contains "$(cat "$TMPD/out.txt")" "「[모델 등급] 」 가 없다" "대조: 그 RED 의 사유가 [모델 등급] 머리다"
 
 # 9) qg 자리 — 보안 리뷰어 펜스의 effort 줄을 지운 사본
 qg_file="plugins/quality-gates/skills/quality-pipeline/SKILL.md"
@@ -374,6 +369,31 @@ assert_contains "$cap_out" "> [quality-gates] 리더 모델보다 높아 낮췄�
 same_out="$(s3_opus "$TMPD/cfg-ok")"
 assert_contains "$same_out" "리뷰어 모델: ${want%% *}" "대조: 낮출 것이 없어도 알림 줄은 나온다"
 assert_not_contains "$same_out" "리더 모델보다 높아" "대조: 낮추지 않았으면 그 줄이 없다"
+bad_opus="$(s3_opus "$TMPD/cfg-bad")"
+assert_contains "$bad_opus" "> [quality-gates] 리뷰어 모델: opus · 추론 강도 high(등급 센(strong) · 값의 출처: " "설정을 읽지 못해도 리더가 Opus 면 알림 줄이 Opus 를 보인다"
+assert_contains "$(printf '%s\n' "$bad_opus" | grep -F '> [quality-gates] 리더 모델로 띄운다: ')" "zz-not-a-model" "그 줄이 설정의 무엇이 틀렸는지 함께 보인다"
+# 사용자가 말한 모델 — 실제로 띄우는 모델을 알리고, 낮췄다고 하지 않는다
+sed 's/^named=""/named="fable"/' "$TMPD/s3-opus.sh" > "$TMPD/s3-named.sh"
+cmp -s "$TMPD/s3-opus.sh" "$TMPD/s3-named.sh" && no "펜스에 named 칸이 없다 — 아래 판정이 공허하다" || ok "펜스의 named 칸을 채웠다"
+s3_run() { (cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/$2" CLAUDE_PLUGIN_ROOT="$ROOT/plugins/quality-gates" PYTHONDONTWRITEBYTECODE=1 bash "$TMPD/$1" 2>/dev/null | grep '^> '); }
+named_out="$(s3_run s3-named.sh cfg-high)"
+assert_contains "$named_out" "> [quality-gates] 리뷰어 모델: fable · 추론 강도 high(사용자가 말함" "사용자가 말한 모델을 알린다"
+assert_not_contains "$named_out" "낮췄다" "사용자가 말한 모델로 띄우면 낮췄다고 하지 않는다"
+assert_not_contains "$named_out" "그 밖의 리뷰어" "모든 리뷰어에 말했으면 나머지 줄이 없다"
+# 일부 리뷰어에만 말했다 — 나머지는 등급 표대로 돌고, 그 모델과 낮춘 줄이 그대로 보인다
+sed 's/^named_for=""/named_for="security-reviewer"/' "$TMPD/s3-named.sh" > "$TMPD/s3-some.sh"
+cmp -s "$TMPD/s3-named.sh" "$TMPD/s3-some.sh" && no "펜스에 named_for 칸이 없다 — 아래 판정이 공허하다" || ok "펜스의 named_for 칸을 채웠다"
+some_out="$(s3_run s3-some.sh cfg-high)"
+assert_contains "$some_out" "리뷰어 모델: fable · 추론 강도 high(사용자가 말함 — security-reviewer)" "말한 모델을 그 리뷰어 이름과 함께 알린다"
+assert_contains "$some_out" "> [quality-gates] 그 밖의 리뷰어 모델: opus · " "나머지 리뷰어가 도는 모델을 따로 알린다"
+assert_contains "$some_out" "> [quality-gates] 리더 모델보다 높아 낮췄다: fable → opus" "나머지 리뷰어를 낮췄다는 줄이 남는다"
+# 설정을 읽지 못한 까닭은 말한 모델이 있어도 사라지지 않는다 — 리더가 Opus(모듈이 값을 냄) · Fable(내지 못함)
+sed 's/tier strong --leader "opus"/tier strong --leader "fable"/g' "$TMPD/s3-named.sh" > "$TMPD/s3-named-fable.sh"
+cmp -s "$TMPD/s3-named.sh" "$TMPD/s3-named-fable.sh" && no "리더를 fable 로 바꾸지 못했다 — 아래 판정이 공허하다" || ok "리더를 fable 로 바꿨다"
+for s in s3-named.sh s3-named-fable.sh s3-some.sh; do
+  assert_contains "$(s3_run "$s" cfg-bad)" "zz-not-a-model" "$s: 설정의 무엇이 틀렸는지 보인다"
+done
+assert_not_contains "$(s3_run s3-named.sh cfg-bad)" "opus 를 낸다" "모든 리뷰어에 말했으면 opus 로 띄운다고 하지 않는다"
 
 # #416-12 — 해결자가 없는 설치본(등급 모듈만 있는 폴더)은 알림 줄에 「다시 설치」 를 싣고, 형제가 갖춰진 폴더는 싣지 않는다.
 mkdir -p "$TMPD/qg-broken/scripts" "$TMPD/qg-full/scripts"
@@ -414,7 +434,7 @@ printf '%s\n' "$TMPD/cd-no-leader.md" > "$TMPD/scan-one.txt"
 ld_rc=0; PYTHONDONTWRITEBYTECODE=1 python3 "$TMPD/leader.py" "$TMPD/scan-one.txt" > "$TMPD/ld.txt" || ld_rc=$?
 assert_eq "$ld_rc" "4" "대조: 글 속의 명령에서 --leader 를 지우면 RED"
 
-assert_contains "$(grep -F '리뷰어 모델 알림 줄은 늘 찍는다' "$qg_file")" '「리더 모델보다 높아 낮췄다」' "등급을 옮긴 자리에서 낮췄을 때도 그 줄을 보이라고 한다"
+assert_contains "$(grep -F '리뷰어 모델 알림 줄은 늘 찍는다' "$qg_file")" '리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)' "등급을 옮긴 자리에서 낮췄을 때도 그 줄을 보이라고 한다"
 
 note "── 규칙 문서: 리더보다 높은 모델(leader-model-cap AC8)"
 assert_contains "$(cat docs/plugin-authoring.md)" '리더의 모델보다 높으면 리더의 모델로 낮춘다' "plugin-authoring 이 리더보다 높은 모델을 낮추라고 한다"
