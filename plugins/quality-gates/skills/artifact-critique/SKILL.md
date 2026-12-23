@@ -224,7 +224,7 @@ Agent({
   subagent_type: "quality-gates:artifact-critic",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_artifact_findings.py · fail-closed
   // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] artifact-critic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
   description: "Artifact critique round N critic i",
@@ -308,7 +308,7 @@ Agent({
   subagent_type: "quality-gates:artifact-adversarial",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_artifact_findings.py · fail-closed
   // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] artifact-adversarial: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
+  // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
   description: "Artifact adversarial review round N",
