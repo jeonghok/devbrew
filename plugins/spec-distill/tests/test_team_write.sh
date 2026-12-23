@@ -1915,6 +1915,56 @@ printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 끝에 남�
 gx "$SRC" add -- docs/x/tail-seed.audit.md && gx "$SRC" commit -qm tail-seed-cut
 assert_eq "$(srccheck)" "0" "AC41 끝 줄바꿈 없는 끝 줄: 옮긴 줄이 출처의 끝 줄(줄바꿈 없음)이 돼도 rc 0"
 cp "$T/src.o" "$SRCO"
+# 옮긴 구간의 마지막 줄이 빈 줄이다 — 파일 끝 줄바꿈 뒤는 빈 줄이 아니므로, 그 빈 줄을 지우면 같은 묶음이 아니다
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 빈 줄 앞의 말\n\n' > "$SRC/docs/x/blank-seed.audit.md"
+gx "$SRC" add -- docs/x/blank-seed.audit.md && gx "$SRC" commit -qm blank-seed && blank_commit="$(gx "$SRC" rev-parse HEAD)"
+plant "$SRC" "$SRCO" docs/x/blank-seed.audit.md "$blank_commit" 7 8
+assert_eq "$(srccheck)" "0" "AC41 빈 줄로 끝나는 구간: 출처가 그대로면 rc 0(양성 짝)"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 빈 줄 앞의 말\n' > "$SRC/docs/x/blank-seed.audit.md"
+gx "$SRC" add -- docs/x/blank-seed.audit.md && gx "$SRC" commit -qm blank-seed-cut
+moved_reason docs/x/blank-seed.audit.md "$blank_commit" "AC41 빈 줄로 끝나는 구간 · 출처에서 그 빈 줄을 지움"
+cp "$T/src.o" "$SRCO"
+# 출처는 그대로인데 사본의 줄을 고쳤다 — 출처를 되돌리라 하지 않고 사본이 출처 커밋과 다르다고 말한다
+plant "$SRC" "$SRCO" docs/x/shift-seed.audit.md "$shift_commit" 7 7
+sed 's/^> 밀릴 framing 말$/> 사본에서 고친 말/' "$SRCO" > "$T/copy.o" && cp "$T/copy.o" "$SRCO"
+assert_eq "$(grep -c '^> 사본에서 고친 말$' "$SRCO")" "1" "픽스처: 사본의 옮긴 줄을 고쳤다"
+COPY_SAID="(출처 docs/x/shift-seed.audit.md · 사용자 원문 7–7행): 출처의 그 줄들과 바이트가 다르다"
+assert_eq "$(srccheck)" "1" "AC41 기준에 없는 출처 커밋 · 사본을 고침: rc 1"
+assert_contains "$(cat "$T/chk.txt")" "$COPY_SAID" "AC41 기준에 없는 출처 커밋 · 사본을 고침: 사유"
+assert_not_contains "$(cat "$T/chk.txt")" "출처의 그 줄을 옮긴 때의 글자로 되돌린다" "AC41 기준에 없는 출처 커밋 · 사본을 고침: 출처를 되돌리라 하지 않는다"
+srccheck --base no-such-ref > /dev/null
+assert_contains "$(cat "$T/chk.txt")" "$COPY_SAID" "AC41 기준 모름 · 사본을 고침: 그 구간은 바이트가 다르다고 말한다"
+assert_not_contains "$(cat "$T/chk.txt")" "출처 커밋 ${shift_commit:0:12} 가 기준의 조상인지 보지 못했다" "AC41 기준 모름 · 사본을 고침: 그 구간을 검사 불가로 내지 않는다"
+cp "$T/src.o" "$SRCO"
+# 기준의 이력이 깨져 조상 검사가 실패한다 — 조상이 아니라고 말하지 않고 검사 불가다
+gx "$SRC" checkout -q -b broken-base refs/remotes/origin/HEAD && gx "$SRC" commit -q --allow-empty -m broken-1 && broken_oid="$(gx "$SRC" rev-parse HEAD)" \
+  && mkdir -p "$SRC/docs/x" && printf -- '---\ntype: note\n---\n\n## 1. 원문\n\n> 보통 문서의 말\n' > "$SRC/docs/x/plain-doc.md" && gx "$SRC" add -- docs/x/plain-doc.md && gx "$SRC" commit -qm broken-2 && gx "$SRC" checkout -q "$br" || no "픽스처: 깨뜨릴 기준을 만들지 못했다"
+broken_obj="$SRC/.git/objects/${broken_oid:0:2}/${broken_oid:2}"
+mv "$broken_obj" "$T/broken.obj" || no "픽스처: 지울 커밋 객체가 낱개 파일이 아니다"
+gx "$SRC" merge-base --is-ancestor "$over_commit" broken-base 2> /dev/null; assert_eq "$?" "128" "픽스처: 그 기준의 조상 검사는 실패한다(128)"
+gx "$SRC" merge-base --is-ancestor "$over_commit" HEAD && ok "픽스처: 그 출처 커밋은 HEAD 의 조상이다" || no "픽스처: 그 출처 커밋이 HEAD 의 조상이 아니다"
+assert_eq "$(srccheck --base broken-base)" "0" "AC41 조상 검사 실패: 옮긴 줄이 지금 HEAD 에 있으면 조상인지와 상관없이 rc 0"
+plant "$SRC" "$SRCO" docs/x/over-seed.audit.md "$over_commit" 7 7
+assert_eq "$(srccheck --base broken-base)" "3" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "조상 검사(merge-base --is-ancestor)가 실패해 출처 커밋 ${over_commit:0:12} 가 기준 broken-base 의 조상인지 보지 못했다" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: 사유"
+assert_not_contains "$(cat "$T/chk.txt")" "의 조상이 아니" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: 조상이 아니라고 말하지 않는다"
+cp "$T/src.o" "$SRCO"
+# HEAD 의 조상도 아닌 출처 커밋 — 기준의 같은 줄과 견주되, 조상이 아니라고 말하지 않는다
+gx "$SRC" checkout -q -b broken-side "$over_commit" && printf '> 옆 갈래의 줄\n' >> "$SRC/docs/x/over-seed.audit.md" && gx "$SRC" commit -qm broken-side -- docs/x/over-seed.audit.md \
+  && bside_commit="$(gx "$SRC" rev-parse HEAD)" && gx "$SRC" checkout -q "$br" || no "픽스처: HEAD 밖의 출처 커밋을 만들지 못했다"
+plant "$SRC" "$SRCO" docs/x/over-seed.audit.md "$bside_commit" 8 8
+assert_eq "$(srccheck --base broken-base)" "3" "AC41 조상 검사 실패 · HEAD 밖의 출처 커밋: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${bside_commit:0:12} 가 기준 · HEAD 의 조상인지 확인하지 못했고 기준 broken-base 에도 그 파일이 없다" "AC41 조상 검사 실패 · HEAD 밖의 출처 커밋: 사유"
+assert_not_contains "$(cat "$T/chk.txt")" "의 조상이 아니" "AC41 조상 검사 실패 · HEAD 밖의 출처 커밋: 조상이 아니라고 말하지 않는다"
+cp "$T/src.o" "$SRCO"
+# 그때 기준의 그 파일이 출처 꼴이 아니어도 어긋났다고 정하지 않는다 — 조상이면 출처 커밋의 판(출처 꼴)으로 판정한다
+gx "$SRC" checkout -q broken-side && printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 보통 문서의 말\n' > "$SRC/docs/x/plain-doc.md" && gx "$SRC" add -- docs/x/plain-doc.md \
+  && gx "$SRC" commit -qm broken-side-flip && bflip_commit="$(gx "$SRC" rev-parse HEAD)" && gx "$SRC" checkout -q "$br" || no "픽스처: HEAD 밖에서 type 을 뒤집지 못했다"
+plant "$SRC" "$SRCO" docs/x/plain-doc.md "$bflip_commit" 7 7
+assert_eq "$(srccheck --base broken-base)" "3" "AC41 조상 검사 실패 · 기준의 그 파일은 출처 꼴이 아님: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${bflip_commit:0:12} 가 기준 · HEAD 의 조상인지 확인하지 못했고 기준 broken-base 의 출처가 로드맵 source_brief(" "AC41 조상 검사 실패 · 기준의 그 파일은 출처 꼴이 아님: 사유"
+mv "$T/broken.obj" "$broken_obj"
+cp "$T/src.o" "$SRCO"
 # 줄바꿈 변환 — core.autocrlf=true 로 작업 폴더의 글자가 CRLF 여도 판정이 같다(지금 HEAD 의 출처는 git 객체에서 읽는다)
 gx "$SRC" config core.autocrlf true && gx "$SRC" rm -r -q --cached . && gx "$SRC" reset -q --hard
 assert_eq "$(tr -cd '\r' < "$SRC/docs/x/shift-seed.audit.md" | wc -c | tr -d ' ')" "9" "픽스처: 작업 폴더의 출처 파일이 CRLF 다"
@@ -1960,6 +2010,10 @@ gx "$T/sh1s" add -- docs/iv/t-brief-interview.md && gx "$T/sh1s" commit -qm sh1-
 gx "$T/sh1s" merge-base --is-ancestor "$sh_local" refs/remotes/origin/HEAD && no "픽스처: 그 출처 커밋이 기준의 조상이다" || ok "픽스처: 복제 뒤에 만든 출처 커밋은 기준의 조상이 아니다"
 assert_eq "$( (cd "$T/sh1s" && python3 "$S/team_layout.py" check --roadmap "${RD}sh1/roadmap.md") > "$T/chk.txt" 2>&1; echo $?)" "3" "AC41 얕은 복제 · 조상이 확인되지 않는 출처: rc 3"
 assert_contains "$(cat "$T/chk.txt")" "얕은 복제라 기준 refs/remotes/origin/HEAD 의 이력을 읽을 수 없어 출처 커밋 ${sh_local:0:12} 가 기준의 조상인지 보지 못했다" "AC41 얕은 복제 · 조상이 확인되지 않는 출처: 사유"
+sed 's/^  > 팀 폴더를 뒤에 고쳤다$/  > 얕은 복제의 사본에서 고쳤다/' "$SHO" > "$T/sho.edit" && cp "$T/sho.edit" "$SHO"
+assert_eq "$(grep -c '^  > 얕은 복제의 사본에서 고쳤다$' "$SHO")" "1" "픽스처: 얕은 복제의 사본을 고쳤다"
+assert_eq "$( (cd "$T/sh1s" && python3 "$S/team_layout.py" check --roadmap "${RD}sh1/roadmap.md") > "$T/chk.txt" 2>&1; echo $?)" "1" "AC41 얕은 복제 · 조상이 확인되지 않는 출처 · 사본을 고침: rc 1"
+assert_contains "$(cat "$T/chk.txt")" "출처의 그 줄들과 바이트가 다르다" "AC41 얕은 복제 · 조상이 확인되지 않는 출처 · 사본을 고침: 사유"
 # 지금 HEAD 의 트리에는 있는데 블롭을 읽지 못하는 출처 — 「없다」 가 아니라 검사 불가다
 seed_file miss-seed.audit.md "블롭을 잃을 말"
 miss_commit="$(gx "$SRC" rev-parse HEAD)"
