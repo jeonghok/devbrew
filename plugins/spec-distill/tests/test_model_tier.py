@@ -178,7 +178,7 @@ class LeaderCap(Base):
             line = next(ln for ln in err.splitlines() if "리더 모델로 띄운다: " in ln)
             self.assertIn("test_command", line)           # 읽지 못한 까닭이 같은 줄에 있다 — 옮겨지는 것은 이 줄이다
             self.assertIn(SHOW, err)
-            self.assertIn(AFTER_CAP, err)
+            self.assertIn(AFTER_CAP + "고 리더 모델로 띄운다고 알리지 않는다", err)
 
     def test_other_read_failures_fall_back_to_an_opus_leader(self):
         """설정 값이 틀린 것 말고 읽는 일 자체가 실패해도 같다 — 두 예외 갈래."""

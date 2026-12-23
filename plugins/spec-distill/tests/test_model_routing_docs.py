@@ -453,6 +453,7 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
         steps = [ln for ln in letters["지휘 틀 — team 형식"].split("\n") if low in ln]
         self.assertEqual(len(steps), 1)
         self.assertNotIn("걸음이면:", steps[0])
+        self.assertIn(low + "은 결과 파일의 글 줄에 글자 그대로 적는다.", steps[0])
         # 받는 쪽 — 담당자마다 그 줄을 화면에 보이라는 자리가 있다. 이름만 재면 「버린다」 로 뒤집혀도 통과한다
         for name, text, head in (("계획", step4, "- 판단: 계획 agent 가 돌아오면"), ("구현", step4, "  - 구현 agent 가 돌아오면"),
                                  ("머지 준비", step5, "  - 머지 준비 담당자 보내기"), ("team", team, "- **보내기.**"),
@@ -472,10 +473,10 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
         self.assertIn("`더 높은 모델:` 줄", fills)
         fill = next(ln for ln in step5.split("\n") if "merge_prep.py fill" in ln)
         self.assertIn("`더 높은 모델: <일> — <모델>(사용자가 말함)`", fill)
-        self.assertIn("`알림:` 줄이 리더 모델을 말하면", fill)
+        self.assertIn("`알림:` 줄이 리더 모델을 말하면 `--leader-model` 에 이 세션의 모델 이름을 채워 다시 돌리고", fill)
         qg = read("plugins/spec-distill/skills/epic-conductor/references/qg-review.md")
         intro = qg.split("\n### 보내는 글\n", 1)[1].split("```", 1)[0]
-        self.assertIn("`더 높은 모델: <일> — <모델>(사용자가 말함)`", intro)
+        self.assertIn("`더 높은 모델: <일> — <모델>(사용자가 말함)` 줄을 더한다", intro)
         self.assertIn('--leader-model "<리더 모델>"', fill)   # 빠지면 담당자가 비교하지 못한다
 
     def test_no_superpowers_copy_in_repo(self):

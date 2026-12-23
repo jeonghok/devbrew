@@ -77,7 +77,7 @@ def cap_to_leader(model: str, leader) -> tuple:
 
 # 「리더 모델」 알림 줄 뒤에 낸다 — 띄우는 자리마다 문장을 두지 않는다. 화면에 옮기는 펜스가 고르지 않게 「리더 모델」 로 시작하지 않는다.
 SHOW = "위 알림 줄을 사용자에게 보인다(담당자 · 하위 agent 면 보고에 글자 그대로 싣는다)"
-EXCEPT = ". 사용자가 이 일에 더 높은 모델을 쓰라고 말했으면 그 모델을 싣는다"
+EXCEPT_UNREAD = ". 사용자가 이 일에 더 높은 모델을 쓰라고 말했으면 그 모델을 싣고 리더 모델로 띄운다고 알리지 않는다(설정을 읽지 못한 까닭은 알린다)"
 EXCEPT_CAP = ". 사용자가 이 일에 더 높은 모델을 쓰라고 말했으면 그 모델을 싣고 낮췄다고 알리지 않는다"
 
 
@@ -89,7 +89,7 @@ def _unread(args, why: str) -> int:
     effort = _DEFAULTS["effort_" + args.name]
     _say("값의 출처: 리더 모델 · 기본 추론 강도(설정을 읽지 못함)")
     _say("리더 모델로 띄운다: 설정을 읽지 못해 등급 표 대신 opus 를 낸다(추론 강도는 기본값 %s) — %s" % (effort, " ".join(why.split())))
-    _say(SHOW + EXCEPT)
+    _say(SHOW + EXCEPT_UNREAD)
     print("opus %s" % effort)
     return 0
 
