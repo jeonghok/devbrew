@@ -297,7 +297,7 @@ test("GitHub never received: the top bar and every epic card say so instead of z
   for (const texts of [zeroBoard, zeroCards]) assert.ok(texts.includes(W.prs(0, 2)), String(texts));
 });
 
-test("a branch with more PRs than one page: both cards and the GitHub block say it was partly read", () => {   // 결정 B34 · B48
+test("a branch with more PRs than one page: both cards and the GitHub block say it was partly read", () => {   // 설계 §8(B34 를 넓힌 것) · 결정 B48
   const why = "PR 이 많아 일부만 읽은 브랜치: feature/x";
   // before: 앞에서 다 읽은 적이 있는 에픽(10/12) — 이때의 「이상」 은 사유 줄에서만 나온다.
   const shown = (merged, problems, before = false) => {

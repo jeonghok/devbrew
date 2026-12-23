@@ -246,7 +246,7 @@ test("what this collection read of an epic's PRs decides its merge count — the
 // 위 표의 이어지는 행 — 한 브랜치의 PR 이 한 쪽에 다 들어오지 않은 수집. 수집기가 이 꼴(prs_read 거짓 · 온 PR 은 실림 · github
 // 사유 한 줄)을 내는지는 test_lookout_collect.py 의 test_a_branch_with_more_prs_than_one_page_is_a_github_reason 이 본다.
 // 칸은 보드 카드의 머지 수 [머지된 수 | null(모름), 전체, 「이상」].
-test("a branch with more PRs than one page: the card says at least or unknown, and the reason stays (더한 시험)", () => {   // 결정 B34 · B48 · B49
+test("a branch with more PRs than one page: the card says at least or unknown, and the reason stays (더한 시험)", () => {   // 설계 §8(B34 를 넓힌 것) · 결정 B48 · B49
   const prs = (n, state) => [...Array(n).keys()].map((i) => ({ number: i + 1, state, opened_at: "A", merged_at: null, url: null, branch: "feature/one" }));
   const why = "PR 이 많아 일부만 읽은 브랜치: feature/one";
   const collected = (epic, over = {}) => {
