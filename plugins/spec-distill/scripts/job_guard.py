@@ -307,6 +307,11 @@ class _Versions:
 
 def _common(old: list, new: list) -> list:
     """best[i][j] — old[i:] 와 new[j:] 의 가장 긴 공통 부분 차례의 길이."""
+    return _table(tuple(old), tuple(new))
+
+
+@functools.lru_cache(maxsize=64)
+def _table(old: tuple, new: tuple) -> list:
     best = [[0] * (len(new) + 1) for _ in range(len(old) + 1)]
     for i in range(len(old) - 1, -1, -1):
         for j in range(len(new) - 1, -1, -1):
@@ -314,15 +319,15 @@ def _common(old: list, new: list) -> list:
     return best
 
 
-def _fate(old: list, new: list) -> tuple:
-    """가장 길게 맞추는 길이 여럿일 때 그 모두를 보아 (남지 않았을 수 있는 old 의 자리, 남지 않은 줄 수, 서로 맞춰질 수 있는 (old 의
-    자리, new 의 자리))."""
-    after, before = _common(old, new), [row[::-1] for row in _common(old[::-1], new[::-1])[::-1]]   # before[i][j] — old[:i] 와 new[:j]
+def _missing(old: list, new: list) -> tuple:
+    """(new 에 남지 않았을 수 있는 old 의 자리, 남지 않은 줄 수, 서로 맞춰질 수 있는 자리의 짝을 내는 함수) — 가장 길게 맞추는
+    길이 여럿이면 그 모두를 본다."""
+    after = _common(old, new)
     most = after[0][0]
-    lost = {i for i in range(len(old)) if any(b + a == most for b, a in zip(before[i], after[i + 1]))}
-    pairs = {(i, j) for i, line in enumerate(old) for j, other in enumerate(new)
-             if line == other and before[i][j] + 1 + after[i + 1][j + 1] == most}
-    return lost, len(old) - most, pairs
+    before = [row[::-1] for row in _common(old[::-1], new[::-1])[::-1]]   # before[i][j] — old[:i] 와 new[:j]
+    lost = {i for i in range(len(old)) if any(b + a == most for b, a in zip(before[i], after[i + 1]))} if most < len(old) else set()
+    return lost, len(old) - most, lambda: {(i, j) for i, line in enumerate(old) for j, other in enumerate(new)
+                                           if line == other and before[i][j] + 1 + after[i + 1][j + 1] == most}
 
 
 def _tally(record: list, at: set, most: int) -> Counter:
@@ -499,16 +504,17 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
                     return None
                 cut = Counter()
                 for was in ups:
-                    lost, n, _pairs = _fate(was, other)
-                    cut |= _tally(was, lost, n)
-                    loose |= {p for k, p in _fate(was, rec)[2] if k in lost}
+                    lost, n, _pairs = _missing(was, other)
+                    if lost:
+                        cut |= _tally(was, lost, n)
+                        loose |= {p for k, p in _missing(was, rec)[2]() if k in lost}
                     here, there = _kept(was, rec), _kept(was, other)
                     for k in here.keys() & there.keys():
                         twins.setdefault((i, here[k]), []).append((j, there[k]))
                 gone += cut   # 판마다 지운 것이 서로 다른 줄일 수 있다
-            lost, n, _pairs = _fate(rec, now)
+            lost, n, _pairs = _missing(rec, now) if loose else (set(), 0, None)
             loose &= lost
-            mains.append((a, rec, loose, Counter(rec) - (gone & _tally(rec, loose, n)) | Counter(rec) & Counter(now)))
+            mains.append((a, rec, loose, Counter(rec) - (gone & _tally(rec, loose, n))))
         return mains, twins, now
 
     def against(commit: str, bases: list) -> Optional[tuple]:
