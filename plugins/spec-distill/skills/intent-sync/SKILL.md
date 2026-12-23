@@ -159,7 +159,7 @@ echo "$BP"
 ```javascript
 AskUserQuestion({ questions: [{
   header: "워크트리",
-  question: "`<접두><kebab-topic>` 워크트리를 만들고 거기서 시작할까요? 이 브랜치 하나에서 컨텍스트 쌓기·설계·계획·구현까지 갑니다. (${LOCAL_ONLY_NOTE}) 거절하면 현재 디렉토리에서 진행합니다.",
+  question: "`<접두><kebab-topic>` 워크트리를 만들고 거기서 시작할까요? 컨텍스트 쌓기를 거쳐 리더로 넘기면 이 브랜치에는 로드맵까지만 싣고, 설계부터는 에픽 브랜치에서 합니다. (${LOCAL_ONLY_NOTE}) 거절하면 현재 디렉토리에서 진행합니다.",
   options: [
     {label: "만들고 시작"},
     {label: "현재 디렉토리에서"}],

@@ -81,7 +81,7 @@ echo "$LOCAL_ONLY_NOTE"
 ```javascript
 AskUserQuestion({ questions: [{
   header: "워크트리",
-  question: "지금 기본 브랜치(또는 detached HEAD) 위다. `<접두><kebab-topic>` 워크트리를 만들고 거기서 시작할까요? 이 브랜치에서 컨텍스트 쌓기·설계·계획·구현까지 갑니다. (${LOCAL_ONLY_NOTE}) 거절하면 현재 디렉토리에서 진행하고, 끝에서 brief 를 커밋하지 못해 다음 단계를 부르지 않습니다.",
+  question: "지금 기본 브랜치(또는 detached HEAD) 위다. `<접두><kebab-topic>` 워크트리를 만들고 거기서 시작할까요? 리더로 넘기면 이 브랜치에는 컨텍스트 쌓기와 로드맵까지만 싣고, 설계부터는 에픽 브랜치에서 합니다. (${LOCAL_ONLY_NOTE}) 거절하면 현재 디렉토리에서 진행하고, 끝에서 brief 를 커밋하지 못해 다음 단계를 부르지 않습니다.",
   options: [
     {label: "만들고 시작"},
     {label: "현재 디렉토리에서"}],
