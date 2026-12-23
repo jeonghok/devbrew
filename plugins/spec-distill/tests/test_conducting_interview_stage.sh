@@ -351,10 +351,10 @@ has 'coverage.*부재|coverage 부재|interview_round.*존재' "AC5: legacy dete
 # advisory 문구가 이 릴리스의 내용(개명 + 신설 키)을 말한다. 「무엇이 바뀌었는지」를
 # 사용자에게 알리는 줄이라 릴리스마다 내용이 바뀌는 것이 정상이고, 락은 그 줄이 **있는가**와
 # **이 릴리스의 두 변화를 이름으로 대는가**를 잰다.
-has 'state schema migration' "AC5: migration advisory 줄 실재"
-has 'coverage_mapper_dispatches/blind_spot_dispatches -> research_dispatches' "R1/state: advisory 가 이월을 이름으로 댄다"
-has 'research_limit · saturation_limit · research_log · saturation_log added' "R1/state: advisory 가 신설 키를 이름으로 댄다"
-has 'research_dispatches\.open_researcher added \(0\)' "R10/state: advisory 가 새 장치 칸을 이름으로 댄다"
+has '상태 파일의 스키마를 옮겼다는 것' "AC5: migration advisory 줄 실재"
+has '의 값을 `research_dispatches` 로 이월했다는 것' "R1/state: advisory 가 이월을 이름으로 댄다"
+has '`research_limit` · `saturation_limit` · `research_log` · `saturation_log` 를 더했다는 것' "R1/state: advisory 가 신설 키를 이름으로 댄다"
+has '`research_dispatches\.open_researcher` 를 0 으로 더했다는 것' "R10/state: advisory 가 새 장치 칸을 이름으로 댄다"
 # 절 전문은 $MIG_REF 에 있다(조건부 로드) — 윈도우도 거기서 뜬다.
 mig_block="$(awk '/^## In-flight state migration/{f=1;print;next} /^## /{f=0} f' "$MIG_REF")"
 # migration 절도 orchestration 열거를 담고 있다 — 필드 교체를 소유한 태스크가 그
@@ -614,7 +614,7 @@ for tok in 'provisional_on' '블록 없이' '직전 답에서'; do
     && no "AC3: 라운드 규약 절에 «${tok}» 잔존" || ok "AC3: 라운드 규약 절에 «${tok}» 없음"
 done
 # SKILL.md 자기 줄 수 상한 = 실측 + 8. 로드 표면이 순증하는 편집은 그 편집에서 실측 + 8 로 올리고, 순감이면 올리지 않는다.
-SKILL_LINE_CAP=668
+SKILL_LINE_CAP=671
 [[ "$(skill_own_lines "$SKILL")" -lt "$SKILL_LINE_CAP" ]] \
   && ok "AC3/C9: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") < $SKILL_LINE_CAP (조사 특화 순증 + 진입 단계 흡수)" \
   || no "AC3/C9: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") ≥ $SKILL_LINE_CAP"
@@ -1523,11 +1523,9 @@ c43_prose_n="$(sed -n 's/.*다음 \([0-9][0-9]*\) 경로 중.*/\1/p' <<<"$c43_bl
 [[ "$c43_prose_n" == "$c43_rows" ]] \
   && ok "C43: 산문이 선언한 경로 수 $c43_prose_n == 표 행 수 $c43_rows" \
   || no "C43: 산문 «다음 ${c43_prose_n:-∅} 경로 중» 이 표 행 수 ${c43_rows:-∅} 와 다르다"
-c43_flat="$(tr '\n' ' ' <<<"$c43_block" | tr -s ' ')"
-# Ruling: 옛 문장 그대로 — 「매 라운드의」 을 다른 테스트가 물지 않는다
-grep -qF '매 라운드의 «지금 이해»·«질문» 에 어떤 path 인지' <<<"$c43_flat" \
-  && ok "AC4: C43 경로 표시 자리 = 매 라운드의 «지금 이해»·«질문»" \
-  || no "AC4: C43 경로 표시 자리가 «지금 이해»·«질문» 이 아니다"
+grep -qF '문제의 본질이나 근본 원인을 묻는 것인지' <<<"$round_flat" \
+  && ok "AC4: C43 라운드마다 질문의 종류(선호·제약 / 본질·근본 원인)를 알린다" \
+  || no "AC4: C43 라운드 규약 절에 질문의 종류를 알린다는 항목이 없다"
 
 # 위 락의 코퍼스는 `SKILL.md` 뿐이라 **README 를 못 본다**. 그래서 README 안에서 87줄 떨어진
 # 두 줄이 «4-path» 와 «3-path» 로 서로 모순한 채 릴리스까지 갔다 — 사용자가 가장 먼저 읽는

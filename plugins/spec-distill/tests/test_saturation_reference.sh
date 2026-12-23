@@ -14,8 +14,8 @@ CAP_FLAT="$(tr '\n' ' ' <<<"$cap_sec" | tr -s ' ')"
 [[ -n "$cap_sec" ]] && ok "SKILL: 조사 상한 · 포화 판정 절을 떴다" || no "SKILL: 조사 상한 · 포화 판정 절 부재 — 아래가 공허하다"
 
 # G9 — 첫 조사 전 규모 공시, 승인 미요청
-grep -qF '[spec-distill] 이 컨텍스트 쌓기는 조사 agent 를 최대 <limit>번까지 부른다(agent 안의 검색 · 출처 수는 세지 않는다 · 멈춤은 포화 판정이 정하고 이 수는 비상 끝 · 승인 없이 진행 · 닿으면 연장을 묻는다).' <<<"$CAP_FLAT" \
-  && ok "G9/AC6: 첫 조사 전 규모 한 줄(조사 agent · 비상 끝 · 검색 · 출처 수는 세지 않는다)" || no "G9/AC6: 첫 조사 전 규모 한 줄 부재"
+{ grep -qF '조사 agent 를 최대 `research_limit` 번까지 부른다는 것' <<<"$CAP_FLAT" && grep -qF '이 수는 비상 끝이라는 것' <<<"$CAP_FLAT"; } \
+  && ok "G9/AC6: 첫 조사 전 규모 알림(조사 agent 최대 수 · 비상 끝)" || no "G9/AC6: 첫 조사 전 규모 알림 부재"
 # 음의 짝 — 위 리터럴이 양의 짝이다. 「웹 포함」은 agent 안 검색을 세는 것처럼 읽힌다.
 grep -qF '웹 포함' <<<"$CAP_FLAT" && no "AC6: 「웹 포함」 잔존" || ok "AC6: 조사 상한 절에 「웹 포함」 없음"
 grep -qF '첫 조사 agent dispatch 직전에' <<<"$CAP_FLAT" && ok "G9: 그 줄의 시점 = 첫 조사 dispatch 직전" || no "G9: 시점 문구 부재"

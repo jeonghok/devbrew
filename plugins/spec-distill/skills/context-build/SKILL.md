@@ -28,9 +28,9 @@ allowed-tools:
 | 그 자리의 내용 | 동작 |
 |---|---|
 | `[devbrew-entry] ok …` | 1.5 로 간다. 그 줄의 `root=` 값을 2 에서 쓴다 |
-| `[devbrew-entry] error …` | `[spec-distill] context-build 사전 검사 실패 — <reason= 값>. 컨텍스트 쌓기를 시작하지 않는다.` 를 내고 멈춘다 |
-| `[shell command execution disabled by policy]` | `[spec-distill] context-build 사전 검사 불가(정책) — disableSkillShellExecution 이 사전 검사를 막았다. 컨텍스트 쌓기를 시작하지 않는다.` 를 내고 멈춘다 |
-| 감시줄 없음 · 그 밖 | `[spec-distill] context-build 사전 검사 결과 없음 — 그 자리에 감시줄이 없다(치환 실패 · 출력 소실). 정책 설정과는 무관하다. 컨텍스트 쌓기를 시작하지 않는다.` 를 내고 멈춘다 |
+| `[devbrew-entry] error …` | 사전 검사가 실패했다는 것과 `reason=` 값을 알리고 멈춘다. 컨텍스트 쌓기를 시작하지 않는다 |
+| `[shell command execution disabled by policy]` | `disableSkillShellExecution` 정책이 사전 검사를 막았다는 것을 알리고 멈춘다. 컨텍스트 쌓기를 시작하지 않는다 |
+| 감시줄 없음 · 그 밖 | 그 자리에 감시줄이 없어(치환 실패 · 출력 소실) 사전 검사 결과가 없다는 것과 정책 설정과는 무관하다는 것을 알리고 멈춘다. 컨텍스트 쌓기를 시작하지 않는다 |
 
 ### 1.5 의존 확인
 
@@ -45,17 +45,15 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git
 |---|---|
 | rc 0 (`[devbrew-deps] ok …`) | 2 로 간다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다. 컨텍스트 쌓기를 시작하지 않는다 |
-| 그 밖 | `[spec-distill] context-build 의존 확인 실패 — 필요한 프로그램을 확인하지 못했다(rc <값>). 컨텍스트 쌓기를 시작하지 않는다.` 와 펜스 출력을 내고 멈춘다 |
+| 그 밖 | 필요한 프로그램을 확인하지 못했다는 것과 종료 코드를 알리고 펜스 출력을 보인 뒤 멈춘다. 컨텍스트 쌓기를 시작하지 않는다 |
 
 ### 2. `@경로` 풀기
 
-받은 인자의 앞뒤 공백을 걷은 값이 `@` 로 시작하는 **공백 없는 한 토큰**일 때만 이 단계가 발동한다. 문장 중간에 `@` 가 섞인 입력은 건드리지 않는다. `@` 로 시작하는데 공백이 섞였으면 풀지 않고, `[spec-distill] '@…' 에 공백이 있다 — 공백 없는 경로 한 토큰으로 다시 불러라. 컨텍스트 쌓기를 시작하지 않는다.` 를 내고 멈춘다.
+받은 인자의 앞뒤 공백을 걷은 값이 `@` 로 시작하는 **공백 없는 한 토큰**일 때만 이 단계가 발동한다. 문장 중간에 `@` 가 섞인 입력은 건드리지 않는다. `@` 로 시작하는데 공백이 섞였으면 풀지 않고, 받은 `@…` 에 공백이 있다는 것과 공백 없는 경로 한 토큰으로 다시 부르라는 것을 알리고 멈춘다. 컨텍스트 쌓기를 시작하지 않는다.
 
 발동하면 `@` 를 뗀 경로를 감시줄 `root=` 기준으로 풀어 **절대경로로** Read 도구에 넘긴다. 절대경로가 왔는데 Read 가 실패하면, 같은 문자열을 `root=` 기준 상대경로로 보고 한 번 더 시도한다. Read 출력에서 줄번호·탭 접두를 뗀 **파일 원문 전체(frontmatter 포함)** 가 「풀린 입력」이다. 대화형에서 같은 파일이 따로 첨부되더라도 「풀린 입력」의 출처는 이 Read 결과다.
 
-Read 가 끝내 실패하면(파일 부재 · 경로가 디렉토리 · 권한 등), 시도한 절대경로를 모두 담아 아래 문구를 내고 멈춘다.
-
-> `[spec-distill] '@<경로>' 를 읽지 못했다 — 시도: <절대경로들> (<관측한 사유>). 그 파일을 만든 워크트리 디렉토리에서 세션을 열었는지 확인하라. 컨텍스트 쌓기를 시작하지 않는다.`
+Read 가 끝내 실패하면(파일 부재 · 경로가 디렉토리 · 권한 등), `@` 경로를 읽지 못했다는 것 · 시도한 절대경로 모두 · 관측한 사유 · 그 파일을 만든 워크트리 디렉토리에서 세션을 열었는지 확인하라는 것을 알리고 멈춘다. 컨텍스트 쌓기를 시작하지 않는다.
 
 **seed 면 원문 기록의 경로를 한 줄로 낸다.** 「풀린 입력」의 frontmatter 에 `type: intent-seed`(옛 기록은 `interview-seed`)가 있으면, audit 경로는 글자를 직접 짓지 않고 `scripts/raw_source.py` 가 낸 판결 줄에서 받는다 — 3.6 의 판결을 처리한 뒤 `state-file.md` 의 「원자료 — 판결 뒤」 펜스가 낸다(모듈이 같은 디렉토리에서 파일명 끝의 `.md` 를 `.audit.md` 로 바꾼 자리를 찾고, seed frontmatter 의 `audit_file:` 은 따라가지 않는다). 그 판결로 컨텍스트 쌓기에 들어가기 전에 아래 한 줄을 그대로 낸다:
 
@@ -67,15 +65,13 @@ Read 가 끝내 실패하면(파일 부재 · 경로가 디렉토리 · 권한 �
 
 ### 3. trivia 판정
 
-「풀린 입력」의 frontmatter 에 `type: intent-seed`(옛 기록은 `interview-seed`)가 있으면 이 단계를 건너뛴다(`type: context-state`, 옛 `interview-state` 도 같다). 아니면 `${CLAUDE_PLUGIN_ROOT}/references/trivia-escape.md` 를 읽고, 「풀린 입력」을 그 파일의 기준과 예시로 판정한다. 해당하면 그 파일의 질문을 `<command>` = `spec-distill:context-build` 로 채워 띄웁니다 — 「그대로」면 안내 문면을 내고 컨텍스트 쌓기를 시작하지 않습니다. 「전체 과정으로」면 3.5 로 갑니다.
+「풀린 입력」의 frontmatter 에 `type: intent-seed`(옛 기록은 `interview-seed`)가 있으면 이 단계를 건너뛴다(`type: context-state`, 옛 `interview-state` 도 같다). 아니면 `${CLAUDE_PLUGIN_ROOT}/references/trivia-escape.md` 를 읽고, 「풀린 입력」을 그 파일의 기준과 예시로 판정한다. 해당하면 그 파일의 질문을 `<command>` = `spec-distill:context-build` 로 채워 띄웁니다 — 「그대로」면 그 파일의 안내를 알리고 컨텍스트 쌓기를 시작하지 않습니다. 「전체 과정으로」면 3.5 로 갑니다.
 「풀린 입력」의 머리에 `type: intent-record`(의도 맞추기 기록)가 있어도 이 단계를 건너뛴다.
 
 ### 3.5 seed 아닌 입력에 대한 조언
 
-「풀린 입력」의 frontmatter 에 `type: intent-seed` · `type: context-state`(옛 기록은 `interview-seed` · `interview-state`) 둘 다 없으면 한 줄 안내를 낸다. **막지 않는다.**
-「풀린 입력」의 머리에 `type: intent-record` 가 있으면 의도 맞추기를 거친 입력이다 — 아래 안내를 내지 않는다.
-
-> 💡 `/spec-distill:intent-sync` 을 먼저 거치면 첫 턴이 정리된 상태로 시작합니다. 지금 그대로 진행해도 됩니다.
+「풀린 입력」의 frontmatter 에 `type: intent-seed` · `type: context-state`(옛 기록은 `interview-seed` · `interview-state`) 둘 다 없으면 `/spec-distill:intent-sync` 을 먼저 거치면 첫 턴이 정리된 상태로 시작한다는 것과 지금 그대로 진행해도 된다는 것을 알린다. **막지 않는다.**
+「풀린 입력」의 머리에 `type: intent-record` 가 있으면 의도 맞추기를 거친 입력이다 — 이 안내를 하지 않는다.
 
 ### 3.6 상태 파일
 
@@ -116,7 +112,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/record-input.md
 아래 절들을 진행한다. 이 skill 과 그 references(`seed-input.md` · `finishing.md`)가 말하는 「풀린 입력」은 2 의 결과다(3 에서 `force` 를 뗐으면 그 나머지 · 3.6 판결이 RESUME 이면 그 상태 파일의 `## 풀린 입력` 블록 — `state-file.md`). 「풀린 입력」이 비어 있으면 «라운드 규약»의 인자 없는 경로로 시작한다.
 
 당신은 spec-distill의 컨텍스트 쌓기 stage를 진행 중입니다. 이 stage는 *받아적는* 문답이
-아니라 **강한 문제공간 stage**입니다. 매 라운드를 «지금 이해 · 다음 결정 · 질문»으로 묻되, 종료는
+아니라 **강한 문제공간 stage**입니다. 매 라운드 묻되, 종료는
 **커버리지 원장의 floor 5차원**(root-problem/landscape/skepticism/blind-spot/open-questions)이 **모두 `closed`**이고
 포화 판정자가 «포화»를 내거나 사용자가 종료를 고를 때, 또는 모델 판단으로 건너뛸 때(건너뜀 줄을 남긴다)만 허용됩니다(`## 조사 상한 · 포화 판정`) — landscape·skepticism 등
 통과 의례 메커니즘이 각 차원을 채우는 수단이며, `check_brief.py`가 이를 기계적으로 검증합니다(Law 1 구조 게이트).
@@ -178,7 +174,17 @@ State body: 각 라운드의 `## R<n>` 기록(«라운드 규약» 형식) + 조
 
 ## 라운드 규약 — 지금 이해 · 다음 결정 · 질문
 
-«추천: 없음 — <이유>» 는 상태 파일에만 쓰고 화면의 질문에는 표시를 두지 않는다. «지금 이해» 끝의 `사실로 보고 직접 답한 질문 <N>개 — <질문 · 찾은 답 한 줄씩>` 은 3-path routing 의 경로 (a) 로 사용자에게 묻지 않고 직접 확인한 질문이고(사용자가 그 답을 뒤집으면 새 발화가 이긴다), `줄인 사실 <N>개` 는 한두 문장에 들지 못한 그 라운드의 확인 사실이다 — 출력에는 수만 붙이고 전문은 state 본문 그 `## R<n>` 의 «지금 이해» 아래에 그대로 적으며, 사용자가 「전부 보기」라고 하면 그 원문을 보인다.
+이 절의 틀은 상태 파일에 적는 라운드 기록의 꼴이다. 권하는 선택지가 없으면 그 이유를 상태 파일의 «추천: 없음 — <이유>» 에 적는다. 라운드마다 사용자에게 아래를 알린다.
+
+- 이번 라운드에 확인한 사실과 바뀐 것 — 레포에서 본 것인지 웹에서 본 것인지.
+- 조사 agent 를 몇 번 불렀고 상한이 얼마인지, 이 라운드에 본체가 직접 조사한 수.
+- 사용자에게 묻지 않고 직접 확인해 답한 질문(3-path routing 의 경로 (a))과 찾은 답 — 사용자가 그 답을 뒤집을 수 있고, 뒤집으면 새 발화가 이긴다.
+- 다음으로 밀린 질문 하나하나.
+- 글에 싣지 않고 줄인 그 라운드의 확인 사실이 몇 개인지와 달라고 하면 그 원문을 보인다는 것 — 전문은 state 본문 그 `## R<n>` 의 «지금 이해» 아래에 그대로 적고, 사용자가 달라고 하면 그 원문을 보인다.
+- 닫았던 차원을 다시 열었으면 그 차원과 사유.
+- 조사 agent 를 여럿 함께 띄웠으면 무엇을 왜 함께 띄웠는지.
+- 무엇을 정하는 질문인지, 고르는 데 필요한 용어와 기술 사실, 선택지마다의 설명. 권하는 선택지가 있으면 무엇을 권하는지 알린다. 그 질문이 사용자의 선호 · 우선순위 · 제약을 묻는 것인지, 문제의 본질이나 근본 원인을 묻는 것인지도 알린다.
+- 확인하지 못한 주장은 확인하지 못했다는 것, 바로잡은 믿음은 무엇이 무엇으로 바뀌었는지.
 
 ```markdown
 ## R<n>
@@ -202,7 +208,7 @@ OQ<n>: <무엇을 정하는지 한 줄> · 추천: <권한 선택지 이름 | �
 - 라운드마다 AskUserQuestion 1회다. 기본은 질문 1개이고, 서로 기대지 않는 결정이 둘 이상이면 같은 호출에
   질문을 여럿 묶을 수 있다(질문 도구가 받는 수까지) — 묶으면 «다음 결정»에 그 OQ 를 모두 적고 답마다
   `S<m>` 을 하나씩 기록한다.
-- question 본문은 무엇을 정하는지·용어·기술 사실을 푼다. 상태 파일의 `### 질문` 아래에는 본문과 함께 선택지와 그 설명을 적는다. 기계 검사는 없다.
+- 상태 파일의 `### 질문` 아래에는 본문과 함께 선택지와 그 설명을 적는다. 기계 검사는 없다.
 - **되묻기** — 직전 답이 보류(«모르겠다/둘 다/아무거나»)·한 단어·이유 없는 추천 수락·근거 없는 단정이면,
   그 라운드의 질문은 이유·사례·실패 조건 중 하나를 되묻고 모델의 추측을 선택지 하나로 둔다.
   같은 주제를 연속 두 번 되물은 뒤에도 약한 답이면 답을 그대로 기록하고(보류는 «사용자 발화
@@ -210,13 +216,13 @@ OQ<n>: <무엇을 정하는지 한 줄> · 추천: <권한 선택지 이름 | �
 - **한 라운드에 겹치면** 되묻기 → 외부 근거 처분(landscape·premortem 출력을 받아들일지) → 새 결정 순서로
   앞선 하나가 그 라운드의 질문이 되고, 나머지는 다음 라운드의 «다음 결정»으로 넘어간다 — 서로 기대지 않는
   결정은 위 규칙대로 같은 호출에 묶을 수 있다 — 되묻기는 직전 답에 기대므로 묶지 않는다. landscape·
-  blind_spot 은 그 처분 S 로만 닫힌다. 넘어간 질문은 그 라운드 «지금 이해»에 `밀린 질문 <N>개 — <한 줄씩>` 으로 보인다 — 숨은 후순위를 두지 않는다.
-- **steelman 절차의 질문** — `references/steelman.md` 가 사용자에게 묻는 질문은 전부 그 파일의 규약(선택지
-  순서·라벨·추천 표기·시점)을 따르고 각각 `## R<n>` 한 라운드로 기록한다. 이 절의 질문 수·
+  blind_spot 은 그 처분 S 로만 닫힌다. 넘어간 질문은 그 라운드 «지금 이해»에 적고 하나하나 알린다 — 숨은 후순위를 두지 않는다.
+- **steelman 절차의 질문** — `references/steelman.md` 가 사용자에게 묻는 질문은 전부 그 파일의 규약(라벨·시점)을
+  따르고 각각 `## R<n>` 한 라운드로 기록한다. 이 절의 질문 수·
   «추천: <권한 선택지 이름 | 없음 — <이유>>»·겹침 순서는 그 질문들에 적용하지 않으며, steelman 절차가 진행 중이면 그 질문이 겹침
   순서보다 앞선다.
-- **인자 없이 `/spec-distill:context-build` 를 부른 경로의 R1** 은 seed 도 직전 답도 없으므로 «지금 이해»를 «아직 없음»으로
-  두고 질문으로 무엇을 다룰지 묻는다. coverage-mapper 첫 dispatch 시점은 아래 coverage-mapper 절이 정한다.
+- **인자 없이 `/spec-distill:context-build` 를 부른 경로의 R1** 은 seed 도 직전 답도 없으므로 «지금 이해»를 «아직 없음»으로 상태 파일에 적고,
+  무엇을 다룰지 묻는다. coverage-mapper 첫 dispatch 시점은 아래 coverage-mapper 절이 정한다.
 - 답은 `user_statements` 에 `S<m>` 하나로 append 한다(선택지 = `chosen`, «기타» 자유 입력 = `verbatim`). 한 답에 고른 것과 적은 말이 섞였으면 S 둘로 적는다 — 고른 라벨들은 `chosen` 인 S 하나, 직접 적은 말은 `verbatim` 인 S 하나이고 둘은 같은 라운드다(적은 말은 그 S 에 글자 그대로만 남는다).
   번호 공식은 «사용자 발화 기록» 절 그대로.
 - **V1 검문소 — 조사 주장을 «지금 이해»에 싣기 전에.** 계약(`## 조사 주장 계약`)이 산출한
@@ -275,8 +281,7 @@ printf '%s\n' "$CLAIMS_CONTRACT"
 | (b) **judgment** | 사용자 선호/우선순위/제약 | 사용자에게 묻기 (default path). |
 | (d) **ontological** | "이게 무엇인가" 종류 (essence/root cause 등) | essence/root cause 류 — 라벨 강제 없음. 사용자에게 묻기. |
 
-매 라운드의 «지금 이해»·«질문» 에 어떤 path 인지 명시하십시오 — 경로 (a) 로 찾을 수 있는 것은 묻기 전에
-먼저 찾아 «지금 이해»에 싣습니다.
+경로 (a) 로 찾을 수 있는 것은 묻기 전에 먼저 찾아 «지금 이해»에 싣습니다.
 
 **돌려 봐야 아는 사실.** 결정에 닿는 사실 가운데 코드를 읽어서는 알 수 없고 돌려 봐야만 아는 것(실행 시간 · 출력 크기 · 실제 동작 · 판 차이)은 추측하거나 사용자에게 묻지 않는다 — brief 를 쓰기 전에 실제로 돌려 재고, 잰 결과를 레포 주장(`RC<n>`)으로 싣는다. 그 주장의 경로는 돌린 파일, 앵커는 돌린 자리(함수 · 명령 이름)이고, 주장에는 돌린 명령과 잰 값을 함께 적는다 — V1 의 ③ 은 구현을 읽는 대신 같은 명령을 다시 돌려 같은 값이 나오는지로 확인한다. 누가 재는지는 정하지 않는다 — 본체가 재도 되고 도구가 있는 조사 agent 가 재도 된다. 비용 · 권한 때문에 잴 수 없으면 그 사실을 열린 질문으로 남기고 이유를 적는다.
 
@@ -290,7 +295,7 @@ tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 �
 
 ```
 Agent({ description: "Research the repo", subagent_type: "spec-distill:repo-researcher",
-        // 등급: 센(strong). 레포에서 하나만 찾는 조회면 표준(standard)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] repo-researcher: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+        // 등급: 센(strong). 레포에서 하나만 찾는 조회면 표준(standard)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `repo-researcher` 를 어느 등급으로 왜 옮겼는지 알린다.
         // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
@@ -306,8 +311,8 @@ Agent({ description: "Research the repo", subagent_type: "spec-distill:repo-rese
 ## 조사 열기 — 여럿 동시에 · 만들어 보내기
 
 **여럿 동시에.** 서로 기대지 않는 조사 질문이 둘 이상이면 한 메시지에서 조사 agent 를 여럿 띄울 수 있다.
-몇 개를 언제 띄울지는 모델 판단이다. 기본은 필요할 때 하나씩이고, 여럿을 함께 띄우면 «지금 이해»에
-무엇을 왜 함께 띄웠는지 한 줄 적는다. 필수 자리 둘(첫 질문 전 `coverage-mapper`, blind_spot 차원의 첫
+몇 개를 언제 띄울지는 모델 판단이다. 기본은 필요할 때 하나씩이고, 여럿을 함께 띄우면 무엇을 왜 함께 띄웠는지
+«지금 이해»에 적고 알린다. 필수 자리 둘(첫 질문 전 `coverage-mapper`, blind_spot 차원의 첫
 `blind-spot-prober`)과 조건 자리(`steelman-builder`)는 그대로다(작은 일의 건너뜀은 `## 조사 상한 · 포화 판정` 의 「건너뜀」). 함께 띄운 조사는 같은 묶음 번호를 갖는다(`## 조사 상한 · 포화 판정`).
 
 **만들어 보내기.** 정해진 넷(`coverage-mapper` · `blind-spot-prober` · `steelman-builder` · `repo-researcher`)의
@@ -373,7 +378,7 @@ tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 �
 
 ```
 Agent({ description: "Run an open research order", subagent_type: "spec-distill:open-researcher",
-        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] open-researcher: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `open-researcher` 를 어느 등급으로 왜 옮겼는지 알린다.
         // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
@@ -419,10 +424,8 @@ dispatch 하지 않고 본체가 직접 조사한다 — 공시는 loud advisory
 **건너뜀.** 나누지 않을 작은 일로 보이면 필수 자리 둘과 포화 판정을 이유를 적고 건너뛸 수 있다 — 건너뛴 그 순간 state 본문 `## audit §2 대기 줄` 에
 `- 모델 판단으로 건너뜀 — <자리>: <이유>` 한 줄을 덧붙인다(줄 모양은 아래 `Read` 줄의 파일 `### 건너뜀`). 나누기로 하면 건너뛴 조사를 그때 돌린다 —
 나눈 일은 구조 게이트가 건너뜀 줄을 받지 않는다. 건너뛴 것은 끝 질문 앞에서 사용자에게 보이고, 사용자가 하라고 하면 그때 돌린다.
-state 를 처음 만들 때(아래 한 줄보다 앞) 아래 `Read` 줄의 파일에서 `### 상한 값` 만 한 번 읽어 그 fence 로 `research_limit` · `saturation_limit` 를 정한다(양의 정수가 아니면 60 · 5 와 한 줄 알림).
-컨텍스트 쌓기의 첫 조사 agent dispatch 직전에 아래 한 줄을 그대로 내고, 승인은 묻지 않는다:
-
-> `[spec-distill] 이 컨텍스트 쌓기는 조사 agent 를 최대 <limit>번까지 부른다(agent 안의 검색 · 출처 수는 세지 않는다 · 멈춤은 포화 판정이 정하고 이 수는 비상 끝 · 승인 없이 진행 · 닿으면 연장을 묻는다).`
+state 를 처음 만들 때(첫 조사 알림보다 앞) 아래 `Read` 줄의 파일에서 `### 상한 값` 만 한 번 읽어 그 fence 로 `research_limit` · `saturation_limit` 를 정한다(양의 정수가 아니면 60 · 5 로 두고 그것을 알린다).
+컨텍스트 쌓기의 첫 조사 agent dispatch 직전에 조사 agent 를 최대 `research_limit` 번까지 부른다는 것 · agent 안의 검색 · 출처 수는 세지 않는다는 것 · 멈춤은 포화 판정이 정하고 이 수는 비상 끝이라는 것 · 승인 없이 진행하고 닿으면 연장을 묻는다는 것을 알리고, 승인은 묻지 않는다.
 
 dispatch 마다 `research_dispatches` 의 그 장치 칸을 +1 한다 — 한 메시지에서 여럿을 띄우면 띄운 수만큼, 끝난 agent 를 `SendMessage` 로 이어 부르면 새 조사라 1 이다. agent 안의 검색 횟수 · 출처 수는 세지 않는다.
 산출 원문을 state 본문 `### 조사 <n> — <장치> · R<round> · 묶음 <b>` 아래 verbatim 으로 남기고(dispatch 가 실패 · 거부돼도 그 오류 원문을 같은 블록 꼴로 남긴다), «지금 이해»에 실은 뒤(V1 확인 뒤) `research_log` 에 한 항목을 더한다. 실패 · 거부된 조사도 `research_log` 에 같은 번호로 한 항목을 더한다 — `changed` · `opened` 는 `[]`, `summary` 는 실패 사유 한 줄이다(V1 확인 · «지금 이해» 싣기는 없다).
@@ -479,7 +482,7 @@ tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 �
 
 ```
 Agent({ description: "Map coverage dimensions", subagent_type: "spec-distill:coverage-mapper",
-        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] coverage-mapper: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `coverage-mapper` 를 어느 등급으로 왜 옮겼는지 알린다.
         // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
@@ -507,7 +510,7 @@ audit §5 에 한 줄로 공시한다. Phase 0 은 건드리지 않는다 — �
 
 **차원은 그 차원에 관한 질문에 사용자가 답한 S 를 근거로만 닫는다**(floor · derived 모두 — 맹점 조사를 건너뛴 floor 는 예외이고 `references/saturation.md` 의 `### 건너뜀` 을 따른다).
 sweep·steelman·prober 의 **횟수**는 닫힘 근거가 아니다 — landscape·premortem 출력은 «지금 이해»에 실려,
-steelman 출력은 자기 게이트 제시 형식(`references/steelman.md` Step 3)으로 사용자 처분 S 를 받은 뒤 닫힌다.
+steelman 출력은 `references/steelman.md` Step 3 대로 사용자 처분 S 를 받은 뒤 닫힌다.
 원장 행의 evidence 는 그 S 를 인용하고, `check_brief.py`가 앵커 실재를 검사한다(«어느 S 가 닫힘을
 정당화하는가»는 보지 않는다).
 다섯 floor 의 닫힘 발화: root_problem = 사용자 원문 인용 S(S1 과 문제를 서술한 발화 — S1 은 원자료가 실렸을 때만 든다. 찾지 못함 · 그대로 싣지 못함 갈래의 S1 은 모델이 줄인 글이다) · landscape = 외부 근거 처분 S ·
@@ -536,7 +539,7 @@ tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 �
 
 ```
 Agent({ description: "Adversarial premortem", subagent_type: "spec-distill:blind-spot-prober",
-        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] blind-spot-prober: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `blind-spot-prober` 를 어느 등급으로 왜 옮겼는지 알린다.
         // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
