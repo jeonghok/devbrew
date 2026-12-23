@@ -558,6 +558,9 @@
 | `test_repo_literals.sh` 대상 목록(21행)의 `agents/relay-checker.md` | 4 줄임 — 목록에서 뺀다 | 그 파일에 레포 전용 글자가 없다 — 대상이 사라진다 | — | 아니다 |
 | `shared/tests/model-tier-sites.tsv` 8행(`SKILL.md` · `relay-checker`) | 1 지움 | 그 dispatch 자리가 등급 모듈로 모델 · 추론 강도를 싣고 센 아래로 고르지 않는다 — 자리가 사라진다 | — | 아니다 |
 | `plugins/quality-gates/tests/test_agent_model_mutation.sh` 61행 변이 대상 | 고침 — `plugins/spec-distill/agents/integration-reviewer.md` | agent 정의에 모델 고정 줄을 넣으면 스윕이 붉어진다 — 남는다(대상 파일만 바뀐다) | — | **보안 갈래 — 59 – 65행**(리뷰어 정의의 규칙). 고친 뒤 그 테스트가 변이마다 「→ RED」 를, 변이 전 「양성 — 스윕 GREEN」 을 내는지 출력에서 본다 |
+| `shared/tests/test_variant_of_contract.sh` V4 하한(393 · 394행의 `18`) | 고침 — 18 → 17 (구현 중 더함 — 사용자 승인 2026-12-23) | agent 정의 파일을 덜 읽으면(도출이 깨지면) 붉어진다 — 남는다. 정의 파일 하나(`relay-checker.md`)가 사라져 실측이 17 이다 | — | **보안 갈래 — 392 – 395행**(리뷰어 정의의 규칙) |
+| `test_conductor_dispatch_reference.sh` 35행 낱말 `'쓰기 권한 없는 agent 가 둘의 선택지 수 · 라벨 · 순서를 대조한다'` | 1 지움 — 같은 루프의 나머지 낱말은 그대로 (구현 중 더함 — 사용자 승인 2026-12-23) | 리더 문서가 옮긴 질문을 agent 가 대조한다고 적는다 — 자리 표 #147 이 그 구절을 지운다 | — | 아니다 |
+| `test_epic_conductor_skill.sh` 「AC9: 옛 문장 없음」(148행)과 그 `RC=` 줄(115행) | 1 지움 (구현 중 더함 — 사용자 승인 2026-12-23) | 검사 agent 본문에 「리더 것이라고 밝혀 두었는지」 가 없다 — 지킬 파일이 사라져, 남기면 없는 파일을 읽고 공허하게 통과한다 | — | **보안 갈래**(리뷰어 정의의 규칙) |
 
 ### 과제 3 — 리뷰 결과 틀을 걷으며
 
