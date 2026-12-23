@@ -174,7 +174,7 @@ printf '%s\n' <고른 파일들> | "$QG/scripts/run-test-selection.sh" assign "<
 스캔 트리는 D1 의 `head_tree` 다(비었으면 `<project_dir>`). 범위 스코프에서 이 대체는 어느 러너가 맡을지 정하는 데만 쓰인다 —
 `head_tree` 가 비면 D3 이 HEAD 축을 관측 없음으로 채우므로 지금 체크아웃(시작 커밋일 수 있다)의 테스트 결과는 판정에 들어가지 않는다. 배정 파일의 행은
 `<unit>\t<runner|unclaimed|support>\t<granularity>` 이고 마지막 줄은 `#qg-assign` 꼬리다. `unclaimed` 는 어느 러너 어댑터
-9종도 못 돌리는 후보다 — 판정에서 silent-drop 이 된다(R16). `support` 는 지원 파일이다 — 테스트 폴더(`tests/` · `test/`) 아래
+10종도 못 돌리는 후보다 — 판정에서 silent-drop 이 된다(R16). `support` 는 지원 파일이다 — 테스트 폴더(`tests/` · `test/`) 아래
 이름이 테스트 꼴이 아닌 파일(데이터 · 문서 · 도우미)로, 그 파일이 든 폴더부터 가장 가까운 테스트 폴더까지의 길 위 폴더에 러너가
 맡은 테스트가 같은 배정에 있다(경로 성분 가운데 `spike` 나 `fixtures` 와 정확히 같은 것이 든 길 위 폴더는 넓히지도 보지도 않는다 — `spikes/` 처럼 이름 일부만 맞는 폴더는 넓힌다). 후보의 바닥이 그 길 위 폴더들의 테스트를 이미 더했다. 지원 파일 자신은 러너가 아니라 돌리지 않고,
 unit 전체와 silent-drop 에서 빠진다. 그 폴더들에 맡은 테스트가 없으면 `unclaimed` 다.
