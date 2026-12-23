@@ -41,6 +41,8 @@ RECORD_FORK = ("과제 파일 %s 의 결정 기록에서 %s 의 %d번째 줄 「
                "글자 그대로 있어야 한다. 그 줄을 바꾸거나 지웠거나 그 앞에 줄을 끼웠으면 그 변경을 되돌리는 커밋을 더한다")
 RECORD_MAIN = ("과제 파일 %s 의 결정 기록에서 기본 브랜치 쪽 판(커밋 %s)의 줄 「%s」 이 끝 판에 그 차례로 없다 — 기본 브랜치 쪽 판의 줄은 "
                "끝 판에 글자 그대로, 서로의 차례대로 있어야 한다. 그 줄을 바꾸거나 지웠거나 차례를 바꿨으면 그 변경을 되돌리는 커밋을 더한다")
+RECORD_BETWEEN = ("과제 파일 %s 의 결정 기록에서 %s 의 %d번째 줄 「%s」 앞에 과제 브랜치에 들어와 있는 기본 브랜치 쪽 판의 줄로 맞춰지지 않는 줄이 있다 — "
+                  "끝 판 결정 기록의 %d번째 줄 「%s」 이다. 그 줄을 갈라진 자리의 기록 뒤로 옮기거나 그 변경을 되돌리는 커밋을 더한다")
 AT_FORK = "과제 브랜치가 갈라진 자리(커밋 %s)"
 AT_CREATOR = "과제 파일을 처음 더한 커밋 %s"
 NO_PARENT = "과제 브랜치가 갈라진 자리 — 이 레포에서 커밋 %s 에 부모가 없어 정하지 못했다"
@@ -342,14 +344,16 @@ def _record_break(forks: list, mains: list, tip: list) -> Optional[tuple]:
             if line not in rest:
                 return RECORD_MAIN, (_short(at), line)
     for where, rec, upto, between in forks:   # 다른 갈래의 판에 없을 뿐인 자리의 줄은 첫 검사에 들지 않는다 — 그 사이에 끼운 줄을 본다
-        spare, rest = Counter(between), iter(tip)
+        spare, at = Counter(between), 0
         for i, line in enumerate(rec[:upto]):
-            got = next(rest, None)
-            while got != line and spare[got] > 0:
-                spare[got] -= 1
-                got = next(rest, None)
-            if got != line:
+            while at < len(tip) and tip[at] != line and spare[tip[at]] > 0:
+                spare[tip[at]] -= 1
+                at += 1
+            if line not in tip[at:]:   # 끼운 줄이 아니라 그 줄이 없다 — 같은 글자의 줄을 판마다 하나씩 지운 이력에서 온다
                 return RECORD_FORK, (where, i + 1, line)
+            if tip[at] != line:
+                return RECORD_BETWEEN, (where, i + 1, line, at + 1, tip[at])
+            at += 1
     return None
 
 
