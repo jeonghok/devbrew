@@ -13,7 +13,7 @@ allowed-tools:
 
 # epic-conductor — 로드맵 지휘
 
-지휘의 걸음은 차례(`${CLAUDE_PLUGIN_ROOT}/references/conducting.md`)와 그 걸음 지시서가 담는다 — 이 본문은 진입 · 규모 공시 · 차례 · 통합 리뷰어 자리를 가리키는 절 · 옮김 대조의 dispatch 자리만 둔다.
+지휘의 걸음은 차례(`${CLAUDE_PLUGIN_ROOT}/references/conducting.md`)와 그 걸음 지시서가 담는다 — 이 본문은 진입 · 규모 공시 · 차례 · 통합 리뷰어 자리를 가리키는 절만 둔다.
 
 !`python3 "${CLAUDE_SKILL_DIR}/../../scripts/entry_preflight.py" spec-distill epic-conductor`
 
@@ -122,29 +122,6 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/conducting.md
 ### 6. 통합 리뷰어
 
 걸음 5 의 통합 리뷰어는 머지 준비 담당자가 부른다 — dispatch 자리와 처분 줄은 `<SD>/skills/epic-conductor/references/merge-prep.md` 의 `## 통합 리뷰어` 절에 있다. 리더가 스스로 연 PR 에서는 리더가 그 절의 글대로 부른다.
-
-### 7. 옮김 대조
-
-하위가 돌려보낸 사람 자리를 옮긴 에픽이 끝나면(걸음 6) 아래 자리에서 옮김 대조 agent 를 부른다. `RELAY_FILES` 는 그 에픽의 relay 폴더(`conductor_ledger.py resource-dir --roadmap <로드맵> --kind relay --name <에픽>` 이 내는 경로) 안 `relay-*.md` 파일들(계획 agent 의 입력 줄 · 받은 질문 원문 같은 다른 파일은 옮긴 기록이 아니다)의 절대경로를 한 줄에 하나씩 적은 글이다. 그런 파일이 없으면 부르지 않고 「옮긴 질문 없음」 한 줄을 그 에픽 이름과 함께 보인다. 옮김 대조 결과 전부(일치 · 어긋남 · 확인 못 함)를 그 에픽 이름과 함께 사용자에게 보인다 — 어긋남이 있으면 그 자리를 그 에픽 설계문서 `## 지휘 기록` 에 적는다.
-
-```bash
-SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)" || tier_line=""
-[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
-```
-
-```
-Agent(
-  description: "Check relayed questions against originals",
-  subagent_type: "spec-distill:relay-checker",
-  // **처분** — consumer=orchestrator · fail-closed · disclosure=옮김 대조 결과 전부(일치 · 어긋남 · 확인 못 함)를 그 에픽 이름과 함께 사용자에게 보인다
-  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] relay-checker: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-  // 센 아래로 고르지 않는다. 설정을 읽지 못했으면 두 칸을 뺀다.
-  model: "<tier_line 의 첫 낱말>",
-  effort: "<tier_line 의 둘째 낱말>",
-  prompt: "<relay_files>${RELAY_FILES}</relay_files>"
-)
-```
 
 ## 보이기
 

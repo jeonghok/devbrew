@@ -94,10 +94,9 @@ assert_contains "$BODY" '손 절차 파일은 리더를 부르지 않고 진행�
 MP="$ROOT/plugins/spec-distill/skills/epic-conductor/references/merge-prep.md"
 mpsec() { [ -f "$MP" ] && awk -v h="$1" '$0==h{f=1;next} f&&/^## /{exit} f' "$MP"; }
 assert_contains "$(mpsec '## 통합 리뷰어')" 'subagent_type: "spec-distill:integration-reviewer"' "통합 리뷰어 dispatch 자리(머지 준비 틀의 ## 통합 리뷰어)"
-assert_contains "$(sec '### 7. 옮김 대조')" 'subagent_type: "spec-distill:relay-checker"' "옮김 대조 dispatch 자리"
 assert_not_contains "$(sec '### 6. 통합 리뷰어')" 'subagent_type: "spec-distill:integration-reviewer"' "### 6. 통합 리뷰어: dispatch 자리가 SKILL 본문에 없다(머지 준비 틀로 옮겼다)"
 assert_contains "$(sec '### 6. 통합 리뷰어')" '`<SD>/skills/epic-conductor/references/merge-prep.md` 의 `## 통합 리뷰어` 절' "### 6. 통합 리뷰어: 머지 준비 틀의 절을 가리킨다(위 없음 단언의 양의 짝 — 절을 읽었다)"
-for s in 'merge-prep.md ## 통합 리뷰어' '### 7. 옮김 대조'; do
+for s in 'merge-prep.md ## 통합 리뷰어'; do
   case "$s" in merge-prep.md*) t="$(mpsec '## 통합 리뷰어')" ;; *) t="$(sec "$s")" ;; esac
   # 모델 칸은 아래 펜스가 등급 모듈로 정한다 — 해결자 값을 쓰던 옛 산문(get 명령 · 「세션 모델로 가며」)이 남지 않는다.
   # 양성 짝: 펜스의 두 칸 자리표와 설정을 읽지 못했을 때의 줄(펜스 꼴 전체는 shared/tests/test_model_tier_sites.sh 가 잰다).
@@ -106,46 +105,11 @@ for s in 'merge-prep.md ## 통합 리뷰어' '### 7. 옮김 대조'; do
   assert_contains "$t" 'model: "<tier_line 의 첫 낱말>",' "$s: model 칸은 등급 모듈의 첫 낱말"
   assert_contains "$t" '설정을 읽지 못했으면 두 칸을 뺀다' "$s: 설정을 읽지 못하면 두 칸을 뺀다"
 done
-# 두 펜스는 등급 모듈의 센 등급을 묻는다 — 머지 준비 틀은 지휘 reference 라 루트를 `<SD>` 자리표로 쓴다(fill 이 절대경로로 바꾼다).
+# 펜스는 등급 모듈의 센 등급을 묻는다 — 머지 준비 틀은 지휘 reference 라 루트를 `<SD>` 자리표로 쓴다(fill 이 절대경로로 바꾼다).
 # 지휘 skill · 지휘 문서에 옛 키 이름이 없다는 확인은 test_model_routing_docs.py 의 ReviewModelGone.test_absent_everywhere 가 한다.
-assert_contains "$(sec '### 7. 옮김 대조')" 'tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)"' "### 7. 옮김 대조: 펜스가 등급 모듈의 센 등급을 묻는다"
 assert_contains "$(mpsec '## 통합 리뷰어')" 'tier_line="$(python3 "<SD>"/scripts/model_tier.py tier strong)"' "merge-prep.md ## 통합 리뷰어: 펜스가 등급 모듈의 센 등급을 묻는다"
 assert_contains "$(mpsec '## 통합 리뷰어')" '그 줄을 결과 파일의 `## 리더가 할 것` 에 글자 그대로 옮겨 적는다' "merge-prep.md ## 통합 리뷰어: [모델 등급] 줄은 담당자가 결과 파일로 옮긴다(리더는 보내는 글을 읽지 않는다)"
 assert_contains "$(mpsec '## 통합 리뷰어')" '사유 줄을 같은 줄 끝에' "merge-prep.md ## 통합 리뷰어: 읽지 못한 사유를 [모델 등급] 줄에 붙여 옮긴다"
-RC="$ROOT/plugins/spec-distill/agents/relay-checker.md"
-assert_eq "$(fm "$RC" | grep -E '^tools:' )" "tools: Read, Grep, Glob" "relay-checker tools 는 Read, Grep, Glob 뿐"
-assert_eq "$(fm "$RC" | grep -cE '^(disallowedTools|allowed-tools|allowedTools):' || true)" "0" "relay-checker 에 거부 목록 · 오기 필드가 없다"
-for lit in 'You are the relay checker' 'You are responsible for' 'You are NOT responsible for' '확인 못 함 — <이유>' '판정: 일치'; do
-  assert_file_grep "$RC" "$lit" "relay-checker: $lit"
-done
-assert_eq "$(fm "$RC" | grep -c 'tag: relay_files$')" "1" "relay-checker 입력 칸 relay_files"
-for lit in '「문장 권장이 라벨 꼬리로 옮겨짐」' '「리더가 만든 질문의 라벨에 (권장)」' '라벨이 아니라 문장으로 냈는데 띄운 질문의 라벨에 「(권장)」 꼬리가 붙었으면 어긋남이다' \
-           '선택지(라벨이든 설명이든)에 「(권장)」 이 있으면 어긋남이다' 'skill 이 붙인 자리에만, 그 자리에 그대로 있는가' '리더 권장은 선택지 밖 의견 줄에만 쓴다' \
-           '돌려줄 값이 글자 그대로 같은가' '하위에게 돌려보낸 글에 글자 그대로 있는가' \
-           '꼬리를 뗀 라벨' '출처 없는 꼬리' '꼬리를 더해도 되는 두 경우' '둘 중 하나일 때만 일치' '꼬리는 일치이고'; do
-  assert_not_contains "$(cat "$RC")" "$lit" "옮김 대조: 옛 문장 없음 — $lit"
-done
-for lit in '3. 라벨 — 라벨이 글자 그대로 같은가 — 원문이 라벨에 붙인 추천 표시도 라벨의 일부다. 빠졌거나 원문에 없던 표시가 붙었으면 어긋남이다.' \
-           '4. 리더 의견이 선택지 설명 안으로 들어갔으면 어긋남이다(「리더 의견:」 은 선택지 밖 한 줄이다).' \
-           '5. 사용자 답 — 하위에게 돌려보낸 글에 원문 라벨 글자 그대로 있는가.' \
-           '리더 의견이 선택지 설명 안에 들어간 것만 어긋남이다.' \
-           '표시 없이 원문에 없는 선택지가 띄운 질문에 있어도 어긋남이다(원문에 없는 표시가 라벨에 붙은 것은 3 대로 본다)' \
-           'compares choices (count · order · labels verbatim, recommendation marks included)' \
-           '2. 순서 — 같은 차례인가.' '1. 선택지 수 — skill 원문과 띄운 질문의 선택지 수가 같은가.' \
-           '근거 없는 「리더가 만든 질문」 표시'; do
-  assert_contains "$(cat "$RC")" "$lit" "옮김 대조(양): $lit"
-done
-# 볼 것 1 · 2 · 「리더가 만든 질문」 문단 · 설명 줄도 줄 전체로 문다(부분 문자열은 끝 뒤에 덧붙인 부정을 통과시킨다).
-for line in '1. 선택지 수 — skill 원문과 띄운 질문의 선택지 수가 같은가.' \
-            '2. 순서 — 같은 차례인가.' \
-            'relay 파일에 「리더가 만든 질문」 으로 표시된 질문은 그 항목의 하위 원문에 질문도 선택지도 정말 없는지(보고만 있는지) 먼저 원문에서 확인하고, 확인될 때만 1–4 를 「리더가 만든 질문 — 대조 대상 아님」 으로 적고 5 는 그대로 본다. 리더 의견이 선택지 설명 안에 들어간 것만 어긋남이다. 원문에 질문이나 선택지가 있는데 그 표시가 붙었으면 1–4 를 그대로 대조하고 판정을 어긋남으로 내며 「근거 없는 「리더가 만든 질문」 표시」 라고 적는다 — 표시 없이 원문에 없는 선택지가 띄운 질문에 있어도 어긋남이다(원문에 없는 표시가 라벨에 붙은 것은 3 대로 본다).' \
-            '  compares choices (count · order · labels verbatim, recommendation marks included)' \
-            '3. 라벨 — 라벨이 글자 그대로 같은가 — 원문이 라벨에 붙인 추천 표시도 라벨의 일부다. 빠졌거나 원문에 없던 표시가 붙었으면 어긋남이다.' \
-            '4. 리더 의견이 선택지 설명 안으로 들어갔으면 어긋남이다(「리더 의견:」 은 선택지 밖 한 줄이다).' \
-            '5. 사용자 답 — 하위에게 돌려보낸 글에 원문 라벨 글자 그대로 있는가.'; do
-  grep -qxF -- "$line" "$RC" && ok "옮김 대조(줄 전체): $line" || no "옮김 대조 줄이 그대로가 아니다: $line"
-done
-assert_not_contains "$(cat "$RC")" '리더 것이라고 밝혀 두었는지' "AC9: 옛 문장 없음"
 assert_not_contains "$BODY" '다른 세션을 열어' "다른 세션을 열라는 말이 없다"
 # agent — 쓰기 도구 없음(Law 2) · 역할 문장 · 입력 칸
 assert_eq "$(fm "$AG" | grep -E '^tools:' )" "tools: Read, Grep, Glob" "agent tools 는 Read, Grep, Glob 뿐"
