@@ -1193,7 +1193,11 @@ unsure() {  # unsure <이름> <trio 의 이름> <라벨>
   assert_contains "$(cat "$T/gd.txt")" "$again" "AC39: $3 — 다시 합치라고 말한다"
   for k in x y; do assert_contains "$(cat "$T/gd.txt")" "$(g rev-parse --short=8 "v/n-$2-$k")" "AC39: $3 — 합친 자리 -$k 의 커밋을 댄다"; done
 }
-back_note="의 결정 기록 앞 줄을 커밋"
+back_note="의 결정 기록 앞 줄을 "   # 되돌림 알림의 두 문구(커밋 번호를 대는 것 · 정하지 못한 것)가 함께 쓰는 말
+unplaced() {  # unplaced <이름> <라벨> — t-both 의 기본 브랜치로 받고, 되돌림 알림이 어느 커밋 번호도 대지 않는다
+  GMAIN=v/n-t-both-main took "$1" "$2"
+  assert_eq "$(grep -F "$back_note" "$T/gd.txt")" "알림 · 과제 파일 $I1 의 결정 기록 앞 줄을 바꾸거나 지운 커밋이 있었으나 끝에 남은 변경이 없다(어느 커밋인지는 정하지 못했다 — 합친 자리(merge-base)가 여럿인 커밋을 지났다) — 받았다" "AC39: $2 — 알림이 커밋 번호를 대지 않고 정하지 못했다고 말한다"
+}
 # 두 갈래가 저마다 덧붙였다
 trio t-both "$FA" -- "$FA" "$FB" -- "$FA" "$MA" -- "$FA" "$MA" "$FB"
 joined t-both-same t-both "$FA" "$MA" "$FB"
@@ -1205,12 +1209,25 @@ into t-both-drop v/n-t-both-same v/n-t-both-main "$FA" "$FB" "$J1"
 GMAIN=v/n-t-both-main refused t-both-drop "그 브랜치에 기본 브랜치를 한 번 더 합침 — 기본 브랜치의 줄을 버림" "기본 브랜치 쪽 판(커밋 $(g rev-parse --short=8 v/n-t-both-main))의 줄 「${MA}」 이 끝 판에 그 차례로 없다"
 into t-both-turn v/n-t-both-same v/n-t-both-main "$FA" "$FB" "$MA"
 GMAIN=v/n-t-both-main refused t-both-turn "그 브랜치에 기본 브랜치를 한 번 더 합침 — 기본 브랜치의 줄 차례를 바꿈" "기본 브랜치 쪽 판(커밋 $(g rev-parse --short=8 v/n-t-both-main))의 줄 「${FB}」 이 끝 판에 그 차례로 없다"
-# 합친 자리가 하나이던 커밋이 갈라진 자리의 줄을 고쳤고 그 뒤 엇갈려 합쳤다 — 판정하지 않은 커밋은 부모의 판정을 잇는다
-nb t-both-edit v/n-t-both-x && rset "$FA 고침" "$FB" && nc "고침" && TX="$(g rev-parse HEAD)" || no "변이 브랜치 n-t-both-edit 를 만들지 못했다"
+# 갈라진 자리의 줄을 고쳤다 되돌린 이력이 엇갈려 합친 커밋을 지났다 — 판정하지 않은 커밋은 부모의 판정을 잇고, 알림은 어느 커밋인지 말하지 않는다
+nb t-both-edit v/n-t-both-x && rset "$FA 고침" "$FB" && nc "고침" || no "변이 브랜치 n-t-both-edit 를 만들지 못했다"
 into t-both-mend v/n-t-both-edit v/n-t-both-y "$FA 고침" "$MA" "$FB"
-into t-both-back v/n-t-both-mend v/n-t-both-main "$FA" "$MA" "$FB"; TY="$(g rev-parse HEAD)"
-GMAIN=v/n-t-both-main took t-both-back "엇갈려 합치기 앞에 고친 줄을 기본 브랜치를 한 번 더 합치며 되돌림"
-assert_contains "$(cat "$T/gd.txt")" "결정 기록 앞 줄을 커밋 ${TX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${TY:0:8})" "AC39: 사이의 커밋을 판정하지 않아도 고친 커밋과 되돌린 커밋이 알림 줄로 나온다"
+into t-both-back v/n-t-both-mend v/n-t-both-main "$FA" "$MA" "$FB"
+unplaced t-both-back "엇갈려 합치기 앞에 고친 줄을 기본 브랜치를 한 번 더 합치며 되돌림"
+nb t-both-undo v/n-t-both-mend && rset "$FA" "$MA" "$FB" && nc "보통 커밋이 되돌림" || no "변이 브랜치 n-t-both-undo 를 만들지 못했다"
+into t-both-calm v/n-t-both-undo v/n-t-both-main "$FA" "$MA" "$FB"
+assert_eq "$(g diff --name-only HEAD^1 HEAD -- "$I1")" "" "픽스처: t-both-calm — 다시 합친 merge 는 과제 파일을 고치지 않았다"
+unplaced t-both-calm "엇갈려 합친 뒤 보통 커밋이 되돌리고 기본 브랜치를 손 고침 없이 합침"
+nb t-both-sly v/n-t-both-same && rset "$FA 고침" "$MA" "$FB" && nc "보통 커밋이 고침" || no "변이 브랜치 n-t-both-sly 를 만들지 못했다"
+into t-both-late v/n-t-both-sly v/n-t-both-main "$FA 고침" "$MA" "$FB"
+assert_eq "$(g diff --name-only HEAD^1 HEAD -- "$I1")" "" "픽스처: t-both-late — 다시 합친 merge 는 과제 파일을 고치지 않았다"
+nb t-both-tidy v/n-t-both-late && rset "$FA" "$MA" "$FB" && nc "되돌림" || no "변이 브랜치 n-t-both-tidy 를 만들지 못했다"
+unplaced t-both-tidy "엇갈려 합친 뒤 보통 커밋이 고치고 기본 브랜치를 손 고침 없이 합친 다음 되돌림"
+nb t-both-once v/n-t-both-edit && rset "$FA" "$FB" && nc "되돌림" || no "변이 브랜치 n-t-both-once 를 만들지 못했다"
+into t-both-more v/n-t-both-once v/n-t-both-y "$FA" "$MA" "$FB"
+rset "$FA 또 고침" "$MA" "$FB" && nc "또 고침" && rset "$FA" "$MA" "$FB" && nc "또 되돌림" || no "변이 브랜치 n-t-both-more 에 커밋하지 못했다"
+into t-both-twice v/n-t-both-more v/n-t-both-main "$FA" "$MA" "$FB"
+unplaced t-both-twice "고쳤다 되돌린 뒤 엇갈려 합치고 또 고쳤다 되돌림"
 # 끝 판이 과제 파일을 지우거나 깨뜨렸다 — 합친 자리들의 기록이 서로 다르면 그것을 먼저 말하고 거절하지 않는다
 nb t-both-gone v/n-t-both-same && g rm -q -- "$I1" && nc "과제 파일 지움" || no "변이 브랜치 n-t-both-gone 을 만들지 못했다"
 unsure t-both-gone t-both "합친 자리가 둘이고 기록이 다름 — 끝 판이 과제 파일을 지움"
@@ -1243,7 +1260,7 @@ assert_not_contains "$(cat "$T/gd.txt")" "$back_note" "AC39: 처음 더한 커�
 nb c-cut v/n-c-one && nine "$FA" && nc "처음 더한 줄을 뺌" && CX="$(g rev-parse HEAD)" && nine "$FB" "$FA" && nc "되돌림" && CY="$(g rev-parse HEAD)" \
   && { g merge -q --no-ff --no-commit v/n-c-main > /dev/null 2>&1 || :; } && nine "$FB" "$FA" && nc "기본 브랜치를 합침" || no "변이 브랜치 n-c-cut 을 만들지 못했다"
 assert_eq "$(GMAIN=v/n-c-main gd n-c-cut E9)" "받음" "AC39: 처음 더한 커밋이 기준 — 합친 자리가 하나인 커밋이 줄을 뺐다 되돌림 — 받음"
-assert_contains "$(cat "$T/gd.txt")" "$back_note ${CX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${CY:0:8})" "AC39: 처음 더한 커밋이 기준 — 판정한 중간 커밋은 고친 커밋과 되돌린 커밋이 알림 줄로 나온다"
+assert_contains "$(cat "$T/gd.txt")" "의 결정 기록 앞 줄을 커밋 ${CX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${CY:0:8})" "AC39: 처음 더한 커밋이 기준 — 판정한 중간 커밋은 고친 커밋과 되돌린 커밋이 알림 줄로 나온다"
 # 같은 글자의 줄이 겹친다 — 기본 브랜치가 남긴 줄의 차례를 바꾼 끝 판도 판정하지 않는다
 trio t-one "$FA" "$FA" -- "$FA" "$FA" "$J1" -- "$MA" -- "$FA" "$J1" "$MA"
 joined t-one-turn t-one "$J1" "$MA" "$FA"
