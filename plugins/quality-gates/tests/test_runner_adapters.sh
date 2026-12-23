@@ -51,6 +51,58 @@ case_detect_cargo()  { mkw; : > "$W/Cargo.toml"; assert_eq "$(runners "$W")" "ca
 case_detect_make()   { mkw; printf 'test:\n\ttrue\n' > "$W/Makefile"; assert_eq "$(runners "$W")" "make" "Makefile test: → make"; rmw; }
 case_detect_npm_script() { mkw; printf '{"scripts":{"test":"node t.js"}}' > "$W/package.json"
   assert_eq "$(runners "$W")" "npm-script" "scripts.test → npm-script"; rmw; }
+# node — 이름이 *.test.mjs 이고 node:test 를 불러오며, 설치나 정해 둔 실행 방법이 필요 없는 파일만이다.
+nodetest() { mkdir -p "$W/$(dirname "$1")"; printf 'import test from "node:test";\n' > "$W/$1"; }
+case_detect_node() { mkw; nodetest tests/a.test.mjs
+  assert_eq "$(runners "$W")" "node" "node:test 를 불러오는 *.test.mjs → node"
+  assert_eq "$(bash "$RTS" detect "$W" | sed -n 's/^setup_cmd: //p')" "-" "준비 명령이 없다"
+  printf '{"type":"module","scripts":{"build":"x"},"dependencies":{}}' > "$W/package.json"
+  assert_eq "$(runners "$W")" "node" "설치할 것이 없는 package.json(빈 의존성 목록 포함)이면 그대로 node"; rmw; }
+case_detect_node_needs_node_test_import() { mkw; nodetest node_modules/x/b.test.mjs; mkdir -p "$W/tests"
+  local body
+  for body in '// was: import test from "node:test"' '/*\nimport test from "node:test";\n*/' 'const KIND = "node:test";' \
+              'const src = `import test from "node:test";`;' 'import { test } from "vitest"; // not "node:test"'; do
+    printf "$body\n" > "$W/tests/a.test.mjs"
+    assert_eq "$(runners "$W")" "" "불러오지 않는다: $body"
+  done
+  for body in 'import {\n  test,\n} from "node:test";' 'import { test }\n  from "node:test";' 'import { test,\n  it } from "node:test";' \
+              'import a from "node:assert/strict"; import test from "node:test";' 'import /* x */ test from "node:test";' \
+              "const { test } = await import('node:test');" '"use strict"; const t = require("node:test");' 'const u = "http://x"; import "node:test";'; do
+    printf "$body\n" > "$W/tests/a.test.mjs"
+    assert_eq "$(runners "$W")" "node" "불러온다: $body"
+  done
+  assert_eq "$(runners "$W/")" "node" "트리 경로 끝에 / 가 붙어도 같다"; rmw; }
+case_detect_node_skips_projects_with_setup() {
+  local body
+  for body in '{"dependencies":{"x":"1"}}' '{"devDependencies":{"x":"1"}}' '{"peerDependencies":{"x":"1"}}' '{"optionalDependencies":{"x":"1"}}' '{"workspaces":["packages/*"]}' '{not json'; do
+    mkw; nodetest packages/a/tests/a.test.mjs; printf '%s' "$body" > "$W/package.json"
+    assert_eq "$(runners "$W")" "" "루트 package.json 이 $body 면 node 가 맡지 않는다"; rmw
+  done
+  mkw; nodetest pkg/tests/a.test.mjs; printf '{"scripts":{"test":"node --import ./setup.mjs --test"}}' > "$W/pkg/package.json"
+  assert_eq "$(runners "$W")" "" "하위 패키지가 실행 방법을 정해 두었으면 node 가 맡지 않는다"
+  nodetest tests/b.test.mjs
+  assert_eq "$(runners "$W")" "node" "그 패키지 밖의 파일이 있으면 node 다"; rmw
+  mkw; nodetest pkg/tests/a.test.mjs; ln -s nowhere "$W/pkg/package.json"
+  local err; err=$(bash "$RTS" detect "$W" 2>&1 >/dev/null)
+  assert_eq "$(runners "$W")" "" "끊어진 링크인 package.json 은 없는 것으로 치지 않는다"
+  assert_contains "$err" "pkg/package.json 을 읽지 못했다(끊어진 링크)" "읽지 못한 package.json 과 그 이유를 알린다"; rmw
+  mkw; nodetest pkg/a.test.mjs; nodetest pkg/b.test.mjs; printf '{not json' > "$W/pkg/package.json"
+  err=$(bash "$RTS" detect "$W" 2>&1 >/dev/null)
+  assert_eq "$(grep -c 'pkg/package.json' <<<"$err")" "1" "같은 package.json 의 알림은 한 번만 낸다"; rmw
+  # 장치 파일이나 FIFO 는 열면 끝나지 않을 수 있다 — 열지 않는다. 연다면 5초 뒤 쓰는 쪽이 풀어 줘 이유 글자로 드러난다.
+  mkw; nodetest pkg/a.test.mjs; mkfifo "$W/pkg/package.json"
+  ( sleep 5; : > "$W/pkg/package.json" ) 2>/dev/null & local writer=$!
+  err=$(bash "$RTS" detect "$W" 2>&1 >/dev/null); kill "$writer" 2>/dev/null; wait "$writer" 2>/dev/null
+  assert_contains "$err" "pkg/package.json 을 읽지 못했다(일반 파일이 아니다)" "일반 파일이 아닌 package.json 은 열지 않는다"; rmw
+  mkw; nodetest pkg/a.test.mjs; printf '{"dependencies":{"x":"1"}}' > "$W/pkg/package.json"; mkdir -p "$W/tests"; ln -s ../pkg/a.test.mjs "$W/tests/a.test.mjs"
+  assert_eq "$(runners "$W")" "" "링크로 가리킨 파일은 맡지 않는다"; rmw; }
+case_detect_node_yields_to_bulk() { mkw; nodetest a.test.mjs
+  printf '{"scripts":{"test":"node --test"}}' > "$W/package.json"
+  assert_eq "$(runners "$W")" "npm-script" "scripts.test 가 있으면 npm-script 가 맡는다"
+  rm "$W/package.json"; printf 'test:\n\tnode --import ./s.mjs --test\n' > "$W/Makefile"
+  assert_eq "$(runners "$W")" "make" "Makefile test: 가 있으면 make 가 맡는다"
+  rm "$W/Makefile"; : > "$W/Cargo.toml"
+  assert_eq "$(runners "$W")" "cargo" "Cargo.toml 이 있으면 cargo 가 맡는다"; rmw; }
 case_detect_zero() { mkw; local out rc; out=$(bash "$RTS" detect "$W"); rc=$?
   assert_eq "$rc:$out" "0:" "어댑터 0개는 빈 출력 + exit 0"; rmw; }
 case_detect_polyglot() { mkw; : > "$W/go.mod"; : > "$W/Cargo.toml"; mkdir -p "$W/tests"; : > "$W/tests/test_a.py"
@@ -64,8 +116,8 @@ case_detect_malformed_package_json_is_loud() { mkw; printf '{not json' > "$W/pac
   assert_contains "$err" "파싱에 실패" "package.json 파손을 알린다"; rmw; }
 case_granularity_table() {
   local r out=""
-  for r in pytest unittest shell jest vitest go cargo make npm-script; do out="$out$r=$(bash "$RTS" granularity "$r") "; done
-  assert_eq "$out" "pytest=file unittest=file shell=file jest=file vitest=file go=package cargo=bulk make=bulk npm-script=bulk " "입도 표"
+  for r in pytest unittest shell jest vitest node go cargo make npm-script; do out="$out$r=$(bash "$RTS" granularity "$r") "; done
+  assert_eq "$out" "pytest=file unittest=file shell=file jest=file vitest=file node=file go=package cargo=bulk make=bulk npm-script=bulk " "입도 표"
   bash "$RTS" granularity rspec >/dev/null 2>&1; assert_eq "$?" "2" "미지 러너는 exit 2"
 }
 case_R22_detect_imports_no_repo_module() { mkw; printf '{"scripts":{"test":"node t.js"}}' > "$W/package.json"
@@ -82,7 +134,7 @@ case_adapter_count_claims_match() {
     claimed=$(sed -E 's/.*러너 어댑터 ([0-9]+)종.*/\1/' <<<"$hit")
     [ "$claimed" = "$n" ] || { bad=1; echo "    불일치 ${claimed}≠${n}: ${hit:0:110}"; }
   done < <(grep -rnE "러너 어댑터 [0-9]+종" "$PLUGIN_ROOT" --include='*.md' --include='*.sh' --include='*.py' 2>/dev/null | grep -v '/CHANGELOG.md:')
-  [ "$n" -eq 9 ] && ok "닫힌 집합 9종" || no "닫힌 집합 파싱 n=$n"
+  [ "$n" -eq 10 ] && ok "닫힌 집합 10종" || no "닫힌 집합 파싱 n=$n"
   [ "$found" -gt 0 ] && [ "$bad" -eq 0 ] && ok "어댑터 개수 주장 ${found}곳 일치" || no "어댑터 개수 주장 불일치 또는 0건(found=$found)"
 }
 
@@ -183,7 +235,8 @@ case_cargo_target_dir_is_per_tree() {
 }
 for c in case_detect_pytest case_detect_unittest case_detect_pytest_declared case_detect_shell \
          case_detect_jest case_detect_vitest case_detect_go case_detect_cargo case_detect_make \
-         case_detect_npm_script case_detect_zero case_detect_polyglot case_detect_js_ambiguous_is_loud \
+         case_detect_npm_script case_detect_node case_detect_node_needs_node_test_import \
+         case_detect_node_skips_projects_with_setup case_detect_node_yields_to_bulk case_detect_zero case_detect_polyglot case_detect_js_ambiguous_is_loud \
          case_detect_malformed_package_json_is_loud case_R22_detect_imports_no_repo_module case_granularity_table case_adapter_count_claims_match \
          case_R14_tree_without_adapter_is_unrun case_R3_missing_toolchain_is_unrun \
          case_R3_setup_failure_is_unrun case_R3_exit_127_is_unrun case_R4_other_exit_is_error_not_unrun \
