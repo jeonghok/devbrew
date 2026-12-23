@@ -308,6 +308,10 @@ roadmap: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md
 ## 지휘 기록
 
 - spec 승인 · 2026-12-23 · 「열린 지적 4개를 두고 진행 · 리더로 — 로드맵 PR 머지까지」
+- 계획 검토 · 2026-12-23 · 계획 둘 승인 · 실행 방식 「Subagent-driven」 · PR 수 「둘로」
+- 설계에 없던 결정 · 2026-12-23 · 사용자에게 보이고 그대로 간다: 새 파일 셋(scripts/deferral.py · references/deferrals.md · references/single-roadmap.md) · 명령 handoff-confirm · 15줄은 표로 옮긴 뒤 묻기
+- 설계에 없던 결정 · 2026-12-23 · 돌려보내 고침: 걸음 3 의 자리 놓기는 하나짜리 로드맵에만(설계 「제약」 과 어긋났다) · 로드맵용 worktree 는 만든 자리에서 git 이 막히면 리더 worktree 안쪽에 다시 만든다(계획 커밋 ea287f7e3)
+- 계획 순서 · 2026-12-23 · 계획 1 feature/single-spec-conductor → 머지 뒤 계획 2 feature/single-spec-conductor-entry(기본 브랜치에서)
 
 ## 결정 기록
 
@@ -328,6 +332,7 @@ roadmap: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md
 - docreview 계수 — spec-distill-59ec298a/2026-12-23-single-spec-conductor-design-1f9b2881b82f2ad2 r1: advice_new=4 · advice_repeat=1 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-12-23-single-spec-conductor-design-1f9b2881b82f2ad2 r2: advice_new=5 · advice_repeat=6 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-12-23-single-spec-conductor-design-1f9b2881b82f2ad2 r3: advice_new=3 · advice_repeat=7 · mc_preexisting_new=0
+- 계획 검토 · 결정 · 2026-12-23 · 실행 방식과 PR 수 — 「Subagent-driven」 · 「둘로」
 
 ### Deferred to plan
 
