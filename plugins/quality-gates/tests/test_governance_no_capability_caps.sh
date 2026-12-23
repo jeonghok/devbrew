@@ -162,6 +162,10 @@ fi
 
 assert_not_contains "$(cat "$CLAUDE_MD")" '모든 훅에 kill switch' "옛 kill switch 글머리가 없다"
 
+assert_contains "$(cat "$CLAUDE_MD")" 'skill 은 도중에 압축돼도 끝까지 간다' "원칙: skill 은 압축돼도 끝까지 간다"
+assert_contains "$(grep -F 'skill 은 도중에 압축돼도 끝까지 간다' "$CLAUDE_MD")" '(docs/plugin-authoring.md)' "그 원칙 줄이 가이드를 가리킨다"
+assert_contains "$(cat "$AUTHORING")" '## skill 의 크기와 압축' "원칙이 가리키는 절이 가이드에 있다"
+
 AUTH6="$(cat "$AUTHORING")"
 TREE6="$(awk '/^```$/{n++; next} n==1' "$AUTHORING")"
 assert_contains "$TREE6" '# 필수 키는 name 하나 — version · description · author 를 빼면 claude plugin validate 가 경고' "가이드 plugin.json 주석"
