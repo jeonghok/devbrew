@@ -77,6 +77,12 @@ elif kind == "ghost-output":
     t = re.sub(r"(?m)^산출물: .*$", "산출물: src/e2/none.md", t)
 elif kind == "seen":
     t = t.replace("끝 — ", "본 실패: tests/test_x.py::test_a\n미리 받은 답: Task 1 의 이름 — 옛 이름을 쓴다\n끝 — ")
+elif kind == "unread":
+    t = t.replace("끝 — ", "본 실패:\n미리 받은 답: 자리만 적음\n끝 — ")
+elif kind == "nothing":
+    t = t.replace("끝 — ", "본 실패: 없음\n미리 받은 답: 없음\n끝 — ")
+elif kind == "unread-late":
+    t = t.rstrip("\n") + "\n본 실패:\n"
 elif kind == "rulings":
     long = "Ruling: R-9 — " + "가" * 60
     t = t.replace("끝 — ", "Ruling: 이 줄은 메모로 쓴 글이다\n" + "".join("Ruling: R-%d — 판정 %d\n" % (i, i) for i in range(1, 8)) + long + "\n끝 — ")
@@ -198,6 +204,18 @@ assert_contains "$(cat "$T/out.txt")" "- 결과 받음 · 2026-11-20 · 「imple
 assert_eq "$(grep -c '^알림: 담당자가 적은 본 실패(기계가 확인한 것이 아니다): tests/test_x.py::test_a$' "$T/out.txt")" "1" "알림: 본 실패 줄을 그대로 보이고 담당자가 적은 글임을 밝힌다"
 assert_eq "$(grep -c '^알림: 담당자가 적은 미리 받은 답(기계가 확인한 것이 아니다): Task 1 의 이름 — 옛 이름을 쓴다$' "$T/out.txt")" "1" "알림: 미리 받은 답 줄"
 assert_eq "$(jr feature/tm-e1 implement-plan-1-1.md)" "0" "알림: 양성 대조 — 그 줄이 없는 결과 파일"
+same() { grep -v -e '^브랜치: ' -e '^아직 안 올라옴 — ' "$1"; }   # 어느 브랜치를 읽었나를 뺀 출력
+same "$T/out.txt" > "$T/plain.txt"
+# 꼴이 틀린 두 줄은 알리기만 하고 「없음」 은 없는 줄과 같다(AC44) — 견줌은 그 줄이 없는 결과 파일의 출력이다
+variant "$GOOD" unread mutate "$W/$R1" unread && variant "$GOOD" nothing mutate "$W/$R1" nothing && variant "$GOOD" unread-late mutate "$W/$R1" unread-late \
+  || no "변이 브랜치 unread · nothing · unread-late 를 만들지 못했다"
+assert_eq "$(jr v/unread implement-plan-1-1.md)" "0" "AC44: 이름 없는 본 실패 · 꼴 틀린 미리 받은 답 — rc 0"
+assert_eq "$(same "$T/out.txt" | grep -v -e '^알림: 「본 실패」 줄에' -e '^알림: 「미리 받은 답」 줄의')" "$(cat "$T/plain.txt")" "AC44: 두 알림 줄 말고는 그 줄이 없을 때와 출력이 같다"
+assert_eq "$(grep -cxF '알림: 「본 실패」 줄에 이름이 없어 읽지 않았다' "$T/out.txt")" "1" "AC44: 본 실패 알림"
+assert_eq "$(grep -cxF '알림: 「미리 받은 답」 줄의 꼴이 달라 읽지 않았다(`미리 받은 답: <자리> — <답>`): 미리 받은 답: 자리만 적음' "$T/out.txt")" "1" "AC44: 미리 받은 답 알림이 그 줄을 보인다"
+assert_eq "$(jr v/nothing implement-plan-1-1.md)" "0" "AC44: 「없음」 두 줄 — rc 0"
+assert_eq "$(same "$T/out.txt")" "$(cat "$T/plain.txt")" "AC44: 「없음」 두 줄 — 출력이 그 줄이 없을 때와 같다"
+reject unread-late "줄 뒤에 기계 줄이 있다" "AC44: 「끝」 줄 뒤의 이름 없는 본 실패"
 assert_not_contains "$(cat "$T/out.txt")" "담당자가 적은" "알림: 그 줄이 없으면 알림도 없다"
 variant "$GOOD" rulings mutate "$W/$R1" rulings || no "변이 브랜치 rulings 를 만들지 못했다"
 assert_eq "$(jr v/rulings implement-plan-1-1.md)" "0" "첫머리: 판정 줄이 많아도 rc 0"

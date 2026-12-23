@@ -153,7 +153,7 @@ assert_eq "$(line 3)" "원자료: ${B}:${TM}/intent/original.md 2–4행" "과�
 assert_eq "$(line 4)" "읽을 것: ${E1}/INTENT.md · ${E1}/design.md · ${E1}/plan-1.md" "과제: 읽을 것"
 assert_eq "$(line 5)" "쓸 것: ${E1}/results/implement-plan-1-1.md" "과제: 쓸 것은 시도 1"
 assert_eq "$(line 6)" "맞추는 명령: python3 ${S}/roadmap_write.py job sync --result ${E1}/results/implement-plan-1-1.md --role worker --bundle-at ${B} --job-at ${J}" "과제: 맞추는 명령(U8)"
-assert_eq "$(line 7)" "쓸 때: 결과 파일의 글 줄은 기계 줄 머리로 시작하지 않는다(들여 쓴 목록의 수용 기준 줄도 기계 줄로 읽힌다) · 글은 「끝」 줄 앞에 쓴다" "c7a: 쓸 것 아래 기계 줄 머리 줄"
+assert_eq "$(line 7)" "쓸 때: 결과 파일의 글 줄은 기계 줄 머리로 시작하지 않는다(들여 쓴 목록의 수용 기준 줄도 기계 줄로 읽힌다) · 글은 「끝」 줄 앞에 쓴다 · \`본 실패:\` · \`미리 받은 답:\` 은 줄 맨 앞에서 시작하고, 없으면 쓰지 않는다" "c7a: 쓸 것 아래 기계 줄 머리 줄"
 assert_eq "$(line 8)" "막히면: 막힘 파일 ${E1}/results/BLOCKED.md 을 형식 정본의 꼴로 쓰고 과제 브랜치에 커밋 · push 한다" "c7b: 쓸 것 아래 막힘 파일 줄"
 assert_eq "$(line 9)" "역할 문서 (${B}):" "과제: implement 의 기본 역할은 worker"
 assert_eq "$(sed -n '10,$p' "$T/job.txt" | head -n "$(g show "$B:${RD}worker/CLAUDE.md" | wc -l | tr -d ' ')")" "$(g show "$B:${RD}worker/CLAUDE.md")" "과제: 역할 문서의 글"
@@ -291,6 +291,9 @@ attempt put "$E1/results/implement-plan-1-2.md" "$(head_of 2 "$B")"
 job --job E1 --stage implement --plan 1 > /dev/null
 assert_eq "$(line 5)" "쓸 것: ${E1}/results/implement-plan-1-2.md" "쓸 것: 머리가 온전하고 끝 줄 없는 시도 2 는 잇는다(양성 대조)"
 assert_contains "$(line 4)" "plan-1.md · ${E1}/results/implement-plan-1-1.md · " "쓸 것: 시도 2 를 이으면 앞 시도는 시도 1"
+attempt put "$E1/results/implement-plan-1-2.md" "$(head_of 2 "$B"; printf '본 실패:\n미리 받은 답: 자리만\n')"
+job --job E1 --stage implement --plan 1 > /dev/null
+assert_eq "$(line 5)" "쓸 것: ${E1}/results/implement-plan-1-2.md" "AC44: 꼴이 틀린 본 실패 · 미리 받은 답 줄이 있는 끝나지 않은 시도는 잇는다"
 attempt put "$E1/results/implement-plan-1-2.md" "$(head_of 2 nothere)"
 job --job E1 --stage implement --plan 1 > /dev/null
 assert_eq "$(line 5)" "쓸 것: ${E1}/results/implement-plan-1-3.md" "쓸 것: bundle_at 이 커밋 꼴이 아닌 시도는 읽지 못함 — 다음 번호(C6)"

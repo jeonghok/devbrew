@@ -76,7 +76,7 @@ if python3 -m pytest --version >/dev/null 2>&1; then
   push_base
   put tests/test_x.py $'def test_a():\n    assert 1 == 2\n\ndef test_b():\n    assert True\n\ndef test_c():\n    assert 0'
   resfile jobs/J1/results/implement-1.md "본 실패: tests/test_x.py::test_c" "본 실패: tests/test_x.py::test_gone" "글 한 줄"
-  resfile jobs/J1/results/implement-2.md "글뿐"
+  resfile jobs/J1/results/implement-2.md "본 실패: 없음" "글뿐"
   put jobs/J1/results/broken.md "머리가 없는 글"
   branch_with feature/sn
   plain="$(mc --branch feature/sn)"; plain_rc=$?
@@ -89,7 +89,7 @@ if python3 -m pytest --version >/dev/null 2>&1; then
   assert_eq "$(printf '%s\n' "$out" | grep -n -F -x -- "$SEEN_LINE" | cut -d: -f1)" "$(( $(printf '%s\n' "$out" | grep -n '^판정: ' | cut -d: -f1) - 1 ))" "본 실패: 알림 줄은 판정 줄 바로 앞이다"
   assert_not_contains "$out" "경합" "본 실패: 알림에 「경합」 이 없다"
   out="$(mc --branch feature/sn --result jobs/J1/results/implement-2.md)"; rc=$?
-  assert_eq "$rc $(printf '%s\n' "$out" | grep -c '^- 알림: 담당자가 결과 파일에 적은 실패')" "$plain_rc 0" "본 실패: 적은 실패가 없으면 알림 줄이 없다"
+  assert_eq "$rc $(printf '%s\n' "$out" | grep -c '^- 알림: 담당자가 결과 파일에 적은 실패')" "$plain_rc 0" "본 실패: 적은 실패가 없거나 「없음」 이면 알림 줄이 없다"
   for bad in jobs/J1/results/none.md jobs/J1/results/broken.md; do
     out="$(mc --branch feature/sn --result "$bad")"; rc=$?
     assert_eq "$rc" "$plain_rc" "본 실패: 읽지 못해도 종료 코드는 같다(${bad})"
