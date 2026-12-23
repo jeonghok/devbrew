@@ -22,11 +22,11 @@ E1 은 계획 셋 = PR 셋이다(결정 B26). 이 문서는 계획 3 이다.
 
 - 대조: `check_bundle_coverage.py --plan <설계문서> <이 계획> --acs "AC10 · AC11 · AC12 · AC13 · AC14 · AC20 · AC24 · AC25"`.
 - 걸친 AC 는 구현 보고에서 「구현됨 — 계획 3 몫」 으로 적는다.
-- **이 계획은 계획 2 가 머지된 뒤에 구현한다.** 계획 2 의 화면(`frame.js` · `view_*.js` · `main.js` 의 화면 고르기)은 이 계획을 쓸 때 아직 구현 중이었다. 그 부분은 계획 2 문서의 Interfaces 를 약속으로 삼아 썼다 — Task 1 이 머지된 코드와 견준다.
+- **이 계획은 계획 2 가 머지된 뒤에 구현한다.** 이름 · 인자 · 꼴은 계획 2 의 PR #495 브랜치(`feature/lookout-screen-shell`)의 코드와 견줘 적었다(2026-12-23). 머지될 때까지 그 코드가 더 바뀔 수 있어 Task 1 이 머지된 코드와 한 번 더 견준다.
 
 ## 사용자가 정한 것
 
-계획을 쓰기 전에 물은 네 가지와 계획 검토 때 정한 화면 글이다(2026-12-22 — 리더 세션에서 받은 답). 설계문서의 `## 결정 기록` 에는 계획 2 가 머지된 뒤 리더가 넣는다.
+B40 – B44 는 2026-12-22, B55 – B58 은 2026-12-23 에 리더 세션에서 받은 답이다. 설계문서의 `## 결정 기록` 에는 계획 2 가 머지된 뒤 리더가 넣는다. 그 사이의 번호(B45 – B54)는 설계문서에 이미 있다 — 이 계획에 닿는 것은 머지 수의 B48 · B49 · B51 – B53 과 역할 이름의 B54(「리더」)다.
 
 | 결정 | 정한 것 | 과제 |
 |---|---|---|
@@ -35,6 +35,10 @@ E1 은 계획 셋 = PR 셋이다(결정 B26). 이 문서는 계획 3 이다.
 | B42 | 수집기 출력의 에픽마다 스펙 · 계획을 읽은 자리(`docs_at` — 브랜치 이름과 커밋)를 싣고 출력 꼴 번호(`schema`)를 3 으로 올린다 | Task 3 · Task 5 |
 | B43 | 에픽 팝업은 herdr 의 대화창이 아니라 Lookout 화면 안에 뜨는 창으로 그린다 — 설계 §8 의 「herdr 의 대화창으로 뜨고」 는 「화면 가운데에 창으로 뜨고」 가 된다 | Task 15 |
 | B44 | 화면 글 둘을 바꾼다 — 간트의 상태 글은 단계 낱말을 그대로 쓰고(「완료 · 4일 걸림」 → 「머지됨 · 4일 걸림」), 방향의 묶음 이름 「목표와 까닭」 · 「정한 것과 까닭」 은 「목표와 이유」 · 「정한 것과 이유」 로 쓴다 | 「화면 글 목록」 · Task 8 · Task 12 |
+| B55 | GitHub 조회가 끊겨 로드맵의 이슈 일부를 받지 못했으면 앞에서 받은 목록을 그대로 보인다. 수집기 출력의 로드맵마다 답을 다 받았는지 알리는 칸(`issues_read`)을 더한다 — 에픽의 `prs_read` 와 같은 규칙. 앞에서 받은 것이 없으면 「연결된 이슈와 PR 이 없습니다」 라고 하지 않는다. 출력 꼴 번호는 B42 의 3 하나로 간다 | Task 3 · Task 10 |
+| B56 | 에픽 화면의 세션 목록은 상태 · 이름 · 역할 · 모델만 있는 짧은 줄로 따로 그린다. 세션 화면의 아홉 칸 표는 옮기지 않는다 | Task 10 · Task 14 |
+| B57 | 어색한 표시 넷을 고친다 — ① 수집기의 사유를 평소 쓰는 말로 ② 세션의 마지막 답에 보이는 마크다운 기호 ③ Lookout 을 닫은 뒤 남는 Dock 배지 ④ 폴더가 없는 머신의 세션에서 끝나지 않는 「불러오는 중」 | ① Task 3-1 · ② – ④ Task 3-2 |
+| B58 | 다른 명령과 함께 쓰는 사유 글은 고치지 않고, Lookout 에는 쉬운 한 줄과 볼 곳(`/spec-distill:roadmap-status`)만 보인다. 에픽 단계의 근거 글(`epics[].reason`)은 받은 그대로 둔다 | Task 3-1 |
 
 실행 방식은 Subagent-driven 이다(사용자 답 · 2026-12-22). 구현은 계획 2 가 머지된 뒤 새 구현 담당자 세션이 한다.
 
@@ -47,6 +51,8 @@ E1 은 계획 셋 = PR 셋이다(결정 B26). 이 문서는 계획 3 이다.
 | team 형식 로드맵을 열었을 때의 목록 | 계획 2 · 설계 §8 | Task 13 |
 | 머지 수가 전체 수를 넘을 때 간트의 진하기(결정 B35 — `board.js` 의 `mergeCount` 를 쓴다) | 계획 2 | Task 11 |
 | `## 미룸` 의 계획 3 행 — 문서 보기가 `.git` 안을 읽는 것 · 본문 크기 | 설계 `## 미룸` | Task 2(결정 B40 · B41) |
+| `## 미룸` 의 두 행 — 화면에 남은 어색한 것 넷 · GitHub 조회가 중간에 끊기면 로드맵의 이슈가 빠지는 것 | 설계 `## 미룸` | Task 3-1 · Task 3-2(결정 B57 · B58) · Task 3 · Task 10(결정 B55) |
+| 계획 2 의 코드와 어긋난 이름 · 인자 · 꼴 일곱 | PR #495 통합 리뷰의 계획 3 몫 | Task 1 의 표 · Task 3 · 4 · 7 · 10 · 11 · 13 |
 | 문서마다 읽을 작업 트리 또는 git 리비전을 경로와 함께 넘긴다. 방향 · 본문 · 목차가 같은 사본을 읽는다 | 설계 `### Deferred to plan` 의 참고 지적(be6276ae) | Task 3(결정 B42) · Task 5(본문 하나를 받아 방향 · 본문 · 목차가 함께 쓴다) |
 | 선이 겹치지 않게 하는 방법(연결점 · 통로 배정)은 계획이 정한다 | 같은 절의 참고 지적(e77cdb2c) | Task 9 |
 | 간트의 빈 기간 · 방향 절을 무엇으로 확인하는지(AC12 · AC13) | 같은 절의 첫 줄(2e6610eb) | Task 11 · Task 6 의 시험 |
@@ -60,7 +66,7 @@ E1 은 계획 셋 = PR 셋이다(결정 B26). 이 문서는 계획 3 이다.
 계획 2 의 Global Constraints 가 그대로 선다. 아래는 그 가운데 이 계획이 닿는 것과 더하는 것이다.
 
 - 화면은 세션에 입력을 보내지 않는다. 링크는 `https://github.com/` 로 시작하는 주소만 연다. 사용자의 `keys.json` 과 herdr 레이아웃 파일을 고치지 않는다(§11 · §5).
-- 화면이 밖으로 하는 일은 계획 2 의 셋 그대로다. ① `main.js` 의 한 자리에서 `exec` 로 `python3` 를 부른다 — 이 계획은 그 한 자리로 수집기의 `doc` 명령도 부른다 ② herdr 의 명령 넷을 `run` 으로 부른다 ③ 링크를 연다. 링크를 여는 자리는 `ui.js` 안의 둘이다: 계획 2 의 `link()` 와, 문서 본문 속 링크를 받는 `markdown()`. 둘 다 `safeUrl` 을 거친다.
+- 화면이 밖으로 하는 일은 계획 2 의 셋 그대로다. ① `main.js` 의 한 자리에서 `exec` 로 `python3` 를 부른다 — 이 계획은 그 한 자리로 수집기의 `doc` 명령도 부른다 ② herdr 의 명령 셋(`agent.focus` · `terminal.peek` · `mod.open`)을 `run` 으로 부른다 ③ 링크를 연다. 링크를 여는 자리는 `ui.js` 안의 둘이다: 계획 2 의 `link()` 와, 문서 본문 속 링크를 받는 `markdown()`. 둘 다 `safeUrl` 을 거친다.
 - 화면은 문서 파일을 직접 읽지 않는다(§11). `readTextFile` 로 읽는 것은 계획 2 의 시작 글(`boot.py`) 하나다.
 - 문서는 믿지 않는 입력이다. 마크다운은 `ui.js` 의 `markdown()` 한 자리에서만 그리고, 그 자리는 HTML 을 그리지 않는다(`raw_html(false)`). 문서의 글을 명령 인자로 쓰지 않는다 — 수집기에 넘기는 경로 · 브랜치 · 커밋은 수집기 출력에서 온 값이고, 인자 하나씩 글자 그대로 간다(셸을 거치지 않는다).
 - mod 원본 폴더에는 직접 쓴 코드와 직접 그린 아이콘만 둔다(AC18). 그래프 배치와 시간축도 직접 쓴다. 시안(`~/.claude/sdd-mirror/artifact-dashboard/herdr-mod/`)은 참고만 하고 코드 · 아이콘을 옮기지 않는다. 남이 만든 herdr mod 를 들여와 돌려 보지 않는다.
@@ -76,12 +82,14 @@ E1 은 계획 셋 = PR 셋이다(결정 B26). 이 문서는 계획 3 이다.
 - 새 모듈 `route.js` · `docs.js` · `docsections.js` · `graph.js` · `timeline.js` 는 `herdr` · `gpui-kit` · `gpui-base` 를 import 하지 않는다 — node 가 그대로 읽는다.
 - 화면에 보이는 글은 모두 `words.js` 에 둔다. 글은 아래 「화면 글 목록」 을 따른다 — 평소 쓰는 말로 짧게, GitHub · Claude Code · herdr 가 이미 쓰는 말은 그대로. 이 레포 문서의 말투(칸 · 꼴 · 까닭 · 싣다)와 지어낸 낱말은 화면에 쓰지 않는다.
 - 테스트는 화면 글을 글자로 물지 않는다. 자료에서 온 값(번호 · 이름 · 수 · 경로)과 동작(차례 · 갈래 · 빈 값)을 본다. 글쓰기 규칙 문서나 문구를 고정하는 장치를 만들지 않는다.
+- `test_lookout_mod_files.py` 는 주석까지 센다 — mod 의 `.js` 주석에 `run` · `exec` · `props` · `href` · `fetch` 를 낱말로 쓰면 실패한다.
+- `lookout_main.test.mjs` 와 `lookout_views.test.mjs` 는 `herdr` · `gpui-kit` · `gpui-base` 를 가짜로 바꿔 끼운다. 가짜에 없는 이름을 화면 코드가 import 하면 두 파일이 통째로 실패한다. 새 이름(`TextView` · `ScrollHandle` · `Tabs` · `Tab` · `Accordion` 다섯 · `PathBuilder`)을 처음 들이는 과제가 두 파일의 가짜에 그 이름을 더하고(`init` 이 `cx.focus_handle()` 을 부르면 가짜 `cx` 에도), 화면 코드를 고친 과제는 두 파일을 함께 돌린다.
 - 경로 · 기본 브랜치 · 브랜치 이름 · 모델 이름을 코드에 박지 않는다(C1). 판 번호를 코드 · 테스트 · 문서에 숫자로 박지 않는다 — 판은 `plugin.json` 에서 읽는다.
 - 수집기 쪽 규칙은 계획 1 과 같다: 읽기만 한다 · 읽지 못해도 종료 코드 0 과 사유 · 파이썬은 `sys.executable` 로 · 파일은 `encoding="utf-8"` 로.
 - 모든 실패에 대비하지 않는다(`docs/plugin-authoring.md`). 이 계획이 적은 갈래만 만든다.
 - 판 올림: `plugins/spec-distill/.claude-plugin/plugin.json` 의 판을 그때 기본 브랜치의 판보다 minor 하나 위로 올리고 `CHANGELOG.md` 머리에 적는다(Task 16). 구현을 시작하기 전에 기본 브랜치를 합친다.
-- 테스트는 과제마다 그 과제의 테스트 파일만 돌린다. 전체 스위트는 과제에 넣지 않는다 — 머지 전에 지휘자가 한 번 돌린다. 하위 agent 에게 보내는 글에 아래 줄을 그대로 싣는다:
-  「전체 스위트는 `python3 <spec-distill 설치본>/scripts/suite_lock.py run --lock <지휘자가 준 suite-lock 경로> --owner <이름> --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'` 으로만 돌린다. 과제 안에서는 돌리지 않는다.」
+- 테스트는 과제마다 그 과제의 테스트 파일만 돌린다. 전체 스위트는 과제에 넣지 않는다 — 머지 전에 리더가 한 번 돌린다. 하위 agent 에게 보내는 글에 아래 줄을 그대로 싣는다:
+  「전체 스위트는 `python3 <spec-distill 설치본>/scripts/suite_lock.py run --lock <리더가 준 suite-lock 경로> --owner <이름> --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'` 으로만 돌린다. 과제 안에서는 돌리지 않는다.」
 - 구현 커밋마다 `Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md` 트레일러를 단다. 커밋 설명은 한국어, `type` · `scope` 는 영어다.
 - 새 테스트는 작업 트리 · `~/.claude` · herdr 홈(`~/.config/herdr-app`) · 고정 `/tmp` 경로를 건드리지 않는다. 임시 폴더는 `TMPDIR` 아래에 만들고 끝날 때 비운다.
 - 실제 herdr 창에 띄우고 herdr 홈에 쓰는 걸음은 Task 17 하나다. 띄우기 전에 리더에게 알린다. 띄운 덮개 · 탭은 그 걸음이 끝나면 바로 닫고, herdr 홈에 넣은 폴더는 치울지 남길지 리더에게 묻는다 — 답을 받기 전에는 지우지 않는다.
@@ -116,31 +124,36 @@ E1 은 계획 셋 = PR 셋이다(결정 B26). 이 문서는 계획 3 이다.
 | `main.js`(고침) | 길 둘을 더한다 · 문서 본문을 받아 간직한다 · 에픽 팝업 · 접고 펴기 | 예 |
 | `frame.js`(고침) | 옆줄의 로드맵 · 에픽 항목에 누르기 | 예(그리기) |
 | `view_board.js`(고침) | 로드맵 한 줄을 그리는 조각을 내보낸다 · 카드에 누르기 | 예(그리기) |
-| `ui.js`(고침) | 탭 줄 · 접는 줄 · 마크다운 한 자리 · 단계 색 · 세션 한 줄 | 예(그리기) |
-| `store.js`(고침) | 아는 출력 꼴 번호(Task 3) | 아니오 |
+| `ui.js`(고침) | 탭 줄 · 접는 줄 · 마크다운 한 자리 · 단계 막대와 범례(홈에서 옮김) · 짧은 세션 줄 | 예(그리기) |
+| `view_home.js`(고침) | 단계 막대와 범례를 `ui.js` 에서 들여온다(Task 10) | 예(그리기) |
+| `view_sessions.js` · `sessions.js`(고침) | 마지막 답의 마크다운 기호 떼기 · 「불러오는 중」 의 조건(Task 3-2) | 예(그리기) · 아니오 |
+| `store.js`(고침) | 아는 출력 꼴 번호 · 이슈와 기본 브랜치의 앞 값 잇기(Task 3) | 아니오 |
+| `boot.py`(고침) | 수집기를 찾지 못한 이유의 글(Task 3-1) | — |
 | `words.js`(고침) | 화면 글 | 아니오 |
 | `icons/*.svg`(더함) | 탭 · 문서 · 닫기 · 확대 · 축소에 쓸 것 | — |
 
 그 밖:
 
-- `plugins/spec-distill/scripts/lookout_doc.py` — `.git` 과 크기(Task 2). `lookout_epics.py` · `lookout_collect.py` — `docs_at` 과 출력 꼴 번호(Task 3).
-- `plugins/spec-distill/tests/` — 새 `lookout_route.test.mjs` · `lookout_docs.test.mjs` · `lookout_docsections.test.mjs` · `lookout_graph.test.mjs` · `lookout_timeline.test.mjs` · `fixtures/lookout/bodies.json`, 고침 `test_lookout_mod_check.py` · `test_lookout_mod_files.py` · `test_lookout_doc.py` · `test_lookout_epics.py` · `test_lookout_collect.py` · `lookout_store.test.mjs` · `fixtures/lookout/seed.json`.
+- `plugins/spec-distill/scripts/lookout_doc.py` — `.git` 과 크기(Task 2). `lookout_epics.py` · `lookout_github.py` · `lookout_collect.py` — `docs_at` · `issues_read` · 출력 꼴 번호(Task 3)와 사유 글(Task 3-1). `lookout_sessions.py` · `lookout_doc.py` · `gh_repo.py` — 사유 글(Task 3-1).
+- `plugins/spec-distill/tests/` — 새 `lookout_route.test.mjs` · `lookout_docs.test.mjs` · `lookout_docsections.test.mjs` · `lookout_graph.test.mjs` · `lookout_timeline.test.mjs` · `fixtures/lookout/bodies.json`, 고침 `test_lookout_mod_check.py` · `test_lookout_mod_files.py` · `test_lookout_doc.py` · `test_lookout_epics.py` · `test_lookout_collect.py` · `test_lookout_github.py` · `test_lookout_sessions.py` · `test_gh_repo.py` · `lookout_store.test.mjs` · `lookout_sessions.test.mjs` · `lookout_main.test.mjs` · `lookout_views.test.mjs` · `fixtures/lookout/seed.json`.
 - `plugins/spec-distill/README.md` · `CHANGELOG.md` · `.claude-plugin/plugin.json`(Task 16).
-- 로드맵 E1 블록의 경로 예약에 없는 파일: 위의 mod 폴더 · 테스트 · `lookout_doc.py` · `lookout_epics.py` · `lookout_collect.py` · `CHANGELOG.md` · `plugin.json`. 예약에 있는 파일: `README.md`.
+- 로드맵 E1 블록의 경로 예약에 없는 파일: 위의 mod 폴더 · 테스트 · `lookout_doc.py` · `lookout_epics.py` · `lookout_github.py` · `lookout_sessions.py` · `lookout_collect.py` · `gh_repo.py` · `CHANGELOG.md` · `plugin.json`. 예약에 있는 파일: `README.md`.
 
 ## 자료의 꼴
 
-**수집기 출력** — 계획 2 의 꼴(`schema` 2)에서 하나가 달라진다(Task 3 · 결정 B42): `schema` 가 3 이고 `epics[]` 에 `docs_at` 이 더해진다.
+**수집기 출력** — 계획 2 의 꼴(`schema` 2)에서 달라지는 것(Task 3 · 결정 B42 · B55): `schema` 가 3 이고 `epics[]` 에 `docs_at`, `roadmaps[]` 에 `issues_read` 가 더해진다.
 
 ```
 epics[].docs_at = { branch, commit }
                   수집기가 그 에픽의 스펙 · 계획을 실제로 읽은 자리. 상태 계산이 고른 끝 커밋이 있으면 머지되지 않은
                   첫 브랜치의 이름과 그 커밋, 없으면(모두 머지됨 · 브랜치 없음) 레포의 기본 브랜치 이름과 그 커밋
+roadmaps[].issues_read = 이 로드맵 문서가 가리키는 이슈 번호 모두에 GitHub 의 답을 받았으면 true(번호가 없어도 true).
+                  묻지 않았거나 하나라도 답을 받지 못했거나 로드맵 문서를 읽지 못했으면 false
 ```
 
 **문서 명령의 출력**(계획 1 그대로) — `{ schema, ok: true, text, source: { kind: "worktree", path } | { kind: "commit", commit } }` 또는 `{ schema, ok: false, reason }`.
 
-**화면 안의 값** — 계획 2 의 `Term` · `MachineState` · `Session` 에 아래를 더한다.
+**화면 안의 값** — 계획 2 의 `Term` · `MachineState` · `Session` 에 아래를 더한다. 그리고 `MachineState` 의 로드맵에는 `store.js` 가 `issues_unread: true` 를 붙일 수 있다 — 이슈의 답을 다 받은 적이 한 번도 없다(에픽의 `prs_unread` 와 같은 뜻).
 
 ```
 RoadmapRef = { machine, common, roadmap }     machine  머신 이름(이 컴퓨터는 null)
@@ -181,7 +194,7 @@ SEED.bodies = { "<레포 상대경로>": <문서 명령의 출력> }       그 �
 
 ## 화면 글 목록
 
-계획 3 이 만드는 화면에 보이는 글 전부다. 계획 2 의 목록에 있는 글(단계 다섯 · 머지 수 · 세션의 상태와 역할 · PR 표지 · 「이전 내용을 보여 줍니다」 · 「일부를 읽지 못했습니다」 · 「지휘하던 세션이 지금은 없습니다」 · 「브랜치로 짐작」 · 「확인할 수 없음」)은 그대로 쓰고 여기 다시 적지 않는다. 「출처」 가 「설계」 인 글은 설계문서의 글 그대로이고, 「계획」 인 글은 이 계획이 지은 것이다. `<…>` 는 자료에서 온 값이다.
+계획 3 이 만드는 화면에 보이는 글 전부다. 계획 2 의 목록에 있는 글(단계 다섯 · 머지 수의 다섯 꼴 — 「PR 머지 수 모름」 포함 · 세션의 상태와 역할 · PR 표지 · 「이전 내용을 보여 줍니다」 · 「일부를 읽지 못했습니다」 · 「지휘하던 세션이 지금은 없습니다」 · 「브랜치로 짐작」 · 「확인할 수 없음」)은 그대로 쓰고 여기 다시 적지 않는다. 「출처」 가 「설계」 인 글은 설계문서의 글 그대로이고, 「계획」 인 글은 이 계획이 지은 것이다. `<…>` 는 자료에서 온 값이다.
 
 ### 로드맵 화면
 
@@ -200,16 +213,18 @@ SEED.bodies = { "<레포 상대경로>": <문서 명령의 출력> }       그 �
 | 개요 · 절 제목 | 흐름 그림 — 먼저 끝나야 하는 에픽 | 늘 | 계획(설계 §8 의 「흐름 그림(의존)」 을 풀어 씀) |
 | 개요 · 그림의 상자 | `<에픽 번호>` `<제목>` · `<단계 낱말 그대로>` | 에픽마다 | 설계 |
 | 개요 · 절 제목 | 이 로드맵의 세션 | 늘 | 설계 |
+| 개요 · 세션 줄 | `<상태>` · `<이름>` · `<역할>` · `<모델>` | 세션마다. 지휘 세션도 같은 줄 | 계획(에픽 화면의 줄 — 사용자 결정 B56 — 을 로드맵 개요에도 쓴다. 낱말은 계획 2 의 글) |
 | 개요 · 세션 | 이 로드맵에서 열린 세션이 없습니다 | 없을 때 | 계획 |
 | 개요 · 절 제목 | 이슈와 PR | 늘 | 설계 |
 | 개요 · 이슈 | #`<번호>` `<제목>` · 열림 · 닫힘 | 로드맵 문서가 가리키는 이슈마다 | 설계(낱말은 GitHub) |
-| 개요 · 이슈와 PR | 연결된 이슈와 PR 이 없습니다 | 둘 다 없을 때 | 계획 |
+| 개요 · 이슈와 PR | 연결된 이슈와 PR 이 없습니다 | 이슈와 모든 에픽의 PR 답을 받았고 둘 다 없을 때만 | 계획 · 사용자 결정 B55 |
+| 개요 · 이슈와 PR | GitHub 확인 중 · GitHub 을 읽지 못했습니다 — `<이유>` · GitHub 에서 일부를 읽지 못했습니다 — `<이유>` · 확인할 수 없음 | 답을 다 받은 적이 없고 보일 이슈가 없을 때 | 계획 2 의 글(쓰는 자리는 사용자 결정 B55) |
 | 타임라인 · 범례 | 설계 · 계획 · 구현 · 완료 · PR | 늘 | 설계(네 조각) · 「PR」 은 계획 |
 | 타임라인 · 버튼 | 확대 · 축소 | 늘 | 계획 |
 | 타임라인 · 눈금 | `<월>`/`<일>` · 오늘 | 늘 | 계획 |
 | 타임라인 · 상태 글 | `<단계 낱말>` · `<n>`일 걸림 | 완료 칸의 에픽이고 마지막 머지 시각을 알 때 | 사용자 결정 B44(아래 「설계의 글 → 바꾼 글」) |
 | 타임라인 · 상태 글 | `<단계 낱말>` · 끝난 때 모름 | 완료 칸의 에픽인데 머지 시각을 읽지 못했을 때 | 설계 |
-| 타임라인 · 상태 글 | `<단계 낱말>` · PR `<m>`/`<t>` 머지(계획 2 의 머지 수 네 꼴) | 구현 칸의 에픽 | 설계 |
+| 타임라인 · 상태 글 | `<단계 낱말>` · PR `<m>`/`<t>` 머지(계획 2 의 머지 수 다섯 꼴) | 구현 칸의 에픽 | 설계 |
 | 타임라인 · 상태 글 | `<단계 낱말>` — `<에픽 번호>` 다음 | 대기 칸의 에픽이고 끝나지 않은 의존이 있을 때 | 설계 |
 | 타임라인 · 상태 글 | `<단계 낱말>` | 그 밖 | 설계 |
 | 타임라인 · PR 줄 | #`<번호>` `<열림 · 머지됨 · 닫힘>` — GitHub 링크 | 에픽에 귀속한 PR 마다 | 계획(낱말은 GitHub · 계획 2 의 PR 표지) |
@@ -251,12 +266,13 @@ SEED.bodies = { "<레포 상대경로>": <문서 명령의 출력> }       그 �
 | 탭 | 개요 · 스펙 · 계획 · 세션 | 늘 | 설계(§8) |
 | 빈 화면 | 이 에픽을 찾을 수 없습니다 | 보던 에픽이 자료에서 사라졌을 때 | 계획 |
 | 개요 · 절 제목 | 방향 · 로드맵에서의 자리 · 진행 순서 · 받는 것 · 넘기는 것 · 아키텍처 · 맡은 세션 | 늘 | 설계(§8) · 「로드맵에서의 자리」 · 「진행 순서」 · 「아키텍처」 는 계획이 줄인 것 |
-| 개요 · 진행 순서 | 스펙 · 계획 `<n>`개 · 태스크 `<n>`개 · PR #`<번호>` `<상태>`(GitHub 링크) · 머지 `<m>`/`<t>` | 있는 것만. 스펙 · 계획이 없으면 그 상자에 「아직 없음」 | 계획(무엇을 보일지는 설계 §8 · 머지 수는 계획 2 의 글) |
+| 개요 · 진행 순서 | 스펙 · 계획 `<n>`개 · 태스크 `<n>`개 · PR #`<번호>` `<상태>`(GitHub 링크) · 머지 수(계획 2 의 다섯 꼴) | 있는 것만. 스펙 · 계획이 없으면 그 상자에 「아직 없음」 | 계획(무엇을 보일지는 설계 §8 · 머지 수는 계획 2 의 글) |
 | 개요 · 진행 순서 | `<월>`/`<일>` 씀 · `<월>`/`<일>` 승인 | 스펙의 날짜를 알 때 | 계획 |
 | 개요 · 받는 것 · 넘기는 것 | `<문서에 적힌 줄 그대로>`(글자 그대로 — 굵게 · 코드 표시를 풀지 않는다) | 줄마다 | 설계 |
 | 개요 · 받는 것 · 넘기는 것 | 적힌 것이 없습니다 | 줄이 없을 때 | 계획 |
 | 개요 · 아키텍처 | 이 스펙에는 그림이 없습니다. 스펙에 그림이 실리면 이 자리에 보입니다 | 늘 | 설계 |
 | 개요 · 맡은 세션 | 이 에픽을 맡은 세션이 없습니다 | 없을 때 | 계획 |
+| 개요 · 세션 — 세션 줄 | `<상태>` · `<이름>` · `<역할>` · `<모델>`, 브랜치 이름으로 이은 것이면 「브랜치로 짐작」 | 세션마다 | 사용자 결정 B56 · 「브랜치로 짐작」 은 설계 §7 |
 | 스펙 | 아직 스펙이 없습니다 | 스펙도 묶음도 없을 때 | 계획 |
 | 스펙 | 아직 스펙이 없어 에픽 묶음을 보여 줍니다 | 스펙이 없고 묶음이 있을 때 | 계획 |
 | 계획 · 접는 칸 | `<파일 이름>` · 태스크 `<n>`개 · `<월>`/`<일>` | 계획마다 | 계획(접는 칸과 태스크 목록은 설계 §8) |
@@ -267,7 +283,7 @@ SEED.bodies = { "<레포 상대경로>": <문서 명령의 출력> }       그 �
 | 세션 · 절 제목 | 맡은 세션 · 이 단계로 본 근거 · 브랜치 · PR | 늘 | 설계(§8) |
 | 세션 · 근거 | `<수집기가 준 근거 그대로>` | 있을 때. 없으면 「적힌 근거가 없습니다」 | 설계 · 「적힌 근거가 없습니다」 는 계획 |
 | 세션 · 브랜치 | `<브랜치 이름>` · `<커밋 앞 8자>` | 브랜치마다. 끝 커밋이 없으면 「아직 없음」 | 계획 |
-| 세션 · PR | 이 에픽에 연결된 PR 이 없습니다 | 귀속한 PR 이 없을 때 | 계획 |
+| 세션 · PR | 이 에픽에 연결된 PR 이 없습니다 | PR 답을 받았고(`prs_unread` 가 아니다) 귀속한 PR 이 없을 때. 답을 받은 적이 없으면 「이슈와 PR」 과 같은 글 | 계획 |
 
 ### 에픽 팝업
 
@@ -276,6 +292,10 @@ SEED.bodies = { "<레포 상대경로>": <문서 명령의 출력> }       그 �
 | 머리 | `<에픽 번호>` `<제목>` · `<단계 낱말>` | 늘 | 설계 |
 | 버튼 | 크게 열기 | 늘 | 설계 |
 | 버튼 | 닫기 | 늘(Esc 키와 바깥 누르기로도 닫힌다) | 계획 |
+
+### 수집기가 준 사유
+
+「일부를 읽지 못했습니다 — 」 · 「문서를 열 수 없습니다 — 」 · 「GitHub 을 읽지 못했습니다 — 」 뒤에 붙는 글이다. 지금 글과 바꿀 글은 Task 3-1 의 표에 있다(사용자 결정 B57 · B58).
 
 ### 설계의 글 → 바꾼 글
 
@@ -286,9 +306,6 @@ SEED.bodies = { "<레포 상대경로>": <문서 명령의 출력> }       그 �
 | 「완료 · 4일 걸림」(§8 간트의 상태 글 예) | 「머지됨 · 4일 걸림」 — 단계 낱말을 그대로 쓴다 | §3 이 「카드와 간트의 상태 글에는 컨트롤 플레인이 낸 단계 낱말을 그대로 적는다」 고 적는다. 「완료」 는 칸 이름이고 단계 낱말은 「머지됨」 · 「끝남」 이다 |
 | 「목표와 까닭」(§9 방향의 묶음 이름) | 「목표와 이유」 | 평소 쓰는 말로 |
 | 「정한 것과 까닭」(§9) | 「정한 것과 이유」 | 평소 쓰는 말로 |
-
----|---|---|
-| 「완료 · 4일 걸림」(§8 간트의 상태 글 예) | 「머지됨 · 4일 걸림」 — 단계 낱말을 그대로 쓴다 | §3 이 「카드와 간트의 상태 글에는 컨트롤 플레인이 낸 단계 낱말을 그대로 적는다」 고 적는다. 「완료」 는 칸 이름이고 단계 낱말은 「머지됨」 · 「끝남」 이다. 보드 카드도 단계 낱말을 쓴다 |
 
 ---
 
@@ -301,21 +318,22 @@ SEED.bodies = { "<레포 상대경로>": <문서 명령의 출력> }       그 �
 - [ ] **Step 1: 계획 2 가 머지된 기본 브랜치를 합쳤는지 확인**
 
 Run: `git fetch origin` 뒤 `git rev-list --count HEAD..origin/HEAD` 와 `git ls-files plugins/spec-distill/herdr/lookout/frame.js`
-Expected: `0` 과 그 파일 한 줄. 아니면 멈추고 지휘자에게 알린다 — 계획 2 가 아직 머지되지 않았다.
+Expected: `0` 과 그 파일 한 줄. 아니면 멈추고 리더에게 알린다 — 계획 2 가 아직 머지되지 않았다.
 
 - [ ] **Step 2: 계획 2 의 실제 코드를 그 계획의 Interfaces 와 견준다**
 
 | 볼 곳 | 있어야 하는 것 |
 |---|---|
-| `main.js` | `this.route` 가 `{ view, pick }` 꼴 · `go(route, cx)` · `jump(주소)` · `peek(주소)` · `this.states`(머신 → MachineState) · 화면이 받는 `view.sessions` · `exec(` 가 한 자리 · `START` 와 `SEED.pick` 을 읽는 자리 |
+| `main.js` | `this.route` 가 `{ view, pick }` 꼴 · `go(route, cx)`(지금은 `{ view, pick }` 만 남긴다) · `init` 의 `START` 검사(`float` 와 `SCREENS` 밖이면 던진다) · `VIEWS` · `render` 끝의 빈 화면 제목 `W.screens[this.route.view]` · `close(cx)` · `dock(view)` · `jump(주소)` · `peek(주소)` · `this.states`(머신 → MachineState) · 화면이 받는 `view.sessions` · `exec(` 가 한 자리 · `START` 와 `SEED.pick` 을 읽는 자리 |
 | `frame.js` | 옆줄이 레포 › 로드맵 › 에픽을 그리는 자리(누르기는 없다) |
 | `view_home.js` · `view_inbox.js` · `view_board.js` · `view_sessions.js` | 저마다 `render(t, view)` 하나를 내보낸다 |
-| `ui.js` | `SIZE` · `icon` · `machineMark(t, id, machine, path)` · `section(t, scope, title, right, body)` · `statusDot(t, status)` · `link(t, id, label, url)` · `prChip(t, id, pr)`. `.href(` 는 한 자리 |
-| `board.js` | `COLUMNS` · `columnOf(stage)` · `mergeCount(epic, cut)` → `{ merged, total, over, atLeast }` 또는 null · `stageBar(roadmaps)` · `lanes(states, list)` |
-| `sessions.js` | `sessions` · `counts` · `conductorGone(repo, roadmap, list)` · `grouped` |
-| `github.js` · `store.js` | `safeUrl(url)` · `KNOWN_SCHEMA` · `problemsOf(state, repo)` |
-| `tests/test_lookout_mod_check.py` | `check(seed, start, break_main=False)` · `only(seed, …)` · `FIXTURE` · `EMPTY` |
-| `tests/test_lookout_mod_files.py` | 순수 모듈 목록 · `ALLOWED_HERDR` · 명령 넷 · `exec` 는 `main.js` 의 `"python3"` 하나 · `.href(` 한 자리 · `props()` 는 `overlay` 하나 |
+| `ui.js` | `SIZE` · `icon` · `machineMark(t, id, machine, path)` · `section(t, scope, title, right, body)` · `statusDot(t, status)` · `link(t, id, label, url)` · `prChip(t, id, pr, now)` · `stageColor(t, column)` · `mergeText(m)`(다섯 꼴, `mergeCount` 가 null 이면 null) · `repoName(repo)`. `.href(` 는 한 자리 |
+| `view_home.js` · `view_board.js` · `view_sessions.js` 의 내보내지 않는 함수 | `stageLegend(t, counts)` · `stageBarOf(t, counts)` · `lane(t, key, it)` · `card(t, epic)` · `pending(view, s)` · `nameCell(t, s, depth)` |
+| `board.js` | `COLUMNS` · `columnOf(stage)` · `mergeCount(epic, cut)` → `{ merged, total, over, atLeast }` 또는 null. `merged` 는 null 일 수 있다(모름 — 결정 B48) · `stageBar(roadmaps)` · `lanes(states, list)` |
+| `sessions.js` | `sessions` · `counts` · `conductorGone(repo, roadmap, list)` · `sessionGroups(list, states)`(`grouped` 는 `github.js` 의 것이다) |
+| `github.js` · `store.js` | `safeUrl(url)` · `KNOWN_SCHEMA` · `problemsOf(state, repo)` · 에픽의 `prs_unread` · 머신의 `github_notes[<common>]` |
+| `tests/test_lookout_mod_check.py` | `check(seed, start, break_main, poison_words, stub_views)` · `only(seed, …)` · `FIXTURE` · `EMPTY` |
+| `tests/test_lookout_mod_files.py` | 순수 모듈 목록 · `ALLOWED_HERDR` · 도우미 `sources()` · 명령 셋 · `exec` 는 `main.js` 의 `"python3"` 하나 · `.href(` 한 자리 · `props()` 는 `overlay` 하나 |
 
 Expected: 모두 있다. 이름이나 꼴이 다르면 멈추고, 다른 것마다 「약속 → 실제」 로 보고한다.
 
@@ -355,6 +373,7 @@ Expected: 모두 그렇다.
 - Produces: `lookout_doc.MAX_DOC_BYTES = 1048576`. `read_doc` 의 돌려주는 꼴은 그대로이고 거절하는 경우가 둘 는다.
   1. `rel` 의 조각 가운데 대소문자를 가리지 않고 `.git` 인 것이 있으면 거절한다(규칙 1 에 더한다 — 작업 폴더 길과 커밋 길 모두에 선다). 작업 폴더 길에서는 링크를 다 푼 실제 경로를 그 작업 폴더의 맨 위에서 본 조각에도 같은 규칙을 건다 — 레포 안에 둔 링크(`docs/x.md → ../.git/config`)로 넘어가지 못한다(결정 B40).
   2. 본문이 `MAX_DOC_BYTES` 바이트를 넘으면 읽지 않고 거절한다. 작업 폴더 길은 파일 크기로, 커밋 길은 `git cat-file -s <blob>` 의 크기로 본다. 사유에 크기와 한도를 적는다.
+  - 두 사유의 글: 「.git 안의 파일은 열지 않습니다: <경로>」 · 「문서가 너무 큽니다 — <크기>바이트(한도 <한도>바이트)」.
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
 
@@ -441,19 +460,26 @@ git commit -m "fix(spec-distill): Lookout 문서 보기가 .git 안과 너무 �
 
 ---
 
-### Task 3: 수집기 — 에픽의 문서를 읽은 자리와 출력 꼴 번호
+### Task 3: 수집기 — 문서를 읽은 자리 · 이슈의 답을 다 받았는지 · 출력 꼴 번호
 
-**AC:** AC24 의 「어느 판을 읽었는지」 가 수집기가 본 사본과 같게 한다 · 설계 `### Deferred to plan` 의 참고 지적(be6276ae) — 사용자 결정 B42.
+**AC:** AC24 의 「어느 판을 읽었는지」 가 수집기가 본 사본과 같게 한다 · 설계 `### Deferred to plan` 의 참고 지적(be6276ae) — 사용자 결정 B42 · B55.
 
 **Files:**
-- Modify: `plugins/spec-distill/scripts/lookout_epics.py` · `plugins/spec-distill/scripts/lookout_collect.py` · `plugins/spec-distill/herdr/lookout/store.js`
-- Test: `plugins/spec-distill/tests/test_lookout_epics.py` · `plugins/spec-distill/tests/test_lookout_collect.py` · `plugins/spec-distill/tests/lookout_store.test.mjs` · `plugins/spec-distill/tests/test_lookout_mod_check.py` · `plugins/spec-distill/tests/fixtures/lookout/seed.json`
+- Modify: `plugins/spec-distill/scripts/lookout_epics.py` · `plugins/spec-distill/scripts/lookout_github.py` · `plugins/spec-distill/scripts/lookout_collect.py` · `plugins/spec-distill/herdr/lookout/store.js`
+- Test: `plugins/spec-distill/tests/test_lookout_epics.py` · `plugins/spec-distill/tests/test_lookout_github.py` · `plugins/spec-distill/tests/test_lookout_collect.py` · `plugins/spec-distill/tests/lookout_store.test.mjs` · `plugins/spec-distill/tests/test_lookout_mod_check.py` · `plugins/spec-distill/tests/fixtures/lookout/seed.json`
 
 **Interfaces:**
 - Produces: `lookout_epics.docs_at(block: dict, atlas: dict) -> { "branch": <브랜치 이름>, "commit": <커밋> }` 와, 그 값을 실은 `epics[].docs_at` — `_epic` 이 스펙 · 계획을 실제로 읽은 자리 하나다(`tree = b["tip"] or atlas["default_commit"]`).
   - 블록에 끝 커밋(`b["tip"]`)이 있으면: `branch_states` 를 받은 차례로 보아 머지되지 않았고(`merged` 가 비었다) 끝 커밋이 있는 첫 항목의 브랜치 이름과, `b["tip"]`. 상태 계산(`roadmap_status.py`)이 `b["tip"]` 을 고르는 그 항목이다 — 끝 커밋이 같은 브랜치가 여럿이어도 차례로 가른다.
   - 끝 커밋이 없으면(브랜치가 모두 머지됐다 · 결정 기록의 머지 기록으로 끝났다 · 브랜치가 아직 없다): 레포의 기본 브랜치 이름(`atlas["default_branch"]`)과 `atlas["default_commit"]`. 기본 브랜치를 모르면 두 값이 null 이다.
 - Produces: `lookout_collect.SCHEMA = 3` · `store.js` 의 `KNOWN_SCHEMA = 3`.
+- Produces: `lookout_github.read(…)` 의 결과에 `issues_answered: [번호]` — GitHub 이 답한 이슈 번호. 이슈 · PR · 「없는 번호」 라는 답이 모두 든다. 끊겨서 묻지 못한 번호는 들지 않는다. 여러 질의의 것을 이어 붙인다.
+- Produces: `roadmaps[].issues_read: bool` — `gh` 를 받았고, 로드맵 문서를 읽었고, 그 문서의 이슈 번호가 모두 `issues_answered` 에 있을 때만 참. 번호가 하나도 없으면 참이다. `issues_answered` 가 없는 `gh` 는 빈 것으로 본다.
+- Produces: `store.js` 의 `accept` 가 로드맵의 이슈를 이렇게 정한다. 지금의 `lost` 로 이슈를 가르던 자리를 이 규칙이 대신한다(레포의 `github` 칸은 그대로 `lost` 를 쓴다).
+  1. `issues_read` 가 참이면 이번 값.
+  2. 아니고 앞 로드맵이 있으며 그 로드맵에 `issues_unread` 가 없으면 앞 목록 그대로.
+  3. 그 밖에는 앞 목록과 이번 목록을 번호로 합쳐(같은 번호는 이번 것) 번호 차례로 두고 `issues_unread: true` 를 붙인다.
+- Produces: `store.js` 의 `acceptRepo` 가 앞 값을 잇는 칸(`name` · `top` · `github_url`)에 `default_branch` · `default_commit` 을 더한다 — null 로 오면 앞에서 받은 값을 쓴다. 문서를 청할 자리(Task 5)가 한 번의 실패로 사라지지 않는다.
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
 
@@ -494,29 +520,324 @@ def test_docs_at_rule(self):                                 # 상태 계산이 
     self.assertEqual(le.docs_at({}, {"default_branch": None, "default_commit": None}), {"branch": None, "commit": None})
 ```
 
-파일 머리에 `import lookout_doc as ld` 를 더한다.
+파일 머리에 `import lookout_doc as ld` 를 더한다. 같은 묶음에 이슈의 답을 보는 시험을 더한다.
 
-- `test_lookout_collect.py` 의 `schema` 를 2 로 보는 자리 넷을 3 으로 고친다.
-- `lookout_store.test.mjs` 의 「더 큰 번호」 시험이 `KNOWN_SCHEMA + 1` 을, 「더 작은 번호」 가 `KNOWN_SCHEMA - 1` 을 쓰게 고친다(숫자를 박지 않는다).
-- `fixtures/lookout/seed.json` 의 `schema` 를 3 으로 고치고 에픽마다 `docs_at` 을 넣는다 — 위 규칙대로: 머지되지 않은 브랜치가 있는 에픽은 그 가운데 첫 브랜치와 그 끝 커밋, 머지된 에픽(`E1` · `E8`)과 브랜치가 없는 에픽은 기본 브랜치와 `default_commit`. `test_lookout_mod_check.py` 에서 `only(FIXTURE, schema=3)` 을 「더 큼」 으로 쓰는 자리는 4 로, 「더 작음」 은 2 로 고친다.
+```python
+def test_issues_read_only_when_every_number_was_answered(self):     # 결정 B55 — BETA 의 문서는 #41 · #337 을 가리킨다
+    issue = {"number": 41, "title": "t", "state": "OPEN", "url": "https://github.com/o/r/issues/41"}
+    def got(answered, rel=rm(BETA)):
+        gh = {"by_number": {}, "by_branch": {}, "issues": {41: issue} if 41 in answered else {}, "issues_answered": answered}
+        item = self.entry(rel, gh=gh)[0]
+        return item["issues_read"], [i["number"] for i in item["issues"]]
+    self.assertEqual(got([41, 337]), (True, [41]))                   # 337 은 PR 이거나 없는 번호 — 답은 받았다
+    self.assertEqual(got([41]), (False, [41]))                       # 337 을 묻기 전에 끊겼다
+    self.assertEqual(got([]), (False, []))
+    self.assertEqual(got([], rm(ALPHA)), (True, []))                 # 가리키는 번호가 없다
+    self.assertIs(self.entry()[0]["issues_read"], False)             # GitHub 을 묻지 않았다
+```
+
+`test_lookout_github.py` — `test_missing_issue_is_absent` 가 있는 묶음에 더한다.
+
+```python
+def test_issues_answered_counts_every_answer(self):                 # 결정 B55
+    issue = {"__typename": "Issue", "number": 4, "title": "이슈", "state": "OPEN", "url": "https://github.com/o/r/issues/4"}
+    body = response(i0=issue, i1={"__typename": "PullRequest"}, i2=None)
+    body["errors"] = [self.not_found("i2", 998)]
+    self.answer(body, rc=1)
+    self.assertEqual(sorted(self.read(issues=[4, 9, 998])["issues_answered"]), [4, 9, 998])
+```
+
+같은 파일의, 뒤 질의가 멈춰 `cut` 이 0 보다 큰 것을 보는 시험에는 이슈 번호를 첫 질의와 멈춘 질의에 하나씩 두고 `issues_answered` 에 첫 질의의 번호만 드는지 보는 단언을 더한다.
+
+`lookout_store.test.mjs` — 도우미 `doc` 에 `issues_read`(기본값은 `github_state` 가 `"ok"` 인가, 두 로드맵 모두) · `default_branch` · `default_commit` 을 덮어쓰는 칸을 더한다. 「a failed github read keeps …」 시험은 다 읽은 수집을 손으로 만들며 `prs_read = true` 를 넣는다 — 같은 자리에서 그 로드맵의 `issues_read` 도 true 로 한다.
+
+```js
+const road = (state) => [state.doc.repos[0].roadmaps[0].issues.map((i) => i.number), state.doc.repos[0].roadmaps[0].issues_unread === true];
+
+test("a cut read keeps the issue list received before", () => {                              // 결정 B55
+  const first = accept(null, doc({ issues: [{ number: 5 }, { number: 6 }] }), { github: true, at: 1 });
+  const cut = accept(first, doc({ issues: [{ number: 5 }], issues_read: false }), { github: true, at: 2 });
+  assert.deepEqual(road(cut), [[5, 6], false]);
+  assert.deepEqual(road(accept(cut, doc({ issues: [{ number: 5 }] }), { github: true, at: 3 })), [[5], false]);   // 다 받았으면 이번 값
+});
+
+test("issues never fully received stay marked until a full answer", () => {                  // 결정 B55 — 모르는 것이다
+  const first = accept(null, doc({ issues: [{ number: 6 }], issues_read: false }), { github: true, at: 1 });
+  assert.deepEqual(road(first), [[6], true]);
+  const more = accept(first, doc({ issues: [{ number: 5 }], issues_read: false }), { github: true, at: 2 });
+  assert.deepEqual(road(more), [[5, 6], true]);
+  const silent = accept(more, doc({ issues: [], github: null, github_state: "skipped" }), { github: false, at: 3 });
+  assert.deepEqual(road(silent), [[5, 6], true]);
+  assert.deepEqual(road(accept(silent, doc({ issues: [] }), { github: true, at: 4 })), [[], false]);
+  assert.deepEqual(road(accept(null, doc({ issues: [], issues_read: undefined }), { github: true, at: 1 })), [[], true]);   // 옛 수집기 — 칸이 없다
+});
+
+test("the default branch and commit stay when a collection does not name them", () => {      // 문서를 청할 자리를 잃지 않는다
+  const first = accept(null, doc({}), { github: true, at: 1 });
+  const repo = accept(first, doc({ default_branch: null, default_commit: null }), { github: true, at: 2 }).doc.repos[0];
+  assert.deepEqual([repo.default_branch, repo.default_commit], ["main", "c0ffee"]);
+  const moved = accept(first, doc({ default_commit: "beef" }), { github: true, at: 2 }).doc.repos[0];
+  assert.equal(moved.default_commit, "beef");
+});
+```
+
+- 출력 꼴 번호를 글자로 적은 자리를 찾아 고친다: `git grep -nE '"schema"\]?[:,] ?2|schema: 2|schema=[0-9]|KNOWN_SCHEMA' -- plugins/spec-distill/tests`. 지금 값을 뜻하는 2 는 3 으로, 「더 큼」 을 뜻하는 `only(FIXTURE, schema=3)` 은 4 로 고친다. 「더 작음」 의 `schema=1` 은 그대로 두고, `KNOWN_SCHEMA + 1` 처럼 셈으로 적은 자리도 그대로 둔다.
+- `only` 가 옛 꼴을 만드는 자리(`doc["schema"] < 2` 면 `prs_read` 를 뺀다)에 하나를 더한다: `doc["schema"] < 3` 이면 `docs_at` 과 `issues_read` 를 뺀다. `only(…, github="failed")` 는 로드맵의 `issues` 를 비우고 `issues_read` 를 false 로 한다. `only(FIXTURE, schema=2)` 를 「바로 앞 꼴」 로 홈 · 보드 점검에 더한다.
+- `fixtures/lookout/seed.json` 의 `schema` 를 3 으로 고치고 로드맵마다 `issues_read`(GitHub 을 읽지 못한 `lab` 의 레포만 false)를, 에픽마다 `docs_at` 을 넣는다 — 위 규칙대로: 머지되지 않은 브랜치가 있는 에픽은 그 가운데 첫 브랜치와 그 끝 커밋, 머지된 에픽(`E1` · `E8`)과 브랜치가 없는 에픽은 기본 브랜치와 `default_commit`.
 
 - [ ] **Step 2: 실패를 확인한다**
 
-Run: `python3 -m unittest plugins/spec-distill/tests/test_lookout_epics.py -k docs_at`
-Expected: FAIL — `KeyError: 'docs_at'`.
+Run: `python3 -m unittest plugins/spec-distill/tests/test_lookout_epics.py -k docs_at -k issues_read` 와 `node --test plugins/spec-distill/tests/lookout_store.test.mjs`
+Expected: FAIL — `KeyError: 'docs_at'` · `KeyError: 'issues_read'`, store 는 새 시험 셋이 FAIL.
 
 - [ ] **Step 3: 구현한다**
 
 - [ ] **Step 4: 통과를 확인한다**
 
-Run: `python3 -m unittest plugins/spec-distill/tests/test_lookout_epics.py plugins/spec-distill/tests/test_lookout_collect.py plugins/spec-distill/tests/test_lookout_mod_check.py` 와 `node --test plugins/spec-distill/tests/lookout_store.test.mjs`
+Run: `python3 -m unittest plugins/spec-distill/tests/test_lookout_epics.py plugins/spec-distill/tests/test_lookout_github.py plugins/spec-distill/tests/test_lookout_collect.py plugins/spec-distill/tests/test_lookout_mod_check.py` 와 `node --test plugins/spec-distill/tests/lookout_*.test.mjs`
 Expected: PASS.
 
 - [ ] **Step 5: 커밋**
 
 ```bash
-git add plugins/spec-distill/scripts/lookout_epics.py plugins/spec-distill/scripts/lookout_collect.py plugins/spec-distill/herdr/lookout/store.js plugins/spec-distill/tests/test_lookout_epics.py plugins/spec-distill/tests/test_lookout_collect.py plugins/spec-distill/tests/lookout_store.test.mjs plugins/spec-distill/tests/test_lookout_mod_check.py plugins/spec-distill/tests/fixtures/lookout/seed.json
-git commit -m "feat(spec-distill): Lookout 수집기가 에픽의 문서를 읽은 브랜치와 커밋을 낸다" -m "Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md"
+git add plugins/spec-distill/scripts plugins/spec-distill/herdr/lookout/store.js plugins/spec-distill/tests
+git commit -m "feat(spec-distill): Lookout 수집기가 문서를 읽은 자리와 이슈의 답을 다 받았는지를 낸다" -m "Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md"
+```
+
+---
+
+### Task 3-1: 화면에 닿는 사유를 평소 쓰는 말로
+
+**AC:** 설계 `## 미룸` 의 「화면에 남은 어색한 것 넷」 ① — 사용자 결정 B57 · B58.
+
+**Files:**
+- Modify: `plugins/spec-distill/scripts/lookout_collect.py` · `lookout_epics.py` · `lookout_github.py` · `lookout_sessions.py` · `lookout_doc.py` · `gh_repo.py`, `plugins/spec-distill/herdr/lookout/boot.py`
+- Test: `plugins/spec-distill/tests/test_lookout_collect.py` · `test_lookout_epics.py` · `test_lookout_github.py` · `test_lookout_sessions.py` · `test_lookout_doc.py` · `test_lookout_boot.py` · `test_gh_repo.py`
+
+**Interfaces:**
+- 사유가 화면에 닿는 길은 넷이다: `problems[].reason`(GitHub 것은 홈의 GitHub 칸, 나머지는 옆줄) · 문서 명령의 `reason`(문서 보기) · 시작 글의 표준 오류(수집기를 찾지 못한 머신) · `epics[].reason`(에픽 단계의 근거 — 결정 B58 로 그대로 둔다).
+- 글은 만드는 자리에서 고친다. 화면은 받은 글을 그대로 보인다 — 화면이 글을 읽어 바꾸면 수집기의 글이 바뀔 때 조용히 어긋난다.
+- Produces: `lookout_collect._why(exc) -> str` — `cp.TimedOut` 이면 「시간이 모자랐습니다」, `gh_repo.GhStop` 이면 `exc.plain`, 그 밖은 지금처럼 `<예외 이름>: <글>`. 아래 표의 `<예외>` 가 이것이다.
+- Produces: `gh_repo.GhStop(message, plain=None)` 의 `plain` — 화면에 보일 글. 주지 않으면 `str(exc)` 와 같다. `str(exc)` 는 한 글자도 바꾸지 않는다: `gh_repo.py` 를 쓰는 다른 명령의 출력은 그대로다. `stop_for` 의 돌려주는 값도 그대로 두고, 같은 갈래를 읽는 `plain_for(rc, stderr, host) -> str` 을 곁에 둔다. `lookout_github.read` 의 `cut_reason` 은 `exc.plain` 이다.
+- 다른 명령과 함께 쓰는 글(`roadmap_status.py` · `roadmap_model.py` · `conductor_state.py` · `control_plane.py` · `session_record.py`)은 고치지 않는다(결정 B58). 수집기가 그 글 대신 쉬운 한 줄을 싣는다.
+
+**함께 쓰는 글 → 화면에 실을 한 줄**(결정 B58). 「볼 곳」 은 「 자세한 내용은 /spec-distill:roadmap-status 에서 볼 수 있습니다」 다. `roadmap-status` 가 그 원문을 보이는 것만 붙인다.
+
+| 지금 싣는 것 | 바꿀 글 |
+|---|---|
+| 보고서의 `format_errors`(로드맵 형식 오류 여럿을 이어 붙인 글) | 로드맵 문서에 형식이 맞지 않는 곳이 `<n>`곳 있습니다. + 볼 곳 |
+| 보고서의 `unknown_reasons` | 로드맵의 진행 상태를 다 계산하지 못했습니다. + 볼 곳 |
+| 둘 다 비었는데 검사 불가로 끝남 | 로드맵의 진행 상태를 계산하지 못했습니다 |
+| `machine_error` | 리더가 남긴 진행 기록을 읽지 못했습니다. + 볼 곳 |
+| `select_error` | 로드맵 목록을 읽지 못했습니다. + 볼 곳 |
+| `no_default` | 이 레포의 기본 브랜치를 알 수 없어 로드맵을 읽지 못했습니다 |
+| 지휘 표지를 읽지 못함(`MachineError` · `OSError`) | 지휘하는 세션의 기록을 읽지 못했습니다 |
+| 스펙의 승인 줄이 깨짐(`FormatError`) | `<경로>` 의 승인 기록을 읽지 못했습니다 |
+| 세션 기록 — `session_record.Missing` · 그 밖의 `Unreadable` | 세션 기록 파일을 찾지 못했습니다 · 세션 기록을 읽지 못했습니다 |
+
+두 목록이 모두 있으면 두 줄을 싣는다(지금은 `unknown_reasons` 만 싣는다).
+
+**Lookout 만 쓰는 글.** `<…>` 는 지금 싣는 값 그대로다.
+
+| 자리 | 지금 글 | 바꿀 글 |
+|---|---|---|
+| `lookout_collect.py` 레포 확인 | git rev-parse 가 `<n>`초 안에 끝나지 않아 git 레포인지 확인하지 못했다 | git 이 `<n>`초 안에 답하지 않아 git 레포인지 확인하지 못했습니다 |
+| 〃 | git 을 실행하지 못해 git 레포인지 확인하지 못했다(`<예외>`) | git 을 실행하지 못해 git 레포인지 확인하지 못했습니다(`<예외>`) |
+| 〃 | git rev-parse 가 `<n>` 로 끝나 git 레포인지 확인하지 못했다 — `<첫 줄>` | git 레포인지 확인하지 못했습니다(git 종료 코드 `<n>` — `<첫 줄>`) |
+| 〃 시간 | 수집 전체의 시간(`<n>`초)이 다 되어 이 레포를 · 세션 기록을 읽지 못했다 | 시간(`<n>`초)이 모자라 이 레포를 · 세션 기록을 읽지 못했습니다 |
+| 〃 세션 | worktree 목록을 읽지 못해 이 레포의 세션을 싣지 못했다 — `<예외>` | 작업 폴더 목록을 읽지 못해 이 레포의 세션을 알 수 없습니다(`<예외>`) |
+| 〃 | 세션 기록을 읽다가 멈췄다 — · 세션을 싣다가 멈췄다 — `<예외>` | 세션 기록을 · 세션을 읽다가 멈췄습니다(`<예외>`) |
+| 〃 로드맵 | 로드맵 지도를 읽지 못했다 — `<예외>` | 이 레포의 로드맵을 읽지 못했습니다(`<예외>`) |
+| 〃 | `<폴더>` 에서 작업 폴더의 맨 위를 찾지 못해 로드맵을 읽지 못했다 | `<폴더>` 에서 작업 폴더를 찾지 못해 로드맵을 읽지 못했습니다 |
+| 〃 | 로드맵을 · 레포를 읽다가 멈췄다 — `<예외>` | 로드맵을 · 레포를 읽다가 멈췄습니다(`<예외>`) |
+| 〃 GitHub | GitHub 을 읽지 못했다 — `<예외>` | `<예외>`(화면이 앞에 「GitHub 을 읽지 못했습니다 — 」 를 붙인다) |
+| 〃 | GitHub 이 찾지 못한 PR · 이슈 번호: `<번호들>` | GitHub 에 없는 PR · 이슈 번호가 있습니다: `<번호들>` |
+| 〃 | GitHub 에서 일부를 읽지 못했다 — `<까닭>`. 읽지 못한 브랜치 · PR 번호 · 이슈: `<n>`개 | `<까닭>`. 읽지 못한 브랜치 · PR · 이슈가 `<n>`개 있습니다(화면이 앞에 「GitHub 에서 일부를 읽지 못했습니다 — 」 를 붙인다) |
+| 〃 | PR 이 많아 일부만 읽은 브랜치: `<이름들>` | PR 이 많아 일부만 읽은 브랜치가 있습니다: `<이름들>` |
+| 〃 문서 | 시간 초과(`<자리>`, `<n>`초) · 문서를 읽지 못했다 — `<예외>` | `<n>`초 안에 읽지 못했습니다 · 읽는 중에 오류가 났습니다(`<예외>`) |
+| `lookout_epics.py` | git log 이 `<n>` 로 끝났다 | git log 종료 코드 `<n>` |
+| 〃 | `<경로>` 처음 커밋된 때 — `<까닭>` · `<경로>` 승인된 때 — `<까닭>` | `<경로>` 를 처음 커밋한 때를 · 승인한 때를 읽지 못했습니다(`<까닭>`) |
+| 〃 | 스펙을 · 계획을 · 묶음을 읽지 못했다: `<경로>` | 스펙을 · 계획을 · 에픽 묶음을 읽지 못했습니다: `<경로>` |
+| 〃 | 끝난 에픽의 계획을 찾지 못했다 — 기본 브랜치 커밋 · 계획 자리(plans_dir) 를 모른다 | 끝난 에픽의 계획을 찾지 못했습니다 — 기본 브랜치를 · 계획 폴더(plans_dir)를 알 수 없습니다 |
+| 〃 | 끝난 에픽의 계획 찾기 — `<git 글>` | 끝난 에픽의 계획을 다 찾지 못했습니다(`<git 글>`) |
+| 〃 | 로드맵 문서를 기본 브랜치 커밋에서 읽지 못했다 | 로드맵 문서를 기본 브랜치에서 읽지 못했습니다 |
+| `lookout_github.py` | GitHub 이 레포를 돌려주지 않았다 — origin 이 가리키는 레포에 접근할 수 있는지 확인한다 | GitHub 에서 이 레포를 찾지 못했습니다. 접근 권한을 확인하세요 |
+| 〃 | GitHub GraphQL 응답의 꼴이 예상과 다르다(`<예외>`) | GitHub 의 답을 읽을 수 없습니다(`<예외>`) |
+| 〃 | GitHub 을 읽는 시간을 다 썼다 | 시간이 모자랐습니다 |
+| `lookout_sessions.py` | claude 명령을 찾지 못했다 | claude 명령을 찾지 못했습니다 |
+| 〃 | claude agents --json 이 `<n>`초 안에 끝나지 않았다 · 을 부르지 못했다: `<예외 이름>` · 이 종료 코드 `<n>` 로 끝났다 | 세션 목록을 받지 못했습니다(claude agents — `<n>`초 안에 답하지 않음 · `<예외 이름>` · 종료 코드 `<n>`) |
+| 〃 | claude agents --json 의 출력이 JSON 이 아니다 · JSON 배열이 아니다 | 세션 목록을 읽을 수 없습니다(claude agents 의 출력) |
+| 〃 | 응답의 토큰 사용량을 읽지 못했다 · 열린 질문 창 호출의 입력을 읽지 못했다 | 세션의 토큰 사용량을 읽지 못했습니다 · 세션이 띄운 질문을 읽지 못했습니다 |
+| `lookout_doc.py` | 문서 경로가 비었다 · 에 NUL 이나 줄바꿈이 들어 있다 | 문서 경로가 비어 있습니다 · 에 쓸 수 없는 글자(줄바꿈 등)가 있습니다 |
+| 〃 | 문서 경로가 절대경로다: · 에 상위 폴더(..) 조각이 있다: `<경로>` | 절대 경로는 열지 않습니다: · 상위 폴더(..)로 나가는 경로는 열지 않습니다: `<경로>` |
+| 〃 | 문서 경로가 worktree 밖으로 풀린다: `<경로>` → `<실제>` | 작업 폴더 밖을 가리키는 경로입니다: `<경로>` → `<실제>` |
+| 〃 | worktree 에 그 경로의 일반 파일이 없다: `<경로>` · worktree 의 문서를 읽지 못했다: `<경로>` (`<까닭>`) | 작업 폴더에 그 파일이 없습니다: `<경로>` · 파일을 읽지 못했습니다: `<경로>` (`<까닭>`) |
+| 〃 | worktree 목록을 읽지 못했다(git worktree list 가 `<n>` 로 끝났다) | 작업 폴더 목록을 읽지 못했습니다(git 종료 코드 `<n>`) |
+| 〃 | 문서 본문이 UTF-8 이 아니다: `<자리>` | UTF-8 로 쓴 문서가 아닙니다: `<자리>` |
+| 〃 | 그 브랜치의 worktree 가 없고 읽을 커밋을 받지 못했다 · 커밋이 16진수 40자나 64자가 아니다: `<값>` | 그 브랜치의 작업 폴더도 읽을 커밋도 없습니다 · 커밋 번호가 올바르지 않습니다: `<값>` |
+| 〃 | 그 레포에 커밋 `<커밋>` 가 없다 · 커밋 `<커밋>` 에 그 경로가 없다: `<경로>` | 이 레포에 커밋 `<커밋>` 이 없습니다 · 커밋 `<커밋>` 에 그 파일이 없습니다: `<경로>` |
+| 〃 | 커밋 `<커밋>` 의 그 경로는 일반 파일이 아니다 · 의 항목을 · 의 문서를 읽지 못했다(git … `<n>` 로 끝났다) | 커밋 `<커밋>` 의 그 경로는 일반 파일이 아닙니다 · 에서 파일을 읽지 못했습니다(git 종료 코드 `<n>`) |
+| `gh_repo.py` 의 `plain`(`str` 은 그대로) | origin URL 을 뽑지 못했다 · SSH 호스트를 풀지 못했다 | 이 레포의 origin 주소에서 GitHub 레포를 알 수 없습니다 |
+| 〃 | gh 가 없다 · gh 를 실행하지 못했다 | gh 명령이 설치돼 있지 않습니다 · gh 를 실행하지 못했습니다 |
+| 〃 | gh 인증이 안 됐다 | GitHub 에 로그인돼 있지 않습니다. 터미널에서 gh auth login --hostname `<호스트>` 를 실행하세요 |
+| 〃 | gh 가 origin 을 다루지 못한다 | GitHub 에서 이 레포를 찾지 못했습니다. 접근 권한을 확인하세요 |
+| 〃 | gh 가 `<n>`초 안에 끝나지 않았다 | GitHub 이 `<n>`초 안에 답하지 않았습니다. 네트워크를 확인하세요 |
+| 〃 | gh 실패(rc `<n>`): `<첫 줄>` | gh 명령이 실패했습니다(종료 코드 `<n>`): `<첫 줄>` |
+| 〃 | gh 출력이 JSON 이 아니다 · GraphQL 응답에 data 가 없다 | GitHub 의 답을 읽을 수 없습니다 |
+| `boot.py` | Lookout 수집기를 찾지 못했다 — `<까닭>` | Lookout 수집기를 찾지 못했습니다 — `<까닭>` |
+| 〃 까닭 | 설치 기록이 없다: · 을 읽지 못했다: · 에 plugins 표가 없다: `<경로>` | 설치 기록이 없습니다: · 을 읽지 못했습니다: · 에 플러그인 목록이 없습니다: `<경로>` |
+| 〃 까닭 | 설치 기록에 `<수집기>` 가 있는 spec-distill 이 없다: `<경로>` | Lookout 수집기가 든 spec-distill 이 설치돼 있지 않습니다: `<경로>` |
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
+
+글을 글자로 물지 않는다. 함께 쓰는 원문이 화면으로 새지 않는지와, 다른 명령의 글이 그대로인지를 본다. `test_lookout_epics.py`:
+
+```python
+def test_shared_reasons_do_not_reach_the_screen(self):              # 결정 B58
+    raw = {"format_errors": ["원문-형식-하나", "원문-형식-둘"], "unknown_reasons": ["원문-계산"], "machine_error": "원문-기록", "exit": 3}
+    def reasons(**over):
+        atlas = self.atlas()
+        self.report(atlas).update(raw, **over)
+        return [why for part, ref, why in self.entry(atlas=atlas)[1] if (part, ref) == ("roadmap", rm(BETA))]
+    got = reasons()
+    self.assertEqual(len(got), 3)                                    # 형식 · 계산 · 기록이 저마다 한 줄
+    self.assertNotIn("원문", " ".join(got))
+    self.assertEqual([("2곳" in why) for why in got].count(True), 1)  # 형식 오류의 수는 남는다
+    self.assertTrue(all("/spec-distill:roadmap-status" in why for why in got))   # 볼 곳
+    none = reasons(format_errors=[], unknown_reasons=[], machine_error=None)
+    self.assertEqual(len(none), 1)                                   # 까닭 없이 검사 불가 — 볼 곳을 약속하지 않는다
+    self.assertNotIn("roadmap-status", none[0])
+```
+
+`test_gh_repo.py`:
+
+```python
+def test_plain_is_added_and_the_message_stays(self):                 # 결정 B58 — 다른 명령의 출력은 그대로다
+    self.assertEqual((str(gh_repo.GhStop("가")), gh_repo.GhStop("가").plain), ("가", "가"))
+    both = gh_repo.GhStop("가", plain="나")
+    self.assertEqual((str(both), both.plain), ("가", "나"))
+```
+
+`test_lookout_collect.py` 에는 `lookout_github.read` 를 `GhStop("원문", plain="쉬운 글")` 을 던지게 바꿔 GitHub 사유가 「쉬운 글」 인지 보는 시험을 더한다.
+
+지금 글을 글자로 물던 자리(`git grep -n '못했다\|멈췄다' -- plugins/spec-distill/tests/test_lookout_*.py` 로 찾는다)는 `part` · `ref` 와 그 글에 든 값(경로 · 예외 이름)을 보게 고친다. `git 을 실행하지 못했다` 를 보는 두 시험은 `roadmap_status` 와 같은 예외 글인지 보는 것이라 그대로 두고, 그 글이 든 사유의 앞머리 비교만 `assertIn` 으로 바꾼다.
+
+- [ ] **Step 2: 실패를 확인한다**
+
+Run: `python3 -m unittest plugins/spec-distill/tests/test_lookout_epics.py -k shared_reasons` 와 `python3 -m unittest plugins/spec-distill/tests/test_gh_repo.py -k plain`
+Expected: 둘 다 FAIL.
+
+- [ ] **Step 3: 구현한다** — 두 표대로.
+
+- [ ] **Step 4: 통과를 확인한다**
+
+Run: `python3 -m unittest plugins/spec-distill/tests/test_lookout_*.py plugins/spec-distill/tests/test_gh_repo.py` 와 `bash plugins/spec-distill/tests/test_gh_repo.sh`. `gh_repo.py` 를 쓰는 다른 테스트는 `git grep -l gh_repo -- plugins/*/tests shared/tests` 로 찾아 함께 돌린다.
+Expected: PASS. 그다음 `git diff --stat -- plugins/spec-distill/scripts` 에 함께 쓰는 글의 다섯 파일(`roadmap_status.py` · `roadmap_model.py` · `conductor_state.py` · `control_plane.py` · `session_record.py`)이 없는지 본다.
+
+- [ ] **Step 5: 커밋**
+
+```bash
+git add plugins/spec-distill/scripts plugins/spec-distill/herdr/lookout/boot.py plugins/spec-distill/tests
+git commit -m "fix(spec-distill): Lookout 에 보이는 사유를 평소 쓰는 말로 바꾼다" -m "Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md"
+```
+
+---
+
+### Task 3-2: 어색한 표시 셋 — 마크다운 기호 · Dock 배지 · 「불러오는 중」
+
+**AC:** 설계 `## 미룸` 의 「화면에 남은 어색한 것 넷」 ② – ④ — 사용자 결정 B57.
+
+**Files:**
+- Modify: `plugins/spec-distill/herdr/lookout/sessions.js` · `view_sessions.js` · `main.js`
+- Test: `plugins/spec-distill/tests/lookout_sessions.test.mjs` · `lookout_views.test.mjs` · `lookout_main.test.mjs`
+
+**Interfaces:**
+- Produces: `sessions.js` 의 `plainLine(text: string) -> string` — 한 줄에서 마크다운 기호를 뗀다: 줄 머리의 제목(`# ` – `###### `) · 인용(`> `) · 목록(`- ` · `* ` · `+ `), 짝이 맞는 굵게(`**글**`) · 코드(`` `글` ``), 링크와 그림(`[글](주소)` → 글). 수집기가 200자에서 잘라 짝을 잃은 기호는 글에 붙은 여는 쪽만 뗀다. 코드 안의 글은 건드리지 않는다. 다 떼어 빈 글이 되면 받은 글 그대로다. `view_sessions.js` 의 `nameCell` 이 `last_line` 을 그릴 때 쓴다 — 마지막 답을 그리는 자리는 여기 하나다.
+- `main.js` — Dock 배지: herdr 의 `setBadge(null)` 이 배지를 지우고, 화면이 닫힐 때(탭 · 덮개 · 떠 있는 블록, 앱 끝내기) `close(cx)` 가 한 번 불린다(`herdr.d.ts` 의 `setBadge` · herdr `AGENTS.md` 의 `close`).
+  - 모듈의 값 하나가 열린 사본들과 이 mod 가 마지막으로 단 글을 기억한다. `init` 이 `checking()` 을 지난 뒤 자기를 넣고, `close` 가 자기를 뺀다.
+  - 마지막 사본이 닫히고 단 글이 null 이 아니면 `setBadge(null)`. 다른 사본이 남았거나, 이미 닫힌 사본의 `close` 가 다시 불리면 아무것도 하지 않는다.
+- `view_sessions.js` 의 `pending(view, s)` — `view.folders.has(s.machine) && !view.states.has(s.machine)`. 폴더가 있는 터미널이 하나도 없는 머신은 수집하지 않으므로 기다릴 것이 없다. 그때는 이미 있는 글 「확인할 수 없음」 · 「레포를 알 수 없는 세션」 이 보인다.
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
+
+`lookout_sessions.test.mjs`:
+
+```js
+test("plainLine drops markdown marks and leaves ordinary text alone", () => {                // 결정 B57 ②
+  for (const [got, want] of [["**끝났습니다.** 시험 12개 통과", "끝났습니다. 시험 12개 통과"], ["## 결과", "결과"], ["> 인용한 줄", "인용한 줄"],
+    ["- 첫째 항목", "첫째 항목"], ["`npm test` 통과", "npm test 통과"], ["[PR 7](https://github.com/o/r/pull/7) 을 열었습니다", "PR 7 을 열었습니다"],
+    ["- **`main.js`** 를 고쳤습니다", "main.js 를 고쳤습니다"], ["`**` 는 굵게 표시다", "** 는 굵게 표시다"],
+    ["**잘린 긴 글…", "잘린 긴 글…"], ["고친 파일은 `src/ma…", "고친 파일은 src/ma…"]]) assert.equal(plainLine(got), want, got);
+  for (const same of ["snake_case 와 __init__", "3 * 4 * 5", "2 ** 3", "#7 을 닫았습니다", "1. 첫째", "a > b", "-rf 는 쓰지 않습니다", "배열 a[0](첫째)", "**", ""]) {
+    assert.equal(plainLine(same), same, same);
+  }
+});
+```
+
+`배열 a[0](첫째)` 가 그대로인 것은 링크의 주소가 `http://` · `https://` · `/` · `.` · `#` 으로 시작할 때만 링크로 읽기 때문이다.
+
+`lookout_views.test.mjs`:
+
+```js
+test("sessions: a machine with no folders is not shown as loading", () => {                  // 결정 B57 ④
+  const texts = (folders) => {
+    const { view } = viewOf({ ...FIXTURE, docs: {}, missing: [] });
+    if (folders) view.folders = folders;
+    return textsOf([...walk(sessionsView(THEME, view))][0]);
+  };
+  assert.ok(texts(null).some((x) => x.includes(W.loading)));                                  // 대조 — 폴더가 있으면 첫 수집을 기다린다
+  const got = texts(new Map());
+  assert.deepEqual([got.some((x) => x.includes(W.loading)), got.some((x) => x.includes(W.noRepoGroup)), got.some((x) => x.includes(W.cannotTell))], [false, true, true]);
+});
+```
+
+`lookout_main.test.mjs` — 연 사본을 모아 두고 `afterEach` 에서 모두 `close(cx)` 한다(모듈의 값이 시험 사이에 남지 않게). `open()` 과, `new Lookout()` 을 직접 부르는 시험(`grep -n 'new Lookout'` 으로 찾는다)이 모두 그 목록에 넣는다 — 하나라도 빠지면 아래 시험이 「마지막 사본」 을 만들지 못한다.
+
+```js
+test("the Dock badge goes away when the last Lookout closes", async () => {                  // 결정 B57 ③
+  const badges = () => host.did.splice(0).filter(([what]) => what === "badge").map(([, text]) => text);
+  host.agents = () => [{ address: "t1", status: "blocked", since: 1 }];
+  const tab = await open();
+  await finish(BOTH);
+  const over = await open();
+  await finish(BOTH);
+  tab.render(cx);
+  over.render(cx);
+  assert.equal(badges().at(-1), "1");
+  await over.close(cx);
+  assert.deepEqual(badges(), []);                               // 탭이 남아 있다
+  await tab.close(cx);
+  assert.deepEqual(badges(), [null]);
+  await tab.close(cx);
+  assert.deepEqual(badges(), []);
+});
+
+test("closing Lookout without a badge leaves the Dock alone", async () => {                  // 다른 mod 의 배지를 지우지 않는다
+  const copy = await open();
+  await finish(BOTH);
+  host.did.splice(0);
+  await copy.close(cx);
+  assert.deepEqual(host.did, []);
+});
+```
+
+- [ ] **Step 2: 실패를 확인한다**
+
+Run: `node --test plugins/spec-distill/tests/lookout_sessions.test.mjs plugins/spec-distill/tests/lookout_views.test.mjs plugins/spec-distill/tests/lookout_main.test.mjs`
+Expected: FAIL — `plainLine` 이 없고, 폴더가 없어도 「불러오는 중」 이 보이며, 마지막 사본이 닫혀도 배지가 남는다. 「without a badge」 는 구현 전에도 PASS 다.
+
+- [ ] **Step 3: 구현한다**
+
+- [ ] **Step 4: 통과를 확인한다**
+
+Run: Step 2 의 명령과 `python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_files.py plugins/spec-distill/tests/test_lookout_mod_check.py`
+Expected: PASS.
+
+- [ ] **Step 5: 커밋**
+
+```bash
+git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests
+git commit -m "fix(spec-distill): Lookout 의 마크다운 기호 · 남는 Dock 배지 · 끝나지 않는 「불러오는 중」 을 고친다" -m "Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md"
 ```
 
 ---
@@ -529,7 +850,7 @@ git commit -m "feat(spec-distill): Lookout 수집기가 에픽의 문서를 읽�
 - Create: `plugins/spec-distill/herdr/lookout/route.js` · `view_roadmap.js` · `view_epic.js` · `icons/*.svg`(이 과제가 쓰는 것)
 - Modify: `plugins/spec-distill/herdr/lookout/main.js` · `frame.js` · `ui.js` · `words.js`
 - Modify: `plugins/spec-distill/tests/fixtures/lookout/seed.json`
-- Test: `plugins/spec-distill/tests/lookout_route.test.mjs` · `plugins/spec-distill/tests/test_lookout_mod_check.py` · `plugins/spec-distill/tests/test_lookout_mod_files.py`
+- Test: `plugins/spec-distill/tests/lookout_route.test.mjs` · `plugins/spec-distill/tests/test_lookout_mod_check.py` · `plugins/spec-distill/tests/test_lookout_mod_files.py` · `plugins/spec-distill/tests/lookout_main.test.mjs` · `plugins/spec-distill/tests/lookout_views.test.mjs`
 
 **Interfaces:**
 - Produces: `route.js`(herdr 를 부르지 않는다)
@@ -539,20 +860,22 @@ git commit -m "feat(spec-distill): Lookout 수집기가 에픽의 문서를 읽�
   - `startRoute(start: string, open: object | undefined) -> Route` — 점검 때의 첫 길. `"roadmap"` 이면 `{ view: "roadmap", at, tab: open.tab ?? "overview", doc: open.doc ?? null }`, `"epic"` 이면 같은 꼴의 에픽 길, `"popup"` 이면 전체 보드의 길(`{ view: "board", pick: null }` — 그 위에 팝업을 띄우는 것은 Task 15 다). `open.machine` 이 빈 글이면 null 로 읽는다. 이 세 이름만 받는다 — 그 밖의 이름이나 그 화면에 없는 탭이면 던진다.
   - `sideTarget(roadmap, epicId: string | null, at: RoadmapRef) -> Route | null` — 옆줄 항목이 여는 길. 로드맵 항목(`epicId` 가 null)은 로드맵 개요의 길, 에픽 항목은 에픽 개요의 길이다. team 형식 로드맵(`layout` 이 `team`)의 에픽 항목은 null 이다 — 눌러도 에픽 화면이 열리지 않는다(설계 Non-goals · §8 「열면 목록으로만」).
 - Produces: `main.js`
-  - `this.route` 가 위 `Route` 가 된다. `go(route, cx)` 는 계획 2 그대로다.
+  - `this.route` 가 위 `Route` 가 된다. 계획 2 의 `go(route, cx)` 는 `{ view, pick }` 만 남기므로 고친다: `view` 가 `roadmap` · `epic` 이면 `{ view, at, tab, doc: doc ?? null }` 을 모두 두고, 그 밖은 지금 그대로다.
+  - `SCREENS` 는 네 화면 그대로 둔다 — 옆줄의 화면 넷과 `herdr-app do lookout.<화면>` 이 쓴다. `VIEWS` 에만 `roadmap` · `epic` 을 더한다.
+  - `render` 끝의 빈 화면(`emptyNote` 가 글을 줄 때)은 `W.screens[view]` 를 제목으로 그린다. 새 두 화면에는 그 글이 없으므로 제목을 그리지 않고 글만 보인다.
   - `view.find(at) -> Found` — `find(this.states, at)`.
   - `view.isOpen(key) -> boolean` · `view.setOpen(key, open, cx)` — 접고 펴는 것의 상태. 처음에는 모두 접혀 있다. 뒤 과제의 방향 묶음과 계획의 접는 줄이 쓴다.
-  - `START` 가 `"roadmap"` · `"epic"` · `"popup"` 일 때만 `startRoute(START, SEED.open)` 으로 시작한다. 계획 2 의 이름(`home` · `inbox` · `board` · `sessions` · `float`)과 `SEED.pick` 을 읽는 자리는 손대지 않는다 — 떠 있는 블록의 점검과 고른 항목의 점검이 그대로 선다.
+  - `START` 가 `"roadmap"` · `"epic"` · `"popup"` 일 때만 `startRoute(START, SEED.open)` 으로 시작한다. `init` 머리의 검사(`float` 와 `SCREENS` 밖의 이름이면 던진다)가 이 세 이름도 받게 한다. 계획 2 의 이름(`home` · `inbox` · `board` · `sessions` · `float`)과 `SEED.pick` 을 읽는 자리는 손대지 않는다 — 떠 있는 블록의 점검과 고른 항목의 점검이 그대로 선다.
 - Produces: `ui.js` 의 `tabs(t, id, names, labels, current, onPick)` — 탭 줄. herdr 의 `Tabs` · `Tab` 부품으로 그린다(설계 「있는 것 검토」). 고른 탭을 간직하지 않는다(길이 간직한다).
 - Produces: `view_roadmap.js` · `view_epic.js` 의 `render(t, view)` — 이 과제에서는 머리와 탭 줄, 「찾을 수 없습니다」 까지 만든다. 탭의 속은 뒤 과제가 채운다.
   - 로드맵 머리: 레포 이름 · 머신 표지 › 로드맵 제목. 그 로드맵이 앞 값을 둔 것이면(`stale`) 계획 2 의 「이전 내용을 보여 줍니다」.
-  - 에픽 머리: 레포 이름 › 로드맵 제목(누르면 그 로드맵의 개요) › 에픽 번호와 제목 · 단계 낱말 · 머지 수(`mergeCount` 와 계획 2 의 글).
+  - 에픽 머리: 레포 이름 › 로드맵 제목(누르면 그 로드맵의 개요) › 에픽 번호와 제목 · 단계 낱말 · 머지 수. 머지 수의 글은 `mergeText(mergeCount(epic, cut))` 이고 null 이면 그리지 않는다. `cut` 은 `state.github_notes?.[repo.common]` 에 사유가 하나라도 있는가다 — 이 계획에서 머지 수를 그리는 자리는 모두 이 두 함수와 이 `cut` 을 쓴다(결정 B34 · B48 · B51 – B53).
   - `find` 가 로드맵(에픽 화면은 에픽)을 주지 못하면 「찾을 수 없습니다」 만 그린다. 길은 바꾸지 않는다 — 다음 수집에서 돌아오면 다시 보인다.
 - 동작 — 옆줄(`frame.js`): 항목을 누르면 `sideTarget(…)` 이 준 길로 `go` 한다. null 이면 누를 수 없는 글로 그린다. 지금 길이 가리키는 항목을 고른 것으로 보인다(`same`). team 형식 로드맵은 로드맵 항목만 누를 수 있다(Task 13 의 목록).
-- 픽스처: `seed.json` 의 첫 레포 첫 로드맵(`2026-11-01-alpha`)에 뒤 과제가 쓸 값을 채운다. 지어낸 값만 쓴다.
-  - 의존: `E2` ← `E1`, `E5` ← `E3`, `E7` ← `E2` · `E4`, `E8` ← `E7` · `E1`(건너뛰는 선 하나).
+- 픽스처: `seed.json` 의 첫 레포 첫 로드맵(`2026-11-01-alpha`)에 뒤 과제가 쓸 값을 채운다. 지어낸 값만 쓴다. 지금 있는 것은 의존 `E2` ← `E1` · `E5` ← `E3`, `E1` 의 스펙과 계획 하나, `E7` 의 PR 둘(머지 · 열림), `E8` 의 PR 둘이고 `receives` · `gives` 는 모두 비어 있다. 에픽의 차례 · 제목 · 단계 · `merged` · `total` 과 세션은 바꾸지 않는다(계획 2 의 시험이 본다).
+  - 의존을 더한다: `E7` ← `E2` · `E4`, `E8` ← `E7` · `E1`(건너뛰는 선 하나).
   - `E2` 의 `receives` 두 줄(하나는 `E1` 을 적고 하나는 에픽 번호가 없다) · `E1` 의 `gives` 한 줄 · `E7` 의 `receives` 한 줄(`E2` 와 `E4` 를 함께 적는다).
-  - `E3`(스펙 없음)에 `intent` · `does` · `does_not` · `bundle`. `E1` 에 계획 둘. `E7` 의 PR 을 머지 · 열림 · 닫힘 셋으로. `E8` 은 PR 시각이 모두 null.
+  - `E3`(스펙 없음)에 `intent` · `does` · `does_not` · `bundle`. `E1` 에 둘째 계획. `E1` 의 PR 90 은 연 때가 머지한 때보다 뒤다 — 연 때를 계획을 쓴 때와 머지한 때 사이로 고친다. `E7` 에 닫힌 PR 하나를 더한다. `E8` 의 PR 시각은 모두 null 로 한다.
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
 
@@ -622,6 +945,24 @@ def test_roadmap_and_epic_shells(self):
             self.assertEqual(rc, 0, out)
 ```
 
+`lookout_main.test.mjs`:
+
+```js
+test("go keeps the whole of a roadmap or epic route", async () => {
+  const copy = await open();
+  const at = { machine: null, common: "/here/.git", roadmap: "alpha", epic: "E1" };
+  copy.go({ view: "epic", at, tab: "plan", doc: "p.md" }, cx);
+  assert.deepEqual(copy.route, { view: "epic", at, tab: "plan", doc: "p.md" });
+  copy.go({ view: "roadmap", at, tab: "docs" }, cx);
+  assert.deepEqual(copy.route, { view: "roadmap", at, tab: "docs", doc: null });
+  copy.go({ view: "inbox" }, cx);
+  assert.deepEqual(copy.route, { view: "inbox", pick: null });
+  await finish(BOTH);
+});
+```
+
+`lookout_views.test.mjs` — 옆줄의 누르기를 `frame(THEME, view, 빈 요소)` 로 본다: 첫 로드맵의 항목과 그 에픽 `E1` 의 항목을 누르면 `calls` 에 `sideTarget` 이 주는 길이 하나씩 적히고, team 형식 로드맵의 에픽 항목에는 누르기가 없다(`click` 이 null). 항목의 `id` 는 `side-<머신>|<common>|<로드맵>` 과 그 뒤에 `|<에픽>` 이다.
+
 `only(…, stale=True)` 는 첫 레포 첫 로드맵에 `stale: true` 를 단다. `test_lookout_mod_files.py` 의 순수 모듈 목록에 `route` 를 더한다.
 
 - [ ] **Step 2: 실패를 확인한다**
@@ -633,13 +974,13 @@ Expected: FAIL — 모듈을 찾지 못한다.
 
 - [ ] **Step 4: 통과를 확인한다**
 
-Run: `node --test plugins/spec-distill/tests/lookout_route.test.mjs` 와 `python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_check.py plugins/spec-distill/tests/test_lookout_mod_files.py`
+Run: `node --test plugins/spec-distill/tests/lookout_*.test.mjs` 와 `python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_check.py plugins/spec-distill/tests/test_lookout_mod_files.py`
 Expected: PASS — 계획 2 의 점검 시험도 고친 픽스처로 모두 통과한다.
 
 - [ ] **Step 5: 커밋**
 
 ```bash
-git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests/lookout_route.test.mjs plugins/spec-distill/tests/test_lookout_mod_check.py plugins/spec-distill/tests/test_lookout_mod_files.py plugins/spec-distill/tests/fixtures/lookout/seed.json
+git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests
 git commit -m "feat(spec-distill): Lookout 옆줄에서 로드맵 · 에픽 화면으로 간다" -m "Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md"
 ```
 
@@ -653,10 +994,10 @@ git commit -m "feat(spec-distill): Lookout 옆줄에서 로드맵 · 에픽 화�
 - Create: `plugins/spec-distill/herdr/lookout/docs.js`
 - Create: `plugins/spec-distill/tests/fixtures/lookout/bodies.json`
 - Modify: `plugins/spec-distill/herdr/lookout/main.js` · `words.js`
-- Test: `plugins/spec-distill/tests/lookout_docs.test.mjs` · `plugins/spec-distill/tests/test_lookout_mod_files.py`
+- Test: `plugins/spec-distill/tests/lookout_docs.test.mjs` · `plugins/spec-distill/tests/test_lookout_mod_files.py` · `plugins/spec-distill/tests/lookout_main.test.mjs`
 
 **Interfaces:**
-- Consumes: Task 3 의 `docs_at`, Task 4 의 `find` · `Route`, 계획 2 의 시작 글(`boot.py` — 받은 인자를 수집기에 그대로 넘긴다).
+- Consumes: Task 3 의 `docs_at` 과 앞 값을 잇는 `default_branch` · `default_commit`, Task 4 의 `find` · `Route`, 계획 2 의 시작 글(`boot.py` — 받은 인자를 수집기에 그대로 넘긴다).
 - Produces: `docs.js`(herdr 를 부르지 않는다)
   - `DOC_TIMEOUT = 45000`(ms — 수집기의 문서 하나 시한 30초보다 길다) · `KEEP = 20`(간직하는 본문 수).
   - `requestOf(found: Found, kind: "roadmap" | "brief" | "bundle" | "spec" | "plan", path?: string) -> DocReq | null`
@@ -779,13 +1120,80 @@ test("keyOf differs when any part differs", () => {                             
 });
 ```
 
-`test_lookout_mod_files.py`: 순수 모듈 목록에 `docs` 를 더하고 시험 하나를 더한다. `sources()` 는 mod 폴더의 추적되는 `.js` 파일마다 `{ 파일 이름: 글 }` 을 주는 도우미다 — 계획 2 가 같은 일을 하는 도우미를 두었으면 그것을 쓴다.
+`test_lookout_mod_files.py`: 순수 모듈 목록에 `docs` 를 더하고 시험 하나를 더한다. `sources()` 는 그 파일에 이미 있는 도우미다(`.js` 파일마다 `{ 파일 이름: 글 }`).
 
 ```python
 def test_the_screen_reads_no_document_file_itself(self):          # 설계 §11 — 본문은 수집기가 준다
     sites = {name: text.count("readTextFile(") for name, text in self.sources().items() if "readTextFile(" in text}
     self.assertEqual(sites, {"main.js": 1})                        # 시작 글 하나
 ```
+
+`lookout_main.test.mjs` 에 더한다.
+
+```js
+const AT = { machine: null, common: "/here/.git", roadmap: "alpha", epic: "E1" };
+const EPIC = { view: "epic", at: AT, tab: "spec", doc: null };
+const docCalls = () => host.calls.filter((c) => c.args[2] === "doc");
+
+// 이 컴퓨터의 자료 — alpha 로드맵의 E1 에 스펙 하나, 그 스펙을 읽은 자리는 feature/e1 의 commit.
+function withSpec(commit) {
+  const got = doc("here");
+  Object.assign(got.repos[0], { default_branch: "main", default_commit: "d".repeat(40), roadmaps: [{
+    key: "alpha", title: "알파", path: "r/roadmap.md", layout: null, source_brief: null, issues: [], issues_read: true,
+    epics: [{ id: "E1", title: "가", stage: "구현 중", deps: [], receives: [], gives: [], branches: [], prs: [], prs_read: true, merged: 0, total: 0,
+      bundle: null, plans: [], spec: { path: "specs/s.md", first_commit_at: null, approved_at: null }, docs_at: { branch: "feature/e1", commit } }] }] });
+  return got;
+}
+
+// 문서를 청한 부르기를 모두 끝낸다.
+async function answerDocs(text) {
+  for (const call of docCalls()) {
+    host.calls.splice(host.calls.indexOf(call), 1);
+    call.resolve({ code: 0, stdout: JSON.stringify({ schema: 3, ok: true, text, source: { kind: "commit", commit: "a".repeat(40) } }), stderr: "" });
+  }
+  await settle();
+}
+
+test("a document is asked once, where the collector read it, and a late answer stays with its document", async () => {   // AC24 · Review Focus 5
+  const copy = await open();
+  await finish({ "": withSpec("a".repeat(40)), lab: doc("far") });
+  copy.go(EPIC, cx);
+  await settle();
+  assert.deepEqual(docCalls().map((c) => [c.program, c.on, c.args.slice(3)]),
+    [["python3", null, ["--folder=/here", "--branch=feature/e1", "--path=specs/s.md", "--commit=" + "a".repeat(40)]]]);
+  const req = requestOf(copy.view().find(AT), "spec");
+  assert.equal(copy.view().bodyOf(req).status, "loading");
+  copy.go({ view: "home" }, cx);                                 // 받는 사이 다른 화면으로 옮겨 간다
+  copy.go(EPIC, cx);
+  await settle();
+  assert.equal(docCalls().length, 1);                            // 받는 중이면 다시 청하지 않는다
+  await answerDocs("첫 판");
+  assert.equal(copy.view().bodyOf(req).text, "첫 판");
+  copy.go({ ...EPIC }, cx);
+  await settle();
+  assert.equal(docCalls().length, 0);                            // 이미 받은 것은 청하지 않는다
+});
+
+test("a new tip fetches the document again and keeps the old text until it comes", async () => {
+  const copy = await open();
+  await finish({ "": withSpec("a".repeat(40)), lab: doc("far") });
+  copy.go(EPIC, cx);
+  await settle();
+  await answerDocs("앞 판");
+  copy.refresh(cx);
+  await settle();
+  host.calls.splice(0, host.calls.length, ...host.calls.filter((c) => c.args[2] !== "doc"));   // 「새로 고침」 이 청한 것은 답하지 않는다
+  await finish({ "": withSpec("b".repeat(40)), lab: doc("far") });
+  const req = requestOf(copy.view().find(AT), "spec");
+  assert.equal(req.commit, "b".repeat(40));
+  assert.equal(docCalls().length, 1);                            // 끝 커밋이 바뀌어 새 판을 청했다
+  assert.equal(copy.view().bodyOf(req).text, "앞 판");
+  await answerDocs("새 판");
+  assert.equal(copy.view().bodyOf(req).text, "새 판");
+});
+```
+
+파일 머리에서 `requestOf` 를 `docs.js` 에서 들여온다.
 
 - [ ] **Step 2: 실패를 확인한다**
 
@@ -796,13 +1204,13 @@ Expected: FAIL — 모듈을 찾지 못한다.
 
 - [ ] **Step 4: 통과를 확인한다**
 
-Run: `node --test plugins/spec-distill/tests/lookout_docs.test.mjs` 와 `python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_files.py plugins/spec-distill/tests/test_lookout_mod_check.py`
+Run: `node --test plugins/spec-distill/tests/lookout_*.test.mjs` 와 `python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_files.py plugins/spec-distill/tests/test_lookout_mod_check.py`
 Expected: PASS — `exec` 가 `main.js` 의 `"python3"` 하나라는 계획 2 의 시험도 그대로 통과한다.
 
 - [ ] **Step 5: 커밋**
 
 ```bash
-git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests/lookout_docs.test.mjs plugins/spec-distill/tests/test_lookout_mod_files.py plugins/spec-distill/tests/fixtures/lookout/bodies.json
+git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests
 git commit -m "feat(spec-distill): Lookout 이 문서 본문을 수집기에 청해 받는다" -m "Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md"
 ```
 
@@ -1065,14 +1473,13 @@ def test_document_views(self):                      # AC10 · AC14 · AC20 · AC
 
 `body(text)` 는 `{"schema": 3, "ok": True, "text": text, "source": {"kind": "commit", "commit": "a" * 40}}` 다. `SPEC_PATH` · `PLAN2_PATH` 는 `seed.json` 에서 읽은 `E1` 의 스펙 경로와 둘째 계획의 경로다(글자로 박지 않는다).
 
-`test_lookout_mod_files.py` — 계획 2 의 「어느 파일에도 `open_url` 이 없다」 시험을 아래로 바꾼다.
+`test_lookout_mod_files.py` — 계획 2 의 `test_links_open_in_one_place` 에서 `open_url` 이 없다는 단언 한 줄을 뺀다(`.href(` 가 `ui.js` 한 자리라는 단언은 그대로 둔다). 그 자리를 아래 시험이 대신한다.
 
 ```python
 def test_markdown_and_link_opening_live_in_one_file(self):     # 설계 §11 — HTML 을 그리지 않는다 · GitHub 주소만 연다
     src = self.sources()
     self.assertEqual({n for n, t in src.items() if "TextView" in t}, {"ui.js"})
-    self.assertEqual({n: t.count("open_url(") for n, t in src.items() if "open_url(" in t}, {"ui.js": 1})
-    self.assertEqual({n: t.count(".href(") for n, t in src.items() if ".href(" in t}, {"ui.js": 1})
+    self.assertEqual({n: t.count("open_url") for n, t in src.items() if "open_url" in t}, {"ui.js": 1})
     ui = src["ui.js"]
     self.assertEqual(ui.count("TextView.markdown("), 1)
     self.assertIn(".raw_html(false)", ui)
@@ -1110,7 +1517,7 @@ git commit -m "feat(spec-distill): Lookout 문서 보기 — 본문 · 목차 ·
 **Files:**
 - Create: `plugins/spec-distill/herdr/lookout/draw_direction.js`
 - Modify: `plugins/spec-distill/herdr/lookout/ui.js` · `view_roadmap.js` · `view_epic.js` · `words.js`
-- Test: `plugins/spec-distill/tests/test_lookout_mod_check.py`
+- Test: `plugins/spec-distill/tests/test_lookout_mod_check.py` · `plugins/spec-distill/tests/lookout_main.test.mjs` · `plugins/spec-distill/tests/lookout_views.test.mjs`
 
 **Interfaces:**
 - Consumes: Task 6 의 `epicDirection` · `roadmapDirection` · `ALWAYS_OPEN`, Task 5 의 `view.bodyOf` · `requestOf`, Task 4 의 `view.isOpen` · `view.setOpen`.
@@ -1162,7 +1569,7 @@ Expected: PASS.
 - [ ] **Step 5: 커밋**
 
 ```bash
-git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests/test_lookout_mod_check.py
+git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests
 git commit -m "feat(spec-distill): Lookout 로드맵 · 에픽 개요에 방향을 보인다" -m "Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md"
 ```
 
@@ -1295,30 +1702,32 @@ git commit -m "feat(spec-distill): Lookout 구조 · 흐름 그림의 배치 —
 
 ### Task 10: 로드맵 › 개요 — 그림 그리기와 나머지 절
 
-**AC:** AC10(로드맵 › 개요) · AC11 의 화면 몫.
+**AC:** AC10(로드맵 › 개요) · AC11 의 화면 몫 · 사용자 결정 B55 · B56.
 
 **Files:**
 - Create: `plugins/spec-distill/herdr/lookout/draw_graph.js`
-- Modify: `plugins/spec-distill/herdr/lookout/view_roadmap.js` · `main.js` · `ui.js` · `view_sessions.js` · `words.js`
-- Test: `plugins/spec-distill/tests/test_lookout_mod_check.py`
+- Modify: `plugins/spec-distill/herdr/lookout/view_roadmap.js` · `main.js` · `ui.js` · `view_home.js` · `words.js`
+- Test: `plugins/spec-distill/tests/test_lookout_mod_check.py` · `plugins/spec-distill/tests/lookout_main.test.mjs` · `plugins/spec-distill/tests/lookout_views.test.mjs`
 
 **Interfaces:**
-- Consumes: Task 9 의 `flowEdges` · `structEdges` · `layout` · `related`, 계획 2 의 `stageBar` · `columnOf` · `conductorGone` · `prChip` · `link` · `statusDot` · `section`.
+- Consumes: Task 9 의 `flowEdges` · `structEdges` · `layout` · `related`, 계획 2 의 `stageBar` · `stageColor` · `columnOf` · `conductorGone` · `prChip(t, id, pr, now)` · `link` · `statusDot` · `section`, Task 3 의 `issues_unread`.
 - Produces: `main.js` 의 `view.hot(key) -> string | null` · `view.setHot(key, id | null, cx)` — 그림마다 지금 올려 둔 에픽 번호.
-- Produces: `ui.js` 의 `stageColor(t, column) -> 색` — 단계 다섯 칸의 색. 계획 2 가 단계 막대에 쓰는 색 표를 이리 옮겨 홈 · 보드 · 그림 · 간트가 함께 쓴다. `sessionRow(t, view, id, session) -> 요소` — 세션 한 줄(상태 점 · 이름 · 역할 · 모델, 누르면 `view.jump`, 「미리보기」 는 `view.peek`). 계획 2 의 세션 화면이 그리는 줄을 이리 옮겨 함께 쓴다.
+- Produces: `ui.js` 의 `stageLegend(t, counts)` · `stageBarOf(t, counts)` — 홈의 단계 막대와 범례다. `view_home.js` 안의 두 함수를 글자 그대로 옮기고 홈이 들여다 쓴다. 단계 색 `stageColor` 는 이미 `ui.js` 에 있다.
+- Produces: `ui.js` 의 `sessionLine(t, view, id, session) -> 요소` — 짧은 세션 줄(결정 B56): 상태 점과 상태 글(`W.status`, 모르면 `W.statusUnknown`) · 이름 · 역할(`W.role`, 없으면 뺀다) · 모델(없으면 `W.cannotTell`). 브랜치 이름으로 이은 세션(`guessed`)이면 끝에 `W.guessed`. 줄을 누르면 `view.jump(session.address)`(설계 §8). 「미리보기」 는 두지 않는다. 세션 화면의 표(`view_sessions.js`)는 건드리지 않는다.
+- Produces: `ui.js` 의 `githubUnknown(t, state, repo) -> 요소 | 요소[]` — 답을 받지 못해 비어 있는 이슈 · PR 자리에 보일 글. 홈의 GitHub 칸과 같은 차례로 고른다: 아직 묻지 못했으면 `W.githubChecking`, 그 레포의 GitHub 사유가 있으면 사유마다 `W.githubFailed` 또는 `W.githubPartly`, 그 밖에는 `W.cannotTell`.
 - Produces: `draw_graph.js` 의 `graph(t, view, key, g: Layout, boxes: Map<번호, { title, stage, column }>, { onOpen, pin }) -> 요소`
   - 크기가 `g.width` × `g.height` 인 판 위에 상자를 제자리에 놓고(`absolute` · `left` · `top` · `w` · `h`), 그 위에 선을 그린다 — `PathBuilder.stroke(1.5)` 에 `move_to` · `line_to` 로 `points` 를 잇고 `globalThis.window.paint_path` 로 그린다. 선 끝에 화살촉을 그린다(`back` 인 선은 처음 점 쪽에). 판이 화면보다 넓으면 가로로 민다.
   - 상자: 에픽 번호와 제목 · 단계 낱말, 왼쪽 띠는 `stageColor(t, column)`. 누르면 `onOpen(번호)`, 올리면(`on_hover`) `view.setHot(key, 번호)`.
   - 올려 둔 에픽(`view.hot(key)`, 없으면 `pin`)이 있으면 `related` 에 든 상자와 그 사이의 선만 또렷하고 나머지는 흐리다.
   - 상자가 없으면 아무것도 그리지 않는다.
 - 동작 — 로드맵 › 개요는 위에서부터:
-  1. **지휘 세션**: `conductor_session` 과 `record` 번호가 같은 세션을 `sessionRow` 로. 적혀 있는데 없으면 계획 2 의 「지휘하던 세션이 지금은 없습니다」(`conductorGone`), 적혀 있지 않으면 「지휘 세션이 없습니다」.
+  1. **지휘 세션**: `conductor_session` 과 `record` 번호가 같은 세션을 `sessionLine` 으로. 적혀 있는데 없으면 계획 2 의 「지휘하던 세션이 지금은 없습니다」(`conductorGone`), 적혀 있지 않으면 「지휘 세션이 없습니다」.
   2. **방향**(Task 8).
-  3. **에픽 진행**: `stageBar([roadmap])` 과 범례.
+  3. **에픽 진행**: `stageBar([roadmap])` 의 수로 `stageBarOf` 와 `stageLegend`.
   4. **구조 그림 — 에픽이 넘기고 받는 것**: `structEdges` 에 선이 하나라도 있으면 `layout(에픽 번호 전부, 그 선)` 을 `graph` 로. 올려 둔 에픽이 있으면 그림 아래에 그 에픽에 닿는 선마다 「`<from>` → `<to>`」 와 그 줄들(`labels`)을 보인다. 선이 없으면 「넘기고 받는 것이 문서에 적혀 있지 않습니다」.
   5. **흐름 그림 — 먼저 끝나야 하는 에픽**: `layout(에픽 번호 전부, flowEdges)` 를 `graph` 로.
-  6. **이 로드맵의 세션**: `view.sessions` 가운데 머신 · 레포가 같고 `roadmap` 이 이 로드맵인 것을 `sessionRow` 로.
-  7. **이슈와 PR**: `roadmap.issues` 마다 번호 · 제목 · 상태를 `link` 로. 에픽들의 `prs` 를 번호 차례로 — 레포의 GitHub 칸(`repo.github.prs`)에 같은 번호가 있으면 `prChip`, 없으면 번호와 상태만 `link` 로(주소가 없으면 글로).
+  6. **이 로드맵의 세션**: `view.sessions` 가운데 머신 · 레포가 같고 `roadmap` 이 이 로드맵인 것을 `sessionLine` 으로.
+  7. **이슈와 PR**: `roadmap.issues` 마다 번호 · 제목 · 상태를 `link` 로. 에픽들의 `prs` 를 번호 차례로 — 레포의 GitHub 칸(`repo.github.prs`)에 같은 번호가 있으면 `prChip(…, view.now)`, 없으면 번호와 상태만 `link` 로(주소가 없으면 글로. 상태가 `unknown` 이면 `W.cannotTell`). 이슈가 비었고 `roadmap.issues_unread` 면 이슈 자리에 `githubUnknown`(결정 B55). 「연결된 이슈와 PR 이 없습니다」 는 이슈도 PR 도 없고 `issues_unread` 도 아니며 `prs_unread` 인 에픽도 없을 때만 — 어느 에픽이 `prs_unread` 라서 비었으면 `githubUnknown` 이다.
   - 두 그림의 `onOpen` 은 `go({ view: "epic", at, tab: "overview", doc: null })` 다.
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
@@ -1332,6 +1741,7 @@ def test_roadmap_overview(self):                    # AC10 · AC11
              "의존이 서로를 가리킨다": opened(only(FIXTURE, cycle=True), **ALPHA),          # Review Focus 2
              "에픽이 하나도 없다": opened(only(FIXTURE, no_epics=True), **ALPHA),
              "세션이 없다": opened(only(FIXTURE, sessions=0), **ALPHA),
+             "이슈의 답을 다 받은 적이 없다": opened(only(FIXTURE, issues_unread=True), **ALPHA),     # B55
              "GitHub 을 읽지 못했다": opened(only(FIXTURE, github="failed"), **ALPHA)}
     for name, seed in cases.items():
         with self.subTest(name):
@@ -1339,7 +1749,42 @@ def test_roadmap_overview(self):                    # AC10 · AC11
             self.assertEqual(rc, 0, out)
 ```
 
-`only` 에 더하는 것: `cycle=True` 는 첫 로드맵의 `E1` 에 `deps: ["E8", "E1", "E99"]` 를 준다 · `no_epics=True` 는 첫 로드맵의 `epics` 를 비운다. `sessions=0` · `github="failed"` · `docs=False` 는 계획 2 의 것이다.
+`only` 에 더하는 것: `cycle=True` 는 첫 로드맵의 `E1` 에 `deps: ["E8", "E1", "E99"]` 를 준다 · `no_epics=True` 는 첫 로드맵의 `epics` 를 비운다 · `issues_unread=True` 는 첫 로드맵의 `issues` 를 비우고 `issues_read` 를 false 로 하며 에픽들의 `prs` 를 비운다. `sessions=0` · `github="failed"` · `docs=False` 는 계획 2 의 것이다.
+
+「없다」 는 글이 잘못 나오는지는 `poison_words` 로 본다 — 그 글을 그리면 점검이 터진다. `noLinks` 는 「연결된 이슈와 PR 이 없습니다」 의 `W` 열쇠다.
+
+```python
+def test_unknown_issues_are_not_reported_as_none(self):   # 결정 B55
+    unread = opened(only(FIXTURE, issues_unread=True), **ALPHA)
+    self.assertEqual(check(unread, "roadmap", poison_words=("noLinks",))[0], 0)
+    empty = _copy.deepcopy(unread)                          # 짝 — 답을 다 받았는데 비었으면 그 글을 그린다
+    road = empty["docs"][""]["repos"][0]["roadmaps"][0]
+    road["issues_read"] = True
+    for epic in road["epics"]:
+        epic["prs_read"] = True
+    self.assertNotEqual(check(empty, "roadmap", poison_words=("noLinks",))[0], 0)
+```
+
+`lookout_views.test.mjs`:
+
+```js
+test("a short session line goes to its terminal and has nothing else to press", () => {      // 결정 B56
+  const { view, calls } = viewOf(FIXTURE);
+  assert.ok(view.sessions.some((s) => s.guessed === true) && view.sessions.some((s) => s.record?.last_line));   // 전제
+  for (const s of view.sessions) {
+    calls.length = 0;
+    const root = sessionLine(THEME, view, "line", s);
+    press(byId(root, "line"));
+    assert.deepEqual(calls, [["jump", s.address]]);
+    assert.equal([...walk(root)].filter((n) => n.click !== null).length, 1);
+    const texts = textsOf([...walk(root)][0]);
+    assert.ok(texts.some((x) => x.includes(s.name)));
+    assert.ok(texts.some((x) => x.includes(s.record?.model ?? W.cannotTell)));
+    assert.equal(texts.includes(W.guessed), s.guessed === true);
+    if (s.record?.last_line) assert.ok(!texts.some((x) => x.includes(s.record.last_line)));
+  }
+});
+```
 
 - [ ] **Step 2: 실패를 확인한다**
 
@@ -1351,12 +1796,12 @@ Expected: FAIL — `view_roadmap.js` 에 `graph(` 호출을 먼저 넣으면 「
 - [ ] **Step 4: 통과를 확인한다**
 
 Run: `python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_check.py`
-Expected: PASS — 색 표와 세션 줄을 옮긴 뒤에도 계획 2 의 홈 · 보드 · 세션 점검이 통과한다.
+Expected: PASS — 단계 막대와 범례를 옮긴 뒤에도 계획 2 의 홈 점검이 통과한다. `node --test plugins/spec-distill/tests/lookout_*.test.mjs` 도 PASS 다.
 
 - [ ] **Step 5: 커밋**
 
 ```bash
-git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests/test_lookout_mod_check.py
+git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests
 git commit -m "feat(spec-distill): Lookout 로드맵 개요 — 구조 그림 · 흐름 그림 · 세션 · 이슈와 PR" -m "Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md"
 ```
 
@@ -1389,9 +1834,9 @@ git commit -m "feat(spec-distill): Lookout 로드맵 개요 — 구조 그림 ·
 | `plan` 조각 | 승인한 때 → 계획 쓴 때. 둘 다 있어야 한다 |
 | `build` 조각의 시작 | 계획 쓴 때, 없으면 `prs[].opened_at` 가운데 가장 이른 것. 둘 다 없으면 조각이 없다 |
 | `build` 조각의 끝 | 완료 칸의 에픽: `prs[].merged_at` 가운데 가장 늦은 것, 하나도 읽지 못했으면 `at`. 그 밖: `at` |
-| `strength` | `mergeCount` 의 `merged / total`. 1 을 넘으면 1(결정 B35 — 넘으면 꽉 찬 것). `mergeCount` 가 null 이면 0 |
+| `strength` | `mergeCount` 의 `merged / total`. 1 을 넘으면 1(결정 B35 — 넘으면 꽉 찬 것). `mergeCount` 가 null 이거나 `merged` 가 null(모름 — 결정 B48)이면 0 |
 | `end` | 완료 칸의 에픽이고 머지 시각을 하나라도 읽었으면 가장 늦은 머지 시각, 아니면 null |
-| `state` | 완료 칸: `end` 가 있으면 `{ kind: "done", days }` — 가장 이른 기록부터 `end` 까지를 날로 올림(적어도 1), 없으면 `{ kind: "done-unknown" }`. 구현 칸: `{ kind: "build", count: mergeCount }`. 대기 칸이고, 그 로드맵에 있는 의존(자기 자신은 뺀다) 가운데 완료 칸에 있지 않은 것이 있으면 `{ kind: "wait", after: [그 번호들] }` — 흐름 그림이 긋는 의존과 같은 것만 센다. 그 밖: `{ kind: "other" }` |
+| `state` | 완료 칸: `end` 가 있으면 `{ kind: "done", days }` — 가장 이른 기록부터 `end` 까지를 날로 올림(적어도 1), 없으면 `{ kind: "done-unknown" }`. 구현 칸: `{ kind: "build", count: mergeCount 가 준 그대로 }`(null 일 수도, `merged` 가 null 일 수도 있다). 대기 칸이고, 그 로드맵에 있는 의존(자기 자신은 뺀다) 가운데 완료 칸에 있지 않은 것이 있으면 `{ kind: "wait", after: [그 번호들] }` — 흐름 그림이 긋는 의존과 같은 것만 센다. 그 밖: `{ kind: "other" }` |
 | PR 줄 | `epic.prs` 마다. `url` 은 자료의 것 그대로(그릴 때 `link` 가 거른다). `from` 은 `opened_at`. `to` 는 머지됐으면 `merged_at`, 열려 있으면 `at`, 그 밖(닫힘 · 알 수 없음)은 `from`. `from` 이나 `to` 를 읽지 못했거나 `to` 가 `from` 보다 앞이면 둘 다 null 이다(막대 없이 번호와 상태만) |
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
@@ -1444,6 +1889,8 @@ test("strength follows the merge count and is full when the count runs over", ()
   assert.equal(row({ ...p, merged: 0, total: 4 }).bars[0].strength, 0);
   assert.equal(row({ ...p, merged: 0, total: 0 }).bars[0].strength, 0);                        // 머지 수를 보이지 않는 에픽
   assert.equal(row({ ...p, merged: 1, total: 2 }, { cut: true }).state.count.atLeast, true);   // 「이상」 은 mergeCount 가 정한 그대로
+  const unread = row({ ...p, prs_unread: true, merged: 0, total: 2 });                          // 결정 B48 — 0 은 모르는 것이다
+  assert.deepEqual([unread.bars[0].strength, unread.state.count.merged, unread.state.count.total], [0, null, 2]);
 });
 
 test("the state line: waiting names what it waits for", () => {
@@ -1512,18 +1959,18 @@ git commit -m "feat(spec-distill): Lookout 간트의 조각 — 설계 · 계획
 **Files:**
 - Create: `plugins/spec-distill/herdr/lookout/draw_gantt.js`
 - Modify: `plugins/spec-distill/herdr/lookout/view_roadmap.js` · `main.js` · `words.js` · `icons/*.svg`(확대 · 축소)
-- Test: `plugins/spec-distill/tests/test_lookout_mod_check.py`
+- Test: `plugins/spec-distill/tests/test_lookout_mod_check.py` · `plugins/spec-distill/tests/lookout_main.test.mjs` · `plugins/spec-distill/tests/lookout_views.test.mjs`
 
 **Interfaces:**
-- Consumes: Task 11 의 `rowsOf` · `spanOf` · `ticksOf` · `xOf` · `ZOOMS`, Task 10 의 `stageColor`, 계획 2 의 `link` 와 머지 수 글.
+- Consumes: Task 11 의 `rowsOf` · `spanOf` · `ticksOf` · `xOf` · `ZOOMS`, Task 10 의 `stageColor`, 계획 2 의 `link` · `mergeText`.
 - Produces: `main.js` 의 `view.zoom`(`ZOOMS` 가운데 하나, 처음은 1) · `view.setZoom(z, cx)`.
 - Produces: `draw_gantt.js` 의 `gantt(t, view, rows: GanttRow[], { at, onOpen }) -> 요소`
   - 위: 범례(설계 · 계획 · 구현 · 완료 · PR — 조각과 같은 색)와 「축소」 · 「확대」 버튼(`ZOOMS` 의 앞 · 뒤 값으로. 끝 값에서는 그 버튼이 꺼진다).
   - 세 칸: 왼쪽에 에픽 번호와 제목(누르면 `onOpen(번호)`), 가운데에 시간 칸, 오른쪽에 상태 글. 시간 칸의 폭은 「기준 폭 960 × `view.zoom`」 이고 넘치면 가로로 민다 — 왼쪽 · 오른쪽 칸은 그대로 있다.
   - 시간 칸: 맨 위에 눈금(`ticksOf` — 「월/일」)과 세로 금, `at` 자리에 「오늘」 금. 에픽 줄에 조각을 `xOf` 자리에 놓는다 — `design` · `plan` 은 그 칸의 색, `build` 는 구현 칸의 색을 `strength` 만큼 진하게(0 이어도 테두리는 보인다), `dot` 은 설계 색의 작은 점(설계의 「스펙을 쓴 때만 짧게 그린다」), `end` 는 완료 색의 끝 표지. 에픽 줄 아래에 PR 마다 한 줄 — `from` 이 있으면 가는 막대(`from` 과 `to` 가 같으면 점), 왼쪽 칸에 「#번호 상태」 를 계획 2 의 `link(t, id, 글, pr.url)` 로(설계 §8 「PR · 이슈 표지는 GitHub 링크다」 — 주소가 없거나 GitHub 주소가 아니면 글로 보인다).
-  - 상태 글: 「화면 글 목록」 의 다섯 꼴 — 단계 낱말은 `row.stage` 그대로.
+  - 상태 글: 「화면 글 목록」 의 다섯 꼴 — 단계 낱말은 `row.stage` 그대로. 구현 칸의 머지 수는 `mergeText(row.state.count)` 의 글이고(「PR 머지 수 모름」 도 여기서 나온다), null 이면 단계 낱말만 보인다.
   - `spanOf(rows)` 가 null 이면 「날짜 기록이 있는 에픽이 없습니다」 를 보이고, 에픽 번호 · 제목 · 상태 글의 줄은 그대로 보인다.
-- 동작 — 로드맵 › 타임라인: `gantt(t, view, rowsOf(roadmap, { at: state.at, cut }), …)`. `cut` 은 계획 2 의 보드가 `mergeCount` 에 넘기는 것과 같은 값이다(그 레포에 GitHub 사유가 실렸는가). `onOpen` 은 에픽 화면으로 간다.
+- 동작 — 로드맵 › 타임라인: `gantt(t, view, rowsOf(roadmap, { at: state.at, cut }), …)`. `cut` 은 계획 2 의 보드가 `mergeCount` 에 넘기는 것과 같은 값이다(`state.github_notes?.[repo.common]` 에 사유가 있는가 — Task 4). `onOpen` 은 에픽 화면으로 간다.
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
 
@@ -1558,7 +2005,7 @@ Expected: PASS.
 - [ ] **Step 5: 커밋**
 
 ```bash
-git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests/test_lookout_mod_check.py
+git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests
 git commit -m "feat(spec-distill): Lookout 로드맵 타임라인 — 간트와 범례 · 확대와 축소" -m "Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md"
 ```
 
@@ -1570,11 +2017,11 @@ git commit -m "feat(spec-distill): Lookout 로드맵 타임라인 — 간트와 
 
 **Files:**
 - Modify: `plugins/spec-distill/herdr/lookout/view_board.js` · `view_roadmap.js` · `words.js`
-- Test: `plugins/spec-distill/tests/test_lookout_mod_check.py`
+- Test: `plugins/spec-distill/tests/test_lookout_mod_check.py` · `plugins/spec-distill/tests/lookout_main.test.mjs` · `plugins/spec-distill/tests/lookout_views.test.mjs`
 
 **Interfaces:**
-- Consumes: 계획 2 의 `lanes(states, list)` 와 전체 보드가 한 줄을 그리는 코드.
-- Produces: `view_board.js` 가 `lane(t, view, one, { head }) -> 요소` 를 내보낸다 — 전체 보드가 로드맵 한 줄(칸 다섯 · 카드 · 「알 수 없음」 에픽의 줄)을 그리던 코드를 함수로 묶은 것이다. `head` 가 거짓이면 로드맵 이름 줄을 그리지 않는다. 전체 보드의 `render` 는 이 함수를 부른다 — 보이는 것은 그대로다.
+- Consumes: 계획 2 의 `lanes(states, list)` 와 `view_board.js` 의 내보내지 않는 `lane(t, key, it)`(줄 머리 · 칸 다섯 · 칸 밖의 에픽).
+- Produces: `view_board.js` 가 `lane(t, view, key, it, { head }) -> 요소` 를 내보낸다 — 지금의 `lane(t, key, it)` 에 `view`(Task 15 의 카드 누르기가 쓴다)와 `head` 를 더한 것이다. `key` 는 지금처럼 `<머신>|<common>`, `it` 은 `lanes` 가 준 한 줄이다. `head` 가 거짓이면 로드맵 이름 줄을 그리지 않는다. 전체 보드의 `render` 는 이 함수를 부른다 — 보이는 것은 그대로다.
 - 동작
   - 로드맵 › 보드: `lanes(view.states, view.sessions)` 가운데 머신 · 레포(`common`) · 로드맵(`key`)이 같은 한 줄을 `lane(…, { head: false })` 로.
   - team 형식 로드맵(`layout` 이 `team`)을 열면 탭 줄을 그리지 않는다. 머리 아래에 「team 형식 로드맵은 에픽 목록만 볼 수 있습니다」 와, 블록마다 한 줄 — 번호 · 제목 · 단계 글(수집기가 준 그대로) · 사유(`reason`, 있을 때). 줄은 누를 수 없다. `route.tab` 이 무엇이든 같다.
@@ -1598,7 +2045,7 @@ def test_roadmap_board_and_team_list(self):         # AC10 · 설계 §8
         with self.subTest(start):
             rc, out = check(opened(FIXTURE, **team, epic="T1"), start)
             self.assertEqual(rc, 0, out)
-    rc, out = check(FIXTURE, "board")                # 함수로 묶은 뒤에도 전체 보드가 그려진다
+    rc, out = check(FIXTURE, "board")                # 인자를 더한 뒤에도 전체 보드가 그려진다
     self.assertEqual(rc, 0, out)
 ```
 
@@ -1617,7 +2064,7 @@ Expected: PASS.
 - [ ] **Step 5: 커밋**
 
 ```bash
-git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests/test_lookout_mod_check.py
+git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests
 git commit -m "feat(spec-distill): Lookout 로드맵 보드와 team 형식 로드맵의 목록" -m "Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md"
 ```
 
@@ -1629,20 +2076,20 @@ git commit -m "feat(spec-distill): Lookout 로드맵 보드와 team 형식 로�
 
 **Files:**
 - Modify: `plugins/spec-distill/herdr/lookout/view_epic.js` · `words.js`
-- Test: `plugins/spec-distill/tests/test_lookout_mod_check.py`
+- Test: `plugins/spec-distill/tests/test_lookout_mod_check.py` · `plugins/spec-distill/tests/lookout_main.test.mjs` · `plugins/spec-distill/tests/lookout_views.test.mjs`
 
 **Interfaces:**
-- Consumes: Task 7 의 `docView`, Task 8 의 `overview` · `direction` · `fold`, Task 9 · 10 의 `flowEdges` · `layout` · `graph`, Task 10 의 `sessionRow`, Task 5 의 `requestOf`, 계획 2 의 `mergeCount` · `prChip` · `link`.
+- Consumes: Task 7 의 `docView`, Task 8 의 `overview` · `direction` · `fold`, Task 9 · 10 의 `flowEdges` · `layout` · `graph`, Task 10 의 `sessionLine` · `githubUnknown`, Task 5 의 `requestOf`, 계획 2 의 `mergeCount` · `mergeText` · `prChip(t, id, pr, now)` · `link`.
 - Produces: `view_epic.js` 의 `overview(t, view, found, id)` 가 아래 일곱 절을 모두 그린다(Task 15 의 팝업이 같은 것을 쓴다).
   1. **방향**(Task 8).
   2. **로드맵에서의 자리**: 그 로드맵의 흐름 그림(`layout(에픽 번호 전부, flowEdges)`)을 `graph` 로 — `pin` 이 이 에픽이라 이 에픽과 앞뒤로 이어진 것만 또렷하다. 상자를 누르면 그 에픽으로 간다.
-  3. **진행 순서**: 가로로 이어진 상자 — 스펙(쓴 날 · 승인한 날, 없으면 「아직 없음」) → 계획 `<n>`개 · 태스크 `<n>`개(모든 계획의 태스크 수의 합, 계획이 없으면 「아직 없음」) → PR 마다 하나(#번호 · 상태 — 계획 2 의 `link` 로 GitHub 링크) → 머지 `<m>`/`<t>`(계획 2 의 머지 수 글. `mergeCount` 가 null 이면 이 상자가 없다). 태스크는 수로만 보인다(§8).
+  3. **진행 순서**: 가로로 이어진 상자 — 스펙(쓴 날 · 승인한 날, 없으면 「아직 없음」) → 계획 `<n>`개 · 태스크 `<n>`개(모든 계획의 태스크 수의 합, 계획이 없으면 「아직 없음」) → PR 마다 하나(#번호 · 상태 — 계획 2 의 `link` 로 GitHub 링크) → 머지 수(`mergeText(mergeCount(epic, cut))` 의 글 전체. null 이면 이 상자가 없다). 태스크는 수로만 보인다(§8).
   4. **받는 것** · 5. **넘기는 것**: `receives` · `gives` 의 줄을 글자 그대로(마크다운으로 풀지 않는다). 없으면 「적힌 것이 없습니다」.
   6. **아키텍처**: 「이 스펙에는 그림이 없습니다. 스펙에 그림이 실리면 이 자리에 보입니다」.
-  7. **맡은 세션**: `view.sessions` 가운데 머신 · 레포가 같고 `roadmap` · `epic_id` 가 이 에픽인 것을 `sessionRow` 로. 브랜치 이름으로 이은 것(`guessed`)이면 계획 2 의 「브랜치로 짐작」 을 함께.
+  7. **맡은 세션**: `view.sessions` 가운데 머신 · 레포가 같고 `roadmap` · `epic_id` 가 이 에픽인 것을 `sessionLine` 으로.
 - 동작
   - 에픽 › 계획: 계획마다 접는 줄(Task 8 의 `fold`) — 파일 이름 · 태스크 수 · 쓴 날. 펴면(`view.isOpen("plan:" + path)`) 태스크 목록(「Task n 제목」). 고른 계획(`route.doc`, 없으면 첫 계획)은 표시가 다르고, 다른 계획에는 「본문 보기」 — 누르면 `go({ …route, doc: 그 경로 })`. 그 아래에 고른 계획의 `docView`. `route.doc` 이 그 에픽의 계획 목록에 없으면 본문 자리에 「이 계획을 찾을 수 없습니다」 를 보인다(접는 줄은 그대로 보이고, 본문을 청하지 않는다). 계획이 없으면 「아직 계획이 없습니다」.
-  - 에픽 › 세션: 맡은 세션(`sessionRow`) · 「이 단계로 본 근거」(`epic.reason`, 없으면 「적힌 근거가 없습니다」) · 브랜치(`branches` 마다 이름과 끝 커밋 앞 8자, 끝 커밋이 없으면 「아직 없음」) · PR(`epic.prs` 마다 — 레포의 GitHub 칸에 같은 번호가 있으면 `prChip`, 없으면 번호와 상태를 `link` 로. 없으면 「이 에픽에 연결된 PR 이 없습니다」).
+  - 에픽 › 세션: 맡은 세션(`sessionLine`) · 「이 단계로 본 근거」(`epic.reason`, 없으면 「적힌 근거가 없습니다」) · 브랜치(`branches` 마다 이름과 끝 커밋 앞 8자, 끝 커밋이 없으면 「아직 없음」) · PR(`epic.prs` 마다 — 레포의 GitHub 칸에 같은 번호가 있으면 `prChip(…, view.now)`, 없으면 번호와 상태를 `link` 로. PR 이 없으면 「이 에픽에 연결된 PR 이 없습니다」, 다만 `prs_unread` 면 `githubUnknown`).
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다(계획이 정한 테스트)**
 
@@ -1662,6 +2109,7 @@ def test_epic_screens(self):                        # AC10 · AC24
              "계획 — 없다": at("E3", "plan"),
              "세션 — 브랜치 · PR 셋": at("E7", "sessions"),
              "세션 — 맡은 세션 없음 · 근거 없음": at("E5", "sessions"),
+             "세션 — PR 의 답을 받은 적이 없다": at("E6", "sessions"),
              "세션 — GitHub 을 읽지 못했다": with_bodies(opened(only(FIXTURE, github="failed"), **ALPHA, epic="E7", tab="sessions"))}
     for name, seed in cases.items():
         with self.subTest(name):
@@ -1679,12 +2127,12 @@ Expected: 탭의 속이 비어 있어도 터지지 않으므로 구현 전에도
 - [ ] **Step 4: 통과를 확인한다**
 
 Run: `python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_check.py`
-Expected: PASS. 그다음 양성 대조를 한 번 한다: 에픽 › 세션을 그리는 함수의 첫 줄에 `throw new Error("x")` 를 넣고(커밋하지 않는다) `-k epic_screens` 의 「세션」 셋이 FAIL 이고 「개요」 · 「계획」 은 PASS 인지 본 뒤 되돌린다 — 점검이 고른 탭을 실제로 그린다는 확인이다.
+Expected: PASS. 그다음 양성 대조를 한 번 한다: 에픽 › 세션을 그리는 함수의 첫 줄에 `throw new Error("x")` 를 넣고(커밋하지 않는다) `-k epic_screens` 의 「세션」 넷이 FAIL 이고 「개요」 · 「계획」 은 PASS 인지 본 뒤 되돌린다 — 점검이 고른 탭을 실제로 그린다는 확인이다.
 
 - [ ] **Step 5: 커밋**
 
 ```bash
-git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests/test_lookout_mod_check.py
+git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests
 git commit -m "feat(spec-distill): Lookout 에픽 화면 — 개요 · 계획 · 세션" -m "Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md"
 ```
 
@@ -1698,7 +2146,7 @@ Lookout 화면 안에 뜨는 창으로 그린다(사용자 결정 B43). herdr �
 
 **Files:**
 - Modify: `plugins/spec-distill/herdr/lookout/main.js` · `frame.js` · `view_board.js` · `words.js` · `icons/*.svg`(닫기 · 크게 열기)
-- Test: `plugins/spec-distill/tests/test_lookout_mod_check.py`
+- Test: `plugins/spec-distill/tests/test_lookout_mod_check.py` · `plugins/spec-distill/tests/lookout_main.test.mjs` · `plugins/spec-distill/tests/lookout_views.test.mjs`
 
 **Interfaces:**
 - Consumes: Task 14 의 `overview`, Task 4 의 `startRoute`, Task 5 의 `needs`(에픽 개요가 읽는 문서), Task 13 의 `lane`.
@@ -1729,22 +2177,55 @@ def test_epic_popup(self):                          # AC10
             self.assertEqual(rc, 0, out)
 ```
 
+`lookout_views.test.mjs` — 계획 2 의 「nothing on the board can be pressed」 를 아래로 바꾼다. `viewOf` 의 화면 객체에 `openEpic: (at) => calls.push(["openEpic", at])` 을 더한다.
+
+```js
+test("board: pressing a card opens that epic, and nothing else on the board can be pressed", () => {   // §8 · AC10
+  const { view, calls } = viewOf(FIXTURE);
+  const root = boardView(THEME, view);
+  const cards = cardsOf(root);
+  assert.ok(cards.length >= 10);
+  press(cards[0]);                                               // alpha 의 첫 카드 — 대기 칸의 E5
+  assert.deepEqual(calls, [["openEpic", { machine: null, common: "/work/alpha/.git", roadmap: "2026-11-01-alpha", epic: "E5" }]]);
+  assert.equal([...walk(root)].filter((n) => n.click !== null).length, cards.length);   // team 형식의 줄 · 칸 밖의 에픽에는 누르기가 없다
+});
+```
+
+`lookout_main.test.mjs` — Task 5 의 `withSpec` · `AT` 를 쓴다.
+
+```js
+test("the epic popup opens over the board, fetches its document, and goes away with the route", async () => {
+  const copy = await open();
+  await finish({ "": withSpec("a".repeat(40)), lab: doc("far") });
+  copy.go({ view: "board" }, cx);
+  copy.view().openEpic(AT, cx);
+  await settle();
+  assert.deepEqual([copy.popup, copy.route.view, docCalls().length], [AT, "board", 1]);
+  copy.view().closeEpic(cx);
+  assert.equal(copy.popup, null);
+  copy.view().openEpic(AT, cx);
+  copy.go({ view: "home" }, cx);
+  assert.equal(copy.popup, null);
+  await answerDocs("본문");
+});
+```
+
 - [ ] **Step 2: 실패를 확인한다**
 
 Run: `python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_check.py -k epic_popup`
-Expected: 구현 전에는 팝업 없이 전체 보드만 그려져 PASS 다 — 이 시험은 「팝업이 뜬 채로 처음 그려질 때 터지지 않는다」 만 본다. 이빨은 Step 4 에서 확인한다.
+Expected: 구현 전에는 팝업 없이 전체 보드만 그려져 PASS 다(node 의 새 시험 둘은 FAIL) — 점검 시험은 「팝업이 뜬 채로 처음 그려질 때 터지지 않는다」 만 본다. 이빨은 Step 4 에서 확인한다.
 
 - [ ] **Step 3: 구현한다**
 
 - [ ] **Step 4: 통과를 확인한다**
 
-Run: `python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_check.py plugins/spec-distill/tests/test_lookout_mod_files.py`
+Run: `python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_check.py plugins/spec-distill/tests/test_lookout_mod_files.py` 와 `node --test plugins/spec-distill/tests/lookout_*.test.mjs`
 Expected: PASS — `props()` 는 여전히 `overlay` 하나만 읽고, herdr 에서 새로 들인 이름이 없다. 그다음 양성 대조를 한 번 한다: 팝업 창을 그리는 함수의 첫 줄에 `throw new Error("x")` 를 넣고(커밋하지 않는다) `-k epic_popup` 이 FAIL 인지 본 뒤 되돌린다 — PASS 면 점검이 팝업을 그리지 않은 것이다.
 
 - [ ] **Step 5: 커밋**
 
 ```bash
-git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests/test_lookout_mod_check.py
+git add plugins/spec-distill/herdr/lookout plugins/spec-distill/tests
 git commit -m "feat(spec-distill): Lookout 보드 카드를 누르면 에픽 팝업이 뜬다" -m "Spec: docs/superpowers/specs/2026-12-10-lookout-status-board-design.md"
 ```
 
@@ -1763,7 +2244,7 @@ git commit -m "feat(spec-distill): Lookout 보드 카드를 누르면 에픽 팝
 
 - [ ] **Step 3: 판을 올리고 CHANGELOG 에 적는다**
 
-`git fetch origin` 뒤 기본 브랜치의 `plugin.json` 판을 읽어 그보다 minor 하나 위로 올린다. CHANGELOG 머리에 적는다: 로드맵 · 에픽 화면과 에픽 팝업 · 옆줄과 보드 카드에서 가기 · 수집기 출력 꼴이 3 이 되고 `epics[].docs_at` 이 더해진다(옛 화면이 새 수집기의 출력을 받으면 계획 2 의 글 「Lookout 화면이 옛 버전입니다 — /spec-distill:lookout-open 을 다시 실행하세요」 가 보인다 — 결정 B36 · B39) · 문서 보기가 `.git` 안과 1 MiB 를 넘는 문서를 열지 않는다 · 새로 기대는 herdr 부품(Step 1). 새로 기대는 외부 명령은 없다.
+`git fetch origin` 뒤 기본 브랜치의 `plugin.json` 판을 읽어 그보다 minor 하나 위로 올린다. CHANGELOG 머리에 적는다: 로드맵 · 에픽 화면과 에픽 팝업 · 옆줄과 보드 카드에서 가기 · 수집기 출력 꼴이 3 이 되고 `epics[].docs_at` · `roadmaps[].issues_read` 가 더해진다(옛 화면이 새 수집기의 출력을 받으면 계획 2 의 글 「Lookout 화면이 옛 버전입니다 — /spec-distill:lookout-open 을 다시 실행하세요」 가 보인다 — 결정 B36 · B39) · 문서 보기가 `.git` 안과 1 MiB 를 넘는 문서를 열지 않는다 · GitHub 조회가 끊겨도 로드맵의 이슈가 사라지지 않는다 · 화면에 보이는 사유가 평소 쓰는 말이 된다(다른 명령의 글은 그대로다) · 세션의 마지막 답에서 마크다운 기호를 뗀다 · Lookout 을 닫으면 Dock 배지가 지워진다 · 폴더가 없는 머신의 세션이 「불러오는 중」 에 머물지 않는다 · 새로 기대는 herdr 부품(Step 1). 새로 기대는 외부 명령은 없다.
 
 - [ ] **Step 4: 문서 락을 돌린다**
 
@@ -1795,6 +2276,7 @@ herdr 의 점검은 처음 그리는 한 화면만 본다. 누르기 · 올리�
 - [ ] **Step 4: 그림** — 구조 그림 · 흐름 그림에서 상자에 올리면 이어진 줄기만 또렷해지고, 누르면 그 에픽이 열린다. 에픽이 스무 개쯤인 실제 로드맵에서 선이 서로 겹치지 않는지 눈으로 본다(AC11).
 - [ ] **Step 5: 간트** — 「확대」 · 「축소」 로 폭이 바뀌고 가로로 밀린다. 조각의 색이 범례와 같고, 기록이 없는 에픽은 글만 보인다.
 - [ ] **Step 6: 에픽 팝업** — 전체 보드와 로드맵 보드의 카드를 누르면 팝업이 뜬다. 바깥을 누르거나 「닫기」 를 누르면 닫히고, 「크게 열기」 는 에픽 화면으로 간다. 덮개로 띄운 Lookout(`mod.open`) 안에서도 같은지 본다. Esc 를 누르면 팝업만 닫히고 Lookout 덮개는 그대로인지 본다 — 덮개까지 닫히면 「안 됨」 으로 적고 리더에게 알린다(키로 닫는 길을 뺄지는 그때 정한다). team 형식 로드맵의 에픽은 옆줄에서도 보드에서도 열리지 않는다.
+- [ ] **Step 6-1: Dock 배지** — 입력을 기다리는 세션이 있을 때 Lookout 을 탭과 덮개로 함께 띄운다. 덮개만 닫으면 배지가 남고, 탭까지 닫으면 사라지는지 본다. herdr 는 `close` 가 늘 불린다고 약속하지 않는다(비정상 종료) — 그때 남는 것은 「안 됨」 이 아니다.
 - [ ] **Step 7: 다른 머신** — `hc machine ls` 에 머신이 있으면 그 머신의 로드맵을 열어 문서 본문이 그 머신에서 오는지 본다(어느 판 줄의 경로가 그 머신의 것이다). 등록된 머신이 없으면 「사람이 봐야 함」 으로 적고 리더에게 알린다.
 - [ ] **Step 8: 정리** — 내가 띄운 탭 · 덮개를 닫는다. 깔린 `boot.py` 를 원본과 같게 되돌리고 `cmp <원본> <깔린 것>` 으로 확인한다. 실제 herdr 홈에 넣은 `mods/lookout` 을 그대로 둘지 지울지를 리더에게 묻는다.
 
@@ -1802,7 +2284,7 @@ herdr 의 점검은 처음 그리는 한 화면만 본다. 누르기 · 올리�
 
 ## 설계에 없던 결정
 
-계획이 정한 것이다. 틀리면 어디를 고치는지를 함께 적는다. 1 – 3 과 35 는 사용자가 정했다(결정 B40 – B44). 5 · 14 · 15 · 23(계획을 쓰기 전)과 1 의 링크 규칙 · 4 · 11 · 15 · 46(계획 검토 때)은 리더가 사용자에게 글로 보였고 다르게 하라는 말이 없었다 — 승인으로 적지 않는다. 44 부터는 계획 검토 뒤에 표에 올린 것이다.
+계획이 정한 것이다. 틀리면 어디를 고치는지를 함께 적는다. 1 – 3 과 35 는 사용자가 정했다(결정 B40 – B44). 58 과 60 – 62 는 사용자 결정(B55 – B58)에 딸린 것이고 「계획이 더 정한 것」 이 이 계획의 몫이다. 5 · 14 · 15 · 23(계획을 쓰기 전)과 1 의 링크 규칙 · 4 · 11 · 15 · 46(계획 검토 때)은 리더가 사용자에게 글로 보였고 다르게 하라는 말이 없었다 — 승인으로 적지 않는다. 44 – 57 은 계획 검토 뒤에, 58 부터는 2026-12-23 에 계획 2 의 코드와 새 결정에 맞추며 올린 것이다.
 
 | # | 정한 것 | 틀리면 |
 |---|---|---|
@@ -1846,7 +2328,7 @@ herdr 의 점검은 처음 그리는 한 화면만 본다. 누르기 · 올리�
 | 38 | 에픽 › 스펙은 스펙이 없고 묶음이 있으면 묶음을 보인다 | `view_epic.js` |
 | 39 | 에픽 › 개요의 「진행 순서」 는 스펙 → 계획 → PR 마다 하나 → 머지 수의 상자다. 태스크는 모든 계획의 수를 더해 보인다 | `view_epic.js` |
 | 40 | 로드맵 개요의 「이슈와 PR」 은 로드맵 문서가 가리키는 이슈와 그 로드맵의 에픽에 귀속한 PR 이다. 열린 PR 은 레포의 GitHub 칸에 같은 번호가 있으면 그 표지로, 없으면 번호와 상태만 보인다 | `view_roadmap.js` |
-| 41 | 계획 2 의 코드 가운데 셋을 옮겨 함께 쓴다 — 단계 색 표(`stageColor`) · 세션 한 줄(`sessionRow`) · 보드의 로드맵 한 줄(`lane`). 보이는 것은 그대로다 | `ui.js` · `view_board.js` |
+| 41 | 계획 2 의 코드 가운데 둘을 함께 쓰게 한다 — 홈의 단계 막대와 범례(`stageBarOf` · `stageLegend` 를 `ui.js` 로 옮김) · 보드의 로드맵 한 줄(`lane` 을 내보냄). 보이는 것은 그대로다. 세션 화면의 표는 옮기지 않는다(사용자 결정 B56) | `ui.js` · `view_home.js` · `view_board.js` |
 | 42 | 점검용 자료에 첫 길(`SEED.open`)과 문서 본문(`SEED.bodies`)을 더하고, 점검 이름에 `roadmap` · `epic` · `popup` 을 더한다(56) | `main.js` · `route.js` |
 | 43 | 문서 본문을 받는 것 · 목차로 밀기 · 상자에 올리기 · 팝업 닫기 · 간트 밀기는 테스트가 아니라 Task 17 의 실제 창에서 확인한다 | Task 17 |
 | 44 | 방향의 줄과 에픽 개요의 「받는 것」 · 「넘기는 것」 줄은 마크다운으로 풀지 않고 문서에 적힌 글자 그대로 보인다(굵게 · 코드 표시가 글자로 보인다). 설계 §9 는 「목록 줄을 그대로 보인다」 — 마크다운을 그리는 자리를 문서 보기 하나로 두려고(§11) 그렇게 읽었다 | `draw_direction.js` · `view_epic.js` 에서 줄을 `markdown()` 으로 그린다 |
@@ -1863,6 +2345,12 @@ herdr 의 점검은 처음 그리는 한 화면만 본다. 누르기 · 올리�
 | 55 | 받은 본문에 글이 없으면 「빈 문서입니다」 를, 화면의 길이 가리키는 계획이 그 에픽의 계획 목록에 없으면 「이 계획을 찾을 수 없습니다」 를 보인다 | `view_doc.js` · `view_epic.js` |
 | 56 | 점검의 새 이름 셋(`roadmap` · `epic` · `popup`)만 새 길로 시작한다. 계획 2 의 이름과 `SEED.pick` 을 읽는 자리는 그대로다 | `main.js` · `route.js` 의 `startRoute` |
 | 57 | 수집기의 `docs_at` 은 상태 계산이 끝 커밋을 고른 그 브랜치(받은 차례로 머지되지 않은 첫 것)의 이름을 싣는다. 끝 커밋이 같은 브랜치가 여럿이어도 차례로 가른다 | `lookout_epics.py` 의 `docs_at` |
+| 58 | 사용자 결정 B55 — 이슈의 답을 다 받지 못했으면 앞 목록을 그대로 둔다. 계획이 더 정한 것: 「답」 에는 PR 이라는 답과 없는 번호라는 답도 든다 · 앞에서도 다 받은 적이 없으면 받은 것을 번호로 합쳐 보인다 · 그 칸이 없는 옛 수집기의 자료는 다 받지 못한 것으로 본다 | Task 3 |
+| 59 | 답을 받은 적이 없어 비어 있는 이슈 · PR 자리에는 홈의 GitHub 칸과 같은 글(확인 중 · 읽지 못함 · 일부를 읽지 못함 · 확인할 수 없음)을 보인다. 에픽 › 세션의 PR 자리도 같다 | `ui.js` 의 `githubUnknown` |
+| 60 | 사용자 결정 B56 — 짧은 세션 줄. 계획이 더 정한 것: 로드맵 개요의 지휘 세션과 세션 목록도 같은 줄이다 · 누르면 그 터미널로 가고(설계 §8) 「미리보기」 는 없다 · 브랜치 이름으로 이은 세션에는 「브랜치로 짐작」 이 붙는다(설계 §7) | `ui.js` 의 `sessionLine` |
+| 61 | 사용자 결정 B57 ① · B58 — 사유를 평소 쓰는 말로, 함께 쓰는 글은 쉬운 한 줄과 볼 곳으로. 계획이 더 정한 것: 글은 만드는 자리(수집기 · 시작 글)에서 고치고 화면은 받은 그대로 보인다 · 바꿀 글은 Task 3-1 의 표다 · 예상하지 못한 오류의 이름과 글은 괄호 안에 남긴다 · 볼 곳은 `roadmap-status` 가 원문을 보이는 사유에만 붙인다 · gh 의 사유는 글을 그대로 두고 화면용 글을 따로 둔다(`GhStop.plain`) · 형식 오류와 계산하지 못한 까닭이 함께 있으면 두 줄이다 | Task 3-1 의 표 |
+| 62 | 사용자 결정 B57 ② – ④ — 계획이 더 정한 것: 마크다운 기호는 화면이 떼고 수집기의 `last_line` 은 그대로다 · Dock 배지는 열린 Lookout(탭 · 덮개 · 떠 있는 블록)이 모두 닫힐 때 지운다 · 폴더가 없는 머신의 세션에는 이미 있는 글 「확인할 수 없음」 을 보인다 | Task 3-2 |
+| 63 | 수집기가 기본 브랜치나 그 커밋을 알아내지 못한 때에는 앞에서 받은 값으로 문서를 청한다(리더가 정함) | `store.js` 의 `acceptRepo` |
 
 ## 마지막 전체 리뷰에 싣는 것
 
@@ -1870,6 +2358,8 @@ herdr 의 점검은 처음 그리는 한 화면만 본다. 누르기 · 올리�
 - 설계문서 `## 있는 것 검토` 가 고른 것을 실제로 썼는지 묻는다 — 문서 본문은 수집기의 `doc` 명령으로 받았는가(화면이 파일을 읽지 않는가), 마크다운은 herdr 의 부품(`TextView`)으로 HTML 없이 그렸는가, 탭 줄과 접는 줄은 herdr 의 `Tabs` · `Accordion` 으로 그렸는가, 그래프 배치 · 시간축 · 아이콘에 남의 것이 들어가지 않았는가(mod 폴더에 남의 라이선스 고지 파일이 없는가), 단계 칸과 머지 수는 계획 2 의 `columnOf` · `mergeCount` 를 그대로 썼는가.
 - 끝에서 끝 흐름을 따라가게 한다: 옆줄 · 보드 카드 → `route.js` 의 길 → `docs.js` 의 `needs` · `requestOf` → `main.js` 의 한 자리 → `boot.py` → 수집기 `doc` → `parseDoc` → `docsections.js` → `view_doc.js` · `draw_direction.js`. 그리고 수집기 출력 → `graph.js` · `timeline.js` → `draw_graph.js` · `draw_gantt.js`. 과제 사이에서 이름과 꼴이 어긋난 자리를 찾는다.
 - 수집기의 `docs_at` 이 실제로 수집기가 스펙 · 계획을 읽은 그 브랜치 · 커밋인지, 화면이 그 자리에 청했을 때 같은 본문이 오는지 본다.
+- 이슈와 머지 수가 「모른다」 를 「없다」 나 0 으로 보이지 않는지 따라가 본다: 수집기의 `issues_read` · `prs_read` → `store.js` 의 `issues_unread` · `prs_unread` → 로드맵 개요 · 에픽 화면 · 간트의 글.
+- 함께 쓰는 사유 글의 다섯 파일이 바뀌지 않았고 다른 명령의 출력이 그대로인지 본다(결정 B58).
 - 「계획이 정한 테스트」 표시가 붙은 시험을 구현만큼 의심해서 본다. 점검(`herdr-app check`) 시험은 처음 그릴 때 터지는지만 본다 — 그 시험이 통과한 것을 「그 화면이 맞게 보인다」 로 읽지 않는다.
 - 화면 글이 「화면 글 목록」 과 같은지, 목록에 없는 글이 화면에 있는지 본다.
 - 미룸 · 빠짐은 설계문서 `## 미룸` 표에 받는 곳과 함께 넣는다. PR 전에 `check_bundle_coverage.py --impl <설계문서> <보고 파일>` 을 돌린다.
