@@ -23,7 +23,7 @@
 #
 # 양성 대조는 같은 판정기를 바꾼 사본에 돌려 RED 가 나는지 본다(effort 줄 삭제 · tsv 밖 펜스 ·
 # 틀린 등급 · 뒤집힌 판정 표지 · 앞 bash 펜스의 등급 불일치 · 둘째 model 줄 · 따옴표 없는 tsv 밖 펜스 ·
-# qg 자리의 effort 줄 삭제).
+# qg 자리의 effort 줄 삭제 · merge-prep.md 자리의 `[모델 등급] ` 머리 삭제).
 #
 # qg 쪽 단언 셋(설계 §5 · AC9): quality-pipeline Step 3 첫 펜스를 실제로 돌려 리뷰어 모델 알림 줄이 등급 모듈의
 # 출력을 보이는지(읽지 못하면 agent 정의에 적힌 모델 · 없으면 하위 agent 기본 모델 설정이나 세션 모델 + 사유) · 외부 리뷰어 문장 · README 의 설정 안내.
@@ -302,6 +302,9 @@ elif mode == "literal-model":  # 자리표 대신 글자 값
     lines[model_at] = ind + 'model: "<글자 값>",'
 elif mode == "no-effort":
     del lines[next(i for i in range(at, end) if lines[i].strip().startswith("effort:"))]
+elif mode == "no-mark":        # 펜스에서 `[모델 등급] ` 머리만
+    k = next(i for i in range(at, end) if "[모델 등급] " in lines[i])
+    lines[k] = lines[k].replace("[모델 등급] ", "")
 with open(out, "w", encoding="utf-8") as fh:
     fh.write("\n".join(lines))
 PY
@@ -323,7 +326,14 @@ run_check "$TSV" "$first_file" "$TMPD/bare.md"
 assert_eq "$chk_rc" "4" "대조: 따옴표 없는 tsv 밖 subagent_type 펜스도 RED"
 assert_contains "$(cat "$TMPD/out.txt")" "spec-distill:zz-bare — tsv 에 없는" "대조: 그 RED 의 사유가 따옴표 없는 그 펜스다"
 
-# 8) qg 자리 — 보안 리뷰어 펜스의 effort 줄을 지운 사본
+# 8) 통합 리뷰어 자리 — merge-prep.md 펜스에서 `[모델 등급] ` 머리만 지운 사본
+mp_file="plugins/spec-distill/skills/epic-conductor/references/merge-prep.md"
+mutate "$mp_file" "spec-distill:integration-reviewer" no-mark "$TMPD/no-mark.md"
+run_check "$TSV" "$mp_file" "$TMPD/no-mark.md"
+assert_eq "$chk_rc" "4" "대조: merge-prep.md 펜스에서 [모델 등급] 머리를 지운 사본은 RED"
+assert_contains "$(cat "$TMPD/out.txt")" "「[모델 등급] 」 가 없다" "대조: 그 RED 의 사유가 [모델 등급] 머리다"
+
+# 9) qg 자리 — 보안 리뷰어 펜스의 effort 줄을 지운 사본
 qg_file="plugins/quality-gates/skills/quality-pipeline/SKILL.md"
 mutate "$qg_file" "quality-gates:security-reviewer" no-effort "$TMPD/qg-no-effort.md"
 run_check "$TSV" "$qg_file" "$TMPD/qg-no-effort.md"
