@@ -378,6 +378,7 @@ next_phase: superpowers:writing-plans
 | `references/redecompose.md` · `epic-handoff.md` · `team-files.md` | 고침 | §2 · §7 |
 | `references/walk-table.md` | 고침 — 도구 칸 하나 | §3 |
 | `templates/team/role-leader.md` | 고침 | §1 |
+| `docs/superpowers/roadmaps/leader/CLAUDE.md` | 고침 — 틀의 사본(바이트까지 같아야 한다) | §1 |
 | `README.md` · `CHANGELOG.md` · `.claude-plugin/plugin.json` | 고침 | §3 · §9 |
 | `tests/` 와 `shared/tests/` · `plugins/quality-gates/tests/` 의 테스트 | 고침 · 케이스 지움 | 테스트 |
 | `docs/plugin-authoring.md` · `docs/removed-tests.md` | 고침 | §9 · 테스트 |
