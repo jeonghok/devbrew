@@ -99,7 +99,7 @@ Expected: 일곱 모두 실패 0. 실패가 있으면 이름을 적고 멈춘다
 
 - [ ] **Step 3: 조사 때 쓴 시험 도구를 옮긴다**
 
-원본은 `/private/tmp/claude-501/s/192049659977/scratchpad/ctest/drive5.py` 와 `/private/tmp/claude-501/s/192049659977/scratchpad/probeplug/` 다. 지워졌으면 계획 때 떠 둔 사본 `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-23-skill-size-compaction-brief/files/tmp/e1-plan/src/`(`ctest/drive5.py` · `probeplug/`)를 쓴다. 둘 다 없으면 멈추고 보고한다(다시 만들 값은 설계 「있는 것 검토」 의 표 아래 문단).
+원본은 `<조사 세션의 임시 폴더>/ctest/drive5.py` 와 `<조사 세션의 임시 폴더>/probeplug/` 다. 지워졌으면 계획 때 떠 둔 사본 `<본 체크아웃>/.claude/spec-distill/conductor/2026-12-23-skill-size-compaction-brief/files/tmp/e1-plan/src/`(`ctest/drive5.py` · `probeplug/`)를 쓴다. 둘 다 없으면 멈추고 보고한다(다시 만들 값은 설계 「있는 것 검토」 의 표 아래 문단).
 
 - `drive5.py` → `tools/compaction-check/research/drive5.py` (글자 그대로)
 - `probeplug/` → `tools/compaction-check/probe-plugin/` — `hooklog.jsonl` 은 옮기지 않는다. 두 `SKILL.md` 는 머리(frontmatter · 제목 · 첫 문장)만 남기고 `MARK-…` 채움 줄을 지운다. 채움 줄의 꼴(`MARK-%06d filler line for the probe, no action needed.`)과 조사 때의 크기(bigprobe 70,072자 · smallprobe 5,098자)는 Task 5 가 실행 때 다시 채운다.
@@ -809,7 +809,7 @@ git commit -m "chore(release): spec-distill 13.6.0 · quality-gates 19.12.0 — 
 - [ ] **Step 4: PR 을 만들기 전에**
 
 ```bash
-python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-23-compaction-notice-hook-design.md .claude/compaction-check-runs/E1-ac-report.md
+python3 <spec-distill 설치 폴더>/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-23-compaction-notice-hook-design.md .claude/compaction-check-runs/E1-ac-report.md
 ```
 
 경고를 그대로 사용자에게 보인다. PR 본문에는 Task 6 의 돌린 명령과 결과(AC9), 아래 「테스트할 자리」 표를 싣는다.

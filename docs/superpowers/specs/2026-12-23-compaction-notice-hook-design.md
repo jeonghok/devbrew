@@ -65,7 +65,7 @@ next_phase: superpowers:writing-plans
 | `shared/python/devbrew-python.sh` | 그대로 쓴다. project-init 의 훅과 같은 꼴로 부르고, 두 플러그인에 물리 사본을 둔다 |
 | spec-distill 의 `state_path.py`(상태 루트 · 의도 폴더 · 링크 검사 · 세션 번호의 형식 `SESSION_PATTERN`), `interview_state.py` 의 `unsafe_name`, `legacy_names.state_suffixes()` | 그대로 쓴다. 단 `resolve_session_id` 는 부르지 않는다. 훅 입력보다 환경변수를 먼저 보는데, 이 세션의 번호로 하니스가 훅에게 직접 준 값은 훅 입력이기 때문이다. 다른 세션 안에서 띄운 `claude -p` 와 그 재개에서 재 보니 두 값은 같았다(2026-12-23) |
 | 진행 파일의 표시(`session_id` · `reviewing-by` · `conducting-by` · `result.md` 의 `## 판정`) | 읽기만 한다 |
-| 조사 때 쓴 압축 시험 스크립트 `/private/tmp/claude-501/s/192049659977/scratchpad/ctest/drive5.py` 와 시험용 플러그인 `/private/tmp/claude-501/s/192049659977/scratchpad/probeplug/` | 고쳐 레포에 넣는다. 저절로 일어나는 압축, 재개, 하위 agent, 다시 붙은 본문의 길이를 볼 수 있다. 임시 폴더라 지워질 수 있으니 구현 첫 걸음에 옮긴다 |
+| 조사 때 쓴 압축 시험 스크립트 `<조사 세션의 임시 폴더>/ctest/drive5.py` 와 시험용 플러그인 `<조사 세션의 임시 폴더>/probeplug/` | 고쳐 레포에 넣는다. 저절로 일어나는 압축, 재개, 하위 agent, 다시 붙은 본문의 길이를 볼 수 있다. 임시 폴더라 지워질 수 있으니 구현 첫 걸음에 옮긴다 |
 | `shared/tests/fixtures/seamprobe/`(훅 이벤트와 전달을 잰 시험 도구) | 고치지 않는다. `/compact` 를 일으키는 순서와, 훅의 글이 모델에게 닿았는지 난수 표시로 확인하는 방법을 따온다. 저절로 일어나는 압축, 하위 agent, 다시 붙은 본문의 길이는 재지 않는다 |
 
 시험 스크립트가 지워졌을 때 다시 만들 값: 압축을 저절로 일으킨 환경변수는 `CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000` 과 `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=45` 다. `claude -p` 를 `--model haiku --setting-sources project --plugin-dir <시험용 플러그인> --allowedTools Read,Agent --input-format stream-json --output-format stream-json --verbose` 로 불렀고, 세션은 `--session-id` 로 만들어 `--resume` 으로 이었다.
@@ -400,3 +400,34 @@ next_phase: superpowers:writing-plans
 
 - spec 승인 · 2026-12-23 · 「승인 — 계획 담당자에게」
 - 계획 확인 · 2026-12-23 · 실행 방식은 사용자 「Subagent-driven」. 계획이 정한 설계에 없던 결정 다섯 가운데 둘은 사용자가 정했고(B1 · B2), 나머지 셋(테스트할 자리 · AC9 와 AC10 을 같은 실행에서 보기 · 훅 코드의 자리)은 설계의 글자와 보이는 동작을 바꾸지 않아 알리기만 했다
+
+## 판정
+
+### docs/superpowers/plans/2026-12-23-compaction-notice-hook.md
+
+- Ruling: 1 — 두 플러그인의 테스트 파일도 20줄 연속 같은 구간이 없게 저마다 짠다. 공유 모듈은 만들지 않는다 — 설계 3 과 중복 락 — 틀리면 락 RED 로 바로 보임
+- Ruling: 2 — 커밋마다 Spec 트레일러와 Co-Authored-By 를 더한다 — 과제 글 — 비용 없음
+- Ruling: 3 — T4 Step 5 에서 실패해야 하는 것은 일곱이다. 표의 나머지 셋은 설명글 · 검사 폴더라 실패하지 않는다 — 설계 4 — 비용 없음
+- Ruling: 4 — 보안 검토(MEDIUM): 커밋된 probe-plugin/hooks/hooks.json 이 /private/tmp 의 hook.py 를 부른다 → Task 5 에서 ${CLAUDE_PLUGIN_ROOT} 로 바꾼다(brief 에 이미 있음). 그 전에는 이 플러그인을 띄우지 않는다 — Task 5 전에는 부르는 자리가 없다 — 틀리면 임시 폴더의 코드가 돈다. Task 5 리뷰에서 /tmp 경로가 남지 않았는지 본다
+- Ruling: 5 — 공동 작성자 트레일러는 커밋한 agent 의 실제 모델 이름을 쓴다(Task 1 은 Sonnet 5.6) — 사실과 맞는 쪽 — 비용 없음
+- Ruling: 6 — 그 두 테스트처럼 TMPDIR 이 git 밖이어야 하는 것은 셸 기본 TMPDIR 로 한 번 더 돌려 확인하고 둘 다 적는다. 산출물 · 임시 파일의 자리는 과제 글의 TMPDIR 그대로 — 테스트의 전제가 git 밖 임시 폴더다 — 틀려도 지휘자 대조가 다시 판정한다
+- Ruling: 7 — git 이 작업 트리 루트를 주지 않았는데 cwd 나 그 조상에 .git 이 있으면 세 종류를 「확인하지 못했다」 로 올리고 git 을 더 부르지 않는다. 진짜 git 아닌 폴더는 그대로 — 설계 3 「찾는 자리를 통째로 읽지 못했다」 와 AC7 — 틀리면 git 고장 때 한 줄이 더 나온다. Task 3(qg)에도 같게
+- Ruling: 8 — 느리지만 답하는 git 에 전체 시간 예산은 두지 않는다. 첫 물음만 성공하고 --git-common-dir 만 실패하는 경우도 따로 가리지 않는다 — 설계에 없는 방어 장치이고 틀린 사실을 내지 않는다(훅이 제한 시간에 끊기면 조용할 뿐) — 틀리면 아주 느린 디스크에서 알림을 놓친다
+- Ruling: 9 — state_root 가 git 아닌 cwd 에서 내는 stderr 한 줄은 그대로 둔다. 종료 코드 0 의 stderr 가 모델에게 닿지 않는지는 Task 6 의 실제 실행에서 본다
+- Ruling: 10 — AC7 「파일을 쓰지 않는다」 를 글자 그대로 읽어 훅이 바이트코드도 쓰지 않게 한다(sys.dont_write_bytecode) — 설계 글자를 좁혀 읽는 것은 사용자 몫이고 고침이 한 줄이다 — 틀려도 비용은 압축 때 모듈을 매번 컴파일하는 것뿐
+- Ruling: 11 — spec-distill plugin.json 의 인라인 훅도 T18 이 막게 한다(리뷰 Minor 2 를 올림) — AC8 이 「다른 이벤트의 훅을 더하면 그 플러그인을 맡은 테스트가 실패한다」 고 한다 — 틀려도 확인 한 줄이 는 것뿐
+- Ruling: 12 — 목표 판을 spec-distill 13.7.0 · quality-gates 19.13.0 으로 옮긴다. origin/main 이 이미 13.6.1 · 19.12.1 이다(#503 · #504 · #508) — 설계 6 「다른 브랜치가 먼저 쓰면 다시 올린다」 — main 을 이 브랜치에 합치는 것은 지휘자 몫으로 두고 결과 파일에 알린다. 틀리면 머지 때 숫자만 다시 고친다
+- Ruling: 13 — 테스트 주석의 「13.6.0」 셋은 판 번호를 빼고 적는다. qg 테스트의 「qg 에 없는 hook」 라벨도 사실에 맞춘다 — 이 변경이 틀리게 만든 글이다
+- Ruling: 14 — Python 이 켜지며 스스로 쓰는 표준 라이브러리 .pyc 는 AC7 위반으로 세지 않는다 — 훅의 첫 줄보다 먼저 일어나고 해석기(공유 사본)를 바꿔야 막힌다. 훅과 그 모듈은 아무것도 쓰지 않는다 — 틀리면 해석기에 -B 를 주는 별도 일
+- Ruling: 15 — 가이드 「확인」 에 창 100000 · 45% 로 큰 파일 여럿을 읽히면 Claude Code 가 「Autocompact is thrashing」 으로 그 턴을 멈출 수 있다는 것을 한 문장 적는다 — Task 6 에서 두 번 본 사실이고 E2~E6 이 같은 값으로 돌린다 — 틀려도 문장 하나
+- Ruling: 16 — 가이드의 주석 글을 계획과 다르게 고친다: 판마다 따로 한 번씩 돌리고, 고치기 전 판은 그 커밋의 체크아웃에서 준다 — 설계 5 「고치기 전 판의 폴더나 함께 필요한 다른 플러그인도 준다」 · 「전과 후는 같은 방법 · 같은 값으로 돌려 견준다」 의 뜻과 같다 — 틀려도 문장 둘
+- Ruling: 17 — 판정 12 를 거둔다. 판은 계획의 13.6.0 · 19.12.0 으로 되돌린다 — 이 브랜치의 CHANGELOG 는 13.5.1 · 19.11.1 다음이라 건너뛰면 test_changelog_integrity 가 실패하고, main 과 같은 판을 고르면 plugin.json 이 조용히 합쳐져 판이 안 오른다. 계획의 판은 main 과 달라 머지 때 충돌로 드러나고, 설계 6 이 「머지 때 다시 올린다」 고 정했다 — 틀리면 머지 때 숫자 두 자리를 고친다(어느 쪽이든 할 일)
+- Ruling: 18 — docs/removed-tests.md:215 의 T18 줄도 이번에 고친다(계획의 파일 목록 밖) — 이 변경이 틀리게 만든 글이다
+- Ruling: 19 — 전체 스위트는 셸 기본 TMPDIR 로 돌린다 — 과제 TMPDIR 은 git 트리 안이라 「git 아닌 폴더」 를 전제한 기존 테스트 열 안팎이 헛되이 실패한다(판정 6) — 스위트가 자기 임시 폴더를 스스로 치운다. 출력은 과제 TMPDIR 아래 suite.out 에 둔다
+- Ruling: 20 — 마지막 고침 묶음에 싣는 것: 리뷰가 권한 둘(_answered_after 테스트 · removed-tests.md:215) + 무는 테스트가 없는 계약 둘(권한 확인을 끄는 옵션과 --setting-sources project · 문서 비평 폴더와 판정이 함께 있을 때 조용함) + 가이드 두 구(:99 · :128). 판 올림은 싣지 않는다 — AC4 · AC5 · AC10 이 약속한 동작이고 값이 싸다 — 틀리면 테스트 셋이 더 있는 것뿐
+- 원장의 `Ruling:` 줄 그대로다(20개). 판정 12 는 17 이 거뒀다.
+
+## 구현 대조 — docs/superpowers/plans/2026-12-23-compaction-notice-hook.md
+
+- 구현 대조: 경고 없음 (AC 12개 · 구현됨 12개 · 미룸 0개) (받는 곳 규칙: 로드맵의 에픽 또는 PR 번호(#숫자) — 작업 트리의 로드맵으로 쟀다)
+- 보고: AC 12개 중 구현됨 12 · 미룸 0 · 빠짐 0
