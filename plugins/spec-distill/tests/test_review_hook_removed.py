@@ -495,7 +495,7 @@ class TestReviewingSpecContract(unittest.TestCase):
                 lines = [ln for ln in t.splitlines() if ln.startswith(f"| {row} |")]
                 self.assertEqual(lines, [], "지운 압축 게이트 표 행이 남았다(양성 짝: 아래 이어 가는 게이트 문단)")
         for head in ("**로드맵 에픽이 아니면 — 이어 가는 게이트(선택지 셋).**",
-                     "**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 지휘자.**"):
+                     "**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 리더.**"):
             with self.subTest(head=head):
                 lines = [ln for ln in t.splitlines() if ln.startswith(head)]
                 self.assertEqual(len(lines), 1, lines)

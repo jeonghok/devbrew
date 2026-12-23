@@ -71,7 +71,7 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 의존: E3, E4
 - 브랜치: feature/conductor-text-strip
 - 묶음: E8.md
-- 경로 예약: plugins/spec-distill/skills/epic-conductor/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/templates/team/, plugins/spec-distill/scripts/, plugins/spec-distill/tests/, shared/tests/, docs/removed-tests.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json
+- 경로 예약: plugins/spec-distill/skills/epic-conductor/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/templates/team/, plugins/spec-distill/scripts/, plugins/spec-distill/tests/, shared/tests/, docs/removed-tests.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/spec-distill/README.md, plugins/quality-gates/tests/test_agent_model_mutation.sh, docs/plugin-authoring.md
 
 ### E9 — 앞단 skill 의 화면 글 지시 걷기
 - 의도: intent-sync · context-build · reviewing-brief 가 질문과 안내의 글자와 모양을 정하지 않게 한다
@@ -149,6 +149,11 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 바뀜: 바뀐 에픽 E7 · E8 · E9 · E10 · E11 「이대로 다시 나눈다 (권장)」
 - 원문:
   - 「이대로 다시 나눈다 (권장)」
+
+### 2026-12-23 · E8 경로 예약에 파일 셋을 더한다 — 설명서 · 모델 고르기 테스트 · 플러그인 작성 문서(E8 설계 승인 뒤)
+- 바뀜: 바뀐 에픽 E8 「승인 — 계획 담당자에게」
+- 원문:
+  - 「승인 — 계획 담당자에게」
 
 ## 위험 번호표
 

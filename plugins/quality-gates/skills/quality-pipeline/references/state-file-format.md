@@ -6,7 +6,7 @@
 `<session-id>` 는 `$CLAUDE_CODE_SESSION_ID` 이고 `[A-Za-z0-9_-]{8,}` 를 통과해야 한다. 형제 폴더는
 다른 세션의 것이다 — 건드리지 않는다.
 
-qg 밖에서 이 폴더의 파일을 이름으로 읽는 쪽이 있다 — spec-distill 지휘자의 머지 앞 리뷰가 `result.md` 의
+qg 밖에서 이 폴더의 파일을 이름으로 읽는 쪽이 있다 — spec-distill 리더의 머지 앞 리뷰가 `result.md` 의
 `## 판정` · `## 범위` · `## 고칠 목록`(`### 막는 지적` · `### 차등 회귀`) 와
 `findings-pre-merge.yaml` 의 키를 읽는다. 이 이름을 바꾸면 그쪽도 함께 바꾼다.
 
