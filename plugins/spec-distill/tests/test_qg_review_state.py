@@ -1670,6 +1670,27 @@ class TestQgReviewState(unittest.TestCase):
         self.assertEqual((rv.asks, len(rv.answers), rv.close_reason), ([], 2, "사용자가 남김"))
         self.assertEqual(self.gate_reasons(), [])
 
+    def test_urgent_again_after_pick_within_cap(self):
+        """상한 안에는 떠 있는 「두 번까지」 가 없다 — 새로 고른 제안만으로도 같은 답을 다시 받는다."""
+        self.returned(blocking=[finding("지적 1")])
+        self.recorded([urgent(LEAVE)])
+        rv, _lines = self.recorded([{"kind": "pick", "text": "제안 — 이름을 바꾼다", "from_order": 1,
+                                     "pick_kind": "고른 제안"}])
+        self.assertEqual(([f.handling for f in rv.blocking], rv.asks), ([F.USER_LEFT, F.NO_HANDLING], []))
+        rv, lines = self.recorded([urgent(LEAVE)])
+        self.assertEqual([f.handling for f in rv.blocking], [F.USER_LEFT] * 2)
+        self.assertEqual((rv.close_reason, self.row(self.next()), self.gate_reasons()), ("사용자가 남김", "R9", []))
+
+    def test_urgent_leave_at_cap_then_new_commit_reopens_recheck(self):
+        """상한에서 남긴 뒤 새 커밋이 올라오면, 「급한 배포」 의 답으로도 좁은 재리뷰를 열 수 있다."""
+        self.at_cap_last(stage="돌아옴", blocking=[finding("지적 3")], asks=[ask(ASK_KIND_TWO, "q-cap")])
+        rv, _lines = self.recorded([urgent(LEAVE)])
+        self.assertEqual((rv.close_reason, Q.cap(self.reviews())), ("사용자가 남김", 2))
+        self.code()
+        rv, _lines = self.recorded()
+        self.assertEqual((rv.close_reason, self.row(self.next())), ("재리뷰로 이어짐", "R7e"))
+        self.ok(self.open("recheck"))
+
     def test_urgent_never_lowers_cap(self):
         self.returned(blocking=[finding("지적 1")])
         self.recorded([urgent(FIX)])

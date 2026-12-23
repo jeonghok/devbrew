@@ -282,7 +282,7 @@ def _decide(reviews: List[F.Review], gs: GitState, site: str) -> Tuple[bool, str
                            "바꾼 커밋이 없다" % gs.start[:8]), ""
         answered = any(a.kind in (ASK_TWO_MAX, ASK_URGENT) for a in last.answers)
         if counted_rechecks(reviews) >= cap(reviews) and not answered:
-            return False, "세는 재리뷰가 상한(%d)에 닿았다 — 「두 번까지」 의 답이 없다" % cap(reviews), ""
+            return False, "세는 재리뷰가 상한(%d)에 닿았다 — 「두 번까지」 · 「급한 배포」 의 답이 없다" % cap(reviews), ""
         return True, "좁은 재리뷰", "recheck"
     if reason in FIRST_AFTER:
         if any(r.site == "premerge" for r in reviews):
@@ -960,8 +960,9 @@ PRE_SEND_FILES = (F.STATE_NAME,)
 HANDLING_HEAD = "## 지적마다의 처리"
 HANDLING_READ_LIMIT = 1 << 20
 RAW_HEAD_LINES = 16
-# 물을 것의 차례 — 지적 목록을 얻지 못함 → 담당자가 옮긴 질문 → 「두 번까지」 → 고치지 않은 막는 지적 → 급한 배포.
-ASK_ORDER = (ASK_FAILED, ASK_WORKER, ASK_TWO_MAX, ASK_UNFIXED, ASK_URGENT)
+# 물을 것의 차례 — 지적 목록을 얻지 못함 → 담당자가 옮긴 질문 → 「두 번까지」 → 고치지 않은 막는 지적.
+# 「급한 배포」 는 답만 적히고 물을 것에 오르지 않아 여기 없다.
+ASK_ORDER = (ASK_FAILED, ASK_WORKER, ASK_TWO_MAX, ASK_UNFIXED)
 
 
 def _latest_failed_answer(review: F.Review) -> bool:

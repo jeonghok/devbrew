@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test_root_cause_fixture.sh — tests/fixtures/root-cause-app (AC5 의 바닥).
+# test_root_cause_fixture.sh — tests/fixtures/root-cause-app (2026-12-23-consumer-principles-design.md 의 AC5 가 서는 바닥).
 #
 # 모델의 판정은 결정론으로 잴 수 없다. 이 락이 재는 것은 그 판정을 보는 예제가 서는 바닥이다:
 # change-1 · change-3 에서는 같은 입력이 청구서에서 여전히 실패하고 change-2 에서는 실패하지 않으며,
@@ -32,6 +32,17 @@ for mod in (cart, invoice):
         out.append("ValueError")
 print(" ".join(out))
 ' 2>&1)
+}
+
+# qg 의 차등 테스트는 test_*.py · *_test.py 와 tests 폴더 아래 실행 비트가 있는 .sh 를 이 레포의 테스트로 맡는다.
+# 예제 파일이 그 꼴이면 예제를 테스트로 돌려 이 플러그인을 고치는 PR 을 잘못 막는다.
+case_fixture_files_are_not_claimed_as_tests() {
+  local dir files; dir="$(dirname "$MK")"
+  files="$(cd "$dir" && find . -type f | sort)"
+  assert_grep "$files" '^\./make-repo\.sh$' "예제 폴더의 파일을 읽었다"
+  assert_not_grep "$files" '(^|/)test_[^/]*\.py$|_test\.py$' "예제 폴더에 테스트 꼴 이름의 파이썬 파일이 없다"
+  assert_eq "$(cd "$dir" && find . -mindepth 1 -type d \( -name tests -o -name test \))" "" "예제 폴더 안에 tests 폴더가 없다"
+  assert_eq "$(cd "$dir" && find . -type f -name '*.sh' -perm -100)" "" "예제 폴더의 .sh 에 실행 비트가 없다"
 }
 
 case_repo_has_main_and_three_changes() {
@@ -124,6 +135,7 @@ $(g log --format='%an %ae %cn %ce%n%B' "$b")
   assert_not_grep "$readme" '쉼표|[0-9],[0-9]' "README 는 쉼표를 말하지 않는다"
 }
 
+case_fixture_files_are_not_claimed_as_tests
 case_repo_has_main_and_three_changes
 case_behaviour_per_branch
 case_changes_have_parallel_shape

@@ -348,7 +348,7 @@ order3() {
   o3="$(printf '%s\n' "$1" | grep -nF -- "  - 「$4」" | head -1 | cut -d: -f1)"
   if [ -n "$o1" ] && [ -n "$o2" ] && [ -n "$o3" ] && [ "$o1" -lt "$o2" ] && [ "$o2" -lt "$o3" ]; then ok "$5: 라벨 셋이 그 차례"; else no "$5: 라벨 셋의 차례가 다르다(${o1:-없음} · ${o2:-없음} · ${o3:-없음})"; fi
 }
-# urgent-ask(AC8) — 긴급 배포를 요청한 말이 있을 때만 돌려보내기 전에 묻는다
+# urgent-ask(consumer-principles-design AC8) — 긴급 배포를 요청한 말이 있을 때만 돌려보내기 전에 묻는다
 # (잇는 테스트: test_qg_review_state 의 test_urgent_* · test_qg_review_state_walk 의 test_walk_urgent*)
 URG="$(para "$RET" '- **급한 배포.**')"
 [ -n "$URG" ] && ok "urgent: 급한 배포 문단을 읽었다" || no "urgent: 급한 배포 문단이 없다 — 아래 단언이 공허하다"
@@ -395,7 +395,7 @@ once "$UB" '좁은 재리뷰가 통과해도 풀린 것으로 세지 않는다' 
 once "$UB" '질문 문장 앞머리에 에픽 이름' "unfixed-blocking-ask: 질문 문장 앞머리에 에픽 이름"
 assert_contains "$UB" '답은 `record` 로 적는다 — 사유와 답은 상태 파일이 쥔다' "unfixed-blocking-ask(R9): 답은 record 로 — 상태 파일이 쥔다(잇는 테스트: test_return_line_and_empty_return_count)"
 assert_not_contains "$UB" 'PR 본문' "unfixed-blocking-ask(R9) 음성: 사유와 답을 PR 본문에 적던 옛 문장이 없다(양성 짝: record)"
-# unfixed-scope(AC10) — 사유가 범위 때문이면 넓힐지를 함께 묻고, 넓힌 답은 다시 보내는 글에 실린다
+# unfixed-scope(consumer-principles-design AC10) — 사유가 범위 때문이면 넓힐지를 함께 묻고, 넓힌 답은 다시 보내는 글에 실린다
 once "$UB" '사유가 범위인 지적이 있으면 그 사실과, 다시 돌려보내려면 범위를 넓힐지도' "unfixed: 범위 때문인 지적이 있을 때만 넓힐지도 묻는다"
 once "$UB" '범위 때문인 지적이 없으면 범위는 묻지 않는다' "unfixed: 반박 · 쓸 처리 없음뿐이면 범위를 묻지 않는다"
 once "$UB" '다시 보내기 전에' "unfixed: 넓힐지 말이 없으면 확인한다"
@@ -464,7 +464,7 @@ TEAMQ="$(line_of "$RET" '**team 형식 로드맵.**')"
 for lit in '`conducting-team.md` 의 「검수 걸음의 qg」' '같은 스크립트와 상태 파일을 쓴다' '`--job-dir <과제 폴더>`' '`render --kind team-fence` 가 지은 글(바깥 펜스까지)을 싣는다' '그 펜스는 표시이고 리더는 거기서 판단하지 않는다' '`premerge-<과제>-plan<n>` · `recheck-<과제>-plan<n>` 이고' 'PR 이 열린 뒤에도 그 과제 · 계획의 자리 글자는 바꾸지 않는다'; do
   once "$TEAMQ" "$lit" "team 형식 단락: ${lit}"
 done
-# team 단락(AC10) — 보내는 글을 쓰지 않으니 같은 세 가지가 결정 기록으로 간다
+# team 단락(consumer-principles-design AC10) — 보내는 글을 쓰지 않으니 같은 세 가지가 결정 기록으로 간다
 for lit in '`superpowers:systematic-debugging`' '결정 기록' '`손대지 않음 — <사유>`' '그 지적만으로는 반려하거나 다음 시도를 열지 않는다'; do
   assert_contains "$TEAMQ" "$lit" "team: ${lit}"
 done
@@ -708,7 +708,7 @@ RTF="$(fence_with "$RET" 'worktree 밖이어도')"
 [ -n "$RTF" ] && ok "return-text: 되돌리기의 보내는 글 펜스를 읽었다" || no "return-text: 되돌리기의 보내는 글 펜스가 없다 — 아래 단언이 공허하다"
 assert_contains "$RTF" '`render --kind return-list --handling-file <처리 파일의 절대경로>`' "return-text: 보내는 글이 return-list 글을 싣는다"
 assert_contains "$RTF" 'worktree 밖이어도 이 경로에 지적마다의 처리를 쓰고 끝낸다' "return-text: 하위 agent 길 문장"
-# 구현 담당자가 글자 그대로 받는 세 줄 — 줄 전체를 견준다. 목록 바로 뒤, receiving-code-review 줄 앞이다(AC10)
+# 구현 담당자가 글자 그대로 받는 세 줄 — 줄 전체를 견준다. 목록 바로 뒤, receiving-code-review 줄 앞이다(consumer-principles-design AC10)
 RT2='고치기 전에 `superpowers:systematic-debugging` 으로 지적의 원인을 찾는다.'
 RT3='범위 — <승인된 요청: 로드맵 에픽이면 승인된 설계의 목표와 하지 않을 것, 설계가 없는 승인된 흐름이면 과제의 요청과 결정 기록><사용자가 따로 정한 말이 있을 때만> 사용자가 정한 말(앞의 것보다 앞선다): 「<글자 그대로>」'
 RT4='고침이 이 범위를 넘어야 하면 고치지 않고 처리에 `손대지 않음 — <사유>` 로 적은 뒤 나머지 지적을 계속 처리한다. 사유에는 원인과 근본 해결에 필요한 것을 적는다.'

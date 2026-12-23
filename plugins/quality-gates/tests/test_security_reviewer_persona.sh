@@ -163,7 +163,8 @@ assert_line "$(external_prompt)" 'When this change claims to fix a problem, also
 assert_line "$(external_prompt)" 'Also report code this change adds that rebuilds something that already exists — in this repo, in the platform, in a maintained plugin or skill, or in a widely used package or tool, even one this repo does not depend on yet. Name what already exists.' \
   "SKILL 외부 리뷰어 프롬프트가 다시 만든 것을 보고하게 한다"
 # codex 프롬프트와 외부 리뷰어 프롬프트가 같은 글자로 찾게 한다 — 템플릿의 첫 문단과 심각도 규칙 사이 문단(한 줄에 하나)이
-# 외부 리뷰어 프롬프트에 줄 전체로 있어야 한다. 한쪽만 고치면 RED. 글자는 여기 다시 적지 않고 템플릿에서 읽는다.
+# 외부 리뷰어 프롬프트에 줄 전체로 있어야 한다. 한쪽만 고치면 RED. 이 대조는
+# 글자를 템플릿에서 읽는다 — 바로 위 두 단언과 test_build_codex_prompt.sh 는 글자를 따로 고정하므로, 글을 바꾸면 그 둘도 고친다.
 FIND_LINES="$(PYTHONDONTWRITEBYTECODE=1 PYTHONIOENCODING=utf-8 python3 -c '
 import sys
 sys.path.insert(0, sys.argv[1])
