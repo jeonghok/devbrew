@@ -38,14 +38,10 @@ for lit in 'conductor_ledger.py" claim' 'conductor_ledger.py" takeover' 'state_p
   assert_not_contains "$S3" "$lit" "맞추기 명령 절: 옛 펜스 흔적이 없다 — $lit"
 done
 APP="$(sec '### 4. 규모 공시')"
-# Ruling: 옛 문장 그대로 — 「spec 리뷰는 라운드마다」 · 「구현 안」 을 다른 테스트가 물지 않는다
-for lit in '`규모 —` 줄' '남은 에픽' 'agent 약' '라운드마다 부르는 리뷰어 agent' 'qg 담당자' \
-           'spec 리뷰는 라운드마다 리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지(사용자가 더 열 수 있다)' \
-           '구현 안 agent 수는 task 수에 따라 — 상한 없음' \
-           '지출 승인을 묻지 않는다'; do
+for lit in '`규모 —` 줄' '남은 에픽' '라운드마다 부르는 리뷰어 agent' 'qg 담당자' '지출 승인을 묻지 않는다'; do
   assert_contains "$APP" "$lit" "규모 공시: $lit"
 done
-# 규모 줄의 꼴 낱말은 명령(conductor_sync.py)이 짓는다 — SKILL 이 적은 꼴이 명령의 것과 같다
+# 규모 줄의 내용은 명령(conductor_sync.py)이 짓는다 — SKILL 은 그 줄을 그대로 보인다
 # Ruling: 옛 문장 그대로 — 「spec 리뷰는 라운드마다」 · 「구현 안」 을 다른 테스트가 물지 않는다
 for lit in '남은 에픽' 'agent 약' \
            'spec 리뷰는 라운드마다 리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지(사용자가 더 열 수 있다)' \
@@ -241,15 +237,10 @@ for f in "${SKILL_FILES[@]}"; do [ -f "$f" ] && n_sk=$((n_sk+1)); [ "$f" = "$SK"
 grc=0; others="$(grep -l '이름 붙인 예외' "${SKILL_FILES[@]}")" || grc=$?
 assert_eq "$grc" "1" "예외 검색: grep 이 찾지 못함(rc 1)으로 끝났다 — 오류(rc 2)가 아니다"
 assert_eq "$others" "" "예외를 주장하는 skill 이 없다(epic-conductor 포함)"
-# 보이기: 리더 질문과 brainstorming 대화의 모양을 나눈다 · 에픽 이름은 질문 문장 앞머리
+# 보이기: 리더 질문은 어느 에픽의 것인지 알린다 · 상태는 다시 조회하고 조회한 때를 알린다
 SHOW="$(awk '$0=="## 보이기"{f=1;next} f&&/^## /{exit} f' "$SK")"
-# Ruling: 옛 문장 그대로 — 「을 따른다」 · 「따로 된 메시지로 보인다」 을 다른 테스트가 물지 않는다
-for lit in '질문 문장 앞머리에 에픽 이름을 쓴다' 'brainstorming 대화는 brainstorming 이 정한 메시지 모양(첫 메시지 · 열린 문장 질문 하나 · 되비춤)을 따른다' \
-           '그 메시지에 얹지 않고 따로 된 메시지로 보인다' '「계획 담당자」 · 「구현 담당자」'; do
-  assert_contains "$SHOW" "$lit" "보이기: $lit"
-done
-assert_contains "$SHOW" '같은 턴에 원천(하니스 agent 목록 · 상태 계산 · 실행 원장)을 다시 조회하고 「HH:MM 기준」 을 붙인다' "보이기: 진행 상황은 원천에서 다시 세고 기준 시각을 붙인다"  # Ruling: 옛 문장 그대로 — 「같은 턴에 원천(하니스 agent 목록」 을 다른 테스트가 물지 않는다
-assert_not_contains "$SHOW" '질문마다 첫 줄에 에픽 이름' "보이기: 에픽 이름을 따로 된 첫 줄로 쓰던 옛 문장이 없다(양성 짝: 질문 문장 앞머리)"
+assert_contains "$SHOW" '`AskUserQuestion` 으로 묻고 어느 에픽의 질문인지 알린다' "보이기: 리더가 정할 질문은 어느 에픽의 것인지 알린다"
+assert_contains "$SHOW" '다시 조회하고 언제 조회한 것인지 알린다' "보이기: 진행 상황은 원천에서 다시 세고 조회한 때를 알린다"
 SKILL="$ROOT/plugins/spec-distill/skills/epic-conductor/SKILL.md"
 assert_contains "$(sed -n '1,8p' "$SKILL")" '따로 띄운 담당자 세션(herdr-core 가 없으면 하위 agent)' "설명: 계획 · 구현은 담당자 세션으로"  # Ruling: 옛 문장 그대로 — 「따로 띄운」 을 다른 테스트가 물지 않는다
 assert_not_contains "$(sed -n '1,8p' "$SKILL")" '계획 · 구현 · 머지 전 확인은 하위 agent 와 스크립트로' "설명: 옛 줄 없음"

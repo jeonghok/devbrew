@@ -49,7 +49,7 @@ class PeerList(unittest.TestCase):
         self.assertTrue(lst[0].startswith("  - **보내기.**"), lst[0])
 
     def test_send(self):                                     # AC2 · 채택 규칙(알림 미지원) · 다른 기계
-        self.assert_words("보내기", ("세션 메시지", "notify_when_idle", "에만 알림 없이", "다시 보내지 않는다", "Remote Control", "답이 없으면 「확인 못 함」"))
+        self.assert_words("보내기", ("세션 메시지", "notify_when_idle", "에만 알림 없이", "다시 보내지 않는다", "Remote Control", "답이 없으면 받았는지 확인하지 못했다고"))
 
     def test_when_to_read(self):                             # AC4 · AC3 앞부분
         self.assert_words("읽는 때", ("받음의 근거가 아니다", "턴을 한 번 끝내고"))
@@ -58,13 +58,13 @@ class PeerList(unittest.TestCase):
         self.assert_words("받음", ("한 줄 답장", "상태가 함께 온", "상태가 없는 턴 끝 알림", "받음이 아니다", "확인할 수 있을 때만"))
 
     def test_no_resend(self):                                # AC5 · 채택 규칙(모르는 꼴 · 상태 빠진 알림)
-        self.assert_words("다시 보내지 않는 것", ("어느 길로도 다시 보내지 않는다", "사용자가 청할 때만", "보류일 수 있어 「확인 못 함」으로 보고하고 다시 넣지 않는다", "그 통지를 그대로 보고하고 다시 넣지 않는다", "아는 꼴", "직접 시작"))
+        self.assert_words("다시 보내지 않는 것", ("어느 길로도 다시 보내지 않는다", "사용자가 청할 때만", "보류일 수 있어 받았는지 확인하지 못했다고 보고하고 다시 넣지 않는다", "그 통지를 그대로 보고하고 다시 넣지 않는다", "아는 꼴", "직접 시작"))
 
     def test_hc_reinsert(self):                              # AC6
         self.assert_words("hc 로 다시 넣기", ("같은 기계의", "통지가 닿지 않는다고 밝혔으면", "키도 넣지 않는다", "hc 로 넣지 않는다", "확신하지 못하면 넣지 않고", "세션 이름"))
 
     def test_report(self):                                   # AC7 — 갈래 이름이 아니라 금지 문장만
-        self.assert_words("보고", ("넣은 것은 받음이 아니다", "통지 원문을 붙여 「확인 못 함」"))
+        self.assert_words("보고", ("넣은 것은 받음이 아니다", "통지 원문을 붙여"))
 
     def test_receiver(self):                                 # AC8
         self.assert_words("받는 쪽", ("묻기 전에", "한 줄부터", "따른다는 뜻이 아니다"))

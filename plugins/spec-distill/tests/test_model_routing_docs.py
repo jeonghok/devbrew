@@ -91,7 +91,7 @@ PRESENT = (
     "계획 담당자는 최상",
     "구현 담당자는 센",
     "머지 준비 담당자는 센",
-    "기본 등급에서 옮겼을 때만 고른 등급과 이유를 한 줄 알린다",
+    "어느 담당자를 어느 등급으로 왜 옮겼는지 알린다",
     "가벼운 등급은 사람이 명시한 일에만 쓴다",
     "한도에 걸렸을 때 등급을 내리는 규칙은 두지 않는다",
     # 설정을 읽지 못했을 때 — 빈 칸을 채우거나 모델 이름을 짐작하지 않고 두 칸을 뺀다
@@ -240,7 +240,7 @@ class ConductorModelSection(unittest.TestCase):
 SKILL_SR = "plugins/spec-distill/skills/spec-review/SKILL.md"
 BH = "plugins/spec-distill/references/brief-handoff.md"
 EH = "plugins/spec-distill/references/epic-handoff.md"
-# 넘김 글의 superpowers 낱말 읽기(설계 §6 · AC11 · AC12 · 610572c4#r1.1). 네 자리가 같은 문장 넷을 이 차례로 싣는다 —
+# 넘김 글의 superpowers 낱말 읽기(설계 §6 · AC11 · AC12 · 610572c4#r1.1). 네 자리가 문장 넷을 이 차례로 싣는다(에픽 넘김 줄 둘은 셋째 문장만 글자가 다르다) —
 # 낱말 읽기 → 등급 모듈 두 칸(못 읽으면 사유 줄) → 등급 옮기기 규칙 → 가벼운 등급.
 # 둘째 문장의 플러그인 루트만 자리마다 다르다 — 넘김 줄 · 지시 파일은 `${CLAUDE_PLUGIN_ROOT}`, 지휘 틀은 `"<SD>"`.
 # 한 줄 인라인 코드(다음 단계 줄 · 에픽 넘김 줄)에 실리므로 역따옴표가 없고, 꺾쇠 자리표도 없다
@@ -257,6 +257,10 @@ LOAD_TIER = ("하위 agent 를 띄울 때마다 python3 {root}/scripts/model_tie
 # 그 절의 count == 1 락(PRESENT)은 절 범위 안에서만 센다 — 틀 펜스의 이 문장과 겹치지 않는다.
 TIER_MOVE = ("기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 "
              "옮겼을 때만 고른 등급과 이유를 한 줄 알린다.")
+# 에픽 넘김 줄 둘의 셋째 문장 — 사용자 세션에서 도는 줄이라 알릴 것(어느 agent · 어느 등급 · 이유)을 적는다
+TIER_MOVE_LINE = ("기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 "
+                  "옮겼을 때만 어느 agent 를 어느 등급으로 왜 옮겼는지 알린다.")
+LINE_PLACES = ("에픽 넘김 줄", "team 형식 넘김 줄")
 LIGHT_ONLY = "가벼운 등급은 사람이 명시한 일에만 쓴다."
 ROOT_TOKEN = "${CLAUDE_PLUGIN_ROOT}"
 SD_TOKEN = '"<SD>"'
@@ -268,8 +272,8 @@ SP_SKILLS = ("brainstorming", "writing-plans", "executing-plans", "subagent-driv
              "diagnosing-superpowers")
 
 
-def four(root: str) -> tuple:
-    return (READ_WORDS, LOAD_TIER.format(root=root), TIER_MOVE, LIGHT_ONLY)
+def four(root: str, move: str = TIER_MOVE) -> tuple:
+    return (READ_WORDS, LOAD_TIER.format(root=root), move, LIGHT_ONLY)
 
 
 def marked_line(text: str, mark: str) -> str:
@@ -322,7 +326,7 @@ def missing(over: dict | None = None) -> list:
     """네 문장이 정확히 한 번씩, 그 차례로 있지 않은 자리 목록."""
     bad = []
     for name, (body, root) in places(over).items():
-        sents = four(root)
+        sents = four(root, TIER_MOVE_LINE if name in LINE_PLACES else TIER_MOVE)
         if not body or any(body.count(s) != 1 for s in sents):
             bad.append(name)
             continue
@@ -358,12 +362,12 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
         for name in ("spec-review 다음 단계 줄", "에픽 넘김 줄", "team 형식 넘김 줄"):
             body = p[name][0]
             self.assertNotIn("`", body, name)
-        for s in four(ROOT_TOKEN) + four(SD_TOKEN):
+        for s in four(ROOT_TOKEN) + four(SD_TOKEN) + (TIER_MOVE_LINE,):
             self.assertNotIn("`", s)
             self.assertIsNone(re.search(r"<(?!SD>)[^<>]+>", s), s)
 
     def test_no_model_names(self):
-        for s in four(ROOT_TOKEN):
+        for s in four(ROOT_TOKEN) + (TIER_MOVE_LINE,):
             self.assertIsNone(re.search(r"(?i)opus|sonnet|haiku|fable|claude-[a-z]+-\d", s), s)
 
     def test_mutations_are_caught(self):
@@ -387,11 +391,11 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
             "삭제(구현 틀의 등급 옮기기)": ({CD: replace_nth(cd, s4 + " ", "", 2)}, "지휘 틀 — 구현 agent"),
             "차례(brief: 등급 옮기기 ↔ 가벼운 등급)": ({BH: bh.replace("- %s\n- %s" % (s4, s3), "- %s\n- %s" % (s3, s4), 1)},
                                                 "brief-handoff brainstorming 지시"),
-            "차례(team 줄: 등급 옮기기를 두 칸 문장 앞으로)": ({EH: replace_nth(eh, s2r + " " + s4, s4 + " " + s2r, 2)},
+            "차례(team 줄: 등급 옮기기를 두 칸 문장 앞으로)": ({EH: replace_nth(eh, s2r + " " + TIER_MOVE_LINE, TIER_MOVE_LINE + " " + s2r, 2)},
                                                      "team 형식 넘김 줄"),
             "위치(spec-review 줄의 등급 옮기기를 줄 밖 파일 끝으로)": ({SKILL_SR: sr.replace(" " + s4, "", 1) + "\n" + s4 + "\n"},
                                                          "spec-review 다음 단계 줄"),
-            "값(등급 옮기기: 옮겼을 때만 → 늘)": ({EH: eh.replace("옮겼을 때만 고른 등급과", "늘 고른 등급과", 1)}, "에픽 넘김 줄"),
+            "값(등급 옮기기: 옮겼을 때만 → 늘)": ({EH: eh.replace("옮겼을 때만 어느 agent 를", "늘 어느 agent 를", 1)}, "에픽 넘김 줄"),
             # 첫 문장의 standard 구절(superpowers 의 standard ≠ 등급 키 standard)
             "삭제(spec-review: standard 구절)": ({SKILL_SR: sr.replace(STD_NOT_KEY, "", 1)}, "spec-review 다음 단계 줄"),
             "삭제(team 줄: standard 구절)": ({EH: replace_nth(eh, STD_NOT_KEY, "", 2)}, "team 형식 넘김 줄"),

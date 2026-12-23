@@ -140,8 +140,8 @@ if [ -f "$RED" ]; then ok "redecompose.md 실재"; else no "redecompose.md 없�
 RTXT="$(cat "$RED" 2>/dev/null)"
 for lit in '빠짐 · 축소 · 여러 spec' 'spec-review 게이트의 「수정 필요」' '「로드맵 다시 잡기」' '리더 세션' \
            'roadmap_write.py" extract' '`## 분해안`' \
-           '| 에픽 | 바뀌는 것 | 옮겨 가는 번호 | 새 의존 | 진행 중인 브랜치 · 설계문서 |' \
-           '"이대로 다시 나눈다"' '"고치기"' '"그만둔다"' \
+           '에픽마다 바뀌는 것 · 옮겨 가는 번호 · 새 의존 · 진행 중인 브랜치 · 설계문서를 보인다' \
+           '그대로 다시 나눌지 · 표를 고칠지 · 그만둘지 묻는다' \
            'R<max+1>' '사라지는 번호는 재사용하지 않는다' '머지되거나 끝난 에픽은 건드리지 않는다' '## 미룸' \
            'roadmap_write.py" update' '재분해 이력' '원래 바이트'; do
   has "$RTXT" "$lit" "redecompose: $lit"

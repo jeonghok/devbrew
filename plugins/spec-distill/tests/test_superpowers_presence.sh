@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # superpowers 가 없을 때 · quality-gates 가 없을 때의 문면(AC22 · AC23).
-#  · 리더 진입(`### 1.5 의존 확인`) — superpowers 가 없으면 멈추는 문장
+#  · 리더 진입(`### 1.5 의존 확인`) — superpowers 가 없으면 알리고 멈춘다
 #  · 인터뷰 끝(finishing.md B-1) — superpowers 없음 갈래(brief 까지 만들고 알린 뒤 멈춤)가 그대로 · 있으면 B-2 로 간다
 #  · 손 절차 머리 — superpowers 없으면 멈춤 · 걸음 5 — quality-gates 없음 문장
 #  · spec-distill plugin.json 에 `dependencies` 키가 없다(음) — 양의 짝: dependencies.md 의 superpowers 행
@@ -24,15 +24,9 @@ TMP="$(cd "$TMP" && pwd -P)" || exit 1
 case "$TMP" in /*/sppresence.*) ;; *) echo "임시 폴더 경로가 이상하다: $TMP" >&2; exit 1 ;; esac
 trap 'rm -rf "$TMP"' EXIT
 
-STOP='superpowers 가 필요하다 — Claude Code 의 /plugin 에서 superpowers 를 설치한 뒤 다시 부른다'
+NEED='superpowers 가 필요하다는 것'
 QG_ABSENT='품질 게이트 없이 간다 — quality-gates 가 설치돼 있지 않다'
 QG_POINT='품질 게이트가 설치돼 있지 않을 때는 `qg-review.md` 의 `## 호출 줄` 대로 한다'
-EC_STOP_LINE="[spec-distill] epic-conductor 멈춤 — $STOP"
-MAN_STOP_LINE="[spec-distill] 지휘 절차 멈춤 — $STOP"
-# stop_literal <글> — 멈춤 문장을 담은 백틱 안 줄 하나(백틱 뺌)
-stop_literal() {
-  printf '%s\n' "$1" | grep -oE '`[^`]*superpowers 가 필요하다[^`]*`' | head -1 | tr -d '`'
-}
 
 # section <파일> <제목 줄 ERE> <끝 줄 ERE> — 제목 줄부터 끝 줄 앞까지(제목 포함, 끝 제외)
 section() {
@@ -46,14 +40,11 @@ done
 # ── 1. 리더 진입 — superpowers 가 없으면 멈춘다 ─────────────────
 E15="$(section "$EC" '^### 1\.5 의존 확인$' '^##+ ')"
 [ -n "$E15" ] && ok "epic-conductor: 「### 1.5 의존 확인」 절을 읽었다" || no "epic-conductor: 「### 1.5 의존 확인」 절이 없다"
-stopline="$(printf '%s\n' "$E15" | grep -F -- "$STOP" | head -1)"
-assert_contains "$stopline" "$STOP" "epic-conductor 1.5: superpowers 가 없으면 보일 문장"
-assert_contains "$stopline" "멈춘다" "epic-conductor 1.5: 그 문장의 줄이 멈춘다고 적는다"
+stopline="$(printf '%s\n' "$E15" | grep -F -- "$NEED" | head -1)"
+assert_contains "$stopline" "$NEED" "epic-conductor 1.5: superpowers 가 없으면 필요하다는 것을 알린다"
+assert_contains "$stopline" "설치한 뒤 다시 부르라는 것" "epic-conductor 1.5: 설치한 뒤 다시 부르라고 알린다"
+assert_contains "$stopline" "알리고 멈춘다" "epic-conductor 1.5: 알리고 멈춘다"
 assert_contains "$stopline" "skill 목록" "epic-conductor 1.5: 있는지는 skill 목록으로 가린다"
-ecstop="$(stop_literal "$stopline")"
-assert_eq "$ecstop" "$EC_STOP_LINE" "epic-conductor 1.5: 멈춤 줄 전체가 그 skill 의 모델 줄 꼴이다"
-case "$ecstop" in "[devbrew-deps]"*) no "epic-conductor 1.5: 모델이 쓰는 멈춤 줄이 스크립트 머리 [devbrew-deps] 를 단다" ;;
-  *) ok "epic-conductor 1.5: 모델이 쓰는 멈춤 줄은 [devbrew-deps] 로 시작하지 않는다" ;; esac
 assert_not_contains "$(cat "$EC")" "[devbrew-deps] 멈춤 — superpowers" "epic-conductor: superpowers 멈춤을 스크립트 머리로 쓰는 줄이 없다"
 okrow="$(printf '%s\n' "$E15" | grep -E '^\| rc 0 ' | head -1)"
 assert_contains "$okrow" "superpowers" "epic-conductor 1.5: 의존 확인 rc 0 다음이 superpowers 확인이다(바로 2 로 가지 않는다)"
@@ -98,10 +89,10 @@ assert_eq "$avail_line" "- **superpowers 가용 시**: B-2 proceed 게이트 제
 # ── 3. 손 절차 머리 · 걸음 5 ─────────────────────────────────────────────────
 MAN_HEAD="$(section "$(cd_manual_file)" '^## 손으로 따르는 절차$' '^1\. \*\*')"
 [ -n "$MAN_HEAD" ] && ok "conducting.md: 손 절차 머리를 읽었다" || no "conducting.md: 손 절차 머리가 없다"
-mline="$(printf '%s\n' "$MAN_HEAD" | grep -F -- "$STOP" | head -1)"
-assert_contains "$mline" "$STOP" "conducting.md 손 절차 머리: superpowers 가 없으면 보일 문장"
-assert_contains "$mline" "멈춘다" "conducting.md 손 절차 머리: 그 문장의 줄이 멈춘다고 적는다"
-assert_eq "$(stop_literal "$mline")" "$MAN_STOP_LINE" "conducting.md 손 절차 머리: 멈춤 줄 전체가 모델 줄 꼴이다(스크립트 머리 아님)"
+mline="$(printf '%s\n' "$MAN_HEAD" | grep -F -- "$NEED" | head -1)"
+assert_contains "$mline" "$NEED" "conducting.md 손 절차 머리: superpowers 가 없으면 필요하다는 것을 알린다"
+assert_contains "$mline" "설치한 뒤 다시 부르라는 것" "conducting.md 손 절차 머리: 설치한 뒤 다시 부르라고 알린다"
+assert_contains "$mline" "알리고 멈춘다" "conducting.md 손 절차 머리: 알리고 멈춘다"
 S5="$(section <(cd_loop) '^### 5\. 머지 전 확인$' '^##+ ')"
 [ -n "$S5" ] && ok "conducting.md: 걸음 5 를 읽었다" || no "conducting.md: 걸음 5 가 없다"
 qline="$(printf '%s\n' "$S5" | grep -F -- "$QG_POINT" | head -1)"

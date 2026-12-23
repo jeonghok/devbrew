@@ -26,9 +26,9 @@ allowed-tools:
 | 그 자리의 내용 | 동작 |
 |---|---|
 | `[devbrew-entry] ok …` | 1.5 로 간다. 그 줄의 `root=` 값을 아래에서 쓴다 |
-| `[devbrew-entry] error …` | `[spec-distill] epic-conductor 사전 검사 실패 — <reason= 값>. 지휘하지 않는다.` 를 내고 멈춘다 |
-| `[shell command execution disabled by policy]` | `[spec-distill] epic-conductor 사전 검사 불가(정책) — disableSkillShellExecution 이 사전 검사를 막았다. 지휘하지 않는다.` 를 내고 멈춘다 |
-| 감시줄 없음 · 그 밖 | `[spec-distill] epic-conductor 사전 검사 결과 없음 — 그 자리에 감시줄이 없다(치환 실패 · 출력 소실). 지휘하지 않는다.` 를 내고 멈춘다 |
+| `[devbrew-entry] error …` | 사전 검사가 실패했다는 것과 `reason=` 값을 알리고 멈춘다. 지휘하지 않는다 |
+| `[shell command execution disabled by policy]` | `disableSkillShellExecution` 정책이 사전 검사를 막았다는 것을 알리고 멈춘다. 지휘하지 않는다 |
+| 감시줄 없음 · 그 밖 | 그 자리에 감시줄이 없어(치환 실패 · 출력 소실) 사전 검사 결과가 없다는 것을 알리고 멈춘다. 지휘하지 않는다 |
 
 ### 1.5 의존 확인
 
@@ -43,13 +43,13 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git,
 |---|---|
 | rc 0 (`[devbrew-deps] ok …`) | 아래 superpowers 확인을 한 뒤 2 로 간다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다. 지휘하지 않는다 |
-| 그 밖 | `[spec-distill] epic-conductor 의존 확인 실패 — 필요한 프로그램을 확인하지 못했다(rc <값>). 지휘하지 않는다.` 와 펜스 출력을 내고 멈춘다 |
+| 그 밖 | 필요한 프로그램을 확인하지 못했다는 것과 종료 코드를 알리고 펜스 출력을 보인 뒤 멈춘다. 지휘하지 않는다 |
 
-superpowers 확인 — skill 목록에 `superpowers:` 로 시작하는 skill 이 하나도 없으면 `[spec-distill] epic-conductor 멈춤 — superpowers 가 필요하다 — Claude Code 의 /plugin 에서 superpowers 를 설치한 뒤 다시 부른다` 를 내고 멈춘다. 지휘하지 않는다.
+superpowers 확인 — skill 목록에 `superpowers:` 로 시작하는 skill 이 하나도 없으면 superpowers 가 필요하다는 것과 Claude Code 의 `/plugin` 에서 설치한 뒤 다시 부르라는 것을 알리고 멈춘다. 지휘하지 않는다.
 
 ### 2. 로드맵 정하기
 
-받은 인자(`$ARGUMENTS`)를 본다. 토큰이 둘 이상이면 셸에 넘기지 않고 `[spec-distill] epic-conductor 인자는 로드맵 경로 하나다 — 받은 것: <인자>.` 를 내고 멈춘다. 토큰이 하나면 로드맵 경로다 — 앞의 `@` 하나는 뗀다(첨부 꼴로 받은 경우). 뗀 뒤 영문자 · 숫자 · `.` `_` `/` `@` `+` `-` 로만 되어 있고 `-` 로 시작하지 않아야 한다(아니면 셸에 넘기지 않고 `[spec-distill] epic-conductor 인자는 로드맵 경로 하나다 — 받은 것: <인자>.` 를 내고 멈춘다). 절대경로면 아래 펜스의 `git worktree list --porcelain` 이 낸 worktree 루트들 가운데 그 경로를 품는 worktree(가장 깊은 것)를 찾아 그 루트 기준 상대경로로 바꿔 쓴다 — 로드맵의 레포 상대경로는 어느 worktree 에서나 같다(메인 체크아웃 · 에픽 worktree 모두). 어느 worktree 아래도 아니면 `[spec-distill] epic-conductor 로드맵이 이 레포의 어느 worktree 안에도 없다 — 받은 것: <인자>.` 를 내고 멈춘다.
+받은 인자(`$ARGUMENTS`)를 본다. 토큰이 둘 이상이면 셸에 넘기지 않고 인자는 로드맵 경로 하나라는 것과 받은 인자를 알리고 멈춘다. 토큰이 하나면 로드맵 경로다 — 앞의 `@` 하나는 뗀다(첨부 꼴로 받은 경우). 뗀 뒤 영문자 · 숫자 · `.` `_` `/` `@` `+` `-` 로만 되어 있고 `-` 로 시작하지 않아야 한다(아니면 셸에 넘기지 않고 인자는 로드맵 경로 하나라는 것과 받은 인자를 알리고 멈춘다). 절대경로면 아래 펜스의 `git worktree list --porcelain` 이 낸 worktree 루트들 가운데 그 경로를 품는 worktree(가장 깊은 것)를 찾아 그 루트 기준 상대경로로 바꿔 쓴다 — 로드맵의 레포 상대경로는 어느 worktree 에서나 같다(메인 체크아웃 · 에픽 worktree 모두). 어느 worktree 아래도 아니면 로드맵이 이 레포의 어느 worktree 안에도 없다는 것과 받은 인자를 알리고 멈춘다.
 
 ```bash
 cd "<root>" && git worktree list --porcelain | sed -n 's/^worktree //p'
@@ -105,7 +105,7 @@ if [ "$reset_rc" = 0 ]; then cd "<root>" && python3 "$SD/scripts/conductor_ledge
 
 ### 4. 규모 공시
 
-맞추기 명령이 낸 `규모 —` 줄은 고치거나 풀어 쓰지 않고 그대로 보인다. 그 줄의 꼴은 `남은 에픽 <n>(<번호 목록>) · agent 약 <n> · 순서 <번호 → 번호 …> · spec 리뷰는 라운드마다 리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지(사용자가 더 열 수 있다) · 구현 안 agent 수는 task 수에 따라 — 상한 없음` 이다. agent 수는 `8 × 남은 에픽 수` 대략이다 — 에픽마다 계획 1 · 구현 1 · 통합 리뷰 1 · qg 담당자(에픽 PR 마다 머지 앞 1 · 좁은 재리뷰 PR 마다 기본 2 — 사용자가 더 열 수 있다) 합쳐 3 · 이 세션의 spec 리뷰가 라운드마다 부르는 리뷰어 agent 한 라운드 몫 2 를 센다.
+맞추기 명령이 낸 `규모 —` 줄은 고치거나 풀어 쓰지 않고 그대로 보인다. agent 수는 `8 × 남은 에픽 수` 대략이다 — 에픽마다 계획 1 · 구현 1 · 통합 리뷰 1 · qg 담당자(에픽 PR 마다 머지 앞 1 · 좁은 재리뷰 PR 마다 기본 2 — 사용자가 더 열 수 있다) 합쳐 3 · 이 세션의 spec 리뷰가 라운드마다 부르는 리뷰어 agent 한 라운드 몫 2 를 센다.
 
 규모 줄을 보이고 5 로 간다 — 지출 승인을 묻지 않는다. 그 뒤의 dispatch 도 띄우기 전에 규모만 알리고 간다.
 
@@ -125,4 +125,4 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/conducting.md
 
 ## 보이기
 
-리더가 정할 질문(흐름 승인 · 감사 · 계획 검토 · 옮긴 질문 · spec 승인)은 `AskUserQuestion` 으로 묻고 질문 문장 앞머리에 에픽 이름을 쓴다(따로 된 첫 줄로 쓰지 않는다). brainstorming 대화는 brainstorming 이 정한 메시지 모양(첫 메시지 · 열린 문장 질문 하나 · 되비춤)을 따른다 — 지휘 소식(상태 · 목록 · 다른 에픽 소식)은 그 메시지에 얹지 않고 따로 된 메시지로 보인다. 사람에게 보이는 글에서 하위 agent 는 단계대로 「계획 담당자」 · 「구현 담당자」 라고 부른다. 하위가 돌려보낸 사람 자리는 `conductor-dispatch.md` 의 `## 사람 자리` 대로 배경을 먼저 쉬운 말로 쓴 뒤 선택지를 원문 그대로(라벨에 표시를 더하지 않는다) 묻는다. 진행 상황 · 돌고 있는 일의 수를 말할 때는 걸음 1 지시서(`conducting-step-1.md`)의 맞추기 순서대로 같은 턴에 원천(하니스 agent 목록 · 상태 계산 · 실행 원장)을 다시 조회하고 「HH:MM 기준」 을 붙인다 — 조회하지 않은 숫자는 말하지 않는다. hc 로 띄운 담당자 세션이 있으면 `hc ls` 의 내 자식도 원천으로 함께 센다. qg 담당자가 돌려준 리뷰 결과는 `references/qg-review.md` 의 `### 결과 글` 대로 보인 뒤 묻고, 어느 에픽의 질문인지 알린다. team 형식 로드맵에서 사람 줄이 될 질문은 `ledger ask-head` 의 머리로 시작한다 — 절차는 team 지시서(`conducting-team.md`)다.
+리더가 정할 질문(흐름 승인 · 감사 · 계획 검토 · 옮긴 질문 · spec 승인)은 `AskUserQuestion` 으로 묻고 어느 에픽의 질문인지 알린다. 하위가 돌려보낸 사람 자리는 `conductor-dispatch.md` 의 `## 사람 자리` 대로 옮긴다. 진행 상황 · 돌고 있는 일의 수를 말할 때는 걸음 1 지시서(`conducting-step-1.md`)의 맞추기 순서대로 같은 턴에 원천(하니스 agent 목록 · 상태 계산 · 실행 원장)을 다시 조회하고 언제 조회한 것인지 알린다 — 조회하지 않은 숫자는 말하지 않는다. hc 로 띄운 담당자 세션이 있으면 `hc ls` 의 내 자식도 원천으로 함께 센다. qg 담당자가 돌려준 리뷰 결과는 `references/qg-review.md` 의 `### 결과 글` 대로 보인 뒤 묻고, 어느 에픽의 질문인지 알린다. team 형식 로드맵에서 사람 줄이 될 질문은 `ledger ask-head` 의 머리로 시작한다 — 절차는 team 지시서(`conducting-team.md`)다.
