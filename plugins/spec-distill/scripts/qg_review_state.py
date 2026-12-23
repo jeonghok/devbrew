@@ -204,11 +204,14 @@ def counted_rechecks(reviews: List[F.Review]) -> int:
 
 def _one_more(review: F.Review) -> bool:
     """그 리뷰의 답이 좁은 재리뷰를 한 번 더 허용하나 — 「한 번 더 돌려보낸다」 · 「급한 배포」 의 「고친 뒤 간다」 ·
-    「급한 배포」 로 남은 지적을 적었는데 남길 수 없는 새로 깨진 테스트가 있다."""
-    broken = any(f.kind == A.KIND_BROKEN for f in review.blocking)
-    return any((a.kind == ASK_TWO_MAX and a.answer == ONE_MORE)
-               or (a.kind == ASK_URGENT and (a.answer == FIX_FIRST or (a.answer == LEAVE_REST and broken)))
-               for a in review.answers)
+    「급한 배포」 로 남은 지적을 적었는데 남길 수 없는 새로 깨진 테스트가 있다. 「급한 배포」 는 마지막 답만 본다 —
+    다만 「고친 뒤 간다」 로 이미 돌려보냈으면 답을 바꿔도 센다(그 고침이 사라지면 다시 돌려보내야 한다)."""
+    if any(a.kind == ASK_TWO_MAX and a.answer == ONE_MORE for a in review.answers):
+        return True
+    urgent = [a.answer for a in review.answers if a.kind == ASK_URGENT]
+    if FIX_FIRST in urgent and (urgent[-1] == FIX_FIRST or review.returns):
+        return True
+    return urgent[-1:] == [LEAVE_REST] and any(f.kind == A.KIND_BROKEN for f in review.blocking)
 
 
 def cap(reviews: List[F.Review]) -> int:

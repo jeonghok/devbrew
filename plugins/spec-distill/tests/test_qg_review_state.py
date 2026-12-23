@@ -1625,6 +1625,37 @@ class TestQgReviewState(unittest.TestCase):
         rv, _lines = self.recorded([urgent(LEAVE, "아니다, 그냥 내보내자")])
         self.assertEqual((rv.close_reason, len(rv.answers)), ("사용자가 남김", 2))
 
+    def test_urgent_withdrawn_fix_first_asks_two_max_again(self):
+        """상한에서 「고친 뒤 간다」 를 보내기 전에 거두면, 그 뒤 고른 제안은 「두 번까지」 를 다시 묻는다."""
+        self.at_cap_last(stage="돌아옴", blocking=[finding("지적 3")], asks=[ask(ASK_KIND_TWO, "q-cap")])
+        self.recorded([urgent(FIX)])
+        self.assertEqual((self.row(self.next()), Q.cap(self.reviews())), ("R7d", 3))
+        rv, _lines = self.recorded([urgent(LEAVE, "아니다, 그냥 내보내자")])
+        self.assertEqual((rv.close_reason, Q.cap(self.reviews())), ("사용자가 남김", 2))
+        rv, _lines = self.recorded([{"kind": "pick", "text": "제안 — 이름을 바꾼다", "from_order": 3,
+                                     "pick_kind": "고른 제안"}])
+        self.assertEqual([a.kind for a in rv.asks], [ASK_KIND_TWO])
+        self.assertEqual(self.row(self.next()), "R4")
+
+    def test_urgent_withdrawn_after_return_can_still_finish(self):
+        """「고친 뒤 간다」 로 이미 돌려보낸 뒤 나머지를 남기면, 올라온 고침이 브랜치에서 사라져도 다시 돌려보낼 수 있다."""
+        self.at_cap_last(stage="돌아옴", blocking=[finding("지적 3"), finding("지적 4")],
+                         asks=[ask(ASK_KIND_TWO, "q-cap")])
+        self.recorded([urgent(FIX)])
+        self.recorded([{"kind": "return", "worker": "impl-w3", "handling_file": self.handling_file(3)}])
+        end = self.reviews()[-1].range_end
+        self.recorded([{"kind": "return_moved", "value": "옮김"},
+                       {"kind": "handling", "finding": 1, "value": "고친 커밋 " + self.code()},
+                       {"kind": "handling", "finding": 2, "value": "반박 — 설계가 그렇게 정했다"}])
+        self.recorded([item_answer("q-unfixed-1", UNFIXED, "다시 돌려보낸다")])
+        rv, _lines = self.recorded([urgent(LEAVE, "아니다, 그냥 내보내자")])
+        self.assertEqual((rv.close_reason, rv.blocking[1].handling), ("재리뷰로 이어짐", F.USER_LEFT))
+        self.rig.git("reset", "-q", "--hard", end)  # 닫은 뒤 브랜치가 다시 쓰였다
+        self.assertEqual(self.row(self.next()), "R7f")
+        rv, _lines = self.recorded()
+        self.assertEqual((rv.stage, rv.blocking[0].handling), ("돌아옴", F.NO_HANDLING))
+        self.assertEqual(self.row(self.next()), "R7d")
+
     def test_urgent_again_after_pick(self):
         self.at_cap_last(stage="돌아옴", blocking=[finding("지적 3")], asks=[ask(ASK_KIND_TWO, "q-cap")])
         rv, _lines = self.recorded([urgent(LEAVE)])
