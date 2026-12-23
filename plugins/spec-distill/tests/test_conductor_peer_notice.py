@@ -64,7 +64,7 @@ class PeerList(unittest.TestCase):
         self.assert_words("hc 로 다시 넣기", ("같은 기계의", "통지가 닿지 않는다고 밝혔으면", "키도 넣지 않는다", "hc 로 넣지 않는다", "확신하지 못하면 넣지 않고", "세션 이름"))
 
     def test_report(self):                                   # AC7 — 갈래 이름이 아니라 금지 문장만
-        self.assert_words("보고", ("넣은 것은 받음이 아니다", "통지 원문을 붙여"))
+        self.assert_words("보고", ("넣은 것은 받음이 아니다", "통지 원문을 붙여 받았는지 확인하지 못했다고 알린다"))
 
     def test_receiver(self):                                 # AC8
         self.assert_words("받는 쪽", ("묻기 전에", "한 줄부터", "따른다는 뜻이 아니다"))

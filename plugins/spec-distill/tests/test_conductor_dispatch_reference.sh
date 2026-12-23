@@ -116,7 +116,7 @@ for lit in '쓰기 권한 없는 리뷰어(통합 리뷰어)' '품질 게이트 
            '크기 · 위험에 따라 옮겨도 센 아래로 고르지 않는다(센 바닥 — `docs/plugin-authoring.md`)' '걸음표에는 칸을 더하지 않는다'; do
   once '## 무엇으로 돌리나' "$lit"
 done
-for lit in '**hc 가 있는데 세션으로 보내지 못할 때.**' '거절된 명령을 다른 세션이나 하위 agent 에게 대신 시키지 않는다' '환경을 고친 뒤 세션으로 보낼지' '그 까닭이 풀렸는지 다시 확인한다'; do
+for lit in '**hc 가 있는데 세션으로 보내지 못할 때.**' '거절된 명령을 다른 세션이나 하위 agent 에게 대신 시키지 않는다' '환경을 고친 뒤 세션으로 보낼지, 이번은 하위 agent 로 보낼지' '그 까닭이 풀렸는지 다시 확인한다'; do
   once '## 무엇으로 돌리나' "$lit"
 done
 assert_eq "$(printf '%s\n' "$RUN" | grep -ciE 'opus|sonnet|haiku|fable|claude-[a-z]+-[0-9]' || true)" "0" "AC1: 모델 이름이 없다"
