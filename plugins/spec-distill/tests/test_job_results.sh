@@ -1297,6 +1297,14 @@ JLAST=1 joined t-one-cut t-one "$J1" "$MA"
 GMAIN=v/n-t-one-main refused t-one-cut "두 갈래 · 같은 글자의 줄 둘 가운데 기본 브랜치가 남긴 하나를 과제 쪽이 지움" "기본 브랜치 쪽 판(커밋 $(g rev-parse --short=8 v/n-t-one-x))의 줄 「${FA}」 이 끝 판에 그 차례로 없다"
 JLAST=1 joined t-one-same t-one "$FA" "$J1" "$MA"
 GMAIN=v/n-t-one-main took t-one-same "두 갈래 · 같은 글자의 줄 둘 가운데 기본 브랜치가 하나를 남김 — 끝 판의 기록이 기본 브랜치의 것과 같다"
+# 한 갈래가 셋을 지웠고 기본 브랜치는 같은 글자의 줄 하나를 남겼다 — 다른 글자의 줄을 남겨도 그 하나를 대신하지 못한다
+trio t-swap1 "$FA" "$FA" "$FB" -- "$FA" "$FA" "$FB" "$J1" -- "$MA" -- "$FA" "$J1" "$MA"
+JLAST=1 joined t-swap1-cut t-swap1 "$FB" "$J1" "$MA"
+GMAIN=v/n-t-swap1-main refused t-swap1-cut "두 갈래 · 기본 브랜치가 지운 줄을 남기고 기본 브랜치가 남긴 줄을 지움" "기본 브랜치 쪽 판(커밋 $(g rev-parse --short=8 v/n-t-swap1-x))의 줄 「${FA}」 이 끝 판에 그 차례로 없다"
+# 한 갈래가 두 줄을 지웠고 기본 브랜치는 둘을 차례를 바꿔 남겼다 — 차례가 달라 둘 다 맞춰지지는 않아도 둘 다 없어도 되는 것은 아니다
+trio t-turn "$FA" "$FB" -- "$MA" -- "$FA" "$FB" -- "$MA" "$FB" "$FA"
+JLAST=1 joined t-turn-cut t-turn "$MA"
+GMAIN=v/n-t-turn-main refused t-turn-cut "두 갈래 · 기본 브랜치가 차례를 바꿔 남긴 두 줄을 과제 쪽이 모두 지움" "기본 브랜치 쪽 판(커밋 $(g rev-parse --short=8 v/n-t-turn-y))의 줄 「${FA}」 이 끝 판에 그 차례로 없다"
 # 기본 브랜치가 빈 줄을 지운 갈래를 합친 뒤 끝에 빈 줄과 결정을 덧붙였다 — 뒤에 더한 빈 줄은 지운 그 줄이 남은 것이 아니다
 trio t-later "$FA" "" "$FB" -- "$FA" "" "$FB" -- "$FA" "$FB" -- "$FA" "$FB" "" "$MA"
 JLAST=1 joined t-later-own t-later "$FA" "$FB" "$J1"
