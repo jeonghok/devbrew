@@ -429,7 +429,7 @@ AC3 · AC4 · AC16 · AC19 를 맡는다. 모델이 따르는 글이다.
 | `proceed-gate.md` | `## 넘김 표` 의 「컨텍스트 쌓기 → brainstorming (하나짜리 brief)」 행 | 넘김을 「컨텍스트 쌓기 → 리더 (하나짜리 brief)」 로, 게이트 꼴에 하나짜리 로드맵을 거친다는 것과 `single-roadmap.md` 를 적는다. 리더를 쓸 수 없는 레포는 brainstorming 이다 |
 | `proceed-gate.md` | 「spec 리뷰 → 계획 (로드맵 에픽 아님 · 리더 세션 없음)」 행 | 넘김을 「spec 리뷰 → 리더 (로드맵 에픽 아님 · 리더 세션 없음)」 로. 같은 예외 |
 | `proceed-gate.md` | 「이어 가는 게이트 — 선택지 셋」 문단 | 첫 선택지가 머지까지 밝히는 게이트에서는 「여기서 계속」 이 이어 가되 머지는 묻는다는 예외 한 문장 |
-| `conducting-step-3.md` | 「에픽 worktree」 항목 | 브랜치만 있고 그 브랜치를 쥔 worktree 가 없으면 `-b` 없이 그 브랜치로 만든다. 그 브랜치를 쥔 worktree 가 이 세션이 지금 선 자리면 `single_roadmap.py release` 로 놓은 뒤 새로 만든다 — `KEPT` 면 멈춰 보인다 |
+| `conducting-step-3.md` | 「에픽 worktree」 항목 | 브랜치만 있고 그 브랜치를 쥔 worktree 가 없으면 `-b` 없이 그 브랜치로 만든다. 그 브랜치를 쥔 worktree 가 이 세션이 지금 선 자리면 `single_roadmap.py release` 로 놓은 뒤 새로 만든다 — `KEPT` 면 멈춰 보인다. 그때 이 로드맵을 실었던 브랜치(`<접두>roadmap-<주제>`)를 쥔 worktree 가 남아 있으면 `--roadmap-worktree` 로 함께 넘긴다(사용자가 직접 머지했거나 새 세션에서 이어 온 경우) |
 | `pr-merge.md` | 「2. 머지 묻기」 | 하나짜리 일은 `single-roadmap.md` 「올리기와 머지」 의 조건이 맞으면 이 질문을 건너뛴다. 나눈 일은 지금 그대로다 |
 
 - [ ] **Step 1: 글을 지키는 확인을 쓴다**
