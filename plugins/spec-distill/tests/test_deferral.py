@@ -60,6 +60,12 @@ class Verdict(unittest.TestCase):
         self.assertTrue("E2" in lines[1] and "2개" in lines[1], lines)
         self.assertTrue("E3" in lines[2] and "1개" in lines[2], lines)
 
+    def test_only_merged_rows_are_counted_as_old(self):
+        rc, lines = verdict([row("셀 수 없음", old=True), row("처리됨", old=True)])
+        self.assertEqual(rc, 3)
+        self.assertEqual([l for l in lines if "2개" in l], [])
+        self.assertEqual(len([l for l in lines if "1개" in l]), 1, lines)
+
     def test_dropped_items_are_shown_with_the_reason(self):
         rc, lines = verdict([row("버림", recv="버림", reason="값이 없다")])
         self.assertEqual(rc, 0)
@@ -82,6 +88,11 @@ class Verdict(unittest.TestCase):
                 self.assertTrue(lines[0].startswith("finish-check: UNKNOWN "), lines)
                 self.assertIn(why, lines[0])
 
+    def test_uncounted_stage_says_the_stage_was_not_read(self):   # 넘김을 못 읽었다고 말하지 않는다 — 못 센 것은 단계다
+        _rc, lines = verdict([], blocks=[{"id": "E2", "stage": "알 수 없음", "reason": "ref 를 읽지 못했다"}])
+        self.assertIn("E2 의 단계", lines[0])
+        self.assertNotIn("넘김", lines[0])
+
     def test_unknown_still_shows_every_reason_and_the_blocking_rows(self):
         _rc, lines = verdict([row("열림", item="남은 일")], unknown_reasons=["첫째", "둘째"])
         self.assertEqual(lines[0], "finish-check: UNKNOWN 첫째")
@@ -100,8 +111,8 @@ class Docs(TCL.Repo):
         path.write_text(text, encoding="utf-8")
         return path
 
-    def answer(self, *more, item="항목 하나", to="버림", spec=None, date="2026-12-23", choice="버린다"):
-        return self.cli("defer-answer", "--spec", str(spec or self.spec), "--giver", "E1", "--item", item, "--to", to,
+    def answer(self, *more, item="항목 하나", to="버림", spec=None, date="2026-12-23", choice="버린다", giver="E1"):
+        return self.cli("defer-answer", "--spec", str(spec or self.spec), "--giver", giver, "--item", item, "--to", to,
                         "--date", date, "--choice", choice, *more)
 
     def refused(self, want, got, path=None, text=SPEC):
@@ -153,6 +164,7 @@ class DeferAnswer(Docs):
                           ("묶음 이름이 버림", self.answer("--bundle", "버림", **new)),
                           ("잘려 읽히는 묶음 이름", self.answer("--bundle", "정리 · 「둘」 묶음", **new)),
                           ("날짜 꼴", self.answer(date="2026-12-32")),
+                          ("준 에픽이 번호 꼴이 아님", self.answer(giver="에픽 하나")),
                           ("고른 글 없음", self.answer(choice="")),
                           ("줄 나눔 글자", self.answer(choice="버린\u2028다"))):
             with self.subTest(name):
@@ -200,13 +212,14 @@ class HandoffConfirm(Docs):
         super().setUp()
         self.recv = self.doc("r.md", self.RECEIVED)
 
-    def confirm(self, item="넘길 일", basis="tests/t.py", spec=None, giver_spec=None):
-        return self.cli("handoff-confirm", "--spec", str(spec or self.recv), "--giver", "E1",
+    def confirm(self, item="넘길 일", basis="tests/t.py", spec=None, giver_spec=None, giver="E1"):
+        return self.cli("handoff-confirm", "--spec", str(spec or self.recv), "--giver", giver,
                         "--giver-spec", str(giver_spec or self.spec), "--item", item, "--basis", basis)
 
-    def test_written_in_the_receiver_document(self):
-        rc, out = self.confirm()
-        self.assertEqual(rc, 0, out)
+    def test_written_once_in_the_receiver_document(self):
+        for _again in range(2):
+            rc, out = self.confirm()
+            self.assertEqual(rc, 0, out)
         self.assertEqual(self.recv.read_text(encoding="utf-8"), self.RECEIVED + "\n## 지휘 기록\n\n- 넘김 확인 · E1 · %s · tests/t.py\n"
                          % M.handoff_key("E1", "docs/s.md", "넘길 일"))
         self.assertEqual(self.spec.read_text(encoding="utf-8"), SPEC)
@@ -215,6 +228,7 @@ class HandoffConfirm(Docs):
         _intent, design = TCL.team_tree(self)
         design.write_text(SPEC, encoding="utf-8")
         for want, got in ((1, self.confirm(item="넘길 일.")), (2, self.confirm(basis="")), (2, self.confirm(basis="가\n나")),
+                          (2, self.confirm(giver="에픽 하나")),
                           (3, self.confirm(giver_spec=self.w / "docs/none.md")), (3, self.confirm(giver_spec=design))):
             self.refused(want, got, path=self.recv, text=self.RECEIVED)
         self.refused(3, self.confirm(spec=design), path=design)

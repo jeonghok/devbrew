@@ -35,11 +35,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_bundle_coverage import check, deferred_rows, receiver_ok  # noqa: E402
+from check_bundle_coverage import check, deferred_rows  # noqa: E402
 from roadmap_model import (  # noqa: E402,F401 — 테스트가 rs.parse_roadmap · rs.brief_universe 로 부른다
-    DEFAULT_REF, EXTRA_FIELDS, FormatError, NO_DEFAULT, approval_date, RECORD_HEADING, RULINGS_HEADING, brief_universe, collect_assigned, field_list, field_text,
+    DEFAULT_REF, EXTRA_FIELDS, FormatError, NO_DEFAULT, RECEIVER_DROP, RECEIVER_NEW, approval_date, RECORD_HEADING, RULINGS_HEADING, brief_universe, collect_assigned, field_list, field_text,
     frontmatter, handoff_rows, id_sort_key, impl_done, parse_ids, parse_roadmap,
-    section_body, section_lines, split_list, unquote)
+    section_body, section_lines, split_list, unconfirmed_before, unquote)
 from repo_defaults import SHARED_FILES, SettingsError, resolve, state_branch_on  # noqa: E402
 from repo_defaults import default_branch as _default_branch  # noqa: E402
 from conductor_state import MachineError, machine_path, parse_machine  # noqa: E402 — PR 캐시 읽기만
@@ -1082,7 +1082,6 @@ def compute(git: Git, main, blocks: list, records: list, bundles: dict, roadmap_
                 b["warnings"].append("번호 대조 건너뜀(셀 수 없음) — 묶음이 아닌 블록이라 배정 번호 %s 를 대조하지 "
                                      "않았다" % " · ".join(sorted(b["assigned"], key=id_sort_key)))
         tree = b["tip"] or main
-        known_ids = set(by_id)
         for spec in b["specs"]:
             spec_text = git.blob(tree, spec)
             if spec_text is None:
@@ -1113,7 +1112,7 @@ def compute(git: Git, main, blocks: list, records: list, bundles: dict, roadmap_
                 elif result["status"] == 3:
                     b["warnings"].append("번호 대조 검사 불가(%s): %s" % (result["reason"], spec))
                     cov_unknown.append("%s %s" % (bid, result["reason"]))
-            # 미룸(R3 §3-3) — 받는 곳이 `#<숫자>` 나 로드맵의 에픽이 아닌 행. 머지 뒤에도 남는다.
+            # 미룸(R3 §3-3) — 받는 곳 없는 행의 경고는 build 가 넘김 상태를 센 뒤 붙인다. 머지 뒤에도 남는다.
             try:
                 rows = deferred_rows(spec_text)
             except FormatError as exc:
@@ -1121,9 +1120,6 @@ def compute(git: Git, main, blocks: list, records: list, bundles: dict, roadmap_
                 cov_unknown.append("%s 미룸 표 — %s" % (bid, exc))
                 continue
             b["deferred"].append((spec, rows))
-            bad = [item for item, _why, recv in rows if not receiver_ok(recv, known_ids)]
-            if bad:
-                b["warnings"].append("받는 곳 없는 미룸 %d개: %s — %s" % (len(bad), spec, " · ".join(bad)))
 
     names = settings.get("shared_files") or SHARED_BASENAMES
     for b in blocks:
@@ -1395,10 +1391,18 @@ def build(git: Git, args) -> dict:
     if team:   # team 의 결정 기록 · 판정 읽기가 git 을 부른다 — 그 실패도 검사 불가 사유로(옛 형식은 여기서 git 을 부르지 않는다)
         report["unknown_reasons"] += ["git 읽기 실패 — %s" % f for f in git.failures[told_failures:]]
     givers = [(b["id"], spec, rows) for b in blocks for spec, rows in b.get("deferred", [])]
-    report["handoffs"] = handoff_rows(givers, stages, records, record_label=record_label)
+    report["handoffs"] = handoff_rows(givers, stages, records, record_label=record_label,
+                                      before=frozenset() if team else unconfirmed_before(meta))
     for h in report["handoffs"]:
-        if h["receiver"] in bad_records and h["state"] in ("열림", "처리됨", "확인됨"):
-            h.update(state="셀 수 없음", basis="%s %s 읽기 불가" % (h["receiver"], record_label or "지휘 기록"))
+        # 확인 줄은 받는 에픽의, 버림 · 새 에픽의 답 줄은 준 에픽의 기록에 있다(team 형식에는 답 줄이 없다)
+        keeper = h["giver"] if not team and h["receiver"] in (RECEIVER_DROP, RECEIVER_NEW) else h["receiver"]
+        if keeper in bad_records:
+            h.update(state="셀 수 없음", basis="%s %s 읽기 불가" % (keeper, record_label or "지휘 기록"), old=False, bundle=None)
+    for b in blocks:
+        for spec, _rows in b.get("deferred", []):
+            bad = [h["item"] for h in report["handoffs"] if (h["giver"], h["spec"], h["state"]) == (b["id"], spec, "받는 곳 없음")]
+            if bad:
+                b["warnings"].append("받는 곳 없는 미룸 %d개: %s — %s" % (len(bad), spec, " · ".join(bad)))
     parallel = parallel_with(blocks, report["overlaps"])
     told_failures = len(git.failures)   # 아래 과제 폴더 읽기(job_folder) · 과제 훑기의 git 실패 — 끝에서 함께 검사 불가 사유로
     for b in blocks:

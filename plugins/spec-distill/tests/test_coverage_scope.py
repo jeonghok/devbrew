@@ -17,6 +17,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import check_bundle_coverage as cbc  # noqa: E402
+import roadmap_model as M  # noqa: E402
 from roadmap_model import FormatError  # noqa: E402
 
 SPEC = ("---\nroadmap: rm/roadmap.md\n---\n\n# 설계\n\n## 2. 이름 붙은 절\n\n1. 첫째\n\n"
@@ -28,6 +29,14 @@ REPORT_NO4 = "AC1: 구현됨 — a\nAC2: 구현됨 — b\nAC3: 미룸 — c\n"
 REPORT_DROP4 = REPORT_NO4 + "AC4: 빠짐 — d\n"
 ROADMAP = ("---\ntype: roadmap\nsource_brief: b.md\n---\n\n## 에픽\n\n### R5 — 가\n- 의도: i\n- 범위: s\n- 의존: 없음\n"
            "- 브랜치: feature/a\n- 묶음: R5.md\n- 경로 예약: 없음\n\n## 결정 기록\n\n## 재분해 이력\n\n- 없음\n")
+ROWS = [("가", "후속 이슈"), ("나", "후속 PR"), ("다", "없음"), ("라", "#12"), ("마", "버림"), ("바", "새 에픽")]
+
+
+def spec_with(rows, record=None):
+    """AC1 하나와 미룸 표(항목, 받는 곳). record 를 주면 `## 지휘 기록` 절에 그 글을 싣는다."""
+    return ("# 설계\n\n## Acceptance Criteria\n\n- AC1 가\n\n## 미룸\n\n| 항목 | 이유 | 받는 곳 |\n|---|---|---|\n"
+            + "".join("| %s | 이유 | %s |\n" % row for row in rows)
+            + ("\n## 지휘 기록\n\n%s\n" % record if record else ""))
 
 
 class Locations(unittest.TestCase):
@@ -86,23 +95,42 @@ class Acs(unittest.TestCase):
         self.assertEqual(len(r["dropped"]), 1)
         r = cbc.check_impl(SPEC, REPORT, epic_ids={"R9"})
         self.assertEqual(r["no_receiver"], [])
-        r = cbc.check_impl(SPEC, REPORT)
-        self.assertEqual(r["no_receiver"], [])
-        self.assertIn("로드맵 없음", r["receiver_rule"])
         r = cbc.check_impl(SPEC, REPORT, receiver_problem="로드맵을 못 읽었다: rm/roadmap.md")
         self.assertEqual(r["receiver_unknown"], ["로드맵을 못 읽었다: rm/roadmap.md"])
+        self.assertEqual(r["no_receiver"], [])   # R9 이 로드맵에 있는지 모른다 — 받는 곳 없음으로 단정하지 않는다
+        self.assertNotIn("로드맵 없음", r["receiver_rule"])
+
+    def test_without_roadmap_only_issue_numbers_are_receivers(self):
+        r = cbc.check_impl(spec_with(ROWS), "AC1: 구현됨 — x")
+        self.assertEqual(r["no_receiver"], ["가", "나", "다", "마", "바"])
+        self.assertEqual(r["receiver_rule"], "로드맵 없음 — #<번호> 만 받는 곳으로 센다")
+
+    def test_with_roadmap_new_epic_passes_and_drop_needs_an_answer(self):
+        rows = [("가", "새 에픽"), ("나", "버림"), ("다", "E9"), ("라", "E2")]
+        r = cbc.check_impl(spec_with(rows), "AC1: 구현됨 — x", epic_ids={"E1", "E2"}, spec_rel="docs/s.md")
+        self.assertEqual(r["no_receiver"], ["나", "다"])
+        line = M.answer_line("2026-12-23", M.handoff_key("E1", "docs/s.md", "나"), "버림", "버린다")
+        r = cbc.check_impl(spec_with(rows, record=line), "AC1: 구현됨 — x", epic_ids={"E1", "E2"}, spec_rel="docs/s.md")
+        self.assertEqual(r["no_receiver"], ["다"])
+
+    def test_unreadable_record_is_not_a_missing_answer(self):   # 답 줄이 있는지 모르는 버림 행은 받는 곳 없음이 아니라 검사 불가다
+        spec = spec_with([("나", "버림"), ("다", "E9")], record="- 메모\n\n## 지휘 기록\n\n- 메모")
+        r = cbc.check_impl(spec, "AC1: 구현됨 — x", epic_ids={"E1"}, spec_rel="docs/s.md")
+        self.assertEqual(r["no_receiver"], ["다"])
+        self.assertEqual(len(r["receiver_unknown"]), 1)
+        self.assertIn("지휘 기록", r["receiver_unknown"][0])
 
 
 class Render(unittest.TestCase):
     def test_scoped_and_rule_markers_in_every_line(self):
-        r = cbc._impl_status(cbc.check_impl(SPEC, REPORT_DROP4, only=["AC1", "AC2", "AC3"], epic_ids={"R9"}))
+        r = cbc._impl_status(cbc.check_impl(SPEC, REPORT_DROP4, only=["AC1", "AC2", "AC3"], epic_ids={"R9"}, spec_rel="spec.md"))
         self.assertEqual(cbc.render_impl(r), "구현 대조: 경고 없음 (AC 3개 · 구현됨 2개 · 미룸 1개 · --acs 로 고른 것 · "
-                                            "뺀 AC 1개) (받는 곳 규칙: 로드맵의 에픽 또는 PR 번호(#숫자) — 작업 트리의 로드맵으로 쟀다)")
-        r = cbc._impl_status(cbc.check_impl(SPEC, REPORT_DROP4, only=["AC3", "AC4"], epic_ids={"R5"}))
+                                            "뺀 AC 1개) (받는 곳 규칙: 로드맵의 에픽 · #<번호> · 새 에픽 · 답 줄 있는 버림 — 작업 트리의 로드맵으로 쟀다)")
+        r = cbc._impl_status(cbc.check_impl(SPEC, REPORT_DROP4, only=["AC3", "AC4"], epic_ids={"R5"}, spec_rel="spec.md"))
         lines = cbc.render_impl(r).splitlines()
         self.assertEqual(lines[0], "구현 대조: 경고 3개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 1개 · "
                                    "받는 곳 없는 미룸 1개 · 받는 곳 검사 불가 0개 · 빠짐 1개 (--acs 로 고른 것 · 뺀 AC 2개)")
-        self.assertEqual(lines[-1], "(받는 곳 규칙: 로드맵의 에픽 또는 PR 번호(#숫자) — 작업 트리의 로드맵으로 쟀다)")
+        self.assertEqual(lines[-1], "(받는 곳 규칙: 로드맵의 에픽 · #<번호> · 새 에픽 · 답 줄 있는 버림 — 작업 트리의 로드맵으로 쟀다)")
         r = cbc.check_plan(SPEC, PLAN, only=["AC1", "AC2"])
         self.assertEqual(cbc.render_plan(r), "계획 대조: 계획에 없는 AC 없음 (AC 2개 · --acs 로 고른 것 · 뺀 AC 2개)")
 
@@ -130,6 +158,21 @@ class Cli(unittest.TestCase):
         r = json.loads(out)
         self.assertEqual(r["no_receiver"], ["AC3 넘김"])
         self.assertEqual(rc, 1)
+
+    def test_impl_drop_and_new_epic_count_only_in_the_old_layout(self):
+        line = M.answer_line("2026-12-23", M.handoff_key("R5", "docs/s.md", "나"), "버림", "버린다")
+        (self.tmp / "docs").mkdir()
+        spec = self.tmp / "docs" / "s.md"
+        spec.write_text("---\nroadmap: rm/roadmap.md\n---\n\n" + spec_with([("가", "새 에픽"), ("나", "버림"), ("다", "버림")], line),
+                        encoding="utf-8")
+        (self.tmp / "one.md").write_text("AC1: 구현됨 — x\n", encoding="utf-8")
+        team = ROADMAP.replace("type: roadmap\n", "type: roadmap\nlayout: team\n").replace("묶음: R5.md", "묶음: jobs/R5/sources.md")
+        for text, want in ((ROADMAP, ["다"]), (team, ["가", "나", "다"])):
+            (self.tmp / "rm" / "roadmap.md").write_text(text, encoding="utf-8")
+            rc, out, _err = self.run_cbc("--impl", str(spec), str(self.tmp / "one.md"), "--json")
+            r = json.loads(out)
+            self.assertEqual((rc, r["no_receiver"], r["receiver_unknown"]), (1, want, []))
+            self.assertEqual("새 에픽" in r["receiver_rule"], text is ROADMAP)
 
     def test_impl_with_acs_scopes_the_report(self):
         spec, rep = str(self.tmp / "spec.md"), str(self.tmp / "report3.md")

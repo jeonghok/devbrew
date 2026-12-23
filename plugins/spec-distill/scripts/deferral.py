@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_bundle_coverage import deferred_rows  # noqa: E402
 from conductor_state import confirm_line  # noqa: E402
-from roadmap_model import (RECEIVER_DROP, RECEIVER_NEW, RECORD_HEADING, SAME_TEXT, FormatError,  # noqa: E402
+from roadmap_model import (BLOCK_ID_RE, RECEIVER_DROP, RECEIVER_NEW, RECORD_HEADING, SAME_TEXT, FormatError,  # noqa: E402
                            answer_line, answers, confirmed_keys, handoff_key, section_lines)
 from team_layout import LAYOUT_TEAM  # noqa: E402
 
@@ -62,6 +62,11 @@ def _write(L, path: Path, line: str, same_kind) -> int:
     return 0
 
 
+def _giver_id(L, giver: str) -> None:
+    if not BLOCK_ID_RE.fullmatch(giver):
+        raise L.Fail(2, "--giver 는 에픽 번호 꼴이어야 한다: %s" % giver)
+
+
 def _one_lines(L, a, *names) -> None:
     for name in names:
         L._one_line(getattr(a, name) or "", "--" + name.replace("_", "-"))
@@ -70,6 +75,7 @@ def _one_lines(L, a, *names) -> None:
 def answer(L, root, a) -> int:
     """defer-answer — 사용자가 고른 답을 준 에픽 설계문서의 지휘 기록에 적는다."""
     _one_lines(L, a, "giver", "item", "bundle", "choice")
+    _giver_id(L, a.giver)
     if not L._date_shape(a.date):
         raise L.Fail(2, "--date 는 YYYY-MM-DD 꼴이어야 한다: %s" % a.date)
     if not a.choice.strip():
@@ -98,12 +104,13 @@ def answer(L, root, a) -> int:
 def confirm(L, root, a) -> int:
     """handoff-confirm — 넘겨받은 항목을 했다는 근거를 받는 에픽 설계문서의 지휘 기록에 적는다."""
     _one_lines(L, a, "giver", "item", "basis")
+    _giver_id(L, a.giver)
     path, giver_path = Path(a.spec), Path(a.giver_spec)
     _old_layout(L, root, path, giver_path)
     text, rel = _giver_doc(L, root, giver_path)
     line = confirm_line(a.giver, rel, a.item, a.basis)
     if (a.giver, handoff_key(a.giver, rel, a.item)) not in confirmed_keys(line):
-        raise L.Fail(2, "넘김 확인 줄로 읽히지 않는다 — --giver 는 에픽 번호, --basis 는 비지 않은 글이어야 한다: %s" % line)
+        raise L.Fail(2, "넘김 확인 줄로 읽히지 않는다 — --basis 는 비지 않은 글이어야 한다: %s" % line)
     _receiver(L, giver_path, text, a.item)
     return _write(L, path, line, lambda l: l == line)
 
@@ -124,7 +131,7 @@ def _unread(report: dict) -> list:
     if report["handoffs"] is None and not out:
         out.append("상태 계산에 넘김 목록이 없다")
     # 단계를 세지 못한 에픽은 상태 계산이 그 미룸 표를 읽지 않는다 — 목록에 없다는 것이 넘김이 없다는 뜻이 아니다
-    out += ["%s 의 넘김을 읽지 못했다 — %s" % (b["id"], b["reason"]) for b in report["blocks"] if b["stage"] == UNCOUNTED_STAGE]
+    out += ["%s 의 단계를 세지 못했다 — %s" % (b["id"], b["reason"]) for b in report["blocks"] if b["stage"] == UNCOUNTED_STAGE]
     return out + [_line(h) for h in report["handoffs"] or [] if h["state"] == UNCOUNTED]
 
 
@@ -132,7 +139,7 @@ def finish_verdict(report: dict) -> tuple:
     """상태 계산의 JSON 으로 (종료 코드, 줄 목록). 읽지 못한 것이 있으면 막는 행이 있어도 3 이다."""
     rows = report["handoffs"] or []
     unread = _unread(report)
-    old = collections.Counter(h["receiver"] for h in rows if h["old"])
+    old = collections.Counter(h["receiver"] for h in rows if h["old"] and h["state"] == "처리됨")
     blocking = [h for h in rows if h["state"] in BLOCKING and not h["old"]]
     head = "UNKNOWN " + unread[0] if unread else "OPEN %d" % len(blocking) if blocking else "DONE"
     lines = ["finish-check: " + head] + ["읽지 못함 · " + why for why in unread[1:]] + [_line(h) for h in blocking]
