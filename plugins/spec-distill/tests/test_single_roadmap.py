@@ -295,6 +295,11 @@ class Usable(unittest.TestCase):
                 (self.config / "hosts.yml").write_text("%s:\n    user: t\n" % host, encoding="utf-8")
                 self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))
 
+    def test_github_itself_needs_no_login_list(self):
+        (self.config / "hosts.yml").unlink()        # 토큰을 환경변수로 준 사용자
+        git(self.root, "remote", "add", "origin", "https://github.com/o/r.git")
+        self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))
+
     def test_an_ssh_alias_of_github_is_usable(self):
         git(self.root, "remote", "add", "origin", "git@work-gh:o/r.git")
         self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))

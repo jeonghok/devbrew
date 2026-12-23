@@ -107,11 +107,22 @@ class Reference(unittest.TestCase):
         para = paragraph_with(section(DOC, "## 올리기와 머지"), "묻지 않는")
         self.assertIn("roadmap-pr-files: ONLY", para)
         self.assertIn("둘 다", para)
+        self.assertIn("묻는다", paragraph_with(section(DOC, "## 올리기와 머지"), "- `MIXED` · `UNKNOWN`"))
+
+    def test_free_text_answers_still_ask_before_the_merge(self):
+        # 깨지면: 머지에 동의하지 않은 사용자의 로드맵 PR 이 묻지 않고 머지된다
+        other = section(DOC, "## 기타 칸")
+        self.assertIn("머지는 묻는다", sentence_with(other, "**「여기서 계속」**"))
+        self.assertRegex(sentence_with(other, "동의가 없으면"), r"머지는 .*없으면 묻는다")
 
     def test_after_the_merge_the_users_answer_still_decides(self):
         # 깨지면: 「지금 시작하지 말라」 고 답한 사용자의 세션이 머지되자마자 지휘를 시작한다
         self.assertIn("부르지 않", paragraph_with(section(DOC, "## 리더로 넘기기"), "그 파일의 「머지 뒤」"))
         self.assertIn("게이트", paragraph_with(section(DOC, "## 올리기와 머지"), "`머지 뒤 할 일:`"))
+
+    def test_a_kept_branch_stops_the_handover(self):
+        # 깨지면: 지금 자리가 에픽 브랜치를 쥔 채 리더가 시작해 에픽 worktree 를 만들지 못한다
+        self.assertIn("부르지 않는다", paragraph_with(section(DOC, "## 리더로 넘기기"), "- `release: KEPT"))
 
     def test_work_asked_for_in_the_merge_turn_is_done_on_a_branch(self):
         # 깨지면: 정리로 브랜치를 놓은 자리에서 시킨 일을 해 커밋이 어느 브랜치에도 남지 않거나, NONE 인 턴이 시킨 일을 하지 않고 끝난다
@@ -123,11 +134,17 @@ class Reference(unittest.TestCase):
 
     def test_new_session_second_line_is_the_leader(self):
         # 깨지면: 새 세션이 리더를 거치지 않고 옛 길로 간다
-        self.assertIn("/spec-distill:epic-conductor", section(DOC, "## 기타 칸"))
+        other = section(DOC, "## 기타 칸")
+        self.assertIn("/spec-distill:epic-conductor", other)
+        second = paragraph_with(other, "둘째 줄은")
+        self.assertIn("언제나 리더 줄", second)
+        self.assertIn("줄을 보이지 않는다", second)
 
     def test_a_stopped_handover_does_not_go_back_to_the_old_path(self):
         # 깨지면: 넘기지 못한 일이 말없이 brainstorming 이나 writing-plans 로 간다
-        self.assertIn("이어 가지 않는다", paragraph_with(section(DOC, "## 되지 않을 때"), "brainstorming"))
+        stopped = section(DOC, "## 되지 않을 때")
+        self.assertIn("이어 가지 않는다", paragraph_with(stopped, "brainstorming"))
+        self.assertIn("턴을 끝낸다", paragraph_with(stopped, "하나라도 되지 않으면"))
 
     def test_the_default_branch_is_checked_before_anything_is_made(self):
         # 깨지면: 기본 브랜치에서 설계한 일이 worktree · brief 를 만들고 설계문서를 고친 뒤에야 멈춘다
@@ -218,8 +235,7 @@ class Adopters(unittest.TestCase):
     def test_risk_numbers_are_checked_before_a_single_brief_is_committed(self):
         # 깨지면: 위험 줄 번호가 빠지거나 겹친 하나짜리 brief 가 확정 · 커밋된 뒤에야 make 에서 거절된다
         step = paragraph_with(FINISHING, "8. **위험 번호 검사")
-        self.assertIn("`leader-usable: YES`", step)
-        self.assertIn("`usable` 펜스", step)
+        self.assertIn("`leader-usable: YES` 일 때만 이 걸음을 한다", sentence_with(step, "`usable` 펜스"))
         item = item_with(FINISHING, "- **%s**" % NAMES[0])
         self.assertLess(item.index("check_brief.py gate"), item.index("Step A 8"))
         self.assertLess(item.index("Step A 8"), item.index("`context-commit`"))
@@ -239,6 +255,7 @@ class Adopters(unittest.TestCase):
     def test_coming_back_checks_risk_numbers_before_anything_is_removed(self):
         # 깨지면: `분해됨` 줄을 지우고 커밋한 뒤에야 make 가 거절해, 고칠 수 없는 결과물만 남는다
         back = section(DRAFT_SKILL, "## 되돌아가는 길")
+        self.assertIn("가 아니면 2 로 간다", sentence_with(back, "첫 줄이 `leader-usable: YES`"))
         check = back.index('roadmap_write.py" check')
         self.assertLess(back.index('single_roadmap.py" usable'), check)
         self.assertLess(check, back.index("에 적힌 파일을 지운다"))
