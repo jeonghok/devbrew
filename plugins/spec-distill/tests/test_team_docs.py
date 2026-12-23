@@ -501,7 +501,7 @@ class SessionWorkerDocs(unittest.TestCase):
                 break
             if not line.startswith("|---"):
                 names.add(line.split("|")[1].strip())
-        self.assertEqual(names, {"python", "PyYAML", "git", "gh", "superpowers", "quality-gates", "herdr-core"})
+        self.assertEqual(names, {"python", "python-hook", "PyYAML", "git", "gh", "superpowers", "quality-gates", "herdr-core"})
 
 
 class RepoFiles(unittest.TestCase):   # R1 AC25 — devbrew 레포의 공통 문서
