@@ -22,7 +22,7 @@ function owns(repo, p) {
 // 아니면 이번 PR(대개 지휘자의 PR 기록에서 온 것)에 앞 값의 PR 을 잇는다: 이번에 없는 PR 은 덧붙이고, 비어 있는 시각 ·
 // 주소와 모르는 상태(`unknown`)는 앞의 것을 쓴다. 머지됐다고 알던 PR 은 기록이 낡아 다른 상태를 내도 되돌리지 않는다.
 // 이은 것이 있으면 머지 수를 수집기와 같은 셈(상태가 merged 인 PR 의 수)으로 다시 센다. 다만 전체 수가 0 이면(확인 · 결정 블록이거나
-// 로드맵이 깨져 브랜치를 모른다) PR 만 잇고 세지 않는다 — 그동안 카드에 그리지 않고(결정 B51), 고쳐진 뒤의 수집이 이은 PR 로 센다.
+// 상태 계산이 로드맵을 풀지 못해 브랜치를 모른다) PR 만 잇고 세지 않는다 — 그동안 카드에 그리지 않고(결정 B51), 고쳐진 뒤의 수집이 이은 PR 로 센다.
 // 앞에서도 답을 받은 적이 없으면 `prs_unread` 를 붙인다 — 그 에픽의 머지 수 0 은 모르는 것이다(결정 B48).
 function carryPrs(epic, old) {
   if (epic.prs_read === true) return epic;
@@ -72,6 +72,7 @@ function acceptRepo(repo, before, problems, github) {
     if (gone.length > 0 && why.some((p) => p.ref === r.path)) next.epics_lost = gone;
     return next;
   });
+  // 레포 설정이 깨지는 등으로 로드맵을 하나도 받지 못했으면 앞 로드맵을 머지 수까지 그대로 둔다(결정 B52).
   if (before) {
     const now = new Set(roadmaps.map((r) => r.key));
     for (const old of list(before.roadmaps)) {
@@ -98,6 +99,7 @@ export function accept(prev, doc, { github, at }) {
   const problems = list(doc.problems).filter(isObject);
   const reposBefore = byKey(prev?.doc?.repos, "common");
   const repos = list(doc.repos).filter(isObject).map((r) => acceptRepo(r, reposBefore.get(r.common), problems, github));
+  // GitHub 을 물은 수집의 사유로 통째로 바꾼다. 그 수집이 어느 에픽의 PR 을 묻지 못했으면 앞의 「이상」 도 사라진다(결정 B53).
   let notes = prev?.github_notes ?? {};
   if (github) {
     notes = {};

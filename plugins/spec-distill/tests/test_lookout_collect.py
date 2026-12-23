@@ -662,7 +662,7 @@ class InProcess(InProcessRepo):
             ("모르는 형식", {rm(ALPHA): good.replace("type: roadmap\n", "type: roadmap\nlayout: 처음보는것\n", 1)}, only_alpha),
             ("설정 오류 — 로드맵 머리말", {rm(ALPHA): good.replace("type: roadmap\n", "type: roadmap\nhuman_gate: 아무거나\n", 1)},
              only_alpha),
-            # 레포 설정이 깨지면 지도가 없다 — 로드맵을 하나도 싣지 않으므로 참이 나갈 에픽도 없다
+            # 레포 설정이 깨지면 지도가 없다 — 로드맵을 하나도 싣지 않으므로 참이 나갈 에픽도 없다(결정 B52)
             ("설정 오류 — 레포 설정", {".devbrew.md": "---\nstate_branch: 아무거나\n---\n"}, {}),
         ]
         fixed = {rm(ALPHA): good, ".devbrew.md": "---\nparallel_default: 3\n---\n"}

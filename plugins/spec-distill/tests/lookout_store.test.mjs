@@ -285,7 +285,7 @@ test("a branch with more PRs than one page: the card says at least or unknown, a
 // prs_read 거짓, 레포 설정이 깨지면 로드맵 없음)을 내는지는 test_lookout_collect.py 의
 // test_prs_read_when_the_roadmap_cannot_be_read 가 같은 이름의 행으로 본다.
 // 칸은 카드의 머지 수 [머지된 수 | null(모름), 전체, 「이상」] — 그리지 않으면 null.
-test("an epic whose branches could not be computed keeps what was read, and its card shows no count until then (더한 시험)", () => {   // 결정 B51
+test("an epic whose branches could not be computed keeps what was read, and its card shows no count until then (더한 시험)", () => {   // 결정 B51 · B52
   const two = [1, 2].map((number) => ({ number, state: "merged", opened_at: "A", merged_at: "B", url: null, branch: `b${number}` }));
   const why = (ref) => [{ repo: "/w", part: "roadmap", ref, reason: "사유" }];
   const collected = (epic, over = {}) => {
