@@ -126,14 +126,14 @@ zero "$RES" '이 로드맵이 하기로 한 것' "context-head 음성: 로드맵
 one "$RES" '판정 줄의 수는 같은 줄의 지적을 합친 뒤의 수라 쓰지 않는다' "context-head: 결과 개수는 판정 줄 수가 아니다"
 one "$RES" '「막는 지적 n개(새로 깨진 테스트 k개 포함)」' "context-head: 새로 깨진 테스트를 막는 지적 수에 넣는 꼴"
 
-# question-block (AC2) → 남는 질문 종류만 — 의도 점검 질문 블록 · 틀이 없고 질문 자리는 셋(되돌리기 둘 · 얻지 못함 하나)
-zero "$WHOLE" '질문 <n> — <질문 문장>' "question-block 음성: 의도 점검 질문 블록 펜스가 없다(양성 짝: 아래 질문 자리 셋)"
-zero "$WHOLE" '왜 묻나' "question-block 음성: 왜 묻나 규칙이 없다(양성 짝: 아래 질문 자리 셋)"
-zero "$WHOLE" 'asked_before' "question-block 음성: 전에 한 답을 붙이던 규칙이 없다(양성 짝: 아래 질문 자리 셋)"
-zero "$WHOLE" '이유를 남기려면' "question-block 음성: 이유 남기는 안내가 없다(양성 짝: 아래 질문 자리 셋)"
+# question-block (AC2) → 남는 질문 종류만 — 의도 점검 질문 블록 · 틀이 없고 질문 자리는 넷(되돌리기 셋 · 얻지 못함 하나)
+zero "$WHOLE" '질문 <n> — <질문 문장>' "question-block 음성: 의도 점검 질문 블록 펜스가 없다(양성 짝: 아래 질문 자리 넷)"
+zero "$WHOLE" '왜 묻나' "question-block 음성: 왜 묻나 규칙이 없다(양성 짝: 아래 질문 자리 넷)"
+zero "$WHOLE" 'asked_before' "question-block 음성: 전에 한 답을 붙이던 규칙이 없다(양성 짝: 아래 질문 자리 넷)"
+zero "$WHOLE" '이유를 남기려면' "question-block 음성: 이유 남기는 안내가 없다(양성 짝: 아래 질문 자리 넷)"
 zero "$WHOLE" 'intent-critic 은 의도대로 만들었는지가 아니라' "question-block 음성: 옛 고정 문장 첫째가 없다"
 zero "$WHOLE" '- 근거로 본 것(' "question-block 음성: 옛 앞 글 틀의 근거 줄이 없다"
-for anchor in '**고치지 않은 막는 지적.**' '**두 번까지.**' '**리뷰가 지적 목록을 얻지 못했을 때.**'; do
+for anchor in '**급한 배포.**' '**고치지 않은 막는 지적.**' '**두 번까지.**' '**리뷰가 지적 목록을 얻지 못했을 때.**'; do
   one "$WHOLE" "$anchor" "question-block: 남는 질문 자리 ${anchor} 가 파일에 한 번"
 done
 
