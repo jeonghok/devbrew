@@ -19,11 +19,11 @@ source_brief: docs/superpowers/intent/2026-12-23-skill-size-compaction-brief-con
 - 묶음: E1.md
 - 경로 예약: CLAUDE.md, docs/plugin-authoring.md, plugins/spec-distill/hooks/, plugins/quality-gates/hooks/, plugins/spec-distill/scripts/devbrew-python.sh, plugins/quality-gates/scripts/devbrew-python.sh, plugins/spec-distill/dependencies.md, plugins/quality-gates/dependencies.md, plugins/spec-distill/tests/test_brief_review_meta.sh, plugins/quality-gates/tests/test_no_write_matcher_hooks.sh, plugins/quality-gates/tests/test_runtime_contract_invariance.sh, shared/tests/test_python_floor.sh, plugins/spec-distill/README.md, plugins/quality-gates/README.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json
 
-### E2 — 작은 skill 둘
-- 의도: quality-gates 의 artifact-critique 와 project-init 이 도중에 압축돼도 끝까지 간다
+### E2 — artifact-critique
+- 의도: quality-gates 의 artifact-critique 가 도중에 압축돼도 끝까지 간다
 - 범위:
-  - 한다: artifact-critique 와 project-init 다시 재기 · 넘으면 드물게 쓰는 글만 파일로 옮기기 · 본문 맨 앞에 압축 뒤 할 일 적기 · 전후를 실제 압축으로 견주기 · 글의 자리를 옛 전제로 확인하는 테스트 고치기
-  - 안 한다: 막힘 — 화면 글을 걷는 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E11 머지가 나올 때까지 시작하지 않는다 · artifact-critique 의 루프 절 옮기기 · project-init 에서 본문이 빠진 경우의 되찾기
+  - 한다: artifact-critique 다시 재기 · 먼저 줄이기(셸 코드는 스크립트로 옮기고 되풀이와 실행에 쓰이지 않는 글은 뺀다) · 그래도 넘으면 드물게 쓰는 글만 파일로 옮기기 · 본문 맨 앞에 압축됐으면 지금 단계의 파일을 다시 읽으라고 적기 · 비평이 끝났다는 표시를 남겨 압축 알림 훅이 읽게 하기 · E1 이 넘긴 압축 확인 도구 · 저술 가이드 · 훅의 빈틈 메우기 · 전후를 실제 압축으로 견주기 · 글의 자리를 옛 전제로 확인하는 테스트 고치기
+  - 안 한다: 막힘 — 화면 글을 걷는 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E11 머지가 나올 때까지 시작하지 않는다. 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)이 artifact-critique 를 고치면 그 머지도 기다린다 · E5 와 동시에 고치기(quality-gates 는 하나씩 한다) · artifact-critique 의 루프 절 옮기기 · project-init(정비 로드맵이 통째로 제거한다)
 - 의존: E1
 - 브랜치: feature/small-skill-compaction
 - 묶음: E2.md
@@ -32,8 +32,8 @@ source_brief: docs/superpowers/intent/2026-12-23-skill-size-compaction-brief-con
 ### E3 — 앞단 skill 셋
 - 의도: 의도 맞추기 · 컨텍스트 쌓기 · 로드맵 잡기가 도중에 압축되거나 끊겨도 다음 단계로 넘어간다
 - 범위:
-  - 한다: context-build 를 업무 단위의 단계 파일로 나누기 · finishing.md 나누기 · intent-sync 와 roadmap-draft 는 다시 재서 넘으면 드물게 쓰는 글만 옮기기 · 끊기는 곳 둘 고치기(컨텍스트 쌓기의 마무리 도중 · 의도 맞추기의 넘김 목록) · 셋을 실제 압축으로 전후 견주기
-  - 안 한다: 막힘 — 화면 글을 걷는 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E9 · E10 과 하나짜리 일의 지휘자 로드맵(2026-12-23-single-spec-conductor) E1 의 머지가 나올 때까지 시작하지 않는다 · 나누지 않은 일을 지휘자로 잇기 · 문서 리뷰 엔진
+  - 한다: 셋을 먼저 줄이기(셸 코드는 스크립트로 옮기고 되풀이와 실행에 쓰이지 않는 글은 뺀다) · 본문에는 흐름만 두고 남는 글을 업무 단위의 파일로 옮기기(context-build · finishing.md) · intent-sync 와 roadmap-draft 는 다시 재서 넘으면 드물게 쓰는 글만 옮기기 · 본문 맨 앞에 압축됐으면 지금 단계의 파일을 다시 읽으라고 적기 · 끊기는 곳 둘 고치기(컨텍스트 쌓기의 마무리 도중 · 의도 맞추기의 넘김 목록) · 셋을 실제 압축으로 전후 견주기
+  - 안 한다: 막힘 — 화면 글을 걷는 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E9 · E10, 하나짜리 일의 지휘자 로드맵(2026-12-23-single-spec-conductor) E1, 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)에서 이 셋을 고치는 에픽의 머지가 나올 때까지 시작하지 않는다 · E4 · E6 과 동시에 고치기(spec-distill 은 하나씩 한다) · 나누지 않은 일을 지휘자로 잇기 · 문서 리뷰 엔진
 - 의존: E1
 - 브랜치: feature/front-stage-compaction
 - 묶음: E3.md
@@ -42,18 +42,18 @@ source_brief: docs/superpowers/intent/2026-12-23-skill-size-compaction-brief-con
 ### E4 — 문서 리뷰 skill 둘
 - 의도: 설계문서와 결과물의 리뷰가 라운드 도중에 압축되거나 끊겨도 하던 라운드를 잇는다
 - 범위:
-  - 한다: spec-review 와 reviewing-brief 를 업무 단위의 단계 파일로 나누기 · 둘에 겹치는 설명 합치기 · 다시 들어올 때 하던 라운드를 잇게 고치기 · 둘을 실제 압축으로 전후 견주기
-  - 안 한다: 막힘 — 화면 글을 걷는 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E9 · E10 과 하나짜리 일의 지휘자 로드맵(2026-12-23-single-spec-conductor) E1 의 머지가 나올 때까지 시작하지 않는다 · 리뷰어 · 상한 · 판정 기준 바꾸기
+  - 한다: spec-review 와 reviewing-brief 를 먼저 줄이기(셸 코드는 스크립트로 옮기고 되풀이와 실행에 쓰이지 않는 글은 뺀다) · 둘에 겹치는 설명 합치기 · 본문에는 흐름만 두고 남는 글을 업무 단위의 파일로 옮기기 · 본문 맨 앞에 압축됐으면 지금 단계의 파일을 다시 읽으라고 적기 · 다시 들어올 때 하던 라운드를 잇게 고치기 · 둘을 실제 압축으로 전후 견주기
+  - 안 한다: 막힘 — 화면 글을 걷는 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E9 · E10, 하나짜리 일의 지휘자 로드맵(2026-12-23-single-spec-conductor) E1, 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)에서 이 둘을 고치는 에픽의 머지가 나올 때까지 시작하지 않는다 · E3 · E6 과 동시에 고치기(spec-distill 은 하나씩 한다) · 리뷰어 · 상한 · 판정 기준 바꾸기
 - 의존: E1
 - 브랜치: feature/doc-review-compaction
 - 묶음: E4.md
 - 경로 예약: 없음
 
-### E5 — quality-pipeline 나누기와 이어 가기
-- 의도: 품질 리뷰가 도중에 압축돼도 남은 단계를 잃지 않고, 그대로인 코드의 끝난 리뷰를 다시 돌리지 않는다
+### E5 — quality-pipeline 줄이고 나누기
+- 의도: 품질 리뷰가 도중에 압축돼도 남은 단계를 잃지 않는다
 - 범위:
-  - 한다: quality-pipeline 을 업무 단위의 단계 파일로 나누기 · 단계 결과를 파일에 남겨 다섯 조건이 모두 그대로일 때만 차등 테스트 전까지 잇기 · 검사받는 코드가 그 기록을 고치지 못하게 하기 · 지휘자가 보낸 담당자의 이어 가기 호출만 예외로 두기 · qg-review.md 나누기 · 실제 압축으로 전후 견주기
-  - 안 한다: 막힘 — 화면 글을 걷는 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E8 · E11 과 하나짜리 일의 지휘자 로드맵(2026-12-23-single-spec-conductor) E1 의 머지가 나올 때까지 시작하지 않는다 · 탐지 리뷰어 교체와 남은 기능의 처분(qg 다시 짜기 로드맵의 E5 가 이 에픽 뒤에 한다) · 판정 기준 바꾸기
+  - 한다: quality-pipeline 을 먼저 줄이기(셸 코드는 스크립트로 옮기고 되풀이와 실행에 쓰이지 않는 글은 뺀다) · 본문에는 흐름만 두고 남는 글을 업무 단위의 단계 파일로 옮기기 · 본문 맨 앞에 압축됐으면 지금 단계의 파일을 다시 읽으라고 적기 · qg-review.md 줄이고 나누기 · 실제 압축으로 전후 견주고 거기서 드러난 것만 고치기
+  - 안 한다: 막힘 — 화면 글을 걷는 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E11, 하나짜리 일의 지휘자 로드맵(2026-12-23-single-spec-conductor) E1, PR 509, 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)에서 quality-pipeline 과 qg-review.md 를 고치는 에픽의 머지가 나올 때까지 시작하지 않는다 · E2 와 동시에 고치기(quality-gates 는 하나씩 한다) · 끝난 리뷰를 이어 쓰는 장치 만들기(모델과 자동 압축에 맡긴다) · 탐지 리뷰어 교체와 남은 기능의 처분(qg 다시 짜기 로드맵의 E5 가 이 에픽 뒤에 한다) · 판정 기준 바꾸기
 - 의존: E1
 - 브랜치: feature/quality-pipeline-compaction
 - 묶음: E5.md
@@ -62,8 +62,8 @@ source_brief: docs/superpowers/intent/2026-12-23-skill-size-compaction-brief-con
 ### E6 — 지휘 참고 파일
 - 의도: 지휘 도중 압축돼도 하던 일에 필요한 글만 다시 읽어 이어 간다
 - 범위:
-  - 한다: team-files.md 와 conductor-dispatch.md 를 다시 재고 넘으면 업무 단위로 나누기 · 그 파일을 가리키는 자리와 글을 확인하는 테스트 옮기기
-  - 안 한다: 막힘 — 화면 글을 걷는 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E8 과 지휘 맥락 경제 로드맵(2026-11-14-conductor-context-economy-brief)의 E4 머지가 나올 때까지 시작하지 않는다 · 기준 안에 있는 epic-conductor 본문 · 형식 정본의 규칙 바꾸기
+  - 한다: team-files.md 와 conductor-dispatch.md 를 다시 재고 먼저 줄이기(셸 코드는 스크립트로 옮기고 되풀이와 실행에 쓰이지 않는 글은 뺀다) · 그래도 넘으면 업무 단위로 나누기 · 그 파일을 가리키는 자리와 글을 확인하는 테스트 옮기기
+  - 안 한다: 막힘 — 지휘 맥락 경제 로드맵(2026-11-14-conductor-context-economy-brief)의 E4 와 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)에서 이 파일들을 고치는 에픽의 머지가 나올 때까지 시작하지 않는다 · E3 · E4 와 동시에 고치기(spec-distill 은 하나씩 한다) · 기준 안에 있는 epic-conductor 본문 · 형식 정본의 규칙 바꾸기
 - 의존: E1
 - 브랜치: feature/conducting-reference-split
 - 묶음: E6.md
@@ -86,6 +86,17 @@ source_brief: docs/superpowers/intent/2026-12-23-skill-size-compaction-brief-con
 ### 2026-12-23 · 처음 로드맵
 - 원문:
   - 「승인」
+
+### 2026-12-24 · E2 에서 project-init 을 빼고, E2–E6 을 먼저 줄이고 나누는 순서로 바꾸고, 정비 로드맵의 머지를 기다리고, 두 줄로 나란히 고치고, E5 에서 이어 쓰는 장치를 뺀다
+- 바뀜: 바뀐 에픽 E2 · E3 · E4 · E5 · E6 「1~4를 추천대로」 · 「애매한게 이렇게 까지 필요한가」 · 「모델이 알아서 그리고 auto compact 가 알아서 하는거 아니야? 이미」 · 「거기를 벤치마크 해야해」 · 「그리고 스킬이 너무 쓸대 없는거나 방대하거나 한거일수도 있고」 · 「그래」 · 「이대로 다시 나눈다」
+- 원문:
+  - 「1~4를 추천대로」
+  - 「애매한게 이렇게 까지 필요한가」
+  - 「모델이 알아서 그리고 auto compact 가 알아서 하는거 아니야? 이미」
+  - 「거기를 벤치마크 해야해」
+  - 「그리고 스킬이 너무 쓸대 없는거나 방대하거나 한거일수도 있고」
+  - 「그래」
+  - 「이대로 다시 나눈다」
 
 ## 위험 번호표
 
