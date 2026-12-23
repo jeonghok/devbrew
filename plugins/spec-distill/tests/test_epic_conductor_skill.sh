@@ -99,7 +99,7 @@ for s in 'merge-prep.md ## 통합 리뷰어'; do
   assert_not_contains "$t" 'repo_defaults.py get' "$s: 해결자 get 으로 모델 칸을 주는 옛 산문이 없다"
   assert_not_contains "$t" '세션 모델로 가며' "$s: 칸을 빼 세션 모델로 간다는 옛 산문이 없다"
   assert_contains "$t" 'model: "<tier_line 의 첫 낱말>",' "$s: model 칸은 등급 모듈의 첫 낱말"
-  assert_contains "$t" '설정을 읽지 못했으면 두 칸을 뺀다' "$s: 설정을 읽지 못하면 두 칸을 뺀다"
+  assert_contains "$t" '등급 모듈이 값을 내지 못했으면 두 칸을 뺀다' "$s: 등급 모듈이 값을 내지 못하면 두 칸을 뺀다"
 done
 # 펜스는 등급 모듈의 센 등급을 묻는다 — 머지 준비 틀은 지휘 reference 라 루트를 `<SD>` 자리표로 쓴다(fill 이 절대경로로 바꾼다).
 # 지휘 skill · 지휘 문서에 옛 키 이름이 없다는 확인은 test_model_routing_docs.py 의 ReviewModelGone.test_absent_everywhere 가 한다.
