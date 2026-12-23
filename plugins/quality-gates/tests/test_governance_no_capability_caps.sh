@@ -157,7 +157,7 @@ for gone in '해당 단계에 진입할 때만 로드' '선행 일괄 로드는 
   assert_not_contains "$AUTH" "$gone" "가이드에 「${gone}」 없음"
 done
 assert_contains "$AUTH" '`agents/`, `hooks/`, `references/`, `scripts/`, `skills/`를 shipping' "가이드의 qg 폴더 목록이 지금 폴더다"
-assert_not_contains "$AUTH" 'writer + reviewer + hook 파이프라인' "qg 에 없는 hook 을 말하던 구가 없다"
+assert_not_contains "$AUTH" 'writer + reviewer + hook 파이프라인' "qg 를 hook 이 든 리뷰 파이프라인으로 말하던 옛 구가 없다"
 fi
 
 assert_not_contains "$(cat "$CLAUDE_MD")" '모든 훅에 kill switch' "옛 kill switch 글머리가 없다"

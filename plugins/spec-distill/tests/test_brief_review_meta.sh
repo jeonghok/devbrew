@@ -43,7 +43,7 @@ for sk in spec-review reviewing-brief; do
     || no "C4(사실): $sk 의 공유 러너 codex 게이트 펜스가 HTML 주석 줄 '${n_fence:-없음}'개 · 느슨한 마커 '${n_loose:-없음}'개 — README 의 「펜스 하나」 주장과 어긋난다"
 done
 
-# --- T18 / AC22a : 훅 표면 무증가 — 등록된 훅은 압축 직후 알림 하나뿐이다(13.6.0) -----
+# --- T18 / AC22a : 훅 표면 무증가 — 등록된 훅은 압축 직후 알림 하나뿐이다 -----
 hook_files="$(ls -1 "$HOOKS" 2>/dev/null | tr '\n' ' ')"
 [[ "$hook_files" == "hooks.json session-progress-notice.py " ]] \
   && ok "T18: hooks/ 에 등록 파일과 압축 직후 알림 훅만 있다" \
@@ -56,6 +56,14 @@ print("events=%s matchers=%s commands=%d" % (",".join(events), ",".join(str(e.ge
 [[ "$hook_shape" == "events=SessionStart matchers=compact commands=1" ]] \
   && ok "T18: 등록된 훅은 SessionStart · compact 하나다" \
   || no "T18: 등록된 훅이 SessionStart · compact 하나가 아니다 ($hook_shape)"
+# 훅은 plugin.json 의 "hooks" 열쇠로도 등록된다 — hooks/ 만 봐서는 그 길을 못 본다.
+inline="$(python3 -c 'import json, sys
+manifest = json.load(open(sys.argv[1], encoding="utf-8"))
+print("%s inline=%s" % (manifest["name"], "hooks" in manifest))' "$SD/.claude-plugin/plugin.json" 2>/dev/null || echo unreadable)"
+[[ "$inline" == *" inline=False" ]] \
+  && ok "T18: plugin.json 에 인라인 훅이 없다" || no "T18: plugin.json 에 \"hooks\" 열쇠가 있거나 읽지 못했다 ($inline)"
+[[ "$inline" == "spec-distill "* ]] \
+  && ok "T18: 양의 짝 — 읽은 plugin.json 이 spec-distill 것이다" || no "T18: plugin.json 을 읽지 못했다 — 위 부재는 공허하다 ($inline)"
 
 # --- T31 / AC11 : 구현 쪽 정규화 — check_verbatim_coverage.py 가 NFC 를 쓴다 ----
 grep -qF 'unicodedata.normalize("NFC"' "$SD/scripts/check_verbatim_coverage.py" \

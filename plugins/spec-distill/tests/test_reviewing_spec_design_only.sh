@@ -73,7 +73,7 @@ grep -q 'drafting-spec' "$SKILL" \
 #
 # 루트를 덧붙이기만 하면 오타·개명 시 `grep -r` 의 *No such file* 이
 # `2>/dev/null` 에 삼켜지고, 이 **부재** 단언은 좁아진 코퍼스 위에서 통과한다(조용한 축소).
-# 열거한 루트가 전부 실재하는지 먼저 잰다. `hooks/` 는 6.0.0 에서 지워져 빠졌다가 13.6.0 에서 다시 생겨 돌아왔다.
+# 열거한 루트가 전부 실재하는지 먼저 잰다. `hooks/` 는 6.0.0 에서 지워져 빠졌다가 압축 직후 알림 훅으로 다시 생겨 돌아왔다.
 F9D_ROOTS=("$PLUGIN/skills" \
   "$PLUGIN/agents" "$PLUGIN/templates" "$PLUGIN/references" "$PLUGIN/hooks")
 for _r in "${F9D_ROOTS[@]}"; do

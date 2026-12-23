@@ -2,7 +2,7 @@
 import json
 import sys
 from pathlib import Path
-
+sys.dont_write_bytecode = True   # 훅은 아무 파일도 쓰지 않는다 — 가져온 모듈의 .pyc 도
 HEAD = "[spec-distill] 압축 직후 확인 — "
 try:
     payload = json.loads(sys.stdin.buffer.read())

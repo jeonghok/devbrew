@@ -38,12 +38,15 @@ class HookCommand(unittest.TestCase):
         cls.own_path = review / "docreview-state.md"
         cls.own_path.write_text("---\nround: 1\n---\n", encoding="utf-8")
 
-    def run_hook_raw(self, raw, plugin=PLUGIN, path=None):
+    def run_hook_raw(self, raw, plugin=PLUGIN, path=None, pycache=None):
         registered = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))
         command = registered["hooks"]["SessionStart"][0]["hooks"][0]["command"]
         env = dict(self.env, CLAUDE_PLUGIN_ROOT=str(plugin))
         if path is not None:
             env["PATH"] = path
+        if pycache is not None:
+            env["PYTHONPYCACHEPREFIX"] = str(pycache)
+            env.pop("PYTHONDONTWRITEBYTECODE", None)   # 남으면 훅이 끄지 않아도 통과한다
         done = subprocess.run(["/bin/sh", "-c", command], input=raw.encode("utf-8"), stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, env=env, cwd=str(self.repo), timeout=60)
         return done.returncode, done.stdout.decode("utf-8")
@@ -79,6 +82,18 @@ class HookCommand(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 self.assertIn("확인하지 못했다", self.context(out))
                 self.assertIn(why, self.context(out))
+
+    def test_hook_command_writes_no_bytecode(self):
+        """`.pyc` 자리를 빈 폴더로 돌려 본다 — Python 마다 다른 기본 자리를 안 봐도 된다."""
+        pycache = self.tmp / "pycache"
+        pycache.mkdir()
+        rc, out = self.run_hook({"session_id": SID, "cwd": str(self.repo)}, pycache=pycache)
+        self.assertEqual(rc, 0)
+        self.assertIn(str(self.own_path), self.context(out))
+        written = [str(p.relative_to(pycache)) for p in pycache.rglob("*.pyc")]
+        self.assertTrue(written, "Python 이 켜지며 쓰는 표준 라이브러리 것도 없다 — 이 폴더가 훅에 전해지지 않았다")
+        ours = str(PLUGIN.parents[1]).lstrip("/") + "/"
+        self.assertEqual([name for name in written if name.startswith(ours)], [])
 
     def test_hook_command_when_module_breaks(self):
         """모듈이 빠진 설치본 — 멈춘 까닭은 예외의 종류 이름만 싣는다."""

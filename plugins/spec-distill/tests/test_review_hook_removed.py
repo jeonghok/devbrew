@@ -311,8 +311,8 @@ def read_head(path: str):
 
 
 class TestHooksJson(unittest.TestCase):
-    """AC1 — `Stop` 이 없다. 6.0.0 에서 지운 `hooks.json` 이 13.6.0 에서 다시 생겨(`SessionStart` · `compact`)
-    `Stop` 부재를 그 파일에서 잰다. 등록된 훅이 그 하나뿐인지는 `test_brief_review_meta.sh` 의 T18 이,
+    """AC1 — `Stop` 이 없다. 6.0.0 에서 지운 `hooks.json` 이 압축 직후 알림 훅(`SessionStart` · `compact`)으로
+    다시 생겨 `Stop` 부재를 그 파일에서 잰다. 등록된 훅이 그 하나뿐인지는 `test_brief_review_meta.sh` 의 T18 이,
     후계 `ledger_sweep.py` 의 존재는 `test_successors_present` 가 잰다."""
 
     def test_no_stop(self):

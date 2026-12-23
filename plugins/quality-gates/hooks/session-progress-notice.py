@@ -2,7 +2,7 @@
 import json
 import os
 import sys
-
+sys.dont_write_bytecode = True   # 아래 import 가 .pyc 를 남기지 않게 한다
 event = None
 try:
     event = json.loads(sys.stdin.buffer.read())
