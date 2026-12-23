@@ -441,7 +441,9 @@ assert_eq "$(rcheck --job E1 --result implement-plan-1-1.md)" "0" "N1: 같은 �
 g checkout -q main
 printf '%s\n' '---' 'human_gate: 끔' '---' > "$W/.devbrew.md"
 g add -- .devbrew.md && g commit -qm "관문 끔" && push_main
-assert_eq "$(rcheck --job E1 --result implement-1.md --branch feature/tm-e1)" "0" "N2: 꺼졌으면 J9 — 날짜 있는 계획 검토 줄이 있어 받는다(스펙에 없는 거절을 더하지 않는다)"
+assert_eq "$(rcheck --job E1 --result implement-1.md --branch feature/tm-e1)" "1" "N2: 꺼졌어도 설계 흐름의 번호 없는 implement 이름은 거절한다(b7 — AC20)"
+assert_eq "$(sed -n 1p "$T/c.txt")" "결과 대조: 거절 1건 — implement-1.md" "N2: 꺼졌으면 관문 사유를 더하지 않는다 — 사유는 이름과 흐름 하나뿐(J9)"
+assert_contains "$(reasons)" "결과 파일 이름에 계획 번호가 없다: implement-1.md" "N2: 그 하나는 이름과 흐름의 사유다(b7)"
 assert_not_contains "$(cat "$T/c.txt")" "계획 번호가 없어" "N2: 꺼졌으면 그 사유가 없다"
 
 # 묶음 O — 관문을 끈 채 날짜 칸이 틀린 손 줄. I2: human-check 와 결과 대조가 같은 줄의 유무를 본다

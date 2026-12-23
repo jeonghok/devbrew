@@ -140,6 +140,22 @@ class Parse(unittest.TestCase):
             self.assertTrue(any("줄 뒤에 기계 줄이 있다" in p for p in problems), (tail, problems))
         self.assertEqual(F.parse_result(result("끝 — " + H + "\n메모\n")).problems, [])   # 기계 줄이 아닌 글은 괜찮다
 
+    def test_seen_failures_and_prepared_answers(self):   # c6a · c6b — AC19
+        r = F.parse_result(result("본 실패: tests/test_x.py::test_a\n미리 받은 답: 계획 Task 3 의 이름 — 옛 이름을 쓴다\n메모\n끝 — " + H + "\n"))
+        self.assertEqual((r.problems, r.seen, r.answers),
+                         ([], ["tests/test_x.py::test_a"], ["계획 Task 3 의 이름 — 옛 이름을 쓴다"]))
+        self.assertEqual((F.SEEN_PREFIX, F.ANSWER_PREFIX), ("본 실패:", "미리 받은 답:"))
+        for tail in ("본 실패: x", "미리 받은 답: 자리 — 답"):   # 「끝」 뒤에 오면 거절 사유다
+            problems = F.parse_result(result("끝 — " + H + "\n" + tail + "\n")).problems
+            self.assertTrue(any("줄 뒤에 기계 줄이 있다" in p for p in problems), (tail, problems))
+        fenced = F.parse_result(result("```\n본 실패: x\n미리 받은 답: 자리 — 답\n```\n"))   # 펜스 안은 글이다
+        self.assertEqual((fenced.problems, fenced.seen, fenced.answers), ([], [], []))
+        lead = F.parse_result(result("  본 실패: x\n- 본 실패: y\n- 미리 받은 답: 자리 — 답\n"))   # 줄 머리가 아니면 글이다(Review Focus 1)
+        self.assertEqual((lead.problems, lead.seen, lead.answers), ([], [], []))
+        for body, word in (("본 실패: \n", "본 실패"), ("미리 받은 답: 자리만\n", "미리 받은 답"), ("미리 받은 답:  — 답\n", "미리 받은 답")):
+            self.assertTrue(any(word in p for p in F.parse_result(result(body)).problems), body)
+        self.assertEqual((F.parse_result(result()).seen, F.parse_result(result()).answers), ([], []))   # 없으면 빈 목록
+
     def test_duplicate_head_key(self):
         text = result().replace("attempt: 2\n", "attempt: 2\nattempt: 3\n")
         r = F.parse_result(text)

@@ -58,6 +58,12 @@ class TeamFilesDoc(unittest.TestCase):   # R1 AC26
         self.assertIn("브랜치 하나에 계획 하나", text)
         self.assertIn("종료 코드 4", text)
 
+    def test_receipt_compare_rule_is_one_bullet(self):   # a12.6d — 받음 견줌의 규칙 문장
+        bullets = [l for l in DOC.read_text(encoding="utf-8").splitlines() if l.startswith("- 바뀐 파일로 센 경로마다 ")]
+        self.assertEqual(len(bullets), 1)
+        for phrase in ("본문(「본문과 판」)으로 견주므로", "git 객체 번호로 견준다", "git 읽기가 실패하면 바뀐 것(낡음)으로 센다"):
+            self.assertIn(phrase, bullets[0])
+
 
 def section(text, head):
     return text.split(head + "\n", 1)[1].split("\n## ", 1)[0]

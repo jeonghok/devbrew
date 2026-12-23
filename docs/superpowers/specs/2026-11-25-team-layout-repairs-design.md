@@ -169,7 +169,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 #### 3.1 결과 파일의 줄
 
 - 기계 줄 둘을 더한다 — 담당자가 본 테스트 실패 이름 한 줄(`본 실패: <이름>`), 쓴 미리 받은 답 한 줄(`미리 받은 답: <자리> — <답>`)(c6a · c6b). 사용자 답 「결과 파일에 글로 적는다」(2026-11-22)는 이 에픽까지의 임시 길로 물은 것이다. 일꾼 틀과 사본, 지휘 지시서의 「기계가 읽지 않는 글로」 문장을 그 꼴로 바꾼다. 줄 머리의 정확한 글자는 계획이 정하되 있는 기계 줄 여섯과 겹치지 않아야 한다. 결과 대조가 이 두 줄을 읽으면 그 글을 `알림:` 줄로 그대로 보인다 — 리더가 결과 파일을 열지 않아도 본 실패와 쓴 미리 받은 답이 보인다. 그 알림 줄은 담당자가 결과 파일에 적은 글이고 기계가 확인한 것이 아님을 그 줄에서 밝힌다(사용자 2026-12-12 — 알림이 읽는 쪽을 틀린 판단으로 이끌지 않게 한다). 판정과 종료 코드는 바꾸지 않는다(리더가 정함 — 이 조각이 고치려던 것이 「리더가 글을 읽지 않으면 빠진다」 이다).
-- 스위트 대조(`merge_check.py run`)에 담당자가 본 실패를 받는 입력(결과 파일 경로)을 더한다. 담당자가 본 실패 가운데 대조에 나오지 않은 이름을 알림 줄로 낸다. 경합인지 다른 까닭(다른 범위를 돌렸다 · 이름이 바뀌었다)인지는 기계가 가리지 않으므로 줄 머리에 「경합」 이라고 쓰지 않는다(사용자 2026-12-12). 줄 머리의 글자는 계획이 정한다. 판정과 종료 코드는 바꾸지 않는다 — 검사받는 쪽이 쓴 파일은 알림에만 쓴다(c6c). 스위트 대조를 부르는 지시 문장(E2 가 가른 뒤의 머지 전 확인 걸음 지시서)에 team 형식이면 그 과제의 구현 결과 파일을 이 입력으로 준다는 말을 넣는다 — 계획 3 의 첫 과제가 그 문장의 자리를 확인한다.
+- 스위트 대조(`merge_check.py run`)에 담당자가 본 실패를 받는 입력(결과 파일 경로)을 더한다. 담당자가 적은 본 실패 가운데 대조의 실패 항목과 글자가 같지 않은 이름을 알림 줄로 낸다 — 줄여 적은 이름은 그 실패가 대조에 나와 있어도 여기 든다. 경합인지 다른 까닭(다른 범위를 돌렸다 · 이름이 바뀌었다)인지는 기계가 가리지 않으므로 줄 머리에 「경합」 이라고 쓰지 않는다(사용자 2026-12-12). 줄 머리의 글자는 계획이 정한다. 판정과 종료 코드는 바꾸지 않는다 — 검사받는 쪽이 쓴 파일은 알림에만 쓴다(c6c). 스위트 대조를 부르는 자리(머지 준비 담당자의 과제 글 틀)에 team 형식이면 그 과제의 구현 결과 파일을 이 입력으로 준다는 말을 넣고, 그 틀을 채우는 명령이 그 경로를 채운다. 그 틀의 「경합으로 보고」 문장은 대조에 나오지 않은 본 실패의 이름을 까닭을 가리지 않고 `## 리더가 할 것` 에 적으라는 문장으로 바꾼다(사용자 2026-12-19).
 - 결과 대조는 implement 결과 파일 이름의 계획 번호 유무가 흐름과 다르면 거절한다(b7 — 이름 규칙은 사용자 결정 B27).
 - 결과 대조가 그 결과 파일에서 거절 없이 기계 자료로 섞일 수 있는 세 종류(판정 줄 · 규칙 반증 줄 · 산출물 줄)로 읽은 줄마다 첫머리 글을 `알림:` 줄로 그대로 보인다(c7a 의 기계 쪽 — 사용자 2026-11-27 「읽은 줄의 첫머리를 보인다」). 리더가 그 줄이 판정인지 글인지 눈으로 가른다 — 기대 수와 견주지 않는다. 첫머리를 몇 글자 보일지는 계획이 정한다. 줄이 많아도 줄을 숨겨 접지 않는다 — 읽은 줄마다 첫머리가 하나씩 나온다(리더가 정함 — 「앞의 몇 줄과 나머지 n개」 로 접으면 다시 수만 알리게 되어 사용자가 수 알림 대신 고른 뜻이 사라진다. 대가: 판정 줄이 많은 결과 파일은 알림이 그 수만큼 길다). 판정과 종료 코드는 바꾸지 않는다.
 - 받음 뒤 변경은 merge 커밋 안에서 손으로 고친 것도 본다 — `--no-merges` 대신 자동 merge 결과와 실제 merge 커밋의 차이(remerge)를 센다(b5 — 계획 1 이 §1.2 와 함께 한다). 기본 브랜치를 합쳐 들어온 변경은 지금처럼 세지 않는다. 충돌을 고칠 자리에서 푼 merge 도 「받은 뒤 바뀜」 이 된다 — 받은 것과 달라졌으니 맞는 쪽이다. 이 함수를 부르는 곳은 결과 대조 하나뿐이고 옛 형식 상태 계산은 쓰지 않는다(설계 점검이 확인).
@@ -178,7 +178,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 #### 3.2 결과 파일 맞추기(`job sync`)
 
 - 원장의 Task 번호가 계획의 task 절 수를 넘으면 지금은 통째로 거절한다. 넘는 Task 줄만 빼고 나머지 줄(판정 줄 · 끝 줄)은 쓰며 뺀 수를 한 줄로 알린다(b8). 읽는 쪽 규칙(사용자 결정 B33)은 그대로다. 뒤집히는 테스트: `tests/test_team_sync.sh` 의 그 거절 문구 행.
-- 이어 쓰는 결과 파일의 역할이 다시 보낸 역할과 다르면 거절한다 — 다른 역할로 다시 보내는 일은 새 시도 번호다. 시작 묶음도 역할이 다르면 이어 쓰기 파일이 아니라 다음 시도 번호를 낸다. 끝난 파일에 머리 인자를 주면 「바뀐 것 없음」 대신 머리 인자를 쓰지 않았다는 알림을 낸다(b11). 뒤집히는 테스트: `tests/test_team_sync.sh` 의 「role 은 그대로다」 행.
+- 이어 쓰는 결과 파일의 역할이 다시 보낸 역할과 다르면 거절한다 — 다른 역할로 다시 보내는 일은 새 시도 번호다. 시작 묶음도 역할이 다르면 이어 쓰기 파일이 아니라 다음 시도 번호를 낸다. 끝난 파일에 머리와 다른 값의 머리 인자를 주면 「바뀐 것 없음」 대신 머리 인자를 쓰지 않았다는 알림을 낸다 — 같은 값이면 지금처럼 「바뀐 것 없음」 이다(b11). 뒤집히는 테스트: `tests/test_team_sync.sh` 의 「role 은 그대로다」 행.
 - 거절 머리가 명령에 맞는 말을 한다 — `job sync` 의 거절이 「로드맵을 쓰지 않았다」 로 나오지 않는다(b1 1a).
 
 #### 3.3 시작 묶음
@@ -193,7 +193,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 - 걸음 보기를 인자의 폴더가 지금 폴더와 다른 채로 부르면 거절한다 — 지금은 PR 캐시는 인자의 폴더에서, 팀은 지금 폴더에서 읽어 갈릴 수 있다(a12.3a). 명령줄로 부르는 길은 늘 같은 폴더라 보이는 동작은 그대로다.
 - 걸음표의 절은 `## ` 뿐 아니라 어느 제목 줄에서도 끝난다 — 하위 제목 아래의 표가 걸음으로 붙지 않는다(a9).
 - 계획 차례를 건너 머지된 블록(계획 1 · 3 머지, 2 없음)에서는 「회고」 를 내지 않고 검사 불가(3)로 건너뛴 차례를 말한다(a10).
-- 머지 줄로 머지됐지만 브랜치 끝이 남은 블록의 흐름 줄은 「계획 m/m」 을 낸다(a11).
+- 머지된 블록의 흐름 줄이 「계획 m/m」 인 것을 테스트로 못 박는다(a11) — 머지 줄로 머지됐지만 브랜치 끝이 남은 블록은 지금 상태 계산에서 머지됨이 되지 않아 고칠 출력이 없다(계획 3 의 다시 확인 · 사용자 2026-12-19).
 
 #### 3.5 계획 2 가 넘긴 것
 
@@ -315,7 +315,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 | a8 | 걸음 보기에 보낼 인자 | 고침 | §3.4 · AC26 |
 | a9 | 하위 제목 아래 표가 걸음이 됨 | 고침 | §3.4 · AC27 |
 | a10 | 차례를 건너 머지된 블록의 회고 | 고침 | §3.4 · AC27 |
-| a11 | 머지된 블록의 「계획 n/m」 | 고침 | §3.4 · AC27 |
+| a11 | 머지된 블록의 「계획 n/m」 | 못 박음 | §3.4 · AC27 |
 | a12.1a · 1b | 걸음표 설정의 사유 글 · 경로 가운데 `.git` | 테스트 | AC29 |
 | a12.2a · 2c | 끝 공백 제목 · `\|` | 못 박음 | AC29 |
 | a12.2b · 3b | 기본 브랜치 커밋 · 범위를 두 번 읽음 | 고침(동작 같음) | AC29 |
@@ -443,10 +443,10 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 
 계획 3 — 결과 파일 · 시작 묶음 · 걸음 보기
 
-- AC19. 결과 파일의 새 기계 줄 둘이 읽히고 「끝」 줄 뒤에 오면 거절된다. 결과 대조가 그 두 줄의 글을 알림 줄로 보이며 그 줄이 담당자가 적은 글임을 밝히고 판정과 종료 코드는 그 줄이 없을 때와 같다. 머지 전 확인 걸음의 지시서에 스위트 대조에 구현 결과 파일을 주라는 문장이 있다. 스위트 대조에 결과 파일을 주면 담당자가 본 실패 가운데 대조에 나오지 않은 이름이 알림 줄로 나오고 그 줄 머리에 「경합」 이 없으며, 판정 줄과 종료 코드는 주지 않았을 때와 같다.
+- AC19. 결과 파일의 새 기계 줄 둘이 읽히고 「끝」 줄 뒤에 오면 거절된다. 결과 대조가 그 두 줄의 글을 알림 줄로 보이며 그 줄이 담당자가 적은 글임을 밝히고 판정과 종료 코드는 그 줄이 없을 때와 같다. 스위트 대조를 부르는 자리(머지 준비 담당자의 과제 글 틀)에 스위트 대조에 구현 결과 파일을 주라는 문장이 있고, 그 틀을 채우는 명령이 구현 결과 파일의 경로를 채운다. 스위트 대조에 결과 파일을 주면 담당자가 적은 본 실패 가운데 대조의 실패 항목과 글자가 같지 않은 이름이 알림 줄로 나오고 그 줄 머리에 「경합」 이 없으며, 판정 줄과 종료 코드는 주지 않았을 때와 같다.
 - AC20. 설계 흐름의 과제에 계획 번호 없는 implement 결과 파일, 설계 없는 흐름의 과제에 계획 번호 붙은 implement 결과 파일은 결과 대조가 거절한다.
 - AC21. 조상 관계를 잴 수 없을 때의 사유 머리가 갈라짐과 다르고 종료 코드는 그대로다.
-- AC22. 원장의 Task 번호가 task 절 수를 넘으면 `job sync` 가 그 줄만 빼고 나머지를 쓰며 뺀 수를 알린다. 이어 쓰는 파일의 역할이 다르면 거절한다. 끝난 파일에 머리 인자를 주면 쓰지 않았다는 알림이 나온다. 거절 머리가 「로드맵을 쓰지 않았다」 가 아니다.
+- AC22. 원장의 Task 번호가 task 절 수를 넘으면 `job sync` 가 그 줄만 빼고 나머지를 쓰며 뺀 수를 알린다. 이어 쓰는 파일의 역할이 다르면 거절한다. 끝난 파일에 머리와 다른 값의 머리 인자를 주면 쓰지 않았다는 알림이 나온다. 거절 머리가 「로드맵을 쓰지 않았다」 가 아니다.
 - AC23. 구현 걸음의 시작 묶음이 `쓸 것` 아래에 기계 줄 머리 줄과 막힘 파일 줄을 낸다. 일꾼 틀과 이 레포의 사본에 같은 뜻의 줄이 있다. 결과 대조가 판정 · 규칙 반증 · 산출물로 읽은 줄의 첫머리 글을 알림 줄로 보이고, 결과 파일에 판정 줄 머리로 시작한 글 한 줄을 넣으면 그 글의 첫머리가 알림에 나온다 — 판정 줄이 많은 결과 파일에서도 나온다(읽은 줄 수와 첫머리 알림 수가 같다).
 - AC24. 검수 걸음의 시작 묶음이 검수 결과 파일의 `쓸 것` 과 맞추는 명령을 내고, 이름 꼴이 틀린 검수 결과 파일은 「세지 않은 결과 파일」 알림에 나온다.
 - AC25. 기본 브랜치 블록에 없는 계획 n 브랜치로 시작 묶음을 청하면 지금처럼 멈추고 문구가 할 일을 말한다. 그 브랜치가 로드맵 사본에만 있을 때 `human-check` 가 그 브랜치의 줄과 흔적을 모은다.
@@ -454,6 +454,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 - AC27. 걸음표에서 하위 제목 아래의 표는 걸음이 되지 않는다. 계획 차례를 건너 머지된 블록은 검사 불가(3)와 건너뛴 차례를 낸다. 머지된 블록의 흐름 줄은 「계획 m/m」 이다. 걸음 보기 함수를 지금 폴더와 다른 폴더로 부르면 거절한다.
 - AC28. 옛 형식 로드맵의 상태 보고 출력은 이 계획 앞뒤로 바이트가 같다.
 - AC29. §행 대조에서 계획 3 의 처분이 「테스트」 · 「못 박음」 · 「고침(동작 같음)」 인 조각마다 그 행이 있다.
+- AC43. 판이 같고 계획 번호가 다른 계획 승인 줄 둘에 기록이 없으면 「기록이 없다」 알림이 그 둘을 계획 번호와 함께 따로 가리키고 닿는 승인 줄 수가 둘이다. 읽지 못한 끝이 과제 브랜치의 끝이면 그 알림에 브랜치 이름이 나온다(AC16 의 글자 — 커밋 앞자리만 나오지 않는다). 브랜치 이름이 없는 끝(기본 브랜치의 커밋)은 지금처럼 커밋 앞자리만 나온다. 형식 정본의 「막지 못하는 것」 목록에 표지를 쥔 세션이 `## 표지 세션` 절의 줄을 손으로 더하거나 지우는 것이 있다.
 
 계획 4 — 글
 
@@ -488,7 +489,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 |---|---|---|---|
 | 1 | `scripts/team_check.py` · `team_write.py` · `team_files.py` · `team_layout.py` · `team_rules.py` · `job_results.py` · `conductor_ledger.py` · `roadmap_write.py`† · `roadmap_status.py`† · `roadmap_model.py`† | `references/team-files.md` · `README.md`† | `tests/test_team_write.sh` · `test_team_docs.py` · `test_job_results.sh` · `test_team_rules.sh` · `test_conductor_ledger.py` · `test_roadmap_status.sh` |
 | 2 | `scripts/human_lines.py` · `session_record.py` · `team_status.py` · `conductor_ledger.py` · `repo_defaults.py` · `start_bundle.py` · `job_results.py` · `walk_table.py` · `conductor_state.py`†(표지 세션 이력) | `references/team-files.md` · `skills/spec-review/SKILL.md` · R2 설계문서 §2 의 정의 문장† | `tests/test_human_judge.py` · `test_human_lines.py` · `test_human_record.sh` · `test_session_record.py` · `tests/fixtures/session-record/` |
-| 3 | `scripts/team_files.py` · `team_write.py` · `job_results.py` · `start_bundle.py` · `team_status.py` · `branch_tip.py` · `walk_table.py` · `conductor_ledger.py` · `merge_check.py`† · `roadmap_write.py`† | `references/team-files.md` · `conducting-team.md`†(E2 뒤 — 걸음 보기의 인자 문장 · 「기계가 읽지 않는 글로」 문장) · 머지 전 확인 걸음의 지시서†(E2 뒤 — 스위트 대조에 결과 파일을 주는 문장) · `templates/team/role-worker.md` + 사본† | `tests/test_team_sync.sh` · `test_team_results.py` · `test_start_bundle.sh` · `test_team_status.sh` · `test_walk_next.sh` · `test_walk_table.py` · `test_merge_check.sh` |
+| 3 | `scripts/team_files.py` · `team_write.py` · `job_results.py` · `start_bundle.py` · `team_status.py` · `branch_tip.py` · `walk_table.py` · `conductor_ledger.py` · `merge_check.py`† · `roadmap_write.py`† · `human_lines.py` · `merge_prep.py`† | `references/team-files.md` · `conducting-team.md`†(E2 뒤 — 걸음 보기의 인자 문장 · 「기계가 읽지 않는 글로」 문장) · 머지 준비 담당자의 과제 글 틀 `skills/epic-conductor/references/merge-prep.md`†(E2 뒤 — 스위트 대조에 결과 파일을 주는 문장) · `templates/team/role-worker.md` + 사본† | `tests/test_team_sync.sh` · `test_team_results.py` · `test_start_bundle.sh` · `test_team_status.sh` · `test_walk_next.sh` · `test_walk_table.py` · `test_merge_check.sh` · `tests/test_human_lines.py` · `test_merge_prep.py` |
 | 4 | `scripts/spec_review_bundle.py` | `references/epic-handoff.md` · `conductor-dispatch.md` · `conducting-team.md`†(E2 뒤) · `docreview-profiles/design-doc.md` · `skills/spec-review/SKILL.md` · `skills/epic-conductor/SKILL.md`† · `agents/relay-checker.md`† · `README.md`† · R2 설계문서† | `tests/test_epic_handoff.sh` · `test_spec_review_bundle.sh` · `test_walk_docs.py` · `test_team_docs.py` · `test_conductor_dispatch_reference.sh` · `test_team_review_entry.sh` |
 | 5 | 레포 뿌리의 `shared/settings/team_layout.py`(spec-distill · quality-gates 가 링크로 싣는다) · `scripts/team_write.py` | `templates/team/role-designer.md` · `role-writer.md`(지움) · 레포 뿌리의 `docs/superpowers/roadmaps/designer/` · `writer/`(지움) · `references/team-files.md` · `README.md` · quality-gates 의 판 파일과 변경 기록 | `tests/test_team_layout.py` · `test_team_files.py` · `test_team_rules.py` · `test_team_docs.py` · `test_team_write.sh` · `test_team_sync.sh` · `test_team_stale.sh` · `test_start_bundle.sh` 등 |
 | 6 | `scripts/job_guard.py` · `team_check.py` | `references/team-files.md` | `tests/test_job_results.sh` · `test_team_write.sh` · `test_team_docs.py` |
@@ -509,7 +510,8 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 | spec-review 승인 질문의 경고 줄(`skills/spec-review/SKILL.md` 가 싣는 줄) — 계획 2 | 「로드맵 속 위치를 보일 수 없다」 줄이 나온 리뷰의 승인 질문이 그 사실을 싣고 「이상 없음」 을 쓰지 않는다(AC17) | 잡는 것: 그 경고가 질문에서 빠지는 것 · 못 잡는 것: 리더가 그 줄을 질문 창에 그대로 싣는지 | `tests/test_spec_review_bundle.sh` |
 | `job sync` · 시작 묶음(`start_bundle.py`) — 계획 3 | Task 번호 초과 · 역할이 다른 이어 쓰기 · `쓸 것` 아래 두 줄 · 검수 묶음 · 없는 계획 브랜치(AC22 – AC25) | 잡는 것: 틀린 결과 파일이 조용히 쓰이거나 묶음이 할 일을 말하지 않는 것 · 못 잡는 것: 담당자가 `쓸 것` 의 줄을 따르는지 자체(첫 줄을 따르지 않은 결과는 결과 대조 행의 알림이 드러낸다 · 커밋하지 않은 막힘 파일은 기계가 드러내지 않는다 — §3.3) | `tests/test_team_sync.sh` · `test_start_bundle.sh` |
 | 걸음 보기(`walk_table.py next`) · 상태 보기(`team_status.py`) — 계획 3 | `보낼 인자:` 줄과 그 왕복 · 하위 제목 아래의 표 · 건너 머지된 블록 · 조상 판정 실패의 사유 머리(AC21 · AC26 · AC27) | 잡는 것: 다음 걸음을 잘못 가리키는 것 · 못 잡는 것: 리더가 그 줄을 그대로 쓰는지(계획 4 뒤 손으로 불러 본다) | `tests/test_walk_next.sh` · `test_walk_table.py` · `test_team_status.sh` |
-| 스위트 대조(`merge_check.py run`) — 계획 3 | 결과 파일을 주면 대조에 나오지 않은 본 실패가 알림 줄로 나오고 그 줄 머리에 「경합」 이 없으며 판정 줄과 종료 코드는 그대로(AC19) | 잡는 것: 판정이 달라지는 것 · 못 잡는 것: 실제 경합이었는지 | `tests/test_merge_check.sh` |
+| 스위트 대조(`merge_check.py run`)와 과제 글 틀 채우기(`merge_prep.py fill`) — 계획 3 | 결과 파일을 주면 대조에 나오지 않은 본 실패가 알림 줄로 나오고 그 줄 머리에 「경합」 이 없으며 판정 줄과 종료 코드는 그대로(AC19) · 채운 과제 글의 스위트 대조 명령에 구현 결과 파일 경로가 들어 있다 | 잡는 것: 판정이 달라지는 것 · 못 잡는 것: 실제 경합이었는지 | `tests/test_merge_check.sh` · `test_merge_prep.py` |
+| 사람 줄 알림(`human_lines.py`) · 읽지 못한 끝의 알림 — 계획 3 | 판이 같고 계획 번호가 다른 승인 줄 둘이 따로 세어지고 알림에 계획 번호가 나옴 · 읽지 못한 끝의 알림에 브랜치 이름(AC43) | 잡는 것: 닿는 승인 줄 수가 적게 나오는 것 · 어느 브랜치인지 알 수 없는 알림 · 못 잡는 것: 「막지 못하는 것」 목록의 한 줄(글이라 테스트로 물지 않는다 — 근거는 커밋) | `tests/test_human_lines.py` · `test_human_record.sh` |
 | 넘김 줄 · spec-review 진입(`spec_review_bundle.py`) — 계획 4 | team 넘김 줄의 문장 · 과제 파일 모드에서 리뷰어가 받는 셋 · 걷은 알림(AC30 · AC31) | 잡는 것: 리뷰어에게 정답 출처가 빠진 채 가는 것 · 못 잡는 것: 리뷰어가 그 셋을 실제로 정답으로 읽는지 | `tests/test_epic_handoff.sh` · `test_spec_review_bundle.sh` · `test_team_review_entry.sh` |
 | 모델이 읽고 따르는 글(보내는 글 문서 · 지휘 지시서의 team 절 · 일꾼 틀과 사본 · 형식 정본) — 계획 1 · 4 | §4 가 정한 문장이 있고 틀과 사본이 바이트로 같다(AC8 · AC32 – AC34) | 잡는 것: 문장이 빠지거나 틀과 사본이 갈리는 것 · 못 잡는 것: 리더와 담당자가 그 문장을 따르는지 | `tests/test_conductor_dispatch_reference.sh` · `test_walk_docs.py` · `test_team_docs.py` · `test_team_files.py` |
 | 역할 목록(`team_layout.py` 의 `ROLES`)과 그것을 읽는 자리(시작 묶음 · `job sync` · 결과 파일 머리 · 이름 예약) — 계획 5 | 역할 목록이 둘 · `--role designer` · `--role writer` 거절 · 역할 문서 틀과 사본이 둘씩 · 단계의 기본 역할이 앞뒤로 같음 · `designer` · `writer` 팀 이름과 과제 이름을 받음 · 머리 `role` 이 `designer` 인 결과 파일(AC38) | 잡는 것: 걷은 역할이 어느 자리에서 아직 받아지거나 기본 역할이 자리 번호로 어긋나는 것 · 못 잡는 것: 사람이 읽는 글에 남은 「넷」 같은 말 | `tests/test_team_layout.py` · `test_start_bundle.sh` · `test_team_sync.sh` · `test_team_files.py` · `test_team_write.sh` |
@@ -569,7 +571,12 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 | 계획 2 의 머지 전 전체 스위트 대조(AC37) | 계획 2 구현은 공유 스위트 잠금 아래 전체 스위트를 돌리지 않는다(계획 Task 11 Step 4) — 리더의 머지 전 대조가 한 번 잰다 | E4 |
 | 화면 글 지시 두 문장(`skills/spec-review/SKILL.md` 의 위치 문단 끝 문장과 degrade 채널 절의 두 문장)과 그 글자를 무는 테스트 | E4 는 건드리지 않는다 — 2026-12-12 지휘자가 정해 밝혔다(계획 3 앞 설계 대화) | 로드맵 `2026-11-29-obvious-tradeoff-text-brief` 의 E10 |
 | 계획 5 의 머지 전 전체 스위트 대조(AC37) | 계획 5 구현은 공유 스위트 잠금 아래 전체 스위트를 돌리지 않는다(계획 Task 5 Step 4) — 리더의 머지 전 대조가 한 번 잰다 | E4 |
-| `test_start_bundle.sh` 「AC15: design 묶음의 역할 문서는 leader 것이다」 가 역할 문서의 첫 줄로 견줘 어느 역할 문서가 실려도 통과한다(leader · worker 틀의 첫 줄이 같다) | 계획 5 앞부터 있던 약함이다 — 계획 5 의 과제 리뷰가 찾았고 그 계획의 범위(§7)가 아니라 고치지 않았다. 같은 파일의 「준 역할의 역할 문서가 실린다」 는 계획 5 가 worker 틀에만 있는 줄로 고쳤다 | E4 |
+| 계획 3 의 머지 전 전체 스위트 대조(AC37) | 계획 3 구현은 공유 스위트 잠금 아래 전체 스위트를 돌리지 않는다(계획 Task 15 Step 2) — 리더의 머지 전 대조가 한 번 잰다 | E4 |
+| 시작 묶음의 `쓸 때:` 줄과 일꾼 틀이 `본 실패:` · `미리 받은 답:` 줄을 줄 머리에 쓰라고 말하지 않는다 — 들여 쓰거나 `- ` 를 붙인 줄은 읽히지 않고 알림도 없다 | 계획 3 의 마지막 리뷰가 찾았다. 보이는 글자를 바꾸는 일이라 구현이 정하지 않았다. 계획 4 앞 설계 대화에서 문장을 정하고 계획 4 의 고칠 파일에 `start_bundle.py` · 일꾼 틀과 사본을 더한다 | E4 |
+| 일꾼 틀과 시작 묶음의 `쓸 때:` 줄이 본 실패 이름을 대조(테스트 러너)가 내는 글자 그대로 적으라고 말하지 않는다 — 스위트 대조는 글자가 같을 때만 나온 것으로 세므로 줄여 적은 이름은 알림에 든다 | 계획 3 의 머지 앞 리뷰 뒤 견주기를 글자 같음으로 좁혔다(2026-12-21). 담당자가 받는 글을 바꾸는 일이라 계획 4 앞 설계 대화에서 문장을 정한다 | E4 |
+| `본 실패: 없음` 은 이름 「없음」 으로 읽혀 결과 대조와 스위트 대조의 알림에 실리고 `미리 받은 답: 없음` 은 꼴이 틀린 줄이라 결과 파일이 거절된다 — 틀은 적을 것이 없을 때 어떻게 하는지 말하지 않는다 | 계획 3 의 머지 앞 리뷰와 통합 리뷰가 찾았다. 계획 4 앞 설계 대화에서 정한다 | E4 |
+| 머지 준비 과제 글 틀(`merge-prep.md`)의 세 자리 — 「이 대조에 나오지 않은 것이 있으면 그 이름을 적는다」 문장이 새 알림(글자가 같지 않은 이름 — 줄여 적은 이름 포함)을 가리키지 않는다 · 다시 대조 모드에 그 이름을 `## 리더가 할 것` 에 적으라는 문장이 없다 · 다시 돌리는 예시에 `--result` 꼬리가 없다 | 계획 3 의 통합 리뷰가 찾았다. 첫 문장은 사용자가 2026-12-19 에 정한 글이라 계획 4 앞 설계 대화에서 달라지는 문장을 보이고 정하며, 계획 4 의 고칠 파일에 `merge-prep.md` 를 더한다 | E4 |
+| 꼴이 틀린 `본 실패:` · `미리 받은 답:` 줄을 지금처럼 거절로 둘지 알림만 내게 바꿀지 — 지금은 형식 정본의 규칙대로 읽지 못한 줄로 세어 결과 대조가 거절하고, 그 결과 파일은 실패한 시도로 세어지며(연속 실패 멈춤이 앞당겨진다) 끝나지 않은 파일이면 이어 쓰지 못하고 `job sync` 가 맞추지 않는다. `미리 받은 답` 의 줄표를 다른 글자로 적어도 같다 | 구현 담당자가 AC19 의 「그 줄이 없을 때와 같다」 를 읽힌 줄에 대한 말로 읽어 정했다(§3.1 의 「판정과 종료 코드는 바꾸지 않는다」 와 글자로는 갈린다 — 파급은 통합 리뷰가 코드를 읽어 냈고 돌려 보지는 않았다). 사용자 2026-12-22 「계획 4 앞에서 정한다 (Recommended)」 | E4 |
 
 ## 번호 대조
 
@@ -670,6 +677,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 - 2026-12-12 사용자 · 계획 3 앞 설계 대화(relay-6 질문 3) — 알림 처분: 읽은 줄 첫머리 알림은 그대로 · 본 실패와 미리 받은 답의 알림 줄이 담당자가 적은 글임을 밝힌다(§3.1) · 대조에 없는 본 실패 알림의 줄 머리에 「경합」 을 쓰지 않는다(§3.1 · AC19) — 「그래」. 이 답이 함께 받은 넷째(막힘 파일 알림 걷음)는 지휘자가 바로잡아 다시 여쭸다 — 다음 줄.
 - 2026-12-12 사용자 · 계획 3 앞 설계 대화(relay-6 질문 4 · 5 — 한 마디로 둘에) — 결과 대조와 출처 검사를 지휘자 제안 넷대로 설계한다(§8) · 커밋 안 된 막힘 파일 알림을 걷는다(§3.3 — 2026-11-27 D1.3 「고친다 — 기계가 드러낸다 (권장)」 의 막힘 파일 몫을 되돌린다) — 「그렇게 하자」. 지휘자의 읽기(사용자에게 밝혔다): 둘째 물음은 제안대로 설계한다. 첫째 물음은 둘 가운데 하나를 고르는 물음이라 글자만으로는 갈리지 않는다 — 지휘자가 권한 쪽(걷는다)으로 읽었다.
 - 2026-12-12 사용자 · 재분해 절차의 질문(리더 세션의 질문 창 · relay-6 질문 6) — E4 의 계획을 여섯으로 늘리는 표와 설계 고침 글대로 다시 나눈다(§6 · §7 · §8) — 「이대로 다시 나눈다」
+- 2026-12-19 사용자 · E2 계획 4 처분 안(리더가 만든 질문 · 리더 세션의 질문 창) — 위 2026-12-07 줄의 「어느 명령에서도 그 줄은 막히고」 를 바로잡는다: 「확인 못 함」 줄은 PR 전 확인 출력에 실릴 뿐이고 머지를 기계가 막지는 않는다. 새 장치나 지시 문장은 더하지 않는다 — 「권한 대로 한다 (Recommended)」(「(Recommended)」 는 리더가 단 것)
 
 ## 지휘 기록
 
@@ -776,6 +784,30 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 - 2026-12-17 계획 5 합치기 — 기본 브랜치가 959cee9ae 에서 bcfeeccd1 로 옮겨져(PR 아홉) 합치기 담당자(따로 띄운 세션 e4-p5-merge1, sonnet high — 충돌 다섯이 모두 판 파일, 변경 기록, 지운 테스트 기록이라 낮췄다)가 merge 커밋 3395bf1f1 을 만들었다. 판 spec-distill 12.19.0, quality-gates 19.8.0(리더가 원격에서 직접 확인 — 기본 브랜치는 12.18.6, 19.7.1). 담당자 판정: 두 변경 기록 절의 날짜를 2026-12-17 로 바꿈(본문 글자는 그대로). 돌린 테스트 102 파일 가운데 셋은 임시 폴더가 메인 체크아웃 안이어서 붉었고 레포 밖 임시 폴더에서 통과했다(merge 와 무관). 걷은 역할을 가리키는 새 글은 없다. 보고는 files/report/E4/p5-merge1-result.md
 - 2026-12-17 구현 대조(계획 5) — 미룸 표의 두 행(§8 이 받은 것)의 받는 곳 칸을 검사기가 받는 꼴(E4)로 맞추고 받은 자리는 이유 칸으로 옮겼다(뜻을 바꾸지 않는 맞춤). 남은 경고 하나는 화면 글 지시 두 문장 행 — 받는 곳이 다른 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E10 이라 검사기가 이 로드맵의 에픽으로 읽지 못한다. 그대로 두고 사용자에게 보인다
 - 2026-12-17 다른 세션에서 온 글(사용자 입력 아님) — 이슈 445 의 의도 회의 세션이 구현 담당자와 합치기 담당자에게 참고 글을 보냈다(원칙이 담당자에게 내려가는 길, 팀 규칙이 올라가는 길, 원칙의 자리를 모으는 일 — team 형식만, E4 다음에 진행). 담당자 둘 다 따르지 않고 결과 파일에 원문을 옮겼다. 리더가 의도 문서(브랜치 feature/principles-flow)를 읽어 본 결과 이 설계와 어긋나는 곳은 찾지 못했다 — 닿는 곳은 이 문서 번호 대조의 OQ41(기각)과 OQ48(팀 목록이 커질 때까지 미룬다), 역할 문서, 시작 묶음이다. 이 설계는 고치지 않았고 사용자에게 보였다
+- 2026-12-18 계획 5 머지 앞 리뷰(premerge-pr473, clean)의 낮춘 지적 다섯을 뒤 계획의 입력으로 넘긴다(리더 결정 — 낮춘 대로 두고 그 계획의 계획 담당자 과제 글에 싣는다). 계획 3 몫 둘: 3.5절의 세 고침이 계획 3 의 조각과 AC 와 고칠 파일에 이어지지 않는다, 그 세 고침에 수용 기준이 없다. 계획 6 몫 셋: 8.1절이 리더 결정 줄 보호를 걷는 대가를 밝히지 않는다, 8절이 AC7 과 반대인데 AC7 과 행 대조 조각이 그대로다, 고치기 전에 구멍이 열려 있음을 보이는 목록에 AC39 와 AC41 이 없다. 원문은 보관 폴더 qg-E4-premerge-pr473-2026-12-17 의 지적 목록
+- 2026-12-18 계획 5 통합 리뷰(끝 0f565b03a 를 39ab32d96 에 합친 사본, 막는 지적 없음, 가벼운 지적 넷 — PR 473 본문 인계 절). 계획 3 앞에 할 것 셋: 3.5절 세 고침의 수용 기준과 Files 행을 사용자에게 보이고 더한다, 미룸 표의 test_start_bundle AC15 행은 계획 3 몫이다, 경로 예약에 merge-prep.md 와 merge_prep.py 를 로드맵 수정으로 더한다. 계획 6 몫: 8.4절은 git 객체를 읽고 autocrlf 레포 행 하나. PR 370 인계의 충돌 푸는 차례 문장은 8.1절로 필요 없어져 받지 않는다(E4 계획 4 와 E2 계획 4 에서 닫음)
+- 2026-12-18 계획 5 머지 전 확인 — 머지 앞 리뷰 뒤 기본 브랜치가 39ab32d96 으로 옮겨져(PR 455 등) 합치기 담당자(따로 띄운 세션 e4-p5-merge2, sonnet high — 지난번과 같은 충돌 다섯)가 merge 커밋 0f565b03a 를 만들었다. 담당자 세션에서 들은 사용자 말 없음, 세션 닫음. 전체 테스트 대조(0f565b03 × 39ab32d9, 합친 사본 944648ae) 새 실패 없음 — 합친 사본이 종료 코드 0 이라 기준 사본은 돌지 않았다. 관문은 합친 뒤에도 열림, 좁은 재리뷰 없음. PR 본문에 겹쳐 붙은 꼬리(리더의 바꿔 넣기가 AC37 줄 안의 절 이름에 걸려 생김)를 걷고 날짜 하나(사용자 말 12-10)를 바로잡았다. 대조가 끝난 브랜치에 커밋을 얹지 않으려고 이 줄은 계획 3 브랜치에서 옮긴다
+- 2026-12-19 00:40 계획 5 머지 — 승인 기록을 다시 보인 뒤 사용자 답 「머지해」(턴 끝의 글에 답)로 리더가 PR 473 을 머지했다(merge 커밋 664be7fc3). 머지 직전 기본 브랜치 끝이 대조를 돈 39ab32d96 그대로이고 관문이 열려 있음을 다시 확인했다. worktree 는 정리했고 git 밖 기록은 홈의 거울 폴더로 옮겼다(사용자에게 묻지 않고 정해 알림 — 앞선 계획들과 같은 처분)
+- 2026-12-19 계획 3 앞의 사용자 답 둘(리더 세션의 질문 창, relay-8) — 재분해 절차의 질문에 「이대로 다시 나눈다」(E4 경로 예약에 merge-prep.md 와 merge_prep.py 를 더함, 로드맵 수정 PR 476), 지휘자가 만든 질문에 「이대로 반영한다 (Recommended)」(설계 고침 글 files/relay/E4/design-amend-2.md — 수용 기준 AC43 더함, AC19 한 문장 바꿈, 고칠 파일과 테스트할 자리 표 맞춤, 미룸 한 행). 리더가 정해 밝힌 것: AC43 의 목록 한 줄은 테스트로 글자를 물지 않고 커밋으로 근거를 댄다. 계획 3 의 계획 담당자를 따로 띄운 세션으로 보냈다 — 첫 일은 그 고침 글을 이 문서에 반영하는 것이다
+- 2026-12-19 계획 3 검토(relay-9) — 설계에 없던 결정 넷을 사용자에게 여쭸다: 실행 방식 「Subagent-driven」, 과제 글 틀의 경합 문장 「그 문장을 고친다 (Recommended)」, a11 「못 박기만 한다 (Recommended)」, 설계 글자 맞춤 셋과 오탈자 둘 「이대로 반영한다 (Recommended)」. 고침 글은 design-amend-3 이고 계획 담당자가 반영한다
+- 2026-12-19 계획 3 의 계획 담당자(e4-plan3, hc 세션, fable high)가 설계 고침 2 와 3 을 반영하고 계획(docs/superpowers/plans/2026-12-19-team-layout-repairs-plan3.md, 과제 15)을 썼다. 리더가 설계 diff 를 고침 글 둘과 견줬다(고침 2 여섯 자리, 고침 3 여덟 자리, 글자 같음). 담당자가 기본 브랜치를 두 번 합쳤다(48379e2db, 13005d8a5, 충돌 없음). 담당자가 Task 5 에 더한 테스트 하나(과제 글 틀에 경합으로 보고 가 없다)는 리더가 남겼다(담당자에게 주는 지시의 문장이고 화면 글이 아니다). 계획 대조: 계획에 없는 AC 없음
+- 2026-12-19 08:54 계획 3 구현 담당자(e4-impl3, hc 세션, opus high)를 보냈다 — 실행 방식 Subagent-driven(사용자 2026-12-19, relay-9), 병렬 답(2026-11-25 병렬)대로 다른 에픽과 함께 돈다. 보내기 전 브랜치에는 기본 브랜치 13005d8a5(spec-distill 12.21.0)가 합쳐져 있었다
+- 2026-12-19 10:50 로드맵 수정 PR 476(E4 경로 예약에 merge-prep.md 와 merge_prep.py 를 더함)을 리더가 머지했다(merge 커밋 65c3a03c0) — 사용자 답 「다시 돌리지 않고 리더가 머지한다 (Recommended)」(PR 476 한정). 전체 테스트 대조는 두 번 새 실패 없음이었고(기준 664be7fc, 48379e2d) 그 뒤 기본 브랜치가 7a5541a7 로 움직인 몫의 셋째 대조는 사용자 답으로 건너뛰었다(그 사이 바뀐 20개 파일에 이 로드맵 파일이 없고 충돌 없음). 품질 게이트 리뷰와 통합 리뷰는 걸지 않았다(리더가 여는 문서 한 파일 PR)
+- 2026-12-21 이슈 445 설계 세션의 청(HANDBOOK 락을 머리말만 견주게)을 사용자가 받으라고 했다 — 「맞아 내 결정이야, 받고 그쪽에 답해」. 그쪽에 받는다는 답을 보냈고, 설계 4절 b19 줄과 AC34 괄호는 계획 4 앞 설계 대화에서 고친다(relay-10)
+- 2026-12-21 계획 3 구현 담당자(e4-impl3, opus high, Subagent-driven)가 돌아왔다 — 과제 15, 구현 커밋 25(끝 0c009441b), 판정 21줄, AC 14개 중 구현됨 13과 미룸 1(AC37). 담당자는 12-19 16:30 뒤 마지막 전체 리뷰를 최상 등급으로 띄우다 주간 한도에 걸려 12-21 17:00 까지 멈췄고, 풀린 뒤 그 리뷰를 센 등급(opus high)으로 다시 돌렸다(계획은 가장 능력 있는 모델을 적었다 — 리더는 다시 돌리지 않고 사용자에게 밝혔다). 마지막 리뷰의 Important 넷 가운데 둘(a12.3c 행, 판 겹침)은 고쳤고 둘은 담당자 판정으로 두었다: 꼴이 틀린 본 실패 줄과 미리 받은 답 줄은 다른 기계 줄처럼 거절된다(AC19 의 「그 줄이 없을 때와 같다」 를 읽힌 줄에 대한 말로 읽음), 그 두 줄을 줄 머리에 쓰라는 말이 틀에 없는 것은 미룸 행으로 올렸다(받는 곳 E4)
+- 2026-12-21 계획 3 브랜치에 기본 브랜치(dac61ab3c, PR 477 포함)를 합쳤다 — plugin.json 과 CHANGELOG.md 가 충돌했다(기본 브랜치가 12.22.0 을 가져갔고 이 브랜치는 12.23.0). 판은 12.23.0 으로 두고 CHANGELOG 는 두 항목을 모두 남겼다. 합친 뒤 CHANGELOG 검사 21/21. 구현 대조의 경고 1개는 계획 3 전부터 있던 미룸 행(화면 글 지시 두 문장, 받는 곳이 다른 로드맵의 E10)이다
+- 2026-12-21 PR 486 머지 앞 qg 리뷰(opus high, quality-gates 19.9.0)가 defect 로 돌아왔다 — 막는 지적 6(대조에 없는 본 실패를 부분 문자열로 견주는 것 셋, 결과 파일 풀이 예외가 판정 출력을 막는 것, 재지 않은 고쳐짐 항목을 나온 이름으로 세는 것, 직접 고른 브랜치 끝의 알림에 이름이 빠지는 것), 제안 64, 낮춘 지적 5(담당자가 그대로 둔다로 답함). 고침 담당자 e4-p3-qgfix1(hc 세션, opus high)을 같은 브랜치로 보냈다(과제 글 files/relay/E4/p3-qgfix1-task.md)
+- 2026-12-21 고침 담당자 e4-p3-qgfix1 이 돌아왔다 — 막는 지적 6개를 모두 고침(75efa04fa 가 1에서 5, 7d8609f2f 가 6), 커밋 넷(끝 457a36f9a), 뒤집힌 단언 없음. 담당자 판정: 본 실패 이름은 글자가 같을 때만 나온 것으로 센다(짧은 이름, 매개변수를 뗀 이름은 알림을 낸다 — 리더 글의 가르지 못하는 칸은 알림), 결과 파일 풀이 예외는 스위트 대조에서만 잡고 team_files.parse_result 는 고치지 않음(같은 파서를 쓰는 결과 대조와 걸음 보기는 4300 자리 넘는 수에 내부 오류로 멈출 수 있다 — 재지 않음), 큰 수 장면은 수 길이 제한이 있는 python 을 골라 돈다. 좁은 재리뷰 1(recheck-pr486, 범위 4852ba5f..457a36f9)을 보냈다
+- 2026-12-21 좁은 재리뷰 1(recheck-pr486)이 defect 로 돌아왔다 — 막는 지적 2(같은 결함: 견주기를 글자 같음으로 좁혔는데 알림 글은 아직 대조에 나오지 않은 이름이라고 말한다), 제안 5, 낮춘 지적 0, 새로 깨진 테스트 0. 리더가 앞 고침의 과제 글에서 가르지 못하는 칸은 알림을 내는 쪽으로 정한 데서 나온 글자 어긋남이다. 고침 담당자 e4-p3-qgfix2(hc 세션, opus high)를 보냈다(과제 글 files/relay/E4/p3-qgfix2-task.md) — 견주는 법은 되돌리지 않고 알림 글이 기계가 견준 것만 말하게 한다
+- 2026-12-21 고침 담당자 e4-p3-qgfix2 가 돌아왔다 — 재리뷰 1 의 막는 지적 둘을 커밋 10e0bbb09 로 고침: 알림 글을 「이 대조의 실패 항목과 글자가 같지 않은 이름」 으로, 꼬리를 「담당자가 적은 글이고, 기계는 글자만 견줬다(줄여 적은 이름은 위 실패 줄에 있어도 여기 든다)」 로 바꿈. 견주는 법과 판정, 종료 코드는 그대로이고 기대 글자 셋이 뒤집혔다. 담당자가 리더에게 올린 것: 머지 준비 과제 글 틀의 「대조에 나오지 않은 것이 있으면 그 이름을 적는다」 문장이 새 알림과 글자로 갈리지 않는다, 일꾼 틀에 대조가 내는 이름 그대로 적으라는 말이 필요해 보인다 — 둘 다 계획 4 앞 설계 대화에 올린다. 좁은 재리뷰 2(범위 457a36f9..10e0bbb0)를 보냈다
+- 2026-12-21 좁은 재리뷰 2(recheck-pr486, 범위 457a36f9..10e0bbb0)가 clean 으로 돌아와 관문이 열렸다 — 막는 지적 0, 제안 3(알림만 읽고는 어떤 꼴이 맞는 것으로 세이는지 알 수 없다, 가려진 고쳐짐 이름이 글자가 다른 이름처럼 보일 수 있다, 알림 글을 세 곳에서 문다), 재비판이 기각한 둘은 머지 준비 과제 글 틀 42줄 지적(이 변경에 그 파일의 고침이 없다). 기본 브랜치(ce58338c2, PR 475 의 13.0.0 과 PR 485 의 13.1.0)를 합치며 판을 13.2.0 으로 올렸다
+- 2026-12-21 계획 6 준비를 당겼다(사용자 「그래 당기자」) — 사용자 답 셋(리더 세션의 질문 창, 리더가 만든 질문, relay-11): 설계 리뷰를 거치지 않은 8절은 「아는 구멍 넷만 고친다 (Recommended)」, 리더가 적은 결정 줄을 담당자가 고치거나 지워도 말하지 않는 것은 「대가로 적기만 한다 (Recommended)」, 고침 글의 나머지는 「이대로 반영한다 (Recommended)」(설계 고침 글 files/relay/E4/design-amend-4.md — AC7 과 1.2절 글자 맞춤, 조각 d1 에서 d4, 검증 목록, 줄바꿈 변환, 8.1절이 내주는 것). 리더가 정해 밝힌 것: 계획 6 브랜치 feature/job-guard-rework 를 아직 머지 전인 계획 3 브랜치 끝(7d50eabc0)에서 갈랐다. 계획 담당자(e4-plan6, hc 세션, fable high)를 보냈다 — 첫 일은 고침 글을 이 문서에 반영하는 것이다
+- 2026-12-22 계획 6 계획 담당자의 물음 1(설계 8.1절이 정하지 않은 둘, relay-12)에 사용자가 리더 세션의 질문 창에서 답했다 — 기본 브랜치에서 리더가 옛 결정 줄을 고친 뒤 합친 브랜치는 「가. 받는다(권고)」, 갈라진 자리 줄을 고쳤다 되돌린 브랜치의 알림은 「가. 남긴다(권고)」(리더 의견은 걷는 쪽이었다). 담당자가 8.1절에 그 문장들을 반영한다
+- 2026-12-22 계획 3 머지 전 전체 테스트 대조(7d50eabc × main ce58338c, 합친 사본 e8e031cd) 새 실패 없음 — 합친 사본이 종료 코드 0 이라 기준 사본은 돌지 않았다. 대조가 끝났을 때 기본 브랜치 끝은 그대로 ce58338c 였다(00:49). 통합 리뷰어 둘(하위 agent, opus high — 이음매, 설계 의도)을 보냈다
+- 2026-12-22 계획 3 통합 리뷰(리뷰어 둘, 하위 agent, opus high — 이음매와 설계 의도, 합친 사본 7d50eabc × ce58338c): 막는 지적 없음, 가벼운 지적 열하나(원문 요약 files/report/E4/integration-review-pr486-A.md 와 B.md). 사용자 답 둘(리더 세션의 질문 창, 리더가 만든 질문, relay-13): 이 PR 에서 문서 넷을 고친다 — 「이대로 고친다 (Recommended)」(변경 기록에 이미 깐 레포의 일꾼 역할 문서를 손으로 맞추라는 줄, 형식 정본의 막지 못하는 것 줄에 ledger add 와 drop 구절, 미룸 표 네 행, 설계 3.1절과 AC19 를 글자가 같지 않은 이름으로 맞춤), 꼴이 틀린 본 실패 줄과 미리 받은 답 줄의 거절은 「계획 4 앞에서 정한다 (Recommended)」(리더는 앞서 드린 거절 그대로 권장을 거뒀다 — 그 결과 파일이 실패한 시도로 세어진다는 것을 통합 리뷰가 찾았다). 고침 담당자 e4-p3-postreview(hc 세션, sonnet high — 문서 한 줄씩이라 한 등급 낮춤)를 보냈다. 전체 테스트 대조는 다시 돌리지 않고 고친 파일을 읽는 테스트만 돌린다(리더가 정해 사용자에게 밝힘)
+- 2026-12-22 계획 6 계획 검토(담당자의 물음 2, relay-14): 리더가 계획을 통째로 읽고 막을 문제를 찾지 못했다. 설계에 없던 결정 여덟(결과 파일의 「묻지 않고 정해 계획에 밝힌 것」)을 사용자에게 보였고 사용자가 리더 세션의 질문 창에서 실행 방식 「Subagent-driven」 을 골랐다. 구현은 PR 486 머지 뒤 기본 브랜치를 합친 다음에 보낸다
+- 2026-12-22 계획 3 리뷰 뒤 반영이 끝났다(커밋 b627f5f58, e504bfab0) — 리더가 반영 글과 견줘 글자가 맞다. 담당자가 알린 것: 기본 브랜치의 PR 484 가 13.2.0 을 먼저 써서 판을 다시 올려야 한다, 변경 기록의 일꾼 틀 문장이 틀의 실제 변경(한 줄이 바뀌고 두 줄이 늘었다)과 어긋난다. 담당자 세션은 닫았다
+- 2026-12-22 계획 3 브랜치에 기본 브랜치 67396e5fd(PR 484)를 합쳤다(dc189d4b2) — 충돌 둘(변경 기록, conducting-team.md)은 리더가 풀었다: PR 484 가 걷은 「승인 기록 다시 보이기」 는 되살리지 않았고, 판은 13.3.0 으로 올렸고, 변경 기록의 일꾼 틀 문장을 틀의 실제 변경에 맞췄다. 겹친 파일에 닿는 테스트 열한 파일 통과. 이 PR 이 고친 파일이 함께 바뀌어 전체 테스트 대조와 통합 리뷰를 합친 범위로 다시 돌린다
 
 ## 판정
 
@@ -841,6 +873,30 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 - Ruling: 마지막 리뷰 Minor 1(qg CHANGELOG 19.8.0 절이 qg 에 없는 「로드맵 목록」 을 말함)과 Minor 2(test_team_sync.sh:259 sync 거절이 designer 만)를 고침 물결 한 번으로 고친다 — 틀린 사실 · AC38 글자의 직접 단언 빠짐이고 값싸다. plan-mandated 글을 바꾸지만 설계 글자 · AC · 보이는 동작은 그대로 — 틀리면 두 줄 되돌림.
 - Ruling: Minor 3(사본 폴더 목록 단언이 넓음) · Minor 4(RF3 뒷부분 단언 없음)와 미룬 Minor 10줄 가운데 PR 번호 외는 그대로 둔다 — 마지막 리뷰 분류대로, 동작은 맞고 변이에서 붉었다. T3-M1(기존 sed -n 1p 단언)은 설계 미룸 표에 계획 3 몫으로 올린다.
 
+### docs/superpowers/plans/2026-12-19-team-layout-repairs-plan3.md
+
+- Ruling: mutation checks ("변이 전에 커밋") — implementers may commit the task's work (or a WIP commit squashed into nothing — no, keep commits) BEFORE running mutations, then restore with `git checkout HEAD -- <file>` and verify `git diff HEAD --stat` empty — Global Constraints order demands commit-before-mutate — cost if wrong: an extra commit per task, harmless.
+- Ruling: TMPDIR — default TMPDIR is the conductor tmp path (task file); for the four TMPDIR-sensitive tests (test_repo_defaults.py · test_ledger_root.sh · test_ledger_wiring.sh · test_control_plane.sh) use an outside-repo dir under the session scratchpad — the conductor tmp lives inside the main checkout tree — cost if wrong: false RED only.
+- Ruling: accept N2 flip — AC20 says design-flow unnumbered implement name is refused (no gate condition); plan Task 3 Step 4 runs test_human_gate.sh and allows flips explained by the task's fragments; J9 intent (no gate reason added when off) kept by new 「거절 1건」 assert — cost if wrong: one test row's meaning shifts; leader sees it in result file.
+- Ruling: 「결과 파일로 읽히지 않으면」 = team_files.lost_lines non-empty (head unreadable); readable head with wrong field still compared — notice is notice-only and says worker-written; reviewer judges — cost if wrong: one more fallback branch later.
+- Ruling: plan test `test_team_fill_without_a_result_file_says_so` line-split check contradicts the plan's own template edit (sentence added on the command line) — accept implementer's narrowing to the command span (still asserts no --result in the command; mutation M10 red) — plan defect; cost if wrong: one assertion slightly narrower than written.
+- Ruling: accept flip test_conducting_loop.sh:65 (old command text → new `{{구현 결과 인자}}` form, still exactly once) — explained by AC19 command form; test files are not in any epic's path reservation (e4-research rows-b:7) — cost if wrong: leader re-checks.
+- Ruling: extra reasons (branch reason suffix, 결과 폴더를 읽지 못했다) — reviewer judges against principle.
+- Ruling: option (b) — add one setup line `g checkout -q feature/tm-e1b && hand_result E1 implement 2 1 && g checkout -q main || no "c: 준비 — 계획 2 결과 파일"` before the first human-check of group c; all plan asserts verbatim — plan defect in test setup; no design/visible-behaviour change; row 2 still fails without the fix (implementer checked) — cost if wrong: one extra fixture line.
+- Ruling: option (2) — add one comment line at w8b stating the measured fact (branch unreachable from the command line; only a race between two reads reaches it); do not remove the branch (design call); report a12.3c as 「못 박지 못함 — 닿는 입력 없음」 in final report and consider a 미룸 row in Task 15 — plan's either/or premise false; cost if wrong: one comment line.
+- Ruling: re-dispatch the final review on opus high (strong) instead of waiting for fable quota — plan asks "가장 능력 있는 모델"; top tier unavailable; waiting parks the run — cost if wrong: a less capable final review may miss a finding; leader sees it in result file.
+- Ruling: reverse the T11 a12.3c ruling — add a function-level row (premise 'unreachable' held only for CLI) — cost if wrong: one extra internal-patching test row
+- Ruling: I2 keep plan behaviour (malformed seen/answer line is a refusal reason) — AC19's 「그 줄이 없을 때와 같다」 speaks of lines that were read; an unreadable machine line follows the format's existing rule (Task/산출물 empty lines are refusals too); changing it is a visible-behaviour change outside the plan — cost if wrong: a worker's typo in 본 실패 blocks result acceptance (loud, rc 1) until fixed; leader sees it in result file
+- Ruling: I4 record as 미룸 row in design, no text change — changing 쓸 때: wording is a visible-text change outside the plan — cost if wrong: an indented 본 실패 line silently ignored until a later plan fixes the wording
+- Ruling: I3 bump to next minor above origin/main (expected 12.23.0) without merging main — task file says so — cost: changelog C5 gap red on the branch alone until leader merges main
+- 판정 줄(원장의 `Ruling:` 줄 전부, 내린 차례):
+- Ruling: I3(판 겹침) — 머지 전 고침 → 12.23.0 으로 다시 올림(08272a8)
+- Ruling: Task 15 Step 2(설계 미룸 표) — 머지 전 고침 → edaa3f0
+- Ruling: I1(a12.3c · AC29) — 함수 단위 행을 더함. 처음 행은 이 레포 함수를 가짜로 바꿔 docs/testing.md:28 에 어긋나서, 실제 레포의 깨진 기계 상태로 닿게 다시 씀(0c00944)
+- Ruling: I2 · I4 — 위 원장 판정 줄대로(I2 는 계획 동작을 그대로 둠 · I4 는 설계 미룸 행으로)
+- Ruling: 그 밖의 Minor 전부 — 그대로 머지해도 됨(리뷰어 판정)
+- Ruling: 뒤집기 표 — 그대로 머지해도 됨(모든 행에 설명이 있고 지우거나 느슨하게 한 단언 없음)
+
 ## 구현 대조 — docs/superpowers/plans/2026-11-29-team-layout-repairs-plan1.md
 
 - 구현 대조: 경고 없음 (AC 13개 · 구현됨 12개 · 미룸 1개 · --acs 로 고른 것 · 뺀 AC 24개) (받는 곳 규칙: 로드맵의 에픽 또는 PR 번호(#숫자) — 작업 트리의 로드맵으로 쟀다) — 미룸 표의 한 행(다른 기계에서 고른 물러선 답을 보기)의 받는 곳 칸을 검사기가 받는 꼴(R5)로 맞춘 뒤의 결과다. 맞추기 전에는 그 행 때문에 경고가 하나였다
@@ -855,3 +911,8 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 
 - 구현 대조: 경고 1개 — 받는 곳 없는 미룸 1개(화면 글 지시 두 문장 행 — 받는 곳이 다른 로드맵의 E10 이라 이 로드맵의 에픽으로 읽히지 않는다) (AC 3개 · 구현됨 2개 · 미룸 1개 · --acs 로 고른 것 · 뺀 AC 39개) (받는 곳 규칙: 로드맵의 에픽 또는 PR 번호(#숫자) — 작업 트리의 로드맵으로 쟀다) — 미룸 표의 두 행(§8 이 받은 것)의 받는 곳 칸을 검사기가 받는 꼴(E4)로 맞춘 뒤의 결과다. 맞추기 전에는 경고가 셋이었다
 - 보고: AC 3개 중 구현됨 2개(AC36 · AC38) · 미룸 1개(AC37 — 리더의 머지 전 전체 스위트 대조)
+
+## 구현 대조 — docs/superpowers/plans/2026-12-19-team-layout-repairs-plan3.md
+
+- 구현 대조: 구현 대조: 경고 1개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 0개 · 받는 곳 없는 미룸 1개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 29개)
+- 보고: AC 14개 중 구현됨 13 · 미룸 1(AC37 — 머지 전 전체 테스트 대조에서 잰다)
