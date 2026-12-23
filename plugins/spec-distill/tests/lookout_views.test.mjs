@@ -297,6 +297,29 @@ test("GitHub never received: the top bar and every epic card say so instead of z
   for (const texts of [zeroBoard, zeroCards]) assert.ok(texts.includes(W.prs(0, 2)), String(texts));
 });
 
+test("a branch with more PRs than one page: both cards and the GitHub block say it was partly read", () => {   // 결정 B34 · B48
+  const why = "PR 이 많아 일부만 읽은 브랜치: feature/x";
+  const shown = (merged, problems) => {
+    const { [""]: here } = structuredClone(FIXTURE.docs);
+    here.repos = here.repos.slice(0, 1);
+    here.problems = problems;
+    here.repos[0].roadmaps = here.repos[0].roadmaps.slice(0, 1);
+    const prs = Array.from({ length: 10 }, (_x, i) => ({ number: i + 1, state: merged ? "merged" : "closed" }));
+    here.repos[0].roadmaps[0].epics = [{ ...here.repos[0].roadmaps[0].epics[0], prs, merged: merged ? 10 : 0, total: 12, prs_read: false }];
+    const { view } = viewOf({ ...FIXTURE, docs: { "": here } });
+    const home = homeView(THEME, view);
+    const cards = [...walk(home)].flatMap((n) => n.calls.filter(([name]) => name === "content").map(([, card]) => textsOf(card[NODE])));
+    return [textsOf(home[NODE]), textsOf(boardView(THEME, view)[NODE]), cards.flat()];
+  };
+  const reason = [{ repo: FIXTURE.docs[""].repos[0].top, part: "github", ref: "", reason: why }];
+  for (const [merged, text] of [[true, W.prsAtLeast(10, 12)], [false, W.prsUnknown]]) {
+    const [home, board, cards] = shown(merged, reason);
+    assert.ok(home.includes(W.githubPartly(why)), String(home));
+    for (const texts of [board, cards]) assert.ok(texts.includes(text), String(texts));
+  }
+  assert.ok(!shown(true, [])[0].includes(W.githubPartly(why)));   // 짝 — 사유가 없으면 까닭도 없다
+});
+
 test("first collection pending: the top bar does not count open PRs yet", () => {                       // 결정 B48
   const { view } = viewOf({ ...FIXTURE, docs: {} });
   const bar = textsOf(frame(THEME, view, null)[NODE]).join("|");

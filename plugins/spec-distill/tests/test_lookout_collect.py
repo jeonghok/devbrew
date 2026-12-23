@@ -591,6 +591,38 @@ class InProcess(InProcessRepo):
                 got_state, got, problems = read(**how)
                 self.assertEqual((got_state, got), (state, want), problems)
 
+    def test_a_branch_with_more_prs_than_one_page_is_a_github_reason(self):   # 결정 B34 · B49 — 화면 몫은 lookout_store.test.mjs 의 같은 이름 행이다
+        """gh 의 답만 가짜다. 한 쪽에 다 들어오지 않은 브랜치는 `prs_read` 가 거짓이고 사유가 github 줄로 실린다 — 화면은 그 줄로
+        「이상」 과 까닭을 보인다. 온 PR 은 그대로 싣는다."""
+        lc = self.lc
+        self.g("remote", "set-url", "origin", ORIGIN)
+
+        def read(cut, github=True):
+            def answer(_cwd, _query, variables, _timeout, missing_ok=()):
+                repo = {"issues": {"totalCount": 0}, "pullRequests": {"pageInfo": {"hasNextPage": False}, "nodes": []}}
+                for alias, branch in variables.items():
+                    if alias.startswith("b"):
+                        state = "CLOSED" if branch == "feature/a2" else "MERGED"
+                        repo[alias] = {"pageInfo": {"hasNextPage": branch in cut}, "nodes": [
+                            {"number": n, "state": state, "createdAt": "A", "mergedAt": None, "url": "u", "headRefName": branch,
+                             "baseRefName": "trunk", "isCrossRepository": False} for n in range(1, 11)]}
+                return {"viewer": {"login": "me"}, "repository": repo}
+
+            with mock.patch.object(lc.lg.gh_repo, "gh_graphql", side_effect=answer):
+                got = lc.collect([str(self.w)], github=github)
+            repo = got["repos"][0]
+            return (repo["github_state"], {e["id"]: (e["prs_read"], len(e["prs"]), e["merged"]) for r in repo["roadmaps"] for e in r["epics"]},
+                    [(p["repo"], p["ref"], p["reason"]) for p in got["problems"] if p["part"] == "github"], repo["top"])
+
+        state, epics, reasons, top = read({"feature/a1", "feature/a2"})
+        self.assertEqual((state, epics), ("ok", {"A1": (False, 10, 10), "A2": (False, 10, 0), "B1": (True, 10, 10)}))
+        self.assertEqual([(repo, ref) for repo, ref, _why in reasons], [(top, "")], reasons)
+        self.assertEqual([b in reasons[0][2] for b in ("feature/a1", "feature/a2", "feature/b1")], [True, True, False], reasons)
+        _state, epics, reasons, _top = read(set())                        # 짝 — 다 들어오면 줄도 없다
+        self.assertEqual((epics["A1"], reasons), ((True, 10, 10), []))
+        state, epics, reasons, _top = read({"feature/a1"}, github=False)   # 묻지 않은 수집은 사유를 내지 않는다 — 앞 사유는 화면이 간직한다
+        self.assertEqual((state, epics["A1"], reasons), ("skipped", (False, 0, 0), []))
+
     def test_prs_read_when_the_roadmap_cannot_be_read(self):   # 결정 B49 — 위 표의 이어지는 행. gh 의 답만 가짜다
         """브랜치를 모르는 블록은 빈 목록으로 온다. 그 블록을 손으로 만들지 않고 로드맵 · 설정을 깨뜨려 진짜 상태 계산이
         내게 한다. 깨진 동안 거짓이고, 고친 뒤 묻지 않은 수집에서도 거짓이다. 정말 브랜치가 없는 블록(확인 · 결정)은 참이다."""

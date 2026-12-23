@@ -243,6 +243,44 @@ test("what this collection read of an epic's PRs decides its merge count — the
   }
 });
 
+// 위 표의 이어지는 행 — 한 브랜치의 PR 이 한 쪽에 다 들어오지 않은 수집. 수집기가 이 꼴(prs_read 거짓 · 온 PR 은 실림 · github
+// 사유 한 줄)을 내는지는 test_lookout_collect.py 의 test_a_branch_with_more_prs_than_one_page_is_a_github_reason 이 본다.
+// 칸은 보드 카드의 머지 수 [머지된 수 | null(모름), 전체, 「이상」].
+test("a branch with more PRs than one page: the card says at least or unknown, and the reason stays (더한 시험)", () => {   // 결정 B34 · B48 · B49
+  const prs = (n, state) => [...Array(n).keys()].map((i) => ({ number: i + 1, state, opened_at: "A", merged_at: null, url: null, branch: "feature/one" }));
+  const why = "PR 이 많아 일부만 읽은 브랜치: feature/one";
+  const collected = (epic, over = {}) => {
+    const out = doc(over);
+    Object.assign(out.repos[0].roadmaps[0].epics[0], { merged: epic.prs.filter((p) => p.state === "merged").length, total: 12, ...epic });
+    return out;
+  };
+  const cut = (got, problems = [{ repo: "/w", part: "github", ref: "", reason: why }]) => collected({ prs: got, prs_read: false }, { problems });
+  const quiet = () => collected({ prs: [], prs_read: false }, { github: null, github_state: "skipped" });
+  const seen = (state) => {
+    const { merged, total, atLeast } = lanes(new Map([[null, state]]), [])[0].columns.build[0].count;
+    return [[merged, total, atLeast], state.github_notes["/w/.git"]];
+  };
+  const all = accept(null, collected({ prs: prs(10, "merged"), prs_read: true }), { github: true, at: 1 });
+  assert.deepEqual(seen(all), [[10, 12, false], []]);             // 양성 대조 — 10개를 다 읽었다
+  const rows = [
+    // 에픽, 앞 값, 온 PR, 카드
+    ["앞에서 다 읽은 적이 있다", all, prs(10, "merged"), [10, 12, true]],
+    ["앞에서 다 읽은 적이 있다 — 온 것에 머지가 없다", all, prs(10, "closed").map((p) => ({ ...p, number: p.number + 10 })), [10, 12, true]],
+    ["앞에서 다 읽은 적이 없다", null, prs(10, "merged"), [10, 12, true]],
+    ["처음부터 잘렸고 온 것에 머지가 없다", null, prs(10, "closed"), [null, 12, false]],
+  ];
+  for (const [name, before, got, card] of rows) {
+    const asked = accept(before, cut(got), { github: true, at: 2 });
+    assert.deepEqual(seen(asked), [card, [why]], name);
+    const next = accept(asked, quiet(), { github: false, at: 3 });
+    assert.deepEqual(seen(next), [card, [why]], `${name} · 그다음 묻지 않음`);
+    assert.deepEqual(seen(accept(next, quiet(), { github: false, at: 4 })), [card, [why]], `${name} · 거듭 묻지 않음`);
+    const read = accept(next, collected({ prs: prs(11, "merged"), prs_read: true }), { github: true, at: 5 });
+    assert.deepEqual(seen(read), [[11, 12, false], []], `${name} · 다 읽음`);
+  }
+  assert.deepEqual(seen(accept(all, cut(prs(10, "merged"), []), { github: true, at: 2 })), [[10, 12, false], []]);   // 짝 — 「이상」 은 사유 줄에서 온다
+});
+
 // 위 표의 이어지는 행 — 상태 계산이 에픽의 브랜치를 알아내지 못한 수집. 수집기가 이 꼴(단계 「알 수 없음」 · 브랜치 없음 ·
 // prs_read 거짓, 레포 설정이 깨지면 로드맵 없음)을 내는지는 test_lookout_collect.py 의
 // test_prs_read_when_the_roadmap_cannot_be_read 가 같은 이름의 행으로 본다.
