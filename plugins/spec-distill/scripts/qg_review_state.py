@@ -63,18 +63,22 @@ GLOB_SPECIALS = "\\*?["
 OLD_TARGET_RE = re.compile("pr[1-9][0-9]*")
 ASK_FAILED_ID = "q-failed"
 ASK_TWO_MAX_ID = "q-cap"
+ASK_URGENT_ID = "q-urgent"
 ASK_UNFIXED_ID = "q-unfixed-%d"          # 뒤 수는 그 질문을 적을 때의 「돌려보냄」 줄 수 — 세기를 처음부터 다시 할 자리
 
 ASK_FAILED = "지적 목록을 얻지 못함"
 ASK_UNFIXED = "고치지 않은 막는 지적"
 ASK_WORKER = "담당자가 옮긴 질문"
+ASK_URGENT = "급한 배포"                 # 스크립트가 먼저 띄우지 않는다 — 사용자가 긴급 배포를 요청했을 때 리더가 묻고 답만 적는다
 STOP_EPIC = "이 에픽을 멈춘다"
 RESEND, NO_REVIEW_GO = "다시 보낸다", "리뷰 없이 머지 준비로 간다"
 RETURN_AGAIN, ACCEPT_REBUTTAL = "다시 돌려보낸다", "반박을 받아들이고 남긴 지적으로 적는다"
 LEAVE_REST = "남은 지적을 적고 머지 준비로 간다"
+FIX_FIRST = "고친 뒤 간다"
 CHOICES = {ASK_FAILED: (RESEND, NO_REVIEW_GO, STOP_EPIC),
            ASK_UNFIXED: (RETURN_AGAIN, ACCEPT_REBUTTAL, STOP_EPIC),
-           ASK_TWO_MAX: (ONE_MORE, LEAVE_REST, STOP_EPIC)}
+           ASK_TWO_MAX: (ONE_MORE, LEAVE_REST, STOP_EPIC),
+           ASK_URGENT: (LEAVE_REST, FIX_FIRST, STOP_EPIC)}
 RECOMMENDED_TAIL = "(권장)"
 MOVED, NOT_YET, NO_FILE, OUT_OF_RANGE = F.RETURN_MOVED
 EMPTY_RETURNS = (NO_FILE, OUT_OF_RANGE)
@@ -198,14 +202,23 @@ def counted_rechecks(reviews: List[F.Review]) -> int:
     return sum(1 for review in reviews if _counted(review))
 
 
+def _one_more(review: F.Review) -> bool:
+    """그 리뷰의 답이 좁은 재리뷰를 한 번 더 허용하나 — 「한 번 더 돌려보낸다」 · 「급한 배포」 의 「고친 뒤 간다」 ·
+    「급한 배포」 로 남은 지적을 적었는데 남길 수 없는 새로 깨진 테스트가 있다."""
+    broken = any(f.kind == A.KIND_BROKEN for f in review.blocking)
+    return any((a.kind == ASK_TWO_MAX and a.answer == ONE_MORE)
+               or (a.kind == ASK_URGENT and (a.answer == FIX_FIRST or (a.answer == LEAVE_REST and broken)))
+               for a in review.answers)
+
+
 def cap(reviews: List[F.Review]) -> int:
-    """상한 — 처음 2, 「두 번까지」 답이 「한 번 더 돌려보낸다」 인 리뷰마다 그 리뷰까지의 세는 수 + 1."""
+    """상한 — 처음 2, 한 번 더 허용하는 답(`_one_more`)이 있는 리뷰마다 그 리뷰까지의 세는 수 + 1. 줄지 않는다."""
     limit, seen = FIRST_CAP, 0
     for review in reviews:
         if _counted(review):
             seen += 1
-        if any(a.kind == ASK_TWO_MAX and a.answer == ONE_MORE for a in review.answers):
-            limit = seen + 1
+        if _one_more(review):
+            limit = max(limit, seen + 1)
     return limit
 
 
@@ -264,7 +277,7 @@ def _decide(reviews: List[F.Review], gs: GitState, site: str) -> Tuple[bool, str
         if not gs.base_commits:
             return False, ("기준 커밋이 없다 — 지적 목록을 얻은 마지막 리뷰의 끝 %s 뒤에 리더 기록 파일 밖을 "
                            "바꾼 커밋이 없다" % gs.start[:8]), ""
-        answered = any(a.kind == ASK_TWO_MAX for a in last.answers)
+        answered = any(a.kind in (ASK_TWO_MAX, ASK_URGENT) for a in last.answers)
         if counted_rechecks(reviews) >= cap(reviews) and not answered:
             return False, "세는 재리뷰가 상한(%d)에 닿았다 — 「두 번까지」 의 답이 없다" % cap(reviews), ""
         return True, "좁은 재리뷰", "recheck"
@@ -511,6 +524,31 @@ def _open(handling: str) -> bool:
     return handling in OPEN_HANDLINGS
 
 
+def _leavable(review: F.Review) -> List[F.Finding]:
+    """「급한 배포」 로 남길 수 있는 막는 지적 — 처리가 열렸거나 고치지 않은 것. 새로 깨진 테스트는 머지 준비의
+    스위트 대조가 막으므로 남기지 못한다."""
+    return [f for f in review.blocking
+            if f.kind != A.KIND_BROKEN and (_open(f.handling) or _unfixed(f.handling))]
+
+
+def urgent_refusal(review: F.Review) -> str:
+    """「급한 배포」 의 답을 받지 않는 사유 — 받을 수 있으면 빈 글. `record` 의 거절과 `next` 의 안내 줄이 함께 본다."""
+    where = "마지막 리뷰(차례 %d)" % review.order
+    if not is_obtained(review):
+        return "%s에 돌아온 지적 목록이 없다(단계 %s)" % (where, review.stage)
+    stop = _stopping_answer(review) if review.stage == "닫힘" and review.close_reason == STOPPED else None
+    if review.stage != "돌아옴" and not (stop and stop.kind == ASK_URGENT):
+        return "%s의 단계가 %s 이다 — 「%s」 의 답은 돌아옴에서만 받는다" % (where, review.stage, ASK_URGENT)
+    if any(line.moved == NOT_YET for line in review.returns):
+        return "처리를 아직 옮기지 않은 「돌려보냄」 이 있다 — 그 처리를 옮긴 뒤 적는다"
+    other = [a for a in review.asks if a.kind != ASK_TWO_MAX]
+    if other:
+        return "물을 것이 남았다(「%s」) — 그 답을 먼저 적는다" % other[0].kind
+    if not _leavable(review):
+        return "남길 수 있는 막는 지적이 없다 — 새로 깨진 테스트는 남기지 못한다"
+    return ""
+
+
 def _reset_index(review: F.Review, answer: F.Answer) -> int:
     """「다시 돌려보낸다」 답이 세기를 처음부터 다시 하는 자리 — 그 앞의 「돌려보냄」 줄 수."""
     head = ASK_UNFIXED_ID.split("%")[0]
@@ -681,6 +719,11 @@ def _check_item(item: dict) -> None:
         allowed = CHOICES.get(item["ask_kind"])
         if allowed and item["value"] not in allowed:
             raise Usage("「%s」 질문의 답은 %s 가운데 하나다: %r" % (item["ask_kind"], " · ".join(allowed), item["value"]))
+        if item["ask_kind"] == ASK_URGENT:
+            if item["question"] != ASK_URGENT_ID:
+                raise Usage("「%s」 의 질문 정체는 %s 다: %r" % (ASK_URGENT, ASK_URGENT_ID, item["question"]))
+            if item["original"].strip() == "":
+                raise Usage("「%s」 의 original 이 비었다 — 긴급 배포를 요청한 사용자의 말을 싣는다" % ASK_URGENT)
     elif kind == "handling":
         value = item["value"]
         if not F.HANDLING_RE.fullmatch(value) or not value.startswith(WORKER_HANDLING_HEADS):
@@ -719,6 +762,9 @@ class Recorder:
                     % (self.review.order, self.review.stage, what, " · ".join(stages)))
 
     def answer(self, item: dict) -> None:
+        if item["ask_kind"] == ASK_URGENT:
+            self.urgent(item)
+            return
         rv, ident, value = self.review, item["question"], item["value"]
         asked = [a for a in rv.asks if a.id == ident]
         prior = latest_answers(rv).get(ident)
@@ -753,6 +799,27 @@ class Recorder:
                     set_handling(f, F.USER_LEFT)
         elif kind == ASK_FAILED and value == NO_REVIEW_GO:
             self.no_review_prior()
+
+    def urgent(self, item: dict) -> None:
+        """「급한 배포」 의 답 — 물을 것에 없어도 받고, 떠 있는 「두 번까지」 를 함께 내린다."""
+        rv, value = self.review, item["value"]
+        left = _leavable(rv)
+        prior = latest_answers(rv).get(ASK_URGENT_ID)
+        changes = any(a.kind == ASK_TWO_MAX for a in rv.asks) or (value == LEAVE_REST and bool(left))
+        if prior and (prior.answer, prior.answer_text) == (value, item["original"]) and not changes:
+            return                                       # 같은 답 — 다시 적지 않는다
+        why = urgent_refusal(rv)
+        if why:
+            _refuse(why)
+        self.reopen()
+        rv.asks = [a for a in rv.asks if a.kind != ASK_TWO_MAX]
+        # 질문 글은 `render` 가 싣는다 — 사용자의 말은 답 원문에만 둔다.
+        rv.answers.append(F.Answer(id=ASK_URGENT_ID, kind=ASK_URGENT, answer=value, at=self.at,
+                                   answer_text=item["original"],
+                                   question="긴급 배포 요청 — 남길 수 있는 막는 지적 %d개" % len(left)))
+        if value == LEAVE_REST:
+            for f in left:
+                set_handling(f, F.USER_LEFT)
 
     def no_review_prior(self) -> None:
         """앞 리뷰에서 처리가 「고친 커밋」 인 막는 지적 가운데 아직 그 고침을 본 리뷰가 없는 것을 「리뷰 없이 가기로 함」 으로."""
@@ -890,8 +957,8 @@ PRE_SEND_FILES = (F.STATE_NAME,)
 HANDLING_HEAD = "## 지적마다의 처리"
 HANDLING_READ_LIMIT = 1 << 20
 RAW_HEAD_LINES = 16
-# 물을 것의 차례 — 지적 목록을 얻지 못함 → 담당자가 옮긴 질문 → 「두 번까지」 → 고치지 않은 막는 지적.
-ASK_ORDER = (ASK_FAILED, ASK_WORKER, ASK_TWO_MAX, ASK_UNFIXED)
+# 물을 것의 차례 — 지적 목록을 얻지 못함 → 담당자가 옮긴 질문 → 「두 번까지」 → 고치지 않은 막는 지적 → 급한 배포.
+ASK_ORDER = (ASK_FAILED, ASK_WORKER, ASK_TWO_MAX, ASK_UNFIXED, ASK_URGENT)
 
 
 def _latest_failed_answer(review: F.Review) -> bool:
@@ -1094,10 +1161,18 @@ def _e_r3b(v: View) -> Todo:
                 % v.last.site)
 
 
+URGENT_RECORD = ("종류 「%s」 · 정체 %s 로 record 에 적고, original 에 긴급 배포를 요청한 말을 글자 그대로 싣는다"
+                 % (ASK_URGENT, ASK_URGENT_ID))
+
+
 def _e_r4(v: View) -> Todo:
     ask = _first_ask(v.last)
+    choose = ""
+    if ask.kind == ASK_TWO_MAX and not urgent_refusal(v.last):
+        choose = ("사용자가 이 변경의 긴급 배포를 요청했으면 이 질문의 답을 %s — 「%s」 는 「%s」 로 적는다"
+                  % (URGENT_RECORD, ONE_MORE, FIX_FIRST))
     return Todo("사용자 차례", "물을 것 %d개 — 먼저 「%s」 질문을 띄워 답을 record 로 적는다" % (len(v.last.asks), ask.kind),
-                ask=(ask.kind, _ident(ask.id)))
+                choose, (ask.kind, _ident(ask.id)))
 
 
 def _e_r7a(v: View) -> Todo:
@@ -1124,8 +1199,12 @@ def _e_r7d(v: View) -> Todo:
     rv = v.last
     count = sum(1 for f in rv.blocking if _open(f.handling))
     notices = [OUT_OF_RANGE_NOTICE % f.reverted for f in rv.blocking if f.reverted and _open(f.handling)]
+    choose = ""
+    if not urgent_refusal(rv) and not any(a.kind == ASK_URGENT for a in rv.answers):
+        choose = ("사용자가 이 변경의 긴급 배포를 요청했으면 돌려보내기 전에 먼저 묻는다(%s) — 답을 %s"
+                  % (" · ".join(CHOICES[ASK_URGENT]), URGENT_RECORD))
     return Todo("돌려보낸다", "막는 지적 %d개를 구현 길로 돌려보낸다(목록은 스크립트가 짓는다) — 보낸 즉시 record 로 "
-                           "return(담당자 이름 · 처리 파일)을 적는다" % count, notices=notices)
+                           "return(담당자 이름 · 처리 파일)을 적는다" % count, choose, notices=notices)
 
 
 def _e_r7e(v: View) -> Todo:
@@ -1170,12 +1249,13 @@ NEXT_ROWS = [
         lambda v: v.stage("돌아옴") and v.last.result.kind == A.NOT_OBTAINED and not _latest_failed_answer(v.last),
         _e_r3a),
     Row("R3b", 3, "열기", (), lambda v: v.closed("다시 보냄") and v.opens(v.last.site), _e_r3b),
-    Row("R4", 4, "사용자 차례", (), lambda v: v.stage("돌아옴") and bool(v.last.asks), _e_r4),
+    Row("R4", 4, "사용자 차례", ("record --input <answer 급한 배포>",),
+        lambda v: v.stage("돌아옴") and bool(v.last.asks), _e_r4),
     Row("R7a", 7, "기다린다", (), lambda v: _m_r7(v, alive=True), _e_r7a),
     Row("R7b", 7, "답 적기", (), lambda v: _m_r7(v, header=True), _e_r7b),
     Row("R7c", 7, "답 적기", ("record --input <return_moved 옮김 · handling>",),
         lambda v: _m_r7(v, header=False), _e_r7c),
-    Row("R7d", 7, "돌려보낸다", (),
+    Row("R7d", 7, "돌려보낸다", ("record --input <answer 급한 배포>",),
         lambda v: (v.stage("돌아옴") and is_obtained(v.last) and any(_open(f.handling) for f in v.last.blocking)
                    and v.under_cap()), _e_r7d),
     Row("R7e", 7, "열기", (), lambda v: v.closed("재리뷰로 이어짐") and v.opens("recheck"), _e_r7e),
@@ -1403,7 +1483,7 @@ def _finding_head(n: int, f: F.Finding) -> str:
 
 def _answer_lines(review: F.Review, a: F.Answer) -> List[str]:
     lines = ["- 질문 · %s · %s" % (a.kind, _question_line(review, a)), "  답 · " + a.answer]
-    if a.answer_text != "":
+    if a.answer_text != "" and a.kind != ASK_URGENT:     # 긴급 배포를 요청한 말은 상태 파일에만 남긴다
         lines += ["  답 원문"] + _indented(a.answer_text, 2)
     return lines
 
