@@ -53,8 +53,9 @@ REVERTED = ("지킬 파일 %s 를 커밋 %s 가 건드렸으나 끝에 남은 �
 FIELD_REVERTED = ("과제 파일 %s 의 %s 칸을 커밋 %s 가 고쳤으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 %s) — 받았다")
 FIELD_DECIDED = "과제 파일 %s 의 %s 칸을 커밋 %s 가 같은 커밋의 `결정` 줄과 함께 고쳤다(재분해 뒤 손 고침) — 받았다"
 RECORD_REVERTED = ("과제 파일 %s 의 결정 기록 앞 줄을 커밋 %s 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 %s) — 받았다")
-RECORD_UNPLACED = ("과제 파일 %s 의 결정 기록 앞 줄을 바꾸거나 지운 커밋이 있었으나 끝에 남은 변경이 없다(어느 커밋인지는 정하지 못했다 — "
-                   "합친 자리(merge-base)가 여럿인 커밋을 지났다) — 받았다")
+RECORD_UNPLACED = ("과제 파일 %s 의 결정 기록 앞 줄을 바꾸거나 지운 커밋이 있었으나 끝에 남은 변경이 없다(어느 커밋인지는 정하지 못했다 — %s) — 받았다")
+PAST_MANY = "합친 자리(merge-base)가 여럿인 커밋을 지났다"   # RECORD_UNPLACED 의 까닭 둘
+PAST_UNREAD = "과제 파일을 읽지 못한 커밋을 지났다"
 
 NO_BASE = "기본 브랜치와 합친 자리(merge-base)를 읽지 못해 지킬 파일 셋을 세지 못했다"
 UNREAD = "지킬 파일 셋을 세지 못했다 — 읽지 못한 것: %s"
@@ -388,13 +389,16 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
         out.problems.append(got[0] % ((path,) + got[1]))
         return
     skipped = False   # 판정하지 않고 이은 커밋이 있었나 — 있었으면 어느 커밋이 바꾸고 되돌렸는지 말하지 않는다
+    unread, across = set(), False   # 읽지 못한 커밋과 그것을 그대로 이은 커밋 · 그 바로 뒤에서 판정이 달라졌나 — 그러면 바꾼 커밋을 모른다
     bad, first, last = {}, None, None   # 본 커밋 → 어겼나 · 처음 어긴 커밋 · 어긴 부모를 두고 어기지 않은 마지막 커밋(오래된 것부터 본다)
     for c, names, ps in reversed(rows):
         if creator is not None and c != creator and not any(p in bad for p in ps):
             continue   # 처음 더한 커밋의 자손이 아니다 — 견줄 기록이 없던 갈래다
-        was_bad = any(bad.get(p, False) for p in ps)
+        was_bad, after_unread = any(bad.get(p, False) for p in ps), any(p in unread for p in ps)
         if len(ps) < 2 and path not in names:
             bad[c] = was_bad   # 과제 파일을 건드리지 않은 커밋은 부모 그대로다
+            if after_unread:
+                unread.add(c)
             continue
         bases = git.merge_bases(c, main)
         if bases is None:
@@ -403,14 +407,25 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
         if len(mains) > 1:   # 판정하지 못한다 — 기본 브랜치를 한 번 더 합쳐도 이 커밋의 합친 자리는 그대로라, 세지 않고 부모를 잇는다
             bad[c], skipped = was_bad, True
             continue
-        got = versions.at(c)   # 과제 파일이 없거나 읽지 못한 판은 기록이 빈 것으로 센다
+        got = versions.at(c)   # 과제 파일이 없는 판은 기록이 빈 것으로 센다
+        known = len(git.failures)
+        gone = got is None and git.absent(c, path)
+        del git.failures[known:]   # 여기는 판정이 정해진 뒤 알림만 가르는 자리다 — 못 읽은 것을 판정(검사 불가)으로 옮기지 않는다. lacks 는 답을 남겨 두어 뒤의 물음이 실패를 남기지 못하게 하므로 쓰지 않는다
+        if got is None and not gone:
+            bad[c] = was_bad   # 칸으로 가르지 못했거나 읽지 못한 판은 세지 않고 부모를 잇는다
+            unread.add(c)
+            continue
         bad[c] = broke(c, [] if got is None else got[1], mains) is not None
+        across = across or (after_unread and bad[c] != was_bad)
         if bad[c] and first is None:
             first = c
         elif was_bad and not bad[c]:
             last = c
     if first is not None:
-        out.notes.append(RECORD_UNPLACED % path if skipped else RECORD_REVERTED % (path, _short(first), _short(last)))
+        if skipped or across:
+            out.notes.append(RECORD_UNPLACED % (path, PAST_MANY if skipped else PAST_UNREAD))
+        else:
+            out.notes.append(RECORD_REVERTED % (path, _short(first), _short(last)))
 
 
 def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list, out: Guard):

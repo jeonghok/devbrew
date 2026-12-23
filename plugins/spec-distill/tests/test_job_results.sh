@@ -1170,6 +1170,36 @@ assert_contains "$(cat "$T/gd.txt")" "기본 브랜치 쪽 판(커밋 ${P3:0:8})
 g checkout -q main
 nb f-gap "$P0" && rset "$FA 고침" "$FB" && nc "고침" && FX="$(g rev-parse HEAD)" && put docs/gap.txt "다른 일" && nc "과제 파일과 무관한 커밋" && rset "$FA" "$FB" && nc "되돌림" && FY="$(g rev-parse HEAD)"; took f-gap "갈라진 자리 줄을 고치고 무관한 커밋 뒤에 되돌림"
 assert_contains "$(cat "$T/gd.txt")" "결정 기록 앞 줄을 커밋 ${FX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${FY:0:8})" "AC39: 사이에 무관한 커밋이 있어도 고친 커밋과 되돌린 커밋이 알림 줄로 나온다"
+# 다른 칸의 머리가 깨져 과제 파일을 읽지 못한 중간 커밋 — 결정 기록이 빈 판으로 세지 않는다(AC47). 결정 기록을 실제로 고쳤다 되돌린 것은 지금처럼 그 커밋을 댄다
+crack() { swap "$I1" "## 하지 않을 것" "## 하지 않을 것들"; }; mend() { swap "$I1" "## 하지 않을 것들" "## 하지 않을 것"; }
+splits() { (cd "$W" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import job_guard as G, roadmap_status as rs
+v = G._Versions(rs.Git(sys.argv[2]), sys.argv[4]); print("읽음" if v.at(sys.argv[3]) else "못 읽음")' "$S" "$W" "$1" "$I1"); }
+record_note() { grep -F "의 결정 기록 앞 줄을 " "$T/gd.txt"; }
+nb u-head "$P0" && crack && nc "다른 칸 머리를 깨뜨림" && HX="$(g rev-parse HEAD)" && put docs/u.txt "다른 일" && nc "무관한 커밋" && mend && nc "머리를 되돌림" || no "변이 브랜치 n-u-head 를 만들지 못했다"
+assert_eq "$(splits "$HX")$(splits v/n-u-head)" "못 읽음읽음" "픽스처: u-head — 가운데 커밋의 과제 파일은 칸으로 갈리지 않고 끝 판은 갈린다"
+took u-head "다른 칸의 머리를 깨뜨렸다 되돌림"
+assert_eq "$(record_note)" "" "AC47: 다른 칸의 머리를 깨뜨렸다 되돌림 — 결정 기록의 되돌림 알림이 없다"
+nb u-both v/n-u-head && rset "$FA 고침" "$FB" && nc "고침" && FX="$(g rev-parse HEAD)" && rset "$FA" "$FB" && nc "되돌림" && FY="$(g rev-parse HEAD)" || no "변이 브랜치 n-u-both 를 만들지 못했다"
+took u-both "머리를 깨뜨렸다 되돌린 뒤 갈라진 자리 줄을 고쳤다 되돌림"
+assert_contains "$(record_note)" "결정 기록 앞 줄을 커밋 ${FX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${FY:0:8})" "AC47: 같은 이력에서 결정 줄을 실제로 고쳤다 되돌림 — 고친 커밋과 되돌린 커밋을 댄다"
+nb u-stay "$P0" && crack && nc "머리를 깨뜨림" && mend && rset "$FA 고침" "$FB" && nc "머리를 되돌리며 고침" || no "변이 브랜치 n-u-stay 를 만들지 못했다"
+refused u-stay "읽지 못한 커밋 뒤에 남은 갈라진 자리 줄의 고침" "$at_fork 1번째 줄 「${FA}」 이 끝 판의 같은 자리에 없다"
+# 읽지 못한 커밋 안에서 바뀌었는지 그 다음 커밋에서 바뀌었는지는 가르지 못한다 — 커밋을 대지 않는다
+nb u-blur "$P0" && crack && rset "$FA 고침" "$FB" && nc "머리를 깨뜨리며 고침" && mend && nc "머리만 되돌림" && rset "$FA" "$FB" && nc "기록을 되돌림" || no "변이 브랜치 n-u-blur 를 만들지 못했다"
+took u-blur "머리를 깨뜨린 커밋이 갈라진 자리 줄도 고치고 뒤에 저마다 되돌림"
+assert_contains "$(record_note)" "바꾸거나 지운 커밋이 있었으나 끝에 남은 변경이 없다(어느 커밋인지는 정하지 못했다 — 과제 파일을 읽지 못한 커밋을 지났다)" "AC47: 읽지 못한 커밋을 사이에 두고 바뀜 — 커밋을 대지 않고 까닭을 말한다"
+# 가운데 커밋의 과제 파일 객체를 읽지 못한다 — 알림만 가르는 자리라 판정은 그대로 받음이다. 객체는 그 브랜치만 받은 따로 둔 클론에서 지운다
+# (이 레포의 객체는 git 이 배경에서 pack 으로 옮길 수 있어, 클론의 pack 을 낱개로 풀고 하나를 지운다)
+nb u-lost "$P0" && rset "$FA 잠깐 고침" "$FB" && nc "고침" && LX="$(g rev-parse HEAD)" && rset "$FA" "$FB" && nc "되돌림" && LY="$(g rev-parse HEAD)" || no "변이 브랜치 n-u-lost 를 만들지 못했다"
+LR="$T/lost"; LO="$(g rev-parse "$LX:$I1")"
+g clone -q --no-local --single-branch -b v/n-u-lost -c gc.auto=0 -c maintenance.auto=false "$W" "$LR" && mkdir "$T/lost-pack" && mv -- "$LR"/.git/objects/pack/* "$T/lost-pack/" \
+  && cat "$T"/lost-pack/*.pack | git -C "$LR" unpack-objects -q || no "픽스처: u-lost 의 클론을 만들지 못했다"
+assert_eq "$(W="$LR" GMAIN="$P0" gd n-u-lost)" "받음" "AC47: 가운데 커밋의 객체가 있을 때 — 고쳤다 되돌린 브랜치를 받음"
+assert_contains "$(record_note)" "결정 기록 앞 줄을 커밋 ${LX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${LY:0:8})" "AC47: 가운데 커밋의 객체가 있을 때 — 고친 커밋과 되돌린 커밋을 댄다"
+rm -f -- "$LR/.git/objects/${LO:0:2}/${LO:2}" || no "픽스처: u-lost 의 가운데 객체를 지우지 못했다"
+assert_eq "$(git -C "$LR" cat-file -e "$LX:$I1" > /dev/null 2>&1; echo $?) $(W="$LR" splits "$LX") $(W="$LR" splits "$LY")" "1 못 읽음 읽음" "픽스처: u-lost — 가운데 커밋의 과제 파일 객체만 읽지 못하고 끝 판은 읽는다"
+assert_eq "$(W="$LR" GMAIN="$P0" gd n-u-lost)" "받음" "AC47: 가운데 커밋의 과제 파일 객체를 읽지 못함 — 판정은 받음 그대로다"
+assert_eq "$(record_note)" "" "AC47: 가운데 커밋의 과제 파일 객체를 읽지 못함 — 결정 기록의 되돌림 알림이 없다"
 # 합친 자리가 둘이고 그 하나에만 과제 파일이 있다 — 파일이 없는 자리가 뽑혀도 지웠다 다시 더한 커밋을 기준으로 삼지 않는다
 for late in "과제 쪽" "기본 브랜치 쪽"; do
   if [ "$late" = "과제 쪽" ]; then k=a; da="2030-03-01T00:00:20Z"; db="2030-03-01T00:00:10Z"; else k=b; da="2030-03-01T00:00:10Z"; db="2030-03-01T00:00:20Z"; fi
