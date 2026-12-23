@@ -19,7 +19,7 @@ SITES='지휘 skill|references/conducting-step-3.md|설계를 시작하는 에�
 끊고 잇기|references/conducting-resume.md|그 첫 턴에는
 머지|references/conducting-step-5.md|머지 명령 줄만 준비하고
 머지(손 지휘)|references/conducting-manual.md|머지 명령 줄만 준비하고
-컨텍스트 쌓기의 첫 질문|skills/context-build/SKILL.md|- question 본문은'
+컨텍스트 쌓기의 첫 질문|skills/context-build/SKILL.md|- 이슈나 문서로 시작했으면 첫 라운드의'
 if [ "${1:-}" = "--emit-scanned" ]; then
   { printf '%s\n' "$P/references/epic-briefing.md"; printf '%s\n' "$SITES" | cut -d'|' -f2 | sed "s#^#$P/#"; } | sort -u
   exit 0

@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- PR #506 과 #507 이 머지된 뒤에 시작한다. 하나라도 열려 있으면 과제 1 의 첫 걸음에서 멈춘다.
+- PR #506 과 #507 이 머지된 뒤에 시작한다. 하나라도 열려 있으면 과제 1 의 첫 걸음에서 멈춘다. → 2026-12-24 에 사용자가 순서를 바꿨다: 과제 1 · 2 는 #507 을 기다리지 않고 구현하고, #507 이 머지된 뒤 그 main 을 합치고 과제 3 과 PR 로 간다.
 - 지시 문서에 설명의 제목 · 틀 · 길이 · 말투 · 고정 문구를 적지 않는다. 설명의 글자를 재는 테스트를 만들지 않는다.
 - 다른 다섯 자리에 새 질문이나 멈춤을 만들지 않는다.
 - brainstorming 처럼 다른 곳에서 만든 skill, `references/brief-handoff.md`, 설계 없는 흐름의 승인은 고치지 않는다.
@@ -228,7 +228,7 @@ git commit -m "feat(spec-distill): 설계 대화 전에 에픽을 먼저 설명�
 끊고 잇기|references/conducting-resume.md|그 첫 턴에는
 머지|references/conducting-step-5.md|머지 명령 줄만 준비하고
 머지(손 지휘)|references/conducting-manual.md|머지 명령 줄만 준비하고
-컨텍스트 쌓기의 첫 질문|skills/context-build/SKILL.md|- question 본문은
+컨텍스트 쌓기의 첫 질문|skills/context-build/SKILL.md|- 이슈나 문서로 시작했으면 첫 라운드의
 ```
 
 - [ ] **Step 2: 실패하는지 본다**
@@ -246,9 +246,9 @@ Run: `bash plugins/spec-distill/tests/test_epic_briefing_wiring.sh`
 | `conducting-resume.md` 둘째 줄 | `` - 읽을 것: `<SD>/references/epic-briefing.md`(쉬었다 설계 대화를 이어 갈 때) `` |
 | `conducting-step-5.md` · `conducting-manual.md` | 「머지 명령 줄만 준비하고 머지는 사용자가 한다.」 바로 뒤에 `` 명령 줄을 낼 때 머지하면 무엇이 달라지는지 함께 보인다(`<SD>/references/epic-briefing.md` 「다른 다섯 자리」). `` 손 절차의 경로는 `` 같은 폴더 `epic-briefing.md` `` |
 | `conducting.md` 걸음 표 5 행의 「함께 읽는 것」 칸, `conducting-step-5.md` 의 「- 읽을 것:」 줄 | 둘 다 끝에 `` · `<SD>/references/epic-briefing.md`(머지 명령 줄을 낼 때) `` |
-| `skills/context-build/SKILL.md` 라운드 규약 | 「- question 본문은 … 푼다.」 바로 뒤에 `` 이슈나 문서로 시작했으면 첫 라운드의 본문에 배경을 붙인다(`${CLAUDE_PLUGIN_ROOT}/references/epic-briefing.md` 「다른 다섯 자리」). `` 「지금 이해」 의 한두 문장 제한과 「사용자 문제 서술은 다시 쓰지 않는다」 는 그대로 둔다 |
+| `skills/context-build/SKILL.md` 라운드 규약 | 「- `## R<n>` 은 1부터 순증한다.」 다음에 따로 된 줄로 `` - 이슈나 문서로 시작했으면 첫 라운드의 질문 본문에 배경을 붙인다(`${CLAUDE_PLUGIN_ROOT}/references/epic-briefing.md` 「다른 다섯 자리」). `` 「지금 이해」 의 한두 문장 제한과 「사용자 문제 서술은 다시 쓰지 않는다」 는 그대로 둔다 |
 
-모두 있는 줄에 잇는다 — skill 본문의 줄 수가 늘지 않아 줄 상한 테스트를 고칠 일이 없다.
+`context-build` 만 새 줄이고 나머지는 있는 줄에 잇는다 — E9 가 「- question 본문은 …」 줄의 첫 문장을 지우므로 그 줄에 잇지 않는다. 줄이 하나 늘어 `test_conducting_interview_stage.sh` 의 `SKILL_LINE_CAP` 을 규칙(실측 + 8)대로 669 로 올린다.
 
 - [ ] **Step 4: 통과하는지 본다**
 
