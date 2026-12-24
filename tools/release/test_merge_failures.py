@@ -53,6 +53,14 @@ class Failures(ReleaseCase):
                 self.assertEqual(r.read(path), text + "# 사용자의 글\n", got.stdout + got.stderr)
                 self.assertEqual((got.returncode, self.tips(), r.hub_rev("main")), (1, before, main))
                 self.assertIn(path, got.stderr)
+        with self.subTest("새 파일"):
+            self.repo = r = self.new_repo()
+            r.ready(1, "feature/a", "p", MINE)
+            before, main = self.tips(), r.hub_rev("main")
+            r.meanwhile("gh", "echo x > new.py")
+            got = self.merge(1)
+            self.assertEqual((self.tips(), r.hub_rev("main"), r.read("new.py")), (before, main, "x\n"))
+            self.assertSays(got, "new.py")
         with self.subTest("새 커밋"):
             self.repo = r = self.new_repo()
             r.ready(1, "feature/a", "p", MINE)

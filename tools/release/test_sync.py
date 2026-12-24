@@ -277,6 +277,14 @@ class SyncCommand(ReleaseCase):
                     self.assertEqual((got.returncode, r.rev()), (1, before))
                     self.assertEqual(r.git("diff", "HEAD", "--name-only").split(), [path])
                     self.assertIn(path, got.stderr)
+        with self.subTest("새로 만들 커밋이 없다"):
+            r = self.on_branch({CL_P: with_unreleased(P_LOG, MINE)}, self.new_repo())
+            before = r.rev()
+            r.meanwhile("ssh", "echo x >> plugins/p/a.md")
+            got = r.run("--sync")
+            self.assertEqual((got.returncode, r.rev()), (1, before), got.stdout + got.stderr)
+            self.assertIn("plugins/p/a.md", got.stderr)
+            self.assertEqual(r.read("plugins/p/a.md"), "# 처음\nx\n")
 
     def test_commit_dropped_while_fetching_does_not_come_back(self):
         for moved in (True, False):         # False 면 새로 만들 커밋이 없다
