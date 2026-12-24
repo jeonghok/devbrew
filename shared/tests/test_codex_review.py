@@ -37,11 +37,11 @@ cr = load(SOURCE)
 # 가짜 codex — `mcp list` 는 -c 를 반영한 서버 목록을, `sandbox` 는 시험 줄을 낸다. 받은 인자를 적어 둔다.
 # `start` 는 환경 변수를 거의 다 빼고 부르므로, 옆의 codex.json 에서도 FAKE_* 를 읽는다.
 FAKE_CODEX = r'''#!/usr/bin/env python3
-import json, os, sys, time
+import glob, json, os, sys, time
 argv = sys.argv[1:]
 if os.path.exists(__file__ + ".json"): os.environ.update(json.load(open(__file__ + ".json", encoding="utf-8")))
 with open(os.environ["FAKE_LOG"], "a", encoding="utf-8") as fh:
-    fh.write(json.dumps({"argv": argv, "cwd": os.getcwd(), "states": os.listdir(os.environ.get("FAKE_RUN_DIR", "."))}) + "\n")
+    fh.write(json.dumps({"argv": argv, "cwd": os.getcwd(), "states": [os.path.basename(p) for p in glob.glob(os.environ.get("FAKE_RUN_DIR", "") + "/run-*.json")]}) + "\n")
 if "mcp" in argv:
     mode = os.environ.get("FAKE_MCP", "")
     if mode == "sleep": time.sleep(30)
@@ -755,7 +755,9 @@ class Leftovers(StartBase):
     def other(self, session, **changes):
         """다른 세션이 남긴, 이틀 된 실행의 상태 파일."""
         with mock.patch.object(self, "run_dir", self.repo / ".claude/quality-gates" / session / "codex"):
-            state = self.start(session=session).state
+            begun = self.start(session=session)
+            self.assertEqual(begun.code, 0, begun.err)
+            state = begun.state
             state = {**state, "started_at": time.time() - 2 * 86400, **changes}
             path = self.put(self.run_dir / ("run-%s.json" % state["run_id"]), json.dumps(state))
         return state, path
