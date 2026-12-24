@@ -1392,6 +1392,8 @@ class Check(Repo):
         self.assertEqual(self.check(1, *self.spec(*HEAD)), [rid(item)])
         self.put(self.w, *next(iter(self.file("E1", replace(item, to="E3"), item).items())))
         self.assertEqual(self.check(0, "--spec", SPEC), [])
+        (L.mpath(self.w, RM).parent / "said-keys.txt").unlink()   # 표에는 있는데 이제 하신 말로 확인되지 않는다 — 견줄 글이 없다
+        self.assertEqual(self.check(1, "--spec", SPEC), [rid(item)])
 
     def test_new_word_does_not_ask_for_no_words(self):
         """아직 표에 없는 새 말이 있는데, 옳게 적은 경로를 「없음」 으로 바꾸라고 하지 않는다."""
