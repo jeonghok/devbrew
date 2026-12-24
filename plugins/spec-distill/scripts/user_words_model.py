@@ -72,6 +72,7 @@ class ParsedFile(NamedTuple):
     moved_to: str
     items: List[Tuple[str, Item]]   # (파일에 적힌 열쇠, 항목)
     problems: List[str]
+    spans: List[Tuple[int, int]] = []   # `items` 와 같은 차례 — 항목이 놓인 줄(처음, 끝 다음)
 
 
 def _one_line(value) -> bool:
@@ -194,6 +195,22 @@ def append_items(text: str, items: list) -> str:
     return out
 
 
+def post_items(text: str, epic: str, items: list) -> str:
+    """`epic` 의 하신 말 파일에 그 에픽의 말을 모은다 — 열쇠 · 내용 · 받을 에픽이 같은 항목은 첫째만 두고, 없는 말은 `받을 에픽:` 없이
+    덧붙인다. 나머지 글은 읽지 못한 줄까지 그대로 둔다. 고칠 수 없으면 `append_items` 의 WordsError."""
+    def own(item):
+        return replace(item, to="") if item.to == epic else item
+    old, lines, seen, twice = parse_file(text), text.split("\n"), set(), []
+    for (key, item), span in zip(old.items, old.spans):
+        if (key, own(item)) in seen:
+            twice.append(span)
+        seen.add((key, own(item)))
+    for start, end in reversed(twice):
+        del lines[start - (lines[start - 1] == ""):end]   # 항목 앞의 빈 줄 하나도 함께
+    have = {item for _key, item in seen}
+    return append_items("\n".join(lines), [i for i in (replace(item, to="") for item in items) if i not in have])
+
+
 def _meta(line: str, meta: dict) -> bool:
     """머리 줄과 펜스 사이의 한 줄을 `meta` 에 담는다. 모르는 줄 · 되풀이된 줄이면 False."""
     name, sep, value = line.partition(": ")
@@ -227,7 +244,7 @@ def _close(lines: list, start: int) -> int:
 def parse_file(text: str) -> ParsedFile:
     """읽지 못한 자리는 `problems` 에 줄 번호와 함께 낸다. 열쇠가 맞지 않는 항목은 알리되 `items` 에 둔다."""
     lines = text.split("\n")   # splitlines 는 글 안의 U+2028 같은 글자에서도 가른다
-    head, items, problems, seen = {}, [], [], {}
+    head, items, problems, seen, spans = {}, [], [], {}, []
     i = 0
     if lines[0] == "---" and "---" in lines[1:]:
         end = lines.index("---", 1)
@@ -270,7 +287,8 @@ def parse_file(text: str) -> ParsedFile:
             problems.append("%d줄: %s — 같은 열쇠에 다른 내용이 있다" % (at, key))
         seen.setdefault(key, replace(item, to=""))
         items.append((key, item))
-    return ParsedFile(head.get("epic", ""), head.get("roadmap", ""), head.get("moved_to", ""), items, problems)
+        spans.append((at - 1, i))
+    return ParsedFile(head.get("epic", ""), head.get("roadmap", ""), head.get("moved_to", ""), items, problems, spans)
 
 
 # ── 원문을 줄로 가르기 ─────────────────────────────────────────────────────────
