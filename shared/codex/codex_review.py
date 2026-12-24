@@ -684,7 +684,8 @@ def _launch(args, run_dir: Path) -> Run:
             if time.monotonic() > limit:
                 raise Stop("no_record", "%s 아래에 이번 실행의 기록이 없다" % (codex_home / "sessions"))
             time.sleep(POLL)
-        if not all(limits_applied(context, run) for context in _contexts(record, run)):
+        applied = [limits_applied(context, run) for context in _contexts(record, run)]
+        if not applied or not all(applied):   # 빈 목록을 「모두 같다」 로 읽지 않는다
             raise Stop("limits_differ", str(record))
         run.record = str(record)
         _save(run)
