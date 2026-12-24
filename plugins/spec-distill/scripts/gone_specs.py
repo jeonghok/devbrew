@@ -173,7 +173,7 @@ def _uncounted(text: str, counted: set):
 
 def _reasons(git, main: str, report: dict, targets: list, looked_at) -> list:
     folder, docs = report["settings"]["specs_dir"], _Docs(git)
-    # 개수를 세는 -S 는 출처를 바꾸며 같은 경로를 글에 적은 것을 놓친다. 묶음은 모두 로드맵 폴더에 있다 — 묶음마다 `|` 로 잇지 않고
+    # 개수를 세는 -S 는 출처를 다른 묶음으로 바꾼 커밋을 놓친다(폴더 경로의 수는 같다). 묶음은 모두 로드맵 폴더에 있다 — 묶음마다 `|` 로 잇지 않고
     # 그 폴더 하나로 찾는다(이으면 열다섯 묶음에 8초가 넘었다). -G 는 확장 정규식이라 특수 글자를 피하고, `-diff` 를 건 파일은 --text
     # 가 없으면 건너뛴다
     place = re.sub(r"([][\\.(){}*+?^$|])", r"\\\1", targets[0]["bundle"].rpartition("/")[0] + "/")

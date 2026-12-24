@@ -28,7 +28,7 @@ from conductor_branch_fixture import ENV, GIT_ENV  # noqa: E402
 ROADMAPS, SPECS = "docs/superpowers/roadmaps/", "docs/superpowers/specs/"
 RISKS = "- K1 — 위험 — 숨은 가정: 가정 — 근거 약함\n- K2 — 위험 — 실패 양식: 실패 — 근거 약함\n"
 DONE = "finish-check: DONE"
-GONE = "gone+(1)"   # 이력을 찾는 정규식에서 뜻이 있는 글자가 든 폴더 이름
+GONE = "gone+(1)"   # 정규식에서 뜻이 있는 글자가 든 폴더 이름
 
 
 def rm(name):
@@ -129,7 +129,7 @@ class History(unittest.TestCase):
     # ── 사라진 것을 알아야 하는 사례 ──
     @classmethod
     def gone(cls):
-        epics = ["E%d" % n for n in range(1, 12)]
+        epics = ["E%d" % n for n in range(1, 13)]
         cls.roadmap(GONE, epics)
         of = lambda e: bundle(GONE, e)  # noqa: E731
         spec = lambda e, tail: SPECS + "gone-%s-%s.md" % (e.lower(), tail)  # noqa: E731
@@ -159,6 +159,10 @@ class History(unittest.TestCase):
         cls.put({}, drop=[spec("E9", "b")])
         cls.put({spec("E10", "b"): unclosed("E10")})
         cls.move(spec("E10", "b"), spec("E10", "c"))
+        # 다른 묶음을 가리키던 문서가 이 에픽의 것이 된 뒤 깨졌다 — 로드맵 폴더 경로의 개수는 내내 같다
+        cls.put({spec("E12", "c"): design(bundle(GONE, "E99"), "E12 셋째 일")})
+        cls.put({spec("E12", "c"): design(of("E12"), "E12 셋째 일")})
+        cls.put({spec("E12", "c"): "\n" + design(of("E12"), "E12 셋째 일")})
         cls.put({}, drop=[spec("E11", "b")])   # 차이를 보이지 않게 한 파일(.gitattributes)
 
     def reason(self, epic, out=None):
@@ -206,6 +210,7 @@ class History(unittest.TestCase):
         for epic, how in (("E8", "맨 앞의 빈 줄"), ("E9", "깨진 뒤 지웠다")):
             with self.subTest(how):
                 self.assertIn("%s 둘째 일" % epic, self.reason(epic))
+        self.assertIn("E12 셋째 일", self.reason("E12"))   # 출처를 바꿔 이 에픽의 것이 된 뒤 깨졌다
         self.assertIn("gone-e10-c.md", self.reason("E10"))   # 깨진 뒤 이름을 바꿨다 — 지금 파일을 가리킨다
 
     def test_files_whose_diff_is_turned_off_are_seen(self):
@@ -271,7 +276,8 @@ class History(unittest.TestCase):
         cls.move(SPECS + "part-c.md", SPECS + "part-d.md")   # 남은 브랜치가 이름을 바꾸고 항목 글을 고쳤다
         cls.put({SPECS + "part-d.md": design(of, "이름 고친 일")})
         cls.git(cls.w, "checkout", "-q", "main")
-        cls.put({SPECS + "part-b.md": design(of, "뒤에 온 일")})
+        for text in (design(of, "뒤에 온 일"), "\n" + design(of, "뒤에 온 일"), design(of, "뒤에 온 일")):   # 깨졌다가 고쳐졌다
+            cls.put({SPECS + "part-b.md": text})
         epics = ("E1", "E2", "E3")
         cls.roadmap("dropped", epics, branches={e: "feature/one · feature/three" for e in epics},
                     merged={e: "feature/one 을 머지했다" for e in epics})
