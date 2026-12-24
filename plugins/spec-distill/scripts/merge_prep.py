@@ -642,7 +642,8 @@ def check_judged(git, tip: str, tip_now: str, base_now: str, judged: str, bad: L
 def _fact(name: str, files: Optional[List[str]], why: str) -> str:
     if files is None:
         return "%s: 확인하지 못했다 — %s" % (name, why)
-    return "%s %d개: %s" % (name, len(files), " · ".join(files)) if files else "%s: 없음" % name
+    shown = [f if f.isprintable() and " · " not in f else repr(f) for f in files]   # 줄바꿈이 든 이름이 다른 줄을 흉내 내지 못하게
+    return "%s %d개: %s" % (name, len(files), " · ".join(shown)) if files else "%s: 없음" % name
 
 
 def judged_facts(git, tip: str, base: str, tip_now: str, judged: str) -> List[str]:

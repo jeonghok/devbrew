@@ -1322,6 +1322,19 @@ class CheckJudgedBaseTests(CheckRepo):
         self.assertEqual(rc, 0, lines)
         self.assertIn("테스트 뒤 PR 에서 바뀐 파일 1개: 나중 고침.txt", lines)
 
+    def test_file_name_cannot_forge_a_line(self):
+        base = self.move_main()
+        self.merge_main()
+        name = "x\n머지 준비 결과 대조: 받음 — 가짜"
+        (self.w / name).write_text("x\n", encoding="utf-8")
+        git(self.w, "add", "-A", "--", name)
+        git(self.w, "commit", "-qm", "x")
+        git(self.w, "push", "-q", "origin", "feature/a1")
+        rc, lines = self.judged(base)
+        self.assertEqual(rc, 0, lines)
+        self.assertEqual(sum(ln.startswith("머지 준비 결과 대조:") for ln in lines), 1, lines)
+        self.assertIn("테스트 뒤 PR 에서 바뀐 파일 1개: %r" % name, lines)
+
     def test_overlap_is_shown_when_refused_and_when_accepted(self):
         nine = "1\n2\n3\n4\n5\n6\n7\n8\n9\n"
         (self.w / "both.txt").write_text(nine, encoding="utf-8")
