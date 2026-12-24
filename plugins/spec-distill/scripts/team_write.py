@@ -827,7 +827,8 @@ def cmd_job_sync(a, W) -> int:
             done.append("묶은 커밋 고침")
     # task 절이 없는 계획만 거절하고, 계획의 task 절 수보다 큰 번호의 Task 줄은 쓰지 않고 알린다.
     # 전체가 앞 줄과 달라지는 것은 쓴다 — 읽는 쪽이 마지막 줄의 전체를 쓴다
-    notes, over, kept = [], [], []
+    notes = [PREFIX + "알림: " + why for why in (r.unread if r is not None else [])]   # 읽지 않은 본 실패 · 미리 받은 답 줄 — 알리기만 한다
+    over, kept = [], []
     for line in new_lines:
         if line.startswith("Task "):
             n = int(line[len("Task "):].split("/", 1)[0])
