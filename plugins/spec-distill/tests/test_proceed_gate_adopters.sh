@@ -274,6 +274,14 @@ else
       printf '%s' "$surf" | grep -F '부르지 않' | grep -F '설명만 하고 끝내' | grep -qF 'polite stop' || miss="${miss} 「부르지 않고 설명만 하고 끝내면 polite stop」"
       cont_pairs="${cont_pairs}${owner}	${next}
 "
+      # 행이 「리더를 쓸 수 없는 레포면 다음 단계가 「X」」 라고 적었으면 그 이름의 라벨도 이 행의 것이다.
+      alt="${form#*리더를 쓸 수 없는 레포면 다음 단계가 「}"
+      if [ "$alt" != "$form" ]; then
+        alt="${alt%%」*}"
+        printf '%s' "$surf" | grep -qF "이어서 ${alt}" || miss="${miss} 리더를 쓸 수 없는 레포의 라벨 「이어서 ${alt}」"
+        cont_pairs="${cont_pairs}${owner}	${alt}
+"
+      fi
       printf '%s' "$surf" | grep -E '같은 턴에' | grep -qF '부른다' || miss="${miss} 「같은 턴에 … 부른다」"
       printf '%s' "$surf" | grep -qF '부르지 않고 사유 한 줄' || miss="${miss} 「부르지 않고 사유 한 줄」"
       [ -z "$miss" ] \

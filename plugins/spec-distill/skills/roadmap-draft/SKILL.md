@@ -168,7 +168,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/epic-handoff.md
 
 ## 6. 커밋
 
-생성이 rc 0 으로 끝난 뒤 한 번 돌린다. 펜스의 `<결과물 절대경로>` 자리표를 진입 단계 2 에서 푼 절대경로로 바꿔 돌리고, 나온 `[spec-distill]` 줄을 그대로 보인다. 넣는 것은 로드맵 폴더와 상태 파일(`## 분해안` · `## 생성 기록` 이 더해졌다) 둘이다 — 결과물 · audit 은 앞 단계가 커밋했고 이 커밋에 넣지 않는다. 커밋 펜스가 결과물 §7 의 `분해됨 — <로드맵 경로>` 줄에서 로드맵 폴더를 도출해 상태 파일과 한 커밋에 넣는다. 결과물이 레포 설정의 의도 폴더(`intent_dir` — 옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니거나, 로드맵 폴더가 레포 설정의 로드맵 폴더(`roadmaps_dir`) 바로 아래가 아니거나(대소문자만 다른 경로 포함), 폴더가 아니거나, 작업 트리 밖이거나 링크를 거치거나, 커밋할 파일이 없거나, §7 의 파일이 `roadmap-check` 를 통과하지 못하면 커밋하지 않는다. 기본 브랜치는 `default-branch --check-remote` 로 얻는다 — 기본 브랜치를 판정하지 못하거나, 지금 기본 브랜치 위거나, 브랜치 위가 아니면(detached HEAD) 커밋하지 않고 손으로 커밋할 목록(로드맵 폴더 · 상태 파일)을 보인다. 결과물의 원자료를 알면(`## 7.` 의 PR 본문 펜스처럼 `raw_source.py locate` 가 `FOUND` 를 내고 seed 경로는 상태 파일의 `seed:` 값이다) 아직 커밋되지 않은 framing 기록 · seed 도 그 목록에 댄다. 로드맵 폴더와 상태 파일이 이미 커밋돼 있고 바뀐 것이 없으면(앞서 끊긴 로드맵 잡기가 커밋해 둔 것) 새 커밋 없이 그 사실을 낸다.
+생성이 rc 0 으로 끝난 뒤 한 번 돌린다. 펜스의 `<결과물 절대경로>` 자리표를 진입 단계 2 에서 푼 절대경로로 바꿔 돌리고, 나온 `[spec-distill]` 줄을 그대로 보인다. 넣는 것은 로드맵 폴더와 상태 파일(`## 분해안` · `## 생성 기록` 이 더해졌다) 둘이다 — 결과물 · audit 은 앞 단계가 커밋했고 이 커밋에 넣지 않는다. 커밋 펜스가 결과물 §7 의 `분해됨 — <로드맵 경로>` 줄에서 로드맵 폴더를 도출해 상태 파일과 한 커밋에 넣는다. 그 줄이 없는 결과물(에픽 하나짜리 로드맵)이면 결과물 이름에서 로드맵 폴더를 얻고, 결과물 · audit 이 아직 커밋된 적 없는 새 파일이면 같은 커밋에 넣는다. 결과물이 레포 설정의 의도 폴더(`intent_dir` — 옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니거나, 로드맵 폴더가 레포 설정의 로드맵 폴더(`roadmaps_dir`) 바로 아래가 아니거나(대소문자만 다른 경로 포함), 폴더가 아니거나, 작업 트리 밖이거나 링크를 거치거나, 커밋할 파일이 없거나, §7 의 파일이 `roadmap-check` 를 통과하지 못하면 커밋하지 않는다. 기본 브랜치는 `default-branch --check-remote` 로 얻는다 — 기본 브랜치를 판정하지 못하거나, 지금 기본 브랜치 위거나, 브랜치 위가 아니면(detached HEAD) 커밋하지 않고 손으로 커밋할 목록(로드맵 폴더 · 상태 파일)을 보인다. 결과물의 원자료를 알면(`## 7.` 의 PR 본문 펜스처럼 `raw_source.py locate` 가 `FOUND` 를 내고 seed 경로는 상태 파일의 `seed:` 값이다) 아직 커밋되지 않은 framing 기록 · seed 도 그 목록에 댄다. 로드맵 폴더와 상태 파일이 이미 커밋돼 있고 바뀐 것이 없으면(앞서 끊긴 로드맵 잡기가 커밋해 둔 것) 새 커밋 없이 그 사실을 낸다.
 
 <!-- roadmap-commit:begin -->
 ```bash
@@ -184,33 +184,58 @@ FILES="${STATE_F}"
 top="$(git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>/dev/null)" || top=""
 [ -n "$top" ] || { echo "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$BRIEF" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — 결과물이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-# 로드맵 폴더 — 결과물 §7 의 첫 `분해됨 — <로드맵 경로>` 줄.
+# 로드맵 폴더 — 결과물 §7 의 첫 `분해됨 — <로드맵 경로>` 줄. 그 줄이 없으면(에픽 하나짜리) 결과물 이름에서 얻는다.
 r7="$(sed -n '/^## 7\./,${/^## 7\./d;/^## /q;s/^[[:space:]]*\(- \)\{0,1\}`\{0,1\}//;/^분해됨 — /{s/^분해됨 — //;s/`.*$//;s/[[:space:]]*$//;p;q;};}' "$BRIEF" 2>/dev/null)" || r7=""
-[ -n "$r7" ] || { echo "[spec-distill] 커밋하지 않았다 — 결과물 §7 에 분해됨 줄이 없다. 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+r7_of="결과물 §7 의"
+no_r7="결과물 §7 에 분해됨 줄이 없다"
+NEW_B=""
+NEW_A=""
+if [ -z "$r7" ]; then
+  pv="$(python3 "$SD/scripts/single_roadmap.py" --root "$top" path --brief "$BRIEF")" || :
+  case "$pv" in
+    "roadmap-path: NAMED "*)
+      r7="${pv#roadmap-path: NAMED }"
+      r7_of="결과물 이름에서 얻은"
+      # 아직 커밋된 적 없는 결과물 · audit(짧은 brief)은 같은 커밋에 넣는다.
+      b_st="$(git -C "$top" status --porcelain --untracked-files=all -- "$BRIEF" 2>/dev/null)" || b_st=""
+      a_st="$(git -C "$top" status --porcelain --untracked-files=all -- "${stem}.audit.md" 2>/dev/null)" || a_st=""
+      case "$b_st" in "??"*|A*)
+        NEW_B="$BRIEF" ;;
+      esac
+      case "$a_st" in "??"*|A*)
+        NEW_A="${stem}.audit.md" ;;
+      esac ;;
+    "roadmap-path: SPLIT") ;;
+    *) [ -z "$pv" ] || printf '%s\n' "$pv"; no_r7="로드맵 폴더를 얻지 못했다(위 사유)" ;;
+  esac
+fi
+[ -n "$r7" ] || { echo "[spec-distill] 커밋하지 않았다 — ${no_r7}. 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 case "$r7" in "$cwd_l"/*) r7="$(pwd -P)/${r7#"$cwd_l"/}" ;; esac
 case "$r7" in /*) ;; *) r7="${top}/${r7}" ;; esac
 RDIR="$(dirname -- "$r7")"
-FILES="${RDIR} · ${STATE_F}"
-python3 "$SD/scripts/repo_defaults.py" check-path roadmaps_dir "$RDIR" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — 결과물 §7 의 로드맵 폴더가 정해진 로드맵 폴더 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-[ -d "$RDIR" ] || { echo "[spec-distill] 커밋하지 않았다 — 결과물 §7 의 로드맵 폴더가 없거나 폴더가 아니다(${RDIR}). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+FILES="${RDIR} · ${STATE_F}${NEW_B:+ · ${NEW_B}}${NEW_A:+ · ${NEW_A}}"
+python3 "$SD/scripts/repo_defaults.py" check-path roadmaps_dir "$RDIR" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — ${r7_of} 로드맵 폴더가 정해진 로드맵 폴더 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+[ -d "$RDIR" ] || { echo "[spec-distill] 커밋하지 않았다 — ${r7_of} 로드맵 폴더가 없거나 폴더가 아니다(${RDIR}). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$BRIEF" "$STATE_F" "$RDIR" || { echo "[spec-distill] 커밋하지 않았다 — 결과물 · 상태 파일 · 로드맵 폴더 중 작업 트리 밖이거나 링크를 거치는 경로가 있다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+[ -z "$NEW_A" ] || python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$NEW_A" || { echo "[spec-distill] 커밋하지 않았다 — audit 이 작업 트리 밖이거나 링크를 거치는 경로다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 # 커밋할 파일은 git 이 정한다(인덱스 + 무시되지 않은 새 파일).
 [ -n "$(git -C "$top" ls-files --cached --others --exclude-standard -- "$RDIR")" ] || { echo "[spec-distill] 커밋하지 않았다 — 로드맵 폴더에 커밋할 파일이 없다(${RDIR}). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-python3 "$SD/scripts/repo_defaults.py" roadmap-check "$r7" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — 결과물 §7 의 로드맵이 로드맵 꼴이 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+python3 "$SD/scripts/repo_defaults.py" roadmap-check "$r7" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — ${r7_of} 로드맵이 로드맵 꼴이 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 d_rc=0
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || d_rc=$?
 [ "$d_rc" -eq 0 ] && [ -n "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 기본 브랜치를 판정하지 못했다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
 [ -n "$cur" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 브랜치 위가 아니다(detached HEAD). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 [ "$cur" != "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 기본 브랜치(${def})에 있다. 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-st="$(git -C "$top" status --porcelain --untracked-files=all -- "$RDIR" "$STATE_F" 2>/dev/null)" || st="?"
+st="$(git -C "$top" status --porcelain --untracked-files=all -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} 2>/dev/null)" || st="?"
 if [ -z "$st" ] && [ -n "$(git -C "$top" ls-files -- "$STATE_F")" ] && [ -n "$(git -C "$top" ls-files -- "$RDIR")" ]; then
   echo "[spec-distill] 로드맵 폴더 · 상태 파일은 이미 커밋돼 있다 — $(git -C "$top" rev-parse --short HEAD) (${cur})"
   exit 0
 fi
+[ -z "${NEW_B}${NEW_A}" ] || echo "[spec-distill] 아직 커밋된 적 없는 결과물 · audit 을 같은 커밋에 넣는다: ${NEW_B}${NEW_B:+${NEW_A:+ · }}${NEW_A}"
 c_rc=0
-git -C "$top" add -- "$RDIR" "$STATE_F" || c_rc=$?
-[ "$c_rc" -ne 0 ] || git -C "$top" commit -q --only -m "docs(roadmap): $(basename -- "$RDIR") 로드맵 · 분해안" -- "$RDIR" "$STATE_F" || c_rc=$?
+git -C "$top" add -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} || c_rc=$?
+[ "$c_rc" -ne 0 ] || git -C "$top" commit -q --only -m "docs(roadmap): $(basename -- "$RDIR") 로드맵 · 분해안" -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} || c_rc=$?
 if [ "$c_rc" -ne 0 ]; then
   echo "[spec-distill] 커밋하지 않았다 — 커밋이 실패했다(rc ${c_rc}). 확인한 뒤 직접 커밋하라: ${FILES}"
 else
@@ -240,17 +265,42 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/roadmap-draft/references/pr-merge.md
 결과물은 앞 단계만 고친다 — 이 단계가 결과물에서 손대는 것은 「spec 하나로」 를 골랐을 때 §7 의 `분해됨` 줄을 지우는 것 하나뿐이다.
 
 - **「spec 하나로」 를 고르면**(`## 4.` 의 두 질문, 또는 아래 둘째 갈래에서 사용자가 그 길을 말하면) 차례로 간다.
-  1. 생성이 이미 성공했으면(상태 파일에 `## 생성 기록` 이 있다) `## 생성 기록` 에 적힌 파일을 지운다 — 기록 밖의 파일은 건드리지 않는다.
-  2. 결과물 §7 의 `분해됨 — <로드맵 경로>` 줄을 지운다. 로드맵을 이미 커밋한 뒤(기본 브랜치에 머지되기 전)에 다시 불러 취소하는 것이면 상태 파일의 두 절(`## 분해안` · `## 생성 기록`)도 비운다.
-  3. 구조 게이트를 다시 돌린다. 통과하지 않으면 사유를 보이고 멈춘다 — 결과물을 더 고치지 않는다.
+  1. 리더로 넘길 수 있는 레포인지 본다. 첫 줄이 `leader-usable: YES` 가 아니면 2 로 간다.
+
+     ```bash
+     SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+     python3 "$SD/scripts/single_roadmap.py" usable
+     ```
+
+     `YES` 면 위험 줄 번호를 잰다 — 이 일도 로드맵 생성기를 지나고, 생성기가 번호를 거절해도 이 단계는 결과물을 고치지 않는다.
+
+     ```bash
+     SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+     BRIEF="<결과물 절대경로>"
+     python3 "$SD/scripts/roadmap_write.py" check --brief "$BRIEF" --audit "${BRIEF%.md}.audit.md"
+     ```
+
+     - `brief-risk: OK` — 2 로 간다.
+     - `brief-risk: FAIL 못 읽었다: <사유>` 거나 판결 줄이 없으면 — 아무것도 지우거나 커밋하지 않고, 받은 출력을 보이고 멈춘다.
+     - 그 밖의 `brief-risk: FAIL <사유>` — 아무것도 지우거나 커밋하지 않고, 사유와 다음에 칠 줄 `/spec-distill:context-build @<결과물 절대경로>` 를 보이고 멈춘다. 그 자리표를 바꾸지 못하면 사유만 보인다.
+  2. 생성이 이미 성공했으면(상태 파일에 `## 생성 기록` 이 있다) `## 생성 기록` 에 적힌 파일을 지운다 — 기록 밖의 파일은 건드리지 않는다.
+  3. 결과물 §7 의 `분해됨 — <로드맵 경로>` 줄을 지운다. 로드맵을 이미 커밋한 뒤(기본 브랜치에 머지되기 전)에 다시 불러 취소하는 것이면 상태 파일의 두 절(`## 분해안` · `## 생성 기록`)도 비운다.
+  4. 구조 게이트를 다시 돌린다. 통과하지 않으면 사유를 보이고 멈춘다 — 결과물을 더 고치지 않는다.
 
      ```bash
      SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
      python3 "$SD/scripts/check_brief.py" gate "<결과물 절대경로>"
      ```
 
-  4. 한 커밋에 넣는다 — 결과물과, 바뀌었으면 상태 파일과 지운 파일(커밋돼 있던 것). 로드맵을 커밋한 뒤의 취소면 생성 기록의 파일 지우기 · 상태 파일의 두 절 비우기 · `분해됨` 줄 지우기를 한 커밋에 넣는다. 제목은 `docs(roadmap): <로드맵 폴더 이름> 나누지 않기로` 다. 경로를 정해 `git add -- <경로들>` 과 `git commit -q --only -m "<제목>" -- <같은 경로들>` 로 커밋한다 — 이미 stage 된 다른 파일을 끌어들이지 않는다. 지금 기본 브랜치 위거나 detached HEAD 면 커밋하지 않고 「커밋하지 않았다 — <사유>. 확인한 뒤 직접 커밋하라: <경로들>」 을 보인다.
-  5. 나누지 않은 일의 다음 단계 줄을 낸다 — 컨텍스트 쌓기가 나누지 않은 일에 내는 줄과 같은 글이다:
+  5. 한 커밋에 넣는다 — 결과물과, 바뀌었으면 상태 파일과 지운 파일(커밋돼 있던 것). 로드맵을 커밋한 뒤의 취소면 생성 기록의 파일 지우기 · 상태 파일의 두 절 비우기 · `분해됨` 줄 지우기를 한 커밋에 넣는다. 제목은 `docs(roadmap): <로드맵 폴더 이름> 나누지 않기로` 다. 경로를 정해 `git add -- <경로들>` 과 `git commit -q --only -m "<제목>" -- <같은 경로들>` 로 커밋한다 — 이미 stage 된 다른 파일을 끌어들이지 않는다. 지금 기본 브랜치 위거나 detached HEAD 면 커밋하지 않고 「커밋하지 않았다 — <사유>. 확인한 뒤 직접 커밋하라: <경로들>」 을 보인다.
+  6. 1 의 판결대로 간다.
+     - `leader-usable: YES` — 같은 턴에 아래 파일을 Read 로 읽고, 같은 결과물로 「컨텍스트 쌓기를 거친 일」 의 「만들기」 부터 따른다. 로드맵 PR 의 머지는 늘 묻는다. 5 에서 커밋하지 못했으면 만들지 않고 그 파일의 「되지 않을 때」 로 간다. 7 은 하지 않는다.
+       ```
+       Read ${CLAUDE_PLUGIN_ROOT}/references/single-roadmap.md
+       ```
+     - `leader-usable: NO <이유>` 거나 그 줄이 없으면 — 로드맵을 만들지 않는다. 그 이유(줄이 없으면 받은 출력)를 보이고 7 로 간다.
+
+  7. 나누지 않은 일의 다음 단계 줄을 낸다 — 컨텍스트 쌓기가 리더로 넘기지 않는 일에 내는 줄과 같은 글이다:
 
      > `@<brief-path> 이 context brief 로 Skill superpowers:brainstorming 을 시작하라. 시작하기 전에 ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md 의 ## brainstorming 지시 절을 읽고 그 지시를 따른다 — 그 파일의 플러그인 루트 변수는 ${CLAUDE_PLUGIN_ROOT} 로 읽는다. 읽지 못하면 추측하지 말고 멈춰 보고한다.`
 
