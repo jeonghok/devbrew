@@ -28,7 +28,7 @@ done
 expected_names() {
   case "$1" in
     spec-distill)  echo "python python-hook PyYAML git gh superpowers quality-gates herdr-core" ;;
-    quality-gates) echo "python python-hook git gh pr-review-toolkit" ;;
+    quality-gates) echo "python python-hook git gh pr-review-toolkit herdr-core" ;;
     project-init)  echo "python python-hook" ;;
   esac
 }
