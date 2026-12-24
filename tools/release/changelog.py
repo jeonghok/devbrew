@@ -108,7 +108,8 @@ def sync(base, ours, theirs, others=()):
 
     body = mine[0][1] if mine else ""
     now = items(body)
-    if (head, rest) not in shapes or any(i not in now for i in before):
+    kept = now + [i for _, b in rest for i in items(b)]     # 앞선 sync 가 판 절로 옮긴 항목도 남아 있는 것이다
+    if (head, rest) not in shapes or any(i not in kept for i in before):
         raise PastEdited()
     own = [i for i in now if i not in before]
     if not own:

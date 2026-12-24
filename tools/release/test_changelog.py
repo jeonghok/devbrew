@@ -95,6 +95,16 @@ class Sync(unittest.TestCase):
             with self.assertRaises(c.PastEdited):
                 c.sync(base, ours.replace("- 앞 PR", "- 앞 PR 을 고침"), m2, [other])
 
+    def test_item_released_since_the_fork_is_not_an_edit(self):
+        # z ← a ← b 로 쌓았다. z 가 나간 뒤 b 가 sync 했고, 그다음 a 가 나갔다
+        a_old = P + U("### Fixed\n- z\n- a\n") + V1
+        m1 = P + "## [1.0.1] — 2026-01-02\n\n### Fixed\n- z\n\n" + V1
+        m2 = m1.replace("## [1.0.1]", "## [1.0.2] — 2026-01-03\n\n### Fixed\n- a\n\n## [1.0.1]")
+        ours = m1.replace("## [1.0.1]", U("### Fixed\n- a\n- b\n") + "## [1.0.1]")
+        want = m2.replace("## [1.0.2]", U("### Fixed\n- b\n") + "## [1.0.2]")
+        for base, other in ((m1, a_old), (a_old, m1)):
+            self.assertEqual(c.sync(base, ours, m2, [other]), want)
+
     def test_same_as_main_stays(self):
         self.assertEqual(c.sync(P + V1, P + V11 + V1, P + V11 + V1), P + V11 + V1)
 
