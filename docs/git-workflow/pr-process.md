@@ -46,6 +46,26 @@ Default: **merge commit**
 | **Merge commit** | 모든 commit이 깔끔하고 의미 있을 때, 전체 history 보존 원할 때 |
 | **Rebase** | linear history 원할 때, 모든 commit이 잘 형성되어 있을 때 |
 
+### 설치본이 바뀌는 PR
+
+플러그인의 설치본이 바뀌는 PR 은 로드맵 PR 도 아래 순서로 머지한다. 설치본이 바뀌지 않는 PR(문서 · 로드맵)은 이 명령이 필요 없다.
+
+1. 브랜치에서는 `plugins/<X>/CHANGELOG.md` 의 `## [Unreleased]` 에만 적는다.
+2. PR 브랜치에서 `python3 tools/release/merge_pr.py --sync` 를 돌린다. main 을 합치고 CHANGELOG 와 판 줄을 맞춘다. 커밋이 생겼으면 올린다(push). 거절되면 덮어쓰지 않고 멈춘다.
+3. 올린 그 커밋으로 전체 테스트를 돌린다.
+4. `python3 tools/release/merge_pr.py <PR> --bump <X>=<major|minor|patch>` 로 머지한다. 바뀐 플러그인마다 `--bump` 를 하나씩 준다.
+
+| 멈춘 이유 | 할 일 |
+|---|---|
+| main 이 앞서 있다 | 2 부터 다시 한다. 전체 테스트도 다시 돌린다 |
+| `--sync` 가 충돌한 파일을 댄다 | `git merge origin/main` 으로 손으로 풀어 커밋한 뒤 2 부터 |
+| `--bump` 가 모자라거나 남는다 | 알린 플러그인과 파일을 보고 `--bump` 를 고친다 |
+| 머지가 거절됐다 | 판을 적은 커밋은 PR 에 남아 있다. 이유를 풀고 4 를 다시 부른다. main 이 바뀌었으면 2 부터 |
+| 원격 끝을 읽지 못했거나 다른 커밋이다 | 알린 두 커밋을 견줘 어느 쪽이 맞는지 정한 뒤 다시 부른다 |
+| 머지됐지만 다른 PR 이 끼어들었다 | main 에서 전체 테스트를 돌린다 |
+
+GitHub 버튼으로 머지하면 `Unreleased` 가 main 에 남고, 새 판이 나갈 때까지 설치한 사람에게 닿지 않는다. 다음에 이 명령으로 머지하는 PR 이 그 플러그인을 알린다. 그때 `--bump` 로 함께 준다.
+
 ## Review Checklist
 
 리뷰 요청 전:

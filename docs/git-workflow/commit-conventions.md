@@ -58,7 +58,7 @@ BREAKING CHANGE: response now returns array instead of object
 | `feat:` | MINOR | `1.2.3` → `1.3.0` |
 | `BREAKING CHANGE:` (any type) | MAJOR | `1.2.3` → `2.0.0` |
 
-이 레포는 자동 릴리스 도구를 쓰지 않는다 — 판은 [CLAUDE.md](../../CLAUDE.md) 의 판 올림 규칙대로 PR 에 한 번 손으로 올린다.
+이 레포는 자동 릴리스 도구를 쓰지 않는다 — 판은 [CLAUDE.md](../../CLAUDE.md) 의 판 올림 규칙대로 머지 명령(`tools/release/merge_pr.py`)이 main 의 판에서 한 칸 올려 적는다. 브랜치에서는 판을 고치지 않는다. 위 표는 올릴 자리(`--bump`)를 정할 때 본다.
 
 ## AI-Assisted Commits
 
