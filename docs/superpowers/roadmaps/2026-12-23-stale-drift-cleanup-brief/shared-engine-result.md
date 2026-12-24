@@ -2,7 +2,7 @@
 
 기준은 2026-12-24 의 `main`(`24f58c524`)이다. 조사 발견 161건에 재확인 때 찾은 3건(새-1 · 새-2 · 새-3)을 더한 164건이고, 뿌리가 같은 발견은 한 행에 묶었다. 설계는 `docs/superpowers/specs/2026-12-24-shared-engine-cleanup-design.md` 다.
 
-- 처리: 고침 115(PR 1 에서 17 · PR 2 에서 98) · 지움 16(PR 2) · 이유 적고 닫음 25 · 다른 에픽으로 8.
+- 처리: 고침 115(PR 1 에서 17 · PR 2 에서 98) · 지움 15(PR 2) · 이유 적고 닫음 26 · 다른 에픽으로 8.
 - 고치기 직전에 자리를 다시 본다. 줄 번호는 위 커밋의 것이다. 처리가 달라지면 이 표를 같은 PR 에서 고친다.
 - 고친 뒤 그 행의 「어디서」 칸에 PR 번호를 적는다. 이 표가 E9 에 넘기는 처분 기록이다.
 
@@ -10,7 +10,7 @@
 
 | 번호 | 무엇이 틀렸나 | 자리 | 처리 | 어디서 |
 |---|---|---|---|---|
-| 26-RC1 | 코드 블록 안의 `#` 줄을 제목으로 읽어 절이 거기서 끝나고, 새 줄이 코드 블록 안에 들어간다. 세 백틱 · 네 백틱을 가르지 않는 자리도 같은 파일에 있다 | shared/docreview/scripts/docreview_state.py:1338–1353 `_section_span` · 388 `parse_sections` | 고침 — 펜스 판별 도우미 하나를 두고 두 함수가 함께 쓴다. #468 의 일곱 파일은 E7 | PR 1 |
+| 26-RC1 | 코드 블록 안의 `#` 줄을 제목으로 읽어 절이 거기서 끝나고, 새 줄이 코드 블록 안에 들어간다. 세 백틱 · 네 백틱을 가르지 않는 자리도 같은 파일에 있다 | shared/docreview/scripts/docreview_state.py:1338–1353 `_section_span` · 388 `parse_sections` | 고침 — 펜스 판별 도우미 하나를 두고 두 함수가 함께 쓴다. 찾는 제목은 닫힌 코드 블록 안에서는 찾지 않는다. #468 의 일곱 파일은 E7 | PR 1 |
 | 06-RC1 · 10-RC5 · 13-RC23 | 절차서가 없어진 seed 리뷰와 intent-sync 를 지금 있는 것처럼 말한다 | shared/docreview/references/reviewing-document.md:23 · 67 · 73 | 고침 — 세 자리의 말을 뺀다 | PR 2 |
 | 06-RC2 | seed 전용 지적 종류 넷의 한국어 이름이 남았다 | shared/docreview/scripts/docreview_state.py:2126 | 다른 에픽으로 — 화면 글 로드맵 E10 의 승인된 설계 §7 이 `CATEGORY_GLOSS` 표를 통째로 지운다 | 넘김 |
 | 06-RC3 | 참고 축이 빈 프로필용 갈래의 예가 없어진 seed 다 | shared/docreview/scripts/docreview_state.py:2513 | 고침 — 갈래는 일반 규칙으로 두고 seed 라는 말만 뺀다 | PR 2 |
@@ -54,7 +54,7 @@
 | 15-RC9 | 쓰는 곳이 없는 design 출력 갈래 | shared/codex/codex_findings_to_yaml.py:67 | 지움 — 딸린 테스트는 docreview · default 갈래로 옮긴다 | PR 2 |
 | 36-RC6 | 깨진 바이트를 바꾼 사실을 남기지 않는다 | shared/codex/codex_findings_to_yaml.py:296 | 이유 적고 닫음 — 설계가 알고 둔 한계이고 실제 사례가 없다 | 닫음 |
 | 14-RC23 | 옛 codex 출력 꼴을 읽는 갈래 | shared/codex/codex_jsonl.py:13 | 이유 적고 닫음 — 지원할 codex 최소 판을 정하기 전에는 걷지 않는다 | 닫음 |
-| 25-RC17 · 53-RC10 | P21 이 자리마다 다른 뜻으로 쓰인다 | shared/codex/prompt-preamble.md:14 · codex_prompt_common.py:40 | 고침 — 글에서는 뜻을 쓴다. 코드 이름 `P21_PREAMBLE_PATH` 는 둔다 | PR 2 |
+| 25-RC17 · 53-RC10 | P21 이 자리마다 다른 뜻으로 쓰인다 | shared/codex/prompt-preamble.md:14 · codex_prompt_common.py:40 · shared/docreview/references/reviewing-document.md:20 · shared/docreview/scripts/run_docreview_codex_reviewer.sh:100 · 112–114 · 411–428 · shared/codex/codex_findings_to_yaml.py:393 | 고침 — 글에서는 뜻을 쓴다. 코드 이름 `P21_PREAMBLE_PATH` 는 둔다 | PR 2 |
 | 25-RC21 | agent 13개가 「Law 2」 꼬리표를 단다 | shared/docreview/agents/ 셋과 사본 | 고침 — 문서 리뷰어 셋만 「읽기 전용」 으로. 나머지 agent 는 E4 · E6 · E7 | PR 2 |
 
 ## 다. 전체 테스트 실행기 · 잠금 · 테스트 고르기
@@ -98,7 +98,7 @@
 | 31-RC21 | SKILL.md 만 보고 references 는 보지 않는다 | shared/tests/test_cost_disclosure.sh:2 · 13 | 고침 — 훑는 글롭에 references 를 더한다 | PR 2 |
 | 31-RC83 | 쓰지 않는 함수와 빠진 선언 | plugins/spec-distill/tests/test_state_dir_writes.sh:20 | 지움 — `sha_of` 를 지우고 `# guards:` 를 단다 | PR 2 |
 | 21-RC4 | 지금은 쓰지 않는 옛 원장 자리를 원장이라며 확인한다 | plugins/spec-distill/tests/test_reviewing_brief_residue.sh:490 · 498 · 511 | 고침 — 라벨을 「옛 폴더의 파일」 로 | PR 2 |
-| 21-RC18 | 지워진 옛 스크립트를 꺼내 돌리는 테스트 | plugins/spec-distill/tests/test_ledger_sweep.py:381–420 | 지움 — 늘 같은 결과다. 테스트 삭제 표로 승인받는다 | PR 2 |
+| 21-RC18 | 지워진 옛 스크립트를 꺼내 돌리는 테스트 | plugins/spec-distill/tests/test_ledger_sweep.py:381–420 | 이유 적고 닫음 — 늘 같은 결과라는 이유가 틀렸다. 지금 코드의 모듈 셋(`state_path.py` · `legacy_names.py` · `gc_common.py`)을 함께 써서 그 코드가 바뀌면 실패할 수 있다 | 닫음 |
 | 19-RC29 | 싣지 않는 seed 프로필의 사본으로 잰다 | plugins/spec-distill/tests/test_begin_round_snapshot.sh:21 | 이유 적고 닫음 — 제목 없는 문서용 재료라고 주석에 적혀 있다 | 닫음 |
 | 22-RC13 | 없는 테스트를 형제로 가리킨다 | plugins/spec-distill/tests/test_reviewing_spec_residue.sh:10–16 | 고침 — 비교 주석을 뺀다 | PR 2 |
 | 31-RC77 | #487 이 적은 낡은 글 네 자리 | 절차서:23 · test_reviewing_spec_residue.sh:10 · plugins/spec-distill/scripts/seed_review_log.py:2 · plugins/quality-gates/tests/test_codex_gate_observation.sh:272 | 다른 에픽으로 — 앞의 둘은 위 행에서 E5 가 고친다. 뒤의 둘은 정비 E6 | 넘김 |
