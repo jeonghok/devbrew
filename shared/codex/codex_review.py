@@ -715,12 +715,15 @@ def _give_up(run_dir: Path) -> None:
         try:
             run = _load_run(path)
             run.replaced = True
+            before = [(p, os.stat(p)) for p in (path, run_dir)]
             try:
                 _save(run)
             except OSError:   # 폴더에 쓸 수 없어도 파일은 고칠 수 있을 때가 있다. 비우지 않고 덮어써, 도중에 막혀도 창 이름을 잃지 않는다
                 with path.open("r+", encoding="utf-8") as fh:
                     fh.write(_state_text(run))
                     fh.truncate()
+            for p, info in before:   # 표시만으로 새 폴더처럼 보이면, 닫지 못한 만료 폴더를 정리가 하루 뒤에야 다시 본다
+                os.utime(p, ns=(info.st_atime_ns, info.st_mtime_ns))
         except Stop:   # 닫을 때 알린다
             pass
         except OSError as exc:

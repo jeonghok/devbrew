@@ -421,6 +421,15 @@ class CodexWindowTest(unittest.TestCase):
             self.assertIn(folder.name, told)
             self.assertTrue(list(folder.glob("codex/run-*.json")))
 
+    def test_a_folder_kept_once_is_tried_again_next_time(self):
+        # 닫기 전에 적는 표시가 폴더를 새것으로 보이게 하면 다음 정리가 하루를 더 기다린다
+        folder, copy, window = self.session("stucksess002", "0a1b2c3d")
+        for _ in range(2):
+            self.assertIn("stucksess002", self.gc(FAKE_HC="keeps"))
+        self.assertTrue(json.loads(next(folder.glob("codex/run-*.json")).read_text(encoding="utf-8"))["replaced"])
+        self.assertEqual(self.gc(), "")
+        self.assertEqual([p.exists() for p in (folder, copy, window)], [False] * 3)
+
     def test_a_stuck_window_does_not_keep_the_closed_folders(self):
         folders = {"closdsess00%d" % i: "0a1b2c3%d" % i for i in range(5)}
         for sid, run_id in folders.items():
