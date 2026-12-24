@@ -220,6 +220,9 @@ class Commands(Base):
 
 
 class Secrets(Base):
+    def secret_paths(self):
+        return cr.secret_paths([self.work], self.copy, self.home, self.codex_home, self.run_dir)
+
     def test_secret_paths(self):
         target = self.put(self.top / "elsewhere/real")
         key = self.put(self.top / "dotfiles/id")
@@ -230,7 +233,13 @@ class Secrets(Base):
             self.put(self.work / rel)
         self.put(self.copy / ".env.sample")
         (self.work / ".env.link").symlink_to(target)
-        got = cr.secret_paths([self.work], self.copy, self.home, self.codex_home)
+        self.put(self.work / "loud/.ENV.Local")
+        self.put(self.work / "off/x")
+        (self.work / "off/.env").symlink_to("/dev/null")
+        got = self.secret_paths()
+        self.assertIn(str(self.work / "loud/.ENV.Local"), got)
+        for p in (self.work / "off/.env", "/dev/null"):   # 막으면 codex 가 /dev/null 을 쓰지 못한다
+            self.assertNotIn(str(p), got)
         for p in (self.work / ".env", self.work / "sub/deep/.env.local", self.work / ".claude/worktrees/other/.env",
                   self.work / ".env.link", target, self.home / ".ssh", key, self.codex_home / "auth.json"):
             self.assertIn(str(p), got)
@@ -238,6 +247,41 @@ class Secrets(Base):
             self.assertNotIn(str(p), got)
         self.assertFalse([p for p in got if p.startswith(str(self.copy))])
         self.assertEqual(len(got), len(set(got)))
+
+    def test_a_link_to_where_the_review_stands_is_let_go(self):
+        # 리뷰받는 레포가 `.env` 링크 하나로 이 폴더들을 막게 하면 codex 가 뜨지 못한다
+        self.run_dir = self.put(self.work / ".claude/quality-gates/s/codex/f").parent
+        real = [self.put(self.work / rel) for rel in (".env", "x/deep/.env", ".claude/.env.local", ".claude/quality-gates/s/.env")]
+        beside = self.put(self.top / "beside/.env").parent
+        link = self.work / "x/.env.l"
+        usual = self.secret_paths()
+        self.assertEqual(sorted(usual), sorted(map(str, real)))
+        for to in (self.work, "..", ".", self.top, "/", self.copy.parent, self.copy, self.work / ".claude", self.run_dir.parent, self.run_dir):
+            with self.subTest(to=to):
+                link.symlink_to(to)
+                self.assertEqual(sorted(p for p in self.secret_paths() if p not in (str(link), str(self.work / "x"))), sorted(usual))
+                if to != ".":   # 자기가 놓인 폴더는 리뷰가 서 있는 곳이 아니다
+                    self.assertNotIn(str(link), self.secret_paths())
+                link.unlink()
+        # 그 밖의 폴더를 가리키는 링크는 전처럼 그 폴더까지 막는다
+        for to in (beside, self.work / "x/deep", self.put(self.work / "src/f").parent, self.put(self.run_dir / "in/f").parent, self.home):
+            with self.subTest(to=to):
+                link.symlink_to(to)
+                self.assertEqual(set(self.secret_paths()), {*usual, str(link), str(to)})
+                link.unlink()
+        # 링크가 아니라 진짜 폴더면 리뷰가 그 안에 서 있어도 막는다
+        inner = self.put(self.top / "outer/.env.d/repo/f").parent
+        self.assertIn(str(inner.parent), cr.secret_paths([self.top / "outer", inner], self.copy, self.home, self.codex_home, self.run_dir))
+
+    def test_a_folder_behind_a_link_is_not_listed_by_the_links_name(self):
+        # 가리키는 폴더가 막혔을 때 `ls 링크` 는 링크 이름만 내고 성공한다
+        shut = self.put(self.top / "shut/in/f").parent.parent
+        (self.work / "to").symlink_to(shut / "in")
+        words = cr.PROBE + ["a", "list", str(self.work / "to")]
+        self.assertEqual(cr._run(words, str(self.work), self.env)[1], b"a=ok\n")
+        shut.chmod(0)
+        self.addCleanup(shut.chmod, 0o755)
+        self.assertEqual(cr._run(words, str(self.work), self.env)[1], b"a=blocked\n")
 
     def linked_keys(self):
         """~/.ssh/keys → 다른 폴더, 그 안의 more → 또 다른 폴더. 둘 다 되돌아오는 링크가 있다."""
@@ -251,7 +295,7 @@ class Secrets(Base):
 
     def test_folders_linked_from_ssh_are_denied_too(self):
         keys, more = self.linked_keys()
-        got = cr.secret_paths([self.work], self.copy, self.home, self.codex_home)
+        got = self.secret_paths()
         self.assertLessEqual({str(self.home / ".ssh"), str(keys), str(more)}, set(got))
         probes = cr._read_probes(got, str(self.copy))
         for folder in (keys, more):
@@ -260,13 +304,13 @@ class Secrets(Base):
             self.assertIn(("read", str(key)), probes)
 
     def test_missing_secrets_are_left_out(self):
-        self.assertEqual(cr.secret_paths([self.work], self.copy, self.home, self.codex_home), [])
+        self.assertEqual(self.secret_paths(), [])
 
     def test_unlistable_folder_is_denied_whole(self):
         shut = self.put(self.work / "shut/.env").parent
         shut.chmod(0)
         self.addCleanup(shut.chmod, 0o755)
-        self.assertIn(str(shut), cr.secret_paths([self.work], self.copy, self.home, self.codex_home))
+        self.assertIn(str(shut), self.secret_paths())
 
     def test_roots_are_the_worktree_and_the_main_checkout(self):
         main, tree = self.top / "main", self.top / "main/trees/한 글"

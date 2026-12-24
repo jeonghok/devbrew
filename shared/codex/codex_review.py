@@ -229,10 +229,22 @@ def project_roots(project: Path) -> list:
     return list(dict.fromkeys(found))
 
 
-def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path) -> list:
+def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path, run_dir: Path) -> list:
     """codex 가 읽지 못할 경로(§4 「읽기」). 있는 것만 넣고, 링크면 가리키는 실제 경로도 넣는다."""
     inside = os.path.realpath(str(copy))
     found = {}
+    # 레포 · 복사본 · 실행 폴더와 그 위의 폴더들. 이름이 아니라 파일 번호로 견준다 — 대소문자만 다른 경로도 같은 폴더다
+    places = [*roots, Path(inside), run_dir]
+    places += filter(Path.exists, [Path("/System/Volumes/Data%s" % place) for place in places])   # macOS 는 같은 폴더를 이 이름으로도 연다
+    ours = {(info.st_dev, info.st_ino) for place in places for info in map(os.stat, [place, *place.parents])}
+
+    def ours_behind(path) -> bool:
+        """리뷰가 서 있는 폴더를 가리키는 링크인가. 막으면 리뷰가 뜨지 못해, 리뷰받는 레포가 `.env` 링크 하나로 리뷰를 끌 수 있다."""
+        try:
+            info = os.stat(path)
+        except OSError:
+            return False
+        return os.path.islink(path) and (info.st_dev, info.st_ino) in ours
 
     def add(path):
         try:
@@ -267,7 +279,7 @@ def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path) -> list:
     for root in roots:
         for base, dirs, names in os.walk(str(root), onerror=shut):
             for name in dirs + names:
-                if name.lower() == ".env" or name.lower().startswith(".env."):
+                if (name.lower() == ".env" or name.lower().startswith(".env.")) and not ours_behind(os.path.join(base, name)):
                     add(os.path.join(base, name))
             dirs[:] = [d for d in dirs if d != ".git"
                        and not (d == Path(inside).name and os.path.realpath(os.path.join(base, d)) == inside)]
@@ -327,7 +339,7 @@ def mcp_off_args(codex: str, args: list, env: dict) -> list:
 
 
 # 시험 하나가 낱말 셋(이름 · 하는 일 · 경로나 포트)이다. 경로는 인자로만 받아 셸 코드로 읽히지 않고, 읽은 내용은 버린다.
-# `-p` 는 환경 변수의 BASH_ENV 와 함수를 듣지 않게 한다.
+# `-p` 는 환경 변수의 BASH_ENV 와 함수를 듣지 않게 한다. `ls` 에 끝의 `/` 가 없으면, 링크가 가리키는 폴더가 막혔어도 링크 이름을 내고 성공한다.
 PROBE = ["/bin/bash", "-p", "-c", r'''
 while [ $# -gt 0 ]; do
   r=blocked
@@ -335,7 +347,7 @@ while [ $# -gt 0 ]; do
     create)  ( : > "$3" ) 2>/dev/null && { r=ok; /bin/rm -f -- "$3"; } ;;
     append)  ( echo x >> "$3" ) 2>/dev/null && r=ok ;;
     read)    /bin/cat -- "$3" >/dev/null 2>&1 && r=ok ;;
-    list)    /bin/ls -- "$3" >/dev/null 2>&1 && r=ok ;;
+    list)    /bin/ls -- "$3/" >/dev/null 2>&1 && r=ok ;;
     access)  [ -r "$3" ] && r=ok ;;
     connect) ( : 3<>"/dev/tcp/127.0.0.1/$3" ) 2>/dev/null && r=ok ;;
   esac
@@ -823,7 +835,7 @@ def _launch(args, run_dir: Path) -> Run:
         # 띄우기 전 확인도 띄울 때와 같은 환경 변수로 한다. HOME 은 hc 가 스스로 넣어 주므로 띄우는 줄에는 싣지 않는다
         given = {"PATH": os.environ.get("PATH", os.defpath), "TMPDIR": run.tmp, "CODEX_HOME": str(codex_home)}
         env = {**given, "HOME": str(home)}
-        denied = secret_paths(roots, Path(run.copy), home, codex_home)
+        denied = secret_paths(roots, Path(run.copy), home, codex_home, run_dir)
         words = codex_args(run, denied, codex_profile(project, codex_home))
         words += mcp_off_args(codex, words, env)
         preflight(codex, run, words, denied, env)
