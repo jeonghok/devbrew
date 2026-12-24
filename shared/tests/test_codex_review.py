@@ -1287,11 +1287,12 @@ class Wait(StartBase):
 
     def test_later_turns_without_an_answer_are_told(self):
         self.add(self.begin("x"), self.answer("x", None, error={"codex_error_info": "bad_request"}), self.begin("a"), self.answer("a", "지적"))
-        self.assertNotIn("bad_request", self.assert_done("지적").err)
+        self.assertEqual(self.assert_done("지적").err.count("\n"), 1)   # 답의 수뿐이다
         self.add(self.begin("b"), self.answer("b", None, error={"codex_error_info": "usage_limit_exceeded"}), self.begin("c"), self.answer("c", ""))
         told = self.assert_done("지적").err
         self.assertIn("usage_limit_exceeded", told)
         self.assertIn("empty_answer", told)
+        self.assertNotIn("bad_request", told)
 
 
 if __name__ == "__main__":
