@@ -129,7 +129,7 @@ class History(unittest.TestCase):
     # ── 사라진 것을 알아야 하는 사례 ──
     @classmethod
     def gone(cls):
-        epics = ["E%d" % n for n in range(1, 13)]
+        epics = ["E%d" % n for n in range(1, 15)]
         cls.roadmap(GONE, epics)
         of = lambda e: bundle(GONE, e)  # noqa: E731
         spec = lambda e, tail: SPECS + "gone-%s-%s.md" % (e.lower(), tail)  # noqa: E731
@@ -163,6 +163,8 @@ class History(unittest.TestCase):
         cls.put({spec("E12", "c"): design(bundle(GONE, "E99"), "E12 셋째 일")})
         cls.put({spec("E12", "c"): design(of("E12"), "E12 셋째 일")})
         cls.put({spec("E12", "c"): "\n" + design(of("E12"), "E12 셋째 일")})
+        cls.put({}, drop=[spec("E13", "b"), spec("E14", "b")])   # 지운 자리에 파일이 다시 있지만 설계문서로 읽히지 않는다
+        cls.put({spec("E13", "b"): unclosed("E13"), spec("E14", "b"): "# 다른 글\n"})
         cls.put({}, drop=[spec("E11", "b")])   # 차이를 보이지 않게 한 파일(.gitattributes)
 
     def reason(self, epic, out=None):
@@ -177,7 +179,7 @@ class History(unittest.TestCase):
 
     def test_deleted_document_is_named_with_the_items_not_counted(self):
         line = self.reason("E1")
-        for word in (SPECS + "gone-e1-b.md", "첫 항목", self.at["E1"][:8], "기본 브랜치", "확인하지 못했다"):
+        for word in (SPECS + "gone-e1-b.md", "첫 항목", self.at["E1"][:8], "기본 브랜치", "파일이 없다", "확인하지 못했다"):
             self.assertIn(word, line)
         for word in ("gone-e1-a.md", "둘째 항목"):   # 남은 문서로 옮긴 항목은 세어지고 있다
             self.assertNotIn(word, line)
@@ -213,17 +215,28 @@ class History(unittest.TestCase):
         self.assertIn("E12 셋째 일", self.reason("E12"))   # 출처를 바꿔 이 에픽의 것이 된 뒤 깨졌다
         self.assertIn("gone-e10-c.md", self.reason("E10"))   # 깨진 뒤 이름을 바꿨다 — 지금 파일을 가리킨다
 
+    def test_a_file_that_is_there_is_not_called_missing(self):
+        dropped = self.check(self.w, "dropped")
+        for epic, path, out, how in (("E13", "gone-e13-b.md", None, "지웠다가 깨진 채 되살렸다"),
+                                     ("E14", "gone-e14-b.md", None, "지운 자리에 다른 글을 썼다"),
+                                     ("E4", "dropped-e4-b.md", dropped, "기본 브랜치는 지웠고 남은 브랜치의 끝에는 깨진 채 있다")):
+            with self.subTest(how):
+                line = self.reason(epic, out)
+                self.assertIn(path, line)
+                self.assertNotIn("파일이 없다", line)
+        self.assertIn("파일이 없다", self.reason("E5", dropped))   # 기본 브랜치에는 깨진 채 있지만 읽는 곳(남은 브랜치의 끝)에는 없다
+
     def test_files_whose_diff_is_turned_off_are_seen(self):
         self.assertIn("E11 둘째 일", self.reason("E11"))
 
     # ── 틀리게 알리면 안 되는 사례 ──
     @classmethod
     def kept(cls):
-        cls.roadmap("kept", ["E%d" % n for n in range(1, 13)])
+        cls.roadmap("kept", ["E%d" % n for n in range(1, 14)])
         of = lambda e: bundle("kept", e)  # noqa: E731
         spec = lambda e, tail: SPECS + "kept-%s-%s.md" % (e.lower(), tail)  # noqa: E731
-        two = ("E2", "E3", "E4", "E5", "E8", "E9", "E10", "E12")
-        cls.put(dict({spec("E%d" % n, "a"): design(of("E%d" % n), "E%d 남은 일" % n) for n in range(1, 13)},
+        two = ("E2", "E3", "E4", "E5", "E8", "E9", "E10", "E12", "E13")
+        cls.put(dict({spec("E%d" % n, "a"): design(of("E%d" % n), "E%d 남은 일" % n) for n in range(1, 14)},
                      **{spec(e, "b"): design(of(e), "%s 둘째 일" % e) for e in two}))
         # E1 — 하나뿐. E2 — 둘 다 그대로.
         cls.put({spec("E3", "b"): design(of("E3"))})                        # E3 — 표를 비운 뒤 지웠다
@@ -256,6 +269,11 @@ class History(unittest.TestCase):
         cls.put({spec("E11", "note"): "\n" + note})
         cls.put({spec("E12", "b"): "\n" + design(of("E12"), "E12 둘째 일")})   # E12 — 깨진 머리말을 고치고, 그 뒤 항목 글을 고쳤다
         cls.put({spec("E12", "b"): design(of("E12"), "E12 고쳐 쓴 일")})
+        cls.put({}, drop=[spec("E13", "b")])                                # E13 — 지웠다가 깨진 채 되살려 고치고, 이름과 항목 글을 바꿨다
+        for text in ("\n" + design(of("E13"), "E13 둘째 일"), design(of("E13"), "E13 둘째 일")):
+            cls.put({spec("E13", "b"): text})
+        cls.move(spec("E13", "b"), spec("E13", "c"))
+        cls.put({spec("E13", "c"): design(of("E13"), "E13 고쳐 쓴 일")})
 
     def test_documents_whose_items_are_all_counted_do_not_block(self):
         self.assertEqual(self.out["kept"], (0, [DONE]))
@@ -278,25 +296,49 @@ class History(unittest.TestCase):
         cls.git(cls.w, "checkout", "-q", "main")
         for text in (design(of, "뒤에 온 일"), "\n" + design(of, "뒤에 온 일"), design(of, "뒤에 온 일")):   # 깨졌다가 고쳐졌다
             cls.put({SPECS + "part-b.md": text})
-        epics = ("E1", "E2", "E3")
+        epics = ("E1", "E2", "E3", "E4", "E5")
         cls.roadmap("dropped", epics, branches={e: "feature/one · feature/three" for e in epics},
                     merged={e: "feature/one 을 머지했다" for e in epics})
         spec, of = lambda e, tail: SPECS + "dropped-%s-%s.md" % (e.lower(), tail), lambda e: bundle("dropped", e)
         cls.put({spec(e, tail): design(of(e), "%s 의 %s" % (e, tail)) for e in epics for tail in ("a", "b")})
-        cls.at["dropped"] = cls.put({spec("E3", "b"): "\n" + design(of("E3"), "E3 의 b")})   # 갈라지기 전에 기본 브랜치에서 깨졌다
+        cls.at["dropped"] = cls.put({spec(e, "b"): "\n" + design(of(e), "%s 의 b" % e) for e in ("E3", "E5")})   # 갈라지기 전에 기본 브랜치에서 깨졌다
         cls.git(cls.w, "checkout", "-q", "-b", "feature/three")
-        cls.put({spec("E2", "b"): "\n" + design(of("E2"), "E2 의 b")}, drop=[spec("E1", "b")])
+        cls.put({spec(e, "b"): "\n" + design(of(e), "%s 의 b" % e) for e in ("E2", "E4")}, drop=[spec("E1", "b"), spec("E5", "b")])
         cls.git(cls.w, "checkout", "-q", "main")
+        cls.put({}, drop=[spec("E4", "b")])
+        # squash 로 머지된 브랜치 위에 쌓은 브랜치 — b 를 받은 적이 있지만 갈라진 곳에는 없다
+        epics = ("E1", "E2", "E3")
+        cls.roadmap("squash", epics, branches={e: "feature/one · feature/four" for e in epics},
+                    merged={e: "feature/one 을 머지했다" for e in epics})
+        spec, of = lambda e, tail: SPECS + "squash-%s-%s.md" % (e.lower(), tail), lambda e: bundle("squash", e)
+        cls.put(dict({spec(e, "a"): design(of(e), "%s 의 a" % e) for e in epics}, **{spec("E3", "b"): design(of("E3"), "E3 의 b")}))
+        one = {spec(e, "b"): design(of(e), "%s 의 b" % e) for e in ("E1", "E2")}
+        cls.git(cls.w, "checkout", "-q", "-b", "feature/four")
+        cls.put(one)
+        cls.put({spec("E2", "b"): "\n" + one[spec("E2", "b")]}, drop=[spec("E1", "b"), spec("E3", "b")])
+        cls.git(cls.w, "checkout", "-q", "main")
+        cls.put(one, message="squash")   # 글이 같으면 두 커밋의 해시도 같아져 갈라지지 않는다
+        cls.move(spec("E3", "b"), spec("E3", "c"))   # 기본 브랜치는 이름을 바꿨고 브랜치는 지웠다
 
     def test_partly_merged_epic_says_the_default_branch_still_has_it(self):
         line = self.reason("E1", self.check(self.w, "part"))
         tip = self.git(self.w, "rev-parse", "feature/two")
-        for word in ("part-b.md", "뒤에 온 일", "feature/two", tip[:8], "기본 브랜치에는 있", "아직 받지 않았다"):
+        for word in ("part-b.md", "뒤에 온 일", "feature/two", tip[:8], "기본 브랜치에는 있", "확인하지 못했다"):
             self.assertIn(word, line)
         w = self.copy("--branch", "main")
         self.git(w, "checkout", "-q", "feature/two")
         self.git(w, "merge", "-q", "-m", "기본 브랜치를 합친다", "main")
         self.assertEqual(self.check(w, "part"), (0, [DONE]))
+
+    def test_not_in_the_fork_point_does_not_mean_not_received(self):
+        out = self.check(self.w, "squash")
+        for epic, how in (("E1", "받았다가 지웠다"), ("E2", "받았다가 머리말을 깨뜨렸다"), ("E3", "기본 브랜치가 이름을 바꾼 문서를 지웠다")):
+            with self.subTest(how):
+                line = self.reason(epic, out)
+                for word in ("%s 의 b" % epic, "feature/four", "확인하지 못했다"):
+                    self.assertIn(word, line)
+                for word in ("받지 않았다", "빠졌다"):   # 어느 쪽이라고도 하지 않는다
+                    self.assertNotIn(word, line)
 
     def test_document_the_remaining_branch_took_out_is_told_apart(self):   # 기본 브랜치를 합쳐도 풀리지 않는다
         out = self.check(self.w, "dropped")

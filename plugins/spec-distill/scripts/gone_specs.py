@@ -121,7 +121,7 @@ def _left(docs, hits: list, steps: list, bundle: str, read: set) -> list:
         gone = None if path in back else _exit(docs, trail, bundle)
         if gone and gone.old not in back and (gone, path) not in out:
             out.append((gone, path))
-        if docs.of(c.after, c.new, bundle):
+        if path in back or docs.of(c.after, c.new, bundle):
             back.add(c.new)
     return out
 
@@ -151,9 +151,20 @@ def _behind(git, folder: str, main: str, b: dict) -> tuple:
         elif path in then:
             side = "갈라진 곳 %s 에서도 설계문서였으니 그 브랜치에서 빠졌다. %s" % (base[:8], UNSURE)
         else:
-            side = "갈라진 곳 %s 에서는 설계문서가 아니었으니 그 브랜치가 아직 받지 않았다" % base[:8]
+            # squash 머지 · 공통 조상 여럿 · 이름 바꿈이면 받았다가 뺀 문서도 여기로 온다
+            side = "갈라진 곳 %s 에서는 설계문서가 아니었다. 그 브랜치가 아직 받지 않았는지, 받았다가 뺐는지는 확인하지 못했다" % base[:8]
         out.append((path, side))
     return out, read
+
+
+def _now(git, docs, tree: str, paths: list) -> str:
+    """지금 읽는 트리에 그 파일이 있는지 — 읽히지 않는 것과 없는 것은 할 일이 다르다."""
+    there = [path for path in paths if not git.absent(tree, path)]
+    for path in there:
+        docs.text(tree, path)   # 없다고도 있다고도 확인하지 못하면 Unread
+    if there:
+        return "지금 %s 에 파일이 있지만 그 에픽의 설계문서로 읽히지 않는다" % " · ".join(there)
+    return "그 경로에 지금 파일이 없다"
 
 
 def _target(b: dict) -> bool:
@@ -186,7 +197,7 @@ def _reasons(git, main: str, report: dict, targets: list, looked_at) -> list:
         for c, path in _left(docs, hits, steps, b["bundle"], read):
             if any(path in x["specs"] for x in report["blocks"] if x is not b):
                 continue   # 출처를 바꿔 다른 에픽의 설계문서로 읽힌다 — 그 표는 그 에픽의 것으로 센다
-            now = "지금 파일은 %s 이다" % path if path else "설계문서 폴더에 지금 그 파일이 없다"
+            now = _now(git, docs, b.get("tip") or main, [p for p in dict.fromkeys((path, c.old)) if p])
             found.append((c.old, docs.text(c.before, c.old), "기본 브랜치 커밋 %s 부터 · %s. %s" % (c.after[:8], now, UNSURE)))
         for path, text, known in found:
             what = _uncounted(text, counted)
