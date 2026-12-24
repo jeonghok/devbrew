@@ -1,0 +1,219 @@
+"""`merge_pr.py --sync` 의 종료 코드와 남은 커밋 · 파일. 임시 원격과 작업 레포에서 돌린다."""
+import json
+import os
+import unittest
+
+from release_fixture import (CL_P, PJ_P, P_LOG, ReleaseCase, headings, manifest, released, version,
+                             with_section, with_unreleased)
+
+CL_Q = "plugins/q/CHANGELOG.md"
+MINE = "### Fixed\n- 내 수리"
+THEIRS = "### Fixed\n- 남의 수리"
+
+
+def edited(text, **values):
+    """`plugin.json` 의 맨 위 값을 바꾼 글."""
+    return json.dumps(dict(json.loads(text), **values), ensure_ascii=False, indent=2) + "\n"
+
+
+class SyncCommand(ReleaseCase):
+    def on_branch(self, files, repo=None):
+        """`feature/a` 를 만들어 파일을 커밋한 레포."""
+        r = repo or self.repo
+        r.branch("feature/a")
+        for path, text in files.items():
+            r.write(path, text)
+        r.commit("고침")
+        return r
+
+    def assertDone(self, got):
+        self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+
+    def assertUntouched(self, repo, before, got, code=1):
+        """끝 커밋이 그대로이고 합치는 중도 고친 파일도 없다."""
+        self.assertEqual(got.returncode, code, got.stdout + got.stderr)
+        self.assertEqual(repo.rev(), before)
+        self.assertEqual(repo.git("status", "--porcelain"), "")
+        self.assertFalse(os.path.exists(os.path.join(repo.work, ".git", "MERGE_HEAD")))
+
+    def test_puts_this_branch_on_top_of_a_released_main(self):       # AC2
+        r = self.on_branch({CL_P: with_unreleased(P_LOG, MINE), "plugins/p/a.md": "x\n"})
+        r.on_main(released("p", "1.0.2", THEIRS))
+        self.assertDone(r.run("--sync"))
+        self.assertEqual(headings(r.read(CL_P)), ["Unreleased", "1.0.2", "1.0.1", "1.0.0"])
+        self.assertEqual(version(r, "p"), "1.0.2")
+        self.assertEqual(r.git("rev-parse", "HEAD^2").strip(), r.rev("origin/main"))   # 합침 커밋
+        self.assertNotEqual(r.hub_rev("main"), r.rev())                                # 올리지 않는다
+
+    def test_twice_is_the_same(self):                                # AC2
+        r = self.on_branch({CL_P: with_unreleased(P_LOG, MINE)})
+        r.on_main(released("p", "1.0.2", THEIRS))
+        self.assertDone(r.run("--sync"))
+        once = r.rev()
+        self.assertDone(r.run("--sync"))
+        self.assertEqual(r.rev(), once)
+
+    def test_untouched_plugin_follows_main(self):                    # AC2
+        r = self.on_branch({CL_P: with_unreleased(P_LOG, MINE)})
+        r.on_main(released("q", "2.3.5", THEIRS))
+        self.assertDone(r.run("--sync"))
+        self.assertEqual(r.read(CL_Q), r.git("show", "origin/main:" + CL_Q))
+
+    def test_items_of_the_branch_below_are_not_carried_again(self):  # AC2
+        # feature/b 는 feature/a 위에 쌓였고 둘 다 --sync 한 뒤 a 가 1.0.3 으로 나갔다 — 갈라진 자리가 둘이다
+        r = self.on_branch({CL_P: with_unreleased(P_LOG, "### Fixed\n- 앞 PR")})
+        r.branch("feature/b", "feature/a")
+        r.write(CL_P, with_unreleased(P_LOG, "### Fixed\n- 앞 PR\n- 뒤 PR"))
+        r.commit("뒤 PR")
+        r.on_main(released("p", "1.0.2", THEIRS))
+        for name in ("feature/a", "feature/b"):
+            r.git("checkout", "-q", name)
+            self.assertDone(r.run("--sync"))
+        r.git("checkout", "-q", "feature/a")
+        r.write(CL_P, r.read(CL_P).replace("## [Unreleased]", "## [1.0.3] — 2026-02-02"))
+        r.write(PJ_P, manifest("p", "1.0.3"))
+        r.commit("1.0.3")
+        r.git("checkout", "-q", "--detach", "origin/main")
+        r.git("merge", "-q", "--no-ff", "-m", "앞 PR 머지", "feature/a")
+        r.git("push", "-q", "origin", "HEAD:main")
+        r.git("checkout", "-q", "feature/b")
+        self.assertEqual(len(r.git("merge-base", "--all", "HEAD", "origin/main").split()), 2)
+
+        self.assertDone(r.run("--sync"))
+        text = r.read(CL_P)
+        self.assertEqual(headings(text), ["Unreleased", "1.0.3", "1.0.2", "1.0.1", "1.0.0"])
+        self.assertEqual((text.count("- 앞 PR"), text.count("- 뒤 PR")), (1, 1))
+        self.assertLess(text.index("- 뒤 PR"), text.index("## [1.0.3]"))
+        self.assertEqual(version(r, "p"), "1.0.3")
+
+    def test_old_way_branch_becomes_new_way(self):                   # AC3
+        for main in ("1.0.1", "1.0.2"):
+            with self.subTest(main=main):
+                r = self.on_branch({
+                    CL_P: with_section(P_LOG, "## [1.0.2] — 2026-02-03", MINE),
+                    PJ_P: edited(manifest("p", "1.0.2"), description="고친 설명")}, self.new_repo())
+                if main != "1.0.1":
+                    r.on_main(released("p", main, THEIRS))
+                self.assertDone(r.run("--sync"))
+                self.assertEqual(version(r, "p"), main)
+                self.assertEqual(headings(r.read(CL_P))[0], "Unreleased")
+                self.assertIn("- 내 수리", r.read(CL_P))
+                self.assertEqual(json.loads(r.read(PJ_P))["description"], "고친 설명")
+                self.assertEqual(r.git("status", "--porcelain"), "")
+
+    def test_plugin_json_keeps_both_sides(self):                     # AC3
+        # 안쪽에도 `version` 이 있는 값을 둔다 — 맞추는 것은 맨 위의 판뿐이다
+        r = self.on_branch({PJ_P: edited(manifest("p", "1.0.1"), description="고친 설명", mcp={"version": "9"})})
+        r.on_main({PJ_P: edited(manifest("p", "1.0.2"), author={"name": "남"})})
+        self.assertDone(r.run("--sync"))
+        self.assertEqual(json.loads(r.read(PJ_P)), {
+            "name": "p", "description": "고친 설명", "version": "1.0.2", "author": {"name": "남"},
+            "mcp": {"version": "9"}})
+
+    def test_version_line_alone_changes(self):                       # AC3
+        text = '{"mcp": {"version": "1.0.2"},\n "name": "p", "version" : "1.0.2", "description": "고친 설명"}\n'
+        r = self.on_branch({PJ_P: text})
+        self.assertDone(r.run("--sync"))
+        self.assertEqual(r.read(PJ_P), text.replace('"version" : "1.0.2"', '"version" : "1.0.1"'))
+
+    def test_same_json_value_changed_twice_stops(self):              # AC4
+        r = self.on_branch({PJ_P: edited(manifest("p", "1.0.1"), description="내 설명")})
+        r.on_main({PJ_P: edited(manifest("p", "1.0.2"), description="남의 설명")})
+        before = r.rev()
+        got = r.run("--sync")
+        self.assertUntouched(r, before, got)
+        self.assertIn(PJ_P, got.stderr)
+
+    def test_broken_plugin_json_stops(self):                         # AC4
+        r = self.on_branch({PJ_P: "{\n"})
+        before = r.rev()
+        got = r.run("--sync")
+        self.assertUntouched(r, before, got)
+        self.assertIn(PJ_P, got.stderr)
+
+    def test_other_conflict_is_undone(self):                         # AC4
+        r = self.on_branch({"plugins/p/a.md": "내 것\n", CL_P: P_LOG.replace("- 하나", "- 하나 고침")})
+        r.on_main(dict(released("p", "1.0.2", THEIRS), **{"plugins/p/a.md": "남의 것\n"}))
+        before = r.rev()
+        got = r.run("--sync")
+        self.assertUntouched(r, before, got)
+        self.assertIn("plugins/p/a.md", got.stderr)
+        self.assertIn(CL_P, got.stderr)
+
+    def test_edited_past_section_survives(self):                     # AC4
+        r = self.on_branch({CL_P: with_unreleased(P_LOG.replace("- 하나", "- 하나 고침"), MINE)})
+        r.on_main({"plugins/q/a.md": "x\n"})
+        self.assertDone(r.run("--sync"))
+        self.assertIn("- 하나 고침", r.read(CL_P))
+
+    def test_stops_before_touching_anything(self):
+        def edit(r):
+            r.write("plugins/p/a.md", "고침\n")
+
+        def add(r):
+            r.write("new.py", "x\n")
+
+        cases = (("고친 파일", edit, "plugins/p/a.md"), ("추가하지 않은 파일", add, "new.py"),
+                 ("main 위", lambda r: r.git("checkout", "-q", "main"), "main"),
+                 ("떨어진 HEAD", lambda r: r.git("checkout", "-q", "--detach"), ""))
+        for name, prepare, said in cases:
+            with self.subTest(name):
+                r = self.new_repo()
+                r.branch("feature/a")
+                r.on_main({"plugins/q/a.md": "x\n"})
+                prepare(r)
+                before, status = r.rev(), r.git("status", "--porcelain")
+                got = r.run("--sync")
+                self.assertEqual(got.returncode, 1, got.stderr)
+                self.assertIn(said, got.stderr)
+                self.assertEqual((r.rev(), r.git("status", "--porcelain")), (before, status))
+
+    def test_merge_already_in_progress_is_left_alone(self):
+        r = self.on_branch({"plugins/p/a.md": "내 것\n"})
+        r.on_main({"plugins/p/a.md": "남의 것\n"})
+        r.git("fetch", "-q", "origin")
+        r.git("merge", "-q", "--no-commit", "-s", "ours", "origin/main")     # 고친 파일은 없고 합치는 중이다
+        got = r.run("--sync")
+        self.assertEqual(got.returncode, 1, got.stderr)
+        self.assertEqual(r.rev("MERGE_HEAD"), r.rev("origin/main"))
+
+    def test_failed_commit_is_undone(self):
+        # 합치는 중일 때와, main 이 그대로라 판 파일만 고칠 때
+        for moved in (True, False):
+            with self.subTest(moved=moved):
+                r = self.on_branch(released("p", "1.0.2", MINE), self.new_repo())
+                if moved:
+                    r.on_main({"plugins/q/a.md": "x\n"})
+                hook = os.path.join(r.work, ".git", "hooks", "commit-msg")
+                r.write(".git/hooks/commit-msg", "#!/bin/sh\necho 훅이 막음 >&2\nexit 1\n")
+                os.chmod(hook, 0o755)
+                before = r.rev()
+                got = r.run("--sync")
+                self.assertUntouched(r, before, got, code=3)
+                self.assertIn("훅이 막음", got.stderr)
+
+    def test_unknown_default_branch(self):
+        r = self.on_branch({"plugins/p/a.md": "x\n"})
+        r.git("remote", "set-head", "origin", "-d")
+        r.git("config", "remote.origin.followRemoteHEAD", "never")    # 새 git 은 fetch 하며 스스로 세운다
+        before = r.rev()
+        got = r.run("--sync")
+        self.assertUntouched(r, before, got, code=3)
+        self.assertIn("git remote set-head origin -a", got.stderr)
+
+    def test_runs_from_a_subfolder(self):
+        r = self.on_branch({CL_P: with_unreleased(P_LOG, MINE)})
+        r.on_main(released("p", "1.0.2", THEIRS))
+        self.assertDone(r.run("--sync", cwd="plugins/p"))
+        self.assertEqual(headings(r.read(CL_P))[:2], ["Unreleased", "1.0.2"])
+
+    def test_wrong_calls(self):
+        for args in ((), ("--sync", "5"), ("--sync", "--bump", "p=patch"), ("--bump", "p=patch"),
+                     ("5", "--bump", "p=big"), ("5", "--bump", "p=minor", "--bump", "p=patch")):
+            with self.subTest(args):
+                got = self.repo.run(*args)
+                self.assertEqual(got.returncode, 2, got.stdout + got.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
