@@ -104,8 +104,11 @@ class Reference(unittest.TestCase):
         self.assertIn("만들지 않은 브랜치도 남은 브랜치다", head)
         self.assertNotIn("에픽 끝", head)   # 가르는 일은 모든 `일부 머지` 에픽에 걸린다
         merge = only_line(ways, "남은 브랜치 끝만 본 경우의 갈래", lambda line: "`에픽 끝`" in line)
+        self.assertIn("기본 브랜치에 있고", merge)
+        self.assertIn("`에픽 끝` 이면", merge)   # 기본 브랜치를 읽고도 찾지 못한 파일은 합칠 브랜치가 없다
         self.assertIn("합친 뒤 다시 돌린다", merge)
         go_on = only_line(ways, "아직 쓰지 않은 파일의 갈래", lambda line: "이어 간다" in line)
+        self.assertIn("기본 브랜치에 없고", go_on)
         self.assertIn("앞으로 쓸", go_on)
         self.assertIn("다시 돌리지 않", go_on)
         rest = only_line(ways, "가를 수 없는 파일의 갈래", lambda line: "가를 수 없으면" in line)
