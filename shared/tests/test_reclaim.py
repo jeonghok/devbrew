@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 import unittest
 from pathlib import Path
 
@@ -67,7 +68,7 @@ class Rig:
 
     def run(self, cmd, cwd=None, env=None):
         return subprocess.run([str(c) for c in cmd], cwd=str(cwd or self.repo), env=dict(self.env, **(env or {})),
-                              capture_output=True, encoding="utf-8")
+                              capture_output=True, encoding="utf-8", timeout=90)
 
     def git(self, *args, cwd=None):
         p = self.run(["git", *args], cwd=cwd)
@@ -103,12 +104,38 @@ class Rig:
         self.git("worktree", "add", "-q", path, *args)
         return path
 
-    def agent(self, num, purpose="qg 리뷰", pid="죽은 번호"):
+    def respelled(self, path, how):
+        """같은 폴더를 가리키는 다른 표기 — how 는 `case`(대소문자) · `nfd`(한글 풀어쓰기). 이 디스크가 둘을 다른
+        폴더로 보면 케이스를 건너뛴다."""
+        def other(p):
+            if how == "nfd":
+                return Path(unicodedata.normalize("NFD", str(p)))
+            return Path(str(p).replace("/가 나/repo", "/가 나/REPO"))
+        self.case.assertNotEqual(str(other(self.repo)), str(self.repo))
+        if not other(self.repo).exists():
+            self.case.skipTest("이 디스크는 표기가 다르면 다른 폴더다: %s" % how)
+        return other(path)
+
+    def registered(self):
+        """등록된 워크트리의 경로들."""
+        out = self.git("worktree", "list", "--porcelain")
+        return [l[len("worktree "):] for l in out.splitlines() if l.startswith("worktree ")]
+
+    def python(self, code):
+        """reclaim 을 읽은 새 파이썬에서 code 를 돌린다 — 명령줄에 없는 시간 제한을 줄 때 쓴다. (줄들, 걸린 초)."""
+        start = time.monotonic()
+        p = self.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import reclaim\n" + code,
+                      SCRIPTS, self.repo])
+        self.case.assertEqual((p.returncode, p.stderr), (0, ""))
+        return p.stdout.splitlines(), time.monotonic() - start
+
+    def agent(self, num, purpose="qg 리뷰", pid="죽은 번호", repo=None):
         """끝난 qg 담당자의 워크트리. purpose 가 None 이면 주인 기록이 없고, pid 가 None 이면 pid 칸이 없다."""
-        wt = self.repo / ".claude" / "worktrees" / ("agent-" + num)
+        wt = (repo or self.repo) / ".claude" / "worktrees" / ("agent-" + num)
         self.worktree(wt, "-b", "worktree-agent-" + num)
         if purpose is not None:
-            self.own(wt, purpose, self.dead if pid == "죽은 번호" else pid)
+            # 주인을 적는 쪽은 디스크의 표기를 쓴다 — 다른 표기의 경로는 workspace.py own 이 받지 않는다
+            self.own(self.repo / wt.relative_to(repo or self.repo), purpose, self.dead if pid == "죽은 번호" else pid)
         return wt
 
     def lock(self, wt, pid):
@@ -192,6 +219,22 @@ class RemovedTests(SweepCase):
         self.rig.lock(wt, self.rig.dead)
         self.removed(wt)
 
+    def test_removed_when_registered_under_another_spelling(self):
+        wt = self.rig.agent("a1", repo=self.rig.respelled(self.rig.repo, "case"))
+        self.assertIn(str(wt), self.rig.registered())
+        self.removed(wt)
+
+    def test_removed_when_registration_is_respelled_meanwhile(self):
+        wt = self.rig.agent("a1")
+        gitdir = self.rig.repo / ".git" / "worktrees" / "agent-a1" / "gitdir"
+        Path(str(self.rig.hc_ls) + ".1").write_text(
+            "echo '%s/.git' > '%s'" % (self.rig.respelled(wt, "case"), gitdir), encoding="utf-8")
+        self.removed(wt)
+
+    def test_removed_despite_session_whose_folder_is_gone(self):
+        self.rig.terminals([{"address": "t9", "cwd": str(self.rig.t / "사라진 폴더"), "state": "live"}])
+        self.removed(self.rig.agent("a1"))
+
     def test_removed_when_hc_is_absent(self):
         self.removed(self.rig.agent("a1"), env={"PATH": SAFE_PATH})
 
@@ -221,6 +264,14 @@ class RemovedTests(SweepCase):
 
 class KeptTests(SweepCase):
     """조건 하나만 어긋난 짝."""
+
+    @staticmethod
+    def release(fifo):
+        """FIFO 를 열다 멈춘 프로세스가 남아 있으면 놓아준다."""
+        try:
+            os.close(os.open(fifo, os.O_WRONLY | os.O_NONBLOCK))
+        except OSError:
+            pass   # 읽으려는 쪽이 없다
 
     def test_kept_without_owner_record(self):
         self.kept(self.rig.agent("a1", purpose=None), "주인 기록이 없다")
@@ -400,6 +451,90 @@ class KeptTests(SweepCase):
         self.assertIn("— 안쪽 워크트리", self.kept(wt))
         self.assertTrue(inner.exists())
 
+    def test_kept_with_nested_worktree_spelled_differently(self):
+        for num, how in (("a1", "case"), ("a2", "nfd")):
+            with self.subTest(how=how):
+                wt = self.rig.agent(num)
+                inner = wt / ".claude" / "worktrees" / "my-topic"
+                self.rig.worktree(self.rig.respelled(inner, how), "-b", "topic-" + num)
+                (inner / "unsaved.txt").write_text("아직", encoding="utf-8")
+                self.assertIn("— 안쪽 워크트리", self.kept(wt))
+                self.assertTrue((inner / "unsaved.txt").exists())
+
+    def test_kept_with_nested_worktree_whose_folder_is_gone(self):
+        wt = self.rig.agent("a1")
+        inner = self.rig.worktree(wt / ".claude" / "worktrees" / "qg-base-x1", "--detach")
+        shutil.rmtree(str(inner))
+        self.assertIn("— 안쪽 워크트리", self.kept(wt, "폴더가 없"))
+
+    def test_kept_visible_session_spelled_differently(self):
+        wt = self.rig.agent("a1")
+        for how in ("case", "nfd"):
+            with self.subTest(how=how):
+                self.rig.terminals([{"address": "t9", "cwd": str(self.rig.respelled(wt, how)), "state": "live"}])
+                self.kept(wt, "안에서 도는 세션")
+
+    def test_kept_visible_session_in_deleted_subfolder(self):
+        wt = self.rig.agent("a1")
+        self.rig.terminals([{"address": "t9", "cwd": str(wt / "지운 폴더" / "더"), "state": "live"}])
+        self.kept(wt, "안에서 도는 세션")
+
+    def test_kept_when_session_folder_cannot_be_read(self):
+        wt = self.rig.agent("a1")
+        shut = self.rig.t / "shut"
+        (shut / "in").mkdir(parents=True)
+        shut.chmod(0)
+        self.addCleanup(shut.chmod, 0o755)
+        self.rig.terminals([{"address": "t9", "cwd": str(shut / "in"), "state": "live"}])
+        self.kept(wt, "보이는 세션을 확인하지 못했다")
+
+    def test_kept_when_same_folder_is_registered_twice(self):
+        # 폴더를 지우고 다른 표기로 다시 만들면 옛 등록이 남아 두 등록이 한 폴더를 가리킨다
+        wt = self.rig.agent("a1")
+        twin = self.rig.repo / ".git" / "worktrees" / "twin"
+        shutil.copytree(str(self.rig.repo / ".git" / "worktrees" / "agent-a1"), str(twin))
+        (twin / "gitdir").write_text("%s/.git\n" % self.rig.respelled(wt, "case"), encoding="utf-8")
+        rc, out = self.rig.sweep()
+        self.assertTrue(wt.exists(), out)
+        self.assertIn("두 번 등록", "\n".join(out))
+
+    def test_kept_when_git_does_not_answer_in_time(self):
+        # 쓰는 쪽이 없는 FIFO 를 .gitignore 로 여는 git status 는 끝나지 않는다
+        wt = self.rig.agent("a1")
+        (wt / "sub").mkdir()
+        fifo = str(wt / "sub" / ".gitignore")
+        os.mkfifo(fifo)
+        self.addCleanup(self.release, fifo)
+        out, took = self.rig.python("print(*reclaim.sweep(sys.argv[2], budget_s=3), sep='\\n')")
+        self.assertTrue(wt.exists())
+        self.assertIn("커밋하지 않은 변경을 확인하지 못했다", out[0])
+        self.assertLess(took, 12)
+
+    def test_kept_when_hc_does_not_answer_in_time(self):
+        wt = self.rig.agent("a1")
+        Path(str(self.rig.hc_ls) + ".1").write_text("exec sleep 40", encoding="utf-8")
+        out, took = self.rig.python("reclaim.workspace.RUN_TIMEOUT_S = 1.0\n"
+                                    "print(*reclaim.sweep(sys.argv[2]), sep='\\n')")
+        self.assertTrue(wt.exists())
+        self.assertIn("보이는 세션을 확인하지 못했다", out[0])
+        self.assertLess(took, 12)
+
+    def test_kept_when_removal_does_not_finish_in_time(self):
+        # 지우는 git 은 레포의 fsmonitor 명령을 부르고, 거두기가 읽는 git 은 부르지 않는다 — 지우기만 느려진다
+        wt = self.rig.agent("a1")
+        self.rig.lock(wt, self.rig.dead)
+        slow = self.rig.t / "slow"
+        slow.write_text("#!/bin/bash\nexec sleep 15\n", encoding="utf-8")
+        slow.chmod(0o755)
+        self.rig.git("config", "core.fsmonitor", str(slow))
+        out, took = self.rig.python("reclaim.REMOVE_S = 1.0\nprint(*reclaim.sweep(sys.argv[2]), sep='\\n')")
+        self.assertLess(took, 12)
+        self.assertEqual(len(out), 1, out)
+        for word in ("끝나지 않았다", "등록과 폴더가 남아 있다", "잠금"):
+            self.assertIn(word, out[0])
+        self.assertIn(str(wt), self.rig.registered())
+        self.assertNotEqual(self.rig.owner_keys("agent-a1"), [])
+
     def test_kept_when_folder_is_gone(self):
         wt = self.rig.agent("a1")
         shutil.rmtree(str(wt))
@@ -427,7 +562,11 @@ class KeptTests(SweepCase):
         (stuck / "x").write_text("x", encoding="utf-8")
         stuck.chmod(0o555)
         self.addCleanup(stuck.chmod, 0o755)
-        self.kept(wt, "지우지 못했다")
+        line = self.kept(wt, "등록은 없어지고 폴더만 남았다")
+        self.assertNotIn("잠금", line)
+        self.assertNotIn(str(wt), self.rig.registered())
+        self.assertTrue((stuck / "x").exists())
+        self.assertNotEqual(self.rig.owner_keys("agent-a1"), [])   # 다음에 이 폴더를 찾을 실마리다
 
 
 class NotTargetTests(SweepCase):
@@ -470,6 +609,23 @@ class NotTargetTests(SweepCase):
             p = self.rig.run([sys.executable, SCRIPTS / "reclaim.py", "sweep", "--repo", bad])
             self.assertEqual((p.returncode, p.stdout), (4, ""))
             self.assertIn("레포를 읽지 못했다", p.stderr)
+
+    def test_unreadable_worktree_elsewhere_is_not_a_repo_failure(self):
+        shut = self.rig.t / "shut"
+        self.rig.worktree(shut / "in" / "agent-b1", "--detach")
+        wt = self.rig.agent("a1")
+        shut.chmod(0)
+        self.addCleanup(shut.chmod, 0o755)
+        self.kept(wt, "안쪽 워크트리를 확인하지 못했다")
+
+    def test_repo_whose_list_cannot_be_resolved_is_rc4(self):
+        rig = self.rig
+        loop = rig.worktree(rig.t / "loop", "--detach")
+        shutil.rmtree(str(loop))
+        loop.symlink_to(loop)
+        p = rig.run([sys.executable, SCRIPTS / "reclaim.py", "sweep", "--repo", rig.repo])
+        self.assertEqual((p.returncode, p.stdout), (4, ""), p.stderr)
+        self.assertNotIn("Traceback", p.stderr)
 
     def test_failure_on_one_keeps_the_report_of_the_rest(self):
         # 앞의 것을 지운 뒤, 뒤의 것의 잠금 파일이 읽을 수 없는 것으로 바뀐다

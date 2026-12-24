@@ -212,6 +212,7 @@ class Scan:
         self._names, self._by_path, unread, self._names_why = workspace._admin_dirs(common)
         self._unread_why = "; ".join("%s: %s" % kv for kv in sorted(unread.items()))
         self._sessions = None   # type: Optional[Tuple[Optional[list], str]]
+        self._ancestry = {}   # type: dict
 
     def left(self) -> float:
         return self.deadline - time.monotonic()
@@ -230,12 +231,28 @@ class Scan:
     def agents(self) -> list:
         """거둘 자리에 있는 워크트리 — 메인 체크아웃의 하니스 워크트리 폴더 바로 아래 `agent-<번호>` 뿐이다."""
         home = os.path.join(self.main, repo_defaults.WORKTREE_HOME).rstrip("/")
-        return [w for w in self.items[1:]
-                if os.path.dirname(w["path"]) == home and _AGENT_FOLDER.fullmatch(os.path.basename(w["path"]))]
+        _identity(home)   # 이 폴더를 확인하지 못하면 여기서 멈춘다
+        found = []
+        for w in self.items[1:]:
+            try:
+                if _AGENT_FOLDER.fullmatch(os.path.basename(w["path"])) and _same_folder(os.path.dirname(w["path"]), home):
+                    found.append(w)
+            except OSError:
+                continue   # home 은 확인됐는데 이 부모는 확인되지 않는다 — home 이 아니다
+        return found
 
     def name(self, path) -> Optional[str]:
-        """그 워크트리의 git 관리 이름."""
-        return self._by_path.get(path)
+        """그 워크트리의 git 관리 이름. 같은 폴더를 가리키는 이름이 하나로 정해지지 않으면 None."""
+        if path in self._by_path:
+            return self._by_path[path]
+        names = [n for p, n in self._by_path.items() if _same_folder(p, path)]
+        return names[0] if len(names) == 1 else None
+
+    def ancestry(self, path) -> Tuple[bool, list]:
+        """(path 가 있나, path 부터 맨 위까지 있는 폴더들의 신원). 기억해 둔다."""
+        if path not in self._ancestry:
+            self._ancestry[path] = _ancestry(path)
+        return self._ancestry[path]
 
     def owner(self, path) -> dict:
         if self._names is None:
@@ -243,7 +260,7 @@ class Scan:
         return workspace._owner_cell(self.common, self.name(path), self.records, self._records_why, self._unread_why)
 
     def sessions(self) -> Tuple[Optional[list], str]:
-        """([{who, cwd}], "") — hc 의 live 터미널 · claude 프로세스 · 이 정리가 선 자리. 읽지 못하면 (None, 사유).
+        """([(누구, 작업 폴더)], "") — hc 의 live 터미널 · claude 프로세스 · 이 정리가 선 자리. 읽지 못하면 (None, 사유).
         `hc` 가 깔려 있지 않은 것은 읽지 못한 것이 아니다."""
         if self._sessions is None:
             self._sessions = self._read_sessions()
@@ -262,7 +279,53 @@ class Scan:
         seen = [("hc %s" % s["address"], s["cwd"]) for s in hc or []]
         seen += [("claude 프로세스 %s" % p["pid"], p["cwd"]) for p in procs]
         seen += [("이 정리", os.getcwd()), ("이 정리", self.root)]
-        return [{"who": who, "cwd": os.path.realpath(cwd)} for who, cwd in seen], ""
+        return seen, ""
+
+
+# 폴더가 같은지 · 안에 있는지는 글자가 아니라 디스크의 신원(장치 · inode)으로 본다. 대소문자나 한글 풀어쓰기만 다른 두 표기가
+# 한 폴더일 수 있는데 realpath 도 git 도 표기를 하나로 맞추지 않는다 — 글자로 견주면 안쪽에서 하는 일을 놓치고 지운다.
+
+def _identity(path) -> Optional[Tuple[int, int]]:
+    """그 경로에 있는 것의 신원. 없으면 None, 확인하지 못하면 OSError."""
+    try:
+        st = os.stat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    return st.st_dev, st.st_ino
+
+
+def _here(path) -> Tuple[int, int]:
+    """있어야 하는 폴더의 신원 — 그새 없어졌으면 아무것도 견줄 수 없으므로 Fail."""
+    found = _identity(path)
+    if found is None:
+        raise Fail(2, "폴더가 없어졌다")
+    return found
+
+
+def _same_folder(a, b) -> bool:
+    """같은 폴더인가. 둘 다 없으면 견줄 신원이 없어 글자로 본다."""
+    one, two = _identity(a), _identity(b)
+    return str(a) == str(b) if one is None and two is None else one == two
+
+
+def _find(items: list, path) -> Optional[dict]:
+    """path 로 등록된 워크트리. 표기가 바뀌어 등록됐어도 같은 폴더면 찾는다."""
+    return next((i for i in items if i["path"] == path), None) or next(
+        (i for i in items if _same_folder(i["path"], path)), None)
+
+
+def _ancestry(path) -> Tuple[bool, list]:
+    """(path 가 있나, path 부터 맨 위까지 있는 폴더들의 신원). path 가 지워졌어도 남아 있는 조상으로 어디 안이었는지 안다."""
+    at, seen = os.path.realpath(path), []
+    there = _identity(at) is not None
+    while True:
+        found = _identity(at)
+        if found is not None:
+            seen.append(found)
+        up = os.path.dirname(at)
+        if up == at:
+            return there, seen
+        at = up
 
 
 def _there(path) -> bool:
@@ -295,8 +358,21 @@ def _session_lines(scan: Scan, path: str) -> List[str]:
     found, why = scan.sessions()
     if found is None:
         return ["보이는 세션을 확인하지 못했다(%s)" % why]
-    inside = [s["who"] for s in found if workspace._inside(s["cwd"], path)]
+    me = _here(path)
+    inside = [who for who, cwd in found if me in scan.ancestry(cwd)[1]]
     return ["안에서 도는 세션이 있다(%s)" % ", ".join(dict.fromkeys(inside))] if inside else []
+
+
+def _nested_lines(scan: Scan, path: str) -> List[str]:
+    """이 워크트리 안에 등록된 다른 워크트리. 폴더가 이미 없는 것도 등록이 남아 있으면 센다."""
+    me, lines = _here(path), []
+    for other in (i["path"] for i in scan.items if i["path"] != path):
+        there, seen = scan.ancestry(other)
+        if there and seen[0] == me:
+            lines.append("같은 폴더가 다른 표기로 두 번 등록돼 있다(%s)" % other)
+        elif me in seen:
+            lines.append("안쪽 워크트리가 있다(%s%s)" % (other, "" if there else " — 폴더가 없고 등록만 남았다"))
+    return lines
 
 
 def _look(*asks) -> List[str]:
@@ -429,9 +505,8 @@ def agent_reasons(scan: Scan, w: dict, reported: bool = False, abandon: bool = F
         reasons += _creator_lines(lock_pid, owner["pid"])
     if not w["detached"] and w["branch"] != own:
         reasons.append("다른 일의 브랜치 %s 에 서 있다" % w["branch"])
-    reasons += ["안쪽 워크트리가 있다(%s)" % i["path"] for i in scan.items
-                if i["path"] != path and workspace._inside(i["path"], path)]
     reasons += _look(
+        ("안쪽 워크트리를", lambda: _nested_lines(scan, path)),
         ("보이는 세션을", lambda: _session_lines(scan, path)),
         ("커밋하지 않은 변경을", lambda: _changed_lines(scan, path)),
         ("커밋이 다른 브랜치에도 있는지", lambda: _commit_lines(scan, w, frozenset([own]))),
@@ -454,13 +529,27 @@ def _unlock(scan: Scan, path: str, name: str) -> Optional[str]:
     return "잠금을 풀지 못했다(%s)" % workspace._one_line(err) if rc else None
 
 
+def _what_is_left(scan: Scan, path: str, unlocked: bool) -> Optional[str]:
+    """지우기가 끝까지 가지 못한 뒤 실제로 남은 것. 등록도 폴더도 없으면 None. git 은 폴더를 다 지우지 못해도 등록은 지운다."""
+    try:
+        there = _there(path)
+        listed = _find(worktrees(scan.root, timeout=COMMAND_S), path) is not None
+    except (Fail, OSError, RuntimeError) as exc:
+        return "무엇이 남았는지 확인하지 못했다(%s)" % exc
+    if not listed:
+        return "git 등록은 없어지고 폴더만 남았다" if there else None
+    note = " — 죽은 agent 의 잠금은 풀린 채다" if unlocked else ""
+    return ("git 등록과 폴더가 남아 있다" if there else "폴더는 없어지고 git 등록만 남았다") + note
+
+
 def _take(scan: Scan, w: dict) -> Tuple[bool, List[str]]:
-    """지우기 직전에 다시 읽고 다시 판정한 뒤 지운다. (지웠나, 알릴 까닭들). 다른 쪽이 먼저 지웠으면 (False, [])."""
-    path = w["path"]
+    """지우기 직전에 다시 읽고 다시 판정한 뒤 지운다. (지웠나, 알릴 까닭들). 다른 쪽이 먼저 지웠으면 (False, []).
+    끝까지 지우지 못했으면 주인 기록을 남긴다 — 등록이 없어진 폴더를 다음에 찾을 실마리다."""
     now = scan.fresh()
-    cur = next((i for i in now.items if i["path"] == path), None)
+    cur = _find(now.items, w["path"])
     if cur is None:
         return False, []
+    path = cur["path"]
     reasons = agent_reasons(now, cur)
     if reasons:
         return False, reasons
@@ -468,12 +557,16 @@ def _take(scan: Scan, w: dict) -> Tuple[bool, List[str]]:
     why = _unlock(now, path, name) if cur["locked"] is not None else None
     if why:
         return False, [why]
+    cut = False
     try:
         rc, _out, err = git(now.main, "worktree", "remove", path, timeout=REMOVE_S)
     except Fail as exc:
-        return False, ["지우는 명령을 끊었다 — 일부만 지워졌을 수 있다(%s)" % exc]
-    if rc:
-        return False, ["지우지 못했다(%s)" % workspace._one_line(err)]
+        cut, rc, err = True, exc.rc, "%s, 일부만 지워졌을 수 있다" % exc
+    left = _what_is_left(now, path, cur["locked"] is not None) if rc else None
+    if rc and left is None and not cut:
+        return False, []   # 다른 쪽이 먼저 지웠다
+    if left is not None:
+        return False, ["끝까지 지우지 못했다(%s) — %s" % (workspace._one_line(err), left)]
     rc, why = workspace.disown_name(name, now.main)
     return True, [] if rc == workspace.OK else ["워크트리는 지웠고 주인 기록은 지우지 못했다(%s)" % why]
 
@@ -513,8 +606,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         lines = sweep(a.repo, a.dry_run)
-    except (Fail, OSError) as exc:
-        print("거두지 않았다 — %s" % exc, file=sys.stderr)
+    except Exception as exc:   # 워크트리 하나의 실패는 sweep 이 까닭으로 낸다 — 여기 오는 것은 레포를 읽지 못한 것이다
+        why = str(exc) if isinstance(exc, Fail) else "레포를 읽지 못했다(%s: %s)" % (type(exc).__name__, exc)
+        print("거두지 않았다 — %s" % why, file=sys.stderr)
         return 4
     print("\n".join(lines))
     return 0
