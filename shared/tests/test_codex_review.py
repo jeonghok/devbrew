@@ -688,6 +688,23 @@ class Start(StartBase):
             self.assertIn(str(path), probed)
         self.assertEqual(Path(r.state["copy"], "deps/d.js").read_text(), "1")
 
+    def test_a_secret_link_into_the_git_folder_stops_visibly(self):
+        # 그 자리를 막으면 codex 는 뜨지만 git 기록의 일부를 말없이 읽지 못한다. 연결된 worktree 의 git 폴더는 본 체크아웃에 있다
+        git = ["git", "-C", str(self.repo)]
+        subprocess.run(git + ["worktree", "add", "-q", "--detach", str(self.top / "linked")], check=True)
+        for where in (self.repo, self.top / "linked"):
+            os.chdir(str(where))
+            self.assertEqual(self.start().code, 0)
+            self.assert_closed()
+            for inside in ("refs", "objects/pack"):
+                with self.subTest(where=where.name, inside=inside):
+                    link = self.repo / ".env.l"
+                    link.symlink_to(self.repo / ".git" / inside)
+                    runs = len(self.hc_calls("run"))
+                    self.assert_failed(self.start(), "limits_not_enforced")
+                    self.assertEqual(len(self.hc_calls("run")), runs)
+                    link.unlink()
+
     def test_a_failure_tells_what_the_command_said(self):
         # 바깥 명령의 글은 따옴표 안의 한 줄로, 표준 오류에만 나온다
         self.put(self.bin / "codex", "#!/bin/sh\nprintf 'x\\n설정 7번째 줄이 틀렸다\\n\\n' >&2; exit 5\n").chmod(0o755)

@@ -412,6 +412,14 @@ def preflight(codex: str, run: Run, args: list, denied: list, env: dict) -> None
 
     made = []
     try:
+        # 막을 경로가 git 폴더 안이면(`.env -> .git/refs`) codex 가 git 기록의 일부를 말없이 읽지 못한다. 이름이 아니라 파일 번호로 견준다
+        done = _run(["git", "rev-parse", "--git-common-dir"], run.copy, env)
+        if done is None or done[0] != 0:
+            raise differ("복사본의 git 폴더를 찾지 못했다 — " + _how(done))
+        store = os.path.join(run.copy, os.fsdecode(done[1]).rstrip("\n"))
+        for path in denied:
+            if any(os.path.samefile(p, store) for p in [path, *Path(path).parents]):
+                raise differ("막을 비밀 경로가 git 폴더 안에 있어, 막으면 git 기록을 읽지 못한다: %r" % path)
         with socket.socket() as server:
             server.bind(("127.0.0.1", 0))
             server.listen(8)
