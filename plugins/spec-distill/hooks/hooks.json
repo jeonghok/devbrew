@@ -1,0 +1,17 @@
+{
+  "description": "spec-distill - after a compaction, tells the model which of this session's progress files have no finished mark",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"${CLAUDE_PLUGIN_ROOT}/scripts/devbrew-python.sh\" --event SessionStart --plugin spec-distill --hook session-progress-notice \"${CLAUDE_PLUGIN_ROOT}/hooks/session-progress-notice.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

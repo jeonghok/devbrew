@@ -1,0 +1,5 @@
+{"type": "user", "message": {"role": "user", "content": "<command-message>smallprobe</command-message>\n<command-name>/smallprobe</command-name>"}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": "Base directory for this skill: /w/skills/smallprobe"}]}, "isMeta": true}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "OK"}]}}
+{"type": "user", "message": {"role": "user", "content": "Reply only with 1"}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "1"}]}}
