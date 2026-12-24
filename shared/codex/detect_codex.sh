@@ -76,7 +76,7 @@ if [[ -z "$CODEX_PATH" || "$CODEX_PATH" != /* ]]; then
 fi
 
 # 4. Auth check
-if [[ -z "${CODEX_API_KEY:-}" && -z "${OPENAI_API_KEY:-}" && ! -f "${HOME:-/nonexistent}/.codex/auth.json" ]]; then
+if [[ -z "${CODEX_API_KEY:-}" && -z "${OPENAI_API_KEY:-}" && ! -f "${CODEX_HOME:-${HOME:-/nonexistent}/.codex}/auth.json" ]]; then
   emit_skip 'auth_missing'
   exit 0
 fi
