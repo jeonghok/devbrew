@@ -263,6 +263,17 @@ case_R20_run_rechecks_scope() {
   assert_eq "$(row_of "$REPO/rows.tsv" tests/a.sh | cut -f1)" "pass" "R20 양성 대조"
   rmrepo
 }
+# 배정을 거치지 않고 바로 넘겨도 예제를 만드는 스크립트는 돌지 않는다(#512).
+case_R20_run_refuses_fixture_tool() {
+  mkrepo; shtest tests/fixtures/app/test_app.sh 0; local mark="$REPO/RAN"
+  printf '#!/bin/bash\ntouch %q\n' "$mark" > "$REPO/main/tests/fixtures/app/make-repo.sh"; chmod +x "$REPO/main/tests/fixtures/app/make-repo.sh"
+  mktree || { rmrepo; return; }
+  bash "$RTS" run "$TREE" shell per-unit "$REPO/rows.tsv" tests/fixtures/app/make-repo.sh tests/fixtures/app/test_app.sh 2>/dev/null
+  assert_eq "$(row_of "$REPO/rows.tsv" tests/fixtures/app/make-repo.sh | cut -f1)" "unrun" "run_refuses_fixture_tool: 예제를 만드는 스크립트 → unrun(실행 거부)"
+  [ ! -e "$mark" ] && ok "run_refuses_fixture_tool: 예제를 만드는 스크립트가 돌지 않았다" || no "run_refuses_fixture_tool: 예제를 만드는 스크립트가 돌았다"
+  assert_eq "$(row_of "$REPO/rows.tsv" tests/fixtures/app/test_app.sh | cut -f1)" "pass" "run_refuses_fixture_tool: 양성 대조 — 같은 폴더의 테스트는 돈다"
+  rmrepo
+}
 case_unrun_and_pending() {
   mkrepo; shtest tests/a.sh 0; mktree || { rmrepo; return; }
   bash "$RTS" unrun "$REPO/b.tsv" shell - tests/a.sh tests/b.sh 2>/dev/null
@@ -343,17 +354,43 @@ case_unclaimed_when_folder_has_no_claimed_test() {
 case_fixture_builder_is_not_a_test() {
   mkrepo; shtest tests/a.sh 0; shtest tests/fixtures/app/make-repo.sh 1; shtest tests/spike/probe.sh 1
   shtest tests/fixtures/app/test_app.sh 0; shtest tests/fixtures/app/app_test.sh 0; shtest tests/my-fixtures/run.sh 0; shtest fixtures/tests/run.sh 0
+  shtest tests/fixtures/app/x.test.sh 0; shtest tests/fixtures/app/x.spec.sh 0; shtest tests/unit/fixtures/build.sh 1
   mktree || { rmrepo; return; }
   assign tests/a.sh tests/fixtures/app/make-repo.sh tests/spike/probe.sh tests/fixtures/app/test_app.sh \
-    tests/fixtures/app/app_test.sh tests/my-fixtures/run.sh fixtures/tests/run.sh
+    tests/fixtures/app/app_test.sh tests/my-fixtures/run.sh fixtures/tests/run.sh \
+    tests/fixtures/app/x.test.sh tests/fixtures/app/x.spec.sh tests/unit/fixtures/build.sh
   assert_eq "$(arow tests/fixtures/app/make-repo.sh)" "support	file" "fixture_builder_is_not_a_test: 예제를 만드는 스크립트 → support"
   assert_eq "$(arow tests/spike/probe.sh)" "support	file" "fixture_builder_is_not_a_test: spike 의 도구 → support"
   assert_eq "$(arow tests/fixtures/app/test_app.sh)" "shell	file" "fixture_builder_is_not_a_test: 예제 폴더라도 이름이 test_ 면 맡는다"
   assert_eq "$(arow tests/fixtures/app/app_test.sh)" "shell	file" "fixture_builder_is_not_a_test: 예제 폴더라도 이름이 _test 면 맡는다"
   assert_eq "$(arow tests/my-fixtures/run.sh)" "shell	file" "fixture_builder_is_not_a_test: 폴더 이름 일부만 맞으면 지금처럼 맡는다"
   assert_eq "$(arow fixtures/tests/run.sh)" "shell	file" "fixture_builder_is_not_a_test: 테스트 폴더가 fixtures 안쪽이면 지금처럼 맡는다"
+  assert_eq "$(arow tests/fixtures/app/x.test.sh)" "shell	file" "fixture_builder_is_not_a_test: 예제 폴더라도 이름이 .test 면 맡는다"
+  assert_eq "$(arow tests/fixtures/app/x.spec.sh)" "shell	file" "fixture_builder_is_not_a_test: 예제 폴더라도 이름이 .spec 이면 맡는다"
+  assert_eq "$(arow tests/unit/fixtures/build.sh)" "support	file" "fixture_builder_is_not_a_test: 더 깊은 fixtures 의 도구 → support"
   assign tests/fixtures/app/make-repo.sh
   assert_eq "$(arow tests/fixtures/app/make-repo.sh)" "unclaimed	file" "fixture_builder_is_not_a_test: 위 테스트 폴더에 맡은 테스트가 없으면 unclaimed — 확인한 것으로 세지 않는다"
+  rmrepo
+}
+# 예제 앱이 자기 테스트 폴더를 가지면 그 안의 스크립트는 그 앱의 테스트다 — 도구로 빼면 위 폴더를 찾지 못해 unclaimed 가 된다.
+case_fixture_app_own_tests_are_claimed() {
+  mkrepo; shtest tests/a.sh 0; shtest tests/fixtures/app/tests/run.sh 0; shtest tests/fixtures/app/tests/spike/probe.sh 1
+  shtest tests/fixtures/app2/test/run.sh 0
+  mktree || { rmrepo; return; }
+  assign tests/a.sh tests/fixtures/app/tests/run.sh tests/fixtures/app/tests/spike/probe.sh tests/fixtures/app2/test/run.sh
+  assert_eq "$(arow tests/fixtures/app/tests/run.sh)" "shell	file" "fixture_app_own_tests_are_claimed: 예제 앱의 tests 폴더에 든 스크립트 → 맡는다"
+  assert_eq "$(arow tests/fixtures/app2/test/run.sh)" "shell	file" "fixture_app_own_tests_are_claimed: 예제 앱의 테스트 폴더 이름이 test 여도 같다"
+  assert_not_grep "$(arow tests/fixtures/app/tests/spike/probe.sh)" '^shell' "fixture_app_own_tests_are_claimed: 그 테스트 폴더 안쪽 spike 의 도구는 맡지 않는다"
+  rmrepo
+}
+# 폴더 이름에 .spec. 이 들어도 그 안의 파일이 JS 테스트가 되지 않는다 — 파일 이름으로만 가른다.
+case_js_spec_matches_file_name_only() {
+  mkrepo; shtest tests/a.sh 0; shtest tests/fixtures/app.spec.js/make-repo.sh 1
+  printf '{"devDependencies":{"jest":"1"}}\n' > "$REPO/main/package.json"; mkdir -p "$REPO/main/src"; printf 'x\n' > "$REPO/main/src/x.spec.js"
+  mktree || { rmrepo; return; }
+  assign tests/a.sh tests/fixtures/app.spec.js/make-repo.sh src/x.spec.js
+  assert_eq "$(arow src/x.spec.js)" "jest	file" "js_spec_matches_file_name_only: 양성 대조 — 파일 이름이 .spec. 이면 JS 러너가 맡는다"
+  assert_eq "$(arow tests/fixtures/app.spec.js/make-repo.sh)" "support	file" "js_spec_matches_file_name_only: 폴더 이름만 .spec. 이면 → support"
   rmrepo
 }
 
@@ -850,10 +887,11 @@ for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_R11_run_refuses_live_tree case_R5_rows_carry_their_tree_commit case_R7_rerun_replaces_rows \
          case_R15_flaky_rerun_once_and_keeps_unobserved case_R15_flaky_rerun_unobserved_exit_keeps_row \
          case_R15_flaky_rerun_replaces_observed_row \
-         case_R20_run_rechecks_scope case_unrun_and_pending case_truncated_rows_file_is_refused \
+         case_R20_run_rechecks_scope case_R20_run_refuses_fixture_tool case_unrun_and_pending case_truncated_rows_file_is_refused \
          case_rows_count_mismatch_is_refused case_trailer_values_are_validated \
          case_support_row_when_folder_claimed case_unclaimed_when_folder_has_no_claimed_test \
-         case_fixture_builder_is_not_a_test case_support_skips_spike_fixtures_folders case_test_named_unclaimed_stays case_helper_reached_only_by_folder case_bulk_absorber_unchanged \
+         case_fixture_builder_is_not_a_test case_fixture_app_own_tests_are_claimed case_js_spec_matches_file_name_only \
+         case_support_skips_spike_fixtures_folders case_test_named_unclaimed_stays case_helper_reached_only_by_folder case_bulk_absorber_unchanged \
          case_scope_empty_unchanged \
          case_claims_indirect_testcase case_refuses_plain_test_class case_refuses_object_parent_nontest_name \
          case_refuses_mixin_with_test_method case_refuses_unimportable case_module_level_def_test_refused \

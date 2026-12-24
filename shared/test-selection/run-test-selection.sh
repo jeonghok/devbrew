@@ -474,11 +474,14 @@ adapter_usable() {
   return 0
 }
 
-# 테스트 폴더 아래 spike · fixtures 폴더의 셸 스크립트 가운데 이름이 테스트 꼴이 아닌 것 — 예제를 만드는 스크립트 같은
-# 도구라 실행 비트가 있어도 테스트로 맡지 않는다(#512). 이름이 테스트 꼴이면 그 폴더에서도 테스트다.
+# 가장 가까운 tests · test 폴더보다 안쪽의 spike · fixtures 폴더에 든 셸 스크립트 가운데 이름이 테스트 꼴이 아닌 것 —
+# 예제를 만드는 스크립트 같은 도구라 실행 비트가 있어도 테스트로 맡지 않는다(#512). 예제 앱이 자기 테스트 폴더를 가지면
+# 그 안의 스크립트는 그 앱의 테스트다. support_split 도 가장 가까운 테스트 폴더로 가르므로 기준을 같게 둔다.
 fixture_tool() {
+  local inner="/${1%/*}/"
   case "${1##*/}" in test_*|*_test.sh|*.test.sh|*.spec.sh) return 1 ;; esac
-  case "/$1" in */tests/fixtures/*|*/tests/*/fixtures/*|*/tests/spike/*|*/tests/*/spike/*) return 0 ;; esac
+  inner="/${inner##*/tests/}"; inner="/${inner##*/test/}"
+  case "$inner" in */fixtures/*|*/spike/*) return 0 ;; esac
   return 1
 }
 
@@ -721,7 +724,7 @@ $1"
         esac
       fi
       if [[ -z "$claimed" && -n "$js" ]]; then
-        case "$f" in
+        case "${f##*/}" in
           *.test.ts|*.test.tsx|*.test.js|*.test.jsx|*.spec.*) claimed="$js" ;;
         esac
       fi
@@ -837,7 +840,7 @@ $1"
         shell)
           for u in "$@"; do
             if ! shell_unit_in_scope "$u"; then
-              echo "run-test-selection: 실행 거부: $u — shell 어댑터의 범위(tests/*.sh, 실행 비트) 밖" >&2
+              echo "run-test-selection: 실행 거부: $u — shell 어댑터의 범위(tests/*.sh, 실행 비트, tests 안쪽 fixtures · spike 폴더에서는 테스트 꼴 이름) 밖" >&2
               refused="$refused
 $u"
               continue
