@@ -217,7 +217,7 @@ Agent(
   // **처분** — consumer=orchestrator · fail-closed · disclosure=담당자가 돌려준 판정 결과 · 지적 목록을 그 자리 이름과 함께 `### 결과 글` 대로 사용자에게 보이고, 판정 줄 원문 · 공시 줄은 보관 폴더의 파일로 가리킨다
   isolation: "worktree",
   run_in_background: true,
-  // 등급: 센(strong). 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) qg 담당자를 어느 등급으로 왜 옮겼는지 알린다.
+  // 등급: 센(strong). 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) qg 담당자를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.
   // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
