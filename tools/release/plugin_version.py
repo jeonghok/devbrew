@@ -31,8 +31,23 @@ def with_version(text: str, version: str) -> str:
     raise JsonConflict("`version` 줄을 찾지 못했다")
 
 
-def merge_json(base: str, ours: str, theirs: str) -> str:
-    """판은 theirs 의 것으로 두고, 나머지는 맨 위 키마다 한쪽만 바꾼 값을 따른다. JsonConflict 를 낼 수 있다."""
+def merge_json(base: str, ours: str, theirs: str, others: list[str] = ()) -> str:
+    """판은 theirs 의 것으로 두고, 나머지는 맨 위 키마다 한쪽만 바꾼 값을 따른다.
+
+    others 는 갈라진 자리가 여럿일 때 나머지의 글이다. 자리마다 셈해 답이 다르면 어느 쪽이 맞는지 알 수 없다.
+    JsonConflict 를 낼 수 있다.
+    """
+    first, *rest = [_merge(text, ours, theirs) for text in (base, *others)]
+    for text in rest:
+        a, b = _load(first), _load(text)
+        keys = [key for key in dict(a, **b) if a.get(key, ABSENT) != b.get(key, ABSENT)]
+        if keys:
+            raise JsonConflict("갈라진 자리가 여럿이고 자리마다 합친 값이 다르다: %s"
+                               % ", ".join("`%s`" % key for key in keys))
+    return first
+
+
+def _merge(base, ours, theirs):
     if ours == base:
         return theirs
     version = version_of(theirs)

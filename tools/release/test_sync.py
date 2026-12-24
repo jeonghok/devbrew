@@ -59,11 +59,12 @@ class SyncCommand(ReleaseCase):
         self.assertDone(r.run("--sync"))
         self.assertEqual(r.read(CL_Q), r.git("show", "origin/main:" + CL_Q))
 
-    def test_items_of_the_branch_below_are_not_carried_again(self):  # AC2
-        # feature/b 는 feature/a 위에 쌓였고 둘 다 --sync 한 뒤 a 가 1.0.3 으로 나갔다 — 갈라진 자리가 둘이다
-        r = self.on_branch({CL_P: with_unreleased(P_LOG, "### Fixed\n- 앞 PR")})
+    def stacked(self, below, above):
+        """feature/a 위에 쌓은 feature/b. 둘 다 --sync 한 뒤 a 가 1.0.3 으로 나가 갈라진 자리가 둘이다."""
+        r = self.on_branch(below, self.new_repo())
         r.branch("feature/b", "feature/a")
-        r.write(CL_P, with_unreleased(P_LOG, "### Fixed\n- 앞 PR\n- 뒤 PR"))
+        for path, text in above.items():
+            r.write(path, text)
         r.commit("뒤 PR")
         r.on_main(released("p", "1.0.2", THEIRS))
         for name in ("feature/a", "feature/b"):
@@ -71,20 +72,39 @@ class SyncCommand(ReleaseCase):
             self.assertDone(r.run("--sync"))
         r.git("checkout", "-q", "feature/a")
         r.write(CL_P, r.read(CL_P).replace("## [Unreleased]", "## [1.0.3] — 2026-02-02"))
-        r.write(PJ_P, manifest("p", "1.0.3"))
+        r.write(PJ_P, edited(r.read(PJ_P), version="1.0.3"))
         r.commit("1.0.3")
         r.git("checkout", "-q", "--detach", "origin/main")
         r.git("merge", "-q", "--no-ff", "-m", "앞 PR 머지", "feature/a")
         r.git("push", "-q", "origin", "HEAD:main")
         r.git("checkout", "-q", "feature/b")
         self.assertEqual(len(r.git("merge-base", "--all", "HEAD", "origin/main").split()), 2)
+        return r
 
+    def test_items_of_the_branch_below_are_not_carried_again(self):  # AC2
+        r = self.stacked({CL_P: with_unreleased(P_LOG, "### Fixed\n- 앞 PR")},
+                         {CL_P: with_unreleased(P_LOG, "### Fixed\n- 앞 PR\n- 뒤 PR")})
         self.assertDone(r.run("--sync"))
         text = r.read(CL_P)
         self.assertEqual(headings(text), ["Unreleased", "1.0.3", "1.0.2", "1.0.1", "1.0.0"])
         self.assertEqual((text.count("- 앞 PR"), text.count("- 뒤 PR")), (1, 1))
         self.assertLess(text.index("- 뒤 PR"), text.index("## [1.0.3]"))
         self.assertEqual(version(r, "p"), "1.0.3")
+
+    def test_json_value_of_the_branch_below(self):                   # AC3 · AC4
+        first = manifest("p", "1.0.1")
+        below = {CL_P: with_unreleased(P_LOG, "### Fixed\n- 앞 PR"), PJ_P: edited(first, description="앞 PR 의 설명")}
+        with self.subTest("그대로 둠"):
+            r = self.stacked(below, {"plugins/p/a.md": "x\n"})
+            self.assertDone(r.run("--sync"))
+            self.assertEqual(r.read(PJ_P), r.git("show", "origin/main:" + PJ_P))
+        with self.subTest("처음 값으로 되돌림"):
+            r = self.stacked(below, {PJ_P: first})
+            before = r.rev()
+            got = r.run("--sync")
+            self.assertUntouched(r, before, got)
+            self.assertIn(PJ_P, got.stderr)
+            self.assertIn("description", got.stderr)
 
     def test_old_way_branch_becomes_new_way(self):                   # AC3
         for main in ("1.0.1", "1.0.2"):
@@ -125,11 +145,18 @@ class SyncCommand(ReleaseCase):
         self.assertIn(PJ_P, got.stderr)
 
     def test_broken_plugin_json_stops(self):                         # AC4
-        r = self.on_branch({PJ_P: "{\n"})
-        before = r.rev()
-        got = r.run("--sync")
-        self.assertUntouched(r, before, got)
-        self.assertIn(PJ_P, got.stderr)
+        for whose, moved in (("이 브랜치", False), ("이 브랜치", True), ("origin/main", True)):
+            with self.subTest(whose=whose, moved=moved):
+                broken = whose == "이 브랜치"
+                r = self.on_branch({PJ_P: "{\n" if broken else edited(manifest("p", "1.0.1"), description="내 설명")},
+                                   self.new_repo())
+                if moved:
+                    r.on_main({"plugins/q/a.md": "x\n"} if broken else {PJ_P: "{\n"})
+                before = r.rev()
+                got = r.run("--sync")
+                self.assertUntouched(r, before, got)
+                self.assertRegex(got.stderr, PJ_P + " — " + whose)
+                self.assertNotIn("직접 합쳐", got.stderr)     # 합쳐서 풀리는 일이 아니다
 
     def test_other_conflict_is_undone(self):                         # AC4
         r = self.on_branch({"plugins/p/a.md": "내 것\n", CL_P: P_LOG.replace("- 하나", "- 하나 고침")})
@@ -139,6 +166,7 @@ class SyncCommand(ReleaseCase):
         self.assertUntouched(r, before, got)
         self.assertIn("plugins/p/a.md", got.stderr)
         self.assertIn(CL_P, got.stderr)
+        self.assertIn("그대로다", got.stderr)
 
     def test_edited_past_section_survives(self):                     # AC4
         r = self.on_branch({CL_P: with_unreleased(P_LOG.replace("- 하나", "- 하나 고침"), MINE)})
@@ -191,6 +219,42 @@ class SyncCommand(ReleaseCase):
                 got = r.run("--sync")
                 self.assertUntouched(r, before, got, code=3)
                 self.assertIn("훅이 막음", got.stderr)
+
+    def test_merge_that_fails_halfway_names_what_is_left(self):
+        r = self.on_branch({"plugins/q/a.md": "x\n"})
+        r.on_main({"shared/s.py": "x\n", "plugins/p/new.md": "x\n"})
+        shared = os.path.join(r.work, "shared")
+        os.chmod(shared, 0o555)         # git 이 새 파일을 쓴 뒤 여기서 실패한다
+        self.addCleanup(os.chmod, shared, 0o755)
+        before = r.rev()
+        got = r.run("--sync")
+        self.assertEqual(got.returncode, 3, got.stdout + got.stderr)
+        self.assertEqual(r.rev(), before)
+        self.assertEqual(r.git("status", "--porcelain"), "?? plugins/p/new.md\n")
+        self.assertIn("plugins/p/new.md", got.stderr)
+        self.assertNotIn("그대로다", got.stderr)
+
+    def test_ignored_file_in_the_way_is_kept(self):
+        for mine, added in (("local.cfg", "local.cfg"), ("local", "local/x.cfg"), ("local/x.cfg", "local")):
+            with self.subTest(mine=mine, added=added):
+                r = self.on_branch({".gitignore": "/local*\n", "plugins/p/a.md": "내 것\n"}, self.new_repo())
+                r.write(mine, "사용자의 것\n")
+                r.on_main({added: "main 의 것\n", "plugins/p/a.md": "남의 것\n"})
+                before = r.rev()
+                got = r.run("--sync")
+                self.assertUntouched(r, before, got)
+                self.assertIn(mine, got.stderr)
+                self.assertEqual(r.read(mine), "사용자의 것\n")
+
+    def test_file_this_branch_stopped_tracking_is_not_in_the_way(self):
+        r = self.repo
+        r.branch("feature/a")
+        r.write(".gitignore", "/plugins/q/a.md\n")
+        r.git("rm", "-q", "--cached", "plugins/q/a.md")
+        r.commit("추적을 그만둠")
+        r.on_main({"plugins/p/a.md": "x\n"})
+        self.assertDone(r.run("--sync"))
+        self.assertEqual(r.read("plugins/q/a.md"), "# 처음\n")
 
     def test_unknown_default_branch(self):
         r = self.on_branch({"plugins/p/a.md": "x\n"})

@@ -64,11 +64,16 @@ def _merging():
     return _run("rev-parse", "-q", "--verify", "MERGE_HEAD")[0] == 0
 
 
+def _changed():
+    """커밋과 다른 파일. 추적하지 않는 파일도 센다. 무시되는 파일은 빼고."""
+    return [entry[3:] for entry in _names("status", "--porcelain", "-z", "--no-renames", "--untracked-files=normal")]
+
+
 # ── 시작하기 전 ──────────────────────────────────────────────────────────────
 
 def ready_branch():
     """고친 파일이 없고 합치는 중이 아닌 지금 브랜치의 이름. 아니면 Stop."""
-    left = [entry[3:] for entry in _names("status", "--porcelain", "-z", "--no-renames", "--untracked-files=normal")]
+    left = _changed()
     if left:
         raise Stop("커밋하지 않은 파일이 있다:\n" + _listed(left))
     if _merging():
@@ -114,36 +119,81 @@ def version_files(rev):
     return found
 
 
-def settle(main):
-    """(맞춘 글: 경로 → 글, 합칠 수 없는 파일: 경로 → 이유). HEAD 와 main 양쪽에 있는 파일만 본다."""
-    forks = [version_files(rev) for rev in git("merge-base", "--all", "HEAD", main).split()]
-    ours, theirs = version_files("HEAD"), version_files(main)
+def settle(name, main, forks):
+    """(맞춘 글: 경로 → 글, 맞출 수 없는 파일: 경로 → 이유). HEAD 와 main 양쪽에 있는 파일만 본다."""
+    sides = [("이 브랜치", "HEAD"), ("origin/" + name, main)] + [("갈라진 자리 " + rev[:9], rev) for rev in forks]
+    files = [version_files(rev) for _, rev in sides]
+    how = "이 파일을 고친다" if main in forks else "origin/%s 을 직접 합쳐 푼다" % name
     texts, stuck = {}, {}
-    for path in sorted(set(ours) & set(theirs)):
-        if ours[path] == theirs[path]:
+    for path in sorted(set(files[0]) & set(files[1])):
+        if files[0][path] == files[1][path]:
             continue
         is_log = CHANGELOG.fullmatch(path)
-        mine, main_text = git("cat-file", "blob", ours[path]), git("cat-file", "blob", theirs[path])
-        bases = [git("cat-file", "blob", fork[path]) if path in fork else ("" if is_log else "{}") for fork in forks]
+        mine, theirs, *bases = [git("cat-file", "blob", found[path]) if path in found else ("" if is_log else "{}")
+                                for found in files]
         try:
             if is_log:
-                texts[path] = changelog.sync(bases[0], mine, main_text, bases[1:])
-            elif mine == bases[0]:
-                texts[path] = main_text
-            elif version_of(mine) is not None and version_of(main_text) is not None:
-                texts[path] = merge_json(bases[0], mine, main_text)
+                texts[path] = changelog.sync(bases[0], mine, theirs, bases[1:])
+            elif all(base == mine for base in bases):
+                texts[path] = theirs
+            else:
+                broken = unreadable([whose for whose, _ in sides], [mine, theirs] + bases)
+                if broken:
+                    stuck[path] = broken
+                elif version_of(mine) is not None and version_of(theirs) is not None:
+                    texts[path] = merge_json(bases[0], mine, theirs, bases[1:])
         except changelog.PastEdited:
-            stuck[path] = "양쪽에서 바뀌어 스크립트가 합칠 수 없다"
+            stuck[path] = "양쪽에서 바뀌어 스크립트가 합칠 수 없다. " + how
         except JsonConflict as e:
-            stuck[path] = str(e)
+            stuck[path] = "%s. %s" % (e, how)
     return texts, stuck
+
+
+def unreadable(names, texts):
+    """JSON 으로 읽을 수 없는 첫 글의 주인과 이유. 없으면 None."""
+    for whose, text in zip(names, texts):
+        try:
+            version_of(text)
+        except JsonConflict as e:
+            return "%s 의 글: %s. 그 글을 고친다" % (whose, e)
+    return None
+
+
+def in_the_way(main, forks):
+    """main 이 새로 더하거나 고친, HEAD 에 없는 경로를 막는 추적하지 않는 파일. git 은 무시되는 파일을 말없이 덮는다."""
+    absent = set(_names("diff", "--name-only", "-z", "--no-renames", "--diff-filter=A", "HEAD", main))
+    coming = set()
+    for fork in forks:
+        coming |= absent & set(_names("diff", "--name-only", "-z", "--no-renames", fork, main))
+    if not coming:
+        return []
+    ignore_case = _run("config", "--type=bool", "core.ignorecase")[1].strip() == "true"
+    fold = str.casefold if ignore_case else str
+    coming = {fold(path) for path in coming}
+    folders = {parent for path in coming for parent in _parents(path)}
+    found = []
+    for path in _names("ls-files", "--others", "-z"):
+        own = fold(path.rstrip("/"))
+        if own in coming or own in folders or not coming.isdisjoint(_parents(own)):
+            found.append(path)
+    return found
+
+
+def _parents(path):
+    parts = path.split("/")
+    return ["/".join(parts[:n]) for n in range(1, len(parts))]
 
 
 def sync():
     branch = ready_branch()
     name, main = fetch_main(branch)
     head = git("rev-parse", "HEAD").strip()
-    texts, stuck = settle(main)
+    forks = git("merge-base", "--all", "HEAD", main).split()
+    blocking = in_the_way(main, forks)
+    if blocking:
+        raise Stop("origin/%s 이 더하는 파일의 자리에 git 이 추적하지 않는 파일이 있다. 합치면 덮인다:\n%s\n"
+                   "옮긴 뒤 다시 부른다." % (name, _listed(blocking)))
+    texts, stuck = settle(name, main, forks)
     try:
         merge = ("merge", "--no-ff", "--no-commit", main)
         code, out, err = _run(*merge)
@@ -152,10 +202,10 @@ def sync():
             raise _failed(merge, code, out, err)
         for path in conflicts:
             if path not in texts:
-                stuck.setdefault(path, "충돌")
+                stuck.setdefault(path, "충돌. origin/%s 을 직접 합쳐 푼다" % name)
         if stuck:
-            raise Stop("맞추지 못한 파일이 있다:\n%s\norigin/%s 을 직접 합쳐 이 파일을 풀고 커밋한 뒤 다시 부른다."
-                       % (_listed("%s — %s" % pair for pair in sorted(stuck.items())), name))
+            raise Stop("맞추지 못한 파일이 있다. 푼 뒤 다시 부른다:\n"
+                       + _listed("%s — %s" % pair for pair in sorted(stuck.items())))
         for path, text in texts.items():
             with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
                 fh.write(text)
@@ -163,7 +213,8 @@ def sync():
             git("add", "--", *texts)
         merging = _merging()
         if not merging and not _names("diff", "--cached", "--name-only", "-z"):
-            print("바뀐 것이 없다 — origin/%s(%s) 이 이미 들어 있고 판 파일도 맞다" % (name, main[:9]))
+            print("바뀐 것이 없다 — origin/%s(%s) 이 이미 들어 있고, 양쪽에 있는 CHANGELOG · plugin.json 에서 맞출 것을 찾지 못했다"
+                  % (name, main[:9]))
             return
         git("commit", "-q", "-m", ("chore(release): origin/%s 을 합치고 판 파일을 맞춘다" if merging
                                    else "chore(release): 판 파일을 origin/%s 에 맞춘다") % name)
@@ -175,19 +226,29 @@ def sync():
 
 
 def undo(head, paths):
-    """커밋하지 못한 합치기와 고쳐 쓴 파일을 되돌린다. 시작할 때 고친 파일이 없었으니 잃는 것이 없다."""
+    """커밋하지 못한 합치기와 고쳐 쓴 파일을 되돌리고, 부르기 전과 같은지 보고 알린다. 남은 파일은 지우지 않는다."""
     steps = []
     if paths:
         steps.append(("checkout", "-q", "HEAD", "--") + tuple(paths))   # 고쳐 쓴 파일이 남으면 --abort 가 거절한다
     if _merging():
         steps.append(("merge", "--abort"))
+    said = []
     for step in steps:
         code, out, err = _run(*step)
         if code:
-            print("되돌리지 못했다 — `git status` 로 남은 것을 본다. %s" % _failed(step, code, out, err), file=sys.stderr)
-            return
-    if _run("rev-parse", "HEAD")[1].strip() == head:
-        print("브랜치와 파일은 부르기 전 그대로다.", file=sys.stderr)
+            said.append("되돌리지 못했다: %s" % _failed(step, code, out, err))
+    try:
+        now, left = git("rev-parse", "HEAD").strip(), _changed()
+    except Unread as e:
+        said.append("부르기 전과 같은지 확인하지 못했다: %s" % e)
+    else:
+        if now != head:
+            said.append("끝 커밋이 %s 에서 %s 로 바뀌었다." % (head[:9], now[:9]))
+        if _merging():
+            said.append("아직 합치는 중이다(MERGE_HEAD 가 있다).")
+        if left:
+            said.append("커밋과 다른 파일이 남았다. 지우지 않았다:\n" + _listed(left))
+    print("\n".join(said) or "브랜치와 파일은 부르기 전 그대로다.", file=sys.stderr)
 
 
 def _listed(lines):
