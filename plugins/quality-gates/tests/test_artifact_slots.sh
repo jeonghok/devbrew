@@ -48,7 +48,7 @@ COMMON_SUBS=(--sub '<session-id>' "$SID" --sub '<대상 번호>' 1 --sub '<라�
 
 note "── session_fence"
 R="$TMP/r1"; mkrepo "$R"
-fence "$SETUP_MARK" "$TMP/setup.sh" --sub '<session-id>' "$SID"; assert_eq "$?" 0 "세션 폴더 펜스가 본문에 하나"
+fence "$SETUP_MARK" "$TMP/setup.sh" --sub '<session-id>' "$SID" --sub '<대상 번호>' 1; assert_eq "$?" 0 "세션 폴더 펜스가 본문에 하나"
 out="$(run_fence "$R" "$TMP/setup.sh" 2>"$TMP/setup.err")"; rc=$?
 assert_eq "$rc" 0 "세션 폴더 펜스 rc 0"
 assert_not_contains "$out$(cat "$TMP/setup.err")" "Quality Gates 를 시작한다" "no_start_line: qg 시작 줄을 내지 않는다"
@@ -56,18 +56,20 @@ AC="$R/.claude/quality-gates/$SID/artifact-critique"
 [ -d "$AC" ]; assert_eq "$?" 0 "몫 폴더 artifact-critique/ 가 세션 폴더 아래에 있다"
 [ -f "$R/.claude/quality-gates/$SID/result.md" ]; assert_eq "$?" 0 "세션 폴더에 마커 result.md 가 선다"
 printf 'keep\n' > "$AC/keep.txt"
-run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1
+fence "$SETUP_MARK" "$TMP/setup2.sh" --sub '<session-id>' "$SID" --sub '<대상 번호>' 2; run_fence "$R" "$TMP/setup2.sh" >/dev/null 2>&1
 [ -f "$AC/keep.txt" ]; assert_eq "$?" 0 "두 번째 대상의 펜스는 몫 폴더를 지우지 않는다(--ensure)"
+run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1
+[ -d "$AC" ] && [ ! -e "$AC/keep.txt" ]; assert_eq "$?" 0 "첫 대상의 펜스는 앞 비평의 파일을 지운다 — 비평자가 죽은 라운드에 앞 비평의 지적이 실리지 않는다"
 
 note "── setup_refusal_stops"
 R="$TMP/r2"; mkrepo "$R"
-fence "$SETUP_MARK" "$TMP/setup-bad.sh" --sub '<session-id>' 'bad id!'
+fence "$SETUP_MARK" "$TMP/setup-bad.sh" --sub '<session-id>' 'bad id!' --sub '<대상 번호>' 1
 run_fence "$R" "$TMP/setup-bad.sh" >"$TMP/bad.out" 2>"$TMP/bad.err"; rc=$?
 [ "$rc" -ne 0 ]; assert_eq "$?" 0 "세션 id 꼴 밖이면 rc ≠ 0 (rc=${rc})"
 assert_contains "$(cat "$TMP/bad.err")" "$STOP_LINE" "멈춤 줄"
 assert_contains "$(cat "$TMP/bad.err")" "허용 모양" "setup-qg.sh 의 사유를 그대로 보인다"
 [ ! -e "$R/.claude" ]; assert_eq "$?" 0 "몫 폴더 · 세션 폴더를 만들지 않는다"
-fence "$SETUP_MARK" "$TMP/setup-env.sh" --sub '<session-id>' "$SID"
+fence "$SETUP_MARK" "$TMP/setup-env.sh" --sub '<session-id>' "$SID" --sub '<대상 번호>' 1
 ( cd "$R" && CLAUDE_CODE_SESSION_ID=othersess0002 CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash "$TMP/setup-env.sh" ) >/dev/null 2>"$TMP/env.err"; rc=$?
 [ "$rc" -ne 0 ] && grep -q -F "$STOP_LINE" "$TMP/env.err"; assert_eq "$?" 0 "다른 세션 id 를 거절하면 멈춘다"
 [ ! -e "$R/.claude/quality-gates/$SID/artifact-critique" ]; assert_eq "$?" 0 "거절된 세션에 몫 폴더가 없다"
@@ -75,9 +77,9 @@ fence "$SETUP_MARK" "$TMP/setup-env.sh" --sub '<session-id>' "$SID"
 note "── merged_written_under_session"
 R="$TMP/r3"; mkrepo "$R"
 run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1
-printf 'findings:\n  - {agent: artifact-critic, category: logic, target_anchor: "#s1", severity: CRITICAL, summary: "gap A", proposed_fix: "fix A"}\n' > "$R/critic-1.yaml"
+printf 'findings:\n  - {agent: artifact-critic, category: logic, target_anchor: "#s1", severity: CRITICAL, summary: "gap A", proposed_fix: "fix A"}\n' > "$R/.claude/quality-gates/$SID/artifact-critique/critic-1-t1-r1.yaml"
 fence "$KEY_MARK" "$TMP/key.sh" "${COMMON_SUBS[@]}" \
-  --sub '<--findings critic-1.yaml … --findings critic-k.yaml [--findings "$TOP/.claude/quality-gates/$SID/codex/findings.yaml"]>' '--findings critic-1.yaml'
+  --sub '<--findings "$AC/critic-1-t${T}-r${R}.yaml" … --findings "$AC/critic-k-t${T}-r${R}.yaml" [--findings "$TOP/.claude/quality-gates/$SID/codex/findings-t${T}-r${R}.yaml"]>' '--findings "$AC/critic-1-t${T}-r${R}.yaml"'
 assert_eq "$?" 0 "2.5 펜스가 본문에 하나이고 자리표가 있다"
 run_fence "$R" "$TMP/key.sh" >"$TMP/key.out" 2>"$TMP/key.err"; assert_eq "$?" 0 "2.5 펜스 rc 0"
 AC="$R/.claude/quality-gates/$SID/artifact-critique"
@@ -86,7 +88,7 @@ grep -q 'dedup_key' "$M" 2>/dev/null; assert_eq "$?" 0 "병합 원본 merged-t1-
 [ -n "$(endval "$MS")" ]; assert_eq "$?" 0 "끝 값 사본 merged-t1-r1-slot.txt 의 끝 줄"
 [ "$(sed '$d' "$MS")" = "$(cat "$M")" ]; assert_eq "$?" 0 "사본 = 원본 + 끝 줄"
 assert_eq "$(grep -c 'qg-slot-end' "$M")" 0 "원본에는 끝 줄이 붙지 않는다(AC25)"
-( cd "$R" && python3 "$SYN" --phase key --findings critic-1.yaml 2>/dev/null ) > "$TMP/key-direct.yaml"
+( cd "$R" && python3 "$SYN" --phase key --findings "$AC/critic-1-t1-r1.yaml" 2>/dev/null ) > "$TMP/key-direct.yaml"
 cmp -s "$M" "$TMP/key-direct.yaml"; assert_eq "$?" 0 "merged_original_unchanged: 펜스가 쓴 병합 원본이 합성 첫째 걸음의 출력 그대로다 — 사본만 끝 줄을 갖는다(AC25)"
 assert_eq "$(find "$R" -name 'merged*.yaml' ! -path '*/.claude/*' | wc -l | tr -d ' ')" 0 "작업 폴더에 merged*.yaml 이 없다(AC2)"
 
@@ -104,14 +106,14 @@ assert_eq "$(git -C "$R" show --name-only --format= HEAD)" "doc.md" "라운드 �
 note "── codex_link_refused"
 L="$TMP/r4"; mkrepo "$L"; run_fence "$L" "$TMP/setup.sh" >/dev/null 2>&1
 CX="$L/.claude/quality-gates/$SID/codex"
-fence 'codex_review.py" start' "$TMP/start.sh" --sub '<session-id>' "$SID" --sub '<8 hex>' 0a1b2c3d --sub '<canonical>' "$L/doc.md"
+fence 'codex_review.py" start' "$TMP/start.sh" "${COMMON_SUBS[@]}" --sub '<8 hex>' 0a1b2c3d --sub '<canonical>' "$L/doc.md"
 assert_eq "$?" 0 "띄우기 펜스가 본문에 하나"
-mkdir "$TMP/linked"; echo mine > "$TMP/linked/prompt.md"; ln -s "$TMP/linked" "$CX"
+mkdir "$TMP/linked"; echo mine > "$TMP/linked/prompt-t1-r1.md"; ln -s "$TMP/linked" "$CX"
 assert_contains "$(DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 run_fence "$L" "$TMP/start.sh" 2>/dev/null)" "codex-review: FAILED run_dir_is_link" "링크면 실패로 멈춘다"
-assert_eq "$(cat "$TMP/linked/prompt.md")" "mine" "링크 너머의 파일이 그대로다"
+assert_eq "$(cat "$TMP/linked/prompt-t1-r1.md")" "mine" "링크 너머의 파일이 그대로다"
 rm -f "$CX"
 DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 run_fence "$L" "$TMP/start.sh" >/dev/null 2>&1
-[ -s "$CX/prompt.md" ]; assert_eq "$?" 0 "링크가 아니면 첫 글을 쓴다(양의 짝)"
+[ -s "$CX/prompt-t1-r1.md" ]; assert_eq "$?" 0 "링크가 아니면 첫 글을 쓴다(양의 짝)"
 
 note "── dispatch_path_tag"
 SF="$(cat "$S")"
@@ -123,7 +125,7 @@ assert_contains "$SF" 'QG_INPUT_UNREADABLE: <읽지 못한 경로>' "읽지 못�
 assert_contains "$SF" '--adversarial-response "$AC/adversarial-t${T}-r${R}.txt" --slot "$AC/merged-t${T}-r${R}-slot.txt"' "4 합성 펜스가 응답 전체와 칸 사본으로 대조한다"
 assert_contains "$SF" '--phase synth --findings "$AC/merged-t${T}-r${R}.yaml"' "4 합성 펜스는 병합 원본을 읽는다"
 assert_contains "$SF" '이번 라운드 adversarial 판정 실패(사유: `<degraded_reason>`<사유 괄호>) — 재시도 / 중단?' "판정 실패 질문에 사유 괄호 자리"
-assert_contains "$SF" '`verdicts.yaml` 에는 응답 안의 YAML 블록만 쓴다' "verdicts.yaml 은 블록만(판정 C-4)"
+assert_contains "$SF" '`verdicts-t<T>-r<R>.yaml` 에는 응답 안의 YAML 블록만 쓴다' "verdicts 는 블록만(판정 C-4)"
 
 note "── fences_end_to_end"
 fence "$RESP_MARK" "$TMP/resp-tpl.sh" "${COMMON_SUBS[@]}" --sub '<8 hex>' 0a1b2c3d >/dev/null
@@ -147,7 +149,8 @@ resp_fence "qg-slot-end: $v
 $BLOCK
 \`\`\`" "$BLOCK"; assert_eq "$?" 0 "응답 쓰기 펜스 rc 0"
 [ -f "$AC/adversarial-t1-r1.txt" ] && grep -q "qg-slot-end: $v" "$AC/adversarial-t1-r1.txt"; assert_eq "$?" 0 "응답 전체가 adversarial-t1-r1.txt 에"
-assert_eq "$(grep -c 'qg-slot-end' "$R/verdicts.yaml")" 0 "verdicts.yaml 에는 블록만(값 줄 없음)"
+assert_eq "$(grep -c 'qg-slot-end' "$AC/verdicts-t1-r1.yaml")" 0 "verdicts 에는 블록만(값 줄 없음)"
+assert_eq "$(git -C "$R" status --porcelain --untracked-files=all | grep -v '^?? \.claude/')" "" "펜스들이 작업 폴더에 파일을 남기지 않는다 — 다음 라운드의 codex 가 변경으로 읽는다"
 out="$(run_fence "$R" "$TMP/synth.sh" 2>/dev/null)"
 assert_contains "$out" "degraded: false" "끝 값을 적은 응답 — 판정이 쓰인다"
 assert_contains "$out" "adversarial_slot: ok" "대조 ok"

@@ -907,7 +907,7 @@ class ArtifactCritiqueSessionTest(unittest.TestCase):
         self.env["PYTHONDONTWRITEBYTECODE"] = "1"
         r = subprocess.run([sys.executable, str(self.ROOT / "tests" / "lib" / "skill_fence.py"),
                             str(self.ROOT / "skills" / "artifact-critique" / "SKILL.md"),
-                            'setup-qg.sh" --ensure --session-id', "--sub", "<session-id>", self.SID],
+                            'setup-qg.sh" --ensure --session-id', "--sub", "<session-id>", self.SID, "--sub", "<대상 번호>", "1"],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.fence = self.tmp / "fence.sh"

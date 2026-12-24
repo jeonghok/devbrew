@@ -5,7 +5,7 @@ description: >
   (doc / spec / plan / config / prose). Called as `/quality-gates:artifact-critique <path>` (more paths
   allowed, `--findings-only` for read-only) or on a natural-language critique intent ("이 설계문서 비평해줘").
   Critics (model picked by the tier module, strong floor; count chosen by the user, default 1) + adversarial (+ optional codex
-  co-reviewer) review read-only; the orchestrator fixes and commits each round, or a read-only
+  co-reviewer, which can write only in a throwaway copy) review; the orchestrator fixes and commits each round, or a read-only
   findings-only pass reports findings without editing. Bounded by max-rounds (the user opens more
   rounds at the cap) + stagnation. Not a code gate — code targets route to
   /quality-gates:quality-pipeline (one pipeline, one verdict).
@@ -44,8 +44,8 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git
 # Artifact Critique (`/quality-gates:artifact-critique`)
 
 비-코드 산출물 하나 이상을 대상으로 **비평 → 수정 → 재비평**을 자율 반복한다(「고치며 돌기」). 판정은
-산문이 아니라 결정론 헬퍼(§10 스키마 위 순수 함수)가 내리고, 리뷰어는 read-only이며
-수정·커밋은 이 오케스트레이터(writer)만 한다 (Law 2). 라운드마다 git 커밋으로 버저닝.
+산문이 아니라 결정론 헬퍼(§10 스키마 위 순수 함수)가 내리고, 리뷰어는 산출물을 고치지 못한다
+— 비평자와 반박자는 read-only 이고 codex 는 버릴 복사본에서만 쓴다. 수정·커밋은 이 오케스트레이터(writer)만 한다 (Law 2). 라운드마다 git 커밋으로 버저닝.
 「지적만 받기」(`--findings-only`)는 대상마다 한 라운드 비평만 받아 보고하고 편집 · 커밋을 하지 않는다.
 
 ## kill switch
@@ -188,14 +188,22 @@ artifact_max_rounds.sh
 qg 세션 폴더 아래 이 skill 몫 폴더(`artifact-critique/`)에 쓴다 — 라운드 커밋 · 변경 신호에 들지 않는다. 세션 폴더는
 qg 와 같은 시작 스크립트가 `--ensure` 로 얻는다(세션 마커 `result.md` 가 없으면 마커가 든 뼈대로 만들고, 있으면 그대로
 둔다 — 그래서 정리 · 다음 qg 시작과 수명이 같다). 시작 줄은 버리고 오류만 보인다. `<session-id>` 에는 이 세션의 id 를
-넣는다(아래 라운드 펜스들도 같다). 앞 실행이 남긴 codex 창을 닫을 수 있어 Bash 제한 시간을 600초(`timeout: 600000`)로 준다:
+넣는다(아래 라운드 펜스들도 같다). `T` 는 대상 번호(대상 목록의 차례, 1부터)다. 첫 대상이면 앞 실행이 남긴 codex 창을 닫고 앞 비평의 파일을
+지운다 — 그때 나오는 앞 실행의 답은 이 문서의 지적이 아니다. 닫지 못했으면 출력을 보이고 잇는다. Bash 제한 시간을 600초(`timeout: 600000`)로 준다:
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] 문서 비평의 세션 폴더를 얻지 못했다 — 이 대상의 비평을 멈춘다" >&2; exit 1; }
-SID="<session-id>"
+SID="<session-id>"; T=<대상 번호>
 "$QG/scripts/setup-qg.sh" --ensure --session-id "$SID" >/dev/null || { echo "[quality-gates] 문서 비평의 세션 폴더를 얻지 못했다 — 이 대상의 비평을 멈춘다" >&2; exit 1; }
-AC="$TOP/.claude/quality-gates/$SID/artifact-critique"
+RD="$TOP/.claude/quality-gates/$SID"; AC="$RD/artifact-critique"
+if [ "$T" = 1 ]; then
+  rm -rf -- "$AC"
+  if [ -d "$RD/codex" ] && [ ! -L "$RD/codex" ]; then
+    ( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" close --now --run-dir "$RD/codex" ); echo "앞 실행의 codex 닫기 rc=$?"
+    find "$RD/codex" -type f \( -name 'prompt-t*' -o -name 'findings-t*' \) -exec rm -f {} +
+  fi
+fi
 mkdir -p "$AC" || { echo "[quality-gates] 문서 비평의 세션 폴더를 얻지 못했다 — 이 대상의 비평을 멈춘다" >&2; exit 1; }
 echo "artifact-critique-dir: $AC"
 ```
@@ -213,7 +221,8 @@ echo "artifact-critique-dir: $AC"
 
 **1. critic** — `artifact-critic` 을 비평자 `<k>` 명(E3 에서 정한 수, 기본 1)만큼 나란히 디스패치(read-only). 각
    프롬프트에 frozen `project_dir` + 그 대상의 E2c 인가 `canonical` 경로(raw `<path>` 아님 — symlink escape 봉쇄)
-   스레딩. i 번째 비평자의 `findings:` YAML을 scratch `critic-<i>.yaml`에 저장(i = 1..`<k>`).
+   스레딩. i 번째 비평자의 `findings:` YAML을 `$AC/critic-<i>-t<T>-r<R>.yaml` 에 저장(i = 1..`<k>`, `$AC` 는 0 이 낸 폴더,
+   `R` 은 라운드 번호) — 작업 폴더에 두면 다음 라운드의 codex 가 리뷰할 변경으로 읽는다.
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -237,9 +246,11 @@ Agent({
 **2. codex co-reviewer (쓸 수 있으면 부른다)** — `${CLAUDE_PLUGIN_ROOT}/references/codex-review.md` 를 읽고 그 절차를 따른다
 (도중에 맥락을 잃었으면 다시 읽는다). 라운드마다 `start` 를 부르고 비평자와 나란히 돌린다. 절차에 줄 것:
 
-- `<run-dir>` 은 `$RD/codex`, `<목록>` 은 `$RD/codex/findings.yaml` 이다. 대상과 라운드를 차례로 돌므로 모두 이 폴더 하나를 쓴다.
+- `<run-dir>` 은 `$RD/codex` 하나이고, `<목록>` 은 라운드마다 다른 `$RD/codex/findings-t<T>-r<R>.yaml` 이다. 이번 라운드에 `start` 를
+  불렀으면 `prompt-t<T>-r<R>.md` 가 있다. 없으면 `wait` 펜스가 `FAILED not_started` 를 낸다 — 띄우기 펜스부터 돈다.
 - 담을 커밋은 펜스가 지금의 작업 폴더를 담아 만든다. 견줄 커밋은 없다.
-- 첫 글의 문서 경로는 펜스가 적는다 — 복사본에 있으면 그 안의 경로, 없으면(git 이 무시하는 파일) 원본의 절대 경로다.
+- 첫 글의 문서 경로는 펜스가 적는다 — 복사본에 있으면 그 안의 경로, 없으면(git 이 무시하는 파일, `.agents` · `.codex` 아래) 원본의 절대
+  경로다. 커밋하지 않은 `.env` · `.env.*` 는 codex 가 어디서도 읽지 못해 띄우지 않는다(`FAILED doc_not_readable`).
   나머지 글만 `<첫 글의 나머지>` 에 쓴다. 앞 라운드의 지적이나 결론은 적지 않는다.
 
 값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 네 자리에 넣는다.
@@ -249,20 +260,30 @@ Agent({
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — 이 대상의 비평을 멈춘다." >&2; exit 1; }
 RD="$TOP/.claude/quality-gates/<session-id>"
+T=<대상 번호>; R=<라운드 번호>
+case "$T" in ''|*[!0-9]*) echo "[quality-gates] 대상 번호는 숫자다" >&2; exit 2 ;; esac
+case "$R" in ''|*[!0-9]*) echo "[quality-gates] 라운드 번호는 숫자다" >&2; exit 2 ;; esac
 if [ -L "$RD/codex" ]; then echo "[quality-gates] $RD/codex 가 링크다 — 링크 너머에 쓰지 않으려고 codex 를 띄우지 않는다" >&2; echo "codex-review: FAILED run_dir_is_link"; exit 1; fi
 mkdir -p "$RD/codex"
 IFS= read -r DOC <<'QG_CODEX_DOC_<8 hex>'
 <canonical>
 QG_CODEX_DOC_<8 hex>
+[ -f "$DOC" ] || { echo "[quality-gates] 리뷰할 문서가 없다: '$DOC' — <canonical> 자리를 채워 다시 돌린다" >&2; echo "codex-review: FAILED doc_missing"; exit 1; }
 COMMIT="$("$QG/scripts/seal-worktree.sh" seal "<session-id>")"
 REL="${DOC#"$TOP"/}"
-[ -n "$COMMIT" ] && git -C "$TOP" cat-file -e "$COMMIT:$REL" 2>/dev/null && DOC="$REL (이 폴더 기준)"
+case "/$(printf '%s' "$REL" | tr '[:upper:]' '[:lower:]')/" in
+  */.agents/*|*/.codex/*) AT="" ;;   # 복사본에서 빠진다
+  */.env/*|*/.env.*) AT=HEAD ;;      # 커밋한 것만 복사본에 있다
+  *) AT="$COMMIT" ;;
+esac
+if [ -n "$AT" ] && git -C "$TOP" cat-file -e "$AT:$REL" 2>/dev/null; then DOC="$REL (이 폴더 기준)"
+elif [ "$AT" = HEAD ]; then echo "[quality-gates] '$REL' 은 커밋하지 않은 .env 파일이라 codex 가 읽을 수 없다" >&2; echo "codex-review: FAILED doc_not_readable"; exit 1; fi
 { printf '리뷰할 문서: %s\n\n' "$DOC"; cat <<'QG_CODEX_PROMPT_<8 hex>'
 <첫 글의 나머지>
 QG_CODEX_PROMPT_<8 hex>
-} > "$RD/codex/prompt.md"
-( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$RD/codex/prompt.md" \
-  --run-dir "$RD/codex" --out "$RD/codex/findings.yaml" --session "<session-id>" ); echo "codex rc=$?"
+} > "$RD/codex/prompt-t${T}-r${R}.md"
+( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$RD/codex/prompt-t${T}-r${R}.md" \
+  --run-dir "$RD/codex" --out "$RD/codex/findings-t${T}-r${R}.yaml" --session "<session-id>" ); echo "codex rc=$?"
 ```
 
 `start` 를 불렀으면 판결이 무엇이든 그 대상이 끝날 때 「codex 창 닫기」 펜스를 돌린다. `STARTED` 면 비평자를 부르고, 아래 펜스를 배경으로 돌린다:
@@ -271,15 +292,21 @@ QG_CODEX_PROMPT_<8 hex>
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — 이 대상의 비평을 멈춘다." >&2; exit 1; }
 RD="$TOP/.claude/quality-gates/<session-id>"
+T=<대상 번호>; R=<라운드 번호>
+case "$T" in ''|*[!0-9]*) echo "[quality-gates] 대상 번호는 숫자다" >&2; exit 2 ;; esac
+case "$R" in ''|*[!0-9]*) echo "[quality-gates] 라운드 번호는 숫자다" >&2; exit 2 ;; esac
+[ -f "$RD/codex/prompt-t${T}-r${R}.md" ] || { echo "[quality-gates] 이번 라운드의 codex 를 아직 띄우지 않았다 — 남아 있는 답은 앞 실행의 것이라 받지 않는다" >&2; echo "codex-review: FAILED not_started"; exit 1; }
 ( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" wait --run-dir "$RD/codex" ); echo "codex rc=$?"
 ```
 
-`DONE` 이면 지적을 `$RD/codex/findings.yaml` 에 옮긴다 — `findings:` 목록과 `meta:` 를 둔다. 항목의 칸과 값은 비평자와 같고
+`DONE` 이면 지적을 이번 라운드의 `<목록>` 에 옮긴다 — `findings:` 목록과 `meta:` 를 두고, `meta:` 에는 `raw: <DONE 이 댄 원문 파일>` 도 적는다. 항목의 칸과 값은 비평자와 같고
 (`${CLAUDE_PLUGIN_ROOT}/agents/artifact-critic.md` 의 출력 꼴) `agent:` 는 `codex-reviewer` 다.
 
 codex 의 지적을 쓰지 못하는 경우는 둘이고, 서로 다른 줄로 알린다. 둘 다 비평자만으로 라운드를 잇는다:
 
-- `UNAVAILABLE <사유>` — 이 환경에서 codex 를 쓰지 않는다. 실패가 아니다: `> [quality-gates] codex 미가용(<사유>) — codex 없이 비평자만으로 비평.`
+- `UNAVAILABLE <사유>` — 이 환경에서 codex 를 쓰지 않는다. 실패가 아니다. 판결 줄을 잃었으면 `<목록>` 의 `reason` 이 `not_installed` ·
+  `auth_missing` · `hc_missing` · `killswitch_config_…` · `kill_switch` · `inside_codex_sandbox` 인지로 안다(`hc_missing` 은 `run-*.json` 에
+  `"closed": false` 가 있으면 실패다): `> [quality-gates] codex 미가용(<사유>) — codex 없이 비평자만으로 비평.`
 - 그 밖에 판결이 `FAILED` 거나, 목록 파일이 없거나 0바이트거나, `codex_failed: true` 거나, 그 키를 읽을 수 없다 — 실패다. 「지적 없음」으로 읽지 않는다:
   `> [quality-gates] codex 리뷰 실패(<사유>) — degraded, codex 없이 비평자만으로 비평.`
 
@@ -298,11 +325,11 @@ case "$T" in ''|*[!0-9]*) echo "[quality-gates] 대상 번호는 숫자다" >&2;
 case "$R" in ''|*[!0-9]*) echo "[quality-gates] 라운드 번호는 숫자다" >&2; exit 2 ;; esac
 [ -d "$AC" ] || { echo "[quality-gates] 문서 비평의 세션 폴더를 얻지 못했다 — 이 대상의 비평을 멈춘다(몫 폴더 없음 — 0 의 펜스를 먼저 돈다)" >&2; exit 1; }
 M="$AC/merged-t${T}-r${R}.yaml"
-python3 "$QG/scripts/synthesize_artifact_findings.py" --phase key <--findings critic-1.yaml … --findings critic-k.yaml [--findings "$TOP/.claude/quality-gates/$SID/codex/findings.yaml"]> > "$M" || exit
+python3 "$QG/scripts/synthesize_artifact_findings.py" --phase key <--findings "$AC/critic-1-t${T}-r${R}.yaml" … --findings "$AC/critic-k-t${T}-r${R}.yaml" [--findings "$TOP/.claude/quality-gates/$SID/codex/findings-t${T}-r${R}.yaml"]> > "$M" || exit
 python3 -I "$QG/scripts/qg_nonce.py" attach "$M" "$AC/merged-t${T}-r${R}-slot.txt" || exit
 ```
 
-자리표는 비평자마다 `--findings critic-<i>.yaml` 하나씩이고, `[--findings …/codex/findings.yaml]` 은 이번 라운드의 마지막 판결이 `DONE` 이고 그 파일이 `codex_failed: false` 일 때만 싣는다 — 목록을 비우지 못해 실패했으면 앞 라운드의 것이 남아 있을 수 있다. 병합 원본의 각 finding은 `dedup_key`를 갖는다(다음 단계 adversarial가 echo). 펜스가 0 이 아니면 그 라운드의 반박자를
+자리표는 비평자마다 `--findings` 하나씩이고, 대괄호 안(codex 의 목록)은 이번 라운드의 마지막 판결이 `DONE` 이고 그 파일이 `codex_failed: false` 일 때만 싣는다. 병합 원본의 각 finding은 `dedup_key`를 갖는다(다음 단계 adversarial가 echo). 펜스가 0 이 아니면 그 라운드의 반박자를
 부르지 않고 4 의 합성도 돌리지 않는다 — 출력을 보이고 4 의 판정 실패 질문으로 간다. 그때 질문의 `<degraded_reason>` 자리는
 `findings_load` 이고 `<사유 괄호>` 는 비운다(병합 단계가 실패했다).
 
@@ -336,7 +363,7 @@ Agent({
 ```
 
 **응답 쓰기.** 반박자 응답 전체를 글자 그대로 몫 폴더의 `adversarial-t<T>-r<R>.txt` 에 쓴다 — 4 의 합성기가 그 글에서
-끝 값을 찾는다. `verdicts.yaml` 에는 응답 안의 YAML 블록만 쓴다 — 블록 밖 글(`qg-slot-end:` 줄 포함)과 펜스 줄은 넣지
+끝 값을 찾는다. 같은 폴더의 `verdicts-t<T>-r<R>.yaml` 에는 응답 안의 YAML 블록만 쓴다 — 블록 밖 글(`qg-slot-end:` 줄 포함)과 펜스 줄은 넣지
 않는다(합성기가 그 파일 전체를 YAML 로 읽는다). 값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를
 먼저 돌려 나온 8자를 아래 `<8 hex>` 네 자리에 넣는다. 반박자가 죽어 응답이 없으면 두 몸을 빈 줄로 둔다:
 
@@ -351,7 +378,7 @@ case "$R" in ''|*[!0-9]*) echo "[quality-gates] 라운드 번호는 숫자다" >
 cat > "$AC/adversarial-t${T}-r${R}.txt" <<'QG_ADV_RESP_<8 hex>'
 <반박자 응답 전체 — 글자 그대로. 응답이 없으면 빈 줄>
 QG_ADV_RESP_<8 hex>
-cat > verdicts.yaml <<'QG_ADV_VERDICTS_<8 hex>'
+cat > "$AC/verdicts-t${T}-r${R}.yaml" <<'QG_ADV_VERDICTS_<8 hex>'
 <응답 안의 YAML 블록 본문만 — 블록 밖 글(qg-slot-end: 줄 포함)과 펜스 줄은 넣지 않는다. 블록이 없으면 빈 줄>
 QG_ADV_VERDICTS_<8 hex>
 ```
@@ -366,7 +393,7 @@ T=<대상 번호>; R=<라운드 번호>
 case "$T" in ''|*[!0-9]*) echo "[quality-gates] 대상 번호는 숫자다" >&2; exit 2 ;; esac
 case "$R" in ''|*[!0-9]*) echo "[quality-gates] 라운드 번호는 숫자다" >&2; exit 2 ;; esac
 [ -d "$AC" ] || { echo "[quality-gates] 문서 비평의 세션 폴더를 얻지 못했다 — 이 대상의 비평을 멈춘다(몫 폴더 없음 — 0 의 펜스를 먼저 돈다)" >&2; exit 1; }
-python3 "$QG/scripts/synthesize_artifact_findings.py" --phase synth --findings "$AC/merged-t${T}-r${R}.yaml" --adversarial verdicts.yaml --adversarial-response "$AC/adversarial-t${T}-r${R}.txt" --slot "$AC/merged-t${T}-r${R}-slot.txt"
+python3 "$QG/scripts/synthesize_artifact_findings.py" --phase synth --findings "$AC/merged-t${T}-r${R}.yaml" --adversarial "$AC/verdicts-t${T}-r${R}.yaml" --adversarial-response "$AC/adversarial-t${T}-r${R}.txt" --slot "$AC/merged-t${T}-r${R}-slot.txt"
 ```
 
 출력에서 `converged` / `degraded` / `degraded_reason` / `unadjudicated` / `kept_*` /
@@ -465,7 +492,8 @@ RD="$TOP/.claude/quality-gates/<session-id>"
 「이상 없음」처럼 깨끗하게 읽히게 쓰지 않는다.
 
 종료(수렴 / max-rounds / stagnation / 지적만 받기 / NEEDS_RESOLUTION-중단 / 세션 폴더를 얻지 못해 멈춤) 시 반드시 출력 — 대상이 여럿이면 대상마다:
-- **라운드 히스토리**: 라운드별 비평자 수 · kept 요약 + 각 커밋 SHA(지적만 받기는 커밋 없음) + 추가 라운드 승인 줄.
+- **라운드 히스토리**: 라운드별 비평자 수 · kept 요약 + 각 커밋 SHA(지적만 받기는 커밋 없음) + 추가 라운드 승인 줄 + codex 의 원문 파일 경로와
+  옮긴 지적 수(그 라운드의 `<목록>` 에 있다) 또는 돌지 못한 사유.
 - **종료 사유**: converged / max_rounds(N) / stagnant(reason) / findings_only / needs_resolution. 세션 폴더를 얻지 못해 멈춘 대상(루프 0)은 새 사유 값을 만들지 않고 그 멈춤 줄을 그대로 싣는다.
 - **잔여 kept 집합**(중단 · 지적만 받기 시): 마지막 라운드의 미해소 CRITICAL/IMPORTANT(지적만 받기는 SUGGESTION 도).
 - **판정 못 한 지적**(`unadjudicated > 0` 일 때, 모드 무관): `판정 못 한 지적 <N>건` 한 줄과 마지막 라운드의
