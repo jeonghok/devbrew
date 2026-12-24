@@ -907,14 +907,14 @@ def agent_worktree(root, name: str, cell: str) -> Optional[Path]:
 
 
 def record_worktree(root, roadmap: str, session: str, row: dict, path: Path, tmp: Optional[str],
-                    pid: Optional[str] = None, keep_cell: bool = False) -> None:
-    """담당자 줄 row 의 워크트리 path(`agent_worktree` 가 낸 것)를 worktree 칸 · 자원 줄 · 주인 기록에 적는다. keep_cell 이면 칸은
-    받은 대로 둔다. pid 는 `owner_record.assign` 과 같다. 어떤 실패도 표준 오류 한 줄이고, 장부에 적지 못해도 주인 기록은 적는다."""
+                    pid: Optional[str] = None) -> None:
+    """담당자 줄 row 의 워크트리 path(`agent_worktree` 가 낸 것)를 worktree 칸 · 자원 줄 · 주인 기록에 적는다. pid 는
+    `owner_record.assign` 과 같다. 어떤 실패도 표준 오류 한 줄이고, 장부에 적지 못해도 주인 기록은 적는다."""
     where = str(path)
 
     def change(data):
         for r in data[AGENTS]:
-            if r == row and not keep_cell:
+            if r == row:
                 r["worktree"] = where
         if not any(owner_record.same_folder(r["경로"], where) for r in data[RESOURCES]):
             data[RESOURCES].append({"종류": "worktree", "경로": where, "에픽": row["에픽"], "용도": row["일"], "만든 때": now()})
@@ -926,21 +926,31 @@ def record_worktree(root, roadmap: str, session: str, row: dict, path: Path, tmp
     owner_record.assign(root, path, roadmap, row["에픽"], row["일"], pid, tmp, row["이름"])
 
 
+def _names_a_place(cell: str) -> bool:
+    """worktree 칸이 스스로 자리를 대나 — 절대경로나 `<서버>:<경로>`. `agent 격리 worktree` 같은 글은 아니다."""
+    return os.path.isabs(cell) or re.match(r"[^\s:/]+:\S", cell) is not None
+
+
 def _record_agent_seat(root, a, row: dict, replaced: list) -> None:
-    """방금 적은 담당자 줄의 워크트리를 찾아 적는다. 이름과 칸으로 찾지 못하면 그 줄이 바꾼 줄들(replaced)의 칸으로 찾는다 — 이어
-    부른 담당자의 끝난 번호가 기록에 남지 않게 한다. 등록은 이미 끝났다 — 어떤 실패도 그것을 되돌리거나 막지 않는다."""
+    """방금 적은 담당자 줄의 워크트리를 찾아 적는다. 등록은 이미 끝났다 — 어떤 실패도 그것을 되돌리거나 막지 않는다.
+
+    이름과 칸으로 찾지 못했고 칸이 자리를 대지 않으면, 그 줄이 바꾼 줄들(replaced)의 칸으로 찾는다 — 이어 부른 담당자의 끝난
+    번호가 기록에 남지 않게 한다. 칸이 다른 자리를 대면 옮긴 것이라 떠난 자리에는 아무것도 적지 않는다."""
     try:
-        cell = row["worktree"]
-        path, keep_cell = agent_worktree(root, row["이름"], cell), False
-        before = [r["worktree"] for r in reversed(replaced) if os.path.isabs(r["worktree"])]
-        if path is None:
+        lost, path = None, agent_worktree(root, row["이름"], row["worktree"])
+        if path is None and not _names_a_place(row["worktree"]):
+            before = [r["worktree"] for r in reversed(replaced) if os.path.isabs(r["worktree"])]
             path = next(filter(None, (agent_worktree(root, row["이름"], c) for c in before)), None)
-            keep_cell = os.path.isabs(cell) or re.match(r"[^\s:/]+:\S", cell) is not None   # 다른 자리나 `<서버>:<경로>` 를 댔다
+            if path is not None:
+                print("[spec-distill] 받은 칸에 자리가 없어 같은 등록의 앞 줄에 적힌 워크트리로 적는다: %s" % path, file=sys.stderr)
+            else:   # 워크트리였다는 증거는 등록할 때 함께 적은 자원 줄이다
+                known = {r["경로"] for r in load(root, a.roadmap)[RESOURCES] if r["종류"] == "worktree"} if before else ()
+                lost = next((c for c in before if c in known), None)
         if path is not None:
-            record_worktree(root, a.roadmap, a.session, row, path, a.tmp, keep_cell=keep_cell)
-        elif before:
+            record_worktree(root, a.roadmap, a.session, row, path, a.tmp)
+        elif lost is not None:
             print("[spec-distill] 담당자의 워크트리를 찾지 못해 주인 기록을 새로 고치지 않았다 — 앞서 적힌 자리: %s%s"
-                  % (before[0], " · 받은 임시 폴더도 적지 않았다: %s" % a.tmp if a.tmp else ""), file=sys.stderr)
+                  % (lost, " · 받은 임시 폴더도 적지 않았다: %s" % a.tmp if a.tmp else ""), file=sys.stderr)
         elif a.tmp:
             print("[spec-distill] 담당자의 워크트리를 찾지 못해 임시 폴더의 짝을 적지 않았다: %s" % a.tmp, file=sys.stderr)
     except Exception as exc:

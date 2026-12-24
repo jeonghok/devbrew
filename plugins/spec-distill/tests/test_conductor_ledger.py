@@ -2183,7 +2183,8 @@ class RegisterWorktree(Repo):
         self.register("qg-a1 · A1 · qg 리뷰 · %s · t" % wt)
         self.assertIn("지울 것 — %s\n" % wt, self.sweep())
         self.env(CLAUDE_PID=str(os.getpid()))
-        self.assertEqual(self.register("qg-a1 · A1 · qg 리뷰 · agent 격리 worktree · t2")[1], "")
+        _out, err = self.register("qg-a1 · A1 · qg 리뷰 · agent 격리 worktree · t2")
+        self.assertEqual((len(err.splitlines()), str(wt) in err), (1, True), err)   # 이름을 다시 쓴 새 담당자면 리더가 알아챈다
         self.assertNotIn("지울 것", self.sweep())
         self.assertEqual(self.agents(), [("qg-a1", "A1", "qg 리뷰", str(wt), "t2")])
         self.assertEqual(self.owners()["agent-ab12"]["pid"], str(os.getpid()))
@@ -2202,17 +2203,54 @@ class RegisterWorktree(Repo):
         self.assertEqual((len(err.splitlines()), str(wt) in err, "/t/a" in err), (1, True, True), err)
         self.assertEqual((self.owners(), self.agents()[0][3]), (before, "-"))
         self.assertEqual(self.register(cells % "-")[1], "")   # 바꾼 줄에 경로가 없다
+        self.register(cells % wt)
+        self.assertEqual(self.register(cells % wt)[1], "")   # 새 칸이 스스로 자리를 댄다
 
-    def test_add_again_elsewhere_keeps_the_new_cell(self):   # 담당자가 옮겼다 — 칸이 대는 자리를 옛 경로로 바꾸지 않는다
-        wt = self.wt("../wt").resolve()
-        self.register("s1 · A1 · 구현 · %s · t" % wt)
-        self.env(CLAUDE_PID="77")
-        self.register("s1 · A1 · 구현 · srv:/x/y · t")
-        self.assertEqual([a[3] for a in self.agents()], ["srv:/x/y"])
-        self.assertEqual(self.owners()["wt"]["pid"], "77")
-        self.register("s1 · A1 · 구현 · %s · t" % wt)
-        self.register("s1 · A1 · 구현 · %s · t" % self.w)
-        self.assertEqual([a[3] for a in self.agents()], [str(self.w)])
+    def test_add_again_elsewhere_leaves_the_old_seat(self):   # 담당자가 옮겼다 — 떠난 자리에 새 폴더의 짝을 적지 않는다
+        plain = self.t / "plain"
+        plain.mkdir()
+        self.env(CLAUDE_PID=self.dead)
+        for n, cell in enumerate((None, plain, self.w, "srv:/x/y")):   # 맨 앞은 양성 대조 — 그 자리에 다시 등록하면 짝이 적힌다
+            with self.subTest(cell=cell):
+                name = "agent-ab%d" % n
+                wt, tmp = self.wt("%s/%s" % (self.HOME, name), "-b", "worktree-" + name), self.pair(name)
+                self.register("qg-%d · A1 · qg 리뷰 · %s · t" % (n, wt))
+                owners, resources = self.owners(), self.resources()
+                _out, err = self.register("qg-%d · A1 · qg 리뷰 · %s · t2" % (n, cell or wt), "--tmp", tmp)
+                got = self.sweep()
+                if cell is None:
+                    self.assertIn("지울 것 — 임시 폴더 %s\n" % tmp, got)
+                    continue
+                self.assertNotIn(tmp, got)
+                self.assertEqual((len(err.splitlines()), tmp in err), (1, True), err)
+                self.assertEqual((self.owners(), self.resources()), (owners, resources))
+                self.assertEqual(self.agents()[-1][3], str(cell))
+
+    def test_add_again_elsewhere_leaves_the_next_workers_record(self):
+        self.env(CLAUDE_PID=self.dead)
+        for n, taken in enumerate((False, True)):   # 앞의 것은 양성 대조 — 떠난 qg 의 기록만 남았으면 거둔다
+            with self.subTest(taken=taken):
+                name = "epic-a%d" % n
+                wt, tmp = self.wt("%s/%s" % (self.HOME, name)), self.pair(name)
+                self.register("q%d · A1 · qg 리뷰 · %s · t" % (n, wt))
+                if taken:
+                    self.register("impl · A1 · 구현 · %s · t" % wt, "--tmp", tmp)
+                before = self.owners()
+                _out, err = self.register("q%d · A1 · qg 리뷰 · srv:/x/y · t2" % n)
+                after = self.owners()
+                sh(self.w, "worktree", "remove", str(wt))
+                (self.assertNotIn if taken else self.assertIn)("뺄 기록 — %s\n" % name, self.sweep())
+                self.assertEqual((after, err), (before, ""))
+
+    def test_add_again_without_a_path_after_a_place_that_was_no_worktree(self):   # 새로 고칠 주인 기록이 처음부터 없다
+        plain = self.t / "plain"
+        plain.mkdir()
+        for n, cell in enumerate((plain, self.w, self.t / "nope")):
+            for again in (cell, "-"):
+                with self.subTest(cell=str(cell), again=str(again)):
+                    self.register("s%d · A1 · 구현 · %s · t" % (n, cell))
+                    self.assertEqual(self.register("s%d · A1 · 구현 · %s · t2" % (n, again))[1], "")
+        self.assertEqual((self.resources(), self.owners()), ([], {}))
 
     def test_add_same_agent_with_other_work_keeps_both_rows(self):
         for cells in ("a1 · A1 · 계획 · - · t", "a1 · A1 · 구현 · - · t", "a1 · A2 · 구현 · - · t", "a2 · A1 · 구현 · - · t"):
