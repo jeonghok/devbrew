@@ -7,7 +7,8 @@
 `detect_codex.sh` · `qg-worktree.sh`)는 링크를 풀지 않고 부른 자리에서 찾는다 — 플러그인마다 다른 값이다.
 
 표준 출력의 마지막 줄이 판결이다. 사람이 볼 까닭은 표준 오류로 낸다.
-  STARTED <창 이름> 0 · FAILED <사유> 1 · 잘못된 인자 2 · UNAVAILABLE <사유>, SKIPPED 3
+  STARTED <창 이름>, DONE <원문 경로> 0 · FAILED <사유> 1 · 잘못된 인자 2 · UNAVAILABLE <사유>, SKIPPED 3
+  PENDING answer 4 — 아직이다. 같은 명령을 다시 부른다
 """
 from __future__ import annotations
 
@@ -36,6 +37,10 @@ COPY_TIMEOUT = 540     # 복사본을 만들고 지우는 초. 큰 레포는 1�
 RECORD_WAIT = 30       # 띄운 뒤 세션 기록을 기다리는 초
 CLOSE_WAIT = 30        # 창이 끝나기를 기다리는 초
 POLL = 0.3
+WAIT_LIMIT = 540       # `wait` 한 번이 기다리는 초. 부르는 도구는 한 번에 10분까지다
+WAIT_POLL = 2
+WINDOW_TIMEOUT = 10    # `wait` 가 창을 한 번 묻는 초. hc 가 멈춰도 10분을 넘기지 않게 짧다
+TURN_LIMIT = 3600      # 첫 답을, 그리고 답이 온 뒤에 도는 턴을 기다리는 초
 STALE_AFTER = 86400    # 다른 세션이 남긴 실행을 치우는 나이(초)
 TMP_BASE = os.path.realpath("/tmp")   # 전용 임시 폴더의 자리. codex 가 받지 않는 `*` · `?` · `[` 가 없고, 지울 때 자리를 견줄 수 있다
 HC_MISSING = "herdr-core 의 hc 명령이 없다. 설치: https://github.com/herdrdev/herdr-core"
@@ -74,7 +79,7 @@ class Run:   # run-<id>.json 에 그대로 저장한다
     read_only: bool
     web: bool
     record: str = ""
-    succeeded: bool = False
+    answers: int = 0   # 원문 파일에 쌓은 답의 수. 하나라도 있으면 성공한 실행이다
     failed: str = ""
     closed: bool = False
 
@@ -430,10 +435,14 @@ def _write(path: Path, text: str) -> None:
         raise
 
 
+def _failure_text(reason: str) -> str:
+    clean = " ".join("".join(c if c.isprintable() else " " for c in reason).split())
+    return "meta:\n  codex_failed: true\n  reason: %s\n" % json.dumps(clean, ensure_ascii=False)
+
+
 def write_failure(out: Path, reason: str) -> None:
     """목록 자리에 실패 표시만 쓴다. `findings:` 를 쓰면 하류가 「지적 0건인 정상 결과」 로 읽는다(§6)."""
-    clean = " ".join("".join(c if c.isprintable() else " " for c in reason).split())
-    text = "meta:\n  codex_failed: true\n  reason: %s\n" % json.dumps(clean, ensure_ascii=False)
+    text = _failure_text(reason)
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
         _write(out, text)
@@ -462,8 +471,8 @@ def _tmp_path(run_id: str) -> str:
 
 
 def _load_run(path: Path) -> Run:
-    """상태 파일 하나. 리뷰 대상 레포가 심은 파일일 수 있어, 창 · 복사본 · 임시 폴더 · 상태 파일의 자리가
-    모두 이 실행 id 의 것이 아니면 받지 않는다 — 그래야 다른 창을 끝내거나 다른 폴더를 지우지 않는다.
+    """상태 파일 하나. 리뷰 대상 레포가 심은 파일일 수 있어, 창 · 복사본 · 임시 폴더 · 상태 파일 · 원문의 자리가
+    모두 이 실행 id 의 것이 아니면 받지 않는다 — 그래야 다른 창을 끝내거나 다른 폴더를 지우거나 다른 파일에 쓰지 않는다.
     복사본이 이 레포의 것인지는 지울 때 `qg-worktree.sh remove` 가 본다."""
     try:
         run = Run(**json.loads(path.read_text(encoding="utf-8")))
@@ -471,6 +480,7 @@ def _load_run(path: Path) -> Run:
         raise Stop("state_unreadable", str(path)) from exc
     typed = all(type(getattr(run, f.name)).__name__ == f.type for f in fields(run))
     if not (typed and re.fullmatch(r"[0-9a-f]{8}", run.run_id) and _state_path(run) == path
+            and Path(run.raw).name == "raw-%s.md" % run.run_id
             and run.window == "codex-review-" + run.run_id and run.tmp == _tmp_path(run.run_id)
             and re.fullmatch(r"/.*/\.claude/worktrees/qg-codex-[A-Za-z0-9_-]{1,8}-" + run.run_id, run.copy, re.S)):
         raise Stop("state_unreadable", str(path))
@@ -486,9 +496,9 @@ def load_runs(run_dir: Path) -> list:
     return sorted((_load_run(p) for p in _state_files(run_dir)), key=lambda run: run.started_at)
 
 
-def _hc(hc: str, verb: str, *words: str):
+def _hc(hc: str, verb: str, *words: str, timeout: float = 0):
     """(종료 코드, JSON). `hc` 는 결과를 표준 출력에, 오류를 표준 오류에 JSON 으로 낸다. 읽지 못하면 None."""
-    done = _run([hc, verb, "--json", *words], "/", dict(os.environ))
+    done = _run([hc, verb, "--json", *words], "/", dict(os.environ), timeout)
     try:
         told = json.loads((done[1] if done[0] == 0 else done[2]).decode("utf-8")) if done else None
     except ValueError:
@@ -496,9 +506,9 @@ def _hc(hc: str, verb: str, *words: str):
     return (done[0], told) if isinstance(told, dict) else None
 
 
-def _window(hc: str, run: Run) -> str:
+def _window(hc: str, run: Run, timeout: float = 0) -> str:
     """`live` · `finished` · `gone`. 알 수 없으면 빈 글이고, 끝난 것으로 치지 않는다."""
-    code, told = _hc(hc, "get", run.window) or (None, {})
+    code, told = _hc(hc, "get", run.window, timeout=timeout) or (None, {})
     if code == 0:
         return told["state"] if told.get("name") == run.window and told.get("state") in ("live", "finished") else ""
     error = told.get("error")
@@ -748,6 +758,174 @@ def _reason(exc: BaseException) -> str:
     return "interrupted" if isinstance(exc, KeyboardInterrupt) else "unexpected_error"
 
 
+def _fail(exc: BaseException, out) -> int:
+    """까닭과 판결 줄을 내고, `out` 이 있으면 거기에 실패 표시를 쓴다."""
+    reason, code = _reason(exc), 3 if isinstance(exc, Unavailable) else 1
+    if not isinstance(exc, Stop):
+        traceback.print_exception(type(exc), exc, exc.__traceback__)
+    elif exc.detail:
+        say(exc.detail)
+    if out:
+        try:
+            write_failure(out, reason)
+        except OSError as left:
+            say("실패 표시를 쓰지 못했다 — %s: %s" % (out, left.strerror))
+    print("codex-review: %s %s" % ("UNAVAILABLE" if code == 3 else "FAILED", reason))
+    return code
+
+
+@dataclass
+class Turn:
+    id: str
+    started_at: float
+    state: str   # running · complete · aborted
+    answer: str = ""
+    error: str = ""   # 오류의 종류. 오류 없이 끝났으면 빈 글
+
+
+def _error_name(error: dict) -> str:
+    """판결 줄에 싣는 한 낱말. codex 는 종류를 글이나 {종류: 자세한 것} 으로 적는다."""
+    info = error.get("codex_error_info")
+    if isinstance(info, dict) and len(info) == 1:
+        info = next(iter(info))
+    return info if isinstance(info, str) and re.fullmatch(r"[A-Za-z0-9_]+", info) else "turn_error"
+
+
+def read_turns(record: Path) -> list:
+    """세션 기록의 턴을 시작한 차례로. 모르는 이벤트와 칸은 넘기고, 필요한 칸의 꼴이 다르면 Stop."""
+    turns = {}
+
+    def turn(event):
+        if not isinstance(event["turn_id"], str):
+            raise TypeError("turn_id")
+        return turns.setdefault(event["turn_id"], Turn(event["turn_id"], 0.0, "running"))
+
+    try:
+        with record.open("rb") as fh:
+            for line in fh:
+                try:
+                    item = json.loads(line.decode("utf-8"))
+                except (ValueError, RecursionError):
+                    if line.endswith(b"\n"):
+                        raise
+                    break   # 쓰이는 중인 마지막 줄 — 다음에 다시 읽는다
+                if item["type"] != "event_msg":
+                    continue
+                event = item["payload"]
+                if event["type"] == "task_started":
+                    turn(event).started_at = float(event["started_at"] + 0)   # 글이면 TypeError
+                elif event["type"] == "task_complete":
+                    answer, error = event["last_agent_message"], event.get("error")
+                    if not isinstance(answer, (str, type(None))) or not isinstance(error, (dict, type(None))):
+                        raise TypeError("task_complete")
+                    ended = turn(event)
+                    ended.state, ended.answer = "complete", answer or ""
+                    ended.error = "" if error is None else _error_name(error)
+                elif event["type"] == "turn_aborted" and turn(event).state == "running":
+                    turn(event).state = "aborted"
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
+        raise Stop("record_unreadable", "%s (%s: %s)" % (record, type(exc).__name__, exc)) from exc
+    return list(turns.values())
+
+
+def _answered(turns: list) -> list:
+    return [t for t in turns if t.state == "complete" and not t.error and t.answer.strip()]
+
+
+def judge(turns: list, started_at: float, window_alive: bool, now: float) -> tuple:
+    """(`done` · `failed` · `pending`, 실패한 사유). 위에서부터 먼저 맞는 것이 답이다(§6)."""
+    if _answered(turns):
+        busy = window_alive and any(t.state == "running" and now - t.started_at <= TURN_LIMIT for t in turns)
+        return ("pending", "") if busy else ("done", "")
+    if turns and turns[-1].state == "complete":
+        return "failed", turns[-1].error or "empty_answer"
+    if not window_alive:
+        return "failed", "window_gone"
+    return ("failed", "timeout") if now - started_at > TURN_LIMIT else ("pending", "")
+
+
+def _save_answers(run: Run, answers: list) -> None:
+    text = "\n\n".join("<!-- codex 의 답 %d -->\n%s" % (i, t.answer) for i, t in enumerate(answers, 1)) + "\n"
+    try:
+        _write(Path(run.raw), text)
+    except (OSError, ValueError) as exc:
+        raise Stop("raw_not_saved", "%s: %s" % (run.raw, exc)) from exc
+    run.answers = len(answers)
+    _note(run)
+
+
+def _look(run: Run, alive: bool) -> tuple:
+    """지금의 판정. 끝난 답은 다른 턴이 도는 중이어도 먼저 쌓아 둔다 — 뒤에 기록이 사라져도 남는다."""
+    saved = run.answers and os.path.isfile(run.raw)
+    try:
+        turns = read_turns(Path(run.record))
+        answers = _answered(turns)
+        if saved and len(answers) < run.answers:
+            raise Stop("record_unreadable", "앞서 읽은 답이 기록에 없다: " + run.record)
+    except Stop as exc:
+        if not saved:
+            raise
+        say("기록을 다시 읽지 못해 앞서 쌓은 답까지만 쓴다 — " + exc.detail)
+        return "done", ""
+    if answers and (not saved or len(answers) > run.answers):
+        _save_answers(run, answers)
+    return judge(turns, run.started_at, alive, time.time())
+
+
+def _clear_failure(run: Run) -> None:
+    """이 실행의 앞선 `wait` 가 쓴 실패 표시를 걷는다. 그 뒤에 Claude 가 바꿔 쓴 파일은 그대로 둔다."""
+    out = Path(run.out)
+    try:
+        if out.read_bytes() == _failure_text(run.failed).encode("utf-8"):
+            out.unlink()
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        say("앞서 쓴 실패 표시를 지우지 못했다 — %s: %s" % (out, exc.strerror))
+        return
+    run.failed = ""
+    _note(run)
+
+
+def wait(args) -> int:
+    run_dir, run = Path(os.path.realpath(args.run_dir)), None
+    try:
+        opened = [r for r in load_runs(run_dir) if not r.closed]
+        if not opened:
+            raise Stop("no_run", "기다릴 실행이 없다: %s" % run_dir)
+        run = opened[-1]
+        if not run.record:
+            raise Stop(run.failed or "no_record", "`start` 가 확인을 마치지 못한 실행이다: " + run.window)
+        hc, limit = shutil.which("hc"), time.monotonic() + WAIT_LIMIT
+        while True:
+            # 창을 먼저 보고 기록을 읽는다 — 답을 적자마자 끝난 창의 답을 놓치지 않는다
+            state = _window(hc, run, WINDOW_TIMEOUT) if hc else ""
+            verdict, reason = _look(run, state not in ("finished", "gone"))
+            if verdict == "failed":
+                raise Stop(reason, "창 %s · 기록 %s" % (run.window, run.record))
+            if verdict == "done":
+                if run.failed:
+                    _clear_failure(run)
+                say("끝난 답 %d개" % run.answers)
+                print("codex-review: DONE " + run.raw)
+                return 0
+            if time.monotonic() + WAIT_POLL > limit:
+                if not state:
+                    say("창 %s 이 살아 있는지 알 수 없었다%s" % (run.window, "" if hc else " — " + HC_MISSING))
+                break
+            time.sleep(WAIT_POLL)
+    except KeyboardInterrupt:   # 기다리기를 멈췄을 뿐 리뷰는 돌고 있다
+        pass
+    except Exception as exc:
+        if run is None or run.answers and os.path.lexists(run.out):   # 앞의 답에서 Claude 가 옮긴 목록일 수 있다
+            return _fail(exc, None)
+        run.failed = _reason(exc)
+        _note(run)
+        return _fail(exc, Path(run.out))
+    print("codex-review: PENDING answer")
+    return 4
+
+
 def start(args) -> int:
     out, run_dir = Path(os.path.abspath(args.out)), Path(os.path.realpath(args.run_dir))
     try:
@@ -770,17 +948,7 @@ def start(args) -> int:
         print("codex-review: STARTED " + run.window)
         return 0
     except (Exception, KeyboardInterrupt) as exc:
-        reason, code = _reason(exc), 3 if isinstance(exc, Unavailable) else 1
-        if not isinstance(exc, Stop):
-            traceback.print_exc()
-        elif exc.detail:
-            say(exc.detail)
-    try:
-        write_failure(out, reason)
-    except OSError as exc:
-        say("실패 표시를 쓰지 못했다 — %s: %s" % (out, exc.strerror))
-    print("codex-review: %s %s" % ("UNAVAILABLE" if code == 3 else "FAILED", reason))
-    return code
+        return _fail(exc, out)
 
 
 def main(argv=None) -> int:
@@ -792,6 +960,9 @@ def main(argv=None) -> int:
     begin.add_argument("--link", action="append", default=[])
     begin.add_argument("--skip")
     begin.set_defaults(call=start)
+    waiting = commands.add_parser("wait", allow_abbrev=False)
+    waiting.add_argument("--run-dir", required=True)
+    waiting.set_defaults(call=wait)
     args = parser.parse_args(argv)
     return args.call(args)
 

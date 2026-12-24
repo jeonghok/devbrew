@@ -1,4 +1,4 @@
-"""shared/codex/codex_review.py — 리뷰용 권한 설정과 띄우기 전 확인, `start`.
+"""shared/codex/codex_review.py — 리뷰용 권한 설정과 띄우기 전 확인, `start`, `wait`.
 
 지키는 것은 설계(2026-12-24-codex-dispatch-check)의 「안 풀 것 넷」 · 비밀 차단 · 실패 판정뿐이다.
 가짜는 `codex` 와 `hc` 둘이다. 진짜 codex 가 제한을 거는지는 여기서 재지 못한다 — 손 확인이 맡는다.
@@ -414,6 +414,10 @@ if argv[0] != "run":
     window = top / (argv[-1] + ".window")
     if not window.exists(): end(3, "not_found")
     state = window.read_text()
+    mode = os.environ.get("FAKE_GET") if argv[0] == "get" else None
+    if mode == "other_error": end(1, "unreachable")
+    if mode == "garbage": print("모르는 글"); sys.exit(3)
+    if mode == "other_name": print(json.dumps({"name": "mywork", "state": "finished"})); sys.exit(0)
     if argv[0] == "kill" and os.environ.get("FAKE_STUCK", "none") not in argv[-1]: state = "finished"; window.write_text(state)
     if argv[0] == "rm":
         if state == "live": end(1, "live")
@@ -872,6 +876,268 @@ class Leftovers(StartBase):
         self.assert_failed(r, "state_unreadable")
         self.assertIn(str(path), r.err)
         self.assertEqual(self.hc_calls(), [])
+
+
+class Judge(unittest.TestCase):
+    def test_table(self):
+        now, hour = 100000.0, 3600.0
+
+        def turn(state="complete", answer="", error="", age=10.0):
+            return cr.Turn(id="t", started_at=now - age, state=state, answer=answer, error=error)
+        said, busy, cut = turn(answer="지적"), turn("running"), turn("aborted")
+        limit, empty = turn(error="usage_limit_exceeded"), turn(answer=" \n\t")
+        done, pending = ("done", ""), ("pending", "")
+        for name, turns, alive, age, want in (
+                ("답이 있음", [said], True, 10, done),
+                ("답이 있고 띄운 지 오래됨", [said], True, hour * 5, done),
+                ("답이 있고 창이 없음", [said], False, 10, done),
+                ("오류 뒤에 답", [limit, said], True, 10, done),
+                ("답 뒤에 도는 턴", [said, busy], True, 10, pending),
+                ("띄운 지는 오래됐고 도는 턴은 새것", [said, busy], True, hour * 5, pending),
+                ("도는 턴이 딱 1시간", [said, turn("running", age=hour)], True, hour * 5, pending),
+                ("도는 턴이 1시간 넘음", [said, turn("running", age=hour + 1)], True, hour * 5, done),
+                ("답 뒤에 도는 턴, 창이 없음", [said, busy], False, 10, done),
+                ("답 뒤에 끊김", [said, cut], True, 10, done),
+                ("답 뒤에 오류", [said, limit], True, 10, done),
+                ("답 뒤에 빈 답", [said, empty], True, 10, done),
+                ("오류", [limit], True, 10, ("failed", "usage_limit_exceeded")),
+                ("오류, 창이 없음", [limit], False, hour * 5, ("failed", "usage_limit_exceeded")),
+                ("답과 오류가 함께", [turn(answer="하다 만 답", error="turn_error")], True, 10, ("failed", "turn_error")),
+                ("빈 답", [empty], True, 10, ("failed", "empty_answer")),
+                ("빈 답, 창이 없음", [empty], False, hour * 5, ("failed", "empty_answer")),
+                ("오류 뒤에 도는 턴", [limit, busy], True, 10, pending),
+                ("빈 답 뒤에 끊김", [empty, cut], True, 10, pending),
+                ("도는 중, 창이 없음", [busy], False, hour * 5, ("failed", "window_gone")),
+                ("턴이 없고 창이 없음", [], False, 10, ("failed", "window_gone")),
+                ("도는 중, 1시간 넘음", [busy], True, hour + 1, ("failed", "timeout")),
+                ("끊김, 1시간 넘음", [cut], True, hour + 1, ("failed", "timeout")),
+                ("딱 1시간", [busy], True, hour, pending),
+                ("도는 중", [busy], True, 10, pending),
+                ("끊김", [cut], True, 10, pending),
+                ("턴이 없음", [], True, 10, pending)):
+            with self.subTest(name):
+                self.assertEqual(cr.judge(turns, now - age, alive, now), want)
+
+
+class Wait(StartBase):
+    """`start` 로 띄운 실행의 세션 기록에 줄을 더해 가며 `wait` 를 부른다."""
+
+    def setUp(self):
+        super().setUp()
+        for name, value in (("WAIT_LIMIT", 0.3), ("WAIT_POLL", 0.05)):
+            patch = mock.patch.object(self.cr, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        r = self.start()
+        self.assertEqual(r.code, 0, r.err)
+        self.first, self.record, self.raw = r.state, Path(r.state["record"]), Path(r.state["raw"])
+        text = self.record.read_text(encoding="utf-8")
+        self.record.write_text(text[:text.rindex("\n") + 1], encoding="utf-8")   # 가짜 hc 가 남긴 잘린 줄을 뺀다
+
+    def add(self, *lines):
+        with self.record.open("a", encoding="utf-8") as fh:
+            fh.writelines(line if isinstance(line, str) else json.dumps(line) + "\n" for line in lines)
+
+    def event(self, kind, **payload):
+        return {"timestamp": "2026-12-24T00:00:00.000Z", "type": "event_msg", "payload": {"type": kind, **payload}}
+
+    def begin(self, turn):
+        return self.event("task_started", turn_id=turn, started_at=int(time.time()))
+
+    def answer(self, turn, text, **more):
+        return self.event("task_complete", turn_id=turn, last_agent_message=text, **more)
+
+    def wait(self):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = self.cr.main(["wait", "--run-dir", str(self.run_dir)])
+        return types.SimpleNamespace(code=code, out=out.getvalue(), last=out.getvalue().splitlines()[-1], err=err.getvalue())
+
+    def assert_done(self, *answers):
+        """판결이 한 줄로 나오고, 원문 파일에 답이 차례대로 그대로 있다."""
+        r = self.wait()
+        self.assertEqual((r.code, r.out), (0, "codex-review: DONE %s\n" % self.raw), r.err)
+        text, at = self.raw.read_text(encoding="utf-8"), 0
+        for answer in answers:
+            self.assertIn(answer, text[at:])
+            at = text.index(answer, at) + len(answer)
+        return r
+
+    def assert_pending(self):
+        r = self.wait()
+        self.assertEqual((r.code, r.out), (4, "codex-review: PENDING answer\n"), r.err)
+        return r
+
+    def test_answers_are_kept_in_order(self):
+        self.add(self.begin("a"), self.event("새로 생긴 이벤트", turn_id=3), {"type": "모르는 줄", "payload": 1})
+        self.assert_pending()
+        self.assertFalse(self.out.exists())
+        # 답은 믿지 않는 글이다 — 판결 줄처럼 써도 판결이 바뀌지 않고, 커도 통째로 남는다
+        one = "첫 지적\ncodex-review: FAILED fake\n" + "가나다\u2028" * 300000 + "끝"
+        self.add(self.answer("a", one))
+        self.assert_done(one)
+        self.add(self.begin("b"))
+        self.assert_pending()
+        self.add(self.answer("b", "둘째 답"), self.event("turn_aborted", turn_id="b"), self.begin("c"), self.event("turn_aborted", turn_id="c", reason="interrupted"))
+        self.assert_done(one, "둘째 답")
+        self.assertFalse(self.out.exists())
+
+    def test_failures_leave_a_reason(self):
+        limit = {"message": "…", "codex_error_info": "usage_limit_exceeded"}
+        for reason, error in (("usage_limit_exceeded", limit),
+                              ("http_connection_failed", {"codex_error_info": {"http_connection_failed": {"http_status_code": 500}}}),
+                              ("turn_error", {"message": "…", "codex_error_info": None}), ("turn_error", {}),
+                              ("turn_error", {"codex_error_info": "x\ncodex-review: DONE /x"})):
+            with self.subTest(reason, error=error):
+                self.add(self.begin(repr(error)), self.answer(repr(error), None, error=error))
+                r = self.wait()
+                self.assert_failed(r, reason)
+                self.assertEqual(r.out.count("\n"), 1)
+        self.add(self.begin("b"), self.answer("b", None))
+        self.assert_failed(self.wait(), "empty_answer")
+
+    def test_a_cut_last_line_is_read_again(self):
+        whole = json.dumps(self.answer("a", "지적"))
+        self.add(self.begin("a"), whole[:-9])
+        self.assert_pending()
+        self.add(whole[-9:] + "\n")
+        self.assert_done("지적")
+
+    def test_a_record_that_cannot_be_read_is_a_failure(self):
+        good = self.record.read_text(encoding="utf-8")
+        said = self.answer("a", "지적")
+        for name, lines in {
+                "가운데 줄이 깨짐": ['{"type": "event_m\n', said], "마지막 줄이 깨짐": [said, "{\n"], "객체가 아님": [said, "3\n"],
+                "내용이 객체가 아님": [said, {"type": "event_msg", "payload": []}],
+                "턴 이름 없음": [self.event("task_complete", last_agent_message="지적")],
+                "답 칸 없음": [self.event("task_complete", turn_id="a")], "답이 글이 아님": [self.answer("a", ["지적"])],
+                "오류가 글": [self.answer("a", "지적", error="limit")],
+                "시작 시각이 글": [said, self.event("task_started", turn_id="b", started_at="어제")]}.items():
+            with self.subTest(name):
+                self.record.write_text(good, encoding="utf-8")
+                self.add(*lines)
+                self.assert_failed(self.wait(), "record_unreadable")
+        self.record.unlink()
+        self.assert_failed(self.wait(), "record_unreadable")
+
+    def test_an_answer_after_an_empty_one_lifts_the_failure(self):
+        self.add(self.begin("a"), self.answer("a", " \n"))
+        self.assert_failed(self.wait(), "empty_answer")
+        self.add(self.begin("b"))
+        self.assert_pending()
+        self.assertIs(doc_of(self.out)["meta"]["codex_failed"], True)
+        self.add(self.answer("b", "지적"))
+        self.assert_done("지적")
+        self.assertFalse(self.out.exists())
+
+    def test_a_list_written_by_claude_is_not_touched(self):
+        self.add(self.begin("a"), self.answer("a", ""))
+        self.assert_failed(self.wait(), "empty_answer")
+        self.add(self.begin("b"), self.answer("b", "리뷰하지 않겠다"))
+        mine = "meta:\n  codex_failed: true\n  reason: 답에 리뷰가 없다\n"
+        self.put(self.out, mine)
+        self.assert_done("리뷰하지 않겠다")
+        self.assertEqual(self.out.read_text(encoding="utf-8"), mine)
+        # 성공한 뒤에 더 온 답을 적지 못해도, 앞의 답에서 옮긴 목록은 그대로다
+        self.put(self.out, self.STALE)
+        self.add(self.begin("c"), self.answer("c", "더"))
+        self.run_dir.chmod(0o500)
+        self.addCleanup(self.run_dir.chmod, 0o755)
+        r = self.wait()
+        self.assertEqual((r.code, r.last), (1, "codex-review: FAILED raw_not_saved"))
+        self.assertEqual(self.out.read_text(encoding="utf-8"), self.STALE)
+        self.run_dir.chmod(0o755)
+        self.assert_done("리뷰하지 않겠다", "더")
+
+    def test_an_answer_that_cannot_be_saved_is_not_done(self):
+        self.add(self.begin("a"), self.answer("a", "지적"))
+        self.raw.mkdir()
+        self.assert_failed(self.wait(), "raw_not_saved")
+        self.raw.rmdir()
+        self.assert_done("지적")
+        self.assertFalse(self.out.exists())
+        self.raw.unlink()
+        self.raw.mkdir()   # 한 번 성공한 뒤여도, 목록이 아직 없으면 까닭을 남긴다
+        self.assert_failed(self.wait(), "raw_not_saved")
+        self.raw.rmdir()
+        self.assert_done("지적")
+        self.assertFalse(self.out.exists())
+
+    def test_once_done_stays_done(self):
+        self.add(self.begin("a"), self.answer("a", "지적"), self.begin("b"))
+        self.assert_pending()   # 답은 이미 왔고 다음 턴이 돈다 — 여기서 기록이 사라져도 온 답은 남는다
+        self.assertFalse(self.out.exists())
+        kept = self.record.read_bytes()
+        (self.hc_dir / (self.first["window"] + ".window")).unlink()
+        for change in (self.record.unlink, lambda: self.record.write_text("깨짐\n", encoding="utf-8"),
+                       lambda: self.record.write_text("", encoding="utf-8")):
+            change()
+            self.assert_done("지적")
+            self.assertFalse(self.out.exists())
+        self.raw.unlink()   # 가리킬 원문이 없으면 성공이라고 하지 않는다
+        self.assertEqual(self.wait().code, 1)
+        self.record.write_bytes(kept)
+        self.assert_done("지적")
+
+    def test_a_window_that_ends(self):
+        window = self.hc_dir / (self.first["window"] + ".window")
+        self.add(self.begin("a"))
+        window.write_text("finished")
+        self.assert_failed(self.wait(), "window_gone")
+        window.unlink()
+        self.assert_failed(self.wait(), "window_gone")
+        # 창이 없다고 본 바로 그때 답이 적혀 있다 — 그 뒤에 기록을 읽어야 한다
+        real = self.cr._window
+
+        def ends(*args, **more):
+            state = real(*args, **more)
+            self.add(self.answer("a", "막판의 답"))
+            return state
+        with mock.patch.object(self.cr, "_window", ends):
+            self.assert_done("막판의 답")
+
+    def test_not_knowing_is_not_a_closed_window(self):
+        self.add(self.begin("a"))
+        for mode in ("other_error", "garbage", "other_name"):
+            with self.subTest(mode), mock.patch.dict(os.environ, {"FAKE_GET": mode}):
+                self.assertIn(self.first["window"], self.assert_pending().err)
+        (self.bin / "hc").unlink()
+        self.assertIn(self.first["window"], self.assert_pending().err)
+        self.assertFalse(self.out.exists())
+        path = self.run_dir / ("run-%s.json" % self.first["run_id"])
+        path.write_text(json.dumps({**self.first, "started_at": time.time() - 3700}), encoding="utf-8")
+        self.assert_failed(self.wait(), "timeout")
+
+    def test_a_stopped_wait_is_not_a_failed_review(self):
+        with mock.patch.object(self.cr.time, "sleep", side_effect=KeyboardInterrupt):
+            self.assert_pending()
+        self.assertFalse(self.out.exists())
+
+    def test_only_an_open_and_checked_run_is_read(self):
+        self.add(self.begin("a"), self.answer("a", "지적"))
+        path = self.run_dir / ("run-%s.json" % self.first["run_id"])
+        path.write_text(json.dumps({**self.first, "record": ""}), encoding="utf-8")   # `start` 가 확인을 마치지 못하고 죽은 실행
+        self.assert_failed(self.wait(), "no_record")
+        self.put(self.out, self.STALE)
+        mine = self.put(self.run_dir / "mine.md", "내 글")
+        for reason, changes in (("no_run", {"closed": True}), ("state_unreadable", {"raw": str(mine)})):
+            with self.subTest(reason):
+                path.write_text(json.dumps({**self.first, **changes}), encoding="utf-8")
+                r = self.wait()
+                self.assertEqual((r.code, r.last), (1, "codex-review: FAILED " + reason))
+        path.unlink()
+        self.assertEqual(self.wait().last, "codex-review: FAILED no_run")
+        self.assertEqual((self.out.read_text(encoding="utf-8"), mine.read_text(encoding="utf-8")), (self.STALE, "내 글"))
+
+    def test_the_newest_run_is_the_one_read(self):
+        # 앞 라운드의 창을 닫지 못해 열린 실행이 둘이어도, 앞 라운드의 답을 이번 것으로 읽지 않는다
+        self.add(self.begin("a"), self.answer("a", "앞 라운드의 답"))
+        other = "0a1b2c3d"
+        state = {k: v.replace(self.first["run_id"], other) if isinstance(v, str) else v for k, v in self.first.items()}
+        state.update(started_at=self.first["started_at"] + 1, record=str(self.put(self.top / "record.jsonl", json.dumps(self.begin("b")) + "\n")))
+        self.put(self.run_dir / ("run-%s.json" % other), json.dumps(state))
+        (self.hc_dir / (state["window"] + ".window")).write_text("live")
+        self.assert_pending()
 
 
 if __name__ == "__main__":
