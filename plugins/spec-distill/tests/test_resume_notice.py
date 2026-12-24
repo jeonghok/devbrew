@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""resume_notice.py — 끊기 좋은 자리에서 이을 지시서의 경로를 알리는 줄(설계 §7 · AC19).
+
+Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_resume_notice.py
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import resume_notice as R  # noqa: E402
+
+DOC = str(SCRIPTS.parent / "references" / "conducting-resume.md")
+
+
+def row(name, work="구현", epic="A1"):
+    return {"이름": name, "에픽": epic, "일": work, "브랜치": "-", "worktree": "-", "보고 경로": "-", "띄운 때": "-"}
+
+
+class Notice(unittest.TestCase):
+    """PATH 앞에 가짜 `hc` 하나를 둔다 — 레포 함수는 바꾸지 않는다."""
+
+    def setUp(self):
+        self.box = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(self.box), True)
+        patch = mock.patch.dict(os.environ, {"PATH": "%s:/usr/bin:/bin" % self.box})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def hc(self, script):
+        path = self.box / "hc"
+        path.write_text("#!/bin/sh\n" + script + "\n", encoding="utf-8")
+        path.chmod(0o755)
+
+    def terminals(self, *terms):
+        """(이름, state) 마다 터미널 하나. 이름이 None 이면 이름 칸이 없는 터미널이다."""
+        rows = [dict({"address": "t%d" % i, "state": s}, **({} if n is None else {"name": n}))
+                for i, (n, s) in enumerate(terms)]
+        data = self.box / "terms.json"
+        data.write_text(json.dumps({"terminals": rows}), encoding="utf-8")
+        self.hc('[ "$*" = "ls --json --all" ] || exit 9\ncat "%s"' % data)
+
+    def test_session_worker_gets_a_line(self):
+        self.terminals((None, "live"), ("w1", "live"))
+        self.assertTrue(os.path.isfile(DOC))
+        for work in ("계획", "구현", "머지 준비"):
+            with self.subTest(work):
+                me = row("w1", work)
+                self.assertEqual(R.sent_line(me, [me]), "[spec-distill] 자리 — %s 담당자를 보낸 직후(A1) · "
+                                 "장부의 살아 있는 하위 agent 0 · 지시서: %s" % (work, DOC))
+
+    def test_subagent_gets_none(self):
+        self.terminals(("w1", "live"))
+        me = row("a0123456789abcdef")
+        self.assertIsNone(R.sent_line(me, [me]))
+
+    def test_finished_terminal_gets_none(self):
+        self.terminals(("w1", "finished"))
+        self.assertIsNone(R.sent_line(row("w1"), [row("w1")]))
+
+    def test_other_work_gets_none(self):
+        self.terminals(("w1", "live"))
+        for work in ("qg 리뷰", "조사", "", "-"):
+            with self.subTest(work):
+                self.assertIsNone(R.sent_line(row("w1", work), [row("w1", work)]))
+
+    def test_unreadable_hc_gets_none(self):
+        me = row("w1")
+        self.assertIsNone(R.sent_line(me, [me]), "hc 가 없다")
+        for script in ("exit 1", "echo '{'", "echo '[]'", "echo '{\"terminals\": 3}'", "echo '{\"terminals\": [3]}'"):
+            with self.subTest(script):
+                self.hc(script)
+                self.assertIsNone(R.sent_line(me, [me]))
+
+    def test_hanging_hc_is_cut(self):
+        self.hc("sleep 30; echo")   # 셸이 아니라 그 자식이 출력 관을 쥔다
+        began = time.monotonic()
+        self.assertIsNone(R.sent_line(row("w1"), [row("w1")]))
+        self.assertLess(time.monotonic() - began, 10)
+
+    def test_count_excludes_session_workers(self):
+        self.terminals(("w1", "live"), ("w2", "finished"))
+        rows = [row("w1"), row("a1", "qg 리뷰"), row("a2", "조사", "B2")]
+        self.assertIn(" · 장부의 살아 있는 하위 agent 2 · ", R.sent_line(rows[0], rows))
+        self.assertIn(" · 장부의 살아 있는 하위 agent 2 · ", R.merged_line("A1", rows))
+
+    def test_merged_line_without_hc_counts_all(self):
+        self.assertEqual(R.merged_line("A1", [row("a1")]), "[spec-distill] 자리 — A1 의 임시 폴더 정리를 마쳤다 · "
+                         "장부의 살아 있는 하위 agent 1 · 걸음 6 의 남은 일을 끝낸 뒤 읽을 지시서: " + DOC)
+
+    def test_merged_line_says_unknown(self):
+        self.hc("exit 1")
+        self.assertIn(" · 장부의 살아 있는 하위 agent 모름 · ", R.merged_line("A1", [row("a1")]))
+
+    def test_elapsed_tail_boundary(self):
+        for elapsed in (None, -5, 0, 3600):
+            with self.subTest(elapsed):
+                self.assertEqual(R.elapsed_tail(elapsed), "")
+        self.assertEqual(R.elapsed_tail(3601), " · 지시서: " + DOC)
+
+
+if __name__ == "__main__":
+    unittest.main()
