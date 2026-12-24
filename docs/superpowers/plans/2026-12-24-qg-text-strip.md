@@ -2094,8 +2094,6 @@ check "--verdict-args — 그 앞 줄은 verdict: 다" "$(tail -n 2 "$VT/with.ou
 | `test_topic_scope_wiring.sh` 「그 문장이 닫는 백틱 직후에 끝난다(줄 끝 앵커…)」(281행) — #158 | 고침 — 정규식을 `'이번 diff 에 다시 보인다는 것을 알린다\.$'` 로. 라벨은 「그 문장이 「알린다.」 로 끝난다(줄 끝 앵커 — 뒤에 덧붙임을 잡는다)」, 279–280행 주석의 「닫는 백틱」 도 「문장 끝」 으로 | 그 알림 문장 뒤에 예외를 덧붙여 뜻을 바꾸지 않았는지 본다. 그대로 남는다 | — | 아니다 |
 | `test_topic_scope_wiring.sh` 「공지 문장 전체가 글자 그대로다(…)」(282행) — #158 | 4 줄임 — `grep -c -F` 글자를 `'그 머지 전에 갈라져 base 를 아직 안 들인 형제 구성원이 그 조각을 품은 구성원과 함께 있으면 그 변경이 이번 diff 에 다시 보인다'` 로, 횟수 1 은 그대로. 라벨은 「다시 보이는 조건이 글자 그대로다(한정 삭제 · 「형제」 치환을 잡는다)」 로 | 빠졌다고 한 변경이 어떤 때 다시 보이는지, 그 조건이 정확히 적혀 있는지 본다. 조건은 통째로 남는다. 떨어지는 앞 절반(어느 토픽 · 몇 개 · 이미 base 에 있다 · 구성원에서 빠졌다)은 위 276행의 새 정규식이 지킨다 | — | 아니다 |
 | `shared/tests/test_window_phrases.sh` 「양의 짝: plugins/quality-gates/skills/quality-pipeline/SKILL.md 에 「전문: <$RV/synth.out」」(61행) — #206 | 고침 — ``has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전문의 경로(`$RV/synth.out`'`` | 옛 문구(「질문 위 글에 있다」 류)가 있던 자리에 전문의 경로를 알리는 말이 있는지 본다. 뜻이 다 남는다. 60행(「전부」 안내)은 글자가 그대로라 고칠 것이 없다 | — | 아니다 |
-| `test_e2e_docs.sh` `case_walk_approval_question_has_no_recommendation` 「추천을 달지 않는다는 문장이 e2e.md 에 글자 그대로 한 번 있다」 · 「그 문장이 ## 2. 질문 절 안에 있다」(384 · 385행) — 설계 D1.1 | 4 줄임 — 둘을 하나로: `## 2. 질문` 절에 `'추천을 달지 않는다'` 가 있다. 「(권장)」 · 「(Recommended)」 가 없다는 두 확인은 그대로. 그 문단에 승인을 비켜 가는 말이 없는지 보는 확인 하나를 더한다 | 실행을 승인하는 질문에 추천을 달지 말라고 적혀 있는지 본다. 그대로 남는다. 까닭 문장의 글자와 파일 안 횟수는 더는 확인되지 않는다. 까닭에 끼어든 우회 말(「답이 없으면 실행한다」 등)은 정해 둔 낱말로만 잡고, 목록에 없는 말은 놓친다 | — | 섞였다 — 까닭 문장을 통째로 보던 것이 우회 말도 잡고 있었고, 다른 케이스는 잡지 않는다. 그래서 낱말 확인을 더했고, 변이와 양성 대조로 붉어지는 것을 봤다 |
-| `shared/tests/test_switch_tables.sh` 절 E2 「G1 뒤 같은 줄에 질문 · 선택지 두 개 · 추천 없음 구절만 이어진다」 · 「같은 줄 끝에 추천 없음 구절이 한 번 있다」(283 – 286행) — 설계 D1.1 | 4 줄임 — 앞의 것은 추천 없음 괄호를 뺀 나머지가 질문 · 선택지 두 개 그대로인지 본다. 동의를 다루는 낱말(선택지 이름 · 답이 없을 때 · 묻지 않음 · 자동 · 조건 등)이 든 괄호는 빼지 않아 실패한다. 뒤의 것은 같은 줄에 `추천을 달지 않는다` 가 있고 「(권장)」 이 없는지 본다 | 꺼 둔 기능이 다시 돌 수 있을 때 묻는 질문에 추천을 달지 말라고 적혀 있는지 본다. 그대로 남는다. 까닭 문장의 글자 · 줄 끝이라는 자리 · 횟수는 더는 확인되지 않는다 | — | 추천 구절은 아니다. 같은 줄의 동의 확인(G1 · 질문의 글자 · 선택지 둘과 차례 · 추천 없음 괄호 밖에 덧붙은 말이 없음)은 그대로다. 그 괄호 안은 정해 둔 낱말로만 봐서, 목록에 없는 말로 동의를 비켜 가면 놓친다 — 글자 전체를 보던 전보다 좁다. 변이와 양성 대조로 붉어지는 것을 봤다 |
 
 **넣을 글자 그대로(과제 3)**
 
@@ -2139,11 +2137,9 @@ assert_not_grep "$(cat "$SKILL" "$REF")" 'Gate scope|Runtime scope|Runtime resol
 | 과제 | 1 지움 | 2 합침 | 4 줄임 | 고침 | 합 |
 |---|---|---|---|---|---|
 | 2 | 25 | 11 | 2 | 9 | 47 |
-| 3 | 6 | 5 | 17 | 35 | 63 |
+| 3 | 6 | 5 | 15 | 35 | 61 |
 | 4 | 1 | 0 | 3 | 13 | 17 |
-| 합 | 32 | 16 | 22 | 57 | 127 |
-
-사용자가 표로 승인한 것은 125행이다. 과제 3 의 마지막 두 행은 설계 결정 D1.1 로 이미 정해진 것인데 표에서 빠졌다가 머지 앞 리뷰 뒤에 더했다.
+| 합 | 32 | 16 | 20 | 57 | 125 |
 
 ### 표에서 따로 볼 것
 
@@ -2164,7 +2160,7 @@ assert_not_grep "$(cat "$SKILL" "$REF")" 'Gate scope|Runtime scope|Runtime resol
 - `test_plain_field_path.sh`: 설계는 「남길 사실 셋」 을 들었다. 표는 넷을 더 남긴다 — 리뷰어가 쓴 글의 세로줄 · 줄바꿈이 지적 표를 깨지 않는다(173 · 177 · 178행, 입력을 `plain` 에서 `summary` 로 옮긴다 — 믿지 않는 입력의 검증이라 보안 갈래로 봤다), 재비판자에게 `plain` 이 가지 않는다(55 – 57행, 손대지 않는다), 요약이 다른 둘을 합치면 먼저 온 쪽 요약이 남는다(198 · 200행), 옛 리뷰어가 `plain` 을 내도 그 지적이 표에 있다(50 · 73행 — 입력의 `plain` 을 그대로 둔다).
 - `test_synthesize_ask_line.sh`: 설계대로 지우되, 판정 꼬리의 차례 확인(141행)과 줄 번호 차례 확인(78행)은 다른 테스트가 일부만 봐서 `test_synthesize_findings.sh` 로 옮긴다.
 - 설계의 표에 이름이 없던 파일(계획이 실제로 무는지 확인하라고 한 것 포함): `test_artifact_slots.sh` · `test_code_recritic_frontmatter.sh` · `test_detector_failure_e2e.sh` · `test_pipeline_verdict_wiring.sh` · `test_review_scope_composition.sh` · `test_skill_run_contract.sh` · `test_slot_files.sh` · `test_topic_scope_wiring.sh` · `harness/test_skill_orchestration_behavior.sh` · `plugins/spec-distill/tests/test_qg_review_reference.sh`.
-- 설계의 표에 있었지만 고칠 것이 없는 파일: `shared/tests/test_model_tier_sites.sh` · `test_plain_synth_output.sh` · `test_plain_readme.sh` · `plugins/spec-distill/tests/test_codex_findings_to_yaml.py`(고친 사본에서 모두 통과했다). 「추천을 달지 않는다」 를 보는 확인(`test_e2e_docs.sh` 380 – 387행 · `shared/tests/test_switch_tables.sh` 절 E2)은 문장이 그대로라 고친 사본에서 통과했지만, 설계 결정 D1.1 이 문장의 글자 전체 · 자리 · 횟수를 보지 않기로 해 줄인다(과제 3 의 마지막 두 행).
+- 설계의 표에 있었지만 고칠 것이 없는 파일: `shared/tests/test_switch_tables.sh` · `shared/tests/test_model_tier_sites.sh` · `test_plain_synth_output.sh` · `test_plain_readme.sh` · `plugins/spec-distill/tests/test_codex_findings_to_yaml.py`(고친 사본에서 모두 통과했다). 「추천을 달지 않는다」 를 보는 확인(`test_e2e_docs.sh` 380 – 387행 · `shared/tests/test_switch_tables.sh` 절 E2)은 그 문장을 글자 그대로 남겼으므로 손대지 않는다. 설계 결정 D1.1 은 이 확인을 줄이기로 했었지만, 실행 동의를 건너뛰게 하는 말도 막고 있어 사용자가 2026-12-24 에 그대로 두기로 바꿨다(설계 `## 지휘 기록`).
 
 **고칠 때 지킬 것**
 

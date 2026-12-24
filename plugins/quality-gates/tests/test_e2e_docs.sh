@@ -379,13 +379,10 @@ case_invalid_single_option_no_question() {
 }
 
 case_walk_approval_question_has_no_recommendation() {
-  local s para
+  local s line='추천을 달지 않는다 — 고르는 것이 곧 이 컴퓨터에서 명령을 실행해도 된다는 승인이다.'
   s=$(section "$REF" "## 2. 질문")
-  assert_contains "$s" '추천을 달지 않는다' "e2e 실행 승인 질문: ## 2. 질문 절에 추천을 달지 않는다는 말이 있다"
-  # 까닭의 글자는 보지 않는다. 그 문단에 승인을 비켜 가는 말(답이 없을 때 · 묻지 않음 · 자동으로 감 · 고른 것으로 침)이 있는지만 낱말로 본다 — 목록에 없는 말은 놓친다
-  para=$(printf '%s\n' "$s" | awk '/추천을 달지 않는다/ { on = 1 } /^$/ { on = 0 } on')
-  assert_not_grep "$para" '답|묻|물을|물어|물으|자동|알아서|그냥|곧바로|진행|계속|간다|넘어|건너|생략|없으|없이|없을|않으면|못하면|기본|모델|대신|실행한다|승인한|승인으로|본다|보고|여긴|여기고|간주|친다|동의|때는|때에는|때 ' \
-    "e2e 실행 승인 질문: 추천을 달지 않는다는 문단에 승인을 비켜 가는 말이 없다"
+  assert_eq "$(grep -cF -- "$line" "$REF")" "1" "e2e 실행 승인 질문: 추천을 달지 않는다는 문장이 e2e.md 에 글자 그대로 한 번 있다"
+  assert_eq "$(printf '%s\n' "$s" | grep -cF -- "$line")" "1" "e2e 실행 승인 질문: 그 문장이 ## 2. 질문 절 안에 있다"
   assert_not_contains "$s" '(권장)' "e2e 실행 승인 질문: ## 2. 질문 절에 「(권장)」 꼬리가 없다"
   assert_not_contains "$s" '(Recommended)' "e2e 실행 승인 질문: ## 2. 질문 절에 「(Recommended)」 꼬리가 없다"
 }
