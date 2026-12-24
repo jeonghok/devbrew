@@ -488,6 +488,13 @@ source_intent: docs/superpowers/intent/2026-12-17-principles-flow-brief-context.
 | 실제 team 로드맵에서 걸어 보기 | devbrew 는 다음 로드맵부터 team 형식을 쓴다 | 다음 team 로드맵(C17) |
 | 처음 깔 때 보이고 묻기(AC2 · AC3) | E5 가 예약한 로드맵 생성 글 · 커밋 범위를 고친다 | E5 머지 뒤 이 설계의 둘째 PR |
 | 규칙을 조건으로 골라 싣기 | E4 가 켜는 조건을 달아 미뤘다 | E4 의 켜는 조건 |
+| 판 올림과 CHANGELOG(AC10) | 판을 정하는 방식을 바꾸는 PR 이 먼저 머지된다. 첫 PR 의 판은 리더가 머지 준비에서 정한다 | 없음 |
+| 보통 규칙 PR 이 머지된 뒤 난 갈라짐도 묻지 않고 맞추기 | 규칙 PR 이 열려 있는 동안 교훈을 적으면 그 PR 의 머지로 사본이 갈라지고, 지금 절차는 사용자에게 묻는다. 있던 사용자 확인을 없애는 일이라 이 설계가 정하지 않았다 | 없음 |
+| CLAUDE.md 만 읽는 검사 다섯이 HANDBOOK 도 읽게 하기 | `plugins/quality-gates/tests/test_law2_prose.sh` · `shared/tests/test_charter_citations.sh` · `shared/tests/test_cost_disclosure.sh` · `shared/entry/check_invocation_surface.py` · `plugins/spec-distill/tests/test_epic_conductor_skill.sh`. 옮긴 두 줄에는 이 검사들이 막는 글이 없지만, 승격으로 HANDBOOK 에 줄이 늘면 놓칠 수 있다 | 없음 |
+| 형식 정본의 HANDBOOK 정의에 레포 원칙을 바로 적는 경우 넣기 | `team-files.md` 는 HANDBOOK 을 승격한 규칙으로만 적는데 devbrew 는 레포 원칙을 바로 적었다. AC7 의 범위가 아니다 | 없음 |
+| 통합 리뷰어의 「볼 이음매」 에 규칙 위반 항목 넣기 | 리뷰 글에는 규칙 줄이 실리지만 `integration-reviewer` 의 볼 것 목록에는 그 항목이 없다. 이 설계의 고칠 파일에 없다 | 없음 |
+| 「장치」 원칙을 지키지 못한 출력 둘 고치기 | `suite_lock.py` 는 읽지 못한 주인 기록을 「없다」 고 내고, `qg_review_state.py next` 는 `--alive` 로 받지 않은 담당자를 「끝났다」 고 낸다. 원칙을 옮기며 반례를 찾다가 봤고 이 설계의 범위가 아니다 | 없음 |
+| 「skill」 원칙을 지키지 못한 글 고치기 | 머리말을 뺀 본문이 20,000자를 넘는 SKILL.md 7개와 references 글 4개, 압축 뒤 할 일을 적지 않은 SKILL.md 10개(2026-12-25 에 잰 값). 이 설계의 범위가 아니다 | 없음 |
 
 ## Metadata
 
