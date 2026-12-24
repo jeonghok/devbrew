@@ -131,6 +131,24 @@ class Verdict(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(verdict([], blocks=[b]), (0, ["finish-check: DONE"]))
 
+    def test_output_names_with_a_separator_inside(self):   # 하위 목록으로 적은 칸은 보고에서 한 줄로 합쳐져 있다
+        listed = ["a.md,b.md", "a.md", "b.md"]
+        for name, items, missing in (("쉼표 이름이 있다", ["docs/a, b.md"], []),
+                                     ("백틱을 두른 쉼표 이름이 있다", ["`docs/a, b.md`"], []),
+                                     ("가운뎃점 이름이 있다", ["docs/a · b.md", "docs/c.md"], []),
+                                     ("모두 있다", listed, []),
+                                     ("쉼표 이름만 없다", listed, ["a.md,b.md"]),
+                                     ("쉼표 이름의 앞 조각과 같은 이름만 없다", listed, ["a.md"]),
+                                     ("쉼표 이름의 뒤 조각과 같은 이름만 없다", listed, ["b.md"]),
+                                     ("한 줄에 같은 이름이 두 번", ["a.md", "a.md"], [])):
+            with self.subTest(name):
+                there = [i.strip("`") for i in items if i not in missing]
+                rc, lines = verdict([], blocks=[block(specs=there, extras={"산출물": M.field_text(items)})])
+                self.assertEqual(rc, 3 if missing else 0, lines)
+                for gone in missing:
+                    if "," not in gone:
+                        self.assertTrue(lines[0].endswith(" — " + gone), lines)
+
     def test_uncounted_stage_says_the_stage_was_not_read(self):   # 넘김을 못 읽었다고 말하지 않는다 — 못 센 것은 단계다
         _rc, lines = verdict([], blocks=[block(stage="알 수 없음", reason="ref 를 읽지 못했다")])
         self.assertIn("E2 의 단계", lines[0])

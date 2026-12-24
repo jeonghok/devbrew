@@ -129,8 +129,10 @@ def _lost_documents(b: dict) -> list:
     partial = b["stage"].startswith("일부 머지")
     if b["kind"] == "decision" or not (partial or b["stage"] in ("머지됨", "끝남")):
         return []
-    listed = field_list(b["extras"].get("산출물", ""))   # 이 칸이 있으면 specs 는 그 가운데 찾은 경로다
-    lost = [p for p in listed if p not in b["specs"]]
+    # 이 칸이 있으면 specs 는 그 가운데 찾은 경로다. 칸은 하위 항목이 한 줄로 합쳐진 글이라 이름 안의 구분자와 이름 사이의
+    # 구분자를 가를 수 없다 — 양쪽을 같은 규칙으로 쪼개 조각의 개수를 뺀다. 남는 조각이 있으면 찾지 못한 이름이 있다.
+    found = collections.Counter(piece for p in b["specs"] for piece in field_list(p))
+    lost = list(collections.Counter(field_list(b["extras"].get("산출물", ""))) - found)
     if lost and partial:   # 남은 브랜치가 쓸 것일 수 있다
         return ["%s 의 산출물 가운데 찾지 못한 것이 있다. 아직 쓰지 않은 것인지 잃은 것인지는 알 수 없다 — %s" % (b["id"], " · ".join(lost))]
     if lost:
