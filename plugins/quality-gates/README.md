@@ -368,12 +368,14 @@ git 이 바이너리로 보는 파일(이미지 · 폰트 같은 진짜 바이�
 
 ### 다른 브랜치 검사
 
-그 브랜치를 체크아웃하거나, 본인 작업트리를 그대로 두려면 git worktree 를 만들어 그 안에서 `/quality-gates:quality-pipeline` 을 돌린다:
+그 브랜치를 체크아웃하거나, 본인 작업트리를 그대로 두려면 레포 맨 위에서 git worktree 를 만들어 그 안에서 `/quality-gates:quality-pipeline` 을 돌린다.
+
+먼저 `.gitignore` 에 `.claude/worktrees/` 를 넣는다 — 넣지 않으면 그 worktree 가 본인 작업트리에 추적되지 않는 파일로 보인다.
 
 ```bash
 git fetch origin pull/123/head:pr-123
-git worktree add ../pr-123 pr-123
-cd ../pr-123 && claude   # 그 세션에서 /quality-gates:quality-pipeline
+git worktree add .claude/worktrees/pr-123 pr-123
+cd .claude/worktrees/pr-123 && claude   # 그 세션에서 /quality-gates:quality-pipeline
 ```
 
 ## 의도 출처 (`discover-spec.sh`)
