@@ -26,6 +26,9 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
   handoff-confirm --spec <받는 쪽 설계문서> --giver E --giver-spec <준 쪽 설계문서> --item 항목 --basis 근거   넘김 확인 줄
                                                        둘 다 0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 읽지 못함(옛 형식에만 쓴다)
   finish-check --roadmap R                             0 남은 넘김 없음 · 1 남은 넘김이 있다 · 3 읽지 못함
+  resource-dir --roadmap R [--session S] --kind tmp|relay|report --name 이름 [--epic E] [--purpose 용도]
+                                                       자원 폴더를 만들고 경로 한 줄을 낸다. tmp 는 부를 때마다 새 폴더이고 `## 자원` 에
+                                                       스스로 적는다 — 적지 못해도 폴더는 만들고 0 (까닭은 표준 오류)
   suite-lock --roadmap R                               공유 스위트 잠금 경로 · 주인 · 잡은 시각
   progress   --roadmap R                               실행 원장마다 마지막 고친 시각 · 마지막 줄
 
@@ -44,6 +47,7 @@ import io
 import json
 import os
 import re
+import secrets
 import shutil
 import stat
 import subprocess
@@ -168,6 +172,7 @@ def split_cells(section: str, text: str) -> dict:
 REVIEW_PACK_DIR = "review"
 FILES_DIR = "files"                      # 기계 상태 자원 폴더 — <기계 상태 폴더>/files/<종류>/<이름>
 FILE_KINDS = ("tmp", "relay", "report")  # agent 몫 임시 폴더 · 옮김 기록 · 하위 보고
+TMP_DRAWS = 5                            # 새 임시 폴더 이름이 이미 있을 때 다시 뽑는 횟수까지
 def disposable_kind(root, roadmap: str, path: Path, follow: bool = True):
     """리더가 직접 만든 일회용만 「merge」(스위트 대조 사본) · 「pack」(리뷰 묶음) · 「file」(자원 폴더의 바로 아래
     항목 — `resource-dir` 이 만든 것) — 그 밖은 None. follow=False 면 마지막 이름의 링크를 따라가지 않고 링크 자리로 판정한다."""
@@ -1105,8 +1110,8 @@ def c_cleanup_epic(root, a) -> int:
         kind = disposable_kind(root, a.roadmap, path, follow=False)   # 링크는 가리키는 곳이 아니라 그 자리로 판정한다
         if not (kind in ("merge", "pack") or (kind == "file" and path.parent.resolve().name == "tmp")):
             continue
-        if kind == "file" and path.name in live:
-            status, why = "건너뜀", "살아 있는 agent 절에 같은 이름이 있다(그 agent 가 지금 도는지는 확인하지 않았다)"
+        if kind == "file" and any(path.name == n or path.name.startswith(n + "-") for n in live):   # `resource-dir` 의 이름은 `<agent 이름>-<값>`
+            status, why = "건너뜀", "살아 있는 agent 절에 그 폴더 이름의 agent 가 있다(그 agent 가 지금 도는지는 확인하지 않았다)"
         else:
             try:
                 status, why = _cleanup_one(root, a, path)
@@ -2283,27 +2288,101 @@ def c_worktree_path(root, a) -> int:
     return 0
 
 
-def resource_dir(root, roadmap: str, kind: str, name: str) -> Path:
-    """기계 상태 자원 폴더 `<기계 상태 폴더>/files/<종류>/<이름>` 을 만들고 그 경로를 낸다 — `cleanup` 이 확인 없이 치우는 자리."""
+def _resource_name(name: str) -> None:
     if not name or not set(name) <= NAME_CHARS or name in (".", ".."):
         raise Fail(2, "자원 이름은 영숫자 · . · _ · - 만 쓴다: %r" % name)
+
+
+def _resource_place(root, roadmap: str, kind: str, name: str) -> Path:
+    """이름 · 링크 검사를 지난 자원 폴더 자리 `<기계 상태 폴더>/files/<종류>/<이름>` — 폴더를 만들지는 않는다."""
+    _resource_name(name)
     mdir = mdir_for_write(root, roadmap)
     base = mdir / FILES_DIR / kind
     out = base / name
     for p in (mdir, mdir / FILES_DIR, base, out):
         if p.is_symlink():
             raise Fail(3, "자원 폴더 경로에 심볼릭 링크가 있다 — 만들지 않는다: %s" % p)
-    try:
-        out.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        raise Fail(3, "자원 폴더를 만들지 못했다: %s (%s)" % (out, type(exc).__name__))
-    if disposable_kind(root, roadmap, out) != "file":
-        raise Fail(3, "만든 폴더가 자원 폴더 자리가 아니다: %s" % out)
     return out
 
 
+def _resource_mkdir(root, roadmap: str, out: Path, exist_ok: bool) -> None:
+    """자원 폴더를 만든다. exist_ok 가 아닌데 이미 있으면 FileExistsError 를 그대로 낸다."""
+    try:
+        out.mkdir(parents=True, exist_ok=exist_ok)
+    except OSError as exc:
+        if isinstance(exc, FileExistsError) and not exist_ok:
+            raise
+        raise Fail(3, "자원 폴더를 만들지 못했다: %s (%s)" % (out, type(exc).__name__))
+    if disposable_kind(root, roadmap, out) != "file":
+        raise Fail(3, "만든 폴더가 자원 폴더 자리가 아니다: %s" % out)
+
+
+def resource_dir(root, roadmap: str, kind: str, name: str) -> Path:
+    """기계 상태 자원 폴더 `<기계 상태 폴더>/files/<종류>/<이름>` 을 만들고 그 경로를 낸다 — `cleanup` 이 확인 없이 치우는 자리."""
+    out = _resource_place(root, roadmap, kind, name)
+    _resource_mkdir(root, roadmap, out, exist_ok=True)
+    return out
+
+
+def _why(exc: Exception) -> str:
+    text = str(exc) if isinstance(exc, (Fail, cs.MachineError)) else "%s: %s" % (type(exc).__name__, exc)
+    return " ".join(text.splitlines())
+
+
+def _change_resources(root, a, change) -> None:
+    """`resource-dir` 의 `## 자원` 쓰기 — 그 명령의 표준 출력은 경로 한 줄이라 쓰기가 내는 줄은 표준 오류로 돌린다."""
+    with contextlib.redirect_stdout(sys.stderr):
+        update(root, a.roadmap, session_or_fail(a.session), lambda d: change(d[RESOURCES]))
+
+
+def _record_tmp(root, a, path: Path) -> Optional[str]:
+    """임시 폴더의 자원 줄을 적는다 — 적었으면 None, 적지 못했으면 까닭. 어떤 실패도 폴더 만들기를 막지 않는다."""
+    try:
+        row = {"종류": "tmp", "경로": str(path), "에픽": (a.epic or "").strip() or "-",
+               "용도": (a.purpose or "").strip() or "-", "만든 때": now()}
+        for column, value in row.items():
+            _one_line(value, column)   # 쓰기가 받아 주면 그 줄이 갈라져 장부가 읽히지 않는다
+        _change_resources(root, a, lambda rows: rows.append(row))
+    except Exception as exc:
+        return _why(exc)
+    return None
+
+
+def _unrecord_tmp(root, a, path: Path) -> None:
+    """방금 적은 줄 하나를 뺀다 — 경로가 같은 마지막 줄만이다(같은 경로의 앞 줄은 먼저 있던 폴더의 것이다)."""
+    def change(rows):
+        at = [i for i, r in enumerate(rows) if r["경로"] == str(path)]
+        if at:   # 그 사이에 누가 뺐으면 뺄 것이 없다
+            del rows[at[-1]]
+    try:
+        _change_resources(root, a, change)
+    except Exception as exc:
+        print("[spec-distill] 만들지 못한 폴더의 자원 줄을 빼지 못했다 — %s: %s" % (_why(exc), path), file=sys.stderr)
+
+
+def _new_tmp_dir(root, a) -> Path:
+    """부를 때마다 새 임시 폴더 `<이름>-<겹치지 않는 값>`. 먼저 적고 만든다 — 사이에 끊기면 없는 폴더의 줄만 남는다."""
+    _resource_name(a.name)
+    for _draw in range(TMP_DRAWS):
+        out = _resource_place(root, a.roadmap, "tmp", "%s-%s" % (a.name, secrets.token_hex(8)))
+        unrecorded = _record_tmp(root, a, out)
+        try:
+            _resource_mkdir(root, a.roadmap, out, exist_ok=False)
+        except BaseException as exc:
+            if unrecorded is None:
+                _unrecord_tmp(root, a, out)
+            if isinstance(exc, FileExistsError):
+                continue
+            raise
+        if unrecorded is not None:
+            print("[spec-distill] 임시 폴더를 `## 자원` 에 적지 못했다 — %s: %s" % (unrecorded, out), file=sys.stderr)
+        return out
+    raise Fail(3, "자원 폴더를 만들지 못했다 — 새 이름 %d개가 모두 이미 있었다: %s" % (TMP_DRAWS, a.name))
+
+
 def c_resource_dir(root, a) -> int:
-    print(resource_dir(root, a.roadmap, a.kind, a.name))
+    """`tmp` 는 새 폴더를 만들어 스스로 적는다. `relay` · `report` 는 같은 이름이면 같은 폴더이고 적지 않는다."""
+    print(_new_tmp_dir(root, a) if a.kind == "tmp" else resource_dir(root, a.roadmap, a.kind, a.name))
     return 0
 
 
@@ -2413,9 +2492,9 @@ COMMANDS = {
                                               p.add_argument("--branch", required=True), p.add_argument("--merged"),
                                               p.add_argument("--out"))),
     "worktree-path": (c_worktree_path, lambda p: p.add_argument("--name", required=True)),
-    "resource-dir": (c_resource_dir, lambda p: (p.add_argument("--roadmap", required=True),
-                                                p.add_argument("--kind", required=True, choices=FILE_KINDS),
-                                                p.add_argument("--name", required=True))),
+    "resource-dir": (c_resource_dir, lambda p: (_rs(p), p.add_argument("--kind", required=True, choices=FILE_KINDS),
+                                                p.add_argument("--name", required=True), p.add_argument("--epic"),
+                                                p.add_argument("--purpose"))),
     "version": (c_version, lambda p: p.add_argument("--plugin-json", required=True)),
     "suite-lock": (c_suite_lock, lambda p: p.add_argument("--roadmap", required=True)),
     "progress": (c_progress, lambda p: p.add_argument("--roadmap", required=True)),

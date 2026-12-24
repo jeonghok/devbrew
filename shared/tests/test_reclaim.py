@@ -1463,13 +1463,14 @@ class PairTests(SweepCase):
                 self.assertTrue(link.is_symlink() and (tmp / "x.txt").exists())
 
     def test_pair_tmp_kept_when_the_path_is_not_plain(self):
-        for num, form in enumerate(("%s/", "%s/.", "%s/../a0", "%s/..", "%s//../a0", "%r/../rm/files/tmp/a0",
-                                      "%r//files/tmp/a0", "rm/files/tmp/a0")):
+        for num, form in enumerate(("%s/", "%s/.", "%s/../%n", "%s/..", "%s//../%n", "%r/../rm/files/tmp/%n",
+                                      "%r//files/tmp/%n", "rm/files/tmp/%n")):
             with self.subTest(form):
                 tmp = self.rig.tmp_dir("a0")
                 roadmap = tmp.parents[2]
                 # 마지막 것은 정리가 선 폴더에서 풀면 바로 그 폴더다
-                self.pair_kept(form.replace("%s", str(tmp)).replace("%r", str(roadmap)), num="a%d" % num, cwd=roadmap.parent)
+                path = form.replace("%s", str(tmp)).replace("%r", str(roadmap)).replace("%n", tmp.name)
+                self.pair_kept(path, num="a%d" % num, cwd=roadmap.parent)
                 self.assertTrue((tmp / "x.txt").exists())
                 self.rig.git("config", "--remove-section", "devbrew.worktree.agent-a%d" % num)
 
@@ -1518,7 +1519,7 @@ class PairTests(SweepCase):
                 tmp = rig.tmp_dir(num)
                 (tmp / "sub").mkdir()
                 other = rig.worktree(rig.t / ("other-" + num), "--detach")
-                rig.own(other, "구현", tmp=form % (tmp if num == "a1" else num))
+                rig.own(other, "구현", tmp=form % (tmp if num == "a1" else tmp.name))
                 self.pair_kept(tmp, "other-" + num, num=num)
                 self.assertTrue((tmp / "x.txt").exists())
                 rig.git("config", "--remove-section", "devbrew.worktree.agent-" + num)

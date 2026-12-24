@@ -1035,15 +1035,20 @@ class Resources(Repo):
         self.cli("claim", "--roadmap", RM, "--session", SID)
         made = {}
         for kind in ("tmp", "relay", "report"):
-            rc, out = self.cli("resource-dir", "--roadmap", RM, "--kind", kind, "--name", "A1-plan")
+            rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", kind, "--name", "A1-plan")
             self.assertEqual(rc, 0, out)
             p = Path(out.strip())
-            self.assertEqual(p, self._mdir() / "files" / kind / "A1-plan")
+            self.assertEqual(p.parent, self._mdir() / "files" / kind)
+            if kind == "tmp":
+                self.assertTrue(p.name.startswith("A1-plan-"), p.name)
+            else:
+                self.assertEqual(p.name, "A1-plan")
             self.assertTrue(p.is_dir())
             self.assertEqual(L.disposable_kind(self.w, RM, p), "file")
             (p / "sub").mkdir()
             (p / "sub" / "x.md").write_text("x", encoding="utf-8")
-            self._row(p)
+            if kind != "tmp":   # tmp 는 명령이 스스로 적는다
+                self._row(p)
             made[kind] = p
         loose = self._mdir() / "files" / "relay" / "relay-A1-1.md"
         loose.write_text("x", encoding="utf-8")
@@ -1054,6 +1059,145 @@ class Resources(Repo):
             self.assertEqual(rc, 0, out)
             self.assertFalse(p.exists())
         self.assertEqual(self._rows(), [])
+
+    def tmp_dir(self, name, *extra, session=SID):
+        """`resource-dir --kind tmp` 가 낸 폴더 — 표준 출력은 경로 한 줄이다."""
+        err = io.StringIO()
+        who = () if session is None else ("--session", session)
+        with redirect_stderr(err):
+            rc, out = self.cli("resource-dir", "--roadmap", RM, *who, "--kind", "tmp", "--name", name, *extra)
+        self.assertEqual(rc, 0, out + err.getvalue())
+        self.assertEqual(out.count("\n"), 1, out)
+        self.err = err.getvalue()
+        return Path(out[:-1])
+
+    def test_tmp_dir_is_recorded_and_never_reused(self):   # AC1
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        a = self.tmp_dir("A1-plan", "--epic", "A1", "--purpose", "계획")
+        b = self.tmp_dir("A1-plan", "--epic", "A1", "--purpose", "계획")
+        self.assertNotEqual(a, b)
+        for p in (a, b):
+            self.assertEqual(p.parent, self._mdir() / "files" / "tmp")
+            self.assertRegex(p.name, r"\AA1-plan-[0-9a-f]{16}\Z")
+            self.assertTrue(p.is_dir())
+        self.assertEqual([(r["종류"], r["경로"], r["에픽"], r["용도"]) for r in self._rows()],
+                         [("tmp", str(a), "A1", "계획"), ("tmp", str(b), "A1", "계획")])
+        self.assertEqual(self.err, "")
+        shutil.rmtree(a)
+        self.assertNotIn(self.tmp_dir("A1-plan"), (a, b))
+
+    def test_tmp_dir_without_epic_uses_dash(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        a = self.tmp_dir("A1-plan")
+        self.assertEqual([(r["종류"], r["경로"], r["에픽"], r["용도"]) for r in self._rows()], [("tmp", str(a), "-", "-")])
+
+    def unrecorded(self, *extra, session=SID):
+        """적지 못하는 자리에서 부른 `resource-dir` — 폴더는 있고 장부는 그대로다. 적지 못했다는 오류 줄을 낸다."""
+        path = L.mpath(self.w, RM)
+        before = path.read_bytes()
+        folder = self.tmp_dir("A1-plan", *extra, session=session)
+        self.assertTrue(folder.is_dir())
+        self.assertEqual(path.read_bytes(), before)
+        said = [l for l in self.err.splitlines() if "적지 못했다" in l]
+        self.assertEqual(len(said), 1, self.err)
+        return said[0]
+
+    def test_tmp_dir_by_non_holder_still_works(self):   # AC2
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        self.assertIn(SID, self.unrecorded(session=OTHER))
+        clean = {k: v for k, v in os.environ.items() if k not in SessionDefault.ENV_KEYS}
+        with mock.patch.dict(os.environ, clean, clear=True):
+            self.assertIn("세션 번호를 얻지 못했다", self.unrecorded(session=None))
+        L.mpath(self.w, RM).write_text("깨진 글\n", encoding="utf-8")
+        self.assertIn("기계 상태를 읽지 못했다", self.unrecorded())
+
+    def test_tmp_dir_with_cell_the_ledger_cannot_hold(self):   # 칸이 밀리거나 줄이 갈라진 채로는 적지 않는다
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        for extra in (("--purpose", "계획 · 구현"), ("--epic", "A1 · A2"), ("--purpose", "계획\n구현"),
+                      ("--purpose", "계획\r구현"), ("--epic", "A1\u2028A2")):
+            with self.subTest(extra=extra):
+                self.unrecorded(*extra)
+        self.assertEqual(self._rows(), [])
+
+    def test_tmp_dir_survives_unexpected_write_error(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        (self._mdir() / "files" / "tmp").mkdir(parents=True)
+        os.chmod(str(self._mdir()), 0o500)   # 폴더는 만들 수 있고 장부 파일만 새로 쓸 수 없다
+        try:
+            said = self.unrecorded()
+        finally:
+            os.chmod(str(self._mdir()), 0o755)
+        self.assertIn("PermissionError", said)
+
+    def test_tmp_dir_stdout_is_only_the_path_when_the_write_says_more(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        path = L.mpath(self.w, RM)
+        path.write_text(path.read_text(encoding="utf-8") + "\n## 레포 설정\n\n- test_command · x\n", encoding="utf-8")
+        a = self.tmp_dir("A1-plan")   # 표준 출력이 한 줄인지는 tmp_dir 이 본다
+        self.assertEqual([r["경로"] for r in self._rows()], [str(a)])
+        self.assertIn("## 레포 설정", self.err)
+
+    def test_report_and_relay_dirs_are_not_recorded(self):   # AC1 — 명령도 함수도 같은 폴더를 다시 낸다
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        for kind in ("report", "relay"):
+            for _again in range(2):
+                rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", kind, "--name", "A1",
+                                   "--epic", "A1")
+                self.assertEqual((rc, out), (0, "%s\n" % (self._mdir() / "files" / kind / "A1")))
+        for kind in ("tmp", "report", "relay"):
+            made = L.resource_dir(self.w, RM, kind, "A2")
+            self.assertEqual(made, self._mdir() / "files" / kind / "A2")
+            self.assertEqual(L.resource_dir(self.w, RM, kind, "A2"), made)
+        self.assertEqual(self._rows(), [])
+
+    def test_tmp_dir_that_cannot_be_made_leaves_no_row(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        kept = self.tmp_dir("A0")
+        base = self._mdir() / "files" / "tmp"
+        os.chmod(str(base), 0o500)
+        try:
+            rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", "A1")
+        finally:
+            os.chmod(str(base), 0o755)
+        self.assertEqual(rc, 3, out)
+        self.assertIn("PermissionError", out)
+        self.assertEqual([r["경로"] for r in self._rows()], [str(kept)])
+        self.assertEqual(list(base.iterdir()), [kept])
+
+    def test_tmp_dir_row_that_cannot_be_taken_back_is_said(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        mdir, real = self._mdir(), Path.mkdir
+
+        def shut(path, *args, **kwargs):   # 줄을 적은 뒤 디스크가 막힌다 — 폴더도 못 만들고 장부도 다시 못 쓴다
+            if path.name.startswith("A1-"):
+                os.chmod(str(mdir), 0o500)
+                raise PermissionError(13, "denied")
+            return real(path, *args, **kwargs)
+        err = io.StringIO()
+        try:
+            with mock.patch.object(Path, "mkdir", shut), redirect_stderr(err):
+                rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", "A1")
+        finally:
+            os.chmod(str(mdir), 0o755)
+        self.assertEqual(rc, 3, out)
+        left = self._rows()[0]["경로"]
+        self.assertEqual(len([l for l in err.getvalue().splitlines() if left in l]), 1, err.getvalue())
+
+    def test_tmp_dir_name_already_there_is_drawn_again(self):   # 남의 폴더도 남의 줄도 그대로다
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        with mock.patch("secrets.token_hex", side_effect=["a" * 16]):
+            first = self.tmp_dir("A1", "--purpose", "앞")
+        with mock.patch("secrets.token_hex", side_effect=["a" * 16, "b" * 16]):
+            second = self.tmp_dir("A1", "--purpose", "뒤")
+        self.assertEqual(second.name, "A1-" + "b" * 16)
+        self.assertEqual([(r["경로"], r["용도"]) for r in self._rows()], [(str(first), "앞"), (str(second), "뒤")])
+        with mock.patch("secrets.token_hex", side_effect=["a" * 16, "c" * 16]):
+            self.tmp_dir("A1", "--purpose", "앞 · 뒤")   # 적지 않은 줄은 빼지도 않는다
+        self.assertEqual([r["경로"] for r in self._rows()], [str(first), str(second)])
+        with mock.patch("secrets.token_hex", return_value="a" * 16):
+            rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", "A1")
+        self.assertEqual(rc, 3, out)
+        self.assertEqual([r["경로"] for r in self._rows()], [str(first), str(second)])
 
     def test_resource_dir_refuses_bad_name_kind_and_symlink(self):
         for name in ("", ".", "..", "a/b", "a b", "가"):
@@ -1068,6 +1212,16 @@ class Resources(Repo):
         rc, out = self.cli("resource-dir", "--roadmap", RM, "--kind", "tmp", "--name", "x")
         self.assertEqual(rc, 3, out)
         self.assertEqual(list(elsewhere.iterdir()), [])
+
+    def test_resource_dir_refusal_writes_no_row(self):   # 이름 · 링크 검사는 무엇을 적기 전이다
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        (self._mdir() / "files").mkdir()
+        (self._mdir() / "files" / "tmp").symlink_to(self.t)
+        before = L.mpath(self.w, RM).read_bytes()
+        for name, want in (("..", 2), ("", 2), ("x", 3)):
+            rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", name)
+            self.assertEqual(rc, want, (name, out))
+        self.assertEqual(L.mpath(self.w, RM).read_bytes(), before)
 
     def test_resource_kind_only_direct_children(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
@@ -3782,6 +3936,20 @@ class EpicCleanup(Repo):
         for k in self.kept + ("live",):
             self.assertTrue(self.paths[k].exists(), k)
             self.assertIn(str(self.paths[k]), rows, k)
+
+    def test_epic_cleanup_keeps_folders_made_for_a_live_agent(self):   # 폴더 이름은 `<agent 이름>-<값>` 이다
+        made = {}
+        for name in ("a1-fix", "a1-fixer"):
+            rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", name,
+                               "--epic", "A1")
+            self.assertEqual(rc, 0, out)
+            made[name] = Path(out[:-1])
+        self._live()
+        rc, out = self._epic()
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(made["a1-fix"].is_dir())
+        self.assertIn(str(made["a1-fix"]), self._row_paths())
+        self.assertFalse(made["a1-fixer"].exists(), "이름의 앞부분만 같은 것은 그 agent 의 것이 아니다")
 
     def test_epic_cleanup_unknown_epic_is_zero_and_names_it(self):
         rc, out = self._epic("NOPE9")
