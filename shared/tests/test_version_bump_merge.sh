@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/*/.claude-plugin/plugin.json
+# guards: plugins/*/.claude-plugin/plugin.json plugins/*/CHANGELOG.md
 #
 # 같은 판 번호로 합쳐진 플러그인 변경을 잡는다(AC27).
 #
@@ -13,15 +13,17 @@
 # `--full-history` 가 없으면 합친 쪽과 글자가 같은 plugin.json 을 올린 feature 커밋이 합침 커밋의
 # 이력 단순화로 사라지고, `--no-merges` 가 없으면 트렁크를 합쳐 들인 병합 커밋 자체가 센다.
 # `version` 키가 없거나 기준에 없는 플러그인은 보지 않는다.
+# HEAD 의 `plugins/<X>/CHANGELOG.md` 첫 `## [` 헤딩이 `## [Unreleased]` 인 플러그인도 내지 않는다 —
+# 아직 판을 고르지 않은 브랜치다. 판을 올렸다가 `--sync` 로 되돌린 브랜치는 위 셋을 모두 만족한다.
 #
 # 판정은 함수 `check_repo <레포> <기준 커밋>` 하나다. 이 레포 HEAD 와, 이 파일이
 # 스스로 세우는 준비물 레포의 양성 · 음성 짝에 같은 함수를 쓴다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
-# `--emit-scanned` — 이 락이 실제로 여는 파일(HEAD 의 모든 plugin.json)만 낸다.
+# `--emit-scanned` — 이 락이 실제로 여는 파일(HEAD 의 모든 plugin.json 과 CHANGELOG.md)만 낸다.
 if [ "${1:-}" = "--emit-scanned" ]; then
-  git -C "$ROOT" ls-files -- 'plugins/*/.claude-plugin/plugin.json'
+  git -C "$ROOT" ls-files -- 'plugins/*/.claude-plugin/plugin.json' 'plugins/*/CHANGELOG.md'
   exit 0
 fi
 
@@ -38,7 +40,7 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
 }
 
 check_repo() {  # check_repo <레포> <기준 커밋> — 걸린 플러그인마다 한 줄
-  local repo="$1" base="$2" pj p bv hv log files l t more
+  local repo="$1" base="$2" pj p bv hv log top files l t more
   for pj in $(git -C "$repo" ls-tree -r --name-only HEAD | grep -E '^plugins/[^/]+/\.claude-plugin/plugin\.json$'); do
     p="${pj#plugins/}"; p="${p%%/*}"
     bv="$(_ver "$repo" "$base" "$pj")"
@@ -47,6 +49,8 @@ check_repo() {  # check_repo <레포> <기준 커밋> — 걸린 플러그인마
     [ "$bv" = "$hv" ] || continue
     log="$(git -C "$repo" log --full-history --no-merges --format=%H "$base"..HEAD -- "$pj")"
     [ -n "$log" ] || continue
+    top="$(git -C "$repo" show "HEAD:plugins/$p/CHANGELOG.md" 2>/dev/null | grep -m1 '^## \[')"
+    [ "$top" != '## [Unreleased]' ] || continue
     files="$(git -C "$repo" diff --name-only "$base" HEAD -- "plugins/$p/" \
       ":!plugins/$p/tests/" ":!plugins/$p/CHANGELOG.md" ":!plugins/$p/README.md" | paste -sd, - | sed 's/,/, /g')"
     for l in $(git -C "$repo" ls-tree -r HEAD -- "plugins/$p/" | awk '$1 == "120000" { print $4 }' | grep -v "^plugins/$p/tests/"); do
@@ -98,6 +102,10 @@ newrepo ma; printf '{"name":"p"}\n' > "$R/$PJ"; commit nover
 edit plugins/p/a.md x; printf '{"name":"p2"}\n' > "$R/$PJ"; commit touch
 assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" "" "마: version 키가 없는 plugin.json 은 보지 않는다"
 
+newrepo ua; setver 1.1.0; commit up; setver 1.0.0; commit down
+edit plugins/p/CHANGELOG.md '## [Unreleased]'; edit plugins/p/a.md x; commit "a.md"
+assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" "" "자: 맨 위가 Unreleased 면 아직 판을 고르지 않은 것이라 내지 않는다"
+
 note "준비물 레포 — 내야 하는 것"
 newrepo ba; setver 1.1.0; commit up; setver 1.0.0; commit down; edit plugins/p/a.md x; commit "a.md"
 assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" \
@@ -106,6 +114,12 @@ assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" \
 newrepo sa; setver 1.1.0; commit up; setver 1.0.0; commit down; edit shared/s.py x; commit "링크로 싣는 shared 만"
 assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" \
   "같은 판으로 합쳐졌다: p (판 1.0.0 · 바뀐 파일 shared/s.py)" "사: 올렸다 되돌리고 링크로 싣는 shared 파일만 고치면 낸다"
+
+newrepo ub; setver 1.1.0; commit up; setver 1.0.0; commit down
+edit plugins/p/CHANGELOG.md '## [1.0.0] — 2026-01-01'; edit plugins/p/CHANGELOG.md '## [Unreleased]'
+edit plugins/p/a.md x; commit "a.md"
+assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" \
+  "같은 판으로 합쳐졌다: p (판 1.0.0 · 바뀐 파일 plugins/p/a.md)" "차: 맨 위가 판 번호면 그대로 낸다"
 
 note "준비물 레포 — 싣지 않는 shared 파일"
 newrepo aa; setver 1.1.0; commit up; setver 1.0.0; commit down; edit shared/o.py x; edit shared/t.py x; commit "싣지 않는 shared"

@@ -59,7 +59,7 @@
 #
 # ── 실제로 재는 것 (전부 2026-08-21 코퍼스에서 참으로 실측) ──────────────
 #  C1 v>=1.0.0 이면 CHANGELOG 필수, v<1.0.0 이면 없어도 된다 (CLAUDE.md).
-#  C2 맨 위 헤딩 버전 == plugin.json 버전.
+#  C2 맨 위 헤딩 버전 == plugin.json 버전. 맨 위의 `## [Unreleased]`(C6)는 버전 헤딩이 아니다.
 #  C3 헤딩 버전이 위에서 아래로 **순감소**.
 #  C4 헤딩 형식: `## [x.y.z] — <비어있지 않은 꼬리>` + 꼬리가 숫자로 시작하면
 #     그것은 유효한 `YYYY-MM-DD` 여야 한다(월 01-12, 일 01-31).
@@ -74,6 +74,8 @@
 #  C5b floor 가 **tight** 하다 — floor 가 가장 오래된 헤딩이 아니라면 floor
 #     바로 아래에 실재하는 gap 이 있어야 한다. floor 를 올려 새 결함을
 #     면제하는 길을 막는다.
+#  C6 아직 판을 고르지 않은 절은 정확히 `## [Unreleased]` 한 줄이고, 맨 위
+#     헤딩으로 하나까지만 둔다. C2 – C5 는 이 줄을 빼고 잰다.
 #
 # 대상은 열거가 아니라 **도출**한다 — `git ls-files 'plugins/*'` 의 두 번째
 # 경로 성분이 플러그인 집합이다. 새 플러그인이 생기면 자동으로 대상이 된다.
@@ -222,6 +224,16 @@ while IFS= read -r plug; do
 
   # ── 헤딩 열거 ────────────────────────────────────────────────────────
   headings="$(grep -n '^## \[' "$cl" || true)"
+  # ── C6: 아직 판을 고르지 않은 절 ─────────────────────────────────────
+  # 정확히 `## [Unreleased]` 인 줄은 버전 헤딩이 아니다. 맨 위에 하나까지만 받고 아래 검사에서 뺀다.
+  unreleased_n="$(printf '%s\n' "$headings" | grep -cE '^[0-9]+:## \[Unreleased\]$' || true)"
+  first_heading="$(printf '%s\n' "$headings" | head -1)"
+  if [ "$unreleased_n" -gt 1 ]; then
+    no "C6: $cl — '## [Unreleased]' 절이 ${unreleased_n}개다 (하나까지)"
+  elif [ "$unreleased_n" -eq 1 ] && [ "${first_heading#*:}" != '## [Unreleased]' ]; then
+    no "C6: $cl — '## [Unreleased]' 절이 맨 위 헤딩이 아니다"
+  fi
+  headings="$(printf '%s\n' "$headings" | grep -vE '^[0-9]+:## \[Unreleased\]$' || true)"
   hn=0
   while IFS= read -r h; do
     [ -n "$h" ] && hn=$((hn + 1))
