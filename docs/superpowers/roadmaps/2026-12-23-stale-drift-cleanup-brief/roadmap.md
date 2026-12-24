@@ -12,12 +12,12 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E1 — 판을 머지 직전에 고르기
 - 의도: 정비 PR 이 여럿 열려도 같은 판으로 합쳐지지 않아, 고친 것이 설치본에 빠짐없이 닿는다
 - 범위:
-  - 한다: 브랜치에서는 CHANGELOG 의 `Unreleased` 에만 적고 머지 직전 main 을 합친 뒤 「main 의 판 + 1」 을 적는 작은 스크립트(이슈 #470) · 그 순서에 맞게 CLAUDE.md 와 커밋 · PR 규칙, 지휘 문서, 로드맵 PR 절차 고치기 · 판을 보는 테스트 둘 맞추기
+  - 한다: 브랜치에서는 CHANGELOG 의 `Unreleased` 에만 적고 머지 직전 main 을 합친 뒤 「main 의 판 + 1」 을 적는 작은 스크립트(이슈 #470) · 그 순서에 맞게 CLAUDE.md 와 커밋 · PR 규칙, 지휘 문서 고치기 · 판을 보는 테스트 둘 맞추기
   - 안 한다: 자동 릴리스 도구 · 머지를 막는 훅
 - 의존: 없음
 - 브랜치: feature/version-at-merge
 - 묶음: E1.md
-- 경로 예약: CLAUDE.md, docs/git-workflow/commit-conventions.md, docs/git-workflow/pr-process.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/conductor-state-branch.md, shared/tests/test_changelog_integrity.sh, shared/tests/test_version_bump_merge.sh, tools/release/
+- 경로 예약: CLAUDE.md, docs/git-workflow/commit-conventions.md, docs/git-workflow/pr-process.md, plugins/quality-gates/tests/test_governance_no_capability_caps.sh, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/conductor-state-branch.md, shared/tests/test_changelog_integrity.sh, shared/tests/test_version_bump_merge.sh, tools/release/
 - 크기: 작음
 - 병렬: 없음(순서 첫째)
 - 순서 이유: 다른 정비 PR 이 모두 판을 올린다
@@ -54,7 +54,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E4 — 품질 게이트
 - 의도: 품질 게이트가 재지 않은 것을 사실로 알리지 않고, 테스트가 실제로 틀린 것을 잡는다
 - 범위:
-  - 한다: 리뷰 범위 알림 · 재지 않은 새 실패 수 · 설명서 고치기 · 원칙 번호 걷기 · 늘 통과하는 테스트 고치고 겹치는 것은 표로 승인받아 지우기 · 이슈 #267 · #377 · #266 가운데 이 영역 몫
+  - 한다: 리뷰 범위 알림 · 재지 않은 새 실패 수 · 설명서 고치기 · 원칙 번호 걷기 · 늘 통과하는 테스트 고치고 겹치는 것은 표로 승인받아 지우기 · 이슈 #267 · #377 · #266 가운데 이 영역 몫 · 고칠 때 앞선 결정 함께 보기(`records-result.md` 처분표의 「넘김 E4」 행)
   - 안 한다: 탐지 리뷰어 바꾸기 · 보안 리뷰어에 웹 주기(#430) · 끄기 변수 질문(E9) · 죽은 e2e 시나리오는 앞선 결정을 다시 물은 뒤에만
 - 의존: E1
 - 브랜치: feature/stale-quality-gates
@@ -96,7 +96,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E7 — 지휘 문서와 스크립트
 - 의도: 지휘자가 없는 명령을 권하거나 확인하지 못한 것을 사실로 말하지 않고, 남의 기록을 지우지 않는다
 - 범위:
-  - 한다: 새 형식에서만 생기는 수리 9건을 재현해 먼저 고치기 · R5 로 미뤄진 작은 수리 · 거절 글의 없는 명령 · 지우지 못한 사본 · git 오류를 다르게 읽는 것 · 잘리는 판정 줄 · 현황판의 절대경로 · 지휘 문서끼리 어긋난 곳 · 원칙 번호 걷기 · 이슈 #265 · #457 · #492 · #468 · 다시 본 「하지 않음」 가운데 E7 몫과 `## 미룸` 안에 붙는 참고 표의 읽는 쪽(`records-result.md` 의 「다시 본 「하지 않음」」 · 「새로 본 것」)
+  - 한다: 새 형식에서만 생기는 수리 9건을 재현해 먼저 고치기 · R5 로 미뤄진 작은 수리 · 거절 글의 없는 명령 · 지우지 못한 사본 · git 오류를 다르게 읽는 것 · 잘리는 판정 줄 · 현황판의 절대경로 · 지휘 문서끼리 어긋난 곳 · 원칙 번호 걷기 · 이슈 #265 · #457 · #492 · #468 · 상태 도구의 판 번호 줄로 판을 정하라는 `conducting-step-5.md` 의 문장 고치기(E1 설계가 넘김 — PR #507 머지 뒤) · 다시 본 「하지 않음」 가운데 E7 몫과 `## 미룸` 안에 붙는 참고 표의 읽는 쪽(`records-result.md` 의 「다시 본 「하지 않음」」 · 「새로 본 것」)
   - 안 한다: 새 기능 · 옛 형식 로드맵 옮기기와 재측정(지휘 맥락 경제 R5) · team-files.md 와 conductor-dispatch.md 나누기 · Lookout 화면
 - 의존: E1
 - 브랜치: feature/stale-conducting
@@ -155,8 +155,8 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 - 원문:
   - 「승인」
 
-### 2026-12-24 · E1 의 경로 예약을 승인된 설계에 맞추고, E8 에서 받은 답을 더한다 — E9 가 정비 끝에 레포를 workspace 뿌리로 옮기는 손일과, E8 이 열린 PR 때문에 기다리게 둔 다섯 건을 맡고, 그 파일을 예약에 더한다. E8 의 경로 예약에 qg 설계문서 하나를 더한다. 다시 연 「하지 않음」 항목의 처분과 새로 본 문제, 메모리에서 옮길 규칙은 `records-result.md` 에 있고, 받는 E2 · E3 · E5 · E6 · E7 · E9 의 범위에 그 절 이름을 적는다. 에픽 경계 · 의존 · 브랜치는 그대로
-- 바뀜: 바뀐 에픽 E1 · E2 · E3 · E5 · E6 · E7 · E8 · E9 「정비가 끝난 뒤」
+### 2026-12-24 · E1 의 범위와 경로 예약을 승인된 설계와 계획에 맞추고, E8 에서 받은 답을 더한다 — E9 가 정비 끝에 레포를 workspace 뿌리로 옮기는 손일과, E8 이 열린 PR 때문에 기다리게 둔 다섯 건을 맡고, 그 파일을 예약에 더한다. E8 의 경로 예약에 qg 설계문서 하나를 더한다. 다시 연 「하지 않음」 항목의 처분과 새로 본 문제, 메모리에서 옮길 규칙은 `records-result.md` 에 있고, 받는 E2 · E3 · E5 · E6 · E7 · E9 의 범위에 그 절 이름을 적는다. 고칠 때 함께 볼 앞선 결정은 같은 문서 처분표의 「넘김」 행이고, 받는 에픽마다 묶음의 「받는 것」 에 적는다. 상태 도구의 판 번호 줄을 말하는 문장 하나는 E1 이 E7 에 넘긴다. 에픽 경계 · 의존 · 브랜치는 그대로
+- 바뀜: 바뀐 에픽 E1 · E2 · E3 · E4 · E5 · E6 · E7 · E8 · E9 「정비가 끝난 뒤」
 - 원문:
   - 「정비가 끝난 뒤」
   - 「아홉을 지운다」
