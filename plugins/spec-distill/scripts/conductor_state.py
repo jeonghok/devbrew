@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""conductor_state.py — 지휘자 기계 상태(`machine.md`)의 형식 · 읽기 · 원자 쓰기 · 세션 표지.
+"""conductor_state.py — 리더 기계 상태(`machine.md`)의 형식 · 읽기 · 원자 쓰기 · 세션 표지.
 
 기계 상태는 이 기계에서만 뜻이 있는 것(PR 번호 캐시 · 실행 원장 위치 · 자원 · 살아 있는 agent · 작업(로드맵 밖 일 포함) · 에픽 PR 번호 기록 · 기다리는 질문 ·
 아직 커밋하지 못한 기록)만 담는다. 이어 가기에 필요한 기록은 에픽 설계문서의 절이 주인이다.
-넘김 상태 계산은 읽기 전용 `roadmap_model.py` 가 하고 여기서 다시 내보낸다. 상태 계산(`roadmap_status.py`) · 화면(`control_plane.py`) · 지휘자 스크립트가 이 모듈 하나를 쓴다.
+넘김 상태 계산은 읽기 전용 `roadmap_model.py` 가 하고 여기서 다시 내보낸다. 상태 계산(`roadmap_status.py`) · 화면(`control_plane.py`) · 리더 스크립트가 이 모듈 하나를 쓴다.
 
 명령줄(읽기만):
   conductor_state.py path --roadmap <로드맵 레포 상대경로>   이 기계의 기계 상태 파일 경로
@@ -65,7 +65,7 @@ STAMP_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} [+-][0-9]{4
 ASK_EPIC_RE = re.compile(r"[A-Z][0-9]+[a-z]?")
 OPTIONAL_SECTIONS = ("작업", EPIC_PR, ASKING, TRUST, HOLDERS)
 RETIRED_SECTIONS = ("레포 설정", "시작 승인")  # 읽기에서 줄 검사 없이 버리고 쓰기에서 머리를 쓰지 않는 옛 절
-RECORDED_MISSING = "PR %s 이 PR 캐시에 없다 — 지휘자를 돌려 캐시를 채운다"
+RECORDED_MISSING = "PR %s 이 PR 캐시에 없다 — 리더를 돌려 캐시를 채운다"
 WORK_DONE = ("끝", "끝남", "머지됨")  # 「작업」 단계 칸에서 끝으로 세는 낱말 — 지휘 절차(conducting-step-1.md)가 같은 낱말을 밝힌다
 PR_STATES = ("열림", "머지됨", "닫힘")
 PR_NUMBER_RE = re.compile(r"#\d+")
@@ -449,15 +449,15 @@ def ledger_rulings(text: str) -> list:
 
 # ── 넘김 ─────────────────────────────────────────────────────────────────────
 
-def confirm_line(giver: str, item: str, basis: str) -> str:
-    return "- 넘김 확인 · %s · %s · %s" % (giver, handoff_key(giver, item), basis)
+def confirm_line(giver: str, spec: str, item: str, basis: str) -> str:
+    return "- 넘김 확인 · %s · %s · %s" % (giver, handoff_key(giver, spec, item), basis)
 
 
 # ── 명령줄 ───────────────────────────────────────────────────────────────────
 
 def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
-    ap = argparse.ArgumentParser(prog="conductor_state.py", description="지휘자 기계 상태를 읽는다.")
+    ap = argparse.ArgumentParser(prog="conductor_state.py", description="리더 기계 상태를 읽는다.")
     ap.add_argument("cmd", choices=("path", "show"))
     ap.add_argument("--roadmap", required=True)
     a = ap.parse_args(argv)

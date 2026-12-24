@@ -37,9 +37,11 @@ UNFIXED = "고치지 않은 막는 지적"
 FAILED = "지적 목록을 얻지 못함"
 WORKER = "담당자가 옮긴 질문"
 STOP = "이 에픽을 멈춘다"
+URGENT = "급한 배포"
+LEAVE = "남은 지적을 적고 머지 준비로 간다"
+FIX = "고친 뒤 간다"
 GATE_NO_QG = "관문 · 열림 — qg 리뷰 없음(quality-gates 가 설치돼 있지 않다)"
 NO_QG_NOTICE = "알림 · qg 없음 인자를 쓰지 않았다 — 이 PR 에 상태 파일이 있다"
-NO_QG_LINE = "qg 리뷰 없음(quality-gates 가 설치돼 있지 않다)"
 NO_REVIEW_LINE = "qg 리뷰 없이 감 — 사용자 결정(%s)"
 
 
@@ -71,6 +73,23 @@ def ask(kind, ident, text="질문") -> F.Ask:
 def item_answer(question, ask_kind, value, original=""):
     return {"kind": "answer", "question": question, "ask_kind": ask_kind, "value": value,
             "original": original}
+
+
+def urgent(value, words="장애라 지금 내보내야 해"):
+    return item_answer("q-urgent", URGENT, value, words)
+
+
+def broken(text="t.unit · NEW_REGRESSION", handling=F.NO_HANDLING) -> F.Finding:
+    return F.Finding(kind="새로 깨진 테스트", text=text, handling=handling)
+
+
+def leads(lines):
+    return [x for x in lines if x.startswith("리더가 가린다 · ")]
+
+
+def urgent_leads(lines):
+    """「급한 배포」 를 알리는 줄만 — R7c 는 다른 까닭으로 `리더가 가린다` 줄을 낸다."""
+    return [x for x in leads(lines) if URGENT in x]
 
 
 class TestQgReviewState(unittest.TestCase):
@@ -611,7 +630,7 @@ class TestQgReviewState(unittest.TestCase):
                          "too-large\tstart: deadbeef\t1100000\n")
 
     def test_back_same_with_generated_section(self):
-        # qg 결과 파일의 `## 생성 파일` 절(quality-gates 설계 §7)이 있어도 지휘자가 판정 · 범위 · 고칠 목록을
+        # qg 결과 파일의 `## 생성 파일` 절(quality-gates 설계 §7)이 있어도 리더가 판정 · 범위 · 고칠 목록을
         # 절이 없을 때와 같게 읽는다(AC11). 경로 칸에 판정 · 범위 줄처럼 보이는 글자를 넣었다.
         fix = "IMPORTANT src/a.py:1 — 값이 틀렸다 · 고칠 방법: 1 로 되돌린다"
         broken = "tests/test_a.py::test_x · NEW_REGRESSION — 고칠 방법: 값을 맞춘다"
@@ -1207,7 +1226,7 @@ class TestQgReviewState(unittest.TestCase):
         self.assertEqual((self.row(lines), self.kind(lines)), ("R1b", "보냄"))
         self.assertIn("send --phase done --worker", lines[0])
         self.assertNotIn("send --phase start", lines[0])  # 보내는 중에서는 start 가 거절된다
-        chooser = [x for x in lines if x.startswith("지휘자가 가린다 · ")]
+        chooser = [x for x in lines if x.startswith("리더가 가린다 · ")]
         self.assertEqual(len(chooser), 1, lines)
         self.assertIn("qg premerge-%s 1" % TARGET, chooser[0])
 
@@ -1299,7 +1318,7 @@ class TestQgReviewState(unittest.TestCase):
                 self.rig.write_handling(result, ["1 · 반박 — 설계가 그렇게 정했다"], header=header)
                 lines = self.next(target=JOB_TARGET, exclude=team)
                 self.assertEqual((self.row(lines), self.kind(lines)), (want, "답 적기"))
-                self.assertEqual(any(x.startswith("지휘자가 가린다 · ") for x in lines), not header, lines)
+                self.assertEqual(any(x.startswith("리더가 가린다 · ") for x in lines), not header, lines)
 
     def test_worker_question_not_failed(self):
         moved = ask("담당자가 옮긴 질문", "w1", "담당자가 멈춘 질문 — 이 파일을 지워도 되나")
@@ -1388,7 +1407,7 @@ class TestQgReviewState(unittest.TestCase):
                     self.rig.write_handling(path, ["1 · 반박"], header=False)
                 lines = self.next()
                 self.assertEqual((self.row(lines), self.kind(lines)), ("R7c", "답 적기"))
-                self.assertTrue(any(x.startswith("지휘자가 가린다 · ") for x in lines), lines)
+                self.assertTrue(any(x.startswith("리더가 가린다 · ") for x in lines), lines)
                 self.assertIn("처리 파일 없이 끝남", lines[0])
 
     def test_reverted_commit_notice(self):
@@ -1447,6 +1466,278 @@ class TestQgReviewState(unittest.TestCase):
                             blocking=[finding("지적 1", F.USER_LEFT)]))
             self.ok(self.open("asked"))
 
+    # ------------------------------------------------------------ 급한 배포
+
+    def test_urgent_leave_opens_gate_after_first_block(self):
+        self.returned(blocking=[finding("지적 1"), finding("지적 2")])
+        lines = self.next()
+        self.assertEqual((self.row(lines), len(urgent_leads(lines))), ("R7d", 1))
+        for part in (URGENT, "q-urgent", LEAVE, FIX, STOP, "original"):  # 리더가 record 에 적을 글자
+            self.assertIn(part, urgent_leads(lines)[0])
+        rv, _lines = self.recorded([urgent(LEAVE)])
+        self.assertEqual([f.handling for f in rv.blocking], [F.USER_LEFT] * 2)
+        self.assertEqual((rv.stage, rv.close_reason), ("닫힘", "사용자가 남김"))
+        self.assertEqual([(a.id, a.kind, a.answer, a.answer_text) for a in rv.answers],
+                         [("q-urgent", URGENT, LEAVE, "장애라 지금 내보내야 해")])
+        self.assertEqual(self.gate_reasons(), [])
+
+    def test_urgent_leaves_picked_and_unfixed_too(self):
+        self.returned(blocking=[finding("지적 1", F.RETURNED_AGAIN), finding("지적 2", "반박 — 설계가 그렇게 정했다"),
+                                F.Finding(kind="고른 제안", text="제안"), F.Finding(kind="되올린 지적", text="되올림")])
+        rv, _lines = self.recorded([urgent(LEAVE)])
+        self.assertEqual([f.handling for f in rv.blocking], [F.USER_LEFT] * 4)
+
+    def test_urgent_fix_first_returns_without_hint(self):
+        self.returned(blocking=[finding("지적 1")])
+        self.recorded([urgent(FIX)])
+        lines = self.next()
+        self.assertEqual((self.row(lines), self.kind(lines), leads(lines)), ("R7d", "돌려보낸다", []))
+
+    def test_urgent_stop(self):
+        self.returned(blocking=[finding("지적 1")])
+        rv, _lines = self.recorded([urgent(STOP)])
+        self.assertEqual((rv.stage, rv.close_reason, self.row(self.next())), ("닫힘", "에픽을 멈춤", "R2"))
+        rv, _lines = self.recorded([urgent(FIX, "이어 가자")])  # 멈추게 한 질문에 다른 답 — 다시 돌려보낼 차례
+        self.assertEqual((rv.stage, self.row(self.next())), ("돌아옴", "R7d"))
+        with self.subTest(case="상한에서 멈춘 뒤 이어 간다"):
+            self.setUp()
+            self.at_cap_last(stage="돌아옴", blocking=[finding("지적 3")], asks=[ask(ASK_KIND_TWO, "q-cap")])
+            self.recorded([urgent(STOP)])
+            self.recorded([urgent(FIX, "이어 가자")])
+            self.assertEqual(self.row(self.next()), "R7d")
+        with self.subTest(case="다른 질문이 멈춘 에픽은 그 질문으로 잇는다"):
+            self.setUp()
+            folder = self.put(review("premerge", 1, self.base_sha, self.c1, stage="닫힘", close_reason="에픽을 멈춤",
+                                     worker="qg-w1 · " + AT, result=obtained(self.base_sha, self.c1),
+                                     blocking=[finding("지적 1", "반박 — 설계가 그렇게 정했다")],
+                                     returns=[self.ret(1, "옮김")], answers=[answer("q-unfixed-1", UNFIXED, STOP)]))
+            before = self.state_bytes(folder)
+            self.refused(self.record([urgent(LEAVE)]))
+            self.assertEqual(self.state_bytes(folder), before)
+
+    def test_urgent_leaves_broken_tests_to_fix(self):
+        self.returned(blocking=[finding("지적 1"), broken()])
+        rv, _lines = self.recorded([urgent(LEAVE)])
+        self.assertEqual([f.handling for f in rv.blocking], [F.USER_LEFT, F.NO_HANDLING])
+        self.assertEqual(self.gate_reasons(), [7])
+        self.assertEqual(self.row(self.next()), "R7d")
+
+    def test_urgent_mixed_return_takes_only_open_numbers(self):
+        """남긴 지적과 깨진 테스트가 섞이면 처리를 쓸 번호는 return-list 의 것뿐이다 — team 형식의 지시가 기대는 동작."""
+        folder = self.returned(blocking=[finding("지적 1"), broken()])
+        self.recorded([urgent(LEAVE)])
+        listed = "\n".join(self.rendered("return-list", "--handling-file", self.handling_file(1)))
+        self.assertIn("막는 지적 2", listed)
+        self.assertNotIn("막는 지적 1", listed)
+        self.recorded([{"kind": "return", "worker": "impl-w1", "handling_file": self.handling_file(1)}])
+        fix = "고친 커밋 " + self.code()
+        moved = [{"kind": "return_moved", "value": "옮김"}]
+        before = self.state_bytes(folder)
+        self.refused(self.record(moved + [{"kind": "handling", "finding": n, "value": fix} for n in (1, 2)]))
+        self.assertEqual(self.state_bytes(folder), before)
+        rv, _lines = self.recorded(moved + [{"kind": "handling", "finding": 2, "value": fix}])
+        self.assertEqual([f.handling for f in rv.blocking], [F.USER_LEFT, fix])
+
+    def test_urgent_keeps_rereview_of_landed_fix(self):
+        fix = self.code()
+        self.returned(blocking=[finding("지적 1", "고친 커밋 " + fix), finding("지적 2")])
+        rv, _lines = self.recorded([urgent(LEAVE)])
+        self.assertEqual([f.handling for f in rv.blocking], ["고친 커밋 " + fix, F.USER_LEFT])
+        self.assertEqual(rv.close_reason, "재리뷰로 이어짐")
+        self.assertEqual((self.gate_reasons(), self.row(self.next())), ([7], "R7e"))
+
+    def test_urgent_closes_two_max(self):
+        for value, extra, row in ((LEAVE, [], "R9"), (FIX, [], "R7d"), (LEAVE, [broken()], "R7d"), (STOP, [], "R2")):
+            with self.subTest(value=value, broken=bool(extra)):
+                self.setUp()
+                self.at_cap_last(stage="돌아옴", blocking=[finding("지적 3")] + extra, asks=[ask(ASK_KIND_TWO, "q-cap")])
+                lines = self.next()
+                self.assertEqual((self.row(lines), len(urgent_leads(lines))), ("R4", 1))
+                for part in (URGENT, "q-urgent", "original", "한 번 더 돌려보낸다", FIX):
+                    self.assertIn(part, urgent_leads(lines)[0])
+                rv, _lines = self.recorded([urgent(value)])
+                self.assertEqual(rv.asks, [])
+                self.assertEqual(self.row(self.next()), row)
+
+    def test_urgent_at_cap_allows_one_more_rereview(self):
+        """상한에서 「급한 배포」 로 답한 뒤 고칠 것이 남은 길 — 고친 커밋의 좁은 재리뷰 한 번을 끝까지 걷는다."""
+        cases = {"새로 깨진 테스트가 남았다": (LEAVE, broken(), 2), "고친 뒤 간다": (FIX, finding("지적 4"), 1)}
+        for label, (value, second, first_open) in cases.items():
+            for verdict in ("clean", "defect"):
+                with self.subTest(case=label, verdict=verdict):
+                    self.setUp()
+                    self.at_cap_last(stage="돌아옴", blocking=[finding("지적 3"), second],
+                                     asks=[ask(ASK_KIND_TWO, "q-cap")])
+                    self.recorded([urgent(value)])
+                    lines = self.next()
+                    self.assertEqual((self.row(lines), self.kind(lines)), ("R7d", "돌려보낸다"))
+                    self.recorded([{"kind": "return", "worker": "impl-w3", "handling_file": self.handling_file(3)}])
+                    fix = self.code()
+                    self.rig.write_handling(self.handling_file(3), ["고친 커밋 " + fix])
+                    self.assertEqual(self.row(self.next()), "R7b")
+                    rv, _lines = self.recorded([{"kind": "return_moved", "value": "옮김"}]
+                                               + [{"kind": "handling", "finding": n, "value": "고친 커밋 " + fix}
+                                                  for n in range(first_open, 3)])
+                    self.assertEqual((rv.stage, rv.close_reason), ("닫힘", "재리뷰로 이어짐"))
+                    self.assertEqual((self.row(self.next()), self.gate_reasons()), ("R7e", [7]))
+                    folder = self.folder_of(self.ok(self.open("recheck")))
+                    self.send("start")
+                    self.send("done", "qg-w4")
+                    now = self.reviews()[-1]
+                    self.rig.write_result(folder, verdict, now.range_start, now.range_end,
+                                          blocking=["IMPORTANT src/a.py:1 — 값"] if verdict == "defect" else [])
+                    self.came_back()
+                    if verdict == "clean":
+                        self.assertEqual((self.row(self.next()), self.gate_reasons()), ("R9", []))
+                    else:  # 한 번 더 허용한 것이지 상한이 없어진 것이 아니다 — 새 리뷰라 다시 묻는다
+                        lines = self.next()
+                        self.assertEqual((self.row(lines), len(urgent_leads(lines))), ("R4", 1))
+
+    def test_urgent_refused_without_writing(self):
+        one = [finding("지적 1")]
+        cases = {
+            "새로 깨진 테스트만": dict(blocking=[broken()]),
+            "돌려보낸 담당자가 돈다": dict(blocking=one, returns=[self.ret(1)]),
+            "고치지 않은 지적의 질문": dict(blocking=one, asks=[ask(UNFIXED, "q-unfixed-1")]),
+            "담당자가 옮긴 질문": dict(blocking=one, asks=[ask(WORKER, "w1")]),
+            "「두 번까지」 와 다른 질문이 함께": dict(blocking=one, asks=[ask(ASK_KIND_TWO, "q-cap"), ask(WORKER, "w1")]),
+            "막는 지적 없음": dict(),
+            "지적 목록을 얻지 못함": dict(result=failed(), asks=[ask(FAILED, "q-failed", NO_VERDICT)]),
+        }
+        for label, kw in cases.items():
+            with self.subTest(case=label):
+                self.setUp()
+                folder = self.returned(**kw)
+                before = self.state_bytes(folder)
+                self.assertEqual(urgent_leads(self.next()), [])  # 받지 않는 상태에는 안내도 없다
+                for value in (LEAVE, FIX, STOP):
+                    self.refused(self.record([urgent(value)]))
+                    self.assertEqual(self.state_bytes(folder), before, value)
+        with self.subTest(case="리뷰가 도는 중"):
+            self.setUp()
+            folder = self.sent()
+            before = self.state_bytes(folder)
+            self.refused(self.record([urgent(LEAVE)]))
+            self.assertEqual(self.state_bytes(folder), before)
+        bad = {"말이 비었다": urgent(LEAVE, ""), "말이 빈칸뿐이다": urgent(LEAVE, " \n"),
+               "다른 정체": dict(urgent(LEAVE), question="q-x"), "틀 밖의 답": urgent("한 번 더 돌려보낸다")}
+        self.setUp()
+        folder = self.returned(blocking=one)
+        before = self.state_bytes(folder)
+        for label, item in bad.items():
+            with self.subTest(case=label):
+                proc = self.record([item])
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertEqual(self.state_bytes(folder), before)
+        self.recorded([urgent(LEAVE)])  # 양의 짝 — 같은 상태에서 꼴이 맞으면 받는다
+
+    def test_urgent_answer_can_change(self):
+        self.returned(blocking=[finding("지적 1")])
+        self.recorded([urgent(FIX)])
+        rv, _lines = self.recorded([urgent(FIX)])  # 같은 답 — 늘지 않는다
+        self.assertEqual(len(rv.answers), 1)
+        rv, _lines = self.recorded([urgent(LEAVE, "아니다, 그냥 내보내자")])
+        self.assertEqual((rv.close_reason, [a.answer for a in rv.answers]), ("사용자가 남김", [FIX, LEAVE]))
+        rv, _lines = self.recorded([urgent(LEAVE, "아니다, 그냥 내보내자")])
+        self.assertEqual((rv.close_reason, len(rv.answers)), ("사용자가 남김", 2))
+
+    def test_urgent_withdrawn_fix_first_asks_two_max_again(self):
+        """상한에서 「고친 뒤 간다」 를 보내기 전에 거두면, 그 뒤 고른 제안은 「두 번까지」 를 다시 묻는다."""
+        self.at_cap_last(stage="돌아옴", blocking=[finding("지적 3")], asks=[ask(ASK_KIND_TWO, "q-cap")])
+        self.recorded([urgent(FIX)])
+        self.assertEqual((self.row(self.next()), Q.cap(self.reviews())), ("R7d", 3))
+        rv, _lines = self.recorded([urgent(LEAVE, "아니다, 그냥 내보내자")])
+        self.assertEqual((rv.close_reason, Q.cap(self.reviews())), ("사용자가 남김", 2))
+        rv, _lines = self.recorded([{"kind": "pick", "text": "제안 — 이름을 바꾼다", "from_order": 3,
+                                     "pick_kind": "고른 제안"}])
+        self.assertEqual([a.kind for a in rv.asks], [ASK_KIND_TWO])
+        self.assertEqual(self.row(self.next()), "R4")
+
+    def test_urgent_withdrawn_after_return_can_still_finish(self):
+        """「고친 뒤 간다」 로 이미 돌려보낸 뒤 나머지를 남기면, 올라온 고침이 브랜치에서 사라져도 다시 돌려보낼 수 있다."""
+        self.at_cap_last(stage="돌아옴", blocking=[finding("지적 3"), finding("지적 4")],
+                         asks=[ask(ASK_KIND_TWO, "q-cap")])
+        self.recorded([urgent(FIX)])
+        self.recorded([{"kind": "return", "worker": "impl-w3", "handling_file": self.handling_file(3)}])
+        end = self.reviews()[-1].range_end
+        self.recorded([{"kind": "return_moved", "value": "옮김"},
+                       {"kind": "handling", "finding": 1, "value": "고친 커밋 " + self.code()},
+                       {"kind": "handling", "finding": 2, "value": "반박 — 설계가 그렇게 정했다"}])
+        self.recorded([item_answer("q-unfixed-1", UNFIXED, "다시 돌려보낸다")])
+        rv, _lines = self.recorded([urgent(LEAVE, "아니다, 그냥 내보내자")])
+        self.assertEqual((rv.close_reason, rv.blocking[1].handling), ("재리뷰로 이어짐", F.USER_LEFT))
+        self.rig.git("reset", "-q", "--hard", end)  # 닫은 뒤 브랜치가 다시 쓰였다
+        self.assertEqual(self.row(self.next()), "R7f")
+        rv, _lines = self.recorded()
+        self.assertEqual((rv.stage, rv.blocking[0].handling), ("돌아옴", F.NO_HANDLING))
+        self.assertEqual(self.row(self.next()), "R7d")
+
+    def test_urgent_again_after_pick(self):
+        self.at_cap_last(stage="돌아옴", blocking=[finding("지적 3")], asks=[ask(ASK_KIND_TWO, "q-cap")])
+        rv, _lines = self.recorded([urgent(LEAVE)])
+        self.assertEqual(rv.close_reason, "사용자가 남김")
+        rv, _lines = self.recorded([{"kind": "pick", "text": "제안 — 이름을 바꾼다", "from_order": 3,
+                                     "pick_kind": "고른 제안"}])
+        self.assertEqual([a.kind for a in rv.asks], [ASK_KIND_TWO])
+        lines = self.next()
+        self.assertEqual((self.row(lines), len(urgent_leads(lines))), ("R4", 1))
+        rv, _lines = self.recorded([urgent(LEAVE)])  # 앞 답과 글자가 같아도 바뀔 것이 있다
+        self.assertEqual([f.handling for f in rv.blocking], [F.USER_LEFT] * 2)
+        self.assertEqual((rv.asks, len(rv.answers), rv.close_reason), ([], 2, "사용자가 남김"))
+        self.assertEqual(self.gate_reasons(), [])
+
+    def test_urgent_again_after_pick_within_cap(self):
+        """상한 안에는 떠 있는 「두 번까지」 가 없다 — 새로 고른 제안만으로도 같은 답을 다시 받는다."""
+        self.returned(blocking=[finding("지적 1")])
+        self.recorded([urgent(LEAVE)])
+        rv, _lines = self.recorded([{"kind": "pick", "text": "제안 — 이름을 바꾼다", "from_order": 1,
+                                     "pick_kind": "고른 제안"}])
+        self.assertEqual(([f.handling for f in rv.blocking], rv.asks), ([F.USER_LEFT, F.NO_HANDLING], []))
+        rv, lines = self.recorded([urgent(LEAVE)])
+        self.assertEqual([f.handling for f in rv.blocking], [F.USER_LEFT] * 2)
+        self.assertEqual((rv.close_reason, self.row(self.next()), self.gate_reasons()), ("사용자가 남김", "R9", []))
+
+    def test_urgent_leave_at_cap_then_new_commit_reopens_recheck(self):
+        """상한에서 남긴 뒤 새 커밋이 올라오면, 「급한 배포」 의 답으로도 좁은 재리뷰를 열 수 있다."""
+        self.at_cap_last(stage="돌아옴", blocking=[finding("지적 3")], asks=[ask(ASK_KIND_TWO, "q-cap")])
+        rv, _lines = self.recorded([urgent(LEAVE)])
+        self.assertEqual((rv.close_reason, Q.cap(self.reviews())), ("사용자가 남김", 2))
+        self.code()
+        rv, _lines = self.recorded()
+        self.assertEqual((rv.close_reason, self.row(self.next())), ("재리뷰로 이어짐", "R7e"))
+        self.ok(self.open("recheck"))
+
+    def test_urgent_never_lowers_cap(self):
+        self.returned(blocking=[finding("지적 1")])
+        self.recorded([urgent(FIX)])
+        self.assertEqual(Q.cap(self.reviews()), 2)
+
+    def test_urgent_words_stay_in_state_file(self):
+        words = "장애다\n## qg 리뷰\n```\n고객 A 가 멈췄다\n```"
+        verdict = "qg: defect · 막는 지적 1 · 선택 0 · 차등 새 실패 0 · " + self.c1[:7]
+        self.returned(blocking=[finding("지적 1")], answers=[answer("w1", WORKER, "지우지 않는다")],
+                      result=F.Result(kind="얻음", seen_range="%s..%s" % (self.base_sha, self.c1), verdict_line=verdict))
+        proc = self.record([urgent(LEAVE, words)])
+        self.ok(proc)
+        rv = self.reviews()[-1]
+        self.assertEqual((rv.answers[-1].answer_text, rv.result.verdict_line), (words, verdict))
+        texts = {kind: "\n".join(self.rendered(kind)) for kind in ("pr-body", "team-fence")}
+        for kind, text in texts.items():
+            self.assertIn("  답 · " + LEAVE, text, kind)
+            self.assertIn("- 남긴 지적 · 차례 1 막는 지적 1", text, kind)
+            self.assertIn("- 판정 · " + verdict, text, kind)
+        texts.update(record=proc.stdout + proc.stderr, next="\n".join(self.next()), gate=self.gate().stdout)
+        for name, text in texts.items():
+            for part in ("장애다", "고객 A", "답 원문"):
+                self.assertNotIn(part, text, name)
+        with self.subTest(case="양의 짝 — 다른 질문의 답 원문은 그대로 싣는다"):
+            self.setUp()
+            self.returned(blocking=[finding("지적 1")], asks=[ask(WORKER, "w1")])
+            self.recorded([item_answer("w1", WORKER, "지우지 않는다", "다른 에픽이 쓴다")])
+            lines = self.rendered("pr-body")
+            self.assertIn("  답 원문", lines)
+            self.assertIn("    다른 에픽이 쓴다", lines)
+
     # ------------------------------------------------------------ 글 짓기
 
     def render(self, kind, *extra, target=TARGET):
@@ -1456,83 +1747,24 @@ class TestQgReviewState(unittest.TestCase):
     def rendered(self, kind, *extra, **kw):
         return self.ok(self.render(kind, *extra, **kw))
 
-    def approval_sets(self, lines):
-        """승인 기록 다시 보이기의 글 → (답 {(차례, 종류, 답, 답 원문)}, 질문 글 {(차례, 종류, 한 줄)},
-        남김 {(차례, 번호)}, 닫힘 {(차례, 사유)})."""
-        answers, questions, left, closes = set(), set(), set(), set()
-        i = 0
-        while i < len(lines):
-            line = lines[i]
-            i += 1
-            if line.startswith("- 질문 · 차례 "):
-                order, kind, rest = line[len("- 질문 · 차례 "):].split(" · ", 2)
-                questions.add((int(order), kind, rest))
-                self.assertTrue(lines[i].startswith("  답 · "), lines[i - 1:i + 2])
-                value = lines[i][len("  답 · "):]
-                i += 1
-                original = []
-                if i < len(lines) and lines[i] == "  답 원문":
-                    i += 1
-                    while i < len(lines) and lines[i].startswith("    "):
-                        original.append(lines[i][4:])
-                        i += 1
-                answers.add((int(order), kind, value, "\n".join(original)))
-            elif line.startswith("- %s · 차례 " % F.USER_LEFT):
-                order, number = line[len("- %s · 차례 " % F.USER_LEFT):].split(" · ")[:2]
-                left.add((int(order), int(number[len("막는 지적 "):])))
-            elif line.startswith("- 닫힘 · 차례 "):
-                order, _tag, reason = line[len("- 닫힘 · 차례 "):].split(" · ", 2)
-                closes.add((int(order), reason))
-        return answers, questions, left, closes
+    def test_render_refuses_approval_kind(self):
+        proc = self.render("approval")
+        self.assertEqual(proc.returncode, 2)
+        for kind in ("pr-body", "return-list", "team-fence"):
+            self.assertIn(kind, proc.stderr)
 
-    def test_approval_has_every_answer_left_and_reason(self):
-        c2 = self.code()
-        self.put(review("premerge", 1, self.base_sha, self.c1, stage="닫힘", close_reason="재리뷰로 이어짐",
-                        worker="qg-w1 · " + AT, result=obtained(self.base_sha, self.c1),
-                        blocking=[finding("지적 1", "고친 커밋 " + c2), finding("지적 2 — 남김", F.USER_LEFT)],
-                        answers=[F.Answer(id="q1", kind=WORKER, answer="지우지 않는다", at=AT,
-                                          answer_text="직접 쓴 답\n\n  들여 쓴 줄", question="이 파일을 지워도 되나\n둘째 줄")]))
-        self.put(review("recheck", 2, self.c1, c2, stage="닫힘", close_reason="사용자가 남김",
-                        worker="qg-w2 · " + AT, result=obtained(self.c1, c2),
-                        blocking=[finding("지적 3", F.USER_LEFT)],
-                        answers=[F.Answer(id="q-unfixed-1", kind=UNFIXED, answer="반박을 받아들이고 남긴 지적으로 적는다",
-                                          at=AT, question="구현 담당자가 고치지 않고 돌아온 막는 지적 1개")]))
-        self.returned(3, self.c1, c2, site="asked", asks=[ask(WORKER, "q9", "방향이 맞나")])
-        self.recorded([item_answer("q9", WORKER, "지우지 않는다", "이름으로 청한 리뷰의 답\n둘째 줄")])
-        reviews = self.reviews()
-        self.assertEqual([rv.site for rv in reviews], ["premerge", "recheck", "asked"])
-        self.assertEqual(reviews[2].answers[0].question, "방향이 맞나")   # 답을 적을 때 질문 글을 옮긴다
-        answers, questions, left, closes = self.approval_sets(self.rendered("approval"))
-        self.assertEqual(answers, {(rv.order, a.kind, a.answer, a.answer_text) for rv in reviews for a in rv.answers})
-        self.assertEqual(len(answers), 3)
-        self.assertEqual(questions, {(1, WORKER, "이 파일을 지워도 되나 …"),
-                                     (2, UNFIXED, "구현 담당자가 고치지 않고 돌아온 막는 지적 1개"),
-                                     (3, WORKER, "방향이 맞나")})
-        self.assertEqual(left, {(rv.order, n) for rv in reviews for n, f in enumerate(rv.blocking, 1)
-                                if f.handling == F.USER_LEFT})
-        self.assertEqual(left, {(1, 2), (2, 1)})
-        self.assertEqual(closes, {(rv.order, rv.close_reason) for rv in reviews})
-        self.assertEqual(len(closes), 3)
-        with self.subTest(case="닫히지 않은 리뷰도 한 줄"):
-            rv = reviews[2]
-            rv.stage, rv.close_reason = "돌아옴", ""
-            F.write_review(sorted(self.rig.report_root.glob("*asked*/" + F.STATE_NAME))[0], rv)
-            _a, _q, _l, closes = self.approval_sets(self.rendered("approval"))
-            self.assertIn((3, "닫히지 않음 — 단계 돌아옴"), closes)
+    def test_render_no_qg_without_state_is_refused(self):
+        proc = self.render("pr-body", "--no-qg")
+        self.refused(proc)
+        self.assertNotIn("approval", proc.stdout + proc.stderr)
 
-    def test_approval_no_qg_top_line(self):
-        self.assertEqual(self.rendered("approval", "--no-qg"), [NO_QG_LINE])
-        self.assertEqual(self.count(), 0)
-        self.refused(self.render("approval"))                       # 인자 없이 상태 파일이 없으면 지을 것이 없다
-        self.refused(self.render("pr-body", "--no-qg"))             # qg 없음 줄은 승인 기록 다시 보이기 몫이다
+    def test_render_no_qg_with_state_is_ignored(self):
         self.put(review("premerge", 1, self.base_sha, self.c1, stage="닫힘", close_reason="막는 지적 없음",
                         worker="qg-w1 · " + AT, result=obtained(self.base_sha, self.c1)))
-        proc = self.render("approval", "--no-qg")
-        lines = self.ok(proc)
-        self.assertNotIn(NO_QG_LINE, lines)                          # 상태 파일이 있으면 그 인자를 쓰지 않는다
+        proc = self.render("pr-body", "--no-qg")
+        self.ok(proc)
         self.assertIn(NO_QG_NOTICE, proc.stderr)
         self.assertNotIn(NO_QG_NOTICE, proc.stdout)                  # 알림은 표시 글 밖으로
-        self.assertEqual(lines, ["- 닫힘 · 차례 1 · premerge-pr12 · 막는 지적 없음"])
 
     def no_review_reviews(self):
         """첫 리뷰(고친 커밋 · 사용자가 남김) 뒤 좁은 재리뷰가 지적 목록을 얻지 못했고 「리뷰 없이 머지 준비로 간다」 를 적었다."""
@@ -1543,25 +1775,6 @@ class TestQgReviewState(unittest.TestCase):
         self.returned(2, self.c1, c2, site="recheck", result=failed(), asks=[ask(FAILED, "q-failed", NO_VERDICT)])
         self.recorded([item_answer("q-failed", FAILED, "리뷰 없이 머지 준비로 간다")])
         self.assertEqual(self.reviews()[-1].close_reason, "리뷰 없이 감")
-
-    def test_approval_no_review_top_with_fixed(self):
-        self.no_review_reviews()
-        lines = self.rendered("approval")
-        self.assertEqual(lines[:5], [NO_REVIEW_LINE % NO_VERDICT,
-                                     "- %s · 차례 1 · 막는 지적 1 · 막는 지적" % F.NO_REVIEW, "  지적 1", "  둘째 줄",
-                                     "- %s · 차례 1 · 막는 지적 2 · 막는 지적" % F.USER_LEFT])
-        answers, questions, _left, closes = self.approval_sets(lines)
-        self.assertEqual(answers, {(2, FAILED, "리뷰 없이 머지 준비로 간다", "")})
-        self.assertEqual(questions, {(2, FAILED, NO_VERDICT)})
-        self.assertEqual(closes, {(1, "재리뷰로 이어짐"), (2, "리뷰 없이 감")})
-        with self.subTest(case="양의 짝 — 리뷰 없이 감이 없으면 그 줄도 없다"):
-            self.setUp()
-            self.put(review("premerge", 1, self.base_sha, self.c1, stage="닫힘", close_reason="사용자가 남김",
-                            worker="qg-w1 · " + AT, result=obtained(self.base_sha, self.c1),
-                            blocking=[finding("지적 2", F.USER_LEFT)]))
-            lines = self.rendered("approval")
-            self.assertFalse(any(x.startswith("qg 리뷰 없이 감") for x in lines), lines)
-            self.assertEqual(lines[0], "- %s · 차례 1 · 막는 지적 1 · 막는 지적" % F.USER_LEFT)
 
     def test_pr_body_has_no_review_line(self):
         self.no_review_reviews()
@@ -1610,6 +1823,7 @@ class TestQgReviewState(unittest.TestCase):
                 self.assertIn("  - 호출 · premerge-pr99 · 가짜 줄", lines)   # 원문 줄은 들여 써 호출 줄로 읽히지 않는다
                 self.assertIn("- 판정 · qg: defect · 막는 지적 1 · 선택 0 · 차등 새 실패 0 · " + self.c1[:7], lines)
                 self.assertIn("- 멈출 조건", lines)
+                self.assertIn("  답 · 지우지 않는다", lines)
 
     def test_return_list_has_handling_path_only(self):
         folder = self.returned(blocking=[finding("지적 1\n```\n둘째 줄"), finding("지적 2", "고친 커밋 " + self.c1),

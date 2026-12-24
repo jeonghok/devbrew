@@ -21,26 +21,25 @@ for lit in '그 에픽 worktree 의 절대경로' '고른 흐름과 그 이유' 
            'HEAD 를 뒤로 옮기지 않는다' 'pathspec'; do
   once '## 늘 싣는 것' "$lit"
 done
-assert_eq "$(grep -cxF -- '**처분** — consumer=orchestrator · fail-closed · disclosure=하위가 돌려보낸 사람 자리 원문(쉬운 배경 뒤 늘 첨부) · 판정 목록 · AC 보고를 빠짐없이 사용자에게 보인다' "$F" || true)" "1" "처분 줄이 설계 §4 글자 그대로 한 줄"
-# Ruling: 옛 문장 그대로 — 「사용자 답은 · 지휘자가 더한 · 같은 agent 에 돌려준다」 을 다른 테스트가 물지 않는다
+assert_eq "$(grep -cxF -- '**처분** — consumer=orchestrator · fail-closed · disclosure=하위가 돌려보낸 사람 자리 · 판정 목록 · AC 보고를 사용자에게 보인다' "$F" || true)" "1" "처분 줄이 설계 §4 글자 그대로 한 줄"
+# Ruling: 옛 문장 그대로 — 「사용자 답은 · 리더가 더한 · 같은 agent 에 돌려준다」 을 다른 테스트가 물지 않는다
 # Ruling: 옛 문장 그대로 — 「정본 규칙대로 추천이 있으면 · 라벨 끝에 「(권장)」을 단다」 을 다른 테스트가 물지 않는다
-# Ruling: 옛 문장 그대로 — 「선택지 설명을 옮길 때 원문의 문장을 하나도 빼지 않는다」 을 다른 테스트가 물지 않는다
 # Ruling: 옛 문장 그대로 — 「미리 받은 답을 뒤 하위 agent 에 실을 때 · 그 relay 파일의 「돌려보낸 글」 에 덧붙인다」 을 다른 테스트가 물지 않는다
-# Ruling: 옛 문장 그대로 — 「지휘자가 꼬리를 달면 · 선택지 밖 「지휘자 의견:」 한 줄에 · 와 이유를 쓴다」 을 다른 테스트가 물지 않는다
+# Ruling: 옛 문장 그대로 — 「리더가 꼬리를 달면 · 선택지 밖 「리더 의견:」 한 줄에 · 와 이유를 쓴다」 을 다른 테스트가 물지 않는다
 # Ruling: 옛 문장 그대로 — 「그 줄 끝에 · 그 의견을 따르면 · 한 구절 붙인다」 을 다른 테스트가 물지 않는다
 # Ruling: 옛 문장 그대로 — 「설계문서의 글자 · 수용 기준 · 사용자에게 보이는 동작을 더하거나 바꾸면 · 사용자에게 옮긴다」 을 다른 테스트가 물지 않는다
-for lit in '「브랜치 그대로 두기」(3번)' 'Push 와 PR 은 지휘자가 구현 대조 뒤에 한다' '구현 agent 를 보낼 때만' \
-           '계획 agent 에게는 싣지 않는다' '(a) 사람에게 보일 쉬운 요약' '(b) skill 이 낸 문면 원문' '내부 기호는 괄호에만' \
-           '수 · 순서 · 라벨 글자' '「지휘자 의견:」 한 줄로만 쓴다' '원문은 늘 붙인다' '사용자 답은 원문 라벨 글자 그대로 같은 agent 에 돌려준다' \
-           '원문이 라벨에 붙인 표시도 라벨의 일부다. 지휘자는 라벨에 표시를 더하지 않는다.' \
-           '쓰기 권한 없는 agent 가 둘의 선택지 수 · 라벨 · 순서를 대조한다' '그 자리만 지휘자가 직접 돌리는 길로 되돌리고' \
-           '선택지 설명을 옮길 때 원문의 문장을 하나도 빼지 않는다 — 번역해도 문장 수를 지킨다.' \
+for lit in '「브랜치 그대로 두기」(3번)' 'Push 와 PR 은 리더가 구현 대조 뒤에 한다' '구현 agent 를 보낼 때만' \
+           '계획 agent 에게는 싣지 않는다' '(a) 사람에게 보일 요약' '(b) skill 이 낸 문면 원문' \
+           '선택지를 빠뜨리지 않고' '리더 의견은 원문의 선택지와 섞지 않는다' '사용자 답은 원문 라벨 글자 그대로 같은 agent 에 돌려준다' \
+           '원문의 추천임을 알린다' \
+           '결정에 필요한 배경과 선택지에 붙은 조건을 함께 전한다' '원문에 선택지가 없어' '질문이나 선택지를 만들었으면 돌려줄 원문 라벨이 없으니 사용자가 정한 내용을 돌려준다' \
+           '그 자리만 리더가 직접 돌리는 길로 되돌리고' \
            '미리 받은 답을 뒤 하위 agent 에 실을 때 그 dispatch 에 실제로 넣은 문장을 그 relay 파일의 「돌려보낸 글」 에 덧붙인다.' \
-           '구현 중 하위의 물음이 설계문서의 글자 · 수용 기준 · 사용자에게 보이는 동작을 더하거나 바꾸면 지휘자가 답하지 않고 사용자에게 옮긴다'; do
+           '구현 중 하위의 물음이 설계문서의 글자 · 수용 기준 · 사용자에게 보이는 동작을 더하거나 바꾸면 리더가 답하지 않고 사용자에게 옮긴다'; do
   once '## 사람 자리' "$lit"
 done
-assert_not_contains "$(sec '## 사람 자리')" '지휘자 것이라고 밝힌다' "AC9: 옛 문장 없음"
-for lit in '지휘자 자신의 권장은 라벨 안 「(권장)」으로 넣지 않고' '그 의견 줄에만 쓴다' '라벨 꼬리 「(권장)」으로 바꾸지 않는다' '그 선택지에는 「(권장)」을 달지 않는다' '사용자 답은 글자 그대로 같은 agent 에 돌려준다'; do
+assert_not_contains "$(sec '## 사람 자리')" '리더 것이라고 밝힌다' "AC9: 옛 문장 없음"
+for lit in '리더 자신의 권장은 라벨 안 「(권장)」으로 넣지 않고' '그 의견 줄에만 쓴다' '라벨 꼬리 「(권장)」으로 바꾸지 않는다' '그 선택지에는 「(권장)」을 달지 않는다' '사용자 답은 글자 그대로 같은 agent 에 돌려준다'; do
   assert_not_contains "$(sec '## 사람 자리')" "$lit" "옮김 꼬리: 옛 문장 없음 — $lit"
 done
 for lit in '계획 agent' '구현 agent 는 새로 보낸다' '커밋된 계획 경로 · 설계문서 경로' '리뷰 엔진의 문서별 상태 경로'; do
@@ -49,7 +48,7 @@ done
 once '## 단계마다 새 agent' '같은 agent 를 이어 부른다(`SendMessage`)'  # Ruling: 옛 문장 그대로 — 「같은 agent 를」 을 다른 테스트가 물지 않는다
 once '## 단계마다 새 agent' '실행 방식 답은 계획 agent 에 돌려주지 않고 새 구현 agent 의 미리 받은 답으로 싣는다'  # Ruling: 옛 문장 그대로 — 「실행 방식 답은 계획 agent 에 돌려주지 않고」 을 다른 테스트가 물지 않는다
 once '## 단계마다 새 agent' '계획만 고치고 커밋한 뒤 다시 멈춘다 — 실행 skill 로 넘어가지 않는다'  # Ruling: 옛 문장 그대로 — 「계획만 고치고 커밋한 뒤 다시 멈춘다」 을 다른 테스트가 물지 않는다
-for lit in '판정 전체' 'AC 보고 내용 전체' '경로만으로는 부족하다' '잠긴 스위트 대조' '경합으로 보고'; do
+for lit in '판정 전체' 'AC 보고 내용 전체' '경로만으로는 부족하다' '잠긴 스위트 대조' '까닭(경합 · 다른 범위 · 이름 바뀜)은 가리지 않는다'; do
   once '## 마지막 보고' "$lit"
 done
 TPL="$(sec '## 틀')"
@@ -64,7 +63,7 @@ for t in '### 계획 agent' '### 구현 agent' '### team 형식 — 계획 · �
 done
 # 하위 agent 의 자리: 격리 agent 가 자기 worktree 에서 에픽 브랜치에 선다(기본) · 비격리는 다른 길
 once '## 늘 싣는 것' '`isolation: "worktree"` 로 띄운 agent 가 자기 worktree 에서 `git switch --ignore-other-worktrees <에픽 브랜치>`'
-once '## 늘 싣는 것' '지휘 세션이 그 에픽 worktree 에 머문 채 격리 없이 보낼 때'
+once '## 늘 싣는 것' '리더 세션이 그 에픽 worktree 에 머문 채 격리 없이 보낼 때'
 once '## 늘 싣는 것' '임시 파일에 쓴 뒤 `cp` 로 옮긴다'
 for t in '### 계획 agent' '### 구현 agent'; do
   blk="$(printf '%s\n' "$TPL" | awk -v h="$t" '$0==h{f=1;next} f&&/^### /{exit} f')"
@@ -72,7 +71,7 @@ for t in '### 계획 agent' '### 구현 agent'; do
   assert_contains "$blk" 'origin/<브랜치> 가 앞서 있으면 git merge --ff-only origin/<브랜치> 로 맞춘 뒤 일한다(ff 가 안 되면 멈추고 보고한다)' "${t} 틀: origin 이 앞서면 ff-only 로 맞추고, 안 되면 멈춘다"
   assert_not_contains "$blk" '자리: <에픽 worktree 절대경로>(브랜치 <브랜치>). 이 worktree 밖' "${t} 틀: 다른 worktree 를 자리로만 주던 옛 문장이 없다(양성 짝: 위 단언)"
 done
-# 병렬 진실 — 전체 스위트는 지휘자 대조와 같은 공유 잠금 아래서만. 경로는 기계 상태에서 도출해 싣는다.
+# 병렬 진실 — 전체 스위트는 리더 대조와 같은 공유 잠금 아래서만. 경로는 기계 상태에서 도출해 싣는다.
 once '## 늘 싣는 것' 'conductor_ledger.py suite-lock --roadmap <로드맵>` 의 첫 줄로 얻어 싣는다(레포 전용 경로를 박지 않는다)'  # Ruling: 옛 문장 그대로 — 「conductor_ledger.py 의 첫 줄로 얻어 싣는다(레포 전용 경로를 박지 않는다)」 을 다른 테스트가 물지 않는다
 once '## 늘 싣는 것' '기다리는 것은 멈춤이 아니라 줄이다'
 once '## 늘 싣는 것' '하위가 띄우는 하위 agent(실행 방식의 과제 구현 · 리뷰)에게 보내는 글에도 이 잠금 줄과 경로를 그대로 싣는다'  # Ruling: 옛 문장 그대로 — 「하위가 띄우는 하위 agent(실행 방식의 과제 구현 · 리뷰)에게 보내는 글에도」 을 다른 테스트가 물지 않는다
@@ -84,7 +83,7 @@ done
 assert_not_contains "$TXT" 'sdd-mirror' "공유 잠금 경로를 사용자 폴더로 박지 않는다(양성 짝: suite-lock 으로 얻어 싣는다)"
 IMPL0="$(printf '%s\n' "$TPL" | awk '$0=="### 구현 agent"{f=1;next} f&&/^### /{exit} f')"
 # 격리 worktree 의 하위는 공유 체크아웃 쪽 폴더에 Write · Edit 도구로 쓸 수 없다(셸은 된다).
-# 임시 폴더는 resource-dir 경로 그대로(지휘자가 정리한다)이고, 셸로도 막히면 레포 밖의 다른 임시 자리를 골라 쓰고 보고한다.
+# 임시 폴더는 resource-dir 경로 그대로(리더가 정리한다)이고, 셸로도 막히면 레포 밖의 다른 임시 자리를 골라 쓰고 보고한다.
 once '## 늘 싣는 것' '격리 worktree 에서 일하는 하위는 이 폴더에 Write · Edit 도구로 쓸 수 없다 — 셸 명령 · 스크립트로 쓴다'
 once '## 늘 싣는 것' '셸로도 막히면 레포 밖의 다른 임시 자리를 골라 쓰고 그 경로를 마지막 보고에 적는다'
 once '## 늘 싣는 것' '스위트 잠금은 옮기지 않는다 — 잡지 못하면(종료 코드 3 · 75) 잠금 없이 전체 스위트를 돌리지 말고 그 사실을 보고한다'   # Ruling: 옛 문장 그대로 — 「잠금 없이 전체 스위트를 돌리지 말고 그 사실을 보고한다」 를 다른 테스트가 물지 않는다
@@ -112,13 +111,13 @@ assert_eq "$(grep -m1 '^## ' "$F")" "## 무엇으로 돌리나" "무엇으로 �
 assert_not_contains "$(head -3 "$F")" '하위 agent 에게 보내는 글' "제목: 담당자에게(옛 제목 없음)"
 RUN="$(sec '## 무엇으로 돌리나')"
 # Ruling: 옛 문장 그대로 — 「`subagent-driven-development` skill」 을 다른 테스트가 물지 않는다
-for lit in '쓰기 권한 없는 리뷰어(통합 리뷰어 · 옮김 대조)' '품질 게이트 담당자' '다른 모델(codex)' '있는 codex 러너로만' '스크립트 걸음' \
+for lit in '쓰기 권한 없는 리뷰어(통합 리뷰어)' '품질 게이트 담당자' '다른 모델(codex)' '있는 codex 러너로만' '스크립트 걸음' \
            '`$HC_TERMINAL_ID`' '둘 중 하나라도 없으면 하위 agent 길로 간다' '「herdr 가 없어 하위 agent 로 보낸다」' \
-           '문서에는 등급 이름만 쓰고 모델 이름은 설정에 둔다' '`python3 "<SD>"/scripts/model_tier.py tier <등급 키>`' \
+           '문서에는 등급 이름만 쓰고 모델 이름은 설정에 둔다' '`python3 "<SD>"/scripts/model_tier.py tier <등급 키> --leader "<리더 모델>"`' \
            '크기 · 위험에 따라 옮겨도 센 아래로 고르지 않는다(센 바닥 — `docs/plugin-authoring.md`)' '걸음표에는 칸을 더하지 않는다'; do
   once '## 무엇으로 돌리나' "$lit"
 done
-for lit in '**hc 가 있는데 세션으로 보내지 못할 때.**' '거절된 명령을 다른 세션이나 하위 agent 에게 대신 시키지 않는다' '「환경을 고친 뒤 세션으로」 · 「이번은 하위 agent 로」' '그 까닭이 풀렸는지 다시 확인한다'; do
+for lit in '**hc 가 있는데 세션으로 보내지 못할 때.**' '거절된 명령을 다른 세션이나 하위 agent 에게 대신 시키지 않는다' '환경을 고친 뒤 세션으로 보낼지, 이번은 하위 agent 로 보낼지' '그 까닭이 풀렸는지 다시 확인한다'; do
   once '## 무엇으로 돌리나' "$lit"
 done
 assert_eq "$(printf '%s\n' "$RUN" | grep -ciE 'opus|sonnet|haiku|fable|claude-[a-z]+-[0-9]' || true)" "0" "AC1: 모델 이름이 없다"
@@ -149,10 +148,11 @@ for lit in '보낸 글 파일 — team 형식의 과제 파일과 다른 파일�
            '값을 내지 못했으면 `--model` · `--effort` 를 빼고 띄운다'; do
   once '## 세션 담당자' "$lit"
 done
-# 세션 꼬리 펜스 — 설계 §3 펜스와 글자 그대로
+# 세션 꼬리 펜스 — 설계 §3 펜스에서 요약의 말투 낱말 「쉬운」 하나만 뗀 것과 글자 그대로
 SPEC="$ROOT/docs/superpowers/specs/2026-11-22-session-workers-design.md"
 tail_of() { awk '/^\*\*세션 꼬리\.\*\*|^### 세션 꼬리$/{f=1;next} f&&/^```text$/{g=1;next} g&&/^```$/{exit} g' "$1"; }
-assert_eq "$(tail_of "$F")" "$(tail_of "$SPEC")" "AC4: 세션 꼬리 펜스가 설계 §3 과 글자 그대로"
+assert_eq "$(tail_of "$SPEC" | grep -oF -- '(a) 쉬운 요약' | wc -l | tr -d ' ')" "1" "AC4: 설계 §3 펜스에 뗄 낱말이 정확히 한 번(양성 대조)"
+assert_eq "$(tail_of "$F")" "$(tail_of "$SPEC" | sed 's/(a) 쉬운 요약/(a) 요약/')" "AC4: 세션 꼬리 펜스가 「쉬운」 하나 말고는 설계 §3 과 글자 그대로"
 assert_eq "$(tail_of "$F" | grep -c . )" "7" "AC4: 꼬리 펜스 일곱 줄(양성 대조 — 비어 있지 않다)"
 for f in "$F"; do
   assert_eq "$(grep -cE 'disallowedTools|disallowed-tools' "$f" || true)" "0" "AC3: 막는 옵션 글자가 없다 — ${f##*/}"
@@ -234,7 +234,7 @@ assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- '--force' || true)" "0" "AC11: 
 assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- 'git worktree remove <그 서버의 worktree>' || true)" "1" "AC11: 지우는 명령 「git worktree remove <그 서버의 worktree>」 가 한 번(양의 짝)"
 assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- '「<그 서버의 묶음 파일> 을 시작 묶음의 출력으로 읽는다 — 시작 묶음 명령을 돌리지 않는다.」' || true)" "1" "AC11: team 틀 대체 줄이 한 번"
 for lit in '명령이 실패하면 그 걸음에서 띄우지 않고 사용자에게 알린다' '새로 만들지 않고 그 worktree 를 쓴다' \
-           '그 서버에 이 브랜치 worktree 의 자원 줄' 'origin 을 받아 ff 로 맞춘다' '세션을 닫기 전 · 머지 전에 다시 보이기 앞에' \
+           '그 서버에 이 브랜치 worktree 의 자원 줄' 'origin 을 받아 ff 로 맞춘다' '세션을 닫기 전 · 머지 명령 줄을 내기 전에' \
            '(`hc exec --on <서버> rm <그 경로>`)'; do
   assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- "$lit" || true)" "1" "AC11: 다른 서버 지시서에 「${lit}」 가 한 번"
 done

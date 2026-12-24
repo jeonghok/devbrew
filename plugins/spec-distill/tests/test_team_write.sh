@@ -1282,7 +1282,7 @@ assert_eq "$(fa_heads ke)" "$(fa_want ke-seed.audit.md)" "푸는 길: seed 파�
 # 표지 「framing audit 없음」 을 적는 갈래 넷 — seed 가 「없음」 · seed 값이 비었다 · seed 키가 없다 · 상태 파일이 없다 — 에서
 # original · create --layout team 이 화면에 한 줄을 낸다(rc 는 0 그대로). 그 뒤 original --framing-audit 로 framing 구간을 덧붙일 수 있다.
 FN_LINE='[spec-distill] framing 원문 · 질문 전체 없이 brief 쪽 사용자 원문만 옮겼다 — 출처 줄 끝에 `framing audit 없음` 을 적었다. framing 을 거친 컨텍스트 쌓기라면 `original --brief <brief> --out <로드맵 폴더> --framing-audit <경로>` 로 덧붙인다'
-fn_fix() {  # fn_fix <줄기> <none|empty|nokey|nostate|found> — docs/fa/<줄기>-brief.* 짝과 그 갈래의 상태 파일
+fn_fix() {  # fn_fix <줄기> <none|empty|nokey|nostate|found|record|recgone> — docs/fa/<줄기>-brief.* 짝과 그 갈래의 상태 파일
   local st="$FA/docs/fa/$1-brief.state.md"
   cp "$FA/docs/iv/t-brief-interview.md" "$FA/docs/fa/$1-brief.md"
   cp "$FA/docs/iv/t-brief-interview.audit.md" "$FA/docs/fa/$1-brief.audit.md"
@@ -1292,11 +1292,14 @@ fn_fix() {  # fn_fix <줄기> <none|empty|nokey|nostate|found> — docs/fa/<줄�
     nokey)   printf -- '---\ntype: interview-state\nphase: 2\n---\n' > "$st" ;;
     nostate) rm -f "$st" ;;
     found)   printf -- '---\ntype: interview-state\nseed: docs/fa/ka-seed.md\nphase: 2\n---\n' > "$st" ;;
+    record)  printf -- '---\ntype: interview-state\nseed: 없음\nintent_record: docs/fa/rec-intent.md\nphase: 2\n---\n' > "$st" ;;
+    recgone) printf -- '---\ntype: interview-state\nseed: 없음\nintent_record: docs/fa/rec-gone-intent.md\nphase: 2\n---\n' > "$st" ;;
   esac
 }
 fn_said() { grep -cF -- "$FN_LINE" "$T/out.txt"; }   # fn_said — 방금 명령의 화면에 그 한 줄이 몇 번 나왔나
 fn_marked() { grep -c '^<!-- 출처: .* · 사용자 원문 · .* · framing audit 없음 -->$' "$(fa_o "$1")"; }   # fn_marked <줄기> — 표지가 붙은 출처 줄 수
-for kind in none empty nokey nostate found; do fn_fix "n-$kind" "$kind"; fn_fix "o-$kind" "$kind"; done
+for kind in none empty nokey nostate found record recgone; do fn_fix "n-$kind" "$kind"; fn_fix "o-$kind" "$kind"; done
+printf -- '---\ntype: intent-record\n---\n\n# 기록 픽스처\n' > "$FA/docs/fa/rec-intent.md"   # record 갈래의 기록 칸이 가리키는 파일 — recgone 의 rec-gone-intent.md 는 일부러 없다
 gx "$FA" add -- docs/fa && gx "$FA" commit -qm fn-fixtures
 assert_eq "$(grep -c '^seed:$' "$FA/docs/fa/n-empty-brief.state.md")" "1" "픽스처: 상태 파일의 seed 값이 비었다"
 assert_eq "$(grep -c '^seed' "$FA/docs/fa/n-nokey-brief.state.md")" "0" "픽스처: 상태 파일에 seed 키가 없다"
@@ -1317,6 +1320,18 @@ assert_eq "$(fn_said)" "0" "framing 을 찾았다 · original: 그 줄이 없다
 assert_eq "$(fn_marked n-found)" "0" "framing 을 찾았다 · original: 표지도 없다"
 assert_eq "$(fa_create o-found)" "0" "framing 을 찾았다 · create --layout team: rc 0"
 assert_eq "$(fn_said)" "0" "framing 을 찾았다 · create --layout team: 그 줄이 없다"
+# 기록으로 시작한 brief 는 framing audit 이 처음부터 없다 — 알림이 없고 출처 줄의 표지는 그대로다. 기록 칸이 가리키는 파일이 없으면 지금처럼 알린다
+[ -f "$FA/docs/fa/rec-intent.md" ] && [ ! -e "$FA/docs/fa/rec-gone-intent.md" ] && ok "픽스처: 기록 파일은 있고 recgone 이 가리키는 파일은 없다" || no "픽스처: 기록 파일 갈래가 섞였다"
+assert_eq "$(fa_orig n-record)" "0" "기록으로 시작 · original: rc 0"
+assert_eq "$(fn_said)" "0" "기록으로 시작 · original: framing 을 덧붙이라는 알림이 없다"
+assert_eq "$(fn_marked n-record)" "2" "기록으로 시작 · original: 출처 줄의 표지는 그대로다"
+assert_eq "$(fa_create o-record)" "0" "기록으로 시작 · create --layout team: rc 0"
+assert_eq "$(fn_said)" "0" "기록으로 시작 · create --layout team: framing 을 덧붙이라는 알림이 없다"
+assert_eq "$(fn_marked o-record)" "2" "기록으로 시작 · create --layout team: 출처 줄의 표지는 그대로다"
+assert_eq "$(fa_orig n-recgone)" "0" "기록 칸이 가리키는 파일이 없다 · original: rc 0"
+assert_eq "$(fn_said)" "1" "기록 칸이 가리키는 파일이 없다 · original: 지금처럼 알림을 낸다"
+assert_eq "$(fa_create o-recgone)" "0" "기록 칸이 가리키는 파일이 없다 · create --layout team: rc 0"
+assert_eq "$(fn_said)" "1" "기록 칸이 가리키는 파일이 없다 · create --layout team: 지금처럼 알림을 낸다"
 assert_eq "$(fa_orig n-none)" "0" "framing 없이 · original 다시: rc 0"
 assert_contains "$(cat "$T/out.txt")" "이미 출처와 같다" "framing 없이 · original 다시: 붙이지 않았다"
 assert_eq "$(fn_said)" "0" "framing 없이 · original 다시: 표지를 새로 적지 않았으니 그 줄도 없다"
@@ -1742,7 +1757,7 @@ gx "$SRC" rm -q -- docs/x/gone-seed.audit.md && gx "$SRC" commit -qm gone-seed-r
 plant "$SRC" "$SRCO" docs/x/gone-seed.audit.md "$gone_commit" 7 7
 assert_eq "$(srccheck)" "1" "AC1 넣었다 지운 기록: 커밋했다 지운 framing 꼴 파일의 줄은 rc 1"
 assert_contains "$(cat "$T/chk.txt")" "출처 docs/x/gone-seed.audit.md 가 지금 HEAD 에 없고 출처 커밋 ${gone_commit:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "AC1 넣었다 지운 기록: 사유"
-assert_contains "$(cat "$T/chk.txt")" "기록을 되살리거나 기본 브랜치에 먼저 머지한다" "AC1 넣었다 지운 기록: 할 일"
+assert_contains "$(cat "$T/chk.txt")" "그 파일을 되살리거나 기본 브랜치에 먼저 머지 커밋으로 머지한다" "AC1 넣었다 지운 기록: 할 일"
 # 얕은 복제 — 지운 커밋과 그 앞 커밋만 든 복제에서는 기준 이력을 읽을 수 없어 검사 불가다(--no-local 이 아니면 depth 를 무시한다)
 rm -rf "$T/shal"
 git clone -q --no-local --depth 2 "file://$T/src" "$T/shal"
@@ -1754,6 +1769,7 @@ assert_eq "$(shalcheck)" "0" "AC1 얕은 복제: 만든 그대로의 사본은 r
 plant "$T/shal" "$SHALO" docs/x/gone-seed.audit.md "$gone_commit" 7 7
 assert_eq "$(shalcheck)" "3" "AC1 얕은 복제 · 지운 기록: rc 3"
 assert_contains "$(cat "$T/chk.txt")" "얕은 복제라 기준" "AC1 얕은 복제: 사유"
+assert_contains "$(cat "$T/chk.txt")" "의 이력이 다 있는지 알 수 없다 — 지금 HEAD 에 없는 출처 docs/x/gone-seed.audit.md 는 온전한 복제에서만 판정한다" "AC1 얕은 복제: 조상이 확인된 때는 조상을 못 봤다고 말하지 않는다"
 cp "$T/shal.o" "$SHALO"
 plant "$T/shal" "$SHALO" docs/x/fake-seed.audit.md "$(git -C "$T/shal" rev-parse HEAD)" 7 7
 assert_eq "$(shalcheck)" "0" "AC1 얕은 복제 · 지금 HEAD 에 있는 framing 꼴 파일의 구간: rc 0"
@@ -1804,7 +1820,28 @@ gx "$SRC" merge-base --is-ancestor "$folder_commit" refs/remotes/origin/HEAD && 
 assert_eq "$(srccheck)" "1" "AC1 지운 파일 자리의 같은 이름 폴더: rc 1"
 assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${folder_commit:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "AC1 지운 파일 자리의 같은 이름 폴더: 사유"
 cp "$T/src.o" "$SRCO"
-# 남는 것 — 지금 HEAD 에 그 경로의 파일이 있기만 하면 내용은 견주지 않는다: 새로 넣고 옮긴 뒤 다른 내용으로 덮어써도 지나간다(형식 정본이 공시하는 성질 — 닫으면 이 행이 붉어진다)
+# ── §8.4 · AC41 — 출처 커밋이 기준의 조상이 아니면 옮긴 줄이 지금 HEAD 의 출처 파일에도 같은 글자로 있어야 한다
+seed_file() { printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> %s\n' "$2" > "$SRC/docs/x/$1" && gx "$SRC" add -- "docs/x/$1" && gx "$SRC" commit -qm "$1 — $2"; }
+moved_reason() {  # moved_reason <출처> <출처 커밋> <라벨> — 어긋남 1 과 사유 · 할 일
+  assert_eq "$(srccheck)" "1" "$3: rc 1"
+  assert_contains "$(cat "$T/chk.txt")" "옮긴 줄이 지금 HEAD 의 출처 $1 에 같은 글자로 이어져 있지 않고 출처 커밋 ${2:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "$3: 사유"
+  assert_contains "$(cat "$T/chk.txt")" "출처의 그 줄을 옮긴 때의 글자로 되돌린다. 사본이 아직 기준에 없으면 사본 파일을 지우고 처음 만들 때와 같은 인자로(framing 기록을 \`--framing-audit\` 로 주었으면 그것도) 다시 만들어도 된다" "$3: 할 일"
+}
+edit_plant_revert() {  # edit_plant_revert <출처> <옛 줄> <새 줄> — 그 줄을 고쳐 커밋하고 그 줄을 옮긴 뒤 되돌린다. EPR 에 고친 커밋
+  local n
+  n="$(grep -n -F -x -- "$2" "$SRC/$1" | head -n 1 | cut -d: -f1)"
+  [ -n "$n" ] || { no "픽스처: $1 에 「${2}」 줄이 없다"; return 1; }
+  python3 - "$SRC/$1" "$2" "$3" <<'PY'
+import sys
+p, old, new = sys.argv[1:4]
+t = open(p, encoding="utf-8", newline="").read()
+open(p, "w", encoding="utf-8", newline="").write(t.replace(old + "\n", new + "\n", 1))
+PY
+  gx "$SRC" add -- "$1" && gx "$SRC" commit -qm "고쳐 옮길 줄 — $1" && EPR="$(gx "$SRC" rev-parse HEAD)" || { no "픽스처: $1 의 고친 줄을 커밋하지 못했다"; return 1; }
+  gx "$SRC" revert --no-edit HEAD > /dev/null || { no "픽스처: $1 의 고친 커밋을 되돌리지 못했다"; return 1; }
+  plant "$SRC" "$SRCO" "$1" "$EPR" "$n" "$n"
+}
+# 덮어쓴 framing 꼴 파일 — 새로 넣고 옮긴 뒤 다른 내용으로 덮어쓰면 옮긴 줄이 지금 파일에 없다(계획 6 앞에는 지나가던 공시 행이다)
 mkdir -p "$SRC/docs/x"
 printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 덮어쓸 framing 말\n' > "$SRC/docs/x/over-seed.audit.md"
 gx "$SRC" add -- docs/x/over-seed.audit.md && gx "$SRC" commit -qm over-seed
@@ -1814,8 +1851,209 @@ gx "$SRC" add -- docs/x/over-seed.audit.md && gx "$SRC" commit -qm over-seed-ove
 assert_eq "$(gx "$SRC" cat-file -t "HEAD:docs/x/over-seed.audit.md")" "blob" "픽스처: 지금 HEAD 에 그 경로는 파일이다"
 gx "$SRC" merge-base --is-ancestor "$over_commit" refs/remotes/origin/HEAD && no "픽스처: 그 출처 커밋이 기준의 조상이다" || ok "픽스처: 그 출처 커밋은 기준의 조상이 아니다"
 plant "$SRC" "$SRCO" docs/x/over-seed.audit.md "$over_commit" 7 7
-assert_eq "$(srccheck)" "0" "남는 것(덮어쓴 파일): 지금 HEAD 에 그 경로의 파일이 있으면 내용이 달라도 rc 0"
+moved_reason docs/x/over-seed.audit.md "$over_commit" "AC41 덮어쓴 framing 꼴 파일"
 cp "$T/src.o" "$SRCO"
+# 고쳐 옮긴 뒤 되돌린 출처 — framing 꼴의 새 파일 · 기준에 있던 framing audit · 결과물 · 그 audit
+seed_file back-seed.audit.md "처음 framing 말"
+edit_plant_revert docs/x/back-seed.audit.md "> 처음 framing 말" "> 고쳐 옮긴 framing 말" && moved_reason docs/x/back-seed.audit.md "$EPR" "AC41 고쳐 옮긴 뒤 되돌린 framing 꼴 파일"
+cp "$T/src.o" "$SRCO"
+edit_plant_revert docs/iv/t-seed-interview.audit.md "> 팀 폴더를 하나 두고 역할마다 문서를 둔다." "> 팀 폴더를 고쳐 옮긴 말." && moved_reason docs/iv/t-seed-interview.audit.md "$EPR" "AC41 고쳐 옮긴 뒤 되돌린 framing audit(기준에 있던 파일)"
+cp "$T/src.o" "$SRCO"
+edit_plant_revert docs/iv/t-brief-interview.md "  > 팀 폴더를 만들어 달라" "  > 팀 폴더를 고쳐 달라" && moved_reason docs/iv/t-brief-interview.md "$EPR" "AC41 고쳐 옮긴 뒤 되돌린 결과물"
+cp "$T/src.o" "$SRCO"
+edit_plant_revert docs/iv/t-brief-interview.audit.md "  > 둘째 말" "  > 고쳐 옮긴 둘째 말" && moved_reason docs/iv/t-brief-interview.audit.md "$EPR" "AC41 고쳐 옮긴 뒤 되돌린 결과물의 audit"
+cp "$T/src.o" "$SRCO"
+assert_eq "$(srccheck)" "0" "AC41: 되돌린 사본은 rc 0(양성 짝 — 출처 파일은 모두 고치기 전 글자다)"
+# 줄 번호 밀림 — 옮긴 줄 위에 줄이 늘어도 같은 글자의 줄 묶음이 지금 파일에 있으면 받는다
+seed_file shift-seed.audit.md "밀릴 framing 말"
+shift_commit="$(gx "$SRC" rev-parse HEAD)"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 위에 는 줄 하나\n> 위에 는 줄 둘\n> 밀릴 framing 말\n' > "$SRC/docs/x/shift-seed.audit.md"
+gx "$SRC" add -- docs/x/shift-seed.audit.md && gx "$SRC" commit -qm shift-seed-grown
+assert_eq "$(sed -n 9p "$SRC/docs/x/shift-seed.audit.md")" "> 밀릴 framing 말" "픽스처: 옮긴 줄이 7행에서 9행으로 밀렸다"
+plant "$SRC" "$SRCO" docs/x/shift-seed.audit.md "$shift_commit" 7 7
+assert_eq "$(srccheck)" "0" "AC41 줄 번호 밀림: 옮긴 줄 위에 줄이 늘어도 rc 0"
+cp "$T/src.o" "$SRCO"
+# 두 줄 구간 — 줄 묶음은 이어져 있어야 한다(사이에 다른 줄이 끼면 같은 묶음이 아니다)
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 묶음 첫 줄\n> 묶음 둘째 줄\n' > "$SRC/docs/x/pair-seed.audit.md"
+gx "$SRC" add -- docs/x/pair-seed.audit.md && gx "$SRC" commit -qm pair-seed && pair_commit="$(gx "$SRC" rev-parse HEAD)"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 묶음 첫 줄\n> 사이에 낀 줄\n> 묶음 둘째 줄\n' > "$SRC/docs/x/pair-seed.audit.md"
+gx "$SRC" add -- docs/x/pair-seed.audit.md && gx "$SRC" commit -qm pair-seed-split
+plant "$SRC" "$SRCO" docs/x/pair-seed.audit.md "$pair_commit" 7 8
+moved_reason docs/x/pair-seed.audit.md "$pair_commit" "AC41 두 줄 구간 사이에 줄이 낌"
+gx "$SRC" checkout -q "$pair_commit" -- docs/x/pair-seed.audit.md && gx "$SRC" commit -qm pair-seed-back || no "픽스처: pair-seed 를 옮긴 때의 글자로 되돌리지 못했다"
+assert_eq "$(srccheck)" "0" "AC41 출처의 그 줄을 옮긴 때의 글자로 되돌림: rc 0(사유가 말한 첫째 길)"
+cp "$T/src.o" "$SRCO"
+# 사본을 지우고 같은 인자로 다시 만드는 길 — 진짜 생성기로, framing 구간을 --framing-audit 로 덧붙인 사본(기준에 없다)에서
+fn_fix mk none
+gx "$FA" add -- docs/fa && gx "$FA" commit -qm mk-fixture || no "픽스처: mk 를 커밋하지 못했다"
+mkcheck() { (cd "$FA" && python3 "$S/team_layout.py" check --roadmap "${RD}fa-mk/roadmap.md") > "$T/chk.txt" 2>&1; echo $?; }
+assert_eq "$(fa_orig mk) $(fa_orig mk --framing-audit docs/fa/ka-other.audit.md) $(fa_create mk)" "0 0 0" "픽스처 mk: original · --framing-audit 로 덧붙임 · create 가 모두 rc 0"
+gx "$FA" add -- "${RD}fa-mk" && gx "$FA" commit -qm mk-team || no "픽스처: mk 팀 폴더를 커밋하지 못했다"
+# 구간의 출처 경로 · 절 이름만 견준다 — 출처 줄 끝의 framing 표시(없음 · 어느 파일)는 한 번에 만들었는지에 따라 다르다
+MKO="$(fa_o mk)"; mk_heads="$(marker_heads "$MKO" | sed 's/ · framing .* -->$/ -->/' | sort)"
+assert_eq "$(markers "$MKO") $(mkcheck)" "4 0" "픽스처 mk: 구간 넷이고 고치기 전 검사는 rc 0"
+gx "$FA" cat-file -e "refs/remotes/origin/HEAD:${RD}fa-mk/intent/original.md" 2> /dev/null && no "픽스처: mk 의 사본이 기준에 있다" || ok "픽스처: mk 의 사본이 아직 기준에 없다"
+mk_commit="$(gx "$FA" log -1 --format=%H -- docs/fa/mk-brief.md)"
+sed 's/^  > 팀 폴더를 만들어 달라$/  > 팀 폴더를 고쳐 달라/' "$FA/docs/fa/mk-brief.md" > "$T/mk.brief" && cp "$T/mk.brief" "$FA/docs/fa/mk-brief.md" \
+  && gx "$FA" commit -qm mk-edited -- docs/fa/mk-brief.md || no "픽스처: mk 의 옮긴 줄을 고치지 못했다"
+MK_SAID="옮긴 줄이 지금 HEAD 의 출처 docs/fa/mk-brief.md 에 같은 글자로 이어져 있지 않고 출처 커밋 ${mk_commit:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다"
+assert_eq "$(mkcheck)" "1" "AC41 진짜 생성기의 사본 · 옮긴 줄을 고침: rc 1"
+assert_contains "$(cat "$T/chk.txt")" "$MK_SAID" "AC41 진짜 생성기의 사본 · 옮긴 줄을 고침: 사유"
+cp "$MKO" "$T/mk.o"
+assert_eq "$(fa_orig mk --framing-audit docs/fa/ka-other.audit.md)" "1" "AC41 지우지 않고 다시 만듦: rc 1"
+assert_contains "$(cat "$T/out.txt")" "$MK_SAID" "AC41 지우지 않고 다시 만듦: 옛 구간이 남아 같은 사유로 다시 거절된다"
+cmp -s "$MKO" "$T/mk.o" && ok "AC41 지우지 않고 다시 만듦: 사본은 바이트 그대로" || no "AC41 지우지 않고 다시 만듦: 사본이 바뀌었다"
+rm -- "$MKO"
+assert_eq "$(fa_orig mk --framing-audit docs/fa/ka-other.audit.md)" "0" "AC41 지우고 같은 인자로 다시 만듦: original rc 0"
+assert_eq "$(marker_heads "$MKO" | sed 's/ · framing .* -->$/ -->/' | sort)" "$mk_heads" "AC41 지우고 같은 인자로 다시 만듦: framing 구간까지 구간 넷이 모두 돌아온다"
+assert_eq "$(fa_match mk) $(mkcheck)" "ok 0" "AC41 지우고 같은 인자로 다시 만듦: 구간이 출처와 바이트가 같고 검사는 rc 0(사유가 말한 둘째 길)"
+# 옮긴 뒤 출처의 뒤 줄을 지워 옮긴 줄이 끝 줄바꿈 없는 끝 줄이 됐다 — 그 줄의 글자는 그대로라 받는다
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 끝에 남을 말\n> 지울 말\n' > "$SRC/docs/x/tail-seed.audit.md"
+gx "$SRC" add -- docs/x/tail-seed.audit.md && gx "$SRC" commit -qm tail-seed && tail_commit="$(gx "$SRC" rev-parse HEAD)"
+plant "$SRC" "$SRCO" docs/x/tail-seed.audit.md "$tail_commit" 7 7
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 끝에 남을 말' > "$SRC/docs/x/tail-seed.audit.md"
+gx "$SRC" add -- docs/x/tail-seed.audit.md && gx "$SRC" commit -qm tail-seed-cut
+assert_eq "$(srccheck)" "0" "AC41 끝 줄바꿈 없는 끝 줄: 옮긴 줄이 출처의 끝 줄(줄바꿈 없음)이 돼도 rc 0"
+cp "$T/src.o" "$SRCO"
+# 옮긴 구간의 마지막 줄이 빈 줄이다 — 파일 끝 줄바꿈 뒤는 빈 줄이 아니므로, 그 빈 줄을 지우면 같은 묶음이 아니다
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 빈 줄 앞의 말\n\n' > "$SRC/docs/x/blank-seed.audit.md"
+gx "$SRC" add -- docs/x/blank-seed.audit.md && gx "$SRC" commit -qm blank-seed && blank_commit="$(gx "$SRC" rev-parse HEAD)"
+plant "$SRC" "$SRCO" docs/x/blank-seed.audit.md "$blank_commit" 7 8
+assert_eq "$(srccheck)" "0" "AC41 빈 줄로 끝나는 구간: 출처가 그대로면 rc 0(양성 짝)"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 빈 줄 앞의 말\n' > "$SRC/docs/x/blank-seed.audit.md"
+gx "$SRC" add -- docs/x/blank-seed.audit.md && gx "$SRC" commit -qm blank-seed-cut
+moved_reason docs/x/blank-seed.audit.md "$blank_commit" "AC41 빈 줄로 끝나는 구간 · 출처에서 그 빈 줄을 지움"
+cp "$T/src.o" "$SRCO"
+# 출처는 그대로인데 사본의 줄을 고쳤다 — 출처를 되돌리라 하지 않고 사본이 출처 커밋과 다르다고 말한다
+plant "$SRC" "$SRCO" docs/x/shift-seed.audit.md "$shift_commit" 7 7
+sed 's/^> 밀릴 framing 말$/> 사본에서 고친 말/' "$SRCO" > "$T/copy.o" && cp "$T/copy.o" "$SRCO"
+assert_eq "$(grep -c '^> 사본에서 고친 말$' "$SRCO")" "1" "픽스처: 사본의 옮긴 줄을 고쳤다"
+COPY_SAID="(출처 docs/x/shift-seed.audit.md · 사용자 원문 7–7행): 출처의 그 줄들과 바이트가 다르다"
+assert_eq "$(srccheck)" "1" "AC41 기준에 없는 출처 커밋 · 사본을 고침: rc 1"
+assert_contains "$(cat "$T/chk.txt")" "$COPY_SAID" "AC41 기준에 없는 출처 커밋 · 사본을 고침: 사유"
+assert_not_contains "$(cat "$T/chk.txt")" "출처의 그 줄을 옮긴 때의 글자로 되돌린다" "AC41 기준에 없는 출처 커밋 · 사본을 고침: 출처를 되돌리라 하지 않는다"
+srccheck --base no-such-ref > /dev/null
+assert_contains "$(cat "$T/chk.txt")" "$COPY_SAID" "AC41 기준 모름 · 사본을 고침: 그 구간은 바이트가 다르다고 말한다"
+assert_not_contains "$(cat "$T/chk.txt")" "출처 커밋 ${shift_commit:0:12} 가 기준의 조상인지 보지 못했다" "AC41 기준 모름 · 사본을 고침: 그 구간을 검사 불가로 내지 않는다"
+cp "$T/src.o" "$SRCO"
+# 기준의 이력이 깨져 조상 검사가 실패한다 — 조상이 아니라고 말하지 않고 검사 불가다
+gx "$SRC" checkout -q -b broken-base refs/remotes/origin/HEAD && gx "$SRC" commit -q --allow-empty -m broken-1 && broken_oid="$(gx "$SRC" rev-parse HEAD)" \
+  && mkdir -p "$SRC/docs/x" && printf -- '---\ntype: note\n---\n\n## 1. 원문\n\n> 보통 문서의 말\n' > "$SRC/docs/x/plain-doc.md" && gx "$SRC" add -- docs/x/plain-doc.md && gx "$SRC" commit -qm broken-2 && gx "$SRC" checkout -q "$br" || no "픽스처: 깨뜨릴 기준을 만들지 못했다"
+broken_obj="$SRC/.git/objects/${broken_oid:0:2}/${broken_oid:2}"
+mv "$broken_obj" "$T/broken.obj" || no "픽스처: 지울 커밋 객체가 낱개 파일이 아니다"
+gx "$SRC" merge-base --is-ancestor "$over_commit" broken-base 2> /dev/null; assert_eq "$?" "128" "픽스처: 그 기준의 조상 검사는 실패한다(128)"
+gx "$SRC" merge-base --is-ancestor "$over_commit" HEAD && ok "픽스처: 그 출처 커밋은 HEAD 의 조상이다" || no "픽스처: 그 출처 커밋이 HEAD 의 조상이 아니다"
+assert_eq "$(srccheck --base broken-base)" "0" "AC41 조상 검사 실패: 옮긴 줄이 지금 HEAD 에 있으면 조상인지와 상관없이 rc 0"
+plant "$SRC" "$SRCO" docs/x/over-seed.audit.md "$over_commit" 7 7
+assert_eq "$(srccheck --base broken-base)" "3" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "조상 검사(merge-base --is-ancestor)가 실패해 출처 커밋 ${over_commit:0:12} 가 기준 broken-base 의 조상인지 보지 못했다" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: 사유"
+assert_not_contains "$(cat "$T/chk.txt")" "의 조상이 아니" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: 조상이 아니라고 말하지 않는다"
+cp "$T/src.o" "$SRCO"
+# HEAD 의 조상도 아닌 출처 커밋 — 기준의 같은 줄과 견주되, 조상이 아니라고 말하지 않는다
+gx "$SRC" checkout -q -b broken-side "$over_commit" && printf '> 옆 갈래의 줄\n' >> "$SRC/docs/x/over-seed.audit.md" && gx "$SRC" commit -qm broken-side -- docs/x/over-seed.audit.md \
+  && bside_commit="$(gx "$SRC" rev-parse HEAD)" && gx "$SRC" checkout -q "$br" || no "픽스처: HEAD 밖의 출처 커밋을 만들지 못했다"
+plant "$SRC" "$SRCO" docs/x/over-seed.audit.md "$bside_commit" 8 8
+assert_eq "$(srccheck --base broken-base)" "3" "AC41 조상 검사 실패 · HEAD 밖의 출처 커밋: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${bside_commit:0:12} 가 기준 · HEAD 의 조상인지 확인하지 못했고 기준 broken-base 에도 그 파일이 없다" "AC41 조상 검사 실패 · HEAD 밖의 출처 커밋: 사유"
+assert_not_contains "$(cat "$T/chk.txt")" "의 조상이 아니" "AC41 조상 검사 실패 · HEAD 밖의 출처 커밋: 조상이 아니라고 말하지 않는다"
+cp "$T/src.o" "$SRCO"
+# 그때 기준의 그 파일이 출처 꼴이 아니어도 어긋났다고 정하지 않는다 — 조상이면 출처 커밋의 판(출처 꼴)으로 판정한다
+gx "$SRC" checkout -q broken-side && printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 보통 문서의 말\n' > "$SRC/docs/x/plain-doc.md" && gx "$SRC" add -- docs/x/plain-doc.md \
+  && gx "$SRC" commit -qm broken-side-flip && bflip_commit="$(gx "$SRC" rev-parse HEAD)" && gx "$SRC" checkout -q "$br" || no "픽스처: HEAD 밖에서 type 을 뒤집지 못했다"
+plant "$SRC" "$SRCO" docs/x/plain-doc.md "$bflip_commit" 7 7
+assert_eq "$(srccheck --base broken-base)" "3" "AC41 조상 검사 실패 · 기준의 그 파일은 출처 꼴이 아님: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${bflip_commit:0:12} 가 기준 · HEAD 의 조상인지 확인하지 못했고 기준 broken-base 의 출처가 로드맵 source_brief(" "AC41 조상 검사 실패 · 기준의 그 파일은 출처 꼴이 아님: 사유"
+mv "$T/broken.obj" "$broken_obj"
+cp "$T/src.o" "$SRCO"
+# 줄바꿈 변환 — core.autocrlf=true 로 작업 폴더의 글자가 CRLF 여도 판정이 같다(지금 HEAD 의 출처는 git 객체에서 읽는다)
+gx "$SRC" config core.autocrlf true && gx "$SRC" rm -r -q --cached . && gx "$SRC" reset -q --hard
+assert_eq "$(tr -cd '\r' < "$SRC/docs/x/shift-seed.audit.md" | wc -c | tr -d ' ')" "9" "픽스처: 작업 폴더의 출처 파일이 CRLF 다"
+assert_eq "$(gx "$SRC" status --porcelain)" "" "픽스처: 줄바꿈 변환을 켠 뒤에도 작업 트리가 깨끗하다"
+plant "$SRC" "$SRCO" docs/x/shift-seed.audit.md "$shift_commit" 7 7
+assert_eq "$(srccheck)" "0" "AC41 줄바꿈 변환: 줄 번호가 밀린 출처는 rc 0 그대로"
+cp "$T/src.o" "$SRCO"
+plant "$SRC" "$SRCO" docs/x/over-seed.audit.md "$over_commit" 7 7
+moved_reason docs/x/over-seed.audit.md "$over_commit" "AC41 줄바꿈 변환: 덮어쓴 출처"
+cp "$T/src.o" "$SRCO"
+gx "$SRC" config --unset core.autocrlf && gx "$SRC" rm -r -q --cached . && gx "$SRC" reset -q --hard
+assert_eq "$(srccheck)" "0" "AC41 줄바꿈 변환: 끈 뒤 만든 그대로의 사본은 rc 0"
+# 조상이라고 확인되는 출처는 얕은 복제에서도 지금 HEAD 의 파일을 보지 않는다 — 옮긴 뒤 brief 를 고쳐도 판정이 앞과 같다
+fresh sh1
+assert_eq "$(ttc "$T/sh1" "$T/sh1.md" "${RD}sh1")" "0" "AC41 얕은 복제 픽스처: create --layout team rc 0"
+gx "$T/sh1" add -- "${RD}sh1" && gx "$T/sh1" commit -qm sh1-team
+git clone -q --no-local --depth 2 "file://$T/sh1" "$T/sh1s"
+assert_eq "$(git -C "$T/sh1s" rev-parse --is-shallow-repository)" "true" "픽스처: 조상 확인용 복제가 얕다"
+# 얕은 복제에 든 기준의 커밋을 출처로 구간 하나를 더 붙인다(create 가 적은 출처 커밋은 이 얕은 복제에 없다)
+SHO="$T/sh1s/${RD}sh1/intent/original.md"
+sh_at="$(git -C "$T/sh1s" rev-parse refs/remotes/origin/HEAD)"
+sh_line="$(grep -n '^  > 팀 폴더를 만들어 달라$' "$T/sh1s/docs/iv/t-brief-interview.md" | cut -d: -f1)"
+plant "$T/sh1s" "$SHO" docs/iv/t-brief-interview.md "$sh_at" "$sh_line" "$sh_line"
+gx "$T/sh1s" merge-base --is-ancestor "$sh_at" refs/remotes/origin/HEAD && ok "픽스처: 얕은 복제에서도 그 출처 커밋이 기준의 조상이다" || no "픽스처: 얕은 복제에서 그 출처 커밋이 기준의 조상이라고 확인되지 않는다"
+python3 - "$T/sh1s/docs/iv/t-brief-interview.md" <<'PY'
+import sys
+p = sys.argv[1]
+t = open(p, encoding="utf-8", newline="").read()
+open(p, "w", encoding="utf-8", newline="").write(t.replace("  > 팀 폴더를 만들어 달라\n", "  > 팀 폴더를 뒤에 고쳤다\n", 1))
+PY
+gx "$T/sh1s" add -- docs/iv/t-brief-interview.md && gx "$T/sh1s" commit -qm sh1-brief-edit || no "픽스처: 얕은 복제에서 brief 를 고쳐 커밋하지 못했다"
+assert_eq "$( (cd "$T/sh1s" && python3 "$S/team_layout.py" check --roadmap "${RD}sh1/roadmap.md") > "$T/chk.txt" 2>&1; echo $?)" "0" "AC41 얕은 복제 · 조상인 출처: 옮긴 뒤 brief 를 고쳐도 rc 0"
+# 조상이라고 확인되지 않는 얕은 복제 — 복제 뒤에 만든 커밋에서 옮기고 brief 를 다시 고치면 지금 HEAD 에 파일은 있어도 그 줄이 없다
+sh_local="$(gx "$T/sh1s" rev-parse HEAD)"
+plant "$T/sh1s" "$SHO" docs/iv/t-brief-interview.md "$sh_local" "$sh_line" "$sh_line"
+python3 - "$T/sh1s/docs/iv/t-brief-interview.md" <<'PY'
+import sys
+p = sys.argv[1]
+t = open(p, encoding="utf-8", newline="").read()
+open(p, "w", encoding="utf-8", newline="").write(t.replace("  > 팀 폴더를 뒤에 고쳤다\n", "  > 팀 폴더를 또 고쳤다\n", 1))
+PY
+gx "$T/sh1s" add -- docs/iv/t-brief-interview.md && gx "$T/sh1s" commit -qm sh1-brief-edit-again || no "픽스처: 얕은 복제에서 brief 를 다시 고쳐 커밋하지 못했다"
+gx "$T/sh1s" merge-base --is-ancestor "$sh_local" refs/remotes/origin/HEAD && no "픽스처: 그 출처 커밋이 기준의 조상이다" || ok "픽스처: 복제 뒤에 만든 출처 커밋은 기준의 조상이 아니다"
+assert_eq "$( (cd "$T/sh1s" && python3 "$S/team_layout.py" check --roadmap "${RD}sh1/roadmap.md") > "$T/chk.txt" 2>&1; echo $?)" "3" "AC41 얕은 복제 · 조상이 확인되지 않는 출처: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "얕은 복제라 기준 refs/remotes/origin/HEAD 의 이력을 읽을 수 없어 출처 커밋 ${sh_local:0:12} 가 기준의 조상인지 보지 못했다" "AC41 얕은 복제 · 조상이 확인되지 않는 출처: 사유"
+sed 's/^  > 팀 폴더를 뒤에 고쳤다$/  > 얕은 복제의 사본에서 고쳤다/' "$SHO" > "$T/sho.edit" && cp "$T/sho.edit" "$SHO"
+assert_eq "$(grep -c '^  > 얕은 복제의 사본에서 고쳤다$' "$SHO")" "1" "픽스처: 얕은 복제의 사본을 고쳤다"
+assert_eq "$( (cd "$T/sh1s" && python3 "$S/team_layout.py" check --roadmap "${RD}sh1/roadmap.md") > "$T/chk.txt" 2>&1; echo $?)" "1" "AC41 얕은 복제 · 조상이 확인되지 않는 출처 · 사본을 고침: rc 1"
+assert_contains "$(cat "$T/chk.txt")" "출처의 그 줄들과 바이트가 다르다" "AC41 얕은 복제 · 조상이 확인되지 않는 출처 · 사본을 고침: 사유"
+# 지금 HEAD 의 트리에는 있는데 블롭을 읽지 못하는 출처 — 「없다」 가 아니라 검사 불가다
+seed_file miss-seed.audit.md "블롭을 잃을 말"
+miss_commit="$(gx "$SRC" rev-parse HEAD)"
+printf '> 뒤에 더한 줄\n' >> "$SRC/docs/x/miss-seed.audit.md"
+gx "$SRC" add -- docs/x/miss-seed.audit.md && gx "$SRC" commit -qm miss-seed-grown
+plant "$SRC" "$SRCO" docs/x/miss-seed.audit.md "$miss_commit" 7 7
+miss_oid="$(gx "$SRC" rev-parse HEAD:docs/x/miss-seed.audit.md)"
+miss_obj="$SRC/.git/objects/${miss_oid:0:2}/${miss_oid:2}"
+mv "$miss_obj" "$T/miss.obj" || no "픽스처: 지울 블롭 객체가 낱개 파일이 아니다"
+gx "$SRC" rev-parse -q --verify HEAD:docs/x/miss-seed.audit.md > /dev/null && ok "픽스처: 지금 HEAD 의 트리에 그 경로가 있다" || no "픽스처: 지금 HEAD 의 트리에 그 경로가 없다"
+gx "$SRC" cat-file blob HEAD:docs/x/miss-seed.audit.md > /dev/null 2>&1 && no "픽스처: 지운 블롭이 읽힌다" || ok "픽스처: 지금 HEAD 의 그 블롭은 읽히지 않는다"
+assert_eq "$(srccheck)" "3" "AC41 읽지 못한 지금 출처: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "(출처 docs/x/miss-seed.audit.md · 사용자 원문 7–7행): 지금 HEAD 에서 그 파일을 읽지 못했다" "AC41 읽지 못한 지금 출처: 사유"
+assert_not_contains "$(cat "$T/chk.txt")" "지금 HEAD 에 없고" "AC41 읽지 못한 지금 출처: 없다고 말하지 않는다"
+mv "$T/miss.obj" "$miss_obj"
+cp "$T/src.o" "$SRCO"
+# 지금 HEAD 의 출처 파일도 출처 꼴이어야 한다 — 보통 문서의 머리 type 만 뒤집어 옮긴 뒤 되돌리면 옮긴 줄은 그대로다
+printf -- '---\ntype: note\n---\n\n## 1. 원문\n\n> 보통 문서의 말\n' > "$SRC/docs/x/note-doc.md"
+gx "$SRC" add -- docs/x/note-doc.md && gx "$SRC" commit -qm note-doc || no "픽스처: 보통 문서를 커밋하지 못했다"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n> 보통 문서의 말\n' > "$SRC/docs/x/note-doc.md"
+gx "$SRC" add -- docs/x/note-doc.md && gx "$SRC" commit -qm note-doc-flip || no "픽스처: type 을 뒤집어 커밋하지 못했다"
+flip_commit="$(gx "$SRC" rev-parse HEAD)"
+plant "$SRC" "$SRCO" docs/x/note-doc.md "$flip_commit" 7 7
+gx "$SRC" revert --no-edit HEAD > /dev/null || no "픽스처: type 뒤집기를 되돌리지 못했다"
+assert_eq "$(sed -n 2p "$SRC/docs/x/note-doc.md")" "type: note" "픽스처: 지금 HEAD 의 문서는 보통 문서다"
+assert_eq "$(srccheck)" "1" "AC41 type 만 뒤집었다 되돌린 문서: rc 1"
+assert_contains "$(cat "$T/chk.txt")" "(출처 docs/x/note-doc.md · 사용자 원문 7–7행): 지금 HEAD 의 출처가 로드맵 source_brief(docs/iv/t-brief-interview.md) · 그 audit · framing audit 가운데 하나가 아니다" "AC41 type 만 뒤집었다 되돌린 문서: 사유"
+assert_eq "$(srccheck --base no-such-ref)" "3" "AC41 type 뒤집기 · 기준 모름: rc 3"
+assert_contains "$(cat "$T/chk.txt")" "(출처 docs/x/note-doc.md · 사용자 원문 7–7행): 기준(no-such-ref)을 몰라 출처 커밋 ${flip_commit:0:12} 가 기준의 조상인지 보지 못했다" "AC41 type 뒤집기 · 기준 모름: 그 구간은 검사 불가"
+cp "$T/src.o" "$SRCO"
+# 조상이 아닌 커밋에서 옮긴 뒤 brief 를 브랜치에서 지운다
+brief_before="$(gx "$SRC" rev-parse HEAD)"
+edit_plant_revert docs/iv/t-brief-interview.md "  > 팀 폴더를 만들어 달라" "  > 팀 폴더를 지우기 전에 고쳤다"
+gx "$SRC" rm -q -- docs/iv/t-brief-interview.md && gx "$SRC" commit -qm brief-removed || no "픽스처: brief 를 지워 커밋하지 못했다"
+assert_eq "$(srccheck)" "1" "AC41 조상이 아닌 커밋에서 옮긴 뒤 brief 를 지움: rc 1"
+gx "$SRC" cat-file -e refs/remotes/origin/HEAD:docs/iv/t-brief-interview.md 2>/dev/null && ok "픽스처: 지운 brief 는 기준에 있던 파일이다" || no "픽스처: 지운 brief 가 기준에 없다"
+assert_contains "$(cat "$T/chk.txt")" "출처 docs/iv/t-brief-interview.md 가 지금 HEAD 에 없고 출처 커밋 ${EPR:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다 — 기준 이력 밖의 출처는 지금 HEAD 에도 있어야 받는다. 그 파일을 되살리거나 기본 브랜치에 먼저 머지 커밋으로 머지한다" "AC41 기준에 있던 brief 를 고쳐 옮긴 뒤 지움: 사유가 확인한 것만 말한다"
+gx "$SRC" checkout -q "$brief_before" -- docs/iv/t-brief-interview.md && gx "$SRC" commit -qm brief-back || no "픽스처: 지운 brief 를 되살리지 못했다"
+cp "$T/src.o" "$SRCO"
+assert_eq "$(srccheck)" "0" "AC41 brief 를 되살린 뒤의 사본은 rc 0(양성 짝)"
 # 양성 짝 — 넣었다 지운 브랜치가 머지 커밋으로 기준에 들어간 뒤에는 그 기록의 커밋이 기준 이력에 있어 지나간다(이력 줄이기가 그 커밋을 가리면 안 된다)
 gx "$SRC" checkout -q -b merged-side refs/remotes/origin/HEAD
 mkdir -p "$SRC/docs/x"

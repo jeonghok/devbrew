@@ -518,9 +518,10 @@ class OtherSessions(SeededRepo):   # 설계 §2.2 · AC14 — 표지 세션 이�
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def shown(self, raw):   # 알림에 싣는 줄의 꼴
+    def shown(self, raw):   # 알림에 싣는 줄의 꼴 — 계획 승인 줄은 계획 번호와 함께
         line = H.parse(raw)
-        return "%s %s@%s" % (line.kind, JOB, line.rev)
+        plan = " 계획 %d" % line.plan if line.kind == H.KIND_PLAN else ""
+        return "%s %s%s@%s" % (line.kind, JOB, plan, line.rev)
 
     def test_a_later_session_takes_the_approval_back(self):
         real = self.approve(self.tip)                                      # S · 12:00
@@ -596,7 +597,22 @@ class OtherSessions(SeededRepo):   # 설계 §2.2 · AC14 — 표지 세션 이�
             self.assertEqual(got.verdict, H.PASS, raw)
         self.assertEqual(box.notes(), [MISSING_HEAD + "세션 2개 · 닿는 승인 줄 2개 — 그 줄을 다시 승인받으면 그친다"
                                        "(bbbbbbbb · cccccccc / %s, %s)" % (self.shown(spec), self.shown(plan))])
-        self.assertEqual(self.shown(plan), "계획 검토 E1@%s" % self.c2[:8])
+        self.assertEqual(self.shown(plan), "계획 검토 E1 계획 1@%s" % self.c2[:8])
+
+    def test_same_version_plan_lines_are_told_apart(self):   # §3.5 — AC43
+        both = self.commit_many({TEAM.plan(JOB, 1): "# 계획 1 고침\n", TEAM.plan(JOB, 2): "# 계획 2 고침\n"}, "두 계획을 한 커밋에서")
+        one, two = self.approve(both, H.KIND_PLAN, 1), self.approve(both, H.KIND_PLAN, 2)
+        rev = H.parse(one).rev
+        self.assertEqual(rev, H.parse(two).rev)   # 전제 — 판이 같다
+        box = H.Sessions(lambda: [H.Holder(S2, None), H.Holder(S, self.at(1800))])
+        for raw in (one, two):
+            self.assertEqual(H.match(H.Scope(self.git, TEAM, JOB, both, (one, two), True, box), raw).verdict, H.PASS, raw)
+        self.assertEqual(box.notes(), [MISSING_HEAD + "세션 1개 · 닿는 승인 줄 2개 — 그 줄을 다시 승인받으면 그친다"
+                                       "(bbbbbbbb / 계획 검토 E1 계획 1@%s, 계획 검토 E1 계획 2@%s)" % (rev, rev)])
+        box = H.Sessions(lambda: [H.Holder(S2, None), H.Holder(S, self.at(1800))])   # 하나만 닿으면 하나만 가리킨다(Review Focus 5)
+        self.assertEqual(H.match(H.Scope(self.git, TEAM, JOB, both, (one, two), True, box), two).verdict, H.PASS)
+        self.assertEqual(box.notes(), [MISSING_HEAD + "세션 1개 · 닿는 승인 줄 1개 — 그 줄을 다시 승인받으면 그친다"
+                                       "(bbbbbbbb / 계획 검토 E1 계획 2@%s)" % rev])
 
     def test_note_counts_sessions_and_lines_apart(self):   # n = 기록이 없는 세션 수 · m = 닿는 승인 줄 수
         spec, plan = self.approve(self.tip), self.approve(self.tip, H.KIND_PLAN, 1)
@@ -705,6 +721,9 @@ class OtherSessions(SeededRepo):   # 설계 §2.2 · AC14 — 표지 세션 이�
         got = H.match(H.Scope(self.git, TEAM, JOB, self.tip, (real,), True, box), real)
         self.assertEqual((got.verdict, got.why), (H.UNCHECKED, "표지 세션 이력을 읽지 못했다 — 자리표시 사유"))
         self.assertEqual(box.notes(), [])
+        plan = self.approve(self.tip, H.KIND_PLAN, 1)                       # 계획 승인 줄은 계획 번호와 함께 가리킨다(§3.5 — AC43)
+        got, box = self.scoped(plan, [])
+        self.assertEqual((got.verdict, box.notes()), (H.PASS, [UNLISTED_HEAD + "계획 검토 E1 계획 1@%s)" % H.parse(plan).rev]))
 
     def test_history_loads_once(self):   # 처음 판정이 부를 때 한 번만 읽는다
         calls = []
@@ -872,6 +891,9 @@ class Gates(SeededRepo):
         lines, notes = H.collect(self.git, TEAM, JOB, ["deadbeef", b, self.c1])      # git 이 「객체 이름이 아니다」 로 실패한다(경로 없음이 아니다)
         self.assertEqual((lines, len(notes)), (("- 결정 · 2026-11-19 · 「둘」",), 1))
         self.assertIn("deadbeef 의 결정 기록을 읽지 못했다", notes[0])
+        lines, notes = H.collect(self.git, TEAM, JOB, ["deadbeef", b], names={"deadbeef": "feature/x", b: "feature/y"})
+        self.assertEqual(len(notes), 1)
+        self.assertTrue(notes[0].startswith("feature/x(deadbeef) 의 결정 기록을 읽지 못했다 — "), notes[0])
 
     def test_rerecord_tail_only_for_no_evidence_and_mismatch(self):
         real = self.approve(self.tip)

@@ -178,7 +178,7 @@ case_text_locks() {
   assert_contains "$(awk '/^### Step 1b /{f=1;next} f&&/^### Step 3 /{exit} f' "$SK")" '`$degraded_reason`, `$degraded` for the turn.' "Step 1b: 캐시는 이 실행(턴) 동안 쓴다"
   assert_not_contains "$(awk '/^### Step 1b /{f=1;next} f&&/^### Step 3 /{exit} f' "$SK")" 'later iterations' "Step 1b: 뒤 반복이 캐시를 다시 쓴다는 옛 문구가 없다(위 양성 짝)"
   assert_contains "$(awk '/^\*\*다른 전제 각도 — codex/{f=1} f&&/^\*\*Capture the runner/{exit} f' "$SK")" '<산출물 경로> --range "$(sed -n '"'s/^start: //p'"' "$RD/range-scope.txt")" "$(sed -n '"'s/^end: //p'"' "$RD/range-scope.txt")"' "Step 3: codex 러너에 범위 파일의 두 커밋을 sed 로 넘긴다"
-  assert_contains "$(awk '/^### Step 4\.5 /{f=1;next} f&&/^---$/{exit} f' "$SK")" '`$RD/range-scope.txt` 를 그대로' "Step 4.5: 범위 모드면 범위 파일을 판정 꼬리 뒤에 보인다"
+  assert_contains "$(awk '/^### Step 4\.5 /{f=1;next} f&&/^---$/{exit} f' "$SK")" '`$RD/range-scope.txt` 를 보인다' "Step 4.5: 범위 모드면 범위 파일을 판정 꼬리 뒤에 보인다"
 
   # 범위 모드도 한 번 지나고 묻지 않는다 — 끝내기 질문(범위 모드 갈래)이 없고, 고칠 목록은 다른 실행과 같다
   local P2W; P2W="$(awk '/^\*\*P2b — /{f=1} /^\*\*리뷰 트리 /{f=0} f' "$SK")"

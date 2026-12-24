@@ -8,6 +8,7 @@
 #  (2) 기준과 HEAD 의 `version` 이 같고
 #  (3) 기준과 HEAD 사이 `plugins/<X>/` 의 바뀐 파일이 있다
 #      (바로 아래 `tests/` · `CHANGELOG.md` · `README.md` 는 뺀다)
+#      또는 그 플러그인이 링크로 싣는 `shared/` 파일(`tests/` 아래 링크는 뺀다)의 바뀐 것이 있다
 # 기준은 `git merge-base HEAD <기본 브랜치>` 다. (1) 은 `--full-history --no-merges` 로 센다 —
 # `--full-history` 가 없으면 합친 쪽과 글자가 같은 plugin.json 을 올린 feature 커밋이 합침 커밋의
 # 이력 단순화로 사라지고, `--no-merges` 가 없으면 트렁크를 합쳐 들인 병합 커밋 자체가 센다.
@@ -37,7 +38,7 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
 }
 
 check_repo() {  # check_repo <레포> <기준 커밋> — 걸린 플러그인마다 한 줄
-  local repo="$1" base="$2" pj p bv hv log files
+  local repo="$1" base="$2" pj p bv hv log files l t more
   for pj in $(git -C "$repo" ls-tree -r --name-only HEAD | grep -E '^plugins/[^/]+/\.claude-plugin/plugin\.json$'); do
     p="${pj#plugins/}"; p="${p%%/*}"
     bv="$(_ver "$repo" "$base" "$pj")"
@@ -48,6 +49,13 @@ check_repo() {  # check_repo <레포> <기준 커밋> — 걸린 플러그인마
     [ -n "$log" ] || continue
     files="$(git -C "$repo" diff --name-only "$base" HEAD -- "plugins/$p/" \
       ":!plugins/$p/tests/" ":!plugins/$p/CHANGELOG.md" ":!plugins/$p/README.md" | paste -sd, - | sed 's/,/, /g')"
+    for l in $(git -C "$repo" ls-tree -r HEAD -- "plugins/$p/" | awk '$1 == "120000" { print $4 }' | grep -v "^plugins/$p/tests/"); do
+      t="$(python3 -I -c 'import os, sys; print(os.path.normpath(os.path.join(os.path.dirname(sys.argv[1]), sys.argv[2])))' \
+        "$l" "$(git -C "$repo" cat-file -p "HEAD:$l")")"
+      case "$t" in shared/*) ;; *) continue ;; esac
+      more="$(git -C "$repo" diff --name-only "$base" HEAD -- "$t" | paste -sd, - | sed 's/,/, /g')"
+      [ -n "$more" ] && files="${files:+$files, }$more"
+    done
     [ -n "$files" ] || continue
     printf '같은 판으로 합쳐졌다: %s (판 %s · 바뀐 파일 %s)\n' "$p" "$hv" "$files"
   done
@@ -69,6 +77,8 @@ newrepo() {  # newrepo <이름> — 기준 커밋이 선 trunk 와 갈라진 fea
   R="$WORK/$1"; mkdir -p "$R"
   git -C "$R" init -q && git -C "$R" symbolic-ref HEAD refs/heads/trunk
   setver 1.0.0; edit plugins/p/a.md a; edit plugins/p/tests/t.sh t; edit plugins/p/README.md r
+  edit shared/s.py s; edit shared/o.py o; edit shared/t.py t
+  ln -s ../../shared/s.py "$R/plugins/p/s.py"; ln -s ../../../shared/t.py "$R/plugins/p/tests/t.py"
   commit base
   g checkout -q -b feature
 }
@@ -92,6 +102,14 @@ note "준비물 레포 — 내야 하는 것"
 newrepo ba; setver 1.1.0; commit up; setver 1.0.0; commit down; edit plugins/p/a.md x; commit "a.md"
 assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" \
   "같은 판으로 합쳐졌다: p (판 1.0.0 · 바뀐 파일 plugins/p/a.md)" "바: 올렸다 되돌리고 a.md 를 고치면 낸다"
+
+newrepo sa; setver 1.1.0; commit up; setver 1.0.0; commit down; edit shared/s.py x; commit "링크로 싣는 shared 만"
+assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" \
+  "같은 판으로 합쳐졌다: p (판 1.0.0 · 바뀐 파일 shared/s.py)" "사: 올렸다 되돌리고 링크로 싣는 shared 파일만 고치면 낸다"
+
+note "준비물 레포 — 싣지 않는 shared 파일"
+newrepo aa; setver 1.1.0; commit up; setver 1.0.0; commit down; edit shared/o.py x; edit shared/t.py x; commit "싣지 않는 shared"
+assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" "" "아: 링크가 없거나 tests 아래 링크로만 닿는 shared 파일은 세지 않는다"
 
 # 라 · 라': trunk 가 1.1.0 으로 올린 뒤 feature 도 1.1.0 으로 올리고 a.md 를 고친다
 newrepo ra

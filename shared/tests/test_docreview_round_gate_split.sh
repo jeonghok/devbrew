@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: shared/docreview/references/reviewing-document.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/intent-sync/SKILL.md
+# guards: shared/docreview/references/reviewing-document.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md
 #
 # 라운드 게이트 항목(`decide` 묶음 + 차단 `ask`)이 한 `AskUserQuestion` 호출에 다 안
 # 들어가면 질문 최대 4개씩 연속 호출로 나눈다는 규칙이
@@ -37,7 +37,6 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   echo "shared/docreview/references/reviewing-document.md"
   echo "plugins/spec-distill/skills/spec-review/SKILL.md"
   echo "plugins/spec-distill/skills/reviewing-brief/SKILL.md"
-  echo "plugins/spec-distill/skills/intent-sync/SKILL.md"
   exit 0
 fi
 
@@ -117,7 +116,7 @@ assert_contains "$SKILL_BODY" '질문 · 선택지 이름에 AC 번호 · 지적
 # Ruling: 판정 표의 「잃는 확인: 없음」 이 이 줄에서 서지 않는다 — 조건 절반 「렌더 첫 줄(상태와 경고)은」 을 무는 낱말이 없다
 NEWRULE='렌더 첫 줄(상태와 경고)은 첫 호출 **앞 글**에 한 번 쓴다'
 OLDRULE='매 호출 첫 질문의 첫 줄은 렌더'
-for f in "$REF" "$SKILL" "$REPO_ROOT/plugins/spec-distill/skills/reviewing-brief/SKILL.md" "$REPO_ROOT/plugins/spec-distill/skills/intent-sync/SKILL.md"; do
+for f in "$REF" "$SKILL" "$REPO_ROOT/plugins/spec-distill/skills/reviewing-brief/SKILL.md"; do
   assert_eq "$(grep -cF -- "$NEWRULE" "$f" || true)" "1" "Q2: $f 가 렌더 첫 줄을 앞 글에 한 번 쓴다고 적는다"
   assert_eq "$(tr '\n' ' ' < "$f" | grep -cF -- "$OLDRULE" || true)" "0" "Q2: $f 에 옛 규칙(매 호출 첫 줄 = 렌더 첫 줄)이 없다"
   # Ruling: 옛 문장 그대로 — 「다른 결정의 답에 따라」 를 다른 테스트가 물지 않는다

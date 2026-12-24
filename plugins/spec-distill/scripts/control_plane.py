@@ -11,11 +11,13 @@
                                                  사유, rc 3. 기본 브랜치에 없는 로드맵이면 rc 4.
                                                  로드맵이 여럿인데 경로가 없으면 rc 2.
                                                  끝에 탭 없는 마지막 줄 `동시에 갈 수 있는 준비 에픽: …` 이 붙을 수 있다 — 작업이 아니라 병렬 판단 신호다.
+  control_plane.py show --json                   끝난 로드맵까지 모든 로드맵의 보고서(atlas)를 JSON 으로. 캐시를 읽지도 쓰지도
+                                                 않는다. rc 0. --tasks · 로드맵 · 에픽과 함께 쓰면 rc 2.
 
 단계 · 경고는 `roadmap_status.py <경로> --json`(기본 브랜치 사본)을 하위 프로세스로 불러 읽기만 한다.
 레포 파일과 git 상태를 바꾸지 않는다 — 쓰는 것은 `<git 공용 디렉토리>/devbrew/control-plane.json` 캐시 하나다.
 받은 지 N분은 캐시 밖에서 매번 FETCH_HEAD 수정 시각으로 읽는다.
-gh 를 부르지 않는다 — PR 은 기계 상태의 PR 캐시(지휘자가 채운다)만 읽고, 상태줄은 그 캐시의 나이를 보인다.
+gh 를 부르지 않는다 — PR 은 기계 상태의 PR 캐시(리더가 채운다)만 읽고, 상태줄은 그 캐시의 나이를 보인다.
 """
 from __future__ import annotations
 
@@ -35,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -326,7 +329,7 @@ def no_job_folder(report: dict, w: dict) -> bool:
 
 def works_lines(report: dict) -> list:
     """기계 상태의 「작업」 표(로드맵 밖 일 포함) · 돌고 있는 큰 작업 수와 권장 수 · 공유 스위트 잠금. 기계 상태 사본이다 —
-    지휘자는 사용자에게 말하기 전에 하니스 agent 목록으로 맞춘다."""
+    리더는 사용자에게 말하기 전에 하니스 agent 목록으로 맞춘다."""
     machine = report.get("machine")
     lines = []
     lock = report.get("suite_lock") or ""
@@ -478,7 +481,7 @@ def task_line(title: str, item: dict) -> str:
 
 
 def tasks_output(items, select_error=None):
-    """(표준 출력 줄들, 표준 오류 글, rc). rc 가 0 이 아니면 지휘자는 작업 목록을 바꾸지 않는다."""
+    """(표준 출력 줄들, 표준 오류 글, rc). rc 가 0 이 아니면 리더는 작업 목록을 바꾸지 않는다."""
     if select_error:
         return [], clean("검사 불가 — %s" % select_error), 3
     if not items:
@@ -529,29 +532,46 @@ class TimedOut(Exception):
 class Deadline:
     def __init__(self, seconds: float):
         self.end = time.monotonic() + seconds
+        self.procs, self.stopped = set(), False   # 이 예산으로 도는 하위 프로세스 · 멈춤
 
     def left(self, what: str) -> float:
         left = self.end - time.monotonic()
-        if left <= 0:
+        if left <= 0 or self.stopped:
             raise TimedOut(what)
         return left
 
+    def stop(self):
+        """이 예산으로 도는 하위 프로세스를 모두 묶음째 죽이고 더 띄우지 못하게 한다 — 다른 스레드가 띄운 것도."""
+        self.stopped = True   # 죽이기 전에 — run_bounded 는 procs 에 적은 뒤 이것을 본다
+        for proc in list(self.procs):
+            kill_group(proc)
 
-def run_bounded(argv, cwd, env, deadline: Deadline, what: str, data=None):
-    """(rc, 표준 출력 바이트). data 가 있으면 표준 입력으로 준다. 남은 시간을 넘기면 프로세스 묶음째 죽이고 TimedOut."""
-    wait = deadline.left(what)
+
+def kill_group(proc):
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except OSError:
+        pass
+
+
+def run_bounded(argv, cwd, env, deadline: Deadline, what: str, data=None, err=False, launch_raises=False):
+    """(rc, 표준 출력 바이트) — err 면 (rc, 표준 출력 바이트, 표준 오류 바이트). data 가 있으면 표준 입력으로 준다.
+    프로세스를 띄우지 못하면 rc 127 — launch_raises 면 그 예외(OSError · SubprocessError)를 그대로 올린다.
+    남은 시간을 넘기면 프로세스 묶음째 죽이고 TimedOut."""
+    deadline.left(what)
     try:
         proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL if data is None else subprocess.PIPE,
-                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE if err else subprocess.DEVNULL,
+                                start_new_session=True)
     except (OSError, subprocess.SubprocessError):
-        return 127, b""
+        if launch_raises:
+            raise
+        return (127, b"", b"") if err else (127, b"")
     try:
-        out, _err = proc.communicate(input=data, timeout=wait)
+        deadline.procs.add(proc)
+        out, errout = proc.communicate(input=data, timeout=deadline.left(what))
     except BaseException as exc:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except OSError:
-            pass
+        kill_group(proc)
         try:
             proc.communicate(timeout=1)
         except BaseException:
@@ -559,7 +579,9 @@ def run_bounded(argv, cwd, env, deadline: Deadline, what: str, data=None):
         if isinstance(exc, subprocess.TimeoutExpired):
             raise TimedOut(what)
         raise
-    return proc.returncode, out
+    finally:
+        deadline.procs.discard(proc)
+    return (proc.returncode, out, errout or b"") if err else (proc.returncode, out)
 
 
 def read_capped(path, limit: int) -> str:
@@ -580,11 +602,16 @@ def read_capped(path, limit: int) -> str:
     return data.decode("utf-8")
 
 
+def git_env(**extra) -> dict:
+    """읽기만 하는 git 의 환경 — 잠금 파일을 만들지 않고 · 묻지 않고 · partial clone 에서 빠진 객체를 원격에서 받아 오지
+    않는다(빠진 객체는 「읽지 못했다」 가 된다). 오류 글은 영어(LC_ALL=C)다. extra 는 그 위에 얹는다."""
+    return dict(os.environ, GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1", LC_ALL="C", **extra)
+
+
 class Repo:
     def __init__(self, cwd: str, deadline: Deadline):
         self.cwd, self.deadline = cwd, deadline
-        self.env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0",
-                        GIT_NO_LAZY_FETCH="1", LC_ALL="C")
+        self.env = git_env()
 
     def raw(self, *args, data=None):
         """(rc, 표준 출력 바이트) — 시간 예산 안에서 허용 목록의 git 만. data 는 표준 입력."""
@@ -1092,11 +1119,11 @@ def suite_lock_for(repo, roadmap_rel: str) -> str:
     return suite_lock.describe(suite_lock.lock_path(mdir))
 
 
-PR_MISSING = "PR 캐시에 없다 — 지휘자가 채운다"
-PR_MISSING_DONE = ("PR 캐시에 없다 — 끝난 에픽의 줄은 지휘자가 다시 채우지 않는다"
+PR_MISSING = "PR 캐시에 없다 — 리더가 채운다"
+PR_MISSING_DONE = ("PR 캐시에 없다 — 끝난 에픽의 줄은 리더가 다시 채우지 않는다"
                    "(ledger pr-refresh --roadmap <로드맵> --session <세션> --epic %s 로 채운다)")
 PR_NO_DEFAULT = "기본 브랜치를 몰라 PR 캐시에서 이 레포의 PR 을 고르지 못했다"
-PR_RECORDED_MISSING = "PR %s 캐시에 없음 — 지휘자를 돌려 캐시를 채운다"
+PR_RECORDED_MISSING = "PR %s 캐시에 없음 — 리더를 돌려 캐시를 채운다"
 
 
 def _pr_order(row: dict, first: str = "열림"):
@@ -1214,7 +1241,33 @@ def overlay(items, machine_lookup, detail: bool, read=read_capped, deadline=None
                 _rulings(b, ledgers.get(b.get("id"), []), read, deadline, archive)
 
 
-def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, focus=None):
+def stamp_text(stamp):
+    """FETCH_HEAD 수정 시각(fetch_stamp) → 「받은 시각」 글. 없으면 None."""
+    return None if stamp is None else datetime.datetime.fromtimestamp(stamp).strftime("%Y-%m-%d %H:%M")
+
+
+def roadmap_reports(repo: Repo, tree: dict, folder, workers: int = 0) -> list:
+    """[(경로, 보고서)] — 로드맵 자리의 후보마다 상태 계산. 머리말을 못 읽은 후보는 읽기 실패(failed_report),
+    로드맵인지 가리지 못한 후보는 검사 불가(unreadable_report) 보고서다 — 조용히 빼지 않는다.
+    상태 계산은 workers 개까지 동시에 돌고(0 이면 프로세서 수) 시간 예산 하나를 나눠 쓴다 — show · atlas · 수집기는 기본대로
+    동시에 돌고, 상태줄은 1 을 줘 하나씩 돈다(예산 3초 안에 못 끝나는 레포에서 프로세서만 태우지 않게).
+    하나라도 예외(시간 초과 · 취소 신호)면 나머지를 멈추고 올린다."""
+    paths, unchecked, failed = candidates(repo, tree, folder)
+    shared = Repo(repo.cwd, Deadline(repo.deadline.end - time.monotonic()))   # 끝 시각은 같다 — 멈춤이 부른 쪽의 예산에 남지 않게 따로 둔다
+    with ThreadPoolExecutor(workers or os.cpu_count() or 1) as pool:
+        try:
+            jobs = dict((p, pool.submit(run_status, shared, p)) for p in paths if p not in unchecked)
+            for job in as_completed(jobs.values()):
+                job.result()
+        except BaseException:
+            shared.deadline.stop()
+            raise
+    return [(p, failed_report(p, unchecked[p]) if p in failed     # 읽기 실패 — gather 는 이것을 캐시에 두지 않는다
+             else unreadable_report(p, unchecked[p]) if p in unchecked else jobs[p].result())
+            for p in paths]
+
+
+def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, focus=None, workers: int = 0):
     """화면에 필요한 것 전부. 받은 시각은 캐시 밖에서 매번 읽는다. ctx 에 레포 최상위 · 캐시 상태를 남긴다."""
     view = {"items": [], "interview": None, "notes": [], "role_notes": [], "minutes": None, "select_error": None}
     repo = open_repo(cwd, deadline)
@@ -1225,10 +1278,9 @@ def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, fo
             view["items"] = [(arg, failed_report(arg, "git 레포 안이 아니다"))]
         return view
     stamp = fetch_stamp(repo)
-    fetched = None
+    fetched = stamp_text(stamp)
     if stamp is not None:
         view["minutes"] = max(0, int((time.time() - stamp) // 60))
-        fetched = datetime.datetime.fromtimestamp(stamp).strftime("%Y-%m-%d %H:%M")
     main, main_full, main_short, why = default_ref(repo)
     view["default_name"] = main_short
     view["no_default"] = (why if not arg and main is None
@@ -1260,10 +1312,7 @@ def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, fo
         if arg:
             reports = [(arg, run_status(repo, arg))]
         else:
-            paths, unchecked, failed = candidates(repo, tree, folder)
-            reports = [(p, failed_report(p, unchecked[p]) if p in failed     # 읽기 실패는 캐시에 두지 않는다
-                        else unreadable_report(p, unchecked[p]) if p in unchecked else run_status(repo, p))
-                       for p in paths]
+            reports = roadmap_reports(repo, tree, folder, workers)
         items = reports if arg else [(p, r) for p, r in reports if unfinished(r)]
         if key is None:
             view["notes"].append("캐시 키를 만들지 못했다(git 읽기 실패)")
@@ -1284,6 +1333,33 @@ def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, fo
             r["suite_lock"] = suite_lock_for(repo, p)
     view.update(items=items, interview=interview, select_error=select_error)
     return view
+
+
+def atlas(cwd: str, deadline: Deadline) -> dict:
+    """끝난 로드맵까지 기본 브랜치의 모든 로드맵 보고서 — 다른 도구가 읽는 지도. gather 의 인자 없는 길과 같은 차례로
+    상태를 계산하되 끝난 로드맵을 거르지 않고, 결과 캐시를 읽지도 쓰지도 않는다. 기계 상태는 detail 거짓으로 얹는다
+    (PR 캐시만 — 원장 · 판정 · 스위트 잠금은 읽지 않는다). git 레포가 아니면 top 이 None 이고 items 가 비었다.
+    기본 브랜치를 모르면 no_default 에 그 사유가 있다(원격이 없는 레포도 사유를 싣는다)."""
+    view = atlas_empty(None)
+    repo = open_repo(cwd, deadline)
+    if repo is None:
+        return view
+    fetched = stamp_text(fetch_stamp(repo))
+    main, _main_full, main_short, why = default_ref(repo)
+    tree, folder, select_error, _roles = listing_full(repo, main)
+    items = roadmap_reports(repo, tree, folder)
+    for _p, r in items:
+        r["fetched_at"] = fetched
+    overlay(items, machine_reader(repo), False, deadline=deadline, default_short=main_short)
+    view.update(top=repo.cwd, default_branch=main_short, default_commit=main, no_default=why if main is None else None,
+                fetched_at=fetched, select_error=select_error, items=[[p, r] for p, r in items])
+    return view
+
+
+def atlas_empty(why) -> dict:
+    """atlas 의 빈 꼴 — 칸은 모두 비고, 끝까지 계산하지 못했으면 그 사유가 select_error 에."""
+    return {"top": None, "default_branch": None, "default_commit": None, "no_default": None, "fetched_at": None,
+            "select_error": None if why is None else clean(why), "items": []}
 
 
 # ── 명령줄 ───────────────────────────────────────────────────────────────────
@@ -1341,7 +1417,7 @@ def cmd_statusline() -> int:
     ctx = {}
     try:
         deadline = Deadline(STATUSLINE_BUDGET)
-        v = gather(stdin_dir() or os.getcwd(), None, deadline, ctx, detail=False)
+        v = gather(stdin_dir() or os.getcwd(), None, deadline, ctx, detail=False, workers=1)
         line = statusline_text(v["items"], v["interview"], v["minutes"], v["select_error"], v.get("default_name"),
                                pr_cache_segment(v["items"]))
         remember_line(ctx, line)
@@ -1396,7 +1472,9 @@ def epic_view(path: str, report: dict, epic: str):
     if handoffs is None:
         out.append("  열린 넘김: 셀 수 없음")
     else:
-        mine = [h for h in handoffs if epic in (h.get("giver"), h.get("receiver")) and h.get("state") != "확인됨"]
+        mine = [h for h in handoffs if epic in (h.get("giver"), h.get("receiver")) and h.get("state") not in ("확인됨", "버림")]
+        old = [h for h in mine if h.get("old")]   # 확인 줄 규칙 전에 쌓인 처리됨 — 개수만 보인다
+        mine = [h for h in mine if not h.get("old")]
         unc = [h for h in mine if h.get("state") == "셀 수 없음"]
         counted = len(mine) - len(unc)
         text = "없음" if not mine else "%d개" % counted
@@ -1406,6 +1484,8 @@ def epic_view(path: str, report: dict, epic: str):
         for h in mine:
             arrow = "받음 ← %s" % h["giver"] if h["receiver"] == epic else "줌 → %s" % h["receiver"]
             out.append(clean("    %s: %s · %s · %s" % (arrow, h["item"], h["state"], h["basis"])))
+        if old:
+            out.append("  옛 처리됨(unconfirmed_before): %d개" % len(old))
     if "rulings" not in b:
         stage = b.get("stage")
         if stage in DONE and report.get("machine_error"):
@@ -1489,6 +1569,18 @@ def cmd_show(tasks: bool, arg, epic=None) -> int:
     return 0
 
 
+def cmd_show_json() -> int:
+    """지금 폴더의 atlas 를 JSON 한 덩어리로. 계산이 죽어도 rc 0 이고 사유를 select_error 에 싣는다."""
+    try:
+        out = atlas(os.getcwd(), Deadline(SHOW_BUDGET))
+    except TimedOut as exc:
+        out = atlas_empty("검사 불가 — 시간 초과(%s, %d초)" % (exc, SHOW_BUDGET))
+    except Exception as exc:  # noqa: BLE001 — 계산이 죽어도 rc 0, 사유는 출력에
+        out = atlas_empty("검사 불가 — 내부 오류(%s: %s)" % (type(exc).__name__, exc))
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
 def _cancel(signum, _frame):
     raise TimedOut("취소 신호 %d" % signum)
 
@@ -1507,12 +1599,18 @@ def main(argv=None) -> int:
     sub.add_parser("statusline")
     sp = sub.add_parser("show")
     sp.add_argument("--tasks", action="store_true")
+    sp.add_argument("--json", action="store_true")
     sp.add_argument("roadmap", nargs="?")
     sp.add_argument("epic", nargs="?")
     args = ap.parse_args(argv)
     if args.cmd == "statusline":
         return cmd_statusline()
     if args.cmd == "show":
+        if args.json:
+            if args.tasks or args.roadmap is not None or args.epic is not None:
+                sys.stderr.write("사용법: --json 은 --tasks · 로드맵 경로 · 에픽과 함께 쓰지 않는다\n")
+                return 2
+            return cmd_show_json()
         if args.roadmap is not None and (not args.roadmap.strip() or args.roadmap.startswith("-")):
             sys.stderr.write("사용법: 로드맵 경로는 비지 않고 - 로 시작하지 않는다\n")
             return 2

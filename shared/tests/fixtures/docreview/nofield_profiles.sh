@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# nofield_profiles.sh — spec-distill 프로필 셋(brief · design-doc · seed)에서 frontmatter 의 `must_catch:` 줄만 뺀
-# 사본 디렉토리를 만들고 그 경로 한 줄을 낸다. cases.sh 의 케이스와 golden 은 필드 없는 프로필의 동작(라우팅
-# 현행)을 재므로 이 사본으로 돌고, 필드를 지목한 동작은 cases_advice.sh 가 실제 프로필로 잰다.
+# nofield_profiles.sh — 프로필 셋(spec-distill 의 brief · design-doc + 이 폴더의 seed — 플러그인이 싣지 않게 된
+# seed 프로필의 사본)에서 frontmatter 의 `must_catch:` 줄만 뺀 사본 디렉토리를 만들고 그 경로 한 줄을 낸다.
+# cases.sh 의 케이스와 golden 은 필드 없는 프로필의 동작(라우팅 현행)을 재므로 이 사본으로 돌고, 필드를 지목한
+# 동작은 cases_advice.sh 가 실제 프로필로 잰다.
 # 경로는 세 원본 내용의 해시다 — 같은 내용이면 다시 만들지 않고, 원본이 바뀌면 새 자리를 만든다.
 #
 # 사본은 캐시 디렉토리 바로 아래가 아니라 그 안의 `docreview-profiles/` 서브디렉토리에 둔다 —
@@ -14,16 +15,17 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SRC="$(cd "$HERE/../../../.." && pwd)/plugins/spec-distill/references/docreview-profiles"
 base="${TMPDIR:-/tmp}"; base="${base%/}"
-h="$(cat "$SRC/brief.md" "$SRC/design-doc.md" "$SRC/seed.md" \
+h="$(cat "$SRC/brief.md" "$SRC/design-doc.md" "$HERE/seed.md" \
   | python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:12])')" || exit 1
 cache="$base/docreview-nofield-$h"
 dst="$cache/docreview-profiles"
 if [ ! -f "$dst/seed.md" ]; then
   tmp="$(mktemp -d "$base/docreview-nofield-tmp.XXXXXX")" || exit 1
   mkdir -p "$tmp/docreview-profiles" || exit 1
-  for p in brief design-doc seed; do
+  for p in brief design-doc; do
     python3 "$HERE/strip_must_catch.py" "$SRC/$p.md" "$tmp/docreview-profiles/$p.md" || exit 1
   done
+  python3 "$HERE/strip_must_catch.py" "$HERE/seed.md" "$tmp/docreview-profiles/seed.md" || exit 1
   # 동시 실행이 같은 자리를 먼저 만들었으면 rename 이 실패한다 — 그쪽 것을 쓰고 내 사본은 치운다.
   python3 -c 'import os, shutil, sys
 try:

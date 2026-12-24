@@ -8,12 +8,13 @@ quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(`suite_lock
 
 명령줄:
   merge_check.py run --roadmap <로드맵 레포 상대경로> --branch <브랜치|origin/브랜치> [--keep-merged] [--no-fetch] [--wait <초>] [--root <레포>]
-                    [--test-command <명령>] [--test-failure-pattern <정규식>]
+                    [--test-command <명령>] [--test-failure-pattern <정규식>] [--result <레포 상대경로>]
 
 무엇을 돌리나: 해결자(`repo_defaults.resolve`)가 낸 `test_command` 가 있으면 그것 — 실패 이름은 `test_failure_pattern`
 (정규식, 묶음이 있으면 첫 묶음) 또는 알려진 모양. 해결자는 기본 브랜치의 로드맵 · 레포 설정 파일 순으로 찾고 출처를 함께
-낸다 — 설정이 깨졌으면 검사 불가다. 기계 상태 파일은 읽지 않는다(검사받는 하위 agent 도 쓸 수 있다). 종료 코드 6 에
-지휘자가 사용자에게 물어 얻은 답은 `--test-command` · `--test-failure-pattern` 으로 그 호출에만 넘긴다 — 출처는 「이 호출의
+낸다 — 설정이 깨졌으면 검사 불가다. 기계 상태 파일은 읽지 않는다(검사받는 하위 agent 도 쓸 수 있다).
+`--result` 로 받은 구현 결과 파일도 검사받는 쪽이 쓴 파일이다 — 알림에만 쓰고 판정에 쓰지 않는다. 종료 코드 6 에
+리더가 사용자에게 물어 얻은 답은 `--test-command` · `--test-failure-pattern` 으로 그 호출에만 넘긴다 — 출처는 「이 호출의
 인자(사용자 답)」 이고 설정 값보다 앞서며, 레포 설정 파일에 올리자고 알린다. 값이 없으면 이
 폴더의 공유본 링크로 러너 탐지 · 배정 · 단위 실행 · 귀속을 하고, 양쪽 다 빨간 단위는 그 단위의 러너 출력에서 그
 러너의 실패 모양으로만 이름을 뽑아 대조한다(모양을 모르는 러너는 단위 수준만).
@@ -24,6 +25,10 @@ quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(`suite_lock
 
 종료 코드: 0 새 실패 없음 · 1 새 실패 있음 · 3 검사 불가 · 4 새 실패는 없으나 이름 대조 불가 단위가 있다 ·
 5 다른 스위트가 도는 중(공유 잠금) · 6 테스트 명령을 모른다(사용자에게 묻는다) · 7 스위트 대조 없음(테스트 없음).
+
+본 실패 알림: `--result <레포 상대경로>` 를 주면 `--branch` 의 끝 커밋에서 그 파일을 읽어(작업 폴더의 파일이 아니다)
+담당자가 적은 「본 실패」 이름 가운데 보고가 보이는 실패 줄 항목이 가리키는 이름(탐지 경로는 `<단위>: ` 를 뗀 이름)과
+글자가 같지 않은 이름을 `판정:` 줄 바로 위에 알린다. 읽지 못하거나 풀다 멈추면 견주지 못했다고 사유와 함께 알린다. 어느 쪽이든 판정 줄 · 종료 코드는 주지 않았을 때와 같다.
 
 실패 출력: 작업 폴더는 대조가 끝나면 지워져 실패한 테스트의 출력도 함께 사라진다. 그래서 실패가 있던 쪽의 출력 전체를
 `merge-check/failed-output/<실행 이름>-<merged|base>.txt` 에 남기고, 그 경로를 `판정:` 줄 바로 위에 알린다. 최근 대조
@@ -49,6 +54,7 @@ import conductor_state as cs  # noqa: E402
 import owner_record  # noqa: E402
 import repo_defaults  # noqa: E402
 import suite_lock  # noqa: E402
+import team_files  # noqa: E402
 from roadmap_model import DEFAULT_REF, NO_DEFAULT  # noqa: E402
 from state_path import StateRootError, ensure_state_root, state_root  # noqa: E402
 
@@ -85,6 +91,11 @@ FAILED_OUTPUT_DIR = "failed-output"   # merge-check 폴더 안 — 작업 폴더
 OUTPUT_KEEP_RUNS = 5
 SIDE_LABELS = {"merged": "합친 사본", "base": "기본 브랜치 사본"}
 OUTPUT_FILE_RE = re.compile(r"^(run-.+)-(merged|base)\.txt$")
+SEEN_UNSHOWN = ("- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조의 실패 항목과 글자가 같지 않은 이름 %d개: %s"
+                " — 담당자가 적은 글이고, 기계는 글자만 견줬다(줄여 적은 이름은 위 실패 줄에 있어도 여기 든다)")
+SEEN_UNREAD = "- 알림: 결과 파일을 읽지 못해 담당자가 본 실패를 이 대조와 견주지 못했다: %s — %s"
+SEEN_NAMELESS = "- 알림: %s — 그 줄은 이 대조와 견주지 못했다" % team_files.SEEN_UNREAD
+FAIL_KEYS = ("new", "fixed", "both", "unit_only")   # 대조의 실패 줄 — 이 브랜치에만 · 기본 브랜치에만 · 양쪽 다 · 이름 대조 불가
 TMP_FALLBACK_NOTE = ("[spec-distill] git 작업 트리 밖 임시 폴더를 찾지 못해 실행 폴더 안을 쓴다 — "
                      "임시 폴더가 git 밖이라고 가정한 테스트가 다르게 돌 수 있다")
 
@@ -147,7 +158,7 @@ def side_names(text: str, tree: Path, tmp: Path, pattern=None, shapes=None):
 
 
 # ── 잠금 ─────────────────────────────────────────────────────────────────────
-# 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트와 같은 잠금 하나(`suite_lock.py`) — 지휘자 대조와 담당자 스위트가
+# 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트와 같은 잠금 하나(`suite_lock.py`) — 리더 대조와 담당자 스위트가
 # 같은 시각에 돌지 않는다. qg 는 잠금이 잡혀 있으면 기다리지 않고 겹침 줄을 내며 잠금 없이 돈다.
 
 def take_lock(d: Path, branch: str, wait: float = 0) -> None:
@@ -587,12 +598,12 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
                           % (count, repo_defaults.SETTINGS_FILE))
         raise Stop(7, "스위트 대조 없음 — 이 레포에서 테스트를 찾지 못했다. 통합 리뷰만 한다")
     res = {"new": [], "fixed": [], "both": [], "unit_only": [],
-           "outputs": [],
+           "outputs": [], "names": {},
            "notes": ["무엇을 돌렸나: 탐지한 러너 %s" % " · ".join(sorted({r for _u, r, _g in rows}))]}
     files = [u for u, _r, g in rows if g == "file"]
     if count is not None and len(files) < count and not any(g == "bulk" for _u, _r, g in rows):
         res["notes"].append("테스트로 보이는 파일 %d개 중 %d개만 러너가 맡았다 — 나머지까지 돌리려면 "
-                            "`test_command` 를 정한다(지휘자가 한 번 묻는다)" % (count, len(files)))
+                            "`test_command` 를 정한다(리더가 한 번 묻는다)" % (count, len(files)))
     b_logs = run_side(base, "base", rows, work, tmps["base"])
     m_logs = run_side(merged, "merged", rows, work, tmps["merged"])
     p = subprocess.run([sys.executable, str(DIFF), "--assign", str(final), "--rows", str(work / "rows"),
@@ -624,32 +635,94 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
         m_names, _s = side_names(m_logs.get((runner, unit), ""), merged, tmps["merged"], shapes=shapes)
         if verdict in NEW:
             fresh = sorted(m_names - b_names)
-            res["new"] += ["%s: %s" % (unit, n) for n in fresh] or ["%s — 이름 대조 불가 — 단위 수준만" % unit]
+            res["new"] += [_item(res, unit, n) for n in fresh] or [_item(res, unit, why="이름 대조 불가 — 단위 수준만")]
         elif verdict in FIXED:
-            res["fixed"].append(unit)
+            res["fixed"].append(_item(res, unit))
         elif verdict == "PRE_EXISTING":
             if b_names and m_names:
-                res["new"] += ["%s: %s" % (unit, n) for n in sorted(m_names - b_names)]
-                res["fixed"] += ["%s: %s" % (unit, n) for n in sorted(b_names - m_names)]
-                res["both"] += ["%s: %s" % (unit, n) for n in sorted(b_names & m_names)]
+                res["new"] += [_item(res, unit, n) for n in sorted(m_names - b_names)]
+                res["fixed"] += [_item(res, unit, n) for n in sorted(b_names - m_names)]
+                res["both"] += [_item(res, unit, n) for n in sorted(b_names & m_names)]
             else:
-                res["unit_only"].append("%s — 양쪽 다 빨강, 이름을 뽑지 못했다" % unit)
+                res["unit_only"].append(_item(res, unit, why="양쪽 다 빨강, 이름을 뽑지 못했다"))
         elif verdict in ("SILENT_DROP", "BASELINE_UNRUNNABLE"):
-            res["unit_only"].append("%s — %s" % (unit, verdict))
+            res["unit_only"].append(_item(res, unit, why=verdict))
     for side, logs in (("merged", m_logs), ("base", b_logs)):
         if red[side]:
             _keep_into(res, work, side, "".join("== %s %s ==\n%s\n" % (r, u, logs.get((r, u), "")) for r, u in red[side]))
     return res
 
 
+def _item(res: dict, unit: str, name=None, why=None) -> str:
+    """탐지 경로의 대조 항목 글자 — `<단위>: <이름>` · `<단위> — <사유>` · `<단위>`. 그 항목이 가리키는 이름(이름이 없으면
+    단위)을 res["names"] 에 둔다 — 본 실패는 표시용 단위 접두사 · 사유 꼬리를 뗀 그 이름과 견준다(seen_line)."""
+    text = "%s: %s" % (unit, name) if name is not None else ("%s — %s" % (unit, why) if why else unit)
+    res["names"][text] = unit if name is None else name
+    return text
+
+
 # ── 보고 ─────────────────────────────────────────────────────────────────────
 
-def report(res: dict) -> int:
+def _hidden(res: dict, key: str) -> bool:
+    """보고가 그 실패 줄의 항목을 보이지 않는가 — 고쳐짐을 재지 않았으면(기준 사본을 돌지 않았거나 목록으로만 돌았다)
+    고쳐짐 줄은 「재지 않았다」 로만 나온다. report 와 seen_line 이 같은 규칙을 쓴다."""
+    return key == "fixed" and bool(res.get("fixed_unmeasured"))
+
+
+def shown_items(res: dict) -> list:
+    """보고가 실패 줄로 보이는 항목 전부 — 이 브랜치에만 · 고쳐짐(가리지 않았을 때) · 양쪽 다 · 이름 대조 불가."""
+    return [item for key in FAIL_KEYS if not _hidden(res, key) for item in res.get(key, [])]
+
+def read_result(root: Path, tip: str, path: str):
+    """(결과 파일 글, None) 또는 (None, 사유). 끝 커밋 tip 의 블롭을 읽는다 — 작업 폴더의 파일이 아니다."""
+    if not path or path.startswith("/") or ".." in path.split("/"):
+        return None, "레포 상대 경로가 아니다(비었거나 절대 경로이거나 `..` 가 들었다)"
+    spec = "%s:%s" % (tip, path)
+    rc, kind, err = git(root, "cat-file", "-t", spec)
+    if rc:
+        return None, "끝 커밋 %s 에서 그 경로를 읽지 못했다(%s)" % (tip[:8], err.splitlines()[-1] if err else "git rc %d" % rc)
+    if kind != "blob":
+        return None, "끝 커밋 %s 에서 그 경로가 파일이 아니다(%s)" % (tip[:8], kind)
+    p = subprocess.run(["git", "show", spec], cwd=str(root), capture_output=True, encoding="utf-8", errors="replace")
+    if p.returncode:
+        return None, "git show 가 실패했다(%s)" % (p.stderr.strip()[-200:] or "rc %d" % p.returncode)
+    return p.stdout, None
+
+
+def seen_line(res: dict, root: Path, tip: str, path: str):
+    """`--result` 의 알림(이름이 없는 본 실패 줄이 있으면 그 알림이 한 줄 더) 또는 None. 담당자가 적은 본 실패 이름이 보고가 보이는 실패 줄 항목(shown_items)의 글자나
+    그 항목이 가리키는 이름(탐지 경로는 `<단위>: ` 를 뗀 이름, 이름 없는 항목은 단위 — res["names"])과 같을 때만 나온 것이다.
+    앞머리 · 일부만 같은 이름(test_a 와 test_ab)은 나온 것이 아니다 — 가를 수 없으면 알린다. 기계 줄을 빠뜨린 결과 파일
+    (team_files.lost_lines)과 읽기 · 풀이가 예외로 멈춘 결과 파일은 견주지 못한 것으로 알린다 — 판정 줄을 막지 않는다."""
+    try:
+        text, why = read_result(root, tip, path)
+        if text is None:
+            return SEEN_UNREAD % (path, why)
+        result = team_files.parse_result(text)
+        lost = team_files.lost_lines(result)
+    except Exception as exc:   # 멈춤 신호(KeyboardInterrupt · SystemExit)는 잡지 않는다
+        return SEEN_UNREAD % (path, "결과 파일을 읽다 멈췄다(%s: %s)" % (type(exc).__name__, " ".join(str(exc).split())[:200]))
+    if lost:
+        return SEEN_UNREAD % (path, "결과 파일로 읽지 못했다: " + " · ".join(lost))
+    items, names = shown_items(res), res.get("names", {})
+    present = set(items) | set(names.get(item, item) for item in items)
+    unshown = []
+    for name in result.seen:
+        if name not in unshown and name not in present:
+            unshown.append(name)
+    lines = [SEEN_UNSHOWN % (len(unshown), " · ".join(unshown))] if unshown else []
+    if team_files.SEEN_UNREAD in result.unread:
+        lines.append(SEEN_NAMELESS)
+    return "\n".join(lines) or None
+
+
+def report(res: dict, before_verdict=None) -> int:
+    """before_verdict 는 `판정:` 줄 바로 위에 내는 알림(없으면 None) — 판정과 종료 코드에 쓰지 않는다."""
     for note in res["notes"]:
         print("- " + note)
     for label, key in (("이 브랜치에만 있는 실패", "new"), ("기본 브랜치에만 있는 실패(고쳐짐)", "fixed"),
                        ("양쪽 다 있는 실패", "both")):
-        if key == "fixed" and res.get("fixed_unmeasured"):   # 기준 사본을 돌지 않았거나 목록으로만 돌았다
+        if _hidden(res, key):   # 기준 사본을 돌지 않았거나 목록으로만 돌았다
             print("- %s — 재지 않았다(%s)" % (label, res["fixed_unmeasured"]))
             continue
         print("- %s %d개%s" % (label, len(res[key]), (": " + " · ".join(res[key])) if res[key] else ""))
@@ -657,6 +730,8 @@ def report(res: dict) -> int:
         print("- 이름 대조 불가 — 단위 수준만 %d개: %s" % (len(res["unit_only"]), " · ".join(res["unit_only"])))
     for side, path in res.get("outputs", []):
         print("- 실패 출력 — %s: %s" % (SIDE_LABELS[side], path))
+    if before_verdict:
+        print(before_verdict)
     if res["new"]:
         print("판정: 새 실패 %d개 — 고치거나 이유를 적는다" % len(res["new"]))
         return 1
@@ -770,7 +845,7 @@ def run(root: Path, a) -> int:
             res = compare_detected(base, merged, base_sha, merged_sha, work, tmps)
         if a.keep_merged:
             keep = merged
-        rc = report(res)
+        rc = report(res, seen_line(res, root, tip, a.result) if a.result is not None else None)
         prune_outputs(mdir, work.name)
         if keep is not None:
             print("남긴 사본: %s" % keep)
@@ -802,6 +877,7 @@ def main(argv=None) -> int:
     r.add_argument("--root")
     r.add_argument("--test-command", help="종료 코드 6 에 사용자가 답한 테스트 명령 — 이 호출에만 쓴다")
     r.add_argument("--test-failure-pattern", help="종료 코드 6 에 사용자가 답한 실패 이름 정규식 — 이 호출에만 쓴다")
+    r.add_argument("--result", help="구현 결과 파일(레포 상대경로) — --branch 의 끝 커밋에서 읽어 담당자가 본 실패를 알림에만 쓴다")
     a = ap.parse_args(argv)
     try:
         top = a.root or git(os.getcwd(), "rev-parse", "--show-toplevel")[1]

@@ -154,23 +154,23 @@ check_one() {
   fi
   # 양성: 입력 본문이 실제로 프롬프트에 실렸는가. 없으면 빈 문자열을 대상으로
   # '절이 있다'를 재는 vacuous 검사가 된다.
-  printf '%s' "$out" | grep -qF 'UNTRUSTED_BODY_MARKER' \
+  grep -qF 'UNTRUSTED_BODY_MARKER' <<< "$out" \
     && ok "$label: 입력 본문이 프롬프트에 실렸다" \
     || no "$label: 입력 본문이 프롬프트에 없다 — 이 판정은 무의미하다"
-  printf '%s' "$out" | grep -qF "$CLAUSE" \
+  grep -qF "$CLAUSE" <<< "$out" \
     && ok "$label: untrusted-data 절 방출" \
     || no "$label: untrusted-data 절이 방출된 프롬프트에 없다"
-  printf '%s' "$out" | grep -qF "$BLANKET" \
+  grep -qF "$BLANKET" <<< "$out" \
     && ok "$label: 무조건 blanket 문장(보고 무결성) 방출" \
     || no "$label: 무조건 blanket 문장이 방출된 프롬프트에 없다"
-  printf '%s' "$out" | grep -qF "$ACTION" \
+  grep -qF "$ACTION" <<< "$out" \
     && ok "$label: 무조건 action 금지 문장(행동 금지) 방출" \
     || no "$label: 무조건 action 금지 문장이 방출된 프롬프트에 없다"
 
   # 인코딩 축: 적대적 stdout 인코딩(PYTHONIOENCODING=ascii)에서도 여전히 방출되는가.
   # rc!=0이면 out_ascii가 비므로 grep 실패로 자연히 잡힌다 — 별도 rc 체크 불필요.
   out_ascii="$(emit "$builder" ascii "$axis" 2>/dev/null || true)"
-  printf '%s' "$out_ascii" | grep -qF "$CLAUSE" \
+  grep -qF "$CLAUSE" <<< "$out_ascii" \
     && ok "$label: PYTHONIOENCODING=ascii 에서도 untrusted-data 절 방출" \
     || no "$label: PYTHONIOENCODING=ascii 에서 절이 소실됐다 (stdout 인코딩 고정 없음)"
 
@@ -214,11 +214,12 @@ EOF
 # 음성 짝: 러너가 프롬프트에 싣는 프로필 본문 자체는 앵커 리터럴을 담지 않아야 한다.
 # 아래 러너 판정의 양성은 출처가 preamble 인지 프로필 본문인지 구분하지 못한다(헤더의
 # 데이터 파일 문단). 대상은 아래 러너 판정이 도는 것과 같은 글롭으로 도출하고, 하한은
-# 오늘의 실측(4)이다 — 글롭이 일부만 맞춰도(4 → 3) 음성 판정이 조용히 좁아지지 않게.
+# 오늘의 실측(3 — seed 프로필이 의도 맞추기 다시 짜기로 지워져 4 → 3)이다 — 글롭이 일부만
+# 맞춰도(3 → 2) 음성 판정이 조용히 좁아지지 않게.
 profile_glob="$ROOT"/plugins/*/references/docreview-profiles/*.md
 pn=0
 for pf in $profile_glob; do [ -f "$pf" ] && pn=$((pn+1)); done
-if [ "$pn" -ge 4 ]; then
+if [ "$pn" -ge 3 ]; then
   ok "프로필 파일 도출 ${pn}개 (vacuous 아님)"
 else
   no "프로필 파일이 ${pn}개뿐 — 도출 기준이 깨졌다, 아래 음성 판정 무의미"

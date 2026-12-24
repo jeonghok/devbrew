@@ -22,7 +22,7 @@
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 
@@ -37,7 +37,7 @@ if [[ "${DEVBREW_SPEC_DISTILL_DISABLE_WEB:-0}" == "1" ]]; then
 else
   Agent({ description: "Steelman both cases", subagent_type: "spec-distill:steelman-builder",
           // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] steelman-builder: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-          // 설정을 읽지 못했으면 두 칸을 뺀다.
+          // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
           model: "<tier_line 의 첫 낱말>",
           effort: "<tier_line 의 둘째 낱말>",
           prompt: "의심 방향: <direction>${SUSPECT_DIRECTION}</direction>. trigger: <trigger>${TRIGGER}</trigger>. 사용자 goal(원문): <goal>${GOAL}</goal>. 핵심 전제: <premises>${PREMISES}</premises>. 사용자가 지금까지 말한 제약(원문 전량): <constraints>${CONSTRAINTS}</constraints>. 조사 주장 계약(내용 전문): <claims_contract>${CLAIMS_CONTRACT}</claims_contract>. 지금 열린 결정: <open_decisions>${OPEN_DECISIONS}</open_decisions>. 양쪽 최강 케이스를 같은 기준으로, 전제 반증 판정과 추천을." })
@@ -86,7 +86,7 @@ dispatch» 이고 컨텍스트 쌓기가 아니다. 그때 공시는 loud adviso
   switched 면 그 옆에 `[전제 충돌 없음]` 라벨을 붙인다. 이 상태에서 사용자가 전환을 고르면 그것은 근거-발동
   재검토가 아니라 **사용자 override** 다 — §5 항목 끝에 `— 사용자 override(전제 충돌 0)` 를 붙이고 audit §3 에도
   같은 문구를 남긴다. 봉쇄는 추천·라벨 층에 있고 선택지를 제한하지 않는다.
-- `premise_list_challenge` 가 빠진 전제나 틀린 전제를 지목하면 「막힌 결정」에 그대로 보이고, 사용자가 받아들이면
+- `premise_list_challenge` 가 빠진 전제나 틀린 전제를 지목하면 「막힌 결정」에 보이고, 사용자가 받아들이면
   전제 목록을 고쳐 audit §3 에 적는다. 목록 수정 자체는 재검토를 열지 않는다 — 고친 전제에 닿는 확인된 충돌이
   있어야 연다. 고친 전제로 다시 부르는 것은 새 ST 다.
 
@@ -96,12 +96,10 @@ dispatch» 이고 컨텍스트 쌓기가 아니다. 그때 공시는 loud adviso
 - **막힌 결정**: Step 2.5 의 자격 판정 한 줄 → 전제 목록 P1..Pn **그대로** → builder 의 `premise_list_challenge`
   원문.
 - **추천 답안**: 두 줄 나란히 — 「builder: <recommendation>」 / 「orchestrator: <판정> — <이유>」(판정은 유지 / 보완 / 전환 중 하나 — 보류는 사람만 고른다).
-  아래에 `case_for_alternative` 와 `case_for_current` 를 verbatim 으로. evidence 는 항목마다 `[부착 P<n>]` 또는 `[비부착]`
+  아래에 `case_for_alternative` 와 `case_for_current` 를 보인다. evidence 는 항목마다 `[부착 P<n>]` 또는 `[비부착]`
   라벨, 반증된 것은 `[반증됨]` 추가. `repo_claims` 도 항목마다 `[확인]` / `[반증됨]` / `[미확인]` 라벨과 함께 보인다.
   마지막 줄 「근거 N 중 부착 M · 리포 주장 K 중 확인 J」.
 - **질문**: `AskUserQuestion` 선택지 **고정 순서** 유지 / 보완 / 전환 / 보류 — 추천을 첫 자리로 옮기지 않는다. 추천 표시는 출처 라벨뿐이다: builder 가 추천한 선택지 라벨 뒤에 `(builder 추천)`, orchestrator 판정 선택지 라벨 뒤에 `(orchestrator 추천)` — 두 추천이 다른 선택지면 각각 붙고, 같은 선택지면 `(builder·orchestrator 추천)` 하나만 붙인다. builder 추천이 switched 이고 Step 2.5 가 `재검토 사유 없음` 이면 전환 라벨은 `(builder 추천 · 전제 충돌 없음)` 이다. 도구·라운드 규약의 `(Recommended)`·`(권장)` 접미사는 붙이지 않는다. 설명은 그때 나온 대안과 그 선택으로 버려질 전제를 담아 쓴다. 담는 것은 builder 출력에 있는 것이다 — 보완할 내용이나 버릴 전제가 그 출력에 없으면 지어내지 않고, 고른 뒤에 묻는다고 쓴다. builder 의 kept / refined / switched 는 유지 / 보완 / 전환이다.
-
-context-build 는 builder 출력을 **약화·편집하지 않는다** — verbatim 계약이다.
 
 #### Step 4 — 기록
 
@@ -142,4 +140,4 @@ audit §3 `#### ST<N> — <요지>` 블록 순서: dispatch 입력(goal S-id · 
 #### Law 2 경계
 
 steelman 게이트는 Law 2 분리 메커니즘이 *아니다* — Law 2 분리 reviewer 는 오직 design doc(brainstorming `-design.md`)에만
-적용된다. steelman 은 문제공간 품질을 끌어올리는 Law 1급 skepticism 의례다(verbatim pass-through 로 무력화 방지).
+적용된다. steelman 은 문제공간 품질을 끌어올리는 Law 1급 skepticism 의례다.

@@ -85,14 +85,20 @@ case_remove_namespace_guard() {
 #
 # 이 락은 몰래 늘거나 주는 쪽 둘 다 잡는 알람이지, "늘기만 막는" 래칫이 아니다 —
 # 의도적 변경이면 이 숫자를 같은 커밋에서 의식적으로 고치는 게 정확히 이 락이
-# 원하는 동작이다. 현재 값(hooks 0 · agents 4)의 근거는 CHANGELOG 참고.
+# 원하는 동작이다. 현재 값(훅 1 · agents 4)의 근거는 CHANGELOG 참고.
 case_no_new_surfaces() {
-  local agents
+  local agents surface
   agents=$(ls "$PLUGIN_ROOT/agents" | wc -l | tr -d ' ')
-  # hooks/ 자체가 없다(훅 0개). 생기면 새 표면이다.
-  [[ ! -e "$PLUGIN_ROOT/hooks" ]] && ok "hooks/ 없음 (훅 0개)" || no "hooks/ 가 다시 생겼다"
-  [[ -d "$PLUGIN_ROOT/agents" ]] && ok "agents/ 는 있다 (위 부재가 경로 오타로 공허하지 않다)" \
-    || no "agents/ 도 없다 — PLUGIN_ROOT 가 틀렸다"
+  # 훅은 압축 직후 알림 하나다. (이벤트, matcher, 명령 수)를 항목마다 한 줄로 낸다 — 줄이 늘면 새 표면이다.
+  surface=$(python3 - "$PLUGIN_ROOT/hooks/hooks.json" 2>/dev/null <<'PY'
+import json, sys
+for event, rows in json.load(open(sys.argv[1], encoding="utf-8"))["hooks"].items():
+    for row in rows or [{}]:
+        print(event, row.get("matcher"), len(row.get("hooks", [])))
+PY
+)
+  [[ "$surface" == "SessionStart compact 1" ]] && ok "훅 표면은 SessionStart · compact · 명령 1개다" \
+    || no "훅 표면이 다르다: '$surface' (기대 'SessionStart compact 1')"
   [[ "$agents" == "4" ]] && ok "agents/ 파일 4개 불변"    || no "agents 파일 수 $agents (기대 4)"
 }
 

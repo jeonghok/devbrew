@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import branch_tip  # noqa: E402
@@ -23,9 +24,10 @@ from roadmap_model import FormatError, approval_in, field_list, field_text  # no
 
 UNPUSHED = "아직 안 올라옴"
 SPLIT = "갈라짐"
+UNMEASURED = "조상 판정 불가"   # 로컬 · origin 끝의 조상 관계를 재지 못했다 — 갈라졌는지 모른다
 DESIGN_FLOW, PLAIN_FLOW = "설계 흐름", "설계 없는 흐름"
 UNKNOWN = "알 수 없음"
-IMPLEMENT = team_layout.STAGES[2]
+IMPLEMENT, REVIEW = team_layout.STAGES[2], team_layout.STAGES[3]
 SHALLOW = "얕은 클론이라 받음 · 진행을 셀 이력이 없다 — `git fetch --unshallow` 뒤 다시 계산한다"
 RESULT_UNREAD, RULINGS_UNREAD = "결과 파일을 다 읽지 못했다", "판정 줄을 다 읽지 못했다"
 RESERVE_UNSCANNED = "바꾼 파일의 예약도 재지 않았다"
@@ -45,11 +47,14 @@ _OID_RE = re.compile(r"[0-9a-f]{40}")
 
 
 def read_tip(git, branch: str) -> tuple:
-    """(읽을 커밋 | None, 알림 줄 | None, 갈라짐 사유 | None).
+    """(읽을 커밋 | None, 알림 줄 | None, 읽지 않은 사유 | None) — 사유는 「갈라짐 — 」 또는 조상 관계를 재지 못했으면
+    「조상 판정 불가 — 」 로 시작한다.
 
     끝 고르기는 branch_tip.tip 하나가 한다. 고른 커밋이 로컬 끝이고 origin 끝과 다르면 올라오지 않은 것이다."""
     try:
         commit, _note = branch_tip.tip(git.cwd, branch)
+    except branch_tip.Unmeasured as exc:
+        return None, None, "%s — %s" % (UNMEASURED, exc)
     except branch_tip.TipError as exc:
         return None, None, "%s — %s" % (SPLIT, exc)
     if commit is None:
@@ -172,11 +177,13 @@ def own_commits(git, tip: str, trust, paths: list):
 
 def rules_tip(git, team, on: bool, rows) -> tuple:
     """(규칙을 읽을 상태 브랜치 끝 | None, 알림들). 꺼짐 · 상태 브랜치 없음 · 사본 없음이면 (None, []).
-    갈라졌거나 확인되지 않은 남의 고침이 있거나 재지 못하면 끝 없이 알림 한 줄 — 규칙은 기본 브랜치의 글을 읽는다."""
+    갈라졌거나 조상 관계를 잴 수 없거나 확인되지 않은 남의 고침이 있거나 재지 못하면 끝 없이 알림 한 줄 — 규칙은 기본 브랜치의 글을 읽는다."""
     if not on:
         return None, []
     try:
         tip, _note = branch_tip.tip(git.cwd, team_layout.STATE_BRANCH_PREFIX + team.name)
+    except branch_tip.Unmeasured as exc:
+        return None, ["상태 브랜치의 조상 관계를 잴 수 없어 규칙은 기본 브랜치의 글을 읽는다 — %s" % exc]
     except branch_tip.TipError as exc:
         return None, ["상태 브랜치가 갈라져 규칙은 기본 브랜치의 글을 읽는다 — %s" % exc]
     if tip is None or git.blob(tip, team.rules) is None:
@@ -213,6 +220,7 @@ class Reader:
         self._notes = []        # 모인 알림 글(`알림:` 머리 없이) — take_notes 가 내고 비운다
         self._sessions = None   # 표지 세션 이력 — 처음 sessions() 를 부를 때 짓는다(읽기는 대조 판정이 처음 필요할 때)
         self._told = []         # 이미 낸 이력 알림
+        self.tip_names = {}     # 마지막 job_tips 가 고른 끝마다 그 브랜치 이름(같은 커밋이면 먼저 나온 이름) — 기본 브랜치 커밋은 없다
 
     def shallow(self):
         """얕은 클론이면 사유 한 줄, 아니면 None — 한 번만 묻는다. 묻지 못해도 셀 수 없음으로 본다."""
@@ -253,21 +261,28 @@ class Reader:
         return out
 
     def job_tips(self, branches: list) -> list:
-        """그 과제 블록 브랜치들의 끝(read_tip 이 고른 것 — 끝이 없거나 갈라진 브랜치는 뺀다) 뒤에 기본 브랜치 커밋, 겹침 없이.
-        갈라져 뺀 브랜치는 알림으로 모은다(take_notes)."""
-        out = []
+        """그 과제 블록 브랜치들의 끝(read_tip 이 고른 것 — 끝이 없거나 갈라졌거나 조상 관계를 잴 수 없는 브랜치는 뺀다) 뒤에 기본 브랜치 커밋, 겹침 없이.
+        갈라져 뺀 브랜치는 알림으로 모은다(take_notes). 고른 끝마다 브랜치 이름을 tip_names 에 둔다(부를 때마다 새로)."""
+        out, self.tip_names = [], {}
         for name in branches:
             commit, _note, split = read_tip(self.git, name)
             if split:
                 self._note("%s 의 줄을 읽지 않았다 — %s" % (name, split))
             if commit and commit not in out:
                 out.append(commit)
+                self.tip_names[commit] = name
         if self.main and self.main not in out:
             out.append(self.main)
         return out
 
-    def scope(self, tip: str, job: str, branches: list) -> human_lines.Scope:
-        lines, notes = human_lines.collect(self.git, self.team, job, [tip] + self.job_tips(branches))
+    def scope(self, tip: str, job: str, branches: list, tip_name: Optional[str] = None) -> human_lines.Scope:
+        """tip_name 은 블록 브랜치 칸 밖에서 고른 끝(결과 대조의 `--branch`)의 브랜치 이름 — 읽지 못한 끝의 알림이 그 이름을
+        싣는다. 블록 브랜치가 같은 커밋을 가리키면 그 이름이 앞선다. tip_names(job_tips 가 고른 끝)는 바꾸지 않는다."""
+        tips = self.job_tips(branches)
+        names = dict(self.tip_names)
+        if tip_name and tip not in names:
+            names[tip] = tip_name
+        lines, notes = human_lines.collect(self.git, self.team, job, [tip] + tips, names=names)
         for text in notes:
             self._note(text)
         return human_lines.Scope(self.git, self.team, job, tip, lines, self.gate_on(), self.sessions())
@@ -457,15 +472,15 @@ class Reader:
             block["notes"].append("진행 줄을 믿지 않았다: %s — %s" % (name, why[len(broken):]))
 
     def shape_notes(self, tip: str, block: dict, number, plain: bool) -> list:
-        """implement 결과 파일 이름의 계획 번호가 흐름과 다르면 세지 않았다고 알린다 — 단계 · 근거는 그대로다."""
+        """implement · review 결과 파일 이름의 계획 번호가 흐름과 다르면 세지 않았다고 알린다 — 단계 · 근거는 그대로다."""
         names = job_results.result_names(self.git, tip, self.team, block["id"]) or []
         flow = PLAIN_FLOW if plain else DESIGN_FLOW
         out = []
         for name in names:
             stage, named, attempt = team_layout.parse_result_name(name)
-            if stage == IMPLEMENT and (named is None) != plain:
+            if stage in (IMPLEMENT, REVIEW) and (named is None) != plain:
                 out.append("%s: %s — %s 의 %s 결과 파일은 %s 이다" % (
-                    UNCOUNTED_SHAPE, name, flow, IMPLEMENT, team_layout.result_name(stage, attempt, number)))
+                    UNCOUNTED_SHAPE, name, flow, stage, team_layout.result_name(stage, attempt, number)))
         return out
 
     def progress(self, tip: str, block: dict, plan: int) -> tuple:

@@ -1,0 +1,618 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""lookout_collect.py — 명령줄과 조립(Lookout AC1 · AC3 · AC5, AC2 의 끝에서 끝, AC4 의 「그 레포 안인 세션」).
+
+수집기는 하위 프로세스(`[sys.executable, lookout_collect.py, …]`)로 부른다. 가짜 `claude` · 가짜 `gh` 는 임시 `bin/` 에 두고
+`PATH` 앞에 끼우며, `CLAUDE_CONFIG_DIR` 는 임시 폴더다 — 진짜 `gh` · `claude` 는 부르지 않는다. 임시 폴더가 어느 git 레포
+안에 있어도(리더 TMPDIR 이 레포 안이다) 「git 레포가 아닌 폴더」 가 성립하게 하위 프로세스에 `GIT_CEILING_DIRECTORIES` 를
+임시 폴더로 준다.
+
+`Collect` 의 시험 이름과 단언은 계획이 정한 테스트다(Lookout 수집기 계획 Task 7). 도우미 · 가짜 명령 · 짝 단언과
+`InProcess`(한 레포 · 한 로드맵의 예외가 나머지를 비우지 않는다)는 구현이 더했다.
+
+Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_lookout_collect.py
+"""
+from __future__ import annotations
+
+import contextlib
+import importlib
+import io
+import json
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from conductor_branch_fixture import ALPHA, BETA, ENV, StateRepo, rm  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import control_plane as cp  # noqa: E402
+
+SCRIPT = str(Path(__file__).resolve().parent.parent / "scripts" / "lookout_collect.py")
+ORIGIN = "https://github.com/o/r.git"   # gh 를 부르려면 origin 이 GitHub 꼴이어야 한다(file:// 은 gh 앞에서 멈춘다)
+SID_IN, SID_LINK, SID_OUT, SID_PREFIX = ("11111111-in", "22222222-link", "33333333-out", "44444444-prefix")
+FAKE_GH = """#!/bin/sh
+printf '%s\\n' "$*" >> "$FAKE_GH_LOG"
+if [ "${FAKE_GH_RC:-0}" != 0 ]; then
+  echo "fake gh failed" >&2
+  exit "$FAKE_GH_RC"
+fi
+cat "$FAKE_GH_OUT"
+"""
+FAKE_CLAUDE = """#!/bin/sh
+cat "$FAKE_CLAUDE_OUT"
+exit "${FAKE_CLAUDE_RC:-0}"
+"""
+FAKE_GIT_REFUSES = """#!/bin/sh
+echo "fatal: detected dubious ownership in repository at '$PWD'" >&2
+exit 128
+"""
+# 사용자의 ~/.ssh/config 와 무관하게 `ssh -G … -- <호스트>` 에 답한다(test_gh_repo.sh 의 방식) — gh-work 만 풀린다.
+FAKE_SSH = """#!/bin/sh
+printf '%s\\n' "$*" >> "$FAKE_SSH_LOG"
+for a in "$@"; do h="$a"; done
+[ "$h" = gh-work ] || exit 255
+printf 'user git\\nhostname github.com\\nport 22\\n'
+"""
+GH_DATA = {"data": {"viewer": {"login": "me"},
+                    "repository": {"issues": {"totalCount": 3},
+                                   "pullRequests": {"pageInfo": {"hasNextPage": False}, "nodes": []}}}}
+
+
+def fake_ssh(root: Path) -> dict:
+    """root 아래에 가짜 ssh 를 두고, 그것을 쓰게 하는 환경 — PATH 앞에 끼울 폴더는 `bin`. gh 가 아는 호스트(hosts.yml)는
+    ssh 로 풀지 않으므로 사용자의 gh 설정도 읽지 않게 한다."""
+    (root / "bin").mkdir(exist_ok=True)
+    (root / "bin" / "ssh").write_text(FAKE_SSH, encoding="utf-8")
+    (root / "bin" / "ssh").chmod(0o755)
+    (root / "ssh.log").write_text("", encoding="utf-8")
+    return {"FAKE_SSH_LOG": str(root / "ssh.log"), "GH_CONFIG_DIR": str(root / "ghcfg")}
+
+
+class Collect(StateRepo):
+    def setUp(self):
+        super().setUp()
+        self.g("remote", "set-url", "origin", ORIGIN)   # 뒤로는 push 하지 않는다 — 수집기는 원격을 부르지 않는다
+        self.bin = self.t / "bin"
+        self.bin.mkdir()
+        for name, text in (("gh", FAKE_GH), ("claude", FAKE_CLAUDE)):
+            (self.bin / name).write_text(text, encoding="utf-8")
+            (self.bin / name).chmod(0o755)
+        self.gh_log, self.gh_out, self.claude_out = self.t / "gh.log", self.t / "gh.json", self.t / "claude.json"
+        self.gh_log.write_text("", encoding="utf-8")
+        self.gh_out.write_text(json.dumps(GH_DATA), encoding="utf-8")
+        self.claude_out.write_text("[]", encoding="utf-8")
+        self.cfg = self.t / "cfg"
+        self.cfg.mkdir()
+        self.env = dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ.get("PATH", ""),
+                        CLAUDE_CONFIG_DIR=str(self.cfg), FAKE_GH_LOG=str(self.gh_log), FAKE_GH_OUT=str(self.gh_out),
+                        FAKE_CLAUDE_OUT=str(self.claude_out), GIT_CEILING_DIRECTORIES=str(self.t.resolve()))
+
+    def run_collector(self, *args, **extra):
+        return subprocess.run([sys.executable, SCRIPT, *args], cwd=str(self.t), env=dict(self.env, **extra),
+                              capture_output=True, encoding="utf-8")
+
+    def out(self, *args, **extra):
+        p = self.run_collector(*args, **extra)
+        try:
+            return p.returncode, json.loads(p.stdout)
+        except ValueError:
+            raise AssertionError("JSON 이 아니다(rc %d): %r / %r" % (p.returncode, p.stdout[:300], p.stderr[-800:]))
+
+    def status(self, *folders, github=True, **extra):
+        rc, got = self.out("status", *([] if github else ["--no-github"]), *[str(f) for f in folders], **extra)
+        self.assertEqual(rc, 0, got)
+        return got
+
+    @contextlib.contextmanager
+    def file_origin(self):
+        """올리는(push) 동안만 원래 원격 주소로 — 수집기에게는 GitHub 꼴 주소를 보인다."""
+        self.g("remote", "set-url", "origin", "file://%s" % self.o)
+        try:
+            yield
+        finally:
+            self.g("remote", "set-url", "origin", ORIGIN)
+
+    @staticmethod
+    def parts(got, part):
+        return [p for p in got["problems"] if p["part"] == part]
+
+    def sessions(self, rows):
+        self.claude_out.write_text(json.dumps(rows), encoding="utf-8")
+
+    # ── 계획이 정한 테스트 ──
+
+    def test_groups_worktrees_and_skips_non_git(self):    # AC1
+        wt = self.t / "wt"
+        self.g("worktree", "add", "-q", "-b", "side", str(wt), "trunk")
+        two = self.t / "two"
+        subprocess.run(["git", "init", "-q", str(two)], env=ENV, check=True)
+        plain = self.t / "plain"
+        plain.mkdir()
+        probe = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=str(plain), env=self.env, capture_output=True)
+        self.assertNotEqual(probe.returncode, 0, "양성 대조: plain 이 정말 git 레포 밖이어야 한다")
+        gone = self.t / "gone"
+        got = self.status(self.w, wt, two, plain, gone, github=False)
+        self.assertEqual(got["schema"], 1)
+        self.assertEqual(len(got["repos"]), 2)
+        first, second = got["repos"]
+        self.assertEqual(first["folders"], [str(self.w), str(wt)])
+        self.assertEqual(second["folders"], [str(two)])
+        self.assertEqual(got["skipped"], [str(plain), str(gone)])
+        self.assertEqual(Path(first["top"]).resolve(), self.w.resolve())
+        self.assertEqual(first["name"], self.w.name)
+        self.assertEqual(Path(first["common"]).resolve(), (self.w / ".git").resolve())
+        self.assertEqual(first["github_url"], "https://github.com/o/r")
+        self.assertIsNone(second["github_url"])
+        self.assertTrue(got["collected_at"].endswith("Z"), got["collected_at"])
+
+    def test_same_repo_through_a_link(self):              # Review Focus 3
+        link = self.t / "link"
+        os.symlink(str(self.w), str(link))
+        self.assertNotEqual(str(link), str(link.resolve()))   # 양성 대조: 받은 글자가 실제 경로와 다르다
+        got = self.status(link, self.w, github=False)
+        self.assertEqual(len(got["repos"]), 1)
+        self.assertEqual(got["repos"][0]["folders"], [str(link), str(self.w)])
+
+    def test_unconfirmed_folder_is_a_problem_not_skipped(self):   # 판정 R14
+        plain = self.t / "plain"
+        plain.mkdir()
+        got = self.status(self.w, plain, github=False)    # 짝: git 이 「레포가 아니다」 라고 한 폴더만 skipped
+        self.assertEqual(got["skipped"], [str(plain)])
+        self.assertEqual([p for p in got["problems"] if p["repo"] == str(plain)], [])
+        self.assertEqual(len(got["repos"]), 1)
+        rc, got = self.out("status", "--no-github", str(self.w), str(plain), PATH=str(self.bin))   # git 이 없다
+        self.assertEqual(rc, 0)
+        self.assertEqual((got["skipped"], got["repos"]), ([], []))
+        lines = [p for p in got["problems"] if p["part"] == "roadmap" and p["ref"] == ""]
+        self.assertEqual([p["repo"] for p in lines], [str(self.w), str(plain)], got["problems"])
+        self.assertTrue(all("git" in p["reason"] for p in lines), lines)
+        refuses = self.t / "refuses"                      # git 이 레포를 거절한다(safe.directory 꼴)
+        refuses.mkdir()
+        (refuses / "git").write_text(FAKE_GIT_REFUSES, encoding="utf-8")
+        (refuses / "git").chmod(0o755)
+        rc, got = self.out("status", "--no-github", str(self.w),
+                           PATH=str(refuses) + os.pathsep + self.env["PATH"])
+        self.assertEqual(rc, 0)
+        self.assertEqual((got["skipped"], got["repos"]), ([], []))
+        self.assertEqual([(p["repo"], p["part"], p["ref"]) for p in got["problems"]], [(str(self.w), "roadmap", "")])
+        self.assertIn("dubious ownership", got["problems"][0]["reason"])
+
+    def test_stages_equal_control_plane(self):            # AC2
+        with self.file_origin():                          # 단계 낱말이 한 가지가 아니게 — 에픽 하나는 머지, 하나는 브랜치만
+            self.epic_branch("feature/a1", {"a1.txt": "x"})
+            self.merge_epic("feature/a1")
+            self.epic_branch("feature/b1", {"b1.txt": "x"})
+        got = self.status(self.w)
+        want = {p: [(b["id"], b["stage"]) for b in r["blocks"]]
+                for p, r in cp.gather(str(self.w), None, cp.Deadline(cp.SHOW_BUDGET), {}, detail=False)["items"]}
+        roadmaps = got["repos"][0]["roadmaps"]
+        self.assertEqual(sorted(r["path"] for r in roadmaps), [rm(ALPHA), rm(BETA)])
+        self.assertEqual(sorted(want), [rm(ALPHA), rm(BETA)])
+        for r in roadmaps:
+            self.assertTrue(want[r["path"]])
+            self.assertEqual([(e["id"], e["stage"]) for e in r["epics"]], want[r["path"]])
+        self.assertGreaterEqual(len({stage for blocks in want.values() for _i, stage in blocks}), 3)   # 양성 대조: 낱말이 여럿
+
+    def test_repo_untouched(self):                        # AC3
+        cache = Path(cp.cache_file(cp.open_repo(str(self.w), cp.Deadline(cp.SHOW_BUDGET))))
+        self.assertFalse(cache.exists())
+        before = (self.snap(), self.refs())
+        self.status(self.w)
+        self.assertEqual((self.snap(), self.refs()), before)
+        self.assertFalse(cache.exists())
+
+    def test_broken_roadmap_does_not_empty_the_rest(self):    # AC5
+        broken = "---\ntype: roadmap\nsource_brief: b.md\n---\n\n# 알파\n\n## 에픽\n\n### A1 가\n- 의도 가\n"
+        def alpha_lines(got):
+            return [p for p in self.parts(got, "roadmap") if p["ref"] == rm(ALPHA)]
+
+        before = self.status(self.w)   # 픽스처의 ALPHA 는 깨기 전에도 검사 불가(brief 없음) 줄이 있다 — 그 줄과 갈라 본다
+        self.assertEqual([e["id"] for e in {r["path"]: r for r in before["repos"][0]["roadmaps"]}[rm(ALPHA)]["epics"]],
+                         ["A1", "A2"])
+        with self.file_origin():
+            self.put({rm(ALPHA): broken})
+        got = self.status(self.w)
+        roadmaps = {r["path"]: r for r in got["repos"][0]["roadmaps"]}
+        self.assertEqual([e["id"] for e in roadmaps[rm(BETA)]["epics"]], ["B1"])
+        alpha = alpha_lines(got)
+        self.assertTrue(alpha, got["problems"])
+        self.assertTrue(all(p["repo"] == got["repos"][0]["top"] for p in alpha))
+        self.assertNotEqual([p["reason"] for p in alpha], [p["reason"] for p in alpha_lines(before)])   # 깬 사유가 실렸다
+        self.assertEqual(roadmaps[rm(ALPHA)]["epics"], [])
+
+    def test_gh_failure_keeps_the_rest(self):             # AC5
+        quiet = self.status(self.w, github=False)
+        got = self.status(self.w, FAKE_GH_RC="1")
+        repo = got["repos"][0]
+        self.assertIn("graphql", self.gh_log.read_text(encoding="utf-8"))   # 양성 대조: 정말 gh 를 불러 실패했다
+        self.assertIsNone(repo["github"])
+        self.assertEqual(repo["github_state"], "failed")
+        self.assertEqual(len(self.parts(got, "github")), 1, got["problems"])
+        self.assertEqual(self.parts(got, "github")[0]["repo"], repo["top"])
+        self.assertEqual(repo["roadmaps"], quiet["repos"][0]["roadmaps"])
+
+    def test_no_github_flag_does_not_call_gh(self):
+        got = self.status(self.w, github=False)
+        self.assertEqual(self.gh_log.read_text(encoding="utf-8"), "")
+        self.assertEqual(got["repos"][0]["github_state"], "skipped")
+        self.assertIsNone(got["repos"][0]["github"])
+        self.assertEqual(self.parts(got, "github"), [])
+        got = self.status(self.w)                         # 짝: 인자 없이 부르면 gh 를 부른다
+        self.assertIn("graphql", self.gh_log.read_text(encoding="utf-8"))
+        self.assertEqual(got["repos"][0]["github_state"], "ok")
+        self.assertEqual(got["repos"][0]["github"], {"login": "me", "open_issues": 3, "prs": [], "prs_more": False})
+        self.assertEqual(self.parts(got, "github"), [])
+
+    def test_sessions_are_filtered_by_repo(self):         # AC4
+        link = self.t / "link"
+        os.symlink(str(self.w), str(link))
+        prefix = self.t / (self.w.name + "-other")        # 글자 앞부분만 같은 이웃 폴더 — 그 레포 안이 아니다
+        prefix.mkdir()
+        record = self.cfg / "projects" / "p" / (SID_IN + ".jsonl")
+        record.parent.mkdir(parents=True)
+        record.write_text(json.dumps({"type": "assistant", "isSidechain": False, "timestamp": "2026-12-12T01:00:00.000Z",
+                                      "message": {"id": "msg_1", "model": "m-x", "role": "assistant",
+                                                  "content": [{"type": "text", "text": "끝났다"}],
+                                                  "usage": {"input_tokens": "많이", "output_tokens": 1}}}) + "\n",
+                          encoding="utf-8")
+        self.sessions([{"pid": 4242, "sessionId": SID_IN, "cwd": str(self.w / "docs"), "kind": "interactive"},
+                       {"pid": 4343, "sessionId": SID_LINK, "cwd": str(link), "kind": "bg"},
+                       {"pid": 5151, "sessionId": SID_OUT, "cwd": str(self.t / "elsewhere"), "kind": "interactive"},
+                       {"pid": 6161, "sessionId": SID_PREFIX, "cwd": str(prefix), "kind": "interactive"}])
+        got = self.status(self.w, github=False)
+        rows = got["repos"][0]["sessions"]
+        self.assertEqual([(s["pid"], s["session_id"]) for s in rows], [(4242, SID_IN), (4343, SID_LINK)])
+        self.assertEqual(rows[0]["cwd"], str(self.w / "docs"))
+        self.assertEqual((rows[0]["model"], rows[0]["last_line"]), ("m-x", "끝났다"))
+        self.assertIsNone(rows[1]["model"])
+        refs = {p["ref"] for p in self.parts(got, "session")}
+        self.assertIn(SID_IN + " context_tokens", refs)    # 읽지 못한 사용량 — 그 칸만 비고 사유
+        self.assertIn(SID_LINK + " record", refs)          # 기록이 없다 — 칸이 모두 비고 사유
+        self.assertEqual(self.parts(got, "sessions"), [])
+        got = self.status(self.w, github=False, FAKE_CLAUDE_RC="1")
+        self.assertEqual(got["repos"][0]["sessions"], [])
+        lines = self.parts(got, "sessions")
+        self.assertEqual(len(lines), 1, got["problems"])
+        self.assertIsNone(lines[0]["repo"])
+
+    def test_session_entry_has_exactly_the_remaining_fields(self):    # B27 — 비용 칸 없음, 남은 칸은 그대로
+        record = self.cfg / "projects" / "p" / (SID_IN + ".jsonl")
+        record.parent.mkdir(parents=True)
+        rows = [{"type": "api-request", "timestamp": "2026-12-12T01:00:00.000Z",
+                 "params": {"output_config": {"effort": "high"}}},
+                {"type": "assistant", "isSidechain": False, "timestamp": "2026-12-12T01:05:00.000Z",
+                 "message": {"id": "msg_1", "model": "m-x", "role": "assistant",
+                             "content": [{"type": "text", "text": "첫 줄이다\n둘째 줄"}],
+                             "usage": {"input_tokens": 5, "output_tokens": 70, "cache_read_input_tokens": 100,
+                                       "cache_creation_input_tokens": 20,
+                                       "cache_creation": {"ephemeral_5m_input_tokens": 20,
+                                                          "ephemeral_1h_input_tokens": 0}, "speed": "standard"}}}]
+        record.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+        self.sessions([{"pid": 4242, "sessionId": SID_IN, "cwd": str(self.w), "kind": "interactive"}])
+        got = self.status(self.w, github=False)
+        entry = got["repos"][0]["sessions"][0]
+        self.assertEqual(set(entry), {"pid", "session_id", "cwd", "kind", "model", "effort", "context_tokens",
+                                      "last_line", "last_activity_at", "question"})
+        self.assertEqual((entry["model"], entry["effort"], entry["context_tokens"], entry["last_line"],
+                          entry["last_activity_at"], entry["question"]),
+                         ("m-x", "high", 125, "첫 줄이다", "2026-12-12T01:05:00.000Z", None))
+        self.assertEqual(self.parts(got, "session"), [])
+        self.assertEqual(got["schema"], 1)
+
+    def test_unknown_default_branch(self):                # Review Focus 5
+        self.g("remote", "set-head", "origin", "--delete")
+        got = self.status(self.w)
+        repo = got["repos"][0]
+        self.assertTrue(self.parts(got, "roadmap"), got["problems"])
+        self.assertIsNone(repo["default_branch"])
+        self.assertEqual(repo["roadmaps"], [])
+        self.assertTrue(all(e["prs"] == [] for r in repo["roadmaps"] for e in r["epics"]))
+
+    # ── 마지막 리뷰의 고침 ──
+
+    def test_ssh_alias_origin_gives_the_real_address(self):
+        extra = fake_ssh(self.t)
+        for origin, url in (("git@gh-work:O/r.git", "https://github.com/O/r"), ("git@nowhere:O/r.git", None)):
+            with self.subTest(origin):
+                self.g("remote", "set-url", "origin", origin)
+                (self.t / "ssh.log").write_text("", encoding="utf-8")
+                got = self.status(self.w, github=False, **extra)
+                self.assertEqual(got["repos"][0]["github_url"], url)
+                self.assertEqual(len((self.t / "ssh.log").read_text(encoding="utf-8").splitlines()), 1)   # 정말 가짜 ssh 로 풀었다
+
+    def test_folder_without_a_work_tree_says_why(self):
+        bare = self.t / "bare.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(bare)], env=ENV, check=True)
+        for folder in (self.w / ".git", bare):
+            with self.subTest(str(folder)):
+                got = self.status(folder, github=False)
+                self.assertEqual((len(got["repos"]), got["skipped"], got["repos"][0]["roadmaps"]), (1, [], []))
+                self.assertEqual([(p["repo"], p["ref"]) for p in self.parts(got, "roadmap")], [(got["repos"][0]["top"], "")],
+                                 got["problems"])
+                self.assertIn(str(folder), self.parts(got, "roadmap")[0]["reason"])
+        got = self.status(self.w, github=False)           # 짝: 작업 폴더를 넘기면 그 줄이 없다
+        self.assertEqual([p for p in self.parts(got, "roadmap") if p["ref"] == ""], [])
+
+    def test_usage(self):
+        self.assertEqual(self.run_collector("status").returncode, 2)
+        self.assertEqual(self.run_collector("status", "--no-github").returncode, 2)
+        self.assertEqual(self.run_collector("doc", "--folder", str(self.w), "--branch", "trunk").returncode, 2)
+        self.assertEqual(self.run_collector().returncode, 2)
+        self.assertEqual(self.gh_log.read_text(encoding="utf-8"), "")
+
+    def test_doc_cli(self):
+        rc, got = self.out("doc", "--folder", str(self.w), "--branch", "trunk", "--path", rm(ALPHA))
+        self.assertEqual(rc, 0)
+        self.assertIs(got["ok"], True, got)
+        self.assertEqual(got["schema"], 1)
+        self.assertIn("# 알파 — 로드맵", got["text"])
+        rc, got = self.out("doc", "--folder", str(self.w), "--branch", "trunk", "--path", "../x")
+        self.assertEqual(rc, 0)
+        self.assertIs(got["ok"], False)
+        self.assertEqual(got["schema"], 1)
+        self.assertTrue(got["reason"])
+
+
+class InProcessRepo(StateRepo):
+    """수집기를 이 프로세스에서 부르는 시험의 바탕 — 진짜 `claude` 와 `~/.claude` 를 쓰지 않는다."""
+
+    def setUp(self):
+        super().setUp()
+        self.lc = lc = importlib.import_module("lookout_collect")
+        self.cfg = self.t / "cfg"                         # 진짜 ~/.claude 의 세션 기록을 읽지 않는다(판정 R15)
+        self.cfg.mkdir()
+        for patcher in (mock.patch.object(lc.ls, "list_sessions", return_value=[]),   # 진짜 claude 를 부르지 않는다
+                        mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.cfg)})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+
+class InProcess(InProcessRepo):
+    """한 레포 · 한 로드맵을 읽다가 예외가 나도 다른 레포 · 다른 로드맵의 자료는 그대로다(브리프 규칙)."""
+
+    def setUp(self):
+        super().setUp()
+        self.w2 = self.clone("w2")        # 같은 원격의 다른 클론 — 공용 폴더가 달라 다른 레포다
+
+    def test_one_repo_exception_keeps_other_repos(self):
+        real = cp.atlas
+        first = str(self.w.resolve())
+
+        def atlas(cwd, deadline):
+            if str(Path(cwd).resolve()) == first:
+                raise RuntimeError("터짐")
+            return real(cwd, deadline)
+
+        ok_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_branch": {}, "by_number": {},
+                 "issues": {}, "missing": [], "cut": 0}
+        with mock.patch.object(self.lc.cp, "atlas", atlas), mock.patch.object(self.lc.lg, "read", return_value=ok_gh):
+            got = self.lc.collect([str(self.w), str(self.w2)], github=True)
+        broken, fine = got["repos"]
+        self.assertEqual(broken["roadmaps"], [])
+        self.assertEqual(len([p for p in got["problems"] if (p["repo"], p["part"]) == (broken["top"], "roadmap")]), 1,
+                         got["problems"])                 # 지도가 빈 사유는 한 번만 실린다
+        self.assertEqual(broken["github_state"], "ok")    # 지도만 비고 그 레포의 다음 칸(GitHub)은 계속 읽는다
+        self.assertEqual(Path(broken["top"]).resolve(), self.w.resolve())   # 읽힌 칸은 남는다
+        self.assertTrue([p for p in got["problems"] if p["repo"] == broken["top"] and "터짐" in p["reason"]],
+                        got["problems"])
+        self.assertEqual(sorted(r["path"] for r in fine["roadmaps"]), [rm(ALPHA), rm(BETA)])
+
+    def test_unexpected_repo_exception_keeps_other_repos(self):
+        real = self.lc.github_url
+        first = str(self.w.resolve())
+
+        def url(folder):                                  # 몫마다의 울타리 밖에서 터진다
+            if str(Path(folder).resolve()) == first:
+                raise RuntimeError("터짐")
+            return real(folder)
+
+        rows = [{"pid": 1, "session_id": "99999999-w", "cwd": str(self.w), "kind": None}]
+        with mock.patch.object(self.lc, "github_url", url), \
+                mock.patch.object(self.lc.ls, "list_sessions", return_value=rows):
+            got = self.lc.collect([str(self.w), str(self.w2)], github=False)
+        broken, fine = got["repos"]
+        self.assertEqual((broken["roadmaps"], broken["folders"]), ([], [str(self.w)]))
+        self.assertEqual(Path(broken["top"]).resolve(), self.w.resolve())   # 앞서 읽힌 칸과 세션은 남는다
+        self.assertEqual([s["pid"] for s in broken["sessions"]], [1])
+        self.assertEqual([p["repo"] for p in got["problems"] if "터짐" in p["reason"]], [broken["top"]], got["problems"])
+        self.assertEqual(sorted(r["path"] for r in fine["roadmaps"]), [rm(ALPHA), rm(BETA)])
+        with mock.patch.object(self.lc, "github_url", url), \
+                mock.patch.object(self.lc, "worktrees", side_effect=RuntimeError("목록")):   # top 도 모르면 받은 폴더
+            got = self.lc.collect([str(self.w)], github=False)
+        self.assertEqual([p["repo"] for p in got["problems"] if "터짐" in p["reason"]], [str(self.w)], got["problems"])
+
+    def test_worktree_list_failure_empties_only_sessions(self):    # 판정 R26
+        real = self.lc.worktrees
+        folders = [str(self.w), str(self.w2)]
+        rows = [{"pid": i, "session_id": "99999999-%d" % i, "cwd": f, "kind": None} for i, f in enumerate(folders)]
+        ok_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_branch": {}, "by_number": {},
+                 "issues": {}, "missing": [7], "cut": 0}
+        for bad, folder in enumerate(folders):
+            def trees(cwd, deadline, folder=folder):
+                if cwd == folder:
+                    raise RuntimeError("터짐")
+                return real(cwd, deadline)
+
+            with self.subTest(folder), mock.patch.object(self.lc, "worktrees", trees), \
+                    mock.patch.object(self.lc.ls, "list_sessions", return_value=rows), \
+                    mock.patch.object(self.lc.lg, "read", return_value=ok_gh):
+                got = self.lc.collect(folders, github=True)
+                broken, fine = got["repos"][bad], got["repos"][1 - bad]
+                self.assertEqual((broken["top"], broken["name"], broken["sessions"]), (None, None, []))
+                self.assertEqual([s["pid"] for s in fine["sessions"]], [1 - bad])
+                for repo in (broken, fine):
+                    self.assertEqual(sorted(r["path"] for r in repo["roadmaps"]), [rm(ALPHA), rm(BETA)])
+                    self.assertEqual((repo["github_state"], repo["default_branch"]), ("ok", "trunk"))
+                self.assertEqual([p for p in got["problems"] if p["part"] == "sessions"],
+                                 [{"repo": folder, "part": "sessions", "ref": "",
+                                   "reason": "worktree 목록을 읽지 못해 이 레포의 세션을 싣지 못했다 — RuntimeError: 터짐"}])
+                self.assertEqual({p["repo"] for p in got["problems"] if p["part"] == "github"}, {folder, fine["top"]})
+                self.assertEqual({p["repo"] for p in got["problems"]}, {folder, fine["top"]})   # 어느 레포인지 늘 보인다
+
+    def test_session_goes_to_the_deepest_repo(self):
+        inner = self.w / "inner"                         # 다른 레포가 이 레포 폴더 안에 있다
+        subprocess.run(["git", "init", "-q", str(inner)], env=ENV, check=True)
+        rows = [{"pid": 1, "session_id": "55555555-inner", "cwd": str(inner), "kind": None},
+                {"pid": 2, "session_id": "66666666-outer", "cwd": str(self.w), "kind": None}]
+        with mock.patch.object(self.lc.ls, "list_sessions", return_value=rows):
+            got = self.lc.collect([str(self.w), str(inner)], github=False)
+        outer_repo, inner_repo = got["repos"]
+        self.assertEqual([s["pid"] for s in outer_repo["sessions"]], [2])
+        self.assertEqual([s["pid"] for s in inner_repo["sessions"]], [1])
+        record_lines = [p["reason"] for p in got["problems"] if p["part"] == "session"]
+        self.assertEqual(len(record_lines), 2, got["problems"])
+        self.assertTrue(all(str(self.cfg) in r for r in record_lines), record_lines)   # 임시 설정 폴더만 읽었다
+
+    def test_session_exception_still_gives_output(self):    # 판정 R18
+        rows = [{"pid": 1, "session_id": "77777777-a", "cwd": str(self.w), "kind": None},
+                {"pid": 2, "session_id": "88888888-b", "cwd": str(self.w), "kind": None}]
+        real = self.lc.ls.read_record
+        calls = []
+
+        def record(sid, environ=None):
+            calls.append(sid)
+            return real(sid, environ)
+
+        def boom(path, top):                              # 둘째 세션을 가르다가 터진다 — 읽힌 첫 세션은 남는다
+            if len(calls) == 1:
+                raise RuntimeError("터짐")
+            return os.path.commonpath([path, top]) == top
+
+        buf = io.StringIO()
+        with mock.patch.object(self.lc.ls, "list_sessions", return_value=rows), \
+                mock.patch.object(self.lc.ls, "read_record", record), mock.patch.object(self.lc, "_inside", boom), \
+                contextlib.redirect_stdout(buf):
+            rc = self.lc.main(["status", "--no-github", str(self.w)])
+        self.assertEqual(rc, 0)
+        got = json.loads(buf.getvalue())
+        self.assertEqual([s["pid"] for s in got["repos"][0]["sessions"]], [1])
+        self.assertEqual(sorted(r["path"] for r in got["repos"][0]["roadmaps"]), [rm(ALPHA), rm(BETA)])
+        lines = [p for p in got["problems"] if p["part"] == "sessions"]
+        self.assertEqual([(p["repo"], "터짐" in p["reason"]) for p in lines], [(None, True)], got["problems"])
+
+    def test_one_roadmap_exception_keeps_other_roadmaps(self):
+        real = self.lc.le.roadmap_entry
+
+        def entry(cwd, rel, *rest):
+            if rel == rm(ALPHA):
+                raise RuntimeError("터짐")
+            return real(cwd, rel, *rest)
+
+        with mock.patch.object(self.lc.le, "roadmap_entry", entry):
+            got = self.lc.collect([str(self.w)], github=False)
+        self.assertEqual([r["path"] for r in got["repos"][0]["roadmaps"]], [rm(BETA)])
+        hit = [p for p in got["problems"] if p["ref"] == rm(ALPHA) and "터짐" in p["reason"]]
+        self.assertEqual([p["part"] for p in hit], ["roadmap"], got["problems"])
+
+    def test_ssh_alias_is_resolved_once_per_repo(self):   # 로드맵이 둘이어도 ssh 는 한 번
+        link = "\n관련 https://github.com/O/r/issues/41\n"
+        self.put({rm(name): (self.w / rm(name)).read_text(encoding="utf-8") + link for name in (ALPHA, BETA)})
+        self.g("remote", "set-url", "origin", "git@gh-work:O/r.git")
+        issue = {"number": 41, "title": "t", "state": "OPEN", "url": "https://github.com/O/r/issues/41"}
+        ok_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_branch": {}, "by_number": {},
+                 "issues": {41: issue}, "missing": [], "cut": 0}
+        env = dict(fake_ssh(self.t), PATH=str(self.t / "bin") + os.pathsep + os.environ["PATH"])
+        with mock.patch.dict(os.environ, env), mock.patch.object(self.lc.lg, "read", return_value=ok_gh) as read, \
+                contextlib.redirect_stderr(io.StringIO()):
+            repo = self.lc.collect([str(self.w)], github=True)["repos"][0]
+        self.assertEqual(read.call_args.args[3], [41])    # 별칭을 풀어 이 레포의 이슈 주소로 알아본다
+        self.assertEqual([(r["path"], r["issues"]) for r in repo["roadmaps"]], [(rm(ALPHA), [issue]), (rm(BETA), [issue])])
+        self.assertEqual(repo["github_url"], "https://github.com/O/r")
+        self.assertEqual(len((self.t / "ssh.log").read_text(encoding="utf-8").splitlines()), 1)
+
+    def test_missing_and_cut_are_reported_but_github_is_ok(self):   # 인터페이스 R6 · R2
+        got_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_branch": {}, "by_number": {},
+                  "issues": {}, "missing": [7, 9], "cut": 2, "cut_reason": "둘째 질의가 멈췄다"}
+        with mock.patch.object(self.lc.lg, "read", return_value=got_gh) as read:
+            got = self.lc.collect([str(self.w)], github=True)
+        self.assertTrue(read.called)
+        repo = got["repos"][0]
+        self.assertEqual((repo["github_state"], repo["github"]["login"]), ("ok", "me"))
+        lines = [p["reason"] for p in got["problems"] if p["part"] == "github"]
+        self.assertEqual(len(lines), 2, got["problems"])
+        self.assertTrue(any("#7" in r and "#9" in r for r in lines), lines)
+        cut = [p for p in got["problems"] if p["part"] == "github" and "#7" not in p["reason"]]
+        self.assertEqual([(p["ref"], "둘째 질의가 멈췄다" in p["reason"], "2개" in p["reason"]) for p in cut],
+                         [("", True, True)], cut)
+        got_gh.update(missing=[], cut=0, cut_reason=None)                 # 짝: 없으면 줄도 없다
+        with mock.patch.object(self.lc.lg, "read", return_value=got_gh):
+            got = self.lc.collect([str(self.w)], github=True)
+        self.assertEqual([p for p in got["problems"] if p["part"] == "github"], [])
+
+
+class Budgets(InProcessRepo):
+    """지도 · GitHub · 로드맵 문서가 시간 예산을 따로 받는다. 시계는 멈춘 대역이고 몫마다 쓴 시간을 시험이 더한다."""
+
+    def setUp(self):
+        super().setUp()
+        self.now = 1000.0
+        patcher = mock.patch("time.monotonic", lambda: self.now)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def collect(self, **spend):
+        """몫의 걸음마다 spend 초를 쓰고 진짜를 부른다(read 만 대역이다). (결과, 걸음마다 시작할 때 남은 시간)."""
+        lc, left = self.lc, {}
+        ok_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_branch": {}, "by_number": {},
+                 "issues": {}, "missing": [], "cut": 0}
+
+        def step(name, real):
+            def run(*args):
+                left.setdefault(name, args[-1].left(name))
+                self.now += spend.get(name, 0)
+                return real(*args)
+            return run
+
+        def read(*_args, timeout, budget):
+            left["read"] = (timeout, budget)
+            self.now += spend.get("read", 0)
+            return ok_gh
+
+        with mock.patch.object(lc, "worktrees", step("worktrees", lc.worktrees)), \
+                mock.patch.object(lc.cp, "atlas", step("atlas", lc.cp.atlas)), \
+                mock.patch.object(lc.le, "wanted", step("wanted", lc.le.wanted)), \
+                mock.patch.object(lc.le, "roadmap_entry", step("roadmap_entry", lc.le.roadmap_entry)), \
+                mock.patch.object(lc.lg, "read", read):
+            got = lc.collect([str(self.w)], github=True)
+        return got, left
+
+    def timeouts(self, got):
+        return [(p["part"], p["ref"]) for p in got["problems"] if "TimedOut" in p["reason"]]
+
+    def paths(self, got):
+        return sorted(r["path"] for r in got["repos"][0]["roadmaps"])
+
+    def test_each_part_starts_with_its_own_budget(self):
+        got, left = self.collect(worktrees=10, atlas=30, wanted=5, read=25, roadmap_entry=10)
+        self.assertEqual(left, {"worktrees": 60, "atlas": 50, "wanted": 30, "read": (20, 25), "roadmap_entry": 30})
+        self.assertEqual(self.timeouts(got), [])
+        self.assertEqual(got["repos"][0]["github_state"], "ok")
+        self.assertEqual(self.paths(got), [rm(ALPHA), rm(BETA)])
+
+    def test_map_out_of_time_empties_only_the_map(self):
+        for name, empty in (("worktrees", [("sessions", ""), ("roadmap", "")]), ("atlas", [("roadmap", "")])):
+            with self.subTest(name):
+                got, left = self.collect(**{name: 60})
+                self.assertEqual(self.timeouts(got), empty)
+                self.assertEqual((got["repos"][0]["github_state"], self.paths(got)), ("ok", []))
+                self.assertEqual(left["wanted"], 30)
+
+    def test_github_out_of_time_empties_only_github(self):
+        got, left = self.collect(wanted=30)
+        self.assertEqual(self.timeouts(got), [("github", "")])
+        self.assertEqual((got["repos"][0]["github_state"], got["repos"][0]["github"]), ("failed", None))
+        self.assertEqual(left["roadmap_entry"], 30)
+        self.assertEqual(self.paths(got), [rm(ALPHA), rm(BETA)])
+
+    def test_documents_out_of_time_keep_the_rest(self):
+        got, _left = self.collect(roadmap_entry=15)      # 첫 문서는 15초에 읽히고, 둘째를 읽을 때 30초가 찬다
+        self.assertEqual(self.timeouts(got), [("roadmap", rm(BETA))])
+        self.assertEqual(self.paths(got), [rm(ALPHA)])
+        self.assertEqual((got["repos"][0]["github_state"], got["repos"][0]["default_branch"]), ("ok", "trunk"))
+
+
+if __name__ == "__main__":
+    unittest.main()

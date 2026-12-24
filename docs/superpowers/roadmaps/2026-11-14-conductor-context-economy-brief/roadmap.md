@@ -67,7 +67,7 @@ test_failure_pattern: "^FAILED (.+)$"
 - 의존: R2, E1
 - 브랜치: feature/conductor-step-guides, feature/leader-clear-resume, feature/merge-prep-worker, feature/leader-wording
 - 묶음: E2.md
-- 경로 예약: plugins/spec-distill/references/conducting.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/scripts/conductor_ledger.py, docs/superpowers/roadmaps/leader/, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/skills/epic-conductor/references/, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/templates/team/role-leader.md, plugins/spec-distill/references/redecompose.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/references/proceed-gate.md, plugins/spec-distill/references/conducting-step-1.md, plugins/spec-distill/references/conducting-step-2.md, plugins/spec-distill/references/conducting-step-3.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/references/conducting-step-6.md, plugins/spec-distill/references/conducting-step-7.md, plugins/spec-distill/references/conducting-resume.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/scripts/conductor_toc.py, plugins/spec-distill/scripts/conductor_sync.py, plugins/spec-distill/scripts/conductor_state.py
+- 경로 예약: plugins/spec-distill/references/conducting.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/scripts/conductor_ledger.py, docs/superpowers/roadmaps/leader/, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/skills/epic-conductor/references/, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/templates/team/role-leader.md, plugins/spec-distill/references/redecompose.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/references/proceed-gate.md, plugins/spec-distill/references/conducting-step-1.md, plugins/spec-distill/references/conducting-step-2.md, plugins/spec-distill/references/conducting-step-3.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/references/conducting-step-6.md, plugins/spec-distill/references/conducting-step-7.md, plugins/spec-distill/references/conducting-resume.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/scripts/conductor_toc.py, plugins/spec-distill/scripts/conductor_sync.py, plugins/spec-distill/scripts/conductor_state.py, docs/git-workflow/branch-strategy.md, docs/testing.md, plugins/project-init/README.md, plugins/quality-gates/README.md, plugins/quality-gates/scripts/qg-worktree.sh, plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md, plugins/spec-distill/README.md, plugins/spec-distill/dependencies.md, plugins/spec-distill/switches.md, plugins/spec-distill/agents/relay-checker.md, plugins/spec-distill/references/conductor-state-branch.md, plugins/spec-distill/references/roadmap-ontology.md, plugins/spec-distill/references/team-files.md, plugins/spec-distill/scripts/conductor_branch.py, plugins/spec-distill/scripts/merge_check.py, plugins/spec-distill/scripts/merge_prep.py, plugins/spec-distill/scripts/pr_confirm.py, plugins/spec-distill/scripts/qg_review_state.py, plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/skills/context-build/references/finishing.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/templates/roadmap-template.md, shared/docreview/references/reviewing-document.md, shared/settings/repo_defaults.py, shared/settings/roadmap_model.py, shared/settings/team_layout.py, shared/suite-lock/README.md, shared/suite-lock/suite_lock.py
 - 크기: 중간
 - 병렬: R3 와 병렬 가능
 - 순서 이유: 걸음과 세션 담당자가 선 뒤에 리더의 일을 덜 수 있다
@@ -86,26 +86,40 @@ test_failure_pattern: "^FAILED (.+)$"
 
 ### E4 — 새 형식 켜기 전 수리
 - 의도: 새 형식을 켜기 전에 앞 에픽들이 넘긴 수리를 끝낸다
-- 범위: 한다: 앞 에픽 설계의 미룸 표에서 받는 곳이 E4 인 행 스물둘(R2 열셋 · E1 일곱 · R1 둘) — 원자료 출처 검사 · 사람 줄 판정(물러선 승인 · 다시 묻기) · 관문 읽기와 관문 이름을 한 곳으로 · 걸음 보기 · 결과 파일의 줄 종류 · 검수 결과 파일과 리뷰어 프로필의 과제 파일 모드 · 담당자가 받는 글 · 담당자의 파일 쓰기를 도구로 막을지 · team 넘김 줄과 spec-review 를 team 형식에 맞추기 · 켜기 전에 볼 작은 것들 · 옮긴 질문의 선택지 이름을 줄이지 않는다는 문장(E2 의 옮김 대조가 드러낸 어긋남 — 계획 4) · 역할을 leader · worker 둘로 줄이기(designer · writer 역할과 그 문서 · 이름 예약을 걷는다 — 리더와 담당자의 위계 · 단계별 기본 역할 · 결과 파일의 role 키는 그대로) · 결과 대조의 결정 기록 판정과 출처 내용 검사 다시 짓기(지나가는 구멍과 정당한데 거절되는 흐름을 함께 고친다) / 안 한다: 규칙 줄을 조건으로 골라 싣기와 묶음 예산(켜는 조건이 차지 않았다 — 설계 §5) · 새 형식을 기본으로 켜기 · 「로드맵 잡기」 글 · 나누지 않는 일을 리더로 넘기기(E5 — 그 행들 안의 「create 의 기본으로 켜기」 와 「도는 로드맵이 없을 때 단순 작업의 자리」 두 조각도 E5), E2 설계의 미룸 표가 넘긴 행 일곱(E5), 담당자를 세션으로 띄우기 · 위아래 소통(E1), 옛 형식 로드맵을 새 형식으로 옮기기(R5)
+- 범위: 한다: 앞 에픽 설계의 미룸 표에서 받는 곳이 E4 인 행 스물둘(R2 열셋 · E1 일곱 · R1 둘) — 원자료 출처 검사 · 사람 줄 판정(물러선 승인 · 다시 묻기) · 관문 읽기와 관문 이름을 한 곳으로 · 걸음 보기 · 결과 파일의 줄 종류 · 검수 결과 파일과 리뷰어 프로필의 과제 파일 모드 · 담당자가 받는 글 · 담당자의 파일 쓰기를 도구로 막을지 · team 넘김 줄과 spec-review 를 team 형식에 맞추기 · 켜기 전에 볼 작은 것들 · 역할을 leader · worker 둘로 줄이기(designer · writer 역할과 그 문서 · 이름 예약을 걷는다 — 리더와 담당자의 위계 · 단계별 기본 역할 · 결과 파일의 role 키는 그대로) · 결과 대조의 결정 기록 판정과 출처 내용 검사 다시 짓기(지나가는 구멍과 정당한데 거절되는 흐름을 함께 고친다) / 안 한다: 규칙 줄을 조건으로 골라 싣기와 묶음 예산(켜는 조건이 차지 않았다 — 설계 §5) · 새 형식을 기본으로 켜기 · 「로드맵 잡기」 글 · 나누지 않는 일을 리더로 넘기기(E5 — 그 행들 안의 「create 의 기본으로 켜기」 와 「도는 로드맵이 없을 때 단순 작업의 자리」 두 조각도 E5), E2 설계의 미룸 표가 넘긴 행 일곱(E5), 담당자를 세션으로 띄우기 · 위아래 소통(E1), 옛 형식 로드맵을 새 형식으로 옮기기(R5), 옮긴 질문의 선택지 이름을 줄이지 않는다는 문장(옮김 대조와 그 규칙을 PR #506 이 없앴다 — 사용자 2026-12-23 「모두 좋아」)
 - 의존: E1
 - 브랜치: feature/team-layout-repairs, feature/human-line-sessions, feature/team-roles-two, feature/result-and-walk-repairs, feature/job-guard-rework, feature/team-layout-wording
 - 묶음: E4.md
-- 경로 예약: plugins/spec-distill/references/team-files.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/scripts/walk_table.py, plugins/spec-distill/scripts/human_lines.py, plugins/spec-distill/scripts/team_rules.py, plugins/spec-distill/scripts/team_check.py, plugins/spec-distill/scripts/team_layout.py, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/scripts/start_bundle.py, plugins/spec-distill/scripts/team_write.py, plugins/spec-distill/scripts/team_files.py, plugins/spec-distill/scripts/job_results.py, plugins/spec-distill/scripts/session_record.py, plugins/spec-distill/scripts/branch_tip.py, plugins/spec-distill/scripts/team_status.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/repo_defaults.py, plugins/spec-distill/scripts/spec_review_bundle.py, plugins/spec-distill/references/docreview-profiles/design-doc.md, plugins/spec-distill/templates/team/, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/scripts/roadmap_write.py, plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/roadmap_model.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/scripts/merge_check.py, plugins/spec-distill/README.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/agents/relay-checker.md, docs/superpowers/roadmaps/worker/, docs/superpowers/specs/2026-11-18-conductor-walk-gates-design.md, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/scripts/job_guard.py, plugins/spec-distill/scripts/holder_history.py, plugins/spec-distill/references/roadmap-ontology.md, docs/superpowers/roadmaps/designer/, docs/superpowers/roadmaps/writer/
+- 경로 예약: plugins/spec-distill/references/team-files.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/scripts/walk_table.py, plugins/spec-distill/scripts/human_lines.py, plugins/spec-distill/scripts/team_rules.py, plugins/spec-distill/scripts/team_check.py, plugins/spec-distill/scripts/team_layout.py, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/scripts/start_bundle.py, plugins/spec-distill/scripts/team_write.py, plugins/spec-distill/scripts/team_files.py, plugins/spec-distill/scripts/job_results.py, plugins/spec-distill/scripts/session_record.py, plugins/spec-distill/scripts/branch_tip.py, plugins/spec-distill/scripts/team_status.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/repo_defaults.py, plugins/spec-distill/scripts/spec_review_bundle.py, plugins/spec-distill/references/docreview-profiles/design-doc.md, plugins/spec-distill/templates/team/, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/scripts/roadmap_write.py, plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/roadmap_model.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/scripts/merge_check.py, plugins/spec-distill/README.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/skills/epic-conductor/references/merge-prep.md, plugins/spec-distill/scripts/merge_prep.py, plugins/spec-distill/skills/epic-conductor/SKILL.md, docs/superpowers/roadmaps/worker/, docs/superpowers/specs/2026-11-18-conductor-walk-gates-design.md, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/scripts/job_guard.py, plugins/spec-distill/scripts/holder_history.py, plugins/spec-distill/references/roadmap-ontology.md
 - 크기: 큼
 - 순서 이유: 수리가 머지된 뒤에 새 형식을 켠다 — 계획 여섯 모두 E2 계획 1 이 머지된 뒤에 시작한다(지휘 지시서와 E2 가 예약한 스크립트에 닿는다)
 - 근거: 사용자 말 2026-11-25 「켜기전에 고치자」 · 「가」 · 사용자 말 2026-12-10 「역할 넷(leader · designer · writer · worker)은 나누지 말자」 · 사용자 말 2026-12-12 「여섯 모두 고친다」
 
 ### E5 — 새 형식 켜기와 받는 길
 - 의도: 새 형식을 로드맵 만들기의 기본으로 켜고 나누지 않는 작은 일을 리더가 받는 길을 낸다
-- 범위: 한다: 새 형식을 기본으로 켜기(생성기 기본값 · 표 검사가 새 표를 읽기 · 옛 형식으로 만들 길), 「로드맵 잡기」 글의 켤 자리 넷(나누기 전에 원자료 파일 만들기 · 승인 화면에 지시 원문 범위 보이기 · 생성 호출의 형식 값 · 커밋 범위와 PR 파일 세기에 역할 문서 둘과 HANDBOOK.md 넣기), 나누지 않는 일을 리더로 넘기기(로드맵 없이 과제 폴더 하나로 받는 길과 보내는 쪽의 끝), 넘김 지시 파일을 읽으라는 문장 대신 첨부로 넘길지, 임시 레포에서 새 형식 로드맵 하나를 끝까지 걸어 보기, E2 설계의 미룸 표에서 받는 곳이 「새 형식을 켜는 에픽」 이던 행 일곱(재분해 절차가 새 형식 표를 다루기 · 작업 목록과 상태줄의 로드맵 밖 과제 알림 · 「나를 기다리는 리더」 줄 · 현황 캐시의 열쇠 · 「끝나지 않은 로드맵」 을 가르는 술어 모으기 · 「과제 폴더 없음」 표시 · 새 형식 지시서의 검수 묶음 줄) / 안 한다: 켜기 전 수리(E4), 옛 형식 로드맵을 새 형식으로 옮기기(R5)
+- 범위: 한다: 새 형식을 기본으로 켜기(생성기 기본값 · 표 검사가 새 표를 읽기 · 옛 형식으로 만들 길), 「로드맵 잡기」 글의 켤 자리 넷(나누기 전에 원자료 파일 만들기 · 승인 화면에 지시 원문 범위 보이기 · 생성 호출의 형식 값 · 커밋 범위와 PR 파일 세기에 역할 문서 둘과 HANDBOOK.md 넣기), 나누지 않는 일을 로드맵 없이 과제 폴더 하나로 받는 길, 하나짜리 일의 리더 길과 미룬 것 정하기를 새 형식으로 옮기기(#499), 넘김 지시 파일을 읽으라는 문장 대신 첨부로 넘길지, 임시 레포에서 새 형식 로드맵 하나를 끝까지 걸어 보기, E2 설계의 미룸 표에서 받는 곳이 「새 형식을 켜는 에픽」 이던 행 일곱(재분해 절차가 새 형식 표를 다루기 · 작업 목록과 상태줄의 로드맵 밖 과제 알림 · 「나를 기다리는 리더」 줄 · 현황 캐시의 열쇠 · 「끝나지 않은 로드맵」 을 가르는 술어 모으기 · 「과제 폴더 없음」 표시 · 새 형식 지시서의 검수 묶음 줄) / 안 한다: 켜기 전 수리(E4), 옛 형식에서 나누지 않는 일을 리더로 넘기기(로드맵 2026-12-23-single-spec-conductor 의 E1), 옛 형식 로드맵을 새 형식으로 옮기기(R5)
 - 의존: E1, E4
 - 브랜치: feature/team-layout-default
 - 묶음: E5.md
-- 경로 예약: plugins/spec-distill/scripts/roadmap_write.py, plugins/spec-distill/skills/roadmap-draft/, plugins/spec-distill/scripts/roadmap_render.py, plugins/spec-distill/scripts/team_write.py, plugins/spec-distill/scripts/team_layout.py, plugins/spec-distill/references/team-files.md, plugins/spec-distill/references/brief-handoff.md, plugins/spec-distill/skills/context-build/references/finishing.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/README.md
+- 경로 예약: plugins/spec-distill/scripts/roadmap_write.py, plugins/spec-distill/skills/roadmap-draft/, plugins/spec-distill/scripts/roadmap_render.py, plugins/spec-distill/scripts/team_write.py, plugins/spec-distill/scripts/team_layout.py, plugins/spec-distill/references/team-files.md, plugins/spec-distill/references/brief-handoff.md, plugins/spec-distill/skills/context-build/references/finishing.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/README.md, plugins/spec-distill/skills/roadmap-status/SKILL.md, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/references/redecompose.md
 - 크기: 중간
 - 병렬: E3 와 병렬 가능
-- 순서 이유: 수리(E4)가 머지된 뒤에 켠다 — 앞단 로드맵의 남은 계획이 「로드맵 잡기」 글을 고친 뒤에 켤 자리가 굳는다
+- 순서 이유: 수리(E4)가 머지된 뒤에 켠다 — 앞단 로드맵의 남은 계획이 「로드맵 잡기」 글을 고친 뒤에 켤 자리가 굳는다. 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)의 E7 이 새 형식에서만 나는 수리 9건을 머지한 뒤에 이 에픽을 머지한다
 - 근거: 사용자 말 2026-11-21 「싣자」 · 2026-11-22 「좋아 나누자」 · 2026-11-25 「가」
+
+### E6 — 원칙이 내려가고 올라가는 길
+- 의도: team 형식에서 레포 전체 원칙이 일꾼과 그 아래 agent 에게 내려가고 팀 규칙이 전체 원칙으로 올라가며 원칙이 HANDBOOK 한 자리에 모이게 한다
+- 범위: 한다: HANDBOOK 틀 머리말 줄 둘, 아래 agent 에 원칙 줄을 넘기는 지시, 지휘 걸음 6 · 7 의 승격과 도는 일꾼에게 알리기, 형식 정본과 README 맞추기, devbrew 의 CLAUDE.md 원칙을 HANDBOOK 으로 옮기기(로드맵 2026-12-23-skill-size-compaction-brief 의 E1 이 CLAUDE.md 에 더하는 원칙 한 줄도 옮긴다), team 로드맵을 처음 만들 때 가져오는 줄과 빠진 머리말 줄을 보이고 묻기(E5 머지 뒤 둘째 PR) / 안 한다: 옛 형식 로드맵의 보내는 글과 지휘 걸음, .claude/rules 만들기, 새 스크립트와 새 감지 장치, 지시 층의 우선순위 정하기
+- 의존: E4
+- 브랜치: feature/principles-flow, feature/principles-flow-setup
+- 묶음: 없음
+- 경로 예약: plugins/spec-distill/templates/team/HANDBOOK.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/team-files.md, plugins/spec-distill/skills/epic-conductor/references/merge-prep.md, plugins/spec-distill/references/conducting-step-6.md, plugins/spec-distill/references/conducting-step-7.md, plugins/spec-distill/tests/test_walk_docs.py, plugins/spec-distill/tests/test_team_files.py, plugins/spec-distill/references/conductor-remote.md, plugins/spec-distill/references/conductor-state-branch.md, plugins/spec-distill/README.md, docs/superpowers/roadmaps/HANDBOOK.md, CLAUDE.md, docs/plugin-authoring.md
+- spec: docs/superpowers/specs/2026-12-19-principles-flow-design.md
+- 발화: S26 · S27 · S36
+- 항목: D23 · D25 · D30 · OQ45 · K4
+- 크기: 중간
+- 순서 이유: 첫 PR 은 E4 가 다 머지된 뒤, 둘째 PR 은 E5 가 머지된 뒤에 시작한다 — 고칠 파일이 E4 · E5 의 경로 예약과 겹쳐 E5 와 병렬로 돌리지 않는다
+- 근거: 이슈 445 · 사용자 2026-12-21 · 설계문서와 계획은 아직 main 에 없고 feature/principles-flow 브랜치에만 있다(2026-12-24 확인) — 첫 PR 이 머지될 때까지 그 브랜치를 지우지 않는다
 
 ### R3 — 지휘자 상태 브랜치 · 편지함
 - 의도: 기계를 넘는 지휘자 소통 자리를 세운다
@@ -121,18 +135,18 @@ test_failure_pattern: "^FAILED (.+)$"
 
 ### R5 — 이전 · 재측정
 - 의도: 기존 기록 · 도는 로드맵을 새 구조로 옮기고 옛 장치를 걷어낸 뒤 기준선과 다시 잰다
-- 범위: 한다: 설계문서 지휘 기록 · 에픽 묶음 이전, 도는 로드맵 이전, 옛 장치 정리, 재측정 비교, 앞단 로드맵이 넘긴 저술 가이드(docs/plugin-authoring.md)를 팀 구조에 맞추기 / 안 한다: 새 기능 · 현황 · 감시 mod(만들지 않는다 — 사용자 2026-11-20 「R4는 일단 빼자」. 그 에픽의 번호는 이 에픽이 「하지 않기로 한 것」 으로 적는다)
-- 의존: R1, R2, R3, E1, E2, E3, E4, E5
+- 범위: 한다: 설계문서 지휘 기록 · 에픽 묶음 이전, 도는 로드맵 이전, 옛 장치 정리, 재측정 비교, 비우고 이은 리더가 지휘를 잇는지 재기(2026-11-24-leader-step-guides-restart 설계의 AC18 · AC20 · AC35 · AC36 — 재측정과 함께), 앞 에픽 설계의 미룸 표에서 받는 곳이 R5 인 행 가운데 옛 형식 로드맵을 옮긴 뒤에야 할 수 있는 것, 앞단 로드맵이 넘긴 저술 가이드(docs/plugin-authoring.md)를 팀 구조에 맞추기 / 안 한다: R5 로 미룬 그 밖의 작은 수리(정비 로드맵 2026-12-23-stale-drift-cleanup-brief 의 E7 이 받는다) · 품질 게이트 담당자를 세션으로 옮기기(로드맵 2026-12-06-artifact-dashboard-brief 의 E4 가 정한다) · 새 기능 · 현황 · 감시 mod(만들지 않는다 — 사용자 2026-11-20 「R4는 일단 빼자」. 그 에픽의 번호는 이 에픽이 「하지 않기로 한 것」 으로 적는다)
+- 의존: R1, R2, R3, E1, E2, E3, E4, E5, E6
 - 브랜치: feature/conductor-migration
 - 묶음: R5.md
-- 경로 예약: docs/superpowers/specs/, docs/superpowers/roadmaps/, plugins/spec-distill/CHANGELOG.md, docs/plugin-authoring.md, plugins/spec-distill/scripts/conductor_branch.py, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/scripts/conductor_mail.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/references/conductor-state-branch.md, CLAUDE.md, plugins/spec-distill/dependencies.md, shared/deps/check_deps.py
+- 경로 예약: docs/superpowers/specs/, docs/superpowers/roadmaps/, plugins/spec-distill/CHANGELOG.md, docs/plugin-authoring.md, plugins/spec-distill/scripts/conductor_branch.py, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/references/conductor-state-branch.md, CLAUDE.md, plugins/spec-distill/dependencies.md, shared/deps/check_deps.py
 - 크기: 중간
 - 순서 이유: 모든 새 장치가 선 뒤에 옮긴다
 - 근거: S20 · S30 · 사용자 말 2026-11-21 「싣자」
 
 ## 지휘 절차
 
-이 로드맵은 지휘자가 이끈다 — `/spec-distill:epic-conductor docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md`. 다시 불러도 git 과 기계 상태에서 상태를 다시 계산해 같은 자리에서 잇는다. `DEVBREW_SPEC_DISTILL_DISABLE=1` 로 꺼 두면 spec-distill 전체(리뷰 · 상태 계산 포함)가 꺼진다 — 지휘자 없이 진행하려면 끄지 말고 지휘자를 부르지 않은 채 spec-distill 의 `references/conducting.md` 끝 절 「손으로 따르는 절차」 를 따른다.
+이 로드맵은 지휘자가 이끈다 — `/spec-distill:epic-conductor docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md`. 다시 불러도 git 과 기계 상태에서 상태를 다시 계산해 같은 자리에서 잇는다. 지휘자 없이 진행하려면 지휘자를 부르지 않은 채 spec-distill 의 `references/conducting.md` 끝 절 「손으로 따르는 절차」 를 따른다.
 
 - 사람 몫(brainstorming · spec 승인 · 계획의 설계에 없던 결정)은 지휘 세션이 한 번에 한 에픽씩 배경과 함께 묻는다.
 - 실행 방식은 writing-plans 가 권하는 방식이고, 계획 검토는 계획에 설계에 없던 결정이 있을 때만 기다린다.
@@ -283,6 +297,35 @@ test_failure_pattern: "^FAILED (.+)$"
   - 「여섯 모두 고친다」
   - 「그렇게 하자」
   - 「이대로 다시 나눈다」
+
+### 2026-12-19 · E4 경로 예약에 계획 3 이 고치는 파일 둘을 더한다 — 스위트 대조를 부르는 자리가 E2 계획 3 에서 머지 준비 담당자의 과제 글 틀과 그 틀을 채우는 스크립트로 옮겨졌다. 에픽 경계 · 범위 · 의존 · 브랜치는 그대로
+- 바뀜: 바뀐 에픽 E4 「이대로 다시 나눈다」
+- 원문:
+  - 「이대로 다시 나눈다」
+
+### 2026-12-19 · E2 경로 예약에 계획 4(낱말과 수리 열넷)가 고치는 파일 31개를 더한다 — 낱말 바꾸기가 다른 플러그인과 shared 까지 닿고, 설계가 승인 뒤 로드맵 수정으로 맞추기로 한 것이다
+- 바뀜: 바뀐 에픽 E2 「이대로 다시 나눈다」
+- 원문:
+  - 「이대로 다시 나눈다」
+
+### 2026-12-21 · 이슈 445 의 원칙 길 설계를 새 에픽 E6 으로 싣는다 — 로드맵 밖에서 승인된 설계와 계획이 E4 · E5 머지를 기다리고 있었고, 고칠 파일 열여섯 가운데 여럿이 E2 · E4 · E5 · R5 의 경로 예약과 겹친다. R5 의 의존에 E6 을 더한다
+- 바뀜: 바뀐 에픽 R5 · 새 에픽 E6 「이대로 다시 나눈다」
+- 원문:
+  - 「이대로 다시 나눈다」
+
+### 2026-12-23 · E5 범위에서 옛 형식으로 넘기는 보내는 쪽을 빼고 새 형식으로 옮길 몫(#499)을 넣는다 — 로드맵 2026-12-23-single-spec-conductor 가 옛 형식에 그 길을 먼저 만든다. 로드맵 없이 과제 폴더 하나로 받는 길은 E5 에 남는다. 에픽 경계 · 의존 · 브랜치 · 경로 예약은 그대로
+- 바뀜: 바뀐 에픽 E5 「열린 지적 4개를 두고 진행」 · 「고친다 — 이슈 번호로 적기」
+- 원문:
+  - 「열린 지적 4개를 두고 진행」
+  - 「고친다 — 이슈 번호로 적기」
+
+### 2026-12-24 · 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)에서 정한 것을 맞춘다 — R5 로 미룬 작은 수리는 그 로드맵의 E7 이 받고 R5 에는 옮긴 뒤에야 할 수 있는 것과 리더 재기만 남긴다. E5 는 그 E7 이 새 형식 수리 9건을 머지한 뒤에 머지한다. E4 범위에서 선택지 이름 문장을 빼고, 없어진 경로(relay-checker.md · designer/ · writer/ · conductor_mail.py)를 E4 · R5 경로 예약에서 빼고, E5 경로 예약에 이미 받은 행 일곱이 고치는 파일 넷을 더한다. E6 에 설계문서가 있는 브랜치를 적는다. 품질 게이트 담당자를 세션으로 옮기는 일은 현황 화면 로드맵의 E4 가 맡아 R5 에서 뺀다. 에픽 경계 · 의존 · 브랜치는 그대로
+- 바뀜: 바뀐 에픽 E4 · E5 · E6 · R5 「이 정비 로드맵이 받는다 — R5 로 미룬 작은 수리. 옛 형식 로드맵을 옮긴 뒤에야 할 수 있는 것만 R5 에 남긴다」 · 「R5 의 재측정 때 함께 — 비우고 이은 리더가 지휘를 잇는지 재기」 · 「모두 좋아」 · 「현황 화면 E4」
+- 원문:
+  - 「이 정비 로드맵이 받는다 — R5 로 미룬 작은 수리. 옛 형식 로드맵을 옮긴 뒤에야 할 수 있는 것만 R5 에 남긴다」
+  - 「R5 의 재측정 때 함께 — 비우고 이은 리더가 지휘를 잇는지 재기」
+  - 「모두 좋아」
+  - 「현황 화면 E4」
 
 ## 위험 번호표
 

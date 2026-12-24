@@ -438,7 +438,8 @@ FAKE_REASON="$(js "$T/fake.json" "[b['reason'] for b in r['blocks'] if b['id']==
 assert_eq "$(st E1) · $(rc)" "알 수 없음 · 3" "끝: 진짜 갈라짐 — 알 수 없음 · 3(가짜 git 과 견줄 바탕)"
 assert_eq "${FAKE_RC} · $(js "$T/fake.json" "[b['stage'] for b in r['blocks'] if b['id']=='E1'][0]")" "3 · 알 수 없음" "끝: 조상 판정만 실패해도 알 수 없음 · 3(진짜 갈라짐과 같다)"
 assert_contains "$SPLIT_REASON" "갈라짐 — " "끝: 진짜 갈라짐의 근거는 「갈라짐 — 」 으로 시작한다"
-assert_contains "$FAKE_REASON" "갈라짐 — " "끝: 조상 판정 실패의 근거도 「갈라짐 — 」 으로 시작한다 — 갈라짐과 가르지 않는다(지금 동작)"
+assert_contains "$FAKE_REASON" "조상 판정 불가 — " "끝: 조상 판정 실패의 근거는 「조상 판정 불가 — 」 로 시작한다(b6)"
+assert_not_contains "$FAKE_REASON" "갈라짐" "끝: 조상 판정 실패의 근거에 「갈라짐」 이 없다(b6)"
 assert_contains "$FAKE_REASON" "조상 관계를 잴 수 없다" "끝: 조상 판정 실패의 근거 꼬리는 「조상 관계를 잴 수 없다」 — 진짜 갈라짐의 꼬리와 다르다(지금 동작)"
 assert_not_contains "$SPLIT_REASON" "조상 관계를 잴 수 없다" "끝: 진짜 갈라짐의 근거에는 「조상 관계를 잴 수 없다」 가 없다"
 back "$RECEIVED_AT" && restat || fail_step "갈라짐 재현 되돌리기"
@@ -674,7 +675,7 @@ assert_contains "$(js "$T/gitfail.json" "r['unknown_reasons']")" "git 읽기 실
 HO="[(h['giver'], h['receiver'], h['state'], h['basis']) for h in r['handoffs'] if h['item']=='넘길 일']"
 g checkout -q feature/tm-e1 && printf '| 넘길 일 | 이유 | E3 |\n' >> "$W/$J1/design.md" && step "E1 미룸 한 행" || fail_step "E1 미룸 한 행"
 assert_eq "$(js "$T/s.json" "$HO")" "[('E1', 'E3', '열림', 'E3 대기')]" "넘김: 과제 폴더 design.md 의 미룸 행 — 열림"
-CONFIRM="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import conductor_state; print(conductor_state.confirm_line("E1", "넘길 일", "받았다"))' "$S")"
+CONFIRM="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import conductor_state; print(conductor_state.confirm_line("E1", sys.argv[2], "넘길 일", "받았다"))' "$S" "$J1/design.md")"
 g checkout -q main && decide E3 "$CONFIRM" && step "E3 넘김 확인(기본 브랜치)" || fail_step "E3 넘김 확인(기본 브랜치)"
 assert_eq "$(js "$T/s.json" "$HO")" "[('E1', 'E3', '확인됨', 'E3 INTENT.md 의 결정 기록')]" "넘김: 받는 과제 INTENT.md 의 넘김 확인 줄 — 확인됨"
 sub "$TM/jobs/E3/INTENT.md" "## 결정 기록" "## 결정 기록 아님" && step "E3 결정 기록 칸 깨짐" || fail_step "E3 결정 기록 칸 깨짐"
@@ -756,8 +757,9 @@ def tried(f):
 print("rulings-folder", tried(lambda: team_status.Reader(Shut(root), main, team, lambda p: None).rulings(tip, block)))
 print("rulings-nomain", tried(lambda: team_status.Reader(git, None, team, lambda p: None).rulings(None, block)))
 print("record-no-exists", tried(lambda: team_status.Reader(git, main, team, lambda p: None).record_text(None, block)))
-rows = [("E1", "d.md", [("넘길 일", "이유", "E3")])]
-record = {"E3": conductor_state.confirm_line("E1", "넘길 일", "받았다")}
+spec = team.design("E1")
+rows = [("E1", spec, [("넘길 일", "이유", "E3")])]
+record = {"E3": conductor_state.confirm_line("E1", spec, "넘길 일", "받았다")}
 print("old-basis", roadmap_model.handoff_rows(rows, {"E1": "구현 끝", "E3": "대기"}, record)[0]["basis"])
 PY
 assert_contains "$(cat "$T/notice-reader.txt")" "rulings-folder FormatError: $J1/results 를 읽지 못했다" "판정: 결과 폴더를 읽지 못하면 [] 가 아니라 FormatError"
@@ -799,6 +801,19 @@ assert_eq "$(st E1) · $(why E1) · $(rc) · $(st E2) · $(why E2)" "$SHAPE_BEFO
 assert_contains "$(notes E2)" "세지 않은 결과 파일: implement-plan-1-1.md — 설계 없는 흐름 의 implement 결과 파일은 implement-1.md 이다" \
   "이름 꼴: 설계 없는 흐름에 번호 붙은 이름이면 맞는 이름을 알린다"
 back "$E2_AT" && restat
+g checkout -q feature/tm-e1 && sync E1 review-1.md --role leader --bundle-at "$(g rev-parse origin/main)" --job-at "$(g rev-parse HEAD)" >/dev/null \
+  && step "이름 꼴: 설계 흐름에 번호 없는 검수 이름" || fail_step "이름 꼴: 설계 흐름의 검수"
+assert_eq "$(st E1) · $(why E1) · $(rc) · $(st E2) · $(why E2)" "$SHAPE_BEFORE" "이름 꼴: 검수 결과 파일 — 단계 · 근거 · 종료 코드는 그대로다"
+assert_contains "$(notes E1)" "세지 않은 결과 파일: review-1.md — 설계 흐름 의 review 결과 파일은 review-plan-1-1.md 이다" \
+  "이름 꼴: 설계 흐름에 번호 없는 검수 이름이면 맞는 이름을 알린다(c2d)"
+back "$RECEIVED_AT" && restat
+g checkout -q feature/tm-e2 && sync E2 review-plan-1-1.md --role leader --bundle-at "$(g rev-parse origin/main)" --job-at "$(g rev-parse HEAD)" >/dev/null \
+  && step "이름 꼴: 설계 없는 흐름에 번호 붙은 검수 이름" || fail_step "이름 꼴: 설계 없는 흐름의 검수"
+assert_eq "$(st E1) · $(why E1) · $(rc) · $(st E2) · $(why E2)" "$SHAPE_BEFORE" "이름 꼴: 설계 없는 흐름의 검수 결과 파일 — 단계 · 근거 · 종료 코드는 그대로다"
+assert_contains "$(notes E2)" "세지 않은 결과 파일: review-plan-1-1.md — 설계 없는 흐름 의 review 결과 파일은 review-1.md 이다" \
+  "이름 꼴: 설계 없는 흐름에 번호 붙은 검수 이름이면 맞는 이름을 알린다(c2d)"
+back "$E2_AT" && restat
+assert_not_contains "$(notes E1) | $(notes E2)" "세지 않은 결과 파일" "이름 꼴: 치우면 검수 알림도 사라진다"
 g checkout -q main
 # ── 사람 줄 관문 — 근거 있는 승인 줄만 단계를 넘긴다(AC8 · AC12 · AC20) ──────────────────────────────
 # 새 레포(E3) — 위 레포의 상태와 겹치지 않게 임시 폴더 하나를 더 쓴다

@@ -104,8 +104,8 @@ for p, m, why in bad:
 assert EXEMPT <= set(paths), (
     f"면제 대상이 정의역에 없다 — shared glob 이 그 파일에 닿지 않는다: "
     f"{sorted(EXEMPT - set(paths))}")
-# 하한 2 = project-init 의 hooks.json + shared 의 seamprobe 픽스처. spec-distill 6.0.0 이 hooks/ 를 지웠다.
-# plugins glob 이 죽으면 scanned 는 1 이라 여전히 막힌다.
+# 하한 2 = plugins 의 hooks.json 하나 이상 + shared 의 seamprobe 픽스처(지금 plugins 쪽은 project-init · spec-distill ·
+# quality-gates 셋이다). plugins glob 이 죽으면 scanned 는 1 이라 여전히 막힌다.
 assert scanned >= 2, f"검사한 파일이 {scanned}개뿐이다 — plugins 정의역이 좁아졌다"
 sys.exit(1 if bad else 0)
 PY

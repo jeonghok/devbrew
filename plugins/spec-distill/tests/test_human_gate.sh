@@ -333,7 +333,7 @@ g commit -qm "E1 계획 1 셋째 판" && push_br feature/tm-e1
 edit_intent "plan-1.md@${OLD_REV}" "plan-1.md@$(g rev-parse HEAD | cut -c1-8)"
 assert_eq "$(rcheck --job E1 --result implement-plan-1-1.md)" "1" "46: 옛 답에 판만 새것인 줄은 받지 않는다(AC11)"
 assert_contains "$(reasons)" "어긋남" "46: 어긋남"
-# 결정 기록은 끝에 덧붙이기만 받는다 — 「계획 검토 줄이 없는 상태」 는 줄을 지워 만들지 않고, 그 줄을 적은 적 없는 견본 T2 에서 새로 뜬다
+# 「계획 검토 줄이 없는 상태」 는 줄을 지워 만들지 않고, 그 줄을 적은 적 없는 견본 T2 에서 새로 뜬다(결과 대조는 과제 브랜치가 더한 줄을 지운 것을 그것만으로 거절하지 않는다)
 repo_copy "$T0/h2" "$T0/t2" && ok "47: 준비 — 계획 검토 줄을 적은 적 없는 사본(T2)을 떴다" || { no "47: 준비 — T2 사본을 뜨지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; finish; exit 1; }
 assert_eq "$(grep -c '^- 계획 검토 · ' "$W/$E1/INTENT.md")" "0" "47: 준비 — 이 사본에는 계획 검토 줄이 없다"
 assert_eq "$(rcheck --job E1 --result implement-plan-1-1.md)" "1" "47: 건너뜀 줄 전에는 받지 않는다(양성 대조)"
@@ -441,7 +441,9 @@ assert_eq "$(rcheck --job E1 --result implement-plan-1-1.md)" "0" "N1: 같은 �
 g checkout -q main
 printf '%s\n' '---' 'human_gate: 끔' '---' > "$W/.devbrew.md"
 g add -- .devbrew.md && g commit -qm "관문 끔" && push_main
-assert_eq "$(rcheck --job E1 --result implement-1.md --branch feature/tm-e1)" "0" "N2: 꺼졌으면 J9 — 날짜 있는 계획 검토 줄이 있어 받는다(스펙에 없는 거절을 더하지 않는다)"
+assert_eq "$(rcheck --job E1 --result implement-1.md --branch feature/tm-e1)" "1" "N2: 꺼졌어도 설계 흐름의 번호 없는 implement 이름은 거절한다(b7 — AC20)"
+assert_eq "$(sed -n 1p "$T/c.txt")" "결과 대조: 거절 1건 — implement-1.md" "N2: 꺼졌으면 관문 사유를 더하지 않는다 — 사유는 이름과 흐름 하나뿐(J9)"
+assert_contains "$(reasons)" "결과 파일 이름에 계획 번호가 없다: implement-1.md" "N2: 그 하나는 이름과 흐름의 사유다(b7)"
 assert_not_contains "$(cat "$T/c.txt")" "계획 번호가 없어" "N2: 꺼졌으면 그 사유가 없다"
 
 # 묶음 O — 관문을 끈 채 날짜 칸이 틀린 손 줄. I2: human-check 와 결과 대조가 같은 줄의 유무를 본다

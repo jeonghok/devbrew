@@ -4,7 +4,7 @@
 
 ## 누가 쓰나
 
-- spec-distill — 지휘자의 스위트 대조(`merge_check.py`)와 하위 agent 의 전체 스위트. 지휘자 스크립트(`conductor_ledger.py` · `control_plane.py` · `conductor_status.py`)는 잠금 상태를 읽는다.
+- spec-distill — 리더의 스위트 대조(`merge_check.py`)와 하위 agent 의 전체 스위트. 리더 스크립트(`conductor_ledger.py` · `control_plane.py` · `conductor_status.py`)는 잠금 상태를 읽는다.
 - quality-gates — 차등 테스트의 테스트 명령마다.
 
 ## 링크 꼴

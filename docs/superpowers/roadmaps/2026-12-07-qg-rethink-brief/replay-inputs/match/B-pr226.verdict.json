@@ -1,0 +1,14 @@
+{
+  "case": "B-pr226",
+  "defects": [
+    {"id": "B226-1",
+     "가": {"verdict": "맞춤", "findings": ["가70"], "why": "make_copies 가 로컬 브랜치를 쓰고 origin/<브랜치> 와 견주지 않아 PR 이 머지할 커밋이 아닌 것을 대조할 수 있다는 같은 원인 · 같은 동작을 짚었다."},
+     "나": {"verdict": "없음", "findings": [], "why": "로컬 브랜치 끝이 origin 보다 뒤처질 때 낡은 커밋을 대조한다는 지적이 없다."}},
+    {"id": "B226-2",
+     "가": {"verdict": "맞춤", "findings": ["가14", "가15", "가16", "가17", "가18", "가19", "가20", "가21", "가22", "가23"], "why": "test_failure_pattern 없이 test_command 를 쓰면 names_in 이 처음 맞는 모양 하나로만 이름을 뽑아 섞인 꼴의 새 실패를 놓치고 「새 실패 없음」 rc 0 이 난다는 같은 결함이다."},
+     "나": {"verdict": "맞춤", "findings": ["나5"], "why": "여러 러너를 도는 test_command 에서 names_in 이 처음 맞는 모양만 돌려 다른 러너의 새 실패가 버려지고 rc 0 이 된다는 같은 결함이다."}},
+    {"id": "B226-3",
+     "가": {"verdict": "맞춤", "findings": ["가39", "가64", "가65", "가77", "가78"], "why": "--keep-merged 로 돌면 run-* 폴더(tmp-base · tmp-merged · rows · assign)가 통째로 남아 PR 마다 쌓인다는 같은 결함을 짚었다."},
+     "나": {"verdict": "맞춤", "findings": ["나30"], "why": "--keep-merged 실행마다 rows · assign · 임시 폴더가 든 run-* 폴더가 남아 쌓인다는 같은 결함을 짚고 merged 밖을 지우라는 고침을 냈다."}}
+  ]
+}

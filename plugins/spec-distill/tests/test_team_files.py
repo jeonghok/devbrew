@@ -51,15 +51,25 @@ class Templates(unittest.TestCase):   # AC18 — 두 칸뿐, 문서의 성격을
                 self.assertNotIn(line, todo[other], other)
         self.assertIn(self.PLAN_STEP + "\n", todo["worker"])
         for other in ("leader",):
-            self.assertNotIn("계획 걸음", todo[other], other)
+            self.assertNotIn(self.PLAN_STEP, todo[other], other)
 
     WORKER_AC = "- 구현을 끝낼 때 수용 기준마다 `AC<번호>: 구현됨 | 미룸 | 빠짐 — 근거` 줄을 결과 파일에 쓴다."
-    WORKER_PROSE = "- 본 테스트 실패 이름과 쓴 미리 받은 답은 결과 파일에 기계가 읽지 않는 글로 적는다."
+    WORKER_PROSE = "- 본 테스트 실패 이름은 결과 파일에 `본 실패: <이름>` 줄로, 쓴 미리 받은 답은 `미리 받은 답: <자리> — <답>` 줄로 「끝」 줄 앞에 적는다."
+    WORKER_SEAT = "- 두 줄은 들여 쓰거나 `- ` 를 붙이지 않고 줄 맨 앞에서 시작한다. 실패 이름은 테스트가 낸 글자 그대로 적는다. 적을 것이 없으면 그 줄을 쓰지 않는다."   # AC45
+    WORKER_HEADS = "- 결과 파일의 글 줄은 기계 줄 머리로 시작하지 않게 쓰고(들여 쓴 목록의 수용 기준 줄도 기계 줄로 읽힌다) 글은 「끝」 줄 앞에 쓴다."
+    WORKER_BLOCKED = "- 막히면 막힘 파일을 형식 정본의 꼴로 쓰고 과제 브랜치에 커밋 · push 한다."
+
+    def test_each_role_keeps_its_own_question_line(self):   # a12.8a
+        own = {"worker": "- 설계의 글자 · 수용 기준 · 사용자에게 보이는 동작에 닿는 물음은 스스로 정하지 않고 멈춰 돌려보낸다.\n",
+               "leader": "- 혼자 정해 둔 것은 설계문서를 쓰기 전에 보이고 하나씩 답을 받는다.\n"}
+        for role in L.ROLES:
+            text = F.role_template(role).read_text(encoding="utf-8")
+            self.assertEqual([r for r in sorted(own) if own[r] in text], [role])
 
     def test_worker_writes_ac_lines_and_prose(self):
         for role in L.ROLES:
             todo = F.role_template(role).read_text(encoding="utf-8").split("## 하지 않을 일")[0]
-            for line in (self.WORKER_AC, self.WORKER_PROSE):
+            for line in (self.WORKER_AC, self.WORKER_PROSE + "\n" + self.WORKER_SEAT, self.WORKER_HEADS, self.WORKER_BLOCKED):
                 if role == "worker":
                     self.assertIn(line + "\n", todo, role)
                 else:

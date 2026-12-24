@@ -217,4 +217,8 @@ GATE_RJ="$(awk '/^## 게이트$/{f=1;next} f&&/^## /{exit} f' "$SKILL")"
 assert_contains "$GATE_RJ" "이 수는 질문의 경고 줄에 싣지 않는다" "AC34: 기각 수는 경고가 아니다"
 assert_contains "$GATE_RJ" "**기각한 번호 — 2단계 질문 앞(N18).**" "AC34: 게이트 절에 기각 문단 머리"
 
+# AC30 — `--bundle` 을 설명하는 세 자리(머리 설명 · 인자 힌트 · 본문)가 모두 과제 파일을 말한다
+BUNDLE_SAYS="$(grep -oE -- '--bundle <[^>]*brief[^>]*>' "$SKILL")"
+assert_eq "$(printf '%s\n' "$BUNDLE_SAYS" | grep -c .) $(printf '%s\n' "$BUNDLE_SAYS" | grep -cE '과제 파일|job file')" "3 3" "AC30: --bundle 설명 세 자리가 과제 파일을 말한다"
+
 finish

@@ -17,7 +17,9 @@ S2·S4·S5 에서는 **살아 있는 어휘**를 뺀다: base 에서 삭제도 �
 자리에서만 가려진다.
 
 「현재형」은 기계로 가르지 않고 면제 코퍼스로 정한다(설계 AC2):
-  (a) 역사 — `*/CHANGELOG.md` · `docs/archive/**` · `docs/superpowers/{specs,plans,interview}/**`
+  (a) 역사 — `*/CHANGELOG.md` · `docs/archive/**` · `docs/superpowers/{specs,plans,interview,intent}/**`
+      (`intent/` 는 2026-12-12 에 더했다 — `interview/` 의 새 이름으로 의도 맞추기 · 컨텍스트 쌓기의 기록이
+      사는 곳이고, 조사 기록이 외부 주소 · 옛 이름을 글자 그대로 싣는다)
   (b) 은퇴 토큰 리터럴 **만** — `scripts/review_entry.py` · `tests/test_review_entry.py` ·
       `tests/test_reviewing_spec_entry_fence.sh`(진입 펜스를 실행해 은퇴 토큰 advisory 를 재므로
       토큰을 환경변수 값으로 쥔다) · README 「은퇴한 스위치」 절(절 헤딩부터 다음 `## ` 까지).
@@ -111,7 +113,7 @@ EDITED = (
 
 HISTORY = re.compile(
     r"(^|/)CHANGELOG\.md$|^docs/archive/"
-    r"|^docs/superpowers/(specs|plans|interview)/"
+    r"|^docs/superpowers/(specs|plans|interview|intent)/"
 )
 #: (b) 면제 — 긴 것부터 가린다. 가린 자리는 같은 길이의 공백이라 줄 번호가 보존된다.
 RETIRED_LITERALS = (
@@ -309,9 +311,9 @@ def read_head(path: str):
 
 
 class TestHooksJson(unittest.TestCase):
-    """AC1 — `Stop` 이 없다. 6.0.0 부터 `hooks.json` 자체가 없다(존재 짝이던 SessionEnd 도 걷혔다 —
-    그 부재(`hooks/` 가 없다)는 `test_brief_review_meta.sh` 의 T18 이, 후계 `ledger_sweep.py` 의
-    존재는 `test_successors_present` 가 잰다). 파일이 다시 생기면 `Stop` 부재를 그 파일에서 잰다."""
+    """AC1 — `Stop` 이 없다. 6.0.0 에서 지운 `hooks.json` 이 압축 직후 알림 훅(`SessionStart` · `compact`)으로
+    다시 생겨 `Stop` 부재를 그 파일에서 잰다. 등록된 훅이 그 하나뿐인지는 `test_brief_review_meta.sh` 의 T18 이,
+    후계 `ledger_sweep.py` 의 존재는 `test_successors_present` 가 잰다."""
 
     def test_no_stop(self):
         hj = REPO / SD / "hooks" / "hooks.json"
@@ -406,8 +408,9 @@ class TestResidue(unittest.TestCase):
             if text is not None:
                 scanned.append(f)
                 hits += scan_text(f, text, tokens)
+        # docs/ 아래 HISTORY 밖 파일 하나 — 면제가 `^docs/` 전체처럼 넓어지면 여기서 잡힌다
         for must in (f"{SD}/README.md", f"{SD}/skills/spec-review/SKILL.md",
-                     f"{SD}/scripts/review_entry.py"):
+                     f"{SD}/scripts/review_entry.py", "docs/testing.md"):
             with self.subTest(must=must):
                 self.assertIn(must, scanned, "스캔 대상에서 빠졌다 — HISTORY/면제가 넓어졌다")
         self.assertEqual(hits, [], "\n".join(hits[:60]))
@@ -492,7 +495,7 @@ class TestReviewingSpecContract(unittest.TestCase):
                 lines = [ln for ln in t.splitlines() if ln.startswith(f"| {row} |")]
                 self.assertEqual(lines, [], "지운 압축 게이트 표 행이 남았다(양성 짝: 아래 이어 가는 게이트 문단)")
         for head in ("**로드맵 에픽이 아니면 — 이어 가는 게이트(선택지 셋).**",
-                     "**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 지휘자.**"):
+                     "**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 리더.**"):
             with self.subTest(head=head):
                 lines = [ln for ln in t.splitlines() if ln.startswith(head)]
                 self.assertEqual(len(lines), 1, lines)

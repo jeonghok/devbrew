@@ -1,7 +1,7 @@
 ---
 name: context-build
 description: >
-  사용자가 `/spec-distill:context-build @<seed 경로>` 로 부른다.
+  사용자가 `/spec-distill:context-build @<기록 경로>` 로 부른다(옛 `@<seed 경로>` 도 받는다).
   Runs the spec-distill problem-space context-build stage and produces a terminal
   context-brief in the intent folder (`intent_dir`). 종료는 커버리지 원장의 floor
   5차원(root-problem/landscape/skepticism/blind-spot/open-questions)이 모두
@@ -10,7 +10,7 @@ description: >
   Optionally hands the brief to superpowers:brainstorming.
 metadata:
   cost_class: variable
-argument-hint: "[@<seed 경로> | rough request]"
+argument-hint: "[@<기록 경로> | @<옛 seed 경로> | rough request]"
 allowed-tools:
   - Bash(python3 "${CLAUDE_SKILL_DIR}/../../scripts/entry_preflight.py" spec-distill context-build)
 ---
@@ -55,7 +55,7 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git
 
 Read 가 끝내 실패하면(파일 부재 · 경로가 디렉토리 · 권한 등), 시도한 절대경로를 모두 담아 아래 문구를 내고 멈춘다.
 
-> `[spec-distill] '@<경로>' 를 읽지 못했다 — 시도: <절대경로들> (<관측한 사유>). seed 를 만든 워크트리 디렉토리에서 세션을 열었는지 확인하라. 컨텍스트 쌓기를 시작하지 않는다.`
+> `[spec-distill] '@<경로>' 를 읽지 못했다 — 시도: <절대경로들> (<관측한 사유>). 그 파일을 만든 워크트리 디렉토리에서 세션을 열었는지 확인하라. 컨텍스트 쌓기를 시작하지 않는다.`
 
 **seed 면 원문 기록의 경로를 한 줄로 낸다.** 「풀린 입력」의 frontmatter 에 `type: intent-seed`(옛 기록은 `interview-seed`)가 있으면, audit 경로는 글자를 직접 짓지 않고 `scripts/raw_source.py` 가 낸 판결 줄에서 받는다 — 3.6 의 판결을 처리한 뒤 `state-file.md` 의 「원자료 — 판결 뒤」 펜스가 낸다(모듈이 같은 디렉토리에서 파일명 끝의 `.md` 를 `.audit.md` 로 바꾼 자리를 찾고, seed frontmatter 의 `audit_file:` 은 따라가지 않는다). 그 판결로 컨텍스트 쌓기에 들어가기 전에 아래 한 줄을 그대로 낸다:
 
@@ -68,10 +68,12 @@ Read 가 끝내 실패하면(파일 부재 · 경로가 디렉토리 · 권한 �
 ### 3. trivia 판정
 
 「풀린 입력」의 frontmatter 에 `type: intent-seed`(옛 기록은 `interview-seed`)가 있으면 이 단계를 건너뛴다(`type: context-state`, 옛 `interview-state` 도 같다). 아니면 `${CLAUDE_PLUGIN_ROOT}/references/trivia-escape.md` 를 읽고, 「풀린 입력」을 그 파일의 기준과 예시로 판정한다. 해당하면 그 파일의 질문을 `<command>` = `spec-distill:context-build` 로 채워 띄웁니다 — 「그대로」면 안내 문면을 내고 컨텍스트 쌓기를 시작하지 않습니다. 「전체 과정으로」면 3.5 로 갑니다.
+「풀린 입력」의 머리에 `type: intent-record`(의도 맞추기 기록)가 있어도 이 단계를 건너뛴다.
 
 ### 3.5 seed 아닌 입력에 대한 조언
 
 「풀린 입력」의 frontmatter 에 `type: intent-seed` · `type: context-state`(옛 기록은 `interview-seed` · `interview-state`) 둘 다 없으면 한 줄 안내를 낸다. **막지 않는다.**
+「풀린 입력」의 머리에 `type: intent-record` 가 있으면 의도 맞추기를 거친 입력이다 — 아래 안내를 내지 않는다.
 
 > 💡 `/spec-distill:intent-sync` 을 먼저 거치면 첫 턴이 정리된 상태로 시작합니다. 지금 그대로 진행해도 됩니다.
 
@@ -93,10 +95,21 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/state-file.md
 그 파일의 플러그인 루트 변수(`CLAUDE_PLUGIN_ROOT`)는 치환되지 않은 채로 온다 — 읽거나 실행할 때 `${CLAUDE_PLUGIN_ROOT}` 로 바꿔 넣는다. 위 `Read` 줄의 경로가 절대 경로로 보이지 않으면 reference 를 cwd 에서 찾지 말고 멈춰 보고한다.
 
 판결이 `NEW-SEED` · `ASK` 의 「새로 시작」 · `NEW` 면 상태 파일을 만들기 직전에 아래 파일을 읽고 따른다 — 기본 브랜치나 detached HEAD 위면 워크트리를 한 번 묻는다. 루트 변수 · 절대 경로 확인은 위 `Read` 줄과 같다.
+의도 맞추기 기록으로 시작한 진입(`NEW-RECORD` · 기록으로 부른 `ASK` 의 「새로 시작」 · 기록을 경로로 받은 `NEW`)은 `worktree-entry.md` 를 따르지 않는다 — 의도 맞추기가 이미 워크트리를 물었다. 기록으로 시작했는지는 판결 줄(또는 그 stderr 줄)의 `record=` 나 풀린 입력 머리의 `type: intent-record` 로 안다.
 
 ```
 Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/worktree-entry.md
 ```
+
+### 3.7 의도 맞추기 기록을 받았을 때
+
+「풀린 입력」(이어 가면 상태 파일의 `## 풀린 입력` 블록)의 머리에 `type: intent-record` 가 있거나 상태 파일 머리에 `intent_record:` 칸이 있으면, 본 절차에 들어가기 전에 아래 파일을 읽고, 첫 라운드 질문 전에 그 파일의 「싣지 못할 줄 거르기」 절대로 기록을 검사한다 — 기록의 어느 줄이 사용자의 말이고 어느 줄이 모델의 글인지, 첫 라운드와 첫 조사에 무엇을 싣는지가 거기 있다.
+
+```
+Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/record-input.md
+```
+
+그 파일의 플러그인 루트 변수(`CLAUDE_PLUGIN_ROOT`)는 치환되지 않은 채로 온다 — 읽거나 실행할 때 `${CLAUDE_PLUGIN_ROOT}` 로 바꿔 넣는다. 위 `Read` 줄의 경로가 절대 경로로 보이지 않으면 reference 를 cwd 에서 찾지 말고 멈춰 보고한다.
 
 ### 4. 본 절차로
 
@@ -165,7 +178,7 @@ State body: 각 라운드의 `## R<n>` 기록(«라운드 규약» 형식) + 조
 
 ## 라운드 규약 — 지금 이해 · 다음 결정 · 질문
 
-사용자에게 보이는 출력과 state 본문 기록이 같은 형식이다 — 단 «추천: 없음 — <이유>» 는 상태 파일에만 쓰고 화면의 질문에는 표시를 두지 않는다. «지금 이해» 끝의 `사실로 보고 직접 답한 질문 <N>개 — <질문 · 찾은 답 한 줄씩>` 은 3-path routing 의 경로 (a) 로 사용자에게 묻지 않고 직접 확인한 질문이고(사용자가 그 답을 뒤집으면 새 발화가 이긴다), `줄인 사실 <N>개` 는 한두 문장에 들지 못한 그 라운드의 확인 사실이다 — 출력에는 수만 붙이고 전문은 state 본문 그 `## R<n>` 의 «지금 이해» 아래에 그대로 적으며, 사용자가 「전부 보기」라고 하면 그 원문을 그대로 보인다.
+«추천: 없음 — <이유>» 는 상태 파일에만 쓰고 화면의 질문에는 표시를 두지 않는다. «지금 이해» 끝의 `사실로 보고 직접 답한 질문 <N>개 — <질문 · 찾은 답 한 줄씩>` 은 3-path routing 의 경로 (a) 로 사용자에게 묻지 않고 직접 확인한 질문이고(사용자가 그 답을 뒤집으면 새 발화가 이긴다), `줄인 사실 <N>개` 는 한두 문장에 들지 못한 그 라운드의 확인 사실이다 — 출력에는 수만 붙이고 전문은 state 본문 그 `## R<n>` 의 «지금 이해» 아래에 그대로 적으며, 사용자가 「전부 보기」라고 하면 그 원문을 보인다.
 
 ```markdown
 ## R<n>
@@ -271,14 +284,14 @@ printf '%s\n' "$CLAIMS_CONTRACT"
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 
 ```
 Agent({ description: "Research the repo", subagent_type: "spec-distill:repo-researcher",
         // 등급: 센(strong). 레포에서 하나만 찾는 조회면 표준(standard)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] repo-researcher: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-        // 설정을 읽지 못했으면 두 칸을 뺀다.
+        // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
         prompt: "조사 질문(찾을 것 한 줄 — 기대 결론 없이): <question>${RESEARCH_QUESTION}</question>. 조사 주장 계약(내용 전문): <claims_contract>${CLAIMS_CONTRACT}</claims_contract>. 지금 열린 결정: <open_decisions>${OPEN_DECISIONS}</open_decisions>. 구현을 읽고 계약 모양의 repo_claims 로." })
@@ -354,14 +367,14 @@ printf '%s\n' "$FRESH_EVIDENCE"
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 
 ```
 Agent({ description: "Run an open research order", subagent_type: "spec-distill:open-researcher",
         // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] open-researcher: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-        // 설정을 읽지 못했으면 두 칸을 뺀다.
+        // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
         prompt: "조사 주문(본체가 이 자리에서 쓴 것 — 찾을 것 · 닿는 열린 결정 · 확인할 것, 기대 결론 없이): <order>${RESEARCH_ORDER}</order>. 신선한 근거 요약(내용): <fresh_evidence>${FRESH_EVIDENCE}</fresh_evidence>. 조사 주장 계약(내용 전문): <claims_contract>${CLAIMS_CONTRACT}</claims_contract>. 지금 열린 결정: <open_decisions>${OPEN_DECISIONS}</open_decisions>. 주문만 조사하고 계약 모양의 evidence · repo_claims 로." })
@@ -435,6 +448,8 @@ orchestrator). 첫 dispatch 는 필수이고(하한 — 작은 일의 건너뜀�
 2. **그 뒤는 결정에 닿을 수 있을 때마다.** 재개방 · 새 결정 · 포화 판정자의 빈 곳이 새 파생 차원을
    함의하면 다시 부른다.
 
+**기록으로 시작한 일의 두 칸** — 「풀린 입력」이 의도 맞추기 기록(`type: intent-record`)이면 아래 dispatch 의 칸 이름(`seed` · `reverify`)은 그대로 두고 싣는 것과 그 설명을 바꾼다. `seed` 칸에는 기록 전문을 싣고, 설명은 「원문 절과 `받은 답` 블록이 사용자의 말이고 그 밖의 줄은 모델의 글이다」 로 한다 — framing 기록 파일을 찾아 읽으라는 문장은 싣지 않는다(원자료가 이미 그 칸에 있다). `reverify` 칸에는 기록의 `## 뒤 단계로 넘김` 과 `## 모델의 메모` 두 절의 글을 싣고, 설명은 「모델이 조사로 넘긴 결정과 추론 · 미확인으로 적은 항목」 으로 한다.
+
 카운터 `orchestration.research_dispatches.coverage_mapper`. 종료 시 audit §2 에 `coverage-mapper <k>`
 를 쓰고 게이트가 k≥1 을 검사한다. dispatch 가 불가능한 환경(Agent 도구 부재)은
 `coverage-mapper 0 (unavailable: <이유>)` 로 적는다 — 게이트는 advisory 로 통과시키고 Step B 가
@@ -458,14 +473,14 @@ fi
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 
 ```
 Agent({ description: "Map coverage dimensions", subagent_type: "spec-distill:coverage-mapper",
         // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] coverage-mapper: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-        // 설정을 읽지 못했으면 두 칸을 뺀다.
+        // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
         prompt: "seed 전문(모델이 줄인 글이다 — 사용자의 말이 아니다. 사용자의 말은 framing 기록 파일의 원자료이고 그 경로는 «진입 단계의 원자료 판결이 찾음이면 그 경로, 아니면 '찾지 못함'»다. 경로가 있으면 그 파일의 `## 1. 원문` 절과 `## 2. 질문 전체` 절을 Read 로 읽는다): <seed>${SEED_TEXT}</seed>. seed 의 «다시 검증할 것 —» 문단(Phase 0 이 추론·외부·열린 것으로 아는 항목. 규약 위반 seed 면 빈 값): <reverify>${SEED_REVERIFY}</reverify>. coverage 원장 상태(열린/닫힌 차원 요약 · focused_dimension · 재개방이면 reopen_log 마지막 항목): <ledger_state>${LEDGER_STATE}</ledger_state>. web_disabled(true면 WebSearch/WebFetch 사용 금지, codebase 근거만): <web_disabled>${WEB_DISABLED}</web_disabled>. 조사 주장 계약(내용 전문): <claims_contract>${CLAIMS_CONTRACT}</claims_contract>. 지금 열린 결정: <open_decisions>${OPEN_DECISIONS}</open_decisions>. 이 주제가 요구하는 derived 차원과 neglect를 제안." })
@@ -486,6 +501,7 @@ orchestrator가 원장에 admit할지 판정한다. `neglect_flag: true`면 다�
 `repo_claims` 를 산출해 V1 을 태운다(첫 산출이면 3-path routing 절의 internal_research admit 도). 「사용자만 답할 수 있는 것」과 「인과 추정」은 대상이 아니다.
 그 문단이 비어 있으면 이 의무는 미발동이고, 그 사실을
 audit §5 에 한 줄로 공시한다. Phase 0 은 건드리지 않는다 — 의무는 받는 쪽에 있다.
+기록으로 시작한 일에서는 이 의무가 `reverify` 칸의 항목 — 모델의 메모의 「확인 못 함」 과 넘김 목록 — 에 걸린다.
 
 ## 닫힘 · 재개방
 
@@ -514,14 +530,14 @@ codebase 근거·사용자 판단으로 기록).
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong)" || tier_line=""
+tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
 [ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
 ```
 
 ```
 Agent({ description: "Adversarial premortem", subagent_type: "spec-distill:blind-spot-prober",
         // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] blind-spot-prober: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
-        // 설정을 읽지 못했으면 두 칸을 뺀다.
+        // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
         prompt: "지금까지의 framing(사용자의 말 — 원자료와 문제를 서술한 발화. seed 는 모델이 줄인 글이라 사용자의 말로 싣지 않는다 — 과 확인한 사실 · 사용자 제약 요지): <framing>${FRAMING}</framing>. 조사 주장 계약(내용 전문): <claims_contract>${CLAIMS_CONTRACT}</claims_contract>. 지금 열린 결정: <open_decisions>${OPEN_DECISIONS}</open_decisions>. 이 framing의 hidden assumption과 failure mode를 웹근거와 함께." })
@@ -558,7 +574,7 @@ brief 작성(+ optional brainstorming invoke)은 다음 5 의례를 **모두 통
 ### R2 — 웹 Landscape
 
 **탐색 경계** — `intent-sync` 은 **레포는 읽되 웹은 기본으로 보지 않는다** — 레포로 설명이 안 되는 이름만 짧게 조회해
-그 audit 에 남기고 seed 에는 싣지 않는다. framing 의 공백은 사용자에게 물어서 메운다. 바깥에서 찾는 것은 이 단계(context-build)의
+기록의 `## 모델의 메모` 에 한 줄로 남긴다(URL 은 싣지 않는다). framing 의 공백은 사용자에게 물어서 메운다. 바깥에서 찾는 것은 이 단계(context-build)의
 R&R 이다 — landscape · steelman · blind-spot premortem · coverage-mapper · `open-researcher` 다섯이 전부 그 장치다.
 
 **질문 라우팅** — 답을 사용자만 알 수 있으면 framing, 사용자 밖에서 찾아야 하면 context-build.
@@ -587,7 +603,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/steelman.md
 
 그 파일의 플러그인 루트 변수(`CLAUDE_PLUGIN_ROOT`)는 치환되지 않은 채로 온다 — 읽거나 실행할 때 `${CLAUDE_PLUGIN_ROOT}` 로 바꿔 넣는다. 위 `Read` 줄의 경로가 절대 경로로 보이지 않으면 reference 를 cwd 에서 찾지 말고 멈춰 보고한다.
 
-builder 출력은 verbatim 으로 다룬다(약화·편집 금지). 보류는 §3 OQ 에도 박제한다. builder 의 `repo_claims` 가 첫 산출이면 3-path routing 절의 internal_research admit 이 여기서도 돈다.
+보류는 §3 OQ 에도 박제한다. builder 의 `repo_claims` 가 첫 산출이면 3-path routing 절의 internal_research admit 이 여기서도 돈다.
 
 ## seed 를 입력으로 받았을 때
 

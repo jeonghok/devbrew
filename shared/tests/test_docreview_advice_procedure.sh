@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# guards: shared/docreview/references/reviewing-document.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md shared/docreview/scripts/docreview_state.py
+# guards: shared/docreview/references/reviewing-document.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md shared/docreview/scripts/docreview_state.py
 #
 # 설계 2026-09-27-review-stopping-criterion AC11 — 절차서와 진입 자리의 문면이 참고(advisory) 목록의 한 번 표시 ·
 # 박제 절차를 싣고, 그 문면이 부르는 `advice` 서브커맨드의 플래그가 실재한다(`advice --help` 로 도출 — 손 목록 없음).
 # 자리별 필수 플래그: 절차서(계약) · spec-review = render · sink · log-file / finishing(brief Step B) = render ·
-# log-file / intent-sync(seed) = log-file. reviewing-brief 는 부르지 않는다(brief 의 한 번 표시는 Step B 한 곳).
+# log-file. reviewing-brief 는 부르지 않는다(brief 의 한 번 표시는 Step B 한 곳).
 set -u
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "shared/docreview/references/reviewing-document.md"
   echo "plugins/spec-distill/skills/spec-review/SKILL.md"
   echo "plugins/spec-distill/skills/reviewing-brief/SKILL.md"
-  echo "plugins/spec-distill/skills/intent-sync/SKILL.md"
   echo "plugins/spec-distill/skills/context-build/references/finishing.md"
   echo "shared/docreview/scripts/docreview_state.py"
   exit 0
@@ -38,7 +37,6 @@ check_site() {   # check_site <파일> <필수 플래그…>
 check_site shared/docreview/references/reviewing-document.md --render --sink --log-file
 check_site plugins/spec-distill/skills/spec-review/SKILL.md --render --sink --log-file
 check_site plugins/spec-distill/skills/context-build/references/finishing.md --render --log-file
-check_site plugins/spec-distill/skills/intent-sync/SKILL.md --log-file
 RB="$(cat "$REPO_ROOT/plugins/spec-distill/skills/reviewing-brief/SKILL.md")"
 assert_not_grep "$RB" "$CALL_RE" "reviewing-brief: advice 를 부르지 않는다 — brief 의 한 번 표시는 호출자 Step B 한 곳"
 assert_contains "$RB" "참고(advisory) 목록은 이 skill 이 보이지 않는다" "reviewing-brief: 참고 목록은 Step B 가 보인다고 말한다"
@@ -70,7 +68,7 @@ in_order() {   # in_order <메시지> <줄번호…> — 전부 양수이고 순
 }
 in_order "spec-review: 「미검증」 문단 → advice 펜스 → 2단계 질문(이어 가는 게이트) 순서다" \
   "$(first_line "$RSP" '**「미검증」 라운드**' 0)" "$(first_line "$RSP" '<!-- advice-display:begin -->' 0)" \
-  "$(first_line "$RSP" '**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 지휘자.**' 0)"
+  "$(first_line "$RSP" '**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 리더.**' 0)"
 BA_AT="$(first_line "$FINP" '#### B-A' 0)"
 in_order "finishing: B-A 가 B-1 앞이고, B-A 안에서 JSON → 표시 → 재게이트 순서다" \
   "$BA_AT" "$(first_line "$FINP" 'advice-list --state-dir "$STATE_DIR" 2>&1' "$BA_AT")" \

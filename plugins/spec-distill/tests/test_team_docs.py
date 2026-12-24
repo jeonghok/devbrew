@@ -58,6 +58,22 @@ class TeamFilesDoc(unittest.TestCase):   # R1 AC26
         self.assertIn("브랜치 하나에 계획 하나", text)
         self.assertIn("종료 코드 4", text)
 
+    def test_receipt_compare_rule_is_one_bullet(self):   # a12.6d — 받음 견줌의 규칙 문장
+        bullets = [l for l in DOC.read_text(encoding="utf-8").splitlines() if l.startswith("- 바뀐 파일로 센 경로마다 ")]
+        self.assertEqual(len(bullets), 1)
+        for phrase in ("본문(§2 의 「본문과 판」 글머리)으로 견주므로", "git 객체 번호로 견준다", "git 읽기가 실패하면 바뀐 것(낡음)으로 센다"):
+            self.assertIn(phrase, bullets[0])
+
+    def test_default_role_sentence_is_the_same_in_both_sections(self):   # a12.13b
+        lines = ["스크립트의 기본 역할" + l.split("스크립트의 기본 역할", 1)[1] for l in DOC.read_text(encoding="utf-8").splitlines() if "스크립트의 기본 역할" in l]
+        self.assertEqual((len(lines), len(set(lines))), (2, 1), lines)
+
+    def test_bundle_example_quotes_the_write_rule_line(self):   # AC45 — 본보기가 스크립트가 내는 줄과 같다
+        self.assertIn("\n" + SB.WRITE_RULE_LINE + "   ← implement 만\n", DOC.read_text(encoding="utf-8"))
+
+    def test_source_fix_sentence_names_its_condition(self):   # AC48
+        self.assertIn("출처 줄을 기준의 같은 줄과 견줘 다르거나 견주지 못한 때에 할 수 있는 일은 둘이다", DOC.read_text(encoding="utf-8"))
+
 
 def section(text, head):
     return text.split(head + "\n", 1)[1].split("\n## ", 1)[0]
@@ -241,23 +257,24 @@ class CarriedRulings(unittest.TestCase):   # 정해진 것 — 문서에 남아�
                       "사본을 framing 없이 만든 뒤 ② 로 짝을 끝에 덧붙인 사본 · 구간 차례가 어긋난 사본 · 같은 팀 폴더의 다른 brief 가 "
                       "이미 옮긴 audit 를 ② 로 받아(링크로 같은 파일을 가리켜도) framing 구간이 건너뛰어진 사본처럼 이 brief 의 첫 구간 "
                       "바로 앞에 짝이 없으면 — 다시 부를 때마다 같은 ② 를 준다. 이 판정은 틀려도 멈추는 쪽으로만 틀린다.", s3)  # Ruling: 옛 문장 그대로 — 「이 판정은 틀려도 멈추는 쪽으로만 틀린다」 을 다른 테스트가 물지 않는다
-        # 남는 것 둘째 — 고쳤다 되돌린 결과물
-        self.assertIn("\n  - 같은 브랜치에서 brief 를 고쳤다 되돌린 커밋도 이 검사를 지나간다 — 고친 커밋을 출처로 만든 사본은 지금 HEAD 의 조상인 출처 커밋을 받기 때문이다. "
-                      "그 고침은 PR 의 바뀐 파일 목록에는 나오지 않고 커밋별 보기에서만 보인다. squash 머지면 머지 뒤 기준과 견줘 검사 불가로 드러나고, "
-                      "머지 커밋으로 머지하면 계속 지나간다.\n", s3)
+        # 고쳤다 되돌린 결과물 — 거절한다
+        self.assertIn("\n  - 같은 브랜치에서 brief 를 고쳐 사본을 만든 뒤 되돌리면 어긋남이다 — 옮긴 줄이 지금 HEAD 의 brief 에 없고 출처 커밋이 기준의 조상이 아니다. "
+                      "고친 brief 를 그대로 두면 지나가고, 그 고침은 PR 의 바뀐 파일 목록에 보인다.\n", s3)
         # 남는 것 첫째의 뒤 문장 — 넣었다 지운 framing audit 꼴 기록은 출처 커밋이 기준의 조상일 때만
         self.assertIn("같은 브랜치에 framing audit 꼴을 갖춘 파일을 새로 커밋하면 이 검사를 지나간다 — 새로 커밋한 파일은 PR 에 새 파일로 보인다. "
-                      "그 꼴의 출처는 그 경로가 지금 HEAD 에 파일로 있거나 출처 커밋이 기준의 조상일 때만 받는다 — 둘 다 아니면 어긋남이다. "
+                      "출처 셋 모두, 출처 커밋을 읽을 수 있고 기준이나 지금 HEAD 의 조상이면 옮긴 줄이 지금 HEAD 의 그 출처 파일에 같은 글자로 이어져 있거나 출처 커밋이 기준의 조상일 때만 받는다 — 둘 다 아니면 어긋남이다. "
+                      "출처 커밋이 지금 HEAD 의 조상이지만 기준의 조상이 아니면 지금 HEAD 의 그 파일도 출처가 될 수 있는 꼴이어야 한다. "
                       "같은 브랜치에서 넣었다 지운 기록도, 기준 이력에 있던 경로에 같은 브랜치에서 다른 내용을 커밋하고 옮긴 뒤 지운 기록도 거절된다. "
+                      "기준에 아직 없는 같은 브랜치의 커밋에서 옮긴 뒤 그 출처를 다른 내용으로 덮어쓰거나 되돌려, 옮긴 줄이 지금 HEAD 에 없는 사본도 거절된다 — 옮긴 줄 위에 줄이 늘어 줄 번호만 밀린 것은 받는다. "
+                      "사본이 squash 머지로 기준에 들어간 뒤 같은 브랜치에서 그 줄을 고친 것도 거절된다 — 사본을 다시 만들 수 없으므로 출처의 줄을 되돌리거나 기본 브랜치에서 새로 가른 브랜치에서 고친다. "
                       "기준을 읽을 수 없어 출처 커밋이 기준의 조상인지 알 수 없으면(얕은 복제 등) 검사 불가다. "
-                      "같은 브랜치에서 기록을 커밋하고 사본을 만든 뒤 그 기록을 지운 바른 흐름도 거절된다 — 기록을 되살리거나 기본 브랜치에 먼저 머지한다. "
+                      "같은 브랜치에서 기록을 커밋하고 사본을 만든 뒤 그 기록을 지운 바른 흐름도 거절된다 — 기록을 되살리거나 기본 브랜치에 먼저 머지 커밋으로 머지한다. "
                       "머지 커밋으로 머지된 뒤에는 그 기록의 커밋이 기준에 들어가 다시 지나간다 — 이 검사는 머지 전에 막는다.", s3)
-        # 공시 — 성질을 말한다(지금 HEAD 에 파일이 있기만 하면 받고 내용은 견주지 않는다)
-        self.assertIn("지금 HEAD 에 그 경로의 파일이 있기만 하면 받고, 출처 커밋의 내용과 지금 내용이 같은지는 보지 않는다 — "
-                      "그래서 같은 브랜치에서 그 꼴의 파일을 고쳤다 되돌리거나 다른 내용으로 덮어쓴 커밋도 이 검사를 지나간다. "
-                      "옮겨진 줄은 PR 의 바뀐 파일 목록에서는 보이지 않고 커밋별 보기에서만 보인다.", s3)
+        # 공시 — 지금 HEAD 의 출처 파일을 어디서 읽는지
+        self.assertIn("지금 HEAD 의 출처 파일은 작업 폴더가 아니라 git 객체에서 읽는다 — 줄바꿈 변환(`core.autocrlf`)을 켠 레포에서도 판정이 같다.", s3)
         # 종료 코드 3 의 사유 열거
         self.assertIn("얕은 복제라 출처 커밋이 기준의 조상인지 모름)", s3)
+        self.assertIn(" · git 의 조상 검사가 실패함 · ", s3)
         self.assertIn("team 로드맵의 결과물(brief)과 그 audit 는 옮기지 않는다", s3)
         # 남는 것 셋째 — 견줄 기준의 사본이 없을 때 바꾼 source_brief
         self.assertIn("\n  - 덧붙이기 검사가 견줄 기준의 사본이 없으면 — 기준에 그 팀 폴더가 아직 없는 브랜치(로드맵을 처음 만드는 PR)다 — "
@@ -268,7 +285,7 @@ class CarriedRulings(unittest.TestCase):   # 정해진 것 — 문서에 남아�
         self.assertIn("기본 기준을 모르면(`origin/HEAD` 가 없다) 검사 불가다", s3)
         self.assertIn("기준 <ref> 는 사람이 준 것이다", s3)
         # 대체 대조의 사유 글 — 출처 쪽 말머리는 코드의 상수, 기준 쪽 글은 코드에 있는 글과 같은지 함께 본다
-        for say in (TC._SRC_UNREAD, TC._SRC_ABSENT, TC._SRC_BROKEN, TC._SRC_FOREIGN):
+        for say in (TC._SRC_UNREAD, TC._SRC_ABSENT, TC._SRC_BROKEN, TC._SRC_FOREIGN, TC._SRC_UNSURE):
             self.assertIn("`%s`" % say[0], s3, say)
         source = (SCRIPTS / "team_check.py").read_text(encoding="utf-8")
         for words in ("의 같은 줄과 견줬다 — 같다", "의 같은 줄과도 다르다", "에도 그 파일이 없다", "의 그 파일도 읽지 못했다",
@@ -495,7 +512,7 @@ class SessionWorkerDocs(unittest.TestCase):
                 break
             if not line.startswith("|---"):
                 names.add(line.split("|")[1].strip())
-        self.assertEqual(names, {"python", "PyYAML", "git", "gh", "superpowers", "quality-gates", "herdr-core"})
+        self.assertEqual(names, {"python", "python-hook", "PyYAML", "git", "gh", "superpowers", "quality-gates", "herdr-core"})
 
 
 class RepoFiles(unittest.TestCase):   # R1 AC25 — devbrew 레포의 공통 문서
@@ -513,6 +530,18 @@ class RepoFiles(unittest.TestCase):   # R1 AC25 — devbrew 레포의 공통 문
     def test_handbook_carries_the_principle(self):
         text = (REPO / L.handbook(self.rd())).read_text(encoding="utf-8")
         self.assertIn("잘못 쌓인 맥락은 없는 것보다 나쁘다. 이 파일의 줄은 쓰기 전에 지금 확인하고, 틀렸으면 지운다.", text)   # Ruling: 옛 문장 그대로 — 운영 규칙 절반을 다른 테스트가 물지 않는다(틀 쪽은 test_team_files.py)
+
+    @staticmethod
+    def preamble(text):   # 머리말 — 제목 줄과 `>` 로 시작하는 줄
+        return [l for l in text.splitlines() if l.startswith(("# ", ">"))]
+
+    def test_handbook_preamble_equals_the_template(self):   # b19 — 규칙 줄은 견주지 않는다
+        want = self.preamble((F.TEMPLATES / L.HANDBOOK_FILE).read_text(encoding="utf-8"))
+        text = (REPO / L.handbook(self.rd())).read_text(encoding="utf-8")
+        self.assertEqual((want[:1], len(want) > 1), (["# HANDBOOK"], True))
+        self.assertEqual(self.preamble(text), want)
+        self.assertEqual(self.preamble(text + "\n- 이 레포의 규칙 한 줄\n"), want)   # 양성 대조 둘 — 규칙 줄은 지나가고 머리말 한 글자는 걸린다
+        self.assertNotEqual(self.preamble(text.replace("> ", "> 더", 1)), want)
 
     def test_four_role_docs_with_two_sections(self):
         for role in L.ROLES:

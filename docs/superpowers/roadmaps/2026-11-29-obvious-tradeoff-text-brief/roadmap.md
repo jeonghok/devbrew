@@ -59,11 +59,11 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 
 ### E7 — 나아졌는지 확인하는 수단
 - 의도: 바뀐 뒤 화면 글과 선택지 설명이 실제로 나아졌는지 잰다
-- 범위: 한다: 확인 수단 정하기(걷은 뒤 실제 질문과 보고를 뽑아 사용자가 보기 · 화면 글의 양 재기 · skill 없이 대표 과제를 돌려 보기가 후보), 기준선과 견줄 세션 기록 목록 정하기, 남기기로 한 알림(실패 · 빠진 검사 · 경고)이 걷은 뒤에도 나오는지 보기, 추천 쪽 단점이 빠지는지 보는 길 정하기, 공통 글쓰기 규칙을 재던 측정 도구 가운데 쓸모가 없어진 것 정리하기, 바뀐 뒤 다시 재서 결과 남기기 / 안 한다: 글자가 있는지만 세는 검사 되살리기
+- 범위: 한다: 확인 수단 정하기(걷은 뒤 실제 질문과 보고를 뽑아 사용자가 보기 · 화면 글의 양 재기 · skill 없이 대표 과제를 돌려 보기가 후보), 기준선과 견줄 세션 기록 목록 정하기, 남기기로 한 알림(실패 · 빠진 검사 · 경고)이 걷은 뒤에도 나오는지 보기, 추천 쪽 단점이 빠지는지 보는 길 정하기, 공통 글쓰기 규칙을 재던 측정 도구 가운데 쓸모가 없어진 것 정리하기, 바뀐 뒤 다시 재서 결과 남기기, 앞 에픽의 설계문서 미룸 표가 넘긴 손 확인과 테스트 정리 받기(걷은 뒤 실제 화면에서 볼 것 — E3 의 넷 · E4 의 셋 · E5 의 하나, E2 가 넘긴 테스트 단언 둘, 나머지 skill 폴더에 네이티브 점검 돌려 보기) / 안 한다: 글자가 있는지만 세는 검사 되살리기
 - 의존: E2, E3, E4, E5, E6, E8, E9, E10, E11
 - 브랜치: feature/output-improvement-check
 - 묶음: E7.md
-- 경로 예약: tools/plain-language/
+- 경로 예약: tools/plain-language/, shared/tests/test_window_phrases.sh, plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh, plugins/spec-distill/tests/test_ledger_wiring.sh, plugins/spec-distill/tests/test_finish_pr_merge.sh, plugins/spec-distill/tests/test_epic_conductor_skill.sh, docs/removed-tests.md
 
 ### E8 — 지휘 문서의 화면 글 지시 걷기
 - 의도: 지휘 절차 문서가 지휘자의 질문 · 보고 · 옮긴 질문의 글자와 모양을 정하지 않게 한다
@@ -71,7 +71,7 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 의존: E3, E4
 - 브랜치: feature/conductor-text-strip
 - 묶음: E8.md
-- 경로 예약: plugins/spec-distill/skills/epic-conductor/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/scripts/, plugins/spec-distill/tests/, shared/tests/, docs/removed-tests.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json
+- 경로 예약: plugins/spec-distill/skills/epic-conductor/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/templates/team/, plugins/spec-distill/scripts/, plugins/spec-distill/tests/, shared/tests/, docs/removed-tests.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/spec-distill/README.md, plugins/quality-gates/tests/test_agent_model_mutation.sh, docs/plugin-authoring.md
 
 ### E9 — 앞단 skill 의 화면 글 지시 걷기
 - 의도: intent-sync · context-build · reviewing-brief 가 질문과 안내의 글자와 모양을 정하지 않게 한다
@@ -83,19 +83,19 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 
 ### E10 — 문서 리뷰와 로드맵 skill 의 화면 글 지시 걷기
 - 의도: 문서 리뷰 엔진과 spec-review · 로드맵 skill 이 질문과 게이트 글의 글자와 모양을 정하지 않게 한다
-- 범위: 한다: spec-review · roadmap-draft · roadmap-status skill 과 문서 리뷰 엔진(shared/docreview)의 문서 · 스크립트에서 E4 가 걷고 남은 화면 글 지시(엔진이 낸 글자를 질문에 그대로 싣는 규칙 · 내부 이름을 사람 말로 바꾸는 표 · 질문 글의 길이 재기와 줄이는 규칙 · 실패 때 내는 고정 문장)를 걷기 — 무엇을 언제 묻고 알리는지는 남기고 글자만 뗀다, 남길 것의 기준(보안과 동의에 닿는 질문 · 스크립트가 글자로 읽는 이름과 줄 · 실패와 경고를 빠뜨리지 않는 것 · 무엇을 언제 묻고 알리는지)을 설계에 적고 자리마다 가르기, 조사에서 가르지 못한 자리(리뷰어에게 지적을 쉬운 말로 쓰게 하는 문장 · 모델이 앞 출력의 글자를 다시 읽어 갈래를 가르는 줄 · 테스트 안내 문서의 「글을 무는 확인」 규칙 등)는 실제 문장을 보이고 사용자가 정하기, 걷는 문장을 글자로 무는 테스트는 표를 보여 승인받고 정리하기, 리뷰어 역할 파일의 문장은 따로 갈라 승인받고 보안 리뷰 거치기 / 안 한다: 걷어낸 자리에 새 문장 · 틀 · 검사를 넣기, 스크립트가 글자로 읽는 이름과 줄 바꾸기, 동작(무엇을 언제 하는가) 바꾸기
-- 의존: E3, E4
+- 범위: 한다: spec-review · roadmap-draft · roadmap-status skill 과 문서 리뷰 엔진(shared/docreview)의 문서 · 스크립트에서 E4 가 걷고 남은 화면 글 지시(엔진이 낸 글자를 질문에 그대로 싣는 규칙 · 내부 이름을 사람 말로 바꾸는 표 · 질문 글의 길이 재기와 줄이는 규칙 · 실패 때 내는 고정 문장)를 걷기 — 무엇을 언제 묻고 알리는지는 남기고 글자만 뗀다, reviewing-brief 와 context-build skill 에서 엔진의 질문 재료에 기대던 구절도 함께 고치기, 남길 것의 기준(보안과 동의에 닿는 질문 · 스크립트가 글자로 읽는 이름과 줄 · 실패와 경고를 빠뜨리지 않는 것 · 무엇을 언제 묻고 알리는지)을 설계에 적고 자리마다 가르기, 조사에서 가르지 못한 자리(리뷰어에게 지적을 쉬운 말로 쓰게 하는 문장 · 모델이 앞 출력의 글자를 다시 읽어 갈래를 가르는 줄 · 테스트 안내 문서의 「글을 무는 확인」 규칙 등)는 실제 문장을 보이고 사용자가 정하기, 걷는 문장을 글자로 무는 테스트는 표를 보여 승인받고 정리하기, 리뷰어 역할 파일의 문장은 따로 갈라 승인받고 보안 리뷰 거치기 / 안 한다: 걷어낸 자리에 새 문장 · 틀 · 검사를 넣기, 스크립트가 글자로 읽는 이름과 줄 바꾸기, 동작(무엇을 언제 하는가) 바꾸기
+- 의존: E3, E4, E9
 - 브랜치: feature/docreview-text-strip
 - 묶음: E10.md
-- 경로 예약: plugins/spec-distill/skills/spec-review/, plugins/spec-distill/skills/roadmap-draft/, plugins/spec-distill/skills/roadmap-status/, shared/docreview/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/scripts/, plugins/quality-gates/scripts/, plugins/spec-distill/tests/, plugins/quality-gates/tests/, shared/tests/, docs/testing.md, docs/removed-tests.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json
+- 경로 예약: plugins/spec-distill/skills/spec-review/, plugins/spec-distill/skills/roadmap-draft/, plugins/spec-distill/skills/roadmap-status/, plugins/spec-distill/skills/reviewing-brief/, plugins/spec-distill/skills/context-build/, shared/docreview/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/scripts/, plugins/quality-gates/scripts/, plugins/spec-distill/tests/, plugins/quality-gates/tests/, shared/tests/, docs/testing.md, docs/removed-tests.md, plugins/spec-distill/README.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json
 
-### E11 — quality-gates 와 project-init 의 화면 글 지시 걷기
-- 의도: quality-gates 와 project-init 이 판정 보고 · 질문 · 알림의 글자와 모양을 정하지 않게 한다
-- 범위: 한다: quality-gates 의 skill · 참고 문서 · agent 정의 · 스크립트와 project-init 의 skill 에서 E4 가 걷고 남은 화면 글 지시(빠지거나 실패했을 때 내는 고정 문장 · 「그대로 보인다」 · 질문 틀 · 리뷰어가 쉬운 한 문장을 따로 쓰게 하는 장치)를 걷기 — 걷기 전에 알릴 사실의 목록을 뽑아 남기고 글자만 뗀다, 남길 것의 기준(보안과 동의에 닿는 질문 · 스크립트가 글자로 읽는 이름과 줄 · 실패와 경고를 빠뜨리지 않는 것 · 무엇을 언제 묻고 알리는지)을 설계에 적고 자리마다 가르기, 조사에서 가르지 못한 자리(실행 승인과 낮춘 지적 되올리기 질문의 「추천을 달지 않는다」 · 리뷰어 수와 모델 등급을 알리는 줄 · project-init 이 사용자 레포에 심는 PR 과 커밋 글 규칙 등)는 실제 문장을 보이고 사용자가 정하기, 걷는 문장을 글자로 무는 테스트는 표를 보여 승인받고 정리하기, 리뷰어 역할 파일의 문장은 따로 갈라 승인받고 보안 리뷰 거치기 / 안 한다: 걷어낸 자리에 새 문장 · 틀 · 검사를 넣기, 스크립트가 글자로 읽는 이름과 줄 바꾸기, 동작(무엇을 언제 하는가) 바꾸기
+### E11 — quality-gates 의 화면 글 지시 걷기
+- 의도: quality-gates 가 판정 보고 · 질문 · 알림의 글자와 모양을 정하지 않게 한다
+- 범위: 한다: quality-gates 의 skill · 참고 문서 · agent 정의 · 스크립트에서 E4 가 걷고 남은 화면 글 지시(빠지거나 실패했을 때 내는 고정 문장 · 「그대로 보인다」 · 질문 틀 · 리뷰어가 쉬운 한 문장을 따로 쓰게 하는 장치)를 걷기 — 걷기 전에 알릴 사실의 목록을 뽑아 남기고 글자만 뗀다, 남길 것의 기준(보안과 동의에 닿는 질문 · 스크립트가 글자로 읽는 이름과 줄 · 실패와 경고를 빠뜨리지 않는 것 · 무엇을 언제 묻고 알리는지)을 설계에 적고 자리마다 가르기, 조사에서 가르지 못한 자리(실행 승인과 낮춘 지적 되올리기 질문의 「추천을 달지 않는다」 · 리뷰어 수와 모델 등급을 알리는 줄 등)는 실제 문장을 보이고 사용자가 정하기, 걷는 문장을 글자로 무는 테스트는 표를 보여 승인받고 정리하기, 리뷰어 역할 파일의 문장은 따로 갈라 승인받고 보안 리뷰 거치기 / 안 한다: project-init 의 화면 글 지시 걷기(사용자가 2026-12-24 에 이 에픽에서 뺐다), 걷어낸 자리에 새 문장 · 틀 · 검사를 넣기, 스크립트가 글자로 읽는 이름과 줄 바꾸기, 동작(무엇을 언제 하는가) 바꾸기
 - 의존: E3, E4
 - 브랜치: feature/qg-text-strip
 - 묶음: E11.md
-- 경로 예약: plugins/quality-gates/skills/, plugins/quality-gates/references/, plugins/quality-gates/agents/, plugins/quality-gates/scripts/, plugins/quality-gates/tests/, plugins/project-init/, shared/tests/, docs/removed-tests.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/project-init/CHANGELOG.md, plugins/project-init/.claude-plugin/plugin.json
+- 경로 예약: plugins/quality-gates/skills/, plugins/quality-gates/references/, plugins/quality-gates/agents/, plugins/quality-gates/scripts/, plugins/quality-gates/tests/, shared/codex/, shared/adjudication/, shared/tests/, docs/removed-tests.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/tests/, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, tools/plain-language/test_measure_output.py
 
 ## 지휘 절차
 
@@ -144,6 +144,26 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
   - 「좋아 그러면 방향을 다 걷어내는 쪽으로 하고 다른 모든 세션에 이 방향으로 간다고 알려줘 우리가 잘 걷어 냈는데 다시 머지 되어 퍼지면 안되자나 추가로 깃허브 이슈에도 이런거 없는지 보고」
   - 「그래 그리고 다시 쓴다는거는 오해가 있을거 같아 다시 덧붙이는거 같자나」
   - 「이대로 바꾼다 (권장)」
+
+### 2026-12-22 · E7 범위와 경로 예약에 앞 에픽이 넘긴 손 확인 · 테스트 파일을 더하고, E8 · E11 경로 예약에 조사에서 나온 폴더를 더하고, E8 – E11 이 E4 를 합친 트리로 다시 센 조사 결과를 받는다
+- 바뀜: 바뀐 에픽 E7 · E8 · E9 · E10 · E11 「이대로 다시 나눈다 (권장)」
+- 원문:
+  - 「이대로 다시 나눈다 (권장)」
+
+### 2026-12-23 · E8 경로 예약에 파일 셋을 더한다 — 설명서 · 모델 고르기 테스트 · 플러그인 작성 문서(E8 설계 승인 뒤)
+- 바뀜: 바뀐 에픽 E8 「승인 — 계획 담당자에게」
+- 원문:
+  - 「승인 — 계획 담당자에게」
+
+### 2026-12-24 · E11 에서 project-init 을 빼고(그 플러그인을 없애기로 했다), 걷는 글을 읽는 지휘 문서와 spec-distill 의 테스트 · 판 파일, 쉬운 말 측정 도구의 테스트를 경로 예약에 더한다
+- 바뀜: 바뀐 에픽 E11 「뺀다 (권장)」
+- 원문:
+  - 「뺀다 (권장)」
+
+### 2026-12-24 · E10 이 E9 의 뒤에 가게 하고, 엔진의 질문 재료에 기대던 reviewing-brief · context-build 의 구절과 README 를 범위와 경로 예약에 더한다
+- 바뀜: 바뀐 에픽 E10 「승인 — 계획 담당자에게」
+- 원문:
+  - 「승인 — 계획 담당자에게」
 
 ## 위험 번호표
 

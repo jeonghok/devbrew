@@ -134,7 +134,7 @@ l_proc_h="$(grep -n '^## 절차' "$SKILL" | head -1 | cut -d: -f1)"
 W_GATE="$(section '진입 게이트')"
 GATE_RUN="$(run_lines "$W_GATE")"
 branch_exits() {   # branch_exits <여는 if 정규식> → 그 분기 본문(fi 까지)에 exit 1 이 있는가
-  P="$1" awk '!inb && $0 ~ ENVIRON["P"] {inb=1; next} inb && /^fi$/ {exit} inb' <<<"$GATE_RUN" | grep -qE '^[[:space:]]*exit 1'
+  local body; body="$(P="$1" awk '!inb && $0 ~ ENVIRON["P"] {inb=1; next} inb && /^fi$/ {exit} inb' <<<"$GATE_RUN")" && grep -qE '^[[:space:]]*exit 1' <<< "$body"
 }
 branch_exits '^if \[ "\$gate_rc" -ne 0 \]' \
   && ok "진입 게이트: 구조 게이트 실패 분기가 실제로 멈춘다 (exit 1)" \
@@ -230,7 +230,7 @@ else no "프로필: brief 아닌 프로필을 경로로 댄다:$other"; fi
   && has "$W_PROC" '`$BUNDLE`' && has "$W_PROC" '`--log-file` = `$AUDIT`'; } \
   && ok "절차: 절차서를 읽고 슬롯(--doc=payload · 리뷰어 입력=번들 · 결정 기록=audit)을 댄다" \
   || no "절차: 절차서 참조 또는 이 자리의 슬롯 배정이 빠졌다"
-awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$PROF" | grep -qE '^decision_log:.*kind: audit_section' \
+prof_fm="$(awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$PROF")" && grep -qE '^decision_log:.*kind: audit_section' <<< "$prof_fm" \
   && ok "절차(사실): 프로필의 decision_log 가 실제로 audit_section 이다 — '--log-file = \$AUDIT' 가 참이다" \
   || no "절차(사실): 프로필 decision_log 가 audit_section 이 아니다 — SKILL 의 결정 기록 목적지가 거짓이 됐다"
 
@@ -306,15 +306,15 @@ has "$ALL" 'Claude 쪽 근거가 없다' \
   || ok "웹: 옛 「Claude 쪽 근거가 없다」 공시 없음 (양의 짝은 바로 위 새 공시)"
 fm_tools() { awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$1" | grep -E '^tools:' | head -1; }
 for a in doc-critic doc-recritic; do
-  fm_tools "$SD/agents/$a.md" | grep -qxE 'tools: Read, Grep, Glob' \
+  grep -qxE 'tools: Read, Grep, Glob' <<< "$(fm_tools "$SD/agents/$a.md")" \
     && ok "웹(사실): $a 의 tools 가 정확히 Read, Grep, Glob 이다 — 웹 없는 사본이라는 공시가 참이다" \
     || no "웹(사실): $a 의 tools 가 바뀌었다 — 「웹 없는 사본의 tools: 에 웹 도구가 없다」 공시가 거짓이 됐다"
 done
 web_tools="$(fm_tools "$SD/agents/doc-critic-web.md")"
-{ printf '%s\n' "$web_tools" | grep -qE '(^|[ ,])WebSearch(,|$)' && printf '%s\n' "$web_tools" | grep -qE '(^|[ ,])WebFetch(,|$)'; } \
+{ grep -qE '(^|[ ,])WebSearch(,|$)' <<< "$web_tools" && grep -qE '(^|[ ,])WebFetch(,|$)' <<< "$web_tools"; } \
   && ok "웹(사실): doc-critic-web 의 tools 에 WebSearch·WebFetch 가 있다 — Claude 쪽 웹 공시가 참이다" \
   || no "웹(사실): doc-critic-web 의 tools 에 웹 도구가 없다 — 「Claude 쪽 웹」 공시가 거짓이 됐다"
-awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$PROF" | grep -qxE 'web: true' \
+grep -qxE 'web: true' <<< "$prof_fm" \
   && ok "웹(사실): 프로필 brief.md 가 web: true — codex 러너가 이 자리에서 웹을 켠다" \
   || no "웹(사실): 프로필이 web: true 가 아니다 — 「스위치가 codex 웹을 끈다」 공시가 거짓이 됐다"
 
@@ -381,7 +381,7 @@ n_disp="$(section 'dispatch 블록' | grep -c '^```bash$' || true)"
 # 예외는 Agent 펜스 바로 앞의 등급 펜스 하나뿐이다(test_model_tier_sites.sh 가 그 자리를 잰다) — 상태를 읽지도
 # 쓰지도 않아 머리가 필요 없다. 꼴을 통째로 본다: 비지 않은 줄이 정확히 셋이고, 첫 줄은 `## 입력` 머리의 첫 줄(루트
 # 가드), 둘째는 등급 모듈 한 줄, 셋째는 알림 · 대체 줄. 다른 줄이 하나라도 붙으면 예외가 아니다 — 머리 대조로 간다.
-TIER_L2_RE='^tier_line="\$\(python3 "\$PR/scripts/model_tier\.py" tier [a-z]+\)" \|\| tier_line=""$'
+TIER_L2_RE='^tier_line="\$\(python3 "\$PR/scripts/model_tier\.py" tier [a-z]+ --leader "<리더 모델>"\)" \|\| tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름$'
 is_tier_block() {   # is_tier_block <블록 글> → 0 이면 등급 펜스
   local body n l1 l2 l3
   body="$(printf '%s\n' "$1" | grep -v '^[[:space:]]*$')"
@@ -431,12 +431,12 @@ drop_def="$(awk '/^drop_bundle\(\) \{/{f=1} f; f && /^\}$/{exit}' <<<"$GATE_RUN"
   && ok "진입 게이트: 번들 정리가 세 층이다 (지움 → 절단 → 공시·rc 1)" \
   || no "진입 게이트: 번들 정리의 층이 빠졌다 — 지우지 못한 직전 번들이 조용히 남는다"
 for pat in '^if \[ "\$gate_rc" -ne 0 \]' '^if \[ "\$vc_rc" -ne 0 \]'; do
-  P="$pat" awk '!inb && $0 ~ ENVIRON["P"] {inb=1; next} inb && /^fi$/ {exit} inb' <<<"$GATE_RUN" | grep -q '^[[:space:]]*drop_bundle' \
+  branch="$(P="$pat" awk '!inb && $0 ~ ENVIRON["P"] {inb=1; next} inb && /^fi$/ {exit} inb' <<<"$GATE_RUN")" && grep -q '^[[:space:]]*drop_bundle' <<< "$branch" \
     && ok "진입 게이트: 실패 분기($pat)가 직전 번들을 치운다" \
     || no "진입 게이트: 실패 분기($pat)가 직전 번들을 남긴다 — codex 게이트의 -s 검사가 그것을 이번 번들로 넘긴다"
 done
 BD_RUN="$(run_lines "$(section '번들')")"
-P='^if \[ "\$blob_rc" -ne 0 \]' awk '!inb && $0 ~ ENVIRON["P"] {inb=1; next} inb && /^fi$/ {exit} inb' <<<"$BD_RUN" | grep -q '^[[:space:]]*drop_bundle' \
+branch="$(P='^if \[ "\$blob_rc" -ne 0 \]' awk '!inb && $0 ~ ENVIRON["P"] {inb=1; next} inb && /^fi$/ {exit} inb' <<<"$BD_RUN")" && grep -q '^[[:space:]]*drop_bundle' <<< "$branch" \
   && ok "번들: 조립 실패 분기가 같은 세 층 정리를 부른다" \
   || no "번들: 조립 실패 분기가 세 층 정리를 부르지 않는다"
 

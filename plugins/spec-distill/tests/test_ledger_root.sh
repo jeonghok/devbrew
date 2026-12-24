@@ -70,10 +70,10 @@ assert_eq "$pr_rc" "2" "양성 대조: payload-root 도 rc 2"
 # ── 펜스 — RB · SR · finishing.md 의 상태 루트 호출은 모두 문서 변수를 넘기는 state-root-for (AC9) ──
 SD="$REPO_ROOT/plugins/spec-distill"
 SR="$SD/skills/spec-review/SKILL.md"; RB="$SD/skills/reviewing-brief/SKILL.md"
-FIN="$SD/skills/context-build/references/finishing.md"; RF="$SD/skills/intent-sync/SKILL.md"
+FIN="$SD/skills/context-build/references/finishing.md"
 
 note "== root_lock"
-# root_lock <RB> <SR> <FIN> <RF> → stdout 위반 줄(없으면 빈 값)
+# root_lock <RB> <SR> <FIN> → stdout 위반 줄(없으면 빈 값)
 root_lock() {
   python3 -I - "$@" <<'PY'
 import re, sys
@@ -95,31 +95,16 @@ for name, path in zip(("RB", "SR", "FIN"), sys.argv[1:4]):
                 bad.append("%s:%d: state-root-for 첫 인자가 문서 변수가 아니다(%s)" % (name, n, m.group(1)))
     if not FOR.search(text):
         bad.append("%s: state-root-for 호출이 없다" % name)
-# RF 예외: seed 경로를 cwd 에서 만든다(`$(pwd)/$SEED`) — 원장 뿌리도 cwd 레포의 것이라 맨 state-root 하나가 맞다.
-rf = open(sys.argv[4], encoding="utf-8").read().splitlines()
-section, hits = None, []
-for n, line in enumerate(rf, 1):
-    if line.startswith("## "):
-        section = line
-    if BARE.search(line):
-        hits.append((n, section))
-if len(hits) != 1:
-    bad.append("RF: 맨 state-root 호출이 정확히 하나가 아니다(%d)" % len(hits))
-for n, section in hits:
-    if section != "## 상태":
-        bad.append("RF:%d: 맨 state-root 호출이 「## 상태」 밖이다(%s)" % (n, section))
 print("\n".join(bad))
 PY
 }
-rl="$(root_lock "$RB" "$SR" "$FIN" "$RF")"
-assert_eq "$rl" "" "root_lock: RB · SR · finishing.md 는 문서 변수를 넘기는 state-root-for 만, RF 는 「## 상태」 의 맨 호출 하나만(RF 는 seed 경로를 cwd 에서 만들어(\$(pwd)/\$SEED) 원장 뿌리도 cwd 레포의 것이다)"
+rl="$(root_lock "$RB" "$SR" "$FIN")"
+assert_eq "$rl" "" "root_lock: RB · SR · finishing.md 는 문서 변수를 넘기는 state-root-for 만"
 for f in "$RB" "$SR" "$FIN"; do
   n="$(grep -c 'state_path.py" state-root-for' "$f" || true)"
   [ "${n:-0}" -ge 1 ] && ok "root_lock(양의 짝): ${f##*/plugins/spec-distill/} 에 state-root-for 가 ${n}번" \
     || no "root_lock(양의 짝): ${f##*/plugins/spec-distill/} 에 state-root-for 가 없다"
 done
-n="$(grep -c 'state_path.py" state-root --ensure)" || ROOT=""' "$RF" || true)"
-assert_eq "$n" "1" "root_lock(양의 짝): RF 에 맨 state-root 호출이 하나 있다"
 
 # ── 끝에서 끝 — 원장 열기 · 결정 줄 펜스 (AC10) ──
 fence() {   # fence <파일> <마커 이름> → 그 마커 사이 첫 bash 펜스 본문
@@ -152,7 +137,7 @@ for f in "$RB" "$SR"; do
   assert_eq "$n" "1" "ensure_lock: ${f##*/plugins/spec-distill/} 원장 열기 펜스가 --ensure 로 상태 루트를 보장한다"
 done
 ENSURE_SWALLOW='--ensure.*\|\|[[:space:]]*(true|:)([^[:alnum:]_]|$)'
-bad="$(grep -nE -e "$ENSURE_SWALLOW" "$RB" "$SR" "$RF" "$FIN" || true)"
+bad="$(grep -nE -e "$ENSURE_SWALLOW" "$RB" "$SR" "$FIN" || true)"
 assert_eq "$bad" "" "ensure_lock: --ensure 의 rc 를 || true · || : 로 삼키는 줄이 없다"
 for line in 'ROOT="$(python3 "$SD/scripts/state_path.py" state-root --ensure)" || :' \
             'ROOT="$(python3 "$SD/scripts/state_path.py" state-root --ensure)" || :; echo x' \
@@ -163,7 +148,7 @@ for line in 'ROOT="$(python3 "$SD/scripts/state_path.py" state-root --ensure)" |
   [ -n "$(printf '%s\n' "$line" | grep -E -e "$ENSURE_SWALLOW")" ] && ok "ensure_lock(양성 대조): 「${line}」 를 잡는다" \
     || no "ensure_lock(양성 대조): 「${line}」 를 못 잡는다"
 done
-for line in "$(grep -m1 -e '--ensure)" || ROOT=""' "$RF")" 'ROOT="$(python3 "$SD/scripts/state_path.py" state-root --ensure)" || ROOT=""'; do
+for line in 'ROOT="$(python3 "$SD/scripts/state_path.py" state-root --ensure)" || ROOT=""'; do
   [ -n "$line" ] && [ -z "$(printf '%s\n' "$line" | grep -E -e "$ENSURE_SWALLOW")" ] && ok "ensure_lock(음성 대조): 「${line}」 는 잡지 않는다" \
     || no "ensure_lock(음성 대조): 「${line}」 를 잘못 잡는다(또는 지금 문서에 그 줄이 없다)"
 done

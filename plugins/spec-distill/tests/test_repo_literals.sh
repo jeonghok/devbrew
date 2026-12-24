@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R5 AC29 — 지휘자 skill · reference · 새 스크립트 · 통합 리뷰어에 레포 전용 리터럴(기본 브랜치 이름 · 브랜치 접두 ·
+# R5 AC29 — 리더 skill · reference · 새 스크립트 · 통합 리뷰어에 레포 전용 리터럴(기본 브랜치 이름 · 브랜치 접두 ·
 # 레포 구조 경로 · 모델 이름)이 없다. 외부 도구 기본 경로와 자기 상태 경로는 repo_defaults.py 상수에만 있다.
 # 이빨은 변이로 잰다 — 표기 · 값 · 위치 · 부정문 네 축, 그리고 대상 하나하나가 실제로 읽히는지.
 # 알려진 한계(리뷰가 본다): 문자열 이어 붙이기(`"ori" + "gin/main"`) · 쪼갠 경로 조각 · main/master 가 아닌 다른
@@ -18,7 +18,7 @@ SD="$ROOT/plugins/spec-distill"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
-TARGETS="skills/epic-conductor/SKILL.md references/conducting.md references/conducting-step-1.md references/conducting-step-2.md references/conducting-step-3.md references/conducting-step-4.md references/conducting-step-5.md references/conducting-step-6.md references/conducting-step-7.md references/conducting-resume.md references/conducting-team.md references/conducting-manual.md references/conductor-dispatch.md references/conductor-remote.md scripts/merge_check.py scripts/conductor_ledger.py agents/integration-reviewer.md agents/relay-checker.md skills/intent-sync/SKILL.md skills/context-build/SKILL.md skills/context-build/references/finishing.md skills/roadmap-draft/SKILL.md skills/roadmap-draft/references/pr-merge.md skills/context-build/references/state-file.md skills/spec-review/SKILL.md references/redecompose.md scripts/control_plane.py scripts/state_path.py scripts/roadmap_status.py scripts/walk_table.py scripts/conductor_branch.py scripts/conductor_status.py scripts/leader_seat.py references/conductor-state-branch.md skills/epic-conductor/references/qg-review.md skills/epic-conductor/references/merge-prep.md scripts/merged_pr_range.py scripts/conductor_sync.py scripts/conductor_toc.py scripts/conductor_note.py scripts/merge_prep.py scripts/pr_confirm.py"
+TARGETS="skills/epic-conductor/SKILL.md references/conducting.md references/conducting-step-1.md references/conducting-step-2.md references/conducting-step-3.md references/conducting-step-4.md references/conducting-step-5.md references/conducting-step-6.md references/conducting-step-7.md references/conducting-resume.md references/conducting-team.md references/conducting-manual.md references/conductor-dispatch.md references/conductor-remote.md scripts/merge_check.py scripts/conductor_ledger.py agents/integration-reviewer.md skills/intent-sync/SKILL.md skills/context-build/SKILL.md skills/context-build/references/finishing.md skills/roadmap-draft/SKILL.md skills/roadmap-draft/references/pr-merge.md skills/context-build/references/state-file.md skills/spec-review/SKILL.md references/redecompose.md scripts/control_plane.py scripts/state_path.py scripts/roadmap_status.py scripts/walk_table.py scripts/conductor_branch.py scripts/conductor_status.py scripts/leader_seat.py references/conductor-state-branch.md skills/epic-conductor/references/qg-review.md skills/epic-conductor/references/merge-prep.md scripts/merged_pr_range.py scripts/conductor_sync.py scripts/conductor_toc.py scripts/conductor_note.py scripts/merge_prep.py"
 if [ "${1:-}" = "--emit-scanned" ]; then  # test_conducting_lock_targets.sh 가 읽는다 — 대상 목록(레포 상대경로)
   for t in $TARGETS; do printf 'plugins/spec-distill/%s\n' "$t"; done
   exit 0
@@ -224,16 +224,15 @@ RF_T=skills/intent-sync/SKILL.md
 shape_mut "$RF_T" 's/ || IDIR=""$//' "rc 확인 꼴이 아니다" "rc 확인 지움"
 shape_mut "$RF_T" '/^\[ -n "\$IDIR" \]/d' "빈 값을 확인하지 않는다" "빈 값 확인 지움"
 shape_mut "$RF_T" 's/^\[ -n "\$IDIR" \] || .*$/[ -n "$IDIR" ] || true/' "비면 셸을 멈추지 않는다" "빈 값 확인을 || true 로"
-shape_mut "$RF_T" 's/^\(python3 .*repo_defaults\.py" check-path intent_dir "\$AUDIT"\) || .*$/\1/' "거부되어도 셸을 멈추지 않는다" "handoff check-path 의 rc 처리 지움"
-shape_mut "$RF_T" 's/^\(python3 .*repo_defaults\.py" check-path intent_dir "\$AUDIT"\) || .*$/\1 || true/' "거부되어도 셸을 멈추지 않는다" "handoff check-path 를 || true 로"
-shape_mut "$RF_T" '/repo_defaults\.py" check-path intent_dir "\$AUDIT"/d' "경로 \$AUDIT 를 add 앞에서 판정하지 않는다" "handoff 펜스의 AUDIT 판정 지움"
-shape_mut "$RF_T" 's/^python3 \(.*repo_defaults\.py" check-path intent_dir "\$AUDIT"\)/# \1/' "경로 \$AUDIT 를 add 앞에서 판정하지 않는다" "handoff 펜스의 AUDIT 판정을 주석으로"
-shape_mut "$RF_T" '/repo_defaults\.py" check-path intent_dir /d' "check-path · roadmap-check 를 부르지 않는다" "handoff 펜스의 판정 줄 둘 다 지움"
-shape_mut "$RF_T" '/repo_defaults\.py" check-path intent_dir "\$SEED"/d' "경로 \$SEED 를 add 앞에서 판정하지 않는다" "handoff 펜스의 SEED 판정 지움"
-shape_mut "$RF_T" '/^git add -- "\$AUDIT"/{h;s/.*/AUDIT="$SEED"/;G;}' "git add 경로 \$AUDIT 를 판정 뒤 다시 대입한다" "handoff 펜스의 판정과 add 사이 AUDIT 재대입"
-shape_mut "$RF_T" '/^git add -- "\$AUDIT"/{h;s/.*/AUDIT="$(printf %s x)"/;G;}' "git add 경로 \$AUDIT 를 판정 뒤 다시 대입한다" "handoff 펜스의 판정과 add 사이 AUDIT 명령 치환 재대입"
+# 걸음 5 의 기록 커밋 블록(`record-commit`) — 판정은 `check-path intent_dir "$RECORD"` 한 줄, add 는 `$RECORD` 한 경로
+shape_mut "$RF_T" 's/^\(python3 .*repo_defaults\.py" check-path intent_dir "\$RECORD"\) || .*$/\1/' "거부되어도 셸을 멈추지 않는다" "기록 커밋 check-path 의 rc 처리 지움"
+shape_mut "$RF_T" 's/^\(python3 .*repo_defaults\.py" check-path intent_dir "\$RECORD"\) || .*$/\1 || true/' "거부되어도 셸을 멈추지 않는다" "기록 커밋 check-path 를 || true 로"
+shape_mut "$RF_T" '/repo_defaults\.py" check-path intent_dir "\$RECORD"/d' "check-path · roadmap-check 를 부르지 않는다" "기록 커밋 펜스의 RECORD 판정 지움"
+shape_mut "$RF_T" 's/^python3 \(.*repo_defaults\.py" check-path intent_dir "\$RECORD"\)/# \1/' "check-path · roadmap-check 를 부르지 않는다" "기록 커밋 펜스의 RECORD 판정을 주석으로"
+shape_mut "$RF_T" '/^git add -- "\$RECORD"/{h;s/.*/RECORD="$name"/;G;}' "git add 경로 \$RECORD 를 판정 뒤 다시 대입한다" "기록 커밋 펜스의 판정과 add 사이 RECORD 재대입"
+shape_mut "$RF_T" '/^git add -- "\$RECORD"/{h;s/.*/RECORD="$(printf %s x)"/;G;}' "git add 경로 \$RECORD 를 판정 뒤 다시 대입한다" "기록 커밋 펜스의 판정과 add 사이 RECORD 명령 치환 재대입"
 rf_pre="$T/shape-pre-$(basename "$RF_T")"
-sed '/check-path intent_dir "\$AUDIT"/{h;s/.*/AUDIT="$SEED"/;G;}' "$SD/$RF_T" > "$rf_pre"
+sed '/check-path intent_dir "\$RECORD"/{h;s/.*/RECORD="$name"/;G;}' "$SD/$RF_T" > "$rf_pre"
 if cmp -s "$SD/$RF_T" "$rf_pre"; then no "음성 대조(판정 앞 대입): 사본이 그대로다 — 판정이 공허하다"
 else
   case "$(shape "$rf_pre")" in *"다시 대입한다"*|*"판정하지 않는다"*) no "음성 대조(판정 앞 대입): 판정 앞의 대입을 잘못 잡는다" ;;

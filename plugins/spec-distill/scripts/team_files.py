@@ -238,7 +238,12 @@ _END_PREFIX = "끝 — "
 END_EMPTY = "「끝」 줄에 커밋 글이 없다"   # 이 사유가 있으면 「끝」 줄은 있되 읽을 커밋이 없다(job_results 가 「끝 줄이 없다」 를 덧내지 않는다)
 END_PREFIX = _END_PREFIX
 _TASK_BLOCKED = "막힘"
-_MACHINE_PREFIXES = (workflow_superpowers.RULING_MARK, "규칙 반증:", "산출물:")
+SEEN_PREFIX = "본 실패:"   # 담당자가 적은 줄이다 — 기계가 확인한 것이 아니다
+ANSWER_PREFIX = "미리 받은 답:"   # `미리 받은 답: <자리> — <답>`
+NOTHING = "없음"   # 위 두 줄의 값이 이것뿐이면 그 줄이 없는 것과 같다
+SEEN_UNREAD = "「본 실패」 줄에 이름이 없어 읽지 않았다"   # 이 둘은 거절 사유가 아니라 알림이다(AC44)
+ANSWER_UNREAD = "「미리 받은 답」 줄의 꼴이 달라 읽지 않았다(`미리 받은 답: <자리> — <답>`): %s"
+_MACHINE_PREFIXES = (workflow_superpowers.RULING_MARK, "규칙 반증:", "산출물:", SEEN_PREFIX, ANSWER_PREFIX)
 NO_HEAD = "머리(첫 줄 `---`)가 없다"
 OPEN_HEAD = "머리가 닫히지 않았다(`---` 줄이 하나뿐이다)"
 TASK_SHAPE = "Task 줄 꼴이 아니다(Task <n>/<전체>: 끝|막힘 — <커밋>)"
@@ -259,6 +264,9 @@ class Result:
     rulings: list = field(default_factory=list)
     refutes: list = field(default_factory=list)
     outputs: list = field(default_factory=list)
+    seen: list = field(default_factory=list)      # 「본 실패」 줄마다 머리 뒤의 글
+    answers: list = field(default_factory=list)   # 「미리 받은 답」 줄마다 머리 뒤의 글(`<자리> — <답>` 전체)
+    unread: list = field(default_factory=list)    # 꼴이 틀려 읽지 않은 그 두 줄의 알림 글(`알림: ` 없이) — problems 가 아니다
     end: Optional[str] = None
     machine_text: str = ""
     problems: list = field(default_factory=list)
@@ -346,7 +354,7 @@ def _commit(meta: dict, key: str) -> Optional[str]:
 
 
 def parse_result(text: str) -> Result:
-    """결과 파일 글 → Result. 던지지 않는다 — 읽지 못한 것은 problems 에 한 줄씩 적는다."""
+    """결과 파일 글 → Result. 던지지 않는다 — 읽지 못한 것은 problems 에 한 줄씩 적는다(꼴이 틀린 본 실패 · 미리 받은 답 줄은 unread)."""
     r = Result()
     meta, rest, why, dups = _split_head(text)
     if why:
@@ -395,6 +403,19 @@ def parse_result(text: str) -> Result:
                 r.outputs.append(value)
             else:
                 r.problems.append("산출물 줄의 경로가 비었다")
+        elif line.startswith(SEEN_PREFIX):
+            value = line[len(SEEN_PREFIX):].strip()
+            if not value:
+                r.unread.append(SEEN_UNREAD)
+            elif value != NOTHING:
+                r.seen.append(value)
+        elif line.startswith(ANSWER_PREFIX):
+            value = line[len(ANSWER_PREFIX):].strip()
+            place, sep, answer = value.partition(" — ")
+            if sep and place.strip() and answer.strip():
+                r.answers.append(value)
+            elif value != NOTHING:
+                r.unread.append(ANSWER_UNREAD % line)
     return r
 
 

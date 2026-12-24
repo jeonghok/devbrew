@@ -10,8 +10,8 @@
 entry 의 마지막 줄은 `bundle-entry: PROCEED <정답 출처 절대경로 또는 ->` 이거나 `bundle-entry: REFUSE` 다.
 `--bundle` 이 있으면 PROCEED 바로 앞 줄이 `번호 대조 경고 <N>개` 다. `--bundle` 은 리뷰어에게 가지 않는다 —
 그 값이 설계문서 frontmatter `source_intent`(옛 기록은 옛 머리 키) 와 같은 파일인지 확인하고 진입 대조 · 로드맵 위치의 입력이 된다.
-team 형식(AC16): 과제 파일(머리 `type: job`)을 받으면 진입 번호 대조는 같은 폴더의 번호 파일로 하고
-(번호 파일이 없는 단순 작업은 건너뜀 한 줄), 경고 수 앞에 리뷰어의 정답 출처 알림(TEAM_NOTICE) 한 줄을 낸다.
+team 형식(AC16): 과제 파일(머리 `type: job`)을 받으면 진입 번호 대조는 같은 폴더의 번호 파일로 한다
+(번호 파일이 없는 단순 작업은 건너뜀 한 줄).
 neighbors 는 정답 출처가 에픽 묶음 · 과제 파일이 아니거나 그 에픽이 로드맵에 없으면 아무것도 내지 않는다.
 team 형식 로드맵에서 이웃의 결정은 그 과제 INTENT.md 의 `## 결정 기록` 줄 그대로다 — `- <종류> · <날짜> · 「…」` 꼴이고
 넘김 확인만 `- 넘김 확인 · <준 에픽> · <8자> · <근거>`(날짜 칸 없음)다. 과제 파일이 없거나 칸을 읽지 못하면 「셀 수 없음」 줄이다.
@@ -37,9 +37,6 @@ from roadmap_model import FormatError, frontmatter, section_body, unquote  # noq
 
 KINDS = ("epic-bundle",) + legacy_names.kinds(legacy_names.CONTEXT_BRIEF)
 JOB_KIND = "job"
-TEAM_NOTICE = ("[spec-distill] team 형식 — 리뷰어가 번호 항목(%s)과 원자료(%s)를 정답으로 읽지 못한다. "
-               "리뷰어에게 가는 정답 출처는 %s 하나다."
-               % (team_layout.SOURCES_FILE, team_layout.original_rel(), team_layout.INTENT_FILE))
 TASK_SKIP = "번호 대조 건너뜀 — 번호 파일이 없는 과제다(단순 작업)."
 DECISION_LINE_RE = re.compile(r"- (?:[BU]\d+ · 결정 · |D\d+\.\d+ · )")
 REJECTED_HEAD = "이 설계가 받지 않기로 한 번호(번호 대조의 기각)"
@@ -91,7 +88,7 @@ def entry(spec: str, bundle: str, root: str) -> list:
     if kind == JOB_KIND:
         text, warnings, ask = _job_coverage(bpath, unquote(bmeta.get("kind", "")), spath)
         return [text] + (["질문 줄: " + ask] if ask else []) + [
-            TEAM_NOTICE, "번호 대조 경고 %d개" % warnings, "bundle-entry: PROCEED %s" % bpath]
+            "번호 대조 경고 %d개" % warnings, "bundle-entry: PROCEED %s" % bpath]
     result = cbc.coverage(bpath, spath)
     ask = cbc.short_line(result)
     return [cbc.render(result)] + (["질문 줄: " + ask] if ask else []) + [
