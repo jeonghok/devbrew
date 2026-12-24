@@ -15,9 +15,9 @@ source_brief: docs/superpowers/intent/2026-12-23-single-spec-conductor-context.m
   - 한다: 하나짜리 로드맵 만들기와 넘기는 자리 셋(설계 §1 · §2), 미룬 것을 모아 정하고 넘긴 일을 확인하는 끝내기 관문(§3), 이미 묻힌 15줄 정리(§4), 지휘 로드맵 E5 범위 수정(§5)
   - 안 한다: 새 형식(layout: team)으로 옮기기(#499), 하나짜리 일에서 담당자 · 머지 전 확인 · 머지 뒤 정리 줄이기
 - 의존: 없음
-- 브랜치: feature/single-spec-conductor
+- 브랜치: feature/single-spec-conductor, feature/single-spec-conductor-entry
 - 묶음: 없음
-- 경로 예약: plugins/spec-distill/scripts/single_roadmap.py, plugins/spec-distill/skills/context-build/references/finishing.md, plugins/spec-distill/skills/context-build/references/worktree-entry.md, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md, plugins/spec-distill/skills/intent-sync/SKILL.md, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/references/proceed-gate.md, plugins/spec-distill/references/conducting-step-3.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/references/conducting-step-6.md, plugins/spec-distill/references/conducting-step-7.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/redecompose.md, plugins/spec-distill/references/roadmap-ontology.md, plugins/spec-distill/references/brief-handoff.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/check_bundle_coverage.py, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/README.md, shared/settings/roadmap_model.py
+- 경로 예약: plugins/spec-distill/scripts/single_roadmap.py, plugins/spec-distill/skills/context-build/references/finishing.md, plugins/spec-distill/skills/context-build/references/worktree-entry.md, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md, plugins/spec-distill/skills/intent-sync/SKILL.md, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/references/proceed-gate.md, plugins/spec-distill/references/conducting-step-3.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/references/conducting-step-6.md, plugins/spec-distill/references/conducting-step-7.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/redecompose.md, plugins/spec-distill/references/roadmap-ontology.md, plugins/spec-distill/references/brief-handoff.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/check_bundle_coverage.py, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/README.md, shared/settings/roadmap_model.py, plugins/spec-distill/scripts/deferral.py, plugins/spec-distill/references/deferrals.md, plugins/spec-distill/references/single-roadmap.md
 - spec: docs/superpowers/specs/2026-12-23-single-spec-conductor-design.md
 - 발화: S1
 - 항목: C1
@@ -39,6 +39,11 @@ source_brief: docs/superpowers/intent/2026-12-23-single-spec-conductor-context.m
 ### 2026-12-23 · 처음 로드맵
 - 원문:
   - 「리더로 — 로드맵 PR 머지까지」
+
+### 2026-12-23 · E1 의 PR 을 둘로 나눠 둘째 브랜치를 더하고 새 파일 셋을 경로 예약에 더한다 — 미룬 것 정하기를 먼저, 하나짜리 일의 리더 길을 뒤에 머지한다. 범위 · 의존은 그대로
+- 바뀜: 바뀐 에픽 E1 「둘로」
+- 원문:
+  - 「둘로」
 
 ## 위험 번호표
 
