@@ -51,6 +51,16 @@ assert_eq "$(js "$T/s.json" "(r['jobs'], r['job_notes'])")" "([], [])" "과제: 
 assert_eq "$RC" "0" "과제: 처음 상태의 종료 코드 0(아래 「종료 코드 그대로」 단언의 바탕)"
 n_blocks="$(js "$T/s.json" "len(r['blocks'])")"
 
+# ── 따로 선 원격 브랜치(머지 순서 목록)는 과제도 알림도 더하지 않는다 ──────
+cp "$T/s.json" "$T/before.json"
+printf '| PR | 세션 | 테스트 | 이유 |\n|---|---|---|---|\n' > "$T/order.md"
+ob="$(g hash-object -w "$T/order.md")" && ot="$(printf '100644 blob %s\tmerge-order.md\n' "$ob" | g mktree)" \
+  && oc="$(g commit-tree "$ot" -m "머지 순서 목록")" && g push -q origin "${oc}:refs/heads/merge-order" && g fetch -q origin && again || failed "merge-order"
+assert_eq "$(g rev-parse refs/remotes/origin/merge-order)" "$oc" "따로 선 브랜치: 원격 브랜치가 섰다(아래 단언이 공허하지 않다)"
+assert_eq "$RC · $(python3 -I -c 'import json, sys
+a, b = (json.load(open(p, encoding="utf-8")) for p in sys.argv[1:])
+print(sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k)))' "$T/before.json" "$T/s.json")" "0 · []" "따로 선 브랜치: 상태 보고가 그대로다"
+
 # ── 브랜치 끝에만 있는 과제 폴더 ───────────────────────────────────────────
 newjob fix-typo fix/typo && g push -q origin fix/typo && again || failed "fix/typo"
 assert_eq "$(jobs)" "[('fix-typo', '진행 중', 'fix/typo')]" "AC14: 브랜치 끝에만 있는 과제 폴더를 찾는다"

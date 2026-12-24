@@ -15,6 +15,7 @@ GitHub Flow. `main`에서 분기, PR로 merge back. 상세는 `docs/git-workflow
 - Commit: Conventional Commits (`<type>(<scope>): <description>`)
 - 언어: 커밋 메시지의 설명과 PR 본문은 한국어로 쓴다. `type`·`scope` 는 영어다(예: `fix(qg): 범위 경고를 쉬운 말로`). 다른 레포는 그 레포의 규칙을 따른다.
 - PR: merge commit, `docs/git-workflow/pr-process.md` 참고
+- 머지 순서: 전체 테스트를 시작하기 전과 머지하기 전에 `merge-order` 브랜치의 순서 목록을 본다. 보는 법과 전체 테스트를 건너뛰는 기준은 [`merge-order.md`](plugins/spec-distill/references/merge-order.md) 에 있다.
 - project-init 훅이 브랜치 이름 · 커밋 꼴을 확인해 알린다(막지 않는다)
 
 ## 플러그인

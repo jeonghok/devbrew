@@ -38,6 +38,8 @@ EOF
 
 ## Merge Strategy
 
+전체 테스트를 시작하기 전과 머지하기 전에 `merge-order` 브랜치의 순서 목록을 본다. 보는 법 · 앞지르기 · 머지 뒤 확인은 [`merge-order.md`](../../plugins/spec-distill/references/merge-order.md) 에 있다.
+
 Default: **merge commit**
 
 | Strategy | When to use |
@@ -52,12 +54,12 @@ Default: **merge commit**
 
 1. 브랜치에서는 `plugins/<X>/CHANGELOG.md` 의 `## [Unreleased]` 에만 적는다.
 2. PR 브랜치에서 `python3 tools/release/merge_pr.py --sync` 를 돌린다. main 을 합치고 CHANGELOG 와 판 줄을 맞춘다. 커밋이 생겼으면 올린다(push). 거절되면 덮어쓰지 않고 멈춘다.
-3. 올린 그 커밋으로 전체 테스트를 돌린다.
+3. 올린 그 커밋으로 전체 테스트를 돌린다. 앞서 새 실패 없이 끝난 전체 테스트가 있으면 [`merge-order.md`](../../plugins/spec-distill/references/merge-order.md) 의 「건너뛰기 기준」 으로 다시 돌릴지 정한다.
 4. `python3 tools/release/merge_pr.py <PR> --bump <X>=<major|minor|patch>` 로 머지한다. 바뀐 플러그인마다 `--bump` 를 하나씩 준다.
 
 | 멈춘 이유 | 할 일 |
 |---|---|
-| main 이 앞서 있다 | 2 부터 다시 한다. 전체 테스트도 다시 돌린다 |
+| main 이 앞서 있다 | 2 부터 다시 한다. 전체 테스트를 다시 돌릴지는 3 의 기준으로 정한다 |
 | `--sync` 가 충돌한 파일을 댄다 | `git merge origin/main` 으로 손으로 풀어 커밋한 뒤 2 부터 |
 | `--bump` 가 모자라거나 남는다 | 알린 플러그인과 파일을 보고 `--bump` 를 고친다 |
 | CHANGELOG 맨 위에 이 PR 의 절이 없거나, 비었거나, main 에 남은 그대로다 | 바뀐 것을 `## [Unreleased]` 에 적어 커밋한 뒤 2 부터 |
