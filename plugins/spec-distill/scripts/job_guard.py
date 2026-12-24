@@ -57,6 +57,8 @@ RECORD_REVERTED = ("과제 파일 %s 의 결정 기록 앞 줄을 커밋 %s 가 
 RECORD_UNPLACED = ("과제 파일 %s 의 결정 기록 앞 줄을 바꾸거나 지운 커밋이 있었으나 끝에 남은 변경이 없다(어느 커밋인지는 정하지 못했다 — %s) — 받았다")
 PAST_MANY = "합친 자리(merge-base)가 여럿인 커밋을 지났다"   # RECORD_UNPLACED 의 까닭 둘
 PAST_UNREAD = "과제 파일을 읽지 못한 커밋을 지났다"   # FIELD_UNPLACED 의 까닭이기도 하다
+UNSEEN = "과제 파일 %s 를 커밋 %s 에서 읽지 못했다 — 그 사이 칸이나 결정 기록이 바뀌었는지는 확인하지 못했다"
+UNSEEN_SPLIT, UNSEEN_GIT = "칸으로 가르지 못함", "git 이 파일 내용을 읽지 못함"   # UNSEEN 의 커밋마다 붙는 까닭 둘
 
 NO_BASE = "기본 브랜치와 합친 자리(merge-base)를 읽지 못해 지킬 파일 셋을 세지 못했다"
 UNREAD = "지킬 파일 셋을 세지 못했다 — 읽지 못한 것: %s"
@@ -217,6 +219,7 @@ class _Versions:
     def __init__(self, git, path: str):
         self.git, self.path, self.cache = git, path, {}
         self.gone, self.kept = {}, {}   # 판마다 한 번 — 과제 파일이 없다고 확인됐나 · 이어받은 판(carried)
+        self.unsplit = set()   # 글은 읽혔으나 칸으로 가르지 못한 판
 
     def at(self, rev: str):
         if rev not in self.cache:
@@ -225,6 +228,7 @@ class _Versions:
                 self.cache[rev] = None if text is None else _split(text)
             except ValueError:
                 self.cache[rev] = None
+                self.unsplit.add(rev)
         return self.cache[rev]
 
     def field(self, rev: str, name: str):
@@ -244,6 +248,18 @@ class _Versions:
         gone = self.at(rev) is None and self.git.absent(rev, self.path)
         del self.git.failures[known:]
         return gone
+
+    def unseen(self, mine: list, parents: dict) -> list:
+        """mine(새 것부터) 가운데 과제 파일을 읽지 못한 커밋 — 「<커밋>(<까닭>)」, 오래된 것부터. 없다고 확인된 판은 들지 않는다.
+        어느 부모의 파일을 그대로 가진 merge 는 과제 파일을 건드리지 않은 것이라 들지 않는다(견주지 못하면 든다)."""
+        out = []
+        for c in reversed(mine):
+            if self.at(c) is not None or self.missing(c):
+                continue
+            if len(parents[c]) >= 2 and any(self.git.diff_names(p, c, [self.path]) == (0, []) for p in parents[c]):
+                continue
+            out.append("%s(%s)" % (_short(c), UNSEEN_SPLIT if c in self.unsplit else UNSEEN_GIT))
+        return out
 
     def carried(self, rev: str, parents: dict):
         """그 커밋의 판 — 과제 파일이 없는 자기 커밋이면 지우기 직전 판(§8.2), 정하지 못하면 None. merge 는 파일이 없는
@@ -465,6 +481,9 @@ def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list,
     parents = {commit: ps for commit, _names, ps in rows}
     mine = [commit for commit, names, ps in rows if len(ps) >= 2 or path in names]   # 새 것부터
     versions = _Versions(git, path)
+    unseen = versions.unseen(mine, parents)
+    if unseen:   # 읽지 못한 커밋이 고친 것은 되돌림 알림이 말하지 못한다 — 읽지 못했다는 사실만 알린다
+        out.notes.append(UNSEEN % (path, " · ".join(unseen)))
     mains = _sides(versions, git.merge_bases(tip, main) or [])
     if len(mains) > 1:   # 끝 판과 기준보다 먼저 본다 — 뒤에 보면 과제 파일을 지운 끝 판의 답이 git 이 고른 합친 자리에 따라 갈린다
         out.unknown.append(RECORD_UNSURE % (path, len(mains), " · ".join(_short(b) for b, _rec in mains)))
