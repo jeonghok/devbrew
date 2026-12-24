@@ -464,7 +464,7 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
             unread.add(c)
             continue
         bad[c] = broke(c, [] if got is None else got[1], mains) is not None
-        across = across or (after_unread and bad[c] != was_bad)
+        across = across or (after_unread and got is not None and bad[c] != was_bad)   # 과제 파일을 지운 커밋은 분명하다
         if bad[c] and first is None:
             first = c
         elif was_bad and not bad[c]:

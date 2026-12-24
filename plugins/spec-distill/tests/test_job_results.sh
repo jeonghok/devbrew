@@ -1207,6 +1207,9 @@ refused u-stay "읽지 못한 커밋 뒤에 남은 갈라진 자리 줄의 고�
 nb u-blur "$P0" && crack && rset "$FA 고침" "$FB" && nc "머리를 깨뜨리며 고침" && mend && nc "머리만 되돌림" && rset "$FA" "$FB" && nc "기록을 되돌림" || no "변이 브랜치 n-u-blur 를 만들지 못했다"
 took u-blur "머리를 깨뜨린 커밋이 갈라진 자리 줄도 고치고 뒤에 저마다 되돌림"
 assert_contains "$(record_note)" "바꾸거나 지운 커밋이 있었으나 끝에 남은 변경이 없다(어느 커밋인지는 정하지 못했다 — 과제 파일을 읽지 못한 커밋을 지났다)" "AC47: 읽지 못한 커밋을 사이에 두고 바뀜 — 커밋을 대지 않고 까닭을 말한다"
+nb u-rec-gap "$P0" && crack && rset "$FA 고침" "$FB" && nc "머리를 깨뜨리며 고침" && put docs/rec-gap.txt "다른 일" && nc "무관한 커밋" && mend && nc "머리만 되돌림" && rset "$FA" "$FB" && nc "기록을 되돌림" || no "변이 브랜치 n-u-rec-gap 을 만들지 못했다"
+took u-rec-gap "머리를 깨뜨린 커밋이 갈라진 자리 줄도 고치고 무관한 커밋 뒤에 저마다 되돌림"
+assert_contains "$(record_note)" "바꾸거나 지운 커밋이 있었으나 끝에 남은 변경이 없다(어느 커밋인지는 정하지 못했다 — 과제 파일을 읽지 못한 커밋을 지났다)" "AC47: 읽지 못한 커밋 뒤에 무관한 커밋이 끼어도 커밋을 대지 않고 까닭을 말한다"
 # 가운데 커밋의 과제 파일 객체를 읽지 못한다 — 알림만 가르는 자리라 판정은 그대로 받음이다. 객체는 그 브랜치만 받은 따로 둔 클론에서 지운다
 # (이 레포의 객체는 git 이 배경에서 pack 으로 옮길 수 있어, 클론의 pack 을 낱개로 풀고 하나를 지운다)
 nb u-lost "$P0" && rset "$FA 잠깐 고침" "$FB" && nc "고침" && LX="$(g rev-parse HEAD)" && rset "$FA" "$FB" && nc "되돌림" && LY="$(g rev-parse HEAD)" || no "변이 브랜치 n-u-lost 를 만들지 못했다"
@@ -1239,6 +1242,8 @@ assert_eq "$(field_notes)" "$(back_past "목표")" "AC49: 읽지 못한 커밋 �
 nb u-gone "$P0" && crack && nc "머리를 깨뜨림" && g rm -q -- "$I1" && nc "과제 파일 지움" && FX="$(g rev-parse HEAD)" && orig && nc "되살림" && FY="$(g rev-parse HEAD)" || no "변이 브랜치 n-u-gone 을 만들지 못했다"
 took u-gone "머리를 깨뜨린 뒤 과제 파일을 지웠다 되살림"
 assert_eq "$(field_notes)" "$(back_by "$FX" "$FY" "머리" "목표" "지시 원문" "하지 않을 것")" "AC49: 읽지 못한 커밋 뒤에 과제 파일을 지움 — 지운 커밋은 분명하므로 번호를 댄다"
+assert_contains "$(record_note)" "결정 기록 앞 줄을 커밋 ${FX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${FY:0:8})" "AC47: 읽지 못한 커밋 뒤에 과제 파일을 지움 — 결정 기록 알림도 지운 커밋과 되살린 커밋을 댄다"
+assert_eq "$(unread_note)" "$(unread_at "$(g rev-parse "$FX~1")" head)" "AC50: 과제 파일을 지운 커밋은 읽지 못한 커밋이 아니다 — 머리를 깨뜨린 커밋만 댄다"
 # 머리와 함께 고친 것을 한 커밋이 함께 되돌림 — 되돌림 알림은 고친 것을 알 수 없어 나오지 않고, 읽지 못한 커밋이 있다는 알림이 그 자리를 말한다(AC50)
 nb u-one-goal "$P0" && crack && goal && nc "머리를 깨뜨리며 목표도 고침" && FX="$(g rev-parse HEAD)" && orig && nc "둘을 함께 되돌림" || no "변이 브랜치 n-u-one-goal 을 만들지 못했다"
 took u-one-goal "머리와 목표를 한 커밋이 고치고 한 커밋이 되돌림"
