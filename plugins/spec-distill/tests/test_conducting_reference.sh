@@ -263,7 +263,9 @@ assert_eq "$(chain "${REFRESH} --epic <에픽>\` 으로 PR 캐시를 새로 채�
 # 걸음 5 의 스위트 대조 글은 머지 준비 담당자 틀의 「맡는 일 — 처음」 에 산다(설계 §4)
 MP="$SD/skills/epic-conductor/references/merge-prep.md"
 MP_FIRST="$([ -f "$MP" ] && awk '$0=="## 맡는 일 — 처음"{f=1;next} f&&/^## /{exit} f' "$MP")"
-assert_contains "$MP_FIRST" '그 답을 인자로 붙여 이 대조를 다시 돌리고(`… --keep-merged --test-command "<명령>"`' "머지 준비 틀(rc 6): 사용자 답은 merge_check 의 --test-command 인자로 그 호출에만 넘긴다"
+assert_contains "$MP_FIRST" '그 답을 인자로 붙여 이 대조를 다시 돌리고(`… --keep-merged{{구현 결과 인자}} --test-command "<명령>"`' "머지 준비 틀(rc 6): 사용자 답은 merge_check 의 --test-command 인자로 그 호출에만 넘긴다"
+MP_AGAIN="$([ -f "$MP" ] && awk '$0=="## 맡는 일 — 다시 대조"{f=1;next} f&&/^## /{exit} f' "$MP")"
+for m in "$MP_FIRST" "$MP_AGAIN"; do assert_contains "$m" "실패 항목과 글자가 같지 않은 것" "머지 준비 틀(AC46): 두 모드 모두 대조와 글자가 같지 않은 본 실패를 적게 한다"; done
 assert_contains "$MP_FIRST" "답은 기계 상태에 적지 않는다" "머지 준비 틀(rc 6): 답을 기계 상태에 적지 않는다"
 assert_contains "$MP_FIRST" "압축 · 새 세션 뒤에는 그 답을 기억하지 못하니 다시 묻는다" "머지 준비 틀(rc 6): 압축 · 새 세션 뒤에는 답을 다시 묻는다"
 assert_not_contains "$(cyc 5)$MP_FIRST" '--section "레포 설정"' "지휘 걸음 5 · 머지 준비 틀(rc 6): 기계 상태 레포 설정 절에 쓰라는 명령이 없다"

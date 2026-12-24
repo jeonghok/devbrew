@@ -73,6 +73,20 @@ class DispatchTemplate(unittest.TestCase):   # R2 AC16 · AC21
         self.assertNotIn("`## 마지막 보고` 절을 펜스 뒤에 그대로 붙인다", section)
         self.assertIn("펜스 뒤에 `## 마지막 보고` 절을 붙이지 않는다 — 보고는 과제 폴더 `results/` 의 결과 파일 줄이다(세션 길 · 하위 agent 길 모두).", section)
 
+    def test_team_template_lines_keep_their_places(self):   # a12.9a
+        heads = ('python3 "<SD>"/scripts/start_bundle.py ', "위 명령을 첫 걸음으로", "작업 방식: ", "자리: ", "리더 모델: ", "미리 받은 답: ", "설계의 글자 · 수용 기준",
+                 "계획 걸음이면: ", "구현 걸음이면: ", "등급 모듈이 낸 ", "과제 경계마다 ", "네 맥락은 ", "superpowers 의 ", "금지: ")
+        lines = fence_under(self.TEXT, "### team 형식 — 계획 · 구현 담당자").splitlines()
+        self.assertEqual([next((h for h in heads if l.startswith(h)), l) for l in lines], list(heads))
+
+    def test_team_seats_review_criteria_reapproval_and_resume(self):   # AC32
+        section = self.TEXT.split("\n### team 형식 — 계획 · 구현 담당자\n", 1)[1].split("\n## ", 1)[0]
+        build = next(l for l in fence_under(self.TEXT, "### team 형식 — 계획 · 구현 담당자").splitlines() if l.startswith("구현 걸음이면: "))
+        self.assertIn("REVIEW.md", build)
+        self.assertIn("### 이어 부르기", section)
+        leader = self.TEXT.split("\n### 리더 쪽\n", 1)[1].split("\n### ", 1)[0].split("\n## ", 1)[0]
+        self.assertIn("다시 승인받는다", leader)
+
     def test_no_slot_for_describing_the_job(self):
         block = fence_under(self.TEXT, "### team 형식 — 계획 · 구현 담당자")
         self.assertEqual(set(re.findall(r"<[^<>\n]+>", block)) - ALLOWED - {"<번호>"}, set())
@@ -185,6 +199,12 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
             self.assertIn(word, team, word)
         self.assertIn("남의 고침 확인", step(self.TEXT, 5))   # 가리키는 자리가 실재한다
 
+    def test_team_guide_says_the_five_fixes(self):   # AC33
+        for word in ("§10 의 「꺼진 대조」", "`다시 시도 plan <n> 시도 <k>`", "`다시 시도 구현 시도 <k>`", "`walk_table.py check`",
+                     "`record --human` 으로만", "이미 머지됨"):
+            self.assertIn(word, self.TEAM, word)
+        self.assertIn("\n- 꺼진 대조 — ", (REF / "team-files.md").read_text(encoding="utf-8").split("\n## §10 ", 1)[1].split("\n## ", 1)[0])   # 가리키는 자리가 실재한다
+
     def test_conducting_team_is_named_only_under_the_team_condition(self):   # AC5 — 옛 형식 로드맵에서는 읽으라고 하지 않는다
         self.assertEqual(unconditioned(self.TEXT), [])
         mutated = self.TEXT + "\n- 이 줄은 `<SD>/references/conducting-team.md` 를 읽는다\n"   # 양성 대조 — 조건 글 없는 줄을 잡는다
@@ -199,17 +219,20 @@ class ReviewProfile(unittest.TestCase):   # R2 AC18 · K19
     def test_scope_axis_flags_unmarked_decisions(self):
         text = (REF / "docreview-profiles/design-doc.md").read_text(encoding="utf-8")
         scope = next(l for l in text.splitlines() if l.startswith("- `scope` — "))
-        for word in ("「작성자 제안」", "근거가 없", "표시도 없는 결정"):
+        for word in ("「작성자 제안」", "근거가 없", "표시도 없는 결정", "`scope` 로 낸다", "`decide`"):
             self.assertIn(word, scope, word)
 
 
 class Docs(unittest.TestCase):   # R2 AC22
     def test_team_files_documents_the_walk_table(self):
-        text = (REF / "team-files.md").read_text(encoding="utf-8")
-        for word in ("### 걸음표", "references/walk-table.md", "walk_table", "walk_table.py next --roadmap <로드맵> --job <과제>",
+        whole = (REF / "team-files.md").read_text(encoding="utf-8")
+        text = whole.split("\n### 걸음표\n", 1)[1].split("\n### ", 1)[0].split("\n## ", 1)[0]   # a12.13a — 그 절만
+        for word in ("references/walk-table.md", "walk_table", "walk_table.py next --roadmap <로드맵> --job <과제>",
                      "walk_table.py check", "관문은 이 표로 바뀌지 않는다", "기본 표로 넘어가지 않는다", "계획 n/m",
-                     H.LATER_ANSWER, H.NOT_TOUCHED, "(끝남)", "다음 걸음의 칸으로") + W.COLUMNS:
+                     "(끝남)", "다음 걸음의 칸으로") + W.COLUMNS:
             self.assertIn(word, text, word)
+        for word in (H.LATER_ANSWER, H.NOT_TOUCHED):   # 사람 줄의 알림 — §2 에 산다
+            self.assertIn(word, whole.split("\n## §2 ", 1)[1].split("\n## ", 1)[0], word)
 
 
 if __name__ == "__main__":
