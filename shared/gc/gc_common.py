@@ -218,6 +218,7 @@ def gc_one(folder: Path, ttl: int, root, before_remove=None) -> bool:
     root 에서 사라졌으므로, 뒤이은 삭제가 실패해도 True 다.
 
     `before_remove(folder)` 는 나이 판정을 다 지나 지우기로 한 폴더에서만 부른다. 거짓을 내면 지우지 않는다.
+    부른 뒤에는 나이를 다시 재지 않는다 — 도는 동안 그 폴더가 다시 쓰였는지는 부른 함수가 스스로 보고 거짓을 낸다.
     """
     if within_grace(folder):
         return False

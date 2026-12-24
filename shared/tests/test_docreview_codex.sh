@@ -75,14 +75,14 @@ assert_file_grep "$TMPD/bargv.txt" 'web_search="live"' \
   "P11 양성 대조: web:true + 웹 끄기 변수 꺼짐 → 웹 live"
 assert_file_grep "$TMPD/b.yaml" 'disposition: decide' "러너: brief 프로필 경로도 정상 변환"
 
-# ── P11 음성 — 웹 끄기 변수를 켜면 닫히고, 은퇴한 qg 변수는 더 닫지 않는다 ─────
-# 은퇴한 이름만 켠 호출이 웹을 live 로 둔다 — 양성 대조(위)와 같은 꼴의 호출이라
+# ── P11 음성 — 웹 끄기 변수를 켜면 닫히고, quality-gates 의 변수는 닫지 않는다 ─────
+# 그 이름은 코드 리뷰의 codex 를 위한 것이다. 그것만 켠 호출이 웹을 live 로 둔다 — 양성 대조(위)와 같은 꼴의 호출이라
 # 「살아 있는 변수만 닫는다」 가 재어진다.
 env -u DEVBREW_SPEC_DISTILL_DISABLE_WEB DEVBREW_QUALITY_GATES_DISABLE_WEB=1 DOCREVIEW_CODEX_ARGV_FILE="$TMPD/b2argv.txt" \
   CLAUDE_PLUGIN_ROOT="$HOST_PLUGIN_ROOT" \
   bash "$RUNNER" "$BRIEFPROF" "$FX/brief-sample.md" "$REPO_ROOT" "$TMPD/b2.yaml" 2>/dev/null
 assert_file_grep "$TMPD/b2argv.txt" 'web_search="live"' \
-  "러너: DEVBREW_QUALITY_GATES_DISABLE_WEB=1 만으로는 웹을 끄지 않는다(은퇴한 이름)"
+  "러너: DEVBREW_QUALITY_GATES_DISABLE_WEB=1 만으로는 웹을 끄지 않는다(코드 리뷰의 스위치다)"
 
 DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 DOCREVIEW_CODEX_ARGV_FILE="$TMPD/b3argv.txt" \
   CLAUDE_PLUGIN_ROOT="$HOST_PLUGIN_ROOT" \

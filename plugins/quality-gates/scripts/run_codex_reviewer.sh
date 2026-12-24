@@ -3,8 +3,10 @@
 #
 # **처분** — consumer=orchestrator · fail-open · disclosure=banner
 #
-# fail-open 인 이유: quality-pipeline/SKILL.md 를 실행하는 오케스트레이터가 산출물
-# YAML을 직접 읽어 codex_failed/exit_code/reason 순으로 판정한다(합쳐지는 python
+# 지금 파이프라인은 이 러너를 부르지 않는다 — 코드 리뷰의 codex 는 codex_review.py 가 띄운다.
+# 아래는 부르는 쪽이 지킬 약속이다.
+#
+# fail-open 인 이유: 부른 오케스트레이터가 산출물 YAML을 직접 읽어 codex_failed/exit_code/reason 순으로 판정한다(합쳐지는 python
 # 스크립트는 없음 — synthesize_findings.py 는 이미 병합된 findings 블롭을 받는다).
 # Tier B: "codex is unavailable이면 continue without it — scope does not change
 # this" — floor(A, security-reviewer 등)가 이 축의 주 판정자이고 codex 는 모델
@@ -42,8 +44,7 @@
 # `codex_failed: false`) would otherwise sit untouched and be read as this
 # round's codex verdict. Same contract as the shared document-review runner
 # (`run_docreview_codex_reviewer.sh`), whose callers (spec-distill's spec-review
-# and reviewing-brief SKILLs) implement the rc==3 → rm -f pattern;
-# quality-pipeline/SKILL.md documents the same for this runner.
+# and reviewing-brief SKILLs) implement the rc==3 → rm -f pattern.
 #
 # exit 2 는 잘못된 호출이다(두 갈래). <output_yaml_path> 가 비었으면 usage 만 내고 아무것도
 # 쓰지 않는다(쓸 곳이 없다). 넷째 인자부터가 `--range <start> <end>` 꼴이 아니면 usage 를 내고

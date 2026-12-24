@@ -12,7 +12,7 @@ codex_review.py wait  --run-dir <run-dir>
 codex_review.py close --run-dir <run-dir> [--now]
 ```
 
-- 한 번에 9분쯤 걸릴 수 있다. Bash 호출의 제한 시간을 600초(`timeout: 600000`)로 준다.
+- 한 번에 8분 넘게 걸릴 수 있다. Bash 호출의 제한 시간을 600초(`timeout: 600000`)로 준다.
 - 셋을 같은 작업 폴더에서, 같은 `CODEX_HOME` 으로 부른다. 다르면 기록을 못 찾거나 복사본을 지우지 못한다.
 - `--link` 는 git 이 무시하는 의존성 폴더가 `node_modules` · `.venv` · `venv` · `vendor` 가 아닐 때 더한다.
 

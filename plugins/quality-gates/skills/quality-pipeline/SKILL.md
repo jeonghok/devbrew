@@ -665,7 +665,7 @@ RD="${TOP}/.claude/quality-gates/<session-id>"
 Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다 — 놓친 결함은 재비판자가
 `added` 로 낸다. The re-critic does not see why the review was opened or who raised what.
 
-1. codex 를 띄웠으면 `wait` 펜스를 한 번 더 돌려 늘어난 답이 있는지 본다(`codex-review.md` 의 「흐름」 4).
+1. codex 를 띄웠고 그 실행이 `FAILED` 로 끝나지 않았으면 `wait` 펜스를 한 번 더 돌려 늘어난 답이 있는지 본다(`codex-review.md` 의 「흐름」 4).
    Use the `RV` that Step 3 made before detection — the path its fence printed as `RV: <경로>`, carried
    literally into later fences. Write the detected findings to `$RV/findings.yaml` as a YAML list —
    보안 · 외부 리뷰어의 지적은 Step 3 의 응답 사본(`$RV/resp-<리뷰어 이름>-b<B>-t<T>.txt`)에서 옮긴다(Step 3 「응답 사본 · 대조」 의 옮기기 문장대로). **Stamp each

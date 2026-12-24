@@ -5,7 +5,7 @@
 
 ## [19.16.0] — 2026-12-25
 
-호출 이름(slash 명령 · skill 이름)은 그대로다. 아래는 `/quality-gates:quality-pipeline` 의 코드 리뷰에만 해당한다. 문서 비평의 codex 는 전처럼 읽기 전용으로 돌고 herdr-core 도 필요 없다.
+호출 이름(slash 명령 · skill 이름)은 그대로다. 아래는 `CODEX_HOME` 고침을 빼면 `/quality-gates:quality-pipeline` 의 코드 리뷰에만 해당한다. 문서 비평의 codex 는 전처럼 읽기 전용으로 돌고 herdr-core 도 필요 없다.
 
 **할 일**
 - codex 리뷰를 계속 받으려면 [herdr-core](https://github.com/herdrdev/herdr-core)를 설치해 `hc` 명령이 PATH 에 있게 한다. 없으면 사유 `hc_missing` 을 알리고 codex 없이 나머지 리뷰를 잇는다.
@@ -24,7 +24,7 @@
 - 없어진 `DEVBREW_QUALITY_GATES_DISABLE_SPEC_CONFORMANCE` 를 켜 두어도 알림이 더는 나오지 않는다.
 
 ### Fixed
-- codex 설정 폴더를 `CODEX_HOME` 으로 옮긴 사용자의 로그인을 알아본다. 전에는 홈의 `.codex` 만 보아 로그인이 없다고 했다.
+- codex 설정 폴더를 `CODEX_HOME` 으로 옮긴 사용자의 로그인을 알아본다. 전에는 홈의 `.codex` 만 보아 로그인이 없다고 했다. 문서 비평에도 해당한다.
 
 알려진 한계는 README 의 「codex 리뷰」 절에 있다.
 
