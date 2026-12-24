@@ -56,8 +56,8 @@ MACHINE_PREFIXES = (
 
 # 엔진·스킬 틀이 내는 상태 줄의 머리. 출처: docreview_state.py render_gate 첫 줄·둘째 줄,
 # 항목 렌더러의 [..] 머리표, quality-pipeline SKILL 의 fix-loop · 반복 상한 질문 틀(지난 틀 — 영어 틀 ·
-# 「최대 N번 반복했다」 — 과 지금 틀 「반복 상한(<CAP>번 …)에 닿았다」 모두 — 전후 비교가 문구 바뀜을
-# 개선으로 읽지 않게). 지금 틀은 test_measure_output.py 가 SKILL 에서 읽어 잰다.
+# 「최대 N번 반복했다」 · 「반복 상한(<CAP>번 …)에 닿았다」 — 전후 비교가 문구 바뀜을
+# 개선으로 읽지 않게).
 STATUS_RE = re.compile(
     r"^(?:"
     r"degrade\b"
