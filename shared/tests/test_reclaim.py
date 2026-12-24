@@ -127,6 +127,11 @@ class Rig:
         text = json.dumps({"terminals": [{"address": "t9", "cwd": str(folder), "state": "live"}]})
         return "printf '%%s' '%s' > '%s'" % (text.replace("%", "%%"), self.hc_ls)
 
+    def take_away(self, wt, record=True):
+        """다른 쪽이 wt 를 거둔 것을 만드는 셸 글 — record 가 거짓이면 주인 기록은 아직 있다."""
+        gone = "git -C '%s' worktree remove '%s'" % (self.repo, wt)
+        return gone + (" && " + self.without(wt.name, None, "record") if record else "")
+
     def forgotten(self, num, **kw):
         """기록만 남은 담당자 — 워크트리는 Claude Code 가 먼저 지웠다."""
         wt = self.agent(num, **kw)
@@ -1116,6 +1121,97 @@ class NestedTests(SweepCase):
             self.assertTrue(clean.exists() and (used / "unsaved.txt").exists())
 
 
+class NestedGoneElsewhereTests(SweepCase):
+    """안쪽 워크트리를 다른 쪽이 먼저 거뒀다 — 없는 것이 확인될 때만 바깥 것을 막지 않는다."""
+
+    def test_outer_goes_when_its_copy_went_while_judging_the_copy(self):
+        # hc 가 불리는 차례: 사본의 처음 판정 · 사본의 지우기 직전
+        for nth in (0, 1):
+            for record in (True, False):
+                with self.subTest(nth=nth, record=record):
+                    rig = self.rig = Rig(self)
+                    wt = rig.agent("a1")
+                    inner = rig.copy(wt, "qg-base-x1")
+                    rig.meanwhile(rig.take_away(inner, record), nth=nth)
+                    rc, out = rig.sweep()
+                    said = [] if record else ["기록 뺌 — qg-base-x1"]
+                    self.assertEqual((rc, sorted(out)), (0, sorted(said + ["지움 — %s" % wt])))
+                    self.assertEqual(rig.registered(), [str(rig.repo)])
+                    self.assertEqual(rig.owner_keys("qg-base-x1") + rig.owner_keys("agent-a1"), [])
+
+    def test_outer_goes_when_what_is_inside_went_while_judging_the_outer(self):
+        # 안쪽 agent 는 바깥 것과 함께만 본다. hc 가 불리는 차례: 바깥의 처음 판정 · 바깥의 지우기 직전
+        for nth in (0, 1):
+            with self.subTest(nth=nth):
+                rig = self.rig = Rig(self)
+                wt = rig.agent("a1")
+                inner = rig.agent("b1", outer=wt)
+                rig.meanwhile(rig.take_away(inner), nth=nth)
+                self.assertEqual(rig.sweep(), (0, ["지움 — %s" % wt]))
+                self.assertEqual(rig.registered(), [str(rig.repo)])
+
+    def test_worktree_that_went_after_it_was_judged_is_not_named(self):
+        # 다른 쪽이 지우는 중이면 파일이 바뀐 것으로 보인다 — 다 본 뒤에 없어졌으면 남긴 것이 아니다
+        for whole in (True, False):
+            with self.subTest(whole=whole):
+                rig = self.rig = Rig(self)
+                going, last = rig.agent("a1"), rig.agent("a2")
+                (going / "a.txt").unlink()
+                rig.meanwhile("git -C '%s' checkout -q . && %s" % (going, rig.take_away(going)) if whole
+                              else "rm -r '%s'" % going, nth=1)
+                rc, out = rig.sweep()
+                self.assertEqual((rc, out[0]), (0, "지움 — %s" % last), out)
+                self.assertEqual([l.rpartition(": ")[2] for l in out[1:]], [] if whole else [str(going)])
+
+    def test_dry_run_does_not_name_what_went_while_judging(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        rig.meanwhile(rig.take_away(rig.agent("b1", outer=wt)), nth=0)
+        self.assertEqual(rig.sweep("--dry-run"), (0, ["지울 것 — %s" % wt]))
+        self.assertTrue(wt.exists())
+
+    def test_outer_kept_when_only_the_folder_or_the_registration_went(self):
+        for nth in (0, 1):
+            for what in ("folder", "registration"):
+                with self.subTest(what, nth=nth):
+                    rig = self.rig = Rig(self)
+                    wt = rig.agent("a1")
+                    inner = rig.copy(wt, "qg-base-x1")
+                    admin = rig.repo / ".git" / "worktrees" / "qg-base-x1"
+                    rig.meanwhile("rm -r '%s'" % (inner if what == "folder" else admin), nth=nth)
+                    line = self.kept(wt, "qg-base-x1")
+                    if what == "folder":
+                        self.assertIn("안쪽 워크트리 %s: 폴더가 없고 git 등록만 남았다" % inner, line)
+                        self.assertIn(str(inner), rig.registered())
+                    else:
+                        self.assertTrue((inner / "a.txt").exists())
+                        self.assertNotIn("등록만 남았다", line)
+
+    def test_outer_kept_when_registration_inside_cannot_be_read(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        inner = rig.copy(wt, "qg-base-x1")
+        rig.meanwhile("%s && echo '[망가진' >> '%s/.git/config'" % (rig.take_away(inner), rig.repo), nth=0)
+        line = self.kept(wt, "안쪽 워크트리 %s: 폴더가 없고, git 등록이 남았는지 확인하지 못했다" % inner)
+        self.assertNotIn("등록만 남았다", line)
+
+    def test_moved_worktree_is_not_called_registered_again(self):
+        for nth in (0, 1):
+            for pair in (False, True):
+                with self.subTest(nth=nth, pair=pair):
+                    rig = self.rig = Rig(self)
+                    tmp = rig.tmp_dir("a1") if pair else None
+                    wt, there = rig.agent("a1", tmp=tmp), rig.t / "옮긴 자리"
+                    rig.meanwhile("git -C '%s' worktree move '%s' '%s'" % (rig.repo, wt, there), nth=nth)
+                    rc, out = rig.sweep()
+                    self.assertEqual((rc, len(out)), (0, 1), out)
+                    self.assertTrue(out[0].startswith("남김") and out[0].endswith(": %s" % (tmp or "agent-a1")), out)
+                    self.assertIn("이 이름으로 등록된 워크트리가 있다", out[0])
+                    self.assertNotIn("워크트리가 없는", out[0])
+                    self.assertTrue((there / "a.txt").exists() and (tmp is None or (tmp / "x.txt").exists()))
+                    self.assertNotEqual(rig.owner_keys("agent-a1"), [])
+
+
 class WhileJudgingTests(SweepCase):
     """지우기 직전의 판정이 세션을 읽는 사이에 바뀐 것 — 지우기 바로 앞에서 다시 본다."""
 
@@ -1531,7 +1627,7 @@ class PairTests(SweepCase):
         rig.meanwhile("%s && cd '%s' && git worktree add -q --detach .claude/worktrees/agent-a1 main" % (
             rig.without("agent-a1", tmp, "record"), rig.repo), nth=2)
         rc, out = rig.sweep()
-        self.tmp_line(out, tmp, "다시 등록")
+        self.tmp_line(out, tmp, "이 이름으로 등록된 워크트리가 있다")
         self.assertTrue((tmp / "x.txt").exists() and (rig.repo / ".claude/worktrees/agent-a1/a.txt").exists())
 
 
@@ -1683,6 +1779,28 @@ class LeftoverTests(SweepCase):
                 rig.meanwhile("git -C '%s' worktree remove '%s'" % (rig.repo, wt), nth=nth)
                 self.assertEqual(rig.sweep(), (0, ["지움 — 임시 폴더 %s" % tmp, "기록 뺌 — agent-a1"]))
 
+    def two_at_once(self):
+        """진짜 `sweep` 둘을 겹쳐 돌린다 — 둘 다 남긴 것이 없다."""
+        both = [subprocess.Popen([sys.executable, str(SCRIPTS / "reclaim.py"), "sweep", "--repo", str(self.rig.repo)],
+                                 env=self.rig.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
+                for _ in range(2)]
+        said = [p.communicate(timeout=90) for p in both]
+        self.assertEqual([(p.returncode, err) for p, (_o, err) in zip(both, said)], [(0, "")] * 2)
+        self.assertEqual([l for out, _e in said for l in out.splitlines() if l.startswith("남김")], [])
+
+    def test_two_sweeps_at_once_over_worktrees_with_copies_inside(self):
+        rig = self.rig
+        tmps, names = [], []
+        for n in range(5):
+            tmps.append(rig.tmp_dir("a%d" % n))
+            wt = rig.agent("a%d" % n, tmp=tmps[-1])
+            names += [wt.name] + [rig.copy(wt, "%s-x%d" % (kind, n), purpose=kind).name for kind in ("qg-base", "qg-head")]
+        self.two_at_once()
+        self.assertEqual(rig.registered(), [str(rig.repo)])
+        self.assertEqual(os.listdir(str(rig.repo / ".claude" / "worktrees")), [])
+        self.assertEqual([t for t in tmps if t.exists()], [])
+        self.assertEqual([k for n in names for k in rig.owner_keys(n)], [])
+
     def test_two_sweeps_at_once(self):
         rig = self.rig
         for round_ in range(3):
@@ -1694,12 +1812,7 @@ class LeftoverTests(SweepCase):
                     (tmps[-1] / ("d%d" % sub)).mkdir()
                     (tmps[-1] / ("d%d" % sub) / "x.txt").write_text("x", encoding="utf-8")
                 names.append(rig.forgotten(num, tmp=tmps[-1]))
-            both = [subprocess.Popen([sys.executable, str(SCRIPTS / "reclaim.py"), "sweep", "--repo", str(rig.repo)],
-                                     env=rig.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
-                    for _ in range(2)]
-            said = [p.communicate(timeout=90) for p in both]
-            self.assertEqual([(p.returncode, err) for p, (_o, err) in zip(both, said)], [(0, "")] * 2)
-            self.assertEqual([l for out, _e in said for l in out.splitlines() if l.startswith("남김")], [])
+            self.two_at_once()
             self.assertEqual([t for t in tmps if t.exists()], [])
             self.assertEqual([k for n in names for k in rig.owner_keys(n)], [])
 
@@ -1784,7 +1897,7 @@ class LeftoverTests(SweepCase):
 
     def test_record_kept_when_it_changes_meanwhile(self):
         # a1 의 폴더를 판정하느라 hc 를 부르는 사이에 바뀐다. a2 는 폴더 없는 기록이다
-        for what, change in (("다시 등록", "git worktree add -q --detach .claude/worktrees/agent-%s main"),
+        for what, change in (("이 이름으로 등록된 워크트리가 있다", "git worktree add -q --detach .claude/worktrees/agent-%s main"),
                              ("고쳐 씀", "git config devbrew.worktree.agent-%s.session 다른-세션")):
             with self.subTest(what):
                 rig = self.rig = Rig(self)
