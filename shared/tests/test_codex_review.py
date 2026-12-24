@@ -592,13 +592,14 @@ class StartBase(Base):
         return sorted(p.name for p in [*self.hc_dir.glob("*.window"), *self.shared_tmp.iterdir(),
                                        *(self.repo / ".claude/worktrees").glob("*")])
 
-    def assert_failed(self, result, reason, code=1):
-        """판결 줄과 목록이 둘 다 실패다. 남은 것이 있는지는 보지 않는다 — 부르는 시험이 `left()` 로 본다."""
+    def assert_failed(self, result, reason, code=1, stays=False):
+        """판결 줄과 목록이 둘 다 실패이고, 남은 것이 없다. `stays` 는 창이 남아 있을 때다."""
         self.assertEqual((result.code, result.last.split()[1:]), (code, ["UNAVAILABLE" if code == 3 else "FAILED", reason]), result.err)
         doc = doc_of(self.out)
         self.assertIs(doc["meta"]["codex_failed"], True)
         self.assertEqual(doc["meta"]["reason"], reason)
         self.assertNotIn("findings", doc)
+        self.assertEqual(bool(self.left()), stays, self.left())
 
     def downstream(self):
         """문서 리뷰의 라운드를 열고, 목록 자리의 실패 표시를 두 하류가 실패로 읽는지 보는 함수를 낸다."""
@@ -906,7 +907,7 @@ class Leftovers(StartBase):
         self.put(self.out, self.STALE)
         with mock.patch.dict(os.environ, {"FAKE_STUCK": "codex-review"}):
             r = self.start()
-        self.assert_failed(r, "window_alive")
+        self.assert_failed(r, "window_alive", stays=True)
         for place in (first["window"], first["copy"]):
             self.assertIn(place, r.err)
         self.assertEqual((self.left(), len(self.hc_calls("run"))), (kept, 1))
@@ -915,7 +916,7 @@ class Leftovers(StartBase):
         first = self.start().state
         self.put(self.run_dir / "run-00000000.json", "{")
         self.put(self.out, self.STALE)
-        self.assert_failed(self.start(), "state_unreadable")
+        self.assert_failed(self.start(), "state_unreadable", stays=True)
         self.assertNotIn(first["window"] + ".window", self.left())
 
     def test_a_list_that_cannot_be_cleared_does_not_keep_the_window(self):
@@ -1079,7 +1080,7 @@ class Leftovers(StartBase):
         # 이 리뷰의 앞 실행을 읽지 못하면 그 창이 남았는지 알 수 없다
         path = self.put(self.run_dir / "run-0a1b2c3d.json", "{")
         r = self.start()
-        self.assert_failed(r, "state_unreadable")
+        self.assert_failed(r, "state_unreadable", stays=True)
         self.assertIn(str(path), r.err)
         self.assertEqual(self.hc_calls(), [])
 
@@ -1209,16 +1210,16 @@ class Wait(Turns):
             with self.subTest(reason, error=error):
                 self.add(self.begin(repr(error)), self.answer(repr(error), None, error=error))
                 r = self.wait()
-                self.assert_failed(r, reason)
+                self.assert_failed(r, reason, stays=True)
                 self.assertEqual(r.out.count("\n"), 1)
         self.add(self.begin("b"), self.answer("b", None))
-        self.assert_failed(self.wait(), "empty_answer")
+        self.assert_failed(self.wait(), "empty_answer", stays=True)
 
     def test_downstream_reads_the_failure_wait_leaves(self):
         # `wait` 의 표시는 주석 줄로 시작한다 — `start` 의 것과 꼴이 다르다
         check = self.downstream()
         self.add(self.begin("a"), self.answer("a", None))
-        self.assert_failed(self.wait(), "empty_answer")
+        self.assert_failed(self.wait(), "empty_answer", stays=True)
         self.assertTrue(self.out.read_text(encoding="utf-8").startswith("#"))
         check("empty_answer")
 
@@ -1242,13 +1243,13 @@ class Wait(Turns):
             with self.subTest(name):
                 self.record.write_text(good, encoding="utf-8")
                 self.add(*lines)
-                self.assert_failed(self.wait(), "record_unreadable")
+                self.assert_failed(self.wait(), "record_unreadable", stays=True)
         self.record.unlink()
-        self.assert_failed(self.wait(), "record_unreadable")
+        self.assert_failed(self.wait(), "record_unreadable", stays=True)
 
     def test_an_answer_after_an_empty_one_lifts_the_failure(self):
         self.add(self.begin("a"), self.answer("a", " \n"))
-        self.assert_failed(self.wait(), "empty_answer")
+        self.assert_failed(self.wait(), "empty_answer", stays=True)
         self.add(self.begin("b"))
         self.assert_pending()
         self.assertIs(doc_of(self.out)["meta"]["codex_failed"], True)
@@ -1258,7 +1259,7 @@ class Wait(Turns):
 
     def test_a_list_written_by_claude_is_not_touched(self):
         self.add(self.begin("a"), self.answer("a", ""))
-        self.assert_failed(self.wait(), "empty_answer")
+        self.assert_failed(self.wait(), "empty_answer", stays=True)
         self.add(self.begin("b"), self.answer("b", "리뷰하지 않겠다"))
         mine = "meta:\n  codex_failed: true\n  reason: 답에 리뷰가 없다\n"
         self.put(self.out, mine)
@@ -1278,13 +1279,13 @@ class Wait(Turns):
     def test_an_answer_that_cannot_be_saved_is_not_done(self):
         self.add(self.begin("a"), self.answer("a", "지적"))
         self.raw.mkdir()
-        self.assert_failed(self.wait(), "raw_not_saved")
+        self.assert_failed(self.wait(), "raw_not_saved", stays=True)
         self.raw.rmdir()
         self.assert_done("지적")
         self.assertFalse(self.out.exists())
         self.raw.unlink()
         self.raw.mkdir()   # 한 번 성공한 뒤여도, 목록이 아직 없으면 까닭을 남긴다
-        self.assert_failed(self.wait(), "raw_not_saved")
+        self.assert_failed(self.wait(), "raw_not_saved", stays=True)
         self.raw.rmdir()
         self.assert_done("지적")
         self.assertFalse(self.out.exists())
@@ -1312,9 +1313,9 @@ class Wait(Turns):
         window = self.hc_dir / (self.first["window"] + ".window")
         self.add(self.begin("a"))
         window.write_text("finished")
-        self.assert_failed(self.wait(), "window_gone")
+        self.assert_failed(self.wait(), "window_gone", stays=True)
         window.unlink()
-        self.assert_failed(self.wait(), "window_gone")
+        self.assert_failed(self.wait(), "window_gone", stays=True)
         # 창이 없다고 본 바로 그때 답이 적혀 있다 — 그 뒤에 기록을 읽어야 한다
         real = self.cr._window
 
@@ -1337,7 +1338,7 @@ class Wait(Turns):
         self.assertFalse(self.out.exists())
         path = self.run_dir / ("run-%s.json" % self.first["run_id"])
         path.write_text(json.dumps({**self.first, "started_at": time.time() - 3700}), encoding="utf-8")
-        self.assert_failed(self.wait(), "timeout")
+        self.assert_failed(self.wait(), "timeout", stays=True)
 
     def test_a_stopped_wait_is_not_a_failed_review(self):
         with mock.patch.object(self.cr.time, "sleep", side_effect=KeyboardInterrupt):
@@ -1348,7 +1349,7 @@ class Wait(Turns):
         self.add(self.begin("a"), self.answer("a", "지적"))
         path = self.run_dir / ("run-%s.json" % self.first["run_id"])
         path.write_text(json.dumps({**self.first, "record": ""}), encoding="utf-8")   # `start` 가 확인을 마치지 못하고 죽은 실행
-        self.assert_failed(self.wait(), "no_record")
+        self.assert_failed(self.wait(), "no_record", stays=True)
         self.put(self.out, self.STALE)
         mine = self.put(self.run_dir / "mine.md", "내 글")
         for reason, changes in (("no_run", {"closed": True}), ("state_unreadable", {"raw": str(mine)})):
@@ -1397,7 +1398,7 @@ class Wait(Turns):
         for record in (other, copied, "%s/../../../../../../%s" % (sessions, copied.relative_to(self.top))):
             with self.subTest(record=record):
                 self.rewrite(record=str(record))
-                self.assert_failed(self.wait(), "record_unreadable")
+                self.assert_failed(self.wait(), "record_unreadable", stays=True)
         self.out.unlink(missing_ok=True)
         self.out.symlink_to(victim)
         for out in (victim, self.run_dir / "deeper/f.yaml", self.run_dir.parent.parent / "f.yaml", self.out):
@@ -1532,7 +1533,7 @@ class Wait(Turns):
         # `rewrite()` 는 `wait` 가 상태를 하나도 적지 못한 것과 같다
         self.add(self.begin("a"), self.answer("a", ""))
         self.put(self.out, self.STALE)   # 답이 없는 실행의 정상 목록은 남지 않는다
-        self.assert_failed(self.wait(), "empty_answer")
+        self.assert_failed(self.wait(), "empty_answer", stays=True)
         self.rewrite()
         mine = self.out.read_text(encoding="utf-8")
         self.add(self.begin("b"), self.answer("b", "지적"))
@@ -1551,7 +1552,7 @@ class Wait(Turns):
         self.assertEqual(self.wait().last, "codex-review: FAILED record_unreadable")
         self.assertEqual(self.out.read_text(encoding="utf-8"), self.STALE)
         self.put(self.out, mine)
-        self.assert_failed(self.wait(), "record_unreadable")
+        self.assert_failed(self.wait(), "record_unreadable", stays=True)
 
     def test_later_turns_without_an_answer_are_told(self):
         self.add(self.begin("x"), self.answer("x", None, error={"codex_error_info": "bad_request"}), self.begin("a"), self.answer("a", "지적"))
@@ -1656,7 +1657,7 @@ class Close(Turns):
         self.assert_closed()
         with mock.patch.dict(os.environ, {"FAKE_STUCK": "codex-review", "FAKE_CONTEXT": '{"network": "enabled"}'}):
             r = self.start()
-        self.assert_failed(r, "limits_differ")
+        self.assert_failed(r, "limits_differ", stays=True)
         state = r.state
         self.assertEqual((state["failed"], state["closed"]), ("limits_differ", False))
         record = next(self.codex_home.rglob("*%s.jsonl" % state["window"]))
