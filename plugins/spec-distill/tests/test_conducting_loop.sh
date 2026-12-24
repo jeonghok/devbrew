@@ -62,7 +62,7 @@ mp_first() { [ -f "$MP" ] && awk '$0=="## 맡는 일 — 처음"{f=1;next} f&&/^
 once_mp() { assert_eq "$(mp_first | grep -oF -- "$1" | wc -l | tr -d ' ')" "1" "머지 준비 틀 「맡는 일 — 처음」: 「${1}」 정확히 한 번"; }
 for lit in 'merge_check.py run --roadmap {{로드맵}} --branch {{브랜치}} --keep-merged{{구현 결과 인자}} > {{스위트 출력 파일}}' 'ledger review-pack' \
            '그 자리의 등급(센 — 크기 · 위험에 따라 옮겨도 센 아래로 고르지 않는다)' '「이 PR 이 고침」 · 「뒤 에픽이 고침」' '`## 통합 리뷰 인계`' 'PR 하나에 두 번까지' '3(검사 불가)이면 사유를 그대로 결과 파일 `## 막힘` 에 적고 그 PR 의 머지 준비를 멈춘다' '`실패 출력`'; do once_mp "$lit"; done
-for lit in '머지는 사용자가 한다'; do once 5 "$lit"; done
+for lit in '사용자가 PR 마다 승인하고 리더가 머지한다'; do once 5 "$lit"; done
 for lit in 'superpowers:systematic-debugging' 'superpowers:verification-before-completion' 'superpowers:receiving-code-review'; do
   assert_contains "$(step 5)" "$lit" "걸음 5: $lit"
 done
@@ -140,7 +140,7 @@ SUBJ = re.compile(r"동시|병렬|한꺼번에|한 번에|큰 작업|돌리는 (
 QUANT = re.compile(r"[0-9]|하나|둘|셋|넷|다섯|여섯|일곱|여덟|아홉|한 ?개|두 ?개|세 ?개|네 ?개")
 LIMIT = re.compile(r"까지만|까지 만|이하|미만|초과|넘지|넘기지|넘으면|넘는|넘게|넘을|넘어|넘기면|최대|상한|한도|제한|"
                    r"(하나|[0-9]+|한|두|세|네|둘|셋|넷|다섯) ?개?만|이상[^.]{0,10}(금지|않)|at most|no more than|max|limit|cap\b", re.I)
-NEG = re.compile(r"머지 명령 줄은 이 로드맵의 PR 가운데 한 번에 하나만 낸다|상한(이|은|을|도) ?(아니|없|두지 않)[가-힣]*|한도(가|는) ?(아니|없)[가-힣]*|is not a (cap|limit)|not a (cap|limit)", re.I)
+NEG = re.compile(r"머지는 이 로드맵의 PR 가운데 한 번에 하나만 한다|상한(이|은|을|도) ?(아니|없|두지 않)[가-힣]*|한도(가|는) ?(아니|없)[가-힣]*|is not a (cap|limit)|not a (cap|limit)", re.I)
 W = 40  # 주어 앞뒤 이 글자 안에서만 수량 · 상한을 본다(같은 문장의 다른 상한 — 예: 리뷰 라운드 상한 — 과 엮지 않게)
 for sent in re.split(r"(?<=[.。!?])\s+|\n", sys.argv[1]):
     probe = NEG.sub("", sent)
@@ -161,7 +161,7 @@ for lit in '동시에 셋까지만 돌린다.' '병렬 agent 는 최대 3개다.
   [ -n "$(cap_hits "$lit")" ] && ok "양성 대조: 「${lit}」 를 잡는다" || no "양성 대조: 「${lit}」 를 못 잡는다"
 done
 for lit in "$PAR_SAMPLE" '권장 수는 기본 3 이고 상한이 아니다 — 사용자가 늘린다.' '좁은 재리뷰는 PR 하나에 두 번까지다.' \
-           '머지 명령 줄은 이 로드맵의 PR 가운데 한 번에 하나만 낸다 — 낸 PR 이 머지됨이 되면 다음 PR 을 낸다.'; do
+           '머지는 이 로드맵의 PR 가운데 한 번에 하나만 한다 — 한 PR 이 머지됨이 되면 다음 PR 로 간다.'; do
   assert_eq "$(cap_hits "$lit")" "" "양성 짝: 권장(기본값) · 사용자가 늘림 문장은 허용 — 「${lit:0:40}…」"
 done
 assert_not_contains "$LOOP" '### /compact 시점' "지휘 순환: 「/compact 시점」 절이 없다"
@@ -313,7 +313,7 @@ once 4 '승인 줄로는 적지 않는다'
 once 4 '리더는 담당자의 질문 창 · 권한 창에 답하지 않고 어느 세션이 무엇을 묻고 있는지 사용자에게 알린다'
 once 4 '권한 물음으로 거듭 멈추면 사용자에게 알리고 그 일을 하위 agent 길로 돌릴지 묻는다'
 for lit in '답과 방향 고침 · 받은 고침 확인 · 「중간」 알림은' '`conductor-dispatch.md` 의 `### 리더 쪽` 을 따른다'; do once 4 "$lit"; done
-once 5 '목록을 보인다 — 그 가운데 리더가 쓰지 않은 고침이 있으면 머지 명령 줄을 내지 않고 사용자에게 알린다'
+once 5 '목록을 보인다 — 그 가운데 리더가 쓰지 않은 고침이 있으면 머지하지 않고 사용자에게 알린다'
 once 5 'team 형식이면 표시 없는 `conductor_branch.py confirm` 이 낸 출력(「이 기계가 쓴 것으로 적힌 고침」 목록 줄과 「확인할 끝」 이 한 출력에 나온다)의 '
 once 5 '사용자가 머지를 정하면 그 출력의 「확인할 끝」 으로 `conductor_branch.py confirm --confirmed <확인할 끝>` 을 불러 확인한 끝을 기록한다 — 1 로 끝나면 끝이 옮겨진 것이니 새로 낸 목록을 다시 보이고 묻는다. 그 전에는 `sync` 가 그 목록을 접지 않는다.'
 assert_not_contains "$(step 5)" '`conductor_status.py show` 가 내는 「이 기계가 쓴 것으로 적힌 고침」 목록' "걸음 5: 접기 전에 싣는 목록은 끝을 찍지 않는 show 의 것이 아니다"

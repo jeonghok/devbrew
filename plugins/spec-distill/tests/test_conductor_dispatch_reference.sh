@@ -234,7 +234,7 @@ assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- '--force' || true)" "0" "AC11: 
 assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- 'git worktree remove <그 서버의 worktree>' || true)" "1" "AC11: 지우는 명령 「git worktree remove <그 서버의 worktree>」 가 한 번(양의 짝)"
 assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- '「<그 서버의 묶음 파일> 을 시작 묶음의 출력으로 읽는다 — 시작 묶음 명령을 돌리지 않는다.」' || true)" "1" "AC11: team 틀 대체 줄이 한 번"
 for lit in '명령이 실패하면 그 걸음에서 띄우지 않고 사용자에게 알린다' '새로 만들지 않고 그 worktree 를 쓴다' \
-           '그 서버에 이 브랜치 worktree 의 자원 줄' 'origin 을 받아 ff 로 맞춘다' '세션을 닫기 전 · 머지 명령 줄을 내기 전에' \
+           '그 서버에 이 브랜치 worktree 의 자원 줄' 'origin 을 받아 ff 로 맞춘다' '세션을 닫기 전 · 머지를 묻기 전 · 머지하기 직전에' \
            '(`hc exec --on <서버> rm <그 경로>`)'; do
   assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- "$lit" || true)" "1" "AC11: 다른 서버 지시서에 「${lit}」 가 한 번"
 done
