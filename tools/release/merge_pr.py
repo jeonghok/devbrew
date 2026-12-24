@@ -233,6 +233,9 @@ def sync():
     merged, *found = out.split("\0")
     if code not in (0, 1) or not merged:      # 충돌이 아닌 실패도 1 로 끝날 수 있다. 그때는 tree 가 없다
         raise _failed(merge, code, out, err)
+    if code and not unsolved(found, {}):      # 푼 것을 빼지 않고 본다. 판 파일만 충돌한 때는 여기 들지 않는다
+        raise Unread("git merge-tree 가 충돌이 있다고 했는데(종료 코드 %d), 무엇이 충돌했는지 그 출력에서 읽지 못했다. "
+                     "아무것도 쓰지 않았다. git 의 출력:\n%s" % (code, _listed(filter(None, map(str.strip, found + [err])))))
     for paths, said in unsolved(found, texts).items():
         stuck.setdefault(paths, " ".join(["충돌. origin/%s 을 직접 합쳐 푼다." % name] + said))
     if stuck:

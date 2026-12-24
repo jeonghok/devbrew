@@ -326,6 +326,14 @@ exec "$0.real" "$@"
 """ % (when, script))
         os.chmod(path, 0o755)
 
+    def git_merge_tree(self, says, code):
+        """이 뒤로 `git merge-tree` 는 `printf` 꼴의 글 `says` 를 내고 `code` 로 끝난다."""
+        write(self.root, "bin/git", """#!/bin/sh
+if [ "$1" = merge-tree ]; then printf '%s'; exit %d; fi
+exec "%s" "$@"
+""" % (says, code, shutil.which("git")))
+        os.chmod(os.path.join(self.root, "bin", "git"), 0o755)
+
     def hold_checkout(self, path):
         """이 뒤로 git 이 작업 폴더에 `path` 를 쓰다가 `go` 까지 멈춘다. 멈추면 `reached("checkout")` 이 참이다."""
         write(self.root, "bin/checkout.sh", '#!/bin/sh\n: > "$(dirname "$0")/checkout"\n%s\ncat\n' % HOLD)

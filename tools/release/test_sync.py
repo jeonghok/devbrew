@@ -208,6 +208,17 @@ class SyncCommand(ReleaseCase):
                 for path in mine:       # 풀 수 있는 파일은 말하지 않는다
                     self.assertNotIn(path, got.stderr)
 
+    def test_conflict_git_does_not_explain_stops(self):
+        # 충돌이라고 끝나면서(1) 파일 이름도 `CONFLICT` 알림도 내지 않는 git
+        r = self.on_branch({"plugins/p/a.md": "x\n"})
+        r.on_main({"plugins/q/a.md": "x\n"})
+        before = r.rev()
+        r.git_merge_tree("%s\\0\\0001\\0d\\0Directory split\\0처음 보는 알림\\n\\0" % r.rev("HEAD^{tree}"), 1)
+        got = r.run("--sync")
+        self.assertUntouched(r, before, got, code=3)
+        self.assertNotIn("Traceback", got.stderr)
+        self.assertIn("처음 보는 알림", got.stderr)
+
     def test_file_git_merged_by_itself_is_not_a_conflict(self):
         lines = "하나\n둘\n셋\n넷\n다섯\n"
         self.repo.on_main({"plugins/p/a.md": lines})
