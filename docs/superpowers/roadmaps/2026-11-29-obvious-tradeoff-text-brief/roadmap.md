@@ -57,13 +57,13 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 묶음: E6.md
 - 경로 예약: plugins/, shared/, tools/, CLAUDE.md, docs/plugin-authoring.md, docs/philosophy/, docs/testing.md, docs/git-workflow/
 
-### E7 — 나아졌는지 확인하는 수단
-- 의도: 바뀐 뒤 화면 글과 선택지 설명이 실제로 나아졌는지 잰다
-- 범위: 한다: 확인 수단 정하기(걷은 뒤 실제 질문과 보고를 뽑아 사용자가 보기 · 화면 글의 양 재기 · skill 없이 대표 과제를 돌려 보기가 후보), 기준선과 견줄 세션 기록 목록 정하기, 남기기로 한 알림(실패 · 빠진 검사 · 경고)이 걷은 뒤에도 나오는지 보기, 추천 쪽 단점이 빠지는지 보는 길 정하기, 공통 글쓰기 규칙을 재던 측정 도구 가운데 쓸모가 없어진 것 정리하기, 바뀐 뒤 다시 재서 결과 남기기, 앞 에픽의 설계문서 미룸 표가 넘긴 손 확인과 테스트 정리 받기(걷은 뒤 실제 화면에서 볼 것 — E3 의 넷 · E4 의 셋 · E5 의 하나, E2 가 넘긴 테스트 단언 둘, 나머지 skill 폴더에 네이티브 점검 돌려 보기) / 안 한다: 글자가 있는지만 세는 검사 되살리기
-- 의존: E2, E3, E4, E5, E6, E8, E9, E10, E11
+### E7 — 낡은 측정 도구 지우기
+- 의도: 화면 글이 나아졌는지 확인하지 않기로 해 쓸 곳이 없어진 측정 도구와 테스트를 지운다
+- 범위: 한다: tools/plain-language/ 와 옛 문구를 찾던 테스트 지우기, 그 도구를 빌려 쓰던 끄기 안내 테스트를 같은 기준으로 남기기, 실패 · 경고 알림 · 빠진 검사 알림 · 판정 줄 · 꺼 둔 기능 알림 · 동의 질문을 지키는 유일한 확인은 지우지 않고 옮기기, 앞 에픽의 설계문서 미룸 표가 E7 에 넘긴 것을 어떻게 닫았는지 적기 / 안 한다: 화면 글이 나아졌는지 재거나 견주고 결과를 남기기, 남기기로 한 알림이 실제 화면에 나오는지 보기(위험을 받아들인다), 새 측정 도구나 검사 만들기
+- 의존: E2, E3, E4, E5, E8, E9, E10, E11
 - 브랜치: feature/output-improvement-check
 - 묶음: E7.md
-- 경로 예약: tools/plain-language/, shared/tests/test_window_phrases.sh, plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh, plugins/spec-distill/tests/test_ledger_wiring.sh, plugins/spec-distill/tests/test_finish_pr_merge.sh, plugins/spec-distill/tests/test_epic_conductor_skill.sh, docs/removed-tests.md
+- 경로 예약: tools/plain-language/, shared/tests/test_window_phrases.sh, plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh, plugins/spec-distill/tests/test_session_record.py, docs/removed-tests.md
 
 ### E8 — 지휘 문서의 화면 글 지시 걷기
 - 의도: 지휘 절차 문서가 지휘자의 질문 · 보고 · 옮긴 질문의 글자와 모양을 정하지 않게 한다
@@ -164,6 +164,14 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 바뀜: 바뀐 에픽 E10 「승인 — 계획 담당자에게」
 - 원문:
   - 「승인 — 계획 담당자에게」
+
+### 2026-12-24 · E7 을 낡은 측정 도구를 지우는 일로 줄이고 E6 을 기다리지 않게 한다
+- 바뀜: 바뀐 에픽 E6 · E7 「확인 안하기」 · 「그래」 · 「고친다 — 이것도 하지 않는다고 적기」 · 「이대로 다시 나눈다」
+- 원문:
+  - 「확인 안하기」
+  - 「그래」
+  - 「고친다 — 이것도 하지 않는다고 적기」
+  - 「이대로 다시 나눈다」
 
 ## 위험 번호표
 
