@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-"""mutate_profile_shape.py — 리뷰 F-5 회귀 락(test_docreview_codex.sh)이 쓰는 픽스처.
-
-실재 프로필 파일(`references/docreview-profiles/*.md`) 하나를 받아 `layer1`·`layer2`·
-`web`·`ground_truth` 줄만 정규식으로 다시 써서, `run_docreview_codex_reviewer.sh`의
-stdlib 빌더가 그 모양을 어떻게 읽는지 재게 한다. 새 프로필을 손으로 짓지 않는다 —
-실재 프로필의 나머지 필드(detectors·fix_anchors·...)는 그대로 둔다.
+"""mutate_profile_shape.py — 실재 프로필 파일(`references/docreview-profiles/*.md`) 하나를 받아
+`layer1`·`layer2`·`web`·`ground_truth` 줄만 정규식으로 다시 쓴다. 나머지 필드(detectors·fix_anchors·...)는
+그대로 둔다. 이것으로 재던 옛 codex 러너와 그 테스트는 지워졌고, 지금 부르는 테스트는 없다.
 
 게이트(`load_profile()`)가 **거절하는** 모양도 있다 — 중복 키(`dup-web`·`dup-layer1`·
 `gt-dup`·`gt-dup-mixed`, Task 3c R37 이후), 목록·빔·null·부재(`gt-flow-list`·`gt-block-list`·

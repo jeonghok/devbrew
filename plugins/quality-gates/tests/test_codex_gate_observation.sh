@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # AC12 — 게이트 연결을 **실행 관측**으로 판정한다.
 #
-# 실행 관측(test_codex_invocation_contract.sh)은 러너 안의 argv·stdin만 본다.
-# 호출자 책임인 detect·kill switch가 러너 **앞에** 실제로 연결됐는지는 말해주지
-# 않는다 — kill switch는 P21 보안 컨트롤이라 그 공백을 남기면 "껐다고 믿게만" 만든다.
+# 호출자 책임인 detect·kill switch가 codex 호출 **앞에** 실제로 연결됐는지를 본다
+# — kill switch는 P21 보안 컨트롤이라 그 공백을 남기면 "껐다고 믿게만" 만든다.
 #
 # 여기서는 SKILL의 마킹된 게이트 블록을 잘라내 아래 시나리오들로 **실행하고**,
 # codex mock이 실제로 몇 번 불렸는지 센다.
@@ -66,10 +65,7 @@ chmod +x "$OBS_MOCKBIN/codex"
 # 이것은 carve-out이 아니라 ratchet이다. 새 러너가 게이트 없이 들어오면 RED이고
 # (미등재), 등재된 항목에 게이트가 생기면 stale로 RED다 — 목록은 줄어들기만 한다.
 # 설계 §10 미해결 1·2가 여기 그대로 서 있고, 테스트 출력에 매번 보인다.
-UNGATED_run_codex_reviewer_sh='어떤 SKILL도 부르지 않는다 — 코드 리뷰는 codex_review.py 로 띄우고 kill switch 도 그 안에서 본다'
-UNGATED_run_artifact_codex_reviewer_sh='어떤 SKILL도 부르지 않는다 — 문서 비평은 codex_review.py 로 띄우고 kill switch 도 그 안에서 본다'
-UNGATED_run_docreview_codex_reviewer_sh='어떤 SKILL도 부르지 않는다 — 설계문서와 brief 리뷰는 codex_review.py 로 띄우고 kill switch 도 그 안에서 본다'
-UNGATED_test_codex_json_extraction_sh='수동 spike — 어떤 SKILL도 부르지 않는다'
+# 지금은 등재된 것이 없다. 등재는 `UNGATED_<파일 이름의 . 과 - 를 _ 로>='사유'` 한 줄이다.
 # 등재된 러너 파일이 지워지면 그 변수는 아무도 읽지 않고 단언도 note 도 나오지 않는다 —
 # **이 원장은 그 방향으로는 자동 만료되지 않는다**(위 헤더의 "목록은 줄어들기만 한다"는
 # «게이트가 생김» 방향에만 참이다). 러너를 지울 때 등재도 손으로 함께 지운다 — 남겨두면
