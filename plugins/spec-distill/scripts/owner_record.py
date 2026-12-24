@@ -21,10 +21,24 @@ def work_text(work: Optional[str]) -> str:
     return text if any(c.isalnum() for c in text) else ""
 
 
+JOIN = " — "
+
+
 def keeps_tmp(work: Optional[str]) -> bool:
     """이 일을 한 담당자의 임시 폴더를 남기나. 빈 칸과 에픽 전체의 기록은 무슨 일인지 모르는 것이라 남긴다."""
     text = work_text(work)
-    return text.startswith(KEEP_TMP_WORKS) or text in ("", WHOLE_EPIC)
+    return text.startswith(KEEP_TMP_WORKS) or text.partition(JOIN)[0] in ("", WHOLE_EPIC)
+
+
+def with_text(work: str, text: Optional[str]) -> str:
+    """남기는 일 work 를 있던 글 앞에 붙인 것(`구현 — 조사`) — `keeps_tmp` 가 앞의 일을 읽고, 있던 글은 뒤에 남는다."""
+    return work + JOIN + (text or "").strip() if work and work_text(text) else work
+
+
+def _is_work(recorded: Optional[str], work: str) -> bool:
+    """기록의 목적이 이 일인가 — `cleanup --agent` 가 폴더를 남기려고 앞에 남기는 일을 붙인 것(`with_text`)도 그 일이다."""
+    was, work = work_text(recorded), work_text(work)
+    return was == work or not keeps_tmp(work) and keeps_tmp(was) and was.endswith(JOIN + work)
 
 
 def _warn(verb: str, why: str) -> None:
@@ -103,13 +117,13 @@ def _kept_from(scan, path: str, owner: dict, roadmap: str, purpose: str, agent: 
     if not _other_agents_seat(path, agent):
         return False
     elsewhere = "/" in (owner.get("epic") or "") and not of_roadmap(scan, owner["epic"], roadmap)
-    return elsewhere or same_text(purpose, reclaim.QG_WORK) and owner.get("purpose") != reclaim.QG_WORK
+    return elsewhere or same_text(purpose, reclaim.QG_WORK) and not _is_work(owner.get("purpose"), reclaim.QG_WORK)
 
 
 def _fits(scan, owner: dict, roadmap: str, epic: str, purpose: str) -> bool:
     """기록이 이 일의 것인가 — 에픽이 같고 목적이 같거나 WHOLE_EPIC 이다."""
     return _same_epic(scan, owner.get("epic"), roadmap, epic) and any(
-        same_text(work_text(owner.get("purpose")), work_text(p)) for p in (purpose, WHOLE_EPIC))
+        _is_work(owner.get("purpose"), p) for p in (purpose, WHOLE_EPIC))
 
 
 def handed_over(scan, path: str, owner: dict, agent: str, roadmap: str, jobs: List[Tuple[str, str]]) -> bool:
@@ -134,10 +148,12 @@ def _repo_path(scan, path: str) -> str:
 
 def _epics_in(scan, recorded: Optional[str], roadmap: str) -> List[str]:
     """기록의 에픽 칸에서 이 로드맵을 대는 앞부분(`<로드맵 폴더 이름>/` 이나 `<로드맵 경로>/`)을 뺀 글. 이 로드맵의 것이 아니면 비었다.
-    에픽 이름에도 `/` 가 들 수 있어 `/` 마다 끊어 앞부분만 견준다."""
-    text, path = recorded or "", _repo_path(scan, roadmap)
-    return [text[i + 1:] for i, c in enumerate(text) if c == "/" and (
-        same_text(text[:i], Path(roadmap).parent.name) or same_text(_repo_path(scan, text[:i]), path))]
+    에픽 이름에도 `/` 가 들 수 있어 `/` 마다 끊어 앞부분만 견준다. 더 긴 앞부분이 로드맵 파일(`.md`)의 경로면 폴더 이름으로는 맞추지
+    않는다 — `plan/other/roadmap.md/A1` 은 폴더 `plan` 의 로드맵 것이 아니다."""
+    text, path, folder = recorded or "", _repo_path(scan, roadmap), Path(roadmap).parent.name
+    cuts = [i for i, c in enumerate(text) if c == "/"]
+    named = [i for i in cuts if folder and same_text(text[:i], folder) and not any(text[:j].endswith(".md") for j in cuts if j > i)]
+    return [text[i + 1:] for i in cuts if i in named or same_text(_repo_path(scan, text[:i]), path)]
 
 
 def _same_epic(scan, recorded: Optional[str], roadmap: str, epic: str) -> bool:
@@ -161,11 +177,12 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
     거두기가 앞 일의 폴더를 지운다. 남기는 일이 쓴 폴더는 tmp 로 다시 받아도 남기지 않는 일의 기록에 적지 않는다 — 앞 기록이나
     used(장부가 아는, 받은 폴더를 쓴 남기는 일)로 안다. 읽거나 가리지 못한 기록은 그대로 둔다. 어떤 실패도 표준 오류 한 줄이다.
 
-    남기는 일이 쓴 폴더와 그 일을 낸다 — 기록은 하나만 담으므로 부르는 쪽이 장부에 남긴다.
+    남기는 일이 쓴 폴더와 그 일을 낸다 — 기록은 하나만 담으므로 부르는 쪽이 장부에 남긴다. 앞 기록이 남기는 일로 대던 폴더와, 기록이
+    이 일의 것이 됐을 때 그 일의 폴더다. 기록이 이 담당자를 받지 않았으면 받은 폴더는 내지 않는다.
 
     agent 는 맡은 담당자의 이름이다. 다른 agent 의 자리에 있는 다른 일의 기록은 qg 리뷰로 바꾸지 않고, 다른 로드맵의 기록은 어떤
     일로도 바꾸지 않고 통째로 둔다 — 거두기는 만든 세션이 끝난 qg 리뷰의 워크트리와 임시 폴더를 지운다."""
-    kept = [(tmp, purpose)] if tmp and keeps_tmp(purpose) else []   # 기록에 적지 못해도 쓴 것이다
+    kept = []   # type: List[Tuple[str, str]]
     try:
         import reclaim   # 형제 링크
         scan = reclaim.Scan(root)
@@ -193,6 +210,7 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
         if tmp and not keeps and (used or any(same_spot(tmp, t) for t, _work in kept)):
             refused, tmp = {tmp: used or owner["purpose"]}, None
         if fits:
+            kept += [(tmp, purpose)] if tmp and keeps_tmp(purpose) else []   # 이미 다른 짝이 있어 적지 못해도 그가 쓴 폴더다
             _refresh(root, w, owner, pid, tmp)
         else:
             to_review = same_text(purpose, reclaim.QG_WORK) and owner["purpose"] != reclaim.QG_WORK
@@ -201,6 +219,7 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
             if why is not None:
                 _warn("own", why + _left(root, w) + (" · 앞 기록의 임시 폴더: %s" % old if old else ""))
                 return kept
+            kept += [(tmp or carried, purpose)] if (tmp or carried) and keeps_tmp(purpose) else []
             if old and not carried and not same_text(old, tmp or "") and not any(same_spot(old, t) for t in refused):
                 refused[old] = owner["purpose"]
         if refused:

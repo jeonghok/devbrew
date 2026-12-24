@@ -2583,7 +2583,7 @@ class CleanupAgent(Seats):
                     L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].clear())
                 purpose = self.owners()["agent-" + num]["purpose"]
                 self.assertBuilderKept(num, wt, pair, self.put_away(num))
-                self.assertEqual(self.owners()["agent-" + num]["purpose"], purpose if n else "구현")   # 스스로 남기는 기록은 고치지 않는다
+                self.assertEqual(self.owners()["agent-" + num]["purpose"], purpose if n else "구현 — 조사")   # 스스로 남기는 기록은 고치지 않는다
                 self.start_over()
 
     def reviewer_who_built(self, num="a1", work="구현", tmp=True):
@@ -2601,7 +2601,8 @@ class CleanupAgent(Seats):
 
     def test_cleanup_agent_kept_tmp_outlives_the_sweep(self):   # 거두기는 장부를 읽지 않고 주인 기록만 본다
         nfd = unicodedata.normalize("NFD", "구현")
-        works = (("구현", "구현"), ("구현 — 계획 2", "구현 — 계획 2"), (nfd, "구현"), ("머지 준비", "머지 준비"), ("-", ""))
+        works = (("구현", "구현 — qg 리뷰"), ("구현 — 계획 2", "구현 — 계획 2 — qg 리뷰"), (nfd, "구현 — qg 리뷰"),
+                 ("머지 준비", "머지 준비 — qg 리뷰"), ("에픽", "에픽 — qg 리뷰"), ("-", ""))
         n = 0
         for gone in (False, True):
             for work, purpose in works:
@@ -2627,13 +2628,98 @@ class CleanupAgent(Seats):
     def test_cleanup_agent_kept_tmp_outlives_a_second_call(self):   # 줄은 첫 부름에 빠져, 다음에는 주인 기록만 말해 준다
         plain, plain_pair = self.worker("c1", "조사")   # 대조 — 조사만 한 담당자의 폴더는 첫 부름에 지운다
         self.assertEqual((self.put_away("c1")[0], plain.exists(), plain_pair.exists()), (0, False, False))
-        wt, pair = self.worker("a1", "조사")
-        self.record("agent-a1", pid=self.dead)
-        L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].append(dict(d["살아 있는 agent"][-1], 일="구현")))
-        for _ in range(2):
-            self.assertBuilderKept("a1", wt, pair, self.put_away())
-        self.sweep("")
-        self.assertBuilderKept("a1", wt, pair, (0, ""))
+        for num, work in (("a1", "구현"), ("a2", "에픽")):
+            with self.subTest(work=work):
+                wt, pair = self.worker(num, "조사")
+                self.record("agent-" + num, pid=self.dead)
+                L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].append(dict(d["살아 있는 agent"][-1], 일=work)))
+                for _ in range(2):
+                    self.assertBuilderKept(num, wt, pair, self.put_away(num))
+                self.sweep("")
+                self.assertBuilderKept(num, wt, pair, (0, ""))
+                self.start_over()
+
+    def test_cleanup_agent_after_a_held_attempt_judges_the_same(self):
+        """구현하던 자리를 넘겨받은 담당자 — 한 번 남긴 뒤에도 다음 부름은 그의 자리로 본다. 워크트리가 그새 없어졌어도 같다."""
+        for n, (work, gone, again) in enumerate((("조사", False, False), ("조사", True, False), ("qg 리뷰", False, False),
+                                                 ("qg 리뷰", True, False), ("조사", False, True), ("qg 리뷰", False, True))):
+            with self.subTest(work=work, gone=gone, again=again):
+                num = "b%d" % n
+                wt, _built = self.worker(num, "구현", tmp=False)
+                self.start_rows_only()
+                self.register("%s · A1 · %s · %s · t" % (num, work, wt))   # qg 리뷰는 자기 번호로만 넘겨받는다
+                self.start_rows_only()
+                pair = Path(self.pair("cc"))
+                (pair / "자료.txt").write_text("x", encoding="utf-8")
+                self.register("cc · A1 · %s · %s · t" % (work, wt), "--tmp", str(pair))
+                self.sessions(at=2, script="echo x > '%s/new.txt'" % wt)
+                rc, out = self.put_away("cc")
+                self.assertEqual((rc, wt.exists()), (1, True), out)
+                self.sessions()
+                before = self.all_five()
+                self.assertKept(before, self.put_away("cc"), "new.txt")
+                (wt / "new.txt").unlink()
+                if again:   # 이어 부르기로 했다 — 등록도 그의 자리로 본다
+                    self.assertEqual(self.register("cc · A1 · %s · %s · t" % (work, wt), "--tmp", str(pair))[1], "")
+                    self.assertEqual(self.owners(), before[1])
+                if gone:
+                    sh(self.w, "worktree", "remove", str(wt))
+                rc, out = self.put_away("cc")
+                self.assertEqual((rc, wt.exists(), (pair / "자료.txt").exists(), self.agents()), (0, False, True, []), out)
+                self.sweep("")
+                self.assertTrue((pair / "자료.txt").exists())
+                self.start_over()
+
+    def test_cleanup_agent_after_a_held_attempt_of_another_worker(self):   # 남긴 것은 cc 의 자리다 — 등록이 거절한 dd 의 것이 되지 않는다
+        wt, _built = self.worker("b1", "구현", tmp=False)
+        self.start_rows_only()
+        self.register("cc · A1 · 조사 · %s · t" % wt, "--tmp", self.pair("cc"))
+        self.sessions(at=2, script="echo x > '%s/new.txt'" % wt)
+        self.assertEqual(self.put_away("cc")[0], 1)
+        self.sessions()
+        (wt / "new.txt").unlink()
+        self.start_rows_only()
+        self.assertIn("다른 agent 의 자리", self.register("dd · A1 · qg 리뷰 · %s · t" % wt)[1])
+        self.assertKept(self.all_five(), self.put_away("dd"), "agent-b1")
+
+    def uses(self):
+        return {r[1]: r[3] for r in self.resources() if r[0] == "tmp"}
+
+    def test_registering_a_builder_keeps_the_text_of_the_folder(self):   # 리더가 적은 용도
+        text = "로그 모음 — #512 재현 자료"
+        for num, work in (("a1", "구현"), ("a2", "에픽")):
+            with self.subTest(work=work):
+                rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", "logs", "--epic", "A1",
+                                   "--purpose", text)
+                folder = Path(out.strip())
+                (folder / "자료.txt").write_text("x", encoding="utf-8")
+                wt = self.wt("%s/agent-%s" % (self.HOME, num), "-b", "worktree-agent-" + num)
+                for _ in range(2):
+                    self.register("%s · A1 · %s · - · t" % (num, work), "--tmp", str(folder))
+                    use = self.uses()[str(folder)]
+                    self.assertIn(text, use)
+                    self.assertEqual(use.count(work), 1, use)
+                self.start_rows_only()
+                self.record("agent-" + num, purpose="조사")
+                sh(self.w, "config", "--unset", "devbrew.worktree.agent-%s.tmp" % num)
+                self.register("%s · A1 · 조사 · - · t" % num, "--tmp", str(folder))   # 그 글에서 앞 일을 여전히 찾는다
+                self.assertNotIn("tmp", self.owners()["agent-" + num])
+                self.assertFolderSafe(num, num, wt, folder)
+
+    def test_registering_marks_only_folders_the_record_took(self):
+        wt, _pair = self.worker("b1", "조사")
+        self.start_rows_only()
+        self.record("agent-b1", epic="other/A1")
+        refused = self.pair("cc")
+        self.assertIn("다른 agent 의 자리", self.register("cc · A1 · 구현 · %s · t" % wt, "--tmp", refused)[1])
+        self.assertEqual(self.uses()[refused], "-")
+        taken = self.pair("a2")   # 앞 일의 폴더를 이어받은 구현 — 기록에 있으니 짝이다
+        self.wt("%s/agent-a2" % self.HOME)
+        self.register("a2 · A1 · 조사 · - · t", "--tmp", taken)
+        self.assertEqual(self.uses()[taken], "-")
+        self.start_rows_only()
+        self.register("a2 · A1 · 구현 · - · t")
+        self.assertEqual((self.owners()["agent-a2"]["tmp"], self.uses()[taken]), (taken, "구현"))
 
     def test_cleanup_agent_leaves_a_record_that_keeps_by_itself(self):
         for num, purpose in (("a1", ""), ("a2", "계획 — 1")):
@@ -2744,7 +2830,7 @@ class CleanupAgent(Seats):
         for epic, purpose, work, word in (("other/A1", "구현", "qg 리뷰", "이 로드맵"), ("other/A1", "qg 리뷰", "조사", "이 로드맵"),
                                           ("rm/A2", "구현", "qg 리뷰", "agent-"), ("rm/A1", "에픽", "qg 리뷰", "agent-"),
                                           ("rm/A1", "조사", "qg 리뷰", "agent-"), ("rm/A1", "구현", "조사", "agent-"),
-                                          ("rm/A2", "조사", "조사", "agent-")):
+                                          ("rm/A2", "조사", "조사", "agent-"), ("rm/A1", "검토 — 조사", "조사", "agent-")):
             for gone in (False, True):
                 with self.subTest(epic=epic, purpose=purpose, work=work, gone=gone):
                     n += 1
@@ -2842,6 +2928,39 @@ class CleanupAgent(Seats):
                 rc, out = self.put_away("qg-x")
                 self.assertEqual((rc, wt.exists(), self.agents(), self.resources()), (0, False, [], []), out)
 
+    def other_shape(self, roadmap):
+        """로드맵 파일이 다른 자리에 있는 장부 하나 — 이 세션이 표지를 쥔다. 등록을 부르는 함수를 낸다."""
+        self.assertEqual(self.cli("claim", "--roadmap", roadmap, "--session", SID)[0], 0)
+
+        def register(cells):
+            err = io.StringIO()
+            with redirect_stderr(err):
+                self.assertEqual(self.cli("add", "--roadmap", roadmap, "--session", SID, "--section", "살아 있는 agent",
+                                          "--cells", cells)[0], 0)
+            return err.getvalue()
+        return register
+
+    def test_path_of_another_roadmap_under_our_folder_name(self):   # 이 로드맵의 폴더가 `plan` 이고 기록이 그 아래 다른 로드맵을 댄다
+        register = self.other_shape("plan/roadmap.md")
+        for n, epic in enumerate(("plan/other/roadmap.md/A1", "plan/old.md/A1", "plan/other/roadmap.md/E3/E4")):
+            with self.subTest(epic=epic):
+                wt = self.wt("%s/agent-c%d" % (self.HOME, n))
+                self.own(wt, epic=epic, purpose="조사", pid=self.dead)
+                before = self.owners()
+                self.assertIn("다른 agent 의 자리", register("cc · A1 · 조사 · %s · t" % wt))
+                self.assertEqual(self.owners(), before)
+        for n, epic in enumerate(("plan/A1", "plan/roadmap.md/A1")):   # 양성 대조 — 이 로드맵의 기록은 번호만 고친다
+            with self.subTest(epic=epic):
+                wt = self.wt("%s/agent-d%d" % (self.HOME, n))
+                was = self.own(wt, epic=epic, purpose="조사", pid=self.dead)
+                self.assertEqual(register("cc · A1 · 조사 · %s · t" % wt), "")
+                self.assertEqual(self.owners()["agent-d%d" % n], dict(was, pid=self.ME))
+
+    def test_empty_folder_name_matches_nothing(self):   # 폴더 이름이 없는 로드맵은 명령이 먼저 거절해 함수로만 볼 수 있다
+        scan = L.Scan(self.w)
+        self.assertEqual([L.owner_record.of_roadmap(scan, epic, "roadmap.md") for epic in ("/x/other/A1", "/A1", "roadmap.md/A1")],
+                         [False, False, True])
+
     def test_cleanup_agent_collects_a_seat_that_was_handed_over(self):   # 등록이 기록을 이 담당자의 일로 고쳐 썼다
         for n, (epic, was, work) in enumerate((("rm/A2", "qg 리뷰", "qg 리뷰"), ("rm/A2", "조사", "조사 — 둘째"), ("rm/A1", "에픽", "조사"),
                                                ("rm/A1", "qg 리뷰", "-"), ("rm/A1", "", "-"))):   # 끝의 것 — 빈 목적과 `-` 는 같은 일이다
@@ -2863,9 +2982,9 @@ class CleanupAgent(Seats):
         seen = self.purpose_at(2, "echo x > '%s/new.txt'" % wt)   # 지우기 직전의 판정에서 새 파일이 보인다
         before = self.all_five()
         rc, out = self.put_away()
-        self.assertEqual((rc, wt.exists(), pair.exists(), seen.read_text(encoding="utf-8").strip()), (1, True, True, "구현"), out)
+        self.assertEqual((rc, wt.exists(), pair.exists(), seen.read_text(encoding="utf-8").strip()), (1, True, True, "구현 — qg 리뷰"), out)
         self.assertEqual(self.all_five()[2:], before[2:])
-        self.assertEqual(self.owners()["agent-a1"], dict(before[1]["agent-a1"], purpose="구현"))
+        self.assertEqual(self.owners()["agent-a1"], dict(before[1]["agent-a1"], purpose="구현 — qg 리뷰"))
         self.assertTrue(any("목적" in l and "구현" in l and "agent-a1" in l for l in out.splitlines()), out)
         (wt / "new.txt").unlink()
         self.sweep("")
@@ -3128,6 +3247,15 @@ class CleanupAgent(Seats):
         self.assertEqual(target.read_text(encoding="utf-8"), "x")
 
 
+    def test_cleanup_agent_whose_marker_cannot_be_taken_is_kept(self):   # 표시를 읽거나 치우지 못했다 — 바뀐 것이 없다
+        for num, spoil in (("a1", lambda wt: (wt / self.KEEP).chmod(0)), ("a2", lambda wt: wt.chmod(0o555))):
+            with self.subTest(num=num):
+                wt, _pair = self.marked(num)
+                self.addCleanup(wt.chmod, 0o755)
+                spoil(wt)
+                self.assertKept(self.all_five(), self.put_away(num, "--abandon"), "남김")
+                self.assertTrue((wt / self.KEEP).exists())
+
     def test_cleanup_agent_without_worktree_drops_the_rest(self):   # Claude Code 가 워크트리를 스스로 지웠다
         for num, name, work, kept in (("a1", "a1", "qg 리뷰", False), ("a2", "agent-a2", "조사", False), ("a3", "qg-x", "qg 리뷰", False),
                                       ("a4", "a4", "구현", True)):
@@ -3193,6 +3321,27 @@ class CleanupAgent(Seats):
                 num = "d%d" % n
                 spoil(*self.worker(num), num)
                 self.assertKept(self.all_five(), self.put_away("qg-" + num if spoil in by_name else num), "남김")
+
+    def test_cleanup_agent_name_of_hex_letters_is_not_a_number(self):   # 지어 준 이름일 수 있다 — 그 번호의 워크트리도 기록도 없다
+        for name in ("be", "agent-be"):
+            for how in ("두 에픽", "글뿐인 칸"):
+                with self.subTest(name=name, how=how):
+                    self.register("%s · A1 · 조사 · %s · t" % (name, "-" if how == "두 에픽" else "agent 격리 worktree"))
+                    if how == "두 에픽":
+                        self.register("%s · A2 · 구현 · - · t" % name)
+                    self.assertKept(self.all_five(), self.put_away(name), "남김")
+                    self.start_over()
+
+    def test_cleanup_agent_number_is_known_by_its_worktree_or_record(self):   # 양성 대조 — 번호는 겹치지 않아 두 줄을 함께 거둔다
+        for num, gone in (("be", False), ("ce", True)):
+            with self.subTest(gone=gone):
+                wt, pair = self.worker(num)
+                L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].append(
+                    dict(d["살아 있는 agent"][-1], 에픽="A2", worktree="agent 격리 worktree")))
+                if gone:
+                    sh(self.w, "worktree", "remove", str(wt))
+                rc, out = self.put_away(num)
+                self.assertEqual((rc, wt.exists(), pair.exists(), self.owners(), self.agents()), (0, False, False, {}, []), out)
 
     def test_cleanup_agent_with_no_worktree_of_its_own(self):   # 조사만 한 담당자 — 뺄 것은 agent 줄뿐이다
         plain = self.t / "plain"

@@ -956,8 +956,9 @@ def _take_standing(scan: Scan, w: dict, log: Log, reported: bool, abandon: bool,
     name = now.name(path)
     log.names.add(name)
     own = _own_pid() if reported and not _is_copy(cur) else None
-    cut, began, log.began = False, log.began, True
+    cut, began = False, log.began
     with _keep_file_aside(path, log) if abandon else contextlib.nullcontext():
+        log.began = True   # 표시를 읽거나 치우지 못해 여기 오지 않았으면 바꾼 것이 없다
         why = _unlock(now, path, name, own) if cur["locked"] is not None else None
         if why:
             log.began = began   # 잠금이 그대로라 아직 바꾼 것이 없다

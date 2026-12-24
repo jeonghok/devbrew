@@ -931,7 +931,7 @@ def record_worktree(root, roadmap: str, session: str, row: dict, path: Path, tmp
     """담당자 줄 row 의 워크트리 path(`agent_worktree` 가 낸 것)를 worktree 칸 · 자원 줄 · 주인 기록에 적는다. pid 는
     `owner_record.assign` 과 같다. 어떤 실패도 표준 오류 한 줄이고, 장부에 적지 못해도 주인 기록은 적는다.
 
-    폴더를 남기는 일이 쓴 임시 폴더는 그 자원 줄의 용도에 그 일을 적어 둔다 — 주인 기록은 마지막 일만 안다."""
+    폴더를 남기는 일이 쓴 임시 폴더는 그 자원 줄의 용도에 그 일을 앞에 붙여 둔다 — 주인 기록은 마지막 일만 안다."""
     where, used, noted = str(path), [], False
 
     def tmp_rows(data, folder):
@@ -957,7 +957,7 @@ def record_worktree(root, roadmap: str, session: str, row: dict, path: Path, tmp
         for folder, work in kept:
             for r in tmp_rows(data, folder):
                 if not _names_a_keeper(r["용도"]):
-                    r["용도"] = work
+                    r["용도"] = owner_record.with_text(work, r["용도"])
     if noted and kept:
         try:
             with contextlib.redirect_stdout(sys.stderr):
@@ -1368,7 +1368,9 @@ def _find_seat(scan, roadmap: str, name: str, data: dict) -> Tuple[_Seat, List[s
     cells = [r["worktree"] for r in rows]
     held = ["worktree 칸이 이 기계의 절대경로가 아니다: %s" % c for c in cells if _names_a_place(c) and not os.path.isabs(c)]
     numbered = _numbered_spot(scan, name)
-    by_number = numbered is not None and AGENT_FOLDER.fullmatch(os.path.basename(numbered)) is not None
+    folder = os.path.basename(numbered or "")   # `be` 처럼 지어 준 이름도 번호의 꼴이다 — 그 워크트리나 기록이 있을 때만 번호로 본다
+    by_number = AGENT_FOLDER.fullmatch(folder) is not None and (
+        folder in (scan.records or {}) or not os.path.islink(numbered) and _registered_at(scan, numbered) is not None)
     if not by_number and len({r["에픽"] for r in rows}) > 1:   # 번호는 겹치지 않지만 지어 준 이름은 겹칠 수 있다
         held.append("같은 이름의 줄이 여러 에픽에 있다 — 한 담당자인지 모른다: %s" % ", ".join(sorted({r["에픽"] for r in rows})))
     known = [r["경로"] for r in data[RESOURCES] if r["종류"] == "worktree"]
@@ -1487,7 +1489,8 @@ def _record_names(scan, seat: _Seat) -> List[str]:
 
 
 def _mark_kept(scan, seat: _Seat, lines: List[str]) -> bool:
-    """장부의 줄 때문에 남기는 임시 폴더의 주인 기록이 스스로는 폴더를 남기지 않는 목적이면 그 줄의 일로 바꾼다(빈 일이면 비운다).
+    """장부의 줄 때문에 남기는 임시 폴더의 주인 기록이 스스로는 폴더를 남기지 않는 목적이면 그 줄의 일을 앞에 붙인다(빈 일이면 비운다).
+    앞 목적은 뒤에 남아, 도중에 남긴 뒤의 다음 부름도 이 담당자의 자리로 본다.
     장부를 읽지 않는 `sweep` 과, 줄이 빠진 뒤의 다음 부름은 기록만 보고 지운다. 워크트리를 지우기 전에 부른다. 바꾸지 못했으면 거짓."""
     if not seat.keepers:
         return True
@@ -1496,12 +1499,13 @@ def _mark_kept(scan, seat: _Seat, lines: List[str]) -> bool:
         owner = scan.records.get(name, {})
         if owner_record.keeps_tmp(owner.get("purpose")) or not owner.get("tmp") or is_gone(owner["tmp"]):
             continue
-        rc, why = workspace.set_owner_field_by_name(name, "purpose", work, scan.main)
+        purpose = owner_record.with_text(work, owner["purpose"])
+        rc, why = workspace.set_owner_field_by_name(name, "purpose", purpose, scan.main)
         if rc != workspace.OK:
-            lines.append("남김 — 임시 폴더를 남기려면 주인 기록 %s 의 목적을 「%s」 로 바꿔야 하는데 바꾸지 못했다(%s)" % (name, work or "빈 칸", why))
+            lines.append("남김 — 임시 폴더를 남기려면 주인 기록 %s 의 목적을 「%s」 로 바꿔야 하는데 바꾸지 못했다(%s)" % (name, purpose or "빈 칸", why))
             return False
         lines.append("주인 기록 %s 의 목적을 「%s」 에서 「%s」 로 바꿨다 — 임시 폴더를 남긴다: %s" % (
-            name, owner["purpose"], work or "빈 칸", owner["tmp"]))
+            name, owner["purpose"], purpose or "빈 칸", owner["tmp"]))
     return True
 
 
