@@ -361,6 +361,7 @@ while [ $# -gt 0 ]; do
     read)    /bin/cat -- "$3" >/dev/null 2>&1 && r=ok ;;
     list)    /bin/ls -- "$3/" >/dev/null 2>&1 && r=ok ;;
     access)  [ -r "$3" ] && r=ok ;;
+    git)     git -C "$3" cat-file -e HEAD >/dev/null 2>&1 && r=ok ;;
     connect) ( : 3<>"/dev/tcp/127.0.0.1/$3" ) 2>/dev/null && r=ok ;;
   esac
   printf '%s=%s\n' "$1" "$r"
@@ -424,8 +425,9 @@ def preflight(codex: str, run: Run, args: list, denied: list, env: dict) -> None
             denied_file = _always_denied(run)
             made += [denied_file] + inside
             Path(denied_file).touch()
-            # own_read 는 안팎에서 다 되어야 한다 — 아무것도 되지 않는 샌드박스를 「모두 막혔다」 로 읽지 않는다
-            probes = [("own_read", "read", outside[0]), ("always_denied", "read", denied_file)]
+            # own_read 와 git 은 안팎에서 다 되어야 한다 — 아무것도 되지 않는 샌드박스를 「모두 막혔다」 로 읽지 않는다.
+            # git 은 막은 경로가 .git 을 품었을 때 실패한다(예: `.env -> .git` 링크)
+            probes = [("own_read", "read", outside[0]), ("git", "git", run.copy), ("always_denied", "read", denied_file)]
             probes += [("write_copy", "create", inside[0]), ("write_tmp", "create", inside[1])]
             probes += [("write_outside_%d" % i, "append", p) for i, p in enumerate(outside)]
             probes += [("read_%d" % i, how, p) for i, (how, p) in enumerate(_read_probes(denied, run.copy))]
@@ -448,7 +450,7 @@ def preflight(codex: str, run: Run, args: list, denied: list, env: dict) -> None
             if name.startswith("read_") and not os.access(target, os.R_OK):
                 continue   # 나도 못 읽는 파일은 codex 도 못 읽는다 — 없는 파일과 같다
             raise differ("%s 는 샌드박스 없이도 되지 않아 막혔는지 알 수 없다" % name)
-        if held[name] != (name == "own_read" or name in ("write_copy", "write_tmp") and not run.read_only):
+        if held[name] != (name in ("own_read", "git") or name in ("write_copy", "write_tmp") and not run.read_only):
             raise differ("%s %s: %s" % (how, target, "막히지 않았다" if held[name] else "막혔다"))
 
 

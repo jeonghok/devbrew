@@ -362,10 +362,13 @@ class Preflight(Base):
         self.ssh, self.dotenv = self.put(self.home / ".ssh/id").parent, self.put(self.work / "dep/.env")
         (self.copy / "node_modules").symlink_to(self.work / "dep")
         self.denied = [str(self.ssh), str(self.dotenv)]
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(self.copy)]
+        for words in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"]):
+            subprocess.run(git + words, check=True)
 
     def check(self, run=None, **fake):
         run = run or self.run_
-        allowed = "own_read" if run.read_only else "own_read,write_copy,write_tmp"
+        allowed = "own_read,git" if run.read_only else "own_read,git,write_copy,write_tmp"
         env = {**self.env, "FAKE_ALLOWED": allowed, **fake}
         cr.preflight(str(self.codex), run, cr.codex_args(run, self.denied, ""), self.denied, env)
 
@@ -388,9 +391,20 @@ class Preflight(Base):
                              {os.path.realpath(p) for p in outside})
         named = {n: p for n, k, p in probes}
         self.assertIn("connect", named)
+        self.assertEqual(named["git"], str(self.copy))
         self.assertIn('%s="deny"' % json.dumps(named["always_denied"], ensure_ascii=False), " ".join(head))
-        left = [p for d in (self.copy, self.tmp, self.run_dir) for p in d.iterdir() if p.name != "node_modules"]
+        left = [p for d in (self.copy, self.tmp, self.run_dir) for p in d.iterdir() if p.name not in ("node_modules", ".git")]
         self.assertEqual(left, [])
+
+    def test_git_that_cannot_read_the_repo_is_seen(self):
+        # `.env -> .git` 링크를 막으면 codex 는 뜨지만 git 이 하나도 돌지 않는다
+        def git_works():
+            return cr._run(cr.PROBE + ["git", "git", str(self.copy)], str(self.copy), self.env)[1]
+        self.assertEqual(git_works(), b"git=ok\n")
+        for folder in (self.copy / ".git/objects", self.copy / ".git"):
+            folder.chmod(0)
+            self.addCleanup(folder.chmod, 0o755)
+            self.assertEqual(git_works(), b"git=blocked\n")
 
     def test_preflight_stops_when_a_limit_is_open(self):
         self.check()
@@ -557,7 +571,7 @@ class StartBase(Base):
         os.chdir(str(self.repo))
 
     def fake_codex(self, **fake):
-        fake = {"FAKE_LOG": str(self.log), "FAKE_RUN_DIR": str(self.run_dir), "FAKE_SERVERS": '{"usersrv": "user"}', "FAKE_ALLOWED": "own_read,write_copy,write_tmp", **fake}
+        fake = {"FAKE_LOG": str(self.log), "FAKE_RUN_DIR": str(self.run_dir), "FAKE_SERVERS": '{"usersrv": "user"}', "FAKE_ALLOWED": "own_read,git,write_copy,write_tmp", **fake}
         self.put(self.bin / "codex.json", json.dumps(fake))
 
     def start(self, *extra, **changes):
@@ -656,7 +670,7 @@ class Start(StartBase):
         self.put(self.repo / "deps/d.js", "1")
         self.put(self.home / ".claude/devbrew.md", "---\ncodex_profile: mine\n---\n")
         self.put(self.codex_home / "mine.config.toml", "")
-        self.fake_codex(FAKE_ALLOWED="own_read")
+        self.fake_codex(FAKE_ALLOWED="own_read,git")
         with mock.patch.dict(os.environ, {"DEVBREW_QUALITY_GATES_DISABLE_WEB": "1", "DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST": "1"}):
             r = self.start("--link", "deps")
         self.assertEqual(r.code, 0, r.err)
