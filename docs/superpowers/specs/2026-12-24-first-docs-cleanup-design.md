@@ -238,6 +238,9 @@ next_phase: superpowers:writing-plans
 | 항목 | 이유 | 받는 곳 |
 |---|---|---|
 | project-init 을 말하는 줄 | 플러그인과 함께 지운다 | E3 |
+| `docs/plugin-authoring.md` 의 고침 전부(AC5 · AC6 의 그 몫) | 열린 PR #536 이 같은 파일을 고친다 | #536 머지 뒤, E2 둘째 PR |
+| `test_governance_no_capability_caps.sh` 가 원칙 번호에 기대지 않게 하고 `# guards:` 를 선언하는 것(AC8). 그때까지 spec-distill README 의 「Law 1」 줄은 번호를 걷지 않는다 | 열린 PR #536 이 같은 파일을 고친다 | #536 머지 뒤, E2 둘째 PR |
+| `docs/removed-tests.md` 의 고침과 단언 지우기(AC9) | #527 이 아직 열려 있다. 단언 지우기는 사용자 승인도 기다린다 | #527 머지 뒤, E2 둘째 PR `feature/stale-first-docs-tests` |
 
 ## 지휘 기록
 
