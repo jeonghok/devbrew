@@ -3,7 +3,7 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [19.15.0] — 2026-12-25
+## [Unreleased]
 
 링크로 싣는 공용 문서 리뷰 엔진(`scripts/docreview_*.py` · `scripts/run_docreview_codex_reviewer.sh`)이 바뀌었다(spec-distill 13.12.0 과 같은 변경). 이 플러그인의 skill 은 이 엔진으로 리뷰를 돌리지 않으므로 `/quality-gates:quality-pipeline` 과 `/quality-gates:artifact-critique` 의 동작은 같다. 아래는 엔진 스크립트를 직접 부르는 때에 해당한다.
 
