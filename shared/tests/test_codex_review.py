@@ -788,6 +788,24 @@ class Start(StartBase):
             self.assertIn(str(secret), " ".join(self.hc_calls("run")[-1]["argv"]))
             self.assert_closed()
 
+    def test_a_submodule_with_a_secret_name_does_not_stop(self):
+        # git 은 서브모듈의 기록을 `.git/modules/<경로>` 에 둔다. 막아도 이 레포의 기록은 읽힌다
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "protocol.file.allow=always", "-C", str(self.repo)]
+        source = self.top / "source"
+        subprocess.run(git + ["clone", "-q", str(self.repo), str(source)], check=True)
+        made = []
+        for name in (".env", "deploy/.env.d"):
+            subprocess.run(git + ["submodule", "--quiet", "add", str(source), name], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            made += [self.repo / name, self.repo / ".git/modules" / name]
+        subprocess.run(git + ["commit", "-qm", "sub"], check=True)
+        r = self.start()
+        self.assertEqual(r.code, 0, r.err)
+        config = " ".join(self.hc_calls("run")[0]["argv"])
+        for path in made:
+            self.assertTrue(path.is_dir(), path)
+            self.assertIn('%s="deny"' % json.dumps(str(path), ensure_ascii=False), config)
+        self.assertTrue(self.cr.hides_git_data(str(self.repo), [str(self.repo / ".git/modules")], dict(os.environ)))
+
     def test_which_paths_hide_git_data(self):
         def hides(path, repo=self.repo):
             return self.cr.hides_git_data(str(repo), [str(path)], dict(os.environ)) == str(path)
@@ -1835,6 +1853,16 @@ class Close(Turns):
         self.assertTrue(admin.is_dir())
         self.assert_closed("--now")
         self.assertFalse(admin.exists())
+
+    def test_a_registration_that_was_never_there_is_not_claimed(self):
+        # 복사본 폴더가 레포 밖을 가리키는 링크면 만들기도 지우기도 멈춘다. 등록이 있었는지는 모른다
+        parent = Path(self.first["copy"]).parent
+        self.assert_closed("--now")
+        parent.rmdir()
+        parent.symlink_to(self.put(self.top / "elsewhere/f").parent)
+        self.rewrite()
+        err = self.assert_closed("--now").err
+        self.assertIn("refuse to remove outside namespace", err)
 
     def test_a_registration_that_stays_is_told(self):
         shutil.rmtree(self.first["copy"])

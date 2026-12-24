@@ -422,7 +422,7 @@ def _read_probes(denied: list, copy: str) -> list:
 
 
 # git 공용 폴더에서 기록을 읽는 데 드는 것
-GIT_DATA = ("objects", "refs", "packed-refs", "logs", "worktrees", "modules", "info", "config", "HEAD", "shallow", "reftable")
+GIT_DATA = ("objects", "refs", "packed-refs", "logs", "worktrees", "info", "config", "HEAD", "shallow", "reftable")
 
 
 def _file_ids(paths) -> set:
@@ -452,7 +452,8 @@ def hides_git_data(copy: str, denied: list, env: dict) -> str:
     lent = [line[len(b"alternate: "):] for line in ask("count-objects", "-v") if line.startswith(b"alternate: ")]
     lent = [os.path.realpath(os.fsdecode(codecs.escape_decode(p[1:-1])[0] if p.startswith(b'"') else p)) for p in lent]
     data = _file_ids([os.path.join(store, name) for name in GIT_DATA] + lent)
-    around = _file_ids([store] + [above for folder in lent for above in Path(folder).parents])
+    # 이것들은 자신을 막을 때만 걸린다. `modules/<경로>` 는 서브모듈의 기록이라, `.env` 라는 서브모듈이면 함께 막힐 뿐이다
+    around = _file_ids([store, os.path.join(store, "modules")] + [above for folder in lent for above in Path(folder).parents])
     trees = _file_ids(os.fsdecode(line[len(b"worktree "):]) for line in ask("worktree", "list", "--porcelain") if line.startswith(b"worktree "))
     for path in denied:
         here = _file_ids([path])
@@ -760,7 +761,7 @@ def close_run(run: Run, now: bool, limit: float = 0) -> str:
         if os.path.lexists(run.copy):
             raise Stop("cleanup_failed", "복사본을 지우지 못했다 — %s%s" % (places, "" if unsure else " · " + _why(done)))
         if not done or done[0] != 0:
-            say("복사본의 폴더는 없는데 git 등록을 지우지 못했다 — " + _why(done))
+            say("복사본의 git 등록을 확인하거나 지우지 못했다 — " + _why(done))
     try:
         _remove_tmp(run)
     except OSError as exc:

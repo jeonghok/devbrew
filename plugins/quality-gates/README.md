@@ -225,7 +225,7 @@ run — 끝 값이 맞지 않으면 한 번 다시 부른다. 파이프라인은
 
 위 표는 시작 구성이다. 조건부 넷은 오케스트레이터가 SKILL Step 3 의 신호 규칙표로 고르고,
 diff 를 보고 근거를 적어 리뷰어를 더할 수도 있다. 규모는 두 줄로 알린다 — 첫 dispatch 앞의 시작 줄(부를 수와
-더한 수)과 dispatch 가 모두 돌아온 뒤의 끝 줄(다시 부른 수). 실패한 리뷰어는 한 번 다시 부른다. 모든 dispatch(외부 포함)가 같은 기준 블록과 의도 출처를 받는다. codex 는 의도 출처만 받고, 심각도는 그 지적을 옮길 때 같은 기준에 맞춘다.
+더한 수)과 dispatch 가 모두 돌아온 뒤의 끝 줄(다시 부른 수). 실패한 리뷰어는 한 번 다시 부른다. 모든 dispatch(외부 포함)가 같은 기준 블록과 의도 출처를 받는다. codex 는 의도 출처만 받는다. 심각도는 codex 의 말을 따르고, 말이 없을 때만 같은 기준으로 정한다.
 리뷰어는 diff 밖의 결함도 원인이 이 변경이면 보고하고, 재비판자는 그런 지적이 가리키는 파일을 읽어 판정한다 — 이 변경이
 원인인 결함은 「원래 있던 결함」으로 기각되지 않는다. 문제를 고친다는 변경에서 같은 원인으로 아직 실패하는 입력이나 경로를
 댄 지적도, 원인이 변경 전부터 있었다는 이유만으로는 기각되지 않는다.
@@ -261,6 +261,7 @@ anti-corollary(subagent spray) instantiation은 **transparency 두 줄**로 억�
 - 위에 적은 비밀 파일 밖의 디스크는 모두 읽힌다. `~/.aws/credentials` · `~/.netrc` 도 그렇다. 이름에 KEY · SECRET · TOKEN 이 없는 환경 변수(예: `DATABASE_URL`)는 codex 가 돌리는 명령에 넘어간다. 읽은 값이 codex 로 전송되고, 지적이나 PR 댓글에 실릴 수 있다. `DEVBREW_QUALITY_GATES_DISABLE_WEB=1` 로 웹 검색을 끄면 새는 길이 줄고, `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` 은 codex 를 아예 부르지 않는다.
 - git 이 무시하지 않는 `.env` 는 복사본에서 빼도, 작업 폴더를 묶은 리뷰용 커밋에 들어가 `git show` 로 읽힌다. 비밀이 든 `.env` 는 `.gitignore` 에 넣는다. 이미 커밋된 `.env` 는 복사본에 그대로 있다 — `git rm --cached` 로 추적에서도 빼야 하고, 그래도 옛 값은 git 기록에 남아 읽힌다.
 - 작업 폴더 안의 링크가 바깥 폴더를 가리키면 그 폴더의 `.env` 는 막지 않는다. `.env` 라는 링크가 레포의 위 폴더를 가리켜도 그 폴더는 막지 않는다.
+- `.env` · `.env.*` 라는 링크가 `/usr` · `/dev` 같은 시스템 폴더나 git 의 기록(`.git/refs` 등)을 가리키면 codex 가 뜨지 않는다. 그 자리를 막으면 codex 안에서 명령이나 git 이 돌지 않아서다. 까닭을 알리고 codex 없이 나머지 리뷰를 잇는다.
 - 의존성 폴더(`node_modules` 등)는 원래 레포로 이은 링크다. 같은 레포의 패키지를 그 폴더를 거쳐 불러오면 복사본이 아니라 원래 레포의 코드가 돌 수 있다.
 - API 키를 환경 변수로만 주면 codex 리뷰가 실패한다 — 키를 창에 넘기지 않는다. `printenv OPENAI_API_KEY | codex login --with-api-key` 로 한 번 저장한다.
 - codex 창이 남은 worktree 를 지우면 창의 자리를 적은 파일도 사라져 자동으로 닫히지 않는다. herdr 에서 `codex-review-…` 창을 직접 닫는다.
@@ -526,7 +527,7 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 코드가 아니라 오케스트레이터가 읽는 지문 rc 다). 선언 경로의
 봉인 · 합치기(`topic-head.sh`)는 스위치와 무관하게 돌되 저장소 git 훅을 끈 채 돈다. **범위
 밖(부채)** — 스위치도 훅 끄기도 qg 가 부르는 git 전체를 덮지 않는다: HEAD 축 · 기준선
-트리와 codex 복사본을 만드는 `git worktree add`(`qg-worktree.sh`)는 저장소의 `post-checkout` 훅을 돌릴 수 있다.
+트리를 만드는 `git worktree add`(`qg-worktree.sh`)는 저장소의 `post-checkout` 훅을 돌릴 수 있다. codex 복사본은 그 훅 없이 만든다.
 
 **e2e 의 알려진 한계**
 - e2e `stop` 은 승인된 명령이 띄운 프로세스 그룹을 내린다. 그 안에서 스스로 새 세션을 여는 데몬(`setsid` · `docker compose up -d` 류)은 그룹 밖이라 내리지 못한다 — 그런 명령은 시나리오의 부팅 명령으로 고르지 않는다.

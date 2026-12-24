@@ -136,6 +136,12 @@ err=$(cd "$REPO" && PATH="$SHIM_DIR:$PATH" "$WT" create-baseline "$sha" "wtlist1
 assert_eq "$rc" "2" "등록된 worktree 목록을 읽지 못하면 만들기도 앞 사본을 지우지 않고 rc 2"
 assert_contains "$err" "등록된 worktree 목록을 읽지 못했다" "만들기가 목록을 읽지 못한 사유를 알린다"
 [ -f "$REPO/.claude/worktrees/qg-base-wtlist12/f" ] && ok "목록을 읽지 못했을 때 그 worktree 가 그대로다" || no "목록을 읽지 못했는데 worktree 를 지웠다"
+# 폴더가 없으면 등록이 남았는지 모른다 — 지웠다는 뜻의 rc 0 을 내지 않는다
+err=$(cd "$REPO" && PATH="$SHIM_DIR:$PATH" "$WT" remove "$REPO/.claude/worktrees/qg-base-wtgone12" 2>&1 >/dev/null); rc=$?
+assert_eq "$rc" "2" "폴더가 없고 목록도 읽지 못하면 remove rc 2"
+assert_contains "$err" "가짜 — 목록을 읽지 못함" "git 이 낸 까닭을 옮긴다"
+err=$(cd "$REPO" && PATH="$SHIM_DIR:$PATH" "$WT" create-baseline "$sha" "wtgone12" 2>&1); rc=$?
+assert_eq "$rc:$(ls "$REPO/.claude/worktrees")" "2:qg-base-wtlist12" "만들기도 멈추고 아무것도 남기지 않는다"
 rm -rf "$REPO" "$SHIM_DIR"
 
 echo "[recover_same_name]"

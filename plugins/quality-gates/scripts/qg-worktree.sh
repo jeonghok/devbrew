@@ -135,10 +135,13 @@ ws_admin_name() {   # <worktree>
 # 폴더가 없어진 사본의 등록과 주인 기록을 지운다. 등록이 없으면 할 일이 없다. `git worktree prune` 은 쓰지 않는다 — 잠시
 # 보이지 않는(외장 디스크) 다른 worktree 의 등록과 index 까지 지운다.
 drop_registration() {   # <path>
-  wt_registered_branch "$1" >/dev/null || return 0
+  local rc=0 err
+  wt_registered_branch "$1" >/dev/null || rc=$?
+  [[ "$rc" -ne 1 ]] || return 0
+  [[ "$rc" -eq 0 ]] || die "등록된 worktree 목록을 읽지 못해 등록이 남았는지 모른다: $1 — $(git worktree list --porcelain 2>&1 >/dev/null | tail -1)"
   holds_branch "$1" && die "자기 이름의 등록이 브랜치를 쥐고 있다(폴더는 없다) — 지우지 않는다: $1"
   ws_record disown "$1"   # 등록이 있어야 관리 이름을 찾는다
-  git worktree remove --force --force "$1" >/dev/null 2>&1 || die "worktree 등록을 지우지 못했다: $1"
+  err=$(git worktree remove --force --force "$1" 2>&1 >/dev/null) || die "worktree 등록을 지우지 못했다: $1 — $(printf '%s\n' "$err" | tail -1)"
 }
 
 # 앞 실행이나 실패한 만들기가 남긴 같은 이름의 사본을 치운다. 부모 폴더가 아예 없으면 할 일이 없다. 부모를 끝까지 풀었을 때
