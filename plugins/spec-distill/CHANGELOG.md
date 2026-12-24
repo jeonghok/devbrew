@@ -1,6 +1,6 @@
 # Changelog
 
-## [13.11.1] — 2026-12-25
+## [Unreleased]
 
 호출 이름(slash 명령 · skill 이름)은 그대로다. 문서 리뷰가 codex 를 부르는 방식도 그대로이고, 새로 할 일은 없다.
 
@@ -9,6 +9,11 @@
 
 ### Changed
 - 끄기 변수 표에서 은퇴한 `DEVBREW_QUALITY_GATES_DISABLE_WEB` 을 뺐다. 이 이름은 이제 quality-gates 의 codex 웹 검색을 끄는 데 쓰고, spec-distill 은 읽지 않는다. brief 리뷰의 웹 검색은 전처럼 `DEVBREW_SPEC_DISTILL_DISABLE_WEB` 으로 끈다.
+
+## [13.11.1] — 2026-12-25
+
+### Changed
+- **판 번호 안내** — 레포가 판을 머지 때 고르면 리더가 계획에 목표 판 번호를 적어 주지 않고, 상태 도구의 `판 번호` 줄로 판을 정하지 않는다. 그 밖의 레포는 전과 같다.
 
 ## [13.11.0] — 2026-12-24
 

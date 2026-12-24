@@ -3,7 +3,7 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [19.16.0] — 2026-12-25
+## [Unreleased]
 
 호출 이름(slash 명령 · skill 이름)은 그대로다. 아래는 `CODEX_HOME` 고침을 빼면 `/quality-gates:quality-pipeline` 의 코드 리뷰에만 해당한다. 문서 비평의 codex 는 전처럼 읽기 전용으로 돌고 herdr-core 도 필요 없다.
 
