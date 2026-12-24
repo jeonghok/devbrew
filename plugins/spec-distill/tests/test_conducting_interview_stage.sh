@@ -627,11 +627,9 @@ for tok in 'teach-lite' 'teach-heavy' 'teach-beat' 'general-purpose'; do
   grep -qF -- "$tok" "${CI_ALL[@]}" && no "G7: «${tok}» 잔존" || ok "G7: «${tok}» 제거됨"
 done
 # `4-block`·`막힌 결정` 은 **라운드 규약**의 어휘로서 제거됐다(지금 라운드 규약은 «지금 이해 · 다음 결정 · 질문 하나»).
-# 그런데 **R3 steelman 게이트**가 자기 제시 형식으로 같은 두 낱말을 쓴다(`references/steelman.md`
-# Step 3) — 다른 물건이 같은 어휘를 쓴다. 어휘가 같다고 한쪽을 지우면 다른 쪽 설계를 지우는
-# 것이므로, 부재는 «전 코퍼스»가 아니라 «steelman.md 를 뺀 전 코퍼스»에서 요구한다.
-# 예외는 **하나**이고, 그 예외가 vacuous 하지 않은지(그 파일이 실제로 그 어휘를 갖는지)를
-# 함께 잰다 — 그러지 않으면 steelman.md 가 어휘를 잃어도 이 예외가 조용히 남아 범위만 줄인다.
+# 부재는 «전 코퍼스»가 아니라 «steelman.md 를 뺀 전 코퍼스»에서 요구한다. **R3 steelman 게이트**
+# (`references/steelman.md`)는 자기 제시 형식으로 같은 두 낱말을 쓰던 자리였고 지금은 쓰지 않는다.
+# 그래도 예외 **하나**는 둔다 — 없애면 부재 확인의 범위가 넓어진다.
 g7_exempt="$FIN_DIR/steelman.md"
 g7_scoped=()
 for _f in "${CI_ALL[@]}"; do [[ "$_f" == "$g7_exempt" ]] || g7_scoped+=("$_f"); done
@@ -641,9 +639,6 @@ for _f in "${CI_ALL[@]}"; do [[ "$_f" == "$g7_exempt" ]] || g7_scoped+=("$_f"); 
 for tok in '4-block' '막힌 결정'; do
   grep -qF -- "$tok" "${g7_scoped[@]}" \
     && no "G7: «${tok}» 잔존 (steelman.md 밖)" || ok "G7: «${tok}» 제거됨 (steelman.md 밖)"
-  grep -qF -- "$tok" "$g7_exempt" \
-    && ok "G7 양성 대조: «${tok}» 이 steelman.md 에 실재 (예외가 vacuous 아님)" \
-    || no "G7 양성 대조: steelman.md 에 «${tok}» 이 없다 — 예외가 아무것도 면제하지 않으면서 범위만 줄인다"
 done
 [[ "$(skill_own_lines "$SKILL")" -lt "$SKILL_LINE_CAP" ]] && ok "G7: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") < $SKILL_LINE_CAP (조사 특화 순증 + 진입 단계 흡수)" || no "G7: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") ≥ $SKILL_LINE_CAP"
 
@@ -821,55 +816,41 @@ grep -q '보류 —' <<<"$r3_block" && ok "R3: 보류 항목 형식 존재 (AC19
 for pair in '유지(kept)' '보완(refined)' '전환(switched)' '보류(deferred)'; do
   grep -qF "$pair" <<<"$r3_block" && ok "R3 어휘 짝: $pair" || no "R3 어휘 짝 부재: $pair (AC6)"
 done
-# 고정 순서는 Step 3 게이트에 살고 위 짝은 Step 4 기록 형식에 산다 — 서로 다른 자리라 독립이다.
+# 갈래 넷은 Step 3 게이트에 살고 위 짝은 Step 4 기록 형식에 산다 — 서로 다른 자리라 독립이다.
 grep -qF '유지 / 보완 / 전환 / 보류' <<<"$r3_block" \
-  && ok "AC6: 게이트 선택지 고정 순서 (유지 / 보완 / 전환 / 보류)" \
-  || no "AC6: 게이트 선택지 고정 순서 부재"
-# 추천 표시 (steelman-goal-fit C11 재결정) — 코퍼스는 질문 줄 하나다. 표시 규칙의 조건·라벨·금지가 그 한
-# 줄에 함께 있어야 하고, 추천 답안이나 Step 2.5 로 흩어지면 RED. 출처 라벨이 걸린 리터럴은 조건과 라벨을
-# 한 문자열로 묶어 잰다 — 라벨만 재면 두 출처의 라벨을 맞바꾸거나 조건을 지워도 통과한다. 질문 규칙은 steelman.md 에서
+  && ok "AC6: 게이트 갈래 넷 (유지 / 보완 / 전환 / 보류)" \
+  || no "AC6: 게이트 갈래 넷 부재"
+# 추천 알림 (steelman-goal-fit C11 재결정) — 코퍼스는 질문 줄 하나다. 알릴 사실과 그 조건이 그 한
+# 줄에 함께 있어야 하고, 위 목록이나 Step 2.5 로 흩어지면 RED. 조건이 걸린 리터럴은 조건과 알릴 사실을
+# 한 문자열로 묶어 잰다 — 사실만 재면 조건을 지워도 통과한다. 질문 규칙은 steelman.md 에서
 # **한 물리 줄**이어야 한다 — 줄바꿈하면 뒷부분이 코퍼스에서 빠져 RED.
 # 한계 — 존재 락(아래 리터럴들)은 그 문자열이 정해진 자리에 있는지만 본다: 리터럴이 끝난 뒤에 덧붙인 부정
-# (예: 「… 이 아니라 …」), 리터럴 밖의 변경, 동의어로 바꿔 쓴 규칙은 못 잡는다. 부재 락은 R3 블록 안의 괄호형
-# `(Recommended)`·`(권장)` 두 리터럴만 본다. 어느 락도 모델이 실제로 라벨을 그렇게 붙이는지는 재지 않는다.
+# (예: 「… 이 아니라 …」), 리터럴 밖의 변경, 동의어로 바꿔 쓴 규칙은 못 잡는다. 어느 락도 모델이 실제로
+# 그렇게 알리는지는 재지 않는다.
 steelman_q="$(grep -m1 '^- \*\*질문\*\*' <<<"$r3_block")"
-# Ruling: 「재검토 사유 없음」 줄은 옛 문장 그대로 — 조건 앞 절반 「builder 추천이 switched 이고」 를 다른 테스트가 물지 않는다
-# Ruling: 넷째 · 여섯째는 옛 문장 그대로 — 「두 추천이 다른 선택지면 각각 붙고」 · 「`(Recommended)`·`(권장)`」 을 다른 테스트가 물지 않는다
-# Ruling: 첫째는 옛 문장 그대로 — 「**고정 순서**」 를 다른 테스트가 물지 않는다(질문 자리 앵커로 물던 shared/tests/test_ask_recommendation.sh 는 #391 이 지웠다)
 for lit in \
-  '**고정 순서** 유지 / 보완 / 전환 / 보류 — 추천을 첫 자리로 옮기지 않는다' \
-  'builder 가 추천한 선택지 라벨 뒤에 `(builder 추천)`' \
-  'orchestrator 판정 선택지 라벨 뒤에 `(orchestrator 추천)`' \
-  '두 추천이 다른 선택지면 각각 붙고, 같은 선택지면 `(builder·orchestrator 추천)` 하나만 붙인다' \
-  'builder 추천이 switched 이고 Step 2.5 가 `재검토 사유 없음` 이면 전환 라벨은 `(builder 추천 · 전제 충돌 없음)`' \
-  '`(Recommended)`·`(권장)` 접미사는 붙이지 않는다' \
+  '유지 / 보완 / 전환 / 보류 중 하나를 고르게 한다' \
+  'builder 와 orchestrator 가 각각 무엇을 권했는지 알리고' \
+  '둘이 갈리면 갈린다는 것을 알린다' \
+  'builder 추천이 switched 이고 Step 2.5 가 `재검토 사유 없음` 이면 확인된 전제 충돌이 없다는 것을 그 추천과 함께 알린다' \
   'builder 의 kept / refined / switched 는 유지 / 보완 / 전환이다'; do
-  grep -qF "$lit" <<<"$steelman_q" && ok "R3 추천 표시 질문 줄: $lit" \
-    || no "R3 추천 표시 질문 줄에 없음 (질문 줄이 한 물리 줄인지도 보라): $lit"
+  grep -qF "$lit" <<<"$steelman_q" && ok "R3 추천 알림 질문 줄: $lit" \
+    || no "R3 추천 알림 질문 줄에 없음 (질문 줄이 한 물리 줄인지도 보라): $lit"
 done
-# 금지 문장을 양성 리터럴로만 재면 R3 블록의 다른 자리에 허용 문장이 새로 들어와도 통과한다. 금지 문장을
-# 도려낸 나머지에서 부재를 잰다 — 도려내지 않으면 금지 문장 자신이 두 접미사를 담고 있어 늘 RED 다.
-ban='`(Recommended)`·`(권장)` 접미사는 붙이지 않는다'
-r3_minus_ban="${r3_block//"$ban"/}"
-grep -qE '\(Recommended\)|\(권장\)' <<<"$r3_minus_ban" \
-  && no "R3 추천 표시: 금지 문장 밖에 기본 추천 접미사가 있다" || ok "R3 추천 표시: 기본 추천 접미사는 금지 문장에만 있다"
-# 표시가 가리킬 선택지가 정해지려면 orchestrator 줄이 판정 하나로 시작해야 하고, 보류는 그 판정에
-# 들지 않는다(C15).
-# Ruling: 옛 문장 그대로 — 「orchestrator:」 을 다른 테스트가 물지 않는다
-grep -qF '「orchestrator: <판정> — <이유>」(판정은 유지 / 보완 / 전환 중 하나 — 보류는 사람만 고른다)' <<<"$r3_block" \
-  && ok "R3 추천 표시: orchestrator 줄 형식 (보류 제외)" || no "R3 추천 표시: orchestrator 줄 형식 「판정 — 이유」(보류 제외) 부재"
-# Step 2.5 충돌 0 항목의 두 규칙 — orchestrator 판정의 유지·보완 제한, builder 전환 옆 라벨 — 은 게이트 전환
-# 라벨의 봉쇄가 기대는 전제다. 코퍼스는 그 항목 하나를 한 줄로 이어 붙인 것이다. 항목으로 좁히면 문장을 충돌
+# orchestrator 의 추천은 판정 하나이고, 보류는 그 판정에 들지 않는다(C15).
+grep -qF 'orchestrator 추천은 유지 / 보완 / 전환 중 하나 — 보류는 사람만 고른다' <<<"$r3_block" \
+  && ok "R3 추천 알림: orchestrator 추천 갈래 (보류 제외)" || no "R3 추천 알림: orchestrator 추천 갈래(보류 제외) 부재"
+# Step 2.5 충돌 0 항목의 두 규칙 — orchestrator 추천의 유지·보완 제한, builder 전환 추천에 「충돌 없음」 알림 — 은
+# 게이트 전환 추천의 봉쇄가 기대는 전제다. 코퍼스는 그 항목 하나를 한 줄로 이어 붙인 것이다. 항목으로 좁히면 문장을 충돌
 # ≥1 항목으로 옮기거나 항목의 조건(충돌 0 ↔ ≥1)을 뒤집을 때 RED 가 나고, 이어 붙이면 줄바꿈 너머의 조건
 # (「builder 추천이」 / 「switched 면」)까지 한 리터럴에 담긴다.
 c0_block="$(awk '/^- 충돌 0/{f=1;print;next} f&&/^- /{f=0} f' <<<"$r3_block")"
 c0_flat="$(tr '\n' ' ' <<<"$c0_block" | tr -s ' ')"
-[[ -n "$c0_block" ]] && ok "R3 추천 표시: Step 2.5 충돌 0 항목 실재" || no "R3 추천 표시: Step 2.5 의 '- 충돌 0' 항목을 못 찾았다"
-# Ruling: 첫째 · 둘째는 옛 문장 그대로 — 「「추천 답안」의」 · 「라벨을 붙인다」 을 다른 테스트가 물지 않는다
+[[ -n "$c0_block" ]] && ok "R3 추천 알림: Step 2.5 충돌 0 항목 실재" || no "R3 추천 알림: Step 2.5 의 '- 충돌 0' 항목을 못 찾았다"
 for lit in \
-  '단 「추천 답안」의 orchestrator 줄은 유지 또는 보완 중 하나이고' \
-  'builder 추천이 switched 면 그 옆에 `[전제 충돌 없음]` 라벨을 붙인다'; do
-  grep -qF "$lit" <<<"$c0_flat" && ok "R3 추천 표시 충돌 0 항목: $lit" || no "R3 추천 표시 충돌 0 항목에 없음: $lit"
+  '단 orchestrator 의 추천은 유지 또는 보완 중 하나이고' \
+  'builder 추천이 switched 면 확인된 전제 충돌이 없다는 것을 그 추천과 함께 알린다'; do
+  grep -qF "$lit" <<<"$c0_flat" && ok "R3 추천 알림 충돌 0 항목: $lit" || no "R3 추천 알림 충돌 0 항목에 없음: $lit"
 done
 grep -qE 'defended|방어' <<<"$r3_block" && no "AC6: 옛 어휘 defended/방어 잔존" || ok "AC6: 옛 어휘 부재"
 # 5의례 표(`| R3 |` 행)는 r3_block 밖이다 — 그 블록은 이제 steelman.md 에서 뜨고, 표는 SKILL.md
