@@ -145,7 +145,7 @@ class Parse(unittest.TestCase):
         self.assertEqual((r.problems, r.seen, r.answers),
                          ([], ["tests/test_x.py::test_a"], ["계획 Task 3 의 이름 — 옛 이름을 쓴다"]))
         self.assertEqual((F.SEEN_PREFIX, F.ANSWER_PREFIX), ("본 실패:", "미리 받은 답:"))
-        for tail in ("본 실패: x", "미리 받은 답: 자리 — 답"):   # 「끝」 뒤에 오면 거절 사유다
+        for tail in ("본 실패: x", "미리 받은 답: 자리 — 답", "본 실패: 없음", "미리 받은 답: 없음"):   # 「끝」 뒤에 오면 값과 상관없이 거절 사유다
             problems = F.parse_result(result("끝 — " + H + "\n" + tail + "\n")).problems
             self.assertTrue(any("줄 뒤에 기계 줄이 있다" in p for p in problems), (tail, problems))
         fenced = F.parse_result(result("```\n본 실패: x\n미리 받은 답: 자리 — 답\n```\n"))   # 펜스 안은 글이다
