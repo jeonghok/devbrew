@@ -168,6 +168,22 @@ def settle(name, head, main, forks):
     return texts, stuck
 
 
+def unsolved(found, texts):
+    """`texts` 로 다 풀리지 않는 충돌: 관련 경로 → git 의 글들. `found` 는 `merge-tree` 가 tree 뒤에 낸 칸들이다."""
+    gap = found.index("")       # 충돌한 파일 이름들, 빈 칸, 그 뒤로 알림마다 경로 수 · 경로들 · 종류 · 글
+    names, rest = found[:gap], found[gap + 1:]
+    left, told = {}, set(texts)
+    while len(rest) > 1:
+        end = 1 + int(rest[0])
+        paths, kind, said, rest = rest[1:end], rest[end], rest[end + 1].strip(), rest[end + 2:]
+        # `Auto-merging` 같은 알림도 온다. 폴더를 나눠 옮긴 충돌은 파일 이름에 없고 여기에만 있다
+        if kind.startswith("CONFLICT") and not set(paths) <= set(texts):
+            left.setdefault(", ".join(paths), []).append(said)
+            told.update(paths)
+    left.update((path, []) for path in names if path not in told)
+    return left
+
+
 def unreadable(names, texts, how):
     """JSON 으로 읽을 수 없는 첫 글의 주인과 이유, 할 일. 없으면 None. 셋째부터는 갈라진 자리의 글이라 고칠 수 없다."""
     for n, (whose, text) in enumerate(zip(names, texts)):
@@ -212,20 +228,15 @@ def sync():
         raise Stop("origin/%s 이 더하는 파일의 자리에 git 이 추적하지 않는 파일이 있다. 합치면 덮인다:\n%s\n"
                    "옮긴 뒤 다시 부른다." % (name, _listed(blocking)))
     texts, stuck = settle(name, head, main, forks)
-    merge = ("merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", head, main)
+    merge = ("merge-tree", "--write-tree", "-z", "--name-only", "--messages", head, main)
     code, out, err = _run(*merge)
-    merged, *conflicts = out.rstrip("\0").split("\0")
-    if code == 1 and merged and not conflicts:      # 한 폴더를 둘로 나눠 옮긴 것처럼 파일 이름이 없는 충돌
-        said = _run("merge-tree", "--write-tree", "--name-only", "--messages", head, main)[1]
-        raise Stop("origin/%s 과 충돌한다. git 이 충돌한 파일 이름을 내지 않았다. 아무것도 쓰지 않았다. 직접 합쳐 푼 뒤 다시 부른다:\n%s"
-                   % (name, said.partition("\n")[2].strip()))
-    if code and not conflicts:      # 충돌이 아닌 실패도 1 로 끝날 수 있다. 그때는 tree 가 없다
+    merged, *found = out.split("\0")
+    if code not in (0, 1) or not merged:      # 충돌이 아닌 실패도 1 로 끝날 수 있다. 그때는 tree 가 없다
         raise _failed(merge, code, out, err)
-    for path in conflicts:
-        if path not in texts:
-            stuck.setdefault(path, "충돌. origin/%s 을 직접 합쳐 푼다" % name)
+    for paths, said in unsolved(found, texts).items():
+        stuck.setdefault(paths, " ".join(["충돌. origin/%s 을 직접 합쳐 푼다." % name] + said))
     if stuck:
-        raise Stop("맞추지 못한 파일이 있다. 아무것도 쓰지 않았다. 푼 뒤 다시 부른다:\n"
+        raise Stop("맞추지 못한 것이 있다. 아무것도 쓰지 않았다. 푼 뒤 다시 부른다:\n"
                    + _listed("%s — %s" % pair for pair in sorted(stuck.items())))
     message, others = "chore(release): origin/%s 을 합치고 판 파일을 맞춘다", [main]
     if main in forks:       # 이미 들어 있다

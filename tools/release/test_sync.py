@@ -184,19 +184,39 @@ class SyncCommand(ReleaseCase):
         self.assertIn(CL_P, got.stderr)
 
     def test_conflict_without_a_file_name_says_why(self):            # AC4
-        r = self.repo
-        r.on_main({"d/a": "하나\n둘\n셋\n", "d/b": "넷\n다섯\n여섯\n"})
-        r.git("fetch", "-q", "origin")
-        r.branch("feature/a")
-        for old, new in (("d/a", "e/a"), ("d/b", "g/b")):       # 폴더 하나를 둘로 나눠 옮긴다
-            os.makedirs(os.path.join(r.work, os.path.dirname(new)))
-            r.git("mv", old, new)
-        r.commit("나눠 옮김")
-        r.on_main({"d/new": "x\n"})
-        before = r.rev()
-        got = r.run("--sync")
-        self.assertUntouched(r, before, got)
-        self.assertRegex(got.stderr, r"CONFLICT \(directory rename split\).* d ")
+        # 스크립트가 푸는 파일이 함께 충돌해도 이름 없는 충돌이 묻히지 않는다
+        json_too = {PJ_P: edited(manifest("p", "1.0.1"), description="고친 설명")}
+        for name, mine, theirs in (("혼자", {}, {}),
+                                   ("CHANGELOG 도", {CL_P: with_unreleased(P_LOG, MINE)}, released("p", "1.0.2", THEIRS)),
+                                   ("plugin.json 도", json_too, {PJ_P: manifest("p", "1.0.2")})):
+            with self.subTest(name):
+                r = self.new_repo()
+                r.on_main({"d/a": "하나\n둘\n셋\n", "d/b": "넷\n다섯\n여섯\n"})
+                r.git("fetch", "-q", "origin")
+                r.branch("feature/a")
+                for old, new in (("d/a", "e/a"), ("d/b", "g/b")):       # 폴더 하나를 둘로 나눠 옮긴다
+                    os.makedirs(os.path.join(r.work, os.path.dirname(new)))
+                    r.git("mv", old, new)
+                for path, text in mine.items():
+                    r.write(path, text)
+                r.commit("나눠 옮김")
+                r.on_main(dict(theirs, **{"d/new": "x\n"}))
+                before = r.rev()
+                got = r.run("--sync")
+                self.assertUntouched(r, before, got)
+                self.assertRegex(got.stderr, r"CONFLICT \(directory rename split\).* d ")
+                for path in mine:       # 풀 수 있는 파일은 말하지 않는다
+                    self.assertNotIn(path, got.stderr)
+
+    def test_file_git_merged_by_itself_is_not_a_conflict(self):
+        lines = "하나\n둘\n셋\n넷\n다섯\n"
+        self.repo.on_main({"plugins/p/a.md": lines})
+        self.repo.git("fetch", "-q", "origin")
+        r = self.on_branch({"plugins/p/a.md": "내 것\n" + lines, CL_P: with_unreleased(P_LOG, MINE)})
+        r.on_main(dict(released("p", "1.0.2", THEIRS), **{"plugins/p/a.md": lines + "남의 것\n"}))
+        self.assertDone(r.run("--sync"))
+        self.assertEqual(r.read("plugins/p/a.md"), "내 것\n" + lines + "남의 것\n")
+        self.assertEqual(headings(r.read(CL_P))[:2], ["Unreleased", "1.0.2"])
 
     def test_nothing_is_written_when_only_some_conflicts_can_be_solved(self):     # AC4
         r = self.on_branch({"plugins/p/a.md": "내 것\n", CL_P: with_unreleased(P_LOG, MINE)})
