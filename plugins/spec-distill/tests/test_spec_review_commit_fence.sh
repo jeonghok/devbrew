@@ -45,6 +45,35 @@ last() { printf '%s\n' "$1" | tail -n 1; }
 r="$(mkrepo clean)"; out="$(run "$r/docs/specs/a-design.md" "$r")"
 assert_eq "$(last "$out")" "spec-commit: CLEAN" "test_clean: 커밋된 그대로면 CLEAN"
 
+# test_design_on_the_default_branch — 깨지면: 기본 브랜치에서 설계를 승인한 사용자가 리더 선택지를 고른 뒤에 막힌다.
+# 게이트 앞의 판결 펜스(leader-usable)는 NO 이고, 그 갈래의 커밋 펜스는 커밋된 문서에 CLEAN 을 낸다(이어서 writing-plans).
+GATE="$(fence "$SR" leader-usable)"
+[ -n "$GATE" ] && ok "양성: leader-usable 펜스를 뽑았다" || no "SKILL.md 에 leader-usable 펜스가 없다"
+r="$(mkrepo gate)"; g -C "$r" config remote.origin.url https://github.com/o/r.git
+mkdir -p "$T/gh"; printf '#!/bin/sh\nexit 1\n' > "$T/gh/gh"; chmod +x "$T/gh/gh"
+gate() { BODY="$GATE" PATH="$T/gh:$PATH" run "$r/docs/specs/a-design.md" "$r" | head -n 1; }
+assert_eq "$(gate)" "leader-usable: YES" "test_design_on_the_default_branch: 작업 브랜치면 YES"
+g -C "$r" checkout -q main
+case "$(gate)" in "leader-usable: NO "*main*) ok "test_design_on_the_default_branch: 기본 브랜치면 NO 와 이유" ;; *) no "test_design_on_the_default_branch: NO 가 아니다 — $(gate)" ;; esac
+assert_eq "$(last "$(run "$r/docs/specs/a-design.md" "$r")")" "spec-commit: CLEAN" "test_design_on_the_default_branch: 옛 갈래의 커밋 펜스는 CLEAN"
+
+# test_unknown_default_branch — `git init` 뒤 push 만 한 레포에는 origin/HEAD 가 없다. 게이트의 판결은 NO 이고, 글의 펜스가
+# 원격에 물어 origin/HEAD 를 만들면 다시 돌린 판결이 갈린다. 원격은 가짜 ssh 가 여는 로컬 저장소다.
+ASK="$(fence "$SR" ask-default-branch)"
+[ -n "$ASK" ] && ok "양성: ask-default-branch 펜스를 뽑았다" || no "SKILL.md 에 ask-default-branch 펜스가 없다"
+printf '#!/bin/sh\n[ -e "%s/down" ] && exit 255\nexec git upload-pack "%s"\n' "$T" "$r.origin.git" > "$T/ssh"; chmod +x "$T/ssh"
+g -C "$r" config remote.origin.url git@github.com:o/r.git; g -C "$r" config core.sshCommand "$T/ssh"
+ask() { BODY="$ASK" run "$r/docs/specs/a-design.md" "$T" >/dev/null; }
+g -C "$r" remote set-head origin --delete
+case "$(gate)" in "leader-usable: NO "*) ok "test_unknown_default_branch: 모르면 NO" ;; *) no "test_unknown_default_branch: NO 가 아니다 — $(gate)" ;; esac
+: > "$T/down"; ask
+case "$(gate)" in "leader-usable: NO "*) ok "test_unknown_default_branch: 원격에 닿지 못하면 그대로 NO" ;; *) no "test_unknown_default_branch: NO 가 아니다 — $(gate)" ;; esac
+assert_eq "$(last "$(run "$r/docs/specs/a-design.md" "$r")")" "spec-commit: CLEAN" "test_unknown_default_branch: 옛 갈래의 커밋 펜스는 CLEAN"
+rm -f "$T/down"; ask
+case "$(gate)" in "leader-usable: NO "*main*) ok "test_unknown_default_branch: 알아낸 뒤 기본 브랜치면 NO" ;; *) no "test_unknown_default_branch: NO 가 아니다 — $(gate)" ;; esac
+g -C "$r" remote set-head origin --delete; g -C "$r" checkout -q feat; ask
+assert_eq "$(gate)" "leader-usable: YES" "test_unknown_default_branch: 알아낸 뒤 작업 브랜치면 YES"
+
 # test_commits_only_spec
 r="$(mkrepo only)"; printf '# A\nmore\n' > "$r/docs/specs/a-design.md"; printf 'y\n' > "$r/other.txt"; g -C "$r" add other.txt
 out="$(run "$r/docs/specs/a-design.md" "$r")"

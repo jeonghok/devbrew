@@ -89,6 +89,40 @@ class Reference(unittest.TestCase):
                 L.COMMANDS[name][1](parser)
                 parser.parse_args(args)   # 틀리면 SystemExit
 
+    def test_missing_documents_are_looked_for_even_when_the_exit_code_is_not_three(self):
+        # 깨지면: 사라진 문서의 미룬 행을 없는 것으로 읽고 머지한다 — 머지 전 걸음은 finish-check 가 아니라 상태 계산을 읽는다
+        line = only_line(deferrals(), "머지된 에픽의 문서를 찾지 못한 경우의 줄",
+                         lambda line: line.startswith("- 머지된 에픽의") and "종료 코드" in line)
+        for word in ("3 이 아닐 수 있", "빠진다", "`specs` 가 비었", "`specs` 에 없으면", "`산출물`", "일부 머지", "위와 같이 다룬다"):
+            with self.subTest(word):
+                self.assertIn(word, line)
+
+    def test_missing_files_of_a_partly_merged_epic_are_sorted_one_by_one(self):
+        # 깨지면: 다음 브랜치를 아직 만들지 않은 에픽에서, 쓸 차례가 아닌 산출물을 고칠 것으로 보고 멈춘다
+        block = between(deferrals(), "- 다만 `일부 머지` 에픽", "- `산출물` 칸이 없고")
+        head, ways = block.splitlines()[0], "\n".join(line for line in block.splitlines() if line.startswith("  - "))
+        self.assertIn("만들지 않은 브랜치도 남은 브랜치다", head)
+        self.assertNotIn("에픽 끝", head)   # 가르는 일은 모든 `일부 머지` 에픽에 걸린다
+        merge = only_line(ways, "남은 브랜치 끝만 본 경우의 갈래", lambda line: "`에픽 끝`" in line)
+        self.assertIn("기본 브랜치에 있고", merge)
+        self.assertIn("`에픽 끝` 이면", merge)   # 기본 브랜치를 읽고도 찾지 못한 파일은 합칠 브랜치가 없다
+        self.assertIn("합친 뒤 다시 돌린다", merge)
+        go_on = only_line(ways, "아직 쓰지 않은 파일의 갈래", lambda line: "이어 간다" in line)
+        self.assertIn("기본 브랜치에 없고", go_on)
+        self.assertIn("앞으로 쓸", go_on)
+        self.assertIn("다시 돌리지 않", go_on)
+        rest = only_line(ways, "가를 수 없는 파일의 갈래", lambda line: "가를 수 없으면" in line)
+        self.assertIn("잃은 것으로 다룬다", rest)
+
+    def test_a_document_taken_out_on_purpose_can_be_settled(self):
+        # 깨지면: 일부러 지운 설계문서 때문에 finish-check 가 늘 3 이고, 리더가 로드맵을 끝낼 길을 모른다
+        block = between(deferrals(), "- `산출물` 칸이 없고", "- 한계 — `finish-check`")
+        moved = only_line(block, "일부러 뺀 문서의 갈래", lambda line: line.startswith("  - 일부러 뺀"))
+        for word in ("남은 설계문서", "`## 미룸`", "글자 그대로"):
+            with self.subTest(word):
+                self.assertIn(word, moved)
+        self.assertIn("되살려", only_line(block, "표를 읽지 못한 문서의 갈래", lambda line: line.startswith("  - 표를 읽지")))
+
     def test_step_five_and_gate_point_here(self):
         # 깨지면: 머지 준비 전에 미룬 것을 묻지 않고 머지한다
         only_line(doc("references/conducting-step-5.md"), "걸음 5 의 읽을 것 밖에서 deferrals.md 로 가는 줄",
