@@ -255,7 +255,7 @@ Skill spec-distill:reviewing-brief $PAYLOAD $AUDIT
 ### Step B — proceed 게이트 (handoff 방식 제안)
 
 brief는 **단독 완결 terminal 산출물**입니다(handoff는 강제가 아니라 사용자 선택).
-Step B는 단일 책임 단위입니다: *brief가 완결되면 다음 stage(brainstorming 해답공간) 진입
+Step B는 단일 책임 단위입니다: *brief가 완결되면 다음 stage(리더, 리더를 쓸 수 없는 레포면 brainstorming) 진입
 방식을 사용자에게 제안한다.* 입력 = 완결·`check_brief.py` 검증된 brief 경로 + superpowers
 가용성.
 

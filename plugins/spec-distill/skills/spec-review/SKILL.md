@@ -119,7 +119,7 @@ advisory · 복귀 지시)을 **그대로** 한 단락으로 보이고 게이트
 - `bundle_arg` — `--bundle` 값(없으면 빈 값)
 - `repo_root` — 진입 단계 감시줄의 `root=` 값
 - `bundle_path` — 아래 번호 대조 진입 펜스가 낸 `bundle-entry: PROCEED` 뒤 경로
-- `approval_choice` — 승인 게이트에서 고른 선택지 원문(기타 칸이면 사용자가 적은 글 그대로). 기타 칸 글이 여러 줄이면 이 변수만은 멈추지 않고 값 줄을 빈 줄로 둔다 — 승인 줄 펜스가 승인 줄만 건너뛰고 커밋 · 리더 부르기는 그대로 잇는다
+- `approval_choice` — 승인 게이트에서 고른 선택지 원문(기타 칸이면 사용자가 적은 글. token · key · credential 로 보이는 값은 `<REDACTED>` 나 `<REDACTED:라벨>` 로 가린다). `single-roadmap.md` 를 따르는 일은 그 파일이 정한 고른 글을 넣는다. 그 밖에 기타 칸 글이 여러 줄이면 이 변수만은 멈추지 않고 값 줄을 빈 줄로 둔다 — 승인 줄 펜스가 승인 줄만 건너뛰고 커밋 · 리더 부르기는 그대로 잇는다
 
 <!-- path-assign:begin -->
 ```bash
@@ -720,12 +720,12 @@ python3 "$SD/scripts/single_roadmap.py" usable --spec "${spec_path:-}"
 
 <!-- ask-default-branch:begin -->
 ```bash
-git -C "$(dirname -- "${spec_path:?설계문서의 절대경로를 대입한다}")" remote set-head origin --auto
+: "${spec_path:?설계문서의 절대경로를 대입한다}" && git -C "$(dirname -- "$spec_path")" remote set-head origin --auto
 ```
 <!-- ask-default-branch:end -->
 
 - `leader-usable: YES` — 2단계 질문은 정본의 「이어 가는 게이트 — 선택지 셋」 이다 — 「승인 — 이어서 리더, 로드맵 PR 머지까지」 · 「수정 필요」 · 「멈춤」. 뒤의 둘은 아래 문단과 같다. 승인이면 `### 미커밋 확인` 을 돈 뒤 같은 턴에 아래 파일을 Read 로 읽고 「바로 설계한 일」 로 「만들기」 부터 따른다 — 승인 줄과 설계문서 커밋도 그 파일의 차례대로 한다. 기타 칸의 「`/new` 후」 · 「여기서 계속」 도 미커밋 확인까지 같고, 그 뒤는 그 파일의 「기타 칸」 을 따른다. 아래에서 계획 작성으로 넘기는 글은 이 갈래에 쓰지 않는다. 따르지 않은 채 설명만 하고 끝내면 polite stop 이다.
-- `leader-usable: NO <이유>` 거나 그 줄이 없으면 — 그 이유(줄이 없으면 받은 출력)를 게이트 앞 글에 보이고 아래 문단대로 묻는다.
+- `leader-usable: NO <이유>` 거나 그 줄이 없으면 — 그 이유(줄이 없으면 받은 출력)를 게이트 앞 글에 보이고 아래 문단대로 묻는다. 다만 그 줄이 없고 출력이 펜스를 다시 돌리라고 하면(`spec_path` 를 대입하지 않은 종료 코드 2 · 플러그인 루트 미해석) 그 값을 고쳐 한 번 더 돌리고, 그래도 없을 때 이 갈래로 온다.
 
 ```
 Read ${CLAUDE_PLUGIN_ROOT}/references/single-roadmap.md
@@ -795,7 +795,7 @@ python3 "$SD/scripts/docreview_state.py" log-decision --state-dir "$STATE_DIR" -
 
 **다음 단계 줄**
 
-> `@<spec_path> 이 설계문서로 Skill superpowers:writing-plans 를 시작하라. confirmed 항목은 근거 있으면 보고 후 재결정 가능하고 임의 변경은 금지다. 계획을 쓴 뒤 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_bundle_coverage.py --plan <spec_path> 뒤에 계획 경로를 붙여 돌리고, 계획에 없는 AC 는 계획에 더한다. 고른 실행 방식의 마지막 전체 리뷰에 이 설계문서 ## Acceptance Criteria 의 AC 목록을 싣고, 리뷰가 AC 마다 한 줄씩 AC1: 구현됨 — 근거 꼴(판정은 구현됨 · 미룸 · 빠짐 중 하나)로 보고하게 해 그 보고를 git 이 추적하지 않는 파일에 적는다. 그 리뷰가 설계문서 ## 있는 것 검토 절이 고른 것을 실제로 썼는지(같은 것을 다시 만들지 않았는지)도 묻게 한다. 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 ## 미룸 표(항목 · 이유 · 받는 곳)에 올리고, PR 을 만들기 전에 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_bundle_coverage.py --impl <spec_path> 뒤에 보고 파일 경로를 붙여 돌려 경고를 사용자에게 보인다. 받는 곳 칸에는 로드맵이 있으면 같은 로드맵의 에픽 번호나 GitHub 이슈 번호(#123 꼴)를 적고, 정하지 못했으면 없음으로 적는다(리더가 머지 준비 전에 사용자에게 묻는다). 로드맵이 없으면 GitHub 이슈 번호(#123 꼴)만 받는 곳으로 센다. superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센(superpowers 의 standard 는 등급 키 standard 가 아니라 strong 이다), most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다. 하위 agent 를 띄울 때마다 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/model_tier.py tier 뒤에 등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)와 --leader 리더 모델(보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름)을 붙여 읽어 그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(모듈이 값을 내지 못하면 두 칸을 빼고 그 사유 줄을 보인다). 기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 고른 등급과 이유를 한 줄 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다. 등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 모듈이 낸 값을 쓰고 그 줄을 사용자에게 보인다. 모듈이 낮춘 일에 더 높은 모델은 사용자가 쓰라고 말했을 때만 싣고, 막혀서 올릴 한 칸 위를 모듈이 낮추면 올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.`
+> `@<spec_path> 이 설계문서로 Skill superpowers:writing-plans 를 시작하라. confirmed 항목은 근거 있으면 보고 후 재결정 가능하고 임의 변경은 금지다. 계획을 쓴 뒤 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_bundle_coverage.py --plan <spec_path> 뒤에 계획 경로를 붙여 돌리고, 계획에 없는 AC 는 계획에 더한다. 고른 실행 방식의 마지막 전체 리뷰에 이 설계문서 ## Acceptance Criteria 의 AC 목록을 싣고, 리뷰가 AC 마다 한 줄씩 AC1: 구현됨 — 근거 꼴(판정은 구현됨 · 미룸 · 빠짐 중 하나)로 보고하게 해 그 보고를 git 이 추적하지 않는 파일에 적는다. 그 리뷰가 설계문서 ## 있는 것 검토 절이 고른 것을 실제로 썼는지(같은 것을 다시 만들지 않았는지)도 묻게 한다. 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 ## 미룸 표(항목 · 이유 · 받는 곳)에 올리고, PR 을 만들기 전에 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_bundle_coverage.py --impl <spec_path> 뒤에 보고 파일 경로를 붙여 돌려 경고를 사용자에게 보인다. 받는 곳 칸에는 로드맵이 있으면 같은 로드맵의 에픽 번호나 GitHub 이슈 번호(#123 꼴)를 적고, 정하지 못했으면 없음으로 적는다(리더가 머지 준비 전에 사용자에게 묻는다). 번호는 사용자나 설계문서가 이미 정한 것만 적고, 짐작이면 없음으로 적는다. 로드맵이 없으면 GitHub 이슈 번호(#123 꼴)만 받는 곳으로 센다. superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센(superpowers 의 standard 는 등급 키 standard 가 아니라 strong 이다), most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다. 하위 agent 를 띄울 때마다 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/model_tier.py tier 뒤에 등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)와 --leader 리더 모델(보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름)을 붙여 읽어 그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(모듈이 값을 내지 못하면 두 칸을 빼고 그 사유 줄을 보인다). 기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 고른 등급과 이유를 한 줄 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다. 등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 모듈이 낸 값을 쓰고 그 줄을 사용자에게 보인다. 모듈이 낮춘 일에 더 높은 모델은 사용자가 쓰라고 말했을 때만 싣고, 막혀서 올릴 한 칸 위를 모듈이 낮추면 올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.`
 
 `<spec_path>` 는 세 자리 모두 `## 입력` 에서 바꾼 설계문서의 절대경로로 치환한 뒤 노출한다. 치환하지 않은 자리표가
 남으면 노출하지 않는다 — 줄을 만들지 못한 사유와 설계문서의 경로(`<spec_path>` 값)를 알리고,
@@ -848,7 +848,7 @@ fi
 
 ### 승인 줄 — 리더 없이 승인한 로드맵 에픽
 
-「로드맵 에픽이면 — 이어 가는 게이트」 에서 승인으로 읽는 답(「승인 — 이어서 리더」 · 기타 칸 「여기서 계속」 · 기타 칸 「`/new` 후」)이면 미커밋 확인 다음, 아래 커밋 펜스 앞에 이 펜스를 돈다 — 리더는 설계문서 `## 지휘 기록` 의 승인 줄로 spec 승인을 세므로, 이 줄이 없으면 이어 부른 리더가 승인을 다시 묻는다. 펜스 앞에 `spec_path` · `approval_choice` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌리고 나온 `[spec-distill]` 줄을 그대로 보인다. 판결이 무엇이든 이어서 커밋 펜스를 돈다.
+「로드맵 에픽이면 — 이어 가는 게이트」 에서 승인으로 읽는 답(「승인 — 이어서 리더」 · 기타 칸 「여기서 계속」 · 기타 칸 「`/new` 후」)이면 미커밋 확인 다음, 아래 커밋 펜스 앞에 이 펜스를 돈다 — 리더는 설계문서 `## 지휘 기록` 의 승인 줄로 spec 승인을 세므로, 이 줄이 없으면 이어 부른 리더가 승인을 다시 묻는다. 펜스 앞에 `spec_path` · `approval_choice` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌리고 나온 `[spec-distill]` 줄을 그대로 보인다. 판결이 무엇이든 이어서 커밋 펜스를 돈다. 리더로 넘기는 일(`leader-usable: YES`)은 `single-roadmap.md` 의 「바로 설계한 일」 4 가 `roadmap:` 줄을 더한 뒤 이 펜스를 부른다.
 
 <!-- roadmap-approval:begin -->
 ```bash

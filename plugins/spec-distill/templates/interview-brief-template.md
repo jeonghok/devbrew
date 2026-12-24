@@ -4,7 +4,7 @@ type: context-brief
 created_at: YYYY-MM-DD
 session_id: <uuid>
 source: spec-distill context-build
-next_phase: superpowers:brainstorming   # 기본 다음 단계 — 끝 게이트의 둘째 질문에서 다른 단계를 고르면 그 skill 의 완전명
+next_phase: superpowers:brainstorming   # 기본 다음 단계 — 끝 게이트의 둘째 질문에서 다른 단계를 고르면 그 skill 의 완전명(리더로 넘기는 일은 그대로 둔다)
 # contract: v2 — 조사 축 술어 다섯의 옵트인 스위치. 빼면 전부 미발동 + advisory
 contract: v2
 audit_file: <YYYY-MM-DD>-<kebab-topic>-context.audit.md   # basename만 (같은 디렉토리)
