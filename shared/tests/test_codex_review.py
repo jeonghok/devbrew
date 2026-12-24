@@ -1073,7 +1073,8 @@ class Wait(StartBase):
         kept = self.record.read_bytes()
         (self.hc_dir / (self.first["window"] + ".window")).unlink()
         for change in (self.record.unlink, lambda: self.record.write_text("깨짐\n", encoding="utf-8"),
-                       lambda: self.record.write_text("", encoding="utf-8")):
+                       lambda: self.record.write_text("", encoding="utf-8"),
+                       lambda: self.record.write_bytes(b"".join(kept.splitlines(True)[:2]))):   # 이 실행의 기록이지만 답이 없다
             change()
             self.assert_done("지적")
             self.assertFalse(self.out.exists())
