@@ -191,7 +191,7 @@ case_disclosure_suffix() {
   [ -n "$tail_line" ] && ok "disclosure_suffix: D2 가 지원 파일 때문에 테스트를 더 돌린다고 알린다" || no "disclosure_suffix: D2 에 지원 파일 때문에 테스트를 더 돌린다고 알리는 말이 없다"
   assert_contains "$tail_line" '`support` 행' "disclosure_suffix: 알리는 파일 수는 support 행 수다(같은 줄)"
   assert_contains "$tail_line" '0 이면 알리지 않는다' "disclosure_suffix: 0 이면 알리지 않는다(같은 줄)"
-  assert_contains "$d2" '고른 수는 배정 파일의 행 가운데 `support` 행을 뺀 수다' "disclosure_suffix: 고른 수는 support 행을 뺀 수다"
+  assert_grep "$(tr '\n' ' ' <<< "$d2")" '계획을 알린다 — 고른 영향 테스트의 수와 전체 테스트의 수, .*고른 수는 배정 파일의 행 가운데 `support` 행을 뺀 수다' "disclosure_suffix: 고른 수와 전체 수를 알리고, 고른 수는 support 행을 뺀 수다"
   assert_contains "$d2" '전체 수는 `--total` 의 출력이다' "disclosure_suffix: 전체 수는 --total 의 출력이다"
   assert_contains "$d2" '`<unit>\t<runner|unclaimed|support>\t<granularity>`' "disclosure_suffix: 배정 행 꼴이 support 를 싣는다"
   assert_contains "$d3" '배정 파일의 러너마다(unclaimed · support 제외)' "disclosure_suffix: D3 은 support 를 러너로 돌리지 않는다"

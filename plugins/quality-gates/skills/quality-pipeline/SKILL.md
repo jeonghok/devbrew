@@ -473,7 +473,7 @@ tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 �
 Agent({
   subagent_type: "quality-gates:security-reviewer",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_findings.py · fail-closed
-  // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) security-reviewer 를 어느 등급으로 왜 옮겼는지 알린다.
+  // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) security-reviewer 의 등급을 무엇에서 무엇으로 왜 옮겼는지 알린다.
   // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
@@ -530,7 +530,7 @@ tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 �
 ```
 Agent({
   subagent_type: "pr-review-toolkit:<리뷰어>",
-  // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) 그 리뷰어를 어느 등급으로 왜 옮겼는지 알린다.
+  // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) 그 리뷰어의 등급을 무엇에서 무엇으로 왜 옮겼는지 알린다.
   // 센 아래로 고르지 않는다. 그 플러그인 정의의 `model:` 을 이 두 칸이 덮는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
@@ -723,7 +723,7 @@ tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 �
 Agent({
   subagent_type: "quality-gates:code-recritic",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_findings.py · fail-closed
-  // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) code-recritic 을 어느 등급으로 왜 옮겼는지 알린다.
+  // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) code-recritic 의 등급을 무엇에서 무엇으로 왜 옮겼는지 알린다.
   // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
@@ -897,7 +897,7 @@ The verdict is the **one** `verdict:` line at the tail of `$RV/synth.out` (with 
 - 「전부」와 다른 답이 부딪히면 — 한 묶음에 「전부」가 있고 다른 묶음(같은 호출이든 앞 호출이든)에 「그대로 둔다」나 낱개 선택이 있다 — 어느 쪽도 적용하지 않고 질문 하나로 다시 묻는다: 선택지는 「전부 되올린다」 · 「고른 것만 되올린다」 · 「그대로 둔다」 셋이고 추천을 달지 않는다 — 되올림은 리뷰 대상 코드를 쓴 쪽이 권할 수 없는 처분이다.
 - 기타 칸에 `L<k>` 도 「전부」도 없으면 받은 글을 그대로 보이고 한 번만 다시 묻는다 — 두 번째도 없으면 그대로 둔다.
 - 기타 칸의 글은 다시 합성하기 전에 아래 펜스로 맞춘다. 「전부」와 같은 뜻의 말(모두 · 다 등)은 받은 글자 그대로가 아니라 `all` 로 펜스에 넣는다. `lowered-pick: all` 이면 `all` 로 넘긴다. `lowered-pick: bad …` 면 받은 글과 표의 번호를 보이고 한 번만 다시 묻는다(두 번째도 표에 없는 번호면 지금처럼 되올리지 않고 알린다).
-  표에 없는 번호와, 그 번호를 되올리지 않고 낮춘 대로 둔다는 것을 알린다.
+  그때 표에 없는 번호와, 그 번호를 되올리지 않고 낮춘 대로 둔다는 것을 알린다.
 
 ```bash
 RV="<Step 3 의 RV 절대 경로>"

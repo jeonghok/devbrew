@@ -64,7 +64,7 @@ python3 "$ART" --phase key --findings "$T/acx.yaml" > "$T/acx-merged.yaml" 2>/de
 K="$(python3 -c 'import sys,yaml; print(yaml.safe_load(open(sys.argv[1],encoding="utf-8"))["findings"][0]["dedup_key"])' "$T/acx-merged.yaml")"
 printf 'verdicts:\n  - {finding_key: "%s", verdict: confirm, evidence: real}\n' "$K" > "$T/acx-adv.yaml"
 out="$(python3 "$ART" --phase synth --findings "$T/acx-merged.yaml" --adversarial "$T/acx-adv.yaml" 2>/dev/null)"
-assert_contains "$out" "x 절이 비었다" "비코드 codex 지적이 추출 · key · synth 를 지나 kept 에 있다"
+assert_contains "$out" "x 절이 비었다" "비코드 codex 지적이 추출 · key · synth 를 지나 출력에 있다"
 
 # ⑤ 표 칸을 깨는 글자 (Review Focus 2)
 mkdir -p "$T/esc"
@@ -82,6 +82,6 @@ rf_prep "$T/dupx"; rf_reply "$T/dupx" 'verdicts:
   - {f: f1, verdict: confirm}
   - {f: f2, verdict: confirm}'
 out="$(rf_synth "$T/dupx")"
-assert_eq "$(printf '%s\n' "$out" | grep -c '^| IMPORTANT | e\.py:7 |')" "1" "#1 전제: 같은 좌표의 두 지적이 한 행으로 합쳐졌다"
+assert_eq "$(printf '%s\n' "$out" | grep -c '^| IMPORTANT | e\.py:7 |')" "1" "전제: 같은 좌표의 두 지적이 한 행으로 합쳐졌다"
 assert_grep "$out" '^\| IMPORTANT \| e\.py:7 \| 반복 경계가 하나 넘친다 \|' "요약이 다른 둘을 합치면 먼저 온 쪽의 요약이 남는다"
 finish

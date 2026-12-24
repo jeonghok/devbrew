@@ -25,7 +25,7 @@ for a in pr-test-analyzer silent-failure-hunter type-design-analyzer comment-ana
   assert_grep "$S3" "^\| [^|]+ \| \`pr-review-toolkit:$a\` \| [^|]{12,} \|$" "조건부 행 — $a 가 신호 규칙을 갖는다"
 done
 assert_contains "$S3" '선택: <리뷰어>(근거: <신호>)' "시작 줄의 선택 자리(옛 transparency 줄이 지키던 것 — 고른 리뷰어와 근거 공시)"
-# AC24 — 리뷰어 상한 8 · 같은 리뷰어 재호출 금지 제거, 규모는 시작 · 끝 두 줄
+# AC24 — 리뷰어 상한 8 · 같은 리뷰어 재호출 금지 제거, 규모는 첫 dispatch 앞과 dispatch 가 모두 돌아온 뒤에 알린다
 assert_not_grep "$S3" 'at most 8|최대 8' "Step 3: 리뷰어 상한 8 이 없다(AC24 — 비용 장치 제거)"
 assert_not_grep "$(cat "$SKILL")" 'Do not re-dispatch the same reviewer|같은 리뷰어를 다시 부르지' "같은 반복 재호출 금지가 없다(AC24)"
 assert_contains "$S3" '시작 구성' "구성표는 시작 구성이다"
@@ -78,7 +78,7 @@ assert_contains "$S1" '`self_state:`' "Step 1c: review-diff 의 self_state: 를 
 for k in '`generated_excluded:`' '`too_large:`' '`batches:`' 'review-i1.gen-files'; do
   assert_contains "$S1" "$k" "Step 1c: $k 를 읽는다"
 done
-assert_contains "$S1" 'qg 상태 파일이라 리뷰에서 건너뛴 추적 안 되는 경로의 수(`self_state:` 값)와 그 경로들(`$RD/review-i1.self-state` 의 줄들)' \
+assert_contains "$S1" 'qg 상태 파일이라 리뷰에서 건너뛴 추적 안 되는 경로의 수(`self_state:` 값)와 그 경로들(`$RD/review-i1.self-state` 의 줄들)을 알린다' \
   "Step 1c: 건너뛴 qg 상태 경로를 공시한다(조용히 넘기지 않는다)"
 # AC22 — review-diff 의 stderr 줄은 하나도 빼지 않고 사용자에게 옮긴다(rc 0 이어도, 목록에 없는 꼴도).
 assert_contains "$S1" 'rc 가 0 이어도 stderr 의 `review-diff: ` 로 시작하는 줄은 하나도 빼지 않고 사용자에게 옮긴다' \
@@ -113,7 +113,7 @@ for row in '   | session | `--mode session` |' \
 done
 
 # 1c 규칙 — 각 규칙은 그 규칙만의 줄에서 잰다(헤더 · 다른 줄이 대신 만족시키지 못하게).
-DOCL="$(printf '%s\n' "$S1" | grep -F -- '- 문서 경로 공시 — 문서 경로(`.doc-paths` 의 `doc_paths:` 값)와 그 출처(`doc_paths_source:` 가' | grep -F '리뷰에서 뺀 경로 수(stdout 의 `excluded:` 값)')"
+DOCL="$(printf '%s\n' "$S1" | grep -F -- '- 문서 경로 공시 — 문서 경로(`.doc-paths` 의 `doc_paths:` 값)와 그 출처(`doc_paths_source:` 가' | grep -F '리뷰에서 뺀 경로 수(stdout 의 `excluded:` 값)를 알린다')"
 assert_eq "$(printf '%s\n' "$DOCL" | grep -c .)" "1" "1c: 문서 경로 공시 줄이 하나"
 assert_contains "$DOCL" '`default` 면 기본, `env` 면 환경 변수, `default-settings-changed` 면 기본인데 이 변경이 설정을 바꿨다는 것' \
   "1c: 그 공시 줄의 출처 매핑 셋"

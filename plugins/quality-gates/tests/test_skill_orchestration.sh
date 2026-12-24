@@ -21,8 +21,8 @@ fi
 
 # ============== V2b: Decision-question anchor (AC6/7) ==============
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
-# 한 실행은 한 번 지난다 — 고치기 반복의 결정 질문(`qg 반복 N: <ask-line>`)은 없고, 남은 결정 질문은
-# 낮춘 지적 게이트 하나다. 앵커는 글자 그대로 찾는다(grep -F).
+# 낮춘 지적 게이트의 결정 질문이 본문에 하나인지 본다. 고치기 반복의 질문이 없는 것은
+# test_one_pipeline_surface.sh 의 case_one_pass_flow 가 본다. 앵커는 글자 그대로 찾는다(grep -F).
 lowered_q=$(grep -cF '낮춘 지적 가운데 되올릴 것을 고르게 한다' "$S" || true)
 if [[ "$lowered_q" -ne 1 ]]; then
   echo "FAIL V2b uniqueness: lowered-findings question appears in $lowered_q lines (expected 1)"

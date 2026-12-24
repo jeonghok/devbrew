@@ -150,7 +150,7 @@ done
 # 60 을 올리지 않는다: 상한을 올리는 것은 이 근접성 sanity 를 무디게 하는 것이다.
 surface_head_line=$(first_line '^### Step 4\.5 — Surface the verdict$')
 assert_line "Step 4.5 절 앵커" "$surface_head_line"
-askuser_review_line=$(first_line_after '낮춘 지적 가운데 되올릴 것을 고르게 한다' "$surface_head_line")
+askuser_review_line=$(first_line_after '`AskUserQuestion` 으로 낮춘 지적 가운데 되올릴 것을 고르게 한다' "$surface_head_line")
 assert_proximity "lowered gate AskUserQuestion near Step 4.5 head" "$surface_head_line" "$askuser_review_line" 60
 
 # SKILL 제목의 버전이 **shipped major 와 일치**한다 — 이 플러그인의 모든
