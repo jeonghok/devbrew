@@ -54,7 +54,7 @@ uv run -m unittest <module>                    # 개발 환경 (.python-version)
 uv run --python 3.14 -m unittest <module>      # 천장
 ```
 
-uv가 없으면 `python3 -m unittest`로 돌립니다. 전체 테스트에서 uv가 필요한 확인은 건너뜁니다 — uv는 출하 요구사항이 아닙니다.
+uv가 없으면 `python3 -m unittest`로 돌립니다. 전체 테스트에서 uv가 필요한 확인은 돌지 못하고 실패(`FAILED`)로 나옵니다 — uv는 출하 요구사항이 아닙니다.
 
 ## 구조
 

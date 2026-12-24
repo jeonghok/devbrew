@@ -241,6 +241,8 @@ next_phase: superpowers:writing-plans
 | `docs/plugin-authoring.md` 의 고침 전부(AC5 · AC6 의 그 몫) | 열린 PR #536 이 같은 파일을 고친다 | #536 머지 뒤, E2 둘째 PR |
 | `test_governance_no_capability_caps.sh` 가 원칙 번호에 기대지 않게 하고 `# guards:` 를 선언하는 것(AC8). 그때까지 spec-distill README 의 「Law 1」 줄은 번호를 걷지 않는다 | 열린 PR #536 이 같은 파일을 고친다 | #536 머지 뒤, E2 둘째 PR |
 | `docs/removed-tests.md` 의 고침과 단언 지우기(AC9) | #527 이 아직 열려 있다. 단언 지우기는 사용자 승인도 기다린다 | #527 머지 뒤, E2 둘째 PR `feature/stale-first-docs-tests` |
+| README 의 quality-gates 설명을 `marketplace.json` 의 새 문구에 다시 맞추는 것 | #527 이 그 문구를 바꾸고 README 는 고치지 않는다 | #527, 아니면 E2 둘째 PR |
+| `shared/tests/assert.sh` 머리가 `.gitignore` 의 `lib/` 규칙과 예외 줄을 말하는 것 | 이 PR 이 그 줄들을 없애 틀린 말이 된다(발견 23-RC15 는 「지금도 참」 이라고 적었다) | E5 |
 
 ## 지휘 기록
 

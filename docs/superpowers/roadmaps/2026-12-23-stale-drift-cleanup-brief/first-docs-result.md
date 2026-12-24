@@ -12,7 +12,7 @@
 | 02-RC1 · 03-RC20 · 29-RC17 | 플러그인 표에 spec-distill 이 없고, 있는 두 행의 설명도 지금 소개 문구와 다름 | README.md:31–34 | 고침 — spec-distill 행을 더하고 qg 설명을 marketplace.json 문구에 맞춤. project-init 행은 E3 몫 | #525 뒤 |
 | 30-RC7 | 등록 길을 Discover 탭으로 안내함. 공식 문서의 길은 `/plugin marketplace add <주소>` 이고 Discover 는 등록된 것을 고르는 탭 | README.md:24 · 27 · 31–34 · 59 | 고침 — L24 를 `/plugin marketplace add jeonghok/devbrew` 로, L27 은 「등록하면 Discover 탭에서 골라 설치한다」 로 | #525 뒤 |
 | 02-RC3 | 없는 폴더 `/external_plugins` 를 들고, 있는 shared · tools · docs 는 빠짐 | README.md:58–59 | 고침 — 그 줄을 지우고 세 폴더를 적음 | #525 뒤 |
-| 02-RC4 | 테스트 명령이 파이썬 모듈 하나짜리뿐. uv 가 없을 때도 「기존 명령으로 바꿔 돈다」 고 하지만, 한 테스트(test_grammar_vs_markdown_it.sh)는 확인을 건너뜀 | README.md:47–54 | 고침 — `bash tools/suite/run-all.sh` 를 먼저 적고 unittest 는 한 모듈용이라고 밝힘. L54 에 「uv 가 필요한 확인은 건너뛴다」 | #525 뒤 |
+| 02-RC4 | 테스트 명령이 파이썬 모듈 하나짜리뿐. uv 가 없을 때도 「기존 명령으로 바꿔 돈다」 고 하지만, uv 가 필요한 확인(test_grammar_vs_markdown_it.sh 등)은 돌지 못해 전체 테스트에서 실패로 나옴 | README.md:47–54 | 고침 — `bash tools/suite/run-all.sh` 를 먼저 적고 unittest 는 한 모듈용이라고 밝힘. L54 에 「uv 가 필요한 확인은 돌지 못하고 실패로 나온다」 | #525 뒤 |
 | 02-RC5 | 「스킬·커맨드가」 라고 쓰지만 commands/ 폴더가 없음 | README.md:44 | 고침 — 「스킬이」 | #525 뒤 |
 | 31-RC68 | 열린 PR 끼리 판 번호가 겹침(#470) | CLAUDE.md:24 | 다른 에픽으로 — E1 — PR #525 가 이 줄을 바꿔 푼다 | 넘김 |
 | 31-RC59 | 원칙이 일꾼에게 내려가는 길이 없음(#445) | CLAUDE.md:7–10 | 다른 에픽으로 — conductor-context-economy 로드맵의 E6 이 맡음 | 넘김 |
