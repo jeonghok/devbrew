@@ -1170,6 +1170,9 @@ class Wait(StartBase):
                 self.assertIn(" FAILED ", self.wait().out)
                 self.assertEqual((raw.read_text(encoding="utf-8"), victim.read_text(encoding="utf-8")), ("심은 원문", "내 글"))
                 self.assertFalse((folder / "findings.yaml").exists())
+        (self.shared_tmp / "devbrew-codex-0a1b2c3d").symlink_to(self.top)   # `start` 가 만든 폴더가 아니다
+        self.rewrite(folder, answers=1)
+        self.assertIn(" FAILED ", self.wait().out)
         # 진짜로 띄운 실행이어도 기록은 codex 의 세션 폴더에 있는 이 실행의 것만, 목록은 정한 두 자리만 받는다
         self.run_dir = real
         sessions = self.record.parent
