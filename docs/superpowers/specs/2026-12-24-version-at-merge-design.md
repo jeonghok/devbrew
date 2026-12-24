@@ -76,6 +76,7 @@ python3 tools/release/merge_pr.py 520 --bump spec-distill=minor --bump quality-g
      - 이 브랜치가 더한 것이 없으면 main 의 파일을 따르고 어느 제목도 바꾸지 않는다.
      - 합치기와 빼기는 `### Fixed` 같은 소제목 아래의 항목 단위로 한다. 항목은 자기 소제목 아래에 남고, 여러 줄인 항목은 통째로 옮긴다. 소제목이 같으면 그 아래로 모으고, 같은 소제목 아래 같은 항목은 한 번만 싣는다. 첫 소제목 앞의 문단도 한 항목으로 보고 절 맨 앞에 둔다.
      - main 이 그 CHANGELOG 를 바꾸지 않았으면 이 브랜치의 파일을 그대로 두고 맨 위 절의 제목만 맞춘다. 이 브랜치가 고친 지난 절도 남는다.
+     - main 의 절들 위에 이 브랜치의 절이 둘 이상이면(머지가 거절돼 판 번호가 붙은 절 위에 `Unreleased` 를 더한 때) main 이 그 CHANGELOG 를 바꾸지 않았을 때에 한해 `Unreleased` 한 절로 합친다.
    - **`plugin.json` 의 `version` 줄** — main 의 값으로 둔다. 옛 방식으로 판을 올린 브랜치가 여기서 새 방식으로 바뀐다. 다른 값은 양쪽의 변경을 살린다. 같은 값을 양쪽이 다르게 고쳤거나 파일을 읽을 수 없으면 아래 4 의 충돌로 본다.
 4. 이 브랜치가 CHANGELOG 의 지난 절이나 갈라진 자리의 `Unreleased` 에 있던 줄을 고쳤고 main 도 그 파일을 바꿨거나, 다른 파일이 충돌하면 합치기를 되돌리고 파일 이름을 알린다.
 5. 합친 커밋을 남긴다. 올리지(push) 않는다.
@@ -223,6 +224,7 @@ PR 은 하나다. 스크립트 · 테스트 · 나머지 글을 먼저 끝내고
 - D3.9 · r3 · adopt · ce94f155#r3.1 · "여섯 절 모두 유지 (Recommended)" — finding 없이 바뀜: `--sync` — 전체 테스트 앞 (modified)
 - D3.10 · r3 · adopt · ecc24bde#r3.1 · "여섯 절 모두 유지 (Recommended)" — finding 없이 바뀜: 설계 (modified)
 - 2026-12-24 · 사용자 · 상태 도구의 판 번호 줄로 판을 정하라는 지휘 글 셋 가운데 `conductor-state-branch.md` 둘은 이 PR 에서, `conducting-step-5.md` 하나는 PR #507 뒤 E7 이 고친다 — 「둘은 지금, 하나는 E7 에서 (Recommended)」
+- 2026-12-24 · 사용자 · 머지가 거절된 뒤 새 `Unreleased` 를 더해 이 브랜치의 절이 둘 이상이면, main 이 그 CHANGELOG 를 바꾸지 않았을 때 한 절로 합친다 — 「한 절로 합친다 (추천)」
 - docreview 계수 — spec-distill-59ec298a/2026-12-24-version-at-merge-design-db5696edde58ed0f r1: advice_new=5 · advice_repeat=1 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-12-24-version-at-merge-design-db5696edde58ed0f r2: advice_new=5 · advice_repeat=2 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-12-24-version-at-merge-design-db5696edde58ed0f r3: advice_new=3 · advice_repeat=2 · mc_preexisting_new=0
