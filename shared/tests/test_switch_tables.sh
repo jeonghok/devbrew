@@ -201,7 +201,9 @@ for p in plugins:
             q = re.escape(n)
             pats = [r"\$\{?" + q + r"(?![A-Za-z0-9_])", r"environ\.get\(\s*[\"\x27]" + q + r"[\"\x27]",
                     r"environ\[\s*[\"\x27]" + q + r"[\"\x27]\s*\]", r"getenv\(\s*[\"\x27]" + q + r"[\"\x27]"]
-            for key in confs.get(n, []): pats.append(r"\$\{!" + re.escape(key) + r"(?![A-Za-z0-9_])")
+            for key in confs.get(n, []):   # 이름을 conf 의 키로 읽는 두 꼴 — 셸의 `${!키` 와 파이썬의 `environ.get(함수("키")`
+                pats.append(r"\$\{!" + re.escape(key) + r"(?![A-Za-z0-9_])")
+                pats.append(r"environ\.get\(\s*[A-Za-z_]\w*\(\s*[\"\x27]" + re.escape(key) + r"[\"\x27]\s*\)")
             hit = None
             for f, lines in files:
                 if any(re.search(pt, ln) for ln in lines for pt in pats): hit = f; break
