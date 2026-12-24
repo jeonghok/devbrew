@@ -276,30 +276,35 @@ class _Versions:
         return None if got is None else got[0][name]
 
     def inherited(self, rows: list) -> dict:
-        """과제 파일을 건드렸고 읽힌(없다고 확인된 것도 읽힌 것이다) 자기 커밋 → 부모들에게서 이어받은 것 — (견줄 판들, 읽지
+        """과제 파일을 건드렸고 읽힌(없다고 확인된 것도 읽힌 것이다) 자기 커밋 → 부모마다 이어받은 것 — (견줄 판들, 읽지
         못한 판을 지났나). 읽지 못한 커밋은 싣지 않고, 과제 파일을 건드리지 않은 커밋처럼 부모들의 판을 자식에게 그대로 잇는다.
         자기 커밋 밖의 읽지 못한 판은 이을 판을 모른다."""
-        got, left = {}, {}   # 커밋이 이어받은 것 · 커밋이 자식에게 잇는 것
+        got, left = {}, {}   # 커밋이 부모마다 이어받은 것 · 커밋이 자식에게 잇는 것
         for c, names, ps in reversed(rows):   # 부모가 늘 앞이다
             for p in ps:
                 if p not in left:   # 자기 커밋 밖
                     left[p] = ({p}, False) if self.at(p) is not None or self.missing(p) else (set(), True)
-            came = set().union(*(left[p][0] for p in ps)), any(left[p][1] for p in ps)
+            sides = [left[p] for p in ps]
             if len(ps) == 1 and self.path not in names:
-                left[c] = came
+                left[c] = sides[0]
             elif self.at(c) is not None or self.missing(c):
-                got[c], left[c] = came, ({c}, False)
+                got[c], left[c] = sides, ({c}, False)
             else:
-                left[c] = came[0], True
+                left[c] = set().union(*(past for past, _unread in sides)), True
         return got
 
-    def changed(self, commit: str, name: str, came: tuple) -> bool:
-        """그 커밋이 그 칸을 고쳤나 — 이어받은 판(inherited 의 한 값) 어느 것과도 다를 때만 고친 것이다(merge 의 부모들도 같다)."""
-        past, unread = came
-        if unread and not past and self.at(commit) is not None:
-            return False   # 견줄 판을 하나도 모른다 — 달라졌다고 말하지 않는다
-        now = self.field(commit, name)
-        return all(now != self.field(p, name) for p in past)
+    def changed(self, commit: str, name: str, sides: list) -> Optional[bool]:
+        """그 커밋이 그 칸을 고쳤나 — 부모마다(inherited 의 한 값) 따로 견준다. 한 부모 쪽과 같으면 고치지 않았고(merge 가 그 판을
+        골랐다), 모든 부모 쪽과 다르면 고쳤다. 읽지 못한 판을 지난 값이 갈리거나 하나도 없어 어느 쪽도 아니면 None(정하지 못함)."""
+        now, sure = self.field(commit, name), True
+        for past, unread in sides:
+            differ = [self.field(p, name) != now for p in past]
+            if past and not any(differ):
+                return False
+            if unread and self.at(commit) is None:
+                continue   # 읽지 못한 판에는 과제 파일이 있다 — 지운 커밋은 스스로 지운 것이라 분명하다
+            sure = sure and bool(past) and all(differ)
+        return sure or None
 
     def undecided(self, commit: str, parents: list, tip_record: list, pmap: dict) -> Optional[tuple]:
         """그 커밋이 결정 기록 끝에 받을 수 있는 `- 결정 · ` 줄을 덧붙였고 그 줄이 끝 판에도 있으면 None, 아니면 어긋난 까닭 —
@@ -504,9 +509,13 @@ def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list,
     came = versions.inherited(rows)
     for name in FIELDS:
         if now[0][name] == was[0][name]:
-            hits = [c for c in mine if c in came and versions.changed(c, name, came[c])]
-            # 읽지 못한 판 바로 뒤에서 달라졌으면 그 판과 이 커밋 가운데 어느 쪽이 고쳤는지 모른다 — 과제 파일을 지운 커밋은 스스로 지운 것이라 분명하다
-            if any(came[c][1] and versions.at(c) is not None for c in hits):
+            seen = [(c, versions.changed(c, name, came[c])) for c in mine if c in came]
+            hits = [c for c, did in seen if did]
+            # 읽지 못한 판 바로 뒤에서 달라졌으면 그 판과 이 커밋 가운데 어느 쪽이 고쳤는지 모른다 — 과제 파일을 지운 커밋은 분명하다
+            blur = any(unread for c in hits if versions.at(c) is not None for _past, unread in came[c])
+            # 고쳤는지 정하지 못한 커밋이 고친 커밋들의 앞이나 뒤에 있으면 처음이나 마지막을 모른다 — 사이에만 있으면 두 번호는 참이다
+            ends = [did for _c, did in seen if did is not False]
+            if hits and (blur or not (ends[0] and ends[-1])):
                 out.notes.append(FIELD_UNPLACED % (path, name, PAST_UNREAD))
             elif hits:
                 out.notes.append(FIELD_REVERTED % (path, name, _short(hits[-1]), _short(hits[0])))
