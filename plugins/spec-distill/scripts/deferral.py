@@ -124,6 +124,14 @@ def _line(h: dict) -> str:
     return "%s · %s → %s · %s · %s" % (h["state"], h["giver"], h["receiver"], h["item"], h["basis"])
 
 
+def _looked_at(b: dict) -> tuple:
+    """그 에픽의 문서를 찾은 자리 — (사유에 넣는 말, 덧붙이는 말). 남은 브랜치가 있으면 상태 계산은 그 브랜치 끝만 본다."""
+    if not b.get("tip"):
+        return ("%s에서 " % b["read_tree"] if b.get("read_tree") else ""), ""
+    names = [s["branch"] for s in b.get("branch_states") or [] if s["tip"] == b["tip"] and not s["merged"]]
+    return "%s(%s)에서 " % (names[0] + " 의 끝" if names else "에픽 끝", b["tip"][:8]), "(기본 브랜치에 있는지는 보지 않았다)"
+
+
 def _lost_documents(b: dict) -> list:
     """머지된(일부 머지 포함) 에픽인데 찾지 못한 문서의 사유. 결정 에픽은 설계문서 없이 끝나므로 보지 않는다."""
     partial = b["stage"].startswith("일부 머지")
@@ -133,8 +141,11 @@ def _lost_documents(b: dict) -> list:
     # 구분자를 가를 수 없다 — 양쪽을 같은 규칙으로 쪼개 조각의 개수를 뺀다. 남는 조각이 있으면 찾지 못한 이름이 있다.
     found = collections.Counter(piece for p in b["specs"] for piece in field_list(p))
     lost = list(collections.Counter(field_list(b["extras"].get("산출물", ""))) - found)
-    if lost and partial:   # 남은 브랜치가 쓸 것일 수 있다
-        return ["%s 의 산출물 가운데 찾지 못한 것이 있다. 아직 쓰지 않은 것인지 잃은 것인지는 알 수 없다 — %s" % (b["id"], " · ".join(lost))]
+    if partial and (lost or not b["specs"]):   # 왜 없는지는 모른다 — 본 자리만 말한다
+        where, unseen = _looked_at(b)
+        if lost:
+            return ["%s 의 산출물 가운데 %s찾지 못한 것이 있다%s — %s" % (b["id"], where, unseen, " · ".join(lost))]
+        return ["%s 의 설계문서를 %s찾지 못해 미룸 표를 읽지 못했다%s" % (b["id"], where, unseen)]
     if lost:
         return ["%s 의 산출물을 찾지 못해 미룸 표를 읽지 못했다 — %s" % (b["id"], " · ".join(lost))]
     return [] if b["specs"] else ["%s 의 설계문서를 찾지 못해 미룸 표를 읽지 못했다" % b["id"]]

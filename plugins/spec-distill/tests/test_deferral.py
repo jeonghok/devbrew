@@ -108,19 +108,25 @@ class Verdict(unittest.TestCase):
                 self.assertIn(why, lines[0])
                 self.assertNotIn(kept, lines[0])
 
-    def test_missing_output_of_a_partly_merged_epic_may_not_be_written_yet(self):   # 뒤 브랜치가 쓸 것일 수 있다 — 잃었다고 말하지 않는다
+    def test_partly_merged_epic_says_where_the_document_was_looked_for(self):   # 거기 없다는 것만 안다 — 잃었다고 말하지 않는다
         kept, gone = "docs/a.md", "docs/b.md"
-        both = {"산출물": "%s · %s" % (kept, gone)}
-        rc, lines = verdict([], blocks=[block(stage="일부 머지 1/2", specs=[kept], extras=both)])
-        self.assertEqual((rc, len(lines)), (3, 1), lines)
-        for word in ("E2", gone, "아직 쓰지 않"):
-            self.assertIn(word, lines[0])
-        self.assertNotIn(kept, lines[0])
-        for stage in ("머지됨", "끝남"):   # 다 머지된 에픽에는 아직 쓸 것이 없다
-            with self.subTest(stage):
-                rc, lines = verdict([], blocks=[block(stage=stage, specs=[kept], extras=both)])
-                self.assertEqual(rc, 3)
-                self.assertNotIn("아직 쓰지 않", lines[0])
+        tip = "0123456789abcdef0123456789abcdef01234567"
+        states = [{"branch": "feature/one", "tip": "f" * 40, "merged": "PR #1"}, {"branch": "feature/two", "tip": tip, "merged": None}]
+        at_tip = dict(read_tree="에픽 끝", tip=tip, branch_states=states)
+        outputs = dict(specs=[kept], extras={"산출물": "%s · %s" % (kept, gone)})
+        for name, more, there, absent in (
+                ("남은 브랜치 끝", dict(outputs, **at_tip), (gone, "feature/two", tip[:8]), (kept, "feature/one")),
+                ("남은 브랜치 끝 · 설계문서", at_tip, ("설계문서", "feature/two", tip[:8]), ("feature/one",)),
+                ("브랜치 이름을 모른다", dict(outputs, **dict(at_tip, branch_states=[])), (gone, "에픽 끝", tip[:8]), ()),
+                ("기본 브랜치", dict(outputs, read_tree="기본 브랜치", tip=None, branch_states=[]), (gone, "기본 브랜치"), ("에픽 끝",)),
+                ("읽은 자리가 보고에 없다", outputs, (gone,), ("기본 브랜치", "에픽 끝", "None"))):
+            with self.subTest(name):
+                rc, lines = verdict([], blocks=[block(stage="일부 머지 1/2", **more)])
+                self.assertEqual((rc, len(lines)), (3, 1), lines)
+                for word in ("E2",) + there:
+                    self.assertIn(word, lines[0])
+                for word in ("잃",) + absent:
+                    self.assertNotIn(word, lines[0])
 
     def test_epics_with_nothing_missing_are_not_unknown(self):
         kept = ["docs/a.md", "docs/b.md"]
