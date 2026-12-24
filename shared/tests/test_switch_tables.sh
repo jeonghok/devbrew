@@ -95,12 +95,13 @@ if not bad: ok("두 표에 실린 이름은 두 표의 상태가 같다")
 '
 
 note "B2. names_pinned"
-# 플러그인 · 행 첫 이름 → 상태 · 별칭. 설계 1 「끄는 길」 의 표에서 옮긴 기대값이다 — 은퇴 18 행은 상태가 「은퇴」 다.
+# 플러그인 · 행 첫 이름 → 상태 · 별칭. 설계 1 「끄는 길」 의 표에서 옮긴 기대값이다 — 은퇴 17 행은 상태가 「은퇴」 다.
 run_section B2 '
 EXPECT = {
     ("project-init", "DEVBREW_PROJECT_INIT_DISABLE"): ("은퇴", ()),
     ("project-init", "DEVBREW_SKIP_HOOKS=project-init:post-tool-use"): ("은퇴", ("DEVBREW_SKIP_HOOKS=project-init:PostToolUse",)),
     ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_CODEX"): ("남음", ()),
+    ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_WEB"): ("남음", ()),
     ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST"): ("남음", ()),
     ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_PUBLISH"): ("남음", ()),
     ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE"): ("은퇴", ()),
@@ -118,7 +119,6 @@ EXPECT = {
     ("spec-distill", "DEVBREW_SPEC_DISTILL_DISABLE_WORKTREE"): ("은퇴", ()),
     ("spec-distill", "DEVBREW_SPEC_DISTILL_DESIGN_MODE_DISABLE"): ("은퇴", ()),
     ("spec-distill", "DEVBREW_SKIP_HOOKS=spec-distill:review-entry"): ("은퇴", ()),
-    ("spec-distill", "DEVBREW_QUALITY_GATES_DISABLE_WEB"): ("은퇴", ()),
     ("spec-distill", "DEVBREW_SKIP_HOOKS=spec-distill:statusline"): ("은퇴", ()),
     ("spec-distill", "DEVBREW_SKIP_HOOKS=spec-distill:SessionEnd"): ("은퇴", ("DEVBREW_SKIP_HOOKS=spec-distill:session-end-cleanup",)),
     ("spec-distill", "DEVBREW_SKIP_HOOKS=spec-distill:spec-distill-gc"): ("은퇴", ()),
@@ -349,7 +349,7 @@ for ent in raw:
         if nsub != 1: no(f + " 표지 쌍이 %d 개다 — 정확히 한 쌍이어야 표 밖 본문을 가른다" % nsub); continue
     branches.add("plugins/" + plug.group(1) if plug else ("shared" if sh else ("tools" if tl else ("README 산문" if rd_ else "docs/git-workflow"))))
     corpus.append((f, txt))
-if len(corpus) > 50 and len(ret) >= 20: ok("코퍼스 %d 파일(디코드 못 해 뺀 파일 %d 개) · 은퇴 이름 %d 개(별칭 포함)를 도출했다" % (len(corpus), skipped_decode, len(ret)))
+if len(corpus) > 50 and len(ret) >= 19: ok("코퍼스 %d 파일(디코드 못 해 뺀 파일 %d 개) · 은퇴 이름 %d 개(별칭 포함)를 도출했다" % (len(corpus), skipped_decode, len(ret)))
 else: no("코퍼스 %d 파일 · 은퇴 이름 %d 개 — 도출이 비었거나 너무 작다" % (len(corpus), len(ret)))
 want_br = set("plugins/" + x for x in have_six) | have_other
 if branches == want_br and len(have_six) >= 4: ok("코퍼스가 담은 갈래가 기대 집합과 같다: " + " ".join(sorted(branches)))
@@ -387,8 +387,8 @@ alltext = "\n".join(t for f_, t in corpus if not re.match(r"^plugins/[^/]+/READM
 for n in sorted(kept_names):
     if bound(n).search(alltext): ok("남는 이름 " + n + " 가 코퍼스에 있다(양성 짝)")
     else: no("남는 이름 " + n + " 가 코퍼스에 없다")
-if len(kept_names) == 5: ok("남는 이름이 다섯이다")
-else: no("남는 이름이 %d 개다(기대 5)" % len(kept_names))
+if len(kept_names) == 6: ok("남는 이름이 여섯이다")
+else: no("남는 이름이 %d 개다(기대 6)" % len(kept_names))
 # 계측기 양성 대조 — 은퇴 이름 하나를 넣은 사본 코퍼스를 같은 검사가 잡는다(정확 경계도: 이름 뒤에 글자를 붙이면 안 잡힌다)
 probe = sorted(ret)[0]
 if hits_in("x " + probe + " y", pats) == [probe]: ok("계측기 양성 대조: 은퇴 이름을 넣으면 검사가 잡는다")
