@@ -101,7 +101,12 @@ the run does not start. When setup refuses because `--session-id` differs from t
 with `이 세션의 id: <id>` — the id you filled in is stale (a resumed session gets a new id). Do not stop: take that `<id>`
 as this run's `<session-id>`, show one line `> [quality-gates] 세션 id 가 바뀌어 <id> 로 고쳐 넣고 다시 시작한다.`, and run
 P2 once more with it — every later fence uses it too. If that second P2 is refused again, show its output verbatim and stop.
-Any other non-zero exit → show its output (stdout and stderr) verbatim and stop.
+Any other non-zero exit → show its output (stdout and stderr) verbatim and stop. The one exception is a
+fence that did not exit by itself: when the Bash tool reports that its time limit cut the fence off and `preflight-stop rc=`
+is already printed, only the reclaim on the last line was cut off — go on with the run (a non-zero exit of the fence's own
+lines, the `find` line after `preflight-stop` included, still stops it). In the reclaim's lines `지움` is a worktree or temp
+folder a finished session left behind, now removed, and `남김` is something it left in
+place, with the reason — `남김` needs no action in this run.
 Below, `RD` is that folder under the **repo root** — setup moves to the git top level itself, so a
 session started in a subdirectory uses the same folder. Every fence that needs it assigns it the
 way P2 does (`TOP` from `git rev-parse --show-toplevel`, stop when that fails, then
