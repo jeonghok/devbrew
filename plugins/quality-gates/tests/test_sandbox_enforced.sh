@@ -101,7 +101,7 @@ if [ "$known_rc" -eq 0 ]; then
   missing_known=0
   while IFS= read -r k; do
     [ -n "$k" ] || continue
-    if ! printf '%s\n' "$scanned_names" | grep -qxF "$k"; then
+    if ! grep -qxF "$k" <<< "$scanned_names"; then
       missing_known=$((missing_known + 1))
       no "obs_invoke 표의 '$k'가 스캔 결과에 없다 — 후보가 조용히 빠졌다(치환 포함)"
     fi
@@ -127,7 +127,7 @@ while IFS= read -r cand; do
   obs_invoke "$cand" "$cap" || { no "$name: 실행할 방법이 없다 (인자 표 부재)"; continue; }
   [ "$(obs_call_count "$cap")" -ge 1 ] || { no "$name: 호출이 관측되지 않았다"; continue; }
   argv="$(obs_argv "$cap/call-0")"
-  if printf '%s\n' "$argv" | grep -qx -- '-s' \
+  if grep -qx -- '-s' <<< "$argv" \
      && [ "$(printf '%s\n' "$argv" | grep -A1 -x -- '-s' | tail -1)" = "read-only" ]; then
     ok "$name: -s read-only (실행된 argv)"
   else

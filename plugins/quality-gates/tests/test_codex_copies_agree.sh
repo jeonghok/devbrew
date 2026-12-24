@@ -241,13 +241,13 @@ done
 # kill switch는 **각자의 변수에만** 반응해야 한다 (의도된 차이 — 파라미터 축).
 for i in 0 1; do
   own="$(probe_out "${PROBES[$i]}" safe-v1 "${SWITCHES[$i]}=1")"
-  printf '%s' "$own" | grep -q 'skip_reason: kill_switch' \
+  grep -q 'skip_reason: kill_switch' <<< "$own" \
     && ok "층① $(basename "$(dirname "$(dirname "${PROBES[$i]}")")"): 자기 변수에 반응" \
     || no "층① $(basename "$(dirname "$(dirname "${PROBES[$i]}")")"): 자기 변수에 무반응"
   for j in 0 1; do
     [ "$i" = "$j" ] && continue
     other="$(probe_out "${PROBES[$i]}" safe-v1 "${SWITCHES[$j]}=1")"
-    printf '%s' "$other" | grep -q 'codex_available: true' \
+    grep -q 'codex_available: true' <<< "$other" \
       && ok "층① ${SWITCHES[$j]} 가 ${PROBES[$i]##*/plugins/} 에 무효" \
       || no "층① 이웃 변수 ${SWITCHES[$j]} 가 ${PROBES[$i]##*/plugins/} 에 영향을 준다"
   done
