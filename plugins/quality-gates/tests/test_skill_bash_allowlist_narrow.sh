@@ -10,9 +10,9 @@ if grep -E '^\s*-\s*Bash\(\*\)\s*$|allowed-tools:.*Bash\(\*\)' "$SKILL"; then
   exit 1
 fi
 
-# Positive: run_codex_reviewer.sh entry exists (T3-3)
-if ! grep -q 'run_codex_reviewer.sh' "$SKILL"; then
-  echo "FAIL AC44: SKILL.md missing run_codex_reviewer.sh reference"
+# 양의 짝 — frontmatter 에 allowed-tools 의 Bash 항목이 있다(없으면 위 부재 검사가 공허하다)
+if ! awk '/^---$/{n++; next} n==1' "$SKILL" | grep -qE '^[[:space:]]*-[[:space:]]*Bash\('; then
+  echo "FAIL AC44: SKILL.md frontmatter 에 Bash 항목이 없다"
   exit 1
 fi
 

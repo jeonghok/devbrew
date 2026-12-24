@@ -33,7 +33,7 @@ printf '%s\n' "$FENCE_NOPM" | grep -qE '^rm -f .*"\$RD/findings-pre-merge\.yaml"
   && no "짝: 뺀 사본에서도 rm -f 검사가 통과한다 — 검사에 이빨이 없다" || ok "짝: 뺀 사본에서는 rm -f 검사가 실패한다"
 
 # 실행 단위 파일은 SKILL 이 \$RD 아래에 쓰는 것에서 도출한다 — 새 파일이 생기면 P2 도 지워야 한다.
-written="$(grep -oE '"\$RD/[A-Za-z0-9_.-]+"' "$SKILL" | sort -u | grep -v '"\$RD/result.md"' | grep -v '"\$RD/review-i[0-9]*[.-]')"   # review-i*(리뷰 diff · 칸 사본 review-i1-slot-*) 는 아래 (b2) 의 find 가 지운다
+written="$(grep -oE '"\$RD/[A-Za-z0-9_.-]+"' "$SKILL" | sort -u | grep -v '"\$RD/result.md"' | grep -v '"\$RD/review-i[0-9]*[.-]' | grep -vxF '"$RD/codex"')"   # review-i*(리뷰 diff · 칸 사본 review-i1-slot-*) 는 아래 (b2) 의 find 가, codex 폴더는 창을 닫은 뒤 P2 가 지운다 — (b3)
 for w in $written; do
   printf '%s\n' "$FENCE" | grep -E '^rm -f ' | grep -qF "$w" \
     && ok "SKILL 이 쓰는 $w 를 P2 가 지운다" || no "SKILL 이 쓰는 $w 를 P2 가 지우지 않는다"
@@ -88,6 +88,18 @@ done
 ( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" CLAUDE_CODE_SESSION_ID="$SID" bash "$RUN" ) >/dev/null 2>&1; rc=$?
 assert_eq "$rc" "0" "(b2) 지울 review-i 파일이 하나도 없어도 P2 펜스가 0 으로 끝난다"
 rm -f "$RDIR/e2e-app.pgid"
+
+# (b3) 끊긴 앞 실행의 codex 폴더 — 닫을 창이 없으면 지우고, 닫지 못하면 창 이름이 적힌 상태 파일을 남긴다.
+seed_prev 0
+mkdir -p "$RDIR/codex"; printf 'findings: []\nmeta:\n  codex_failed: false\n' > "$RDIR/codex/findings.yaml"
+( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" CLAUDE_CODE_SESSION_ID="$SID" bash "$RUN" ) >/dev/null 2>&1; rc=$?
+assert_eq "$rc" "0" "(b3) P2 펜스가 앞 실행의 codex 폴더 위에서 0 으로 끝난다"
+[ -e "$RDIR/codex" ] && no "(b3) 앞 실행의 codex 폴더가 남았다" || ok "(b3) 앞 실행의 codex 폴더가 없다"
+mkdir -p "$RDIR/codex"; echo '깨진 상태' > "$RDIR/codex/run-0a1b2c3d.json"
+( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" CLAUDE_CODE_SESSION_ID="$SID" bash "$RUN" ) >/dev/null 2>&1; rc=$?
+assert_eq "$rc" "0" "(b3) codex 를 닫지 못해도 P2 펜스가 0 으로 끝난다"
+[ -e "$RDIR/codex/run-0a1b2c3d.json" ] && ok "(b3) 닫지 못한 실행의 상태 파일은 남는다" || no "(b3) 닫지 못한 실행의 상태 파일을 지웠다"
+rm -rf "$RDIR/codex"
 
 # (c) 하위 디렉토리에서 시작한 세션 (최종 리뷰 I2) — setup 과 RD 가 같은 최상위 폴더를 본다.
 #     최상위 result.md 에 옛 ## 판정 이 있으면 하위에서 돈 P2 도 그 파일을 다시 만든다(K-2).

@@ -39,12 +39,14 @@ else
   no "2: codex-angle window lacks a scope-independence claim (s=$tb_start e=$tb_end)"
 fi
 
-# 3. codex dispatched via run_codex_reviewer.sh (script-based).
-if grep -qF 'run_codex_reviewer.sh' "$SKILL"; then
-  ok "3: run_codex_reviewer.sh invocation present"
-else
-  no "3: SKILL missing run_codex_reviewer.sh invocation"
-fi
+# 3. codex 는 스크립트로 띄우고, 띄운 창을 닫는 자리도 있다.
+for verb in start wait close; do
+  if grep -qE "codex_review\.py\" $verb " "$SKILL"; then
+    ok "3: codex_review.py $verb 를 부른다"
+  else
+    no "3: SKILL 에 codex_review.py $verb 호출이 없다"
+  fi
+done
 
 # 4. Floor dispatch blocks thread project_dir.
 # The re-critic (code-recritic, Step 3.5) is not in this loop: it

@@ -466,8 +466,8 @@ out="$(split_slot security 3 1)"; rc=$?
 out="$(split_slot security 4 1)"; rc=$?
 [ "$rc" -ne 0 ] && ok "diff 에 없는 경로가 적힌 묶음이면 나눠 돌림 펜스가 멈춘다" || no "diff 에 없는 경로인데 0 으로 끝났다"
 [ ! -e "$RDIR/review-i1-slot-security-b4-t1-diff.txt" ] && ok "멈춘 묶음(diff 에 없는 경로)의 diff 사본이 없다" || no "멈춘 묶음(diff 에 없는 경로)의 diff 사본이 남았다"
-hd="$(printf '%s\n' "$S3W" | grep -nE "<<'?[A-Z_]+" | grep -vE 'QG_INTENT_LINE_<8 hex>|QG_RESP_<8 hex>')"
-[ -z "$hd" ] && ok "Step 3 의 here-doc 은 의도 줄 · 응답 둘뿐 — diff · 경로 목록을 손으로 쓰는 here-doc 이 없다" \
+hd="$(printf '%s\n' "$S3W" | grep -nE "<<'?[A-Z_]+" | grep -vE 'QG_INTENT_LINE_<8 hex>|QG_RESP_<8 hex>|QG_CODEX_PROMPT_<8 hex>')"
+[ -z "$hd" ] && ok "Step 3 의 here-doc 은 의도 줄 · 응답 · codex 첫 글 셋뿐 — diff · 경로 목록을 손으로 쓰는 here-doc 이 없다" \
   || { no "Step 3 에 다른 here-doc 이 있다"; printf '%s\n' "$hd" | sed 's/^/      /'; }
 
 note "── finer_split_runs"

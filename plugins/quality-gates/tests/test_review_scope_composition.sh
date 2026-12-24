@@ -17,7 +17,7 @@ S3="$(awk '/^### Step 3 — reviewers/{f=1;next} f&&/^### /{exit} f' "$SKILL")"
 
 for row in '| 정확성 | `pr-review-toolkit:code-reviewer` | 항상 |' \
            '| 보안 | `quality-gates:security-reviewer` | 항상 |' \
-           '| 다른 모델 계열 | codex 러너 | 항상 시도 |' \
+           '| 다른 모델 계열 | codex | 항상 시도 |' \
            '| 재비판 | `quality-gates:code-recritic` | 항상(탐지 0건이어도) — Step 3.5 |'; do
   assert_contains "$S3" "$row" "구성 표 행: $row"
 done
