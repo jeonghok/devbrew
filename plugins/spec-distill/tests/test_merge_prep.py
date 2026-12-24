@@ -1225,6 +1225,7 @@ class CheckFetchTests(CheckRepo):
         self.assertEqual(lines[0], "머지 준비 결과 대조: 받지 않음 — 어긋남 1개", out)
         self.assertTrue(lines[1].startswith("- 기본 브랜치: "), out)
         self.assertIn("「다시 대조」 담당자를 보낸다", lines[1])
+        self.assertLess(lines[1].index("먼저 판단"), lines[1].index("「다시 대조」"))   # 기준을 보고 나서 보낸다
         self.assertIn(self.base[:8], lines[1])
 
     def test_git_failure_is_3_not_a_verdict(self):
@@ -1244,6 +1245,147 @@ class CheckFetchTests(CheckRepo):
         rc, out, err = self.check()
         self.assertEqual(rc, 0, out + err)
         self.assertTrue(any("스위트 대조 없음" in ln and self.NOTE in ln for ln in out.splitlines()[1:]), out)
+
+
+class CheckJudgedBaseTests(CheckRepo):
+    """리더가 건너뛰기로 판단했을 때 — `--judged-base <판단에 쓴 기본 브랜치 커밋>`."""
+    GITHUB = False
+
+    def setUp(self):
+        super().setUp()
+        self.go_team()
+        self.other = self.t / "other"
+        subprocess.run(["git", "clone", "-q", str(self.bare), str(self.other)], env=env(), check=True)
+
+    def move_main(self, name="more.txt", text="main\n"):
+        """다른 복제본에서 기본 브랜치를 한 커밋 옮기고 그 커밋을 낸다."""
+        (self.other / name).write_text(text, encoding="utf-8")
+        git(self.other, "add", name)
+        git(self.other, "commit", "-qm", "more")
+        git(self.other, "push", "-q", "origin", "main")
+        git(self.w, "fetch", "-q", "origin")
+        return self.rev("origin/main")
+
+    def merge_main(self):
+        git(self.w, "merge", "-q", "--no-edit", "origin/main")
+        git(self.w, "push", "-q", "origin", "feature/a1")
+
+    def judged(self, base):
+        rc, out, err = self.check("--judged-base", base)
+        self.assertEqual(err, "")
+        return rc, out.splitlines()
+
+    def refused_once(self, base, why):
+        rc, lines = self.judged(base)
+        self.assertEqual(rc, 1, lines)
+        self.assertEqual(lines[0], "머지 준비 결과 대조: 받지 않음 — 어긋남 1개")
+        self.assertIn(why, lines[1])
+
+    def test_merged_and_judged_is_accepted(self):
+        base = self.move_main()
+        self.merge_main()
+        rc, lines = self.judged(base)
+        self.assertEqual(rc, 0, lines)
+        self.assertIn("겹친 파일: 없음", lines)
+        self.assertIn("테스트 뒤 PR 에서 바뀐 파일: 없음", lines)
+
+    def test_nothing_moved_is_accepted(self):
+        rc, lines = self.judged(self.base)
+        self.assertEqual(rc, 0, lines)
+
+    def test_main_moved_but_not_merged_is_refused(self):
+        self.refused_once(self.move_main(), "아직 합치지 않았다")
+
+    def test_main_moved_again_after_the_judgement_is_refused(self):
+        base = self.move_main()
+        self.merge_main()
+        self.move_main("again.txt")
+        self.refused_once(base, "또 움직였다")
+
+    def test_rewound_branch_is_refused(self):
+        base = self.move_main()
+        git(self.w, "checkout", "-q", "-B", "feature/a1", "origin/main")   # 로드맵의 안 커밋한 머리말은 남긴다
+        (self.w / "a2.txt").write_text("a2\n", encoding="utf-8")
+        git(self.w, "add", "a2.txt")
+        git(self.w, "commit", "-qm", "a2")
+        git(self.w, "push", "-qf", "origin", "feature/a1")
+        self.refused_once(base, "테스트한 커밋이 브랜치에 없다")
+
+    def test_facts_name_the_files_and_do_not_block(self):
+        base = self.move_main()
+        self.merge_main()
+        (self.w / "나중 고침.txt").write_text("later\n", encoding="utf-8")
+        git(self.w, "add", "나중 고침.txt")
+        git(self.w, "commit", "-qm", "later")
+        git(self.w, "push", "-q", "origin", "feature/a1")
+        rc, lines = self.judged(base)
+        self.assertEqual(rc, 0, lines)
+        self.assertIn("테스트 뒤 PR 에서 바뀐 파일 1개: 나중 고침.txt", lines)
+
+    def test_overlap_is_shown_when_refused_and_when_accepted(self):
+        nine = "1\n2\n3\n4\n5\n6\n7\n8\n9\n"
+        (self.w / "both.txt").write_text(nine, encoding="utf-8")
+        git(self.w, "add", "both.txt")
+        git(self.w, "commit", "-qm", "both")
+        git(self.w, "push", "-q", "origin", "feature/a1", "feature/a1:main")
+        (self.w / "both.txt").write_text(nine.replace("9", "PR"), encoding="utf-8")
+        git(self.w, "commit", "-qm", "pr", "both.txt")
+        git(self.w, "push", "-q", "origin", "feature/a1")
+        git(self.w, "fetch", "-q", "origin")
+        self.tip, self.base = self.rev("origin/feature/a1"), self.rev("origin/main")
+        self.write_all(body=M.NO_PR_BODY)
+        git(self.other, "pull", "-q")
+        base = self.move_main("both.txt", nine.replace("1", "MAIN"))
+        rc, lines = self.judged(base)
+        self.assertEqual(rc, 1, lines)
+        self.assertIn("겹친 파일 1개: both.txt", lines)
+        self.merge_main()
+        rc, lines = self.judged(base)
+        self.assertEqual(rc, 0, lines)
+        self.assertIn("겹친 파일 1개: both.txt", lines)
+
+    def test_other_mismatches_are_still_refused(self):
+        base = self.move_main()
+        self.merge_main()
+        self.write_all(body=M.NO_PR_BODY, review="- %s: 사용 한도\n" % M.REVIEWER_DOWN)
+        self.refused_once(base, "- 통합 리뷰: ")
+        self.write_all(body=M.NO_PR_BODY)
+        text = self.result.read_text(encoding="utf-8")
+        self.result.write_text(text.replace("## 막힘\n- 없음", "## 막힘\n- 충돌"), encoding="utf-8")
+        self.refused_once(base, "- 막힘: ")
+        self.write_all(body=M.NO_PR_BODY, verdict="판정: 새 실패 1개", code="1", newfail="a")
+        self.suite.write_text("%s\n판정: 새 실패 1개\n" % self.suite_head(), encoding="utf-8")
+        self.refused_once(base, "새 실패가 남았다")
+
+    def test_unreadable_commit_is_not_called_none(self):
+        base = self.move_main()
+        self.merge_main()
+        self.tip = self.base = "1234567890" * 4
+        self.write_all(body=M.NO_PR_BODY)
+        rc, lines = self.judged(base)
+        self.assertEqual(rc, 1, lines)
+        self.assertTrue(any(ln.startswith("- 결과 파일의 브랜치 끝: ") and "확인하지 못했다" in ln for ln in lines), lines)
+        for name in ("겹친 파일", "테스트 뒤 PR 에서 바뀐 파일"):
+            self.assertTrue(any(ln.startswith(name + ": 확인하지 못했다") for ln in lines), lines)
+
+    def test_judged_base_must_be_a_full_commit(self):
+        for value in ("", self.base[:8], "origin/main", "--all"):
+            rc, out, err = self.check("--judged-base=" + value)
+            self.assertEqual((rc, out), (2, ""), (value, err))
+            self.assertIn("40자", err, value)   # 모르는 인자의 2 가 아니라 값을 본 2 다
+
+    def test_result_file_text_never_reaches_git_as_an_option(self):
+        base = self.move_main()
+        self.merge_main()
+        out = self.t / "written-by-git"
+        self.tip, self.base = "HEAD", "--output=%s" % out
+        self.write_all(body=M.NO_PR_BODY)
+        rc, lines = self.judged(base)
+        self.assertEqual(rc, 1, lines)
+        self.assertFalse(out.exists())
+        self.assertTrue(any(ln.startswith("- 결과 파일의 브랜치 끝: ") for ln in lines), lines)
+        for name in ("겹친 파일", "테스트 뒤 PR 에서 바뀐 파일"):
+            self.assertTrue(any(ln.startswith(name + ": 확인하지 못했다") for ln in lines), lines)
 
 
 PLUGIN = SCRIPTS.parent
