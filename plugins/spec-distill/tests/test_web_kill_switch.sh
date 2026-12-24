@@ -115,7 +115,7 @@ else
   # 관측된 argv에서 `-c 'KEY=VAL'`의 VAL 토큰과 정확히 일치하는 줄이 있는가.
   # argv는 NUL 구분으로 캡처되므로(`obs_argv`) 주석·설명 문구는 애초에 여기
   # 나타날 수 없다 — 실행되지 않은 텍스트는 mock에 도달하지 않는다.
-  argv_has() { obs_argv "$1" | grep -qxF -- "$2"; }
+  argv_has() { local argv; argv="$(obs_argv "$1")" && grep -qxF -- "$2" <<< "$argv"; }
 
   # 두 열(`tools.web_search`·`web_search` 모드)을 **양방향**으로 잰다: 기대값
   # 부재 → RED, 반대값 존재 → RED. 평시 판정과 kill-switch effect 판정 둘 다
@@ -193,7 +193,7 @@ EOF_LBL
     missing=0
     while IFS= read -r k; do
       [ -n "$k" ] || continue
-      if ! printf '%s\n' "$scanned_names" | grep -qxF "$k"; then
+      if ! grep -qxF "$k" <<< "$scanned_names"; then
         missing=$((missing + 1))
         no "AC21 표의 '$k'가 codex_candidates() 스캔 결과에 없다 — 코퍼스 도출이 놓쳤다(변수 간접 호출 등)"
       fi
@@ -399,7 +399,7 @@ done
 RB="$SD/skills/reviewing-brief/SKILL.md"
 BP="$SD/references/docreview-profiles/brief.md"
 if [[ -f "$RB" ]]; then
-  awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$BP" 2>/dev/null | grep -qxE 'web:[[:space:]]*true' \
+  grep -qxE 'web:[[:space:]]*true' <<< "$(awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$BP" 2>/dev/null)" \
     && ok "reviewing-brief: 프로필 brief.md 가 web: true — codex 러너가 이 자리에서 웹을 켤 수 있다(스위치가 끌 대상이 있다)" \
     || no "reviewing-brief: 프로필 brief.md 에 web: true 가 없다 — 이 자리에서 DISABLE_WEB 은 아무것도 끄지 않는데 공시만 남는다"
   # 파이프로 `grep -q` 에 넘기지 않는다 — `pipefail` 아래서 grep 이 첫 매치에 먼저 끝나면, 그 뒤를 아직
