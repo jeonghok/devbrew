@@ -907,14 +907,14 @@ def agent_worktree(root, name: str, cell: str) -> Optional[Path]:
 
 
 def record_worktree(root, roadmap: str, session: str, row: dict, path: Path, tmp: Optional[str],
-                    pid: Optional[str] = None) -> None:
-    """담당자 줄 row 의 워크트리 path(`agent_worktree` 가 낸 것)를 worktree 칸 · 자원 줄 · 주인 기록에 적는다. pid 는
-    `owner_record.assign` 과 같다. 어떤 실패도 표준 오류 한 줄이고, 장부에 적지 못해도 주인 기록은 적는다."""
+                    pid: Optional[str] = None, keep_cell: bool = False) -> None:
+    """담당자 줄 row 의 워크트리 path(`agent_worktree` 가 낸 것)를 worktree 칸 · 자원 줄 · 주인 기록에 적는다. keep_cell 이면 칸은
+    받은 대로 둔다. pid 는 `owner_record.assign` 과 같다. 어떤 실패도 표준 오류 한 줄이고, 장부에 적지 못해도 주인 기록은 적는다."""
     where = str(path)
 
     def change(data):
         for r in data[AGENTS]:
-            if r == row:
+            if r == row and not keep_cell:
                 r["worktree"] = where
         if not any(owner_record.same_folder(r["경로"], where) for r in data[RESOURCES]):
             data[RESOURCES].append({"종류": "worktree", "경로": where, "에픽": row["에픽"], "용도": row["일"], "만든 때": now()})
@@ -923,15 +923,24 @@ def record_worktree(root, roadmap: str, session: str, row: dict, path: Path, tmp
             update(root, roadmap, session, change)
     except Exception as exc:
         print("[spec-distill] 담당자의 워크트리를 장부에 적지 못했다 — %s: %s" % (_why(exc), where), file=sys.stderr)
-    owner_record.assign(root, path, "%s/%s" % (Path(roadmap).parent.name, row["에픽"]), row["일"], pid, tmp, row["이름"])
+    owner_record.assign(root, path, roadmap, row["에픽"], row["일"], pid, tmp, row["이름"])
 
 
-def _record_agent_seat(root, a, row: dict) -> None:
-    """방금 적은 담당자 줄의 워크트리를 찾아 적는다. 등록은 이미 끝났다 — 어떤 실패도 그것을 되돌리거나 막지 않는다."""
+def _record_agent_seat(root, a, row: dict, replaced: list) -> None:
+    """방금 적은 담당자 줄의 워크트리를 찾아 적는다. 이름과 칸으로 찾지 못하면 그 줄이 바꾼 줄들(replaced)의 칸으로 찾는다 — 이어
+    부른 담당자의 끝난 번호가 기록에 남지 않게 한다. 등록은 이미 끝났다 — 어떤 실패도 그것을 되돌리거나 막지 않는다."""
     try:
-        path = agent_worktree(root, row["이름"], row["worktree"])
+        cell = row["worktree"]
+        path, keep_cell = agent_worktree(root, row["이름"], cell), False
+        before = [r["worktree"] for r in reversed(replaced) if os.path.isabs(r["worktree"])]
+        if path is None:
+            path = next(filter(None, (agent_worktree(root, row["이름"], c) for c in before)), None)
+            keep_cell = os.path.isabs(cell) or re.match(r"[^\s:/]+:\S", cell) is not None   # 다른 자리나 `<서버>:<경로>` 를 댔다
         if path is not None:
-            record_worktree(root, a.roadmap, a.session, row, path, a.tmp)
+            record_worktree(root, a.roadmap, a.session, row, path, a.tmp, keep_cell=keep_cell)
+        elif before:
+            print("[spec-distill] 담당자의 워크트리를 찾지 못해 주인 기록을 새로 고치지 않았다 — 앞서 적힌 자리: %s%s"
+                  % (before[0], " · 받은 임시 폴더도 적지 않았다: %s" % a.tmp if a.tmp else ""), file=sys.stderr)
         elif a.tmp:
             print("[spec-distill] 담당자의 워크트리를 찾지 못해 임시 폴더의 짝을 적지 않았다: %s" % a.tmp, file=sys.stderr)
     except Exception as exc:
@@ -956,7 +965,7 @@ def c_add(root, a) -> int:
                       "레포 설정 파일(%s)에 올리자고 알린다" % repo_defaults.SETTINGS_FILE)
     if a.section in cs.RETIRED_SECTIONS:
         raise Fail(2, "%s 절은 옛 절이라 쓰지 않는다(읽을 때 버린다)" % a.section)
-    told = ()
+    told, replaced = (), []
     if a.section == PENDING:
         _CB, LS = _seat()
         if LS.pending_on_branch(root, a.roadmap):   # M14 — 상태 브랜치 자리
@@ -976,13 +985,14 @@ def c_add(root, a) -> int:
 
     def change(d):
         if a.section == AGENTS:   # 같은 등록(이름 · 에픽 · 일)을 다시 부른 것이면 줄을 새것으로 바꾼다
-            d[AGENTS] = [r for r in d[AGENTS] if any(r[c] != row[c] for c in ("이름", "에픽", "일"))]
+            replaced[:] = [r for r in d[AGENTS] if all(r[c] == row[c] for c in ("이름", "에픽", "일"))]
+            d[AGENTS] = [r for r in d[AGENTS] if r not in replaced]
         d[a.section].append(row)
     update(root, a.roadmap, a.session, change)
     print("적었다 — %s: %s" % (a.section, a.cells))
     _tell(told)
     if a.section == AGENTS:
-        _record_agent_seat(root, a, row)
+        _record_agent_seat(root, a, row, replaced)
     return 0
 
 

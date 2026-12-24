@@ -2003,9 +2003,7 @@ class RegisterWorktree(Repo):
 
     def test_review_of_another_agents_seat_keeps_its_record(self):   # 구현 담당자의 자리와 폴더가 끝난 qg 의 것으로 읽힌다
         wt = self.wt(self.HOME + "/agent-a1", "-b", "worktree-agent-a1")
-        rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", "agent-a1", "--epic", "A1")
-        self.assertEqual(rc, 0, out)
-        tmp = out.strip()
+        tmp = self.pair("agent-a1")
         (wt / "f.txt").write_text("x", encoding="utf-8")
         sh(wt, "add", "f.txt")
         sh(wt, "commit", "-q", "-m", "일")
@@ -2079,6 +2077,142 @@ class RegisterWorktree(Repo):
         self.assertEqual((owner["purpose"], owner["pid"]), ("구현", "4242"))
         self.register("b3 · A1 · 계획 · %s · t" % wt)   # 다른 일끼리도 전처럼 다시 쓴다
         self.assertEqual(self.owners()["agent-a1"]["purpose"], "계획")
+
+    def pair(self, name):
+        """담당자의 짝 임시 폴더 — 명령이 만든 진짜 폴더의 경로."""
+        rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", name, "--epic", "A1")
+        self.assertEqual(rc, 0, out)
+        return out.strip()
+
+    def test_review_does_not_inherit_the_folder_of_other_work(self):   # 이으면 거두기가 구현 담당자의 폴더를 지운다
+        self.env(CLAUDE_PID=self.dead)
+        for n, (impl, purpose) in enumerate((("impl-a1", "구현"), ("impl-a1", "에픽"), ("impl-a1", ""), ("impl-a1", None))):
+            for given in (True, False):   # 앞의 것은 양성 대조 — 등록과 함께 받은 폴더는 qg 의 것으로 읽힌다
+                with self.subTest(purpose=purpose, given=given):
+                    name = "epic-%d%d" % (n, given)
+                    wt, tmp = self.wt("%s/%s" % (self.HOME, name)), self.pair(name)
+                    if purpose == "구현":
+                        self.register("%s · A1 · 구현 · %s · t" % (impl, wt), "--tmp", tmp)
+                    else:
+                        self.own(wt, epic="rm/A9", purpose=purpose, pid=self.dead, tmp=tmp)
+                    _out, err = self.register("ab12 · A1 · qg 리뷰 · %s · t" % wt, *(("--tmp", tmp) if given else ()))
+                    owner = self.owners()[name]
+                    sh(self.w, "worktree", "remove", str(wt))
+                    (self.assertIn if given else self.assertNotIn)("지울 것 — 임시 폴더 %s\n" % tmp, self.sweep())
+                    self.assertEqual((owner["purpose"], owner.get("tmp")), ("qg 리뷰", tmp if given else None))
+                    self.assertEqual((len(err.splitlines()), tmp in err), (0, False) if given else (1, True), err)
+
+    def test_review_in_its_own_seat_does_not_take_the_old_folder(self):
+        wt, tmp = self.wt(self.HOME + "/agent-a1", "-b", "worktree-agent-a1"), self.pair("agent-a1")
+        self.env(CLAUDE_PID=self.dead)
+        self.register("a1 · A1 · 구현 · - · t", "--tmp", tmp)
+        self.assertNotIn("지울 것", self.sweep())
+        _out, err = self.register("a1 · A1 · qg 리뷰 · - · t")
+        got = self.sweep()
+        self.assertIn("지울 것 — %s\n" % wt, got)   # 워크트리는 끝난 qg 담당자의 것이다
+        self.assertNotIn(tmp, got)
+        self.assertEqual((len(err.splitlines()), tmp in err), (1, True), err)
+        self.register("a1 · A1 · 구현 · - · t")
+        new = self.pair("agent-a1-qg")
+        _out, err = self.register("a1 · A2 · qg 리뷰 · - · t", "--tmp", new)   # 받은 것은 받은 대로 적는다
+        self.assertEqual((self.owners()["agent-a1"]["tmp"], err), (new, ""))
+        self.assertIn(new, self.sweep())
+        self.own(wt, epic="rm/A1", purpose="구현")
+        _out, err = self.register("a1 · A3 · qg 리뷰 · - · t", "--tmp", "/t/b")   # 있던 폴더가 기록에서 빠진 것은 말한다
+        self.assertEqual((self.owners()["agent-a1"]["tmp"], len(err.splitlines()), new in err), ("/t/b", 1, True), err)
+
+    def test_folder_of_a_review_is_carried_on(self):
+        wt = self.wt(self.HOME + "/agent-a1")
+        self.own(wt, epic="rm/A1", purpose="qg 리뷰", pid="7", tmp="/t/a")
+        for cells in ("a1 · A2 · qg 리뷰 · - · t", "a1 · A2 · 구현 · - · t", "a1 · A2 · 계획 · - · t"):
+            with self.subTest(cells=cells):
+                self.assertEqual(self.register(cells)[1], "")
+                owner = self.owners()["agent-a1"]
+                self.assertEqual((owner["epic"], owner["purpose"], owner["tmp"]), ("rm/A2", cells.split(" · ")[2], "/t/a"))
+
+    def test_failed_review_registration_names_the_folder(self):   # 기록이 지워진 채 끝나면 폴더를 가리키는 것이 이 줄뿐이다
+        wt = self.wt(self.HOME + "/agent-a1")
+        self.own(wt, epic="rm/A1", purpose="구현", pid="7", tmp="/t/a")
+        with self.broken_git('[ "$n" -ge 2 ]', "could not write config file"):
+            _out, err = self.register("a1 · A1 · qg 리뷰 · - · t")
+        self.assertEqual((len(err.splitlines()), "/t/a" in err), (1, True), err)
+
+    def test_epic_record_written_with_the_roadmap_path_matches(self):
+        """문서의 `own` 명령은 에픽을 `<로드맵>/<에픽>` 으로 적고 리더는 로드맵의 경로를 넣는다."""
+        other = self.wt("../copy").resolve()
+        forms = ("rm/A1", RM + "/A1", "./%s/A1" % RM, "%s/%s/A1" % (self.w, RM), "%s/%s/A1" % (other, RM))
+        for i, form in enumerate(forms):
+            for j, work in enumerate(("구현", "qg 리뷰")):
+                with self.subTest(form=form, work=work):
+                    wt = self.wt("%s/epic-%d%d" % (self.HOME, i, j))
+                    p = subprocess.run([sys.executable, str(SCRIPTS / "workspace.py"), "own", "--worktree", str(wt), "--epic",
+                                        form, "--purpose", "에픽"], capture_output=True, encoding="utf-8",
+                                       env=dict(os.environ, CLAUDE_PID=self.dead, CLAUDE_CODE_SESSION_ID="s-old"))
+                    self.assertEqual(p.returncode, 0, p.stderr)
+                    sh(self.w, "config", "devbrew.worktree.%s.created" % wt.name, "2100-01-01T00:00:00Z")   # 다시 적으면 바뀐다
+                    before = self.owners()[wt.name]
+                    self.assertEqual((before["epic"], before["pid"]), (form, self.dead))
+                    _out, err = self.register("s%d%d · A1 · %s · %s · t" % (i, j, work, wt), "--tmp", "/t/a")
+                    self.assertEqual(err, "")
+                    self.assertEqual(self.owners()[wt.name], dict(before, pid="4242", tmp="/t/a"))
+
+    def test_epic_record_of_another_roadmap_does_not_match(self):
+        wt = self.wt(self.HOME + "/epic-a1")
+        for form in ("old/rm/roadmap.md/A1", "/else/%s/A1" % RM, "%s/old/%s/A1" % (self.w, RM), "plan/rm/old.md/A1", RM + "/A2",
+                     RM + "/xA1", "plan/rm/A1", "rm", ""):
+            with self.subTest(form=form):
+                self.own(wt, epic=form, purpose="에픽", pid="7")
+                self.register("s1 · A1 · 구현 · %s · t" % wt)
+                owner = self.owners()["epic-a1"]
+                self.assertEqual((owner["epic"], owner["purpose"], owner["pid"]), ("rm/A1", "구현", "4242"))
+
+    def test_epic_paths_in_decomposed_korean_match(self):
+        road = "plan/가나/roadmap.md"
+        rc, out = self.cli("claim", "--roadmap", road, "--session", SID)
+        self.assertEqual(rc, 0, out)
+        wt = self.wt(self.HOME + "/epic-a1")
+        before = self.own(wt, epic=road + "/A1", purpose="에픽", pid="7")
+        for form in (unicodedata.normalize("NFD", road), "%s/%s" % (self.w, road)):
+            with self.subTest(form=form):
+                L.record_worktree(self.w, form, SID, dict(zip(cs.COLUMNS["살아 있는 agent"], ("s1", "A1", "구현", "-", "t"))), wt, None)
+                self.assertEqual(self.owners()["epic-a1"], dict(before, pid="4242"))
+
+    def test_add_again_without_a_path_uses_the_replaced_row(self):   # 이어 부른 담당자의 끝난 번호가 남으면 거두기가 고른다
+        wt = self.wt(self.HOME + "/agent-ab12", "-b", "worktree-agent-ab12")
+        self.env(CLAUDE_PID=self.dead)
+        self.register("qg-a1 · A1 · qg 리뷰 · %s · t" % wt)
+        self.assertIn("지울 것 — %s\n" % wt, self.sweep())
+        self.env(CLAUDE_PID=str(os.getpid()))
+        self.assertEqual(self.register("qg-a1 · A1 · qg 리뷰 · agent 격리 worktree · t2")[1], "")
+        self.assertNotIn("지울 것", self.sweep())
+        self.assertEqual(self.agents(), [("qg-a1", "A1", "qg 리뷰", str(wt), "t2")])
+        self.assertEqual(self.owners()["agent-ab12"]["pid"], str(os.getpid()))
+        self.assertEqual(len(self.resources()), 1)
+        new = self.wt("../new").resolve()
+        self.register("qg-a1 · A1 · qg 리뷰 · %s · t3" % new)   # 새 칸이 워크트리를 대면 그것이다
+        self.assertEqual([a[3] for a in self.agents()], [str(new)])
+
+    def test_add_again_when_the_replaced_path_is_gone(self):
+        wt = self.wt("../gone").resolve()
+        cells = "s1 · A1 · 구현 · %s · t"
+        self.register(cells % wt)
+        sh(self.w, "worktree", "remove", str(wt))
+        before = self.owners()
+        _out, err = self.register(cells % "-", "--tmp", "/t/a")
+        self.assertEqual((len(err.splitlines()), str(wt) in err, "/t/a" in err), (1, True, True), err)
+        self.assertEqual((self.owners(), self.agents()[0][3]), (before, "-"))
+        self.assertEqual(self.register(cells % "-")[1], "")   # 바꾼 줄에 경로가 없다
+
+    def test_add_again_elsewhere_keeps_the_new_cell(self):   # 담당자가 옮겼다 — 칸이 대는 자리를 옛 경로로 바꾸지 않는다
+        wt = self.wt("../wt").resolve()
+        self.register("s1 · A1 · 구현 · %s · t" % wt)
+        self.env(CLAUDE_PID="77")
+        self.register("s1 · A1 · 구현 · srv:/x/y · t")
+        self.assertEqual([a[3] for a in self.agents()], ["srv:/x/y"])
+        self.assertEqual(self.owners()["wt"]["pid"], "77")
+        self.register("s1 · A1 · 구현 · %s · t" % wt)
+        self.register("s1 · A1 · 구현 · %s · t" % self.w)
+        self.assertEqual([a[3] for a in self.agents()], [str(self.w)])
 
     def test_add_same_agent_with_other_work_keeps_both_rows(self):
         for cells in ("a1 · A1 · 계획 · - · t", "a1 · A1 · 구현 · - · t", "a1 · A2 · 구현 · - · t", "a2 · A1 · 구현 · - · t"):

@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import sys
 import unicodedata
+from pathlib import Path
 from typing import Optional
 
 WHOLE_EPIC = "에픽"   # 에픽 워크트리를 만들 때 적는 목적 — 그 에픽의 어느 일을 맡겨도 맞는 기록이다
@@ -72,14 +73,36 @@ def _other_agents_seat(path: str, agent: Optional[str]) -> bool:
     return agent is not None and reclaim._AGENT_FOLDER.fullmatch(folder) is not None and folder not in (agent, "agent-" + agent)
 
 
-def assign(root, worktree, epic: str, purpose: str, pid: Optional[str] = None, tmp: Optional[str] = None,
+def _epic_text(roadmap: str, epic: str) -> str:
+    return "%s/%s" % (Path(roadmap).parent.name, epic)
+
+
+def _repo_path(scan, path: str) -> str:
+    """레포 안의 자리 — 절대경로는 그것을 품은 가장 가까운 등록된 체크아웃에서 잰다. 품은 것이 없으면 받은 대로다."""
+    path = os.path.normpath(path)
+    for up in Path(path).parents if os.path.isabs(path) else ():
+        if any(same_folder(str(up), w["path"]) for w in scan.items):
+            return os.path.relpath(path, str(up))
+    return path
+
+
+def _same_epic(scan, recorded: Optional[str], roadmap: str, epic: str) -> bool:
+    """기록의 에픽이 이 로드맵의 epic 인가 — `<로드맵 폴더 이름>/<에픽>` 과 `<로드맵 경로>/<에픽>` 을 같게 본다."""
+    if _same_text(recorded, _epic_text(roadmap, epic)):
+        return True
+    path, _, name = (recorded or "").rpartition("/")
+    return path != "" and _same_text(name, epic) and _same_text(_repo_path(scan, path), _repo_path(scan, roadmap))
+
+
+def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[str] = None, tmp: Optional[str] = None,
            agent: Optional[str] = None) -> None:
     """등록된 워크트리의 주인 기록을 지금 맡은 일에 맞춘다. worktree 의 표기가 등록된 것과 달라도 같은 폴더면 된다.
 
     pid 가 None 이면 이 셸의 `CLAUDE_PID` 다. 빈 글이면 만든 세션을 모른다는 뜻이라, 맞는 기록의 번호를 건드리지 않는다.
     맞는 기록(에픽이 같고 목적이 같거나 WHOLE_EPIC)이면 달라진 번호와 빈 tmp 만 고친다. 맞지 않으면 다시 쓰되 tmp 를 받지
-    않았으면 있던 것을 이어 적는다 — 이 워크트리보다 오래된 기록의 tmp 는 다른 담당자의 것이라 잇지 않는다. 읽거나 가리지
-    못한 기록은 그대로 둔다. 어떤 실패도 표준 오류 한 줄이다.
+    않았으면 있던 것을 이어 적는다. 잇지 않는 것은 둘이다 — 이 워크트리보다 오래된 기록의 tmp(다른 담당자의 것이다)와, 다른 일의
+    기록을 qg 리뷰로 바꿀 때의 tmp(이으면 거두기가 그 일의 폴더를 지운다). 읽거나 가리지 못한 기록은 그대로 둔다. 어떤 실패도
+    표준 오류 한 줄이다.
 
     agent 는 맡은 담당자의 이름이다. 다른 agent 의 자리에 있는 다른 일의 기록은 qg 리뷰로 바꾸지 않고 통째로 둔다 — 거두기는 만든
     세션이 끝난 qg 리뷰의 워크트리와 임시 폴더를 지운다."""
@@ -99,11 +122,15 @@ def assign(root, worktree, epic: str, purpose: str, pid: Optional[str] = None, t
         if owner["state"] == "unknown" or owner["reason"]:
             return _say("있는 주인 기록을 가리지 못해 그대로 뒀다", owner["reason"])
         current = owner["state"] == "known"
-        if current and _same_text(owner["epic"], epic) and any(_same_text(owner["purpose"], p) for p in (purpose, WHOLE_EPIC)):
+        if current and _same_epic(scan, owner["epic"], roadmap, epic) and any(_same_text(owner["purpose"], p) for p in (purpose, WHOLE_EPIC)):
             return _refresh(root, w, owner, pid, tmp)
-        why = _write("own", w["listed"], None, purpose, None, epic, pid, tmp or (owner["tmp"] if current else None))
+        old = owner["tmp"] if current else None
+        to_review = _same_text(purpose, reclaim.QG_WORK) and owner["purpose"] != reclaim.QG_WORK
+        why = _write("own", w["listed"], None, purpose, None, _epic_text(roadmap, epic), pid, tmp or (None if to_review else old))
         if why is not None:
-            _warn("own", why + _left(root, w))
+            _warn("own", why + _left(root, w) + (" · 앞 기록의 임시 폴더: %s" % old if old else ""))
+        elif to_review and old and not _same_text(old, tmp or ""):
+            _say("qg 리뷰의 기록에 앞 일의 임시 폴더를 잇지 않았다", "%s (앞 일: %s)" % (old, owner["purpose"] or "없음"))
     except Exception as exc:   # noqa: BLE001 — 기록 실패는 어떤 모양이어도 본 일을 막지 않는다
         _warn("own", "%s: %s" % (type(exc).__name__, exc))
 
@@ -133,7 +160,9 @@ def _refresh(root, w: dict, owner: dict, pid: Optional[str], tmp: Optional[str])
     if pid != "":
         now = os.environ.get(workspace.PID_ENV, "") if pid is None else pid
         if not (now.isascii() and now.isdigit()):
-            now = ""   # 이 세션의 번호를 모른다. 옛 번호를 두면 일하는 자리가 끝난 것으로 읽히므로 비운다
+            # 이 세션의 번호를 모른다. 옛 번호는 지금 세션의 것이 아니라 비운다. 그래도 옛 agent 잠금이 워크트리에 남아 있으면 거두기는
+            # 그 잠금의 번호로 가린다 — 비우는 것만으로 자리가 지켜지지는 않는다
+            now = ""
         if now != (owner["pid"] or ""):
             rc, why = workspace.set_owner_field(w["listed"], "pid", now)
             if rc != workspace.OK:
