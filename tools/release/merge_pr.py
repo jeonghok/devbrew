@@ -240,7 +240,8 @@ def sync():
         git("commit", "-q", "-m", ("chore(release): origin/%s 을 합치고 판 파일을 맞춘다" if merging
                                    else "chore(release): 판 파일을 origin/%s 에 맞춘다") % name)
     except BaseException:
-        undo(head, written)
+        with interrupt_later():
+            undo(head, written)
         raise
     print("%s 커밋 %s — CHANGELOG 의 새 절과 plugin.json 을 origin/%s(%s) 에 맞췄다. 올리지 않았다(push 는 부른 쪽이 한다)."
           % (branch, git("rev-parse", "--short", "HEAD").strip(), name, main[:9]))
@@ -502,7 +503,7 @@ def run_version_tests():
 
 @contextlib.contextmanager
 def interrupt_later():
-    """이 안에서 온 Ctrl-C 를 나갈 때 낸다."""
+    """이 안에서 온 Ctrl-C 를 미뤘다가 나갈 때 낸다. 안에서 예외가 나면 그 예외만 나간다."""
     came = []
     before = signal.signal(signal.SIGINT, lambda *_: came.append(True))
     try:

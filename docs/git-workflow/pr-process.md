@@ -60,11 +60,13 @@ Default: **merge commit**
 | main 이 앞서 있다 | 2 부터 다시 한다. 전체 테스트도 다시 돌린다 |
 | `--sync` 가 충돌한 파일을 댄다 | `git merge origin/main` 으로 손으로 풀어 커밋한 뒤 2 부터 |
 | `--bump` 가 모자라거나 남는다 | 알린 플러그인과 파일을 보고 `--bump` 를 고친다 |
+| CHANGELOG 맨 위에 이 PR 의 절이 없거나, 비었거나, main 에 남은 그대로다 | 바뀐 것을 `## [Unreleased]` 에 적어 커밋한 뒤 2 부터 |
 | 머지가 거절됐다 | 판을 적은 커밋은 PR 에 남아 있다. 이유를 풀고 4 를 다시 부른다. main 이 바뀌었거나, 내용(판 줄 · CHANGELOG 제목 말고)이 바뀌었으면 2 부터 |
 | 원격 끝을 읽지 못했거나 다른 커밋이다 | 알린 두 커밋을 견줘 어느 쪽이 맞는지 정한 뒤 다시 부른다. 내용(판 줄 · CHANGELOG 제목 말고)이 바뀌었으면 2 부터 |
+| 앞 부름이 강제로 끝나(SIGTERM) 다시 부르니 PR 의 끝 커밋이 다르다고 한다 | `git log origin/<브랜치>..HEAD` 에 `chore(release): <X> <판>` 커밋 하나만 있으면 `git reset --keep HEAD^` 로 되돌리고 4 를 다시 부른다 |
 | 머지됐지만 다른 PR 이 끼어들었다 | main 에서 전체 테스트를 돌린다 |
 
-GitHub 버튼으로 머지하면 `Unreleased` 가 main 에 남고, 새 판이 나갈 때까지 설치한 사람에게 닿지 않는다. 다음에 이 명령으로 머지하는 PR 이 그 플러그인을 알린다. 그때 `--bump` 로 함께 준다.
+GitHub 버튼으로 머지하면 `Unreleased` 가 main 에 남고, 새 판이 나갈 때까지 설치한 사람에게 닿지 않는다. 다음에 이 명령으로 머지하는 PR 이 그 플러그인을 알리지만, 머지를 멈추지는 않는다. main 의 CHANGELOG 맨 위에 `Unreleased` 가 남은 것을 알면 4 를 부를 때 그 플러그인도 `--bump` 로 준다. 알림을 보고 알았으면 그다음 PR 에서 준다.
 
 ## Review Checklist
 

@@ -62,6 +62,15 @@ class Failures(ReleaseCase):
             self.assertEqual((r.rev("HEAD^"), r.hub_rev("feature/a"), r.hub_rev("main")), before + (main,))
             self.assertSays(got, before[0][:9], r.rev()[:9])
 
+    def test_refused_version_commit_is_undone(self):
+        r, hook = self.repo, ".git/hooks/commit-msg"
+        r.write(hook, "#!/bin/sh\necho 훅이 막음 >&2\nexit 1\n")
+        os.chmod(os.path.join(r.work, hook), 0o755)
+        got = self.merge(3)
+        self.assertEqual(self.tips(), self.before)
+        self.assertEqual(r.git("status", "--porcelain"), "")
+        self.assertSays(got, "훅이 막음")
+
     def interrupt(self, *times, meanwhile=lambda: None):
         """`times` 가 하나씩 참이 될 때마다 `meanwhile` 을 하고 Ctrl-C 를 보낸다. 판 테스트가 치우지 않은 폴더가 없는지도 본다."""
         tmp = os.path.join(self.repo.root, "tmp")
@@ -163,6 +172,19 @@ class Failures(ReleaseCase):
         theirs = self.repo.hub_rev("feature/a")
         self.assertNotIn(theirs, (self.before[0], self.repo.rev()))
         self.assertSays(got, self.repo.rev()[:9], theirs[:9])
+
+    def test_commit_pushed_just_before_is_not_overwritten(self):     # AC8
+        r, hook = self.repo, ".git/hooks/post-commit"
+        r.write(hook, """#!/bin/sh
+unset $(git rev-parse --local-env-vars)
+cd ../hub.git && git update-ref refs/heads/feature/a \\
+  "$(git commit-tree -p refs/heads/feature/a -m "남의 커밋" "refs/heads/feature/a^{tree}")"
+""")
+        os.chmod(os.path.join(r.work, hook), 0o755)
+        got = self.merge(1)
+        theirs = r.hub_rev("feature/a")
+        self.assertEqual(r._git(r.hub, "log", "-1", "--format=%s", theirs).strip(), "남의 커밋")
+        self.assertSays(got, r.rev()[:9], theirs[:9])
 
     def test_refused_merge_then_again(self):                          # AC9
         r = self.repo

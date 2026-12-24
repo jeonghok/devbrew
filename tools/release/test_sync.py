@@ -1,6 +1,8 @@
 """`merge_pr.py --sync` 의 종료 코드와 남은 커밋 · 파일. 임시 원격과 작업 레포에서 돌린다."""
 import json
 import os
+import signal
+import time
 import unittest
 
 from release_fixture import (CL_P, CL_Q, PJ_P, P_LOG, ReleaseCase, headings, manifest, released, version,
@@ -234,6 +236,27 @@ class SyncCommand(ReleaseCase):
                 got = r.run("--sync")
                 self.assertUntouched(r, before, got, code=3)
                 self.assertIn("훅이 막음", got.stderr)
+
+    def test_ctrl_c_while_undoing_does_not_cut_it(self):
+        r = self.on_branch(released("p", "1.0.2", MINE))
+        r.on_main({"plugins/q/a.md": "x\n"})
+        undoing = os.path.join(r.root, "undoing")
+        for name, script in (("commit-msg", "exit 1"),
+                             ("post-checkout", ": > ../undoing; while [ -e .git ] && [ ! -e ../bin/go ]; do sleep 0.05; done")):
+            r.write(".git/hooks/" + name, "#!/bin/sh\n%s\n" % script)
+            os.chmod(os.path.join(r.work, ".git/hooks", name), 0o755)
+        before = r.rev()
+        run = r.start("--sync")
+        while not os.path.exists(undoing) and run.poll() is None:
+            time.sleep(0.01)
+        self.assertIsNone(run.poll())
+        run.send_signal(signal.SIGINT)
+        r.go()
+        said = "".join(run.communicate())
+        self.assertNotEqual(run.returncode, 0, said)
+        self.assertFalse(os.path.exists(os.path.join(r.work, ".git", "MERGE_HEAD")), said)
+        self.assertEqual((r.rev(), r.git("status", "--porcelain")), (before, ""))
+        self.assertIn("그대로다", said)
 
     def test_merge_that_fails_halfway_names_what_is_left(self):
         r = self.on_branch({"plugins/q/a.md": "x\n"})

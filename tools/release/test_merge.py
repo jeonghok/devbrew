@@ -1,11 +1,18 @@
 """`merge_pr.py <PR> --bump …` 의 종료 코드와 원격 main. 임시 원격과 가짜 gh 로 돌린다."""
+import datetime
 import os
 import unittest
 
+from plugin_version import bump, changed_plugins
 from release_fixture import (CL_P, CL_Q, PJ_P, P_LOG, Q_LOG, ReleaseCase, headings, manifest, released, sections,
                              with_unreleased)
 
 MINE = "### Fixed\n- 내 수리"
+
+
+class Bump(unittest.TestCase):
+    def test_lower_parts_go_back_to_zero(self):
+        self.assertEqual([bump("1.2.3", part) for part in ("major", "minor", "patch")], ["2.0.0", "1.3.0", "1.2.4"])
 
 
 class Merge(ReleaseCase):
@@ -44,12 +51,15 @@ class Merge(ReleaseCase):
             r.write(CL_P, with_unreleased(r.read(CL_P), body))
             r.write("plugins/p/%s.md" % name[-1], "x\n")
             r.commit("고침")
+        days = [datetime.date.today().isoformat()]
         for number, name in ((1, "feature/a"), (2, "feature/b")):
             r.git("switch", "-q", name)
             r.open(number, name)
             self.assertDone(r.run(str(number), "--bump", "p=patch"))
         self.assertEqual(r.hub_version("p"), "1.0.3")
         self.assertEqual(headings(r.hub_read(CL_P)), ["1.0.3", "1.0.2", "1.0.1", "1.0.0"])
+        days.append(datetime.date.today().isoformat())               # 도는 사이 날이 바뀔 수 있다
+        self.assertIn(r.hub_read(CL_P).split("\n## ")[1].splitlines()[0], ["[1.0.3] — " + day for day in days])
         self.assertIn("- 둘째", sections(r.hub_read(CL_P))["1.0.3"])
         self.assertIn("- 첫째", sections(r.hub_read(CL_P))["1.0.2"])
 
@@ -118,6 +128,31 @@ class Merge(ReleaseCase):
         r = self.opened({"plugins/p/tests/x.sh": "x\n", "plugins/p/README.md": "x\n", "shared/t.py": "x\n"})
         self.assertStops(r, "p=patch", said=["  p — ", "plugins/p/README.md"])
 
+    def test_deleted_or_added_plugin_does_not_count(self):
+        r = self.repo
+        r.branch("feature/a")
+        r.git("rm", "-rq", "plugins/q")
+        for path, text in (("plugins/n/.claude-plugin/plugin.json", manifest("n", "0.1.0")),
+                           ("plugins/n/CHANGELOG.md", "# Changelog\n\n## [0.1.0] — 2026-02-01\n\n- 처음\n"),
+                           ("plugins/p/a.md", "x\n"), (CL_P, with_unreleased(P_LOG, MINE))):
+            r.write(path, text)
+        r.commit("q 를 지우고 n 을 더함")
+        r.open(1, "feature/a")
+        self.assertDone(r.run("1", "--bump", "p=patch"))
+        self.assertEqual((r.hub_version("p"), r.hub_version("n")), ("1.0.2", "0.1.0"))
+
+    def test_plugin_without_version_does_not_count(self):
+        # 명령으로는 판 테스트가 먼저 막아 여기까지 오지 못한다
+        r = self.repo
+        r.branch("feature/a")
+        r.write("plugins/n/.claude-plugin/plugin.json", '{"name": "n"}\n')
+        r.commit("판 없는 플러그인")
+        before = r.rev()
+        for plugin in "np":
+            r.write("plugins/%s/a.md" % plugin, "x\n")
+        r.commit("고침")
+        self.assertEqual(changed_plugins(r.git, before, r.rev()), {"p": ["plugins/p/a.md"]})
+
     def test_section_missing_empty_or_not_mine(self):                 # AC7
         cases = (("안 고침", {}, None), ("비었음", {CL_P: with_unreleased(P_LOG, "")}, None),
                  ("main 에 남은 그대로", {}, {CL_P: with_unreleased(P_LOG, "### Fixed\n- 남의 수리")}))
@@ -177,7 +212,7 @@ class Merge(ReleaseCase):
         self.assertEqual(headings(r.hub_read(CL_Q))[0], "2.3.5")
 
     def test_pr_merged_by_hand_without_the_version_is_not_success(self):
-        # 판 테스트가 도는 동안 누가 GitHub 버튼으로 앞 끝을 머지했다
+        # 판을 적은 커밋을 올리기 직전에 누가 GitHub 버튼으로 앞 끝을 머지했다
         r = self.opened({CL_P: with_unreleased(P_LOG, MINE), "plugins/p/a.md": "x\n"})
         before = r.rev()
         r.write(".git/hooks/pre-push", "#!/bin/sh\nunset $(git rev-parse --local-env-vars)\n"

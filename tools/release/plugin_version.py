@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import posixpath
 import re
+from collections.abc import Sequence
 
 MANIFEST = re.compile(r"plugins/([^/]+)/\.claude-plugin/plugin\.json")
 VERSION = re.compile(r'"version"\s*:\s*("(?:[^"\\]|\\.)*")')
@@ -44,7 +45,7 @@ def with_version(text: str, version: str) -> str:
     raise JsonConflict("`version` 줄을 찾지 못했다")
 
 
-def merge_json(base: str, ours: str, theirs: str, others: list[str] = ()) -> str:
+def merge_json(base: str, ours: str, theirs: str, others: Sequence[str] = ()) -> str:
     """판은 theirs 의 것으로 두고, 나머지는 맨 위 키마다 한쪽만 바꾼 값을 따른다.
 
     others 는 갈라진 자리가 여럿일 때 나머지의 글이다. 자리마다 셈해 답이 다르면 어느 쪽이 맞는지 알 수 없다.
