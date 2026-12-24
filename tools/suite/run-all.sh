@@ -172,9 +172,20 @@ only_kind() {
   return 0
 }
 
-# has_py_tests <폴더> — 그 폴더에 돌릴 파이썬 테스트 파일이 하나라도 있는가(하위 폴더까지).
+# has_py_tests <폴더> — 그 폴더에 돌릴 파이썬 테스트 파일이 하나라도 있는가(하위 폴더까지). 0 있다 · 1 없다 · 2 다 읽지 못했다.
 has_py_tests() {
-  [ -d "$1" ] && [ -n "$(find "$1" -name 'test_*.py' -not -path '*/fixtures/*' -not -path '*/spike/*')" ]
+  local found
+  [ -d "$1" ] || return 1
+  found="$(find "$1" -name 'test_*.py' -not -type d -not -path '*/fixtures/*' -not -path '*/spike/*')" || return 2
+  [ -n "$found" ]
+}
+
+# py_target <폴더> — 파이썬 대상으로 돌 폴더인가. 다 읽지 못한 폴더는 돌지 않고 FAILED 줄을 낸다.
+py_target() {
+  local prc
+  has_py_tests "$1"; prc=$?
+  if [ "$prc" -eq 2 ]; then RAN=1; echo "FAILED $1: 테스트 폴더를 읽지 못했다"; fi
+  return "$prc"
 }
 
 # only_present <종류> <대상> — 이 사본에서 반복문이 실제로 도는 대상인가.
@@ -183,7 +194,7 @@ only_present() {
   case "$1" in
     sh) case "$2" in */spike/*|*/fixtures/*) return 1 ;; esac
         [ -e "$2" ] ;;
-    py) has_py_tests "$2" ;;
+    py) has_py_tests "$2" 2>/dev/null; [ $? -ne 1 ] ;;
     node) git ls-files 'plugins/*/tests/*.test.mjs' | grep -qxF -- "$2" ;;
     *) return 1 ;;
   esac
@@ -251,7 +262,7 @@ fi
   done < <(find shared/tests plugins/*/tests -name 'test_*.sh' -not -path '*/spike/*' -not -path '*/fixtures/*' | LC_ALL=C sort)
   for d in plugins/*/tests shared/tests; do
     [ -z "$ONLY_ON" ] || grep -qxF -- "$d" "$LIST.only" || continue
-    has_py_tests "$d" || continue
+    py_target "$d" || continue
     tmp_open
     out="$(TMPDIR="$TT" SUITE_TIMING_FILE="$TIMING" python3 "$RUNNER" "$d" 2>&1)"; rc=$?
     py_notes "$out"
@@ -262,7 +273,7 @@ fi
   for d in tools/*/; do
     d="${d%/}"
     [ -z "$ONLY_ON" ] || grep -qxF -- "$d" "$LIST.only" || continue
-    has_py_tests "$d" || continue
+    py_target "$d" || continue
     tmp_open
     out="$(TMPDIR="$TT" SUITE_TIMING_FILE="$TIMING" python3 "$RUNNER" "$d" 2>&1)"; rc=$?
     py_notes "$out"

@@ -162,22 +162,42 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
         self.assertIn(DETAIL % ("shared/tests/test_ro.sh", "1개: ro"), err)
         self.assertEqual(self.outer_target_dirs(), [])
 
-    def test_unreadable_target_tmpdir_fails(self):
-        repo = self.make_repo({
-            "shared/tests/test_gone.sh": 'rm -rf "${TMPDIR%/}"\n',
-            "shared/tests/test_lock.sh": 'touch "$TMPDIR/x"; chmod 000 "${TMPDIR%/}"\n',
-        })
+    def _unreadable_tmpdir(self, name, body):
+        repo = self.make_repo({"shared/tests/%s" % name: body})
         rc, out, err = self.run_all(repo)
-        self.assertEqual((rc, out), (1, "".join(
-            "FAILED shared/tests/%s: 대상 임시 폴더를 읽지 못했다(지웠거나 잠갔다)\n" % n
-            for n in ("test_gone.sh", "test_lock.sh"))))
+        self.assertEqual((rc, out), (1, "FAILED shared/tests/%s: 대상 임시 폴더를 읽지 못했다(지웠거나 잠갔다)\n" % name))
         self.assertEqual(self.outer_target_dirs(), [])
+
+    def test_removed_target_tmpdir_fails(self):
+        self._unreadable_tmpdir("test_gone.sh", 'rm -rf "${TMPDIR%/}"\n')
+
+    @unittest.skipIf(os.geteuid() == 0, "root 는 권한에 막히지 않는다")
+    def test_locked_target_tmpdir_fails(self):
+        self._unreadable_tmpdir("test_lock.sh", 'touch "$TMPDIR/x"; chmod 000 "${TMPDIR%/}"\n')
+
+    @unittest.skipIf(os.geteuid() == 0, "root 는 권한에 막히지 않는다")
+    def test_unreadable_python_tests_dir_fails(self):
+        """읽지 못한 테스트 폴더는 「파이썬 테스트가 없는 폴더」 가 아니다 — 다른 대상이 통과해도 실패다."""
+        only = os.path.join(self.tmp, "only.txt")
+        with open(only, "w", encoding="utf-8") as fh:
+            fh.write("plugins/p/tests: x\n")
+        for locked in ("plugins/p/tests", "plugins/p/tests/sub"):
+            repo = self.make_repo({"shared/tests/test_ok.sh": "true\n",
+                                   "plugins/p/tests/test_u.py": CLEAN_PY,
+                                   "plugins/p/tests/sub/test_v.py": CLEAN_PY})
+            path = os.path.join(repo, locked)
+            os.chmod(path, 0)
+            self.addCleanup(os.chmod, path, 0o700)
+            for env in ({}, {"SUITE_ONLY_FAILED_FILE": only}):
+                rc, out, err = self.run_all(repo, env)
+                self.assertEqual((rc, out), (1, "FAILED plugins/p/tests: 테스트 폴더를 읽지 못했다\n"), (locked, env))
 
     def test_no_targets_fails_full_run_only(self):
         only = os.path.join(self.tmp, "only.txt")
         with open(only, "w", encoding="utf-8") as fh:
             fh.write("shared/tests/test_gone.sh: x\n")
-        for files in ({}, {"plugins/p/tests/readme.txt": "x\n", "shared/tests/readme.txt": "x\n"}):
+        for files in ({}, {"plugins/p/tests/readme.txt": "x\n", "shared/tests/readme.txt": "x\n"},
+                      {"plugins/p/tests/test_dir.py/readme.txt": "x\n"}):
             repo = self.make_repo(files)
             rc, out, err = self.run_all(repo)
             self.assertEqual((rc, out), (1, "FAILED tools/suite/run-all.sh: 돌릴 테스트를 하나도 찾지 못했다\n"))
