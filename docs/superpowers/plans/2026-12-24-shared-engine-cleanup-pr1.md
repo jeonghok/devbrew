@@ -175,7 +175,7 @@ def fence_scan(lines) -> "tuple[set[int], int | None]":
 - [ ] **Step 4: 통과를 본다**
 
 Run: Step 2 의 명령, 이어서 `shared/tests/` 의 `test_docreview_{state,anchor,golden,mutations,advice,route}.sh`
-Expected: 모두 0. `golden` 이 그대로인 것이 「코드 블록 없는 문서의 절과 해시는 같다」 의 확인이다. golden 을 다시 뽑지 않는다.
+Expected: 모두 0. `golden` 이 그대로인 것이 「코드 블록 없는 문서의 절과 해시는 같다」 의 확인이다. golden 을 다시 뽑지 않는다. `state` · `mutations` 는 다른 일이 함께 도는 기계에서 10분을 넘을 수 있으니 배경으로 돌리고 끝까지 기다린다.
 
 - [ ] **Step 5: 커밋한다** — `fix(docreview): 코드 블록 안의 # 줄을 제목으로 읽지 않는다`
 
@@ -266,7 +266,7 @@ Expected: 새 테스트 가운데 넷이 FAIL(`awk 2`, 종료 코드 0, 원문�
 | 파일 | 고칠 기대값 |
 |---|---|
 | `test_suite_only_failed.py` | `ALL_TARGETS` 는 `2 + 2` · 잘못된 줄의 원문을 기대하던 단언 셋은 `1번째 줄` · `shared/tests: …` 줄만 든 목록은 `PARTIAL % 0` 과 `[]` |
-| `test_suite_timing.py` | 대상 수 `3 + 3 + NODE` 는 `3 + 2 + NODE` · `["py"] * 3` 은 `* 2` · `check_stamp_unavailable` 의 `2 + 2` 는 `1 + 2` · `[line] * 3` 은 `* 2` |
+| `test_suite_timing.py` | 대상 수 `3 + 3 + NODE` 는 `3 + 2 + NODE` · `["py"] * 3` 은 `* 2` · `check_stamp_unavailable` 의 `2 + 2` 는 `1 + 2` · `[line] * 3` 은 `* 2` · `test_only_end_line_write_fails_still_notes_once` 의 `if n == 6` 은 `5`(대상이 하나 줄어 마지막 시각 기록이 다섯째다) |
 
 - [ ] **Step 5: 통과를 본다**
 
@@ -377,7 +377,7 @@ Expected: 모두 0. 뒤의 둘은 몇 분 걸리니 함께 돌린다.
 
 - [ ] **Step 2: 실패를 본다** — `python3 plugins/spec-distill/tests/test_ledger_sweep.py -k named_up_to_three`. Expected: FAIL.
 - [ ] **Step 3: `emit` 을 고친다** — 넷 이상이면 앞의 셋 뒤에 ` 외 <나머지 수>개`. 셋 이하의 글은 그대로다.
-- [ ] **Step 4: 폴더가 새는 것을 먼저 본다** — **실제 리뷰 기록 폴더를 더럽히지 않게 버릴 바깥 레포에서 돌린다.** 레포 밖 임시 폴더에 테스트마다 `git init <바깥>` 을 하나씩 만들고 `TMPDIR=<바깥>/tmp bash plugins/spec-distill/tests/<테스트>` 를 돌린 뒤 `ls <바깥>/.claude/spec-distill/.docreview | wc -l` 을 센다. 네 테스트는 서로 무관하니 함께 돌린다. Expected: 고치기 전에는 1개 이상(2026-12-24 사본에서 `test_ledger_root.sh` 1 · `test_reviewing_spec_residue.sh` 3 · `test_dispatch_profile_inline.sh` 11). 앞의 둘은 이 자리에서 단언도 몇 개 실패한다 — 고치면 함께 없어진다.
+- [ ] **Step 4: 폴더가 새는 것을 먼저 본다** — **실제 리뷰 기록 폴더를 더럽히지 않게 버릴 바깥 레포에서 돌린다.** 레포 밖 임시 폴더에 테스트마다 `git init <바깥>` 을 하나씩 만들고 `TMPDIR=<바깥>/tmp bash plugins/spec-distill/tests/<테스트>` 를 돌린 뒤 `ls <바깥>/.claude/spec-distill/.docreview | wc -l` 을 센다. 네 테스트는 서로 무관하니 함께 돌린다. Expected: 고치기 전에는 1개 이상(2026-12-24 사본에서 `test_ledger_root.sh` 1 · `test_reviewing_spec_residue.sh` 3 · `test_dispatch_profile_inline.sh` 11 · `test_reviewing_brief_residue.sh` 4 — `test_dispatch_profile_inline.sh` 말고 셋은 이 자리에서 단언도 실패한다). 고치면 함께 없어진다.
 - [ ] **Step 5: 네 테스트의 첫 `mktemp` 앞에 넣는다**
 
 ```bash
