@@ -21,6 +21,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+HERE = Path(os.path.abspath(__file__)).parent   # 링크를 풀지 않는다 — 부른 플러그인의 scripts/
 COMMAND_TIMEOUT = 60   # 바깥 명령 하나에 주는 초
 FAKE_SERVER = '{command="/usr/bin/false",enabled=false}'
 
@@ -99,7 +100,7 @@ def codex_args(run: Run, denied: list, profile: str) -> list:
 
 def conf_name(key: str) -> str:
     """형제 conf 의 `key=변수이름` 을 읽는다. 없거나 식별자가 아니면 ValueError(detect_codex.sh 와 같은 규칙)."""
-    text = (Path(__file__).parent / "codex-killswitch.conf").read_bytes().decode("utf-8")
+    text = (HERE / "codex-killswitch.conf").read_bytes().decode("utf-8")
     found = [line[len(key) + 1:] for line in text.split("\n") if line.startswith(key + "=")]
     if not found or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", found[-1]):
         raise ValueError(key)
@@ -146,7 +147,7 @@ def codex_profile(repo: Path, codex_home: Path) -> str:
     """사용자가 고른 codex 프로필의 이름. 고르지 않았거나 쓸 수 없으면 빈 글이고, 쓸 수 없는 까닭은 stderr 에 낸다."""
     def say(text):
         print("[codex-review] codex_profile " + text, file=sys.stderr)
-    done = _run([sys.executable, str(Path(__file__).parent / "model_tier.py"), "codex-profile", "--root", str(repo)],
+    done = _run([sys.executable, str(HERE / "model_tier.py"), "codex-profile", "--root", str(repo)],
                 str(repo), {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
     if done is None:
         say("을 읽지 못해 -p 없이 돈다")
