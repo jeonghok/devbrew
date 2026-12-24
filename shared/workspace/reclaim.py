@@ -655,13 +655,14 @@ def _record(scan: Scan, path: str) -> Tuple[dict, List[str]]:
 def agent_reasons(scan: Scan, w: dict, reported: bool = False, abandon: bool = False, quick: bool = False) -> List[str]:
     """agent 워크트리를 남기는 까닭들. 빈 목록이면 지워도 된다. reported(리더가 최종 보고를 받았다)면 목적과 만든 세션이
     끝났는지를 보지 않되, 산 agent 잠금은 부르는 세션의 것일 때만 넘어간다. abandon(이어 부르지 않기로 했다)이면 KEEP_FILE
-    하나를 세지 않는다. quick 이면 기록과 파일만 읽어 아는 것까지만 본다 — `_moved` 가 쓴다."""
+    하나를 세지 않는다. quick 이면 기록과 파일만 읽어 아는 것까지만 본다 — `_moved` 가 쓴다. 목적이 다르면 만든 세션까지만 보고
+    그친다 — 사용자가 그 줄을 보고 손으로 지울 것을 고른다."""
     path = w["path"]
     owner, reasons = _record(scan, path)
     if reasons:
         return reasons
     if not reported and owner["purpose"] != QG_WORK:
-        return ["qg 담당자의 것이 아니다(목적: %s)" % _purpose(owner)]
+        return ["qg 담당자의 것이 아니다(목적: %s)" % _purpose(owner)] + _creator_lines(_lock_lines(w)[0], owner["pid"])
     own = "worktree-" + os.path.basename(path)   # Claude Code 가 이 워크트리에 만든 브랜치
     lock_pid, reasons = _lock_lines(w)
     if not reported:

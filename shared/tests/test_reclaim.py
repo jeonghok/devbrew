@@ -362,6 +362,20 @@ class KeptTests(SweepCase):
     def test_kept_other_work(self):
         self.kept(self.rig.agent("a1", purpose="구현"), "qg 담당자의 것이 아니다")
 
+    def test_kept_other_work_says_its_creator_is_alive(self):
+        # 이 줄을 보고 사용자가 손으로 지울 것을 고른다 — 산 세션의 자리인 것이 보여야 한다
+        rig = self.rig
+        by_pid, by_lock = rig.agent("a1", purpose="계획", pid=rig.live()), rig.agent("a2", purpose="계획")
+        rig.lock(by_lock, rig.live())
+        for wt in (by_pid, by_lock):
+            with self.subTest(wt.name):
+                self.kept(wt, "qg 담당자의 것이 아니다(목적: 계획) · 만든 세션이 살아 있다(pid ")
+
+    def test_kept_other_work_of_ended_creator_says_only_its_purpose(self):
+        wt = self.rig.agent("a1", purpose="계획")
+        self.rig.lock(wt, self.rig.dead)
+        self.assertEqual(self.kept(wt), "남김 — qg 담당자의 것이 아니다(목적: 계획): %s" % wt)
+
     def test_kept_empty_purpose(self):
         self.kept(self.rig.agent("a1", purpose=""), "qg 담당자의 것이 아니다")
 
