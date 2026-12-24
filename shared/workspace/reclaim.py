@@ -760,7 +760,8 @@ def copy_reasons(scan: Scan, w: dict, reported: bool = False, quick: bool = Fals
     if reasons:
         return reasons
     if owner["purpose"] not in COPY_WORK:
-        return ["qg 사본이 아니다(목적: %s)" % _purpose(owner)]
+        return ["qg 사본이 아니다(목적: %s)" % _purpose(owner)] + (
+            [] if reported else _creator_lines(_lock_lines(w)[0], owner["pid"]))
     lock_pid, reasons = _lock_lines(w)
     if not reported:
         reasons += _creator_lines(lock_pid, owner["pid"])
@@ -1095,9 +1096,9 @@ def _pair_lines(scan: Scan, name: str, record: dict, by_record: bool, with_tmp: 
         return ["워크트리와 함께 지우지 않기로 했다"]
     lines = []
     if by_record:
-        if record.get("purpose") != QG_WORK:
-            return ["qg 담당자의 것이 아니다(목적: %s)" % _purpose(record)]
         lines = _creator_lines(None, record.get("pid"))
+        if record.get("purpose") != QG_WORK:
+            return ["qg 담당자의 것이 아니다(목적: %s)" % _purpose(record)] + lines
     why = tmp_reason(scan, name, record["tmp"])
     return lines + ([why] if why else [])
 

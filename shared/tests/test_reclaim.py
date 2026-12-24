@@ -732,6 +732,14 @@ class CopyKeptTests(SweepCase):
             with self.subTest(purpose=purpose):
                 self.kept(self.rig.copy(self.outer, name, purpose=purpose), "qg 사본이 아니다")
 
+    def test_copy_kept_wrong_purpose_says_its_creator_is_alive(self):
+        wt = self.rig.copy(self.outer, "qg-base-x1", purpose="구현", pid=self.rig.live())
+        self.kept(wt, "qg 사본이 아니다(목적: 구현) · 만든 세션이 살아 있다(pid ")
+
+    def test_copy_kept_wrong_purpose_of_ended_creator_says_only_its_purpose(self):
+        wt = self.rig.copy(self.outer, "qg-base-x1", purpose="구현")
+        self.assertEqual(self.kept(wt), "남김 — qg 사본이 아니다(목적: 구현): %s" % wt)
+
     def test_copy_kept_live_creator(self):
         self.kept(self.rig.copy(self.outer, "qg-base-x1", pid=self.rig.live()), "만든 세션이 살아 있다")
 
@@ -1684,6 +1692,22 @@ class LeftoverTests(SweepCase):
                 tmp = rig.tmp_dir(num)
                 self.record_kept(rig.forgotten(num, purpose=purpose, tmp=tmp), tmp, "qg 담당자의 것이 아니다")
                 self.assertTrue((tmp / "x.txt").exists())
+
+    def test_orphan_tmp_of_other_work_says_whether_its_creator_is_alive(self):
+        # `cleanup --path` 는 이 폴더를 확인 없이 지운다 — 고르는 사용자에게 산 세션의 것인 것이 보여야 한다
+        rig = self.rig
+        for num, pid, word in (("a1", rig.live(), "만든 세션이 살아 있다(pid "), ("a2", None, "끝났는지 모른다")):
+            with self.subTest(word):
+                tmp = rig.tmp_dir(num)
+                self.record_kept(rig.forgotten(num, purpose="계획", pid=pid, tmp=tmp), tmp,
+                                 "qg 담당자의 것이 아니다(목적: 계획) · ", word)
+                self.assertTrue((tmp / "x.txt").exists())
+
+    def test_orphan_tmp_of_other_work_of_ended_creator_says_only_its_purpose(self):
+        rig = self.rig
+        tmp = rig.tmp_dir("a1")
+        rig.forgotten("a1", purpose="계획", tmp=tmp)
+        self.assertEqual(rig.sweep(), (0, ["남김 — 짝 임시 폴더: qg 담당자의 것이 아니다(목적: 계획): %s" % tmp]))
 
     def test_orphan_tmp_is_kept_when_shared(self):
         rig = self.rig
