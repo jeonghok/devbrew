@@ -40,7 +40,7 @@ else
 fi
 
 for cat in "placeholder" "ambiguity" "scope_creep" "approaches_comparison" "isolation" "testing" "handoff_incomplete"; do
-  printf '%s' "$LAYER2" | grep -qF "$cat" \
+  grep -qF "$cat" <<< "$LAYER2" \
     && ok "AC7: 층 2 카테고리 '$cat' 실재" \
     || no "AC7: 층 2 카테고리 '$cat' 부재"
 done
@@ -61,7 +61,7 @@ fi
 
 if [[ -z "$LAYER1" ]]; then
   no "AC2(받음): handoff_incomplete 는 layer1 에 없다 — layer_rubric.layer1 을 추출하지 못했다"
-elif printf '%s' "$LAYER1" | grep -qF 'handoff_incomplete'; then
+elif grep -qF 'handoff_incomplete' <<< "$LAYER1"; then
   no "AC2(받음): handoff_incomplete 는 layer1 에 없다 — layer1 에도 실렸다 ($LAYER1)"
 else
   ok "AC2(받음): handoff_incomplete 는 layer1 에 없다"
@@ -79,7 +79,7 @@ else
   no "AC3 · AC4(받음): rubric 이 Handoff Context 부재와 압축 뒤 암묵 컨텍스트를 발화 조건으로 댄다 — 줄이 기대한 글자와 다르다 ($RUBRIC)"
 fi
 # 부재 확인 — 옛 「/compact」 낱말이 rubric 에 되살아나지 않는다(양성 짝: 위 글자 그대로 단언)
-if printf '%s' "$RUBRIC" | grep -qF '/compact'; then
+if grep -qF '/compact' <<< "$RUBRIC"; then
   no "AC4(받음): handoff_incomplete rubric 에 /compact 가 남았다 — 권유 아닌 언급도 「압축」 으로 쓴다"
 else
   ok "AC4(받음): handoff_incomplete rubric 에 /compact 가 없다(양성 짝: 위 단언)"

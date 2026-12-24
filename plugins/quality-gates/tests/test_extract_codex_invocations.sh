@@ -26,7 +26,7 @@ mk_invoker() { mkdir -p "$(dirname "$1")"; printf '#!/bin/sh\ncodex exec - -s re
 anc="$tmp/.claude/worktrees/wt/plugins"
 mk_invoker "$anc/quality-gates/scripts/runner.sh"
 got="$(python3 "$EXTRACTOR" "$anc" 2>/dev/null)"
-if printf '%s\n' "$got" | grep -q 'runner.sh'; then
+if grep -q 'runner.sh' <<< "$got"; then
   ok "① 조상 경로의 .claude 가 스캔을 prune 하지 않는다 (워크트리 배치)"
 else
   no "① 조상 .claude 때문에 트리가 통째로 prune 됐다 — 워크트리에서 이 수집기가 항상 0건 (got=[$got])"
@@ -38,12 +38,12 @@ inner="$tmp/inner/plugins"
 mk_invoker "$inner/quality-gates/scripts/real.sh"
 mk_invoker "$inner/quality-gates/.claude/sessions/state.sh"
 got2="$(python3 "$EXTRACTOR" "$inner" 2>/dev/null)"
-if printf '%s\n' "$got2" | grep -q 'real.sh'; then
+if grep -q 'real.sh' <<< "$got2"; then
   ok "② root 안쪽 일반 소스는 수집된다"
 else
   no "② root 안쪽 일반 소스를 놓쳤다 (got=[$got2])"
 fi
-if printf '%s\n' "$got2" | grep -q '\.claude/sessions/state.sh'; then
+if grep -q '\.claude/sessions/state.sh' <<< "$got2"; then
   no "② root 안쪽 plugins/<x>/.claude 가 후보로 새어 들어왔다 — 세션 상태를 소스로 센다 (got=[$got2])"
 else
   ok "② root 안쪽 plugins/<x>/.claude 는 여전히 걸러진다 (원래 의도 유지)"
@@ -55,7 +55,7 @@ skipd="$tmp/skip/plugins"
 mk_invoker "$skipd/quality-gates/scripts/keep.sh"
 mk_invoker "$skipd/quality-gates/__pycache__/dropme.sh"
 got3="$(python3 "$EXTRACTOR" "$skipd" 2>/dev/null)"
-{ printf '%s\n' "$got3" | grep -q 'keep.sh' && ! printf '%s\n' "$got3" | grep -q 'dropme.sh'; } \
+{ grep -q 'keep.sh' <<< "$got3" && ! grep -q 'dropme.sh' <<< "$got3"; } \
   && ok "SKIP_DIRS 의 다른 항목도 root 안쪽에서 계속 걸린다" \
   || no "SKIP_DIRS 의 다른 항목이 깨졌다 (got=[$got3])"
 
