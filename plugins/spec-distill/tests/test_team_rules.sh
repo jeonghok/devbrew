@@ -33,6 +33,7 @@ cp "$W/$HB" "$T/handbook.tpl"
 cp "$DEVHB" "$W/$HB" && ok "규칙: devbrew HANDBOOK 을 픽스처에 깔았다" || no "규칙: devbrew HANDBOOK 을 깔지 못했다"
 n_dev="$(grep -c '^- \[' "$DEVHB")"
 [ "${n_dev:-0}" -ge 1 ] && ok "규칙: devbrew HANDBOOK 에 규칙 줄이 있다(${n_dev}개)" || no "규칙: devbrew HANDBOOK 에 규칙 줄이 없다"
+assert_eq "$(grep -vcE '^(# |>|$)' "$DEVHB")" "$n_dev" "규칙: devbrew HANDBOOK 의 머리말 밖 줄은 모두 규칙 줄이다(줄 머리가 깨지면 검사가 세지 않는다)"
 assert_eq "$(run check --roadmap "$RM")" "0" "규칙: devbrew HANDBOOK 은 검사를 지난다"
 assert_eq "$(sed -n 1p "$T/out.txt")" "규칙 검사: 통과 — 규칙 줄 0개 · 공통 규칙 줄 ${n_dev}개" "규칙: devbrew HANDBOOK 의 규칙 줄을 모두 센다"
 cp "$T/handbook.tpl" "$W/$HB"
@@ -91,5 +92,10 @@ printf '# RULES\n%s\n' "$GOOD" > "$W/$TM/RULES.md"
 assert_eq "$(run candidates --roadmap "$RM")" "0" "후보: 없어도 0"
 assert_eq "$(cat "$T/out.txt")" "승격 후보 없음" "후보: 없으면 승격 후보 없음"
 assert_eq "$(run candidates --roadmap "$RM" --ref no-such-ref)" "3" "후보: 없는 ref 는 3"
+TWO='- [후보] 올리지 않은 브랜치에만 있는 줄 · 출처: R1 결정 기록 | R4 결정 기록 · 확인: 본다'
+g checkout -q -- "$TM/RULES.md" && g checkout -q -b chore/tm-cand && printf '%s\n' "$TWO" >> "$W/$TM/RULES.md" && g commit -qam "규칙 브랜치 흉내" && g checkout -q main
+assert_eq "$?:$(grep -c -F -- "$TWO" "$W/$TM/RULES.md")" "0:0" "후보: 그 줄은 브랜치에만 있고 작업 폴더에는 없다(양성 대조)"
+assert_eq "$(run candidates --roadmap "$RM" --ref chore/tm-cand)" "0" "후보: 있는 ref 는 0 — $(cat "$T/err.txt")"
+assert_eq "$(cat "$T/out.txt")" "$TWO" "후보: --ref 는 작업 폴더가 아니라 그 커밋의 줄을 낸다"
 
 finish

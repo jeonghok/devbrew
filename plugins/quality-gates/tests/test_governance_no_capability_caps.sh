@@ -168,6 +168,7 @@ assert_not_contains "$(cat "$HANDBOOK")" '모든 훅에 kill switch' "HANDBOOK �
 
 # 원칙은 HANDBOOK 의 줄이고, CLAUDE.md 의 가져오는 줄로 세션에 닿는다. 코드 펜스 안의 `@` 줄은 펼쳐지지 않으므로 세지 않는다.
 assert_eq "$(awk '/^```/{f=!f; next} !f' "$CLAUDE_MD" | grep -cxF "@$HANDBOOK")" "1" "CLAUDE.md 가 HANDBOOK 을 가져온다"
+assert_eq "$(grep -cE '^- \[장치\] .* · 출처: ([^·]* )?#444( |$)' "$HANDBOOK")" "1" "원칙: #444 에서 온 [장치] 규칙 줄이 하나 있다"
 assert_contains "$(cat "$HANDBOOK")" 'skill 은 도중에 압축돼도 끝까지 간다' "원칙: skill 은 압축돼도 끝까지 간다"
 assert_contains "$(grep -F 'skill 은 도중에 압축돼도 끝까지 간다' "$HANDBOOK")" '(docs/plugin-authoring.md)' "그 원칙 줄이 가이드를 가리킨다"
 assert_contains "$(cat "$AUTHORING")" '## skill 의 크기와 압축' "원칙이 가리키는 절이 가이드에 있다"

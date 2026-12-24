@@ -207,6 +207,13 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
         self.assertIn("§10 의 「꺼진 대조」", blocked)   # 같은 말이 「사람 줄이 될 질문.」 에도 있어 그 글머리 안에서 본다(a12.10a)
         self.assertIn("\n- 꺼진 대조 — ", (REF / "team-files.md").read_text(encoding="utf-8").split("\n## §10 ", 1)[1].split("\n## ", 1)[0])   # 가리키는 자리가 실재한다
 
+    def test_named_bullets_of_the_team_guide_exist(self):   # 다른 지시서가 「…」 로 가리키는 글머리가 실재한다
+        heads = set(re.findall(r"^ *- \*\*(.+?)\.\*\*", _TEAM_FILE.read_text(encoding="utf-8"), re.M))
+        docs = sorted(REF.rglob("*.md")) + sorted((PLUGIN / "skills").rglob("*.md"))
+        named = {(p.name, n) for p in docs for n in re.findall(r"conducting-team\.md` 의 「([^」]+)」", p.read_text(encoding="utf-8"))}
+        self.assertLessEqual({"conductor-state-branch.md", "team-files.md"}, {p for p, _n in named})   # 가리키는 글을 실제로 찾았다
+        self.assertEqual(sorted((p, n) for p, n in named if n not in heads), [])
+
     def test_conducting_team_is_named_only_under_the_team_condition(self):   # AC5 — 옛 형식 로드맵에서는 읽으라고 하지 않는다
         self.assertEqual(unconditioned(self.TEXT), [])
         mutated = self.TEXT + "\n- 이 줄은 `<SD>/references/conducting-team.md` 를 읽는다\n"   # 양성 대조 — 조건 글 없는 줄을 잡는다
