@@ -1,0 +1,274 @@
+"""scripts/session_progress.py — 압축 직후, 이 세션의 판정 없는 qg 결과 파일을 알리는 글.
+
+레포는 한 번만 세우고 테스트마다 그 안의 `.claude` 를 새로 놓는다.
+"""
+import errno
+import importlib.util
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+PLUGIN = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PLUGIN / "scripts"))
+import session_progress as sp  # noqa: E402
+
+SID = "aaaaaaaa-1111-2222-3333-444444444444"
+OTHER = "bbbbbbbb-1111-2222-3333-444444444444"
+HEADER = '---\nsession_id: "{0}"\nstarted_at: "2026-12-23T00:00:00Z"\n---\n'
+SKELETON = HEADER + "\n# qg result\n"          # setup-qg.sh 가 쓰는 뼈대
+AS_ROOT = os.geteuid() == 0
+
+
+def git(where, *args):
+    ident = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "-C", str(where)] + ident + list(args), check=True, stdout=subprocess.DEVNULL)
+
+
+def new_repo(where):
+    where.mkdir(parents=True)
+    git(where, "init", "-q")
+    git(where, "commit", "-q", "--allow-empty", "-m", "init")
+    return where
+
+
+def put_result(top, folder=SID, text=None):
+    """`<top>/.claude/quality-gates/<folder>/result.md`. text 를 안 주면 그 세션의 뼈대다."""
+    path = top / ".claude" / "quality-gates" / folder / "result.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(SKELETON.format(folder) if text is None else text, encoding="utf-8")
+    return path
+
+
+class QgResultNotice(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        holder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(holder.cleanup)
+        cls.tmp = Path(os.path.realpath(holder.name))
+        env = mock.patch.dict(os.environ)
+        env.start()
+        cls.addClassCleanup(env.stop)
+        for name in [k for k in os.environ if k.startswith("GIT_")]:   # git 훅 안에서 돌려도 이 레포만 본다
+            del os.environ[name]
+        cls.repo = new_repo(cls.tmp / "작업 폴더" / "repo")
+
+    def setUp(self):
+        self.result = put_result(self.repo)
+        self.addCleanup(shutil.rmtree, str(self.repo / ".claude"))
+
+    def ask(self, cwd=None, **more):
+        return sp.notice(dict(more, session_id=SID, cwd=str(cwd or self.repo)))
+
+    def test_reports_result_without_verdict(self):
+        text = sp.notice({"session_id": SID, "cwd": str(self.repo)})
+        self.assertIn("- qg: {0}".format(self.result), text)
+        self.assertIn("확인하지 못했다", text)
+        self.assertNotIn("문서 비평", text)
+
+    def test_silent_when_verdict_or_foreign_or_absent(self):
+        with self.subTest("판정이 있다"):
+            put_result(self.repo, text=SKELETON.format(SID) + "\n## 판정\n\nverdict: pass\n")
+            self.assertIsNone(self.ask())
+        with self.subTest("판정과 문서 비평 폴더가 함께 있다"):
+            (self.result.parent / "artifact-critique").mkdir()
+            self.assertIsNone(self.ask())
+        with self.subTest("다른 세션의 것만 있다"):
+            shutil.rmtree(str(self.result.parent))
+            put_result(self.repo, OTHER)
+            self.assertIsNone(self.ask())
+        with self.subTest("폴더가 없다"):
+            shutil.rmtree(str(self.result.parent.parent))
+            self.assertIsNone(self.ask())
+        with self.subTest("폴더 자리에 파일이 있다"):
+            self.result.parent.parent.write_text("", encoding="utf-8")
+            self.assertIsNone(self.ask())
+
+    def test_verdict_line_is_exact(self):
+        for line in ("### 판정", "## 판정 메모", " ## 판정", "## 판정\r"):
+            with self.subTest(line=line):
+                self.result.write_bytes((SKELETON.format(SID) + "\n" + line + "\n").encode("utf-8"))
+                self.assertIn(str(self.result), self.ask() or "")
+
+    def test_silent_for_subagent(self):
+        self.assertIsNone(self.ask(agent_id="ad4aa916d694a8f4c"))
+
+    def test_artifact_critique_note(self):
+        (self.result.parent / "artifact-critique").mkdir()
+        [line] = [x for x in self.ask().splitlines() if str(self.result) in x]
+        self.assertTrue(line.startswith("- qg: {0} — ".format(self.result)), line)
+        self.assertIn("문서 비평", line)
+        self.assertIn("확인하지 못했다", line)
+
+    def test_header_session_mismatch(self):
+        body = "\n# qg result\n"
+        for name, text in (("다른 번호", HEADER.format(OTHER) + body),
+                           ("머리 없음", body),
+                           ("번호가 본문에만", "# qg result\n\n" + HEADER.format(SID)),
+                           ("닫히지 않은 머리", '---\nsession_id: "{0}"\n'.format(SID) + body),
+                           ("세션 줄 없음", "---\nstarted_at: x\n---\n" + body)):
+            with self.subTest(name):
+                put_result(self.repo, text=text)
+                self.assertIsNone(self.ask())
+        for quoted in ("'{0}'", "{0}"):
+            with self.subTest(quoted=quoted):
+                put_result(self.repo, text="---\nsession_id: " + quoted.format(SID) + "\n---\n" + body)
+                self.assertIn(str(self.result), self.ask() or "")
+
+    def test_not_utf8_is_left_out(self):
+        self.result.write_bytes(SKELETON.format(SID).encode("utf-8") + b"\xff\xfe\n")
+        self.assertIsNone(self.ask())
+
+    def test_links_not_reported(self):
+        """레포 안의 멀쩡한 결과를 저마다 한 마디만 링크로 바꿔 가리킨다. 링크가 아니면 알린다는 짝은 첫 테스트다."""
+        claude = self.repo / ".claude"
+        for link in (self.result, self.result.parent, claude / "quality-gates", claude):
+            with self.subTest(link=link.name):
+                moved = self.repo / "moved"
+                link.rename(moved)
+                link.symlink_to(moved)
+                try:
+                    self.assertTrue(self.result.is_file())
+                    self.assertIsNone(self.ask())
+                finally:
+                    link.unlink()
+                    moved.rename(link)
+        self.assertIn(str(self.result), self.ask() or "")
+
+    def test_payload_session_only(self):
+        shutil.rmtree(str(self.result.parent))
+        put_result(self.repo, OTHER)
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": OTHER}):
+            self.assertIsNone(self.ask())
+
+    def assert_one_line(self, text, about):
+        self.assertEqual(len((text or "").splitlines()), 1, text)
+        self.assertTrue(text.startswith("[quality-gates] "), text)
+        self.assertIn(about, text)
+        self.assertIn("확인하지 못했다", text)
+
+    def test_missing_or_bad_session(self):
+        base = {"cwd": str(self.repo)}
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": SID}):
+            for given in ({}, {"session_id": "../" + SID}, {"session_id": 1234567890}, {"session_id": "short"},
+                          {"session_id": SID + "\n"}):
+                with self.subTest(given=given):
+                    self.assert_one_line(sp.notice({**base, **given}), "세션 번호")
+                    self.assertIsNone(sp.notice({**base, **given, "agent_id": "ad4aa916d694a8f4c"}))
+
+    def test_missing_cwd(self):
+        for given in ({}, {"cwd": 7}, {"cwd": str(self.tmp / "없는 폴더")}, {"cwd": str(self.result)}):
+            with self.subTest(given=given):
+                self.assert_one_line(sp.notice(dict(given, session_id=SID)), "작업 폴더")
+
+    @unittest.skipIf(AS_ROOT, "root 는 권한에 막히지 않는다")
+    def test_unreadable_place(self):
+        folder = self.result.parent
+        folder.chmod(0)
+        self.addCleanup(folder.chmod, 0o755)
+        text = self.ask()
+        [line] = [x for x in text.splitlines() if x.startswith("- ")]
+        self.assertTrue(line.startswith("- qg: "), line)
+        self.assertIn("확인하지 못했다", line)
+        self.assertIn(errno.errorcode[errno.EACCES], line)
+        self.assertNotIn(str(self.repo), text)
+        self.assertNotIn("판정이 없다", text)      # 읽지 못했으니 판정이 있는지 모른다
+
+    def folder_outside_git(self):
+        """TMPDIR 이 레포 안일 수 있어 `/tmp` 아래에 새로 만든다. 레포 안이면 조상의 `.git` 때문에 다른 길로 간다."""
+        holder = tempfile.TemporaryDirectory(dir="/tmp")
+        self.addCleanup(holder.cleanup)
+        made = Path(os.path.realpath(holder.name))
+        self.assertFalse(any(os.path.lexists(str(p / ".git")) for p in made.parents), "준비물이 git 안이다")
+        return made
+
+    def test_non_git_cwd(self):
+        plain = self.folder_outside_git()
+        self.assertIn("- qg: {0}".format(put_result(plain)), self.ask(cwd=plain) or "")
+        (plain / ".git").write_text("gitdir: /없는/자리\n", encoding="utf-8")   # 딸린 작업 트리의 `.git` 은 파일이다
+        text = self.ask(cwd=plain) or ""
+        self.assertIn("- qg: 이 자리는 확인하지 못했다", text)
+        self.assertNotIn(str(plain), text)
+
+    def test_subdir_and_linked_worktree(self):
+        tree = self.tmp / "linked tree"
+        git(self.repo, "worktree", "add", "-q", "--detach", str(tree))
+        self.addCleanup(git, self.repo, "worktree", "remove", "--force", str(tree))
+        theirs = put_result(tree)
+        for top, own, other in ((tree, theirs, self.result), (self.repo, self.result, theirs)):
+            deep = top / "src" / "안쪽"
+            deep.mkdir(parents=True)
+            self.addCleanup(shutil.rmtree, str(top / "src"), True)
+            with self.subTest(top=top.name):
+                text = self.ask(cwd=deep) or ""
+                self.assertIn("- qg: {0}".format(own), text)
+                self.assertNotIn(str(other), text)
+
+    def test_git_gives_no_answer(self):
+        """레포 안인데 git 이 루트를 주지 않았다 — 하위 폴더를 루트로 여겨 그 아래의 결과를 알리지 않는다."""
+        deep = self.repo / "src"
+        self.addCleanup(shutil.rmtree, str(deep))
+        put_result(deep)
+        bin_dir, calls = self.repo / ".claude" / "bin", self.repo / ".claude" / "calls"
+        bin_dir.mkdir()
+        for name, ending, called in (("실패", "pwd; exit 128", 1), ("빈 답", "exit 0", 1), ("멈춤", "exec sleep 30", 1),
+                                     ("git 없음", None, 0)):
+            calls.write_text("", encoding="utf-8")
+            fake = bin_dir / "git"
+            if ending is None:
+                fake.unlink()
+            else:
+                fake.write_text("#!/bin/sh\necho x >> '{0}'\n{1}\n".format(calls, ending), encoding="utf-8")
+                fake.chmod(0o755)
+            path = str(bin_dir) if ending is None else str(bin_dir) + os.pathsep + os.environ["PATH"]
+            with self.subTest(name), mock.patch.dict(os.environ, PATH=path), mock.patch.object(sp, "GIT_SECONDS", 1):
+                text = self.ask(cwd=deep) or ""
+                [line] = [x for x in text.splitlines() if x.startswith("- ")]
+                self.assertTrue(line.startswith("- qg: "), line)
+                self.assertIn("확인하지 못했다", line)
+                self.assertIn("git", line)
+                self.assertNotIn(str(self.repo), text)
+                self.assertNotIn("판정이 없다", text)
+                self.assertEqual(calls.read_text(encoding="utf-8").count("x"), called)   # 멈춘 git 을 거듭 기다리지 않는다
+
+    def test_path_characters(self):
+        self.assertRegex(str(self.repo), "작업 폴더")          # 공백과 한글은 받는다
+        self.assertIn(str(self.result), self.ask() or "")
+        put_result(self.tmp / "a")          # 끝 줄바꿈을 잃은 경로가 가리킬 이웃 폴더
+        self.addCleanup(shutil.rmtree, str(self.tmp / "a"))
+        for name in ("it's", "a\nb", "a\x7fb", "a\n"):
+            with self.subTest(name=name):
+                top = new_repo(self.tmp / name)
+                self.addCleanup(shutil.rmtree, str(top))
+                put_result(top)
+                self.assertIsNone(self.ask(cwd=top))
+
+    def test_writes_nothing(self):
+        def listing():
+            return sorted((str(p), p.lstat().st_size, p.lstat().st_mtime_ns) for p in self.repo.rglob("*"))
+        before = listing()
+        self.assertIsNotNone(self.ask())
+        self.assertEqual(listing(), before)
+
+    def test_rules_match_spec_distill(self):
+        """세션 번호의 형식과 경로 글자 규칙은 spec-distill 과 같은 글자여야 한다. 코드를 함께 쓰지 않아 여기서 견준다."""
+        scripts = PLUGIN.parent / "spec-distill" / "scripts"
+        with mock.patch.object(sys, "path", [str(scripts)] + sys.path), mock.patch.dict(sys.modules):
+            loaded = []
+            for name in ("state_path", "interview_state"):
+                spec = importlib.util.spec_from_file_location("spec_distill_" + name, scripts / (name + ".py"))
+                loaded.append(importlib.util.module_from_spec(spec))
+                spec.loader.exec_module(loaded[-1])
+        state_path, interview_state = loaded
+        self.assertEqual(sp.SESSION_PATTERN.pattern, state_path.SESSION_PATTERN.pattern)
+        self.assertEqual(sp.SAFE_REL.pattern, interview_state._SAFE_REL.pattern)
+        self.assertEqual(sp.UNSAFE_ROOT_CHARS, interview_state._UNSAFE_ROOT_CHARS)
+
+
+if __name__ == "__main__":
+    unittest.main()

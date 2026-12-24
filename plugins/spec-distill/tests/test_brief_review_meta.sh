@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Spec B T15·T18·T31·E10 — README Law 2 항목 · 끄기 스위치 서술 · 훅 무증가 · 정규화 구현 · 이빨 없는 체크.
-# AC19(Law 2 항목) · AC22a(훅 0 추가) · AC11(구현이 NFC) · AC22c(이빨 없는 체크 0)
+# AC19(Law 2 항목) · AC22a(등록된 훅은 하나) · AC11(구현이 NFC) · AC22c(이빨 없는 체크 0)
 # Run: bash plugins/spec-distill/tests/test_brief_review_meta.sh
 set -u -o pipefail
 
@@ -43,10 +43,27 @@ for sk in spec-review reviewing-brief; do
     || no "C4(사실): $sk 의 공유 러너 codex 게이트 펜스가 HTML 주석 줄 '${n_fence:-없음}'개 · 느슨한 마커 '${n_loose:-없음}'개 — README 의 「펜스 하나」 주장과 어긋난다"
 done
 
-# --- T18 / AC22a : 훅 표면 무증가 — 6.0.0 부터 설치되는 훅이 없다(hooks/ 부재) -----
-[[ ! -e "$HOOKS" ]] \
-  && ok "T18: hooks/ 가 없다 — 훅 표면이 늘지 않았다" \
-  || no "T18: hooks/ 가 생겼다 — 새 훅 표면 [$(ls -1 "$HOOKS" 2>/dev/null | tr '\n' ' ')]"
+# --- T18 / AC22a : 훅 표면 무증가 — 등록된 훅은 압축 직후 알림 하나뿐이다 -----
+hook_files="$(ls -1 "$HOOKS" 2>/dev/null | tr '\n' ' ')"
+[[ "$hook_files" == "hooks.json session-progress-notice.py " ]] \
+  && ok "T18: hooks/ 에 등록 파일과 압축 직후 알림 훅만 있다" \
+  || no "T18: hooks/ 의 파일이 다르다 [$hook_files]"
+hook_shape="$(python3 -c 'import json, sys
+events = json.load(open(sys.argv[1], encoding="utf-8"))["hooks"]
+entries = [e for listed in events.values() for e in listed]
+print("events=%s matchers=%s commands=%d" % (",".join(events), ",".join(str(e.get("matcher")) for e in entries),
+                                            sum(len(e["hooks"]) for e in entries)))' "$HOOKS/hooks.json" 2>/dev/null || echo unreadable)"
+[[ "$hook_shape" == "events=SessionStart matchers=compact commands=1" ]] \
+  && ok "T18: 등록된 훅은 SessionStart · compact 하나다" \
+  || no "T18: 등록된 훅이 SessionStart · compact 하나가 아니다 ($hook_shape)"
+# 훅은 plugin.json 의 "hooks" 열쇠로도 등록된다 — hooks/ 만 봐서는 그 길을 못 본다.
+inline="$(python3 -c 'import json, sys
+manifest = json.load(open(sys.argv[1], encoding="utf-8"))
+print("%s inline=%s" % (manifest["name"], "hooks" in manifest))' "$SD/.claude-plugin/plugin.json" 2>/dev/null || echo unreadable)"
+[[ "$inline" == *" inline=False" ]] \
+  && ok "T18: plugin.json 에 인라인 훅이 없다" || no "T18: plugin.json 에 \"hooks\" 열쇠가 있거나 읽지 못했다 ($inline)"
+[[ "$inline" == "spec-distill "* ]] \
+  && ok "T18: 양의 짝 — 읽은 plugin.json 이 spec-distill 것이다" || no "T18: plugin.json 을 읽지 못했다 — 위 부재는 공허하다 ($inline)"
 
 # --- T31 / AC11 : 구현 쪽 정규화 — check_verbatim_coverage.py 가 NFC 를 쓴다 ----
 grep -qF 'unicodedata.normalize("NFC"' "$SD/scripts/check_verbatim_coverage.py" \
