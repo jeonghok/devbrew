@@ -256,11 +256,25 @@ def put(texts):
         git("add", "--", *texts)
 
 
-def undo(head, paths):
-    """커밋하지 못한 합치기와 고쳐 쓴 파일을 되돌리고, 부르기 전과 같은지 보고 알린다. 남은 파일은 지우지 않는다."""
+def as_written(path, text):
+    """파일이 `put` 이 쓴 글 그대로인가."""
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape", newline="") as fh:
+            return fh.read() == text
+    except OSError:
+        return False
+
+
+def undo(head, texts):
+    """커밋하지 못한 합치기와 고쳐 쓴 파일을 되돌리고, 부르기 전과 같은지 보고 알린다. 쓴 뒤에 바뀐 파일은 그대로 둔다."""
+    ours = [path for path, text in texts.items() if as_written(path, text)]
+    edited = [path for path in texts if path not in ours]
     steps = []
-    if paths:
-        steps.append(("checkout", "-q", "HEAD", "--") + tuple(paths))   # 고쳐 쓴 파일이 남으면 --abort 가 거절한다
+    # 스테이징한 글이 남으면 --abort 가 거절한다
+    if ours:
+        steps.append(("checkout", "-q", "HEAD", "--", *ours))
+    if edited:
+        steps.append(("reset", "-q", "HEAD", "--", *edited))
     if _merging():
         steps.append(("merge", "--abort"))
     said = []
@@ -279,6 +293,9 @@ def undo(head, paths):
             said.append("아직 합치는 중이다(MERGE_HEAD 가 있다).")
         if left:
             said.append("커밋과 다른 파일이 남았다. 지우지 않았다:\n" + _listed(left))
+        mixed = [path for path in edited if path in left]
+        if mixed:
+            said.append("그 가운데 이 명령이 쓴 뒤에 다시 바뀐 파일. 이 명령이 쓴 글이 섞여 있을 수 있다:\n" + _listed(mixed))
     print("\n".join(said) or "끝 커밋과 파일은 부르기 전 그대로다. 무시되는 파일은 보지 않았다.", file=sys.stderr)
 
 

@@ -237,6 +237,24 @@ class SyncCommand(ReleaseCase):
                 self.assertUntouched(r, before, got, code=3)
                 self.assertIn("훅이 막음", got.stderr)
 
+    def test_file_edited_while_the_refused_commit_ran_is_kept(self):
+        for moved in (True, False):
+            with self.subTest(moved=moved):
+                r = self.on_branch(released("p", "1.0.2", MINE), self.new_repo())
+                if moved:
+                    r.on_main(dict(released("p", "1.0.3", THEIRS), **{"plugins/q/a.md": "x\n"}))
+                hook = ".git/hooks/commit-msg"
+                r.write(hook, "#!/bin/sh\necho 사용자의 글 >> %s\nexit 1\n" % CL_P)
+                os.chmod(os.path.join(r.work, hook), 0o755)
+                before = r.rev()
+                got = r.run("--sync")
+                self.assertIn("- 하나\n사용자의 글\n", r.read(CL_P), got.stderr)
+                self.assertEqual((got.returncode, r.rev()), (3, before))
+                self.assertEqual(r.git("status", "--porcelain"), " M %s\n" % CL_P, got.stderr)
+                self.assertFalse(os.path.exists(os.path.join(r.work, ".git", "MERGE_HEAD")), got.stderr)
+                self.assertIn(CL_P, got.stderr)
+                self.assertNotIn("그대로다", got.stderr)
+
     def test_ctrl_c_while_undoing_does_not_cut_it(self):
         r = self.on_branch(released("p", "1.0.2", MINE))
         r.on_main({"plugins/q/a.md": "x\n"})

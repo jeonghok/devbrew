@@ -71,6 +71,17 @@ class Failures(ReleaseCase):
         self.assertEqual(r.git("status", "--porcelain"), "")
         self.assertSays(got, "훅이 막음")
 
+    def test_file_edited_while_the_refused_commit_ran_is_kept(self):
+        r, hook = self.repo, ".git/hooks/commit-msg"
+        r.write(hook, "#!/bin/sh\necho 사용자의 글 >> %s\nexit 1\n" % CL_P)
+        os.chmod(os.path.join(r.work, hook), 0o755)
+        got = self.merge(3)
+        self.assertIn("- 하나\n사용자의 글\n", r.read(CL_P))
+        self.assertEqual(self.tips(), self.before)
+        self.assertEqual(r.git("status", "--porcelain"), " M %s\n" % CL_P)      # plugin.json 은 되돌아왔다
+        self.assertSays(got, CL_P)
+        self.assertNotIn("그대로다", got.stderr)
+
     def interrupt(self, *times, meanwhile=lambda: None):
         """`times` 가 하나씩 참이 될 때마다 `meanwhile` 을 하고 Ctrl-C 를 보낸다. 판 테스트가 치우지 않은 폴더가 없는지도 본다."""
         tmp = os.path.join(self.repo.root, "tmp")
