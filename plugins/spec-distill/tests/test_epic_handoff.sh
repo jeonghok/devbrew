@@ -117,6 +117,7 @@ subs = [
      " 설계문서에 ## 원문 대조 표(칸: 원문 요소 · 설계 요소 · 그대로/바꿈 · 근거)를 두어 원자료의 요소마다"
      " 한 행을 싣고, 바꾼 것은 근거를 적거나 「작성자 제안」 으로 표시한다."),
     ("source_intent 에 <bundle-rel> 을", "source_intent 에 <intent-rel> 을"),
+    ("그 보고를 git 이 추적하지 않는 파일에 적는다", "그 줄들을 그 과제의 결과 파일(results/)에 적는다"),
     ("묶음의 확정 항목은 다시 묻지 않고", "번호 파일의 확정 항목은 다시 묻지 않고"),
     ("설계문서를 쓰고 커밋한 뒤,", "<place-sentence> 설계문서를 쓰고 커밋한 뒤,"),
     ("--bundle <bundle-rel>", "--bundle <intent-rel>"),
@@ -132,6 +133,7 @@ if line.count(anchor) != 1:
 line = line.replace(anchor, anchor + " 셋째 칸은 그대로 · 바꿈 · 넘김 가운데 하나이고 「작성자 제안」 도 근거 칸에 적으며,"
                     " 넘김 은 근거 칸에 받는 곳을 적는다.")
 print(line)'; }
+assert_not_contains "$TEAM_LINE" "git 이 추적하지 않는 파일" "AC30: team 넘김 줄은 보고를 추적하지 않는 파일에 적으라고 하지 않는다"
 assert_eq "$TEAM_LINE" "$(team_expected)" "AC17: team 넘김 줄 전체가 있는 줄에 brief 치환 표와 리더 답 여덟째의 한 문장을 적용한 글과 같다"
 for lit in '셋째 칸은 그대로 · 바꿈 · 넘김 가운데 하나이고' '넘김 은 근거 칸에 받는 곳을 적는다'; do
   assert_contains "$TEAM_LINE" "$lit" "리더 답 여덟째: team 넘김 줄 — 원문 대조 값 셋 · $lit"
