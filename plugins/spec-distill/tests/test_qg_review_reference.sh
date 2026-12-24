@@ -343,6 +343,8 @@ UB="$(para "$RET" '- **고치지 않은 막는 지적.**')"
 CAP="$(para "$RET" '- **두 번까지.**')"
 assert_not_contains "$UB" '**두 번까지.**' "질문 자리: 고치지 않은 막는 지적 문단에 두 번까지 앵커가 없다(빈 줄로 갈린다)"
 assert_not_contains "$CAP" '**고치지 않은 막는 지적.**' "질문 자리: 두 번까지 문단에 고치지 않은 막는 지적 앵커가 없다"
+once "$CAP" '남기지 못한다' "두 번까지: 새로 깨진 테스트는 남기지 못한다"
+once "$CAP" '선택지에서 뺀다' "두 번까지: 받지 않을 답은 보이지 않는다"
 # order3 <문단> <라벨1> <라벨2> <라벨3> <이름>
 order3() {
   o1="$(printf '%s\n' "$1" | grep -nF -- "  - 「$2」" | head -1 | cut -d: -f1)"
@@ -692,7 +694,7 @@ for v in 읽 센다 세어 세는 싣는다 찾; do
 done
 assert_not_contains "$ALL" '- 답:' "mf-no-pr-body-read · AC5 음: 기록 파일의 - 답: 줄을 읽는 자리가 없다 — 리뷰 기록 파일이 없다(양성 짝: render --kind pr-body)"
 assert_contains "$ALL" '`## qg 리뷰` 절은 `render --kind pr-body` 의 글을 올린다' "mf-no-pr-body-read 양: PR 본문 절은 render --kind pr-body 의 글을 올린다"
-# failed-review-question (AC7) — 선택지 셋의 글자 · 차례 · 얻음 · 내줌(설계 §3 그대로)
+# failed-review-question (AC7) — 선택지 셋의 글자 · 차례(설계 §3 그대로)
 FQ="$(para "$MF" '- **리뷰가 지적 목록을 얻지 못했을 때.**')"
 [ -n "$FQ" ] && ok "failed-review-question: 질문 문단을 읽었다" || no "failed-review-question: 질문 문단이 없다 — 아래 단언이 공허하다"
 assert_eq "$(printf '%s\n' "$ALL" | grep -oF -- '**리뷰가 지적 목록을 얻지 못했을 때.**' | wc -l | tr -d ' ')" "1" "failed-review-question: 질문 자리 앵커가 파일에서 한 번"
