@@ -157,7 +157,7 @@ def test_file_round_trips_hard_text(self):
   - `test_notice_has_no_rows`: `알림` 항목은 `[]`.
 - [ ] **Step 2:** 돌려 실패를 본다.
 - [ ] **Step 3: 구현.** §6 의 경계와 번호 항목은 `section6.body` · `brief_body.anchor_items` 로만 읽는다. 거부된 줄은 둘째 값으로 낸다.
-- [ ] **Step 4:** 통과를 본 뒤, 실제 묶음으로 센다: `2026-12-06-artifact-dashboard-brief/E2.md` 의 S1 에서 직접 33 · 답 13 · 확인 문장 19 가 나오는지(§3). 다르면 까닭을 찾아 리더에게 알린다. 이 수는 테스트로 두지 않는다.
+- [ ] **Step 4:** 통과를 본 뒤, 실제 묶음으로 센다: `2026-12-06-artifact-dashboard-brief/E2.md` 의 S1 에서 직접 33 · 답 12 · 확인 문장 19 가 나오는지(§3). 다르면 까닭을 찾아 리더에게 알린다. 이 수는 테스트로 두지 않는다.
 - [ ] **Step 5:** `git commit -m "feat(spec-distill): 원문 절에서 하신 말만 줄로 가른다"`
 
 ### Task 3: `list` — 옛 형식의 출처 넷과 표
