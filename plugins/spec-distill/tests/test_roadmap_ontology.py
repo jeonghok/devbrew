@@ -28,7 +28,7 @@ SOURCES = ("roadmap_model.py", "roadmap_status.py", "check_bundle_coverage.py", 
 LAYERS = ("컨트롤 플레인", "계획", "실행", "기록")
 OBJECTS = ("로드맵", "에픽", "에픽 묶음", "설계문서", "산출물", "계획", "레포 설정", "브랜치", "커밋", "PR",
            "worktree · agent", "작업", "결정 기록 줄", "재분해 이력 항목", "번호 대조 행", "미룸 · 넘김 줄",
-           "넘김 확인 줄", "판정", "구현 대조", "지휘 기록", "기계 상태", "리뷰 원장",
+           "넘김 확인 줄", "미룸 답 줄", "판정", "구현 대조", "지휘 기록", "기계 상태", "리뷰 원장",
            "상태 브랜치", "STATUS")
 HEAD = ["객체", "층", "식별자", "속성", "링크(칸 · 키)", "주인"]
 BACKTICK = re.compile(r"`([^`]+)`")
@@ -40,12 +40,13 @@ PINS = {
     "브랜치": (("roadmap_status.py", "progress"),),
     "번호 대조 행": (("check_bundle_coverage.py", "table_rows"),),
     "미룸 · 넘김 줄": (("roadmap_model.py", "handoff_rows"),),
-    "넘김 확인 줄": (("conductor_state.py", "confirm_line", "쓰기"), ("roadmap_model.py", "CONFIRM_RE", "읽기")),
+    "넘김 확인 줄": (("conductor_ledger.py", "c_handoff_confirm", "쓰기"), ("roadmap_model.py", "CONFIRM_RE", "읽기")),
+    "미룸 답 줄": (("conductor_ledger.py", "c_defer_answer", "쓰기"), ("roadmap_model.py", "ANSWER_RE", "읽기")),
     "기계 상태": (("conductor_state.py", "parse_machine"), ("control_plane.py", "overlay")),
     "상태 브랜치": (("conductor_branch.py", "write"),),
     "STATUS": (("conductor_status.py", "build_status"),),
 }
-ALLOW_LINK = ("#<n>", "- 넘김 확인", "받는 곳", "받듦", "Spec:", "**Spec:**")   # 코드 글에 그대로 있어야 한다
+ALLOW_LINK = ("#<n>", "- 넘김 확인", "- 미룸 답", "새 에픽", "버림", "받는 곳", "받듦", "Spec:", "**Spec:**")   # 코드 글에 그대로 있어야 한다
 ALLOW_SOURCE = ("PR 의 head", "문서 경로")
 
 
@@ -143,6 +144,16 @@ class Ontology(unittest.TestCase):
                 if not defined(sym, text):
                     problems.append("%s: %s 에 %s 정의 없음" % (obj, script, sym))
         self.assertEqual(problems, [])
+
+    def test_handoff_row_names_every_state(self):
+        # 깨지면: 리더가 정의 문서에 없는 상태를 만나 그 뜻을 짐작한다
+        tree = ast.parse((SCRIPTS / "roadmap_model.py").read_text(encoding="utf-8"))
+        body = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "handoff_rows")
+        given = {k.value.value for n in ast.walk(body) if isinstance(n, ast.Call)
+                 for k in n.keywords if k.arg == "state" and isinstance(k.value, ast.Constant)}
+        self.assertIn("열림", given)   # 양성 대조 — 코드에서 상태를 읽었다
+        cell = next(r for r in rows("## 객체")[2:] if r[0] == "미룸 · 넘김 줄")[3]
+        self.assertEqual(set(cell.split("상태(")[1].split(")")[0].split(" · ")), given)
 
     def test_every_script_named_exists(self):
         named = set(re.findall(r"`([a-z_]+\.py)`", DOC.read_text(encoding="utf-8")))

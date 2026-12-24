@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""deferral.py — 미룸 답 줄 · 넘김 확인 줄 · 끝내기 관문(single-spec-conductor AC10 · AC12).
+
+Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_deferral.py
+"""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import deferral  # noqa: E402
+import roadmap_model as M  # noqa: E402
+import test_conductor_ledger as TCL  # noqa: E402 — 임시 레포(Repo)와 team 과제 폴더(team_tree)
+
+
+KEY = "2e6f29cc"   # printf 'E1\ndocs/s.md\n항목 하나' | shasum -a 256 의 앞 8자 — 손으로 구했다
+ODD = "`a.py` 의 갈래 · 둘째"
+TABLE = ("# s\n\n## 미룸\n\n| 항목 | 이유 | 받는 곳 |\n|---|---|---|\n| 항목 하나 | 이유 | 버림 |\n"
+         "| `a.py` 의 갈래 · 둘째 | 이유 | 새 에픽 |\n| 넘길 일 | 이유 | E2 |\n")
+SPEC = TABLE + "\n## 지휘 기록\n\n- spec 승인 · 2026-12-22 · 「승인」\n"
+DROP_LINE = "- 미룸 답 · 2026-12-23 · 2e6f29cc · 버림 · 「버린다」"
+
+
+def row(state, giver="E1", recv="E2", old=False, item="항목 하나", reason="이유"):
+    return {"state": state, "giver": giver, "receiver": recv, "item": item, "reason": reason,
+            "basis": "근거", "spec": "docs/s.md", "old": old, "bundle": None}
+
+
+def block(**more):
+    return dict({"id": "E2", "kind": "bundle", "stage": "머지됨", "reason": "", "specs": [], "extras": {}}, **more)
+
+
+def verdict(handoffs, **more):
+    rep = {"handoffs": handoffs, "unknown_reasons": [], "format_errors": [], "blocks": []}
+    rep.update(more)
+    return deferral.finish_verdict(rep)
+
+
+class Verdict(unittest.TestCase):
+    def test_no_handoffs(self):
+        self.assertEqual(verdict([]), (0, ["finish-check: DONE"]))
+
+    def test_blocking_states(self):
+        for state in ("받는 곳 없음", "새 에픽 기다림", "열림", "처리됨"):
+            with self.subTest(state):
+                rc, lines = verdict([row(state)])
+                self.assertEqual((rc, lines[0]), (1, "finish-check: OPEN 1"))
+                self.assertEqual(len(lines), 2, lines)
+                for word in (state, "E1", "E2", "항목 하나", "근거"):
+                    self.assertIn(word, lines[1])
+
+    def test_finished_only(self):
+        rc, lines = verdict([row("확인됨"), row("이슈", recv="#7")])
+        self.assertEqual((rc, lines[0]), (0, "finish-check: DONE"))
+
+    def test_old_pairs_do_not_block_and_are_counted_per_receiver(self):
+        rc, lines = verdict([row("처리됨", old=True), row("처리됨", old=True), row("처리됨", recv="E3", old=True)])
+        self.assertEqual((rc, lines[0]), (0, "finish-check: DONE"))
+        self.assertEqual(len(lines), 3, lines)
+        self.assertTrue("E2" in lines[1] and "2개" in lines[1], lines)
+        self.assertTrue("E3" in lines[2] and "1개" in lines[2], lines)
+
+    def test_only_merged_rows_are_counted_as_old(self):
+        rc, lines = verdict([row("셀 수 없음", old=True), row("처리됨", old=True)])
+        self.assertEqual(rc, 3)
+        self.assertEqual([l for l in lines if "2개" in l], [])
+        self.assertEqual(len([l for l in lines if "1개" in l]), 1, lines)
+
+    def test_dropped_items_are_shown_with_the_reason(self):
+        rc, lines = verdict([row("버림", recv="버림", reason="값이 없다")])
+        self.assertEqual(rc, 0)
+        self.assertTrue([l for l in lines if "항목 하나" in l and "값이 없다" in l], lines)
+
+    def test_unread_is_unknown(self):
+        gone = "E2 지휘 기록 읽기 불가 — x"
+        cases = (("넘김 없음", dict(handoffs=None), ""),
+                 ("사유", dict(handoffs=[], unknown_reasons=[gone]), gone),
+                 ("사유가 넘김 없음보다 앞", dict(handoffs=None, unknown_reasons=[gone]), gone),
+                 ("형식 깨짐", dict(handoffs=[], format_errors=["머리 없음"]), "머리 없음"),
+                 ("셀 수 없음 + 열림", dict(handoffs=[row("열림"), row("셀 수 없음")]), "셀 수 없음"),
+                 ("단계를 못 센 에픽", dict(handoffs=[], blocks=[block(stage="알 수 없음", reason="ref 를 읽지 못했다")]),
+                  "ref 를 읽지 못했다"),
+                 ("새 형식", dict(handoffs=[], layout="team"), "아직 지원하지 않는다"))
+        for name, rep, why in cases:
+            with self.subTest(name):
+                rc, lines = verdict(**rep)
+                self.assertEqual(rc, 3)
+                self.assertTrue(lines[0].startswith("finish-check: UNKNOWN "), lines)
+                self.assertIn(why, lines[0])
+
+    def test_merged_epic_without_its_documents_is_unknown(self):   # 못 찾은 문서의 미룸 표에 무엇이 있었는지 모른다
+        gone, kept = "docs/gone.md", "docs/kept.md"
+        cases = (("묶음", block(), "E2 의 설계문서"),
+                 ("브랜치", block(kind="branch"), "E2 의 설계문서"),
+                 ("일부 머지", block(stage="일부 머지 1/2"), "E2 의 설계문서"),
+                 ("산출물 하나도 없음", block(extras={"산출물": gone}), gone),
+                 ("산출물 일부만 있음", block(specs=[kept], extras={"산출물": "%s · `%s`" % (kept, gone)}), gone))
+        for name, b, why in cases:
+            with self.subTest(name):
+                rc, lines = verdict([], blocks=[b])
+                self.assertEqual(rc, 3, lines)
+                self.assertEqual(len(lines), 1, lines)
+                self.assertIn("E2", lines[0])
+                self.assertIn(why, lines[0])
+                self.assertNotIn(kept, lines[0])
+
+    def test_epics_with_nothing_missing_are_not_unknown(self):
+        kept = ["docs/a.md", "docs/b.md"]
+        for name, b in (("결정 에픽은 설계문서가 없다", block(kind="decision", stage="끝남")),
+                        ("설계문서가 있다", block(specs=["docs/s.md"])),
+                        ("산출물이 모두 있다", block(specs=kept, extras={"산출물": "docs/a.md, `docs/b.md`"})),
+                        ("머지 전", block(stage="준비"))):
+            with self.subTest(name):
+                self.assertEqual(verdict([], blocks=[b]), (0, ["finish-check: DONE"]))
+
+    def test_uncounted_stage_says_the_stage_was_not_read(self):   # 넘김을 못 읽었다고 말하지 않는다 — 못 센 것은 단계다
+        _rc, lines = verdict([], blocks=[block(stage="알 수 없음", reason="ref 를 읽지 못했다")])
+        self.assertIn("E2 의 단계", lines[0])
+        self.assertNotIn("넘김", lines[0])
+
+    def test_unknown_still_shows_every_reason_and_the_blocking_rows(self):
+        _rc, lines = verdict([row("열림", item="남은 일")], unknown_reasons=["첫째", "둘째"])
+        self.assertEqual(lines[0], "finish-check: UNKNOWN 첫째")
+        self.assertTrue([l for l in lines[1:] if "둘째" in l], lines)
+        self.assertTrue([l for l in lines[1:] if "남은 일" in l], lines)
+
+
+class Docs(TCL.Repo):
+    def setUp(self):
+        super().setUp()
+        (self.w / "docs").mkdir()
+        self.spec = self.doc("s.md", SPEC)
+
+    def doc(self, name, text):
+        path = self.w / "docs" / name
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def answer(self, *more, item="항목 하나", to="버림", spec=None, date="2026-12-23", choice="버린다", giver="E1"):
+        return self.cli("defer-answer", "--spec", str(spec or self.spec), "--giver", giver, "--item", item, "--to", to,
+                        "--date", date, "--choice", choice, *more)
+
+    def refused(self, want, got, path=None, text=SPEC):
+        """그 종료 코드로 멈췄고 문서가 그대로다. 낸 글을 돌려준다."""
+        self.assertEqual(got[0], want, got[1])
+        self.assertEqual((path or self.spec).read_text(encoding="utf-8"), text)
+        return got[1]
+
+
+class DeferAnswer(Docs):
+    def test_drop_is_written_once(self):
+        for _again in range(2):
+            rc, out = self.answer()
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(self.spec.read_text(encoding="utf-8"), SPEC + DROP_LINE + "\n")
+
+    def test_makes_the_record_section_when_missing(self):
+        self.spec.write_text(TABLE, encoding="utf-8")
+        rc, out = self.answer()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.spec.read_text(encoding="utf-8"), TABLE + "\n## 지휘 기록\n\n" + DROP_LINE + "\n")
+
+    def test_new_epic_answer_reads_back_as_the_same_bundle(self):
+        rc, out = self.answer("--bundle", "정리 묶음", item=ODD, to="새 에픽", choice="새 에픽으로")
+        self.assertEqual(rc, 0, out)
+        text = self.spec.read_text(encoding="utf-8")
+        self.assertIn(" · 새 에픽 정리 묶음 · 「새 에픽으로」\n", text)
+        self.assertEqual(M.answers(text), {M.handoff_key("E1", "docs/s.md", ODD): ["새 에픽 정리 묶음"]})
+
+    def test_going_back_to_an_earlier_bundle_is_read_as_the_last_answer(self):
+        for name in ("가 묶음", "나 묶음", "가 묶음", "가 묶음"):   # 끝의 되풀이는 줄을 더하지 않는다
+            rc, out = self.answer("--bundle", name, item=ODD, to="새 에픽", choice="새 에픽으로")
+            self.assertEqual(rc, 0, out)
+        got = M.answers(self.spec.read_text(encoding="utf-8"))[M.handoff_key("E1", "docs/s.md", ODD)]
+        self.assertEqual(got, ["새 에픽 가 묶음", "새 에픽 나 묶음", "새 에픽 가 묶음"])
+
+    def test_not_written_when_the_table_disagrees(self):
+        self.refused(1, self.answer(item="항목 하나."))
+        out = self.refused(1, self.answer(item="넘길 일"))
+        self.assertIn("E2", out)      # 칸에 적힌 받는 곳을 말한다
+        twice = SPEC.replace("| 항목 하나 | 이유 | 버림 |\n", "| 항목 하나 | 이유 | 버림 |\n| 항목 하나 | 둘째 | E2 |\n")
+        self.spec.write_text(twice, encoding="utf-8")
+        self.assertIn("항목 글", self.refused(1, self.answer(), text=twice))
+
+    def test_usage_errors(self):
+        new = dict(item=ODD, to="새 에픽")
+        for name, got in (("묶음 이름 없음", self.answer(**new)),
+                          ("버림에 묶음 이름", self.answer("--bundle", "정리")),
+                          ("묶음 이름이 버림", self.answer("--bundle", "버림", **new)),
+                          ("잘려 읽히는 묶음 이름", self.answer("--bundle", "정리 · 「둘」 묶음", **new)),
+                          ("날짜 꼴", self.answer(date="2026-12-32")),
+                          ("준 에픽이 번호 꼴이 아님", self.answer(giver="에픽 하나")),
+                          ("고른 글 없음", self.answer(choice="")),
+                          ("줄 나눔 글자", self.answer(choice="버린\u2028다"))):
+            with self.subTest(name):
+                self.refused(2, got)
+
+    def test_unreadable_documents(self):
+        rc, _out = self.answer(spec=self.w / "docs/none.md")
+        self.assertEqual(rc, 3)
+        broken = SPEC.replace("| 넘길 일 | 이유 | E2 |", "| 넘길 \\| 일 | 이유 | E2 |")   # 표 읽기가 칸 넷으로 센다
+        self.spec.write_text(broken, encoding="utf-8")
+        self.refused(3, self.answer(), text=broken)
+
+    def test_team_job_folder_is_refused(self):
+        _intent, design = TCL.team_tree(self)
+        design.write_text(SPEC, encoding="utf-8")
+        self.assertIn("옛 형식", self.refused(3, self.answer(spec=design), path=design))
+
+    def test_document_of_another_checkout_is_refused(self):   # 레포 상대경로가 달라 상태 계산이 찾을 수 없는 키가 된다
+        TCL.sh(self.w, "add", "docs")
+        TCL.sh(self.w, "commit", "-qm", "docs")
+        TCL.sh(self.w, "worktree", "add", "-q", "-b", "feature/a1", str(self.w / "wt"))
+        self.assertIn("--root", self.refused(2, self.answer(spec=self.w / "wt/docs/s.md"), path=self.w / "wt/docs/s.md"))
+
+    def test_record_line_cannot_write_an_answer(self):
+        for line in (DROP_LINE, DROP_LINE[2:]):   # `- ` 가 없어도 record 가 붙여 쓴다
+            with self.subTest(line):
+                out = self.refused(2, self.cli("record", "--spec", str(self.spec), "--line", line))
+                self.assertIn("defer-answer", out)
+
+    def test_pending_rows_cannot_carry_an_answer(self):   # flush 가 쌓인 기록의 글을 지휘 기록에 그대로 옮긴다
+        self.cli("claim", "--roadmap", TCL.RM, "--session", TCL.SID)
+        for line in (DROP_LINE, DROP_LINE[2:]):
+            with self.subTest(line):
+                rc, out = self.cli("add", "--roadmap", TCL.RM, "--session", TCL.SID, "--section", "쌓인 기록",
+                                   "--cells", "A1 · 지휘 기록 · " + line)
+                self.assertEqual(rc, 2, out)
+                self.assertIn("defer-answer", out)
+        self.assertEqual(TCL.cs.load(TCL.L.mpath(self.w, TCL.RM), TCL.RM)["쌓인 기록"], [])
+
+
+class HandoffConfirm(Docs):
+    RECEIVED = "# r\n"
+
+    def setUp(self):
+        super().setUp()
+        self.recv = self.doc("r.md", self.RECEIVED)
+
+    def confirm(self, item="넘길 일", basis="tests/t.py", spec=None, giver_spec=None, giver="E1"):
+        return self.cli("handoff-confirm", "--spec", str(spec or self.recv), "--giver", giver,
+                        "--giver-spec", str(giver_spec or self.spec), "--item", item, "--basis", basis)
+
+    def test_written_once_in_the_receiver_document(self):
+        for _again in range(2):
+            rc, out = self.confirm()
+            self.assertEqual(rc, 0, out)
+        self.assertEqual(self.recv.read_text(encoding="utf-8"), self.RECEIVED + "\n## 지휘 기록\n\n- 넘김 확인 · E1 · %s · tests/t.py\n"
+                         % M.handoff_key("E1", "docs/s.md", "넘길 일"))
+        self.assertEqual(self.spec.read_text(encoding="utf-8"), SPEC)
+
+    def test_output_shows_the_receiver_cell_and_what_was_not_checked(self):   # 0 은 줄을 적었다는 뜻일 뿐이다 — 칸이 달라도 막지 않는다
+        for item, cell in (("넘길 일", "E2"), ("항목 하나", "버림")):
+            for _again in range(2):   # 이미 있어 쓰지 않을 때도 같다
+                with self.subTest(item):
+                    rc, out = self.confirm(item=item)
+                    self.assertEqual(rc, 0, out)
+                    last = out.strip().splitlines()[-1]
+                    for word in (cell, "--giver", "--spec", "확인됨"):
+                        self.assertIn(word, last)
+
+    def test_same_text_twice_in_the_giver_table_is_refused(self):   # 적어도 어느 행에도 붙지 않아 「처리됨」 이 풀리지 않는다
+        self.spec.write_text(SPEC.replace("| 넘길 일 | 이유 | E2 |\n", "| 넘길 일 | 이유 | E2 |\n| 넘길 일 | 둘째 | E3 |\n"), encoding="utf-8")
+        self.assertIn("항목 글", self.refused(1, self.confirm(), path=self.recv, text=self.RECEIVED))
+
+    def test_giver_document_of_another_checkout_is_refused(self):
+        TCL.sh(self.w, "add", "docs")
+        TCL.sh(self.w, "commit", "-qm", "docs")
+        TCL.sh(self.w, "worktree", "add", "-q", "-b", "feature/a1", str(self.w / "wt"))
+        got = self.confirm(giver_spec=self.w / "wt/docs/s.md")
+        self.assertIn("--root", self.refused(2, got, path=self.recv, text=self.RECEIVED))
+
+    def test_refused(self):
+        _intent, design = TCL.team_tree(self)
+        design.write_text(SPEC, encoding="utf-8")
+        for want, got in ((1, self.confirm(item="넘길 일.")), (2, self.confirm(basis="")), (2, self.confirm(basis="가\n나")),
+                          (2, self.confirm(giver="에픽 하나")),
+                          (3, self.confirm(giver_spec=self.w / "docs/none.md")), (3, self.confirm(giver_spec=design))):
+            self.refused(want, got, path=self.recv, text=self.RECEIVED)
+        self.refused(3, self.confirm(spec=design), path=design)
+
+
+class FinishCheck(TCL.Repo):   # 넘김이 있는 로드맵으로 끝에서 끝을 도는 것은 test_roadmap_status.sh 다
+    def test_reads_the_status_of_the_roadmap(self):
+        rc, out = self.cli("finish-check", "--roadmap", TCL.RM)   # 이 픽스처의 로드맵은 없는 brief(b.md)를 가리킨다
+        self.assertEqual(rc, 3, out)
+        self.assertTrue(out.startswith("finish-check: UNKNOWN ") and "b.md" in out, out)
+        self.assertEqual(self.cli("finish-check", "--roadmap", "plan/none/roadmap.md")[0], 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
