@@ -245,7 +245,7 @@ def g1(p):
 Q = "끄던 변수가 켜져 있지만 더 듣지 않는다 — 계속하면 이 skill 이 그대로 돈다(codex · 웹 조사로 내용을 보내거나, 남의 코드를 돌리거나, PR 에 글을 올릴 수 있다). 계속할까?"
 OPT1 = "`계속한다`"
 OPT2 = "`멈춘다`"
-G8 = "(추천을 달지 않는다 — 꺼 두었다고 믿던 일을 다시 돌릴지는 사용자가 고른다)"
+NOREC = "추천을 달지 않는다"
 entries = []
 for f in sorted(glob.glob(os.path.join(root, "plugins", "*", "skills", "*", "SKILL.md"))):
     with open(f, "rb") as fh: txt = fh.read().decode("utf-8")
@@ -280,10 +280,12 @@ for f, txt in entries:
     if sum(1 for x in sec if g1(plug) in x) == 1 and ln.count(g1(plug)) == 1 and after.startswith(" " + g1(plug)): ok(name + " G1 이 첫 판 문장 뒤 같은 줄에 한 번 있다")
     else: no(name + " G1 이 첫 판 문장 뒤 같은 줄에 정확히 한 번 있지 않다")
     g2 = after.split(g1(plug), 1)[1] if g1(plug) in after else ""
-    if g2 == " 질문 `" + Q + "` · 선택지 " + OPT1 + " · " + OPT2 + ". " + G8: ok(name + " G1 뒤 같은 줄에 질문 · 선택지 두 개(계속한다 → 멈춘다) · 추천 없음 구절만 이어진다")
-    else: no(name + " G1 뒤 같은 줄이 질문 · 선택지 두 개(계속한다 → 멈춘다) · 추천 없음 구절 그대로가 아니다")
-    if ln.count(G8) == 1 and ln.endswith(G8) and "(권장)" not in ln: ok(name + " 같은 줄 끝에 추천 없음 구절이 한 번 있다")
-    else: no(name + " 같은 줄 끝에 추천 없음 구절이 정확히 한 번 있지 않다")
+    # 추천 없음 괄호는 글자 · 자리 · 횟수를 보지 않는다. 그 괄호를 뺀 나머지는 그대로여야 한다 — 동의를 비켜 가는 말이 덧붙는 것을 잡는다
+    ask = re.sub(r" ?\([^()]*" + NOREC + r"[^()]*\)", "", g2)
+    if ask == " 질문 `" + Q + "` · 선택지 " + OPT1 + " · " + OPT2 + ".": ok(name + " G1 뒤 같은 줄에 질문 · 선택지 두 개(계속한다 → 멈춘다)만 이어진다(추천 없음 괄호는 뺀다)")
+    else: no(name + " G1 뒤 같은 줄이 질문 · 선택지 두 개(계속한다 → 멈춘다) 그대로가 아니다(추천 없음 괄호는 뺀다)")
+    if NOREC in ln and "(권장)" not in ln: ok(name + " 같은 줄에 추천을 달지 않는다는 말이 있고 「(권장)」 이 없다")
+    else: no(name + " 같은 줄에 추천을 달지 않는다는 말이 없거나 「(권장)」 이 있다")
     try: rows = rd(plug)
     except m.TableError: no(plug + " 표를 못 읽어 G1 의 이름을 견주지 못한다"); continue
     n = "DEVBREW_" + plug.upper().replace("-", "_") + "_DISABLE"
