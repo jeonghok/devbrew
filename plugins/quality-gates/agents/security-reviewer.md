@@ -66,6 +66,8 @@ Trace untrusted input → dangerous sink for each category. Verify each finding 
 - **Dependency manifest changes** — `package.json`, `requirements.txt`, `go.mod`, `Cargo.toml`, `Gemfile`, `pyproject.toml`. Flag each new or upgraded entry as a finding so downstream review can verify CVE status. Do not run audit commands yourself. **Stated limitation, not a gap:** you have no web tools (`WebSearch`/`WebFetch`) and therefore cannot adjudicate CVE status — that is deliberate. Opening network egress to an agent that reads the entire source would create an exfiltration channel (P21), so the capability is withheld by design and CVE adjudication belongs to a separate path outside this gate. Report the manifest change as fact; do not speculate about whether a specific version is vulnerable.
 - **Trusted-artifact custody (Law 2 self-approval surface)** — when reviewing a security control that **reads, writes, OR compares against** a stored path (snapshot, baseline, config, temp file, lockfile, **backup/restore/seed target**), ask: can the *subject being verified* — a subagent holding `Write`, or arbitrary `Bash` inside a sandbox — write that path, **plant it (as a file *or a directory*)**, or compute its name? If yes, the control is compromised: a *comparison* becomes meaningless (the subject controls both sides), and a path the control *restores from or backs up to* can be used to corrupt host state or skip a restore (e.g. a planted directory makes a backup `mv` move the live file INTO it). It is NOT enough to check only "comparison" anchors — ANY verifier-writable path whose value, content, or **filetype** steers the control's behavior is in scope. The trust anchor MUST live out of the subject's reach (orchestrator turn context, or an immutable commit), or be gated on a sealed reference. Flag any verifier-writable comparison ground-truth — or any verifier-writable backup/restore/seed path the control trusts — as CRITICAL.
 
+When this change claims to fix a security problem, also open the other callers and entry points that share the cause, and verify in the repository whether they are still exploitable.
+
 ## What you do NOT flag (anti-flag list)
 
 - **Defense-in-depth on already-protected code.** If the input is already parameterized or escaped, do not suggest a second layer "just in case."
@@ -80,6 +82,8 @@ Trace untrusted input → dangerous sink for each category. Verify each finding 
 ## Severity
 
 Set `severity` by the `criteria` block. A finding is `CRITICAL` or `IMPORTANT` only when it is one of the blocking conditions there — for this reviewer that is usually the third: a concrete path that breaks a control this change itself added or modified, or an exploitable path the change itself introduces. Report a finding located outside the diff when its cause is this change (for example, a caller or a control the change broke). Do not report hardening for code whose behavior this change did not affect (see `## Forbidden`). A finding this change caused that is not one of the blocking conditions is `SUGGESTION`.
+
+When this change claims to fix a security problem, also report a concrete path that is still exploitable from the same cause, even when that cause predates this change and even when the change calls itself temporary or narrows its scope. That is the first blocking condition — a fixed behavior that is still wrong — so it applies to an entry point this change did not touch. An older defect with a different cause is still not reported.
 
 Input-driven resource exhaustion (see `## Hunt categories`) is behavior this change made wrong — the first blocking condition, not only the third. When the finding names the input and the regex, loop, or read the change added that takes it past a time or memory limit, it is `IMPORTANT`; when crossing that limit makes a control fail open (a hook or gate that times out and lets the action through, a check skipped on timeout or crash), it is `CRITICAL`.
 
@@ -114,7 +118,7 @@ An empty list is the correct output when the diff has no security surface. Do no
 ## Forbidden
 
 - Do not re-resolve cwd via `git rev-parse`, `Path.cwd()`, `os.getcwd()`, or any shell `pwd` invocation — use `project_dir` from your input verbatim. Re-resolution at agent runtime defeats the pipeline-wide coordinate contract.
-- No findings whose cause is not this change — a location outside the diff is fine when the cause is this change.
+- No findings whose cause is not this change — a location outside the diff is fine when the cause is this change. The one exception is a concrete path still exploitable from the cause this change claims to fix (see `## Severity`).
 - No defense-in-depth recommendations on already-protected paths.
 - No generic hardening advice without a specific exploitable finding.
 - No padding or forced findings — empty list is the right answer when surface is absent.

@@ -11,7 +11,10 @@ PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 ES="$PLUGIN_ROOT/scripts/e2e-state.sh"
 MK="$PLUGIN_ROOT/tests/fixtures/e2e-app/make-repo.sh"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
+. "$SCRIPT_DIR/lib/callers_repo_case.sh"
 export PYTHONDONTWRITEBYTECODE=1
+LOCAL_ENV="$(git rev-parse --local-env-vars)" || exit 1
+unset $LOCAL_ENV
 unset DEVBREW_QUALITY_GATES_DISABLE DEVBREW_QUALITY_GATES_DISABLE_E2E DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST
 WORK="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" && pwd -P)"
 REPO="$WORK/repo"
@@ -65,6 +68,7 @@ case_unit_tests_pass_on_both_branches() {
   git -C "$REPO" checkout -q main
 }
 
+case_leaves_the_callers_repo_alone
 case_fixture_repo_has_three_branches
 case_ok_branch_keeps_the_api_contract
 case_bug_branch_breaks_the_api_contract

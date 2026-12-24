@@ -26,6 +26,9 @@ hunt_section() {
 severity_section() {
   awk '/^## Severity$/{f=1; next} /^## /{f=0} f' "$PERSONA"
 }
+forbidden_section() {
+  awk '/^## Forbidden$/{f=1; next} /^## /{f=0} f' "$PERSONA"
+}
 # assert_fixed <text> <literal> <msg> — 고정 문자열(-F). 규칙 문장에 백틱·`*` 가 있어 ERE 로 못 쓴다.
 assert_fixed() {
   if printf '%s\n' "$1" | grep -qF -- "$2"; then ok "$3"
@@ -84,6 +87,14 @@ assert_line "$(severity_section)" 'A credential, API key, token, or encryption k
 # I4 — 입력이 이끄는 시간·자원 초과(가용성)는 막는 조건이다. 0f795b50 이 codex 단독으로 잡혔다.
 assert_line "$(severity_section)" 'Input-driven resource exhaustion (see `## Hunt categories`) is behavior this change made wrong — the first blocking condition, not only the third. When the finding names the input and the regex, loop, or read the change added that takes it past a time or memory limit, it is `IMPORTANT`; when crossing that limit makes a control fail open (a hook or gate that times out and lets the action through, a check skipped on timeout or crash), it is `CRITICAL`.' \
   "I4: Severity — 입력이 이끄는 자원 초과는 IMPORTANT, 통제를 fail-open 시키면 CRITICAL"
+# 같은 원인을 쓰는 다른 진입점을 열라는 탐색 지시 — 없으면 리뷰어가 diff 만 보고 새 Severity 문단에 닿지 않는다.
+assert_line "$(hunt_section)" 'When this change claims to fix a security problem, also open the other callers and entry points that share the cause, and verify in the repository whether they are still exploitable.' \
+  "Hunt — 같은 원인을 쓰는 다른 진입점을 연다"
+# 고친다는 변경의 남은 경로 — 첫 단락 뒤의 새 단락과, Forbidden 의 하나뿐인 예외. 줄 전체를 등호로 잠근다.
+assert_line "$(severity_section)" 'When this change claims to fix a security problem, also report a concrete path that is still exploitable from the same cause, even when that cause predates this change and even when the change calls itself temporary or narrows its scope. That is the first blocking condition — a fixed behavior that is still wrong — so it applies to an entry point this change did not touch. An older defect with a different cause is still not reported.' \
+  "Severity — 같은 원인으로 아직 뚫리는 경로는 보고한다"
+assert_line "$(forbidden_section)" '- No findings whose cause is not this change — a location outside the diff is fine when the cause is this change. The one exception is a concrete path still exploitable from the cause this change claims to fix (see `## Severity`).' \
+  "Forbidden — 예외는 하나다"
 assert_count_ge "grep -cE '^  - tag: (intent_file|criteria)$' '$PERSONA'" 2 "intent_file · criteria 입력 슬롯을 선언한다"
 assert_count_ge "grep -c '^[[:space:]]*file:' '$PERSONA'" 1 "schema key file:"
 assert_count_ge "grep -c '^[[:space:]]*line:' '$PERSONA'" 1 "schema key line:"
@@ -143,6 +154,29 @@ assert_file_grep "$PERSONA" 'A finding this change caused that is not one of the
 assert_file_absent "$PERSONA" 'tied to a changed line' "Severity 꼬리: 옛 「바뀐 줄에 묶인」 문구가 없다"
 SK="$REPO_ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
 assert_contains "$(cat "$SK")" 'Report findings this change caused — the location may be outside the diff when the cause is this change.' "SKILL 외부 리뷰어 프롬프트도 같은 범위"
+# 두 문단은 외부 리뷰어 프롬프트 펜스 «안»에 줄 전체로 있어야 리뷰어에게 닿는다.
+external_prompt() {
+  awk '/^\*\*External reviewers\*\*/{f=1} f&&/^```text$/{g=1; next} g&&/^```$/{exit} g' "$SK"
+}
+assert_line "$(external_prompt)" 'When this change claims to fix a problem, also report an input or path that still fails from the same cause — even when that cause predates this change, and even when the change calls itself temporary or narrows its scope. Name the concrete input or path.' \
+  "SKILL 외부 리뷰어 프롬프트가 남은 실패를 보고하게 한다"
+assert_line "$(external_prompt)" 'Also report code this change adds that rebuilds something that already exists — in this repo, in the platform, in a maintained plugin or skill, or in a widely used package or tool, even one this repo does not depend on yet. Name what already exists.' \
+  "SKILL 외부 리뷰어 프롬프트가 다시 만든 것을 보고하게 한다"
+# codex 프롬프트와 외부 리뷰어 프롬프트가 같은 글자로 찾게 한다 — 템플릿의 첫 문단과 심각도 규칙 사이 문단(한 줄에 하나)이
+# 외부 리뷰어 프롬프트에 줄 전체로 있어야 한다. 한쪽만 고치면 RED. 이 대조는
+# 글자를 템플릿에서 읽는다 — 바로 위 두 단언과 test_build_codex_prompt.sh 는 글자를 따로 고정하므로, 글을 바꾸면 그 둘도 고친다.
+FIND_LINES="$(PYTHONDONTWRITEBYTECODE=1 PYTHONIOENCODING=utf-8 python3 -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+from build_codex_prompt import PROMPT_TEMPLATE as t
+print("\n".join(x for x in t[t.index("\n\n"):t.index("\nSet each finding")].splitlines() if x.strip()))' \
+  "$REPO_ROOT/plugins/quality-gates/scripts")"
+assert_eq "$(printf '%s\n' "$FIND_LINES" | grep -c .)" "2" "codex 템플릿에서 찾기 문단 둘을 읽었다 (비면 아래 대조가 공허하다)"
+while IFS= read -r line; do
+  [ -n "$line" ] && assert_line "$(external_prompt)" "$line" "codex 템플릿의 찾기 문단이 외부 리뷰어 프롬프트에 같은 글자로 있다"
+done <<EOF
+$FIND_LINES
+EOF
 assert_contains "$(cat "$PERSONA")" 'do not re-apply your own exclusion' "filtered_diff: 제외 정의를 다시 갖지 않는다"
 
 finish

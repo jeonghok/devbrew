@@ -314,6 +314,24 @@ class TestQgReviewStateWalk(unittest.TestCase):
                 self.assertEqual(self.walk(cut).end(), (rc, lines, reviews))
         self.assertEqual([x[0].split(" · ")[1] for x in self.cut_rows], ["보냄", "기다린다", "보냄"])
 
+    def test_walk_urgent(self):
+        """첫 차단 직후 사용자가 긴급 배포를 요청해 남은 지적을 적고 간다 — 요청한 말은 PR 글에 없다."""
+        w = Walk(self)
+        w.open("premerge")
+        w.send(start=True)
+        w.finish("qg-w1")
+        w.ok("back", exclude=False)
+        lines = w.next("R7d", "돌려보낸다")
+        self.assertEqual(len([x for x in lines if x.startswith("리더가 가린다 · ") and "급한 배포" in x]), 1, lines)
+        lines = w.record([{"kind": "answer", "question": "q-urgent", "ask_kind": "급한 배포",
+                           "value": "남은 지적을 적고 머지 준비로 간다", "original": "결제가 멈췄다. 지금 내보내 줘"}])
+        self.assertTrue(lines[0].startswith("할 일 · 머지 준비 · "), lines)
+        self.assertEqual(w.gate(), (0, ["관문 · 열림"]))
+        body = "\n".join(w.ok("render", "--kind", "pr-body", exclude=False))
+        self.assertIn("  답 · 남은 지적을 적고 머지 준비로 간다", body)
+        self.assertIn("- 남긴 지적 · 차례 1 막는 지적 2", body)
+        self.assertNotIn("결제가 멈췄다", body)
+
     # ------------------------------------------------------------ 문서의 펜스
 
     def doc_fences(self):
