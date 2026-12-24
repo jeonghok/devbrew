@@ -90,6 +90,7 @@ QUIET_TAIL = " · 기다리는 질문 없음   (STATUS "
 RULES_ZERO = "0줄"
 NEEDED = ("STATUS", "다른 로드맵과 닿는 것", "사용자를 기다리는 질문")   # 이상 없음 꼴의 현황 화면에 있어야 할 줄
 NOTHING_TO_RECLAIM = "거둘 것 없음"   # `reclaim.py sweep` 이 지울 것도 남길 것도 없을 때 내는 한 줄
+RECLAIM_UNREAD = 4   # `reclaim.py` 가 레포를 읽지 못했을 때의 종료 코드
 # 거두기가 스스로 정한 시간에 마지막 지우기와 그 뒤의 확인을 더한 것 — 이보다 먼저 끊으면 지우는 도중에 끊긴다
 RECLAIM_WAIT = reclaim.BUDGET_S + reclaim.REMOVE_S + 3 * reclaim.COMMAND_S
 LOWERED = PREFIX + "내린 줄 "   # `waiting lower-others` 가 끝에 내는 한 줄의 머리
@@ -119,14 +120,18 @@ def anomaly(name, text, raw):
     indented(raw)
 
 
+CUT_OFF, NOT_RUN = 124, 127   # 자식의 종료 코드가 없을 때 `run` 이 내는 것
+
+
 def run(argv, timeout=None):
-    """(rc, 표준 출력 줄들, 표준 오류 줄들) — 부른 곳을 작업 폴더로. timeout(초)을 넘기면 끝내고 124."""
+    """(rc, 표준 출력 줄들, 표준 오류 줄들) — 부른 곳을 작업 폴더로. timeout(초)을 넘기면 끝내고 CUT_OFF 와 그때까지 낸 줄이다."""
     try:
         p = subprocess.run(argv, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return 124, [], ["%g초 안에 끝나지 않아 멈췄다" % timeout]
+    except subprocess.TimeoutExpired as exc:   # 낸 글은 encoding 을 줘도 바이트로 온다
+        out, err = ((t or b"").decode("utf-8", "replace").splitlines() for t in (exc.stdout, exc.stderr))
+        return CUT_OFF, out, err + ["%g초 안에 끝나지 않아 멈췄다" % timeout]
     except OSError as exc:
-        return 127, [], ["실행하지 못했다 — %s" % exc]
+        return NOT_RUN, [], ["실행하지 못했다 — %s" % exc]
     return p.returncode, p.stdout.splitlines(), p.stderr.splitlines()
 
 
@@ -557,12 +562,19 @@ def seg_reclaim(root, roadmap, sid):
     rc, out, err = script("reclaim.py", "sweep", "--repo", root, timeout=RECLAIM_WAIT)
     said = _told(L.adopt_worktrees, root, roadmap, sid) + _told(L.settle_resources, root, roadmap, sid)
     raw = out + err + list(dict.fromkeys(said))   # 장부를 읽지 못하면 둘이 같은 까닭을 낸다
-    if rc:
-        anomaly("거두기", "거두지 못했다(종료 코드 %d)" % rc, raw)
-    elif raw == [NOTHING_TO_RECLAIM]:
-        segment("거두기", NOTHING_TO_RECLAIM)
+    if raw == [NOTHING_TO_RECLAIM] and not rc:
+        return segment("거두기", NOTHING_TO_RECLAIM)
+    if rc in (RECLAIM_UNREAD, NOT_RUN) and not out:
+        text = "거두지 못했다(종료 코드 %d)" % rc
+    elif rc == CUT_OFF:
+        text = "도중에 끊었다 — 아래 줄 말고 더 거둔 것이 있는지는 모른다"
+    elif rc or not out:
+        text = "끝까지 돌았는지 모른다(종료 코드 %d) — 아래 줄 말고 더 거둔 것이 있는지도 모른다" % rc
+    elif out == [NOTHING_TO_RECLAIM]:
+        text = "%s · 알릴 줄 %d" % (NOTHING_TO_RECLAIM, len(raw) - 1)
     else:
-        anomaly("거두기", "거둔 것이나 남긴 것이 있다", raw)
+        text = "거둔 것이나 남긴 것이 있다"
+    anomaly("거두기", text, raw)
 
 
 def seg_orphans(roadmap):

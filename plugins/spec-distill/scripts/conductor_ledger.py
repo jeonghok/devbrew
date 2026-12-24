@@ -1633,14 +1633,22 @@ def adopt_worktrees(root, roadmap: str, session: str) -> List[str]:
             except Exception as exc:
                 print("담당자 %s 의 워크트리를 확인하지 못했다 — %s" % (row["이름"], _why(exc)), file=sys.stderr)
         for path, rows in seats.items():
-            owner = scan.owner(str(path))
-            if owner["state"] == "unknown" or owner["reason"]:
-                print("담당자의 워크트리를 적지 않았다 — %s: %s" % (owner["reason"], path), file=sys.stderr)
-            elif (owner["state"] == "none" or owner["state"] == "known" and owner_record.of_roadmap(scan, owner["epic"], roadmap)) \
-                    and any(owner_record.own_seat(str(path), r["이름"]) for r in rows):
-                rows.sort(key=lambda r: (not owner_record.keeps_tmp(r["일"]), owner_record.same_text(r["일"], QG_WORK)))
-                record_worktree(root, roadmap, session, rows[0], path, None, pid="")
+            try:
+                _adopt(root, roadmap, session, scan, path, rows)
+            except Exception as exc:
+                print("담당자의 워크트리를 적지 못했다 — %s: %s" % (_why(exc), path), file=sys.stderr)
     return lines.getvalue().splitlines()
+
+
+def _adopt(root, roadmap: str, session: str, scan, path: Path, rows: list) -> None:
+    """agent 줄 rows 가 가리키는 워크트리 path 를 적는다 — `adopt_worktrees` 의 한 자리."""
+    owner = scan.owner(str(path))
+    if owner["state"] == "unknown" or owner["reason"]:
+        print("담당자의 워크트리를 적지 않았다 — %s: %s" % (owner["reason"], path), file=sys.stderr)
+    elif (owner["state"] == "none" or owner["state"] == "known" and owner_record.of_roadmap(scan, owner["epic"], roadmap)) \
+            and any(owner_record.own_seat(str(path), r["이름"]) for r in rows):
+        rows = sorted(rows, key=lambda r: (not owner_record.keeps_tmp(r["일"]), owner_record.same_text(r["일"], QG_WORK)))
+        record_worktree(root, roadmap, session, rows[0], path, None, pid="")
 
 
 def _own_place(root, roadmap: str, scan, row: dict) -> bool:

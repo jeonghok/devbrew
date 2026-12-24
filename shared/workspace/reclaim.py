@@ -10,8 +10,8 @@
 함께 주인 기록의 `tmp` 가 가리키는 짝 임시 폴더를 `tmp_reason` 의 조건으로 지우고, 워크트리도 짝도 없는 주인 기록을 뺀다. 지휘
 장부(`machine.md`)는 읽지도 쓰지도 않는다.
   `지움 — <경로>` · `지움 — 임시 폴더 <경로>` · `기록 뺌 — <관리 이름>` · `남김 — <까닭>: <경로나 관리 이름>` ·
-  `남김 <n>개 — <까닭>: <경로>, <경로>` · `거둘 것 없음` 을 한 줄씩 낸다. --dry-run 이면 앞의 셋이 `지울 것 — <경로>` ·
-  `지울 것 — 임시 폴더 <경로>` · `뺄 기록 — <관리 이름>` 이다. 브랜치는 지우지 않는다.
+  `남김 <n>개 — <까닭>: <경로>, <경로>` · `거둘 것 없음` 을 한 줄씩 낸다. 앞의 셋은 할 때마다 바로 낸다.
+  --dry-run 이면 앞의 셋이 `지울 것 — <경로>` · `지울 것 — 임시 폴더 <경로>` · `뺄 기록 — <관리 이름>` 이다. 브랜치는 지우지 않는다.
   --dry-run 은 아무것도 지우거나 고치지 않는다(git 객체가 늘 수 있다 — `lossless`).
   종료 코드: 0 = 끝남(남긴 것이 있어도) · 4 = 레포를 읽지 못했다.
 """
@@ -877,14 +877,21 @@ def _keep_file_aside(path: str, log: "Log"):
 
 
 class Log:
-    """정리 하나가 한 일과 남긴 것."""
+    """정리 하나가 한 일과 남긴 것. tell 을 주면 한 일의 줄마다 그 자리에서 부른다."""
 
-    def __init__(self):
+    def __init__(self, tell: Optional[Callable[[str], None]] = None):
+        self.tell = tell
         self.did = []       # type: List[str]
         self.kept = {}      # type: dict
         self.gone = set()   # type: set
         self.names = set()  # type: set
         self.began = False  # 지우기를 하나라도 시작했나 — 거짓이면 디스크와 기록이 그대로다
+
+    def do(self, line: str) -> None:
+        """한 일 한 줄."""
+        self.did.append(workspace._one_line(line))
+        if self.tell is not None:
+            self.tell(self.did[-1])
 
     def keep(self, why: str, what: str) -> None:
         self.kept.setdefault(why, []).append(what)
@@ -899,7 +906,7 @@ class Log:
         줄마다 접는다."""
         kept = ["남김%s — %s: %s" % (" %d개" % len(items) if len(items) > 1 else "", why, ", ".join(items))
                 for why, items in self.kept.items()]
-        return [workspace._one_line(line) for line in self.did + kept]
+        return self.did + [workspace._one_line(line) for line in kept]
 
 
 def _gone(scan: Scan, path: str) -> bool:
@@ -974,7 +981,7 @@ def _take_standing(scan: Scan, w: dict, log: Log, reported: bool, abandon: bool,
     if left is not None:
         return ["끝까지 지우지 못했다(%s) — %s" % (workspace._one_line(err), left)]
     log.gone.add(w["path"])   # 부른 쪽이 아는 표기로
-    log.did.append("지움 — %s" % w["path"])
+    log.do("지움 — %s" % w["path"])
     _finish(now, name, now.records[name], log, w["path"], with_tmp=with_tmp)
     return []
 
@@ -1136,7 +1143,7 @@ def _clear_pair(scan: Scan, name: str, record: dict, log: Log, by_record: bool, 
         why = _remove_judged(scan, name, record, log)
     if why:
         return [] if gone() else why
-    log.did.append("%s — 임시 폴더 %s" % ("지울 것" if dry_run else "지움", tmp))
+    log.do("%s — 임시 폴더 %s" % ("지울 것" if dry_run else "지움", tmp))
     return []
 
 
@@ -1163,7 +1170,7 @@ def _clear_record(scan: Scan, name: str, record: dict, log: Log, alone: bool, dr
         if rc != workspace.OK:
             return [why]
     if alone:   # 워크트리와 함께 거둔 기록은 따로 알리지 않는다
-        log.did.append("%s — %s" % ("뺄 기록" if dry_run else "기록 뺌", name))
+        log.do("%s — %s" % ("뺄 기록" if dry_run else "기록 뺌", name))
     return []
 
 
@@ -1225,7 +1232,7 @@ def _plan(scan: Scan, w: dict, log: Log) -> None:
     for path in _inner_first(scan, w):
         if path not in log.gone:
             log.gone.add(path)
-            log.did.append("지울 것 — %s" % path)
+            log.do("지울 것 — %s" % path)
             name = scan.name(path)
             _finish(scan, name, scan.records[name], log, path, dry_run=True)
 
@@ -1283,9 +1290,9 @@ def remove_left(scan: Scan, name: str, with_tmp: bool = True, log: Optional[Log]
     return log.lines()
 
 
-def sweep(root, dry_run: bool = False, budget_s: float = BUDGET_S) -> List[str]:
-    """거둔 것과 남긴 것을 한 줄씩. 레포를 읽지 못하면 Fail."""
-    scan, log = Scan(root, budget_s), Log()
+def sweep(root, dry_run: bool = False, budget_s: float = BUDGET_S, tell: Optional[Callable[[str], None]] = None) -> List[str]:
+    """거둔 것과 남긴 것을 한 줄씩 — 거둔 것이 앞이고, tell 이 받는 줄과 차례가 같다. 레포를 읽지 못하면 Fail."""
+    scan, log = Scan(root, budget_s), Log(tell)
     listed = {w["path"] for w in scan.items}
     for w in scan.copies() + scan.agents():
         if w["path"] in log.gone:
@@ -1308,6 +1315,22 @@ def sweep(root, dry_run: bool = False, budget_s: float = BUDGET_S) -> List[str]:
     return log.lines() or ["거둘 것 없음"]
 
 
+class Told:
+    """거둔 것의 줄을 그 자리에서 낸다 — 도중에 끊겨도 이미 지운 것이 보인다. 낸 줄의 수를 센다."""
+
+    def __init__(self):
+        self.count = 0
+        self.open = True
+
+    def __call__(self, line: str) -> None:
+        if self.open:
+            try:
+                print(line, flush=True)
+                self.count += 1
+            except OSError:   # 읽는 쪽이 없어졌다 — 지우던 것은 끝까지 간다. 못 낸 줄은 끝에서 한 번 더 내 본다
+                self.open = False
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="reclaim.py", description="끝난 qg 담당자의 워크트리와 qg 코드 사본을 가려 거둔다")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -1317,13 +1340,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):   # 지운 뒤에 글자를 못 내 죽지 않게
         sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+    told = Told()
     try:
-        lines = sweep(a.repo, a.dry_run)
+        lines = sweep(a.repo, a.dry_run, tell=told)
     except Exception as exc:   # 워크트리 하나의 실패는 sweep 이 까닭으로 낸다 — 여기 오는 것은 레포를 읽지 못한 것이다
         why = str(exc) if isinstance(exc, Fail) else "레포를 읽지 못했다(%s: %s)" % (type(exc).__name__, exc)
         print("거두지 않았다 — %s" % workspace._one_line(why), file=sys.stderr)
         return 4
-    print("\n".join(lines))
+    if lines[told.count:]:
+        print("\n".join(lines[told.count:]))
     return 0
 
 

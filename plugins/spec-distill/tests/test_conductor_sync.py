@@ -949,10 +949,20 @@ class Reclaim(SyncRepo):
         self.assertFalse(wt.exists())
 
     def test_slow_reclaim_is_cut_off(self):
-        """스스로 정한 시간을 넘겨도 끝나지 않으면 끊고 이어 간다 — 한 줄이다."""
-        head, said = self.start(script=self.broken_copy("import time; time.sleep(600)", BUDGET_S=1.0, REMOVE_S=0.5, COMMAND_S=0.1))
-        self.assertTrue(head.startswith("거두기 — 이상: "), head)
+        """스스로 정한 시간을 넘겨도 끝나지 않으면 끊고 이어 간다 — 한 줄이다. 그때까지 낸 줄은 보이고, 그 뒤는 모른다고 한다."""
+        head, said = self.start(script=self.broken_copy(
+            "print('지움 — /x/가', flush=True); import time; time.sleep(600)", BUDGET_S=1.0, REMOVE_S=0.5, COMMAND_S=0.1))
+        self.assertTrue(head.startswith("거두기 — 이상: ") and "모른다" in head and "못했다" not in head, head)
+        self.assertNotIn("종료 코드", head)   # 끊은 것에는 종료 코드가 없다
+        self.assertIn("지움 — /x/가", said)
         self.assertEqual(len([ln for ln in said if "1.8초 안에 끝나지 않아" in ln]), 1, said)
+
+    def test_headline_says_no_more_than_is_known(self):
+        """아무 줄도 없이 끝났거나 도중에 죽었으면 거둔 것이 있는지 모른다."""
+        for end in ("sys.exit(0)", "os.kill(os.getpid(), 9)", "print('지움 — /x/가'); sys.exit(4)"):
+            with self.subTest(end=end):
+                head, _said = self.start(script=self.broken_copy(end))
+                self.assertTrue(head.startswith("거두기 — 이상: ") and "모른다" in head, head)
 
     def test_unreadable_ledger_after_reclaim_does_not_stop_sync(self):
         """거두는 사이에 장부가 읽히지 않게 됐다 — 자원 줄을 맞추지 못한 까닭 한 줄이고, 장부는 그대로다."""
@@ -962,7 +972,7 @@ class Reclaim(SyncRepo):
         good, bad = path.read_bytes(), b"\xff\xfe not a ledger"
         self.addCleanup(path.write_bytes, good)
         head, said = self.start(script=self.broken_copy("print('거둘 것 없음'); open(%r, 'wb').write(%r); sys.exit(0)" % (str(path), bad)))
-        self.assertTrue(head.startswith("거두기 — 이상: "), head)
+        self.assertTrue(head.startswith("거두기 — 이상: 거둘 것 없음"), head)
         self.assertEqual(len([ln for ln in said if "자원 줄을 맞추지 못했다" in ln]), 1, said)
         self.assertEqual(path.read_bytes(), bad)
 

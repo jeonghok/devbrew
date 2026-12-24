@@ -3711,6 +3711,26 @@ class AtStart(Seats):
         self.assertEqual((len(said), str(wt) in said[0]), (1, True), said)
         self.assertEqual((self.resources(), self.agents(), self.owners()), before)
 
+    def test_adopt_goes_on_after_a_seat_it_cannot_read(self):
+        """한 자리에서 오류가 나도 앞서 모은 까닭과 뒤의 자리를 잃지 않는다."""
+        first, second, third, hidden = (self.wt("%s/agent-%s" % (self.HOME, n)) for n in ("a1", "a2", "a3", "a4"))
+        self.own(first, epic="rm/A1", purpose="qg 리뷰", created="언제인지 모름")
+        link = self.t / "링크"
+        link.symlink_to(self.w)
+        listed = str(link / self.HOME / "agent-a2")
+        (self.w / ".git" / "worktrees" / "agent-a2" / "gitdir").write_text(listed + "/.git\n", encoding="utf-8")   # 링크를 지나는 표기
+        box = self.t / "닫힌 폴더"
+        box.mkdir()
+        sh(self.w, "worktree", "move", str(hidden), str(box / "agent-a4"))
+        self.rows_only(*("a%d · A1 · 구현 · - · t" % n for n in (1, 2, 3)))
+        box.chmod(0)   # 다른 워크트리의 자리를 확인할 수 없다
+        self.addCleanup(box.chmod, 0o755)
+        said = self.adopt()
+        self.assertEqual([str(first) in said[0], listed in said[1], len(said)], [True, True, 2], said)
+        self.assertEqual([r[1] for r in self.resources()], [str(third)])
+        self.assertEqual(self.owners()["agent-a3"]["purpose"], "구현")
+        self.assertNotIn("agent-a2", self.owners())
+
     def test_adopt_names_the_work_that_keeps_the_seat(self):
         """한 자리를 여러 줄이 가리키면 거두기가 지우지 않을 일로 적는다."""
         for n, works in enumerate((("qg 리뷰", "구현"), ("구현", "qg 리뷰"), ("qg 리뷰", "조사"), ("조사", "계획 2"))):
@@ -3779,16 +3799,22 @@ class AtStart(Seats):
         folder = Path(self.pair("a1"))
         folder.rmdir()
         before = self.resources()
+        last = "sys.exit(L.main(sys.argv[4:]))"
+        self.assertEqual(LEDGER_CHILD.count(last), 1)
+        code = LEDGER_CHILD.replace(last, "print(L.settle_resources(*sys.argv[4:]))")
         fd = os.open(str(L.mpath(self.w, RM).parent), os.O_RDONLY)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
-            code = "import sys; sys.path.insert(0, sys.argv[1]); import conductor_ledger as L; print(L.settle_resources(*sys.argv[2:]))"
-            p = subprocess.Popen([sys.executable, "-c", code, str(SCRIPTS), str(self.w), RM, SID], stdout=subprocess.PIPE, encoding="utf-8")
-            time.sleep(2.5)   # 판정을 마치고 잠금을 기다린다
+            p = subprocess.Popen([sys.executable, "-c", code, str(SCRIPTS), "600", "say", str(self.w), RM, SID], encoding="utf-8",
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            self.assertEqual(p.stderr.readline(), "ready\n")
+            p.stdin.write("\n")
+            p.stdin.flush()
+            self.assertEqual(p.stderr.readline(), "waiting\n")   # 판정을 마치고 장부를 고치려 한다
             folder.mkdir()
         finally:
             os.close(fd)
-        self.assertEqual((p.communicate()[0], p.returncode), ("[]\n", 0))
+        self.assertEqual(p.communicate() + (p.returncode,), ("[]\n", "", 0))
         self.assertEqual(self.resources(), before)
 
     def test_only_the_holder_writes(self):

@@ -6,6 +6,7 @@
 """
 import json
 import os
+import select
 import shutil
 import subprocess
 import sys
@@ -1779,6 +1780,46 @@ class LeftoverTests(SweepCase):
                 wt = rig.agent("a1", tmp=tmp)
                 rig.meanwhile("git -C '%s' worktree remove '%s'" % (rig.repo, wt), nth=nth)
                 self.assertEqual(rig.sweep(), (0, ["지움 — 임시 폴더 %s" % tmp, "기록 뺌 — agent-a1"]))
+
+    def test_removals_are_told_as_they_happen(self):
+        """도중에 끊겨도 이미 지운 것의 줄은 나와 있다. 끝까지 돈 거두기가 내는 줄은 같다."""
+        rig = self.rig
+        tmp, go = rig.tmp_dir("a1"), rig.t / "go"
+        first, second, stays = rig.agent("a1", tmp=tmp), rig.agent("a2"), rig.agent("a3", purpose="구현")
+        wait = "for _ in $(seq 1 300); do [ -e '%s' ] && break; sleep 0.1; done" % go
+        for n in range(1, 12):   # 첫 워크트리와 그 짝이 없어진 뒤의 첫 부름에서 기다린다
+            Path("%s.%d" % (rig.hc_ls, n)).write_text("if [ ! -e '%s' ] && [ ! -e '%s' ]; then %s; fi" % (first, tmp, wait), encoding="utf-8")
+        p = subprocess.Popen([sys.executable, str(SCRIPTS / "reclaim.py"), "sweep", "--repo", str(rig.repo)],
+                             env=rig.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        for undo in (p.stderr.close, p.stdout.close, p.wait, p.kill):
+            self.addCleanup(undo)
+        told = b""
+        want = "지움 — %s\n지움 — 임시 폴더 %s\n" % (first, tmp)
+        while len(told) < len(want.encode("utf-8")) and select.select([p.stdout], [], [], 20)[0]:
+            chunk = os.read(p.stdout.fileno(), 65536)
+            if not chunk:
+                break
+            told += chunk
+        self.assertEqual((told.decode("utf-8"), second.exists(), go.exists()), (want, True, False))
+        go.write_text("", encoding="utf-8")
+        out, err = p.communicate(timeout=90)
+        self.assertEqual((p.returncode, err.decode("utf-8")), (0, ""))
+        rest = out.decode("utf-8").splitlines()
+        self.assertEqual(rest[0], "지움 — %s" % second)
+        self.assertTrue(len(rest) == 2 and rest[1].startswith("남김 — ") and rest[1].endswith(": %s" % stays), rest)
+
+    def test_reader_that_leaves_does_not_stop_the_removal(self):
+        """읽는 쪽이 먼저 닫아도 시작한 정리는 짝과 기록까지 끝낸다."""
+        rig = self.rig
+        tmps = [rig.tmp_dir(n) for n in ("a1", "a2")]
+        seats = [rig.agent(n, tmp=t) for n, t in zip(("a1", "a2"), tmps)]
+        p = subprocess.Popen([sys.executable, str(SCRIPTS / "reclaim.py"), "sweep", "--repo", str(rig.repo)],
+                             env=rig.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        p.stdout.close()
+        p.stdout = None
+        p.communicate(timeout=90)
+        self.assertEqual([x.exists() for x in seats + tmps], [False] * 4)
+        self.assertEqual([k for wt in seats for k in rig.owner_keys(wt.name)], [])
 
     def two_at_once(self):
         """진짜 `sweep` 둘을 겹쳐 돌린다 — 둘 다 남긴 것이 없다."""
