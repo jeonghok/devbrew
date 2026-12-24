@@ -1930,7 +1930,7 @@ PR #508 이 더한 리더 모델 글(AC:218 · 302 의 `--leader` 와 그 주석
 | `test_synthesize_ask_line.sh` 「질문 줄 짝: blocking / optional 줄의 수와 같다」(46 · 47행) — #276 | 2 합침 | 막는 지적 수와 제안 수의 두 줄이 맞는지 본다 | `test_synthesize_findings.sh` 「K-4 — blocking · optional 줄」 | 아니다 |
 | `test_synthesize_ask_line.sh` 「degrade 가 없으면 꼬리가 없다」(49행) · 「괄호 속 요약은 싣지 않는다」(80행) · 「「지적 없음」이라고 말하지 않는다」(151행) · 「보조 입력만 죽은 degrade 에는 …」(163행) — #276 | 1 지움 | 그 줄에 없어야 할 글이 없는지 본다. 줄이 없어져 무엇이 와도 통과한다 | 151행의 남는 사실: `test_plain_synth_output.sh` 「#2: 주 입력 사망의 첫 줄에 「지적 없음」이 없다」. 163행의 남는 사실: 같은 파일 「R16: 막지 않는 경고도 첫 줄에 말한다」 | 아니다 |
 | `test_synthesize_ask_line.sh` 「전제: …」 준비물 확인(50 · 90 · 110 · 119 · 127 · 150 · 156행) — #276 | 1 지움 | 위 확인들의 입력이 뜻대로 만들어졌는지 본다. 떠받치던 확인이 사라진다 | — | 아니다 |
-| `test_synthesize_ask_line.sh` 「전제: 표의 첫 행이 a.py:2 다」(78행) — #276 | 1 지움 | 심각도와 파일이 같으면 줄 번호가 앞선 지적이 표에서 먼저인지 본다. 지우면 줄 번호 차례를 보는 확인이 없어진다(물음 3) | 열어 봤다 — 일부만 겹친다: `test_synthesize_findings.sh` 「정렬 — CRITICAL · IMPORTANT · SUGGESTION 순」 은 심각도만, `test_synthesize_lowered.py` 의 `test_numbering_follows_input_order_not_table_order` 는 파일 차례만 본다 | 아니다 |
+| `test_synthesize_ask_line.sh` 「전제: 표의 첫 행이 a.py:2 다」(78행) — #276 | 2 합침 — `test_synthesize_findings.sh` 로 옮긴다. 준비물(70 – 73행의 지적 넷과 재비판 답)을 함께 옮기되 `plain:` 키와 `질문 줄:` 확인은 가져가지 않는다. 이름은 「정렬 — 심각도와 파일이 같으면 줄 번호가 앞선 것이 먼저」 | 심각도와 파일이 같으면 줄 번호가 앞선 지적이 표에서 먼저인지 본다. 뜻이 다 남는다 | 열어 봤다 — 일부만 겹친다: `test_synthesize_findings.sh` 「정렬 — CRITICAL · IMPORTANT · SUGGESTION 순」 은 심각도만, `test_synthesize_lowered.py` 의 `test_numbering_follows_input_order_not_table_order` 는 파일 차례만 본다 | 아니다 |
 | `test_synthesize_ask_line.sh` 「질문 줄: 80자는 …」 · 「81자는 …」 · 「요약은 80자에서 …」 · 「200자 …」 · 「줄바꿈과 겹친 공백을 접는다」(91 · 92 · 94–98 · 99 · 104행) — #273 | 1 지움 | 그 줄의 요약을 80자에서 자르고 줄바꿈을 접는지 본다. 자르는 함수가 없어졌다. 표에는 요약이 자르지 않고 실린다 | — | 아니다 |
 | `test_synthesize_ask_line.sh` 「질문 줄: 판정 degrade …」 꼬리(111 · 112 · 120 · 126행) — #276 | 1 지움 | 그 줄 끝에 경고 수가 붙는지 본다. 경고 본문(「판정 degrade」 블록)은 그대로 나온다 | 남는 사실: `test_plain_synth_output.sh` 「R16: 그 경고의 본문(degrade 공시)이 아래에 있다(양성 짝)」 | 아니다 |
 | `test_synthesize_ask_line.sh` 「판정 꼬리: 마지막 줄은 qg-verdict-args: 다」(140행) — #276 | 2 합침 | 판정 펜스가 붙여 쓰는 인자 줄이 출력의 마지막 줄인지 본다 | `test_synthesize_findings.sh` 「--verdict-args — 막는 지적 하나면 마지막 줄이 리뷰 축 인자 줄」 — 같은 `--emit-verdict --verdict-args` 로 마지막 줄 전체를 등호로 본다(`--angles` 만 없다) | 아니다 |
@@ -2069,30 +2069,29 @@ assert_not_grep "$(cat "$SKILL" "$REF")" 'Gate scope|Runtime scope|Runtime resol
 
 | 과제 | 1 지움 | 2 합침 | 4 줄임 | 고침 | 합 |
 |---|---|---|---|---|---|
-| 2 | 26 | 10 | 2 | 9 | 47 |
+| 2 | 25 | 11 | 2 | 9 | 47 |
 | 3 | 6 | 5 | 15 | 35 | 61 |
 | 4 | 1 | 0 | 3 | 13 | 17 |
-| 합 | 33 | 15 | 20 | 57 | 125 |
+| 합 | 32 | 16 | 20 | 57 | 125 |
 
 ### 표에서 따로 볼 것
 
 **통째로 지우는 파일**
 
-- `test_synthesize_ask_line.sh` — `질문 줄:` 만 보던 파일이다. 「판정 줄이 인자 줄 바로 앞」(141행)만 `test_synthesize_findings.sh` 로 옮기고 나머지는 지움이거나 다른 테스트가 지킨다(표의 그 파일 행들). 이 파일의 `# guards:` 가 대던 `synthesize_findings.py` 와 `tests/lib/recritic_fixture.sh` 는 `test_plain_synth_output.sh` · `test_plain_field_path.sh` 가 계속 댄다.
+- `test_synthesize_ask_line.sh` — `질문 줄:` 만 보던 파일이다. 「판정 줄이 인자 줄 바로 앞」(141행)과 「줄 번호가 앞선 지적이 먼저」(78행)만 `test_synthesize_findings.sh` 로 옮기고 나머지는 지움이거나 다른 테스트가 지킨다(표의 그 파일 행들). 이 파일의 `# guards:` 가 대던 `synthesize_findings.py` 와 `tests/lib/recritic_fixture.sh` 는 `test_plain_synth_output.sh` · `test_plain_field_path.sh` 가 계속 댄다.
 
 **상대 없이 사라지는 확인**(승인할 때 볼 것 — 표의 「1 지움」 가운데 남는 사실을 지키는 다른 확인이 없는 것)
 
 - 이 skill 의 질문 틀이 하나뿐이다(`test_plain_qg_templates.sh` 25행 — 「2 합침」 이지만 전혀 새로운 질문이 본문에 더해지는 것은 이제 수로 잡히지 않는다).
 - 질문의 선택지와 머리글이 옛 영어 글자가 아니다(`test_plain_qg_templates.sh` 28 · 29행). 판정 제목에 반복 번호가 없다(31 · 32행).
 - 완료 보고 · 비평 보고의 첫 문장 꼴과 「수를 되풀이하지 않는다」(`test_plain_qg_templates.sh` 40 · 41 · 73행).
-- 같은 파일이면 줄 번호가 앞선 지적이 표에서 먼저다(`test_synthesize_ask_line.sh` 78행 — 질문 줄 확인의 전제로 있던 것이다. 「끝의 물음」 1).
 - 지금 본문의 질문 틀을 측정 도구가 상태 줄로 센다(`tools/plain-language/test_measure_output.py` 의 `test_live_qg_question_templates_count_as_status` — 본문에 질문 틀이 하나도 남지 않는다).
 - `plain` 의 형식 · 전달 · 물려받기 · 화면 순서를 보던 확인 전부(칸이 없어진다).
 
 **설계의 어림 판정과 달라진 곳**
 
 - `test_plain_field_path.sh`: 설계는 「남길 사실 셋」 을 들었다. 표는 넷을 더 남긴다 — 리뷰어가 쓴 글의 세로줄 · 줄바꿈이 지적 표를 깨지 않는다(173 · 177 · 178행, 입력을 `plain` 에서 `summary` 로 옮긴다 — 믿지 않는 입력의 검증이라 보안 갈래로 봤다), 재비판자에게 `plain` 이 가지 않는다(55 – 57행, 손대지 않는다), 요약이 다른 둘을 합치면 먼저 온 쪽 요약이 남는다(198 · 200행), 옛 리뷰어가 `plain` 을 내도 그 지적이 표에 있다(50 · 73행 — 입력의 `plain` 을 그대로 둔다).
-- `test_synthesize_ask_line.sh`: 설계대로 지우되, 판정 꼬리의 차례 확인 하나(141행)는 다른 테스트가 일부만 봐서 `test_synthesize_findings.sh` 로 옮긴다.
+- `test_synthesize_ask_line.sh`: 설계대로 지우되, 판정 꼬리의 차례 확인(141행)과 줄 번호 차례 확인(78행)은 다른 테스트가 일부만 봐서 `test_synthesize_findings.sh` 로 옮긴다.
 - 설계의 표에 이름이 없던 파일(계획이 실제로 무는지 확인하라고 한 것 포함): `test_artifact_slots.sh` · `test_code_recritic_frontmatter.sh` · `test_detector_failure_e2e.sh` · `test_pipeline_verdict_wiring.sh` · `test_review_scope_composition.sh` · `test_skill_run_contract.sh` · `test_slot_files.sh` · `test_topic_scope_wiring.sh` · `harness/test_skill_orchestration_behavior.sh` · `plugins/spec-distill/tests/test_qg_review_reference.sh`.
 - 설계의 표에 있었지만 고칠 것이 없는 파일: `shared/tests/test_switch_tables.sh` · `shared/tests/test_model_tier_sites.sh` · `test_plain_synth_output.sh` · `test_plain_readme.sh` · `plugins/spec-distill/tests/test_codex_findings_to_yaml.py`(고친 사본에서 모두 통과했다). 「추천을 달지 않는다」 를 보는 확인(`test_e2e_docs.sh` 380 – 387행 · `test_switch_tables.sh` 절 E2)은 그 문장을 글자 그대로 남겼으므로 손대지 않는다.
 
@@ -2593,7 +2592,7 @@ Expected: 경고 없이 끝난다. 경고가 나오면 고치지 않고 그 줄�
 
 자리 표에서 스스로 가르지 못한 행은 없다(다섯 줄로 가르지 못했거나 알리는 내용을 빼는 편이 나아 보인 자리 0건). 물음은 테스트 쪽 하나다.
 
-1. **줄 번호 차례를 보는 확인을 지워도 되는가.** `test_synthesize_ask_line.sh` 78행(「전제: 표의 첫 행이 a.py:2 다」)은 심각도와 파일이 같은 지적 가운데 줄 번호가 앞선 것이 표에서 먼저인지 본다. `질문 줄:` 확인의 전제로 있던 것이라 그 파일과 함께 지워지는데, 같은 것을 보는 다른 확인이 없다(심각도 차례와 파일 차례를 보는 확인은 있다). 테스트 표는 「1 지움」 으로 적었다. 남기려면 그 확인과 준비물(지적 넷)을 `test_synthesize_findings.sh` 로 옮긴다 — 답이 「옮긴다」 면 과제 2 가 그렇게 하고 표의 그 행을 「2 합침(옮김)」 으로 고친다.
+1. **줄 번호 차례를 보는 확인을 지워도 되는가.** `test_synthesize_ask_line.sh` 78행(「전제: 표의 첫 행이 a.py:2 다」)은 심각도와 파일이 같은 지적 가운데 줄 번호가 앞선 것이 표에서 먼저인지 본다. `질문 줄:` 확인의 전제로 있던 것이라 그 파일과 함께 지워지는데, 같은 것을 보는 다른 확인이 없다(심각도 차례와 파일 차례를 보는 확인은 있다). 테스트 표는 「1 지움」 으로 적었다. 남기려면 그 확인과 준비물(지적 넷)을 `test_synthesize_findings.sh` 로 옮긴다 — **답(2026-12-24): 옮긴다.** 리더가 정해 테스트 표 승인 질문에서 알렸고 표의 그 행을 고쳤다.
 
 ### 설계에 없던 결정
 
