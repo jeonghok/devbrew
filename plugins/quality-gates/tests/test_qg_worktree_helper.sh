@@ -308,7 +308,13 @@ if [ -d "$C" ]; then
   assert_eq "$(cd "$REPO" && "$WT" own-paths abcdefgh1234)" ".claude/worktrees/qg-codex-abcdefgh-0a1b2c3d
 .claude/worktrees/qg-codex-abcdefgh-ffffffff" "own-paths 가 이 세션의 복사본을 한 줄씩 낸다"
   assert_eq "$(cd "$REPO" && "$WT" own-paths zzzzzzzz)" "" "다른 세션의 own-paths 에는 없다"
+  # 테스트가 남긴 읽기 전용 폴더가 있어도 지운다. 링크로 이은 원본 폴더의 권한은 그대로다
+  mkdir -p "$C/ro/shut/in"; : > "$C/ro/shut/in/f"; ln -s "$REPO/node_modules/m" "$C/ro/ext"
+  chmod 000 "$C/ro/shut/in"; chmod 500 "$C/ro/shut" "$C/ro"
+  chmod 500 "$REPO/node_modules/m" "$REPO/node_modules"; perms=$(ls -ld "$REPO/node_modules" "$REPO/node_modules/m")
   (cd "$REPO" && "$WT" remove "$C")
+  assert_eq "$(ls -ld "$REPO/node_modules" "$REPO/node_modules/m")" "$perms" "이은 폴더의 권한을 바꾸지 않는다"
+  chmod 700 "$REPO/node_modules" "$REPO/node_modules/m"
   [ ! -e "$C" ] && [ -f "$REPO/node_modules/m/i.js" ] && [ -f "$REPO/pkg/node_modules/p.js" ] \
     && ok "링크만 지워졌다" || no "복사본이 남았거나 원본이 지워졌다"
   # git 이 놓친 복사본 — rm -rf 갈래도 링크를 따라가지 않는다

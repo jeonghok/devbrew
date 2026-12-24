@@ -422,6 +422,8 @@ case "${1:-}" in
     [[ -d "$target_real" ]] || exit 0  # idempotent
     holds_branch "$target_real" && die "브랜치를 쥔 worktree 라 지우지 않는다: $target"
     t_admin=$(ws_admin_name "$target_real") || t_admin=""   # 지우기 전에 관리 이름을 잡아 둔다
+    # 테스트나 모듈 캐시가 남긴 읽기 전용 폴더는 그대로는 지워지지 않는다. find 는 링크를 따라가지 않으므로 이은 폴더는 건드리지 않는다
+    find "$target_real" -type d -user "$(id -u)" ! -perm -700 -exec chmod u+rwx {} \; 2>/dev/null
     git worktree remove --force --force "$target_real" 2>/dev/null \
       || rm -rf -- "$target_real" \
       || die "rm -rf fallback also failed: $target"  # fallback when git lost track

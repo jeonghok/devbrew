@@ -32,12 +32,18 @@ from pathlib import Path
 
 HERE = Path(os.path.abspath(__file__)).parent   # 링크를 풀지 않는다 — 부른 플러그인의 scripts/
 COMMAND_TIMEOUT = 60   # 바깥 명령 하나에 주는 초
+COPY_TIMEOUT = 540     # 복사본을 만들고 지우는 초. 큰 레포는 1분을 넘긴다
 RECORD_WAIT = 30       # 띄운 뒤 세션 기록을 기다리는 초
 CLOSE_WAIT = 30        # 창이 끝나기를 기다리는 초
 POLL = 0.3
 STALE_AFTER = 86400    # 다른 세션이 남긴 실행을 치우는 나이(초)
 TMP_BASE = os.path.realpath("/tmp")   # 전용 임시 폴더의 자리. codex 가 받지 않는 `*` · `?` · `[` 가 없고, 지울 때 자리를 견줄 수 있다
+HC_MISSING = "herdr-core 의 hc 명령이 없다. 설치: https://github.com/herdrdev/herdr-core"
 FAKE_SERVER = '{command="/usr/bin/false",enabled=false}'
+
+
+def say(text: str) -> None:
+    print("[codex-review] " + text, file=sys.stderr)
 
 
 class Stop(Exception):
@@ -145,7 +151,7 @@ def tests_disabled() -> bool:
     return os.environ.get("DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST", "0") == "1"
 
 
-def _run(argv: list, cwd: str, env: dict):
+def _run(argv: list, cwd: str, env: dict, timeout: float = 0):
     """(종료 코드, 표준 출력, 표준 오류). 띄우지 못했거나 제한 시간을 넘기면 None 이고, 딸린 프로세스까지 끝낸다."""
     try:
         proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -154,7 +160,7 @@ def _run(argv: list, cwd: str, env: dict):
         return None
     ended = False
     try:
-        out, err = proc.communicate(timeout=COMMAND_TIMEOUT)
+        out, err = proc.communicate(timeout=timeout or COMMAND_TIMEOUT)
         ended = True
         return proc.returncode, out, err
     except subprocess.TimeoutExpired:
@@ -172,12 +178,10 @@ def _run(argv: list, cwd: str, env: dict):
 
 def codex_profile(repo: Path, codex_home: Path) -> str:
     """사용자가 고른 codex 프로필의 이름. 고르지 않았거나 쓸 수 없으면 빈 글이고, 쓸 수 없는 까닭은 stderr 에 낸다."""
-    def say(text):
-        print("[codex-review] codex_profile " + text, file=sys.stderr)
     done = _run([sys.executable, str(HERE / "model_tier.py"), "codex-profile", "--root", str(repo)],
                 str(repo), {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
     if done is None:
-        say("을 읽지 못해 -p 없이 돈다")
+        say("codex_profile 을 읽지 못해 -p 없이 돈다")
         return ""
     code, out, err = done
     name = out.decode("utf-8", "replace").strip()
@@ -186,7 +190,7 @@ def codex_profile(repo: Path, codex_home: Path) -> str:
         why = [re.sub(r"^\[[^]]*\] ", "", line) for line in err.decode("utf-8", "replace").splitlines() if line.strip()]
         why = [line for line in why if code != 1 or not line.startswith("값의 출처:")]
         if why or code != 1:
-            say("을 읽지 못해 -p 없이 돈다 — " + (" · ".join(why) or "종료 코드 %d" % code))
+            say("codex_profile 을 읽지 못해 -p 없이 돈다 — " + (" · ".join(why) or "종료 코드 %d" % code))
         return ""
     if not re.fullmatch(r"[A-Za-z0-9_-]+", name):   # 정규식과 경로에 넣지 않는다(runner_common.sh 와 같다)
         return name
@@ -196,10 +200,10 @@ def codex_profile(repo: Path, codex_home: Path) -> str:
         old = ""
     if re.search(r'^[^\S\n]*\[profiles\.("?)%s\1\][^\S\n]*(#.*)?$' % name, old, re.M):
         # 옛 칸이 남아 있으면 codex 는 -p 를 거부하고 뜨지 않는다
-        say("%s 이 config.toml 의 옛 칸에 있어 -p 없이 돈다 — 설정을 %s.config.toml 로 옮긴다" % (name, codex_home / name))
+        say("codex_profile %s 이 config.toml 의 옛 칸에 있어 -p 없이 돈다 — 설정을 %s.config.toml 로 옮긴다" % (name, codex_home / name))
         return ""
     if not (codex_home / (name + ".config.toml")).exists():
-        say("%s 이 codex 설정에 없어 codex 기본 설정으로 돈다 — %s.config.toml 을 만든다" % (name, codex_home / name))
+        say("codex_profile %s 이 codex 설정에 없어 codex 기본 설정으로 돈다 — %s.config.toml 을 만든다" % (name, codex_home / name))
     return name
 
 
@@ -274,7 +278,7 @@ def mcp_off_args(codex: str, args: list, env: dict) -> list:
         """켜진 서버의 이름. 설정 오류면 None."""
         done = _ask(codex, args + extra, ["mcp", "list", "--json"], env)
         if done is None:
-            raise Stop("mcp_unreadable", "codex mcp list 가 돌지 않았다")
+            raise Stop("mcp_unreadable", "codex mcp list 가 끝까지 돌지 않았다")
         if done[0] != 0:
             return None
         try:
@@ -365,7 +369,7 @@ def preflight(codex: str, run: Run, args: list, denied: list, env: dict) -> None
     def results(done, names, who):
         """{이름: 됐나}. 시험 하나에 줄 하나가 정확히 있어야 한다."""
         if done is None or done[0] != 0:
-            raise differ(who + " 시험이 돌지 않았다")
+            raise differ(who + " 시험이 끝까지 돌지 않았다")
         lines = done[1].decode("utf-8", "replace").splitlines()
         if sorted(lines) != sorted(n + ("=ok" if n + "=ok" in lines else "=blocked") for n in names):
             raise differ(who + " 시험의 출력을 읽지 못했다")
@@ -414,10 +418,6 @@ def preflight(codex: str, run: Run, args: list, denied: list, env: dict) -> None
             raise differ("%s %s: %s" % (how, target, "막히지 않았다" if held[name] else "막혔다"))
 
 
-def say(text: str) -> None:
-    print("[codex-review] " + text, file=sys.stderr)
-
-
 def _write(path: Path, text: str) -> None:
     """옆에 쓴 뒤 바꿔 넣는다 — 중간에 죽어도 반쯤 쓰인 파일이 남지 않는다."""
     handle, temp = tempfile.mkstemp(prefix=".codex-review-", dir=str(path.parent))
@@ -447,6 +447,14 @@ def _state_path(run: Run) -> Path:
 
 def _save(run: Run) -> None:
     _write(_state_path(run), json.dumps(asdict(run), indent=1) + "\n")
+
+
+def _note(run: Run) -> None:
+    """치우는 길에서 상태를 적는다. 적지 못해도 치우기를 막지 않는다 — 다시 치워도 탈이 없다."""
+    try:
+        _save(run)
+    except OSError as exc:
+        say("상태 파일을 쓰지 못했다 — %s: %s" % (_state_path(run), exc.strerror))
 
 
 def _tmp_path(run_id: str) -> str:
@@ -503,6 +511,7 @@ def _remove_tmp(run: Run) -> None:
     info = os.lstat(run.tmp)
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid():
         raise OSError("내가 만든 폴더가 아니다")
+    os.chmod(run.tmp, 0o700)
     for base, dirs, _ in os.walk(run.tmp):   # 테스트가 남긴 읽기 전용 폴더는 그대로는 지워지지 않는다
         for path in (os.path.join(base, d) for d in dirs):
             if not os.path.islink(path):
@@ -515,7 +524,7 @@ def close_run(run: Run, now: bool) -> str:
     places = "창 %s · 복사본 %s" % (run.window, run.copy)
     hc = shutil.which("hc")
     if not hc:
-        raise Stop("window_alive", "hc 가 없어 창이 끝났는지 알 수 없다 — " + places)
+        raise Stop("window_alive", "창이 끝났는지 알 수 없다 — %s\n%s" % (places, HC_MISSING))
     _hc(hc, "kill", run.window)
     limit = time.monotonic() + CLOSE_WAIT
     while _window(hc, run) not in ("finished", "gone"):
@@ -526,35 +535,68 @@ def close_run(run: Run, now: bool) -> str:
     if _window(hc, run) != "gone":
         raise Stop("cleanup_failed", "끝난 창을 목록에서 지우지 못했다 — " + places)
     if os.path.lexists(run.copy):   # 상태 파일이 적은 폴더에서 git 을 부르지 않는다 — 레포가 심은 git 설정이 돌 수 있다
-        done = _run(["bash", str(HERE / "qg-worktree.sh"), "remove", run.copy], os.getcwd(), dict(os.environ))
+        done = _worktree("remove", run.copy)
         if os.path.lexists(run.copy):
-            raise Stop("cleanup_failed", "복사본을 지우지 못했다: %s\n%s" % (run.copy, _tail(done)))
+            raise Stop("cleanup_failed", "복사본을 지우지 못했다: %s\n%s%s" % (run.copy, _why(done), _other_repo(run)))
     try:
         _remove_tmp(run)
     except OSError as exc:
         raise Stop("cleanup_failed", "임시 폴더를 지우지 못했다: %s (%s)" % (run.tmp, exc.strerror or exc)) from exc
     run.closed = True
-    _save(run)
+    _note(run)
     return "closed"
 
 
-def _tail(done) -> str:
-    return done[2].decode("utf-8", "replace").strip() if done else "명령이 돌지 않았다"
+def _worktree(*words: str):
+    return _run(["bash", str(HERE / "qg-worktree.sh"), *words], os.getcwd(), dict(os.environ), COPY_TIMEOUT)
+
+
+def _why(done) -> str:
+    if done is None:
+        return "qg-worktree.sh 를 띄우지 못했거나 %d초 안에 끝나지 않았다" % COPY_TIMEOUT
+    return done[2].decode("utf-8", "replace").strip()
+
+
+def _other_repo(run: Run) -> str:
+    """`remove` 는 그 복사본을 만든 레포에서만 듣는다. 지금 폴더가 다른 레포면 어디서 불러야 하는지."""
+    owner = run.copy.rpartition("/.claude/worktrees/")[0]
+    try:
+        here = os.path.realpath(str(project_roots(Path.cwd())[0]))
+    except Stop:
+        here = ""
+    return "" if here == owner else "\n복사본이 놓인 레포에서 불러야 지워진다: " + owner
 
 
 def _close_leftovers(run_dir: Path) -> None:
     """이 리뷰의 앞 실행은 모두 닫는다. 다른 세션의 것은 하루가 넘었을 때만 닫고, 닫지 못하면 알리고 넘어간다."""
-    for run in load_runs(run_dir):
-        if not run.closed:
-            close_run(run, True)
+    problem = None
+    for path in _state_files(run_dir):   # 하나가 깨졌거나 닫히지 않아도 나머지 창은 닫는다
+        try:
+            run = _load_run(path)
+            if not run.closed:
+                close_run(run, True)
+        except Stop as exc:
+            problem = problem or exc
+    if problem:
+        raise problem
+    old = []
     for folder in run_dir.parent.parent.glob("*/" + glob.escape(run_dir.name)):
         for path in _state_files(folder) if folder != run_dir else []:
             try:
                 run = _load_run(path)
                 if not run.closed and time.time() - run.started_at > STALE_AFTER:
-                    close_run(run, True)
-            except (Stop, OSError) as exc:
-                say("다른 세션이 남긴 실행을 치우지 못했다 — %s: %s" % (path, exc))
+                    old.append(run)
+            except Stop as exc:
+                say("다른 세션이 남긴 실행을 읽지 못했다 — %s" % exc)
+    old.sort(key=lambda run: run.started_at)
+    for i, run in enumerate(old):
+        try:
+            close_run(run, True)
+        except (Stop, OSError) as exc:   # 부른 쪽의 시간을 다 쓰지 않게 여기서 멈춘다
+            say("다른 세션이 남긴 실행을 치우지 못했다 — %s: %s" % (_state_path(run), exc))
+            if old[i + 1:]:
+                say("그래서 이것도 이번에는 치우지 않았다 — " + " · ".join(run.window for run in old[i + 1:]))
+            return
 
 
 def _find_codex(project: Path) -> str:
@@ -630,7 +672,7 @@ def _launch(args, run_dir: Path) -> Run:
     codex = _find_codex(project)
     hc = shutil.which("hc")
     if not hc:
-        raise Unavailable("hc_missing", "herdr-core 의 hc 명령이 없다. 설치: https://github.com/herdrdev/herdr-core")
+        raise Unavailable("hc_missing", HC_MISSING)
     try:
         prompt = Path(args.prompt).read_bytes().decode("utf-8")
     except (OSError, ValueError) as exc:
@@ -652,10 +694,9 @@ def _launch(args, run_dir: Path) -> Run:
     _save(run)   # 무엇이든 만들기 전에 적는다 — 여기서 죽어도 다음 `start` 가 치울 수 있다
     try:
         links = [word for path in args.link for word in ("--link", path)]
-        done = _run(["bash", str(HERE / "qg-worktree.sh"), "create-codex", args.commit, args.session, run_id] + links,
-                    str(project), dict(os.environ))
+        done = _worktree("create-codex", args.commit, args.session, run_id, *links)
         if not done or done[0] != 0 or os.fsdecode(done[1]).splitlines()[-1:] != [run.copy]:
-            raise Stop("copy_failed", _tail(done))
+            raise Stop("copy_failed", _why(done))
         os.mkdir(run.tmp, 0o700)
         # 띄우기 전 확인도 띄울 때와 같은 환경 변수로 한다. HOME 은 hc 가 스스로 넣어 주므로 띄우는 줄에는 싣지 않는다
         given = {"PATH": os.environ.get("PATH", os.defpath), "TMPDIR": run.tmp, "CODEX_HOME": str(codex_home)}
@@ -677,7 +718,11 @@ def _launch(args, run_dir: Path) -> Run:
             if record:
                 break
             if time.monotonic() > limit:
-                raise Stop("no_record", "%s 아래에 이번 실행의 기록이 없다" % (codex_home / "sessions"))
+                why = "%s 아래에 이번 실행의 기록이 없다" % (codex_home / "sessions")
+                if not (codex_home / "auth.json").is_file():
+                    why += (". 로그인 파일도 없어 창에 로그인 화면이 떠 있었을 수 있다 — `printenv OPENAI_API_KEY | "
+                            "codex login --with-api-key` 나 `codex login` 을 한 번 하면 로그인이 저장된다")
+                raise Stop("no_record", why)
             time.sleep(POLL)
         applied = [limits_applied(context, run) for context in _contexts(record, run)]
         if not applied or not all(applied):   # 빈 목록을 「모두 같다」 로 읽지 않는다
@@ -686,11 +731,11 @@ def _launch(args, run_dir: Path) -> Run:
         _save(run)
         return run
     except BaseException as exc:
-        run.failed = _reason(exc)
+        run.failed = _reason(exc)   # 닫은 뒤에 함께 적는다 — 적지 못한다고 창을 남기지 않는다
         try:
-            _save(run)
             close_run(run, True)
         except (Stop, OSError) as left:
+            _note(run)
             say("띄우다 만 것을 치우지 못했다 — %s" % left)
         raise
 
@@ -704,14 +749,17 @@ def _reason(exc: BaseException) -> str:
 def start(args) -> int:
     out, run_dir = Path(os.path.abspath(args.out)), Path(os.path.realpath(args.run_dir))
     try:
+        kept = False
         try:   # 목록은 라운드마다 같은 자리라, 남아 있으면 이번 것으로 읽힌다
             out.unlink()
         except FileNotFoundError:
             pass
-        except OSError as exc:
-            raise Stop("out_not_cleared", str(out)) from exc
+        except OSError:
+            kept = True   # 앞 창을 닫은 뒤에 실패로 끝낸다
         run_dir.mkdir(parents=True, exist_ok=True)
         _close_leftovers(run_dir)
+        if kept:
+            raise Stop("out_not_cleared", str(out))
         if args.skip is not None:
             write_failure(out, args.skip)
             print("codex-review: SKIPPED")

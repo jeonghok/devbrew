@@ -401,7 +401,7 @@ class Preflight(Base):
 # 가짜 hc — 창을 파일 하나로 흉내 낸다. `run` 은 받은 codex 인자를 그대로 적용한 세션 기록을 만들고,
 # FAKE_CONTEXT 가 그 기록을 바꾼다("none" 이면 만들지 않는다). 오류의 꼴과 종료 코드는 hc 0.1.23 에서 봤다.
 FAKE_HC = r"""#!/usr/bin/env python3
-import datetime, json, os, re, sys
+import datetime, json, os, re, shutil, sys
 from pathlib import Path
 argv, top = sys.argv[1:], Path(os.environ["FAKE_HC_DIR"])
 with open(top / "log", "a", encoding="utf-8") as fh:
@@ -414,7 +414,7 @@ if argv[0] != "run":
     window = top / (argv[-1] + ".window")
     if not window.exists(): end(3, "not_found")
     state = window.read_text()
-    if argv[0] == "kill" and not os.environ.get("FAKE_STUCK"): state = "finished"; window.write_text(state)
+    if argv[0] == "kill" and os.environ.get("FAKE_STUCK", "none") not in argv[-1]: state = "finished"; window.write_text(state)
     if argv[0] == "rm":
         if state == "live": end(1, "live")
         window.unlink()
@@ -424,6 +424,8 @@ mode = os.environ.get("FAKE_RUN", "")
 if mode == "error": end(1, "spawn")
 name = argv[argv.index("--name") + 1]
 (top / (name + ".window")).write_text("live")
+if mode == "lock_run_dir": os.chmod(os.environ["FAKE_RUN_DIR"], 0o500)
+if mode == "drop_run_dir": shutil.rmtree(os.environ["FAKE_RUN_DIR"])
 change = json.loads(os.environ.get("FAKE_CONTEXT") or "{}")
 if change != "none":
     words = argv[argv.index("--") + 1:]
@@ -549,7 +551,7 @@ class Start(StartBase):
         pairs = [[a[i + 1] for i, w in enumerate(a) if w == "-c"] for a in (checked[:checked.index("sandbox")], words)]
         self.assertEqual(pairs[0], pairs[1])
         self.assertIn("mcp_servers.usersrv.enabled=false", pairs[1])
-        self.assertIn("never", words[words.index("-a") + 1])
+        self.assertEqual(words[words.index("-a") + 1], "never")
         self.assertEqual(Path(r.state["copy"]).name, "qg-codex-sess-123-" + r.state["run_id"])
         self.assertEqual((Path(r.state["copy"]) / "a.txt").read_text(), "x")
         self.assertFalse(r.state["closed"])
@@ -578,6 +580,35 @@ class Start(StartBase):
                 self.assert_failed(r, reason)
                 self.assertEqual((r.state["failed"], r.state["closed"], self.left()), (reason, True, []))
                 self.assertEqual(len(self.hc_calls("run")) - runs, 0 if codex else 1)
+
+    def test_a_state_that_cannot_be_written_does_not_keep_the_window(self):
+        self.addCleanup(lambda: self.run_dir.is_dir() and self.run_dir.chmod(0o755))
+        self.out = self.top / "findings.yaml"
+        for reason, context, how in (("limits_differ", {"network": "enabled"}, "lock_run_dir"), ("unexpected_error", {}, "lock_run_dir"),
+                                     ("limits_differ", {"network": "enabled"}, "drop_run_dir"), ("unexpected_error", {}, "drop_run_dir")):
+            with self.subTest(reason, how=how), mock.patch.dict(os.environ, {"FAKE_CONTEXT": json.dumps(context), "FAKE_RUN": how}):
+                self.put(self.out, self.STALE)
+                self.assert_failed(self.start(), reason)
+                self.assertEqual(self.left(), [])
+            if self.run_dir.is_dir():
+                self.run_dir.chmod(0o755)
+
+    def test_a_copy_cut_off_halfway_is_cleaned_up(self):
+        # 파일을 풀다가 멈추는 레포 — 제한 시간에 걸려 끊긴 `git worktree add` 는 복사본과 잠긴 등록을 남긴다
+        note = self.top / "smudged"
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(self.repo)]
+        self.put(self.repo / ".gitattributes", "z.txt filter=slow\n")
+        self.put(self.repo / "z.txt", "z")
+        for words in (["add", "-A"], ["commit", "-qm", "z"], ["config", "filter.slow.smudge", "touch '%s'; sleep 60" % note]):
+            subprocess.run(git + words, check=True)
+        self.put(self.out, self.STALE)
+        with mock.patch.object(self.cr, "COPY_TIMEOUT", 3):
+            r = self.start()
+        self.assertTrue(note.exists())
+        self.assert_failed(r, "copy_failed")
+        self.assertEqual((r.state["closed"], self.left(), self.hc_calls("run")), (True, [], []))
+        listed = subprocess.run(git + ["worktree", "list", "--porcelain"], stdout=subprocess.PIPE, check=True).stdout.decode("utf-8")
+        self.assertEqual(listed.count("worktree "), 1, listed)
 
     def test_nothing_starts_without_what_it_needs(self):
         blank, broken = self.put(self.top / "blank", " \n"), self.top / "broken"
@@ -732,6 +763,10 @@ class Leftovers(StartBase):
         Path(first["tmp"], "shut").mkdir()
         Path(first["tmp"], "shut/f").write_text("x")
         Path(first["tmp"], "shut").chmod(0o500)   # 테스트가 남긴 읽기 전용 폴더
+        Path(first["tmp"]).chmod(0o500)
+        Path(first["copy"], "shut").mkdir()
+        Path(first["copy"], "shut/f").write_text("x")
+        Path(first["copy"], "shut").chmod(0o500)
         r = self.start()
         self.assertEqual(r.code, 0, r.err)
         old = json.loads((self.run_dir / ("run-%s.json" % first["run_id"])).read_text(encoding="utf-8"))
@@ -743,12 +778,27 @@ class Leftovers(StartBase):
         first = self.start().state
         kept = self.left()
         self.put(self.out, self.STALE)
-        with mock.patch.dict(os.environ, {"FAKE_STUCK": "1"}):
+        with mock.patch.dict(os.environ, {"FAKE_STUCK": "codex-review"}):
             r = self.start()
         self.assert_failed(r, "window_alive")
         for place in (first["window"], first["copy"]):
             self.assertIn(place, r.err)
         self.assertEqual((self.left(), len(self.hc_calls("run"))), (kept, 1))
+
+    def test_one_bad_state_does_not_keep_the_other_windows(self):
+        first = self.start().state
+        self.put(self.run_dir / "run-00000000.json", "{")
+        self.put(self.out, self.STALE)
+        self.assert_failed(self.start(), "state_unreadable")
+        self.assertNotIn(first["window"] + ".window", self.left())
+
+    def test_a_list_that_cannot_be_cleared_does_not_keep_the_window(self):
+        self.assertEqual(self.start().code, 0)
+        self.out = self.top / "shut/findings.yaml"
+        self.put(self.out, self.STALE).parent.chmod(0o500)
+        self.addCleanup(self.out.parent.chmod, 0o755)
+        self.assert_failed(self.start(), "out_not_cleared")
+        self.assertEqual(self.left(), [])
 
     def test_a_run_that_never_got_a_window_can_be_closed(self):
         state = self.start().state
@@ -775,6 +825,18 @@ class Leftovers(StartBase):
         self.assertNotIn(old["run_id"], left)
         self.assertEqual(left.count(young["run_id"]), 3)
 
+    def test_one_stuck_leftover_stops_the_sweep_not_the_review(self):
+        made = [self.other(n, started_at=time.time()) for n in "abc"]
+        for days, (state, path) in zip((4, 3, 2), made):   # 다 만든 뒤에 나이를 먹인다 — 만드는 `start` 도 치우기를 한다
+            path.write_text(json.dumps({**state, "started_at": time.time() - days * 86400}), encoding="utf-8")
+        stuck, *others = (state for state, _ in made)
+        with mock.patch.dict(os.environ, {"FAKE_STUCK": stuck["run_id"]}):
+            r = self.start()
+        self.assertEqual(r.code, 0, r.err)
+        self.assertEqual([c["argv"][-1] for c in self.hc_calls("kill")], [stuck["window"]])
+        for state in [stuck] + others:
+            self.assertIn(state["window"], r.err)
+
     def test_a_hostile_state_file_touches_nothing(self):
         victim = self.put(self.top / "victim/keep").parent
         good, _ = self.other("good")
@@ -786,12 +848,12 @@ class Leftovers(StartBase):
         running = self.put(self.repo / ".claude/worktrees/qg-codex-a-ffffffff/keep").parent   # 다른 실행의 복사본
         foreign = self.put(self.repo / "sub/.claude/worktrees" / ("qg-codex-a-" + good["run_id"]) / "keep").parent
         for i, changes in enumerate((
-                {"window": "mywork"}, {"copy": str(victim)}, {"copy": str(worktree)}, {"copy": str(foreign)}, {"copy": str(baseline)}, {"copy": str(running)},
+                {"window": "mywork"}, {"copy": str(victim)}, {"copy": str(baseline)}, {"copy": str(running)}, {"copy": str(worktree)},
                 {"copy": "%s/.claude/worktrees/../../../victim" % self.repo}, {"tmp": str(victim)}, {"tmp": str(lookalike)},
                 {"tmp": good["tmp"] + "/../../victim"}, {"raw": str(victim / "raw.md")}, {"run_id": "00000000"},
-                {"closed": "no"}, {"started_at": "0"}, {"more": 1})):
+                {"closed": "no"}, {"started_at": "0"}, {"more": 1}, {"copy": str(foreign)})):   # 꼴이 맞아 지우려다 막히는 것은 맨 뒤에 둔다
             folder = self.repo / (".claude/quality-gates/evil%d/codex" % i)
-            state = {**good, "raw": str(folder / ("raw-%s.md" % good["run_id"])), **changes}
+            state = {**good, "raw": str(folder / ("raw-%s.md" % good["run_id"])), "started_at": good["started_at"] + 1 + i, **changes}
             self.put(folder / ("run-%s.json" % good["run_id"]), json.dumps(state))
         for i, text in enumerate(("", "{", "[]", "null", "[" * 100000)):
             self.put(self.repo / (".claude/quality-gates/torn%d/codex/run-%s.json" % (i, good["run_id"])), text)
