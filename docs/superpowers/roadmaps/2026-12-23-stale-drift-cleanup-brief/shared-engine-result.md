@@ -2,7 +2,7 @@
 
 기준은 2026-12-24 의 `main`(`24f58c524`)이다. 조사 발견 161건에 재확인 때 찾은 3건(새-1 · 새-2 · 새-3)을 더한 164건이고, 뿌리가 같은 발견은 한 행에 묶었다. 설계는 `docs/superpowers/specs/2026-12-24-shared-engine-cleanup-design.md` 다.
 
-- 처리: 고침 116(PR 1 에서 19 · PR 2 에서 97) · 지움 16(PR 2) · 이유 적고 닫음 24 · 다른 에픽으로 8.
+- 처리: 고침 115(PR 1 에서 17 · PR 2 에서 98) · 지움 16(PR 2) · 이유 적고 닫음 25 · 다른 에픽으로 8.
 - 고치기 직전에 자리를 다시 본다. 줄 번호는 위 커밋의 것이다. 처리가 달라지면 이 표를 같은 PR 에서 고친다.
 - 고친 뒤 그 행의 「어디서」 칸에 PR 번호를 적는다. 이 표가 E9 에 넘기는 처분 기록이다.
 
@@ -18,7 +18,7 @@
 | 06-RC5 · 08-RC14 | 탐지 리뷰어의 소개 글이 seed 를 검토 대상으로 든다 | shared/docreview/agents/doc-critic.md:4 와 사본 | 고침 — 소개에서 seed 만 뺀다. 역할 파일이라 E10 의 역할 파일 표와 차례를 맞춘다 | PR 2 |
 | 06-RC7 · 28-RC8 | 머리말이 옛 계획의 D13 표를 규칙의 원본이라 한다 | shared/docreview/scripts/docreview_state.py:12 | 고침 — 같은 파일의 두 표를 가리키게 한다 | PR 2 |
 | 06-RC8 · 10-RC16 | 머리말의 명령 목록에 여섯이 빠졌다 | shared/docreview/scripts/docreview_state.py:10 | 고침 — 목록을 지우고 `--help` 를 가리킨다 | PR 2 |
-| 06-RC9 | `fix` 의 `--scope` 와 `unhold` 는 쓰는 곳이 없고 `intent-pass` 는 늘 거절된다 | shared/docreview/scripts/docreview_state.py:2933–2934 | 지움 — `--scope` · `unhold` 만 지운다. `intent-pass` 는 안내 오류로 둔다 | PR 2 |
+| 06-RC9 | `fix` 의 `--scope` 와 `unhold` 는 쓰는 곳이 없고 `intent-pass` 는 늘 거절된다 | shared/docreview/scripts/docreview_state.py:2933–2934 | 지움 — `unhold` 만 지운다. `intent-pass` 는 안내 오류로 두고, `--scope` 는 그 옛 부름 꼴을 받는 테스트가 있어 함께 둔다 | PR 2 |
 | 06-RC11 | 테스트만 부르는 명령이 있다 | shared/docreview/scripts/docreview_anchor.py:227 | 고침 — 머리말에 「테스트용」 이라고 적는다 | PR 2 |
 | 06-RC12 · 10-RC3 | `--fix-rows` · `--ask-rows` 는 테스트만 쓴다 | shared/docreview/scripts/docreview_state.py:2949 | 다른 에픽으로 — 화면 글 E10 이 `ask-material` 을 없앤다. `--detectors` 는 공개한 기능이라 둔다 | 넘김 |
 | 10-RC4 | 승인 게이트의 열린 행에 질문 재료가 나오지 않는다 | shared/docreview/references/reviewing-document.md:31 · 44 | 다른 에픽으로 — 화면 글 E10 이 재료 명령과 이 절을 바꾼다 | 넘김 |
@@ -41,9 +41,9 @@
 
 | 번호 | 무엇이 틀렸나 | 자리 | 처리 | 어디서 |
 |---|---|---|---|---|
-| 새-3 | codex 사용 한도 초과가 qg 화면에 `exit_nonzero` 로만 나온다 | plugins/quality-gates/skills/quality-pipeline/SKILL.md:659–668 · shared/docreview/scripts/docreview_route.py:408 | 고침 — 분류(`stderr_kind: quota`)는 이미 기록된다. 두 자리가 그 값도 함께 싣는다 | PR 1 |
+| 새-3 | codex 사용 한도 초과가 qg 화면에 `exit_nonzero` 로만 나온다 | plugins/quality-gates/skills/quality-pipeline/SKILL.md:659–668 · plugins/quality-gates/skills/artifact-critique/SKILL.md:247 · shared/docreview/scripts/docreview_route.py:408 | 고침 — 분류(`stderr_kind: quota`)는 이미 기록된다. 세 자리가 그 값도 함께 싣는다 | PR 1 |
 | 31-RC25 | 인증 실패 세 가지가 `other` 로 나뉜다 | shared/codex/codex_findings_to_yaml.py:192–208 | 고침 — 분류표의 인증 낱말만 넓힌다. 한도 줄의 뜻은 바꾸지 않는다 | PR 1 |
-| 15-RC11 · 29-RC9 · 30-RC3 | 로그인 확인이 `CODEX_HOME` 을 보지 않는다 | shared/codex/detect_codex.sh:79 | 고침 — `${CODEX_HOME:-$HOME/.codex}/auth.json` 을 본다. 30-RC3 의 OS 저장소 로그인은 확인 못 함 | PR 1 |
+| 15-RC11 · 29-RC9 · 30-RC3 | 로그인 확인이 `CODEX_HOME` 을 보지 않는다 | shared/codex/detect_codex.sh:79 | 고침 — `${CODEX_HOME:-${HOME:-/nonexistent}/.codex}/auth.json` 을 본다. 30-RC3 의 OS 저장소 로그인은 확인 못 함 | PR 1 |
 | 04-RC32 · 05-RC18 · 10-RC15 · 15-RC3 · 29-RC15 | 이미 있는 테스트를 「아직 없다」 고 적었다 | shared/codex/detect_codex.sh:15–17 | 고침 — 현재형으로 | PR 2 |
 | 15-RC4 · 26-RC12 · 28-RC11 · 24-RC9 | 없는 CLAUDE.md 줄을 근거로 든다 | shared/codex/detect_codex.sh:31 · 49 · runner_common.sh:65 · shared/tests/test_copy_of_contract.sh:1164 등 | 고침 — 인용을 빼고 이유만 남긴다 | PR 2 |
 | 07-RC4 | `source` 하지 않는 러너가 있다고 적었지만 그 러너도 `source` 한다 | shared/codex/runner_common.sh:14 와 사본 둘 | 고침 — 문장을 고친다 | PR 2 |
@@ -61,7 +61,7 @@
 
 | 번호 | 무엇이 틀렸나 | 자리 | 처리 | 어디서 |
 |---|---|---|---|---|
-| 31-RC6 · 34-RC10 · 16-RC16 | 테스트를 하나도 찾지 못해도 성공으로 끝난다 | tools/suite/run-all.sh:235–243 · 282 | 고침 — 전체 실행에서만 0개면 실패 | PR 1 |
+| 31-RC6 · 34-RC10 · 16-RC16 | 테스트를 하나도 찾지 못해도 성공으로 끝난다 | tools/suite/run-all.sh:235–243 · 282 | 고침 — 전체 실행에서만 0개면 실패. `test_*.py` 가 없는 폴더는 대상으로 세지 않는다 | PR 1 |
 | 50-RC13 | 목록 모드의 0개는 정상이라는 테스트가 있다 | tools/suite/test_suite_only_failed.py:137 · 203 | 이유 적고 닫음 — 결함이 아니라 지킬 동작이다 | 닫음 |
 | 41-RC6 | 테스트가 임시 폴더를 지우거나 잠그면 남긴 것 0개로 센다 | tools/suite/run-all.sh:59 | 고침 — `ls` 가 실패하면 FAILED 줄을 낸다 | PR 1 |
 | 36-RC4 | 버린 목록 줄의 원문을 알림에 싣는다 | tools/suite/run-all.sh:213 | 고침 — 원문 대신 줄 번호 | PR 1 |
@@ -72,7 +72,7 @@
 | 36-RC5 | 시험이 0.25 · 0.65초 위쪽 문턱에 기댄다 | tools/suite/test_suite_timing.py:479 · 481 · 491 | 고침 — 문턱을 넉넉히 올린다 | PR 2 |
 | 41-RC5 | 템플릿 없는 `mktemp` 를 찾는 테스트가 네 꼴을 놓친다 | tools/suite/test_mktemp_template.py:47 | 이유 적고 닫음 — 레포에 그 꼴이 0건이다 | 닫음 |
 | 31-RC36 | 전체 테스트 잠금이 로드맵마다 따로다 | shared/suite-lock/suite_lock.py `lock_path` | 이유 적고 닫음 — 사용자가 2026-12-24 에 그대로 두기로 했다. PR 1 이 머지되면 이슈 #321 을 이유와 함께 닫는다 | 닫음 |
-| 31-RC39 | 다른 파일이 든 폴더를 잠금으로 읽는다 | shared/suite-lock/suite_lock.py:93 | 고침 — `describe` 가 `lock_shaped` 를 먼저 본다 | PR 1 |
+| 31-RC39 | 다른 파일이 든 폴더를 잠금으로 읽는다 | shared/suite-lock/suite_lock.py:93 | 고침 — `describe` 가 `lock_shaped` 를 먼저 본다. 리더의 보내기 전 확인(`qg-review.md`)에도 그 글일 때 할 일을 한 문장 더한다 | PR 2 |
 | 31-RC53 | 테스트를 하나씩 차례로 돌린다 | tools/suite/run-all.sh:235 | 이유 적고 닫음 — 새 기능이라 이 에픽에서는 하지 않는다. 이슈 #405 는 열어 둔다 | 닫음 |
 | 31-RC62 | 임시 폴더를 준비 명령에만 준다 | shared/test-selection/run-test-selection.sh:433–435 | 이유 적고 닫음 — 소켓 경로 길이 때문에 일부러 둔 것이고 주석에 이유가 있다 | 닫음 |
 | 31-RC41 | 테스트를 불러 보는 단계에 시간 한도가 없다 | shared/test-selection/run-test-selection.sh:535 | 이유 적고 닫음 — 폴더 README 가 이미 한계로 적었고 멈춘 사례가 없다 | 닫음 |
@@ -89,8 +89,8 @@
 |---|---|---|---|---|
 | 36-RC19 | 가짜 codex 를 만들다 실패하면 실제 codex 를 부를 수 있다 | shared/tests/test_docreview_codex.sh:51–52 | 고침 — 두 줄 뒤에 `\|\| exit 1`. | PR 1 |
 | 24-RC4 · 26-RC19 | 하한 44 인데 지금은 142곳이라 백 곳 가까이 사라져도 통과한다 | shared/tests/test_plugin_root_no_cwd_fallback.sh:507 | 고침 — 하한을 142 로, 축 2 하한 19 는 38 로 | PR 2 |
-| 24-RC5 | 루트 변수 이름 목록이 낡았다 | shared/tests/test_plugin_root_no_cwd_fallback.sh:85 | 고침 — PR 이 안 쓰인다는 말이 틀렸다(reviewing-brief 에 14곳). `PA` 를 빼고 `PI` 를 더한다 | PR 2 |
-| 26-RC18 | 같은 목록에 `PI` 가 없고 `commands` 글롭이 비었다 | shared/tests/test_plugin_root_no_cwd_fallback.sh:85 · 82 · 131 | 고침 — 위와 함께 | PR 2 |
+| 24-RC5 | 루트 변수 이름 목록이 낡았다 | shared/tests/test_plugin_root_no_cwd_fallback.sh:85 | 고침 — 이름은 코드가 모으므로 머리말의 이름 목록을 뺀다. PR 이 안 쓰인다는 말은 틀렸다(reviewing-brief 에 14곳) | PR 2 |
+| 26-RC18 | 같은 목록에 `PI` 가 없고 `commands` 글롭이 비었다 | shared/tests/test_plugin_root_no_cwd_fallback.sh:85 · 82 · 131 | 고침 — 위와 함께 `commands` 글롭을 지운다. `PI` 는 더하지 않는다 — 쓰는 곳이 E3 이 지울 project-init 뿐이다 | PR 2 |
 | 24-RC1 | 부르는 곳이 없다고 적은 러너를 skill 둘이 부른다 | shared/tests/test_runner_disposition.sh:40 | 고침 — 문장을 고친다 | PR 2 |
 | 24-RC2 · 24-RC3 | 대상만 고치면 차등 테스트가 이 테스트들을 고르지 않는다 | shared/tests/test_runner_disposition.sh:2 · test_nofollow_write.sh 등 일곱 | 고침 — `# guards:` 줄을 채운다 | PR 2 |
 | 23-RC18 · 24-RC7 | 두 케이스를 변이 테스트만 부른다 | shared/tests/test_docreview_mutations.sh:296 · 415 | 고침 — test_docreview_state.sh 의 목록에 더한다 | PR 2 |
@@ -132,7 +132,7 @@
 | 번호 | 무엇이 틀렸나 | 자리 | 처리 | 어디서 |
 |---|---|---|---|---|
 | 37-RC5 | 작업 폴더 뿌리가 `~/…` 나 상대경로여도 그대로 낸다 | shared/workspace/workspace.py `get_root` | 고침 — 절대경로가 아니면 사유와 함께 실패 | PR 1 |
-| 37-RC9 | 지금 폴더를 못 읽으면 까닭 없이 빈 목록을 낸다 | shared/workspace/workspace.py:1010 | 고침 — 사유 칸에 한 문장. | PR 1 |
+| 37-RC9 | 지금 폴더를 못 읽으면 까닭 없이 빈 목록을 낸다 | shared/workspace/workspace.py:1010 | 이유 적고 닫음 — 다시 돌려 보니 이미 「뿌리: 알 수 없음 — fatal: Unable to read current working directory」 를 낸다 | 닫음 |
 | 37-RC17 | 이 컴퓨터의 다른 claude 에 결과가 흔들리는 시험 | shared/tests/test_workspace.py:1187 | 고침 — 이웃 시험처럼 `fake_ps_path` 를 쓴다 | PR 2 |
 | 37-RC18 | 주석과 약속 문서 세 문장이 코드와 다르다 | shared/workspace/workspace.py:661 · 827 · workspace-convention.md:57 | 고침 — 세 문장을 맞춘다 | PR 2 |
 | 16-RC6 | 기준 커밋에 없던 SKILL.md 가 있으면 예외로 끝난다 | tools/plain-language/token_boundary.py:53 | 고침 — 새 파일은 「기준에 없음」 으로 적고 넘어간다 | PR 1 |

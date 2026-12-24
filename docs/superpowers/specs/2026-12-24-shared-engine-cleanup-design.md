@@ -19,7 +19,7 @@ next_phase: superpowers:writing-plans
   - 전체 테스트가 대상을 하나도 찾지 못해도 0 으로 끝난다.
   - 테스트가 실제 리뷰 기록 폴더에 시험용 폴더를 남긴다. 2026-12-24 에 878개 가운데 831개가 시험용이었고, 리뷰를 열 때 그 경로가 모두(약 8만 9천 글자) 모델에게 넘어간다.
   - codex 사용 한도 초과가 `exit_nonzero` 로만 보인다. 까닭은 이미 기록돼 있는데 화면이 싣지 않는다.
-- 2026-12-24 에 발견 164건을 지금 코드와 다시 대조했다. 161건이 그대로 남아 있고 2건은 이미 고쳐졌으며 1건은 발견의 일부가 틀렸다.
+- 2026-12-24 에 발견 164건을 지금 코드와 다시 대조했다. 거의 모두 그대로 남아 있었다. 이미 맞는 것과 발견의 일부가 틀린 것은 처분표에 적었다.
 
 ## 목표
 
@@ -57,19 +57,17 @@ next_phase: superpowers:writing-plans
 
 | 자리 | 지금 | 고친 뒤 |
 |---|---|---|
-| `shared/docreview/scripts/docreview_state.py` 의 `_section_span` · `parse_sections` | 앞은 코드 블록을 보지 않고, 뒤는 네 백틱 블록 안의 세 백틱을 닫는 줄로 읽는다 | 코드 블록 판별 도우미 하나를 두 함수가 함께 쓴다. 여는 줄과 같은 글자이고, 개수가 같거나 많고, 뒤에 다른 글이 없는 줄만 닫는다. 찾는 제목도 코드 블록 밖에서만 찾는다 |
+| `shared/docreview/scripts/docreview_state.py` 의 `_section_span` · `parse_sections` | 앞은 코드 블록을 보지 않고, 뒤는 네 백틱 블록 안의 세 백틱을 닫는 줄로 읽는다 | 코드 블록 판별 도우미 하나를 두 함수가 함께 쓴다. 여는 줄과 같은 글자이고, 개수가 같거나 많고, 뒤에 다른 글이 없는 줄만 닫는다. 찾는 제목도 코드 블록 밖에서 먼저 찾고, 없으면 지금처럼 문서 전체에서 찾는다 — 닫히지 않은 블록이 든 문서에 같은 제목이 거듭 생기지 않게 한다 |
 | `shared/docreview/scripts/docreview_route.py` 의 codex 부재 사유 | `meta.reason` 만 싣는다 | `stderr_kind` 가 알려진 분류면 함께 싣는다(보기: `exit_nonzero · quota`). `other` · `none` 이거나 칸이 없으면 지금 글 그대로다 |
-| quality-pipeline `SKILL.md` 의 codex 결과 판정 | 배너에 `meta.reason` 만 싣게 한다 | 같은 규칙으로 `stderr_kind` 도 싣게 한다 |
+| quality-pipeline `SKILL.md` 의 codex 결과 판정 · artifact-critique `SKILL.md` 의 런타임 실패 줄 | `reason` 만 싣게 한다 | 같은 규칙으로 `stderr_kind` 도 싣게 한다 |
 | `shared/codex/codex_findings_to_yaml.py` 의 분류표 | `AuthenticationError` · `unauthorized_client` · `token_expired` 가 `other` 다 | `auth` 다. `quota exceeded` 와 사용 한도 글은 지금처럼 `quota` 다 |
-| `shared/codex/detect_codex.sh` 의 로그인 확인 | `$HOME/.codex/auth.json` 만 본다 | `CODEX_HOME` 이 있으면 그 폴더의 `auth.json` 을, 없으면 지금 자리를 본다 |
-| `tools/suite/run-all.sh` — 대상 0개 | 종료 코드 0 | 전체 실행에서 돈 대상이 없으면 `FAILED` 줄을 내고 1 로 끝난다. 실패만 다시 도는 실행은 0개여도 0 이다 |
+| `shared/codex/detect_codex.sh` 의 로그인 확인 | `$HOME/.codex/auth.json` 만 본다 | `CODEX_HOME` 이 있으면 그 폴더의 `auth.json` 을, 없으면 지금 자리를 본다. `HOME` 도 없으면 지금처럼 `auth_missing` 이다(스크립트는 늘 0 으로 끝난다) |
+| `tools/suite/run-all.sh` — 대상 0개 | 종료 코드 0 | 전체 실행에서 돈 대상이 없으면 `FAILED` 줄을 내고 1 로 끝난다. `test_*.py` 가 없는 폴더는 파이썬 대상으로 돌지도 세지도 않는다(`tools/` 는 지금도 그렇다). 실패만 다시 도는 실행은 0개여도 0 이다 |
 | 같은 파일 — 대상 임시 폴더 | 테스트가 폴더를 지우거나 잠그면 남긴 것 0개로 센다 | 폴더를 읽지 못했다는 `FAILED` 줄을 낸다 |
 | 같은 파일 — 실패 목록 알림 | 잘못된 줄의 원문을 싣는다 | 줄 번호만 싣는다 |
 | 같은 파일 — 로케일 | 부른 셸의 것을 물려받아, `en_US.UTF-8` 이면 awk 가 한글 제목을 서로 같다고 읽는다 | 머리에서 `LC_ALL=C` 를 준다 |
 | 같은 파일 — `chmod … --` | macOS 에서 오류를 낸다(결과에는 해가 없다) | `--` 를 뺀다 |
-| `shared/suite-lock/suite_lock.py` 의 `describe` | 잠금 자리에 다른 파일이 든 폴더가 있어도 잠금으로 말한다 | 잠금이 아닌 것이 있다고 말한다. 잡기 · 풀기 · 종료 코드는 그대로다 |
 | `shared/workspace/workspace.py` 의 `get_root` | `~/…` 나 상대경로를 그대로 낸다 | 절대경로가 아니면 값과 사유를 대고 실패한다 |
-| 같은 파일의 레포 목록 | 지금 폴더를 읽지 못하면 까닭 없이 빈 목록이다 | 사유 칸에 그 사실을 적는다 |
 | `tools/plain-language/token_boundary.py` | 기준 커밋에 없던 `SKILL.md` 가 있으면 예외로 끝난다 | 「기준에 없음」 으로 적고 나머지를 잰다 |
 | 실제 리뷰 기록 폴더에 시험용 폴더를 남기는 테스트 넷 | 임시 폴더가 git 레포 안이면 바깥 레포의 `.claude/spec-distill/.docreview` 에 남긴다 | 임시 폴더가 git 레포 안이면 `/tmp` 아래에 만든다 |
 | `plugins/spec-distill/scripts/ledger_sweep.py` 의 「읽지 못한 원장」 줄 | 이름을 모두 낸다 | 개수와 앞의 셋만 낸다 |
@@ -92,17 +90,19 @@ PR 1 이 머지된 뒤 한 번 지운다. 지우기 전에 사용자에게 묻�
 
 - **낡은 수와 줄 번호는 고치지 않고 뺀다.** 뜻에 수가 필요한 자리만 지금 값으로 바꾼다. 없는 문서의 인용은 빼고 이유는 남긴다.
 - **원칙 번호를 걷는다.** `prompt-preamble.md` · `codex_prompt_common.py` 의 P21 과 문서 리뷰어 셋의 「Law 2」 를 짧은 말로 바꾼다. 번호를 글자로 확인하는 테스트가 있으면 같은 커밋에서 고친다. 코드 이름 `P21_PREAMBLE_PATH` 는 둔다. 나머지 agent 의 번호는 E4 · E6 · E7 이 걷는다.
-- **느슨한 테스트를 조인다.** `test_plugin_root_no_cwd_fallback.sh` 의 하한은 고칠 때 센 값으로 올리고, 루트 변수 목록에서 `PA` 를 빼고 `PI` 를 더한다. 변이 테스트만 부르던 두 케이스를 `test_docreview_state.sh` 에서도 부른다. `# guards:` 가 빈 테스트에는 실제로 보는 파일을 적는다.
+- **잠금 보기의 글을 고친다.** `suite_lock.py` 의 `describe` 는 잠금 자리에 다른 파일이 든 폴더가 있어도 잠금으로 말한다. 잠금이 아닌 것이 있다고 말하게 한다. 리더의 보내기 전 확인(`qg-review.md` 의 「스위트 잠금」)이 이 글로 갈 길을 정하므로, 그 글이면 기다리지 말고 사용자에게 보인다는 문장을 같은 커밋에서 더한다. 잡기 · 풀기 · 종료 코드는 그대로다. 동작이지만 `qg-review.md` 를 열린 PR 셋(#507 · #527 · #532)이 고치고 있어 PR 2 에 둔다.
+- **느슨한 테스트를 조인다.** `test_plugin_root_no_cwd_fallback.sh` 의 하한은 고칠 때 센 값으로 올린다. 머리말이 적은 변수 이름 목록은 빼고(이름은 코드가 모은다) 비어 있는 `commands` 글롭을 지운다. 변이 테스트만 부르던 두 케이스를 `test_docreview_state.sh` 에서도 부른다. `# guards:` 가 빈 테스트에는 실제로 보는 파일을 적는다.
 - **지우는 것마다 부르는 곳을 다시 찾는다.** `main` · 열린 PR · PR 없이 도는 브랜치에서 찾고, 하나라도 있으면 지우지 않고 표에 적는다.
-- **테스트나 단언을 지우는 행**(`test_ledger_sweep.py` 의 옛 스크립트 테스트 · design 출력 갈래에 딸린 테스트 등)은 `docs/testing.md` 대로 PR 본문의 표로 승인받고 `docs/removed-tests.md` 에 적는다.
+- **테스트나 단언이 사라지는 행**(`test_ledger_sweep.py` 의 옛 스크립트 테스트 등)은 `docs/testing.md` 대로 PR 본문의 표로 승인받고 `docs/removed-tests.md` 에 적는다. design 출력 갈래에 딸린 테스트는 남은 갈래로 옮겨 같은 동작을 계속 보고, 옮길 수 없는 단언만 이 표에 넣는다.
 
 ### 차례와 기다림
 
 | 무엇 | 기다리는 것 |
 |---|---|
 | PR 1 전체 | #525(판을 머지 직전에 고르기) — 로드맵의 의존 |
-| PR 1 의 codex 분류표와 quality-pipeline `SKILL.md` | #527. PR 1 의 나머지가 끝났는데 #527 이 아직이면, 이 둘과 `docreview_route.py` 의 사유 글을 함께 PR 2 로 옮긴다 |
-| PR 2 | PR 1. 파일마다 그때 열린 PR 이 고치는 것만 기다린다 — 지금은 #524(`test_docreview_procedure_paths.sh` · `test_window_phrases.sh`) · #528(`test_assert_behavior.sh`) · #495(`check_invocation_surface.py` · `test_check_deps.sh` · `test_entry_dep_needs.sh`) |
+| PR 1 의 codex 분류표와 두 `SKILL.md` | #527. PR 1 의 나머지가 끝났는데 #527 이 아직이면, 이 셋과 `docreview_route.py` 의 사유 글을 함께 PR 2 로 옮긴다 |
+| PR 2 | PR 1. 파일마다 그때 열린 PR 이 고치는 것만 기다린다 — 지금은 #507 · #527 · #532(`qg-review.md`) · #524 · #527(`test_window_phrases.sh`) · #524 · #528(`test_docreview_procedure_paths.sh`) · #528(`test_assert_behavior.sh`) · #495(`check_invocation_surface.py` · `test_check_deps.sh` · `test_entry_dep_needs.sh`) |
+| 정비 E3(project-init 제거) | 기다리지 않는다. `test_plugin_root_no_cwd_fallback.sh` 의 하한은 뒤에 머지하는 쪽이 다시 센다 |
 | 화면 글 로드맵 E10 | 이 에픽을 기다린다. E5 가 먼저 머지되고 E10 이 합친 뒤 정답 폴더(golden)를 다시 뽑는다(두 리더가 2026-12-24 에 맞춤). E10 이 먼저 시작하게 되면 차례를 다시 맞춘다 |
 
 PR 1 의 브랜치는 `feature/stale-shared-engine`, PR 2 의 브랜치는 `feature/stale-shared-engine-text` 다. PR 2 는 PR 1 이 머지된 `main` 에서 만든다. 로드맵 E5 블록의 `브랜치:` 줄에 둘째 이름을 더한다.
@@ -119,7 +119,7 @@ PR 1 의 브랜치는 `feature/stale-shared-engine`, PR 2 의 브랜치는 `feat
 | `detect_codex.sh` 의 출력 | AC4 | `CODEX_HOME` 이 있음 · 없음 · 빈 폴더 · 못 잡음: OS 저장소의 로그인 | 지금 `detect_codex.sh` 를 보는 테스트 |
 | `run-all.sh` 의 종료 코드와 `FAILED` 줄 | AC5 · AC6 | 임시 레포에서 0개 · 지운 폴더 · 잠근 폴더 · 잘못된 목록 줄 · 못 잡음: 실제 스위트가 `C` 로케일에서 다 통과하는지(머지 전 전체 테스트가 본다) | `tools/suite/` 의 테스트 |
 | `suite_lock.py` 의 상태 줄 | AC7 | 다른 파일이 든 폴더 | `plugins/spec-distill/tests/test_suite_lock.py` |
-| `workspace.py root` · `list` 의 종료 코드와 사유 | AC8 | `~/…` · 상대경로 · 지워진 지금 폴더 | `shared/tests/test_workspace.py` |
+| `workspace.py root` 의 종료 코드와 사유 | AC8 | `~/…` · 상대경로 | `shared/tests/test_workspace.py` |
 | `token_boundary.py --base` 의 출력 | AC9 | 기준에 없는 파일 | `tools/plain-language/` 의 테스트 |
 | `ledger_sweep.py` 의 출력 | AC10 | 넷 이상일 때 셋만 | `plugins/spec-distill/tests/test_ledger_sweep.py` |
 
@@ -136,7 +136,7 @@ PR 1 의 브랜치는 `feature/stale-shared-engine`, PR 2 의 브랜치는 `feat
 | `codex_findings_to_yaml.py` 가 적는 `stderr_kind` | 그대로 읽는다 | 까닭을 새로 가리지 않는다 |
 | `spec-distill` 의 다른 코드 블록 판별(이슈 #468 의 일곱 파일) | 합치지 않는다 | `shared/` 가 플러그인 코드를 부를 수 없고, 그 파일들은 E7 의 몫이다. E7 이 이 도우미를 쓸지는 그때 정한다 |
 
-새로 만드는 것은 없다. 위 셋을 쓰는 것은 승인 전이다 — 이 문서의 승인 질문에서 함께 보인다.
+새로 들이는 것도 새로 만드는 장치도 없다. 쓰는 셋은 이 레포가 이미 부르는 코드다. 설계 승인을 묻는 글에서 이름으로 보인다.
 
 ## 상류 · 하류 연계
 
@@ -151,19 +151,19 @@ PR 1 의 브랜치는 `feature/stale-shared-engine`, PR 2 의 브랜치는 `feat
   - 정비 E6 — 31-RC77 가운데 `seed_review_log.py` 와 `test_codex_gate_observation.sh`
   - 정비 E7 — 새-1. 설계문서의 마지막 절이 `## 미룸` 이면 엔진이 붙인 참고 표까지 미룸 표로 읽는다. 읽는 쪽(`check_bundle_coverage.py` 의 `deferred_rows`)이 첫 `### ` 앞까지만 읽게 고치는 편이 한두 줄로 끝난다. 쓰는 쪽을 고치면 프로필 · 테스트 · 설계문서 92개에 닿는다
 - **이슈** — PR 1 이 머지되면 #321 을 「그대로 둔다」 는 이유로 닫고, #377 의 잠금 보기 항목에 고친 PR 을 적는다. #266 · #267 의 이미 고쳐진 항목도 적는다. #405 는 열어 둔다.
-- **같은 상태를 읽는 곳** — `describe` 의 글은 지휘 상태 화면(`control_plane.py`)과 `conductor_ledger.py` 가 그대로 보인다. codex 부재 사유는 리뷰 게이트의 첫 줄에 들어간다.
-- **되돌아오는 길** — 고치기 직전 확인에서 표와 다르면 표를 고친다. 다른 에픽이 예약한 파일을 고쳐야 하면 재분해 신호로 리더에게 알린다.
+- **같은 상태를 읽는 곳** — `describe` 의 글은 지휘 상태 화면(`control_plane.py`)과 `conductor_ledger.py` 가 그대로 보이고, 리더의 보내기 전 확인(`qg-review.md`)이 그 글로 갈 길을 정한다. codex 부재 사유는 리뷰 게이트의 첫 줄에 들어간다.
+- **되돌아오는 길** — 고치기 직전 확인에서 표와 다르면 표를 고친다. 다른 에픽이 예약한 파일을 고쳐야 하면 재분해 신호로 리더에게 알린다. `qg-review.md`(E7) 한 문장과 두 `SKILL.md`(E4) 한 줄씩은 리더가 알고 이 에픽에 둔 것이다 — 값을 내는 쪽과 읽는 쪽을 한 커밋에서 고치려는 것이다.
 
 ## Acceptance Criteria
 
-- **AC1** — 코드 블록 안에 `# 주석` 이 든 절에 결정 줄을 더하면, 줄이 코드 블록 밖의 절 끝에 들어간다. 네 백틱 블록 안의 세 백틱 줄은 블록을 닫지 않고, 그 안의 `#` 줄은 절이 되지 않는다. 코드 블록이 없는 문서의 절과 해시는 지금과 같다.
-- **AC2** — codex 가 사용 한도로 실패한 라운드의 부재 사유에 `quota` 가 보인다. quality-pipeline 의 배너 지시도 같은 값을 싣게 한다. 분류가 `other` · `none` 이거나 없으면 지금 글과 같다.
+- **AC1** — 코드 블록 안에 `# 주석` 이 든 절에 결정 줄을 더하면, 줄이 코드 블록 밖의 절 끝에 들어간다. 네 백틱 블록 안의 세 백틱 줄은 블록을 닫지 않고, 그 안의 `#` 줄은 절이 되지 않는다. 코드 블록이 없는 문서의 절과 해시는 지금과 같다. 닫히지 않은 코드 블록 뒤에 있는 제목에 줄을 두 번 더해도 그 제목은 하나다.
+- **AC2** — codex 가 사용 한도로 실패한 라운드의 부재 사유에 `quota` 가 보인다. quality-pipeline 과 artifact-critique 의 실패 줄 지시도 같은 값을 싣게 한다. 분류가 `other` · `none` 이거나 없으면 지금 글과 같다.
 - **AC3** — `AuthenticationError` · `unauthorized_client` · `token_expired` 는 `auth` 로, `quota exceeded` 와 「You've hit your usage limit」 은 `quota` 로 나뉜다.
-- **AC4** — `CODEX_HOME` 에만 로그인 파일이 있으면 codex 를 쓸 수 있다고 하고, `CODEX_HOME` 이 다른 빈 폴더를 가리키면 `auth_missing` 이다. 변수가 없을 때는 지금과 같다.
-- **AC5** — 대상이 하나도 없는 레포에서 전체 실행은 `FAILED` 줄을 내고 1 로 끝난다. 실패만 다시 도는 실행은 지금처럼 0 이다.
+- **AC4** — `CODEX_HOME` 에만 로그인 파일이 있으면 codex 를 쓸 수 있다고 하고, `CODEX_HOME` 이 다른 빈 폴더를 가리키면 `auth_missing` 이다. 변수가 없을 때는 지금과 같고, `HOME` 까지 없어도 0 으로 끝난다.
+- **AC5** — 테스트 파일이 하나도 없는 레포(빈 `plugins/*/tests` 폴더만 있는 레포 포함)에서 전체 실행은 `FAILED` 줄을 내고 1 로 끝난다. 실패만 다시 도는 실행은 지금처럼 0 이다.
 - **AC6** — 테스트가 자기 임시 폴더를 지우거나 잠그면 그 대상의 `FAILED` 줄이 나온다. 실패 목록의 잘못된 줄은 원문 없이 줄 번호로 알린다. `en_US.UTF-8` 셸에서 불러도 한글 제목을 가르는 awk 가 맞게 읽는다.
-- **AC7** — 잠금 자리에 잠금이 아닌 것이 있으면 잠금 보기가 그렇게 말한다. 잠금의 명령줄 · 종료 코드 · 잡기와 풀기는 바뀌지 않는다.
-- **AC8** — 작업 폴더 뿌리가 절대경로가 아니면 `workspace.py root` 가 값과 사유를 대고 실패한다. 지금 폴더를 읽지 못한 목록에는 그 사유가 있다.
+- **AC7** — 잠금 자리에 잠금이 아닌 것이 있으면 잠금 보기가 그렇게 말한다. 리더의 보내기 전 확인 글은 그때 기다리지 않고 사용자에게 보이라고 한다. 잠금의 명령줄 · 종료 코드 · 잡기와 풀기는 바뀌지 않는다.
+- **AC8** — 작업 폴더 뿌리가 절대경로가 아니면 `workspace.py root` 가 값과 사유를 대고 실패한다.
 - **AC9** — 기준 커밋에 없는 `SKILL.md` 가 있어도 `token_boundary.py` 가 끝까지 재고, 그 파일은 기준에 없다고 적는다.
 - **AC10** — 읽지 못한 원장이 넷 이상이면 개수와 앞의 셋만 나온다. 임시 폴더를 레포 안에 두고 네 테스트를 돌려도 바깥 레포의 리뷰 기록 폴더에 새 폴더가 생기지 않는다.
 - **AC11** — 남은 시험용 폴더는 사용자가 목록을 보고 승인한 뒤에만 지우고, 원장이 있는 폴더의 수는 지우기 전과 같다.
@@ -252,3 +252,4 @@ PR 1 의 브랜치는 `feature/stale-shared-engine`, PR 2 의 브랜치는 `feat
 - 2026-12-24 · 작성자 제안 · #405 는 하지 않고 열어 둔다. 첫 메시지에서 알렸고 다른 말이 없었다.
 - 2026-12-24 · 작성자 제안 · 남은 시험용 폴더는 PR 1 뒤에 목록을 보이고 물은 다음 한 번 지운다.
 - 2026-12-24 · 작성자 제안 · #527 이 늦으면 codex 사유 · 분류 고침을 PR 2 로 옮긴다.
+- 2026-12-24 · 작성자 제안 · 설계 점검에서 나온 것: 닫히지 않은 코드 블록이면 제목을 지금처럼 찾는다 · 테스트 파일이 없는 폴더는 대상으로 세지 않는다 · 잠금 보기의 글은 `qg-review.md` 와 함께 PR 2 로 옮긴다 · artifact-critique 의 실패 줄도 사유를 싣는다 · 루트 변수 목록에 `PI` 를 더하지 않는다.
