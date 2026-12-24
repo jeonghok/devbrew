@@ -235,14 +235,14 @@ RB_SKILL="$REPO_ROOT/plugins/spec-distill/skills/reviewing-brief/SKILL.md"
 TPL_BR="$(awk '/^### brief 리뷰 \(reviewing-brief/{f=1; next} f && /^#{2,3} /{f=0} f' "$AUD_TPL")"
 [[ -n "$TPL_BR" ]] && ok "audit 템플릿: brief 리뷰 절 창을 잘랐다 (아래 칸 단언이 공허하지 않다)" \
   || no "audit 템플릿: \`### brief 리뷰 (reviewing-brief …)\` 절이 없다 — 아래 칸 단언이 공허하다"
-printf '%s\n' "$TPL_BR" | grep -E '^- 라운드:' | grep -qF '리뷰 완료: <예 | 아니오 — <unreviewed_reason>>' \
+round_line="$(grep -E '^- 라운드:' <<< "$TPL_BR")" && grep -qF '리뷰 완료: <예 | 아니오 — <unreviewed_reason>>' <<< "$round_line" \
   && ok "audit 템플릿: 라운드 줄에 리뷰 완료 여부 칸(<예 | 아니오 — unreviewed_reason>)이 있다" \
   || no "audit 템플릿: 라운드 줄에 리뷰 완료 여부 칸이 없다 — round_reviewed · unreviewed_reason(unrouted 포함)이 audit 기록에 닿지 않는다"
 WEB_SHAPE="$(awk '/^## degrade 채널/{f=1; next} f && /^## /{f=0} f' "$RB_SKILL" | tr '\n' ' ' | grep -oE '`웹: Claude <[^`]*>`' | head -1 | tr -d '`')"
-printf '%s' "$WEB_SHAPE" | grep -q '^웹: Claude <.*> · codex <.*>$' \
+grep -q '^웹: Claude <.*> · codex <.*>$' <<< "$WEB_SHAPE" \
   && ok "도출: reviewing-brief degrade 채널에서 웹 줄 모양을 뽑았다 (Claude · codex 두 쪽)" \
   || no "도출: reviewing-brief degrade 채널의 웹 줄을 못 뽑았다('$WEB_SHAPE') — 아래 등식이 공허하다"
-printf '%s\n' "$TPL_BR" | grep -qF "$WEB_SHAPE" \
+grep -qF "$WEB_SHAPE" <<< "$TPL_BR" \
   && ok "audit 템플릿: 웹 칸이 reviewing-brief degrade 채널의 웹 줄과 같은 모양이다 (SKILL 에서 도출)" \
   || no "audit 템플릿: 웹 칸이 reviewing-brief 의 웹 줄('$WEB_SHAPE')과 다르다 — 두 쪽 웹 공시가 기록에 닿지 않는다"
 grep -qF '방향성 C4 항목' "${CI_FILES[@]}" \
