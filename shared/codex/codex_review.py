@@ -81,6 +81,7 @@ class Run:   # run-<id>.json 에 그대로 저장한다
     record: str = ""
     answers: int = 0   # 원문 파일에 쌓은 답의 수. 하나라도 있으면 성공한 실행이다
     failed: str = ""
+    replaced: bool = False   # 다음 라운드의 `start` 가 불렸다. 남은 답은 앞 라운드의 것이다
     closed: bool = False
 
 
@@ -435,14 +436,13 @@ def _write(path: Path, text: str) -> None:
         raise
 
 
-def _failure_text(reason: str) -> str:
+def write_failure(out: Path, reason: str, run_id: str = "") -> None:
+    """목록 자리에 실패 표시만 쓴다. `findings:` 를 쓰면 하류가 「지적 0건인 정상 결과」 로 읽는다(§6).
+    `wait` 는 실행 id 를 주석으로 남긴다 — 나중에 자기가 쓴 표시만 알아보고 걷는다."""
     clean = " ".join("".join(c if c.isprintable() else " " for c in reason).split())
-    return "meta:\n  codex_failed: true\n  reason: %s\n" % json.dumps(clean, ensure_ascii=False)
-
-
-def write_failure(out: Path, reason: str) -> None:
-    """목록 자리에 실패 표시만 쓴다. `findings:` 를 쓰면 하류가 「지적 0건인 정상 결과」 로 읽는다(§6)."""
-    text = _failure_text(reason)
+    text = "meta:\n  codex_failed: true\n  reason: %s\n" % json.dumps(clean, ensure_ascii=False)
+    if run_id:
+        text = "# codex-review %s\n" % run_id + text
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
         _write(out, text)
@@ -450,6 +450,15 @@ def write_failure(out: Path, reason: str) -> None:
         if out.is_symlink():   # 가리키는 파일을 덮지 않는다
             raise
         out.write_text(text, encoding="utf-8")
+
+
+def _own_marker(run: Run) -> bool:
+    """목록 자리에 있는 것이 이 실행의 `wait` 가 쓴 실패 표시 그대로인가."""
+    try:
+        text = Path(run.out).read_bytes()
+    except FileNotFoundError:
+        return False
+    return bool(re.fullmatch(rb'# codex-review %s\nmeta:\n  codex_failed: true\n  reason: "[A-Za-z0-9_]+"\n' % run.run_id.encode(), text))
 
 
 def _state_path(run: Run) -> Path:
@@ -491,7 +500,7 @@ def _load_run(path: Path) -> Run:
 
 def _out_allowed(out: Path, run_dir: Path) -> bool:
     """목록의 자리는 실행 폴더나 그 바로 위뿐이다. 심은 상태 파일이 다른 파일을 덮게 하지 못한다."""
-    return os.path.realpath(str(out.parent)) in (str(run_dir), str(run_dir.parent)) and not out.is_symlink()
+    return os.path.realpath(str(out.parent)) in (str(run_dir), str(run_dir.parent))
 
 
 def _own_tmp(run: Run) -> bool:
@@ -594,6 +603,16 @@ def _other_repo(run: Run) -> str:
 
 def _close_leftovers(run_dir: Path) -> None:
     """이 리뷰의 앞 실행은 모두 닫는다. 다른 세션의 것은 하루가 넘었을 때만 닫고, 닫지 못하면 알리고 넘어간다."""
+    for path in _state_files(run_dir):   # 닫기 전에 모두 적는다 — 닫지 못하거나 닫다가 죽어도 `wait` 가 앞 라운드의 답을 내지 않는다
+        try:
+            run = _load_run(path)
+            if not run.closed:
+                run.replaced = True
+                _save(run)
+        except Stop:   # 아래에서 알린다
+            pass
+        except OSError as exc:
+            say("앞 라운드의 실행이라고 적지 못했다. 닫지 못하면 `wait` 가 그 답을 이번 것처럼 낼 수 있다 — %s: %s" % (path, exc.strerror))
     problem = None
     for path in _state_files(run_dir):   # 하나가 깨졌거나 닫히지 않아도 나머지 창은 닫는다
         try:
@@ -778,7 +797,7 @@ def _reason(exc: BaseException) -> str:
     return "interrupted" if isinstance(exc, KeyboardInterrupt) else "unexpected_error"
 
 
-def _fail(exc: BaseException, out) -> int:
+def _fail(exc: BaseException, out, run_id: str = "") -> int:
     """까닭과 판결 줄을 내고, `out` 이 있으면 거기에 실패 표시를 쓴다."""
     reason, code = _reason(exc), 3 if isinstance(exc, Unavailable) else 1
     if not isinstance(exc, Stop):
@@ -787,7 +806,7 @@ def _fail(exc: BaseException, out) -> int:
         say(exc.detail)
     if out:
         try:
-            write_failure(out, reason)
+            write_failure(out, reason, run_id)
         except OSError as left:
             say("실패 표시를 쓰지 못했다 — %s: %s" % (out, left.strerror))
     print("codex-review: %s %s" % ("UNAVAILABLE" if code == 3 else "FAILED", reason))
@@ -891,22 +910,32 @@ def _look(run: Run, record, alive: bool) -> tuple:
         return "done", ""
     if answers and (not saved or len(answers) > run.answers):
         _save_answers(run, answers)
-    return judge(turns, run.started_at, alive, time.time())
+    verdict = judge(turns, run.started_at, alive, time.time())
+    if verdict[0] == "done" and turns[-1] is not answers[-1]:
+        why = {"complete": "empty_answer", "aborted": "끊김", "running": "끝나지 않음"}
+        say("마지막 답 뒤의 턴에는 답이 없다 — " + " · ".join(t.error or why[t.state] for t in turns[turns.index(answers[-1]) + 1:]))
+    return verdict
 
 
 def _clear_failure(run: Run) -> None:
     """이 실행의 앞선 `wait` 가 쓴 실패 표시를 걷는다. 그 뒤에 Claude 가 바꿔 쓴 파일은 그대로 둔다."""
-    out = Path(run.out)
     try:
-        if out.read_bytes() == _failure_text(run.failed).encode("utf-8"):
-            out.unlink()
-    except FileNotFoundError:
-        pass
+        if _own_marker(run):
+            os.unlink(run.out)
     except OSError as exc:
-        say("앞서 쓴 실패 표시를 지우지 못했다 — %s: %s" % (out, exc.strerror))
-        return
-    run.failed = ""
-    _note(run)
+        say("앞서 쓴 실패 표시를 지우지 못했다 — %s: %s" % (run.out, exc.strerror))
+    if run.failed:
+        run.failed = ""
+        _note(run)
+
+
+def _keeps_list(run: Run) -> bool:
+    """실패해도 목록을 그대로 둘까. 답을 쌓은 적이 있으면 Claude 가 그 답에서 옮긴 목록일 수 있다.
+    원문 파일은 답이 있어야만 생기므로, 상태를 적지 못했어도 그것으로 안다."""
+    try:
+        return bool(run.answers or os.path.isfile(run.raw)) and os.path.lexists(run.out) and not _own_marker(run)
+    except OSError:
+        return True
 
 
 def wait(args) -> int:
@@ -918,8 +947,10 @@ def wait(args) -> int:
         last = opened[-1]
         record = find_record(last, _codex_home()) if last.record else None
         # 레포가 통째로 심은 폴더일 수 있다. 심지 못하는 자리의 것이 하나는 있어야 `start` 가 띄운 실행이다
-        if not (record or _own_tmp(last)) or not _out_allowed(Path(last.out), run_dir):
+        if not (record or _own_tmp(last)) or not _out_allowed(Path(last.out), run_dir) or os.path.islink(last.out):
             raise Stop("not_started", "`start` 가 띄운 실행이 아니다: %s" % _state_path(last))
+        if last.replaced:
+            raise Stop("replaced", "다음 라운드의 `start` 가 이미 불린 앞 라운드의 실행이다: " + last.window)
         run = last
         if not run.record:
             raise Stop(run.failed or "no_record", "`start` 가 확인을 마치지 못한 실행이다: " + run.window)
@@ -931,8 +962,7 @@ def wait(args) -> int:
             if verdict == "failed":
                 raise Stop(reason, "창 %s · 기록 %s" % (run.window, run.record))
             if verdict == "done":
-                if run.failed:
-                    _clear_failure(run)
+                _clear_failure(run)
                 say("끝난 답 %d개" % run.answers)
                 print("codex-review: DONE " + run.raw)
                 return 0
@@ -944,21 +974,23 @@ def wait(args) -> int:
     except KeyboardInterrupt:   # 기다리기를 멈췄을 뿐 리뷰는 돌고 있다
         pass
     except Exception as exc:
-        if run is None or run.answers and os.path.lexists(run.out):   # 앞의 답에서 Claude 가 옮긴 목록일 수 있다
+        if run is None or _keeps_list(run):
             return _fail(exc, None)
         run.failed = _reason(exc)
         _note(run)
-        return _fail(exc, Path(run.out))
+        return _fail(exc, Path(run.out), run.run_id)
     print("codex-review: PENDING answer")
     return 4
 
 
 def start(args) -> int:
     out, run_dir = Path(os.path.abspath(args.out)), Path(os.path.realpath(args.run_dir))
+    allowed = _out_allowed(out, run_dir)   # 아니면 그 파일은 끝까지 건드리지 않는다
     try:
         kept = False
         try:   # 목록은 라운드마다 같은 자리라, 남아 있으면 이번 것으로 읽힌다
-            out.unlink()
+            if allowed:
+                out.unlink()
         except FileNotFoundError:
             pass
         except OSError:
@@ -967,7 +999,7 @@ def start(args) -> int:
         _close_leftovers(run_dir)
         if kept:
             raise Stop("out_not_cleared", str(out))
-        if not _out_allowed(out, run_dir):
+        if not allowed:
             raise Stop("bad_out", "--out 은 --run-dir 이나 그 바로 위 폴더의 파일이어야 한다: %s" % out)
         if args.skip is not None:
             write_failure(out, args.skip)
@@ -977,7 +1009,7 @@ def start(args) -> int:
         print("codex-review: STARTED " + run.window)
         return 0
     except (Exception, KeyboardInterrupt) as exc:
-        return _fail(exc, out)
+        return _fail(exc, out if allowed else None)
 
 
 def main(argv=None) -> int:

@@ -630,8 +630,8 @@ class Start(StartBase):
             with self.subTest(reason, changes=changes), mock.patch.dict(os.environ, env):
                 self.put(self.out, self.STALE)
                 self.assert_failed(self.start(**changes), reason, code)
-        self.put(self.out, self.STALE)
-        self.assert_failed(self.start(**{"run-dir": self.prompt / "x"}), "unexpected_error")
+        with mock.patch.object(self, "out", self.put(self.top / "findings.yaml", self.STALE)):
+            self.assert_failed(self.start(**{"run-dir": self.prompt}), "unexpected_error")
         self.assertEqual((self.hc_calls("run"), self.left()), ([], []))
         (self.bin / "hc").unlink()
         self.put(self.out, self.STALE)
@@ -807,7 +807,7 @@ class Leftovers(StartBase):
 
     def test_a_list_that_cannot_be_cleared_does_not_keep_the_window(self):
         self.assertEqual(self.start().code, 0)
-        self.out = self.top / "shut/findings.yaml"
+        self.out = self.run_dir.parent / "findings.yaml"
         self.put(self.out, self.STALE).parent.chmod(0o500)
         self.addCleanup(self.out.parent.chmod, 0o755)
         self.assert_failed(self.start(), "out_not_cleared")
@@ -1200,11 +1200,96 @@ class Wait(StartBase):
         self.assert_done("심은 답")
 
     def test_start_refuses_a_list_place_that_wait_would_refuse(self):
-        for out in (self.top / "f.yaml", self.run_dir / "deeper/f.yaml"):
+        victim = self.put(self.top / "victim", "내 글")
+        self.out.symlink_to(victim)   # 정한 자리의 링크는 링크만 걷는다
+        self.assertEqual(self.start().code, 0)
+        self.assertFalse(self.out.is_symlink())
+        for out in (victim, self.run_dir.parent.parent / "f.yaml", self.run_dir / "deeper/f.yaml"):
             with self.subTest(out=out):
-                self.out = out
-                self.assert_failed(self.start(), "bad_out")
-        self.assertEqual(len(self.hc_calls("run")), 1)
+                r = self.start(out=out)
+                self.assertEqual((r.code, r.last), (1, "codex-review: FAILED bad_out"))
+                self.assertEqual(out.exists(), out == victim)
+        self.assertEqual(victim.read_text(encoding="utf-8"), "내 글")
+        self.assertEqual(len(self.hc_calls("run")), 2)
+
+    def test_a_replaced_round_is_not_this_rounds_answer(self):
+        # 새 라운드의 `start` 가 앞 창을 닫지 못하면 앞 라운드의 실행이 열린 채 남는다
+        self.add(self.begin("a"), self.answer("a", "앞 라운드의 답"))
+        self.assert_done("앞 라운드의 답")
+        path = self.run_dir / ("run-%s.json" % self.first["run_id"])
+        answered = path.read_text(encoding="utf-8")
+
+        def assert_replaced():
+            kept = self.out.read_bytes() if self.out.exists() else None
+            self.assertEqual((self.wait().out, self.wait().code), ("codex-review: FAILED replaced\n", 1))
+            self.assertEqual(self.out.read_bytes() if self.out.exists() else None, kept)
+            path.write_text(answered, encoding="utf-8")
+            self.assert_done("앞 라운드의 답")   # 표시 때문에 실패한 것이다
+
+        stuck = mock.patch.dict(os.environ, {"FAKE_STUCK": "codex-review"})
+        with stuck:
+            self.put(self.out, self.STALE)
+            self.assert_failed(self.start(), "window_alive")
+            assert_replaced()
+            self.assertEqual(self.start(out=self.top / "f.yaml").last, "codex-review: FAILED window_alive")
+            assert_replaced()
+        (self.bin / "hc").rename(self.bin / "no-hc")
+        self.assert_failed(self.start(), "window_alive")
+        assert_replaced()
+        (self.bin / "no-hc").rename(self.bin / "hc")
+        # 첫 창을 닫다가 죽어도 둘 다 표시가 남는다
+        other = json.loads(answered.replace(self.first["run_id"], "ffffffff"))
+        second = self.put(self.run_dir / "run-ffffffff.json", json.dumps(other))
+        with mock.patch.object(self.cr, "close_run", side_effect=SystemExit), self.assertRaises(SystemExit):
+            self.start()
+        self.assertIs(json.loads(second.read_text(encoding="utf-8"))["replaced"], True)
+        second.unlink()
+        assert_replaced()
+        # 표시를 적지 못하면 그렇다고 말한다
+        self.run_dir.chmod(0o500)
+        self.addCleanup(self.run_dir.chmod, 0o755)
+        with stuck:
+            self.assertIn(str(path), self.start().err)
+        self.run_dir.chmod(0o755)
+        # 표시가 있는 실행도 다음 `start` 가 닫는다
+        with stuck:
+            self.start()
+        self.assertEqual(self.start().code, 0)
+        self.assertTrue(json.loads(path.read_text(encoding="utf-8"))["closed"])
+        self.assertNotIn(self.first["window"] + ".window", self.left())
+
+    def test_an_unsaved_state_does_not_confuse_whose_list_it_is(self):
+        # `rewrite()` 는 `wait` 가 상태를 하나도 적지 못한 것과 같다
+        self.add(self.begin("a"), self.answer("a", ""))
+        self.put(self.out, self.STALE)   # 답이 없는 실행의 정상 목록은 남지 않는다
+        self.assert_failed(self.wait(), "empty_answer")
+        self.rewrite()
+        mine = self.out.read_text(encoding="utf-8")
+        self.add(self.begin("b"), self.answer("b", "지적"))
+        self.assert_done("지적")
+        self.assertFalse(self.out.exists())
+        # 고쳐 쓴 것과, 같은 꼴이어도 이 실행의 `wait` 가 쓰지 않은 것은 남긴다
+        self.cr.write_failure(self.out, "window_alive")
+        for text in (self.out.read_text(encoding="utf-8"), mine + "note: 1\n", mine.replace('"empty_answer"', '"리뷰가 없다"')):
+            self.put(self.out, text)
+            self.assert_done("지적")
+            self.assertEqual(self.out.read_text(encoding="utf-8"), text)
+        # 성공한 뒤에 Claude 가 쓴 목록은 나중의 실패가 덮지 않는다. 스크립트가 쓴 표시는 새 사유로 바뀐다
+        self.rewrite()
+        self.record.unlink()
+        self.put(self.out, self.STALE)
+        self.assertEqual(self.wait().last, "codex-review: FAILED record_unreadable")
+        self.assertEqual(self.out.read_text(encoding="utf-8"), self.STALE)
+        self.put(self.out, mine)
+        self.assert_failed(self.wait(), "record_unreadable")
+
+    def test_later_turns_without_an_answer_are_told(self):
+        self.add(self.begin("x"), self.answer("x", None, error={"codex_error_info": "bad_request"}), self.begin("a"), self.answer("a", "지적"))
+        self.assertNotIn("bad_request", self.assert_done("지적").err)
+        self.add(self.begin("b"), self.answer("b", None, error={"codex_error_info": "usage_limit_exceeded"}), self.begin("c"), self.answer("c", ""))
+        told = self.assert_done("지적").err
+        self.assertIn("usage_limit_exceeded", told)
+        self.assertIn("empty_answer", told)
 
 
 if __name__ == "__main__":
