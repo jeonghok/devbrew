@@ -217,7 +217,7 @@ def codex_profile(repo: Path, codex_home: Path) -> str:
         if why or code != 1:
             say("codex_profile 을 읽지 못해 -p 없이 돈다 — " + (" · ".join(why) or "종료 코드 %d" % code))
         return ""
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):   # 정규식과 경로에 넣지 않는다(runner_common.sh 와 같다)
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):   # 정규식과 경로에 넣지 않는다
         return name
     try:
         old = (codex_home / "config.toml").read_text(encoding="utf-8", errors="replace")

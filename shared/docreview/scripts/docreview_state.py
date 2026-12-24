@@ -75,13 +75,7 @@ class ProfileError(Exception):
 if yaml is not None:
     class _UniqueKeyLoader(yaml.SafeLoader):
         """중복 키를 거절하는 SafeLoader. PyYAML 기본은 같은 키가 두 번 나오면 나중 값으로
-        조용히 덮는다. codex 러너의 stdlib 파서는 모양이 다른 중복(`k: [a]` 뒤 `k:` + `- b`)
-        에서 앞의 flow 값을 읽어, 같은 프로필을 두 파서가 다른 값으로 읽었다(실측, Task 3c
-        R37). 중복 키가 있는 프로필은 이 로더가 진입에서 멈춘다. 러너는 이 로더를 쓰지 않는다
-        (PyYAML 을 쓸 수 없다 — T6b) — 대신 허용 목록 줄 문법(러너의 `_parse_frontmatter`)만 받고
-        그 밖의 모양과 중복 키에서 `profile_parse_ambiguous` 로 멈춘다. 두 쪽이 같은 값을 읽는다는
-        보장은 그 문법의 범위(그 주석이 적는 것)까지이고, 배포 프로필은 러너·게이트 등식 대조
-        (test_docreview_codex.sh)가 따로 잰다. 서로 다른 매핑의 같은 이름(`decision_log.heading` ·
+        조용히 덮는다. 중복 키가 있는 프로필은 이 로더가 진입에서 멈춘다. 서로 다른 매핑의 같은 이름(`decision_log.heading` ·
         `defer_target.heading`)은 중복이 아니다 — 매핑마다 따로 센다."""
 
         def construct_mapping(self, node, deep=False):
@@ -209,8 +203,7 @@ def load_profile(path) -> dict:
         raise ProfileError("web_not_bool")
     if not isinstance(data["ground_truth"], str) or not data["ground_truth"].strip():
         raise ProfileError("ground_truth_empty")
-    # 본문(검토 항목)은 탐지·재비판 agent 와 codex 러너가 함께 읽는 루브릭이다. 러너는 빈
-    # 본문이면 `profile_body_empty` 로 fail-closed 한다 — 게이트도 같은 판정을 낸다(한 판정).
+    # 본문(검토 항목)은 탐지·재비판 agent 와 codex 가 함께 읽는 루브릭이다 — 비면 볼 항목이 없다.
     if not body.strip():
         raise ProfileError("profile_body_empty")
     out = dict(data)

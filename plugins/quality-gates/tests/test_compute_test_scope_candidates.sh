@@ -127,7 +127,7 @@ support_layout() {
   for f in "$q/fixtures/x.tsv" "$q/fixtures/test_a.sh" "$q/data/x.tsv" "$q/data/test_a.sh" "$q/data/q_test.go" \
            "$q/data/w.spec.js" "$q/data/testing.sh" "$q/data/latest_test" "$q/data/sub/test_d.sh" \
            "$q/test_b.py" "$q/helper.sh" "$q/e2e-scenarios.md" \
-           "$q/spike/test_codex_json_extraction.sh" "$q/spike/spike_prompt.md" "$q/spike/fixtures/codex_jsonl_sample.json" \
+           "$q/spike/test_sample.sh" "$q/spike/spike_prompt.md" "$q/spike/fixtures/sample.json" \
            "$q/fixtures/e2e-app/base/tests/test_store.sh" "$q/fixtures/e2e-app/base/tests/store.json" "$q/mocks/mock-x.sh" \
            "$q/spikes/test_s1.sh" "$q/spikes/notes.md" "$q/my-fixtures/test_m.sh" "$q/my-fixtures/data.tsv" \
            shared/tests/fixtures/adjudication/names_ok.md shared/tests/fixtures/test_f.sh shared/tests/test_s.sh \
@@ -153,7 +153,7 @@ case_support_expands_path_dirs() {
   want "$out" "$q/data/w.spec.js" "support_expands_path_dirs: 같은 폴더의 .spec.<확장자> 꼴"
   want "$out" "$q/test_b.py" "support_expands_path_dirs: 위로 올라간 테스트 폴더(tests/)에 바로 든 테스트"
   lack "$out" "$q/data/sub/test_d.sh" "support_expands_path_dirs: 지원 파일 폴더의 하위 폴더로 내려가지 않는다(AC19)"
-  lack "$out" "$q/spike/test_codex_json_extraction.sh" "support_expands_path_dirs: 다른 하위 폴더(tests/spike/)의 테스트는 들지 않는다(AC19)"
+  lack "$out" "$q/spike/test_sample.sh" "support_expands_path_dirs: 다른 하위 폴더(tests/spike/)의 테스트는 들지 않는다(AC19)"
   lack "$out" "$q/fixtures/test_a.sh" "support_expands_path_dirs: 다른 하위 폴더(tests/fixtures/)의 테스트는 들지 않는다"
   lack "$out" "$q/mocks/mock-x.sh" "support_expands_path_dirs: 다른 하위 폴더의 테스트 아닌 파일은 들지 않는다"
   lack "$out" "$q/helper.sh" "support_expands_path_dirs: 길 위 폴더의 테스트 꼴이 아닌 파일은 더하지 않는다"
@@ -177,12 +177,12 @@ case_support_in_fixtures_folder() {
 # 경로 성분에 spike 가 든 폴더(그 안의 fixtures 포함)는 넓히지 않는다 — tests/ 에 바로 든 테스트만 더한다.
 case_support_in_spike_folder() {
   local q=plugins/quality-gates/tests out f
-  for f in "$q/spike/spike_prompt.md" "$q/spike/fixtures/codex_jsonl_sample.json"; do
+  for f in "$q/spike/spike_prompt.md" "$q/spike/fixtures/sample.json"; do
     mkrepo support_layout
     ( cd "$R" && echo y > "$f" )
     out=$(cands)
     want "$out" "$f" "support_in_spike_folder: 바뀐 지원 파일 자신은 지금처럼 후보다 (${f##*/})"
-    lack "$out" "$q/spike/test_codex_json_extraction.sh" "support_in_spike_folder: tests/spike/ 는 넓히지 않는다 (${f##*/})"
+    lack "$out" "$q/spike/test_sample.sh" "support_in_spike_folder: tests/spike/ 는 넓히지 않는다 (${f##*/})"
     want "$out" "$q/test_b.py" "support_in_spike_folder: tests/ 에 바로 든 테스트는 더한다 (${f##*/})"
     rmrepo
   done
@@ -214,7 +214,7 @@ case_support_in_tests_root() {
   out=$(cands)
   want "$out" "$q/test_b.py" "support_in_tests_root: tests/ 바로 든 테스트를 더한다"
   lack "$out" "$q/fixtures/test_a.sh" "support_in_tests_root: 하위 폴더(tests/fixtures/)의 테스트는 들지 않는다"
-  lack "$out" "$q/spike/test_codex_json_extraction.sh" "support_in_tests_root: tests/spike/ 의 테스트는 들지 않는다"
+  lack "$out" "$q/spike/test_sample.sh" "support_in_tests_root: tests/spike/ 의 테스트는 들지 않는다"
   rmrepo
 }
 case_shared_tests_fixture() {
@@ -237,7 +237,7 @@ case_topic_mode_same() {
   git -C "$R" checkout -q main
   b=$(cands --topic main "$tree")
   want "$b" "$q/data/test_a.sh" "topic_mode_same: 토픽 모드도 지원 파일의 길 위 폴더 테스트를 더한다"
-  lack "$b" "$q/spike/test_codex_json_extraction.sh" "topic_mode_same: 토픽 모드도 하위 폴더로 내려가지 않는다"
+  lack "$b" "$q/spike/test_sample.sh" "topic_mode_same: 토픽 모드도 하위 폴더로 내려가지 않는다"
   assert_eq "$b" "$a" "topic_mode_same: 같은 변경이면 토픽 모드와 작업 트리 모드의 후보가 같다"
   rmrepo
 }

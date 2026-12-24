@@ -931,6 +931,20 @@ class Start(StartBase):
         self.put(self.out, self.STALE)
         self.assert_failed(self.start(), "hc_missing", 3)
 
+    def test_a_detector_that_cannot_be_read_is_a_failure(self):
+        here = self.top / "scripts"
+        here.mkdir()
+        for path in self.cr.HERE.iterdir():
+            if path.name != "detect_codex.sh":
+                (here / path.name).symlink_to(path)
+        for text in ("echo 모르는 글", "echo 'codex_available: true'; echo 'codex_path: codex'",
+                     "echo 'codex_available: true'; echo 'codex_path: %s'; exit 1" % (self.bin / "codex")):
+            with self.subTest(text), mock.patch.object(self.cr, "HERE", here):
+                self.put(here / "detect_codex.sh", text + "\n")
+                self.put(self.out, self.STALE)
+                self.assert_failed(self.start(), "detect_failed")
+        self.assertEqual((self.hc_calls("run"), self.left()), ([], []))
+
     def test_being_stopped_leaves_nothing_behind(self):
         self.put(self.out, self.STALE)
         argv = [sys.executable, self.cr.__file__, "start", "--commit", "HEAD", "--prompt", str(self.prompt),

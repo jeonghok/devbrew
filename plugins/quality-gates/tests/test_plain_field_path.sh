@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/synthesize_artifact_findings.py shared/codex/codex_findings_to_yaml.py plugins/quality-gates/agents/security-reviewer.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/agents/artifact-critic.md plugins/quality-gates/agents/artifact-adversarial.md plugins/quality-gates/scripts/build_codex_prompt.py plugins/quality-gates/scripts/build_artifact_codex_prompt.py plugins/quality-gates/references/recritic-code-profile.md plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/tests/lib/recritic_fixture.sh plugins/quality-gates/scripts/extract_codex_artifact_yaml.py
+# guards: plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/synthesize_artifact_findings.py plugins/quality-gates/agents/security-reviewer.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/agents/artifact-critic.md plugins/quality-gates/agents/artifact-adversarial.md plugins/quality-gates/references/recritic-code-profile.md plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/tests/lib/recritic_fixture.sh
 #
 # 쉬운 말 출력 설계 §5 · AC9 · D2.8 — 생산자마다 리뷰어 출력 하나가 변환·합성을 지나 화면까지 가고, 거기서 plain 이
 # 먼저 나온다. plain 이 없는 지적은 버려지지 않고 지금처럼 나온다. 재비판자에게는 plain 을 넘기지 않는다(프레이밍 차단).
@@ -15,7 +15,6 @@ fi
 export PYTHONDONTWRITEBYTECODE=1
 SYNTH="$PLUGIN_ROOT/scripts/synthesize_findings.py"
 ART="$PLUGIN_ROOT/scripts/synthesize_artifact_findings.py"
-CONV="$REPO_ROOT/shared/codex/codex_findings_to_yaml.py"
 S="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 A="$PLUGIN_ROOT/agents"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
@@ -26,15 +25,11 @@ flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
 assert_file_grep "$A/security-reviewer.md" '^  plain: <optional — the same finding in one plain sentence' "AC9 형식: security-reviewer 의 finding 형식에 plain 칸"
 assert_file_grep "$A/artifact-critic.md" '^    plain: "optional — the same finding in one plain sentence' "AC9 형식: artifact-critic 의 finding 형식에 plain 칸"
 assert_file_grep "$A/artifact-adversarial.md" '^    plain: "optional — one plain sentence' "AC9 형식: artifact-adversarial 의 new_findings 형식에 plain 칸"
-assert_file_grep "$PLUGIN_ROOT/scripts/build_codex_prompt.py" '^      "plain": "<optional: the same finding in one plain sentence' "AC9 형식: codex 코드 리뷰 프롬프트에 plain 칸"
-assert_file_grep "$PLUGIN_ROOT/scripts/build_artifact_codex_prompt.py" '^    plain: "optional — the same finding in one plain sentence' "AC9 형식: codex 비코드 리뷰 프롬프트에 plain 칸"
 assert_contains "$(flat "$PLUGIN_ROOT/references/recritic-code-profile.md")" '`plain`(선택)에는 같은 지적을 처음 보는 사람이 읽을 쉬운 한 문장으로 — 내부 번호 없이 — 쓴다' "AC9 형식(D2.8): 재비판 프로필의 added 형식에 plain"
 assert_contains "$(flat "$A/code-recritic.md")" '`plain`(선택)에는 같은 지적을 처음 보는 사람이 읽을 쉬운 한 문장을 — 내부 번호 없이 — 쓴다' "AC9 형식(D2.8): code-recritic 의 added 문장에 plain"
 assert_file_grep "$A/code-recritic.md" '^    plain: "선택 — 처음 보는 사람이 읽을 쉬운 한 문장"$' "AC9 형식(D2.8): code-recritic 의 출력 예시에 plain"
 assert_contains "$(flat "$S")" 'summary, plain (optional — the same finding in one plain sentence a first-time reader understands, no internal IDs), proposed_fix.' "AC9 형식(D2.8 · R3): 외부 리뷰어 dispatch 프롬프트가 plain 을 묻는다"
 assert_contains "$(flat "$S")" '**각 항목의 `plain:` 은 리뷰어가 쓴 문장 그대로 싣는다** — 없으면 키를 뺀다(지어내지 않는다).' "R4: 오케스트레이터가 findings.yaml 에 plain 을 옮기고 지어내지 않는다"
-# 생성된 codex 프롬프트에 칸이 실제로 실린다(파일 문면이 아니라 빌더 출력)
-assert_contains "$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import build_codex_prompt as b; print(b.PROMPT_TEMPLATE)' "$PLUGIN_ROOT/scripts" 2>/dev/null)" '"plain":' "AC9 형식: codex 코드 리뷰 빌더의 PROMPT_TEMPLATE 이 plain 을 싣는다"
 # 형식 칸만 더했다 — 리뷰어 도구 목록은 그대로다(Law 2)
 assert_file_grep "$A/security-reviewer.md" '^tools: Read, Grep, Glob$' "Law 2: security-reviewer 의 tools 는 그대로다"
 assert_file_grep "$A/code-recritic.md" '^tools: Read, Grep, Glob$' "Law 2: code-recritic 의 tools 는 그대로다"
@@ -55,48 +50,6 @@ assert_grep "$out" '^\*\*Findings:\*\* 1 CRITICAL / 2 IMPORTANT / 0 SUGGESTION$'
 assert_not_contains "$(cat "$T/sec/rf.yaml")" "plain" "프레이밍 차단: 익명 목록에 plain 이 없다"
 assert_not_contains "$(cat "$T/sec/rf.yaml")" "입력값이 그대로 데이터베이스 명령에 들어간다" "프레이밍 차단: 익명 목록에 plain 문장 자체가 어느 키로도 실리지 않는다"
 assert_contains "$(cat "$T/sec/rf.yaml")" "SQL 문자열 결합" "익명 목록에 요약은 있다(양성 짝)"
-
-# ③ codex 코드 리뷰 경로 — codex JSONL → codex_findings_to_yaml(default) → 합성기
-python3 - "$T/codex.jsonl" <<'PY'
-import json, sys
-text = "```json\n" + json.dumps({"findings": [{"file": "x.py", "line": 2, "severity": "IMPORTANT",
-        "summary": "경계 검사 누락", "plain": "길이를 확인하지 않아 범위를 넘어 읽는다", "proposed_fix": "검사 추가"}]}, ensure_ascii=False) + "\n```"
-open(sys.argv[1], "w", encoding="utf-8").write(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": text}}, ensure_ascii=False) + "\n")
-PY
-python3 "$CONV" < "$T/codex.jsonl" > "$T/codex.yaml"
-assert_file_grep "$T/codex.yaml" '^ *plain: ' "AC9: codex 변환이 plain 을 넘긴다"
-mkdir -p "$T/cx"
-python3 -c 'import sys,yaml; d=yaml.safe_load(open(sys.argv[1],encoding="utf-8")); fs=d["findings"]; [f.__setitem__("agent","codex-reviewer") for f in fs]; open(sys.argv[2],"w",encoding="utf-8").write(yaml.safe_dump(fs,allow_unicode=True))' "$T/codex.yaml" "$T/cx/findings.yaml"
-rf_prep "$T/cx"; rf_reply "$T/cx" 'verdicts:
-  - {f: f1, verdict: confirm}'
-out="$(rf_synth "$T/cx")"
-assert_grep "$out" '\| 길이를 확인하지 않아 범위를 넘어 읽는다 \(경계 검사 누락\) \|' "AC9: codex 지적의 plain 이 화면에 먼저 나온다"
-# 쓸 수 없는 plain(목록 · 객체 · 숫자)은 변환기가 칸째 뺀다 — str() 로 옮기면 「['x', 'y']」 같은 글자가 화면에 나간다(합친 qg #5)
-python3 - "$T/codex-bad.jsonl" <<'PY'
-import json, sys
-fs = [{"file": "y.py", "line": 1, "severity": "IMPORTANT", "summary": "목록칸", "plain": ["x", "y"], "proposed_fix": "f"},
-      {"file": "y.py", "line": 2, "severity": "IMPORTANT", "summary": "객체칸", "plain": {}, "proposed_fix": "f"},
-      {"file": "y.py", "line": 3, "severity": "IMPORTANT", "summary": "숫자칸", "plain": 5, "proposed_fix": "f"},
-      {"file": "y.py", "line": 4, "severity": "IMPORTANT", "summary": "문장칸", "plain": "쓸 수 있는 문장", "proposed_fix": "f"}]
-text = "```json\n" + json.dumps({"findings": fs}, ensure_ascii=False) + "\n```"
-open(sys.argv[1], "w", encoding="utf-8").write(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": text}}, ensure_ascii=False) + "\n")
-PY
-python3 "$CONV" < "$T/codex-bad.jsonl" > "$T/codex-bad.yaml"
-assert_eq "$(grep -c '^ *plain: ' "$T/codex-bad.yaml")" "1" "#5: 변환기는 문자열 plain 만 넘기고 목록 · 객체 · 숫자는 칸째 뺀다"
-assert_eq "$(python3 -c 'import sys,yaml; print(len(yaml.safe_load(open(sys.argv[1],encoding="utf-8"))["findings"]))' "$T/codex-bad.yaml")" "4" "#5(양의 짝): 지적 넷은 모두 남는다"
-mkdir -p "$T/cxb"
-python3 -c 'import sys,yaml; d=yaml.safe_load(open(sys.argv[1],encoding="utf-8")); fs=d["findings"]; [f.__setitem__("agent","codex-reviewer") for f in fs]; open(sys.argv[2],"w",encoding="utf-8").write(yaml.safe_dump(fs,allow_unicode=True))' "$T/codex-bad.yaml" "$T/cxb/findings.yaml"
-rf_prep "$T/cxb"; rf_reply "$T/cxb" 'verdicts:
-  - {f: f1, verdict: confirm}
-  - {f: f2, verdict: confirm}
-  - {f: f3, verdict: confirm}
-  - {f: f4, verdict: confirm}'
-out="$(rf_synth "$T/cxb")"
-assert_not_contains "$out" "['x', 'y']" "#5: 목록 plain 의 파이썬 표기가 화면에 없다"
-assert_grep "$out" '\| 목록칸 \| codex-reviewer \|$' "#5: 목록 plain 지적은 요약만 나온다"
-assert_grep "$out" '\| 객체칸 \| codex-reviewer \|$' "#5: 객체 plain 지적은 요약만 나온다"
-assert_grep "$out" '\| 숫자칸 \| codex-reviewer \|$' "#5: 숫자 plain 지적은 요약만 나온다(Review Focus)"
-assert_grep "$out" '\| 쓸 수 있는 문장 \(문장칸\) \| codex-reviewer \|$' "#5(양의 짝): 문자열 plain 은 그대로 먼저 나온다"
 
 # ④ 재비판자가 더한 지적(added) — qg-recritic 블록 → 합성기
 mkdir -p "$T/add"; printf '[]\n' > "$T/add/findings.yaml"; rf_prep "$T/add"
@@ -119,20 +72,6 @@ K="$(python3 -c 'import sys,yaml; print(yaml.safe_load(open(sys.argv[1],encoding
 printf 'verdicts:\n  - {finding_key: "%s", verdict: confirm, evidence: real}\n' "$K" > "$T/adv.yaml"
 out="$(python3 "$ART" --phase synth --findings "$T/merged.yaml" --adversarial "$T/adv.yaml" 2>/dev/null)"
 assert_contains "$out" "이 절은 앞 절과 반대로 말한다" "AC9: artifact synth 의 kept 에 plain 이 남는다"
-# ⑤c 비코드 codex 경로 — codex JSONL → extract_codex_artifact_yaml → key → synth. 중간 변환을 실제로 지난다(AC9 · 합친 qg #4)
-python3 - "$T/acx.jsonl" <<'PY'
-import json, sys
-text = "```yaml\nfindings:\n  - {category: logic, target_anchor: \"#x\", severity: IMPORTANT, summary: \"x 절이 비었다\", plain: \"이 절에는 내용이 없다\", proposed_fix: \"채운다\"}\n```"
-open(sys.argv[1], "w", encoding="utf-8").write(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": text}}, ensure_ascii=False) + "\n")
-PY
-python3 "$PLUGIN_ROOT/scripts/extract_codex_artifact_yaml.py" < "$T/acx.jsonl" > "$T/acx.yaml"
-assert_file_grep "$T/acx.yaml" '^ *plain: ' "#4: 비코드 codex 추출기가 plain 을 넘긴다"
-python3 "$ART" --phase key --findings "$T/acx.yaml" > "$T/acx-merged.yaml" 2>/dev/null
-K="$(python3 -c 'import sys,yaml; print(yaml.safe_load(open(sys.argv[1],encoding="utf-8"))["findings"][0]["dedup_key"])' "$T/acx-merged.yaml")"
-printf 'verdicts:\n  - {finding_key: "%s", verdict: confirm, evidence: real}\n' "$K" > "$T/acx-adv.yaml"
-out="$(python3 "$ART" --phase synth --findings "$T/acx-merged.yaml" --adversarial "$T/acx-adv.yaml" 2>/dev/null)"
-assert_contains "$out" "이 절에는 내용이 없다" "#4: 비코드 codex 의 plain 이 추출 · key · synth 를 지나 kept 에 남는다"
-assert_contains "$out" "x 절이 비었다" "#4(양의 짝): 그 지적의 요약도 kept 에 있다"
 # 쓸 수 없는 plain(공백뿐 · 문자열 아님)은 kept 로 나가지 않고, 지적은 남는다
 printf 'findings:\n  - {agent: artifact-critic, category: logic, target_anchor: "#s3", severity: CRITICAL, summary: "gap C", plain: 42, proposed_fix: "fix C"}\n  - {agent: artifact-critic, category: logic, target_anchor: "#s4", severity: CRITICAL, summary: "gap D", plain: "   ", proposed_fix: "fix D"}\n' > "$T/bad.yaml"
 python3 "$ART" --phase key --findings "$T/bad.yaml" > "$T/badm.yaml" 2>/dev/null

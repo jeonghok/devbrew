@@ -605,10 +605,7 @@ def derive_consumers(repo_root):
             # (예전의 `f.is_symlink() or`) ANCHOR 도출(아래, `(repo / cand).is_file()`
             # 로 링크를 그대로 받는다)과 비대칭이 생겨, 심볼릭 링크로 배포된 엔진
             # 스크립트를 `consumer=` 로 지목하는 순간 구조적으로 ANCHOR ⊆ IMPORT 를
-            # 어긴다. 같은 결함을 `plugins/quality-gates/tests/lib/
-            # extract_codex_invocations.py` 가 이미 한 번 고쳤다(2026-09-08 이전,
-            # 그 파일의 `is_symlink()` skip 제거 주석 참조) — 도구만 바꿔 재발한
-            # 것이므로 같은 방식으로 고친다. `is_file()` 은 대상이 없는 깨진 링크는
+            # 어긴다. `is_file()` 은 대상이 없는 깨진 링크는
             # 여전히 걸러낸다(끊어진 링크를 읽으려 들면 죽는다).
             if not f.is_file():
                 continue
