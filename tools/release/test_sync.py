@@ -3,10 +3,9 @@ import json
 import os
 import unittest
 
-from release_fixture import (CL_P, PJ_P, P_LOG, ReleaseCase, headings, manifest, released, version,
+from release_fixture import (CL_P, CL_Q, PJ_P, P_LOG, ReleaseCase, headings, manifest, released, version,
                              with_section, with_unreleased)
 
-CL_Q = "plugins/q/CHANGELOG.md"
 MINE = "### Fixed\n- 내 수리"
 THEIRS = "### Fixed\n- 남의 수리"
 

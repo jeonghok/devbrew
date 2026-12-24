@@ -1,13 +1,16 @@
-"""`plugin.json` 의 글에서 판을 읽고 바꾸고, 두 쪽의 변경을 합친다.
+"""`plugin.json` 의 글에서 판을 읽고 바꾸고, 두 쪽의 변경을 합친다. 설치본이 바뀐 플러그인도 여기서 가른다.
 
-글을 받아 글을 돌려준다. git 과 파일은 부르는 쪽이 다룬다.
+글을 받아 글을 돌려준다. 커밋을 읽는 함수는 git 을 부르는 함수를 받는다.
 """
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 
+MANIFEST = re.compile(r"plugins/([^/]+)/\.claude-plugin/plugin\.json")
 VERSION = re.compile(r'"version"\s*:\s*("(?:[^"\\]|\\.)*")')
+NUMBERS = re.compile(r"([0-9]+)\.([0-9]+)\.([0-9]+)")
 ABSENT = object()
 
 
@@ -19,6 +22,16 @@ def version_of(text: str) -> str | None:
     """맨 위의 판. 없으면 None. JsonConflict 를 낼 수 있다."""
     found = _load(text).get("version")
     return found if isinstance(found, str) else None
+
+
+def bump(version: str, part: str) -> str:
+    """`<숫자>.<숫자>.<숫자>` 의 한 자리를 올린다. 그 꼴이 아니면 ValueError."""
+    found = NUMBERS.fullmatch(version)
+    if not found:
+        raise ValueError("판이 <숫자>.<숫자>.<숫자> 꼴이 아니다: %s" % version)
+    major, minor, patch = map(int, found.groups())
+    return "%d.%d.%d" % {"major": (major + 1, 0, 0), "minor": (major, minor + 1, 0),
+                         "patch": (major, minor, patch + 1)}[part]
 
 
 def with_version(text: str, version: str) -> str:
@@ -78,3 +91,61 @@ def _load(text):
     if not isinstance(found, dict):
         raise JsonConflict("JSON 객체가 아니다")
     return found
+
+
+def plugin_files(git, rev):
+    """그 커밋의 `plugins/` 아래 파일: 경로 → (모드, blob)."""
+    found = {}
+    for entry in git("ls-tree", "-r", "-z", rev, "--", "plugins/").split("\0"):
+        if entry:
+            info, _, path = entry.partition("\t")
+            mode, _, blob = info.split(" ")
+            found[path] = (mode, blob)
+    return found
+
+
+def changed_plugins(git, main: str, head: str) -> dict[str, list[str]]:
+    """설치본이 바뀐 플러그인 → 바뀐 파일. 양쪽에 있고 양쪽에 판이 있는 플러그인만 센다.
+
+    세는 파일은 `shared/tests/test_version_bump_merge.sh` 의 `check_repo` 와 같고, `plugin.json` 은 판 말고 다른 것이
+    바뀌었을 때만 센다. JsonConflict 를 낼 수 있다.
+    """
+    changed = [path for path in git("diff", "--name-only", "-z", "--no-renames", main, head).split("\0") if path]
+    before, after = plugin_files(git, main), plugin_files(git, head)
+    found = {}
+    for manifest in sorted(set(before) & set(after)):
+        plugin = MANIFEST.fullmatch(manifest)
+        if not plugin:
+            continue
+        files = _shipped(git, "plugins/%s/" % plugin.group(1), changed, after)
+        if not files:
+            continue
+        texts = []
+        for rev, side in ((main, before), (head, after)):
+            texts.append(git("cat-file", "blob", side[manifest][1]))
+            try:
+                version_of(texts[-1])
+            except JsonConflict as e:
+                raise JsonConflict("커밋 %s 의 %s: %s" % (rev[:9], manifest, e))
+        old, new = map(version_of, texts)
+        if old is None or new is None:
+            continue
+        if manifest in files and with_version(texts[0], new) == texts[1]:
+            files.remove(manifest)
+        if files:
+            found[plugin.group(1)] = files
+    return found
+
+
+def _shipped(git, here, changed, after):
+    """바뀐 파일 가운데 그 플러그인 폴더의 설치본에 드는 것과, 링크로 싣는 `shared/` 파일."""
+    tests, notes = here + "tests/", (here + "CHANGELOG.md", here + "README.md")
+    files = [path for path in changed if path.startswith(here) and not path.startswith(tests) and path not in notes]
+    shared = [path for path in changed if path.startswith("shared/")]
+    linked = set()
+    for link, (mode, blob) in after.items() if shared else ():
+        if mode == "120000" and link.startswith(here) and not link.startswith(tests):
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(link), git("cat-file", "blob", blob)))
+            if target.startswith("shared/"):
+                linked.update(path for path in shared if path == target or path.startswith(target + "/"))
+    return files + sorted(linked)

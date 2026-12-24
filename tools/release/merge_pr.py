@@ -4,23 +4,31 @@
   merge_pr.py --sync                          전체 테스트 앞 — 기본 브랜치를 합치고 CHANGELOG 와 판 줄을 맞춘다
   merge_pr.py <PR> --bump <플러그인>=<자리>   판을 적고 머지한다. 자리는 major · minor · patch
 
-종료 코드: 0 됨 · 1 멈춤(이유를 적는다) · 2 부른 꼴이 틀림 · 3 읽지 못함(git 이나 파일)
+종료 코드: 0 됨 · 1 멈춤(이유를 적는다) · 2 부른 꼴이 틀림 · 3 읽지 못함(git · gh 나 파일)
 """
 from __future__ import annotations
 
 import argparse
+import datetime
 import os
 import re
 import subprocess
 import sys
+from dataclasses import dataclass
 
 import changelog
-from plugin_version import JsonConflict, merge_json, version_of
+from plugin_version import (MANIFEST, JsonConflict, bump, changed_plugins, merge_json, plugin_files, version_of,
+                            with_version)
+
+GH_REPO = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                       "plugins", "spec-distill", "scripts", "gh_repo.py")
+sys.path.append(os.path.dirname(GH_REPO))
+import gh_repo  # noqa: E402
 
 CHANGELOG = re.compile(r"plugins/[^/]+/CHANGELOG\.md")
-MANIFEST = re.compile(r"plugins/[^/]+/\.claude-plugin/plugin\.json")
 BUMP = re.compile(r"([^=/\s]+)=(major|minor|patch)")
 ORIGIN = "refs/remotes/origin/"
+VERSION_TESTS = ("shared/tests/test_changelog_integrity.sh", "shared/tests/test_version_bump_merge.sh")
 
 
 class Stop(Exception):
@@ -28,7 +36,11 @@ class Stop(Exception):
 
 
 class Unread(Exception):
-    """git 이 실패해 이어 갈 수 없다."""
+    """git 이나 gh 가 실패해 이어 갈 수 없다."""
+
+
+class NotReleasable(Exception):
+    """이 플러그인에 새 판을 적을 수 없다. 메시지가 그 이유다."""
 
 
 # ── git ──────────────────────────────────────────────────────────────────────
@@ -110,13 +122,8 @@ def fetch_main(branch):
 
 def version_files(rev):
     """그 커밋의 CHANGELOG 와 plugin.json: 경로 → blob. 링크는 뺀다."""
-    found = {}
-    for entry in _names("ls-tree", "-r", "-z", rev, "--", "plugins/"):
-        info, _, path = entry.partition("\t")
-        mode, _, blob = info.split(" ")
-        if mode.startswith("100") and (CHANGELOG.fullmatch(path) or MANIFEST.fullmatch(path)):
-            found[path] = blob
-    return found
+    return {path: blob for path, (mode, blob) in plugin_files(git, rev).items()
+            if mode.startswith("100") and (CHANGELOG.fullmatch(path) or MANIFEST.fullmatch(path))}
 
 
 def settle(name, main, forks):
@@ -206,11 +213,7 @@ def sync():
         if stuck:
             raise Stop("맞추지 못한 파일이 있다. 푼 뒤 다시 부른다:\n"
                        + _listed("%s — %s" % pair for pair in sorted(stuck.items())))
-        for path, text in texts.items():
-            with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
-                fh.write(text)
-        if texts:
-            git("add", "--", *texts)
+        put(texts)
         merging = _merging()
         if not merging and not _names("diff", "--cached", "--name-only", "-z"):
             print("바뀐 것이 없다 — origin/%s(%s) 이 이미 들어 있고, 양쪽에 있는 CHANGELOG · plugin.json 에서 맞출 것을 찾지 못했다"
@@ -223,6 +226,15 @@ def sync():
         raise
     print("%s 커밋 %s — origin/%s(%s) 에 맞췄다. 올리지 않았다(push 는 부른 쪽이 한다)."
           % (branch, git("rev-parse", "--short", "HEAD").strip(), name, main[:9]))
+
+
+def put(texts):
+    """파일을 쓰고 스테이징한다."""
+    for path, text in texts.items():
+        with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
+            fh.write(text)
+    if texts:
+        git("add", "--", *texts)
 
 
 def undo(head, paths):
@@ -255,6 +267,196 @@ def _listed(lines):
     return "\n".join("  " + line for line in lines)
 
 
+# ── 머지 ─────────────────────────────────────────────────────────────────────
+
+@dataclass
+class Plan:
+    """확인을 마친 것. 새 판은 늘 main 의 판에서 셈한다."""
+    main: str                   # 확인한 origin/<main> 커밋
+    head: str                   # 부르기 전 끝 커밋
+    branch: str
+    versions: dict[str, str]    # 플러그인 → 새 판
+
+
+def view(pr):
+    """PR 의 지금 상태."""
+    try:
+        return gh_repo.pr_view(os.getcwd(), pr)
+    except gh_repo.GhStop as e:
+        raise Unread("PR #%d 을 읽지 못했다: %s" % (pr, e))
+
+
+def check(pr: int, bumps: dict[str, str]) -> Plan:
+    """머지해도 되는지 본다. 아무것도 바꾸지 않는다. 어긋나면 Stop."""
+    gone = [path for path in VERSION_TESTS if not os.path.isfile(path)]
+    if gone:
+        raise Stop("판 테스트가 이 레포에 없어 돌릴 수 없다:\n" + _listed(gone))
+    branch = ready_branch()
+    name, main = fetch_main(branch)
+    head = git("rev-parse", "HEAD").strip()
+    check_pr(pr, branch, name, head)
+    code, out, err = _run("merge-base", "--is-ancestor", main, head)
+    if code == 1:
+        raise Stop("origin/%s(%s) 이 지금 브랜치에 들어 있지 않다 — `--sync` 로 맞추고 전체 테스트를 다시 돌린 뒤 부른다"
+                   % (name, main[:9]))
+    if code:
+        raise _failed(("merge-base", "--is-ancestor", main, head), code, out, err)
+    return Plan(main, head, branch, check_plugins("origin/" + name, main, head, bumps))
+
+
+def check_pr(pr, branch, name, head):
+    """열려 있고, 이 레포의 지금 브랜치에서 기본 브랜치로 가고, 끝 커밋이 지금 커밋인가."""
+    seen = view(pr)
+    wrong = [said for right, said in (
+        (seen["state"] == "OPEN", "열려 있지 않다(상태 %s)" % seen["state"]),
+        (seen["isCrossRepository"] is False, "다른 레포의 브랜치에서 왔다"),
+        (seen["headRefName"] == branch, "%s 에서 왔다. 지금 브랜치는 %s 다" % (seen["headRefName"], branch)),
+        (seen["baseRefName"] == name, "%s 으로 간다. 기본 브랜치는 %s 이다" % (seen["baseRefName"], name)),
+        (seen["headRefOid"] == head, "끝 커밋이 %s 다. 지금 커밋은 %s 다" % (seen["headRefOid"][:9], head[:9])),
+    ) if not right]
+    if wrong:
+        raise Stop("PR #%d 을 이 브랜치에서 머지할 수 없다:\n%s" % (pr, _listed(wrong)))
+
+
+def check_plugins(origin, main, head, bumps):
+    """플러그인 → 새 판. 설치본이 바뀐 플러그인과 `bumps` 가 다르거나 적을 절이 없으면 Stop."""
+    theirs, ours = version_files(main), version_files(head)
+    changed = changed_plugins(git, main, head)
+    wrong = ["%s — 설치본이 바뀌었는데 `--bump` 로 주지 않았다. 바뀐 파일: %s" % (plugin, ", ".join(changed[plugin]))
+             for plugin in sorted(set(changed) - set(bumps))]
+    versions = {}
+    for plugin, part in bumps.items():
+        try:
+            versions[plugin] = next_version(plugin, part, plugin in changed, origin, theirs, ours)
+        except NotReleasable as e:
+            said = "%s — %s" % (plugin, e)
+            if plugin not in changed:
+                under = _names("diff", "--name-only", "-z", "--no-renames", main, head, "--", "plugins/%s/" % plugin)
+                said += ". plugins/%s/ 아래 바뀐 파일: %s" % (plugin, ", ".join(under) or "없음")
+            wrong.append(said)
+    if wrong:
+        raise Stop("판을 올릴 플러그인이 맞지 않는다:\n" + _listed(wrong))
+    # 거절된 앞 부름이 이 브랜치에서 이미 판을 적은 절은 머지되면 main 에 남지 않는다 — 양쪽에 남은 것만 알린다.
+    left = [path.split("/")[1] for path in sorted(set(theirs) & set(ours)) if CHANGELOG.fullmatch(path)
+            and path.split("/")[1] not in versions
+            and None not in (changelog.residue(_read(theirs, path)), changelog.residue(_read(ours, path)))]
+    if left:
+        print("%s 의 CHANGELOG 맨 위에 `Unreleased` 가 남아 있고 이번에 판을 적지 않는 플러그인: %s. "
+              "내용이 있는 절은 설치본을 고치지 않은 PR 에서도 `--bump` 로 내보낼 수 있다."
+              % (origin, ", ".join(left)), file=sys.stderr)
+    return versions
+
+
+def next_version(plugin, part, changed, origin, theirs, ours):
+    """main 의 판에서 한 칸 올린 판. 적을 판이나 절이 없으면 NotReleasable."""
+    manifest, log = manifest_of(plugin), log_of(plugin)
+    versions = []
+    for whose, files in ((origin, theirs), ("이 브랜치", ours)):
+        if manifest not in files:
+            raise NotReleasable("%s 에 %s 이 없다" % (whose, manifest))
+        try:
+            versions.append(version_of(_read(files, manifest)))
+        except JsonConflict as e:
+            raise NotReleasable("%s 의 %s: %s" % (whose, manifest, e))
+        if versions[-1] is None:
+            raise NotReleasable("%s 의 %s 에 글자로 적은 `version` 이 없다" % (whose, manifest))
+    left = changelog.residue(_read(theirs, log))
+    if not changed and left is None:
+        raise NotReleasable("`--bump` 로 주었지만 설치본이 %s 과 같고, 거기 CHANGELOG 맨 위에 `Unreleased` 도 없다" % origin)
+    own = changelog.own_section(_read(theirs, log), _read(ours, log))
+    if own is None:
+        raise NotReleasable("이 브랜치의 CHANGELOG 에 %s 의 판 절들 위로 새 절이 정확히 하나 있어야 하는데 그렇지 않다" % origin)
+    if not changelog.items(own):
+        raise NotReleasable("이 브랜치의 CHANGELOG 맨 위 절에 내용이 없다")
+    if changed and left is not None and changelog.items(own) == changelog.items(left):
+        raise NotReleasable("CHANGELOG 맨 위 절이 %s 에 남아 있던 `Unreleased` 그대로다. 이 PR 이 적은 것이 없다" % origin)
+    try:
+        return bump(versions[0], part)
+    except ValueError as e:
+        raise NotReleasable("%s 의 %s" % (origin, e))
+
+
+def manifest_of(plugin):
+    return "plugins/%s/.claude-plugin/plugin.json" % plugin
+
+
+def log_of(plugin):
+    return "plugins/%s/CHANGELOG.md" % plugin
+
+
+def _read(files, path):
+    """version_files 가 낸 파일의 글. 없으면 빈 글."""
+    return git("cat-file", "blob", files[path]) if path in files else ""
+
+
+def write_versions(plan):
+    """판과 날짜를 적은 커밋. 이미 그대로 적혀 있으면 새로 만들지 않고 지금 끝을 낸다."""
+    files, today, texts = version_files(plan.head), datetime.date.today().isoformat(), {}
+    for plugin, version in plan.versions.items():
+        manifest, log = manifest_of(plugin), log_of(plugin)
+        try:
+            texts[manifest] = with_version(_read(files, manifest), version)
+        except JsonConflict as e:
+            raise Stop("%s 에 판을 적지 못했다: %s. 아무것도 바꾸지 않았다" % (manifest, e))
+        texts[log] = changelog.release(_read(files, log), version, today)
+    try:
+        put(texts)
+        if not _names("diff", "--cached", "--name-only", "-z"):
+            return plan.head
+        git("commit", "-q", "-m", "chore(release): " + _versions(plan))
+    except BaseException:
+        undo(plan.head, texts)
+        raise
+    return git("rev-parse", "HEAD").strip()
+
+
+def _versions(plan):
+    return " · ".join("%s %s" % pair for pair in plan.versions.items())
+
+
+def run_version_tests(commit):
+    """판 테스트 둘을 함께 돌리고 둘 다 기다린다. 하나라도 실패하면 Stop."""
+    runs = [(path, subprocess.Popen(("bash", path), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT)) for path in VERSION_TESTS]
+    failed = []
+    for path, run in runs:
+        out = _text(run.communicate()[0])
+        if run.returncode:
+            failed.append("%s (종료 코드 %d)\n%s" % (path, run.returncode, out.rstrip()))
+    if failed:
+        raise Stop("판 테스트가 실패했다. 올리지도 머지하지도 않았다. 이 브랜치의 끝은 %s 다.\n%s"
+                   % (commit[:9], "\n".join(failed)))
+
+
+def push(plan):
+    """지금 끝을 PR 브랜치에 올린다."""
+    git("push", "origin", "HEAD:refs/heads/" + plan.branch)
+
+
+def merge(pr, commit):
+    """PR 의 끝이 그 커밋일 때만 머지하고, 머지됨을 읽은 뒤에만 돌아온다."""
+    done = subprocess.run((sys.executable, GH_REPO, "pr-merge", str(pr), "--merge", "--match-head-commit", commit),
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    said = "머지 명령의 답(종료 코드 %d): %s" % (done.returncode, _text(done.stdout).strip() or "출력 없음")
+    try:
+        state = view(pr)["state"]
+    except Unread as e:
+        raise Unread("머지를 불렀지만 됐는지 모른다. %s\n%s" % (e, said))
+    if state != "MERGED":
+        raise Stop("PR #%d 이 머지된 것을 확인하지 못했다(상태 %s). 커밋 %s 는 PR 브랜치에 올라가 있다.\n%s"
+                   % (pr, state, commit[:9], said))
+
+
+def merge_pr(pr, bumps):
+    """확인하고, 판을 적고, 판 테스트를 거쳐 올리고 머지한다."""
+    plan = check(pr, bumps)
+    commit = write_versions(plan)
+    run_version_tests(commit)
+    push(plan)
+    merge(pr, commit)
+    print("PR #%d 이 머지됐다(커밋 %s) — %s" % (pr, commit[:9], _versions(plan) or "판을 올린 플러그인은 없다"))
+
+
 # ── 명령줄 ───────────────────────────────────────────────────────────────────
 
 def pr_number(text):
@@ -263,7 +465,7 @@ def pr_number(text):
     return int(text)
 
 
-def bump(text):
+def plugin_part(text):
     found = BUMP.fullmatch(text)
     if not found:
         raise argparse.ArgumentTypeError("<플러그인>=<major|minor|patch> 꼴이 아니다: %s" % text)
@@ -275,7 +477,7 @@ def parse(argv):
                                      allow_abbrev=False)
     parser.add_argument("pr", nargs="?", type=pr_number, metavar="PR")
     parser.add_argument("--sync", action="store_true", help="기본 브랜치를 합치고 CHANGELOG 와 판 줄을 맞춘다")
-    parser.add_argument("--bump", action="append", type=bump, default=[], metavar="<플러그인>=<major|minor|patch>")
+    parser.add_argument("--bump", action="append", type=plugin_part, default=[], metavar="<플러그인>=<major|minor|patch>")
     args = parser.parse_args(argv)
     if args.sync == (args.pr is not None) or (args.sync and args.bump):
         parser.error("--sync 만 주거나, PR 번호와 --bump 를 준다")
@@ -290,10 +492,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
     try:
         os.chdir(git("rev-parse", "--show-toplevel").rstrip("\n"))
-        if not args.sync:
-            raise Stop("머지는 아직 만들지 않았다 — 지금 되는 것은 --sync 뿐이다")
-        sync()
-    except Stop as e:
+        if args.sync:
+            sync()
+        else:
+            merge_pr(args.pr, dict(args.bump))
+    except (Stop, JsonConflict) as e:
         print(e, file=sys.stderr)
         return 1
     except (Unread, OSError) as e:

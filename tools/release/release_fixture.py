@@ -1,6 +1,6 @@
 """`merge_pr.py` 테스트의 준비물 — 임시 원격과 작업 레포.
 
-실제 GitHub 과 이 레포의 git 은 건드리지 않는다. 가짜는 원격으로 가는 ssh 다.
+실제 GitHub 과 이 레포의 git 은 건드리지 않는다. 가짜는 원격으로 가는 ssh 와 gh 다.
 """
 import json
 import os
@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(os.path.dirname(HERE))
 
 CL_P = "plugins/p/CHANGELOG.md"
+CL_Q = "plugins/q/CHANGELOG.md"
 PJ_P = "plugins/p/.claude-plugin/plugin.json"
 
 P_LOG = """# Changelog
@@ -49,6 +50,58 @@ command=${last%% *}
 exec git "${command#git-}" "$(dirname "$0")/../hub.git"
 """
 
+# 옆의 gh.json 이 PR 과 설정이다. PR 의 끝 커밋과 머지는 hub.git 에서 진짜로 한다.
+GH = r"""
+import json, os, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATE = os.path.join(HERE, "gh.json")
+
+
+def git(*args):
+    return subprocess.run(("git", "-C", os.path.join(HERE, "..", "hub.git")) + args, encoding="utf-8",
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+def tip(branch):
+    return git("rev-parse", "--verify", "refs/heads/" + branch).stdout.strip()
+
+
+def refuse(why):
+    print(why, file=sys.stderr)
+    sys.exit(1)
+
+
+args = sys.argv[1:]
+if args[-2:] != ["-R", "github.com/me/r"]:
+    refuse("가짜 gh: 다른 레포다 %s" % args)
+with open(STATE, encoding="utf-8") as fh:
+    state = json.load(fh)
+pr = state["prs"].get(args[2])
+if pr is None:
+    refuse("GraphQL: Could not resolve to a PullRequest with the number of %s." % args[2])
+head = pr.get("headRefOid") or tip(pr["headRefName"])
+
+if args[:2] == ["pr", "view"] and args[3] == "--json" and len(args) == 7:
+    print(json.dumps({key: head if key == "headRefOid" else pr[key] for key in args[4].split(",")}))
+elif args[:2] == ["pr", "merge"] and args[3:5] == ["--merge", "--match-head-commit"] and len(args) == 8:
+    if args[5] != head:
+        refuse("Head branch was modified. Review and try the merge again.")
+    if state["merge"] == "refuse":
+        refuse("Pull request #%s is not mergeable: the base branch policy prohibits the merge." % args[2])
+    main = tip(pr["baseRefName"])
+    tree = git("merge-tree", "--write-tree", main, head)
+    if tree.returncode:
+        refuse("Pull request #%s is not mergeable: the merge commit cannot be cleanly created." % args[2])
+    merged = git("commit-tree", tree.stdout.strip(), "-p", main, "-p", head, "-m", "Merge pull request").stdout.strip()
+    git("update-ref", "refs/heads/" + pr["baseRefName"], merged, main)
+    pr.update(state="MERGED", mergeCommit={"oid": merged})
+    with open(STATE, "w", encoding="utf-8") as fh:
+        json.dump(state, fh)
+else:
+    refuse("가짜 gh 가 모르는 명령이다: %s" % args)
+"""
+
 
 def manifest(plugin, version):
     """`plugin.json` 의 글."""
@@ -78,6 +131,15 @@ def headings(text):
     return [line[4:line.index("]")] for line in text.splitlines() if line.startswith("## [")]
 
 
+def sections(text):
+    """판 → 절 본문."""
+    found = {}
+    for part in ("\n" + text).split("\n## [")[1:]:
+        heading, _, body = part.partition("\n")
+        found[heading[:heading.index("]")]] = body
+    return found
+
+
 def version(repo, plugin):
     return json.loads(repo.read("plugins/%s/.claude-plugin/plugin.json" % plugin))["version"]
 
@@ -97,6 +159,7 @@ class Repo:
         self.hub, self.work, self.other = (os.path.join(root, n) for n in ("hub.git", "work", "other"))
         env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "GH_"))}
         env.update(
+            PATH=os.path.join(root, "bin") + os.pathsep + env["PATH"],
             GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
             GIT_SSH=os.path.join(root, "bin", "ssh"), GIT_SSH_VARIANT="simple",
             GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t",
@@ -107,7 +170,10 @@ class Repo:
         """빈 `root` 에 원격과 두 clone 을 세운다."""
         os.makedirs(os.path.join(self.root, "gh"))
         write(self.root, "bin/ssh", SSH)
-        os.chmod(self.env["GIT_SSH"], 0o755)
+        write(self.root, "bin/gh", "#!" + sys.executable + "\n" + GH)
+        for name in ("ssh", "gh"):
+            os.chmod(os.path.join(self.root, "bin", name), 0o755)
+        write(self.root, "bin/gh.json", json.dumps({"prs": {}, "merge": "ok"}))
         self._git(self.root, "init", "-q", "--bare", "-b", "main", self.hub)
         self._git(self.root, "init", "-q", "-b", "main", self.work)
         for path in (self.hub, self.work):
@@ -171,6 +237,45 @@ class Repo:
         self._git(self.other, "add", "-A")
         self._git(self.other, "commit", "-q", "-m", "main 의 변경")
         self._git(self.other, "push", "-q", "origin", "main")
+
+    def hub_read(self, path):
+        """원격 main 의 글."""
+        return self._git(self.hub, "show", "refs/heads/main:" + path)
+
+    def hub_version(self, plugin):
+        return json.loads(self.hub_read("plugins/%s/.claude-plugin/plugin.json" % plugin))["version"]
+
+    def pr(self, number, head, **over):
+        """가짜 GitHub 에 PR 을 연다. 끝 커밋은 원격 브랜치의 끝이다."""
+        opened = dict(number=number, state="OPEN", headRefName=head, baseRefName="main", isCrossRepository=False,
+                      mergeCommit=None)
+        with open(os.path.join(self.root, "bin", "gh.json"), encoding="utf-8") as fh:
+            prs = json.load(fh)["prs"]
+        self.gh(prs=dict(prs, **{str(number): dict(opened, **over)}))
+
+    def gh(self, **settings):
+        """가짜 gh 의 상태를 바꾼다. `merge` 는 ok(합친다) 나 refuse(거절한다)다."""
+        path = os.path.join(self.root, "bin", "gh.json")
+        with open(path, encoding="utf-8") as fh:
+            state = json.load(fh)
+        write(self.root, "bin/gh.json", json.dumps(dict(state, **settings)))
+
+    def ready(self, number, branch, plugin, body):
+        """플러그인 하나를 고친 브랜치를 `--sync` 해 올리고 PR 을 연다."""
+        log = "plugins/%s/CHANGELOG.md" % plugin
+        self.branch(branch)
+        self.write(log, with_unreleased(self.read(log), body))
+        self.write("plugins/%s/a.md" % plugin, "고침\n")
+        self.commit("고침")
+        self.open(number, branch)
+
+    def open(self, number, branch):
+        """지금 브랜치를 `--sync` 해 올리고 PR 을 연다."""
+        done = self.run("--sync")
+        if done.returncode:
+            raise AssertionError("준비물의 --sync 실패: " + done.stderr)
+        self.git("push", "-q", "origin", "HEAD:refs/heads/" + branch)
+        self.pr(number, branch)
 
     def run(self, *args, cwd=None):
         """이 레포의 `merge_pr.py` 를 `work`(또는 그 아래 `cwd`)에서 부른다."""
