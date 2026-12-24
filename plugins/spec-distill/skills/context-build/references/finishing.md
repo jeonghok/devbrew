@@ -549,6 +549,27 @@ AskUserQuestion({
 
 **둘째 질문 — 다른 다음 단계.** 하나짜리 brief 의 일이 brainstorming 보다 다른 다음 단계에 맞으면(예: 조사만 하는 일) 그 제안을 `${CLAUDE_PLUGIN_ROOT}/references/proceed-gate.md` 의 「둘째 질문(선택)」 대로 같은 호출에 더한다 — 선택지는 「<모델의 제안>」 · 「brainstorming」이다. 제안이 없으면 둘째 질문도 없다. 분해된 일에는 둘째 질문을 두지 않는다 — 에픽마다의 흐름은 리더가 로드맵 `흐름:` 칸으로 정한다.
 
+#### codex 창 닫기 — B-1 · B-2 의 답 다음
+
+끝 질문의 답을 받으면 어느 답이든 그 답의 절차보다 먼저 한 번 돈다(brief 리뷰가 codex 를 띄우지 않았으면 닫을 것 없이 끝난다). Bash 제한 시간을
+600초(`timeout: 600000`)로 주고, 판결은 `${CLAUDE_PLUGIN_ROOT}/references/codex-review.md` 대로 읽는다. 재비판 뒤에 나온 답에 지적이 있으면 재비판을
+거치지 않았다고 밝혀 따로 보인다. 끝 질문에 닿지 못하고 멈추면 `close` 에 `--now` 를 붙여 돈다.
+
+<!-- codex-close:begin -->
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+PAYLOAD="<Step A.5 의 PAYLOAD 절대경로>"
+harness_sid="${harness_sid:-$(python3 "$SD/scripts/state_path.py" session-id || true)}"
+ROOT="${ROOT:-$(python3 "$SD/scripts/state_path.py" state-root-for "${PAYLOAD:-}" || true)}"
+STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)}"
+[ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
+[ -n "$STATE_DIR" ] || { echo "[spec-distill] codex 의 실행 폴더를 찾지 못했다 — PAYLOAD='${PAYLOAD:-}'" >&2; exit 1; }
+DOC_DIR="$(dirname "$PAYLOAD")"; TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"
+case "$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)" in *"다른 세션"*) echo "[spec-distill] 다른 세션이 이 문서를 리뷰하고 있어 codex 창을 닫지 않는다 — 이 리뷰의 창은 그 세션의 start 가 닫는다"; exit 0 ;; esac
+( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" close --run-dir "$STATE_DIR/codex" ) || echo "codex rc=$?"
+```
+<!-- codex-close:end -->
+
 #### B-3 — 응답 처리
 
 **규약의 거처.** `superpowers:brainstorming`은 spec-distill을 모르고 brief frontmatter를

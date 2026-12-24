@@ -20,14 +20,14 @@ grep -qF 'Law 2' <<<"$PRIN" && ok "T15: Principles Instantiated에 Law 2" || no 
 # codex kill switch가 두 엔진 자리까지 문서화됐는가 (design-doc 경로만 적혀 있었다).
 # 3.1.0 에서 brief 자리의 codex 호출이 옛 파이프라인의 세 지점에서 엔진 라운드마다 도는
 # 리터럴 게이트 펜스 하나로 바뀌었다. 옛 단언(`3곳|세 곳`)은 그 전환 뒤 거짓 문장을 요구하므로,
-# README 가 **지금** 대는 것 — 두 자리 · 공유 러너 · 펜스 표지 — 을 재고, 그 주장이 참인지(두
+# README 가 **지금** 대는 것 — 두 자리 · 공유 스크립트 · 펜스 표지 — 을 재고, 그 주장이 참인지(두
 # SKILL 에 그 러너의 게이트 펜스가 정확히 하나씩 있는가)를 SKILL 에서 도출해 함께 잰다.
 # 부재 짝: 옛 세 지점 서술과 지워진 러너 이름이 이 줄에 돌아오면 RED 다.
 KS_CODEX="$(grep -F 'DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1' <<<"$KS" | head -1)"
 { grep -qF 'spec-review' <<<"$KS_CODEX" && grep -qF 'reviewing-brief' <<<"$KS_CODEX" \
-    && grep -qF 'run_docreview_codex_reviewer.sh' <<<"$KS_CODEX" && grep -qF 'codex-gate' <<<"$KS_CODEX"; } \
-  && ok "C4: codex kill switch 가 두 엔진 자리 · 공유 러너 · 게이트 펜스 표지를 댄다" \
-  || no "C4: codex kill switch 서술이 두 엔진 자리(spec-review · reviewing-brief) · 공유 러너(run_docreview_codex_reviewer.sh) · codex-gate 펜스 중 하나를 대지 않는다"
+    && grep -qF 'codex_review.py' <<<"$KS_CODEX" && grep -qF 'codex-gate' <<<"$KS_CODEX"; } \
+  && ok "C4: codex kill switch 가 두 엔진 자리 · 공유 스크립트 · 게이트 펜스 표지를 댄다" \
+  || no "C4: codex kill switch 서술이 두 엔진 자리(spec-review · reviewing-brief) · 공유 스크립트(codex_review.py) · codex-gate 펜스 중 하나를 대지 않는다"
 if grep -qE '3곳|세 곳|세 지점|run_brief_codex_reviewer' <<<"$KS_CODEX"; then
   no "C4/부재: codex kill switch 서술이 은퇴한 brief 파이프라인의 세 호출 지점이나 지워진 러너를 현재형으로 댄다"
 else
@@ -36,8 +36,8 @@ fi
 # 두 수를 센다 — 느슨한 수는 펜스 소비자(residue 둘 · ledger_wiring 의 추출기)와 같은 꼴(들여쓰기 · 주석 없음도 센다),
 # 줄 수는 HTML 주석 줄 전체다. 둘 다 1 이어야 한다.
 for sk in spec-review reviewing-brief; do
-  n_loose="$(grep -cE 'codex-gate:begin[[:space:]]+runner=run_docreview_codex_reviewer\.sh' "$SD/skills/$sk/SKILL.md" 2>/dev/null || true)"
-  n_fence="$(grep -cxF '<!-- codex-gate:begin runner=run_docreview_codex_reviewer.sh -->' "$SD/skills/$sk/SKILL.md" 2>/dev/null || true)"
+  n_loose="$(grep -cE 'codex-gate:begin[[:space:]]+runner=codex_review\.py' "$SD/skills/$sk/SKILL.md" 2>/dev/null || true)"
+  n_fence="$(grep -cxF '<!-- codex-gate:begin runner=codex_review.py -->' "$SD/skills/$sk/SKILL.md" 2>/dev/null || true)"
   [[ "$n_loose|$n_fence" == "1|1" ]] \
     && ok "C4(사실): $sk 에 공유 러너의 codex 게이트 펜스가 정확히 하나 — README 의 「펜스 하나」가 참이다" \
     || no "C4(사실): $sk 의 공유 러너 codex 게이트 펜스가 HTML 주석 줄 '${n_fence:-없음}'개 · 느슨한 마커 '${n_loose:-없음}'개 — README 의 「펜스 하나」 주장과 어긋난다"

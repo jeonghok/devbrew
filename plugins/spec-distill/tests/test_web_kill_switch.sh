@@ -391,16 +391,14 @@ done
 # ── reviewing-brief: 이 자리에서 스위치를 소비하는 것은 둘이다 ─────────────────────
 # ① 탐지 dispatch 의 선택 펜스 — 웹 도구를 가진 doc-critic-web 을 dispatch 하므로 위 (b) 루프가
 # 스위치 확인 블록을 요구하고, 스위치가 켜지면 웹 없는 doc-critic 으로 내려가는 것은
-# test_reviewing_brief_critic_select.sh 가 차가운 셸 실행으로 잰다. ② codex 러너 — 그 집행은
-# 위 (a) AC21 표가 두 열 · `=yes` 엄격성으로 잰다(두 배포 경로가 같은 spec-distill 웹 끄기 변수 하나를 본다).
-# 러너는 **프로필이** `web: true` 일 때만 웹을 켠다 — 이 자리에서 스위치가 무엇이라도 끄려면
-# 그 전제가 서 있어야 하고, skill 표면은 스위치를 공시해야 한다. 둘 중 하나라도 무너지면 사용자가
+# test_reviewing_brief_critic_select.sh 가 차가운 셸 실행으로 잰다. ② codex — `codex_review.py start` 가 읽고, 그 집행은
+# shared/tests/test_codex_review.py 의 Switches 가 잰다. 프로필의 `web` 은 ① 에만 걸린다. skill 표면은 스위치를 공시해야 한다. 둘 중 하나라도 무너지면 사용자가
 # 끈 것과 실제로 꺼진 것이 갈린다(P21).
 RB="$SD/skills/reviewing-brief/SKILL.md"
 BP="$SD/references/docreview-profiles/brief.md"
 if [[ -f "$RB" ]]; then
   grep -qxE 'web:[[:space:]]*true' <<< "$(awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$BP" 2>/dev/null)" \
-    && ok "reviewing-brief: 프로필 brief.md 가 web: true — codex 러너가 이 자리에서 웹을 켤 수 있다(스위치가 끌 대상이 있다)" \
+    && ok "reviewing-brief: 프로필 brief.md 가 web: true — 탐지 리뷰어가 웹을 쓴다(스위치가 끌 대상이 있다)" \
     || no "reviewing-brief: 프로필 brief.md 에 web: true 가 없다 — 이 자리에서 DISABLE_WEB 은 아무것도 끄지 않는데 공시만 남는다"
   # 파이프로 `grep -q` 에 넘기지 않는다 — `pipefail` 아래서 grep 이 첫 매치에 먼저 끝나면, 그 뒤를 아직
   # 쓰는 awk 가 SIGPIPE(141)로 죽어 매치가 있어도 RED 가 된다. 표식 뒤 본문이 파이프 버퍼(16KB)를

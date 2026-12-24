@@ -2,7 +2,7 @@
 """spec-distill — 리뷰 진입 때 한 번 도는 원장 정리(설계 §3-2).
 
   ① `<state-root>/.docreview/<키>/` 중 기록된 문서가 없는 원장을 지운다 — `gc_one` 의 TTL 검사를 그대로 받는다.
-     원장을 읽지 못하면 지우지 않고 알린다.
+     원장을 읽지 못하면 지우지 않고 알린다. 원장에 적힌 codex 창과 복사본을 먼저 닫고, 닫지 못하면 지우지 않고 알린다.
   ② 옛 세션 폴더 `<state-root>/<sid>/`(세션 이름 정규식) 중 `state.local.md` 가 없고 TTL 을 넘은 것을 지운다.
      지우기 전에 기록된 문서가 있는 옛 원장 `docreview/<x>/` 를 `.docreview/<새 키>/` 로 옮긴다.
   ③ `state.local.md` 가 있는 옛 세션 폴더는 시간과 무관하게 지우지 않고 알린다.
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -94,10 +95,40 @@ def sweep_pending(parent: Path, root: Path) -> None:
         safe_rmtree(child, root)
 
 
+class CodexCloser:
+    """지울 원장에 적힌 codex 창과 복사본을 먼저 닫는다. 닫지 못하면 거짓 — 실행 기록이 있어야 나중에 치운다."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.how = "--now"
+
+    def __call__(self, ledger: Path) -> bool:
+        codex, doc = ledger / "codex", recorded_doc(ledger)
+        if codex.is_symlink() or not any(codex.glob("run-*.json")):
+            return True
+        # 복사본은 그것을 만든 작업 폴더에서만 지워진다 — 문서가 살던 자리에서 남아 있는 가장 가까운 폴더로 찾는다
+        near = Path(doc or self.root)
+        while not near.is_dir():
+            near = near.parent
+        if os.path.realpath(state_root(str(near))) != os.path.realpath(self.root):   # 다른 레포를 가리키는 원장
+            near = self.root
+        top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=near, capture_output=True, text=True)
+        done = subprocess.run([sys.executable, "-I", "-X", "utf8", str(HERE / "codex_review.py"), "close", self.how, "--run-dir", str(codex)],
+                              cwd=top.stdout.strip() or near, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        if done.returncode == 0:
+            return not (doc and os.path.exists(doc))   # 닫는 동안 문서가 돌아왔으면 남긴다
+        self.how = "--check"   # 못 닫는 까닭은 뒤 원장에도 같기 쉽다. 이미 닫힌 것인지만 묻는다
+        # 표준 오류에는 레포가 심었을 수 있는 글이 섞인다 — 표준 출력만 옮긴다
+        told = done.stdout.decode("utf-8", "replace").splitlines() or ["판결 없이 끝났다(rc={0})".format(done.returncode)]
+        print("[spec-distill] 원장을 지우지 않았다 — codex 를 닫지 못했다({0!r}): {1}".format(ledger.name, " · ".join(told)), file=sys.stderr)
+        return False
+
+
 def sweep_ledgers(root: Path, ttl: int, rep: Report) -> None:
     lr = root / STATE_SUBDIR
     if not lr.is_dir():
         return
+    close_codex = CodexCloser(root)
     for child in sorted(lr.iterdir()):
         if child.name.startswith(".") or not (child.is_symlink() or child.is_dir()):
             continue
@@ -108,7 +139,7 @@ def sweep_ledgers(root: Path, ttl: int, rep: Report) -> None:
         if os.path.exists(doc):
             continue
         try:
-            if gc_one(child, ttl, lr):
+            if gc_one(child, ttl, lr, close_codex):
                 rep.docless += 1
         except OSError as exc:
             print("[spec-distill] 원장 정리 실패 — {0}: {1}".format(child, exc), file=sys.stderr)

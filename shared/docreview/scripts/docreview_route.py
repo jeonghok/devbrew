@@ -282,6 +282,13 @@ def _round_staleness(st, path, predates):
     return None
 
 
+def cmd_this_round(a) -> int:
+    """`--file` 이 이번 라운드가 시작된 뒤에 쓰였으면 rc 0. 진입 skill 이 앞 라운드의 codex 답을 받지 않으려고 `wait` 앞에서 묻는다."""
+    st, path = load_state(a.state_dir), Path(a.file)
+    why = _round_staleness(st, path, "predates_round") if path.is_file() else "missing"
+    return fail("not_this_round", why=why, file=str(path)) if why else 0
+
+
 def _read_one_critic(st, path, i, ev, rec, prof):
     """탐지 리뷰어 i 의 출력 — (항목 [(src, it)], 사망 사유 또는 None, 층 2 부재, 합친 블록 수, 시점 미상 사유).
 
@@ -1227,6 +1234,8 @@ def build_parser() -> argparse.ArgumentParser:
     x.add_argument("--recritic", default=None); x.add_argument("--recritic-skipped", action="store_true")
     x.add_argument("--doc", default=None)
     x.set_defaults(fn=cmd_finalize)
+    x = P("this-round"); x.add_argument("--state-dir", required=True); x.add_argument("--file", required=True)
+    x.set_defaults(fn=cmd_this_round)
     return p
 
 

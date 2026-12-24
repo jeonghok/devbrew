@@ -922,6 +922,10 @@ class Start(StartBase):
                 self.assert_failed(self.start(**changes), reason, code)
         with mock.patch.object(self, "out", self.put(self.top / "findings.yaml", self.STALE)):
             self.assert_failed(self.start(**{"run-dir": self.prompt}), "unexpected_error")
+        spec = load(REPO / "plugins/spec-distill/scripts/codex_review.py", "codex_review_sd")
+        with mock.patch.object(self, "cr", spec), mock.patch.dict(os.environ, {"DEVBREW_SPEC_DISTILL_DISABLE_CODEX": "1"}):
+            self.put(self.out, self.STALE)
+            self.assert_failed(self.start(), "kill_switch", 3)
         self.assertEqual((self.hc_calls("run"), self.left()), ([], []))
         (self.bin / "hc").unlink()
         self.put(self.out, self.STALE)

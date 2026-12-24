@@ -45,6 +45,16 @@ restore_active_detector() {
 }
 trap 'rm -rf "$SCRATCH"' EXIT
 obs_setup "$SCRATCH"
+# 창을 띄우는 명령의 자리표 — 있기만 하면 `start` 가 codex 를 부르는 데까지 간다. 띄우기는 거절한다.
+printf '#!/bin/sh\necho "{\\"error\\":{\\"kind\\":\\"not_found\\"}}"; exit 1\n' > "$OBS_MOCKBIN/hc"; chmod +x "$OBS_MOCKBIN/hc"
+# `start` 는 환경 변수를 거의 빼고 codex 를 부른다 — 캡처 자리를 환경이 아니라 옆 파일에서 읽는 자리표를 쓴다.
+cat > "$OBS_MOCKBIN/codex" <<'MOCK'
+#!/bin/bash
+[ "${1:-}" = "--version" ] && { echo "codex-cli 0.145.0"; exit 0; }
+mktemp -d "$(cat "$(dirname "$0")/capture-dir")/call-XXXXXX" >/dev/null
+exit 1
+MOCK
+chmod +x "$OBS_MOCKBIN/codex"
 
 # ── 양방향 ratchet: 게이트가 **없는** 러너의 원장 ────────────────────────────
 # 이것은 carve-out이 아니라 ratchet이다. 새 러너가 게이트 없이 들어오면 RED이고
@@ -52,6 +62,7 @@ obs_setup "$SCRATCH"
 # 설계 §10 미해결 1·2가 여기 그대로 서 있고, 테스트 출력에 매번 보인다.
 UNGATED_run_codex_reviewer_sh='어떤 SKILL도 부르지 않는다 — 코드 리뷰는 codex_review.py 로 띄우고 kill switch 도 그 안에서 본다'
 UNGATED_run_artifact_codex_reviewer_sh='어떤 SKILL도 부르지 않는다 — 문서 비평은 codex_review.py 로 띄우고 kill switch 도 그 안에서 본다'
+UNGATED_run_docreview_codex_reviewer_sh='어떤 SKILL도 부르지 않는다 — 설계문서와 brief 리뷰는 codex_review.py 로 띄우고 kill switch 도 그 안에서 본다'
 UNGATED_test_codex_json_extraction_sh='수동 spike — 어떤 SKILL도 부르지 않는다'
 # 등재된 러너 파일이 지워지면 그 변수는 아무도 읽지 않고 단언도 note 도 나오지 않는다 —
 # **이 원장은 그 방향으로는 자동 만료되지 않는다**(위 헤더의 "목록은 줄어들기만 한다"는
@@ -107,7 +118,7 @@ done < <(codex_candidates)
 # 확인했다"여야 한다. 이 머신은 시스템에 진짜 codex가 설치돼 있다(/opt/homebrew/bin
 # 등). `PATH="$mock:$PATH"`처럼 mock을 앞에 붙이고 원래 $PATH를 뒤에 이어붙이면,
 # "미설치"를 흉내내려 mock에서 codex만 뺀 시나리오도 뒤의 진짜 $PATH로 새서 실제
-# codex를 찾는다 — 러너가 그 실제 codex를 부르고, 관측 장치(CODEX_CAPTURE_DIR)는
+# codex를 찾는다 — 러너가 그 실제 codex를 부르고, 관측 장치(이 PATH 의 자리표)는
 # 외부 프로세스를 모르므로 캡처가 0건이다. "부재를 검출했다"와 "호출을 못 봤다"가
 # 우연히 같은 값(0)이 되어 구별 불가능해지고, 테스트가 돌 때마다 의도치 않은 실제
 # 외부 프로세스가 실행된다. 그래서 각 시나리오는 PATH를 **진짜 $PATH를 이어붙이지
@@ -150,14 +161,15 @@ run_gate() {   # $1=SKILL, $2=runner basename, $3=capture, $4=gate_path(전제 �
   ' "$sk" > "$w/gate.sh"
   [ -s "$w/gate.sh" ] || { echo "0"; return; }
   printf '%s\n%s\n' "$OBS_SENTINEL" "관측 입력" > "$w/input.md"
-  mkdir -p "$cap"
-  ( cd "$ROOT"
-    env "$@" PATH="$gate_path" CODEX_CAPTURE_DIR="$cap" \
+  mkdir -p "$cap"; printf '%s' "$cap" > "$OBS_MOCKBIN/capture-dir"
+  # 버릴 레포에서 돈다 — `start` 가 문서가 사는 레포에 상태 폴더와 복사본을 만든다
+  ( cd "$w" && git init -q && git add input.md && git -c user.name=t -c user.email=t@t commit -qm x
+    env "$@" PATH="$gate_path" \
         CLAUDE_PLUGIN_ROOT="$plugin_root" PR="$plugin_root" SD="$plugin_root" \
         AXIS_FILE="$w/input.md" PAYLOAD="$w/input.md" spec_path="$w/input.md" \
         CODEX_JSON="$w/out.json" CODEX_YAML="$w/out.yaml" BUNDLE="$w/input.md" \
-        HOME="$SCRATCH/home" CODEX_API_KEY=t \
-        bash "$w/gate.sh" ) >/dev/null 2>"$cap.stderr" || true
+        HOME="$SCRATCH/home" CODEX_API_KEY=t DEVBREW_SPEC_DISTILL_SESSION_ID=sess-observe \
+        bash "$w/gate.sh" ) >"$cap.stdout" 2>"$cap.stderr" || true
   obs_call_count "$cap"
 }
 
@@ -193,9 +205,9 @@ for i in "${!GATED_RUNNER[@]}"; do
 
   n="$(run_scenario "$sk" "$r" "$SCRATCH/g-$label-avail" "$OBS_MOCKBIN:$BASE_SUFFIX" "$OBS_MOCKBIN" "IGNORE=1")"
   case "$n" in
-    1) ok "$label: 가용 → codex 1회" ;;
+    0) no "$label: 가용 → codex 0회 — 아래의 0회 판정이 공허하다 ($(cat "$SCRATCH/g-$label-avail.stdout" "$SCRATCH/g-$label-avail.stderr"))" ;;
     PREMISE_FAIL:*) no "$label: 가용 전제 실패 — PATH에서 codex가 mock으로 해석되지 않는다 (실제: ${n#PREMISE_FAIL:})" ;;
-    *) no "$label: 가용 → codex ${n}회 (기대 1)" ;;
+    *) ok "$label: 가용 → codex ${n}회" ;;
   esac
 
   n="$(run_scenario "$sk" "$r" "$SCRATCH/g-$label-kill" "$OBS_MOCKBIN:$BASE_SUFFIX" "$OBS_MOCKBIN" "$sw=1")"
@@ -222,13 +234,7 @@ for i in "${!GATED_RUNNER[@]}"; do
   # 안 된다. PATH 는 "가용" 시나리오와 동일하게 codex 가 정상 해석되도록 둔다 — PATH
   # 문제가 아니라 감지기 부재 자체가 codex 호출을 막는지를 격리해서 잰다.
   #
-  # 호출 **횟수만** 세면 이 축이 무엇도 재지 못한다 — 감지기가 없으면 codex_avail 이 빈
-  # 문자열이라 fence 가 `if [[ "$codex_avail" == "true" ]]` 로 codex 를 안 부르므로,
-  # `skip_reason="detector_not_runnable"` 줄을 지워도 호출 수는 그대로 0 이다(호출-수 축은
-  # "codex 미설치"·"kill switch" 등 다른 모든 스킵 경로와 값이 같아 구별 불가). `run_gate` 가
-  # stderr 를 `"$cap.stderr"` 로 캡처하므로, 아래 case 의 stderr 계열은 그 캡처를 직접
-  # grep 해 진짜 이빨을 만든다 — 그 줄을 지우면 stderr 가 `${skip_reason:-unknown}` 의
-  # fallback 인 "unknown" 을 내 grep 이 실패해 RED 다.
+  # 호출 횟수만으로는 다른 건너뜀과 구별되지 않아 판결 줄(`FAILED detect_failed`)도 본다.
   # 게이트 블록은 사본의 SKILL 에서 잘라 `CLAUDE_PLUGIN_ROOT` 가 사본을 가리키게 돈다.
   # 펜스가 그 변수가 아닌 고정 경로로 실제 감지기를 부르면 여기서 codex 1회가 나와 RED 다.
   if ! copy_root="$(copy_plugin_tree "$plugin")"; then
@@ -260,26 +266,11 @@ for i in "${!GATED_RUNNER[@]}"; do
   restore_active_detector
   case "$n" in
     0)
-      # `GATED_RUNNER`는 **선언이 아니라 발견**이다(SKILL.md 를 스캔해 채운다) — 그래서
-      # 아래 label 분류는 "stderr 를 실제로 확인해 본 fence 의 열거"이고 fail-closed 총합이
-      # 아니다. 미분류 label 을 `*)` 에서 `ok` 로 통과시키면 새 gated fence 가 생길 때 아무도
-      # 확인하지 않은 그 fence 를 통과시킨다 — 위 플러그인 분류와 같은 idiom(미인식 값을
-      # 추측하지 않고 `no … ; continue`)을 따른다: 분류된 갈래만 이름으로 열거하고, 나머지는
-      # 전부 loud `no`로 떨어뜨려 다음 사람이 위 갈래에 등재하게 만든다. 산문 게이트(위
-      # UNGATED 원장)가 리터럴 게이트가 되면 이 목록은 자란다.
-      case "$label" in
-        # 라벨 = skill 디렉토리 이름(위 label= 도출).
-        spec-review|reviewing-brief|intent-sync)
-          if grep -q 'detector_not_runnable' "$NODETECT_CAP.stderr" 2>/dev/null; then
-            ok "$label: 감지기 부재 → codex 0회 + stderr에 detector_not_runnable (loud-failure 확인)"
-          else
-            no "$label: 감지기 부재 → codex 0회지만 stderr에 detector_not_runnable 없음 — loud-failure 미확인"
-          fi
-          ;;
-        *)
-          no "$label: 감지기 부재 시나리오의 stderr 관측성이 분류돼 있지 않다 — 이 fence 가 skip_reason 을 stderr 로 내는지 확인하고 위 stderr 계열에 등재하거나, else 가 no-op 인 fence 면 그 사실을 이름 붙인 갈래를 따로 둘 것"
-          ;;
-      esac
+      if grep -qx 'codex-review: FAILED detect_failed' "$NODETECT_CAP.stdout" 2>/dev/null; then
+        ok "$label: 감지기 부재 → codex 0회 + 실패 판결"
+      else
+        no "$label: 감지기 부재 → codex 0회지만 실패 판결이 없다 ($(tail -1 "$NODETECT_CAP.stdout"))"
+      fi
       ;;
     PREMISE_FAIL:*) no "$label: 감지기 부재 전제 실패 — PATH에서 codex가 mock으로 해석되지 않는다 (실제: ${n#PREMISE_FAIL:})" ;;
     *) no "$label: 감지기 부재 → codex ${n}회 — 게이트가 codex 호출을 막지 못한다" ;;
