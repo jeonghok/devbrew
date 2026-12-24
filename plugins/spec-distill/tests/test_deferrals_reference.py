@@ -99,7 +99,7 @@ class Reference(unittest.TestCase):
 
     def test_missing_files_of_a_partly_merged_epic_are_sorted_one_by_one(self):
         # 깨지면: 다음 브랜치를 아직 만들지 않은 에픽에서, 쓸 차례가 아닌 산출물을 고칠 것으로 보고 멈춘다
-        block = between(deferrals(), "- 다만 `일부 머지` 에픽", "- 한계 — `산출물` 칸이")
+        block = between(deferrals(), "- 다만 `일부 머지` 에픽", "- `산출물` 칸이 없고")
         head, ways = block.splitlines()[0], "\n".join(line for line in block.splitlines() if line.startswith("  - "))
         self.assertIn("만들지 않은 브랜치도 남은 브랜치다", head)
         self.assertNotIn("에픽 끝", head)   # 가르는 일은 모든 `일부 머지` 에픽에 걸린다
@@ -110,6 +110,15 @@ class Reference(unittest.TestCase):
         self.assertIn("다시 돌리지 않", go_on)
         rest = only_line(ways, "가를 수 없는 파일의 갈래", lambda line: "가를 수 없으면" in line)
         self.assertIn("잃은 것으로 다룬다", rest)
+
+    def test_a_document_taken_out_on_purpose_can_be_settled(self):
+        # 깨지면: 일부러 지운 설계문서 때문에 finish-check 가 늘 3 이고, 리더가 로드맵을 끝낼 길을 모른다
+        block = between(deferrals(), "- `산출물` 칸이 없고", "- 한계 — `finish-check`")
+        moved = only_line(block, "일부러 뺀 문서의 갈래", lambda line: line.startswith("  - 일부러 뺀"))
+        for word in ("남은 설계문서", "`## 미룸`", "글자 그대로"):
+            with self.subTest(word):
+                self.assertIn(word, moved)
+        self.assertIn("되살려", only_line(block, "표를 읽지 못한 문서의 갈래", lambda line: line.startswith("  - 표를 읽지")))
 
     def test_step_five_and_gate_point_here(self):
         # 깨지면: 머지 준비 전에 미룬 것을 묻지 않고 머지한다

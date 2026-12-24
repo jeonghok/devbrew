@@ -163,14 +163,15 @@ def _unread(report: dict) -> list:
     return out + [_line(h) for h in report["handoffs"] or [] if h["state"] == UNCOUNTED]
 
 
-def finish_verdict(report: dict) -> tuple:
-    """상태 계산의 JSON 으로 (종료 코드, 줄 목록). 읽지 못한 것이 있으면 막는 행이 있어도 3 이다."""
+def finish_verdict(report: dict, gone=(), notes=()) -> tuple:
+    """상태 계산의 JSON 으로 (종료 코드, 줄 목록). 읽지 못한 것이 있으면 막는 행이 있어도 3 이다. gone 은 사라진 설계문서의
+    사유들, notes 는 종료 코드를 바꾸지 않는 알림들(`gone_specs.unread`)."""
     rows = report["handoffs"] or []
-    unread = _unread(report)
+    unread = _unread(report) + list(gone)
     old = collections.Counter(h["receiver"] for h in rows if h["old"] and h["state"] == "처리됨")
     blocking = [h for h in rows if h["state"] in BLOCKING and not h["old"]]
     head = "UNKNOWN " + unread[0] if unread else "OPEN %d" % len(blocking) if blocking else "DONE"
-    lines = ["finish-check: " + head] + ["읽지 못함 · " + why for why in unread[1:]] + [_line(h) for h in blocking]
+    lines = ["finish-check: " + head] + ["읽지 못함 · " + why for why in unread[1:]] + list(notes) + [_line(h) for h in blocking]
     lines += ["옛 처리됨(unconfirmed_before) · %s · %d개" % kv for kv in old.items()]
     lines += ["%s · %s · %s" % (h["state"], h["item"], h["reason"]) for h in rows if h["state"] == RECEIVER_DROP]
     return (3 if unread else 1 if blocking else 0), lines
@@ -178,6 +179,9 @@ def finish_verdict(report: dict) -> tuple:
 
 def finish(L, root, a) -> int:
     """finish-check — 로드맵을 끝내도 되는지 넘김으로 본다."""
-    rc, lines = finish_verdict(L._status(root, a.roadmap))
+    import gone_specs
+    import roadmap_status
+    report = L._status(root, a.roadmap)
+    rc, lines = finish_verdict(report, *gone_specs.unread(roadmap_status.Git(str(root)), report, lambda b: _looked_at(b)[0]))
     print("\n".join(lines))
     return rc
