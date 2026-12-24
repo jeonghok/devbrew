@@ -21,9 +21,9 @@
   usable [--spec <설계문서 절대경로>]
       origin 이 저장소로 읽히고 gh 가 있는가. 호스트(SSH 별칭은 푼다)가 github.com 이 아니면 gh 의 로그인 목록
       (hosts.yml)에 있어야 한다. 토큰이 지금 통하는지는 보지 않는다.
-      --spec 이 있으면 그 설계문서가 있는 작업 트리의 지금 브랜치도 본다 — 기본 브랜치면 NO 다. 브랜치 위가 아니면
-      (detached HEAD) 거르지 않고, 기본 브랜치를 알 수 없으면 확인하지 못했다고 stderr 로 내고 거르지 않는다.
-      첫 줄: `leader-usable: YES`(0) | `leader-usable: NO <이유>`(1 — 설계문서나 그 브랜치를 읽지 못했으면 3)
+      --spec 이 있으면 그 설계문서가 있는 작업 트리의 지금 브랜치도 본다 — 기본 브랜치이거나, 기본 브랜치를 알 수 없어
+      그런지 확인하지 못했으면 NO 다. 브랜치 위가 아니면(detached HEAD) 거르지 않는다. 원격에 묻지 않는다.
+      첫 줄: `leader-usable: YES`(0) | `leader-usable: NO <이유>`(1 — 설계문서 · 그 브랜치 · 기본 브랜치를 읽지 못했으면 3)
   short-brief --spec <설계문서 절대경로> [--origin <첫 요청 글 파일>] [--from <작업 브랜치>]
       설계문서만 있는 일의 짧은 brief · audit · 상태 파일을 --root 의 의도 폴더에 쓴다. 커밋하지 않는다.
       설계문서의 `source_intent` 가 온전한 brief 면 새로 만들지 않는다. 그것이 가리키는 파일은 --root 에서 찾고,
@@ -236,15 +236,12 @@ def _epic_branch(a, current: str) -> str:
     return branch
 
 
-def _is_default_branch(top: Path, branch: str, what: str) -> bool:
-    """branch 가 기본 브랜치인가. 기본 브랜치를 알 수 없으면 확인하지 못했다고 stderr 로 내고 거짓."""
+def _default_branch(top: Path) -> tuple:
+    """(기본 브랜치 이름, None) 또는 (None, 알 수 없는 까닭)."""
     try:
-        _sha, default, why = repo_defaults.default_branch(str(top))
+        return repo_defaults.default_branch(str(top))[1:]
     except repo_defaults.SettingsError as exc:
-        default, why = None, str(exc)
-    if default is None:
-        print("[spec-distill] %s %s 가 기본 브랜치인지 확인하지 못했다 — %s" % (what, branch, why), file=sys.stderr)
-    return branch == default
+        return None, str(exc)
 
 
 def cmd_make(a, root: Path) -> int:
@@ -264,7 +261,10 @@ def cmd_make(a, root: Path) -> int:
     if not title:
         raise Stop(3, "brief 에 제목(`# `) 줄이 없다: %s" % a.brief)
     branch = _epic_branch(a, _current_branch(top))
-    if _is_default_branch(top, branch, "에픽 브랜치"):   # 리더가 지금 자리에서 그 브랜치를 놓고, 에픽의 커밋이 기본 브랜치에 쌓인다
+    default, why = _default_branch(top)
+    if default is None:
+        print("[spec-distill] 에픽 브랜치 %s 가 기본 브랜치인지 확인하지 못했다 — %s" % (branch, why), file=sys.stderr)
+    elif branch == default:   # 리더가 지금 자리에서 그 브랜치를 놓고, 에픽의 커밋이 기본 브랜치에 쌓인다
         raise Stop(1, "에픽 브랜치가 기본 브랜치다: %s" % branch)
     try:
         non_s, s_ids, _k = M.brief_universe(brief_text, audit_text)
@@ -590,7 +590,7 @@ def cmd_release(a, root: Path) -> int:
 # ── 갈 수 있는 일 ────────────────────────────────────────────────────────────
 
 def _check_spec_branch(spec: Path) -> None:
-    """설계문서가 있는 작업 트리가 기본 브랜치 위면 멈춘다."""
+    """설계문서가 있는 작업 트리가 기본 브랜치 위이거나 그런지 확인하지 못했으면 멈춘다."""
     if not spec.is_file():
         raise Stop(3, "설계문서를 찾지 못했다: %s" % spec)
     try:
@@ -598,7 +598,12 @@ def _check_spec_branch(spec: Path) -> None:
     except W.Usage:
         raise Stop(3, "설계문서가 있는 git 작업 트리를 찾지 못했다: %s" % spec)
     branch = _current_branch(top)
-    if branch and _is_default_branch(top, branch, "설계문서의 브랜치"):
+    if not branch:
+        return
+    default, why = _default_branch(top)
+    if default is None:
+        raise Stop(3, "설계문서의 브랜치 %s 가 기본 브랜치인지 확인하지 못했다 — %s" % (branch, why))
+    if branch == default:
         raise Stop(1, "설계문서가 있는 작업 트리가 기본 브랜치 %s 위다 — 리더로 넘기려면 설계문서를 고쳐 커밋해야 하는데 "
                       "기본 브랜치에는 직접 커밋하지 않는다" % branch)
 

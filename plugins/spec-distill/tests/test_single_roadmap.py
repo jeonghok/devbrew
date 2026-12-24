@@ -334,10 +334,16 @@ class Usable(unittest.TestCase):
         self.addCleanup(git, self.work, "switch", "-q", "feature/work")
         self.assertEqual(self.of_spec(self.work / "s-design.md"), (0, "leader-usable: YES"))
 
-    def test_an_unknown_default_branch_is_said_not_guessed(self):
+    def test_an_unknown_default_branch_does_not_go_to_the_leader(self):
+        # `git init` 뒤 push 만 한 레포에는 origin/HEAD 가 없다 — YES 면 기본 브랜치 위의 일이 고른 뒤에 막힌다.
         self.github_origin(default=False)
-        self.assertEqual(self.of_spec(self.root / "s-design.md"), (0, "leader-usable: YES"))
-        self.assertIn("확인하지 못했다", self.err)
+        rc, line = self.of_spec(self.root / "s-design.md")
+        self.assertEqual((rc, line[:len("leader-usable: NO ")]), (3, "leader-usable: NO "), line)
+        self.assertIn("git remote set-head origin --auto", line)
+        self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))    # 설계문서가 없는 두 자리
+        git(self.work, "switch", "-q", "--detach", "trunk")     # 브랜치가 없으면 기본 브랜치일 수 없다
+        self.addCleanup(git, self.work, "switch", "-q", "feature/work")
+        self.assertEqual(self.of_spec(self.work / "s-design.md"), (0, "leader-usable: YES"))
 
     def test_a_tag_named_like_the_default_branch_does_not_hide_it(self):
         self.github_origin()

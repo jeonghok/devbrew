@@ -714,6 +714,14 @@ python3 "$SD/scripts/single_roadmap.py" usable --spec "${spec_path:-}"
 ```
 <!-- leader-usable:end -->
 
+이유가 기본 브랜치인지 확인하지 못했다는 것이면 아래 `ask-default-branch` 펜스를 한 번 돌리고 `leader-usable` 펜스를 다시 돌려 새 판결을 따른다. 이 펜스는 원격에 물어 이 레포의 `origin/HEAD` 를 정한다. 그래도 확인하지 못했으면 되풀이하지 않고 새 이유로 아래 `NO` 로 간다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙인다.
+
+<!-- ask-default-branch:begin -->
+```bash
+git -C "$(dirname -- "${spec_path:?설계문서의 절대경로를 대입한다}")" remote set-head origin --auto
+```
+<!-- ask-default-branch:end -->
+
 - `leader-usable: YES` — 2단계 질문은 정본의 「이어 가는 게이트 — 선택지 셋」 이다 — 「승인 — 이어서 리더, 로드맵 PR 머지까지」 · 「수정 필요」 · 「멈춤」. 뒤의 둘은 아래 문단과 같다. 승인이면 `### 미커밋 확인` 을 돈 뒤 같은 턴에 아래 파일을 Read 로 읽고 「바로 설계한 일」 로 「만들기」 부터 따른다 — 승인 줄과 설계문서 커밋도 그 파일의 차례대로 한다. 기타 칸의 「`/new` 후」 · 「여기서 계속」 도 미커밋 확인까지 같고, 그 뒤는 그 파일의 「기타 칸」 을 따른다. 아래에서 계획 작성으로 넘기는 글은 이 갈래에 쓰지 않는다. 따르지 않은 채 설명만 하고 끝내면 polite stop 이다.
 - `leader-usable: NO <이유>` 거나 그 줄이 없으면 — 그 이유(줄이 없으면 받은 출력)를 게이트 앞 글에 보이고 아래 문단대로 묻는다.
 

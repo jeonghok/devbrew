@@ -154,7 +154,7 @@ class Reference(unittest.TestCase):
         made = section(DOC, "## 만들기")
         direct = made[made.index("### 바로 설계한 일"):]
         check = paragraph_with(direct, "기본 브랜치면")
-        self.assertIn("아무것도 내지 않거나", check)      # 떨어진 HEAD
+        self.assertRegex(check, r"하나라도 이름을 내지 않거나")      # 떨어진 HEAD · 모르는 기본 브랜치
         self.assertIn("두 이름이 같아", check)
         self.assertIn("하나도 하지 않고", check)
         self.assertIn("「되지 않을 때」", check)
@@ -164,6 +164,11 @@ class Reference(unittest.TestCase):
         self.assertIn("작업 브랜치", row)
         self.assertRegex(sentence_with(row, "이미 있으면"), r"이미 있으면 .*없는 이름")
         self.assertIn("적지 않는다", sentence_with(row, "있는 브랜치로 옮기는 줄"))    # 설계문서 커밋을 두고 옮긴다
+
+    def test_an_unknown_default_branch_tells_how_to_find_it(self):
+        # 깨지면: 멈춘 일을 이어도 같은 자리에서 다시 멈춘다
+        row = paragraph_with(section(DOC, "## 되지 않을 때"), "알 수 없어 시작하지 않았다 |")
+        self.assertIn("git remote set-head origin --auto", row)
 
     def test_a_branch_name_taken_only_on_the_remote_is_seen(self):
         # 깨지면: 새로 지은 에픽 브랜치가 원격의 남의 브랜치와 이름이 같아, push 가 거절되거나 그 위에 얹힌다
@@ -185,7 +190,7 @@ class Reference(unittest.TestCase):
     def test_a_stopped_handover_carries_the_chosen_answer(self):
         # 깨지면: 새 세션에서 이은 일이 승인 줄과 `make --approval` 에 넣을 글을 몰라 멈추거나 지어낸다
         stopped = section(DOC, "## 되지 않을 때")
-        for row in ("기본 브랜치라 시작하지 않았다 |", "| 그 밖에 로드맵 PR 이 열리기 전 |"):
+        for row in ("기본 브랜치라 시작하지 않았다 |", "알 수 없어 시작하지 않았다 |", "| 그 밖에 로드맵 PR 이 열리기 전 |"):
             with self.subTest(row=row):
                 self.assertRegex(sentence_with(paragraph_with(stopped, row), "고른 글"), r"고른 글과 .*담는다")
         self.assertIn("고른 글을 넣는다", paragraph_with(stopped, "- `approval_choice` 와 `make --approval`"))
@@ -255,6 +260,12 @@ class Adopters(unittest.TestCase):
         self.assertIn("`leader-usable: YES`", para)
         self.assertIn("`YES` 가 아닐 때", para)
         self.assertNotIn("leader-usable: NO", para)
+
+    def test_an_unknown_default_branch_is_asked_of_the_remote_first(self):
+        # 깨지면: origin/HEAD 만 없는 레포의 작업 브랜치가 리더로 가지 못하거나, 알아내지 못한 일이 리더 선택지를 받는다
+        ask = sentence_with(SPEC_REVIEW, "`ask-default-branch` 펜스를 한 번")
+        self.assertIn("`leader-usable` 펜스를 다시", ask)
+        self.assertRegex(sentence_with(SPEC_REVIEW, "그래도 확인하지 못했으면"), r"`NO` 로 간다")
 
     def test_free_text_answers_follow_the_reference(self):
         # 깨지면: 리더로 갈 일에서 「/new 후」 를 적은 사용자가 brainstorming 이나 writing-plans 줄을 받는다
