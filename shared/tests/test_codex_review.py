@@ -1,7 +1,10 @@
-"""shared/codex/codex_review.py — 리뷰용 권한 설정과 띄우기 전 확인, `start`, `wait`.
+"""shared/codex/codex_review.py — 리뷰용 권한 설정과 띄우기 전 확인, `start`, `wait`, `close` 와 남은 실행 치우기.
 
-지키는 것은 설계(2026-12-24-codex-dispatch-check)의 「안 풀 것 넷」 · 비밀 차단 · 실패 판정뿐이다.
-가짜는 `codex` 와 `hc` 둘이다. 진짜 codex 가 제한을 거는지는 여기서 재지 못한다 — 손 확인이 맡는다.
+지키는 것은 설계(2026-12-24-codex-dispatch-check)의 「안 풀 것 넷」 · 비밀 차단 · 실패 판정과, 치우기가 다른 실행의
+창이나 폴더를 건드리지 않고 답을 말없이 버리지 않는 것이다.
+바깥의 가짜는 `codex` 와 `hc` 둘이다. 도중에 끼어들거나 죽는 순간을 만들 때만 이 스크립트의 함수 몇을 바꿔 끼운다.
+시험마다 새 git 레포를 만든다 — `start` 가 레포에 worktree 를 만들고 등록을 고친다.
+진짜 codex 가 제한을 거는지는 여기서 재지 못한다 — 손 확인이 맡는다.
 """
 import contextlib
 import importlib.util
@@ -169,11 +172,13 @@ class Switches(Base):
         told = io.StringIO()
         with mock.patch.dict(os.environ, {"MY_WEB_OFF": "0"}), contextlib.redirect_stderr(told):
             self.assertTrue(self.plugin(good).web_allowed())
+            self.assertEqual(told.getvalue(), "")
             for conf in (None, b"", b"# WEB_KILL_SWITCH_VAR=MY_WEB_OFF\n", b"WEB_KILL_SWITCH_VAR=\n",
                          b"WEB_KILL_SWITCH_VAR=MY_WEB_OFF\r\n", b"WEB_KILL_SWITCH_VAR=a[$(id)]\n", b"\xff"):
                 with self.subTest(conf=conf):
                     before = len(told.getvalue())
                     self.assertFalse(self.plugin(conf).web_allowed())
+                    self.assertGreater(len(told.getvalue()), before)   # 사용자가 끈 것이 아니므로 알린다
         with mock.patch.dict(os.environ, {"MY_WEB_OFF": "1"}):
             self.assertFalse(self.plugin(good).web_allowed())
 
@@ -588,7 +593,7 @@ class StartBase(Base):
                                        *(self.repo / ".claude/worktrees").glob("*")])
 
     def assert_failed(self, result, reason, code=1):
-        """판결 줄과 목록이 둘 다 실패이고, 남은 것이 없다."""
+        """판결 줄과 목록이 둘 다 실패다. 남은 것이 있는지는 보지 않는다 — 부르는 시험이 `left()` 로 본다."""
         self.assertEqual((result.code, result.last.split()[1:]), (code, ["UNAVAILABLE" if code == 3 else "FAILED", reason]), result.err)
         doc = doc_of(self.out)
         self.assertIs(doc["meta"]["codex_failed"], True)
@@ -1375,7 +1380,7 @@ class Wait(Turns):
         fake, raw = self.put(folder / "rollout-x.jsonl", text), self.put(folder / "raw-0a1b2c3d.md", "심은 원문")
         self.run_dir = folder
         for name, changes in {"기록": {"record": str(fake)}, "이미 성공함": {"answers": 1}, "성공했고 기록도 있음": {"answers": 1, "record": str(fake)},
-                              "목록 자리": {"record": "", "out": str(victim)}, "옛 칸": {"succeeded": True}}.items():
+                              "목록 자리": {"record": "", "out": str(victim)}, "모르는 칸": {"succeeded": True}}.items():
             with self.subTest(name):
                 self.rewrite(folder, **changes)
                 self.assertIn(" FAILED ", self.wait().out)
@@ -1449,18 +1454,42 @@ class Wait(Turns):
         self.assertIs(json.loads(second.read_text(encoding="utf-8"))["replaced"], True)
         second.unlink()
         assert_replaced()
-        # 표시를 적지 못하면 그렇다고 말한다
-        self.run_dir.chmod(0o500)
+        # 폴더에 쓸 수 없어도 표시는 남는다. 파일까지 잠겨 표시를 못 적으면 그렇다고 말하고, 그동안은 답도 내지 않는다
         self.addCleanup(self.run_dir.chmod, 0o755)
-        with stuck:
-            self.assertIn(str(path), self.start().err)
-        self.run_dir.chmod(0o755)
+        for file_mode in (0o600, 0o400):
+            for give_up in (self.start, lambda: self.call("close", "--now")):
+                path.chmod(file_mode)
+                self.run_dir.chmod(0o500)
+                with stuck:
+                    self.assertEqual(str(path) in give_up().err, file_mode == 0o400)
+                self.assertEqual(self.wait().out, "codex-review: FAILED %s\n" % ("replaced" if file_mode == 0o600 else "state_unwritable"))
+                self.run_dir.chmod(0o755)
+                path.chmod(0o600)
+                if file_mode == 0o600:
+                    assert_replaced()
         # 표시가 있는 실행도 다음 `start` 가 닫는다
         with stuck:
             self.start()
         self.assertEqual(self.start().code, 0)
         self.assertTrue(json.loads(path.read_text(encoding="utf-8"))["closed"])
         self.assertNotIn(self.first["window"] + ".window", self.left())
+
+    def test_a_run_given_up_with_close_now_is_never_done(self):
+        # 앞 실행의 창을 닫지 못한 채 이번 `start` 전에 맥락을 잃으면, 남은 상태 파일을 보고 `wait` 를 부르게 된다
+        self.add(self.begin("a"), self.answer("a", "앞 실행의 답"))
+        for how in ("stuck", "no hc"):
+            if how == "no hc":
+                (self.bin / "hc").unlink()
+            with self.subTest(how), mock.patch.dict(os.environ, {"FAKE_STUCK": "codex-review"}):
+                self.rewrite()
+                self.assert_done("앞 실행의 답")
+                self.assertEqual(self.call("close", "--now").last, "codex-review: FAILED " + ("window_alive" if how == "stuck" else "hc_missing"))
+                self.assertEqual(self.wait().out, "codex-review: FAILED replaced\n")
+                self.assertFalse(self.out.exists())
+                self.assertIn("앞 실행의 답", self.raw.read_text(encoding="utf-8"))
+        self.put(self.bin / "hc", FAKE_HC).chmod(0o755)
+        self.assert_closed("--now")
+        self.assertEqual(self.left(), [])
 
     def test_a_wait_left_running_stops_when_the_next_round_starts(self):
         path = self.run_dir / ("run-%s.json" % self.first["run_id"])
@@ -1472,7 +1501,7 @@ class Wait(Turns):
             if not begun:   # 닫기도 잠깐씩 쉰다
                 begun.append(1)
                 self.add(self.answer("a", "막판의 답"))
-                self.assert_closed("--now")
+                self.assert_closed()
         with mock.patch.object(self.cr.time, "sleep", ends):
             self.assertEqual(self.wait().out, "codex-review: FAILED no_run\n")   # 리뷰가 끝나 닫은 실행이다
         self.assertEqual((self.out.exists(), self.state()["closed"]), (False, True))
@@ -1670,7 +1699,7 @@ class Close(Turns):
         cut = json.dumps(self.event("turn_aborted", turn_id="a", reason="interrupted")) + "\n"
         window = self.hc_dir / (self.first["window"] + ".window")
         for name, text, changes, extra in (
-                ("바로 닫으라고 함", running, {}, ("--now",)), ("실패한 실행", running, {"failed": "timeout"}, ()),
+                ("바로 닫으라고 함", running, {}, ("--now",)), ("시간을 넘겨 실패한 실행", running, {"failed": "timeout"}, ()),
                 ("1시간을 넘긴 턴", running.replace(running.splitlines(True)[-1], old), {}, ()), ("끊긴 턴", running + cut, {}, ()),
                 ("턴이 없음", "".join(running.splitlines(True)[:-1]), {}, ()), ("읽지 못하는 기록", running + "깨짐\n", {}, ()),
                 ("기록이 없음", None, {}, ()), ("확인을 마치지 못한 실행", running, {"record": ""}, ()), ("끝난 창", running, {}, ())):
@@ -1680,6 +1709,29 @@ class Close(Turns):
                 self.record.unlink(missing_ok=True) if text is None else self.record.write_text(text, encoding="utf-8")
                 self.assert_closed(*extra)
                 self.assertEqual((window.exists(), self.state()["closed"]), (False, True))
+
+    def test_a_closed_run_asks_for_nothing(self):
+        # 레포를 옮기면 상태 파일이 적은 자리가 모두 달라진다. 닫힌 실행에는 할 일이 없고, 열린 실행은 전처럼 멈춘다
+        def told():
+            return [self.call("close", *extra).last for extra in ((), ("--now",), ("--check",))]
+        self.assertEqual(self.call("close", "--check").last, "codex-review: FAILED still_open")
+        self.assertEqual((self.hc_calls("kill"), self.state()["closed"], self.state()["replaced"]), ([], False, False))
+        self.assert_closed()
+        path = self.run_dir / ("run-%s.json" % self.first["run_id"])
+        done = len(self.hc_calls())
+        for closed, want in ((True, ["codex-review: CLOSED"] * 3),
+                             (False, ["codex-review: FAILED " + why for why in ("state_unreadable", "state_unreadable", "still_open")])):
+            path.write_text(json.dumps({**self.first, "closed": closed, "raw": "/moved/" + self.raw.name}), encoding="utf-8")
+            self.assertEqual(told(), want)
+        self.assertEqual(len(self.hc_calls()), done)
+
+    def test_an_unknown_repo_is_not_another_repo(self):
+        os.chdir(str(self.top))   # git 레포가 아니다
+        r = self.call("close", "--now")
+        self.assertEqual(r.last, "codex-review: FAILED cleanup_failed")
+        self.assertIn("not a git repository", r.err)
+        self.assertNotIn("레포 밖", r.err)
+        self.assertNotIn(self.first["copy"], r.err)
 
     def test_one_damaged_state_does_not_keep_the_other_windows(self):
         damaged = self.put(self.run_dir / "run-00000000.json", "{")

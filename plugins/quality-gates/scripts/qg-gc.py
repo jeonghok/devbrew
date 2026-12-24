@@ -88,13 +88,15 @@ class _CodexCloser:
         if codex.is_symlink() or not any(codex.glob("run-*.json")):
             return True
         kept = f"[quality-gates] 만료된 세션 폴더 {folder.name!r} 을 지우지 않았다 — "
-        if self.stuck:   # 끝나지 않는 창은 하나에 10초쯤 들고, hc 가 없으면 어느 창도 닫을 수 없다
+        before = os.lstat(folder).st_mtime_ns
+        # 끝나지 않는 창은 하나에 10초쯤 들고, hc 가 없으면 어느 창도 닫을 수 없다. 한 번 막힌 뒤에는 이미 다 닫힌 폴더인지만 묻는다
+        how = "--check" if self.stuck else "--now"
+        # 복사본은 그것을 만든 레포 안에서만 지워진다 — 지금 폴더가 그 레포의 맨 위다(ROOT 가 상대 경로다)
+        done = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / "codex_review.py"), "close", how, "--run-dir", str(codex)],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        if done.returncode != 0 and self.stuck:
             print(kept + "앞 폴더의 codex 창이 끝났는지 확인하지 못해 이 폴더의 codex 는 닫아 보지 않았다", file=sys.stderr)
             return False
-        before = os.lstat(folder).st_mtime_ns
-        # 복사본은 그것을 만든 레포 안에서만 지워진다 — 지금 폴더가 그 레포의 맨 위다(ROOT 가 상대 경로다)
-        done = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / "codex_review.py"), "close", "--now", "--run-dir", str(codex)],
-                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         if done.returncode != 0:
             # 표준 출력만 옮긴다 — 표준 오류에는 레포가 심었을 수 있는 글이 섞이고, 이 줄은 Claude 가 읽는다
             told = done.stdout.decode("utf-8", "replace").splitlines() or [f"판결 없이 끝났다(rc={done.returncode})"]

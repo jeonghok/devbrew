@@ -36,7 +36,7 @@ COMMAND_TIMEOUT = 60   # 바깥 명령 하나에 주는 초
 COPY_TIMEOUT = 540     # 복사본을 만들고 지우는 초. 큰 레포는 1분을 넘긴다
 RECORD_WAIT = 30       # 띄운 뒤 세션 기록을 기다리는 초
 POLL = 0.3
-WAIT_LIMIT = 540       # `wait` 나 `close` 한 번이 답이나 도는 턴을 기다리는 초. 부르는 도구는 한 번에 10분까지다
+WAIT_LIMIT = 480       # `wait` 나 `close` 한 번이 답이나 도는 턴을 기다리는 초. 부르는 도구는 한 번에 10분까지라, 그 뒤의 정리에 2분을 남긴다
 WAIT_POLL = 2
 WINDOW_TIMEOUT = 10    # 기다리는 동안 창을 한 번 묻는 초이자, 창 하나를 끝내고 목록에서 지우는 데 모두 쓰는 초. hc 가 멈춰도 오래 붙들리지 않는다
 TURN_LIMIT = 3600      # 첫 답을, 그리고 답이 온 뒤에 도는 턴을 기다리는 초
@@ -56,7 +56,7 @@ def say(text: str) -> None:
 
 
 class Stop(Exception):
-    """codex 를 띄우지 않고 끝낸다. reason 은 판결 줄에 싣는 한 낱말, detail 은 사람이 볼 까닭이다."""
+    """여기서 실패로 끝낸다. 띄우기 전에도 띄운 뒤에도 난다. reason 은 판결 줄에 싣는 한 낱말, detail 은 사람이 볼 까닭이다."""
 
     def __init__(self, reason: str, detail: str = ""):
         super().__init__(reason + (": " + detail if detail else ""))
@@ -85,7 +85,7 @@ class Run:   # run-<id>.json 에 그대로 저장한다
     record: str = ""
     answers: int = 0   # 원문 파일에 쌓은 답의 수. 하나라도 있으면 성공한 실행이다
     failed: str = ""
-    replaced: bool = False   # 다음 라운드의 `start` 가 불렸다. 남은 답은 앞 라운드의 것이다
+    replaced: bool = False   # 다음 라운드의 `start` 나 `close --now` 가 불렸다. 남은 답은 이번 라운드의 것이 아니다
     closed: bool = False
 
 
@@ -501,10 +501,14 @@ def _take_marks(run: Run) -> None:
 
 def _save(run: Run) -> None:
     try:
-        _take_marks(run)   # `close` 는 한 실행을 9분까지 쥔다. 앞서 읽은 값으로 표시를 덮지 않는다
+        _take_marks(run)   # `close` 는 한 실행을 몇 분씩 쥔다. 앞서 읽은 값으로 표시를 덮지 않는다
     except Stop:   # 처음 적거나, 읽을 수 없게 된 파일이다
         pass
-    _write(_state_path(run), json.dumps(asdict(run), indent=1) + "\n")
+    _write(_state_path(run), _state_text(run))
+
+
+def _state_text(run: Run) -> str:
+    return json.dumps(asdict(run), indent=1) + "\n"
 
 
 def _note(run: Run) -> None:
@@ -557,15 +561,23 @@ def _own_tmp(run: Run) -> bool:
     return stat.S_ISDIR(info.st_mode) and info.st_uid == os.geteuid()
 
 
-def _state_files(run_dir: Path) -> list:
-    """이 폴더의 상태 파일. 링크는 우리가 쓴 것이 아니라 열지 않는다 — `/dev/zero` 를 가리키면 끝없이 읽는다."""
+def _says_closed(path: Path) -> bool:
+    """이미 닫았다고 적힌 실행. 치울 것도 읽을 답도 없어 나머지 칸은 보지 않는다 — 레포를 옮겨 자리가 달라졌어도 된다."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))["closed"] is True
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        return False
+
+
+def _open_states(run_dir: Path) -> list:
+    """이 폴더에서 아직 닫지 않은 실행의 상태 파일. 링크는 우리가 쓴 것이 아니라 열지 않는다 — `/dev/zero` 를 가리키면 끝없이 읽는다."""
     return [p for p in sorted(run_dir.glob("run-*.json"))
-            if re.fullmatch(r"run-[0-9a-f]{8}\.json", p.name) and not os.path.islink(p)]
+            if re.fullmatch(r"run-[0-9a-f]{8}\.json", p.name) and not os.path.islink(p) and not _says_closed(p)]
 
 
-def load_runs(run_dir: Path) -> list:
-    """이 폴더의 실행을 오래된 것부터. 읽지 못하는 것이 있으면 Stop — 그 창이 남았는지 알 수 없다."""
-    return sorted((_load_run(p) for p in _state_files(run_dir)), key=lambda run: run.started_at)
+def open_runs(run_dir: Path) -> list:
+    """이 폴더의 열린 실행을 오래된 것부터. 읽지 못하는 것이 있으면 Stop — 그 창이 남았는지 알 수 없다."""
+    return sorted((_load_run(p) for p in _open_states(run_dir)), key=lambda run: run.started_at)
 
 
 def _hc(hc: str, verb: str, *words: str, timeout: float = 0):
@@ -608,9 +620,8 @@ def close_run(run: Run, now: bool, limit: float = 0) -> str:
     `now` 도 시간 초과도 아니면 도는 턴이 끝나기를 `limit` 까지 기다리고, 그래도 돌면 아무것도 치우지 않고 `pending` 이다.
     제한을 확인한 실행만 `record` 가 있다 — 없으면 기다리지도, 답을 쌓지도 않는다. 다른 사유의 실패는 기다린다:
     빈 답 뒤에 재촉한 턴이 도는 동안에도 앞 실패의 사유가 남아 있다."""
-    ours = _of_this_repo(run)
-    places = "창 %s · %s" % (run.window, "복사본 %r" % run.copy if ours else
-                               "복사본은 이 레포 밖에 있다고 적혀 있다: %r" % str(_state_path(run)))
+    unsure = _not_of_this_repo(run)
+    places = "창 %s · %s" % (run.window, "%s: %r" % (unsure, str(_state_path(run))) if unsure else "복사본 %r" % run.copy)
     hc = shutil.which("hc")
     if not hc:
         raise Stop("hc_missing", "창이 끝났는지 알 수 없다 — " + places)
@@ -631,8 +642,7 @@ def close_run(run: Run, now: bool, limit: float = 0) -> str:
     if os.path.lexists(run.copy):   # 상태 파일이 적은 폴더에서 git 을 부르지 않는다 — 레포가 심은 git 설정이 돌 수 있다
         done = _worktree("remove", run.copy)
         if os.path.lexists(run.copy):
-            why = _why(done) if ours else "만든 레포에서 불러야 지워진다"
-            raise Stop("cleanup_failed", "복사본을 지우지 못했다 — %s · %s" % (places, why))
+            raise Stop("cleanup_failed", "복사본을 지우지 못했다 — %s%s" % (places, "" if unsure else " · " + _why(done)))
     try:
         _remove_tmp(run)
     except OSError as exc:
@@ -652,13 +662,13 @@ def _why(done) -> str:
     return done[2].decode("utf-8", "replace").strip()
 
 
-def _of_this_repo(run: Run) -> bool:
-    """복사본이 지금 레포의 것인가. `remove` 는 그럴 때만 듣고, 아니면 그 경로는 심은 글일 수 있어 옮기지 않는다."""
+def _not_of_this_repo(run: Run) -> str:
+    """복사본이 지금 레포의 것이면 빈 글, 아니면 까닭. `remove` 는 지금 레포의 것만 지우고, 그 밖의 경로는 심은 글일 수 있어 옮기지 않는다."""
     try:
         here = os.path.realpath(str(project_roots(Path.cwd())[0]))
-    except (Stop, OSError):
-        return False
-    return run.copy.rpartition("/.claude/worktrees/")[0] == here
+    except (Stop, OSError) as exc:
+        return "지금 레포를 알 수 없어 복사본이 이 레포의 것인지 모른다(%s)" % exc
+    return "" if run.copy.rpartition("/.claude/worktrees/")[0] == here else "복사본은 이 레포 밖에 있다고 적혀 있고, 만든 레포에서 불러야 지워진다"
 
 
 def _close_all(run_dir: Path, now: bool) -> bool:
@@ -667,11 +677,11 @@ def _close_all(run_dir: Path, now: bool) -> bool:
     표준 출력에는 확인한 창 이름과 우리 글만 싣는다 — 세션 폴더를 지우는 두 스크립트가 그대로 옮긴다."""
     limit, problem, running, failed, stopped = time.monotonic() + WAIT_LIMIT, None, [], [], False
     try:
-        for path in _state_files(run_dir):
+        for path in _open_states(run_dir):
             run = None
             try:
                 run = _load_run(path)
-                if not run.closed and close_run(run, now, limit) == "pending":
+                if close_run(run, now, limit) == "pending":
                     running.append(run.window)
             except (Stop, OSError) as exc:
                 if run:
@@ -697,6 +707,24 @@ def _close_all(run_dir: Path, now: bool) -> bool:
     return True
 
 
+def _give_up(run_dir: Path) -> None:
+    """열린 실행마다 답을 더 받지 않는다고 적는다. 닫기 전에 모두 적는다 — 닫지 못하거나 닫다가 죽어도 `wait` 가 그 답을 이번 것으로 내지 않는다."""
+    for path in _open_states(run_dir):
+        try:
+            run = _load_run(path)
+            run.replaced = True
+            try:
+                _save(run)
+            except OSError:   # 폴더에 쓸 수 없어도 파일은 고칠 수 있을 때가 있다. 비우지 않고 덮어써, 도중에 막혀도 창 이름을 잃지 않는다
+                with path.open("r+", encoding="utf-8") as fh:
+                    fh.write(_state_text(run))
+                    fh.truncate()
+        except Stop:   # 닫을 때 알린다
+            pass
+        except OSError as exc:
+            say("앞 실행이라고 적지 못했다 — %r: %s" % (str(path), exc.strerror))
+
+
 def _session_shaped(folder: Path) -> bool:
     """세션 폴더(`qg-gc.py` 와 같은 규칙)나 문서 리뷰의 상태 폴더(`docreview_state.py state-dir-for`)의 꼴인가."""
     return bool(re.fullmatch(r"[A-Za-z0-9_-]{8,}|[A-Za-z0-9._-]+-[0-9a-f]{16}", folder.name)) and not folder.is_symlink()
@@ -705,24 +733,15 @@ def _session_shaped(folder: Path) -> bool:
 def _close_leftovers(run_dir: Path) -> bool:
     """이 리뷰의 앞 실행은 모두 닫는다. 도는 턴이 있어 남긴 것이 있으면 거짓.
     다른 세션의 것은 하루가 넘었을 때만 닫고, 닫지 못하면 알리고 넘어간다."""
-    for path in _state_files(run_dir):   # 닫기 전에 모두 적는다 — 닫지 못하거나 닫다가 죽어도 `wait` 가 앞 라운드의 답을 내지 않는다
-        try:
-            run = _load_run(path)
-            if not run.closed:
-                run.replaced = True
-                _save(run)
-        except Stop:   # 아래에서 알린다
-            pass
-        except OSError as exc:
-            say("앞 라운드의 실행이라고 적지 못했다. 닫지 못하면 `wait` 가 그 답을 이번 것처럼 낼 수 있다 — %r: %s" % (str(path), exc.strerror))
+    _give_up(run_dir)
     if not _close_all(run_dir, False):
         return False
     old = []
     for folder in run_dir.parent.parent.glob("*/" + glob.escape(run_dir.name)):
-        for path in _state_files(folder) if folder != run_dir and not folder.is_symlink() and _session_shaped(folder.parent) else []:
+        for path in _open_states(folder) if folder != run_dir and not folder.is_symlink() and _session_shaped(folder.parent) else []:
             try:
                 run = _load_run(path)
-                if not run.closed and time.time() - run.started_at > STALE_AFTER:
+                if time.time() - run.started_at > STALE_AFTER:
                     old.append(run)
             except Stop as exc:
                 say("다른 세션이 남긴 실행을 읽지 못했다 — %s" % exc)
@@ -1082,7 +1101,7 @@ def _keeps_list(run: Run) -> bool:
 def _still_ours(run: Run) -> None:
     """다음 라운드의 `start` 가 불렸거나 이미 닫은 실행이면 Stop — 그 답은 이번 라운드의 것이 아니다."""
     if run.replaced:
-        raise Stop("replaced", "다음 라운드의 `start` 가 이미 불린 앞 라운드의 실행이다: " + run.window)
+        raise Stop("replaced", "다음 라운드의 `start` 나 `close --now` 가 이미 불린 앞 실행이다: " + run.window)
     if run.closed:
         raise Stop("no_run", "기다리는 사이에 닫은 실행이다: " + run.window)
 
@@ -1090,7 +1109,7 @@ def _still_ours(run: Run) -> None:
 def wait(args) -> int:
     run_dir, run = Path(os.path.realpath(args.run_dir)), None
     try:
-        opened = [r for r in load_runs(run_dir) if not r.closed]
+        opened = open_runs(run_dir)
         if not opened:
             raise Stop("no_run", "기다릴 실행이 없다: %r" % str(run_dir))
         last = opened[-1]
@@ -1099,6 +1118,8 @@ def wait(args) -> int:
         if not (record or _own_tmp(last)) or not _out_allowed(Path(last.out), run_dir) or os.path.islink(last.out):
             raise Stop("not_started", "`start` 가 띄운 실행이 아니다: %r" % str(_state_path(last)))
         _still_ours(last)
+        if not os.access(_state_path(last), os.W_OK):   # 앞 실행이라는 표시도 적지 못했을 수 있다
+            raise Stop("state_unwritable", "앞 실행의 답인지 알 수 없다: %r" % str(_state_path(last)))
         run = last
         if not run.record:
             raise Stop(run.failed or "no_record", "`start` 가 확인을 마치지 못한 실행이다: " + run.window)
@@ -1151,6 +1172,13 @@ def close(args) -> int:
             say("실행 폴더가 없다. 닫을 것이 없다고 본다: %r" % str(run_dir))
         except OSError as exc:
             raise Stop("run_dir_unreadable", "%r: %s" % (str(run_dir), exc.strerror)) from exc
+        if args.check:
+            if _open_states(run_dir):
+                raise Stop("still_open", "닫지 않은 실행이 있다: %r" % str(run_dir))
+            print("codex-review: CLOSED")
+            return 0
+        if args.now:   # 답을 받을 곳이 없다는 뜻이다
+            _give_up(run_dir)
         if _close_all(run_dir, args.now):
             print("codex-review: CLOSED")
             return 0
@@ -1207,12 +1235,14 @@ def main(argv=None) -> int:
     waiting.set_defaults(call=wait)
     closing = commands.add_parser("close", allow_abbrev=False)
     closing.add_argument("--run-dir", required=True)
-    closing.add_argument("--now", action="store_true")
+    how = closing.add_mutually_exclusive_group()
+    how.add_argument("--now", action="store_true")
+    how.add_argument("--check", action="store_true")   # 닫지 않고, 모두 이미 닫혔는지만 본다
     closing.set_defaults(call=close)
     args = parser.parse_args(argv)
     return args.call(args)
 
 
 if __name__ == "__main__":
-    signal.signal(signal.SIGTERM, signal.default_int_handler)   # 부른 쪽이 시간을 넘겨 끝내도 창과 복사본을 치운다
+    signal.signal(signal.SIGTERM, signal.default_int_handler)   # 부른 쪽이 시간을 넘겨 끝내면 `start` 는 띄우던 것을 치우고, `wait` 와 `close` 는 PENDING 으로 끝난다
     sys.exit(main())

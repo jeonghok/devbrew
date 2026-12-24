@@ -24,7 +24,7 @@ def run_gc(cwd, env_extra=None, args=None):
     cmd = [sys.executable, str(GC)]
     if args:
         cmd.extend(args)
-    return subprocess.run(cmd, capture_output=True, text=True, cwd=cwd, env=env)
+    return subprocess.run(cmd, capture_output=True, text=True, cwd=cwd, env=env, timeout=60)
 
 
 def make_session_dir(root, sid, mtime_offset_seconds=0, ctime_offset_seconds=0):
@@ -320,6 +320,21 @@ class CodexWindowTest(unittest.TestCase):
         subprocess.run(git + ["init", "-q", str(self.repo)], check=True)
         subprocess.run(git + ["-C", str(self.repo), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
 
+    def running_turn(self, folder, run_id):
+        """그 실행에 방금 시작한 턴이 도는 세션 기록을 준다. 창은 살아 있다."""
+        path = folder / "codex" / ("run-%s.json" % run_id)
+        run = json.loads(path.read_text(encoding="utf-8"))
+        record = self.tmp / "codex-home/sessions/2026/12/25/rollout-x.jsonl"
+        record.parent.mkdir(parents=True)
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+        record.write_text("".join(json.dumps(line) + "\n" for line in (
+            {"type": "session_meta", "payload": {"cwd": run["copy"], "source": "cli", "timestamp": stamp}},
+            {"type": "turn_context", "payload": {"active_permission_profile": {"id": run["permission"]}}},
+            {"type": "event_msg", "payload": {"type": "task_started", "turn_id": "a", "started_at": int(time.time())}})), encoding="utf-8")
+        path.write_text(json.dumps({**run, "record": str(record)}), encoding="utf-8")
+        self.age(folder)
+        return str(self.tmp / "codex-home")
+
     def session(self, sid, run_id, hours=48):
         """열린 codex 실행이 있는 세션 폴더. (폴더, 복사본, 창 파일)."""
         folder = make_session_dir(self.repo, sid)
@@ -350,6 +365,12 @@ class CodexWindowTest(unittest.TestCase):
     def test_window_and_copy_are_gone_before_the_folder(self):
         folder, copy, window = self.session("oldsess00001", "0a1b2c3d")
         self.assertEqual(self.gc(), "")
+        self.assertEqual([p.exists() for p in (folder, copy, window)], [False] * 3)
+
+    def test_a_running_turn_is_not_waited_for(self):
+        folder, copy, window = self.session("busysess0001", "0a1b2c3d")
+        home = self.running_turn(folder, "0a1b2c3d")
+        self.assertEqual(self.gc(CODEX_HOME=home), "")   # 기다리면 8분을 멈춰 `run_gc` 의 제한 시간에 걸린다
         self.assertEqual([p.exists() for p in (folder, copy, window)], [False] * 3)
 
     def test_a_folder_that_stays_keeps_its_window(self):
@@ -399,6 +420,20 @@ class CodexWindowTest(unittest.TestCase):
         for folder in folders:
             self.assertIn(folder.name, told)
             self.assertTrue(list(folder.glob("codex/run-*.json")))
+
+    def test_a_stuck_window_does_not_keep_the_closed_folders(self):
+        folders = {"closdsess00%d" % i: "0a1b2c3%d" % i for i in range(5)}
+        for sid, run_id in folders.items():
+            self.session(sid, run_id)
+        first, *others = [p for p in (self.repo / ".claude/quality-gates").iterdir() if p.name in folders]   # 정리가 보는 차례다
+        for folder in others:
+            path = next(folder.glob("codex/run-*.json"))
+            path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "closed": True}), encoding="utf-8")
+            self.age(folder)
+        (self.hc_dir / "bin/hc").unlink()
+        told = self.gc()
+        self.assertEqual((first.exists(), [p.exists() for p in others]), (True, [False] * 4), told)
+        self.assertEqual(len(told.splitlines()), 1, told)
 
     def test_a_session_that_comes_back_while_closing_is_kept(self):
         folder, _, _ = self.session("backsess0001", "0a1b2c3d")

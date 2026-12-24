@@ -175,10 +175,19 @@ case_text_locks() {
   # 한 실행은 한 번 지난다 — 캐시는 이 실행 동안만 쓰고, 뒤 반복이 다시 쓴다는 문구가 없다
   assert_contains "$(awk '/^### Step 1b /{f=1;next} f&&/^### Step 3 /{exit} f' "$SK")" '`$degraded_reason`, `$degraded` for the turn.' "Step 1b: 캐시는 이 실행(턴) 동안 쓴다"
   assert_not_contains "$(awk '/^### Step 1b /{f=1;next} f&&/^### Step 3 /{exit} f' "$SK")" 'later iterations' "Step 1b: 뒤 반복이 캐시를 다시 쓴다는 옛 문구가 없다(위 양성 짝)"
-  # codex 가 읽는 트리 — 표의 range 칸을 실제로 돌려 범위 파일의 끝 커밋이 나오는지 본다
-  local CX RDX; RDX="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; printf 'status: ok\nstart: aaa111\nend: bbb222\n' > "$RDX/range-scope.txt"
-  CX="$(awk '/^\*\*다른 전제 각도 — codex/{f=1} f&&/^#### /{exit} f' "$SK" | sed -n 's/^| range | `\(.*\)` |$/\1/p')"
-  assert_eq "$(RD="$RDX" bash -c "printf '%s' ${CX:-없음}")" "bbb222" "Step 3: 범위 모드의 codex 는 범위 파일의 끝 커밋을 읽는다"
+  # codex 가 읽는 트리 — 표의 네 칸을 커밋하지 않은 변경이 있는 레포에서 실제로 돌린다
+  local CX RDX RX mode sealed; RDX="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; RX="$RDX/repo"
+  printf 'status: ok\nstart: aaa111\nend: bbb222\n' > "$RDX/range-scope.txt"; printf 'status: ok\nhead_commit: ccc333\n' > "$RDX/topic-scope.txt"
+  git init -q "$RX"; echo old > "$RX/a.txt"; git -C "$RX" add -A; git -C "$RX" -c user.name=t -c user.email=t@t commit -qm x; echo new > "$RX/a.txt"
+  codex_commit() {   # <표의 첫 칸> → 그 줄의 COMMIT= 값을 돌린 결과
+    CX="$(awk '/^\*\*다른 전제 각도 — codex/{f=1} f&&/^#### /{exit} f' "$SK" | awk -v m="| $1 | " 'index($0, m)==1{sub(/^.*\| `/, ""); sub(/` \|$/, ""); print}' | sed 's/<session-id>/tablesess01/')"
+    ( cd "$RX" && QG="$PLUGIN_ROOT" RD="$RDX" bash -c "printf '%s' ${CX:-없음}" )
+  }
+  assert_eq "$(codex_commit range)" "bbb222" "Step 3: 범위 모드의 codex 는 범위 파일의 끝 커밋을 읽는다"
+  assert_eq "$(codex_commit 'topic (`status: ok`)')" "ccc333" "Step 3: 토픽 모드의 codex 는 합친 커밋을 읽는다"
+  assert_eq "$(codex_commit branch)" "$(git -C "$RX" rev-parse HEAD)" "Step 3: branch 모드의 codex 는 HEAD 를 읽는다"
+  sealed="$(codex_commit 'session · paths · 그 밖')"
+  assert_eq "$(git -C "$RX" show "$sealed:a.txt" 2>&1)" "new" "Step 3: 세션 모드의 codex 는 커밋하지 않은 변경까지 담은 커밋을 읽는다"
   rm -rf -- "$RDX"
   assert_contains "$(awk '/^### Step 4\.5 /{f=1;next} f&&/^---$/{exit} f' "$SK")" '`$RD/range-scope.txt` 를 보인다' "Step 4.5: 범위 모드면 범위 파일을 판정 꼬리 뒤에 보인다"
 
