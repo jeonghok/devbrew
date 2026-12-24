@@ -2014,26 +2014,29 @@ class PostCollect(Repo):
             ("E11", dirty), ("E3", branch), ("E11", branch), ("E3", dirty), ("E1", here))])
 
     def test_collect_skips_words_an_epic_already_owns(self):
-        """기본 브랜치와 에픽 브랜치의 자기 말 — 로드맵에서 빠진 에픽의 파일도, 이 작업 트리의 파일과 바이트가 같아도 본다."""
-        merged, branch, gone, fresh = (said(t) for t in ("머지됨", "가지에 있음", "없어진 에픽에 있음", "새 말"))
+        """기본 브랜치와 에픽 브랜치의 자기 말 — 로드맵에서 빠진 에픽의 파일도, 이 작업 트리의 파일과 바이트가 같아도 본다.
+        커밋하지 않은 파일의 것은 아직 사라질 수 있어 거둔다."""
+        merged, branch, gone, draft, fresh = (said(t) for t in ("머지됨", "가지에 있음", "없어진 에픽에 있음", "커밋 전", "새 말"))
+        self.publish("feature/e11", self.file("E11", branch))   # 아래에서 머지된 파일이 이 브랜치에는 없다
         self.publish("trunk", {**self.file("E3", merged), **self.file("E8", gone, moved_to="E11")})
-        self.publish("feature/e11", self.file("E11", branch))
         self.write_said("E11", branch)
-        self.write_said("E1", *(replace(i, to="E3") for i in (merged, branch, gone, fresh)))
-        self.mine(merged, branch, gone, fresh)
+        self.write_said("E3", draft)
+        self.write_said("E1", *(replace(i, to="E3") for i in (merged, branch, gone, draft, fresh)))
+        self.mine(merged, branch, gone, draft, fresh)
         self.ledger("claim")
         self.collect()
-        self.assertEqual(self.pending(), [("E3", "사용자 말", fresh)])
+        self.assertEqual(self.pending(), [("E3", "사용자 말", draft), ("E3", "사용자 말", fresh)])
 
     def test_collect_leaves_what_it_cannot_place(self):
         """확인되지 않은 말과 로드맵에 없는 에픽의 말은 거두지 않고 이름을 낸다. 읽지 못한 자리가 있으면 읽은 것을 거두고 3 이다."""
-        foreign, lost, good = said("남의 말"), said("없는 에픽의 말"), said("거둘 말")
-        self.write_said("E1", replace(foreign, to="E3"), replace(lost, to="E9"), replace(good, to="E3"))
+        foreign, lost, good, there = said("남의 말"), said("없는 에픽의 말"), said("거둘 말"), said("확인되지 않은 채 이미 쌓인 말")
+        self.write_said("E1", replace(foreign, to="E3"), replace(lost, to="E9"), replace(good, to="E3"), replace(there, to="E3"))
+        self.pend("E3", there)
         self.mine(lost, good)
         self.put(self.w, FOLDER + "E11.said.md", b"\xff\xfe")
-        self.ledger("claim")
         out = self.collect(3)
-        self.assertEqual(self.pending(), [("E3", "사용자 말", good)])
+        self.assertEqual(self.pending(), [("E3", "사용자 말", there), ("E3", "사용자 말", good)])
+        self.assertNotIn(M.item_key(there), out)
         for name in (M.item_key(foreign), "E9 1개", "E11.said.md"):
             self.assertIn(name, out)
 
