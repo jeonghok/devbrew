@@ -6,6 +6,7 @@ Run (리포 루트에서): python -m unittest plugins/spec-distill/tests/test_us
 from __future__ import annotations
 
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -532,8 +533,10 @@ def said(text: str, **kw) -> M.Item:
 
 
 class Repo(unittest.TestCase):
-    """원격(bare, 기본 브랜치 trunk)과 클론 하나. 견본은 클래스 묶음에 한 번 짓고 케이스마다 사본을 받는다."""
-    _tpl = None
+    """원격(bare, 기본 브랜치 trunk)과 클론 하나. 견본은 클래스 묶음에 한 번 짓고 케이스마다 사본을 받는다.
+
+    로드맵은 어느 케이스도 바꾸지 않아, 상태 계산도 견본에서 한 번 한 것을 나눠 쓴다(`run_list(status=True)` 만 진짜로 돌린다)."""
+    _tpl = _report = None
 
     @classmethod
     def setUpClass(cls):
@@ -553,6 +556,8 @@ class Repo(unittest.TestCase):
             cls.commit(w, files)
             cls.git(w, "push", "-q", "origin", "trunk")
             cls.git(w, "remote", "set-head", "origin", "--auto")
+            with mock.patch.dict(os.environ, GIT_ENV):
+                Repo._report = json.dumps(L._status(w, RM))
 
     def setUp(self):
         patcher = mock.patch.dict(os.environ, GIT_ENV)
@@ -611,8 +616,10 @@ class Repo(unittest.TestCase):
                          "--cells", " · ".join((epic, M.SECTION, M.to_cell(item)))])
         self.assertEqual(rc, 0, out.getvalue())
 
-    def run_list(self, epic: str = "E1", rc: int = 0) -> str:
-        with redirect_stdout(io.StringIO()) as out:
+    def run_list(self, epic: str = "E1", rc: int = 0, status: bool = False) -> str:
+        real = L._status
+        report = mock.patch.object(L, "_status", side_effect=lambda *a: real(*a) if status else json.loads(self._report))
+        with report, redirect_stdout(io.StringIO()) as out:
             got = U.main(["list", "--roadmap", RM, "--epic", epic, "--worktree", str(self.w)])
         self.assertEqual(got, rc, out.getvalue())
         return out.getvalue()
@@ -653,7 +660,7 @@ class ListLegacy(Repo):
         self.publish("feature/e3", self.file("E3", replace(branch, to="E1"), said("E3 의 말")))
         self.put(self.worktree("side"), *next(iter(self.file("E3", replace(dirty, to="E1")).items())))
         self.mine(own, pending, branch, dirty)
-        out = self.run_list()
+        out = self.run_list(status=True)
         rows = self.rows()
         self.assertEqual(sorted(rows), sorted(["S1#1"] + [rid(i) for i in (own, merged, pending, branch, dirty)]))
         self.assertEqual(rows["S1#1"].row.text, "E1 의 원문")
