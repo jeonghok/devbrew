@@ -149,7 +149,7 @@ ok "도출: 호출 파일 ${n_run}개"
 for want in plugins/quality-gates/scripts/run_artifact_codex_reviewer.sh \
             plugins/quality-gates/scripts/run_codex_reviewer.sh \
             shared/docreview/scripts/run_docreview_codex_reviewer.sh; do
-  if printf '%s\n' "$OUT" | grep -qxF -- "DERIVED	$want"; then
+  if grep -qxF -- "DERIVED	$want" <<< "$OUT"; then
     ok "양성 대조: ${want##*/} 가 도출 목록에 있다"
   else
     no "양성 대조: $want 가 도출 목록에 없다"
@@ -178,12 +178,12 @@ sel_has_self() {   # <바뀐 파일(리포 상대)> → 이 락이 후보에 들
   rm -rf "$R" && mkdir -p "$R/${SELF%/*}" "$R/$(dirname "$1")" || return 2
   cp "$SEL" "$R/sut.sh" && cp "${SEL%.sh}.py" "${SEL%/*}/resolve-baseline.sh" "$R/" && cp "$ROOT/$SELF" "$R/$SELF" || return 2
   printf 'x\n' > "$R/$1"
-  ( cd "$R" && git init -q -b main && git config user.email t@t && git config user.name t \
+  local guards; guards="$( cd "$R" && git init -q -b main && git config user.email t@t && git config user.name t \
     && git add -A && git commit -qm init \
     && git update-ref refs/remotes/origin/main main \
     && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main \
     && printf 'changed\n' >> "$1" \
-    && bash sut.sh --emit-guards 2>/dev/null ) | grep -qxF -- "$SELF"
+    && bash sut.sh --emit-guards 2>/dev/null )" && grep -qxF -- "$SELF" <<< "$guards"
 }
 n_sel=0
 while IFS= read -r f; do
