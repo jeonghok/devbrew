@@ -916,7 +916,7 @@ class Leftovers(StartBase):
         first = self.start().state
         self.put(self.run_dir / "run-00000000.json", "{")
         self.put(self.out, self.STALE)
-        self.assert_failed(self.start(), "state_unreadable", stays=True)
+        self.assert_failed(self.start(), "state_unreadable")
         self.assertNotIn(first["window"] + ".window", self.left())
 
     def test_a_list_that_cannot_be_cleared_does_not_keep_the_window(self):
@@ -1080,7 +1080,7 @@ class Leftovers(StartBase):
         # 이 리뷰의 앞 실행을 읽지 못하면 그 창이 남았는지 알 수 없다
         path = self.put(self.run_dir / "run-0a1b2c3d.json", "{")
         r = self.start()
-        self.assert_failed(r, "state_unreadable", stays=True)
+        self.assert_failed(r, "state_unreadable")
         self.assertIn(str(path), r.err)
         self.assertEqual(self.hc_calls(), [])
 
@@ -1439,12 +1439,12 @@ class Wait(Turns):
         stuck = mock.patch.dict(os.environ, {"FAKE_STUCK": "codex-review"})
         with stuck:
             self.put(self.out, self.STALE)
-            self.assert_failed(self.start(), "window_alive")
+            self.assert_failed(self.start(), "window_alive", stays=True)
             assert_replaced()
             self.assertEqual(self.start(out=self.top / "f.yaml").last, "codex-review: FAILED window_alive")
             assert_replaced()
         (self.bin / "hc").rename(self.bin / "no-hc")
-        self.assert_failed(self.start(), "hc_missing")
+        self.assert_failed(self.start(), "hc_missing", stays=True)
         assert_replaced()
         (self.bin / "no-hc").rename(self.bin / "hc")
         # 첫 창을 닫다가 죽어도 둘 다 표시가 남는다
@@ -1525,7 +1525,7 @@ class Wait(Turns):
                 state = json.loads(path.read_text(encoding="utf-8"))
                 self.assertEqual((state["replaced"], state["closed"]), (True, reason is None))
                 if reason:
-                    self.assert_failed(begun[1], reason)   # 목록에는 새 라운드가 쓴 표시가 그대로다
+                    self.assert_failed(begun[1], reason, stays=True)   # 목록에는 새 라운드가 쓴 표시가 그대로다
                 else:
                     self.assertEqual((begun[1].code, self.out.exists()), (0, False), begun[1].err)
 
