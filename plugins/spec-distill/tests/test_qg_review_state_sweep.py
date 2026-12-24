@@ -10,7 +10,7 @@ Run: cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unitt
   - `reason` — 「까닭」 칸의 번호(1 · 2 · 3 · 4 · 7 · 8, int). 번호가 아닌 칸(R0 · R9 「없음 — 관문 열림」, RX 「—」)은 None.
   - `kind` — 「할 일」 의 꼴 낱말(아래 KINDS 가운데 하나). 보관 폴더에 따라 꼴이 갈리는 줄(R1b)만
     꼴 낱말의 tuple 이다.
-  - `conductor_choices` — 「리더가 가린다」 줄(R1b · R1c · R7c)에서 리더가 대신 부를 수 있는 명령의
+  - `conductor_choices` — 「리더가 가린다」 줄(R1b · R1c · R4 · R7c · R7d)에서 리더가 대신 부를 수 있는 명령의
     꼴 글(예: `send --phase done --worker <이름>`)의 tuple. 첫 낱말이 하위 명령 이름이다. 그 밖의 줄은 빈 tuple.
 - `next` 출력 — 1행 `할 일 · <꼴> · <글>`, 2행 `줄 · <id>`, 3행 `까닭 · <번호|없음>`(관문 열림이면 없음).
   사용자 차례면 `물을 것 · <종류> · <정체>` 줄을 함께 낸다.
@@ -109,7 +109,9 @@ AFTER = {
 }
 # 「리더가 가린다」 줄에서 리더가 대신 부른 명령 뒤의 줄. R7c 의 대신 명령은 「위 줄처럼」 처리를 옮긴다 —
 # R7b 의 뒤 상태다(§4 R7c 칸에는 적혀 있지 않다 — DO 길의 AFTER[R7c] 에는 넣지 않는다).
-CHOICE_AFTER = {"R1b": AFTER["R1b"], "R1c": AFTER["R1c"], "R7c": set(_AFTER_R7B)}
+# R4 · R7d 의 대신 명령은 「급한 배포」 의 「남은 지적을 적고 머지 준비로 간다」 다(2026-12-23-consumer-principles-design.md §2).
+CHOICE_AFTER = {"R1b": AFTER["R1b"], "R1c": AFTER["R1c"], "R7c": set(_AFTER_R7B),
+                "R4": {"R9", "R7e", "R8b"}, "R7d": {"R9", "R7e", "R8b", "R7d"}}
 
 
 def next_rows():
@@ -420,6 +422,20 @@ def b_r7d(rig):
     return var("돌아옴 · 처리 없음 · 상한 안")
 
 
+def b_r7d_only_broken(rig):
+    put(rig, review("premerge", 1, rig.base_sha, rig.c1, stage="돌아옴", worker=qg(1),
+                    result=obtained(rig.base_sha, rig.c1),
+                    blocking=[finding("t.unit · NEW_REGRESSION", kind="새로 깨진 테스트")]))
+    return var("새로 깨진 테스트만")
+
+
+def b_r7d_urgent_answered(rig):
+    put(rig, review("premerge", 1, rig.base_sha, rig.c1, stage="돌아옴", worker=qg(1),
+                    result=obtained(rig.base_sha, rig.c1), blocking=[finding("지적 1")],
+                    answers=[answer("q-urgent", "급한 배포", "고친 뒤 간다")]))
+    return var("「급한 배포」 에 이미 답함")
+
+
 def b_r7e_under_cap(rig):
     c2 = first_closed_rereview(rig)
     return var("상한 안", open_site="recheck", open_range=(rig.c1, c2))
@@ -488,7 +504,7 @@ BUILD = {
     "R0": [b_r0], "R8a": [b_r8a], "R1a": [b_r1a], "R1b": [b_r1b_pre_only, b_r1b_moved],
     "R1c": [b_r1c], "R1d": [b_r1d], "R1e": [b_r1e], "R2": [b_r2], "R3a": [b_r3a], "R3b": [b_r3b],
     "R4": [b_r4_two_max, b_r4_unfixed], "R7a": [b_r7a], "R7b": [b_r7b], "R7c": [b_r7c_first, b_r7c_second],
-    "R7d": [b_r7d], "R7e": [b_r7e_under_cap, b_r7e_two_max_answered], "R7f": [b_r7f],
+    "R7d": [b_r7d, b_r7d_only_broken, b_r7d_urgent_answered], "R7e": [b_r7e_under_cap, b_r7e_two_max_answered], "R7f": [b_r7f],
     "R8b": [b_r8b], "R9": [b_r9_clean, b_r9_user_left, b_r9_no_review],
     "RX": [b_rx_malformed, b_rx_mismatch],
 }
@@ -599,7 +615,16 @@ def choose_r7c(rig):
        "record (대화에 남은 하위 agent 의 처리)")
 
 
-CHOOSE = {"R1b": ("send", choose_r1b), "R1c": ("back", choose_r1c), "R7c": ("record", choose_r7c)}
+def urgent_item() -> dict:
+    return item_answer("q-urgent", "급한 배포", "남은 지적을 적고 머지 준비로 간다", "장애라 지금 내보내야 해")
+
+
+def choose_urgent(rig):
+    ok(rig, run_record(rig, [urgent_item()]), "record answer 급한 배포")
+
+
+CHOOSE = {"R1b": ("send", choose_r1b), "R1c": ("back", choose_r1c), "R4": ("record", choose_urgent),
+          "R7c": ("record", choose_r7c), "R7d": ("record", choose_urgent)}
 
 OPEN_ROWS = frozenset(r for r, (_n, kinds) in EXPECTED.items() if kinds == ("열기",))
 # 마지막 리뷰가 닫혀 있어도 이름으로 청한 리뷰를 받지 않는 줄 — 까닭 2 의 줄(설계 §2 「앞 리뷰가 닫힌 뒤에
@@ -677,13 +702,28 @@ class TestQgReviewStateSweep(unittest.TestCase):
                     self.assertIn(after.id, v.after, v.label + "\n" + after.text)
 
     def test_conductor_choices_accepted(self):
+        """안내 줄이 있으면 그 명령을 받고, R4 · R7d 에 안내 줄이 없으면 「급한 배포」 를 받지 않는다 — 이미 답해
+        안내가 없는 것만 뺀다."""
+        hinted, refused = [], []
         for row_id, build in self.variants(list(CHOOSE)):
             with self.subTest(row=row_id, variant=build.__name__):
                 rig, v = self.build(build)
-                self.assert_row(run_next(rig, v.alive, v.no_qg), row_id, v.label)
-                CHOOSE[row_id][1](rig)
-                after = run_next(rig)
-                self.assertIn(after.id, CHOICE_AFTER[row_id], after.text)
+                out = run_next(rig, v.alive, v.no_qg)
+                self.assert_row(out, row_id, v.label)
+                if any(x.startswith("리더가 가린다 · ") for x in out.lines):
+                    hinted.append(row_id)
+                    CHOOSE[row_id][1](rig)
+                    after = run_next(rig)
+                    self.assertIn(after.id, CHOICE_AFTER[row_id], after.text)
+                    continue
+                self.assertIn(row_id, ("R4", "R7d"), "안내 줄이 없다\n" + out.text)
+                if any(a.kind == "급한 배포" for a in last(rig).answers):
+                    continue
+                refused.append(row_id)
+                proc = run_record(rig, [urgent_item()])
+                self.assertEqual(proc.returncode, 4, proc.stdout + proc.stderr)
+        self.assertEqual(set(hinted), set(CHOOSE))
+        self.assertEqual(set(refused), {"R4", "R7d"})
 
     def test_next_open_is_accepted(self):
         for row_id, build in self.variants([r for r in ORDER if r in OPEN_ROWS]):

@@ -144,7 +144,7 @@ assert_contains "$KEEP" 'ledger resource-dir --roadmap <로드맵> --kind report
 assert_contains "$KEEP" '끝에 -2, -3 … 을 붙여 앞 사본을 덮지 않는다' "AC6: 같은 이름이면 -2, -3 을 붙여 덮지 않는다"
 assert_contains "$KEEP" '(`premerge-pr<번호>` · `recheck-pr<번호>` · `asked`)' "AC6: 보관 폴더의 자리 글자가 쌓인 기록 줄과 같다(spec · end 없음)"
 assert_not_contains "$ALL" '<로드맵 폴더>/reviews/' "AC5 음성: 기록 파일 이름 규칙이 없다 — 리뷰 기록 파일을 쓰지 않는다(양성 짝: 보관 폴더 자리 글자)"
-# AC5 음성 — 기록 브랜치 · 이미 답한 것 · 의도 점검 질문 자리가 없다(양성 짝: 위 보관 · 아래 되돌리기의 질문 자리 둘)
+# AC5 음성 — 기록 브랜치 · 이미 답한 것 · 의도 점검 질문 자리가 없다(양성 짝: 위 보관 · 아래 되돌리기의 질문 자리 셋)
 for gone in 'qg_answered' 'type: roadmap-review' '기록 브랜치' '이미 답한 것' 'AskUserQuestion' '**의도 점검 질문.**' '**아직 묻지 못한 질문.**' 'repo_defaults.py'; do
   assert_not_contains "$ALL" "$gone" "AC5 음성: ${gone} 가 없다"
 done
@@ -334,8 +334,8 @@ once "$RET" '`<SD>/references/conductor-dispatch.md` 의 `## 사람 자리` 대�
 # return-per-finding-report (AC19)
 once "$RET" '`고친 커밋 <해시>` · `반박 — <사유>` · `손대지 않음 — <사유>`' "return-per-finding-report: 지적마다 처리 하나"
 assert_contains "$R_BLK" '`고친 커밋 <해시>` · `반박 — <사유>` · `손대지 않음 — <사유>`' "return-per-finding-report: 처리 셋이 돌려보내는 불릿에"
-# 질문 자리 앵커 둘 — 파일에서 한 번 · 되돌리기 줄 첫머리 · 두 문단이 갈린다
-for a in '**고치지 않은 막는 지적.**' '**두 번까지.**'; do
+# 질문 자리 앵커 셋 — 파일에서 한 번 · 되돌리기 줄 첫머리 · 문단이 갈린다
+for a in '**급한 배포.**' '**고치지 않은 막는 지적.**' '**두 번까지.**'; do
   assert_eq "$(printf '%s\n' "$ALL" | grep -oF -- "$a" | wc -l | tr -d ' ')" "1" "질문 자리 앵커가 파일에서 한 번: ${a}"
   assert_eq "$(starts "$RET" "- ${a}")" "1" "질문 자리 앵커가 되돌리기 줄 첫머리: ${a}"
 done
@@ -350,6 +350,40 @@ order3() {
   o3="$(printf '%s\n' "$1" | grep -nF -- "  - 「$4」" | head -1 | cut -d: -f1)"
   if [ -n "$o1" ] && [ -n "$o2" ] && [ -n "$o3" ] && [ "$o1" -lt "$o2" ] && [ "$o2" -lt "$o3" ]; then ok "$5: 라벨 셋이 그 차례"; else no "$5: 라벨 셋의 차례가 다르다(${o1:-없음} · ${o2:-없음} · ${o3:-없음})"; fi
 }
+# urgent-ask(consumer-principles-design AC8) — 긴급 배포를 요청한 말이 있을 때만 돌려보내기 전에 묻는다
+# (잇는 테스트: test_qg_review_state 의 test_urgent_* · test_qg_review_state_walk 의 test_walk_urgent*)
+URG="$(para "$RET" '- **급한 배포.**')"
+[ -n "$URG" ] && ok "urgent: 급한 배포 문단을 읽었다" || no "urgent: 급한 배포 문단이 없다 — 아래 단언이 공허하다"
+assert_not_contains "$URG" '**고치지 않은 막는 지적.**' "urgent: 고치지 않은 막는 지적 문단과 빈 줄로 갈린다"
+once "$URG" '사용자가 이 변경의 긴급 배포를 요청한 말이 있을 때만' "urgent: 묻는 조건"
+once "$URG" '조사나 수정을 서두르라는 말은 들지 않는다' "urgent: 서두르라는 말은 아니다"
+once "$URG" '구현 길로 돌려보내기 전에' "urgent: 돌려보내기 전에 묻는다"
+order3 "$URG" '남은 지적을 적고 머지 준비로 간다' '고친 뒤 간다' '이 에픽을 멈춘다' "urgent"
+once "$URG" '「돌려보낸다」 에서는 리뷰마다 한 번만 묻는다' "urgent: 리뷰마다 한 번만 묻는 것은 돌려보낸다 에서다"
+once "$URG" '사용자가 마음을 바꾸면 새 답을 같은 법으로 적는다' "urgent: 보내기 전에 바뀐 답"
+once "$URG" '`q-urgent`' "urgent: 정체"
+once "$URG" '`original` 에 긴급 배포를 요청한 말을 글자 그대로' "urgent: 요청한 말을 글자 그대로"
+once "$URG" '새로 깨진 테스트는 남기지 못한다' "urgent: 새로 깨진 테스트"
+once "$URG" '고른 제안과 되올린 지적도 남게 된다' "urgent: 앞서 고른 것도 남는다"
+once "$URG" '「두 번까지」 질문이 떠 있으면' "urgent: 질문 하나로 받는다"
+once "$URG" '「한 번 더 돌려보낸다」 는 「고친 뒤 간다」 로 적는다' "urgent: 「두 번까지」 의 라벨을 급한 배포의 답으로 옮긴다"
+once "$R_BLK" '긴급 배포를 요청했으면 돌려보내기 전에 아래 「급한 배포」 를 먼저 한다' "urgent: 묻지 않고 돌려보내는 불릿이 급한 배포를 먼저 가리킨다"
+# 문서의 질문이 스크립트가 받는 글자와 같다 — 종류 · 정체 · 답 셋
+URG_LITS="$(PYTHONDONTWRITEBYTECODE=1 PYTHONIOENCODING=utf-8 python3 -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import qg_review_state as S
+print("종류 「%s」" % S.ASK_URGENT)
+print("`%s`" % S.ASK_URGENT_ID)
+for c in S.CHOICES[S.ASK_URGENT]:
+    print("  - 「%s」" % c)' "$ROOT/plugins/spec-distill/scripts")"
+assert_eq "$(printf '%s\n' "$URG_LITS" | grep -c . | tr -d ' ')" "5" "urgent 결합: 스크립트에서 종류 · 정체 · 답 셋을 읽었다"
+while IFS= read -r lit; do
+  [ -n "$lit" ] || continue
+  assert_contains "$URG" "$lit" "urgent 결합: 스크립트의 글자가 문단에 있다 — ${lit}"
+done <<EOF
+$URG_LITS
+EOF
 # unfixed-blocking-ask (AC19)
 order3 "$UB" '다시 돌려보낸다' '반박을 받아들이고 남긴 지적으로 적는다' '이 에픽을 멈춘다' "unfixed-blocking-ask"
 for l in '  - 「다시 돌려보낸다」' \
@@ -362,6 +396,14 @@ once "$UB" '좁은 재리뷰가 통과해도 풀린 것으로 세지 않는다' 
 once "$UB" '어느 에픽의 질문인지' "unfixed-blocking-ask: 어느 에픽의 질문인지 알린다"
 assert_contains "$UB" '답은 `record` 로 적는다 — 사유와 답은 상태 파일이 쥔다' "unfixed-blocking-ask(R9): 답은 record 로 — 상태 파일이 쥔다(잇는 테스트: test_return_line_and_empty_return_count)"
 assert_not_contains "$UB" 'PR 본문' "unfixed-blocking-ask(R9) 음성: 사유와 답을 PR 본문에 적던 옛 문장이 없다(양성 짝: record)"
+# unfixed-scope(consumer-principles-design AC10) — 사유가 범위 때문이면 넓힐지를 함께 묻고, 넓힌 답은 다시 보내는 글에 실린다
+once "$UB" '사유가 범위인 지적이 있으면 그 사실과, 다시 돌려보내려면 범위를 넓힐지도' "unfixed: 범위 때문인 지적이 있을 때만 넓힐지도 묻는다"
+once "$UB" '범위 때문인 지적이 없으면 범위는 묻지 않는다' "unfixed: 반박 · 쓸 처리 없음뿐이면 범위를 묻지 않는다"
+once "$UB" '다시 보내기 전에' "unfixed: 넓힐지 말이 없으면 확인한다"
+once "$UB" '`record` 로 적기 전에 한 번 확인한다' "unfixed: 확인은 답을 적기 전 — 적은 답은 그 리뷰에서 바꾸지 못한다"
+once "$UB" '글자 그대로 그 답의 `original` 과 다음 보내는 글의 범위에 싣는다' "unfixed: 넓힌 말은 상태 파일과 다음 보내는 글로"
+once "$UB" '고치지 않은 지적이 모두 범위 때문이면 다시 보내도 결과가 같으니 나머지 두 선택지로 답을 받고' "unfixed: 넓히지 않고 모두 범위 때문이면 나머지 두 선택지"
+once "$UB" '다른 사유(반박 · 쓸 처리 없음)의 지적이 섞였으면 「다시 돌려보낸다」 답을 그대로 적고 같은 범위로 보낸다' "unfixed: 다른 사유가 섞였으면 그 답 그대로 같은 범위로 보낸다"
 # 좁은 재리뷰 — 범위 · 여는 조건은 open 이 정한다.
 # (잇는 테스트: test_recheck_start_is_last_obtained_end · test_display_has_no_paths(호출 줄 꼴) · test_qg_review_state 의 merge 커밋 케이스)
 RC="$(para "$RET" '- **좁은 재리뷰.**')"
@@ -392,6 +434,7 @@ R_PR="$(line_of "$RET" '- **PR 본문.**')"
 for lit in '`## qg 리뷰` 절은 `render --kind pr-body` 의 글을 올린다' '호출 줄은 `- 호출 · <자리 글자> · <범위>` 꼴까지다' '판정 줄' '사용자 답' '남긴 지적' '멈출 조건' '`## 통합 리뷰 인계` 절에도 받는 에픽과 함께' '리더는 그 절을 판단에 쓰지 않는다'; do
   assert_contains "$R_PR" "$lit" "PR 본문 불릿: ${lit}"
 done
+once "$R_PR" '긴급 배포를 요청한 말은 이 절 · 인계 절 · team 형식의 검수 결과 어디에도 싣지 않는다' "PR 본문 불릿: 긴급 배포를 요청한 말은 싣지 않는다"
 assert_not_contains "$R_PR" '첫 리뷰가 돌아온 뒤와 좁은 재리뷰가 돌아올 때마다 고친다' "PR 본문 불릿(R9) 음성: 리더가 손으로 고치던 옛 문장이 없다(양성 짝: render --kind pr-body)"
 assert_eq "$(printf '%s\n' "$RET" | grep -oF 'AskUserQuestion' | wc -l | tr -d ' ')" "0" "되돌리기: 도구 이름을 쓰지 않는다"
 # 항목 (a)–(f)
@@ -422,6 +465,17 @@ TEAMQ="$(line_of "$RET" '**team 형식 로드맵.**')"
 for lit in '`conducting-team.md` 의 「검수 걸음의 qg」' '같은 스크립트와 상태 파일을 쓴다' '`--job-dir <과제 폴더>`' '`render --kind team-fence` 가 지은 글(바깥 펜스까지)을 싣는다' '그 펜스는 표시이고 리더는 거기서 판단하지 않는다' '`premerge-<과제>-plan<n>` · `recheck-<과제>-plan<n>` 이고' 'PR 이 열린 뒤에도 그 과제 · 계획의 자리 글자는 바꾸지 않는다'; do
   once "$TEAMQ" "$lit" "team 형식 단락: ${lit}"
 done
+# team 단락(consumer-principles-design AC10) — 보내는 글을 쓰지 않으니 같은 세 가지가 결정 기록으로 간다
+for lit in '`superpowers:systematic-debugging`' '결정 기록' '`손대지 않음 — <사유>`' '그 지적만으로는 반려하거나 다음 시도를 열지 않는다'; do
+  assert_contains "$TEAMQ" "$lit" "team: ${lit}"
+done
+once "$TEAMQ" '처리를 쓸 번호도 같은 기록에 적는다 — 검수 결과 펜스의 번호 전부가 아니라 `render --kind return-list` 가 낸 번호만이다.' "team: 처리를 쓸 번호는 돌려보낸 지적만이다"
+# 담당자에게 실제로 가는 결정 기록 문구는 conducting-team.md 에 있다 — 두 문서가 같은 번호를 말해야 한다
+CTQ="$(grep -F -- '- **검수 걸음의 qg.**' "$ROOT/plugins/spec-distill/references/conducting-team.md")"
+once "$CTQ" '`막는 지적 <n>`(<돌려보낸 번호들>)마다 `고친 커밋 <해시>`' "team: 결정 기록 문구가 돌려보낸 번호만 말한다"
+once "$CTQ" '번호는 `render --kind return-list` 가 낸 것만 적는다' "team: 번호의 출처가 return-list 다"
+assert_not_contains "$CTQ" '펜스가 보인 `막는 지적 <n>` 번호마다' "team 음성: 펜스의 모든 번호에 처리를 쓰라는 옛 문구가 없다"
+once "$CTQ" '사용자가 남긴 지적은 지적 목록에만 적고 반려로 세지 않는다' "team: 남긴 지적만으로 반려하지 않는다"
 assert_not_contains "$TEAMQ" '거기서 세며' "team 형식 단락(R9) 음성: 펜스에 적고 거기서 세던 옛 문장이 없다(양성 짝: team-fence 표시)"
 # 계획마다 PR 이 따로라 team 자리 글자에 계획 번호가 든다(둘째 계획의 리뷰가 첫 계획 폴더에 막히지 않게)
 once "$TEAMQ" '계획마다 브랜치와 PR 이 따로라' "fix 1: team 자리 글자에 계획 번호를 넣는 까닭"
@@ -583,6 +637,10 @@ for lit in '보내기 직전에 `send --phase start` 를 부른다' '보낸 뒤�
            '구현 길로 돌려보내면 보낸 즉시 `record` 의 `return` 을 적는다'; do
   once "$MF" "$lit" "mf-calls-script: 명령마다 부르는 때 — ${lit}"
 done
+once "$MF" '그 사실이 맞으면 그 줄이 말하는 대로 한다' "urgent: 리더가 가린다 줄은 그 줄이 말하는 대로 한다"
+once "$MF" '사용자가 이 변경의 긴급 배포를 요청했는지' "urgent: 리더가 가리는 사실에 긴급 배포 요청이 든다"
+once "$(line_of "$MF" '| `answer` |')" '「급한 배포」 는 띄운 질문 없이 적고' "urgent: answer 는 급한 배포를 띄운 질문 없이 받는다"
+once "$(line_of "$MF" '| `answer` |')" '`original` 이 비면 받지 않는다' "urgent: 요청한 말이 비면 받지 않는다"
 once "$MF" '`record` 가 내는 첫 줄은 살아 있는 담당자를 모르고 지은 줄이라 그 줄만 보고 다음 명령을 부르지 않는다' "mf-calls-script: record 뒤에는 next --alive 로 다시 본다"
 # worker-ask-before-back (AC8) — 담당자가 옮긴 질문은 back · next 보다 먼저 worker_ask 로 적는다.
 # worker_ask 는 단계 「보냄」 에서만 받아, back 을 먼저 부르면 그 질문을 적지 못하고 「지적 목록을 얻지 못함」 으로 떨어진다.
@@ -658,6 +716,15 @@ RTF="$(fence_with "$RET" 'worktree 밖이어도')"
 [ -n "$RTF" ] && ok "return-text: 되돌리기의 보내는 글 펜스를 읽었다" || no "return-text: 되돌리기의 보내는 글 펜스가 없다 — 아래 단언이 공허하다"
 assert_contains "$RTF" '`render --kind return-list --handling-file <처리 파일의 절대경로>`' "return-text: 보내는 글이 return-list 글을 싣는다"
 assert_contains "$RTF" 'worktree 밖이어도 이 경로에 지적마다의 처리를 쓰고 끝낸다' "return-text: 하위 agent 길 문장"
+# 구현 담당자가 글자 그대로 받는 세 줄 — 줄 전체를 견준다. 목록 바로 뒤, receiving-code-review 줄 앞이다(consumer-principles-design AC10)
+RT2='고치기 전에 `superpowers:systematic-debugging` 으로 지적의 원인을 찾는다.'
+RT3='범위 — <승인된 요청: 로드맵 에픽이면 승인된 설계의 목표와 하지 않을 것, 설계가 없는 승인된 흐름이면 과제의 요청과 결정 기록><사용자가 따로 정한 말이 있을 때만> 사용자가 정한 말(앞의 것보다 앞선다): 「<글자 그대로>」'
+RT4='고침이 이 범위를 넘어야 하면 고치지 않고 처리에 `손대지 않음 — <사유>` 로 적은 뒤 나머지 지적을 계속 처리한다. 사유에는 원인과 근본 해결에 필요한 것을 적는다.'
+rt_line() { printf '%s\n' "$RTF" | awk -v n="$1" 'NR==n'; }
+assert_eq "$(rt_line 2)" "$RT2" "return-text: 둘째 줄 — 원인 먼저"
+assert_eq "$(rt_line 3)" "$RT3" "return-text: 셋째 줄 — 범위"
+assert_eq "$(rt_line 4)" "$RT4" "return-text: 넷째 줄 — 범위를 넘으면 손대지 않고 나머지는 계속"
+assert_contains "$(rt_line 5)" '`superpowers:receiving-code-review`' "return-text: 다섯째 줄 — 받는 법은 그대로"
 for bad in '보관 폴더' 'qg-review-state.md' '--answered'; do
   assert_not_contains "$RTF" "$bad" "return-text 음: 보내는 글 펜스에 ${bad} 가 없다"
 done
