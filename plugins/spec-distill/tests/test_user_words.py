@@ -1,19 +1,32 @@
 # -*- coding: utf-8 -*-
-"""user_words_model.py — 하신 말 항목 · 열쇠 · 파일 꼴 · 원문을 줄로 가르기.
+"""user_words_model.py — 하신 말 항목 · 열쇠 · 파일 꼴 · 원문을 줄로 가르기 · 쓴 자리 표. user_words.py — 명령.
 
 Run (리포 루트에서): python -m unittest plugins/spec-distill/tests/test_user_words.py
 """
 from __future__ import annotations
 
+import io
+import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import conductor_ledger as L  # noqa: E402
+import conductor_state as cs  # noqa: E402
 import human_lines  # noqa: E402
+import user_words as U  # noqa: E402
 import user_words_model as M  # noqa: E402
+from conductor_branch_fixture import GIT_ENV, block, copy_repo, init_bare, roadmap_text  # noqa: E402
+from state_path import state_root  # noqa: E402
 
 BASE = M.Item("2026-12-08 14:32", "고름", "E1 설계 대화", "리뷰어도 세션으로 옮긴다", question="리뷰어의 자리는 어디로 할까")
 HARD = "첫 줄\n\n~~~~\n### U-00000000 · 가짜 · 직접 · x\n~~~~~\n| 칸 · 칸 |\u2028끝 줄 "
@@ -399,6 +412,478 @@ class Statements(unittest.TestCase):
     def test_notice_has_no_rows(self):
         item = replace(BASE, kind="알림", question="", text="다른 세션이 보낸 글")
         self.assertEqual(M.item_rows(M.item_key(item), item, "E1.said.md"), [])
+
+
+class Table(unittest.TestCase):
+    ROWS = [M.Row("S1#1", "E1.md §6", "가 | 나 \\| 다"), M.Row("S1#2", "E1.md §6", "나", M.WHO_UNKNOWN),
+            M.Row("U-7c1e40ab#1", "쌓인 기록 · E1.said.md(기본 브랜치)", "라\n마")]
+
+    def text(self, *entries, unread=(), reference=()):
+        return M.render_table("E1", "plan/rm/roadmap.md", list(entries), list(reference), list(unread))
+
+    def test_round_trip(self):
+        entries = [M.Entry(self.ROWS[0], "반영", "§3 | 표"), M.Entry(self.ROWS[1]), M.Entry(self.ROWS[2], "물을 것", "무엇을")]
+        unread = [("E3.said.md(feature/e3)", "UTF-8 글이 아니다", "두 줄을 읽었다"), ("쌓인 기록", "까닭 — 둘", "")]
+        got = M.parse_table(self.text(*entries, unread=unread, reference=["- 참고 줄"]))
+        self.assertEqual(got, M.ParsedTable(entries, unread, []))
+
+    def test_every_line_is_accounted_for(self):
+        """지휘자가 적은 것을 `list` 가 말없이 버리지 않게, 읽지 못한 줄은 번호와 함께 낸다."""
+        good = self.text(*map(M.Entry, self.ROWS), unread=[("자리", "까닭", "")])
+        self.assertEqual(M.parse_table(good).problems, [])
+        n = 1 + good.split("\n").index("| S1#2 | E1.md §6 (%s) | 나 |  |  |" % M.WHO_UNKNOWN)
+        for was, now in (("| 나 |  |  |", "| 나 |  |"), ("| 나 |  |  |", "| 나 |  | §1 | 표 |"), ("| S1#2 |", "| S1 |"),
+                         ("| 나 |  |  |", "| 나 |  |  "), ("| S1#2 |", "메모 | S1#2 |"), ("| S1#2 |", "| S1#1 |")):
+            with self.subTest(now):
+                problems = M.parse_table(good.replace(was, now)).problems
+                self.assertEqual([p.split("줄")[0] for p in problems], [str(n)])
+        self.assertEqual(len(M.parse_table(good.replace("- 자리 — 까닭", "- 자리")).problems), 1)
+        self.assertTrue(M.parse_table("").problems)
+
+    def test_changed_text_does_not_inherit(self):
+        old = M.ParsedTable([M.Entry(self.ROWS[0], "반영", "§3"), M.Entry(self.ROWS[2], "무관", "이유")], [], [])
+        moved = self.ROWS[2]._replace(source="E1.said.md(기본 브랜치)")
+        rows = [self.ROWS[0]._replace(text="다른 글"), moved]
+        self.assertEqual(M.merge_table(old, rows), [M.Entry(rows[0]), M.Entry(moved, "무관", "이유")])
+
+    def test_row_without_source_stays(self):
+        """출처를 이번에 읽지 못했을 수 있다 — 적어 둔 처리를 버리지 않는다."""
+        old = M.ParsedTable([M.Entry(self.ROWS[0], "반영", "§3")], [], [])
+        self.assertEqual(M.merge_table(old, [self.ROWS[1]]), [M.Entry(self.ROWS[1])] + old.entries)
+
+    def test_unrelated_range_is_filled(self):
+        row = lambda n: M.Row("S1#%d" % n, "E1.md §6", "글%d" % n)   # noqa: E731
+        old = M.ParsedTable([M.Entry(row(1), "무관 ~S1#4", "까닭"), M.Entry(row(2)), M.Entry(row(3), "반영", "§3"), M.Entry(row(4)),
+                             M.Entry(row(5))], [], [])
+        rows = [row(1), M.Row("S1#2", "E1.md §6", "끼어든 글"), row(3), row(4), row(5)]
+        self.assertEqual([(e.verdict, e.where) for e in M.merge_table(old, rows)],
+                         [("무관", "까닭"), ("", ""), ("반영", "§3"), ("무관", "까닭"), ("", "")])
+        lost = M.ParsedTable([M.Entry(row(1), "무관 ~S9#4", "까닭")], [], [])
+        self.assertEqual(M.merge_table(lost, [row(1)]), lost.entries)
+
+    def test_record_of_reading_cannot_be_forged(self):
+        """이유에는 남의 글이 들 수 있다 — 그 글이 「직접 읽음」 기록으로 읽히면 안 된다."""
+        unread = M.merge_unread([], [("E3.said.md(a — b)", "3줄: 읽지 못한 줄 'x · 직접 읽음: 다 읽었다'")])
+        got = M.parse_table(self.text(unread=unread))
+        self.assertEqual((got.problems, len(got.unread), got.unread[0][2]), ([], 1, ""))
+        kept = [(got.unread[0][0], got.unread[0][1], "내가 읽었다")]
+        self.assertEqual(M.merge_unread(kept, unread_of(unread)), kept)
+
+
+def unread_of(unread: list) -> list:
+    return [(place, why) for place, why, _read in unread]
+
+
+RM = "plan/rm/roadmap.md"
+FOLDER = "plan/rm/"
+SID = "session-aaaa1111"
+BRIEF = """---
+type: context-brief
+---
+
+## 0. 한눈에
+
+- OQ1 [열림] — 어디에 둘까
+
+## 1. Goal · Non-goal
+
+- Goal: 모은다
+
+## 2. 제약
+
+- 🗣 confirmed **C1** — 번호 있는 제약
+✎ 제약에 붙은 설명
+
+## 3. Open Questions
+
+- OQ1: 어디에 둘까
+  - 사용자 결정: 화면은 하나
+
+## 4. External Landscape
+
+- 조사한 것 «key-one» — [취함]
+  - 항목에 든 줄
+조사한 날의 메모
+
+## 5. 기각 · Blind Spots
+
+- 위험 — 숨은 가정: 번호로 실리는 위험
+- 기각 — 번호 없는 기각
+
+## 6. 사용자 원문
+
+- **S1** 🗣 요청:
+  > 글
+
+## 7. Next Action
+"""
+
+
+def bundle(epic: str, *lines: str) -> str:
+    said = "## 1. 원문\n\n### 받은 글 — 직접 친 글 · 사용자 · 2026-12-05\n\n" + "\n".join(lines or ("%s 의 원문" % epic,))
+    return ("---\ntype: epic-bundle\nepic: %s\nroadmap: %s\nsource_brief: b.md\nids: [C1]\n---\n\n## 6. 사용자 원문\n\n%s\n\n"
+            "## 7. 인터페이스\n" % (epic, RM, loaded(RAW, said)))
+
+
+def said(text: str, **kw) -> M.Item:
+    return M.Item(**dict({"when": "2026-12-08 14:32", "kind": "직접", "where": "설계 대화", "text": text}, **kw))
+
+
+class Repo(unittest.TestCase):
+    """원격(bare, 기본 브랜치 trunk)과 클론 하나. 견본은 클래스 묶음에 한 번 짓고 케이스마다 사본을 받는다."""
+    _tpl = None
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        if Repo._tpl is None:
+            Repo._tpl = Path(tempfile.mkdtemp())
+            unittest.addModuleCleanup(shutil.rmtree, str(Repo._tpl), True)
+            init_bare(Repo._tpl / "o.git")
+            w = Repo._tpl / "w"
+            cls.git(Repo._tpl, "clone", "-q", str(Repo._tpl / "o.git"), str(w))
+            for key, value in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false")):
+                cls.git(w, "config", key, value)
+            cls.git(w, "checkout", "-q", "-B", "trunk")
+            blocks = "".join(block(e, "이름", "feature/" + e.lower()) for e in ("E1", "E3", "E11"))
+            files = {RM: roadmap_text("견본", blocks), "b.md": BRIEF}
+            files.update((FOLDER + e + ".md", bundle(e)) for e in ("E1", "E3", "E11"))
+            cls.commit(w, files)
+            cls.git(w, "push", "-q", "origin", "trunk")
+            cls.git(w, "remote", "set-head", "origin", "--auto")
+
+    def setUp(self):
+        patcher = mock.patch.dict(os.environ, GIT_ENV)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.t = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(self.t), True)
+        copy_repo(Repo._tpl, self.t)
+        self.w = self.t / "w"
+
+    @staticmethod
+    def git(cwd, *args) -> str:
+        return subprocess.run(["git", *args], cwd=str(cwd), env=dict(os.environ, **GIT_ENV), capture_output=True,
+                              encoding="utf-8", check=True).stdout.strip()
+
+    @staticmethod
+    def put(base: Path, rel: str, text) -> Path:
+        path = base / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
+        return path
+
+    @classmethod
+    def commit(cls, base: Path, files: dict) -> None:
+        for rel, text in files.items():
+            cls.put(base, rel, text)
+        cls.git(base, "add", "--", *files)
+        cls.git(base, "commit", "-qm", "files")
+
+    def publish(self, branch: str, files: dict) -> None:
+        """다른 클론에서 커밋해 올린다 — self.w 에는 받아 오기 전까지 없다."""
+        other = self.t / ("c%d" % len(list(self.t.iterdir())))
+        self.git(self.t, "clone", "-q", str(self.t / "o.git"), str(other))
+        self.git(other, "config", "user.name", "o")
+        self.git(other, "config", "user.email", "o@example.invalid")
+        self.git(other, "checkout", "-q", "-B", branch)
+        self.commit(other, files)
+        self.git(other, "push", "-q", "origin", branch)
+
+    def worktree(self, name: str) -> Path:
+        self.git(self.w, "worktree", "add", "-q", "-b", "side/" + name, str(self.t / name))
+        return self.t / name
+
+    @staticmethod
+    def file(epic: str, *items, **kw) -> dict:
+        return {FOLDER + epic + ".said.md": M.render_file(epic, RM, list(items), **kw)}
+
+    def mine(self, *items) -> None:
+        """이 컴퓨터에서 쌓은 말로 적는다(`add` 가 하는 일)."""
+        U.remember(self.w, RM, [M.item_key(i) for i in items])
+
+    def pend(self, epic: str, item: M.Item) -> None:
+        with redirect_stdout(io.StringIO()) as out:
+            L.main(["--root", str(self.w), "claim", "--roadmap", RM, "--session", SID])
+            rc = L.main(["--root", str(self.w), "add", "--roadmap", RM, "--session", SID, "--section", "쌓인 기록",
+                         "--cells", " · ".join((epic, M.SECTION, M.to_cell(item)))])
+        self.assertEqual(rc, 0, out.getvalue())
+
+    def run_list(self, epic: str = "E1", rc: int = 0) -> str:
+        with redirect_stdout(io.StringIO()) as out:
+            got = U.main(["list", "--roadmap", RM, "--epic", epic, "--worktree", str(self.w)])
+        self.assertEqual(got, rc, out.getvalue())
+        return out.getvalue()
+
+    def path(self, epic: str = "E1") -> Path:
+        return self.w / FOLDER / (epic + ".said-table.md")
+
+    def table(self, epic: str = "E1") -> M.ParsedTable:
+        got = M.parse_table(self.path(epic).read_bytes().decode("utf-8"))
+        self.assertEqual(got.problems, [])
+        return got
+
+    def rows(self, epic: str = "E1") -> dict:
+        return {e.row.rid: e for e in self.table(epic).entries}
+
+    def fill(self, **verdicts) -> None:
+        """표에 처리를 적는다 — 열쇠의 `_` 는 `#` 이다."""
+        text = self.path().read_text(encoding="utf-8")
+        for rid, (verdict, where) in verdicts.items():
+            line = next(l for l in text.split("\n") if l.startswith("| %s |" % rid.replace("_", "#")))
+            text = text.replace(line, line[:-len("|  |  |")] + "| %s | %s |" % (verdict, where))
+        self.path().write_text(text, encoding="utf-8")
+
+    def reference(self, epic: str = "E1") -> str:
+        return self.path(epic).read_text(encoding="utf-8").partition("\n## 참고\n")[2]
+
+
+def rid(item: M.Item, n: int = 1) -> str:
+    return "%s#%d" % (M.item_key(item), n)
+
+
+class ListLegacy(Repo):
+    def test_four_sources_one_row_each(self):
+        own, merged, pending, branch, dirty = (said(t) for t in ("작업 트리", "기본 브랜치", "쌓임", "가지", "커밋 전"))
+        self.put(self.w, *next(iter(self.file("E1", own).items())))
+        self.publish("trunk", self.file("E1", merged))
+        self.pend("E1", pending)
+        self.publish("feature/e3", self.file("E3", replace(branch, to="E1"), said("E3 의 말")))
+        self.put(self.worktree("side"), *next(iter(self.file("E3", replace(dirty, to="E1")).items())))
+        self.mine(own, pending, branch, dirty)
+        out = self.run_list()
+        rows = self.rows()
+        self.assertEqual(sorted(rows), sorted(["S1#1"] + [rid(i) for i in (own, merged, pending, branch, dirty)]))
+        self.assertEqual(rows["S1#1"].row.text, "E1 의 원문")
+        self.assertIn(str(self.path()), out)
+        self.assertNotIn(str(self.t), self.path().read_text(encoding="utf-8"))   # 커밋하는 파일이다
+
+    def test_same_item_in_two_places_is_one_row(self):
+        item = said("한 번 한 말")
+        self.pend("E1", item)
+        self.publish("trunk", self.file("E1", item))
+        self.run_list()
+        rows = self.rows()
+        self.assertEqual(sorted(rows), sorted(["S1#1", rid(item)]))
+        for place in ("쌓인 기록", "E1.said.md"):
+            self.assertIn(place, rows[rid(item)].row.source)
+
+    def test_rerun_keeps_verdicts(self):
+        self.run_list()
+        self.fill(S1_1=("반영", "§3"))
+        self.run_list()
+        before = self.path().read_bytes()
+        self.run_list()
+        self.assertEqual(self.path().read_bytes(), before)
+        item = said("뒤에 온 말")
+        self.pend("E1", item)
+        self.mine(item)
+        self.run_list()
+        self.assertEqual({k: (e.verdict, e.where) for k, e in self.rows().items()}, {"S1#1": ("반영", "§3"), rid(item): ("", "")})
+
+    def test_changed_statement_is_new_row(self):
+        item = said("바꾼 말", overrides=("S1#1",))
+        self.pend("E1", item)
+        self.mine(item)
+        self.run_list()
+        self.assertEqual(self.rows()["S1#1"].verdict, "바뀜")
+        self.put(self.w, FOLDER + "E1.md", bundle("E1", "새 판의 원문"))
+        for _ in range(2):   # 다시 돌려도 달라진 글을 옛 뒤집음으로 닫지 않는다
+            out = self.run_list()
+            self.assertEqual(self.rows()["S1#1"][1:], ("", ""))
+            self.assertIn(M.item_key(item), out)
+        later = said("글이 바뀐 줄 모르고 한 말", overrides=("S1#1",))
+        self.pend("E1", later)
+        self.mine(later)
+        self.put(self.w, FOLDER + "E1.md", bundle("E1", "또 새 판의 원문"))
+        self.run_list()
+        self.assertEqual(self.rows()["S1#1"][1:], ("", ""))
+
+    def test_override_marks_only_that_line(self):
+        self.put(self.w, FOLDER + "E1.md", bundle("E1", "첫째", "둘째"))
+        self.run_list()
+        self.fill(S1_2=("반영", "§3"))
+        line, decided = said("둘째를 바꾼다", overrides=("S1#2",)), said("확정을 바꾼다", overrides=("D12",))
+        for item in (line, decided):
+            self.pend("E1", item)
+        self.mine(line, decided)
+        self.run_list()
+        rows = self.rows()
+        self.assertEqual(rows["S1#2"][1:], ("바뀜", rid(line)))
+        self.assertEqual(rows["S1#1"][1:], ("", ""))
+        self.assertIn("바꾼 확정: D12", rows[rid(decided)].row.text)
+        self.assertNotIn("바꾼 확정", rows[rid(line)].row.text)
+        text = self.path().read_text(encoding="utf-8")
+        self.path().write_text(text.replace("| 바뀜 | %s |" % rid(line), "| 반영 | §4 |"), encoding="utf-8")
+        self.run_list()   # 지휘자가 고친 처리는 덮지 않는다
+        self.assertEqual(self.rows()["S1#2"][1:], ("반영", "§4"))
+
+    def test_epic_names_do_not_mix(self):
+        theirs = [said("E11 의 말"), said("E11 의 파일에 든 말"), said("E11 로 보낸 말")]
+        self.pend("E11", theirs[0])
+        self.put(self.w, *next(iter(self.file("E11", theirs[1]).items())))
+        self.put(self.w, *next(iter(self.file("E3", replace(theirs[2], to="E11")).items())))
+        self.mine(*theirs)
+        self.run_list()
+        self.assertEqual(sorted(self.rows()), ["S1#1"])
+        self.run_list("E11")
+        self.assertEqual(sorted(self.rows("E11")), sorted(["S1#1"] + [rid(i) for i in theirs]))
+
+    def test_table_cells_round_trip(self):
+        item = said("a | b \\| c\n둘째 | 줄")
+        choice = said("x | y\n이어진 답", kind="고름", question="무엇 | 무엇")
+        for i in (item, choice):
+            self.pend("E1", i)
+        self.mine(item, choice)
+        self.run_list()
+        rows = self.rows()
+        self.assertEqual([rows[rid(item, n)].row.text for n in (1, 2)], ["a | b \\| c", "둘째 | 줄"])
+        self.assertIn("x | y 이어진 답", rows[rid(choice)].row.text)
+        self.fill(**{rid(item).replace("#", "_"): ("반영", "§3")})
+        self.run_list()
+        self.assertEqual(self.rows()[rid(item)].verdict, "반영")
+
+    def test_broken_table_is_left_alone(self):
+        self.run_list()
+        lines = self.path().read_text(encoding="utf-8").split("\n")
+        n = next(i for i, l in enumerate(lines) if l.startswith("| S1#1 |"))
+        lines[n] = "| S1#1 | E1.md §6 | 적어 둔 처리 | 반영 |"
+        self.path().write_text("\n".join(lines), encoding="utf-8")
+        before = self.path().read_bytes()
+        self.assertIn("%d줄" % (n + 1), self.run_list(rc=3))
+        self.assertEqual(self.path().read_bytes(), before)
+        self.path().write_bytes(b"\xff\xfe")
+        self.run_list(rc=3)
+        self.assertEqual(self.path().read_bytes(), b"\xff\xfe")
+
+    def test_unread_source(self):
+        self.put(self.w, FOLDER + "E1.said.md", b"\xff\xfe")
+        self.assertIn("E1.said.md", self.run_list(rc=3))
+        (place, why, read), = self.table().unread
+        self.assertIn("E1.said.md", place)
+        self.assertIn("UTF-8", why)
+        self.assertEqual(read, "")
+        text = self.path().read_text(encoding="utf-8")
+        self.path().write_text(text.replace(why, why + " · 직접 읽음: 새 말 없음"), encoding="utf-8")
+        self.run_list(rc=3)
+        self.assertEqual(self.table().unread, [(place, why, "새 말 없음")])
+
+    def test_unreadable_words_keep_their_verdicts(self):
+        """묶음을 읽지 못한 번에 적어 둔 처리가 사라지지 않는다."""
+        self.run_list()
+        self.fill(S1_1=("반영", "§3"))
+        self.put(self.w, FOLDER + "E1.md", bundle("E1").replace("## 6. 사용자 원문", "## 6. 사용자 원문\n\n## 6. 사용자 원문"))
+        self.assertIn("E1.md", self.run_list(rc=3))
+        self.assertEqual(self.rows()["S1#1"][1:], ("반영", "§3"))
+
+    def test_line_ends_survive(self):
+        """글 안의 `\\r\\n` 이 `\\n` 으로 바뀌면 열쇠가 어긋난다 — 파일에서도 git 에서도."""
+        disk, tree = said("첫\r\n둘"), said("셋\r\n넷")
+        self.put(self.w, *next(iter(self.file("E1", disk).items())))
+        self.publish("trunk", self.file("E1", tree))
+        self.mine(disk)
+        self.run_list()
+        self.assertEqual(sorted(self.rows()), sorted(["S1#1"] + [rid(i, n) for i in (disk, tree) for n in (1, 2)]))
+
+    def test_altered_item_is_reported(self):
+        item, other = said("처음 글"), said("다른 글")
+        self.mine(item)
+        good = self.file("E1", item)[FOLDER + "E1.said.md"]
+        self.put(self.w, FOLDER + "E1.said.md", good.replace("처음 글", "바꾼 글"))
+        self.assertIn(M.item_key(item), self.run_list(rc=3))
+        self.assertEqual(sorted(self.rows()), ["S1#1"])
+        self.assertIn("바꾼 글", self.reference())
+        forged = M.to_cell(other).replace(M.item_key(other), M.item_key(item))
+        self.put(self.w, FOLDER + "E1.said.md", good)
+        with mock.patch.object(M, "to_cell", return_value=forged):
+            self.pend("E1", other)
+        self.run_list(rc=3)
+        self.assertEqual({k: e.row.text for k, e in self.rows().items()}, {"S1#1": "E1 의 원문", rid(item): "처음 글"})
+        self.assertIn(M.item_key(item), " ".join(why for _p, why, _r in self.table().unread))
+
+    def test_unreadable_ledger_and_keys(self):
+        item = said("쌓인 말")
+        self.pend("E1", item)
+        self.mine(item)
+        keys = cs.machine_dir(state_root(str(self.w)), RM) / "said-keys.txt"
+        good = keys.read_bytes()
+        keys.write_bytes(b"\xff")
+        self.run_list(rc=3)
+        self.assertEqual(sorted(self.rows()), ["S1#1"])
+        keys.write_bytes(good)
+        L.mpath(self.w, RM).unlink()
+        L.mpath(self.w, RM).mkdir()
+        out = self.run_list(rc=3)
+        self.assertIn("쌓인 기록", out)
+        self.assertNotIn(str(self.t), self.path().read_text(encoding="utf-8"))
+
+    def test_missing_worktree_folder(self):
+        shutil.rmtree(str(self.worktree("gone")))
+        self.assertIn(str(self.t / "gone"), self.run_list())
+
+    def test_missing_remote_is_told(self):
+        shutil.rmtree(str(self.t / "o.git"))
+        self.assertIn("원격", self.run_list())
+        self.assertEqual(sorted(self.rows()), ["S1#1"])
+
+    def test_links_are_not_followed(self):
+        secret = self.put(self.t, "secret.md", self.file("E1", said("트리 밖의 글"))[FOLDER + "E1.said.md"])
+        (self.w / FOLDER / "E1.said.md").symlink_to(secret)
+        self.run_list(rc=3)
+        self.assertNotIn("트리 밖의 글", self.path().read_text(encoding="utf-8"))
+        outside = self.put(self.t, "outside.md", "그대로")
+        self.path().unlink()
+        self.path().symlink_to(outside)
+        self.run_list(rc=3)
+        self.assertEqual(outside.read_text(encoding="utf-8"), "그대로")
+
+    def test_link_in_a_branch(self):
+        other = self.worktree("link")
+        (other / FOLDER / "E3.said.md").symlink_to("/etc/hosts")
+        self.git(other, "checkout", "-q", "-b", "feature/e3")
+        self.git(other, "add", FOLDER + "E3.said.md")
+        self.git(other, "commit", "-qm", "link")
+        self.git(self.w, "worktree", "remove", "--force", str(other))
+        self.run_list(rc=3)
+        self.assertEqual([p.split("(")[0] for p, _w, _r in self.table().unread], ["E3.said.md"])
+
+    def test_unverified_is_reference(self):
+        foreign, notice = said("남이 더한 글"), said("다른 세션의 알림", kind="알림")
+        self.publish("feature/e1", self.file("E1", foreign, notice))
+        self.mine(notice)
+        out = self.run_list()
+        self.assertEqual(sorted(self.rows()), ["S1#1"])
+        self.assertIn("남이 더한 글", self.reference())
+        self.assertIn("다른 세션의 알림", self.reference())
+        self.assertIn(M.item_key(foreign), out)
+        self.assertNotIn(M.item_key(notice), out)
+        self.mine(foreign)
+        self.run_list()
+        self.assertEqual(sorted(self.rows()), sorted(["S1#1", rid(foreign)]))
+
+    def test_reference_and_orphans(self):
+        lost = [said("E9 의 파일"), said("E9 로 쌓은 말"), said("E9 로 보낸 말")]
+        moved, half, stay = said("옮긴 말"), said("E8 에서 E3 으로"), said("E8 에 남은 말")
+        self.put(self.w, *next(iter(self.file("E9", lost[0]).items())))
+        self.pend("E9", lost[1])
+        self.put(self.w, *next(iter(self.file("E3", replace(lost[2], to="E9"), half).items())))
+        self.put(self.w, *next(iter(self.file("E7", moved, moved_to="E3").items())))
+        self.put(self.w, *next(iter(self.file("E8", half, stay).items())))
+        out = self.run_list()
+        for name, count in (("E9", 3), ("E8", 1)):
+            self.assertRegex(out, r"\b%s\b[^\n]*\b%d개" % (name, count))
+        self.assertNotIn("E7", out)
+        ref = self.reference()
+        for text in ("제약에 붙은 설명", "사용자 결정: 화면은 하나", "조사한 날의 메모", "번호 없는 기각"):
+            self.assertIn(text, ref)
+        for text in ("번호 있는 제약", "어디에 둘까", "항목에 든 줄", "번호로 실리는 위험"):
+            self.assertNotIn(text, ref)
+
+    def test_bad_arguments(self):
+        for args in (["--epic", "E2"], ["--epic", "E1", "--worktree", str(self.t / "none")]):
+            with self.subTest(args), redirect_stdout(io.StringIO()):
+                base = [] if "--worktree" in args else ["--worktree", str(self.w)]
+                self.assertEqual(U.main(["list", "--roadmap", RM] + base + args), 2)
 
 
 if __name__ == "__main__":

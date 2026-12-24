@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""user_words_model.py — 하신 말 항목 · 열쇠 · 하신 말 파일의 꼴(에픽 맥락 이어받기 설계 §2)과 원문을 줄로 가르기(§3).
+"""user_words_model.py — 하신 말 항목 · 열쇠 · 하신 말 파일의 꼴(에픽 맥락 이어받기 설계 §2)과 원문을 줄로 가르기 · 쓴 자리 표(§3).
 
 순수 함수만 둔다 — 파일과 git 을 건드리지 않는다. 파일을 읽고 쓰는 쪽은 줄 끝을 바꾸지 않게 `newline=""` 로 연다
 (글 안의 `\\r` 이 바뀌면 열쇠가 맞지 않는다).
@@ -15,6 +15,8 @@ from typing import List, NamedTuple, Tuple
 import brief_body  # 같은 scripts 폴더
 import raw_source
 import record_source
+import roadmap_model
+import roadmap_render
 import section6
 import seed_provenance
 from seed_review_log import AUDIT_HEADINGS, one_line
@@ -283,6 +285,7 @@ _ADVICE = "- 추천: "
 _ADVICE_END_RE = re.compile(r" · (?:근거|내줌):")
 _TAG_RE = re.compile(r"- 답: \[(추천 수락|직접 말함|추천 수락 · 직접 말함|답 없음)\]")
 _ACCEPTED = "추천 수락"
+_DECIDED_RE = re.compile(r"[CD][1-9][0-9]*")
 
 
 class Row(NamedTuple):
@@ -501,4 +504,194 @@ def item_rows(key: str, item: Item, source: str) -> List[Row]:
         texts = [_answer(item.question, one_line(item.text))]
     else:
         texts = _texts(item.text.split("\n"))
+    decided = [t for t in item.overrides if _DECIDED_RE.fullmatch(t)]
+    if texts and decided:   # 확정 항목은 표에 줄이 없어, 뒤집은 말의 줄에 함께 싣는다
+        texts[0] += " · 바꾼 확정: " + ", ".join(decided)
     return [Row("%s#%d" % (key, n), source, text) for n, text in enumerate(texts, 1)]
+
+
+def unnumbered_lines(brief: str) -> Tuple[List[str], List[str]]:
+    """원본 결과물 §2–§5 에서 에픽 묶음에 실리지 않는 줄(제목은 뺀다) → (`§3 OQ5 · 글` 꼴의 줄, 읽지 못한 까닭)."""
+    out, problems = [], []
+    for num in "2345":
+        try:
+            body = roadmap_model.brief_section(brief, num)
+        except roadmap_model.FormatError as e:
+            problems.append(str(e))
+            continue
+        carried, question = set(), ""
+        if num == "4":
+            for head, more in brief_body.section4_items(body):
+                if roadmap_model.KEY_RE.search("\n".join([head] + more)) or roadmap_model.RC_RE.search(head):
+                    carried.update([head] + more)
+        elif num == "5":
+            carried.update(l.strip() for found in roadmap_model.section5_lines(body).values() for l in found)
+        for line in brief_body.split_lines(body):
+            text = one_line(line)
+            oq = brief_body.leading_oq(line) if num == "3" else None
+            if oq or line[:1].strip():
+                question = oq or ""
+            if (not text or oq or line.strip() in carried or section6.ATX_HEADING_RE.match(line)
+                    or num == "2" and roadmap_render.C_LINE_RE.match(line)
+                    or num == "5" and roadmap_model.RISK_LINE_RE.match(line)):
+                continue
+            out.append("§%s%s · %s" % (num, " " + question if question else "", re.sub(r"^[-*] ", "", text)))
+    return out, problems
+
+
+# ── 쓴 자리 표 ─────────────────────────────────────────────────────────────────
+
+TABLE_TYPE = "user-said-table"
+COLUMNS = ("줄", "출처", "하신 말", "처리", "자리 또는 이유")
+UNREAD_HEADING, REFERENCE_HEADING = "## 읽지 못한 출처", "## 참고"
+UNRELATED, CHANGED = "무관", "바뀜"
+READ_MARK = "직접 읽음:"
+
+_RID_RE = re.compile(r"(?:S[1-9][0-9]*|%s)#[1-9][0-9]*" % _KEY)
+_PIPE_RE = re.compile(r"(?<!\\)\|")
+_RANGE_RE = re.compile(r"%s\s*~\s*(\S+)" % UNRELATED)
+_UNREAD_RE = re.compile(r"- (.+?) — (.+?)(?:[\s·—(]*%s\s*(.*))?" % READ_MARK)
+
+
+class Entry(NamedTuple):
+    row: Row
+    verdict: str = ""
+    where: str = ""
+
+
+class ParsedTable(NamedTuple):
+    entries: List[Entry]
+    unread: List[Tuple[str, str, str]]   # (자리, 이유, 직접 읽은 기록)
+    problems: List[str]
+
+
+def _cell(text: str) -> str:
+    return text.strip().replace("|", "\\|").replace("\n", "<br>")
+
+
+def _same(row: Row) -> tuple:
+    """같은 줄인지 견주는 값 — 묶음의 원문은 글까지 본다. 항목의 열쇠는 이미 글에서 나온다."""
+    return row.rid, _cell(row.text) if row.rid.startswith("S") else ""
+
+
+def _parse_row(line: str):
+    """표의 한 줄 → Entry, 머리와 구분 줄이면 None, 읽지 못하면 까닭."""
+    cells = [c.strip().replace("\\|", "|").replace("<br>", "\n") for c in _PIPE_RE.split(line)]
+    if cells[0] or cells[-1] or len(cells) < 3:
+        return "표의 줄이 | 로 시작하고 끝나지 않는다"
+    cells = cells[1:-1]
+    if len(cells) != len(COLUMNS):
+        return "칸이 %d개다(%d개여야 한다)" % (len(cells), len(COLUMNS))
+    if tuple(cells) == COLUMNS or all(roadmap_model.SEP_CELL_RE.fullmatch(c) for c in cells):
+        return None
+    rid, source, text, verdict, where = cells
+    if not _RID_RE.fullmatch(rid):
+        return "줄 번호가 `S1#1` · `U-1234abcd#1` 꼴이 아니다: %r" % rid
+    mark = next((m for m in (MODEL_SHORTENED, WHO_UNKNOWN) if source.endswith(" (%s)" % m)), "")
+    return Entry(Row(rid, source[:-len(mark) - 3] if mark else source, text, mark), verdict, where)
+
+
+def parse_table(text: str) -> ParsedTable:
+    """`## 참고` 앞의 모든 줄을 읽는다 — 읽지 못한 줄은 `problems` 에 줄 번호와 함께 낸다."""
+    entries, unread, problems, in_unread = [], [], [], False
+    if roadmap_model.frontmatter(text).get("type") != TABLE_TYPE:
+        return ParsedTable([], [], ["머리말이 type: %s 꼴이 아니다" % TABLE_TYPE])
+    lines = [line.strip() for line in text.split("\n")]
+    start = lines.index("---", 1) + 1
+    for n, line in enumerate(lines[start:], start + 1):
+        if line == REFERENCE_HEADING:
+            break
+        if line == UNREAD_HEADING:
+            in_unread = True
+        elif in_unread and line.lstrip("- ").startswith(READ_MARK) and unread:   # 기록을 다음 줄에 적었다
+            unread[-1] = unread[-1][:2] + (line.partition(READ_MARK)[2].strip(),)
+        elif in_unread and line:
+            m = _UNREAD_RE.fullmatch(line)
+            if m:
+                unread.append((m.group(1), m.group(2), (m.group(3) or "").strip()))
+            else:
+                problems.append("%d줄: `- 자리 — 이유` 꼴이 아니다" % n)
+        elif line:
+            got = _parse_row(line)
+            if isinstance(got, Entry) and any(e.row.rid == got.row.rid for e in entries):
+                problems.append("%d줄: 줄 번호 %s 이 두 번 있다" % (n, got.row.rid))
+            elif isinstance(got, Entry):
+                entries.append(got)
+            elif got:
+                problems.append("%d줄: %s" % (n, got))
+    return ParsedTable(entries, unread, problems)
+
+
+def expand_ranges(entries: List[Entry]) -> List[Entry]:
+    """`무관 ~S1#9` 를 그 줄까지의 빈 줄마다 같은 이유의 `무관` 으로 푼다. 끝 줄을 찾지 못한 범위는 그대로 둔다."""
+    out, at = list(entries), {e.row.rid: i for i, e in enumerate(entries)}
+    for i, e in enumerate(entries):
+        m = _RANGE_RE.fullmatch(e.verdict)
+        end = at.get(m.group(1), -1) if m else -1
+        if end >= i:
+            out[i] = e._replace(verdict=UNRELATED)
+            for j in range(i + 1, end + 1):
+                if not out[j].verdict:
+                    out[j] = out[j]._replace(verdict=UNRELATED, where=e.where)
+    return out
+
+
+def merge_table(old: ParsedTable, rows: List[Row]) -> List[Entry]:
+    """지금 줄마다 적어 둔 처리를 물려준다. 번호가 지금 출처에 없는 옛 줄은 뒤에 남긴다 — 출처를 읽지 못한 것일 수 있다."""
+    kept = expand_ranges(old.entries)
+    said = {_same(e.row): e for e in reversed(kept)}
+    here = {row.rid for row in rows}
+    return ([said[_same(row)]._replace(row=row) if _same(row) in said else Entry(row) for row in rows]
+            + [e for e in kept if e.row.rid not in here])
+
+
+def fresh_rows(old: ParsedTable, entries: List[Entry]) -> List[str]:
+    """옛 표에 없던 줄과 글이 달라진 줄의 번호."""
+    said = {_same(e.row) for e in old.entries}
+    return [e.row.rid for e in entries if _same(e.row) not in said]
+
+
+def apply_overrides(old: ParsedTable, entries: List[Entry], items: dict) -> Tuple[List[Entry], List[str]]:
+    """`뒤집음:` 이 가리킨 줄을 「바뀜」 으로 채운다 → (줄, 알릴 것). 전에 채웠던 줄은 지휘자가 고쳤을 수 있어 다시 채우지 않는다."""
+    out, notices = list(entries), []
+    before, fresh = {e.row.rid for e in old.entries}, set(fresh_rows(old, entries))
+    for key, item in items.items():
+        for target in item.overrides if item.kind != "알림" else ():
+            if _DECIDED_RE.fullmatch(target):
+                continue
+            hit = [i for i, e in enumerate(out) if e.row.rid == target or e.row.rid.startswith(target + "#")]
+            said, winner = "%s 의 `뒤집음: %s`" % (key, target), key + "#1"
+            if len(hit) != 1:
+                notices.append("%s — %s" % (said, "줄이 여럿이라 어느 줄인지 모른다" if hit else "이 표에 그 줄이 없다"))
+            elif out[hit[0]].row.rid in before & fresh:
+                notices.append("%s — 가리킨 줄의 글이 달라져 「%s」 으로 채우지 않았다" % (said, CHANGED))
+            elif winner not in before or out[hit[0]].row.rid not in before:
+                out[hit[0]] = out[hit[0]]._replace(verdict=CHANGED, where=winner)
+            elif out[hit[0]].verdict != CHANGED:
+                notices.append("%s — 가리킨 줄의 처리가 「%s」 이 아니다" % (said, CHANGED))
+    return out, notices
+
+
+def merge_unread(old: List[Tuple[str, str, str]], unread: List[Tuple[str, str]]) -> List[Tuple[str, str, str]]:
+    """읽지 못한 자리에 앞서 적은 「직접 읽음」 기록을 붙인다. 이유에 든 남의 글이 기록이나 칸 구분으로 읽히지 않게 바꾼다."""
+    read = {(place, why): record for place, why, record in old}
+    out = []
+    for pair in unread:
+        place, why = (one_line(s).replace(READ_MARK, READ_MARK[:-1]) for s in pair)
+        place = place.replace(" — ", " - ")
+        out.append((place, why, read.get((place, why), "")))
+    return list(dict.fromkeys(out))
+
+
+def render_table(epic: str, roadmap: str, entries: List[Entry], reference: List[str], unread: List[Tuple[str, str, str]]) -> str:
+    out = ["---", "type: " + TABLE_TYPE, "epic: " + epic, "roadmap: " + roadmap, "---", "",
+           "| %s |" % " | ".join(COLUMNS), "|" + "---|" * len(COLUMNS)]
+    for row, verdict, where in entries:
+        source = "%s (%s)" % (row.source, row.mark) if row.mark else row.source
+        out.append("| %s |" % " | ".join(map(_cell, (row.rid, source, row.text, verdict, where))))
+    if unread:
+        out += ["", UNREAD_HEADING, ""]
+        out += ["- %s — %s%s" % (place, why, " · %s %s" % (READ_MARK, read) if read else "") for place, why, read in unread]
+    if reference:
+        out += ["", REFERENCE_HEADING, ""] + reference
+    return "\n".join(out) + "\n"
