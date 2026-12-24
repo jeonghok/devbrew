@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import re
 import shutil
@@ -202,7 +203,7 @@ BUDGET_S = 60.0    # 거두기 전체에 쓰는 시간(초)
 COMMAND_S = 20.0   # 읽는 git 명령 하나의 시간 제한
 REMOVE_S = 60.0    # 지우는 명령의 시간 제한 — 남은 시간으로 자르지 않는다. 중간에 끊으면 반쯤 지운 폴더가 남는다
 
-_AGENT_FOLDER = re.compile(r"agent-[0-9a-f]+", re.ASCII)
+AGENT_FOLDER = re.compile(r"agent-[0-9a-f]+", re.ASCII)
 _COPY_FOLDER = re.compile(r"qg-(?:base|head)-[A-Za-z0-9_-]{1,8}", re.ASCII)   # qg-worktree.sh 가 사본에 붙이는 이름
 
 
@@ -252,11 +253,11 @@ class Scan:
     def agents(self) -> list:
         """거둘 자리에 있는 워크트리 — 메인 체크아웃의 하니스 워크트리 폴더 바로 아래 `agent-<번호>` 뿐이다."""
         home = os.path.join(self.main, repo_defaults.WORKTREE_HOME).rstrip("/")
-        _identity(home)   # 이 폴더를 확인하지 못하면 여기서 멈춘다
+        identity(home)   # 이 폴더를 확인하지 못하면 여기서 멈춘다
         found = []
         for w in self.items[1:]:
             try:
-                if _AGENT_FOLDER.fullmatch(os.path.basename(w["path"])) and _same_folder(os.path.dirname(w["path"]), home):
+                if AGENT_FOLDER.fullmatch(os.path.basename(w["path"])) and same_folder(os.path.dirname(w["path"]), home):
                     found.append(w)
             except OSError:
                 continue   # home 은 확인됐는데 이 부모는 확인되지 않는다 — home 이 아니다
@@ -265,10 +266,10 @@ class Scan:
     def in_a_home(self, path) -> bool:
         """등록된 어느 워크트리의 하니스 워크트리 폴더 바로 아래인가. path 의 자리를 확인하지 못하면 OSError."""
         up = os.path.dirname(path)
-        _identity(up)
+        identity(up)
         for w in self.items:
             try:
-                if _same_folder(up, os.path.join(w["path"], repo_defaults.WORKTREE_HOME).rstrip("/")):
+                if same_folder(up, os.path.join(w["path"], repo_defaults.WORKTREE_HOME).rstrip("/")):
                     return True
             except OSError:
                 continue   # up 은 확인됐는데 이 폴더는 확인되지 않는다 — up 이 아니다
@@ -303,7 +304,7 @@ class Scan:
         trail, found = self.ancestry(path)[1], []
         for w in self.items:
             there, seen = self.ancestry(w["path"])
-            if there and seen[0] in trail and _AGENT_FOLDER.fullmatch(os.path.basename(w["path"])):
+            if there and seen[0] in trail and AGENT_FOLDER.fullmatch(os.path.basename(w["path"])):
                 found.append((trail.index(seen[0]), w))
         return [w for _at, w in sorted(found, key=lambda f: f[0])]
 
@@ -311,7 +312,7 @@ class Scan:
         """그 워크트리의 git 관리 이름. 같은 폴더를 가리키는 이름이 하나로 정해지지 않으면 None."""
         if path in self._by_path:
             return self._by_path[path]
-        names = [n for p, n in self._by_path.items() if _same_folder(p, path)]
+        names = [n for p, n in self._by_path.items() if same_folder(p, path)]
         return names[0] if len(names) == 1 else None
 
     def ancestry(self, path) -> Tuple[bool, list]:
@@ -351,7 +352,7 @@ class Scan:
 # 폴더가 같은지 · 안에 있는지는 글자가 아니라 디스크의 신원(장치 · inode)으로 본다. 대소문자나 한글 풀어쓰기만 다른 두 표기가
 # 한 폴더일 수 있는데 realpath 도 git 도 표기를 하나로 맞추지 않는다 — 글자로 견주면 안쪽에서 하는 일을 놓치고 지운다.
 
-def _identity(path) -> Optional[Tuple[int, int]]:
+def identity(path) -> Optional[Tuple[int, int]]:
     """그 경로에 있는 것의 신원. 없으면 None, 확인하지 못하면 OSError."""
     try:
         st = os.stat(path)
@@ -362,30 +363,30 @@ def _identity(path) -> Optional[Tuple[int, int]]:
 
 def _here(path) -> Tuple[int, int]:
     """있어야 하는 폴더의 신원 — 그새 없어졌으면 아무것도 견줄 수 없으므로 Fail."""
-    found = _identity(path)
+    found = identity(path)
     if found is None:
         raise Fail(2, "폴더가 없어졌다")
     return found
 
 
-def _same_folder(a, b) -> bool:
+def same_folder(a, b) -> bool:
     """같은 폴더인가. 둘 다 없으면 견줄 신원이 없어 글자로 본다."""
-    one, two = _identity(a), _identity(b)
+    one, two = identity(a), identity(b)
     return str(a) == str(b) if one is None and two is None else one == two
 
 
 def _find(items: list, path) -> Optional[dict]:
     """path 로 등록된 워크트리. 표기가 바뀌어 등록됐어도 같은 폴더면 찾는다."""
     return next((i for i in items if i["path"] == path), None) or next(
-        (i for i in items if _same_folder(i["path"], path)), None)
+        (i for i in items if same_folder(i["path"], path)), None)
 
 
 def _ancestry(path) -> Tuple[bool, list]:
     """(path 가 있나, path 부터 맨 위까지 있는 폴더들의 신원). path 가 지워졌어도 남아 있는 조상으로 어디 안이었는지 안다."""
     at, seen = os.path.realpath(path), []
-    there = _identity(at) is not None
+    there = identity(at) is not None
     while True:
-        found = _identity(at)
+        found = identity(at)
         if found is not None:
             seen.append(found)
         up = os.path.dirname(at)
@@ -482,16 +483,23 @@ def _look(*asks) -> List[str]:
 
 def uncollected_lines(path) -> List[str]:
     """담당자가 남긴 표시(KEEP_FILE)와 거두지 않은 qg 결과. 상태를 읽지 못하면 그 사실이 한 줄이다."""
-    return _look(("남김 표시를", lambda: _keep_lines(path))) + _uncollected_results(path)
+    return _uncollected(path, False)
 
 
-def _uncollected_results(path) -> List[str]:
-    return _look(("qg 결과를", lambda: _result_lines(path)))
+def _uncollected(path, abandon: bool) -> List[str]:
+    return _look(("남김 표시를", lambda: _keep_lines(path, abandon)), ("qg 결과를", lambda: _result_lines(path)))
 
 
-def _keep_lines(path) -> List[str]:
-    """담당자가 남겨 둔 표시. git 의 무시 규칙과 따로 직접 본다."""
-    return ["남기라는 표시 %s 가 있다" % KEEP_FILE] if _there(os.path.join(path, KEEP_FILE)) else []
+def _keep_lines(path, abandon: bool = False) -> List[str]:
+    """담당자가 남겨 둔 표시. git 의 무시 규칙과 따로 직접 본다. abandon 이면 표시 파일은 세지 않는다 — 이름만 같은 링크나 폴더는
+    그 표시가 아니라서 그때도 남긴다."""
+    try:
+        mode = os.lstat(os.path.join(path, KEEP_FILE)).st_mode
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    if not abandon:
+        return ["남기라는 표시 %s 가 있다" % KEEP_FILE]
+    return [] if stat.S_ISREG(mode) else ["%s 가 표시 파일이 아니라 링크나 폴더다" % KEEP_FILE]
 
 
 def _result_lines(path) -> List[str]:
@@ -542,7 +550,7 @@ def _changed_lines(scan: Scan, path: str) -> List[str]:
     lines = [l for l in out.splitlines() if l.strip() and l != "?? " + KEEP_FILE]
     inner = scan.inner(path) if any(l.startswith("?? ") and l.endswith("/") for l in lines) else []
     files = [l[3:] for l in lines if not (l.startswith("?? ") and l.endswith("/") and any(
-        _same_folder(os.path.join(path, l[3:]), i["path"]) for i in inner))]
+        same_folder(os.path.join(path, l[3:]), i["path"]) for i in inner))]
     if not files:
         return []
     more = " …" if len(files) > 3 else ""
@@ -667,7 +675,7 @@ def agent_reasons(scan: Scan, w: dict, reported: bool = False, abandon: bool = F
         ("워크트리 폴더 안의 것을", lambda: _stray_lines(scan, path)),
         ("실행 방식 작업 폴더를", lambda: sdd_lines(Path(path))),
     )
-    reasons += _uncollected_results(path) if abandon else uncollected_lines(path)
+    reasons += _uncollected(path, abandon)
     if not quick:
         reasons += _look(
             ("안쪽 워크트리를", lambda: _nested_lines(scan, path, reported)),
@@ -713,7 +721,7 @@ def _stray_lines(scan: Scan, path: str) -> List[str]:
         return []
     known = {seen[0] for there, seen in (scan.ancestry(w["path"]) for w in scan.items) if there}
     stray = [e.name for e in sorted(os.scandir(home), key=lambda e: e.name)
-             if _identity(e.path) not in known and not (e.is_dir(follow_symlinks=False) and not os.listdir(e.path))]
+             if identity(e.path) not in known and not (e.is_dir(follow_symlinks=False) and not os.listdir(e.path))]
     if stray:
         rc, out, err = scan.git(path, "ls-files", "-z", "--", repo_defaults.WORKTREE_HOME)
         if rc:
@@ -786,7 +794,7 @@ def _reasons(scan: Scan, w: dict, reported: bool = False, abandon: bool = False,
     """이름으로 종류를 가려 그 조건으로 본다."""
     if _is_copy(w):
         return copy_reasons(scan, w, reported, quick)
-    if _AGENT_FOLDER.fullmatch(os.path.basename(w["path"])):
+    if AGENT_FOLDER.fullmatch(os.path.basename(w["path"])):
         return _look(("자리를", lambda: _place_lines(scan, w["path"])),
                      ("링크인지", lambda: _link_lines(w))) or agent_reasons(scan, w, reported, abandon, quick)
     return ["거두는 대상이 아니다"]
@@ -838,6 +846,33 @@ def _moved(scan: Scan, w: dict, reported: bool, abandon: bool) -> List[str]:
     if last.inner(again["path"]):
         return ["판정하는 사이 안쪽에 워크트리가 생겼다"]
     return _reasons(last, again, reported, abandon, quick=True)
+
+
+@contextlib.contextmanager
+def _keep_file_aside(path: str, log: "Log"):
+    """KEEP_FILE 을 치워 두고, 끝났을 때 워크트리의 폴더가 남아 있으면 같은 내용과 모드로 되돌린다 — git 은 추적되지 않는 파일이 있으면
+    지우지 않는다. 도중에 끊겨도(예외) 되돌린다. 그새 같은 이름이 생겼으면 그것을 둔다. 표시가 없으면 아무 일도 하지 않는다."""
+    spot = os.path.join(path, KEEP_FILE)
+    try:
+        fd = os.open(spot, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        yield
+        return
+    with os.fdopen(fd, "rb") as fh:
+        mode, text = os.fstat(fd).st_mode, fh.read()
+    try:
+        os.unlink(spot)
+        yield
+    finally:
+        if os.path.lexists(path):
+            try:
+                with os.fdopen(os.open(spot, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as fh:
+                    fh.write(text)
+                    os.fchmod(fh.fileno(), stat.S_IMODE(mode))
+            except FileExistsError:
+                pass
+            except OSError as exc:
+                log.keep("남김 표시를 되돌려 놓지 못했다(%s)" % exc, spot)
 
 
 class Log:
@@ -919,15 +954,16 @@ def _take_standing(scan: Scan, w: dict, log: Log, reported: bool, abandon: bool,
     name = now.name(path)
     log.names.add(name)
     own = _own_pid() if reported and not _is_copy(cur) else None
-    why = _unlock(now, path, name, own) if cur["locked"] is not None else None
-    if why:
-        return [why]
     cut = False
-    try:
-        # 레포가 추적되지 않는 파일을 숨기게 해 두면 git 은 그것을 보지 않고 지운다 — 마지막으로 본 뒤에 생긴 파일을 잃는다
-        rc, _out, err = git(now.main, "-c", "status.showUntrackedFiles=all", "worktree", "remove", path, timeout=REMOVE_S)
-    except Fail as exc:
-        cut, rc, err = True, exc.rc, "%s, 일부만 지워졌을 수 있다" % exc
+    with _keep_file_aside(path, log) if abandon else contextlib.nullcontext():
+        why = _unlock(now, path, name, own) if cur["locked"] is not None else None
+        if why:
+            return [why]
+        try:
+            # 레포가 추적되지 않는 파일을 숨기게 해 두면 git 은 그것을 보지 않고 지운다 — 마지막으로 본 뒤에 생긴 파일을 잃는다
+            rc, _out, err = git(now.main, "-c", "status.showUntrackedFiles=all", "worktree", "remove", path, timeout=REMOVE_S)
+        except Fail as exc:
+            cut, rc, err = True, exc.rc, "%s, 일부만 지워졌을 수 있다" % exc
     left = _what_is_left(now, path, cur["locked"] is not None) if rc else None
     if rc and left is None and not cut:
         return ["다른 쪽이 먼저 지웠다"]
@@ -962,7 +998,7 @@ def _tmp_place(scan: Scan, tmp: str) -> Tuple[Optional[str], str]:
             return None, "가는 길에 링크가 있다(%s)" % at
         if not stat.S_ISDIR(mode):
             return None, "폴더가 아니다"
-    return (at, "") if _identity(at) == _identity(tmp) else (None, outside)
+    return (at, "") if identity(at) == identity(tmp) else (None, outside)
 
 
 def _tmp_lines(scan: Scan, name: str, tmp: str) -> List[str]:
@@ -1003,6 +1039,30 @@ def _remove_tmp(scan: Scan, name: str, tmp: str) -> Optional[str]:
     return "끝까지 지우지 못했다 — 폴더가 남아 있다" if _there(at) else None   # safe_rmtree 는 지우기 실패를 알리지 않는다
 
 
+def _reported_pair_lines(scan: Scan, name: Optional[str], with_tmp: bool) -> List[str]:
+    """최종 보고를 받은 담당자의 짝 임시 폴더 때문에 그의 것을 모두 남기는 까닭들. with_tmp 가 거짓이면 폴더는 어차피 남으므로 그
+    안에서 도는 세션만 본다."""
+    if scan.records is None:
+        return ["주인 기록을 읽지 못했다(%s)" % scan._records_why]
+    tmp = scan.records.get(name, {}).get("tmp")
+    if not tmp or os.path.isabs(tmp) and _missing(tmp):
+        return []
+    if with_tmp:
+        why = tmp_reason(scan, name, tmp)
+        lines = [why] if why else []
+    else:
+        lines = _session_lines(scan, tmp) if os.path.isabs(tmp) else ["적힌 경로가 절대경로가 아니다"]
+    return ["짝 임시 폴더 %s: %s" % (tmp, line) for line in lines]
+
+
+def is_gone(path: str) -> bool:
+    """절대경로에 아무것도 없는 것이 확인됐나. 확인하지 못하면 거짓이다 — 지운 것으로 읽지 않는다."""
+    try:
+        return os.path.isabs(path) and _missing(path)
+    except (Fail, OSError):
+        return False
+
+
 def _missing(path: str) -> bool:
     """경로에 아무것도 없나. 가는 길의 링크가 끊겨 있으면(떨어진 디스크 등) 없는 것인지 알 수 없으므로 Fail."""
     if _there(path):
@@ -1010,7 +1070,7 @@ def _missing(path: str) -> bool:
     up = os.path.dirname(path)
     while not _there(up):
         up = os.path.dirname(up)
-    if _identity(up) is None:
+    if identity(up) is None:
         raise Fail(2, "가는 길의 링크가 끊겨 있다: %s" % up)
     return True
 
@@ -1054,7 +1114,7 @@ def _left_lines(scan: Scan, name: str) -> List[str]:
     folders = [name[:n] for n in range(len(name), 0, -1) if workspace._is_candidate(name, name[:n])]
     spots = [os.path.join(w["path"], repo_defaults.WORKTREE_HOME, folder) for w in scan.items for folder in folders]
     return ["git 등록 없이 폴더만 남아 있다(%s)" % at for at in spots
-            if _there(at) and not any(_same_folder(at, w["path"]) for w in scan.items)]
+            if _there(at) and not any(same_folder(at, w["path"]) for w in scan.items)]
 
 
 def _clear_pair(scan: Scan, name: str, record: dict, log: Log, by_record: bool, with_tmp: bool,
@@ -1182,6 +1242,37 @@ def remove(scan: Scan, w: dict, reported: bool = False, abandon: bool = False,
     log = Log()
     done = _take_or_say(scan, w, log, reported=reported, abandon=abandon, with_tmp=with_tmp)
     return done, log.lines()
+
+
+def reported_reasons(scan: Scan, w: dict, abandon: bool = False, with_tmp: bool = True) -> List[str]:
+    """최종 보고를 받은 담당자의 것을 통째로 남기는 까닭들 — 그의 agent 워크트리 w 와 짝 임시 폴더를 함께 본다. 비어 있으면
+    `remove(scan, w, reported=True, …)` 로 거둬도 된다."""
+    if not AGENT_FOLDER.fullmatch(os.path.basename(w["path"])):
+        return ["agent 워크트리가 아니다(브랜치: %s)" % w["branch"]]
+    return _reasons(scan, w, True, abandon) + _look(
+        ("짝 임시 폴더를", lambda: _reported_pair_lines(scan, scan.name(w["path"]), with_tmp)))
+
+
+def left_reasons(scan: Scan, name: str, with_tmp: bool = True) -> List[str]:
+    """최종 보고를 받은 담당자의 워크트리가 이미 없을 때, 그의 주인 기록 name 과 짝 임시 폴더를 남기는 까닭들."""
+    def registered():
+        return ["이 이름으로 등록된 워크트리가 있다"] if _registered(scan, name) else []
+    return _look(("워크트리가 없는지", registered), ("남은 폴더를", lambda: _left_lines(scan, name)),
+                 ("짝 임시 폴더를", lambda: _reported_pair_lines(scan, name, with_tmp)))
+
+
+def remove_left(scan: Scan, name: str, with_tmp: bool = True) -> List[str]:
+    """워크트리가 이미 없는 담당자의 짝 임시 폴더와 주인 기록을 거둔다 — 부르는 쪽이 그의 최종 보고를 받았다. 알릴 줄들을 낸다."""
+    log = Log()
+    try:
+        now = scan.fresh()
+        if now.records is None:
+            log.keep("주인 기록을 다시 읽지 못했다(%s)" % now._records_why, name)
+        elif name in now.records:
+            _finish(now, name, now.records[name], log, reported=True, with_tmp=with_tmp)
+    except Exception as exc:
+        log.keep("오류가 나 멈췄다(%s: %s)" % (type(exc).__name__, exc), name)
+    return log.lines()
 
 
 def sweep(root, dry_run: bool = False, budget_s: float = BUDGET_S) -> List[str]:

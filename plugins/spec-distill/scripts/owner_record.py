@@ -43,7 +43,7 @@ def same_folder(a: str, b: str) -> bool:
     """두 절대경로가 디스크의 같은 폴더인가 — 대소문자나 한글 풀어쓰기만 다른 표기도 같다. 확인하지 못하면 거짓."""
     import reclaim   # 형제 링크
     try:
-        return os.path.isabs(a) and os.path.isabs(b) and reclaim._same_folder(a, b)
+        return os.path.isabs(a) and os.path.isabs(b) and reclaim.same_folder(a, b)
     except OSError:
         return False
 
@@ -64,7 +64,7 @@ def registered(scan, path) -> Optional[dict]:
     등록된 자리에 다른 것이 놓여 있을 수 있다 — 그 폴더가 스스로 대는 관리 이름과 git 에 등록된 이름이 같을 때만 그 워크트리다."""
     import reclaim   # 형제 링크
     import workspace   # 형제 링크
-    if reclaim._identity(path) is None:
+    if reclaim.identity(path) is None:
         return None
     found = [w for w in scan.items[1:] if same_folder(w["path"], path)]
     for w in found:
@@ -80,7 +80,7 @@ def _other_agents_seat(path: str, agent: Optional[str]) -> bool:
     """path 가 agent 의 것이 아닌 `agent-<번호>` 폴더인가. agent 는 번호이거나 `agent-<번호>` 다."""
     import reclaim   # 형제 링크
     folder = os.path.basename(path)
-    return agent is not None and reclaim._AGENT_FOLDER.fullmatch(folder) is not None and folder not in (agent, "agent-" + agent)
+    return agent is not None and reclaim.AGENT_FOLDER.fullmatch(folder) is not None and folder not in (agent, "agent-" + agent)
 
 
 def _epic_text(roadmap: str, epic: str) -> str:
@@ -98,10 +98,15 @@ def _repo_path(scan, path: str) -> str:
 
 def _same_epic(scan, recorded: Optional[str], roadmap: str, epic: str) -> bool:
     """기록의 에픽이 이 로드맵의 epic 인가 — `<로드맵 폴더 이름>/<에픽>` 과 `<로드맵 경로>/<에픽>` 을 같게 본다."""
-    if _same_text(recorded, _epic_text(roadmap, epic)):
+    if same_text(recorded, _epic_text(roadmap, epic)):
         return True
     path, _, name = (recorded or "").rpartition("/")
-    return path != "" and _same_text(name, epic) and _same_text(_repo_path(scan, path), _repo_path(scan, roadmap))
+    return path != "" and same_text(name, epic) and same_text(_repo_path(scan, path), _repo_path(scan, roadmap))
+
+
+def of_roadmap(scan, recorded: Optional[str], roadmap: str) -> bool:
+    """기록의 에픽 칸이 이 로드맵의 것인가 — 어느 에픽인지는 보지 않는다."""
+    return _same_epic(scan, recorded, roadmap, (recorded or "").rpartition("/")[2])
 
 
 def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[str] = None, tmp: Optional[str] = None,
@@ -123,7 +128,7 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
         if w is None:
             return _warn("own", "지금 등록된 워크트리가 아니다: %s" % worktree)
         owner = scan.owner(w["path"])
-        if (_same_text(purpose, reclaim.QG_WORK) and _other_agents_seat(w["path"], agent)
+        if (same_text(purpose, reclaim.QG_WORK) and _other_agents_seat(w["path"], agent)
                 and owner["state"] in ("known", "unknown") and owner["purpose"] != reclaim.QG_WORK):
             was = "목적 %s" % (owner["purpose"] or "없음") if owner["state"] == "known" else "목적을 읽지 못했다"
             return _say("다른 agent 의 자리라 있는 주인 기록을 그대로 뒀다", " · ".join(
@@ -132,20 +137,20 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
         if owner["state"] == "unknown" or owner["reason"]:
             return _say("있는 주인 기록을 가리지 못해 그대로 뒀다", owner["reason"])
         current = owner["state"] == "known"
-        if current and _same_epic(scan, owner["epic"], roadmap, epic) and any(_same_text(owner["purpose"], p) for p in (purpose, WHOLE_EPIC)):
+        if current and _same_epic(scan, owner["epic"], roadmap, epic) and any(same_text(owner["purpose"], p) for p in (purpose, WHOLE_EPIC)):
             return _refresh(root, w, owner, pid, tmp)
         old = owner["tmp"] if current else None
-        to_review = _same_text(purpose, reclaim.QG_WORK) and owner["purpose"] != reclaim.QG_WORK
+        to_review = same_text(purpose, reclaim.QG_WORK) and owner["purpose"] != reclaim.QG_WORK
         why = _write("own", w["listed"], None, purpose, None, _epic_text(roadmap, epic), pid, tmp or (None if to_review else old))
         if why is not None:
             _warn("own", why + _left(root, w) + (" · 앞 기록의 임시 폴더: %s" % old if old else ""))
-        elif to_review and old and not _same_text(old, tmp or ""):
+        elif to_review and old and not same_text(old, tmp or ""):
             _say("qg 리뷰의 기록에 앞 일의 임시 폴더를 잇지 않았다", "%s (앞 일: %s)" % (old, owner["purpose"] or "없음"))
     except Exception as exc:   # noqa: BLE001 — 기록 실패는 어떤 모양이어도 본 일을 막지 않는다
         _warn("own", "%s: %s" % (type(exc).__name__, exc))
 
 
-def _same_text(a: Optional[str], b: str) -> bool:
+def same_text(a: Optional[str], b: str) -> bool:
     """git 은 macOS 에서 받은 한글을 합쳐 적는다 — 풀어쓴 글과 견줘도 같게 본다."""
     return a is not None and unicodedata.normalize("NFC", a) == unicodedata.normalize("NFC", b)
 
@@ -181,7 +186,7 @@ def _refresh(root, w: dict, owner: dict, pid: Optional[str], tmp: Optional[str])
         rc, why = workspace.set_owner_field(w["listed"], "tmp", tmp)
         if rc != workspace.OK:
             _say("주인 기록에 임시 폴더를 적지 못했다", why)
-    elif tmp and not _same_text(owner["tmp"], tmp):
+    elif tmp and not same_text(owner["tmp"], tmp):
         _say("주인 기록에 다른 임시 폴더가 있어 받은 것을 적지 않았다", "있는 것 %s · 받은 것 %s" % (owner["tmp"], tmp))
 
 

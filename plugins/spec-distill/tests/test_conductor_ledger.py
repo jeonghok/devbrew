@@ -11,9 +11,12 @@ import json
 import os
 import re
 import shutil
+import signal
+import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -1756,8 +1759,8 @@ class LiveAgent(Repo):
         self.assertNotIn("agent 없음", p.stdout)
 
 
-class RegisterWorktree(Repo):
-    """`add --section "살아 있는 agent"` 가 담당자의 워크트리를 worktree 칸 · 자원 줄 · 주인 기록에 함께 적는다(AC3 · AC24)."""
+class Seats(Repo):
+    """담당자의 자리를 만드는 준비물 — 워크트리 · 등록 · 주인 기록 · 짝 임시 폴더."""
     HOME = ".claude/worktrees"
 
     def setUp(self):
@@ -1819,6 +1822,24 @@ class RegisterWorktree(Repo):
             if value is not None:
                 sh(self.w, "config", "devbrew.worktree.%s.%s" % (name, field), value)
         return self.owners()[name]
+
+    def sweep(self):
+        """이 레포의 거두기가 지금 지울 것(지우지는 않는다)."""
+        p = subprocess.run([sys.executable, str(SCRIPTS / "reclaim.py"), "sweep", "--dry-run", "--repo", str(self.w)],
+                           env=dict(ENV, PATH="/usr/bin:/bin:/usr/sbin:/sbin", LC_ALL="en_US.UTF-8"),
+                           capture_output=True, encoding="utf-8")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return p.stdout
+
+    def pair(self, name):
+        """담당자의 짝 임시 폴더 — 명령이 만든 진짜 폴더의 경로."""
+        rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", name, "--epic", "A1")
+        self.assertEqual(rc, 0, out)
+        return out.strip()
+
+
+class RegisterWorktree(Seats):
+    """`add --section "살아 있는 agent"` 가 담당자의 워크트리를 worktree 칸 · 자원 줄 · 주인 기록에 함께 적는다(AC3 · AC24)."""
 
     def test_add_agent_by_number_records_worktree(self):   # AC3
         wt = self.wt(self.HOME + "/agent-a1")
@@ -1960,14 +1981,6 @@ class RegisterWorktree(Repo):
         self.assertEqual(len(err.splitlines()), 1, err)   # 받은 폴더를 적지 않은 것은 말한다
         self.assertIn("/t/a", err)
 
-    def sweep(self):
-        """이 레포의 거두기가 지금 지울 것(지우지는 않는다)."""
-        p = subprocess.run([sys.executable, str(SCRIPTS / "reclaim.py"), "sweep", "--dry-run", "--repo", str(self.w)],
-                           env=dict(ENV, PATH="/usr/bin:/bin:/usr/sbin:/sbin", LC_ALL="en_US.UTF-8"),
-                           capture_output=True, encoding="utf-8")
-        self.assertEqual(p.returncode, 0, p.stderr)
-        return p.stdout
-
     def test_add_new_work_on_same_agent_rewrites_purpose(self):
         wt = self.wt(self.HOME + "/agent-a1", "-b", "worktree-agent-a1")
         self.env(CLAUDE_PID=self.dead)
@@ -2077,12 +2090,6 @@ class RegisterWorktree(Repo):
         self.assertEqual((owner["purpose"], owner["pid"]), ("구현", "4242"))
         self.register("b3 · A1 · 계획 · %s · t" % wt)   # 다른 일끼리도 전처럼 다시 쓴다
         self.assertEqual(self.owners()["agent-a1"]["purpose"], "계획")
-
-    def pair(self, name):
-        """담당자의 짝 임시 폴더 — 명령이 만든 진짜 폴더의 경로."""
-        rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", name, "--epic", "A1")
-        self.assertEqual(rc, 0, out)
-        return out.strip()
 
     def test_review_does_not_inherit_the_folder_of_other_work(self):   # 이으면 거두기가 구현 담당자의 폴더를 지운다
         self.env(CLAUDE_PID=self.dead)
@@ -2442,6 +2449,601 @@ exec "%s" "$@"
         L.record_worktree(self.w, RM, SID, row, wt, None, pid="")
         self.assertEqual(self.owners()["agent-a1"]["pid"], self.dead)
         self.assertEqual(len(self.resources()), 1)
+
+
+FAKE_HC = """#!/bin/bash
+[ "$1" = ls ] || exit 64
+echo x >> "%(state)s.calls"
+step="%(state)s.$(wc -l < "%(state)s.calls" | tr -d ' ')"
+[ ! -f "$step" ] || bash "$step" || exit 1
+cat "%(state)s"
+"""
+
+
+class CleanupAgent(Seats):
+    """`cleanup --agent <이름>` — 돌아온 담당자의 워크트리 · 짝 임시 폴더 · 주인 기록 · 자원 줄 · agent 줄(AC5)."""
+    ME = str(os.getpid())   # 부르는 리더의 번호 — 살아 있다
+
+    def setUp(self):
+        super().setUp()
+        self.env(CLAUDE_PID=self.ME, CLAUDE_CODE_SESSION_ID=SID, PATH="/usr/bin:/bin:/usr/sbin:/sbin", LC_ALL="en_US.UTF-8")
+
+    def worker(self, num="a1", work="qg 리뷰", tmp=True, how=(), cell="-"):
+        """등록까지 마친 담당자 하나 — (워크트리, 짝 임시 폴더). tmp 가 거짓이면 짝을 적지 않는다."""
+        folder = "agent-" + num
+        wt = self.wt("%s/%s" % (self.HOME, folder), *(how or ("-b", "worktree-" + folder)))
+        pair = Path(self.pair(num))
+        (pair / "자료.txt").write_text("x", encoding="utf-8")
+        self.register("%s · A1 · %s · %s · t" % (num, work, cell), *(("--tmp", str(pair)) if tmp else ()))
+        return wt, pair
+
+    def lock(self, wt, pid, num="a1"):
+        sh(self.w, "worktree", "lock", "--reason", "claude agent agent-%s (pid %s start x)" % (num, pid), str(wt))
+
+    def put_away(self, name="a1", *extra, session=SID):
+        return self.cli("cleanup", "--roadmap", RM, "--session", session, "--agent", name, *extra)
+
+    def all_five(self):
+        """담당자의 것 다섯 — 디스크의 폴더 둘 · 주인 기록 · 자원 줄 · agent 줄. 잠금도 본다."""
+        disk = sorted(str(p) for home in (self.w / self.HOME, L.mpath(self.w, RM).parent / "files") for p in home.rglob("*"))
+        return disk, self.owners(), self.resources(), self.agents(), sh(self.w, "worktree", "list", "--porcelain")
+
+    def ignore(self, *lines):
+        """이 레포의 git 이 보지 않는 것."""
+        with open(self.w / ".git" / "info" / "exclude", "a", encoding="utf-8") as fh:
+            fh.write("".join(l + "\n" for l in lines))
+
+    def sessions(self, *folders, at=None, script=None):
+        """hc 가 내는 live 터미널의 작업 폴더. at 을 주면 script(셸 글)가 at 번째 부름 때 돈다 — 판정하는 사이에 바뀐 것이다."""
+        box, state = self.t / "hc-bin", self.t / "hc-state"
+        for old in self.t.glob("hc-state*"):
+            old.unlink()
+        box.mkdir(exist_ok=True)
+        (box / "hc").write_text(FAKE_HC % {"state": state}, encoding="utf-8")
+        (box / "hc").chmod(0o755)
+        text = json.dumps({"terminals": [{"address": "t9", "cwd": str(f), "state": "live"} for f in folders]})
+        state.write_text(text, encoding="utf-8")
+        if at is not None:
+            Path("%s.%d" % (state, at)).write_text(script, encoding="utf-8")
+        self.env(CLAUDE_PID=self.ME, CLAUDE_CODE_SESSION_ID=SID, PATH="%s:/usr/bin:/bin:/usr/sbin:/sbin" % box, LC_ALL="en_US.UTF-8")
+        return state
+
+    def record(self, name, **fields):
+        for field, value in fields.items():
+            sh(self.w, "config", "devbrew.worktree.%s.%s" % (name, field), str(value))
+
+    def assertKept(self, before, got, *words, rc=1):
+        self.assertEqual(got[0], rc, got[1])
+        for word in words:
+            self.assertIn(word, got[1])
+        self.assertEqual(self.all_five(), before)
+
+    def test_cleanup_agent_removes_everything_of_a_qg_worker(self):
+        other, other_pair = self.worker("b2")
+        rest = (self.owners(), self.resources(), self.agents())
+        wt, pair = self.worker()
+        self.lock(wt, self.ME)
+        self.assertEqual((len(self.resources()), len(self.agents())), (4, 2))
+        rc, out = self.put_away()
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(wt.exists() or pair.exists(), out)
+        self.assertEqual((self.owners(), self.resources(), self.agents()), rest)
+        self.assertTrue(other.exists() and other_pair.exists())
+        self.assertIn("worktree-agent-a1", sh(self.w, "branch", "--list", "worktree-agent-a1"))
+
+
+    def assertBuilderKept(self, num, wt, pair, got):
+        """워크트리만 없다 — 임시 폴더와 그 자원 줄은 남고, 그 폴더를 가리키는 주인 기록도 남는다."""
+        self.assertEqual(got[0], 0, got[1])
+        self.assertFalse(wt.exists())
+        self.assertTrue((pair / "자료.txt").exists())
+        self.assertEqual([r[:2] for r in self.resources()], [("tmp", str(pair))])
+        self.assertEqual(self.agents(), [])
+        self.assertEqual(self.owners()["agent-" + num]["tmp"], str(pair))
+
+    def start_over(self):
+        L.update(self.w, RM, SID, lambda d: d.update({"자원": [], "살아 있는 agent": []}))
+
+    def test_cleanup_agent_keeps_tmp_of_builders(self):
+        works = ("계획", "구현", "머지 준비", "구현 — 계획 2", unicodedata.normalize("NFD", "구현"), "-", "에픽")
+        for n, work in enumerate(works):
+            with self.subTest(work=work):
+                num = "a%d" % n
+                wt, pair = self.worker(num, work)
+                self.assertBuilderKept(num, wt, pair, self.put_away(num))
+                self.start_over()
+
+    def test_cleanup_agent_keeps_tmp_when_rows_and_record_disagree(self):   # 남기라는 쪽이 이긴다
+        for n, how in enumerate(("다른 일의 줄이 또 있다", "기록이 구현이다", "기록의 목적이 비었다", "줄이 없고 기록이 계획이다",
+                                 "줄이 없고 기록의 목적이 비었다")):
+            with self.subTest(how=how):
+                num = "b%d" % n
+                wt, pair = self.worker(num, "조사")
+                if n == 0:
+                    other = unicodedata.normalize("NFD", "구현")
+                    L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].insert(0, dict(d["살아 있는 agent"][0], 일=other)))
+                else:
+                    self.record("agent-" + num, purpose=("구현", "", "계획", "")[n - 1])
+                if n >= 3:
+                    L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].clear())
+                self.assertBuilderKept(num, wt, pair, self.put_away(num))
+                self.start_over()
+
+    def test_cleanup_agent_removes_tmp_of_other_workers(self):
+        wt, pair = self.worker("a1", "조사")
+        rc, out = self.put_away()
+        self.assertEqual((rc, wt.exists(), pair.exists()), (0, False, False), out)
+        self.assertEqual((self.owners(), self.resources(), self.agents()), ({}, [], []))
+
+
+    def live_pid(self):
+        p = subprocess.Popen(["/bin/sleep", "300"])
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        return p.pid
+
+    def result(self, wt, archived=False):
+        folder = wt / ".claude" / "quality-gates" / "s1"
+        folder.mkdir(parents=True)
+        (folder / "findings-pre-merge.yaml").write_text("findings: []\n", encoding="utf-8")
+        if archived:
+            (folder / "archived").write_text("", encoding="utf-8")
+
+    def inside(self, wt, name, pid=None, purpose="qg-base"):
+        """담당자의 워크트리 안쪽에 다른 워크트리 — pid 를 주면 그 번호의 agent 잠금을 건다."""
+        inner = wt / ".claude" / "worktrees" / name
+        sh(self.w, "worktree", "add", "-q", "--detach", str(inner), "trunk")
+        self.record(name, created="2100-01-01T00:00:00Z", purpose=purpose, pid=self.dead)
+        if pid:
+            self.lock(inner, pid)
+        return inner
+
+    def test_cleanup_agent_keeps_all_when_one_condition_fails(self):
+        self.ignore(".claude/", ".superpowers/")
+        far = self.t / "far"
+        far.mkdir()
+
+        def changed(wt, pair, num):
+            (wt / "notes.md").write_text("고쳤다\n", encoding="utf-8")
+
+        def untracked(wt, pair, num):
+            (wt / "new.txt").write_text("x", encoding="utf-8")
+
+        def unread_result(wt, pair, num):
+            self.result(wt)
+
+        def execution_folder(wt, pair, num):
+            (wt / ".superpowers" / "sdd").mkdir(parents=True)
+            (wt / ".superpowers" / "sdd" / "progress.md").write_text("x", encoding="utf-8")
+
+        def other_lock(wt, pair, num):
+            self.lock(wt, self.live_pid(), num)
+
+        def foreign_lock(wt, pair, num):
+            sh(self.w, "worktree", "lock", "--reason", "manual hold", str(wt))
+
+        def lock_inside(wt, pair, num):
+            self.inside(wt, "qg-base-" + num, self.live_pid())
+
+        def own_lock_inside(wt, pair, num):   # 이 리더의 잠금이라도 안쪽의 것은 풀지 않는다
+            self.inside(wt, "qg-base-" + num, self.ME)
+
+        def agent_inside(wt, pair, num):
+            self.inside(wt, "agent-%sff" % num, purpose="구현")
+
+        def lost_commit(wt, pair, num):
+            sh(wt, "commit", "-q", "--allow-empty", "-m", "여기에만 있다")
+
+        def no_record(wt, pair, num):
+            sh(self.w, "config", "--remove-section", "devbrew.worktree.agent-" + num)
+
+        def session_in_worktree(wt, pair, num):
+            self.sessions(wt)
+
+        def session_in_pair(wt, pair, num):
+            self.sessions(pair)
+
+        def hc_unread(wt, pair, num):
+            self.sessions().write_text("{", encoding="utf-8")
+
+        def shared_pair(wt, pair, num):
+            self.record("agent-%sfe" % num, purpose="구현", tmp=pair)
+
+        def link_to_pair(wt, pair, num):
+            pair.rename(far / pair.name)
+            pair.symlink_to(far / pair.name)
+
+        def other_worker_here(wt, pair, num):
+            L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].append(
+                {"이름": "다른 담당자", "에픽": "A2", "일": "구현", "worktree": str(wt / "sub"), "보낸 때": "t"}))
+
+        def other_server(wt, pair, num):
+            L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].append(dict(d["살아 있는 agent"][-1], 일="구현", worktree="srv:/x/y")))
+
+        def two_seats(wt, pair, num):
+            other = self.wt("%s/agent-%sfd" % (self.HOME, num))
+            L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].append(dict(d["살아 있는 agent"][-1], 일="구현", worktree=str(other))))
+        cases = ((changed, "notes.md"), (untracked, "new.txt"), (unread_result, "qg 결과"), (execution_folder, "실행 방식 작업 폴더"),
+                 (other_lock, "살아 있다"), (foreign_lock, "manual hold"), (lock_inside, "안쪽 워크트리"), (own_lock_inside, "안쪽 워크트리"),
+                 (agent_inside, "안쪽 워크트리"), (lost_commit, "다른 브랜치에 없는 커밋"), (no_record, "주인 기록"),
+                 (session_in_worktree, "hc t9"), (session_in_pair, "hc t9"), (hc_unread, "hc"), (shared_pair, "주인 기록이 또"),
+                 (link_to_pair, "링크"), (other_worker_here, "다른 담당자"), (other_server, "srv:/x/y"), (two_seats, "둘"))
+        for n, (spoil, word) in enumerate(cases):
+            with self.subTest(case=spoil.__name__):
+                self.sessions()
+                num = "c%d" % n
+                wt, pair = self.worker(num)
+                self.lock(wt, self.ME, num) if "lock" not in spoil.__name__ or "inside" in spoil.__name__ else None
+                spoil(wt, pair, num)
+                before = self.all_five()
+                for extra in ((), ("--abandon",)):
+                    self.assertKept(before, self.put_away(num, *extra), "남김", word)
+
+    def test_cleanup_agent_keeps_a_builder_with_a_session_in_its_folder(self):   # 폴더는 남길 것이어도 거기서 아직 일한다
+        wt, pair = self.worker("a1", "구현")
+        (pair / "sub").mkdir()
+        self.sessions(pair / "sub")
+        self.assertKept(self.all_five(), self.put_away(), "hc t9")
+        self.sessions()
+        self.assertBuilderKept("a1", wt, pair, self.put_away())
+
+    KEEP = "devbrew-keep.txt"
+
+    def marked(self, num="a1", text="질문을 남겼다\n둘째 줄", ignored=False):
+        wt, pair = self.worker(num)
+        self.lock(wt, self.dead, num)   # 멈춘 담당자의 세션은 끝났다
+        (wt / self.KEEP).write_bytes(text.encode("utf-8"))
+        (wt / self.KEEP).chmod(0o640)
+        if ignored:
+            self.ignore(self.KEEP)
+        return wt, pair
+
+    def marker(self, wt):
+        st = os.lstat(str(wt / self.KEEP))
+        return stat.S_IMODE(st.st_mode), (wt / self.KEEP).read_bytes()
+
+    def test_cleanup_agent_keep_file_needs_abandon(self):
+        for num, ignored in (("a1", False), ("a2", True)):
+            with self.subTest(ignored=ignored):
+                wt, pair = self.marked(num, ignored=ignored)
+                self.assertKept(self.all_five(), self.put_away(num), self.KEEP)
+                rc, out = self.put_away(num, "--abandon")
+                self.assertEqual((rc, wt.exists(), pair.exists()), (0, False, False), out)
+                self.assertEqual((self.owners(), self.resources(), self.agents()), ({}, [], []))
+
+    def test_cleanup_agent_abandon_skips_only_the_keep_file(self):
+        self.ignore(".claude/")
+        for num, spoil, word in (("a1", lambda wt: (wt / "notes.md").write_text("고쳤다", encoding="utf-8"), "notes.md"),
+                                 ("a2", self.result, "qg 결과")):
+            with self.subTest(word=word):
+                wt, _pair = self.marked(num)
+                spoil(wt)
+                before, mark = self.all_five(), self.marker(wt)
+                self.assertKept(before, self.put_away(num, "--abandon"), word)
+                self.assertEqual(self.marker(wt), mark)
+
+    def test_cleanup_agent_abandon_takes_only_a_plain_marker(self):   # 이름만 같은 링크나 폴더는 그 표시가 아니다
+        self.ignore(self.KEEP)
+        target = self.t / "남의 글"
+        target.write_text("x", encoding="utf-8")
+        for num, make in (("a1", lambda p: p.symlink_to(target)), ("a2", lambda p: p.mkdir()),
+                          ("a3", lambda p: (p.mkdir(), (p / "x").write_text("x", encoding="utf-8")))):
+            with self.subTest(num=num):
+                wt, _pair = self.worker(num)
+                make(wt / self.KEEP)
+                self.assertKept(self.all_five(), self.put_away(num, "--abandon"), self.KEEP)
+        self.assertEqual(target.read_text(encoding="utf-8"), "x")
+
+
+    def test_cleanup_agent_without_worktree_drops_the_rest(self):   # Claude Code 가 워크트리를 스스로 지웠다
+        for num, name, work, kept in (("a1", "a1", "qg 리뷰", False), ("a2", "agent-a2", "조사", False), ("a3", "qg-x", "qg 리뷰", False),
+                                      ("a4", "a4", "구현", True)):
+            with self.subTest(name=name, work=work):
+                wt, pair = self.worker(num, work)
+                if name == "qg-x":   # 이름이 번호가 아니면 worktree 칸이 자리를 댄다
+                    L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"][0].update({"이름": name}))
+                sh(self.w, "worktree", "remove", str(wt))
+                self.assertIn("agent-" + num, self.owners())
+                got = self.put_away(name)
+                if kept:
+                    self.assertBuilderKept(num, wt, pair, got)
+                    continue
+                self.assertEqual((got[0], pair.exists()), (0, False), got[1])
+                self.assertEqual((self.owners(), self.resources(), self.agents()), ({}, [], []))
+                self.assertEqual(self.put_away(name)[0], 0)   # 다시 불러도 된다
+
+    def test_cleanup_agent_without_worktree_keeps_what_it_cannot_tell(self):
+        far = self.t / "far"
+        far.mkdir()
+
+        def folder_left(wt, pair, num):   # git 이 지우다 만 폴더
+            sh(self.w, "worktree", "remove", str(wt))
+            (wt / "남은 것").mkdir(parents=True)
+
+        def link_left(wt, pair, num):
+            sh(self.w, "worktree", "remove", str(wt))
+            wt.symlink_to(far)
+
+        def only_registered(wt, pair, num):   # 떨어진 디스크의 워크트리일 수 있다
+            shutil.rmtree(str(wt))
+
+        def only_registered_without_record(wt, pair, num):
+            sh(self.w, "config", "--remove-section", "devbrew.worktree.agent-" + num)
+            shutil.rmtree(str(wt))
+
+        def moved(wt, pair, num):
+            sh(self.w, "worktree", "move", str(wt), str(self.t / ("옮긴 " + num)))
+
+        def session_in_pair(wt, pair, num):
+            sh(self.w, "worktree", "remove", str(wt))
+            self.sessions(pair)
+
+        def text_cell(wt, pair, num):   # 이름이 번호가 아니고 칸에 자리가 없다
+            sh(self.w, "worktree", "remove", str(wt))
+            L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"][-1].update({"이름": "qg-" + num, "worktree": "agent 격리 worktree"}))
+
+        def two_epics(wt, pair, num):   # 지어 준 이름은 다른 에픽의 산 담당자와 겹칠 수 있다
+            sh(self.w, "worktree", "remove", str(wt))
+            L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"][-1].update({"이름": "qg-" + num}))
+            self.register("qg-%s · A2 · 구현 · - · t" % num)
+
+        def others_seat(wt, pair, num):   # 남의 자리에서 일한 담당자가 돌아왔다 — 그 자리의 기록과 폴더는 아직 일하는 쪽의 것이다
+            sh(self.w, "worktree", "remove", str(wt))
+            L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].append(
+                dict(d["살아 있는 agent"][-1], 이름="qg-" + num, 일="qg 리뷰", worktree=str(wt))))
+            L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"][-2].update({"worktree": "-"}))
+        by_name = (text_cell, two_epics, others_seat)
+        for n, spoil in enumerate((folder_left, link_left, only_registered, only_registered_without_record, moved,
+                                    session_in_pair) + by_name):
+            with self.subTest(case=spoil.__name__):
+                self.sessions()
+                num = "d%d" % n
+                spoil(*self.worker(num), num)
+                self.assertKept(self.all_five(), self.put_away("qg-" + num if spoil in by_name else num), "남김")
+
+    def test_cleanup_agent_with_no_worktree_of_its_own(self):   # 조사만 한 담당자 — 뺄 것은 agent 줄뿐이다
+        plain = self.t / "plain"
+        plain.mkdir()
+        pair = Path(self.pair("a1"))   # 이름만 비슷한 자원 줄은 건드리지 않는다
+        resources = self.resources()
+        for cell in ("-", plain, self.w):
+            with self.subTest(cell=cell):
+                self.register("a1 · A1 · 조사 · %s · t" % cell)
+                rc, out = self.put_away()
+                self.assertEqual((rc, self.agents(), self.resources()), (0, [], resources), out)
+        self.assertTrue(pair.exists() and plain.exists())
+
+    def test_cleanup_agent_that_is_nowhere(self):
+        wt, pair = self.worker()
+        before = self.all_five()
+        rc, out = self.put_away("a9")
+        self.assertEqual((rc, self.all_five()), (0, before), out)
+        self.assertIn("거둘 것 없음", out)
+
+    def test_cleanup_agent_of_another_roadmap_is_kept(self):   # 이 장부에 줄이 없는 번호 — 다른 리더의 담당자다
+        for gone in (False, True):
+            with self.subTest(gone=gone):
+                num = "a%d" % gone
+                wt, _pair = self.worker(num)
+                self.start_over()
+                for epic in ("other/A1", "", "plan/rm/old.md/A1"):
+                    self.record("agent-" + num, epic=epic)
+                    if gone and wt.exists():
+                        sh(self.w, "worktree", "remove", str(wt))
+                    self.assertKept(self.all_five(), self.put_away(num), "이 로드맵")
+                self.record("agent-" + num, epic=RM + "/A1")
+                rc, out = self.put_away(num)
+                self.assertEqual((rc, self.owners()), (0, {}), out)
+
+    def test_cleanup_agent_leaves_a_session_worker_on_epic_branch(self):
+        for num, rel in (("a1", self.HOME + "/agent-a1"), ("impl-a1", "../epic-a1")):
+            with self.subTest(rel=rel):
+                wt = self.wt(rel, "-b", "feature/" + num).resolve()
+                pair = self.pair(num)
+                self.register("%s · A1 · 구현 · %s · t" % (num, wt), "--tmp", pair)
+                self.assertKept(self.all_five(), self.put_away(num), "feature/" + num)
+        named = self.wt("../named").resolve()   # 이름을 붙인 워크트리는 브랜치를 쥐지 않았어도 이 명령이 지우지 않는다
+        self.register("s1 · A1 · 조사 · %s · t" % named)
+        self.assertKept(self.all_five(), self.put_away("s1"), "agent 워크트리가 아니다")
+
+    def test_cleanup_agent_takes_copies_inside(self):   # 담당자가 만든 qg 사본과 그 자원 줄도 함께 없어진다
+        self.ignore(".claude/")
+        wt, pair = self.worker()
+        copy = self.inside(wt, "qg-base-x1")
+        self.record("qg-base-x1", pid=self.ME)
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", "worktree · %s · A1 · qg · t" % copy)
+        rc, out = self.put_away()
+        self.assertEqual((rc, wt.exists(), pair.exists()), (0, False, False), out)
+        self.assertEqual((self.owners(), self.resources(), self.agents()), ({}, [], []))
+
+    def test_cleanup_agent_needs_the_ledger(self):
+        self.worker()
+        before = self.all_five()
+        self.assertKept(before, self.put_away("a1", session=OTHER), rc=5)
+        state = self.t / "hc-state"
+        marker = L.mpath(self.w, RM).parent / cs.MARKER
+        self.sessions(at=1, script="echo %s > '%s'" % (OTHER, marker))   # 판정하는 사이에 다른 세션이 넘겨받았다
+        self.assertKept(before, self.put_away(), rc=5)
+        self.assertTrue(Path(str(state) + ".calls").exists())
+
+    def test_cleanup_agent_registered_again_meanwhile_is_kept(self):   # 판정하는 사이에 이어 부르기로 했다
+        wt, pair = self.worker()
+        before = self.all_five()
+        again = "'%s' '%s' --root '%s' add --roadmap %s --session %s --section '살아 있는 agent' --cells 'a1 · A1 · qg 리뷰 · - · t2'" % (
+            sys.executable, SCRIPTS / "conductor_ledger.py", self.w, RM, SID)
+        self.sessions(at=1, script="PYTHONDONTWRITEBYTECODE=1 %s >/dev/null" % again)
+        rc, out = self.put_away()
+        self.assertEqual((rc, wt.exists(), pair.exists(), [a[4] for a in self.agents()]), (1, True, True, ["t2"]), out)
+        self.assertEqual(self.all_five()[1:3], before[1:3])
+
+    def test_cleanup_agent_arguments(self):
+        self.worker()
+        wt = str(self.w / self.HOME / "agent-a1")
+        before = self.all_five()
+        for args in (("--agent", ""), ("--agent", " "), ("--agent", "a1", "--unlock"), ("--epic", "A1", "--abandon"), ("--path", wt, "--abandon")):
+            with self.subTest(args=args):
+                self.assertKept(before, self.cli("cleanup", "--roadmap", RM, "--session", SID, *args), rc=2)
+        with redirect_stderr(io.StringIO()):
+            for args in (("--agent", "a1", "--path", wt), ("--agent", "a1", "--epic", "A1"), ()):
+                with self.assertRaises(SystemExit) as got:
+                    self.cli("cleanup", "--roadmap", RM, "--session", SID, *args)
+                self.assertEqual(got.exception.code, 2)
+        self.assertEqual(self.all_five(), before)
+
+    def test_cleanup_agent_function_returns_its_lines(self):   # 다른 명령이 부른다 — 화면에 내지 않고 예외도 내지 않는다
+        wt, _pair = self.worker()
+        ledger = L.mpath(self.w, RM)
+        good = ledger.read_text(encoding="utf-8")
+        for session, spoil, want in ((OTHER, None, 5), (SID, "깨진 글", 3)):
+            ledger.write_text(spoil or good, encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc, lines = L.cleanup_agent(self.w, RM, session, "a1")
+            self.assertEqual((rc, len(lines), out.getvalue(), wt.exists()), (want, 1, "", True), lines)
+        ledger.write_text(good, encoding="utf-8")
+        self.assertEqual(L.cleanup_agent(self.w, RM, SID, "")[0], 2)
+        with redirect_stdout(out):
+            rc, lines = L.cleanup_agent(self.w, RM, SID, "a1")
+        self.assertEqual((rc, out.getvalue(), wt.exists()), (0, "", False))
+        self.assertIn(str(wt), lines[0])
+
+
+    def test_cleanup_agent_puts_the_marker_back_when_git_refuses(self):   # 커밋된 표시 파일은 치우면 바뀐 파일이 된다
+        wt, _pair = self.worker()
+        (wt / self.KEEP).write_bytes(b"\xff \xea\xb0\x80\r\n")
+        (wt / self.KEEP).chmod(0o600)
+        sh(wt, "add", "-f", self.KEEP)
+        sh(wt, "commit", "-qm", "표시")
+        sh(wt, "branch", "marked")
+        before, mark = self.all_five(), self.marker(wt)
+        self.assertKept(before, self.put_away("a1", "--abandon"), "남김", rc=3)
+        self.assertEqual(self.marker(wt), mark)
+
+    def test_cleanup_agent_puts_the_marker_back_when_interrupted(self):
+        """git 이 지우는 도중에 끊는다 — git 은 지우기 전에 상태를 보며 fsmonitor 를 부른다. 거기서 멈춰 세운다."""
+        wt, _pair = self.marked()
+        hook, flag = self.t / "fsmonitor", self.t / "git 이 지우는 중"
+        hook.write_text("#!/bin/bash\n[ ! -e '%s' ] || exit 0\ntouch '%s'\nsleep 60\n" % (wt / self.KEEP, flag), encoding="utf-8")
+        hook.chmod(0o755)
+        before, mark = self.all_five(), self.marker(wt)
+        sh(self.w, "config", "core.fsmonitor", str(hook))
+        p = subprocess.Popen([sys.executable, str(SCRIPTS / "conductor_ledger.py"), "--root", str(self.w), "cleanup", "--roadmap", RM,
+                              "--session", SID, "--agent", "a1", "--abandon"], env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
+        self.addCleanup(p.stdout.close)
+        end = time.monotonic() + 120
+        while not flag.exists():
+            self.assertTrue(p.poll() is None and time.monotonic() < end, "지우기에 닿지 않았다")
+            time.sleep(0.02)
+        self.assertFalse((wt / self.KEEP).exists())   # 양성 대조 — 지금은 치워져 있다
+        p.send_signal(signal.SIGINT)
+        self.assertNotEqual(p.wait(60), 0)
+        sh(self.w, "config", "--unset", "core.fsmonitor")
+        self.assertEqual(self.marker(wt), mark)
+        self.assertEqual(self.all_five()[:4], before[:4])
+
+    def test_cleanup_agent_half_removed_keeps_the_rows(self):
+        self.ignore(".claude/")
+        wt, pair = self.marked()
+        stuck = wt / ".claude" / "stuck"
+        stuck.mkdir(parents=True)
+        (stuck / "x").write_text("x", encoding="utf-8")
+        stuck.chmod(0o555)
+        self.addCleanup(stuck.chmod, 0o755)
+        before, mark = self.all_five(), self.marker(wt)
+        rc, out = self.put_away("a1", "--abandon")
+        self.assertEqual((rc, (stuck / "x").exists(), pair.exists()), (3, True, True), out)
+        self.assertEqual(self.all_five()[1:4], before[1:4])
+        self.assertEqual(self.marker(wt), mark)
+        half = self.all_five()
+        self.assertKept(half, self.put_away("a1", "--abandon"), str(wt))   # 남은 폴더를 두고 줄만 빼지 않는다
+
+    def test_cleanup_agent_whose_folder_got_busy_can_be_called_again(self):
+        """워크트리를 지우는 사이에 짝 폴더에서 세션이 열렸다 — 남은 폴더의 줄과 agent 줄이 남고, 다시 부르면 마저 거둔다."""
+        wt, pair = self.worker()
+        text = json.dumps({"terminals": [{"address": "t9", "cwd": str(pair), "state": "live"}]})
+        self.sessions(at=3, script="printf '%%s' '%s' > '%s'" % (text, self.t / "hc-state"))
+        rc, out = self.put_away()
+        self.assertEqual((rc, wt.exists(), pair.exists()), (3, False, True), out)
+        self.assertEqual(([r[1] for r in self.resources()], len(self.agents()), "agent-a1" in self.owners()), ([str(pair)], 1, True))
+        self.assertKept(self.all_five(), self.put_away(), "hc t9")
+        self.sessions()
+        rc, out = self.put_away()
+        self.assertEqual((rc, pair.exists(), self.owners(), self.resources(), self.agents()), (0, False, {}, [], []), out)
+
+    def test_cleanup_agent_says_when_the_ledger_cannot_be_written(self):
+        wt, _pair = self.worker()
+        machine = L.mpath(self.w, RM)
+        self.sessions(at=3, script="chmod 555 '%s'" % machine.parent)
+        self.addCleanup(machine.parent.chmod, 0o755)
+        before = machine.read_bytes()
+        rc, out = self.put_away()
+        machine.parent.chmod(0o755)
+        self.assertEqual((rc, wt.exists(), machine.read_bytes()), (3, False, before), out)
+        self.assertIn("장부", out)
+        rc, out = self.put_away()   # 다시 부르면 agent 줄과 워크트리 줄을 뺀다
+        self.assertEqual((rc, [r[0] for r in self.resources()], self.agents()), (0, ["tmp"], []), out)
+        self.cli("cleanup", "--roadmap", RM, "--session", SID, "--epic", "A1")   # 없는 폴더의 줄은 에픽 정리가 뺀다
+        self.assertEqual(self.resources(), [])
+
+    def test_cleanup_path_keeps_agent_worktree_with_leftovers(self):
+        self.ignore(".claude/", self.KEEP)
+        spoils = ((lambda wt: (wt / self.KEEP).write_text("x", encoding="utf-8"), self.KEEP), (self.result, "qg 결과"))
+        for n, (spoil, word) in enumerate(spoils):
+            for nested in (False, True):
+                with self.subTest(word=word, nested=nested):
+                    outer = wt = self.worker("a%d%d" % (n, nested))[0]
+                    if nested:
+                        outer = self.wt("%s/epic-%d" % (self.HOME, n))
+                        wt = self.inside(outer, "agent-ff%d" % n)
+                    self.lock(wt, self.dead if nested else self.ME)   # 바깥 것의 산 잠금은 --unlock 이 푼다
+                    spoil(wt)
+                    before = self.all_five()
+                    for extra in ((), ("--unlock",)):   # 앞의 것은 잠금 때문에도 남는다
+                        self.assertKept(before, self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(outer), *extra), word)
+                    self.assertKept(before, self.cli("cleanup-check", "--path", str(outer)), word)
+        wt = self.wt(self.HOME + "/agent-ee", "-b", "feature/a1")   # 거둔 결과는 남기지 않는다
+        self.result(wt, archived=True)
+        rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(wt))
+        self.assertEqual((rc, wt.exists()), (0, False), out)
+
+    def test_cleanup_epic_keeps_live_agents_folder(self):
+        self.sessions()
+        base = Path(self.pair("a1-plan")).parent
+        (base / "a1-plan").mkdir()
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", "tmp · %s · A1 · 계획 · t" % (base / "a1-plan"))
+        planner, by_record, by_gone, finished = (Path(self.pair(n)) for n in ("a1-planner", "넷".encode("utf-8").hex(), "w5", "w6"))
+        wt = self.wt("../epic-a1", "-b", "feature/a1").resolve()
+        self.register("a1-plan · A1 · 계획 · %s · t" % wt, "--tmp", str(by_record))
+        gone = self.wt(self.HOME + "/agent-c1")
+        self.register("c1 · A2 · 구현 · - · t", "--tmp", str(by_gone))   # 다른 에픽의 담당자이고 워크트리는 먼저 사라졌다
+        sh(self.w, "worktree", "remove", str(gone))
+        done = self.wt(self.HOME + "/agent-c2")
+        self.record("agent-c2", created="2100-01-01T00:00:00Z", purpose="구현", tmp=finished)   # agent 줄이 없다 — 돌아왔다
+        kept = [p for p in base.iterdir() if p.name.startswith("a1-plan-") or p.name == "a1-plan"] + [by_record, by_gone]
+        self.assertEqual(len(kept), 4)
+        rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--epic", "A1")
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(sorted(base.iterdir()), sorted(kept), out)
+        self.assertEqual(sorted(r[1] for r in self.resources() if r[0] == "tmp"), sorted(map(str, kept)))
+        self.assertFalse(planner.exists() or finished.exists())
+        self.assertTrue(done.exists())
+        L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].clear())
+        rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--epic", "A1")
+        self.assertEqual((rc, list(base.iterdir())), (0, []), out)
+
+    def test_cleanup_epic_keeps_folders_when_records_cannot_be_read(self):
+        pair = Path(self.pair("w1"))
+        config = self.w / ".git" / "config"
+        good = config.read_text(encoding="utf-8")
+        self.register("a1 · A1 · 구현 · - · t")
+        for text in (good + "\n[devbrew \"worktree.agent-a1\"]\n\ttmp = w1\n", good + "\n[깨진\n"):
+            config.write_text(text, encoding="utf-8")
+            rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--epic", "A1")
+            self.assertEqual((rc, pair.exists()), (1, True), out)
+        config.write_text(good, encoding="utf-8")
+        rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--epic", "A1")
+        self.assertEqual((rc, pair.exists()), (0, False), out)
 
 
 class RemoteRows(Repo):   # E3 계획 2 AC10 · AC14 — 경로 칸이 `<서버>:<경로>` 인 줄(설계 §2.4)
