@@ -54,6 +54,8 @@ ln -sf "$FX/codex-stub.sh" "$TMPD/binstub/codex" || exit 1
 # 끊긴 링크여도 ln 은 0 이다 — 가짜 codex 가 없으면 PATH 뒤의 실제 codex 를 부르게 되므로 여기서 멈춘다.
 [ -x "$TMPD/binstub/codex" ] || { echo "가짜 codex 를 만들지 못했다 — 실제 codex 를 부르지 않고 멈춘다" >&2; exit 1; }
 export PATH="$TMPD/binstub:$PATH"
+# 임시 폴더 경로에 콜론이 있으면 PATH 가 거기서 갈려 가짜를 못 찾는다.
+[ "$(command -v codex)" = "$TMPD/binstub/codex" ] || { echo "PATH 의 codex 가 가짜가 아니다 — 실제 codex 를 부르지 않고 멈춘다" >&2; exit 1; }
 
 # ── 성공 경로 — design-doc 프로필(web: false) ────────────────────────────────
 DOCREVIEW_CODEX_ARGV_FILE="$TMPD/argv.txt" CLAUDE_PLUGIN_ROOT="$HOST_PLUGIN_ROOT" \

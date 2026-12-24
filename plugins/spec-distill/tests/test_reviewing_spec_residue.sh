@@ -57,7 +57,8 @@ export PYTHONDONTWRITEBYTECODE=1
 # macOS 기본 TMPDIR 는 / 로 끝난다 — `"${TMPDIR:-/tmp}/x"` 가 // 를 만들면 정규화된 경로와 글자로 견주는 단언이 어긋난다.
 case "${TMPDIR:-}" in ?*/) TMPDIR="${TMPDIR%/}" ;; esac
 # 임시 폴더가 git 레포 안이면 그 바깥 레포의 리뷰 기록 폴더에 시험용 폴더가 남는다 — 그때는 /tmp 를 쓴다.
-if git -C "${TMPDIR:-/tmp}" rev-parse --git-dir >/dev/null 2>&1; then TMPDIR=/tmp; fi
+# 아래 `env -i` 하위 셸처럼 물려받은 GIT_* 없이 본다(GIT_CEILING_DIRECTORIES 가 있으면 레포 밖으로 보인다).
+if env -i PATH="$PATH" HOME="${HOME:-/}" git -C "${TMPDIR:-/tmp}" rev-parse --git-dir >/dev/null 2>&1; then TMPDIR=/tmp; fi
 SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/sd-rs-residue.XXXXXX")" || { echo "scratch 생성 실패" >&2; exit 1; }
 cleanup() { chmod -R u+w "$SCRATCH" 2>/dev/null; rm -rf "$SCRATCH"; }
 trap cleanup EXIT
