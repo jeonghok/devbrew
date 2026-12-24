@@ -1529,7 +1529,7 @@ case_choices_offered_equal_accepted() {
   normal="$(jget "$d/fin2.json" '[x["id"] for x in d["findings"] if x["disposition"]=="decide" and "expired" not in x["summary"]][0]')"
   # 「expired(비후속)」 — 새 decide 를 이번 라운드(2)에 심어 채택 → 다음 라운드
   # 무변경 → expired, 후속은 만들지 않는다(finalize 를 다시 안 부른다).
-  seed_findings "$d" '[{"id":"ffff0001#r2.1","lineage":"ffff0001#r2.1","bucket":"ffff0001","origin":"reviewer","layer":2,"category":"ambiguity","anchor":"#2-goals","edit_scope":"#2-goals","disposition":"decide","summary":"막힌 만료 테스트용","evidence":null,"blocks":[],"kind":"pre"}]'
+  seed_findings "$d" '[{"id":"ffff0001#r2.1","lineage":"ffff0001#r2.1","bucket":"ffff0001","origin":"reviewer","layer":2,"category":"ambiguity","anchor":"#2-goals","edit_scope":"#2-goals","disposition":"decide","summary":"막힌 만료 테스트용","evidence":null,"blocks":[],"kind":"pre","decision_view":{"if_unfixed":"막힌 채 남는다","replacement":"막힌 것을 고친다","basis":"12행","impact":"#2-goals (ambiguity) · 인용 0 섹션"}}]'
   py docreview_state.py decide --state-dir "$d" --id 'ffff0001#r2.1' --choice adopt --quote '채택' >/dev/null
   next_round "$d" "$FX/design-sample.md" >/dev/null        # 라운드 3 — 변경 없음 → ffff expired(후속 없음)
   local blocked="ffff0001#r2.1"
@@ -1544,6 +1544,12 @@ case_choices_offered_equal_accepted() {
   assert_eq "$(dc_choices "$d" "$blocked")" "['adopt', 'reject']" "제안=수용: expired(비후속) — decide_choices 도 보류 없이 둘"
   assert_eq "$(choices_match_expired "$render" "$blocked" "$d")" "True" \
     "제안=수용: expired(비후속) — 렌더의 괄호 열거와 decide_choices 가 같은 집합(I4 — 렌더 텍스트로도 잰다)"
+  assert_eq "$(item_block "$render" "$blocked" 4 | tail -n +2)" "  그대로 두면: 막힌 채 남는다
+  고치면: 막힌 것을 고친다
+  근거: 12행
+  자리: #2-goals (ambiguity) · 인용 0 섹션" "기한이 지나 막힌 결정: 첫 줄 뒤에 그대로 두면 · 고치면 · 근거 · 자리가 이 차례로 선다"
+  assert_eq "$(item_block "$render" "$blocked" 5 | sed -n 6p | grep -c '^  대안: ')" "0" \
+    "기한이 지나 막힌 결정: 다섯째 줄에 「대안:」 을 더하지 않는다(첫 줄에 이미 있다)"
 
   # 양성 짝 — `_is_reraise_successor` 가 `== fid`(대상 특정) 대신
   # `is not None`(존재만) 으로 넓어지면, 이 state 안에 재상승 사슬이 살아 있다는

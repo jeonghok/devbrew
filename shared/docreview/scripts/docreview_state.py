@@ -2351,6 +2351,16 @@ def _first_line(g) -> str:
     return lead + ". " + s if lead else s
 
 
+def _decision_fact_lines(f) -> list:
+    """결정 행의 네 줄 — 열린 결정(`_rg_decide`)과 기한이 지나 막힌 결정(`_rg_expired`)이 같이 쓴다."""
+    dv = f.get("decision_view") or {}
+    lines = ["  그대로 두면: %s" % _one(dv.get("if_unfixed", "(리뷰어가 안 적음)")),
+             "  고치면: %s" % _one(dv.get("replacement", "(대체안 미작성)")),
+             "  근거: %s" % _one(dv.get("basis", f.get("evidence") or "—")),
+             "  자리: %s" % _one(dv.get("impact", f.get("anchor")))]
+    return lines
+
+
 def _rg_decide(st, g, fid):
     # [Task 4 — §6.4 한계 (a)] 「대안:」 줄은 `dv.get("alternatives")` 가 아니라
     # `decide_choices` 로 낸다 — 그쪽은 라우팅 시점에 이 id 를 못 보므로 여기가
@@ -2367,10 +2377,7 @@ def _rg_decide(st, g, fid):
     alternatives = [choice_label(c, d.get("kind")) for c in decide_choices(st, fid)]
     cited = " (반대라고 한 결정: %s)" % _one(f["contradicts"]) if f.get("contradicts") else ""
     lines = ["- %s%s (%s%s)%s" % (_one(f.get("summary")), _post_kind_notice(d), fid, " · 자동" if dv.get("auto") else "", cited),
-             "  그대로 두면: %s" % _one(dv.get("if_unfixed", "(리뷰어가 안 적음)")),
-             "  고치면: %s" % _one(dv.get("replacement", "(대체안 미작성)")),
-             "  근거: %s" % _one(dv.get("basis", f.get("evidence") or "—")),
-             "  자리: %s" % _one(dv.get("impact", f.get("anchor"))),
+             *_decision_fact_lines(f),
              "  대안: %s" % " / ".join(alternatives)]
     # 사람말이 없는 category 는 원래 이름으로 나가되 그 사실을 «말한다». 조용히
     # 빈칸으로 두면 사상이 낡았다는 것이 아무 데도 안 남는다(D13-③ 이 안 닫힌다).
@@ -2443,10 +2450,16 @@ def _rg_expired(st, g, fid):
     # 선택지를 더 낸다면) 이 줄은 조용히 낡은 채로 남았을 것이다 — 이 태스크가
     # 닫으려던 「제안 ≠ 수용」이 형제 렌더러에 그대로 있었다. `decide_choices` 로
     # 통일한다(M3 부산물 — `_rg_decide` 와 라벨 어휘도 이제 같다).
+    f = st["findings"][fid]
     d = st["decides"].get(fid) or {}
     alt = " / ".join(choice_label(c, d.get("kind")) for c in decide_choices(st, fid))
-    return (["- %s — 고를 수 있는 것: %s%s (%s)" % (_one(st["findings"][fid].get("summary")), alt, _post_kind_notice(d), fid)]
-            + _adopt_unavailable_line(st, fid))
+    lines = ["- %s — 고를 수 있는 것: %s%s (%s)" % (_one(f.get("summary")), alt, _post_kind_notice(d), fid)]
+    lines.extend(_adopt_unavailable_line(st, fid))
+    lines.extend(_decision_fact_lines(f))
+    if f.get("contradicts"):
+        lines.append("  반대라고 한 결정: %s" % _one(f["contradicts"]))
+    lines.extend(_revert_target_flagged_line(st, fid))
+    return lines
 
 
 def _rg_superseded(st, g, fid):
