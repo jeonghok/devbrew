@@ -339,6 +339,12 @@ class Usable(unittest.TestCase):
         self.assertEqual(self.of_spec(self.root / "s-design.md"), (0, "leader-usable: YES"))
         self.assertIn("확인하지 못했다", self.err)
 
+    def test_a_tag_named_like_the_default_branch_does_not_hide_it(self):
+        self.github_origin()
+        git(self.root, "tag", "trunk", "refs/heads/trunk")
+        self.addCleanup(git, self.root, "tag", "-d", "trunk")
+        self.assertEqual(self.of_spec(self.root / "s-design.md")[0], 1)
+
     def test_a_design_that_cannot_be_placed_is_not_usable(self):
         self.github_origin()
         outside = self.root.parent / "outside-design.md"
@@ -629,6 +635,13 @@ class Release(unittest.TestCase):
         self.assertEqual(git(self.main, "diff", "--name-only", self.start, "feature/work").split(), [self.STATE_FILE])
         self.assertEqual(git(self.main, "rev-parse", "feature/work^").strip(), self.start)
         self.assertEqual(git(self.work, "status", "--porcelain"), "")
+
+    def test_a_tag_with_the_same_name_does_not_keep_the_branch(self):
+        # 깨지면: 놓지 않았는데 DONE 을 내어 리더가 에픽 worktree 를 만들지 못한다
+        git(self.main, "tag", "feature/work", "refs/heads/feature/work")
+        self.addCleanup(git, self.main, "tag", "-d", "feature/work")
+        self.assertEqual(self.release(), (0, "release: DONE"), self.err)
+        self.assertEqual(self.head(), "")
 
     def test_nothing_to_align_makes_no_commit(self):
         # 기본 브랜치에 없는 것 · 작업 브랜치에 없는 것

@@ -142,9 +142,9 @@ def _said(p: subprocess.CompletedProcess) -> str:
 
 
 def _current_branch(top: Path) -> str:
-    """지금 브랜치 이름. 브랜치 위가 아니면(detached HEAD) 빈 글자."""
-    p = _git(top, "symbolic-ref", "--short", "-q", "HEAD")
-    if p.returncode not in (0, 1):   # 1 은 브랜치 위가 아니라는 답이다
+    """지금 브랜치 이름. 브랜치 위가 아니면(detached HEAD) 빈 글자. 같은 이름의 태그가 있어도 `heads/` 가 붙지 않는다."""
+    p = _git(top, "branch", "--show-current")
+    if p.returncode != 0:
         raise Stop(3, "지금 브랜치를 읽지 못했다: %s" % _said(p))
     return p.stdout.decode("utf-8", "replace").strip()
 
