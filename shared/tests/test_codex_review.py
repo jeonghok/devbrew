@@ -904,7 +904,7 @@ class Judge(unittest.TestCase):
                 ("답 뒤에 빈 답", [said, empty], True, 10, done),
                 ("오류", [limit], True, 10, ("failed", "usage_limit_exceeded")),
                 ("오류, 창이 없음", [limit], False, hour * 5, ("failed", "usage_limit_exceeded")),
-                ("도는 턴에 글이 있음", [turn("running", answer="쓰는 중")], True, 10, pending),
+                ("끊긴 턴에 글이 있음", [turn("aborted", answer="쓰다 만 글")], True, 10, pending),
                 ("답과 오류가 함께", [turn(answer="하다 만 답", error="turn_error")], True, 10, ("failed", "turn_error")),
                 ("빈 답", [empty], True, 10, ("failed", "empty_answer")),
                 ("빈 답, 창이 없음", [empty], False, hour * 5, ("failed", "empty_answer")),
