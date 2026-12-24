@@ -96,9 +96,11 @@ mkdir -p "$RDIR/codex"; printf 'findings: []\nmeta:\n  codex_failed: false\n' > 
 assert_eq "$rc" "0" "(b3) P2 펜스가 앞 실행의 codex 폴더 위에서 0 으로 끝난다"
 [ -e "$RDIR/codex" ] && no "(b3) 앞 실행의 codex 폴더가 남았다" || ok "(b3) 앞 실행의 codex 폴더가 없다"
 mkdir -p "$RDIR/codex"; echo '깨진 상태' > "$RDIR/codex/run-0a1b2c3d.json"; echo old > "$RDIR/codex/prompt.md"
+printf 'findings: []\nmeta:\n  codex_failed: false\n' > "$RDIR/codex/findings.yaml"
 ( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" CLAUDE_CODE_SESSION_ID="$SID" bash "$RUN" ) >/dev/null 2>&1; rc=$?
 assert_eq "$rc" "0" "(b3) codex 를 닫지 못해도 P2 펜스가 0 으로 끝난다"
 [ -e "$RDIR/codex/run-0a1b2c3d.json" ] && ok "(b3) 닫지 못한 실행의 상태 파일은 남는다" || no "(b3) 닫지 못한 실행의 상태 파일을 지웠다"
+[ -e "$RDIR/codex/findings.yaml" ] && no "(b3) 닫지 못한 앞 실행의 옮긴 목록이 남았다" || ok "(b3) 닫지 못한 앞 실행의 옮긴 목록이 없다"
 # 남은 폴더를 이번 실행의 것으로 적지 않는다 — 첫 글(codex/prompt.md)이 있을 때만 기록 펜스가 `## codex` 를 쓴다.
 python3 "$QGP/tests/lib/skill_fence.py" "$SKILL" "printf '\\n## 판정" --sub '<session-id>' "$SID" --sub '<8 hex>' 0a1b2c3d > "$T/rec.sh"
 for want in 0 1; do
