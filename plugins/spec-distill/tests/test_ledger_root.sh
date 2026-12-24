@@ -6,6 +6,8 @@ REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 HELPER="$REPO_ROOT/plugins/spec-distill/scripts/state_path.py"
 . "$REPO_ROOT/shared/tests/assert.sh"
 
+# 임시 폴더가 git 레포 안이면 그 바깥 레포의 리뷰 기록 폴더에 시험용 폴더가 남는다 — 그때는 /tmp 를 쓴다.
+if git -C "${TMPDIR:-/tmp}" rev-parse --git-dir >/dev/null 2>&1; then TMPDIR=/tmp; fi
 T=$(mktemp -d "${TMPDIR:-/tmp}/specdistill-ledgerroot.XXXXXX") || exit 1
 T=$(cd "$T" && pwd -P) || exit 1
 trap 'rm -rf "$T"' EXIT

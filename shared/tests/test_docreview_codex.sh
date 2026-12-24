@@ -48,9 +48,11 @@ BRIEFPROF="$REPO_ROOT/plugins/spec-distill/references/docreview-profiles/brief.m
 HOST_PLUGIN_ROOT="$REPO_ROOT/plugins/spec-distill"
 
 TMPD="$(mktemp -d "${TMPDIR:-/tmp}/docreview-codex-lock.XXXXXX")" || exit 1
-mkdir -p "$TMPD/binstub"
-ln -sf "$FX/codex-stub.sh" "$TMPD/binstub/codex"
 trap 'rm -rf "$TMPD"' EXIT
+mkdir -p "$TMPD/binstub" || exit 1
+ln -sf "$FX/codex-stub.sh" "$TMPD/binstub/codex" || exit 1
+# 끊긴 링크여도 ln 은 0 이다 — 가짜 codex 가 없으면 PATH 뒤의 실제 codex 를 부르게 되므로 여기서 멈춘다.
+[ -x "$TMPD/binstub/codex" ] || { echo "가짜 codex 를 만들지 못했다 — 실제 codex 를 부르지 않고 멈춘다" >&2; exit 1; }
 export PATH="$TMPD/binstub:$PATH"
 
 # ── 성공 경로 — design-doc 프로필(web: false) ────────────────────────────────
