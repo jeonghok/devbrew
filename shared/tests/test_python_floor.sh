@@ -23,7 +23,11 @@ RESOLVER="shared/python/devbrew-python.sh"
 # 축을 더하는 Task 가 자기 줄을 **그때** 더한다(위 `# guards:` 글롭도 함께).
 SCANNED="shared/python/devbrew-python.sh
 plugins/project-init/scripts/devbrew-python.sh
+plugins/spec-distill/scripts/devbrew-python.sh
+plugins/quality-gates/scripts/devbrew-python.sh
 plugins/project-init/hooks/hooks.json
+plugins/spec-distill/hooks/hooks.json
+plugins/quality-gates/hooks/hooks.json
 plugins/project-init/hooks/post-tool-use.py
 pyproject.toml
 .python-version
@@ -461,7 +465,7 @@ for c in $(printf '%s\n%s\n' "$COPY_FILES" "$REQ_COPIES" | sort -u); do
 done
 [ "$n_copy" -ge 1 ] && ok "B: 사본 자리 ${n_copy}건을 훑었다 (vacuous 아님)" || no "B: 사본 자리를 하나도 도출하지 못했다 — 축 B 가 아무것도 안 잰다"
 
-note "── 축 C: 배선 — hooks.json 1 자리 (AC1) ──────────────────────────────"
+note "── 축 C: 배선 — hooks.json 의 호출 자리 셋 (AC1) ───────────────────────"
 
 cmds_of() {   # hooks.json 하나에서 «(이벤트 키, command)» 쌍을 전부. 한 줄 = `<이벤트> <command>`.
   # **이벤트 키를 버리지 않는다.** 버리면 `--event` 값이 자기를 담은 이벤트 키와 같은지를
@@ -521,16 +525,24 @@ for hj in $HOOKS_JSONS; do   # 축 B 머리에서 git ls-files 로 도출했다
     n_cmd=$((n_cmd+1))
     case "$cmd" in
       "python3 "*) n_bare=$((n_bare+1)); no "C/AC1: bare python3 로 시작하는 자리가 남아 있다: $hj — $cmd" ;;
-      "/bin/sh \${CLAUDE_PLUGIN_ROOT}/scripts/devbrew-python.sh "*)
+      "/bin/sh \${CLAUDE_PLUGIN_ROOT}/scripts/devbrew-python.sh "*|\
+      "/bin/sh \"\${CLAUDE_PLUGIN_ROOT}/scripts/devbrew-python.sh\" "*)
         ok "C/AC9: $hj 의 자리가 /bin/sh <해석기> 를 경유한다" ;;
       *) no "C/AC9: $hj 의 command 가 기대 형태(/bin/sh <해석기>)가 아니다: $cmd" ;;
+    esac
+    # 따옴표 없는 경로는 설치 경로에 공백이 있으면 여러 인자로 갈라져 훅이 rc 127 로 죽는다.
+    # project-init 의 자리는 아직 따옴표가 없다 — 그 자리만 받는다.
+    case "$plugin_dir:$cmd" in
+      plugins/project-init:*) ;;
+      *" \${CLAUDE_PLUGIN_ROOT}"*) no "C: $hj 의 command 에 따옴표 없는 \${CLAUDE_PLUGIN_ROOT} 경로가 있다: $cmd" ;;
+      *) ok "C: $hj 의 command 가 경로를 따옴표로 감싼다" ;;
     esac
     # 훅 .py 는 «마지막 토큰» 이어야 한다 — project-init 의 test_command_contract.py:125 가
     # `h["command"].split()[-1]` 로 훅 스크립트를 뽑는다. 순서를 바꾸면 그 락이 조용히
     # 엉뚱한 파일명을 본다.
     last="${cmd##* }"
     case "$last" in
-      *.py) ok "C/AC1: 마지막 토큰이 훅 .py 다 ($last)" ;;
+      *.py|*.py\") ok "C/AC1: 마지막 토큰이 훅 .py 다 ($last)" ;;
       *)    no "C/AC1: 마지막 토큰이 훅 .py 가 아니다 ($last) — test_command_contract.py 가 깨진다" ;;
     esac
     # --event / --plugin / --hook 셋이 다 있다(해석기는 --plugin · --hook 을 받되 쓰지 않고 --event 는 Python 을 못 찾았다는 안내에만 쓴다 — 훅 등록 파일과의 호환)
@@ -545,7 +557,7 @@ for hj in $HOOKS_JSONS; do   # 축 B 머리에서 git ls-files 로 도출했다
 $hj_cmds
 EOF
 done
-assert_eq "$n_cmd" "1" "C/AC1: hooks.json $(printf '%s\n' "$HOOKS_JSONS" | grep -c .)개 파일에서 호출 자리 1건을 셌다"
+assert_eq "$n_cmd" "3" "C/AC1: hooks.json $(printf '%s\n' "$HOOKS_JSONS" | grep -c .)개 파일에서 호출 자리 3건을 셌다"
 assert_eq "$n_bare" "0" "C/AC1: bare python3 로 시작하는 자리가 0 이다"
 
 # AC9 (설계 2026-09-23) — 위는 command 의 «모양» 이다. 실제로 cwd 의 `sh` 를 안 집는지는 실행으로
@@ -580,7 +592,7 @@ for hj in $HOOKS_JSONS; do   # 축 B 머리에서 git ls-files 로 도출했다
 $hj_cmds
 EOF
 done
-assert_eq "$n_shexec" "1" "C/AC9: 실행으로 잰 command 자리가 1건이다"
+assert_eq "$n_shexec" "3" "C/AC9: 실행으로 잰 command 자리가 3건이다"
 
 note "── 축 C2: PATH 격리 시뮬레이션 (AC12 · L3) ───────────────────────────"
 # 답하는 Python 이 없는 PATH 에서 실제 훅을 그대로 쓴다 — AC12 가 말하는 것이 그것이다.
