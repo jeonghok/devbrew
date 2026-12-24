@@ -79,10 +79,10 @@ RD="${TOP}/.claude/quality-gates/<session-id>"
 if [ -f "$RD/run-tmp.txt" ]; then RVP="$(head -n 1 "$RD/run-tmp.txt")"; case "${RVP##*/}" in qg-run.?*) if [ -d "$RVP" ] && [ ! -L "$RVP" ]; then rm -rf -- "$RVP" && echo "run-tmp: removed"; fi ;; *) echo "[quality-gates] 실행 임시 폴더 기록이 qg-run. 폴더를 가리키지 않아 지우지 않았다 — ${RVP}" >&2 ;; esac; rm -f "$RD/run-tmp.txt"; fi
 "$QG/scripts/setup-qg.sh" --ensure --session-id "<session-id>" $ARGUMENTS || exit
 if grep -q '^## 판정$' "$RD/result.md" 2>/dev/null; then "$QG/scripts/setup-qg.sh" --session-id "<session-id>" $ARGUMENTS || exit; fi
-python3 -I -X utf8 "$QG/scripts/reclaim.py" sweep --repo "$TOP" || echo "[quality-gates] 남은 자리를 거두지 못했다 — 계속한다" >&2
 bash "$QG/scripts/e2e-state.sh" stop --dir "$RD"; echo "preflight-stop rc=$?"
 rm -f "$RD/differential.yaml" "$RD/differential-not-counted.md" "$RD/verdict.out" "$RD/intent.md" "$RD/topic-scope.txt" "$RD/range-scope.txt" "$RD/review-tree.txt" "$RD/run-tmp.txt" "$RD/comment-head.md" "$RD/comment.md" "$RD/publish.out" "$RD/publish.err" "$RD/publish-at.txt" "$RD/e2e-record.md" "$RD/e2e-flip.md" "$RD/e2e-evidence.tsv" "$RD/e2e-cmd.txt" "$RD/e2e-gate.txt" "$RD/e2e-before.txt" "$RD/e2e-after.txt" "$RD/findings-pre-merge.yaml" "$RD/suite-overlap.txt"
-( cd "$RD" && find . ! -name . -prune -type f -name 'review-i*' -exec rm -f {} + )
+( cd "$RD" && find . ! -name . -prune -type f -name 'review-i*' -exec rm -f {} + ) || exit
+python3 -I -X utf8 "$QG/scripts/reclaim.py" sweep --repo "$TOP" || echo "[quality-gates] 남은 자리를 거두지 못했다 — 계속한다" >&2
 ```
 
 `--ensure` keeps this session's folder `.claude/quality-gates/<session-id>/` when an earlier
