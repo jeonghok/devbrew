@@ -681,9 +681,9 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
         self.assertEqual(firsts.count("end"), 1)
         self.assertEqual(lines[-1].split("\t")[0], "end")
         targets = self.target_lines(lines)
-        self.assertEqual(len(targets), 3 + 3 + NODE)
+        self.assertEqual(len(targets), 3 + 2 + NODE)
         self.assertEqual(sorted(l.split("\t")[1] for l in targets),
-                         sorted(["sh"] * 3 + ["py"] * 3 + ["node"] * NODE))
+                         sorted(["sh"] * 3 + ["py"] * 2 + ["node"] * NODE))
         for l in targets:
             cols = l.split("\t")
             if cols[1] == "sh" and cols[2] == "shared/tests/test_slow.sh":
@@ -864,7 +864,7 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
         self.assertEqual(lines[0], "start\t?\t?\t" + repo)
         self.assertEqual(lines[-1], "end\t?\t?")
         targets = self.target_lines(lines)
-        self.assertEqual(len(targets), 2 + 2)
+        self.assertEqual(len(targets), 1 + 2)
         for l in targets:
             cols = l.split("\t")
             self.assertEqual((cols[0], cols[3]), ("?", "?"), l)
@@ -896,7 +896,7 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
         rc, out, err = self.run_all(repo, {"SUITE_TIMING_FILE": self.out_file()})
         self.assertEqual((rc, out), without[:2])
         self.assertEqual([l for l in err.split("\n") if l.startswith("run_unittest_dir:")],
-                         [line] * 3)
+                         [line] * 2)
 
     def test_only_end_line_write_fails_still_notes_once(self):
         path = self.out_file()
@@ -908,7 +908,7 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
             "    n = int(open(%r).read()) + 1\n"
             "open(%r, 'w').write(str(n))\n"
             "print('%%d.000 0' %% n)\n"
-            "if n == 6:\n"
+            "if n == 5:\n"
             "    os.remove(%r)\n"
             "    os.mkdir(%r)\n" % (counter, counter, counter, path, path))
         repo = self.stamp_fails_repo(fake)

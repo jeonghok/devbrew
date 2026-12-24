@@ -162,6 +162,44 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
         self.assertIn(DETAIL % ("shared/tests/test_ro.sh", "1개: ro"), err)
         self.assertEqual(self.outer_target_dirs(), [])
 
+    def test_unreadable_target_tmpdir_fails(self):
+        repo = self.make_repo({
+            "shared/tests/test_gone.sh": 'rm -rf "${TMPDIR%/}"\n',
+            "shared/tests/test_lock.sh": 'touch "$TMPDIR/x"; chmod 000 "${TMPDIR%/}"\n',
+        })
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out), (1, "".join(
+            "FAILED shared/tests/%s: 대상 임시 폴더를 읽지 못했다(지웠거나 잠갔다)\n" % n
+            for n in ("test_gone.sh", "test_lock.sh"))))
+        self.assertEqual(self.outer_target_dirs(), [])
+
+    def test_no_targets_fails_full_run_only(self):
+        only = os.path.join(self.tmp, "only.txt")
+        with open(only, "w", encoding="utf-8") as fh:
+            fh.write("shared/tests/test_gone.sh: x\n")
+        for files in ({}, {"plugins/p/tests/readme.txt": "x\n", "shared/tests/readme.txt": "x\n"}):
+            repo = self.make_repo(files)
+            rc, out, err = self.run_all(repo)
+            self.assertEqual((rc, out), (1, "FAILED tools/suite/run-all.sh: 돌릴 테스트를 하나도 찾지 못했다\n"))
+            rc, out, err = self.run_all(repo, {"SUITE_ONLY_FAILED_FILE": only})
+            self.assertEqual((rc, out), (0, ""))
+
+    def test_python_tests_only_in_subpackage_still_run(self):
+        repo = self.make_repo({
+            "plugins/p/tests/sub/__init__.py": "",
+            "plugins/p/tests/sub/test_deep.py":
+                "import unittest\n\n\nclass D(unittest.TestCase):\n    def test_1(self): self.fail('deep')\n",
+        })
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out.count("FAILED plugins/p/tests")), (1, 1), out)
+
+    def test_korean_awk_same_in_utf8_locale(self):
+        repo = self.make_repo({"shared/tests/test_awk.sh":
+                               'n="$(printf "## 가나\\n## 다라\\n" | awk \'$0 == "## 가나"\' | wc -l | tr -d " ")"\n'
+                               '[ "$n" = 1 ] || { echo "  ✗ awk $n"; exit 1; }\n'})
+        rc, out, err = self.run_all(repo, {"LC_ALL": "en_US.UTF-8"})
+        self.assertEqual((rc, out), (0, ""))
+
 
 if __name__ == "__main__":
     unittest.main()
