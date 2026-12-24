@@ -39,7 +39,7 @@ import roadmap_status  # noqa: E402
 import team_layout  # noqa: E402
 import user_words_model as M  # noqa: E402
 from dataclasses import replace  # noqa: E402
-from roadmap_model import Unreadable, field_list, frontmatter, regular_text, unquote  # noqa: E402
+from roadmap_model import Unreadable, field_list, field_text, frontmatter, regular_text, unquote  # noqa: E402
 from seed_review_log import one_line  # noqa: E402
 from state_path import inside_root, state_root  # noqa: E402
 
@@ -196,7 +196,7 @@ def known_keys(root, roadmap: str) -> set:
     text, why = (None, why) if data is None else _text(data)
     if why:
         raise L.Fail(3, "열쇠 목록을 읽지 못했다 — %s" % why)
-    return {line for line in (text or "").split() if re.fullmatch(r"[0-9a-f]{64}", line)}
+    return {line for line in (text or "").split("\n") if re.fullmatch(r"[0-9a-f]{64}", line)}
 
 
 def remember(root, roadmap: str, items) -> None:
@@ -539,24 +539,28 @@ def _spec_text(top, path: str) -> str:
     return text
 
 
-def _said_keys(place: Place) -> tuple:
-    """(작업 트리의 하신 말 파일에서 읽은 열쇠, 다 읽지 못한 까닭 | 빈 값). 다른 에픽에 보낼 항목은 설계 리뷰가 이 설계의 요구로 읽지 않아 뺀다."""
+def _said_digests(place: Place) -> tuple:
+    """(작업 트리의 하신 말 파일에서 읽은 항목의 `item_digest`, 다 읽지 못한 까닭 | 빈 값). 다른 에픽에 보낼 항목은 설계 리뷰가 이 설계의 요구로 읽지 않아 뺀다."""
     data, why = _read_disk(place.top, place.said())
     text, why = _text(data) if data is not None else (None, why)
     if text is None:
         return set(), why
     parsed = M.parse_file(text)
-    return {M.item_key(item) for _header, item in parsed.items if item.to in ("", place.epic)}, " · ".join(parsed.problems)
+    return {M.item_digest(item) for _header, item in parsed.items if item.to in ("", place.epic)}, " · ".join(parsed.problems)
 
 
-def _spec_left(place: Place, entries: list, rows: list, spec: str) -> tuple:
+def _spec_left(place: Place, entries: list, src: Sources, spec: str) -> tuple:
     """`--spec` 이면 더 보는 것 → (남은 것, 이름마다 수). 설계 리뷰는 작업 트리의 하신 말 파일만 읽으므로, 표의 말이 거기 있어야 한다."""
-    later = any(row.rid.startswith("U-") for row in [e.row for e in entries] + rows)
+    later = any(row.rid.startswith("U-") for row in [e.row for e in entries] + src.rows)
     exists = os.path.lexists(str(place.top / place.said()))
     left, counts = M.spec_problems(entries, spec, place.said() if later or exists else M.NO_WORDS, place.table())
-    keys, why = _said_keys(place)
-    left += ["%s — %s" % (e.row.rid, "하신 말 파일을 다 읽지 못했고, 읽은 데에는 이 말이 없다" if why else "하신 말 파일에 아직 없다: " + place.said())
-             for e in entries if e.row.rid.startswith("U-") and e.row.rid.partition("#")[0] not in keys]
+    kept, unread = _said_digests(place)
+    for rid in [e.row.rid for e in entries if e.row.rid.startswith("U-")]:
+        item = src.trusted_items.get(rid.partition("#")[0])
+        if item is None:
+            left.append("%s — 지금 이 에픽의 하신 말로 읽히지 않아, 하신 말 파일에 있는지 견주지 못했다" % rid)
+        elif M.item_digest(item) not in kept:
+            left.append("%s — %s" % (rid, "하신 말 파일을 다 읽지 못했고, 읽은 데에는 이 말이 없다" if unread else "하신 말 파일에 아직 없다: " + place.said()))
     return left, counts
 
 
@@ -570,7 +574,7 @@ def c_check(a) -> int:
     left = M.table_problems(old.entries, src.rows, [b["id"] for b in report["blocks"] if b["id"] != place.epic])
     counts = ""
     if spec is not None:
-        more, outside = _spec_left(place, old.entries, src.rows, spec)
+        more, outside = _spec_left(place, old.entries, src, spec)
         left += more
         counts = "".join(" · 「%s」 %d개" % pair for pair in outside)
     unread = M.merge_unread(old.unread, src.unread)
@@ -579,6 +583,13 @@ def c_check(a) -> int:
           % (place.epic, len(old.entries), len(left), len(src.unverified), len(unread), read, counts),
           ("남은 것", left), ("읽지 못한 출처", _unread_lines(unread)), ("알림", notices + src.notices))
     return 3 if read < len(unread) else 1 if left else 0
+
+
+def _listed_specs(block: dict) -> list:
+    """로드맵이 경로로 적어 둔 설계문서 — `roadmap_status.find_specs` 는 이 가운데 읽을 수 있는지 모르는 것을 말없이 뺀다."""
+    if "산출물" in block["fields"]:
+        return field_list(block["fields"]["산출물"])
+    return [field_text(block["fields"]["spec"]).strip().strip("`")] if block["kind"] == "branch" else []
 
 
 def design_state(root, roadmap: str, epic: str, report: Optional[dict] = None) -> Tuple[str, str]:
@@ -604,6 +615,9 @@ def design_state(root, roadmap: str, epic: str, report: Optional[dict] = None) -
         if when:
             return "끝남", "%s 승인 — %s(%s)" % (when, " · ".join(specs), label)
         unread += ["%s: %s" % (label, why)] if why else []
+        for path in dict.fromkeys(specs + _listed_specs(parsed)) if tree else ():
+            if not git.absent(tree, path) and git.blob(tree, path) is None:
+                unread.append("%s: 설계문서를 읽지 못했다 — %s" % (label, path))
     unread += git.failures
     return ("모름", " · ".join(unread)) if unread else ("진행", basis)
 
@@ -654,7 +668,7 @@ def _to_said_file(place: Place, own: str, item: M.Item) -> tuple:
     item = replace(item, to="" if own == place.epic else place.epic)
     old = M.parse_file(text) if text is not None else M.ParsedFile(own, place.roadmap, "", [], [])
     problems = list(old.problems)
-    if (old.epic, old.roadmap) != (own, place.roadmap):
+    if M.BAD_HEAD not in problems and (old.epic, old.roadmap) != (own, place.roadmap):
         problems.append("머리말의 에픽과 로드맵이 이 자리의 것과 다르다: %s · %s" % (old.epic, old.roadmap))
     try:
         new = M.render_file(own, place.roadmap, [item]) if text is None else M.append_items(text, [item])

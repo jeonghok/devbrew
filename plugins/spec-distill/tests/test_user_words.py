@@ -888,7 +888,8 @@ class ListLegacy(Repo):
         self.assertEqual(U.known_keys(self.w, RM), {full})
         keys = L.mpath(self.w, RM).parent / "said-keys.txt"
         self.assertEqual(keys.read_text(encoding="utf-8").split(), [full])
-        keys.write_text("\n".join([BASE_KEY, "U-" + BASE_KEY, full[:63], full + "0", "U-" + full, "g" * 64]) + "\n", encoding="utf-8")
+        keys.write_text("\n".join([BASE_KEY, "U-" + BASE_KEY, full[:63], full + "0", "U-" + full, "g" * 64, full + " 덧붙은 글",
+                                   "앞의 글 " + full, full + "\u2028" + full]) + "\n", encoding="utf-8")
         self.assertEqual(U.known_keys(self.w, RM), set())
 
     def test_line_ends_survive(self):
@@ -1280,6 +1281,20 @@ class Check(Repo):
         self.put(self.w, FOLDER + "E1.said.md", b"\xff\xfe")   # 읽지 못한 파일에 들었다고 치지 않는다
         self.assertEqual(sorted(self.check(3, *self.spec(*HEAD))), sorted(map(rid, (kept, pending, merged))))
 
+    def test_spec_words_are_matched_by_content(self):
+        """하신 말 파일에 여덟 글자 열쇠만 같은 다른 글이 있는 것은 그 말이 있는 것이 아니다."""
+        mine, other = said("한 말"), said("열쇠만 같은 글")
+        with same_key(mine, other):
+            self.pend("E1", mine)
+            self.mine(mine)
+            for item, rows in ((other, [rid(mine)]), (mine, [])):
+                with self.subTest(item.text):
+                    self.path().write_bytes(self.blank)
+                    self.put(self.w, *next(iter(self.file("E1", item).items())))
+                    self.run_list(rc=3 if rows else 0)
+                    self.fill(**dict({k: ("반영", "§1") for k in self.GOOD}, **{rid(mine).replace("#", "_"): ("반영", "§1")}))
+                    self.assertEqual(self.check(3 if rows else 0, *self.spec(*HEAD)), rows)
+
     def test_spec_words_kept_for_another_epic(self):
         """받을 에픽이 다른 항목은 설계 리뷰가 이 설계의 요구로 읽지 않는다."""
         item = said("둘 다에 관한 말")
@@ -1502,14 +1517,16 @@ class AddLegacy(Repo):
     def test_file_it_cannot_append_to(self):
         """덧붙이면 말이 묻히거나 다른 파일을 고치게 되는 자리 — 그대로 두고 3, 열쇠도 기억하지 않는다."""
         good = self.file("E1", said("있던 말"))[FOLDER + "E1.said.md"]
-        for name, data in (("닫히지 않은 펜스", good[:-len("~~~~\n")]), ("머리말 없음", good[good.index("### "):]), ("빈 파일", ""),
-                           ("UTF-8 이 아님", b"\xff\xfe")):
+        cut = good[:-len("~~~~\n")]
+        for name, data, more in (("닫히지 않은 펜스", cut, 1), ("머리말도 다름", cut.replace("epic: E1", "epic: E9"), 2),
+                                 ("머리말 없음", good[good.index("### "):], 0), ("빈 파일", "", 0), ("UTF-8 이 아님", b"\xff\xfe", 0)):
             with self.subTest(name):
                 path = self.put(self.w, FOLDER + "E1.said.md", data)
                 before = path.read_bytes()
                 out = self.add("E1", 3, "새 말", "--own", "E1", session=self.OTHER)
                 self.assertIn(str(path), out)
                 self.assertIn(str(self.t / "words.txt"), out)
+                self.assertEqual(len(re.findall(r"^- ", out, re.M)), more)   # 멈춘 까닭 말고 그 파일에 더 있는 문제
                 self.assertEqual(path.read_bytes(), before)
         target = self.put(self.t, "target.md", good)
         self.said_file().unlink()
@@ -1614,6 +1631,31 @@ class AddLegacy(Repo):
         blob = self.git(side, "rev-parse", at["draft"] + ":" + spec)
         (self.w / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
         self.assertEqual(self.state(local=at["draft"], trunk=none)[0], "모름")
+
+    def test_design_state_of_a_listed_document(self):
+        """로드맵이 경로로 적어 둔 설계문서 — 없다고 확인되지 않은 것과 읽지 못한 것은 「진행」 이 아니다."""
+        spec, e3 = DOCS + "specs/e3-design.md", block("E3", "이름", "feature/e3")
+        roadmap = (self.w / RM).read_text(encoding="utf-8")
+        for n, listed in enumerate((e3[:-1] + "- 산출물: %s\n\n" % spec,
+                                    e3[:-1].replace("E3.md", "없음") + "- spec: `%s`\n- 발화: S1\n- 항목: C1\n\n" % spec)):
+            side = self.worktree("side%d" % n)
+            self.commit(side, {RM: roadmap.replace(e3, listed)})
+            none, at = self.git(side, "rev-parse", "HEAD"), {}
+            for name, line in (("done", "- spec 승인 · 2026-12-10 · 승인한다"), ("draft", "- 2026-12-10 시작 %d" % n)):
+                self.commit(side, {spec: DESIGN_E3 % line})
+                at[name] = self.git(side, "rev-parse", "HEAD")
+            blob = self.git(side, "rev-parse", at["draft"] + ":" + spec)
+            stored = self.w / ".git" / "objects" / blob[:2] / blob[2:]
+
+            def state(name):
+                return self.state(local=at.get(name, none), trunk=none)[0]
+            with self.subTest(n):
+                self.assertEqual([state(name) for name in ("none", "draft", "done")], ["진행", "진행", "끝남"])
+                stored.chmod(0o644)
+                stored.write_bytes(b"broken")
+                self.assertEqual(state("draft"), "모름")
+                stored.unlink()
+                self.assertEqual(state("draft"), "모름")
 
     def test_design_state_is_told(self):
         self.ledger("claim")
