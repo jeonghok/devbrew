@@ -135,7 +135,7 @@ class Sources(NamedTuple):
     orphans: List[str]
     notices: List[str]
     keys_read: bool = True                        # 열쇠 목록을 읽었나 — 아니면 `unverified` 는 모르는 것이다
-    left: Tuple[str, ...] = ()                    # 로드맵에 없는 에픽이면, `move` 를 기다리는 하신 말
+    left: Tuple[str, ...] = ()                    # 없어진 에픽이면, `move` 를 기다리는 하신 말
 
 
 # ── 읽기 ─────────────────────────────────────────────────────────────────────
@@ -541,6 +541,7 @@ def read_sources(place: Place, report: Optional[dict] = None) -> Sources:
     top, roadmap, epic = place.top, place.roadmap, place.epic
     report = report or L._status(top, roadmap)
     epics = [b["id"] for b in report["blocks"]]
+    living = list(dict.fromkeys(epics + _epics(place, report)))
     default = _default_branch(top)
     heard, notices = _Heard(place), []
     rows = _statements(place, default[0], L._block(report, epic), heard.unread, notices) if epic in epics else []
@@ -568,7 +569,7 @@ def read_sources(place: Place, report: Optional[dict] = None) -> Sources:
     count = "세지 못했다" if handoffs is None else "%d개" % sum(1 for h in handoffs if h.get("receiver") == epic)
     reference += ["### 받는 넘김", "", "- %s — `control_plane.py show %s %s`" % (count, roadmap, epic)]
     return Sources(rows, items, unverified, reference, _shown(heard.unread), heard.orphans(epics, trusted), notices, keys_read,
-                   () if epic in epics else tuple(heard.describe(epic, d) for d, _holders in heard.left(epic, epics) if d in trusted))
+                   tuple(heard.describe(epic, d) for d, _holders in heard.left(epic, living) if d in trusted) if epic not in living else ())
 
 
 # ── 명령 ─────────────────────────────────────────────────────────────────────
@@ -634,14 +635,18 @@ def _start(a, gone: bool = False) -> tuple:
     top = _top(a.worktree)
     notices = _fetch(top)
     report = L._status(top, a.roadmap)
+    place = Place(top, report.get("roadmap") or a.roadmap, a.epic or "", report.get("layout"))
     if a.epic is not None and not (gone and BLOCK_ID_RE.fullmatch(a.epic)):
+        if all(b["id"] != a.epic for b in report["blocks"]) and a.epic in _epics(place, report):
+            raise L.Fail(2, "에픽 %s 는 이 작업 트리의 로드맵에만 있다 — 기본 브랜치의 로드맵에 있는 에픽만 받는다" % a.epic)
         L._block(report, a.epic)
-    return Place(top, report.get("roadmap") or a.roadmap, a.epic or "", report.get("layout")), report, notices
+    return place, report, notices
 
 
 def _words_left(place: Place, report: dict, src: Sources) -> bool:
-    """로드맵에 없지만 하신 말 파일이나 말이 남은 에픽인가. 둘 다 없으면 틀린 에픽이라 Fail(2)."""
-    if any(b["id"] == place.epic for b in report["blocks"]):
+    """없어졌지만 하신 말 파일이나 말이 남은 에픽인가. 둘 다 없으면 틀린 에픽이라 Fail(2). 이 작업 트리의
+    로드맵에만 있는 에픽은 재분해가 아직 머지되지 않은 새 에픽일 수 있어 없어진 것으로 치지 않는다."""
+    if place.epic in [b["id"] for b in report["blocks"]] + _epics(place, report):
         return False
     if not (src.trusted_items or src.unverified or os.path.lexists(str(place.top / place.said()))):
         L._block(report, place.epic)

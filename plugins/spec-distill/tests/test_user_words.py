@@ -2549,6 +2549,36 @@ class DropMove(Words):
         self.push()
         self.assertNotIn("- E1 ", self.run_list("E7", status=True))
 
+    def test_epic_only_in_the_worktree_roadmap(self):
+        """재분해한 PR 이 머지되기 전의 새 에픽은 없어진 에픽이 아니다 — `post` 는 여느 때처럼 올리고, 방금 옮긴 말을 다시 옮기라고 하지 않는다."""
+        filed, waiting, later, foreign = said("파일의 말"), said("쌓인 말"), said("옮긴 뒤에 온 말"), said("남의 말")
+        self.commit(self.w, self.file("E1", filed))
+        self.pend("E1", waiting)
+        self.mine(filed, waiting, later)
+        self.redecompose()
+        self.move(0, rest="E7")
+        for item in (later, foreign):
+            self.pend("E7", item)
+        out = self.post(epic="E7")
+        self.assertCountEqual(self.items("E7"), [filed, waiting, later])
+        for wrong in ("로드맵에 없", "`move`"):
+            self.assertNotIn(wrong, out)
+        self.assertNotIn("로드맵에 없", self.call("list", "E7", 2))
+        self.assertNotIn("로드맵에 없", self.call("add", "E7", 2, "--confirm", "U-00000000"))
+        self.call("add", "E7", 0, "--confirm", M.item_key(foreign))
+
+    def test_removed_epic_whose_words_went_to_a_new_epic(self):
+        """없어진 에픽에 늦게 온 말을, 아직 이 작업 트리의 로드맵에만 있는 에픽으로 옮겼다 — `post` 가 그 말을 다시 옮기라고 하지 않는다."""
+        one, late = said("하나"), said("늦게 온 말")
+        self.leave(one)
+        self.git(self.w, "merge", "-q", "trunk")
+        self.put(self.w, *next(iter(self.file("E1", one, late, moved_to="E7").items())))
+        self.mine(late)
+        self.assertIn(M.item_key(late), self.call("post", "E1", 0, status=True))
+        self.put(self.w, RM, roadmap_text("견본", "".join(block(e, "이름", "feature/" + e.lower()) for e in ("E3", "E11", "E7", "E8", "E9"))))
+        self.call("move", "", 0, "--session", SID, "--from", "E1", "--to", M.item_key(late) + "=E9", status=True)
+        self.assertNotIn(M.item_key(late), self.call("post", "E1", 0, status=True))
+
     def test_epic_that_left_the_roadmap(self):
         """쌓인 말만 남았으면 파일을 만들지 않고 그 말을 낸다. 파일도 말도 없으면 틀린 에픽이다."""
         waiting = said("쌓인 말")
