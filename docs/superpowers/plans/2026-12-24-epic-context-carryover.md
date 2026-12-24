@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - `SD` = `plugins/spec-distill`. 따로 적지 않은 경로는 레포 루트 기준이다.
-- 구현은 PR #507 과 single-spec-conductor 의 다음 PR(`feature/single-spec-conductor-entry`)이 모두 머지된 뒤 시작한다(Task 0). 이 계획의 레포 사실은 2026-12-24 의 main(`ceabeaf0f` 로 합친 것)에서 읽었다. 두 PR 이 같은 파일을 고치므로 줄 번호가 아니라 글자로 자리를 찾는다.
+- Task 1–9 는 PR #507 과 single-spec-conductor 의 다음 PR(`feature/single-spec-conductor-entry`)의 머지를 기다리지 않고 지금 한다(사용자 2026-12-24 「그래」). 두 PR 과 고칠 파일이 겹치지 않는다. Task 10 부터는 두 PR 이 모두 머지된 뒤에 한다(Task 0). 이 계획의 레포 사실은 2026-12-24 의 main(`ceabeaf0f` 로 합친 것)에서 읽었다. 두 PR 이 같은 파일을 고치므로 줄 번호가 아니라 글자로 자리를 찾는다.
 - PR 은 둘이다. PR 1 은 Task 0–13, PR 2 는 Task 14–15.
 - `conductor_ledger.py` · `team_files.py` · `team_status.py` · `section6.py` · `brief_body.py` 는 고치지 않고 부르기만 한다. 막히면 멈추고 리더에게 알린다.
 - 스크립트 출력에는 확인한 사실만 담는다. 읽지 못한 것은 자리와 이유를 함께 낸다.
@@ -62,6 +62,8 @@
 # PR 1
 
 ### Task 0: 시작 조건 (리더가 직접)
+
+Step 1 · 2 · 4 · 5 는 Task 10 을 시작하기 전에 본다. Step 3 · 6 은 Task 1 앞에 한 번(2026-12-24, `ecd15400a` 로 main 을 합치고 확인함 — 이름이 모두 그대로다), Task 10 앞에 한 번 더 한다. 둘째에는 main 을 합친 뒤 Task 1–9 의 테스트를 다시 돌린다.
 
 - [ ] **Step 1:** `gh pr view 507 --json state,mergedAt` 이 `MERGED` 인지 본다. 아니면 시작하지 않는다.
 - [ ] **Step 2:** `gh pr list --state all --head feature/single-spec-conductor-entry --json number,state` 가 `MERGED` 인지 본다. 아직이거나 PR 이 열리지 않았으면 기다린다(사용자가 2026-12-24 에 그쪽을 먼저로 정함). 머지 없이 닫혔으면 사용자에게 묻는다.
