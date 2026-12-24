@@ -27,8 +27,8 @@ done
 # ── 2. 플러그인마다 의존 목록이 있고, 행이 정해진 이름이다 ──
 expected_names() {
   case "$1" in
-    spec-distill)  echo "python PyYAML git gh superpowers quality-gates herdr-core" ;;
-    quality-gates) echo "python git gh pr-review-toolkit" ;;
+    spec-distill)  echo "python python-hook PyYAML git gh superpowers quality-gates herdr-core" ;;
+    quality-gates) echo "python python-hook git gh pr-review-toolkit" ;;
     project-init)  echo "python python-hook" ;;
   esac
 }
