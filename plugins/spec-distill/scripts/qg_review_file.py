@@ -58,7 +58,7 @@ HANDLINGS = (NO_HANDLING, FIXED, REBUTTED, UNTOUCHED, UNTOUCHED_NO_FILE, UNTOUCH
              RETURNED_AGAIN, USER_LEFT, NO_REVIEW)
 
 RETURN_MOVED = ("옮김", "아직", "처리 파일 없이 끝남", "옮겼으나 범위 밖 커밋")
-ASK_KINDS = ("지적 목록을 얻지 못함", "고치지 않은 막는 지적", "두 번까지", "담당자가 옮긴 질문")
+ASK_KINDS = ("지적 목록을 얻지 못함", "고치지 않은 막는 지적", "두 번까지", "담당자가 옮긴 질문", "급한 배포")
 FINDING_KINDS = ("막는 지적", "새로 깨진 테스트", "고른 제안", "되올린 지적")
 RESULT_KINDS = ("", "얻음", "얻지 못함", "리뷰할 것 없음")
 
@@ -131,7 +131,7 @@ class Answer:
     answer: str
     at: str                 # 적은 때
     answer_text: str = ""   # 답 원문(여러 줄)
-    question: str = ""      # 답을 적을 때 물을 것에서 옮긴 질문 글(여러 줄) — `render` 의 답 줄이 싣는다
+    question: str = ""      # 답을 적을 때 물을 것에서 옮긴 질문 글(여러 줄, 「급한 배포」 는 스크립트가 지은 글) — `render` 의 답 줄이 싣는다
 
 
 @dataclass

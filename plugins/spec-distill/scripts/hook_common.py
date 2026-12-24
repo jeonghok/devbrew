@@ -5,8 +5,8 @@
 `${CLAUDE_PLUGIN_ROOT}/scripts/` 다. `copy-of` 마커도 사본 동일성 검사도 붙지 않는다 —
 지킬 두 번째 파일이 없다.
 
-소비자: 훅이 없어진 뒤(6.0.0) 남은 소비자는 `brief_review_state.py` 하나다 — `_yaml_scalar` 을
-쓴다(census #45의 spec-distill 부분).
+소비자: `brief_review_state.py` 하나다 — `_yaml_scalar` 을 쓴다(census #45의 spec-distill 부분).
+압축 직후 알림 훅(`hooks/session-progress-notice.py`)은 이 파일을 쓰지 않는다.
 
 **담지 않는 것** — `resolve_session_id` / `state_root`(`state_path.py` 소유).
 """

@@ -37,10 +37,10 @@ Brewing better dev tools for Claude Code.
 
 devbrew의 **훅**은 PATH 의 Python 3 로 돕니다.
 
-Python 을 찾지 못한 머신에서 훅은 **막지 않고 건너뜁니다**. 그 사실을 알리는 세션 시작 안내는 `SessionStart`
-훅 자리에서만 나가는데, quality-gates 10.0.0 이 그 마지막 자리를 지워 **지금 devbrew 에는 그 자리가
-없습니다** — Python 을 찾지 못하면 훅은 안내 없이 건너뜁니다. 해석기의 안내 경로는 남아 있어 `SessionStart`
-훅이 다시 생기면 그 자리에서 나갑니다.
+Python 을 찾지 못한 머신에서 훅은 **막지 않고 건너뜁니다**. 그 사실을 알리는 안내는 `SessionStart`
+훅 자리에서만 나가고, 지금 그 자리는 spec-distill 과 quality-gates 의 압축 직후 훅입니다. 그래서 안내는
+세션을 열 때가 아니라 대화가 압축된 뒤에 나오고, 둘 다 깔았으면 두 플러그인에서 저마다 나옵니다.
+project-init 만 깔았으면 그 자리가 없어 훅은 안내 없이 건너뜁니다.
 `$DEVBREW_PYTHON`으로 인터프리터를 직접 지정할 수 있습니다. 스킬·커맨드가 Bash로 부르는
 자리는 이 해석의 범위 밖이라 여전히 사용자의 `python3`를 집습니다.
 
