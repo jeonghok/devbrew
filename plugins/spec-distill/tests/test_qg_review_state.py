@@ -693,6 +693,13 @@ class TestQgReviewState(unittest.TestCase):
                 text = [a.text for a in rv.asks if a.kind == ASK_KIND_TWO][0]
                 self.assertIn("새로 깨진 테스트 2개", text)
                 self.assertEqual("머지 준비" in text, offers, text)
+        with self.subTest(case="깨진 테스트뿐인 질문이 뜬 뒤 지적을 되올린다"):  # 바로 위의 「깨진 테스트뿐」 상태에서 잇는다
+            rv, _lines = self.recorded([{"kind": "pick", "text": "되올림", "from_order": 3, "pick_kind": "되올린 지적"}])
+            self.assertEqual([a.id for a in rv.asks], ["q-cap"])
+            self.assertIn("머지 준비", rv.asks[0].text)
+            self.assertIn("새로 깨진 테스트 2개", rv.asks[0].text)
+            rv, _lines = self.recorded([item_answer("q-cap", ASK_KIND_TWO, LEAVE)])
+            self.assertEqual([f.handling for f in rv.blocking], ["처리 없음", "처리 없음", "사용자가 남김"])
         with self.subTest(case="상한 안 — 좁은 재리뷰 첫째"):
             self.setUp()
             c2 = self.code()
@@ -937,6 +944,7 @@ class TestQgReviewState(unittest.TestCase):
         self.assertEqual((rv.stage, [(a.kind, a.id) for a in rv.asks]), ("돌아옴", [(ASK_KIND_TWO, "q-cap")]))
         rv, _lines = self.recorded([dict(pick, text="둘째 제안")])
         self.assertEqual([a.kind for a in rv.asks], [ASK_KIND_TWO])  # 두 번 적지 않는다
+        self.assertIn("되올린 지적 2개", rv.asks[0].text)  # 떠 있던 질문의 글도 지금 수로 바뀐다
         lines = self.refused(self.record([{"kind": "return", "worker": "impl-w1",
                                            "handling_file": self.handling_file(1)}]))
         self.assertIn("물을 것", lines[0])  # 「두 번까지」 의 답 전에는 돌려보내지 않는다
@@ -1645,6 +1653,13 @@ class TestQgReviewState(unittest.TestCase):
                        {"kind": "handling", "finding": 1, "value": "고친 커밋 " + fix}])
         rv, _lines = self.recorded([item_answer("q-cap", ASK_KIND_TWO, LEAVE)])
         self.assertEqual((rv.close_reason, rv.blocking[0].handling), ("재리뷰로 이어짐", "고친 커밋 " + fix))
+        with self.subTest(case="담당자가 반박으로 돌려준 깨진 테스트뿐"):
+            self.setUp()
+            folder = self.at_cap_last(stage="돌아옴", blocking=[broken(handling="반박 — 흔들리는 테스트다")],
+                                      asks=[ask(ASK_KIND_TWO, "q-cap")])
+            before = self.state_bytes(folder)
+            self.refused(self.record([item_answer("q-cap", ASK_KIND_TWO, LEAVE)]))
+            self.assertEqual(self.state_bytes(folder), before)
 
     def test_urgent_refused_without_writing(self):
         one = [finding("지적 1")]

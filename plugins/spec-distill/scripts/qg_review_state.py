@@ -894,10 +894,16 @@ class Recorder:
         origin = "" if item["from_order"] == rv.order else str(item["from_order"])
         rv.blocking.append(F.Finding(kind=item["pick_kind"], text=item["text"], from_review=origin))
         if counted_rechecks(self.reviews) >= cap(self.reviews):
-            count = sum(1 for f in rv.blocking if f.kind in PICK_KINDS and _open(f.handling))
-            _add_ask(rv, ASK_TWO_MAX, ASK_TWO_MAX_ID,
-                     "세는 재리뷰가 상한(%d)에 닿았는데 고른 제안 · 되올린 지적 %d개를 돌려보내야 한다 — "
-                     "한 번 더 돌려보낼지, 남은 지적을 적고 머지 준비로 갈지" % (cap(self.reviews), count))
+            todo = [f for f in rv.blocking if _open(f.handling)]
+            if all(f.kind in PICK_KINDS for f in todo):
+                text = ("세는 재리뷰가 상한(%d)에 닿았는데 고른 제안 · 되올린 지적 %d개를 돌려보내야 한다 — "
+                        "한 번 더 돌려보낼지, 남은 지적을 적고 머지 준비로 갈지" % (cap(self.reviews), len(todo)))
+            else:
+                text = _two_max_text(cap(self.reviews), todo)
+            _add_ask(rv, ASK_TWO_MAX, ASK_TWO_MAX_ID, text)
+            for a in rv.asks:  # 이미 떠 있던 질문이면 글을 지금의 막는 지적에 맞춘다
+                if a.kind == ASK_TWO_MAX:
+                    a.text = text
 
     def worker_ask(self, item: dict) -> None:
         rv = self.review
