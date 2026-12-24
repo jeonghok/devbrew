@@ -43,7 +43,13 @@ restore_active_detector() {
     fi
   fi
 }
-trap 'rm -rf "$SCRATCH"' EXIT
+# 가짜 `hc` 는 창을 모른다고만 답해, 진짜 `start` 가 만든 전용 임시 폴더가 /tmp 에 남는다 — 실행 기록에서 찾아 지운다
+cleanup() {
+  find "$SCRATCH" -name 'run-*.json' -exec python3 -I -c 'import json, shutil, sys
+for path in sys.argv[1:]: shutil.rmtree(json.load(open(path, encoding="utf-8"))["tmp"], ignore_errors=True)' {} +
+  rm -rf "$SCRATCH"
+}
+trap cleanup EXIT
 obs_setup "$SCRATCH"
 # 창을 띄우는 명령의 자리표 — 있기만 하면 `start` 가 codex 를 부르는 데까지 간다. 띄우기는 거절한다.
 printf '#!/bin/sh\necho "{\\"error\\":{\\"kind\\":\\"not_found\\"}}"; exit 1\n' > "$OBS_MOCKBIN/hc"; chmod +x "$OBS_MOCKBIN/hc"
