@@ -284,7 +284,9 @@ class Statements(unittest.TestCase):
         """펜스 밖에 절 제목이 또 나오면 메모 속 글이 원문으로, 원문이 메모로 읽힌다 — 빼지 않고 모두 표시한다."""
         text = record([("질문1", "추천 수락")], "yes")
         cases = {"메모가 옛 기록을 옮김": (text + "\n## 원문\n~~~\n남의 옛 원문\n~~~", "남의 옛 원문"),
-                 "답 속의 짧은 펜스": (text.replace("yes", "yes\n~~~\n## 모델의 메모\n~~~\n끝말"), "끝말")}
+                 "답 속의 짧은 펜스": (text.replace("yes", "yes\n~~~\n## 모델의 메모\n~~~\n끝말"), "끝말"),
+                 "펜스가 문답 제목을 삼킴": (text.replace("너무 크다", "너무 크다\n~~~py\nx = 1\n~~~").replace("yes", "yes\n~~~\n끝말"),
+                                  "- 답: [추천 수락]")}
         for name, (broken, line) in cases.items():
             with self.subTest(name):
                 rows, problems = M.statement_rows(section(loaded("최초 요청", broken)), "E2.md")
@@ -321,6 +323,39 @@ class Statements(unittest.TestCase):
         self.assertEqual([(r.rid, r.text, r.mark) for r in rows[1:]],
                          [("S2#1", "선택 (R1 — 어디까지 옮길까): 전부 옮긴다", ""), ("S3#1", "1, 2이고", ""), ("S3#2", "3은 > 모르겠네", ""),
                           ("S4#1", "<플러그인> 은", ""), ("S4#2", "> 인용한 줄", ""), ("S4#3", "가 > 나", "")])
+
+    def test_text_before_first_item_is_reported(self):
+        """어느 항목의 글인지 알 수 없어 줄로 싣지 않고 자리를 알린다. 틀이 두는 안내 두 줄은 알리지 않는다."""
+        note = "> **첫 칸 읽는 법** — 첫 칸은 의도 맞추기 기록 전문이다."
+        rows, problems = M.statement_rows(section(note, "처음 한 말", "", "  > 더 한 말", "- **S1** 🗣 최초 요청:\n  > 요청"), "E2.md")
+        self.assertEqual([r.text for r in rows], ["요청"])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("5 · 7째 줄", problems[0])
+
+    def test_text_under_refused_anchor_is_marked(self):
+        """번호를 읽지 못한 항목의 글이 앞 항목의 하신 말로 붙지 않는다."""
+        first, last = "- **S1** 🗣 최초 요청:\n  > 요청", "- **S4** 🗣 답:\n  > 네"
+        cases = {
+            "선택 뒤의 들여 쓴 앵커": ("- **S2** ☑ 선택 (범위):\n  > 전부\n - **S3** 🗣 R2 답:\n  > 아니다", "선택 (범위): 전부", "아니다"),
+            "모델의 추론": ("- **S2** 🗣 답:\n  > 좋다\n* **S3** ✎ 추론:\n  > 짐작", "좋다", "짐작"),
+            "태그가 든 앵커": ("- **S2** 🗣 답:\n  > 좋다\n- **S3** ✎ <b>추론</b>:\n  > 짐작", "좋다", "짐작"),
+        }
+        for name, (middle, kept, under) in cases.items():
+            with self.subTest(name):
+                rows, problems = M.statement_rows(section(first, middle, last), "E2.md")
+                self.assertEqual((rows[1].rid, rows[1].text, rows[1].mark), ("S2#1", kept, ""))
+                self.assertEqual([r.mark for r in rows[2:]], [M.WHO_UNKNOWN, M.WHO_UNKNOWN, ""])
+                self.assertEqual((rows[3].text, rows[4].rid), (under, "S4#1"))
+                self.assertEqual(len(problems), 1, problems)
+
+    def test_refused_line_in_own_anchor_or_fence(self):
+        for name, item in {"앵커 줄": "- **S2** ☑ 선택 **S3** 모델 글\n  > 전부",
+                           "펜스 안": "- **S2** 🗣 발화:\n~~~~\n앞\n - **S3** ✎ 추론\n뒤\n~~~~"}.items():
+            with self.subTest(name):
+                rows, problems = M.statement_rows(section("- **S1** 🗣 최초 요청:\n  > 요청", item), "E2.md")
+                self.assertEqual({r.mark for r in rows[1:]}, {M.WHO_UNKNOWN})
+                self.assertIn(item.split("\n")[-1 if name == "앵커 줄" else -2].strip(" >"), [r.text for r in rows])
+                self.assertEqual(len(problems), 1, problems)   # 닫힌 펜스를 닫히지 않았다고 알리지 않는다
 
     def test_unreadable_section_is_reported(self):
         cases = {

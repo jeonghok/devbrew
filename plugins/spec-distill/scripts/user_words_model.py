@@ -14,6 +14,7 @@ from typing import List, NamedTuple, Tuple
 
 import brief_body  # 같은 scripts 폴더
 import raw_source
+import record_source
 import section6
 import seed_provenance
 from seed_review_log import AUDIT_HEADINGS, one_line
@@ -265,6 +266,8 @@ MODEL_SHORTENED = "모델이 줄인 글"
 WHO_UNKNOWN = "누구의 글인지 가르지 못함"
 
 _QUOTE_RE = re.compile(r"^\s*> ?")
+# 첫 번호 항목 앞에 틀이 두는 안내 줄
+_NOTICES = ("> **출처 표기**", record_source.READ_NOTE.partition(" — ")[0])
 # framing 기록(`templates/interview-seed-audit-template.md`)
 _RECEIVED = "### 받은 글 — "
 _TYPED = "직접 친 글"
@@ -391,8 +394,8 @@ def _record_rows(lines: list) -> tuple:
     if parts is None:   # 어느 펜스가 어긋났는지 알 수 없어, 모델의 글이 원문 펜스 안에 들었을 수 있다
         return _marked(lines, WHO_UNKNOWN), ["기록 안에 닫히지 않은 펜스가 있다"]
     heads = [part.rstrip() for part in parts if isinstance(part, str) and part.rstrip() in _SECTIONS]
-    if heads != [h for h in _SECTIONS if h in heads]:   # 받은 글이나 메모 속의 제목이 절을 바꿨을 수 있다
-        return _marked(lines, WHO_UNKNOWN), ["기록의 절 제목이 겹치거나 차례가 다르다"]
+    if heads != list(_SECTIONS):   # 받은 글이나 메모 속의 제목이 절을 바꿨거나, 어긋난 펜스가 제목을 삼켰을 수 있다
+        return _marked(lines, WHO_UNKNOWN), ["기록의 절 제목 넷이 빠졌거나 겹치거나 차례가 다르다"]
     out, problems, section, asked, waiting = [], [], "", [], False
 
     def close_round():
@@ -472,10 +475,21 @@ def statement_rows(section6_text: str, source: str) -> Tuple[List[Row], List[str
     problems = ["§6 본문 %d째 줄: %s" % (n, brief_body.ANCHOR_REASON_TEXT[why]) for n, why in refused]
     if not items and not refused:
         problems.append("§6 에 번호 항목이 없다")
+    starts = [n for n, _, _ in brief_body.anchor_lines(body)[0]]   # `items` 와 같은 차례
+    refused_at = {n for n, _ in refused}
+    stray = [str(n) for n, line in enumerate(brief_body.split_lines(body), 1)
+             if n < min(starts, default=n + 1) and line.strip() and n not in refused_at and not line.startswith(_NOTICES)]
+    if stray:
+        problems.append("§6 본문 %s째 줄: 첫 번호 항목 앞의 글이라 어느 항목의 글인지 가르지 못한다" % " · ".join(stray))
     rows = []
-    for sid, rest, following in items:
-        found, why = _item_rows(sid, rest, following)
-        problems += ["%s: %s" % (sid, w) for w in why or ([] if found else ["실린 글이 없다"])]
+    for start, (sid, rest, following) in zip(starts, items):
+        cut = min((n - start for n in refused_at if start <= n <= start + len(following)), default=None)
+        if cut is None:
+            found, why = _item_rows(sid, rest, following)
+            problems += ["%s: %s" % (sid, w) for w in why or ([] if found else ["실린 글이 없다"])]
+        else:   # 거부된 줄이 다른 항목의 머리일 수 있어, 거기부터는 이 항목의 글로 치지 않는다
+            found = _item_rows(sid, rest, following[:cut - 1])[0] if cut else _marked([rest], WHO_UNKNOWN)
+            found += _marked([_QUOTE_RE.sub("", line) for line in following[max(cut - 1, 0):]], WHO_UNKNOWN)
         rows += [Row("%s#%d" % (sid, n), source, text, mark) for n, (text, mark) in enumerate(found, 1)]
     return rows, problems
 
