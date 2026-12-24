@@ -29,7 +29,7 @@ quality-gates 가 판정 보고 · 질문 · 알림 · PR 댓글의 글자와 �
 
 ## Non-goals
 
-- 지휘 문서(E8) · 앞단 skill(E9) · 문서 리뷰와 로드맵 skill(E10)의 화면 글. 예외는 `qg-review.md` 의 한 구절이다(§3 — 걷는 칸을 읽는다).
+- 지휘 문서(E8) · 앞단 skill(E9) · 문서 리뷰와 로드맵 skill(E10)의 화면 글. 예외는 `qg-review.md` 의 두 구절이다 — 지적 목록 문장(§3 — 걷는 칸을 읽는다)과 마지막 보고의 리뷰 범위(사용자 2026-12-24 — `## 지휘 기록`).
 - 레포 말투 고치기(E6) · 나아졌는지 재는 수단(E7).
 - `plain` 과 `질문 줄:` 밖에서 스크립트가 내는 글과 훅의 알림 고치기. `render-terminal.py` 의 표와 `render_disposition.py` 의 풀이 줄도 그대로다.
 - 결과 파일(`result.md`) · 세션 폴더 파일의 꼴. 화면이 아니다.
@@ -288,7 +288,7 @@ E8 · E9 의 기준을 그대로 쓴다(사용자 2026-12-23 「권장대로」)
 - **받는 곳:** E8 — 가르는 기준, 등급 알림의 꼴을 뺀 공통 테스트, 고쳐진 `qg-review.md`. E4 — 판정 보고에서 원문 그대로를 걷은 글.
 - **차례:** E8 은 머지됐다. 구현은 그 위에서 한다. E9 와는 함께 진행할 수 있다. 겹치는 파일은 `docs/removed-tests.md` · spec-distill 의 판과 CHANGELOG · 공통 테스트뿐이고, 뒤에 머지하는 쪽이 합쳐 맞춘다. E10 과도 함께 진행할 수 있다. 겹칠 수 있는 파일은 quality-gates 의 `scripts/` · `tests/` · 판과 CHANGELOG, spec-distill 의 `tests/` · 판과 CHANGELOG, `shared/tests/`, `docs/removed-tests.md` 이고 맞추는 쪽은 같다.
 - **넘기는 곳:** E10 — 역할 파일에서 쉬운 말 지시를 걷은 선례. E6 · E7 — 걷은 뒤의 quality-gates. E7 은 쉬운 문장 없이도 지적을 읽고 정할 수 있었는지를 본다.
-- **다른 에픽이 예약한 파일:** `tools/plain-language/` 는 E7 의 경로다. 이 에픽은 `test_measure_output.py` 의 확인 둘만 고친다. E7 은 E11 뒤에 시작하므로 동시에 고치지 않는다.
+- **다른 에픽이 예약한 파일:** `tools/plain-language/` 는 E7 의 경로다. 이 에픽은 `test_measure_output.py` 의 확인 둘과, 그 파일과 `measure_output.py` 에서 사실이 아니게 된 주석만 고친다. E7 은 E11 뒤에 시작하므로 동시에 고치지 않는다.
 - **지적을 읽는 다른 표면:** 지휘 절차가 `findings-pre-merge.yaml` 의 `plain` · `summary` · `proposed_fix` · `lowered_from` · `lowered_reason` 을 읽는다. 이 가운데 `plain` 만 없어진다. `qg_review_archive.py` 가 읽는 `result.md` 의 절과 줄은 바뀌지 않는다.
 - **판이 섞일 때:** 옛 spec-distill 과 새 quality-gates 면 「없으면 `summary`」 갈래가 받는다. 새 spec-distill 과 옛 quality-gates 면 `plain` 을 쓰지 않을 뿐 지적은 모두 실린다.
 - **같은 파일을 고치는 다른 일:** 먼저 머지된 쪽을 뒤쪽이 합쳐 맞춘다. 계획을 보내기 전에 리더들에게 알린다.
@@ -326,11 +326,13 @@ E8 · E9 의 기준을 그대로 쓴다(사용자 2026-12-23 「권장대로」)
 | `agents/security-reviewer.md` · `artifact-critic.md` · `artifact-adversarial.md` · `code-recritic.md` | 고침 — 표의 여섯 문장 | 역할 파일 |
 | `scripts/build_codex_prompt.py` · `build_artifact_codex_prompt.py` · `synthesize_findings.py` · `synthesize_artifact_findings.py` | 고침 | §3 |
 | `shared/codex/codex_findings_to_yaml.py` | 고침 | §3 |
-| `plugins/spec-distill/skills/epic-conductor/references/qg-review.md` | 고침 — 한 구절 | §3 |
+| `plugins/spec-distill/skills/epic-conductor/references/qg-review.md` | 고침 — 두 구절(지적 목록 · 마지막 보고의 리뷰 범위) | §3 · 지휘 기록 |
 | `README.md` | 고침 — 해당 구절이 있을 때만 | §9 |
 | quality-gates 와 spec-distill 의 `CHANGELOG.md` · `.claude-plugin/plugin.json` | 고침 | §9 |
 | quality-gates 와 spec-distill 의 `tests/` · `shared/tests/` | 고침 · 케이스 지움 | 테스트 |
-| `tools/plain-language/test_measure_output.py` | 고침 — 확인 둘 | 테스트 |
+| `.claude-plugin/marketplace.json` | 고침 — quality-gates 의 설명(`plugin.json` 의 설명과 글자가 같아야 한다) | 지휘 기록 |
+| `tools/plain-language/test_measure_output.py` | 고침 — 확인 둘 · 주석 | 테스트 · 지휘 기록 |
+| `tools/plain-language/measure_output.py` | 고침 — 주석만 | 지휘 기록 |
 | `docs/removed-tests.md` | 고침 | 테스트 |
 
 조사가 훑었지만 고치지 않는 파일: `references/review-criteria.md` · `references/docreview-profiles/generic.md` · `scripts/render-terminal.py` · `scripts/verdict.py` · `scripts/publish-comment.sh` · `shared/adjudication/` · `shared/entry/`.
@@ -448,6 +450,7 @@ E8 · E9 의 기준을 그대로 쓴다(사용자 2026-12-23 「권장대로」)
 - 계획 검토 · 2026-12-24 · 「Subagent-driven (권장)」
 - 테스트 표(125행) 승인 · 2026-12-24 · 「이 표대로 승인한다 (권장)」. 같은 파일의 지적이 줄 번호 차례로 나오는지 보는 확인은 지우지 않고 다른 테스트로 옮긴다 — 리더가 정해 그 질문에서 알렸다. 표에 없는 확인은 E9 와 같다: 걷기로 한 글자만 보고 남는 사실을 지키는 다른 확인이 있을 때만 담당자가 고치고 모아서 알린다. 보안에 닿거나 애매하면 묻는다.
 - 2026-12-24 · D1.1 의 두 확인이 구현에서 빠졌다가 머지 앞 리뷰 뒤에 줄였다.
+- 2026-12-24 · 머지 앞 리뷰의 제안 12개와 옛 표현 세 곳(README · 플러그인 설명 · `qg-review.md`)을 이 PR 에서 함께 고치기로 했다 — 「그래」.
 
 ## Handoff Context
 
