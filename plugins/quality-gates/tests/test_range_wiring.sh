@@ -185,7 +185,8 @@ case_text_locks() {
   }
   assert_eq "$(codex_commit range)" "bbb222" "Step 3: 범위 모드의 codex 는 범위 파일의 끝 커밋을 읽는다"
   assert_eq "$(codex_commit 'topic (`status: ok`)')" "ccc333" "Step 3: 토픽 모드의 codex 는 합친 커밋을 읽는다"
-  assert_eq "$(codex_commit branch)" "$(git -C "$RX" rev-parse HEAD)" "Step 3: branch 모드의 codex 는 HEAD 를 읽는다"
+  assert_contains "$(codex_commit branch)" 'Step 1c' "Step 3: branch 모드의 codex 는 Step 1c 가 낸 커밋을 읽는다"
+  assert_contains "$(codex_commit branch)" 'head:' "Step 3: 그 커밋은 head: 값이다 — HEAD 를 다시 풀지 않는다"
   sealed="$(codex_commit 'session · paths · 그 밖')"
   assert_eq "$(git -C "$RX" show "$sealed:a.txt" 2>&1)" "new" "Step 3: 세션 모드의 codex 는 커밋하지 않은 변경까지 담은 커밋을 읽는다"
   rm -rf -- "$RDX"

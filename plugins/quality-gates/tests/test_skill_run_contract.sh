@@ -140,6 +140,21 @@ for want in 0 1; do
 done
 rm -rf "$RDIR/codex"
 
+# (b4) 레포가 심은 codex 링크 — P2 도 띄우기 펜스도 링크 너머를 지우거나 쓰지 않는다
+mkdir -p "$T/linked"; for f in prompt.md findings.yaml; do echo mine > "$T/linked/$f"; done
+python3 "$QGP/tests/lib/skill_fence.py" "$SKILL" "codex_review.py\" start" --sub '<session-id>' "$SID" --sub '<8 hex>' 0a1b2c3d --sub '<위 표의 값>' HEAD > "$T/start.sh"
+seed_prev 0; ln -s "$T/linked" "$RDIR/codex"
+( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" CLAUDE_CODE_SESSION_ID="$SID" bash "$RUN" ) >/dev/null 2>&1
+assert_eq "$?" "0" "(b4) P2 펜스가 codex 링크 위에서 0 으로 끝난다"
+told="$( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 bash "$T/start.sh" 2>"$T/start.err" )"
+assert_contains "$told" "codex-review: FAILED run_dir_is_link" "(b4) 띄우기 펜스가 링크에서 멈춘다"
+assert_contains "$(cat "$T/start.err")" ".claude/quality-gates/$SID/codex" "(b4) 까닭에 그 자리가 있다"
+assert_eq "$(cat "$T/linked/"* | tr '\n' ' ')$(ls "$T/linked" | wc -l | tr -d ' ')" "mine mine 2" "(b4) 링크 너머의 파일이 그대로다"
+rm -f "$RDIR/codex"
+( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 bash "$T/start.sh" ) >/dev/null 2>&1
+[ -s "$RDIR/codex/prompt.md" ] && ok "(b4) 링크가 아니면 첫 글을 쓴다(양성 짝)" || no "(b4) 첫 글이 없다 — 위가 공허하다"
+rm -rf "$RDIR/codex"
+
 # (c) 하위 디렉토리에서 시작한 세션 (최종 리뷰 I2) — setup 과 RD 가 같은 최상위 폴더를 본다.
 #     최상위 result.md 에 옛 ## 판정 이 있으면 하위에서 돈 P2 도 그 파일을 다시 만든다(K-2).
 seed_prev 1
