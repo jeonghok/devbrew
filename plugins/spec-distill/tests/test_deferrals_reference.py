@@ -97,6 +97,20 @@ class Reference(unittest.TestCase):
             with self.subTest(word):
                 self.assertIn(word, line)
 
+    def test_missing_files_of_a_partly_merged_epic_are_sorted_one_by_one(self):
+        # 깨지면: 다음 브랜치를 아직 만들지 않은 에픽에서, 쓸 차례가 아닌 산출물을 고칠 것으로 보고 멈춘다
+        block = between(deferrals(), "- 다만 `일부 머지` 에픽", "- 한계 — `산출물` 칸이")
+        head, ways = block.splitlines()[0], "\n".join(line for line in block.splitlines() if line.startswith("  - "))
+        self.assertIn("만들지 않은 브랜치도 남은 브랜치다", head)
+        self.assertNotIn("에픽 끝", head)   # 가르는 일은 모든 `일부 머지` 에픽에 걸린다
+        merge = only_line(ways, "남은 브랜치 끝만 본 경우의 갈래", lambda line: "`에픽 끝`" in line)
+        self.assertIn("합친 뒤 다시 돌린다", merge)
+        go_on = only_line(ways, "아직 쓰지 않은 파일의 갈래", lambda line: "이어 간다" in line)
+        self.assertIn("앞으로 쓸", go_on)
+        self.assertIn("다시 돌리지 않", go_on)
+        rest = only_line(ways, "가를 수 없는 파일의 갈래", lambda line: "가를 수 없으면" in line)
+        self.assertIn("잃은 것으로 다룬다", rest)
+
     def test_step_five_and_gate_point_here(self):
         # 깨지면: 머지 준비 전에 미룬 것을 묻지 않고 머지한다
         only_line(doc("references/conducting-step-5.md"), "걸음 5 의 읽을 것 밖에서 deferrals.md 로 가는 줄",
