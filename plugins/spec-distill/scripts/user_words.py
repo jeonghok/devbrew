@@ -55,6 +55,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import branch_tip  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_ledger as L  # noqa: E402
+import conductor_state as cs  # noqa: E402
 import leader_seat as LS  # noqa: E402
 import nofollow_write  # noqa: E402
 import repo_defaults  # noqa: E402
@@ -973,14 +974,31 @@ def _said_problems(place: Place, text: str) -> list:
 
 def _edit_said(place: Place, edit) -> tuple:
     """그 에픽의 하신 말 파일을 `edit(글)` 로 고친다 → (앞의 글, 뒤의 글). 파일이 없으면 머리말만 있는 글에서 시작하고, 글이 그대로면
-    쓰지 않는다. 고칠 수 없으면 파일을 그대로 두고 Fail(3)."""
+    쓰지 않는다. 읽기부터 쓰기까지 다른 명령의 쓰기를 막는다. 고칠 수 없으면 파일을 그대로 두고 Fail(3)."""
+    path, empty = place.top / place.said(), M.render_file(place.epic, place.roadmap, [])
+    why = inside_root(path, place.top)   # 링크를 따라가 폴더를 만들거나 잠그지 않는다
+    if why:
+        raise L.Fail(3, "하신 말 파일을 읽지 못했다 — %s: %s" % (path, why))
+    try:
+        if not path.parent.exists():
+            if edit(empty) == empty:   # 빈 과제 폴더를 남기면 `team_check` 가 틀린 과제로 센다
+                return empty, empty
+            path.parent.mkdir(parents=True, exist_ok=True)
+        with cs.locked(path.parent, "하신 말 파일"):
+            return _edit_locked(place, edit, empty)
+    except (OSError, cs.MachineError) as exc:
+        raise L.Fail(3, "하신 말 파일을 고치지 않았다 — %s: %s" % (path, exc))
+
+
+def _edit_locked(place: Place, edit, empty: str) -> tuple:
+    """`_edit_said` 가 잠근 안에서 하는 일."""
     path, rel = place.top / place.said(), place.said()
     data, why = _read_disk(place.top, rel)
     text, why = _text(data) if data is not None else (None, why)
     if why:
         raise L.Fail(3, "하신 말 파일을 읽지 못했다 — %s: %s" % (path, why))
     if text is None:
-        text = M.render_file(place.epic, place.roadmap, [])
+        text = empty
     try:
         new = edit(text)
     except M.WordsError as exc:

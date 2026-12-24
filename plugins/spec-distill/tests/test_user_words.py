@@ -1613,6 +1613,61 @@ class AddLegacy(Repo):
         self.assertIn("--own", self.add("E1", 2, "말", session=self.OTHER))
         self.assertEqual(self.snapshot(), before)
 
+    def test_commands_started_together_keep_every_word(self):
+        """앞 명령이 파일을 읽은 뒤 쓰기 전에 나머지가 같은 파일을 고치려 한다 — 폴더가 아직 없던 때도 모든 말이 남는다."""
+        for name in ("폴더가 있음", "폴더가 없음"):
+            with self.subTest(name):
+                shutil.rmtree(str(self.w / FOLDER)) if name == "폴더가 없음" else None
+                first = self.start("말 0", "멈춤")
+                self.assertEqual([first.stdout.readline() for _ in range(2)], ["고치려 함\n", "쓰려 함\n"])
+                rest = [self.start("말 %d" % i) for i in range(1, 4)]
+                self.assertEqual([p.stdout.readline() for p in rest], ["고치려 함\n"] * 3)
+                for p in rest:   # 잠금을 보지 않는 명령이면 이 사이에 쓴다
+                    try:
+                        p.wait(0.5)
+                    except subprocess.TimeoutExpired:
+                        pass
+                out = [p.communicate("\n" if p is first else None)[0] for p in [first] + rest]
+                self.assertEqual([p.returncode for p in [first] + rest], [0] * 4, out)
+                self.assertEqual(sorted(i.text for i in self.kept()), ["말 %d" % i for i in range(4)])
+
+    def start(self, text: str, *hold) -> subprocess.Popen:
+        """`add --own E1` 을 다른 프로세스로 띄운다. 하신 말 파일을 고치기 직전과 쓰기 직전을 알리고, `hold` 면 쓰기 직전에 멈춰 입력을 기다린다."""
+        code = """import json, sys
+sys.path.insert(0, sys.argv[1])
+import user_words as U
+report, hold, edit, write = sys.argv[2], sys.argv[3], U._edit_said, U._write
+U.L._status = lambda *a: json.loads(report)
+def told_edit(*a):
+    print("고치려 함", flush=True)
+    return edit(*a)
+def told_write(*a):
+    print("쓰려 함", flush=True)
+    hold and sys.stdin.readline()
+    return write(*a)
+U._edit_said, U._write = told_edit, told_write
+sys.exit(U.main(sys.argv[4:]))"""
+        words = self.put(self.t, text + ".txt", text)
+        p = subprocess.Popen([sys.executable, "-c", code, str(SCRIPTS), self._report, "".join(hold), "add", "--roadmap", RM, "--epic", "E1",
+                              "--own", "E1", "--worktree", str(self.w), "--session", self.OTHER, "--kind", "직접", "--where", "설계 대화",
+                              "--text-file", str(words)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8",
+                             env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+        self.addCleanup(p.communicate)
+        self.addCleanup(p.kill)
+        return p
+
+    def test_said_file_lock_not_taken_in_time(self):
+        self.add("E1", 0, "있던 말", "--own", "E1", session=self.OTHER)
+        before = self.said_file().read_bytes()
+        with cs.locked(self.w / FOLDER), mock.patch.object(cs, "LOCK_WAIT", 0.1):
+            out = self.add("E1", 3, "새 말", "--own", "E1", session=self.OTHER)
+        self.assertIn("다른 명령이 하신 말 파일에 쓰고 있어", out)
+        self.assertIn("말은 남기지 않았다", out)
+        for wrong in ("기계 상태", "내부 오류"):
+            self.assertNotIn(wrong, out)
+        self.assertEqual(self.said_file().read_bytes(), before)
+        self.assertEqual(U.known_keys(self.w, RM), {M.item_digest(said("있던 말"))})
+
     def test_file_it_cannot_append_to(self):
         """덧붙이면 말이 묻히거나 다른 파일을 고치게 되는 자리 — 그대로 두고 3, 열쇠도 기억하지 않는다."""
         good = self.file("E1", said("있던 말"))[FOLDER + "E1.said.md"]
@@ -2171,6 +2226,20 @@ class DropMove(Words):
         self.assertIn(M.item_key(foreign), out)
         self.drop(2, session="session-bbbb2222")   # 표지가 없는 세션
         self.assertEqual(self.snapshot(), before)
+
+    def test_said_file_lock_not_taken_in_time(self):
+        """`post` 와 `move` 도 쓰지 않고 까닭을 낸다. 쌓인 줄은 그대로다."""
+        item = said("말")
+        self.pend("E1", item)
+        self.mine(item)
+        before = self.snapshot()
+        for run in (lambda: self.post(3), lambda: self.move(3, (item, "E3"))):
+            with cs.locked(self.w / FOLDER), mock.patch.object(cs, "LOCK_WAIT", 0.1):
+                out = run()
+            self.assertIn("다른 명령이 하신 말 파일에 쓰고 있어", out)
+            self.assertNotIn("내부 오류", out)
+            self.assertEqual(self.snapshot(), before)
+            self.assertEqual(self.pending(), [("E1", "사용자 말", item)])
 
     def test_drop_merged_words(self):
         """기본 브랜치의 파일에서 읽히므로 `list` 의 줄은 그대로다."""
@@ -2889,6 +2958,14 @@ class Team(test_leader_seat.TeamRepo):
         self.assertEqual(self.on_branch(), [""])
         self.assertEqual(self.rids(), ["S1#1", rid(said("내 에픽의 말"))])
         self.assertTrue((self.w / TEAM.path("jobs/A1/said-table.md")).is_file())
+
+    def test_post_nothing_makes_no_folder(self):
+        """과제 폴더가 없는 작업 트리에서 올릴 말이 없으면 빈 폴더를 만들지 않고, 말이 있으면 만들어 쓴다."""
+        shutil.rmtree(str(self.w / TEAM.job("A1")))
+        self.call("post", "A1", 0)
+        self.assertFalse((self.w / TEAM.job("A1")).exists())
+        self.add("A1", 0, "첫 말", "--own", "A1", session=self.OTHER)
+        self.assertIn("첫 말", (self.w / TEAM.job("A1", "said.md")).read_text(encoding="utf-8"))
 
     def test_said_files_in_every_place(self):
         """기본 브랜치 · 에픽 브랜치 · 작업 트리 · 다른 작업 폴더 — 과제 폴더마다 하나인 파일을 어디서든 찾는다."""

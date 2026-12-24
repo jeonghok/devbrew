@@ -424,13 +424,14 @@ LOCK_WAIT = 10   # 다른 쓰기가 끝나기를 기다리는 초
 
 
 @contextlib.contextmanager
-def locked(d: Path):
-    """기계 상태를 읽고 고쳐 저장하는 동안 다른 명령의 쓰기를 막는다 — 읽기부터 `save` 까지 이 안에서 한다. 폴더 자신에 잠금을
-    걸어 새 파일이 생기지 않고, 프로세스가 죽으면 풀린다. LOCK_WAIT 초 안에 잡지 못하면 MachineError 다. 겹쳐 잡으면 자기를 기다린다."""
+def locked(d: Path, what: str = "기계 상태"):
+    """폴더 `d` 의 파일을 읽고 고쳐 저장하는 동안 다른 명령의 쓰기를 막는다 — 읽기부터 저장까지 이 안에서 한다. 폴더 자신에 잠금을
+    걸어 새 파일이 생기지 않고, 프로세스가 죽으면 풀린다. LOCK_WAIT 초 안에 잡지 못하면 MachineError 다. 겹쳐 잡으면 자기를 기다린다.
+    `what` 은 오류 글에서 부르는 이름이다."""
     try:
         fd = os.open(str(d), os.O_RDONLY | os.O_DIRECTORY)
     except OSError as exc:
-        raise MachineError("기계 상태 폴더를 열지 못했다: %s (%s)" % (d, exc.strerror))
+        raise MachineError("%s 폴더를 열지 못했다: %s (%s)" % (what, d, exc.strerror))
     try:
         end = time.monotonic() + LOCK_WAIT
         while True:
@@ -439,10 +440,10 @@ def locked(d: Path):
                 break
             except BlockingIOError:
                 if time.monotonic() >= end:
-                    raise MachineError("다른 명령이 기계 상태를 쓰고 있어 %s초를 기다렸으나 끝나지 않았다" % LOCK_WAIT)
+                    raise MachineError("다른 명령이 %s에 쓰고 있어 %s초를 기다렸으나 끝나지 않았다" % (what, LOCK_WAIT))
                 time.sleep(0.05)
             except OSError as exc:
-                raise MachineError("기계 상태를 잠그지 못했다: %s (%s)" % (d, exc.strerror))
+                raise MachineError("%s 폴더를 잠그지 못했다: %s (%s)" % (what, d, exc.strerror))
         yield
     finally:
         os.close(fd)
