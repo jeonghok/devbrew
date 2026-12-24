@@ -80,7 +80,7 @@ if [ -f "$RD/run-tmp.txt" ]; then RVP="$(head -n 1 "$RD/run-tmp.txt")"; case "${
 "$QG/scripts/setup-qg.sh" --ensure --session-id "<session-id>" $ARGUMENTS || exit
 if grep -q '^## 판정$' "$RD/result.md" 2>/dev/null; then "$QG/scripts/setup-qg.sh" --session-id "<session-id>" $ARGUMENTS || exit; fi
 bash "$QG/scripts/e2e-state.sh" stop --dir "$RD"; echo "preflight-stop rc=$?"
-if [ -d "$RD/codex" ] && ( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" close --now --run-dir "$RD/codex" ); then rm -rf -- "$RD/codex"; fi
+if [ ! -d "$RD/codex" ]; then :; elif ( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" close --now --run-dir "$RD/codex" ); then rm -rf -- "$RD/codex"; else rm -f "$RD/codex/prompt.md"; fi
 rm -f "$RD/differential.yaml" "$RD/differential-not-counted.md" "$RD/verdict.out" "$RD/intent.md" "$RD/topic-scope.txt" "$RD/range-scope.txt" "$RD/review-tree.txt" "$RD/run-tmp.txt" "$RD/comment-head.md" "$RD/comment.md" "$RD/publish.out" "$RD/publish.err" "$RD/publish-at.txt" "$RD/e2e-record.md" "$RD/e2e-flip.md" "$RD/e2e-evidence.tsv" "$RD/e2e-cmd.txt" "$RD/e2e-gate.txt" "$RD/e2e-before.txt" "$RD/e2e-after.txt" "$RD/findings-pre-merge.yaml" "$RD/suite-overlap.txt"
 ( cd "$RD" && find . ! -name . -prune -type f -name 'review-i*' -exec rm -f {} + )
 ```
@@ -95,7 +95,7 @@ Every run then starts without the previous run's `differential.yaml` · `differe
 the pre-merge findings list (`findings-pre-merge.yaml`),
 the differential test's overlap record (`suite-overlap.txt`),
 and the review diff files of Review Step 1c (`review-i1.*` — the `find` line, which also works when there are none).
-The `run-tmp.txt` line before setup removes the run temp folder (`RV`, Step 3) a cut-off earlier run left and prints `run-tmp: removed` when it did. `e2e-app.pgid` is kept, and so is `suite-lock-path.txt` — setup itself removes it at every start and writes it again when `--suite-lock` is given. The `stop` line brings down an app a cut-off earlier walk left running; show its output, and a non-zero `preflight-stop rc` does not stop the run — `## e2e` E0 tries again with the same record. The `codex` line after it closes the codex window a cut-off earlier run left and drops that run's `codex/`. Setup refuses an empty or malformed session id (E1). A gone
+The `run-tmp.txt` line before setup removes the run temp folder (`RV`, Step 3) a cut-off earlier run left and prints `run-tmp: removed` when it did. `e2e-app.pgid` is kept, and so is `suite-lock-path.txt` — setup itself removes it at every start and writes it again when `--suite-lock` is given. The `stop` line brings down an app a cut-off earlier walk left running; show its output, and a non-zero `preflight-stop rc` does not stop the run — `## e2e` E0 tries again with the same record. The `codex` line after it closes the codex window a cut-off earlier run left and drops that run's `codex/`. When it cannot close it, show its output and go on — the next `start` tries again. It always drops `codex/prompt.md`: that file, written just before `start`, is the sign that this run called codex. Setup refuses an empty or malformed session id (E1). A gone
 argument (`branch <name>` · `--reset` · `--gc` · `--pr-url` · `--plan` · `critique`) prints one line on stdout and exits 2 —
 the run does not start. When setup refuses because `--session-id` differs from this session's id, its stderr line ends
 with `이 세션의 id: <id>` — the id you filled in is stale (a resumed session gets a new id). Do not stop: take that `<id>`
@@ -595,7 +595,7 @@ python3 "$QG/scripts/qg_nonce.py" check-reviewer --rd "$RD" --rv "$RV" --reviewe
 절차에 줄 것:
 
 - `<run-dir>` 은 `$RD/codex`, `<목록>` 은 `$RD/codex/findings.yaml`.
-- 첫 글에 넣을 절대 경로 — `$RD/review-i1.diff` · `$RD/intent.md` · 생성 파일을 뺐으면(`$RD/review-i1.gen.diff` 가 비어 있지 않으면) 그 파일도.
+- 첫 글에 넣을 절대 경로 — `$RD/review-i1.diff` · 있으면 `$RD/intent.md` · 생성 파일을 뺐으면(`$RD/review-i1.gen.diff` 가 비어 있지 않으면) 그 파일도.
 - 담을 커밋 — 아래 펜스의 `COMMIT=` 에 그대로 넣는다.
 
 | 모드 | `COMMIT=` |
@@ -611,50 +611,54 @@ python3 "$QG/scripts/qg_nonce.py" check-reviewer --rd "$RD" --rv "$RV" --reviewe
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
 RD="${TOP}/.claude/quality-gates/<session-id>"
-cd "$TOP" && mkdir -p "$RD/codex" || exit 1
+mkdir -p "$RD/codex"
 cat > "$RD/codex/prompt.md" <<'QG_CODEX_PROMPT_<8 hex>'
 <첫 글>
 QG_CODEX_PROMPT_<8 hex>
 COMMIT=<위 표의 값>
-python3 -I -X utf8 "$QG/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$RD/codex/prompt.md" \
-  --run-dir "$RD/codex" --out "$RD/codex/findings.yaml" --session "<session-id>"; echo "codex rc=$?"
+( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$RD/codex/prompt.md" \
+  --run-dir "$RD/codex" --out "$RD/codex/findings.yaml" --session "<session-id>" ); echo "codex rc=$?"
 ```
 
-`STARTED` 면 이 펜스를 배경으로 돌리고 다른 리뷰어를 잇는다. 이제부터는 실행이 어디서 멈추든 Final verdict 의 「codex 창 닫기」 펜스로 닫는다:
+`start` 를 불렀으면 판결이 무엇이든, 실행이 어디서 멈추든 Final verdict 의 「codex 창 닫기」 펜스를 돌린다. `STARTED` 면 아래 펜스를 배경으로 돌리고 다른 리뷰어를 잇는다:
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
 RD="${TOP}/.claude/quality-gates/<session-id>"
-cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" wait --run-dir "$RD/codex"; echo "codex rc=$?"
+( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" wait --run-dir "$RD/codex" ); echo "codex rc=$?"
 ```
 
-`DONE` 이면 지적을 `$RD/codex/findings.yaml` 에 옮긴다 — `findings:` 목록과 `meta:` 를 두고, 항목의 칸은 다른 리뷰어와 같다(`severity` · `file` · `line` · `summary` · `proposed_fix`).
+`DONE` 이면 지적을 `$RD/codex/findings.yaml` 에 옮긴다 — `findings:` 목록과 `meta:` 를 두고, 항목의 칸은 다른 리뷰어와 같다:
+
+- `severity` — `CRITICAL` · `IMPORTANT` · `SUGGESTION` 가운데 하나. codex 가 말한 급한 정도를 `${CLAUDE_PLUGIN_ROOT}/references/review-criteria.md` 에 비추어 고른다. 다른 값은 `IMPORTANT` 로 바뀌고 판정을 떨어뜨린다.
+- `file` — 레포 최상위 기준 경로. `line` — 담은 커밋에서의 줄 번호.
+- `summary` · `proposed_fix`.
 
 #### Codex skip 안내
 
-`UNAVAILABLE` 의 사유가 아래 표에 있으면 배너로 보인다.
+`UNAVAILABLE` 로 끝난 실행은 각도와 배너를 이 표로 정한다 — 아래 「codex 결과 판정」 의 실패 규칙은 다른 실행의 것이다. 판결 줄을 잃었으면 `$RD/codex/findings.yaml` 의 `reason` 이 이 표에 있는지로 안다.
+`hc_missing` 은 `FAILED` 로도 온다 — `$RD/codex/run-*.json` 가운데 `"closed": false` 인 것이 있으면 `FAILED` 였으니 아래 규칙을 따른다.
 
-| 사유 | 사용자에게 보이는 문구 |
-|---|---|
-| `not_installed` | Codex CLI not installed — `npm i -g @openai/codex` |
-| `auth_missing` | codex auth missing — `codex login` 또는 `CODEX_API_KEY` |
-| `hc_missing` | herdr-core(`hc`) not installed — https://github.com/herdrdev/herdr-core |
-| `killswitch_config_missing` · `_incomplete` · `_invalid` | 플러그인의 `scripts/codex-killswitch.conf` 가 없거나, `CODEX_KILL_SWITCH_VAR` 값이 없거나, 값이 변수 이름 꼴이 아니다 |
-
-> `[quality-gates] codex 리뷰 미실행 (<사유>) — 이 리뷰에는 모델 다양성이 없었다 (degraded).`
-
-`kill_switch`(사용자가 직접 껐다)와 `inside_codex_sandbox`(이미 codex 안이다)에는 배너를 내지 않는다.
+| 사유 | `different-premise` | 배너의 사유 |
+|---|---|---|
+| `not_installed` | `absent(not-installed)` | Codex CLI not installed — `npm i -g @openai/codex` |
+| `auth_missing` | `absent(not-installed)` | codex auth missing — `codex login`, 또는 API 키를 `codex login --with-api-key` 의 표준 입력으로 |
+| `hc_missing` | `absent(not-installed)` | `hc_missing` |
+| `killswitch_config_missing` · `_incomplete` · `_invalid` | `absent(not-installed)` | 플러그인의 `scripts/codex-killswitch.conf` 가 없거나, `CODEX_KILL_SWITCH_VAR` 값이 없거나, 값이 변수 이름 꼴이 아니다 |
+| `kill_switch`(사용자가 직접 껐다) · `inside_codex_sandbox`(이미 codex 안이다) | `absent` | 배너를 내지 않는다 |
 
 #### codex 결과 판정
 
-판결 줄과 `$RD/codex/findings.yaml` 의 `meta.codex_failed` 로 정한다.
+그 밖의 실행은 판결 줄과 `$RD/codex/findings.yaml` 의 `meta.codex_failed` 로 정한다.
 
 - 판결이 `FAILED` 거나, 파일이 없거나 0바이트거나, `codex_failed: true` 거나, 그 키가 없거나 읽을 수 없으면 실패다 —
   `findings: []` 만 보고 clean 으로 읽지 않는다(`indeterminate ≠ clean`). 다른 리뷰어의 지적은 그대로 간다.
 - `codex_failed: false` 일 때만 그 지적을 Step 3.5 의 `$RV/findings.yaml` 에 더한다.
 
-> `[quality-gates] codex 리뷰 결과 사용 불가 (<reason>) — 이 리뷰에는 모델 다양성이 없었다 (degraded).`
+실패했거나 위 표가 배너를 내라고 하면 한 번 보인다:
+
+> `[quality-gates] codex 리뷰 없음 (<사유>) — 이 리뷰에는 모델 다양성이 없었다 (degraded).`
 
 ### Step 3.5 — re-critique (판정 각도)
 
@@ -799,10 +803,9 @@ different-premise: absent(not-installed)
 | | `absent(source-failed)` | 디스패치가 실패했거나 출력을 읽을 수 없었다 · Step 3 의 리뷰어 대조가 `security: fail: …` 을 냈다(그 응답의 지적은 그래도 `findings.yaml` 에 있다) |
 | `adjudication` | `filled` | **항상** — 재비판자가 죽으면 합성기가 관측으로 `absent(source-failed)` 를 얹는다 |
 | `different-premise` | `filled` | codex 의 지적을 옮겼고 `meta.codex_failed: false` 를 읽었다 |
-| | `absent(not-installed)` | `UNAVAILABLE` 이고 사유가 「Codex skip 안내」 표에 있다 |
-| | `absent` | `UNAVAILABLE kill_switch` · `UNAVAILABLE inside_codex_sandbox` |
-| | `absent(not-derived)` | 사용 가능한데 부르지 않았다 |
-| | `absent(source-failed)` | `FAILED` 이거나 결과를 쓸 수 없다(「codex 결과 판정」) |
+| | `absent(not-installed)` · `absent` | `UNAVAILABLE` 로 끝났다 — 둘 중 어느 것인지는 「Codex skip 안내」 표에 있다 |
+| | `absent(not-derived)` | `start` 를 부르지 않았다 |
+| | `absent(source-failed)` | 「codex 결과 판정」 에서 실패다 |
 
 **Verdict inputs** — only those that apply to this run:
 
@@ -1387,7 +1390,17 @@ echo "verdict rc=$?"; cat "$RD/verdict.out"
 
 A non-zero rc is not a verdict — report and stop.
 
-Then render the summary and record the local result (a trivia run and an empty-filtered-diff run set `SYN=""`). `## 문서 경로` 는 Step 1c 공시 요약 줄(출처 · 쓰인 패턴 · 읽지 못한 패턴 · 뺀 수 · 남긴 수)과 건너뛴 qg 상태 파일 수만 옮긴다(경로 목록은 옮기지 않는다). `## 생성 파일` 은 `review-i1.gen-files` 가 비어 있지 않을 때만 쓴다 — 수 여섯 줄과 경로 줄을 `gen_files.py section` 이 옮긴다(경로 줄이 많으면 그 스크립트가 줄여 닫는다). codex 를 불렀으면 먼저 아래 「codex 창 닫기」 펜스를 돌린다 — 닫으면서 늦게 받은 답까지 `## codex` 에 적는다:
+**codex 창 닫기.** `start` 를 불렀으면(`$RD/codex/prompt.md` 가 있으면) 실행이 어느 경로로 끝나든 — 최종 판정 · 합성기 rc 같은 중간 멈춤 — 이 펜스를 돈다. 최종 판정이면 여기, 기록 앞이다 —
+늦게 받은 답까지 기록에 적는다. 중간 멈춤이면 `close` 에 `--now` 를 붙인다. 판결은 `codex-review.md` 대로 읽는다:
+
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
+RD="${TOP}/.claude/quality-gates/<session-id>"
+( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" close --run-dir "$RD/codex" ); echo "codex rc=$?"
+```
+
+Then render the summary and record the local result (a trivia run and an empty-filtered-diff run set `SYN=""`). `## 문서 경로` 는 Step 1c 공시 요약 줄(출처 · 쓰인 패턴 · 읽지 못한 패턴 · 뺀 수 · 남긴 수)과 건너뛴 qg 상태 파일 수만 옮긴다(경로 목록은 옮기지 않는다). `## 생성 파일` 은 `review-i1.gen-files` 가 비어 있지 않을 때만 쓴다 — 수 여섯 줄과 경로 줄을 `gen_files.py section` 이 옮긴다(경로 줄이 많으면 그 스크립트가 줄여 닫는다):
 
 값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 네 자리에 넣는다.
 
@@ -1410,7 +1423,7 @@ printf '판정\t%s\n결과\tfinished\n' "$(tail -n 1 "$RD/verdict.out")" \
   if [ -s "$GF" ]; then printf '\n## 생성 파일\n\n'; python3 "$QG/scripts/gen_files.py" section "$GF" || sed -n '1,6p' "$GF"; fi
   printf '\n## 지적\n\n'; if [ -f "$SYN" ] && grep -q '^| 심각도 |' "$SYN"; then sed -n '/^| 심각도 |/,/^$/p' "$SYN"; else echo "(없음)"; fi
   if [ -f "$SYN" ] && grep -q '^| 번호 | 위치 | 원래 심각도 |' "$SYN"; then printf '\n## 낮춘 지적\n\n'; sed -n '/^| 번호 | 위치 | 원래 심각도 |/,/^$/p' "$SYN"; fi
-  if [ -d "$RD/codex" ]; then
+  if [ -f "$RD/codex/prompt.md" ]; then
     printf '\n## codex\n\n'
     cat <<'QG_CODEX_RECORD_<8 hex>'
 <원문 파일 경로 · 옮긴 지적 수(못 불렀거나 실패했으면 그 사유) · 재비판 뒤에 나와 판정에 넣지 않은 지적(없으면 없음)>
@@ -1441,18 +1454,8 @@ Print the verdict line (the last line of `$RD/verdict.out`) on its own line, and
 Then run D8 of `references/differential-test.md` (drop the run's memo) when ② made one — the record above
 reads the session-folder copies, not the memo.
 
-**codex 창 닫기.** codex 를 띄웠으면 실행이 어느 경로로 끝나든 — 최종 판정 · 합성기 rc 같은 중간 멈춤 — 이 펜스를 돈다. 최종 판정이면 위 기록 펜스 바로 앞이고,
-중간 멈춤이면 `close` 에 `--now` 를 붙인다. 판결은 `codex-review.md` 대로 읽는다:
-
-```bash
-QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
-RD="${TOP}/.claude/quality-gates/<session-id>"
-cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" close --run-dir "$RD/codex"; echo "codex rc=$?"
-```
-
 **실행 임시 폴더 지우기.** Step 3 이 만든 실행 임시 폴더(세션 폴더의 `run-tmp.txt`)가 있으면 실행이 어느 경로로 끝나든 —
-최종 판정 · 합성기 rc 같은 중간 멈춤 — 마지막에 이 펜스를 돈다. 최종 판정이면 D8 바로 뒤, 게시 앞이다. RV 를 만들기 전에 끝난
+최종 판정 · 합성기 rc 같은 중간 멈춤 — 마지막에 이 펜스를 돈다. 최종 판정이면 D8 바로 뒤, 게시 앞이고, 중간 멈춤이면 위 「codex 창 닫기」 다음이다. RV 를 만들기 전에 끝난
 실행(trivia · scope-empty)은 기록이 없어 아무 일 없이 끝난다. 기록의 마지막 이름이 `qg-run.` 으로 시작하는 폴더만 지운다:
 
 ```bash
