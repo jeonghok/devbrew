@@ -427,6 +427,12 @@ class Statements(unittest.TestCase):
         self.assertEqual(M.item_rows("U-7c1e40ab", item, "E1.said.md"),
                          [M.Row("U-7c1e40ab#1", "E1.said.md", "첫 줄"), M.Row("U-7c1e40ab#2", "E1.said.md", "둘째 줄")])
 
+    def test_direct_answer_shows_its_question(self):
+        """「그래」 만으로는 뜻을 알 수 없다 — 첫 줄에 질문이 함께 있고, 줄 번호는 그대로다."""
+        item = replace(BASE, kind="직접", question="화면을 둘로 나눌까", text="그래\n색은 빼고")
+        self.assertEqual([(row.rid, row.text) for row in M.item_rows("U-7c1e40ab", item, "E1.said.md")],
+                         [("U-7c1e40ab#1", "질문: 「화면을 둘로 나눌까」 · 답: 그래"), ("U-7c1e40ab#2", "색은 빼고")])
+
     def test_notice_has_no_rows(self):
         item = replace(BASE, kind="알림", question="", text="다른 세션이 보낸 글")
         self.assertEqual(M.item_rows(M.item_key(item), item, "E1.said.md"), [])
@@ -1164,13 +1170,16 @@ class ListLegacy(Repo):
         moved, half, stay = said("옮긴 말"), said("E8 에서 E3 으로"), said("E8 에 남은 말")
         self.put(self.w, *next(iter(self.file("E9", lost[0]).items())))
         self.pend("E9", lost[1])
-        self.put(self.w, *next(iter(self.file("E3", replace(lost[2], to="E9"), half).items())))
+        self.put(self.w, *next(iter(self.file("E3", replace(lost[2], to="E9"), half, moved).items())))
         self.put(self.w, *next(iter(self.file("E7", moved, moved_to="E3").items())))
         self.put(self.w, *next(iter(self.file("E8", half, stay).items())))
         out = self.run_list()
         for name, count in (("E9", 3), ("E8", 1)):
             self.assertRegex(out, r"\b%s\b[^\n]*\b%d개" % (name, count))
         self.assertNotIn("E7", out)
+        self.assertRegex(out, r"(?m)^- E9 .*%s.*E9 의 파일" % M.item_key(lost[0]))   # 확인받으려면 글이 보여야 한다
+        self.mine(*lost)
+        self.assertNotIn("E9 의 파일", self.run_list())
         ref = self.reference()
         for text in ("제약에 붙은 설명", "사용자 결정: 화면은 하나", "조사한 날의 메모", "번호 없는 기각"):
             self.assertIn(text, ref)
@@ -1178,13 +1187,13 @@ class ListLegacy(Repo):
             self.assertNotIn(text, ref)
 
     def test_orphan_behind_another_epics_move(self):
-        """E7 이 E9 로 옮긴 뒤 E9 가 로드맵에서 빠졌다 — E7 의 `moved_to:` 가 E9 에 남은 말을 가리지 않는다."""
+        """E7 이 E9 로 옮긴 뒤 E9 가 로드맵에서 빠졌다 — 로드맵에 있는 에픽은 아무도 그 말을 갖지 않아 두 자리가 다 나온다."""
         item = said("두 번 옮길 말")
         self.put(self.w, *next(iter(self.file("E9", item).items())))
         self.put(self.w, *next(iter(self.file("E7", item, moved_to="E9").items())))
         out = self.run_list()
-        self.assertRegex(out, r"\bE9 1개")
-        self.assertNotIn("E7", out)
+        for epic in ("E7", "E9"):
+            self.assertRegex(out, r"\b%s 1개" % epic)
 
     def test_bad_arguments(self):
         for args in (["--epic", "E2"], ["--epic", "E1", "--worktree", str(self.t / "none")]):
@@ -2464,6 +2473,97 @@ class DropMove(Words):
         self.move(0, (filed, "E7"), (waiting, "E3"), rest="E7")
         self.push()
         self.assertNotIn("- E1 ", self.run_list("E8", status=True))
+
+    def leave(self, *words, tail: tuple = ()) -> None:
+        """E1 을 E7 · E8 로 나눈 로드맵이 머지됐다. `words` 는 E7 로 옮겼고, 그 전에 갈라진 feature/e1 에 지금 있다.
+        `tail` 은 갈라진 뒤 기본 브랜치의 E1 파일에 더해지고 E7 로 옮겨진 말이다."""
+        self.commit(self.w, self.file("E1", *words))
+        self.git(self.w, "branch", "-q", "feature/e1")
+        self.write_said("E1", *words, *tail)
+        self.mine(*words, *tail)
+        self.ledger("claim")
+        self.redecompose()
+        self.move(0, *((item, "E7") for item in words + tail))
+        self.push()
+        self.git(self.w, "checkout", "-q", "feature/e1")
+
+    def test_words_merged_into_a_moved_file(self):
+        """옮긴 뒤 옛 에픽의 브랜치와 충돌 없이 합쳐 들어온 말은 옮긴 말이 아니다 — 받은 에픽이 가진 말만 옮긴 것이다."""
+        one, two, late = said("하나"), said("둘"), said("브랜치에서 늦게 한 말")
+        self.leave(one, two)
+        self.commit(self.w, self.file("E1", one, two, late))
+        self.mine(late)
+        self.git(self.w, "merge", "-q", "trunk")
+        self.assertEqual((self.items(), self.head()), ([one, two, late], "E7"))
+        self.git(self.w, "push", "-q", "origin", "HEAD:trunk")
+        for out in (self.run_list("E7", status=True), self.call("collect", "", 0, "--session", SID, status=True)):
+            self.assertRegex(out, r"(?m)^- E1 1개")
+        self.call("move", "", 0, "--session", SID, "--from", "E1", "--to", M.item_key(late) + "=E8", status=True)
+        self.push()
+        self.assertNotIn("- E1 ", self.run_list("E7", status=True))
+
+    def test_moved_word_after_its_pending_row_is_gone(self):
+        """옮긴 말을 받은 에픽의 줄로 쌓았다가 머지 뒤 뺐다 — 받은 에픽의 파일에 있으므로 여전히 옮긴 말이다."""
+        word = said("쌓여 있던 말")
+        self.commit(self.w, self.file("E1", word))
+        self.pend("E1", word)
+        self.mine(word)
+        self.redecompose()
+        self.move(0, (word, "E7"))
+        self.push()
+        self.assertEqual(self.pending(), [("E7", "사용자 말", word)])
+        U._unpend(U.Place(self.w, RM, "E7"), SID, {M.item_digest(word)})
+        self.assertEqual(self.pending(), [])
+        self.assertNotIn("- E1 ", self.run_list("E7", status=True))
+
+    def test_conflict_after_the_epic_left_the_roadmap(self):
+        """없어진 에픽의 브랜치에서 하신 말 파일이 충돌했다. `post` 는 파일만 정리하고, 옮길 말을 글과 함께 낸다."""
+        base, tail, late, foreign, waiting = (said(t) for t in ("앞", "기본 브랜치에 더한 말", "브랜치의 말", "남의 말", "쌓인 말"))
+        rel = FOLDER + "E1.said.md"
+        self.leave(base, tail=(tail,))
+        self.commit(self.w, self.file("E1", base, late, foreign))
+        self.pend("E1", waiting)
+        self.mine(late, waiting)
+
+        def git(*args):
+            return subprocess.run(["git", *args], cwd=str(self.w), capture_output=True).stdout
+        git("merge", "-q", "trunk")
+        self.assertEqual(self.git(self.w, "diff", "--name-only", "--diff-filter=U"), rel)
+        ours, theirs = (git("show", ":%d:%s" % (n, rel)) for n in (2, 3))
+        self.assertEqual([b"moved_to:" in side for side in (ours, theirs)], [False, True])
+        self.put(self.w, rel, theirs + ours.split(b"---\n", 2)[2])
+        out = self.call("post", "E1", 0, status=True)
+        self.assertEqual(self.said_file().read_bytes().decode("utf-8"), self.file("E1", base, tail, late, foreign, moved_to="E7")[rel])
+        self.assertEqual(self.pending(), [("E1", "사용자 말", waiting)])
+        for item in (late, foreign, waiting):
+            self.assertRegex(out, r"(?m)^- .*%s.*%s" % (M.item_key(item), item.text))
+        for item in (base, tail):
+            self.assertNotIn(M.item_key(item), out)
+        self.commit(self.w, {rel: self.said_file().read_bytes()})
+
+        send = ("--session", SID, "--from", "E1", "--to", M.item_key(foreign) + "=E8")
+        for rc, args in ((2, send), (0, ("--session", SID, "--from", "E1", "--to", M.item_key(late) + "=E8"))):
+            self.assertRegex(self.call("move", "", rc, *args, status=True), r"(?m)^- .*%s.*남의 말" % M.item_key(foreign))
+        self.assertIn("남의 말", self.call("add", "E1", 0, "--confirm", M.item_key(foreign), status=True))
+        self.call("move", "", 0, *send, "--to", M.item_key(waiting) + "=E8", status=True)
+        self.push()
+        self.assertNotIn("- E1 ", self.run_list("E7", status=True))
+
+    def test_epic_that_left_the_roadmap(self):
+        """쌓인 말만 남았으면 파일을 만들지 않고 그 말을 낸다. 파일도 말도 없으면 틀린 에픽이다."""
+        waiting = said("쌓인 말")
+        self.pend("E9", waiting)
+        before = self.snapshot()
+        self.assertRegex(self.post(0, epic="E9"), r"(?m)^- .*%s.*쌓인 말" % M.item_key(waiting))
+        self.assertEqual(self.snapshot(), before)
+        for epic in ("E99", "../E1"):
+            with self.subTest(epic):
+                self.assertIn("로드맵에 없다", self.post(2, epic=epic))
+                self.assertIn("로드맵에 없다", self.call("add", epic, 2, "--confirm", M.item_key(waiting)))
+        self.call("list", "E9", 2)
+        self.assertEqual(self.snapshot(), before)
+        self.call("add", "E9", 0, "--confirm", M.item_key(waiting))
+        self.assertEqual(U.known_keys(self.w, RM), {M.item_digest(waiting)})
 
     def test_collect_after_a_move_back_to_the_sender(self):
         """E3 이 E1 에 보낸 말을 E3 으로 옮겼다 — 재분해가 머지되기 전에 거두어도 없어질 E1 에 다시 쌓지 않고, 그 말의 이름을 낸다."""

@@ -595,6 +595,8 @@ def item_rows(key: str, item: Item, source: str) -> List[Row]:
         texts = [_answer(item.question, one_line(item.text))]
     else:
         texts = _texts(item.text.split("\n"))
+        if texts and item.question:   # 「그래」 같은 답은 질문 없이 읽을 수 없다
+            texts[0] = _answer(item.question, texts[0])
     decided = [t for t in item.overrides if _DECIDED_RE.fullmatch(t)]
     if texts and decided:   # 확정 항목은 표에 줄이 없어, 뒤집은 말의 줄에 함께 싣는다
         texts[0] += " · 바꾼 확정: " + ", ".join(decided)
