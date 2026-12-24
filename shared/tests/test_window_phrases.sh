@@ -58,5 +58,5 @@ has "$FIN" '`proceed-gate.md`)의 본문'
 has plugins/spec-distill/skills/spec-review/SKILL.md "$BODY"
 has plugins/spec-distill/skills/reviewing-brief/SKILL.md "$BODY"
 has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전부 되올리려면 기타 칸에 「전부」'
-has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전문: <$RV/synth.out'
+has plugins/quality-gates/skills/quality-pipeline/SKILL.md '전문의 경로(`$RV/synth.out`'
 finish

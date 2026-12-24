@@ -150,7 +150,7 @@ done
 # 60 을 올리지 않는다: 상한을 올리는 것은 이 근접성 sanity 를 무디게 하는 것이다.
 surface_head_line=$(first_line '^### Step 4\.5 — Surface the verdict$')
 assert_line "Step 4.5 절 앵커" "$surface_head_line"
-askuser_review_line=$(first_line_after 'AskUserQuestion[(][{]' "$surface_head_line")
+askuser_review_line=$(first_line_after '낮춘 지적 가운데 되올릴 것을 고르게 한다' "$surface_head_line")
 assert_proximity "lowered gate AskUserQuestion near Step 4.5 head" "$surface_head_line" "$askuser_review_line" 60
 
 # SKILL 제목의 버전이 **shipped major 와 일치**한다 — 이 플러그인의 모든
@@ -306,7 +306,7 @@ fi
 # body, so a heading anchor is a tautological PASS. Existence grep alone cannot
 # catch mis-placement.
 surface_line=$(first_line 'Surface findings|Step 4\.5')
-question_line=$(first_line 'question: "재비판이 심각도를 낮춘 지적')
+question_line=$(first_line '낮춘 지적 가운데 되올릴 것을 고르게 한다')
 assert_line "Surface-findings step present" "$surface_line"
 assert_line "lowered-findings decision question present" "$question_line"
 assert_order "Surface findings precedes lowered-findings decision" "$surface_line" "$question_line"

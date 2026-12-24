@@ -180,7 +180,7 @@ fcntl.flock(fd, fcntl.LOCK_EX); print("holding"); time.sleep(600)'
 **Run:** `/quality-gates:quality-pipeline`
 
 **Expected:**
-- `리뷰 범위: 토픽 …` 한 줄.
+- 리뷰 범위가 토픽이라는 알림(토픽 키 · 바뀐 파일 수 · 구성원).
 - 판정 꼬리의 `scope:` 블록에 `mode: topic` · 두 선언 커밋의 `commit:` 줄.
 - 형제 브랜치에 회귀를 심으면 `defect`.
 - 형제가 같은 파일을 달리 고치면 `not-certified (merge-conflict)` 와 그 파일.

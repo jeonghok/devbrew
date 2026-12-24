@@ -42,7 +42,7 @@ case_step4() {
   assert_not_contains "$S4" '— 위 rc 규칙대로 보고하고 멈춘다.' "Step 4: 모르는 번호의 rc 2 로 실행을 멈추던 옛 문장이 없다"
   assert_contains "$S4" '그래도 rc 2 면 멈추지 않는다: `mv "$RV/synth-before-restore.out" "$RV/synth.out"` 으로 앞 출력을 되돌리고' \
     "Step 4: 다시 합성이 rc 2 면 앞 출력을 되돌린다(옛 문장 부재의 양성 짝)"
-  assert_contains "$S4" '`> [quality-gates] 되올리기를 적용하지 못했다(합성기 rc 2 — <stderr 첫 줄>) — 낮춘 대로 둔 앞 판정으로 간다.`' \
+  assert_contains "$S4" '되올리기를 적용하지 못했다는 것과 합성기의 종료 코드(rc 2) · 사유(stderr 첫 줄), 낮춘 대로 둔 앞 판정으로 간다는 것을 알린' \
     "Step 4: 되돌렸다고 공시한다"
 }
 
@@ -54,18 +54,15 @@ case_step45_gate() {
   assert_contains "$S45" '판정이 clean 이어도, 범위 모드에서도' "게이트: clean 이어도 · 범위 모드에서도 뜬다"
   assert_not_contains "$S45" '반복마다' "게이트: 반복마다 뜬다는 옛 문구가 없다(한 실행은 한 번 지난다 — 위 양성 짝)"
   assert_contains "$S45" '`lowered: 0` 이면 게이트 없이' "게이트: 0 이면 묻지 않는다"
-  assert_contains "$S45" 'header: "낮춘 지적",' "게이트: header"
   # 묶음(셋씩)마다 지적을 여러 개 고른다 — 「전부」는 선택지가 아니라 기타 칸의 글이다.
-  assert_contains "$S45" 'multiSelect: true }] })' "게이트: 묶음마다 여러 개를 고를 수 있다"
-  assert_not_contains "$S45" 'multiSelect: <n ≤ 3: true · n ≥ 4: false> }] })' "게이트: n 에 따라 선택 방식이 갈리던 옛 꼴이 없다"
-  assert_not_contains "$S45" '{label: "전부 되올린다"' "게이트: 「전부 되올린다」 선택지가 없다"
+  assert_contains "$S45" '묶음마다 지적을 여러 개 고를 수 있다' "게이트: 묶음마다 여러 개를 고를 수 있다"
   assert_contains "$S45" '셋씩 묶어' "게이트: 넷 이상이면 셋씩 나눠 묻는다"
   assert_contains "$S45" '한 호출에 넷까지' "게이트: 묶음 질문은 한 호출에 넷까지"
-  assert_contains "$S45" '{label: "그대로 둔다"}' "게이트: 그대로 둔다"
-  assert_eq "$(printf '%s\n' "$S45" | grep -cF ':<줄> (L<k>)"')" "1" "게이트: 지적마다 선택지 라벨이 번호 (L<k>) 로 끝난다 — 창 안 한 자리"
+  assert_contains "$S45" '지적들과 「그대로 둔다」 를 고를 수 있다' "게이트: 그대로 둔다"
+  assert_eq "$(printf '%s\n' "$S45" | grep -cF '지적마다 번호(`L<k>`) · 위치(파일 이름과 줄)')" "1" "게이트: 지적마다 번호(L<k>)와 위치를 알린다 — 창 안 한 자리"
   assert_contains "$S45" '기타 칸에 「전부」' "게이트: 넷 이상이면 본문에 「전부」 안내"
-  assert_contains "$S45" '전문: <$RV/synth.out 의 경로>' "게이트: 질문 본문이 전문 자리를 싣는다"
-  assert_contains "$S45" 'question: "재비판이 심각도를 낮춘 지적 <n>개 가운데 <이 묶음의 번호들 — 예: L1 · L2 · L3>.' "게이트: 질문 본문이 이 묶음의 번호를 싣는다"
+  assert_contains "$S45" '전문의 경로(`$RV/synth.out`' "게이트: 질문 본문이 전문 자리를 싣는다"
+  assert_contains "$S45" '재비판이 심각도를 낮춘 지적의 전체 수(n)와 이 묶음의 번호들' "게이트: 질문 본문이 이 묶음의 번호를 싣는다"
   assert_not_contains "$S45" '(위 「낮춘 지적」 절)' "게이트: 질문 창 밖의 절을 가리키지 않는다(위 양성 짝)"
   assert_contains "$S45" '다시 합성하지 않고' "게이트: 아무것도 고르지 않으면 다시 합성하지 않고 「그다음」"
   assert_contains "$S45" '`all` 로 되올리고' "게이트: 「전부」는 낮춘 지적 전체다(전부 → all)"
@@ -80,10 +77,10 @@ case_step45_gate() {
   assert_contains "$S45" '펜스로 맞춘다' "게이트: 기타 칸 글을 펜스로 맞춘다"
   assert_contains "$S45" '`lowered-pick: all` 이면' "게이트: 펜스가 all 을 내면 all 로 되올린다"
   assert_contains "$S45" '한 번만 다시 묻는다(두 번째도' "게이트: 표에 없는 번호의 재질문도 한 번뿐이다"
-  assert_contains "$S45" '`> [quality-gates] 표에 없는 번호라 되올리지 않았다(<번호들>) — 낮춘 대로 둔다.`' "게이트: 되올리지 않았다고 알리는 줄이 남는다"
+  assert_contains "$S45" '표에 없는 번호와, 그 번호를 되올리지 않고 낮춘 대로 둔다는 것을 알린다' "게이트: 되올리지 않았다고 알린다"
   # 순서 — 표면화(차등 요약) 뒤 · 「그다음」 앞 · 고칠 목록 앞
   local diffsum gate route fix
-  diffsum=$(line_of "$S45" '**차등 요약 (판정 줄 옆).**')
+  diffsum=$(line_of "$S45" '**차등 요약.**')
   gate=$(line_of "$S45" '**낮춘 지적 게이트 (표면화 뒤 · 고칠 목록 앞).**')
   route=$(line_of "$S45" '그다음: 판정이 무엇이든')
   fix=$(line_of "$S45" '**고칠 목록.**')
@@ -93,7 +90,7 @@ case_step45_gate() {
     no "게이트: 표면화 뒤 · 「그다음」 · 고칠 목록 앞이 아니다 (차등 요약 $diffsum · 게이트 $gate · 그다음 $route · 고칠 목록 $fix)"
   fi
   # 음의 락과 양의 짝 — 게이트는 한 자리뿐이다(Fix-loop 쪽에 겹쳐 생기지 않는다)
-  assert_eq "$(grep -cF 'header: "낮춘 지적",' "$SK")" "1" "게이트: SKILL 전체에서 한 자리뿐이다"
+  assert_eq "$(grep -cF '낮춘 지적 가운데 되올릴 것을 고르게 한다' "$SK")" "1" "게이트: SKILL 전체에서 한 자리뿐이다"
 }
 
 # 실제 합성기 출력 — 낮춘 것 하나(L1) · 없는 것

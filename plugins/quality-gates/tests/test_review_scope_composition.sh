@@ -31,9 +31,9 @@ assert_not_grep "$(cat "$SKILL")" 'Do not re-dispatch the same reviewer|같은 �
 assert_contains "$S3" '시작 구성' "구성표는 시작 구성이다"
 assert_grep "$S3" '리뷰어 <계획한 수>명.*더함: <리뷰어>\(근거' "시작 줄이 계획한 리뷰어 수와 근거를 적어 더한 리뷰어를 알린다(한 줄)"
 assert_not_contains "$S3" 'iter N —' "시작 · 끝 줄에 반복 번호 앞머리가 없다(한 실행은 한 번 지난다)"
-assert_contains "$S3" '다시 부른 리뷰어 <r>명' "끝 줄이 다시 부른 리뷰어 수를 알린다"
+assert_contains "$S3" '다시 부른 리뷰어 수' "끝 줄이 다시 부른 리뷰어 수를 알린다"
 start_ln=$(printf '%s\n' "$S3" | grep -n '리뷰어 <계획한 수>명을 부른다' | head -1 | cut -d: -f1)
-end_ln=$(printf '%s\n' "$S3" | grep -n '다시 부른 리뷰어 <r>명' | head -1 | cut -d: -f1)
+end_ln=$(printf '%s\n' "$S3" | grep -n '다시 부른 리뷰어 수' | head -1 | cut -d: -f1)
 agent_ln=$(printf '%s\n' "$S3" | grep -n 'subagent_type: "quality-gates:security-reviewer"' | head -1 | cut -d: -f1)
 [ -n "$start_ln" ] && [ -n "$agent_ln" ] && [ "$start_ln" -lt "$agent_ln" ] && ok "시작 줄은 첫 dispatch 앞에 있다(크게 쓰기 전에 규모를 알린다)" || no "시작 줄이 dispatch 뒤에 있거나 없다"
 [ -n "$end_ln" ] && [ -n "$start_ln" ] && [ "$end_ln" -gt "$start_ln" ] && ok "끝 줄은 시작 줄 뒤에 있다(양성 짝 — 두 줄이 모두 있다)" || no "끝 줄이 없거나 시작 줄 앞이다"
@@ -78,13 +78,13 @@ assert_contains "$S1" '`self_state:`' "Step 1c: review-diff 의 self_state: 를 
 for k in '`generated_excluded:`' '`too_large:`' '`batches:`' 'review-i1.gen-files'; do
   assert_contains "$S1" "$k" "Step 1c: $k 를 읽는다"
 done
-assert_grep "$S1" '`> \[quality-gates\] qg 상태 파일이라 리뷰에서 건너뛴 추적 안 되는 경로 <[^>]+>개: <review-i1\.self-state 의 경로들>`' \
+assert_contains "$S1" 'qg 상태 파일이라 리뷰에서 건너뛴 추적 안 되는 경로의 수(`self_state:` 값)와 그 경로들(`$RD/review-i1.self-state` 의 줄들)' \
   "Step 1c: 건너뛴 qg 상태 경로를 공시한다(조용히 넘기지 않는다)"
 # AC22 — review-diff 의 stderr 줄은 하나도 빼지 않고 사용자에게 옮긴다(rc 0 이어도, 목록에 없는 꼴도).
 assert_contains "$S1" 'rc 가 0 이어도 stderr 의 `review-diff: ` 로 시작하는 줄은 하나도 빼지 않고 사용자에게 옮긴다' \
   "Step 1c: review-diff: 줄을 모두 옮긴다"
-assert_contains "$S1" '줄마다 앞의 `review-diff: ` 를 `> [quality-gates] ` 로 바꾸고 나머지 글은 그대로 둔다' \
-  "Step 1c: 옮길 때 머리만 바꾸고 글은 그대로 둔다"
+assert_contains "$S1" '하나도 빼지 않고 사용자에게 옮긴다 — 글은 그대로 둔다' \
+  "Step 1c: 옮길 때 글은 그대로 둔다"
 assert_contains "$S1" '아래에 없는 꼴의 줄도 그대로 옮긴다' "Step 1c: 목록에 없는 꼴의 줄도 옮긴다"
 assert_contains "$S1" '- `추적 안 되는 중첩 레포 <이름> 는 리뷰하지 않았다 — <이유와 고치는 길>` — 추적 안 되는 중첩 레포 폴더마다 한 줄. 그 안의 파일은 리뷰 diff 에 없다.' \
   "Step 1c: 중첩 레포는 리뷰하지 않았다는 꼴로만 온다"
@@ -113,9 +113,9 @@ for row in '   | session | `--mode session` |' \
 done
 
 # 1c 규칙 — 각 규칙은 그 규칙만의 줄에서 잰다(헤더 · 다른 줄이 대신 만족시키지 못하게).
-DOCL="$(printf '%s\n' "$S1" | grep -F -- '- 공시 한 줄 — `<doc_paths>`' | grep -F '`> [quality-gates] 문서 경로 <doc_paths>(출처: <기본 | 환경 변수 | 기본 — 이 변경이 설정을 바꿨다>) — 리뷰에서 뺀 경로 <excluded>개.`')"
-assert_eq "$(printf '%s\n' "$DOCL" | grep -c .)" "1" "1c: 문서 경로 공시 줄(리터럴 그대로)"
-assert_contains "$DOCL" '`default` 면 「기본」, `env` 면 「환경 변수」, `default-settings-changed` 면 「기본 — 이 변경이 설정을 바꿨다」' \
+DOCL="$(printf '%s\n' "$S1" | grep -F -- '- 문서 경로 공시 — 문서 경로(`.doc-paths` 의 `doc_paths:` 값)와 그 출처(`doc_paths_source:` 가' | grep -F '리뷰에서 뺀 경로 수(stdout 의 `excluded:` 값)')"
+assert_eq "$(printf '%s\n' "$DOCL" | grep -c .)" "1" "1c: 문서 경로 공시 줄이 하나"
+assert_contains "$DOCL" '`default` 면 기본, `env` 면 환경 변수, `default-settings-changed` 면 기본인데 이 변경이 설정을 바꿨다는 것' \
   "1c: 그 공시 줄의 출처 매핑 셋"
 EMP="$(printf '%s\n' "$S1" | grep -F '`files:` 가 0 보다 크고 `filtered_files: 0` 이면 ')"
 assert_eq "$(printf '%s\n' "$EMP" | grep -c .)" "1" "1c: 걸러진 diff 가 빈 갈래의 조건 줄이 하나"

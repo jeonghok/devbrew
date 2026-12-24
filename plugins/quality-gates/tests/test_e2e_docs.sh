@@ -276,7 +276,7 @@ case_AC28_e2e_scenarios_are_multi_select() {
   assert_contains "$g" '여러 시나리오를 걸었으면 판정 줄의 e2e 칸은 가장 나쁜 결과다 — `fail` > `무효` > `미확인` > `pass`.' \
     "§6: 가장 나쁜 결과 문장이 §6 안에 통째로 있다"
   assert_contains "$g" '뒤집은 걷기를 뒤집기 전 판정안으로 되돌려 다시 합쳤을 때 칸이 달라지면' "§6: 「사람이 뒤집음」은 뒤집기가 칸을 바꿨을 때다"
-  assert_contains "$w" '뒤집기(`fail 로 뒤집기` · `pass 로 뒤집기` · 산출물 확인)는 사람에게 한 줄 사유를 받는다.' "§5: 뒤집기는 한 줄 사유를 받는다(양성 짝)"
+  assert_contains "$w" '뒤집기(`fail 로 뒤집기` · `pass 로 뒤집기` · 산출물 확인)는 사람에게 사유를 받는다.' "§5: 뒤집기는 사유를 받는다(양성 짝)"
   s=$(section "$SKILL" "## e2e")
   assert_contains "$s" '- `e2e-gate rc=0` — 레퍼런스 1 · 2 절대로 시나리오를 만들고 질문(여러 선택)을 띄운다. 시나리오를 하나 이상 골랐으면 고른 시나리오를 번호 순으로 하나씩' \
     "SKILL E0: rc=0 이 여러 선택 질문과 번호 순 걷기를 가리킨다"
@@ -359,22 +359,23 @@ case_gate_rows_one_pass() {
 }
 
 case_invalid_single_option_no_question() {
-  # 무효 걷기에서 바뀐 경로에 소스 파일이 있어 선택지가 하나만 남으면 질문 창 없이 알림 한 줄을 보이고
+  # 무효 걷기에서 바뀐 경로에 소스 파일이 있어 선택지가 하나만 남으면 질문 창 없이 알리고
   # 「무효로 남긴다」 의 길로 간다. 본문(SKILL `## e2e`)과 걷기 reference(5 절)가 같은 말을 한다.
   # 둘이 남는 경우의 표 행은 case_gate_rows_one_pass 가 행마다 선택지 낱말로 잰다.
-  local w s t name notice rec
+  local w s t name notice notice_w notice_s rec
   w=$(section "$REF" "## 5. 걷기 직후 게이트"); s=$(section "$SKILL" "## e2e")
-  notice='`> [quality-gates] 걷는 사이 소스 파일이 바뀌었다(<경로 — 많으면 처음 몇 개와 수>) — 이 걷기는 무효로 남긴다.`'
+  notice_w='걷는 사이 소스 파일이 바뀌었다는 것과 그 경로(많으면 처음 몇 개와 수), 이 걷기는 무효로 남긴다는 것'
+  notice_s='걷는 사이 소스 파일이 바뀌어 이 걷기를 무효로 남긴다는 것과 바뀐 경로(많으면 처음 몇 개와 수)를 알리고'
   rec='`질문 없이 무효 — 소스 파일이 바뀜`'
   for name in w s; do
-    if [ "$name" = w ]; then t="$w"; else t="$s"; fi
-    assert_eq "$(printf '%s\n' "$t" | grep -cF -- "$notice")" "1" "무효 걷기 알림 줄이 글자 그대로 한 번 있다($name)"
+    if [ "$name" = w ]; then t="$w"; notice="$notice_w"; else t="$s"; notice="$notice_s"; fi
+    assert_eq "$(printf '%s\n' "$t" | grep -cF -- "$notice")" "1" "무효 걷기에서 알릴 내용이 한 번 있다($name)"
     assert_eq "$(printf '%s\n' "$t" | grep -cF -- "$rec")" "1" "걷기 기록 글 「질문 없이 무효 — 소스 파일이 바뀜」 이 한 번 있다($name)"
     assert_contains "$t" '질문 창을 띄우지 않는다' "선택지가 하나면 질문 창을 띄우지 않는다($name)"
     assert_contains "$t" '「사람이 뒤집음」 으로 적지 않는다.' "질문 없는 무효를 「사람이 뒤집음」 으로 적지 않는다($name)"
   done
-  assert_eq "$(grep -cF -- "$notice" "$REF")" "1" "e2e.md 전체에 알림 줄이 한 번뿐이다(5 절)"
-  assert_eq "$(grep -cF -- "$notice" "$SKILL")" "1" "SKILL 전체에 알림 줄이 한 번뿐이다(## e2e)"
+  assert_eq "$(grep -cF -- "$notice_w" "$REF")" "1" "e2e.md 전체에 알릴 내용이 한 번뿐이다(5 절)"
+  assert_eq "$(grep -cF -- "$notice_s" "$SKILL")" "1" "SKILL 전체에 알릴 내용이 한 번뿐이다(## e2e)"
 }
 
 case_walk_approval_question_has_no_recommendation() {
