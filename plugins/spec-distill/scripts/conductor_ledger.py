@@ -1360,7 +1360,7 @@ def c_cleanup_epic(root, a) -> int:
         print("정리 — 지움 %d · 건너뜀 %d · 못 지움 %d" % (count["지움"], count["건너뜀"], count["못 지움"]))
     if count["못 지움"] or count["건너뜀"]:
         return 3 if count["못 지움"] else 1
-    _notice(lambda: resume_notice.merged_line(a.epic, rows[AGENTS]))
+    _notice(lambda: resume_notice.merged_line(a.epic, rows[AGENTS], count["지움"] > 0))
     return 0
 
 

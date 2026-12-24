@@ -6381,7 +6381,10 @@ class ResumeNotice(EpicFolders):
             self.assertNoted(self.clean(), 3, 0)
         finally:
             home.chmod(0o755)
-        self.assertNoted(self.clean(), 0, 1)
+        done, nothing = self.clean(), self.clean("NOPE9")
+        self.assertNoted(done, 0, 1)
+        self.assertNoted(nothing, 0, 1)
+        self.assertEqual(["마쳤다" in got[2] for got in (done, nothing)], [True, False], (done, nothing))
 
     def test_note_ignores_last_write_time(self):
         for age in (0, 7200):
