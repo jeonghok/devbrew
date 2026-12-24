@@ -2051,6 +2051,36 @@ class PostCollect(Words):
         self.collect()
         self.assertEqual(self.pending(), [("E3", "사용자 말", draft), ("E3", "사용자 말", fresh)])
 
+    def test_collect_words_kept_for_two_epics(self):
+        """자기 말로도 적고 E3 에게도 보낸 말 — 그 작업 폴더나 브랜치가 없어져도 E3 에 남아 있어야 한다."""
+        draft, branch = said("커밋하지 않은 말"), said("커밋한 말")
+        side = self.worktree("side")
+        self.write_said("E1", draft, replace(draft, to="E3"), base=side)
+        self.publish("feature/e11", self.file("E11", branch, replace(branch, to="E3")))
+        self.mine(draft, branch)
+        self.ledger("claim")
+        self.collect()
+        self.git(self.w, "worktree", "remove", "--force", str(side))
+        self.git(self.w, "push", "-q", "origin", "--delete", "feature/e11")
+        self.git(self.w, "fetch", "-q", "--prune", "origin")
+        self.assertCountEqual(self.pending(), [("E3", "사용자 말", draft), ("E3", "사용자 말", branch)])
+        self.run_list("E3")
+        self.assertLessEqual({rid(draft), rid(branch)}, set(self.rows("E3")))
+
+    def test_collect_counts_drafts_only_here(self):
+        """다른 에픽의 커밋하지 않은 파일은 `move` 가 쓰는 이 작업 트리의 것만 친다. 건너뛴 말은 가진 에픽과 함께 낸다.
+        받을 에픽의 파일은 이 작업 트리의 것과 같은 바이트가 브랜치에 있으면 커밋된 것이다."""
+        here, there, pushed = said("여기"), said("저기"), said("올린 말")
+        self.write_said("E1", *(replace(i, to="E3") for i in (here, there, pushed)))
+        self.write_said("E3", pushed)
+        self.publish("feature/e3", self.file("E3", pushed))
+        self.write_said("E11", here)
+        self.write_said("E11", there, base=self.worktree("side"))
+        self.mine(here, there, pushed)
+        self.ledger("claim")
+        self.assertRegex(self.collect(), r"(?m)^- %s .*E11" % M.item_key(here))
+        self.assertEqual(self.pending(), [("E3", "사용자 말", there)])
+
     def test_collect_leaves_what_it_cannot_place(self):
         """확인되지 않은 말과 로드맵에 없는 에픽의 말은 거두지 않고 이름을 낸다. 읽지 못한 자리가 있으면 읽은 것을 거두고 3 이다."""
         foreign, lost, good, there = said("남의 말"), said("없는 에픽의 말"), said("거둘 말"), said("확인되지 않은 채 이미 쌓인 말")
@@ -2205,6 +2235,33 @@ class DropMove(Words):
         """한 커밋으로 합쳐 머지됐어도 에픽 브랜치에 승인 때의 표가 남아 있으면 그것을 본다."""
         self.later_words_wait(squash=True)
 
+    def test_drop_when_only_the_squash_commit_is_left(self):
+        """브랜치가 지워지면 합친 커밋만으로는 어느 말을 승인받았는지 모른다. 머지된 답이 있으면 뺀다."""
+        at, later = said("승인 때 있던 말"), said("승인 뒤의 말")
+        self.approved(at=(at,), later=(later,), squash=True)
+        self.git(self.w, "push", "-q", "origin", "--delete", "feature/e1")
+        self.git(self.w, "fetch", "-q", "--prune", "origin")
+        self.pend("E1", at)
+        self.pend("E1", later)
+        out = self.drop(3)
+        for item in (at, later):
+            self.assertIn(M.item_key(item), out)
+        self.assertEqual(len(self.pending()), 2)
+        self.publish("trunk", self.file("E1", at, later, *(said("하지 않는다", answers=(M.item_key(i),)) for i in (at, later))))
+        self.drop(0)
+
+    def test_drop_when_two_tips_approved_differently(self):
+        """로컬 끝과 원격 끝의 승인 커밋이 다르면 두 커밋 모두가 다룬 말만 뺀다."""
+        both, one = said("두 커밋에 있는 말"), said("한 커밋에만 있는 말")
+        self.approved(said("다른 말"), at=(both, one))
+        tree = self.worktree("local")
+        self.git(tree, "checkout", "-q", "-B", "feature/e1", "refs/remotes/origin/feature/e1~2")
+        self.commit(tree, {self.SPEC: self.DESIGN % self.APPROVAL, self.TABLE: table_text("E1", RM, both)})
+        self.pend("E1", both)
+        self.pend("E1", one)
+        self.assertIn(M.item_key(one), self.drop(1))
+        self.assertEqual(self.pending(), [("E1", "사용자 말", one)])
+
     def later_words_wait(self, squash: bool) -> None:
         at, later = said("승인 때 있던 말\n둘째 줄"), said("승인 뒤의 말")
         self.approved(at=(at,), later=(later,), squash=squash)
@@ -2214,14 +2271,30 @@ class DropMove(Words):
         self.assertEqual(self.pending(), [("E1", "사용자 말", later)])
 
     def test_drop_rows_without_a_verdict(self):
-        """승인 때의 표에 있어도 처리가 빈 줄이 하나라도 있으면 답이 있어야 한다. 표의 줄이 되지 않는 알림도 그렇다."""
-        item, told = said("첫 줄\n둘째 줄"), said("알림", kind="알림")
+        """승인 때의 표에 있어도 처리가 빈 줄이 하나라도 있으면 답이 있어야 한다."""
+        item = said("첫 줄\n둘째 줄")
         table = table_text("E1", RM, item).replace("| 둘째 줄 | 반영 | §1 |", "| 둘째 줄 |  |  |")
-        self.approved(at=(item, told), table=table)
+        self.approved(at=(item,), table=table)
         self.pend("E1", item)
-        self.pend("E1", told)
         self.drop(1)
-        self.assertEqual(len(self.pending()), 2)
+        self.assertEqual(self.pending(), [("E1", "사용자 말", item)])
+
+    def test_drop_notices_the_approved_design_had(self):
+        """알림은 하신 말이 아니라 표에 줄이 없다 — 승인 때의 하신 말 파일에 있었는지를 본다."""
+        had, late = said("승인 때의 알림", kind="알림"), said("늦은 알림", kind="알림")
+        self.approved(late, at=(had,))
+        self.pend("E1", had)
+        self.pend("E1", late)
+        self.assertIn(M.item_key(late), self.drop(1))
+        self.assertEqual(self.pending(), [("E1", "사용자 말", late)])
+
+    def test_drop_a_notice_when_the_approved_file_was_broken(self):
+        told = said("알림", kind="알림")
+        broken = {path: text + "읽지 못할 줄\n" for path, text in self.file("E1", said("다른 말")).items()}
+        self.merge({self.SPEC: self.DESIGN % "- 2026-12-09 시작", **broken}, {self.SPEC: self.DESIGN % self.APPROVAL}, self.file("E1", told))
+        self.pend("E1", told)
+        self.assertIn(M.item_key(told), self.drop(3))
+        self.assertEqual(self.pending(), [("E1", "사용자 말", told)])
 
     def test_drop_that_cannot_read_the_approval(self):
         """승인을 기록한 커밋이나 그 표를 읽지 못하면 답이 필요한지 모른다."""
@@ -2326,6 +2399,8 @@ class DropMove(Words):
         self.move(0, (filed, "E7"), (waiting, "E8"), (sent, "E8"))
         self.assertEqual(self.snapshot(), before)
         self.push()
+        self.collect()
+        self.assertEqual(self.pending(), [("E8", "사용자 말", waiting), ("E3", "사용자 말", theirs)])
         self.assertNotRegex(self.run_list("E7", status=True), r"E1 \d+개")
         self.assertIn(rid(filed), self.rows("E7"))
 
@@ -2341,12 +2416,56 @@ class DropMove(Words):
         self.assertEqual((self.head(), self.pending()), ("", [("E1", "사용자 말", three)]))
         self.push()
         self.assertIn("E1 2개", self.run_list("E7", status=True))
-        self.move(0, rest="E8")
+        out = self.move(0, rest="E8")   # `one` 이 E7 로 옮긴 말인지 E7 에도 남긴 말인지는 파일로 가릴 수 없다
+        self.assertIn(M.item_key(one), out)
+        self.assertEqual((self.items("E7"), self.items("E8"), self.head()), ([one], [two, three], ""))
+        self.move(0, (one, "E7"), rest="E8")
         self.assertEqual((self.items("E7"), self.items("E8"), self.head()), ([one], [two, three], "E7, E8"))
         self.assertEqual(self.pending(), [("E8", "사용자 말", three)])
         before = self.snapshot()
         self.move(0, (three, "E8"))   # 옛 에픽에는 이제 어디에도 없는 말이다
         self.assertEqual(self.snapshot(), before)
+
+    def test_move_a_word_another_epic_has_too(self):
+        """다른 에픽도 가진 말은 옮긴 말이 아니다 — `--rest-to` 로는 보내지 않고 이름을 내며, `--to` 로 정해야 끝난다."""
+        both, only, waiting = said("두 에픽에 남긴 말"), said("E1 만의 말"), said("쌓여 있고 두 에픽에 있는 말")
+        self.commit(self.w, {**self.file("E1", both, only, waiting), **self.file("E3", both, waiting)})
+        self.mine(both, only)
+        self.pend("E1", waiting)
+        self.mine(waiting)
+        self.redecompose()
+        for _ in range(2):
+            out = self.move(0, rest="E7")
+            for item in (both, waiting):
+                self.assertRegex(out, r"(?m)^- %s .*E3" % M.item_key(item))
+            self.assertEqual((self.items("E7"), self.head(), self.pending()), ([only], "", [("E1", "사용자 말", waiting)]))
+        self.move(0, (both, "E7"), (waiting, "E3"), rest="E7")
+        self.assertEqual((self.items("E7"), self.items("E3"), self.head()), ([only, both], [both, waiting], "E3, E7"))
+        self.assertEqual(self.pending(), [("E3", "사용자 말", waiting)])
+        before = self.snapshot()
+        self.move(0, (both, "E7"), (waiting, "E3"), rest="E7")
+        self.assertEqual(self.snapshot(), before)
+
+    def test_move_to_an_epic_this_redecomposition_removes(self):
+        item = said("말")
+        self.write_said("E1", item)
+        self.mine(item)
+        self.ledger("claim")
+        self.put(self.w, RM, roadmap_text("견본", "".join(block(e, "이름", "feature/" + e.lower()) for e in ("E11", "E7"))))
+        before = self.snapshot()
+        self.move(2, (item, "E3"))
+        self.assertEqual(self.snapshot(), before)
+        self.put(self.w, RM, "읽을 수 없는 로드맵")   # 그때는 기본 브랜치의 로드맵을 본다
+        self.move(0, (item, "E3"))
+
+    def test_move_of_pending_words_again(self):
+        """쌓인 말뿐이면 옮긴 뒤 옛 에픽은 작업 트리의 로드맵에도 말에도 없다 — 그래도 같은 명령은 0 이다."""
+        self.pend("E1", said("말"))
+        self.mine(said("말"))
+        self.redecompose()
+        for _ in range(2):
+            self.move(0, rest="E7")
+            self.assertEqual(self.pending(), [("E7", "사용자 말", said("말"))])
 
     def test_move_leaves_unconfirmed_words(self):
         mine, foreign, copied = said("내 말"), said("남의 말"), said("두 에픽의 파일에 있는 남의 말")
@@ -2849,17 +2968,29 @@ class Team(test_leader_seat.TeamRepo):
         self.assertEqual((self.refs(), self.here()), (refs, [item.text]))
 
     def test_drop_after_the_design_team(self):
-        """`INTENT.md` 에 승인이 처음 적힌 커밋의 표를 본다."""
+        """`INTENT.md` 에 승인이 처음 적힌 커밋의 표를 본다. 합친 커밋만 남으면 어느 말을 승인받았는지 모른다 —
+        `INTENT.md` 는 설계 전부터 있으므로 설계문서가 부모에 있는지로 가린다."""
         at, late = said("승인 때 있던 말"), said("늦은 말")
         table = TEAM.job("A1", "said-table.md")
-        self.epic_branch("feature/a1", {TEAM.intent("A1"): intent("A1", APPROVED), table: table_text("A1", TEAM_RM, at), **self.said_file("A1", at)})
+        self.epic_branch("feature/a1", {TEAM.design("A1"): "# 설계\n"}, push=False)
         self.g("checkout", "-q", "feature/a1")
-        self.put({table: table_text("A1", TEAM_RM, at, late), **self.said_file("A1", at, late)})
-        self.g("push", "-q", "origin", "HEAD:trunk", "HEAD:feature/a1")
+        for files in ({TEAM.intent("A1"): intent("A1", APPROVED), table: table_text("A1", TEAM_RM, at), **self.said_file("A1", at)},
+                      {table: table_text("A1", TEAM_RM, at, late), **self.said_file("A1", at, late)}):
+            for rel, text in files.items():
+                (self.w / rel).write_text(text, encoding="utf-8")
+            self.g("add", "-A")
+            self.g("commit", "-qm", "files")
         self.g("checkout", "-q", "trunk")
-        self.g("merge", "-q", "--ff-only", "feature/a1")
+        self.g("merge", "-q", "--squash", "feature/a1")
+        self.g("commit", "-qm", "squash")
+        self.g("push", "-q", "origin", "trunk")
         for item in (at, late):
             self.add("A1", 0, item.text)
+        tip = self.g("rev-parse", "feature/a1")
+        self.g("branch", "-qD", "feature/a1")
+        self.assertIn(M.item_key(late), self.drop(3))
+        self.assertEqual(self.on_branch(), [self.line(at), self.line(late)])
+        self.g("branch", "-q", "feature/a1", tip)
         self.assertIn(M.item_key(late), self.drop(1))
         self.assertEqual(self.on_branch(), [self.line(late)])
 
