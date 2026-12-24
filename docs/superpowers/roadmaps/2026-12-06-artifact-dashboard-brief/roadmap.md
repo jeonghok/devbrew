@@ -17,7 +17,7 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 - 의존: 없음
 - 브랜치: feature/status-board-skeleton, feature/lookout-screen-shell, feature/lookout-roadmap-views
 - 묶음: E1.md
-- 경로 예약: plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/scripts/gh_repo.py, plugins/spec-distill/scripts/workflow_superpowers.py, plugins/spec-distill/dependencies.md, plugins/spec-distill/README.md
+- 경로 예약: plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/scripts/gh_repo.py, plugins/spec-distill/scripts/workflow_superpowers.py, plugins/spec-distill/dependencies.md, plugins/spec-distill/README.md, plugins/spec-distill/scripts/lookout_collect.py, plugins/spec-distill/scripts/lookout_doc.py, plugins/spec-distill/scripts/lookout_epics.py, plugins/spec-distill/scripts/lookout_github.py, plugins/spec-distill/scripts/lookout_sessions.py, plugins/spec-distill/scripts/lookout_install.py, plugins/spec-distill/herdr/lookout/, plugins/spec-distill/skills/lookout-open/, shared/settings/repo_defaults.py, shared/entry/check_invocation_surface.py
 
 ### E2 — herdr 필수화와 설치 안내
 - 의도: devbrew 전체가 herdr 를 전제로 한 길 하나로 돌게 한다 — herdr 없이 도는 대체 경로를 걷어 내고 herdr 없는 소비자는 진입에서 멈춰 안내한다
@@ -98,6 +98,10 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 - 바뀜: 바뀐 에픽 E3 「넓힌다 — 이름만」
 - 원문:
   - 「넓힌다 — 이름만」
+
+### 2026-12-24 · E1 경로 예약에 이미 머지된 계획 1(PR #477)과 열린 PR #495 가 만들고 고치는 자리 열을 더한다 — 에픽 경계 · 범위 · 의존 · 브랜치는 그대로
+- 바뀜: 바뀐 에픽 E1
+- 원문: 없음 — 승인된 계획이 이미 고치는 파일을 경로 예약에 옮겨 적은 것이다
 
 ## 위험 번호표
 

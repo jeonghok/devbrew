@@ -105,7 +105,7 @@ leak=""
 n_fid=0
 for _fid in $(printf '%s' "$L2_B" | tr -d '[]' | tr ',' ' '); do
   n_fid=$((n_fid+1))
-  printf '%s' "$L2_D" | grep -qF "$_fid" && leak="$leak $_fid"
+  grep -qF "$_fid" <<< "$L2_D" && leak="$leak $_fid"
 done
 [[ "$n_fid" -ge 3 ]] \
   && ok "T13: brief 층 2 에서 충실도 축 ${n_fid}개를 읽었다 (아래 부재 판정의 양의 짝)" \
@@ -125,8 +125,8 @@ shared_leak=""
 n_l1b=0
 for _bid in $(printf '%s' "$L1_B" | tr -d '[]' | tr ',' ' '); do
   n_l1b=$((n_l1b+1))
-  printf '%s' "$L1_D" | grep -qF "$_bid" || continue
-  printf '%s\n' $SHARED | grep -qxF "$_bid" || shared_leak="$shared_leak $_bid"
+  grep -qF "$_bid" <<< "$L1_D" || continue
+  grep -qxF "$_bid" <<< "$(printf '%s\n' $SHARED)" || shared_leak="$shared_leak $_bid"
 done
 [[ "$n_l1b" -ge 2 ]] \
   && ok "T13④: brief 층 1 에서 축 ${n_l1b}개를 읽었다 (아래 판정의 양의 짝)" \
@@ -154,10 +154,10 @@ for _ax in $SHARED; do
   [[ "$b_line" != "$d_line" ]] \
     && ok "T13⑤: $_ax 가 두 자리에서 다른 문장으로 정의된다" \
     || no "T13⑤: $_ax 불릿이 두 자리에서 바이트로 같다 — 한쪽을 통째로 베꼈다"
-  printf '%s' "$b_line" | grep -qF '사용자 원문' \
+  grep -qF '사용자 원문' <<< "$b_line" \
     && ok "T13⑤: brief 의 $_ax 가 자기 상류(사용자 원문)를 기준어로 담는다" \
     || no "T13⑤: brief 의 $_ax 에 자기 상류 기준어가 없다"
-  printf '%s' "$d_line" | grep -qF '브리프 §1 Goal' \
+  grep -qF '브리프 §1 Goal' <<< "$d_line" \
     && ok "T13⑤: design 의 $_ax 가 자기 상류(브리프 §1 Goal)를 기준어로 담는다" \
     || no "T13⑤: design 의 $_ax 에 자기 상류 기준어가 없다"
 done
