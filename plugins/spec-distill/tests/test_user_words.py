@@ -2553,6 +2553,7 @@ class DropMove(Words):
         """쌓인 말만 남았으면 파일을 만들지 않고 그 말을 낸다. 파일도 말도 없으면 틀린 에픽이다."""
         waiting = said("쌓인 말")
         self.pend("E9", waiting)
+        self.put(self.w, "plan/E1.said.md", M.render_file("E1", RM, [waiting, waiting]))   # `../E1` 이 가리키는 로드맵 폴더 밖의 파일
         before = self.snapshot()
         self.assertRegex(self.post(0, epic="E9"), r"(?m)^- .*%s.*쌓인 말" % M.item_key(waiting))
         self.assertEqual(self.snapshot(), before)
