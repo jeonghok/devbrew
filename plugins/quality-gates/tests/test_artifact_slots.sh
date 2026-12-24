@@ -5,6 +5,7 @@
 #   setup_refusal_stops    세션 id 꼴 밖이면 rc ≠ 0 · 멈춤 줄 · 몫 폴더 없음(옛 길로 돌아가지 않는다)
 #   merged_written_under_session  2.5 펜스가 병합 원본과 끝 값 사본을 몫 폴더에 쓰고 작업 폴더에 merged.yaml 이 없다
 #   round_commit_excludes_merged  라운드 커밋 · 변경 신호가 몫 폴더의 파일과 무관하다
+#   codex_link_refused     레포가 심은 codex 링크 너머에 첫 글을 쓰지 않는다
 #   dispatch_path_tag      반박자 dispatch 는 경로 칸만 싣는다
 #   fences_end_to_end      2.5 → 응답 쓰기 → 4 합성 펜스: 끝 값을 적은 응답은 판정이 쓰이고, 빠진 응답은 degraded
 #   synth_*                합성기 대조 — 값 없음 · 읽지 못함 · 인용 · 일부 · 블록 안의 값 줄 · 원본 그대로 · 사용법
@@ -76,7 +77,7 @@ R="$TMP/r3"; mkrepo "$R"
 run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1
 printf 'findings:\n  - {agent: artifact-critic, category: logic, target_anchor: "#s1", severity: CRITICAL, summary: "gap A", proposed_fix: "fix A"}\n' > "$R/critic-1.yaml"
 fence "$KEY_MARK" "$TMP/key.sh" "${COMMON_SUBS[@]}" \
-  --sub '<--findings critic-1.yaml … --findings critic-k.yaml [--findings codex.yaml]>' '--findings critic-1.yaml'
+  --sub '<--findings critic-1.yaml … --findings critic-k.yaml [--findings "$TOP/.claude/quality-gates/$SID/codex/findings.yaml"]>' '--findings critic-1.yaml'
 assert_eq "$?" 0 "2.5 펜스가 본문에 하나이고 자리표가 있다"
 run_fence "$R" "$TMP/key.sh" >"$TMP/key.out" 2>"$TMP/key.err"; assert_eq "$?" 0 "2.5 펜스 rc 0"
 AC="$R/.claude/quality-gates/$SID/artifact-critique"
@@ -99,6 +100,18 @@ assert_eq "$(cd "$R" && bash "$PLUGIN_ROOT/scripts/artifact_change_signal.sh" do
 assert_contains "$sig_before" "changed: false" "고치기 전 변경 신호(양의 짝)"
 ( cd "$R" && bash "$PLUGIN_ROOT/scripts/artifact_commit.sh" doc.md "critique(round 1): t" ) >/dev/null 2>&1
 assert_eq "$(git -C "$R" show --name-only --format= HEAD)" "doc.md" "라운드 커밋 파일은 대상 하나 — 몫 폴더의 파일이 없다"
+
+note "── codex_link_refused"
+L="$TMP/r4"; mkrepo "$L"; run_fence "$L" "$TMP/setup.sh" >/dev/null 2>&1
+CX="$L/.claude/quality-gates/$SID/codex"
+fence 'codex_review.py" start' "$TMP/start.sh" --sub '<session-id>' "$SID" --sub '<8 hex>' 0a1b2c3d --sub '<canonical>' "$L/doc.md"
+assert_eq "$?" 0 "띄우기 펜스가 본문에 하나"
+mkdir "$TMP/linked"; echo mine > "$TMP/linked/prompt.md"; ln -s "$TMP/linked" "$CX"
+assert_contains "$(DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 run_fence "$L" "$TMP/start.sh" 2>/dev/null)" "codex-review: FAILED run_dir_is_link" "링크면 실패로 멈춘다"
+assert_eq "$(cat "$TMP/linked/prompt.md")" "mine" "링크 너머의 파일이 그대로다"
+rm -f "$CX"
+DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 run_fence "$L" "$TMP/start.sh" >/dev/null 2>&1
+[ -s "$CX/prompt.md" ]; assert_eq "$?" 0 "링크가 아니면 첫 글을 쓴다(양의 짝)"
 
 note "── dispatch_path_tag"
 SF="$(cat "$S")"

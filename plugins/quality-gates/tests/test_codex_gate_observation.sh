@@ -51,7 +51,7 @@ obs_setup "$SCRATCH"
 # (미등재), 등재된 항목에 게이트가 생기면 stale로 RED다 — 목록은 줄어들기만 한다.
 # 설계 §10 미해결 1·2가 여기 그대로 서 있고, 테스트 출력에 매번 보인다.
 UNGATED_run_codex_reviewer_sh='어떤 SKILL도 부르지 않는다 — 코드 리뷰는 codex_review.py 로 띄우고 kill switch 도 그 안에서 본다'
-UNGATED_run_artifact_codex_reviewer_sh='artifact-critique/SKILL.md 이 산문 게이트 — 이 사이클 범위 밖 (설계 §10 미해결 1)'
+UNGATED_run_artifact_codex_reviewer_sh='어떤 SKILL도 부르지 않는다 — 문서 비평은 codex_review.py 로 띄우고 kill switch 도 그 안에서 본다'
 UNGATED_test_codex_json_extraction_sh='수동 spike — 어떤 SKILL도 부르지 않는다'
 # 등재된 러너 파일이 지워지면 그 변수는 아무도 읽지 않고 단언도 note 도 나오지 않는다 —
 # **이 원장은 그 방향으로는 자동 만료되지 않는다**(위 헤더의 "목록은 줄어들기만 한다"는

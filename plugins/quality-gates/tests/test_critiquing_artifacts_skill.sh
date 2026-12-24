@@ -14,8 +14,9 @@ assert_contains "$(cat "$S")" 'artifact_commit.sh' "wires commit-scope"
 assert_contains "$(cat "$S")" 'synthesize_artifact_findings.py' "wires synthesizer"
 assert_contains "$(cat "$S")" 'artifact_stagnation.py' "wires stagnation"
 assert_contains "$(cat "$S")" 'artifact_max_rounds.sh' "wires max-rounds"
-assert_contains "$(cat "$S")" 'run_artifact_codex_reviewer.sh' "wires codex wrapper"
-assert_contains "$(cat "$S")" 'detect_codex.sh' "reuses codex detection"
+for verb in start wait close; do
+  assert_contains "$(cat "$S")" "codex_review.py\" $verb" "codex 를 herdr 창으로 부른다: $verb"
+done
 
 # E1 three-branch classify
 assert_file_grep "$S" 'code.*(종료|안내|exit)|코드.*종료' "E1 code -> stop"
@@ -57,10 +58,9 @@ assert_contains "$(cat "$S")" 'artifact-adversarial' "dispatches artifact-advers
 assert_contains "$(cat "$S")" 'project_dir: <project_dir>' "threads project_dir to reviewers (prompt field, body-unique)"
 
 # codex degrade: two DISTINCT lines (unavailable vs runtime-fail).
-# 두 줄은 각자 자기 글로만 맞는다 — `미가용\(` 는 실제 배너 `codex 미가용(<skip_reason>)` 에만, `가용 판정 후.*실패` 는
-# 런타임 실패 줄에만 있다(맨 `미가용` · `가용.*실패` 는 다른 불릿의 교차 참조가 대신 채운다).
+# 두 줄은 각자 자기 글로만 맞는다 — `미가용\(` 는 배너 `codex 미가용(<사유>)` 에만, `리뷰 실패\(` 는 실패 줄에만 있다.
 assert_file_grep "$S" '미가용\(|not.*available' "codex unavailable degrade line"
-assert_file_grep "$S" '런타임 실패|runtime.*fail|가용 판정 후.*실패' "codex runtime-fail degrade line (distinct)"
+assert_file_grep "$S" '리뷰 실패\(' "codex runtime-fail degrade line (distinct)"
 
 # degraded-adversarial -> NEEDS_RESOLUTION ; un-adjudicated fail-closed loud log
 # 이 degraded 게이트 질문 문장은 step 4 본문에만 있다 — 종료 사유 요약의 NEEDS_RESOLUTION 토큰으로는 통과하지 않는다.
@@ -97,7 +97,7 @@ fi
 
 # ALL THREE reviewer dispatches thread the E2c-frozen canonical, NEVER raw `artifact_path: <path>` — critic +
 # adversarial 은 `artifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>` 칸으로, codex 는
-# run_artifact_codex_reviewer.sh 의 첫 인자 <canonical> 로(커밋 · change-signal 의 <path> 는 프롬프트 칸이 아니다).
+# 띄우기 펜스가 첫 글에 적는 <canonical> 로(커밋 · change-signal 의 <path> 는 프롬프트 칸이 아니다).
 canon_n="$(grep -cF 'artifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>' "$S")"
 [ "$canon_n" -ge 2 ] && ok "critic + adversarial thread artifact_path: <artifact_path>\${CANONICAL_PATH}</artifact_path> (count=$canon_n)" || no "expected >=2 artifact_path: <artifact_path>\${CANONICAL_PATH}</artifact_path> (got $canon_n)"
 if grep -qF 'artifact_path: <path>' "$S"; then
@@ -105,7 +105,7 @@ if grep -qF 'artifact_path: <path>' "$S"; then
 else
   ok "no reviewer dispatch threads raw artifact_path: <path>"
 fi
-assert_contains "$(cat "$S")" 'run_artifact_codex_reviewer.sh <canonical>' "codex wrapper receives <canonical> arg, not raw <path>"
+assert_eq "$(grep -A1 -F "IFS= read -r DOC <<'QG_CODEX_DOC_" "$S" | tail -n 1)" '<canonical>' "codex 의 첫 글은 <canonical> 로 적는다, not raw <path>"
 # step-6 edit must re-verify the canonical is UNCHANGED vs E2c (swap detection), not
 # blindly re-resolve; body-unique phrase from the step-6 mismatch-reject guidance.
 assert_contains "$(cat "$S")" 'canonical mismatch' "step-6 rejects on canonical mismatch (TOCTOU swap detection)"
@@ -204,7 +204,7 @@ assert_contains "$(cat "$S")" '**지적만 받기로 진행**' "고치며 돌기
 assert_contains "$(cat "$S")" '**지적만 받기로 바꾸기**' "E3 에서 모드를 바꾸는 선택지"
 assert_contains "$(cat "$S")" '「1명」 · 「2명」 · 「3명」' "E3 비평자 수 선택지(차례 1 · 2 · 3명)"
 assert_contains "$(cat "$S")" '대상이 여럿이면 대상마다 이 루프를 차례로 돈다' "대상마다 라운드 · 커밋 · 상한"
-assert_contains "$(cat "$S")" '--findings critic-1.yaml … --findings critic-k.yaml [--findings codex.yaml]' "2.5 가 비평자 k 명의 지적을 모두 합친다"
+assert_contains "$(cat "$S")" '--findings critic-1.yaml … --findings critic-k.yaml [--findings "$TOP/.claude/quality-gates/$SID/codex/findings.yaml"]' "2.5 가 비평자 k 명의 지적을 모두 합친다"
 assert_contains "$(cat "$S")" '`critic-<i>.yaml`' "1: 비평자마다 자기 파일"
 assert_contains "$(cat "$S")" '5~9 와 편집 · 커밋을 하지 않는다(종료 사유 `findings_only`)' "지적만 받기는 4 뒤에 보고하고 끝낸다"
 assert_contains "$(cat "$S")" '`추가 라운드 승인: <label | typed> · <원문>`' "상한에서 연 승인의 기록 줄(출처 label | typed)"
