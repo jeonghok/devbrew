@@ -211,6 +211,17 @@ def post_items(text: str, epic: str, items: list) -> str:
     return append_items("\n".join(lines), [i for i in (replace(item, to="") for item in items) if i not in have])
 
 
+def mark_moved(text: str, epics: list) -> str:
+    """하신 말 파일의 머리에 말을 받은 에픽을 적는다. 앞서 적힌 에픽은 두고, 나머지 글은 그대로다."""
+    old, lines = parse_file(text), text.split("\n")
+    if BAD_HEAD in old.problems:
+        raise WordsError(BAD_HEAD)
+    end = lines.index("---", 1)
+    names = dict.fromkeys([e for e in old.moved_to.split(", ") if e] + list(epics))
+    head = [line for line in lines[:end] if not line.startswith("moved_to: ")]
+    return "\n".join(head + ["moved_to: " + ", ".join(names)] + lines[end:])
+
+
 def _meta(line: str, meta: dict) -> bool:
     """머리 줄과 펜스 사이의 한 줄을 `meta` 에 담는다. 모르는 줄 · 되풀이된 줄이면 False."""
     name, sep, value = line.partition(": ")
@@ -729,6 +740,13 @@ def expand_ranges(entries: List[Entry]) -> List[Entry]:
                 if not out[j].verdict:
                     out[j] = out[j]._replace(verdict=UNRELATED, where=e.where)
     return out
+
+
+def settled(table: ParsedTable, key: str, item: Item) -> bool:
+    """이 말의 줄이 모두 처리와 함께 표에 있나. 표의 줄이 되지 않는 말(알림)은 아니다."""
+    done = {(e.row.rid, _cell(e.row.text)) for e in expand_ranges(table.entries) if e.verdict in VERDICTS}
+    rows = item_rows(key, item, "")
+    return bool(rows) and all((row.rid, _cell(row.text)) in done for row in rows)
 
 
 def merge_table(old: ParsedTable, rows: List[Row]) -> List[Entry]:

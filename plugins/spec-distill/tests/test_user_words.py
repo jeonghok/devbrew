@@ -1798,8 +1798,8 @@ class AddLegacy(Repo):
         self.assertEqual(self.snapshot(), before)
 
 
-class PostCollect(Repo):
-    """옛 형식의 `post` · `collect` — 새 형식은 `Team` 에 있다."""
+class Words(Repo):
+    """하신 말 파일과 쌓인 기록을 견주는 옛 형식의 케이스가 나눠 쓰는 것."""
 
     def post(self, rc: int = 0, *args, epic: str = "E1") -> str:
         return self.call("post", epic, rc, *args)
@@ -1818,6 +1818,10 @@ class PostCollect(Repo):
 
     def pending(self) -> list:
         return [(r["에픽"], r["절"], M.from_cell(r["글"])[1]) for r in L.load(self.w, RM)["쌓인 기록"]]
+
+
+class PostCollect(Words):
+    """옛 형식의 `post` · `collect` — 새 형식은 `Team` 에 있다."""
 
     def four_sources(self) -> list:
         """이 작업 트리의 파일 · 기본 브랜치 · 쌓인 기록 · 다른 에픽의 브랜치와 다른 작업 폴더에 하나씩."""
@@ -2075,6 +2079,395 @@ class PostCollect(Repo):
         path.write_bytes(b"\xff\xfe")
         self.assertIn(M.item_key(said("말")), self.collect(3))
         self.assertEqual(path.read_bytes(), b"\xff\xfe")
+
+
+def table_text(epic: str, roadmap: str, *items, verdict: str = "반영") -> str:
+    """이 말들의 줄마다 처리를 적은 쓴 자리 표."""
+    rows = [M.Entry(row, verdict, "§1") for i in items for row in M.item_rows(M.item_key(i), i, "하신 말 파일")]
+    return M.render_table(epic, roadmap, rows, [], [])
+
+
+class DropMove(Words):
+    """옛 형식의 `drop` · `move` — 새 형식은 `Team` 에 있다."""
+    SPEC, TABLE = DOCS + "specs/e1-design.md", FOLDER + "E1.said-table.md"
+    DESIGN, APPROVAL = DESIGN_E3.replace("E3.md", "E1.md"), "- spec 승인 · 2026-12-10 · 승인한다"
+
+    def drop(self, rc: int, *keys, epic: str = "E1", session: str = SID) -> str:
+        return self.call("drop", epic, rc, "--session", session, *(a for k in keys for a in ("--key", k)))
+
+    def move(self, rc: int, *to, rest: str = "", session: str = SID, source: str = "E1") -> str:
+        args = [a for item, epic in to for a in ("--to", "%s=%s" % (item if isinstance(item, str) else M.item_key(item), epic))]
+        return self.call("move", "", rc, "--session", session, "--from", source, *args, *(["--rest-to", rest] if rest else []))
+
+    def merge(self, *commits, squash: bool = False) -> None:
+        """커밋마다의 파일을 차례로 `feature/e1` 에 올리고 기본 브랜치에 넣는다. `squash` 면 기본 브랜치에는 마지막 판의 커밋 하나다."""
+        tree = self.worktree("merge")
+        for files in commits:
+            self.commit(tree, files)
+        self.git(tree, "push", "-q", "origin", "HEAD:feature/e1")
+        if squash:
+            self.git(tree, "reset", "-q", "--soft", "refs/remotes/origin/trunk")
+            self.git(tree, "commit", "-qm", "squash")
+        self.git(tree, "push", "-q", "origin", "HEAD:trunk")
+        self.git(self.w, "worktree", "remove", "--force", str(tree))
+
+    def approved(self, *items, at: tuple = (), later: tuple = (), squash: bool = False, table: str = "") -> None:
+        """승인된 E1 의 설계가 머지됐다 — `items` 는 하신 말 파일에, `at` 은 승인 커밋의 표에, `later` 는 승인 뒤의 표에 있다."""
+        self.merge({self.SPEC: self.DESIGN % "- 2026-12-09 시작", **self.file("E1", *at)},
+                   {self.SPEC: self.DESIGN % self.APPROVAL, self.TABLE: table or table_text("E1", RM, *at)},
+                   {self.TABLE: table_text("E1", RM, *at, *later), **self.file("E1", *at, *later, *items, moved_to="")}, squash=squash)
+
+    def test_drop_waits_for_the_merge(self):
+        """이 작업 트리 · 에픽 브랜치 · 다른 에픽의 머지된 파일에 있는 것은 받을 에픽에 머지된 것이 아니다."""
+        item, foreign = said("말"), said("남의 말")
+        self.pend("E1", item)
+        self.pend("E1", foreign)
+        self.mine(item)
+        self.commit(self.w, self.file("E1", item))
+        self.publish("feature/e1", self.file("E1", item))
+        self.publish("trunk", self.file("E3", replace(item, to="E1")))
+        before = self.snapshot()
+        out = self.drop(1)
+        self.assertIn(M.item_key(item), out)
+        self.assertIn(M.item_key(foreign), out)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_drop_merged_words(self):
+        """기본 브랜치의 파일에서 읽히므로 `list` 의 줄은 그대로다."""
+        item, other = said(HARD), said("E3 의 말")
+        self.pend("E1", item)
+        self.pend("E3", other)
+        self.mine(item)
+        self.publish("trunk", {**self.file("E1", item), **self.file("E3", other)})
+        self.run_list()
+        rows = self.rows()
+        self.assertIn(rid(item), rows)
+        self.assertIn(M.item_key(item), self.drop(0))
+        self.assertEqual(self.pending(), [("E3", "사용자 말", other)])
+        self.run_list()
+        self.assertEqual(list(self.rows()), list(rows))
+        self.drop(0)
+        self.drop(0, M.item_key(item))   # 이미 뺀 말이다
+
+    def test_drop_compares_the_whole_content(self):
+        """열쇠 여덟 글자만 같은 머지된 말은 이 말이 아니다."""
+        here, merged = said("이 컴퓨터의 말"), said("열쇠만 같은 글")
+        with same_key(here, merged):
+            self.pend("E1", here)
+            self.publish("trunk", self.file("E1", merged))
+            self.drop(1)
+        self.assertEqual(self.pending(), [("E1", "사용자 말", here)])
+
+    def test_drop_does_not_guess_whose_answer_it_is(self):
+        """답이 가리킨 열쇠를 다른 말도 쓰면 어느 말의 답인지 모른다."""
+        late, twin = said("늦은 말"), said("열쇠만 같은 글")
+        with same_key(late, twin), mock.patch.object(U, "design_state", return_value=("끝남", "머지됨")):
+            self.pend("E1", late)
+            answer = said("하지 않는다", answers=(M.item_key(late),))
+            self.publish("trunk", self.file("E1", late, answer))
+            self.pend("E3", twin)
+            self.drop(3)
+            self.assertEqual([r[0] for r in self.pending()], ["E1", "E3"])
+            self.ledger("drop", "--section", "쌓인 기록", "--where", "에픽=E3")
+            self.drop(0)
+
+    def test_drop_chosen_keys(self):
+        one, two = said("하나"), said("둘")
+        self.pend("E1", one)
+        self.pend("E1", two)
+        self.publish("trunk", self.file("E1", one, two))
+        before = self.snapshot()
+        self.drop(2, M.item_key(one), "U-00000000")
+        self.drop(2, session="session-bbbb2222")
+        self.assertEqual(self.snapshot(), before)
+        self.drop(0, M.item_key(one))
+        self.assertEqual(self.pending(), [("E1", "사용자 말", two)])
+
+    def test_drop_after_the_design_needs_an_answer(self):
+        """끝난 설계는 그 말을 읽지 않는다 — 사용자의 답이 머지돼야 빼고, 답도 함께 뺀다. 다른 세션의 알림은 답이 아니다."""
+        late = said("늦은 말")
+        key = M.item_key(late)
+        answer, told = said("하지 않는다", answers=(key,)), said("끝냈다", kind="알림", answers=(key,))
+        self.approved(late, told)
+        self.pend("E1", late)
+        self.pend("E1", answer)
+        self.assertIn(key, self.drop(1))
+        self.assertEqual(len(self.pending()), 2)
+        self.publish("trunk", self.file("E1", late, told, answer))
+        self.drop(0)
+        self.assertEqual(self.pending(), [])
+
+    def test_drop_words_the_approved_table_had(self):
+        """승인 커밋의 표에 처리와 함께 있던 말은 답이 없어도 된다. 그 뒤에 더한 줄은 승인받은 것이 아니다."""
+        self.later_words_wait(squash=False)
+
+    def test_drop_after_a_squash_merge(self):
+        """한 커밋으로 합쳐 머지됐어도 에픽 브랜치에 승인 때의 표가 남아 있으면 그것을 본다."""
+        self.later_words_wait(squash=True)
+
+    def later_words_wait(self, squash: bool) -> None:
+        at, later = said("승인 때 있던 말\n둘째 줄"), said("승인 뒤의 말")
+        self.approved(at=(at,), later=(later,), squash=squash)
+        self.pend("E1", at)
+        self.pend("E1", later)
+        self.assertIn(M.item_key(later), self.drop(1))
+        self.assertEqual(self.pending(), [("E1", "사용자 말", later)])
+
+    def test_drop_rows_without_a_verdict(self):
+        """승인 때의 표에 있어도 처리가 빈 줄이 하나라도 있으면 답이 있어야 한다. 표의 줄이 되지 않는 알림도 그렇다."""
+        item, told = said("첫 줄\n둘째 줄"), said("알림", kind="알림")
+        table = table_text("E1", RM, item).replace("| 둘째 줄 | 반영 | §1 |", "| 둘째 줄 |  |  |")
+        self.approved(at=(item, told), table=table)
+        self.pend("E1", item)
+        self.pend("E1", told)
+        self.drop(1)
+        self.assertEqual(len(self.pending()), 2)
+
+    def test_drop_that_cannot_read_the_approval(self):
+        """승인을 기록한 커밋이나 그 표를 읽지 못하면 답이 필요한지 모른다."""
+        item = said("말")
+        self.approved(at=(item,), table="표가 아니다\n")
+        self.pend("E1", item)
+        self.assertIn(M.item_key(item), self.drop(3))
+        with mock.patch.object(U, "design_state", return_value=("모름", "여기의 근거")):
+            self.assertIn("여기의 근거", self.drop(3))
+        self.assertEqual(self.pending(), [("E1", "사용자 말", item)])
+
+    def test_drop_when_no_commit_recorded_the_approval(self):
+        item = said("말")
+        self.pend("E1", item)
+        self.publish("trunk", self.file("E1", item))
+        with mock.patch.object(U, "design_state", return_value=("끝남", "머지됨")):
+            self.drop(3)
+        self.assertEqual(self.pending(), [("E1", "사용자 말", item)])
+
+    def unclear_approval(self, *lines, move: bool = False) -> None:
+        """`lines` 의 기록을 차례로 커밋한 설계 — 표에는 마지막 커밋에서야 말이 있다."""
+        item, tree = said("말"), self.worktree("merge")
+        for line in lines:
+            self.commit(tree, {self.SPEC: self.DESIGN % line})
+        if move:
+            self.git(tree, "mv", self.SPEC, DOCS + "specs/renamed.md")
+        self.commit(tree, {self.TABLE: table_text("E1", RM, item), **self.file("E1", item)})
+        self.git(tree, "push", "-q", "origin", "HEAD:trunk")
+        self.pend("E1", item)
+        self.drop(3)
+        self.assertEqual(self.pending(), [("E1", "사용자 말", item)])
+
+    def test_drop_when_the_approved_document_moved(self):
+        """옮긴 문서의 이력은 옮긴 커밋에서 시작한다 — 거기의 표는 승인 때의 것이 아니다."""
+        self.unclear_approval(self.APPROVAL, move=True)
+
+    def test_drop_when_an_earlier_approval_line_is_broken(self):
+        self.unclear_approval("- spec 승인 · 언제인지", self.APPROVAL)
+
+    def test_drop_that_cannot_verify(self):
+        """원격 · 기본 브랜치의 파일 · 쌓인 기록 가운데 하나라도 읽지 못하면 빼지 않는다."""
+        item = said("말")
+        self.pend("E1", item)
+        self.publish("trunk", self.file("E1", item))
+        url = self.git(self.w, "remote", "get-url", "origin")
+        self.git(self.w, "fetch", "-q", "origin")
+        self.git(self.w, "remote", "set-url", "origin", str(self.t / "none"))
+        self.drop(3)
+        self.git(self.w, "remote", "set-url", "origin", url)
+        self.assertEqual(self.pending(), [("E1", "사용자 말", item)])
+        self.publish("trunk", {FOLDER + "E1.said.md": b"\xff"})
+        self.drop(3)
+        self.assertEqual(self.pending(), [("E1", "사용자 말", item)])
+        path = L.mpath(self.w, RM)
+        path.write_bytes(b"\xff\xfe")
+        self.drop(3)
+        self.assertEqual(path.read_bytes(), b"\xff\xfe")
+
+    def test_drop_beside_a_broken_row(self):
+        """읽지 못한 줄은 그대로 두고 알린다. 나머지는 뺀다."""
+        item = said("말")
+        self.pend("E1", item)
+        self.ledger("add", "--section", "쌓인 기록", "--cells", "E1 · %s · U-00000000 {깨진 줄}" % M.SECTION)
+        self.publish("trunk", self.file("E1", item))
+        self.assertIn("U-00000000", self.drop(3))
+        self.assertEqual([r["글"] for r in L.load(self.w, RM)["쌓인 기록"]], ["U-00000000 {깨진 줄}"])
+
+    def redecompose(self) -> str:
+        """작업 트리의 로드맵에서 E1 을 E7 · E8 로 나눈다 — 기본 브랜치에는 아직 E1 이 있다."""
+        text = roadmap_text("견본", "".join(block(e, "이름", "feature/" + e.lower()) for e in ("E3", "E11", "E7", "E8")))
+        self.put(self.w, RM, text)
+        for epic in ("E7", "E8"):
+            self.put(self.w, FOLDER + epic + ".md", bundle(epic))
+        return text
+
+    def head(self, epic: str = "E1") -> str:
+        return M.parse_file(self.said_file(epic).read_bytes().decode("utf-8")).moved_to
+
+    def push(self) -> None:
+        self.git(self.w, "add", "--", FOLDER)
+        self.git(self.w, "commit", "-qm", "redecompose")
+        self.git(self.w, "push", "-q", "origin", "HEAD:trunk")
+
+    def test_move_every_word(self):
+        """파일의 말 · 쌓인 말 · 다른 에픽의 파일에 남은 말이 모두 받을 에픽으로 간다."""
+        filed, waiting, sent, theirs = said("파일의 말"), said(HARD), said("E3 의 파일에 남은 말"), said("E3 의 몫")
+        self.commit(self.w, self.file("E1", filed, waiting, replace(theirs, to="E3")))
+        self.git(self.w, "push", "-q", "origin", "HEAD:trunk")
+        self.write_said("E3", replace(sent, to="E1"))
+        self.pend("E1", waiting)
+        self.mine(sent)
+        self.redecompose()
+        old, head = self.said_file().read_bytes(), self.git(self.w, "rev-parse", "HEAD")
+        self.move(0, (filed, "E7"), (waiting, "E8"), (sent, "E8"))
+        self.assertEqual((self.items("E7"), self.items("E8")), ([filed], [waiting, sent]))
+        self.assertEqual(self.pending(), [("E8", "사용자 말", waiting)])
+        self.assertEqual(self.said_file().read_bytes(), old.replace(b"roadmap: %s\n" % RM.encode(), b"roadmap: %s\nmoved_to: E7, E8\n" % RM.encode(), 1))
+        self.assertEqual((U.known_keys(self.w, RM), self.git(self.w, "rev-parse", "HEAD")), ({M.item_digest(sent)}, head))
+        self.collect()   # 아직 커밋하지 않았고 기본 브랜치의 로드맵에는 E1 이 있다
+        self.assertEqual(self.pending(), [("E8", "사용자 말", waiting), ("E3", "사용자 말", theirs)])
+        before = self.snapshot()
+        self.move(0, (filed, "E7"), (waiting, "E8"), (sent, "E8"))
+        self.assertEqual(self.snapshot(), before)
+        self.push()
+        self.assertNotRegex(self.run_list("E7", status=True), r"E1 \d+개")
+        self.assertIn(rid(filed), self.rows("E7"))
+
+    def test_move_some_words(self):
+        """정하지 않은 말은 옛 에픽에 남아 고아로 나온다. 나중에 마저 옮기면 두 에픽이 모두 적힌다."""
+        one, two, three = said("하나"), said("둘"), said("셋")
+        self.commit(self.w, self.file("E1", one, two))
+        self.pend("E1", three)
+        self.mine(one, two, three)
+        self.redecompose()
+        out = self.move(0, (one, "E7"))
+        self.assertIn(M.item_key(two), out)
+        self.assertEqual((self.head(), self.pending()), ("", [("E1", "사용자 말", three)]))
+        self.push()
+        self.assertIn("E1 2개", self.run_list("E7", status=True))
+        self.move(0, rest="E8")
+        self.assertEqual((self.items("E7"), self.items("E8"), self.head()), ([one], [two, three], "E7, E8"))
+        self.assertEqual(self.pending(), [("E8", "사용자 말", three)])
+        before = self.snapshot()
+        self.move(0, (three, "E8"))   # 옛 에픽에는 이제 어디에도 없는 말이다
+        self.assertEqual(self.snapshot(), before)
+
+    def test_move_leaves_unconfirmed_words(self):
+        mine, foreign, copied = said("내 말"), said("남의 말"), said("두 에픽의 파일에 있는 남의 말")
+        self.write_said("E1", mine, copied)
+        self.write_said("E3", copied)
+        self.pend("E1", foreign)
+        self.mine(mine)
+        before = self.snapshot()
+        self.move(2, (mine, "E3"), (foreign, "E3"))
+        self.assertEqual(self.snapshot(), before)
+        out = self.move(0, rest="E3")
+        for item in (foreign, copied):
+            self.assertIn(M.item_key(item), out)
+        self.assertEqual((self.items("E3"), self.head()), ([copied, mine], ""))
+        self.assertEqual(self.pending(), [("E1", "사용자 말", foreign)])
+
+    def test_move_bad_arguments(self):
+        item, other = said("말"), said("다른 말")
+        self.write_said("E1", item, other)
+        self.pend("E1", item)
+        self.pend("../E1", item)
+        self.mine(item, other)
+        key, before = M.item_key(item), self.snapshot()
+        for name, to, kw in (("모르는 에픽", [(item, "E3"), (other, "E9")], {}), ("나머지를 모르는 에픽으로", [(item, "E3")], {"rest": "E9"}),
+                             ("모르는 열쇠", [(item, "E3"), ("U-00000000", "E3")], {}), ("한 열쇠에 두 에픽", [(item, "E3"), (item, "E11")], {}),
+                             ("빈 에픽", [(item, "")], {}), ("빈 열쇠", [("", "E3")], {}), ("같은 에픽", [(item, "E1")], {}), ("보낼 곳 없음", [], {}),
+                             ("옛 에픽의 꼴", [], {"source": "../E1", "rest": "E3"}), ("말이 없는 옛 에픽", [], {"source": "E99", "rest": "E3"}),
+                             ("표지가 없는 세션", [(item, "E3")], {"session": "session-bbbb2222"})):
+            with self.subTest(name):
+                self.move(2, *to, **kw)
+                self.assertEqual(self.snapshot(), before)
+        self.call("move", "", 2, "--session", SID, "--from", "E1", "--to", key)
+        with same_key(item, other):
+            self.move(2, (item, "E3"))
+        self.assertEqual(self.snapshot(), before)
+
+    def test_move_that_stops_halfway(self):
+        """어느 걸음에서 멈춰도 말은 남아 있고, 같은 명령을 다시 부르면 멈추지 않은 것과 같아진다."""
+        item, real, write = said("말"), L.update, U.nofollow_write.replace_bytes
+        self.write_said("E1", item)
+        self.pend("E1", item)
+        self.mine(item)
+        start = {p: Path(p).read_bytes() for p in self.snapshot()}
+        self.move(0, (item, "E3"))
+        done = self.pending(), self.said_file().read_bytes(), self.said_file("E3").read_bytes()
+        self.assertEqual((done[0], self.head()), ([("E3", "사용자 말", item)], "E3"))
+
+        def stop_at(n):
+            calls = []
+
+            def update(*args, **kw):
+                calls.append(1)
+                if len(calls) == n:
+                    raise L.Fail(3, "여기서 멈춘다")
+                return real(*args, **kw)
+            return mock.patch.object(L, "update", side_effect=update)
+
+        def full(path, data):
+            if str(path) == str(self.said_file()):
+                raise OSError(28, "여기서 멈춘다")
+            return write(path, data)
+        old, new = ("E1", "사용자 말", item), ("E3", "사용자 말", item)
+        for name, stop, left in (("새 줄", stop_at(1), [old]), ("옛 줄", stop_at(2), [old, new]), ("받을 파일", None, [old]),
+                                 ("옮김 표시", mock.patch.object(U.nofollow_write, "replace_bytes", side_effect=full), [new])):
+            with self.subTest(name):
+                for path in set(self.snapshot()) - set(start):
+                    Path(path).unlink()
+                for path, data in start.items():
+                    Path(path).write_bytes(data)
+                if stop is None:
+                    self.said_file("E3").write_bytes(b"\xff")
+                    self.assertIn(M.item_key(item), self.move(3, (item, "E3")))
+                    self.assertEqual(self.said_file("E3").read_bytes(), b"\xff")
+                    self.said_file("E3").unlink()
+                else:
+                    with stop:
+                        self.assertIn(M.item_key(item), self.move(3, (item, "E3")))
+                self.assertEqual((self.pending(), self.head()), (left, ""))
+                self.move(0, (item, "E3"))
+                self.assertEqual((self.pending(), self.said_file().read_bytes(), self.said_file("E3").read_bytes()), done)
+
+    def test_move_from_a_file_it_cannot_read_through(self):
+        """옛 파일에 읽지 못한 줄이 있으면 모두 옮겼다고 적지 않는다."""
+        item = said("말")
+        self.write_said("E1", item)
+        self.mine(item)
+        self.ledger("claim")
+        broken = self.said_file().read_bytes() + b"\n### U-0000 \n"
+        self.said_file().write_bytes(broken)
+        self.move(3, rest="E3")
+        self.assertEqual((self.items("E3"), self.said_file().read_bytes()), ([item], broken))
+
+    def test_move_does_not_follow_links(self):
+        item, target = said("말"), self.t / "밖.md"
+        target.write_text(self.file("E3")[FOLDER + "E3.said.md"], encoding="utf-8")
+        before = target.read_bytes()
+        self.write_said("E1", item)
+        self.mine(item)
+        self.ledger("claim")
+        self.said_file("E3").symlink_to(target)
+        self.move(3, (item, "E3"))
+        self.assertEqual((target.read_bytes(), self.head()), (before, ""))
+
+    def test_full_cycle(self):
+        """쌓고 · 올리고 · 머지하고 · 빼고 · 다시 거둬도 줄이 그대로다."""
+        item, sent = said(HARD), said("다른 세션이 남긴 말")
+        self.pend("E1", item)
+        self.mine(item, sent)
+        self.commit(self.w, self.file("E3", replace(sent, to="E1")))
+        self.collect()
+        self.assertEqual(self.pending(), [("E1", "사용자 말", item), ("E1", "사용자 말", sent)])
+        self.run_list()
+        rows = sorted(self.rows())
+        self.post()
+        self.path().unlink()
+        self.push()
+        self.drop(0)
+        self.collect()
+        self.assertEqual(self.pending(), [])
+        self.run_list()
+        self.assertEqual(sorted(self.rows()), rows)
 
 
 TEAM_RM = rm(ALPHA)
@@ -2411,6 +2804,105 @@ class Team(test_leader_seat.TeamRepo):
         self.assertEqual((self.refs(), self.here()), (refs, []))
         self.assertIn(M.item_key(new), out)
         self.assertNotIn(M.item_key(there), out)
+
+    def drop(self, rc: int, epic: str = "A1", *args) -> str:
+        return self.call("drop", epic, rc, "--session", self.HOLDER, *args)
+
+    def both_places(self, *items) -> None:
+        """상태 브랜치와 이 컴퓨터에 함께 쌓인 A1 의 말."""
+        for item in items:
+            self.add("A1", 0, item.text)
+        L.update(self.w, TEAM_RM, self.HOLDER, lambda d: d["쌓인 기록"].extend(
+            {"에픽": "A1", "절": "사용자 말", "글": M.to_cell(i)} for i in items))
+
+    def test_drop_from_both_places(self):
+        item, left = said(HARD), said("머지되지 않은 말")
+        self.both_places(item, left)
+        self.put(self.said_file("A1", item))
+        rows = self.rids()
+        self.assertIn(M.item_key(left), self.drop(1))
+        self.assertEqual((self.here(), self.on_branch(), self.on_branch(repo=self.o)), ([left.text], [self.line(left)], [self.line(left)]))
+        self.assertEqual(self.rids(), rows)
+
+    def test_drop_that_did_not_finish(self):
+        """상태 브랜치에서 빼지 못했으면 뺐다고 하지 않는다. 뺀 커밋을 올리지 못했으면 그렇다고 낸다."""
+        item = said("말")
+        self.both_places(item)
+        self.put(self.said_file("A1", item))
+        with mock.patch.object(LS, "pending_drop", return_value=CB.Result(None, False, None, ("쓸 수 없다",))):
+            self.assertIn(M.item_key(item), self.drop(3))
+        self.assertEqual(self.on_branch(), [self.line(item)])
+        hook = self.o / "hooks" / "pre-receive"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        hook.chmod(0o755)
+        self.assertIn(CB.NOT_PUSHED, self.drop(0))
+        self.assertEqual((self.here(), self.on_branch(), self.on_branch(repo=self.o)), ([], [""], [self.line(item)]))
+
+    def test_drop_with_a_diverged_branch(self):
+        item = said("말")
+        self.both_places(item)
+        self.put(self.said_file("A1", item))
+        self.diverge()
+        refs = self.refs()
+        self.drop(3)
+        self.assertEqual((self.refs(), self.here()), (refs, [item.text]))
+
+    def test_drop_after_the_design_team(self):
+        """`INTENT.md` 에 승인이 처음 적힌 커밋의 표를 본다."""
+        at, late = said("승인 때 있던 말"), said("늦은 말")
+        table = TEAM.job("A1", "said-table.md")
+        self.epic_branch("feature/a1", {TEAM.intent("A1"): intent("A1", APPROVED), table: table_text("A1", TEAM_RM, at), **self.said_file("A1", at)})
+        self.g("checkout", "-q", "feature/a1")
+        self.put({table: table_text("A1", TEAM_RM, at, late), **self.said_file("A1", at, late)})
+        self.g("push", "-q", "origin", "HEAD:trunk", "HEAD:feature/a1")
+        self.g("checkout", "-q", "trunk")
+        self.g("merge", "-q", "--ff-only", "feature/a1")
+        for item in (at, late):
+            self.add("A1", 0, item.text)
+        self.assertIn(M.item_key(late), self.drop(1))
+        self.assertEqual(self.on_branch(), [self.line(late)])
+
+    def test_move_team(self):
+        item, other = said(HARD), said("둘째 말")
+        self.both_places(item, other)
+        old = self.write_said("A1", item)
+        args = ("--session", self.HOLDER, "--from", "A1", "--to", M.item_key(item) + "=A2")
+        for result in (CB.Result(None, False, None, ("쓸 수 없다",)), CB.Result("0" * 40, True, None, ())):   # 뒤의 것은 썼다고 하나 줄이 없다
+            with mock.patch.object(LS, "pending_add", return_value=result):
+                self.assertIn(M.item_key(item), self.call("move", "", 3, *args))
+            self.assertEqual(self.on_branch(), [self.line(item), self.line(other)])
+        self.assertEqual((self.here(), self.said_items("A2"), M.parse_file(old.read_text(encoding="utf-8")).moved_to), ([item.text, other.text], [item], ""))
+        self.call("move", "", 0, *args)
+        for lines in (self.on_branch(), self.on_branch(repo=self.o)):
+            self.assertEqual(lines, [self.line(other), self.line(item, "A2")])
+        self.assertEqual((self.here(), self.said_items("A2"), M.parse_file(old.read_text(encoding="utf-8")).moved_to), ([other.text], [item], "A2"))
+        refs = self.refs()
+        self.call("move", "", 0, *args)
+        self.call("collect", "", 0, "--session", self.HOLDER)
+        self.assertEqual(self.refs(), refs)
+
+    def test_move_with_a_diverged_branch(self):
+        self.both_places(said("말"))
+        self.diverge()
+        refs = self.refs()
+        self.call("move", "", 3, "--session", self.HOLDER, "--from", "A1", "--rest-to", "A2")
+        self.assertEqual((self.refs(), self.here(), (self.w / TEAM.job("A2", "said.md")).exists()), (refs, ["말"], False))
+
+    def test_full_cycle(self):
+        item, sent = said(HARD), said("다른 세션이 남긴 말")
+        self.add("A1", 0, item.text)
+        self.add("A1", 0, sent.text, "--own", "A2", session=self.OTHER)
+        self.call("collect", "", 0, "--session", self.HOLDER)
+        self.assertEqual(self.on_branch(), [self.line(item), self.line(sent)])
+        rows = self.rids()
+        (self.w / TEAM.job("A1", "said-table.md")).unlink()
+        self.call("post", "A1", 0)
+        self.put({})
+        self.drop(0)
+        self.call("collect", "", 0, "--session", self.HOLDER)
+        self.assertEqual((self.on_branch(), self.here()), ([""], []))
+        self.assertEqual(self.rids(), rows)
 
     def test_check(self):
         self.add("A1", 0, "말")
