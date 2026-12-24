@@ -31,6 +31,13 @@ assert_eq "$rc2" "0" "의도 파일 → exit 0"
 assert_contains "$out2" '캐시 무효화만 고친다' "의도 본문이 실린다"
 assert_not_contains "$out2" '"confidence"' "출력 스키마에 confidence 가 없다"
 
+# 2a — 남은 실패 · 다시 만든 것을 찾으라는 두 문단이 «낸 프롬프트»에 있다. 부분 문자열은 뒤에 예외를
+# 덧붙여도 GREEN 이라 줄 전체를 등호로 잰다.
+STILL_FAILS='When this change claims to fix a problem, also report an input or path that still fails from the same cause — even when that cause predates this change, and even when the change calls itself temporary or narrows its scope. Name the concrete input or path.'
+REBUILT='Also report code this change adds that rebuilds something that already exists — in this repo, in the platform, in a maintained plugin or skill, or in a widely used package or tool, even one this repo does not depend on yet. Name what already exists.'
+assert_eq "$(printf '%s\n' "$out2" | grep -cxF -- "$STILL_FAILS")" "1" "남은 실패를 보고하라는 문단이 프롬프트에 줄 전체로 있다"
+assert_eq "$(printf '%s\n' "$out2" | grep -cxF -- "$REBUILT")" "1" "다시 만든 것을 보고하라는 문단이 프롬프트에 줄 전체로 있다"
+
 # 2b — 치환은 한 번이다: diff 안의 자리표시자 리터럴에 의도가 끼어들지 않는다
 printf 'diff --git a b\n+x {{INTENT}} y {{FILTERED_DIFF}} z {{CRITERIA}}\n' > "$T/diff-ph"
 out3="$(python3 "$BUILD" "$T/diff-ph" "$T/intent" 2>/dev/null)"
