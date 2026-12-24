@@ -63,6 +63,7 @@ python3 "<SD>"/scripts/roadmap_status.py --json <로드맵>
 
 - 리뷰마다 보인 제안과 낮춘 지적을 옮긴다. 결과 글이 대화에 없으면 `<SD>/skills/epic-conductor/references/qg-review.md` 의 「보고 없이 다시 들어왔을 때」 대로 보관 폴더에서 다시 싣는다.
 - 남기기로 한 막는 지적은 `qg_review_state.py render --kind pr-body` 가 낸 글의 남긴 지적에서 옮긴다(부르는 꼴은 `qg-review.md` 의 「글 짓기」). 그 지적을 PR 본문 `## 통합 리뷰 인계` 에 적을 때도 받는 에픽 칸은 「묻기」 의 답으로 채운다.
+- 「급한 배포」 로 남긴 지적도 여기에 든다. 긴급 배포를 요청한 사용자의 말은 표 · 답 줄 · 인계 절에 옮기지 않는다 — 리뷰 상태 파일에만 둔다(`qg-review.md` 의 「되돌리기」).
 
 **통합 리뷰에서 온 것.**
 
