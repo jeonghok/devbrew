@@ -40,7 +40,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E3 — project-init 제거
 - 의도: 쓰지 않기로 한 플러그인이 설치본과 다른 플러그인의 글 · 테스트에 남지 않는다
 - 범위:
-  - 한다: 플러그인 폴더와 마켓플레이스 항목 지우기 · `renames` 에 null 로 제거 기록 · 이름을 적은 첫 문서와 공용 진입 검사, 테스트 고치기 · 그 공용 파일에서 나온 발견 함께 고치기
+  - 한다: 플러그인 폴더와 마켓플레이스 항목 지우기 · `renames` 에 null 로 제거 기록 · 이름을 적은 첫 문서와 공용 진입 검사, 테스트 고치기 · 그 공용 파일에서 나온 발견 함께 고치기 · project-init 을 걷기로 한 네 곳이 정말 걷혔는지 다시 보기(`records-result.md` 의 「새로 본 것」)
   - 안 한다: `docs/git-workflow/` 지우기(spec-distill 이 브랜치 규칙으로 읽는다) · spec-distill README 와 지휘 스크립트의 언급(E6 · E7 이 이름 없이 고쳐 쓴다) · 받아 둔 설치 파일의 강제 삭제(설계에서 묻는다)
 - 의존: E1, E2
 - 브랜치: feature/remove-project-init
@@ -131,7 +131,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 - 의존: E2, E3, E4, E5, E6, E7, E8
 - 브랜치: feature/stale-closing
 - 묶음: E9.md
-- 경로 예약: docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md, plugins/quality-gates/skills/artifact-critique/SKILL.md, plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/tests/test_governance_no_capability_caps.sh, plugins/spec-distill/README.md, plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/skills/intent-sync/SKILL.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/skills/roadmap-status/SKILL.md, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/tests/test_roadmap_status.sh, shared/entry/entry_preflight.py, shared/tests/test_switch_tables.sh, shared/tests/test_writer_trust_notice.sh
+- 경로 예약: docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/E10.md, docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/E9.md, docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md, plugins/quality-gates/skills/artifact-critique/SKILL.md, plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/tests/test_governance_no_capability_caps.sh, plugins/spec-distill/README.md, plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/skills/intent-sync/SKILL.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/skills/roadmap-status/SKILL.md, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/tests/test_roadmap_status.sh, shared/entry/entry_preflight.py, shared/tests/test_switch_tables.sh, shared/tests/test_writer_trust_notice.sh
 - 크기: 발견 2건(중복 포함) — 피해 높음 0 · 중간 1
 - 병렬: 없음(순서 마지막)
 - 순서 이유: 여러 영역의 파일을 함께 고친다
@@ -155,8 +155,8 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 - 원문:
   - 「승인」
 
-### 2026-12-24 · E1 의 경로 예약을 승인된 설계에 맞추고, E8 에서 받은 답을 더한다 — E9 가 정비 끝에 레포를 workspace 뿌리로 옮기는 손일과, E8 이 열린 PR 때문에 기다리게 둔 다섯 건을 맡고, 그 파일을 예약에 더한다. E8 의 경로 예약에 qg 설계문서 하나를 더한다. 다시 연 「하지 않음」 항목의 처분과 새로 본 문제, 메모리에서 옮길 규칙은 `records-result.md` 에 있고, 받는 E2 · E5 · E6 · E7 · E9 의 범위에 그 절 이름을 적는다. 에픽 경계 · 의존 · 브랜치는 그대로
-- 바뀜: 바뀐 에픽 E1 · E2 · E5 · E6 · E7 · E8 · E9 「정비가 끝난 뒤」
+### 2026-12-24 · E1 의 경로 예약을 승인된 설계에 맞추고, E8 에서 받은 답을 더한다 — E9 가 정비 끝에 레포를 workspace 뿌리로 옮기는 손일과, E8 이 열린 PR 때문에 기다리게 둔 다섯 건을 맡고, 그 파일을 예약에 더한다. E8 의 경로 예약에 qg 설계문서 하나를 더한다. 다시 연 「하지 않음」 항목의 처분과 새로 본 문제, 메모리에서 옮길 규칙은 `records-result.md` 에 있고, 받는 E2 · E3 · E5 · E6 · E7 · E9 의 범위에 그 절 이름을 적는다. 에픽 경계 · 의존 · 브랜치는 그대로
+- 바뀜: 바뀐 에픽 E1 · E2 · E3 · E5 · E6 · E7 · E8 · E9 「정비가 끝난 뒤」
 - 원문:
   - 「정비가 끝난 뒤」
   - 「아홉을 지운다」
