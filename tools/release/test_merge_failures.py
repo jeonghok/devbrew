@@ -5,7 +5,7 @@ import subprocess
 import time
 import unittest
 
-from release_fixture import CL_P, PJ_P, P_LOG, ReleaseCase, headings, released, sections, with_unreleased
+from release_fixture import CL_P, CL_Q, PJ_P, P_LOG, ReleaseCase, headings, released, sections, with_unreleased
 
 MINE = "### Fixed\n- 내 수리"
 
@@ -41,14 +41,16 @@ class Failures(ReleaseCase):
         self.assertRegex(got.stderr, r"(?m)^\s*✗ .+")
 
     def test_what_the_user_did_while_checking_is_kept(self):
-        for path, tool in ((CL_P, "ssh"), (PJ_P, "ssh"), (CL_P, "git"), (PJ_P, "git")):
+        # 뒤의 둘은 판 커밋이 고치지 않는 파일이다. 판 테스트가 읽으므로, 고친 채 돌리면 올릴 커밋을 본 것이 아니다
+        for path, tool in ((CL_P, "ssh"), (PJ_P, "ssh"), (CL_P, "git"), (PJ_P, "git"),
+                           (CL_Q, "gh"), ("shared/tests/test_changelog_integrity.sh", "gh")):
             with self.subTest(path, tool=tool):
                 self.repo = r = self.new_repo()
                 r.ready(1, "feature/a", "p", MINE)
                 before, main, text = self.tips(), r.hub_rev("main"), r.read(path)
-                r.meanwhile(tool, "echo 사용자의 글 >> " + path)
+                r.meanwhile(tool, "echo '# 사용자의 글' >> " + path)     # 테스트 파일에 넣어도 도는 글이다
                 got = r.run("1", "--bump", "p=patch")
-                self.assertEqual(r.read(path), text + "사용자의 글\n", got.stdout + got.stderr)
+                self.assertEqual(r.read(path), text + "# 사용자의 글\n", got.stdout + got.stderr)
                 self.assertEqual((got.returncode, self.tips(), r.hub_rev("main")), (1, before, main))
                 self.assertIn(path, got.stderr)
         with self.subTest("새 커밋"):
@@ -67,10 +69,22 @@ class Failures(ReleaseCase):
             self.merge(1)
             r.gh(merge="ok")
             before, main = self.tips(), r.hub_rev("main")
-            r.meanwhile("gh", "git commit -q --allow-empty -m 사용자의-커밋")
+            r.meanwhile("git", "git commit -q --allow-empty -m 사용자의-커밋")      # 들일 것이 없으면 git 은 거절하지 않는다
             got = self.merge(1)
             self.assertEqual((r.rev("HEAD^"), r.hub_rev("feature/a"), r.hub_rev("main")), before + (main,))
             self.assertSays(got, before[0][:9], r.rev()[:9])
+        with self.subTest("버린 커밋"):
+            self.repo = r = self.new_repo()
+            r.ready(1, "feature/a", "p", MINE)
+            kept = r.rev()
+            r.write("bad.md", "x\n")
+            r.commit("버릴 커밋")
+            r.git("push", "-q", "origin", "HEAD:refs/heads/feature/a")
+            before, main = self.tips(), r.hub_rev("main")
+            r.meanwhile("gh", "git reset -q --hard HEAD^")
+            got = self.merge(1)
+            self.assertEqual((r.rev(), r.hub_rev("feature/a"), r.hub_rev("main")), (kept, before[1], main))
+            self.assertSays(got, before[0][:9], kept[:9])
         with self.subTest("새 브랜치"):
             self.repo = r = self.new_repo()
             r.ready(1, "feature/a", "p", MINE)

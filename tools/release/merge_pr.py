@@ -215,7 +215,11 @@ def sync():
     merge = ("merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", head, main)
     code, out, err = _run(*merge)
     merged, *conflicts = out.rstrip("\0").split("\0")
-    if code and not conflicts:      # 충돌이 아닌 실패도 1 로 끝날 수 있다
+    if code == 1 and merged and not conflicts:      # 한 폴더를 둘로 나눠 옮긴 것처럼 파일 이름이 없는 충돌
+        said = _run("merge-tree", "--write-tree", "--name-only", "--messages", head, main)[1]
+        raise Stop("origin/%s 과 충돌한다. git 이 충돌한 파일 이름을 내지 않았다. 아무것도 쓰지 않았다. 직접 합쳐 푼 뒤 다시 부른다:\n%s"
+                   % (name, said.partition("\n")[2].strip()))
+    if code and not conflicts:      # 충돌이 아닌 실패도 1 로 끝날 수 있다. 그때는 tree 가 없다
         raise _failed(merge, code, out, err)
     for path in conflicts:
         if path not in texts:
@@ -227,12 +231,12 @@ def sync():
     if main in forks:       # 이미 들어 있다
         message, others = "chore(release): 판 파일을 origin/%s 에 맞춘다", []
     commit = commit_of(tree_with(merged, texts), message % name, head, *others)
-    if commit == head:
-        print("바뀐 것이 없다 — origin/%s(%s) 이 이미 들어 있고, 양쪽에 있는 CHANGELOG 의 새 절과 plugin.json 에서 맞출 것을 찾지 못했다"
-              % (name, main[:9]))
-        return
     with interrupt_later():
         land(branch, head, commit)
+        if commit == head:
+            print("바뀐 것이 없다 — origin/%s(%s) 이 이미 들어 있고, 양쪽에 있는 CHANGELOG 의 새 절과 plugin.json 에서 맞출 것을 찾지 못했다"
+                  % (name, main[:9]))
+            return
         print("%s 커밋 %s — CHANGELOG 의 새 절과 plugin.json 을 origin/%s(%s) 에 맞췄다. 올리지 않았다(push 는 부른 쪽이 한다)."
               % (branch, commit[:9], name, main[:9]))
 
@@ -260,10 +264,15 @@ def commit_of(tree, message, head, *others):
 
 
 def land(branch, head, commit):
-    """만든 커밋을 지금 브랜치와 작업 폴더에 들인다. 고친 파일이 덮이거나 끝 커밋이 움직였으면 들이지 않고 Stop."""
+    """만든 커밋을 지금 브랜치와 작업 폴더에 들인다. 부르기 전과 브랜치 · 끝 커밋 · 파일이 다르면 들이지 않고 Stop."""
     there = _branch() or "떨어진 HEAD"
     if there != branch:     # main 도 만든 커밋의 조상이라, 보지 않으면 거기에 들어간다
         raise Stop("확인하는 사이 브랜치가 %s 에서 %s 로 바뀌었다. 아무것도 쓰지 않았다" % (branch, there))
+    now, left = git("rev-parse", "HEAD").strip(), _changed()
+    if now != head:         # 뒤로 간 끝은 만든 커밋의 조상이라, 보지 않으면 git 이 거절하지 않고 버린 커밋이 돌아온다
+        raise Stop("확인하는 사이 끝 커밋이 %s 에서 %s 로 바뀌었다. 아무것도 쓰지 않았다" % (head[:9], now[:9]))
+    if left:                # git 은 덮일 파일만 거절한다. 판 테스트는 다른 파일도 읽는다
+        raise Stop("확인하는 사이 파일이 바뀌었다. 아무것도 쓰지 않았다:\n" + _listed(left))
     # merge.autostash 가 켜져 있으면 git 이 거절하지 않고 고친 글을 치운다
     code, out, err = _run("merge", "--ff-only", "--no-autostash", "-q", commit)
     now = git("rev-parse", "HEAD").strip()

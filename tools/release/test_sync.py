@@ -183,6 +183,21 @@ class SyncCommand(ReleaseCase):
         self.assertIn("plugins/p/a.md", got.stderr)
         self.assertIn(CL_P, got.stderr)
 
+    def test_conflict_without_a_file_name_says_why(self):            # AC4
+        r = self.repo
+        r.on_main({"d/a": "하나\n둘\n셋\n", "d/b": "넷\n다섯\n여섯\n"})
+        r.git("fetch", "-q", "origin")
+        r.branch("feature/a")
+        for old, new in (("d/a", "e/a"), ("d/b", "g/b")):       # 폴더 하나를 둘로 나눠 옮긴다
+            os.makedirs(os.path.join(r.work, os.path.dirname(new)))
+            r.git("mv", old, new)
+        r.commit("나눠 옮김")
+        r.on_main({"d/new": "x\n"})
+        before = r.rev()
+        got = r.run("--sync")
+        self.assertUntouched(r, before, got)
+        self.assertRegex(got.stderr, r"CONFLICT \(directory rename split\).* d ")
+
     def test_nothing_is_written_when_only_some_conflicts_can_be_solved(self):     # AC4
         r = self.on_branch({"plugins/p/a.md": "내 것\n", CL_P: with_unreleased(P_LOG, MINE)})
         r.on_main(dict(released("p", "1.0.2", THEIRS), **{"plugins/p/a.md": "남의 것\n"}))
@@ -242,6 +257,22 @@ class SyncCommand(ReleaseCase):
                     self.assertEqual((got.returncode, r.rev()), (1, before))
                     self.assertEqual(r.git("diff", "HEAD", "--name-only").split(), [path])
                     self.assertIn(path, got.stderr)
+
+    def test_commit_dropped_while_fetching_does_not_come_back(self):
+        for moved in (True, False):         # False 면 새로 만들 커밋이 없다
+            with self.subTest(moved=moved):
+                r = self.on_branch({CL_P: with_unreleased(P_LOG, MINE)}, self.new_repo())
+                kept = r.rev()
+                r.write("bad.md", "x\n")
+                r.commit("버릴 커밋")
+                dropped = r.rev()
+                if moved:
+                    r.on_main(released("p", "1.0.2", THEIRS))
+                r.meanwhile("ssh", "git reset -q --hard HEAD^")
+                got = r.run("--sync")
+                self.assertUntouched(r, kept, got)
+                self.assertIn(dropped[:9], got.stderr)
+                self.assertIn(kept[:9], got.stderr)
 
     def test_branch_switched_while_fetching(self):
         for name, switch in (("main", "git switch -q main"), ("feature/z", "git switch -q -c feature/z")):
