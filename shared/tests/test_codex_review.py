@@ -1086,7 +1086,9 @@ class Wait(StartBase):
             self.assert_done("지적")
             self.assertFalse(self.out.exists())
         self.raw.unlink()   # 가리킬 원문이 없으면 성공이라고 하지 않는다
+        self.put(self.out, self.STALE)   # 원문이 있을 때 옮긴 목록이다
         self.assertEqual(self.wait().code, 1)
+        self.assertEqual(self.out.read_text(encoding="utf-8"), self.STALE)
         self.record.write_bytes(kept)
         self.assert_done("지적")
 
