@@ -21,7 +21,7 @@ GitHub Flow. `main`에서 분기, PR로 merge back. 상세는 `docs/git-workflow
 
 - 만들거나 고칠 때: [`docs/plugin-authoring.md`](docs/plugin-authoring.md)
 - 테스트를 쓰거나 고치거나 지우기 전에: [`docs/testing.md`](docs/testing.md)
-- 판 올림: `version` 을 적은 플러그인 X 는 설치본이 바뀌는 PR 마다 한 번 판을 올린다 — `plugins/<X>/` 아래 파일(`plugins/<X>/tests/` · `CHANGELOG.md` · `README.md` 제외)이나 X 가 심볼릭 링크로 싣는 `shared/` 파일을 바꾸는 PR 이다. 설치본은 판 문자열로 갱신을 알아챈다. v1.0.0 이상이면 `CHANGELOG.md` 에 적는다.
+- 판 올림: `version` 을 적은 플러그인 X 는 설치본이 바뀌는 PR 마다 한 번 판을 올린다 — `plugins/<X>/` 아래 파일(`plugins/<X>/tests/` · `CHANGELOG.md` · `README.md` 제외)이나 X 가 심볼릭 링크로 싣는 `shared/` 파일을 바꾸는 PR 이다. 설치본은 판 문자열로 갱신을 알아챈다. 브랜치에서는 `plugin.json` 의 판을 고치지 않고 `CHANGELOG.md` 의 `## [Unreleased]` 에만 적는다. 전체 테스트 앞에서 `python3 tools/release/merge_pr.py --sync` 를 돌리고, 설치본이 바뀌는 PR 은 로드맵 PR 도 `python3 tools/release/merge_pr.py <PR> --bump <X>=<major|minor|patch>` 로 머지한다. 순서와 멈췄을 때 할 일은 [`docs/git-workflow/pr-process.md`](docs/git-workflow/pr-process.md) 에 있다.
 
 ## 글
 
