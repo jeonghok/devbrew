@@ -25,10 +25,9 @@
   collect --roadmap … --session <세션> [--worktree …]    다른 에픽의 하신 말 파일에 `받을 에픽:` 으로 남은 말을 쌓인 기록에 더한다. 지휘 표지를
                                                        쥔 세션만 쓴다.
                                                        0 · 2 표지가 없음 · 3 읽지 못한 자리가 있거나(읽은 것은 거둔다) 쓰지 못함
-  drop --roadmap … --epic … --session <세션> [--key <열쇠>]… [--worktree …]   그 에픽의 하신 말 파일에 들어 기본 브랜치에 머지된 말을
+  drop --roadmap … --epic … --session <세션> [--worktree …]   그 에픽의 하신 말 파일에 들어 기본 브랜치에 머지된 말을
                                                        쌓인 기록에서 뺀다. 설계가 끝난 에픽의 말은 머지된 답(`답함:`)이 있거나 승인 때의
-                                                       표에 처리와 함께(알림은 승인 때의 하신 말 파일에) 있어야 뺀다. 열쇠가 없으면 그
-                                                       에픽의 모든 말을 본다.
+                                                       표에 처리와 함께(알림은 승인 때의 하신 말 파일에) 있어야 뺀다.
                                                        0 뺌 · 1 아직인 말이 있음 · 2 틀린 인자 · 3 확인하거나 빼지 못한 말이 있음
   move --roadmap … --session <세션> --from <옛 에픽> [--to <열쇠>=<새 에픽>]… [--rest-to <새 에픽>] [--worktree …]
                                                        재분해 때 옛 에픽의 말을 새 에픽의 하신 말 파일에 적고, 쌓인 말은 새 에픽의 줄로
@@ -636,10 +635,17 @@ def _ids(text: str) -> list:
     return [] if errors else [b["id"] for b in blocks]
 
 
+def _here_read(place: Place) -> tuple:
+    """(작업 트리의 로드맵에 있는 에픽들, 읽지 못했으면 알릴 줄 하나의 목록)."""
+    data, why = _read_disk(place.top, place.roadmap)
+    text, why = _text(data) if data is not None else (None, why or "파일이 없다")
+    ids = _ids(text or "")
+    return ids, [] if ids else ["이 작업 트리의 로드맵에서 에픽을 읽지 못해 기본 브랜치의 로드맵을 봤다 — %s: %s" % (place.roadmap, why or "꼴이 틀렸다")]
+
+
 def _here(place: Place, report: dict) -> list:
-    """작업 트리의 로드맵에 있는 에픽 — 읽지 못하면 기본 브랜치의 것."""
-    data, _why = _read_disk(place.top, place.roadmap)
-    return _ids((_text(data)[0] if data is not None else None) or "") or [b["id"] for b in report["blocks"]]
+    """작업 트리의 로드맵에 있는 에픽 — 읽지 못하면 기본 브랜치의 것. 그 사실은 `_start` 와 `_need_living` 이 알린다."""
+    return _here_read(place)[0] or [b["id"] for b in report["blocks"]]
 
 
 def _known(place: Place, report: dict) -> Dict[str, str]:
@@ -657,7 +663,7 @@ def _known(place: Place, report: dict) -> Dict[str, str]:
     before = _ids(text or "")
     if not before:
         raise L.Fail(3, "작업 트리의 로드맵에만 있는 에픽(%s)이 새 에픽인지 없어진 에픽인지 확인하지 못했다 — 기본 브랜치와 갈라진 자리의 로드맵을 "
-                        "읽지 못했다: %s" % (" · ".join(extra), why or "에픽을 찾지 못했다"))
+                        "읽지 못했다: %s. 기본 브랜치를 이 작업 트리의 브랜치에 합친 뒤 다시 부른다" % (" · ".join(extra), why or "에픽을 찾지 못했다"))
     return {**known, **{e: NEW for e in extra if e not in before}}
 
 
@@ -669,12 +675,12 @@ def _state(place: Place, report: dict, epic: str) -> str:
 
 
 def _need_living(place: Place, report: dict, epic: str, new: str = "그 PR 이 머지된 뒤에 부른다") -> None:
-    """기본 브랜치의 로드맵에 있는 에픽이 아니면 Fail(2). `new` 는 새 에픽일 때 할 일이다."""
+    """기본 브랜치의 로드맵에 있는 에픽이 아니면 Fail(2). `new` 는 새 에픽일 때 할 일이다. `NEW` 도 새 에픽이라고 단정하지 않는다 —
+    재분해를 스쿼시로 머지하면, 그 뒤에 없어진 에픽도 옛 작업 트리에서는 같은 모양이다."""
     state = _state(place, report, epic)
     if state != LIVING:
-        raise L.Fail(2, ("에픽 %s 는 아직 머지되지 않은 새 에픽이다 — 이 작업 트리의 로드맵에만 있다. %s" if state else
-                         "에픽 %s 가 기본 브랜치의 로드맵에 없다 — 재분해로 없어진 에픽이면 남은 말을 `move` 로 옮기고, "
-                         "아직 머지되지 않은 새 에픽이면 %s") % (epic, new))
+        raise L.Fail(2, "\n".join(["에픽 %s 가 %s — 재분해로 없어진 에픽이면 남은 말을 `move` 로 옮기고, 아직 머지되지 않은 새 에픽이면 %s" % (
+            epic, "이 작업 트리의 로드맵에만 있다" if state else "기본 브랜치의 로드맵에 없다", new)] + _here_read(place)[1]))
 
 
 def _start(a, gone: bool = False) -> tuple:
@@ -686,6 +692,8 @@ def _start(a, gone: bool = False) -> tuple:
     place = Place(top, report.get("roadmap") or a.roadmap, a.epic or "", report.get("layout"))
     if a.epic is not None and not (gone and BLOCK_ID_RE.fullmatch(a.epic)):
         _need_living(place, report, a.epic)
+    if a.epic not in [b["id"] for b in report["blocks"]]:   # 작업 트리의 로드맵도 보는 길이다
+        notices += _here_read(place)[1]
     return place, report, notices
 
 
@@ -1306,12 +1314,6 @@ def c_drop(a) -> int:
     except L.Fail as exc:
         known, unread = None, unread + [("열쇠 목록", str(exc))]
     words = {d: heard.items[d] for d in sorted(heard.homes.get(epic, {}), key=lambda d: (heard.items[d].when, heard.items[d].nth))}
-    unknown = set(a.key) - {M.item_key(i) for i in words.values()} - {M.item_key(base.items[d]) for d in merged}
-    if unknown:
-        raise L.Fail(2, "빼지 않았다 — %s 에 쌓인 말에서 찾지 못한 열쇠: %s%s" % (
-            epic, " · ".join(sorted(unknown)), "".join("\n- 읽지 못한 출처: %s — %s" % u for u in _shown(unread))))
-    if a.key:
-        words = {d: i for d, i in words.items() if M.item_key(i) in a.key}
     # 답은 열쇠로 가리키므로, 다른 말과 열쇠가 겹치면 어느 말의 답인지 모른다
     count = Counter(M.item_key(i) for i in {**base.items, **heard.items}.values())
     answered = {k for d in merged if base.items[d].kind != "알림" for k in base.items[d].answers if count[k] == 1}
@@ -1488,7 +1490,6 @@ def main(argv=None) -> int:
         p.set_defaults(run=run, epic=None)
     for name in ("collect", "drop", "move"):
         commands[name].add_argument("--session")
-    commands["drop"].add_argument("--key", action="append", default=[])
     commands["move"].add_argument("--from", dest="source", required=True)
     commands["move"].add_argument("--to", action="append", default=[])
     commands["move"].add_argument("--rest-to", dest="rest")

@@ -2131,8 +2131,8 @@ class DropMove(Words):
     SPEC, TABLE = DOCS + "specs/e1-design.md", FOLDER + "E1.said-table.md"
     DESIGN, APPROVAL = DESIGN_E3.replace("E3.md", "E1.md"), "- spec 승인 · 2026-12-10 · 승인한다"
 
-    def drop(self, rc: int, *keys, epic: str = "E1", session: str = SID) -> str:
-        return self.call("drop", epic, rc, "--session", session, *(a for k in keys for a in ("--key", k)))
+    def drop(self, rc: int, epic: str = "E1", session: str = SID) -> str:
+        return self.call("drop", epic, rc, "--session", session)
 
     def move(self, rc: int, *to, rest: str = "", session: str = SID, source: str = "E1", status: bool = False) -> str:
         args = [a for item, epic in to for a in ("--to", "%s=%s" % (item if isinstance(item, str) else M.item_key(item), epic))]
@@ -2169,6 +2169,7 @@ class DropMove(Words):
         out = self.drop(1)
         self.assertIn(M.item_key(item), out)
         self.assertIn(M.item_key(foreign), out)
+        self.drop(2, session="session-bbbb2222")   # 표지가 없는 세션
         self.assertEqual(self.snapshot(), before)
 
     def test_drop_merged_words(self):
@@ -2186,7 +2187,6 @@ class DropMove(Words):
         self.run_list()
         self.assertEqual(list(self.rows()), list(rows))
         self.drop(0)
-        self.drop(0, M.item_key(item))   # 이미 뺀 말이다
 
     def test_drop_compares_the_whole_content(self):
         """열쇠 여덟 글자만 같은 머지된 말은 이 말이 아니다."""
@@ -2209,18 +2209,6 @@ class DropMove(Words):
             self.assertEqual([r[0] for r in self.pending()], ["E1", "E3"])
             self.ledger("drop", "--section", "쌓인 기록", "--where", "에픽=E3")
             self.drop(0)
-
-    def test_drop_chosen_keys(self):
-        one, two = said("하나"), said("둘")
-        self.pend("E1", one)
-        self.pend("E1", two)
-        self.publish("trunk", self.file("E1", one, two))
-        before = self.snapshot()
-        self.drop(2, M.item_key(one), "U-00000000")
-        self.drop(2, session="session-bbbb2222")
-        self.assertEqual(self.snapshot(), before)
-        self.drop(0, M.item_key(one))
-        self.assertEqual(self.pending(), [("E1", "사용자 말", two)])
 
     def test_drop_after_the_design_needs_an_answer(self):
         """끝난 설계는 그 말을 읽지 않는다 — 사용자의 답이 머지돼야 빼고, 답도 함께 뺀다. 다른 세션의 알림은 답이 아니다."""
@@ -2563,7 +2551,10 @@ class DropMove(Words):
         self.assertCountEqual(self.items("E7"), [filed, waiting, later])
         for wrong in ("로드맵에 없", "`move`"):
             self.assertNotIn(wrong, out)
-        self.assertNotIn("로드맵에 없", self.call("list", "E7", 2))
+        out = self.call("list", "E7", 2)
+        self.assertNotIn("로드맵에 없", out)
+        for way in ("`move`", "새 에픽이면 "):   # 스쿼시로 머지된 재분해가 없앤 에픽도 이렇게 보인다 — 어느 쪽인지 정하지 않는다
+            self.assertIn(way, out)
         self.assertNotIn("로드맵에 없", self.call("add", "E7", 2, "--confirm", "U-00000000"))
         self.call("add", "E7", 0, "--confirm", M.item_key(foreign))
 
@@ -2636,6 +2627,9 @@ class DropMove(Words):
                 self.post(epic="E3")
                 self.assertEqual(self.items("E3"), [word])
                 self.said_file("E3").unlink()
+                self.assertIn("합친 뒤", self.post(3, epic="E7"))
+                self.git(self.w, "merge", "-q", "-X", "ours", "--allow-unrelated-histories", "trunk")
+                self.post(epic="E7")
 
     def test_epic_that_left_the_roadmap(self):
         """쌓인 말만 남았으면 파일을 만들지 않고 그 말을 낸다. 파일도 말도 없으면 틀린 에픽이다."""
@@ -2676,8 +2670,12 @@ class DropMove(Words):
         before = self.snapshot()
         self.move(2, (item, "E3"))
         self.assertEqual(self.snapshot(), before)
-        self.put(self.w, RM, "읽을 수 없는 로드맵")   # 그때는 기본 브랜치의 로드맵을 본다
-        self.move(0, (item, "E3"))
+        note = "작업 트리의 로드맵"
+        self.assertNotIn(note, self.move(0, (item, "E11")))
+        self.put(self.w, RM, "읽을 수 없는 로드맵")   # 그때는 기본 브랜치의 로드맵을 보고, 그렇다고 알린다
+        for out in (self.move(0, (item, "E3")), self.collect(), self.post(2, epic="E7")):
+            self.assertIn(note, out)
+        self.assertNotIn(note, self.post(epic="E3"))   # 기본 브랜치에 있는 에픽이면 이 로드맵을 볼 일이 없다
 
     def test_move_of_pending_words_again(self):
         """쌓인 말뿐이면 옮긴 뒤 옛 에픽은 작업 트리의 로드맵에도 말에도 없다 — 그래도 같은 명령은 0 이다."""
